@@ -28,7 +28,7 @@ export function studioHeadAccessoryGroups(kit:EquipmentLoadout,w:WardrobeOptions
     slot==='headset'&&item.id!=='comms-none'?fit.headsetHiddenReason??(resolvedWardrobe(proposed,kit).headset!==item.id?'Requires compatible helmet':undefined):undefined;
    return {id:item.id,label:item.name,selected:selected===item.id,disabled:!!reason&&selected!==item.id,
     note:reason?(selected===item.id?'Saved · ':'')+reason:undefined,change:now=>setWardrobeStyle(now,slot,item.id)};
-  }));
+  }),'items');
  }
  const descriptor=D2_FACEWEAR.find(x=>x.id===face);
  if(descriptor?.kind==='fabric'){

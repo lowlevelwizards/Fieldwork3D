@@ -38,3 +38,11 @@ test('goggle position and independent frame and tint roundtrip through wardrobe 
  w=pick(w,'goggle-position','neck');w=pick(w,'eye-frame','olive');w=pick(w,'eye-tint','amber');
  assert.deepEqual(readWardrobe(w).d2Accessories,{eyeFrame:'olive',eyeTint:'amber',eyePosition:'neck'});
 });
+
+test('head accessory models belong to Items while configuration stays contextual',()=>{
+ const w=initialWardrobe();
+ for(const id of ['facewear','eyewear','headset'])assert.equal(group(w,id).tab,'items');
+ assert.equal(group(w,'identity-skin').tab,'details');
+ const next=pick(w,'eyewear','goggles-field');assert.equal(group(next,'eye-frame').tab,'materials');
+ assert.equal(group(next,'goggle-position').tab,'details');
+});

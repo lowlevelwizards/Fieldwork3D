@@ -444,3 +444,7 @@ Extend detailed equipment projection to top/trousers/footwear/gloves. New isolat
 ### SU6.2b CI reconciliation
 
 4aa6b49: 18 workflows successful, two skipped, Ground Zero failed one assertion in the new detailed gear fixture. The initial roster already wears the helmet physical class. Calling the generic unified gear transaction redundantly repacks the flashbang from rig to belt; a same-class cosmetic selection intentionally preserves placement. Correct fixture to exercise genuine class transition starting with no helmet and separately assert unchanged loadout and magazine placement for cosmetic-only swap. No runtime behavior changed, no tests disabled. Full rerun pending.
+
+### SU6.2c — cosmetic head accessory item navigation
+
+Move facewear, eyewear and headset model selection from Details into Items. Shared item-category selector switches between the physical headwear gallery and existing cosmetic group rail in the same drawer; per-operator/slot item group memory, scroll retention, generation guards, lock checks and same roster draft authority retained. Materials and Details stay contextual. Cosmetic-only items have no mass/inventory changes; these cards remain text-based until actual accessory thumbnail isolation is verified. Added group placement regression test, not yet executed. No merge/deploy.

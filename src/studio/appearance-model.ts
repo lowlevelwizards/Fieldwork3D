@@ -11,7 +11,7 @@ import {beltSolidChoices} from '../operator-belt-profile.ts';
 import {studioHeadwearGroups} from './headwear-model.ts';
 import {studioHeadAccessoryGroups} from './head-accessory-model.ts';
 
-export type AppearanceTab='materials'|'details';
+export type AppearanceTab='items'|'materials'|'details';
 export type AppearanceChoice=Readonly<{
  id:string;label:string;selected:boolean;hex?:number;camo?:HeadwearCamoId;
  disabled?:boolean;note?:string;toggle?:boolean;
