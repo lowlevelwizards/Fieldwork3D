@@ -10,6 +10,8 @@ import {openGlockWorkbench} from '../arsenal/glock-workbench.ts';
 import {openM9Inspector} from '../arsenal/m9-inspector.ts';
 import {mountStudioShell} from './shell.ts';
 import {createStudioRosterDraft} from './roster-draft.ts';
+import {mountStudioPresets} from './preset-panel.ts';
+import {applyStudioAppearancePreset,applyStudioKitPreset} from './kit-presets.ts';
 import {mountStudioCarry,refitStudioCarry} from './carry-panel.ts';
 import {mountStudioReferences} from './reference-browser.ts';
 import {applyStudioReference,type StudioRoster} from './reference-model.ts';
@@ -31,6 +33,10 @@ const entry:StudioEntry=params.get('workspace')==='arsenal'?
 let leaving=false;
 const equipment=createStudioOperatorEquipment({
  listOperators:()=>draft.read().members,
+ presets:(host,id,view)=>mountStudioPresets(host,{...view,read:()=>draft.read().members.find(m=>m.id===id)??null,
+  locked:()=>leaving,storage:()=>window.localStorage,
+  applyAppearance:preset=>view.current()&&!leaving&&draft.change(id,roster=>applyStudioAppearancePreset(roster,id,preset.wardrobe))==='changed',
+  applyKit:preset=>view.current()&&!leaving&&draft.change(id,roster=>applyStudioKitPreset(roster,id,preset))==='changed'}),
  onAutoPack:id=>draft.change(id,roster=>refitStudioCarry(roster,id))==='changed',
  carry:(host,id,view)=>mountStudioCarry(host,{...view,read:()=>draft.read().members.find(m=>m.id===id)??null,
   locked:()=>leaving,commit:inventory=>view.current()&&!leaving&&draft.change(id,roster=>equipRosterFieldInventory(roster,id,inventory,'unified'))==='changed',

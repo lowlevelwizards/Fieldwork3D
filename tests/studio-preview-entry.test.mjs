@@ -22,7 +22,9 @@ test('Studio preview edits only an initial in-memory roster through existing dom
  assert.match(source,/quoteQuickPlayArsenalEdit\(draft\.read\(\),id,recipe\)/);
  assert.match(source,/applyQuickPlayArsenalEdit\(roster,id,recipe\)/);
  assert.match(source,/workspaces:\{operators:equipment,arsenal\}/);
- assert.doesNotMatch(source,/localStorage|sessionStorage|saveRoster|setCampaign|readRoster/);
+ assert.doesNotMatch(source,/sessionStorage|saveRoster|setCampaign|readRoster/);
+ assert.match(source,/storage:\(\)=>window\.localStorage/);
+ assert.doesNotMatch(source,/localStorage\.(?:getItem|setItem)/);
  assert.doesNotMatch(source,/onAdvanced:/);
 });
 test('Unsupported advanced carry control is not exposed without an authorized host callback',()=>{

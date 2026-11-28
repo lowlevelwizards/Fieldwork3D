@@ -1,8 +1,8 @@
 /** SU7: reuse the existing automatic carry editor; authorization remains with the host. */
 import {createAutomaticCarryEditor} from '../ui/automatic-carry-editor.ts';
-import {quoteUnifiedPreparation,type UnifiedPreparationSource} from '../equipment-unified-preparation.ts';
+import {quoteUnifiedPreparation} from '../equipment-unified-preparation.ts';
 import type {FieldInventory,FieldCarryLocation} from '../equipment-field-inventory.ts';
-import type {RosterState} from '../breach-roster.ts';
+import type {RosterState,RosterMember} from '../breach-roster.ts';
 export function refitStudioCarry(roster:RosterState,id:string):RosterState{
  const member=roster.members.find(m=>m.id===id);if(!member)return roster;
  const quote=quoteUnifiedPreparation(member,{kind:'refit'});
@@ -10,7 +10,7 @@ export function refitStudioCarry(roster:RosterState,id:string):RosterState{
  return {...roster,members:roster.members.map(m=>m.id===id?{...m,loadout:quote.kit,magazines:quote.magazines}:m)};
 }
 export function mountStudioCarry(host:HTMLElement,ports:{
- current:()=>boolean;read:()=>UnifiedPreparationSource|null;locked:()=>boolean;
+ current:()=>boolean;read:()=>RosterMember|null;locked:()=>boolean;preview:(member:RosterMember)=>void;
  commit:(inventory:FieldInventory)=>boolean;refit:()=>boolean;
  inspect:(location:FieldCarryLocation)=>void;close:(message?:string)=>void
 }){
@@ -19,6 +19,7 @@ export function mountStudioCarry(host:HTMLElement,ports:{
  function render(message=''){
   if(!active())return;host.replaceChildren();
   const source=ports.read();if(!source)return;
+  ports.preview(source);
   const head=doc.createElement('div');head.className='fw-studio-panel-actions';
   const close=doc.createElement('button');close.type='button';close.textContent='BACK TO ITEMS';close.addEventListener('click',()=>{if(active())ports.close();});
   const auto=doc.createElement('button');auto.type='button';auto.textContent='REFIT STORAGE';auto.disabled=ports.locked();
