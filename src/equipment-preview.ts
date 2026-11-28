@@ -22,6 +22,7 @@ import {frameArmoryObject,type ArmoryShotCategory}
  from './equipment-thumbnail-camera.ts';
 import {copyLinearRgbaToSrgbFlipped} from './equipment-thumbnail-color.ts';
 import {wardrobeGarmentThumbnail,wardrobeAccessoryThumbnail,isCosmeticThumbnailSlot} from './equipment-wardrobe-thumbnail.ts';
+import {inspectionPose,inspectionPoseFrame,type InspectionPoseId} from './operator-inspection-poses.ts';
 import {equipmentPreviewVisualKey} from './equipment-preview-visual-key.ts';
 
 /** Optional explicit authored configuration is for isolated thumbnail capture only. */
@@ -83,6 +84,8 @@ export class CampaignKitPreview{
  private hotspotLayer:HTMLDivElement|null=null;
  private zoomScale=1;
  private showHeldWeapon=true;
+ private inspectionPoseId:InspectionPoseId='low';
+ private inspectionAnimation=true;
  private poseToggle:HTMLButtonElement|null=null;
  onWeaponVisibilityChange:((held:boolean)=>void)|null=null;
  /** One projected white pip only for the actual selected visible mesh. */
@@ -216,11 +219,11 @@ export class CampaignKitPreview{
   * captures; no separate model definitions or inventory state are created. */
  private poseForThumb(weapon:WeaponId,appearanceSeed:number,equipment:EquipmentLoadout,
   weaponConfiguration?:WeaponConfiguration,magazines:readonly MagazineItem[]=[],
-  wardrobe?:WardrobeOptions,forceHeldWeapon=false):void{
+  wardrobe?:WardrobeOptions,forceHeldWeapon=false,thumbnail=false):void{
   if(!this.rig)return;
   const placements=carryPlacementLedger(equipment,magazines);
   poseOperator(this.rig,{x:0,z:0,heading:0,velocity:0,seconds:0,
-   stride:0,posture:'stand',injury:0,weapon,
+   stride:0,injury:0,weapon,
    reload:0,reloadDuration:0,lastThrowAt:-100,lastDoorAt:-100,
    down:false,surrender:false,aiming:false,firing:false,turning:0,
    appearanceSeed,equipment,weaponConfiguration,wardrobe,
@@ -229,8 +232,7 @@ export class CampaignKitPreview{
    medicalCarryLocation:placements.find(item=>item.kind==='medical')?.location,
    utilityCarryLocation:placements.find(item=>item.kind==='utility')?.location,
    flashCharges:equippedFlashCharges(equipment),
-   deterministic:true,handlingOverride:'low',
-   unarmedPreview:!(this.showHeldWeapon||forceHeldWeapon)},0);
+   deterministic:true,...inspectionPoseFrame(this.inspectionPoseId,this.showHeldWeapon,thumbnail,forceHeldWeapon)},0);
   this.idleBase={
    headY:this.rig.head.rotation.y,headX:this.rig.head.rotation.x,
    chestZ:this.rig.chest.rotation.z,weaponX:this.rig.weapon.rotation.x,
@@ -315,7 +317,7 @@ export class CampaignKitPreview{
     this.poseForThumb(weapon,original.appearanceSeed,previewKit,
      target.slot==='primary'&&target.weaponConfiguration?.weapon===weapon?target.weaponConfiguration:
       weapon===original.weapon?original.weaponConfiguration:undefined,
-     original.magazines,previewWardrobe,target.slot==='primary');
+     original.magazines,previewWardrobe,target.slot==='primary',true);
    }
    const garment=target.kind==='gear'&&target.appearance&&['top','legs','feet','hands'].includes(target.slot);
    const selected=target.kind==='gear'?
@@ -595,6 +597,26 @@ export class CampaignKitPreview{
   this.poseForThumb(state.weapon,state.appearanceSeed,state.equipment,
    state.weaponConfiguration,state.magazines,state.wardrobe);
   this.refreshInspection();this.refreshSelectionDot();this.draw();
+ }
+ setInspectionPose(id:InspectionPoseId):void{
+  if(!inspectionPose(id)||this.inspectionPoseId===id)return;
+  this.inspectionPoseId=id;this.stopInspectionIdle();this.repaintInspectionPose();
+  this.startInspectionIdle();
+ }
+ setInspectionAnimation(enabled:boolean):void{
+  if(this.inspectionAnimation===enabled)return;
+  this.inspectionAnimation=enabled;this.stopInspectionIdle();this.repaintInspectionPose();
+  this.startInspectionIdle();
+ }
+ private stopInspectionIdle():void{
+  if(this.idleFrame!==null)cancelAnimationFrame(this.idleFrame);
+  this.idleFrame=null;
+ }
+ private repaintInspectionPose():void{
+  const state=this.visualSnapshot;if(!state)return;
+  this.poseForThumb(state.weapon,state.appearanceSeed,state.equipment,
+   state.weaponConfiguration,state.magazines,state.wardrobe);
+  this.fitFullOperator();this.refreshInspection();this.refreshSelectionDot();this.draw();
  }
  zoomBy(factor:number):void{
   if(!Number.isFinite(factor)||factor<=0)return;
@@ -944,7 +966,7 @@ export class CampaignKitPreview{
  /** Gentle inspection-only activity; never writes to the simulation or
   * alters foot IK. No GPU work while hidden or with reduced motion. */
  private startInspectionIdle():void{
-  if(this.idleFrame!==null||!this.renderer)return;
+  if(this.idleFrame!==null||!this.renderer||!this.inspectionAnimation||this.inspectionPoseId!=='low')return;
   if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
   this.idleStarted=performance.now();
   const frame=(now:number)=>{

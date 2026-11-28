@@ -486,3 +486,7 @@ Glock workbench accepts explicit optional quote/apply context, with supported ho
 ### SU1.2 / SU20 browser acceptance gate
 
 Extend existing operator-studio-smoke workflow and its consolidated ownership router (no new workflow) to execute integrated Studio smoke for the feature PR. Desktop exercises actual detailed gear selection/undo/redo, operator switching, reference/carry/preset panels, durable legacy appearance save and real Arsenal workbench roundtrip; portrait and small landscape assert noncollapsed actual WebGL canvas. Capture actual screenshots, cold/warm timing and observed WebGL context/draw counts via browser-only instrumentation; upload artifacts even on failure. These are acceptance fixtures, not results: full browser run has not yet executed. Full performance baselines and cleanup remain gated on this evidence.
+
+### SU14 / SU16.1 — player inspection poses
+
+Shared presentation-only low/high/ready/crouched registry using the existing operator rig, session weapon visibility and optional idle toggle. Nondefault poses are static; gear thumbnails retain standing capture and restore active pose. No live simulation or Lab deletion. Browser acceptance pending.

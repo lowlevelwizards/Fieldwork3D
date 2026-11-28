@@ -34,6 +34,7 @@ const entry:StudioEntry=params.get('workspace')==='arsenal'?
  {workspace:'operators',category:params.get('category')};
 let leaving=false;
 const equipment=createStudioOperatorEquipment({
+ inspection:true,
  listOperators:()=>draft.read().members,
  secondary:{label:member=>{const id=member.loadout.secondary?.weapon;return id?'SIDEARM · '+(GLOCK_APPEARANCE_REFERENCES.find(x=>x.id===id)?.name??id):'ADD SIDEARM';},remove:id=>draft.change(id,roster=>applyStudioSecondary(roster,id,null))==='changed'},
  presets:(host,id,view)=>mountStudioPresets(host,{...view,read:()=>draft.read().members.find(m=>m.id===id)??null,

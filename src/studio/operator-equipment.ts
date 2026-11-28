@@ -1,5 +1,6 @@
 import {createEquipmentWorkspace} from '../ui/equipment-workspace.ts';
 import {OUTFITTER_ZONE_LABELS,previewFocusForOutfitterSlot} from '../ui/outfitter-zone-nav.ts';
+import {INSPECTION_POSES,inspectionPose,type InspectionPoseId} from '../operator-inspection-poses.ts';
 import type {EquipmentThumbnailTarget} from '../equipment-preview.ts';
 import type {FieldCarryLocation} from '../equipment-field-inventory.ts';
 import type {LoadoutSlot} from '../equipment-loadouts.ts';
@@ -20,6 +21,7 @@ type PanelMount=(host:HTMLElement,id:string,view:{current:()=>boolean;preview:(m
 export type StudioEquipmentPorts=Readonly<{
  readOperator:(id:string)=>StudioEquipmentSnapshot|null;
  equip:(id:string,slot:LoadoutSlot,itemId:string)=>boolean;
+ inspection?:boolean;
  onAdvanced?:(id:string)=>void;
  listOperators?:()=>readonly {id:string;callsign:string}[];
  onAutoPack?:(id:string)=>boolean;
@@ -37,7 +39,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
  const azimuths=new Map<string,number>();
  const appearanceMemory=new Map<string,{groupId?:string;scroll:Map<string,number>;expanded?:Set<string>}>();
  const itemGroupMemory=new Map<string,string>();
- let mounted=false;
+ let mounted=false,held=true,inspectionPoseId:InspectionPoseId='low',inspectionAnimation=true;
  return (host,initial,actions:StudioWorkspaceActions)=>{
   if(initial.workspace!=='operators')throw new Error('Operator route required');
   if(mounted)throw new Error('Equipment workspace already mounted');
@@ -99,8 +101,22 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   viewAction('−',()=>workspace.preview?.zoomBy(.85));
   viewAction('+',()=>workspace.preview?.zoomBy(1.18));
   viewAction('FIT',()=>{workspace.preview?.resetZoom();workspace.preview?.focusOn('full');});
-  let held=true;
+  
   viewAction('WEAPON',()=>{held=!held;workspace.preview?.setWeaponPresentation(held);});
+  if(ports.inspection){
+   const poses=doc.createElement('select');poses.setAttribute('aria-label','Inspection pose');
+   for(const pose of INSPECTION_POSES){const option=doc.createElement('option');option.value=pose.id;option.textContent=pose.label;poses.append(option);}
+   poses.value=inspectionPoseId;
+   poses.addEventListener('change',()=>{if(disposed)return;const pose=inspectionPose(poses.value);if(pose){inspectionPoseId=pose.id;workspace.preview?.setInspectionPose(pose.id);}});
+   const idle=doc.createElement('button');idle.type='button';idle.textContent='IDLE';idle.setAttribute('aria-pressed',String(inspectionAnimation));
+   idle.addEventListener('click',()=>{if(disposed)return;inspectionAnimation=!inspectionAnimation;idle.setAttribute('aria-pressed',String(inspectionAnimation));workspace.preview?.setInspectionAnimation(inspectionAnimation);});
+   viewControls.append(poses,idle);
+  }
+  function applyInspection(preview:NonNullable<Workspace['preview']>){
+   preview.onWeaponVisibilityChange=value=>{held=value;};
+   preview.setWeaponPresentation(held);
+   if(ports.inspection){preview.setInspectionPose(inspectionPoseId);preview.setInspectionAnimation(inspectionAnimation);}
+  }
   root.append(identity,rail,previewHost,viewControls,drawer,note);host.append(root);
   let route=initial,snapshot:StudioEquipmentSnapshot|null=null,disposed=false;
   let activeId:string|null=null,selected:LoadoutSlot|null=null;
@@ -126,7 +142,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    if(roster)roster.disabled=true;historyControls.hidden=true;if(referenceButton){referenceButton.disabled=kind!=='references';referenceButton.textContent=kind==='references'?'BACK TO OPERATOR':'REFERENCES';}for(const [key,b] of panelButtons)b.disabled=key!==kind;
    const current=()=>!disposed&&referenceActive&&token===referenceGeneration&&route.operatorId===id;
    try{referenceSession=mount(referenceHost,id,{current,preview:member=>{if(current()){
-    const p=workspace.mountPreview(previewHost,member,'full');p.setOnTapSlot(null);p.clearTransientSelection();p.focusOn('full');p.setWeaponPresentation(held);
+    const p=workspace.mountPreview(previewHost,member,'full');p.setOnTapSlot(null);p.clearTransientSelection();p.focusOn('full');applyInspection(p);
    }},inspect:location=>{if(current())workspace.preview?.highlightCarryLocation(location);},close:message=>{if(current())closeReference(message);}});}catch{closeReference('Studio panel unavailable.');}
   }
   function showCategory(){
@@ -215,7 +231,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    const id=snapshot.member.id,changed=id!==activeId;
    const preview=workspace.mountPreview(previewHost,snapshot.member,'full',azimuths.get(id));
    if(changed&&azimuths.has(id))preview.setAzimuth(azimuths.get(id)!);
-   activeId=id;preview.setOnTapSlot(select);preview.setWeaponPresentation(held);
+   activeId=id;preview.setOnTapSlot(select);applyInspection(preview);
    for(const [slot,label] of OUTFITTER_ZONE_LABELS){
     if(!snapshot.sources.has(slot))continue;
     const button=doc.createElement('button');button.type='button';button.textContent=label;button.dataset.slot=slot;
