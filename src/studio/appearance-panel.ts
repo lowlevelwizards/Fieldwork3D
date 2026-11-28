@@ -10,7 +10,8 @@ export function renderStudioAppearance(host:HTMLElement,groups:readonly Appearan
   const rail=doc.createElement('div');rail.className='fw-studio-appearance-choices';
   for(const choice of group.choices){
    const b=doc.createElement('button');b.type='button';b.className='fw-studio-appearance-choice';
-   b.setAttribute('aria-pressed',String(choice.selected));b.disabled=locked;
+   b.setAttribute('aria-pressed',String(choice.selected));b.disabled=locked||!!choice.disabled;
+   if(choice.note)b.title=choice.note;
    if(choice.hex!==undefined){
     const chip=doc.createElement('span');chip.className='fw-studio-swatch';chip.style.backgroundColor='#'+choice.hex.toString(16).padStart(6,'0');b.append(chip);
    }else if(choice.camo){
@@ -21,7 +22,8 @@ export function renderStudioAppearance(host:HTMLElement,groups:readonly Appearan
     b.append(canvas);
    }
    const name=doc.createElement('span');name.textContent=choice.label;b.append(name);
-   b.addEventListener('click',()=>{if(!locked&&!choice.selected)onChoose(group.id,choice.id);});rail.append(b);
+   if(choice.note){const note=doc.createElement('small');note.textContent=choice.note;b.append(note);}
+   b.addEventListener('click',()=>{if(!locked&&!choice.disabled&&(!choice.selected||choice.toggle))onChoose(group.id,choice.id);});rail.append(b);
   }
   section.append(title,rail);host.append(section);
  }

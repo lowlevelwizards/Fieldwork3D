@@ -8,16 +8,19 @@ import {ARMOR_VISUAL_TEXTILES,RIG_VISUAL_TEXTILES} from '../operator-rig-authent
 import {HEADWEAR_CAMO_RECIPES,type HeadwearCamoId} from '../operator-headwear-camo.ts';
 import {canonicalFootwear,FOOTWEAR,footwearColor,resolveFootwearHem} from '../operator-footwear-catalog.ts';
 import {beltSolidChoices} from '../operator-belt-profile.ts';
+import {studioHeadwearGroups} from './headwear-model.ts';
 
 export type AppearanceTab='materials'|'details';
 export type AppearanceChoice=Readonly<{
  id:string;label:string;selected:boolean;hex?:number;camo?:HeadwearCamoId;
+ disabled?:boolean;note?:string;toggle?:boolean;
  change:(wardrobe:WardrobeOptions)=>WardrobeOptions;
 }>;
 export type AppearanceGroup=Readonly<{id:string;label:string;tab:AppearanceTab;choices:readonly AppearanceChoice[]}>;
 const CHANNELS:Partial<Record<LoadoutSlot,FabricCamoChannel>>={top:'top',legs:'trousers',armor:'armor',rig:'gear',backpack:'pack'};
 const label=(id:string)=>id.replaceAll('-',' ').replace(/^./,s=>s.toUpperCase());
 export function studioAppearanceGroups(kit:EquipmentLoadout,w:WardrobeOptions,slot:LoadoutSlot):AppearanceGroup[]{
+ if(slot==='head')return studioHeadwearGroups(kit,w);
  const outfit=resolvedWardrobe(w,kit);
  const groups:AppearanceGroup[]=[];
  const channel=CHANNELS[slot];
@@ -85,5 +88,5 @@ export function studioAppearanceGroups(kit:EquipmentLoadout,w:WardrobeOptions,sl
 /** Rebuild choices from the CURRENT authorized snapshot. Unknown/stale choices are inert. */
 export function editStudioAppearance(kit:EquipmentLoadout,w:WardrobeOptions,slot:LoadoutSlot,groupId:string,choiceId:string):WardrobeOptions{
  const choice=studioAppearanceGroups(kit,w,slot).find(g=>g.id===groupId)?.choices.find(c=>c.id===choiceId);
- return !choice||choice.selected?w:choice.change(w);
+ return !choice||choice.disabled||(choice.selected&&!choice.toggle)?w:choice.change(w);
 }
