@@ -426,3 +426,7 @@ On the stacked operators branch, add same-equipped-class headwear model choices,
 ### SU6.1c — face accessories and seeded identity
 
 Head category now exposes original facewear, eyewear and headset catalog choices with saved/effective fit notes, fabric/mask finishes, wearing positions, frame/lens materials and seeded skin/hair selections. Reuse existing head assembly resolver and wardrobe reader; incompatible new eyewear/headsets are disabled while existing suppressed choices remain saved and can be cleared. Identity choices use actual operator seed, not a new default. No gameplay protection or inventory writes. Four focused domain tests added; not run locally. Full browser layout, separate compact head subcategory navigation, appearance thumbnails and identity markings remain pending. No merge/deploy.
+
+### SU6.1d — historical helmet details and compact drawer grouping
+
+M1 cover/print/band/net/scrim/retention, SSh-40 retention and M56 shell/net choices migrated using existing policies. M1 scrim saved intent remains independent of its effective band/net support. One appearance group visible at a time; native group selector preserves current group and horizontal swatch scroll per operator/category/tab across draft edits and Arsenal roundtrip. No new renderer. Added historical-domain acceptance case; not executed locally. Existing head accessory tests and helmet tests await next integrated CI. No merge/deploy.

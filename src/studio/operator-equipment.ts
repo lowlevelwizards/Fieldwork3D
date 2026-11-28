@@ -30,6 +30,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
  createWorkspace:()=>Workspace=createEquipmentWorkspace):StudioWorkspaceMount{
  const workspace=createWorkspace();
  const azimuths=new Map<string,number>();
+ const appearanceMemory=new Map<string,{groupId?:string;scroll:Map<string,number>}>();
  let mounted=false;
  return (host,initial,actions:StudioWorkspaceActions)=>{
   if(initial.workspace!=='operators')throw new Error('Operator route required');
@@ -116,11 +117,14 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
     itemHost.hidden=tab!=='items';appearanceHost.hidden=tab==='items';
     if(tab!=='items'){
      if(gallery){gallery=null;workspace.retireGallery();}
+     const key=id+':'+slot+':'+tab;
+     let memory=appearanceMemory.get(key);
+     if(!memory){memory={scroll:new Map()};appearanceMemory.set(key,memory);}
      renderStudioAppearance(appearanceHost,groups,tab,current.locked,(group,choice)=>{
       if(disposed||token!==panelGeneration||current.locked)return;
       const changed=ports.appearance?.choose(id,slot,group,choice);
       refresh();if(!changed)setNote('Appearance change unavailable.');
-     });
+     },memory);
      return;
     }
     appearanceHost.replaceChildren();

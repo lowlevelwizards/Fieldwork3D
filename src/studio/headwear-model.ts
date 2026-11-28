@@ -12,6 +12,8 @@ import {readHelmetField,HELMET_FIELD_COLORS,HELMET_FIELD_CONCEALMENT,HELMET_FIEL
 import {readPasgtDetails,pasgtConcealmentRequiresSlits} from '../operator-pasgt-cover-policy.ts';
 import {headwearColorChoices,resolvedHeadwearSolid,HEADWEAR_SOLID_COLORS} from '../operator-headwear-colors.ts';
 import {headwearCamoChoices,HEADWEAR_CAMO_RECIPES,nextHeadwearCamoRoll} from '../operator-headwear-camo.ts';
+import {M56_DETAILS,M56_NETS} from '../operator-ddr-m56-policy.ts';
+import {HELMET_COVER_STYLES,HELMET_BANDS,HELMET_NET_STYLES,HELMET_SCRIM_STYLES,helmetCoverChoices,resolvedM1FieldDress} from '../operator-helmet-cover-policy.ts';
 import type {AppearanceChoice,AppearanceGroup} from './appearance-model.ts';
 
 const label=(id:string)=>id.replaceAll('-',' ').replace(/^./,s=>s.toUpperCase());
@@ -49,6 +51,30 @@ export function studioHeadwearGroups(kit:EquipmentLoadout,w:WardrobeOptions):App
   add('head-print',modern?'Cover camouflage':'Headwear camouflage',choices,'materials');
  }
  if(shell==='beret')options('beret-drape','Beret drape',['left','right'] as const,w.beretDrape??'right',(now,value)=>({...now,beretDrape:value}));
+ if(shell==='soviet-steel')options('ssh40-strap','Chinstrap',['fastened','unfastened'] as const,w.ssh40Chinstrap??'fastened',(now,value)=>({...now,ssh40Chinstrap:value}));
+ if(shell==='ddr-m56'){
+  options('m56-shell','Shell details',M56_DETAILS,w.m56Details??'late-smooth',(now,value)=>({...now,m56Details:value}));
+  options('m56-net','Helmet net',M56_NETS,w.m56Net??'none',(now,value)=>({...now,m56Net:value}));
+ }
+ if(shell==='m1-steel'){
+  options('m1-strap','Chinstrap',['fastened','unfastened'] as const,w.m1Chinstrap??'fastened',(now,value)=>({...now,m1Chinstrap:value}));
+  options('m1-cover','Steel helmet cover',HELMET_COVER_STYLES,w.helmetCover??'none',(now,value)=>({...now,helmetCover:value}));
+  if(w.helmetCover&&w.helmetCover!=='none'){
+   const values=helmetCoverChoices(shell);
+   add('m1-cover-print','Cover camouflage',[
+    {id:'plain',label:'Plain fabric',selected:!w.helmetCoverCamo||!values.includes(w.helmetCoverCamo),change:now=>({...now,helmetCoverCamo:undefined})},
+    ...values.map(id=>({id,label:HEADWEAR_CAMO_RECIPES[id].label,camo:id,selected:w.helmetCoverCamo===id,change:(now:WardrobeOptions)=>({...now,helmetCoverCamo:id})}))
+   ],'materials');
+  }
+  options('m1-band','Retaining band',HELMET_BANDS,w.helmetBand??'none',(now,value)=>({...now,helmetBand:value}));
+  options('m1-net','Coarse net',HELMET_NET_STYLES,w.helmetNet??'none',(now,value)=>({...now,helmetNet:value}));
+  const effectiveM1=resolvedM1FieldDress(w);
+  add('m1-scrim','Scrim',HELMET_SCRIM_STYLES.map(id=>({
+   id,label:label(id),selected:(w.helmetScrim??'none')===id,
+   note:id!=='none'&&effectiveM1.helmetBand==='none'&&effectiveM1.helmetNet==='none'?'Requires band or net; preference is saved':undefined,
+   change:now=>({...now,helmetScrim:id})
+  })));
+ }
  if(!modern)return groups;
  const saved=readHelmetField(w.helmetField),field=effective.field;
  const changeField=(now:WardrobeOptions,changes:Partial<HelmetFieldOptions>)=>editHelmetFieldPreferences(now,shell,changes);

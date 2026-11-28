@@ -36,3 +36,15 @@ test('PASGT retains its separate controls and disallows battery pack',()=>{
  const battery=group(w,'helmet-addons').choices.find(c=>c.id==='battery');assert.equal(battery.disabled,true);
  const covered=pick(w,'helmet-cover','fitted');const net=pick(covered,'pasgt-concealment','net');assert.equal(group(net,'pasgt-band'),undefined);
 });
+
+test('historical helmet details are model-specific, retain independent cover preferences and preserve kit',()=>{
+ const w=wardrobe('m1-steel'),before=structuredClone(kit);
+ const covered=pick(w,'m1-cover','fitted');const print=group(covered,'m1-cover-print').choices.find(c=>c.camo);
+ const printed=pick(covered,'m1-cover-print',print.id);const bare=pick(printed,'m1-cover','none');
+ assert.equal(bare.helmetCoverCamo,print.camo);assert.equal(group(bare,'m1-cover-print'),undefined);
+ const scrim=group(bare,'m1-scrim').choices.find(c=>c.id==='field');assert.match(scrim.note,/Requires band or net/);
+ assert.equal(pick(bare,'m1-scrim','field').helmetScrim,'field');
+ assert.equal(pick(wardrobe('soviet-steel'),'ssh40-strap','unfastened').ssh40Chinstrap,'unfastened');
+ assert.equal(pick(wardrobe('ddr-m56'),'m56-shell','early-rivets').m56Details,'early-rivets');
+ assert.equal(group(wardrobe('ach'),'m1-cover'),undefined);assert.deepEqual(kit,before);
+});
