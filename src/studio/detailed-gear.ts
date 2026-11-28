@@ -7,7 +7,7 @@ import {initialWardrobe,resolvedWardrobe,setWardrobeStyle,wardrobeItemsForSlot,t
 import {equipmentSlotForAppearance} from '../operator-wardrobe-unified.ts';
 import {ballisticHelmetCut} from '../operator-ballistic-helmet-cut.ts';
 
-const SLOTS={head:'headwear',armor:'armorStyle',rig:'rigStyle',belt:'beltStyle',backpack:'packStyle'} as const;
+const SLOTS={head:'headwear',armor:'armorStyle',rig:'rigStyle',belt:'beltStyle',backpack:'packStyle',top:'top',legs:'trousers',feet:'footwear',hands:'gloves'} as const;
 type DetailedSlot=keyof typeof SLOTS;
 const wardrobeSlot=(slot:LoadoutSlot):WardrobeSlot|undefined=>SLOTS[slot as DetailedSlot];
 type Member=RosterState['members'][number];

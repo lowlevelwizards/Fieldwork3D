@@ -21,6 +21,7 @@ import {resolvedWardrobe,initialWardrobe,setWardrobeStyle,type WardrobeSlot} fro
 import {frameArmoryObject,type ArmoryShotCategory}
  from './equipment-thumbnail-camera.ts';
 import {copyLinearRgbaToSrgbFlipped} from './equipment-thumbnail-color.ts';
+import {wardrobeGarmentThumbnail} from './equipment-wardrobe-thumbnail.ts';
 import {equipmentPreviewVisualKey} from './equipment-preview-visual-key.ts';
 
 /** Optional explicit authored configuration is for isolated thumbnail capture only. */
@@ -315,7 +316,9 @@ export class CampaignKitPreview{
       weapon===original.weapon?original.weaponConfiguration:undefined,
      original.magazines,previewWardrobe,target.slot==='primary');
    }
+   const garment=target.kind==='gear'&&target.appearance&&['top','legs','feet','hands'].includes(target.slot);
    const selected=target.kind==='gear'?
+    garment?wardrobeGarmentThumbnail(this.rig,target.slot,resolvedWardrobe(previewWardrobe,previewKit)):
     this.previewGearMesh(target.slot,target.itemId,previewKit,previewWardrobe):
     inspectEquipmentMesh(this.rig,original.equipment,target);
    if(!selected)return null;
@@ -332,7 +335,7 @@ export class CampaignKitPreview{
    const center=bounds.getCenter(new THREE.Vector3());
    const category:ArmoryShotCategory=target.kind==='gear'?
     target.slot==='primary'?'weapon':
-    target.slot==='head'?'head':
+    target.slot==='head'?'head':target.appearance&&target.slot==='top'?'top':target.appearance&&target.slot==='legs'?'legs':target.appearance&&target.slot==='feet'?'feet':
     target.slot==='armor'?'armor':target.slot==='rig'?'rig':
     target.slot==='belt'?'belt':target.slot==='backpack'?'backpack':'small':
     target.kind==='armor'?'armor':target.kind==='rig'?'rig':

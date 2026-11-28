@@ -39,3 +39,16 @@ test('wrong-slot, unknown, duplicate cut and missing operator choices cannot cha
  for(const [who,slot,choice] of [[id,'armor','look:pasgt'],[id,'head','look:unknown'],[id,'head','look:mich-2001'],['missing','head','look:ach']])
   assert.equal(equipStudioDetailedGear(r,who,slot,choice),r);
 });
+
+test('clothing cards project canonical physical slots and preserve other operators',()=>{
+ const r=initialRoster(),m=operator(r);
+ const sources=studioDetailedSources(r,m);
+ for(const [slot,style,physical] of [['top','bdu-shirt','top-uniform'],['legs','bdu-trousers','legs-field'],['feet','combat-boots','feet-boots'],['hands','gloves-field','hands-gloves']]){
+  const options=[...sources.get(slot).options];
+  const card=options.find(o=>o.value==='look:'+style);assert.ok(card,slot);assert.equal(card.dataset.physicalId,physical);
+  const target=studioDetailedThumbnail(m,slot,card.value);assert.equal(target.itemId,physical);assert.equal(target.appearance.id,style);
+ }
+ const next=equipStudioDetailedGear(r,m.id,'top','look:t-shirt');
+ assert.equal(resolvedWardrobe(operator(next).wardrobe,operator(next).loadout).top,'t-shirt');
+ assert.equal(operator(next).loadout.slots.top,'top-light');assert.deepEqual(next.members.slice(1),r.members.slice(1));
+});
