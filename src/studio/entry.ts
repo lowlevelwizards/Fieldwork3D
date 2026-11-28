@@ -10,6 +10,7 @@ import {openGlockWorkbench} from '../arsenal/glock-workbench.ts';
 import {openM9Inspector} from '../arsenal/m9-inspector.ts';
 import {mountStudioShell} from './shell.ts';
 import {createStudioRosterDraft} from './roster-draft.ts';
+import {matchStudioUniform} from './uniform-set.ts';
 import {studioAppearanceGroups,editStudioAppearance} from './appearance-model.ts';
 import {initialWardrobe} from '../operator-wardrobe-data.ts';
 import type {StudioEntry} from './navigation.ts';
@@ -31,6 +32,7 @@ const equipment=createStudioOperatorEquipment({
   groups:(member,slot)=>studioAppearanceGroups(member.loadout,member.wardrobe??initialWardrobe(),slot,member.appearanceSeed),
   choose:(id,slot,group,choice)=>draft.change(id,roster=>{
    const member=roster.members.find(m=>m.id===id);if(!member)return roster;
+   if(group==='uniform-set')return matchStudioUniform(roster,id,slot,choice);
    const next=editStudioAppearance(member.loadout,member.wardrobe,slot,group,choice,member.appearanceSeed);
    return next===member.wardrobe?roster:setRosterWardrobe(roster,id,next);
   })==='changed'

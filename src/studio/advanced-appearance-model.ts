@@ -8,6 +8,10 @@ import {topColorwayChoices,resolvedTopColorway,garmentColorValues,isButtonUpFlan
 import {M1956_VARIANTS} from '../operator-m1956-policy.ts';
 import {ALICE_LC2_LOADS} from '../operator-alice-lc2-policy.ts';
 import {identityMarkingChoices,setIdentityMarking,type MarkingSlot} from '../operator-identity-markings.ts';
+import {pairedUniformFor} from '../operator-uniform-pairing.ts';
+import {coordinateOutfit,suggestOutfitEquipmentSolids} from '../operator-material-coordination.ts';
+import {headwearCamoChoices} from '../operator-headwear-camo.ts';
+import {isH1ModernHelmet,readHelmetSetup} from '../operator-helmet-setup-policy.ts';
 import type {AppearanceChoice,AppearanceGroup} from './appearance-model.ts';
 
 const title=(id:string)=>id.replaceAll('-',' ').replace(/^./,c=>c.toUpperCase());
@@ -53,6 +57,37 @@ export function studioAdvancedAppearanceGroups(kit:EquipmentLoadout,w:WardrobeOp
   if(rig==='alice-lc2')add('alice-load','ALICE field load','details',ALICE_LC2_LOADS.map(id=>({
    id,label:title(id),selected:(w.aliceLoad??'standard')===id,change:now=>({...now,aliceLoad:id})
   })));
+ }
+ if(slot==='top'||slot==='legs'){
+  const pair=pairedUniformFor(slot==='top'?'top':'trousers',w,kit);
+  if(pair)add('uniform-set','Match uniform cut','details',[{
+   id:pair.id,label:'Match '+title(pair.id),selected:looks[pair.slot]===pair.id,
+   note:'Matches the garment cut; fabric preferences are retained.',
+   // Actual matching can require a physical gear change. Only the roster
+   // transaction owner may execute this action.
+   change:now=>now
+  }]);
+ }
+ if(slot==='top'&&kit.slots.top!=='top-none'){
+  const suggestions=suggestOutfitEquipmentSolids(w,looks,'coordinated');
+  if(suggestions.length){
+   const note=suggestions.map(x=>x.channel+': '+GARMENT_SOLID_COLORS[x.color].label).join(' · ');
+   add('outfit-coordination','Coordinate equipment colors','materials',[
+    {id:'fill',label:'Fill unset colors',selected:false,note,change:now=>coordinateOutfit(now,looks,{profile:'coordinated',scope:'unset'})},
+    {id:'replace',label:'Apply coordinated palette',selected:false,note:'Replaces manual equipment fabric choices · '+note,change:now=>coordinateOutfit(now,looks,{profile:'coordinated',scope:'replace'})},
+    {id:'authentic',label:'Reference-guided finishes',selected:false,note:'Replaces manual equipment fabric choices',change:now=>coordinateOutfit(now,looks,{profile:'authentic',scope:'replace'})}
+   ]);
+  }
+  const print=w.fabricCamo?.top;
+  if(print&&headwearCamoChoices(looks.headwear).includes(print)){
+   add('outfit-headwear','Match uniform to headwear','materials',[{
+    id:'match-cover',label:'Match headwear print',selected:w.headwearCamo===print&&
+     (!isH1ModernHelmet(looks.headwear)||readHelmetSetup(w.helmetSetup).cover==='fitted'),
+    camo:print,note:'Changes headwear fabric only; shell color and other gear remain unchanged.',
+    change:now=>({...now,headwearCamo:print,headwearCamoRoll:now.headwearCamo===print?now.headwearCamoRoll:0,
+     helmetSetup:isH1ModernHelmet(looks.headwear)?readHelmetSetup({...now.helmetSetup,cover:'fitted'}):now.helmetSetup})
+   }]);
+  }
  }
  const markings:readonly (readonly [MarkingSlot,string])[]=slot==='top'?
   [['leftShoulder','Left shoulder patch'],['rightShoulder','Right shoulder patch'],['armband','Field armband']]:
