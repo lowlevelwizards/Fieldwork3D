@@ -19,8 +19,8 @@ const label=(id:string)=>id.replaceAll('-',' ').replace(/^./,s=>s.toUpperCase())
 export function studioHeadwearGroups(kit:EquipmentLoadout,w:WardrobeOptions):AppearanceGroup[]{
  const outfit=resolvedWardrobe(w,kit),shell=outfit.headwear,modern=isH1ModernHelmet(shell),cut=ballisticHelmetCut(shell);
  const groups:AppearanceGroup[]=[];
- const add=(id:string,name:string,choices:AppearanceChoice[],tab:AppearanceGroup['tab']='details')=>{
-  if(choices.length)groups.push({id,label:name,tab,choices});
+ const add=(id:string,name:string,choices:AppearanceChoice[],tab:AppearanceGroup['tab']='details',camoBrowser?:AppearanceGroup['camoBrowser'])=>{
+  if(choices.length)groups.push({id,label:name,tab,choices,camoBrowser});
  };
  const options=<T extends string>(id:string,name:string,values:readonly T[],current:T,change:(now:WardrobeOptions,value:T)=>WardrobeOptions)=>{
   add(id,name,values.map(value=>({id:value,label:label(value),selected:current===value,change:now=>change(now,value)})));
@@ -39,7 +39,7 @@ export function studioHeadwearGroups(kit:EquipmentLoadout,w:WardrobeOptions):App
   const choices:AppearanceChoice[]=[{id:'plain',label:'Plain fabric',selected:!current,change:now=>({...now,headwearCamo:undefined})},
    ...prints.map(id=>({id,label:HEADWEAR_CAMO_RECIPES[id].label,camo:id,selected:current===id,change:(now:WardrobeOptions)=>({...now,headwearCamo:id,headwearCamoRoll:0})}))];
   if(current)choices.push({id:'reroll',label:'Reroll fabric cut',selected:false,change:now=>({...now,headwearCamoRoll:nextHeadwearCamoRoll(now.headwearCamoRoll)})});
-  add('head-print',modern?'Cover camouflage':'Headwear camouflage',choices,'materials');
+  add('head-print',modern?'Cover camouflage':'Headwear camouflage',choices,'materials',{key:shell==='pasgt'?'studio:pasgt-cover':'studio:headwear',reference:w.fabricCamo?.top??null});
  }
  if(shell==='beret')options('beret-drape','Beret drape',['left','right'] as const,w.beretDrape??'right',(now,value)=>({...now,beretDrape:value}));
  if(shell==='soviet-steel')options('ssh40-strap','Chinstrap',['fastened','unfastened'] as const,w.ssh40Chinstrap??'fastened',(now,value)=>({...now,ssh40Chinstrap:value}));
@@ -55,7 +55,7 @@ export function studioHeadwearGroups(kit:EquipmentLoadout,w:WardrobeOptions):App
    add('m1-cover-print','Cover camouflage',[
     {id:'plain',label:'Plain fabric',selected:!w.helmetCoverCamo||!values.includes(w.helmetCoverCamo),change:now=>({...now,helmetCoverCamo:undefined})},
     ...values.map(id=>({id,label:HEADWEAR_CAMO_RECIPES[id].label,camo:id,selected:w.helmetCoverCamo===id,change:(now:WardrobeOptions)=>({...now,helmetCoverCamo:id})}))
-   ],'materials');
+   ],'materials',{key:'studio:m1-cover',reference:w.fabricCamo?.top??null});
   }
   options('m1-band','Retaining band',HELMET_BANDS,w.helmetBand??'none',(now,value)=>({...now,helmetBand:value}));
   options('m1-net','Coarse net',HELMET_NET_STYLES,w.helmetNet??'none',(now,value)=>({...now,helmetNet:value}));

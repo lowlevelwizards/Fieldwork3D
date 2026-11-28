@@ -76,3 +76,16 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 /* SU6.2d: cosmetic items share the horizontal item card presentation. */
 .fw-studio-accessory-thumb{display:grid;place-items:center;width:80px;height:58px;overflow:hidden;background:var(--fw-bg);border-radius:3px}
 .fw-studio-accessory-thumb img{width:100%;height:100%;object-fit:contain}
+
+/* SU6.3: reuse original camouflage browsing controls in a scoped disclosure. */
+.fw-studio-camo-library{padding:4px 6px;border-top:1px solid var(--fw-panel-border)}
+.fw-studio-camo-library summary{cursor:pointer;font:700 12px var(--fw-font-menu);padding:6px 0}
+.fw-studio-camo-library .fw-material-browser{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.fw-studio-camo-library .fw-material-search{min-height:34px;max-width:100%;flex:1 1 170px}
+.fw-studio-camo-library .fw-material-filter-row{display:flex;gap:4px;flex-wrap:wrap}
+.fw-studio-camo-library .fw-material-filter{display:flex;flex-direction:column;font-size:10px;max-width:100%}
+.fw-studio-camo-library select,.fw-studio-camo-library input,.fw-studio-camo-library button{background:var(--fw-panel);color:var(--fw-text);border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm);padding:4px}
+.fw-studio-camo-library .fw-material-favorite{min-width:28px;min-height:28px;font-size:17px}
+.fw-studio-print-card{position:relative;flex:0 0 94px;display:flex;flex-direction:column;align-items:stretch;gap:2px}
+.fw-studio-print-card .fw-studio-appearance-choice{flex:1 1 auto;width:100%}
+.fw-studio-camo-library .fw-camo-results{display:block;font-size:10px;padding:4px 0}

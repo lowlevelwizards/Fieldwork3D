@@ -2,6 +2,7 @@ import {createEquipmentWorkspace} from '../ui/equipment-workspace.ts';
 import {OUTFITTER_ZONE_LABELS,previewFocusForOutfitterSlot} from '../ui/outfitter-zone-nav.ts';
 import type {EquipmentThumbnailTarget} from '../equipment-preview.ts';
 import type {LoadoutSlot} from '../equipment-loadouts.ts';
+import {recordCamoRecent} from '../operator-material-browser.ts';
 import {renderStudioAppearance,clearStudioAppearance} from './appearance-panel.ts';
 import type {AppearanceGroup,AppearanceTab} from './appearance-model.ts';
 import type {StudioRoute} from './navigation.ts';
@@ -30,7 +31,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
  createWorkspace:()=>Workspace=createEquipmentWorkspace):StudioWorkspaceMount{
  const workspace=createWorkspace();
  const azimuths=new Map<string,number>();
- const appearanceMemory=new Map<string,{groupId?:string;scroll:Map<string,number>}>();
+ const appearanceMemory=new Map<string,{groupId?:string;scroll:Map<string,number>;expanded?:Set<string>}>();
  const itemGroupMemory=new Map<string,string>();
  let mounted=false;
  return (host,initial,actions:StudioWorkspaceActions)=>{
@@ -139,6 +140,8 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
      renderStudioAppearance(appearanceHost,itemGroup?[itemGroup]:groups,tab,current.locked,(group,choice)=>{
       if(disposed||token!==panelGeneration||current.locked)return;
       const changed=ports.appearance?.choose(id,slot,group,choice);
+      const pattern=groups.find(g=>g.id===group)?.choices.find(c=>c.id===choice)?.camo;
+      if(changed&&pattern)recordCamoRecent(pattern);
       refresh();if(!changed)setNote('Appearance change unavailable.');
      },memory,target=>{
       if(disposed||token!==panelGeneration)return null;

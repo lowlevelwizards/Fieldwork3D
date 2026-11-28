@@ -1,4 +1,7 @@
 import {headwearCamoPixels,headwearCamoSize} from '../operator-headwear-camo.ts';
+import {createCamoBrowseControls,createCamoFavoriteButton,createCamoResultSummary} from '../operator-material-browser-ui.ts';
+import {readCamoBrowserPrefs,camoBrowseSection} from '../operator-material-browser.ts';
+import {browseStudioPrintChoices,isStudioPrint} from './appearance-browser.ts';
 import type {AppearanceChoice,AppearanceGroup,AppearanceTab} from './appearance-model.ts';
 type Thumbnail=NonNullable<AppearanceChoice['thumbnail']>;
 const retire=new WeakMap<HTMLElement,()=>void>();
@@ -6,7 +9,7 @@ export function clearStudioAppearance(host:HTMLElement){retire.get(host)?.();ret
 /** Small, scoped DOM surface; real authored textile pixels, no new WebGL. */
 export function renderStudioAppearance(host:HTMLElement,groups:readonly AppearanceGroup[],tab:AppearanceTab,
  locked:boolean,onChoose:(groupId:string,choiceId:string)=>void,
- memory?:{groupId?:string;scroll:Map<string,number>},
+ memory?:{groupId?:string;scroll:Map<string,number>;expanded?:Set<string>},
  renderThumbnail?:(target:Thumbnail)=>Promise<string|null>|null){
  const doc=host.ownerDocument;clearStudioAppearance(host);
  const available=groups.filter(g=>g.tab===tab);
@@ -30,7 +33,7 @@ export function renderStudioAppearance(host:HTMLElement,groups:readonly Appearan
   const title=doc.createElement('h3');title.textContent=group.label;title.hidden=available.length>1;
   const rail=doc.createElement('div');rail.className='fw-studio-appearance-choices';
   const jobs=new Map<HTMLElement,{frame:HTMLElement;target:Thumbnail}>();
-  for(const choice of group.choices){
+  const makeChoice=(choice:AppearanceChoice)=>{
    const b=doc.createElement('button');b.type='button';b.className='fw-studio-appearance-choice';
    b.setAttribute('aria-pressed',String(choice.selected));b.disabled=locked||!!choice.disabled;
    if(choice.note)b.title=choice.note;
@@ -47,9 +50,44 @@ export function renderStudioAppearance(host:HTMLElement,groups:readonly Appearan
    }
    const name=doc.createElement('span');name.textContent=choice.label;b.append(name);
    if(choice.note){const note=doc.createElement('small');note.textContent=choice.note;b.append(note);}
-   b.addEventListener('click',()=>{if(host.contains(b)&&!locked&&!choice.disabled&&(!choice.selected||choice.toggle))onChoose(group.id,choice.id);});rail.append(b);
-  }
-  section.append(title,rail);host.append(section);
+   b.addEventListener('click',()=>{if(host.contains(b)&&!locked&&!choice.disabled&&(!choice.selected||choice.toggle))onChoose(group.id,choice.id);});return b;
+  };
+  const library=group.camoBrowser;
+  const prints=library?group.choices.filter(isStudioPrint):[];
+  for(const choice of group.choices)if(!library||!isStudioPrint(choice))rail.append(makeChoice(choice));
+  section.append(title,rail);
+  if(library&&prints.length){
+   const disclosure=doc.createElement('details');disclosure.className='fw-studio-camo-library';
+   const summary=doc.createElement('summary');summary.textContent='CAMOUFLAGE · '+prints.length+' compatible patterns';disclosure.append(summary);
+   const activePrint=prints.find(c=>c.selected)?.camo??null;
+   const prefsKey='camo:'+group.id;
+   disclosure.open=memory?.expanded?.has(prefsKey)??false;
+   disclosure.addEventListener('toggle',()=>{
+    if(!host.contains(disclosure))return;
+    if(memory){memory.expanded??=new Set();if(disclosure.open)memory.expanded.add(prefsKey);else memory.expanded.delete(prefsKey);}
+    if(disclosure.open)paint();
+   });
+   const printRail=doc.createElement('div');printRail.className='fw-studio-appearance-choices';
+   const state=createCamoBrowseControls(disclosure,library.key,()=>paint());
+   const showResults=createCamoResultSummary(disclosure);
+   disclosure.append(printRail);section.append(disclosure);
+   function paint(){
+    if(!host.contains(disclosure)||!disclosure.open)return;
+    const scroll=printRail.scrollLeft,prefs=readCamoBrowserPrefs();
+    const options={state,active:activePrint,reference:library?.reference,prefs};
+    const ordered=browseStudioPrintChoices(prints,options);
+    printRail.replaceChildren();showResults(ordered.map(c=>c.camo!),prints.length,activePrint);
+    for(const choice of ordered){
+     if(!isStudioPrint(choice))continue;
+     const wrap=doc.createElement('div');wrap.className='fw-studio-print-card';
+     const card=makeChoice(choice);card.title=camoBrowseSection(choice.camo,options);
+     wrap.append(card,createCamoFavoriteButton(choice.camo,prefs.favorites.includes(choice.camo),paint,locked));printRail.append(wrap);
+    }
+    if(!ordered.length){const note=doc.createElement('small');note.textContent='No compatible pattern matches these filters.';printRail.append(note);}
+    printRail.scrollLeft=scroll;
+   }
+   host.append(section);if(disclosure.open)paint();
+  }else host.append(section);
   if(memory){rail.scrollLeft=memory.scroll.get(group.id)??0;rail.addEventListener('scroll',()=>{if(host.contains(rail))memory.scroll.set(group.id,rail.scrollLeft);});}
   if(renderThumbnail&&jobs.size)retire.set(host,scheduleAppearanceThumbnails(rail,jobs,renderThumbnail));
  }

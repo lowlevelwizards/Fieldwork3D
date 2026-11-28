@@ -18,7 +18,7 @@ export type AppearanceChoice=Readonly<{
  thumbnail?:Readonly<{slot:'facewear'|'eyewear'|'headset'|'knees'|'wrist';id:string}>;
  change:(wardrobe:WardrobeOptions)=>WardrobeOptions;
 }>;
-export type AppearanceGroup=Readonly<{id:string;label:string;tab:AppearanceTab;choices:readonly AppearanceChoice[]}>;
+export type AppearanceGroup=Readonly<{id:string;label:string;tab:AppearanceTab;choices:readonly AppearanceChoice[];camoBrowser?:Readonly<{key:string;reference?:HeadwearCamoId|null}>}>;
 const CHANNELS:Partial<Record<LoadoutSlot,FabricCamoChannel>>={top:'top',legs:'trousers',armor:'armor',rig:'gear',backpack:'pack'};
 const label=(id:string)=>id.replaceAll('-',' ').replace(/^./,s=>s.toUpperCase());
 export function studioAppearanceGroups(kit:EquipmentLoadout,w:WardrobeOptions,slot:LoadoutSlot,appearanceSeed=0):AppearanceGroup[]{
@@ -59,7 +59,7 @@ export function studioAppearanceGroups(kit:EquipmentLoadout,w:WardrobeOptions,sl
    else if(!p&&s&&solids.includes(s)&&(pattern||manual!==s))
     choices.push({id:'match',label:'Match '+other,selected:false,hex:GARMENT_SOLID_COLORS[s].hex,change:now=>setWardrobeFabricSolid(now,channel,s,outfit)});
   }
-  if(solids.length||prints.length)groups.push({id:'fabric',label:'Fabric material',tab:'materials',choices});
+  if(solids.length||prints.length)groups.push({id:'fabric',label:'Fabric material',tab:'materials',choices,camoBrowser:prints.length?{key:'studio:'+channel,reference:w.fabricCamo?.top??null}:undefined});
  }
  if(slot==='belt'){
   const values=beltSolidChoices(outfit.beltStyle);
