@@ -533,3 +533,7 @@ Detailed cards still project selected IDs synchronously, but each category's exp
 ### SU12.2 — actual equipped build entry
 
 Contextual primary/secondary Arsenal routes now expose an Edit Equipped Build action, sourcing a fresh typed recipe from the current draft instead of a factory approximation. General Arsenal routes do not show it. Synthetic primary source ID is deliberately outside the saved-library ID namespace; Save Build remains independent and refreshes the existing gallery. Secondary library refresh uses the same existing card renderer. Existing contextual quote and commit capabilities continue to gate Apply. New domain regression tests pending.
+
+### SU18/19.5 — opt-in entry-point convergence
+
+Existing Quick Play Equipment and Campaign personnel Loadout actions now opt into the same contextual Operators workspace; existing Arsenal actions open the contextual primary gallery with exact return category. The original appearance entry also uses the common route gate. Preserve phase/replay/slot and epoch guards, lazy loading and destination-specific fallbacks. Default remains legacy until browser acceptance and missing capability parity are verified. The existing Campaign Armory procurement and accepted-contract preparation paths remain unchanged.

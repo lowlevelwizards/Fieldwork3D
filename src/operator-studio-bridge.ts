@@ -1,3 +1,4 @@
+import type {StudioEntry} from './studio/navigation.ts';
 /** Stage 10c: same-origin embedded Operator Studio bridge.
  * Campaign and Quick Play saves remain in the tactical application.
  */
@@ -123,28 +124,33 @@ function openLegacyOperatorStudio(id?:string,requestedMode?:'quick'|'campaign'){
   studioFrame!.src=url.href;
  }else if(studioReady)sendStudioInit();
 }
-function openOperatorStudio(id?:string,requestedMode?:'quick'|'campaign'){
- if(!unifiedEnabled()){openLegacyOperatorStudio(id,requestedMode);return;}
- if(unified||unifiedOpening)return;
- const mode=requestedMode??(config.getMode()==='home'||config.getMode()==='mission'?'campaign':'quick');
+/** Accept only a currently eligible route; restore its own fallback on failure. */
+function tryOpenUnified(id:string|undefined,mode:'quick'|'campaign',entry:StudioEntry,fallback:()=>void):boolean{
+ if(!unifiedEnabled())return false;
+ if(unified||unifiedOpening)return true;
  const eligible=()=>!config.isReplaying()&&(mode==='campaign'?config.getMode()==='home'&&!!config.getCampaign()&&!config.getCampaign()?.activeContractId:
   config.getMode()==='menu'||config.getMode()==='quick'&&config.getSession().phase==='planning');
- if(!eligible()){openLegacyOperatorStudio(id,mode);return;}
+ if(!eligible())return false;
  const selected=id??(mode==='campaign'?config.getCampaign()?.operators[0]?.id:config.getSelected())??'rook';
  const openingMode=config.getMode(),openingSlot=config.getCampaignSlot?.();
- // Never leave a warm legacy iframe rendering behind the unified host.
+ const current=()=>eligible()&&config.getMode()===openingMode&&config.getCampaignSlot?.()===openingSlot;
  if(studioOverlay){studioOverlay.hidden=true;if(studioFrame)studioFrame.src='about:blank';studioReady=false;studioInitSentEpoch=-1;}
  if(studioReleaseTimer!==null){clearTimeout(studioReleaseTimer);studioReleaseTimer=null;}
  const epoch=++unifiedEpoch;unifiedOpening=true;
  void import('./studio/contextual-host.ts').then(({mountContextualStudio})=>{
   if(epoch!==unifiedEpoch)return;
-  if(!eligible()||config.getMode()!==openingMode||config.getCampaignSlot?.()!==openingSlot){unifiedOpening=false;return;}
+  if(!current()){unifiedOpening=false;return;}
   const container=document.createElement('div');container.className='fw-contextual-studio-overlay';
   unifiedHost=container;document.body.append(container);
   const cleanup=()=>{container.remove();if(unifiedHost===container){unifiedHost=null;unified=null;unifiedOpening=false;}};
-  try{unified=mountContextualStudio(container,config,mode,selected,cleanup);unifiedOpening=false;}
-  catch{cleanup();if(eligible())openLegacyOperatorStudio(id,mode);}
- }).catch(()=>{if(epoch===unifiedEpoch){unifiedOpening=false;if(eligible())openLegacyOperatorStudio(id,mode);}});
+  try{unified=mountContextualStudio(container,config,mode,selected,cleanup,entry);unifiedOpening=false;}
+  catch{cleanup();if(current())fallback();}
+ }).catch(()=>{if(epoch===unifiedEpoch){unifiedOpening=false;if(current())fallback();}});
+ return true;
+}
+function openOperatorStudio(id?:string,requestedMode?:'quick'|'campaign'){
+ const mode=requestedMode??(config.getMode()==='home'||config.getMode()==='mission'?'campaign':'quick');
+ if(!tryOpenUnified(id,mode,{workspace:'operators'},()=>openLegacyOperatorStudio(id,mode)))openLegacyOperatorStudio(id,mode);
 }
 document.getElementById('openOperatorStudio')?.addEventListener('click',()=>
  openOperatorStudio(config.getSelected(),'quick'));
@@ -231,6 +237,6 @@ window.addEventListener('message',event=>{
  }
 });
 
- return {open:openOperatorStudio,close:closeOperatorStudio,
+ return {open:openOperatorStudio,tryOpenUnified,close:closeOperatorStudio,
    get visible(){return unifiedOpening||!!unifiedHost||!!studioOverlay&&!studioOverlay.hidden;}};
 }

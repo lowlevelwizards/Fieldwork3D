@@ -1,3 +1,4 @@
+import type {StudioEntry} from './navigation.ts';
 /** Opt-in contextual Studio. Same workspace as standalone; authoritative mode state
  * is only replaced after one explicit, successful Apply. */
 import {createStudioModeTransaction} from './mode-transaction.ts';
@@ -29,7 +30,7 @@ import type {OperatorStudioBridgeHooks} from '../operator-studio-bridge.ts';
 import type {RosterState} from '../breach-roster.ts';
 import './studio.css';
 
-export function mountContextualStudio(host:HTMLElement,config:OperatorStudioBridgeHooks,mode:'quick'|'campaign',selected:string,onClose:()=>void){
+export function mountContextualStudio(host:HTMLElement,config:OperatorStudioBridgeHooks,mode:'quick'|'campaign',selected:string,onClose:()=>void,entry:StudioEntry={workspace:'operators'}){
  const openingMode=config.getMode(),slot=config.getCampaignSlot?.();
  const allowed=()=>!config.isReplaying()&&config.getMode()===openingMode&&
   (mode==='quick'?(openingMode==='menu'||openingMode==='quick'&&config.getSession().phase==='planning'):
@@ -140,7 +141,7 @@ export function mountContextualStudio(host:HTMLElement,config:OperatorStudioBrid
  },{gallery:mountArsenalGallery,primary:openArsenalWorkbench,glock:openGlockWorkbench,m9:openM9Inspector});
  const finish=()=>{if(disposed)return;disposed=true;tx.dispose();root.remove();onClose();};
  let shell:ReturnType<typeof mountStudioShell>;
- try{shell=mountStudioShell(body,{context:{mode,operatorId:first.id,returnTo:openingMode},workspaces:{operators:equipment,arsenal},
+ try{shell=mountStudioShell(body,{context:{mode,operatorId:first.id,returnTo:openingMode},entry,workspaces:{operators:equipment,arsenal},
   canLeave:(_from,to)=>to!==null||!tx.dirty||window.confirm('Discard unapplied Studio changes?'),
   onClose:finish,onError:()=>label('Workspace unavailable. Use Back to return.')});}
  catch(error){finish();throw error;}

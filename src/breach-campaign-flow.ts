@@ -71,6 +71,7 @@ export type CampaignFlowHooks={
  launchTraining:()=>void;
  openReplayLibrary:()=>void;openMenuStudio:()=>void;
  openStudio:(id:string)=>void;openArsenal:(id:string)=>void;
+ tryStudioEquipment?:(id:string,fallback:()=>void)=>boolean;
  showBriefing:()=>void;
 };
 export function createBreachCampaignFlow(config:CampaignFlowHooks){
@@ -424,6 +425,7 @@ const campaignScreen=new CampaignScreen({
  setWardrobe:(id,look)=>applyVisibleCampaignAction(
   c=>setCampaignWardrobe(c,id,look),'Operator wardrobe updated'),
  openStudio:(id)=>config.openStudio(id),
+ tryStudioEquipment:(id,fallback)=>config.tryStudioEquipment?.(id,fallback)??false,
  openArsenal:(id)=>{void config.openArsenal(id);},
  exportSave:()=>{if(model.campaign)saveFile(model.campaign);},
  retire:(id)=>{

@@ -43,6 +43,7 @@ export type OperationsBoardHooks={
  saveRoster:()=>boolean;applyRoster:()=>void;refreshHud:()=>void;
  syncSheets:()=>void;history:()=>OperationRecord[];
  enterTrainingRange:()=>void;openStudio:(id:string)=>void;
+ tryStudioEquipment?:(id:string,fallback:()=>void)=>boolean;
  openArsenal:(id:string)=>void;showHelp:(message:string,duration:number)=>void;
 };
 export function createBreachOperationsBoardController(config:OperationsBoardHooks){
@@ -170,7 +171,12 @@ function renderOperationsBoard(){
    }
    renderOperationsBoard();
   };
-  loadoutAction.addEventListener('click',toggleKit);
+  loadoutAction.addEventListener('click',()=>{
+   if(config.tryStudioEquipment?.(member.id,()=>{config.board.hidden=false;expandedQuickKit=member.id;quickKitView='equipment';renderOperationsBoard();config.syncSheets();})){
+    config.board.hidden=true;dispose();config.syncSheets();return;
+   }
+   toggleKit();
+  });
   const look=document.createElement('button');
   look.type='button';look.textContent='APPEARANCE';
   look.setAttribute('aria-label','Customize '+member.callsign+' in Operator Studio');

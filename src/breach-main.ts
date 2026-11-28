@@ -380,7 +380,8 @@ const operationsBoardController=createBreachOperationsBoardController({
    showUiHelp('TEST RANGE · USE TARGET FIRE TO AIM AT TARGET PLATES',6500);
  },
  openStudio:id=>openOperatorStudio(id,'quick'),
- openArsenal:id=>{void openQuickArsenal(id);},showHelp:showUiHelp
+ tryStudioEquipment:(id,fallback)=>studioBridge.tryOpenUnified(id,'quick',{workspace:'operators'},fallback),
+ openArsenal:id=>{if(!studioBridge.tryOpenUnified(id,'quick',{workspace:'arsenal',slot:'primary',returnCategory:'primary'},()=>{void openQuickArsenal(id);}))void openQuickArsenal(id);},showHelp:showUiHelp
 });
 const renderOperationsBoard=operationsBoardController.render;
 
@@ -1471,7 +1472,8 @@ const campaignFlow=createBreachCampaignFlow({
   openReplayLibrary:()=>replayLibrary.openFromMenu(),
   openMenuStudio:()=>openOperatorStudio(persistentRoster.members[0]?.id,'quick'),
   openStudio:id=>openOperatorStudio(id,'campaign'),
-  openArsenal:id=>{void openCampaignArsenal(id);},
+  tryStudioEquipment:(id,fallback)=>studioBridge.tryOpenUnified(id,'campaign',{workspace:'operators'},fallback),
+  openArsenal:id=>{if(!studioBridge.tryOpenUnified(id,'campaign',{workspace:'arsenal',slot:'primary',returnCategory:'primary'},()=>{void openCampaignArsenal(id);}))void openCampaignArsenal(id);},
   showBriefing:showMissionBriefing
 });
 readDispatchIncident=campaignFlow.getIncident;
