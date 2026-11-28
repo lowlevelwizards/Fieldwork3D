@@ -89,3 +89,22 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 .fw-studio-print-card{position:relative;flex:0 0 94px;display:flex;flex-direction:column;align-items:stretch;gap:2px}
 .fw-studio-print-card .fw-studio-appearance-choice{flex:1 1 auto;width:100%}
 .fw-studio-camo-library .fw-camo-results{display:block;font-size:10px;padding:4px 0}
+
+/* SU6.4 — shared research browser stays in the same operator workspace. */
+.fw-studio-equipment[data-reference-open=true]{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(120px,1fr) auto minmax(0,45dvh)}
+.fw-studio-equipment[data-reference-open=true] .fw-studio-equipment-preview,.fw-studio-equipment[data-reference-open=true] .fw-studio-view-controls{grid-column:1}
+.fw-studio-equipment[data-reference-open=true] .fw-studio-equipment-drawer{grid-column:1;grid-row:4;max-height:45dvh}
+.fw-studio-reference-host .studio-reference-panel{display:grid;gap:8px;min-width:0;padding:6px}
+.fw-studio-reference-host .reference-top{display:flex;justify-content:space-between;gap:6px}
+.fw-studio-reference-host .reference-intro{display:block;font-size:11px}
+.fw-studio-reference-host .reference-controls{display:flex;flex-wrap:wrap;gap:4px}
+.fw-studio-reference-host button,.fw-studio-reference-host select,.fw-studio-reference-host input{max-width:100%;min-height:36px;background:var(--fw-panel);color:var(--fw-text);border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm);padding:5px}
+.fw-studio-reference-host .reference-list{display:flex;gap:6px;overflow-x:auto}
+.fw-studio-reference-host .reference-card{flex:0 0 150px;display:grid;gap:4px;text-align:left}
+.fw-studio-reference-host .reference-pattern{display:block;height:44px;overflow:hidden}
+.fw-studio-reference-host .reference-pattern canvas{width:100%;height:100%;object-fit:cover;image-rendering:pixelated}
+.fw-studio-reference-host .reference-card-copy,.fw-studio-reference-host .reference-detail,.fw-studio-reference-host .reference-gap-list{display:grid;gap:5px}
+.fw-studio-reference-host .reference-detail{padding:8px;border:1px solid var(--fw-panel-border)}
+.fw-studio-reference-host .reference-detail p,.fw-studio-reference-host small{font-size:11px;overflow-wrap:anywhere}
+.fw-studio-reference-host .reference-compat-warning{color:var(--fw-warning,#e2be80)}
+@media(orientation:landscape) and (max-height:650px){.fw-studio-equipment[data-reference-open=true]{grid-template-columns:minmax(0,1fr) minmax(0,44%);grid-template-rows:auto minmax(0,1fr) auto}.fw-studio-equipment[data-reference-open=true] .fw-studio-equipment-drawer{grid-column:2;grid-row:2/4;max-height:none}}

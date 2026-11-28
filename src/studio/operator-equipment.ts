@@ -21,6 +21,7 @@ export type StudioEquipmentPorts=Readonly<{
  onAdvanced?:(id:string)=>void;
  listOperators?:()=>readonly {id:string;callsign:string}[];
  onAutoPack?:(id:string)=>boolean;
+ references?:(host:HTMLElement,id:string,view:{current:()=>boolean;preview:(member:Member)=>void;close:(message?:string)=>void})=>{dispose:()=>void};
  appearance?:Readonly<{groups:(member:Member,slot:LoadoutSlot)=>readonly AppearanceGroup[];choose:(id:string,slot:LoadoutSlot,group:string,choice:string)=>boolean}>;
  history?:Readonly<{read:()=>{undoOperator:string|null;redoOperator:string|null;dirty:boolean};undo:()=>boolean;redo:()=>boolean;reset:()=>boolean}>;
 }>;
@@ -52,6 +53,9 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    itemHost.className='fw-studio-item-host';appearanceHost.className='fw-studio-appearance-host';drawer.append(tabs,itemHost,appearanceHost);if(itemPicker)tabs.after(itemPicker);}
   const tabMemory=new Map<LoadoutSlot,'items'|AppearanceTab>();
   let panelGeneration=0;
+  const referenceHost=ports.references?doc.createElement('div'):null;
+  if(referenceHost){referenceHost.className='fw-studio-reference-host';referenceHost.hidden=true;drawer.append(referenceHost);}
+  let referenceActive=false,referenceSession:{dispose:()=>void}|null=null,referenceGeneration=0;
   const note=doc.createElement('p');note.setAttribute('role','status');note.hidden=true;
   const identity=doc.createElement('div');identity.className='fw-studio-equipment-identity';
   const roster=ports.listOperators?doc.createElement('select'):null;
@@ -60,13 +64,15 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   const history=ports.history;
   const historyAction=(label:string,run:()=>boolean)=>{
    const button=doc.createElement('button');button.type='button';button.textContent=label;
-   button.addEventListener('click',()=>{if(!disposed&&run())refresh();});
+   button.addEventListener('click',()=>{if(!disposed&&!referenceActive&&run())refresh();});
    historyControls.append(button);return button;
   };
   const undo=history?historyAction('UNDO',history.undo):null;
   const redo=history?historyAction('REDO',history.redo):null;
   const reset=history?historyAction('RESET ALL',history.reset):null;
   if(history)identity.append(historyControls);
+  const referenceButton=ports.references?doc.createElement('button'):null;
+  if(referenceButton){referenceButton.type='button';referenceButton.textContent='REFERENCES';identity.append(referenceButton);referenceButton.addEventListener('click',()=>{if(referenceActive)closeReference();else openReference();});}
   function updateHistory(){
    if(!history||!undo||!redo||!reset)return;
    const state=history.read();
@@ -94,9 +100,30 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   let gallery:ReturnType<Workspace['mountGallery']>|null=null,railGeneration=0;
   const controls=new Map<LoadoutSlot,HTMLButtonElement>();
   const rememberOrbit=()=>{if(activeId&&workspace.preview?.isReady())azimuths.set(activeId,workspace.preview.getAzimuth());};
-  function select(slot:LoadoutSlot){if(!disposed&&snapshot?.sources.has(slot))actions.selectCategory(route.category===slot?null:slot);}
+  function select(slot:LoadoutSlot){if(!disposed&&!referenceActive&&snapshot?.sources.has(slot))actions.selectCategory(route.category===slot?null:slot);}
   function setNote(message:string){note.textContent=message;note.hidden=!message;}
+  function closeReference(message?:string,restore=true){
+   if(!referenceActive)return;referenceActive=false;referenceGeneration++;
+   const old=referenceSession;referenceSession=null;old?.dispose();
+   if(referenceHost){referenceHost.hidden=true;referenceHost.replaceChildren();}
+   delete root.dataset.referenceOpen;if(referenceButton)referenceButton.textContent='REFERENCES';
+   if(roster)roster.disabled=false;historyControls.hidden=false;rail.hidden=false;
+   if(restore&&!disposed){refresh();if(message)setNote(message);}
+  }
+  function openReference(){
+   if(disposed||referenceActive||!snapshot||!referenceHost||!ports.references)return;
+   const id=snapshot.member.id,token=++referenceGeneration;referenceActive=true;
+   panelGeneration++;workspace.retireGallery();gallery=null;if(appearanceHost)clearStudioAppearance(appearanceHost);
+   if(tabs)tabs.hidden=true;if(itemPicker)itemPicker.hidden=true;itemHost.hidden=true;if(appearanceHost)appearanceHost.hidden=true;
+   drawer.hidden=false;referenceHost.hidden=false;root.dataset.referenceOpen='true';rail.hidden=true;
+   if(roster)roster.disabled=true;historyControls.hidden=true;if(referenceButton)referenceButton.textContent='BACK TO OPERATOR';
+   const current=()=>!disposed&&referenceActive&&token===referenceGeneration&&route.operatorId===id;
+   try{referenceSession=ports.references(referenceHost,id,{current,preview:member=>{if(current()){
+    const p=workspace.mountPreview(previewHost,member,'full');p.setOnTapSlot(null);p.clearTransientSelection();p.focusOn('full');p.setWeaponPresentation(held);
+   }},close:message=>{if(current())closeReference(message);}});}catch{closeReference('Reference browser unavailable.');}
+  }
   function showCategory(){
+   if(referenceActive)return;
    const token=++panelGeneration;
    if(appearanceHost)clearStudioAppearance(appearanceHost);
    if(!snapshot)return;
@@ -176,6 +203,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    snapshot=next?.member.id===route.operatorId?next:null;
    rail.replaceChildren();controls.clear();setNote('');updateHistory();
    if(roster){roster.replaceChildren();for(const member of ports.listOperators?.()??[]){const option=doc.createElement('option');option.value=member.id;option.textContent=member.callsign;roster.append(option);}roster.value=route.operatorId??'';}
+   if(referenceButton)referenceButton.disabled=!snapshot;
    if(!snapshot){activeId=null;workspace.releasePreview();drawer.hidden=true;setNote('Select an available operator.');return;}
    const id=snapshot.member.id,changed=id!==activeId;
    const preview=workspace.mountPreview(previewHost,snapshot.member,'full',azimuths.get(id));
@@ -189,13 +217,13 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    }
    showCategory();
   }
-  function dispose(){if(disposed)return;disposed=true;try{if(appearanceHost)clearStudioAppearance(appearanceHost);rememberOrbit();workspace.dispose();}finally{root.remove();mounted=false;}}
+  function dispose(){if(disposed)return;disposed=true;try{closeReference(undefined,false);if(appearanceHost)clearStudioAppearance(appearanceHost);rememberOrbit();workspace.dispose();}finally{root.remove();mounted=false;}}
   roster?.addEventListener('change',()=>{if(!disposed&&roster.value&&!actions.selectOperator(roster.value,route.category))roster.value=route.operatorId??'';});
   try{refresh();}catch(error){dispose();throw error;}
   return {update(next:StudioRoute){
    if(disposed)return;if(next.workspace!=='operators')throw new Error('Operator route required');
-   const changed=next.operatorId!==route.operatorId;route=next;
+   const changed=next.operatorId!==route.operatorId;if(changed)closeReference(undefined,false);route=next;
    if(changed)refresh();else showCategory();
-  },dispose};
+  },back(){if(!referenceActive)return false;closeReference();return true;},dispose};
  };
 }

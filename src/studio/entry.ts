@@ -10,6 +10,8 @@ import {openGlockWorkbench} from '../arsenal/glock-workbench.ts';
 import {openM9Inspector} from '../arsenal/m9-inspector.ts';
 import {mountStudioShell} from './shell.ts';
 import {createStudioRosterDraft} from './roster-draft.ts';
+import {mountStudioReferences} from './reference-browser.ts';
+import {applyStudioReference,type StudioRoster} from './reference-model.ts';
 import {matchStudioUniform} from './uniform-set.ts';
 import {studioAppearanceGroups,editStudioAppearance} from './appearance-model.ts';
 import {initialWardrobe} from '../operator-wardrobe-data.ts';
@@ -17,7 +19,7 @@ import type {StudioEntry} from './navigation.ts';
 
 const root=document.getElementById('studioRoot');
 if(!root)throw new Error('Missing Studio root');
-const draft=createStudioRosterDraft(initialRoster());
+const draft=createStudioRosterDraft<StudioRoster>(initialRoster());
 const params=new URLSearchParams(location.search);
 const initial=draft.read();
 const operator=initial.members.find(m=>m.id===params.get('operator'))??initial.members[0];
@@ -28,6 +30,8 @@ const entry:StudioEntry=params.get('workspace')==='arsenal'?
 let leaving=false;
 const equipment=createStudioOperatorEquipment({
  listOperators:()=>draft.read().members,
+ references:(host,id,view)=>mountStudioReferences(host,{...view,read:()=>draft.read().members.find(m=>m.id===id)??null,
+  locked:()=>leaving,apply:selection=>view.current()&&!leaving&&draft.change(id,roster=>applyStudioReference(roster,id,selection))==='changed'}),
  appearance:{
   groups:(member,slot)=>studioAppearanceGroups(member.loadout,member.wardrobe??initialWardrobe(),slot,member.appearanceSeed),
   choose:(id,slot,group,choice)=>draft.change(id,roster=>{
