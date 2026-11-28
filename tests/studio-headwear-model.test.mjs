@@ -13,7 +13,7 @@ test('single ballistic model exposes three cuts and preserves cover, accessories
  const before=structuredClone(kit);
  assert.deepEqual(group(w,'helmet-cut').choices.map(c=>c.id),['full','mid','high']);
  const high=pick(w,'helmet-cut','high');assert.equal(high.styles.headwear,'mich-2001');assert.deepEqual(high.helmetSetup,w.helmetSetup);assert.deepEqual(high.helmetField,w.helmetField);assert.deepEqual(kit,before);
- assert.equal(group(w,'head-model').choices.filter(c=>['ach','mich-2001','mich-2002'].includes(c.id)).length,1);
+ assert.equal(group(w,'head-model'),undefined); // model selection now belongs to Items
 });
 test('cover paint is independent and concealed print is retained',()=>{
  const w=wardrobe();assert.equal(group(w,'head-print'),undefined);

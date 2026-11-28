@@ -69,6 +69,8 @@ export function studioDetailedSources(roster:RosterState,member:Member){
 }
 export function studioDetailedThumbnail(member:Member,slot:LoadoutSlot,id:string):EquipmentThumbnailTarget{
  const target=decode(slot,id);
- return target?{kind:'gear',slot,itemId:target.physicalId,appearance:{slot:target.style,id:target.itemId}}:
+ const current=target?resolvedWardrobe(member.wardrobe,member.loadout)[target.style]:null;
+ const appearanceId=target?.style==='headwear'&&target.itemId==='ach'&&ballisticHelmetCut(current)?current!:target?.itemId;
+ return target&&appearanceId?{kind:'gear',slot,itemId:target.physicalId,appearance:{slot:target.style,id:appearanceId}}:
   catalogOutfitterThumbnailTarget(member.loadout,member.weaponConfiguration,slot,id);
 }
