@@ -1,5 +1,6 @@
 import {createEquipmentWorkspace} from '../ui/equipment-workspace.ts';
 import {OUTFITTER_ZONE_LABELS,previewFocusForOutfitterSlot} from '../ui/outfitter-zone-nav.ts';
+import {captureStudioLabFixture,studioLabFixtureUrl} from '../studio-lab-fixture.ts';
 import {INSPECTION_POSES,inspectionPose,type InspectionPoseId} from '../operator-inspection-poses.ts';
 import type {EquipmentThumbnailTarget} from '../equipment-preview.ts';
 import type {FieldCarryLocation} from '../equipment-field-inventory.ts';
@@ -127,6 +128,12 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    const idle=doc.createElement('button');idle.type='button';idle.textContent='IDLE';idle.setAttribute('aria-pressed',String(inspectionAnimation));
    idle.addEventListener('click',()=>{if(disposed)return;inspectionAnimation=!inspectionAnimation;idle.setAttribute('aria-pressed',String(inspectionAnimation));workspace.preview?.setInspectionAnimation(inspectionAnimation);});
    viewControls.append(poses,idle);
+   viewAction('DEBUG',()=>{
+    if(!snapshot||referenceActive)return;
+    const fixture=captureStudioLabFixture(snapshot.member,held,inspectionPoseId);
+    const url=studioLabFixtureUrl(fixture,doc.location.href);
+    doc.defaultView?.open(url.href,'_blank','noopener,noreferrer');
+   });
   }
   function applyInspection(preview:NonNullable<Workspace['preview']>){
    preview.onWeaponVisibilityChange=value=>{held=value;};
