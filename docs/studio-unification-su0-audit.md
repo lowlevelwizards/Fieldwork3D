@@ -502,3 +502,7 @@ Generic mode transaction captures exact serialized baseline, edits detached stat
 ### SU18/19.1 — typed mode command adapters
 
 Project actual Campaign members only for presentation; all mutations use existing Campaign authorities (stock, eligibility, weapon ownership, field quantities, contract lock). Quick Play uses existing roster/secondary authorities. No Campaign secondary or appearance-seed issue without an authorized domain operation. Commands are intended for detached mode transaction staging; production host still gated. New pure tests pending.
+
+### SU18/19.2 — contextual Studio composition
+
+Added opt-in host that mounts the same operator/Arsenal workspaces against mode-owned detached transaction. Explicit Apply publishes and saves only after exact baseline/phase/slot validation. Campaign availability uses canonical state transforms, and its custom build quote shows pending cost; no unsupported secondary or full configuration issuance is exposed in Campaign. Quick Play includes the temporary-issue semantics of existing roster operations. References validate the submitted research proposal before staging. Rename uses the existing mode owner. Existing appearance preset library is shared; Campaign full kit preset migration is still outstanding. Host integration and browser checks pending.

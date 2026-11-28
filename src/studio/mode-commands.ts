@@ -12,7 +12,7 @@ import {matchStudioUniform} from './uniform-set.ts';
 import {pairedUniformFor} from '../operator-uniform-pairing.ts';
 import {editStudioAppearance} from './appearance-model.ts';
 import {applyStudioSecondary,quoteStudioSecondary} from './secondary-draft.ts';
-import type {FieldInventory} from '../equipment-field-inventory.ts';
+import {initialFieldInventory,type FieldInventory} from '../equipment-field-inventory.ts';
 import type {LoadoutSlot} from '../equipment-loadouts.ts';
 import type {ArsenalRecipeV2} from '../arsenal/recipes.ts';
 import type {GlockRecipe} from '../arsenal/glock-saved-builds.ts';
@@ -85,7 +85,7 @@ function campaignCommand(c:CampaignState,id:string,cmd:StudioCommand):CampaignSt
   }
   case 'wardrobe':return setCampaignWardrobe(c,id,cmd.wardrobe);
   case 'field':return equipCampaignFieldInventory(c,id,cmd.inventory,'unified');
-  case 'refit':return equipCampaignFieldInventory(c,id,m.loadout.fieldInventory??{version:1,stacks:[]},'unified');
+  case 'refit':return equipCampaignFieldInventory(c,id,m.loadout.fieldInventory??initialFieldInventory(m.loadout),'unified');
   case 'primary':{const result=commitCampaignArsenalEdit(c,id,cmd.recipe);return result.quote.canCommit?result.state:null;}
   case 'rename':return renameCampaignOperator(c,id,cmd.name);
   // Campaign secondary issue and seed editing require their own approved authorities.

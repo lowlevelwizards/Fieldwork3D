@@ -5,7 +5,7 @@ import {previewStudioReference,previewStudioProposal,type ReferenceSelection} fr
 import type {RosterMember} from '../breach-roster.ts';
 export function mountStudioReferences(host:HTMLElement,ports:{
  read:()=>RosterMember|null;locked:()=>boolean;current:()=>boolean;
- preview:(member:RosterMember)=>void;apply:(selection:ReferenceSelection)=>boolean;close:(message?:string)=>void;
+ preview:(member:RosterMember)=>void;apply:(selection:ReferenceSelection)=>boolean;canApplyEquipment?:()=>boolean;close:(message?:string)=>void;
 }){
  let disposed=false;
  const active=()=>!disposed&&ports.current();
@@ -20,7 +20,7 @@ export function mountStudioReferences(host:HTMLElement,ports:{
  };
  const apply=(selection:ReferenceSelection)=>{
   if(!read()||ports.locked())return;
-  if(selection.kind==='proposal-equipment'&&!window.confirm('Apply the supported historical proposal to this temporary operator? Existing gear and carry may change.'))return;
+  if(selection.kind==='proposal-equipment'&&(ports.canApplyEquipment?.()===false||!window.confirm('Stage the supported historical proposal? Existing gear and carry may change.')))return;
   if(ports.apply(selection))ports.close('Historical derivative applied · undo available.');
   else status.textContent='No change applied. Check proposal compatibility and carry fit.';
  };
@@ -33,7 +33,7 @@ export function mountStudioReferences(host:HTMLElement,ports:{
    try{ports.preview(previewStudioProposal(m,proposal));}catch{status.textContent='Proposal preview unavailable.';}},
   onApplyProposedLook:proposal=>apply({kind:'proposal-look',proposal}),
   onApplyProposedEquipment:proposal=>apply({kind:'proposal-equipment',proposal}),
-  canApplyProposedEquipment:()=>active()&&!ports.locked()
+  canApplyProposedEquipment:()=>active()&&!ports.locked()&&(ports.canApplyEquipment?.()??true)
  });
  browser.show(ports.locked());
  return {dispose(){if(disposed)return;disposed=true;browser.hide();host.replaceChildren();}};

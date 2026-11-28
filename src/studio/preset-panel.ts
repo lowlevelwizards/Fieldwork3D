@@ -5,7 +5,7 @@ import type {StudioRosterMember} from './reference-model.ts';
 type StoragePort={getItem:(key:string)=>string|null;setItem:(key:string,value:string)=>void};
 export function mountStudioPresets(host:HTMLElement,ports:{
  current:()=>boolean;read:()=>StudioRosterMember|null;locked:()=>boolean;
- applyAppearance:(preset:StudioPreset)=>boolean;applyKit:(preset:StudioKitPreset)=>boolean;
+ applyAppearance:(preset:StudioPreset)=>boolean;applyKit?:(preset:StudioKitPreset)=>boolean;
  close:(message?:string)=>void;storage:()=>StoragePort;
 }){
  const doc=host.ownerDocument;
@@ -21,8 +21,8 @@ export function mountStudioPresets(host:HTMLElement,ports:{
    const b=doc.createElement('button');b.type='button';b.textContent=label;b.disabled=disabled;
    b.addEventListener('click',()=>{if(active()&&host.contains(b)&&!b.disabled)run();});return b;
   }
-  head.append(button('BACK TO ITEMS',()=>ports.close()),button('APPEARANCE',()=>{scope='appearance';selected='';render();},scope==='appearance'),
-   button('OPERATOR CONFIGURATION',()=>{scope='kit';selected='';render();},scope==='kit'));
+  head.append(button('BACK TO ITEMS',()=>ports.close()),button('APPEARANCE',()=>{scope='appearance';selected='';render();},scope==='appearance'));
+  if(ports.applyKit)head.append(button('OPERATOR CONFIGURATION',()=>{scope='kit';selected='';render();},scope==='kit'));
   const status=doc.createElement('p');status.setAttribute('role','status');status.textContent=message||(!storageAvailable?'Preset storage unavailable.':'');
   const help=doc.createElement('p');help.textContent=scope==='appearance'?'Compatible appearance only. Uses your existing Studio preset library.':
    'Primary and supported secondary builds, wearables, field equipment quantities and appearance. No owned items, magazine serials or campaign records are saved. Old configurations without a sidearm field retain the current sidearm.';
@@ -36,7 +36,7 @@ export function mountStudioPresets(host:HTMLElement,ports:{
   const row=rows.find(x=>x.name===selected),locked=ports.locked();
   actions.append(button('APPLY',()=>{
    if(ports.locked())return;
-   const result=scope==='appearance'?ports.applyAppearance(row as StudioPreset):ports.applyKit(row as StudioKitPreset);
+   const result=scope==='appearance'?ports.applyAppearance(row as StudioPreset):ports.applyKit?.(row as StudioKitPreset);
    if(result)ports.close('Preset applied · undo available.');else status.textContent='No change applied or configuration cannot fit current equipment.';
   },!row||locked));
   actions.append(button('SAVE CURRENT',()=>{
