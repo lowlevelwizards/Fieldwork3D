@@ -71,9 +71,11 @@ export function renderStudioAppearance(host:HTMLElement,groups:readonly Appearan
    const state=createCamoBrowseControls(disclosure,library.key,()=>paint());
    const showResults=createCamoResultSummary(disclosure);
    disclosure.append(printRail);section.append(disclosure);
+   const scrollKey='prints:'+group.id;
+   printRail.addEventListener('scroll',()=>{if(host.contains(printRail)&&memory)memory.scroll.set(scrollKey,printRail.scrollLeft);});
    function paint(){
     if(!host.contains(disclosure)||!disclosure.open)return;
-    const scroll=printRail.scrollLeft,prefs=readCamoBrowserPrefs();
+    const scroll=memory?.scroll.get(scrollKey)??printRail.scrollLeft,prefs=readCamoBrowserPrefs();
     const options={state,active:activePrint,reference:library?.reference,prefs};
     const ordered=browseStudioPrintChoices(prints,options);
     printRail.replaceChildren();showResults(ordered.map(c=>c.camo!),prints.length,activePrint);

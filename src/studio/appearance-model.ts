@@ -10,6 +10,7 @@ import {canonicalFootwear,FOOTWEAR,footwearColor,resolveFootwearHem} from '../op
 import {beltSolidChoices} from '../operator-belt-profile.ts';
 import {studioHeadwearGroups} from './headwear-model.ts';
 import {studioHeadAccessoryGroups} from './head-accessory-model.ts';
+import {studioAdvancedAppearanceGroups} from './advanced-appearance-model.ts';
 
 export type AppearanceTab='items'|'materials'|'details';
 export type AppearanceChoice=Readonly<{
@@ -92,7 +93,7 @@ export function studioAppearanceGroups(kit:EquipmentLoadout,w:WardrobeOptions,sl
   if(values.length>1)groups.push({id:'hem',label:'Trouser hem',tab:'details',choices:values.map(id=>({
    id,label:label(id),selected:resolveFootwearHem(outfit.trousers,outfit.footwear,w.trouserHem)===id,change:now=>({...now,trouserHem:id})}))});
  }
- return groups;
+ return [...groups,...studioAdvancedAppearanceGroups(kit,w,slot)];
 }
 /** Rebuild choices from the CURRENT authorized snapshot. Unknown/stale choices are inert. */
 export function editStudioAppearance(kit:EquipmentLoadout,w:WardrobeOptions,slot:LoadoutSlot,groupId:string,choiceId:string,appearanceSeed=0):WardrobeOptions{
