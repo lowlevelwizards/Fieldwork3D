@@ -115,9 +115,9 @@ try{
    }else{
     await page.locator('#campaign-tab-personnel').click();
     const person=page.locator('.campaign-person').first();
-    const details=person.locator('.campaign-person-expand');
-    if(!await details.evaluate(el=>el.open))await details.locator(':scope > summary').click();
-    await person.getByRole('button',{name:'APPEARANCE · OPEN STUDIO'}).click();
+    // Personnel exposes an accessible appearance action, distinct from the
+    // Armory-only APPEARANCE · OPEN STUDIO button.
+    await person.getByRole('button',{name:/^Edit .* appearance in Operator Studio$/}).click();
    }
    await overlay.locator('canvas').first().waitFor({state:'visible',timeout:45000});
   };

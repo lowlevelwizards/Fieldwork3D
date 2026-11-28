@@ -537,3 +537,7 @@ Contextual primary/secondary Arsenal routes now expose an Edit Equipped Build ac
 ### SU18/19.5 — opt-in entry-point convergence
 
 Existing Quick Play Equipment and Campaign personnel Loadout actions now opt into the same contextual Operators workspace; existing Arsenal actions open the contextual primary gallery with exact return category. The original appearance entry also uses the common route gate. Preserve phase/replay/slot and epoch guards, lazy loading and destination-specific fallbacks. Default remains legacy until browser acceptance and missing capability parity are verified. The existing Campaign Armory procurement and accepted-contract preparation paths remain unchanged.
+
+### Integration gate checkpoint
+
+At dfd5556 the shared TypeScript build now succeeds. Operator acceptance completed standalone desktop/portrait/landscape, diagnostic fixture and Quick Play contextual checks, but Campaign fixture timed out because it searched for Armory's appearance button on the Personnel card; use its actual accessible action. Ground Zero D3.30 movement benchmark independently reports 76/88 arrivals, 15/22 complete squads against a 16-squad minimum and physical-obstruction evidence failures. No movement gate modified, no assumption that this is unrelated until a baseline comparison. Production cutover remains gated. New Campaign recipes, deferred quotes, equipped build navigation and opt-in convergence await consolidated validation.
