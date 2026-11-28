@@ -490,3 +490,7 @@ Extend existing operator-studio-smoke workflow and its consolidated ownership ro
 ### SU14 / SU16.1 — player inspection poses
 
 Shared presentation-only low/high/ready/crouched registry using the existing operator rig, session weapon visibility and optional idle toggle. Nondefault poses are static; gear thumbnails retain standing capture and restore active pose. No live simulation or Lab deletion. Browser acceptance pending.
+
+### SU12 acceptance reconciliation
+
+At a0d7c66 integrated Chromium acceptance passed desktop/portrait/landscape (cold 3256/2287/2209 ms, warm operator switch roundtrip 207 ms). One initial context per viewport; desktop allocated four contexts cumulatively and lost three on explicit retirement. These are runner measurements, not device guarantees. Secondary legacy source assertions incorrectly required no contextual Apply even with an operator authority. Replace them with stricter assertions that general gallery remains build-only, contextual Apply requires both quote and commit, and no operator picker/manual placement is introduced. No live cutover.

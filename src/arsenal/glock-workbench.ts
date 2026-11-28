@@ -1,5 +1,6 @@
 /** Secondary Arsenal Workbench: real 3D, reversible weapon edits and saved builds.
- * Loadout placement and equipping belong to the shared equipment screen.
+ * General gallery remains build-only. Contextual Apply requires an explicit
+ * host quote and commit capability; the workbench never writes inventory.
  * No invented compatibility sockets, ammunition, recoil or gameplay guns.
  */
 import {GLOCK_APPEARANCE_REFERENCES}
@@ -46,7 +47,7 @@ export function openGlockWorkbench(start:GlockRecipe,context:GlockWorkbenchConte
  const modelButton=action('CHOOSE MODEL');
  const loadButton=action('LOAD BUILD');
  const saveButton=action('SAVE BUILD','arsenal-wb-action arsenal-wb-save');
- const applyButton=context.onApply?action(context.applyLabel??'APPLY TO OPERATOR','arsenal-wb-action arsenal-wb-save'):null;
+ const applyButton=context.onApply&&context.quote?action(context.applyLabel??'APPLY TO OPERATOR','arsenal-wb-action arsenal-wb-save'):null;
  primary.append(modelButton,loadButton,saveButton);if(applyButton)primary.append(applyButton);
  const utility=document.createElement('div');utility.className='arsenal-wb-utility-actions';
  const undoButton=action('UNDO'),redoButton=action('REDO');
@@ -85,7 +86,7 @@ export function openGlockWorkbench(start:GlockRecipe,context:GlockWorkbenchConte
   finishTab=action('FINISH','arsenal-wb-category');
  const savedTab=action('SAVED BUILDS','arsenal-wb-category');
  const carryTab=action('CARRY','arsenal-wb-category');
- tabs.append(modelTab,sightsTab,accessoriesTab,finishTab);if(context.onApply)tabs.append(carryTab);tabs.append(savedTab);
+ tabs.append(modelTab,sightsTab,accessoriesTab,finishTab);if(applyButton)tabs.append(carryTab);tabs.append(savedTab);
  const choices=document.createElement('section');choices.className='arsenal-wb-panel glock-wb-panel';
  const subtitle=document.createElement('h3');const grid=document.createElement('div');
  grid.className='arsenal-wb-option-list glock-wb-options';
@@ -120,8 +121,8 @@ export function openGlockWorkbench(start:GlockRecipe,context:GlockWorkbenchConte
  surface.bindKeys(onKeys);
  back.addEventListener('click',close);
  applyButton?.addEventListener('click',()=>{
-  if(surface.disposed||!context.onApply||applyButton.disabled)return;
-  const quote=context.quote?.(working);if(quote&&!quote.valid){status.textContent=quote.reason??'Configuration cannot fit';return;}
+  if(surface.disposed||!context.onApply||!context.quote||applyButton.disabled)return;
+  const quote=context.quote(working);if(!quote.valid){status.textContent=quote.reason??'Configuration cannot fit';return;}
   if(quote?.changesModel&&!window.confirm('Change issued secondary model for this temporary operator?'))return;
   try{const result=context.onApply(working);if(!result.ok){status.textContent=result.message??'Apply rejected';return;}original=working;close();}
   catch{status.textContent='Apply failed · draft preserved';}
@@ -184,7 +185,7 @@ export function openGlockWorkbench(start:GlockRecipe,context:GlockWorkbenchConte
   dirty.textContent=JSON.stringify(working)===JSON.stringify(original)?
    'FACTORY / ORIGINAL':'UNSAVED CHANGES';
   undoButton.disabled=!undoStack.length;redoButton.disabled=!redoStack.length;
-  if(applyButton){const quote=context.quote?.(working);applyButton.disabled=quote?.valid===false;applyButton.title=quote?.reason??'';}
+  if(applyButton){const quote=context.quote?.(working);applyButton.disabled=quote?.valid!==true;applyButton.title=quote?.reason??'';}
   for(const [btn,id] of [
    [modelTab,'models'],[sightsTab,'sights'],[accessoriesTab,'accessories'],
    [finishTab,'finish'],[carryTab,'carry'],[savedTab,'saved']] as const)

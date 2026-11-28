@@ -61,7 +61,11 @@ test('Secondary Arsenal: same interactive presentation affordances with honest e
   'clearSidearmPreview','setPixelRatio'])
   assert.ok(viewport.includes(token),'Missing '+token);
  assert.ok(wb.includes('Assign sidearms, holsters and spare magazines in Quick Play equipment.'));
- assert.doesNotMatch(wb,/EQUIP TO|onApply|operatorName|carryTab|CARRY_PLACES|glock-wb-location/);
+ assert.doesNotMatch(wb,/EQUIP TO|operatorName|CARRY_PLACES|glock-wb-location/);
+ assert.match(wb,/const applyButton=context\.onApply&&context\.quote\?action\(/);
+ assert.match(wb,/if\(applyButton\)tabs\.append\(carryTab\)/);
+ assert.match(wb,/if\(surface\.disposed\|\|!context\.onApply\|\|!context\.quote\|\|applyButton\.disabled\)return/);
+ assert.match(gallery,/else openGlockWorkbench\(recipeForSelection\(\),\{onLibraryChange\}\)/);
  assert.doesNotMatch(wb,/OPPOSITE|CLAY|sideButton/);
 });
 
@@ -149,14 +153,18 @@ test('S5 secondary Workbench follows primary category, stats and apply structure
  assert.ok(secondary.includes("className='arsenal-wb-option-list glock-wb-options'"));
 });
 
-test('G2.8 dedicated secondary Workbench edits only weapon variants, not equipment assignment',()=>{
+test('G2.8 general secondary Workbench remains build-only; contextual issue is explicitly authorized',()=>{
  const wb=readFileSync(new URL('../src/arsenal/glock-workbench.ts',import.meta.url),'utf8');
  const gallery=readFileSync(new URL('../src/arsenal/glock-gallery.ts',import.meta.url),'utf8');
  for(const token of ['MODEL','SIGHTS','ACCESSORIES','FINISH','SAVED BUILDS','SAVE BUILD',
   'onLibraryChange','normalizeGlockCustomization'])assert.ok(wb.includes(token),token);
  assert.ok(gallery.includes('factoryGlockRecipe(selected)'));
- for(const token of ['EQUIP TO','CARRY_PLACES','carryTab','onApply','operatorName'])
+ for(const token of ['EQUIP TO','CARRY_PLACES','operatorName'])
   assert.ok(!wb.includes(token),'redundant operator setting '+token);
+ const studio=readFileSync(new URL('../src/studio/arsenal.ts',import.meta.url),'utf8');
+ assert.match(studio,/route\.slot==='secondary'&&route\.operatorId\?ports\.secondaryContext\?\.\(route\):undefined/);
+ assert.match(wb,/const quote=context\.quote\(working\);if\(!quote\.valid\)/);
+ assert.match(wb,/context\.onApply\(working\)/);
  assert.ok(!gallery.includes('arsenal-glock-kit'));
  assert.ok(!gallery.includes('INSPECTION VIEWS'));
  assert.ok(!gallery.includes('FAMILY SCALE'));
