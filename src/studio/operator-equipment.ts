@@ -2,6 +2,8 @@ import {createEquipmentWorkspace} from '../ui/equipment-workspace.ts';
 import {OUTFITTER_ZONE_LABELS,previewFocusForOutfitterSlot} from '../ui/outfitter-zone-nav.ts';
 import type {EquipmentThumbnailTarget} from '../equipment-preview.ts';
 import type {LoadoutSlot} from '../equipment-loadouts.ts';
+import {renderStudioAppearance} from './appearance-panel.ts';
+import type {AppearanceGroup,AppearanceTab} from './appearance-model.ts';
 import type {StudioRoute} from './navigation.ts';
 import type {StudioWorkspaceActions,StudioWorkspaceMount} from './shell.ts';
 
@@ -18,6 +20,7 @@ export type StudioEquipmentPorts=Readonly<{
  onAdvanced?:(id:string)=>void;
  listOperators?:()=>readonly {id:string;callsign:string}[];
  onAutoPack?:(id:string)=>boolean;
+ appearance?:Readonly<{groups:(member:Member,slot:LoadoutSlot)=>readonly AppearanceGroup[];choose:(id:string,slot:LoadoutSlot,group:string,choice:string)=>boolean}>;
  history?:Readonly<{read:()=>{undoOperator:string|null;redoOperator:string|null;dirty:boolean};undo:()=>boolean;redo:()=>boolean;reset:()=>boolean}>;
 }>;
 
@@ -37,6 +40,13 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   const rail=doc.createElement('nav');rail.className='fw-studio-equipment-zones';rail.setAttribute('aria-label','Equipment categories');
   const previewHost=doc.createElement('div');previewHost.className='fw-studio-equipment-preview';
   const drawer=doc.createElement('div');drawer.className='fw-studio-equipment-drawer';
+  const tabs=ports.appearance?doc.createElement('nav'):null;
+  const itemHost=tabs?doc.createElement('div'):drawer;
+  const appearanceHost=tabs?doc.createElement('div'):null;
+  if(tabs&&appearanceHost){tabs.className='fw-studio-drawer-tabs';tabs.setAttribute('aria-label','Customization options');
+   itemHost.className='fw-studio-item-host';appearanceHost.className='fw-studio-appearance-host';drawer.append(tabs,itemHost,appearanceHost);}
+  const tabMemory=new Map<LoadoutSlot,'items'|AppearanceTab>();
+  let panelGeneration=0;
   const note=doc.createElement('p');note.setAttribute('role','status');note.hidden=true;
   const identity=doc.createElement('div');identity.className='fw-studio-equipment-identity';
   const roster=ports.listOperators?doc.createElement('select'):null;
@@ -82,6 +92,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   function select(slot:LoadoutSlot){if(!disposed&&snapshot?.sources.has(slot))actions.selectCategory(route.category===slot?null:slot);}
   function setNote(message:string){note.textContent=message;note.hidden=!message;}
   function showCategory(){
+   const token=++panelGeneration;
    if(!snapshot)return;
    const next=route.category as LoadoutSlot|null;
    selected=next&&snapshot.sources.has(next)?next:null;
@@ -91,8 +102,31 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    if(!selected){drawer.hidden=true;gallery=null;workspace.retireGallery();preview?.focusOn('full');return;}
    drawer.hidden=false;preview?.setSelectedSlot(selected);preview?.focusOn(previewFocusForOutfitterSlot(selected));
    const current=snapshot,id=current.member.id;
+   if(tabs&&appearanceHost&&ports.appearance){
+    const slot=selected,groups=ports.appearance.groups(current.member,slot);
+    const available:('items'|AppearanceTab)[]=['items'];
+    for(const t of ['materials','details'] as const)if(groups.some(g=>g.tab===t))available.push(t);
+    const preferred=tabMemory.get(slot)??'items';
+    const tab=available.includes(preferred)?preferred:'items';
+    tabs.hidden=available.length===1;tabs.replaceChildren();
+    for(const t of available){
+     const button=doc.createElement('button');button.type='button';button.textContent=t.toUpperCase();button.setAttribute('aria-pressed',String(t===tab));
+     button.addEventListener('click',()=>{if(!disposed&&token===panelGeneration){tabMemory.set(slot,t);showCategory();}});tabs.append(button);
+    }
+    itemHost.hidden=tab!=='items';appearanceHost.hidden=tab==='items';
+    if(tab!=='items'){
+     if(gallery){gallery=null;workspace.retireGallery();}
+     renderStudioAppearance(appearanceHost,groups,tab,current.locked,(group,choice)=>{
+      if(disposed||token!==panelGeneration||current.locked)return;
+      const changed=ports.appearance?.choose(id,slot,group,choice);
+      refresh();if(!changed)setNote('Appearance change unavailable.');
+     });
+     return;
+    }
+    appearanceHost.replaceChildren();
+   }
    gallery??=workspace.mountGallery(id,{
-    host:drawer,sources:current.sources,kit:current.member.loadout,magazines:current.member.magazines??[],locked:current.locked,
+    host:itemHost,sources:current.sources,kit:current.member.loadout,magazines:current.member.magazines??[],locked:current.locked,
     arsenalDisabled:current.arsenalDisabled||current.locked,
     renderModel:(slot,itemId)=>workspace.preview?.renderModelThumbnailAsync(current.thumbnailTarget(slot,itemId))??null,
     onEquip:(slot,itemId)=>{
@@ -111,7 +145,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   }
   function refresh(){
    if(disposed)return;
-   rememberOrbit();gallery=null;workspace.beginRender();railGeneration++;
+   panelGeneration++;rememberOrbit();gallery=null;workspace.beginRender();railGeneration++;
    const next=route.operatorId?ports.readOperator(route.operatorId):null;
    snapshot=next?.member.id===route.operatorId?next:null;
    rail.replaceChildren();controls.clear();setNote('');updateHistory();

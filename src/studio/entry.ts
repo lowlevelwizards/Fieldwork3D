@@ -1,5 +1,5 @@
 /** Opt-in standalone Studio integration. Edits affect only a disposable roster. */
-import {initialRoster,equipRosterGear,equipRosterCarryGear,equipRosterCatalogPreset} from '../breach-roster.ts';
+import {initialRoster,equipRosterGear,equipRosterCarryGear,equipRosterCatalogPreset,setRosterWardrobe} from '../breach-roster.ts';
 import {catalogOutfitterSources,catalogOutfitterThumbnailTarget} from '../ui/outfitter-choice-sources.ts';
 import {quoteQuickPlayArsenalEdit,applyQuickPlayArsenalEdit} from '../arsenal/quickplay-adapter.ts';
 import {createStudioOperatorEquipment} from './operator-equipment.ts';
@@ -10,6 +10,8 @@ import {openGlockWorkbench} from '../arsenal/glock-workbench.ts';
 import {openM9Inspector} from '../arsenal/m9-inspector.ts';
 import {mountStudioShell} from './shell.ts';
 import {createStudioRosterDraft} from './roster-draft.ts';
+import {studioAppearanceGroups,editStudioAppearance} from './appearance-model.ts';
+import {initialWardrobe} from '../operator-wardrobe-data.ts';
 import type {StudioEntry} from './navigation.ts';
 
 const root=document.getElementById('studioRoot');
@@ -25,6 +27,14 @@ const entry:StudioEntry=params.get('workspace')==='arsenal'?
 let leaving=false;
 const equipment=createStudioOperatorEquipment({
  listOperators:()=>draft.read().members,
+ appearance:{
+  groups:(member,slot)=>studioAppearanceGroups(member.loadout,member.wardrobe??initialWardrobe(),slot),
+  choose:(id,slot,group,choice)=>draft.change(id,roster=>{
+   const member=roster.members.find(m=>m.id===id);if(!member)return roster;
+   const next=editStudioAppearance(member.loadout,member.wardrobe,slot,group,choice);
+   return next===member.wardrobe?roster:setRosterWardrobe(roster,id,next);
+  })==='changed'
+ },
  history:{read:()=>({undoOperator:draft.undoOperator,redoOperator:draft.redoOperator,dirty:draft.dirty}),undo:draft.undo,redo:draft.redo,
   reset:()=>window.confirm('Reset all temporary operators to their initial equipment and appearance?')&&draft.reset()},
  readOperator:id=>{

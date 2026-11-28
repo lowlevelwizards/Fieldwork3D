@@ -57,3 +57,14 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 .fw-studio-history{display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
 .fw-studio-history button{min-height:44px;min-width:44px;padding:5px 8px;border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm);background:var(--fw-panel);color:var(--fw-text);font:600 11px var(--fw-font-action)}
 .fw-studio-history button:disabled{opacity:.45;cursor:not-allowed}
+
+/* SU6.1: contextual tabs and horizontally scrolling authored material swatches. */
+.fw-studio-drawer-tabs{display:flex;gap:4px;align-items:center;justify-content:center;padding:3px}
+.fw-studio-drawer-tabs button,.fw-studio-appearance-choice{min-height:44px;padding:5px 8px;background:var(--fw-panel-deep);border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm);color:var(--fw-text);font:600 11px var(--fw-font-action)}
+.fw-studio-drawer-tabs button[aria-pressed=true]{background:var(--fw-control-active)}
+.fw-studio-appearance-group h3{font:700 12px var(--fw-font-menu);margin:3px 6px}
+.fw-studio-appearance-choices{display:flex;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;padding:4px}
+.fw-studio-appearance-choice{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;flex:0 0 94px;text-align:center}
+.fw-studio-appearance-choice[aria-pressed=true]::after{content:"";position:absolute;right:5px;top:5px;width:7px;height:7px;border-radius:50%;background:white}
+.fw-studio-appearance-choice:disabled{opacity:.5}
+.fw-studio-swatch{display:block;width:80px;height:42px;border-radius:3px;image-rendering:pixelated;object-fit:cover}
