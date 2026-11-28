@@ -518,3 +518,6 @@ Consolidate duplicated ready/handling maps into one shared readiness registry us
 ### Contextual validation corrections
 
 PR batch ff890a3 reached the shared CI lanes; TypeScript failed on unconstrained generic null narrowing in mode-transaction (two assignments) and mocked equipment DOM lacked querySelectorAll for optional identity controls. Explicit object-state type and typed identity-button collection fix the actual integration failure without weakening lifecycle assertions. Fixture reader also whitelists known slots. Full verification remains pending.
+
+### SU19/SU20 — contextual acceptance gates
+- Extend the existing Chromium lane to exercise the actual opt-in Quick Play and Campaign entry points, stage a callsign without persistence, commit through the mode owner, simulate Campaign save failure and retry, and verify diagnostic fixture handoff. Tests are pending CI; legacy routes remain the default.

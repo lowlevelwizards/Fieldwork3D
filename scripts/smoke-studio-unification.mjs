@@ -80,10 +80,80 @@ try{
     await page.locator('.fw-studio-header').getByRole('button',{name:'Back',exact:true}).click();
     await preview.waitFor({state:'visible',timeout:30000});
     await page.waitForFunction(id=>document.querySelector('[data-item-id="'+id+'"][data-equipped="true"]'),wanted);
+    await page.getByLabel('Inspection pose',{exact:true}).selectOption('crouch');
+    const debugOpened=context.waitForEvent('page');
+    await page.getByRole('button',{name:'DEBUG',exact:true}).click();
+    const debug=await debugOpened,debugErrors=[];
+    debug.on('pageerror',e=>debugErrors.push(e.message));
+    await debug.waitForFunction(()=>document.querySelector('#preview')?.dataset.ready==='true',null,{timeout:45000});
+    assert.equal(await debug.evaluate(()=>document.body.dataset.diagnosticOnly),'true');
+    assert.equal(await debug.evaluate(()=>location.hash),'');
+    assert.equal(await debug.locator('#poseAnimation').inputValue(),'crouch');
+    assert.deepEqual(debugErrors,[]);
+    await debug.screenshot({path:output+'/diagnostic-fixture.png'});
+    await debug.close();
     report.push({view:view.name,coldMs,warmMs,initial,final:await page.evaluate(()=>({...window.__studioAcceptance}))});
    }else report.push({view:view.name,coldMs,initial,final:await page.evaluate(()=>({...window.__studioAcceptance}))});
    assert.deepEqual(errors,[],view.name+' page errors');
   }catch(error){await page.screenshot({path:output+'/'+view.name+'-failure.png'}).catch(()=>{});throw Error(view.name+': '+String(error)+' · page errors: '+errors.join(' / '));}
+  finally{await context.close();}
+ }
+ // Real authoritative entry points, not standalone draft emulation.
+ for(const mode of ['quick','campaign']){
+  const context=await browser.newContext({viewport:{width:1280,height:800}});
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  const key=mode==='quick'?'fieldwork3d.quickplay-cosmetics.v1':'fieldwork3d.dispatch-campaign.v1';
+  const saved=()=>page.evaluate(k=>localStorage.getItem(k),key);
+  const overlay=page.locator('.fw-contextual-studio-overlay');
+  const open=async()=>{
+   if(mode==='quick'){
+    if(!await page.locator('#operationsBoard').isVisible())await page.locator('#operationsBoardToggle').click();
+    const rook=page.locator('#operationsBoard details[data-squad-card="rook"]');
+    if(!await rook.evaluate(el=>el.open))await rook.locator(':scope > summary').click();
+    await rook.locator('.fw-squad-actions button').filter({hasText:'APPEARANCE'}).click();
+   }else{
+    await page.locator('#campaign-tab-personnel').click();
+    const person=page.locator('.campaign-person').first();
+    const details=person.locator('.campaign-person-expand');
+    if(!await details.evaluate(el=>el.open))await details.locator(':scope > summary').click();
+    await person.getByRole('button',{name:'APPEARANCE · OPEN STUDIO'}).click();
+   }
+   await overlay.locator('canvas').first().waitFor({state:'visible',timeout:45000});
+  };
+  try{
+   await page.goto(origin+'/index.html?unifiedStudio=1'+(mode==='quick'?'&fixedSite=1':''),{waitUntil:'domcontentloaded'});
+   if(mode==='quick')await page.locator('#operationsBoardToggle:visible').waitFor({timeout:45000});
+   else{
+    await page.locator('.campaign-landing-primary').click({timeout:45000});
+    await page.getByRole('button',{name:/^DISPATCH —/}).click();
+    await page.getByRole('button',{name:'CREATE DISPATCH',exact:true}).click();
+    await page.locator('#campaign-tab-personnel').waitFor({timeout:45000});
+   }
+   await open();
+   const before=await saved(),name='STUDIO TEST '+mode.toUpperCase();
+   const rename=overlay.getByRole('button',{name:'RENAME',exact:true});
+   page.once('dialog',dialog=>dialog.accept(name));
+   await rename.click();
+   await overlay.getByLabel('Select operator',{exact:true}).locator('option:checked').filter({hasText:name}).waitFor({state:'attached'});
+   assert.equal(await saved(),before,mode+' published before Apply');
+   const apply=overlay.getByRole('button',{name:'APPLY CHANGES',exact:true});
+   if(mode==='campaign'){
+    await page.evaluate(k=>{const original=Storage.prototype.setItem;window.__studioRestoreStorage=()=>{Storage.prototype.setItem=original;};Storage.prototype.setItem=function(key,value){if(key===k)throw Error('Acceptance save failure');return original.call(this,key,value);};},key);
+    await apply.click();
+    assert.equal(await saved(),before,'failed save changed campaign payload');
+    assert.ok(await overlay.isVisible(),'failed save discarded draft');
+    assert.match(await overlay.locator('.fw-contextual-studio-actions [role="status"]').textContent(),/Could not save/);
+    await page.evaluate(()=>window.__studioRestoreStorage());
+   }
+   await page.screenshot({path:output+'/'+mode+'-contextual-draft.png'});
+   await apply.click();
+   await overlay.waitFor({state:'detached',timeout:30000});
+   const after=await saved();assert.ok(after&&after.includes(name),mode+' callsign did not persist');
+   if(mode==='campaign'){const a=JSON.parse(before),b=JSON.parse(after);assert.equal(b.funds,a.funds,'appearance rename spent funds');}
+   assert.deepEqual(errors,[],mode+' contextual page errors');
+   report.push({view:mode+'-contextual',explicitCommit:true,saveRollback:mode==='campaign'});
+  }catch(error){await page.screenshot({path:output+'/'+mode+'-contextual-failure.png'}).catch(()=>{});throw Error(mode+' contextual: '+String(error)+' · page errors: '+errors.join(' / '));}
   finally{await context.close();}
  }
 }finally{
