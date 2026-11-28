@@ -13,7 +13,7 @@ test('Studio preview is opt-in and retains existing entry points',()=>{
 });
 test('Studio preview edits only an initial in-memory roster through existing domain authorities',()=>{
  const source=read('src/studio/entry.ts');
- assert.match(source,/createStudioRosterDraft\(initialRoster\(\)\)/);
+ assert.match(source,/createStudioRosterDraft(?:<StudioRoster>)?\(initialRoster\(\)\)/);
  assert.match(source,/draft\.change\(id,roster=>/);
  assert.match(source,/draft\.revision!==revision/);
  assert.match(source,/equipRosterCatalogPreset\(roster,id,itemId\)/);
@@ -37,4 +37,8 @@ test('appearance choices share current roster history and cosmetic authority',()
  assert.match(source,/setRosterWardrobe\(roster,id,next\)/);
  assert.match(ui,/renderStudioAppearance\(appearanceHost,itemGroup\?\[itemGroup\]:groups,tab,current\.locked/);
  assert.match(ui,/token!==panelGeneration/);
+});
+
+test('automatic carry panel uses current draft and canonical unified authority',()=>{
+ const source=read('src/studio/entry.ts');assert.match(source,/equipRosterFieldInventory\(roster,id,inventory,'unified'\)/);assert.match(source,/refitStudioCarry\(roster,id\)/);assert.match(read('src/studio/carry-panel.ts'),/createAutomaticCarryEditor\(source/);
 });
