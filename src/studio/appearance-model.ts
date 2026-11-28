@@ -1,7 +1,7 @@
 /** SU6.1: contextual choices backed by the original Studio wardrobe policies. */
 import type {EquipmentLoadout,LoadoutSlot} from '../equipment-loadouts.ts';
 import {resolvedWardrobe,setWardrobeFabricSolid,setWardrobeFabricCamo,rerollWardrobeFabricCamo,
- setWardrobeBeltSolid,sleeveStateOptions,trouserHemOptions,type WardrobeOptions} from '../operator-wardrobe-data.ts';
+ setWardrobeBeltSolid,sleeveStateOptions,trouserHemOptions,wardrobeItemsForSlot,setWardrobeStyle,type WardrobeOptions} from '../operator-wardrobe-data.ts';
 import {fabricCamoChoices,type FabricCamoChannel} from '../operator-fabric-camo-policy.ts';
 import {GARMENT_SOLID_COLORS,solidChoicesFor,GLOVE_SOLIDS} from '../operator-garment-color-policy.ts';
 import {ARMOR_VISUAL_TEXTILES,RIG_VISUAL_TEXTILES} from '../operator-rig-authenticity-policy.ts';
@@ -15,6 +15,7 @@ export type AppearanceTab='items'|'materials'|'details';
 export type AppearanceChoice=Readonly<{
  id:string;label:string;selected:boolean;hex?:number;camo?:HeadwearCamoId;
  disabled?:boolean;note?:string;toggle?:boolean;
+ thumbnail?:Readonly<{slot:'facewear'|'eyewear'|'headset'|'knees'|'wrist';id:string}>;
  change:(wardrobe:WardrobeOptions)=>WardrobeOptions;
 }>;
 export type AppearanceGroup=Readonly<{id:string;label:string;tab:AppearanceTab;choices:readonly AppearanceChoice[]}>;
@@ -24,6 +25,13 @@ export function studioAppearanceGroups(kit:EquipmentLoadout,w:WardrobeOptions,sl
  if(slot==='head')return [...studioHeadwearGroups(kit,w),...studioHeadAccessoryGroups(kit,w,appearanceSeed)];
  const outfit=resolvedWardrobe(w,kit);
  const groups:AppearanceGroup[]=[];
+ const accessory=slot==='legs'?'knees':slot==='hands'?'wrist':null;
+ if(accessory)groups.push({id:accessory,label:accessory==='knees'?'Knee pads':'Wrist accessories',tab:'items',choices:
+  wardrobeItemsForSlot(accessory).map(item=>({
+   id:item.id,label:item.name,selected:outfit[accessory]===item.id,
+   thumbnail:{slot:accessory,id:item.id},
+   change:now=>setWardrobeStyle(now,accessory,item.id)
+  }))});
  const channel=CHANNELS[slot];
  if(channel&&!(channel==='armor'&&outfit.armorStyle==='armor-bare')&&
     !(channel==='gear'&&outfit.rigStyle==='no-rig')&&!(channel==='pack'&&outfit.packStyle==='no-pack')&&

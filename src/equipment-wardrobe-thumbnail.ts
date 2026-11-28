@@ -57,3 +57,15 @@ export function wardrobeGarmentThumbnail(rig:OperatorRig,slot:LoadoutSlot,looks:
  }
  return assembleVisibleThumbnail(roots);
 }
+
+/** Cosmetic accessory thumbnails show only the effective visible model. */
+export type CosmeticThumbnailSlot='facewear'|'eyewear'|'headset'|'knees'|'wrist';
+export function isCosmeticThumbnailSlot(slot:string):slot is CosmeticThumbnailSlot{
+ return ['facewear','eyewear','headset','knees','wrist'].includes(slot);
+}
+export function wardrobeAccessoryThumbnail(rig:OperatorRig,slot:CosmeticThumbnailSlot,id:string):THREE.Group|null{
+ const v=rig.visualKit;
+ const objects=slot==='knees'?v.wardrobeBody.knees[id]??[]:
+  slot==='wrist'?[v.wardrobeBody.wrist[id]]:[v.wardrobeHead[slot][id]];
+ return assembleVisibleThumbnail(objects.filter((object):object is THREE.Group=>!!object).map(object=>({object})));
+}

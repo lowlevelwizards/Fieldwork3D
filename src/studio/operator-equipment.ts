@@ -2,7 +2,7 @@ import {createEquipmentWorkspace} from '../ui/equipment-workspace.ts';
 import {OUTFITTER_ZONE_LABELS,previewFocusForOutfitterSlot} from '../ui/outfitter-zone-nav.ts';
 import type {EquipmentThumbnailTarget} from '../equipment-preview.ts';
 import type {LoadoutSlot} from '../equipment-loadouts.ts';
-import {renderStudioAppearance} from './appearance-panel.ts';
+import {renderStudioAppearance,clearStudioAppearance} from './appearance-panel.ts';
 import type {AppearanceGroup,AppearanceTab} from './appearance-model.ts';
 import type {StudioRoute} from './navigation.ts';
 import type {StudioWorkspaceActions,StudioWorkspaceMount} from './shell.ts';
@@ -97,6 +97,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   function setNote(message:string){note.textContent=message;note.hidden=!message;}
   function showCategory(){
    const token=++panelGeneration;
+   if(appearanceHost)clearStudioAppearance(appearanceHost);
    if(!snapshot)return;
    const next=route.category as LoadoutSlot|null;
    selected=next&&snapshot.sources.has(next)?next:null;
@@ -139,10 +140,13 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
       if(disposed||token!==panelGeneration||current.locked)return;
       const changed=ports.appearance?.choose(id,slot,group,choice);
       refresh();if(!changed)setNote('Appearance change unavailable.');
-     },memory);
+     },memory,target=>{
+      if(disposed||token!==panelGeneration)return null;
+      return workspace.preview?.renderModelThumbnailAsync({kind:'gear',slot,itemId:current.member.loadout.slots[slot],appearance:target})??null;
+     });
      return;
     }
-    appearanceHost.replaceChildren();
+    clearStudioAppearance(appearanceHost);
    }
    gallery??=workspace.mountGallery(id,{
     host:itemHost,sources:current.sources,kit:current.member.loadout,magazines:current.member.magazines??[],locked:current.locked,
@@ -164,7 +168,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   }
   function refresh(){
    if(disposed)return;
-   panelGeneration++;rememberOrbit();gallery=null;workspace.beginRender();railGeneration++;
+   panelGeneration++;if(appearanceHost)clearStudioAppearance(appearanceHost);rememberOrbit();gallery=null;workspace.beginRender();railGeneration++;
    const next=route.operatorId?ports.readOperator(route.operatorId):null;
    snapshot=next?.member.id===route.operatorId?next:null;
    rail.replaceChildren();controls.clear();setNote('');updateHistory();
@@ -182,7 +186,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    }
    showCategory();
   }
-  function dispose(){if(disposed)return;disposed=true;try{rememberOrbit();workspace.dispose();}finally{root.remove();mounted=false;}}
+  function dispose(){if(disposed)return;disposed=true;try{if(appearanceHost)clearStudioAppearance(appearanceHost);rememberOrbit();workspace.dispose();}finally{root.remove();mounted=false;}}
   roster?.addEventListener('change',()=>{if(!disposed&&roster.value&&!actions.selectOperator(roster.value,route.category))roster.value=route.operatorId??'';});
   try{refresh();}catch(error){dispose();throw error;}
   return {update(next:StudioRoute){

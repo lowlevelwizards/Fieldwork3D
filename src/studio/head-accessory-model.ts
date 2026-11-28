@@ -26,7 +26,7 @@ export function studioHeadAccessoryGroups(kit:EquipmentLoadout,w:WardrobeOptions
    const fit=assembly(slot==='eyewear'?item.id:eye,slot==='headset'?item.id:comms);
    const reason=slot==='eyewear'&&item.id!=='eyes-none'?fit.eyewearHiddenReason:
     slot==='headset'&&item.id!=='comms-none'?fit.headsetHiddenReason??(resolvedWardrobe(proposed,kit).headset!==item.id?'Requires compatible helmet':undefined):undefined;
-   return {id:item.id,label:item.name,selected:selected===item.id,disabled:!!reason&&selected!==item.id,
+   return {id:item.id,label:item.name,thumbnail:{slot,id:item.id},selected:selected===item.id,disabled:!!reason&&selected!==item.id,
     note:reason?(selected===item.id?'Saved · ':'')+reason:undefined,change:now=>setWardrobeStyle(now,slot,item.id)};
   }),'items');
  }

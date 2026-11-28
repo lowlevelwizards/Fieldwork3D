@@ -21,7 +21,7 @@ import {resolvedWardrobe,initialWardrobe,setWardrobeStyle,type WardrobeSlot} fro
 import {frameArmoryObject,type ArmoryShotCategory}
  from './equipment-thumbnail-camera.ts';
 import {copyLinearRgbaToSrgbFlipped} from './equipment-thumbnail-color.ts';
-import {wardrobeGarmentThumbnail} from './equipment-wardrobe-thumbnail.ts';
+import {wardrobeGarmentThumbnail,wardrobeAccessoryThumbnail,isCosmeticThumbnailSlot} from './equipment-wardrobe-thumbnail.ts';
 import {equipmentPreviewVisualKey} from './equipment-preview-visual-key.ts';
 
 /** Optional explicit authored configuration is for isolated thumbnail capture only. */
@@ -305,7 +305,7 @@ export class CampaignKitPreview{
     {...original.wardrobe,styles:{
       ...original.wardrobe.styles,headwear:undefined
     }}:original.wardrobe;
-   const previewKit=target.kind==='gear'?
+   const previewKit=target.kind==='gear'&&target.itemId!==original.equipment.slots[target.slot]?
     setEquipmentChoice(original.equipment,target.slot,target.itemId):
     original.equipment;
    if(target.kind==='gear'){
@@ -318,6 +318,7 @@ export class CampaignKitPreview{
    }
    const garment=target.kind==='gear'&&target.appearance&&['top','legs','feet','hands'].includes(target.slot);
    const selected=target.kind==='gear'?
+    target.appearance&&isCosmeticThumbnailSlot(target.appearance.slot)?wardrobeAccessoryThumbnail(this.rig,target.appearance.slot,target.appearance.id):
     garment?wardrobeGarmentThumbnail(this.rig,target.slot,resolvedWardrobe(previewWardrobe,previewKit)):
     this.previewGearMesh(target.slot,target.itemId,previewKit,previewWardrobe):
     inspectEquipmentMesh(this.rig,original.equipment,target);

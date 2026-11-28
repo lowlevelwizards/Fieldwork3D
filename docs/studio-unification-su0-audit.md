@@ -448,3 +448,7 @@ Extend detailed equipment projection to top/trousers/footwear/gloves. New isolat
 ### SU6.2c — cosmetic head accessory item navigation
 
 Move facewear, eyewear and headset model selection from Details into Items. Shared item-category selector switches between the physical headwear gallery and existing cosmetic group rail in the same drawer; per-operator/slot item group memory, scroll retention, generation guards, lock checks and same roster draft authority retained. Materials and Details stay contextual. Cosmetic-only items have no mass/inventory changes; these cards remain text-based until actual accessory thumbnail isolation is verified. Added group placement regression test, not yet executed. No merge/deploy.
+
+### SU6.2d — cosmetic item thumbnails and remaining wearable items
+
+Facewear, eyewear, headset, knee pads and wrist choices carry cosmetic thumbnail descriptors. Existing CampaignKitPreview poses the current physical kit with a temporary cosmetic choice and isolates only the effective visible accessory meshes using the garment helper; physical kit is not changed by the capture. Panel schedules near-visible cards, one in-flight capture per panel, and retires observers/frames and stale results on group/category/roster switch and disposal. Knee and wrist item groups use the existing wardrobe catalog and cosmetic commit path. No new WebGL context. Added focused test coverage; new revision not executed locally and browser/visual verification outstanding. Prior corrected PR revision still running; preserve its head.

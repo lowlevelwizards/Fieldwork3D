@@ -72,3 +72,7 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 /* SU6.1d: one visible setting group, preserving the character viewport. */
 .fw-studio-appearance-picker{display:block;max-width:100%;min-height:36px;margin:2px auto;padding:4px 8px;border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm);background:var(--fw-panel);color:var(--fw-text);font:600 12px var(--fw-font-action)}
 .fw-studio-appearance-choice small{font-size:10px;font-weight:400;line-height:1.2}
+
+/* SU6.2d: cosmetic items share the horizontal item card presentation. */
+.fw-studio-accessory-thumb{display:grid;place-items:center;width:80px;height:58px;overflow:hidden;background:var(--fw-bg);border-radius:3px}
+.fw-studio-accessory-thumb img{width:100%;height:100%;object-fit:contain}
