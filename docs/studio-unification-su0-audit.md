@@ -521,3 +521,7 @@ PR batch ff890a3 reached the shared CI lanes; TypeScript failed on unconstrained
 
 ### SU19/SU20 — contextual acceptance gates
 - Extend the existing Chromium lane to exercise the actual opt-in Quick Play and Campaign entry points, stage a callsign without persistence, commit through the mode owner, simulate Campaign save failure and retry, and verify diagnostic fixture handoff. Tests are pending CI; legacy routes remain the default.
+
+### SU19.4 — shared Campaign kit recipes and exact owned primary selection
+
+Refactor existing Campaign preset transaction into library lookup and direct typed recipe application without inserting transient records. Unified Studio configuration presets reuse exact owned body, stock, field reservation, physical fit and appearance authorization; no donor ammunition or secondary issue. Factory primary card selection now uses exact owned spare issuance, not free rebody of same-class serial. Campaign sidearm procurement remains out of scope until a real owned stock authority exists. Full build and new tests pending.

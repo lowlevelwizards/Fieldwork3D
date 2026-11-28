@@ -11,6 +11,7 @@ import {mountStudioCarry} from './carry-panel.ts';
 import {mountStudioPresets} from './preset-panel.ts';
 import {mountStudioReferences} from './reference-browser.ts';
 import {applyStudioReference,type ReferenceSelection} from './reference-model.ts';
+import {applyStudioCampaignKit} from './campaign-kit.ts';
 import {applyStudioKitPreset} from './kit-presets.ts';
 import {outfitPresetForKit} from '../operator-studio-presets.ts';
 import {initialWardrobe} from '../operator-wardrobe-data.ts';
@@ -106,7 +107,8 @@ export function mountContextualStudio(host:HTMLElement,config:OperatorStudioBrid
    apply:selection=>view.current()&&reference(id,selection)}),
   presets:(h,id,view)=>mountStudioPresets(h,{...view,read:()=>member(id),locked,storage:()=>window.localStorage,
    applyAppearance:p=>{const m=member(id);return !!m&&view.current()&&stage(id,{kind:'wardrobe',wardrobe:outfitPresetForKit(p.wardrobe,m.loadout)});},
-   applyKit:mode==='quick'?p=>view.current()&&stageTransform(id,s=>s.mode==='quick'?{mode:'quick',roster:applyStudioKitPreset(s.roster,id,p)}:null):undefined}),
+   kitScopeNote:mode==='campaign'?'Campaign uses exact owned primary weapons, available stock and field kit. Current issued sidearm is retained.':'',
+   applyKit:p=>view.current()&&stageTransform(id,s=>s.mode==='quick'?{mode:'quick',roster:applyStudioKitPreset(s.roster,id,p)}:{mode:'campaign',campaign:applyStudioCampaignKit(s.campaign,id,p)})}),
   secondary:mode==='quick'?{label:m=>{const id=m.loadout.secondary?.weapon;return id?'SIDEARM · '+(GLOCK_APPEARANCE_REFERENCES.find(x=>x.id===id)?.name??id):'ADD SIDEARM';},
    remove:id=>stage(id,{kind:'secondary',recipe:null})}:undefined,
   history:{read:()=>({undoOperator:tx.undoLabel,redoOperator:tx.redoLabel,dirty:tx.dirty}),

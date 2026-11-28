@@ -5,7 +5,7 @@ import type {StudioRosterMember} from './reference-model.ts';
 type StoragePort={getItem:(key:string)=>string|null;setItem:(key:string,value:string)=>void};
 export function mountStudioPresets(host:HTMLElement,ports:{
  current:()=>boolean;read:()=>StudioRosterMember|null;locked:()=>boolean;
- applyAppearance:(preset:StudioPreset)=>boolean;applyKit?:(preset:StudioKitPreset)=>boolean;
+ applyAppearance:(preset:StudioPreset)=>boolean;applyKit?:(preset:StudioKitPreset)=>boolean;kitScopeNote?:string;
  close:(message?:string)=>void;storage:()=>StoragePort;
 }){
  const doc=host.ownerDocument;
@@ -26,6 +26,7 @@ export function mountStudioPresets(host:HTMLElement,ports:{
   const status=doc.createElement('p');status.setAttribute('role','status');status.textContent=message||(!storageAvailable?'Preset storage unavailable.':'');
   const help=doc.createElement('p');help.textContent=scope==='appearance'?'Compatible appearance only. Uses your existing Studio preset library.':
    'Primary and supported secondary builds, wearables, field equipment quantities and appearance. No owned items, magazine serials or campaign records are saved. Old configurations without a sidearm field retain the current sidearm.';
+  if(scope==='kit'&&ports.kitScopeNote)help.textContent=ports.kitScopeNote+' No owned items, magazine serials or career records are saved.';
   const list=doc.createElement('select');list.setAttribute('aria-label','Saved configuration');
   const none=doc.createElement('option');none.value='';none.textContent='SELECT PRESET';list.append(none);
   const rows=scope==='appearance'?appearance:kits;

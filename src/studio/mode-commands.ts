@@ -1,12 +1,12 @@
 /** SU18/19: authorized command projection for actual mode states.
  * Campaign is never converted to a roster for mutation. */
 import {equipRosterGear,equipRosterCarryGear,equipRosterCatalogPreset,equipRosterFieldInventory,setRosterWardrobe,renameRosterMember,cycleRosterAppearance,type RosterState,type RosterMember} from '../breach-roster.ts';
-import {equipCampaignGear,equipCampaignCarryGear,equipCampaignWeaponPreset,equipCampaignFieldInventory,setCampaignWardrobe,renameCampaignOperator,type CampaignState} from '../campaign-state.ts';
+import {equipCampaignGear,equipCampaignCarryGear,equipCampaignOwnedPreset,equipCampaignFieldInventory,setCampaignWardrobe,renameCampaignOperator,type CampaignState} from '../campaign-state.ts';
 import {initialWardrobe,resolvedWardrobe,setWardrobeStyle,type WardrobeOptions} from '../operator-wardrobe-data.ts';
 import {quoteUnifiedPreparation} from '../equipment-unified-preparation.ts';
 import {quoteQuickPlayArsenalEdit,applyQuickPlayArsenalEdit} from '../arsenal/quickplay-adapter.ts';
 import {quoteCampaignArsenalEdit,commitCampaignArsenalEdit} from '../arsenal/campaign-adapter.ts';
-import {familyPreset,matchingFamilyPreset} from '../equipment-weapon-families.ts';
+import {matchingFamilyPreset} from '../equipment-weapon-families.ts';
 import {equipStudioDetailedGear,decodeStudioDetailedGear} from './detailed-gear.ts';
 import {matchStudioUniform} from './uniform-set.ts';
 import {pairedUniformFor} from '../operator-uniform-pairing.ts';
@@ -54,8 +54,8 @@ function campaignEquip(c:CampaignState,id:string,slot:LoadoutSlot,itemId:string)
  const m=c.operators.find(o=>o.id===id);if(!m)return null;
  if(slot==='primary'){
   if(itemId==='catalog-current'||m.weaponConfiguration.build&&matchingFamilyPreset(m.weaponConfiguration.build)?.id===itemId)return c;
-  if(familyPreset(itemId)?.weapon!==m.weapon)return null;
-  return equipCampaignWeaponPreset(c,id,itemId);
+  const issued=equipCampaignOwnedPreset(c,id,itemId);
+  return issued===c?null:issued;
  }
  const target=itemId.startsWith('look:')?decodeStudioDetailedGear(slot,itemId):null;
  if(itemId.startsWith('look:')&&!target)return null;

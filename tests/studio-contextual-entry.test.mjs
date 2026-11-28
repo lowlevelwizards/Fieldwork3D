@@ -14,7 +14,7 @@ test('contextual host explicitly commits detached mode state and does not grant 
  assert.match(host,/createStudioModeTransaction<StudioModeState>/);
  assert.match(host,/const result=tx\.commit\(\)/);
  assert.match(host,/secondary:mode==='quick'\?/);
- assert.match(host,/applyKit:mode==='quick'\?/);
+ assert.match(host,/applyStudioCampaignKit\(s\.campaign,id,p\)/);
  assert.match(host,/config\.getCampaignSlot\?\.\(\)===slot/);
  assert.match(host,/validateHistoricalLoadoutProposal\(selection\.proposal,m\.loadout\)/);
 });
