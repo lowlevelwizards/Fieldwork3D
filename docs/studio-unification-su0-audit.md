@@ -498,3 +498,7 @@ At a0d7c66 integrated Chromium acceptance passed desktop/portrait/landscape (col
 ### SU5.2 / SU18–19 — detached mode-owned transactions
 
 Generic mode transaction captures exact serialized baseline, edits detached state using supplied domain transforms, records bounded undo/redo, rejects stale/locked/reentrant commits, publishes only after explicit Apply, rolls back exact previous in-memory state on save failure, retains failed draft and clears history after durable commit. Campaign uses its full state, including stock and funds, rather than a Quick Play roster conversion. No production route switch yet. Pure transaction tests added.
+
+### SU18/19.1 — typed mode command adapters
+
+Project actual Campaign members only for presentation; all mutations use existing Campaign authorities (stock, eligibility, weapon ownership, field quantities, contract lock). Quick Play uses existing roster/secondary authorities. No Campaign secondary or appearance-seed issue without an authorized domain operation. Commands are intended for detached mode transaction staging; production host still gated. New pure tests pending.

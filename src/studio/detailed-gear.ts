@@ -12,7 +12,7 @@ type DetailedSlot=keyof typeof SLOTS;
 const wardrobeSlot=(slot:LoadoutSlot):WardrobeSlot|undefined=>SLOTS[slot as DetailedSlot];
 type Member=RosterState['members'][number];
 const cardId=(id:string)=>'look:'+id;
-function decode(slot:LoadoutSlot,id:string){
+export function decodeStudioDetailedGear(slot:LoadoutSlot,id:string){
  const style=wardrobeSlot(slot);
  if(!style||!id.startsWith('look:'))return null;
  const itemId=id.slice(5);
@@ -23,7 +23,7 @@ function decode(slot:LoadoutSlot,id:string){
 }
 /** Commit both changes together, or preserve the exact original roster. */
 export function equipStudioDetailedGear(roster:RosterState,id:string,slot:LoadoutSlot,choice:string):RosterState{
- const target=decode(slot,choice),member=roster.members.find(m=>m.id===id);
+ const target=decodeStudioDetailedGear(slot,choice),member=roster.members.find(m=>m.id===id);
  if(!target||!member)return roster;
  const before=member.wardrobe??initialWardrobe();
  const current=resolvedWardrobe(before,member.loadout)[target.style];
@@ -50,7 +50,7 @@ export function studioDetailedSources(roster:RosterState,member:Member){
   const represented=new Set<string>();
   let current=source.value;
   for(const item of wardrobeItemsForSlot(style)){
-   const id=cardId(item.id),target=decode(slot,id);
+   const id=cardId(item.id),target=decodeStudioDetailedGear(slot,id);
    if(!target)continue;
    const physical=existing.find(o=>o.value===target.physicalId);
    if(!physical)continue;
@@ -68,7 +68,7 @@ export function studioDetailedSources(roster:RosterState,member:Member){
  return sources;
 }
 export function studioDetailedThumbnail(member:Member,slot:LoadoutSlot,id:string):EquipmentThumbnailTarget{
- const target=decode(slot,id);
+ const target=decodeStudioDetailedGear(slot,id);
  const current=target?resolvedWardrobe(member.wardrobe,member.loadout)[target.style]:null;
  const appearanceId=target?.style==='headwear'&&target.itemId==='ach'&&ballisticHelmetCut(current)?current!:target?.itemId;
  return target&&appearanceId?{kind:'gear',slot,itemId:target.physicalId,appearance:{slot:target.style,id:appearanceId}}:
