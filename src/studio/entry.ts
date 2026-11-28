@@ -1,5 +1,5 @@
 /** Opt-in standalone Studio integration. Edits affect only a disposable roster. */
-import {initialRoster,equipRosterGear,equipRosterCarryGear,equipRosterCatalogPreset,setRosterWardrobe,equipRosterFieldInventory} from '../breach-roster.ts';
+import {initialRoster,equipRosterGear,equipRosterCarryGear,equipRosterCatalogPreset,setRosterWardrobe,equipRosterFieldInventory,renameRosterMember,cycleRosterAppearance} from '../breach-roster.ts';
 import {studioDetailedSources,studioDetailedThumbnail,equipStudioDetailedGear} from './detailed-gear.ts';
 import {quoteQuickPlayArsenalEdit,applyQuickPlayArsenalEdit} from '../arsenal/quickplay-adapter.ts';
 import {createStudioOperatorEquipment} from './operator-equipment.ts';
@@ -35,6 +35,7 @@ const entry:StudioEntry=params.get('workspace')==='arsenal'?
 let leaving=false;
 const equipment=createStudioOperatorEquipment({
  inspection:true,
+ identity:{rename:(id,name)=>draft.change(id,r=>renameRosterMember(r,id,name))==='changed',reroll:id=>draft.change(id,r=>cycleRosterAppearance(r,id))==='changed'},
  listOperators:()=>draft.read().members,
  secondary:{label:member=>{const id=member.loadout.secondary?.weapon;return id?'SIDEARM · '+(GLOCK_APPEARANCE_REFERENCES.find(x=>x.id===id)?.name??id):'ADD SIDEARM';},remove:id=>draft.change(id,roster=>applyStudioSecondary(roster,id,null))==='changed'},
  presets:(host,id,view)=>mountStudioPresets(host,{...view,read:()=>draft.read().members.find(m=>m.id===id)??null,

@@ -17,6 +17,7 @@ export type OperatorStudioBridgeHooks={
  getCampaign:()=>CampaignState|null;setCampaign:(value:CampaignState|null)=>void;
  getRoster:()=>RosterState;setRoster:(value:RosterState)=>void;
  getMode:()=>CampaignMode;getSelected:()=>string;
+ getCampaignSlot?:()=>string;
  getSession:()=>Session;isReplaying:()=>boolean;
  saveRoster:()=>boolean;saveCampaign:()=>boolean;
  applyQuickRoster:()=>void;onQuickSaved:()=>void;onCampaignSaved:()=>void;
@@ -45,6 +46,9 @@ const canEditQuickAppearance=()=>!config.isReplaying()&&(
  config.getMode()==='menu'||
  (config.getMode()==='quick'&&config.getSession().phase==='planning'));
 let studioReleaseTimer:ReturnType<typeof setTimeout>|null=null;
+let unified:ReturnType<typeof import('./studio/contextual-host.ts').mountContextualStudio>|null=null;
+let unifiedHost:HTMLDivElement|null=null,unifiedOpening=false,unifiedEpoch=0;
+const unifiedEnabled=()=>new URLSearchParams(location.search).get('unifiedStudio')==='1';
 function sendStudioInit(force=false){
  if(!studioOverlay||studioOverlay.hidden||
     (!force&&studioInitSentEpoch===studioOpenEpoch))return;
@@ -74,6 +78,9 @@ function sendStudioInit(force=false){
  },location.origin);
 }
 function closeOperatorStudio(){
+ unifiedEpoch++;unifiedOpening=false;
+ if(unified){const mounted=unified;unified=null;mounted.dispose();return;}
+ unifiedHost?.remove();unifiedHost=null;
  if(!studioOverlay||studioOverlay.hidden)return;
  studioOverlay.hidden=true;
  studioFrame?.contentWindow?.postMessage({type:'fw-studio-suspend'},location.origin);
@@ -85,7 +92,7 @@ function closeOperatorStudio(){
   studioReady=false;studioInitSentEpoch=-1;
  },studioHiddenRetainMs(config.getMode()));
 }
-function openOperatorStudio(id?:string,requestedMode?:'quick'|'campaign'){
+function openLegacyOperatorStudio(id?:string,requestedMode?:'quick'|'campaign'){
  studioMode=requestedMode??(config.getMode()==='home'||config.getMode()==='mission'?
   'campaign':'quick');
  if(studioMode==='campaign'&&!config.getCampaign())return;
@@ -115,6 +122,29 @@ function openOperatorStudio(id?:string,requestedMode?:'quick'|'campaign'){
   studioReady=false;
   studioFrame!.src=url.href;
  }else if(studioReady)sendStudioInit();
+}
+function openOperatorStudio(id?:string,requestedMode?:'quick'|'campaign'){
+ if(!unifiedEnabled()){openLegacyOperatorStudio(id,requestedMode);return;}
+ if(unified||unifiedOpening)return;
+ const mode=requestedMode??(config.getMode()==='home'||config.getMode()==='mission'?'campaign':'quick');
+ const eligible=()=>!config.isReplaying()&&(mode==='campaign'?config.getMode()==='home'&&!!config.getCampaign()&&!config.getCampaign()?.activeContractId:
+  config.getMode()==='menu'||config.getMode()==='quick'&&config.getSession().phase==='planning');
+ if(!eligible()){openLegacyOperatorStudio(id,mode);return;}
+ const selected=id??(mode==='campaign'?config.getCampaign()?.operators[0]?.id:config.getSelected())??'rook';
+ const openingMode=config.getMode(),openingSlot=config.getCampaignSlot?.();
+ // Never leave a warm legacy iframe rendering behind the unified host.
+ if(studioOverlay){studioOverlay.hidden=true;if(studioFrame)studioFrame.src='about:blank';studioReady=false;studioInitSentEpoch=-1;}
+ if(studioReleaseTimer!==null){clearTimeout(studioReleaseTimer);studioReleaseTimer=null;}
+ const epoch=++unifiedEpoch;unifiedOpening=true;
+ void import('./studio/contextual-host.ts').then(({mountContextualStudio})=>{
+  if(epoch!==unifiedEpoch)return;
+  if(!eligible()||config.getMode()!==openingMode||config.getCampaignSlot?.()!==openingSlot){unifiedOpening=false;return;}
+  const container=document.createElement('div');container.className='fw-contextual-studio-overlay';
+  unifiedHost=container;document.body.append(container);
+  const cleanup=()=>{container.remove();if(unifiedHost===container){unifiedHost=null;unified=null;unifiedOpening=false;}};
+  try{unified=mountContextualStudio(container,config,mode,selected,cleanup);unifiedOpening=false;}
+  catch{cleanup();if(eligible())openLegacyOperatorStudio(id,mode);}
+ }).catch(()=>{if(epoch===unifiedEpoch){unifiedOpening=false;if(eligible())openLegacyOperatorStudio(id,mode);}});
 }
 document.getElementById('openOperatorStudio')?.addEventListener('click',()=>
  openOperatorStudio(config.getSelected(),'quick'));
@@ -202,5 +232,5 @@ window.addEventListener('message',event=>{
 });
 
  return {open:openOperatorStudio,close:closeOperatorStudio,
-   get visible(){return !!studioOverlay&&!studioOverlay.hidden;}};
+   get visible(){return unifiedOpening||!!unifiedHost||!!studioOverlay&&!studioOverlay.hidden;}};
 }

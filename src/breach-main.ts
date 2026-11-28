@@ -204,7 +204,7 @@ function saveCampaign():boolean{
 const studioBridge=createOperatorStudioBridge({
   getCampaign:()=>campaign,setCampaign:value=>{campaign=value;},
   getRoster:()=>persistentRoster,setRoster:value=>{persistentRoster=value;},
-  getMode:()=>appFlow.mode,getSelected:()=>selected,
+  getMode:()=>appFlow.mode,getSelected:()=>selected,getCampaignSlot:()=>String(campaignSlot),
   getSession:()=>state,isReplaying:()=>replaying,
   saveRoster,saveCampaign,
   applyQuickRoster:()=>applyRosterIdentity(state,persistentRoster),

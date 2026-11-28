@@ -506,3 +506,7 @@ Project actual Campaign members only for presentation; all mutations use existin
 ### SU18/19.2 — contextual Studio composition
 
 Added opt-in host that mounts the same operator/Arsenal workspaces against mode-owned detached transaction. Explicit Apply publishes and saves only after exact baseline/phase/slot validation. Campaign availability uses canonical state transforms, and its custom build quote shows pending cost; no unsupported secondary or full configuration issuance is exposed in Campaign. Quick Play includes the temporary-issue semantics of existing roster operations. References validate the submitted research proposal before staging. Rename uses the existing mode owner. Existing appearance preset library is shared; Campaign full kit preset migration is still outstanding. Host integration and browser checks pending.
+
+### SU18/19.3 — opt-in live entry routing
+
+The existing game Studio bridge recognizes unifiedStudio=1 on the game URL. Menu/Quick Play planning and Campaign home can open the same contextual workspace; replay, active contract and other phases retain the existing route. Lazy import is epoch guarded, checks unchanged mode and campaign slot, releases a retained legacy iframe, and falls back to the legacy route if mounting fails. Default game entry is deliberately unchanged pending real mode persistence tests. Standalone rename and appearance reroll use the original roster operations. No merge or deployment.
