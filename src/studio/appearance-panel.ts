@@ -40,7 +40,7 @@ export function renderStudioAppearance(host:HTMLElement,groups:readonly Appearan
    }
    const name=doc.createElement('span');name.textContent=choice.label;b.append(name);
    if(choice.note){const note=doc.createElement('small');note.textContent=choice.note;b.append(note);}
-   b.addEventListener('click',()=>{if(!locked&&!choice.disabled&&(!choice.selected||choice.toggle))onChoose(group.id,choice.id);});rail.append(b);
+   b.addEventListener('click',()=>{if(host.contains(b)&&!locked&&!choice.disabled&&(!choice.selected||choice.toggle))onChoose(group.id,choice.id);});rail.append(b);
   }
   section.append(title,rail);host.append(section);
   if(memory){rail.scrollLeft=memory.scroll.get(group.id)??0;rail.addEventListener('scroll',()=>{if(host.contains(rail))memory.scroll.set(group.id,rail.scrollLeft);});}
