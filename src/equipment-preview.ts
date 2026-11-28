@@ -17,7 +17,7 @@ import type {WeaponConfiguration} from './equipment-weapon-assemblies.ts';
 import {createOperatorRig,poseOperator,type OperatorRig} from './breach-operator-rig.ts';
 import {releaseOperatorPreviewRig} from './operator-preview-rig-lifecycle.ts';
 import {setEquipmentChoice,type LoadoutSlot} from './equipment-loadouts.ts';
-import {resolvedWardrobe} from './operator-wardrobe-data.ts';
+import {resolvedWardrobe,initialWardrobe,setWardrobeStyle,type WardrobeSlot} from './operator-wardrobe-data.ts';
 import {frameArmoryObject,type ArmoryShotCategory}
  from './equipment-thumbnail-camera.ts';
 import {copyLinearRgbaToSrgbFlipped} from './equipment-thumbnail-color.ts';
@@ -25,7 +25,7 @@ import {equipmentPreviewVisualKey} from './equipment-preview-visual-key.ts';
 
 /** Optional explicit authored configuration is for isolated thumbnail capture only. */
 export type EquipmentThumbnailTarget=EquipmentInspectionTarget|
- {kind:'gear';slot:LoadoutSlot;itemId:string;weaponConfiguration?:WeaponConfiguration};
+ {kind:'gear';slot:LoadoutSlot;itemId:string;weaponConfiguration?:WeaponConfiguration;appearance?:{slot:WardrobeSlot;id:string}};
 export type EquipmentPreviewFocus='full'|'head'|'torso'|'weapon'|'carry'|'back'|'belt'|'legs';
 const PREVIEW_FOCUS_TARGETS:Record<EquipmentPreviewFocus,readonly [number,number,number]>={
  full:[34,84,22],head:[57,66,23],torso:[38,69,22],
@@ -297,7 +297,9 @@ export class CampaignKitPreview{
    // An explicitly chosen cosmetic helmet does not override the catalog
    // preview for a DIFFERENT head item. Remove only that cosmetic override
    // during the temporary capture, then restore the real wardrobe below.
-   const previewWardrobe=target.kind==='gear'&&target.slot==='head'&&
+   const previewWardrobe=target.kind==='gear'&&target.appearance?
+    setWardrobeStyle(original.wardrobe??initialWardrobe(),target.appearance.slot,target.appearance.id):
+    target.kind==='gear'&&target.slot==='head'&&
      target.itemId!==original.equipment.slots.head&&original.wardrobe?
     {...original.wardrobe,styles:{
       ...original.wardrobe.styles,headwear:undefined

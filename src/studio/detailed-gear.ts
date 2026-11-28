@@ -1,0 +1,74 @@
+/** SU6.2: detailed gear cards project existing physical equipment and wardrobe IDs. */
+import {equipRosterGear,equipRosterCarryGear,setRosterWardrobe,type RosterState} from '../breach-roster.ts';
+import type {LoadoutSlot} from '../equipment-loadouts.ts';
+import type {EquipmentThumbnailTarget} from '../equipment-preview.ts';
+import {catalogOutfitterSources,catalogOutfitterThumbnailTarget,type OutfitterChoiceOption} from '../ui/outfitter-choice-sources.ts';
+import {initialWardrobe,resolvedWardrobe,setWardrobeStyle,wardrobeItemsForSlot,type WardrobeSlot} from '../operator-wardrobe-data.ts';
+import {equipmentSlotForAppearance} from '../operator-wardrobe-unified.ts';
+import {ballisticHelmetCut} from '../operator-ballistic-helmet-cut.ts';
+
+const SLOTS={head:'headwear',armor:'armorStyle',rig:'rigStyle',belt:'beltStyle',backpack:'packStyle'} as const;
+type DetailedSlot=keyof typeof SLOTS;
+const wardrobeSlot=(slot:LoadoutSlot):WardrobeSlot|undefined=>SLOTS[slot as DetailedSlot];
+type Member=RosterState['members'][number];
+const cardId=(id:string)=>'look:'+id;
+function decode(slot:LoadoutSlot,id:string){
+ const style=wardrobeSlot(slot);
+ if(!style||!id.startsWith('look:'))return null;
+ const itemId=id.slice(5);
+ if(style==='headwear'&&ballisticHelmetCut(itemId)&&itemId!=='ach')return null;
+ const item=wardrobeItemsForSlot(style).find(x=>x.id===itemId);
+ const physical=item&&equipmentSlotForAppearance(style,itemId);
+ return item&&physical?.slot===slot&&physical.id?{style,itemId,physicalId:physical.id}:null;
+}
+/** Commit both changes together, or preserve the exact original roster. */
+export function equipStudioDetailedGear(roster:RosterState,id:string,slot:LoadoutSlot,choice:string):RosterState{
+ const target=decode(slot,choice),member=roster.members.find(m=>m.id===id);
+ if(!target||!member)return roster;
+ const before=member.wardrobe??initialWardrobe();
+ const current=resolvedWardrobe(before,member.loadout)[target.style];
+ if(member.loadout.slots[slot]===target.physicalId&&(current===target.itemId||
+  target.style==='headwear'&&target.itemId==='ach'&&ballisticHelmetCut(current)))return roster;
+ const next=member.loadout.slots[slot]===target.physicalId?roster:
+  slot==='rig'||slot==='belt'||slot==='backpack'?equipRosterCarryGear(roster,id,slot,target.physicalId,'unified'):
+  equipRosterGear(roster,id,slot,target.physicalId,'unified');
+ const issued=next.members.find(m=>m.id===id);
+ if(!issued||issued.loadout.slots[slot]!==target.physicalId)return roster;
+ const wardrobe=setWardrobeStyle(issued.wardrobe??before,target.style,target.itemId);
+ const result=setRosterWardrobe(next,id,wardrobe);
+ const selected=result.members.find(m=>m.id===id);
+ if(!selected||resolvedWardrobe(selected.wardrobe,selected.loadout)[target.style]!==target.itemId)return roster;
+ return result;
+}
+export function studioDetailedSources(roster:RosterState,member:Member){
+ const sources=catalogOutfitterSources(member.loadout,member.weaponConfiguration);
+ const looks=resolvedWardrobe(member.wardrobe,member.loadout);
+ for(const slot of Object.keys(SLOTS) as DetailedSlot[]){
+  const source=sources.get(slot);if(!source)continue;
+  const style=SLOTS[slot],options:OutfitterChoiceOption[]=[];
+  const existing=[...source.options];
+  const represented=new Set<string>();
+  let current=source.value;
+  for(const item of wardrobeItemsForSlot(style)){
+   const id=cardId(item.id),target=decode(slot,id);
+   if(!target)continue;
+   const physical=existing.find(o=>o.value===target.physicalId);
+   if(!physical)continue;
+   represented.add(target.physicalId);
+   const selected=member.loadout.slots[slot]===target.physicalId&&
+    (looks[style]===item.id||style==='headwear'&&item.id==='ach'&&!!ballisticHelmetCut(looks[style]));
+   if(selected)current=id;
+   const disabled=!selected&&(physical.disabled||equipStudioDetailedGear(roster,member.id,slot,id)===roster);
+   options.push({value:id,disabled,dataset:{catalogName:item.name,physicalId:target.physicalId}});
+  }
+  // Preserve physical choices with no approved wardrobe counterpart.
+  for(const item of existing)if(!represented.has(item.value)||item.value===current)options.push(item);
+  sources.set(slot,{value:current,options});
+ }
+ return sources;
+}
+export function studioDetailedThumbnail(member:Member,slot:LoadoutSlot,id:string):EquipmentThumbnailTarget{
+ const target=decode(slot,id);
+ return target?{kind:'gear',slot,itemId:target.physicalId,appearance:{slot:target.style,id:target.itemId}}:
+  catalogOutfitterThumbnailTarget(member.loadout,member.weaponConfiguration,slot,id);
+}

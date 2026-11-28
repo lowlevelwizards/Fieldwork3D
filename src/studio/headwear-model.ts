@@ -1,7 +1,6 @@
 /** SU6.1b: helmet controls use the same requested/effective policies as legacy Studio. */
 import type {EquipmentLoadout} from '../equipment-loadouts.ts';
-import {wardrobeItemsForSlot,resolvedWardrobe,type WardrobeOptions} from '../operator-wardrobe-data.ts';
-import {equipmentSlotForAppearance} from '../operator-wardrobe-unified.ts';
+import {resolvedWardrobe,type WardrobeOptions} from '../operator-wardrobe-data.ts';
 import {ballisticHelmetCut,BALLISTIC_HELMET_CUTS,BALLISTIC_CUT_SHELL} from '../operator-ballistic-helmet-cut.ts';
 import {isH1ModernHelmet,readHelmetSetup} from '../operator-helmet-setup-policy.ts';
 import {resolveEffectiveHelmetAppearance} from '../operator-helmet-effective-appearance.ts';
@@ -26,14 +25,6 @@ export function studioHeadwearGroups(kit:EquipmentLoadout,w:WardrobeOptions):App
  const options=<T extends string>(id:string,name:string,values:readonly T[],current:T,change:(now:WardrobeOptions,value:T)=>WardrobeOptions)=>{
   add(id,name,values.map(value=>({id:value,label:label(value),selected:current===value,change:now=>change(now,value)})));
  };
- // Physical gear is changed only by Items. Details may choose a representative
- // model within the equipped class, not grant protection or inventory.
- const models=wardrobeItemsForSlot('headwear').filter(item=>
-  (!ballisticHelmetCut(item.id)||item.id==='ach')&&equipmentSlotForAppearance('headwear',item.id)?.id===kit.slots.head);
- if(models.length>1)add('head-model','Headwear model',models.map(item=>({
-  id:item.id,label:item.name,selected:cut?item.id==='ach':shell===item.id,
-  change:now=>({...now,styles:{...now.styles,headwear:item.id}})
- })));
  if(cut)options('helmet-cut','Ballistic helmet cut',BALLISTIC_HELMET_CUTS,cut,(now,value)=>({...now,styles:{...now.styles,headwear:BALLISTIC_CUT_SHELL[value]}}));
  const effective=resolveEffectiveHelmetAppearance({shell,helmetSetup:w.helmetSetup,helmetField:w.helmetField,pasgtDetails:w.pasgtDetails,headwearCamo:w.headwearCamo,headset:outfit.headset,eyewear:outfit.eyewear,facewear:outfit.facewear});
  const colors=headwearColorChoices(shell),prints=headwearCamoChoices(shell);

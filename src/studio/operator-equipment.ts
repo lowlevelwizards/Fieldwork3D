@@ -141,7 +141,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
     },
     onArsenal:()=>{if(!current.locked&&!current.arsenalDisabled)actions.openArsenal('primary');},
     onAutoPack:ports.onAutoPack?()=>{if(!current.locked){ports.onAutoPack?.(id);refresh();}}:undefined,
-    onInspect:(slot,itemId)=>workspace.preview?.selectItemDot(itemId?{kind:'gear',slot,itemId:slot==='primary'?current.member.loadout.slots.primary:itemId}:null),
+    onInspect:(slot,itemId)=>workspace.preview?.selectItemDot(itemId?{kind:'gear',slot,itemId:current.member.loadout.slots[slot]}:null),
     onSelectCategory:slot=>{if(!disposed)actions.selectCategory(slot);},
     onAdvanced:ports.onAdvanced?()=>{if(!current.locked)ports.onAdvanced?.(id);}:undefined
    });

@@ -1,6 +1,6 @@
 /** Opt-in standalone Studio integration. Edits affect only a disposable roster. */
 import {initialRoster,equipRosterGear,equipRosterCarryGear,equipRosterCatalogPreset,setRosterWardrobe} from '../breach-roster.ts';
-import {catalogOutfitterSources,catalogOutfitterThumbnailTarget} from '../ui/outfitter-choice-sources.ts';
+import {studioDetailedSources,studioDetailedThumbnail,equipStudioDetailedGear} from './detailed-gear.ts';
 import {quoteQuickPlayArsenalEdit,applyQuickPlayArsenalEdit} from '../arsenal/quickplay-adapter.ts';
 import {createStudioOperatorEquipment} from './operator-equipment.ts';
 import {createStudioArsenal} from './arsenal.ts';
@@ -38,13 +38,13 @@ const equipment=createStudioOperatorEquipment({
  history:{read:()=>({undoOperator:draft.undoOperator,redoOperator:draft.redoOperator,dirty:draft.dirty}),undo:draft.undo,redo:draft.redo,
   reset:()=>window.confirm('Reset all temporary operators to their initial equipment and appearance?')&&draft.reset()},
  readOperator:id=>{
-  const member=draft.read().members.find(m=>m.id===id);
+  const roster=draft.read(),member=roster.members.find(m=>m.id===id);
   if(!member)return null;
-  return {member,sources:catalogOutfitterSources(member.loadout,member.weaponConfiguration),locked:false,
-   thumbnailTarget:(slot,itemId)=>catalogOutfitterThumbnailTarget(member.loadout,member.weaponConfiguration,slot,itemId)};
+  return {member,sources:studioDetailedSources(roster,member),locked:false,
+   thumbnailTarget:(slot,itemId)=>studioDetailedThumbnail(member,slot,itemId)};
  },
  equip:(id,slot,itemId)=>{
-  return draft.change(id,roster=>slot==='primary'?equipRosterCatalogPreset(roster,id,itemId):
+  return draft.change(id,roster=>itemId.startsWith('look:')?equipStudioDetailedGear(roster,id,slot,itemId):slot==='primary'?equipRosterCatalogPreset(roster,id,itemId):
    slot==='rig'||slot==='belt'||slot==='backpack'?equipRosterCarryGear(roster,id,slot,itemId,'unified'):
    equipRosterGear(roster,id,slot,itemId,'unified'))==='changed';
  }
