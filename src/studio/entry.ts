@@ -4,6 +4,10 @@ import {catalogOutfitterSources,catalogOutfitterThumbnailTarget} from '../ui/out
 import {quoteQuickPlayArsenalEdit,applyQuickPlayArsenalEdit} from '../arsenal/quickplay-adapter.ts';
 import {createStudioOperatorEquipment} from './operator-equipment.ts';
 import {createStudioArsenal} from './arsenal.ts';
+import {mountArsenalGallery} from '../arsenal/gallery-main.ts';
+import {openArsenalWorkbench} from '../arsenal/workbench-screen.ts';
+import {openGlockWorkbench} from '../arsenal/glock-workbench.ts';
+import {openM9Inspector} from '../arsenal/m9-inspector.ts';
 import {mountStudioShell} from './shell.ts';
 import type {StudioEntry} from './navigation.ts';
 
@@ -48,7 +52,7 @@ const arsenal=createStudioArsenal({
    }};
  },
  onError:()=>{const status=document.getElementById('studioStatus');if(status)status.textContent='Weapon editor unavailable. Return to the gallery and try again.';}
-});
+},{gallery:mountArsenalGallery,primary:openArsenalWorkbench,glock:openGlockWorkbench,m9:openM9Inspector});
 const shell=mountStudioShell(root,{
  context:{mode:'standalone',operatorId:operator.id,returnTo:'menu'},entry,
  workspaces:{operators:equipment,arsenal},

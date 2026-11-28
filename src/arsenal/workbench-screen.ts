@@ -49,8 +49,9 @@ function formatSlot(slot:ArsenalSlot):string{
 export function openArsenalWorkbench(
  source:ArsenalReference|ArsenalSavedBuild,
  onLibraryChange?:(savedId:string)=>void,
- context?:ArsenalWorkbenchApplyContext
-):void{
+ context?:ArsenalWorkbenchApplyContext,
+ mount?:WorkbenchMount
+):WorkbenchHandle|undefined{
  const loadedRecipe='recipe' in source?readArsenalRecipe(source.recipe):
   arsenalRecipeFromLegacy(selectWeaponFamilyPreset(
    initialWeaponConfiguration(source.legacy.weapon),source.id));

@@ -1,7 +1,7 @@
-import {mountArsenalGallery,type ArsenalGalleryOptions} from '../arsenal/gallery-main.ts';
-import {openArsenalWorkbench,type ArsenalWorkbenchApplyContext} from '../arsenal/workbench-screen.ts';
-import {openGlockWorkbench} from '../arsenal/glock-workbench.ts';
-import {openM9Inspector} from '../arsenal/m9-inspector.ts';
+import type {mountArsenalGallery,ArsenalGalleryOptions} from '../arsenal/gallery-main.ts';
+import type {openArsenalWorkbench,ArsenalWorkbenchApplyContext} from '../arsenal/workbench-screen.ts';
+import type {openGlockWorkbench} from '../arsenal/glock-workbench.ts';
+import type {openM9Inspector} from '../arsenal/m9-inspector.ts';
 import type {WorkbenchHandle,WorkbenchMount} from '../arsenal/workbench-surface.ts';
 import type {ArsenalRoute,StudioRoute} from './navigation.ts';
 import type {StudioWorkspaceMount} from './shell.ts';
@@ -20,12 +20,11 @@ type Dependencies=Readonly<{
  glock:typeof openGlockWorkbench;
  m9:typeof openM9Inspector;
 }>;
-const defaults:Dependencies={gallery:mountArsenalGallery,primary:openArsenalWorkbench,glock:openGlockWorkbench,m9:openM9Inspector};
 
 /** The existing galleries and workbenches share one Studio workspace.
  * No gameplay authority is granted by mounting or switching a weapon tab. */
-export function createStudioArsenal(ports:StudioArsenalPorts={},
- deps:Dependencies=defaults):StudioWorkspaceMount{
+export function createStudioArsenal(ports:StudioArsenalPorts,
+ deps:Dependencies):StudioWorkspaceMount{
  return (host,initial,actions)=>{
   if(initial.workspace!=='arsenal')throw new Error('Arsenal route required');
   let route=initial,disposed=false,opening=false;
