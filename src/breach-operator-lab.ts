@@ -1,4 +1,4 @@
-import {READY_INSPECTION_TRACKS,LAB_HANDLING_BY_TRACK,inspectionPose} from './operator-inspection-poses.ts';
+import {READY_INSPECTION_TRACKS,LAB_HANDLING_BY_TRACK,inspectionPose as lookupInspectionPose} from './operator-inspection-poses.ts';
 import {readStudioLabFixture,studioLabFixtureKit} from './studio-lab-fixture.ts';
 import {auditLiveUnifiedClearance} from './operator-unified-carry-live.ts';
 import type {UnifiedDeployedCarry} from './equipment-unified-deployed.ts';
@@ -2646,7 +2646,7 @@ function tick(now:number){
   }catch(error){showLabFailure(error);}
 }
 try{
-  build();resize();fit();chooseTrack(importedFixture?(inspectionPose(importedFixture.pose)?.track??'low-ready'):startingPoseTab?'low-ready':'idle');
+  build();resize();fit();chooseTrack(importedFixture?(lookupInspectionPose(importedFixture.pose)?.track??'low-ready'):startingPoseTab?'low-ready':'idle');
   // Read-only deep link from Weapon Art Lab; accept only actual picker IDs.
   const artReference=startingPoseTab?poseFlags.get('artReference'):null;
   if(artReference&&Array.from(poseWeaponSelect.options).some(o=>o.value===artReference)){
