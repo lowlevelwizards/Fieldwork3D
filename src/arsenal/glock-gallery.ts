@@ -87,7 +87,7 @@ export type SecondaryGalleryOpen=Readonly<{
  glock:(recipe:ReturnType<typeof factoryGlockRecipe>,onLibraryChange:()=>void)=>void;
  m9:(id:M9AppearanceId)=>void;
 }>;
-export function mountGlockArsenalGallery(open?:SecondaryGalleryOpen):{section:HTMLElement;activate:()=>void;setPaused:(value:boolean)=>void;dispose:()=>void}{
+export function mountGlockArsenalGallery(open?:SecondaryGalleryOpen):{section:HTMLElement;activate:()=>void;setPaused:(value:boolean)=>void;dispose:()=>void;refreshSavedBuilds:()=>void}{
  const {layout:section,heroMedia:feature,heroTitle:modelLabel,heroHint:desc,
   grid:cards,search,filters,count,openWorkbench,
   savedControls:savedActions}=createArsenalGalleryChrome('secondary');
@@ -106,7 +106,7 @@ export function mountGlockArsenalGallery(open?:SecondaryGalleryOpen):{section:HT
  openWorkbench.addEventListener('click',()=>{
   if(disposed)return;
   if(selectedM9){if(open)open.m9(selectedM9);else openM9Inspector(selectedM9);return;}
-  const onLibraryChange=()=>{if(!disposed){renderFilters();renderCards();}};
+  const onLibraryChange=refreshSavedBuilds;
   if(open)open.glock(recipeForSelection(),onLibraryChange);
   else openGlockWorkbench(recipeForSelection(),{onLibraryChange});
  });
@@ -285,5 +285,6 @@ export function mountGlockArsenalGallery(open?:SecondaryGalleryOpen):{section:HT
   window.removeEventListener('pagehide',dispose);
  };
  window.addEventListener('pagehide',dispose,{once:true});
- return {section,activate,setPaused:previewQueue.setPaused,dispose};
+ function refreshSavedBuilds(){if(!disposed&&activated){renderFilters();renderCards();}}
+ return {section,activate,setPaused:previewQueue.setPaused,dispose,refreshSavedBuilds};
 }

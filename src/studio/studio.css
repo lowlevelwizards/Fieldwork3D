@@ -129,3 +129,5 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 .fw-contextual-studio-body{display:flex;flex:1;min-height:0;overflow:hidden}.fw-contextual-studio-body .fw-studio-shell{height:100%}.fw-studio-identity-actions{display:flex;gap:4px}
 
 .fw-contextual-studio-overlay{position:fixed;inset:0;z-index:10000;background:var(--fw-bg);overflow:hidden}
+
+.fw-studio-equipped-edit{display:block;width:100%;min-height:44px;margin-bottom:6px;padding:6px 12px;background:var(--fw-panel);color:var(--fw-text);border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm);font:700 12px var(--fw-font-action)}

@@ -529,3 +529,7 @@ Refactor existing Campaign preset transaction into library lookup and direct typ
 ### SU20.1 — lazy authority-backed item availability
 
 Detailed cards still project selected IDs synchronously, but each category's expensive equipment validation runs only when its option iterable is consumed. Results memoize for the immutable gallery snapshot; next draft revision rebuilds it. Campaign now supplies its own detached authority quote rather than paying for both Quick Play and Campaign simulation. Primary and generic slots use the same deferred authority path. No quote cache survives draft state changes. New regression test records lazy work and repeat reads. No production cutover.
+
+### SU12.2 — actual equipped build entry
+
+Contextual primary/secondary Arsenal routes now expose an Edit Equipped Build action, sourcing a fresh typed recipe from the current draft instead of a factory approximation. General Arsenal routes do not show it. Synthetic primary source ID is deliberately outside the saved-library ID namespace; Save Build remains independent and refreshes the existing gallery. Secondary library refresh uses the same existing card renderer. Existing contextual quote and commit capabilities continue to gate Apply. New domain regression tests pending.

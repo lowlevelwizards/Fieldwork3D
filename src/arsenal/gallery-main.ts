@@ -255,5 +255,5 @@ function dispose(){
 window.addEventListener('pagehide',dispose,{once:true});
 try{showCategory(options.initialCategory??'primary');}
 catch(error){dispose();throw error;}
-return {showCategory,setVisible,dispose};
+return {showCategory,setVisible,dispose,refreshSavedBuilds:refreshLibrary,refreshSecondaryBuilds:secondaryGallery.refreshSavedBuilds};
 }

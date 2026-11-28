@@ -4,6 +4,7 @@ import {studioDetailedSources,studioDetailedThumbnail,equipStudioDetailedGear} f
 import {quoteQuickPlayArsenalEdit,applyQuickPlayArsenalEdit} from '../arsenal/quickplay-adapter.ts';
 import {createStudioOperatorEquipment} from './operator-equipment.ts';
 import {createStudioArsenal} from './arsenal.ts';
+import {equippedStudioBuild} from './equipped-build.ts';
 import {mountArsenalGallery} from '../arsenal/gallery-main.ts';
 import {openArsenalWorkbench} from '../arsenal/workbench-screen.ts';
 import {openGlockWorkbench} from '../arsenal/glock-workbench.ts';
@@ -72,6 +73,7 @@ const equipment=createStudioOperatorEquipment({
  }
 });
 const arsenal=createStudioArsenal({
+ equipped:route=>equippedStudioBuild(draft.read().members.find(m=>m.id===route.operatorId),route.slot),
  secondaryContext:route=>{
   const id=route.operatorId;if(route.slot!=='secondary'||!id)return undefined;
   const revision=draft.revision,stale=()=>leaving||draft.revision!==revision;

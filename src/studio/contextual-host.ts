@@ -4,6 +4,7 @@ import {createStudioModeTransaction} from './mode-transaction.ts';
 import {applyStudioModeCommand,studioModeMembers,quoteStudioModePrimary,type StudioCommand,type StudioModeState} from './mode-commands.ts';
 import {createStudioOperatorEquipment} from './operator-equipment.ts';
 import {createStudioArsenal} from './arsenal.ts';
+import {equippedStudioBuild} from './equipped-build.ts';
 import {mountStudioShell} from './shell.ts';
 import {studioDetailedSources,studioDetailedThumbnail} from './detailed-gear.ts';
 import {studioAppearanceGroups} from './appearance-model.ts';
@@ -115,6 +116,7 @@ export function mountContextualStudio(host:HTMLElement,config:OperatorStudioBrid
    reset:()=>{if(!window.confirm('Discard all unapplied changes and reload current equipment?'))return false;const ok=tx.reload();label();return ok;}}
  });
  const arsenal=createStudioArsenal({
+  equipped:route=>route.operatorId&&!restricted()&&!locked()?equippedStudioBuild(member(route.operatorId),route.slot):null,
   primaryContext:route=>{
    const id=route.operatorId;if(!id||restricted()||locked())return undefined;
    const revision=tx.revision,stale=()=>locked()||tx.revision!==revision;
