@@ -494,3 +494,7 @@ Shared presentation-only low/high/ready/crouched registry using the existing ope
 ### SU12 acceptance reconciliation
 
 At a0d7c66 integrated Chromium acceptance passed desktop/portrait/landscape (cold 3256/2287/2209 ms, warm operator switch roundtrip 207 ms). One initial context per viewport; desktop allocated four contexts cumulatively and lost three on explicit retirement. These are runner measurements, not device guarantees. Secondary legacy source assertions incorrectly required no contextual Apply even with an operator authority. Replace them with stricter assertions that general gallery remains build-only, contextual Apply requires both quote and commit, and no operator picker/manual placement is introduced. No live cutover.
+
+### SU5.2 / SU18–19 — detached mode-owned transactions
+
+Generic mode transaction captures exact serialized baseline, edits detached state using supplied domain transforms, records bounded undo/redo, rejects stale/locked/reentrant commits, publishes only after explicit Apply, rolls back exact previous in-memory state on save failure, retains failed draft and clears history after durable commit. Campaign uses its full state, including stock and funds, rather than a Quick Play roster conversion. No production route switch yet. Pure transaction tests added.
