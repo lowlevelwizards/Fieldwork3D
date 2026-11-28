@@ -9,46 +9,51 @@ import {openArsenalWorkbench} from '../arsenal/workbench-screen.ts';
 import {openGlockWorkbench} from '../arsenal/glock-workbench.ts';
 import {openM9Inspector} from '../arsenal/m9-inspector.ts';
 import {mountStudioShell} from './shell.ts';
+import {createStudioRosterDraft} from './roster-draft.ts';
 import type {StudioEntry} from './navigation.ts';
 
 const root=document.getElementById('studioRoot');
 if(!root)throw new Error('Missing Studio root');
-let roster=initialRoster();
+const draft=createStudioRosterDraft(initialRoster());
 const params=new URLSearchParams(location.search);
-const operator=roster.members.find(m=>m.id===params.get('operator'))??roster.members[0];
+const initial=draft.read();
+const operator=initial.members.find(m=>m.id===params.get('operator'))??initial.members[0];
 if(!operator)throw new Error('No Studio operator available');
 const entry:StudioEntry=params.get('workspace')==='arsenal'?
  {workspace:'arsenal',slot:params.get('slot')==='primary'?'primary':params.get('slot')==='secondary'?'secondary':null}:
  {workspace:'operators',category:params.get('category')};
-let dirty=false;
+let leaving=false;
 const equipment=createStudioOperatorEquipment({
- listOperators:()=>roster.members,
+ listOperators:()=>draft.read().members,
+ history:{read:()=>({undoOperator:draft.undoOperator,redoOperator:draft.redoOperator,dirty:draft.dirty}),undo:draft.undo,redo:draft.redo,
+  reset:()=>window.confirm('Reset all temporary operators to their initial equipment and appearance?')&&draft.reset()},
  readOperator:id=>{
-  const member=roster.members.find(m=>m.id===id);
+  const member=draft.read().members.find(m=>m.id===id);
   if(!member)return null;
   return {member,sources:catalogOutfitterSources(member.loadout,member.weaponConfiguration),locked:false,
    thumbnailTarget:(slot,itemId)=>catalogOutfitterThumbnailTarget(member.loadout,member.weaponConfiguration,slot,itemId)};
  },
  equip:(id,slot,itemId)=>{
-  const next=slot==='primary'?equipRosterCatalogPreset(roster,id,itemId):
+  return draft.change(id,roster=>slot==='primary'?equipRosterCatalogPreset(roster,id,itemId):
    slot==='rig'||slot==='belt'||slot==='backpack'?equipRosterCarryGear(roster,id,slot,itemId,'unified'):
-   equipRosterGear(roster,id,slot,itemId,'unified');
-  if(next===roster)return false;
-  roster=next;dirty=true;return true;
+   equipRosterGear(roster,id,slot,itemId,'unified'))==='changed';
  }
 });
 const arsenal=createStudioArsenal({
  primaryContext:route=>{
   const id=route.operatorId;
-  if(route.slot!=='primary'||!id||!roster.members.some(m=>m.id===id))return undefined;
+  if(route.slot!=='primary'||!id||!draft.read().members.some(m=>m.id===id))return undefined;
+  const revision=draft.revision;
+  const stale=()=>draft.revision!==revision||leaving;
   return {mode:'quick',applyLabel:'APPLY TO STUDIO OPERATOR',
-   quote:recipe=>{const q=quoteQuickPlayArsenalEdit(roster,id,recipe);return {...q,canCommit:q.valid};},
+   quote:recipe=>{if(stale())return {valid:false,canCommit:false,reason:'Operator draft changed. Reopen the workbench.'};
+    const q=quoteQuickPlayArsenalEdit(draft.read(),id,recipe);return {...q,canCommit:q.valid};},
    onApply:recipe=>{
-    const q=quoteQuickPlayArsenalEdit(roster,id,recipe);
+    if(stale())return {ok:false,message:'Operator draft changed. Reopen the workbench.'};
+    const q=quoteQuickPlayArsenalEdit(draft.read(),id,recipe);
     if(!q.valid)return {ok:false,message:q.reason};
-    const next=applyQuickPlayArsenalEdit(roster,id,recipe);
-    if(next!==roster){roster=next;dirty=true;}
-    return {ok:true};
+    const result=draft.change(id,roster=>applyQuickPlayArsenalEdit(roster,id,recipe));
+    return result==='rejected'?{ok:false,message:'Weapon draft could not be applied.'}:{ok:true};
    }};
  },
  onError:()=>{const status=document.getElementById('studioStatus');if(status)status.textContent='Weapon editor unavailable. Return to the gallery and try again.';}
@@ -56,9 +61,9 @@ const arsenal=createStudioArsenal({
 const shell=mountStudioShell(root,{
  context:{mode:'standalone',operatorId:operator.id,returnTo:'menu'},entry,
  workspaces:{operators:equipment,arsenal},
- canLeave:(_from,to)=>to!==null||!dirty||window.confirm('Discard this temporary Studio roster? Saved weapon builds are kept.'),
- onClose:()=>{dirty=false;location.href='./index.html';},
+ canLeave:(_from,to)=>to!==null||!draft.dirty||window.confirm('Discard this temporary Studio roster? Saved weapon builds are kept.'),
+ onClose:()=>{leaving=true;location.href='./index.html';},
  onError:()=>{const status=document.getElementById('studioStatus');if(status)status.textContent='Studio workspace unavailable.';}
 });
-window.addEventListener('beforeunload',event=>{if(dirty){event.preventDefault();event.returnValue='';}});
+window.addEventListener('beforeunload',event=>{if(!leaving&&draft.dirty){event.preventDefault();event.returnValue='';}});
 window.addEventListener('pagehide',event=>{if(!event.persisted)shell.dispose();});

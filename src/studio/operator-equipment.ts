@@ -18,6 +18,7 @@ export type StudioEquipmentPorts=Readonly<{
  onAdvanced?:(id:string)=>void;
  listOperators?:()=>readonly {id:string;callsign:string}[];
  onAutoPack?:(id:string)=>boolean;
+ history?:Readonly<{read:()=>{undoOperator:string|null;redoOperator:string|null;dirty:boolean};undo:()=>boolean;redo:()=>boolean;reset:()=>boolean}>;
 }>;
 
 /** One factory per Studio session. Actual R7.3 preview and gallery are reused;
@@ -40,6 +41,26 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   const identity=doc.createElement('div');identity.className='fw-studio-equipment-identity';
   const roster=ports.listOperators?doc.createElement('select'):null;
   if(roster){roster.setAttribute('aria-label','Select operator');identity.append(roster);}
+  const historyControls=doc.createElement('div');historyControls.className='fw-studio-history';
+  const history=ports.history;
+  const historyAction=(label:string,run:()=>boolean)=>{
+   const button=doc.createElement('button');button.type='button';button.textContent=label;
+   button.addEventListener('click',()=>{if(!disposed&&run())refresh();});
+   historyControls.append(button);return button;
+  };
+  const undo=history?historyAction('UNDO',history.undo):null;
+  const redo=history?historyAction('REDO',history.redo):null;
+  const reset=history?historyAction('RESET ALL',history.reset):null;
+  if(history)identity.append(historyControls);
+  function updateHistory(){
+   if(!history||!undo||!redo||!reset)return;
+   const state=history.read();
+   const name=(id:string|null)=>ports.listOperators?.().find(m=>m.id===id)?.callsign??id??'';
+   undo.disabled=!state.undoOperator;redo.disabled=!state.redoOperator;
+   reset.disabled=!state.dirty&&!state.undoOperator&&!state.redoOperator;
+   undo.textContent=state.undoOperator?'UNDO '+name(state.undoOperator):'UNDO';
+   redo.textContent=state.redoOperator?'REDO '+name(state.redoOperator):'REDO';
+  }
   const viewControls=doc.createElement('div');viewControls.className='fw-studio-view-controls';
   const viewAction=(label:string,run:()=>void)=>{
    const button=doc.createElement('button');button.type='button';button.textContent=label;
@@ -93,7 +114,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    rememberOrbit();gallery=null;workspace.beginRender();railGeneration++;
    const next=route.operatorId?ports.readOperator(route.operatorId):null;
    snapshot=next?.member.id===route.operatorId?next:null;
-   rail.replaceChildren();controls.clear();setNote('');
+   rail.replaceChildren();controls.clear();setNote('');updateHistory();
    if(roster){roster.replaceChildren();for(const member of ports.listOperators?.()??[]){const option=doc.createElement('option');option.value=member.id;option.textContent=member.callsign;roster.append(option);}roster.value=route.operatorId??'';}
    if(!snapshot){activeId=null;workspace.releasePreview();drawer.hidden=true;setNote('Select an available operator.');return;}
    const id=snapshot.member.id,changed=id!==activeId;

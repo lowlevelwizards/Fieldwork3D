@@ -13,11 +13,13 @@ test('Studio preview is opt-in and retains existing entry points',()=>{
 });
 test('Studio preview edits only an initial in-memory roster through existing domain authorities',()=>{
  const source=read('src/studio/entry.ts');
- assert.match(source,/let roster=initialRoster\(\)/);
+ assert.match(source,/createStudioRosterDraft\(initialRoster\(\)\)/);
+ assert.match(source,/draft\.change\(id,roster=>/);
+ assert.match(source,/draft\.revision!==revision/);
  assert.match(source,/equipRosterCatalogPreset\(roster,id,itemId\)/);
  assert.match(source,/equipRosterCarryGear\(roster,id,slot,itemId,'unified'\)/);
  assert.match(source,/equipRosterGear\(roster,id,slot,itemId,'unified'\)/);
- assert.match(source,/quoteQuickPlayArsenalEdit\(roster,id,recipe\)/);
+ assert.match(source,/quoteQuickPlayArsenalEdit\(draft\.read\(\),id,recipe\)/);
  assert.match(source,/applyQuickPlayArsenalEdit\(roster,id,recipe\)/);
  assert.match(source,/workspaces:\{operators:equipment,arsenal\}/);
  assert.doesNotMatch(source,/localStorage|sessionStorage|saveRoster|setCampaign|readRoster/);
