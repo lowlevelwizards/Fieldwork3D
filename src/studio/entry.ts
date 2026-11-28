@@ -28,10 +28,10 @@ let leaving=false;
 const equipment=createStudioOperatorEquipment({
  listOperators:()=>draft.read().members,
  appearance:{
-  groups:(member,slot)=>studioAppearanceGroups(member.loadout,member.wardrobe??initialWardrobe(),slot),
+  groups:(member,slot)=>studioAppearanceGroups(member.loadout,member.wardrobe??initialWardrobe(),slot,member.appearanceSeed),
   choose:(id,slot,group,choice)=>draft.change(id,roster=>{
    const member=roster.members.find(m=>m.id===id);if(!member)return roster;
-   const next=editStudioAppearance(member.loadout,member.wardrobe,slot,group,choice);
+   const next=editStudioAppearance(member.loadout,member.wardrobe,slot,group,choice,member.appearanceSeed);
    return next===member.wardrobe?roster:setRosterWardrobe(roster,id,next);
   })==='changed'
  },

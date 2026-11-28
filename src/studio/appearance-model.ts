@@ -9,6 +9,7 @@ import {HEADWEAR_CAMO_RECIPES,type HeadwearCamoId} from '../operator-headwear-ca
 import {canonicalFootwear,FOOTWEAR,footwearColor,resolveFootwearHem} from '../operator-footwear-catalog.ts';
 import {beltSolidChoices} from '../operator-belt-profile.ts';
 import {studioHeadwearGroups} from './headwear-model.ts';
+import {studioHeadAccessoryGroups} from './head-accessory-model.ts';
 
 export type AppearanceTab='materials'|'details';
 export type AppearanceChoice=Readonly<{
@@ -19,8 +20,8 @@ export type AppearanceChoice=Readonly<{
 export type AppearanceGroup=Readonly<{id:string;label:string;tab:AppearanceTab;choices:readonly AppearanceChoice[]}>;
 const CHANNELS:Partial<Record<LoadoutSlot,FabricCamoChannel>>={top:'top',legs:'trousers',armor:'armor',rig:'gear',backpack:'pack'};
 const label=(id:string)=>id.replaceAll('-',' ').replace(/^./,s=>s.toUpperCase());
-export function studioAppearanceGroups(kit:EquipmentLoadout,w:WardrobeOptions,slot:LoadoutSlot):AppearanceGroup[]{
- if(slot==='head')return studioHeadwearGroups(kit,w);
+export function studioAppearanceGroups(kit:EquipmentLoadout,w:WardrobeOptions,slot:LoadoutSlot,appearanceSeed=0):AppearanceGroup[]{
+ if(slot==='head')return [...studioHeadwearGroups(kit,w),...studioHeadAccessoryGroups(kit,w,appearanceSeed)];
  const outfit=resolvedWardrobe(w,kit);
  const groups:AppearanceGroup[]=[];
  const channel=CHANNELS[slot];
@@ -86,7 +87,7 @@ export function studioAppearanceGroups(kit:EquipmentLoadout,w:WardrobeOptions,sl
  return groups;
 }
 /** Rebuild choices from the CURRENT authorized snapshot. Unknown/stale choices are inert. */
-export function editStudioAppearance(kit:EquipmentLoadout,w:WardrobeOptions,slot:LoadoutSlot,groupId:string,choiceId:string):WardrobeOptions{
- const choice=studioAppearanceGroups(kit,w,slot).find(g=>g.id===groupId)?.choices.find(c=>c.id===choiceId);
+export function editStudioAppearance(kit:EquipmentLoadout,w:WardrobeOptions,slot:LoadoutSlot,groupId:string,choiceId:string,appearanceSeed=0):WardrobeOptions{
+ const choice=studioAppearanceGroups(kit,w,slot,appearanceSeed).find(g=>g.id===groupId)?.choices.find(c=>c.id===choiceId);
  return !choice||choice.disabled||(choice.selected&&!choice.toggle)?w:choice.change(w);
 }

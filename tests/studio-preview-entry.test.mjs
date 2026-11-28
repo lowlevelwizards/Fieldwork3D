@@ -33,7 +33,7 @@ test('Unsupported advanced carry control is not exposed without an authorized ho
 
 test('appearance choices share current roster history and cosmetic authority',()=>{
  const source=read('src/studio/entry.ts'),ui=read('src/studio/operator-equipment.ts');
- assert.match(source,/editStudioAppearance\(member\.loadout,member\.wardrobe,slot,group,choice\)/);
+ assert.match(source,/editStudioAppearance\(member\.loadout,member\.wardrobe,slot,group,choice,member\.appearanceSeed\)/);
  assert.match(source,/setRosterWardrobe\(roster,id,next\)/);
  assert.match(ui,/renderStudioAppearance\(appearanceHost,groups,tab,current\.locked/);
  assert.match(ui,/token!==panelGeneration/);
