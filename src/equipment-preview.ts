@@ -278,12 +278,13 @@ export class CampaignKitPreview{
  async renderModelThumbnailAsync(target:EquipmentThumbnailTarget):Promise<string|null>{
   // Reserve a queue slot BEFORE the first await. Multiple category or
   // operator requests must not race the one reusable async GPU buffer.
+  const requestedRevision=this.thumbnailRevision;
   const previous=this.thumbnailReadbackTail;
   let release:()=>void=()=>{};
   this.thumbnailReadbackTail=new Promise<void>(resolve=>{release=resolve;});
   await previous;
   try{
-   if(!this.renderer)return null;
+   if(!this.renderer||requestedRevision!==this.thumbnailRevision)return null;
    return await this.captureModelThumbnail(target,true);
   }finally{release();}
  }

@@ -46,3 +46,15 @@ test('head accessory models belong to Items while configuration stays contextual
  const next=pick(w,'eyewear','goggles-field');assert.equal(group(next,'eye-frame').tab,'materials');
  assert.equal(group(next,'goggle-position').tab,'details');
 });
+
+test('knee and wrist items are cosmetic-only choices with explicit thumbnail identity',()=>{
+ const w=initialWardrobe(),before=structuredClone(kit);
+ for(const [slot,groupId,id] of [['legs','knees','knee-hard'],['hands','wrist','watch']]){
+  const g=studioAppearanceGroups(kit,w,slot,seed).find(g=>g.id===groupId);
+  assert.equal(g.tab,'items');
+  assert.deepEqual(g.choices.find(c=>c.id===id).thumbnail,{slot:groupId,id});
+  const next=editStudioAppearance(kit,w,slot,groupId,id,seed);
+  assert.equal(next.styles[groupId],id);assert.deepEqual(kit,before);
+  assert.equal(editStudioAppearance(kit,w,slot,groupId,'missing',seed),w);
+ }
+});

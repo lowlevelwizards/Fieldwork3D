@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {assembleVisibleThumbnail} from '../src/equipment-wardrobe-thumbnail.ts';
+import {assembleVisibleThumbnail,wardrobeAccessoryThumbnail,isCosmeticThumbnailSlot} from '../src/equipment-wardrobe-thumbnail.ts';
 test('thumbnail assembly preserves world transforms and borrows visible meshes only',()=>{
  const root=new THREE.Group();root.position.set(2,3,4);root.rotation.y=.7;
  const geometry=new THREE.BoxGeometry(2,3,4),material=new THREE.MeshBasicMaterial();
@@ -15,4 +15,19 @@ test('thumbnail assembly preserves world transforms and borrows visible meshes o
  const one=assembleVisibleThumbnail([{object:mesh,deep:false}]);assert.equal(one.children.length,1);
  assert.equal(assembleVisibleThumbnail([{object:hidden}]),null);
  geometry.dispose();material.dispose();
+});
+
+test('cosmetic capture isolates only the requested visible accessory mesh',()=>{
+ const geometry=new THREE.BoxGeometry(2,3,4),material=new THREE.MeshBasicMaterial();
+ const root=new THREE.Group(),face=new THREE.Group(),eyes=new THREE.Group(),knee=new THREE.Group(),wrist=new THREE.Group();
+ for(const g of [face,eyes,knee,wrist]){g.add(new THREE.Mesh(geometry,material));root.add(g);}
+ eyes.visible=false;
+ const rig={visualKit:{wardrobeHead:{facewear:{mask:face},eyewear:{glasses:eyes},headset:{}},wardrobeBody:{knees:{pads:[knee]},wrist:{watch:wrist}}}};
+ for(const [slot,id,source] of [['facewear','mask',face],['knees','pads',knee],['wrist','watch',wrist]]){
+  const isolated=wardrobeAccessoryThumbnail(rig,slot,id);assert.equal(isolated.children.length,1);assert.equal(isolated.children[0].geometry,source.children[0].geometry);
+ }
+ assert.equal(wardrobeAccessoryThumbnail(rig,'eyewear','glasses'),null);
+ assert.equal(wardrobeAccessoryThumbnail(rig,'headset','missing'),null);
+ assert.equal(isCosmeticThumbnailSlot('headwear'),false);assert.equal(isCosmeticThumbnailSlot('knees'),true);
+ assert.equal(root.children.length,4);geometry.dispose();material.dispose();
 });
