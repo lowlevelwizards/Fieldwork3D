@@ -87,15 +87,14 @@ export function mountContextualStudio(host:HTMLElement,config:OperatorStudioBrid
   readOperator:id=>{
    const state=tx.read(),all=studioModeMembers(state),m=all.find(x=>x.id===id);if(!m)return null;
    const projected:RosterState={version:1,members:all};
-   const sources=studioDetailedSources(projected,m),readOnly=locked();
-   if(state.mode==='campaign'){
-    // Projection has no Campaign stock authority: quote every noncurrent choice
-    // against the detached Campaign, not the Quick Play availability flag.
-    for(const [slot,source] of sources)sources.set(slot,{value:source.value,options:Array.from(source.options,o=>{
-     const result=o.value===source.value?null:applyStudioModeCommand(state,id,{kind:'equip',slot,itemId:o.value});
-     return {...o,disabled:o.value!==source.value&&(readOnly||result===null||result===state)};
-    })});
-   }
+   const readOnly=locked();
+   // The detached snapshot is immutable for this gallery lifetime. Quote only
+   // options in the opened category, once; never run Quick Play proposals in Campaign.
+   const sources=studioDetailedSources(projected,m,state.mode==='campaign'?(slot,itemId)=>{
+    if(readOnly)return false;
+    const result=applyStudioModeCommand(state,id,{kind:'equip',slot,itemId});
+    return result!==null&&result!==state;
+   }:undefined);
    return {member:m,sources,locked:readOnly,arsenalDisabled:restricted(),thumbnailTarget:(slot,itemId)=>studioDetailedThumbnail(m,slot,itemId)};
   },
   equip:(id,slot,itemId)=>stage(id,{kind:'equip',slot,itemId}),

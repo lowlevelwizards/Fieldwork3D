@@ -6,6 +6,7 @@ import {catalogOutfitterSources,catalogOutfitterThumbnailTarget,type OutfitterCh
 import {initialWardrobe,resolvedWardrobe,setWardrobeStyle,wardrobeItemsForSlot,type WardrobeSlot} from '../operator-wardrobe-data.ts';
 import {equipmentSlotForAppearance} from '../operator-wardrobe-unified.ts';
 import {ballisticHelmetCut} from '../operator-ballistic-helmet-cut.ts';
+import {lazyStudioChoices} from './lazy-choices.ts';
 
 const SLOTS={head:'headwear',armor:'armorStyle',rig:'rigStyle',belt:'beltStyle',backpack:'packStyle',top:'top',legs:'trousers',feet:'footwear',hands:'gloves'} as const;
 type DetailedSlot=keyof typeof SLOTS;
@@ -40,12 +41,12 @@ export function equipStudioDetailedGear(roster:RosterState,id:string,slot:Loadou
  if(!selected||resolvedWardrobe(selected.wardrobe,selected.loadout)[target.style]!==target.itemId)return roster;
  return result;
 }
-export function studioDetailedSources(roster:RosterState,member:Member){
+export function studioDetailedSources(roster:RosterState,member:Member,available?:(slot:LoadoutSlot,id:string)=>boolean){
  const sources=catalogOutfitterSources(member.loadout,member.weaponConfiguration);
  const looks=resolvedWardrobe(member.wardrobe,member.loadout);
  for(const slot of Object.keys(SLOTS) as DetailedSlot[]){
   const source=sources.get(slot);if(!source)continue;
-  const style=SLOTS[slot],options:OutfitterChoiceOption[]=[];
+  const style=SLOTS[slot],cards:{option:OutfitterChoiceOption;selected:boolean}[]=[];
   const existing=[...source.options];
   const represented=new Set<string>();
   let current=source.value;
@@ -58,13 +59,13 @@ export function studioDetailedSources(roster:RosterState,member:Member){
    const selected=member.loadout.slots[slot]===target.physicalId&&
     (looks[style]===item.id||style==='headwear'&&item.id==='ach'&&!!ballisticHelmetCut(looks[style]));
    if(selected)current=id;
-   const disabled=!selected&&(physical.disabled||equipStudioDetailedGear(roster,member.id,slot,id)===roster);
-   options.push({value:id,disabled,dataset:{catalogName:item.name,physicalId:target.physicalId}});
+   cards.push({option:{value:id,disabled:physical.disabled,dataset:{catalogName:item.name,physicalId:target.physicalId}},selected});
   }
   // Preserve physical choices with no approved wardrobe counterpart.
-  for(const item of existing)if(!represented.has(item.value)||item.value===current)options.push(item);
-  sources.set(slot,{value:current,options});
+  for(const item of existing)if(!represented.has(item.value)||item.value===current)cards.push({option:item,selected:item.value===current});
+  sources.set(slot,{value:current,options:lazyStudioChoices(()=>cards.map(({option,selected})=>({...option,disabled:!selected&&(available?!available(slot,option.value):option.disabled||(option.value.startsWith('look:')&&equipStudioDetailedGear(roster,member.id,slot,option.value)===roster))})))});
  }
+ if(available)for(const [slot,source] of sources)if(!wardrobeSlot(slot))sources.set(slot,{value:source.value,options:lazyStudioChoices(()=>Array.from(source.options,o=>({...o,disabled:o.value!==source.value&&!available(slot,o.value)})))});
  return sources;
 }
 export function studioDetailedThumbnail(member:Member,slot:LoadoutSlot,id:string):EquipmentThumbnailTarget{

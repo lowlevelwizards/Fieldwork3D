@@ -525,3 +525,7 @@ PR batch ff890a3 reached the shared CI lanes; TypeScript failed on unconstrained
 ### SU19.4 — shared Campaign kit recipes and exact owned primary selection
 
 Refactor existing Campaign preset transaction into library lookup and direct typed recipe application without inserting transient records. Unified Studio configuration presets reuse exact owned body, stock, field reservation, physical fit and appearance authorization; no donor ammunition or secondary issue. Factory primary card selection now uses exact owned spare issuance, not free rebody of same-class serial. Campaign sidearm procurement remains out of scope until a real owned stock authority exists. Full build and new tests pending.
+
+### SU20.1 — lazy authority-backed item availability
+
+Detailed cards still project selected IDs synchronously, but each category's expensive equipment validation runs only when its option iterable is consumed. Results memoize for the immutable gallery snapshot; next draft revision rebuilds it. Campaign now supplies its own detached authority quote rather than paying for both Quick Play and Campaign simulation. Primary and generic slots use the same deferred authority path. No quote cache survives draft state changes. New regression test records lazy work and repeat reads. No production cutover.
