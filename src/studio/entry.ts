@@ -10,6 +10,8 @@ import {openGlockWorkbench} from '../arsenal/glock-workbench.ts';
 import {openM9Inspector} from '../arsenal/m9-inspector.ts';
 import {mountStudioShell} from './shell.ts';
 import {createStudioRosterDraft} from './roster-draft.ts';
+import {quoteStudioSecondary,applyStudioSecondary} from './secondary-draft.ts';
+import {GLOCK_APPEARANCE_REFERENCES} from '../weapons/geometry/glock-family-silhouettes.ts';
 import {mountStudioPresets} from './preset-panel.ts';
 import {applyStudioAppearancePreset,applyStudioKitPreset} from './kit-presets.ts';
 import {mountStudioCarry,refitStudioCarry} from './carry-panel.ts';
@@ -33,6 +35,7 @@ const entry:StudioEntry=params.get('workspace')==='arsenal'?
 let leaving=false;
 const equipment=createStudioOperatorEquipment({
  listOperators:()=>draft.read().members,
+ secondary:{label:member=>{const id=member.loadout.secondary?.weapon;return id?'SIDEARM · '+(GLOCK_APPEARANCE_REFERENCES.find(x=>x.id===id)?.name??id):'ADD SIDEARM';},remove:id=>draft.change(id,roster=>applyStudioSecondary(roster,id,null))==='changed'},
  presets:(host,id,view)=>mountStudioPresets(host,{...view,read:()=>draft.read().members.find(m=>m.id===id)??null,
   locked:()=>leaving,storage:()=>window.localStorage,
   applyAppearance:preset=>view.current()&&!leaving&&draft.change(id,roster=>applyStudioAppearancePreset(roster,id,preset.wardrobe))==='changed',
@@ -67,6 +70,13 @@ const equipment=createStudioOperatorEquipment({
  }
 });
 const arsenal=createStudioArsenal({
+ secondaryContext:route=>{
+  const id=route.operatorId;if(route.slot!=='secondary'||!id)return undefined;
+  const revision=draft.revision,stale=()=>leaving||draft.revision!==revision;
+  return {applyLabel:'APPLY TO STUDIO OPERATOR',
+   quote:recipe=>{if(stale())return {valid:false,reason:'Operator draft changed. Reopen editor.'};const q=quoteStudioSecondary(draft.read(),id,recipe);return q.ok?{valid:true,changesModel:q.changesModel}:{valid:false,reason:q.reason};},
+   onApply:recipe=>{if(stale())return {ok:false,message:'Operator draft changed.'};const q=quoteStudioSecondary(draft.read(),id,recipe);if(!q.ok)return {ok:false,message:q.reason};const result=draft.change(id,roster=>applyStudioSecondary(roster,id,recipe));return result==='rejected'?{ok:false,message:'Secondary draft rejected.'}:{ok:true};}};
+ },
  primaryContext:route=>{
   const id=route.operatorId;
   if(route.slot!=='primary'||!id||!draft.read().members.some(m=>m.id===id))return undefined;

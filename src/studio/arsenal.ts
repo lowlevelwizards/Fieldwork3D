@@ -1,6 +1,6 @@
 import type {mountArsenalGallery,ArsenalGalleryOptions} from '../arsenal/gallery-main.ts';
 import type {openArsenalWorkbench,ArsenalWorkbenchApplyContext} from '../arsenal/workbench-screen.ts';
-import type {openGlockWorkbench} from '../arsenal/glock-workbench.ts';
+import type {openGlockWorkbench,GlockWorkbenchContext} from '../arsenal/glock-workbench.ts';
 import type {openM9Inspector} from '../arsenal/m9-inspector.ts';
 import type {WorkbenchHandle,WorkbenchMount} from '../arsenal/workbench-surface.ts';
 import type {ArsenalRoute,StudioRoute} from './navigation.ts';
@@ -12,6 +12,7 @@ type SecondaryOpen=Embedded['secondaryOpen'];
 export type StudioArsenalPorts=Readonly<{
  /** Mode owner supplies an authorized draft/quote adapter; absence is inspection-only. */
  primaryContext?:(route:ArsenalRoute)=>ArsenalWorkbenchApplyContext|undefined;
+ secondaryContext?:(route:ArsenalRoute)=>Omit<GlockWorkbenchContext,'onLibraryChange'>|undefined;
  onError?:(error:unknown)=>void;
 }>;
 type Dependencies=Readonly<{
@@ -60,7 +61,8 @@ export function createStudioArsenal(ports:StudioArsenalPorts,
   const secondary:SecondaryOpen={
    glock:(recipe,refresh)=>{
     if(disposed||(route.slot!==null&&route.slot!=='secondary'))return;
-    launch(mount=>deps.glock(recipe,{onLibraryChange:()=>{if(!disposed)refresh();}},mount));
+    const context=route.slot==='secondary'&&route.operatorId?ports.secondaryContext?.(route):undefined;
+    launch(mount=>deps.glock(recipe,{...context,onLibraryChange:()=>{if(!disposed)refresh();}},mount));
    },
    m9:id=>{
     if(disposed||(route.slot!==null&&route.slot!=='secondary'))return;

@@ -14,7 +14,9 @@ import {loadGlockLibrary,saveGlockLibrary,
  createGlockSavedBuild,type GlockRecipe,type GlockSavedBuild}
  from './glock-saved-builds.ts';
 import {attachWorkbenchSurface,type WorkbenchMount,type WorkbenchHandle} from './workbench-surface.ts';
-export type GlockWorkbenchContext=Readonly<{onLibraryChange?:()=>void}>;
+export type GlockWorkbenchContext=Readonly<{onLibraryChange?:()=>void;
+ quote?:(recipe:GlockRecipe)=>{valid:boolean;reason?:string;changesModel?:boolean};
+ onApply?:(recipe:GlockRecipe)=>{ok:boolean;message?:string};applyLabel?:string}>;
 const action=(label:string,cls='arsenal-wb-action')=>{
  const b=document.createElement('button');b.type='button';
  b.className=cls;b.textContent=label;return b;
@@ -23,7 +25,7 @@ export function openGlockWorkbench(start:GlockRecipe,context:GlockWorkbenchConte
  let original=start;
  let working=start;
  const undoStack:GlockRecipe[]=[],redoStack:GlockRecipe[]=[];
- type WorkPanel='models'|'sights'|'accessories'|'finish'|'saved';
+ type WorkPanel='models'|'sights'|'accessories'|'finish'|'carry'|'saved';
  let panel:WorkPanel='models';
  const overlay=document.createElement('section');
  overlay.className='arsenal-wb-screen arsenal-glock-workbench';
@@ -44,7 +46,8 @@ export function openGlockWorkbench(start:GlockRecipe,context:GlockWorkbenchConte
  const modelButton=action('CHOOSE MODEL');
  const loadButton=action('LOAD BUILD');
  const saveButton=action('SAVE BUILD','arsenal-wb-action arsenal-wb-save');
- primary.append(modelButton,loadButton,saveButton);
+ const applyButton=context.onApply?action(context.applyLabel??'APPLY TO OPERATOR','arsenal-wb-action arsenal-wb-save'):null;
+ primary.append(modelButton,loadButton,saveButton);if(applyButton)primary.append(applyButton);
  const utility=document.createElement('div');utility.className='arsenal-wb-utility-actions';
  const undoButton=action('UNDO'),redoButton=action('REDO');
  const fitButton=action('FIT');
@@ -81,7 +84,8 @@ export function openGlockWorkbench(start:GlockRecipe,context:GlockWorkbenchConte
  const accessoriesTab=action('ACCESSORIES','arsenal-wb-category'),
   finishTab=action('FINISH','arsenal-wb-category');
  const savedTab=action('SAVED BUILDS','arsenal-wb-category');
- tabs.append(modelTab,sightsTab,accessoriesTab,finishTab,savedTab);
+ const carryTab=action('CARRY','arsenal-wb-category');
+ tabs.append(modelTab,sightsTab,accessoriesTab,finishTab);if(context.onApply)tabs.append(carryTab);tabs.append(savedTab);
  const choices=document.createElement('section');choices.className='arsenal-wb-panel glock-wb-panel';
  const subtitle=document.createElement('h3');const grid=document.createElement('div');
  grid.className='arsenal-wb-option-list glock-wb-options';
@@ -93,7 +97,7 @@ export function openGlockWorkbench(start:GlockRecipe,context:GlockWorkbenchConte
  const confirmSave=action('SAVE NAME'),cancelSave=action('CANCEL');
  editBar.append(nameInput,confirmSave,cancelSave);
  const footer=document.createElement('p');footer.className='glock-wb-note';
- footer.textContent='Factory compatibility and mounted parts are previewed here. Assign sidearms, holsters and spare magazines in Quick Play equipment.';
+ footer.textContent=context.onApply?'Explicit Apply validates holster and automatic carry fit in the selected operator. Saved builds are separate.':'Factory compatibility and mounted parts are previewed here. Assign sidearms, holsters and spare magazines in Quick Play equipment.';
  choices.append(subtitle,grid,editBar,footer);
  main.append(stage,tabs,choices);
  overlay.append(head,main);
@@ -115,6 +119,13 @@ export function openGlockWorkbench(start:GlockRecipe,context:GlockWorkbenchConte
  };
  surface.bindKeys(onKeys);
  back.addEventListener('click',close);
+ applyButton?.addEventListener('click',()=>{
+  if(surface.disposed||!context.onApply||applyButton.disabled)return;
+  const quote=context.quote?.(working);if(quote&&!quote.valid){status.textContent=quote.reason??'Configuration cannot fit';return;}
+  if(quote?.changesModel&&!window.confirm('Change issued secondary model for this temporary operator?'))return;
+  try{const result=context.onApply(working);if(!result.ok){status.textContent=result.message??'Apply rejected';return;}original=working;close();}
+  catch{status.textContent='Apply failed · draft preserved';}
+ });
  function put(next:GlockRecipe){
   if(JSON.stringify(next)===JSON.stringify(working))return;
   undoStack.push(working);
@@ -129,6 +140,7 @@ export function openGlockWorkbench(start:GlockRecipe,context:GlockWorkbenchConte
  accessoriesTab.addEventListener('click',()=>setPanel('accessories'));
  finishTab.addEventListener('click',()=>setPanel('finish'));
  savedTab.addEventListener('click',()=>setPanel('saved'));
+ carryTab.addEventListener('click',()=>setPanel('carry'));
  fitButton.addEventListener('click',()=>viewport.reset());
  undoButton.addEventListener('click',()=>{
   const prior=undoStack.pop();if(!prior)return;
@@ -172,9 +184,10 @@ export function openGlockWorkbench(start:GlockRecipe,context:GlockWorkbenchConte
   dirty.textContent=JSON.stringify(working)===JSON.stringify(original)?
    'FACTORY / ORIGINAL':'UNSAVED CHANGES';
   undoButton.disabled=!undoStack.length;redoButton.disabled=!redoStack.length;
+  if(applyButton){const quote=context.quote?.(working);applyButton.disabled=quote?.valid===false;applyButton.title=quote?.reason??'';}
   for(const [btn,id] of [
    [modelTab,'models'],[sightsTab,'sights'],[accessoriesTab,'accessories'],
-   [finishTab,'finish'],[savedTab,'saved']] as const)
+   [finishTab,'finish'],[carryTab,'carry'],[savedTab,'saved']] as const)
    btn.setAttribute('aria-pressed',String(panel===id));
   viewport.setModel(working.model,false,working.customization);
   const installedMass=SECONDARY_MASS_KG[working.model]+
@@ -238,6 +251,10 @@ export function openGlockWorkbench(start:GlockRecipe,context:GlockWorkbenchConte
     createChoice(name,working.customization.finish===id,
      ()=>put({...working,customization:{...working.customization,finish:id}}),
      'Actual slide and polymer palette, not an image filter');
+  }else if(panel==='carry'){
+   subtitle.textContent='HOLSTER AND SPARE MAGAZINES';
+   for(const side of ['belt-left','belt-right'] as const)createChoice(side==='belt-left'?'LEFT HOLSTER':'RIGHT HOLSTER',working.holster===side,()=>put({...working,holster:side}));
+   for(let count=0;count<=6;count++)createChoice(String(count)+' SPARE MAGAZINES',working.spares.length===count,()=>put({...working,spares:Array.from({length:count},()=> 'belt' as const)}),'Automatic physical placement');
   }else{
    subtitle.textContent='SAVED SECONDARY BUILDS';
    const saved=loadGlockLibrary().builds;

@@ -22,10 +22,10 @@ export function mountStudioPresets(host:HTMLElement,ports:{
    b.addEventListener('click',()=>{if(active()&&host.contains(b)&&!b.disabled)run();});return b;
   }
   head.append(button('BACK TO ITEMS',()=>ports.close()),button('APPEARANCE',()=>{scope='appearance';selected='';render();},scope==='appearance'),
-   button('PRIMARY + EQUIPMENT',()=>{scope='kit';selected='';render();},scope==='kit'));
+   button('OPERATOR CONFIGURATION',()=>{scope='kit';selected='';render();},scope==='kit'));
   const status=doc.createElement('p');status.setAttribute('role','status');status.textContent=message||(!storageAvailable?'Preset storage unavailable.':'');
   const help=doc.createElement('p');help.textContent=scope==='appearance'?'Compatible appearance only. Uses your existing Studio preset library.':
-   'Primary build, wearables, field equipment quantities and appearance. Current sidearm is retained; no owned items, magazine serials or campaign records are saved.';
+   'Primary and supported secondary builds, wearables, field equipment quantities and appearance. No owned items, magazine serials or campaign records are saved. Old configurations without a sidearm field retain the current sidearm.';
   const list=doc.createElement('select');list.setAttribute('aria-label','Saved configuration');
   const none=doc.createElement('option');none.value='';none.textContent='SELECT PRESET';list.append(none);
   const rows=scope==='appearance'?appearance:kits;

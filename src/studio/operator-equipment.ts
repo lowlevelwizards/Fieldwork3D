@@ -24,6 +24,7 @@ export type StudioEquipmentPorts=Readonly<{
  listOperators?:()=>readonly {id:string;callsign:string}[];
  onAutoPack?:(id:string)=>boolean;
  references?:PanelMount;carry?:PanelMount;presets?:PanelMount;
+ secondary?:Readonly<{label:(member:Member)=>string;remove:(id:string)=>boolean}>;
  appearance?:Readonly<{groups:(member:Member,slot:LoadoutSlot)=>readonly AppearanceGroup[];choose:(id:string,slot:LoadoutSlot,group:string,choice:string)=>boolean}>;
  history?:Readonly<{read:()=>{undoOperator:string|null;redoOperator:string|null;dirty:boolean};undo:()=>boolean;redo:()=>boolean;reset:()=>boolean}>;
 }>;
@@ -220,6 +221,10 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
     const button=doc.createElement('button');button.type='button';button.textContent=label;button.dataset.slot=slot;
     const generation=railGeneration;
     button.addEventListener('click',()=>{if(generation===railGeneration)select(slot);});rail.append(button);controls.set(slot,button);
+   }
+   if(ports.secondary){
+    const current=snapshot,generation=railGeneration,choose=doc.createElement('button');choose.type='button';choose.textContent=ports.secondary.label(current.member);choose.disabled=current.locked;choose.addEventListener('click',()=>{if(!disposed&&!referenceActive&&generation===railGeneration&&!current.locked)actions.openArsenal('secondary');});rail.append(choose);
+    if(current.member.loadout.secondary?.weapon){const remove=doc.createElement('button');remove.type='button';remove.textContent='REMOVE SIDEARM';remove.disabled=current.locked;remove.addEventListener('click',()=>{if(!disposed&&!referenceActive&&generation===railGeneration&&!current.locked&&ports.secondary?.remove(id))refresh();});rail.append(remove);}
    }
    showCategory();
   }
