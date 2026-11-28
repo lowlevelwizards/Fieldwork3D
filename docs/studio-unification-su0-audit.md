@@ -440,3 +440,7 @@ SU6.2a acceptance: four focused proposal/selection/thumbnail domain tests added,
 ### SU6.2b — clothing and footwear item gallery
 
 Extend detailed equipment projection to top/trousers/footwear/gloves. New isolated garment thumbnail helper borrows existing posed mesh geometry/materials, flattens visible subparts to world transforms and excludes inactive variants and unrelated equipment. Tops use actual blouse/outer/casual torso and sleeve groups, trousers use authored cut/hem or civilian leg/accents, footwear uses active shoe and shaft, gloves use existing glove cover. Shared capture queue, cache, render targets, pose restoration and renderer stay unchanged. Category shot presets fit each visible item. Previous 6492f97 CI fully passed (17 applicable, one skipped). These new changes await full typecheck and actual browser/visual validation; no new renderer and no production route changes.
+
+### SU6.2b CI reconciliation
+
+4aa6b49: 18 workflows successful, two skipped, Ground Zero failed one assertion in the new detailed gear fixture. The initial roster already wears the helmet physical class. Calling the generic unified gear transaction redundantly repacks the flashbang from rig to belt; a same-class cosmetic selection intentionally preserves placement. Correct fixture to exercise genuine class transition starting with no helmet and separately assert unchanged loadout and magazine placement for cosmetic-only swap. No runtime behavior changed, no tests disabled. Full rerun pending.

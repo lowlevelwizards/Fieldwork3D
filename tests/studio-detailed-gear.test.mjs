@@ -15,7 +15,9 @@ test('detailed gear choices use actual physical IDs and collapse ballistic cuts 
  assert.deepEqual(target,{kind:'gear',slot:'head',itemId:'head-helmet',appearance:{slot:'headwear',id:'pasgt'}});
 });
 test('one approved item change uses the canonical gear transaction and cosmetic selection',()=>{
- const r=initialRoster(),m=operator(r),before=structuredClone(r);
+ const fresh=initialRoster();
+ const r=equipRosterGear(fresh,operator(fresh).id,'head','head-none','unified'),m=operator(r),before=structuredClone(r);
+ assert.equal(m.loadout.slots.head,'head-none');
  const issued=equipRosterGear(r,m.id,'head','head-helmet','unified');
  const next=equipStudioDetailedGear(r,m.id,'head','look:pasgt');
  assert.equal(operator(next).loadout.slots.head,'head-helmet');
@@ -51,4 +53,11 @@ test('clothing cards project canonical physical slots and preserve other operato
  const next=equipStudioDetailedGear(r,m.id,'top','look:t-shirt');
  assert.equal(resolvedWardrobe(operator(next).wardrobe,operator(next).loadout).top,'t-shirt');
  assert.equal(operator(next).loadout.slots.top,'top-light');assert.deepEqual(next.members.slice(1),r.members.slice(1));
+});
+
+test('same physical class visual change does not repack or mutate carried inventory',()=>{
+ const r=initialRoster(),m=operator(r);assert.equal(m.loadout.slots.head,'head-helmet');
+ const next=equipStudioDetailedGear(r,m.id,'head','look:pasgt');
+ assert.notEqual(next,r);assert.equal(resolvedWardrobe(operator(next).wardrobe,operator(next).loadout).headwear,'pasgt');
+ assert.deepEqual(operator(next).loadout,m.loadout);assert.deepEqual(operator(next).magazines,m.magazines);
 });
