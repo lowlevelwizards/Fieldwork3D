@@ -33,7 +33,8 @@ export function readStudioLabFixture(raw:unknown):StudioLabFixture|null{
  if(f.primary!==undefined&&(!primary||primary.weapon!==f.weapon))return null;
  const secondary=f.secondary===undefined?undefined:readGlockRecipe(f.secondary);
  if(f.secondary!==undefined&&!secondary)return null;
- return {version:1,weapon:f.weapon,slots:{...f.slots},wardrobe:readWardrobe(f.wardrobe),seed:f.seed!,spares:f.spares!,held:f.held,pose:pose.id,primary,secondary:secondary??undefined};
+ const slots=Object.fromEntries(LOADOUT_SLOTS.map(slot=>[slot,f.slots![slot]])) as EquipmentLoadout['slots'];
+ return {version:1,weapon:f.weapon,slots,wardrobe:readWardrobe(f.wardrobe),seed:f.seed!,spares:f.spares!,held:f.held,pose:pose.id,primary,secondary:secondary??undefined};
 }
 export function studioLabFixtureKit(f:StudioLabFixture):EquipmentLoadout{
  const kit=readEquipmentLoadout({version:1,slots:f.slots},f.weapon,'studio-fixture','unified');

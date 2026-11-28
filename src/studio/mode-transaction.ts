@@ -10,9 +10,10 @@ type Snapshot<T>={before:T;after:T;label:string};
 const copy=<T>(v:T):T=>structuredClone(v);
 const equal=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
 const denied=(reason:string):StudioTransactionResult=>({ok:false,reason});
-export function createStudioModeTransaction<T>(ports:Ports<T>,limit=40){
+export function createStudioModeTransaction<T extends object>(ports:Ports<T>,limit=40){
  const initial=ports.read();if(initial===null)throw Error('Mode state unavailable');
- let baseline=copy(initial),working=copy(initial),revision=0,busy=false,disposed=false;
+ let baseline:T=copy(initial),working:T=copy(initial);
+ let revision=0,busy=false,disposed=false;
  const past:Snapshot<T>[]=[],future:Snapshot<T>[]=[];
  const cap=Math.max(1,Math.floor(Number.isFinite(limit)?limit:40));
  const guard=()=>{

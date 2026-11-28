@@ -69,6 +69,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   const roster=ports.listOperators?doc.createElement('select'):null;
   if(roster){roster.setAttribute('aria-label','Select operator');identity.append(roster);}
   const identityActions=doc.createElement('div');identityActions.className='fw-studio-identity-actions';
+  const identityButtons:HTMLButtonElement[]=[];
   if(ports.identity){
    const rename=doc.createElement('button');rename.type='button';rename.textContent='RENAME';
    rename.addEventListener('click',()=>{if(disposed||referenceActive||!snapshot||snapshot.locked)return;
@@ -76,10 +77,10 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
     const next=doc.defaultView?.prompt('Operator callsign',name);
     if(next!==null&&next!==undefined){const ok=ports.identity?.rename(id,next);refresh();if(!ok)setNote('Callsign unchanged or unavailable.');}
    });
-   identityActions.append(rename);
+   identityActions.append(rename);identityButtons.push(rename);
    if(ports.identity.reroll){const reroll=doc.createElement('button');reroll.type='button';reroll.textContent='REROLL';
     reroll.addEventListener('click',()=>{if(!disposed&&!referenceActive&&snapshot&&!snapshot.locked&&ports.identity?.reroll?.(snapshot.member.id))refresh();});
-    identityActions.append(reroll);
+    identityActions.append(reroll);identityButtons.push(reroll);
    }
    identity.append(identityActions);
   }
@@ -249,7 +250,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    snapshot=next?.member.id===route.operatorId?next:null;
    rail.replaceChildren();controls.clear();setNote('');updateHistory();
    if(roster){roster.replaceChildren();for(const member of ports.listOperators?.()??[]){const option=doc.createElement('option');option.value=member.id;option.textContent=member.callsign;roster.append(option);}roster.value=route.operatorId??'';}
-   for(const b of identityActions.querySelectorAll('button'))b.disabled=!snapshot||snapshot.locked;
+   for(const b of identityButtons)b.disabled=!snapshot||snapshot.locked;
    if(referenceButton)referenceButton.disabled=!snapshot;for(const b of panelButtons.values())b.disabled=!snapshot;
    if(!snapshot){activeId=null;workspace.releasePreview();drawer.hidden=true;setNote('Select an available operator.');return;}
    const id=snapshot.member.id,changed=id!==activeId;
