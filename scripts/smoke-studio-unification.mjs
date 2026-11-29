@@ -83,8 +83,7 @@ try{
     await page.waitForFunction(id=>document.querySelector('[data-item-id="'+id+'"][data-equipped="true"]'),before);
     await page.getByRole('button',{name:'REDO ROOK',exact:true}).click();
     await page.waitForFunction(id=>document.querySelector('[data-item-id="'+id+'"][data-equipped="true"]'),wanted);
-    await page.getByRole('button',{name:'Operator actions',exact:true}).click();
-    await page.getByRole('button',{name:'Operator actions',exact:true}).click();
+    if(await page.getByRole('button',{name:'Operator actions',exact:true}).getAttribute('aria-expanded')!=='true')await page.getByRole('button',{name:'Operator actions',exact:true}).click();
     await page.getByRole('button',{name:'Compare saved look',exact:true}).click();
     await page.locator('.fw-studio-equipment[data-comparing=true]').waitFor({state:'visible'});
     assert.ok(await page.locator('.fw-studio-equipment-drawer').isHidden(),'comparison exposed draft editor');
@@ -146,13 +145,12 @@ try{
     if(process.env.STUDIO_CATALOG_AUDIT==='1'){
      const viewButton=page.getByRole('button',{name:'View',exact:true});
      if(await viewButton.getAttribute('aria-expanded')==='true')await viewButton.click();
-     await page.locator('[data-group="weapons"]').click();
+     if(await page.locator('[data-group="weapons"]').getAttribute('aria-pressed')!=='true')await page.locator('[data-group="weapons"]').click();
      if(await page.locator('[data-secondary-tab]').isVisible()){
       await page.locator('[data-secondary-tab]').click();
       const secondary=page.locator('[data-secondary-gallery]');
       await secondary.waitFor({state:'visible'});
       assert.equal(await secondary.locator('[data-secondary-model]').count(),5,'secondary model choices missing');
-      const frames=secondary.locator('[data-thumbnail="pending"]');
       await page.waitForFunction(()=>!document.querySelector('[data-secondary-gallery] [data-thumbnail="pending"]'),null,{timeout:30000});
       assert.equal(await secondary.locator('[data-thumbnail="unavailable"]').count(),0,'secondary preview missing');
       await page.locator('.fw-studio-subcategories [data-slot="primary"]').click();

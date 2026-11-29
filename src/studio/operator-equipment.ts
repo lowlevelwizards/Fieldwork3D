@@ -180,7 +180,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   viewAction('Side',()=>workspace.preview?.setAzimuth(Math.PI/2));
   viewAction('Back view',()=>workspace.preview?.setAzimuth(Math.PI));
   }
-  const resetCamera=doc.createElement('button');resetCamera.type='button';resetCamera.textContent='↺';resetCamera.setAttribute('aria-label','Reset camera');resetCamera.addEventListener('click',()=>{const p=workspace.preview;p?.resetZoom();p?.setAzimuth(selected==='backpack'?Math.PI+.55:.72);p?.focusOn(selected?previewFocusForOutfitterSlot(selected):'full');});viewControls.append(resetCamera);
+  const resetCamera=doc.createElement('button');resetCamera.type='button';resetCamera.textContent='↺';resetCamera.setAttribute('aria-label','Reset camera');resetCamera.addEventListener('click',()=>{const p=workspace.preview;p?.resetZoom();p?.refitStudioCamera();p?.orbitStudioTo(selected==='backpack'?Math.PI+.55:.72);p?.focusOn(selected?previewFocusForOutfitterSlot(selected):'full');});viewControls.append(resetCamera);
   
   const clothesToggle=doc.createElement('button');clothesToggle.type='button';
   const clothesActive=()=>!referenceActive&&!comparing&&(clothesOverride??(identityFace||studioClothingCategory(route.category)));
@@ -216,6 +216,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   root.append(identity,rail,previewHost,viewControls,drawer,note);host.append(root);
   let route=initial,snapshot:StudioEquipmentSnapshot|null=null,disposed=false;
   let activeId:string|null=null,selected:LoadoutSlot|null=null,comparing=false;
+  let lastContextSlot:LoadoutSlot|null|undefined=undefined;
   let gallery:ReturnType<Workspace['mountGallery']>|null=null,railGeneration=0,railKey='',rosterKey='';
   const controls=new Map<string,HTMLButtonElement>();
   const rememberOrbit=()=>{if(activeId&&workspace.preview?.isReady()){azimuths.set(activeId,workspace.preview.getAzimuth());zooms.set(activeId,workspace.preview.getZoomScale());}};
@@ -284,6 +285,11 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    const group=STUDIO_GROUPS.find(g=>selected!==null&&g.slots.includes(selected));
    for(const [key,button] of controls)button.setAttribute('aria-pressed',String(group?.id===key));
    const preview=workspace.preview;
+   if(lastContextSlot!==selected){
+    if(selected==='backpack')preview?.orbitStudioTo(Math.PI+.55);
+    else if(lastContextSlot==='backpack')preview?.orbitStudioTo(.72);
+    lastContextSlot=selected;
+   }
    preview?.clearTransientSelection();
    if(!selected){identityFace=false;syncClothes();drawer.hidden=true;gallery=null;workspace.retireGallery();preview?.focusOn('full');return;}
    drawer.hidden=false;setDrawerSuggested(false);itemHost.hidden=false;preview?.setSelectedSlot(selected);preview?.focusOn(previewFocusForOutfitterSlot(selected));
@@ -442,7 +448,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    if(!snapshot){activeId=null;railKey='';railGeneration++;rail.replaceChildren();controls.clear();workspace.releasePreview();drawer.hidden=true;setNote('Select an available operator.');return;}
    const id=snapshot.member.id,changed=id!==activeId;
    const preview=workspace.mountPreview(previewHost,snapshot.member,'full',azimuths.get(id),'studio');
-   if(changed){preview.setAzimuth(azimuths.get(id)??.72);preview.setZoomScale(zooms.get(id)??1);}
+   if(changed){lastContextSlot=undefined;preview.setAzimuth(azimuths.get(id)??.72);preview.setZoomScale(zooms.get(id)??1);}
    activeId=id;preview.setOnTapSlot(select);applyInspection(preview);
    const nextRailKey=JSON.stringify([id,STUDIO_GROUPS.map(g=>g.slots.filter(s=>snapshot?.sources.has(s)))]);
    if(nextRailKey!==railKey){railKey=nextRailKey;railGeneration++;rail.replaceChildren();controls.clear();
