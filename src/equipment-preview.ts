@@ -458,6 +458,7 @@ export class CampaignKitPreview{
   if(slot==='belt')return visual.wardrobeGear.belt[looks.beltStyle]??null;
   if(slot==='backpack')return visual.packPreview.active?.root??null;
   if(slot==='primary')return this.rig.weaponBody;
+  if(slot==='tactical'&&itemId==='tactical-flash')return inspectEquipmentMesh(this.rig,equipment,{kind:'field',id:'flashbang'});
   if(slot==='medical'||slot==='utility')
    return inspectEquipmentMesh(this.rig,equipment,{kind:slot});
   return null;

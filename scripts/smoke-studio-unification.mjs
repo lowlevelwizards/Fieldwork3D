@@ -112,6 +112,28 @@ try{
     await debug.screenshot({path:output+'/diagnostic-fixture.png'});
     await debug.close();
     report.push({view:view.name,coldMs,warmMs,initial,final:await page.evaluate(()=>({...window.__studioAcceptance}))});
+    if(process.env.STUDIO_CATALOG_AUDIT==='1'){
+     await page.getByRole('button',{name:'View',exact:true}).click();
+     const slots=[['weapons','primary'],['head','head'],['clothing','top'],['clothing','legs'],['clothing','hands'],['clothing','feet'],['armor','armor'],['gear','rig'],['gear','belt'],['gear','backpack'],['equipment','medical'],['equipment','utility'],['equipment','tactical']];
+     const audit=[];
+     for(const [group,slot] of slots){
+      const category=page.locator('[data-group="'+group+'"]');
+      if(await category.getAttribute('aria-pressed')!=='true')await category.click();
+      const sub=page.locator('.fw-studio-subcategories [data-slot="'+slot+'"]');
+      if(await sub.count()&&await sub.getAttribute('aria-pressed')!=='true')await sub.click();
+      const gallery=page.locator('.fw-studio-item-host .fw-outfitter-gallery[data-slot="'+slot+'"]');
+      await gallery.waitFor({state:'visible'});
+      const cards=gallery.locator('[data-item-id]');
+      for(let i=0;i<await cards.count();i++){
+       const card=cards.nth(i);await card.scrollIntoViewIfNeeded();
+       const frame=card.locator('[data-thumbnail]');
+       await page.waitForFunction(el=>el.dataset.thumbnail!=='pending',await frame.elementHandle(),{timeout:20000});
+       audit.push({slot,id:await card.getAttribute('data-item-id'),state:await frame.getAttribute('data-thumbnail')});
+      }
+      await page.screenshot({path:output+'/catalog-'+slot+'.png'});
+     }
+     await writeFile(output+'/catalog-audit.json',JSON.stringify(audit,null,2));
+    }
    }else report.push({view:view.name,coldMs,initial,final:await page.evaluate(()=>({...window.__studioAcceptance}))});
    assert.deepEqual(errors,[],view.name+' page errors');
   }catch(error){await page.screenshot({path:output+'/'+view.name+'-failure.png'}).catch(()=>{});throw Error(view.name+': '+String(error)+' · page errors: '+errors.join(' / '));}

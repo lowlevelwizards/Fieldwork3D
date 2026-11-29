@@ -234,3 +234,10 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 /* SR14/15: scope label distinguishes an operator slot from the build library. */
 .fw-studio-arsenal-scope{padding:4px 8px;color:var(--fw-text-muted);font:700 13px var(--fw-font-menu)}
 .fw-studio-equipped-edit{width:auto;display:block;margin:0 8px 4px;border:0;border-radius:5px;background:var(--fw-brass);color:#192b24;font:800 13px var(--fw-font-menu)}
+
+/* SR9: card states distinguish intentional absence, restrictions and failed model capture. */
+.fw-studio-accessory-thumb{width:100%;height:auto;aspect-ratio:8/7;background:#263830}
+.fw-studio-appearance-choice:has(.fw-studio-accessory-thumb){flex-basis:clamp(100px,28vw,134px);justify-content:flex-start;padding:3px;background:#263830}
+.fw-studio-accessory-thumb[data-thumbnail=empty]{position:relative;color:transparent}
+.fw-studio-accessory-thumb[data-thumbnail=empty]::after{content:"";width:42%;aspect-ratio:1;border:2px solid var(--fw-text-faint);border-radius:50%;background:linear-gradient(135deg,transparent 47%,var(--fw-text-faint) 48%,var(--fw-text-faint) 52%,transparent 53%)}
+.fw-studio-accessory-thumb[data-thumbnail=unavailable],.fw-studio-accessory-thumb[data-thumbnail=restricted],.fw-studio-equipment-drawer .fw-outfitter-gallery-image[data-thumbnail=unavailable],.fw-studio-equipment-drawer .fw-outfitter-gallery-image[data-thumbnail=restricted]{font:600 11px var(--fw-font-menu);color:var(--fw-text-muted);text-align:center;padding:4px;box-sizing:border-box}

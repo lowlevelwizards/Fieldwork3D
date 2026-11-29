@@ -84,15 +84,17 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
    if(generation!==thumbnailGeneration||!root.isConnected||!tile.isConnected||
       root.dataset.slot!==slot)return;
    tile.dataset.thumbReady='true';
+   frame.dataset.thumbnail=url?'rendered':'unavailable';
    if(url){
     const img=el('img');img.src=url;img.alt='';img.decoding='async';
     frame.replaceChildren(img);
-   }
+   }else if(studio)frame.textContent='No preview';
   }catch{
    // A failed WebGL context leaves kit selection usable. The tile simply
    // keeps its textual fallback instead of repeatedly enqueueing failure.
-   if(generation===thumbnailGeneration&&tile.isConnected)
-    tile.dataset.thumbReady='true';
+   if(generation===thumbnailGeneration&&tile.isConnected){
+    tile.dataset.thumbReady='true';frame.dataset.thumbnail='unavailable';if(studio)frame.textContent='No preview';
+   }
   }finally{
    thumbnailBusy=false;
    if(queued.length&&root.isConnected&&!thumbnailFrame)
@@ -118,7 +120,8 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
  const addImage=(tile:HTMLElement,choice:Choice,slot:LoadoutSlot)=>{
   const frame=el('div','fw-outfitter-gallery-image');
   const empty=choice.id.endsWith('-none')||/^no\s/i.test(choice.label)||choice.label.toLowerCase()==='uncovered';
-  frame.textContent=empty?'—':'';if(empty)frame.dataset.empty='true';
+  frame.dataset.thumbnail=empty?'empty':!choice.issued?'restricted':'pending';
+  frame.textContent=empty?'—':studio&&!choice.issued?'Restricted':studio?'…':'';if(empty)frame.dataset.empty='true';
   tile.prepend(frame);
   if(empty||!choice.issued)return;
   if(observer){thumbTargets.set(tile,{frame,choice,slot});observer.observe(tile);}
@@ -168,7 +171,7 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
     return;
    }
    if(choice.equipped){
-    title.append(el('span','fw-outfitter-current','✓ EQUIPPED'));
+    if(!studio)title.append(el('span','fw-outfitter-current','✓ EQUIPPED'));
    }else{
     title.append(el('small','','Tap the card to equip'));
    }
@@ -189,7 +192,7 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
    }
   }
   if(options.onAdvanced&&['primary','rig','belt','backpack','utility','tactical'].includes(active)){
-   const carry=action('ARRANGE MAGAZINES & TOOLS',options.onAdvanced,
+   const carry=action(studio?'Carry equipment':'ARRANGE MAGAZINES & TOOLS',options.onAdvanced,
     'fw-outfitter-context-action fw-outfitter-carry-action');
    carry.disabled=options.locked;context.append(carry);
   }
