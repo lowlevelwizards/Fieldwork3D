@@ -75,7 +75,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   let panelGeneration=0;
   const referenceHost=ports.references||ports.carry||ports.presets?doc.createElement('div'):null;
   if(referenceHost){referenceHost.className='fw-studio-reference-host';referenceHost.hidden=true;drawer.append(referenceHost);}
-  let referenceActive=false,panelKind:'references'|'carry'|'presets'|null=null,referenceSession:{dispose:()=>void}|null=null,referenceGeneration=0;
+  let referenceActive=false,referenceSession:{dispose:()=>void}|null=null,referenceGeneration=0;
   const note=doc.createElement('p');note.setAttribute('role','status');note.hidden=true;
   const identity=doc.createElement('div');identity.className='fw-studio-equipment-identity';
   const roster=ports.listOperators?doc.createElement('select'):null;
@@ -180,7 +180,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   function select(slot:LoadoutSlot){if(!disposed&&!referenceActive&&snapshot?.sources.has(slot))actions.selectCategory(route.category===slot?null:slot);}
   function setNote(message:string){note.textContent=message;note.hidden=!message;}
   function closeReference(message?:string,restore=true){
-   if(!referenceActive)return;referenceActive=false;panelKind=null;referenceGeneration++;
+   if(!referenceActive)return;referenceActive=false;referenceGeneration++;
    const old=referenceSession;referenceSession=null;old?.dispose();
    if(referenceHost){referenceHost.hidden=true;referenceHost.replaceChildren();}
    delete root.dataset.referenceOpen;delete root.dataset.panelKind;if(libraryButton)libraryButton.disabled=!snapshot;if(carryButton)carryButton.disabled=!snapshot;
@@ -189,7 +189,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   }
   function openReference(kind:'references'|'carry'|'presets'='references'){
    const mount=ports[kind];if(disposed||referenceActive||!snapshot||!referenceHost||!mount)return;
-   const id=snapshot.member.id,token=++referenceGeneration;referenceActive=true;panelKind=kind;setViewOpen(false);
+   const id=snapshot.member.id,token=++referenceGeneration;referenceActive=true;setViewOpen(false);
    if(kind!=='carry')libraryChoice=kind;
    panelGeneration++;workspace.retireGallery();gallery=null;if(appearanceHost)clearStudioAppearance(appearanceHost);
    subnav.hidden=true;if(tabs)tabs.hidden=true;if(itemPicker)itemPicker.hidden=true;itemHost.hidden=true;if(appearanceHost)appearanceHost.hidden=true;
