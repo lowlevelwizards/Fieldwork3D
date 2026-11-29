@@ -1,0 +1,13 @@
+# ST — Studio refinement (ST0–39)
+Baseline main 01aa43243bc9c30ef2d1f21d7254f79bde01cafd; six physical-iPhone screenshots and targeted source audit on Nov 29 2026. Preserve unified Studio transaction/authorization, shared rig and renderer, legacy fallbacks and gameplay behavior.
+## Release checkpoints
+A ST0–6: baseline; persistent component context; three-position drawer; compact swatches; grouped helmet settings; white selection frames and optional removal; responsive polish.
+B ST7–11: camera ownership, two-axis orbit/pinch, component focus, identity and navigation.
+C ST12–17: weapon family metadata and browsing, saved/favorites, attachment routing, holster fitting, carried equipment.
+D ST18–27: detached mannequin composition, garments and gear, facewear colors, sleeve audit, markings, garment palettes, hem/footwear, equippable shorts, backpack order and rig availability.
+E ST28–35: transition audit, performance controller, gear stance, gaze, inspection variations, visual-only platform actions, gear interactions and ambient idle.
+F ST36–39: performance, mode parity, visual review and production release.
+## Device baseline
+Observed persistent horizontal-only orbit, crowded head options, insufficient drawer extension, bare garment thumbnails, inconsistent selection, facewear black, sleeve/marking clipping, confusing carry, repetitive head response. Source confirms slot-wide groups, binary height cap, fixed marking mounts, broad garment palettes, belt-required sidearm quote, horizontal pointer delta and shared reaction envelope. Exact facewear/clipping causes and actual device performance remain unverified.
+## Gates
+Commit discrete stages on feature branch, group releases; run targeted type/build and relevant regression/browser smoke; do not merge if previous production Pages deployment unresolved; verify expected public build after merge. Do not claim physical-device validation from Chromium. No gameplay or schema changes unless necessary and explicitly scoped.
