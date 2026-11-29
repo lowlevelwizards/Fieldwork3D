@@ -80,3 +80,9 @@ test('cold Studio timing is opt-in and separates renderer, rig and first pose',(
  for(const name of ['renderer-and-lighting','rig-construction','first-pose-and-draw'])assert.ok(code.includes("phase('"+name+"')"));
  assert.match(code,/if\(clothesChanged\)this\.clearTransientSelection\(false\)/);
 });
+
+test('unified Studio uses existing lazy wardrobe rig and materializes NVG catalog fallback on demand',()=>{
+ const code=src('equipment-preview.ts');
+ assert.match(code,/this\.rig=createOperatorRig\(id,'blue',studio\)/);
+ assert.match(code,/if\(!layers\[shell\]&&!layers\.ach\)head\.deferredHeadwear\.ach\?\.\(\)/);
+});

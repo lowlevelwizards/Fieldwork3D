@@ -26,6 +26,7 @@ import {inspectionPose,inspectionPoseFrame,type InspectionPoseId} from './operat
 import {equipmentPreviewVisualKey} from './equipment-preview-visual-key.ts';
 import {clothesInspection} from './studio/clothes-inspection.ts';
 import {detachedCatalogModel} from './studio/catalog-preview-model.ts';
+import {studioFullViewDistance,STUDIO_OVERVIEW_PITCH} from './studio/full-view-fit.ts';
 import {studioThumbnailKey,readStudioThumbnail,rememberStudioThumbnail} from './studio/thumbnail-cache.ts';
 
 /** Optional explicit authored configuration is for isolated thumbnail capture only. */
@@ -114,6 +115,7 @@ export class CampaignKitPreview{
  /** The camera projection and WebGL backing surface change only on resize. */
  private studioBounds:THREE.Box3|null=null;
  private readonly studioBoundsSize=new THREE.Vector3();
+ private readonly studioBoundsCenter=new THREE.Vector3();
  private readonly cameraAim=new THREE.Vector3();
  private readonly studioVisibilityChange=()=>{if(document.hidden)this.stopInspectionIdle();else this.startInspectionIdle();};
  private renderedWidth=0;
@@ -161,7 +163,7 @@ export class CampaignKitPreview{
    key.position.set(60,100,55);
    this.scene.add(ambient,key);
    phase('renderer-and-lighting');
-   this.rig=createOperatorRig(id,'blue');
+   this.rig=createOperatorRig(id,'blue',studio);
    this.scene.add(this.rig.root);
    phase('rig-construction');
    this.updateEquipment(weapon,appearanceSeed,equipment,weaponConfiguration,
@@ -270,7 +272,7 @@ export class CampaignKitPreview{
    this.rig.root.updateWorldMatrix(true,true);
    const bounds=visibleArmoryBounds(this.rig.root);
    this.studioBounds=bounds.isEmpty()?null:bounds;
-   if(this.studioBounds)this.studioBounds.getSize(this.studioBoundsSize);
+   if(this.studioBounds){this.studioBounds.getSize(this.studioBoundsSize);this.studioBounds.getCenter(this.studioBoundsCenter);}
   }
   const [height,radius,rise]=this.operatorFocus(this.focusArea);
   this.focusHeight=height;this.focusRadius=radius;this.focusRise=rise;
@@ -468,8 +470,12 @@ export class CampaignKitPreview{
     const found:THREE.Object3D[]=[];
     this.rig.root.traverseVisible(node=>{if(node.userData.l15FunctionalNvg===true)found.push(node);});
     if(found[0])return found[0];
-    const layers=this.rig.visualKit.wardrobeHead.helmetField;
+    const head=this.rig.visualKit.wardrobeHead;
+    const layers=head.helmetField;
     const shell=resolvedWardrobe(wardrobe,equipment).headwear;
+    // A bare head or cloth hat has no mounted module. Materialize the
+    // canonical catalog asset only when that thumbnail is requested.
+    if(!layers[shell]&&!layers.ach)head.deferredHeadwear.ach?.();
     return detachedCatalogModel((layers[shell]??layers.ach)?.modules['nvg-stowed']);
    }
   }
@@ -1018,8 +1024,8 @@ export class CampaignKitPreview{
  /** Collapse same-frame resize notifications; projection stays stable on drags. */
  private scheduleResize():void{
   if(!this.renderer||!this.host.isConnected)return;
-  const width=Math.max(160,this.host.clientWidth);
-  const height=Math.max(180,this.host.clientHeight);
+  const width=Math.max(this.chromeOwner==='studio'?1:160,this.host.clientWidth);
+  const height=Math.max(this.chromeOwner==='studio'?1:180,this.host.clientHeight);
   if(width===this.renderedWidth&&height===this.renderedHeight)return;
   if(this.resizeFrame!==null)return;
   this.resizeFrame=requestAnimationFrame(()=>{
@@ -1084,8 +1090,8 @@ export class CampaignKitPreview{
  }
  private draw(){
   if(!this.renderer)return;
-  const width=Math.max(160,this.host.clientWidth);
-  const height=Math.max(180,this.host.clientHeight);
+  const width=Math.max(this.chromeOwner==='studio'?1:160,this.host.clientWidth);
+  const height=Math.max(this.chromeOwner==='studio'?1:180,this.host.clientHeight);
   if(width!==this.renderedWidth||height!==this.renderedHeight){
    this.renderer.setSize(width,height,false);
    this.camera.aspect=width/height;
@@ -1096,17 +1102,26 @@ export class CampaignKitPreview{
   const center=this.inspectionCenter;
   let baseRadius=center?Math.max(19,Math.min(48,
    (this.inspectionSize?.length()??8)*2.35)):this.focusRadius;
-  if(this.chromeOwner==='studio'&&!center&&this.studioBounds){
+  const overview=this.chromeOwner==='studio'&&!center&&this.studioBounds&&this.focusArea==='full';
+  if(this.chromeOwner==='studio'&&!center&&this.studioBounds&&!overview){
    const size=this.studioBoundsSize;
    const width=Math.abs(Math.sin(this.azimuth))*size.x+Math.abs(Math.cos(this.azimuth))*size.z;
    const halfHorizontal=Math.tan(THREE.MathUtils.degToRad(this.camera.fov*.5))*Math.max(.15,this.camera.aspect);
    baseRadius=Math.max(baseRadius,width/(2*halfHorizontal)*1.18);
   }
+  if(overview){
+   const size=this.studioBoundsSize,c=this.studioBoundsCenter;
+   const distance=studioFullViewDistance(size.x,size.y,size.z,this.azimuth,this.camera.fov,this.camera.aspect)*this.zoomScale;
+   const radius=distance*Math.cos(STUDIO_OVERVIEW_PITCH);
+   this.camera.position.set(c.x+radius*Math.cos(this.azimuth),c.y+distance*Math.sin(STUDIO_OVERVIEW_PITCH),c.z+radius*Math.sin(this.azimuth));
+   this.camera.lookAt(c);
+  }else{
   const radius=baseRadius*this.zoomScale;
   this.camera.position.set((center?.x??0)+radius*Math.cos(this.azimuth),
    center?center.y+radius*.38:this.focusHeight+this.focusRise,
    (center?.z??0)+radius*Math.sin(this.azimuth));
   this.camera.lookAt(center??this.cameraAim.set(0,this.focusHeight,0));
+  }
   if(this.inspectionBox?.visible)this.inspectionBox.updateMatrixWorld(true);
   if(this.carryMarker&&this.selectedCarryLocation==='backpack')
    this.carryMarker.visible=Math.cos(this.azimuth)<-.2;

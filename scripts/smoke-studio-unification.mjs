@@ -192,6 +192,9 @@ try{
      await page.locator('.fw-studio-drawer-tabs').getByRole('button',{name:'DETAILS',exact:true}).click();
      await page.getByLabel('Appearance settings',{exact:true}).selectOption('identity-skin');
      assert.equal(await page.locator('.fw-studio-equipment-preview').getAttribute('data-visible-face'),'true');
+     await page.getByRole('button',{name:'View',exact:true}).click();
+     await page.getByRole('button',{name:'Front',exact:true}).click();
+     await page.getByRole('button',{name:'View',exact:true}).click();
      await page.screenshot({path:output+'/identity-inspection.png'});
      await page.locator('.fw-studio-drawer-tabs').getByRole('button',{name:'ITEMS',exact:true}).click();
      assert.equal(await page.locator('.fw-studio-equipment-preview').getAttribute('data-visible-face'),'false');
@@ -244,6 +247,8 @@ try{
    await rename.click();
    await overlay.getByLabel('Select operator',{exact:true}).locator('option:checked').filter({hasText:name}).waitFor({state:'attached'});
    assert.equal(await saved(),before,mode+' published before Apply');
+   const operatorMenu=overlay.getByRole('button',{name:'Operator actions',exact:true});
+   if(await operatorMenu.getAttribute('aria-expanded')==='true')await operatorMenu.click();
    const apply=overlay.getByRole('button',{name:'APPLY CHANGES',exact:true});
    if(mode==='campaign'){
     await page.evaluate(k=>{const original=Storage.prototype.setItem;window.__studioRestoreStorage=()=>{Storage.prototype.setItem=original;};Storage.prototype.setItem=function(key,value){if(key===k)throw Error('Acceptance save failure');return original.call(this,key,value);};},key);
@@ -266,6 +271,11 @@ try{
     const geometry=await shell.evaluate(el=>({w:el.clientWidth,sw:el.scrollWidth}));
     assert.ok(geometry.sw<=geometry.w+2,mode+' '+size.name+' horizontal overflow');
     await page.screenshot({path:output+'/'+mode+'-contextual-'+size.name+'.png'});
+    const head=overlay.locator('[data-group="head"]');
+    if(await head.getAttribute('aria-pressed')!=='true')await head.click();
+    await overlay.locator('.fw-studio-equipment-drawer').waitFor({state:'visible'});
+    await page.screenshot({path:output+'/'+mode+'-contextual-'+size.name+'-items.png'});
+    await head.click();
    }
    await page.setViewportSize({width:1280,height:800});
    await apply.click();
