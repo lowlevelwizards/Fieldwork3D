@@ -8,6 +8,7 @@ on:
       - 'studio-preview.html'
       - 'src/studio/**'
       - 'src/equipment-wardrobe-thumbnail.ts'
+      - 'src/equipment-preview.ts'
       - 'scripts/smoke-studio-unification.mjs'
       - 'src/operator-studio.ts'
       - 'src/operator-studio-graphic-lighting.ts'
@@ -93,13 +94,16 @@ jobs:
       - run: npm install --no-save --package-lock=false playwright@1.56.1
       - run: npx playwright install --with-deps chromium
       - run: node scripts/smoke-operator-studio.mjs
+      - name: SP garment and harness composition regressions
+        if: ${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'feat/studio-presentation') }}
+        run: node --experimental-strip-types --test tests/studio-thumbnail-composition.test.mjs tests/equipment-thumbnail-camera.test.mjs
       - name: Unified Studio integrated preview acceptance
-        if: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'feat/studio-unification') || startsWith(github.head_ref, 'feat/studio-redesign')) }}
+        if: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'feat/studio-unification') || startsWith(github.head_ref, 'feat/studio-redesign') || startsWith(github.head_ref, 'feat/studio-presentation')) }}
         env:
-          STUDIO_CATALOG_AUDIT: ${{ startsWith(github.head_ref, 'feat/studio-redesign') && '1' || '0' }}
+          STUDIO_CATALOG_AUDIT: ${{ (startsWith(github.head_ref, 'feat/studio-redesign') || startsWith(github.head_ref, 'feat/studio-presentation')) && '1' || '0' }}
         run: node scripts/smoke-studio-unification.mjs
       - uses: actions/upload-artifact@v4
-        if: ${{ always() && github.event_name == 'pull_request' && (startsWith(github.head_ref, 'feat/studio-unification') || startsWith(github.head_ref, 'feat/studio-redesign')) }}
+        if: ${{ always() && github.event_name == 'pull_request' && (startsWith(github.head_ref, 'feat/studio-unification') || startsWith(github.head_ref, 'feat/studio-redesign') || startsWith(github.head_ref, 'feat/studio-presentation')) }}
         with:
           name: studio-unification-browser
           path: studio-unification-captures/

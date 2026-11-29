@@ -161,6 +161,10 @@ try{
      report.push({view:'catalog',total:audit.length,missing,states:audit.reduce((acc,x)=>(acc[x.state]=(acc[x.state]??0)+1,acc),{})});
      assert.ok(audit.length>=132,'catalog coverage regressed');
      assert.deepEqual(missing,[],'equipment thumbnail coverage regressed');
+     const isolation=await page.locator('.fw-studio-equipment-preview').evaluate(el=>({checks:Number(el.dataset.thumbnailIsolationChecks??0),failures:Number(el.dataset.thumbnailIsolationFailures??0)}));
+     assert.ok(isolation.checks>0,'no live-pose isolation witnesses');
+     assert.equal(isolation.failures,0,'catalog capture changed live pose or idle baseline');
+     report.push({view:'thumbnail-isolation',...isolation});
      assert.ok(audit.every(x=>['rendered','empty','restricted','unavailable'].includes(x.state)),'unresolved catalog state');
      await page.locator('[data-group="equipment"]').waitFor({state:'visible'});
      await page.locator('.fw-studio-subcategories').getByRole('button',{name:'Carry',exact:true}).click();

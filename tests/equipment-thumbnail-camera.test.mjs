@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {armoryShotPreset,frameArmoryObject}
+import {armoryShotPreset,frameArmoryObject,frameStudioArmoryObject}
  from '../src/equipment-thumbnail-camera.ts';
 
 test('weapons render in a wide side profile; other categories use a distinct object angle',()=>{
@@ -40,5 +40,18 @@ test('all eight world-space corners fit the projected thumbnail with generous ma
    assert.ok(Math.abs(point.x)<.88&&Math.abs(point.y)<.88,
     category+' corner '+bits+' clipped: '+JSON.stringify(point));
   }
+ }
+});
+
+test('Studio weapon cards face the canonical positive-X front, with wide silhouette and projected margin',()=>{
+ const bounds=new THREE.Box3(new THREE.Vector3(-32,-7,-3),new THREE.Vector3(24,5,3));
+ const shot=frameStudioArmoryObject(bounds,'weapon');
+ const direction=shot.position.clone().sub(shot.center).normalize();
+ assert.ok(direction.x>.25&&direction.z>.8&&direction.y>0);
+ const camera=new THREE.OrthographicCamera(-shot.halfWidth,shot.halfWidth,shot.halfHeight,-shot.halfHeight,.1,1200);
+ camera.position.copy(shot.position);camera.lookAt(shot.center);camera.updateMatrixWorld(true);
+ for(let bits=0;bits<8;bits++){
+  const p=new THREE.Vector3(bits&1?bounds.max.x:bounds.min.x,bits&2?bounds.max.y:bounds.min.y,bits&4?bounds.max.z:bounds.min.z).project(camera);
+  assert.ok(Math.abs(p.x)<.9&&Math.abs(p.y)<.9);
  }
 });

@@ -42,11 +42,14 @@ export function wardrobeGarmentThumbnail(rig:OperatorRig,slot:LoadoutSlot,looks:
   const model=blouse??outer??casual;
   if(model){
    roots=all([model.torso,...model.upper,...model.lower,...model.cuffedLower,...model.rolledUpper]);
-   // Casual cuts use the original fabric torso; a tank top deliberately
-   // has no added torso or sleeve geometry.
-   if(casual)roots.unshift({object:v.baseTorso,deep:false});
+   // Blouses are detail overlays on the real fabric torso. The upper
+   // garment families also use articulated base sleeves, not full shells.
+   if(blouse||casual)roots.unshift({object:v.baseTorso,deep:false});
+   if(blouse)roots.push(...all(blouse.cuffed));
+   for(const arm of rig.arms)for(const segment of [arm.upper,arm.lower])
+    if(segment.material!==rig.skinMaterial)roots.push({object:segment,deep:false});
   }
-  else roots=[{object:v.baseTorso,deep:false},...rig.arms.flatMap(arm=>[{object:arm.upper,deep:false},{object:arm.lower,deep:false}])];
+  else roots=[{object:v.baseTorso,deep:false},...rig.arms.flatMap(arm=>[arm.upper,arm.lower].filter(segment=>segment.material!==rig.skinMaterial).map(object=>({object,deep:false})))];
  }else if(slot==='legs'){
   const cut=looks.trousers;
   if(cut==='bdu-trousers'||cut==='acu-trousers'||cut==='gorka-trousers'){
