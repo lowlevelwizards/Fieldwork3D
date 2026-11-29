@@ -37,8 +37,11 @@ export function renderStudioAppearance(host:HTMLElement,groups:readonly Appearan
    const b=doc.createElement('button');b.type='button';b.className='fw-studio-appearance-choice';
    b.setAttribute('aria-pressed',String(choice.selected));b.disabled=locked||!!choice.disabled;
    if(choice.note)b.title=choice.note;
-   if(choice.thumbnail&&renderThumbnail&&!choice.disabled&&!choice.thumbnail.id.endsWith('-none')){
-    const frame=doc.createElement('span');frame.className='fw-studio-accessory-thumb';b.append(frame);jobs.set(b,{frame,target:choice.thumbnail});
+   if(choice.thumbnail){
+    const frame=doc.createElement('span');frame.className='fw-studio-accessory-thumb';b.append(frame);
+    const empty=choice.thumbnail.id.endsWith('-none');
+    frame.dataset.thumbnail=empty?'empty':choice.disabled?'restricted':renderThumbnail?'pending':'unavailable';
+    if(empty)frame.textContent='—';else if(choice.disabled)frame.textContent='Restricted';else if(renderThumbnail){frame.textContent='…';jobs.set(b,{frame,target:choice.thumbnail});}else frame.textContent='No preview';
    }else if(choice.hex!==undefined){
     const chip=doc.createElement('span');chip.className='fw-studio-swatch';chip.style.backgroundColor='#'+choice.hex.toString(16).padStart(6,'0');b.append(chip);
    }else if(choice.camo){
@@ -108,10 +111,12 @@ function scheduleAppearanceThumbnails(rail:HTMLElement,jobs:Map<HTMLElement,{fra
   busy=true;jobs.delete(card);
   try{
    const url=await render(job.target);
-   if(url&&!disposed&&rail.contains(card)&&rail.isConnected){
-    const image=rail.ownerDocument.createElement('img');image.src=url;image.alt='';image.decoding='async';job.frame.replaceChildren(image);
+   if(!disposed&&rail.contains(card)&&rail.isConnected){
+    job.frame.dataset.thumbnail=url?'rendered':'unavailable';
+    if(url){const image=rail.ownerDocument.createElement('img');image.src=url;image.alt='';image.decoding='async';job.frame.replaceChildren(image);}
+    else job.frame.textContent='No preview';
    }
-  }catch{/* Text remains usable on failed GPU capture. */}
+  }catch{if(!disposed&&rail.contains(card)){job.frame.dataset.thumbnail='unavailable';job.frame.textContent='No preview';}}
   finally{busy=false;schedule();}
  }
  const enqueue=(card:HTMLElement)=>{if(!disposed&&jobs.has(card)&&!queue.includes(card)){queue.push(card);schedule();}};

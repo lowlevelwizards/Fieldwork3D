@@ -25,8 +25,8 @@ export function mountStudioCarry(host:HTMLElement,ports:{
   const auto=doc.createElement('button');auto.type='button';auto.textContent='REFIT STORAGE';auto.disabled=ports.locked();
   auto.addEventListener('click',()=>{if(active()&&host.contains(auto)&&!ports.locked()){const changed=ports.refit();render(changed?'Storage refitted · undo available.':'No change or no valid fit.');}});
   head.append(close,auto);
-  const status=doc.createElement('p');status.setAttribute('role','status');status.textContent=message;
-  const editor=createAutomaticCarryEditor(source,{locked:ports.locked(),onCommit:inventory=>{
+  const status=doc.createElement('p');status.setAttribute('role','status');status.textContent=message;status.hidden=!message;
+  const editor=createAutomaticCarryEditor(source,{presentation:'studio',locked:ports.locked(),onCommit:inventory=>{
    if(active()&&host.contains(editor)&&!ports.locked())render(ports.commit(inventory)?'Field equipment updated · undo available.':'Change rejected by current carry fit.');
   },onInspectLocation:location=>{if(active()&&host.contains(editor))ports.inspect(location);}});
   host.append(head,status,editor);

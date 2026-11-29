@@ -35,7 +35,7 @@ try{
   });
   const started=Date.now();
   try{
-   await page.goto(origin+'/studio-preview.html?operator=rook&category=head',{waitUntil:'domcontentloaded'});
+   await page.goto(origin+'/studio-preview.html?operator=rook&category=head&studioDebug=1',{waitUntil:'domcontentloaded'});
    const preview=page.locator('.fw-studio-equipment-preview canvas');
    await preview.waitFor({state:'visible',timeout:45000});
    await page.waitForFunction(()=>window.__studioAcceptance.draws>0,null,{timeout:30000});
@@ -69,7 +69,8 @@ try{
     await page.getByLabel('Select operator',{exact:true}).selectOption('rook');
     const warmMs=Date.now()-warmStart;
     await page.getByRole('button',{name:'Operator actions',exact:true}).click();
-    await page.getByRole('button',{name:'REFERENCES',exact:true}).click();
+    await page.getByRole('button',{name:'LIBRARY',exact:true}).click();
+    await page.getByRole('button',{name:'Historical references',exact:true}).click();
     await page.locator('.fw-studio-reference-host .reference-list').waitFor({state:'visible'});
     await page.screenshot({path:output+'/desktop-references.png'});
     await page.getByRole('button',{name:'BACK TO CUSTOMIZE',exact:true}).click();
@@ -78,7 +79,8 @@ try{
     await page.locator('.fw-field-inventory[data-carry-mode="unified"]').waitFor({state:'visible'});
     await page.getByRole('button',{name:'BACK TO ITEMS',exact:true}).click();
     await page.getByRole('button',{name:'Operator actions',exact:true}).click();
-    await page.getByRole('button',{name:'PRESETS',exact:true}).click();
+    await page.getByRole('button',{name:'LIBRARY',exact:true}).click();
+    await page.getByRole('button',{name:'Saved presets',exact:true}).click();
     await page.getByLabel('Preset name',{exact:true}).fill('Studio acceptance');
     await page.getByRole('button',{name:'SAVE CURRENT',exact:true}).click();
     assert.ok(await page.evaluate(()=>JSON.parse(localStorage.getItem('fieldwork3d.operator-studio-presets.v1')??'{}').presets?.some(x=>x.name==='Studio acceptance')));
@@ -93,6 +95,10 @@ try{
     await preview.waitFor({state:'visible',timeout:30000});
     await page.waitForFunction(id=>document.querySelector('[data-item-id="'+id+'"][data-equipped="true"]'),wanted);
     await page.getByRole('button',{name:'View',exact:true}).click();
+    await page.getByRole('button',{name:'Clothes only',exact:true}).click();
+    assert.equal(await page.locator('.fw-studio-equipment-preview').getAttribute('data-clothes-only'),'true');
+    await page.getByRole('button',{name:'Show full kit',exact:true}).click();
+    assert.equal(await page.locator('.fw-studio-equipment-preview').getAttribute('data-clothes-only'),'false');
     await page.getByLabel('Inspection pose',{exact:true}).selectOption('crouch');
     const debugOpened=context.waitForEvent('page');
     await page.getByRole('button',{name:'DEBUG',exact:true}).click();
@@ -106,6 +112,35 @@ try{
     await debug.screenshot({path:output+'/diagnostic-fixture.png'});
     await debug.close();
     report.push({view:view.name,coldMs,warmMs,initial,final:await page.evaluate(()=>({...window.__studioAcceptance}))});
+    if(process.env.STUDIO_CATALOG_AUDIT==='1'){
+     const viewButton=page.getByRole('button',{name:'View',exact:true});
+     if(await viewButton.getAttribute('aria-expanded')==='true')await viewButton.click();
+     const slots=[['weapons','primary'],['head','head'],['clothing','top'],['clothing','legs'],['clothing','hands'],['clothing','feet'],['armor','armor'],['gear','rig'],['gear','belt'],['gear','backpack'],['equipment','medical'],['equipment','utility']]; // Tactical consumables are intentionally routed through Carry, not catalogOutfitterSources.
+     const audit=[];
+     for(const [group,slot] of slots){
+      const category=page.locator('[data-group="'+group+'"]');
+      if(await category.getAttribute('aria-pressed')!=='true')await category.click();
+      const sub=page.locator('.fw-studio-subcategories [data-slot="'+slot+'"]');
+      if(await sub.count()&&await sub.getAttribute('aria-pressed')!=='true')await sub.click();
+      const gallery=page.locator('.fw-studio-item-host .fw-outfitter-gallery[data-slot="'+slot+'"]');
+      await gallery.waitFor({state:'visible'});
+      const cards=gallery.locator('[data-item-id]');
+      for(let i=0;i<await cards.count();i++){
+       const card=cards.nth(i);await card.scrollIntoViewIfNeeded();
+       const frame=card.locator('[data-thumbnail]');
+       await page.waitForFunction(el=>el.dataset.thumbnail!=='pending',await frame.elementHandle(),{timeout:20000});
+       audit.push({slot,id:await card.getAttribute('data-item-id'),state:await frame.getAttribute('data-thumbnail')});
+      }
+      await gallery.locator('.fw-outfitter-gallery-scroll').evaluate(el=>{el.scrollLeft=0;});
+      await page.screenshot({path:output+'/catalog-'+slot+'.png'});
+     }
+     await writeFile(output+'/catalog-audit.json',JSON.stringify(audit,null,2));
+     await page.locator('[data-group="equipment"]').waitFor({state:'visible'});
+     await page.locator('.fw-studio-subcategories').getByRole('button',{name:'Carry',exact:true}).click();
+     await page.locator('.fw-field-inventory[data-carry-mode="unified"]').waitFor({state:'visible'});
+     await page.screenshot({path:output+'/catalog-carry.png'});
+     await page.getByRole('button',{name:'BACK TO ITEMS',exact:true}).click();
+    }
    }else report.push({view:view.name,coldMs,initial,final:await page.evaluate(()=>({...window.__studioAcceptance}))});
    assert.deepEqual(errors,[],view.name+' page errors');
   }catch(error){await page.screenshot({path:output+'/'+view.name+'-failure.png'}).catch(()=>{});throw Error(view.name+': '+String(error)+' · page errors: '+errors.join(' / '));}
@@ -161,6 +196,20 @@ try{
     await page.evaluate(()=>window.__studioRestoreStorage());
    }
    await page.screenshot({path:output+'/'+mode+'-contextual-draft.png'});
+   // Capture the actual contextual host at phone dimensions, not only the
+   // detached Studio preview. Keep the same authoritative draft and restore
+   // desktop before the existing save assertions.
+   for(const size of [{name:'portrait',width:390,height:844},{name:'landscape',width:844,height:390}]){
+    await page.setViewportSize({width:size.width,height:size.height});
+    const stage=overlay.locator('.fw-studio-equipment-preview canvas');
+    await stage.waitFor({state:'visible'});
+    const bounds=await stage.boundingBox();assert.ok(bounds&&bounds.width>=150&&bounds.height>=110,mode+' '+size.name+' collapsed stage');
+    const shell=overlay.locator('.fw-studio-shell');
+    const geometry=await shell.evaluate(el=>({w:el.clientWidth,sw:el.scrollWidth}));
+    assert.ok(geometry.sw<=geometry.w+2,mode+' '+size.name+' horizontal overflow');
+    await page.screenshot({path:output+'/'+mode+'-contextual-'+size.name+'.png'});
+   }
+   await page.setViewportSize({width:1280,height:800});
    await apply.click();
    await overlay.waitFor({state:'detached',timeout:30000});
    const after=await saved();assert.ok(after&&after.includes(name),mode+' callsign did not persist');

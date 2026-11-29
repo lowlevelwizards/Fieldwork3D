@@ -2,14 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createStudioArsenal} from '../src/studio/arsenal.ts';
 class Node{
- constructor(doc){this.ownerDocument=doc;this.children=[];this.parent=null;this.hidden=false;}
+ constructor(doc){this.ownerDocument=doc;this.children=[];this.parent=null;this.hidden=false;this.handlers={};}
+ addEventListener(name,fn){this.handlers[name]=fn;}
  append(...nodes){for(const n of nodes){this.children.push(n);n.parent=this;}}
  remove(){if(this.parent){this.parent.children=this.parent.children.filter(n=>n!==this);this.parent=null;}}
  focus(){this.ownerDocument.activeElement=this;}
  get isConnected(){return this===this.ownerDocument.root||!!this.parent?.isConnected;}
 }
 const route=(slot,operatorId='rook')=>({workspace:'arsenal',slot,operatorId});
-function setup(slot='primary'){
+function setup(slot='primary',equipped=false){
  const doc={activeElement:null,createElement(){return new Node(this);}};doc.root=new Node(doc);
  const host=doc.createElement();doc.root.append(host);const trigger=doc.createElement();host.append(trigger);trigger.focus();
  const events=[];let opts,allow=true,fail=false;
@@ -19,7 +20,7 @@ function setup(slot='primary'){
   return {canLeave:()=>allow,requestClose(){if(!allow)return false;dispose();mount.onClose();return true;},dispose};
  };
  const context={mode:'quick',applyLabel:'Apply',onApply:()=>({ok:true})};
- const factory=createStudioArsenal({primaryContext:r=>{events.push(['context',r.operatorId]);return context;},onError:()=>events.push(['error'])},{
+ const factory=createStudioArsenal({equipped:equipped?r=>r.slot==='primary'?{kind:'primary',source:{id:'equipped-primary'}}:null:undefined,primaryContext:r=>{events.push(['context',r.operatorId]);return context;},onError:()=>events.push(['error'])},{
   gallery:(host,o)=>{opts=o;return {showCategory:c=>events.push(['category',c]),setVisible:v=>events.push(['visible',v]),dispose:()=>events.push(['gallery disposed'])};},
   primary:(src,refresh,c,m)=>editor('primary',m,c),glock:(r,c,m)=>editor('glock',m,c),m9:(id,m)=>editor('m9',m)
  });
@@ -38,4 +39,13 @@ test('slot changes retire child, prevent mismatched editor calls and keep M9 ins
 });
 test('standalone catalog primary has no apply authority; failed mount restores gallery and focus',()=>{
  const s=setup(null);s.fail(true);s.opts.openPrimary({},()=>{});assert.equal(s.events.some(e=>e[0]==='context'),false);assert.deepEqual(s.events.find(e=>e[0]==='open'),['open','primary',undefined]);assert.deepEqual(s.events.at(-1),['error']);assert.equal(s.view.back(),false);assert.equal(s.doc.activeElement,s.trigger);s.view.dispose();
+});
+
+test('explicit equipped-slot entry edits directly and Back returns to alternatives, not a second editor',()=>{
+ const s=setup('primary',true);
+ assert.equal(s.events.filter(e=>e[0]==='open').length,1);
+ assert.equal(s.events.find(e=>e[0]==='open')[2],s.context);
+ assert.equal(s.view.back(),true);assert.equal(s.view.back(),false);
+ assert.equal(s.events.filter(e=>e[0]==='open').length,1);s.view.dispose();
+ const g=setup(null,true);assert.equal(g.events.filter(e=>e[0]==='open').length,0);g.view.dispose();
 });

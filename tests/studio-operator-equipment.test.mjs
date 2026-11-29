@@ -29,7 +29,7 @@ function setup(){
    counts.previews++;const p={id,azimuth:azimuth??0,focus,kit,tap:null,disposed:false,
     isReady(){return !this.disposed;},setOnTapSlot(fn){this.tap=fn;},dispose(){this.disposed=true;counts.releases++;},
     setOperatorId(id){this.id=id;},attachHost(){},updateEquipment(w,s,k){this.kit=k;counts.updates++;},
-    getAzimuth(){return this.azimuth;},setAzimuth(n){this.azimuth=n;},clearTransientSelection(){},focusOn(f){this.focus=f;},setSelectedSlot(s){this.slot=s;},setWeaponPresentation(held){this.held=held;},selectItemDot(){},renderModelThumbnailAsync(t){return Promise.resolve(t.itemId);}};
+    getAzimuth(){return this.azimuth;},setAzimuth(n){this.azimuth=n;},clearTransientSelection(){},focusOn(f){this.focus=f;},setSelectedSlot(s){this.slot=s;},setWeaponPresentation(held){this.held=held;},setClothesOnly(value){this.clothesOnly=value;},selectItemDot(){},renderModelThumbnailAsync(t){return Promise.resolve(t.itemId);}};
    views.push(p);return p;
   },
   createGallery:options=>{counts.galleries++;const g={options,slot:null,root:options.host,show(s){this.slot=s;},getActive(){return this.slot;},dispose(){counts.retired++;}};galleries.push(g);return g;}
@@ -58,4 +58,12 @@ test('Arsenal return restores per-operator orbit and gallery memory; missing sna
  const old=s.galleries[0].options;old.onArsenal();assert.equal(s.shell.route.workspace,'arsenal');assert.equal(s.counts.releases,1);old.onEquip('primary','stale');assert.equal(s.edits.length,0);
  s.shell.back();assert.equal(s.shell.route.category,'primary');assert.equal(s.views.at(-1).azimuth,1.4);assert.equal(s.galleries.at(-1).options.scrollPositions.get('primary'),42);
  s.missing(true);s.shell.selectOperator('moss','belt');assert.equal(s.workspace.preview,null);assert.equal(s.counts.releases,2);s.shell.dispose();
+});
+
+test('ordinary equipment edits preserve category control identity and operator switches retire it',()=>{
+ const s=setup();s.shell.selectCategory('head');const button=s.group('head');
+ s.galleries.at(-1).options.onEquip('head','ach');
+ assert.equal(s.group('head'),button,'same operator retains its navigation nodes');
+ s.shell.selectOperator('moss','head');assert.notEqual(s.group('head'),button);
+ button.click();assert.equal(s.shell.route.category,'head');s.shell.dispose();
 });
