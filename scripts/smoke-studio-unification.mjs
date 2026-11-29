@@ -78,6 +78,8 @@ try{
     assert.ok(wanted&&wanted!==before,'No distinct validated helmet choice');
     await alternative.click();
     await page.waitForFunction(id=>document.querySelector('[data-item-id="'+id+'"][data-equipped="true"]'),wanted);
+    await page.waitForFunction(()=>Number(document.querySelector('.fw-studio-equipment-preview')?.dataset.studioFeedbackCount??0)>0);
+    await page.waitForFunction(()=>document.querySelector('.fw-studio-equipment-preview')?.dataset.studioEquipFeedback==='settled');
     await page.getByRole('button',{name:'Operator actions',exact:true}).click();
     await page.getByRole('button',{name:'UNDO ROOK',exact:true}).click();
     await page.waitForFunction(id=>document.querySelector('[data-item-id="'+id+'"][data-equipped="true"]'),before);
@@ -325,6 +327,12 @@ try{
    }
    await open();
    const before=await saved(),name='STUDIO TEST '+mode.toUpperCase();
+   assert.equal(await overlay.getByRole('button',{name:'View',exact:true}).isVisible(),false,'player-facing debug menu visible');
+   const armor=overlay.locator('[data-group="armor"]');if(await armor.isVisible()){
+    if(await armor.getAttribute('aria-pressed')!=='true')await armor.click();
+    await page.waitForFunction(()=>document.querySelector('.fw-contextual-studio-overlay .fw-studio-equipment-preview')?.dataset.studioPose==='high');
+    await armor.click();
+   }
    await overlay.getByRole('button',{name:'Operator actions',exact:true}).click();
    const rename=overlay.getByRole('button',{name:'RENAME',exact:true});
    page.once('dialog',dialog=>dialog.accept(name));

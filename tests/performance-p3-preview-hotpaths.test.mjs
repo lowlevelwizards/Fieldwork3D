@@ -72,7 +72,9 @@ test('Studio restores retained inspection settings with at most one full pose re
  const code=src('equipment-preview.ts'),s=code.slice(code.indexOf(' setStudioInspectionState('),code.indexOf(' setClothesOnly('));
  assert.equal((s.match(/this\.repaintInspectionPose\(\)/g)??[]).length,1);
  assert.match(s,/if\(!changed\)return/);
- assert.match(src('studio/operator-equipment.ts'),/preview\.setStudioInspectionState\(held,clothesActive\(\),inspectionPoseId,inspectionAnimation,clothesActive\(\)&&identityFace\)/);
+ assert.match(s,/if\(animate\)this\.beginStudioPoseMotion\(/);
+ assert.match(s,/else this\.repaintInspectionPose\(\)/);
+ assert.match(src('studio/operator-equipment.ts'),/preview\.setStudioInspectionState\(held,clothesActive\(\),contextPose\(\),inspectionAnimation,clothesActive\(\)&&identityFace,contextSidearm\(\)\)/);
 });
 
 test('cold Studio timing is opt-in and separates renderer, rig and first pose',()=>{

@@ -28,6 +28,8 @@ import {studioFullViewDistance,STUDIO_OVERVIEW_PITCH} from './studio/full-view-f
 import {studioThumbnailKey,readStudioThumbnail,rememberStudioThumbnail} from './studio/thumbnail-cache.ts';
 import {buildGlockAppearance,clearGlockAppearance} from './weapons/geometry/glock-family-silhouettes.ts';
 import type {GlockRecipe} from './arsenal/glock-saved-builds.ts';
+import {studioEquipEnvelope,studioPoseProgress,nextStudioIdlePose} from './studio/presentation-context.ts';
+import type {HandlingTransition} from './breach-handling-transition.ts';
 
 /** Optional explicit authored configuration is for isolated thumbnail capture only. */
 export type EquipmentThumbnailTarget=EquipmentInspectionTarget|
@@ -96,6 +98,13 @@ export class CampaignKitPreview{
  private visibleFace=false;
  private inspectionPoseId:InspectionPoseId='low';
  private inspectionAnimation=true;
+ private studioSecondaryHeld=false;
+ private studioRenderedFraction=0;
+ private studioPoseMotion:{at:number;transition:HandlingTransition;fromFraction:number;toFraction:number}|null=null;
+ private studioPendingFeedback:{slot:LoadoutSlot;physical:boolean}|null=null;
+ private studioIdleVariation=false;
+ private studioIdleNextAt=0;
+ private studioFeedback:{at:number;nodes:{node:THREE.Object3D;y:number}[];pitch:number;yaw:number}|null=null;
  private poseToggle:HTMLButtonElement|null=null;
  onWeaponVisibilityChange:((held:boolean)=>void)|null=null;
  /** One projected white pip only for the actual selected visible mesh. */
@@ -196,6 +205,7 @@ export class CampaignKitPreview{
  /** The operator changes while the renderer and WebGL context remain alive. */
  setOperatorId(id:string):void{
   if(this.operatorId===id)return;
+  this.clearStudioFeedback();this.studioPoseMotion=null;this.studioPendingFeedback=null;this.studioRenderedFraction=0;
   this.operatorId=id;
   this.studioBounds=null;
   this.releaseThumbnailRig();
@@ -225,6 +235,8 @@ export class CampaignKitPreview{
    equipment,weaponConfiguration,magazines,wardrobe);
   if(key===this.visualKey)return;
   this.visualKey=key;
+  this.studioPoseMotion=null;this.studioPendingFeedback=null;
+  this.host.dataset.studioPoseMotion='settled';
   // A genuinely changed outfit invalidates pending asynchronous readbacks.
   this.thumbnailRevision++;
   if(this.chromeOwner!=='studio')this.modelThumbCache.clear();
@@ -248,11 +260,15 @@ export class CampaignKitPreview{
   * captures; no separate model definitions or inventory state are created. */
  private poseForThumb(weapon:WeaponId,appearanceSeed:number,equipment:EquipmentLoadout,
   weaponConfiguration?:WeaponConfiguration,magazines:readonly MagazineItem[]=[],
-  wardrobe?:WardrobeOptions,forceHeldWeapon=false,thumbnail=false,rig=this.rig):void{
+  wardrobe?:WardrobeOptions,forceHeldWeapon=false,thumbnail=false,rig=this.rig,motion?:{transition?:HandlingTransition;fraction:number}):void{
   if(!rig)return;
+  if(rig===this.rig&&!thumbnail)this.clearStudioFeedback();
   const clothes=this.clothesOnly&&!thumbnail;
   if(clothes){const projected=clothesInspection(equipment,wardrobe,this.visibleFace);equipment=projected.equipment;wardrobe=projected.wardrobe;magazines=[];}
   const placements=carryPlacementLedger(equipment,magazines);
+  const liveStudio=rig===this.rig&&!thumbnail&&this.chromeOwner==='studio';
+  const fraction=liveStudio&&this.showHeldWeapon&&!clothes&&equipment.secondary?.weapon?(motion?.fraction??(this.studioSecondaryHeld?1:0)):0;
+  if(liveStudio)this.studioRenderedFraction=fraction;
   poseOperator(rig,{x:0,z:0,heading:0,velocity:0,seconds:0,
    stride:0,injury:0,weapon,
    reload:0,reloadDuration:0,lastThrowAt:-100,lastDoorAt:-100,
@@ -263,6 +279,8 @@ export class CampaignKitPreview{
    medicalCarryLocation:placements.find(item=>item.kind==='medical')?.location,
    utilityCarryLocation:placements.find(item=>item.kind==='utility')?.location,
    flashCharges:equippedFlashCharges(equipment),
+   ...(fraction>0?{secondarySwitch:{active:fraction>=1?'secondary' as const:'primary' as const,desired:this.studioSecondaryHeld?'secondary' as const:'primary' as const,fraction},labPistolStance:'low' as const}:{}),
+   ...(liveStudio&&motion?.transition?{handlingTransition:motion.transition}:{}),
    deterministic:true,...inspectionPoseFrame(this.inspectionPoseId,rig!==this.rig&&thumbnail?forceHeldWeapon:this.showHeldWeapon&&!clothes,thumbnail,forceHeldWeapon)},0);
   if(rig===this.rig)this.idleBase={
    headY:rig.head.rotation.y,headX:rig.head.rotation.x,
@@ -693,17 +711,21 @@ export class CampaignKitPreview{
  }
  /** Apply the Studio's retained view state in a single rig pose and paint.
   * Individual controls still use their own setters during direct interaction. */
- setStudioInspectionState(held:boolean,clothes:boolean,pose:InspectionPoseId,animation:boolean,visibleFace=false):void{
+ setStudioInspectionState(held:boolean,clothes:boolean,pose:InspectionPoseId,animation:boolean,visibleFace=false,secondaryHeld=false):void{
   if(this.chromeOwner!=='studio'||!inspectionPose(pose))return;
   const changed=this.showHeldWeapon!==held||this.clothesOnly!==clothes||
-   this.inspectionPoseId!==pose||this.inspectionAnimation!==animation||this.visibleFace!==visibleFace;
-  this.host.dataset.clothesOnly=String(clothes);this.host.dataset.visibleFace=String(clothes&&visibleFace);
+   this.inspectionPoseId!==pose||this.inspectionAnimation!==animation||this.visibleFace!==visibleFace||this.studioSecondaryHeld!==secondaryHeld;
+  this.host.dataset.clothesOnly=String(clothes);this.host.dataset.visibleFace=String(clothes&&visibleFace);this.host.dataset.studioPose=pose;this.host.dataset.studioSecondaryHeld=String(secondaryHeld&&held&&!clothes&&!!this.visualSnapshot?.equipment.secondary?.weapon);
   if(!changed)return;
   const clothesChanged=this.clothesOnly!==clothes;
-  this.showHeldWeapon=held;this.clothesOnly=clothes;this.inspectionPoseId=pose;this.inspectionAnimation=animation;this.visibleFace=visibleFace;
+  const previous=this.inspectionPoseId,fromFraction=this.studioRenderedFraction,toFraction=secondaryHeld&&held&&!clothes&&this.visualSnapshot?.equipment.secondary?.weapon?1:0;
+  const animate=!!this.rig&&held&&this.showHeldWeapon&&!clothes&&!this.clothesOnly&&animation&&this.inspectionAnimation&&previous!=='crouch'&&pose!=='crouch'&&(previous!==pose||Math.abs(fromFraction-toFraction)>.001)&&!document.hidden&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  this.showHeldWeapon=held;this.clothesOnly=clothes;this.inspectionPoseId=pose;this.inspectionAnimation=animation;this.visibleFace=visibleFace;this.studioSecondaryHeld=secondaryHeld;
   this.stopInspectionIdle();
   if(clothesChanged)this.clearTransientSelection(false);
-  this.repaintInspectionPose();
+  this.studioPoseMotion=null;this.studioPendingFeedback=null;
+  if(animate)this.beginStudioPoseMotion(previous,pose,fromFraction,toFraction);
+  else this.repaintInspectionPose();
   this.startInspectionIdle();
  }
  setClothesOnly(enabled:boolean):void{
@@ -713,7 +735,7 @@ export class CampaignKitPreview{
  }
  setWeaponPresentation(held:boolean):void{
   if(this.showHeldWeapon===held)return;
-  this.showHeldWeapon=held;
+  this.showHeldWeapon=held;this.studioPoseMotion=null;this.studioPendingFeedback=null;
   this.onWeaponVisibilityChange?.(held);
   this.poseToggle?.setAttribute('aria-pressed',String(held));
   if(this.poseToggle)this.poseToggle.textContent=held?'HIDE WEAPON':'SHOW LOW READY';
@@ -726,15 +748,38 @@ export class CampaignKitPreview{
  }
  setInspectionPose(id:InspectionPoseId):void{
   if(!inspectionPose(id)||this.inspectionPoseId===id)return;
-  this.inspectionPoseId=id;this.stopInspectionIdle();this.repaintInspectionPose();
+  this.inspectionPoseId=id;this.studioPoseMotion=null;this.studioPendingFeedback=null;this.stopInspectionIdle();this.repaintInspectionPose();
   this.startInspectionIdle();
  }
  setInspectionAnimation(enabled:boolean):void{
   if(this.inspectionAnimation===enabled)return;
-  this.inspectionAnimation=enabled;this.stopInspectionIdle();this.repaintInspectionPose();
+  this.inspectionAnimation=enabled;this.studioPoseMotion=null;this.studioPendingFeedback=null;this.stopInspectionIdle();this.repaintInspectionPose();
   this.startInspectionIdle();
  }
+ private beginStudioPoseMotion(from:InspectionPoseId,to:InspectionPoseId,fromFraction:number,toFraction:number):void{
+  const r=this.rig;if(!r)return;
+  this.studioPoseMotion={at:performance.now(),fromFraction,toFraction,transition:{from:inspectionPose(from)!.handlingOverride,to:inspectionPose(to)!.handlingOverride,alpha:0,fromProfile:r.handlingProfile??undefined,fromWeapon:{origin:r.weapon.position.clone(),rotation:r.weapon.rotation.clone()}}};
+  this.host.dataset.studioPoseMotion='active';
+ }
+ setStudioIdleVariation(enabled:boolean):void{
+  if(this.studioIdleVariation===enabled)return;
+  this.studioIdleVariation=enabled;this.studioIdleNextAt=performance.now()+9000;
+ }
+ private sampleStudioPoseMotion(now:number):boolean{
+  const motion=this.studioPoseMotion,state=this.visualSnapshot;
+  if(!motion||!state)return false;
+  const alpha=studioPoseProgress((now-motion.at)/1000,Math.abs(motion.fromFraction-motion.toFraction)>.001);
+  const fraction=motion.fromFraction+(motion.toFraction-motion.fromFraction)*alpha;
+  this.poseForThumb(state.weapon,state.appearanceSeed,state.equipment,state.weaponConfiguration,state.magazines,state.wardrobe,false,false,this.rig,{fraction,transition:alpha<1?{...motion.transition,alpha}:undefined});
+  if(alpha>=1){
+   this.studioPoseMotion=null;this.host.dataset.studioPoseMotion='settled';this.studioIdleNextAt=now+9000;
+   const pending=this.studioPendingFeedback;this.studioPendingFeedback=null;
+   if(pending)this.playStudioEquipFeedback(pending.slot,pending.physical);
+  }
+  return true;
+ }
  private stopInspectionIdle():void{
+  this.clearStudioFeedback();
   if(this.idleFrame!==null)cancelAnimationFrame(this.idleFrame);
   this.idleFrame=null;
  }
@@ -1110,10 +1155,44 @@ export class CampaignKitPreview{
   this.updateOrientationLabel();
   this.draw();
  }
+ /** Restore only local authored attachment positions, never scale the rig. */
+ private clearStudioFeedback():void{
+  if(!this.studioFeedback)return;
+  for(const {node,y} of this.studioFeedback.nodes)node.position.y=y;
+  this.studioFeedback=null;
+  this.host.dataset.studioEquipFeedback='settled';
+ }
+ playStudioEquipFeedback(slot:LoadoutSlot,physical=true):void{
+  if(this.chromeOwner!=='studio'||!this.rig||!this.visualSnapshot||!this.inspectionAnimation||document.hidden||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+  if(this.studioPoseMotion){this.studioPendingFeedback={slot,physical};return;}
+  this.clearStudioFeedback();
+  const r=this.rig,state=this.visualSnapshot;
+  const mesh=this.previewGearMesh(slot,state.equipment.slots[slot],state.equipment,state.wardrobe);
+  const nodes:THREE.Object3D[]=[];
+  if(physical&&mesh?.visible&&['head','armor','rig','belt','backpack'].includes(slot)){
+   nodes.push(mesh);
+   if(slot==='backpack'&&r.visualKit.packPreview.harness?.visible)nodes.push(r.visualKit.packPreview.harness);
+  }
+  let target:THREE.Object3D=mesh??r.chest;
+  if(slot==='top'||slot==='hands')target=r.arms[0].lower;
+  if(slot==='legs')target=r.feet[0].lower;
+  if(slot==='feet')target=r.feet[0].shoe;
+  r.root.updateWorldMatrix(true,true);
+  const from=r.legacyFrame.worldToLocal(r.head.getWorldPosition(new THREE.Vector3()));
+  const center=mesh===target?visibleArmoryBounds(target).getCenter(new THREE.Vector3()):target.getWorldPosition(new THREE.Vector3());
+  const direction=r.legacyFrame.worldToLocal(center).sub(from);
+  const yaw=slot==='head'||slot==='backpack'?0:THREE.MathUtils.clamp(Math.atan2(-direction.z,Math.max(3,direction.x)),-.32,.32);
+  const pitch=slot==='head'?-.12:slot==='backpack'?-.08:THREE.MathUtils.clamp(Math.atan2(-direction.y,Math.max(4,Math.hypot(direction.x,direction.z))),-.16,.34);
+  this.studioFeedback={at:performance.now(),nodes:nodes.map(node=>({node,y:node.position.y})),pitch,yaw};
+  this.host.dataset.studioEquipFeedback='active';
+  this.host.dataset.studioFeedbackCount=String(Number(this.host.dataset.studioFeedbackCount??0)+1);
+  this.idleQuietUntil=0;
+  this.startInspectionIdle();
+ }
  /** Gentle inspection-only activity; never writes to the simulation or
   * alters foot IK. No GPU work while hidden or with reduced motion. */
  private startInspectionIdle():void{
-  if(this.idleFrame!==null||!this.renderer||!this.inspectionAnimation||this.inspectionPoseId!=='low')return;
+  if(this.idleFrame!==null||!this.renderer||!this.inspectionAnimation||(this.chromeOwner!=='studio'&&this.inspectionPoseId!=='low'))return;
   if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
   if(this.chromeOwner==='studio'&&document.hidden)return;
   this.idleStarted=performance.now();
@@ -1121,9 +1200,16 @@ export class CampaignKitPreview{
    this.idleFrame=null;
    if(!this.renderer||!this.host.isConnected)return;
    this.idleFrame=requestAnimationFrame(frame);
-   if(now-this.idleLastPaint<65||document.hidden||
-    !this.host.getClientRects().length||now<this.idleQuietUntil)return;
+   if(now-this.idleLastPaint<(this.chromeOwner==='studio'?33:65)||document.hidden||
+    !this.host.getClientRects().length||(!this.studioPoseMotion&&!this.studioFeedback&&now<this.idleQuietUntil))return;
    this.idleLastPaint=now;
+   if(this.chromeOwner==='studio'){
+    if(this.sampleStudioPoseMotion(now)){this.draw();return;}
+    if(this.studioIdleVariation&&this.showHeldWeapon&&!this.clothesOnly&&!this.studioSecondaryHeld&&!this.studioFeedback&&now>=this.studioIdleNextAt){
+     const from=this.inspectionPoseId,to=nextStudioIdlePose(from);this.inspectionPoseId=to;this.host.dataset.studioPose=to;
+     this.beginStudioPoseMotion(from,to,0,0);this.studioIdleNextAt=now+9000;return;
+    }
+   }
    this.applyInspectionIdle((now-this.idleStarted)/1000);
    this.draw();
   };
@@ -1150,7 +1236,13 @@ export class CampaignKitPreview{
   const bounce=Math.pow(Math.max(0,Math.sin(t*.8)),6)*.22;
   this.rig.hip.position.y=b.hipY-bounce;
   this.rig.chest.position.y=b.chestY-bounce;
-  this.rig.weapon.rotation.x=b.weaponX+(this.showHeldWeapon&&!this.clothesOnly?settle*.055:0);
+  this.rig.weapon.rotation.x=b.weaponX+(this.showHeldWeapon&&!this.clothesOnly&&!this.studioSecondaryHeld&&this.inspectionPoseId==='low'?settle*.055:0);
+  const feedback=this.studioFeedback;
+  if(feedback){const motion=studioEquipEnvelope((performance.now()-feedback.at)/1000);
+   for(const {node,y} of feedback.nodes)node.position.y=y+motion.pop*.55;
+   this.rig.head.rotation.x+=feedback.pitch*motion.gaze;this.rig.head.rotation.y+=feedback.yaw*motion.gaze;
+   if(motion.done)this.clearStudioFeedback();
+  }
  }
  private draw(){
   if(!this.renderer)return;
@@ -1193,6 +1285,7 @@ export class CampaignKitPreview{
   this.syncHotspots();
  }
  dispose(){
+  this.clearStudioFeedback();this.studioPoseMotion=null;this.studioPendingFeedback=null;
   this.cancelStudioOrbit();
   if(this.chromeOwner==='studio')document.removeEventListener('visibilitychange',this.studioVisibilityChange);
   if(this.idleFrame!==null)cancelAnimationFrame(this.idleFrame);
