@@ -71,7 +71,9 @@ export function visibleArmoryBounds(root:THREE.Object3D):THREE.Box3{
 export function frameStudioArmoryObject(bounds:THREE.Box3,category:ArmoryShotCategory){
  const preset=armoryShotPreset(category),center=bounds.getCenter(new THREE.Vector3());
  const width=category==='weapon'?320:256,height=category==='weapon'?176:224;
- const forward=category==='weapon'?new THREE.Vector3(0,0,1):preset.direction;
+ // Studio weapons use the canonical authored +X muzzle axis, with a
+ // shallow forward three-quarter angle; legacy side-profile shots stay intact.
+ const forward=category==='weapon'?new THREE.Vector3(.43,.16,1).normalize():preset.direction;
  const right=new THREE.Vector3().crossVectors(new THREE.Vector3(0,1,0),forward).normalize();
  const up=new THREE.Vector3().crossVectors(forward,right).normalize();
  const half=bounds.getSize(new THREE.Vector3()).multiplyScalar(.5);

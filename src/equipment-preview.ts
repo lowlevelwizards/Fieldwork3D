@@ -381,7 +381,10 @@ export class CampaignKitPreview{
    selected.updateWorldMatrix(true,true);
    const isolated=selected.clone(true);
    isolated.matrixAutoUpdate=false;
-   isolated.matrix.copy(selected.matrixWorld);
+   // Catalog weapons are authored in the local +X muzzle axis. Ignore
+   // the animated parent grip, sling and operator transforms for the card.
+   if(studio&&target.kind==='gear'&&target.slot==='primary')isolated.matrix.identity();
+   else isolated.matrix.copy(selected.matrixWorld);
    // Preserve per-subpart visibility (hidden cap/rails are not real gear).
    const modelScene=new THREE.Scene();
    modelScene.background=new THREE.Color(this.chromeOwner==='studio'?0x263830:0x1b2d2a);
