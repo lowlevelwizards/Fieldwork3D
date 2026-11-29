@@ -74,3 +74,12 @@ test('new operators do not inherit another operator camera, returning restores b
  s.views[0].azimuth=1;s.views[0].zoom=1.3;s.shell.selectOperator('rook','head');assert.equal(s.views[0].azimuth,2);assert.equal(s.views[0].zoom,.7);
  s.shell.selectOperator('moss','head');assert.equal(s.views[0].azimuth,1);assert.equal(s.views[0].zoom,1.3);s.shell.dispose();
 });
+
+test('view popover closes on operator or category changes rather than obscuring the preview',()=>{
+ const s=setup();const view=s.host.find(n=>n.tag==='button'&&n.textContent==='View');
+ assert.ok(view);view.click();assert.equal(view.attrs['aria-expanded'],'true');
+ s.shell.selectCategory('head');assert.equal(view.attrs['aria-expanded'],'false');
+ view.click();assert.equal(view.attrs['aria-expanded'],'true');
+ s.shell.selectOperator('moss','head');assert.equal(view.attrs['aria-expanded'],'false');
+ s.shell.dispose();
+});
