@@ -53,21 +53,26 @@ try{
     assert.ok(wanted&&wanted!==before,'No distinct validated helmet choice');
     await alternative.click();
     await page.waitForFunction(id=>document.querySelector('[data-item-id="'+id+'"][data-equipped="true"]'),wanted);
+    await page.getByRole('button',{name:'Operator actions',exact:true}).click();
     await page.getByRole('button',{name:'UNDO ROOK',exact:true}).click();
     await page.waitForFunction(id=>document.querySelector('[data-item-id="'+id+'"][data-equipped="true"]'),before);
     await page.getByRole('button',{name:'REDO ROOK',exact:true}).click();
     await page.waitForFunction(id=>document.querySelector('[data-item-id="'+id+'"][data-equipped="true"]'),wanted);
+    await page.getByRole('button',{name:'Operator actions',exact:true}).click();
     const warmStart=Date.now();
     await page.getByLabel('Select operator',{exact:true}).selectOption('moss');
     await page.getByLabel('Select operator',{exact:true}).selectOption('rook');
     const warmMs=Date.now()-warmStart;
+    await page.getByRole('button',{name:'Operator actions',exact:true}).click();
     await page.getByRole('button',{name:'REFERENCES',exact:true}).click();
     await page.locator('.fw-studio-reference-host .reference-list').waitFor({state:'visible'});
     await page.screenshot({path:output+'/desktop-references.png'});
     await page.getByRole('button',{name:'BACK TO CUSTOMIZE',exact:true}).click();
+    await page.getByRole('button',{name:'Operator actions',exact:true}).click();
     await page.getByRole('button',{name:'CARRY',exact:true}).click();
     await page.locator('.fw-field-inventory[data-carry-mode="unified"]').waitFor({state:'visible'});
     await page.getByRole('button',{name:'BACK TO ITEMS',exact:true}).click();
+    await page.getByRole('button',{name:'Operator actions',exact:true}).click();
     await page.getByRole('button',{name:'PRESETS',exact:true}).click();
     await page.getByLabel('Preset name',{exact:true}).fill('Studio acceptance');
     await page.getByRole('button',{name:'SAVE CURRENT',exact:true}).click();
@@ -135,6 +140,7 @@ try{
    }
    await open();
    const before=await saved(),name='STUDIO TEST '+mode.toUpperCase();
+   await overlay.getByRole('button',{name:'Operator actions',exact:true}).click();
    const rename=overlay.getByRole('button',{name:'RENAME',exact:true});
    page.once('dialog',dialog=>dialog.accept(name));
    await rename.click();

@@ -174,3 +174,14 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 .fw-studio-subcategories button{flex:0 0 auto;min-height:44px;padding:4px 9px;background:transparent;border:0;color:var(--fw-text-muted);font:700 13px var(--fw-font-menu)}
 .fw-studio-subcategories button[aria-pressed=true]{color:var(--fw-text-warm);box-shadow:inset 0 -2px var(--fw-brass)}
 .fw-studio-equipment-zones button{font:700 13px var(--fw-font-menu);text-transform:uppercase}
+
+/* SR7 / SR12 groundwork: operator tools live in one overflow, not rows of permanent buttons. */
+.fw-studio-equipment-identity{position:relative;justify-content:space-between;gap:4px;flex-wrap:nowrap;min-height:44px;padding:0 4px;z-index:5}
+.fw-studio-equipment-identity select{min-width:0;max-width:calc(100% - 52px);border:0;background:transparent;color:var(--fw-text-warm);font:800 19px var(--fw-font-display);padding:0 6px}
+.fw-studio-equipment-identity>button{background:transparent;border:0;font:700 16px var(--fw-font-action);min-width:44px}
+.fw-studio-operator-menu{position:absolute;right:0;top:100%;z-index:10;display:grid;gap:4px;min-width:min(260px,100%);max-width:100%;padding:8px;background:var(--fw-panel-deep);border:1px solid var(--fw-panel-border);border-radius:8px;box-shadow:0 5px 18px #0005}
+.fw-studio-operator-menu>button,.fw-studio-operator-menu .fw-studio-identity-actions button,.fw-studio-operator-menu .fw-studio-history button{min-height:44px;background:transparent;border:0;color:var(--fw-text);font:700 13px var(--fw-font-menu);padding:5px 9px;text-align:left}
+.fw-studio-operator-menu .fw-studio-history,.fw-studio-operator-menu .fw-studio-identity-actions{justify-content:flex-start;border-bottom:1px solid #61796c55;flex-wrap:wrap}
+.fw-studio-drawer-tabs{justify-content:flex-start;border-bottom:1px solid #61796c66}
+.fw-studio-drawer-tabs button{background:transparent;border:0;color:var(--fw-text-muted);font:700 13px var(--fw-font-menu);flex:1}
+.fw-studio-drawer-tabs button[aria-pressed=true]{background:transparent;color:var(--fw-text-warm);box-shadow:inset 0 -2px var(--fw-brass)}

@@ -79,6 +79,11 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   const identity=doc.createElement('div');identity.className='fw-studio-equipment-identity';
   const roster=ports.listOperators?doc.createElement('select'):null;
   if(roster){roster.setAttribute('aria-label','Select operator');identity.append(roster);}
+  const operatorMenu=doc.createElement('div');operatorMenu.className='fw-studio-operator-menu';operatorMenu.hidden=true;
+  const operatorMenuToggle=doc.createElement('button');operatorMenuToggle.type='button';operatorMenuToggle.textContent='•••';operatorMenuToggle.setAttribute('aria-label','Operator actions');operatorMenuToggle.setAttribute('aria-expanded','false');
+  const setOperatorMenu=(open:boolean)=>{operatorMenu.hidden=!open;operatorMenuToggle.setAttribute('aria-expanded',String(open));};
+  operatorMenuToggle.addEventListener('click',()=>setOperatorMenu(operatorMenu.hidden));
+  if(ports.identity||ports.history||ports.references||ports.carry||ports.presets)identity.append(operatorMenuToggle,operatorMenu);
   const identityActions=doc.createElement('div');identityActions.className='fw-studio-identity-actions';
   const identityButtons:HTMLButtonElement[]=[];
   if(ports.identity){
@@ -93,7 +98,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
     reroll.addEventListener('click',()=>{if(!disposed&&!referenceActive&&snapshot&&!snapshot.locked&&ports.identity?.reroll?.(snapshot.member.id))refresh();});
     identityActions.append(reroll);identityButtons.push(reroll);
    }
-   identity.append(identityActions);
+   operatorMenu.append(identityActions);
   }
   const historyControls=doc.createElement('div');historyControls.className='fw-studio-history';
   const history=ports.history;
@@ -105,11 +110,11 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   const undo=history?historyAction('UNDO',history.undo):null;
   const redo=history?historyAction('REDO',history.redo):null;
   const reset=history?historyAction('RESET ALL',history.reset):null;
-  if(history)identity.append(historyControls);
+  if(history)operatorMenu.append(historyControls);
   const referenceButton=ports.references?doc.createElement('button'):null;
-  if(referenceButton){referenceButton.type='button';referenceButton.textContent='REFERENCES';identity.append(referenceButton);referenceButton.addEventListener('click',()=>{if(referenceActive){if(panelKind==='references')closeReference();}else openReference();});}
+  if(referenceButton){referenceButton.type='button';referenceButton.textContent='REFERENCES';operatorMenu.append(referenceButton);referenceButton.addEventListener('click',()=>{if(referenceActive){if(panelKind==='references')closeReference();}else openReference();});}
   const panelButtons=new Map<'carry'|'presets',HTMLButtonElement>();
-  for(const kind of ['carry','presets'] as const){if(!ports[kind])continue;const b=doc.createElement('button');b.type='button';b.textContent=kind.toUpperCase();identity.append(b);panelButtons.set(kind,b);
+  for(const kind of ['carry','presets'] as const){if(!ports[kind])continue;const b=doc.createElement('button');b.type='button';b.textContent=kind.toUpperCase();operatorMenu.append(b);panelButtons.set(kind,b);
    b.addEventListener('click',()=>{if(referenceActive){if(panelKind===kind)closeReference();return;}openReference(kind);});}
   function updateHistory(){
    if(!history||!undo||!redo||!reset)return;
@@ -124,7 +129,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   const viewToggle=doc.createElement('button');viewToggle.type='button';viewToggle.textContent='View';viewToggle.setAttribute('aria-expanded','false');
    const viewMenu=doc.createElement('div');viewMenu.className='fw-studio-view-menu';viewMenu.hidden=true;
    const setViewOpen=(open:boolean)=>{viewMenu.hidden=!open;viewToggle.setAttribute('aria-expanded',String(open));};
-   viewToggle.addEventListener('click',()=>setViewOpen(viewMenu.hidden));
+   viewToggle.addEventListener('click',()=>{setOperatorMenu(false);setViewOpen(viewMenu.hidden);});
    viewControls.append(viewToggle,viewMenu);
    const viewAction=(label:string,run:()=>void)=>{
    const button=doc.createElement('button');button.type='button';button.textContent=label;
@@ -173,16 +178,16 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    const old=referenceSession;referenceSession=null;old?.dispose();
    if(referenceHost){referenceHost.hidden=true;referenceHost.replaceChildren();}
    delete root.dataset.referenceOpen;delete root.dataset.panelKind;if(referenceButton){referenceButton.textContent='REFERENCES';referenceButton.disabled=!snapshot;}for(const b of panelButtons.values())b.disabled=!snapshot;
-   if(roster)roster.disabled=false;historyControls.hidden=false;identityActions.hidden=false;rail.hidden=false;
+   if(roster)roster.disabled=false;operatorMenuToggle.disabled=false;historyControls.hidden=false;identityActions.hidden=false;rail.hidden=false;
    if(restore&&!disposed){refresh();if(message)setNote(message);}
   }
   function openReference(kind:'references'|'carry'|'presets'='references'){
    const mount=ports[kind];if(disposed||referenceActive||!snapshot||!referenceHost||!mount)return;
-   const id=snapshot.member.id,token=++referenceGeneration;referenceActive=true;panelKind=kind;
+   const id=snapshot.member.id,token=++referenceGeneration;referenceActive=true;panelKind=kind;setViewOpen(false);
    panelGeneration++;workspace.retireGallery();gallery=null;if(appearanceHost)clearStudioAppearance(appearanceHost);
    subnav.hidden=true;if(tabs)tabs.hidden=true;if(itemPicker)itemPicker.hidden=true;itemHost.hidden=true;if(appearanceHost)appearanceHost.hidden=true;
    drawer.hidden=false;referenceHost.hidden=false;root.dataset.referenceOpen='true';root.dataset.panelKind=kind;rail.hidden=true;workspace.preview?.setOnTapSlot(null);
-   if(roster)roster.disabled=true;historyControls.hidden=true;identityActions.hidden=true;if(referenceButton){referenceButton.disabled=kind!=='references';referenceButton.textContent=kind==='references'?'BACK TO OPERATOR':'REFERENCES';}for(const [key,b] of panelButtons)b.disabled=key!==kind;
+   if(roster)roster.disabled=true;setOperatorMenu(false);operatorMenuToggle.disabled=true;historyControls.hidden=true;identityActions.hidden=true;if(referenceButton){referenceButton.disabled=kind!=='references';referenceButton.textContent=kind==='references'?'BACK TO OPERATOR':'REFERENCES';}for(const [key,b] of panelButtons)b.disabled=key!==kind;
    const current=()=>!disposed&&referenceActive&&token===referenceGeneration&&route.operatorId===id;
    try{referenceSession=mount(referenceHost,id,{current,preview:member=>{if(current()){
     const p=workspace.mountPreview(previewHost,member,'full',undefined,'studio');p.setOnTapSlot(null);p.clearTransientSelection();applyInspection(p);
@@ -315,6 +320,6 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    if(disposed)return;if(next.workspace!=='operators')throw new Error('Operator route required');
    const changed=next.operatorId!==route.operatorId;if(changed)closeReference(undefined,false);route=next;
    if(changed)refresh();else showCategory();
-  },back(){if(!viewMenu.hidden){setViewOpen(false);return true;}if(referenceActive){closeReference();return true;}if(route.category){actions.selectCategory(null);return true;}return false;},dispose};
+  },back(){if(!operatorMenu.hidden){setOperatorMenu(false);return true;}if(!viewMenu.hidden){setViewOpen(false);return true;}if(referenceActive){closeReference();return true;}if(route.category){actions.selectCategory(null);return true;}return false;},dispose};
  };
 }
