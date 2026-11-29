@@ -20,6 +20,10 @@ export function mountStudioCarry(host:HTMLElement,ports:{
   if(!active())return;host.replaceChildren();
   const source=ports.read();if(!source)return;
   ports.preview(source);
+  const heading=doc.createElement('div');heading.className='fw-studio-carry-heading';
+  const title=doc.createElement('strong');title.textContent='Carried Equipment';
+  const description=doc.createElement('p');description.textContent='Choose what to bring. Your worn rig, armor, belt, pockets and pack determine available storage. Select a storage area to inspect its contents.';
+  heading.append(title,description);
   const head=doc.createElement('div');head.className='fw-studio-panel-actions';
   const close=doc.createElement('button');close.type='button';close.textContent='BACK TO ITEMS';close.addEventListener('click',()=>{if(active())ports.close();});
   const auto=doc.createElement('button');auto.type='button';auto.textContent='REFIT STORAGE';auto.disabled=ports.locked();
@@ -29,7 +33,7 @@ export function mountStudioCarry(host:HTMLElement,ports:{
   const editor=createAutomaticCarryEditor(source,{presentation:'studio',locked:ports.locked(),onCommit:inventory=>{
    if(active()&&host.contains(editor)&&!ports.locked())render(ports.commit(inventory)?'Field equipment updated · undo available.':'Change rejected by current carry fit.');
   },onInspectLocation:location=>{if(active()&&host.contains(editor))ports.inspect(location);}});
-  host.append(head,status,editor);
+  host.append(heading,head,status,editor);
  }
  render();return {dispose(){if(disposed)return;disposed=true;host.replaceChildren();}};
 }

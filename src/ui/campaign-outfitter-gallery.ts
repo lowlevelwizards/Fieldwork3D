@@ -180,8 +180,9 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
    if(studio&&removal&&choice.equipped&&!studioOptionalEmpty(active,choice.id)&&removal.issued&&!options.locked){
     const remove=action('Remove',()=>options.onEquip(active,removal!.id),'fw-outfitter-context-action');remove.dataset.studioRemove='true';context.append(remove);
    }
-   if(active==='primary'&&!options.arsenalDisabled){
-    const button=action('ARSENAL',options.onArsenal,'fw-outfitter-context-action');
+   if(active==='primary'&&!options.arsenalDisabled&&(!studio||choice.equipped)){
+    const button=action(studio?'Edit attachments':'ARSENAL',options.onArsenal,'fw-outfitter-context-action');
+    if(studio){button.dataset.studioEditAttachments='true';button.setAttribute('aria-label','Edit equipped weapon attachments');}
     button.disabled=!!options.arsenalDisabled;
     context.append(button);
    }

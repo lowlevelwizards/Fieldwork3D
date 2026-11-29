@@ -19,7 +19,7 @@ import {resolvedWardrobe,initialWardrobe,setWardrobeStyle,type WardrobeSlot} fro
 import {frameArmoryObject,frameStudioArmoryObject,visibleArmoryBounds,studioCatalogLightPositions,type ArmoryShotCategory}
  from './equipment-thumbnail-camera.ts';
 import {copyLinearRgbaToSrgbFlipped} from './equipment-thumbnail-color.ts';
-import {assembleVisibleThumbnail,wardrobeGarmentThumbnail,wardrobeAccessoryThumbnail,isCosmeticThumbnailSlot} from './equipment-wardrobe-thumbnail.ts';
+import {assembleVisibleThumbnail,wardrobeGarmentThumbnail,wardrobeAccessoryThumbnail,wardrobeGearMannequin,isCosmeticThumbnailSlot} from './equipment-wardrobe-thumbnail.ts';
 import {inspectionPose,inspectionPoseFrame,type InspectionPoseId} from './operator-inspection-poses.ts';
 import {equipmentPreviewVisualKey} from './equipment-preview-visual-key.ts';
 import {clothesInspection} from './studio/clothes-inspection.ts';
@@ -425,13 +425,18 @@ export class CampaignKitPreview{
       weapon===original.weapon?original.weaponConfiguration:undefined,
      studio&&garment?[]:original.magazines,previewWardrobe,target.kind==='gear'&&target.slot==='primary',true,captureRig);
    }
-   const selected=sidearm??(target.kind==='gear'?
+   let selected=sidearm??(target.kind==='gear'?
     target.appearance&&isCosmeticThumbnailSlot(target.appearance.slot)?wardrobeAccessoryThumbnail(captureRig,target.appearance.slot,target.appearance.id):
     target.detailPreview&&target.slot==='head'&&/^(face-wear|mask-construction|goggle-position|frame-shape|identity-hair)$/.test(target.detailPreview.group)?captureRig.head:
-    garment?wardrobeGarmentThumbnail(captureRig,target.slot,resolvedWardrobe(previewWardrobe,previewKit),target.detailPreview?.group==='hem'):
+    garment?wardrobeGarmentThumbnail(captureRig,target.slot,resolvedWardrobe(previewWardrobe,previewKit),target.detailPreview?.group==='hem',studio):
     this.catalogPreviewMesh(target.slot,target.itemId,previewKit,previewWardrobe,captureRig):
     inspectEquipmentMesh(captureRig,original.equipment,target));
    if(!selected)return null;
+   if(studio&&target.kind==='gear'&&!garment&&!target.secondaryPreview&&['head','armor','rig','belt','backpack'].includes(target.slot)&&selected!==captureRig.head){
+    // The pose belongs to thumbnailRig, never the live operator. A head
+    // accessory uses the same crop as a helmet with the chosen part visible.
+    selected=wardrobeGearMannequin(captureRig,target.slot,selected)??selected;
+   }
    selected.updateWorldMatrix(true,true);
    const isolated=selected.clone(true);
    isolated.matrixAutoUpdate=false;

@@ -26,3 +26,16 @@ Dedicated identity drawer, inline rename pencil and shared persisted identificat
 
 ## ST11
 Back now closes transient palettes, views and references first, then Identity or secondary, helmet detail index, item settings and accessory context before returning to the operator overview. Updated identity and color browser assertions; release validation remains pending. ST5b global/category clear remains open; no unvalidated additional production merge.
+
+## Release C initial stages
+ST12–13: canonical existing family metadata, independent class/family mode, explicit search and A–Z sorting, equipped item retained during filters. ST14a: local persisted catalog platform favorites. Saved build access and direct attachment editing still open; do not merge successor before Release B verification.
+
+ST15a: explicit Edit attachments action on equipped primary and sidearm; routes through existing equipped-build editor. Full return-context browser validation and saved-build entry still pending.
+
+ST16a: standalone/Quick Play sidearm issue quotes a Duty Belt only when no belt is equipped, with confirmation in the Studio gallery. Existing belt and stock retained; no Campaign issue authority added. Rejected fits leave the original state unchanged. Focused acceptance pending.
+
+ST17a: carried equipment purpose, separate capacity and field quantities, per-carrier content summaries, selection feedback and collapsed full inventory, reusing the existing placement/stock authority. Browser validation pending; final density and per-location camera review outstanding.
+
+ST18–20 initial mannequin composition: opt-in detached body-region roots for garment and worn-gear thumbnails, including bare arms for sleeveless tops, trouser footwear, lower-leg and wrist context. Legacy item extraction remains unchanged. Visual framing, head accessory context, cache granularity and performance acceptance remain open.
+
+ST27a: Studio backpack presentation order follows requested eight styles. Hydration remains resolvable for existing equipped saves but is not offered as a new selection. No pack capacity/compatibility or legacy persistence changes. ST27 rig control verification remains open.

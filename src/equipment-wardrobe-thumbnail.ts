@@ -30,7 +30,7 @@ export function assembleVisibleThumbnail(roots:readonly Root[]):THREE.Group|null
  }
  return group.children.length?group:null;
 }
-export function wardrobeGarmentThumbnail(rig:OperatorRig,slot:LoadoutSlot,looks:Looks,includeBoots=false):THREE.Group|null{
+export function wardrobeGarmentThumbnail(rig:OperatorRig,slot:LoadoutSlot,looks:Looks,includeBoots=false,mannequin=false):THREE.Group|null{
  const v=rig.visualKit;
  let roots:Root[]=[];
  const all=(objects:readonly THREE.Object3D[])=>objects.map(object=>({object}));
@@ -47,22 +47,24 @@ export function wardrobeGarmentThumbnail(rig:OperatorRig,slot:LoadoutSlot,looks:
    if(blouse||casual)roots.unshift({object:v.baseTorso,deep:false});
    if(blouse)roots.push(...all(blouse.cuffed));
    for(const arm of rig.arms)for(const segment of [arm.upper,arm.lower])
-    if(segment.material!==rig.skinMaterial)roots.push({object:segment,deep:false});
+    if(mannequin||segment.material!==rig.skinMaterial)roots.push({object:segment,deep:false});
   }
-  else roots=[{object:v.baseTorso,deep:false},...rig.arms.flatMap(arm=>[arm.upper,arm.lower].filter(segment=>segment.material!==rig.skinMaterial).map(object=>({object,deep:false})))];
+  else roots=[{object:v.baseTorso,deep:false},...rig.arms.flatMap(arm=>[arm.upper,arm.lower].filter(segment=>mannequin||segment.material!==rig.skinMaterial).map(object=>({object,deep:false})))];
  }else if(slot==='legs'){
   const cut=looks.trousers;
   if(cut==='bdu-trousers'||cut==='acu-trousers'||cut==='gorka-trousers'){
    const model=v.fieldTrousers[cut];roots=[...rig.feet.flatMap(leg=>[{object:leg.upper,deep:false},{object:leg.lower,deep:false}]),...all([...model.thigh,...model.unbloused,...model.bloused,...model.cuffed])];
   }else roots=[...rig.feet.flatMap(leg=>[{object:leg.upper,deep:false},{object:leg.lower,deep:false}]),...all(v.wardrobeBody.trousers[cut]??[])];
-  if(includeBoots)for(const models of v.footwear.models){const boot=models[v.footwear.active];if(boot)roots.push(...all([boot.foot,boot.shaft]));}
+  if(includeBoots||mannequin)for(const models of v.footwear.models){const boot=models[v.footwear.active];if(boot)roots.push(...all([boot.foot,boot.shaft]));}
  }else if(slot==='feet'){
   const model=v.footwear.models[0]?.[v.footwear.active];
   if(model)roots=all([model.foot,model.shaft]);
+  if(mannequin&&rig.feet[0])roots.unshift({object:rig.feet[0].lower,deep:false});
  }else if(slot==='hands'){
   const glove=rig.gloveCovers.find(visible);
   if(glove)roots=all([glove]);
   else if(rig.arms[0])roots=[{object:rig.arms[0].hand,deep:false}];
+  if(mannequin&&rig.arms[0])roots.push({object:rig.arms[0].lower,deep:false});
  }
  return assembleVisibleThumbnail(roots);
 }
@@ -77,4 +79,22 @@ export function wardrobeAccessoryThumbnail(rig:OperatorRig,slot:CosmeticThumbnai
  const objects=slot==='knees'?v.wardrobeBody.knees[id]??[]:
   slot==='wrist'?[v.wardrobeBody.wrist[id]]:[v.wardrobeHead[slot][id]];
  return assembleVisibleThumbnail(objects.filter((object):object is THREE.Group=>!!object).map(object=>({object})));
+}
+
+/** Compose an isolated worn gear card with only the intended body region.
+ * The caller supplies the detached, already posed rig; no live transforms or
+ * unrelated equipped items are included. Existing extracted meshes keep their
+ * world transforms, while base-body meshes provide silhouette context. */
+export function wardrobeGearMannequin(rig:OperatorRig,slot:LoadoutSlot,gear:THREE.Object3D):THREE.Group|null{
+ const roots:Root[]=[{object:gear}];
+ if(slot==='head'){
+  for(const child of rig.head.children)if(child instanceof THREE.Mesh&&(child.material===rig.faceSkinMaterial||child.material===rig.skinMaterial||child.material===rig.neckSkinMaterial))roots.push({object:child,deep:false});
+ }else if(slot==='armor'||slot==='rig'||slot==='backpack'){
+  roots.push({object:rig.visualKit.baseTorso,deep:false});
+  for(const arm of rig.arms)roots.push({object:arm.upper,deep:false});
+ }else if(slot==='belt'){
+  roots.push({object:rig.visualKit.baseTorso,deep:false});
+  for(const leg of rig.feet)roots.push({object:leg.upper,deep:false});
+ }
+ return assembleVisibleThumbnail(roots);
 }

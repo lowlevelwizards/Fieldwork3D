@@ -391,3 +391,18 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 .fw-studio-color-menu button[aria-pressed=true]{border-color:white}
 
 .fw-studio-detail-index-hint{margin:4px 8px;color:var(--fw-text-muted);font:600 12px var(--fw-font-menu)}
+
+/* ST12–14a: independent class/family browsing, search and favorite preference. */
+.fw-studio-weapon-filters:not([hidden]){display:grid;min-width:0;gap:2px;padding:0 4px}
+.fw-studio-weapon-toolbar,.fw-studio-weapon-search{display:flex;min-width:0;align-items:center;gap:4px}
+.fw-studio-weapon-toolbar .fw-studio-setting-rail{flex:1;min-width:0}
+.fw-studio-weapon-toolbar>button,.fw-studio-weapon-search button,.fw-studio-weapon-favorite{min-height:44px;border:1px solid var(--fw-panel-border);border-radius:4px;background:transparent;color:var(--fw-text-muted);padding:4px 9px;font:700 12px var(--fw-font-menu)}
+.fw-studio-weapon-search input{min-width:0;flex:1;min-height:44px;color:var(--fw-text);background:var(--fw-panel-deep);border:1px solid var(--fw-panel-border);border-radius:4px;padding:5px 8px;font:600 14px var(--fw-font-menu)}
+.fw-studio-weapon-favorite{justify-self:start}.fw-studio-weapon-favorite[aria-pressed=true]{color:var(--fw-text-warm)}
+
+/* ST17a: storage is a capacity overview; quantity editing is a separate task. */
+.fw-studio-carry-heading{display:grid;gap:4px;padding:7px 8px 2px}.fw-studio-carry-heading strong{font:800 17px var(--fw-font-display);color:var(--fw-text-warm)}.fw-studio-carry-heading p,.fw-carry-quantity-hint{margin:0;color:var(--fw-text-muted);font:600 12px var(--fw-font-menu);line-height:1.35}
+.fw-studio-equipment[data-panel-kind=carry] .fw-carry-section-title{color:var(--fw-text-warm);font:700 14px var(--fw-font-menu)}
+.fw-studio-equipment[data-panel-kind=carry] .fw-field-inventory-zones button[aria-pressed=true]{border-color:#fff;background:var(--fw-panel-raised)}
+.fw-studio-equipment[data-panel-kind=carry] .fw-carry-zone-summary{font:500 11px var(--fw-font-menu);color:var(--fw-text-muted);line-height:1.3;overflow-wrap:anywhere}
+.fw-studio-equipment[data-panel-kind=carry] .fw-field-inventory-automatic-row button{min-height:44px}
