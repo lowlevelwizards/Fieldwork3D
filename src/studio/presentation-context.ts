@@ -14,3 +14,12 @@ export function studioEquipEnvelope(elapsed:number){
  const gaze=smooth(t/.22)*(1-smooth((t-.58)/.48));
  return {pop,gaze,done:t>=1.06};
 }
+
+/** One explicit time sample for both readiness and presentation-only hand switching. */
+export function studioPoseProgress(elapsed:number,secondaryChanged:boolean){
+ const duration=secondaryChanged?.68:.36;
+ return Math.max(0,Math.min(1,elapsed/duration));
+}
+export function nextStudioIdlePose(pose:InspectionPoseId):InspectionPoseId{
+ return pose==='low'?'ready':pose==='ready'?'high':'low';
+}

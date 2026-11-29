@@ -187,7 +187,8 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   const clothesActive=()=>!referenceActive&&!comparing&&(clothesOverride??(identityFace||studioClothingCategory(route.category)));
   const contextPose=()=>debugView?inspectionPoseId:studioContextPose(referenceActive||comparing?null:route.category as LoadoutSlot|null);
   const contextSidearm=()=>!referenceActive&&!comparing&&route.category==='primary'&&secondaryOpen;
-  const syncClothes=(apply=true)=>{const enabled=clothesActive();clothesToggle.textContent=enabled?'Show full kit':'Clothes only';clothesToggle.setAttribute('aria-pressed',String(enabled));weaponToggle.disabled=enabled;if(apply)workspace.preview?.setStudioInspectionState(held,enabled,contextPose(),inspectionAnimation,enabled&&identityFace,contextSidearm());};
+  const syncIdleVariation=()=>workspace.preview?.setStudioIdleVariation(!debugView&&!referenceActive&&!comparing&&route.category===null);
+  const syncClothes=(apply=true)=>{const enabled=clothesActive();clothesToggle.textContent=enabled?'Show full kit':'Clothes only';clothesToggle.setAttribute('aria-pressed',String(enabled));weaponToggle.disabled=enabled;if(apply){workspace.preview?.setStudioInspectionState(held,enabled,contextPose(),inspectionAnimation,enabled&&identityFace,contextSidearm());syncIdleVariation();}};
   clothesToggle.addEventListener('click',()=>{if(!disposed&&!referenceActive&&!comparing){clothesOverride=!clothesActive();syncClothes();}});
   if(debugView)viewMenu.append(clothesToggle);else operatorMenu.append(clothesToggle);
   const weaponToggle=doc.createElement('button');weaponToggle.type='button';
@@ -214,7 +215,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   function applyInspection(preview:NonNullable<Workspace['preview']>){
    preview.onWeaponVisibilityChange=value=>{held=value;syncWeapon();};
    syncClothes(false);
-   preview.setStudioInspectionState(held,clothesActive(),contextPose(),inspectionAnimation,clothesActive()&&identityFace,contextSidearm());
+   preview.setStudioInspectionState(held,clothesActive(),contextPose(),inspectionAnimation,clothesActive()&&identityFace,contextSidearm());syncIdleVariation();
   }
   root.append(identity,rail,previewHost,viewControls,drawer,note);host.append(root);
   let route=initial,snapshot:StudioEquipmentSnapshot|null=null,disposed=false;
