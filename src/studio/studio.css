@@ -131,3 +131,18 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 .fw-contextual-studio-overlay{position:fixed;inset:0;z-index:10000;background:var(--fw-bg);overflow:hidden}
 
 .fw-studio-equipped-edit{display:block;width:100%;min-height:44px;margin-bottom:6px;padding:6px 12px;background:var(--fw-panel);color:var(--fw-text);border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm);font:700 12px var(--fw-font-action)}
+
+/* SR3: a single header, not two stacked full-width toolbars. */
+.fw-contextual-studio{padding-top:env(safe-area-inset-top,0px)}
+.fw-studio-shell{padding:0 max(8px,env(safe-area-inset-right,0px)) max(6px,env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));gap:4px}
+.fw-studio-header{position:relative;min-height:48px;gap:6px;padding:2px 0;border-bottom:1px solid #61796c66}
+.fw-studio-header h1{font-size:20px;flex:1}
+.fw-studio-header button{background:transparent;border:0;border-radius:5px;font:700 13px var(--fw-font-menu);padding:4px 8px;white-space:nowrap}
+.fw-studio-header nav{gap:0;flex:0 0 auto}
+.fw-studio-header nav button[aria-pressed=true]{background:transparent;color:var(--fw-text-warm);box-shadow:inset 0 -2px var(--fw-brass)}
+.fw-contextual-studio-actions{position:static;flex:0 0 auto;padding:0;min-height:44px;gap:6px}
+.fw-contextual-studio-actions button{background:var(--fw-brass);color:#192b24;border:0;font:800 13px var(--fw-font-menu);min-height:44px;padding:0 12px}
+.fw-contextual-studio-actions button:disabled{opacity:.45}
+.fw-contextual-studio-actions [role=status]{font:600 11px var(--fw-font-menu);color:var(--fw-text-muted);white-space:nowrap}
+.fw-contextual-studio-actions[data-message=true] [role=status]{position:absolute;z-index:9;top:100%;right:0;max-width:min(100%,320px);white-space:normal;padding:8px 12px;background:var(--fw-panel-deep);color:var(--fw-text-warm);border:1px solid var(--fw-panel-border)}
+@media(max-width:600px){.fw-studio-header h1{display:none}.fw-studio-header nav{flex:1;justify-content:center}.fw-contextual-studio-actions button{padding:0 8px}.fw-studio-header button{font-size:12px;padding:4px 6px}}

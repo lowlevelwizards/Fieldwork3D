@@ -18,6 +18,7 @@ export type StudioShellOptions=Readonly<{
  canLeave:(from:StudioRoute,to:StudioRoute|null)=>boolean;
  onClose:(context:StudioContext)=>void;
  onError?:(error:unknown)=>void;
+ headerActions?:HTMLElement;
 }>;
 const occupiedHosts=new WeakSet<HTMLElement>();
 
@@ -34,7 +35,7 @@ export function mountStudioShell(host:HTMLElement,options:StudioShellOptions){
  const body=doc.createElement('div');body.className='fw-studio-workspace';
  const status=doc.createElement('p');status.setAttribute('role','status');status.hidden=true;
  const retry=button('Retry');retry.hidden=true;
- tabs.append(operators,arsenal);header.append(back,title,tabs);root.append(header,status,retry,body);
+ tabs.append(operators,arsenal);header.append(back,title,tabs);if(options.headerActions)header.append(options.headerActions);root.append(header,status,retry,body);
  let active:StudioWorkspaceView|null=null,kind:StudioWorkspace|null=null,generation=0,disposed=false;
  const report=(error:unknown)=>{try{options.onError?.(error);}catch{/* reporting must not break teardown */}};
  function retire(){
