@@ -122,7 +122,7 @@ try{
    await overlay.locator('canvas').first().waitFor({state:'visible',timeout:45000});
   };
   try{
-   await page.goto(origin+'/index.html?unifiedStudio=1'+(mode==='quick'?'&fixedSite=1':''),{waitUntil:'domcontentloaded'});
+   await page.goto(origin+'/index.html'+(mode==='quick'?'?fixedSite=1':''),{waitUntil:'domcontentloaded'});
    if(mode==='quick')await page.locator('#operationsBoardToggle:visible').waitFor({timeout:45000});
    else{
     await page.locator('.campaign-landing-primary').click({timeout:45000});

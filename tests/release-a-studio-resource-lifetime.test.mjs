@@ -10,7 +10,7 @@ test('Release A5: menu keeps a warm draft, tactical/replay releases GPU context'
  assert.equal(studioHiddenRetainMs('mission'),0);
 });
 
-test('Release A5: closing a tactical Studio releases the hidden iframe',async()=>{
+test('Release A5: closing the legacy tactical Studio releases the hidden iframe',async()=>{
  const previous={document:globalThis.document,
   window:globalThis.window,location:globalThis.location};
  const nodes=[];
@@ -21,7 +21,8 @@ test('Release A5: closing a tactical Studio releases the hidden iframe',async()=
   globalThis.document={createElement(tag){return tag==='iframe'?frame:overlay;},
    getElementById(){return null;},body:{append(node){nodes.push(node);}}};
   globalThis.window={addEventListener(){}};
-  globalThis.location={href:'https://example.test/Fieldwork3D/breach.html',
+  globalThis.location={href:'https://example.test/Fieldwork3D/breach.html?unifiedStudio=0',
+   search:'?unifiedStudio=0',
    origin:'https://example.test'};
   const bridge=createOperatorStudioBridge({
    getCampaign:()=>null,setCampaign(){},
