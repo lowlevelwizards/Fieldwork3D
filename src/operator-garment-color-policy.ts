@@ -66,11 +66,21 @@ export const CASUAL_SHIRT_SOLIDS:Readonly<Record<string,readonly GarmentSolidId[
  'tank-top':['off-white','black','charcoal','slate','olive-drab',
   'ranger-green','tan','coyote','navy']
 };
+/** Cut-specific solid choices keep civil denim and field textiles distinct. */
+export const FIELD_GARMENT_SOLIDS=['olive-drab','ranger-green','forest-green','field-green','sage','foliage','khaki','sand','tan','coyote','brown','nutria-brown','slate','charcoal','black','off-white'] as const satisfies readonly GarmentSolidId[];
+export const TROUSER_SOLIDS:Readonly<Record<string,readonly GarmentSolidId[]>>={
+ 'bdu-trousers':FIELD_GARMENT_SOLIDS,'acu-trousers':FIELD_GARMENT_SOLIDS,'gorka-trousers':['olive-drab','khaki','sand','nutria-brown','brown','field-green','forest-green','charcoal'],
+ jeans:['navy','muted-blue','charcoal','black','slate','off-white'],
+ 'civilian-cargo':['khaki','sand','tan','olive-drab','ranger-green','brown','slate','charcoal','black','navy'],
+ 'cargo-shorts':['khaki','sand','tan','olive-drab','ranger-green','brown','slate','charcoal','black','navy'],
+ 'track-pants':['black','charcoal','slate','navy','muted-blue','forest-green','rust']
+};
 export function solidChoicesFor(channel:FabricCamoChannel,
- outfit?:{top:string;packStyle?:string}):readonly GarmentSolidId[]{
+ outfit?:{top:string;trousers?:string;packStyle?:string}):readonly GarmentSolidId[]{
  if(channel==='pack'&&outfit?.packStyle)return packTextile(outfit.packStyle).solids;
- return channel==='top'&&outfit&&CASUAL_SHIRT_SOLIDS[outfit.top]?
-  CASUAL_SHIRT_SOLIDS[outfit.top]:FABRIC_SOLID_CHOICES[channel];
+ if(channel==='trousers'&&outfit?.trousers&&TROUSER_SOLIDS[outfit.trousers])return TROUSER_SOLIDS[outfit.trousers];
+ if(channel==='top'&&outfit){if(CASUAL_SHIRT_SOLIDS[outfit.top])return CASUAL_SHIRT_SOLIDS[outfit.top];if(['bdu-shirt','acu-shirt','combat-shirt','smock-jacket','gorka-jacket'].includes(outfit.top))return FIELD_GARMENT_SOLIDS;}
+ return FABRIC_SOLID_CHOICES[channel];
 }
 /** Artist-selected functional trim tones, not the average sampled map RGB.
  * Special cases can depart from terrain grouping where real fabric does. */

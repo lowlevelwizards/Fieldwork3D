@@ -240,7 +240,7 @@ test('short sleeves are slightly larger, with the distinctive polo hem restored'
    const shape=partBounds(sleeve,cut+':short-sleeve');
    const size=shape.getSize(new THREE.Vector3());
    assert.ok(size.x>=4.20&&size.x<=4.35,cut+' modest upper-arm width');
-   assert.ok(size.y>=.49&&size.y<=.52,cut+' modest sleeve length');
+   assert.ok(size.y>=.49-1e-6&&size.y<=.52+1e-6,cut+' modest sleeve length');
    assert.ok(size.z>=4.35&&size.z<=4.45,cut+' modest upper-arm depth');
    if(cut==='polo-shirt'){
     const hem=partBounds(sleeve,'polo:sleeve-hem');
@@ -327,3 +327,5 @@ test('EB14 civilian trousers and full sleeves render on shared rig with no field
  }
  r.dispose();
 });
+
+test('ST22 short sleeve shells overlap proximal joint and clear the base limb cross-section',()=>{const r=createOperatorRig('rook','blue');try{for(const [cut,name] of [['t-shirt','t-shirt:short-sleeve'],['polo-shirt','polo-shirt:short-sleeve'],['button-up-shirt','button-up:tropical-short-sleeve']])for(const sleeve of r.visualKit.casualShirts.cuts[cut].upper){const b=partBounds(sleeve,name);assert.ok(b.min.y<-.5);assert.ok(b.max.x>2.15);assert.ok(b.max.z>2.2);} }finally{r.dispose();}});

@@ -372,8 +372,9 @@ export function updateOperatorAppearance(r:OperatorRig,p:OperatorAppearanceInput
   }
   for(const leg of r.feet){
    const hem=resolveFootwearHem(clothing.trousers,clothing.footwear,p.wardrobe?.trouserHem);
-   setSegmentCut(leg.lower,clothing.trousers==='base-shorts'||hem==='unbloused'?'full':hem);
-   leg.lower.material=clothing.trousers==='base-shorts'?r.skinMaterial:r.trouserMaterial;
+   const shorts=clothing.trousers==='base-shorts'||clothing.trousers==='cargo-shorts';
+   setSegmentCut(leg.lower,shorts||hem==='unbloused'?'full':hem);
+   leg.lower.material=shorts?r.skinMaterial:r.trouserMaterial;
   }
   // Independent fabric channels keep the upper garment, trousers, armor and
   // pack textures separate while retaining the original authored pixel UVs.
@@ -424,6 +425,7 @@ export function updateOperatorAppearance(r:OperatorRig,p:OperatorAppearanceInput
      validRigSolid(clothing.rigStyle,storedSolid)):
     channel==='armor'?validArmorSolid(clothing.armorStyle,storedSolid):
     channel==='top'?solidChoicesFor('top',clothing).includes(storedSolid):
+    channel==='trousers'?solidChoicesFor('trousers',clothing).includes(storedSolid):
     channel==='pack'?solidChoicesFor('pack',clothing).includes(storedSolid):true
    )?storedSolid:null;
    // A model's iconic textile applies only while the specific channel

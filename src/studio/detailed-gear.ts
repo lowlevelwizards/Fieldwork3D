@@ -64,7 +64,7 @@ export function studioDetailedSources(roster:RosterState,member:Member,available
   }
   // Preserve physical choices with no approved wardrobe counterpart.
   for(const item of existing)if(!represented.has(item.value)||item.value===current)cards.push({option:item,selected:item.value===current});
-  const ordered=slot==='backpack'?orderStudioBackpacks(cards,current):cards;
+  const ordered=slot==='backpack'?orderStudioBackpacks(cards,current):slot==='feet'?cards.filter(c=>c.selected||!['feet-none','look:bare-feet'].includes(c.option.value)):slot==='legs'?cards.filter(c=>c.selected||c.option.value!=='legs-none'):cards;
   sources.set(slot,{value:current,options:lazyStudioChoices(()=>ordered.map(({option,selected})=>({...option,disabled:!selected&&(available?!available(slot,option.value):option.disabled||(option.value.startsWith('look:')&&equipStudioDetailedGear(roster,member.id,slot,option.value)===roster))})))});
  }
  if(available)for(const [slot,source] of sources)if(!wardrobeSlot(slot))sources.set(slot,{value:source.value,options:lazyStudioChoices(()=>Array.from(source.options,o=>({...o,disabled:o.value!==source.value&&!available(slot,o.value)})))});

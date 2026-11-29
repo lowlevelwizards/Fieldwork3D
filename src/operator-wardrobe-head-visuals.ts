@@ -76,7 +76,7 @@ const cube=(g:THREE.Group,m:THREE.Material,
 };
 const group=(parent:THREE.Group)=>{const g=new THREE.Group();parent.add(g);return g;};
 export function createWardrobeHeadLayers(head:THREE.Group,
- canonicalHead:THREE.Group,cloth:THREE.Material,
+ canonicalHead:THREE.Group,_cloth:THREE.Material,
  vest:THREE.Material,dark:THREE.Material,_skin:THREE.Material,
  lazyAccessories=false):WardrobeHeadLayers{
  const headwear:Model={},facewear:Model={},eyewear:Model={},headset:Model={};
@@ -97,8 +97,10 @@ export function createWardrobeHeadLayers(head:THREE.Group,
  };
  // A dedicated face textile material ensures color edits never recolor helmets,
  // uniform sleeves, straps or unrelated body pieces.
- const faceFabric=cloth instanceof THREE.MeshStandardMaterial?
-  cloth.clone():new THREE.MeshStandardMaterial({color:0x515b50,roughness:1});
+ // The connected D2 shells do not carry garment atlas UVs or baked
+ // garment vertex colors. Inheriting the torso's textured/AO shader
+ // multiplies the independently chosen face dye by unrelated fabric data.
+ const faceFabric=new THREE.MeshStandardMaterial({color:0x515b50,roughness:1,flatShading:true,vertexColors:false});
  // Masks/wraps, scarf folds and goggle webbing receive the soft edge;
  // lenses, rubber, metal shell hardware and translucent faces do not.
  faceFabric.userData.fieldworkStudioSoftGear=true;

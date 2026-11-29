@@ -60,8 +60,14 @@ export function createIdentityVisuals(chest:THREE.Group,
  }
  return {meshes,materials,selected};
 }
+/** The authored upper-arm segment runs from shoulder (-.5) to elbow (+.5). */
+export function sleeveMarkingMount(top:string,sleeve:string,band:boolean){
+ const bare=top==='tank-top'||top==='base-layer';
+ const short=top==='t-shirt'||top==='polo-shirt'||top==='button-up-shirt'&&sleeve==='short';
+ return {allowed:!bare||band,y:band?(short?-.11:-.08):-.32,x:short?2.30:bare?2.16:2.31};
+}
 export function updateIdentityVisuals(v:IdentityVisuals,raw:IdentityMarkings|undefined,
- armorStyle:string,top:string,rigStyle:string){
+ armorStyle:string,top:string,rigStyle:string,sleeve='unrolled'){
  const front=armorAttachmentFrame(armorStyle,top).front.x;
  // A chest label is a high-mounted identifier, not a label through magazines.
  v.meshes.chest.position.x=Math.max(7.3,front+1.05);
@@ -70,7 +76,9 @@ export function updateIdentityVisuals(v:IdentityVisuals,raw:IdentityMarkings|und
   const id=raw?.[slot]??'';
   const mesh=v.meshes[slot];
   // The independent chest panel is only appropriate on visible tactical vests.
-  const allowed=slot!=='chest'||!['armor-bare','soft-slick'].includes(armorStyle);
+  const mount=slot==='chest'?null:sleeveMarkingMount(top,sleeve,slot==='armband');
+  if(mount){mesh.position.x=mount.x;mesh.position.y=mount.y;}
+  const allowed=slot==='chest'?!['armor-bare','soft-slick'].includes(armorStyle):!!mount?.allowed;
   const valid=identityMarking(id);
   const visible=!!valid&&valid.slots.includes(slot)&&allowed;
   mesh.visible=visible;
