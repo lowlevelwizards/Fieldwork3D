@@ -1,8 +1,12 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
 const src=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
-test('live Studio remains opt-in and checks current mode, slot and epoch',()=>{
+test('live Studio defaults on with explicit opt-out and checks current mode, slot and epoch',()=>{
  const bridge=src('src/operator-studio-bridge.ts'),main=src('src/breach-main.ts');
- assert.match(bridge,/get\('unifiedStudio'\)==='1'/);
+ assert.match(bridge,/get\('unifiedStudio'\)!=='0'/);
+ const gate=search=>new URLSearchParams(search).get('unifiedStudio')!=='0';
+ assert.equal(gate(''),true);
+ assert.equal(gate('?unifiedStudio=1'),true);
+ assert.equal(gate('?unifiedStudio=0'),false);
  assert.match(bridge,/if\(!unifiedEnabled\(\)\)return false/);
  assert.match(bridge,/if\(epoch!==unifiedEpoch\)return/);
  assert.match(bridge,/config\.getCampaignSlot\?\.\(\)===openingSlot/);

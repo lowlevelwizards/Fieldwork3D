@@ -49,7 +49,7 @@ const canEditQuickAppearance=()=>!config.isReplaying()&&(
 let studioReleaseTimer:ReturnType<typeof setTimeout>|null=null;
 let unified:ReturnType<typeof import('./studio/contextual-host.ts').mountContextualStudio>|null=null;
 let unifiedHost:HTMLDivElement|null=null,unifiedOpening=false,unifiedEpoch=0;
-const unifiedEnabled=()=>new URLSearchParams(location.search).get('unifiedStudio')==='1';
+const unifiedEnabled=()=>new URLSearchParams(location.search).get('unifiedStudio')!=='0';
 function sendStudioInit(force=false){
  if(!studioOverlay||studioOverlay.hidden||
     (!force&&studioInitSentEpoch===studioOpenEpoch))return;
