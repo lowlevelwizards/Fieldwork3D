@@ -25,6 +25,7 @@ import {wardrobeGarmentThumbnail,wardrobeAccessoryThumbnail,isCosmeticThumbnailS
 import {inspectionPose,inspectionPoseFrame,type InspectionPoseId} from './operator-inspection-poses.ts';
 import {equipmentPreviewVisualKey} from './equipment-preview-visual-key.ts';
 import {clothesInspection} from './studio/clothes-inspection.ts';
+import {studioThumbnailKey,readStudioThumbnail,rememberStudioThumbnail} from './studio/thumbnail-cache.ts';
 
 /** Optional explicit authored configuration is for isolated thumbnail capture only. */
 export type EquipmentThumbnailTarget=EquipmentInspectionTarget|
@@ -179,7 +180,7 @@ export class CampaignKitPreview{
  setOperatorId(id:string):void{
   if(this.operatorId===id)return;
   this.operatorId=id;
-  this.visualKey=null;this.thumbnailRevision++;this.modelThumbCache.clear();
+  this.visualKey=null;this.thumbnailRevision++;if(this.chromeOwner!=='studio')this.modelThumbCache.clear();
   // Retire prior person's inspection without painting a stale, detached host.
   // The caller attaches the new host and draws the new pose immediately.
   this.dotTarget=null;this.dotMesh=null;
@@ -207,7 +208,7 @@ export class CampaignKitPreview{
   this.visualKey=key;
   // A genuinely changed outfit invalidates pending asynchronous readbacks.
   this.thumbnailRevision++;
-  this.modelThumbCache.clear();
+  if(this.chromeOwner!=='studio')this.modelThumbCache.clear();
   this.poseForThumb(weapon,appearanceSeed,equipment,weaponConfiguration,magazines,wardrobe);
   this.fitFullOperator();
   this.refreshInspection();
@@ -216,6 +217,7 @@ export class CampaignKitPreview{
  }
  /** Bound encoded PNGs without interrupting pending GPU readbacks. */
  private rememberThumbnail(key:string,data:string):void{
+  if(this.chromeOwner==='studio'){rememberStudioThumbnail(this.modelThumbCache,key,data,CampaignKitPreview.MAX_THUMB_CACHE);return;}
   if(!this.modelThumbCache.has(key)&&
    this.modelThumbCache.size>=CampaignKitPreview.MAX_THUMB_CACHE){
    const oldest=this.modelThumbCache.keys().next().value;
@@ -308,8 +310,8 @@ export class CampaignKitPreview{
  private captureModelThumbnail(target:EquipmentThumbnailTarget,
   asynchronous:boolean):string|null|Promise<string|null>{
   if(!this.renderer||!this.rig||!this.visualSnapshot)return null;
-  const key=JSON.stringify(target);
-  const previous=this.modelThumbCache.get(key);
+  const key=this.chromeOwner==='studio'?studioThumbnailKey(this.visualKey,target):JSON.stringify(target);
+  const previous=this.chromeOwner==='studio'?readStudioThumbnail(this.modelThumbCache,key):this.modelThumbCache.get(key);
   if(previous)return previous;
   const original=this.visualSnapshot;
   try{
