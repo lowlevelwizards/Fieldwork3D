@@ -59,3 +59,11 @@ test('Arsenal return restores per-operator orbit and gallery memory; missing sna
  s.shell.back();assert.equal(s.shell.route.category,'primary');assert.equal(s.views.at(-1).azimuth,1.4);assert.equal(s.galleries.at(-1).options.scrollPositions.get('primary'),42);
  s.missing(true);s.shell.selectOperator('moss','belt');assert.equal(s.workspace.preview,null);assert.equal(s.counts.releases,2);s.shell.dispose();
 });
+
+test('ordinary equipment edits preserve category control identity and operator switches retire it',()=>{
+ const s=setup();s.shell.selectCategory('head');const button=s.group('head');
+ s.galleries.at(-1).options.onEquip('head','ach');
+ assert.equal(s.group('head'),button,'same operator retains its navigation nodes');
+ s.shell.selectOperator('moss','head');assert.notEqual(s.group('head'),button);
+ button.click();assert.equal(s.shell.route.category,'head');s.shell.dispose();
+});
