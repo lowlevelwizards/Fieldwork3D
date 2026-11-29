@@ -21,20 +21,28 @@ export function createAutomaticCarryEditor(source:UnifiedPreparationSource,optio
  const labels:Record<string,string>={};
  const medical=itemDefinition(source.loadout.slots.medical),utility=itemDefinition(source.loadout.slots.utility);
  if(medical)labels['kit:medical']=medical.name;if(utility)labels['kit:utility']=utility.name;
- root.append(el('strong','','FIELD EQUIPMENT'));
- if(options.presentation!=='studio')root.append(el('p','','Storage is fitted automatically.'));
+ const studio=options.presentation==='studio';
+ const contentsByCarrier=carryContentSummary(input,manifest,labels);
+ root.append(el('strong','fw-carry-section-title',studio?'Storage capacity':'FIELD EQUIPMENT'));
+ if(!studio)root.append(el('p','','Storage is fitted automatically.'));
  const status=el('p','fw-carry-change-preview-status',manifest.valid?'All equipment fits':'Cannot fit: '+[...new Set(manifest.unplaced.map(x=>carryItemLabel(x.id,input,labels)))].join(', '));
  status.setAttribute('role','status');root.append(status);
  const slots=el('div','fw-field-inventory-zones');
  for(const s of unifiedPreparationSummary(input,manifest)){
   if(!s.total&&!s.items)continue;
   const b=document.createElement('button');b.type='button';b.textContent=CARRIER_LABELS[s.carrier]+' · '+s.used+'/'+s.total;
-  if(options.presentation==='studio'&&s.total>0){const meter=document.createElement('progress');meter.max=s.total;meter.value=Math.min(s.used,s.total);meter.setAttribute('aria-label',CARRIER_LABELS[s.carrier]+' occupied positions');b.append(meter);}
+  b.dataset.carrier=s.carrier;
+  if(studio){
+   if(s.total>0){const meter=document.createElement('progress');meter.max=s.total;meter.value=Math.min(s.used,s.total);meter.setAttribute('aria-label',CARRIER_LABELS[s.carrier]+' occupied positions');b.append(meter);}
+   const items=contentsByCarrier.find(g=>g.carrier===s.carrier)?.items??[];
+   const preview=el('small','fw-carry-zone-summary',items.length?items.map(x=>x.quantity+'× '+x.name).join(' · '):'Empty');b.append(preview);
+  }
   b.setAttribute('aria-label','Inspect '+s.carrier+' storage');
-  b.addEventListener('click',()=>options.onInspectLocation?.(s.carrier==='armor'?'rig':s.carrier));
+  b.addEventListener('click',()=>{if(studio){for(const button of slots.querySelectorAll('button'))button.setAttribute('aria-pressed',String(button===b));}options.onInspectLocation?.(s.carrier==='armor'?'rig':s.carrier);});
   slots.append(b);
  }
  root.append(slots);
+ if(studio){root.append(el('strong','fw-carry-section-title','Field equipment quantities'));root.append(el('p','fw-carry-quantity-hint','Use + and − to change quantities. Placement is automatic; occupied positions are not item counts.'));}
  const rows=el('div','fw-field-inventory-automatic-rows');
  const change=(id:FieldItemId,quantity:number)=>{
   const next=replaceFieldQuantity(inventory,id,quantity);
@@ -60,8 +68,8 @@ export function createAutomaticCarryEditor(source:UnifiedPreparationSource,optio
  }
  root.append(rows);
  const contents=el('details','fw-field-inventory-automatic-details');
- const summary=el('summary','','VIEW FITTED EQUIPMENT');contents.append(summary);
- for(const group of carryContentSummary(input,manifest,labels)){
+ const summary=el('summary','',studio?'View complete fitted inventory':'VIEW FITTED EQUIPMENT');contents.append(summary);
+ for(const group of contentsByCarrier){
   const section=el('section','fw-field-inventory-carrier-contents');section.append(el('strong','',CARRIER_LABELS[group.carrier]));
   for(const item of group.items)section.append(el('p','',item.quantity+' × '+item.name));
   contents.append(section);

@@ -1,0 +1,34 @@
+import {familyPreset,type WeaponFamily} from '../equipment-weapon-families.ts';
+import type {WeaponId} from '../breach-combat.ts';
+import type {OutfitterChoiceOption} from '../ui/outfitter-choice-sources.ts';
+/** Presentation labels for canonical catalog families, never inferred from display names. */
+export const STUDIO_WEAPON_FAMILIES:Readonly<Record<WeaponFamily,string>>={ar:'AR-15',ak:'AK',hk:'HK roller-delayed',fal:'FAL',fnc:'FNC',g36:'G36',r870:'Remington 870'};
+export type StudioWeaponBrowse={mode:'class'|'family'|'favorites';classId:WeaponId|'all';familyId:WeaponFamily|'other'|'all';query:string;sort:'catalog'|'az'};
+export const defaultStudioWeaponBrowse=():StudioWeaponBrowse=>({mode:'class',classId:'all',familyId:'all',query:'',sort:'catalog'});
+type Equipped={id:string;weapon:WeaponId;family?:WeaponFamily};
+export function studioWeaponMetadata(option:OutfitterChoiceOption,current:Equipped){
+ const preset=familyPreset(option.value),equipped=option.value===current.id;
+ const family=preset?.family??(equipped?current.family:undefined);
+ const weapon=preset?.weapon??(equipped?current.weapon:undefined);
+ return {family:family??'other',weapon,name:option.dataset?.catalogName??preset?.name??option.value,familyLabel:family?STUDIO_WEAPON_FAMILIES[family]:'Other'};
+}
+export function studioWeaponOptions(options:readonly OutfitterChoiceOption[],current:Equipped,state:StudioWeaponBrowse,favorites:ReadonlySet<string>):OutfitterChoiceOption[]{
+ const query=state.query.trim().toLowerCase();
+ const visible=options.filter(o=>{
+  if(o.value===current.id)return true;
+  const m=studioWeaponMetadata(o,current);
+  if(state.mode==='class'&&state.classId!=='all'&&m.weapon!==state.classId)return false;
+  if(state.mode==='family'&&state.familyId!=='all'&&m.family!==state.familyId)return false;
+  if(state.mode==='favorites'&&!favorites.has(o.value))return false;
+  return !query||[m.name,m.familyLabel,m.weapon??'',o.value].some(s=>s.toLowerCase().includes(query));
+ });
+ if(state.sort==='az')visible.sort((a,b)=>studioWeaponMetadata(a,current).name.localeCompare(studioWeaponMetadata(b,current).name,'en',{numeric:true,sensitivity:'base'})||a.value.localeCompare(b.value));
+ return visible;
+}
+const FAVORITES_KEY='fieldwork3d.studio-weapon-favorites.v1';
+export function readStudioWeaponFavorites(storage:Pick<Storage,'getItem'>|undefined):Set<string>{
+ try{const raw=JSON.parse(storage?.getItem(FAVORITES_KEY)??'[]');return new Set(Array.isArray(raw)?raw.filter((id):id is string=>typeof id==='string'&&!!familyPreset(id)):[]);}catch{return new Set();}
+}
+export function writeStudioWeaponFavorites(storage:Pick<Storage,'setItem'>|undefined,ids:ReadonlySet<string>):void{
+ try{storage?.setItem(FAVORITES_KEY,JSON.stringify([...ids].filter(id=>!!familyPreset(id))));}catch{/* optional preference, never blocks equipment */}
+}

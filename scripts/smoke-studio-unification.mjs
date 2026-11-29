@@ -124,8 +124,10 @@ try{
     await page.screenshot({path:output+'/desktop-references.png'});
     await page.getByRole('button',{name:'BACK TO CUSTOMIZE',exact:true}).click();
     await page.getByRole('button',{name:'Operator actions',exact:true}).click();
-    await page.getByRole('button',{name:'CARRY',exact:true}).click();
+    await page.getByRole('button',{name:'Carried Equipment',exact:true}).click();
     await page.locator('.fw-field-inventory[data-carry-mode="unified"]').waitFor({state:'visible'});
+    assert.equal(await page.locator('.fw-studio-carry-heading strong').textContent(),'Carried Equipment');
+    assert.ok(await page.locator('.fw-carry-zone-summary').count()>0,'missing storage contents summary');
     await page.screenshot({path:output+'/desktop-carry.png'});
     await page.getByRole('button',{name:'BACK TO ITEMS',exact:true}).click();
     await page.getByRole('button',{name:'Operator actions',exact:true}).click();
@@ -215,6 +217,13 @@ try{
        assert.ok(await cards.count()>1&&await cards.count()<allCount,'weapon class filter did not narrow catalog');
        assert.equal(await gallery.locator('[data-item-id][data-equipped="true"]').count(),1,'filter hid equipped weapon');
        await page.locator('[data-weapon-class="all"]').click();assert.equal(await cards.count(),allCount);
+       await page.locator('[data-weapon-browse="family"]').click();
+       await page.locator('[data-weapon-family="hk"]').click();
+       assert.ok(await cards.count()<allCount&&await cards.count()>1,'family filter failed');
+       assert.equal(await cards.filter({hasText:'G3A3'}).count(),1);
+       assert.equal(await cards.filter({hasText:'MP5A3'}).count(),1);
+       await page.locator('[data-weapon-browse="class"]').click();
+       assert.equal(await cards.count(),allCount);
       }
       for(let i=0;i<await cards.count();i++){
        const card=cards.nth(i);await card.scrollIntoViewIfNeeded();

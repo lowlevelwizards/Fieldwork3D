@@ -7,14 +7,14 @@ import type {LoadoutSlot} from '../equipment-loadouts.ts';
 import {studioClothingCategory,studioIdentityGroup} from './clothes-inspection.ts';
 import {recordCamoRecent} from '../operator-material-browser.ts';
 import {initialWardrobe} from '../operator-wardrobe-data.ts';
-import {familyPreset} from '../equipment-weapon-families.ts';
+import {familyPreset,type WeaponFamily} from '../equipment-weapon-families.ts';
+import {defaultStudioWeaponBrowse,studioWeaponMetadata,studioWeaponOptions,STUDIO_WEAPON_FAMILIES,readStudioWeaponFavorites,writeStudioWeaponFavorites,type StudioWeaponBrowse} from './weapon-browser.ts';
 import {GLOCK_APPEARANCE_REFERENCES} from '../weapons/geometry/glock-family-silhouettes.ts';
 import {factoryGlockRecipe,type GlockRecipe} from '../arsenal/glock-saved-builds.ts';
 import {captureStudioSecondary} from './secondary-draft.ts';
 import {studioContextPose} from './presentation-context.ts';
 import {studioComponentFrame} from './component-camera.ts';
 import {SQUAD_IDENTIFICATION_COLORS,defaultSquadColor,readSquadColor} from '../operator-squad-color.ts';
-import type {WeaponId} from '../breach-combat.ts';
 import {renderStudioAppearance,clearStudioAppearance} from './appearance-panel.ts';
 import type {AppearanceGroup,AppearanceTab} from './appearance-model.ts';
 import {studioComponentGroups,studioComponentTabs} from './appearance-component.ts';
@@ -49,7 +49,7 @@ export type StudioEquipmentPorts=Readonly<{
  listOperators?:()=>readonly {id:string;callsign:string;squadColor?:string}[];
  onAutoPack?:(id:string)=>boolean;
  references?:PanelMount;carry?:PanelMount;presets?:PanelMount;
- secondary?:Readonly<{quote:(id:string,recipe:GlockRecipe|null)=>{ok:boolean;reason?:string};choose:(id:string,recipe:GlockRecipe|null)=>boolean}>;
+ secondary?:Readonly<{quote:(id:string,recipe:GlockRecipe|null)=>{ok:boolean;reason?:string;autoBelt?:'belt-standard'};choose:(id:string,recipe:GlockRecipe|null)=>boolean}>;
  appearance?:Readonly<{groups:(member:Member,slot:LoadoutSlot)=>readonly AppearanceGroup[];choose:(id:string,slot:LoadoutSlot,group:string,choice:string)=>boolean}>;
  history?:Readonly<{read:()=>{undoOperator:string|null;redoOperator:string|null;dirty:boolean};undo:()=>boolean;redo:()=>boolean;reset:()=>boolean}>;
 }>;
@@ -63,7 +63,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
  const zooms=new Map<string,number>();
  const appearanceMemory=new Map<string,{groupId?:string;scroll:Map<string,number>;expanded?:Set<string>;detailIndexOnly?:boolean}>();
  const itemGroupMemory=new Map<string,string>();
- const weaponClassMemory=new Map<string,WeaponId|'all'>();
+ const weaponBrowseMemory=new Map<string,StudioWeaponBrowse>();
  const secondaryScroll=new Map<string,number>();
  let secondaryOpen=false;
  let secondaryTab:'models'|'finish'|'optic'|'light'='models';
@@ -103,7 +103,9 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   const itemPicker=ports.appearance?doc.createElement('nav'):null;
   if(itemPicker){itemPicker.className='fw-studio-appearance-picker';itemPicker.setAttribute('aria-label','Item category');itemPicker.hidden=true;}
   const itemHost=doc.createElement('div');itemHost.className='fw-studio-item-host';
-  const weaponFilters=doc.createElement('nav');weaponFilters.className='fw-studio-setting-rail fw-studio-weapon-filters';weaponFilters.setAttribute('aria-label','Weapon class');weaponFilters.hidden=true;
+  const weaponFilters=doc.createElement('nav');weaponFilters.className='fw-studio-weapon-filters';weaponFilters.setAttribute('aria-label','Browse weapons');weaponFilters.hidden=true;
+  let storage:Storage|undefined;try{storage=doc.defaultView?.localStorage;}catch{/* private browser */}
+  const weaponFavorites=readStudioWeaponFavorites(storage);
   const appearanceHost=tabs?doc.createElement('div'):null;
   if(tabs&&appearanceHost){tabs.className='fw-studio-drawer-tabs';tabs.setAttribute('aria-label','Customization options');
    itemHost.className='fw-studio-item-host';appearanceHost.className='fw-studio-appearance-host';drawer.append(tabs,weaponFilters,itemHost,appearanceHost);if(itemPicker)tabs.before(itemPicker);}
@@ -170,7 +172,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   const libraryButton=ports.references||ports.presets?doc.createElement('button'):null;
   if(libraryButton){libraryButton.type='button';libraryButton.textContent='LIBRARY';operatorMenu.append(libraryButton);libraryButton.addEventListener('click',()=>{if(!referenceActive)openReference(libraryChoice);});}
   const carryButton=ports.carry?doc.createElement('button'):null;
-  if(carryButton){carryButton.type='button';carryButton.textContent='CARRY';operatorMenu.append(carryButton);carryButton.addEventListener('click',()=>{if(!referenceActive)openReference('carry');});}
+  if(carryButton){carryButton.type='button';carryButton.textContent='Carried Equipment';operatorMenu.append(carryButton);carryButton.addEventListener('click',()=>{if(!referenceActive)openReference('carry');});}
   function updateHistory(){
    if(!history||!undo||!redo||!reset)return;
    const state=history.read();
@@ -372,10 +374,10 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
     viewport.addEventListener('scroll',()=>{if(panel.isConnected)secondaryScroll.set(scrollKey,viewport.scrollLeft);},{passive:true});
     const variants=secondaryTab==='finish'?[['factory','Factory'],['black','Black'],['coyote','Coyote']] as const:secondaryTab==='optic'?[['none','Iron sights'],['micro','Micro red dot']] as const:[['none','No light'],['compact','Compact light']] as const;
     const entries=secondaryTab==='models'||!equipped?models:variants.map(([id,name])=>({id,name,recipe:{...equipped,customization:{...equipped.customization,[secondaryTab]:id}}}));
-    const chooseRecipe=(recipe:GlockRecipe|null)=>{if(disposed||token!==panelGeneration||current.locked)return;const ok=ports.secondary?.choose(id,recipe);refresh();if(!ok)setNote('Secondary change unavailable.');else {workspace.preview?.playStudioEquipFeedback('primary',false);pulseEquippedCard(itemHost,'[data-secondary-gallery] [data-equipped="true"]');}};
+    const chooseRecipe=(recipe:GlockRecipe|null)=>{if(disposed||token!==panelGeneration||current.locked)return;const quote=ports.secondary?.quote(id,recipe);if(!quote?.ok){setNote(quote?.reason??'Secondary change unavailable.');return;}if(quote.autoBelt&&!doc.defaultView?.confirm('Equip a Duty Belt with this sidearm? Existing carried equipment will be retained if it fits.'))return;const ok=ports.secondary?.choose(id,recipe);refresh();if(!ok)setNote('Secondary change unavailable.');else {if(quote.autoBelt)setNote('Duty Belt and holster fitted automatically.');workspace.preview?.playStudioEquipFeedback('primary',false);pulseEquippedCard(itemHost,'[data-secondary-gallery] [data-equipped="true"]');}};
     for(const entry of entries){
      const chosen=(secondaryTab==='models'?(equipped?.model??'none'):equipped?.customization[secondaryTab])===entry.id,quote=ports.secondary.quote(id,entry.recipe);
-     const button=doc.createElement('button');button.type='button';button.className='fw-outfitter-option';if(secondaryTab==='models')button.dataset.secondaryModel=entry.id;else button.dataset.secondaryOption=entry.id;button.dataset.equipped=String(chosen);button.dataset.selected=String(chosen);button.setAttribute('aria-pressed',String(chosen));button.disabled=current.locked||(!chosen&&!quote.ok);if(!quote.ok)button.title=quote.reason??'Unavailable';
+     const button=doc.createElement('button');button.type='button';button.className='fw-outfitter-option';if(secondaryTab==='models')button.dataset.secondaryModel=entry.id;else button.dataset.secondaryOption=entry.id;button.dataset.equipped=String(chosen);button.dataset.selected=String(chosen);button.setAttribute('aria-pressed',String(chosen));button.disabled=current.locked||(!chosen&&!quote.ok);if(!quote.ok)button.title=quote.reason??'Unavailable';else if(quote.autoBelt)button.title='Includes compatible Duty Belt';
      const frame=doc.createElement('div');frame.className='fw-outfitter-gallery-image';frame.dataset.thumbnail=!entry.recipe?'empty':!quote.ok&&!chosen?'restricted':'pending';frame.textContent=!entry.recipe?'—':!quote.ok&&!chosen?'Restricted':'…';
      const copy=doc.createElement('div');copy.className='fw-outfitter-option-copy';const label=doc.createElement('strong');label.textContent=entry.name;copy.append(label);button.append(frame,copy);
      button.addEventListener('click',()=>{if(chosen&&secondaryTab==='models'&&ports.secondary?.quote(id,null).ok)chooseRecipe(null);else if(!chosen)chooseRecipe(entry.recipe);});cards.append(button);
@@ -384,6 +386,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
     }
     const name=doc.createElement('strong');name.textContent=models.find(x=>x.id===(equipped?.model??'none'))?.name??'No sidearm';detail.append(name);
     if(equipped){
+     if(!current.arsenalDisabled){const edit=doc.createElement('button');edit.type='button';edit.textContent='Edit attachments';edit.setAttribute('aria-label','Edit equipped sidearm attachments');edit.dataset.studioEditAttachments='true';edit.disabled=current.locked;edit.addEventListener('click',()=>{if(!disposed&&!current.locked&&token===panelGeneration)actions.openArsenal('secondary');});detail.append(edit);}
      const remove=doc.createElement('button');remove.type='button';remove.textContent='Remove';remove.dataset.studioRemove='true';remove.disabled=current.locked||!ports.secondary.quote(id,null).ok;remove.addEventListener('click',()=>{if(!remove.disabled)chooseRecipe(null);});detail.append(remove);
      const controls=doc.createElement('div');controls.className='fw-studio-setting-rail';
      for(const [side,label] of [['belt-left','Left holster'],['belt-right','Right holster']] as const){const b=doc.createElement('button');b.type='button';b.textContent=label;b.setAttribute('aria-pressed',String(equipped.holster===side));const next={...equipped,holster:side};b.disabled=current.locked||!ports.secondary.quote(id,next).ok;b.addEventListener('click',()=>{if(side!==equipped.holster)chooseRecipe(next);});controls.append(b);}
@@ -458,17 +461,35 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
     const source=current.sources.get('primary');
     if(source){
      const all=[...source.options];
-     const classOf=(itemId:string)=>familyPreset(itemId)?.weapon??(itemId===source.value?current.member.weapon:null);
-     const rememberedClass=weaponClassMemory.get(id)??'all';
-     const activeClass=rememberedClass==='all'||all.some(o=>classOf(o.value)===rememberedClass)?rememberedClass:'all';
-     const classes=[['all','All'],['rifle','Rifles'],['carbine','Carbines'],['smg','SMGs'],['shotgun','Shotguns']] as const;
+     const equipped={id:source.value,weapon:current.member.weapon,family:current.member.weaponConfiguration?.build?.family};
+     const state=weaponBrowseMemory.get(id)??defaultStudioWeaponBrowse();
+     const metadata=all.map(o=>studioWeaponMetadata(o,equipped));
+     const change=(patch:Partial<StudioWeaponBrowse>)=>{if(disposed||token!==panelGeneration)return;weaponBrowseMemory.set(id,{...state,...patch});workspace.memoryFor(id).scrollPositions.delete('primary');workspace.retireGallery();gallery=null;showCategory();};
      weaponFilters.hidden=false;weaponFilters.replaceChildren();
-     for(const [key,label] of classes){if(key!=='all'&&!all.some(o=>classOf(o.value)===key))continue;
-      const button=doc.createElement('button');button.type='button';button.textContent=label;button.dataset.weaponClass=key;button.setAttribute('aria-pressed',String(activeClass===key));button.addEventListener('click',()=>{if(disposed||token!==panelGeneration||activeClass===key)return;weaponClassMemory.set(id,key);workspace.memoryFor(id).scrollPositions.delete('primary');workspace.retireGallery();gallery=null;showCategory();});weaponFilters.append(button);
+     const toolbar=doc.createElement('div');toolbar.className='fw-studio-weapon-toolbar';
+     const modes=doc.createElement('div');modes.className='fw-studio-setting-rail';
+     for(const [key,label] of [['class','Class'],['family','Family'],['favorites','Favorites']] as const){
+      const b=doc.createElement('button');b.type='button';b.textContent=label;b.dataset.weaponBrowse=key;b.setAttribute('aria-pressed',String(state.mode===key));b.addEventListener('click',()=>{if(key!==state.mode)change({mode:key});});modes.append(b);
      }
-     if(activeClass!=='all'){
-      const filtered=new Map(current.sources);filtered.set('primary',{value:source.value,options:all.filter(o=>classOf(o.value)===activeClass||o.value===source.value)});gallerySources=filtered;
+     const sort=doc.createElement('button');sort.type='button';sort.textContent=state.sort==='az'?'A–Z':'Catalog';sort.setAttribute('aria-label','Sort weapons: '+sort.textContent);sort.addEventListener('click',()=>change({sort:state.sort==='az'?'catalog':'az'}));toolbar.append(modes,sort);weaponFilters.append(toolbar);
+     const rail=doc.createElement('div');rail.className='fw-studio-setting-rail';
+     if(state.mode==='class'){
+      const classes=[['all','All'],['rifle','Rifles'],['carbine','Carbines'],['smg','SMGs'],['shotgun','Shotguns']] as const;
+      for(const [key,label] of classes){if(key!=='all'&&!metadata.some(m=>m.weapon===key))continue;const b=doc.createElement('button');b.type='button';b.textContent=label;b.dataset.weaponClass=key;b.setAttribute('aria-pressed',String(state.classId===key));b.addEventListener('click',()=>{if(key!==state.classId)change({classId:key});});rail.append(b);}
+     }else if(state.mode==='family'){
+      const families:[StudioWeaponBrowse['familyId'],string][]=[['all','All'],...(Object.entries(STUDIO_WEAPON_FAMILIES) as [WeaponFamily,string][]),['other','Other']];
+      for(const [key,label] of families){if(key!=='all'&&!metadata.some(m=>m.family===key))continue;const b=doc.createElement('button');b.type='button';b.textContent=label;b.dataset.weaponFamily=key;b.setAttribute('aria-pressed',String(state.familyId===key));b.addEventListener('click',()=>{if(key!==state.familyId)change({familyId:key});});rail.append(b);}
      }
+     if(rail.childElementCount)weaponFilters.append(rail);
+     const search=doc.createElement('form');search.className='fw-studio-weapon-search';
+     const input=doc.createElement('input');input.type='search';input.placeholder='Find weapon or family';input.setAttribute('aria-label','Find weapon or family');input.value=state.query;input.autocomplete='off';
+     const submit=doc.createElement('button');submit.type='submit';submit.textContent='Find';search.append(input,submit);
+     search.addEventListener('submit',event=>{event.preventDefault();change({query:input.value.trim()});});
+     if(state.query){const clear=doc.createElement('button');clear.type='button';clear.textContent='Clear';clear.addEventListener('click',()=>change({query:''}));search.append(clear);}
+     weaponFilters.append(search);
+     const filtered=new Map(current.sources);filtered.set('primary',{value:source.value,options:studioWeaponOptions(all,equipped,state,weaponFavorites)});gallerySources=filtered;
+     if(familyPreset(source.value)){const favorite=doc.createElement('button');favorite.type='button';favorite.className='fw-studio-weapon-favorite';favorite.textContent=weaponFavorites.has(source.value)?'★ Equipped weapon':'☆ Equipped weapon';favorite.setAttribute('aria-label',weaponFavorites.has(source.value)?'Remove equipped weapon from favorites':'Favorite equipped weapon');favorite.setAttribute('aria-pressed',String(weaponFavorites.has(source.value)));favorite.addEventListener('click',()=>{if(disposed||token!==panelGeneration)return;if(weaponFavorites.has(source.value))weaponFavorites.delete(source.value);else weaponFavorites.add(source.value);writeStudioWeaponFavorites(storage,weaponFavorites);change({});});weaponFilters.append(favorite);}
+
     }
    }
    gallery??=workspace.mountGallery(id,{
