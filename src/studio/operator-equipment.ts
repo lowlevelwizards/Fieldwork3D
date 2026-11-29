@@ -8,6 +8,8 @@ import type {LoadoutSlot} from '../equipment-loadouts.ts';
 import {studioClothingCategory,studioIdentityGroup} from './clothes-inspection.ts';
 import {recordCamoRecent} from '../operator-material-browser.ts';
 import {initialWardrobe} from '../operator-wardrobe-data.ts';
+import {familyPreset} from '../equipment-weapon-families.ts';
+import type {WeaponId} from '../breach-combat.ts';
 import {renderStudioAppearance,clearStudioAppearance} from './appearance-panel.ts';
 import type {AppearanceGroup,AppearanceTab} from './appearance-model.ts';
 import type {StudioRoute} from './navigation.ts';
@@ -55,6 +57,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
  const zooms=new Map<string,number>();
  const appearanceMemory=new Map<string,{groupId?:string;scroll:Map<string,number>;expanded?:Set<string>}>();
  const itemGroupMemory=new Map<string,string>();
+ const weaponClassMemory=new Map<string,WeaponId|'all'>();
  let mounted=false,held=true,identityFace=false,clothesOverride:boolean|null=null,inspectionPoseId:InspectionPoseId='low',inspectionAnimation=true;
  return (host,initial,actions:StudioWorkspaceActions)=>{
   if(initial.workspace!=='operators')throw new Error('Operator route required');
@@ -81,10 +84,11 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   const itemPicker=ports.appearance?doc.createElement('nav'):null;
   if(itemPicker){itemPicker.className='fw-studio-appearance-picker';itemPicker.setAttribute('aria-label','Item category');itemPicker.hidden=true;}
   const itemHost=doc.createElement('div');itemHost.className='fw-studio-item-host';
+  const weaponFilters=doc.createElement('nav');weaponFilters.className='fw-studio-setting-rail fw-studio-weapon-filters';weaponFilters.setAttribute('aria-label','Weapon class');weaponFilters.hidden=true;
   const appearanceHost=tabs?doc.createElement('div'):null;
   if(tabs&&appearanceHost){tabs.className='fw-studio-drawer-tabs';tabs.setAttribute('aria-label','Customization options');
-   itemHost.className='fw-studio-item-host';appearanceHost.className='fw-studio-appearance-host';drawer.append(tabs,itemHost,appearanceHost);if(itemPicker)tabs.after(itemPicker);}
-  if(!tabs&&itemHost!==drawer)drawer.append(itemHost);
+   itemHost.className='fw-studio-item-host';appearanceHost.className='fw-studio-appearance-host';drawer.append(tabs,weaponFilters,itemHost,appearanceHost);if(itemPicker)tabs.after(itemPicker);}
+  if(!tabs&&itemHost!==drawer)drawer.append(weaponFilters,itemHost);
   const tabMemory=new Map<LoadoutSlot,'items'|AppearanceTab>();
   let panelGeneration=0;
   const referenceHost=ports.references||ports.carry||ports.presets?doc.createElement('div'):null;
@@ -245,7 +249,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    const id=snapshot.member.id,token=++referenceGeneration;referenceActive=true;setViewOpen(false);updateComparisonButton();
    if(kind!=='carry')libraryChoice=kind;
    panelGeneration++;workspace.retireGallery();gallery=null;if(appearanceHost)clearStudioAppearance(appearanceHost);
-   subnav.hidden=true;if(tabs)tabs.hidden=true;if(itemPicker)itemPicker.hidden=true;itemHost.hidden=true;if(appearanceHost)appearanceHost.hidden=true;
+   subnav.hidden=true;weaponFilters.hidden=true;if(tabs)tabs.hidden=true;if(itemPicker)itemPicker.hidden=true;itemHost.hidden=true;if(appearanceHost)appearanceHost.hidden=true;
    drawer.hidden=false;drawerOverride=null;setDrawerSuggested(true);referenceHost.hidden=false;root.dataset.referenceOpen='true';root.dataset.panelKind=kind;rail.hidden=true;workspace.preview?.setOnTapSlot(null);
    if(roster)roster.inert=true;setOperatorMenu(false);operatorMenuToggle.disabled=true;historyControls.hidden=true;identityActions.hidden=true;if(libraryButton)libraryButton.disabled=true;if(carryButton)carryButton.disabled=true;
    const current=()=>!disposed&&referenceActive&&token===referenceGeneration&&route.operatorId===id;
@@ -264,6 +268,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   function showCategory(){
    if(referenceActive||comparing)return;
    const token=++panelGeneration;
+   weaponFilters.hidden=true;
    if(appearanceHost)clearStudioAppearance(appearanceHost);
    if(!snapshot)return;
    const next=route.category as LoadoutSlot|null;
@@ -348,8 +353,24 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
     clearStudioAppearance(appearanceHost);
    }
    identityFace=false;syncClothes();
+   let gallerySources=current.sources;
+   if(selected==='primary'){
+    const source=current.sources.get('primary');
+    if(source){
+     const all=[...source.options],activeClass=weaponClassMemory.get(id)??'all';
+     const classOf=(itemId:string)=>familyPreset(itemId)?.weapon??(itemId===source.value?current.member.weapon:null);
+     const classes=[['all','All'],['rifle','Rifles'],['carbine','Carbines'],['smg','SMGs'],['shotgun','Shotguns']] as const;
+     weaponFilters.hidden=false;weaponFilters.replaceChildren();
+     for(const [key,label] of classes){if(key!=='all'&&!all.some(o=>classOf(o.value)===key))continue;
+      const button=doc.createElement('button');button.type='button';button.textContent=label;button.dataset.weaponClass=key;button.setAttribute('aria-pressed',String(activeClass===key));button.addEventListener('click',()=>{if(disposed||token!==panelGeneration||activeClass===key)return;weaponClassMemory.set(id,key);workspace.memoryFor(id).scrollPositions.delete('primary');workspace.retireGallery();gallery=null;showCategory();});weaponFilters.append(button);
+     }
+     if(activeClass!=='all'){
+      const filtered=new Map(current.sources);filtered.set('primary',{value:source.value,options:all.filter(o=>classOf(o.value)===activeClass||o.value===source.value)});gallerySources=filtered;
+     }
+    }
+   }
    gallery??=workspace.mountGallery(id,{
-    host:itemHost,presentation:'studio',sources:current.sources,kit:current.member.loadout,magazines:current.member.magazines??[],locked:current.locked,
+    host:itemHost,presentation:'studio',sources:gallerySources,kit:current.member.loadout,magazines:current.member.magazines??[],locked:current.locked,
     arsenalDisabled:current.arsenalDisabled||current.locked,
     renderModel:(slot,itemId)=>workspace.preview?.renderModelThumbnailAsync(current.thumbnailTarget(slot,itemId))??null,
     onEquip:(slot,itemId)=>{

@@ -156,6 +156,12 @@ try{
       const gallery=page.locator('.fw-studio-item-host .fw-outfitter-gallery[data-slot="'+slot+'"]');
       await gallery.waitFor({state:'visible'});
       const cards=gallery.locator('[data-item-id]');
+      if(slot==='primary'){
+       const allCount=await cards.count();await page.locator('[data-weapon-class="smg"]').click();
+       assert.ok(await cards.count()>1&&await cards.count()<allCount,'weapon class filter did not narrow catalog');
+       assert.equal(await cards.locator('[data-equipped="true"]').count(),1,'filter hid equipped weapon');
+       await page.locator('[data-weapon-class="all"]').click();assert.equal(await cards.count(),allCount);
+      }
       for(let i=0;i<await cards.count();i++){
        const card=cards.nth(i);await card.scrollIntoViewIfNeeded();
        const frame=card.locator('[data-thumbnail]');
