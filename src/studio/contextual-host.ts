@@ -88,7 +88,7 @@ export function mountContextualStudio(host:HTMLElement,config:OperatorStudioBrid
   inspection:true,listOperators:members,
   readOriginal:id=>studioModeMembers(tx.readBaseline()).find(m=>m.id===id)??null,
   resetAppearance:id=>{const original=studioModeMembers(tx.readBaseline()).find(m=>m.id===id);return !!original&&stage(id,{kind:'wardrobe',wardrobe:original.wardrobe??initialWardrobe()});},
-  identity:{rename:(id,name)=>stage(id,{kind:'rename',name}),reroll:mode==='quick'?id=>stage(id,{kind:'reroll'}):undefined},
+  identity:{rename:(id,name)=>stage(id,{kind:'rename',name}),color:(id,color)=>stage(id,{kind:'color',color}),reroll:mode==='quick'?id=>stage(id,{kind:'reroll'}):undefined},
   readOperator:id=>{
    const state=tx.read(),all=studioModeMembers(state),m=all.find(x=>x.id===id);if(!m)return null;
    const projected:RosterState={version:1,members:all};

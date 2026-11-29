@@ -6,7 +6,7 @@ const groups=[make('facewear','items'),make('eyewear','items'),make('headset','i
 test('head components isolate materials and details and retain helmet goggles separately',()=>{
  assert.deepEqual(studioComponentGroups(groups,'head','facewear').map(g=>g.id),['facewear','face-fabric','mask-body','face-wear']);
  assert.deepEqual(studioComponentGroups(groups,'head','eyewear').map(g=>g.id),['eyewear','eye-frame','goggle-position']);
- assert.deepEqual(studioComponentGroups(groups,'head','equipment').map(g=>g.id),['helmet-cut','helmet-goggles','head-print','identity-skin']);
+ assert.deepEqual(studioComponentGroups(groups,'head','equipment').map(g=>g.id),['helmet-cut','helmet-goggles','head-print']);
  assert.deepEqual(studioComponentTabs(studioComponentGroups(groups,'head','headset')),['items']);
 });
 test('empty material or detail groups do not produce tabs',()=>{
@@ -15,3 +15,5 @@ test('empty material or detail groups do not produce tabs',()=>{
 });
 
 test('helmet index includes only supported groups and keeps authored IDs',()=>{const index=studioHelmetDetailSections([make('helmet-cut','details'),make('helmet-cover','details'),make('pasgt-slits','details'),make('helmet-addons','details')]);assert.deepEqual([...index.keys()],['Shell & fit','Cover & concealment','Mounts & accessories']);assert.deepEqual(index.get('Cover & concealment').map(g=>g.id),['helmet-cover','pasgt-slits']);});
+
+test('identity no longer leaks into helmet details',()=>assert.deepEqual(studioComponentGroups(groups,'head','identity').map(g=>g.id),['identity-skin']));

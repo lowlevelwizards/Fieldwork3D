@@ -13,6 +13,7 @@ import {factoryGlockRecipe,type GlockRecipe} from '../arsenal/glock-saved-builds
 import {captureStudioSecondary} from './secondary-draft.ts';
 import {studioContextPose} from './presentation-context.ts';
 import {studioComponentFrame} from './component-camera.ts';
+import {SQUAD_IDENTIFICATION_COLORS,defaultSquadColor,readSquadColor} from '../operator-squad-color.ts';
 import type {WeaponId} from '../breach-combat.ts';
 import {renderStudioAppearance,clearStudioAppearance} from './appearance-panel.ts';
 import type {AppearanceGroup,AppearanceTab} from './appearance-model.ts';
@@ -43,9 +44,9 @@ export type StudioEquipmentPorts=Readonly<{
  resetAppearance?:(id:string)=>boolean;
  equip:(id:string,slot:LoadoutSlot,itemId:string)=>boolean;
  inspection?:boolean;
- identity?:Readonly<{rename:(id:string,name:string)=>boolean;reroll?:(id:string)=>boolean}>;
+ identity?:Readonly<{rename:(id:string,name:string)=>boolean;color?:(id:string,color:string)=>boolean;reroll?:(id:string)=>boolean}>;
  onAdvanced?:(id:string)=>void;
- listOperators?:()=>readonly {id:string;callsign:string}[];
+ listOperators?:()=>readonly {id:string;callsign:string;squadColor?:string}[];
  onAutoPack?:(id:string)=>boolean;
  references?:PanelMount;carry?:PanelMount;presets?:PanelMount;
  secondary?:Readonly<{quote:(id:string,recipe:GlockRecipe|null)=>{ok:boolean;reason?:string};choose:(id:string,recipe:GlockRecipe|null)=>boolean}>;
@@ -114,30 +115,40 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   let referenceActive=false,referenceSession:{dispose:()=>void}|null=null,referenceGeneration=0;
   const note=doc.createElement('p');note.setAttribute('role','status');note.hidden=true;
   const identity=doc.createElement('div');identity.className='fw-studio-equipment-identity';
+  let identityOpen=false;
+  const dot=(color:string)=>{const span=doc.createElement('span');span.className='fw-studio-operator-dot';span.style.backgroundColor=color;span.setAttribute('aria-hidden','true');return span;};
+  const colorMenu=doc.createElement('div');colorMenu.className='fw-studio-color-menu';colorMenu.hidden=true;
+  const colorToggle=doc.createElement('button');colorToggle.type='button';colorToggle.className='fw-studio-color-toggle';colorToggle.setAttribute('aria-label','Operator identification color');colorToggle.setAttribute('aria-expanded','false');
+  const setColorOpen=(open:boolean)=>{colorMenu.hidden=!open;colorToggle.setAttribute('aria-expanded',String(open));};
+  if(ports.identity?.color){identity.append(colorToggle,colorMenu);colorToggle.addEventListener('click',()=>{if(!disposed&&!referenceActive&&!comparing&&snapshot&&!snapshot.locked){if(roster)roster.open=false;setOperatorMenu(false);setViewOpen(false);setColorOpen(colorMenu.hidden);}});
+   for(const [i,color] of SQUAD_IDENTIFICATION_COLORS.entries()){const b=doc.createElement('button');b.type='button';b.dataset.squadColor=color;b.setAttribute('aria-label',['Blue','Olive','Rose','Green','Purple','Tan'][i]);b.append(dot(color));b.addEventListener('click',()=>{if(disposed||referenceActive||comparing||!snapshot||snapshot.locked)return;const id=snapshot.member.id;setColorOpen(false);if(ports.identity?.color?.(id,color))refresh();});colorMenu.append(b);}
+  }
   const roster=ports.listOperators?doc.createElement('details'):null;
   const rosterTitle=doc.createElement('summary'),rosterChoices=doc.createElement('div');
   if(roster){roster.className='fw-studio-roster';rosterTitle.setAttribute('aria-label','Select operator');rosterChoices.className='fw-studio-roster-choices';roster.append(rosterTitle,rosterChoices);identity.append(roster);}
   const operatorMenu=doc.createElement('div');operatorMenu.className='fw-studio-operator-menu';operatorMenu.hidden=true;
   const operatorMenuToggle=doc.createElement('button');operatorMenuToggle.type='button';operatorMenuToggle.textContent='•••';operatorMenuToggle.setAttribute('aria-label','Operator actions');operatorMenuToggle.setAttribute('aria-expanded','false');
   const setOperatorMenu=(open:boolean)=>{operatorMenu.hidden=!open;operatorMenuToggle.setAttribute('aria-expanded',String(open));};
-  operatorMenuToggle.addEventListener('click',()=>{if(roster)roster.open=false;setViewOpen(false);setOperatorMenu(operatorMenu.hidden);});
+  operatorMenuToggle.addEventListener('click',()=>{if(roster)roster.open=false;setColorOpen(false);setViewOpen(false);setOperatorMenu(operatorMenu.hidden);});
   if(ports.identity||ports.history||ports.references||ports.carry||ports.presets||ports.resetAppearance)identity.append(operatorMenuToggle,operatorMenu);
   const identityActions=doc.createElement('div');identityActions.className='fw-studio-identity-actions';
   const identityButtons:HTMLButtonElement[]=[];
   if(ports.identity){
-   const rename=doc.createElement('button');rename.type='button';rename.textContent='RENAME';
+   const rename=doc.createElement('button');rename.type='button';rename.textContent='✎';rename.setAttribute('aria-label','Rename operator');rename.className='fw-studio-rename';
    rename.addEventListener('click',()=>{if(disposed||referenceActive||comparing||!snapshot||snapshot.locked)return;
     const id=snapshot.member.id,name=ports.listOperators?.().find(o=>o.id===id)?.callsign??id;
     const next=doc.defaultView?.prompt('Operator callsign',name);
     if(next!==null&&next!==undefined){const ok=ports.identity?.rename(id,next);refresh();if(!ok)setNote('Callsign unchanged or unavailable.');}
    });
-   identityActions.append(rename);identityButtons.push(rename);
+   identity.insertBefore(rename,operatorMenuToggle);identityButtons.push(rename);
    if(ports.identity.reroll){const reroll=doc.createElement('button');reroll.type='button';reroll.textContent='REROLL';
     reroll.addEventListener('click',()=>{if(!disposed&&!referenceActive&&!comparing&&snapshot&&!snapshot.locked&&ports.identity?.reroll?.(snapshot.member.id))refresh();});
     identityActions.append(reroll);identityButtons.push(reroll);
    }
    operatorMenu.append(identityActions);
   }
+  const identityButton=ports.appearance?doc.createElement('button'):null;
+  if(identityButton){identityButton.type='button';identityButton.className='fw-studio-identity-toggle';identityButton.textContent='Identity';identityButton.setAttribute('aria-pressed','false');identity.insertBefore(identityButton,operatorMenuToggle);identityButton.addEventListener('click',()=>{if(disposed||referenceActive||comparing||!snapshot||!snapshot.sources.has('head'))return;identityOpen=!identityOpen;clothesOverride=null;drawerOverride=null;setOperatorMenu(false);setColorOpen(false);workspace.retireGallery();gallery=null;showCategory();});}
   const historyControls=doc.createElement('div');historyControls.className='fw-studio-history';
   const history=ports.history;
   const historyAction=(label:string,run:()=>boolean)=>{
@@ -276,7 +287,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   function openReference(kind:'references'|'carry'|'presets'='references'){
    const mount=ports[kind];if(disposed||referenceActive||comparing||!snapshot||!referenceHost||!mount)return;
    const id=snapshot.member.id,token=++referenceGeneration;referenceActive=true;setViewOpen(false);updateComparisonButton();
-   if(kind!=='carry')libraryChoice=kind;
+   identityOpen=false;setColorOpen(false);if(kind!=='carry')libraryChoice=kind;
    panelGeneration++;workspace.retireGallery();gallery=null;if(appearanceHost)clearStudioAppearance(appearanceHost);
    subnav.hidden=true;weaponFilters.hidden=true;if(tabs)tabs.hidden=true;if(itemPicker)itemPicker.hidden=true;itemHost.hidden=true;if(appearanceHost)appearanceHost.hidden=true;
    drawer.hidden=false;drawerOverride=null;drawerSuggested=2;syncDrawer();referenceHost.hidden=false;root.dataset.referenceOpen='true';root.dataset.panelKind=kind;rail.hidden=true;workspace.preview?.setOnTapSlot(null);
@@ -305,9 +316,10 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    weaponFilters.hidden=true;
    if(appearanceHost)clearStudioAppearance(appearanceHost);
    if(!snapshot)return;
-   const next=route.category as LoadoutSlot|null;
+   const next=(identityOpen?'head':route.category) as LoadoutSlot|null;
    selected=next&&snapshot.sources.has(next)?next:null;
-   const group=STUDIO_GROUPS.find(g=>selected!==null&&g.slots.includes(selected));
+   if(identityButton)identityButton.setAttribute('aria-pressed',String(identityOpen));rail.hidden=identityOpen;
+   const group=identityOpen?undefined:STUDIO_GROUPS.find(g=>selected!==null&&g.slots.includes(selected));
    for(const [key,button] of controls)button.setAttribute('aria-pressed',String(group?.id===key));
    const preview=workspace.preview;
    if(lastContextSlot!==selected){lastContextSlot=selected;activeCameraComponent='equipment';activeCameraDetail='';}
@@ -316,6 +328,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    drawer.hidden=false;setDrawerSuggested(false);itemHost.hidden=false;preview?.setSelectedSlot(selected);
    const current=snapshot,id=current.member.id;
    subnav.replaceChildren();subnav.hidden=true;
+   if(identityOpen){subnav.hidden=false;const back=doc.createElement('button');back.type='button';back.textContent='‹ Back to equipment';back.addEventListener('click',()=>{if(disposed||token!==panelGeneration)return;identityOpen=false;clothesOverride=null;drawerOverride=null;showCategory();});subnav.append(back);}
    if(group){
     groupMemory.set(group.id,selected);
     const addSub=(label:string,run:()=>void,slot?:LoadoutSlot)=>{
@@ -380,16 +393,16 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    }
    if(tabs&&appearanceHost&&ports.appearance){
     const slot=selected,groups=ports.appearance.groups(current.member,slot);
-    const itemGroups=groups.filter(g=>g.tab==='items');
+    const itemGroups=identityOpen?[]:groups.filter(g=>g.tab==='items');
     const itemKey=id+':'+slot;
     const remembered=itemGroupMemory.get(itemKey)??'equipment';
     const itemGroup=itemGroups.find(g=>g.id===remembered);
-    const activeGroup=itemGroup?.id??'equipment';
+    const activeGroup=identityOpen?'identity':itemGroup?.id??'equipment';
     const scoped=studioComponentGroups(groups,slot,activeGroup);
-    const available=studioComponentTabs(scoped);
+    const available:AppearanceTab[]=identityOpen?['details']:studioComponentTabs(scoped);
     const tabKey=itemKey+':'+activeGroup;
-    const preferred=tabMemory.get(tabKey)??'items';
-    const tab=available.includes(preferred)?preferred:'items';
+    const preferred=identityOpen?'details':tabMemory.get(tabKey)??'items';
+    const tab=available.includes(preferred)?preferred:available[0];
     setDrawerSuggested(tab!=='items');
     tabs.hidden=available.length===1;tabs.replaceChildren();
     for(const t of available){
@@ -480,8 +493,10 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    const next=route.operatorId?ports.readOperator(route.operatorId):null;
    snapshot=next?.member.id===route.operatorId?next:null;
    setNote('');updateHistory();updateComparisonButton();
-   if(roster){const members=ports.listOperators?.()??[],key=JSON.stringify(members.map(m=>[m.id,m.callsign]));if(rosterKey!==key){rosterKey=key;rosterChoices.replaceChildren();for(const member of members){const button=doc.createElement('button');button.type='button';button.dataset.operatorId=member.id;button.textContent=member.callsign;button.addEventListener('click',()=>{if(!disposed&&!referenceActive&&!comparing){roster.open=false;actions.selectOperator(member.id,route.category);}});rosterChoices.append(button);}}rosterTitle.textContent=members.find(m=>m.id===route.operatorId)?.callsign??'Select operator';for(const button of rosterChoices.querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.operatorId===route.operatorId));}
+   if(roster){const members=ports.listOperators?.()??[],key=JSON.stringify(members.map(m=>[m.id,m.callsign,m.squadColor]));if(rosterKey!==key){rosterKey=key;rosterChoices.replaceChildren();for(const [index,member] of members.entries()){const button=doc.createElement('button');button.type='button';button.dataset.operatorId=member.id;button.append(dot(readSquadColor(member.squadColor)??defaultSquadColor(index)),doc.createTextNode(member.callsign));button.addEventListener('click',()=>{if(!disposed&&!referenceActive&&!comparing){roster.open=false;actions.selectOperator(member.id,route.category);}});rosterChoices.append(button);}}rosterTitle.textContent=members.find(m=>m.id===route.operatorId)?.callsign??'Select operator';for(const button of rosterChoices.querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.operatorId===route.operatorId));}
    for(const b of identityButtons)b.disabled=!snapshot||snapshot.locked;
+   if(identityButton)identityButton.disabled=!snapshot||!snapshot.sources.has('head');
+   if(ports.identity?.color){const members=ports.listOperators?.()??[];const chosen=readSquadColor(snapshot?.member.squadColor)??defaultSquadColor(members.findIndex(m=>m.id===route.operatorId));colorToggle.replaceChildren(dot(chosen));colorToggle.disabled=!snapshot||snapshot.locked;for(const b of colorMenu.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.squadColor===chosen));}
    if(libraryButton)libraryButton.disabled=!snapshot;if(carryButton)carryButton.disabled=!snapshot;
    if(!snapshot){activeId=null;railKey='';railGeneration++;rail.replaceChildren();controls.clear();workspace.releasePreview();drawer.hidden=true;setNote('Select an available operator.');return;}
    const id=snapshot.member.id,changed=id!==activeId;
@@ -506,8 +521,8 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   try{refresh();}catch(error){dispose();throw error;}
   return {update(next:StudioRoute){
    if(disposed)return;if(next.workspace!=='operators')throw new Error('Operator route required');
-   const changed=next.operatorId!==route.operatorId;if(changed)closeReference(undefined,false);if(changed||next.category!==route.category){secondaryOpen=false;clothesOverride=null;identityFace=false;drawerOverride=null;setOperatorMenu(false);setViewOpen(false);}route=next;
+   const changed=next.operatorId!==route.operatorId;if(changed)closeReference(undefined,false);if(changed||next.category!==route.category){identityOpen=false;setColorOpen(false);secondaryOpen=false;clothesOverride=null;identityFace=false;drawerOverride=null;setOperatorMenu(false);setViewOpen(false);}route=next;
    if(changed||comparing)refresh();else showCategory();
-  },back(){if(roster?.open){roster.open=false;return true;}if(!operatorMenu.hidden){setOperatorMenu(false);return true;}if(!viewMenu.hidden){setViewOpen(false);return true;}if(referenceActive){closeReference();return true;}if(comparing){refresh();return true;}if(route.category){actions.selectCategory(null);return true;}return false;},dispose};
+  },back(){if(!colorMenu.hidden){setColorOpen(false);return true;}if(roster?.open){roster.open=false;return true;}if(!operatorMenu.hidden){setOperatorMenu(false);return true;}if(!viewMenu.hidden){setViewOpen(false);return true;}if(referenceActive){closeReference();return true;}if(comparing){refresh();return true;}if(identityOpen){identityOpen=false;clothesOverride=null;drawerOverride=null;showCategory();return true;}if(route.category){actions.selectCategory(null);return true;}return false;},dispose};
  };
 }

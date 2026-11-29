@@ -1,7 +1,7 @@
 /** SU18/19: authorized command projection for actual mode states.
  * Campaign is never converted to a roster for mutation. */
-import {equipRosterGear,equipRosterCarryGear,equipRosterCatalogPreset,equipRosterFieldInventory,setRosterWardrobe,renameRosterMember,cycleRosterAppearance,type RosterState,type RosterMember} from '../breach-roster.ts';
-import {equipCampaignGear,equipCampaignCarryGear,equipCampaignOwnedPreset,equipCampaignFieldInventory,setCampaignWardrobe,renameCampaignOperator,type CampaignState} from '../campaign-state.ts';
+import {equipRosterGear,equipRosterCarryGear,equipRosterCatalogPreset,equipRosterFieldInventory,setRosterWardrobe,renameRosterMember,setRosterOperatorColor,cycleRosterAppearance,type RosterState,type RosterMember} from '../breach-roster.ts';
+import {equipCampaignGear,equipCampaignCarryGear,equipCampaignOwnedPreset,equipCampaignFieldInventory,setCampaignWardrobe,renameCampaignOperator,setCampaignOperatorColor,type CampaignState} from '../campaign-state.ts';
 import {initialWardrobe,resolvedWardrobe,setWardrobeStyle,type WardrobeOptions} from '../operator-wardrobe-data.ts';
 import {quoteUnifiedPreparation} from '../equipment-unified-preparation.ts';
 import {quoteQuickPlayArsenalEdit,applyQuickPlayArsenalEdit} from '../arsenal/quickplay-adapter.ts';
@@ -20,12 +20,12 @@ export type StudioModeState={mode:'quick';roster:RosterState}|{mode:'campaign';c
 export type StudioCommand=
  {kind:'equip';slot:LoadoutSlot;itemId:string}|{kind:'appearance';slot:LoadoutSlot;group:string;choice:string}|
  {kind:'wardrobe';wardrobe:WardrobeOptions}|{kind:'field';inventory:FieldInventory}|{kind:'refit'}|
- {kind:'primary';recipe:ArsenalRecipeV2}|{kind:'secondary';recipe:GlockRecipe|null}|{kind:'rename';name:string}|{kind:'reroll'};
+ {kind:'primary';recipe:ArsenalRecipeV2}|{kind:'secondary';recipe:GlockRecipe|null}|{kind:'rename';name:string}|{kind:'color';color:string}|{kind:'reroll'};
 export function studioModeMembers(state:StudioModeState):RosterMember[]{
  if(state.mode==='quick')return state.roster.members;
  // Read-only projection for the existing viewport; never committed as a roster.
  return state.campaign.operators.filter(o=>o.status!=='lost'&&o.status!=='retired').map(o=>({
-  id:o.id,callsign:o.callsign,missions:o.missions,successful:o.successful,injuries:o.injuries,recovery:o.recoveryDays,
+  id:o.id,callsign:o.callsign,squadColor:o.squadColor,missions:o.missions,successful:o.successful,injuries:o.injuries,recovery:o.recoveryDays,
   weapon:o.weapon,magazine:o.magazine,reserve:o.reserve,fired:o.shotsFired,appearanceSeed:o.appearanceSeed,loadout:o.loadout,
   wardrobe:o.wardrobe??initialWardrobe(),magazines:o.magazines,loadedMagazineId:o.loadedMagazineId,weaponConfiguration:o.weaponConfiguration}));
 }
@@ -47,6 +47,7 @@ function quickCommand(roster:RosterState,id:string,c:StudioCommand):RosterState|
   case 'primary':return quoteQuickPlayArsenalEdit(roster,id,c.recipe).valid?applyQuickPlayArsenalEdit(roster,id,c.recipe):null;
   case 'secondary':return quoteStudioSecondary(roster,id,c.recipe).ok?applyStudioSecondary(roster,id,c.recipe):null;
   case 'rename':return renameRosterMember(roster,id,c.name);
+  case 'color':return setRosterOperatorColor(roster,id,c.color);
   case 'reroll':return cycleRosterAppearance(roster,id);
  }
 }
@@ -88,6 +89,7 @@ function campaignCommand(c:CampaignState,id:string,cmd:StudioCommand):CampaignSt
   case 'refit':return equipCampaignFieldInventory(c,id,m.loadout.fieldInventory??initialFieldInventory(m.loadout),'unified');
   case 'primary':{const result=commitCampaignArsenalEdit(c,id,cmd.recipe);return result.quote.canCommit?result.state:null;}
   case 'rename':return renameCampaignOperator(c,id,cmd.name);
+  case 'color':return m.squadColor===cmd.color?c:setCampaignOperatorColor(c,id,cmd.color);
   // Campaign secondary issue and seed editing require their own approved authorities.
   case 'secondary':case 'reroll':return null;
  }

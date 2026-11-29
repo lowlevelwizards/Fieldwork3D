@@ -274,7 +274,7 @@ try{
       assert.ok(await frames.count()>=3,'helmet cuts lack visual cards');
       for(let i=0;i<await frames.count();i++){const frame=frames.nth(i);await frame.scrollIntoViewIfNeeded();await page.waitForFunction(el=>el.dataset.thumbnail!=='pending',await frame.elementHandle(),{timeout:20000});assert.equal(await frame.getAttribute('data-thumbnail'),'rendered');}
      }
-     const identitySection=page.locator('[data-detail-section="Identity"]');if(await identitySection.count())await identitySection.click();
+     await page.getByRole('button',{name:'Identity',exact:true}).click();
      await page.locator('[data-appearance-group="identity-skin"]').click();
      assert.equal(await page.locator('.fw-studio-equipment-preview').getAttribute('data-visible-face'),'true');
      await page.getByRole('button',{name:'View',exact:true}).click();

@@ -20,3 +20,6 @@ PR #2097 merged as 698e558; all four routed workflows passed, including integrat
 
 ## ST9 successor branch
 Component-specific crops and helmet viewing directions, explicit reset to current context, stable same-context manual camera. Staged against PR #2098 exact head while its acceptance runs; not yet production validated.
+
+## ST10
+Dedicated identity drawer, inline rename pencil and shared persisted identification palette for Standalone, Quick and Campaign. Campaign uses existing authority. Physical-device acceptance and final back routing remain open.

@@ -1,5 +1,5 @@
 /** Opt-in standalone Studio integration. Edits affect only a disposable roster. */
-import {initialRoster,equipRosterGear,equipRosterCarryGear,equipRosterCatalogPreset,setRosterWardrobe,equipRosterFieldInventory,renameRosterMember,cycleRosterAppearance} from '../breach-roster.ts';
+import {initialRoster,equipRosterGear,equipRosterCarryGear,equipRosterCatalogPreset,setRosterWardrobe,equipRosterFieldInventory,renameRosterMember,setRosterOperatorColor,cycleRosterAppearance} from '../breach-roster.ts';
 import {studioDetailedSources,studioDetailedThumbnail,equipStudioDetailedGear} from './detailed-gear.ts';
 import {quoteQuickPlayArsenalEdit,applyQuickPlayArsenalEdit} from '../arsenal/quickplay-adapter.ts';
 import {createStudioOperatorEquipment} from './operator-equipment.ts';
@@ -37,7 +37,7 @@ const equipment=createStudioOperatorEquipment({
  inspection:true,
  readOriginal:id=>draft.readBaseline().members.find(m=>m.id===id)??null,
  resetAppearance:id=>{const original=draft.readBaseline().members.find(m=>m.id===id);return !!original&&draft.change(id,roster=>setRosterWardrobe(roster,id,original.wardrobe??initialWardrobe()))==='changed';},
- identity:{rename:(id,name)=>draft.change(id,r=>renameRosterMember(r,id,name))==='changed',reroll:id=>draft.change(id,r=>cycleRosterAppearance(r,id))==='changed'},
+ identity:{rename:(id,name)=>draft.change(id,r=>renameRosterMember(r,id,name))==='changed',color:(id,color)=>draft.change(id,r=>setRosterOperatorColor(r,id,color))==='changed',reroll:id=>draft.change(id,r=>cycleRosterAppearance(r,id))==='changed'},
  listOperators:()=>draft.read().members,
  secondary:{quote:(id,recipe)=>quoteStudioSecondary(draft.read(),id,recipe),choose:(id,recipe)=>draft.change(id,roster=>applyStudioSecondary(roster,id,recipe))==='changed'},
  presets:(host,id,view)=>mountStudioPresets(host,{...view,read:()=>draft.read().members.find(m=>m.id===id)??null,
