@@ -111,6 +111,9 @@ export class CampaignKitPreview{
  private focusFrame:number|null=null;
  /** The camera projection and WebGL backing surface change only on resize. */
  private studioBounds:THREE.Box3|null=null;
+ private readonly studioBoundsSize=new THREE.Vector3();
+ private readonly cameraAim=new THREE.Vector3();
+ private readonly studioVisibilityChange=()=>{if(document.hidden)this.stopInspectionIdle();else this.startInspectionIdle();};
  private renderedWidth=0;
  private renderedHeight=0;
  /** Coalesce bursty pointermove events to one render per display frame. */
@@ -164,6 +167,7 @@ export class CampaignKitPreview{
    host.addEventListener('keydown',this.keyDown);
    this.observer=new ResizeObserver(()=>this.scheduleResize());
    this.observer.observe(host);
+   if(this.chromeOwner==='studio')document.addEventListener('visibilitychange',this.studioVisibilityChange);
    this.startInspectionIdle();
    // updateEquipment already painted the initial pose. Subsequent resize
    // notifications redraw only when dimensions actually change.
@@ -258,6 +262,7 @@ export class CampaignKitPreview{
    this.rig.root.updateWorldMatrix(true,true);
    const bounds=visibleArmoryBounds(this.rig.root);
    this.studioBounds=bounds.isEmpty()?null:bounds;
+   if(this.studioBounds)this.studioBounds.getSize(this.studioBoundsSize);
   }
   const [height,radius,rise]=this.operatorFocus(this.focusArea);
   this.focusHeight=height;this.focusRadius=radius;this.focusRise=rise;
@@ -1011,6 +1016,7 @@ export class CampaignKitPreview{
  private startInspectionIdle():void{
   if(this.idleFrame!==null||!this.renderer||!this.inspectionAnimation||this.inspectionPoseId!=='low')return;
   if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+  if(this.chromeOwner==='studio'&&document.hidden)return;
   this.idleStarted=performance.now();
   const frame=(now:number)=>{
    this.idleFrame=null;
@@ -1062,7 +1068,7 @@ export class CampaignKitPreview{
   let baseRadius=center?Math.max(19,Math.min(48,
    (this.inspectionSize?.length()??8)*2.35)):this.focusRadius;
   if(this.chromeOwner==='studio'&&!center&&this.studioBounds){
-   const size=this.studioBounds.getSize(new THREE.Vector3());
+   const size=this.studioBoundsSize;
    const width=Math.abs(Math.sin(this.azimuth))*size.x+Math.abs(Math.cos(this.azimuth))*size.z;
    const halfHorizontal=Math.tan(THREE.MathUtils.degToRad(this.camera.fov*.5))*Math.max(.15,this.camera.aspect);
    baseRadius=Math.max(baseRadius,width/(2*halfHorizontal)*1.18);
@@ -1071,7 +1077,7 @@ export class CampaignKitPreview{
   this.camera.position.set((center?.x??0)+radius*Math.cos(this.azimuth),
    center?center.y+radius*.38:this.focusHeight+this.focusRise,
    (center?.z??0)+radius*Math.sin(this.azimuth));
-  this.camera.lookAt(center??new THREE.Vector3(0,this.focusHeight,0));
+  this.camera.lookAt(center??this.cameraAim.set(0,this.focusHeight,0));
   if(this.inspectionBox?.visible)this.inspectionBox.updateMatrixWorld(true);
   if(this.carryMarker&&this.selectedCarryLocation==='backpack')
    this.carryMarker.visible=Math.cos(this.azimuth)<-.2;
@@ -1079,6 +1085,7 @@ export class CampaignKitPreview{
   this.syncHotspots();
  }
  dispose(){
+  if(this.chromeOwner==='studio')document.removeEventListener('visibilitychange',this.studioVisibilityChange);
   if(this.idleFrame!==null)cancelAnimationFrame(this.idleFrame);
   this.idleFrame=null;
   if(this.resizeFrame!==null)cancelAnimationFrame(this.resizeFrame);

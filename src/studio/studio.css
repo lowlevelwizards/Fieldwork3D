@@ -53,15 +53,15 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 }
 
 /* SU5.1: chronological session history; labels identify the affected operator. */
-.fw-studio-equipment-identity{gap:8px;align-items:center;flex-wrap:wrap}
 .fw-studio-history{display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
 .fw-studio-history button{min-height:44px;min-width:44px;padding:5px 8px;border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm);background:var(--fw-panel);color:var(--fw-text);font:600 11px var(--fw-font-action)}
 .fw-studio-history button:disabled{opacity:.45;cursor:not-allowed}
 
 /* SU6.1: contextual tabs and horizontally scrolling authored material swatches. */
-.fw-studio-drawer-tabs{display:flex;gap:4px;align-items:center;justify-content:center;padding:3px}
-.fw-studio-drawer-tabs button,.fw-studio-appearance-choice{min-height:44px;padding:5px 8px;background:var(--fw-panel-deep);border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm);color:var(--fw-text);font:600 11px var(--fw-font-action)}
-.fw-studio-drawer-tabs button[aria-pressed=true]{background:var(--fw-control-active)}
+.fw-studio-drawer-tabs{display:flex;gap:4px;align-items:center;justify-content:flex-start;padding:3px;border-bottom:1px solid #61796c66}
+.fw-studio-drawer-tabs button{min-height:44px;padding:5px 8px;border-radius:var(--fw-radius-sm);background:transparent;border:0;color:var(--fw-text-muted);font:700 13px var(--fw-font-menu);flex:1}
+.fw-studio-appearance-choice{min-height:44px;padding:5px 8px;background:var(--fw-panel-deep);border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm);color:var(--fw-text);font:600 11px var(--fw-font-action)}
+.fw-studio-drawer-tabs button[aria-pressed=true]{background:transparent;color:var(--fw-text-warm);box-shadow:inset 0 -2px var(--fw-brass)}
 .fw-studio-appearance-group h3{font:700 12px var(--fw-font-menu);margin:3px 6px}
 .fw-studio-appearance-choices{display:flex;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;padding:4px}
 .fw-studio-appearance-choice{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;flex:0 0 94px;text-align:center}
@@ -70,7 +70,7 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 .fw-studio-swatch{display:block;width:80px;height:42px;border-radius:3px;image-rendering:pixelated;object-fit:cover}
 
 /* SU6.1d: one visible setting group, preserving the character viewport. */
-.fw-studio-appearance-picker{display:block;max-width:100%;min-height:36px;margin:2px auto;padding:4px 8px;border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm);background:var(--fw-panel);color:var(--fw-text);font:600 12px var(--fw-font-action)}
+.fw-studio-appearance-picker{display:block;max-width:100%;min-height:44px;margin:2px auto;padding:4px 8px;border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm);background:var(--fw-panel);color:var(--fw-text);font:600 12px var(--fw-font-action)}
 .fw-studio-appearance-choice small{font-size:10px;font-weight:400;line-height:1.2}
 
 /* SU6.2d: cosmetic items share the horizontal item card presentation. */
@@ -79,7 +79,7 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 
 /* SU6.3: reuse original camouflage browsing controls in a scoped disclosure. */
 .fw-studio-camo-library{padding:4px 6px;border-top:1px solid var(--fw-panel-border)}
-.fw-studio-camo-library summary{cursor:pointer;font:700 12px var(--fw-font-menu);padding:6px 0}
+.fw-studio-camo-library summary{cursor:pointer;font:700 12px var(--fw-font-menu);padding:12px 0;min-height:44px;box-sizing:border-box}
 .fw-studio-camo-library .fw-material-browser{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
 .fw-studio-camo-library .fw-material-search{min-height:34px;max-width:100%;flex:1 1 170px}
 .fw-studio-camo-library .fw-material-filter-row{display:flex;gap:4px;flex-wrap:wrap}
@@ -176,15 +176,12 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 .fw-studio-equipment-zones button{font:700 13px var(--fw-font-menu);text-transform:uppercase}
 
 /* SR7 / SR12 groundwork: operator tools live in one overflow, not rows of permanent buttons. */
-.fw-studio-equipment-identity{position:relative;justify-content:space-between;gap:4px;flex-wrap:nowrap;min-height:44px;padding:0 4px;z-index:5}
+.fw-studio-equipment-identity{position:relative;justify-content:space-between;align-items:center;gap:4px;flex-wrap:nowrap;min-height:44px;padding:0 4px;z-index:5}
 .fw-studio-equipment-identity select{min-width:0;max-width:calc(100% - 52px);border:0;background:transparent;color:var(--fw-text-warm);font:800 19px var(--fw-font-display);padding:0 6px}
 .fw-studio-equipment-identity>button{background:transparent;border:0;font:700 16px var(--fw-font-action);min-width:44px}
 .fw-studio-operator-menu{position:absolute;right:0;top:100%;z-index:10;display:grid;gap:4px;min-width:min(260px,100%);max-width:100%;padding:8px;background:var(--fw-panel-deep);border:1px solid var(--fw-panel-border);border-radius:8px;box-shadow:0 5px 18px #0005}
 .fw-studio-operator-menu>button,.fw-studio-operator-menu .fw-studio-identity-actions button,.fw-studio-operator-menu .fw-studio-history button{min-height:44px;background:transparent;border:0;color:var(--fw-text);font:700 13px var(--fw-font-menu);padding:5px 9px;text-align:left}
 .fw-studio-operator-menu .fw-studio-history,.fw-studio-operator-menu .fw-studio-identity-actions{justify-content:flex-start;border-bottom:1px solid #61796c55;flex-wrap:wrap}
-.fw-studio-drawer-tabs{justify-content:flex-start;border-bottom:1px solid #61796c66}
-.fw-studio-drawer-tabs button{background:transparent;border:0;color:var(--fw-text-muted);font:700 13px var(--fw-font-menu);flex:1}
-.fw-studio-drawer-tabs button[aria-pressed=true]{background:transparent;color:var(--fw-text-warm);box-shadow:inset 0 -2px var(--fw-brass)}
 
 /* SR8: one image surface, generous silhouettes, no repeated card metadata. */
 .fw-studio-equipment-drawer .fw-outfitter-gallery[data-presentation=studio] .fw-outfitter-option{flex-basis:clamp(104px,29vw,144px);width:clamp(104px,29vw,144px)!important;padding:3px!important;gap:3px;border:1px solid #61796c66!important;background:#263830!important}

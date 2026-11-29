@@ -49,6 +49,15 @@ try{
    assert.equal(await page.locator('.fw-studio-equipment-preview .campaign-kit-zoom,.fw-studio-equipment-preview .campaign-kit-preview-pose-toggle').count(),0,'duplicate renderer controls');
    const coldMs=Date.now()-started,initial=await page.evaluate(()=>({...window.__studioAcceptance}));
    await page.screenshot({path:output+'/'+view.name+'-items.png'});
+   if(view.name!=='desktop'){
+    await page.locator('[data-group="head"]').click();
+    await page.locator('.fw-studio-equipment-drawer').waitFor({state:'hidden'});
+    const overview=await preview.boundingBox();
+    assert.ok(overview&&overview.height>=box.height,view.name+' overview did not recover stage space');
+    await page.screenshot({path:output+'/'+view.name+'-overview.png'});
+    await page.locator('[data-group="head"]').click();
+    await page.locator('.fw-studio-equipment-drawer').waitFor({state:'visible'});
+   }
    if(view.name==='desktop'){
     const equipped=page.locator('.fw-studio-item-host [data-item-id][data-equipped="true"]');
     const before=await equipped.first().getAttribute('data-item-id');
@@ -77,18 +86,22 @@ try{
     await page.getByRole('button',{name:'Operator actions',exact:true}).click();
     await page.getByRole('button',{name:'CARRY',exact:true}).click();
     await page.locator('.fw-field-inventory[data-carry-mode="unified"]').waitFor({state:'visible'});
+    await page.screenshot({path:output+'/desktop-carry.png'});
     await page.getByRole('button',{name:'BACK TO ITEMS',exact:true}).click();
     await page.getByRole('button',{name:'Operator actions',exact:true}).click();
     await page.getByRole('button',{name:'LIBRARY',exact:true}).click();
     await page.getByRole('button',{name:'Saved presets',exact:true}).click();
+    await page.screenshot({path:output+'/desktop-presets.png'});
     await page.getByLabel('Preset name',{exact:true}).fill('Studio acceptance');
     await page.getByRole('button',{name:'SAVE CURRENT',exact:true}).click();
     assert.ok(await page.evaluate(()=>JSON.parse(localStorage.getItem('fieldwork3d.operator-studio-presets.v1')??'{}').presets?.some(x=>x.name==='Studio acceptance')));
     await page.getByRole('button',{name:'BACK TO ITEMS',exact:true}).click();
     await page.getByRole('button',{name:'Arsenal',exact:true}).click();
     await page.locator('.fw-studio-arsenal-gallery .arsenal-shell').waitFor({state:'visible'});
+    await page.screenshot({path:output+'/desktop-arsenal.png'});
     await page.getByRole('button',{name:'OPEN WORKBENCH',exact:true}).first().click();
     await page.locator('.fw-studio-arsenal-editor .arsenal-wb-embedded canvas').waitFor({state:'visible',timeout:45000});
+    await page.screenshot({path:output+'/desktop-workbench.png'});
     await page.locator('.fw-studio-header').getByRole('button',{name:'Back',exact:true}).click();
     await page.locator('.fw-studio-arsenal-gallery').waitFor({state:'visible'});
     await page.locator('.fw-studio-header').getByRole('button',{name:'Back',exact:true}).click();
@@ -135,6 +148,10 @@ try{
       await page.screenshot({path:output+'/catalog-'+slot+'.png'});
      }
      await writeFile(output+'/catalog-audit.json',JSON.stringify(audit,null,2));
+     const missing=audit.filter(x=>x.state==='unavailable');
+     report.push({view:'catalog',total:audit.length,missing,states:audit.reduce((acc,x)=>(acc[x.state]=(acc[x.state]??0)+1,acc),{})});
+     assert.ok(audit.length>=132,'catalog coverage regressed');
+     assert.ok(audit.every(x=>['rendered','empty','restricted','unavailable'].includes(x.state)),'unresolved catalog state');
      await page.locator('[data-group="equipment"]').waitFor({state:'visible'});
      await page.locator('.fw-studio-subcategories').getByRole('button',{name:'Carry',exact:true}).click();
      await page.locator('.fw-field-inventory[data-carry-mode="unified"]').waitFor({state:'visible'});

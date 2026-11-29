@@ -19,3 +19,18 @@ Commit stages to feature branch; batch releases only after critical build and sm
 
 ## Acceptance
 One control owner, no duplicate controls, no raw IDs in player surfaces, no outer scroll for standard operator editing, one intentional gallery scroll, usable viewport in both orientations, 44px touch targets where practical, stable camera and selection, no storage changes until explicit apply, rollback on save failure, no leaked resources. Record device and performance limitations honestly.
+
+## Rolling release checkpoint — Release D / 3de08a9
+
+Pages deployment 46277313086 succeeded, including public-build verification. PR #2084 passed 20 active checks, including integration and the Studio browser smoke. The full catalog sweep was not enabled on that branch. Earlier Release C sweep: 132 cards, 117 rendered, 10 intentionally empty, 2 restricted, 3 unavailable. Do not interpret the new wedge/NVG mesh resolver as a confirmed reduction of that count.
+
+| Scope | State |
+| --- | --- |
+| SR0–8 | Shipped foundation, grouped navigation, compact drawer, camera and thumbnail composition |
+| SR9–10 | Catalog sweep and clothing inspection shipped; full accessory/appearance parity and final missing preview review still open |
+| SR11–16 | Carry, library, equipped Arsenal entry, inspection and debug separation shipped |
+| SR17–18 | Responsive and caching improvements shipped; new acceptance branch improves touch targets, removes duplicate style declarations, stops hidden-tab idle scheduling and reuses camera vectors |
+| SR19–20 | Mode smoke and contextual phone-sized captures exist; expanded catalog/overview/library/Arsenal acceptance pending |
+| SR21–22 | Limited scoped cleanup; retain legacy fallback until visual and functional parity demonstrated; final cutover not declared complete |
+
+The new browser checkpoint records catalog state counts and exception IDs, verifies overview space recovery and captures Carry, presets, Arsenal and workbench. Browser captures use Chromium with software WebGL, not a physical iPhone or GPU benchmark. No production movement/gameplay or saved equipment changes are part of this scope.

@@ -57,3 +57,13 @@ test('secondary inspector coalesces pointer renders and only resizes on change',
  assert.match(code,/if\(this\.frameId!==null\)cancelAnimationFrame\(this\.frameId\)/);
  assert.match(code,/this\.frameId=null;this\.observer\.disconnect\(\)/);
 });
+
+test('Studio pauses its idle scheduler on hidden tabs and releases the visibility listener',()=>{
+ const code=src('equipment-preview.ts');
+ assert.match(code,/studioVisibilityChange=\(\)=>\{if\(document\.hidden\)this\.stopInspectionIdle\(\);else this\.startInspectionIdle\(\);\}/);
+ assert.match(code,/document\.addEventListener\('visibilitychange',this\.studioVisibilityChange\)/);
+ assert.match(code,/document\.removeEventListener\('visibilitychange',this\.studioVisibilityChange\)/);
+ assert.match(code,/this\.studioBounds\.getSize\(this\.studioBoundsSize\)/);
+ const draw=code.slice(code.indexOf(' private draw(){'),code.indexOf(' dispose(){'));
+ assert.doesNotMatch(draw,/new THREE\.Vector3/);
+});
