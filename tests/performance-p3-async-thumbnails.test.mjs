@@ -47,7 +47,14 @@ test('P3.B async GPU target and pixel buffer are dedicated and bounded',()=>{
 });
 
 test('P3.B invalidates late GPU work on kit swaps or preview disposal',()=>{
- assert.match(preview,/this\.thumbnailRevision\+\+;\s*this\.modelThumbCache\.clear\(\)/);
+ // Every visual change retires in-flight GPU work. Studio's retained
+ // thumbnails are keyed to the complete visual snapshot; legacy clears.
+ const update=preview.slice(preview.indexOf(' updateEquipment('),preview.indexOf(' private rememberThumbnail('));
+ assert.match(update,/this\.thumbnailRevision\+\+;\s*if\(this\.chromeOwner!=='studio'\)this\.modelThumbCache\.clear\(\)/);
+ assert.match(preview,/studioThumbnailKey\(this\.visualKey,target\)/);
+ assert.match(preview,/requestedRevision!==this\.thumbnailRevision/);
+ const dispose=preview.slice(preview.indexOf(' dispose(){'));
+ assert.match(dispose,/this\.modelThumbCache\.clear\(\)/);
  assert.match(preview,/revision!==this\.thumbnailRevision/);
  assert.match(preview,/if\(!this\.renderer\|\|revision!==this\.thumbnailRevision\)return null/);
  assert.match(preview,/this\.thumbnailRevision\+\+;\s*this\.thumbnailTarget\?\.dispose/);

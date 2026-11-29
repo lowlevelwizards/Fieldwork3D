@@ -241,3 +241,46 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 .fw-studio-accessory-thumb[data-thumbnail=empty]{position:relative;color:transparent}
 .fw-studio-accessory-thumb[data-thumbnail=empty]::after{content:"";width:42%;aspect-ratio:1;border:2px solid var(--fw-text-faint);border-radius:50%;background:linear-gradient(135deg,transparent 47%,var(--fw-text-faint) 48%,var(--fw-text-faint) 52%,transparent 53%)}
 .fw-studio-accessory-thumb[data-thumbnail=unavailable],.fw-studio-accessory-thumb[data-thumbnail=restricted],.fw-studio-equipment-drawer .fw-outfitter-gallery-image[data-thumbnail=unavailable],.fw-studio-equipment-drawer .fw-outfitter-gallery-image[data-thumbnail=restricted]{font:600 11px var(--fw-font-menu);color:var(--fw-text-muted);text-align:center;padding:4px;box-sizing:border-box}
+
+/* SR6/SR17 polish: chunky bespoke category silhouettes, not another row of controls. */
+.fw-studio-equipment-zones button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;line-height:1.05;color:var(--fw-text-muted);border:0;background:transparent;min-height:48px}
+.fw-studio-equipment-zones button::before{content:"";width:23px;height:23px;display:block;background:currentColor;mask:var(--studio-category-icon) center/contain no-repeat;-webkit-mask:var(--studio-category-icon) center/contain no-repeat}
+.fw-studio-equipment-zones button[aria-pressed=true]{color:var(--fw-text-warm);background:var(--fw-panel-raised);box-shadow:inset 0 -2px var(--fw-brass)}
+.fw-studio-equipment-zones button[data-group=weapons]{--studio-category-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M2%208h5V5h9v3h6v3h-9l-2%207H7l2-7H2z%22%2F%3E%3C%2Fsvg%3E")}
+.fw-studio-equipment-zones button[data-group=head]{--studio-category-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M3%2013V9l4-5h10l4%205v4l-4%202h-4v-2H3z%22%2F%3E%3C%2Fsvg%3E")}
+.fw-studio-equipment-zones button[data-group=clothing]{--studio-category-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M7%203h3l2%203%202-3h3l6%205-4%205-3-2v10H8V11l-3%202-4-5z%22%2F%3E%3C%2Fsvg%3E")}
+.fw-studio-equipment-zones button[data-group=armor]{--studio-category-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M5%203h4v4h6V3h4l3%206-2%2012H4L2%209zm2%2010v5h10v-5z%22%2F%3E%3C%2Fsvg%3E")}
+.fw-studio-equipment-zones button[data-group=gear]{--studio-category-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M8%202h8v3h3l2%205v11H3V10l2-5h3zm2%202v2h4V4zM6%2013v5h12v-5z%22%2F%3E%3C%2Fsvg%3E")}
+.fw-studio-equipment-zones button[data-group=equipment]{--studio-category-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M4%206h16l2%204v11H2V10zm4-3h8v3H8zm3%207v3H8v2h3v3h2v-3h3v-2h-3v-3z%22%2F%3E%3C%2Fsvg%3E")}
+@media(orientation:portrait){.fw-studio-equipment-zones button{flex:1 0 48px;min-width:48px;padding:3px 2px;font-size:10px;letter-spacing:0}}
+@media(orientation:landscape) and (max-height:650px){.fw-studio-equipment-zones button{flex-direction:row;gap:5px;min-height:44px}.fw-studio-equipment-zones button::before{width:19px;height:19px}}
+.fw-studio-shell :is(button,select,input,summary):focus-visible{outline:2px solid var(--fw-brass);outline-offset:2px}
+.fw-studio-operator-menu,.fw-studio-view-menu{max-height:min(55dvh,300px);overflow-y:auto;overscroll-behavior:contain}
+.fw-studio-view-menu button:disabled{opacity:.45}
+.fw-studio-history button{min-width:64px}
+
+/* SR15: embedded Arsenal shares Studio's hierarchy without changing standalone Arsenal or the inspection renderer. */
+.fw-studio-arsenal-gallery .arsenal-shell{gap:8px;padding:4px 8px}
+.fw-studio-arsenal-gallery .arsenal-layout{gap:10px;padding-bottom:8px}
+.fw-studio-arsenal-gallery .arsenal-weapon-categories{gap:4px;margin:0;padding:0;border-bottom:1px solid #61796c66}
+.fw-studio-arsenal-gallery .arsenal-weapon-categories button{min-width:0;min-height:44px;border:0;border-radius:0;background:transparent;color:var(--fw-text-muted);font:700 13px var(--fw-font-menu)}
+.fw-studio-arsenal-gallery .arsenal-weapon-categories button[aria-pressed=true]{color:var(--fw-text-warm);background:transparent;box-shadow:inset 0 -2px var(--fw-brass)}
+.fw-studio-arsenal-gallery .arsenal-hero{border:0;border-radius:5px;padding:10px;min-height:0;gap:8px;background:#263830}
+.fw-studio-arsenal-gallery .arsenal-hero h2{font:800 clamp(22px,3vw,34px)/1.05 var(--fw-font-display)}
+.fw-studio-arsenal-gallery .arsenal-hero .hint:not(.arsenal-glock-description){display:none}
+.fw-studio-arsenal-gallery .arsenal-hero-open{min-height:44px;margin-top:4px;border:0;border-radius:5px;background:var(--fw-brass);color:#192b24}
+.fw-studio-arsenal-gallery .arsenal-browser{gap:7px}
+.fw-studio-arsenal-gallery .arsenal-controls{align-items:center;gap:6px}
+.fw-studio-arsenal-gallery .arsenal-controls>div>.arsenal-overline{display:none}
+.fw-studio-arsenal-gallery .arsenal-control-heading{font:700 15px var(--fw-font-menu);letter-spacing:0}
+.fw-studio-arsenal-gallery .arsenal-filters{gap:4px;padding-bottom:4px}
+.fw-studio-arsenal-gallery .arsenal-filter{border:0;background:transparent;min-height:44px;padding:4px 9px}
+.fw-studio-arsenal-gallery .arsenal-filter[aria-pressed=true]{background:var(--fw-panel-raised);color:var(--fw-text-warm);box-shadow:inset 0 -2px var(--fw-brass)}
+.fw-studio-arsenal-gallery .arsenal-grid{gap:6px}
+.fw-studio-arsenal-gallery .arsenal-card{position:relative;min-height:0;gap:4px;padding:5px;border-radius:5px;background:#263830;border-color:#61796c66}
+.fw-studio-arsenal-gallery .arsenal-card[aria-pressed=true]{border-color:var(--fw-sage);background:#263830}
+.fw-studio-arsenal-gallery .arsenal-card[aria-pressed=true]::after{content:"";position:absolute;top:7px;right:7px;width:7px;height:7px;border-radius:50%;background:white}
+.fw-studio-arsenal-gallery .arsenal-card .model{font:700 15px/1.15 var(--fw-font-menu);letter-spacing:0}
+.fw-studio-arsenal-editor .arsenal-wb-embedded .arsenal-wb-head{padding:4px 8px;gap:6px}
+.fw-studio-arsenal-editor .arsenal-wb-embedded .arsenal-wb-action{border:0;background:var(--fw-panel-raised);border-radius:5px}
+@media(max-width:640px){.fw-studio-arsenal-gallery .arsenal-hero{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}.fw-studio-arsenal-gallery .arsenal-hero-media{aspect-ratio:3/1}.fw-studio-arsenal-gallery .arsenal-controls>div{display:none}.fw-studio-arsenal-gallery .arsenal-card .model{font-size:13px}}

@@ -49,6 +49,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
  createWorkspace:()=>Workspace=createEquipmentWorkspace):StudioWorkspaceMount{
  const workspace=createWorkspace();
  const azimuths=new Map<string,number>();
+ const zooms=new Map<string,number>();
  const appearanceMemory=new Map<string,{groupId?:string;scroll:Map<string,number>;expanded?:Set<string>}>();
  const itemGroupMemory=new Map<string,string>();
  let mounted=false,held=true,clothesOverride:boolean|null=null,inspectionPoseId:InspectionPoseId='low',inspectionAnimation=true;
@@ -83,7 +84,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   const operatorMenu=doc.createElement('div');operatorMenu.className='fw-studio-operator-menu';operatorMenu.hidden=true;
   const operatorMenuToggle=doc.createElement('button');operatorMenuToggle.type='button';operatorMenuToggle.textContent='•••';operatorMenuToggle.setAttribute('aria-label','Operator actions');operatorMenuToggle.setAttribute('aria-expanded','false');
   const setOperatorMenu=(open:boolean)=>{operatorMenu.hidden=!open;operatorMenuToggle.setAttribute('aria-expanded',String(open));};
-  operatorMenuToggle.addEventListener('click',()=>setOperatorMenu(operatorMenu.hidden));
+  operatorMenuToggle.addEventListener('click',()=>{setViewOpen(false);setOperatorMenu(operatorMenu.hidden);});
   if(ports.identity||ports.history||ports.references||ports.carry||ports.presets)identity.append(operatorMenuToggle,operatorMenu);
   const identityActions=doc.createElement('div');identityActions.className='fw-studio-identity-actions';
   const identityButtons:HTMLButtonElement[]=[];
@@ -123,8 +124,11 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    const name=(id:string|null)=>ports.listOperators?.().find(m=>m.id===id)?.callsign??id??'';
    undo.disabled=!state.undoOperator;redo.disabled=!state.redoOperator;
    reset.disabled=!state.dirty&&!state.undoOperator&&!state.redoOperator;
-   undo.textContent=state.undoOperator?'UNDO '+name(state.undoOperator):'UNDO';
-   redo.textContent=state.redoOperator?'REDO '+name(state.redoOperator):'REDO';
+   undo.textContent='UNDO';redo.textContent='REDO';
+   undo.setAttribute('aria-label',state.undoOperator?'UNDO '+name(state.undoOperator):'UNDO');
+   redo.setAttribute('aria-label',state.redoOperator?'REDO '+name(state.redoOperator):'REDO');
+   undo.title=state.undoOperator?'Undo change to '+name(state.undoOperator):'Nothing to undo';
+   redo.title=state.redoOperator?'Redo change to '+name(state.redoOperator):'Nothing to redo';
   }
   const viewControls=doc.createElement('div');viewControls.className='fw-studio-view-controls';
   const viewToggle=doc.createElement('button');viewToggle.type='button';viewToggle.textContent='View';viewToggle.setAttribute('aria-expanded','false');
@@ -136,10 +140,10 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    const button=doc.createElement('button');button.type='button';button.textContent=label;
    button.addEventListener('click',()=>{if(!disposed)run();});viewMenu.append(button);return button;
   };
-  viewAction('↶',()=>workspace.preview?.rotateBy(-45));
-  viewAction('↷',()=>workspace.preview?.rotateBy(45));
-  viewAction('−',()=>workspace.preview?.zoomBy(.85));
-  viewAction('+',()=>workspace.preview?.zoomBy(1.18));
+  viewAction('↶',()=>workspace.preview?.rotateBy(-45)).setAttribute('aria-label','Rotate left');
+  viewAction('↷',()=>workspace.preview?.rotateBy(45)).setAttribute('aria-label','Rotate right');
+  viewAction('−',()=>workspace.preview?.zoomBy(.85)).setAttribute('aria-label','Zoom out');
+  viewAction('+',()=>workspace.preview?.zoomBy(1.18)).setAttribute('aria-label','Zoom in');
   viewAction('FIT',()=>{workspace.preview?.resetZoom();workspace.preview?.focusOn('full');});
   
   const clothesToggle=doc.createElement('button');clothesToggle.type='button';
@@ -176,7 +180,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   let activeId:string|null=null,selected:LoadoutSlot|null=null;
   let gallery:ReturnType<Workspace['mountGallery']>|null=null,railGeneration=0,railKey='',rosterKey='';
   const controls=new Map<string,HTMLButtonElement>();
-  const rememberOrbit=()=>{if(activeId&&workspace.preview?.isReady())azimuths.set(activeId,workspace.preview.getAzimuth());};
+  const rememberOrbit=()=>{if(activeId&&workspace.preview?.isReady()){azimuths.set(activeId,workspace.preview.getAzimuth());zooms.set(activeId,workspace.preview.getZoomScale());}};
   function select(slot:LoadoutSlot){if(!disposed&&!referenceActive&&snapshot?.sources.has(slot))actions.selectCategory(route.category===slot?null:slot);}
   function setNote(message:string){note.textContent=message;note.hidden=!message;}
   function closeReference(message?:string,restore=true){
@@ -314,7 +318,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    if(!snapshot){activeId=null;railKey='';railGeneration++;rail.replaceChildren();controls.clear();workspace.releasePreview();drawer.hidden=true;setNote('Select an available operator.');return;}
    const id=snapshot.member.id,changed=id!==activeId;
    const preview=workspace.mountPreview(previewHost,snapshot.member,'full',azimuths.get(id),'studio');
-   if(changed&&azimuths.has(id))preview.setAzimuth(azimuths.get(id)!);
+   if(changed){preview.setAzimuth(azimuths.get(id)??.72);preview.setZoomScale(zooms.get(id)??1);}
    activeId=id;preview.setOnTapSlot(select);applyInspection(preview);
    const nextRailKey=JSON.stringify([id,STUDIO_GROUPS.map(g=>g.slots.filter(s=>snapshot?.sources.has(s)))]);
    if(nextRailKey!==railKey){railKey=nextRailKey;railGeneration++;rail.replaceChildren();controls.clear();
