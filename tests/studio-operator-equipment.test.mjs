@@ -19,7 +19,7 @@ class Node {
  find(predicate){if(predicate(this))return this;for(const c of this.children){const hit=c.find(predicate);if(hit)return hit;}}
 }
 function setup(){
- const doc={activeElement:null,defaultView:{confirm:()=>true},createElement(tag){return new Node(this,tag);}};
+ const doc={activeElement:null,defaultView:{confirm:()=>true,location:{search:''}},createElement(tag){return new Node(this,tag);}};
  doc.body=doc.createElement('body');const host=doc.createElement('div');doc.body.append(host);
  const counts={previews:0,releases:0,galleries:0,retired:0,updates:0};const edits=[],views=[],galleries=[];
  let locked=false,accept=true,missing=false;const members=new Map(['rook','moss'].map(id=>[id,{id,weapon:'m4',appearanceSeed:1,loadout:{slots:{primary:'m4',head:'none',belt:'none'}},magazines:[]}]));
