@@ -404,13 +404,14 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
      },memory,target=>{
       if(disposed||token!==panelGeneration)return null;
       const base={kind:'gear' as const,slot,itemId:current.member.loadout.slots[slot]};
-      if('slot' in target)return workspace.preview?.renderModelThumbnailAsync({...base,appearance:target})??null;
+      const isCurrent=()=>!disposed&&token===panelGeneration;
+      if('slot' in target)return workspace.preview?.renderModelThumbnailAsync({...base,appearance:target},isCurrent)??null;
       const choice=groups.find(g=>g.id===target.groupId)?.choices.find(c=>c.id===target.choiceId);
       if(!choice||choice.disabled)return null;
       const wardrobe=current.member.wardrobe??initialWardrobe();
       // The card shows the named configuration, not the inverse of a selected toggle.
       const proposed=choice.selected?wardrobe:choice.change(wardrobe);
-      return workspace.preview?.renderModelThumbnailAsync({...base,detailPreview:{group:target.groupId,wardrobe:proposed}})??null;
+      return workspace.preview?.renderModelThumbnailAsync({...base,detailPreview:{group:target.groupId,wardrobe:proposed}},isCurrent)??null;
      },group=>{if(!disposed&&token===panelGeneration){identityFace=studioIdentityGroup(slot,group);syncClothes();}});
      return;
     }
@@ -439,7 +440,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    gallery??=workspace.mountGallery(id,{
     host:itemHost,presentation:'studio',sources:gallerySources,kit:current.member.loadout,magazines:current.member.magazines??[],locked:current.locked,
     arsenalDisabled:current.arsenalDisabled||current.locked,
-    renderModel:(slot,itemId)=>workspace.preview?.renderModelThumbnailAsync(current.thumbnailTarget(slot,itemId))??null,
+    renderModel:(slot,itemId)=>workspace.preview?.renderModelThumbnailAsync(current.thumbnailTarget(slot,itemId),()=>!disposed&&selected===slot&&snapshot?.member.id===id&&!referenceActive&&!comparing)??null,
     onEquip:(slot,itemId)=>{
      if(disposed||current.locked)return;
      const changed=ports.equip(id,slot,itemId);
