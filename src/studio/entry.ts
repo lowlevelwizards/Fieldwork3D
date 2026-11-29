@@ -12,7 +12,6 @@ import {openM9Inspector} from '../arsenal/m9-inspector.ts';
 import {mountStudioShell} from './shell.ts';
 import {createStudioRosterDraft} from './roster-draft.ts';
 import {quoteStudioSecondary,applyStudioSecondary} from './secondary-draft.ts';
-import {GLOCK_APPEARANCE_REFERENCES} from '../weapons/geometry/glock-family-silhouettes.ts';
 import {mountStudioPresets} from './preset-panel.ts';
 import {applyStudioAppearancePreset,applyStudioKitPreset} from './kit-presets.ts';
 import {mountStudioCarry,refitStudioCarry} from './carry-panel.ts';
@@ -40,7 +39,7 @@ const equipment=createStudioOperatorEquipment({
  resetAppearance:id=>{const original=draft.readBaseline().members.find(m=>m.id===id);return !!original&&draft.change(id,roster=>setRosterWardrobe(roster,id,original.wardrobe??initialWardrobe()))==='changed';},
  identity:{rename:(id,name)=>draft.change(id,r=>renameRosterMember(r,id,name))==='changed',reroll:id=>draft.change(id,r=>cycleRosterAppearance(r,id))==='changed'},
  listOperators:()=>draft.read().members,
- secondary:{label:member=>{const id=member.loadout.secondary?.weapon;return id?'SIDEARM · '+(GLOCK_APPEARANCE_REFERENCES.find(x=>x.id===id)?.name??id):'ADD SIDEARM';},remove:id=>draft.change(id,roster=>applyStudioSecondary(roster,id,null))==='changed'},
+ secondary:{quote:(id,recipe)=>quoteStudioSecondary(draft.read(),id,recipe),choose:(id,recipe)=>draft.change(id,roster=>applyStudioSecondary(roster,id,recipe))==='changed'},
  presets:(host,id,view)=>mountStudioPresets(host,{...view,read:()=>draft.read().members.find(m=>m.id===id)??null,
   locked:()=>leaving,storage:()=>window.localStorage,
   applyAppearance:preset=>view.current()&&!leaving&&draft.change(id,roster=>applyStudioAppearancePreset(roster,id,preset.wardrobe))==='changed',
