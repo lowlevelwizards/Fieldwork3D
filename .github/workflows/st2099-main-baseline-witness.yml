@@ -1,0 +1,28 @@
+name: ST2099 main baseline movement witness
+on:
+  push:
+    branches: [diagnostics/st-d3-baseline-2099]
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ca02778ea49b0dc809720c56d347d11861668950
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-audit --no-fund
+      - name: Exact main baseline 88-operator physical gate
+        run: |
+          test "$(git rev-parse HEAD)" = "ca02778ea49b0dc809720c56d347d11861668950"
+          node --experimental-strip-types scripts/audit-r7-squad-execution.mjs 11 2700 --d329-cancellation-door-witness --progress --route-quality > "$RUNNER_TEMP/release45.json"
+          node scripts/verify-d3-30-mainline.mjs "$RUNNER_TEMP/release45.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: main-baseline-release45
+          path: ${{ runner.temp }}/release45.json
