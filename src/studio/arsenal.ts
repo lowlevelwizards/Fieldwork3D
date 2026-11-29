@@ -37,10 +37,15 @@ export function createStudioArsenal(ports:StudioArsenalPorts,
   const galleryHost=doc.createElement('div');galleryHost.className='fw-studio-arsenal-gallery';
   const editorHost=doc.createElement('div');editorHost.className='fw-studio-arsenal-editor';editorHost.hidden=true;
   const equipped=ports.equipped?doc.createElement('button'):null;
+  const scope=ports.equipped?doc.createElement('div'):null;
+  if(scope){scope.className='fw-studio-arsenal-scope';host.append(scope);}
   if(equipped){equipped.type='button';equipped.className='fw-studio-equipped-edit';equipped.textContent='EDIT EQUIPPED BUILD';equipped.hidden=true;host.append(equipped);}
   host.append(galleryHost,editorHost);
   let gallery:ReturnType<typeof mountArsenalGallery>;
-  function updateEquipped(){if(equipped)equipped.hidden=!!active||opening||!route.slot||!route.operatorId||!ports.equipped?.(route);}
+  function updateEquipped(){
+   if(equipped)equipped.hidden=!!active||opening||!route.slot||!route.operatorId||!ports.equipped?.(route);
+   if(scope){scope.textContent=route.slot?(route.slot==='primary'?'Primary weapon':'Sidearm')+(active?' · Editing build':' · Browse alternatives'):'Arsenal · Browse saved builds';scope.hidden=!!active;}
+  }
   function showGallery(){
    active=null;editorHost.hidden=true;galleryHost.hidden=false;gallery.setVisible(true);updateEquipped();
   }
@@ -79,13 +84,18 @@ export function createStudioArsenal(ports:StudioArsenalPorts,
    gallery=deps.gallery(galleryHost,{embedded:true,initialCategory:route.slot??'primary',
     onSelectCategory:category=>!disposed&&!active&&!opening&&(route.slot===null||actions.openArsenal(category)),
     openPrimary:primary,secondaryOpen:secondary});
-  }catch(error){equipped?.remove();galleryHost.remove();editorHost.remove();throw error;}
-  equipped?.addEventListener('click',()=>{
+  }catch(error){scope?.remove();equipped?.remove();galleryHost.remove();editorHost.remove();throw error;}
+  function openEquipped(){
    if(disposed||active||opening||!route.slot||!route.operatorId)return;
    const current=ports.equipped?.(route);if(!current)return;
    if(current.kind==='primary'&&route.slot==='primary')primary(current.source,id=>gallery.refreshSavedBuilds?.(id));
    else if(current.kind==='secondary'&&route.slot==='secondary')secondary.glock(current.recipe,()=>gallery.refreshSecondaryBuilds?.());
-  });updateEquipped();
+  }
+  equipped?.addEventListener('click',openEquipped);updateEquipped();
+  // Explicit operator-slot entry edits the issued build directly when a
+  // supported recipe and mode authority are available. Back returns to the
+  // same slot's gallery; a general Arsenal entry remains library-only.
+  if(initial.slot&&initial.operatorId&&ports.equipped?.(initial))openEquipped();
   function retireEditor(){
    const old=active;active=null;
    try{old?.dispose();}finally{if(!disposed)showGallery();}
@@ -100,7 +110,7 @@ export function createStudioArsenal(ports:StudioArsenalPorts,
    },
    dispose(){
     if(disposed)return;disposed=true;
-    try{retireEditor();}finally{try{gallery.dispose();}finally{equipped?.remove();galleryHost.remove();editorHost.remove();}}
+    try{retireEditor();}finally{try{gallery.dispose();}finally{scope?.remove();equipped?.remove();galleryHost.remove();editorHost.remove();}}
    }
   };
  };
