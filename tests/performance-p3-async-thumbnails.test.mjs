@@ -83,3 +83,11 @@ test('P3.B all three production outfitters use async thumbnails, other consumers
  assert.match(source('ui/quick-play-configurator.ts'),/equipmentWorkspace\.mountGallery\(/);
  assert.match(source('ui/equipment-workspace.ts'),/renderModel:\(slot,itemId\)=>current\(\)\?options\.renderModel\(slot,itemId\):null/);
 });
+
+test('Studio rejects obsolete card capture before waiting or submitting GPU work',()=>{
+ const start=preview.indexOf(' async renderModelThumbnailAsync('),end=preview.indexOf(' private releaseThumbnailRig(',start);
+ const section=preview.slice(start,end);
+ assert.ok(section.indexOf('if(!isCurrent())return null;')<section.indexOf('await previous'));
+ assert.match(section,/requestedRevision!==this\.thumbnailRevision\|\|!isCurrent\(\)/);
+ assert.match(section,/finally\{release\(\);\}/);
+});

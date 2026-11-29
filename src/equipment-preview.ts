@@ -159,7 +159,7 @@ export class CampaignKitPreview{
   host.classList.add('campaign-kit-preview');
   host.setAttribute('role','group');
   host.tabIndex=0;
-  host.setAttribute('aria-keyshortcuts','ArrowLeft ArrowRight Home');
+  host.setAttribute('aria-keyshortcuts',this.chromeOwner==='studio'?'ArrowLeft ArrowRight Home + -':'ArrowLeft ArrowRight Home');
   this.updateOrientationLabel();
   const profile=this.chromeOwner==='studio'&&new URLSearchParams(window.location.search).get('studioDebug')==='1';
   this.studioDebugWitness=profile;
@@ -191,6 +191,7 @@ export class CampaignKitPreview{
    host.addEventListener('pointercancel',this.pointerUp);
    host.addEventListener('lostpointercapture',this.pointerUp);
    host.addEventListener('keydown',this.keyDown);
+  if(this.chromeOwner==='studio')host.addEventListener('wheel',this.studioWheel,{passive:false});
    this.observer=new ResizeObserver(()=>this.scheduleResize());
    this.observer.observe(host);
    if(this.chromeOwner==='studio')document.addEventListener('visibilitychange',this.studioVisibilityChange);
@@ -343,7 +344,8 @@ export class CampaignKitPreview{
   // Older carry editors require synchronous images. They retain that API.
   return this.captureModelThumbnail(target,false) as string|null;
  }
- async renderModelThumbnailAsync(target:EquipmentThumbnailTarget):Promise<string|null>{
+ async renderModelThumbnailAsync(target:EquipmentThumbnailTarget,isCurrent:()=>boolean=()=>true):Promise<string|null>{
+  if(!isCurrent())return null;
   if(this.chromeOwner==='studio'&&this.renderer&&this.rig&&this.visualSnapshot){
    const hit=readStudioThumbnail(this.modelThumbCache,studioThumbnailKey(this.visualKey,target));if(hit!==undefined)return hit;
   }
@@ -355,7 +357,7 @@ export class CampaignKitPreview{
   this.thumbnailReadbackTail=new Promise<void>(resolve=>{release=resolve;});
   await previous;
   try{
-   if(!this.renderer||requestedRevision!==this.thumbnailRevision)return null;
+   if(!this.renderer||requestedRevision!==this.thumbnailRevision||!isCurrent())return null;
    return await this.captureModelThumbnail(target,true);
   }finally{release();}
  }
@@ -682,6 +684,7 @@ export class CampaignKitPreview{
   this.host.removeEventListener('pointercancel',this.pointerUp);
   this.host.removeEventListener('lostpointercapture',this.pointerUp);
   this.host.removeEventListener('keydown',this.keyDown);
+  this.host.removeEventListener('wheel',this.studioWheel);
   if(this.dragFrame!==null)cancelAnimationFrame(this.dragFrame);
   this.dragFrame=null;this.pointerId=null;this.host=host;
   host.dataset.previewFocus=this.focusArea;
@@ -692,7 +695,7 @@ export class CampaignKitPreview{
   host.classList.add('campaign-kit-preview');
   host.setAttribute('role','img');
   host.tabIndex=0;
-  host.setAttribute('aria-keyshortcuts','ArrowLeft ArrowRight Home');
+  host.setAttribute('aria-keyshortcuts',this.chromeOwner==='studio'?'ArrowLeft ArrowRight Home + -':'ArrowLeft ArrowRight Home');
   this.updateOrientationLabel();
   if(this.renderer)host.append(this.renderer.domElement);
   if(this.hotspotLayer)host.append(this.hotspotLayer);
@@ -702,6 +705,7 @@ export class CampaignKitPreview{
   host.addEventListener('pointercancel',this.pointerUp);
   host.addEventListener('lostpointercapture',this.pointerUp);
   host.addEventListener('keydown',this.keyDown);
+  if(this.chromeOwner==='studio')host.addEventListener('wheel',this.studioWheel,{passive:false});
   this.observer?.observe(host);
   // Campaign updates the rig immediately after a host swap; avoid a stale
   // pre-update render while preserving the default standalone behavior.
@@ -1038,14 +1042,21 @@ export class CampaignKitPreview{
    ' view. View angle '+degrees+
    ' degrees. Use Left and Right arrow keys to rotate; Home resets the angle.');
  }
+ private studioWheel=(event:WheelEvent)=>{
+  if(!this.renderer||this.chromeOwner!=='studio')return;
+  event.preventDefault();this.cancelStudioOrbit();
+  const pixels=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?this.host.clientHeight:1);
+  this.zoomBy(Math.exp(THREE.MathUtils.clamp(pixels,-180,180)*.002));
+ };
  private keyDown=(event:KeyboardEvent)=>{
+  if(this.chromeOwner==='studio'&&this.renderer&&['+','=','-','_'].includes(event.key)){event.preventDefault();this.zoomBy(event.key==='+'||event.key==='='?.88:1/.88);return;}
   if(!this.renderer||!['ArrowLeft','ArrowRight','Home'].includes(event.key))return;
   event.preventDefault();
   if(this.dragFrame!==null)cancelAnimationFrame(this.dragFrame);
   this.dragFrame=null;
   // The same idempotent camera path powers buttons and keyboard. Home
   // restores the original angle but never discards the active kit focus.
-  if(event.key==='Home'){this.resetOrientation();return;}
+  if(event.key==='Home'){if(this.chromeOwner==='studio')this.resetZoom();this.resetOrientation();return;}
   this.rotateBy((event.key==='ArrowRight'?1:-1)*(event.shiftKey?15:5));
  };
  private pointerDown=(event:PointerEvent)=>{
@@ -1322,6 +1333,7 @@ export class CampaignKitPreview{
   if(this.inspectionBox?.visible)this.inspectionBox.updateMatrixWorld(true);
   if(this.carryMarker&&this.selectedCarryLocation==='backpack')
    this.carryMarker.visible=Math.cos(this.azimuth)<-.2;
+  if(this.studioDebugWitness)this.host.dataset.studioZoom=String(this.zoomScale);
   this.verifyStudioBodyScales();
   this.renderer.render(this.scene,this.camera);
   this.syncHotspots();
@@ -1345,6 +1357,7 @@ export class CampaignKitPreview{
   this.host.removeEventListener('pointercancel',this.pointerUp);
   this.host.removeEventListener('lostpointercapture',this.pointerUp);
   this.host.removeEventListener('keydown',this.keyDown);
+  this.host.removeEventListener('wheel',this.studioWheel);
   if(this.carryMarker){
    this.carryMarker.removeFromParent();this.carryMarker.geometry.dispose();
    this.carryMarker.material.dispose();this.carryMarker=null;
