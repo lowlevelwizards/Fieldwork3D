@@ -16,6 +16,7 @@ import {studioContextPose} from './presentation-context.ts';
 import type {WeaponId} from '../breach-combat.ts';
 import {renderStudioAppearance,clearStudioAppearance} from './appearance-panel.ts';
 import type {AppearanceGroup,AppearanceTab} from './appearance-model.ts';
+import {studioComponentGroups,studioComponentTabs} from './appearance-component.ts';
 import type {StudioRoute} from './navigation.ts';
 import type {StudioWorkspaceActions,StudioWorkspaceMount} from './shell.ts';
 
@@ -94,9 +95,9 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   const weaponFilters=doc.createElement('nav');weaponFilters.className='fw-studio-setting-rail fw-studio-weapon-filters';weaponFilters.setAttribute('aria-label','Weapon class');weaponFilters.hidden=true;
   const appearanceHost=tabs?doc.createElement('div'):null;
   if(tabs&&appearanceHost){tabs.className='fw-studio-drawer-tabs';tabs.setAttribute('aria-label','Customization options');
-   itemHost.className='fw-studio-item-host';appearanceHost.className='fw-studio-appearance-host';drawer.append(tabs,weaponFilters,itemHost,appearanceHost);if(itemPicker)tabs.after(itemPicker);}
+   itemHost.className='fw-studio-item-host';appearanceHost.className='fw-studio-appearance-host';drawer.append(tabs,weaponFilters,itemHost,appearanceHost);if(itemPicker)tabs.before(itemPicker);}
   if(!tabs&&itemHost!==drawer)drawer.append(weaponFilters,itemHost);
-  const tabMemory=new Map<LoadoutSlot,'items'|AppearanceTab>();
+  const tabMemory=new Map<string,AppearanceTab>();
   let panelGeneration=0;
   const referenceHost=ports.references||ports.carry||ports.presets?doc.createElement('div'):null;
   if(referenceHost){referenceHost.className='fw-studio-reference-host';referenceHost.hidden=true;drawer.append(referenceHost);}
@@ -365,24 +366,25 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    }
    if(tabs&&appearanceHost&&ports.appearance){
     const slot=selected,groups=ports.appearance.groups(current.member,slot);
-    const available:('items'|AppearanceTab)[]=['items'];
-    for(const t of ['materials','details'] as const)if(groups.some(g=>g.tab===t))available.push(t);
-    const preferred=tabMemory.get(slot)??'items';
+    const itemGroups=groups.filter(g=>g.tab==='items');
+    const itemKey=id+':'+slot;
+    const remembered=itemGroupMemory.get(itemKey)??'equipment';
+    const itemGroup=itemGroups.find(g=>g.id===remembered);
+    const activeGroup=itemGroup?.id??'equipment';
+    const scoped=studioComponentGroups(groups,slot,activeGroup);
+    const available=studioComponentTabs(scoped);
+    const tabKey=itemKey+':'+activeGroup;
+    const preferred=tabMemory.get(tabKey)??'items';
     const tab=available.includes(preferred)?preferred:'items';
     setDrawerSuggested(tab!=='items');
     tabs.hidden=available.length===1;tabs.replaceChildren();
     for(const t of available){
      const button=doc.createElement('button');button.type='button';button.textContent=t.toUpperCase();button.setAttribute('aria-pressed',String(t===tab));
-     button.addEventListener('click',()=>{if(!disposed&&token===panelGeneration){drawerOverride=null;tabMemory.set(slot,t);showCategory();}});tabs.append(button);
+     button.addEventListener('click',()=>{if(!disposed&&token===panelGeneration){drawerOverride=null;tabMemory.set(tabKey,t);showCategory();}});tabs.append(button);
     }
-    const itemGroups=groups.filter(g=>g.tab==='items');
-    const itemKey=id+':'+slot;
-    const remembered=itemGroupMemory.get(itemKey)??'equipment';
-    const itemGroup=tab==='items'?itemGroups.find(g=>g.id===remembered):undefined;
     if(itemPicker){
-     itemPicker.hidden=tab!=='items'||!itemGroups.length;
+     itemPicker.hidden=!itemGroups.length;
      itemPicker.replaceChildren();
-     const activeGroup=itemGroup?.id??'equipment';
      for(const entry of [{id:'equipment',label:slot==='head'?'Headwear':'Equipment'},...itemGroups]){
       const button=doc.createElement('button');button.type='button';button.dataset.itemGroup=entry.id;button.textContent=entry.label;button.setAttribute('aria-pressed',String(entry.id===activeGroup));
       button.addEventListener('click',()=>{if(!disposed&&token===panelGeneration&&entry.id!==activeGroup){itemGroupMemory.set(itemKey,entry.id);showCategory();}});itemPicker.append(button);
@@ -392,12 +394,13 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
     itemHost.hidden=tab!=='items'||!!itemGroup;appearanceHost.hidden=!itemHost.hidden;
     if(tab!=='items'||itemGroup){
      if(gallery){gallery=null;workspace.retireGallery();}
-     const key=id+':'+slot+':'+tab+(itemGroup?':'+itemGroup.id:'');
+     const key=tabKey+':'+tab;
      let memory=appearanceMemory.get(key);
      if(!memory){memory={scroll:new Map()};appearanceMemory.set(key,memory);}
-     renderStudioAppearance(appearanceHost,itemGroup?[itemGroup]:groups,tab,current.locked,(group,choice)=>{
+     renderStudioAppearance(appearanceHost,scoped,tab,current.locked,(group,choice)=>{
       if(disposed||token!==panelGeneration||current.locked)return;
-      const changed=ports.appearance?.choose(id,slot,group,choice);
+      if(!scoped.some(g=>g.id===group&&g.tab===tab))return;
+     const changed=ports.appearance?.choose(id,slot,group,choice);
       const pattern=groups.find(g=>g.id===group)?.choices.find(c=>c.id===choice)?.camo;
       if(changed&&pattern)recordCamoRecent(pattern);
       refresh();if(!changed)setNote('Appearance change unavailable.');else {workspace.preview?.playStudioEquipFeedback(slot,tab==='details');pulseEquippedCard(appearanceHost,'.fw-studio-appearance-choice[aria-pressed="true"]');}

@@ -249,6 +249,7 @@ try{
       await page.screenshot({path:output+'/accessories-'+kind+'.png'});
      }
      await page.locator('[data-group="head"]').click();
+     await page.locator('[data-item-group="equipment"]').click();
      await page.locator('.fw-studio-drawer-tabs').getByRole('button',{name:'DETAILS',exact:true}).click();
      const helmetCut=page.locator('[data-appearance-group="helmet-cut"]');
      if(await helmetCut.count()){
