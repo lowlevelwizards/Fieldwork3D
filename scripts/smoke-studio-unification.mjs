@@ -115,7 +115,7 @@ try{
     if(process.env.STUDIO_CATALOG_AUDIT==='1'){
      const viewButton=page.getByRole('button',{name:'View',exact:true});
      if(await viewButton.getAttribute('aria-expanded')==='true')await viewButton.click();
-     const slots=[['weapons','primary'],['head','head'],['clothing','top'],['clothing','legs'],['clothing','hands'],['clothing','feet'],['armor','armor'],['gear','rig'],['gear','belt'],['gear','backpack'],['equipment','medical'],['equipment','utility'],['equipment','tactical']];
+     const slots=[['weapons','primary'],['head','head'],['clothing','top'],['clothing','legs'],['clothing','hands'],['clothing','feet'],['armor','armor'],['gear','rig'],['gear','belt'],['gear','backpack'],['equipment','medical'],['equipment','utility']]; // Tactical consumables are intentionally routed through Carry, not catalogOutfitterSources.
      const audit=[];
      for(const [group,slot] of slots){
       const category=page.locator('[data-group="'+group+'"]');
@@ -135,6 +135,11 @@ try{
       await page.screenshot({path:output+'/catalog-'+slot+'.png'});
      }
      await writeFile(output+'/catalog-audit.json',JSON.stringify(audit,null,2));
+     await page.locator('[data-group="equipment"]').waitFor({state:'visible'});
+     await page.locator('.fw-studio-subcategories').getByRole('button',{name:'Carry',exact:true}).click();
+     await page.locator('.fw-field-inventory[data-carry-mode="unified"]').waitFor({state:'visible'});
+     await page.screenshot({path:output+'/catalog-carry.png'});
+     await page.getByRole('button',{name:'BACK TO ITEMS',exact:true}).click();
     }
    }else report.push({view:view.name,coldMs,initial,final:await page.evaluate(()=>({...window.__studioAcceptance}))});
    assert.deepEqual(errors,[],view.name+' page errors');
