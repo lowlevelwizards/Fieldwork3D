@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const src=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 
-test('Campaign and Quick Play both reach the same unified Workbench through the A6 bridge',()=>{
+test('Campaign and Quick Play reach the shared Workbench through opt-in Studio or the A6 fallback',()=>{
  const main=src('src/breach-main.ts'),
   bridge=src('src/breach-equipment-editor-bridge.ts'),
   operations=src('src/breach-operations-board-controller.ts'),
@@ -19,8 +19,16 @@ test('Campaign and Quick Play both reach the same unified Workbench through the 
  assert.match(bridge,/applyQuickPlayArsenalEdit/);
  assert.match(ui,/OPEN ARSENAL/);
  assert.match(operations,/OPEN ARSENAL · FULL WORKBENCH/);
- assert.match(main,/openArsenal:id=>\{void openCampaignArsenal\(id\);/);
- assert.match(main,/openArsenal:id=>\{void openQuickArsenal\(id\);/);
+ // The new Studio is opt-in; both game routes must retain their mode-specific
+ // A6 fallback on disabled/ineligible entry and on asynchronous mount failure.
+ assert.match(main,/openArsenal:id=>\{if\(!studioBridge\.tryOpenUnified\(id,'campaign',\{workspace:'arsenal',slot:'primary',returnCategory:'primary'\},\(\)=>\{void openCampaignArsenal\(id\);\}\)\)void openCampaignArsenal\(id\);\}/);
+ assert.match(main,/openArsenal:id=>\{if\(!studioBridge\.tryOpenUnified\(id,'quick',\{workspace:'arsenal',slot:'primary',returnCategory:'primary'\},\(\)=>\{void openQuickArsenal\(id\);\}\)\)void openQuickArsenal\(id\);\}/);
+ const studio=src('src/operator-studio-bridge.ts');
+ const host=src('src/studio/contextual-host.ts');
+ assert.match(studio,/if\(!unifiedEnabled\(\)\)return false/);
+ assert.match(studio,/if\(current\(\)\)fallback\(\)/);
+ assert.match(studio,/mountContextualStudio\(container,config,mode,selected,cleanup,entry\)/);
+ assert.match(host,/primary:openArsenalWorkbench/);
 });
 
 test('Both Workbench entrypoints preserve authorization, rollback, and legacy fallback',()=>{
