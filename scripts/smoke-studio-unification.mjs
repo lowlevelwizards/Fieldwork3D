@@ -385,8 +385,7 @@ try{
     await page.waitForFunction(()=>document.querySelector('.fw-contextual-studio-overlay .fw-studio-equipment-preview')?.dataset.studioPose==='high');
     await armor.click();
    }
-   await overlay.getByRole('button',{name:'Operator actions',exact:true}).click();
-   const rename=overlay.getByRole('button',{name:'RENAME',exact:true});
+   const rename=overlay.getByRole('button',{name:'Rename operator',exact:true});
    page.once('dialog',dialog=>dialog.accept(name));
    await rename.click();
    await overlay.getByLabel('Select operator',{exact:true}).filter({hasText:name}).waitFor({state:'visible'});
