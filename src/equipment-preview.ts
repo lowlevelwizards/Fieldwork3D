@@ -89,6 +89,7 @@ export class CampaignKitPreview{
  private zoomScale=1;
  private showHeldWeapon=true;
  private clothesOnly=false;
+ private visibleFace=false;
  private inspectionPoseId:InspectionPoseId='low';
  private inspectionAnimation=true;
  private poseToggle:HTMLButtonElement|null=null;
@@ -243,7 +244,7 @@ export class CampaignKitPreview{
   wardrobe?:WardrobeOptions,forceHeldWeapon=false,thumbnail=false):void{
   if(!this.rig)return;
   const clothes=this.clothesOnly&&!thumbnail;
-  if(clothes){const projected=clothesInspection(equipment,wardrobe);equipment=projected.equipment;wardrobe=projected.wardrobe;magazines=[];}
+  if(clothes){const projected=clothesInspection(equipment,wardrobe,this.visibleFace);equipment=projected.equipment;wardrobe=projected.wardrobe;magazines=[];}
   const placements=carryPlacementLedger(equipment,magazines);
   poseOperator(this.rig,{x:0,z:0,heading:0,velocity:0,seconds:0,
    stride:0,injury:0,weapon,
@@ -638,14 +639,14 @@ export class CampaignKitPreview{
  }
  /** Apply the Studio's retained view state in a single rig pose and paint.
   * Individual controls still use their own setters during direct interaction. */
- setStudioInspectionState(held:boolean,clothes:boolean,pose:InspectionPoseId,animation:boolean):void{
+ setStudioInspectionState(held:boolean,clothes:boolean,pose:InspectionPoseId,animation:boolean,visibleFace=false):void{
   if(this.chromeOwner!=='studio'||!inspectionPose(pose))return;
   const changed=this.showHeldWeapon!==held||this.clothesOnly!==clothes||
-   this.inspectionPoseId!==pose||this.inspectionAnimation!==animation;
-  this.host.dataset.clothesOnly=String(clothes);
+   this.inspectionPoseId!==pose||this.inspectionAnimation!==animation||this.visibleFace!==visibleFace;
+  this.host.dataset.clothesOnly=String(clothes);this.host.dataset.visibleFace=String(clothes&&visibleFace);
   if(!changed)return;
   const clothesChanged=this.clothesOnly!==clothes;
-  this.showHeldWeapon=held;this.clothesOnly=clothes;this.inspectionPoseId=pose;this.inspectionAnimation=animation;
+  this.showHeldWeapon=held;this.clothesOnly=clothes;this.inspectionPoseId=pose;this.inspectionAnimation=animation;this.visibleFace=visibleFace;
   this.stopInspectionIdle();
   if(clothesChanged)this.clearTransientSelection(false);
   this.repaintInspectionPose();
