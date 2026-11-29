@@ -37,6 +37,7 @@ const PREVIEW_FOCUS_TARGETS:Record<EquipmentPreviewFocus,readonly [number,number
 export class CampaignKitPreview{
  private host:HTMLElement;
  private operatorId:string;
+ private readonly chromeOwner:'preview'|'studio';
  private readonly scene=new THREE.Scene();
  private readonly camera=new THREE.PerspectiveCamera(34,1,.1,700);
  private renderer:THREE.WebGLRenderer|null=null;
@@ -118,8 +119,8 @@ export class CampaignKitPreview{
   weaponConfiguration?:WeaponConfiguration,
   magazines:readonly MagazineItem[]=[],wardrobe?:WardrobeOptions,
   initialFocus:EquipmentPreviewFocus='full',initialAzimuth=.72,
-  private readonly chromeOwner:'preview'|'studio'='preview'){
-  this.host=host;this.operatorId=id;
+  chromeOwner:'preview'|'studio'='preview'){
+  this.host=host;this.operatorId=id;this.chromeOwner=chromeOwner;
   if(this.chromeOwner==='studio'){this.camera.fov=28;this.camera.updateProjectionMatrix();}
   // Restored operator angles also apply before the first paint, never as a
   // second frame after WebGL and procedural rig initialization.
@@ -745,7 +746,8 @@ export class CampaignKitPreview{
   // Do not traverse the full rig and all worn gear bounds on each 15 Hz
   // breathing frame merely to re-hide those buttons. The independently
   // selected white dot must still follow its real mesh on mobile.
-  if(this.chromeOwner==='studio'||this.host.clientWidth<=620){
+  if(this.chromeOwner==='studio'){this.syncSelectionDot();return;}
+  if(this.host.clientWidth<=620){
    this.syncSelectionDot();
    for(const button of this.hotspotButtons.values())
     if(!button.hidden)button.hidden=true;
