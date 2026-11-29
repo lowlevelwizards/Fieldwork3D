@@ -113,7 +113,8 @@ try{
     await debug.close();
     report.push({view:view.name,coldMs,warmMs,initial,final:await page.evaluate(()=>({...window.__studioAcceptance}))});
     if(process.env.STUDIO_CATALOG_AUDIT==='1'){
-     await page.getByRole('button',{name:'View',exact:true}).click();
+     const viewButton=page.getByRole('button',{name:'View',exact:true});
+     if(await viewButton.getAttribute('aria-expanded')==='true')await viewButton.click();
      const slots=[['weapons','primary'],['head','head'],['clothing','top'],['clothing','legs'],['clothing','hands'],['clothing','feet'],['armor','armor'],['gear','rig'],['gear','belt'],['gear','backpack'],['equipment','medical'],['equipment','utility'],['equipment','tactical']];
      const audit=[];
      for(const [group,slot] of slots){
@@ -130,6 +131,7 @@ try{
        await page.waitForFunction(el=>el.dataset.thumbnail!=='pending',await frame.elementHandle(),{timeout:20000});
        audit.push({slot,id:await card.getAttribute('data-item-id'),state:await frame.getAttribute('data-thumbnail')});
       }
+      await gallery.locator('.fw-outfitter-gallery-scroll').evaluate(el=>{el.scrollLeft=0;});
       await page.screenshot({path:output+'/catalog-'+slot+'.png'});
      }
      await writeFile(output+'/catalog-audit.json',JSON.stringify(audit,null,2));
@@ -189,6 +191,20 @@ try{
     await page.evaluate(()=>window.__studioRestoreStorage());
    }
    await page.screenshot({path:output+'/'+mode+'-contextual-draft.png'});
+   // Capture the actual contextual host at phone dimensions, not only the
+   // detached Studio preview. Keep the same authoritative draft and restore
+   // desktop before the existing save assertions.
+   for(const size of [{name:'portrait',width:390,height:844},{name:'landscape',width:844,height:390}]){
+    await page.setViewportSize({width:size.width,height:size.height});
+    const stage=overlay.locator('.fw-studio-equipment-preview canvas');
+    await stage.waitFor({state:'visible'});
+    const bounds=await stage.boundingBox();assert.ok(bounds&&bounds.width>=150&&bounds.height>=110,mode+' '+size.name+' collapsed stage');
+    const shell=overlay.locator('.fw-studio-shell');
+    const geometry=await shell.evaluate(el=>({w:el.clientWidth,sw:el.scrollWidth}));
+    assert.ok(geometry.sw<=geometry.w+2,mode+' '+size.name+' horizontal overflow');
+    await page.screenshot({path:output+'/'+mode+'-contextual-'+size.name+'.png'});
+   }
+   await page.setViewportSize({width:1280,height:800});
    await apply.click();
    await overlay.waitFor({state:'detached',timeout:30000});
    const after=await saved();assert.ok(after&&after.includes(name),mode+' callsign did not persist');
