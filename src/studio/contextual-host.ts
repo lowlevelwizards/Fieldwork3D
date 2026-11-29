@@ -87,6 +87,7 @@ export function mountContextualStudio(host:HTMLElement,config:OperatorStudioBrid
  });
  const equipment=createStudioOperatorEquipment({
   inspection:true,listOperators:members,
+  readOriginal:id=>studioModeMembers(tx.readBaseline()).find(m=>m.id===id)??null,
   identity:{rename:(id,name)=>stage(id,{kind:'rename',name}),reroll:mode==='quick'?id=>stage(id,{kind:'reroll'}):undefined},
   readOperator:id=>{
    const state=tx.read(),all=studioModeMembers(state),m=all.find(x=>x.id===id);if(!m)return null;

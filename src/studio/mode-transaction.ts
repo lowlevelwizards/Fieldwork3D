@@ -57,7 +57,7 @@ export function createStudioModeTransaction<T extends object>(ports:Ports<T>,lim
   try{ports.onCommitted?.();}catch{/* mode refresh is separate from durable commit */}
   return {ok:true,changed:true};
  }
- return {read:()=>copy(working),stage,undo,redo,reload,commit,dispose:()=>{disposed=true;},
+ return {read:()=>copy(working),readBaseline:()=>copy(baseline),stage,undo,redo,reload,commit,dispose:()=>{disposed=true;},
   get dirty(){return !equal(working,baseline);},get revision(){return revision;},get blocked(){return guard();},
   get undoLabel(){return past.at(-1)?.label??null;},get redoLabel(){return future.at(-1)?.label??null;}};
 }
