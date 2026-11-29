@@ -1,4 +1,5 @@
 import {headwearCamoPixels,headwearCamoSize} from '../operator-headwear-camo.ts';
+import {markingBitmap} from '../operator-identity-marking-art.ts';
 import {createCamoBrowseControls,createCamoFavoriteButton,createCamoResultSummary} from '../operator-material-browser-ui.ts';
 import {readCamoBrowserPrefs,camoBrowseSection} from '../operator-material-browser.ts';
 import {browseStudioPrintChoices,isStudioPrint} from './appearance-browser.ts';
@@ -46,6 +47,11 @@ export function renderStudioAppearance(host:HTMLElement,groups:readonly Appearan
     const empty='slot' in target&&target.id.endsWith('-none');
     frame.dataset.thumbnail=empty?'empty':choice.disabled?'restricted':renderThumbnail?'pending':'unavailable';
     if(empty)frame.textContent='—';else if(choice.disabled)frame.textContent='Restricted';else if(renderThumbnail){frame.textContent='…';jobs.set(b,{frame,target});}else frame.textContent='No preview';
+   }else if(group.id.startsWith('marking:')){
+    const frame=doc.createElement('span');frame.className='fw-studio-marking-thumb';
+    const art=choice.id==='none'?null:markingBitmap(choice.id);
+    if(art){const canvas=doc.createElement('canvas');canvas.width=art.width;canvas.height=art.height;canvas.setAttribute('aria-hidden','true');const ctx=canvas.getContext('2d');if(ctx){const image=ctx.createImageData(art.width,art.height);image.data.set(art.pixels);ctx.putImageData(image,0,0);}frame.append(canvas);}
+    else frame.textContent=choice.id==='none'?'—':'No preview';b.append(frame);
    }else if(choice.hex!==undefined){
     const chip=doc.createElement('span');chip.className='fw-studio-swatch';chip.style.backgroundColor='#'+choice.hex.toString(16).padStart(6,'0');b.append(chip);
    }else if(choice.camo){

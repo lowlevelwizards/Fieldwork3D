@@ -549,6 +549,11 @@ export class CampaignKitPreview{
     {object:pack.active.root},...(pack.harness?[{object:pack.harness}]:[])
    ]);
   }
+  if(this.chromeOwner==='studio'&&slot==='rig'){
+   const looks=resolvedWardrobe(wardrobe,equipment),gear=rig.visualKit.wardrobeGear;
+   const roots=[gear.rig[looks.rigStyle],gear.waistRig[looks.rigStyle]].filter((object):object is THREE.Group=>!!object);
+   if(roots.length)return assembleVisibleThumbnail(roots.map(object=>({object})));
+  }
   const worn=this.previewGearMesh(slot,itemId,equipment,wardrobe,rig);
   if(!worn&&this.chromeOwner==='studio'&&slot==='medical'&&itemId==='medical-trauma'&&equipment.slots.medical===itemId)
    return detachedCatalogModel(rig.medicalPouch);
