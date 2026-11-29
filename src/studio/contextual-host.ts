@@ -18,7 +18,6 @@ import {applyStudioKitPreset} from './kit-presets.ts';
 import {outfitPresetForKit} from '../operator-studio-presets.ts';
 import {initialWardrobe} from '../operator-wardrobe-data.ts';
 import {quoteStudioSecondary} from './secondary-draft.ts';
-import {GLOCK_APPEARANCE_REFERENCES} from '../weapons/geometry/glock-family-silhouettes.ts';
 import {mountArsenalGallery} from '../arsenal/gallery-main.ts';
 import {openArsenalWorkbench} from '../arsenal/workbench-screen.ts';
 import {openGlockWorkbench} from '../arsenal/glock-workbench.ts';
@@ -114,8 +113,7 @@ export function mountContextualStudio(host:HTMLElement,config:OperatorStudioBrid
    applyAppearance:p=>{const m=member(id);return !!m&&view.current()&&stage(id,{kind:'wardrobe',wardrobe:outfitPresetForKit(p.wardrobe,m.loadout)});},
    kitScopeNote:mode==='campaign'?'Campaign uses exact owned primary weapons, available stock and field kit. Current issued sidearm is retained.':'',
    applyKit:p=>view.current()&&stageTransform(id,s=>s.mode==='quick'?{mode:'quick',roster:applyStudioKitPreset(s.roster,id,p)}:{mode:'campaign',campaign:applyStudioCampaignKit(s.campaign,id,p)})}),
-  secondary:mode==='quick'?{label:m=>{const id=m.loadout.secondary?.weapon;return id?'SIDEARM · '+(GLOCK_APPEARANCE_REFERENCES.find(x=>x.id===id)?.name??id):'ADD SIDEARM';},
-   remove:id=>stage(id,{kind:'secondary',recipe:null})}:undefined,
+  secondary:mode==='quick'?{quote:(id,recipe)=>{const state=tx.read();return state.mode==='quick'?quoteStudioSecondary(state.roster,id,recipe):{ok:false,reason:'Unavailable'};},choose:(id,recipe)=>stage(id,{kind:'secondary',recipe})}:undefined,
   history:{read:()=>({undoOperator:tx.undoLabel,redoOperator:tx.redoLabel,dirty:tx.dirty}),
    undo:()=>{const ok=tx.undo();label();return ok;},redo:()=>{const ok=tx.redo();label();return ok;},
    reset:()=>{if(!window.confirm('Discard all unapplied changes and reload current equipment?'))return false;const ok=tx.reload();label();return ok;}}

@@ -26,10 +26,12 @@ import {clothesInspection} from './studio/clothes-inspection.ts';
 import {detachedCatalogModel} from './studio/catalog-preview-model.ts';
 import {studioFullViewDistance,STUDIO_OVERVIEW_PITCH} from './studio/full-view-fit.ts';
 import {studioThumbnailKey,readStudioThumbnail,rememberStudioThumbnail} from './studio/thumbnail-cache.ts';
+import {buildGlockAppearance,clearGlockAppearance} from './weapons/geometry/glock-family-silhouettes.ts';
+import type {GlockRecipe} from './arsenal/glock-saved-builds.ts';
 
 /** Optional explicit authored configuration is for isolated thumbnail capture only. */
 export type EquipmentThumbnailTarget=EquipmentInspectionTarget|
- {kind:'gear';slot:LoadoutSlot;itemId:string;weaponConfiguration?:WeaponConfiguration;appearance?:{slot:WardrobeSlot;id:string};detailPreview?:{group:string;wardrobe:WardrobeOptions}};
+ {kind:'gear';slot:LoadoutSlot;itemId:string;weaponConfiguration?:WeaponConfiguration;appearance?:{slot:WardrobeSlot;id:string};detailPreview?:{group:string;wardrobe:WardrobeOptions};secondaryPreview?:GlockRecipe};
 export type EquipmentPreviewFocus='full'|'head'|'torso'|'weapon'|'carry'|'back'|'belt'|'legs';
 const PREVIEW_FOCUS_TARGETS:Record<EquipmentPreviewFocus,readonly [number,number,number]>={
  full:[34,84,22],head:[57,66,23],torso:[38,69,22],
@@ -78,6 +80,7 @@ export class CampaignKitPreview{
  private thumbnailRevision=0;
  private observer:ResizeObserver|null=null;
  private azimuth=.72;
+ private studioOrbitFrame:number|null=null;
  private pointerId:number|null=null;
  private lastX=0;
  private downX=0;
@@ -194,6 +197,7 @@ export class CampaignKitPreview{
  setOperatorId(id:string):void{
   if(this.operatorId===id)return;
   this.operatorId=id;
+  this.studioBounds=null;
   this.releaseThumbnailRig();
   this.visualKey=null;this.thumbnailRevision++;if(this.chromeOwner!=='studio')this.modelThumbCache.clear();
   // Retire prior person's inspection without painting a stale, detached host.
@@ -268,8 +272,9 @@ export class CampaignKitPreview{
  }
 
  /** Fit the visible operator instead of a fixed rig origin. */
- private fitFullOperator():void{
+ private fitFullOperator(force=false):void{
   if(this.chromeOwner==='studio'&&this.rig){
+   if(this.studioBounds&&!force)return;
    // A new canonical fit supersedes any previously scheduled camera tween.
    // Otherwise an old closure can write obsolete dimensions after this fit.
    if(this.focusFrame!==null){cancelAnimationFrame(this.focusFrame);this.focusFrame=null;}
@@ -345,6 +350,7 @@ export class CampaignKitPreview{
   const fingerprint=()=>JSON.stringify([live.root,live.hip,live.chest,live.head,live.weapon].map(node=>[
    ...node.position.toArray(),...node.quaternion.toArray(),...node.scale.toArray()]));
   const before=witness?fingerprint():null,baseline=this.idleBase;
+  let sidearm:THREE.Group|null=null;
   try{
    const captureRig=studio?(this.thumbnailRig??=createOperatorRig(this.operatorId,'blue',true)):live;
    // An explicitly chosen cosmetic helmet does not override the catalog
@@ -367,7 +373,8 @@ export class CampaignKitPreview{
     const projected=clothesInspection(previewKit,previewWardrobe);
     previewKit=projected.equipment;previewWardrobe=projected.wardrobe;
    }
-   if(target.kind==='gear'||studio){
+   if(target.kind==='gear'&&target.secondaryPreview){sidearm=buildGlockAppearance(target.secondaryPreview.model,{customization:target.secondaryPreview.customization});}
+   else if(target.kind==='gear'||studio){
     const weapon=target.kind==='gear'&&target.slot==='primary'&&target.itemId.startsWith('primary-')?
      target.itemId.slice(8) as WeaponId:original.weapon;
     this.poseForThumb(weapon,original.appearanceSeed,previewKit,
@@ -375,12 +382,12 @@ export class CampaignKitPreview{
       weapon===original.weapon?original.weaponConfiguration:undefined,
      studio&&garment?[]:original.magazines,previewWardrobe,target.kind==='gear'&&target.slot==='primary',true,captureRig);
    }
-   const selected=target.kind==='gear'?
+   const selected=sidearm??(target.kind==='gear'?
     target.appearance&&isCosmeticThumbnailSlot(target.appearance.slot)?wardrobeAccessoryThumbnail(captureRig,target.appearance.slot,target.appearance.id):
     target.detailPreview&&target.slot==='head'&&/^(face-wear|mask-construction|goggle-position|frame-shape|identity-hair)$/.test(target.detailPreview.group)?captureRig.head:
     garment?wardrobeGarmentThumbnail(captureRig,target.slot,resolvedWardrobe(previewWardrobe,previewKit),target.detailPreview?.group==='hem'):
     this.catalogPreviewMesh(target.slot,target.itemId,previewKit,previewWardrobe,captureRig):
-    inspectEquipmentMesh(captureRig,original.equipment,target);
+    inspectEquipmentMesh(captureRig,original.equipment,target));
    if(!selected)return null;
    selected.updateWorldMatrix(true,true);
    const isolated=selected.clone(true);
@@ -480,6 +487,7 @@ export class CampaignKitPreview{
    return data;
   }catch{return null;}
   finally{
+   if(sidearm)clearGlockAppearance(sidearm);
    if(!studio){
     this.poseForThumb(original.weapon,original.appearanceSeed,
      original.equipment,original.weaponConfiguration,
@@ -968,6 +976,7 @@ export class CampaignKitPreview{
   this.rotateBy((event.key==='ArrowRight'?1:-1)*(event.shiftKey?15:5));
  };
  private pointerDown=(event:PointerEvent)=>{
+  this.cancelStudioOrbit();
   this.idleQuietUntil=performance.now()+1200;
   // Ignore secondary touch contacts and non-primary mouse/pen buttons.
   // An ignored press must not capture the preview or block the next drag.
@@ -1025,8 +1034,14 @@ export class CampaignKitPreview{
   this.updateOrientationLabel();
   try{this.host.releasePointerCapture(event.pointerId);}catch{/* optional */}
  };
+ /** Explicit recenter is the only same-category fit request in normal Studio. */
+ refitStudioCamera():void{if(this.chromeOwner==='studio'){this.fitFullOperator(true);this.draw();}}
  /** One 220 ms context transition, with no recurring animation while idle. */
  focusOn(area:EquipmentPreviewFocus,animate=true):void{
+  if(this.chromeOwner==='studio'&&area!==this.focusArea&&this.rig){
+   const bounds=visibleArmoryBounds(this.rig.root);
+   if(!bounds.isEmpty()){this.studioBounds=bounds;bounds.getSize(this.studioBoundsSize);bounds.getCenter(this.studioBoundsCenter);}
+  }
   const [height,radius,rise]=this.operatorFocus(area);
   const instant=!animate||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   // Re-selecting a focus target must not restart an identical transition,
@@ -1080,7 +1095,16 @@ export class CampaignKitPreview{
  }
  /** Reset rotation only; retain the equipment category's current focus. */
  resetOrientation():void{this.setAzimuth(.72);}
+ private cancelStudioOrbit():void{if(this.studioOrbitFrame!==null)cancelAnimationFrame(this.studioOrbitFrame);this.studioOrbitFrame=null;}
+ orbitStudioTo(value:number):void{
+  if(this.chromeOwner!=='studio'||!Number.isFinite(value))return;
+  this.cancelStudioOrbit();
+  const from=this.azimuth,delta=Math.atan2(Math.sin(value-from),Math.cos(value-from));
+  if(Math.abs(delta)<.001||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){this.setAzimuth(value);return;}
+  const start=performance.now();const step=(now:number)=>{this.studioOrbitFrame=null;const t=Math.min(1,Math.max(0,(now-start)/320));this.azimuth=from+delta*t*t*(3-2*t);this.draw();if(t<1)this.studioOrbitFrame=requestAnimationFrame(step);else this.updateOrientationLabel();};this.studioOrbitFrame=requestAnimationFrame(step);
+ }
  setAzimuth(value:number){
+  this.cancelStudioOrbit();
   if(!Number.isFinite(value)||Math.abs(this.azimuth-value)<1e-7)return;
   this.azimuth=value;
   this.updateOrientationLabel();
@@ -1169,6 +1193,7 @@ export class CampaignKitPreview{
   this.syncHotspots();
  }
  dispose(){
+  this.cancelStudioOrbit();
   if(this.chromeOwner==='studio')document.removeEventListener('visibilitychange',this.studioVisibilityChange);
   if(this.idleFrame!==null)cancelAnimationFrame(this.idleFrame);
   this.idleFrame=null;
