@@ -70,6 +70,12 @@ try{
     await page.locator('.fw-studio-equipment-drawer').waitFor({state:'visible'});
    }
    if(view.name==='desktop'){
+    const stage=page.locator('.fw-studio-equipment-preview');
+    await stage.focus();const initialZoom=Number(await stage.getAttribute('data-studio-zoom'));
+    await stage.press('+');assert.ok(Number(await stage.getAttribute('data-studio-zoom'))<initialZoom,'keyboard zoom unavailable');
+    await stage.hover();await page.mouse.wheel(0,140);
+    await page.waitForFunction(z=>Number(document.querySelector('.fw-studio-equipment-preview')?.dataset.studioZoom)>z,initialZoom*.88);
+    await stage.press('Home');assert.equal(Number(await stage.getAttribute('data-studio-zoom')),1);
     const equipped=page.locator('.fw-studio-item-host [data-item-id][data-equipped="true"]');
     const before=await equipped.first().getAttribute('data-item-id');
     const other=page.locator('[data-item-id="look:pasgt"][data-available="true"]').first();
