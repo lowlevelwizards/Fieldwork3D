@@ -106,6 +106,7 @@ export class CampaignKitPreview{
  private focusRise=35;
  private focusFrame:number|null=null;
  /** The camera projection and WebGL backing surface change only on resize. */
+ private studioBounds:THREE.Box3|null=null;
  private renderedWidth=0;
  private renderedHeight=0;
  /** Coalesce bursty pointermove events to one render per display frame. */
@@ -119,6 +120,7 @@ export class CampaignKitPreview{
   initialFocus:EquipmentPreviewFocus='full',initialAzimuth=.72,
   private readonly chromeOwner:'preview'|'studio'='preview'){
   this.host=host;this.operatorId=id;
+  if(this.chromeOwner==='studio'){this.camera.fov=28;this.camera.updateProjectionMatrix();}
   // Restored operator angles also apply before the first paint, never as a
   // second frame after WebGL and procedural rig initialization.
   this.azimuth=Number.isFinite(initialAzimuth)?initialAzimuth:.72;
@@ -135,13 +137,15 @@ export class CampaignKitPreview{
   this.updateOrientationLabel();
   try{
    this.renderer=new THREE.WebGLRenderer({
-    antialias:false,alpha:false,powerPreference:'low-power'});
+    antialias:this.chromeOwner==='studio',alpha:false,powerPreference:'low-power'});
    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
-   this.renderer.setClearColor(0x1b2d2a,1);
+   this.renderer.setClearColor(this.chromeOwner==='studio'?0xc4c7bd:0x1b2d2a,1);
    host.append(this.renderer.domElement);
    this.createHotspots();
-   const ambient=new THREE.HemisphereLight(0xe0e6ce,0x1a2927,2.6);
-   const key=new THREE.DirectionalLight(0xf2d6ac,2.3);
+   const studio=this.chromeOwner==='studio';
+   const ambient=new THREE.HemisphereLight(studio?0xffffff:0xe0e6ce,studio?0x798a7f:0x1a2927,studio?1.65:2.6);
+   const key=new THREE.DirectionalLight(studio?0xfff2d6:0xf2d6ac,2.3);
+   if(studio){const fill=new THREE.DirectionalLight(0xaec5c2,.65);fill.position.set(-50,45,-60);this.scene.add(fill);}
    key.position.set(60,100,55);
    this.scene.add(ambient,key);
    this.rig=createOperatorRig(id,'blue');
@@ -243,6 +247,12 @@ export class CampaignKitPreview{
 
  /** Fit the visible operator instead of a fixed rig origin. */
  private fitFullOperator():void{
+  if(this.chromeOwner==='studio'&&this.rig){
+   this.rig.root.updateWorldMatrix(true,true);
+   const bounds=new THREE.Box3(),part=new THREE.Box3();
+   this.rig.root.traverseVisible(node=>{if(!(node instanceof THREE.Mesh))return;const geo=node.geometry;if(!geo.boundingBox)geo.computeBoundingBox();if(geo.boundingBox&&!geo.boundingBox.isEmpty())bounds.union(part.copy(geo.boundingBox).applyMatrix4(node.matrixWorld));});
+   this.studioBounds=bounds.isEmpty()?null:bounds;
+  }
   const [height,radius,rise]=this.operatorFocus(this.focusArea);
   this.focusHeight=height;this.focusRadius=radius;this.focusRise=rise;
  }
@@ -253,11 +263,11 @@ export class CampaignKitPreview{
  private operatorFocus(area:EquipmentPreviewFocus):readonly [number,number,number]{
   if(!this.rig)return PREVIEW_FOCUS_TARGETS[area];
   this.rig.root.updateWorldMatrix(true,true);
-  const bounds=new THREE.Box3().setFromObject(this.rig.root,true);
+  const bounds=this.chromeOwner==='studio'&&this.studioBounds?this.studioBounds:new THREE.Box3().setFromObject(this.rig.root,true);
   if(bounds.isEmpty())return PREVIEW_FOCUS_TARGETS[area];
   const span=Math.max(1,bounds.max.y-bounds.min.y);
   const halfFov=Math.tan(THREE.MathUtils.degToRad(this.camera.fov*.5));
-  const fitDistance=Math.max(78,span/(2*halfFov)*1.2);
+  const fitDistance=this.chromeOwner==='studio'?span/(2*halfFov)*1.22:Math.max(78,span/(2*halfFov)*1.2);
   const heights:Record<EquipmentPreviewFocus,number>={
    full:.50,head:.65,torso:.55,weapon:.53,carry:.49,
    back:.55,belt:.43,legs:.39
@@ -267,7 +277,7 @@ export class CampaignKitPreview{
    back:1,belt:1,legs:1.01
   };
   return [bounds.min.y+span*heights[area],
-   fitDistance*distances[area],Math.min(22,span*.35)];
+   fitDistance*(this.chromeOwner==='studio'?(area==='full'||area==='carry'?1:area==='head'?.64:area==='legs'?.78:.85):distances[area]),this.chromeOwner==='studio'?span*.12:Math.min(22,span*.35)];
  }
  /** Render an equipped item's actual procedural 3D mesh in isolation, using
   * the EXISTING WebGL renderer (no second context, no icon substitutes).
@@ -597,6 +607,7 @@ export class CampaignKitPreview{
   if(!state)return;
   this.poseForThumb(state.weapon,state.appearanceSeed,state.equipment,
    state.weaponConfiguration,state.magazines,state.wardrobe);
+  if(this.chromeOwner==='studio')this.fitFullOperator();
   this.refreshInspection();this.refreshSelectionDot();this.draw();
  }
  setInspectionPose(id:InspectionPoseId):void{
@@ -1019,8 +1030,15 @@ export class CampaignKitPreview{
   }
   // Selected mesh, not a nearby carrier zone, becomes the orbit target.
   const center=this.inspectionCenter;
-  const radius=(center?Math.max(19,Math.min(48,
-   (this.inspectionSize?.length()??8)*2.35)):this.focusRadius)*this.zoomScale;
+  let baseRadius=center?Math.max(19,Math.min(48,
+   (this.inspectionSize?.length()??8)*2.35)):this.focusRadius;
+  if(this.chromeOwner==='studio'&&!center&&this.studioBounds){
+   const size=this.studioBounds.getSize(new THREE.Vector3());
+   const width=Math.abs(Math.sin(this.azimuth))*size.x+Math.abs(Math.cos(this.azimuth))*size.z;
+   const halfHorizontal=Math.tan(THREE.MathUtils.degToRad(this.camera.fov*.5))*Math.max(.15,this.camera.aspect);
+   baseRadius=Math.max(baseRadius,width/(2*halfHorizontal)*1.18);
+  }
+  const radius=baseRadius*this.zoomScale;
   this.camera.position.set((center?.x??0)+radius*Math.cos(this.azimuth),
    center?center.y+radius*.38:this.focusHeight+this.focusRise,
    (center?.z??0)+radius*Math.sin(this.azimuth));
