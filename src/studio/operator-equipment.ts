@@ -270,7 +270,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
     clearStudioAppearance(appearanceHost);
    }
    gallery??=workspace.mountGallery(id,{
-    host:itemHost,sources:current.sources,kit:current.member.loadout,magazines:current.member.magazines??[],locked:current.locked,
+    host:itemHost,presentation:'studio',sources:current.sources,kit:current.member.loadout,magazines:current.member.magazines??[],locked:current.locked,
     arsenalDisabled:current.arsenalDisabled||current.locked,
     renderModel:(slot,itemId)=>workspace.preview?.renderModelThumbnailAsync(current.thumbnailTarget(slot,itemId))??null,
     onEquip:(slot,itemId)=>{

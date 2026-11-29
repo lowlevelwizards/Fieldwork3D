@@ -18,7 +18,7 @@ import {createOperatorRig,poseOperator,type OperatorRig} from './breach-operator
 import {releaseOperatorPreviewRig} from './operator-preview-rig-lifecycle.ts';
 import {setEquipmentChoice,type LoadoutSlot} from './equipment-loadouts.ts';
 import {resolvedWardrobe,initialWardrobe,setWardrobeStyle,type WardrobeSlot} from './operator-wardrobe-data.ts';
-import {frameArmoryObject,type ArmoryShotCategory}
+import {frameArmoryObject,frameStudioArmoryObject,visibleArmoryBounds,type ArmoryShotCategory}
  from './equipment-thumbnail-camera.ts';
 import {copyLinearRgbaToSrgbFlipped} from './equipment-thumbnail-color.ts';
 import {wardrobeGarmentThumbnail,wardrobeAccessoryThumbnail,isCosmeticThumbnailSlot} from './equipment-wardrobe-thumbnail.ts';
@@ -249,8 +249,7 @@ export class CampaignKitPreview{
  private fitFullOperator():void{
   if(this.chromeOwner==='studio'&&this.rig){
    this.rig.root.updateWorldMatrix(true,true);
-   const bounds=new THREE.Box3(),part=new THREE.Box3();
-   this.rig.root.traverseVisible(node=>{if(!(node instanceof THREE.Mesh))return;const geo=node.geometry;if(!geo.boundingBox)geo.computeBoundingBox();if(geo.boundingBox&&!geo.boundingBox.isEmpty())bounds.union(part.copy(geo.boundingBox).applyMatrix4(node.matrixWorld));});
+   const bounds=visibleArmoryBounds(this.rig.root);
    this.studioBounds=bounds.isEmpty()?null:bounds;
   }
   const [height,radius,rise]=this.operatorFocus(this.focusArea);
@@ -343,9 +342,9 @@ export class CampaignKitPreview{
    isolated.matrix.copy(selected.matrixWorld);
    // Preserve per-subpart visibility (hidden cap/rails are not real gear).
    const modelScene=new THREE.Scene();
-   modelScene.background=new THREE.Color(0x1b2d2a);
+   modelScene.background=new THREE.Color(this.chromeOwner==='studio'?0x263830:0x1b2d2a);
    modelScene.add(isolated);
-   const bounds=new THREE.Box3().setFromObject(isolated,true);
+   const bounds=this.chromeOwner==='studio'?visibleArmoryBounds(isolated):new THREE.Box3().setFromObject(isolated,true);
    if(bounds.isEmpty())return null;
    const center=bounds.getCenter(new THREE.Vector3());
    const category:ArmoryShotCategory=target.kind==='gear'?
@@ -355,9 +354,9 @@ export class CampaignKitPreview{
     target.slot==='belt'?'belt':target.slot==='backpack'?'backpack':'small':
     target.kind==='armor'?'armor':target.kind==='rig'?'rig':
     target.kind==='belt'?'belt':target.kind==='backpack'?'backpack':'small';
-   const shot=frameArmoryObject(bounds,category);
-   const camera=new THREE.PerspectiveCamera(34,
-    shot.width/shot.height,.1,1200);
+   const studioShot=this.chromeOwner==='studio'?frameStudioArmoryObject(bounds,category):null;
+   const shot=studioShot??frameArmoryObject(bounds,category);
+   const camera=studioShot?new THREE.OrthographicCamera(-studioShot.halfWidth,studioShot.halfWidth,studioShot.halfHeight,-studioShot.halfHeight,.1,1200):new THREE.PerspectiveCamera(34,shot.width/shot.height,.1,1200);
    camera.position.copy(shot.position);
    camera.lookAt(shot.center);
    modelScene.add(new THREE.HemisphereLight(0xe1e9d8,0x293634,3.1));

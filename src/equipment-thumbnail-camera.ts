@@ -55,3 +55,28 @@ export function frameArmoryObject(bounds:THREE.Box3,
  return {center,position:center.clone().addScaledVector(forward,distance),
   width:preset.width,height:preset.height,distance};
 }
+
+/** SR8: ignore hidden alternative equipment when fitting a catalog shot. */
+export function visibleArmoryBounds(root:THREE.Object3D):THREE.Box3{
+ root.updateWorldMatrix(true,true);
+ const bounds=new THREE.Box3(),part=new THREE.Box3();
+ root.traverseVisible(node=>{
+  if(!(node instanceof THREE.Mesh))return;
+  const geometry=node.geometry;if(!geometry.boundingBox)geometry.computeBoundingBox();
+  if(geometry.boundingBox&&!geometry.boundingBox.isEmpty())bounds.union(part.copy(geometry.boundingBox).applyMatrix4(node.matrixWorld));
+ });
+ return bounds;
+}
+/** Orthographic card framing is independent of model depth and viewport size. */
+export function frameStudioArmoryObject(bounds:THREE.Box3,category:ArmoryShotCategory){
+ const preset=armoryShotPreset(category),center=bounds.getCenter(new THREE.Vector3());
+ const width=category==='weapon'?320:256,height=category==='weapon'?176:224;
+ const forward=category==='weapon'?new THREE.Vector3(0,0,1):preset.direction;
+ const right=new THREE.Vector3().crossVectors(new THREE.Vector3(0,1,0),forward).normalize();
+ const up=new THREE.Vector3().crossVectors(forward,right).normalize();
+ const half=bounds.getSize(new THREE.Vector3()).multiplyScalar(.5);
+ const extent=(v:THREE.Vector3)=>Math.abs(v.x)*half.x+Math.abs(v.y)*half.y+Math.abs(v.z)*half.z;
+ const halfHeight=Math.max(.05,extent(up),extent(right)*height/width)*1.12;
+ return {center,position:center.clone().addScaledVector(forward,Math.max(30,extent(forward)+10)),
+  width,height,halfHeight,halfWidth:halfHeight*width/height};
+}

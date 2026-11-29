@@ -185,3 +185,14 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 .fw-studio-drawer-tabs{justify-content:flex-start;border-bottom:1px solid #61796c66}
 .fw-studio-drawer-tabs button{background:transparent;border:0;color:var(--fw-text-muted);font:700 13px var(--fw-font-menu);flex:1}
 .fw-studio-drawer-tabs button[aria-pressed=true]{background:transparent;color:var(--fw-text-warm);box-shadow:inset 0 -2px var(--fw-brass)}
+
+/* SR8: one image surface, generous silhouettes, no repeated card metadata. */
+.fw-studio-equipment-drawer .fw-outfitter-gallery[data-presentation=studio] .fw-outfitter-option{flex-basis:clamp(104px,29vw,144px);width:clamp(104px,29vw,144px)!important;padding:3px!important;gap:3px;border:1px solid #61796c66!important;background:#263830!important}
+.fw-studio-equipment-drawer .fw-outfitter-gallery[data-presentation=studio] .fw-outfitter-option[data-selected=true]{border-color:var(--fw-sage)!important}
+.fw-studio-equipment-drawer .fw-outfitter-gallery[data-presentation=studio] .fw-outfitter-gallery-image{height:auto;aspect-ratio:8/7;width:100%;background:#263830;border-radius:3px}
+.fw-studio-equipment-drawer .fw-outfitter-gallery[data-presentation=studio][data-slot=primary] .fw-outfitter-gallery-image{aspect-ratio:16/9}
+.fw-studio-equipment-drawer .fw-outfitter-gallery[data-presentation=studio] .fw-outfitter-gallery-image img{width:100%;height:100%;max-width:none;max-height:none;object-fit:contain;display:block}
+.fw-studio-equipment-drawer .fw-outfitter-gallery-image[data-empty=true]{color:var(--fw-text-faint);font-size:28px}
+.fw-studio-equipment-drawer .fw-outfitter-option-copy strong{font:700 13px/1.1 var(--fw-font-menu);overflow-wrap:anywhere}
+.fw-studio-equipment-drawer .fw-outfitter-context{justify-content:space-between;font-size:12px;padding:3px 6px}
+.fw-studio-equipment-drawer .fw-outfitter-detail-copy{gap:5px}
