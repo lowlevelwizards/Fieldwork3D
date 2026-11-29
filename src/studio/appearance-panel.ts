@@ -5,6 +5,7 @@ import {readCamoBrowserPrefs,camoBrowseSection} from '../operator-material-brows
 import {browseStudioPrintChoices,isStudioPrint} from './appearance-browser.ts';
 import type {AppearanceChoice,AppearanceGroup,AppearanceTab} from './appearance-model.ts';
 import {studioHelmetDetailSection,studioHelmetDetailSections} from './appearance-component.ts';
+import {studioAccessoryEmpty} from './optional-removal.ts';
 type Thumbnail=NonNullable<AppearanceChoice['thumbnail']>|{groupId:string;choiceId:string};
 const visualDetail=(id:string)=>/^(helmet-|pasgt-|m1-|m56-|ssh40-|beret-|band-color$|face-wear$|mask-construction$|goggle-position$|frame-shape$|identity-hair$|sleeves$|hem$|alice-load$|m1956-load$)/.test(id);
 const retire=new WeakMap<HTMLElement,()=>void>();
@@ -54,6 +55,7 @@ export function renderStudioAppearance(host:HTMLElement,groups:readonly Appearan
   const rail=doc.createElement('div');rail.className='fw-studio-appearance-choices';
   if(group.choices.some(c=>c.hex!==undefined))rail.dataset.palette='solid';
   const jobs=new Map<HTMLElement,{frame:HTMLElement;target:Thumbnail}>();
+  const removal=group.tab==='items'?group.choices.find(c=>studioAccessoryEmpty(group.id,c.id)):undefined;
   const makeChoice=(choice:AppearanceChoice)=>{
    const b=doc.createElement('button');b.type='button';b.className='fw-studio-appearance-choice';
    b.dataset.choiceId=choice.id;b.setAttribute('aria-pressed',String(choice.selected));b.disabled=locked||!!choice.disabled;
@@ -80,12 +82,13 @@ export function renderStudioAppearance(host:HTMLElement,groups:readonly Appearan
    }
    const name=doc.createElement('span');name.textContent=choice.label;b.append(name);
    if(choice.note){const note=doc.createElement('small');note.textContent=choice.note;b.append(note);}
-   b.addEventListener('click',()=>{if(host.contains(b)&&!locked&&!choice.disabled&&(!choice.selected||choice.toggle))onChoose(group.id,choice.id);});return b;
+   b.addEventListener('click',()=>{if(!host.contains(b)||locked||choice.disabled)return;if(choice.selected&&removal&&!removal.disabled){onChoose(group.id,removal.id);return;}if(!choice.selected||choice.toggle)onChoose(group.id,choice.id);});return b;
   };
   const library=group.camoBrowser;
   const prints=library?group.choices.filter(isStudioPrint):[];
-  for(const choice of group.choices)if(!library||!isStudioPrint(choice))rail.append(makeChoice(choice));
+  for(const choice of group.choices)if(choice!==removal&&(!library||!isStudioPrint(choice)))rail.append(makeChoice(choice));
   section.append(title,rail);
+  if(removal){const bar=doc.createElement('div');bar.className='fw-studio-removal-bar';const current=doc.createElement('span');current.textContent=group.choices.find(c=>c.selected)?.label??'None equipped';bar.append(current);const remove=doc.createElement('button');remove.type='button';remove.textContent='Remove';remove.dataset.studioRemove='true';remove.disabled=locked||removal.selected||!!removal.disabled;remove.addEventListener('click',()=>{if(host.contains(remove)&&!remove.disabled)onChoose(group.id,removal.id);});bar.append(remove);section.append(bar);}
   if(library&&prints.length){
    const libraryPanel=doc.createElement('div');libraryPanel.className='fw-studio-camo-library';
    const activePrint=prints.find(c=>c.selected)?.camo??null;

@@ -344,7 +344,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
     const cards=doc.createElement('div');cards.className='fw-outfitter-options';viewport.append(cards);panel.append(viewport);
     const detail=doc.createElement('div');detail.className='fw-outfitter-context';panel.append(detail);
     const equipped=captureStudioSecondary(current.member);
-    const models=[{id:'none',name:'No sidearm',recipe:null},...GLOCK_APPEARANCE_REFERENCES.map(model=>({id:model.id,name:model.name,recipe:equipped?.model===model.id?equipped:{...factoryGlockRecipe(model.id),holster:equipped?.holster??current.member.loadout.secondary?.holster??'belt-right'}}))];
+    const models=GLOCK_APPEARANCE_REFERENCES.map(model=>({id:model.id,name:model.name,recipe:equipped?.model===model.id?equipped:{...factoryGlockRecipe(model.id),holster:equipped?.holster??current.member.loadout.secondary?.holster??'belt-right'}}));
     if(!equipped)secondaryTab='models';
     const nav=doc.createElement('nav');nav.className='fw-studio-setting-rail';nav.setAttribute('aria-label','Secondary settings');
     const groups=[['models','Models'],['finish','Finish'],['optic','Sights'],['light','Light']] as const;
@@ -360,12 +360,13 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
      const button=doc.createElement('button');button.type='button';button.className='fw-outfitter-option';if(secondaryTab==='models')button.dataset.secondaryModel=entry.id;else button.dataset.secondaryOption=entry.id;button.dataset.equipped=String(chosen);button.dataset.selected=String(chosen);button.setAttribute('aria-pressed',String(chosen));button.disabled=current.locked||(!chosen&&!quote.ok);if(!quote.ok)button.title=quote.reason??'Unavailable';
      const frame=doc.createElement('div');frame.className='fw-outfitter-gallery-image';frame.dataset.thumbnail=!entry.recipe?'empty':!quote.ok&&!chosen?'restricted':'pending';frame.textContent=!entry.recipe?'—':!quote.ok&&!chosen?'Restricted':'…';
      const copy=doc.createElement('div');copy.className='fw-outfitter-option-copy';const label=doc.createElement('strong');label.textContent=entry.name;copy.append(label);button.append(frame,copy);
-     button.addEventListener('click',()=>{if(!chosen)chooseRecipe(entry.recipe);});cards.append(button);
+     button.addEventListener('click',()=>{if(chosen&&secondaryTab==='models'&&ports.secondary?.quote(id,null).ok)chooseRecipe(null);else if(!chosen)chooseRecipe(entry.recipe);});cards.append(button);
      const recipe=entry.recipe;
      if(recipe&&(quote.ok||chosen))queueMicrotask(()=>{void preview?.renderModelThumbnailAsync({kind:'gear',slot:'primary',itemId:current.member.loadout.slots.primary,secondaryPreview:recipe},()=>!disposed&&token===panelGeneration&&frame.isConnected).then(url=>{if(disposed||token!==panelGeneration||!frame.isConnected)return;frame.dataset.thumbnail=url?'rendered':'unavailable';if(url){const img=doc.createElement('img');img.src=url;img.alt='';frame.replaceChildren(img);}else frame.textContent='No preview';});});
     }
     const name=doc.createElement('strong');name.textContent=models.find(x=>x.id===(equipped?.model??'none'))?.name??'No sidearm';detail.append(name);
     if(equipped){
+     const remove=doc.createElement('button');remove.type='button';remove.textContent='Remove';remove.dataset.studioRemove='true';remove.disabled=current.locked||!ports.secondary.quote(id,null).ok;remove.addEventListener('click',()=>{if(!remove.disabled)chooseRecipe(null);});detail.append(remove);
      const controls=doc.createElement('div');controls.className='fw-studio-setting-rail';
      for(const [side,label] of [['belt-left','Left holster'],['belt-right','Right holster']] as const){const b=doc.createElement('button');b.type='button';b.textContent=label;b.setAttribute('aria-pressed',String(equipped.holster===side));const next={...equipped,holster:side};b.disabled=current.locked||!ports.secondary.quote(id,next).ok;b.addEventListener('click',()=>{if(side!==equipped.holster)chooseRecipe(next);});controls.append(b);}
      const adjust=(delta:number)=>({...equipped,spares:delta<0?equipped.spares.slice(0,-1):[...equipped.spares,'belt' as const]});

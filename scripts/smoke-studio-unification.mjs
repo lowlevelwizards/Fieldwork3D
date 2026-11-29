@@ -66,7 +66,8 @@ try{
     const zones=await page.locator('.fw-studio-equipment-zones').evaluate(el=>({w:el.clientWidth,sw:el.scrollWidth,h:el.clientHeight,sh:el.scrollHeight}));
     assert.ok(zones.sh<=zones.h+2&&zones.sw<=zones.w+2,'landscape category targets clipped '+JSON.stringify(zones));
    }
-   assert.ok(await page.locator('.fw-outfitter-gallery-image[data-empty=true]').count(),'intentional uncovered choice marker');
+   assert.equal(await page.locator('.fw-outfitter-gallery[data-slot=head]').getAttribute('data-optional-empty'),'true','head removal identity missing');
+   assert.equal(await page.locator('.fw-outfitter-gallery[data-slot=head] [data-item-id="head-none"],.fw-outfitter-gallery[data-slot=head] [data-item-id="look:bare"]').count(),0,'empty head card still visible');
    assert.equal(await page.locator('.fw-studio-equipment-preview .campaign-kit-zoom,.fw-studio-equipment-preview .campaign-kit-preview-pose-toggle').count(),0,'duplicate renderer controls');
    const coldMs=Date.now()-started,initial=await page.evaluate(()=>({...window.__studioAcceptance}));
    const coldPhases=await page.evaluate(()=>Object.fromEntries(performance.getEntriesByType('measure').filter(e=>e.name.startsWith('studio-preview:')).map(e=>[e.name.slice('studio-preview:'.length),Math.round(e.duration)])));
@@ -193,7 +194,7 @@ try{
        await secondary.locator('[data-secondary-option="coyote"]:not(:disabled)').click();
        assert.equal(await secondary.locator('[data-secondary-option="coyote"]').getAttribute('data-equipped'),'true');
        await secondary.locator('[data-secondary-group="models"]').click();
-       assert.equal(await secondary.locator('[data-secondary-model]').count(),5);
+       assert.equal(await secondary.locator('[data-secondary-model]').count(),4);
       }
       await page.locator('.fw-studio-subcategories [data-slot="primary"]').click();
      }
@@ -225,7 +226,7 @@ try{
      await writeFile(output+'/catalog-audit.json',JSON.stringify(audit,null,2));
      const missing=audit.filter(x=>x.state==='unavailable');
      report.push({view:'catalog',total:audit.length,missing,states:audit.reduce((acc,x)=>(acc[x.state]=(acc[x.state]??0)+1,acc),{})});
-     assert.ok(audit.length>=132,'catalog coverage regressed');
+     assert.ok(audit.length>=122,'catalog coverage regressed after optional empty cards removed');
      assert.deepEqual(missing,[],'equipment thumbnail coverage regressed');
      const isolation=await page.locator('.fw-studio-equipment-preview').evaluate(el=>({checks:Number(el.dataset.thumbnailIsolationChecks??0),failures:Number(el.dataset.thumbnailIsolationFailures??0)}));
      assert.ok(isolation.checks>0,'no live-pose isolation witnesses');
@@ -327,7 +328,7 @@ try{
      assert.equal(await page.locator('.fw-studio-equipment-preview').getAttribute('data-visible-face'),'false');
      await writeFile(output+'/accessory-audit.json',JSON.stringify(accessories,null,2));
      report.push({view:'accessory-catalog',total:accessories.length,missing:accessories.filter(x=>x.state==='unavailable'),states:accessories.reduce((acc,x)=>(acc[x.state]=(acc[x.state]??0)+1,acc),{})});
-     assert.ok(accessories.length>=31,'accessory coverage regressed');
+     assert.ok(accessories.length>=26,'accessory coverage regressed');
      assert.deepEqual(accessories.filter(x=>x.state==='unavailable'),[],'accessory thumbnail coverage regressed');
      assert.ok(accessories.every(x=>['rendered','empty','restricted'].includes(x.state)),'unresolved accessory catalog state');
      for(const id of ['medical-trauma','utility-nvg'])assert.ok(audit.some(x=>x.id===id&&x.state==='rendered'),'authored catalog preview regression: '+id);
