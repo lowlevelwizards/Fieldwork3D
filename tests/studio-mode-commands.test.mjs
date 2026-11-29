@@ -16,3 +16,11 @@ test('Campaign projection never grants secondary or reroll authority',()=>{
  assert.equal(applyStudioModeCommand(c,m.id,{kind:'reroll'}),null);
  assert.equal(applyStudioModeCommand({...c,campaign:{...c.campaign,activeContractId:'active'}},m.id,{kind:'rename',name:'NEW'}),null);
 });
+
+test('restoring a wardrobe through mode authority preserves physical equipment and other operators',()=>{
+ const state={mode:'quick',roster:initialRoster()},member=state.roster.members[0],original=structuredClone(member.wardrobe);
+ const changed=applyStudioModeCommand(state,member.id,{kind:'wardrobe',wardrobe:{...original,skinTone:'deep'}});
+ const restored=applyStudioModeCommand(changed,member.id,{kind:'wardrobe',wardrobe:original});
+ assert.deepEqual(restored.roster.members[0].wardrobe,member.wardrobe);
+ assert.deepEqual(restored.roster.members[0].loadout,member.loadout);assert.deepEqual(restored.roster.members.slice(1),state.roster.members.slice(1));
+});
