@@ -89,6 +89,7 @@ export class CampaignKitPreview{
  private zoomScale=1;
  private showHeldWeapon=true;
  private clothesOnly=false;
+ private visibleFace=false;
  private inspectionPoseId:InspectionPoseId='low';
  private inspectionAnimation=true;
  private poseToggle:HTMLButtonElement|null=null;
@@ -143,6 +144,9 @@ export class CampaignKitPreview{
   host.tabIndex=0;
   host.setAttribute('aria-keyshortcuts','ArrowLeft ArrowRight Home');
   this.updateOrientationLabel();
+  const profile=this.chromeOwner==='studio'&&new URLSearchParams(window.location.search).get('studioDebug')==='1';
+  let phaseStart=profile?performance.now():0;
+  const phase=(name:string)=>{if(!profile)return;const end=performance.now();performance.measure('studio-preview:'+name,{start:phaseStart,end});phaseStart=end;};
   try{
    this.renderer=new THREE.WebGLRenderer({
     antialias:this.chromeOwner==='studio',alpha:false,powerPreference:'low-power'});
@@ -156,10 +160,13 @@ export class CampaignKitPreview{
    if(studio){const fill=new THREE.DirectionalLight(0xaec5c2,.65);fill.position.set(-50,45,-60);this.scene.add(fill);}
    key.position.set(60,100,55);
    this.scene.add(ambient,key);
+   phase('renderer-and-lighting');
    this.rig=createOperatorRig(id,'blue');
    this.scene.add(this.rig.root);
+   phase('rig-construction');
    this.updateEquipment(weapon,appearanceSeed,equipment,weaponConfiguration,
     magazines,wardrobe);
+   phase('first-pose-and-draw');
    host.addEventListener('pointerdown',this.pointerDown);
    host.addEventListener('pointermove',this.pointerMove);
    host.addEventListener('pointerup',this.pointerUp);
@@ -237,7 +244,7 @@ export class CampaignKitPreview{
   wardrobe?:WardrobeOptions,forceHeldWeapon=false,thumbnail=false):void{
   if(!this.rig)return;
   const clothes=this.clothesOnly&&!thumbnail;
-  if(clothes){const projected=clothesInspection(equipment,wardrobe);equipment=projected.equipment;wardrobe=projected.wardrobe;magazines=[];}
+  if(clothes){const projected=clothesInspection(equipment,wardrobe,this.visibleFace);equipment=projected.equipment;wardrobe=projected.wardrobe;magazines=[];}
   const placements=carryPlacementLedger(equipment,magazines);
   poseOperator(this.rig,{x:0,z:0,heading:0,velocity:0,seconds:0,
    stride:0,injury:0,weapon,
@@ -615,7 +622,7 @@ export class CampaignKitPreview{
   this.syncHotspots();
  }
  /** Retire stale highlight geometry on any context change. */
- clearTransientSelection():void{
+ clearTransientSelection(redraw=true):void{
   this.dotTarget=null;this.dotMesh=null;
   if(this.selectedDot)this.selectedDot.hidden=true;
   this.selectedCarryLocation=null;
@@ -628,7 +635,22 @@ export class CampaignKitPreview{
   delete this.host.dataset.carryHighlight;
   delete this.host.dataset.inspectedItem;
   delete this.host.dataset.inspectionVisible;
-  this.draw();
+  if(redraw)this.draw();
+ }
+ /** Apply the Studio's retained view state in a single rig pose and paint.
+  * Individual controls still use their own setters during direct interaction. */
+ setStudioInspectionState(held:boolean,clothes:boolean,pose:InspectionPoseId,animation:boolean,visibleFace=false):void{
+  if(this.chromeOwner!=='studio'||!inspectionPose(pose))return;
+  const changed=this.showHeldWeapon!==held||this.clothesOnly!==clothes||
+   this.inspectionPoseId!==pose||this.inspectionAnimation!==animation||this.visibleFace!==visibleFace;
+  this.host.dataset.clothesOnly=String(clothes);this.host.dataset.visibleFace=String(clothes&&visibleFace);
+  if(!changed)return;
+  const clothesChanged=this.clothesOnly!==clothes;
+  this.showHeldWeapon=held;this.clothesOnly=clothes;this.inspectionPoseId=pose;this.inspectionAnimation=animation;this.visibleFace=visibleFace;
+  this.stopInspectionIdle();
+  if(clothesChanged)this.clearTransientSelection(false);
+  this.repaintInspectionPose();
+  this.startInspectionIdle();
  }
  setClothesOnly(enabled:boolean):void{
   if(this.chromeOwner!=='studio'||enabled===this.clothesOnly)return;

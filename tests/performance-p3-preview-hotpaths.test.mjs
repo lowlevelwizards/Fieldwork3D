@@ -67,3 +67,16 @@ test('Studio pauses its idle scheduler on hidden tabs and releases the visibilit
  const draw=code.slice(code.indexOf(' private draw(){'),code.indexOf(' dispose(){'));
  assert.doesNotMatch(draw,/new THREE\.Vector3/);
 });
+
+test('Studio restores retained inspection settings with at most one full pose repaint',()=>{
+ const code=src('equipment-preview.ts'),s=code.slice(code.indexOf(' setStudioInspectionState('),code.indexOf(' setClothesOnly('));
+ assert.equal((s.match(/this\.repaintInspectionPose\(\)/g)??[]).length,1);
+ assert.match(s,/if\(!changed\)return/);
+ assert.match(src('studio/operator-equipment.ts'),/preview\.setStudioInspectionState\(held,clothesActive\(\),inspectionPoseId,inspectionAnimation,clothesActive\(\)&&identityFace\)/);
+});
+
+test('cold Studio timing is opt-in and separates renderer, rig and first pose',()=>{
+ const code=src('equipment-preview.ts');assert.match(code,/get\('studioDebug'\)==='1'/);
+ for(const name of ['renderer-and-lighting','rig-construction','first-pose-and-draw'])assert.ok(code.includes("phase('"+name+"')"));
+ assert.match(code,/if\(clothesChanged\)this\.clearTransientSelection\(false\)/);
+});

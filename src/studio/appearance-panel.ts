@@ -10,11 +10,12 @@ export function clearStudioAppearance(host:HTMLElement){retire.get(host)?.();ret
 export function renderStudioAppearance(host:HTMLElement,groups:readonly AppearanceGroup[],tab:AppearanceTab,
  locked:boolean,onChoose:(groupId:string,choiceId:string)=>void,
  memory?:{groupId?:string;scroll:Map<string,number>;expanded?:Set<string>},
- renderThumbnail?:(target:Thumbnail)=>Promise<string|null>|null){
+ renderThumbnail?:(target:Thumbnail)=>Promise<string|null>|null,onGroupActive?:(id:string)=>void){
  const doc=host.ownerDocument;clearStudioAppearance(host);
  const available=groups.filter(g=>g.tab===tab);
  const active=available.find(g=>g.id===memory?.groupId)??available[0];
  if(!active)return;
+ onGroupActive?.(active.id);
  if(memory)memory.groupId=active.id;
  if(available.length>1){
   const picker=doc.createElement('select');picker.className='fw-studio-appearance-picker';picker.setAttribute('aria-label','Appearance settings');
@@ -25,7 +26,7 @@ export function renderStudioAppearance(host:HTMLElement,groups:readonly Appearan
   picker.addEventListener('change',()=>{
    if(!host.contains(picker))return;
    const state=memory??{scroll:new Map<string,number>()};state.groupId=picker.value;
-   renderStudioAppearance(host,groups,tab,locked,onChoose,state,renderThumbnail);
+   renderStudioAppearance(host,groups,tab,locked,onChoose,state,renderThumbnail,onGroupActive);
   });host.append(picker);
  }
  for(const group of [active]){

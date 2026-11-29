@@ -48,6 +48,8 @@ try{
    assert.ok(await page.locator('.fw-outfitter-gallery-image[data-empty=true]').count(),'intentional uncovered choice marker');
    assert.equal(await page.locator('.fw-studio-equipment-preview .campaign-kit-zoom,.fw-studio-equipment-preview .campaign-kit-preview-pose-toggle').count(),0,'duplicate renderer controls');
    const coldMs=Date.now()-started,initial=await page.evaluate(()=>({...window.__studioAcceptance}));
+   const coldPhases=await page.evaluate(()=>Object.fromEntries(performance.getEntriesByType('measure').filter(e=>e.name.startsWith('studio-preview:')).map(e=>[e.name.slice('studio-preview:'.length),Math.round(e.duration)])));
+   for(const phase of ['renderer-and-lighting','rig-construction','first-pose-and-draw'])assert.ok(Number.isFinite(coldPhases[phase]),'missing preview timing '+phase);
    await page.screenshot({path:output+'/'+view.name+'-items.png'});
    if(view.name!=='desktop'){
     await page.locator('[data-group="head"]').click();
@@ -131,7 +133,7 @@ try{
     assert.deepEqual(debugErrors,[]);
     await debug.screenshot({path:output+'/diagnostic-fixture.png'});
     await debug.close();
-    report.push({view:view.name,coldMs,warmMs,initial,final:await page.evaluate(()=>({...window.__studioAcceptance}))});
+    report.push({view:view.name,coldMs,coldPhases,warmMs,initial,final:await page.evaluate(()=>({...window.__studioAcceptance}))});
     if(process.env.STUDIO_CATALOG_AUDIT==='1'){
      const viewButton=page.getByRole('button',{name:'View',exact:true});
      if(await viewButton.getAttribute('aria-expanded')==='true')await viewButton.click();
@@ -186,11 +188,18 @@ try{
       await rail.evaluate(el=>{el.scrollLeft=0;});
       await page.screenshot({path:output+'/accessories-'+kind+'.png'});
      }
+     await page.locator('[data-group="head"]').click();
+     await page.locator('.fw-studio-drawer-tabs').getByRole('button',{name:'DETAILS',exact:true}).click();
+     await page.getByLabel('Appearance settings',{exact:true}).selectOption('identity-skin');
+     assert.equal(await page.locator('.fw-studio-equipment-preview').getAttribute('data-visible-face'),'true');
+     await page.screenshot({path:output+'/identity-inspection.png'});
+     await page.locator('.fw-studio-drawer-tabs').getByRole('button',{name:'ITEMS',exact:true}).click();
+     assert.equal(await page.locator('.fw-studio-equipment-preview').getAttribute('data-visible-face'),'false');
      await writeFile(output+'/accessory-audit.json',JSON.stringify(accessories,null,2));
      report.push({view:'accessory-catalog',total:accessories.length,missing:accessories.filter(x=>x.state==='unavailable'),states:accessories.reduce((acc,x)=>(acc[x.state]=(acc[x.state]??0)+1,acc),{})});
      assert.ok(audit.filter(x=>['medical-trauma','utility-nvg'].includes(x.id)).every(x=>x.state==='rendered'),'authored catalog preview regression');
     }
-   }else report.push({view:view.name,coldMs,initial,final:await page.evaluate(()=>({...window.__studioAcceptance}))});
+   }else report.push({view:view.name,coldMs,coldPhases,initial,final:await page.evaluate(()=>({...window.__studioAcceptance}))});
    assert.deepEqual(errors,[],view.name+' page errors');
   }catch(error){await page.screenshot({path:output+'/'+view.name+'-failure.png'}).catch(()=>{});throw Error(view.name+': '+String(error)+' · page errors: '+errors.join(' / '));}
   finally{await context.close();}

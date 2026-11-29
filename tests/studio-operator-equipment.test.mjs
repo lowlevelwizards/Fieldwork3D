@@ -30,7 +30,7 @@ function setup(){
    counts.previews++;const p={id,azimuth:azimuth??0,zoom:1,focus,kit,tap:null,disposed:false,
     isReady(){return !this.disposed;},setOnTapSlot(fn){this.tap=fn;},dispose(){this.disposed=true;counts.releases++;},
     setOperatorId(id){this.id=id;},attachHost(){},updateEquipment(w,s,k){this.kit=k;counts.updates++;},
-    getAzimuth(){return this.azimuth;},setAzimuth(n){this.azimuth=n;},getZoomScale(){return this.zoom;},setZoomScale(n){this.zoom=n;},clearTransientSelection(){},focusOn(f){this.focus=f;},setSelectedSlot(s){this.slot=s;},setWeaponPresentation(held){this.held=held;},setClothesOnly(value){this.clothesOnly=value;},selectItemDot(){},renderModelThumbnailAsync(t){return Promise.resolve(t.itemId);}};
+    getAzimuth(){return this.azimuth;},setAzimuth(n){this.azimuth=n;},getZoomScale(){return this.zoom;},setZoomScale(n){this.zoom=n;},clearTransientSelection(){},focusOn(f){this.focus=f;},setSelectedSlot(s){this.slot=s;},setWeaponPresentation(held){this.held=held;},setClothesOnly(value){this.clothesOnly=value;},setStudioInspectionState(held,clothes,pose,animation){this.held=held;this.clothesOnly=clothes;this.pose=pose;this.animation=animation;},selectItemDot(){},renderModelThumbnailAsync(t){return Promise.resolve(t.itemId);}};
    views.push(p);return p;
   },
   createGallery:options=>{counts.galleries++;const g={options,slot:null,root:options.host,show(s){this.slot=s;},getActive(){return this.slot;},dispose(){counts.retired++;}};galleries.push(g);return g;}
@@ -88,7 +88,7 @@ test('view popover closes on operator or category changes rather than obscuring 
 test('saved-look comparison is read-only, retires editing callbacks and restores draft/category',()=>{
  const s=setup();s.shell.selectCategory('head');s.galleries.at(-1).options.onEquip('head','ach');
  const stale=s.galleries.at(-1).options;const compare=s.host.find(n=>n.tag==='button'&&n.textContent==='Compare saved look');
- assert.equal(compare.disabled,false);compare.click();assert.equal(s.views[0].kit.slots.head,'none');assert.equal(s.shell.route.category,'head');
+ assert.equal(compare.disabled,false);compare.click();assert.equal(s.views[0].kit.slots.head,'none');assert.equal(s.views[0].focus,'full');assert.equal(s.shell.route.category,'head');
  stale.onEquip('head','stale');assert.equal(s.edits.length,1);
  const back=s.host.find(n=>n.tag==='button'&&n.textContent==='Return to editing');assert.equal(back.hidden,false);back.click();
  assert.equal(s.views[0].kit.slots.head,'ach');assert.equal(s.galleries.at(-1).slot,'head');assert.equal(back.hidden,true);assert.equal(s.edits.length,1);s.shell.dispose();
