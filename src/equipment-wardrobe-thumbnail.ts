@@ -53,7 +53,7 @@ export function wardrobeGarmentThumbnail(rig:OperatorRig,slot:LoadoutSlot,looks:
  }else if(slot==='legs'){
   const cut=looks.trousers;
   if(cut==='bdu-trousers'||cut==='acu-trousers'||cut==='gorka-trousers'){
-   const model=v.fieldTrousers[cut];roots=all([...model.thigh,...model.unbloused,...model.bloused,...model.cuffed]);
+   const model=v.fieldTrousers[cut];roots=[...rig.feet.flatMap(leg=>[{object:leg.upper,deep:false},{object:leg.lower,deep:false}]),...all([...model.thigh,...model.unbloused,...model.bloused,...model.cuffed])];
   }else roots=[...rig.feet.flatMap(leg=>[{object:leg.upper,deep:false},{object:leg.lower,deep:false}]),...all(v.wardrobeBody.trousers[cut]??[])];
   if(includeBoots)for(const models of v.footwear.models){const boot=models[v.footwear.active];if(boot)roots.push(...all([boot.foot,boot.shaft]));}
  }else if(slot==='feet'){

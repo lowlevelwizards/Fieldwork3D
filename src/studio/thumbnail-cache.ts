@@ -1,5 +1,9 @@
-/** Exact snapshot cache: no approximate cross-kit or cross-operator reuse. */
+/** Exact snapshot cache, except standalone pistol geometry is independent of wearer and carry state. */
 export function studioThumbnailKey(visualKey:string|null,target:unknown):string{
+ if(target&&typeof target==='object'&&'secondaryPreview' in target){
+  const recipe=target.secondaryPreview as {model?:unknown;customization?:unknown}|undefined;
+  if(recipe&&typeof recipe.model==='string'&&recipe.customization)return JSON.stringify(['standalone-sidearm',recipe.model,recipe.customization]);
+ }
  return JSON.stringify([visualKey,target]);
 }
 export function readStudioThumbnail(cache:Map<string,string>,key:string):string|undefined{

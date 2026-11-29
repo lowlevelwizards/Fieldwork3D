@@ -63,6 +63,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
  const itemGroupMemory=new Map<string,string>();
  const weaponClassMemory=new Map<string,WeaponId|'all'>();
  let secondaryOpen=false;
+ let secondaryTab:'models'|'finish'|'optic'|'light'='models';
  let mounted=false,held=true,identityFace=false,clothesOverride:boolean|null=null,inspectionPoseId:InspectionPoseId='low',inspectionAnimation=true;
  return (host,initial,actions:StudioWorkspaceActions)=>{
   if(initial.workspace!=='operators')throw new Error('Operator route required');
@@ -226,6 +227,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   const rememberOrbit=()=>{if(activeId&&workspace.preview?.isReady()){azimuths.set(activeId,workspace.preview.getAzimuth());zooms.set(activeId,workspace.preview.getZoomScale());}};
   function select(slot:LoadoutSlot){if(!disposed&&!referenceActive&&!comparing&&snapshot?.sources.has(slot))actions.selectCategory(route.category===slot?null:slot);}
   function setNote(message:string){note.textContent=message;note.hidden=!message;}
+  function pulseEquippedCard(host:HTMLElement,selector:string){const card=host.querySelector<HTMLElement>(selector);if(card)card.classList.add('fw-studio-equip-confirmed');}
   function updateComparisonButton(){
    const original=snapshot&&ports.readOriginal?.(snapshot.member.id);
    if(restoreLook)restoreLook.disabled=comparing||referenceActive||!snapshot||snapshot.locked||!original||JSON.stringify(original.wardrobe)===JSON.stringify(snapshot.member.wardrobe);
@@ -315,7 +317,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
      if(s==='primary'&&secondaryOpen)button.setAttribute('aria-pressed','false');
     }
     if(hasSecondary&&ports.secondary){
-     const choose=addSub('Secondary',()=>{if(!secondaryOpen){secondaryOpen=true;workspace.retireGallery();gallery=null;showCategory();}});
+     const choose=addSub('Secondary',()=>{if(!secondaryOpen){secondaryOpen=true;secondaryTab='models';workspace.retireGallery();gallery=null;showCategory();}});
      choose.dataset.secondaryTab='true';choose.setAttribute('aria-pressed',String(secondaryOpen));
     }
     if(hasCarry)addSub('Carry',()=>openReference('carry'));
@@ -330,24 +332,30 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
     const cards=doc.createElement('div');cards.className='fw-outfitter-options';viewport.append(cards);panel.append(viewport);
     const detail=doc.createElement('div');detail.className='fw-outfitter-context';panel.append(detail);
     const equipped=captureStudioSecondary(current.member);
-    const entries=[{id:'none',name:'No sidearm',recipe:null},...GLOCK_APPEARANCE_REFERENCES.map(model=>({id:model.id,name:model.name,recipe:equipped?.model===model.id?equipped:{...factoryGlockRecipe(model.id),holster:equipped?.holster??current.member.loadout.secondary?.holster??'belt-right'}}))];
-    const chooseRecipe=(recipe:GlockRecipe|null)=>{if(disposed||token!==panelGeneration||current.locked)return;const ok=ports.secondary?.choose(id,recipe);refresh();if(!ok)setNote('Secondary change unavailable.');else workspace.preview?.playStudioEquipFeedback('primary',false);};
+    const models=[{id:'none',name:'No sidearm',recipe:null},...GLOCK_APPEARANCE_REFERENCES.map(model=>({id:model.id,name:model.name,recipe:equipped?.model===model.id?equipped:{...factoryGlockRecipe(model.id),holster:equipped?.holster??current.member.loadout.secondary?.holster??'belt-right'}}))];
+    if(!equipped)secondaryTab='models';
+    const nav=doc.createElement('nav');nav.className='fw-studio-setting-rail';nav.setAttribute('aria-label','Secondary settings');
+    const groups=[['models','Models'],['finish','Finish'],['optic','Sights'],['light','Light']] as const;
+    for(const [key,label] of groups){if(!equipped&&key!=='models')continue;const b=doc.createElement('button');b.type='button';b.textContent=label;b.dataset.secondaryGroup=key;b.setAttribute('aria-pressed',String(secondaryTab===key));b.addEventListener('click',()=>{if(disposed||token!==panelGeneration||secondaryTab===key)return;secondaryTab=key;showCategory();});nav.append(b);}
+    panel.prepend(nav);
+    const variants=secondaryTab==='finish'?[['factory','Factory'],['black','Black'],['coyote','Coyote']] as const:secondaryTab==='optic'?[['none','Iron sights'],['micro','Micro red dot']] as const:[['none','No light'],['compact','Compact light']] as const;
+    const entries=secondaryTab==='models'||!equipped?models:variants.map(([id,name])=>({id,name,recipe:{...equipped,customization:{...equipped.customization,[secondaryTab]:id}}}));
+    const chooseRecipe=(recipe:GlockRecipe|null)=>{if(disposed||token!==panelGeneration||current.locked)return;const ok=ports.secondary?.choose(id,recipe);refresh();if(!ok)setNote('Secondary change unavailable.');else {workspace.preview?.playStudioEquipFeedback('primary',false);pulseEquippedCard(itemHost,'[data-secondary-gallery] [data-equipped="true"]');}};
     for(const entry of entries){
-     const chosen=(equipped?.model??'none')===entry.id,quote=ports.secondary.quote(id,entry.recipe);
-     const button=doc.createElement('button');button.type='button';button.className='fw-outfitter-option';button.dataset.secondaryModel=entry.id;button.dataset.equipped=String(chosen);button.dataset.selected=String(chosen);button.setAttribute('aria-pressed',String(chosen));button.disabled=current.locked||(!chosen&&!quote.ok);if(!quote.ok)button.title=quote.reason??'Unavailable';
-     const frame=doc.createElement('div');frame.className='fw-outfitter-gallery-image';frame.dataset.thumbnail=entry.recipe?'pending':'empty';frame.textContent=entry.recipe?'…':'—';
+     const chosen=(secondaryTab==='models'?(equipped?.model??'none'):equipped?.customization[secondaryTab])===entry.id,quote=ports.secondary.quote(id,entry.recipe);
+     const button=doc.createElement('button');button.type='button';button.className='fw-outfitter-option';if(secondaryTab==='models')button.dataset.secondaryModel=entry.id;else button.dataset.secondaryOption=entry.id;button.dataset.equipped=String(chosen);button.dataset.selected=String(chosen);button.setAttribute('aria-pressed',String(chosen));button.disabled=current.locked||(!chosen&&!quote.ok);if(!quote.ok)button.title=quote.reason??'Unavailable';
+     const frame=doc.createElement('div');frame.className='fw-outfitter-gallery-image';frame.dataset.thumbnail=!entry.recipe?'empty':!quote.ok&&!chosen?'restricted':'pending';frame.textContent=!entry.recipe?'—':!quote.ok&&!chosen?'Restricted':'…';
      const copy=doc.createElement('div');copy.className='fw-outfitter-option-copy';const label=doc.createElement('strong');label.textContent=entry.name;copy.append(label);button.append(frame,copy);
      button.addEventListener('click',()=>{if(!chosen)chooseRecipe(entry.recipe);});cards.append(button);
-     if(entry.recipe)void preview?.renderModelThumbnailAsync({kind:'gear',slot:'primary',itemId:current.member.loadout.slots.primary,secondaryPreview:entry.recipe}).then(url=>{if(disposed||token!==panelGeneration||!frame.isConnected)return;frame.dataset.thumbnail=url?'rendered':'unavailable';if(url){const img=doc.createElement('img');img.src=url;img.alt='';frame.replaceChildren(img);}else frame.textContent='No preview';});
+     if(entry.recipe&&(quote.ok||chosen))void preview?.renderModelThumbnailAsync({kind:'gear',slot:'primary',itemId:current.member.loadout.slots.primary,secondaryPreview:entry.recipe}).then(url=>{if(disposed||token!==panelGeneration||!frame.isConnected)return;frame.dataset.thumbnail=url?'rendered':'unavailable';if(url){const img=doc.createElement('img');img.src=url;img.alt='';frame.replaceChildren(img);}else frame.textContent='No preview';});
     }
-    const name=doc.createElement('strong');name.textContent=entries.find(x=>x.id===(equipped?.model??'none'))?.name??'No sidearm';detail.append(name);
+    const name=doc.createElement('strong');name.textContent=models.find(x=>x.id===(equipped?.model??'none'))?.name??'No sidearm';detail.append(name);
     if(equipped){
      const controls=doc.createElement('div');controls.className='fw-studio-setting-rail';
      for(const [side,label] of [['belt-left','Left holster'],['belt-right','Right holster']] as const){const b=doc.createElement('button');b.type='button';b.textContent=label;b.setAttribute('aria-pressed',String(equipped.holster===side));const next={...equipped,holster:side};b.disabled=current.locked||!ports.secondary.quote(id,next).ok;b.addEventListener('click',()=>{if(side!==equipped.holster)chooseRecipe(next);});controls.append(b);}
      const adjust=(delta:number)=>({...equipped,spares:delta<0?equipped.spares.slice(0,-1):[...equipped.spares,'belt' as const]});
      for(const [delta,label] of [[-1,'− mag'],[1,'+ mag']] as const){const b=doc.createElement('button');b.type='button';b.textContent=label;const next=adjust(delta);b.disabled=current.locked||(delta<0?equipped.spares.length===0:equipped.spares.length>=6)||!ports.secondary.quote(id,next).ok;b.addEventListener('click',()=>chooseRecipe(next));controls.append(b);}
      const count=doc.createElement('span');count.textContent=equipped.spares.length+' spare mags';controls.append(count);detail.append(controls);
-     const customize=doc.createElement('button');customize.type='button';customize.className='fw-outfitter-context-action';customize.textContent='Customize';customize.disabled=current.locked;customize.addEventListener('click',()=>actions.openArsenal('secondary'));detail.append(customize);
     }
     itemHost.append(panel);return;
    }
@@ -388,7 +396,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
       const changed=ports.appearance?.choose(id,slot,group,choice);
       const pattern=groups.find(g=>g.id===group)?.choices.find(c=>c.id===choice)?.camo;
       if(changed&&pattern)recordCamoRecent(pattern);
-      refresh();if(!changed)setNote('Appearance change unavailable.');else workspace.preview?.playStudioEquipFeedback(slot,tab==='details');
+      refresh();if(!changed)setNote('Appearance change unavailable.');else {workspace.preview?.playStudioEquipFeedback(slot,tab==='details');pulseEquippedCard(appearanceHost,'.fw-studio-appearance-choice[aria-pressed="true"]');}
      },memory,target=>{
       if(disposed||token!==panelGeneration)return null;
       const base={kind:'gear' as const,slot,itemId:current.member.loadout.slots[slot]};
@@ -430,7 +438,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
      if(disposed||current.locked)return;
      const changed=ports.equip(id,slot,itemId);
      if(!changed)workspace.memoryFor(id).selectedItems.delete(slot);
-     refresh();if(!changed)setNote('Equipment change unavailable.');else workspace.preview?.playStudioEquipFeedback(slot);
+     refresh();if(!changed)setNote('Equipment change unavailable.');else {workspace.preview?.playStudioEquipFeedback(slot);pulseEquippedCard(itemHost,'[data-item-id][data-equipped="true"]');}
     },
     onArsenal:()=>{if(!current.locked&&!current.arsenalDisabled)actions.openArsenal('primary');},
     onAutoPack:ports.onAutoPack?()=>{if(!current.locked){ports.onAutoPack?.(id);refresh();}}:undefined,

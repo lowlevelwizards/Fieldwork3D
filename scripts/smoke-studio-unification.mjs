@@ -145,6 +145,18 @@ try{
     await debug.close();
     report.push({view:view.name,coldMs,coldPhases,warmMs,initial,final:await page.evaluate(()=>({...window.__studioAcceptance}))});
     if(process.env.STUDIO_CATALOG_AUDIT==='1'){
+     // Burst equips on the same rig, before previous feedback has settled.
+     if(await page.locator('[data-group="head"]').getAttribute('aria-pressed')!=='true')await page.locator('[data-group="head"]').click();
+     const items=page.locator('.fw-studio-drawer-tabs').getByRole('button',{name:'ITEMS',exact:true});if(await items.isVisible()&&await items.getAttribute('aria-pressed')!=='true')await items.click();
+     const base=page.locator('[data-item-group="equipment"]');if(await base.isVisible()&&await base.getAttribute('aria-pressed')!=='true')await base.click();
+     const headCards=page.locator('.fw-studio-item-host');
+     for(let i=0;i<8;i++){
+      const option=headCards.locator('[data-item-id="look:'+(i%2?'ach':'pasgt')+'"][data-available="true"]');
+      if(await option.getAttribute('data-equipped')!=='true')await option.click();
+     }
+     await page.waitForFunction(()=>document.querySelector('.fw-studio-equipment-preview')?.dataset.studioEquipFeedback==='settled');
+     const stability=await page.locator('.fw-studio-equipment-preview').evaluate(el=>({checks:Number(el.dataset.studioScaleChecks??0),failures:Number(el.dataset.studioScaleFailures??0)}));
+     assert.ok(stability.checks>0);assert.equal(stability.failures,0,'operator body scale changed during rapid equipment selections');report.push({view:'rapid-equip-scale',...stability});
      const viewButton=page.getByRole('button',{name:'View',exact:true});
      if(await viewButton.getAttribute('aria-expanded')==='true')await viewButton.click();
      if(await page.locator('[data-group="weapons"]').getAttribute('aria-pressed')!=='true')await page.locator('[data-group="weapons"]').click();
@@ -155,6 +167,16 @@ try{
       assert.equal(await secondary.locator('[data-secondary-model]').count(),5,'secondary model choices missing');
       await page.waitForFunction(()=>!document.querySelector('[data-secondary-gallery] [data-thumbnail="pending"]'),null,{timeout:30000});
       assert.equal(await secondary.locator('[data-thumbnail="unavailable"]').count(),0,'secondary preview missing');
+      const available=secondary.locator('[data-secondary-model]:not([data-secondary-model="none"]):not(:disabled)');
+      if(await available.count()){
+       await available.first().click();
+       const finish=secondary.locator('[data-secondary-group="finish"]');await finish.click();
+       assert.equal(await secondary.locator('[data-secondary-option]').count(),3,'missing inline sidearm finishes');
+       await secondary.locator('[data-secondary-option="coyote"]:not(:disabled)').click();
+       assert.equal(await secondary.locator('[data-secondary-option="coyote"]').getAttribute('data-equipped'),'true');
+       await secondary.locator('[data-secondary-group="models"]').click();
+       assert.equal(await secondary.locator('[data-secondary-model]').count(),5);
+      }
       await page.locator('.fw-studio-subcategories [data-slot="primary"]').click();
      }
      const slots=[['weapons','primary'],['head','head'],['clothing','top'],['clothing','legs'],['clothing','hands'],['clothing','feet'],['armor','armor'],['gear','rig'],['gear','belt'],['gear','backpack'],['equipment','medical'],['equipment','utility']]; // Tactical consumables are intentionally routed through Carry, not catalogOutfitterSources.
@@ -190,6 +212,7 @@ try{
      const isolation=await page.locator('.fw-studio-equipment-preview').evaluate(el=>({checks:Number(el.dataset.thumbnailIsolationChecks??0),failures:Number(el.dataset.thumbnailIsolationFailures??0)}));
      assert.ok(isolation.checks>0,'no live-pose isolation witnesses');
      assert.equal(isolation.failures,0,'catalog capture changed live pose or idle baseline');
+     assert.equal(await page.locator('.fw-studio-equipment-preview').evaluate(el=>Number(el.dataset.studioScaleFailures??0)),0,'body scale changed during catalog browsing');
      report.push({view:'thumbnail-isolation',...isolation});
      assert.ok(audit.every(x=>['rendered','empty','restricted','unavailable'].includes(x.state)),'unresolved catalog state');
      await page.locator('[data-group="equipment"]').waitFor({state:'visible'});

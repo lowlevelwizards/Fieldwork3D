@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {armoryShotPreset,frameArmoryObject,frameStudioArmoryObject}
+import {armoryShotPreset,frameArmoryObject,frameStudioArmoryObject,studioCatalogLightPositions}
  from '../src/equipment-thumbnail-camera.ts';
 
 test('weapons render in a wide side profile; other categories use a distinct object angle',()=>{
@@ -53,5 +53,16 @@ test('Studio weapon cards face the canonical positive-X front, with wide silhoue
  for(let bits=0;bits<8;bits++){
   const p=new THREE.Vector3(bits&1?bounds.max.x:bounds.min.x,bits&2?bounds.max.y:bounds.min.y,bits&4?bounds.max.z:bounds.min.z).project(camera);
   assert.ok(Math.abs(p.x)<.9&&Math.abs(p.y)<.9);
+ }
+});
+
+test('catalog key and fill translate with item bounds and illuminate the camera-facing surface',()=>{
+ const center=new THREE.Vector3(0,35,0),camera=new THREE.Vector3(-30,40,25);
+ const a=studioCatalogLightPositions(center,camera);
+ const offset=new THREE.Vector3(23,-70,17);
+ const b=studioCatalogLightPositions(center.clone().add(offset),camera.clone().add(offset));
+ for(const key of ['key','fill']){
+  assert.ok(b[key].clone().sub(a[key]).distanceTo(offset)<1e-8);
+  assert.ok(a[key].clone().sub(center).dot(camera.clone().sub(center))>0);
  }
 });
