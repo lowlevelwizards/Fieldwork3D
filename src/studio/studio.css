@@ -223,3 +223,10 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 .fw-field-inventory-carrier-contents{padding:6px 0;border-top:1px solid #61796c55}
 .fw-field-inventory-carrier-contents p{margin:3px 0;font-size:13px;color:var(--fw-text-muted)}
 .fw-studio-panel-actions button{background:transparent;border:0;font:700 13px var(--fw-font-menu)}
+
+/* SR13: saved appearances/kits and historical references share one library. */
+.fw-studio-library-tabs{display:flex;gap:2px;border-bottom:1px solid #61796c66;margin-bottom:5px}
+.fw-studio-library-tabs button{flex:1;min-height:44px;border:0;background:transparent;color:var(--fw-text-muted);font:700 13px var(--fw-font-menu)}
+.fw-studio-library-tabs button[aria-pressed=true]{color:var(--fw-text-warm);box-shadow:inset 0 -2px var(--fw-brass)}
+.fw-studio-library-content{min-width:0;display:grid;gap:5px}
+.fw-studio-library-content>p{margin:0;font-size:12px;color:var(--fw-text-muted)}

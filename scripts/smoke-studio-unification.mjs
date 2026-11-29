@@ -69,7 +69,8 @@ try{
     await page.getByLabel('Select operator',{exact:true}).selectOption('rook');
     const warmMs=Date.now()-warmStart;
     await page.getByRole('button',{name:'Operator actions',exact:true}).click();
-    await page.getByRole('button',{name:'REFERENCES',exact:true}).click();
+    await page.getByRole('button',{name:'LIBRARY',exact:true}).click();
+    await page.getByRole('button',{name:'Historical references',exact:true}).click();
     await page.locator('.fw-studio-reference-host .reference-list').waitFor({state:'visible'});
     await page.screenshot({path:output+'/desktop-references.png'});
     await page.getByRole('button',{name:'BACK TO CUSTOMIZE',exact:true}).click();
@@ -78,7 +79,8 @@ try{
     await page.locator('.fw-field-inventory[data-carry-mode="unified"]').waitFor({state:'visible'});
     await page.getByRole('button',{name:'BACK TO ITEMS',exact:true}).click();
     await page.getByRole('button',{name:'Operator actions',exact:true}).click();
-    await page.getByRole('button',{name:'PRESETS',exact:true}).click();
+    await page.getByRole('button',{name:'LIBRARY',exact:true}).click();
+    await page.getByRole('button',{name:'Saved presets',exact:true}).click();
     await page.getByLabel('Preset name',{exact:true}).fill('Studio acceptance');
     await page.getByRole('button',{name:'SAVE CURRENT',exact:true}).click();
     assert.ok(await page.evaluate(()=>JSON.parse(localStorage.getItem('fieldwork3d.operator-studio-presets.v1')??'{}').presets?.some(x=>x.name==='Studio acceptance')));
