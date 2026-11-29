@@ -337,6 +337,9 @@ export class CampaignKitPreview{
   return this.captureModelThumbnail(target,false) as string|null;
  }
  async renderModelThumbnailAsync(target:EquipmentThumbnailTarget):Promise<string|null>{
+  if(this.chromeOwner==='studio'&&this.renderer&&this.rig&&this.visualSnapshot){
+   const hit=readStudioThumbnail(this.modelThumbCache,studioThumbnailKey(this.visualKey,target));if(hit!==undefined)return hit;
+  }
   // Reserve a queue slot BEFORE the first await. Multiple category or
   // operator requests must not race the one reusable async GPU buffer.
   const requestedRevision=this.thumbnailRevision;
@@ -370,7 +373,8 @@ export class CampaignKitPreview{
   const before=witness?fingerprint():null,baseline=this.idleBase;
   let sidearm:THREE.Group|null=null;
   try{
-   const captureRig=studio?(this.thumbnailRig??=createOperatorRig(this.operatorId,'blue',true)):live;
+   const standaloneSidearm=target.kind==='gear'&&!!target.secondaryPreview;
+   const captureRig=studio&&!standaloneSidearm?(this.thumbnailRig??=createOperatorRig(this.operatorId,'blue',true)):live;
    // An explicitly chosen cosmetic helmet does not override the catalog
    // preview for a DIFFERENT head item. Remove only that cosmetic override
    // during the temporary capture, then restore the real wardrobe below.

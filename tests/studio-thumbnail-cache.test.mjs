@@ -12,3 +12,12 @@ test('bounded LRU preserves recently revisited thumbnails',()=>{
  readStudioThumbnail(cache,'a');rememberStudioThumbnail(cache,'d','d',3);
  assert.deepEqual([...cache.keys()],['c','a','d']);
 });
+
+test('standalone pistol thumbnail is keyed by model and visible finish, not wearer, primary, holster or spare magazines',()=>{
+ const recipe={model:'glock-g19-gen3',customization:{finish:'factory'},holster:'belt-right',spares:['belt']};
+ const target={kind:'gear',slot:'primary',itemId:'primary-rifle',secondaryPreview:recipe};
+ const first=studioThumbnailKey('rook',target);
+ assert.equal(first,studioThumbnailKey('moss',{...target,itemId:'primary-smg',secondaryPreview:{...recipe,holster:'belt-left',spares:[]}}));
+ assert.notEqual(first,studioThumbnailKey('rook',{...target,secondaryPreview:{...recipe,customization:{finish:'coyote'}}}));
+ assert.notEqual(first,studioThumbnailKey('rook',{...target,secondaryPreview:{...recipe,model:'glock-g26'}}));
+});
