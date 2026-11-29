@@ -297,3 +297,43 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
  .fw-studio-equipment-drawer .fw-outfitter-context{gap:4px;padding:2px 6px}
  .fw-studio-equipment-drawer .fw-outfitter-detail-copy{gap:4px}
 }
+
+/* SP5: authored button rails, not platform-native select menus. */
+.fw-studio-appearance-picker,.fw-studio-setting-rail{display:flex;align-items:center;gap:4px;width:100%;min-width:0;overflow-x:auto;scrollbar-width:none;background:transparent;border:0;padding:2px 4px;margin:0;touch-action:pan-x}
+.fw-studio-appearance-picker button,.fw-studio-setting-rail button{flex:0 0 auto;min-height:44px;padding:5px 10px;background:transparent;border:1px solid transparent;border-radius:4px;color:var(--fw-text-muted);font:700 13px var(--fw-font-menu);white-space:nowrap}
+.fw-studio-appearance-picker button[aria-pressed=true],.fw-studio-setting-rail button[aria-pressed=true]{color:var(--fw-text-warm);background:var(--fw-panel-raised);box-shadow:inset 0 -2px var(--fw-brass)}
+.fw-studio-roster{position:relative;min-width:0}
+.fw-studio-roster summary{min-height:44px;display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--fw-text-warm);font:800 19px var(--fw-font-display);list-style:none}
+.fw-studio-roster summary::-webkit-details-marker{display:none}
+.fw-studio-roster summary::after{content:'⌄';font-size:17px}
+.fw-studio-roster-choices{position:absolute;top:100%;left:0;z-index:12;display:grid;min-width:140px;max-height:40dvh;overflow:auto;background:var(--fw-panel-deep);border:1px solid var(--fw-panel-border);border-radius:5px;padding:4px}
+.fw-studio-roster-choices button{min-height:44px;text-align:left;padding:6px 12px;color:var(--fw-text);background:transparent;border:1px solid transparent;font:700 14px var(--fw-font-menu)}
+.fw-studio-roster-choices button[aria-pressed=true]{background:var(--fw-panel-raised)}
+
+/* SP5b: scoped camouflage filter rails, retaining the shared browse state. */
+.fw-studio-camo-library .fw-material-filter-row{display:grid;grid-template-columns:minmax(0,1fr);width:100%}
+.fw-studio-camo-library .fw-material-filter{min-width:0}
+.fw-studio-camo-library .fw-material-filter .fw-studio-setting-rail button{padding:4px 9px;border:1px solid transparent;background:transparent}
+.fw-studio-camo-library .fw-material-filter .fw-studio-setting-rail button[aria-pressed=true]{background:var(--fw-panel-raised);border-color:var(--fw-sage)}
+.fw-studio-camo-library .fw-material-advanced{min-width:0;width:100%}
+
+/* SP6: adaptive drawer stays in the grid, never covers the live operator. */
+.fw-studio-drawer-grip{display:none}
+@media(orientation:portrait){
+ .fw-studio-drawer-grip{position:sticky;top:0;z-index:3;display:grid;place-items:center;width:100%;height:30px;min-height:30px;padding:0;background:var(--fw-bg);border:0;touch-action:none;cursor:ns-resize}
+ .fw-studio-drawer-grip::after{content:"";width:34px;height:4px;border-radius:3px;background:var(--fw-text-muted);opacity:.65}
+ .fw-studio-equipment[data-drawer-expanded=true] .fw-studio-equipment-drawer{max-height:min(48dvh, max(160px,calc(100dvh - 370px)))}
+ .fw-studio-equipment[data-drawer-expanded=false] .fw-studio-equipment-drawer{max-height:36dvh}
+ .fw-studio-equipment[data-drawer-expanded=true][data-reference-open=true] .fw-studio-equipment-drawer{max-height:min(52dvh,max(160px,calc(100dvh - 320px)))}
+}
+
+/* SP9a: one material surface with mutually exclusive solid, camo and favorite rails. */
+.fw-studio-material-modes{display:flex;gap:4px;padding:3px 4px}
+.fw-studio-material-modes button{flex:1;min-height:44px;padding:4px 6px;background:transparent;border:1px solid transparent;color:var(--fw-text-muted);font:700 13px var(--fw-font-menu)}
+.fw-studio-material-modes button[aria-pressed=true]{color:var(--fw-text-warm);background:var(--fw-panel-raised);border-radius:4px;box-shadow:inset 0 -2px var(--fw-brass)}
+.fw-studio-camo-library{padding:0;border:0}
+.fw-studio-camo-library .fw-camo-results{margin:0 5px;color:var(--fw-text-muted)}
+.fw-studio-material-actions{display:flex;gap:4px;overflow-x:auto;min-width:0;padding:2px 4px}
+.fw-studio-material-actions button{white-space:nowrap;min-height:44px;padding:5px 9px;font:700 12px var(--fw-font-menu)}
+.fw-studio-material-filters{border-top:1px solid var(--fw-panel-border);padding:0 5px}
+.fw-studio-appearance-group:has(.fw-studio-material-modes) .fw-studio-swatch{width:80px;height:64px}

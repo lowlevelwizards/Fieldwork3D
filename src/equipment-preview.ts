@@ -29,7 +29,7 @@ import {studioThumbnailKey,readStudioThumbnail,rememberStudioThumbnail} from './
 
 /** Optional explicit authored configuration is for isolated thumbnail capture only. */
 export type EquipmentThumbnailTarget=EquipmentInspectionTarget|
- {kind:'gear';slot:LoadoutSlot;itemId:string;weaponConfiguration?:WeaponConfiguration;appearance?:{slot:WardrobeSlot;id:string}};
+ {kind:'gear';slot:LoadoutSlot;itemId:string;weaponConfiguration?:WeaponConfiguration;appearance?:{slot:WardrobeSlot;id:string};detailPreview?:{group:string;wardrobe:WardrobeOptions}};
 export type EquipmentPreviewFocus='full'|'head'|'torso'|'weapon'|'carry'|'back'|'belt'|'legs';
 const PREVIEW_FOCUS_TARGETS:Record<EquipmentPreviewFocus,readonly [number,number,number]>={
  full:[34,84,22],head:[57,66,23],torso:[38,69,22],
@@ -270,6 +270,9 @@ export class CampaignKitPreview{
  /** Fit the visible operator instead of a fixed rig origin. */
  private fitFullOperator():void{
   if(this.chromeOwner==='studio'&&this.rig){
+   // A new canonical fit supersedes any previously scheduled camera tween.
+   // Otherwise an old closure can write obsolete dimensions after this fit.
+   if(this.focusFrame!==null){cancelAnimationFrame(this.focusFrame);this.focusFrame=null;}
    this.rig.root.updateWorldMatrix(true,true);
    const bounds=visibleArmoryBounds(this.rig.root);
    this.studioBounds=bounds.isEmpty()?null:bounds;
@@ -347,7 +350,7 @@ export class CampaignKitPreview{
    // An explicitly chosen cosmetic helmet does not override the catalog
    // preview for a DIFFERENT head item. Remove only that cosmetic override
    // during the temporary capture, then restore the real wardrobe below.
-   let previewWardrobe=target.kind==='gear'&&target.appearance?
+   let previewWardrobe=target.kind==='gear'&&target.detailPreview?target.detailPreview.wardrobe:target.kind==='gear'&&target.appearance?
     setWardrobeStyle(original.wardrobe??initialWardrobe(),target.appearance.slot,target.appearance.id):
     target.kind==='gear'&&target.slot==='head'&&
      target.itemId!==original.equipment.slots.head&&original.wardrobe?
@@ -357,7 +360,7 @@ export class CampaignKitPreview{
    let previewKit=target.kind==='gear'&&target.itemId!==original.equipment.slots[target.slot]?
     setEquipmentChoice(original.equipment,target.slot,target.itemId):
     original.equipment;
-   const garment=target.kind==='gear'&&target.appearance&&['top','legs','feet','hands'].includes(target.slot);
+   const garment=target.kind==='gear'&&(target.appearance||target.detailPreview)&&['top','legs','feet','hands'].includes(target.slot);
    // Standalone clothing must not inherit vest/rig occlusion or the
    // corresponding baked receiver shadows from the selected operator.
    if(studio&&garment){
@@ -374,7 +377,8 @@ export class CampaignKitPreview{
    }
    const selected=target.kind==='gear'?
     target.appearance&&isCosmeticThumbnailSlot(target.appearance.slot)?wardrobeAccessoryThumbnail(captureRig,target.appearance.slot,target.appearance.id):
-    garment?wardrobeGarmentThumbnail(captureRig,target.slot,resolvedWardrobe(previewWardrobe,previewKit)):
+    target.detailPreview&&target.slot==='head'&&/^(face-wear|mask-construction|goggle-position|frame-shape|identity-hair)$/.test(target.detailPreview.group)?captureRig.head:
+    garment?wardrobeGarmentThumbnail(captureRig,target.slot,resolvedWardrobe(previewWardrobe,previewKit),target.detailPreview?.group==='hem'):
     this.catalogPreviewMesh(target.slot,target.itemId,previewKit,previewWardrobe,captureRig):
     inspectEquipmentMesh(captureRig,original.equipment,target);
    if(!selected)return null;
@@ -394,7 +398,7 @@ export class CampaignKitPreview{
    const center=bounds.getCenter(new THREE.Vector3());
    const category:ArmoryShotCategory=target.kind==='gear'?
     target.slot==='primary'?'weapon':
-    target.slot==='head'?'head':target.appearance&&target.slot==='top'?'top':target.appearance&&target.slot==='legs'?'legs':target.appearance&&target.slot==='feet'?'feet':
+    target.slot==='head'?'head':garment&&target.slot==='top'?'top':garment&&target.slot==='legs'?'legs':garment&&target.slot==='feet'?'feet':
     target.slot==='armor'?'armor':target.slot==='rig'?'rig':
     target.slot==='belt'?'belt':target.slot==='backpack'?'backpack':'small':
     target.kind==='armor'?'armor':target.kind==='rig'?'rig':

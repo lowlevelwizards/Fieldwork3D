@@ -3,7 +3,8 @@ import {createCamoBrowseControls,createCamoFavoriteButton,createCamoResultSummar
 import {readCamoBrowserPrefs,camoBrowseSection} from '../operator-material-browser.ts';
 import {browseStudioPrintChoices,isStudioPrint} from './appearance-browser.ts';
 import type {AppearanceChoice,AppearanceGroup,AppearanceTab} from './appearance-model.ts';
-type Thumbnail=NonNullable<AppearanceChoice['thumbnail']>;
+type Thumbnail=NonNullable<AppearanceChoice['thumbnail']>|{groupId:string;choiceId:string};
+const visualDetail=(id:string)=>/^(helmet-|pasgt-|m1-|m56-|ssh40-|beret-|band-color$|face-wear$|mask-construction$|goggle-position$|frame-shape$|identity-hair$|sleeves$|hem$|alice-load$|m1956-load$)/.test(id);
 const retire=new WeakMap<HTMLElement,()=>void>();
 export function clearStudioAppearance(host:HTMLElement){retire.get(host)?.();retire.delete(host);host.replaceChildren();}
 /** Small, scoped DOM surface; real authored textile pixels, no new WebGL. */
@@ -18,16 +19,17 @@ export function renderStudioAppearance(host:HTMLElement,groups:readonly Appearan
  onGroupActive?.(active.id);
  if(memory)memory.groupId=active.id;
  if(available.length>1){
-  const picker=doc.createElement('select');picker.className='fw-studio-appearance-picker';picker.setAttribute('aria-label','Appearance settings');
+  const picker=doc.createElement('nav');picker.className='fw-studio-appearance-picker';picker.setAttribute('aria-label','Appearance settings');
   for(const group of available){
-   const option=doc.createElement('option');option.value=group.id;option.textContent=group.label;picker.append(option);
+   const button=doc.createElement('button');button.type='button';button.dataset.appearanceGroup=group.id;button.textContent=group.label;button.setAttribute('aria-pressed',String(group.id===active.id));
+   button.addEventListener('click',()=>{
+    if(!host.contains(picker)||group.id===active.id)return;
+    const state=memory??{scroll:new Map<string,number>()};state.groupId=group.id;
+    renderStudioAppearance(host,groups,tab,locked,onChoose,state,renderThumbnail,onGroupActive);
+    host.querySelector<HTMLButtonElement>('[data-appearance-group="'+group.id+'"]')?.focus({preventScroll:true});
+   });picker.append(button);
   }
-  picker.value=active.id;
-  picker.addEventListener('change',()=>{
-   if(!host.contains(picker))return;
-   const state=memory??{scroll:new Map<string,number>()};state.groupId=picker.value;
-   renderStudioAppearance(host,groups,tab,locked,onChoose,state,renderThumbnail,onGroupActive);
-  });host.append(picker);
+  host.append(picker);const selected=picker.querySelector<HTMLElement>('[aria-pressed="true"]');if(selected)picker.scrollLeft=Math.max(0,selected.offsetLeft-picker.offsetLeft);
  }
  for(const group of [active]){
   const section=doc.createElement('section');section.className='fw-studio-appearance-group';
@@ -38,11 +40,12 @@ export function renderStudioAppearance(host:HTMLElement,groups:readonly Appearan
    const b=doc.createElement('button');b.type='button';b.className='fw-studio-appearance-choice';
    b.dataset.choiceId=choice.id;b.setAttribute('aria-pressed',String(choice.selected));b.disabled=locked||!!choice.disabled;
    if(choice.note)b.title=choice.note;
-   if(choice.thumbnail){
+   const target:Thumbnail|undefined=choice.thumbnail??(group.tab==='details'&&visualDetail(group.id)&&choice.hex===undefined&&!choice.camo?{groupId:group.id,choiceId:choice.id}:undefined);
+   if(target){
     const frame=doc.createElement('span');frame.className='fw-studio-accessory-thumb';b.append(frame);
-    const empty=choice.thumbnail.id.endsWith('-none');
+    const empty='slot' in target&&target.id.endsWith('-none');
     frame.dataset.thumbnail=empty?'empty':choice.disabled?'restricted':renderThumbnail?'pending':'unavailable';
-    if(empty)frame.textContent='—';else if(choice.disabled)frame.textContent='Restricted';else if(renderThumbnail){frame.textContent='…';jobs.set(b,{frame,target:choice.thumbnail});}else frame.textContent='No preview';
+    if(empty)frame.textContent='—';else if(choice.disabled)frame.textContent='Restricted';else if(renderThumbnail){frame.textContent='…';jobs.set(b,{frame,target});}else frame.textContent='No preview';
    }else if(choice.hex!==undefined){
     const chip=doc.createElement('span');chip.className='fw-studio-swatch';chip.style.backgroundColor='#'+choice.hex.toString(16).padStart(6,'0');b.append(chip);
    }else if(choice.camo){
@@ -61,26 +64,44 @@ export function renderStudioAppearance(host:HTMLElement,groups:readonly Appearan
   for(const choice of group.choices)if(!library||!isStudioPrint(choice))rail.append(makeChoice(choice));
   section.append(title,rail);
   if(library&&prints.length){
-   const disclosure=doc.createElement('details');disclosure.className='fw-studio-camo-library';
-   const summary=doc.createElement('summary');summary.textContent='CAMOUFLAGE · '+prints.length+' compatible patterns';disclosure.append(summary);
+   const libraryPanel=doc.createElement('div');libraryPanel.className='fw-studio-camo-library';
    const activePrint=prints.find(c=>c.selected)?.camo??null;
-   const prefsKey='camo:'+group.id;
-   disclosure.open=memory?.expanded?.has(prefsKey)??false;
-   disclosure.addEventListener('toggle',()=>{
-    if(!host.contains(disclosure))return;
-    if(memory){memory.expanded??=new Set();if(disclosure.open)memory.expanded.add(prefsKey);else memory.expanded.delete(prefsKey);}
-    if(disclosure.open)paint();
-   });
+   const modeKey='material-mode:'+group.id;
+   const modes=['solid','camo','favorites'] as const;
+   type Mode=typeof modes[number];
+   const remembered=modes.find(mode=>memory?.expanded?.has(modeKey+':'+mode));
+   let mode:Mode=remembered??(activePrint?'camo':'solid');
+   const nav=doc.createElement('nav');nav.className='fw-studio-material-modes';nav.setAttribute('aria-label','Material type');
    const printRail=doc.createElement('div');printRail.className='fw-studio-appearance-choices';
-   const state=createCamoBrowseControls(disclosure,library.key,()=>paint());
-   const showResults=createCamoResultSummary(disclosure);
-   disclosure.append(printRail);section.append(disclosure);
-   const scrollKey='prints:'+group.id;
-   printRail.addEventListener('scroll',()=>{if(host.contains(printRail)&&memory)memory.scroll.set(scrollKey,printRail.scrollLeft);});
+   const filters=doc.createElement('details');filters.className='fw-studio-material-filters';
+   const summary=doc.createElement('summary');summary.textContent='Search & filters';filters.append(summary);
+   const state=createCamoBrowseControls(filters,library.key,()=>paint(),'studio');
+   const showResults=createCamoResultSummary(libraryPanel);
+   const actions=doc.createElement('div');actions.className='fw-studio-material-actions';
+   for(const choice of group.choices.filter(c=>!isStudioPrint(c)&&(c.id==='auto'||c.id==='plain'||c.id==='match'||c.id==='reroll'))){
+    const button=doc.createElement('button');button.type='button';button.textContent=choice.label;button.disabled=locked||!!choice.disabled||choice.selected;
+    button.addEventListener('click',()=>{if(host.contains(button)&&!button.disabled)onChoose(group.id,choice.id);});actions.append(button);
+   }
+   libraryPanel.append(printRail,actions,filters);
+   section.insertBefore(nav,rail);section.append(libraryPanel);
+   function applyMode(){
+    rail.hidden=mode!=='solid';libraryPanel.hidden=mode==='solid';
+    for(const b of nav.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.materialMode===mode));
+    if(mode!=='solid')paint();
+   }
+   for(const value of modes){
+    const button=doc.createElement('button');button.type='button';button.dataset.materialMode=value;button.textContent=value==='solid'?'Solid / original':value==='camo'?'Camouflage':'Favorites';
+    button.addEventListener('click',()=>{
+     if(!host.contains(button))return;mode=value;
+     if(memory){memory.expanded??=new Set();for(const m of modes)memory.expanded.delete(modeKey+':'+m);memory.expanded.add(modeKey+':'+value);}
+     applyMode();
+    });nav.append(button);
+   }
+   printRail.addEventListener('scroll',()=>{if(host.contains(printRail)&&memory)memory.scroll.set('prints:'+group.id+':'+mode,printRail.scrollLeft);});
    function paint(){
-    if(!host.contains(disclosure)||!disclosure.open)return;
-    const scroll=memory?.scroll.get(scrollKey)??printRail.scrollLeft,prefs=readCamoBrowserPrefs();
-    const options={state,active:activePrint,reference:library?.reference,prefs};
+    if(!host.contains(libraryPanel)||mode==='solid')return;
+    const scroll=memory?.scroll.get('prints:'+group.id+':'+mode)??0,prefs=readCamoBrowserPrefs();
+    const options={state:mode==='favorites'?{...state,favoritesOnly:true}:state,active:activePrint,reference:library?.reference,prefs};
     const ordered=browseStudioPrintChoices(prints,options);
     printRail.replaceChildren();showResults(ordered.map(c=>c.camo!),prints.length,activePrint);
     for(const choice of ordered){
@@ -89,10 +110,10 @@ export function renderStudioAppearance(host:HTMLElement,groups:readonly Appearan
      const card=makeChoice(choice);card.title=camoBrowseSection(choice.camo,options);
      wrap.append(card,createCamoFavoriteButton(choice.camo,prefs.favorites.includes(choice.camo),paint,locked));printRail.append(wrap);
     }
-    if(!ordered.length){const note=doc.createElement('small');note.textContent='No compatible pattern matches these filters.';printRail.append(note);}
+    if(!ordered.length){const note=doc.createElement('small');note.textContent=mode==='favorites'?'No compatible favorites match these filters.':'No compatible pattern matches these filters.';printRail.append(note);}
     printRail.scrollLeft=scroll;
    }
-   host.append(section);if(disclosure.open)paint();
+   host.append(section);applyMode();
   }else host.append(section);
   if(memory){rail.scrollLeft=memory.scroll.get(group.id)??0;rail.addEventListener('scroll',()=>{if(host.contains(rail))memory.scroll.set(group.id,rail.scrollLeft);});}
   if(renderThumbnail&&jobs.size)retire.set(host,scheduleAppearanceThumbnails(rail,jobs,renderThumbnail));
