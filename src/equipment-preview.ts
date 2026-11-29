@@ -340,7 +340,7 @@ export class CampaignKitPreview{
    const selected=target.kind==='gear'?
     target.appearance&&isCosmeticThumbnailSlot(target.appearance.slot)?wardrobeAccessoryThumbnail(this.rig,target.appearance.slot,target.appearance.id):
     garment?wardrobeGarmentThumbnail(this.rig,target.slot,resolvedWardrobe(previewWardrobe,previewKit)):
-    this.previewGearMesh(target.slot,target.itemId,previewKit,previewWardrobe):
+    this.catalogPreviewMesh(target.slot,target.itemId,previewKit,previewWardrobe):
     inspectEquipmentMesh(this.rig,original.equipment,target);
    if(!selected)return null;
    selected.updateWorldMatrix(true,true);
@@ -444,6 +444,20 @@ export class CampaignKitPreview{
    this.refreshInspection();
    this.draw();
   }
+ }
+ /** Catalog-only inspection uses the issued asset, never an unrelated tool.
+  * Concealed equipment remains unavailable rather than showing a proxy. */
+ private catalogPreviewMesh(slot:LoadoutSlot,itemId:string,equipment:EquipmentLoadout,wardrobe?:WardrobeOptions):THREE.Object3D|null{
+  if(!this.rig)return null;
+  if(this.chromeOwner==='studio'&&slot==='utility'){
+   if(itemId==='utility-wedge')return inspectEquipmentMesh(this.rig,equipment,{kind:'field',id:'wedge'});
+   if(itemId==='utility-nvg'){
+    const found:THREE.Object3D[]=[];
+    this.rig.root.traverseVisible(node=>{if(node.userData.l15FunctionalNvg===true)found.push(node);});
+    return found[0]??null;
+   }
+  }
+  return this.previewGearMesh(slot,itemId,equipment,wardrobe);
  }
  private previewGearMesh(slot:LoadoutSlot,itemId:string,
   equipment:EquipmentLoadout,wardrobe?:WardrobeOptions):THREE.Object3D|null{

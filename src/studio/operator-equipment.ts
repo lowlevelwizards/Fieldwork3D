@@ -339,7 +339,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   try{refresh();}catch(error){dispose();throw error;}
   return {update(next:StudioRoute){
    if(disposed)return;if(next.workspace!=='operators')throw new Error('Operator route required');
-   const changed=next.operatorId!==route.operatorId;if(changed)closeReference(undefined,false);if(changed||next.category!==route.category)clothesOverride=null;route=next;
+   const changed=next.operatorId!==route.operatorId;if(changed)closeReference(undefined,false);if(changed||next.category!==route.category){clothesOverride=null;setOperatorMenu(false);setViewOpen(false);}route=next;
    if(changed)refresh();else showCategory();
   },back(){if(!operatorMenu.hidden){setOperatorMenu(false);return true;}if(!viewMenu.hidden){setViewOpen(false);return true;}if(referenceActive){closeReference();return true;}if(route.category){actions.selectCategory(null);return true;}return false;},dispose};
  };
