@@ -88,12 +88,12 @@ export function createCasualShirts(chest:THREE.Group,arms:readonly Arm[],
    if(tee||polo){
     // Both short sleeves follow the real upper-arm bone. About 10–20%
     // more readable than the previous thin shell, but still not a pad.
-    block(u,cloth,0,-.252,0,4.25,.50,4.37)
+    block(u,cloth,0,-.253,0,4.33,.52,4.44)
      .name=cut+':short-sleeve';
     if(polo){
      // A shallow, slightly proud band at the DISTAL sleeve edge.
      // Smaller cross-section would disappear at gameplay zoom.
-     block(u,cloth,0,-.025,0,4.39,.095,4.51)
+     block(u,cloth,0,-.015,0,4.46,.095,4.57)
       .name='polo:sleeve-hem';
     }
    }else if(cut==='hoodie'||cut==='casual-jacket'){
@@ -103,7 +103,7 @@ export function createCasualShirts(chest:THREE.Group,arms:readonly Arm[],
    }else if(button){
     // A true tropical short sleeve, anchored to the animated upper arm;
     // unlike a rolled cuff it has one clean edge and a bare elbow.
-    block(u,cloth,0,-.25,0,4.24,.50,4.36)
+    block(u,cloth,0,-.253,0,4.33,.52,4.44)
      .name='button-up:tropical-short-sleeve';
     // Cuffed: a SINGLE cloth forearm sleeve with ONE terminal band.
     // Lower-bone normalized Y runs -0.5 (elbow) to +0.5 (wrist).
@@ -112,9 +112,9 @@ export function createCasualShirts(chest:THREE.Group,arms:readonly Arm[],
     // then finish it once, close to the wrist, leaving a short skin gap.
     // The underlying articulated lower arm remains skin so movement,
     // bends and the uncovered wrist all continue to render normally.
-    block(c,cloth,0,-.08,0,3.87,.84,3.98)
+    block(c,cloth,0,-.08,0,4.03,.84,4.14)
      .name='button-up:cuffed-forearm-sleeve';
-    block(c,cloth,0,.31,0,4.12,.10,4.23)
+    block(c,cloth,0,.31,0,4.28,.10,4.39)
      .name='button-up:wrist-cuff';
     block(roll,cloth,0,.37,0,4.62,.27,4.76);
     block(roll,cloth,0,.215,0,4.40,.12,4.52);

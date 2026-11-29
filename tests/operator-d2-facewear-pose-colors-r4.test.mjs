@@ -49,3 +49,5 @@ test('D2-R4 fabric tint and mask rubber are independent and downed effects rever
  }
  rig.dispose();
 });
+
+test('ST21 face fabric does not inherit torso texture or garment AO inputs',()=>{const rig=createOperatorRig('rook','blue');const material=rig.visualKit.wardrobeHead.faceFabric;assert.equal(material.map,null);assert.equal(material.vertexColors,false);assert.notEqual(material,rig.clothMaterial);rig.dispose();});

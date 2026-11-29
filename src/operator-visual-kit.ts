@@ -418,7 +418,7 @@ export function applyOperatorVisualKit(v:OperatorVisualKit,
  updateWardrobeAccessories(v.accessories,
   wardrobe?.accessories??initialWardrobeAccessories(),canonicalBeltStyle(looks.beltStyle));
  updateIdentityVisuals(v.identityVisuals,wardrobe?.markings,
-  looks.armorStyle,looks.top,looks.rigStyle);
+  looks.armorStyle,looks.top,looks.rigStyle,wardrobe?.sleeveState??'unrolled');
  v.chestRig.visible=!usingWardrobe&&s.rig==='rig-light';
  v.fieldWebbing.visible=!usingWardrobe&&s.rig==='rig-full';
  v.chestRig.scale.set(looks.rigStyle==='micro-rig'?.76:1,1,1);

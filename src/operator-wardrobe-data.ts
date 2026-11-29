@@ -97,7 +97,7 @@ add('trousers','uniform',[
  ['acu-trousers','Modern Utility Trousers'],
  ['gorka-trousers','Mountain / Gorka Trousers']
 ]);
-add('trousers','civilian',[['jeans','Jeans'],['civilian-cargo','Civilian Cargo Trousers'],['track-pants','Track Pants']]);
+add('trousers','civilian',[['jeans','Jeans'],['civilian-cargo','Civilian Cargo Trousers'],['cargo-shorts','Cargo Shorts'],['track-pants','Track Pants']]);
 for(const id of FOOTWEAR_IDS){const p=FOOTWEAR[id];add('footwear',p.height==='bare'?'unshod':p.height==='low'?'light':'boots',[[id,p.name]]);}
 add('armorStyle','none',[['armor-bare','No Armor']]);
 add('armorStyle','soft',[
@@ -472,7 +472,7 @@ export function resolvedWardrobe(wardrobe:WardrobeOptions|undefined,
  desired.beltStyle=beltStyleForEquipment(slots.belt,desired.beltStyle);
  choose('packStyle',[...packStylesForEquipment(slots.backpack)],packDefaultForEquipment(slots.backpack));
  if(desired.packStyle==='admin-pack'&&!['plate-jpc','plate-standard'].includes(desired.armorStyle))desired.packStyle=slots.backpack==='backpack-panel'?'no-pack':'day-pack';
- choose('trousers',['bdu-trousers','acu-trousers','gorka-trousers','jeans','civilian-cargo','track-pants'],
+ choose('trousers',['bdu-trousers','acu-trousers','gorka-trousers','jeans','civilian-cargo','cargo-shorts','track-pants'],
   'bdu-trousers');
  desired.footwear=footwearForEquipment(slots.feet,desired.footwear);
  // Gloves are a cosmetic layer: explicit on/off stays independent of

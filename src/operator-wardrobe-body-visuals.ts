@@ -38,7 +38,13 @@ export function createWardrobeBodyLayers(chest:THREE.Group,
    const g=group(leg.upper);
    // Civilian cuts use the existing solid leg foundation, not a second
    // military trouser shell. Only large silhouette-defining accents.
-   if(item.id==='civilian-cargo'){
+   if(item.id==='cargo-shorts'){
+    // Knee-length cloth uses the existing full upper-leg segment. A single
+    // broad cargo pocket and hem make the cut readable at gameplay scale.
+    part(g,trousersMaterial,2.65,-.08,0,.85,.38,3.1).name='cargo-shorts:pocket';
+    part(g,trousersMaterial,3.08,.08,0,.28,.12,3.2).name='cargo-shorts:flap';
+    part(g,trousersMaterial,0,.43,0,5.0,.10,5.0).name='cargo-shorts:hem';
+   }else if(item.id==='civilian-cargo'){
     part(g,trousersMaterial,2.65,-.05,0,.85,.48,3.1);
     part(g,trousersMaterial,3.1,.17,0,.28,.14,3.25);
    }else if(item.id==='jeans'){
