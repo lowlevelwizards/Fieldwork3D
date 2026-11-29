@@ -17,3 +17,6 @@ ST0–4 implemented on feature/st-studio-refinement-a; ST5a white frames impleme
 
 ## Release A1
 PR #2097 merged as 698e558; all four routed workflows passed, including integrated Studio browser and production preflight. ST5b and ST6 moved to next release at user request. Release B branch begins optional removal, responsive spacing, manual orbit ownership and two-axis gesture support. Global/category clear transaction, component-specific focus, identity/navigation and physical device review remain open.
+
+## ST9 successor branch
+Component-specific crops and helmet viewing directions, explicit reset to current context, stable same-context manual camera. Staged against PR #2098 exact head while its acceptance runs; not yet production validated.

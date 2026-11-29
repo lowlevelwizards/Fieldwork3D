@@ -26,6 +26,7 @@ import {clothesInspection} from './studio/clothes-inspection.ts';
 import {detachedCatalogModel} from './studio/catalog-preview-model.ts';
 import {studioFullViewDistance,STUDIO_OVERVIEW_PITCH} from './studio/full-view-fit.ts';
 import {studioOrbitPitch,studioOrbitDelta} from './studio/camera-gesture.ts';
+import type {StudioComponentFrame} from './studio/component-camera.ts';
 import {studioThumbnailKey,readStudioThumbnail,rememberStudioThumbnail} from './studio/thumbnail-cache.ts';
 import {buildGlockAppearance,clearGlockAppearance} from './weapons/geometry/glock-family-silhouettes.ts';
 import type {GlockRecipe} from './arsenal/glock-saved-builds.ts';
@@ -90,6 +91,7 @@ export class CampaignKitPreview{
  private studioManualPitch:number|null=null;
  private studioManualDistance:number|null=null;
  private studioManualAspect=1;
+ private studioComponent:StudioComponentFrame|null=null;
  private downX=0;
  private downY=0;
  private movedOnPress=false;
@@ -217,7 +219,7 @@ export class CampaignKitPreview{
   if(this.operatorId===id)return;
   this.clearStudioFeedback();this.studioPoseMotion=null;this.studioPendingFeedback=null;this.studioRenderedFraction=0;
   this.operatorId=id;
-  this.studioBounds=null;this.studioManualPitch=null;this.studioManualDistance=null;this.studioBodyScales=null;this.studioHeadSampleAt=0;
+  this.studioBounds=null;this.studioComponent=null;this.studioManualPitch=null;this.studioManualDistance=null;this.studioBodyScales=null;this.studioHeadSampleAt=0;
   this.releaseThumbnailRig();
   this.visualKey=null;this.thumbnailRevision++;if(this.chromeOwner!=='studio')this.modelThumbCache.clear();
   // Retire prior person's inspection without painting a stale, detached host.
@@ -329,6 +331,11 @@ export class CampaignKitPreview{
   const span=Math.max(1,bounds.max.y-bounds.min.y);
   const halfFov=Math.tan(THREE.MathUtils.degToRad(this.camera.fov*.5));
   const fitDistance=this.chromeOwner==='studio'?span/(2*halfFov)*1.22:Math.max(78,span/(2*halfFov)*1.2);
+  if(this.chromeOwner==='studio'&&this.studioComponent?.area===area){
+   const c=this.studioComponent;
+   const height=c.headOffset===undefined?bounds.min.y+span*c.height:this.rig.head.getWorldPosition(this.cameraAim).y+c.headOffset;
+   return [height,fitDistance*c.span,fitDistance*c.span*c.rise];
+  }
   const heights:Record<EquipmentPreviewFocus,number>={
    full:.50,head:.65,torso:.55,weapon:.53,carry:.49,
    back:.55,belt:.43,legs:.39
@@ -1138,9 +1145,16 @@ export class CampaignKitPreview{
  };
  /** Explicit recenter is the only same-category fit request in normal Studio. */
  refitStudioCamera():void{if(this.chromeOwner==='studio'){this.studioManualPitch=null;this.studioManualDistance=null;this.fitFullOperator(true);this.draw();}}
+ /** An explicit new component owns framing; repeated renders keep manual input. */
+ focusStudioComponent(frame:StudioComponentFrame,force=false):void{
+  if(this.chromeOwner!=='studio'||(!force&&this.studioComponent?.key===frame.key))return;
+  this.studioComponent=frame;this.studioManualDistance=null;this.studioManualPitch=null;this.zoomScale=1;
+  this.host.dataset.studioComponentFocus=frame.key;
+  this.focusOn(frame.area,true,true);this.orbitStudioTo(frame.azimuth);
+ }
  /** One 220 ms context transition, with no recurring animation while idle. */
- focusOn(area:EquipmentPreviewFocus,animate=true):void{
-  if(this.chromeOwner==='studio'){if(area===this.focusArea&&this.studioManualDistance!==null)return;if(area!==this.focusArea){this.studioManualDistance=null;this.studioManualPitch=null;}}
+ focusOn(area:EquipmentPreviewFocus,animate=true,componentChange=false):void{
+  if(this.chromeOwner==='studio'){if(!componentChange&&area===this.focusArea&&this.studioManualDistance!==null)return;if(area!==this.focusArea){this.studioManualDistance=null;this.studioManualPitch=null;if(!componentChange){this.studioComponent=null;delete this.host.dataset.studioComponentFocus;}}}
   if(this.chromeOwner==='studio'&&area!==this.focusArea&&this.rig){
    const bounds=visibleArmoryBounds(this.rig.root);
    if(!bounds.isEmpty()){this.studioBounds=bounds;bounds.getSize(this.studioBoundsSize);bounds.getCenter(this.studioBoundsCenter);}
@@ -1149,7 +1163,7 @@ export class CampaignKitPreview{
   const instant=!animate||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   // Re-selecting a focus target must not restart an identical transition,
   // especially when a category and its equipment picker both request it.
-  if(area===this.focusArea){
+  if(area===this.focusArea&&!componentChange){
    if(!instant&&this.focusFrame!==null)return;
    if(this.focusFrame===null&&this.focusHeight===height&&
     this.focusRadius===radius&&this.focusRise===rise)return;
@@ -1332,7 +1346,7 @@ export class CampaignKitPreview{
   const overview=this.chromeOwner==='studio'&&!center&&this.studioBounds&&this.focusArea==='full';
   if(this.chromeOwner==='studio'&&!center&&this.studioBounds&&!overview){
    const size=this.studioBoundsSize;
-   const width=Math.abs(Math.sin(this.azimuth))*size.x+Math.abs(Math.cos(this.azimuth))*size.z;
+   const width=this.studioComponent?size.y*this.studioComponent.width:Math.max(size.x,size.z);
    const halfHorizontal=Math.tan(THREE.MathUtils.degToRad(this.camera.fov*.5))*Math.max(.15,this.camera.aspect);
    baseRadius=Math.max(baseRadius,width/(2*halfHorizontal)*1.18);
   }
