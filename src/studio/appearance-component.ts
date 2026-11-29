@@ -5,6 +5,7 @@ import type {AppearanceGroup,AppearanceTab} from './appearance-model.ts';
 export function studioComponentOwner(slot:LoadoutSlot,group:AppearanceGroup):string{
  if(group.tab==='items')return group.id;
  if(slot==='head'){
+  if(group.id.startsWith('identity-'))return 'identity';
   if(['face-wear','face-fabric','mask-construction','mask-body'].includes(group.id))return 'facewear';
   if(['goggle-position','frame-shape','eye-frame','eye-tint'].includes(group.id))return 'eyewear';
  }

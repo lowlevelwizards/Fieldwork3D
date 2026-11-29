@@ -89,6 +89,8 @@ try{
     await stage.hover();await page.mouse.wheel(0,140);
     await page.waitForFunction(z=>Number(document.querySelector('.fw-studio-equipment-preview')?.dataset.studioZoom)>z,initialZoom*.88);
     await stage.press('Home');assert.equal(Number(await stage.getAttribute('data-studio-zoom')),1);
+    assert.match(await stage.getAttribute('data-studio-component-focus'),/^head:/);
+    await stage.press('ArrowUp');const pitch=Number(await stage.getAttribute('data-studio-pitch'));assert.ok(Number.isFinite(pitch));const distance=Number(await stage.getAttribute('data-studio-manual-distance'));assert.ok(distance>0);await stage.press('ArrowRight');assert.equal(Number(await stage.getAttribute('data-studio-manual-distance')),distance,'manual orbit distance drifted');
     const equipped=page.locator('.fw-studio-item-host [data-item-id][data-equipped="true"]');
     const before=await equipped.first().getAttribute('data-item-id');
     const other=page.locator('[data-item-id="look:pasgt"][data-available="true"]').first();
@@ -272,7 +274,7 @@ try{
       assert.ok(await frames.count()>=3,'helmet cuts lack visual cards');
       for(let i=0;i<await frames.count();i++){const frame=frames.nth(i);await frame.scrollIntoViewIfNeeded();await page.waitForFunction(el=>el.dataset.thumbnail!=='pending',await frame.elementHandle(),{timeout:20000});assert.equal(await frame.getAttribute('data-thumbnail'),'rendered');}
      }
-     const identitySection=page.locator('[data-detail-section="Identity"]');if(await identitySection.count())await identitySection.click();
+     await page.getByRole('button',{name:'Identity',exact:true}).click();
      await page.locator('[data-appearance-group="identity-skin"]').click();
      assert.equal(await page.locator('.fw-studio-equipment-preview').getAttribute('data-visible-face'),'true');
      await page.getByRole('button',{name:'View',exact:true}).click();
@@ -299,6 +301,11 @@ try{
      await page.waitForFunction(id=>document.querySelector('.fw-studio-appearance-host [data-choice-id="'+id+'"][aria-pressed="true"]'),savedSkin);
      if(await actions.getAttribute('aria-expanded')==='true')await actions.click();
      report.push({view:'restore-appearance',restored:true,undoRedo:true});
+     await page.getByRole('button',{name:'‹ Back to equipment',exact:true}).click();
+     assert.equal(await page.locator('.fw-studio-equipment-preview').getAttribute('data-visible-face'),'false');
+     await page.getByRole('button',{name:'Operator identification color',exact:true}).click();
+     const color=page.locator('.fw-studio-color-menu [aria-pressed="false"]').first();const chosenColor=await color.getAttribute('data-squad-color');await color.click();
+     await page.getByRole('button',{name:'Operator identification color',exact:true}).click();assert.equal(await page.locator('.fw-studio-color-menu [aria-pressed="true"]').getAttribute('data-squad-color'),chosenColor);await page.getByRole('button',{name:'Operator identification color',exact:true}).click();
      // Real material rails and physical detail cards, no platform menus.
      await page.locator('[data-group="clothing"]').click();
      const top=page.locator('.fw-studio-subcategories [data-slot="top"]');
@@ -378,8 +385,7 @@ try{
     await page.waitForFunction(()=>document.querySelector('.fw-contextual-studio-overlay .fw-studio-equipment-preview')?.dataset.studioPose==='high');
     await armor.click();
    }
-   await overlay.getByRole('button',{name:'Operator actions',exact:true}).click();
-   const rename=overlay.getByRole('button',{name:'RENAME',exact:true});
+   const rename=overlay.getByRole('button',{name:'Rename operator',exact:true});
    page.once('dialog',dialog=>dialog.accept(name));
    await rename.click();
    await overlay.getByLabel('Select operator',{exact:true}).filter({hasText:name}).waitFor({state:'visible'});

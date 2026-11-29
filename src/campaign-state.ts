@@ -73,12 +73,8 @@ import {kitMedicalSupplies,normalizedMedicalSupplies,medicalSupplyCount,
 
 export type CareerEvent={id:string;day:number;operatorId:string;operationId?:string;kind:string;detail:string;otherOperatorId?:string};
 /** Operator ID tint: independent of uniform appearance and owned gear. */
-export const SQUAD_IDENTIFICATION_COLORS=[
- '#88B4C8','#B7B57D','#C18F82','#88B89D','#B69CC9','#DEB37D'
-] as const;
-const readSquadColor=(value:unknown):string|undefined=>
- typeof value==='string'&&SQUAD_IDENTIFICATION_COLORS.some(c=>c===value)?
-  value:undefined;
+import {SQUAD_IDENTIFICATION_COLORS,readSquadColor} from './operator-squad-color.ts';
+export {SQUAD_IDENTIFICATION_COLORS} from './operator-squad-color.ts';
 export type CampaignOperator={
  id:string;callsign:string;background:string;appearanceSeed:number;
  squadColor?:string;

@@ -1,4 +1,5 @@
 import {issuedPackStyle} from './operator-backpack-catalog.ts';
+import {defaultSquadColor,readSquadColor} from './operator-squad-color.ts';
 import {rearCarrierMount} from './operator-equipment-assembly.ts';
 import {resolvedWardrobe,setWardrobeStyle} from './operator-wardrobe-data.ts';
 import {quoteUnifiedPreparation,quoteSavedSquadCarryMigration} from './equipment-unified-preparation.ts';
@@ -32,7 +33,7 @@ import {issueStarterWeapon,starterWeaponPreset,resolveCatalogConfiguration} from
 import {initialEquipmentLoadout,readEquipmentLoadout,syncPrimaryWeapon,setEquipmentChoice,
  type EquipmentLoadout,type LoadoutSlot} from './equipment-loadouts.ts';
 export type RosterMember={
- id:string;callsign:string;missions:number;successful:number;
+ id:string;callsign:string;squadColor?:string;missions:number;successful:number;
  injuries:number;recovery:number;weapon:WeaponId;magazine:number;reserve:number;
  fired:number;appearanceSeed:number;loadout:EquipmentLoadout;
  wardrobe:WardrobeOptions;
@@ -46,7 +47,7 @@ const defaultMember=(id:string,i:number):RosterMember=>{
  const issue=issueStarterWeapon(id);
  const ammo=freshMagazineIssue(id,issue.weapon,issue.weaponConfiguration);
  return {
-  id,callsign:id.toUpperCase(),missions:0,successful:0,
+  id,callsign:id.toUpperCase(),squadColor:defaultSquadColor(i),missions:0,successful:0,
   injuries:0,recovery:0,weapon:issue.weapon,
   magazine:ammo.magazine,reserve:ammo.reserve,
   fired:0,appearanceSeed:i+1,wardrobe:initialWardrobe(),
@@ -89,6 +90,7 @@ export function readRoster(raw:string|null,carryMode?:'unified'):RosterState{
    const magazines=fitted.magazines;
    return {...base,callsign:typeof f.callsign==='string'&&f.callsign.trim()?
      f.callsign.trim().slice(0,24):base.callsign,
+    squadColor:readSquadColor(f.squadColor)??base.squadColor,
     appearanceSeed:finite(f.appearanceSeed,0,0xffffffff,base.appearanceSeed),
     loadout:readEquipmentLoadout(f.loadout,weapon,base.id,carryMode),
     wardrobe:readWardrobe(f.wardrobe),
@@ -114,14 +116,14 @@ export function freshQuickPlayRoster(previous:RosterState=initialRoster()):Roste
   const fresh=initialRoster();
   return {version:1,members:fresh.members.map(base=>{
     const prior=previous.members.find(m=>m.id===base.id);
-    return prior?{...base,callsign:prior.callsign,
+    return prior?{...base,callsign:prior.callsign,squadColor:readSquadColor(prior.squadColor)??base.squadColor,
       appearanceSeed:prior.appearanceSeed,wardrobe:readWardrobe(prior.wardrobe)}:base;
   })};
 }
 /** Cosmetic preferences are the only Quick Play operator data stored on disk. */
 export function serializeQuickPlayCosmetics(roster:RosterState):string{
   return JSON.stringify({version:1,members:roster.members.map(m=>({
-    id:m.id,callsign:m.callsign,appearanceSeed:m.appearanceSeed,
+    id:m.id,callsign:m.callsign,squadColor:readSquadColor(m.squadColor),appearanceSeed:m.appearanceSeed,
     wardrobe:readWardrobe(m.wardrobe)
   }))});
 }
@@ -387,4 +389,10 @@ export function setRosterWardrobe(roster:RosterState,id:string,raw:unknown):Rost
 export function quoteRosterCarryMigration(roster:RosterState){
  const q=quoteSavedSquadCarryMigration(roster.members);
  return q.ok?{ok:true as const,roster:{...roster,members:q.members}}:q;
+}
+
+/** Stage an identity-only change; save and Quick Play reset use the same palette. */
+export function setRosterOperatorColor(roster:RosterState,id:string,color:string):RosterState{
+ const valid=readSquadColor(color),member=roster.members.find(m=>m.id===id);if(!valid||!member||member.squadColor===valid)return roster;
+ return {...roster,members:roster.members.map(m=>m.id===id?{...m,squadColor:valid}:m)};
 }

@@ -17,3 +17,12 @@ ST0–4 implemented on feature/st-studio-refinement-a; ST5a white frames impleme
 
 ## Release A1
 PR #2097 merged as 698e558; all four routed workflows passed, including integrated Studio browser and production preflight. ST5b and ST6 moved to next release at user request. Release B branch begins optional removal, responsive spacing, manual orbit ownership and two-axis gesture support. Global/category clear transaction, component-specific focus, identity/navigation and physical device review remain open.
+
+## ST9 successor branch
+Component-specific crops and helmet viewing directions, explicit reset to current context, stable same-context manual camera. Staged against PR #2098 exact head while its acceptance runs; not yet production validated.
+
+## ST10
+Dedicated identity drawer, inline rename pencil and shared persisted identification palette for Standalone, Quick and Campaign. Campaign uses existing authority. Physical-device acceptance and final back routing remain open.
+
+## ST11
+Back now closes transient palettes, views and references first, then Identity or secondary, helmet detail index, item settings and accessory context before returning to the operator overview. Updated identity and color browser assertions; release validation remains pending. ST5b global/category clear remains open; no unvalidated additional production merge.
