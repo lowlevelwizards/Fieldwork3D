@@ -76,7 +76,7 @@ const cube=(g:THREE.Group,m:THREE.Material,
 };
 const group=(parent:THREE.Group)=>{const g=new THREE.Group();parent.add(g);return g;};
 export function createWardrobeHeadLayers(head:THREE.Group,
- canonicalHead:THREE.Group,cloth:THREE.Material,
+ canonicalHead:THREE.Group,_cloth:THREE.Material,
  vest:THREE.Material,dark:THREE.Material,_skin:THREE.Material,
  lazyAccessories=false):WardrobeHeadLayers{
  const headwear:Model={},facewear:Model={},eyewear:Model={},headset:Model={};
