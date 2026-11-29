@@ -4,6 +4,7 @@ import {uiNode as el,uiButton as action} from './dom-elements.ts';
  * through the existing campaign and physical-carry handlers/quotes.
  */
 import {itemDefinition} from '../equipment-catalog.ts';
+import {studioOptionalEmpty} from '../studio/optional-removal.ts';
 import {initialFieldInventory} from '../equipment-field-inventory.ts';
 import type {OutfitterChoiceSource} from './outfitter-choice-sources.ts';
 import {physicalCarryBoard} from '../equipment-physical-board.ts';
@@ -60,6 +61,7 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
  const positions=options.scrollPositions??new Map<string,number>();
  let active:LoadoutSlot='primary';
  let choices:Choice[]=[];
+ let removal:Choice|undefined;
  // Render only thumbnails that approach the visible rail. Rendering every
  // procedural model in one RAF was a major phone navigation hitch.
  const queued:{tile:HTMLElement;frame:HTMLElement;choice:Choice;slot:LoadoutSlot}[]=[];
@@ -175,6 +177,9 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
    }else{
     title.append(el('small','','Tap the card to equip'));
    }
+   if(studio&&removal&&choice.equipped&&!studioOptionalEmpty(active,choice.id)&&removal.issued&&!options.locked){
+    const remove=action('Remove',()=>options.onEquip(active,removal!.id),'fw-outfitter-context-action');remove.dataset.studioRemove='true';context.append(remove);
+   }
    if(active==='primary'&&!options.arsenalDisabled){
     const button=action('ARSENAL',options.onArsenal,'fw-outfitter-context-action');
     button.disabled=!!options.arsenalDisabled;
@@ -205,6 +210,7 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
    card.dataset.selected=String(selected);
    card.setAttribute('aria-pressed',String(selected));
   }
+  if(fromClick&&studio&&choice.equipped&&removal?.issued&&!studioOptionalEmpty(active,choice.id)&&!options.locked){options.onEquip(active,removal.id);return;}
   if(fromClick&&choice.issued&&!choice.equipped){
    options.onEquip(active,choice.id);return;
   }
@@ -240,7 +246,10 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
   context.replaceChildren();
   // Equipment options only. Ammunition and consumables use the existing
   // validated carry editor, reached via the contextual ARRANGE action.
-  choices=equipmentChoices(slot);
+  const allChoices=equipmentChoices(slot);
+  removal=studio?allChoices.find(c=>studioOptionalEmpty(slot,c.id)):undefined;
+  choices=removal?allChoices.filter(c=>c!==removal):allChoices;
+  root.dataset.optionalEmpty=removal?'true':'false';
   thumbnailGeneration++;
   observer?.disconnect();queued.length=0;
   thumbTargets.clear();
@@ -265,8 +274,7 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
   if(!choices.length)context.append(el('p','fw-outfitter-gallery-note','Nothing issued.'));
   else if(!choices.some(choice=>choice.issued))
    context.append(el('p','fw-outfitter-gallery-note','No available options.'));
-  const selected=choices.find(c=>c.issued&&c.id===remembered.get(slot))??
-   choices.find(c=>c.issued&&c.equipped)??choices.find(c=>c.issued);
+  const selected=removal?.equipped?removal:choices.find(c=>c.issued&&c.id===remembered.get(slot))??choices.find(c=>c.issued&&c.equipped)??choices.find(c=>c.issued);
   if(selected)selectChoice(selected,false);
   if(scrollFrame)cancelAnimationFrame(scrollFrame);
   scrollFrame=requestAnimationFrame(()=>{

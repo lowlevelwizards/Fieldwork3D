@@ -25,6 +25,7 @@ import {equipmentPreviewVisualKey} from './equipment-preview-visual-key.ts';
 import {clothesInspection} from './studio/clothes-inspection.ts';
 import {detachedCatalogModel} from './studio/catalog-preview-model.ts';
 import {studioFullViewDistance,STUDIO_OVERVIEW_PITCH} from './studio/full-view-fit.ts';
+import {studioOrbitPitch,studioOrbitDelta} from './studio/camera-gesture.ts';
 import {studioThumbnailKey,readStudioThumbnail,rememberStudioThumbnail} from './studio/thumbnail-cache.ts';
 import {buildGlockAppearance,clearGlockAppearance} from './weapons/geometry/glock-family-silhouettes.ts';
 import type {GlockRecipe} from './arsenal/glock-saved-builds.ts';
@@ -85,6 +86,10 @@ export class CampaignKitPreview{
  private studioOrbitFrame:number|null=null;
  private pointerId:number|null=null;
  private lastX=0;
+ private lastY=0;
+ private studioManualPitch:number|null=null;
+ private studioManualDistance:number|null=null;
+ private studioManualAspect=1;
  private downX=0;
  private downY=0;
  private movedOnPress=false;
@@ -212,7 +217,7 @@ export class CampaignKitPreview{
   if(this.operatorId===id)return;
   this.clearStudioFeedback();this.studioPoseMotion=null;this.studioPendingFeedback=null;this.studioRenderedFraction=0;
   this.operatorId=id;
-  this.studioBounds=null;this.studioBodyScales=null;this.studioHeadSampleAt=0;
+  this.studioBounds=null;this.studioManualPitch=null;this.studioManualDistance=null;this.studioBodyScales=null;this.studioHeadSampleAt=0;
   this.releaseThumbnailRig();
   this.visualKey=null;this.thumbnailRevision++;if(this.chromeOwner!=='studio')this.modelThumbCache.clear();
   // Retire prior person's inspection without painting a stale, detached host.
@@ -1042,14 +1047,26 @@ export class CampaignKitPreview{
    ' view. View angle '+degrees+
    ' degrees. Use Left and Right arrow keys to rotate; Home resets the angle.');
  }
+ private claimStudioCamera():void{
+  if(this.chromeOwner!=='studio')return;
+  this.cancelStudioOrbit();if(this.focusFrame!==null){cancelAnimationFrame(this.focusFrame);this.focusFrame=null;}
+  if(this.studioManualDistance!==null)return;
+  const target=this.inspectionCenter??this.cameraAim.set(0,this.focusHeight,0);
+  const center=!this.inspectionCenter&&this.focusArea==='full'&&this.studioBounds?this.studioBoundsCenter:target;
+  const dx=this.camera.position.x-center.x,dy=this.camera.position.y-center.y,dz=this.camera.position.z-center.z;
+  this.studioManualDistance=Math.max(1,Math.hypot(dx,dy,dz)/this.zoomScale);
+  this.studioManualPitch=studioOrbitPitch(Math.atan2(dy,Math.hypot(dx,dz)));
+  this.studioManualAspect=this.camera.aspect;
+ }
  private studioWheel=(event:WheelEvent)=>{
   if(!this.renderer||this.chromeOwner!=='studio')return;
-  event.preventDefault();this.cancelStudioOrbit();
+  event.preventDefault();this.claimStudioCamera();
   const pixels=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?this.host.clientHeight:1);
   this.zoomBy(Math.exp(THREE.MathUtils.clamp(pixels,-180,180)*.002));
  };
  private keyDown=(event:KeyboardEvent)=>{
-  if(this.chromeOwner==='studio'&&this.renderer&&['+','=','-','_'].includes(event.key)){event.preventDefault();this.zoomBy(event.key==='+'||event.key==='='?.88:1/.88);return;}
+  if(this.chromeOwner==='studio'&&this.renderer&&['+','=','-','_'].includes(event.key)){event.preventDefault();this.claimStudioCamera();this.zoomBy(event.key==='+'||event.key==='='?.88:1/.88);return;}
+  if(this.chromeOwner==='studio'&&this.renderer&&['ArrowUp','ArrowDown'].includes(event.key)){event.preventDefault();this.claimStudioCamera();this.studioManualPitch=studioOrbitPitch((this.studioManualPitch??0)+(event.key==='ArrowUp'?1:-1)*.08);this.draw();return;}
   if(!this.renderer||!['ArrowLeft','ArrowRight','Home'].includes(event.key))return;
   event.preventDefault();
   if(this.dragFrame!==null)cancelAnimationFrame(this.dragFrame);
@@ -1057,7 +1074,7 @@ export class CampaignKitPreview{
   // The same idempotent camera path powers buttons and keyboard. Home
   // restores the original angle but never discards the active kit focus.
   if(event.key==='Home'){if(this.chromeOwner==='studio')this.resetZoom();this.resetOrientation();return;}
-  this.rotateBy((event.key==='ArrowRight'?1:-1)*(event.shiftKey?15:5));
+  this.claimStudioCamera();this.rotateBy((event.key==='ArrowRight'?1:-1)*(event.shiftKey?15:5));
  };
  private pointerDown=(event:PointerEvent)=>{
   this.cancelStudioOrbit();
@@ -1075,7 +1092,7 @@ export class CampaignKitPreview{
    }
   }
   if(this.pointerId!==null||!event.isPrimary||event.button!==0)return;
-  this.pointerId=event.pointerId;this.lastX=event.clientX;
+  this.pointerId=event.pointerId;this.lastX=event.clientX;this.lastY=event.clientY;
   this.downX=event.clientX;this.downY=event.clientY;
   this.movedOnPress=false;
   try{this.host.setPointerCapture(event.pointerId);}catch{/* optional */}
@@ -1086,25 +1103,26 @@ export class CampaignKitPreview{
    if(this.touchPointers.size>=2){
     const [a,b]=[...this.touchPointers.values()];
     const distance=Math.hypot(a.x-b.x,a.y-b.y);
-    if(this.pinchDistance>5)this.zoomBy(this.pinchDistance/Math.max(5,distance));
+    if(this.pinchDistance>5){this.claimStudioCamera();this.zoomBy(this.pinchDistance/Math.max(5,distance));}
     this.pinchDistance=distance;this.movedOnPress=true;
     return;
    }
   }
   if(event.pointerId!==this.pointerId)return;
-  const delta=event.clientX-this.lastX;
+  const delta=event.clientX-this.lastX,dy=event.clientY-this.lastY;
   if(Math.abs(event.clientX-this.downX)>7||
    Math.abs(event.clientY-this.downY)>7)this.movedOnPress=true;
-  if(!delta)return;
-  this.azimuth+=delta*.012;
-  this.lastX=event.clientX;
+  if(!delta&&(!dy||this.chromeOwner!=='studio'))return;
+  if(this.chromeOwner==='studio'){this.claimStudioCamera();const orbit=studioOrbitDelta(this.azimuth,this.studioManualPitch??0,delta,dy);this.azimuth=orbit.azimuth;this.studioManualPitch=orbit.pitch;}
+  else this.azimuth+=delta*.012;
+  this.lastX=event.clientX;this.lastY=event.clientY;
   if(this.dragFrame===null)this.dragFrame=requestAnimationFrame(()=>{
    this.dragFrame=null;this.draw();
   });
  };
  private pointerUp=(event:PointerEvent)=>{
   this.touchPointers.delete(event.pointerId);
-  if(this.touchPointers.size<2)this.pinchDistance=0;
+  if(this.touchPointers.size<2){this.pinchDistance=0;const remaining=this.pointerId===null?undefined:this.touchPointers.get(this.pointerId);if(remaining){this.lastX=remaining.x;this.lastY=remaining.y;}}
   if(event.pointerId!==this.pointerId)return;
   this.pointerId=null;
   const tap=!this.movedOnPress&&
@@ -1119,9 +1137,10 @@ export class CampaignKitPreview{
   try{this.host.releasePointerCapture(event.pointerId);}catch{/* optional */}
  };
  /** Explicit recenter is the only same-category fit request in normal Studio. */
- refitStudioCamera():void{if(this.chromeOwner==='studio'){this.fitFullOperator(true);this.draw();}}
+ refitStudioCamera():void{if(this.chromeOwner==='studio'){this.studioManualPitch=null;this.studioManualDistance=null;this.fitFullOperator(true);this.draw();}}
  /** One 220 ms context transition, with no recurring animation while idle. */
  focusOn(area:EquipmentPreviewFocus,animate=true):void{
+  if(this.chromeOwner==='studio'){if(area===this.focusArea&&this.studioManualDistance!==null)return;if(area!==this.focusArea){this.studioManualDistance=null;this.studioManualPitch=null;}}
   if(this.chromeOwner==='studio'&&area!==this.focusArea&&this.rig){
    const bounds=visibleArmoryBounds(this.rig.root);
    if(!bounds.isEmpty()){this.studioBounds=bounds;bounds.getSize(this.studioBoundsSize);bounds.getCenter(this.studioBoundsCenter);}
@@ -1178,7 +1197,7 @@ export class CampaignKitPreview{
   if(Number.isFinite(degrees))this.setAzimuth(this.azimuth+degrees*Math.PI/180);
  }
  /** Reset rotation only; retain the equipment category's current focus. */
- resetOrientation():void{this.setAzimuth(.72);}
+ resetOrientation():void{if(this.chromeOwner==='studio'){this.studioManualPitch=null;this.studioManualDistance=null;}this.setAzimuth(.72);this.draw();}
  private cancelStudioOrbit():void{if(this.studioOrbitFrame!==null)cancelAnimationFrame(this.studioOrbitFrame);this.studioOrbitFrame=null;}
  orbitStudioTo(value:number):void{
   if(this.chromeOwner!=='studio'||!Number.isFinite(value))return;
@@ -1317,7 +1336,12 @@ export class CampaignKitPreview{
    const halfHorizontal=Math.tan(THREE.MathUtils.degToRad(this.camera.fov*.5))*Math.max(.15,this.camera.aspect);
    baseRadius=Math.max(baseRadius,width/(2*halfHorizontal)*1.18);
   }
-  if(overview){
+  if(this.chromeOwner==='studio'&&this.studioManualDistance!==null&&this.studioManualPitch!==null){
+   const c=overview?this.studioBoundsCenter:center??this.cameraAim.set(0,this.focusHeight,0);
+   const distance=this.studioManualDistance*this.zoomScale*Math.max(1,this.studioManualAspect/Math.max(.15,this.camera.aspect));
+   const radius=distance*Math.cos(this.studioManualPitch);
+   this.camera.position.set(c.x+radius*Math.cos(this.azimuth),c.y+distance*Math.sin(this.studioManualPitch),c.z+radius*Math.sin(this.azimuth));this.camera.lookAt(c);
+  }else if(overview){
    const size=this.studioBoundsSize,c=this.studioBoundsCenter;
    const distance=studioFullViewDistance(size.x,size.y,size.z,this.azimuth,this.camera.fov,this.camera.aspect)*this.zoomScale;
    const radius=distance*Math.cos(STUDIO_OVERVIEW_PITCH);
@@ -1333,7 +1357,7 @@ export class CampaignKitPreview{
   if(this.inspectionBox?.visible)this.inspectionBox.updateMatrixWorld(true);
   if(this.carryMarker&&this.selectedCarryLocation==='backpack')
    this.carryMarker.visible=Math.cos(this.azimuth)<-.2;
-  if(this.studioDebugWitness)this.host.dataset.studioZoom=String(this.zoomScale);
+  if(this.studioDebugWitness){this.host.dataset.studioZoom=String(this.zoomScale);this.host.dataset.studioPitch=String(this.studioManualPitch??STUDIO_OVERVIEW_PITCH);this.host.dataset.studioManualDistance=String(this.studioManualDistance??0);}
   this.verifyStudioBodyScales();
   this.renderer.render(this.scene,this.camera);
   this.syncHotspots();
