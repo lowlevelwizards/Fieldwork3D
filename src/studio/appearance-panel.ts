@@ -18,16 +18,17 @@ export function renderStudioAppearance(host:HTMLElement,groups:readonly Appearan
  onGroupActive?.(active.id);
  if(memory)memory.groupId=active.id;
  if(available.length>1){
-  const picker=doc.createElement('select');picker.className='fw-studio-appearance-picker';picker.setAttribute('aria-label','Appearance settings');
+  const picker=doc.createElement('nav');picker.className='fw-studio-appearance-picker';picker.setAttribute('aria-label','Appearance settings');
   for(const group of available){
-   const option=doc.createElement('option');option.value=group.id;option.textContent=group.label;picker.append(option);
+   const button=doc.createElement('button');button.type='button';button.dataset.appearanceGroup=group.id;button.textContent=group.label;button.setAttribute('aria-pressed',String(group.id===active.id));
+   button.addEventListener('click',()=>{
+    if(!host.contains(picker)||group.id===active.id)return;
+    const state=memory??{scroll:new Map<string,number>()};state.groupId=group.id;
+    renderStudioAppearance(host,groups,tab,locked,onChoose,state,renderThumbnail,onGroupActive);
+    host.querySelector<HTMLButtonElement>('[data-appearance-group="'+group.id+'"]')?.focus({preventScroll:true});
+   });picker.append(button);
   }
-  picker.value=active.id;
-  picker.addEventListener('change',()=>{
-   if(!host.contains(picker))return;
-   const state=memory??{scroll:new Map<string,number>()};state.groupId=picker.value;
-   renderStudioAppearance(host,groups,tab,locked,onChoose,state,renderThumbnail,onGroupActive);
-  });host.append(picker);
+  host.append(picker);const selected=picker.querySelector<HTMLElement>('[aria-pressed="true"]');if(selected)picker.scrollLeft=Math.max(0,selected.offsetLeft-picker.offsetLeft);
  }
  for(const group of [active]){
   const section=doc.createElement('section');section.className='fw-studio-appearance-group';

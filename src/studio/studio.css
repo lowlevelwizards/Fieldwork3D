@@ -297,3 +297,15 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
  .fw-studio-equipment-drawer .fw-outfitter-context{gap:4px;padding:2px 6px}
  .fw-studio-equipment-drawer .fw-outfitter-detail-copy{gap:4px}
 }
+
+/* SP5: authored button rails, not platform-native select menus. */
+.fw-studio-appearance-picker,.fw-studio-setting-rail{display:flex;align-items:center;gap:4px;width:100%;min-width:0;overflow-x:auto;scrollbar-width:none;background:transparent;border:0;padding:2px 4px;margin:0;touch-action:pan-x}
+.fw-studio-appearance-picker button,.fw-studio-setting-rail button{flex:0 0 auto;min-height:44px;padding:5px 10px;background:transparent;border:1px solid transparent;border-radius:4px;color:var(--fw-text-muted);font:700 13px var(--fw-font-menu);white-space:nowrap}
+.fw-studio-appearance-picker button[aria-pressed=true],.fw-studio-setting-rail button[aria-pressed=true]{color:var(--fw-text-warm);background:var(--fw-panel-raised);box-shadow:inset 0 -2px var(--fw-brass)}
+.fw-studio-roster{position:relative;min-width:0}
+.fw-studio-roster summary{min-height:44px;display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--fw-text-warm);font:800 19px var(--fw-font-display);list-style:none}
+.fw-studio-roster summary::-webkit-details-marker{display:none}
+.fw-studio-roster summary::after{content:'⌄';font-size:17px}
+.fw-studio-roster-choices{position:absolute;top:100%;left:0;z-index:12;display:grid;min-width:140px;max-height:40dvh;overflow:auto;background:var(--fw-panel-deep);border:1px solid var(--fw-panel-border);border-radius:5px;padding:4px}
+.fw-studio-roster-choices button{min-height:44px;text-align:left;padding:6px 12px;color:var(--fw-text);background:transparent;border:1px solid transparent;font:700 14px var(--fw-font-menu)}
+.fw-studio-roster-choices button[aria-pressed=true]{background:var(--fw-panel-raised)}

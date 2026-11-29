@@ -37,6 +37,7 @@ try{
   try{
    await page.goto(origin+'/studio-preview.html?operator=rook&category=head&studioDebug=1',{waitUntil:'domcontentloaded'});
    const preview=page.locator('.fw-studio-equipment-preview canvas');
+   assert.equal(await page.locator('.fw-studio-equipment-identity select,.fw-studio-appearance-picker select,.fw-studio-view-menu select').count(),0,'native customization select returned');
    await preview.waitFor({state:'visible',timeout:45000});
    await page.waitForFunction(()=>window.__studioAcceptance.draws>0,null,{timeout:30000});
    const box=await preview.boundingBox();assert.ok(box&&box.width>=150&&box.height>=110,view.name+' viewport collapsed');
@@ -83,8 +84,8 @@ try{
     await page.getByRole('button',{name:'Return to editing',exact:true}).click();
     await page.waitForFunction(id=>document.querySelector('[data-item-id="'+id+'"][data-equipped="true"]'),wanted);
     const warmStart=Date.now();
-    await page.getByLabel('Select operator',{exact:true}).selectOption('moss');
-    await page.getByLabel('Select operator',{exact:true}).selectOption('rook');
+    await page.getByLabel('Select operator',{exact:true}).click();await page.locator('[data-operator-id="moss"]').click();
+    await page.getByLabel('Select operator',{exact:true}).click();await page.locator('[data-operator-id="rook"]').click();
     const warmMs=Date.now()-warmStart;
     await page.getByRole('button',{name:'Operator actions',exact:true}).click();
     await page.getByRole('button',{name:'LIBRARY',exact:true}).click();
@@ -121,7 +122,7 @@ try{
     assert.equal(await page.locator('.fw-studio-equipment-preview').getAttribute('data-clothes-only'),'true');
     await page.getByRole('button',{name:'Show full kit',exact:true}).click();
     assert.equal(await page.locator('.fw-studio-equipment-preview').getAttribute('data-clothes-only'),'false');
-    await page.getByLabel('Inspection pose',{exact:true}).selectOption('crouch');
+    await page.locator('[data-pose="crouch"]').click();
     const debugOpened=context.waitForEvent('page');
     await page.getByRole('button',{name:'DEBUG',exact:true}).click();
     const debug=await debugOpened,debugErrors=[];
@@ -179,7 +180,7 @@ try{
       if(await sub.count()&&await sub.getAttribute('aria-pressed')!=='true')await sub.click();
       const items=page.locator('.fw-studio-drawer-tabs').getByRole('button',{name:'ITEMS',exact:true});
       if(await items.isVisible()&&await items.getAttribute('aria-pressed')!=='true')await items.click();
-      await page.getByLabel('Item category',{exact:true}).selectOption(kind);
+      await page.locator('[data-item-group="'+kind+'"]').click();
       const rail=page.locator('.fw-studio-appearance-host .fw-studio-appearance-choices').first();
       await rail.waitFor({state:'visible'});
       const cards=rail.locator('[data-choice-id]');
@@ -195,7 +196,7 @@ try{
      }
      await page.locator('[data-group="head"]').click();
      await page.locator('.fw-studio-drawer-tabs').getByRole('button',{name:'DETAILS',exact:true}).click();
-     await page.getByLabel('Appearance settings',{exact:true}).selectOption('identity-skin');
+     await page.locator('[data-appearance-group="identity-skin"]').click();
      assert.equal(await page.locator('.fw-studio-equipment-preview').getAttribute('data-visible-face'),'true');
      await page.getByRole('button',{name:'View',exact:true}).click();
      await page.getByRole('button',{name:'Front',exact:true}).click();
