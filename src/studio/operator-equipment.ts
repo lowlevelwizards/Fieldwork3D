@@ -12,6 +12,7 @@ import {familyPreset} from '../equipment-weapon-families.ts';
 import {GLOCK_APPEARANCE_REFERENCES} from '../weapons/geometry/glock-family-silhouettes.ts';
 import {factoryGlockRecipe,type GlockRecipe} from '../arsenal/glock-saved-builds.ts';
 import {captureStudioSecondary} from './secondary-draft.ts';
+import {studioContextPose} from './presentation-context.ts';
 import type {WeaponId} from '../breach-combat.ts';
 import {renderStudioAppearance,clearStudioAppearance} from './appearance-panel.ts';
 import type {AppearanceGroup,AppearanceTab} from './appearance-model.ts';
@@ -184,12 +185,14 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   
   const clothesToggle=doc.createElement('button');clothesToggle.type='button';
   const clothesActive=()=>!referenceActive&&!comparing&&(clothesOverride??(identityFace||studioClothingCategory(route.category)));
-  const syncClothes=(apply=true)=>{const enabled=clothesActive();clothesToggle.textContent=enabled?'Show full kit':'Clothes only';clothesToggle.setAttribute('aria-pressed',String(enabled));weaponToggle.disabled=enabled;if(apply)workspace.preview?.setStudioInspectionState(held,enabled,inspectionPoseId,inspectionAnimation,enabled&&identityFace);};
+  const contextPose=()=>debugView?inspectionPoseId:studioContextPose(referenceActive||comparing?null:route.category as LoadoutSlot|null);
+  const contextSidearm=()=>!referenceActive&&!comparing&&route.category==='primary'&&secondaryOpen;
+  const syncClothes=(apply=true)=>{const enabled=clothesActive();clothesToggle.textContent=enabled?'Show full kit':'Clothes only';clothesToggle.setAttribute('aria-pressed',String(enabled));weaponToggle.disabled=enabled;if(apply)workspace.preview?.setStudioInspectionState(held,enabled,contextPose(),inspectionAnimation,enabled&&identityFace,contextSidearm());};
   clothesToggle.addEventListener('click',()=>{if(!disposed&&!referenceActive&&!comparing){clothesOverride=!clothesActive();syncClothes();}});
   if(debugView)viewMenu.append(clothesToggle);else operatorMenu.append(clothesToggle);
   const weaponToggle=doc.createElement('button');weaponToggle.type='button';
    const syncWeapon=()=>{weaponToggle.textContent=held?'Hide weapon':'Show weapon';weaponToggle.setAttribute('aria-pressed',String(held));};
-   syncWeapon();weaponToggle.addEventListener('click',()=>{if(!disposed){held=!held;workspace.preview?.setWeaponPresentation(held);syncWeapon();}});
+   syncWeapon();weaponToggle.addEventListener('click',()=>{if(!disposed){held=!held;syncClothes();syncWeapon();}});
    viewControls.append(weaponToggle);
   const compare=ports.readOriginal?doc.createElement('button'):null;
   if(compare){compare.type='button';compare.textContent='Compare saved look';compare.addEventListener('click',()=>startComparison());operatorMenu.append(compare);}
@@ -211,7 +214,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   function applyInspection(preview:NonNullable<Workspace['preview']>){
    preview.onWeaponVisibilityChange=value=>{held=value;syncWeapon();};
    syncClothes(false);
-   preview.setStudioInspectionState(held,clothesActive(),inspectionPoseId,inspectionAnimation,clothesActive()&&identityFace);
+   preview.setStudioInspectionState(held,clothesActive(),contextPose(),inspectionAnimation,clothesActive()&&identityFace,contextSidearm());
   }
   root.append(identity,rail,previewHost,viewControls,drawer,note);host.append(root);
   let route=initial,snapshot:StudioEquipmentSnapshot|null=null,disposed=false;
@@ -317,6 +320,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
     if(hasCarry)addSub('Carry',()=>openReference('carry'));
    }
    if(selected==='primary'&&secondaryOpen&&ports.secondary){
+    identityFace=false;syncClothes();
     if(tabs)tabs.hidden=true;if(itemPicker)itemPicker.hidden=true;if(appearanceHost)appearanceHost.hidden=true;
     if(gallery){workspace.retireGallery();gallery=null;}
     itemHost.hidden=false;itemHost.replaceChildren();

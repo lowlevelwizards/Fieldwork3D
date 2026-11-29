@@ -96,6 +96,7 @@ export class CampaignKitPreview{
  private visibleFace=false;
  private inspectionPoseId:InspectionPoseId='low';
  private inspectionAnimation=true;
+ private studioSecondaryHeld=false;
  private poseToggle:HTMLButtonElement|null=null;
  onWeaponVisibilityChange:((held:boolean)=>void)|null=null;
  /** One projected white pip only for the actual selected visible mesh. */
@@ -253,6 +254,7 @@ export class CampaignKitPreview{
   const clothes=this.clothesOnly&&!thumbnail;
   if(clothes){const projected=clothesInspection(equipment,wardrobe,this.visibleFace);equipment=projected.equipment;wardrobe=projected.wardrobe;magazines=[];}
   const placements=carryPlacementLedger(equipment,magazines);
+  const secondary=rig===this.rig&&!thumbnail&&this.chromeOwner==='studio'&&this.studioSecondaryHeld&&this.showHeldWeapon&&!clothes&&!!equipment.secondary?.weapon;
   poseOperator(rig,{x:0,z:0,heading:0,velocity:0,seconds:0,
    stride:0,injury:0,weapon,
    reload:0,reloadDuration:0,lastThrowAt:-100,lastDoorAt:-100,
@@ -263,6 +265,7 @@ export class CampaignKitPreview{
    medicalCarryLocation:placements.find(item=>item.kind==='medical')?.location,
    utilityCarryLocation:placements.find(item=>item.kind==='utility')?.location,
    flashCharges:equippedFlashCharges(equipment),
+   ...(secondary?{secondarySwitch:{active:'secondary' as const,desired:'secondary' as const,fraction:1},labPistolStance:'low' as const}:{}),
    deterministic:true,...inspectionPoseFrame(this.inspectionPoseId,rig!==this.rig&&thumbnail?forceHeldWeapon:this.showHeldWeapon&&!clothes,thumbnail,forceHeldWeapon)},0);
   if(rig===this.rig)this.idleBase={
    headY:rig.head.rotation.y,headX:rig.head.rotation.x,
@@ -693,14 +696,14 @@ export class CampaignKitPreview{
  }
  /** Apply the Studio's retained view state in a single rig pose and paint.
   * Individual controls still use their own setters during direct interaction. */
- setStudioInspectionState(held:boolean,clothes:boolean,pose:InspectionPoseId,animation:boolean,visibleFace=false):void{
+ setStudioInspectionState(held:boolean,clothes:boolean,pose:InspectionPoseId,animation:boolean,visibleFace=false,secondaryHeld=false):void{
   if(this.chromeOwner!=='studio'||!inspectionPose(pose))return;
   const changed=this.showHeldWeapon!==held||this.clothesOnly!==clothes||
-   this.inspectionPoseId!==pose||this.inspectionAnimation!==animation||this.visibleFace!==visibleFace;
-  this.host.dataset.clothesOnly=String(clothes);this.host.dataset.visibleFace=String(clothes&&visibleFace);
+   this.inspectionPoseId!==pose||this.inspectionAnimation!==animation||this.visibleFace!==visibleFace||this.studioSecondaryHeld!==secondaryHeld;
+  this.host.dataset.clothesOnly=String(clothes);this.host.dataset.visibleFace=String(clothes&&visibleFace);this.host.dataset.studioPose=pose;this.host.dataset.studioSecondaryHeld=String(secondaryHeld&&held&&!clothes&&!!this.visualSnapshot?.equipment.secondary?.weapon);
   if(!changed)return;
   const clothesChanged=this.clothesOnly!==clothes;
-  this.showHeldWeapon=held;this.clothesOnly=clothes;this.inspectionPoseId=pose;this.inspectionAnimation=animation;this.visibleFace=visibleFace;
+  this.showHeldWeapon=held;this.clothesOnly=clothes;this.inspectionPoseId=pose;this.inspectionAnimation=animation;this.visibleFace=visibleFace;this.studioSecondaryHeld=secondaryHeld;
   this.stopInspectionIdle();
   if(clothesChanged)this.clearTransientSelection(false);
   this.repaintInspectionPose();
@@ -1113,7 +1116,7 @@ export class CampaignKitPreview{
  /** Gentle inspection-only activity; never writes to the simulation or
   * alters foot IK. No GPU work while hidden or with reduced motion. */
  private startInspectionIdle():void{
-  if(this.idleFrame!==null||!this.renderer||!this.inspectionAnimation||this.inspectionPoseId!=='low')return;
+  if(this.idleFrame!==null||!this.renderer||!this.inspectionAnimation||(this.chromeOwner!=='studio'&&this.inspectionPoseId!=='low'))return;
   if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
   if(this.chromeOwner==='studio'&&document.hidden)return;
   this.idleStarted=performance.now();
@@ -1121,7 +1124,7 @@ export class CampaignKitPreview{
    this.idleFrame=null;
    if(!this.renderer||!this.host.isConnected)return;
    this.idleFrame=requestAnimationFrame(frame);
-   if(now-this.idleLastPaint<65||document.hidden||
+   if(now-this.idleLastPaint<(this.chromeOwner==='studio'?33:65)||document.hidden||
     !this.host.getClientRects().length||now<this.idleQuietUntil)return;
    this.idleLastPaint=now;
    this.applyInspectionIdle((now-this.idleStarted)/1000);
@@ -1150,7 +1153,7 @@ export class CampaignKitPreview{
   const bounce=Math.pow(Math.max(0,Math.sin(t*.8)),6)*.22;
   this.rig.hip.position.y=b.hipY-bounce;
   this.rig.chest.position.y=b.chestY-bounce;
-  this.rig.weapon.rotation.x=b.weaponX+(this.showHeldWeapon&&!this.clothesOnly?settle*.055:0);
+  this.rig.weapon.rotation.x=b.weaponX+(this.showHeldWeapon&&!this.clothesOnly&&!this.studioSecondaryHeld&&this.inspectionPoseId==='low'?settle*.055:0);
  }
  private draw(){
   if(!this.renderer)return;
