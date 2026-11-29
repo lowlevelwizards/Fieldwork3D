@@ -146,3 +146,9 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 .fw-contextual-studio-actions [role=status]{font:600 11px var(--fw-font-menu);color:var(--fw-text-muted);white-space:nowrap}
 .fw-contextual-studio-actions[data-message=true] [role=status]{position:absolute;z-index:9;top:100%;right:0;max-width:min(100%,320px);white-space:normal;padding:8px 12px;background:var(--fw-panel-deep);color:var(--fw-text-warm);border:1px solid var(--fw-panel-border)}
 @media(max-width:600px){.fw-studio-header h1{display:none}.fw-studio-header nav{flex:1;justify-content:center}.fw-contextual-studio-actions button{padding:0 8px}.fw-studio-header button{font-size:12px;padding:4px 6px}}
+
+/* SR4: viewport capabilities have one Studio-owned control surface. */
+.fw-studio-view-controls{position:relative;justify-content:flex-end;gap:4px;flex-wrap:nowrap}
+.fw-studio-view-controls>button{border:0;background:transparent;color:var(--fw-text-muted);font:700 12px var(--fw-font-menu)}
+.fw-studio-view-menu{position:absolute;right:0;bottom:100%;z-index:8;display:flex;flex-wrap:wrap;gap:4px;max-width:min(100%,320px);padding:6px;background:var(--fw-panel-deep);border:1px solid var(--fw-panel-border);border-radius:8px;box-shadow:0 4px 12px #0004}
+.fw-studio-view-menu button,.fw-studio-view-menu select{flex:1 0 auto}

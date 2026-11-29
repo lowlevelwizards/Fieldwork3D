@@ -116,7 +116,8 @@ export class CampaignKitPreview{
   appearanceSeed:number,equipment:EquipmentLoadout,
   weaponConfiguration?:WeaponConfiguration,
   magazines:readonly MagazineItem[]=[],wardrobe?:WardrobeOptions,
-  initialFocus:EquipmentPreviewFocus='full',initialAzimuth=.72){
+  initialFocus:EquipmentPreviewFocus='full',initialAzimuth=.72,
+  private readonly chromeOwner:'preview'|'studio'='preview'){
   this.host=host;this.operatorId=id;
   // Restored operator angles also apply before the first paint, never as a
   // second frame after WebGL and procedural rig initialization.
@@ -629,6 +630,7 @@ export class CampaignKitPreview{
   const layer=document.createElement('div');
   layer.className='campaign-kit-hotspots';
   layer.setAttribute('aria-label','Interactive equipment positions');
+  if(this.chromeOwner==='preview'){
   for(const [slot,label] of [
    ['head','Head'],['armor','Armor'],['rig','Chest rig'],['belt','Belt'],
    ['backpack','Backpack'],['primary','Weapon'],
@@ -670,6 +672,7 @@ export class CampaignKitPreview{
    event.stopPropagation();this.setWeaponPresentation(!this.showHeldWeapon);
   });
   layer.append(pose);this.poseToggle=pose;
+  }
   const pip=document.createElement('div');
   pip.className='campaign-kit-selected-dot';pip.hidden=true;
   pip.setAttribute('aria-hidden','true');
@@ -732,7 +735,7 @@ export class CampaignKitPreview{
   // Do not traverse the full rig and all worn gear bounds on each 15 Hz
   // breathing frame merely to re-hide those buttons. The independently
   // selected white dot must still follow its real mesh on mobile.
-  if(this.host.clientWidth<=620){
+  if(this.chromeOwner==='studio'||this.host.clientWidth<=620){
    this.syncSelectionDot();
    for(const button of this.hotspotButtons.values())
     if(!button.hidden)button.hidden=true;

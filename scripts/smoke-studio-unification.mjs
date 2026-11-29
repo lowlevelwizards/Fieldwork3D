@@ -80,6 +80,7 @@ try{
     await page.locator('.fw-studio-header').getByRole('button',{name:'Back',exact:true}).click();
     await preview.waitFor({state:'visible',timeout:30000});
     await page.waitForFunction(id=>document.querySelector('[data-item-id="'+id+'"][data-equipped="true"]'),wanted);
+    await page.getByRole('button',{name:'View',exact:true}).click();
     await page.getByLabel('Inspection pose',{exact:true}).selectOption('crouch');
     const debugOpened=context.waitForEvent('page');
     await page.getByRole('button',{name:'DEBUG',exact:true}).click();
