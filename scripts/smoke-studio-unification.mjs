@@ -41,6 +41,14 @@ try{
    await preview.waitFor({state:'visible',timeout:45000});
    await page.waitForFunction(()=>window.__studioAcceptance.draws>0,null,{timeout:30000});
    const box=await preview.boundingBox();assert.ok(box&&box.width>=150&&box.height>=110,view.name+' viewport collapsed');
+   if(view.name==='portrait'){
+    const grip=page.locator('.fw-studio-drawer-grip');
+    const drawer=page.locator('.fw-studio-equipment-drawer');
+    await grip.click();assert.equal(await page.locator('.fw-studio-equipment').getAttribute('data-drawer-expanded'),'true');
+    const expanded=await preview.boundingBox(),panel=await drawer.boundingBox();
+    assert.ok(expanded&&panel&&expanded.height>=110&&expanded.y+expanded.height<=panel.y,'expanded drawer obscured stage');
+    await grip.click();assert.equal(await page.locator('.fw-studio-equipment').getAttribute('data-drawer-expanded'),'false');
+   }
    assert.equal(await page.locator('.fw-studio-equipment-zones button').count(),6);
    if(view.name==='landscape'){
     const zones=await page.locator('.fw-studio-equipment-zones').evaluate(el=>({w:el.clientWidth,sw:el.scrollWidth,h:el.clientHeight,sh:el.scrollHeight}));

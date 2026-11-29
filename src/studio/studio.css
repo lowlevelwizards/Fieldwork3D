@@ -316,3 +316,13 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 .fw-studio-camo-library .fw-material-filter .fw-studio-setting-rail button{padding:4px 9px;border:1px solid transparent;background:transparent}
 .fw-studio-camo-library .fw-material-filter .fw-studio-setting-rail button[aria-pressed=true]{background:var(--fw-panel-raised);border-color:var(--fw-sage)}
 .fw-studio-camo-library .fw-material-advanced{min-width:0;width:100%}
+
+/* SP6: adaptive drawer stays in the grid, never covers the live operator. */
+.fw-studio-drawer-grip{display:none}
+@media(orientation:portrait){
+ .fw-studio-drawer-grip{position:sticky;top:0;z-index:3;display:grid;place-items:center;width:100%;height:30px;min-height:30px;padding:0;background:var(--fw-bg);border:0;touch-action:none;cursor:ns-resize}
+ .fw-studio-drawer-grip::after{content:"";width:34px;height:4px;border-radius:3px;background:var(--fw-text-muted);opacity:.65}
+ .fw-studio-equipment[data-drawer-expanded=true] .fw-studio-equipment-drawer{max-height:min(48dvh, max(160px,calc(100dvh - 370px)))}
+ .fw-studio-equipment[data-drawer-expanded=false] .fw-studio-equipment-drawer{max-height:36dvh}
+ .fw-studio-equipment[data-drawer-expanded=true][data-reference-open=true] .fw-studio-equipment-drawer{max-height:min(52dvh,max(160px,calc(100dvh - 320px)))}
+}
