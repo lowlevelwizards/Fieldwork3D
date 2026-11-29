@@ -37,13 +37,13 @@ function setup(){
  const operators=createStudioOperatorEquipment({readOperator:id=>missing||!members.has(id)?null:{member:members.get(id),sources:source(),locked,thumbnailTarget:(slot,itemId)=>({kind:'gear',slot,itemId})},
   equip:(id,slot,itemId)=>{edits.push([id,slot,itemId]);if(!accept)return false;const m=members.get(id);members.set(id,{...m,loadout:{slots:{...m.loadout.slots,[slot]:itemId}}});return true;},onAdvanced:id=>edits.push(['advanced',id])},()=>workspace);
  const shell=mountStudioShell(host,{context:{mode:'quick',operatorId:'rook',returnTo:'board'},workspaces:{operators,arsenal:()=>({update(){},dispose(){}})},canLeave:()=>true,onClose:()=>{}});
- return {host,shell,counts,edits,views,galleries,workspace,lock:v=>locked=v,accept:v=>accept=v,missing:v=>missing=v,button:slot=>host.find(n=>n.dataset.slot===slot)};
+ return {host,shell,counts,edits,views,galleries,workspace,lock:v=>locked=v,accept:v=>accept=v,missing:v=>missing=v,button:slot=>host.find(n=>n.dataset.slot===slot),group:id=>host.find(n=>n.dataset.group===id)};
 }
 test('actual workspace owner reuses preview and gallery for category changes; drawer closes and reopens',()=>{
  const s=setup();assert.equal(s.counts.previews,1);assert.equal(s.counts.galleries,0);
- s.button('head').click();assert.equal(s.galleries.at(-1).slot,'head');assert.equal(s.views[0].focus,'head');
- s.button('belt').click();assert.equal(s.counts.galleries,1);assert.equal(s.counts.previews,1);assert.equal(s.galleries[0].slot,'belt');
- s.button('belt').click();assert.equal(s.counts.retired,1);assert.equal(s.views[0].focus,'full');assert.equal(s.shell.route.category,null);
+ s.group('head').click();assert.equal(s.galleries.at(-1).slot,'head');assert.equal(s.views[0].focus,'head');
+ s.group('gear').click();assert.equal(s.counts.galleries,1);assert.equal(s.counts.previews,1);assert.equal(s.galleries[0].slot,'belt');
+ s.group('gear').click();assert.equal(s.counts.retired,1);assert.equal(s.views[0].focus,'full');assert.equal(s.shell.route.category,null);
  s.views[0].tap('head');assert.equal(s.counts.galleries,2);s.shell.dispose();assert.equal(s.counts.releases,1);
 });
 test('host-authorized equip refreshes actual kit; rejected and retired callbacks cannot leave stale selection',()=>{
@@ -51,7 +51,7 @@ test('host-authorized equip refreshes actual kit; rejected and retired callbacks
  old.onEquip('head','ach');assert.deepEqual(s.edits,[['rook','head','ach']]);assert.equal(s.views[0].kit.slots.head,'ach');assert.equal(s.counts.previews,1);
  old.onEquip('head','stale');assert.equal(s.edits.length,1);
  s.accept(false);const next=s.galleries.at(-1).options;next.selectedItems.set('head','rejected');next.onEquip('head','rejected');assert.equal(s.workspace.memoryFor('rook').selectedItems.has('head'),false);assert.equal(s.views[0].kit.slots.head,'ach');
- const oldButton=s.button('head');s.lock(true);s.shell.selectOperator('moss','head');oldButton.click();assert.equal(s.shell.route.category,'head');s.galleries.at(-1).options.onEquip('head','no');assert.equal(s.edits.length,2);s.shell.dispose();
+ const oldButton=s.group('head');s.lock(true);s.shell.selectOperator('moss','head');oldButton.click();assert.equal(s.shell.route.category,'head');s.galleries.at(-1).options.onEquip('head','no');assert.equal(s.edits.length,2);s.shell.dispose();
 });
 test('Arsenal return restores per-operator orbit and gallery memory; missing snapshot releases preview',()=>{
  const s=setup();s.shell.selectCategory('primary');s.views[0].azimuth=1.4;s.workspace.memoryFor('rook').scrollPositions.set('primary',42);

@@ -94,10 +94,10 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: node scripts/smoke-operator-studio.mjs
       - name: Unified Studio integrated preview acceptance
-        if: ${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'feat/studio-unification') }}
+        if: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'feat/studio-unification') || startsWith(github.head_ref, 'feat/studio-redesign')) }}
         run: node scripts/smoke-studio-unification.mjs
       - uses: actions/upload-artifact@v4
-        if: ${{ always() && github.event_name == 'pull_request' && startsWith(github.head_ref, 'feat/studio-unification') }}
+        if: ${{ always() && github.event_name == 'pull_request' && (startsWith(github.head_ref, 'feat/studio-unification') || startsWith(github.head_ref, 'feat/studio-redesign')) }}
         with:
           name: studio-unification-browser
           path: studio-unification-captures/

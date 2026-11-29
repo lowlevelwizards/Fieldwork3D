@@ -49,7 +49,7 @@ export function mountContextualStudio(host:HTMLElement,config:OperatorStudioBrid
  const status=doc.createElement('span');status.setAttribute('role','status');
  const apply=doc.createElement('button');apply.type='button';apply.textContent='APPLY CHANGES';
  const body=doc.createElement('div');body.className='fw-contextual-studio-body';
- header.append(status,apply);root.append(header,body);host.append(root);
+ header.append(status,apply);root.append(body);host.append(root);
  let disposed=false;
  const members=()=>studioModeMembers(tx.read());
  const member=(id:string)=>members().find(m=>m.id===id)??null;
@@ -57,7 +57,9 @@ export function mountContextualStudio(host:HTMLElement,config:OperatorStudioBrid
  const restricted=()=>{const s=tx.read();return s.mode==='campaign'&&!dispatchPilotUnclassifiedEditingEnabled(s.campaign);};
  const label=(message='')=>{
   const s=tx.read(),cost=initial.mode==='campaign'&&s.mode==='campaign'?Math.max(0,initial.campaign.funds-s.campaign.funds):0;
-  status.textContent=message||tx.blocked||(tx.dirty?'UNAPPLIED CHANGES'+(cost?' · '+cost+' CR':''):'NO UNAPPLIED CHANGES');
+  status.textContent=message||tx.blocked||(tx.dirty?(cost?cost+' CR':'Unsaved'):'');
+  status.hidden=!status.textContent;
+  header.dataset.message=String(!!message||!!tx.blocked);
   apply.disabled=locked()||!tx.dirty;
  };
  const stage=(id:string,cmd:StudioCommand)=>{
@@ -141,7 +143,7 @@ export function mountContextualStudio(host:HTMLElement,config:OperatorStudioBrid
  },{gallery:mountArsenalGallery,primary:openArsenalWorkbench,glock:openGlockWorkbench,m9:openM9Inspector});
  const finish=()=>{if(disposed)return;disposed=true;tx.dispose();root.remove();onClose();};
  let shell:ReturnType<typeof mountStudioShell>;
- try{shell=mountStudioShell(body,{context:{mode,operatorId:first.id,returnTo:openingMode},entry,workspaces:{operators:equipment,arsenal},
+ try{shell=mountStudioShell(body,{context:{mode,operatorId:first.id,returnTo:openingMode},entry,headerActions:header,workspaces:{operators:equipment,arsenal},
   canLeave:(_from,to)=>to!==null||!tx.dirty||window.confirm('Discard unapplied Studio changes?'),
   onClose:finish,onError:()=>label('Workspace unavailable. Use Back to return.')});}
  catch(error){finish();throw error;}

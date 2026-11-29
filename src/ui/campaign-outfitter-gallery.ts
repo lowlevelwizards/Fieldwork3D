@@ -19,6 +19,7 @@ const SLOT_LABEL:Partial<Record<LoadoutSlot,string>>={
 };
 export type OutfitterGalleryOptions={
  host:HTMLElement;
+ presentation?:'studio';
  sources:ReadonlyMap<LoadoutSlot,OutfitterChoiceSource>;
  kit:EquipmentLoadout;
  magazines:readonly MagazineItem[];
@@ -39,6 +40,7 @@ type Choice={id:string;label:string;mass:string;kind:'gear';
 export function createOutfitterGallery(options:OutfitterGalleryOptions){
  const root=el('section','fw-outfitter-gallery');
  root.setAttribute('aria-label','Selected equipment and options');
+ const studio=options.presentation==='studio';if(studio)root.dataset.presentation='studio';
  const heading=el('div','fw-outfitter-gallery-head');
  const name=el('strong','','WEAPON');
  const detail=el('span','','SWIPE TO BROWSE');
@@ -115,9 +117,10 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
   },{root:viewport,rootMargin:'60px'}):null;
  const addImage=(tile:HTMLElement,choice:Choice,slot:LoadoutSlot)=>{
   const frame=el('div','fw-outfitter-gallery-image');
-  frame.textContent=choice.id.endsWith('-none')?'—':'';
+  const empty=choice.id.endsWith('-none')||/^no\s/i.test(choice.label)||choice.label.toLowerCase()==='uncovered';
+  frame.textContent=empty?'—':'';if(empty)frame.dataset.empty='true';
   tile.prepend(frame);
-  if(choice.id.endsWith('-none')||!choice.issued)return;
+  if(empty||!choice.issued)return;
   if(observer){thumbTargets.set(tile,{frame,choice,slot});observer.observe(tile);}
   else scheduleThumb(tile,frame,choice,slot);
  };
@@ -158,7 +161,7 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
  };
  const showDetail=(choice:Choice)=>{
   context.replaceChildren();
-  const title=detailSection(choice.label,choice.mass);
+  const title=detailSection(choice.label,studio&&choice.equipped?undefined:choice.mass);
   {
    if(!choice.issued&&!choice.equipped){
     title.append(el('small','fw-outfitter-disabled-note',choice.reason??'UNAVAILABLE'));
@@ -218,7 +221,8 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
   active=slot;root.dataset.slot=slot;
   name.textContent=(SLOT_LABEL[slot]??slot).toUpperCase();
   heading.replaceChildren(name);
-  if(['top','legs','hands','feet'].includes(slot)){
+  heading.hidden=studio;
+  if(!studio&&['top','legs','hands','feet'].includes(slot)){
    const clothing=el('div','fw-outfitter-clothing-nav');
    for(const [key,label] of [
     ['top','TOP'],['legs','LEGS'],['hands','HANDS'],['feet','FEET']
@@ -249,8 +253,8 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
    tile.setAttribute('aria-label',choice.label+
     (!choice.issued?' · '+choice.reason:choice.equipped?' · equipped':' · equip'));
    const copy=el('div','fw-outfitter-option-copy');
-   copy.append(el('strong','',choice.label),
-    el('small','',choice.issued?choice.mass:choice.reason??'UNAVAILABLE'));
+   copy.append(el('strong','',choice.label));
+   if(!studio||!choice.issued)copy.append(el('small','',choice.issued?choice.mass:choice.reason??'UNAVAILABLE'));
    tile.replaceChildren(copy);
    addImage(tile,choice,slot);
    rail.append(tile);

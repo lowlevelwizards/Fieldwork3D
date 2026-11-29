@@ -39,7 +39,14 @@ try{
    const preview=page.locator('.fw-studio-equipment-preview canvas');
    await preview.waitFor({state:'visible',timeout:45000});
    await page.waitForFunction(()=>window.__studioAcceptance.draws>0,null,{timeout:30000});
-   const box=await preview.boundingBox();assert.ok(box&&box.width>=90&&box.height>=80,view.name+' viewport collapsed');
+   const box=await preview.boundingBox();assert.ok(box&&box.width>=150&&box.height>=110,view.name+' viewport collapsed');
+   assert.equal(await page.locator('.fw-studio-equipment-zones button').count(),6);
+   if(view.name==='landscape'){
+    const zones=await page.locator('.fw-studio-equipment-zones').evaluate(el=>({w:el.clientWidth,sw:el.scrollWidth,h:el.clientHeight,sh:el.scrollHeight}));
+    assert.ok(zones.sh<=zones.h+2&&zones.sw<=zones.w+2,'landscape category targets clipped '+JSON.stringify(zones));
+   }
+   assert.ok(await page.locator('.fw-outfitter-gallery-image[data-empty=true]').count(),'intentional uncovered choice marker');
+   assert.equal(await page.locator('.fw-studio-equipment-preview .campaign-kit-zoom,.fw-studio-equipment-preview .campaign-kit-preview-pose-toggle').count(),0,'duplicate renderer controls');
    const coldMs=Date.now()-started,initial=await page.evaluate(()=>({...window.__studioAcceptance}));
    await page.screenshot({path:output+'/'+view.name+'-items.png'});
    if(view.name==='desktop'){
@@ -51,21 +58,26 @@ try{
     assert.ok(wanted&&wanted!==before,'No distinct validated helmet choice');
     await alternative.click();
     await page.waitForFunction(id=>document.querySelector('[data-item-id="'+id+'"][data-equipped="true"]'),wanted);
+    await page.getByRole('button',{name:'Operator actions',exact:true}).click();
     await page.getByRole('button',{name:'UNDO ROOK',exact:true}).click();
     await page.waitForFunction(id=>document.querySelector('[data-item-id="'+id+'"][data-equipped="true"]'),before);
     await page.getByRole('button',{name:'REDO ROOK',exact:true}).click();
     await page.waitForFunction(id=>document.querySelector('[data-item-id="'+id+'"][data-equipped="true"]'),wanted);
+    await page.getByRole('button',{name:'Operator actions',exact:true}).click();
     const warmStart=Date.now();
     await page.getByLabel('Select operator',{exact:true}).selectOption('moss');
     await page.getByLabel('Select operator',{exact:true}).selectOption('rook');
     const warmMs=Date.now()-warmStart;
+    await page.getByRole('button',{name:'Operator actions',exact:true}).click();
     await page.getByRole('button',{name:'REFERENCES',exact:true}).click();
     await page.locator('.fw-studio-reference-host .reference-list').waitFor({state:'visible'});
     await page.screenshot({path:output+'/desktop-references.png'});
     await page.getByRole('button',{name:'BACK TO CUSTOMIZE',exact:true}).click();
+    await page.getByRole('button',{name:'Operator actions',exact:true}).click();
     await page.getByRole('button',{name:'CARRY',exact:true}).click();
     await page.locator('.fw-field-inventory[data-carry-mode="unified"]').waitFor({state:'visible'});
     await page.getByRole('button',{name:'BACK TO ITEMS',exact:true}).click();
+    await page.getByRole('button',{name:'Operator actions',exact:true}).click();
     await page.getByRole('button',{name:'PRESETS',exact:true}).click();
     await page.getByLabel('Preset name',{exact:true}).fill('Studio acceptance');
     await page.getByRole('button',{name:'SAVE CURRENT',exact:true}).click();
@@ -80,6 +92,7 @@ try{
     await page.locator('.fw-studio-header').getByRole('button',{name:'Back',exact:true}).click();
     await preview.waitFor({state:'visible',timeout:30000});
     await page.waitForFunction(id=>document.querySelector('[data-item-id="'+id+'"][data-equipped="true"]'),wanted);
+    await page.getByRole('button',{name:'View',exact:true}).click();
     await page.getByLabel('Inspection pose',{exact:true}).selectOption('crouch');
     const debugOpened=context.waitForEvent('page');
     await page.getByRole('button',{name:'DEBUG',exact:true}).click();
@@ -132,6 +145,7 @@ try{
    }
    await open();
    const before=await saved(),name='STUDIO TEST '+mode.toUpperCase();
+   await overlay.getByRole('button',{name:'Operator actions',exact:true}).click();
    const rename=overlay.getByRole('button',{name:'RENAME',exact:true});
    page.once('dialog',dialog=>dialog.accept(name));
    await rename.click();
