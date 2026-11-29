@@ -4,6 +4,7 @@ import {createCamoBrowseControls,createCamoFavoriteButton,createCamoResultSummar
 import {readCamoBrowserPrefs,camoBrowseSection} from '../operator-material-browser.ts';
 import {browseStudioPrintChoices,isStudioPrint} from './appearance-browser.ts';
 import type {AppearanceChoice,AppearanceGroup,AppearanceTab} from './appearance-model.ts';
+import {studioHelmetDetailSection,studioHelmetDetailSections} from './appearance-component.ts';
 type Thumbnail=NonNullable<AppearanceChoice['thumbnail']>|{groupId:string;choiceId:string};
 const visualDetail=(id:string)=>/^(helmet-|pasgt-|m1-|m56-|ssh40-|beret-|band-color$|face-wear$|mask-construction$|goggle-position$|frame-shape$|identity-hair$|sleeves$|hem$|alice-load$|m1956-load$)/.test(id);
 const retire=new WeakMap<HTMLElement,()=>void>();
@@ -20,8 +21,23 @@ export function renderStudioAppearance(host:HTMLElement,groups:readonly Appearan
  onGroupActive?.(active.id);
  if(memory)memory.groupId=active.id;
  if(available.length>1){
+  let visibleGroups=available;
+  if(tab==='details'&&available.some(g=>/^(helmet-|pasgt-|m1-|m56-|ssh40-|beret-)/.test(g.id))){
+   const sections=studioHelmetDetailSections(available);
+   if(sections.size>1){
+    const selected=studioHelmetDetailSection(active.id);
+    visibleGroups=sections.get(selected)??available;
+    const index=doc.createElement('nav');index.className='fw-studio-detail-index';index.setAttribute('aria-label','Helmet detail categories');
+    for(const [name,entries] of sections){
+     const b=doc.createElement('button');b.type='button';b.textContent=name;b.dataset.detailSection=name;b.setAttribute('aria-pressed',String(name===selected));
+     b.addEventListener('click',()=>{if(!host.contains(index)||name===selected)return;const state=memory??{scroll:new Map<string,number>()};state.groupId=entries[0].id;renderStudioAppearance(host,groups,tab,locked,onChoose,state,renderThumbnail,onGroupActive);host.querySelector<HTMLButtonElement>('[data-detail-section="'+name+'"]')?.focus({preventScroll:true});});
+     index.append(b);
+    }
+    host.append(index);
+   }
+  }
   const picker=doc.createElement('nav');picker.className='fw-studio-appearance-picker';picker.setAttribute('aria-label','Appearance settings');
-  for(const group of available){
+  for(const group of visibleGroups){
    const button=doc.createElement('button');button.type='button';button.dataset.appearanceGroup=group.id;button.textContent=group.label;button.setAttribute('aria-pressed',String(group.id===active.id));
    button.addEventListener('click',()=>{
     if(!host.contains(picker)||group.id===active.id)return;
@@ -33,9 +49,10 @@ export function renderStudioAppearance(host:HTMLElement,groups:readonly Appearan
   host.append(picker);const selected=picker.querySelector<HTMLElement>('[aria-pressed="true"]');if(selected)picker.scrollLeft=Math.max(0,selected.offsetLeft-picker.offsetLeft);
  }
  for(const group of [active]){
-  const section=doc.createElement('section');section.className='fw-studio-appearance-group';
+  const section=doc.createElement('section');section.className='fw-studio-appearance-group';section.dataset.appearanceTab=group.tab;
   const title=doc.createElement('h3');title.textContent=group.label;title.hidden=available.length>1;
   const rail=doc.createElement('div');rail.className='fw-studio-appearance-choices';
+  if(group.choices.some(c=>c.hex!==undefined))rail.dataset.palette='solid';
   const jobs=new Map<HTMLElement,{frame:HTMLElement;target:Thumbnail}>();
   const makeChoice=(choice:AppearanceChoice)=>{
    const b=doc.createElement('button');b.type='button';b.className='fw-studio-appearance-choice';
@@ -78,7 +95,7 @@ export function renderStudioAppearance(host:HTMLElement,groups:readonly Appearan
    const remembered=modes.find(mode=>memory?.expanded?.has(modeKey+':'+mode));
    let mode:Mode=remembered??(activePrint?'camo':'solid');
    const nav=doc.createElement('nav');nav.className='fw-studio-material-modes';nav.setAttribute('aria-label','Material type');
-   const printRail=doc.createElement('div');printRail.className='fw-studio-appearance-choices';
+   const printRail=doc.createElement('div');printRail.className='fw-studio-appearance-choices';printRail.dataset.palette='camo';
    const filters=doc.createElement('details');filters.className='fw-studio-material-filters';
    const summary=doc.createElement('summary');summary.textContent='Search & filters';filters.append(summary);
    const state=createCamoBrowseControls(filters,library.key,()=>paint(),'studio');

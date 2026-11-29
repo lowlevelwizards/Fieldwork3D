@@ -95,15 +95,15 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: node scripts/smoke-operator-studio.mjs
       - name: SP garment and harness composition regressions
-        if: ${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'feat/studio-presentation') }}
-        run: node --experimental-strip-types --test tests/studio-thumbnail-composition.test.mjs tests/equipment-thumbnail-camera.test.mjs tests/studio-presentation-context.test.mjs tests/studio-thumbnail-cache.test.mjs
+        if: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'feat/studio-presentation') || startsWith(github.head_ref, 'feature/st-studio-refinement-')) }}
+        run: node --experimental-strip-types --test tests/studio-thumbnail-composition.test.mjs tests/equipment-thumbnail-camera.test.mjs tests/studio-presentation-context.test.mjs tests/studio-thumbnail-cache.test.mjs tests/studio-appearance-component.test.mjs
       - name: Unified Studio integrated preview acceptance
-        if: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'feat/studio-unification') || startsWith(github.head_ref, 'feat/studio-redesign') || startsWith(github.head_ref, 'feat/studio-presentation')) }}
+        if: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'feat/studio-unification') || startsWith(github.head_ref, 'feat/studio-redesign') || (startsWith(github.head_ref, 'feat/studio-presentation') || startsWith(github.head_ref, 'feature/st-studio-refinement-'))) }}
         env:
-          STUDIO_CATALOG_AUDIT: ${{ (startsWith(github.head_ref, 'feat/studio-redesign') || startsWith(github.head_ref, 'feat/studio-presentation')) && '1' || '0' }}
+          STUDIO_CATALOG_AUDIT: ${{ (startsWith(github.head_ref, 'feat/studio-redesign') || (startsWith(github.head_ref, 'feat/studio-presentation') || startsWith(github.head_ref, 'feature/st-studio-refinement-'))) && '1' || '0' }}
         run: node scripts/smoke-studio-unification.mjs
       - uses: actions/upload-artifact@v4
-        if: ${{ always() && github.event_name == 'pull_request' && (startsWith(github.head_ref, 'feat/studio-unification') || startsWith(github.head_ref, 'feat/studio-redesign') || startsWith(github.head_ref, 'feat/studio-presentation')) }}
+        if: ${{ always() && github.event_name == 'pull_request' && (startsWith(github.head_ref, 'feat/studio-unification') || startsWith(github.head_ref, 'feat/studio-redesign') || (startsWith(github.head_ref, 'feat/studio-presentation') || startsWith(github.head_ref, 'feature/st-studio-refinement-'))) }}
         with:
           name: studio-unification-browser
           path: studio-unification-captures/

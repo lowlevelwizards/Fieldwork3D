@@ -47,9 +47,21 @@ try{
     await grip.click();assert.equal(await page.locator('.fw-studio-equipment').getAttribute('data-drawer-expanded'),'true');
     const expanded=await preview.boundingBox(),panel=await drawer.boundingBox();
     assert.ok(expanded&&panel&&expanded.height>=110&&expanded.y+expanded.height<=panel.y,'expanded drawer obscured stage');
+    await grip.click();assert.equal(await page.locator('.fw-studio-equipment').getAttribute('data-drawer-size'),'expanded');
     await grip.click();assert.equal(await page.locator('.fw-studio-equipment').getAttribute('data-drawer-expanded'),'false');
    }
    assert.equal(await page.locator('.fw-studio-equipment-zones button').count(),6);
+   const facewear=page.locator('[data-item-group="facewear"]');
+   if(await facewear.isVisible()){
+    await facewear.click();
+    const faceMaterials=page.locator('.fw-studio-drawer-tabs').getByRole('button',{name:'MATERIALS',exact:true});
+    if(await faceMaterials.isVisible()){
+     await faceMaterials.click();
+     assert.equal(await facewear.getAttribute('aria-pressed'),'true','facewear context lost');
+     assert.equal(await page.locator('[data-appearance-group="head-solid"],[data-appearance-group="eye-frame"]').count(),0,'unrelated materials leaked');
+    }
+    await page.locator('[data-item-group="equipment"]').click();
+   }
    if(view.name==='landscape'){
     const zones=await page.locator('.fw-studio-equipment-zones').evaluate(el=>({w:el.clientWidth,sw:el.scrollWidth,h:el.clientHeight,sh:el.scrollHeight}));
     assert.ok(zones.sh<=zones.h+2&&zones.sw<=zones.w+2,'landscape category targets clipped '+JSON.stringify(zones));
@@ -249,7 +261,9 @@ try{
       await page.screenshot({path:output+'/accessories-'+kind+'.png'});
      }
      await page.locator('[data-group="head"]').click();
+     await page.locator('[data-item-group="equipment"]').click();
      await page.locator('.fw-studio-drawer-tabs').getByRole('button',{name:'DETAILS',exact:true}).click();
+     const shellSection=page.locator('[data-detail-section="Shell & fit"]');if(await shellSection.count())await shellSection.click();
      const helmetCut=page.locator('[data-appearance-group="helmet-cut"]');
      if(await helmetCut.count()){
       await helmetCut.click();
@@ -257,6 +271,7 @@ try{
       assert.ok(await frames.count()>=3,'helmet cuts lack visual cards');
       for(let i=0;i<await frames.count();i++){const frame=frames.nth(i);await frame.scrollIntoViewIfNeeded();await page.waitForFunction(el=>el.dataset.thumbnail!=='pending',await frame.elementHandle(),{timeout:20000});assert.equal(await frame.getAttribute('data-thumbnail'),'rendered');}
      }
+     const identitySection=page.locator('[data-detail-section="Identity"]');if(await identitySection.count())await identitySection.click();
      await page.locator('[data-appearance-group="identity-skin"]').click();
      assert.equal(await page.locator('.fw-studio-equipment-preview').getAttribute('data-visible-face'),'true');
      await page.getByRole('button',{name:'View',exact:true}).click();

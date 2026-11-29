@@ -16,6 +16,7 @@ import {studioContextPose} from './presentation-context.ts';
 import type {WeaponId} from '../breach-combat.ts';
 import {renderStudioAppearance,clearStudioAppearance} from './appearance-panel.ts';
 import type {AppearanceGroup,AppearanceTab} from './appearance-model.ts';
+import {studioComponentGroups,studioComponentTabs} from './appearance-component.ts';
 import type {StudioRoute} from './navigation.ts';
 import type {StudioWorkspaceActions,StudioWorkspaceMount} from './shell.ts';
 
@@ -75,15 +76,25 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   const rail=doc.createElement('nav');rail.className='fw-studio-equipment-zones';rail.setAttribute('aria-label','Equipment categories');
   const previewHost=doc.createElement('div');previewHost.className='fw-studio-equipment-preview';
   const drawer=doc.createElement('div');drawer.className='fw-studio-equipment-drawer';
-  // A discrete, accessible resize handle; no overlay over the 3D stage.
+  // Three snap positions; live drag is bounded by available portrait space.
   const drawerGrip=doc.createElement('button');drawerGrip.type='button';drawerGrip.className='fw-studio-drawer-grip';
-  let drawerOverride:boolean|null=null,drawerSuggested=false,dragStart:number|null=null,dragHandled=false;
-  const syncDrawer=()=>{const expanded=drawerOverride??drawerSuggested;root.dataset.drawerExpanded=String(expanded);drawerGrip.setAttribute('aria-pressed',String(expanded));drawerGrip.setAttribute('aria-label',expanded?'Compact customization drawer':'Expand customization drawer');};
-  const setDrawerSuggested=(expanded:boolean)=>{drawerSuggested=expanded;syncDrawer();};
-  drawerGrip.addEventListener('click',()=>{if(dragHandled){dragHandled=false;return;}drawerOverride=!(drawerOverride??drawerSuggested);syncDrawer();});
-  drawerGrip.addEventListener('pointerdown',e=>{dragStart=e.clientY;dragHandled=false;drawerGrip.setPointerCapture?.(e.pointerId);});
-  drawerGrip.addEventListener('pointerup',e=>{if(dragStart!==null&&Math.abs(e.clientY-dragStart)>22){drawerOverride=e.clientY<dragStart;dragHandled=true;syncDrawer();}dragStart=null;});
-  drawerGrip.addEventListener('pointercancel',()=>{dragStart=null;dragHandled=false;});
+  type DrawerSize=0|1|2;
+  const sizes=['compact','focused','expanded'] as const;
+  let drawerOverride:DrawerSize|null=null,drawerSuggested:DrawerSize=0,dragStart:number|null=null,dragHeight=0,dragHandled=false;
+  const currentDrawer=()=>drawerOverride??drawerSuggested;
+  const syncDrawer=()=>{const size=currentDrawer();root.dataset.drawerSize=sizes[size];root.dataset.drawerExpanded=String(size!==0);drawerGrip.setAttribute('aria-label','Customization drawer: '+sizes[size]+'. Activate to change size.');};
+  const setDrawerSuggested=(expanded:boolean)=>{drawerSuggested=expanded?1:0;syncDrawer();};
+  const changeDrawer=(size:number)=>{drawerOverride=Math.max(0,Math.min(2,size)) as DrawerSize;syncDrawer();};
+  const viewportHeight=()=>doc.defaultView?.innerHeight??root.clientHeight;
+  const dragLimit=(height:number)=>Math.max(120,Math.min(Math.max(120,Math.min(viewportHeight()*.68,viewportHeight()-210)),height));
+  const endDrag=()=>{dragStart=null;root.style.removeProperty('--studio-drawer-drag-height');delete root.dataset.drawerDragging;};
+  drawerGrip.addEventListener('click',()=>{if(dragHandled){dragHandled=false;return;}changeDrawer((currentDrawer()+1)%3);});
+  drawerGrip.addEventListener('keydown',e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();changeDrawer(currentDrawer()+(e.key==='ArrowUp'?1:-1));}});
+  drawerGrip.addEventListener('pointerdown',e=>{dragStart=e.clientY;dragHeight=drawer.getBoundingClientRect().height;dragHandled=false;drawerGrip.setPointerCapture?.(e.pointerId);});
+  drawerGrip.addEventListener('pointermove',e=>{if(dragStart===null)return;const delta=dragStart-e.clientY;if(Math.abs(delta)<8&&!dragHandled)return;dragHandled=true;root.dataset.drawerDragging='true';root.style.setProperty('--studio-drawer-drag-height',dragLimit(dragHeight+delta)+'px');});
+  drawerGrip.addEventListener('pointerup',e=>{if(dragStart!==null){const delta=dragStart-e.clientY;if(Math.abs(delta)>22){const step=Math.abs(delta)>viewportHeight()*.22?2:1;changeDrawer(currentDrawer()+Math.sign(delta)*step);dragHandled=true;}endDrag();}});
+  drawerGrip.addEventListener('pointercancel',()=>{endDrag();dragHandled=false;});
+  drawerGrip.addEventListener('lostpointercapture',()=>{if(dragStart!==null)endDrag();});
   drawer.append(drawerGrip);syncDrawer();
   const subnav=doc.createElement('nav');subnav.className='fw-studio-subcategories';subnav.setAttribute('aria-label','Equipment subcategories');drawer.append(subnav);
   const groupMemory=new Map<string,LoadoutSlot>();
@@ -94,9 +105,9 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   const weaponFilters=doc.createElement('nav');weaponFilters.className='fw-studio-setting-rail fw-studio-weapon-filters';weaponFilters.setAttribute('aria-label','Weapon class');weaponFilters.hidden=true;
   const appearanceHost=tabs?doc.createElement('div'):null;
   if(tabs&&appearanceHost){tabs.className='fw-studio-drawer-tabs';tabs.setAttribute('aria-label','Customization options');
-   itemHost.className='fw-studio-item-host';appearanceHost.className='fw-studio-appearance-host';drawer.append(tabs,weaponFilters,itemHost,appearanceHost);if(itemPicker)tabs.after(itemPicker);}
+   itemHost.className='fw-studio-item-host';appearanceHost.className='fw-studio-appearance-host';drawer.append(tabs,weaponFilters,itemHost,appearanceHost);if(itemPicker)tabs.before(itemPicker);}
   if(!tabs&&itemHost!==drawer)drawer.append(weaponFilters,itemHost);
-  const tabMemory=new Map<LoadoutSlot,'items'|AppearanceTab>();
+  const tabMemory=new Map<string,AppearanceTab>();
   let panelGeneration=0;
   const referenceHost=ports.references||ports.carry||ports.presets?doc.createElement('div'):null;
   if(referenceHost){referenceHost.className='fw-studio-reference-host';referenceHost.hidden=true;drawer.append(referenceHost);}
@@ -266,7 +277,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    if(kind!=='carry')libraryChoice=kind;
    panelGeneration++;workspace.retireGallery();gallery=null;if(appearanceHost)clearStudioAppearance(appearanceHost);
    subnav.hidden=true;weaponFilters.hidden=true;if(tabs)tabs.hidden=true;if(itemPicker)itemPicker.hidden=true;itemHost.hidden=true;if(appearanceHost)appearanceHost.hidden=true;
-   drawer.hidden=false;drawerOverride=null;setDrawerSuggested(true);referenceHost.hidden=false;root.dataset.referenceOpen='true';root.dataset.panelKind=kind;rail.hidden=true;workspace.preview?.setOnTapSlot(null);
+   drawer.hidden=false;drawerOverride=null;drawerSuggested=2;syncDrawer();referenceHost.hidden=false;root.dataset.referenceOpen='true';root.dataset.panelKind=kind;rail.hidden=true;workspace.preview?.setOnTapSlot(null);
    if(roster)roster.inert=true;setOperatorMenu(false);operatorMenuToggle.disabled=true;historyControls.hidden=true;identityActions.hidden=true;if(libraryButton)libraryButton.disabled=true;if(carryButton)carryButton.disabled=true;
    const current=()=>!disposed&&referenceActive&&token===referenceGeneration&&route.operatorId===id;
    const content=doc.createElement('div');content.className='fw-studio-library-content';
@@ -365,24 +376,25 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    }
    if(tabs&&appearanceHost&&ports.appearance){
     const slot=selected,groups=ports.appearance.groups(current.member,slot);
-    const available:('items'|AppearanceTab)[]=['items'];
-    for(const t of ['materials','details'] as const)if(groups.some(g=>g.tab===t))available.push(t);
-    const preferred=tabMemory.get(slot)??'items';
+    const itemGroups=groups.filter(g=>g.tab==='items');
+    const itemKey=id+':'+slot;
+    const remembered=itemGroupMemory.get(itemKey)??'equipment';
+    const itemGroup=itemGroups.find(g=>g.id===remembered);
+    const activeGroup=itemGroup?.id??'equipment';
+    const scoped=studioComponentGroups(groups,slot,activeGroup);
+    const available=studioComponentTabs(scoped);
+    const tabKey=itemKey+':'+activeGroup;
+    const preferred=tabMemory.get(tabKey)??'items';
     const tab=available.includes(preferred)?preferred:'items';
     setDrawerSuggested(tab!=='items');
     tabs.hidden=available.length===1;tabs.replaceChildren();
     for(const t of available){
      const button=doc.createElement('button');button.type='button';button.textContent=t.toUpperCase();button.setAttribute('aria-pressed',String(t===tab));
-     button.addEventListener('click',()=>{if(!disposed&&token===panelGeneration){drawerOverride=null;tabMemory.set(slot,t);showCategory();}});tabs.append(button);
+     button.addEventListener('click',()=>{if(!disposed&&token===panelGeneration){drawerOverride=null;tabMemory.set(tabKey,t);showCategory();}});tabs.append(button);
     }
-    const itemGroups=groups.filter(g=>g.tab==='items');
-    const itemKey=id+':'+slot;
-    const remembered=itemGroupMemory.get(itemKey)??'equipment';
-    const itemGroup=tab==='items'?itemGroups.find(g=>g.id===remembered):undefined;
     if(itemPicker){
-     itemPicker.hidden=tab!=='items'||!itemGroups.length;
+     itemPicker.hidden=!itemGroups.length;
      itemPicker.replaceChildren();
-     const activeGroup=itemGroup?.id??'equipment';
      for(const entry of [{id:'equipment',label:slot==='head'?'Headwear':'Equipment'},...itemGroups]){
       const button=doc.createElement('button');button.type='button';button.dataset.itemGroup=entry.id;button.textContent=entry.label;button.setAttribute('aria-pressed',String(entry.id===activeGroup));
       button.addEventListener('click',()=>{if(!disposed&&token===panelGeneration&&entry.id!==activeGroup){itemGroupMemory.set(itemKey,entry.id);showCategory();}});itemPicker.append(button);
@@ -392,12 +404,13 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
     itemHost.hidden=tab!=='items'||!!itemGroup;appearanceHost.hidden=!itemHost.hidden;
     if(tab!=='items'||itemGroup){
      if(gallery){gallery=null;workspace.retireGallery();}
-     const key=id+':'+slot+':'+tab+(itemGroup?':'+itemGroup.id:'');
+     const key=tabKey+':'+tab;
      let memory=appearanceMemory.get(key);
      if(!memory){memory={scroll:new Map()};appearanceMemory.set(key,memory);}
-     renderStudioAppearance(appearanceHost,itemGroup?[itemGroup]:groups,tab,current.locked,(group,choice)=>{
+     renderStudioAppearance(appearanceHost,scoped,tab,current.locked,(group,choice)=>{
       if(disposed||token!==panelGeneration||current.locked)return;
-      const changed=ports.appearance?.choose(id,slot,group,choice);
+      if(!scoped.some(g=>g.id===group&&g.tab===tab))return;
+     const changed=ports.appearance?.choose(id,slot,group,choice);
       const pattern=groups.find(g=>g.id===group)?.choices.find(c=>c.id===choice)?.camo;
       if(changed&&pattern)recordCamoRecent(pattern);
       refresh();if(!changed)setNote('Appearance change unavailable.');else {workspace.preview?.playStudioEquipFeedback(slot,tab==='details');pulseEquippedCard(appearanceHost,'.fw-studio-appearance-choice[aria-pressed="true"]');}

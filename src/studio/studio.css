@@ -322,9 +322,11 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 @media(orientation:portrait){
  .fw-studio-drawer-grip{position:sticky;top:0;z-index:3;display:grid;place-items:center;width:100%;height:30px;min-height:30px;padding:0;background:var(--fw-bg);border:0;touch-action:none;cursor:ns-resize}
  .fw-studio-drawer-grip::after{content:"";width:34px;height:4px;border-radius:3px;background:var(--fw-text-muted);opacity:.65}
- .fw-studio-equipment[data-drawer-expanded=true] .fw-studio-equipment-drawer{max-height:min(48dvh, max(160px,calc(100dvh - 370px)))}
- .fw-studio-equipment[data-drawer-expanded=false] .fw-studio-equipment-drawer{max-height:36dvh}
- .fw-studio-equipment[data-drawer-expanded=true][data-reference-open=true] .fw-studio-equipment-drawer{max-height:min(52dvh,max(160px,calc(100dvh - 320px)))}
+ .fw-studio-equipment[data-drawer-size=compact] .fw-studio-equipment-drawer{max-height:36dvh}
+ .fw-studio-equipment[data-drawer-size=focused] .fw-studio-equipment-drawer{max-height:min(52dvh,max(120px,calc(100dvh - 260px)))}
+ .fw-studio-equipment[data-drawer-size=expanded] .fw-studio-equipment-drawer{max-height:min(68dvh,max(120px,calc(100dvh - 210px)))}
+ .fw-studio-equipment[data-drawer-dragging=true] .fw-studio-equipment-drawer{max-height:var(--studio-drawer-drag-height);height:var(--studio-drawer-drag-height)}
+
 }
 
 /* SP9a: one material surface with mutually exclusive solid, camo and favorite rails. */
@@ -347,3 +349,24 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
  .fw-studio-equip-confirmed>.fw-outfitter-gallery-image,.fw-studio-equip-confirmed>.fw-studio-accessory-thumb,.fw-studio-equip-confirmed>.fw-studio-swatch,.fw-studio-equip-confirmed>.fw-studio-marking-thumb{animation:fw-studio-equip-confirm .32s ease-out both}
  @keyframes fw-studio-equip-confirm{0%{transform:scale(.92);opacity:.8}55%{transform:scale(1.035);opacity:1}100%{transform:scale(1);opacity:1}}
 }
+
+/* ST3: compact swatches, never shrink the touch target itself. */
+@media(orientation:portrait){
+ .fw-studio-appearance-choices[data-palette=solid]:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(56px,1fr));gap:4px;align-items:stretch;overflow:visible}
+ .fw-studio-appearance-choices[data-palette=solid]>.fw-studio-appearance-choice{min-width:0;min-height:50px;padding:3px;gap:3px;font-size:10px;overflow-wrap:anywhere}
+ .fw-studio-appearance-choices[data-palette=solid] .fw-studio-swatch,.fw-studio-appearance-group:has(.fw-studio-material-modes) .fw-studio-appearance-choices[data-palette=solid] .fw-studio-swatch{width:100%;height:26px;min-height:26px}
+ .fw-studio-equipment[data-drawer-size=expanded] .fw-studio-appearance-choices[data-palette=camo]:not([hidden]){display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:5px;overflow:visible}
+ .fw-studio-equipment[data-drawer-size=expanded] .fw-studio-print-card{min-width:0}
+ .fw-studio-equipment[data-drawer-size=expanded] .fw-studio-print-card .fw-studio-swatch{width:100%;height:42px}
+}
+
+/* ST4: short helmet sections instead of one unbounded detail rail. */
+.fw-studio-detail-index{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:3px;padding:3px 4px}
+.fw-studio-detail-index button{min-height:44px;min-width:0;padding:4px 5px;border:1px solid var(--fw-panel-border);border-radius:4px;background:transparent;color:var(--fw-text-muted);font:700 12px var(--fw-font-menu)}
+.fw-studio-detail-index button[aria-pressed=true]{color:var(--fw-text-warm);background:var(--fw-panel-raised);box-shadow:inset 0 -2px var(--fw-brass)}
+
+/* ST5a: selected preview frame has a stable white outline, independent of the card dot. */
+.fw-studio-equipment-drawer .fw-outfitter-gallery[data-presentation=studio] .fw-outfitter-option[data-selected=true]{border-color:#fff!important}
+.fw-studio-equipment-drawer .fw-outfitter-option[data-selected=true] .fw-outfitter-gallery-image,.fw-studio-appearance-choice[aria-pressed=true] :is(.fw-studio-accessory-thumb,.fw-studio-swatch,.fw-studio-marking-thumb){outline:1px solid #fff;outline-offset:-1px}
+.fw-studio-appearance-choice[aria-pressed=true]{border-color:#fff}
+.fw-studio-arsenal-gallery .arsenal-card[aria-pressed=true]{border-color:#fff}
