@@ -111,7 +111,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   };
   const undo=history?historyAction('UNDO',history.undo):null;
   const redo=history?historyAction('REDO',history.redo):null;
-  const reset=history?historyAction('RESET ALL',()=>doc.defaultView?.confirm('Discard all unapplied Studio changes?')===true&&history.reset()):null;
+  const reset=history?historyAction('RESET ALL',history.reset):null;
   if(history)operatorMenu.append(historyControls);
   let libraryChoice:'presets'|'references'=ports.presets?'presets':'references';
   const libraryButton=ports.references||ports.presets?doc.createElement('button'):null;
