@@ -104,6 +104,7 @@ export type CampaignHandlers={
  copyCarryLayout:(sourceId:string,targetId:string)=>void;
  setWardrobe:(id:string,look:WardrobeOptions)=>void;
  openStudio:(id:string)=>void;
+ tryStudioEquipment?:(id:string,fallback:()=>void)=>boolean;
  openArsenal:(id:string)=>void;
  equipAttachment:(id:string,slot:WeaponAttachmentSlot,partId:string,acquire:boolean)=>void;
  equipWeaponPreset:(id:string,presetId:string)=>void;
@@ -671,7 +672,8 @@ export class CampaignScreen{
     panel.append(header,stats,details);
     const actions=node('div','campaign-operator-profile-actions');
     const loadout=button('OPEN LOADOUT',()=>{
-     overlay.remove();this.armoryOperatorId=p.id;this.home(c);
+     overlay.remove();const legacy=()=>{this.armoryOperatorId=p.id;this.home(c);};
+     if(!this.handlers.tryStudioEquipment?.(p.id,legacy))legacy();
     },'campaign-primary');
     const look=button('OPERATOR STUDIO',()=>{
      overlay.remove();this.handlers.openStudio(p.id);
@@ -727,7 +729,8 @@ export class CampaignScreen{
      this.handlers.equipCatalogWeapon(p.id,weaponPick.value);
    });
    const loadoutButton=button('LOADOUT',()=>{
-    this.armoryOperatorId=p.id;this.home(c);
+    const legacy=()=>{this.armoryOperatorId=p.id;this.home(c);};
+    if(!this.handlers.tryStudioEquipment?.(p.id,legacy))legacy();
    },'campaign-primary');
    loadoutButton.setAttribute('aria-label','Open '+p.callsign+' loadout');
    actions.append(loadoutButton);

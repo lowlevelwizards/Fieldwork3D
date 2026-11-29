@@ -33,7 +33,7 @@ test('E2.B reuses material controls only when identity, kit and editor state mat
 
 test('E2.B2 retains Studio group controls and updates disabled, pressed states',()=>{
  const scope=studio.slice(studio.indexOf('const categoryButtons=new Map'),
-  studio.indexOf('function pairedUniformFor(',studio.indexOf('const categoryButtons=new Map')));
+  studio.indexOf('function renderPresetMenu(',studio.indexOf('const categoryButtons=new Map')));
  assert.match(scope,/if\(!categoryButtons\.size\)/);
  assert.match(scope,/if\(mountedCategoryGroup!==group\.label\)/);
  assert.match(scope,/subcategoryButtons\.set\(slot,button\)/);

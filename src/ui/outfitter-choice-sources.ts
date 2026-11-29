@@ -12,7 +12,7 @@ import type {EquipmentThumbnailTarget} from '../equipment-preview.ts';
 import {FAMILY_PRESETS,FAMILY_PARTS,matchingFamilyPreset,familyPreset} from '../equipment-weapon-families.ts';
 import {issueWeaponPreset} from '../breach-weapon-issue.ts';
 
-export type OutfitterChoiceOption=Readonly<{value:string;disabled:boolean;dataset?:{catalogName?:string;catalogDetail?:string}}>;
+export type OutfitterChoiceOption=Readonly<{value:string;disabled:boolean;dataset?:{catalogName?:string;catalogDetail?:string;physicalId?:string}}>;
 export type OutfitterChoiceSource=Readonly<{
  value:string;
  options:Iterable<OutfitterChoiceOption>;

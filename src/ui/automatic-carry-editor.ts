@@ -4,7 +4,9 @@
 import {quoteUnifiedPreparation,unifiedPreparationSummary,type UnifiedPreparationSource} from '../equipment-unified-preparation.ts';
 import {FIELD_ITEMS,FIELD_ITEM_IDS,fieldQuantity,readFieldInventory,replaceFieldQuantity,type FieldInventory,type FieldItemId,type FieldCarryLocation} from '../equipment-field-inventory.ts';
 import {quoteUnifiedLoadout} from '../equipment-unified-loadout.ts';
-type Options={locked?:boolean;maxFlash?:number;maxWedges?:number;
+import {itemDefinition} from '../equipment-catalog.ts';
+import {CARRIER_LABELS,carryContentSummary,carryItemLabel} from './carry-presentation.ts';
+type Options={presentation?:'studio';locked?:boolean;maxFlash?:number;maxWedges?:number;
  onCommit:(inventory:FieldInventory,focusLabel?:string)=>void;
  onInspectLocation?:(location:FieldCarryLocation)=>void};
 const el=(tag:string,className:string,value='')=>{
@@ -16,13 +18,18 @@ export function createAutomaticCarryEditor(source:UnifiedPreparationSource,optio
  const inventory=readFieldInventory(source.loadout.fieldInventory,source.loadout);
  const {input,manifest}=quoteUnifiedLoadout({kit:source.loadout,wardrobe:source.wardrobe,magazines:source.magazines,
   primaryPart:source.weaponConfiguration?.build?.parts.magazine,shellReserve:source.weapon==='shotgun'?source.reserve:undefined});
- root.append(el('strong','','FIELD EQUIPMENT'),el('p','','Select quantities. Compatible storage and holders are fitted automatically.'));
- const status=el('p','fw-carry-change-preview-status',manifest.valid?'ALL REQUIRED ITEMS FIT':'UNPLACED ITEMS · '+manifest.unplaced.map(x=>x.id).join(' · '));
+ const labels:Record<string,string>={};
+ const medical=itemDefinition(source.loadout.slots.medical),utility=itemDefinition(source.loadout.slots.utility);
+ if(medical)labels['kit:medical']=medical.name;if(utility)labels['kit:utility']=utility.name;
+ root.append(el('strong','','FIELD EQUIPMENT'));
+ if(options.presentation!=='studio')root.append(el('p','','Storage is fitted automatically.'));
+ const status=el('p','fw-carry-change-preview-status',manifest.valid?'All equipment fits':'Cannot fit: '+[...new Set(manifest.unplaced.map(x=>carryItemLabel(x.id,input,labels)))].join(', '));
  status.setAttribute('role','status');root.append(status);
  const slots=el('div','fw-field-inventory-zones');
  for(const s of unifiedPreparationSummary(input,manifest)){
   if(!s.total&&!s.items)continue;
-  const b=document.createElement('button');b.type='button';b.textContent=s.carrier.toUpperCase()+' · '+s.used+'/'+s.total+' POSITIONS';
+  const b=document.createElement('button');b.type='button';b.textContent=CARRIER_LABELS[s.carrier]+' · '+s.used+'/'+s.total;
+  if(options.presentation==='studio'&&s.total>0){const meter=document.createElement('progress');meter.max=s.total;meter.value=Math.min(s.used,s.total);meter.setAttribute('aria-label',CARRIER_LABELS[s.carrier]+' occupied positions');b.append(meter);}
   b.setAttribute('aria-label','Inspect '+s.carrier+' storage');
   b.addEventListener('click',()=>options.onInspectLocation?.(s.carrier==='armor'?'rig':s.carrier));
   slots.append(b);
@@ -32,7 +39,7 @@ export function createAutomaticCarryEditor(source:UnifiedPreparationSource,optio
  const change=(id:FieldItemId,quantity:number)=>{
   const next=replaceFieldQuantity(inventory,id,quantity);
   const q=quoteUnifiedPreparation(source,{kind:'field',inventory:next});
-  if(!q.ok){status.textContent='CANNOT FIT · '+q.reason;return;}
+  if(!q.ok){status.textContent='Cannot fit this quantity. Choose compatible storage or reduce carried equipment.';return;}
   options.onCommit(q.kit.fieldInventory??next,FIELD_ITEMS[id].name+' quantity '+quantity);
  };
  for(const id of FIELD_ITEM_IDS){
@@ -46,7 +53,7 @@ export function createAutomaticCarryEditor(source:UnifiedPreparationSource,optio
    const count=current+delta,allowed=count>=0&&(delta<0||count<=limit);
    const next=allowed?quoteUnifiedPreparation(source,{kind:'field',inventory:replaceFieldQuantity(inventory,id,count)}):null;
    b.disabled=!!options.locked||!allowed||!next?.ok;
-   if(next&&!next.ok)b.title=next.reason;
+   if(next&&!next.ok)b.title='Not enough compatible storage';
    b.addEventListener('click',()=>change(id,count));row.append(b);
   }
   rows.append(row);
@@ -54,9 +61,10 @@ export function createAutomaticCarryEditor(source:UnifiedPreparationSource,optio
  root.append(rows);
  const contents=el('details','fw-field-inventory-automatic-details');
  const summary=el('summary','','VIEW FITTED EQUIPMENT');contents.append(summary);
- for(const p of manifest.placements){
-  const title=p.holder??(p.concealed?'concealed storage':'authored pouch');
-  contents.append(el('p','',p.carrier.toUpperCase()+' · '+title+' · '+p.itemIds.join(', ')));
+ for(const group of carryContentSummary(input,manifest,labels)){
+  const section=el('section','fw-field-inventory-carrier-contents');section.append(el('strong','',CARRIER_LABELS[group.carrier]));
+  for(const item of group.items)section.append(el('p','',item.quantity+' × '+item.name));
+  contents.append(section);
  }
  root.append(contents);
  return root;

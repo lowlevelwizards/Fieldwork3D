@@ -1,0 +1,299 @@
+/* SU2.9 / SU4 initial layout. Scoped to Studio; no tactical or campaign resets. */
+body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-direction:column;background:var(--fw-bg);color:var(--fw-text);font:400 14px/1.3 var(--fw-font-action);color-scheme:dark}
+.fw-studio-preview-banner{display:flex;justify-content:space-between;gap:8px;padding:6px 12px;background:var(--fw-panel-deep);font-size:10px;color:var(--fw-text-muted)}
+#studioRoot{flex:1;min-height:0;display:flex}
+#studioStatus{margin:0;color:var(--fw-warning)}
+.fw-studio-shell,.fw-studio-shell *{box-sizing:border-box}
+.fw-studio-shell{display:flex;flex:1;min-width:0;min-height:0;flex-direction:column;gap:8px;padding:8px max(12px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));height:calc(100dvh - 30px)}
+.fw-studio-shell [hidden]{display:none!important}
+.fw-studio-header{display:flex;align-items:center;gap:12px;flex:none;border-bottom:1px solid var(--fw-panel-border);padding-bottom:8px}
+.fw-studio-header h1{font:800 24px/1 var(--fw-font-display);margin:0;flex:1}
+.fw-studio-header nav,.fw-studio-view-controls{display:flex;gap:4px;justify-content:center}
+.fw-studio-header button,.fw-studio-equipment-zones button,.fw-studio-view-controls button,.fw-studio-equipment-identity select{min-height:44px;min-width:44px;padding:5px 9px;border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm);background:var(--fw-panel);color:var(--fw-text);font:600 12px var(--fw-font-action)}
+.fw-studio-shell button[aria-pressed=true]{border-color:var(--fw-sage)}
+.fw-studio-header button[aria-pressed=true],.fw-studio-equipment-zones button[aria-pressed=true]{background:var(--fw-control-active)}
+.fw-studio-shell button:focus-visible,.fw-studio-shell select:focus-visible{outline:2px solid var(--fw-focus);outline-offset:2px}
+.fw-studio-workspace{flex:1;min-height:0;min-width:0;overflow:auto}
+.fw-studio-equipment{height:100%;display:grid;grid-template-columns:104px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto;gap:6px;min-height:0}
+.fw-studio-equipment-identity{grid-column:1/-1;display:flex;justify-content:center}
+.fw-studio-equipment-zones{grid-column:1;grid-row:2/4;display:flex;flex-direction:column;gap:4px;overflow-y:auto}
+.fw-studio-equipment-zones button{font:700 12px var(--fw-font-menu)}
+.fw-studio-equipment-preview.campaign-kit-preview{grid-column:2;grid-row:2;height:100%;min-height:0;position:relative;border:0;border-radius:var(--fw-radius-sm)}
+.fw-studio-view-controls{grid-column:2;grid-row:3}
+.fw-studio-equipment-drawer{grid-column:1/-1;grid-row:4;min-width:0;max-height:35dvh;overflow:auto}
+.fw-studio-equipment>p{grid-column:1/-1;margin:0;font-size:12px}
+.fw-studio-equipment-drawer .fw-outfitter-gallery{display:flex;flex-direction:column;gap:4px;min-width:0;height:auto}
+.fw-studio-equipment-drawer .fw-outfitter-gallery-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px}
+.fw-studio-equipment-drawer .fw-outfitter-gallery-scroll{display:block;overflow-x:auto;overflow-y:hidden;padding:4px;scrollbar-width:thin;overscroll-behavior-x:contain}
+.fw-studio-equipment-drawer .fw-outfitter-options{display:flex;gap:6px;width:max-content;min-width:100%;align-items:stretch}
+.fw-studio-equipment-drawer .fw-outfitter-option{position:relative;display:flex!important;flex-direction:column;flex:0 0 118px;width:118px!important;min-height:94px!important;max-height:none!important;padding:4px!important;gap:4px;background:var(--fw-panel-deep)!important;border:1px solid var(--fw-panel-border)!important;border-radius:var(--fw-radius-sm);color:var(--fw-text);text-align:left}
+.fw-studio-equipment-drawer .fw-outfitter-option[data-selected=true]::after{content:"";position:absolute;right:7px;top:7px;width:7px;height:7px;border-radius:50%;background:#fff}
+.fw-studio-equipment-drawer .fw-outfitter-option:disabled{opacity:.5}
+.fw-studio-equipment-drawer .fw-outfitter-gallery-image{height:60px;min-height:0;display:grid;place-items:center;overflow:hidden;background:var(--fw-bg)}
+.fw-studio-equipment-drawer .fw-outfitter-gallery-image img{width:100%;height:100%;object-fit:contain}
+.fw-studio-equipment-drawer .fw-outfitter-option-copy{display:flex;flex-direction:column;font-size:11px}
+.fw-studio-equipment-drawer .fw-outfitter-context{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:4px 8px}
+.fw-studio-equipment-drawer .fw-outfitter-context button{min-height:40px;background:var(--fw-panel);color:var(--fw-text);border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm)}
+.fw-studio-equipment-drawer .fw-outfitter-detail-copy{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.fw-studio-arsenal-gallery{min-height:0}
+@media(max-height:600px) and (orientation:landscape){
+ .fw-studio-equipment{grid-template-columns:88px minmax(0,1fr) minmax(0,36%);grid-template-rows:auto minmax(0,1fr) auto}
+ .fw-studio-equipment-drawer{grid-column:3;grid-row:2/4;max-height:none}
+ .fw-studio-equipment-drawer .fw-outfitter-gallery-scroll{overflow-x:auto}
+ .fw-studio-header{padding-bottom:4px}.fw-studio-header h1{font-size:19px}
+}
+@media(max-width:600px) and (orientation:portrait){
+ .fw-studio-preview-banner{font-size:9px}.fw-studio-shell{padding:4px;gap:4px}.fw-studio-header{gap:4px}
+ .fw-studio-equipment{grid-template-columns:72px minmax(0,1fr);gap:4px}
+ .fw-studio-equipment-zones button{font-size:10px;padding:4px}
+}
+
+@media(max-height:600px) and (orientation:landscape){
+ .fw-studio-equipment:has(.fw-studio-equipment-drawer[hidden]){grid-template-columns:88px minmax(0,1fr)}
+}
+
+/* SU5.1: chronological session history; labels identify the affected operator. */
+.fw-studio-history{display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
+.fw-studio-history button{min-height:44px;min-width:44px;padding:5px 8px;border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm);background:var(--fw-panel);color:var(--fw-text);font:600 11px var(--fw-font-action)}
+.fw-studio-history button:disabled{opacity:.45;cursor:not-allowed}
+
+/* SU6.1: contextual tabs and horizontally scrolling authored material swatches. */
+.fw-studio-drawer-tabs{display:flex;gap:4px;align-items:center;justify-content:flex-start;padding:3px;border-bottom:1px solid #61796c66}
+.fw-studio-drawer-tabs button{min-height:44px;padding:5px 8px;border-radius:var(--fw-radius-sm);background:transparent;border:0;color:var(--fw-text-muted);font:700 13px var(--fw-font-menu);flex:1}
+.fw-studio-appearance-choice{min-height:44px;padding:5px 8px;background:var(--fw-panel-deep);border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm);color:var(--fw-text);font:600 11px var(--fw-font-action)}
+.fw-studio-drawer-tabs button[aria-pressed=true]{background:transparent;color:var(--fw-text-warm);box-shadow:inset 0 -2px var(--fw-brass)}
+.fw-studio-appearance-group h3{font:700 12px var(--fw-font-menu);margin:3px 6px}
+.fw-studio-appearance-choices{display:flex;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;padding:4px}
+.fw-studio-appearance-choice{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;flex:0 0 94px;text-align:center}
+.fw-studio-appearance-choice[aria-pressed=true]::after{content:"";position:absolute;right:5px;top:5px;width:7px;height:7px;border-radius:50%;background:white}
+.fw-studio-appearance-choice:disabled{opacity:.5}
+.fw-studio-swatch{display:block;width:80px;height:42px;border-radius:3px;image-rendering:pixelated;object-fit:cover}
+
+/* SU6.1d: one visible setting group, preserving the character viewport. */
+.fw-studio-appearance-picker{display:block;max-width:100%;min-height:44px;margin:2px auto;padding:4px 8px;border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm);background:var(--fw-panel);color:var(--fw-text);font:600 12px var(--fw-font-action)}
+.fw-studio-appearance-choice small{font-size:10px;font-weight:400;line-height:1.2}
+
+/* SU6.2d: cosmetic items share the horizontal item card presentation. */
+.fw-studio-accessory-thumb{display:grid;place-items:center;width:80px;height:58px;overflow:hidden;background:var(--fw-bg);border-radius:3px}
+.fw-studio-accessory-thumb img{width:100%;height:100%;object-fit:contain}
+
+/* SU6.3: reuse original camouflage browsing controls in a scoped disclosure. */
+.fw-studio-camo-library{padding:4px 6px;border-top:1px solid var(--fw-panel-border)}
+.fw-studio-camo-library summary{cursor:pointer;font:700 12px var(--fw-font-menu);padding:12px 0;min-height:44px;box-sizing:border-box}
+.fw-studio-camo-library .fw-material-browser{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.fw-studio-camo-library .fw-material-search{min-height:34px;max-width:100%;flex:1 1 170px}
+.fw-studio-camo-library .fw-material-filter-row{display:flex;gap:4px;flex-wrap:wrap}
+.fw-studio-camo-library .fw-material-filter{display:flex;flex-direction:column;font-size:10px;max-width:100%}
+.fw-studio-camo-library select,.fw-studio-camo-library input,.fw-studio-camo-library button{background:var(--fw-panel);color:var(--fw-text);border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm);padding:4px}
+.fw-studio-camo-library .fw-material-favorite{min-width:28px;min-height:28px;font-size:17px}
+.fw-studio-print-card{position:relative;flex:0 0 94px;display:flex;flex-direction:column;align-items:stretch;gap:2px}
+.fw-studio-print-card .fw-studio-appearance-choice{flex:1 1 auto;width:100%}
+.fw-studio-camo-library .fw-camo-results{display:block;font-size:10px;padding:4px 0}
+
+/* SU6.4 — shared research browser stays in the same operator workspace. */
+.fw-studio-equipment[data-reference-open=true]{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(120px,1fr) auto minmax(0,45dvh)}
+.fw-studio-equipment[data-reference-open=true] .fw-studio-equipment-preview,.fw-studio-equipment[data-reference-open=true] .fw-studio-view-controls{grid-column:1}
+.fw-studio-equipment[data-reference-open=true] .fw-studio-equipment-drawer{grid-column:1;grid-row:4;max-height:45dvh}
+.fw-studio-reference-host .studio-reference-panel{display:grid;gap:8px;min-width:0;padding:6px}
+.fw-studio-reference-host .reference-top{display:flex;justify-content:space-between;gap:6px}
+.fw-studio-reference-host .reference-intro{display:block;font-size:11px}
+.fw-studio-reference-host .reference-controls{display:flex;flex-wrap:wrap;gap:4px}
+.fw-studio-reference-host button,.fw-studio-reference-host select,.fw-studio-reference-host input{max-width:100%;min-height:36px;background:var(--fw-panel);color:var(--fw-text);border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm);padding:5px}
+.fw-studio-reference-host .reference-list{display:flex;gap:6px;overflow-x:auto}
+.fw-studio-reference-host .reference-card{flex:0 0 150px;display:grid;gap:4px;text-align:left}
+.fw-studio-reference-host .reference-pattern{display:block;height:44px;overflow:hidden}
+.fw-studio-reference-host .reference-pattern canvas{width:100%;height:100%;object-fit:cover;image-rendering:pixelated}
+.fw-studio-reference-host .reference-card-copy,.fw-studio-reference-host .reference-detail,.fw-studio-reference-host .reference-gap-list{display:grid;gap:5px}
+.fw-studio-reference-host .reference-detail{padding:8px;border:1px solid var(--fw-panel-border)}
+.fw-studio-reference-host .reference-detail p,.fw-studio-reference-host small{font-size:11px;overflow-wrap:anywhere}
+.fw-studio-reference-host .reference-compat-warning{color:var(--fw-warning,#e2be80)}
+@media(orientation:landscape) and (max-height:650px){.fw-studio-equipment[data-reference-open=true]{grid-template-columns:minmax(0,1fr) minmax(0,44%);grid-template-rows:auto minmax(0,1fr) auto}.fw-studio-equipment[data-reference-open=true] .fw-studio-equipment-drawer{grid-column:2;grid-row:2/4;max-height:none}}
+
+/* Reused automatic carry editor within the shared drawer. */
+.fw-studio-panel-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:space-between}
+.fw-studio-equipment-identity>button,.fw-studio-panel-actions button{min-height:44px;padding:5px 9px;border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm);background:var(--fw-panel);color:var(--fw-text)}
+.fw-studio-equipment[data-panel-kind=carry] .fw-field-inventory{display:grid;gap:6px}
+.fw-studio-equipment[data-panel-kind=carry] .fw-field-inventory-automatic-row{display:grid;grid-template-columns:minmax(0,1fr) 36px 44px 44px;align-items:center;gap:5px}
+.fw-studio-equipment[data-panel-kind=carry] .fw-field-inventory-zones{display:flex;flex-wrap:wrap;gap:4px}
+
+.fw-studio-equipment[data-panel-kind=presets] .fw-studio-reference-host{display:grid;gap:8px;padding:8px}
+.fw-studio-equipment[data-panel-kind=presets] .fw-studio-reference-host input,.fw-studio-equipment[data-panel-kind=presets] .fw-studio-reference-host select{width:100%;min-height:42px}
+
+.fw-studio-view-controls{flex-wrap:wrap;align-content:center}
+.fw-studio-view-controls select{min-height:44px;max-width:100%;padding:5px;border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm);background:var(--fw-panel);color:var(--fw-text);font:600 12px var(--fw-font-action)}
+
+/* Contextual Studio owns a fixed overlay, not another gameplay renderer. */
+.fw-contextual-studio{height:100dvh;display:flex;flex-direction:column;background:var(--fw-bg);color:var(--fw-text);min-height:0}
+.fw-contextual-studio-actions{display:flex;align-items:center;justify-content:space-between;padding:6px 10px;gap:8px;min-height:44px;font-size:12px}
+.fw-contextual-studio-actions button,.fw-studio-identity-actions button{min-height:40px;background:var(--fw-panel);color:var(--fw-text);border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm);padding:5px 8px}
+.fw-contextual-studio-body{display:flex;flex:1;min-height:0;overflow:hidden}.fw-contextual-studio-body .fw-studio-shell{height:100%}.fw-studio-identity-actions{display:flex;gap:4px}
+
+.fw-contextual-studio-overlay{position:fixed;inset:0;z-index:10000;background:var(--fw-bg);overflow:hidden}
+
+.fw-studio-equipped-edit{display:block;width:100%;min-height:44px;margin-bottom:6px;padding:6px 12px;background:var(--fw-panel);color:var(--fw-text);border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm);font:700 12px var(--fw-font-action)}
+
+/* SR3: a single header, not two stacked full-width toolbars. */
+.fw-contextual-studio{padding-top:env(safe-area-inset-top,0px)}
+.fw-studio-shell{padding:0 max(8px,env(safe-area-inset-right,0px)) max(6px,env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));gap:4px}
+.fw-studio-header{position:relative;min-height:48px;gap:6px;padding:2px 0;border-bottom:1px solid #61796c66}
+.fw-studio-header h1{font-size:20px;flex:1}
+.fw-studio-header button{background:transparent;border:0;border-radius:5px;font:700 13px var(--fw-font-menu);padding:4px 8px;white-space:nowrap}
+.fw-studio-header nav{gap:0;flex:0 0 auto}
+.fw-studio-header nav button[aria-pressed=true]{background:transparent;color:var(--fw-text-warm);box-shadow:inset 0 -2px var(--fw-brass)}
+.fw-contextual-studio-actions{position:static;flex:0 0 auto;padding:0;min-height:44px;gap:6px}
+.fw-contextual-studio-actions button{background:var(--fw-brass);color:#192b24;border:0;font:800 13px var(--fw-font-menu);min-height:44px;padding:0 12px}
+.fw-contextual-studio-actions button:disabled{opacity:.45}
+.fw-contextual-studio-actions [role=status]{font:600 11px var(--fw-font-menu);color:var(--fw-text-muted);white-space:nowrap}
+.fw-contextual-studio-actions[data-message=true] [role=status]{position:absolute;z-index:9;top:100%;right:0;max-width:min(100%,320px);white-space:normal;padding:8px 12px;background:var(--fw-panel-deep);color:var(--fw-text-warm);border:1px solid var(--fw-panel-border)}
+@media(max-width:600px){.fw-studio-header h1{display:none}.fw-studio-header nav{flex:1;justify-content:center}.fw-contextual-studio-actions button{padding:0 8px}.fw-studio-header button{font-size:12px;padding:4px 6px}}
+
+/* SR4: viewport capabilities have one Studio-owned control surface. */
+.fw-studio-view-controls{position:relative;justify-content:flex-end;gap:4px;flex-wrap:nowrap}
+.fw-studio-view-controls>button{border:0;background:transparent;color:var(--fw-text-muted);font:700 12px var(--fw-font-menu)}
+.fw-studio-view-menu{position:absolute;right:0;bottom:100%;z-index:8;display:flex;flex-wrap:wrap;gap:4px;max-width:min(100%,320px);padding:6px;background:var(--fw-panel-deep);border:1px solid var(--fw-panel-border);border-radius:8px;box-shadow:0 4px 12px #0004}
+.fw-studio-view-menu button,.fw-studio-view-menu select{flex:1 0 auto}
+
+/* SR5: one neutral, edge-to-edge inspection stage; phone uses a horizontal rail. */
+.fw-studio-equipment-preview.campaign-kit-preview{background:#c4c7bd;border-radius:5px;overflow:hidden}
+.fw-studio-equipment-preview.campaign-kit-preview canvas{display:block;width:100%;height:100%;touch-action:none}
+.fw-studio-workspace:has(>.fw-studio-equipment){overflow:hidden}
+.fw-studio-equipment-drawer{overscroll-behavior:contain;min-height:0}
+@media(orientation:portrait){
+ .fw-studio-equipment,.fw-studio-equipment[data-reference-open=true]{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto auto;gap:3px}
+ .fw-studio-equipment-preview.campaign-kit-preview,.fw-studio-equipment[data-reference-open=true] .fw-studio-equipment-preview{grid-column:1;grid-row:2}
+ .fw-studio-equipment .fw-studio-view-controls{grid-column:1;grid-row:3;min-height:44px}
+ .fw-studio-equipment-zones{grid-column:1;grid-row:4;flex-direction:row;overflow-x:auto;overflow-y:hidden;min-width:0;scrollbar-width:none;gap:2px;touch-action:pan-x}
+ .fw-studio-equipment-zones button{flex:0 0 auto;min-height:44px;min-width:54px;border:0;border-radius:5px;background:transparent;padding:0 9px;font-size:12px}
+ .fw-studio-equipment-zones button[aria-pressed=true]{background:var(--fw-panel-raised);box-shadow:inset 0 -2px var(--fw-brass)}
+ .fw-studio-equipment-drawer,.fw-studio-equipment[data-reference-open=true] .fw-studio-equipment-drawer{grid-column:1;grid-row:5;max-height:36dvh}
+}
+@media(orientation:landscape) and (max-height:650px){.fw-studio-equipment-preview.campaign-kit-preview{min-height:0}.fw-studio-equipment-drawer{max-height:none}}
+
+/* SR6: grouped navigation and one contextual subcategory row. */
+.fw-studio-subcategories{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;min-width:0;touch-action:pan-x;padding:2px 4px}
+.fw-studio-subcategories button{flex:0 0 auto;min-height:44px;padding:4px 9px;background:transparent;border:0;color:var(--fw-text-muted);font:700 13px var(--fw-font-menu)}
+.fw-studio-subcategories button[aria-pressed=true]{color:var(--fw-text-warm);box-shadow:inset 0 -2px var(--fw-brass)}
+.fw-studio-equipment-zones button{font:700 13px var(--fw-font-menu);text-transform:uppercase}
+
+/* SR7 / SR12 groundwork: operator tools live in one overflow, not rows of permanent buttons. */
+.fw-studio-equipment-identity{position:relative;justify-content:space-between;align-items:center;gap:4px;flex-wrap:nowrap;min-height:44px;padding:0 4px;z-index:5}
+.fw-studio-equipment-identity select{min-width:0;max-width:calc(100% - 52px);border:0;background:transparent;color:var(--fw-text-warm);font:800 19px var(--fw-font-display);padding:0 6px}
+.fw-studio-equipment-identity>button{background:transparent;border:0;font:700 16px var(--fw-font-action);min-width:44px}
+.fw-studio-operator-menu{position:absolute;right:0;top:100%;z-index:10;display:grid;gap:4px;min-width:min(260px,100%);max-width:100%;padding:8px;background:var(--fw-panel-deep);border:1px solid var(--fw-panel-border);border-radius:8px;box-shadow:0 5px 18px #0005}
+.fw-studio-operator-menu>button,.fw-studio-operator-menu .fw-studio-identity-actions button,.fw-studio-operator-menu .fw-studio-history button{min-height:44px;background:transparent;border:0;color:var(--fw-text);font:700 13px var(--fw-font-menu);padding:5px 9px;text-align:left}
+.fw-studio-operator-menu .fw-studio-history,.fw-studio-operator-menu .fw-studio-identity-actions{justify-content:flex-start;border-bottom:1px solid #61796c55;flex-wrap:wrap}
+
+/* SR8: one image surface, generous silhouettes, no repeated card metadata. */
+.fw-studio-equipment-drawer .fw-outfitter-gallery[data-presentation=studio] .fw-outfitter-option{flex-basis:clamp(104px,29vw,144px);width:clamp(104px,29vw,144px)!important;padding:3px!important;gap:3px;border:1px solid #61796c66!important;background:#263830!important}
+.fw-studio-equipment-drawer .fw-outfitter-gallery[data-presentation=studio] .fw-outfitter-option[data-selected=true]{border-color:var(--fw-sage)!important}
+.fw-studio-equipment-drawer .fw-outfitter-gallery[data-presentation=studio] .fw-outfitter-gallery-image{height:auto;aspect-ratio:8/7;width:100%;background:#263830;border-radius:3px}
+.fw-studio-equipment-drawer .fw-outfitter-gallery[data-presentation=studio][data-slot=primary] .fw-outfitter-gallery-image{aspect-ratio:16/9}
+.fw-studio-equipment-drawer .fw-outfitter-gallery[data-presentation=studio] .fw-outfitter-gallery-image img{width:100%;height:100%;max-width:none;max-height:none;object-fit:contain;display:block}
+.fw-studio-equipment-drawer .fw-outfitter-gallery-image[data-empty=true]{color:var(--fw-text-faint);font-size:28px}
+.fw-studio-equipment-drawer .fw-outfitter-option-copy strong{font:700 13px/1.1 var(--fw-font-menu);overflow-wrap:anywhere}
+.fw-studio-equipment-drawer .fw-outfitter-context{justify-content:space-between;font-size:12px;padding:3px 6px}
+.fw-studio-equipment-drawer .fw-outfitter-detail-copy{gap:5px}
+
+/* SR17: fit all group targets in short landscape viewports, with the drawer
+   alongside the stage instead of a clipped vertical category rail. */
+@media(orientation:landscape) and (max-height:650px){
+ .fw-studio-equipment,.fw-studio-equipment[data-reference-open=true]{grid-template-columns:minmax(0,1fr) minmax(0,44%);grid-template-rows:auto auto minmax(0,1fr) auto;gap:3px}
+ .fw-studio-equipment:has(.fw-studio-equipment-drawer[hidden]){grid-template-columns:minmax(0,1fr)}
+ .fw-studio-equipment-identity{grid-column:1/-1;grid-row:1;min-height:44px}
+ .fw-studio-equipment-zones{grid-column:1/-1;grid-row:2;flex-direction:row;overflow-x:auto;overflow-y:hidden;min-width:0;scrollbar-width:none;touch-action:pan-x;gap:2px}
+ .fw-studio-equipment-zones button{flex:1 0 auto;min-height:44px;border:0;background:transparent;padding:0 8px;font-size:12px}
+ .fw-studio-equipment-zones button[aria-pressed=true]{background:var(--fw-panel-raised);box-shadow:inset 0 -2px var(--fw-brass)}
+ .fw-studio-equipment-preview.campaign-kit-preview,.fw-studio-equipment[data-reference-open=true] .fw-studio-equipment-preview{grid-column:1;grid-row:3}
+ .fw-studio-equipment .fw-studio-view-controls,.fw-studio-equipment[data-reference-open=true] .fw-studio-view-controls{grid-column:1;grid-row:4}
+ .fw-studio-equipment-drawer,.fw-studio-equipment[data-reference-open=true] .fw-studio-equipment-drawer{grid-column:2;grid-row:3/5;max-height:none}
+ .fw-studio-equipment-drawer .fw-outfitter-gallery[data-presentation=studio] .fw-outfitter-option{flex-basis:100px;width:100px!important}
+}
+.fw-studio-equipment-drawer .fw-outfitter-gallery-image[data-empty=true]{position:relative;color:transparent}
+.fw-studio-equipment-drawer .fw-outfitter-gallery-image[data-empty=true]::after{content:"";width:42%;aspect-ratio:1;border:2px solid var(--fw-text-faint);border-radius:50%;background:linear-gradient(135deg,transparent 47%,var(--fw-text-faint) 48%,var(--fw-text-faint) 52%,transparent 53%);opacity:.8}
+
+/* SR11: compact fitted inventory, meaningful carrier summaries. */
+.fw-studio-equipment[data-panel-kind=carry] .fw-field-inventory{border:0;background:transparent;padding:6px;gap:8px}
+.fw-studio-equipment[data-panel-kind=carry] .fw-field-inventory>p{margin:0;font-size:12px}
+.fw-studio-equipment[data-panel-kind=carry] .fw-field-inventory-zones{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.fw-studio-equipment[data-panel-kind=carry] .fw-field-inventory-zones button{display:grid;gap:4px;text-align:left;min-height:44px;padding:5px 8px;background:transparent;border:1px solid #61796c55;font:700 13px var(--fw-font-menu)}
+.fw-studio-equipment[data-panel-kind=carry] .fw-field-inventory-zones progress{width:100%;height:8px;accent-color:var(--fw-sage)}
+.fw-field-inventory-carrier-contents{padding:6px 0;border-top:1px solid #61796c55}
+.fw-field-inventory-carrier-contents p{margin:3px 0;font-size:13px;color:var(--fw-text-muted)}
+.fw-studio-panel-actions button{background:transparent;border:0;font:700 13px var(--fw-font-menu)}
+
+/* SR13: saved appearances/kits and historical references share one library. */
+.fw-studio-library-tabs{display:flex;gap:2px;border-bottom:1px solid #61796c66;margin-bottom:5px}
+.fw-studio-library-tabs button{flex:1;min-height:44px;border:0;background:transparent;color:var(--fw-text-muted);font:700 13px var(--fw-font-menu)}
+.fw-studio-library-tabs button[aria-pressed=true]{color:var(--fw-text-warm);box-shadow:inset 0 -2px var(--fw-brass)}
+.fw-studio-library-content{min-width:0;display:grid;gap:5px}
+.fw-studio-library-content>p{margin:0;font-size:12px;color:var(--fw-text-muted)}
+
+/* SR14/15: scope label distinguishes an operator slot from the build library. */
+.fw-studio-arsenal-scope{padding:4px 8px;color:var(--fw-text-muted);font:700 13px var(--fw-font-menu)}
+.fw-studio-equipped-edit{width:auto;display:block;margin:0 8px 4px;border:0;border-radius:5px;background:var(--fw-brass);color:#192b24;font:800 13px var(--fw-font-menu)}
+
+/* SR9: card states distinguish intentional absence, restrictions and failed model capture. */
+.fw-studio-accessory-thumb{width:100%;height:auto;aspect-ratio:8/7;background:#263830}
+.fw-studio-appearance-choice:has(.fw-studio-accessory-thumb){flex-basis:clamp(100px,28vw,134px);justify-content:flex-start;padding:3px;background:#263830}
+.fw-studio-accessory-thumb[data-thumbnail=empty]{position:relative;color:transparent}
+.fw-studio-accessory-thumb[data-thumbnail=empty]::after{content:"";width:42%;aspect-ratio:1;border:2px solid var(--fw-text-faint);border-radius:50%;background:linear-gradient(135deg,transparent 47%,var(--fw-text-faint) 48%,var(--fw-text-faint) 52%,transparent 53%)}
+.fw-studio-accessory-thumb[data-thumbnail=unavailable],.fw-studio-accessory-thumb[data-thumbnail=restricted],.fw-studio-equipment-drawer .fw-outfitter-gallery-image[data-thumbnail=unavailable],.fw-studio-equipment-drawer .fw-outfitter-gallery-image[data-thumbnail=restricted]{font:600 11px var(--fw-font-menu);color:var(--fw-text-muted);text-align:center;padding:4px;box-sizing:border-box}
+
+/* SR6/SR17 polish: chunky bespoke category silhouettes, not another row of controls. */
+.fw-studio-equipment-zones button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;line-height:1.05;color:var(--fw-text-muted);border:0;background:transparent;min-height:48px}
+.fw-studio-equipment-zones button::before{content:"";width:23px;height:23px;display:block;background:currentColor;mask:var(--studio-category-icon) center/contain no-repeat;-webkit-mask:var(--studio-category-icon) center/contain no-repeat}
+.fw-studio-equipment-zones button[aria-pressed=true]{color:var(--fw-text-warm);background:var(--fw-panel-raised);box-shadow:inset 0 -2px var(--fw-brass)}
+.fw-studio-equipment-zones button[data-group=weapons]{--studio-category-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M2%208h5V5h9v3h6v3h-9l-2%207H7l2-7H2z%22%2F%3E%3C%2Fsvg%3E")}
+.fw-studio-equipment-zones button[data-group=head]{--studio-category-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M3%2013V9l4-5h10l4%205v4l-4%202h-4v-2H3z%22%2F%3E%3C%2Fsvg%3E")}
+.fw-studio-equipment-zones button[data-group=clothing]{--studio-category-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M7%203h3l2%203%202-3h3l6%205-4%205-3-2v10H8V11l-3%202-4-5z%22%2F%3E%3C%2Fsvg%3E")}
+.fw-studio-equipment-zones button[data-group=armor]{--studio-category-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M5%203h4v4h6V3h4l3%206-2%2012H4L2%209zm2%2010v5h10v-5z%22%2F%3E%3C%2Fsvg%3E")}
+.fw-studio-equipment-zones button[data-group=gear]{--studio-category-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M8%202h8v3h3l2%205v11H3V10l2-5h3zm2%202v2h4V4zM6%2013v5h12v-5z%22%2F%3E%3C%2Fsvg%3E")}
+.fw-studio-equipment-zones button[data-group=equipment]{--studio-category-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M4%206h16l2%204v11H2V10zm4-3h8v3H8zm3%207v3H8v2h3v3h2v-3h3v-2h-3v-3z%22%2F%3E%3C%2Fsvg%3E")}
+@media(orientation:portrait){.fw-studio-equipment-zones button{flex:1 0 48px;min-width:48px;padding:3px 2px;font-size:10px;letter-spacing:0}}
+@media(orientation:landscape) and (max-height:650px){.fw-studio-equipment-zones button{flex-direction:row;gap:5px;min-height:44px}.fw-studio-equipment-zones button::before{width:19px;height:19px}}
+.fw-studio-shell :is(button,select,input,summary):focus-visible{outline:2px solid var(--fw-brass);outline-offset:2px}
+.fw-studio-operator-menu,.fw-studio-view-menu{max-height:min(55dvh,300px);overflow-y:auto;overscroll-behavior:contain}
+.fw-studio-view-menu button:disabled{opacity:.45}
+.fw-studio-history button{min-width:64px}
+
+/* SR15: embedded Arsenal shares Studio's hierarchy without changing standalone Arsenal or the inspection renderer. */
+.fw-studio-arsenal-gallery .arsenal-shell{gap:8px;padding:4px 8px}
+.fw-studio-arsenal-gallery .arsenal-layout{gap:10px;padding-bottom:8px}
+.fw-studio-arsenal-gallery .arsenal-weapon-categories{gap:4px;margin:0;padding:0;border-bottom:1px solid #61796c66}
+.fw-studio-arsenal-gallery .arsenal-weapon-categories button{min-width:0;min-height:44px;border:0;border-radius:0;background:transparent;color:var(--fw-text-muted);font:700 13px var(--fw-font-menu)}
+.fw-studio-arsenal-gallery .arsenal-weapon-categories button[aria-pressed=true]{color:var(--fw-text-warm);background:transparent;box-shadow:inset 0 -2px var(--fw-brass)}
+.fw-studio-arsenal-gallery .arsenal-hero{border:0;border-radius:5px;padding:10px;min-height:0;gap:8px;background:#263830}
+.fw-studio-arsenal-gallery .arsenal-hero h2{font:800 clamp(22px,3vw,34px)/1.05 var(--fw-font-display)}
+.fw-studio-arsenal-gallery .arsenal-hero .hint:not(.arsenal-glock-description){display:none}
+.fw-studio-arsenal-gallery .arsenal-hero-open{min-height:44px;margin-top:4px;border:0;border-radius:5px;background:var(--fw-brass);color:#192b24}
+.fw-studio-arsenal-gallery .arsenal-browser{gap:7px}
+.fw-studio-arsenal-gallery .arsenal-controls{align-items:center;gap:6px}
+.fw-studio-arsenal-gallery .arsenal-controls>div>.arsenal-overline{display:none}
+.fw-studio-arsenal-gallery .arsenal-control-heading{font:700 15px var(--fw-font-menu);letter-spacing:0}
+.fw-studio-arsenal-gallery .arsenal-filters{gap:4px;padding-bottom:4px}
+.fw-studio-arsenal-gallery .arsenal-filter{border:0;background:transparent;min-height:44px;padding:4px 9px}
+.fw-studio-arsenal-gallery .arsenal-filter[aria-pressed=true]{background:var(--fw-panel-raised);color:var(--fw-text-warm);box-shadow:inset 0 -2px var(--fw-brass)}
+.fw-studio-arsenal-gallery .arsenal-grid{gap:6px}
+.fw-studio-arsenal-gallery .arsenal-card{position:relative;min-height:0;gap:4px;padding:5px;border-radius:5px;background:#263830;border-color:#61796c66}
+.fw-studio-arsenal-gallery .arsenal-card[aria-pressed=true]{border-color:var(--fw-sage);background:#263830}
+.fw-studio-arsenal-gallery .arsenal-card[aria-pressed=true]::after{content:"";position:absolute;top:7px;right:7px;width:7px;height:7px;border-radius:50%;background:white}
+.fw-studio-arsenal-gallery .arsenal-card .model{font:700 15px/1.15 var(--fw-font-menu);letter-spacing:0}
+.fw-studio-arsenal-editor .arsenal-wb-embedded .arsenal-wb-head{padding:4px 8px;gap:6px}
+.fw-studio-arsenal-editor .arsenal-wb-embedded .arsenal-wb-action{border:0;background:var(--fw-panel-raised);border-radius:5px}
+@media(max-width:640px){.fw-studio-arsenal-gallery .arsenal-hero{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}.fw-studio-arsenal-gallery .arsenal-hero-media{aspect-ratio:3/1}.fw-studio-arsenal-gallery .arsenal-controls>div{display:none}.fw-studio-arsenal-gallery .arsenal-card .model{font-size:13px}}
+
+/* SR10/16: comparison is an inspection state, not a second editable roster. */
+.fw-studio-equipment[data-comparing=true]{grid-template-columns:minmax(0,1fr)}
+.fw-studio-equipment[data-comparing=true] .fw-studio-equipment-preview,.fw-studio-equipment[data-comparing=true] .fw-studio-view-controls{grid-column:1}
+.fw-studio-equipment[data-comparing=true]>p{color:var(--fw-text-warm);padding:4px 8px;text-align:center}
+
+/* SR17 final phone pass: keep normal item choices and their context in the
+   same compact drawer. Long libraries and material browsers may still scroll. */
+@media(orientation:portrait) and (max-width:600px){
+ .fw-studio-preview-page{height:100dvh;overflow:hidden}
+ .fw-studio-preview-page .fw-studio-shell{height:100%;min-height:0}
+ .fw-studio-equipment-drawer .fw-outfitter-gallery[data-presentation=studio] .fw-outfitter-option{min-height:0!important}
+ .fw-studio-equipment-drawer .fw-outfitter-gallery[data-presentation=studio] .fw-outfitter-gallery-image{aspect-ratio:4/3}
+ .fw-studio-equipment-drawer .fw-outfitter-context{gap:4px;padding:2px 6px}
+ .fw-studio-equipment-drawer .fw-outfitter-detail-copy{gap:4px}
+}

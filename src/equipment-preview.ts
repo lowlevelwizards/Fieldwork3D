@@ -17,15 +17,21 @@ import type {WeaponConfiguration} from './equipment-weapon-assemblies.ts';
 import {createOperatorRig,poseOperator,type OperatorRig} from './breach-operator-rig.ts';
 import {releaseOperatorPreviewRig} from './operator-preview-rig-lifecycle.ts';
 import {setEquipmentChoice,type LoadoutSlot} from './equipment-loadouts.ts';
-import {resolvedWardrobe} from './operator-wardrobe-data.ts';
-import {frameArmoryObject,type ArmoryShotCategory}
+import {resolvedWardrobe,initialWardrobe,setWardrobeStyle,type WardrobeSlot} from './operator-wardrobe-data.ts';
+import {frameArmoryObject,frameStudioArmoryObject,visibleArmoryBounds,type ArmoryShotCategory}
  from './equipment-thumbnail-camera.ts';
 import {copyLinearRgbaToSrgbFlipped} from './equipment-thumbnail-color.ts';
+import {wardrobeGarmentThumbnail,wardrobeAccessoryThumbnail,isCosmeticThumbnailSlot} from './equipment-wardrobe-thumbnail.ts';
+import {inspectionPose,inspectionPoseFrame,type InspectionPoseId} from './operator-inspection-poses.ts';
 import {equipmentPreviewVisualKey} from './equipment-preview-visual-key.ts';
+import {clothesInspection} from './studio/clothes-inspection.ts';
+import {detachedCatalogModel} from './studio/catalog-preview-model.ts';
+import {studioFullViewDistance,STUDIO_OVERVIEW_PITCH} from './studio/full-view-fit.ts';
+import {studioThumbnailKey,readStudioThumbnail,rememberStudioThumbnail} from './studio/thumbnail-cache.ts';
 
 /** Optional explicit authored configuration is for isolated thumbnail capture only. */
 export type EquipmentThumbnailTarget=EquipmentInspectionTarget|
- {kind:'gear';slot:LoadoutSlot;itemId:string;weaponConfiguration?:WeaponConfiguration};
+ {kind:'gear';slot:LoadoutSlot;itemId:string;weaponConfiguration?:WeaponConfiguration;appearance?:{slot:WardrobeSlot;id:string}};
 export type EquipmentPreviewFocus='full'|'head'|'torso'|'weapon'|'carry'|'back'|'belt'|'legs';
 const PREVIEW_FOCUS_TARGETS:Record<EquipmentPreviewFocus,readonly [number,number,number]>={
  full:[34,84,22],head:[57,66,23],torso:[38,69,22],
@@ -35,6 +41,7 @@ const PREVIEW_FOCUS_TARGETS:Record<EquipmentPreviewFocus,readonly [number,number
 export class CampaignKitPreview{
  private host:HTMLElement;
  private operatorId:string;
+ private readonly chromeOwner:'preview'|'studio';
  private readonly scene=new THREE.Scene();
  private readonly camera=new THREE.PerspectiveCamera(34,1,.1,700);
  private renderer:THREE.WebGLRenderer|null=null;
@@ -82,6 +89,10 @@ export class CampaignKitPreview{
  private hotspotLayer:HTMLDivElement|null=null;
  private zoomScale=1;
  private showHeldWeapon=true;
+ private clothesOnly=false;
+ private visibleFace=false;
+ private inspectionPoseId:InspectionPoseId='low';
+ private inspectionAnimation=true;
  private poseToggle:HTMLButtonElement|null=null;
  onWeaponVisibilityChange:((held:boolean)=>void)|null=null;
  /** One projected white pip only for the actual selected visible mesh. */
@@ -102,6 +113,11 @@ export class CampaignKitPreview{
  private focusRise=35;
  private focusFrame:number|null=null;
  /** The camera projection and WebGL backing surface change only on resize. */
+ private studioBounds:THREE.Box3|null=null;
+ private readonly studioBoundsSize=new THREE.Vector3();
+ private readonly studioBoundsCenter=new THREE.Vector3();
+ private readonly cameraAim=new THREE.Vector3();
+ private readonly studioVisibilityChange=()=>{if(document.hidden)this.stopInspectionIdle();else this.startInspectionIdle();};
  private renderedWidth=0;
  private renderedHeight=0;
  /** Coalesce bursty pointermove events to one render per display frame. */
@@ -112,8 +128,10 @@ export class CampaignKitPreview{
   appearanceSeed:number,equipment:EquipmentLoadout,
   weaponConfiguration?:WeaponConfiguration,
   magazines:readonly MagazineItem[]=[],wardrobe?:WardrobeOptions,
-  initialFocus:EquipmentPreviewFocus='full',initialAzimuth=.72){
-  this.host=host;this.operatorId=id;
+  initialFocus:EquipmentPreviewFocus='full',initialAzimuth=.72,
+  chromeOwner:'preview'|'studio'='preview'){
+  this.host=host;this.operatorId=id;this.chromeOwner=chromeOwner;
+  if(this.chromeOwner==='studio'){this.camera.fov=28;this.camera.updateProjectionMatrix();}
   // Restored operator angles also apply before the first paint, never as a
   // second frame after WebGL and procedural rig initialization.
   this.azimuth=Number.isFinite(initialAzimuth)?initialAzimuth:.72;
@@ -128,21 +146,29 @@ export class CampaignKitPreview{
   host.tabIndex=0;
   host.setAttribute('aria-keyshortcuts','ArrowLeft ArrowRight Home');
   this.updateOrientationLabel();
+  const profile=this.chromeOwner==='studio'&&new URLSearchParams(window.location.search).get('studioDebug')==='1';
+  let phaseStart=profile?performance.now():0;
+  const phase=(name:string)=>{if(!profile)return;const end=performance.now();performance.measure('studio-preview:'+name,{start:phaseStart,end});phaseStart=end;};
   try{
    this.renderer=new THREE.WebGLRenderer({
-    antialias:false,alpha:false,powerPreference:'low-power'});
+    antialias:this.chromeOwner==='studio',alpha:false,powerPreference:'low-power'});
    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
-   this.renderer.setClearColor(0x1b2d2a,1);
+   this.renderer.setClearColor(this.chromeOwner==='studio'?0xc4c7bd:0x1b2d2a,1);
    host.append(this.renderer.domElement);
    this.createHotspots();
-   const ambient=new THREE.HemisphereLight(0xe0e6ce,0x1a2927,2.6);
-   const key=new THREE.DirectionalLight(0xf2d6ac,2.3);
+   const studio=this.chromeOwner==='studio';
+   const ambient=new THREE.HemisphereLight(studio?0xffffff:0xe0e6ce,studio?0x798a7f:0x1a2927,studio?1.65:2.6);
+   const key=new THREE.DirectionalLight(studio?0xfff2d6:0xf2d6ac,2.3);
+   if(studio){const fill=new THREE.DirectionalLight(0xaec5c2,.65);fill.position.set(-50,45,-60);this.scene.add(fill);}
    key.position.set(60,100,55);
    this.scene.add(ambient,key);
-   this.rig=createOperatorRig(id,'blue');
+   phase('renderer-and-lighting');
+   this.rig=createOperatorRig(id,'blue',studio);
    this.scene.add(this.rig.root);
+   phase('rig-construction');
    this.updateEquipment(weapon,appearanceSeed,equipment,weaponConfiguration,
     magazines,wardrobe);
+   phase('first-pose-and-draw');
    host.addEventListener('pointerdown',this.pointerDown);
    host.addEventListener('pointermove',this.pointerMove);
    host.addEventListener('pointerup',this.pointerUp);
@@ -151,6 +177,7 @@ export class CampaignKitPreview{
    host.addEventListener('keydown',this.keyDown);
    this.observer=new ResizeObserver(()=>this.scheduleResize());
    this.observer.observe(host);
+   if(this.chromeOwner==='studio')document.addEventListener('visibilitychange',this.studioVisibilityChange);
    this.startInspectionIdle();
    // updateEquipment already painted the initial pose. Subsequent resize
    // notifications redraw only when dimensions actually change.
@@ -167,7 +194,7 @@ export class CampaignKitPreview{
  setOperatorId(id:string):void{
   if(this.operatorId===id)return;
   this.operatorId=id;
-  this.visualKey=null;this.thumbnailRevision++;this.modelThumbCache.clear();
+  this.visualKey=null;this.thumbnailRevision++;if(this.chromeOwner!=='studio')this.modelThumbCache.clear();
   // Retire prior person's inspection without painting a stale, detached host.
   // The caller attaches the new host and draws the new pose immediately.
   this.dotTarget=null;this.dotMesh=null;
@@ -195,7 +222,7 @@ export class CampaignKitPreview{
   this.visualKey=key;
   // A genuinely changed outfit invalidates pending asynchronous readbacks.
   this.thumbnailRevision++;
-  this.modelThumbCache.clear();
+  if(this.chromeOwner!=='studio')this.modelThumbCache.clear();
   this.poseForThumb(weapon,appearanceSeed,equipment,weaponConfiguration,magazines,wardrobe);
   this.fitFullOperator();
   this.refreshInspection();
@@ -204,6 +231,7 @@ export class CampaignKitPreview{
  }
  /** Bound encoded PNGs without interrupting pending GPU readbacks. */
  private rememberThumbnail(key:string,data:string):void{
+  if(this.chromeOwner==='studio'){rememberStudioThumbnail(this.modelThumbCache,key,data,CampaignKitPreview.MAX_THUMB_CACHE);return;}
   if(!this.modelThumbCache.has(key)&&
    this.modelThumbCache.size>=CampaignKitPreview.MAX_THUMB_CACHE){
    const oldest=this.modelThumbCache.keys().next().value;
@@ -215,11 +243,13 @@ export class CampaignKitPreview{
   * captures; no separate model definitions or inventory state are created. */
  private poseForThumb(weapon:WeaponId,appearanceSeed:number,equipment:EquipmentLoadout,
   weaponConfiguration?:WeaponConfiguration,magazines:readonly MagazineItem[]=[],
-  wardrobe?:WardrobeOptions,forceHeldWeapon=false):void{
+  wardrobe?:WardrobeOptions,forceHeldWeapon=false,thumbnail=false):void{
   if(!this.rig)return;
+  const clothes=this.clothesOnly&&!thumbnail;
+  if(clothes){const projected=clothesInspection(equipment,wardrobe,this.visibleFace);equipment=projected.equipment;wardrobe=projected.wardrobe;magazines=[];}
   const placements=carryPlacementLedger(equipment,magazines);
   poseOperator(this.rig,{x:0,z:0,heading:0,velocity:0,seconds:0,
-   stride:0,posture:'stand',injury:0,weapon,
+   stride:0,injury:0,weapon,
    reload:0,reloadDuration:0,lastThrowAt:-100,lastDoorAt:-100,
    down:false,surrender:false,aiming:false,firing:false,turning:0,
    appearanceSeed,equipment,weaponConfiguration,wardrobe,
@@ -228,8 +258,7 @@ export class CampaignKitPreview{
    medicalCarryLocation:placements.find(item=>item.kind==='medical')?.location,
    utilityCarryLocation:placements.find(item=>item.kind==='utility')?.location,
    flashCharges:equippedFlashCharges(equipment),
-   deterministic:true,handlingOverride:'low',
-   unarmedPreview:!(this.showHeldWeapon||forceHeldWeapon)},0);
+   deterministic:true,...inspectionPoseFrame(this.inspectionPoseId,this.showHeldWeapon&&!clothes,thumbnail,forceHeldWeapon)},0);
   this.idleBase={
    headY:this.rig.head.rotation.y,headX:this.rig.head.rotation.x,
    chestZ:this.rig.chest.rotation.z,weaponX:this.rig.weapon.rotation.x,
@@ -239,6 +268,12 @@ export class CampaignKitPreview{
 
  /** Fit the visible operator instead of a fixed rig origin. */
  private fitFullOperator():void{
+  if(this.chromeOwner==='studio'&&this.rig){
+   this.rig.root.updateWorldMatrix(true,true);
+   const bounds=visibleArmoryBounds(this.rig.root);
+   this.studioBounds=bounds.isEmpty()?null:bounds;
+   if(this.studioBounds){this.studioBounds.getSize(this.studioBoundsSize);this.studioBounds.getCenter(this.studioBoundsCenter);}
+  }
   const [height,radius,rise]=this.operatorFocus(this.focusArea);
   this.focusHeight=height;this.focusRadius=radius;this.focusRise=rise;
  }
@@ -249,11 +284,11 @@ export class CampaignKitPreview{
  private operatorFocus(area:EquipmentPreviewFocus):readonly [number,number,number]{
   if(!this.rig)return PREVIEW_FOCUS_TARGETS[area];
   this.rig.root.updateWorldMatrix(true,true);
-  const bounds=new THREE.Box3().setFromObject(this.rig.root,true);
+  const bounds=this.chromeOwner==='studio'&&this.studioBounds?this.studioBounds:new THREE.Box3().setFromObject(this.rig.root,true);
   if(bounds.isEmpty())return PREVIEW_FOCUS_TARGETS[area];
   const span=Math.max(1,bounds.max.y-bounds.min.y);
   const halfFov=Math.tan(THREE.MathUtils.degToRad(this.camera.fov*.5));
-  const fitDistance=Math.max(78,span/(2*halfFov)*1.2);
+  const fitDistance=this.chromeOwner==='studio'?span/(2*halfFov)*1.22:Math.max(78,span/(2*halfFov)*1.2);
   const heights:Record<EquipmentPreviewFocus,number>={
    full:.50,head:.65,torso:.55,weapon:.53,carry:.49,
    back:.55,belt:.43,legs:.39
@@ -263,7 +298,7 @@ export class CampaignKitPreview{
    back:1,belt:1,legs:1.01
   };
   return [bounds.min.y+span*heights[area],
-   fitDistance*distances[area],Math.min(22,span*.35)];
+   fitDistance*(this.chromeOwner==='studio'?(area==='full'||area==='carry'?1:area==='head'?.64:area==='legs'?.78:.85):distances[area]),this.chromeOwner==='studio'?span*.12:Math.min(22,span*.35)];
  }
  /** Render an equipped item's actual procedural 3D mesh in isolation, using
   * the EXISTING WebGL renderer (no second context, no icon substitutes).
@@ -277,32 +312,35 @@ export class CampaignKitPreview{
  async renderModelThumbnailAsync(target:EquipmentThumbnailTarget):Promise<string|null>{
   // Reserve a queue slot BEFORE the first await. Multiple category or
   // operator requests must not race the one reusable async GPU buffer.
+  const requestedRevision=this.thumbnailRevision;
   const previous=this.thumbnailReadbackTail;
   let release:()=>void=()=>{};
   this.thumbnailReadbackTail=new Promise<void>(resolve=>{release=resolve;});
   await previous;
   try{
-   if(!this.renderer)return null;
+   if(!this.renderer||requestedRevision!==this.thumbnailRevision)return null;
    return await this.captureModelThumbnail(target,true);
   }finally{release();}
  }
  private captureModelThumbnail(target:EquipmentThumbnailTarget,
   asynchronous:boolean):string|null|Promise<string|null>{
   if(!this.renderer||!this.rig||!this.visualSnapshot)return null;
-  const key=JSON.stringify(target);
-  const previous=this.modelThumbCache.get(key);
+  const key=this.chromeOwner==='studio'?studioThumbnailKey(this.visualKey,target):JSON.stringify(target);
+  const previous=this.chromeOwner==='studio'?readStudioThumbnail(this.modelThumbCache,key):this.modelThumbCache.get(key);
   if(previous)return previous;
   const original=this.visualSnapshot;
   try{
    // An explicitly chosen cosmetic helmet does not override the catalog
    // preview for a DIFFERENT head item. Remove only that cosmetic override
    // during the temporary capture, then restore the real wardrobe below.
-   const previewWardrobe=target.kind==='gear'&&target.slot==='head'&&
+   const previewWardrobe=target.kind==='gear'&&target.appearance?
+    setWardrobeStyle(original.wardrobe??initialWardrobe(),target.appearance.slot,target.appearance.id):
+    target.kind==='gear'&&target.slot==='head'&&
      target.itemId!==original.equipment.slots.head&&original.wardrobe?
     {...original.wardrobe,styles:{
       ...original.wardrobe.styles,headwear:undefined
     }}:original.wardrobe;
-   const previewKit=target.kind==='gear'?
+   const previewKit=target.kind==='gear'&&target.itemId!==original.equipment.slots[target.slot]?
     setEquipmentChoice(original.equipment,target.slot,target.itemId):
     original.equipment;
    if(target.kind==='gear'){
@@ -311,10 +349,13 @@ export class CampaignKitPreview{
     this.poseForThumb(weapon,original.appearanceSeed,previewKit,
      target.slot==='primary'&&target.weaponConfiguration?.weapon===weapon?target.weaponConfiguration:
       weapon===original.weapon?original.weaponConfiguration:undefined,
-     original.magazines,previewWardrobe,target.slot==='primary');
+     original.magazines,previewWardrobe,target.slot==='primary',true);
    }
+   const garment=target.kind==='gear'&&target.appearance&&['top','legs','feet','hands'].includes(target.slot);
    const selected=target.kind==='gear'?
-    this.previewGearMesh(target.slot,target.itemId,previewKit,previewWardrobe):
+    target.appearance&&isCosmeticThumbnailSlot(target.appearance.slot)?wardrobeAccessoryThumbnail(this.rig,target.appearance.slot,target.appearance.id):
+    garment?wardrobeGarmentThumbnail(this.rig,target.slot,resolvedWardrobe(previewWardrobe,previewKit)):
+    this.catalogPreviewMesh(target.slot,target.itemId,previewKit,previewWardrobe):
     inspectEquipmentMesh(this.rig,original.equipment,target);
    if(!selected)return null;
    selected.updateWorldMatrix(true,true);
@@ -323,21 +364,21 @@ export class CampaignKitPreview{
    isolated.matrix.copy(selected.matrixWorld);
    // Preserve per-subpart visibility (hidden cap/rails are not real gear).
    const modelScene=new THREE.Scene();
-   modelScene.background=new THREE.Color(0x1b2d2a);
+   modelScene.background=new THREE.Color(this.chromeOwner==='studio'?0x263830:0x1b2d2a);
    modelScene.add(isolated);
-   const bounds=new THREE.Box3().setFromObject(isolated,true);
+   const bounds=this.chromeOwner==='studio'?visibleArmoryBounds(isolated):new THREE.Box3().setFromObject(isolated,true);
    if(bounds.isEmpty())return null;
    const center=bounds.getCenter(new THREE.Vector3());
    const category:ArmoryShotCategory=target.kind==='gear'?
     target.slot==='primary'?'weapon':
-    target.slot==='head'?'head':
+    target.slot==='head'?'head':target.appearance&&target.slot==='top'?'top':target.appearance&&target.slot==='legs'?'legs':target.appearance&&target.slot==='feet'?'feet':
     target.slot==='armor'?'armor':target.slot==='rig'?'rig':
     target.slot==='belt'?'belt':target.slot==='backpack'?'backpack':'small':
     target.kind==='armor'?'armor':target.kind==='rig'?'rig':
     target.kind==='belt'?'belt':target.kind==='backpack'?'backpack':'small';
-   const shot=frameArmoryObject(bounds,category);
-   const camera=new THREE.PerspectiveCamera(34,
-    shot.width/shot.height,.1,1200);
+   const studioShot=this.chromeOwner==='studio'?frameStudioArmoryObject(bounds,category):null;
+   const shot=studioShot??frameArmoryObject(bounds,category);
+   const camera=studioShot?new THREE.OrthographicCamera(-studioShot.halfWidth,studioShot.halfWidth,studioShot.halfHeight,-studioShot.halfHeight,.1,1200):new THREE.PerspectiveCamera(34,shot.width/shot.height,.1,1200);
    camera.position.copy(shot.position);
    camera.lookAt(shot.center);
    modelScene.add(new THREE.HemisphereLight(0xe1e9d8,0x293634,3.1));
@@ -419,6 +460,30 @@ export class CampaignKitPreview{
    this.draw();
   }
  }
+ /** A catalog shot may show a detached copy of the actual authored item.
+  * Live carry inspection still requires a physically visible mesh. */
+ private catalogPreviewMesh(slot:LoadoutSlot,itemId:string,equipment:EquipmentLoadout,wardrobe?:WardrobeOptions):THREE.Object3D|null{
+  if(!this.rig)return null;
+  if(this.chromeOwner==='studio'&&slot==='utility'){
+   if(itemId==='utility-wedge')return inspectEquipmentMesh(this.rig,equipment,{kind:'field',id:'wedge'});
+   if(itemId==='utility-nvg'){
+    const found:THREE.Object3D[]=[];
+    this.rig.root.traverseVisible(node=>{if(node.userData.l15FunctionalNvg===true)found.push(node);});
+    if(found[0])return found[0];
+    const head=this.rig.visualKit.wardrobeHead;
+    const layers=head.helmetField;
+    const shell=resolvedWardrobe(wardrobe,equipment).headwear;
+    // A bare head or cloth hat has no mounted module. Materialize the
+    // canonical catalog asset only when that thumbnail is requested.
+    if(!layers[shell]&&!layers.ach)head.deferredHeadwear.ach?.();
+    return detachedCatalogModel((layers[shell]??layers.ach)?.modules['nvg-stowed']);
+   }
+  }
+  const worn=this.previewGearMesh(slot,itemId,equipment,wardrobe);
+  if(!worn&&this.chromeOwner==='studio'&&slot==='medical'&&itemId==='medical-trauma'&&equipment.slots.medical===itemId)
+   return detachedCatalogModel(this.rig.medicalPouch);
+  return worn;
+ }
  private previewGearMesh(slot:LoadoutSlot,itemId:string,
   equipment:EquipmentLoadout,wardrobe?:WardrobeOptions):THREE.Object3D|null{
   if(!this.rig||itemId.endsWith('-none'))return null;
@@ -434,6 +499,7 @@ export class CampaignKitPreview{
   if(slot==='belt')return visual.wardrobeGear.belt[looks.beltStyle]??null;
   if(slot==='backpack')return visual.packPreview.active?.root??null;
   if(slot==='primary')return this.rig.weaponBody;
+  if(slot==='tactical'&&itemId==='tactical-flash')return inspectEquipmentMesh(this.rig,equipment,{kind:'field',id:'flashbang'});
   if(slot==='medical'||slot==='utility')
    return inspectEquipmentMesh(this.rig,equipment,{kind:slot});
   return null;
@@ -562,7 +628,7 @@ export class CampaignKitPreview{
   this.syncHotspots();
  }
  /** Retire stale highlight geometry on any context change. */
- clearTransientSelection():void{
+ clearTransientSelection(redraw=true):void{
   this.dotTarget=null;this.dotMesh=null;
   if(this.selectedDot)this.selectedDot.hidden=true;
   this.selectedCarryLocation=null;
@@ -575,7 +641,27 @@ export class CampaignKitPreview{
   delete this.host.dataset.carryHighlight;
   delete this.host.dataset.inspectedItem;
   delete this.host.dataset.inspectionVisible;
-  this.draw();
+  if(redraw)this.draw();
+ }
+ /** Apply the Studio's retained view state in a single rig pose and paint.
+  * Individual controls still use their own setters during direct interaction. */
+ setStudioInspectionState(held:boolean,clothes:boolean,pose:InspectionPoseId,animation:boolean,visibleFace=false):void{
+  if(this.chromeOwner!=='studio'||!inspectionPose(pose))return;
+  const changed=this.showHeldWeapon!==held||this.clothesOnly!==clothes||
+   this.inspectionPoseId!==pose||this.inspectionAnimation!==animation||this.visibleFace!==visibleFace;
+  this.host.dataset.clothesOnly=String(clothes);this.host.dataset.visibleFace=String(clothes&&visibleFace);
+  if(!changed)return;
+  const clothesChanged=this.clothesOnly!==clothes;
+  this.showHeldWeapon=held;this.clothesOnly=clothes;this.inspectionPoseId=pose;this.inspectionAnimation=animation;this.visibleFace=visibleFace;
+  this.stopInspectionIdle();
+  if(clothesChanged)this.clearTransientSelection(false);
+  this.repaintInspectionPose();
+  this.startInspectionIdle();
+ }
+ setClothesOnly(enabled:boolean):void{
+  if(this.chromeOwner!=='studio'||enabled===this.clothesOnly)return;
+  this.clothesOnly=enabled;this.host.dataset.clothesOnly=String(enabled);
+  this.clearTransientSelection();this.repaintInspectionPose();
  }
  setWeaponPresentation(held:boolean):void{
   if(this.showHeldWeapon===held)return;
@@ -587,19 +673,43 @@ export class CampaignKitPreview{
   if(!state)return;
   this.poseForThumb(state.weapon,state.appearanceSeed,state.equipment,
    state.weaponConfiguration,state.magazines,state.wardrobe);
+  if(this.chromeOwner==='studio')this.fitFullOperator();
   this.refreshInspection();this.refreshSelectionDot();this.draw();
+ }
+ setInspectionPose(id:InspectionPoseId):void{
+  if(!inspectionPose(id)||this.inspectionPoseId===id)return;
+  this.inspectionPoseId=id;this.stopInspectionIdle();this.repaintInspectionPose();
+  this.startInspectionIdle();
+ }
+ setInspectionAnimation(enabled:boolean):void{
+  if(this.inspectionAnimation===enabled)return;
+  this.inspectionAnimation=enabled;this.stopInspectionIdle();this.repaintInspectionPose();
+  this.startInspectionIdle();
+ }
+ private stopInspectionIdle():void{
+  if(this.idleFrame!==null)cancelAnimationFrame(this.idleFrame);
+  this.idleFrame=null;
+ }
+ private repaintInspectionPose():void{
+  const state=this.visualSnapshot;if(!state)return;
+  this.poseForThumb(state.weapon,state.appearanceSeed,state.equipment,
+   state.weaponConfiguration,state.magazines,state.wardrobe);
+  this.fitFullOperator();this.refreshInspection();this.refreshSelectionDot();this.draw();
  }
  zoomBy(factor:number):void{
   if(!Number.isFinite(factor)||factor<=0)return;
   this.zoomScale=THREE.MathUtils.clamp(this.zoomScale*factor,.55,1.65);
   this.draw();
  }
- resetZoom():void{this.zoomScale=1;this.draw();}
+ getZoomScale():number{return this.zoomScale;}
+ setZoomScale(value:number):void{if(!Number.isFinite(value))return;const next=THREE.MathUtils.clamp(value,.55,1.65);if(next===this.zoomScale)return;this.zoomScale=next;this.draw();}
+ resetZoom():void{this.setZoomScale(1);}
  private createHotspots():void{
   if(!this.renderer||this.hotspotLayer||!this.onTapSlot)return;
   const layer=document.createElement('div');
   layer.className='campaign-kit-hotspots';
   layer.setAttribute('aria-label','Interactive equipment positions');
+  if(this.chromeOwner==='preview'){
   for(const [slot,label] of [
    ['head','Head'],['armor','Armor'],['rig','Chest rig'],['belt','Belt'],
    ['backpack','Backpack'],['primary','Weapon'],
@@ -641,6 +751,7 @@ export class CampaignKitPreview{
    event.stopPropagation();this.setWeaponPresentation(!this.showHeldWeapon);
   });
   layer.append(pose);this.poseToggle=pose;
+  }
   const pip=document.createElement('div');
   pip.className='campaign-kit-selected-dot';pip.hidden=true;
   pip.setAttribute('aria-hidden','true');
@@ -703,6 +814,7 @@ export class CampaignKitPreview{
   // Do not traverse the full rig and all worn gear bounds on each 15 Hz
   // breathing frame merely to re-hide those buttons. The independently
   // selected white dot must still follow its real mesh on mobile.
+  if(this.chromeOwner==='studio'){this.syncSelectionDot();return;}
   if(this.host.clientWidth<=620){
    this.syncSelectionDot();
    for(const button of this.hotspotButtons.values())
@@ -912,8 +1024,8 @@ export class CampaignKitPreview{
  /** Collapse same-frame resize notifications; projection stays stable on drags. */
  private scheduleResize():void{
   if(!this.renderer||!this.host.isConnected)return;
-  const width=Math.max(160,this.host.clientWidth);
-  const height=Math.max(180,this.host.clientHeight);
+  const width=Math.max(this.chromeOwner==='studio'?1:160,this.host.clientWidth);
+  const height=Math.max(this.chromeOwner==='studio'?1:180,this.host.clientHeight);
   if(width===this.renderedWidth&&height===this.renderedHeight)return;
   if(this.resizeFrame!==null)return;
   this.resizeFrame=requestAnimationFrame(()=>{
@@ -937,8 +1049,9 @@ export class CampaignKitPreview{
  /** Gentle inspection-only activity; never writes to the simulation or
   * alters foot IK. No GPU work while hidden or with reduced motion. */
  private startInspectionIdle():void{
-  if(this.idleFrame!==null||!this.renderer)return;
+  if(this.idleFrame!==null||!this.renderer||!this.inspectionAnimation||this.inspectionPoseId!=='low')return;
   if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+  if(this.chromeOwner==='studio'&&document.hidden)return;
   this.idleStarted=performance.now();
   const frame=(now:number)=>{
    this.idleFrame=null;
@@ -973,12 +1086,12 @@ export class CampaignKitPreview{
   const bounce=Math.pow(Math.max(0,Math.sin(t*.8)),6)*.22;
   this.rig.hip.position.y=b.hipY-bounce;
   this.rig.chest.position.y=b.chestY-bounce;
-  this.rig.weapon.rotation.x=b.weaponX+(this.showHeldWeapon?settle*.055:0);
+  this.rig.weapon.rotation.x=b.weaponX+(this.showHeldWeapon&&!this.clothesOnly?settle*.055:0);
  }
  private draw(){
   if(!this.renderer)return;
-  const width=Math.max(160,this.host.clientWidth);
-  const height=Math.max(180,this.host.clientHeight);
+  const width=Math.max(this.chromeOwner==='studio'?1:160,this.host.clientWidth);
+  const height=Math.max(this.chromeOwner==='studio'?1:180,this.host.clientHeight);
   if(width!==this.renderedWidth||height!==this.renderedHeight){
    this.renderer.setSize(width,height,false);
    this.camera.aspect=width/height;
@@ -987,12 +1100,28 @@ export class CampaignKitPreview{
   }
   // Selected mesh, not a nearby carrier zone, becomes the orbit target.
   const center=this.inspectionCenter;
-  const radius=(center?Math.max(19,Math.min(48,
-   (this.inspectionSize?.length()??8)*2.35)):this.focusRadius)*this.zoomScale;
+  let baseRadius=center?Math.max(19,Math.min(48,
+   (this.inspectionSize?.length()??8)*2.35)):this.focusRadius;
+  const overview=this.chromeOwner==='studio'&&!center&&this.studioBounds&&this.focusArea==='full';
+  if(this.chromeOwner==='studio'&&!center&&this.studioBounds&&!overview){
+   const size=this.studioBoundsSize;
+   const width=Math.abs(Math.sin(this.azimuth))*size.x+Math.abs(Math.cos(this.azimuth))*size.z;
+   const halfHorizontal=Math.tan(THREE.MathUtils.degToRad(this.camera.fov*.5))*Math.max(.15,this.camera.aspect);
+   baseRadius=Math.max(baseRadius,width/(2*halfHorizontal)*1.18);
+  }
+  if(overview){
+   const size=this.studioBoundsSize,c=this.studioBoundsCenter;
+   const distance=studioFullViewDistance(size.x,size.y,size.z,this.azimuth,this.camera.fov,this.camera.aspect)*this.zoomScale;
+   const radius=distance*Math.cos(STUDIO_OVERVIEW_PITCH);
+   this.camera.position.set(c.x+radius*Math.cos(this.azimuth),c.y+distance*Math.sin(STUDIO_OVERVIEW_PITCH),c.z+radius*Math.sin(this.azimuth));
+   this.camera.lookAt(c);
+  }else{
+  const radius=baseRadius*this.zoomScale;
   this.camera.position.set((center?.x??0)+radius*Math.cos(this.azimuth),
    center?center.y+radius*.38:this.focusHeight+this.focusRise,
    (center?.z??0)+radius*Math.sin(this.azimuth));
-  this.camera.lookAt(center??new THREE.Vector3(0,this.focusHeight,0));
+  this.camera.lookAt(center??this.cameraAim.set(0,this.focusHeight,0));
+  }
   if(this.inspectionBox?.visible)this.inspectionBox.updateMatrixWorld(true);
   if(this.carryMarker&&this.selectedCarryLocation==='backpack')
    this.carryMarker.visible=Math.cos(this.azimuth)<-.2;
@@ -1000,6 +1129,7 @@ export class CampaignKitPreview{
   this.syncHotspots();
  }
  dispose(){
+  if(this.chromeOwner==='studio')document.removeEventListener('visibilitychange',this.studioVisibilityChange);
   if(this.idleFrame!==null)cancelAnimationFrame(this.idleFrame);
   this.idleFrame=null;
   if(this.resizeFrame!==null)cancelAnimationFrame(this.resizeFrame);

@@ -1,3 +1,5 @@
+import {READY_INSPECTION_TRACKS,LAB_HANDLING_BY_TRACK,inspectionPose as lookupInspectionPose} from './operator-inspection-poses.ts';
+import {readStudioLabFixture,studioLabFixtureKit} from './studio-lab-fixture.ts';
 import {auditLiveUnifiedClearance} from './operator-unified-carry-live.ts';
 import type {UnifiedDeployedCarry} from './equipment-unified-deployed.ts';
 import {unifiedPreparationSummary} from './equipment-unified-preparation.ts';
@@ -119,8 +121,12 @@ const poseTemporalEnabled=poseFlags.get('poseTemporal')==='1';
 const poseTemporalMonitor=new PoseTemporalMonitor();
 const poseV4ReloadPreview=poseFlags.get('poseV4')!=='0';
 const poseV3Preview=poseV4ReloadPreview||poseFlags.get('poseV3')==='1';
-const startingPoseTab=poseFlags.get('tab')==='poses'||
- poseFlags.get('poseFit')==='1';
+const diagnosticOnly=poseFlags.get('diagnostics')==='1';
+const startingPoseTab=diagnosticOnly||poseFlags.get('tab')==='poses'||poseFlags.get('poseFit')==='1';
+const importedFixture=(()=>{if(!diagnosticOnly||!location.hash.startsWith('#fixture='))return null;
+ try{return readStudioLabFixture(decodeURIComponent(location.hash.slice(9)));}catch{return null;}
+ finally{history.replaceState(null,'',location.pathname+location.search);}
+})();
 let poseWeaponPreset='none';
 /** Lab-only exact Arsenal preview; no Campaign or Quick Play authority. */
 let poseArsenalRecipe:ArsenalRecipeV2|null=null;
@@ -603,10 +609,8 @@ function renderHeadwearCamoSwatches(model:string){
 }
 
 function syncWardrobe(){
- renderFabricPicker();
  const compatible=resolvedWardrobe(wardrobeOptions,labKit);
- renderHeadwearSolidSwatches(compatible.headwear);
- renderHeadwearCamoSwatches(compatible.headwear);
+ if(!diagnosticOnly){renderFabricPicker();renderHeadwearSolidSwatches(compatible.headwear);renderHeadwearCamoSwatches(compatible.headwear);}
  for(const select of cosmeticMountSelects){
   const slot=select.dataset.wardrobeAccessory as
     typeof WARDROBE_ACCESSORY_SLOTS[number];
@@ -749,7 +753,7 @@ const renderer=new THREE.WebGLRenderer({
 });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio,compact?1.5:2));
 renderer.shadowMap.enabled=true;renderer.setClearColor(0xc4c5bd);
-appearanceGrid=new OperatorAppearanceGrid(
+if(!diagnosticOnly)appearanceGrid=new OperatorAppearanceGrid(
  document.getElementById('appearanceItemBrowser')!,renderer,(slot,id)=>{
   if(slot==='packStyle'&&id==='admin-pack'&&!supportsDirectPack(resolvedWardrobe(wardrobeOptions,labKit).armorStyle))return;
   const choice=selectWardrobeItem(labKit,wardrobeOptions,slot,id);
@@ -765,7 +769,7 @@ appearanceGrid=new OperatorAppearanceGrid(
     'SELECTED '+id.replaceAll('-',' ').toUpperCase()+
     ' · original approved headwear model';
  },(slot,id)=>slot!=='packStyle'||id!=='admin-pack'||supportsDirectPack(resolvedWardrobe(wardrobeOptions,labKit).armorStyle));
-appearanceGrid.refresh(labKit,wardrobeOptions);
+appearanceGrid?.refresh(labKit,wardrobeOptions);
 const scene=new THREE.Scene();
 const camera=new THREE.OrthographicCamera(-28,28,34,-34,.1,600);
 camera.position.set(65,48,68);
@@ -968,7 +972,12 @@ for(const [element,slot] of [
   syncKit();draw();
  });
 }
-if(startingPoseTab&&weapon.value==='none'){
+if(importedFixture){
+ labKit=studioLabFixtureKit(importedFixture);wardrobeOptions=importedFixture.wardrobe;labPalette=importedFixture.seed;
+ weapon.value=importedFixture.held?importedFixture.weapon:'none';
+ poseWeaponPreset=defaultPoseWeapon(weapon.value);poseArsenalRecipe=importedFixture.primary??null;poseArsenalSavedId=null;
+ magazineSelector.value=String(importedFixture.spares);syncKit();updateMagazineState();
+}else if(startingPoseTab&&weapon.value==='none'){
  // Legacy Pose Fit bookmarks open directly on a useful M4A1 low-ready
  // comparison rather than the unarmed wardrobe mannequin.
  poseWeaponPreset='ar-m4a1';weapon.value='carbine';
@@ -990,14 +999,7 @@ choose<HTMLButtonElement>('unequipAll').addEventListener('click',()=>{
  chooseTrack('idle');frameWardrobeSelection();
 });
 const labWeapon=():WeaponId=>weapon.value==='none'?'carbine':weapon.value as WeaponId;
-const COMPARE_POSES:{label:string;mode:Handling;track:LabTrack}[]=[
-  {label:'HIGH READY',mode:'high',track:'high-ready'},
-  {label:'LOW READY',mode:'low',track:'low-ready'},
-  {label:'READY',mode:'ready',track:'ready'},
-  {label:'SHORT STOCK',mode:'short',track:'short-stock'},
-  {label:'POINT SHOOT',mode:'point',track:'point-shoot'},
-  {label:'ACTIVE AIM',mode:'ads',track:'active-aim'},
-];
+const COMPARE_POSES=READY_INSPECTION_TRACKS;
 let comparing=false,silhouettes=false,gaitComparing=false;
 let gaitCompareRig:OperatorRig|null=null;
 let historicalGait:LabHistoricalMotionCache|null=null;
@@ -1269,10 +1271,7 @@ function ensureComparison(){
     labelLayer.append(button);
   }
 }
-const LAB_HANDLING:Partial<Record<LabTrack,Handling>>={
-  'high-ready':'high','low-ready':'low','ready':'ready',
-  'short-stock':'short','active-aim':'ads','point-shoot':'point'
-};
+const LAB_HANDLING=LAB_HANDLING_BY_TRACK;
 let labSwitch:null|{from:Handling;to:Handling;
   since:number;duration:number;
   fromWeapon:{origin:THREE.Vector3;rotation:THREE.Euler};
@@ -2647,7 +2646,7 @@ function tick(now:number){
   }catch(error){showLabFailure(error);}
 }
 try{
-  build();resize();fit();chooseTrack(startingPoseTab?'low-ready':'idle');
+  build();resize();fit();chooseTrack(importedFixture?(lookupInspectionPose(importedFixture.pose)?.track??'low-ready'):startingPoseTab?'low-ready':'idle');
   // Read-only deep link from Weapon Art Lab; accept only actual picker IDs.
   const artReference=startingPoseTab?poseFlags.get('artReference'):null;
   if(artReference&&Array.from(poseWeaponSelect.options).some(o=>o.value===artReference)){
