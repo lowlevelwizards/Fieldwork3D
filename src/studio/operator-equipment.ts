@@ -152,9 +152,11 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   viewAction('↷',()=>workspace.preview?.rotateBy(45)).setAttribute('aria-label','Rotate right');
   viewAction('−',()=>workspace.preview?.zoomBy(.85)).setAttribute('aria-label','Zoom out');
   viewAction('+',()=>workspace.preview?.zoomBy(1.18)).setAttribute('aria-label','Zoom in');
-  viewAction('Front',()=>workspace.preview?.setAzimuth(-Math.PI/2));
-  viewAction('Side',()=>workspace.preview?.setAzimuth(0));
-  viewAction('Back view',()=>workspace.preview?.setAzimuth(Math.PI/2));
+  // The posed rig's heading zero points along world +X (the canonical
+  // authoring -Z axis is rotated by the legacy compatibility frame).
+  viewAction('Front',()=>workspace.preview?.setAzimuth(0));
+  viewAction('Side',()=>workspace.preview?.setAzimuth(Math.PI/2));
+  viewAction('Back view',()=>workspace.preview?.setAzimuth(Math.PI));
   viewAction('FIT',()=>{workspace.preview?.resetZoom();workspace.preview?.focusOn('full');});
   
   const clothesToggle=doc.createElement('button');clothesToggle.type='button';

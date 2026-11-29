@@ -100,3 +100,9 @@ test('restore saved appearance preserves equipped changes and is unavailable for
  s.shell.selectCategory('head');s.galleries.at(-1).options.onEquip('head','ach');assert.equal(restore.disabled,false);
  restore.click();assert.equal(s.members.get('rook').wardrobe,undefined);assert.equal(s.members.get('rook').loadout.slots.head,'ach');assert.equal(restore.disabled,true);s.shell.dispose();
 });
+
+test('named view shortcuts use the heading-zero world axes, not local authoring axes',()=>{
+ const s=setup();for(const [label,angle] of [['Front',0],['Side',Math.PI/2],['Back view',Math.PI]]){
+  s.host.find(n=>n.textContent===label).click();assert.equal(s.views[0].azimuth,angle);
+ }s.shell.dispose();
+});
