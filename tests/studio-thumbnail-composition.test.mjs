@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {wardrobeGarmentThumbnail,assembleVisibleThumbnail} from '../src/equipment-wardrobe-thumbnail.ts';
+import {wardrobeGarmentThumbnail,assembleVisibleThumbnail,wardrobeGearMannequin} from '../src/equipment-wardrobe-thumbnail.ts';
 
 test('field blouse includes the base fabric torso and sleeves, not bare skin or hidden alternatives',()=>{
  const cloth=new THREE.MeshBasicMaterial(),skin=new THREE.MeshBasicMaterial();
@@ -31,4 +31,16 @@ test('field trousers retain their base leg fabric and visible hem/boot assembly'
  const rig={feet:[{upper,lower}],visualKit:{fieldTrousers:{'bdu-trousers':{thigh:[],unbloused:[hem],bloused:[inactive],cuffed:[]}},footwear:{active:'boot',models:[{boot:{foot:boot,shaft}}]}}};
  const shot=wardrobeGarmentThumbnail(rig,'legs',{trousers:'bdu-trousers'},true);
  assert.deepEqual(new Set(shot.children.map(m=>m.geometry)),new Set([upper,lower,hem,boot,shaft].map(m=>m.geometry)));
+});
+
+test('Studio mannequin includes exposed arm fabric/skin without changing legacy garment extraction',()=>{
+ const skin=new THREE.MeshBasicMaterial(),cloth=new THREE.MeshBasicMaterial(),mesh=m=>new THREE.Mesh(new THREE.BoxGeometry(1,1,1),m);
+ const torso=mesh(cloth),upper=mesh(skin),lower=mesh(skin),detail=new THREE.Group();detail.add(mesh(cloth));
+ const rig={skinMaterial:skin,arms:[{upper,lower}],visualKit:{baseTorso:torso,fieldBlouses:{},casualShirts:{'tank-top':{torso:detail,upper:[],lower:[],cuffedLower:[],rolledUpper:[]}}}};
+ const shot=wardrobeGarmentThumbnail(rig,'top',{top:'tank-top'},false,true);assert.ok(shot.children.some(m=>m.geometry===upper.geometry));assert.ok(shot.children.some(m=>m.geometry===lower.geometry));assert.equal(upper.parent,null);
+});
+test('gear mannequin includes body region and selected equipment only',()=>{
+ const mesh=()=>new THREE.Mesh(new THREE.BoxGeometry(1,1,1)),torso=mesh(),upper=mesh(),gear=new THREE.Group(),part=mesh(),unrelated=mesh();gear.add(part);const root=new THREE.Group();root.add(torso,upper,gear,unrelated);
+ const shot=wardrobeGearMannequin({visualKit:{baseTorso:torso},arms:[{upper}]},'rig',gear);
+ assert.deepEqual(new Set(shot.children.map(m=>m.geometry)),new Set([torso,upper,part].map(m=>m.geometry)));assert.equal(part.parent,gear);
 });

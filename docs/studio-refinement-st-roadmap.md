@@ -35,3 +35,5 @@ ST15a: explicit Edit attachments action on equipped primary and sidearm; routes 
 ST16a: standalone/Quick Play sidearm issue quotes a Duty Belt only when no belt is equipped, with confirmation in the Studio gallery. Existing belt and stock retained; no Campaign issue authority added. Rejected fits leave the original state unchanged. Focused acceptance pending.
 
 ST17a: carried equipment purpose, separate capacity and field quantities, per-carrier content summaries, selection feedback and collapsed full inventory, reusing the existing placement/stock authority. Browser validation pending; final density and per-location camera review outstanding.
+
+ST18–20 initial mannequin composition: opt-in detached body-region roots for garment and worn-gear thumbnails, including bare arms for sleeveless tops, trouser footwear, lower-leg and wrist context. Legacy item extraction remains unchanged. Visual framing, head accessory context, cache granularity and performance acceptance remain open.
