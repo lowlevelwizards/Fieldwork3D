@@ -326,3 +326,14 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
  .fw-studio-equipment[data-drawer-expanded=false] .fw-studio-equipment-drawer{max-height:36dvh}
  .fw-studio-equipment[data-drawer-expanded=true][data-reference-open=true] .fw-studio-equipment-drawer{max-height:min(52dvh,max(160px,calc(100dvh - 320px)))}
 }
+
+/* SP9a: one material surface with mutually exclusive solid, camo and favorite rails. */
+.fw-studio-material-modes{display:flex;gap:4px;padding:3px 4px}
+.fw-studio-material-modes button{flex:1;min-height:44px;padding:4px 6px;background:transparent;border:1px solid transparent;color:var(--fw-text-muted);font:700 13px var(--fw-font-menu)}
+.fw-studio-material-modes button[aria-pressed=true]{color:var(--fw-text-warm);background:var(--fw-panel-raised);border-radius:4px;box-shadow:inset 0 -2px var(--fw-brass)}
+.fw-studio-camo-library{padding:0;border:0}
+.fw-studio-camo-library .fw-camo-results{margin:0 5px;color:var(--fw-text-muted)}
+.fw-studio-material-actions{display:flex;gap:4px;overflow-x:auto;min-width:0;padding:2px 4px}
+.fw-studio-material-actions button{white-space:nowrap;min-height:44px;padding:5px 9px;font:700 12px var(--fw-font-menu)}
+.fw-studio-material-filters{border-top:1px solid var(--fw-panel-border);padding:0 5px}
+.fw-studio-appearance-group:has(.fw-studio-material-modes) .fw-studio-swatch{width:80px;height:64px}

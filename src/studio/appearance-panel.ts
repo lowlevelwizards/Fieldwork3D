@@ -64,26 +64,44 @@ export function renderStudioAppearance(host:HTMLElement,groups:readonly Appearan
   for(const choice of group.choices)if(!library||!isStudioPrint(choice))rail.append(makeChoice(choice));
   section.append(title,rail);
   if(library&&prints.length){
-   const disclosure=doc.createElement('details');disclosure.className='fw-studio-camo-library';
-   const summary=doc.createElement('summary');summary.textContent='CAMOUFLAGE · '+prints.length+' compatible patterns';disclosure.append(summary);
+   const libraryPanel=doc.createElement('div');libraryPanel.className='fw-studio-camo-library';
    const activePrint=prints.find(c=>c.selected)?.camo??null;
-   const prefsKey='camo:'+group.id;
-   disclosure.open=memory?.expanded?.has(prefsKey)??false;
-   disclosure.addEventListener('toggle',()=>{
-    if(!host.contains(disclosure))return;
-    if(memory){memory.expanded??=new Set();if(disclosure.open)memory.expanded.add(prefsKey);else memory.expanded.delete(prefsKey);}
-    if(disclosure.open)paint();
-   });
+   const modeKey='material-mode:'+group.id;
+   const modes=['solid','camo','favorites'] as const;
+   type Mode=typeof modes[number];
+   const remembered=modes.find(mode=>memory?.expanded?.has(modeKey+':'+mode));
+   let mode:Mode=remembered??(activePrint?'camo':'solid');
+   const nav=doc.createElement('nav');nav.className='fw-studio-material-modes';nav.setAttribute('aria-label','Material type');
    const printRail=doc.createElement('div');printRail.className='fw-studio-appearance-choices';
-   const state=createCamoBrowseControls(disclosure,library.key,()=>paint(),'studio');
-   const showResults=createCamoResultSummary(disclosure);
-   disclosure.append(printRail);section.append(disclosure);
-   const scrollKey='prints:'+group.id;
-   printRail.addEventListener('scroll',()=>{if(host.contains(printRail)&&memory)memory.scroll.set(scrollKey,printRail.scrollLeft);});
+   const filters=doc.createElement('details');filters.className='fw-studio-material-filters';
+   const summary=doc.createElement('summary');summary.textContent='Search & filters';filters.append(summary);
+   const state=createCamoBrowseControls(filters,library.key,()=>paint(),'studio');
+   const showResults=createCamoResultSummary(libraryPanel);
+   const actions=doc.createElement('div');actions.className='fw-studio-material-actions';
+   for(const choice of group.choices.filter(c=>!isStudioPrint(c)&&(c.id==='auto'||c.id==='plain'||c.id==='match'||c.id==='reroll'))){
+    const button=doc.createElement('button');button.type='button';button.textContent=choice.label;button.disabled=locked||!!choice.disabled||choice.selected;
+    button.addEventListener('click',()=>{if(host.contains(button)&&!button.disabled)onChoose(group.id,choice.id);});actions.append(button);
+   }
+   libraryPanel.append(printRail,actions,filters);
+   section.insertBefore(nav,rail);section.append(libraryPanel);
+   function applyMode(){
+    rail.hidden=mode!=='solid';libraryPanel.hidden=mode==='solid';
+    for(const b of nav.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.materialMode===mode));
+    if(mode!=='solid')paint();
+   }
+   for(const value of modes){
+    const button=doc.createElement('button');button.type='button';button.dataset.materialMode=value;button.textContent=value==='solid'?'Solid / original':value==='camo'?'Camouflage':'Favorites';
+    button.addEventListener('click',()=>{
+     if(!host.contains(button))return;mode=value;
+     if(memory){memory.expanded??=new Set();for(const m of modes)memory.expanded.delete(modeKey+':'+m);memory.expanded.add(modeKey+':'+value);}
+     applyMode();
+    });nav.append(button);
+   }
+   printRail.addEventListener('scroll',()=>{if(host.contains(printRail)&&memory)memory.scroll.set('prints:'+group.id+':'+mode,printRail.scrollLeft);});
    function paint(){
-    if(!host.contains(disclosure)||!disclosure.open)return;
-    const scroll=memory?.scroll.get(scrollKey)??printRail.scrollLeft,prefs=readCamoBrowserPrefs();
-    const options={state,active:activePrint,reference:library?.reference,prefs};
+    if(!host.contains(libraryPanel)||mode==='solid')return;
+    const scroll=memory?.scroll.get('prints:'+group.id+':'+mode)??0,prefs=readCamoBrowserPrefs();
+    const options={state:mode==='favorites'?{...state,favoritesOnly:true}:state,active:activePrint,reference:library?.reference,prefs};
     const ordered=browseStudioPrintChoices(prints,options);
     printRail.replaceChildren();showResults(ordered.map(c=>c.camo!),prints.length,activePrint);
     for(const choice of ordered){
@@ -92,10 +110,10 @@ export function renderStudioAppearance(host:HTMLElement,groups:readonly Appearan
      const card=makeChoice(choice);card.title=camoBrowseSection(choice.camo,options);
      wrap.append(card,createCamoFavoriteButton(choice.camo,prefs.favorites.includes(choice.camo),paint,locked));printRail.append(wrap);
     }
-    if(!ordered.length){const note=doc.createElement('small');note.textContent='No compatible pattern matches these filters.';printRail.append(note);}
+    if(!ordered.length){const note=doc.createElement('small');note.textContent=mode==='favorites'?'No compatible favorites match these filters.':'No compatible pattern matches these filters.';printRail.append(note);}
     printRail.scrollLeft=scroll;
    }
-   host.append(section);if(disclosure.open)paint();
+   host.append(section);applyMode();
   }else host.append(section);
   if(memory){rail.scrollLeft=memory.scroll.get(group.id)??0;rail.addEventListener('scroll',()=>{if(host.contains(rail))memory.scroll.set(group.id,rail.scrollLeft);});}
   if(renderThumbnail&&jobs.size)retire.set(host,scheduleAppearanceThumbnails(rail,jobs,renderThumbnail));
