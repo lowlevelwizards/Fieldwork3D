@@ -82,3 +82,12 @@ export function frameStudioArmoryObject(bounds:THREE.Box3,category:ArmoryShotCat
  return {center,position:center.clone().addScaledVector(forward,Math.max(30,extent(forward)+10)),
   width,height,halfHeight,halfWidth:halfHeight*width/height};
 }
+
+/** Neutral camera-relative catalog lighting, independent of the gear's position
+ * in the operator rig. All directional lights aim at the actual item center. */
+export function studioCatalogLightPositions(center:THREE.Vector3,cameraPosition:THREE.Vector3){
+ const forward=cameraPosition.clone().sub(center).normalize();
+ const right=new THREE.Vector3().crossVectors(new THREE.Vector3(0,1,0),forward).normalize();
+ return {key:center.clone().addScaledVector(forward,55).addScaledVector(right,-32).add(new THREE.Vector3(0,55,0)),
+  fill:center.clone().addScaledVector(forward,35).addScaledVector(right,48).add(new THREE.Vector3(0,18,0))};
+}

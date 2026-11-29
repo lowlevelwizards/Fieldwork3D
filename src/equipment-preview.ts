@@ -16,7 +16,7 @@ import {createOperatorRig,poseOperator,type OperatorRig} from './breach-operator
 import {releaseOperatorPreviewRig} from './operator-preview-rig-lifecycle.ts';
 import {setEquipmentChoice,type LoadoutSlot} from './equipment-loadouts.ts';
 import {resolvedWardrobe,initialWardrobe,setWardrobeStyle,type WardrobeSlot} from './operator-wardrobe-data.ts';
-import {frameArmoryObject,frameStudioArmoryObject,visibleArmoryBounds,type ArmoryShotCategory}
+import {frameArmoryObject,frameStudioArmoryObject,visibleArmoryBounds,studioCatalogLightPositions,type ArmoryShotCategory}
  from './equipment-thumbnail-camera.ts';
 import {copyLinearRgbaToSrgbFlipped} from './equipment-thumbnail-color.ts';
 import {assembleVisibleThumbnail,wardrobeGarmentThumbnail,wardrobeAccessoryThumbnail,isCosmeticThumbnailSlot} from './equipment-wardrobe-thumbnail.ts';
@@ -437,10 +437,22 @@ export class CampaignKitPreview{
    const camera=studioShot?new THREE.OrthographicCamera(-studioShot.halfWidth,studioShot.halfWidth,studioShot.halfHeight,-studioShot.halfHeight,.1,1200):new THREE.PerspectiveCamera(34,shot.width/shot.height,.1,1200);
    camera.position.copy(shot.position);
    camera.lookAt(shot.center);
-   modelScene.add(new THREE.HemisphereLight(0xe1e9d8,0x293634,3.1));
-   const light=new THREE.DirectionalLight(0xf2dbb8,2.4);
-   light.position.set(center.x+40,center.y+65,center.z+55);
-   modelScene.add(light);
+   if(studio){
+    // Match the neutral Studio preview rather than bleaching fabrics with
+    // the older warm, over-bright item lights. Rear-facing packs get fill too.
+    modelScene.add(new THREE.HemisphereLight(0xffffff,0x798a7f,1.65));
+    const positions=studioCatalogLightPositions(center,camera.position);
+    const light=new THREE.DirectionalLight(0xfff2d6,2.3);
+    const fill=new THREE.DirectionalLight(0xaec5c2,.65);
+    light.position.copy(positions.key);fill.position.copy(positions.fill);
+    light.target.position.copy(center);fill.target.position.copy(center);
+    modelScene.add(light,light.target,fill,fill.target);
+   }else{
+    modelScene.add(new THREE.HemisphereLight(0xe1e9d8,0x293634,3.1));
+    const light=new THREE.DirectionalLight(0xf2dbb8,2.4);
+    light.position.set(center.x+40,center.y+65,center.z+55);
+    modelScene.add(light);
+   }
    // Render at the ITEM'S aspect ratio, never the operator viewport ratio.
    // One temporary offscreen target on the existing WebGL context; a 2D
    // readback canvas encodes a thumbnail without another WebGL renderer.

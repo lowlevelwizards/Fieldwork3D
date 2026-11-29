@@ -24,3 +24,11 @@ test('isolated pack body and harness assembly retains both world transforms with
  assert.equal(shot.children.length,2);assert.equal(body.parent,parent);assert.equal(harness.parent,parent);
  assert.equal(shot.children[1].matrix.elements[12],5);
 });
+
+test('field trousers retain their base leg fabric and visible hem/boot assembly',()=>{
+ const cloth=new THREE.MeshBasicMaterial(),mesh=()=>new THREE.Mesh(new THREE.BoxGeometry(1,1,1),cloth);
+ const upper=mesh(),lower=mesh(),hem=mesh(),boot=mesh(),shaft=mesh(),inactive=mesh();inactive.visible=false;
+ const rig={feet:[{upper,lower}],visualKit:{fieldTrousers:{'bdu-trousers':{thigh:[],unbloused:[hem],bloused:[inactive],cuffed:[]}},footwear:{active:'boot',models:[{boot:{foot:boot,shaft}}]}}};
+ const shot=wardrobeGarmentThumbnail(rig,'legs',{trousers:'bdu-trousers'},true);
+ assert.deepEqual(new Set(shot.children.map(m=>m.geometry)),new Set([upper,lower,hem,boot,shaft].map(m=>m.geometry)));
+});
