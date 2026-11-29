@@ -161,7 +161,7 @@ export class CampaignKitPreview{
    key.position.set(60,100,55);
    this.scene.add(ambient,key);
    phase('renderer-and-lighting');
-   this.rig=createOperatorRig(id,'blue');
+   this.rig=createOperatorRig(id,'blue',studio);
    this.scene.add(this.rig.root);
    phase('rig-construction');
    this.updateEquipment(weapon,appearanceSeed,equipment,weaponConfiguration,
@@ -468,8 +468,12 @@ export class CampaignKitPreview{
     const found:THREE.Object3D[]=[];
     this.rig.root.traverseVisible(node=>{if(node.userData.l15FunctionalNvg===true)found.push(node);});
     if(found[0])return found[0];
-    const layers=this.rig.visualKit.wardrobeHead.helmetField;
+    const head=this.rig.visualKit.wardrobeHead;
+    const layers=head.helmetField;
     const shell=resolvedWardrobe(wardrobe,equipment).headwear;
+    // A bare head or cloth hat has no mounted module. Materialize the
+    // canonical catalog asset only when that thumbnail is requested.
+    if(!layers[shell]&&!layers.ach)head.deferredHeadwear.ach?.();
     return detachedCatalogModel((layers[shell]??layers.ach)?.modules['nvg-stowed']);
    }
   }
