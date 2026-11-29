@@ -62,6 +62,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
  const appearanceMemory=new Map<string,{groupId?:string;scroll:Map<string,number>;expanded?:Set<string>}>();
  const itemGroupMemory=new Map<string,string>();
  const weaponClassMemory=new Map<string,WeaponId|'all'>();
+ const secondaryScroll=new Map<string,number>();
  let secondaryOpen=false;
  let secondaryTab:'models'|'finish'|'optic'|'light'='models';
  let mounted=false,held=true,identityFace=false,clothesOverride:boolean|null=null,inspectionPoseId:InspectionPoseId='low',inspectionAnimation=true;
@@ -338,6 +339,8 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
     const groups=[['models','Models'],['finish','Finish'],['optic','Sights'],['light','Light']] as const;
     for(const [key,label] of groups){if(!equipped&&key!=='models')continue;const b=doc.createElement('button');b.type='button';b.textContent=label;b.dataset.secondaryGroup=key;b.setAttribute('aria-pressed',String(secondaryTab===key));b.addEventListener('click',()=>{if(disposed||token!==panelGeneration||secondaryTab===key)return;secondaryTab=key;showCategory();});nav.append(b);}
     panel.prepend(nav);
+    const scrollKey=id+':'+secondaryTab;
+    viewport.addEventListener('scroll',()=>{if(panel.isConnected)secondaryScroll.set(scrollKey,viewport.scrollLeft);},{passive:true});
     const variants=secondaryTab==='finish'?[['factory','Factory'],['black','Black'],['coyote','Coyote']] as const:secondaryTab==='optic'?[['none','Iron sights'],['micro','Micro red dot']] as const:[['none','No light'],['compact','Compact light']] as const;
     const entries=secondaryTab==='models'||!equipped?models:variants.map(([id,name])=>({id,name,recipe:{...equipped,customization:{...equipped.customization,[secondaryTab]:id}}}));
     const chooseRecipe=(recipe:GlockRecipe|null)=>{if(disposed||token!==panelGeneration||current.locked)return;const ok=ports.secondary?.choose(id,recipe);refresh();if(!ok)setNote('Secondary change unavailable.');else {workspace.preview?.playStudioEquipFeedback('primary',false);pulseEquippedCard(itemHost,'[data-secondary-gallery] [data-equipped="true"]');}};
@@ -347,7 +350,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
      const frame=doc.createElement('div');frame.className='fw-outfitter-gallery-image';frame.dataset.thumbnail=!entry.recipe?'empty':!quote.ok&&!chosen?'restricted':'pending';frame.textContent=!entry.recipe?'—':!quote.ok&&!chosen?'Restricted':'…';
      const copy=doc.createElement('div');copy.className='fw-outfitter-option-copy';const label=doc.createElement('strong');label.textContent=entry.name;copy.append(label);button.append(frame,copy);
      button.addEventListener('click',()=>{if(!chosen)chooseRecipe(entry.recipe);});cards.append(button);
-     if(entry.recipe&&(quote.ok||chosen))void preview?.renderModelThumbnailAsync({kind:'gear',slot:'primary',itemId:current.member.loadout.slots.primary,secondaryPreview:entry.recipe}).then(url=>{if(disposed||token!==panelGeneration||!frame.isConnected)return;frame.dataset.thumbnail=url?'rendered':'unavailable';if(url){const img=doc.createElement('img');img.src=url;img.alt='';frame.replaceChildren(img);}else frame.textContent='No preview';});
+     if(entry.recipe&&(quote.ok||chosen))queueMicrotask(()=>{void preview?.renderModelThumbnailAsync({kind:'gear',slot:'primary',itemId:current.member.loadout.slots.primary,secondaryPreview:entry.recipe},()=>!disposed&&token===panelGeneration&&frame.isConnected).then(url=>{if(disposed||token!==panelGeneration||!frame.isConnected)return;frame.dataset.thumbnail=url?'rendered':'unavailable';if(url){const img=doc.createElement('img');img.src=url;img.alt='';frame.replaceChildren(img);}else frame.textContent='No preview';});});
     }
     const name=doc.createElement('strong');name.textContent=models.find(x=>x.id===(equipped?.model??'none'))?.name??'No sidearm';detail.append(name);
     if(equipped){
@@ -357,7 +360,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
      for(const [delta,label] of [[-1,'− mag'],[1,'+ mag']] as const){const b=doc.createElement('button');b.type='button';b.textContent=label;const next=adjust(delta);b.disabled=current.locked||(delta<0?equipped.spares.length===0:equipped.spares.length>=6)||!ports.secondary.quote(id,next).ok;b.addEventListener('click',()=>chooseRecipe(next));controls.append(b);}
      const count=doc.createElement('span');count.textContent=equipped.spares.length+' spare mags';controls.append(count);detail.append(controls);
     }
-    itemHost.append(panel);return;
+    itemHost.append(panel);viewport.scrollLeft=secondaryScroll.get(scrollKey)??0;return;
    }
    if(tabs&&appearanceHost&&ports.appearance){
     const slot=selected,groups=ports.appearance.groups(current.member,slot);
@@ -418,8 +421,10 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    if(selected==='primary'){
     const source=current.sources.get('primary');
     if(source){
-     const all=[...source.options],activeClass=weaponClassMemory.get(id)??'all';
+     const all=[...source.options];
      const classOf=(itemId:string)=>familyPreset(itemId)?.weapon??(itemId===source.value?current.member.weapon:null);
+     const rememberedClass=weaponClassMemory.get(id)??'all';
+     const activeClass=rememberedClass==='all'||all.some(o=>classOf(o.value)===rememberedClass)?rememberedClass:'all';
      const classes=[['all','All'],['rifle','Rifles'],['carbine','Carbines'],['smg','SMGs'],['shotgun','Shotguns']] as const;
      weaponFilters.hidden=false;weaponFilters.replaceChildren();
      for(const [key,label] of classes){if(key!=='all'&&!all.some(o=>classOf(o.value)===key))continue;

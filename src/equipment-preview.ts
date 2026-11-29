@@ -343,7 +343,8 @@ export class CampaignKitPreview{
   // Older carry editors require synchronous images. They retain that API.
   return this.captureModelThumbnail(target,false) as string|null;
  }
- async renderModelThumbnailAsync(target:EquipmentThumbnailTarget):Promise<string|null>{
+ async renderModelThumbnailAsync(target:EquipmentThumbnailTarget,isCurrent:()=>boolean=()=>true):Promise<string|null>{
+  if(!isCurrent())return null;
   if(this.chromeOwner==='studio'&&this.renderer&&this.rig&&this.visualSnapshot){
    const hit=readStudioThumbnail(this.modelThumbCache,studioThumbnailKey(this.visualKey,target));if(hit!==undefined)return hit;
   }
@@ -355,7 +356,7 @@ export class CampaignKitPreview{
   this.thumbnailReadbackTail=new Promise<void>(resolve=>{release=resolve;});
   await previous;
   try{
-   if(!this.renderer||requestedRevision!==this.thumbnailRevision)return null;
+   if(!this.renderer||requestedRevision!==this.thumbnailRevision||!isCurrent())return null;
    return await this.captureModelThumbnail(target,true);
   }finally{release();}
  }
