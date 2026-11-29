@@ -188,6 +188,13 @@ try{
       await rail.evaluate(el=>{el.scrollLeft=0;});
       await page.screenshot({path:output+'/accessories-'+kind+'.png'});
      }
+     await page.locator('[data-group="head"]').click();
+     await page.locator('.fw-studio-drawer-tabs').getByRole('button',{name:'DETAILS',exact:true}).click();
+     await page.getByLabel('Appearance settings',{exact:true}).selectOption('identity-skin');
+     assert.equal(await page.locator('.fw-studio-equipment-preview').getAttribute('data-visible-face'),'true');
+     await page.screenshot({path:output+'/identity-inspection.png'});
+     await page.locator('.fw-studio-drawer-tabs').getByRole('button',{name:'ITEMS',exact:true}).click();
+     assert.equal(await page.locator('.fw-studio-equipment-preview').getAttribute('data-visible-face'),'false');
      await writeFile(output+'/accessory-audit.json',JSON.stringify(accessories,null,2));
      report.push({view:'accessory-catalog',total:accessories.length,missing:accessories.filter(x=>x.state==='unavailable'),states:accessories.reduce((acc,x)=>(acc[x.state]=(acc[x.state]??0)+1,acc),{})});
      assert.ok(audit.filter(x=>['medical-trauma','utility-nvg'].includes(x.id)).every(x=>x.state==='rendered'),'authored catalog preview regression');
