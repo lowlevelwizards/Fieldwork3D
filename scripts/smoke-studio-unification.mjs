@@ -39,7 +39,9 @@ try{
    const preview=page.locator('.fw-studio-equipment-preview canvas');
    await preview.waitFor({state:'visible',timeout:45000});
    await page.waitForFunction(()=>window.__studioAcceptance.draws>0,null,{timeout:30000});
-   const box=await preview.boundingBox();assert.ok(box&&box.width>=90&&box.height>=80,view.name+' viewport collapsed');
+   const box=await preview.boundingBox();assert.ok(box&&box.width>=150&&box.height>=110,view.name+' viewport collapsed');
+   assert.equal(await page.locator('.fw-studio-equipment-zones button').count(),6);
+   assert.equal(await page.locator('.fw-studio-equipment-preview .campaign-kit-zoom,.fw-studio-equipment-preview .campaign-kit-preview-pose-toggle').count(),0,'duplicate renderer controls');
    const coldMs=Date.now()-started,initial=await page.evaluate(()=>({...window.__studioAcceptance}));
    await page.screenshot({path:output+'/'+view.name+'-items.png'});
    if(view.name==='desktop'){
