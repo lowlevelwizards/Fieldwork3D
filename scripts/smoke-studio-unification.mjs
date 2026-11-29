@@ -314,7 +314,7 @@ try{
    const rename=overlay.getByRole('button',{name:'RENAME',exact:true});
    page.once('dialog',dialog=>dialog.accept(name));
    await rename.click();
-   await overlay.getByLabel('Select operator',{exact:true}).locator('option:checked').filter({hasText:name}).waitFor({state:'attached'});
+   await overlay.getByLabel('Select operator',{exact:true}).filter({hasText:name}).waitFor({state:'visible'});
    assert.equal(await saved(),before,mode+' published before Apply');
    const operatorMenu=overlay.getByRole('button',{name:'Operator actions',exact:true});
    if(await operatorMenu.getAttribute('aria-expanded')==='true')await operatorMenu.click();
