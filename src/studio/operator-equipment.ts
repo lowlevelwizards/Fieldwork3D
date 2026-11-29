@@ -83,7 +83,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   const operatorMenu=doc.createElement('div');operatorMenu.className='fw-studio-operator-menu';operatorMenu.hidden=true;
   const operatorMenuToggle=doc.createElement('button');operatorMenuToggle.type='button';operatorMenuToggle.textContent='•••';operatorMenuToggle.setAttribute('aria-label','Operator actions');operatorMenuToggle.setAttribute('aria-expanded','false');
   const setOperatorMenu=(open:boolean)=>{operatorMenu.hidden=!open;operatorMenuToggle.setAttribute('aria-expanded',String(open));};
-  operatorMenuToggle.addEventListener('click',()=>setOperatorMenu(operatorMenu.hidden));
+  operatorMenuToggle.addEventListener('click',()=>{setViewOpen(false);setOperatorMenu(operatorMenu.hidden);});
   if(ports.identity||ports.history||ports.references||ports.carry||ports.presets)identity.append(operatorMenuToggle,operatorMenu);
   const identityActions=doc.createElement('div');identityActions.className='fw-studio-identity-actions';
   const identityButtons:HTMLButtonElement[]=[];
@@ -123,8 +123,11 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    const name=(id:string|null)=>ports.listOperators?.().find(m=>m.id===id)?.callsign??id??'';
    undo.disabled=!state.undoOperator;redo.disabled=!state.redoOperator;
    reset.disabled=!state.dirty&&!state.undoOperator&&!state.redoOperator;
-   undo.textContent=state.undoOperator?'UNDO '+name(state.undoOperator):'UNDO';
-   redo.textContent=state.redoOperator?'REDO '+name(state.redoOperator):'REDO';
+   undo.textContent='UNDO';redo.textContent='REDO';
+   undo.setAttribute('aria-label',state.undoOperator?'UNDO '+name(state.undoOperator):'UNDO');
+   redo.setAttribute('aria-label',state.redoOperator?'REDO '+name(state.redoOperator):'REDO');
+   undo.title=state.undoOperator?'Undo change to '+name(state.undoOperator):'Nothing to undo';
+   redo.title=state.redoOperator?'Redo change to '+name(state.redoOperator):'Nothing to redo';
   }
   const viewControls=doc.createElement('div');viewControls.className='fw-studio-view-controls';
   const viewToggle=doc.createElement('button');viewToggle.type='button';viewToggle.textContent='View';viewToggle.setAttribute('aria-expanded','false');
@@ -136,10 +139,10 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    const button=doc.createElement('button');button.type='button';button.textContent=label;
    button.addEventListener('click',()=>{if(!disposed)run();});viewMenu.append(button);return button;
   };
-  viewAction('↶',()=>workspace.preview?.rotateBy(-45));
-  viewAction('↷',()=>workspace.preview?.rotateBy(45));
-  viewAction('−',()=>workspace.preview?.zoomBy(.85));
-  viewAction('+',()=>workspace.preview?.zoomBy(1.18));
+  viewAction('↶',()=>workspace.preview?.rotateBy(-45)).setAttribute('aria-label','Rotate left');
+  viewAction('↷',()=>workspace.preview?.rotateBy(45)).setAttribute('aria-label','Rotate right');
+  viewAction('−',()=>workspace.preview?.zoomBy(.85)).setAttribute('aria-label','Zoom out');
+  viewAction('+',()=>workspace.preview?.zoomBy(1.18)).setAttribute('aria-label','Zoom in');
   viewAction('FIT',()=>{workspace.preview?.resetZoom();workspace.preview?.focusOn('full');});
   
   const clothesToggle=doc.createElement('button');clothesToggle.type='button';
