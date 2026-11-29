@@ -76,15 +76,25 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   const rail=doc.createElement('nav');rail.className='fw-studio-equipment-zones';rail.setAttribute('aria-label','Equipment categories');
   const previewHost=doc.createElement('div');previewHost.className='fw-studio-equipment-preview';
   const drawer=doc.createElement('div');drawer.className='fw-studio-equipment-drawer';
-  // A discrete, accessible resize handle; no overlay over the 3D stage.
+  // Three snap positions; live drag is bounded by available portrait space.
   const drawerGrip=doc.createElement('button');drawerGrip.type='button';drawerGrip.className='fw-studio-drawer-grip';
-  let drawerOverride:boolean|null=null,drawerSuggested=false,dragStart:number|null=null,dragHandled=false;
-  const syncDrawer=()=>{const expanded=drawerOverride??drawerSuggested;root.dataset.drawerExpanded=String(expanded);drawerGrip.setAttribute('aria-pressed',String(expanded));drawerGrip.setAttribute('aria-label',expanded?'Compact customization drawer':'Expand customization drawer');};
-  const setDrawerSuggested=(expanded:boolean)=>{drawerSuggested=expanded;syncDrawer();};
-  drawerGrip.addEventListener('click',()=>{if(dragHandled){dragHandled=false;return;}drawerOverride=!(drawerOverride??drawerSuggested);syncDrawer();});
-  drawerGrip.addEventListener('pointerdown',e=>{dragStart=e.clientY;dragHandled=false;drawerGrip.setPointerCapture?.(e.pointerId);});
-  drawerGrip.addEventListener('pointerup',e=>{if(dragStart!==null&&Math.abs(e.clientY-dragStart)>22){drawerOverride=e.clientY<dragStart;dragHandled=true;syncDrawer();}dragStart=null;});
-  drawerGrip.addEventListener('pointercancel',()=>{dragStart=null;dragHandled=false;});
+  type DrawerSize=0|1|2;
+  const sizes=['compact','focused','expanded'] as const;
+  let drawerOverride:DrawerSize|null=null,drawerSuggested:DrawerSize=0,dragStart:number|null=null,dragHeight=0,dragHandled=false;
+  const currentDrawer=()=>drawerOverride??drawerSuggested;
+  const syncDrawer=()=>{const size=currentDrawer();root.dataset.drawerSize=sizes[size];root.dataset.drawerExpanded=String(size!==0);drawerGrip.setAttribute('aria-label','Customization drawer: '+sizes[size]+'. Activate to change size.');};
+  const setDrawerSuggested=(expanded:boolean)=>{drawerSuggested=expanded?1:0;syncDrawer();};
+  const changeDrawer=(size:number)=>{drawerOverride=Math.max(0,Math.min(2,size)) as DrawerSize;syncDrawer();};
+  const viewportHeight=()=>doc.defaultView?.innerHeight??root.clientHeight;
+  const dragLimit=(height:number)=>Math.max(120,Math.min(Math.max(120,Math.min(viewportHeight()*.68,viewportHeight()-210)),height));
+  const endDrag=()=>{dragStart=null;root.style.removeProperty('--studio-drawer-drag-height');delete root.dataset.drawerDragging;};
+  drawerGrip.addEventListener('click',()=>{if(dragHandled){dragHandled=false;return;}changeDrawer((currentDrawer()+1)%3);});
+  drawerGrip.addEventListener('keydown',e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();changeDrawer(currentDrawer()+(e.key==='ArrowUp'?1:-1));}});
+  drawerGrip.addEventListener('pointerdown',e=>{dragStart=e.clientY;dragHeight=drawer.getBoundingClientRect().height;dragHandled=false;drawerGrip.setPointerCapture?.(e.pointerId);});
+  drawerGrip.addEventListener('pointermove',e=>{if(dragStart===null)return;const delta=dragStart-e.clientY;if(Math.abs(delta)<8&&!dragHandled)return;dragHandled=true;root.dataset.drawerDragging='true';root.style.setProperty('--studio-drawer-drag-height',dragLimit(dragHeight+delta)+'px');});
+  drawerGrip.addEventListener('pointerup',e=>{if(dragStart!==null){const delta=dragStart-e.clientY;if(Math.abs(delta)>22){const step=Math.abs(delta)>viewportHeight()*.22?2:1;changeDrawer(currentDrawer()+Math.sign(delta)*step);dragHandled=true;}endDrag();}});
+  drawerGrip.addEventListener('pointercancel',()=>{endDrag();dragHandled=false;});
+  drawerGrip.addEventListener('lostpointercapture',()=>{if(dragStart!==null)endDrag();});
   drawer.append(drawerGrip);syncDrawer();
   const subnav=doc.createElement('nav');subnav.className='fw-studio-subcategories';subnav.setAttribute('aria-label','Equipment subcategories');drawer.append(subnav);
   const groupMemory=new Map<string,LoadoutSlot>();
@@ -267,7 +277,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    if(kind!=='carry')libraryChoice=kind;
    panelGeneration++;workspace.retireGallery();gallery=null;if(appearanceHost)clearStudioAppearance(appearanceHost);
    subnav.hidden=true;weaponFilters.hidden=true;if(tabs)tabs.hidden=true;if(itemPicker)itemPicker.hidden=true;itemHost.hidden=true;if(appearanceHost)appearanceHost.hidden=true;
-   drawer.hidden=false;drawerOverride=null;setDrawerSuggested(true);referenceHost.hidden=false;root.dataset.referenceOpen='true';root.dataset.panelKind=kind;rail.hidden=true;workspace.preview?.setOnTapSlot(null);
+   drawer.hidden=false;drawerOverride=null;drawerSuggested=2;syncDrawer();referenceHost.hidden=false;root.dataset.referenceOpen='true';root.dataset.panelKind=kind;rail.hidden=true;workspace.preview?.setOnTapSlot(null);
    if(roster)roster.inert=true;setOperatorMenu(false);operatorMenuToggle.disabled=true;historyControls.hidden=true;identityActions.hidden=true;if(libraryButton)libraryButton.disabled=true;if(carryButton)carryButton.disabled=true;
    const current=()=>!disposed&&referenceActive&&token===referenceGeneration&&route.operatorId===id;
    const content=doc.createElement('div');content.className='fw-studio-library-content';

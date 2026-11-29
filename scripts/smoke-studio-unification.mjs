@@ -47,6 +47,7 @@ try{
     await grip.click();assert.equal(await page.locator('.fw-studio-equipment').getAttribute('data-drawer-expanded'),'true');
     const expanded=await preview.boundingBox(),panel=await drawer.boundingBox();
     assert.ok(expanded&&panel&&expanded.height>=110&&expanded.y+expanded.height<=panel.y,'expanded drawer obscured stage');
+    await grip.click();assert.equal(await page.locator('.fw-studio-equipment').getAttribute('data-drawer-size'),'expanded');
     await grip.click();assert.equal(await page.locator('.fw-studio-equipment').getAttribute('data-drawer-expanded'),'false');
    }
    assert.equal(await page.locator('.fw-studio-equipment-zones button').count(),6);
