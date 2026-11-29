@@ -30,7 +30,7 @@ export function assembleVisibleThumbnail(roots:readonly Root[]):THREE.Group|null
  }
  return group.children.length?group:null;
 }
-export function wardrobeGarmentThumbnail(rig:OperatorRig,slot:LoadoutSlot,looks:Looks):THREE.Group|null{
+export function wardrobeGarmentThumbnail(rig:OperatorRig,slot:LoadoutSlot,looks:Looks,includeBoots=false):THREE.Group|null{
  const v=rig.visualKit;
  let roots:Root[]=[];
  const all=(objects:readonly THREE.Object3D[])=>objects.map(object=>({object}));
@@ -55,6 +55,7 @@ export function wardrobeGarmentThumbnail(rig:OperatorRig,slot:LoadoutSlot,looks:
   if(cut==='bdu-trousers'||cut==='acu-trousers'||cut==='gorka-trousers'){
    const model=v.fieldTrousers[cut];roots=all([...model.thigh,...model.unbloused,...model.bloused,...model.cuffed]);
   }else roots=[...rig.feet.flatMap(leg=>[{object:leg.upper,deep:false},{object:leg.lower,deep:false}]),...all(v.wardrobeBody.trousers[cut]??[])];
+  if(includeBoots)for(const models of v.footwear.models){const boot=models[v.footwear.active];if(boot)roots.push(...all([boot.foot,boot.shaft]));}
  }else if(slot==='feet'){
   const model=v.footwear.models[0]?.[v.footwear.active];
   if(model)roots=all([model.foot,model.shaft]);

@@ -3,7 +3,8 @@ import {createCamoBrowseControls,createCamoFavoriteButton,createCamoResultSummar
 import {readCamoBrowserPrefs,camoBrowseSection} from '../operator-material-browser.ts';
 import {browseStudioPrintChoices,isStudioPrint} from './appearance-browser.ts';
 import type {AppearanceChoice,AppearanceGroup,AppearanceTab} from './appearance-model.ts';
-type Thumbnail=NonNullable<AppearanceChoice['thumbnail']>;
+type Thumbnail=NonNullable<AppearanceChoice['thumbnail']>|{groupId:string;choiceId:string};
+const visualDetail=(id:string)=>/^(helmet-|pasgt-|m1-|m56-|ssh40-|beret-|band-color$|face-wear$|mask-construction$|goggle-position$|frame-shape$|identity-hair$|sleeves$|hem$|alice-load$|m1956-load$)/.test(id);
 const retire=new WeakMap<HTMLElement,()=>void>();
 export function clearStudioAppearance(host:HTMLElement){retire.get(host)?.();retire.delete(host);host.replaceChildren();}
 /** Small, scoped DOM surface; real authored textile pixels, no new WebGL. */
@@ -39,11 +40,12 @@ export function renderStudioAppearance(host:HTMLElement,groups:readonly Appearan
    const b=doc.createElement('button');b.type='button';b.className='fw-studio-appearance-choice';
    b.dataset.choiceId=choice.id;b.setAttribute('aria-pressed',String(choice.selected));b.disabled=locked||!!choice.disabled;
    if(choice.note)b.title=choice.note;
-   if(choice.thumbnail){
+   const target:Thumbnail|undefined=choice.thumbnail??(group.tab==='details'&&visualDetail(group.id)&&choice.hex===undefined&&!choice.camo?{groupId:group.id,choiceId:choice.id}:undefined);
+   if(target){
     const frame=doc.createElement('span');frame.className='fw-studio-accessory-thumb';b.append(frame);
-    const empty=choice.thumbnail.id.endsWith('-none');
+    const empty='slot' in target&&target.id.endsWith('-none');
     frame.dataset.thumbnail=empty?'empty':choice.disabled?'restricted':renderThumbnail?'pending':'unavailable';
-    if(empty)frame.textContent='—';else if(choice.disabled)frame.textContent='Restricted';else if(renderThumbnail){frame.textContent='…';jobs.set(b,{frame,target:choice.thumbnail});}else frame.textContent='No preview';
+    if(empty)frame.textContent='—';else if(choice.disabled)frame.textContent='Restricted';else if(renderThumbnail){frame.textContent='…';jobs.set(b,{frame,target});}else frame.textContent='No preview';
    }else if(choice.hex!==undefined){
     const chip=doc.createElement('span');chip.className='fw-studio-swatch';chip.style.backgroundColor='#'+choice.hex.toString(16).padStart(6,'0');b.append(chip);
    }else if(choice.camo){

@@ -7,6 +7,7 @@ import type {FieldCarryLocation} from '../equipment-field-inventory.ts';
 import type {LoadoutSlot} from '../equipment-loadouts.ts';
 import {studioClothingCategory,studioIdentityGroup} from './clothes-inspection.ts';
 import {recordCamoRecent} from '../operator-material-browser.ts';
+import {initialWardrobe} from '../operator-wardrobe-data.ts';
 import {renderStudioAppearance,clearStudioAppearance} from './appearance-panel.ts';
 import type {AppearanceGroup,AppearanceTab} from './appearance-model.ts';
 import type {StudioRoute} from './navigation.ts';
@@ -333,7 +334,14 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
       refresh();if(!changed)setNote('Appearance change unavailable.');
      },memory,target=>{
       if(disposed||token!==panelGeneration)return null;
-      return workspace.preview?.renderModelThumbnailAsync({kind:'gear',slot,itemId:current.member.loadout.slots[slot],appearance:target})??null;
+      const base={kind:'gear' as const,slot,itemId:current.member.loadout.slots[slot]};
+      if('slot' in target)return workspace.preview?.renderModelThumbnailAsync({...base,appearance:target})??null;
+      const choice=groups.find(g=>g.id===target.groupId)?.choices.find(c=>c.id===target.choiceId);
+      if(!choice||choice.disabled)return null;
+      const wardrobe=current.member.wardrobe??initialWardrobe();
+      // The card shows the named configuration, not the inverse of a selected toggle.
+      const proposed=choice.selected?wardrobe:choice.change(wardrobe);
+      return workspace.preview?.renderModelThumbnailAsync({...base,detailPreview:{group:target.groupId,wardrobe:proposed}})??null;
      },group=>{if(!disposed&&token===panelGeneration){identityFace=studioIdentityGroup(slot,group);syncClothes();}});
      return;
     }
