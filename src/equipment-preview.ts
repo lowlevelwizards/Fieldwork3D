@@ -236,6 +236,7 @@ export class CampaignKitPreview{
   if(key===this.visualKey)return;
   this.visualKey=key;
   this.studioPoseMotion=null;this.studioPendingFeedback=null;
+  this.host.dataset.studioPoseMotion='settled';
   // A genuinely changed outfit invalidates pending asynchronous readbacks.
   this.thumbnailRevision++;
   if(this.chromeOwner!=='studio')this.modelThumbCache.clear();
