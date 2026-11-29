@@ -34,3 +34,8 @@ Pages deployment 46277313086 succeeded, including public-build verification. PR 
 | SR21–22 | Limited scoped cleanup; retain legacy fallback until visual and functional parity demonstrated; final cutover not declared complete |
 
 The new browser checkpoint records catalog state counts and exception IDs, verifies overview space recovery and captures Carry, presets, Arsenal and workbench. Browser captures use Chromium with software WebGL, not a physical iPhone or GPU benchmark. No production movement/gameplay or saved equipment changes are part of this scope.
+
+## Release E / 487bf80
+PR #2085: 24 active checks passed; Pages 46282843267 verified public build. Browser audit: 132 cards, 118 rendered, 10 empty, 2 restricted, 2 unavailable (medical-trauma, utility-nvg). Wedge preview is confirmed rendered. Desktop cold/warm navigation samples 5675/419 ms; portrait 3686 ms, landscape 3506 ms. These are software-WebGL Chromium acceptance samples, not device benchmarks. Context loss count includes intentional disposal; it is not a standalone leak metric.
+
+Parity branch: detached catalog copies of authored medical and NVG geometry, accessory coverage across facewear/eyewear/headsets/knees/wrist, and saved-look comparison via the mode-owned detached baseline. Comparison retires editable galleries and returns to the current draft without writing state. New branch validation and physical-device review pending. Keep legacy fallback. Do not declare full parity or final cutover until the remaining visual review and performance gates are met.

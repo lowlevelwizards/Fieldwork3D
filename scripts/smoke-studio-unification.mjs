@@ -73,6 +73,13 @@ try{
     await page.getByRole('button',{name:'REDO ROOK',exact:true}).click();
     await page.waitForFunction(id=>document.querySelector('[data-item-id="'+id+'"][data-equipped="true"]'),wanted);
     await page.getByRole('button',{name:'Operator actions',exact:true}).click();
+    await page.getByRole('button',{name:'View',exact:true}).click();
+    await page.getByRole('button',{name:'Compare saved look',exact:true}).click();
+    await page.locator('.fw-studio-equipment[data-comparing=true]').waitFor({state:'visible'});
+    assert.ok(await page.locator('.fw-studio-equipment-drawer').isHidden(),'comparison exposed draft editor');
+    await page.screenshot({path:output+'/desktop-saved-comparison.png'});
+    await page.getByRole('button',{name:'Return to editing',exact:true}).click();
+    await page.waitForFunction(id=>document.querySelector('[data-item-id="'+id+'"][data-equipped="true"]'),wanted);
     const warmStart=Date.now();
     await page.getByLabel('Select operator',{exact:true}).selectOption('moss');
     await page.getByLabel('Select operator',{exact:true}).selectOption('rook');
