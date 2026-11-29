@@ -14,3 +14,6 @@ Commit discrete stages on feature branch, group releases; run targeted type/buil
 
 ## Initial checkpoint
 ST0–4 implemented on feature/st-studio-refinement-a; ST5a white frames implemented. ST5b optional removal and ST6 responsive polish remain open. Identity remains in head details pending ST10, not removed. CI and physical-device acceptance pending. No release merge authorized until critical checks pass and Release A is complete.
+
+## Release A1
+PR #2097 merged as 698e558; all four routed workflows passed, including integrated Studio browser and production preflight. ST5b and ST6 moved to next release at user request. Release B branch begins optional removal, responsive spacing, manual orbit ownership and two-axis gesture support. Global/category clear transaction, component-specific focus, identity/navigation and physical device review remain open.

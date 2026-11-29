@@ -274,7 +274,7 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
   if(!choices.length)context.append(el('p','fw-outfitter-gallery-note','Nothing issued.'));
   else if(!choices.some(choice=>choice.issued))
    context.append(el('p','fw-outfitter-gallery-note','No available options.'));
-  const selected=removal?.equipped?removal:choices.find(c=>c.issued&&c.equipped)??choices.find(c=>c.issued&&c.id===remembered.get(slot))??choices.find(c=>c.issued);
+  const selected=removal?.equipped?removal:choices.find(c=>c.issued&&c.id===remembered.get(slot))??choices.find(c=>c.issued&&c.equipped)??choices.find(c=>c.issued);
   if(selected)selectChoice(selected,false);
   if(scrollFrame)cancelAnimationFrame(scrollFrame);
   scrollFrame=requestAnimationFrame(()=>{

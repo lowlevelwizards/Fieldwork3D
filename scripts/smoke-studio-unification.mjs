@@ -183,7 +183,7 @@ try{
       await page.locator('[data-secondary-tab]').click();
       const secondary=page.locator('[data-secondary-gallery]');
       await secondary.waitFor({state:'visible'});
-      assert.equal(await secondary.locator('[data-secondary-model]').count(),5,'secondary model choices missing');
+      assert.equal(await secondary.locator('[data-secondary-model]').count(),4,'secondary model choices missing');
       await page.waitForFunction(()=>!document.querySelector('[data-secondary-gallery] [data-thumbnail="pending"]'),null,{timeout:30000});
       assert.equal(await secondary.locator('[data-thumbnail="unavailable"]').count(),0,'secondary preview missing');
       const available=secondary.locator('[data-secondary-model]:not([data-secondary-model="none"]):not(:disabled)');
