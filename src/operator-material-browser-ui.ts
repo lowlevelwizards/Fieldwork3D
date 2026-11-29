@@ -20,7 +20,7 @@ const select=(label:string,values:readonly (readonly [string,string])[],
  wrap.append(name,field);return wrap;
 };
 export function createCamoBrowseControls(target:HTMLElement,key:string,
- onChange:()=>void):CamoBrowserState{
+ onChange:()=>void,presentation:'native'|'studio'='native'):CamoBrowserState{
  const state=camoBrowserState(key),controls=document.createElement('div');
  controls.className='fw-material-browser';
  const search=document.createElement('input');search.type='search';
@@ -34,9 +34,17 @@ export function createCamoBrowseControls(target:HTMLElement,key:string,
   (state as unknown as Record<string,string>)[field]=value;
   saveCamoBrowserState(key);onChange();
  };
+ const filter=(label:string,values:readonly (readonly [string,string])[],value:string,changed:(value:string)=>void)=>{
+  if(presentation==='native')return select(label,values,value,changed);
+  const wrap=document.createElement('div');wrap.className='fw-material-filter';
+  const name=document.createElement('span');name.textContent=label;
+  const rail=document.createElement('div');rail.className='fw-studio-setting-rail';rail.setAttribute('role','group');rail.setAttribute('aria-label',label);
+  for(const [id,title] of values){const button=document.createElement('button');button.type='button';button.dataset.filterValue=id;button.textContent=title;button.setAttribute('aria-pressed',String(id===value));button.addEventListener('click',()=>{for(const b of rail.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b===button));changed(id);});rail.append(button);}
+  wrap.append(name,rail);return wrap;
+ };
  basic.append(
-  select('SORT',CAMO_SORT_OPTIONS,state.sort,v=>change('sort',v)),
-  select('ENVIRONMENT',CAMO_ENVIRONMENT_OPTIONS,state.environment,
+  filter('SORT',CAMO_SORT_OPTIONS,state.sort,v=>change('sort',v)),
+  filter('ENVIRONMENT',CAMO_ENVIRONMENT_OPTIONS,state.environment,
    v=>change('environment',v))
  );
  const advanced=document.createElement('details');advanced.className='fw-material-advanced';
@@ -49,13 +57,13 @@ export function createCamoBrowseControls(target:HTMLElement,key:string,
  advanced.append(heading);
  const fields=document.createElement('div');fields.className='fw-material-filter-row';
  fields.append(
-  select('PATTERN FAMILY',CAMO_FAMILY_OPTIONS.map(x=>[x,x==='all'?'ALL FAMILIES':x] as const),
+  filter('PATTERN FAMILY',CAMO_FAMILY_OPTIONS.map(x=>[x,x==='all'?'ALL FAMILIES':x] as const),
    state.family,v=>change('family',v)),
-  select('COUNTRY',[['all','ALL COUNTRIES'],...CAMO_ORIGINS.map(x=>[x,x] as const)],
+  filter('COUNTRY',[['all','ALL COUNTRIES'],...CAMO_ORIGINS.map(x=>[x,x] as const)],
    state.origin,v=>change('origin',v)),
-  select('CONSTRUCTION',[['all','ALL STYLES'],...CAMO_STYLES.map(x=>[x,x.toUpperCase()] as const)],
+  filter('CONSTRUCTION',[['all','ALL STYLES'],...CAMO_STYLES.map(x=>[x,x.toUpperCase()] as const)],
    state.style,v=>change('style',v)),
-  select('PERIOD',CAMO_ERA_OPTIONS.map(x=>[x,x==='all'?'ALL PERIODS':x.toUpperCase()] as const),
+  filter('PERIOD',CAMO_ERA_OPTIONS.map(x=>[x,x==='all'?'ALL PERIODS':x.toUpperCase()] as const),
    state.era,v=>change('era',v))
  );
  const favorites=document.createElement('label');favorites.className='fw-material-favorites-only';
@@ -75,11 +83,11 @@ export function createCamoBrowseControls(target:HTMLElement,key:string,
   for(const wrap of controls.querySelectorAll<HTMLLabelElement>('.fw-material-filter')){
    const select=wrap.querySelector('select');
    const label=wrap.querySelector('span')?.textContent;
-   if(!select||!label)continue;
+   if(!label)continue;
    const field=({SORT:'sort',ENVIRONMENT:'environment','PATTERN FAMILY':'family',
     COUNTRY:'origin',CONSTRUCTION:'style',PERIOD:'era'} as const)[label as
     'SORT'|'ENVIRONMENT'|'PATTERN FAMILY'|'COUNTRY'|'CONSTRUCTION'|'PERIOD'];
-   if(field)select.value=state[field];
+   if(field){if(select)select.value=state[field];for(const button of wrap.querySelectorAll<HTMLButtonElement>('[data-filter-value]'))button.setAttribute('aria-pressed',String(button.dataset.filterValue===state[field]));}
   }
   check.checked=state.favoritesOnly;advanced.open=state.advancedOpen;
   onChange();

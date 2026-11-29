@@ -73,7 +73,7 @@ export function renderStudioAppearance(host:HTMLElement,groups:readonly Appearan
     if(disclosure.open)paint();
    });
    const printRail=doc.createElement('div');printRail.className='fw-studio-appearance-choices';
-   const state=createCamoBrowseControls(disclosure,library.key,()=>paint());
+   const state=createCamoBrowseControls(disclosure,library.key,()=>paint(),'studio');
    const showResults=createCamoResultSummary(disclosure);
    disclosure.append(printRail);section.append(disclosure);
    const scrollKey='prints:'+group.id;
