@@ -45,3 +45,5 @@ ST21 initial correction: dedicated neutral D2 textile material removes inherited
 ST22a: slightly enlarged short-sleeve cross sections and proximal overlap, plus continuous cuffed lower shell clearance; no skeleton changes. ST26a: hide bare-feet/feet-none from new Studio selections, retain currently equipped legacy identity. Proper cargo shorts and visual QA remain open.
 
 ST26b: actual cargo-shorts wardrobe choice uses existing authorized civilian light-trouser issue, knee-length upper fabric with pocket and hem, uncovered lower legs and dedicated solids. Base Shorts is hidden for new Studio selection; no new inventory identity or legacy save rewrite. Visual acceptance pending.
+
+ST27 user correction: Hydration Carrier is restored as the first actual backpack, before Assault Panel; existing compatibility and authorization retained. ST22 acceptance uses a 1e-6 float tolerance at the authored .52 sleeve boundary, retaining the geometry limit.
