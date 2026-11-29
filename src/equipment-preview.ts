@@ -24,6 +24,7 @@ import {copyLinearRgbaToSrgbFlipped} from './equipment-thumbnail-color.ts';
 import {wardrobeGarmentThumbnail,wardrobeAccessoryThumbnail,isCosmeticThumbnailSlot} from './equipment-wardrobe-thumbnail.ts';
 import {inspectionPose,inspectionPoseFrame,type InspectionPoseId} from './operator-inspection-poses.ts';
 import {equipmentPreviewVisualKey} from './equipment-preview-visual-key.ts';
+import {clothesInspection} from './studio/clothes-inspection.ts';
 
 /** Optional explicit authored configuration is for isolated thumbnail capture only. */
 export type EquipmentThumbnailTarget=EquipmentInspectionTarget|
@@ -85,6 +86,7 @@ export class CampaignKitPreview{
  private hotspotLayer:HTMLDivElement|null=null;
  private zoomScale=1;
  private showHeldWeapon=true;
+ private clothesOnly=false;
  private inspectionPoseId:InspectionPoseId='low';
  private inspectionAnimation=true;
  private poseToggle:HTMLButtonElement|null=null;
@@ -227,6 +229,8 @@ export class CampaignKitPreview{
   weaponConfiguration?:WeaponConfiguration,magazines:readonly MagazineItem[]=[],
   wardrobe?:WardrobeOptions,forceHeldWeapon=false,thumbnail=false):void{
   if(!this.rig)return;
+  const clothes=this.clothesOnly&&!thumbnail;
+  if(clothes){const projected=clothesInspection(equipment,wardrobe);equipment=projected.equipment;wardrobe=projected.wardrobe;magazines=[];}
   const placements=carryPlacementLedger(equipment,magazines);
   poseOperator(this.rig,{x:0,z:0,heading:0,velocity:0,seconds:0,
    stride:0,injury:0,weapon,
@@ -238,7 +242,7 @@ export class CampaignKitPreview{
    medicalCarryLocation:placements.find(item=>item.kind==='medical')?.location,
    utilityCarryLocation:placements.find(item=>item.kind==='utility')?.location,
    flashCharges:equippedFlashCharges(equipment),
-   deterministic:true,...inspectionPoseFrame(this.inspectionPoseId,this.showHeldWeapon,thumbnail,forceHeldWeapon)},0);
+   deterministic:true,...inspectionPoseFrame(this.inspectionPoseId,this.showHeldWeapon&&!clothes,thumbnail,forceHeldWeapon)},0);
   this.idleBase={
    headY:this.rig.head.rotation.y,headX:this.rig.head.rotation.x,
    chestZ:this.rig.chest.rotation.z,weaponX:this.rig.weapon.rotation.x,
@@ -596,6 +600,11 @@ export class CampaignKitPreview{
   delete this.host.dataset.inspectedItem;
   delete this.host.dataset.inspectionVisible;
   this.draw();
+ }
+ setClothesOnly(enabled:boolean):void{
+  if(this.chromeOwner!=='studio'||enabled===this.clothesOnly)return;
+  this.clothesOnly=enabled;this.host.dataset.clothesOnly=String(enabled);
+  this.clearTransientSelection();this.repaintInspectionPose();
  }
  setWeaponPresentation(held:boolean):void{
   if(this.showHeldWeapon===held)return;
@@ -1017,7 +1026,7 @@ export class CampaignKitPreview{
   const bounce=Math.pow(Math.max(0,Math.sin(t*.8)),6)*.22;
   this.rig.hip.position.y=b.hipY-bounce;
   this.rig.chest.position.y=b.chestY-bounce;
-  this.rig.weapon.rotation.x=b.weaponX+(this.showHeldWeapon?settle*.055:0);
+  this.rig.weapon.rotation.x=b.weaponX+(this.showHeldWeapon&&!this.clothesOnly?settle*.055:0);
  }
  private draw(){
   if(!this.renderer)return;

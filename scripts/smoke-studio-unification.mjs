@@ -35,7 +35,7 @@ try{
   });
   const started=Date.now();
   try{
-   await page.goto(origin+'/studio-preview.html?operator=rook&category=head',{waitUntil:'domcontentloaded'});
+   await page.goto(origin+'/studio-preview.html?operator=rook&category=head&studioDebug=1',{waitUntil:'domcontentloaded'});
    const preview=page.locator('.fw-studio-equipment-preview canvas');
    await preview.waitFor({state:'visible',timeout:45000});
    await page.waitForFunction(()=>window.__studioAcceptance.draws>0,null,{timeout:30000});
@@ -93,6 +93,10 @@ try{
     await preview.waitFor({state:'visible',timeout:30000});
     await page.waitForFunction(id=>document.querySelector('[data-item-id="'+id+'"][data-equipped="true"]'),wanted);
     await page.getByRole('button',{name:'View',exact:true}).click();
+    await page.getByRole('button',{name:'Clothes only',exact:true}).click();
+    assert.equal(await page.locator('.fw-studio-equipment-preview').getAttribute('data-clothes-only'),'true');
+    await page.getByRole('button',{name:'Show full kit',exact:true}).click();
+    assert.equal(await page.locator('.fw-studio-equipment-preview').getAttribute('data-clothes-only'),'false');
     await page.getByLabel('Inspection pose',{exact:true}).selectOption('crouch');
     const debugOpened=context.waitForEvent('page');
     await page.getByRole('button',{name:'DEBUG',exact:true}).click();

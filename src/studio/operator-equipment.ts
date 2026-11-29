@@ -5,6 +5,7 @@ import {INSPECTION_POSES,inspectionPose,type InspectionPoseId} from '../operator
 import type {EquipmentThumbnailTarget} from '../equipment-preview.ts';
 import type {FieldCarryLocation} from '../equipment-field-inventory.ts';
 import type {LoadoutSlot} from '../equipment-loadouts.ts';
+import {studioClothingCategory} from './clothes-inspection.ts';
 import {recordCamoRecent} from '../operator-material-browser.ts';
 import {renderStudioAppearance,clearStudioAppearance} from './appearance-panel.ts';
 import type {AppearanceGroup,AppearanceTab} from './appearance-model.ts';
@@ -50,7 +51,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
  const azimuths=new Map<string,number>();
  const appearanceMemory=new Map<string,{groupId?:string;scroll:Map<string,number>;expanded?:Set<string>}>();
  const itemGroupMemory=new Map<string,string>();
- let mounted=false,held=true,inspectionPoseId:InspectionPoseId='low',inspectionAnimation=true;
+ let mounted=false,held=true,clothesOverride:boolean|null=null,inspectionPoseId:InspectionPoseId='low',inspectionAnimation=true;
  return (host,initial,actions:StudioWorkspaceActions)=>{
   if(initial.workspace!=='operators')throw new Error('Operator route required');
   if(mounted)throw new Error('Equipment workspace already mounted');
@@ -141,6 +142,11 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   viewAction('+',()=>workspace.preview?.zoomBy(1.18));
   viewAction('FIT',()=>{workspace.preview?.resetZoom();workspace.preview?.focusOn('full');});
   
+  const clothesToggle=doc.createElement('button');clothesToggle.type='button';
+  const clothesActive=()=>!referenceActive&&(clothesOverride??studioClothingCategory(route.category));
+  const syncClothes=()=>{const enabled=clothesActive();clothesToggle.textContent=enabled?'Show full kit':'Clothes only';clothesToggle.setAttribute('aria-pressed',String(enabled));weaponToggle.disabled=enabled;workspace.preview?.setClothesOnly(enabled);};
+  clothesToggle.addEventListener('click',()=>{if(!disposed&&!referenceActive){clothesOverride=!clothesActive();syncClothes();}});
+  viewMenu.append(clothesToggle);
   const weaponToggle=doc.createElement('button');weaponToggle.type='button';
    const syncWeapon=()=>{weaponToggle.textContent=held?'Hide weapon':'Show weapon';weaponToggle.setAttribute('aria-pressed',String(held));};
    syncWeapon();weaponToggle.addEventListener('click',()=>{if(!disposed){held=!held;workspace.preview?.setWeaponPresentation(held);syncWeapon();}});
@@ -153,7 +159,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    const idle=doc.createElement('button');idle.type='button';idle.textContent='IDLE';idle.setAttribute('aria-pressed',String(inspectionAnimation));
    idle.addEventListener('click',()=>{if(disposed)return;inspectionAnimation=!inspectionAnimation;idle.setAttribute('aria-pressed',String(inspectionAnimation));workspace.preview?.setInspectionAnimation(inspectionAnimation);});
    viewMenu.append(poses,idle);
-   viewAction('DEBUG',()=>{
+   if(new URLSearchParams(doc.defaultView?.location.search??'').get('studioDebug')==='1')viewAction('DEBUG',()=>{
     if(!snapshot||referenceActive)return;
     const fixture=captureStudioLabFixture(snapshot.member,held,inspectionPoseId);
     const url=studioLabFixtureUrl(fixture,doc.location.href);
@@ -162,7 +168,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   }
   function applyInspection(preview:NonNullable<Workspace['preview']>){
    preview.onWeaponVisibilityChange=value=>{held=value;syncWeapon();};
-   preview.setWeaponPresentation(held);
+   preview.setWeaponPresentation(held);syncClothes();
    if(ports.inspection){preview.setInspectionPose(inspectionPoseId);preview.setInspectionAnimation(inspectionAnimation);}
   }
   root.append(identity,rail,previewHost,viewControls,drawer,note);host.append(root);
@@ -203,7 +209,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    const group=STUDIO_GROUPS.find(g=>selected!==null&&g.slots.includes(selected));
    for(const [key,button] of controls)button.setAttribute('aria-pressed',String(group?.id===key));
    const preview=workspace.preview;
-   preview?.clearTransientSelection();
+   preview?.clearTransientSelection();syncClothes();
    if(!selected){drawer.hidden=true;gallery=null;workspace.retireGallery();preview?.focusOn('full');return;}
    drawer.hidden=false;itemHost.hidden=false;preview?.setSelectedSlot(selected);preview?.focusOn(previewFocusForOutfitterSlot(selected));
    const current=snapshot,id=current.member.id;
@@ -318,7 +324,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   try{refresh();}catch(error){dispose();throw error;}
   return {update(next:StudioRoute){
    if(disposed)return;if(next.workspace!=='operators')throw new Error('Operator route required');
-   const changed=next.operatorId!==route.operatorId;if(changed)closeReference(undefined,false);route=next;
+   const changed=next.operatorId!==route.operatorId;if(changed)closeReference(undefined,false);if(changed||next.category!==route.category)clothesOverride=null;route=next;
    if(changed)refresh();else showCategory();
   },back(){if(!operatorMenu.hidden){setOperatorMenu(false);return true;}if(!viewMenu.hidden){setViewOpen(false);return true;}if(referenceActive){closeReference();return true;}if(route.category){actions.selectCategory(null);return true;}return false;},dispose};
  };
