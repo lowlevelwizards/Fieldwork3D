@@ -37,7 +37,7 @@ try{
   try{
    await page.goto(origin+'/studio-preview.html?operator=rook&category=head&studioDebug=1',{waitUntil:'domcontentloaded'});
    const preview=page.locator('.fw-studio-equipment-preview canvas');
-   assert.equal(await page.locator('.fw-studio-equipment-identity select,.fw-studio-appearance-picker select,.fw-studio-view-menu select').count(),0,'native customization select returned');
+   assert.equal(await page.locator('.fw-studio-equipment-identity select,select.fw-studio-appearance-picker,.fw-studio-appearance-picker select,.fw-studio-view-menu select').count(),0,'native customization select returned');
    await preview.waitFor({state:'visible',timeout:45000});
    await page.waitForFunction(()=>window.__studioAcceptance.draws>0,null,{timeout:30000});
    const box=await preview.boundingBox();assert.ok(box&&box.width>=150&&box.height>=110,view.name+' viewport collapsed');
@@ -237,6 +237,31 @@ try{
      await page.waitForFunction(id=>document.querySelector('.fw-studio-appearance-host [data-choice-id="'+id+'"][aria-pressed="true"]'),savedSkin);
      if(await actions.getAttribute('aria-expanded')==='true')await actions.click();
      report.push({view:'restore-appearance',restored:true,undoRedo:true});
+     // Real material rails and physical detail cards, no platform menus.
+     await page.locator('[data-group="clothing"]').click();
+     const top=page.locator('.fw-studio-subcategories [data-slot="top"]');
+     if(await top.getAttribute('aria-pressed')!=='true')await top.click();
+     await page.locator('.fw-studio-drawer-tabs').getByRole('button',{name:'MATERIALS',exact:true}).click();
+     const fabric=page.locator('[data-appearance-group="fabric"]');
+     if(await fabric.count())await fabric.click();
+     const camo=page.locator('[data-material-mode="camo"]');
+     if(await camo.count()){
+      await camo.click();
+      assert.ok(await page.locator('.fw-studio-camo-library .fw-studio-print-card').count()>0,'camo mode empty');
+      await page.locator('.fw-studio-material-filters summary').first().click();
+      assert.equal(await page.locator('.fw-studio-camo-library select').count(),0,'native camouflage filter');
+      await page.locator('[data-material-mode="favorites"]').click();
+      await page.locator('[data-material-mode="solid"]').click();
+      assert.ok(await page.locator('.fw-studio-camo-library').isHidden(),'camo library remained under solids');
+     }
+     await page.locator('.fw-studio-drawer-tabs').getByRole('button',{name:'DETAILS',exact:true}).click();
+     const sleeves=page.locator('[data-appearance-group="sleeves"]');
+     if(await sleeves.count()){
+      await sleeves.click();const frames=page.locator('.fw-studio-appearance-host [data-thumbnail]');
+      assert.ok(await frames.count()>1,'sleeve finishes lack visual cards');
+      for(let i=0;i<await frames.count();i++){const frame=frames.nth(i);await frame.scrollIntoViewIfNeeded();await page.waitForFunction(el=>el.dataset.thumbnail!=='pending',await frame.elementHandle(),{timeout:20000});assert.equal(await frame.getAttribute('data-thumbnail'),'rendered');}
+     }
+     await page.locator('[data-group="head"]').click();
      await page.locator('.fw-studio-drawer-tabs').getByRole('button',{name:'ITEMS',exact:true}).click();
      assert.equal(await page.locator('.fw-studio-equipment-preview').getAttribute('data-visible-face'),'false');
      await writeFile(output+'/accessory-audit.json',JSON.stringify(accessories,null,2));

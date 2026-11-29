@@ -270,6 +270,9 @@ export class CampaignKitPreview{
  /** Fit the visible operator instead of a fixed rig origin. */
  private fitFullOperator():void{
   if(this.chromeOwner==='studio'&&this.rig){
+   // A new canonical fit supersedes any previously scheduled camera tween.
+   // Otherwise an old closure can write obsolete dimensions after this fit.
+   if(this.focusFrame!==null){cancelAnimationFrame(this.focusFrame);this.focusFrame=null;}
    this.rig.root.updateWorldMatrix(true,true);
    const bounds=visibleArmoryBounds(this.rig.root);
    this.studioBounds=bounds.isEmpty()?null:bounds;
