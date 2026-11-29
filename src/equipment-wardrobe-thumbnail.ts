@@ -40,7 +40,12 @@ export function wardrobeGarmentThumbnail(rig:OperatorRig,slot:LoadoutSlot,looks:
   const outer=top==='combat-shirt'||top==='smock-jacket'||top==='gorka-jacket'?v.newUpper.cuts[top]:null;
   const casual=top==='t-shirt'||top==='button-up-shirt'||top==='polo-shirt'||top==='tank-top'||top==='hoodie'||top==='casual-jacket'?v.casualShirts.cuts[top]:null;
   const model=blouse??outer??casual;
-  if(model)roots=all([model.torso,...model.upper,...model.lower,...model.cuffedLower,...model.rolledUpper]);
+  if(model){
+   roots=all([model.torso,...model.upper,...model.lower,...model.cuffedLower,...model.rolledUpper]);
+   // Casual cuts use the original fabric torso; a tank top deliberately
+   // has no added torso or sleeve geometry.
+   if(casual)roots.unshift({object:v.baseTorso,deep:false});
+  }
   else roots=[{object:v.baseTorso,deep:false},...rig.arms.flatMap(arm=>[{object:arm.upper,deep:false},{object:arm.lower,deep:false}])];
  }else if(slot==='legs'){
   const cut=looks.trousers;
