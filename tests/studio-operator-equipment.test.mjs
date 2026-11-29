@@ -23,6 +23,7 @@ function setup(){
  doc.body=doc.createElement('body');const host=doc.createElement('div');doc.body.append(host);
  const counts={previews:0,releases:0,galleries:0,retired:0,updates:0};const edits=[],views=[],galleries=[];
  let locked=false,accept=true,missing=false;const members=new Map(['rook','moss'].map(id=>[id,{id,weapon:'m4',appearanceSeed:1,loadout:{slots:{primary:'m4',head:'none',belt:'none'}},magazines:[]}]));
+ const originals=structuredClone(members);
  const source=()=>new Map([['primary',{value:'m4',options:[]}],['head',{value:'none',options:[]}],['belt',{value:'none',options:[]}]]);
  const workspace=createEquipmentWorkspace({
   createPreview:(host,id,w,seed,kit,config,mags,wardrobe,focus,azimuth)=>{
@@ -34,7 +35,7 @@ function setup(){
   },
   createGallery:options=>{counts.galleries++;const g={options,slot:null,root:options.host,show(s){this.slot=s;},getActive(){return this.slot;},dispose(){counts.retired++;}};galleries.push(g);return g;}
  });
- const operators=createStudioOperatorEquipment({readOperator:id=>missing||!members.has(id)?null:{member:members.get(id),sources:source(),locked,thumbnailTarget:(slot,itemId)=>({kind:'gear',slot,itemId})},
+ const operators=createStudioOperatorEquipment({readOriginal:id=>originals.get(id)??null,readOperator:id=>missing||!members.has(id)?null:{member:members.get(id),sources:source(),locked,thumbnailTarget:(slot,itemId)=>({kind:'gear',slot,itemId})},
   equip:(id,slot,itemId)=>{edits.push([id,slot,itemId]);if(!accept)return false;const m=members.get(id);members.set(id,{...m,loadout:{slots:{...m.loadout.slots,[slot]:itemId}}});return true;},onAdvanced:id=>edits.push(['advanced',id])},()=>workspace);
  const shell=mountStudioShell(host,{context:{mode:'quick',operatorId:'rook',returnTo:'board'},workspaces:{operators,arsenal:()=>({update(){},dispose(){}})},canLeave:()=>true,onClose:()=>{}});
  return {host,shell,counts,edits,views,galleries,workspace,lock:v=>locked=v,accept:v=>accept=v,missing:v=>missing=v,button:slot=>host.find(n=>n.dataset.slot===slot),group:id=>host.find(n=>n.dataset.group===id)};
@@ -82,4 +83,13 @@ test('view popover closes on operator or category changes rather than obscuring 
  view.click();assert.equal(view.attrs['aria-expanded'],'true');
  s.shell.selectOperator('moss','head');assert.equal(view.attrs['aria-expanded'],'false');
  s.shell.dispose();
+});
+
+test('saved-look comparison is read-only, retires editing callbacks and restores draft/category',()=>{
+ const s=setup();s.shell.selectCategory('head');s.galleries.at(-1).options.onEquip('head','ach');
+ const stale=s.galleries.at(-1).options;const compare=s.host.find(n=>n.tag==='button'&&n.textContent==='Compare saved look');
+ assert.equal(compare.disabled,false);compare.click();assert.equal(s.views[0].kit.slots.head,'none');assert.equal(s.shell.route.category,'head');
+ stale.onEquip('head','stale');assert.equal(s.edits.length,1);
+ const back=s.host.find(n=>n.tag==='button'&&n.textContent==='Return to editing');assert.equal(back.hidden,false);back.click();
+ assert.equal(s.views[0].kit.slots.head,'ach');assert.equal(s.galleries.at(-1).slot,'head');assert.equal(back.hidden,true);assert.equal(s.edits.length,1);s.shell.dispose();
 });

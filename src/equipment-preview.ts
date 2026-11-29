@@ -25,6 +25,7 @@ import {wardrobeGarmentThumbnail,wardrobeAccessoryThumbnail,isCosmeticThumbnailS
 import {inspectionPose,inspectionPoseFrame,type InspectionPoseId} from './operator-inspection-poses.ts';
 import {equipmentPreviewVisualKey} from './equipment-preview-visual-key.ts';
 import {clothesInspection} from './studio/clothes-inspection.ts';
+import {detachedCatalogModel} from './studio/catalog-preview-model.ts';
 import {studioThumbnailKey,readStudioThumbnail,rememberStudioThumbnail} from './studio/thumbnail-cache.ts';
 
 /** Optional explicit authored configuration is for isolated thumbnail capture only. */
@@ -450,8 +451,8 @@ export class CampaignKitPreview{
    this.draw();
   }
  }
- /** Catalog-only inspection uses the issued asset, never an unrelated tool.
-  * Concealed equipment remains unavailable rather than showing a proxy. */
+ /** A catalog shot may show a detached copy of the actual authored item.
+  * Live carry inspection still requires a physically visible mesh. */
  private catalogPreviewMesh(slot:LoadoutSlot,itemId:string,equipment:EquipmentLoadout,wardrobe?:WardrobeOptions):THREE.Object3D|null{
   if(!this.rig)return null;
   if(this.chromeOwner==='studio'&&slot==='utility'){
@@ -459,10 +460,16 @@ export class CampaignKitPreview{
    if(itemId==='utility-nvg'){
     const found:THREE.Object3D[]=[];
     this.rig.root.traverseVisible(node=>{if(node.userData.l15FunctionalNvg===true)found.push(node);});
-    return found[0]??null;
+    if(found[0])return found[0];
+    const layers=this.rig.visualKit.wardrobeHead.helmetField;
+    const shell=resolvedWardrobe(wardrobe,equipment).headwear;
+    return detachedCatalogModel((layers[shell]??layers.ach)?.modules['nvg-stowed']);
    }
   }
-  return this.previewGearMesh(slot,itemId,equipment,wardrobe);
+  const worn=this.previewGearMesh(slot,itemId,equipment,wardrobe);
+  if(!worn&&this.chromeOwner==='studio'&&slot==='medical'&&itemId==='medical-trauma'&&equipment.slots.medical===itemId)
+   return detachedCatalogModel(this.rig.medicalPouch);
+  return worn;
  }
  private previewGearMesh(slot:LoadoutSlot,itemId:string,
   equipment:EquipmentLoadout,wardrobe?:WardrobeOptions):THREE.Object3D|null{

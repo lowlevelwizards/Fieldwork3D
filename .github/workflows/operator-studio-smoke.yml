@@ -96,7 +96,7 @@ jobs:
       - name: Unified Studio integrated preview acceptance
         if: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'feat/studio-unification') || startsWith(github.head_ref, 'feat/studio-redesign')) }}
         env:
-          STUDIO_CATALOG_AUDIT: ${{ (startsWith(github.head_ref, 'feat/studio-redesign-carry') || startsWith(github.head_ref, 'feat/studio-redesign-polish') || startsWith(github.head_ref, 'feat/studio-redesign-acceptance')) && '1' || '0' }}
+          STUDIO_CATALOG_AUDIT: ${{ (startsWith(github.head_ref, 'feat/studio-redesign-carry') || startsWith(github.head_ref, 'feat/studio-redesign-polish') || startsWith(github.head_ref, 'feat/studio-redesign-acceptance') || startsWith(github.head_ref, 'feat/studio-redesign-parity')) && '1' || '0' }}
         run: node scripts/smoke-studio-unification.mjs
       - uses: actions/upload-artifact@v4
         if: ${{ always() && github.event_name == 'pull_request' && (startsWith(github.head_ref, 'feat/studio-unification') || startsWith(github.head_ref, 'feat/studio-redesign')) }}

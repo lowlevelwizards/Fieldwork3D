@@ -73,6 +73,13 @@ try{
     await page.getByRole('button',{name:'REDO ROOK',exact:true}).click();
     await page.waitForFunction(id=>document.querySelector('[data-item-id="'+id+'"][data-equipped="true"]'),wanted);
     await page.getByRole('button',{name:'Operator actions',exact:true}).click();
+    await page.getByRole('button',{name:'View',exact:true}).click();
+    await page.getByRole('button',{name:'Compare saved look',exact:true}).click();
+    await page.locator('.fw-studio-equipment[data-comparing=true]').waitFor({state:'visible'});
+    assert.ok(await page.locator('.fw-studio-equipment-drawer').isHidden(),'comparison exposed draft editor');
+    await page.screenshot({path:output+'/desktop-saved-comparison.png'});
+    await page.getByRole('button',{name:'Return to editing',exact:true}).click();
+    await page.waitForFunction(id=>document.querySelector('[data-item-id="'+id+'"][data-equipped="true"]'),wanted);
     const warmStart=Date.now();
     await page.getByLabel('Select operator',{exact:true}).selectOption('moss');
     await page.getByLabel('Select operator',{exact:true}).selectOption('rook');
@@ -157,6 +164,31 @@ try{
      await page.locator('.fw-field-inventory[data-carry-mode="unified"]').waitFor({state:'visible'});
      await page.screenshot({path:output+'/catalog-carry.png'});
      await page.getByRole('button',{name:'BACK TO ITEMS',exact:true}).click();
+     const accessories=[];
+     for(const [group,slot,kind] of [['head','head','facewear'],['head','head','eyewear'],['head','head','headset'],['clothing','legs','knees'],['clothing','hands','wrist']]){
+      const groupButton=page.locator('[data-group="'+group+'"]');
+      if(await groupButton.getAttribute('aria-pressed')!=='true')await groupButton.click();
+      const sub=page.locator('.fw-studio-subcategories [data-slot="'+slot+'"]');
+      if(await sub.count()&&await sub.getAttribute('aria-pressed')!=='true')await sub.click();
+      const items=page.locator('.fw-studio-drawer-tabs').getByRole('button',{name:'ITEMS',exact:true});
+      if(await items.isVisible()&&await items.getAttribute('aria-pressed')!=='true')await items.click();
+      await page.getByLabel('Item category',{exact:true}).selectOption(kind);
+      const rail=page.locator('.fw-studio-appearance-host .fw-studio-appearance-choices').first();
+      await rail.waitFor({state:'visible'});
+      const cards=rail.locator('[data-choice-id]');
+      assert.ok(await cards.count()>0,kind+' accessory coverage absent');
+      for(let i=0;i<await cards.count();i++){
+       const card=cards.nth(i);await card.scrollIntoViewIfNeeded();
+       const frame=card.locator('[data-thumbnail]');
+       await page.waitForFunction(el=>el.dataset.thumbnail!=='pending',await frame.elementHandle(),{timeout:20000});
+       accessories.push({kind,id:await card.getAttribute('data-choice-id'),state:await frame.getAttribute('data-thumbnail')});
+      }
+      await rail.evaluate(el=>{el.scrollLeft=0;});
+      await page.screenshot({path:output+'/accessories-'+kind+'.png'});
+     }
+     await writeFile(output+'/accessory-audit.json',JSON.stringify(accessories,null,2));
+     report.push({view:'accessory-catalog',total:accessories.length,missing:accessories.filter(x=>x.state==='unavailable'),states:accessories.reduce((acc,x)=>(acc[x.state]=(acc[x.state]??0)+1,acc),{})});
+     assert.ok(audit.filter(x=>['medical-trauma','utility-nvg'].includes(x.id)).every(x=>x.state==='rendered'),'authored catalog preview regression');
     }
    }else report.push({view:view.name,coldMs,initial,final:await page.evaluate(()=>({...window.__studioAcceptance}))});
    assert.deepEqual(errors,[],view.name+' page errors');

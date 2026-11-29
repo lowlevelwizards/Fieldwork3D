@@ -35,7 +35,7 @@ export function renderStudioAppearance(host:HTMLElement,groups:readonly Appearan
   const jobs=new Map<HTMLElement,{frame:HTMLElement;target:Thumbnail}>();
   const makeChoice=(choice:AppearanceChoice)=>{
    const b=doc.createElement('button');b.type='button';b.className='fw-studio-appearance-choice';
-   b.setAttribute('aria-pressed',String(choice.selected));b.disabled=locked||!!choice.disabled;
+   b.dataset.choiceId=choice.id;b.setAttribute('aria-pressed',String(choice.selected));b.disabled=locked||!!choice.disabled;
    if(choice.note)b.title=choice.note;
    if(choice.thumbnail){
     const frame=doc.createElement('span');frame.className='fw-studio-accessory-thumb';b.append(frame);

@@ -36,7 +36,7 @@ export function createStudioRosterDraft<T extends RosterLike>(initial:T,limit=40
   if(!changed)return false;
   current=clone(base);past.length=0;future.length=0;revision++;return true;
  }
- return {read:()=>clone(current),change,undo,redo,reset,
+ return {read:()=>clone(current),readBaseline:()=>clone(base),change,undo,redo,reset,
   get revision(){return revision;},get dirty(){return !same(current,base);},
   get undoOperator(){return past.at(-1)?.operatorId??null;},
   get redoOperator(){return future.at(-1)?.operatorId??null;}};
