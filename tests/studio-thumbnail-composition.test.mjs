@@ -36,7 +36,7 @@ test('field trousers retain their base leg fabric and visible hem/boot assembly'
 test('Studio mannequin includes exposed arm fabric/skin without changing legacy garment extraction',()=>{
  const skin=new THREE.MeshBasicMaterial(),cloth=new THREE.MeshBasicMaterial(),mesh=m=>new THREE.Mesh(new THREE.BoxGeometry(1,1,1),m);
  const torso=mesh(cloth),upper=mesh(skin),lower=mesh(skin),detail=new THREE.Group();detail.add(mesh(cloth));
- const rig={skinMaterial:skin,arms:[{upper,lower}],visualKit:{baseTorso:torso,fieldBlouses:{},casualShirts:{'tank-top':{torso:detail,upper:[],lower:[],cuffedLower:[],rolledUpper:[]}}}};
+ const rig={skinMaterial:skin,arms:[{upper,lower}],visualKit:{baseTorso:torso,fieldBlouses:{},casualShirts:{cuts:{'tank-top':{torso:detail,upper:[],lower:[],cuffedLower:[],rolledUpper:[]}}}}};
  const shot=wardrobeGarmentThumbnail(rig,'top',{top:'tank-top'},false,true);assert.ok(shot.children.some(m=>m.geometry===upper.geometry));assert.ok(shot.children.some(m=>m.geometry===lower.geometry));assert.equal(upper.parent,null);
 });
 test('gear mannequin includes body region and selected equipment only',()=>{
