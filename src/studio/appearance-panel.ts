@@ -33,9 +33,10 @@ export function renderStudioAppearance(host:HTMLElement,groups:readonly Appearan
   host.append(picker);const selected=picker.querySelector<HTMLElement>('[aria-pressed="true"]');if(selected)picker.scrollLeft=Math.max(0,selected.offsetLeft-picker.offsetLeft);
  }
  for(const group of [active]){
-  const section=doc.createElement('section');section.className='fw-studio-appearance-group';
+  const section=doc.createElement('section');section.className='fw-studio-appearance-group';section.dataset.appearanceTab=group.tab;
   const title=doc.createElement('h3');title.textContent=group.label;title.hidden=available.length>1;
   const rail=doc.createElement('div');rail.className='fw-studio-appearance-choices';
+  if(group.choices.some(c=>c.hex!==undefined))rail.dataset.palette='solid';
   const jobs=new Map<HTMLElement,{frame:HTMLElement;target:Thumbnail}>();
   const makeChoice=(choice:AppearanceChoice)=>{
    const b=doc.createElement('button');b.type='button';b.className='fw-studio-appearance-choice';
@@ -78,7 +79,7 @@ export function renderStudioAppearance(host:HTMLElement,groups:readonly Appearan
    const remembered=modes.find(mode=>memory?.expanded?.has(modeKey+':'+mode));
    let mode:Mode=remembered??(activePrint?'camo':'solid');
    const nav=doc.createElement('nav');nav.className='fw-studio-material-modes';nav.setAttribute('aria-label','Material type');
-   const printRail=doc.createElement('div');printRail.className='fw-studio-appearance-choices';
+   const printRail=doc.createElement('div');printRail.className='fw-studio-appearance-choices';printRail.dataset.palette='camo';
    const filters=doc.createElement('details');filters.className='fw-studio-material-filters';
    const summary=doc.createElement('summary');summary.textContent='Search & filters';filters.append(summary);
    const state=createCamoBrowseControls(filters,library.key,()=>paint(),'studio');

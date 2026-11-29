@@ -350,3 +350,13 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
  .fw-studio-equip-confirmed>.fw-outfitter-gallery-image,.fw-studio-equip-confirmed>.fw-studio-accessory-thumb,.fw-studio-equip-confirmed>.fw-studio-swatch,.fw-studio-equip-confirmed>.fw-studio-marking-thumb{animation:fw-studio-equip-confirm .32s ease-out both}
  @keyframes fw-studio-equip-confirm{0%{transform:scale(.92);opacity:.8}55%{transform:scale(1.035);opacity:1}100%{transform:scale(1);opacity:1}}
 }
+
+/* ST3: compact swatches, never shrink the touch target itself. */
+@media(orientation:portrait){
+ .fw-studio-appearance-choices[data-palette=solid]:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(56px,1fr));gap:4px;align-items:stretch;overflow:visible}
+ .fw-studio-appearance-choices[data-palette=solid]>.fw-studio-appearance-choice{min-width:0;min-height:50px;padding:3px;gap:3px;font-size:10px;overflow-wrap:anywhere}
+ .fw-studio-appearance-choices[data-palette=solid] .fw-studio-swatch,.fw-studio-appearance-group:has(.fw-studio-material-modes) .fw-studio-appearance-choices[data-palette=solid] .fw-studio-swatch{width:100%;height:26px;min-height:26px}
+ .fw-studio-equipment[data-drawer-size=expanded] .fw-studio-appearance-choices[data-palette=camo]:not([hidden]){display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:5px;overflow:visible}
+ .fw-studio-equipment[data-drawer-size=expanded] .fw-studio-print-card{min-width:0}
+ .fw-studio-equipment[data-drawer-size=expanded] .fw-studio-print-card .fw-studio-swatch{width:100%;height:42px}
+}
