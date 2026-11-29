@@ -389,3 +389,5 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 .fw-studio-color-menu:not([hidden]){position:absolute;top:100%;left:4px;z-index:13;display:grid;grid-template-columns:repeat(3,44px);gap:4px;padding:5px;background:var(--fw-panel-deep);border:1px solid var(--fw-panel-border);border-radius:6px}
 .fw-studio-color-menu button{height:44px;width:44px;display:grid;place-items:center;background:transparent;border:1px solid var(--fw-panel-border);border-radius:4px}
 .fw-studio-color-menu button[aria-pressed=true]{border-color:white}
+
+.fw-studio-detail-index-hint{margin:4px 8px;color:var(--fw-text-muted);font:600 12px var(--fw-font-menu)}

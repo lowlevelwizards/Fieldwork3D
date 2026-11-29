@@ -13,7 +13,7 @@ export function clearStudioAppearance(host:HTMLElement){retire.get(host)?.();ret
 /** Small, scoped DOM surface; real authored textile pixels, no new WebGL. */
 export function renderStudioAppearance(host:HTMLElement,groups:readonly AppearanceGroup[],tab:AppearanceTab,
  locked:boolean,onChoose:(groupId:string,choiceId:string)=>void,
- memory?:{groupId?:string;scroll:Map<string,number>;expanded?:Set<string>},
+ memory?:{groupId?:string;scroll:Map<string,number>;expanded?:Set<string>;detailIndexOnly?:boolean},
  renderThumbnail?:(target:Thumbnail)=>Promise<string|null>|null,onGroupActive?:(id:string)=>void){
  const doc=host.ownerDocument;clearStudioAppearance(host);
  const available=groups.filter(g=>g.tab===tab);
@@ -26,15 +26,16 @@ export function renderStudioAppearance(host:HTMLElement,groups:readonly Appearan
   if(tab==='details'&&available.some(g=>/^(helmet-|pasgt-|m1-|m56-|ssh40-|beret-)/.test(g.id))){
    const sections=studioHelmetDetailSections(available);
    if(sections.size>1){
-    const selected=studioHelmetDetailSection(active.id);
+    const selected=memory?.detailIndexOnly?'':studioHelmetDetailSection(active.id);
     visibleGroups=sections.get(selected)??available;
     const index=doc.createElement('nav');index.className='fw-studio-detail-index';index.setAttribute('aria-label','Helmet detail categories');
     for(const [name,entries] of sections){
      const b=doc.createElement('button');b.type='button';b.textContent=name;b.dataset.detailSection=name;b.setAttribute('aria-pressed',String(name===selected));
-     b.addEventListener('click',()=>{if(!host.contains(index)||name===selected)return;const state=memory??{scroll:new Map<string,number>()};state.groupId=entries[0].id;renderStudioAppearance(host,groups,tab,locked,onChoose,state,renderThumbnail,onGroupActive);host.querySelector<HTMLButtonElement>('[data-detail-section="'+name+'"]')?.focus({preventScroll:true});});
+     b.addEventListener('click',()=>{if(!host.contains(index)||name===selected)return;const state=memory??{scroll:new Map<string,number>()};state.detailIndexOnly=false;state.groupId=entries[0].id;renderStudioAppearance(host,groups,tab,locked,onChoose,state,renderThumbnail,onGroupActive);host.querySelector<HTMLButtonElement>('[data-detail-section="'+name+'"]')?.focus({preventScroll:true});});
      index.append(b);
     }
     host.append(index);
+    if(memory?.detailIndexOnly){const hint=doc.createElement('p');hint.className='fw-studio-detail-index-hint';hint.textContent='Choose a helmet detail to inspect.';host.append(hint);return;}
    }
   }
   const picker=doc.createElement('nav');picker.className='fw-studio-appearance-picker';picker.setAttribute('aria-label','Appearance settings');

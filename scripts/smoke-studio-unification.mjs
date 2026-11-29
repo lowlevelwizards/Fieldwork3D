@@ -301,6 +301,11 @@ try{
      await page.waitForFunction(id=>document.querySelector('.fw-studio-appearance-host [data-choice-id="'+id+'"][aria-pressed="true"]'),savedSkin);
      if(await actions.getAttribute('aria-expanded')==='true')await actions.click();
      report.push({view:'restore-appearance',restored:true,undoRedo:true});
+     await page.getByRole('button',{name:'‹ Back to equipment',exact:true}).click();
+     assert.equal(await page.locator('.fw-studio-equipment-preview').getAttribute('data-visible-face'),'false');
+     await page.getByRole('button',{name:'Operator identification color',exact:true}).click();
+     const color=page.locator('.fw-studio-color-menu [aria-pressed="false"]').first();const chosenColor=await color.getAttribute('data-squad-color');await color.click();
+     await page.getByRole('button',{name:'Operator identification color',exact:true}).click();assert.equal(await page.locator('.fw-studio-color-menu [aria-pressed="true"]').getAttribute('data-squad-color'),chosenColor);await page.getByRole('button',{name:'Operator identification color',exact:true}).click();
      // Real material rails and physical detail cards, no platform menus.
      await page.locator('[data-group="clothing"]').click();
      const top=page.locator('.fw-studio-subcategories [data-slot="top"]');

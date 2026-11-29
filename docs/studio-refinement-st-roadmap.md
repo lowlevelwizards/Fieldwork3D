@@ -23,3 +23,6 @@ Component-specific crops and helmet viewing directions, explicit reset to curren
 
 ## ST10
 Dedicated identity drawer, inline rename pencil and shared persisted identification palette for Standalone, Quick and Campaign. Campaign uses existing authority. Physical-device acceptance and final back routing remain open.
+
+## ST11
+Back now closes transient palettes, views and references first, then Identity or secondary, helmet detail index, item settings and accessory context before returning to the operator overview. Updated identity and color browser assertions; release validation remains pending. ST5b global/category clear remains open; no unvalidated additional production merge.
