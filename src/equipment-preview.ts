@@ -28,7 +28,7 @@ import {studioFullViewDistance,STUDIO_OVERVIEW_PITCH} from './studio/full-view-f
 import {studioThumbnailKey,readStudioThumbnail,rememberStudioThumbnail} from './studio/thumbnail-cache.ts';
 import {buildGlockAppearance,clearGlockAppearance} from './weapons/geometry/glock-family-silhouettes.ts';
 import type {GlockRecipe} from './arsenal/glock-saved-builds.ts';
-import {studioEquipEnvelope,studioPoseProgress,nextStudioIdlePose} from './studio/presentation-context.ts';
+import {studioEquipEnvelope,studioPoseProgress,nextStudioIdlePose,studioHeadApproach} from './studio/presentation-context.ts';
 import type {HandlingTransition} from './breach-handling-transition.ts';
 
 /** Optional explicit authored configuration is for isolated thumbnail capture only. */
@@ -104,6 +104,9 @@ export class CampaignKitPreview{
  private studioPendingFeedback:{slot:LoadoutSlot;physical:boolean}|null=null;
  private studioIdleVariation=false;
  private studioIdleNextAt=0;
+ private studioDebugWitness=false;
+ private studioBodyScales:readonly number[]|null=null;
+ private studioHeadSampleAt=0;
  private studioFeedback:{at:number;nodes:{node:THREE.Object3D;y:number}[];pitch:number;yaw:number}|null=null;
  private poseToggle:HTMLButtonElement|null=null;
  onWeaponVisibilityChange:((held:boolean)=>void)|null=null;
@@ -159,6 +162,7 @@ export class CampaignKitPreview{
   host.setAttribute('aria-keyshortcuts','ArrowLeft ArrowRight Home');
   this.updateOrientationLabel();
   const profile=this.chromeOwner==='studio'&&new URLSearchParams(window.location.search).get('studioDebug')==='1';
+  this.studioDebugWitness=profile;
   let phaseStart=profile?performance.now():0;
   const phase=(name:string)=>{if(!profile)return;const end=performance.now();performance.measure('studio-preview:'+name,{start:phaseStart,end});phaseStart=end;};
   try{
@@ -207,7 +211,7 @@ export class CampaignKitPreview{
   if(this.operatorId===id)return;
   this.clearStudioFeedback();this.studioPoseMotion=null;this.studioPendingFeedback=null;this.studioRenderedFraction=0;
   this.operatorId=id;
-  this.studioBounds=null;
+  this.studioBounds=null;this.studioBodyScales=null;this.studioHeadSampleAt=0;
   this.releaseThumbnailRig();
   this.visualKey=null;this.thumbnailRevision++;if(this.chromeOwner!=='studio')this.modelThumbCache.clear();
   // Retire prior person's inspection without painting a stale, detached host.
@@ -234,6 +238,8 @@ export class CampaignKitPreview{
   const key=equipmentPreviewVisualKey(this.operatorId,weapon,appearanceSeed,
    equipment,weaponConfiguration,magazines,wardrobe);
   if(key===this.visualKey)return;
+  const retainHead=this.chromeOwner==='studio'&&this.visualKey!==null&&this.inspectionAnimation&&!document.hidden&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const previousPitch=this.rig.head.rotation.x,previousYaw=this.rig.head.rotation.y;
   this.visualKey=key;
   this.studioPoseMotion=null;this.studioPendingFeedback=null;
   this.host.dataset.studioPoseMotion='settled';
@@ -241,6 +247,7 @@ export class CampaignKitPreview{
   this.thumbnailRevision++;
   if(this.chromeOwner!=='studio')this.modelThumbCache.clear();
   this.poseForThumb(weapon,appearanceSeed,equipment,weaponConfiguration,magazines,wardrobe);
+  if(retainHead){const head=this.rig.head;head.rotation.x+=THREE.MathUtils.clamp(previousPitch-head.rotation.x,-.35,.35);head.rotation.y+=THREE.MathUtils.clamp(previousYaw-head.rotation.y,-.40,.40);this.studioHeadSampleAt=performance.now();}
   this.fitFullOperator();
   this.refreshInspection();
   this.refreshSelectionDot();
@@ -1239,6 +1246,7 @@ export class CampaignKitPreview{
  private applyInspectionIdle(t:number):void{
   if(!this.rig||!this.idleBase)return;
   const b=this.idleBase;
+  const lastPitch=this.rig.head.rotation.x,lastYaw=this.rig.head.rotation.y;
   // Smooth low-amplitude breathing; slight occasional independent gaze.
   const glanceCycle=t%13,glanceWindow=Math.max(0,1-
    Math.abs(glanceCycle-6.5)/2.0);
@@ -1264,6 +1272,18 @@ export class CampaignKitPreview{
    this.rig.head.rotation.x+=feedback.pitch*motion.gaze;this.rig.head.rotation.y+=feedback.yaw*motion.gaze;
    if(motion.done)this.clearStudioFeedback();
   }
+  if(this.chromeOwner==='studio'){
+   const now=performance.now(),dt=this.studioHeadSampleAt?(now-this.studioHeadSampleAt)/1000:.033;this.studioHeadSampleAt=now;
+   this.rig.head.rotation.x=studioHeadApproach(lastPitch,this.rig.head.rotation.x,dt);
+   this.rig.head.rotation.y=studioHeadApproach(lastYaw,this.rig.head.rotation.y,dt);
+  }
+ }
+ private verifyStudioBodyScales():void{
+  if(!this.studioDebugWitness||!this.rig)return;
+  const r=this.rig,scales=[r.root,r.legacyFrame,r.hip,r.chest,r.head].flatMap(node=>[node.scale.x,node.scale.y,node.scale.z]);
+  const baseline=this.studioBodyScales??scales;this.studioBodyScales=baseline;
+  const d=this.host.dataset;d.studioScaleChecks=String(Number(d.studioScaleChecks??0)+1);
+  if(scales.some((value,i)=>!Number.isFinite(value)||Math.abs(value-baseline[i])>1e-6))d.studioScaleFailures=String(Number(d.studioScaleFailures??0)+1);
  }
  private draw(){
   if(!this.renderer)return;
@@ -1302,6 +1322,7 @@ export class CampaignKitPreview{
   if(this.inspectionBox?.visible)this.inspectionBox.updateMatrixWorld(true);
   if(this.carryMarker&&this.selectedCarryLocation==='backpack')
    this.carryMarker.visible=Math.cos(this.azimuth)<-.2;
+  this.verifyStudioBodyScales();
   this.renderer.render(this.scene,this.camera);
   this.syncHotspots();
  }

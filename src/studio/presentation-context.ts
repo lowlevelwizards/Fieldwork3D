@@ -23,3 +23,11 @@ export function studioPoseProgress(elapsed:number,secondaryChanged:boolean){
 export function nextStudioIdlePose(pose:InspectionPoseId):InspectionPoseId{
  return pose==='low'?'ready':pose==='ready'?'high':'low';
 }
+
+/** Bounded, time-based head response from the last displayed angle, not
+ * from an accumulated Euler offset. Retargets smoothly during rapid equips. */
+export function studioHeadApproach(current:number,target:number,elapsed:number){
+ const dt=Math.max(0,Math.min(.10,elapsed));
+ const delta=Math.atan2(Math.sin(target-current),Math.cos(target-current));
+ return Math.abs(delta)<.001?target:current+delta*(1-Math.exp(-16*dt));
+}
