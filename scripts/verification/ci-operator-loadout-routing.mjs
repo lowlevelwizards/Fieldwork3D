@@ -71,6 +71,7 @@ export const specs={
     "studio-preview.html",
     "src/studio/**",
     "src/equipment-wardrobe-thumbnail.ts",
+    "src/equipment-preview.ts",
     "scripts/smoke-studio-unification.mjs",
     "src/operator-studio.ts",
     "src/operator-studio-graphic-lighting.ts",
