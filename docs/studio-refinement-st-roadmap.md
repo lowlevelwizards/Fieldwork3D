@@ -11,3 +11,6 @@ F ST36–39: performance, mode parity, visual review and production release.
 Observed persistent horizontal-only orbit, crowded head options, insufficient drawer extension, bare garment thumbnails, inconsistent selection, facewear black, sleeve/marking clipping, confusing carry, repetitive head response. Source confirms slot-wide groups, binary height cap, fixed marking mounts, broad garment palettes, belt-required sidearm quote, horizontal pointer delta and shared reaction envelope. Exact facewear/clipping causes and actual device performance remain unverified.
 ## Gates
 Commit discrete stages on feature branch, group releases; run targeted type/build and relevant regression/browser smoke; do not merge if previous production Pages deployment unresolved; verify expected public build after merge. Do not claim physical-device validation from Chromium. No gameplay or schema changes unless necessary and explicitly scoped.
+
+## Initial checkpoint
+ST0–4 implemented on feature/st-studio-refinement-a; ST5a white frames implemented. ST5b optional removal and ST6 responsive polish remain open. Identity remains in head details pending ST10, not removed. CI and physical-device acceptance pending. No release merge authorized until critical checks pass and Release A is complete.

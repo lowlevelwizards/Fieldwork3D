@@ -326,8 +326,7 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
  .fw-studio-equipment[data-drawer-size=focused] .fw-studio-equipment-drawer{max-height:min(52dvh,max(120px,calc(100dvh - 260px)))}
  .fw-studio-equipment[data-drawer-size=expanded] .fw-studio-equipment-drawer{max-height:min(68dvh,max(120px,calc(100dvh - 210px)))}
  .fw-studio-equipment[data-drawer-dragging=true] .fw-studio-equipment-drawer{max-height:var(--studio-drawer-drag-height);height:var(--studio-drawer-drag-height)}
- .fw-studio-equipment[data-drawer-size=expanded] .fw-studio-view-controls{min-height:32px}
- .fw-studio-equipment[data-drawer-size=expanded] .fw-studio-view-controls>button{min-height:32px}
+
 }
 
 /* SP9a: one material surface with mutually exclusive solid, camo and favorite rails. */
