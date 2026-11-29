@@ -6,7 +6,7 @@ import {emptySecondaryEquipment,initialSecondaryEquipment,readSecondaryEquipment
 import {normalizeGlockCustomization} from '../weapons/geometry/glock-customization.ts';
 import {quoteUnifiedPreparation} from '../equipment-unified-preparation.ts';
 import type {RosterMember,RosterState} from '../breach-roster.ts';
-export function captureStudioSecondary(member:RosterMember):GlockRecipe|null{
+export function captureStudioSecondary(member:Pick<RosterMember,'loadout'>):GlockRecipe|null{
  const s=member.loadout.secondary;
  return s?.weapon?{version:1,model:s.weapon,holster:s.holster,spares:s.spareMagazines.map(m=>m.location),
   customization:normalizeGlockCustomization(s.weapon,s.customization)}:null;
