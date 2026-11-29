@@ -19,7 +19,7 @@ class Node {
  find(predicate){if(predicate(this))return this;for(const c of this.children){const hit=c.find(predicate);if(hit)return hit;}}
 }
 function setup(){
- const doc={activeElement:null,createElement(tag){return new Node(this,tag);}};
+ const doc={activeElement:null,defaultView:{confirm:()=>true,location:{search:''}},createElement(tag){return new Node(this,tag);}};
  doc.body=doc.createElement('body');const host=doc.createElement('div');doc.body.append(host);
  const counts={previews:0,releases:0,galleries:0,retired:0,updates:0};const edits=[],views=[],galleries=[];
  let locked=false,accept=true,missing=false;const members=new Map(['rook','moss'].map(id=>[id,{id,weapon:'m4',appearanceSeed:1,loadout:{slots:{primary:'m4',head:'none',belt:'none'}},magazines:[]}]));
@@ -35,10 +35,10 @@ function setup(){
   },
   createGallery:options=>{counts.galleries++;const g={options,slot:null,root:options.host,show(s){this.slot=s;},getActive(){return this.slot;},dispose(){counts.retired++;}};galleries.push(g);return g;}
  });
- const operators=createStudioOperatorEquipment({readOriginal:id=>originals.get(id)??null,readOperator:id=>missing||!members.has(id)?null:{member:members.get(id),sources:source(),locked,thumbnailTarget:(slot,itemId)=>({kind:'gear',slot,itemId})},
+ const operators=createStudioOperatorEquipment({readOriginal:id=>originals.get(id)??null,resetAppearance:id=>{const m=members.get(id);members.set(id,{...m,wardrobe:originals.get(id).wardrobe});return true;},readOperator:id=>missing||!members.has(id)?null:{member:members.get(id),sources:source(),locked,thumbnailTarget:(slot,itemId)=>({kind:'gear',slot,itemId})},
   equip:(id,slot,itemId)=>{edits.push([id,slot,itemId]);if(!accept)return false;const m=members.get(id);members.set(id,{...m,loadout:{slots:{...m.loadout.slots,[slot]:itemId}}});return true;},onAdvanced:id=>edits.push(['advanced',id])},()=>workspace);
  const shell=mountStudioShell(host,{context:{mode:'quick',operatorId:'rook',returnTo:'board'},workspaces:{operators,arsenal:()=>({update(){},dispose(){}})},canLeave:()=>true,onClose:()=>{}});
- return {host,shell,counts,edits,views,galleries,workspace,lock:v=>locked=v,accept:v=>accept=v,missing:v=>missing=v,button:slot=>host.find(n=>n.dataset.slot===slot),group:id=>host.find(n=>n.dataset.group===id)};
+ return {host,shell,counts,edits,views,galleries,workspace,members,lock:v=>locked=v,accept:v=>accept=v,missing:v=>missing=v,button:slot=>host.find(n=>n.dataset.slot===slot),group:id=>host.find(n=>n.dataset.group===id)};
 }
 test('actual workspace owner reuses preview and gallery for category changes; drawer closes and reopens',()=>{
  const s=setup();assert.equal(s.counts.previews,1);assert.equal(s.counts.galleries,0);
@@ -92,4 +92,17 @@ test('saved-look comparison is read-only, retires editing callbacks and restores
  stale.onEquip('head','stale');assert.equal(s.edits.length,1);
  const back=s.host.find(n=>n.tag==='button'&&n.textContent==='Return to editing');assert.equal(back.hidden,false);back.click();
  assert.equal(s.views[0].kit.slots.head,'ach');assert.equal(s.galleries.at(-1).slot,'head');assert.equal(back.hidden,true);assert.equal(s.edits.length,1);s.shell.dispose();
+});
+
+test('restore saved appearance preserves equipped changes and is unavailable for a clean look',()=>{
+ const s=setup();const restore=s.host.find(n=>n.textContent==='Restore saved appearance');assert.equal(restore.disabled,true);
+ const m=s.members.get('rook');s.members.set('rook',{...m,wardrobe:{test:'edited'}});
+ s.shell.selectCategory('head');s.galleries.at(-1).options.onEquip('head','ach');assert.equal(restore.disabled,false);
+ restore.click();assert.equal(s.members.get('rook').wardrobe,undefined);assert.equal(s.members.get('rook').loadout.slots.head,'ach');assert.equal(restore.disabled,true);s.shell.dispose();
+});
+
+test('named view shortcuts use the heading-zero world axes, not local authoring axes',()=>{
+ const s=setup();for(const [label,angle] of [['Front',0],['Side',Math.PI/2],['Back view',Math.PI]]){
+  s.host.find(n=>n.textContent===label).click();assert.equal(s.views[0].azimuth,angle);
+ }s.shell.dispose();
 });

@@ -32,6 +32,7 @@ type PanelMount=(host:HTMLElement,id:string,view:{current:()=>boolean;preview:(m
 export type StudioEquipmentPorts=Readonly<{
  readOperator:(id:string)=>StudioEquipmentSnapshot|null;
  readOriginal?:(id:string)=>Member|null;
+ resetAppearance?:(id:string)=>boolean;
  equip:(id:string,slot:LoadoutSlot,itemId:string)=>boolean;
  inspection?:boolean;
  identity?:Readonly<{rename:(id:string,name:string)=>boolean;reroll?:(id:string)=>boolean}>;
@@ -86,7 +87,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   const operatorMenuToggle=doc.createElement('button');operatorMenuToggle.type='button';operatorMenuToggle.textContent='•••';operatorMenuToggle.setAttribute('aria-label','Operator actions');operatorMenuToggle.setAttribute('aria-expanded','false');
   const setOperatorMenu=(open:boolean)=>{operatorMenu.hidden=!open;operatorMenuToggle.setAttribute('aria-expanded',String(open));};
   operatorMenuToggle.addEventListener('click',()=>{setViewOpen(false);setOperatorMenu(operatorMenu.hidden);});
-  if(ports.identity||ports.history||ports.references||ports.carry||ports.presets)identity.append(operatorMenuToggle,operatorMenu);
+  if(ports.identity||ports.history||ports.references||ports.carry||ports.presets||ports.resetAppearance)identity.append(operatorMenuToggle,operatorMenu);
   const identityActions=doc.createElement('div');identityActions.className='fw-studio-identity-actions';
   const identityButtons:HTMLButtonElement[]=[];
   if(ports.identity){
@@ -114,6 +115,12 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   const redo=history?historyAction('REDO',history.redo):null;
   const reset=history?historyAction('RESET ALL',history.reset):null;
   if(history)operatorMenu.append(historyControls);
+  const restoreLook=ports.resetAppearance?doc.createElement('button'):null;
+  if(restoreLook){restoreLook.type='button';restoreLook.textContent='Restore saved appearance';restoreLook.disabled=true;operatorMenu.append(restoreLook);
+   restoreLook.addEventListener('click',()=>{if(disposed||referenceActive||comparing||!snapshot||snapshot.locked||restoreLook.disabled)return;
+    if(!doc.defaultView?.confirm('Restore this operator’s saved appearance? Equipped items, inventory and other operators will be kept.'))return;
+    const ok=ports.resetAppearance?.(snapshot.member.id);refresh();if(!ok)setNote('Saved appearance is unavailable for the current equipment.');
+   });}
   let libraryChoice:'presets'|'references'=ports.presets?'presets':'references';
   const libraryButton=ports.references||ports.presets?doc.createElement('button'):null;
   if(libraryButton){libraryButton.type='button';libraryButton.textContent='LIBRARY';operatorMenu.append(libraryButton);libraryButton.addEventListener('click',()=>{if(!referenceActive)openReference(libraryChoice);});}
@@ -145,8 +152,11 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   viewAction('↷',()=>workspace.preview?.rotateBy(45)).setAttribute('aria-label','Rotate right');
   viewAction('−',()=>workspace.preview?.zoomBy(.85)).setAttribute('aria-label','Zoom out');
   viewAction('+',()=>workspace.preview?.zoomBy(1.18)).setAttribute('aria-label','Zoom in');
-  viewAction('Front',()=>workspace.preview?.setAzimuth(-Math.PI/2));
-  viewAction('Back view',()=>workspace.preview?.setAzimuth(Math.PI/2));
+  // The posed rig's heading zero points along world +X (the canonical
+  // authoring -Z axis is rotated by the legacy compatibility frame).
+  viewAction('Front',()=>workspace.preview?.setAzimuth(0));
+  viewAction('Side',()=>workspace.preview?.setAzimuth(Math.PI/2));
+  viewAction('Back view',()=>workspace.preview?.setAzimuth(Math.PI));
   viewAction('FIT',()=>{workspace.preview?.resetZoom();workspace.preview?.focusOn('full');});
   
   const clothesToggle=doc.createElement('button');clothesToggle.type='button';
@@ -190,8 +200,9 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   function select(slot:LoadoutSlot){if(!disposed&&!referenceActive&&!comparing&&snapshot?.sources.has(slot))actions.selectCategory(route.category===slot?null:slot);}
   function setNote(message:string){note.textContent=message;note.hidden=!message;}
   function updateComparisonButton(){
-   if(!compare)return;
    const original=snapshot&&ports.readOriginal?.(snapshot.member.id);
+   if(restoreLook)restoreLook.disabled=comparing||referenceActive||!snapshot||snapshot.locked||!original||JSON.stringify(original.wardrobe)===JSON.stringify(snapshot.member.wardrobe);
+   if(!compare)return;
    compare.disabled=comparing||referenceActive||!original||JSON.stringify(original)===JSON.stringify(snapshot?.member);
   }
   function startComparison(){
