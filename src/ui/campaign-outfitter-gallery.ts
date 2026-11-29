@@ -32,7 +32,7 @@ export type OutfitterGalleryOptions={
  scrollPositions?:Map<string,number>;
  onInspect?:(slot:LoadoutSlot,id:string)=>void;
  onSelectCategory?:(slot:LoadoutSlot)=>void;
- onAdvanced:()=>void;
+ onAdvanced?:()=>void;
 };
 type Choice={id:string;label:string;mass:string;kind:'gear';
  issued:boolean;equipped:boolean;reason?:string;};
@@ -126,7 +126,7 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
   if(!source)return [] as Choice[];
   const result:Choice[]=[];
   for(const option of [...source.options]){
-   const id=option.value,item=itemDefinition(id);
+   const id=option.value,physicalId=option.dataset?.physicalId??id,item=itemDefinition(physicalId);
    if(!id)continue;
    const current=id===source.value;
    if(slot==='primary'&&option.dataset?.catalogName){
@@ -136,13 +136,13 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
    }
    if(!item)continue;
    const carrier=slot==='rig'||slot==='belt'||slot==='backpack';
-   const quote=carrier&&!current?quoteCarryGearChange(
+   const quote=carrier&&!current&&!option.dataset?.physicalId?quoteCarryGearChange(
     options.kit,options.magazines,slot as 'rig'|'belt'|'backpack',
-    id,inventory):null;
+    physicalId,inventory):null;
    const unavailable=!current&&(options.locked||
     option.disabled||(quote!==null&&!quote.ok));
-   const delta=item.massKg-(itemDefinition(source.value)?.massKg??0);
-   result.push({id,label:item.name,mass:current?'EQUIPPED':
+   const delta=item.massKg-(itemDefinition(options.kit.slots[slot])?.massKg??0);
+   result.push({id,label:option.dataset?.catalogName??item.name,mass:current?'EQUIPPED':
     (delta>=0?'+':'')+delta.toFixed(2)+' KG',
     kind:'gear',equipped:current,issued:!unavailable,
     reason:quote&&!quote.ok?quote.reason:options.locked?
@@ -185,7 +185,7 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
     }
    }
   }
-  if(['primary','rig','belt','backpack','utility','tactical'].includes(active)){
+  if(options.onAdvanced&&['primary','rig','belt','backpack','utility','tactical'].includes(active)){
    const carry=action('ARRANGE MAGAZINES & TOOLS',options.onAdvanced,
     'fw-outfitter-context-action fw-outfitter-carry-action');
    carry.disabled=options.locked;context.append(carry);

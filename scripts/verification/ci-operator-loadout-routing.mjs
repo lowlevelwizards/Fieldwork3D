@@ -68,6 +68,10 @@ export const specs={
   ],
   "operator-studio-smoke": [
     "operator-studio.html",
+    "studio-preview.html",
+    "src/studio/**",
+    "src/equipment-wardrobe-thumbnail.ts",
+    "scripts/smoke-studio-unification.mjs",
     "src/operator-studio.ts",
     "src/operator-studio-graphic-lighting.ts",
     "src/operator-wardrobe-head-visuals.ts",

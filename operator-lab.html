@@ -274,7 +274,7 @@ main[data-lab-active="poses"] #weapon{display:none}
   <a href="./operator-lab.html?retry=1">RETRY LAB</a>
   <a href="./index.html">BACK TO BATTLE</a>
 </aside>
-<header><strong>FIELDWORK / OPERATOR LAB</strong><nav style="display:flex;gap:10px;align-items:center"><a href="./operator-lab.html?tab=poses">POSES</a><a href="./casualty-transport-lab.html">TRANSPORT</a><a href="./index.html">← BATTLE</a></nav></header>
+<header><strong>FIELDWORK / OPERATOR LAB</strong><nav style="display:flex;gap:10px;align-items:center"><a href="./operator-lab.html?tab=poses">POSES</a><a href="./studio-preview.html">STUDIO</a><a href="./casualty-transport-lab.html">TRANSPORT</a><a href="./index.html">← BATTLE</a></nav></header>
 <output id="diagnosticText" aria-live="off"></output>
 <output id="modelAxisLegend" aria-label="Operator model coordinate convention">
   MODEL AXES: FORWARD −Z · RIGHT +X · UP +Y
@@ -665,7 +665,20 @@ These are display positions of actual carried items, not extra inventory.</p>
 (function(){
  const main=document.querySelector('main[data-lab-active]');
  if(!main)return;
- const tabs=[...document.querySelectorAll('[data-lab-tab]')];
+ const requested=new URLSearchParams(location.search),diagnosticOnly=requested.get('diagnostics')==='1';
+ const allTabs=[...document.querySelectorAll('[data-lab-tab]')];
+ if(diagnosticOnly){
+  document.body.dataset.diagnosticOnly='true';
+  for(const tab of allTabs)if(['motion','actions'].includes(tab.dataset.labTab))tab.hidden=true;
+  const fixture=allTabs.find(t=>t.dataset.labTab==='appearance');if(fixture)fixture.textContent='FIXTURE / FIT';
+  const title=document.querySelector('header strong');if(title)title.textContent='FIELDWORK / DIAGNOSTICS';
+  const panel=document.getElementById('wardrobePanel');if(panel){panel.open=true;panel.querySelector('summary').textContent='FIT / ARTWORK DIAGNOSTICS';}
+  for(const id of ['outfitLibrary','appearanceItemBrowser','headwearSilhouetteReview','wardrobeFabricCamo','wardrobeAccessories','wardrobePlacement','garmentFinishControls','wardrobeReset']){
+   const item=document.getElementById(id);if(item)item.hidden=true;
+  }
+  const recipe=document.getElementById('wardrobeRecipe')?.closest('.row');if(recipe)recipe.hidden=true;
+ }
+ const tabs=allTabs.filter(t=>!t.hidden);
  const hint=document.getElementById('labCategoryHint');
  const descriptions={appearance:'APPEARANCE · Dress and inspect the operator',
   poses:'POSES · Weapon, armor, rig and every animation',
@@ -681,11 +694,10 @@ These are display positions of actual carried items, not extra inventory.</p>
   if(!section)return;
   main.setAttribute('data-lab-active',section);
   for(const other of tabs)other.setAttribute('aria-pressed',String(other===tab));
-  if(hint)hint.textContent=descriptions[section]||section;
+  if(hint)hint.textContent=diagnosticOnly&&section==='appearance'?'FIXTURE · Disposable equipment and fit inspection':descriptions[section]||section;
   main.scrollTop=0;
  }
- const requested=new URLSearchParams(location.search);
- const startTab=requested.get('poseFit')==='1'?'poses':requested.get('tab');
+ const startTab=diagnosticOnly||requested.get('poseFit')==='1'?'poses':requested.get('tab');
  const initial=tabs.find(tab=>tab.getAttribute('data-lab-tab')===startTab);
  if(initial)activate(initial);
  for(const tab of tabs){

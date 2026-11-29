@@ -1158,10 +1158,13 @@ function matchingKitSpare(c:CampaignState,id:string,desired:WeaponConfiguration)
   canEquipCampaignCatalogWeapon(c,id,w.id));
 }
 export function canApplyCampaignKitPreset(c:CampaignState,id:string,presetId:string,carryMode?:'unified'):boolean{
+ const preset=c.kitPresets.find(p=>p.id===presetId);
+ return !!preset&&canApplyCampaignKitRecipe(c,id,preset,carryMode);
+}
+export function canApplyCampaignKitRecipe(c:CampaignState,id:string,preset:EquipmentPreset,carryMode?:'unified'):boolean{
  if(c.activeContractId)return false;
  const member=c.operators.find(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired');
- const preset=c.kitPresets.find(p=>p.id===presetId);
- if(!member||!preset||!campaignKitWeaponAvailable(c,id,presetId))return false;
+ if(!member||!(sameKitBody(member.weaponConfiguration,preset.weaponConfiguration)||matchingKitSpare(c,id,preset.weaponConfiguration)))return false;
  const proposed=readEquipmentLoadout(preset.kit,preset.weapon,member.id,carryMode);
  const incoming=proposed.fieldInventory??initialFieldInventory(proposed);
  // Unified fit is evaluated after the candidate weapon transfer below.
@@ -1182,10 +1185,15 @@ export function canApplyCampaignKitPreset(c:CampaignState,id:string,presetId:str
   mayChooseCampaignContent(c,'equipment',itemId,slot as LoadoutSlot));
 }
 export function applyCampaignKitPreset(c:CampaignState,id:string,presetId:string,carryMode?:'unified'):CampaignState{
- if(!canApplyCampaignKitPreset(c,id,presetId,carryMode))return c;
- const member=c.operators.find(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired');
  const preset=c.kitPresets.find(p=>p.id===presetId);
- if(!member||!preset)return c;
+ return preset?applyCampaignKitRecipe(c,id,preset,carryMode):c;
+}
+/** A detached recipe shares the same owned-serial and stock transaction.
+ * It is not inserted into the campaign's saved-kit library. */
+export function applyCampaignKitRecipe(c:CampaignState,id:string,preset:EquipmentPreset,carryMode?:'unified'):CampaignState{
+ if(!canApplyCampaignKitRecipe(c,id,preset,carryMode))return c;
+ const member=c.operators.find(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired');
+ if(!member)return c;
  // Entire recipe is atomic. Never silently skip a missing primary weapon.
  const desired=resolveCatalogConfiguration(readWeaponConfiguration(preset.weaponConfiguration,preset.weapon),preset.weapon);
  if(!hasValidPhysicalLayout(desired))return c;

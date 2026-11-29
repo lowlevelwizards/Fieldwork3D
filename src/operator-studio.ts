@@ -1,3 +1,4 @@
+import {pairedUniformFor} from './operator-uniform-pairing.ts';
 import {beltSolidChoices} from './operator-belt-profile.ts';
 import {setWardrobeBeltSolid} from './operator-wardrobe-data.ts';
 import {canonicalFootwear,footwearColor,footwearColorChoices,resolveFootwearHem} from './operator-footwear-catalog.ts';
@@ -2298,24 +2299,6 @@ function renderCategories(){
    button.setAttribute('aria-pressed',pressed);
   if(button.disabled!==editorDisabled)button.disabled=editorDisabled;
  }
-}
-function pairedUniformFor(slot:WardrobeSlot,look:WardrobeOptions,kit:EquipmentLoadout):
- {slot:WardrobeSlot;id:string}|null{
- const outfit=resolvedWardrobe(look,kit);
- if(slot==='top'){
-  const pairs:Record<string,string>={
-   'bdu-shirt':'bdu-trousers','acu-shirt':'acu-trousers',
-   'combat-shirt':'acu-trousers','smock-jacket':'bdu-trousers',
-   'gorka-jacket':'gorka-trousers'};
-  const id=pairs[outfit.top];return id?{slot:'trousers',id}:null;
- }
- if(slot==='trousers'){
-  const pairs:Record<string,string>={
-   'bdu-trousers':'bdu-shirt','acu-trousers':'acu-shirt',
-   'gorka-trousers':'gorka-jacket'};
-  const id=pairs[outfit.trousers];return id?{slot:'top',id}:null;
- }
- return null;
 }
 function renderPresetMenu(){
  const selectedPreset=presetSelect.value;

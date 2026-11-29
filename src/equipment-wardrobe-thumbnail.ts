@@ -1,0 +1,71 @@
+/** Isolated, posed garment thumbnail assembly. Borrow geometry/materials;
+ * never own or dispose the actual rig's resources. */
+import * as THREE from 'three';
+import type {OperatorRig} from './breach-operator-rig.ts';
+import type {LoadoutSlot} from './equipment-loadouts.ts';
+import type {resolvedWardrobe} from './operator-wardrobe-data.ts';
+
+type Looks=ReturnType<typeof resolvedWardrobe>;
+type Root={object:THREE.Object3D;deep?:boolean};
+function visible(object:THREE.Object3D){
+ for(let node:THREE.Object3D|null=object;node;node=node.parent)if(!node.visible)return false;
+ return true;
+}
+/** Flatten only visible meshes to world-space transforms. Inactive variant
+ * children and unrelated gear must not contaminate framing or the image. */
+export function assembleVisibleThumbnail(roots:readonly Root[]):THREE.Group|null{
+ const group=new THREE.Group(),seen=new Set<THREE.Object3D>();
+ const add=(object:THREE.Object3D)=>{
+  if(seen.has(object)||!(object instanceof THREE.Mesh)||!visible(object))return;
+  if(!object.geometry.getAttribute('position')?.count)return;
+  const materials=Array.isArray(object.material)?object.material:[object.material];
+  if(materials.every(m=>!m.visible))return;
+  seen.add(object);object.updateWorldMatrix(true,false);
+  const copy=object.clone(false);copy.matrixAutoUpdate=false;copy.matrix.copy(object.matrixWorld);
+  group.add(copy);
+ };
+ for(const {object,deep=true} of roots){
+  if(!visible(object))continue;
+  if(deep)object.traverseVisible(add);else add(object);
+ }
+ return group.children.length?group:null;
+}
+export function wardrobeGarmentThumbnail(rig:OperatorRig,slot:LoadoutSlot,looks:Looks):THREE.Group|null{
+ const v=rig.visualKit;
+ let roots:Root[]=[];
+ const all=(objects:readonly THREE.Object3D[])=>objects.map(object=>({object}));
+ if(slot==='top'){
+  const top=looks.top;
+  const blouse=top==='bdu-shirt'||top==='acu-shirt'?v.fieldBlouses[top]:null;
+  const outer=top==='combat-shirt'||top==='smock-jacket'||top==='gorka-jacket'?v.newUpper.cuts[top]:null;
+  const casual=top==='t-shirt'||top==='button-up-shirt'||top==='polo-shirt'||top==='tank-top'||top==='hoodie'||top==='casual-jacket'?v.casualShirts.cuts[top]:null;
+  const model=blouse??outer??casual;
+  if(model)roots=all([model.torso,...model.upper,...model.lower,...model.cuffedLower,...model.rolledUpper]);
+  else roots=[{object:v.baseTorso,deep:false},...rig.arms.flatMap(arm=>[{object:arm.upper,deep:false},{object:arm.lower,deep:false}])];
+ }else if(slot==='legs'){
+  const cut=looks.trousers;
+  if(cut==='bdu-trousers'||cut==='acu-trousers'||cut==='gorka-trousers'){
+   const model=v.fieldTrousers[cut];roots=all([...model.thigh,...model.unbloused,...model.bloused,...model.cuffed]);
+  }else roots=[...rig.feet.flatMap(leg=>[{object:leg.upper,deep:false},{object:leg.lower,deep:false}]),...all(v.wardrobeBody.trousers[cut]??[])];
+ }else if(slot==='feet'){
+  const model=v.footwear.models[0]?.[v.footwear.active];
+  if(model)roots=all([model.foot,model.shaft]);
+ }else if(slot==='hands'){
+  const glove=rig.gloveCovers.find(visible);
+  if(glove)roots=all([glove]);
+  else if(rig.arms[0])roots=[{object:rig.arms[0].hand,deep:false}];
+ }
+ return assembleVisibleThumbnail(roots);
+}
+
+/** Cosmetic accessory thumbnails show only the effective visible model. */
+export type CosmeticThumbnailSlot='facewear'|'eyewear'|'headset'|'knees'|'wrist';
+export function isCosmeticThumbnailSlot(slot:string):slot is CosmeticThumbnailSlot{
+ return ['facewear','eyewear','headset','knees','wrist'].includes(slot);
+}
+export function wardrobeAccessoryThumbnail(rig:OperatorRig,slot:CosmeticThumbnailSlot,id:string):THREE.Group|null{
+ const v=rig.visualKit;
+ const objects=slot==='knees'?v.wardrobeBody.knees[id]??[]:
+  slot==='wrist'?[v.wardrobeBody.wrist[id]]:[v.wardrobeHead[slot][id]];
+ return assembleVisibleThumbnail(objects.filter((object):object is THREE.Group=>!!object).map(object=>({object})));
+}

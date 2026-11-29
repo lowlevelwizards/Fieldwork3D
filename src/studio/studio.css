@@ -1,0 +1,133 @@
+/* SU2.9 / SU4 initial layout. Scoped to Studio; no tactical or campaign resets. */
+body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-direction:column;background:var(--fw-bg);color:var(--fw-text);font:400 14px/1.3 var(--fw-font-action);color-scheme:dark}
+.fw-studio-preview-banner{display:flex;justify-content:space-between;gap:8px;padding:6px 12px;background:var(--fw-panel-deep);font-size:10px;color:var(--fw-text-muted)}
+#studioRoot{flex:1;min-height:0;display:flex}
+#studioStatus{margin:0;color:var(--fw-warning)}
+.fw-studio-shell,.fw-studio-shell *{box-sizing:border-box}
+.fw-studio-shell{display:flex;flex:1;min-width:0;min-height:0;flex-direction:column;gap:8px;padding:8px max(12px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));height:calc(100dvh - 30px)}
+.fw-studio-shell [hidden]{display:none!important}
+.fw-studio-header{display:flex;align-items:center;gap:12px;flex:none;border-bottom:1px solid var(--fw-panel-border);padding-bottom:8px}
+.fw-studio-header h1{font:800 24px/1 var(--fw-font-display);margin:0;flex:1}
+.fw-studio-header nav,.fw-studio-view-controls{display:flex;gap:4px;justify-content:center}
+.fw-studio-header button,.fw-studio-equipment-zones button,.fw-studio-view-controls button,.fw-studio-equipment-identity select{min-height:44px;min-width:44px;padding:5px 9px;border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm);background:var(--fw-panel);color:var(--fw-text);font:600 12px var(--fw-font-action)}
+.fw-studio-shell button[aria-pressed=true]{border-color:var(--fw-sage)}
+.fw-studio-header button[aria-pressed=true],.fw-studio-equipment-zones button[aria-pressed=true]{background:var(--fw-control-active)}
+.fw-studio-shell button:focus-visible,.fw-studio-shell select:focus-visible{outline:2px solid var(--fw-focus);outline-offset:2px}
+.fw-studio-workspace{flex:1;min-height:0;min-width:0;overflow:auto}
+.fw-studio-equipment{height:100%;display:grid;grid-template-columns:104px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto;gap:6px;min-height:0}
+.fw-studio-equipment-identity{grid-column:1/-1;display:flex;justify-content:center}
+.fw-studio-equipment-zones{grid-column:1;grid-row:2/4;display:flex;flex-direction:column;gap:4px;overflow-y:auto}
+.fw-studio-equipment-zones button{font:700 12px var(--fw-font-menu)}
+.fw-studio-equipment-preview.campaign-kit-preview{grid-column:2;grid-row:2;height:100%;min-height:0;position:relative;border:0;border-radius:var(--fw-radius-sm)}
+.fw-studio-view-controls{grid-column:2;grid-row:3}
+.fw-studio-equipment-drawer{grid-column:1/-1;grid-row:4;min-width:0;max-height:35dvh;overflow:auto}
+.fw-studio-equipment>p{grid-column:1/-1;margin:0;font-size:12px}
+.fw-studio-equipment-drawer .fw-outfitter-gallery{display:flex;flex-direction:column;gap:4px;min-width:0;height:auto}
+.fw-studio-equipment-drawer .fw-outfitter-gallery-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px}
+.fw-studio-equipment-drawer .fw-outfitter-gallery-scroll{display:block;overflow-x:auto;overflow-y:hidden;padding:4px;scrollbar-width:thin;overscroll-behavior-x:contain}
+.fw-studio-equipment-drawer .fw-outfitter-options{display:flex;gap:6px;width:max-content;min-width:100%;align-items:stretch}
+.fw-studio-equipment-drawer .fw-outfitter-option{position:relative;display:flex!important;flex-direction:column;flex:0 0 118px;width:118px!important;min-height:94px!important;max-height:none!important;padding:4px!important;gap:4px;background:var(--fw-panel-deep)!important;border:1px solid var(--fw-panel-border)!important;border-radius:var(--fw-radius-sm);color:var(--fw-text);text-align:left}
+.fw-studio-equipment-drawer .fw-outfitter-option[data-selected=true]::after{content:"";position:absolute;right:7px;top:7px;width:7px;height:7px;border-radius:50%;background:#fff}
+.fw-studio-equipment-drawer .fw-outfitter-option:disabled{opacity:.5}
+.fw-studio-equipment-drawer .fw-outfitter-gallery-image{height:60px;min-height:0;display:grid;place-items:center;overflow:hidden;background:var(--fw-bg)}
+.fw-studio-equipment-drawer .fw-outfitter-gallery-image img{width:100%;height:100%;object-fit:contain}
+.fw-studio-equipment-drawer .fw-outfitter-option-copy{display:flex;flex-direction:column;font-size:11px}
+.fw-studio-equipment-drawer .fw-outfitter-context{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:4px 8px}
+.fw-studio-equipment-drawer .fw-outfitter-context button{min-height:40px;background:var(--fw-panel);color:var(--fw-text);border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm)}
+.fw-studio-equipment-drawer .fw-outfitter-detail-copy{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.fw-studio-arsenal-gallery{min-height:0}
+@media(max-height:600px) and (orientation:landscape){
+ .fw-studio-equipment{grid-template-columns:88px minmax(0,1fr) minmax(0,36%);grid-template-rows:auto minmax(0,1fr) auto}
+ .fw-studio-equipment-drawer{grid-column:3;grid-row:2/4;max-height:none}
+ .fw-studio-equipment-drawer .fw-outfitter-gallery-scroll{overflow-x:auto}
+ .fw-studio-header{padding-bottom:4px}.fw-studio-header h1{font-size:19px}
+}
+@media(max-width:600px) and (orientation:portrait){
+ .fw-studio-preview-banner{font-size:9px}.fw-studio-shell{padding:4px;gap:4px}.fw-studio-header{gap:4px}
+ .fw-studio-equipment{grid-template-columns:72px minmax(0,1fr);gap:4px}
+ .fw-studio-equipment-zones button{font-size:10px;padding:4px}
+}
+
+@media(max-height:600px) and (orientation:landscape){
+ .fw-studio-equipment:has(.fw-studio-equipment-drawer[hidden]){grid-template-columns:88px minmax(0,1fr)}
+}
+
+/* SU5.1: chronological session history; labels identify the affected operator. */
+.fw-studio-equipment-identity{gap:8px;align-items:center;flex-wrap:wrap}
+.fw-studio-history{display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
+.fw-studio-history button{min-height:44px;min-width:44px;padding:5px 8px;border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm);background:var(--fw-panel);color:var(--fw-text);font:600 11px var(--fw-font-action)}
+.fw-studio-history button:disabled{opacity:.45;cursor:not-allowed}
+
+/* SU6.1: contextual tabs and horizontally scrolling authored material swatches. */
+.fw-studio-drawer-tabs{display:flex;gap:4px;align-items:center;justify-content:center;padding:3px}
+.fw-studio-drawer-tabs button,.fw-studio-appearance-choice{min-height:44px;padding:5px 8px;background:var(--fw-panel-deep);border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm);color:var(--fw-text);font:600 11px var(--fw-font-action)}
+.fw-studio-drawer-tabs button[aria-pressed=true]{background:var(--fw-control-active)}
+.fw-studio-appearance-group h3{font:700 12px var(--fw-font-menu);margin:3px 6px}
+.fw-studio-appearance-choices{display:flex;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;padding:4px}
+.fw-studio-appearance-choice{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;flex:0 0 94px;text-align:center}
+.fw-studio-appearance-choice[aria-pressed=true]::after{content:"";position:absolute;right:5px;top:5px;width:7px;height:7px;border-radius:50%;background:white}
+.fw-studio-appearance-choice:disabled{opacity:.5}
+.fw-studio-swatch{display:block;width:80px;height:42px;border-radius:3px;image-rendering:pixelated;object-fit:cover}
+
+/* SU6.1d: one visible setting group, preserving the character viewport. */
+.fw-studio-appearance-picker{display:block;max-width:100%;min-height:36px;margin:2px auto;padding:4px 8px;border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm);background:var(--fw-panel);color:var(--fw-text);font:600 12px var(--fw-font-action)}
+.fw-studio-appearance-choice small{font-size:10px;font-weight:400;line-height:1.2}
+
+/* SU6.2d: cosmetic items share the horizontal item card presentation. */
+.fw-studio-accessory-thumb{display:grid;place-items:center;width:80px;height:58px;overflow:hidden;background:var(--fw-bg);border-radius:3px}
+.fw-studio-accessory-thumb img{width:100%;height:100%;object-fit:contain}
+
+/* SU6.3: reuse original camouflage browsing controls in a scoped disclosure. */
+.fw-studio-camo-library{padding:4px 6px;border-top:1px solid var(--fw-panel-border)}
+.fw-studio-camo-library summary{cursor:pointer;font:700 12px var(--fw-font-menu);padding:6px 0}
+.fw-studio-camo-library .fw-material-browser{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.fw-studio-camo-library .fw-material-search{min-height:34px;max-width:100%;flex:1 1 170px}
+.fw-studio-camo-library .fw-material-filter-row{display:flex;gap:4px;flex-wrap:wrap}
+.fw-studio-camo-library .fw-material-filter{display:flex;flex-direction:column;font-size:10px;max-width:100%}
+.fw-studio-camo-library select,.fw-studio-camo-library input,.fw-studio-camo-library button{background:var(--fw-panel);color:var(--fw-text);border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm);padding:4px}
+.fw-studio-camo-library .fw-material-favorite{min-width:28px;min-height:28px;font-size:17px}
+.fw-studio-print-card{position:relative;flex:0 0 94px;display:flex;flex-direction:column;align-items:stretch;gap:2px}
+.fw-studio-print-card .fw-studio-appearance-choice{flex:1 1 auto;width:100%}
+.fw-studio-camo-library .fw-camo-results{display:block;font-size:10px;padding:4px 0}
+
+/* SU6.4 — shared research browser stays in the same operator workspace. */
+.fw-studio-equipment[data-reference-open=true]{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(120px,1fr) auto minmax(0,45dvh)}
+.fw-studio-equipment[data-reference-open=true] .fw-studio-equipment-preview,.fw-studio-equipment[data-reference-open=true] .fw-studio-view-controls{grid-column:1}
+.fw-studio-equipment[data-reference-open=true] .fw-studio-equipment-drawer{grid-column:1;grid-row:4;max-height:45dvh}
+.fw-studio-reference-host .studio-reference-panel{display:grid;gap:8px;min-width:0;padding:6px}
+.fw-studio-reference-host .reference-top{display:flex;justify-content:space-between;gap:6px}
+.fw-studio-reference-host .reference-intro{display:block;font-size:11px}
+.fw-studio-reference-host .reference-controls{display:flex;flex-wrap:wrap;gap:4px}
+.fw-studio-reference-host button,.fw-studio-reference-host select,.fw-studio-reference-host input{max-width:100%;min-height:36px;background:var(--fw-panel);color:var(--fw-text);border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm);padding:5px}
+.fw-studio-reference-host .reference-list{display:flex;gap:6px;overflow-x:auto}
+.fw-studio-reference-host .reference-card{flex:0 0 150px;display:grid;gap:4px;text-align:left}
+.fw-studio-reference-host .reference-pattern{display:block;height:44px;overflow:hidden}
+.fw-studio-reference-host .reference-pattern canvas{width:100%;height:100%;object-fit:cover;image-rendering:pixelated}
+.fw-studio-reference-host .reference-card-copy,.fw-studio-reference-host .reference-detail,.fw-studio-reference-host .reference-gap-list{display:grid;gap:5px}
+.fw-studio-reference-host .reference-detail{padding:8px;border:1px solid var(--fw-panel-border)}
+.fw-studio-reference-host .reference-detail p,.fw-studio-reference-host small{font-size:11px;overflow-wrap:anywhere}
+.fw-studio-reference-host .reference-compat-warning{color:var(--fw-warning,#e2be80)}
+@media(orientation:landscape) and (max-height:650px){.fw-studio-equipment[data-reference-open=true]{grid-template-columns:minmax(0,1fr) minmax(0,44%);grid-template-rows:auto minmax(0,1fr) auto}.fw-studio-equipment[data-reference-open=true] .fw-studio-equipment-drawer{grid-column:2;grid-row:2/4;max-height:none}}
+
+/* Reused automatic carry editor within the shared drawer. */
+.fw-studio-panel-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:space-between}
+.fw-studio-equipment-identity>button,.fw-studio-panel-actions button{min-height:44px;padding:5px 9px;border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm);background:var(--fw-panel);color:var(--fw-text)}
+.fw-studio-equipment[data-panel-kind=carry] .fw-field-inventory{display:grid;gap:6px}
+.fw-studio-equipment[data-panel-kind=carry] .fw-field-inventory-automatic-row{display:grid;grid-template-columns:minmax(0,1fr) 36px 44px 44px;align-items:center;gap:5px}
+.fw-studio-equipment[data-panel-kind=carry] .fw-field-inventory-zones{display:flex;flex-wrap:wrap;gap:4px}
+
+.fw-studio-equipment[data-panel-kind=presets] .fw-studio-reference-host{display:grid;gap:8px;padding:8px}
+.fw-studio-equipment[data-panel-kind=presets] .fw-studio-reference-host input,.fw-studio-equipment[data-panel-kind=presets] .fw-studio-reference-host select{width:100%;min-height:42px}
+
+.fw-studio-view-controls{flex-wrap:wrap;align-content:center}
+.fw-studio-view-controls select{min-height:44px;max-width:100%;padding:5px;border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm);background:var(--fw-panel);color:var(--fw-text);font:600 12px var(--fw-font-action)}
+
+/* Contextual Studio owns a fixed overlay, not another gameplay renderer. */
+.fw-contextual-studio{height:100dvh;display:flex;flex-direction:column;background:var(--fw-bg);color:var(--fw-text);min-height:0}
+.fw-contextual-studio-actions{display:flex;align-items:center;justify-content:space-between;padding:6px 10px;gap:8px;min-height:44px;font-size:12px}
+.fw-contextual-studio-actions button,.fw-studio-identity-actions button{min-height:40px;background:var(--fw-panel);color:var(--fw-text);border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm);padding:5px 8px}
+.fw-contextual-studio-body{display:flex;flex:1;min-height:0;overflow:hidden}.fw-contextual-studio-body .fw-studio-shell{height:100%}.fw-studio-identity-actions{display:flex;gap:4px}
+
+.fw-contextual-studio-overlay{position:fixed;inset:0;z-index:10000;background:var(--fw-bg);overflow:hidden}
+
+.fw-studio-equipped-edit{display:block;width:100%;min-height:44px;margin-bottom:6px;padding:6px 12px;background:var(--fw-panel);color:var(--fw-text);border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm);font:700 12px var(--fw-font-action)}

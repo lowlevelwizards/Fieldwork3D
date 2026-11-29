@@ -5,6 +5,10 @@ on:
     branches-ignore: [main]
     paths:
       - 'operator-studio.html'
+      - 'studio-preview.html'
+      - 'src/studio/**'
+      - 'src/equipment-wardrobe-thumbnail.ts'
+      - 'scripts/smoke-studio-unification.mjs'
       - 'src/operator-studio.ts'
       - 'src/operator-studio-graphic-lighting.ts'
       - 'src/operator-wardrobe-head-visuals.ts'
@@ -89,6 +93,16 @@ jobs:
       - run: npm install --no-save --package-lock=false playwright@1.56.1
       - run: npx playwright install --with-deps chromium
       - run: node scripts/smoke-operator-studio.mjs
+      - name: Unified Studio integrated preview acceptance
+        if: ${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'feat/studio-unification') }}
+        run: node scripts/smoke-studio-unification.mjs
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && github.event_name == 'pull_request' && startsWith(github.head_ref, 'feat/studio-unification') }}
+        with:
+          name: studio-unification-browser
+          path: studio-unification-captures/
+          if-no-files-found: ignore
+          retention-days: 14
       - name: E1/E2 Arsenal persistent navigation, fit and focus — phone browser
         if: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'refactor/consolidation-e1-') || startsWith(github.head_ref, 'refactor/e2-arsenal-studio-')) }}
         run: node scripts/smoke-arsenal-navigation-e1.mjs

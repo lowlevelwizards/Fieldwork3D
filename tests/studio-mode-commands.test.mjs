@@ -1,0 +1,18 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {initialRoster} from '../src/breach-roster.ts';
+import {applyStudioModeCommand,studioModeMembers} from '../src/studio/mode-commands.ts';
+test('Quick Play command projection keeps unrelated operator data and uses canonical identity rules',()=>{
+ const state={mode:'quick',roster:initialRoster()},m=state.roster.members[0],before=structuredClone(state);
+ const next=applyStudioModeCommand(state,m.id,{kind:'rename',name:'SCOUT'});
+ assert.equal(next.roster.members[0].callsign,'SCOUT');assert.deepEqual(next.roster.members.slice(1),state.roster.members.slice(1));
+ assert.deepEqual(state,before);assert.equal(applyStudioModeCommand(state,'missing',{kind:'refit'}),null);
+ assert.equal(studioModeMembers(state).length,state.roster.members.length);
+});
+test('Campaign projection never grants secondary or reroll authority',()=>{
+ const m=initialRoster().members[0];
+ const c={mode:'campaign',campaign:{activeContractId:null,operators:[{...m,status:'available',recoveryDays:0,shotsFired:0}]}};
+ assert.equal(studioModeMembers(c)[0].id,m.id);
+ assert.equal(applyStudioModeCommand(c,m.id,{kind:'secondary',recipe:null}),null);
+ assert.equal(applyStudioModeCommand(c,m.id,{kind:'reroll'}),null);
+ assert.equal(applyStudioModeCommand({...c,campaign:{...c.campaign,activeContractId:'active'}},m.id,{kind:'rename',name:'NEW'}),null);
+});

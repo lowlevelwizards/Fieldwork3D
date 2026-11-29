@@ -1,0 +1,30 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {newCampaign,buyCatalogWeapon} from '../src/campaign-state.ts';
+import {captureKitPreset} from '../src/studio/kit-presets.ts';
+import {studioModeMembers,applyStudioModeCommand} from '../src/studio/mode-commands.ts';
+import {applyStudioCampaignKit} from '../src/studio/campaign-kit.ts';
+import {weaponOwnershipIssues,catalogOwnedStock} from '../src/equipment-weapon-ownership.ts';
+test('Campaign Studio factory selection requires a real owned body',()=>{
+ const c=newCampaign(1234),id=c.operators[0].id,s={mode:'campaign',campaign:c};
+ const cmd={kind:'equip',slot:'primary',itemId:'ar-colt733'};
+ assert.equal(applyStudioModeCommand(s,id,cmd),null);
+ const bought=buyCatalogWeapon(c,'ar-colt733'),spare=catalogOwnedStock(bought).find(w=>!c.inventory.serializedWeapons.some(old=>old.id===w.id));
+ assert.ok(spare);
+ const next=applyStudioModeCommand({mode:'campaign',campaign:bought},id,cmd).campaign;
+ assert.equal(next.operators[0].weaponSerialId,spare.id);
+ assert.deepEqual(weaponOwnershipIssues(next),[]);
+ assert.equal(next.inventory.serializedWeapons.length,bought.inventory.serializedWeapons.length);
+});
+test('Campaign configuration applies exact owned recipe without importing the donor or library record',()=>{
+ const c=newCampaign(1235),members=studioModeMembers({mode:'campaign',campaign:c}),m=members[0];
+ const p=captureKitPreset(m,'Saved');assert.ok(p);
+ const before=structuredClone(c);
+ const next=applyStudioCampaignKit(c,m.id,p);
+ assert.deepEqual(c,before);assert.deepEqual(next.kitPresets,c.kitPresets);
+ assert.equal(next.operators[0].weaponSerialId,c.operators[0].weaponSerialId);
+ assert.deepEqual(next.operators[0].loadout.secondary,c.operators[0].loadout.secondary);
+ assert.deepEqual(next.operators.slice(1),c.operators.slice(1));
+ assert.deepEqual(weaponOwnershipIssues(next),[]);
+ assert.equal(applyStudioCampaignKit(c,members[1].id,p),c);
+ assert.equal(applyStudioCampaignKit({...c,activeContractId:'locked'},m.id,p).activeContractId,'locked');
+});
