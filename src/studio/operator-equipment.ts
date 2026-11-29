@@ -149,7 +149,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   
   const clothesToggle=doc.createElement('button');clothesToggle.type='button';
   const clothesActive=()=>!referenceActive&&(clothesOverride??studioClothingCategory(route.category));
-  const syncClothes=()=>{const enabled=clothesActive();clothesToggle.textContent=enabled?'Show full kit':'Clothes only';clothesToggle.setAttribute('aria-pressed',String(enabled));weaponToggle.disabled=enabled;workspace.preview?.setClothesOnly(enabled);};
+  const syncClothes=(apply=true)=>{const enabled=clothesActive();clothesToggle.textContent=enabled?'Show full kit':'Clothes only';clothesToggle.setAttribute('aria-pressed',String(enabled));weaponToggle.disabled=enabled;if(apply)workspace.preview?.setClothesOnly(enabled);};
   clothesToggle.addEventListener('click',()=>{if(!disposed&&!referenceActive){clothesOverride=!clothesActive();syncClothes();}});
   viewMenu.append(clothesToggle);
   const weaponToggle=doc.createElement('button');weaponToggle.type='button';
@@ -176,8 +176,8 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   }
   function applyInspection(preview:NonNullable<Workspace['preview']>){
    preview.onWeaponVisibilityChange=value=>{held=value;syncWeapon();};
-   preview.setWeaponPresentation(held);syncClothes();
-   if(ports.inspection){preview.setInspectionPose(inspectionPoseId);preview.setInspectionAnimation(inspectionAnimation);}
+   syncClothes(false);
+   preview.setStudioInspectionState(held,clothesActive(),inspectionPoseId,inspectionAnimation);
   }
   root.append(identity,rail,previewHost,viewControls,drawer,note);host.append(root);
   let route=initial,snapshot:StudioEquipmentSnapshot|null=null,disposed=false;
@@ -201,7 +201,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    drawer.hidden=true;rail.hidden=true;if(roster)roster.disabled=true;operatorMenuToggle.disabled=true;
    setOperatorMenu(false);setViewOpen(false);returnToDraft.hidden=false;root.dataset.comparing='true';
    const p=workspace.mountPreview(previewHost,original,'full',undefined,'studio');
-   p.setOnTapSlot(null);p.clearTransientSelection();applyInspection(p);
+   p.setOnTapSlot(null);p.clearTransientSelection();applyInspection(p);p.focusOn('full',false);
    setNote('Saved look · Your unapplied changes are unchanged.');updateComparisonButton();
   }
   function endComparisonChrome(){
@@ -235,7 +235,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    }
    referenceHost.append(content);
    try{referenceSession=mount(content,id,{current,preview:member=>{if(current()){
-    const p=workspace.mountPreview(previewHost,member,'full',undefined,'studio');p.setOnTapSlot(null);p.clearTransientSelection();applyInspection(p);
+    const p=workspace.mountPreview(previewHost,member,'full',undefined,'studio');p.setOnTapSlot(null);p.clearTransientSelection();applyInspection(p);p.focusOn('full',false);
    }},inspect:location=>{if(current())workspace.preview?.highlightCarryLocation(location);},close:message=>{if(current())closeReference(message);}});}catch{closeReference('Studio panel unavailable.');}
   }
   function showCategory(){

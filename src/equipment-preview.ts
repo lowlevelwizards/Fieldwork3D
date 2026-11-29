@@ -630,6 +630,21 @@ export class CampaignKitPreview{
   delete this.host.dataset.inspectionVisible;
   this.draw();
  }
+ /** Apply the Studio's retained view state in a single rig pose and paint.
+  * Individual controls still use their own setters during direct interaction. */
+ setStudioInspectionState(held:boolean,clothes:boolean,pose:InspectionPoseId,animation:boolean):void{
+  if(this.chromeOwner!=='studio'||!inspectionPose(pose))return;
+  const changed=this.showHeldWeapon!==held||this.clothesOnly!==clothes||
+   this.inspectionPoseId!==pose||this.inspectionAnimation!==animation;
+  this.host.dataset.clothesOnly=String(clothes);
+  if(!changed)return;
+  const clothesChanged=this.clothesOnly!==clothes;
+  this.showHeldWeapon=held;this.clothesOnly=clothes;this.inspectionPoseId=pose;this.inspectionAnimation=animation;
+  this.stopInspectionIdle();
+  if(clothesChanged)this.clearTransientSelection();
+  this.repaintInspectionPose();
+  this.startInspectionIdle();
+ }
  setClothesOnly(enabled:boolean):void{
   if(this.chromeOwner!=='studio'||enabled===this.clothesOnly)return;
   this.clothesOnly=enabled;this.host.dataset.clothesOnly=String(enabled);
