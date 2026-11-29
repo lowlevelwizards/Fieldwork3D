@@ -272,7 +272,12 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
   scrollFrame=requestAnimationFrame(()=>{
    scrollFrame=0;
    if(disposed||!root.isConnected)return;
-   viewport.scrollLeft=positions.get(slot)??0;
+   const saved=positions.get(slot);
+   if(saved!==undefined||!studio){viewport.scrollLeft=saved??0;return;}
+   const current=rail.querySelector<HTMLElement>('[data-selected="true"]');
+   if(current){const card=current.getBoundingClientRect(),view=viewport.getBoundingClientRect();
+    viewport.scrollLeft+=card.left-view.left-(view.width-card.width)/2;
+   }
   });
  };
  viewport.addEventListener('scroll',()=>{

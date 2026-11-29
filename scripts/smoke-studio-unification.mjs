@@ -192,6 +192,9 @@ try{
      await page.locator('.fw-studio-drawer-tabs').getByRole('button',{name:'DETAILS',exact:true}).click();
      await page.getByLabel('Appearance settings',{exact:true}).selectOption('identity-skin');
      assert.equal(await page.locator('.fw-studio-equipment-preview').getAttribute('data-visible-face'),'true');
+     await page.getByRole('button',{name:'View',exact:true}).click();
+     await page.getByRole('button',{name:'Front',exact:true}).click();
+     await page.getByRole('button',{name:'View',exact:true}).click();
      await page.screenshot({path:output+'/identity-inspection.png'});
      await page.locator('.fw-studio-drawer-tabs').getByRole('button',{name:'ITEMS',exact:true}).click();
      assert.equal(await page.locator('.fw-studio-equipment-preview').getAttribute('data-visible-face'),'false');
