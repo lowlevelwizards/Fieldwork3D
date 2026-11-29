@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {assembleVisibleThumbnail,wardrobeAccessoryThumbnail,isCosmeticThumbnailSlot} from '../src/equipment-wardrobe-thumbnail.ts';
+import {assembleVisibleThumbnail,wardrobeAccessoryThumbnail,wardrobeGarmentThumbnail,isCosmeticThumbnailSlot} from '../src/equipment-wardrobe-thumbnail.ts';
 test('thumbnail assembly preserves world transforms and borrows visible meshes only',()=>{
  const root=new THREE.Group();root.position.set(2,3,4);root.rotation.y=.7;
  const geometry=new THREE.BoxGeometry(2,3,4),material=new THREE.MeshBasicMaterial();
@@ -30,4 +30,14 @@ test('cosmetic capture isolates only the requested visible accessory mesh',()=>{
  assert.equal(wardrobeAccessoryThumbnail(rig,'headset','missing'),null);
  assert.equal(isCosmeticThumbnailSlot('headwear'),false);assert.equal(isCosmeticThumbnailSlot('knees'),true);
  assert.equal(root.children.length,4);geometry.dispose();material.dispose();
+});
+
+test('casual tank top includes the authored fabric torso despite having no overlay meshes',()=>{
+ const root=new THREE.Group(),baseTorso=new THREE.Mesh(new THREE.BoxGeometry(2,3,4),new THREE.MeshBasicMaterial());root.add(baseTorso);
+ const torso=new THREE.Group();root.add(torso);
+ const model={torso,upper:[],lower:[],cuffedLower:[],rolledUpper:[]};
+ const rig={visualKit:{baseTorso,casualShirts:{cuts:{'tank-top':model}}}};
+ const result=wardrobeGarmentThumbnail(rig,'top',{top:'tank-top'});
+ assert.equal(result.children.length,1);assert.equal(result.children[0].geometry,baseTorso.geometry);
+ baseTorso.geometry.dispose();baseTorso.material.dispose();
 });
