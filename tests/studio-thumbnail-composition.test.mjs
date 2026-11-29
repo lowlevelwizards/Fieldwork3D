@@ -1,26 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {frameStudioArmoryObject,visibleArmoryBounds} from '../src/equipment-thumbnail-camera.ts';
+import {wardrobeGarmentThumbnail,assembleVisibleThumbnail} from '../src/equipment-wardrobe-thumbnail.ts';
 
-test('visible thumbnail bounds exclude hidden alternatives and preserve transforms',()=>{
- const root=new THREE.Group(),small=new THREE.Mesh(new THREE.BoxGeometry(2,4,2)),hidden=new THREE.Group();
- hidden.visible=false;hidden.add(new THREE.Mesh(new THREE.BoxGeometry(100,100,100)));
- root.add(small,hidden);small.position.x=3;
- const b=visibleArmoryBounds(root);
- assert.deepEqual(b.min.toArray(),[2,-2,-1]);assert.deepEqual(b.max.toArray(),[4,2,1]);
+test('field blouse includes the base fabric torso and sleeves, not bare skin or hidden alternatives',()=>{
+ const cloth=new THREE.MeshBasicMaterial(),skin=new THREE.MeshBasicMaterial();
+ const mesh=(m=cloth)=>new THREE.Mesh(new THREE.BoxGeometry(1,1,1),m);
+ const torso=mesh(),upper=mesh(),lower=mesh(skin),detail=new THREE.Group(),trim=mesh(),hidden=new THREE.Group();
+ detail.add(trim);hidden.add(mesh());hidden.visible=false;
+ const model={torso:detail,upper:[],lower:[hidden],cuffedLower:[],rolledUpper:[],cuffed:[]};
+ const rig={skinMaterial:skin,arms:[{upper,lower}],visualKit:{baseTorso:torso,fieldBlouses:{'bdu-shirt':model}}};
+ const shot=wardrobeGarmentThumbnail(rig,'top',{top:'bdu-shirt'});
+ const geos=shot.children.map(m=>m.geometry);
+ assert.ok(geos.includes(torso.geometry));assert.ok(geos.includes(upper.geometry));assert.ok(geos.includes(trim.geometry));
+ assert.ok(!geos.includes(lower.geometry));assert.equal(geos.length,3);
 });
-test('orthographic thumbnail fits every projected corner with usable padding',()=>{
- for(const category of ['weapon','head','armor','rig','belt','backpack','small','top','legs','feet']){
-  const bounds=new THREE.Box3(new THREE.Vector3(-2,-5,-3),new THREE.Vector3(8,12,5));
-  const s=frameStudioArmoryObject(bounds,category);
-  const c=new THREE.OrthographicCamera(-s.halfWidth,s.halfWidth,s.halfHeight,-s.halfHeight,.1,1200);
-  c.position.copy(s.position);c.lookAt(s.center);c.updateMatrixWorld(true);
-  let max=0;
-  for(let i=0;i<8;i++){
-   const v=new THREE.Vector3(i&1?bounds.max.x:bounds.min.x,i&2?bounds.max.y:bounds.min.y,i&4?bounds.max.z:bounds.min.z).project(c);
-   max=Math.max(max,Math.abs(v.x),Math.abs(v.y));assert.ok(Math.abs(v.x)<1&&Math.abs(v.y)<1,category);
-  }
-  assert.ok(max>.8,category+' too small');
- }
+
+test('isolated pack body and harness assembly retains both world transforms without modifying their parents',()=>{
+ const body=new THREE.Group(),harness=new THREE.Group(),parent=new THREE.Group();
+ const a=new THREE.Mesh(new THREE.BoxGeometry(2,3,4)),b=new THREE.Mesh(new THREE.BoxGeometry(1,2,3));
+ body.add(a);harness.add(b);parent.add(body,harness);harness.position.x=5;
+ const shot=assembleVisibleThumbnail([{object:body},{object:harness}]);
+ assert.equal(shot.children.length,2);assert.equal(body.parent,parent);assert.equal(harness.parent,parent);
+ assert.equal(shot.children[1].matrix.elements[12],5);
 });

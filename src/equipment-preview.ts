@@ -19,7 +19,7 @@ import {resolvedWardrobe,initialWardrobe,setWardrobeStyle,type WardrobeSlot} fro
 import {frameArmoryObject,frameStudioArmoryObject,visibleArmoryBounds,type ArmoryShotCategory}
  from './equipment-thumbnail-camera.ts';
 import {copyLinearRgbaToSrgbFlipped} from './equipment-thumbnail-color.ts';
-import {wardrobeGarmentThumbnail,wardrobeAccessoryThumbnail,isCosmeticThumbnailSlot} from './equipment-wardrobe-thumbnail.ts';
+import {assembleVisibleThumbnail,wardrobeGarmentThumbnail,wardrobeAccessoryThumbnail,isCosmeticThumbnailSlot} from './equipment-wardrobe-thumbnail.ts';
 import {inspectionPose,inspectionPoseFrame,type InspectionPoseId} from './operator-inspection-poses.ts';
 import {equipmentPreviewVisualKey} from './equipment-preview-visual-key.ts';
 import {clothesInspection} from './studio/clothes-inspection.ts';
@@ -259,7 +259,7 @@ export class CampaignKitPreview{
    medicalCarryLocation:placements.find(item=>item.kind==='medical')?.location,
    utilityCarryLocation:placements.find(item=>item.kind==='utility')?.location,
    flashCharges:equippedFlashCharges(equipment),
-   deterministic:true,...inspectionPoseFrame(this.inspectionPoseId,this.showHeldWeapon&&!clothes,thumbnail,forceHeldWeapon)},0);
+   deterministic:true,...inspectionPoseFrame(this.inspectionPoseId,rig!==this.rig&&thumbnail?forceHeldWeapon:this.showHeldWeapon&&!clothes,thumbnail,forceHeldWeapon)},0);
   if(rig===this.rig)this.idleBase={
    headY:rig.head.rotation.y,headX:rig.head.rotation.x,
    chestZ:rig.chest.rotation.z,weaponX:rig.weapon.rotation.x,
@@ -347,25 +347,31 @@ export class CampaignKitPreview{
    // An explicitly chosen cosmetic helmet does not override the catalog
    // preview for a DIFFERENT head item. Remove only that cosmetic override
    // during the temporary capture, then restore the real wardrobe below.
-   const previewWardrobe=target.kind==='gear'&&target.appearance?
+   let previewWardrobe=target.kind==='gear'&&target.appearance?
     setWardrobeStyle(original.wardrobe??initialWardrobe(),target.appearance.slot,target.appearance.id):
     target.kind==='gear'&&target.slot==='head'&&
      target.itemId!==original.equipment.slots.head&&original.wardrobe?
     {...original.wardrobe,styles:{
       ...original.wardrobe.styles,headwear:undefined
     }}:original.wardrobe;
-   const previewKit=target.kind==='gear'&&target.itemId!==original.equipment.slots[target.slot]?
+   let previewKit=target.kind==='gear'&&target.itemId!==original.equipment.slots[target.slot]?
     setEquipmentChoice(original.equipment,target.slot,target.itemId):
     original.equipment;
+   const garment=target.kind==='gear'&&target.appearance&&['top','legs','feet','hands'].includes(target.slot);
+   // Standalone clothing must not inherit vest/rig occlusion or the
+   // corresponding baked receiver shadows from the selected operator.
+   if(studio&&garment){
+    const projected=clothesInspection(previewKit,previewWardrobe);
+    previewKit=projected.equipment;previewWardrobe=projected.wardrobe;
+   }
    if(target.kind==='gear'||studio){
     const weapon=target.kind==='gear'&&target.slot==='primary'&&target.itemId.startsWith('primary-')?
      target.itemId.slice(8) as WeaponId:original.weapon;
     this.poseForThumb(weapon,original.appearanceSeed,previewKit,
      target.kind==='gear'&&target.slot==='primary'&&target.weaponConfiguration?.weapon===weapon?target.weaponConfiguration:
       weapon===original.weapon?original.weaponConfiguration:undefined,
-     original.magazines,previewWardrobe,target.kind==='gear'&&target.slot==='primary',true,captureRig);
+     studio&&garment?[]:original.magazines,previewWardrobe,target.kind==='gear'&&target.slot==='primary',true,captureRig);
    }
-   const garment=target.kind==='gear'&&target.appearance&&['top','legs','feet','hands'].includes(target.slot);
    const selected=target.kind==='gear'?
     target.appearance&&isCosmeticThumbnailSlot(target.appearance.slot)?wardrobeAccessoryThumbnail(captureRig,target.appearance.slot,target.appearance.id):
     garment?wardrobeGarmentThumbnail(captureRig,target.slot,resolvedWardrobe(previewWardrobe,previewKit)):
@@ -499,6 +505,12 @@ export class CampaignKitPreview{
     if(!layers[shell]&&!layers.ach)head.deferredHeadwear.ach?.();
     return detachedCatalogModel((layers[shell]??layers.ach)?.modules['nvg-stowed']);
    }
+  }
+  if(this.chromeOwner==='studio'&&slot==='backpack'){
+   const pack=rig.visualKit.packPreview;
+   if(pack.active)return assembleVisibleThumbnail([
+    {object:pack.active.root},...(pack.harness?[{object:pack.harness}]:[])
+   ]);
   }
   const worn=this.previewGearMesh(slot,itemId,equipment,wardrobe,rig);
   if(!worn&&this.chromeOwner==='studio'&&slot==='medical'&&itemId==='medical-trauma'&&equipment.slots.medical===itemId)
