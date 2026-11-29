@@ -31,7 +31,7 @@ const STUDIO_GROUPS:readonly {id:string;label:string;slots:readonly LoadoutSlot[
 ];
 const SLOT_NAMES:Partial<Record<LoadoutSlot,string>>={primary:'Primary',head:'Headwear',top:'Tops',legs:'Trousers',hands:'Gloves',feet:'Footwear',armor:'Armor',rig:'Chest rig',belt:'Belt',backpack:'Backpack',medical:'Medical',utility:'Tools',tactical:'Tactical'};
 type Workspace=ReturnType<typeof createEquipmentWorkspace>;
-type Member=Parameters<Workspace['mountPreview']>[1];
+type Member=Parameters<Workspace['mountPreview']>[1]&{squadColor?:string};
 type Sources=Parameters<Workspace['mountGallery']>[1]['sources'];
 export type StudioEquipmentSnapshot=Readonly<{
  member:Member;sources:Sources;locked:boolean;arsenalDisabled?:boolean;
