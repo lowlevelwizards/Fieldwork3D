@@ -1,5 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {initialRoster} from '../src/breach-roster.ts';
+import {studioAppearanceGroups} from '../src/studio/appearance-model.ts';
 import {applyStudioModeCommand,studioModeMembers} from '../src/studio/mode-commands.ts';
 test('Quick Play command projection keeps unrelated operator data and uses canonical identity rules',()=>{
  const state={mode:'quick',roster:initialRoster()},m=state.roster.members[0],before=structuredClone(state);
@@ -19,7 +20,10 @@ test('Campaign projection never grants secondary or reroll authority',()=>{
 
 test('restoring a wardrobe through mode authority preserves physical equipment and other operators',()=>{
  const state={mode:'quick',roster:initialRoster()},member=state.roster.members[0],original=structuredClone(member.wardrobe);
- const changed=applyStudioModeCommand(state,member.id,{kind:'wardrobe',wardrobe:{...original,skinTone:'deep'}});
+ const alternative=studioAppearanceGroups(member.loadout,member.wardrobe,'head',member.appearanceSeed).find(g=>g.id==='identity-skin').choices.find(c=>!c.selected);
+ assert.ok(alternative);
+ const changed=applyStudioModeCommand(state,member.id,{kind:'appearance',slot:'head',group:'identity-skin',choice:alternative.id});
+ assert.notDeepEqual(changed.roster.members[0].wardrobe,original);
  const restored=applyStudioModeCommand(changed,member.id,{kind:'wardrobe',wardrobe:original});
  assert.deepEqual(restored.roster.members[0].wardrobe,member.wardrobe);
  assert.deepEqual(restored.roster.members[0].loadout,member.loadout);assert.deepEqual(restored.roster.members.slice(1),state.roster.members.slice(1));
