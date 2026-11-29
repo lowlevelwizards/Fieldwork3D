@@ -60,7 +60,7 @@ export function createEquipmentWorkspace(ports:WorkspacePorts={}){
    onAutoPack:options.onAutoPack?()=>{if(current())options.onAutoPack?.();}:undefined,
    onInspect:(slot,itemId)=>{if(current())options.onInspect?.(slot,itemId);},
    onSelectCategory:slot=>{if(current())options.onSelectCategory?.(slot);},
-   onAdvanced:()=>{if(current())options.onAdvanced();}
+   onAdvanced:options.onAdvanced?()=>{if(current())options.onAdvanced?.();}:undefined
   });
   return gallery;
  }
@@ -70,12 +70,12 @@ export function createEquipmentWorkspace(ports:WorkspacePorts={}){
   previous?.setOnTapSlot(null);previous?.dispose();
  }
  function mountPreview(host:HTMLElement,member:PreviewMember,
-  initialFocus?:PreviewArgs[8],initialAzimuth?:PreviewArgs[9]):CampaignKitPreview{
+  initialFocus?:PreviewArgs[8],initialAzimuth?:PreviewArgs[9],chromeOwner?:PreviewArgs[10]):CampaignKitPreview{
   if(preview&&!preview.isReady())releasePreview();
   if(!preview){
    preview=createPreview(host,member.id,member.weapon,member.appearanceSeed,
     member.loadout,member.weaponConfiguration,member.magazines,member.wardrobe,
-    initialFocus,initialAzimuth);
+    initialFocus,initialAzimuth,chromeOwner);
   }else{
    preview.setOperatorId(member.id);
    preview.attachHost(host,false);

@@ -57,3 +57,32 @@ test('secondary inspector coalesces pointer renders and only resizes on change',
  assert.match(code,/if\(this\.frameId!==null\)cancelAnimationFrame\(this\.frameId\)/);
  assert.match(code,/this\.frameId=null;this\.observer\.disconnect\(\)/);
 });
+
+test('Studio pauses its idle scheduler on hidden tabs and releases the visibility listener',()=>{
+ const code=src('equipment-preview.ts');
+ assert.match(code,/studioVisibilityChange=\(\)=>\{if\(document\.hidden\)this\.stopInspectionIdle\(\);else this\.startInspectionIdle\(\);\}/);
+ assert.match(code,/document\.addEventListener\('visibilitychange',this\.studioVisibilityChange\)/);
+ assert.match(code,/document\.removeEventListener\('visibilitychange',this\.studioVisibilityChange\)/);
+ assert.match(code,/this\.studioBounds\.getSize\(this\.studioBoundsSize\)/);
+ const draw=code.slice(code.indexOf(' private draw(){'),code.indexOf(' dispose(){'));
+ assert.doesNotMatch(draw,/new THREE\.Vector3/);
+});
+
+test('Studio restores retained inspection settings with at most one full pose repaint',()=>{
+ const code=src('equipment-preview.ts'),s=code.slice(code.indexOf(' setStudioInspectionState('),code.indexOf(' setClothesOnly('));
+ assert.equal((s.match(/this\.repaintInspectionPose\(\)/g)??[]).length,1);
+ assert.match(s,/if\(!changed\)return/);
+ assert.match(src('studio/operator-equipment.ts'),/preview\.setStudioInspectionState\(held,clothesActive\(\),inspectionPoseId,inspectionAnimation,clothesActive\(\)&&identityFace\)/);
+});
+
+test('cold Studio timing is opt-in and separates renderer, rig and first pose',()=>{
+ const code=src('equipment-preview.ts');assert.match(code,/get\('studioDebug'\)==='1'/);
+ for(const name of ['renderer-and-lighting','rig-construction','first-pose-and-draw'])assert.ok(code.includes("phase('"+name+"')"));
+ assert.match(code,/if\(clothesChanged\)this\.clearTransientSelection\(false\)/);
+});
+
+test('unified Studio uses existing lazy wardrobe rig and materializes NVG catalog fallback on demand',()=>{
+ const code=src('equipment-preview.ts');
+ assert.match(code,/this\.rig=createOperatorRig\(id,'blue',studio\)/);
+ assert.match(code,/if\(!layers\[shell\]&&!layers\.ach\)head\.deferredHeadwear\.ach\?\.\(\)/);
+});

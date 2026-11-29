@@ -1,4 +1,4 @@
-/** R4 phone acceptance: 1 contextual gallery, 8 direct category rails,
+/** R4 legacy phone acceptance (explicit opt-out; current Studio has its own smoke): 1 contextual gallery, 8 direct category rails,
  * no workspace selector, second gear picker, or page scroll. */
 import {spawn} from 'node:child_process';
 import assert from 'node:assert/strict';
@@ -24,7 +24,7 @@ try{
    const page=await browser.newPage({viewport:{width,height},
     isMobile:true,hasTouch:true});
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
-   await page.goto(origin+'/index.html',{waitUntil:'domcontentloaded'});
+   await page.goto(origin+'/index.html?unifiedStudio=0',{waitUntil:'domcontentloaded'});
    await page.locator('.campaign-landing-primary').waitFor({timeout:30000});
    await page.locator('.campaign-landing-primary').click();
    await page.getByRole('button',{name:/^DISPATCH —/}).click();
@@ -172,7 +172,7 @@ try{
    if(width===390){
     // Regression for the *real* in-game Quick Play Squad > LOADOUT button.
     // The earlier R5 smoke only visited campaign and mission setup.
-    await page.goto(origin+'/index.html?fixedSite=1',{waitUntil:'domcontentloaded'});
+    await page.goto(origin+'/index.html?fixedSite=1&unifiedStudio=0',{waitUntil:'domcontentloaded'});
     await page.locator('#operationsBoardToggle:visible').waitFor({timeout:30000});
     await page.locator('#operationsBoardToggle').click();
     const board=page.locator('#operationsBoard');

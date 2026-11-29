@@ -1,3 +1,4 @@
+import {pairedUniformFor} from './operator-uniform-pairing.ts';
 import {beltSolidChoices} from './operator-belt-profile.ts';
 import {setWardrobeBeltSolid} from './operator-wardrobe-data.ts';
 import {canonicalFootwear,footwearColor,footwearColorChoices,resolveFootwearHem} from './operator-footwear-catalog.ts';
@@ -76,6 +77,8 @@ import {existingVisualProxyForContext} from './faction-reference-visual-proxy.ts
 import type {HistoricalLoadoutProposal}
  from './faction-reference-loadout-generator.ts';
 import {resolveFactionReference,referenceLookForKit} from './faction-reference-resolver.ts';
+import {resolveReferencePreview} from './faction-reference-preview-options.ts';
+import {quoteUnifiedLoadout} from './equipment-unified-loadout.ts';
 import {readRoster,initialRoster,
  freshQuickPlayRoster,serializeQuickPlayCosmetics} from './breach-roster.ts';
 import {readCampaign} from './campaign-state.ts';
@@ -857,8 +860,9 @@ function posePreview(){
  // Restore exact unmodified colors before the wardrobe refresh; otherwise
  // a previously disabled debug layer would contaminate the next bake.
  if(lightingInspectorOutput&&rig)restoreOperatorLightingPreview(rig.root);
- const reference=referenceOpen&&!historicalProposalPreview?resolveFactionReference(
-  referenceBrowser.selectedId,referenceBrowser.selectedWeaponPresetId):null;
+ const reference=referenceOpen&&!historicalProposalPreview?resolveReferencePreview(
+  referenceBrowser.selectedId,referenceBrowser.selectedWeaponPresetId,
+  referenceBrowser.selectedPackStudyId,referenceBrowser.selectedSidearmStudy):null;
  // The match comes from an existing authored appearance, not new equipment.
  // A nearest-year reference is advisory only: never borrow its rig silently.
  const proxy=referenceOpen&&historicalProposalPreview?
@@ -895,11 +899,21 @@ function posePreview(){
  const weapon=visualReference?.weapon.weapon??
   reference?.weapon.weapon??p.weapon??configuration.weapon;
  const armed=!clothesOnly&&showWeapon;
- const previewEquipment=inspectKit(historicalDraft?.kit??reference?.kit??packReviewKit(p.loadout));
+ const virtualKit=historicalDraft?.kit??reference?.kit??packReviewKit(p.loadout);
+ const previewEquipment=inspectKit(clothesOnly&&reference?{...virtualKit,secondary:undefined}:virtualKit);
  // Studio carries a representative visible spare bank, never phantom ammo
  // in the live game; preview rig count is capped to actual rig capacity later.
  const sampleMagazines=armed&&previewEquipment.slots.rig!=='rig-none'?
   (['rig','rig','rig'] as const):[];
+ const previewLook=inspectWardrobe(historicalDraft?.wardrobe??reference?.wardrobe??displayedLook());
+ // Reference outfits use the same physical artwork ownership as the Lab.
+ // Sample magazine bodies are unloaded art props, never saved inventory.
+ const referenceCarry=reference&&!clothesOnly?quoteUnifiedLoadout({
+  kit:previewEquipment,wardrobe:previewLook,
+  magazines:weapon==='shotgun'?[]:sampleMagazines.map((_,i)=>({id:'reference-art:'+i,weapon,rounds:0})),
+  primaryPart:configuration.build?.parts.magazine
+ }):undefined;
+ canvas.dataset.referenceCarryFit=referenceCarry?String(referenceCarry.manifest.valid):'not-applicable';
  armedPose={
   x:0,z:0,heading:0,velocity:0,seconds:0,stride:0,
   posture:'stand',injury:0,weapon,reload:0,reloadDuration:0,
@@ -909,9 +923,9 @@ function posePreview(){
   faceStyle:studioUsesVisibleFace(activeCategory)?'quiet':'blank',
   unarmedPreview:!armed,weaponConfiguration:configuration,
   equipment:previewEquipment,
-  magazineCarryLocations:sampleMagazines,
-  wardrobe:inspectWardrobe(historicalDraft?.wardrobe??
-   reference?.wardrobe??displayedLook()),
+  magazineCarryLocations:referenceCarry?[]:sampleMagazines,
+  unifiedCarry:referenceCarry,
+  wardrobe:previewLook,
   appearanceSeed:p.appearanceSeed
  };
  poseOperator(rig,armedPose,0);
@@ -2285,24 +2299,6 @@ function renderCategories(){
    button.setAttribute('aria-pressed',pressed);
   if(button.disabled!==editorDisabled)button.disabled=editorDisabled;
  }
-}
-function pairedUniformFor(slot:WardrobeSlot,look:WardrobeOptions,kit:EquipmentLoadout):
- {slot:WardrobeSlot;id:string}|null{
- const outfit=resolvedWardrobe(look,kit);
- if(slot==='top'){
-  const pairs:Record<string,string>={
-   'bdu-shirt':'bdu-trousers','acu-shirt':'acu-trousers',
-   'combat-shirt':'acu-trousers','smock-jacket':'bdu-trousers',
-   'gorka-jacket':'gorka-trousers'};
-  const id=pairs[outfit.top];return id?{slot:'trousers',id}:null;
- }
- if(slot==='trousers'){
-  const pairs:Record<string,string>={
-   'bdu-trousers':'bdu-shirt','acu-trousers':'acu-shirt',
-   'gorka-trousers':'gorka-jacket'};
-  const id=pairs[outfit.trousers];return id?{slot:'top',id}:null;
- }
- return null;
 }
 function renderPresetMenu(){
  const selectedPreset=presetSelect.value;

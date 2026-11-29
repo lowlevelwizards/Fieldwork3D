@@ -74,7 +74,7 @@ test('R7.3 same preview renderer reattaches and updates authoritative committed 
  const h=harness(),w=h.workspace,a=member(),hostA={},hostB={},b=member('moss','rifle');
  const preview=w.mountPreview(hostA,a,'carry',1.25);
  assert.deepEqual(preview.args,[hostA,a.id,a.weapon,a.appearanceSeed,a.loadout,
-  a.weaponConfiguration,a.magazines,a.wardrobe,'carry',1.25]);
+  a.weaponConfiguration,a.magazines,a.wardrobe,'carry',1.25,undefined]);
  w.beginRender();
  assert.equal(w.mountPreview(hostB,b,'head',.5),preview);
  assert.equal(h.previews.length,1);
@@ -153,4 +153,11 @@ test('R7.3 all three actual view adapters retain their own committed kit and tra
  assert.match(creator,/disposeSquadPreview=\(\)=>equipmentWorkspace\.dispose\(\)/);
  for(const forbidden of ['equipCampaignCarryGear','equipRosterCarryGear','saveRoster','saveCampaign','localStorage','stepSession'])
   assert.ok(!workspace.includes(forbidden),forbidden);
+});
+
+test('Studio preview chrome ownership is passed to the shared renderer',()=>{
+ const h=harness(),a=member(),host={};
+ const p=h.workspace.mountPreview(host,a,'full',.72,'studio');
+ assert.equal(p.args[10],'studio');
+ h.workspace.dispose();
 });

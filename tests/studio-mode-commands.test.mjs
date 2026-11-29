@@ -1,0 +1,30 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {initialRoster} from '../src/breach-roster.ts';
+import {studioAppearanceGroups} from '../src/studio/appearance-model.ts';
+import {applyStudioModeCommand,studioModeMembers} from '../src/studio/mode-commands.ts';
+test('Quick Play command projection keeps unrelated operator data and uses canonical identity rules',()=>{
+ const state={mode:'quick',roster:initialRoster()},m=state.roster.members[0],before=structuredClone(state);
+ const next=applyStudioModeCommand(state,m.id,{kind:'rename',name:'SCOUT'});
+ assert.equal(next.roster.members[0].callsign,'SCOUT');assert.deepEqual(next.roster.members.slice(1),state.roster.members.slice(1));
+ assert.deepEqual(state,before);assert.equal(applyStudioModeCommand(state,'missing',{kind:'refit'}),null);
+ assert.equal(studioModeMembers(state).length,state.roster.members.length);
+});
+test('Campaign projection never grants secondary or reroll authority',()=>{
+ const m=initialRoster().members[0];
+ const c={mode:'campaign',campaign:{activeContractId:null,operators:[{...m,status:'available',recoveryDays:0,shotsFired:0}]}};
+ assert.equal(studioModeMembers(c)[0].id,m.id);
+ assert.equal(applyStudioModeCommand(c,m.id,{kind:'secondary',recipe:null}),null);
+ assert.equal(applyStudioModeCommand(c,m.id,{kind:'reroll'}),null);
+ assert.equal(applyStudioModeCommand({...c,campaign:{...c.campaign,activeContractId:'active'}},m.id,{kind:'rename',name:'NEW'}),null);
+});
+
+test('restoring a wardrobe through mode authority preserves physical equipment and other operators',()=>{
+ const state={mode:'quick',roster:initialRoster()},member=state.roster.members[0],original=structuredClone(member.wardrobe);
+ const alternative=studioAppearanceGroups(member.loadout,member.wardrobe,'head',member.appearanceSeed).find(g=>g.id==='identity-skin').choices.find(c=>!c.selected);
+ assert.ok(alternative);
+ const changed=applyStudioModeCommand(state,member.id,{kind:'appearance',slot:'head',group:'identity-skin',choice:alternative.id});
+ assert.notDeepEqual(changed.roster.members[0].wardrobe,original);
+ const restored=applyStudioModeCommand(changed,member.id,{kind:'wardrobe',wardrobe:original});
+ assert.deepEqual(restored.roster.members[0].wardrobe,member.wardrobe);
+ assert.deepEqual(restored.roster.members[0].loadout,member.loadout);assert.deepEqual(restored.roster.members.slice(1),state.roster.members.slice(1));
+});

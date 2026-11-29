@@ -19,6 +19,7 @@ const SLOT_LABEL:Partial<Record<LoadoutSlot,string>>={
 };
 export type OutfitterGalleryOptions={
  host:HTMLElement;
+ presentation?:'studio';
  sources:ReadonlyMap<LoadoutSlot,OutfitterChoiceSource>;
  kit:EquipmentLoadout;
  magazines:readonly MagazineItem[];
@@ -32,13 +33,14 @@ export type OutfitterGalleryOptions={
  scrollPositions?:Map<string,number>;
  onInspect?:(slot:LoadoutSlot,id:string)=>void;
  onSelectCategory?:(slot:LoadoutSlot)=>void;
- onAdvanced:()=>void;
+ onAdvanced?:()=>void;
 };
 type Choice={id:string;label:string;mass:string;kind:'gear';
  issued:boolean;equipped:boolean;reason?:string;};
 export function createOutfitterGallery(options:OutfitterGalleryOptions){
  const root=el('section','fw-outfitter-gallery');
  root.setAttribute('aria-label','Selected equipment and options');
+ const studio=options.presentation==='studio';if(studio)root.dataset.presentation='studio';
  const heading=el('div','fw-outfitter-gallery-head');
  const name=el('strong','','WEAPON');
  const detail=el('span','','SWIPE TO BROWSE');
@@ -82,15 +84,17 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
    if(generation!==thumbnailGeneration||!root.isConnected||!tile.isConnected||
       root.dataset.slot!==slot)return;
    tile.dataset.thumbReady='true';
+   frame.dataset.thumbnail=url?'rendered':'unavailable';
    if(url){
     const img=el('img');img.src=url;img.alt='';img.decoding='async';
     frame.replaceChildren(img);
-   }
+   }else if(studio)frame.textContent='No preview';
   }catch{
    // A failed WebGL context leaves kit selection usable. The tile simply
    // keeps its textual fallback instead of repeatedly enqueueing failure.
-   if(generation===thumbnailGeneration&&tile.isConnected)
-    tile.dataset.thumbReady='true';
+   if(generation===thumbnailGeneration&&tile.isConnected){
+    tile.dataset.thumbReady='true';frame.dataset.thumbnail='unavailable';if(studio)frame.textContent='No preview';
+   }
   }finally{
    thumbnailBusy=false;
    if(queued.length&&root.isConnected&&!thumbnailFrame)
@@ -115,9 +119,11 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
   },{root:viewport,rootMargin:'60px'}):null;
  const addImage=(tile:HTMLElement,choice:Choice,slot:LoadoutSlot)=>{
   const frame=el('div','fw-outfitter-gallery-image');
-  frame.textContent=choice.id.endsWith('-none')?'—':'';
+  const empty=choice.id.endsWith('-none')||choice.id==='look:no-rig'||/^no\s/i.test(choice.label)||['none','uncovered'].includes(choice.label.trim().toLowerCase());
+  frame.dataset.thumbnail=empty?'empty':!choice.issued?'restricted':'pending';
+  frame.textContent=empty?'—':studio&&!choice.issued?'Restricted':studio?'…':'';if(empty)frame.dataset.empty='true';
   tile.prepend(frame);
-  if(choice.id.endsWith('-none')||!choice.issued)return;
+  if(empty||!choice.issued)return;
   if(observer){thumbTargets.set(tile,{frame,choice,slot});observer.observe(tile);}
   else scheduleThumb(tile,frame,choice,slot);
  };
@@ -126,7 +132,7 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
   if(!source)return [] as Choice[];
   const result:Choice[]=[];
   for(const option of [...source.options]){
-   const id=option.value,item=itemDefinition(id);
+   const id=option.value,physicalId=option.dataset?.physicalId??id,item=itemDefinition(physicalId);
    if(!id)continue;
    const current=id===source.value;
    if(slot==='primary'&&option.dataset?.catalogName){
@@ -136,13 +142,13 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
    }
    if(!item)continue;
    const carrier=slot==='rig'||slot==='belt'||slot==='backpack';
-   const quote=carrier&&!current?quoteCarryGearChange(
+   const quote=carrier&&!current&&!option.dataset?.physicalId?quoteCarryGearChange(
     options.kit,options.magazines,slot as 'rig'|'belt'|'backpack',
-    id,inventory):null;
+    physicalId,inventory):null;
    const unavailable=!current&&(options.locked||
     option.disabled||(quote!==null&&!quote.ok));
-   const delta=item.massKg-(itemDefinition(source.value)?.massKg??0);
-   result.push({id,label:item.name,mass:current?'EQUIPPED':
+   const delta=item.massKg-(itemDefinition(options.kit.slots[slot])?.massKg??0);
+   result.push({id,label:option.dataset?.catalogName??item.name,mass:current?'EQUIPPED':
     (delta>=0?'+':'')+delta.toFixed(2)+' KG',
     kind:'gear',equipped:current,issued:!unavailable,
     reason:quote&&!quote.ok?quote.reason:options.locked?
@@ -158,14 +164,14 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
  };
  const showDetail=(choice:Choice)=>{
   context.replaceChildren();
-  const title=detailSection(choice.label,choice.mass);
+  const title=detailSection(choice.label,studio&&choice.equipped?undefined:choice.mass);
   {
    if(!choice.issued&&!choice.equipped){
     title.append(el('small','fw-outfitter-disabled-note',choice.reason??'UNAVAILABLE'));
     return;
    }
    if(choice.equipped){
-    title.append(el('span','fw-outfitter-current','✓ EQUIPPED'));
+    if(!studio)title.append(el('span','fw-outfitter-current','✓ EQUIPPED'));
    }else{
     title.append(el('small','','Tap the card to equip'));
    }
@@ -185,8 +191,8 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
     }
    }
   }
-  if(['primary','rig','belt','backpack','utility','tactical'].includes(active)){
-   const carry=action('ARRANGE MAGAZINES & TOOLS',options.onAdvanced,
+  if(options.onAdvanced&&['primary','rig','belt','backpack','utility','tactical'].includes(active)){
+   const carry=action(studio?'Carry equipment':'ARRANGE MAGAZINES & TOOLS',options.onAdvanced,
     'fw-outfitter-context-action fw-outfitter-carry-action');
    carry.disabled=options.locked;context.append(carry);
   }
@@ -218,7 +224,8 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
   active=slot;root.dataset.slot=slot;
   name.textContent=(SLOT_LABEL[slot]??slot).toUpperCase();
   heading.replaceChildren(name);
-  if(['top','legs','hands','feet'].includes(slot)){
+  heading.hidden=studio;
+  if(!studio&&['top','legs','hands','feet'].includes(slot)){
    const clothing=el('div','fw-outfitter-clothing-nav');
    for(const [key,label] of [
     ['top','TOP'],['legs','LEGS'],['hands','HANDS'],['feet','FEET']
@@ -249,8 +256,8 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
    tile.setAttribute('aria-label',choice.label+
     (!choice.issued?' · '+choice.reason:choice.equipped?' · equipped':' · equip'));
    const copy=el('div','fw-outfitter-option-copy');
-   copy.append(el('strong','',choice.label),
-    el('small','',choice.issued?choice.mass:choice.reason??'UNAVAILABLE'));
+   copy.append(el('strong','',choice.label));
+   if(!studio||!choice.issued)copy.append(el('small','',choice.issued?choice.mass:choice.reason??'UNAVAILABLE'));
    tile.replaceChildren(copy);
    addImage(tile,choice,slot);
    rail.append(tile);
@@ -265,7 +272,12 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
   scrollFrame=requestAnimationFrame(()=>{
    scrollFrame=0;
    if(disposed||!root.isConnected)return;
-   viewport.scrollLeft=positions.get(slot)??0;
+   const saved=positions.get(slot);
+   if(saved!==undefined||!studio){viewport.scrollLeft=saved??0;return;}
+   const current=rail.querySelector<HTMLElement>('[data-selected="true"]');
+   if(current){const card=current.getBoundingClientRect(),view=viewport.getBoundingClientRect();
+    viewport.scrollLeft+=card.left-view.left-(view.width-card.width)/2;
+   }
   });
  };
  viewport.addEventListener('scroll',()=>{

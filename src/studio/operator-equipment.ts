@@ -1,0 +1,387 @@
+import {createEquipmentWorkspace} from '../ui/equipment-workspace.ts';
+import {previewFocusForOutfitterSlot} from '../ui/outfitter-zone-nav.ts';
+import {captureStudioLabFixture,studioLabFixtureUrl} from '../studio-lab-fixture.ts';
+import {INSPECTION_POSES,inspectionPose,type InspectionPoseId} from '../operator-inspection-poses.ts';
+import type {EquipmentThumbnailTarget} from '../equipment-preview.ts';
+import type {FieldCarryLocation} from '../equipment-field-inventory.ts';
+import type {LoadoutSlot} from '../equipment-loadouts.ts';
+import {studioClothingCategory,studioIdentityGroup} from './clothes-inspection.ts';
+import {recordCamoRecent} from '../operator-material-browser.ts';
+import {renderStudioAppearance,clearStudioAppearance} from './appearance-panel.ts';
+import type {AppearanceGroup,AppearanceTab} from './appearance-model.ts';
+import type {StudioRoute} from './navigation.ts';
+import type {StudioWorkspaceActions,StudioWorkspaceMount} from './shell.ts';
+
+const STUDIO_GROUPS:readonly {id:string;label:string;slots:readonly LoadoutSlot[]}[]=[
+ {id:'weapons',label:'Weapons',slots:['primary']},
+ {id:'head',label:'Head',slots:['head']},
+ {id:'clothing',label:'Clothing',slots:['top','legs','hands','feet']},
+ {id:'armor',label:'Armor',slots:['armor']},
+ {id:'gear',label:'Gear',slots:['rig','belt','backpack']},
+ {id:'equipment',label:'Equipment',slots:['medical','utility','tactical']}
+];
+const SLOT_NAMES:Partial<Record<LoadoutSlot,string>>={primary:'Primary',head:'Headwear',top:'Tops',legs:'Trousers',hands:'Gloves',feet:'Footwear',armor:'Armor',rig:'Chest rig',belt:'Belt',backpack:'Backpack',medical:'Medical',utility:'Tools',tactical:'Tactical'};
+type Workspace=ReturnType<typeof createEquipmentWorkspace>;
+type Member=Parameters<Workspace['mountPreview']>[1];
+type Sources=Parameters<Workspace['mountGallery']>[1]['sources'];
+export type StudioEquipmentSnapshot=Readonly<{
+ member:Member;sources:Sources;locked:boolean;arsenalDisabled?:boolean;
+ thumbnailTarget:(slot:LoadoutSlot,id:string)=>EquipmentThumbnailTarget;
+}>;
+type PanelMount=(host:HTMLElement,id:string,view:{current:()=>boolean;preview:(member:Member)=>void;inspect:(location:FieldCarryLocation)=>void;close:(message?:string)=>void})=>{dispose:()=>void};
+export type StudioEquipmentPorts=Readonly<{
+ readOperator:(id:string)=>StudioEquipmentSnapshot|null;
+ readOriginal?:(id:string)=>Member|null;
+ resetAppearance?:(id:string)=>boolean;
+ equip:(id:string,slot:LoadoutSlot,itemId:string)=>boolean;
+ inspection?:boolean;
+ identity?:Readonly<{rename:(id:string,name:string)=>boolean;reroll?:(id:string)=>boolean}>;
+ onAdvanced?:(id:string)=>void;
+ listOperators?:()=>readonly {id:string;callsign:string}[];
+ onAutoPack?:(id:string)=>boolean;
+ references?:PanelMount;carry?:PanelMount;presets?:PanelMount;
+ secondary?:Readonly<{label:(member:Member)=>string;remove:(id:string)=>boolean}>;
+ appearance?:Readonly<{groups:(member:Member,slot:LoadoutSlot)=>readonly AppearanceGroup[];choose:(id:string,slot:LoadoutSlot,group:string,choice:string)=>boolean}>;
+ history?:Readonly<{read:()=>{undoOperator:string|null;redoOperator:string|null;dirty:boolean};undo:()=>boolean;redo:()=>boolean;reset:()=>boolean}>;
+}>;
+
+/** One factory per Studio session. Actual R7.3 preview and gallery are reused;
+ * the caller supplies authorized snapshots and domain mutation callbacks. */
+export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
+ createWorkspace:()=>Workspace=createEquipmentWorkspace):StudioWorkspaceMount{
+ const workspace=createWorkspace();
+ const azimuths=new Map<string,number>();
+ const zooms=new Map<string,number>();
+ const appearanceMemory=new Map<string,{groupId?:string;scroll:Map<string,number>;expanded?:Set<string>}>();
+ const itemGroupMemory=new Map<string,string>();
+ let mounted=false,held=true,identityFace=false,clothesOverride:boolean|null=null,inspectionPoseId:InspectionPoseId='low',inspectionAnimation=true;
+ return (host,initial,actions:StudioWorkspaceActions)=>{
+  if(initial.workspace!=='operators')throw new Error('Operator route required');
+  if(mounted)throw new Error('Equipment workspace already mounted');
+  mounted=true;
+  const doc=host.ownerDocument;
+  const root=doc.createElement('section');root.className='fw-studio-equipment';
+  const rail=doc.createElement('nav');rail.className='fw-studio-equipment-zones';rail.setAttribute('aria-label','Equipment categories');
+  const previewHost=doc.createElement('div');previewHost.className='fw-studio-equipment-preview';
+  const drawer=doc.createElement('div');drawer.className='fw-studio-equipment-drawer';
+  const subnav=doc.createElement('nav');subnav.className='fw-studio-subcategories';subnav.setAttribute('aria-label','Equipment subcategories');drawer.append(subnav);
+  const groupMemory=new Map<string,LoadoutSlot>();
+  const tabs=ports.appearance?doc.createElement('nav'):null;
+  const itemPicker=ports.appearance?doc.createElement('select'):null;
+  if(itemPicker){itemPicker.className='fw-studio-appearance-picker';itemPicker.setAttribute('aria-label','Item category');itemPicker.hidden=true;}
+  const itemHost=doc.createElement('div');itemHost.className='fw-studio-item-host';
+  const appearanceHost=tabs?doc.createElement('div'):null;
+  if(tabs&&appearanceHost){tabs.className='fw-studio-drawer-tabs';tabs.setAttribute('aria-label','Customization options');
+   itemHost.className='fw-studio-item-host';appearanceHost.className='fw-studio-appearance-host';drawer.append(tabs,itemHost,appearanceHost);if(itemPicker)tabs.after(itemPicker);}
+  if(!tabs&&itemHost!==drawer)drawer.append(itemHost);
+  const tabMemory=new Map<LoadoutSlot,'items'|AppearanceTab>();
+  let panelGeneration=0;
+  const referenceHost=ports.references||ports.carry||ports.presets?doc.createElement('div'):null;
+  if(referenceHost){referenceHost.className='fw-studio-reference-host';referenceHost.hidden=true;drawer.append(referenceHost);}
+  let referenceActive=false,referenceSession:{dispose:()=>void}|null=null,referenceGeneration=0;
+  const note=doc.createElement('p');note.setAttribute('role','status');note.hidden=true;
+  const identity=doc.createElement('div');identity.className='fw-studio-equipment-identity';
+  const roster=ports.listOperators?doc.createElement('select'):null;
+  if(roster){roster.setAttribute('aria-label','Select operator');identity.append(roster);}
+  const operatorMenu=doc.createElement('div');operatorMenu.className='fw-studio-operator-menu';operatorMenu.hidden=true;
+  const operatorMenuToggle=doc.createElement('button');operatorMenuToggle.type='button';operatorMenuToggle.textContent='•••';operatorMenuToggle.setAttribute('aria-label','Operator actions');operatorMenuToggle.setAttribute('aria-expanded','false');
+  const setOperatorMenu=(open:boolean)=>{operatorMenu.hidden=!open;operatorMenuToggle.setAttribute('aria-expanded',String(open));};
+  operatorMenuToggle.addEventListener('click',()=>{setViewOpen(false);setOperatorMenu(operatorMenu.hidden);});
+  if(ports.identity||ports.history||ports.references||ports.carry||ports.presets||ports.resetAppearance)identity.append(operatorMenuToggle,operatorMenu);
+  const identityActions=doc.createElement('div');identityActions.className='fw-studio-identity-actions';
+  const identityButtons:HTMLButtonElement[]=[];
+  if(ports.identity){
+   const rename=doc.createElement('button');rename.type='button';rename.textContent='RENAME';
+   rename.addEventListener('click',()=>{if(disposed||referenceActive||comparing||!snapshot||snapshot.locked)return;
+    const id=snapshot.member.id,name=ports.listOperators?.().find(o=>o.id===id)?.callsign??id;
+    const next=doc.defaultView?.prompt('Operator callsign',name);
+    if(next!==null&&next!==undefined){const ok=ports.identity?.rename(id,next);refresh();if(!ok)setNote('Callsign unchanged or unavailable.');}
+   });
+   identityActions.append(rename);identityButtons.push(rename);
+   if(ports.identity.reroll){const reroll=doc.createElement('button');reroll.type='button';reroll.textContent='REROLL';
+    reroll.addEventListener('click',()=>{if(!disposed&&!referenceActive&&!comparing&&snapshot&&!snapshot.locked&&ports.identity?.reroll?.(snapshot.member.id))refresh();});
+    identityActions.append(reroll);identityButtons.push(reroll);
+   }
+   operatorMenu.append(identityActions);
+  }
+  const historyControls=doc.createElement('div');historyControls.className='fw-studio-history';
+  const history=ports.history;
+  const historyAction=(label:string,run:()=>boolean)=>{
+   const button=doc.createElement('button');button.type='button';button.textContent=label;
+   button.addEventListener('click',()=>{if(!disposed&&!referenceActive&&!comparing&&run())refresh();});
+   historyControls.append(button);return button;
+  };
+  const undo=history?historyAction('UNDO',history.undo):null;
+  const redo=history?historyAction('REDO',history.redo):null;
+  const reset=history?historyAction('RESET ALL',history.reset):null;
+  if(history)operatorMenu.append(historyControls);
+  const restoreLook=ports.resetAppearance?doc.createElement('button'):null;
+  if(restoreLook){restoreLook.type='button';restoreLook.textContent='Restore saved appearance';restoreLook.disabled=true;operatorMenu.append(restoreLook);
+   restoreLook.addEventListener('click',()=>{if(disposed||referenceActive||comparing||!snapshot||snapshot.locked||restoreLook.disabled)return;
+    if(!doc.defaultView?.confirm('Restore this operator’s saved appearance? Equipped items, inventory and other operators will be kept.'))return;
+    const ok=ports.resetAppearance?.(snapshot.member.id);refresh();if(!ok)setNote('Saved appearance is unavailable for the current equipment.');
+   });}
+  let libraryChoice:'presets'|'references'=ports.presets?'presets':'references';
+  const libraryButton=ports.references||ports.presets?doc.createElement('button'):null;
+  if(libraryButton){libraryButton.type='button';libraryButton.textContent='LIBRARY';operatorMenu.append(libraryButton);libraryButton.addEventListener('click',()=>{if(!referenceActive)openReference(libraryChoice);});}
+  const carryButton=ports.carry?doc.createElement('button'):null;
+  if(carryButton){carryButton.type='button';carryButton.textContent='CARRY';operatorMenu.append(carryButton);carryButton.addEventListener('click',()=>{if(!referenceActive)openReference('carry');});}
+  function updateHistory(){
+   if(!history||!undo||!redo||!reset)return;
+   const state=history.read();
+   const name=(id:string|null)=>ports.listOperators?.().find(m=>m.id===id)?.callsign??id??'';
+   undo.disabled=!state.undoOperator;redo.disabled=!state.redoOperator;
+   reset.disabled=!state.dirty&&!state.undoOperator&&!state.redoOperator;
+   undo.textContent='UNDO';redo.textContent='REDO';
+   undo.setAttribute('aria-label',state.undoOperator?'UNDO '+name(state.undoOperator):'UNDO');
+   redo.setAttribute('aria-label',state.redoOperator?'REDO '+name(state.redoOperator):'REDO');
+   undo.title=state.undoOperator?'Undo change to '+name(state.undoOperator):'Nothing to undo';
+   redo.title=state.redoOperator?'Redo change to '+name(state.redoOperator):'Nothing to redo';
+  }
+  const viewControls=doc.createElement('div');viewControls.className='fw-studio-view-controls';
+  const viewToggle=doc.createElement('button');viewToggle.type='button';viewToggle.textContent='View';viewToggle.setAttribute('aria-expanded','false');
+   const viewMenu=doc.createElement('div');viewMenu.className='fw-studio-view-menu';viewMenu.hidden=true;
+   const setViewOpen=(open:boolean)=>{viewMenu.hidden=!open;viewToggle.setAttribute('aria-expanded',String(open));};
+   viewToggle.addEventListener('click',()=>{setOperatorMenu(false);setViewOpen(viewMenu.hidden);});
+   viewControls.append(viewToggle,viewMenu);
+   const viewAction=(label:string,run:()=>void)=>{
+   const button=doc.createElement('button');button.type='button';button.textContent=label;
+   button.addEventListener('click',()=>{if(!disposed)run();});viewMenu.append(button);return button;
+  };
+  viewAction('↶',()=>workspace.preview?.rotateBy(-45)).setAttribute('aria-label','Rotate left');
+  viewAction('↷',()=>workspace.preview?.rotateBy(45)).setAttribute('aria-label','Rotate right');
+  viewAction('−',()=>workspace.preview?.zoomBy(.85)).setAttribute('aria-label','Zoom out');
+  viewAction('+',()=>workspace.preview?.zoomBy(1.18)).setAttribute('aria-label','Zoom in');
+  // The posed rig's heading zero points along world +X (the canonical
+  // authoring -Z axis is rotated by the legacy compatibility frame).
+  viewAction('Front',()=>workspace.preview?.setAzimuth(0));
+  viewAction('Side',()=>workspace.preview?.setAzimuth(Math.PI/2));
+  viewAction('Back view',()=>workspace.preview?.setAzimuth(Math.PI));
+  viewAction('FIT',()=>{workspace.preview?.resetZoom();workspace.preview?.focusOn('full');});
+  
+  const clothesToggle=doc.createElement('button');clothesToggle.type='button';
+  const clothesActive=()=>!referenceActive&&!comparing&&(clothesOverride??(identityFace||studioClothingCategory(route.category)));
+  const syncClothes=(apply=true)=>{const enabled=clothesActive();clothesToggle.textContent=enabled?'Show full kit':'Clothes only';clothesToggle.setAttribute('aria-pressed',String(enabled));weaponToggle.disabled=enabled;if(apply)workspace.preview?.setStudioInspectionState(held,enabled,inspectionPoseId,inspectionAnimation,enabled&&identityFace);};
+  clothesToggle.addEventListener('click',()=>{if(!disposed&&!referenceActive&&!comparing){clothesOverride=!clothesActive();syncClothes();}});
+  viewMenu.append(clothesToggle);
+  const weaponToggle=doc.createElement('button');weaponToggle.type='button';
+   const syncWeapon=()=>{weaponToggle.textContent=held?'Hide weapon':'Show weapon';weaponToggle.setAttribute('aria-pressed',String(held));};
+   syncWeapon();weaponToggle.addEventListener('click',()=>{if(!disposed){held=!held;workspace.preview?.setWeaponPresentation(held);syncWeapon();}});
+   viewControls.append(weaponToggle);
+  const compare=ports.readOriginal?viewAction('Compare saved look',()=>startComparison()):null;
+  const returnToDraft=doc.createElement('button');returnToDraft.type='button';returnToDraft.textContent='Return to editing';returnToDraft.hidden=true;
+  returnToDraft.addEventListener('click',()=>{if(comparing)refresh();});if(compare)viewControls.append(returnToDraft);
+  if(ports.inspection){
+   const poses=doc.createElement('select');poses.setAttribute('aria-label','Inspection pose');
+   for(const pose of INSPECTION_POSES){const option=doc.createElement('option');option.value=pose.id;option.textContent=pose.label;poses.append(option);}
+   poses.value=inspectionPoseId;
+   poses.addEventListener('change',()=>{if(disposed)return;const pose=inspectionPose(poses.value);if(pose){inspectionPoseId=pose.id;workspace.preview?.setInspectionPose(pose.id);}});
+   const idle=doc.createElement('button');idle.type='button';idle.textContent='IDLE';idle.setAttribute('aria-pressed',String(inspectionAnimation));
+   idle.addEventListener('click',()=>{if(disposed)return;inspectionAnimation=!inspectionAnimation;idle.setAttribute('aria-pressed',String(inspectionAnimation));workspace.preview?.setInspectionAnimation(inspectionAnimation);});
+   viewMenu.append(poses,idle);
+   if(new URLSearchParams(doc.defaultView?.location.search??'').get('studioDebug')==='1')viewAction('DEBUG',()=>{
+    if(!snapshot||referenceActive)return;
+    const fixture=captureStudioLabFixture(snapshot.member,held,inspectionPoseId);
+    const url=studioLabFixtureUrl(fixture,doc.location.href);
+    doc.defaultView?.open(url.href,'_blank','noopener,noreferrer');setViewOpen(false);
+   });
+  }
+  function applyInspection(preview:NonNullable<Workspace['preview']>){
+   preview.onWeaponVisibilityChange=value=>{held=value;syncWeapon();};
+   syncClothes(false);
+   preview.setStudioInspectionState(held,clothesActive(),inspectionPoseId,inspectionAnimation,clothesActive()&&identityFace);
+  }
+  root.append(identity,rail,previewHost,viewControls,drawer,note);host.append(root);
+  let route=initial,snapshot:StudioEquipmentSnapshot|null=null,disposed=false;
+  let activeId:string|null=null,selected:LoadoutSlot|null=null,comparing=false;
+  let gallery:ReturnType<Workspace['mountGallery']>|null=null,railGeneration=0,railKey='',rosterKey='';
+  const controls=new Map<string,HTMLButtonElement>();
+  const rememberOrbit=()=>{if(activeId&&workspace.preview?.isReady()){azimuths.set(activeId,workspace.preview.getAzimuth());zooms.set(activeId,workspace.preview.getZoomScale());}};
+  function select(slot:LoadoutSlot){if(!disposed&&!referenceActive&&!comparing&&snapshot?.sources.has(slot))actions.selectCategory(route.category===slot?null:slot);}
+  function setNote(message:string){note.textContent=message;note.hidden=!message;}
+  function updateComparisonButton(){
+   const original=snapshot&&ports.readOriginal?.(snapshot.member.id);
+   if(restoreLook)restoreLook.disabled=comparing||referenceActive||!snapshot||snapshot.locked||!original||JSON.stringify(original.wardrobe)===JSON.stringify(snapshot.member.wardrobe);
+   if(!compare)return;
+   compare.disabled=comparing||referenceActive||!original||JSON.stringify(original)===JSON.stringify(snapshot?.member);
+  }
+  function startComparison(){
+   if(disposed||referenceActive||comparing||!snapshot)return;
+   const original=ports.readOriginal?.(snapshot.member.id);
+   if(!original||JSON.stringify(original)===JSON.stringify(snapshot.member))return;
+   comparing=true;panelGeneration++;workspace.beginRender();gallery=null;
+   if(appearanceHost)clearStudioAppearance(appearanceHost);
+   drawer.hidden=true;rail.hidden=true;if(roster)roster.disabled=true;operatorMenuToggle.disabled=true;
+   setOperatorMenu(false);setViewOpen(false);returnToDraft.hidden=false;root.dataset.comparing='true';
+   const p=workspace.mountPreview(previewHost,original,'full',undefined,'studio');
+   p.setOnTapSlot(null);p.clearTransientSelection();applyInspection(p);p.focusOn('full',false);
+   setNote('Saved look · Your unapplied changes are unchanged.');updateComparisonButton();
+  }
+  function endComparisonChrome(){
+   if(!comparing)return;
+   comparing=false;delete root.dataset.comparing;returnToDraft.hidden=true;
+   rail.hidden=false;if(roster)roster.disabled=false;operatorMenuToggle.disabled=false;
+  }
+  function closeReference(message?:string,restore=true){
+   if(!referenceActive)return;referenceActive=false;referenceGeneration++;
+   const old=referenceSession;referenceSession=null;old?.dispose();
+   if(referenceHost){referenceHost.hidden=true;referenceHost.replaceChildren();}
+   delete root.dataset.referenceOpen;delete root.dataset.panelKind;if(libraryButton)libraryButton.disabled=!snapshot;if(carryButton)carryButton.disabled=!snapshot;
+   if(roster)roster.disabled=false;operatorMenuToggle.disabled=false;historyControls.hidden=false;identityActions.hidden=false;rail.hidden=false;
+   if(restore&&!disposed){refresh();if(message)setNote(message);}
+  }
+  function openReference(kind:'references'|'carry'|'presets'='references'){
+   const mount=ports[kind];if(disposed||referenceActive||comparing||!snapshot||!referenceHost||!mount)return;
+   const id=snapshot.member.id,token=++referenceGeneration;referenceActive=true;setViewOpen(false);updateComparisonButton();
+   if(kind!=='carry')libraryChoice=kind;
+   panelGeneration++;workspace.retireGallery();gallery=null;if(appearanceHost)clearStudioAppearance(appearanceHost);
+   subnav.hidden=true;if(tabs)tabs.hidden=true;if(itemPicker)itemPicker.hidden=true;itemHost.hidden=true;if(appearanceHost)appearanceHost.hidden=true;
+   drawer.hidden=false;referenceHost.hidden=false;root.dataset.referenceOpen='true';root.dataset.panelKind=kind;rail.hidden=true;workspace.preview?.setOnTapSlot(null);
+   if(roster)roster.disabled=true;setOperatorMenu(false);operatorMenuToggle.disabled=true;historyControls.hidden=true;identityActions.hidden=true;if(libraryButton)libraryButton.disabled=true;if(carryButton)carryButton.disabled=true;
+   const current=()=>!disposed&&referenceActive&&token===referenceGeneration&&route.operatorId===id;
+   const content=doc.createElement('div');content.className='fw-studio-library-content';
+   if(kind!=='carry'){
+    const nav=doc.createElement('nav');nav.className='fw-studio-library-tabs';nav.setAttribute('aria-label','Studio library');
+    for(const section of ['presets','references'] as const){if(!ports[section])continue;const b=doc.createElement('button');b.type='button';b.textContent=section==='presets'?'Saved presets':'Historical references';b.setAttribute('aria-pressed',String(section===kind));
+     b.addEventListener('click',()=>{if(current()&&section!==kind){closeReference(undefined,false);if(snapshot){const p=workspace.mountPreview(previewHost,snapshot.member,'full',azimuths.get(id),'studio');p.clearTransientSelection();applyInspection(p);}openReference(section);}});nav.append(b);}
+    referenceHost.append(nav);
+   }
+   referenceHost.append(content);
+   try{referenceSession=mount(content,id,{current,preview:member=>{if(current()){
+    const p=workspace.mountPreview(previewHost,member,'full',undefined,'studio');p.setOnTapSlot(null);p.clearTransientSelection();applyInspection(p);p.focusOn('full',false);
+   }},inspect:location=>{if(current())workspace.preview?.highlightCarryLocation(location);},close:message=>{if(current())closeReference(message);}});}catch{closeReference('Studio panel unavailable.');}
+  }
+  function showCategory(){
+   if(referenceActive||comparing)return;
+   const token=++panelGeneration;
+   if(appearanceHost)clearStudioAppearance(appearanceHost);
+   if(!snapshot)return;
+   const next=route.category as LoadoutSlot|null;
+   selected=next&&snapshot.sources.has(next)?next:null;
+   const group=STUDIO_GROUPS.find(g=>selected!==null&&g.slots.includes(selected));
+   for(const [key,button] of controls)button.setAttribute('aria-pressed',String(group?.id===key));
+   const preview=workspace.preview;
+   preview?.clearTransientSelection();
+   if(!selected){identityFace=false;syncClothes();drawer.hidden=true;gallery=null;workspace.retireGallery();preview?.focusOn('full');return;}
+   drawer.hidden=false;itemHost.hidden=false;preview?.setSelectedSlot(selected);preview?.focusOn(previewFocusForOutfitterSlot(selected));
+   const current=snapshot,id=current.member.id;
+   subnav.replaceChildren();subnav.hidden=true;
+   if(group){
+    groupMemory.set(group.id,selected);
+    const addSub=(label:string,run:()=>void,slot?:LoadoutSlot)=>{
+     const b=doc.createElement('button');b.type='button';b.textContent=label;
+     if(slot){b.dataset.slot=slot;b.setAttribute('aria-pressed',String(slot===selected));}
+     b.addEventListener('click',()=>{if(!disposed&&!referenceActive&&token===panelGeneration)run();});subnav.append(b);return b;
+    };
+    const slots=group.slots.filter(s=>current.sources.has(s));
+    const hasSecondary=group.id==='weapons'&&!!ports.secondary;
+    const hasCarry=(group.id==='equipment'||group.id==='gear')&&!!ports.carry;
+    subnav.hidden=slots.length<2&&!hasSecondary&&!hasCarry;
+    if(!subnav.hidden)for(const s of slots)addSub(SLOT_NAMES[s]??s,()=>actions.selectCategory(s),s);
+    if(hasSecondary&&ports.secondary){
+     const choose=addSub(ports.secondary.label(current.member),()=>actions.openArsenal('secondary'));choose.disabled=current.locked;
+     if(current.member.loadout.secondary?.weapon){const remove=addSub('Remove sidearm',()=>{if(ports.secondary?.remove(id))refresh();});remove.disabled=current.locked;}
+    }
+    if(hasCarry)addSub('Carry',()=>openReference('carry'));
+   }
+   if(tabs&&appearanceHost&&ports.appearance){
+    const slot=selected,groups=ports.appearance.groups(current.member,slot);
+    const available:('items'|AppearanceTab)[]=['items'];
+    for(const t of ['materials','details'] as const)if(groups.some(g=>g.tab===t))available.push(t);
+    const preferred=tabMemory.get(slot)??'items';
+    const tab=available.includes(preferred)?preferred:'items';
+    tabs.hidden=available.length===1;tabs.replaceChildren();
+    for(const t of available){
+     const button=doc.createElement('button');button.type='button';button.textContent=t.toUpperCase();button.setAttribute('aria-pressed',String(t===tab));
+     button.addEventListener('click',()=>{if(!disposed&&token===panelGeneration){tabMemory.set(slot,t);showCategory();}});tabs.append(button);
+    }
+    const itemGroups=groups.filter(g=>g.tab==='items');
+    const itemKey=id+':'+slot;
+    const remembered=itemGroupMemory.get(itemKey)??'equipment';
+    const itemGroup=tab==='items'?itemGroups.find(g=>g.id===remembered):undefined;
+    if(itemPicker){
+     itemPicker.hidden=tab!=='items'||!itemGroups.length;
+     itemPicker.replaceChildren();
+     const base=doc.createElement('option');base.value='equipment';base.textContent=slot==='head'?'Headwear':'Equipment';itemPicker.append(base);
+     for(const group of itemGroups){const opt=doc.createElement('option');opt.value=group.id;opt.textContent=group.label;itemPicker.append(opt);}
+     itemPicker.value=itemGroup?.id??'equipment';
+     itemPicker.onchange=()=>{if(!disposed&&token===panelGeneration){itemGroupMemory.set(itemKey,itemPicker.value);showCategory();}};
+    }
+    itemHost.hidden=tab!=='items'||!!itemGroup;appearanceHost.hidden=!itemHost.hidden;
+    if(tab!=='items'||itemGroup){
+     if(gallery){gallery=null;workspace.retireGallery();}
+     const key=id+':'+slot+':'+tab+(itemGroup?':'+itemGroup.id:'');
+     let memory=appearanceMemory.get(key);
+     if(!memory){memory={scroll:new Map()};appearanceMemory.set(key,memory);}
+     renderStudioAppearance(appearanceHost,itemGroup?[itemGroup]:groups,tab,current.locked,(group,choice)=>{
+      if(disposed||token!==panelGeneration||current.locked)return;
+      const changed=ports.appearance?.choose(id,slot,group,choice);
+      const pattern=groups.find(g=>g.id===group)?.choices.find(c=>c.id===choice)?.camo;
+      if(changed&&pattern)recordCamoRecent(pattern);
+      refresh();if(!changed)setNote('Appearance change unavailable.');
+     },memory,target=>{
+      if(disposed||token!==panelGeneration)return null;
+      return workspace.preview?.renderModelThumbnailAsync({kind:'gear',slot,itemId:current.member.loadout.slots[slot],appearance:target})??null;
+     },group=>{if(!disposed&&token===panelGeneration){identityFace=studioIdentityGroup(slot,group);syncClothes();}});
+     return;
+    }
+    clearStudioAppearance(appearanceHost);
+   }
+   identityFace=false;syncClothes();
+   gallery??=workspace.mountGallery(id,{
+    host:itemHost,presentation:'studio',sources:current.sources,kit:current.member.loadout,magazines:current.member.magazines??[],locked:current.locked,
+    arsenalDisabled:current.arsenalDisabled||current.locked,
+    renderModel:(slot,itemId)=>workspace.preview?.renderModelThumbnailAsync(current.thumbnailTarget(slot,itemId))??null,
+    onEquip:(slot,itemId)=>{
+     if(disposed||current.locked)return;
+     const changed=ports.equip(id,slot,itemId);
+     if(!changed)workspace.memoryFor(id).selectedItems.delete(slot);
+     refresh();if(!changed)setNote('Equipment change unavailable.');
+    },
+    onArsenal:()=>{if(!current.locked&&!current.arsenalDisabled)actions.openArsenal('primary');},
+    onAutoPack:ports.onAutoPack?()=>{if(!current.locked){ports.onAutoPack?.(id);refresh();}}:undefined,
+    onInspect:(slot,itemId)=>workspace.preview?.selectItemDot(itemId?{kind:'gear',slot,itemId:current.member.loadout.slots[slot]}:null),
+    onSelectCategory:slot=>{if(!disposed)actions.selectCategory(slot);},
+    onAdvanced:ports.onAdvanced?()=>{if(!current.locked)ports.onAdvanced?.(id);}:ports.carry?()=>{if(!current.locked)openReference('carry');}:undefined
+   });
+   gallery.show(selected);
+  }
+  function refresh(){
+   if(disposed)return;
+   endComparisonChrome();
+   panelGeneration++;if(appearanceHost)clearStudioAppearance(appearanceHost);rememberOrbit();gallery=null;workspace.beginRender();
+   const next=route.operatorId?ports.readOperator(route.operatorId):null;
+   snapshot=next?.member.id===route.operatorId?next:null;
+   setNote('');updateHistory();updateComparisonButton();
+   if(roster){const members=ports.listOperators?.()??[],key=JSON.stringify(members.map(m=>[m.id,m.callsign]));if(rosterKey!==key){rosterKey=key;roster.replaceChildren();for(const member of members){const option=doc.createElement('option');option.value=member.id;option.textContent=member.callsign;roster.append(option);}}roster.value=route.operatorId??'';}
+   for(const b of identityButtons)b.disabled=!snapshot||snapshot.locked;
+   if(libraryButton)libraryButton.disabled=!snapshot;if(carryButton)carryButton.disabled=!snapshot;
+   if(!snapshot){activeId=null;railKey='';railGeneration++;rail.replaceChildren();controls.clear();workspace.releasePreview();drawer.hidden=true;setNote('Select an available operator.');return;}
+   const id=snapshot.member.id,changed=id!==activeId;
+   const preview=workspace.mountPreview(previewHost,snapshot.member,'full',azimuths.get(id),'studio');
+   if(changed){preview.setAzimuth(azimuths.get(id)??.72);preview.setZoomScale(zooms.get(id)??1);}
+   activeId=id;preview.setOnTapSlot(select);applyInspection(preview);
+   const nextRailKey=JSON.stringify([id,STUDIO_GROUPS.map(g=>g.slots.filter(s=>snapshot?.sources.has(s)))]);
+   if(nextRailKey!==railKey){railKey=nextRailKey;railGeneration++;rail.replaceChildren();controls.clear();
+   for(const group of STUDIO_GROUPS){
+    const slots=group.slots.filter(s=>snapshot?.sources.has(s));if(!slots.length)continue;
+    const button=doc.createElement('button');button.type='button';button.textContent=group.label;button.dataset.group=group.id;
+    const generation=railGeneration;
+    button.addEventListener('click',()=>{
+     if(disposed||referenceActive||comparing||generation!==railGeneration)return;
+     const previous=groupMemory.get(group.id);
+     actions.selectCategory(selected&&group.slots.includes(selected)?null:previous&&slots.includes(previous)?previous:slots[0]);
+    });rail.append(button);controls.set(group.id,button);
+   }}
+   showCategory();
+  }
+  function dispose(){if(disposed)return;disposed=true;try{closeReference(undefined,false);if(appearanceHost)clearStudioAppearance(appearanceHost);rememberOrbit();workspace.dispose();}finally{root.remove();mounted=false;}}
+  roster?.addEventListener('change',()=>{if(!disposed&&roster.value&&!actions.selectOperator(roster.value,route.category))roster.value=route.operatorId??'';});
+  try{refresh();}catch(error){dispose();throw error;}
+  return {update(next:StudioRoute){
+   if(disposed)return;if(next.workspace!=='operators')throw new Error('Operator route required');
+   const changed=next.operatorId!==route.operatorId;if(changed)closeReference(undefined,false);if(changed||next.category!==route.category){clothesOverride=null;identityFace=false;setOperatorMenu(false);setViewOpen(false);}route=next;
+   if(changed||comparing)refresh();else showCategory();
+  },back(){if(!operatorMenu.hidden){setOperatorMenu(false);return true;}if(!viewMenu.hidden){setViewOpen(false);return true;}if(referenceActive){closeReference();return true;}if(comparing){refresh();return true;}if(route.category){actions.selectCategory(null);return true;}return false;},dispose};
+ };
+}
