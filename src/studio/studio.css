@@ -196,3 +196,13 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 .fw-studio-equipment-drawer .fw-outfitter-option-copy strong{font:700 13px/1.1 var(--fw-font-menu);overflow-wrap:anywhere}
 .fw-studio-equipment-drawer .fw-outfitter-context{justify-content:space-between;font-size:12px;padding:3px 6px}
 .fw-studio-equipment-drawer .fw-outfitter-detail-copy{gap:5px}
+
+/* SR11: compact fitted inventory, meaningful carrier summaries. */
+.fw-studio-equipment[data-panel-kind=carry] .fw-field-inventory{border:0;background:transparent;padding:6px;gap:8px}
+.fw-studio-equipment[data-panel-kind=carry] .fw-field-inventory>p{margin:0;font-size:12px}
+.fw-studio-equipment[data-panel-kind=carry] .fw-field-inventory-zones{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.fw-studio-equipment[data-panel-kind=carry] .fw-field-inventory-zones button{display:grid;gap:4px;text-align:left;min-height:44px;padding:5px 8px;background:transparent;border:1px solid #61796c55;font:700 13px var(--fw-font-menu)}
+.fw-studio-equipment[data-panel-kind=carry] .fw-field-inventory-zones progress{width:100%;height:8px;accent-color:var(--fw-sage)}
+.fw-field-inventory-carrier-contents{padding:6px 0;border-top:1px solid #61796c55}
+.fw-field-inventory-carrier-contents p{margin:3px 0;font-size:13px;color:var(--fw-text-muted)}
+.fw-studio-panel-actions button{background:transparent;border:0;font:700 13px var(--fw-font-menu)}
