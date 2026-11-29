@@ -41,6 +41,11 @@ try{
    await page.waitForFunction(()=>window.__studioAcceptance.draws>0,null,{timeout:30000});
    const box=await preview.boundingBox();assert.ok(box&&box.width>=150&&box.height>=110,view.name+' viewport collapsed');
    assert.equal(await page.locator('.fw-studio-equipment-zones button').count(),6);
+   if(view.name==='landscape'){
+    const zones=await page.locator('.fw-studio-equipment-zones').evaluate(el=>({w:el.clientWidth,sw:el.scrollWidth,h:el.clientHeight,sh:el.scrollHeight}));
+    assert.ok(zones.sh<=zones.h+2&&zones.sw<=zones.w+2,'landscape category targets clipped '+JSON.stringify(zones));
+   }
+   assert.ok(await page.locator('.fw-outfitter-gallery-image[data-empty=true]').count(),'intentional uncovered choice marker');
    assert.equal(await page.locator('.fw-studio-equipment-preview .campaign-kit-zoom,.fw-studio-equipment-preview .campaign-kit-preview-pose-toggle').count(),0,'duplicate renderer controls');
    const coldMs=Date.now()-started,initial=await page.evaluate(()=>({...window.__studioAcceptance}));
    await page.screenshot({path:output+'/'+view.name+'-items.png'});

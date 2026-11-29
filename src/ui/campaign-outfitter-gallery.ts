@@ -117,7 +117,7 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
   },{root:viewport,rootMargin:'60px'}):null;
  const addImage=(tile:HTMLElement,choice:Choice,slot:LoadoutSlot)=>{
   const frame=el('div','fw-outfitter-gallery-image');
-  const empty=choice.id.endsWith('-none')||/^no\s/i.test(choice.label);
+  const empty=choice.id.endsWith('-none')||/^no\s/i.test(choice.label)||choice.label.toLowerCase()==='uncovered';
   frame.textContent=empty?'—':'';if(empty)frame.dataset.empty='true';
   tile.prepend(frame);
   if(empty||!choice.issued)return;

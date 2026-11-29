@@ -197,6 +197,23 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 .fw-studio-equipment-drawer .fw-outfitter-context{justify-content:space-between;font-size:12px;padding:3px 6px}
 .fw-studio-equipment-drawer .fw-outfitter-detail-copy{gap:5px}
 
+/* SR17: fit all group targets in short landscape viewports, with the drawer
+   alongside the stage instead of a clipped vertical category rail. */
+@media(orientation:landscape) and (max-height:650px){
+ .fw-studio-equipment,.fw-studio-equipment[data-reference-open=true]{grid-template-columns:minmax(0,1fr) minmax(0,44%);grid-template-rows:auto auto minmax(0,1fr) auto;gap:3px}
+ .fw-studio-equipment:has(.fw-studio-equipment-drawer[hidden]){grid-template-columns:minmax(0,1fr)}
+ .fw-studio-equipment-identity{grid-column:1/-1;grid-row:1;min-height:44px}
+ .fw-studio-equipment-zones{grid-column:1/-1;grid-row:2;flex-direction:row;overflow-x:auto;overflow-y:hidden;min-width:0;scrollbar-width:none;touch-action:pan-x;gap:2px}
+ .fw-studio-equipment-zones button{flex:1 0 auto;min-height:44px;border:0;background:transparent;padding:0 8px;font-size:12px}
+ .fw-studio-equipment-zones button[aria-pressed=true]{background:var(--fw-panel-raised);box-shadow:inset 0 -2px var(--fw-brass)}
+ .fw-studio-equipment-preview.campaign-kit-preview,.fw-studio-equipment[data-reference-open=true] .fw-studio-equipment-preview{grid-column:1;grid-row:3}
+ .fw-studio-equipment .fw-studio-view-controls,.fw-studio-equipment[data-reference-open=true] .fw-studio-view-controls{grid-column:1;grid-row:4}
+ .fw-studio-equipment-drawer,.fw-studio-equipment[data-reference-open=true] .fw-studio-equipment-drawer{grid-column:2;grid-row:3/5;max-height:none}
+ .fw-studio-equipment-drawer .fw-outfitter-gallery[data-presentation=studio] .fw-outfitter-option{flex-basis:100px;width:100px!important}
+}
+.fw-studio-equipment-drawer .fw-outfitter-gallery-image[data-empty=true]{position:relative;color:transparent}
+.fw-studio-equipment-drawer .fw-outfitter-gallery-image[data-empty=true]::after{content:"";width:42%;aspect-ratio:1;border:2px solid var(--fw-text-faint);border-radius:50%;background:linear-gradient(135deg,transparent 47%,var(--fw-text-faint) 48%,var(--fw-text-faint) 52%,transparent 53%);opacity:.8}
+
 /* SR11: compact fitted inventory, meaningful carrier summaries. */
 .fw-studio-equipment[data-panel-kind=carry] .fw-field-inventory{border:0;background:transparent;padding:6px;gap:8px}
 .fw-studio-equipment[data-panel-kind=carry] .fw-field-inventory>p{margin:0;font-size:12px}
