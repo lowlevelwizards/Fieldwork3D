@@ -167,6 +167,16 @@ try{
       assert.equal(await secondary.locator('[data-secondary-model]').count(),5,'secondary model choices missing');
       await page.waitForFunction(()=>!document.querySelector('[data-secondary-gallery] [data-thumbnail="pending"]'),null,{timeout:30000});
       assert.equal(await secondary.locator('[data-thumbnail="unavailable"]').count(),0,'secondary preview missing');
+      const available=secondary.locator('[data-secondary-model]:not([data-secondary-model="none"]):not(:disabled)');
+      if(await available.count()){
+       await available.first().click();
+       const finish=secondary.locator('[data-secondary-group="finish"]');await finish.click();
+       assert.equal(await secondary.locator('[data-secondary-option]').count(),3,'missing inline sidearm finishes');
+       await secondary.locator('[data-secondary-option="coyote"]:not(:disabled)').click();
+       assert.equal(await secondary.locator('[data-secondary-option="coyote"]').getAttribute('data-equipped'),'true');
+       await secondary.locator('[data-secondary-group="models"]').click();
+       assert.equal(await secondary.locator('[data-secondary-model]').count(),5);
+      }
       await page.locator('.fw-studio-subcategories [data-slot="primary"]').click();
      }
      const slots=[['weapons','primary'],['head','head'],['clothing','top'],['clothing','legs'],['clothing','hands'],['clothing','feet'],['armor','armor'],['gear','rig'],['gear','belt'],['gear','backpack'],['equipment','medical'],['equipment','utility']]; // Tactical consumables are intentionally routed through Carry, not catalogOutfitterSources.
