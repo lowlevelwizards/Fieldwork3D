@@ -645,7 +645,9 @@ export class CampaignKitPreview{
   this.zoomScale=THREE.MathUtils.clamp(this.zoomScale*factor,.55,1.65);
   this.draw();
  }
- resetZoom():void{this.zoomScale=1;this.draw();}
+ getZoomScale():number{return this.zoomScale;}
+ setZoomScale(value:number):void{if(!Number.isFinite(value))return;const next=THREE.MathUtils.clamp(value,.55,1.65);if(next===this.zoomScale)return;this.zoomScale=next;this.draw();}
+ resetZoom():void{this.setZoomScale(1);}
  private createHotspots():void{
   if(!this.renderer||this.hotspotLayer||!this.onTapSlot)return;
   const layer=document.createElement('div');

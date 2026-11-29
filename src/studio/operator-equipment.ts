@@ -49,6 +49,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
  createWorkspace:()=>Workspace=createEquipmentWorkspace):StudioWorkspaceMount{
  const workspace=createWorkspace();
  const azimuths=new Map<string,number>();
+ const zooms=new Map<string,number>();
  const appearanceMemory=new Map<string,{groupId?:string;scroll:Map<string,number>;expanded?:Set<string>}>();
  const itemGroupMemory=new Map<string,string>();
  let mounted=false,held=true,clothesOverride:boolean|null=null,inspectionPoseId:InspectionPoseId='low',inspectionAnimation=true;
@@ -179,7 +180,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   let activeId:string|null=null,selected:LoadoutSlot|null=null;
   let gallery:ReturnType<Workspace['mountGallery']>|null=null,railGeneration=0,railKey='',rosterKey='';
   const controls=new Map<string,HTMLButtonElement>();
-  const rememberOrbit=()=>{if(activeId&&workspace.preview?.isReady())azimuths.set(activeId,workspace.preview.getAzimuth());};
+  const rememberOrbit=()=>{if(activeId&&workspace.preview?.isReady()){azimuths.set(activeId,workspace.preview.getAzimuth());zooms.set(activeId,workspace.preview.getZoomScale());}};
   function select(slot:LoadoutSlot){if(!disposed&&!referenceActive&&snapshot?.sources.has(slot))actions.selectCategory(route.category===slot?null:slot);}
   function setNote(message:string){note.textContent=message;note.hidden=!message;}
   function closeReference(message?:string,restore=true){
@@ -317,7 +318,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    if(!snapshot){activeId=null;railKey='';railGeneration++;rail.replaceChildren();controls.clear();workspace.releasePreview();drawer.hidden=true;setNote('Select an available operator.');return;}
    const id=snapshot.member.id,changed=id!==activeId;
    const preview=workspace.mountPreview(previewHost,snapshot.member,'full',azimuths.get(id),'studio');
-   if(changed&&azimuths.has(id))preview.setAzimuth(azimuths.get(id)!);
+   if(changed){preview.setAzimuth(azimuths.get(id)??.72);preview.setZoomScale(zooms.get(id)??1);}
    activeId=id;preview.setOnTapSlot(select);applyInspection(preview);
    const nextRailKey=JSON.stringify([id,STUDIO_GROUPS.map(g=>g.slots.filter(s=>snapshot?.sources.has(s)))]);
    if(nextRailKey!==railKey){railKey=nextRailKey;railGeneration++;rail.replaceChildren();controls.clear();
