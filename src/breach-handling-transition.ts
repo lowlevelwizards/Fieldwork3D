@@ -8,6 +8,8 @@ import type * as THREE from 'three';
 export type HandlingWeaponSnapshot={origin:THREE.Vector3;rotation:THREE.Euler};
 export type HandlingTransition={from:Handling;to:Handling;alpha:number;
   fromProfile?:HandlingProfile;fromWeapon?:HandlingWeaponSnapshot;
+  /** HA6 live-only source bend planes, captured on a handling retarget. */
+  fromBends?:readonly [THREE.Vector3,THREE.Vector3];
   /** Lab-only complete visible source; never an extra live muzzle authority. */
   authoredFrom?:WeaponFit;
   authoredChest?:{position:THREE.Vector3;rotation:THREE.Euler};
