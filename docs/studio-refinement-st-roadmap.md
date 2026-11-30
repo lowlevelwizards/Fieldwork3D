@@ -63,3 +63,5 @@ ST36a: suppress redundant WebGL paints during exact Studio resting frames while 
 ST5c: atomic Unequip optional gear action through the existing standalone and contextual mode authorities. Required primary/clothing/footwear retained; no partial result if a storage fit fails; Campaign sidearm authority is not widened and required belt retained. Full accessory cosmetics and category-level clear remain open. Validation pending.
 
 ST34/35a: Studio-only gear/helmet/wrist inspection gestures via existing held-one retention and single solved arm targets, with bounded head stretch and planted-foot knee-settle cue. Context checks, visibility/gesture interruption, no runtime gameplay inputs or state changes. Actual rendered contact, motion blends and device acceptance pending.
+
+ST5d: category-scoped clear, head/wrist/knee cosmetic removal, shared Standalone/Quick/Campaign authority. Explicit confirmations; no primary/clothing/footwear removal, and no partial publication on incompatible fit. Added category transaction witness; runtime acceptance pending.

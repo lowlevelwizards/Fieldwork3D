@@ -43,7 +43,7 @@ export type StudioEquipmentPorts=Readonly<{
  readOriginal?:(id:string)=>Member|null;
  resetAppearance?:(id:string)=>boolean;
  equip:(id:string,slot:LoadoutSlot,itemId:string)=>boolean;
- clearOptional?:(id:string)=>boolean;
+ clearOptional?:(id:string,slots?:readonly LoadoutSlot[])=>boolean;
  inspection?:boolean;
  identity?:Readonly<{rename:(id:string,name:string)=>boolean;color?:(id:string,color:string)=>boolean;reroll?:(id:string)=>boolean}>;
  onAdvanced?:(id:string)=>void;
@@ -355,6 +355,9 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
      choose.dataset.secondaryTab='true';choose.setAttribute('aria-pressed',String(secondaryOpen));
     }
     if(hasCarry)addSub('Carry',()=>openReference('carry'));
+    if(ports.clearOptional&&!current.locked&&(group.id!=='weapons'||hasSecondary)){
+     subnav.hidden=false;const clear=addSub('Clear category',()=>{if(!doc.defaultView?.confirm('Remove optional items in '+group.label+'? Required equipment and supplies are protected.'))return;const ok=ports.clearOptional?.(id,slots);refresh();if(!ok)setNote('No removable items or incompatible remaining storage.');});clear.dataset.studioClearCategory=group.id;
+    }
    }
    if(selected==='primary'&&secondaryOpen&&ports.secondary){
     identityFace=false;syncClothes();focusComponent(selected,'secondary');

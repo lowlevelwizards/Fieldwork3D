@@ -35,7 +35,7 @@ const entry:StudioEntry=params.get('workspace')==='arsenal'?
  {workspace:'operators',category:params.get('category')};
 let leaving=false;
 const equipment=createStudioOperatorEquipment({
- clearOptional:id=>draft.change(id,roster=>{const next=clearStudioOptionalGear({mode:'quick',roster},id);return next?.mode==='quick'?next.roster:roster;})==='changed',
+ clearOptional:(id,slots)=>draft.change(id,roster=>{const next=clearStudioOptionalGear({mode:'quick',roster},id,slots);return next?.mode==='quick'?next.roster:roster;})==='changed',
  inspection:true,
  readOriginal:id=>draft.readBaseline().members.find(m=>m.id===id)??null,
  resetAppearance:id=>{const original=draft.readBaseline().members.find(m=>m.id===id);return !!original&&draft.change(id,roster=>setRosterWardrobe(roster,id,original.wardrobe??initialWardrobe()))==='changed';},
