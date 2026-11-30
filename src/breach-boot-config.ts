@@ -38,6 +38,7 @@ export type BreachBootConfig=Readonly<{
  cpuTraceEnabled:boolean;
  focusFx:string|null;
  authoredTransitions:boolean;
+ authoredPosture:boolean;
 }>;
 
 /** Keep the historical Number() semantics: an explicit blank condition is 0,
@@ -78,6 +79,7 @@ export function parseBreachBootConfig(query:string|URLSearchParams):BreachBootCo
   coldBenchEnabled:params.get('coldBench')==='1',
   cpuTraceEnabled:params.get('cpuTrace')==='1',
   authoredTransitions:params.get('ha4')==='1',
+  authoredPosture:params.get('ha5')==='1',
   focusFx:params.get('focusFx')
  });
 }
