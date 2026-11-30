@@ -332,7 +332,7 @@ try{
       assert.ok(await frames.count()>=3,'helmet cuts lack visual cards');
       for(let i=0;i<await frames.count();i++){const frame=frames.nth(i);await frame.scrollIntoViewIfNeeded();await page.waitForFunction(el=>el.dataset.thumbnail!=='pending',await frame.elementHandle(),{timeout:20000});assert.equal(await frame.getAttribute('data-thumbnail'),'rendered');}
      }
-     const mountSection=page.locator('[data-detail-section="Mounts & accessories"]');if(await mountSection.count()){await mountSection.click();const structure=page.locator('[data-appearance-group="helmet-structure"]');if(await structure.count()){await structure.click();const controls=page.locator('.fw-studio-appearance-choices[data-compact-toggles="true"]');assert.equal(await controls.count(),1);assert.ok(await controls.locator('[data-compact-toggle="true"]').count()>=3);assert.equal(await controls.locator('[data-thumbnail]').count(),0);}}
+     assert.equal(await page.locator('.fw-studio-detail-index').count(),0,'redundant helmet section rail');const structure=page.locator('[data-appearance-group="helmet-structure"]');if(await structure.count()){await structure.click();const controls=page.locator('.fw-studio-appearance-choices[data-compact-toggles="true"]');assert.equal(await controls.count(),1);assert.ok(await controls.locator('[data-compact-toggle="true"]').count()>=3);assert.equal(await controls.locator('[data-thumbnail]').count(),0);}
      await page.getByRole('button',{name:'Identity',exact:true}).click();
      await page.locator('[data-appearance-group="identity-skin"]').click();
      assert.equal(await page.locator('.fw-studio-equipment-preview').getAttribute('data-visible-face'),'true');
