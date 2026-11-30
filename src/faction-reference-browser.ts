@@ -137,7 +137,7 @@ export class FactionReferenceBrowser{
   this.timelineControls.append(this.timelineOrganization,this.timeline,
    this.timelineYear,this.timelineEnvironment);
   this.studioSelectors=el('div','reference-studio-selectors');this.studioYears=el('nav','reference-studio-years');this.studioYears.setAttribute('aria-label','Authored appearance years');
-  if(hooks.studioPresentation){controls.prepend(this.studioSelectors);this.timelineControls.append(this.studioYears);for(const c of [this.view,this.timelineOrganization,this.timeline,this.timelineEnvironment])c.classList.add('reference-native-control');}
+  if(hooks.studioPresentation){controls.prepend(this.studioSelectors);this.timelineControls.append(this.studioYears);for(const c of [this.view,this.timelineOrganization,this.timeline,this.timelineEnvironment,this.organization,this.era,this.country])c.classList.add('reference-native-control');}
   this.timelineStatus=el('small','reference-timeline-status');this.timelineStatus.hidden=false;
   this.gearTimelinePanel=el('section','reference-gear-timeline');
   this.historicalPanel=el('section','reference-historical-panel');
@@ -255,7 +255,7 @@ export class FactionReferenceBrowser{
    (this.era.value==='all'||(this.era.value==='historic'?r.era.start<2000:r.era.end>=2000))&&
    (!query||[r.name,r.country,r.weaponFamily,r.summary,r.era.label,r.uniformCamo??'']
     .some(x=>x.toLowerCase().includes(query))));
-  this.timelineHasMatch=!this.timelineMode||found.length>0;
+  this.timelineHasMatch=found.length>0;
   this.timelineStatus.hidden=!this.timelineMode;
   if(this.timelineMode){
    const closest=timelineResult?.nearest.map(x=>String(x.snapshot.representativeYear)).join(', ');
@@ -270,6 +270,7 @@ export class FactionReferenceBrowser{
     if(!this.root.hidden)this.hooks.onPreview(this.chosen);
    }
   }
+  if(this.hooks.studioPresentation&&!this.timelineMode&&found.length&&!found.some(r=>r.id===this.chosen)){this.chosen=found[0].id;this.detailExpanded=false;if(!this.root.hidden)this.hooks.onPreview(this.chosen);}
   this.summary.textContent=this.timelineMode?
    found.length+' MATCHING SNAPSHOT(S) · '+year:
    found.length+' / '+FACTION_REFERENCES.length+' REFERENCE KITS';
@@ -291,12 +292,12 @@ export class FactionReferenceBrowser{
   if(!found.length)fragment.append(el('p','reference-empty','No references match those filters.'));
   this.list.replaceChildren(fragment);
   this.renderHistorical();
-  if(this.timelineMode)this.renderDetail();
+  if(this.timelineMode||this.hooks.studioPresentation)this.renderDetail();
   this.syncResearchWorkspace();
   if(this.hooks.studioPresentation)this.renderStudioSelectors();
  }
  private renderStudioSelectors(){
-  const fields:[HTMLSelectElement,string][]=[[this.view,'Browse'],...(this.timelineMode?[[this.timelineOrganization,'Faction'],[this.timeline,'Role'],[this.timelineEnvironment,'Environment']] as [HTMLSelectElement,string][]:[])];
+  const fields:[HTMLSelectElement,string][]=[[this.view,'Browse'],...(this.timelineMode?[[this.timelineOrganization,'Faction'],[this.timeline,'Role'],[this.timelineEnvironment,'Environment']] as [HTMLSelectElement,string][]:[[this.organization,'Role'],[this.era,'Era'],[this.country,'Country']] as [HTMLSelectElement,string][])];
   this.studioSelectors.replaceChildren();
   for(const c of [this.search,this.organization,this.era,this.country])c.hidden=this.timelineMode;
   for(const [field,label] of fields){const selected=field.selectedOptions[0];const button=el('button','reference-selector-trigger',label+': '+(selected?.textContent??'—'));button.type='button';button.dataset.referenceSelector=label;button.setAttribute('aria-expanded',String(this.studioSelectorOpen===label));button.addEventListener('click',()=>{this.studioSelectorOpen=this.studioSelectorOpen===label?'':label;this.renderStudioSelectors();this.studioSelectors.querySelector<HTMLButtonElement>('[data-reference-selector="'+label+'"]')?.focus({preventScroll:true});});this.studioSelectors.append(button);}
@@ -770,9 +771,9 @@ export class FactionReferenceBrowser{
   const preview=resolveReferencePreview(r.id,this.selectedWeaponPresetId,this.selectedPackStudyId,this.selectedSidearmStudy);
   const outfit=resolvedWardrobe(preview.wardrobe,preview.kit);
   this.detail.replaceChildren();
-  if(this.timelineMode&&!this.timelineHasMatch)
+  if(!this.timelineHasMatch)
    this.detail.append(el('p','reference-compat-warning',
-    'PREVIOUS KIT PREVIEW ONLY · no supported appearance reference for the chosen year.'));
+    this.timelineMode?'PREVIOUS KIT PREVIEW ONLY · no supported appearance reference for the chosen year.':'PREVIOUS KIT PREVIEW ONLY · no matching appearance reference.'));
   this.detail.append(
    el('h3','',r.name),
    el('p','reference-meta',r.country+' · '+r.era.label+' · '+r.organization.replace(/-/g,' ')),
@@ -882,6 +883,6 @@ export class FactionReferenceBrowser{
    'Selected operator kit supports this reference appearance.'));
   this.apply.disabled=this.readOnly||!this.timelineHasMatch;
   this.apply.textContent=this.readOnly?'ACTIVE OPERATION · VIEW ONLY':
-   !this.timelineHasMatch?'NO YEAR MATCH · SELECT A REFERENCE':'USE COMPATIBLE LOOK';
+   !this.timelineHasMatch?'NO MATCH · SELECT A REFERENCE':'USE COMPATIBLE LOOK';
  }
 }
