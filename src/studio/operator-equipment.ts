@@ -1,3 +1,4 @@
+import {confirmStudioAction} from './confirmation.ts';
 import {createEquipmentWorkspace} from '../ui/equipment-workspace.ts';
 import {captureStudioLabFixture,studioLabFixtureUrl} from '../studio-lab-fixture.ts';
 import {INSPECTION_POSES,type InspectionPoseId} from '../operator-inspection-poses.ts';
@@ -174,7 +175,8 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   };
   const undo=history?historyAction('UNDO',history.undo):null;
   const redo=history?historyAction('REDO',history.redo):null;
-  const reset=history?historyAction('RESET ALL',history.reset):null;
+  const reset=history?doc.createElement('button'):null;
+  if(reset&&history){reset.type='button';reset.textContent='RESET ALL';reset.addEventListener('click',()=>{if(disposed||referenceActive||comparing||reset.disabled)return;confirmStudio('Reset all changes','Discard all unapplied operator changes and restore the original configuration.',()=>{if(history.reset())refresh();},()=>!referenceActive&&!comparing&&!reset.disabled);});historyControls.append(reset);}
   if(history)operatorMenu.append(historyControls);
   const restoreLook=ports.resetAppearance?doc.createElement('button'):null;
   if(restoreLook){restoreLook.type='button';restoreLook.textContent='Restore saved appearance';restoreLook.disabled=true;operatorMenu.append(restoreLook);
@@ -210,12 +212,8 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    function setPopup(next:Popup|null){popup=next;colorMenu.hidden=next!=='color';colorToggle.setAttribute('aria-expanded',String(next==='color'));if(roster)roster.open=next==='roster';rosterTitle.setAttribute('aria-expanded',String(next==='roster'));operatorMenu.hidden=next!=='actions';operatorMenuToggle.setAttribute('aria-expanded',String(next==='actions'));viewMenu.hidden=next!=='view';viewToggle.setAttribute('aria-expanded',String(next==='view'));}
    rosterTitle.addEventListener('click',e=>{e.preventDefault();if(!disposed&&!referenceActive&&!comparing)setPopup(popup==='roster'?null:'roster');});
    function confirmStudio(title:string,message:string,apply:()=>void,valid:()=>boolean=()=>!disposed){
-    setPopup(null);if(root.querySelector('dialog[open]'))return;
-    const trigger=doc.activeElement;const dialog=doc.createElement('dialog');dialog.className='fw-studio-dialog';dialog.setAttribute('aria-label',title);
-    const form=doc.createElement('form');const heading=doc.createElement('strong');heading.textContent=title;const copy=doc.createElement('p');copy.textContent=message;
-    const actions=doc.createElement('div');actions.className='fw-studio-dialog-actions';const cancel=doc.createElement('button');cancel.type='button';cancel.textContent='Cancel';cancel.addEventListener('click',()=>dialog.close());const yes=doc.createElement('button');yes.type='submit';yes.textContent='Confirm';actions.append(cancel,yes);form.append(heading,copy,actions);dialog.append(form);
-    dialog.addEventListener('close',()=>{dialog.remove();if(trigger instanceof HTMLElement&&trigger.isConnected)trigger.focus({preventScroll:true});},{once:true});
-    form.addEventListener('submit',e=>{e.preventDefault();dialog.close();if(!disposed&&valid())apply();});root.append(dialog);dialog.showModal();cancel.focus();
+    const trigger=doc.activeElement instanceof HTMLElement?doc.activeElement:null;setPopup(null);
+    confirmStudioAction(root,{title,message,apply,valid:()=>!disposed&&valid(),trigger:trigger?.closest('[hidden]')?operatorMenuToggle:trigger});
    }
    const outsidePopup=(e:PointerEvent)=>{if(!popup)return;const path=e.composedPath();const elements=[colorToggle,colorMenu,roster,operatorMenuToggle,operatorMenu,viewToggle,viewMenu];if(!elements.some(el=>el&&path.includes(el)))setPopup(null);};
    doc.addEventListener('pointerdown',outsidePopup,true);
