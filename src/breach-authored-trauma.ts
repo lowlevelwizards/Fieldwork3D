@@ -24,6 +24,7 @@ export function traumaExpression(p:TraumaEvidence):TraumaExpression{
  if(p.transport||p.surrender||!Number.isFinite(p.heading)||!Number.isFinite(p.speed))return zero;
  if(p.down){
   const t=unit(p.downProgress),settle=pulse(t),space=unit(p.clearance??1);
+  if(settle===0||space===0)return zero;
   const sign=p.fall==='left'?-1:p.fall==='right'?1:0;
   return {...zero,fallChestRoll:sign*.075*settle*space,
    fallHeadPitch:(p.fall==='back'?-.06:.075)*settle*space};
