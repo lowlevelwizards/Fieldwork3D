@@ -78,3 +78,15 @@ test('HA13 actual rig fixed contacts, deterministic equipment changes and shot p
   assert.ok(changed>0);
  }finally{a.dispose();b.dispose();}
 });
+
+test('HA16 immutable configuration hot path avoids repeat JSON work; equivalent replacement reuses load',()=>{
+ const owner={},source=structuredClone(config);
+ let serializations=0;
+ Object.defineProperty(source,'toJSON',{value(){serializations++;return config;}});
+ const a=visualEquipmentLoad(owner,key(heavy),heavy,source);
+ const count=serializations;
+ for(let i=0;i<30;i++)assert.strictEqual(visualEquipmentLoad(owner,key(heavy),heavy,source),a);
+ assert.equal(serializations,count);
+ assert.strictEqual(visualEquipmentLoad(owner,key(heavy),heavy,structuredClone(config)),a);
+ assert.notStrictEqual(visualEquipmentLoad(owner,key(light),light,config),a);
+});

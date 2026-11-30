@@ -322,6 +322,11 @@ export class NpcLabPreview{
    headYaw:this.hostile.head.rotation.y,
    headPitch:this.hostile.head.rotation.x,model:'hostile'};
  }
+ /** Offset only the finished display parent; the next render resets it
+  * before running IK against the same absolute contact film. */
+ offsetDisplay(offset:THREE.Vector3){
+  for(const display of [this.civilianDisplay,this.hostileDisplay])if(display){display.position.add(offset);display.updateWorldMatrix(true,true);}
+ }
  dispose(){
   if(this.civilian){
    if(this.civilianDisplay)this.scene.remove(this.civilianDisplay);

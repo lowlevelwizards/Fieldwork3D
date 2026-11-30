@@ -6,6 +6,8 @@ import {createOperatorRig,poseOperator} from './breach-operator-rig.ts';
 import type {OperatorRig} from './breach-operator-rig.ts';
 import type {OperatorPose} from './breach-operator-animation-contract.ts';
 import type {WeaponConfiguration} from './equipment-weapon-assemblies.ts';
+import {BODY_CHANNELS,BODY_CHANNEL_LIMITS,compileBodyChoreography,readBodyChoreography,sampleBodyPose,type BodyChannel,type BodyChoreography,type BodyPose} from './breach-body-choreography.ts';
+import {mirrorWorkbenchBodyClip,upsertWorkbenchBodyKey,removeWorkbenchBodyKey,addWorkbenchBodyMarker} from './operator-workbench-choreography.ts';
 import {AUTHORED_SHORT_REFERENCES,PRESET_CATALOG,PRESET_IDS,
  applyToAllWeapons,newPoseLibrary,parsePoseLibrary,referenceForPreset,
  specForPreset,transferPoseToWeapon,type PoseLibrary}
@@ -18,7 +20,7 @@ import {
 } from './operator-pose-workbench.ts';
 import {createWorkbenchChoreography,sampleWorkbenchChoreography,
  upsertWorkbenchKey,removeWorkbenchKey,addWorkbenchMarker,
- readWorkbenchChoreography,type WorkbenchChoreography}
+ readWorkbenchChoreography,isolateWorkbenchPose,advanceWorkbenchClock,type WorkbenchChoreography,type WorkbenchIsolation}
  from './operator-workbench-choreography.ts';
 
 type Selection=WorkbenchTarget|'torso'|'weaponRotation';
@@ -173,6 +175,61 @@ scene.add(grid);
 const rig:OperatorRig=createOperatorRig('rook','blue');
 scene.add(rig.root);
 let activeConfiguration:WeaponConfiguration|undefined;
+let workbenchInput:OperatorPose;
+let referenceRig:OperatorRig|null=null;
+const compareToggle=get<HTMLInputElement>('wbTimelineCompare');
+const comparisonOffset=new THREE.Vector3();
+const bodyPreviewToggle=get<HTMLInputElement>('wbBodyPreview');
+let showingBody=false;
+let bodyClip:BodyChoreography;
+const bodyTime=get<HTMLInputElement>('wbBodyTime');
+const bodyChannel=get<HTMLSelectElement>('wbBodyChannel');
+const bodyValue=get<HTMLInputElement>('wbBodyValue');
+const bodyStatus=get<HTMLOutputElement>('wbBodyStatus');
+const bodyAt=()=>Number(bodyTime.value)/1000*bodyClip.duration;
+function newBodyClip():BodyChoreography{
+ const neutral=Object.fromEntries(BODY_CHANNELS.map(c=>[c,0])) as BodyPose;
+ return compileBodyChoreography({version:1,format:'fieldwork-body-choreography',id:'workbench-body',duration:1,mode:'additive',timing:{kind:'event'},mask:BODY_CHANNELS,keys:[{at:0,value:neutral},{at:1,value:neutral}],markers:[]});
+}
+bodyClip=newBodyClip();
+function refreshBodyChannels(){
+ const previous=bodyChannel.value;
+ bodyChannel.replaceChildren();
+ for(const channel of bodyClip.mask){
+  const option=document.createElement('option');option.value=channel;option.textContent=channel;bodyChannel.append(option);
+ }
+ if(bodyClip.mask.includes(previous as BodyChannel))bodyChannel.value=previous;
+}
+function refreshBodyPreview(){
+ const channel=bodyChannel.value as BodyChannel;
+ const sample=sampleBodyPose(bodyClip,bodyAt());
+ bodyValue.min=String(-BODY_CHANNEL_LIMITS[channel]);bodyValue.max=String(BODY_CHANNEL_LIMITS[channel]);
+ bodyValue.value=String(sample[channel]??0);
+ get<HTMLOutputElement>('wbBodyTimeValue').textContent=bodyAt().toFixed(3);
+ bodyStatus.textContent=bodyClip.mode+' · '+bodyClip.timing.kind+' · '+bodyClip.keys.length+' keys · '+(bodyClip.markers?.map(m=>m.at.toFixed(3)+' '+m.kind+': '+m.name).join(' · ')||'no notes');
+ if(bodyPreviewToggle.checked&&workbenchInput){
+  timelinePlaying=false;animate=false;showingBody=true;
+  poseOperator(rig,{...workbenchInput,poseDiagnostics:true,workbenchBodyPreview:{pose:sample,mask:bodyClip.mask,mode:bodyClip.mode,weight:1}},0);
+  if(sample.elbowLeftOutward||sample.elbowRightOutward){
+   const manual=captureWorkbenchPose(rig,edited.weapon,edited.preset,activeConfiguration);
+   manual.targets.supportElbow[2]-=sample.elbowLeftOutward??0;
+   manual.targets.firingElbow[2]+=sample.elbowRightOutward??0;
+   const report=applyWorkbenchPose(rig,manual,activeConfiguration);
+   setReport(report);
+  }
+  for(const marker of targetMarkers.values())marker.visible=false;
+  for(const marker of solvedMarkers)marker.visible=false;
+  for(const line of armLines)line.visible=false;
+  readout.textContent='BODY AUDITION · existing rig and IK; pelvis offsets are limited by reach.';
+ }
+}
+function refreshReference(){
+ if(!compareToggle.checked||!workbenchInput){if(referenceRig)referenceRig.root.visible=false;return;}
+ if(!referenceRig){referenceRig=createOperatorRig('rook','blue');scene.add(referenceRig.root);}
+ poseOperator(referenceRig,workbenchInput,0);
+ referenceRig.root.visible=true;
+}
+
 let baseline!:WorkbenchPose;
 let edited!:WorkbenchPose;
 let selection:Selection='stock';
@@ -186,6 +243,11 @@ const timelineKeys=get<HTMLOutputElement>('wbTimelineKeys');
 const timelineStoreKey='fieldwork.operator-choreography-library.v1';
 let timeline:WorkbenchChoreography|null=null;
 let timelineClock=0,timelinePreview=false,timelinePlaying=false;
+const timelineSpeed=get<HTMLSelectElement>('wbTimelineSpeed');
+const timelineLoop=get<HTMLInputElement>('wbTimelineLoop');
+const timelineIsolation=get<HTMLSelectElement>('wbTimelineIsolation');
+const timelineBaseline=get<HTMLInputElement>('wbTimelineBaseline');
+const timelineIK=get<HTMLInputElement>('wbTimelineIK');
 const savedTimelines:Record<string,WorkbenchChoreography>={};
 try{
  const raw=localStorage.getItem(timelineStoreKey);
@@ -280,7 +342,8 @@ function rebaseFromReady(preset:string,retain?:WorkbenchPose){
   aiming:false,firing:false,turning:0,handlingOverride:'ready',
   deterministic:true,poseV3Preview:false,poseV4ReloadPreview:false
  };
- poseOperator(rig,input,0);
+ workbenchInput=input;bodyPreviewToggle.checked=false;showingBody=false;
+ poseOperator(rig,input,0);refreshReference();
  baseline=captureWorkbenchPose(rig,spec.weapon,preset,spec.configuration);
  edited=retain?cloneWorkbenchPose(retain):cloneWorkbenchPose(baseline);
  weaponPicker.value=preset;
@@ -385,19 +448,22 @@ const setReport=(report:WorkbenchReport)=>{
     '\nJOINT LENGTHS LOCKED · No automatic armor/elbow solver.');
 };
 function applyAndRenderTargets(){
+ if(showingBody){bodyPreviewToggle.checked=false;showingBody=false;poseOperator(rig,workbenchInput,0);}
  const shown=timelinePreview&&timeline?
-  sampleWorkbenchChoreography(timeline,timelineClock):
+  timelineBaseline.checked?baseline:isolateWorkbenchPose(baseline,sampleWorkbenchChoreography(timeline,timelineClock),timelineIsolation.value as WorkbenchIsolation):
   progress>=.999?edited:
   interpolateWorkbenchPose(baseline,edited,progress);
  const report=applyWorkbenchPose(rig,shown,activeConfiguration);
  rig.root.updateMatrixWorld(true);
  for(const name of markers){
   const mesh=targetMarkers.get(name)!;
+  mesh.visible=timelineIK.checked;
   mesh.position.copy(toWorld(shown.targets[name]));
   mesh.scale.setScalar(name===selection?1.35:1);
  }
  for(let index=0;index<2;index++){
   const data=index===0?report.support:report.firing;
+  solvedMarkers[index].visible=timelineIK.checked;armLines[index].visible=timelineIK.checked;
   solvedMarkers[index].position.copy(toWorld(data.elbow));
   const shoulder=toWorld(data.shoulder),elbow=toWorld(data.elbow),
     hand=toWorld(data.hand);
@@ -543,6 +609,60 @@ get<HTMLButtonElement>('wbSnap').addEventListener('click',()=>{
  notify('Hand targets snapped to the actual rigid weapon grip sockets.');
 });
 
+compareToggle.addEventListener('change',()=>{
+ refreshReference();camera.zoom=compareToggle.checked?.45:compact?.93:1.1;camera.updateProjectionMatrix();
+});
+bodyPreviewToggle.addEventListener('change',()=>{
+ if(bodyPreviewToggle.checked)refreshBodyPreview();else applyAndRenderTargets();
+});
+refreshBodyChannels();refreshBodyPreview();
+for(const control of [bodyTime,bodyChannel])control.addEventListener('input',refreshBodyPreview);
+get<HTMLButtonElement>('wbBodyNew').addEventListener('click',()=>{bodyClip=newBodyClip();refreshBodyChannels();refreshBodyPreview();});
+get<HTMLButtonElement>('wbBodyKey').addEventListener('click',()=>{
+ try{
+  const channel=bodyChannel.value as BodyChannel;
+  if(bodyValue.value.trim()==='')throw Error('Enter a body value');
+  bodyClip=upsertWorkbenchBodyKey(bodyClip,bodyAt(),{...sampleBodyPose(bodyClip,bodyAt()),[channel]:Number(bodyValue.value)});
+  refreshBodyPreview();
+ }catch(error){notify(error instanceof Error?error.message:String(error));}
+});
+get<HTMLButtonElement>('wbBodyRemove').addEventListener('click',()=>{bodyClip=removeWorkbenchBodyKey(bodyClip,bodyAt());refreshBodyPreview();});
+get<HTMLButtonElement>('wbBodyMirror').addEventListener('click',()=>{bodyClip=mirrorWorkbenchBodyClip(bodyClip);refreshBodyChannels();refreshBodyPreview();});
+get<HTMLButtonElement>('wbBodyImport').addEventListener('click',()=>{
+ try{bodyClip=readBodyChoreography(jsonField.value);refreshBodyChannels();refreshBodyPreview();}
+ catch(error){notify(error instanceof Error?error.message:String(error));}
+});
+get<HTMLButtonElement>('wbBodyExport').addEventListener('click',()=>{jsonField.value=JSON.stringify(bodyClip,null,2);notify('Body clip JSON exported; no combat change.');});
+get<HTMLButtonElement>('wbBodyMarkerAdd').addEventListener('click',()=>{
+ try{
+  bodyClip=addWorkbenchBodyMarker(bodyClip,bodyAt(),get<HTMLInputElement>('wbBodyMarkerName').value,get<HTMLSelectElement>('wbBodyMarkerKind').value as 'contact'|'cue');
+  refreshBodyPreview();
+ }catch(error){notify(error instanceof Error?error.message:String(error));}
+});
+get<HTMLButtonElement>('wbBodyCapture').addEventListener('click',()=>{
+ if(!showingBody){notify('Enable body audition first.');return;}
+ edited=captureWorkbenchPose(rig,edited.weapon,edited.preset,activeConfiguration);
+ endPreview();refreshSelection();applyAndRenderTargets();
+ notify('Captured displayed upper pose for manual editing. Lower-body channels remain in the body clip.');
+});
+const bodyStoreKey='fieldwork.workbench-body-clip.v1';
+get<HTMLButtonElement>('wbBodySave').addEventListener('click',()=>{
+ try{localStorage.setItem(bodyStoreKey,JSON.stringify(bodyClip));notify('Body clip saved locally.');}
+ catch{notify('Local storage unavailable; export body JSON instead.');}
+});
+get<HTMLButtonElement>('wbBodyLoad').addEventListener('click',()=>{
+ try{const source=localStorage.getItem(bodyStoreKey);if(!source)throw Error('No saved body clip');bodyClip=readBodyChoreography(source);refreshBodyChannels();refreshBodyPreview();}
+ catch(error){notify(error instanceof Error?error.message:String(error));}
+});
+for(const [id,delta] of [['wbFrameBack',-1],['wbFrameNext',1]] as const){
+ get<HTMLButtonElement>(id).addEventListener('click',()=>{
+  timelinePlaying=false;
+  showTimeline(timelineClock+delta/60);
+ });
+}
+for(const control of [timelineIsolation,timelineBaseline,timelineIK]){
+ control.addEventListener('change',()=>applyAndRenderTargets());
+}
 timelineSlider.addEventListener('input',()=>{
  timelinePlaying=false;
  showTimeline(Number(timelineSlider.value)/1000);
@@ -729,7 +849,7 @@ function resize(){
  const aspect=width/height;
  camera.left=-36*aspect;camera.right=36*aspect;
  camera.top=36;camera.bottom=-36;
- camera.zoom=compact?.93:1.1;
+ camera.zoom=compareToggle.checked?.45:compact?.93:1.1;
  camera.updateProjectionMatrix();
 }
 window.addEventListener('resize',resize);
@@ -738,8 +858,8 @@ function tick(now:number){
  const dt=Math.min(.05,Math.max(0,(now-lastTick)/1000));
  lastTick=now;
  if(timelinePlaying&&timeline){
-  const next=Math.min(timeline.duration,timelineClock+dt);
-  if(next>=timeline.duration)timelinePlaying=false;
+  const next=advanceWorkbenchClock(timelineClock,dt*Number(timelineSpeed.value),timeline.duration,timelineLoop.checked);
+  if(next>=timeline.duration&&!timelineLoop.checked)timelinePlaying=false;
   showTimeline(next);refreshTimeline();
  }
  if(animate){
@@ -750,6 +870,11 @@ function tick(now:number){
   applyAndRenderTargets();
  }
  orbit.update();
+ if(referenceRig?.root.visible){
+  camera.updateMatrixWorld();
+  comparisonOffset.setFromMatrixColumn(camera.matrixWorld,0);comparisonOffset.y=0;comparisonOffset.normalize().multiplyScalar(30);
+  referenceRig.root.position.copy(comparisonOffset);
+ }
  renderer.render(scene,camera);
  canvas.dataset.ready='true';
  canvas.dataset.drawCalls=String(renderer.info.render.calls);

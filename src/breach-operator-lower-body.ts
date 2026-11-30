@@ -46,7 +46,7 @@ export function sampleOperatorFootContacts(
 export function applyOperatorLegIK(r:OperatorRig,p:OperatorPose,
  scratch:OperatorPoseScratch,targets:[FootTarget,FootTarget],
  kick:ReturnType<typeof kickMotion>|null,headingYaw:number,
- smooth:(t:number)=>number,authored?:BodyPose,lowerExpression?:LowerBodyExpression){
+ smooth:(t:number)=>number,authored?:BodyPose,lowerExpression?:LowerBodyExpression,workbenchHip=false){
  // Keep the published B3 call contract; kick phases are already eased.
  void smooth;
  const output=scratch.legOutput;
@@ -79,7 +79,7 @@ export function applyOperatorLegIK(r:OperatorRig,p:OperatorPose,
   // x=0 while displaying a forward-shifted pelvis tears the anatomy.
   // Armed rigs retain their original calibrated leg origin.
   const hipLocal=scratch.hips[i].set(
-    p.unarmedPreview||p.transportPatient?r.hip.position.x:0,r.hip.position.y,
+    p.unarmedPreview||p.transportPatient||workbenchHip?r.hip.position.x:0,r.hip.position.y,
     r.hip.position.z+sign*LEG_HIP_SIDE);
   const anchor=target.position;
   foot.anchor.set(anchor.x,LEG_ANKLE_HEIGHT,anchor.y);

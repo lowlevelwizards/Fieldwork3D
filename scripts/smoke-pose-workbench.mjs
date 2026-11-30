@@ -119,6 +119,34 @@ try{
   if(!(await page.locator('#wbTimelinePlay').innerText())
     .includes('PAUSE'))throw Error('A1 mobile playback did not start');
   await page.locator('#wbTimelinePlay').click();
+  await page.locator('#wbTimelineTime').evaluate(e=>{e.value='600';e.dispatchEvent(new Event('input',{bubbles:true}));});
+  const frameBefore=Number(await page.locator('#wbTimelineTime').inputValue());
+  await page.locator('#wbFrameBack').click();
+  if(Number(await page.locator('#wbTimelineTime').inputValue())>=frameBefore)
+   throw Error('HA14 backward frame control did not advance');
+  await page.locator('#wbTimelineIsolation').selectOption('torso');
+  await page.locator('#wbTimelineBaseline').check();
+  await page.locator('#wbTimelineBaseline').uncheck();
+  await page.locator('#wbTimelineIsolation').selectOption('all');
+  await page.locator('#wbTimelineCompare').check();
+  await page.screenshot({path:output+'/phone-ha14-reference.png'});
+  await page.locator('#wbTimelineCompare').uncheck();
+  await page.locator('#wbBodyDetails').evaluate(e=>e.open=true);
+  await page.locator('#wbBodyChannel').selectOption('torsoForward');
+  await page.locator('#wbBodyValue').fill('.15');
+  await page.locator('#wbBodyKey').click();
+  await page.locator('#wbBodyPreview').check();
+  await page.locator('#wbBodyMarkerName').fill('stance');
+  await page.locator('#wbBodyMarkerAdd').click();
+  await page.locator('#wbBodyExport').click();
+  const bodyClip=JSON.parse(await page.locator('#poseJson').inputValue());
+  if(bodyClip.format!=='fieldwork-body-choreography'||bodyClip.keys.length!==3||
+    bodyClip.keys[1].value.torsoForward!==.15||bodyClip.markers[0]?.name!=='stance')
+   throw Error('HA14 body editor lost key or contact note');
+  await page.screenshot({path:output+'/phone-ha14-body.png'});
+  await page.locator('#wbBodyMirror').click();
+  await page.locator('#wbBodyImport').click();
+  await page.locator('#wbBodyPreview').uncheck();
   await page.locator('#wbTimelineEdit').click();
   await page.locator('#wbWeapon').selectOption('ak-akm');
   await page.waitForFunction(()=>

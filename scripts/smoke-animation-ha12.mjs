@@ -27,5 +27,11 @@ try{
    }
   }
  }
+ if(process.argv.includes('--ha14')){
+  await page.locator('#ha14PairCompare').check();
+  await page.waitForFunction(()=>document.querySelector('#detail')?.textContent.includes('RIGHT: PROCEDURAL PAIR'));
+  await page.screenshot({path:out+'/ha14-paired-reference.png'});
+  await page.locator('#ha14PairCompare').uncheck();
+ }
  if(errors.length)throw Error(errors.join(' | '));
 }finally{if(browser)await browser.close();server.kill('SIGTERM');}

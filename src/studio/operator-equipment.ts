@@ -264,6 +264,9 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    const idle=doc.createElement('button');idle.type='button';idle.textContent='IDLE';idle.setAttribute('aria-pressed',String(inspectionAnimation));
    idle.addEventListener('click',()=>{if(disposed)return;inspectionAnimation=!inspectionAnimation;idle.setAttribute('aria-pressed',String(inspectionAnimation));workspace.preview?.setInspectionAnimation(inspectionAnimation);});
    viewMenu.append(poses,idle);
+   viewAction('ANIMATION WORKBENCH',()=>{
+    doc.defaultView?.open(new URL('./pose-workbench.html',doc.location.href).href,'_blank','noopener,noreferrer');setViewOpen(false);
+   });
    viewAction('DEBUG',()=>{
     if(!snapshot||referenceActive)return;
     const fixture=captureStudioLabFixture(snapshot.member,held,inspectionPoseId);

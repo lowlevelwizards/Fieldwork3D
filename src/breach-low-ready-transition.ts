@@ -5,10 +5,8 @@
  */
 import * as THREE from 'three';
 import type {WeaponFit} from './breach-weapon-pose.ts';
-const clamp=(n:number)=>Math.max(0,Math.min(1,n));
-export function lowReadyBlendPhase(progress:number):number{
- const t=clamp(progress);return t*t*(3-2*t);
-}
+import {smoothPosePhase} from './breach-animation-easing.ts';
+export const lowReadyBlendPhase=smoothPosePhase;
 export function interpolateWeaponCarry(
  from:WeaponFit,to:WeaponFit,progress:number):WeaponFit{
  const t=lowReadyBlendPhase(progress);

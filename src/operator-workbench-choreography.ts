@@ -109,7 +109,7 @@ export function readWorkbenchChoreography(source:string):
  * asset type sampled by the same A1 kernel. UI routing remains with HA14. */
 export {readBodyChoreography,sampleBodyPose,mirrorBodyPose}
  from './breach-body-choreography.ts';
-import {compileBodyChoreography,type BodyChoreography,type BodyPose}
+import {compileBodyChoreography,mirrorBodyPose,type BodyChannel,type BodyChoreography,type BodyPose}
  from './breach-body-choreography.ts';
 export function upsertWorkbenchBodyKey(clip:BodyChoreography,at:number,
  value:BodyPose,ease?:import('./breach-animation-choreography.ts').ChoreographyEase
@@ -129,4 +129,44 @@ export function removeWorkbenchBodyKey(clip:BodyChoreography,
  if(!Number.isFinite(at)||at<=0||at>=clip.duration)return clip;
  return compileBodyChoreography({...clip,
   keys:clip.keys.filter(k=>k.at!==at)});
+}
+
+/** HA14 inspection only: isolated channels retain the procedural reference for
+ * every other channel. Full sequence keys and gameplay poses stay untouched. */
+export type WorkbenchIsolation='all'|'torso'|'weapon'|'support'|'firing';
+export function isolateWorkbenchPose(base:WorkbenchPose,sample:WorkbenchPose,
+ channel:WorkbenchIsolation):WorkbenchPose{
+ if(base.weapon!==sample.weapon||base.preset!==sample.preset)
+  throw Error('HA14: incompatible preview');
+ if(channel==='all')return cloneWorkbenchPose(sample);
+ const result=cloneWorkbenchPose(base);
+ if(channel==='torso')result.torso=[...sample.torso];
+ if(channel==='weapon'){
+  result.targets.stock=[...sample.targets.stock];
+  result.weaponRotation=[...sample.weaponRotation];
+ }
+ if(channel==='support'||channel==='firing'){
+  for(const key of ['Shoulder','Elbow','Hand'] as const){
+   const target=`${channel}${key}` as keyof WorkbenchPose['targets'];
+   result.targets[target]=[...sample.targets[target]];
+  }
+ }
+ return result;
+}
+export function advanceWorkbenchClock(time:number,delta:number,duration:number,loop:boolean):number{
+ if(!Number.isFinite(time)||!Number.isFinite(delta)||!Number.isFinite(duration)||duration<=0)return 0;
+ const next=Math.max(0,time+delta);
+ return loop?next%duration:Math.min(next,duration);
+}
+
+/** Mirror all typed keys and their dense channel mask; cues are descriptive. */
+export function mirrorWorkbenchBodyClip(clip:BodyChoreography):BodyChoreography{
+ const keys=clip.keys.map(key=>({...key,value:mirrorBodyPose(key.value)}));
+ return compileBodyChoreography({...clip,mask:Object.keys(keys[0].value) as BodyChannel[],keys});
+}
+
+export function addWorkbenchBodyMarker(clip:BodyChoreography,time:number,name:string,kind:'cue'|'contact'):BodyChoreography{
+ const at=Math.max(0,Math.min(clip.duration,time));
+ const markers=[...(clip.markers??[]),{at,name:name.trim().slice(0,80),kind}].sort((a,b)=>a.at-b.at);
+ return compileBodyChoreography({...clip,markers});
 }

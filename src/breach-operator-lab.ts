@@ -115,19 +115,38 @@ let labPalette=1;
 let wardrobeOptions:WardrobeOptions=initialWardrobe();
 // Pose Fit is a normal Operator Lab category. The legacy ?poseFit=1
 // link routes to that category; it no longer freezes or overlays the model.
+import {visualEquipmentLoad} from './breach-authored-equipment-weight.ts';
 const poseFlags=new URLSearchParams(location.search);
-// HA2 uses the existing Lab only; never changes live gameplay defaults.
-const authoredLocomotionPreview=poseFlags.get('ha2')!=='0';
-const authoredLowerBodyPreview=poseFlags.get('ha3')!=='0';
-const authoredTransitionPreview=poseFlags.get('ha4')!=='0';
-const authoredPosturePreview=poseFlags.get('ha5')!=='0';
-const authoredHandlingPreview=poseFlags.get('ha6')!=='0';
-const authoredManipulationPreview=poseFlags.get('ha7')!=='0';
-const authoredIdlePreview=poseFlags.get('ha8')!=='0';
-const authoredInteractionPreview=poseFlags.get('ha9')!=='0';
-const authoredTraumaPreview=poseFlags.get('ha10')!=='0';
-const authoredNpcPreview=poseFlags.get('ha11')!=='0';
-const authoredEquipmentWeightPreview=poseFlags.get('ha13')!=='0';
+// Lab-only selection; production defaults are owned by the live/replay adapters.
+let authoredLocomotionPreview=poseFlags.get('ha2')!=='0';
+let authoredLowerBodyPreview=poseFlags.get('ha3')!=='0';
+let authoredTransitionPreview=poseFlags.get('ha4')!=='0';
+let authoredPosturePreview=poseFlags.get('ha5')!=='0';
+let authoredHandlingPreview=poseFlags.get('ha6')!=='0';
+let authoredManipulationPreview=poseFlags.get('ha7')!=='0';
+let authoredIdlePreview=poseFlags.get('ha8')!=='0';
+let authoredInteractionPreview=poseFlags.get('ha9')!=='0';
+let authoredTraumaPreview=poseFlags.get('ha10')!=='0';
+let authoredNpcPreview=poseFlags.get('ha11')!=='0';
+let authoredEquipmentWeightPreview=poseFlags.get('ha13')!=='0';
+const ha14LayerPreview=document.getElementById('ha14LayerPreview') as HTMLSelectElement|null;
+ha14LayerPreview?.addEventListener('change',()=>{
+ const selection=ha14LayerPreview.value;
+ const enabled=(key:string)=>selection==='default'?poseFlags.get(key)!=='0':selection==='all'||selection===key;
+ authoredLocomotionPreview=enabled('ha2');
+ authoredLowerBodyPreview=enabled('ha3');
+ authoredTransitionPreview=enabled('ha4');
+ authoredPosturePreview=enabled('ha5');
+ authoredHandlingPreview=enabled('ha6');
+ authoredManipulationPreview=enabled('ha7');
+ authoredIdlePreview=enabled('ha8');
+ authoredInteractionPreview=enabled('ha9');
+ authoredTraumaPreview=enabled('ha10');
+ const nextNpc=enabled('ha11');
+ if(nextNpc!==authoredNpcPreview&&npcPreview){npcPreview.dispose();npcPreview=null;}
+ authoredNpcPreview=nextNpc;
+ authoredEquipmentWeightPreview=enabled('ha13');
+});
 const authoredLocomotionLoad=Math.max(0,Math.min(1,Number(poseFlags.get('ha2Load'))||0));
 /** Explicit debugging only: no world-matrix sampling in normal Lab frames. */
 const poseTemporalEnabled=poseFlags.get('poseTemporal')==='1';
@@ -1295,6 +1314,17 @@ let labSwitch:null|{from:Handling;to:Handling;
   authoredArms?:readonly {shoulder:THREE.Vector3;elbow:THREE.Vector3;
     wrist:THREE.Vector3;bend:THREE.Vector3}[]}=null;
 let rig:OperatorRig|null=null,track:LabTrack='idle';
+let authoredReferenceRig:OperatorRig|null=null;
+let authoredReferenceLeader:OperatorRig|null=null;
+const authoredCompare=choose<HTMLInputElement>('ha14Compare');
+const authoredCompareStatus=choose<HTMLOutputElement>('ha14CompareStatus');
+const authoredReferenceOffset=new THREE.Vector3();
+const gearDiagnosticOwner={};
+function clearAuthoredReference(){
+ if(authoredReferenceRig){clearLabBerettaPreview(authoredReferenceRig);releaseOperatorPreviewRig(scene,authoredReferenceRig);authoredReferenceRig=null;}
+ if(authoredReferenceLeader){releaseOperatorPreviewRig(scene,authoredReferenceLeader);authoredReferenceLeader=null;}
+}
+authoredCompare.addEventListener('change',()=>{if(!authoredCompare.checked)clearAuthoredReference();fit();});
 const labPistolHandWorld=new THREE.Vector3();
 const labPistolGripWorld=new THREE.Vector3();
 const labPistolWristWorld=new THREE.Vector3();
@@ -1327,6 +1357,10 @@ let cameraFollow={x:0,z:0};
 const npcSelect=choose<HTMLSelectElement>('npcLabTrack');
 const npcStatus=choose<HTMLOutputElement>('npcLabStatus');
 let npcPreview:NpcLabPreview|null=null;
+let npcReference:NpcLabPreview|null=null;
+const npcCompare=choose<HTMLInputElement>('ha14NpcCompare');
+const npcCompareStatus=choose<HTMLOutputElement>('ha14NpcCompareStatus');
+npcCompare.addEventListener('change',()=>{if(!npcCompare.checked){npcReference?.dispose();npcReference=null;}fit();});
 const npcActive=()=>document.querySelector('main')?.getAttribute(
  'data-lab-active')==='npc';
 const npcCategories=new Map<string,HTMLOptGroupElement>();
@@ -1411,7 +1445,7 @@ const supportBoxes=[0,1].map(()=>{
 const build=()=>{
   if(variantComparing)endVariantComparison();
   labSwitch=null;
-  clearComparison();clearGaitCompare();
+  clearComparison();clearGaitCompare();clearAuthoredReference();
   if(rig){clearAttachmentPreview(rig);clearLabBerettaPreview(rig);releaseOperatorPreviewRig(scene,rig);}
   endKitComparison();
   rig=createOperatorRig(operator.value,operator.value==='hostile'?'red':'blue');
@@ -1434,7 +1468,7 @@ function fit(next='iso'){
   camera.position.set(center.x+relative.x,next==='top'?115:
     ['front','back','side'].includes(next)?16:48,
     center.z+relative.z);
-  if(comparing||kitComparing||variantComparing||gaitComparing){
+  if(comparing||kitComparing||variantComparing||gaitComparing||authoredCompare.checked||(npcActive()&&npcCompare.checked)){
     camera.zoom=comparing?.28:variantComparing?.60:
       kitComparing?.48:.52;
     refreshVisibleWindow();updateSafeProjection();
@@ -2050,11 +2084,24 @@ function draw(){
    for(const body of kitBodies)body.root.visible=false;
    for(const body of variantBodies)body.root.visible=false;
    if(gaitCompareRig)gaitCompareRig.root.visible=false;
+   if(authoredReferenceRig)authoredReferenceRig.root.visible=false;
+   if(authoredReferenceLeader)authoredReferenceLeader.root.visible=false;
+   authoredCompareStatus.textContent='';
    doorProp.visible=false;
    if(shoulderLeaderRig)shoulderLeaderRig.root.visible=false;
    debug.visible=false;labelLayer.hidden=true;
    const chosen=NPC_LAB_POSES.find(p=>p.id===npcSelect.value)!;
    const result=npcPreview.render(chosen.id,clock);
+   if(npcCompare.checked){
+    npcReference??=new NpcLabPreview(scene,false);
+    const reference=npcReference.render(chosen.id,clock);
+    camera.updateMatrixWorld();
+    authoredReferenceOffset.setFromMatrixColumn(camera.matrixWorld,0);authoredReferenceOffset.y=0;authoredReferenceOffset.normalize().multiplyScalar(17);
+    npcReference.offsetDisplay(authoredReferenceOffset);
+    npcPreview.offsetDisplay(authoredReferenceOffset.negate());
+    npcCompareStatus.textContent='LEFT: CURRENT · RIGHT: PROCEDURAL · '+clock.toFixed(2)+'s · head yaw '+result.headYaw.toFixed(3)+' / '+reference.headYaw.toFixed(3);
+   }else npcCompareStatus.textContent='';
+   canvas.dataset.ha14NpcCompare=String(npcCompare.checked);
    npcStatus.textContent=result.label+' · '+chosen.description+
     '\nACTUAL POSE '+result.pose.toUpperCase()+
     ' · '+result.model.toUpperCase()+' RIG'+
@@ -2084,6 +2131,8 @@ function draw(){
    return;
   }
   if(npcPreview){npcPreview.dispose();npcPreview=null;}
+  if(npcReference){npcReference.dispose();npcReference=null;}
+  canvas.dataset.ha14NpcCompare='false';
   canvas.dataset.npcTrack='';
   const {motion,feet,state}=cache.sample(clock);
   const previewHandling=LAB_HANDLING;
@@ -2347,6 +2396,34 @@ function draw(){
     gaitCompareStatus.textContent='LEFT: PRE-180 · RIGHT: HYBRID · '+
       'SYNC '+clock.toFixed(2)+'s';
   }else if(gaitCompareRig)gaitCompareRig.root.visible=false;
+  const compareAuthored=authoredCompare.checked&&!comparing&&!kitComparing&&!variantComparing&&!gaitComparing;
+  if(compareAuthored&&rig.lastPose){
+    if(!authoredReferenceRig){authoredReferenceRig=createOperatorRig(operator.value,operator.value==='hostile'?'red':'blue');scene.add(authoredReferenceRig.root);}
+    const reference=authoredReferenceRig;
+    // Identical input and time; solve at the original world contacts, then
+    // translate the whole displayed reference rig for inspection only.
+    poseOperator(reference,{...rig.lastPose,authoredEquipmentWeightPreview:false,authoredLocomotionPreview:false,
+      authoredLowerBodyPreview:false,authoredTransitionPreview:false,authoredPosturePreview:false,authoredHandlingPreview:false,
+      authoredManipulationPreview:false,authoredIdlePreview:false,authoredInteractionPreview:false,authoredTraumaPreview:false},0);
+    if(sidearm){reference.weapon.visible=false;reference.droppedGun.visible=false;}
+    presentLabBerettaPreview(reference,sidearm&&isM9AppearanceId(sidearm)?sidearm:null);
+    camera.updateMatrixWorld();
+    authoredReferenceOffset.setFromMatrixColumn(camera.matrixWorld,0);authoredReferenceOffset.y=0;authoredReferenceOffset.normalize().multiplyScalar(34);
+    reference.root.position.add(authoredReferenceOffset);reference.root.visible=true;
+    if(shoulderTrack&&shoulderLeaderRig?.lastPose){
+      if(!authoredReferenceLeader){authoredReferenceLeader=createOperatorRig('lab-stack-leader','blue',true);scene.add(authoredReferenceLeader.root);}
+      const leader=authoredReferenceLeader;
+      poseOperator(leader,{...shoulderLeaderRig.lastPose,authoredEquipmentWeightPreview:false,authoredLocomotionPreview:false,
+        authoredLowerBodyPreview:false,authoredTransitionPreview:false,authoredPosturePreview:false,authoredHandlingPreview:false,
+        authoredManipulationPreview:false,authoredIdlePreview:false,authoredInteractionPreview:false,authoredTraumaPreview:false},0);
+      leader.root.position.add(authoredReferenceOffset);leader.root.visible=true;
+    }else if(authoredReferenceLeader)authoredReferenceLeader.root.visible=false;
+    authoredCompareStatus.textContent='RIGHT: PROCEDURAL · LEFT: CURRENT · '+clock.toFixed(2)+'s · grip Δ '+rig.gripError.toFixed(2)+' / '+reference.gripError.toFixed(2);
+  }else{
+    if(authoredReferenceRig)authoredReferenceRig.root.visible=false;
+    if(authoredReferenceLeader)authoredReferenceLeader.root.visible=false;
+    authoredCompareStatus.textContent=authoredCompare.checked?'Exit other comparisons first':'';
+  }
   rig.root.visible=!comparing&&!kitComparing&&!variantComparing;
   if(kitComparing&&rig.lastPose){
    const types=['light','standard','heavy'] as const;
@@ -2400,6 +2477,11 @@ function draw(){
   control.target.x+=dx;control.target.z+=dz;
   cameraFollow={x:motion.x,z:motion.z};
   updateEquipmentInspection(currentKit);
+  const load=visualEquipmentLoad(gearDiagnosticOwner,rig.root.userData.fieldworkLightingAppearanceKey??'',currentKit,exactWeaponConfig,weapon.value==='none');
+  const pack=rig.visualKit.packPreview;
+  const gearReadout=choose<HTMLOutputElement>('ha14EquipmentMotion');
+  gearReadout.textContent='KIT '+load.kg.toFixed(2)+' kg · configured weapon '+(exactWeaponConfig?load.weaponKg.toFixed(2)+' kg':'not resolved')+' · visual load '+Math.round(load.load*100)+'% · pack '+(pack.active?.style??'none')+' · mount motion scale '+(pack.motionScale??0).toFixed(3)+' · HA13 '+(authoredEquipmentWeightPreview?'on':'off');
+  canvas.dataset.ha14EquipmentLoad=load.kg.toFixed(3);
   timeline.value=String(Math.round(clock*1000));
   timeOutput.textContent=clock.toFixed(2)+'s';
   if(comparing||kitComparing||variantComparing){
