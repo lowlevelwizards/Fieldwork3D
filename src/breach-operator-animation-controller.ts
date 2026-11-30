@@ -459,7 +459,6 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   frame.head.rotation.z=motion.headPitchCounter+(interactionCandidate?.headPitch??0)+(trauma?.headPitch??0);
   frame.head.rotation.x+=trauma?.headRoll??0;
   if(carrierAccent){frame.head.rotation.z+=carrierAccent.headPitch;frame.head.rotation.x+=carrierAccent.headRoll;}
-  if(patientAccent){frame.head.rotation.z+=patientAccent.headPitch;frame.head.rotation.x+=patientAccent.headRoll;}
   if(p.studioGesture){const {kind,weight}=p.studioGesture;const w=clamp(weight,0,1);
    if(kind==='stretch'){frame.head.rotation.z+=.17*w;frame.head.rotation.x-=.08*w;}
    if(kind==='watch'||kind==='gear'){frame.head.rotation.x+=.20*w;frame.head.rotation.y+=.12*w;}
@@ -505,7 +504,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     frame.hip.position.set(patientHipOffset(patient),TRANSPORT_PATIENT_HIP_Y,0);
     frame.hip.rotation.set(0,0,-.18*patientDrape(patient));
     frame.chest.position.set(0,TRANSPORT_PATIENT_CHEST_Y,0);frame.chest.rotation.set(0,0,patientChestTilt(patient));
-    frame.head.rotation.set(0,0,.25*patientDrape(patient));
+    frame.head.rotation.set(patientAccent?.headRoll??0,0,
+      .25*patientDrape(patient)+(patientAccent?.headPitch??0));
   }
   const lowerExpression=p.authoredLowerBodyPreview&&p.replayFeet&&!authoredSuppressed&&!p.blocked?
     lowerBodyExpression({feet:targets,velocity:physicalSpeed,gait:p.gait,
