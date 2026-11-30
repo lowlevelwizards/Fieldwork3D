@@ -251,7 +251,10 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
         treatmentActive||doorActive||equipmentActive||!!physicalContact||
         !!kick||bash.active||!!p.lockpickActive||!!p.transportContact||
         !!p.loadedTransport||!!p.transportPatient||!!p.secondaryReload||
-        !!p.secondarySwitch||!!p.retentionTransition||
+        (!!p.secondarySwitch&&(p.secondarySwitch.fraction>0||
+          p.secondarySwitch.active!=='primary'||p.secondarySwitch.desired!=='primary'))||
+        (!!p.retentionTransition&&(p.retentionTransition.weight>0||
+          p.retentionTransition.mode!==null||p.retentionTransition.desired!==null))||
         !!p.studioGesture||!!p.civilianGesture||!!activeTransition||
         (p.traversalProgress??0)>0||(p.interactionCrouch??0)>0||
         (p.coverStanceDrop??0)!==0||p.flashActive||
