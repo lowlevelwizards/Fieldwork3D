@@ -54,6 +54,8 @@ export function renderStudioAppearance(host:HTMLElement,groups:readonly Appearan
   const section=doc.createElement('section');section.className='fw-studio-appearance-group';section.dataset.appearanceTab=group.tab;
   const title=doc.createElement('h3');title.textContent=group.label;title.hidden=available.length>1;
   const rail=doc.createElement('div');rail.className='fw-studio-appearance-choices';
+  const compactToggles=group.tab==='details'&&group.choices.some(c=>c.toggle)&&group.choices.every(c=>c.toggle||c.id.endsWith(':repair'));
+  if(compactToggles)rail.dataset.compactToggles='true';
   if(group.choices.some(c=>c.hex!==undefined))rail.dataset.palette='solid';
   const jobs=new Map<HTMLElement,{frame:HTMLElement;target:Thumbnail}>();
   const removal=group.tab==='items'?group.choices.find(c=>studioAccessoryEmpty(group.id,c.id)):undefined;
@@ -61,7 +63,7 @@ export function renderStudioAppearance(host:HTMLElement,groups:readonly Appearan
    const b=doc.createElement('button');b.type='button';b.className='fw-studio-appearance-choice';
    b.dataset.choiceId=choice.id;b.setAttribute('aria-pressed',String(choice.selected));b.disabled=locked||!!choice.disabled;
    if(choice.note)b.title=choice.note;
-   const target:Thumbnail|undefined=choice.thumbnail??(group.tab==='details'&&visualDetail(group.id)&&choice.hex===undefined&&!choice.camo?{groupId:group.id,choiceId:choice.id}:undefined);
+   const target:Thumbnail|undefined=compactToggles?undefined:choice.thumbnail??(group.tab==='details'&&visualDetail(group.id)&&choice.hex===undefined&&!choice.camo?{groupId:group.id,choiceId:choice.id}:undefined);
    if(target){
     const frame=doc.createElement('span');frame.className='fw-studio-accessory-thumb';b.append(frame);
     const empty='slot' in target&&target.id.endsWith('-none');
@@ -82,6 +84,7 @@ export function renderStudioAppearance(host:HTMLElement,groups:readonly Appearan
     b.append(canvas);
    }
    const name=doc.createElement('span');name.textContent=choice.label;b.append(name);
+   if(compactToggles){b.dataset.compactToggle=choice.toggle?'true':'repair';if(choice.toggle){const indicator=doc.createElement('span');indicator.className='fw-studio-toggle-indicator';indicator.setAttribute('aria-hidden','true');indicator.textContent=choice.selected?'✓':'–';b.prepend(indicator);}}
    if(choice.note){const note=doc.createElement('small');note.textContent=choice.note;b.append(note);}
    b.addEventListener('click',()=>{if(!host.contains(b)||locked||choice.disabled)return;if(choice.selected&&removal&&!removal.disabled){onChoose(group.id,removal.id);return;}if(!choice.selected||choice.toggle)onChoose(group.id,choice.id);});return b;
   };
