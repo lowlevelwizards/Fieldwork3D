@@ -515,7 +515,7 @@ export class MissionRecorder{
   at(time:number):ReplayFrame|null{return this.surrounding(time)?.previous??null;}
   /** A render-only snapshot. Outcomes/discrete changes remain on the left
    * authoritative sample. No mutation of stored frames or motor state. */
-  sample(time:number):ReplayFrame|null{
+  sample(time:number,includeChoreography=false):ReplayFrame|null{
     const span=this.surrounding(time);
     if(!span)return null;
     const {previous,next,alpha}=span;
@@ -570,7 +570,8 @@ export class MissionRecorder{
       },heading:mixAngle(c.heading,later.heading,alpha),
       velocity:mix(c.velocity,later.velocity,alpha)};
     });
-    const presentation=this.motion.presentation(t,actors.map(a=>a.id));
+    const presentation=this.motion.presentation(t,actors.map(a=>a.id),true,
+      includeChoreography);
     for(const actor of actors)
       presentation.travelYaw[actor.id]=actor.travelYaw??actor.heading;
     const delta=t-previous.t;

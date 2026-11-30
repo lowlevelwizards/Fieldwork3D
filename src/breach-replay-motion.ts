@@ -7,8 +7,8 @@ import type {Door} from './breach-core.ts';
 import {footAnchorReachable} from './breach-navigation.ts';
 import {footArticulation} from './breach-foot-articulation.ts';
 import type {FootTarget,FootstepInput} from './breach-footsteps.ts';
-import {indexMovementImpulses,sampleMovementImpulses,
- type MotionEvent,type MomentumEnvelope} from './breach-motion-transitions.ts';
+import {indexMovementImpulses,sampleMovementImpulses,sampleMomentumChoreography,
+ type MotionEvent,type MomentumEnvelope,type MomentumChoreography} from './breach-motion-transitions.ts';
 import {createLiveGait,advanceLiveGait,type LiveGaitState}
   from './breach-live-gait.ts';
 
@@ -46,6 +46,7 @@ export type ReplayPresentation={
   pelvisYaw:Record<string,number>;
   acceleration:Record<string,number>;
   momentum:Record<string,MomentumEnvelope>;
+  momentumChoreography?:Record<string,MomentumChoreography>;
   doors:Record<string,number>;
 };
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
@@ -325,12 +326,14 @@ export class ReplayMotionRecorder{
   direction(id:string):number|undefined{return this.actors.get(id)?.travelYaw;}
   /** Live poses need feet and facing but never historical door playback.
    * Do not seek every door timeline on every tactical render frame. */
-  presentation(time:number,ids:readonly string[],includeDoors=true):ReplayPresentation{
+  presentation(time:number,ids:readonly string[],includeDoors=true,includeChoreography=false):ReplayPresentation{
     const feet:Record<string,ReplayFeet>={};
     const travelYaw:Record<string,number>={};
     const pelvisYaw:Record<string,number>={};
     const acceleration:Record<string,number>={};
     const momentum:Record<string,MomentumEnvelope>={};
+    const momentumChoreography:Record<string,MomentumChoreography>|undefined=
+      includeChoreography?{}:undefined;
     for(const id of ids){
       const track=this.actors.get(id);
       if(!track||!track.events[0].length)continue;
@@ -349,9 +352,11 @@ export class ReplayMotionRecorder{
       // The original impulse envelope, expiry and archive evidence stay
       // authoritative; no additional per-actor event arrays or pose caches.
       const drive=track.driveEvents,brake=track.brakeEvents;
-      momentum[id]=sampleMovementImpulses(drive,brake,time,
-        drive.length?this.seekIndex(drive,time):undefined,
-        brake.length?this.seekIndex(brake,time):undefined);
+      const driveIndex=drive.length?this.seekIndex(drive,time):undefined;
+      const brakeIndex=brake.length?this.seekIndex(brake,time):undefined;
+      momentum[id]=sampleMovementImpulses(drive,brake,time,driveIndex,brakeIndex);
+      if(momentumChoreography)momentumChoreography[id]=sampleMomentumChoreography(
+        drive,brake,time,driveIndex,brakeIndex);
       const samples=track.pelvisYawEvents;
       const lo=this.seekIndex(samples,time);
       const a=samples[lo],b=samples[Math.min(lo+1,samples.length-1)];
@@ -366,7 +371,8 @@ export class ReplayMotionRecorder{
       const alpha=b.at>a.at?clamp((time-a.at)/(b.at-a.at),0,1):0;
       doors[id]=a.fraction+(b.fraction-a.fraction)*alpha;
     }
-    return {feet,travelYaw,pelvisYaw,acceleration,momentum,doors};
+    return {feet,travelYaw,pelvisYaw,acceleration,momentum,doors,
+      ...(momentumChoreography?{momentumChoreography}:{})};
   }
   /** Export exactly the evidence required by presentation and footsteps.
    * No active live-gait state or simulation scheduler is serialized.

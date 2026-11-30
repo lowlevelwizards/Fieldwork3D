@@ -2,8 +2,8 @@
  * No separate animation engine: the same Build 119 scheduler is sampled
  * at a fixed simulation rate and the Build 120 rig renders the results.
  */
-import {indexMovementImpulses,sampleMovementImpulses,
-  type MomentumEnvelope,type MotionEvent}
+import {indexMovementImpulses,sampleMovementImpulses,sampleMomentumChoreography,
+  type MomentumEnvelope,type MomentumChoreography,type MotionEvent}
   from './breach-motion-transitions.ts';
 import {advanceFootsteps,createFootstepScheduler,
   type FootstepInput,type FootstepScheduler,type FootTarget}
@@ -116,8 +116,7 @@ export function sampleLabTrack(kind:LabTrack,time:number):LabMotion{
 const labImpulses=new Map<LabTrack,{
   drive:MotionEvent[];brake:MotionEvent[]
 }>();
-export function sampleLabMovementImpulse(
- kind:LabTrack,time:number):MomentumEnvelope{
+function labMomentumIndex(kind:LabTrack){
  let index=labImpulses.get(kind);
  if(!index){
   const events:{at:number;acceleration:number}[]=[];
@@ -133,7 +132,16 @@ export function sampleLabMovementImpulse(
   index=indexMovementImpulses(events);
   labImpulses.set(kind,index);
  }
+ return index;
+}
+export function sampleLabMovementImpulse(kind:LabTrack,time:number):MomentumEnvelope{
+ const index=labMomentumIndex(kind);
  return sampleMovementImpulses(index.drive,index.brake,
+   Math.max(0,Math.min(TRACK_DURATION,time)));
+}
+export function sampleLabMomentumChoreography(kind:LabTrack,time:number):MomentumChoreography{
+ const index=labMomentumIndex(kind);
+ return sampleMomentumChoreography(index.drive,index.brake,
    Math.max(0,Math.min(TRACK_DURATION,time)));
 }
 

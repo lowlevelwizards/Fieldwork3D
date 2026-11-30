@@ -59,6 +59,7 @@ import {interpolateWeaponCarry,lowReadyBlendPhase}
  from './breach-low-ready-transition.ts';
 import {bodyFromContacts} from './breach-body-motion.ts';
 import {sampleAuthoredLocomotion} from './breach-authored-locomotion.ts';
+import {sampleAuthoredTransitions} from './breach-authored-transitions.ts';
 import {lowerBodyExpression,feasibleLowerBodyShift} from './breach-lower-body-expression.ts';
 import {npcLocomotionSupport} from './breach-npc-locomotion-support.ts';
 import {packInertia} from './breach-gear-inertia.ts';
@@ -279,6 +280,22 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     motion.headCounter+=authoredLocomotion.headCounter??0;
     motion.headPitchCounter+=authoredLocomotion.headPitchCounter??0;
   }
+  // HA4: recorded event age and existing contact phase only; action owners win.
+  const authoredTransition=p.authoredTransitionPreview&&p.replayFeet&&!authoredSuppressed?
+    sampleAuthoredTransitions({velocity:physicalSpeed,heading:p.heading,
+      travelYaw,pelvisYaw:p.pelvisYaw,turning:p.turning,feet:targets,
+      cues:p.momentumChoreography,gait:p.gait,posture:p.posture,injury:p.injury,
+      aim:p.aimBlend??(p.aiming?1:0),blocked:p.blocked}):undefined;
+  if(authoredTransition){
+    const transition=authoredTransition;
+    // Pelvis compression is handled by HA3 reach-aware composition below.
+    motion.torsoForward+=transition.torsoForward??0;
+    motion.torsoSide+=transition.torsoSide??0;
+    motion.torsoYaw+=transition.torsoYaw??0;
+    motion.chestLift+=transition.chestLift??0;
+    motion.headCounter+=transition.headCounter??0;
+    motion.headPitchCounter+=transition.headPitchCounter??0;
+  }
   // Pack follows the torso with restrained inertia, not separate timing.
   const packMotion=packInertia(p.acceleration??0,motion.torsoSide);
    const packMotionScale=r.visualKit.packPreview.motionScale??0;
@@ -413,7 +430,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const lowerExpression=p.authoredLowerBodyPreview&&p.replayFeet&&!authoredSuppressed&&!p.blocked?
     lowerBodyExpression({feet:targets,velocity:physicalSpeed,gait:p.gait,
       posture:p.posture,injury:p.injury,aim:aimLevel}):undefined;
-  if(lowerExpression){
+  if(lowerExpression||authoredTransition?.pelvisY){
     // Same local frame and ankle locations as the existing leg solver.
     const inverse=scratch.bodyInverse.setFromEuler(
       scratch.bodyEuler.set(r.legacyPitch,r.legacyYaw,r.legacyRoll,'XYZ')).invert();
@@ -426,7 +443,11 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     }
     const shift=feasibleLowerBodyShift({
       x:p.unarmedPreview?frame.hip.position.x:0,
-      y:frame.hip.position.y,z:frame.hip.position.z},ankles,targets,lowerExpression);
+      y:frame.hip.position.y,z:frame.hip.position.z},ankles,targets,{
+        compression:Math.min(.36,(lowerExpression?.compression??0)-
+          (authoredTransition?.pelvisY??0)),supportWeight:lowerExpression?.supportWeight??0,
+        kneeOutward:lowerExpression?.kneeOutward??[0,0],
+        kneeForward:lowerExpression?.kneeForward??[0,0],pitch:lowerExpression?.pitch??[0,0]});
     frame.hip.position.y+=shift.y;
     frame.hip.position.z+=shift.z;
   }
