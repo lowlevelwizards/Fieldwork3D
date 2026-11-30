@@ -475,3 +475,10 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 .fw-studio-reference-host .reference-inspection{display:grid;gap:6px}
 .fw-studio-reference-host .reference-compare-visual{display:flex;flex-wrap:wrap;gap:4px;width:100%}
 .fw-studio-reference-host .reference-compare-visual button{flex:1 1 auto;min-height:44px}
+
+/* Fixed top navigation, only item/content surfaces scroll. */
+.fw-studio-drawer-header{flex:0 0 auto;min-width:0;min-height:0}
+.fw-studio-drawer-header :is(nav)[hidden]{display:none!important}
+.fw-studio-carry-ammo{display:grid;gap:4px;margin-top:6px}
+.fw-studio-carry-ammo>small{color:var(--fw-text-muted);font-size:12px}
+@media(orientation:portrait) and (max-height:680px){.fw-studio-drawer-header :is(.fw-studio-subcategories,.fw-studio-appearance-picker,.fw-studio-drawer-tabs){padding-block:0;margin-block:0}}
