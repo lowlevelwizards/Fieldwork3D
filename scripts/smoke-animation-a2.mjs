@@ -6,8 +6,10 @@ const port=4212,origin='http://127.0.0.1:'+port;
 const server=spawn(process.execPath,['node_modules/vite/bin/vite.js',
  '--host','127.0.0.1','--port',String(port),'--strictPort'],
  {stdio:'ignore'});
-const ha2=process.argv.includes('--ha2')?'1':process.argv.includes('--ha2-baseline')?'0':null;
-const out=ha2===null?'artifacts/animation-a2/gallery':
+const ha3=process.argv.includes('--ha3')?'1':process.argv.includes('--ha3-baseline')?'0':null;
+const ha2=ha3!==null?'1':process.argv.includes('--ha2')?'1':process.argv.includes('--ha2-baseline')?'0':null;
+const out=ha3!==null?'artifacts/ha3/gallery/'+(ha3==='1'?'candidate':'baseline'):
+ ha2===null?'artifacts/animation-a2/gallery':
  'artifacts/ha2/gallery/'+(ha2==='1'?'candidate':'baseline');
 await mkdir(out,{recursive:true});
 const fullTracks=[
@@ -46,7 +48,7 @@ try{
    deviceScaleFactor:2,isMobile:true,hasTouch:true});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(origin+'/operator-lab.html?tab=poses'+(ha2===null?'':'&ha2='+ha2),{waitUntil:'domcontentloaded'});
+  await page.goto(origin+'/operator-lab.html?tab=poses'+(ha2===null?'':'&ha2='+ha2)+(ha3===null?'':'&ha3='+ha3),{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>document.querySelector('#preview')?.dataset.ready==='true',
    null,{timeout:40000});
   // Pose QA MUST render a physical firearm. The Lab defaults to an
@@ -58,6 +60,9 @@ try{
    if(await page.locator('#gaitReference').inputValue()!=='candidate')
     throw Error('HA2 comparison must use identical hybrid contact source');
   }
+  if(ha3!==null)await page.waitForFunction(mode=>
+    document.querySelector('#preview')?.dataset.authoredLowerBody===mode,
+    ha3==='1'?'ha3':'baseline',{timeout:20000});
   const carryModes={
    'low-ready':'low','high-ready':'high','ready':'ready',
    'point-shoot':'point','active-aim':'ads','short-stock':'short'

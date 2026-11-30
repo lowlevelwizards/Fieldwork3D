@@ -3,6 +3,7 @@
  * new footfall. Replay uses recorded targets, not accumulated render state.
  */
 import {patientAnkleOffset} from './breach-transport-patient-pose.ts';
+import type {LowerBodyExpression} from './breach-lower-body-expression.ts';
 import type {BodyPose} from './breach-body-choreography.ts';
 import type {OperatorRig} from './breach-operator-rig.ts';
 import type {OperatorPose} from './breach-operator-animation-contract.ts';
@@ -44,7 +45,7 @@ export function sampleOperatorFootContacts(
 export function applyOperatorLegIK(r:OperatorRig,p:OperatorPose,
  scratch:OperatorPoseScratch,targets:[FootTarget,FootTarget],
  kick:ReturnType<typeof kickMotion>|null,headingYaw:number,
- smooth:(t:number)=>number,authored?:BodyPose){
+ smooth:(t:number)=>number,authored?:BodyPose,lowerExpression?:LowerBodyExpression){
  // Keep the published B3 call contract; kick phases are already eased.
  void smooth;
  const output=scratch.legOutput;
@@ -133,11 +134,12 @@ export function applyOperatorLegIK(r:OperatorRig,p:OperatorPose,
   const pole=scratch.legPoles[i];
   // HA2 changes only the preferred knee plane. The existing target and
   // fixed limb lengths are unchanged. Restore scratch immediately.
-  if(authored)pole.set(4.5,0,sign*(1.1+
-    (i===0?authored.kneeLeftOutward??0:authored.kneeRightOutward??0)));
+  if(authored||lowerExpression)pole.set(4.5+(lowerExpression?.kneeForward[i]??0),0,sign*(1.1+
+    (i===0?authored?.kneeLeftOutward??0:authored?.kneeRightOutward??0)+
+    (lowerExpression?.kneeOutward[i]??0)));
   const leg=solveTwoBone(hipLocal,relative,LEG_UPPER_LENGTH,LEG_LOWER_LENGTH,
     pole,LEG_LIMITS,foot.bend,scratch.legs[i]);
-  if(authored)pole.set(4.5,0,sign*1.1);
+  if(authored||lowerExpression)pole.set(4.5,0,sign*1.1);
   foot.bend.copy(leg.bendPlane);
   foot.outOfReach=!leg.reached;
   // Never shift a scheduled foot to hide an unreachable knee. The tiny
@@ -158,7 +160,7 @@ export function applyOperatorLegIK(r:OperatorRig,p:OperatorPose,
     leg.effector,relative,scratch.sides[i]);
   shoe.position.copy(relative);
   const angles=output.shoeRotation[i];
-  angles.z=target.pitch??0;
+  angles.z=(target.pitch??0)+(target.contact?0:lowerExpression?.pitch[i]??0);
   angles.y=p.loadedTransport?.mode==='drag'?0:target.worldYaw-headingYaw;
   if(p.transportPatient&&p.down)angles.set(0,0,p.transportPatient.mode==='carry'?.35:0);
   shoe.quaternion.setFromEuler(angles);
