@@ -120,8 +120,8 @@ const poseFlags=new URLSearchParams(location.search);
 const authoredLocomotionPreview=poseFlags.get('ha2')!=='0';
 const authoredLowerBodyPreview=poseFlags.get('ha3')==='1';
 const authoredTransitionPreview=poseFlags.get('ha4')==='1';
-const authoredPosturePreview=poseFlags.get('ha5')==='1';
-const authoredHandlingPreview=poseFlags.get('ha6')==='1';
+const authoredPosturePreview=poseFlags.get('ha5')!=='0';
+const authoredHandlingPreview=poseFlags.get('ha6')!=='0';
 const authoredLocomotionLoad=Math.max(0,Math.min(1,Number(poseFlags.get('ha2Load'))||0));
 /** Explicit debugging only: no world-matrix sampling in normal Lab frames. */
 const poseTemporalEnabled=poseFlags.get('poseTemporal')==='1';
