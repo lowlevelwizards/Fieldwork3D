@@ -10,3 +10,5 @@ test('sidearm has a distinct tighter inspection profile than primary',()=>{const
 
 import {studioCarryComponentFrame} from '../src/studio/component-camera.ts';
 test('carrier inspection is distinct and pack faces rear',()=>{const frames=['rig','armor','belt','pocket','backpack'].map(studioCarryComponentFrame);assert.equal(new Set(frames.map(f=>f.key)).size,5);assert.ok(frames.every(f=>f.area==='carry'&&f.span>0&&f.span<1));assert.ok(frames[4].azimuth>Math.PI);});
+
+test('glove and wrist inspection target posed hands rather than a generic torso crop',()=>{const hands=studioComponentFrame('hands'),wrist=studioComponentFrame('hands','wrist');assert.equal(hands.anchor,'hands');assert.equal(wrist.anchor,'hands');assert.ok(wrist.span<hands.span);assert.ok(hands.span<studioComponentFrame('top').span);});
