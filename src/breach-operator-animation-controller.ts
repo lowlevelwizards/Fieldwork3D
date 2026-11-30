@@ -84,6 +84,7 @@ import {ANATOMY,elbowCorridor,equipmentStockPush} from './breach-anatomy.ts';
 import {handlingProfile} from './breach-handling-profiles.ts';
 import {authoredShortPhase}
  from './breach-authored-m4a1-short-stock.ts';
+import {handlingBendGuide,handoffShoulder,handoffPalmYaw,handlingContinuityAllowed} from './breach-handling-continuity.ts';
 import {sampleHandlingTransition,sampleCarryTransition}
  from './breach-pose-transition-director.ts';
 import {fallAngles,hitStagger}
@@ -1332,6 +1333,12 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       labSlideRack:p.labPistolSlideRack,
       labPitch:p.labPistolPitch
     }):null;
+  const handlingContinuity=!!p.authoredHandlingPreview&&handlingContinuityAllowed({
+    firing:p.firing,aiming:p.aiming||aimLevel>.01,down:p.down,surrender:p.surrender,
+    actionOwned:reloadActive||treatmentActive||doorActive||throwActive||equipmentActive||
+      !!physicalContact||!!transportContact||!!loaded||!!p.secondaryReload||!!p.lockpickActive||
+      !!kick||bash.active||!!p.studioGesture||!!p.civilianGesture,
+    unarmed:p.unarmedPreview});
   for(let i=0;i<2;i++){
     const sign=i===0?-1:1,arm=r.arms[i];
     if(p.transportPatient&&p.down){
@@ -1390,7 +1397,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       continue;
     }
     if(!transportStow&&secondaryTarget&&secondaryTarget.weight>0){
-      const shoulder=shoulderFor(i);
+      let shoulder=shoulderFor(i);
       const actualSource=coupled?.arms??coordinatedDynamic?.arms;
       const source=switchingSlung&&retention?(i===0?retention.left:retention.right):
         actualSource?actualSource[i].effector:i===0?fit.support:fit.primary;
@@ -1404,9 +1411,20 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       const retentionPole=i===0?
        LAB_CLOSE_RETENTION.supportElbowPole:
        LAB_CLOSE_RETENTION.firingElbowPole;
-      const guide=closeLab?
+      let guide=closeLab?
        P(retentionPole.x,retentionPole.y,retentionPole.z):
        (i===0?P(5,-8,-3):P(5,-8,4));
+      const handoff=handlingContinuity&&secondaryTarget.weight<1;
+      if(handoff){
+        const phase=secondaryTarget.weight;
+        const base=i===0?ANATOMY.shoulderLeft:ANATOMY.shoulderRight;
+        if(switchingSlung&&retention)
+          shoulder=handoffShoulder(shoulder,P(base.x,base.y-.28,base.z),requested,phase);
+        const corridor=elbowCorridor(handling,sign as -1|1,profile);
+        const sourcePole=switchingSlung&&retention?neutralMannequinElbowPole(sign as -1|1):
+          actualSource?.[i]?.bendPlane??P(corridor.x,corridor.y,corridor.z).sub(shoulder);
+        guide=handlingBendGuide(shoulder,requested,sourcePole,guide,sign as -1|1,phase);
+      }
       const solved=solveTwoBone(shoulder,requested,10,10,guide,ARM_LIMITS);
       arm.bend.copy(solved.bendPlane);
       arm.outOfReach=!solved.reached;
@@ -1414,10 +1432,12 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
         sign*(solved.joint.z-shoulder.z));
       setOperatorArmSegments(scratch,i as 0|1,
         shoulder,solved.joint,solved.effector,scratch.sides[i]);
-      setOperatorHandPose(scratch,i as 0|1,solved.effector,0);
+      const sourceYaw=switchingSlung&&retention?sign*.14:clamp(fit.rotation.y,-1,1);
+      setOperatorHandPose(scratch,i as 0|1,solved.effector,
+        handoff?handoffPalmYaw(sourceYaw,0,secondaryTarget.weight):0);
       if(p.labPistolContacts)
        orientLabPistolHand(scratch,i as 0|1,
-        p.labPistolPitch??0,p.labPistolStance==='retention');
+        p.labPistolPitch??0,p.labPistolStance==='retention',handoff?secondaryTarget.weight:1);
       continue;
     }
     if(!transportContact&&!p.primaryGrounded&&!retention&&(manualShort||manualCarry)&&manualSourceFit&&!equipmentActive){
@@ -1590,8 +1610,15 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       P(corridor.x,corridor.y,corridor.z).sub(shoulder);
     if(carryTransitionActive&&carryTransitionBends){
       const destination=coupled?coupled.arms[i].bendPlane:wanted;
-      wanted.copy(carryTransitionBends[i])
+      if(handlingContinuity)wanted.copy(handlingBendGuide(shoulder,wrist,
+        carryTransitionBends[i],destination,sign as -1|1,carryTransitionAlpha));
+      else wanted.copy(carryTransitionBends[i])
         .lerp(destination,carryTransitionAlpha).normalize();
+    }else if(handlingContinuity&&activeTransition?.fromBends&&activeTransition.alpha<1){
+      // Use the last displayed live elbow as a preference only. Authored
+      // Lab snapshots and action-owned wrists still take their own path.
+      wanted.copy(handlingBendGuide(shoulder,wrist,activeTransition.fromBends[i],
+        wanted,sign as -1|1,lowReadyBlendPhase(activeTransition.alpha)));
     }
     if(sourceArm&&activeTransition){
       // One direct, contact-constrained arc from the displayed elbow
