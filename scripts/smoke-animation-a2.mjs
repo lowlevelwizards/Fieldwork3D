@@ -6,9 +6,11 @@ const port=4212,origin='http://127.0.0.1:'+port;
 const server=spawn(process.execPath,['node_modules/vite/bin/vite.js',
  '--host','127.0.0.1','--port',String(port),'--strictPort'],
  {stdio:'ignore'});
-const out='artifacts/animation-a2/gallery';
+const ha2=process.argv.includes('--ha2')?'1':process.argv.includes('--ha2-baseline')?'0':null;
+const out=ha2===null?'artifacts/animation-a2/gallery':
+ 'artifacts/ha2/gallery/'+(ha2==='1'?'candidate':'baseline');
 await mkdir(out,{recursive:true});
-const tracks=[
+const fullTracks=[
  {name:'walk',time:900},{name:'run',time:850},
  {name:'accelerate',time:950},{name:'stop',time:1300},
  {name:'restart',time:1800},
@@ -20,6 +22,14 @@ const tracks=[
  {name:'active-aim',time:1100},{name:'short-stock',time:900},
  {name:'low-ready',time:650},{name:'high-ready',time:650},
  {name:'ready',time:650},{name:'point-shoot',time:650}
+];
+const tracks=ha2===null?fullTracks:[
+ {name:'walk',time:330},{name:'walk',time:900},
+ {name:'run',time:330},{name:'run',time:850},
+ {name:'strafe-left',time:750},{name:'strafe-right',time:750},
+ {name:'back',time:1250},{name:'pie',time:1500},
+ {name:'crouch-walk',time:1200},{name:'squeeze',time:900},
+ {name:'wounded',time:900}
 ];
 try{
  let ready=false;
@@ -36,12 +46,18 @@ try{
    deviceScaleFactor:2,isMobile:true,hasTouch:true});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(origin+'/operator-lab.html?tab=poses',{waitUntil:'domcontentloaded'});
+  await page.goto(origin+'/operator-lab.html?tab=poses'+(ha2===null?'':'&ha2='+ha2),{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>document.querySelector('#preview')?.dataset.ready==='true',
    null,{timeout:40000});
   // Pose QA MUST render a physical firearm. The Lab defaults to an
   // unarmed mannequin, which previously made carry screenshots misleading.
   await page.locator('#poseWeapon').selectOption('ar-m4a1');
+  if(ha2!==null){
+   await page.waitForFunction(mode=>document.querySelector('#preview')?.dataset.authoredLocomotion===mode,
+    ha2==='1'?'ha2':'baseline',{timeout:20000});
+   if(await page.locator('#gaitReference').inputValue()!=='candidate')
+    throw Error('HA2 comparison must use identical hybrid contact source');
+  }
   const carryModes={
    'low-ready':'low','high-ready':'high','ready':'ready',
    'point-shoot':'point','active-aim':'ads','short-stock':'short'
@@ -62,12 +78,12 @@ try{
      {mode:carryModes[item.name]},{timeout:20000});
    if(await page.locator('#weapon').inputValue()!=='carbine')
     throw Error('Weapon QA unexpectedly became unarmed');
-   await page.screenshot({path:out+'/iphone-'+item.name+'.png'});
+   await page.screenshot({path:out+'/iphone-'+item.name+(ha2===null?'':'-'+item.time)+'.png'});
   }
   await page.setViewportSize({width:1120,height:820});
-  for(const item of [tracks[0],tracks[1],tracks[4],tracks[9],
+  for(const item of (ha2!==null?tracks:[tracks[0],tracks[1],tracks[4],tracks[9],
    ...tracks.filter(t=>['low-ready','high-ready','ready','point-shoot',
-      'active-aim','short-stock'].includes(t.name))]){
+      'active-aim','short-stock'].includes(t.name))])){
    await page.locator('#poseAnimation').selectOption(item.name);
    await page.locator('#timeline').evaluate((node,time)=>{
     node.value=String(time);node.dispatchEvent(new Event('input',{bubbles:true}));
@@ -80,12 +96,12 @@ try{
     await page.waitForFunction(({mode})=>
      document.querySelector('#preview')?.dataset.weaponHandling===mode,
      {mode:carryModes[item.name]},{timeout:20000});
-   await page.screenshot({path:out+'/desktop-'+item.name+'.png'});
+   await page.screenshot({path:out+'/desktop-'+item.name+(ha2===null?'':'-'+item.time)+'.png'});
   }
   // Three silhouettes cannot prove all weapon families, but these are
   // actual 3D model frames of distinct AR, AK and HK proportions, not a
   // generic procedural illustration.
-  for(const id of ['ak-akm','hk-g3a3','hk-mp5a3']){
+  for(const id of (ha2===null?['ak-akm','hk-g3a3','hk-mp5a3']:[])){
    await page.locator('#poseWeapon').selectOption(id);
    for(const name of ['low-ready','high-ready','short-stock']){
     await page.locator('#poseAnimation').selectOption(name);

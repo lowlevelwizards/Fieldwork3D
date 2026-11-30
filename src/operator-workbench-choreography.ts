@@ -103,3 +103,30 @@ export function readWorkbenchChoreography(source:string):
   throw Error('A1: mixed weapon/preset sequence');
  return clip;
 }
+
+/** HA1 editor adapter for typed body clips. Keep the existing full-pose
+ * Workbench format untouched: body-channel clips are a separate versioned
+ * asset type sampled by the same A1 kernel. UI routing remains with HA14. */
+export {readBodyChoreography,sampleBodyPose,mirrorBodyPose}
+ from './breach-body-choreography.ts';
+import {compileBodyChoreography,type BodyChoreography,type BodyPose}
+ from './breach-body-choreography.ts';
+export function upsertWorkbenchBodyKey(clip:BodyChoreography,at:number,
+ value:BodyPose,ease?:import('./breach-animation-choreography.ts').ChoreographyEase
+):BodyChoreography{
+ if(!Number.isFinite(at)||at<0||at>clip.duration)
+  throw Error('HA1: body key time out of range');
+ // Exact endpoints remain exact even for non-millisecond clip durations.
+ const time=at===0||at===clip.duration?at:
+  Math.min(clip.duration,Math.max(0,Math.round(at*1000)/1000));
+ const keys=clip.keys.filter(k=>k.at!==time);
+ keys.push({at:time,value:{...value},ease});
+ keys.sort((a,b)=>a.at-b.at);
+ return compileBodyChoreography({...clip,keys});
+}
+export function removeWorkbenchBodyKey(clip:BodyChoreography,
+ at:number):BodyChoreography{
+ if(!Number.isFinite(at)||at<=0||at>=clip.duration)return clip;
+ return compileBodyChoreography({...clip,
+  keys:clip.keys.filter(k=>k.at!==at)});
+}

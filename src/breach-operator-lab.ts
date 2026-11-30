@@ -116,6 +116,9 @@ let wardrobeOptions:WardrobeOptions=initialWardrobe();
 // Pose Fit is a normal Operator Lab category. The legacy ?poseFit=1
 // link routes to that category; it no longer freezes or overlays the model.
 const poseFlags=new URLSearchParams(location.search);
+// HA2 uses the existing Lab only; never changes live gameplay defaults.
+const authoredLocomotionPreview=poseFlags.get('ha2')!=='0';
+const authoredLocomotionLoad=Math.max(0,Math.min(1,Number(poseFlags.get('ha2Load'))||0));
 /** Explicit debugging only: no world-matrix sampling in normal Lab frames. */
 const poseTemporalEnabled=poseFlags.get('poseTemporal')==='1';
 const poseTemporalMonitor=new PoseTemporalMonitor();
@@ -1295,7 +1298,11 @@ function ensureLabShoulderLeader():OperatorRig{
  return shoulderLeaderRig;
 }
 const gaitReference=choose<HTMLSelectElement>('gaitReference');
-let cache:LabMotionCache|LabHistoricalMotionCache|LabDistanceMotionCache=new LabMotionCache(track);
+// Both explicit HA2 comparison modes use identical hybrid contacts.
+if(authoredLocomotionPreview||poseFlags.has('ha2'))gaitReference.value='candidate';
+let cache:LabMotionCache|LabHistoricalMotionCache|LabDistanceMotionCache=
+  authoredLocomotionPreview||poseFlags.has('ha2')?
+  new LabDistanceMotionCache(track):new LabMotionCache(track);
 const newTrackCache=(kind:LabTrack)=>gaitReference.value==='historical'?
   new LabHistoricalMotionCache(kind):gaitReference.value==='candidate'?
   new LabDistanceMotionCache(kind):new LabMotionCache(kind);
@@ -2236,6 +2243,7 @@ function draw(){
     replayFeet:feet,
     pelvisYaw:state.pelvisYaw,
     hybridSupport:gaitReference.value==='candidate',
+    authoredLocomotionPreview,authoredLocomotionLoad,
     deterministic:true,shotHeading:motion.heading,
      equipment:currentKit,appearanceSeed:labPalette,wardrobe:wardrobeOptions,unifiedCarry:stagedCarry,
      faceStyle:choose<HTMLSelectElement>('faceTreatment').value as
@@ -2312,13 +2320,13 @@ function draw(){
     poseOperator(rig,{...pose,x:motion.x-19,z:motion.z,
       replayFeet:footOffset(historical.feet,-19),
       pelvisYaw:historical.state.pelvisYaw,
-      hybridSupport:false,deterministic:true},0);
+      authoredLocomotionPreview:false,hybridSupport:false,deterministic:true},0);
     const other=gaitCompareRig!;
     other.root.visible=true;other.root.position.set(motion.x+19,0,motion.z);
     poseOperator(other,{...pose,x:motion.x+19,z:motion.z,
       replayFeet:footOffset(hybrid.feet,19),
       pelvisYaw:hybrid.state.pelvisYaw,
-      hybridSupport:true,deterministic:true},0);
+      authoredLocomotionPreview:false,hybridSupport:true,deterministic:true},0);
     gaitCompareStatus.textContent='LEFT: PRE-180 · RIGHT: HYBRID · '+
       'SYNC '+clock.toFixed(2)+'s';
   }else if(gaitCompareRig)gaitCompareRig.root.visible=false;
@@ -2393,6 +2401,7 @@ function draw(){
   canvas.dataset.compareGaits=String(gaitComparing);
   canvas.dataset.silhouette=String(silhouettes);
   canvas.dataset.track=track;
+  canvas.dataset.authoredLocomotion=authoredLocomotionPreview?'ha2':'baseline';
   canvas.dataset.weaponHandling=selectedHandling??'automatic';
   canvas.dataset.handlingFrom=transition?.from??'';
   canvas.dataset.handlingTo=transition?.to??'';
