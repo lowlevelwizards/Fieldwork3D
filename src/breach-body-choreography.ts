@@ -45,13 +45,14 @@ function bounded(c:BodyChannel,n:number){
 }
 export function validateBodyChoreography(clip:BodyChoreography):void{
  validateChoreography(clip);
+ const mask:readonly BodyChannel[]=clip.mask;
  if(clip.format!=='fieldwork-body-choreography'||
     !['absolute','additive'].includes(clip.mode)||
     !clip.timing||!['event','contact-phase'].includes(clip.timing.kind)||
-    !Array.isArray(clip.mask)||!clip.mask.length||
-    clip.mask.length>BODY_CHANNELS.length||
-    new Set(clip.mask).size!==clip.mask.length||
-    clip.mask.some(c=>typeof c!=='string'||!isChannel(c)))
+    !Array.isArray(mask)||!mask.length||
+    mask.length>BODY_CHANNELS.length||
+    new Set(mask).size!==mask.length||
+    mask.some((c:BodyChannel)=>typeof c!=='string'||!isChannel(c)))
   throw Error('HA1: invalid body clip metadata');
  if(clip.timing.kind==='contact-phase'&&
     (clip.duration!==1||!phases.includes(clip.timing.phase)))
@@ -60,8 +61,8 @@ export function validateBodyChoreography(clip:BodyChoreography):void{
  // silently interpolate to zero and unowned channels never enter a layer.
  for(const {value} of clip.keys){
   if(!value||typeof value!=='object'||Array.isArray(value)||
-     Object.keys(value).length!==clip.mask.length||
-     clip.mask.some(c=>!own(value,c)||typeof value[c]!=='number'||
+     Object.keys(value).length!==mask.length||
+     mask.some((c:BodyChannel)=>!own(value,c)||typeof value[c]!=='number'||
       !Number.isFinite(value[c])||Math.abs(value[c]!)>BODY_CHANNEL_LIMITS[c]))
    throw Error('HA1: invalid body key or channel bounds');
  }
