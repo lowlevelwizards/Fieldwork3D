@@ -3,7 +3,10 @@
  * Sparse impulses are reconstructed from already archived acceleration.
  */
 import type {FootTarget} from './breach-footsteps.ts';
-export type MomentumEnvelope={drive:number;brake:number};
+export type MomentumEnvelope={drive:number;brake:number;};
+/** HA4 read-only detail from the existing indexed acceleration event. */
+export type MomentumCue=Readonly<{age:number;strength:number;duration:number}>;
+export type MomentumChoreography=Readonly<{drive:MomentumCue|null;brake:MomentumCue|null}>;
 export type MotionEvent={at:number;strength:number};
 export type AccelerationSample={at:number;acceleration:number};
 const clamp=(x:number,a:number,b:number)=>Math.min(b,Math.max(a,x));
@@ -19,6 +22,28 @@ export function indexMovementImpulses(
   else if(magnitude<-.14)brake.push({at:sample.at,strength:-magnitude});
  }
  return {drive,brake};
+}
+/** Same binary/cursor lookup as the legacy envelope. No new event history. */
+export function movementImpulseCue(events:readonly MotionEvent[],time:number,
+ duration:number,selectedIndex?:number):MomentumCue|null{
+ if(!Number.isFinite(time)||!Number.isFinite(duration)||duration<=0||
+    !events.length||time<events[0].at)return null;
+ let lo=selectedIndex??0,hi=events.length-1;
+ if(selectedIndex===undefined)while(lo<hi){
+  const mid=Math.ceil((lo+hi)/2);
+  if(events[mid].at<=time)lo=mid;else hi=mid-1;
+ }
+ const event=events[lo];
+ if(!event)return null;
+ const age=time-event.at;
+ return age>=0&&age<duration&&Number.isFinite(event.strength)?
+  {age,strength:clamp(event.strength,0,1),duration}:null;
+}
+export function sampleMomentumChoreography(drive:readonly MotionEvent[],
+ brake:readonly MotionEvent[],time:number,driveIndex?:number,brakeIndex?:number
+):MomentumChoreography{
+ return {drive:movementImpulseCue(drive,time,.26,driveIndex),
+  brake:movementImpulseCue(brake,time,.38,brakeIndex)};
 }
 export function movementImpulseSample(
  events:readonly MotionEvent[],time:number,duration:number,
