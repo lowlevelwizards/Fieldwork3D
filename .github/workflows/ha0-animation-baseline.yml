@@ -6,6 +6,7 @@ on:
       - 'docs/hybrid-animation-ha1-foundation.md'
       - 'docs/hybrid-animation-ha2-locomotion.md'
       - 'src/breach-authored-locomotion.ts'
+      - 'src/breach-3d.ts'
       - 'src/breach-operator-animation-contract.ts'
       - 'src/breach-operator-animation-controller.ts'
       - 'src/breach-operator-lower-body.ts'
