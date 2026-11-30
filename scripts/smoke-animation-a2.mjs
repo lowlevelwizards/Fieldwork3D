@@ -37,7 +37,7 @@ const tracks=ha7!==null?[
  {name:'reload-emergency',time:880,weapon:'ar-m4a1'},
  {name:'reload-retention',time:880,weapon:'ak-akm'},
  {name:'reload-emergency',time:890,weapon:'hk-mp5a3'},
- {name:'reload-shotgun',time:140,weapon:'shotgun'},
+ {name:'reload-shotgun',time:140,weapon:'r870-police-wood'},
  {name:'reload-interrupt',time:1000,weapon:'ar-m4a1'},
  {name:'pistol-reload-emergency',time:650,weapon:'glock-g19-gen3'},
  {name:'pistol-reload-interrupt',time:1100,weapon:'glock-g19-gen3'}
