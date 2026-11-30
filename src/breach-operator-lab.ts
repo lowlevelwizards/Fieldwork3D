@@ -1315,12 +1315,14 @@ let labSwitch:null|{from:Handling;to:Handling;
     wrist:THREE.Vector3;bend:THREE.Vector3}[]}=null;
 let rig:OperatorRig|null=null,track:LabTrack='idle';
 let authoredReferenceRig:OperatorRig|null=null;
+let authoredReferenceLeader:OperatorRig|null=null;
 const authoredCompare=choose<HTMLInputElement>('ha14Compare');
 const authoredCompareStatus=choose<HTMLOutputElement>('ha14CompareStatus');
 const authoredReferenceOffset=new THREE.Vector3();
 const gearDiagnosticOwner={};
 function clearAuthoredReference(){
  if(authoredReferenceRig){clearLabBerettaPreview(authoredReferenceRig);releaseOperatorPreviewRig(scene,authoredReferenceRig);authoredReferenceRig=null;}
+ if(authoredReferenceLeader){releaseOperatorPreviewRig(scene,authoredReferenceLeader);authoredReferenceLeader=null;}
 }
 authoredCompare.addEventListener('change',()=>{if(!authoredCompare.checked)clearAuthoredReference();fit();});
 const labPistolHandWorld=new THREE.Vector3();
@@ -2083,6 +2085,7 @@ function draw(){
    for(const body of variantBodies)body.root.visible=false;
    if(gaitCompareRig)gaitCompareRig.root.visible=false;
    if(authoredReferenceRig)authoredReferenceRig.root.visible=false;
+   if(authoredReferenceLeader)authoredReferenceLeader.root.visible=false;
    authoredCompareStatus.textContent='';
    doorProp.visible=false;
    if(shoulderLeaderRig)shoulderLeaderRig.root.visible=false;
@@ -2393,7 +2396,7 @@ function draw(){
     gaitCompareStatus.textContent='LEFT: PRE-180 · RIGHT: HYBRID · '+
       'SYNC '+clock.toFixed(2)+'s';
   }else if(gaitCompareRig)gaitCompareRig.root.visible=false;
-  const compareAuthored=authoredCompare.checked&&!comparing&&!kitComparing&&!variantComparing&&!gaitComparing&&!shoulderTrack;
+  const compareAuthored=authoredCompare.checked&&!comparing&&!kitComparing&&!variantComparing&&!gaitComparing;
   if(compareAuthored&&rig.lastPose){
     if(!authoredReferenceRig){authoredReferenceRig=createOperatorRig(operator.value,operator.value==='hostile'?'red':'blue');scene.add(authoredReferenceRig.root);}
     const reference=authoredReferenceRig;
@@ -2407,10 +2410,19 @@ function draw(){
     camera.updateMatrixWorld();
     authoredReferenceOffset.setFromMatrixColumn(camera.matrixWorld,0);authoredReferenceOffset.y=0;authoredReferenceOffset.normalize().multiplyScalar(34);
     reference.root.position.add(authoredReferenceOffset);reference.root.visible=true;
+    if(shoulderTrack&&shoulderLeaderRig?.lastPose){
+      if(!authoredReferenceLeader){authoredReferenceLeader=createOperatorRig('lab-stack-leader','blue',true);scene.add(authoredReferenceLeader.root);}
+      const leader=authoredReferenceLeader;
+      poseOperator(leader,{...shoulderLeaderRig.lastPose,authoredEquipmentWeightPreview:false,authoredLocomotionPreview:false,
+        authoredLowerBodyPreview:false,authoredTransitionPreview:false,authoredPosturePreview:false,authoredHandlingPreview:false,
+        authoredManipulationPreview:false,authoredIdlePreview:false,authoredInteractionPreview:false,authoredTraumaPreview:false},0);
+      leader.root.position.add(authoredReferenceOffset);leader.root.visible=true;
+    }else if(authoredReferenceLeader)authoredReferenceLeader.root.visible=false;
     authoredCompareStatus.textContent='RIGHT: PROCEDURAL · LEFT: CURRENT · '+clock.toFixed(2)+'s · grip Δ '+rig.gripError.toFixed(2)+' / '+reference.gripError.toFixed(2);
   }else{
     if(authoredReferenceRig)authoredReferenceRig.root.visible=false;
-    authoredCompareStatus.textContent=authoredCompare.checked?'Exit other comparisons or paired contact tracks first':'';
+    if(authoredReferenceLeader)authoredReferenceLeader.root.visible=false;
+    authoredCompareStatus.textContent=authoredCompare.checked?'Exit other comparisons first':'';
   }
   rig.root.visible=!comparing&&!kitComparing&&!variantComparing;
   if(kitComparing&&rig.lastPose){

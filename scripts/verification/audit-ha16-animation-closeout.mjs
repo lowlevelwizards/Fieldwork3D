@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import {createOperatorRig,poseOperator} from '../../src/breach-operator-rig.ts';
 import {captureAnimationQuality,compareAnimationFrames} from '../../src/breach-animation-quality.ts';
 import {LabDistanceMotionCache,sampleLabTrack,sampleLabMovementImpulse,sampleLabMomentumChoreography,sampleLabPostureWeight} from '../../src/breach-lab-tracks.ts';
-import {initialEquipmentLoadout,setEquipmentChoice} from '../../src/equipment-loadouts.ts';
+import {initialEquipmentLoadout,setEquipmentChoice,syncPrimaryWeapon} from '../../src/equipment-loadouts.ts';
 import {initialWeaponConfiguration,selectWeaponFamilyPreset} from '../../src/equipment-weapon-assemblies.ts';
 const args=process.argv.slice(2),quick=args.includes('--quick');
 const out=args.includes('--out')?args[args.indexOf('--out')+1]:null;
@@ -19,6 +19,7 @@ const light=setEquipmentChoice(setEquipmentChoice(initialEquipmentLoadout(),'arm
 let heavy=setEquipmentChoice(light,'armor','armor-carrier');
 heavy=setEquipmentChoice(heavy,'backpack','backpack-field');
 heavy=setEquipmentChoice(heavy,'medical','medical-trauma');
+const kits=configs.map(c=>[syncPrimaryWeapon(light,c.weapon),syncPrimaryWeapon(heavy,c.weapon)]);
 const percentile=(v,p)=>v.slice().sort((a,b)=>a-b)[Math.floor((v.length-1)*p)];
 const nodes=rig=>{let n=0;rig.root.traverse(()=>n++);return n;};
 const films=new Map(tracks.map(t=>[t,new LabDistanceMotionCache(t)]));
@@ -27,7 +28,7 @@ const input=(track,time,i,enabled)=>{
  const config=configs[i%configs.length];
  return {x:m.x,z:m.z,heading:m.heading,travelYaw:m.travelYaw,pelvisYaw:state.pelvisYaw,
   velocity:m.speed,seconds:time,stride:time*40,posture:m.posture,injury:m.injury,
-  weapon:config.weapon,weaponConfiguration:config,equipment:i%2?heavy:light,
+  weapon:config.weapon,weaponConfiguration:config,equipment:kits[i%configs.length][i%2],
   reload:m.reload,reloadDuration:1.8,reloadMode:'emergency',lastThrowAt:m.throwAt,lastDoorAt:m.doorAt,
   down:m.down,surrender:false,aiming:m.aim>.3,firing:false,aimBlend:m.aim,turning:m.turning,
   deterministic:true,poseV3Preview:true,poseV4ReloadPreview:true,poseDiagnostics:false,
@@ -74,14 +75,24 @@ for(const track of tracks){
    const p=input(track,seconds,1,true),base=input(track,seconds,1,false);
    poseOperator(a,base,0);poseOperator(b,p,0);
    const baseline=captureAnimationQuality(a,seconds),first=captureAnimationQuality(b,seconds);
-   const shoeDelta=Math.max(...['leg-0-shoe','leg-1-shoe'].flatMap(id=>first.slots[id].slice(0,7).map((v,i)=>Math.abs(v-baseline.slots[id][i]))));
+   // HA3 explicitly authors airborne pitch without changing the ankle
+   // location. Compare every shoe position, and all quaternion components
+   // on grounded feet only (same accepted contract as HA3's rig test).
+   const shoeDelta=Math.max(...[0,1].flatMap(i=>{
+    const id='leg-'+i+'-shoe',n=p.replayFeet[i].contact?7:3;
+    return first.slots[id].slice(0,n).map((v,k)=>Math.abs(v-baseline.slots[id][k]));
+   }));
+   const airborneRotationDelta=Math.max(0,...[0,1].filter(i=>!p.replayFeet[i].contact).flatMap(i=>{
+    const id='leg-'+i+'-shoe';
+    return first.slots[id].slice(3,7).map((v,k)=>Math.abs(v-baseline.slots[id][k+3]));
+   }));
    poseOperator(b,p,0);const paused=compareAnimationFrames(first,captureAnimationQuality(b,seconds));
    poseOperator(b,input(track,3.4,1,true),1/30);
    poseOperator(b,p,-1);const rewind=compareAnimationFrames(first,captureAnimationQuality(b,seconds));
-   const record={track,seconds,shoeDelta,paused,rewind,baselineAnkleGap:baseline.ankleGap,authoredAnkleGap:first.ankleGap,
+   const record={track,seconds,shoeDelta,airborneRotationDelta,paused,rewind,baselineAnkleGap:baseline.ankleGap,authoredAnkleGap:first.ankleGap,
     baselineUnreachable:baseline.unreachableLegs,authoredUnreachable:first.unreachableLegs};
    report.seek.push(record);
-   if(paused.frozenDrift||rewind.frozenDrift||shoeDelta>1e-5||first.unreachableLegs>baseline.unreachableLegs||first.ankleGap>baseline.ankleGap+.10)
+   if(paused.frozenDrift||rewind.frozenDrift||shoeDelta>1e-6||first.unreachableLegs>baseline.unreachableLegs||first.ankleGap>baseline.ankleGap+.10)
     report.regressions.push({track,seconds,shoeDelta,paused:paused.frozenDrift,rewind:rewind.frozenDrift,
      ankleDelta:first.ankleGap-baseline.ankleGap,unreachableDelta:first.unreachableLegs-baseline.unreachableLegs});
   }
