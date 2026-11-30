@@ -164,3 +164,9 @@ export function mirrorWorkbenchBodyClip(clip:BodyChoreography):BodyChoreography{
  const keys=clip.keys.map(key=>({...key,value:mirrorBodyPose(key.value)}));
  return compileBodyChoreography({...clip,mask:Object.keys(keys[0].value) as BodyChannel[],keys});
 }
+
+export function addWorkbenchBodyMarker(clip:BodyChoreography,time:number,name:string,kind:'cue'|'contact'):BodyChoreography{
+ const at=Math.max(0,Math.min(clip.duration,time));
+ const markers=[...(clip.markers??[]),{at,name:name.trim().slice(0,80),kind}].sort((a,b)=>a.at-b.at);
+ return compileBodyChoreography({...clip,markers});
+}

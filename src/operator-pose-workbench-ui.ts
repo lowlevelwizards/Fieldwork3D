@@ -7,7 +7,7 @@ import type {OperatorRig} from './breach-operator-rig.ts';
 import type {OperatorPose} from './breach-operator-animation-contract.ts';
 import type {WeaponConfiguration} from './equipment-weapon-assemblies.ts';
 import {BODY_CHANNELS,BODY_CHANNEL_LIMITS,compileBodyChoreography,readBodyChoreography,sampleBodyPose,type BodyChannel,type BodyChoreography,type BodyPose} from './breach-body-choreography.ts';
-import {mirrorWorkbenchBodyClip,upsertWorkbenchBodyKey,removeWorkbenchBodyKey} from './operator-workbench-choreography.ts';
+import {mirrorWorkbenchBodyClip,upsertWorkbenchBodyKey,removeWorkbenchBodyKey,addWorkbenchBodyMarker} from './operator-workbench-choreography.ts';
 import {AUTHORED_SHORT_REFERENCES,PRESET_CATALOG,PRESET_IDS,
  applyToAllWeapons,newPoseLibrary,parsePoseLibrary,referenceForPreset,
  specForPreset,transferPoseToWeapon,type PoseLibrary}
@@ -206,7 +206,7 @@ function refreshBodyPreview(){
  bodyValue.min=String(-BODY_CHANNEL_LIMITS[channel]);bodyValue.max=String(BODY_CHANNEL_LIMITS[channel]);
  bodyValue.value=String(sample[channel]??0);
  get<HTMLOutputElement>('wbBodyTimeValue').textContent=bodyAt().toFixed(3);
- bodyStatus.textContent=bodyClip.mode+' · '+bodyClip.timing.kind+' · '+bodyClip.keys.length+' keys · '+(bodyClip.markers?.length??0)+' notes';
+ bodyStatus.textContent=bodyClip.mode+' · '+bodyClip.timing.kind+' · '+bodyClip.keys.length+' keys · '+(bodyClip.markers?.map(m=>m.at.toFixed(3)+' '+m.kind+': '+m.name).join(' · ')||'no notes');
  if(bodyPreviewToggle.checked&&workbenchInput){
   timelinePlaying=false;animate=false;showingBody=true;
   poseOperator(rig,{...workbenchInput,poseDiagnostics:true,workbenchBodyPreview:{pose:sample,mask:bodyClip.mask,mode:bodyClip.mode,weight:1}},0);
@@ -603,7 +603,7 @@ get<HTMLButtonElement>('wbSnap').addEventListener('click',()=>{
 });
 
 compareToggle.addEventListener('change',()=>{
- refreshReference();if(compareToggle.checked){camera.zoom=.45;camera.updateProjectionMatrix();}
+ refreshReference();camera.zoom=compareToggle.checked?.45:compact?.93:1.1;camera.updateProjectionMatrix();
 });
 bodyPreviewToggle.addEventListener('change',()=>{
  if(bodyPreviewToggle.checked)refreshBodyPreview();else applyAndRenderTargets();
@@ -626,6 +626,27 @@ get<HTMLButtonElement>('wbBodyImport').addEventListener('click',()=>{
  catch(error){notify(error instanceof Error?error.message:String(error));}
 });
 get<HTMLButtonElement>('wbBodyExport').addEventListener('click',()=>{jsonField.value=JSON.stringify(bodyClip,null,2);notify('Body clip JSON exported; no combat change.');});
+get<HTMLButtonElement>('wbBodyMarkerAdd').addEventListener('click',()=>{
+ try{
+  bodyClip=addWorkbenchBodyMarker(bodyClip,bodyAt(),get<HTMLInputElement>('wbBodyMarkerName').value,get<HTMLSelectElement>('wbBodyMarkerKind').value as 'contact'|'cue');
+  refreshBodyPreview();
+ }catch(error){notify(error instanceof Error?error.message:String(error));}
+});
+get<HTMLButtonElement>('wbBodyCapture').addEventListener('click',()=>{
+ if(!showingBody){notify('Enable body audition first.');return;}
+ edited=captureWorkbenchPose(rig,edited.weapon,edited.preset,activeConfiguration);
+ endPreview();refreshSelection();applyAndRenderTargets();
+ notify('Captured displayed upper pose for manual editing. Lower-body channels remain in the body clip.');
+});
+const bodyStoreKey='fieldwork.workbench-body-clip.v1';
+get<HTMLButtonElement>('wbBodySave').addEventListener('click',()=>{
+ try{localStorage.setItem(bodyStoreKey,JSON.stringify(bodyClip));notify('Body clip saved locally.');}
+ catch{notify('Local storage unavailable; export body JSON instead.');}
+});
+get<HTMLButtonElement>('wbBodyLoad').addEventListener('click',()=>{
+ try{const source=localStorage.getItem(bodyStoreKey);if(!source)throw Error('No saved body clip');bodyClip=readBodyChoreography(source);refreshBodyChannels();refreshBodyPreview();}
+ catch(error){notify(error instanceof Error?error.message:String(error));}
+});
 for(const [id,delta] of [['wbFrameBack',-1],['wbFrameNext',1]] as const){
  get<HTMLButtonElement>(id).addEventListener('click',()=>{
   timelinePlaying=false;

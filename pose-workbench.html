@@ -122,7 +122,7 @@ noscript{position:absolute;top:15%;left:8%;right:8%;background:#1c312a;padding:1
 <details id="wbChoreographyDetails"><summary>HA14 · ANIMATION TIMELINE / KEYFRAMES</summary>
 <div class="detailsBody">
 <p>Author a sequence of IK poses. Scrub and play the real operator rig; use LOAD FRAME TO EDIT to edit a sampled pose, then CAPTURE EDITED POSE to place it at the selected time. Markers are visual metadata, never inventory or ballistic events. Sequences are saved per weapon, do not automatically change battle animations.</p>
-<div class="row"><label for="wbTimelineTime">TIME</label><input id="wbTimelineTime" type="range" min="0" max="1200" step="10" value="1200" aria-label="Choreography timeline time"><output id="wbTimelineValue">1.20s</output></div>
+<div class="row"><label for="wbTimelineTime">TIME</label><input id="wbTimelineTime" type="range" min="0" max="1200" step="1" value="1200" aria-label="Choreography timeline time"><output id="wbTimelineValue">1.20s</output></div>
 <div class="actions"><button type="button" id="wbFrameBack">−1 FRAME</button><button type="button" id="wbFrameNext">+1 FRAME</button><label>SPEED <select id="wbTimelineSpeed"><option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label><label><input type="checkbox" id="wbTimelineLoop"> LOOP</label></div>
 <div class="actions"><label>ISOLATE <select id="wbTimelineIsolation"><option value="all">All channels</option><option value="torso">Torso</option><option value="weapon">Weapon</option><option value="support">Support arm</option><option value="firing">Firing arm</option></select></label><label><input type="checkbox" id="wbTimelineBaseline"> Baseline</label><label><input type="checkbox" id="wbTimelineIK" checked> IK guides</label><label><input type="checkbox" id="wbTimelineCompare"> Reference on right</label></div>
 <output id="wbTimelineKeys">0.00s · 1.20s</output>
@@ -136,6 +136,8 @@ noscript{position:absolute;top:15%;left:8%;right:8%;background:#1c312a;padding:1
 <div class="row"><label for="wbBodyTime">TIME / PHASE</label><input id="wbBodyTime" type="range" min="0" max="1000" step="1" value="500"><output id="wbBodyTimeValue"></output></div>
 <div class="row"><label for="wbBodyChannel">CHANNEL</label><select id="wbBodyChannel"></select><input id="wbBodyValue" type="number" step=".01" aria-label="Body channel value"></div>
 <div class="actions"><button type="button" id="wbBodyKey">SET CHANNEL KEY</button><button type="button" id="wbBodyRemove">REMOVE INTERIOR KEY</button><button type="button" id="wbBodyImport">IMPORT BODY JSON</button><button type="button" id="wbBodyExport">EXPORT BODY JSON</button></div>
+<div class="actions"><label>MARKER <input id="wbBodyMarkerName" type="text" maxlength="80" placeholder="Contact or cue"></label><select id="wbBodyMarkerKind" aria-label="Body marker kind"><option value="contact">Contact</option><option value="cue">Cue</option></select><button id="wbBodyMarkerAdd" type="button">ADD NOTE</button></div>
+<div class="actions"><button id="wbBodyCapture" type="button">CAPTURE DISPLAYED UPPER POSE</button><button id="wbBodySave" type="button">SAVE BODY CLIP</button><button id="wbBodyLoad" type="button">LOAD BODY CLIP</button></div>
 <output id="wbBodyStatus"></output>
 </div></details>
 <details open><summary>EXPORT / IMPORT / SAVE</summary><div class="detailsBody">
