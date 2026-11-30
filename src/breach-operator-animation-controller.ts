@@ -58,6 +58,7 @@ import {poseClearanceEnvelope} from './breach-pose-clearance-envelope.ts';
 import {interpolateWeaponCarry,lowReadyBlendPhase}
  from './breach-low-ready-transition.ts';
 import {bodyFromContacts} from './breach-body-motion.ts';
+import {sampleAuthoredLocomotion} from './breach-authored-locomotion.ts';
 import {npcLocomotionSupport} from './breach-npc-locomotion-support.ts';
 import {packInertia} from './breach-gear-inertia.ts';
 import {LEG_HIP_HEIGHT,legRestRise} from './breach-leg-geometry.ts';
@@ -243,6 +244,36 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     weaponWeight:p.weapon==='shotgun'?1.30:
       p.weapon==='rifle'?1.19:p.weapon==='smg'?.83:1,
     position:{x:p.x,y:p.z}});
+  // HA2: explicit Lab audition only, before body transforms and existing IK.
+  // Actual action owners take precedence; never change recorded foot targets.
+  const authoredLocomotion=p.authoredLocomotionPreview&&p.replayFeet?
+    sampleAuthoredLocomotion({velocity:physicalSpeed,heading:p.heading,
+      travelYaw,feet:targets,gait:p.gait,posture:p.posture,injury:p.injury,
+      unarmed:p.unarmedPreview,load:p.authoredLocomotionLoad,
+      tension:p.aiming||p.handlingIntent==='engage'||p.handlingIntent==='pie'||
+        p.handlingIntent==='look'?1:p.posture==='crouch'?.55:0,
+      aim:p.aimBlend??(p.aiming?1:0),blocked:p.blocked,
+      suppressed:p.down||p.surrender||p.firing||reloadActive||throwActive||
+        treatmentActive||doorActive||equipmentActive||!!physicalContact||
+        !!kick||bash.active||!!p.lockpickActive||!!p.transportContact||
+        !!p.loadedTransport||!!p.transportPatient||!!p.secondaryReload||
+        !!p.secondarySwitch||!!p.retentionTransition||
+        !!p.studioGesture||!!p.civilianGesture||!!activeTransition||
+        (p.traversalProgress??0)>0||(p.interactionCrouch??0)>0||
+        (p.coverStanceDrop??0)!==0||p.flashActive||
+        (p.hitAge??100)<.4}):undefined;
+  if(authoredLocomotion){
+    // Aiming retains the existing chest/weapon geometry. Knee bend
+    // directions alone may still express movement without moving shoes.
+    const hipGain=1-clamp(p.aimBlend??(p.aiming?1:0),0,1);
+    motion.pelvisY+=(authoredLocomotion.pelvisY??0)*hipGain;
+    motion.torsoForward+=authoredLocomotion.torsoForward??0;
+    motion.torsoSide+=authoredLocomotion.torsoSide??0;
+    motion.torsoYaw+=authoredLocomotion.torsoYaw??0;
+    motion.chestLift+=authoredLocomotion.chestLift??0;
+    motion.headCounter+=authoredLocomotion.headCounter??0;
+    motion.headPitchCounter+=authoredLocomotion.headPitchCounter??0;
+  }
   // Pack follows the torso with restrained inertia, not separate timing.
   const packMotion=packInertia(p.acceleration??0,motion.torsoSide);
    const packMotionScale=r.visualKit.packPreview.motionScale??0;
@@ -374,7 +405,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     frame.chest.position.set(0,TRANSPORT_PATIENT_CHEST_Y,0);frame.chest.rotation.set(0,0,patientChestTilt(patient));
     frame.head.rotation.set(0,0,.25*patientDrape(patient));
   }
-  const legPose=applyOperatorLegIK(workingRig,p,scratch,targets,kick,headingYaw,smooth);
+  const legPose=applyOperatorLegIK(workingRig,p,scratch,targets,kick,headingYaw,smooth,authoredLocomotion);
   // B3: all eight lower-body transforms are now computed off-scene.
   // Only the final B2 publication may write those visible leg nodes.
   stageDirectOperatorPoseOutput(r,p,'lower-body',legPose);
