@@ -3,7 +3,8 @@ import {createAutomaticCarryEditor} from '../ui/automatic-carry-editor.ts';
 import {captureStudioSecondary} from './secondary-draft.ts';
 import type {GlockRecipe} from '../arsenal/glock-saved-builds.ts';
 import {quoteUnifiedPreparation} from '../equipment-unified-preparation.ts';
-import type {FieldInventory,FieldCarryLocation} from '../equipment-field-inventory.ts';
+import type {FieldInventory} from '../equipment-field-inventory.ts';
+import type {PreviewCarryLocation} from '../equipment-preview-carry-focus.ts';
 import type {Carrier} from '../equipment-fixed-carrier-slots.ts';
 import type {RosterState,RosterMember} from '../breach-roster.ts';
 export function refitStudioCarry(roster:RosterState,id:string):RosterState{
@@ -15,7 +16,7 @@ export function refitStudioCarry(roster:RosterState,id:string):RosterState{
 export function mountStudioCarry(host:HTMLElement,ports:{
  current:()=>boolean;read:()=>RosterMember|null;locked:()=>boolean;preview:(member:RosterMember)=>void;
  commit:(inventory:FieldInventory)=>boolean;refit:()=>boolean;
- inspect:(location:FieldCarryLocation)=>void;close:(message?:string)=>void;
+ inspect:(location:PreviewCarryLocation)=>void;close:(message?:string)=>void;
  secondary?:{quote:(recipe:GlockRecipe)=>{ok:boolean;reason?:string};choose:(recipe:GlockRecipe)=>boolean}
 }){
  let selectedCarrier:Carrier|undefined;
@@ -37,14 +38,14 @@ export function mountStudioCarry(host:HTMLElement,ports:{
   const status=doc.createElement('p');status.setAttribute('role','status');status.textContent=message;status.hidden=!message;
   const editor=createAutomaticCarryEditor(source,{presentation:'studio',locked:ports.locked(),selectedCarrier,onSelectCarrier:carrier=>{selectedCarrier=carrier;},onCommit:inventory=>{
    if(active()&&host.contains(editor)&&!ports.locked())render(ports.commit(inventory)?'Field equipment updated · undo available.':'Change rejected by current carry fit.');
-  },onInspectLocation:location=>{if(active()&&host.contains(editor))ports.inspect(location);}});
+  },onInspectCarrier:location=>{if(active()&&host.contains(editor))ports.inspect(location);}});
   const ammo=doc.createElement('section');ammo.className='fw-studio-carry-ammo';const titleAmmo=doc.createElement('strong');titleAmmo.textContent='Ammunition';ammo.append(titleAmmo);
   const row=(label:string,quantity:string)=>{const line=doc.createElement('div');line.className='fw-field-inventory-automatic-row';const text=doc.createElement('strong');text.textContent=label;const count=doc.createElement('span');count.textContent=quantity;line.append(text,count);ammo.append(line);return line;};
   row('Primary reserve',String(source.reserve)+' rounds');
   const recipe=captureStudioSecondary(source);if(recipe){const line=row('Sidearm spare magazines',String(recipe.spares.length));if(ports.secondary){for(const delta of [-1,1]){const next={...recipe,spares:delta<0?recipe.spares.slice(0,-1):[...recipe.spares,'belt' as const]};const allowed=delta<0?recipe.spares.length>0:recipe.spares.length<6;const q=allowed?ports.secondary.quote(next):null;const button=doc.createElement('button');button.type='button';button.textContent=delta<0?'−':'+';button.setAttribute('aria-label',(delta<0?'Remove':'Add')+' one sidearm spare magazine');button.disabled=ports.locked()||!q?.ok;if(q&&!q.ok)button.title=q.reason??'Not enough compatible storage';button.addEventListener('click',()=>{if(active()&&host.contains(button)&&!ports.locked()&&!button.disabled)render(ports.secondary?.choose(next)?'Sidearm ammunition updated · undo available.':'Sidearm ammunition change unavailable.');});line.append(button);}}}
   const hint=doc.createElement('small');hint.textContent='Primary ammunition and issued medical/tool items remain under their existing issue controls.';ammo.append(hint);
   host.append(heading,head,status,editor,ammo);
-  const chosen=editor.querySelector<HTMLButtonElement>('[data-carrier][aria-pressed=true]');if(chosen){selectedCarrier=chosen.dataset.carrier as Carrier;ports.inspect(selectedCarrier==='armor'?'rig':selectedCarrier);}
+  const chosen=editor.querySelector<HTMLButtonElement>('[data-carrier][aria-pressed=true]');if(chosen){selectedCarrier=chosen.dataset.carrier as Carrier;ports.inspect(selectedCarrier);}
  }
  render();return {dispose(){if(disposed)return;disposed=true;host.replaceChildren();}};
 }
