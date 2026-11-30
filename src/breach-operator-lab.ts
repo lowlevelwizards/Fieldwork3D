@@ -1298,7 +1298,10 @@ function ensureLabShoulderLeader():OperatorRig{
  return shoulderLeaderRig;
 }
 const gaitReference=choose<HTMLSelectElement>('gaitReference');
-let cache:LabMotionCache|LabHistoricalMotionCache|LabDistanceMotionCache=new LabMotionCache(track);
+// Both explicit HA2 comparison modes use identical hybrid contacts.
+if(poseFlags.has('ha2'))gaitReference.value='candidate';
+let cache:LabMotionCache|LabHistoricalMotionCache|LabDistanceMotionCache=
+  poseFlags.has('ha2')?new LabDistanceMotionCache(track):new LabMotionCache(track);
 const newTrackCache=(kind:LabTrack)=>gaitReference.value==='historical'?
   new LabHistoricalMotionCache(kind):gaitReference.value==='candidate'?
   new LabDistanceMotionCache(kind):new LabMotionCache(kind);
@@ -2316,13 +2319,13 @@ function draw(){
     poseOperator(rig,{...pose,x:motion.x-19,z:motion.z,
       replayFeet:footOffset(historical.feet,-19),
       pelvisYaw:historical.state.pelvisYaw,
-      hybridSupport:false,deterministic:true},0);
+      authoredLocomotionPreview:false,hybridSupport:false,deterministic:true},0);
     const other=gaitCompareRig!;
     other.root.visible=true;other.root.position.set(motion.x+19,0,motion.z);
     poseOperator(other,{...pose,x:motion.x+19,z:motion.z,
       replayFeet:footOffset(hybrid.feet,19),
       pelvisYaw:hybrid.state.pelvisYaw,
-      hybridSupport:true,deterministic:true},0);
+      authoredLocomotionPreview:false,hybridSupport:true,deterministic:true},0);
     gaitCompareStatus.textContent='LEFT: PRE-180 · RIGHT: HYBRID · '+
       'SYNC '+clock.toFixed(2)+'s';
   }else if(gaitCompareRig)gaitCompareRig.root.visible=false;
