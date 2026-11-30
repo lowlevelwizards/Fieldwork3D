@@ -44,6 +44,8 @@ const equipment=createStudioOperatorEquipment({
  secondary:{quote:(id,recipe)=>quoteStudioSecondary(draft.read(),id,recipe),choose:(id,recipe)=>draft.change(id,roster=>applyStudioSecondary(roster,id,recipe))==='changed'},
  presets:(host,id,view)=>mountStudioPresets(host,{...view,read:()=>draft.read().members.find(m=>m.id===id)??null,
   locked:()=>leaving,storage:()=>window.localStorage,
+  previewAppearance:preset=>applyStudioAppearancePreset(draft.read(),id,preset.wardrobe).members.find(m=>m.id===id)??null,
+  previewKit:preset=>{const current=draft.read(),next=applyStudioKitPreset(current,id,preset);return next===current?null:next.members.find(m=>m.id===id)??null;},
   applyAppearance:preset=>view.current()&&!leaving&&draft.change(id,roster=>applyStudioAppearancePreset(roster,id,preset.wardrobe))==='changed',
   applyKit:preset=>view.current()&&!leaving&&draft.change(id,roster=>applyStudioKitPreset(roster,id,preset))==='changed'}),
  onAutoPack:id=>draft.change(id,roster=>refitStudioCarry(roster,id))==='changed',
