@@ -513,13 +513,14 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
      weaponFilters.append(quick,search);
      if(!current.arsenalDisabled){const library=doc.createElement('button');library.type='button';library.className='fw-studio-weapon-favorite';library.textContent='Saved builds';library.disabled=current.locked;library.addEventListener('click',()=>{if(!disposed&&!current.locked&&token===panelGeneration)actions.openArsenal('primary',true);});quick.append(library);}
      const filtered=new Map(current.sources);filtered.set('primary',{value:source.value,options:studioWeaponOptions(all,equipped,state,weaponFavorites)});gallerySources=filtered;
-     if(familyPreset(source.value)){const favorite=doc.createElement('button');favorite.type='button';favorite.className='fw-studio-weapon-favorite';favorite.textContent=weaponFavorites.has(source.value)?'★ Equipped weapon':'☆ Equipped weapon';favorite.setAttribute('aria-label',weaponFavorites.has(source.value)?'Remove equipped weapon from favorites':'Favorite equipped weapon');favorite.setAttribute('aria-pressed',String(weaponFavorites.has(source.value)));favorite.addEventListener('click',()=>{if(disposed||token!==panelGeneration)return;if(weaponFavorites.has(source.value))weaponFavorites.delete(source.value);else weaponFavorites.add(source.value);writeStudioWeaponFavorites(storage,weaponFavorites);change({});});quick.append(favorite);}
+
 
     }
    }
    gallery??=workspace.mountGallery(id,{
     host:itemHost,presentation:'studio',sources:gallerySources,kit:current.member.loadout,magazines:current.member.magazines??[],locked:current.locked,
     arsenalDisabled:current.arsenalDisabled||current.locked,
+    favorite:selected==='primary'?{read:itemId=>familyPreset(itemId)?weaponFavorites.has(itemId):undefined,toggle:itemId=>{if(disposed||token!==panelGeneration||!familyPreset(itemId))return;if(weaponFavorites.has(itemId))weaponFavorites.delete(itemId);else weaponFavorites.add(itemId);writeStudioWeaponFavorites(storage,weaponFavorites);if(weaponBrowseMemory.get(id)?.mode==='favorites'){workspace.retireGallery();gallery=null;showCategory();}}}:undefined,
     renderModel:(slot,itemId)=>workspace.preview?.renderModelThumbnailAsync(current.thumbnailTarget(slot,itemId),()=>!disposed&&selected===slot&&snapshot?.member.id===id&&!referenceActive&&!comparing)??null,
     onEquip:(slot,itemId)=>{
      if(disposed||current.locked)return;
