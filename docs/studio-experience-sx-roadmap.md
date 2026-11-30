@@ -45,3 +45,10 @@ SX9: base equipment picker uses actual slot names instead of generic Equipment. 
 SX13/SX14: distinct sidearm framing profile; restore draft orbit/zoom after component selection on return from library/carry/comparison. Physical-device fit and manual pitch/distance acceptance remain open.
 SX19/SX20: carrier capacity cards and one active contents inspector; shorter copy, selection retained across quantity updates, existing placement/quote authority preserved. Armor visual marker still maps to rig as before. Quantity coverage beyond existing field items remains SX21 work.
 Targeted regression checks added. Exact-head CI and native device acceptance pending; no additional production release queued.
+
+## SX Release C2 successor
+C1 #2109 initial integrated Studio acceptance failed on an unstable carrier locator. Corrected locator to stable carrier ID in 4f56316, retained selection assertion, all five workflows passed and merged as ee34c03. Public deployment pending.
+SX15: weapon thumbnail captures now exactly match 16:9 cards; sidearms use a dedicated 8:7 profile, as do gear cards. Removed conflicting narrow-portrait ratio override. Projected-corner and aspect-ratio tests added. Visual device review pending.
+SX10: material actions shared across solid/camouflage/favorites instead of duplicated choices; preserved canonical choice IDs and authority. Browser acceptance updated.
+SX22a: saved configurations use authored selectable cards and explicit new-preset action instead of native select. Scope and storage authority retained; previews and preset confirmation cleanup remain open. Browser acceptance updated.
+Successor exact-head CI and native device acceptance pending; no second release while C1 deployment outstanding.
