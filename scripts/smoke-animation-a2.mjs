@@ -43,11 +43,11 @@ const fullTracks=[
 ];
 const tracks=ha13!==null?[
  {name:'walk',time:900,armor:'armor-bare',pack:'no-pack'},
- {name:'walk',time:900,armor:'armor-carrier',pack:'field-pack'},
- {name:'run',time:850,armor:'armor-carrier',pack:'field-pack'},
- {name:'accelerate',time:950,armor:'armor-carrier',pack:'rucksack'},
- {name:'stop',time:1300,armor:'armor-carrier',pack:'rucksack'},
- {name:'active-aim',time:1100,armor:'armor-carrier',pack:'field-pack'}
+ {name:'walk',time:900,armor:'plate-standard',pack:'field-pack'},
+ {name:'run',time:850,armor:'plate-standard',pack:'field-pack'},
+ {name:'accelerate',time:950,armor:'plate-standard',pack:'rucksack'},
+ {name:'stop',time:1300,armor:'plate-standard',pack:'rucksack'},
+ {name:'active-aim',time:1100,armor:'plate-standard',pack:'field-pack'}
 ]:ha10!==null?[
  {name:'wounded',time:900},{name:'wounded-arm',time:1000},
  {name:'wounded-leg',time:1000},{name:'wounded-head',time:900},
