@@ -13,7 +13,7 @@ import {GLOCK_APPEARANCE_REFERENCES} from '../weapons/geometry/glock-family-silh
 import {factoryGlockRecipe,type GlockRecipe} from '../arsenal/glock-saved-builds.ts';
 import {captureStudioSecondary} from './secondary-draft.ts';
 import {studioContextPose} from './presentation-context.ts';
-import {studioComponentFrame} from './component-camera.ts';
+import {studioComponentFrame,studioDetailCameraChoice} from './component-camera.ts';
 import {SQUAD_IDENTIFICATION_COLORS,defaultSquadColor,readSquadColor} from '../operator-squad-color.ts';
 import {renderStudioAppearance,clearStudioAppearance} from './appearance-panel.ts';
 import type {AppearanceGroup,AppearanceTab} from './appearance-model.ts';
@@ -215,7 +215,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   const clothesActive=()=>!referenceActive&&!comparing&&(clothesOverride??(identityFace||studioClothingCategory(route.category)));
   const contextPose=()=>debugView?inspectionPoseId:studioContextPose(referenceActive||comparing?null:route.category as LoadoutSlot|null);
   const contextSidearm=()=>!identityOpen&&!referenceActive&&!comparing&&route.category==='primary'&&secondaryOpen;
-  const syncIdleVariation=()=>{const available=!debugView&&!identityOpen&&!referenceActive&&!comparing;const weapon=available&&route.category==='primary'&&!secondaryOpen;workspace.preview?.setStudioIdleVariation(available&&(route.category===null||weapon),weapon);workspace.preview?.setStudioGearContext(route.category as LoadoutSlot|null,activeCameraComponent,available);};
+  const syncIdleVariation=()=>{const available=!debugView&&!identityOpen&&!referenceActive&&!comparing;const weapon=available&&route.category==='primary'&&!secondaryOpen;workspace.preview?.setStudioIdleVariation(available&&(route.category===null||weapon),weapon);workspace.preview?.setStudioGearContext(route.category as LoadoutSlot|null,activeCameraComponent,available);workspace.preview?.setStudioSidearmContext(available&&contextSidearm());};
   const syncClothes=(apply=true)=>{const enabled=clothesActive();clothesToggle.textContent=enabled?'Show full kit':'Clothes only';clothesToggle.setAttribute('aria-pressed',String(enabled));weaponToggle.disabled=enabled;if(apply){workspace.preview?.setStudioInspectionState(held,enabled,contextPose(),inspectionAnimation,enabled&&identityFace,contextSidearm());syncIdleVariation();}};
   clothesToggle.addEventListener('click',()=>{if(!disposed&&!referenceActive&&!comparing){clothesOverride=!clothesActive();syncClothes();}});
   if(debugView)viewMenu.append(clothesToggle);else operatorMenu.append(clothesToggle);
@@ -312,7 +312,8 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   }
   function focusComponent(slot:LoadoutSlot,component='equipment',detail='',force=false){
    activeCameraComponent=component;activeCameraDetail=detail;syncIdleVariation();
-   const choice=detailCameraChoices.get(route.operatorId+':'+detail)??'';
+   const group=detail&&snapshot&&ports.appearance?ports.appearance.groups(snapshot.member,slot).find(g=>g.id===detail):undefined;
+   const choice=studioDetailCameraChoice(group?.choices??[],detailCameraChoices.get(route.operatorId+':'+detail)??'');
    workspace.preview?.focusStudioComponent(studioComponentFrame(slot,component,detail,choice),force);
   }
   function showCategory(){

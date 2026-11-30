@@ -65,3 +65,17 @@ ST5c: atomic Unequip optional gear action through the existing standalone and co
 ST34/35a: Studio-only gear/helmet/wrist inspection gestures via existing held-one retention and single solved arm targets, with bounded head stretch and planted-foot knee-settle cue. Context checks, visibility/gesture interruption, no runtime gameplay inputs or state changes. Actual rendered contact, motion blends and device acceptance pending.
 
 ST5d: category-scoped clear, head/wrist/knee cosmetic removal, shared Standalone/Quick/Campaign authority. Explicit confirmations; no primary/clothing/footwear removal, and no partial publication on incompatible fit. Added category transaction witness; runtime acceptance pending.
+
+ST32b/ST37–38a: sidearm visual inspection cue sampled through existing sidearm pose inputs (no inventory changes), with context/gesture/visibility interruption. Expanded focused acceptance and actual browser saved-library return assertion; existing integrated suite covers desktop/portrait/landscape and authoritative Quick/Campaign commit/rollback. Native device visual review remains open. Model-specific inspection contact polish not claimed complete.
+
+ST34b/ST38b: gate gear gestures to actual worn item kinds, exercise real rig finite transforms/unchanged scales and return-to-base endpoints for each cue, and fix browser saved-library witness to enter Weapons then restore original Head context for the remainder of the established smoke. Pending CI.
+
+ST36b: cache the unchanged live Studio carry-placement ledger across pose frames, without sharing with thumbnail or clothes-only projections; clear on operator/snapshot change and disposal. Existing exact thumbnail key, bounded LRU, detached rig, renderer disposal retained. Native performance profiling remains open.
+
+ST9b: initial camera focus reads currently selected valid detail choices, including pre-existing rear goggles/side mounts; last explicit edit only wins when still available. Added focused camera witness. No extra camera focus when the component key is unchanged.
+
+ST32c: occasional one-handed primary inspection uses the existing model-aware held-one presentation solver, with gaze following the displayed asset. Exclusive ownership with existing authored visual action cues; no new weapon operation choreography or game commands. Remaining bespoke charging/magazine-check art and device visual judgment are not represented as complete.
+
+## ST37–39 final release verification ledger
+Deployed checkpoints: #2097–2102 (through 70dd38c), #2103 as 5bc76e2 with public Pages verification run 46329518206. #2103 passed all applicable integration/pose/Arsenal/performance checks other than D3.30, identical to the known deployed main witness 46314818557 (76 arrivals, 15 full squads, 12 terminal locked, 0 loops, 3346 searches; same two Vale cases). No gate changed.
+Final successor: ST9b existing detail camera choice, ST32b/c sidearm and one-handed inspection, ST34b actual worn-item gates, ST36b carry placement cache, ST37/38 saved-build, mode transaction and rig endpoint witnesses. Integrated smoke covers desktop/portrait/landscape and contextual save/rollback; add head-category clear/undo draft isolation. All final-branch acceptance remains pending until exact revision CI and public build verification. Native iPhone visual judgment, bespoke asset-specific charging/check animations, full contact polish and independent known movement defect are open; do not relabel as completed just because code has landed.

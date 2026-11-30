@@ -335,6 +335,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   if(p.studioGesture){const {kind,weight}=p.studioGesture;const w=clamp(weight,0,1);
    if(kind==='stretch'){frame.head.rotation.z+=.17*w;frame.head.rotation.x-=.08*w;}
    if(kind==='watch'||kind==='gear'){frame.head.rotation.x+=.20*w;frame.head.rotation.y+=.12*w;}
+   if(kind==='inspect'){frame.head.rotation.x+=.09*w;frame.head.rotation.y-=.16*w;}
   }
   // Apply the collapsing root transform before solving the legs.
   // Inverse full-body rotation holds each shoe in world-space contact

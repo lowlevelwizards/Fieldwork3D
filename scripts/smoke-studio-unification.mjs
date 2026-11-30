@@ -138,6 +138,15 @@ try{
     await page.getByRole('button',{name:'SAVE CURRENT',exact:true}).click();
     assert.ok(await page.evaluate(()=>JSON.parse(localStorage.getItem('fieldwork3d.operator-studio-presets.v1')??'{}').presets?.some(x=>x.name==='Studio acceptance')));
     await page.getByRole('button',{name:'BACK TO ITEMS',exact:true}).click();
+    await page.locator('[data-group="weapons"]').click();
+    await page.getByRole('button',{name:'Saved builds',exact:true}).click();
+    await page.locator('.fw-studio-arsenal-gallery .arsenal-shell').waitFor({state:'visible'});
+    assert.equal(await page.locator('.fw-studio-arsenal-editor').isHidden(),true,'saved library entry opened editor prematurely');
+    assert.ok(await page.locator('.fw-studio-arsenal-gallery').getByRole('button',{name:/Saved ·/}).count()>0,'saved build filter missing');
+    await page.locator('.fw-studio-header').getByRole('button',{name:'Back',exact:true}).click();
+    await preview.waitFor({state:'visible',timeout:30000});
+    assert.equal(await page.locator('[data-group="weapons"]').getAttribute('aria-pressed'),'true','saved builds return lost weapon category');
+    await page.locator('[data-group="head"]').click();
     await page.getByRole('button',{name:'Arsenal',exact:true}).click();
     await page.locator('.fw-studio-arsenal-gallery .arsenal-shell').waitFor({state:'visible'});
     await page.screenshot({path:output+'/desktop-arsenal.png'});
@@ -388,6 +397,28 @@ try{
    }
    await open();
    const before=await saved(),name='STUDIO TEST '+mode.toUpperCase();
+   // Scope-specific removal must remain in the detached mode draft.
+   const headCategory=overlay.locator('[data-group="head"]');
+   if(await headCategory.isVisible()){
+    if(await headCategory.getAttribute('aria-pressed')!=='true')await headCategory.click();
+    const clear=overlay.locator('[data-studio-clear-category="head"]');
+    await clear.waitFor({state:'visible'});
+    const issued=overlay.locator('.fw-studio-item-host [data-item-id][data-equipped="true"]').first();
+    if(await issued.count()){
+     const originalItem=await issued.getAttribute('data-item-id');
+     page.once('dialog',dialog=>dialog.accept());await clear.click();
+     assert.equal(await saved(),before,mode+' category clear published before Apply');
+     const current=overlay.locator('.fw-studio-item-host [data-item-id][data-equipped="true"]').first();
+     if(!await current.count()||await current.getAttribute('data-item-id')!==originalItem){
+      const menu=overlay.getByRole('button',{name:'Operator actions',exact:true});if(await menu.getAttribute('aria-expanded')!=='true')await menu.click();
+      await overlay.getByRole('button',{name:/^UNDO /}).click();
+      await overlay.locator('.fw-studio-item-host [data-item-id="'+originalItem+'"][data-equipped="true"]').waitFor({state:'visible'});
+      assert.equal(await saved(),before,mode+' category undo published draft');
+      if(await menu.getAttribute('aria-expanded')==='true')await menu.click();
+     }
+    }
+    await headCategory.click();
+   }
    assert.equal(await overlay.getByRole('button',{name:'View',exact:true}).isVisible(),false,'player-facing debug menu visible');
    const armor=overlay.locator('[data-group="armor"]');if(await armor.isVisible()){
     if(await armor.getAttribute('aria-pressed')!=='true')await armor.click();
