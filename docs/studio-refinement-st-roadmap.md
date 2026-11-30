@@ -61,3 +61,5 @@ ST14b/ST15b: explicit Saved builds entry to the existing authorized primary work
 ST36a: suppress redundant WebGL paints during exact Studio resting frames while retaining scheduler polling and existing motion/equip feedback rendering. Saved-build empty state clears stale equipped hero and disables the editor until a valid selection is made. Visual/performance acceptance pending.
 
 ST5c: atomic Unequip optional gear action through the existing standalone and contextual mode authorities. Required primary/clothing/footwear retained; no partial result if a storage fit fails; Campaign sidearm authority is not widened and required belt retained. Full accessory cosmetics and category-level clear remain open. Validation pending.
+
+ST34/35a: Studio-only gear/helmet/wrist inspection gestures via existing held-one retention and single solved arm targets, with bounded head stretch and planted-foot knee-settle cue. Context checks, visibility/gesture interruption, no runtime gameplay inputs or state changes. Actual rendered contact, motion blends and device acceptance pending.

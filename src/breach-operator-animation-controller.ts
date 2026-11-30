@@ -50,6 +50,7 @@ import {beginOperatorArmPose,setOperatorArmSegments,setOperatorHandPose,
  operatorHandTransform,operatorHandEuler,
  finishOperatorArmPose} from './breach-operator-upper-body-output.ts';
 import {idleLifeAt} from './breach-idle-life.ts';
+import {studioGestureHand} from './studio/gear-gesture.ts';
 import {lowReadyFamilyFit,lowReadyElbowPole}
  from './breach-low-ready-family-fit.ts';
 import type {CoupledLowReadySolution} from './breach-coupled-low-ready.ts';
@@ -331,6 +332,10 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     motion.headCounter+bash.head+poseWeight*profile.headPitch+
     idleLife.headDip;
   frame.head.rotation.z=motion.headPitchCounter;
+  if(p.studioGesture){const {kind,weight}=p.studioGesture;const w=clamp(weight,0,1);
+   if(kind==='stretch'){frame.head.rotation.z+=.17*w;frame.head.rotation.x-=.08*w;}
+   if(kind==='watch'||kind==='gear'){frame.head.rotation.x+=.20*w;frame.head.rotation.y+=.12*w;}
+  }
   // Apply the collapsing root transform before solving the legs.
   // Inverse full-body rotation holds each shoe in world-space contact
   // instead of sweeping planted boots through the floor during a fall.
@@ -1246,7 +1251,9 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       continue;
     }
     if(retention&&!transportContact&&!loaded&&!transportStow&&(!liveOneHand||i===1)&&!retainedAction?.[i]&&(!switchingSlung||switchPose.pistol<=.08)){
-      const shoulder=shoulderFor(i),requested=i===0?retention.left:retention.right;
+      const shoulder=shoulderFor(i),requested=(i===0?retention.left:retention.right).clone();
+      const gesture=p.studioGesture,gestureHand=i===0&&gesture?studioGestureHand(gesture.kind):null;
+      if(gestureHand&&gesture)requested.lerp(P(...gestureHand),clamp(gesture.weight,0,1));
       const actualSource=coupled?.arms??coordinatedDynamic?.arms;
       const corridor=elbowCorridor(handling,sign as -1|1,profile);
       const sourcePole=actualSource?.[i]?.joint.clone().sub(shoulder)??
@@ -1439,8 +1446,11 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     }
     const neutralArms=!!p.unarmedPreview&&!p.down&&!p.surrender&&
       !p.civilianGesture;
-    if(neutralArms)
+    if(neutralArms){
       desired=neutralMannequinWrist(sign as -1|1);
+      const gesture=p.studioGesture,target=i===0&&gesture?studioGestureHand(gesture.kind):null;
+      if(target&&gesture)desired.lerp(P(...target),clamp(gesture.weight,0,1));
+    }
     const reachable=desired.distanceTo(shoulder)<=19.92;
     // Evaluate the true handle target even during the wind-up: easing the
     // arm from the weapon must not hide an unreachable world interaction.

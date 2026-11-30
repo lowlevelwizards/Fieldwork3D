@@ -34,6 +34,8 @@ import type {RetentionPoseMode} from './breach-weapon-retention-pose.ts';
 export type OperatorPose={
   /** Explicit retention audition; live action migration is WR7–WR10. */
   retentionPreview?:RetentionPoseMode;
+  /** Studio-only cosmetic gesture; absent from game and replay samples. */
+  studioGesture?:import('./studio/gear-gesture.ts').StudioGesture;
   /** Lab-only multiplier, never serialized to live gameplay. */
   labRetentionMotionScale?:number;
   /** Visual-only reciprocal transport, sampled from live/replay roster. */
