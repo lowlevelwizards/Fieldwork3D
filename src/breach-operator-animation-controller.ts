@@ -52,6 +52,7 @@ import {beginOperatorArmPose,setOperatorArmSegments,setOperatorHandPose,
 import {idleLifeAt} from './breach-idle-life.ts';
 import {authoredIdleAt} from './breach-authored-idle.ts';
 import {interactionExpression} from './breach-authored-interaction.ts';
+import {traumaExpression} from './breach-authored-trauma.ts';
 import {studioGestureHand} from './studio/gear-gesture.ts';
 import {lowReadyFamilyFit,lowReadyElbowPole}
  from './breach-low-ready-family-fit.ts';
@@ -240,6 +241,15 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
         (p.traversalProgress??0)>0||(p.interactionCrouch??0)>0||
         (p.coverStanceDrop??0)!==0||p.flashActive||
         (p.hitAge??100)<.4;
+  const traumaExclusive=reloadActive||treatmentActive||throwActive||doorActive||equipmentActive||
+    !!physicalContact||!!kick||bash.active||!!p.secondaryReload||!!p.studioGesture||
+    !!p.civilianGesture||!!activeTransition||(p.traversalProgress??0)>0;
+  const trauma=p.authoredTraumaPreview?traumaExpression({injury:p.injury,region:p.hitRegion,
+    age:p.hitAge,severity:p.hitSeverity,heading:p.heading,hitYaw:p.hitYaw,
+    speed:physicalSpeed,feet:p.replayFeet?targets:undefined,down:p.down,downProgress,
+    fall:p.downPose,clearance:p.downClearance,flash:p.flashActive,
+    aim:p.aimBlend??(p.aiming?1:0),firing:p.firing,exclusive:traumaExclusive,
+    transport:!!p.transportPatient||!!p.transportContact||!!p.loadedTransport,surrender:p.surrender}):undefined;
   const interactionCandidate=p.authoredInteractionPreview?interactionExpression({
     owners:handOwners,contact:physicalContact,doorActive,
     doorWeight:gripWeight>0?gripWeight:p.lockpickActive?smooth(doorAge/.32):
@@ -420,7 +430,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     p.posture==='stand'&&!p.down?0:
     motion.headCounter+bash.head+poseWeight*profile.headPitch+
     idleLife.headDip;
-  frame.head.rotation.z=motion.headPitchCounter+(interactionCandidate?.headPitch??0);
+  frame.head.rotation.z=motion.headPitchCounter+(interactionCandidate?.headPitch??0)+(trauma?.headPitch??0);
+  frame.head.rotation.x+=trauma?.headRoll??0;
   if(p.studioGesture){const {kind,weight}=p.studioGesture;const w=clamp(weight,0,1);
    if(kind==='stretch'){frame.head.rotation.z+=.17*w;frame.head.rotation.x-=.08*w;}
    if(kind==='watch'||kind==='gear'){frame.head.rotation.x+=.20*w;frame.head.rotation.y+=.12*w;}
@@ -445,6 +456,11 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     p.down?collapse.z+reaction.side*.10*impactPulse:
       clamp(p.injury===2?.065:p.injury===1?.018:0,0,.08)+
       reaction.side;
+  // HA10: resolve the same legacy flash roll before leg IK where no
+  // action or firing pose claims the frame. Do not change its amplitude.
+  const preIkFlash=!!p.authoredTraumaPreview&&!!p.flashActive&&!p.down&&!p.surrender&&
+    !p.aiming&&!p.firing&&!traumaExclusive&&!p.transportPatient&&!p.transportContact&&!p.loadedTransport;
+  if(preIkFlash)r.legacyRoll+=.10*Math.sin(p.seconds*24);
   // The scene translates the whole miniature to the motor's elevation.
   // Here only tuck the local torso. Avoid a second independent vertical arc.
   frame.root.position.y=p.surrender?-kneelRootDrop:p.down?collapse.y:
@@ -499,7 +515,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       frame.head.rotation.z+=postureRequest.headPitch*fraction;
     }
   }
-  if(lowerExpression||authoredTransition?.pelvisY||idleCandidate?.supportWeight||interactionCandidate?.compression){
+  if(lowerExpression||authoredTransition?.pelvisY||idleCandidate?.supportWeight||interactionCandidate?.compression||trauma?.compression){
     // Same local frame and ankle locations as the existing leg solver.
     const inverse=scratch.bodyInverse.setFromEuler(
       scratch.bodyEuler.set(r.legacyPitch,r.legacyYaw,r.legacyRoll,'XYZ')).invert();
@@ -514,14 +530,19 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       x:p.unarmedPreview?frame.hip.position.x:0,
       y:frame.hip.position.y,z:frame.hip.position.z},ankles,targets,{
         compression:Math.min(.36,(lowerExpression?.compression??0)-
-          (authoredTransition?.pelvisY??0)+(interactionCandidate?.compression??0)),
-        supportWeight:Math.max(lowerExpression?.supportWeight??0,idleCandidate?.supportWeight??0,interactionCandidate?.supportWeight??0),
+          (authoredTransition?.pelvisY??0)+(interactionCandidate?.compression??0)+(trauma?.compression??0)),
+        supportWeight:Math.max(lowerExpression?.supportWeight??0,idleCandidate?.supportWeight??0,interactionCandidate?.supportWeight??0,trauma?.supportWeight??0),
         kneeOutward:lowerExpression?.kneeOutward??[0,0],
         kneeForward:lowerExpression?.kneeForward??[0,0],pitch:lowerExpression?.pitch??[0,0]});
     frame.hip.position.y+=shift.y;
     frame.hip.position.z+=shift.z;
   }
-  const legPose=applyOperatorLegIK(workingRig,p,scratch,targets,kick,headingYaw,smooth,authoredLocomotion,lowerExpression);
+  const traumaLegs=trauma&&trauma.kneeForward.some(v=>v!==0)?{
+    compression:lowerExpression?.compression??0,supportWeight:lowerExpression?.supportWeight??0,
+    kneeForward:[(lowerExpression?.kneeForward[0]??0)+trauma.kneeForward[0],(lowerExpression?.kneeForward[1]??0)+trauma.kneeForward[1]] as const,
+    kneeOutward:[(lowerExpression?.kneeOutward[0]??0)+trauma.kneeOutward[0],(lowerExpression?.kneeOutward[1]??0)+trauma.kneeOutward[1]] as const,
+    pitch:lowerExpression?.pitch??[0,0] as const}:lowerExpression;
+  const legPose=applyOperatorLegIK(workingRig,p,scratch,targets,kick,headingYaw,smooth,authoredLocomotion,traumaLegs);
   // B3: all eight lower-body transforms are now computed off-scene.
   // Only the final B2 publication may write those visible leg nodes.
   stageDirectOperatorPoseOutput(r,p,'lower-body',legPose);
@@ -1175,7 +1196,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     // operator is not actively aiming or already using that hand.
     
     const progress=Math.sin(Math.PI*clamp(p.hitAge/1.1,0,1));
-    leftGrip.set(3+progress*2,-5,-5);
+    if(trauma&&!traumaExclusive)leftGrip.copy(fit.support).lerp(P(3+progress*2,-5,-5),trauma.guard);
+    else leftGrip.set(3+progress*2,-5,-5);
   }else if((doorActive&&(p.doorGrip||p.doorPoint))||
     physicalContact?.contact.limb==='support-hand'){
     reaching=true;
@@ -1817,7 +1839,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   // No arm mesh is mutated before the single B2 frame commit.
   stageDirectOperatorPoseOutput(r,p,'upper-body',
     finishOperatorArmPose(scratch));
-  applyOperatorTraumaPose(r,p,downProgress,frame);
+  applyOperatorTraumaPose(r,p,downProgress,frame,preIkFlash,trauma);
   // Same-frame held/drop world placement without temporary weapon node writes.
   solveOperatorDroppedWeapon(workingRig,p,scratch,downProgress,smooth);
   solveOperatorDirectSlingPose(workingRig,p,scratch,physicalSpeed,retention?.mode,

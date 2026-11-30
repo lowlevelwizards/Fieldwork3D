@@ -13,7 +13,7 @@ export const LAB_TRACKS=[
   'idle','idle-relaxed','idle-watch','idle-observe','idle-tense','idle-injured','walk','run','accelerate','stop','restart','back',
   'strafe-left','strafe-right','strafe','strafe-stop',
   'strafe-reverse','mixed','turn-90','turn-180','turn','pivot-reverse',
-  'pie','squeeze','look','crouch-walk','crouch','wounded','aim',
+  'pie','squeeze','look','crouch-walk','crouch','wounded','wounded-arm','wounded-leg','wounded-head','flash-stagger','aim',
   'posture-cycle','posture-moving','posture-interrupt','posture-kneel','posture-escort','posture-medical','posture-cover',
   'high-ready','low-ready','ready','short-stock','active-aim',
   'point-shoot','ready-to-ads','ads-to-low','reload',
@@ -81,7 +81,7 @@ function position(kind:LabTrack,t:number){
       x=19*Math.min(t,3.6);break;
     case 'posture-moving':x=22*Math.min(t,3.65);break;
     case 'posture-escort':x=12*clamp(t-2.3,0,1.5);break;
-    case 'wounded':x=23*Math.min(t,3.6);break;
+    case 'wounded-leg':case 'wounded-arm':case 'wounded-head':case 'wounded':x=23*Math.min(t,3.6);break;
   }
   return {x,z,heading};
 }
@@ -97,7 +97,7 @@ export function sampleLabTrack(kind:LabTrack,time:number):LabMotion{
   const speed=Math.hypot(vx,vz);
   const travelYaw=speed>.01?Math.atan2(vz,vx):p.heading;
   const turning=Math.abs(next.heading-past.heading)/interval;
-  const injury=kind==='wounded'||kind==='idle-injured'?2:0;
+  const injury=kind.startsWith('wounded')||kind==='idle-injured'?2:0;
   const switching=kind==='posture-cycle'||kind==='posture-moving'||kind==='posture-interrupt';
   const low=switching&&t>=.75&&t<(kind==='posture-interrupt'?1.0:2.4);
   const posture=kind==='crouch'||kind==='crouch-walk'||low?
