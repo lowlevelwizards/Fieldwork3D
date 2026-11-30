@@ -35,6 +35,7 @@ export type OutfitterGalleryOptions={
  onInspect?:(slot:LoadoutSlot,id:string)=>void;
  onSelectCategory?:(slot:LoadoutSlot)=>void;
  onAdvanced?:()=>void;
+ favorite?:{read:(id:string)=>boolean|undefined;toggle:(id:string)=>void};
 };
 type Choice={id:string;label:string;mass:string;kind:'gear';
  issued:boolean;equipped:boolean;reason?:string;};
@@ -270,7 +271,12 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
    if(!studio||!choice.issued)copy.append(el('small','',choice.issued?choice.mass:choice.reason??'UNAVAILABLE'));
    tile.replaceChildren(copy);
    addImage(tile,choice,slot);
-   rail.append(tile);
+   const favored=studio&&slot==='primary'?options.favorite?.read(choice.id):undefined;
+   if(favored===undefined){rail.append(tile);continue;}
+   const wrap=el('div','fw-studio-weapon-card');
+   const star=action(favored?'★':'☆',()=>{if(disposed||!star.isConnected)return;options.favorite?.toggle(choice.id);syncStar();},'fw-studio-card-favorite');
+   function syncStar(){const value=!!options.favorite?.read(choice.id);star.textContent=value?'★':'☆';star.setAttribute('aria-pressed',String(value));star.setAttribute('aria-label',(value?'Remove favorite: ':'Favorite: ')+choice.label);}
+   syncStar();wrap.append(tile,star);rail.append(wrap);
   }
   if(!choices.length)context.append(el('p','fw-outfitter-gallery-note','Nothing issued.'));
   else if(!choices.some(choice=>choice.issued))
