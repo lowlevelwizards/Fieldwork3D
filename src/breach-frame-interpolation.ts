@@ -14,12 +14,14 @@ export const lerpAngle=(a:number,b:number,t:number)=>
   a+shortestArc(a,b)*clamp(t);
 export function renderSnapshot(actors:readonly ActorLike[]){
   const result:Record<string,RenderActor>={};
-  for(const a of actors)result[a.id]={x:a.p.x,z:a.p.y,
-    heading:a.heading,weaponYaw:a.weaponYaw,
-    ...(a.velocity===undefined?{}:{velocity:a.velocity}),
-    ...(a.turning===undefined?{}:{turning:a.turning}),
-    ...(a.stride===undefined?{}:{stride:a.stride}),
-    ...(a.aim===undefined?{}:{aim:a.aim})};
+  for(const a of actors){
+    const value:RenderActor={x:a.p.x,z:a.p.y,heading:a.heading,weaponYaw:a.weaponYaw};
+    if(a.velocity!==undefined)value.velocity=a.velocity;
+    if(a.turning!==undefined)value.turning=a.turning;
+    if(a.stride!==undefined)value.stride=a.stride;
+    if(a.aim!==undefined)value.aim=a.aim;
+    result[a.id]=value;
+  }
   return result;
 }
 /** Same previous/current pair as root interpolation, no render history. */

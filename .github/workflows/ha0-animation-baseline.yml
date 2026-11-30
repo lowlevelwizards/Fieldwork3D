@@ -20,6 +20,7 @@ on:
       - 'docs/hybrid-animation-ha15-retirement.md'
       - 'docs/hybrid-animation-ha16-closeout.md'
       - 'docs/hybrid-animation-ha17-continuity.md'
+      - 'scripts/verification/audit-ha17-temporal.mjs'
       - 'tests/animation-ha17-continuity.test.mjs'
       - 'src/breach-hybrid-contact.ts'
       - 'src/breach-pelvis-reach.ts'
@@ -141,6 +142,7 @@ jobs:
           status=0
           node scripts/verification/audit-ha15-animation-consumers.mjs --out artifacts/ha0/ha15-consumers.json || status=1
           node --experimental-strip-types scripts/verification/audit-ha16-animation-closeout.mjs --quick --out artifacts/ha0/ha16-closeout.json || status=1
+          node --experimental-strip-types scripts/verification/audit-ha17-temporal.mjs --out artifacts/ha0/ha17-temporal.json || status=1
           node --experimental-strip-types scripts/audit-animation-a0.mjs --out artifacts/ha0/a0.json || status=1
           node --experimental-strip-types scripts/audit-animation-a2.mjs --out artifacts/ha0/motion.json || status=1
           node --experimental-strip-types scripts/audit-animation-a2-2.mjs --out artifacts/ha0/transitions.json || status=1

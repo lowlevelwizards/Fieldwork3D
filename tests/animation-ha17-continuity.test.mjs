@@ -67,3 +67,26 @@ test('HA17 continuous pelvis limit avoids half-step jumps while preserving both 
  assert.ok(Math.abs(q.x/offset.x-q.y/offset.y)<1e-10);
  for(let j=0;j<2;j++)assert.ok(gap({x:hip.x+q.x,y:hip.y+q.y,z:hip.z+q.z},ankles[j],j)<=gap(hip,ankles[j],j)+1e-8);
 });
+
+import {LabDistanceMotionCache,recordedFeet} from '../src/breach-lab-tracks.ts';
+test('HA17 fractional Lab samples follow real step clock rather than holding the previous phase',()=>{
+ const film=new LabDistanceMotionCache('run');
+ const before=JSON.stringify(film.frames);
+ let corrected=0;
+ for(let i=0;i<film.targets.length-1;i++){
+  const t=(i+.5)/60,s=film.sample(t);
+  const old=recordedFeet(film.targets,t);
+  for(let j=0;j<2;j++){
+   const a=film.targets[i][j],b=film.targets[i+1][j],f=s.feet[j];
+   if(a.contact&&b.contact&&a.position.x===b.position.x&&a.position.y===b.position.y){
+    assert.deepEqual(f.position,a.position);
+   }
+   if(a.phase!==b.phase&&Math.abs(f.progress-old[j].progress)>1e-5)corrected++;
+  }
+  const same=film.sample(i/60);
+  assert.deepEqual(same.feet,film.targets[i]);
+ }
+ assert.ok(corrected>0,'phase boundaries must no longer all sample-and-hold');
+ assert.equal(JSON.stringify(film.frames),before);
+ const first=film.sample(.825);film.sample(3.1);assert.deepEqual(film.sample(.825),first);
+});
