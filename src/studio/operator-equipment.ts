@@ -141,8 +141,16 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    const rename=doc.createElement('button');rename.type='button';rename.textContent='✎';rename.setAttribute('aria-label','Rename operator');rename.className='fw-studio-rename';
    rename.addEventListener('click',()=>{if(disposed||referenceActive||comparing||!snapshot||snapshot.locked)return;
     const id=snapshot.member.id,name=ports.listOperators?.().find(o=>o.id===id)?.callsign??id;
-    const next=doc.defaultView?.prompt('Operator callsign',name);
-    if(next!==null&&next!==undefined){const ok=ports.identity?.rename(id,next);refresh();if(!ok)setNote('Callsign unchanged or unavailable.');}
+    setPopup(null);
+    const dialog=doc.createElement('dialog');dialog.className='fw-studio-dialog';dialog.setAttribute('aria-label','Rename operator');
+    const form=doc.createElement('form');const label=doc.createElement('label');label.textContent='Operator callsign';
+    const input=doc.createElement('input');input.type='text';input.value=name;input.maxLength=24;input.required=true;input.autocomplete='off';label.append(input);
+    const buttons=doc.createElement('div');buttons.className='fw-studio-dialog-actions';
+    const cancel=doc.createElement('button');cancel.type='button';cancel.textContent='Cancel';cancel.addEventListener('click',()=>dialog.close());
+    const apply=doc.createElement('button');apply.type='submit';apply.textContent='Rename';buttons.append(cancel,apply);form.append(label,buttons);dialog.append(form);
+    dialog.addEventListener('close',()=>{dialog.remove();if(rename.isConnected)rename.focus({preventScroll:true});},{once:true});
+    form.addEventListener('submit',event=>{event.preventDefault();const next=input.value.trim();if(!next){input.focus();return;}dialog.close();if(disposed||referenceActive||comparing||snapshot?.member.id!==id||snapshot.locked)return;const ok=ports.identity?.rename(id,next);refresh();if(!ok)setNote('Callsign unchanged or unavailable.');});
+    root.append(dialog);dialog.showModal();input.focus();input.select();
    });
    identity.insertBefore(rename,operatorMenuToggle);identityButtons.push(rename);
    if(ports.identity.reroll){const reroll=doc.createElement('button');reroll.type='button';reroll.textContent='REROLL';
