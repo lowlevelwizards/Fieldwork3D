@@ -53,6 +53,7 @@ import {idleLifeAt} from './breach-idle-life.ts';
 import {authoredIdleAt} from './breach-authored-idle.ts';
 import {interactionExpression} from './breach-authored-interaction.ts';
 import {traumaExpression} from './breach-authored-trauma.ts';
+import {npcExpression} from './breach-authored-npc.ts';
 import {studioGestureHand} from './studio/gear-gesture.ts';
 import {lowReadyFamilyFit,lowReadyElbowPole}
  from './breach-low-ready-family-fit.ts';
@@ -244,6 +245,10 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const traumaExclusive=reloadActive||treatmentActive||throwActive||doorActive||equipmentActive||
     !!physicalContact||!!kick||bash.active||!!p.secondaryReload||!!p.studioGesture||
     !!p.civilianGesture||!!activeTransition||(p.traversalProgress??0)>0;
+  const npc=p.npcExpressionEvidence?npcExpression(p.npcExpressionEvidence,p.seconds,targets,physicalSpeed,
+    !!p.transportPatient||!!p.loadedTransport||!!p.transportContact||p.down||p.firing||p.aiming||
+    reloadActive||treatmentActive||doorActive||throwActive||equipmentActive||!!physicalContact||
+    !!p.studioGesture||!!p.flashActive||!!kick||bash.active):undefined;
   const trauma=p.authoredTraumaPreview?traumaExpression({injury:p.injury,region:p.hitRegion,
     age:p.hitAge,severity:p.hitSeverity,heading:p.heading,hitYaw:p.hitYaw,
     speed:physicalSpeed,feet:p.replayFeet?targets:undefined,down:p.down,downProgress,
@@ -430,6 +435,11 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     p.posture==='stand'&&!p.down?0:
     motion.headCounter+bash.head+poseWeight*profile.headPitch+
     idleLife.headDip;
+  if(npc){
+    frame.head.rotation.y+=npc.headYaw;
+    frame.head.rotation.x+=npc.headPitch;
+    if(p.unarmedPreview){frame.chest.rotation.z+=npc.chestLean;frame.chest.position.y+=npc.breath;}
+  }
   frame.head.rotation.z=motion.headPitchCounter+(interactionCandidate?.headPitch??0)+(trauma?.headPitch??0);
   frame.head.rotation.x+=trauma?.headRoll??0;
   if(p.studioGesture){const {kind,weight}=p.studioGesture;const w=clamp(weight,0,1);
@@ -1591,6 +1601,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
         gesture==='hands-up'?P(1,10,sign*2):
         P(5,7,-sign*2);
       desired=shoulder.clone().add(wrist);
+      if(npc&&!p.surrender&&gesture!=='hands-behind')
+        desired.lerp(neutralMannequinWrist(sign as -1|1),1-npc.guardWeight);
     }else if(i===0&&contactReach>.001){
       desired.lerp(shoulder.clone().add(P(11,-3,-2)),contactReach);
     }
@@ -1642,6 +1654,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       !p.civilianGesture;
     if(neutralArms){
       desired=neutralMannequinWrist(sign as -1|1);
+      const accent=npc?.wrists[i];
+      if(accent){desired.x+=accent.x;desired.y+=accent.y;desired.z+=accent.z;}
       const gesture=p.studioGesture,target=i===0&&gesture?studioGestureHand(gesture.kind):null;
       if(target&&gesture)desired.lerp(P(...target),clamp(gesture.weight,0,1));
     }

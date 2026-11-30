@@ -254,7 +254,8 @@ export class NpcLabPreview{
  private hostileDisplay:THREE.Group|null=null;
  private film:NpcLabFootFilm|null=null;
  private readonly scene:THREE.Scene;
- constructor(scene:THREE.Scene){this.scene=scene;}
+ private readonly authoredNpc:boolean;
+ constructor(scene:THREE.Scene,authoredNpc=false){this.scene=scene;this.authoredNpc=authoredNpc;}
  render(id:string,clock:number):{label:string;pose:string;headYaw:number;
   headPitch:number;model:'civilian'|'hostile'}{
   const chosen=npcLabPose(id);
@@ -277,7 +278,7 @@ export class NpcLabPreview{
    // one seek/switch frame using an out-of-date transform.
    this.civilianDisplay!.position.set(-c.p.x,0,-c.p.y);
    this.civilianDisplay!.updateWorldMatrix(true,false);
-   updateCivilianRig(this.civilian,c,bound(clock),feet);
+   updateCivilianRig(this.civilian,c,bound(clock),feet,undefined,this.authoredNpc);
    this.civilian.root.visible=true;
    if(this.hostile)this.hostile.root.visible=false;
    const physical=civilianPhysicalityAt(c,bound(clock));
@@ -303,6 +304,7 @@ export class NpcLabPreview{
   // The same single-rig blend used for civilians also covers hostile
   // reaction-track switching. A rewind of the same track remains exact.
   poseOperator(this.hostile,{...state.pose,replayFeet:feet,
+   npcExpressionEvidence:this.authoredNpc?{kind:'hostile',physical:state.physical}:undefined,
    npcTransitionKey:'hostile/'+id+'/'+
      (state.pose.surrender?'surrender':
        state.pose.down?'down':
@@ -310,8 +312,10 @@ export class NpcLabPreview{
        state.pose.aiming?'aim':state.pose.firing?'fire':'hold'),
    npcTransitionDuration:state.pose.down?.15:
      state.pose.surrender?.20:.25},0);
-  this.hostile.head.rotation.y+=state.physical.headYaw;
-  this.hostile.head.rotation.x+=state.physical.headPitch;
+  if(!this.authoredNpc){
+   this.hostile.head.rotation.y+=state.physical.headYaw;
+   this.hostile.head.rotation.x+=state.physical.headPitch;
+  }
   this.hostile.root.visible=true;
   if(this.civilian)this.civilian.root.visible=false;
   return {label:chosen.label,pose:id.slice(5),
