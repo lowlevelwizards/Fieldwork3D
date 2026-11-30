@@ -10,7 +10,7 @@ import {advanceFootsteps,createFootstepScheduler,
   type FootstepInput,type FootstepScheduler,type FootTarget}
   from './breach-footsteps.ts';
 export const LAB_TRACKS=[
-  'idle','walk','run','accelerate','stop','restart','back',
+  'idle','idle-relaxed','idle-watch','idle-observe','idle-tense','idle-injured','walk','run','accelerate','stop','restart','back',
   'strafe-left','strafe-right','strafe','strafe-stop',
   'strafe-reverse','mixed','turn-90','turn-180','turn','pivot-reverse',
   'pie','squeeze','look','crouch-walk','crouch','wounded','aim',
@@ -97,7 +97,7 @@ export function sampleLabTrack(kind:LabTrack,time:number):LabMotion{
   const speed=Math.hypot(vx,vz);
   const travelYaw=speed>.01?Math.atan2(vz,vx):p.heading;
   const turning=Math.abs(next.heading-past.heading)/interval;
-  const injury=kind==='wounded'?2:0;
+  const injury=kind==='wounded'||kind==='idle-injured'?2:0;
   const switching=kind==='posture-cycle'||kind==='posture-moving'||kind==='posture-interrupt';
   const low=switching&&t>=.75&&t<(kind==='posture-interrupt'?1.0:2.4);
   const posture=kind==='crouch'||kind==='crouch-walk'||low?
