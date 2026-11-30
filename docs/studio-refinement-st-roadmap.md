@@ -53,3 +53,5 @@ ST27 user correction: Hydration Carrier is restored as the first actual backpack
 ST32a: Studio-only sight-inspection cue using existing canonical pose solver, short dwell mixed with low/ready/high poses in primary editing, and no idle head offsets during sight inspection. No gameplay aim command, firing or inventory changes. Secondary/one-handed inspections and authored manipulation actions remain open.
 
 ST25: expose the retained blousing preference when low footwear forces an unbloused effective hem; boots restore the preference, explicit cuff choice replaces it. ST27b: regression coverage of all issued rig styles and rejected stale material edits; no new controls for fixed-pouch or fixed-harness models. ST24b: cuff/knit choices follow the selected shirt palette. Validation pending.
+
+ST33a: read-only Studio animation sampling from existing Lab tracks in the primary inspection context, infrequent cue cadence, only with issued spare stock, interruptions on outfit/context/pointer changes. No gameplay state or ammunition exchange. Model-specific authored gestures and sidearm action integration remain open. Integrated browser validation required.
