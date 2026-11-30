@@ -74,6 +74,7 @@ import {choreographV3ReloadHand,v3MagazineRockAngle,v3MagazineBodyGrip,type V3Re
 import {choreographV3ReloadWeapon} from './breach-pose-v3-reload-weapon.ts';
 import {choreographV4ReloadWeapon,reloadMechanismFor,v4ReloadControlPose}
  from './breach-reload-performance.ts';
+import {equipmentFreeAccent,manipulationAllowed} from './breach-manipulation-choreography.ts';
 import {choreographV4ReloadHand} from './breach-reload-v4-hand.ts';
 import {prepareOperatorPoseDecision,resolveOperatorPoseDecision}
  from './breach-pose-decision.ts';
@@ -250,6 +251,11 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     position:{x:p.x,y:p.z}});
   // HA2: explicit Lab audition only, before body transforms and existing IK.
   // Actual action owners take precedence; never change recorded foot targets.
+  const manipulationAccent=!!p.authoredManipulationPreview&&manipulationAllowed({
+    firing:p.firing,down:p.down,surrender:p.surrender,flash:p.flashActive,
+    transport:!!p.transportContact||!!p.loadedTransport||!!p.transportPatient,
+    competingContact:!!physicalContact||doorActive||treatmentActive||!!kick||bash.active||
+      !!p.lockpickActive||!!p.studioGesture||!!p.civilianGesture});
   const authoredSuppressed=p.down||p.surrender||p.firing||reloadActive||throwActive||
         treatmentActive||doorActive||equipmentActive||!!physicalContact||
         !!kick||bash.active||!!p.lockpickActive||!!p.transportContact||
@@ -785,7 +791,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     const releasedTarget=releaseInputs?(
       p.poseV4ReloadPreview?
         choreographV4ReloadHand(releaseInputs,
-          reloadMechanismFor(p.weapon,coupledConfig)):
+          reloadMechanismFor(p.weapon,coupledConfig),manipulationAccent):
         choreographV3ReloadHand(releaseInputs)).target:undefined;
     const shoulders:[THREE.Vector3,THREE.Vector3]=[
       supportSearchShoulder(0),supportSearchShoulder(1)
@@ -1069,7 +1075,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     reloadHandChest=p.poseV3Preview?
       (p.poseV4ReloadPreview?
        choreographV4ReloadHand(renderReloadInputs,
-        reloadMechanismFor(p.weapon,coupledConfig)):
+        reloadMechanismFor(p.weapon,coupledConfig),manipulationAccent):
        choreographV3ReloadHand(renderReloadInputs)).target:
       reloadHandChestTarget({
         fit,lengthScale:data.lengthScale,progress:reloadProgress,
@@ -1098,6 +1104,10 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       flash.item==='zip-tie'?P(12,-4,-6):P(12,3,-6);
     leftGrip.copy(fit.support).lerp(pouch,gesture.reach);
     leftGrip.lerp(ready,gesture.lift);
+    if(manipulationAccent&&!gesture.inHand){
+      const accent=equipmentFreeAccent(flash.progress);
+      leftGrip.x+=accent.x;leftGrip.y+=accent.y;leftGrip.z+=accent.z;
+    }
   }else if(throwActive){
 
     // A1: timeline-sampled visual gesture only. Hand ownership, simulated
@@ -1325,6 +1335,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       fraction:switchPose.pistol,
       aim:p.aimBlend??(p.aiming?1:0),moving:physicalSpeed>3,
       obstructed:!!p.obstruction||!!p.clearanceBlocked,
+      authoredManipulation:manipulationAccent,
       reloadProgress:p.secondaryReload?
         p.secondaryReload.elapsed/Math.max(.001,p.secondaryReload.duration):null,
       stance:p.labPistolStance,

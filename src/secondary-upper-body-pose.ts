@@ -3,6 +3,7 @@
  * No world mutation, shot-time clearance, random animation or second IK.
  * Both hands remain bounded inside the existing 10+10 arm reach budget.
  */
+import {secondaryFreeAccent} from './breach-manipulation-choreography.ts';
 import type {Anchor3} from './breach-anatomy.ts';
 export type SecondaryPoseTarget=Readonly<{
  weight:number;firing:Anchor3;support:Anchor3;
@@ -53,6 +54,7 @@ const pitched=(pt:Anchor3,pitch:number):Anchor3=>{
 export function secondaryUpperBodyTargets(input:Readonly<{
  fraction:number;aim:number;moving:boolean;obstructed:boolean;
  reloadProgress?:number|null;
+ authoredManipulation?:boolean;
  /** Optional Lab-only distinction; normal tactical ready/ADS is unchanged. */
  stance?:'high'|'low'|'ready'|'retention';
  /** Lab-only transition toward the requested ready posture. */
@@ -112,6 +114,7 @@ export function secondaryUpperBodyTargets(input:Readonly<{
   if(p<.28)support=blend(from,pouch,smooth(p/.28));
   else if(p<.67)support=blend(pouch,magwell,smooth((p-.28)/.39));
   else support=blend(magwell,from,smooth((p-.67)/.33));
+  if(input.authoredManipulation)support=add(support,secondaryFreeAccent(p));
   if(input.labContacts&&p>=.72)
    support=add(firing,pitched(input.labContacts.supportOffset,input.labPitch??0));
  }

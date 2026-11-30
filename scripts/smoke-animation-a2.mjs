@@ -6,12 +6,14 @@ const port=4212,origin='http://127.0.0.1:'+port;
 const server=spawn(process.execPath,['node_modules/vite/bin/vite.js',
  '--host','127.0.0.1','--port',String(port),'--strictPort'],
  {stdio:'ignore'});
-const ha6=process.argv.includes('--ha6')?'1':process.argv.includes('--ha6-baseline')?'0':null;
+const ha7=process.argv.includes('--ha7')?'1':process.argv.includes('--ha7-baseline')?'0':null;
+const ha6=ha7!==null?'1':process.argv.includes('--ha6')?'1':process.argv.includes('--ha6-baseline')?'0':null;
 const ha5=ha6!==null?'1':process.argv.includes('--ha5')?'1':process.argv.includes('--ha5-baseline')?'0':null;
 const ha4=ha5!==null?'1':process.argv.includes('--ha4')?'1':process.argv.includes('--ha4-baseline')?'0':null;
 const ha3=ha4!==null?'1':process.argv.includes('--ha3')?'1':process.argv.includes('--ha3-baseline')?'0':null;
 const ha2=ha3!==null?'1':process.argv.includes('--ha2')?'1':process.argv.includes('--ha2-baseline')?'0':null;
-const out=ha6!==null?'artifacts/ha6/gallery/'+(ha6==='1'?'candidate':'baseline'):
+const out=ha7!==null?'artifacts/ha7/gallery/'+(ha7==='1'?'candidate':'baseline'):
+ ha6!==null?'artifacts/ha6/gallery/'+(ha6==='1'?'candidate':'baseline'):
  ha5!==null?'artifacts/ha5/gallery/'+(ha5==='1'?'candidate':'baseline'):
  ha4!==null?'artifacts/ha4/gallery/'+(ha4==='1'?'candidate':'baseline'):
  ha3!==null?'artifacts/ha3/gallery/'+(ha3==='1'?'candidate':'baseline'):
@@ -31,7 +33,15 @@ const fullTracks=[
  {name:'low-ready',time:650},{name:'high-ready',time:650},
  {name:'ready',time:650},{name:'point-shoot',time:650}
 ];
-const tracks=ha6!==null?[
+const tracks=ha7!==null?[
+ {name:'reload-emergency',time:880,weapon:'ar-m4a1'},
+ {name:'reload-retention',time:880,weapon:'ak-akm'},
+ {name:'reload-emergency',time:890,weapon:'hk-mp5a3'},
+ {name:'reload-shotgun',time:140,weapon:'r870-police-wood'},
+ {name:'reload-interrupt',time:1000,weapon:'ar-m4a1'},
+ {name:'pistol-reload-emergency',time:650,weapon:'glock-g19-gen3'},
+ {name:'pistol-reload-interrupt',time:1100,weapon:'glock-g19-gen3'}
+]:ha6!==null?[
  {name:'pistol-draw',time:250,weapon:'glock-g19-gen3'},
  {name:'pistol-draw',time:450,weapon:'glock-g19-gen3'},
  {name:'pistol-holster',time:450,weapon:'glock-g19-gen3'},
@@ -73,7 +83,7 @@ try{
    deviceScaleFactor:2,isMobile:true,hasTouch:true});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(origin+'/operator-lab.html?tab=poses'+(ha2===null?'':'&ha2='+ha2)+(ha3===null?'':'&ha3='+ha3)+(ha4===null?'':'&ha4='+ha4)+(ha5===null?'':'&ha5='+ha5)+(ha6===null?'':'&ha6='+ha6),{waitUntil:'domcontentloaded'});
+  await page.goto(origin+'/operator-lab.html?tab=poses'+(ha2===null?'':'&ha2='+ha2)+(ha3===null?'':'&ha3='+ha3)+(ha4===null?'':'&ha4='+ha4)+(ha5===null?'':'&ha5='+ha5)+(ha6===null?'':'&ha6='+ha6)+(ha7===null?'':'&ha7='+ha7),{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>document.querySelector('#preview')?.dataset.ready==='true',
    null,{timeout:40000});
   // Pose QA MUST render a physical firearm. The Lab defaults to an
@@ -97,6 +107,9 @@ try{
   if(ha6!==null)await page.waitForFunction(mode=>
     document.querySelector('#preview')?.dataset.authoredHandling===mode,
     ha6==='1'?'ha6':'baseline',{timeout:20000});
+  if(ha7!==null)await page.waitForFunction(mode=>
+    document.querySelector('#preview')?.dataset.authoredManipulation===mode,
+    ha7==='1'?'ha7':'baseline',{timeout:20000});
   const carryModes={
    'low-ready':'low','high-ready':'high','ready':'ready',
    'point-shoot':'point','active-aim':'ads','short-stock':'short'
