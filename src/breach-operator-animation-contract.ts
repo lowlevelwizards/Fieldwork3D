@@ -166,6 +166,9 @@ export type OperatorPose={
   authoredLowerBodyPreview?:boolean;
   /** HA4 transition audition, driven by recorded acceleration and foot cues. */
   authoredTransitionPreview?:boolean;
+  /** HA5 visual stance candidate; movement and action state remain authoritative. */
+  authoredPosturePreview?:boolean;
+  authoredPostureWeight?:number;
   momentumChoreography?:MomentumChoreography;
   /** HA2 diagnostic visual load fraction, not gameplay encumbrance. */
   authoredLocomotionLoad?:number;
