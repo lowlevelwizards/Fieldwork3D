@@ -28,7 +28,8 @@ export type PlaybackStep={
 export type PlaybackFrameStep=PlaybackStep&{frame:ReplayFrame|null};
 
 export class ReplayPlaybackController{
- constructor(private readonly authoredTransitions=false){}
+ private readonly authoredTransitions:boolean;
+ constructor(authoredTransitions=false){this.authoredTransitions=authoredTransitions;}
  playing=false;time=0;rate=1;effectiveRate=1;
  incident:{range:ReplayLoopRange;loop:boolean;scoped:boolean}|null=null;
  savedIncidentRange:ReplayLoopRange|null=null;
