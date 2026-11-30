@@ -5,7 +5,9 @@ import {ReplayMotionRecorder} from '../src/breach-replay-motion.ts';
 test('planning retains fixed-step contacts and live direction',()=>{
  const runtime=readFileSync(new URL('../src/breach-runtime-loop.ts',import.meta.url),'utf8');
  const scene=readFileSync(new URL('../src/breach-3d.ts',import.meta.url),'utf8');
- assert.match(runtime,/!replaying\?recorder\.motion\.presentation\(/);
+ assert.match(runtime,/!replaying\?recorder\.presentation\(/);
+ const recorder=readFileSync(new URL('../src/breach-replay.ts',import.meta.url),'utf8');
+ assert.match(recorder,/this\.motion\.presentation\(time,ids,includeDoors,includeChoreography\)/);
  assert.match(scene,/liveMotion\?\.travelYaw\[actor\.id\]/);
  assert.match(scene,/liveMotion\?\.feet\[actor\.id\]/);
 });
