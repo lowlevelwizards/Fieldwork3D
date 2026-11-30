@@ -1,3 +1,4 @@
+import {buildSidearmPreview,clearSidearmPreview,type SidearmPreviewId} from './weapons/geometry/sidearm-preview.ts';
 /** Shared equipment inspection. Studio uses a detached, lazy catalog pose
  * with the same authored operator rig and a single WebGL renderer. */
 import * as THREE from 'three';
@@ -39,7 +40,7 @@ import type {HandlingTransition} from './breach-handling-transition.ts';
 /** Optional explicit authored configuration is for isolated thumbnail capture only. */
 export type OperatorThumbnailTarget={kind:'operator';weapon:WeaponId;appearanceSeed:number;equipment:EquipmentLoadout;weaponConfiguration?:WeaponConfiguration;wardrobe?:WardrobeOptions;magazines:readonly MagazineItem[]};
 export type EquipmentThumbnailTarget=EquipmentInspectionTarget|OperatorThumbnailTarget|
- {kind:'gear';slot:LoadoutSlot;itemId:string;weaponConfiguration?:WeaponConfiguration;appearance?:{slot:WardrobeSlot;id:string};detailPreview?:{group:string;wardrobe:WardrobeOptions};secondaryPreview?:GlockRecipe};
+ {kind:'gear';slot:LoadoutSlot;itemId:string;weaponConfiguration?:WeaponConfiguration;appearance?:{slot:WardrobeSlot;id:string};detailPreview?:{group:string;wardrobe:WardrobeOptions};secondaryPreview?:GlockRecipe;sidearmReference?:SidearmPreviewId};
 export type StudioCameraMemory=Readonly<{azimuth:number;zoom:number;pitch:number|null;distance:number|null;aspect:number}>;
 export type EquipmentPreviewFocus='full'|'head'|'torso'|'weapon'|'carry'|'back'|'belt'|'legs';
 const PREVIEW_FOCUS_TARGETS:Record<EquipmentPreviewFocus,readonly [number,number,number]>={
@@ -418,7 +419,7 @@ export class CampaignKitPreview{
   const before=witness?fingerprint():null,baseline=this.idleBase;
   let sidearm:THREE.Group|null=null;
   try{
-   const standaloneSidearm=target.kind==='gear'&&!!target.secondaryPreview;
+   const standaloneSidearm=target.kind==='gear'&&!!(target.secondaryPreview||target.sidearmReference);
    const captureRig=studio&&!standaloneSidearm?(this.thumbnailRig??=createOperatorRig(this.operatorId,'blue',true)):live;
    // An explicitly chosen cosmetic helmet does not override the catalog
    // preview for a DIFFERENT head item. Remove only that cosmetic override
@@ -441,6 +442,7 @@ export class CampaignKitPreview{
     previewKit=projected.equipment;previewWardrobe=projected.wardrobe;
    }
    if(target.kind==='operator')this.poseForThumb(target.weapon,target.appearanceSeed,target.equipment,target.weaponConfiguration,target.magazines,target.wardrobe,true,true,captureRig);
+   else if(target.kind==='gear'&&target.sidearmReference){sidearm=buildSidearmPreview(target.sidearmReference);}
    else if(target.kind==='gear'&&target.secondaryPreview){sidearm=buildGlockAppearance(target.secondaryPreview.model,{customization:target.secondaryPreview.customization});}
    else if(target.kind==='gear'||studio){
     const weapon=target.kind==='gear'&&target.slot==='primary'&&target.itemId.startsWith('primary-')?
@@ -477,7 +479,7 @@ export class CampaignKitPreview{
    if(bounds.isEmpty())return null;
    const center=bounds.getCenter(new THREE.Vector3());
    const category:ArmoryShotCategory=target.kind==='operator'?'operator':target.kind==='gear'?
-    target.secondaryPreview?'sidearm':target.slot==='primary'?'weapon':
+    (target.secondaryPreview||target.sidearmReference)?'sidearm':target.slot==='primary'?'weapon':
     target.slot==='head'?'head':garment&&target.slot==='top'?'top':garment&&target.slot==='legs'?'legs':garment&&target.slot==='feet'?'feet':
     target.slot==='armor'?'armor':target.slot==='rig'?'rig':
     target.slot==='belt'?'belt':target.slot==='backpack'?'backpack':'small':
@@ -572,7 +574,7 @@ export class CampaignKitPreview{
    return data;
   }catch{return null;}
   finally{
-   if(sidearm)clearGlockAppearance(sidearm);
+   if(sidearm){if(target.kind==='gear'&&target.sidearmReference)clearSidearmPreview(target.sidearmReference,sidearm);else clearGlockAppearance(sidearm);}
    if(!studio){
     this.poseForThumb(original.weapon,original.appearanceSeed,
      original.equipment,original.weaponConfiguration,
