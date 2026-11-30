@@ -453,3 +453,10 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 .fw-studio-preset-list>button[aria-pressed=true]{border-color:#fff;background:var(--fw-panel-raised)}
 .fw-studio-preset-list>.fw-studio-preset-new{border-style:dashed;color:var(--fw-text-muted)}
 .fw-studio-preset-list>p{margin:5px;color:var(--fw-text-muted);font-size:12px}
+
+/* SX24/SX28: research is a deliberate workspace, not a wall above the look gallery. */
+.fw-studio-reference-host .reference-workspace-nav:not([hidden]){display:flex;gap:4px;margin:4px 0}
+.fw-studio-reference-host .reference-workspace-nav button{flex:1;min-height:44px;padding:5px 8px;border:1px solid var(--fw-panel-border);border-radius:4px;background:transparent;color:var(--fw-text-muted);font:700 13px var(--fw-font-menu)}
+.fw-studio-reference-host .reference-workspace-nav button[aria-pressed=true]{background:var(--fw-panel-raised);color:var(--fw-text-warm);border-color:var(--fw-sage)}
+.fw-studio-reference-host :is(.reference-list,.reference-detail,.reference-historical-panel,.reference-gear-timeline,.reference-workspace-nav)[hidden]{display:none!important}
+.fw-studio-preset-preview-label{margin:3px 0;color:var(--fw-text-muted);font-size:12px}
