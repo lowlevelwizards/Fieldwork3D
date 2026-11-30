@@ -76,6 +76,9 @@ export class FactionReferenceBrowser{
  private timelineMode=true;
  private researchOpen=false;
  private readonly researchNav:HTMLElement;
+ private readonly studioSelectors:HTMLElement;
+ private readonly studioYears:HTMLElement;
+ private studioSelectorOpen='';
  private timelineHasMatch=true;
  private readonly summary:HTMLElement;
  private readonly apply:HTMLButtonElement;
@@ -132,6 +135,8 @@ export class FactionReferenceBrowser{
    this.timelineEnvironment.append(option(id,label));
   this.timelineControls.append(this.timelineOrganization,this.timeline,
    this.timelineYear,this.timelineEnvironment);
+  this.studioSelectors=el('div','reference-studio-selectors');this.studioYears=el('nav','reference-studio-years');this.studioYears.setAttribute('aria-label','Authored appearance years');
+  if(hooks.studioPresentation){controls.prepend(this.studioSelectors);this.timelineControls.append(this.studioYears);for(const c of [this.view,this.timelineOrganization,this.timeline,this.timelineEnvironment])c.classList.add('reference-native-control');}
   this.timelineStatus=el('small','reference-timeline-status');this.timelineStatus.hidden=false;
   this.gearTimelinePanel=el('section','reference-gear-timeline');
   this.historicalPanel=el('section','reference-historical-panel');
@@ -167,7 +172,7 @@ export class FactionReferenceBrowser{
    if(first){this.timelineYear.value=String(first.representativeYear);
     this.chosen=first.referenceId;}
    this.timelineEnvironment.value='all';
-   this.renderList();
+   this.renderList();if(!this.root.hidden)this.hooks.onPreview(this.chosen);
   });
   this.timeline.addEventListener('change',()=>{
    this.clearProposal();this.generatorRole=timelineById(this.timeline.value)?.role??'';
@@ -176,7 +181,7 @@ export class FactionReferenceBrowser{
    if(first){this.timelineYear.value=String(first.representativeYear);
     this.chosen=first.referenceId;}
    this.timelineEnvironment.value='all';
-   this.renderList();
+   this.renderList();if(!this.root.hidden)this.hooks.onPreview(this.chosen);
   });
   for(const c of [this.timelineYear,this.timelineEnvironment])
    c.addEventListener('change',()=>{this.clearProposal();this.renderList();});
@@ -287,6 +292,15 @@ export class FactionReferenceBrowser{
   this.renderHistorical();
   if(this.timelineMode)this.renderDetail();
   this.syncResearchWorkspace();
+  if(this.hooks.studioPresentation)this.renderStudioSelectors();
+ }
+ private renderStudioSelectors(){
+  const fields:[HTMLSelectElement,string][]=[[this.view,'Browse'],...(this.timelineMode?[[this.timelineOrganization,'Faction'],[this.timeline,'Role'],[this.timelineEnvironment,'Environment']] as [HTMLSelectElement,string][]:[])];
+  this.studioSelectors.replaceChildren();
+  for(const [field,label] of fields){const selected=field.selectedOptions[0];const button=el('button','reference-selector-trigger',label+': '+(selected?.textContent??'—'));button.type='button';button.dataset.referenceSelector=label;button.setAttribute('aria-expanded',String(this.studioSelectorOpen===label));button.addEventListener('click',()=>{this.studioSelectorOpen=this.studioSelectorOpen===label?'':label;this.renderStudioSelectors();this.studioSelectors.querySelector<HTMLButtonElement>('[data-reference-selector="'+label+'"]')?.focus({preventScroll:true});});this.studioSelectors.append(button);}
+  const field=fields.find(([,label])=>label===this.studioSelectorOpen)?.[0];
+  if(field){const panel=el('div','reference-selector-options');panel.setAttribute('role','group');panel.setAttribute('aria-label',this.studioSelectorOpen+' choices');const search=el('input');search.type='search';search.placeholder='Find '+this.studioSelectorOpen.toLowerCase();search.setAttribute('aria-label',search.placeholder);const options=el('div','reference-selector-results');for(const opt of Array.from(field.options)){const button=el('button','',opt.textContent??opt.value);button.type='button';button.dataset.referenceValue=opt.value;button.setAttribute('aria-pressed',String(opt.value===field.value));button.addEventListener('click',()=>{const label=this.studioSelectorOpen;this.studioSelectorOpen='';field.value=opt.value;field.dispatchEvent(new Event('change',{bubbles:true}));this.studioSelectors.querySelector<HTMLButtonElement>('[data-reference-selector="'+label+'"]')?.focus({preventScroll:true});});options.append(button);}search.addEventListener('input',()=>{const query=search.value.trim().toLowerCase();for(const button of options.querySelectorAll('button'))button.hidden=!(button.textContent??'').toLowerCase().includes(query);});panel.append(search,options);this.studioSelectors.append(panel);}
+  this.studioYears.replaceChildren();const active=timelineById(this.timeline.value);if(!this.timelineMode||!active)return;const years=[...new Set(active.snapshots.map(s=>s.representativeYear))].sort((a,b)=>a-b);for(const year of years){const button=el('button','',String(year));button.type='button';button.dataset.referenceYear=String(year);button.setAttribute('aria-pressed',String(Number(this.timelineYear.value)===year));button.addEventListener('click',()=>{this.timelineYear.value=String(year);this.timelineYear.dispatchEvent(new Event('change',{bubbles:true}));});this.studioYears.append(button);}
  }
  private syncResearchWorkspace(){
   if(!this.hooks.studioPresentation){this.researchNav.hidden=true;return;}
