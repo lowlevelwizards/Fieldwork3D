@@ -18,7 +18,7 @@ test('B24 mechanism belongs to the receiver, not the HK brand name',()=>{
   const config=selectWeaponFamilyPreset(
     initialWeaponConfiguration(p.weapon),p.id);
   const m=reloadMechanismFor(p.weapon,config);
-  assert.equal(m,p.family==='ar'?'ar-bolt-catch':
+  assert.equal(m,p.weapon==='shotgun'?'shell-tube':p.family==='ar'?'ar-bolt-catch':
    p.family==='ak'?'ak-rocking':p.family==='hk'?'hk-roller':
     p.family==='fal'?'fal-side-charge':p.family==='fnc'?'fnc-side-charge':
     p.family==='g36'?'g36-top-charge':'legacy',p.id);
