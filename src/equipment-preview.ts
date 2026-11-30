@@ -1313,13 +1313,12 @@ export class CampaignKitPreview{
      this.beginStudioPoseMotion(from,to,0,0);this.studioIdleNextAt=now+cue.delay;return;
     }
    }
-   this.applyInspectionIdle((now-this.idleStarted)/1000);
-   this.draw();
+   if(this.applyInspectionIdle((now-this.idleStarted)/1000))this.draw();
   };
   this.idleFrame=requestAnimationFrame(frame);
  }
- private applyInspectionIdle(t:number):void{
-  if(!this.rig||!this.idleBase)return;
+ private applyInspectionIdle(t:number):boolean{
+  if(!this.rig||!this.idleBase)return false;
   const b=this.idleBase;
   const lastPitch=this.rig.head.rotation.x,lastYaw=this.rig.head.rotation.y;
   if(this.chromeOwner==='studio'){
@@ -1332,7 +1331,9 @@ export class CampaignKitPreview{
    if(feedback){const motion=studioEquipEnvelope((now-feedback.at)/1000);for(const {node,y} of feedback.nodes)node.position.y=y+motion.pop*.55;pitch+=feedback.pitch*motion.gaze;yaw+=feedback.yaw*motion.gaze;if(motion.done){this.clearStudioFeedback();this.studioAmbientStarted=now;}}
    const dt=this.studioHeadSampleAt?(now-this.studioHeadSampleAt)/1000:.033;this.studioHeadSampleAt=now;
    this.rig.head.rotation.x=studioHeadApproach(lastPitch,pitch,dt);this.rig.head.rotation.y=studioHeadApproach(lastYaw,yaw,dt);
-   this.host.dataset.studioAmbientCue=cue.kind;return;
+   this.host.dataset.studioAmbientCue=cue.kind;
+   // Resting frames are identical; don't submit WebGL work just to poll the cue clock.
+   return !!feedback||Math.abs(lastPitch-this.rig.head.rotation.x)>1e-7||Math.abs(lastYaw-this.rig.head.rotation.y)>1e-7;
   }
   // Legacy preview keeps its existing idle presentation.
   // Smooth low-amplitude breathing; slight occasional independent gaze.
@@ -1360,6 +1361,7 @@ export class CampaignKitPreview{
    this.rig.head.rotation.x+=feedback.pitch*motion.gaze;this.rig.head.rotation.y+=feedback.yaw*motion.gaze;
    if(motion.done)this.clearStudioFeedback();
   }
+  return true;
  }
  private verifyStudioBodyScales():void{
   if(!this.studioDebugWitness||!this.rig)return;

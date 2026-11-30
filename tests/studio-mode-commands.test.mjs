@@ -28,3 +28,5 @@ test('restoring a wardrobe through mode authority preserves physical equipment a
  assert.deepEqual(restored.roster.members[0].wardrobe,member.wardrobe);
  assert.deepEqual(restored.roster.members[0].loadout,member.loadout);assert.deepEqual(restored.roster.members.slice(1),state.roster.members.slice(1));
 });
+
+test('bulk removal cannot publish partial failure or affect unrelated operators',()=>{const state={mode:'quick',roster:initialRoster()},id=state.roster.members[0].id,original=structuredClone(state);const next=applyStudioModeCommand(state,id,{kind:'clear-optional'});assert.deepEqual(state,original);if(next){const m=next.roster.members[0];for(const slot of ['primary','top','legs','feet'])assert.equal(m.loadout.slots[slot],original.roster.members[0].loadout.slots[slot]);assert.deepEqual(next.roster.members.slice(1),original.roster.members.slice(1));for(const [slot,empty] of [['head','head-none'],['armor','armor-none'],['rig','rig-none'],['backpack','backpack-none'],['belt','belt-none']])assert.equal(m.loadout.slots[slot],empty);}assert.equal(applyStudioModeCommand(state,'missing',{kind:'clear-optional'}),null);});

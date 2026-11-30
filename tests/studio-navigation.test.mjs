@@ -39,3 +39,5 @@ test('reentrant host callbacks cannot change route or close twice',()=>{
  });
  nav.selectCategory('head');nav.close();assert.deepEqual(results,[false,false]);
 });
+
+test('saved build entry is distinct from editing equipped build and restores category',()=>{const {nav}=setup();nav.selectCategory('primary');nav.openArsenal('primary',true);assert.equal(nav.route.browseSaved,true);nav.openArsenal('primary');assert.equal(nav.route.browseSaved,undefined);nav.openArsenal('primary',true);nav.back();assert.deepEqual(nav.route,{workspace:'operators',operatorId:'rook',category:'primary'});});

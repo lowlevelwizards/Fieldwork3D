@@ -43,6 +43,7 @@ export type StudioEquipmentPorts=Readonly<{
  readOriginal?:(id:string)=>Member|null;
  resetAppearance?:(id:string)=>boolean;
  equip:(id:string,slot:LoadoutSlot,itemId:string)=>boolean;
+ clearOptional?:(id:string)=>boolean;
  inspection?:boolean;
  identity?:Readonly<{rename:(id:string,name:string)=>boolean;color?:(id:string,color:string)=>boolean;reroll?:(id:string)=>boolean}>;
  onAdvanced?:(id:string)=>void;
@@ -132,7 +133,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   const operatorMenuToggle=doc.createElement('button');operatorMenuToggle.type='button';operatorMenuToggle.textContent='•••';operatorMenuToggle.setAttribute('aria-label','Operator actions');operatorMenuToggle.setAttribute('aria-expanded','false');
   const setOperatorMenu=(open:boolean)=>{operatorMenu.hidden=!open;operatorMenuToggle.setAttribute('aria-expanded',String(open));};
   operatorMenuToggle.addEventListener('click',()=>{if(roster)roster.open=false;setColorOpen(false);setViewOpen(false);setOperatorMenu(operatorMenu.hidden);});
-  if(ports.identity||ports.history||ports.references||ports.carry||ports.presets||ports.resetAppearance)identity.append(operatorMenuToggle,operatorMenu);
+  if(ports.identity||ports.history||ports.references||ports.carry||ports.presets||ports.resetAppearance||ports.clearOptional)identity.append(operatorMenuToggle,operatorMenu);
   const identityActions=doc.createElement('div');identityActions.className='fw-studio-identity-actions';
   const identityButtons:HTMLButtonElement[]=[];
   if(ports.identity){
@@ -168,6 +169,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
     if(!doc.defaultView?.confirm('Restore this operator’s saved appearance? Equipped items, inventory and other operators will be kept.'))return;
     const ok=ports.resetAppearance?.(snapshot.member.id);refresh();if(!ok)setNote('Saved appearance is unavailable for the current equipment.');
    });}
+  if(ports.clearOptional){const clear=doc.createElement('button');clear.type='button';clear.textContent='Unequip optional gear';operatorMenu.append(clear);clear.addEventListener('click',()=>{if(disposed||referenceActive||comparing||!snapshot||snapshot.locked)return;const id=snapshot.member.id;if(!doc.defaultView?.confirm('Remove optional equipment? Required clothing, primary weapon and footwear stay equipped. If the remaining storage cannot fit supplies, nothing changes.'))return;const ok=ports.clearOptional?.(id);setOperatorMenu(false);refresh();if(!ok)setNote('No removable gear or remaining storage cannot fit equipment.');});}
   let libraryChoice:'presets'|'references'=ports.presets?'presets':'references';
   const libraryButton=ports.references||ports.presets?doc.createElement('button'):null;
   if(libraryButton){libraryButton.type='button';libraryButton.textContent='LIBRARY';operatorMenu.append(libraryButton);libraryButton.addEventListener('click',()=>{if(!referenceActive)openReference(libraryChoice);});}
@@ -487,6 +489,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
      search.addEventListener('submit',event=>{event.preventDefault();change({query:input.value.trim()});});
      if(state.query){const clear=doc.createElement('button');clear.type='button';clear.textContent='Clear';clear.addEventListener('click',()=>change({query:''}));search.append(clear);}
      weaponFilters.append(search);
+     if(!current.arsenalDisabled){const library=doc.createElement('button');library.type='button';library.className='fw-studio-weapon-favorite';library.textContent='Saved builds';library.disabled=current.locked;library.addEventListener('click',()=>{if(!disposed&&!current.locked&&token===panelGeneration)actions.openArsenal('primary',true);});weaponFilters.append(library);}
      const filtered=new Map(current.sources);filtered.set('primary',{value:source.value,options:studioWeaponOptions(all,equipped,state,weaponFavorites)});gallerySources=filtered;
      if(familyPreset(source.value)){const favorite=doc.createElement('button');favorite.type='button';favorite.className='fw-studio-weapon-favorite';favorite.textContent=weaponFavorites.has(source.value)?'★ Equipped weapon':'☆ Equipped weapon';favorite.setAttribute('aria-label',weaponFavorites.has(source.value)?'Remove equipped weapon from favorites':'Favorite equipped weapon');favorite.setAttribute('aria-pressed',String(weaponFavorites.has(source.value)));favorite.addEventListener('click',()=>{if(disposed||token!==panelGeneration)return;if(weaponFavorites.has(source.value))weaponFavorites.delete(source.value);else weaponFavorites.add(source.value);writeStudioWeaponFavorites(storage,weaponFavorites);change({});});weaponFilters.append(favorite);}
 

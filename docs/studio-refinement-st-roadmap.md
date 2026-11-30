@@ -55,3 +55,9 @@ ST32a: Studio-only sight-inspection cue using existing canonical pose solver, sh
 ST25: expose the retained blousing preference when low footwear forces an unbloused effective hem; boots restore the preference, explicit cuff choice replaces it. ST27b: regression coverage of all issued rig styles and rejected stale material edits; no new controls for fixed-pouch or fixed-harness models. ST24b: cuff/knit choices follow the selected shirt palette. Validation pending.
 
 ST33a: read-only Studio animation sampling from existing Lab tracks in the primary inspection context, infrequent cue cadence, only with issued spare stock, interruptions on outfit/context/pointer changes. No gameplay state or ammunition exchange. Model-specific authored gestures and sidearm action integration remain open. Integrated browser validation required.
+
+ST14b/ST15b: explicit Saved builds entry to the existing authorized primary workbench library, without auto-opening equipped build. Normal Edit attachments entry retains direct editing. Navigation differentiates the two intents and returns to exact operator/category; secondary state remains in session factory. Focused route tests added; integrated return-context review pending.
+
+ST36a: suppress redundant WebGL paints during exact Studio resting frames while retaining scheduler polling and existing motion/equip feedback rendering. Saved-build empty state clears stale equipped hero and disables the editor until a valid selection is made. Visual/performance acceptance pending.
+
+ST5c: atomic Unequip optional gear action through the existing standalone and contextual mode authorities. Required primary/clothing/footwear retained; no partial result if a storage fit fails; Campaign sidearm authority is not widened and required belt retained. Full accessory cosmetics and category-level clear remain open. Validation pending.

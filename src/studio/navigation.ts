@@ -3,7 +3,7 @@ export type StudioMode='standalone'|'quick'|'campaign';
 export type StudioWorkspace='operators'|'arsenal';
 export type StudioWeaponSlot='primary'|'secondary';
 export type OperatorRoute=Readonly<{workspace:'operators';operatorId:string|null;category:string|null}>;
-export type ArsenalRoute=Readonly<{workspace:'arsenal';operatorId:string|null;slot:StudioWeaponSlot|null}>;
+export type ArsenalRoute=Readonly<{workspace:'arsenal';operatorId:string|null;slot:StudioWeaponSlot|null;browseSaved?:true}>;
 export type StudioRoute=OperatorRoute|ArsenalRoute;
 export type StudioEntry=Readonly<{workspace:'operators';category?:string|null}>|
  Readonly<{workspace:'arsenal';slot?:StudioWeaponSlot|null;returnCategory?:string|null}>;
@@ -18,7 +18,7 @@ const operators=(operatorId:string|null,category:string|null=null):OperatorRoute
  Object.freeze({workspace:'operators',operatorId,category});
 const sameRoute=(a:StudioRoute,b:StudioRoute):boolean=>a.workspace===b.workspace&&
  a.operatorId===b.operatorId&&(a.workspace==='operators'&&b.workspace==='operators'?
- a.category===b.category:a.workspace==='arsenal'&&b.workspace==='arsenal'&&a.slot===b.slot);
+ a.category===b.category:a.workspace==='arsenal'&&b.workspace==='arsenal'&&a.slot===b.slot&&a.browseSaved===b.browseSaved);
 
 export function createStudioNavigation(input:StudioContext,ports:StudioNavigationPorts,entry:StudioEntry={workspace:'operators'}){
  const context:StudioContext=Object.freeze({...input});
@@ -45,11 +45,11 @@ export function createStudioNavigation(input:StudioContext,ports:StudioNavigatio
   if(route.workspace!=='operators')return false;
   return change(operators(route.operatorId,category),null);
  }
- function openArsenal(slot:StudioWeaponSlot|null=null):boolean{
+ function openArsenal(slot:StudioWeaponSlot|null=null,browseSaved=false):boolean{
   if(closed||transitioning)return false;
   if(slot&&!route.operatorId)return false;
   const previous=route.workspace==='operators'?route:returnRoute;
-  return change({workspace:'arsenal',operatorId:route.operatorId,slot},previous);
+  return change({workspace:'arsenal',operatorId:route.operatorId,slot,...(browseSaved&&slot==='primary'?{browseSaved:true as const}:{})},previous);
  }
  function back():boolean{
   if(closed||transitioning)return false;

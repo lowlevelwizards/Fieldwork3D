@@ -81,7 +81,7 @@ export function createStudioArsenal(ports:StudioArsenalPorts,
    }
   };
   try{
-   gallery=deps.gallery(galleryHost,{embedded:true,initialCategory:route.slot??'primary',
+   gallery=deps.gallery(galleryHost,{embedded:true,initialCategory:route.slot??'primary',initialSaved:route.browseSaved,
     onSelectCategory:category=>!disposed&&!active&&!opening&&(route.slot===null||actions.openArsenal(category)),
     openPrimary:primary,secondaryOpen:secondary});
   }catch(error){scope?.remove();equipped?.remove();galleryHost.remove();editorHost.remove();throw error;}
@@ -95,7 +95,7 @@ export function createStudioArsenal(ports:StudioArsenalPorts,
   // Explicit operator-slot entry edits the issued build directly when a
   // supported recipe and mode authority are available. Back returns to the
   // same slot's gallery; a general Arsenal entry remains library-only.
-  if(initial.slot&&initial.operatorId&&ports.equipped?.(initial))openEquipped();
+  if(initial.slot&&initial.operatorId&&!initial.browseSaved&&ports.equipped?.(initial))openEquipped();
   function retireEditor(){
    const old=active;active=null;
    try{old?.dispose();}finally{if(!disposed)showGallery();}
@@ -105,8 +105,8 @@ export function createStudioArsenal(ports:StudioArsenalPorts,
    back(){if(!active)return false;active.requestClose();return true;},
    update(next:StudioRoute){
     if(disposed)return;if(next.workspace!=='arsenal')throw new Error('Arsenal route required');
-    const changed=route.slot!==next.slot||route.operatorId!==next.operatorId;route=next;
-    if(changed){retireEditor();gallery.showCategory(route.slot??'primary');updateEquipped();}
+    const changed=route.slot!==next.slot||route.operatorId!==next.operatorId||route.browseSaved!==next.browseSaved;route=next;
+    if(changed){retireEditor();gallery.showCategory(route.slot??'primary');if(route.browseSaved)gallery.refreshSavedBuilds?.();updateEquipped();}
    },
    dispose(){
     if(disposed)return;disposed=true;
