@@ -210,6 +210,8 @@ export class TacticalScene3D{
   private readonly presentationSight=new PresentationSightMemo();
   // Active live frames benefit from exact-coordinate sharing; planning
   // already has the P1 epoch cache. Explicit 0 retains the diagnostic A/B.
+  private readonly authoredInteractionPreview=new URLSearchParams(location.search).get('ha9')==='1';
+  private readonly authoredIdlePreview=new URLSearchParams(location.search).get('ha8')!=='0';
   private readonly authoredManipulationPreview=new URLSearchParams(location.search).get('ha7')==='1';
   private readonly authoredHandlingPreview=new URLSearchParams(location.search).get('ha6')!=='0';
   private readonly v19FrameSight=new URLSearchParams(location.search).get('v19FrameSight')!=='0';
@@ -2916,6 +2918,8 @@ export class TacticalScene3D{
         authoredPosturePreview:!!(replay?.postureWeights??liveMotion?.postureWeights),
         authoredHandlingPreview:this.authoredHandlingPreview,
         authoredManipulationPreview:this.authoredManipulationPreview,
+        authoredIdlePreview:this.authoredIdlePreview,
+        authoredInteractionPreview:this.authoredInteractionPreview,
         authoredPostureWeight:replay?.postureWeights?.[actor.id]??liveMotion?.postureWeights?.[actor.id],
         momentumChoreography:replay?.momentumChoreography?.[actor.id]??
           liveMotion?.momentumChoreography?.[actor.id],
