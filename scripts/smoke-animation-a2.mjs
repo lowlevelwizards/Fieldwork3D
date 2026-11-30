@@ -6,9 +6,11 @@ const port=4212,origin='http://127.0.0.1:'+port;
 const server=spawn(process.execPath,['node_modules/vite/bin/vite.js',
  '--host','127.0.0.1','--port',String(port),'--strictPort'],
  {stdio:'ignore'});
-const ha3=process.argv.includes('--ha3')?'1':process.argv.includes('--ha3-baseline')?'0':null;
+const ha4=process.argv.includes('--ha4')?'1':process.argv.includes('--ha4-baseline')?'0':null;
+const ha3=ha4!==null?'1':process.argv.includes('--ha3')?'1':process.argv.includes('--ha3-baseline')?'0':null;
 const ha2=ha3!==null?'1':process.argv.includes('--ha2')?'1':process.argv.includes('--ha2-baseline')?'0':null;
-const out=ha3!==null?'artifacts/ha3/gallery/'+(ha3==='1'?'candidate':'baseline'):
+const out=ha4!==null?'artifacts/ha4/gallery/'+(ha4==='1'?'candidate':'baseline'):
+ ha3!==null?'artifacts/ha3/gallery/'+(ha3==='1'?'candidate':'baseline'):
  ha2===null?'artifacts/animation-a2/gallery':
  'artifacts/ha2/gallery/'+(ha2==='1'?'candidate':'baseline');
 await mkdir(out,{recursive:true});
@@ -25,7 +27,13 @@ const fullTracks=[
  {name:'low-ready',time:650},{name:'high-ready',time:650},
  {name:'ready',time:650},{name:'point-shoot',time:650}
 ];
-const tracks=ha2===null?fullTracks:[
+const tracks=ha4!==null?[
+ {name:'accelerate',time:200},{name:'accelerate',time:950},
+ {name:'stop',time:1300},{name:'restart',time:1700},
+ {name:'strafe-reverse',time:1600},{name:'turn-90',time:1250},
+ {name:'turn-180',time:1800},{name:'pivot-reverse',time:2200},
+ {name:'walk',time:900},{name:'run',time:850}
+]:ha2===null?fullTracks:[
  {name:'walk',time:330},{name:'walk',time:900},
  {name:'run',time:330},{name:'run',time:850},
  {name:'strafe-left',time:750},{name:'strafe-right',time:750},
@@ -48,7 +56,7 @@ try{
    deviceScaleFactor:2,isMobile:true,hasTouch:true});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(origin+'/operator-lab.html?tab=poses'+(ha2===null?'':'&ha2='+ha2)+(ha3===null?'':'&ha3='+ha3),{waitUntil:'domcontentloaded'});
+  await page.goto(origin+'/operator-lab.html?tab=poses'+(ha2===null?'':'&ha2='+ha2)+(ha3===null?'':'&ha3='+ha3)+(ha4===null?'':'&ha4='+ha4),{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>document.querySelector('#preview')?.dataset.ready==='true',
    null,{timeout:40000});
   // Pose QA MUST render a physical firearm. The Lab defaults to an
@@ -63,6 +71,9 @@ try{
   if(ha3!==null)await page.waitForFunction(mode=>
     document.querySelector('#preview')?.dataset.authoredLowerBody===mode,
     ha3==='1'?'ha3':'baseline',{timeout:20000});
+  if(ha4!==null)await page.waitForFunction(mode=>
+    document.querySelector('#preview')?.dataset.authoredTransitions===mode,
+    ha4==='1'?'ha4':'baseline',{timeout:20000});
   const carryModes={
    'low-ready':'low','high-ready':'high','ready':'ready',
    'point-shoot':'point','active-aim':'ads','short-stock':'short'
