@@ -73,3 +73,5 @@ ST34b/ST38b: gate gear gestures to actual worn item kinds, exercise real rig fin
 ST36b: cache the unchanged live Studio carry-placement ledger across pose frames, without sharing with thumbnail or clothes-only projections; clear on operator/snapshot change and disposal. Existing exact thumbnail key, bounded LRU, detached rig, renderer disposal retained. Native performance profiling remains open.
 
 ST9b: initial camera focus reads currently selected valid detail choices, including pre-existing rear goggles/side mounts; last explicit edit only wins when still available. Added focused camera witness. No extra camera focus when the component key is unchanged.
+
+ST32c: occasional one-handed primary inspection uses the existing model-aware held-one presentation solver, with gaze following the displayed asset. Exclusive ownership with existing authored visual action cues; no new weapon operation choreography or game commands. Remaining bespoke charging/magazine-check art and device visual judgment are not represented as complete.

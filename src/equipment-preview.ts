@@ -871,8 +871,8 @@ export class CampaignKitPreview{
  }
  private sampleStudioGearGestureFrame(now:number):boolean{
   const context=this.studioGearContext,state=this.visualSnapshot;
-  if(!context||!state||!this.rig||this.studioWeaponInspection||this.studioSecondaryHeld||this.studioPoseMotion||this.studioFeedback||this.pointerId!==null||this.touchPointers.size){this.cancelStudioGearGesture();return false;}
-  if(!this.studioGesture){if(now<this.studioNextGestureAt)return false;const looks=resolvedWardrobe(state.wardrobe??initialWardrobe(),state.equipment),kind=studioGestureFor(context.slot,context.component,looks,this.studioGestureCursor++);if(!kind){this.studioNextGestureAt=now+18000;return false;}this.studioGesture={at:now,kind};this.host.dataset.studioGearGesture=kind;}
+  if(!context||!state||!this.rig||this.studioActionAt!==null||this.studioSecondaryHeld||this.studioPoseMotion||this.studioFeedback||this.pointerId!==null||this.touchPointers.size||(context.slot==='primary'&&(!this.showHeldWeapon||this.clothesOnly))){this.cancelStudioGearGesture();return false;}
+  if(!this.studioGesture){if(now<this.studioNextGestureAt||(context.slot==='primary'&&this.inspectionPoseId!=='low'))return false;const looks=resolvedWardrobe(state.wardrobe??initialWardrobe(),state.equipment),kind=studioGestureFor(context.slot,context.component,looks,this.studioGestureCursor++);if(!kind){this.studioNextGestureAt=now+18000;return false;}this.studioGesture={at:now,kind};this.host.dataset.studioGearGesture=kind;}
   const gesture=sampleStudioGesture(this.studioGesture.kind,(now-this.studioGesture.at)/1000,this.showHeldWeapon&&!this.clothesOnly);
   if(!gesture){this.cancelStudioGearGesture();this.studioNextGestureAt=now+20000;this.studioIdleNextAt=now+7000;this.studioAmbientStarted=now;return true;}
   this.poseForThumb(state.weapon,state.appearanceSeed,state.equipment,state.weaponConfiguration,state.magazines,state.wardrobe,false,false,this.rig,{fraction:0,gesture});return true;
@@ -883,7 +883,7 @@ export class CampaignKitPreview{
  }
  private sampleStudioVisualActionFrame(now:number):boolean{
   const state=this.visualSnapshot;if(!state||!this.rig)return false;
-  const allowed=studioVisualActionAllowed({weaponInspection:this.studioWeaponInspection,held:this.showHeldWeapon,clothes:this.clothesOnly,secondary:this.studioSecondaryHeld,moving:!!this.studioPoseMotion,feedback:!!this.studioFeedback,dragging:this.pointerId!==null||this.touchPointers.size>0,hasSpare:state.magazines.length>0});
+  const allowed=studioVisualActionAllowed({weaponInspection:this.studioWeaponInspection,held:this.showHeldWeapon,clothes:this.clothesOnly,secondary:this.studioSecondaryHeld,moving:!!this.studioPoseMotion||!!this.studioGesture,feedback:!!this.studioFeedback,dragging:this.pointerId!==null||this.touchPointers.size>0,hasSpare:state.magazines.length>0});
   if(!allowed){this.cancelStudioVisualAction();return false;}
   if(this.studioActionAt===null){if(now<this.studioNextActionAt||this.inspectionPoseId!=='low')return false;this.studioActionAt=now;this.host.dataset.studioVisualAction='active';}
   const action=sampleStudioVisualAction(state.weapon,(now-this.studioActionAt)/1000);
