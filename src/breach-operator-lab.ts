@@ -117,7 +117,7 @@ let wardrobeOptions:WardrobeOptions=initialWardrobe();
 // link routes to that category; it no longer freezes or overlays the model.
 const poseFlags=new URLSearchParams(location.search);
 // HA2 uses the existing Lab only; never changes live gameplay defaults.
-const authoredLocomotionPreview=poseFlags.get('ha2')==='1';
+const authoredLocomotionPreview=poseFlags.get('ha2')!=='0';
 const authoredLocomotionLoad=Math.max(0,Math.min(1,Number(poseFlags.get('ha2Load'))||0));
 /** Explicit debugging only: no world-matrix sampling in normal Lab frames. */
 const poseTemporalEnabled=poseFlags.get('poseTemporal')==='1';
@@ -1299,9 +1299,10 @@ function ensureLabShoulderLeader():OperatorRig{
 }
 const gaitReference=choose<HTMLSelectElement>('gaitReference');
 // Both explicit HA2 comparison modes use identical hybrid contacts.
-if(poseFlags.has('ha2'))gaitReference.value='candidate';
+if(authoredLocomotionPreview||poseFlags.has('ha2'))gaitReference.value='candidate';
 let cache:LabMotionCache|LabHistoricalMotionCache|LabDistanceMotionCache=
-  poseFlags.has('ha2')?new LabDistanceMotionCache(track):new LabMotionCache(track);
+  authoredLocomotionPreview||poseFlags.has('ha2')?
+  new LabDistanceMotionCache(track):new LabMotionCache(track);
 const newTrackCache=(kind:LabTrack)=>gaitReference.value==='historical'?
   new LabHistoricalMotionCache(kind):gaitReference.value==='candidate'?
   new LabDistanceMotionCache(kind):new LabMotionCache(kind);
