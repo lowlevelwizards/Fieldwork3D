@@ -60,6 +60,7 @@ import {interpolateWeaponCarry,lowReadyBlendPhase}
 import {bodyFromContacts} from './breach-body-motion.ts';
 import {sampleAuthoredLocomotion} from './breach-authored-locomotion.ts';
 import {sampleAuthoredTransitions} from './breach-authored-transitions.ts';
+import {samplePostureTransition,feasiblePostureOffset} from './breach-authored-posture.ts';
 import {lowerBodyExpression,feasibleLowerBodyShift} from './breach-lower-body-expression.ts';
 import {npcLocomotionSupport} from './breach-npc-locomotion-support.ts';
 import {packInertia} from './breach-gear-inertia.ts';
@@ -430,6 +431,38 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const lowerExpression=p.authoredLowerBodyPreview&&p.replayFeet&&!authoredSuppressed&&!p.blocked?
     lowerBodyExpression({feet:targets,velocity:physicalSpeed,gait:p.gait,
       posture:p.posture,injury:p.injury,aim:aimLevel}):undefined;
+  // HA5: a coupled vertical silhouette correction, immediately before the
+  // one existing IK stage. Aiming, physical hand owners and trauma retain
+  // their calibrated endpoints. Contact actions may get a hip-only accent.
+  const postureRequest=p.authoredPosturePreview&&p.replayFeet&&!p.down&&
+    !kick&&!p.transportPatient&&!p.loadedTransport&&!p.transportContact&&
+    !p.firing&&!p.flashActive&&(p.hitAge??100)>=.4&&
+    (p.traversalProgress??0)<=0?
+    samplePostureTransition({posture:p.posture,weight:p.authoredPostureWeight,
+      restRise:legRestRise(physicalSpeed,'stand'),aim:aimLevel,moving:physicalSpeed/72,
+      surrender:p.surrender,kneel,custody:custodyWeight,
+      interaction:p.interactionCrouch,coverDrop:p.coverStanceDrop,
+      exclusiveAction:authoredSuppressed}):undefined;
+  if(postureRequest&&postureRequest.hipY!==0){
+    const inverse=scratch.bodyInverse.setFromEuler(
+      scratch.bodyEuler.set(r.legacyPitch,r.legacyYaw,r.legacyRoll,'XYZ')).invert();
+    const ankles=scratch.relative;
+    for(const i of [0,1] as const){
+      const foot=targets[i];
+      ankles[i].set(foot.position.x-p.x,
+        LEG_ANKLE_HEIGHT+foot.height-frame.root.position.y,foot.position.y-p.z)
+        .applyQuaternion(inverse);
+    }
+    const dy=feasiblePostureOffset({x:p.unarmedPreview?frame.hip.position.x:0,
+      y:frame.hip.position.y,z:frame.hip.position.z},ankles,postureRequest.hipY);
+    frame.hip.position.y+=dy;
+    if(postureRequest.coupled){
+      const fraction=clamp(dy/postureRequest.hipY,0,1);
+      frame.chest.position.y+=dy;
+      frame.chest.rotation.z+=postureRequest.torsoLean*fraction;
+      frame.head.rotation.z+=postureRequest.headPitch*fraction;
+    }
+  }
   if(lowerExpression||authoredTransition?.pelvisY){
     // Same local frame and ankle locations as the existing leg solver.
     const inverse=scratch.bodyInverse.setFromEuler(
