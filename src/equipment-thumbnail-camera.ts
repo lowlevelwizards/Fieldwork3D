@@ -4,9 +4,11 @@
  */
 import * as THREE from 'three';
 export type ArmoryShotCategory=
- 'weapon'|'sidearm'|'head'|'armor'|'rig'|'belt'|'backpack'|'small'|'top'|'legs'|'feet';
+ 'operator'|'weapon'|'sidearm'|'head'|'armor'|'rig'|'belt'|'backpack'|'small'|'top'|'legs'|'feet';
 export function armoryShotPreset(category:ArmoryShotCategory){
  switch(category){
+  case 'operator':
+   return {width:160,height:224,direction:new THREE.Vector3(1,.12,.76).normalize()};
   case 'weapon':
    return {width:320,height:176,direction:new THREE.Vector3(.12,.14,1).normalize()};
   case 'sidearm':
@@ -72,7 +74,7 @@ export function visibleArmoryBounds(root:THREE.Object3D):THREE.Box3{
 /** Orthographic card framing is independent of model depth and viewport size. */
 export function frameStudioArmoryObject(bounds:THREE.Box3,category:ArmoryShotCategory){
  const preset=armoryShotPreset(category),center=bounds.getCenter(new THREE.Vector3());
- const width=category==='weapon'?320:256,height=category==='weapon'?180:224;
+ const width=category==='operator'?160:category==='weapon'?320:256,height=category==='weapon'?180:224;
  // Studio weapons use the canonical authored +X muzzle axis, with a
  // shallow forward three-quarter angle; legacy side-profile shots stay intact.
  const forward=category==='weapon'?new THREE.Vector3(.43,.16,1).normalize():category==='sidearm'?new THREE.Vector3(.30,.16,1).normalize():preset.direction;
