@@ -13,32 +13,39 @@ const smooth=(n:number)=>{const t=unit(n);return t*t*(3-2*t);};
 /** Causal finite-window smoothing of recorded discrete posture. An
  * uninterrupted step has a smoothstep response; interruption/reversal is
  * continuous without storing renderer history. Reads only past frames. */
-export function samplePostureWeight(frames:readonly PostureEvidence[],
- id:string,time:number):number|undefined{
- if(!frames.length||!Number.isFinite(time)||time<frames[0].t)return undefined;
+export function postureWeights(frames:readonly PostureEvidence[],ids:readonly string[],
+ time:number):Record<string,number>{
+ const result:Record<string,number>=Object.create(null);
+ if(!frames.length||!ids.length||!Number.isFinite(time)||time<frames[0].t)return {};
  let lo=0,hi=frames.length-1;
  while(lo<hi){const mid=Math.ceil((lo+hi)/2);
   if(frames[mid].t<=time)lo=mid;else hi=mid-1;}
- let end=time,weight=0,covered=0;
- for(let i=lo;i>=0;i--){
-  const f=frames[i],actor=f.actors.find(a=>a.id===id);
-  if(!actor)return undefined;
-  const age=(time-f.t)/POSTURE_BLEND_SECONDS;
+ // One binary search and one pass per evidence frame for all actors,
+ // rather than a separate linear actor lookup for every actor at every tick.
+ const active=new Set(ids);
+ let end=time,covered=0;
+ for(let i=lo;i>=0&&active.size;i--){
+  const f=frames[i],age=(time-f.t)/POSTURE_BLEND_SECONDS;
   const span=smooth(age)-smooth((time-end)/POSTURE_BLEND_SECONDS);
-  weight+=span*(actor.posture==='crouch'?1:0);
-  covered+=span;
-  if(age>=1)return unit(weight);
-  end=f.t;
-  if(i===0)return unit(weight+(1-covered)*(actor.posture==='crouch'?1:0));
+  const terminal=age>=1||i===0;
+  const contribution=i===0?span+Math.max(0,1-covered-span):span;
+  const seen=new Set<string>();
+  for(const actor of f.actors){
+   if(!active.has(actor.id)||seen.has(actor.id))continue;
+   seen.add(actor.id);
+   result[actor.id]=(result[actor.id]??0)+
+    contribution*(actor.posture==='crouch'?1:0);
+  }
+  for(const id of active)if(!seen.has(id)){active.delete(id);delete result[id];}
+  covered+=span;end=f.t;
+  if(terminal)break;
  }
- return undefined;
+ for(const id of active)result[id]=unit(result[id]??0);
+ return {...result};
 }
-export function postureWeights(frames:readonly PostureEvidence[],ids:readonly string[],
- time:number):Record<string,number>{
- const result:Record<string,number>={};
- for(const id of ids){const w=samplePostureWeight(frames,id,time);
-  if(w!==undefined)result[id]=w;}
- return result;
+export function samplePostureWeight(frames:readonly PostureEvidence[],
+ id:string,time:number):number|undefined{
+ return postureWeights(frames,[id],time)[id];
 }
 const channels=['pelvisY','torsoForward','headPitchCounter'] as const;
 const pose=(y:number,lean:number,head:number):BodyPose=>({
@@ -60,8 +67,8 @@ export type PostureInput=Readonly<{
  down?:boolean;surrender?:boolean;kneel?:number;custody?:number;
  interaction?:number;coverDrop?:number;exclusiveAction?:boolean;
 }>;
-export type PostureRequest=Readonly<{hipY:number;coupled:boolean;torsoLean:number;headPitch:number}>;
-const neutral:PostureRequest=Object.freeze({hipY:0,coupled:false,torsoLean:0,headPitch:0});
+export type PostureRequest=Readonly<{hipY:number;coupled:boolean;chestForward:number;torsoLean:number;headPitch:number}>;
+const neutral:PostureRequest=Object.freeze({hipY:0,coupled:false,chestForward:0,torsoLean:0,headPitch:0});
 /** Baseline stance is already authoritative. Free transitions request a
  * coupled correction to the calibrated endpoint. Contact actions retain
  * their existing chest/hand solution and get only a small hip accent. */
@@ -75,7 +82,7 @@ export function samplePostureTransition(p:PostureInput):PostureRequest{
    (custody>0?sampleBodyPose(escort,custody):sampleBodyPose(kneel,k)):
    interaction>0?sampleBodyPose(interact,interaction):
    sampleBodyPose(cover,unit(Math.abs(drop)/5));
-  return {hipY:(sample.pelvisY??0)*aim,coupled:false,torsoLean:0,headPitch:0};
+  return {hipY:(sample.pelvisY??0)*aim,coupled:false,chestForward:0,torsoLean:0,headPitch:0};
  }
  if(p.exclusiveAction||aim===0||typeof p.weight!=='number'||!Number.isFinite(p.weight))
   return neutral;
@@ -84,10 +91,11 @@ export function samplePostureTransition(p:PostureInput):PostureRequest{
  if(Math.abs(target-w)<1e-8)return neutral;
  const accents=sampleBodyPose(target?descend:rise,progress);
  const rest=Number.isFinite(p.restRise)?Math.max(0,p.restRise):0;
- const gain=aim*(1-.35*unit(p.moving??0));
- return {hipY:((target-w)*(8+rest)+(accents.pelvisY??0))*gain,
-  coupled:true,torsoLean:((target-w)*.075+(accents.torsoForward??0))*gain,
-  headPitch:(accents.headPitchCounter??0)*gain};
+ const accentGain=aim*(1-.35*unit(p.moving??0));
+ return {hipY:(target-w)*(8+rest)*aim+(accents.pelvisY??0)*accentGain,
+  coupled:true,chestForward:(w-target)*1.15*aim,
+  torsoLean:(target-w)*.075*aim+(accents.torsoForward??0)*accentGain,
+  headPitch:(accents.headPitchCounter??0)*accentGain};
 }
 type Point=Readonly<{x:number;y:number;z:number}>;
 const min=Math.sqrt(LEG_UPPER_LENGTH**2+LEG_LOWER_LENGTH**2+
