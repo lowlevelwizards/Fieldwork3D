@@ -20,7 +20,8 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 .fw-studio-equipment-zones button{font:700 12px var(--fw-font-menu)}
 .fw-studio-equipment-preview.campaign-kit-preview{grid-column:2;grid-row:2;height:100%;min-height:0;position:relative;border:0;border-radius:var(--fw-radius-sm)}
 .fw-studio-view-controls{grid-column:2;grid-row:3}
-.fw-studio-equipment-drawer{grid-column:1/-1;grid-row:4;min-width:0;max-height:35dvh;overflow:auto}
+.fw-studio-equipment-drawer{grid-column:1/-1;grid-row:4;min-width:0;max-height:35dvh;overflow:hidden;display:flex;flex-direction:column}
+.fw-studio-drawer-body{min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;flex:1 1 auto}
 .fw-studio-equipment>p{grid-column:1/-1;margin:0;font-size:12px}
 .fw-studio-equipment-drawer .fw-outfitter-gallery{display:flex;flex-direction:column;gap:4px;min-width:0;height:auto}
 .fw-studio-equipment-drawer .fw-outfitter-gallery-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px}
@@ -320,7 +321,7 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 /* SX1: portrait drawer caps reserve room for shell chrome and a usable stage. */
 .fw-studio-drawer-grip{display:none}
 @media(orientation:portrait){
- .fw-studio-drawer-grip{position:sticky;top:0;z-index:3;display:grid;place-items:center;width:100%;height:24px;min-height:24px;padding:0;background:var(--fw-bg);border:0;touch-action:none;cursor:ns-resize}
+ .fw-studio-drawer-grip{position:relative;flex:0 0 24px;z-index:3;display:grid;place-items:center;width:100%;height:24px;min-height:24px;padding:0;background:var(--fw-bg);border:0;touch-action:none;cursor:ns-resize}
  .fw-studio-drawer-grip::after{content:"";width:34px;height:4px;border-radius:3px;background:var(--fw-text-muted);opacity:.65}
  .fw-studio-equipment[data-drawer-size=compact] .fw-studio-equipment-drawer{max-height:min(46dvh,max(120px,calc(100dvh - 310px)))}
  .fw-studio-equipment[data-drawer-size=focused] .fw-studio-equipment-drawer{max-height:min(54dvh,max(120px,calc(100dvh - 290px)))}
