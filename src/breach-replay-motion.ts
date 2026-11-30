@@ -47,6 +47,7 @@ export type ReplayPresentation={
   acceleration:Record<string,number>;
   momentum:Record<string,MomentumEnvelope>;
   momentumChoreography?:Record<string,MomentumChoreography>;
+  postureWeights?:Record<string,number>;
   doors:Record<string,number>;
 };
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
