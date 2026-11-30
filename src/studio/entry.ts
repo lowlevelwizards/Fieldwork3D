@@ -64,7 +64,7 @@ const equipment=createStudioOperatorEquipment({
   })==='changed'
  },
  history:{read:()=>({undoOperator:draft.undoOperator,redoOperator:draft.redoOperator,dirty:draft.dirty}),undo:draft.undo,redo:draft.redo,
-  reset:()=>window.confirm('Reset all temporary operators to their initial equipment and appearance?')&&draft.reset()},
+  reset:draft.reset},
  readOperator:id=>{
   const roster=draft.read(),member=roster.members.find(m=>m.id===id);
   if(!member)return null;
