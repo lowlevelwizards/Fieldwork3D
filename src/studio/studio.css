@@ -421,3 +421,8 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 .fw-studio-dialog-actions{display:flex;justify-content:flex-end;gap:6px}
 .fw-studio-dialog-actions button{min-height:44px;padding:6px 14px;border:1px solid var(--fw-panel-border);border-radius:4px;background:transparent;color:var(--fw-text);font:700 14px var(--fw-font-menu)}
 .fw-studio-dialog-actions button[type=submit]{background:var(--fw-brass);color:#192b24;border-color:transparent}
+
+/* SX7: independent card actions, never nested inside the equip button. */
+.fw-studio-weapon-card{position:relative;display:flex;flex:0 0 auto;align-items:stretch;min-width:0}
+.fw-studio-weapon-card>.fw-studio-card-favorite{position:absolute;top:0;left:0;z-index:2;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;display:grid;place-items:center;border:0;background:transparent;color:#fff;font-size:18px;text-shadow:0 1px 3px #111,0 0 3px #111}
+.fw-studio-weapon-card>.fw-studio-card-favorite:focus-visible{outline-offset:-3px}
