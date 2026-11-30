@@ -103,6 +103,7 @@ export function mountContextualStudio(host:HTMLElement,config:OperatorStudioBrid
    return {member:m,sources,locked:readOnly,arsenalDisabled:restricted(),thumbnailTarget:(slot,itemId)=>studioDetailedThumbnail(m,slot,itemId)};
   },
   equip:(id,slot,itemId)=>stage(id,{kind:'equip',slot,itemId}),
+  clearOptional:(id,slots)=>stage(id,{kind:'clear-optional',slots}),
   appearance:{groups:(m,slot)=>studioAppearanceGroups(m.loadout,m.wardrobe??initialWardrobe(),slot,m.appearanceSeed),
    choose:(id,slot,group,choice)=>stage(id,{kind:'appearance',slot,group,choice})},
   onAutoPack:id=>stage(id,{kind:'refit'}),

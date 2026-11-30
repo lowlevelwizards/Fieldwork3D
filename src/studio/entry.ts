@@ -3,6 +3,7 @@ import {initialRoster,equipRosterGear,equipRosterCarryGear,equipRosterCatalogPre
 import {studioDetailedSources,studioDetailedThumbnail,equipStudioDetailedGear} from './detailed-gear.ts';
 import {quoteQuickPlayArsenalEdit,applyQuickPlayArsenalEdit} from '../arsenal/quickplay-adapter.ts';
 import {createStudioOperatorEquipment} from './operator-equipment.ts';
+import {clearStudioOptionalGear} from './mode-commands.ts';
 import {createStudioArsenal} from './arsenal.ts';
 import {equippedStudioBuild} from './equipped-build.ts';
 import {mountArsenalGallery} from '../arsenal/gallery-main.ts';
@@ -34,6 +35,7 @@ const entry:StudioEntry=params.get('workspace')==='arsenal'?
  {workspace:'operators',category:params.get('category')};
 let leaving=false;
 const equipment=createStudioOperatorEquipment({
+ clearOptional:(id,slots)=>draft.change(id,roster=>{const next=clearStudioOptionalGear({mode:'quick',roster},id,slots);return next?.mode==='quick'?next.roster:roster;})==='changed',
  inspection:true,
  readOriginal:id=>draft.readBaseline().members.find(m=>m.id===id)??null,
  resetAppearance:id=>{const original=draft.readBaseline().members.find(m=>m.id===id);return !!original&&draft.change(id,roster=>setRosterWardrobe(roster,id,original.wardrobe??initialWardrobe()))==='changed';},

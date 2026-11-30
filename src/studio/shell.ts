@@ -6,7 +6,7 @@ export type StudioWorkspaceView={update:(route:StudioRoute)=>void;dispose:()=>vo
 export type StudioWorkspaceActions=Readonly<{
  selectOperator:(id:string|null,category?:string|null)=>boolean;
  selectCategory:(category:string|null)=>boolean;
- openArsenal:(slot?:StudioWeaponSlot|null)=>boolean;
+ openArsenal:(slot?:StudioWeaponSlot|null,browseSaved?:boolean)=>boolean;
  back:()=>boolean;
  close:()=>boolean;
 }>;
@@ -65,7 +65,7 @@ export function mountStudioShell(host:HTMLElement,options:StudioShellOptions){
    const actions:StudioWorkspaceActions=Object.freeze({
     selectOperator:(id:string|null,category?:string|null)=>guard(()=>nav.selectOperator(id,category)),
     selectCategory:(category:string|null)=>guard(()=>nav.selectCategory(category)),
-    openArsenal:(slot?:StudioWeaponSlot|null)=>guard(()=>nav.openArsenal(slot)),
+    openArsenal:(slot?:StudioWeaponSlot|null,browseSaved?:boolean)=>guard(()=>nav.openArsenal(slot,browseSaved)),
     back:()=>guard(nav.back),close:()=>guard(nav.close)
    });
    // A mount that throws is responsible for any resources it allocated before returning.
@@ -91,6 +91,6 @@ export function mountStudioShell(host:HTMLElement,options:StudioShellOptions){
  return {get route(){return nav.route;},get disposed(){return disposed;},
   selectOperator:(id:string|null,category?:string|null)=>!disposed&&nav.selectOperator(id,category),
   selectCategory:(category:string|null)=>!disposed&&nav.selectCategory(category),
-  openArsenal:(slot?:StudioWeaponSlot|null)=>!disposed&&nav.openArsenal(slot),
+  openArsenal:(slot?:StudioWeaponSlot|null,browseSaved?:boolean)=>!disposed&&nav.openArsenal(slot,browseSaved),
   back:goBack,close:()=>!disposed&&nav.close(),dispose:destroy};
 }

@@ -10,7 +10,7 @@ class Node{
  get isConnected(){return this===this.ownerDocument.root||!!this.parent?.isConnected;}
 }
 const route=(slot,operatorId='rook')=>({workspace:'arsenal',slot,operatorId});
-function setup(slot='primary',equipped=false){
+function setup(slot='primary',equipped=false,browseSaved=false){
  const doc={activeElement:null,createElement(){return new Node(this);}};doc.root=new Node(doc);
  const host=doc.createElement();doc.root.append(host);const trigger=doc.createElement();host.append(trigger);trigger.focus();
  const events=[];let opts,allow=true,fail=false;
@@ -24,7 +24,7 @@ function setup(slot='primary',equipped=false){
   gallery:(host,o)=>{opts=o;return {showCategory:c=>events.push(['category',c]),setVisible:v=>events.push(['visible',v]),dispose:()=>events.push(['gallery disposed'])};},
   primary:(src,refresh,c,m)=>editor('primary',m,c),glock:(r,c,m)=>editor('glock',m,c),m9:(id,m)=>editor('m9',m)
  });
- const view=factory(host,route(slot),{openArsenal:slot=>{events.push(['route',slot]);return true;}});
+ const view=factory(host,{...route(slot),...(browseSaved?{browseSaved:true}:{})},{openArsenal:slot=>{events.push(['route',slot]);return true;}});
  return {host,doc,trigger,events,view,opts,context,allow:v=>allow=v,fail:v=>fail=v};
 }
 test('contextual primary opens once; dirty Back is consumed and gallery returns only after close',()=>{
@@ -49,3 +49,5 @@ test('explicit equipped-slot entry edits directly and Back returns to alternativ
  assert.equal(s.events.filter(e=>e[0]==='open').length,1);s.view.dispose();
  const g=setup(null,true);assert.equal(g.events.filter(e=>e[0]==='open').length,0);g.view.dispose();
 });
+
+test('saved build entry starts in library without automatically editing issued build',()=>{const s=setup('primary',true,true);assert.equal(s.opts.initialSaved,true);assert.equal(s.events.filter(e=>e[0]==='open').length,0);s.opts.openPrimary({},()=>{});assert.equal(s.events.find(e=>e[0]==='open')[2],s.context);s.view.dispose();});

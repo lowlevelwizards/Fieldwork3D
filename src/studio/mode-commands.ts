@@ -18,6 +18,7 @@ import type {ArsenalRecipeV2} from '../arsenal/recipes.ts';
 import type {GlockRecipe} from '../arsenal/glock-saved-builds.ts';
 export type StudioModeState={mode:'quick';roster:RosterState}|{mode:'campaign';campaign:CampaignState};
 export type StudioCommand=
+ {kind:'clear-optional';slots?:readonly LoadoutSlot[]}|
  {kind:'equip';slot:LoadoutSlot;itemId:string}|{kind:'appearance';slot:LoadoutSlot;group:string;choice:string}|
  {kind:'wardrobe';wardrobe:WardrobeOptions}|{kind:'field';inventory:FieldInventory}|{kind:'refit'}|
  {kind:'primary';recipe:ArsenalRecipeV2}|{kind:'secondary';recipe:GlockRecipe|null}|{kind:'rename';name:string}|{kind:'color';color:string}|{kind:'reroll'};
@@ -36,6 +37,7 @@ export function quoteStudioModePrimary(state:StudioModeState,id:string,recipe:Ar
 function quickCommand(roster:RosterState,id:string,c:StudioCommand):RosterState|null{
  const m=roster.members.find(x=>x.id===id);if(!m)return null;
  switch(c.kind){
+  case 'clear-optional':return null; // composed atomically at mode boundary
   case 'equip':return c.itemId.startsWith('look:')?equipStudioDetailedGear(roster,id,c.slot,c.itemId):
    c.slot==='primary'?equipRosterCatalogPreset(roster,id,c.itemId):
    c.slot==='rig'||c.slot==='belt'||c.slot==='backpack'?equipRosterCarryGear(roster,id,c.slot,c.itemId,'unified'):equipRosterGear(roster,id,c.slot,c.itemId,'unified');
@@ -75,6 +77,7 @@ function campaignCommand(c:CampaignState,id:string,cmd:StudioCommand):CampaignSt
  const m=c.operators.find(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired');
  if(c.activeContractId||!m)return null;
  switch(cmd.kind){
+  case 'clear-optional':return null; // composed atomically at mode boundary
   case 'equip':return campaignEquip(c,id,cmd.slot,cmd.itemId);
   case 'appearance':{
    if(cmd.group==='uniform-set'){
@@ -94,7 +97,39 @@ function campaignCommand(c:CampaignState,id:string,cmd:StudioCommand):CampaignSt
   case 'secondary':case 'reroll':return null;
  }
 }
+/** Strip only explicitly removable physical equipment. All intermediate
+ * changes are detached domain proposals; no partial publication on failure.
+ * Retain primary weapon, clothing, footwear and carried stock. A belt may
+ * remain necessary for a Campaign sidearm: never silently revoke that issue. */
+export function clearStudioOptionalGear(state:StudioModeState,id:string,slots?:readonly LoadoutSlot[]):StudioModeState|null{
+ const original=studioModeMembers(state).find(o=>o.id===id);if(!original)return null;
+ if(state.mode==='campaign'&&state.campaign.activeContractId)return null;
+ const includes=(slot:LoadoutSlot)=>!slots||slots.includes(slot);
+ let current=state;
+ if(includes('primary')&&state.mode==='quick'&&original.loadout.secondary?.weapon){
+  const next=applyStudioModeCommand(current,id,{kind:'secondary',recipe:null});
+  if(!next||studioModeMembers(next).find(o=>o.id===id)?.loadout.secondary?.weapon)return null;current=next;
+ }
+ const removals=[['head','head-none'],['hands','hands-none'],['medical','medical-none'],['utility','utility-none'],['tactical','tactical-none'],['backpack','backpack-none'],['armor','armor-none'],['rig','rig-none'],['belt','belt-none']] as const;
+ for(const [slot,itemId] of removals){
+  if(!includes(slot))continue;
+  const member=studioModeMembers(current).find(o=>o.id===id);if(!member)return null;
+  if(member.loadout.slots[slot]===itemId)continue;
+  if(slot==='belt'&&member.loadout.secondary?.weapon)continue;
+  const next=applyStudioModeCommand(current,id,{kind:'equip',slot,itemId});
+  if(!next||studioModeMembers(next).find(o=>o.id===id)?.loadout.slots[slot]!==itemId)return null;
+  current=next;
+ }
+ const member=studioModeMembers(current).find(o=>o.id===id);if(!member)return null;
+ let wardrobe=member.wardrobe??initialWardrobe();
+ if(includes('head'))for(const [slot,empty] of [['facewear','face-none'],['eyewear','eyes-none'],['headset','comms-none']] as const)wardrobe=setWardrobeStyle(wardrobe,slot,empty);
+ if(includes('hands'))wardrobe=setWardrobeStyle(wardrobe,'wrist','wrist-none');
+ if(includes('legs'))wardrobe=setWardrobeStyle(wardrobe,'knees','knee-none');
+ if(JSON.stringify(wardrobe)!==JSON.stringify(member.wardrobe??initialWardrobe())){const next=applyStudioModeCommand(current,id,{kind:'wardrobe',wardrobe});if(!next)return null;current=next;}
+ return current;
+}
 export function applyStudioModeCommand(state:StudioModeState,id:string,command:StudioCommand):StudioModeState|null{
+ if(command.kind==='clear-optional')return clearStudioOptionalGear(state,id,command.slots);
  if(state.mode==='quick'){
   const next=quickCommand(state.roster,id,command);
   return next===null?null:next===state.roster?state:{mode:'quick',roster:next};

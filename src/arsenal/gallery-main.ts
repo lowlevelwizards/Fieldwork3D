@@ -16,7 +16,7 @@ import {type ArsenalSavedBuild,loadArsenalBuildLibrary,persistArsenalBuildLibrar
  from './saved-builds.ts';
 
 type PrimaryOpen=(source:ArsenalReference|ArsenalSavedBuild,onLibraryChange:(id:string)=>void)=>void;
-export type ArsenalGalleryOptions=Readonly<{initialCategory?:'primary'|'secondary'}>&
+export type ArsenalGalleryOptions=Readonly<{initialCategory?:'primary'|'secondary';initialSaved?:boolean}>&
  (Readonly<{embedded?:false}>|Readonly<{embedded:true;openPrimary:PrimaryOpen;secondaryOpen:SecondaryGalleryOpen;onSelectCategory?:(category:'primary'|'secondary')=>boolean}>);
 export function mountArsenalGallery(root:HTMLElement,options:ArsenalGalleryOptions={}){
 let disposed=false,visible=true;
@@ -113,7 +113,7 @@ function attachImage(host:HTMLElement,ref:ArsenalReference|ArsenalSavedBuild,siz
 }
 function showSelected(ref:ArsenalReference|ArsenalSavedBuild){
  if(disposed)return;
- selectedId=ref.id;selectedSaved='recipe' in ref?ref:null;
+ selectedId=ref.id;selectedSaved='recipe' in ref?ref:null;openWorkbench.disabled=false;
  heroPlatform.textContent=platformName('recipe' in ref?ref.recipe.platformId:ref.platformId);
  heroTitle.textContent=ref.name;attachImage(heroMedia,ref,'hero');
  savedControls.hidden=!selectedSaved;renameBox.hidden=true;savedFeedback.textContent='';
@@ -127,7 +127,9 @@ function renderFilters(){
   {id:'saved',name:'Saved · '+loadArsenalBuildLibrary().builds.length}];
  renderArsenalFilterButtons(filters,tabs,activePlatform,id=>{
   activePlatform=id;
+  if(id==='saved'){refreshLibrary();return;}
   renderFilters();renderCards();
+  if(openWorkbench.disabled){const first=ARSENAL_REFERENCES.find(ref=>id==='all'||ref.platformId===id);if(first)showSelected(first);}
  });
 }
 let observer:IntersectionObserver|null=null;
@@ -195,7 +197,7 @@ function refreshLibrary(id?:string){
  const saves=loadArsenalBuildLibrary().builds;
  const selected=saves.find(x=>x.id===id)??saves[saves.length-1];
  if(selected)showSelected(selected);
- else{selectedSaved=null;savedControls.hidden=true;renameBox.hidden=true;}
+ else{selectedSaved=null;selectedId='';openWorkbench.disabled=true;savedControls.hidden=true;renameBox.hidden=true;heroPlatform.textContent='Saved builds';heroTitle.textContent='No saved builds';heroMedia.replaceChildren();}
 }
 rename.addEventListener('click',()=>{
  if(disposed)return;
@@ -253,7 +255,7 @@ function dispose(){
  shell.remove();window.removeEventListener('pagehide',dispose);
 }
 window.addEventListener('pagehide',dispose,{once:true});
-try{showCategory(options.initialCategory??'primary');}
+try{showCategory(options.initialCategory??'primary');if(options.initialSaved&&category==='primary')refreshLibrary();}
 catch(error){dispose();throw error;}
 return {showCategory,setVisible,dispose,refreshSavedBuilds:refreshLibrary,refreshSecondaryBuilds:secondaryGallery.refreshSavedBuilds};
 }

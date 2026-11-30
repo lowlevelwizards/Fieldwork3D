@@ -33,6 +33,7 @@ import type {GlockRecipe} from './arsenal/glock-saved-builds.ts';
 import {studioEquipEnvelope,studioPoseProgress,studioHeadApproach} from './studio/presentation-context.ts';
 import {sampleStudioAmbient,nextStudioReadiness} from './studio/presentation-timeline.ts';
 import {sampleStudioVisualAction,studioVisualActionAllowed,type StudioVisualActionFrame} from './studio/visual-action.ts';
+import {studioGestureFor,sampleStudioGesture,type StudioGestureFrame,type StudioGestureKind} from './studio/gear-gesture.ts';
 import type {HandlingTransition} from './breach-handling-transition.ts';
 
 /** Optional explicit authored configuration is for isolated thumbnail capture only. */
@@ -114,6 +115,10 @@ export class CampaignKitPreview{
  private studioIdleVariation=false;
  private studioWeaponInspection=false;
  private studioActionAt:number|null=null;
+ private studioGearContext:{slot:LoadoutSlot|null;component:string}|null=null;
+ private studioGesture:{at:number;kind:StudioGestureKind}|null=null;
+ private studioGestureCursor=0;
+ private studioNextGestureAt=Infinity;
  private studioNextActionAt=Infinity;
  private studioIdleNextAt=0;
  private studioReadinessCursor=0;
@@ -256,7 +261,7 @@ export class CampaignKitPreview{
   const retainHead=this.chromeOwner==='studio'&&this.visualKey!==null&&this.inspectionAnimation&&!document.hidden&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const previousPitch=this.rig.head.rotation.x,previousYaw=this.rig.head.rotation.y;
   this.visualKey=key;
-  this.studioActionAt=null;this.studioNextActionAt=performance.now()+28000;
+  this.studioActionAt=null;this.studioGesture=null;this.studioNextGestureAt=performance.now()+12000;this.studioNextActionAt=performance.now()+28000;
   this.studioPoseMotion=null;this.studioPendingFeedback=null;
   this.host.dataset.studioPoseMotion='settled';
   // A genuinely changed outfit invalidates pending asynchronous readbacks.
@@ -283,7 +288,7 @@ export class CampaignKitPreview{
   * captures; no separate model definitions or inventory state are created. */
  private poseForThumb(weapon:WeaponId,appearanceSeed:number,equipment:EquipmentLoadout,
   weaponConfiguration?:WeaponConfiguration,magazines:readonly MagazineItem[]=[],
-  wardrobe?:WardrobeOptions,forceHeldWeapon=false,thumbnail=false,rig=this.rig,motion?:{transition?:HandlingTransition;fraction:number;action?:StudioVisualActionFrame}):void{
+  wardrobe?:WardrobeOptions,forceHeldWeapon=false,thumbnail=false,rig=this.rig,motion?:{transition?:HandlingTransition;fraction:number;action?:StudioVisualActionFrame;gesture?:StudioGestureFrame}):void{
   if(!rig)return;
   if(rig===this.rig&&!thumbnail)this.clearStudioFeedback();
   const clothes=this.clothesOnly&&!thumbnail;
@@ -305,7 +310,7 @@ export class CampaignKitPreview{
    ...(fraction>0?{secondarySwitch:{active:fraction>=1?'secondary' as const:'primary' as const,desired:this.studioSecondaryHeld?'secondary' as const:'primary' as const,fraction},labPistolStance:'low' as const}:{}),
    ...(liveStudio&&motion?.transition?{handlingTransition:motion.transition}:{}),
    deterministic:true,...inspectionPoseFrame(this.inspectionPoseId,rig!==this.rig&&thumbnail?forceHeldWeapon:this.showHeldWeapon&&!clothes,thumbnail,forceHeldWeapon),
-   ...(liveStudio&&motion?.action?motion.action:{})},0);
+   ...(liveStudio&&motion?.action?motion.action:{}),...(liveStudio&&motion?.gesture?motion.gesture:{})},0);
   if(rig===this.rig)this.idleBase={
    headY:rig.head.rotation.y,headX:rig.head.rotation.x,
    chestZ:rig.chest.rotation.z,weaponX:rig.weapon.rotation.x,
@@ -836,6 +841,22 @@ export class CampaignKitPreview{
   }
   return true;
  }
+ setStudioGearContext(slot:LoadoutSlot|null,component:string,enabled:boolean):void{
+  const next=enabled?{slot,component}:null;
+  if(next?.slot===this.studioGearContext?.slot&&next?.component===this.studioGearContext?.component)return;
+  this.cancelStudioGearGesture();this.studioGearContext=next;this.studioNextGestureAt=performance.now()+12000;this.studioGestureCursor=0;
+ }
+ private cancelStudioGearGesture(repaint=true):void{
+  if(!this.studioGesture)return;this.studioGesture=null;this.host.dataset.studioGearGesture='settled';if(repaint)this.repaintInspectionPose();
+ }
+ private sampleStudioGearGestureFrame(now:number):boolean{
+  const context=this.studioGearContext,state=this.visualSnapshot;
+  if(!context||!state||!this.rig||this.studioWeaponInspection||this.studioSecondaryHeld||this.studioPoseMotion||this.studioFeedback||this.pointerId!==null||this.touchPointers.size){this.cancelStudioGearGesture();return false;}
+  if(!this.studioGesture){if(now<this.studioNextGestureAt)return false;const looks=resolvedWardrobe(state.wardrobe??initialWardrobe(),state.equipment),kind=studioGestureFor(context.slot,context.component,looks,this.studioGestureCursor++);if(!kind){this.studioNextGestureAt=now+18000;return false;}this.studioGesture={at:now,kind};this.host.dataset.studioGearGesture=kind;}
+  const gesture=sampleStudioGesture(this.studioGesture.kind,(now-this.studioGesture.at)/1000,this.showHeldWeapon&&!this.clothesOnly);
+  if(!gesture){this.cancelStudioGearGesture();this.studioNextGestureAt=now+20000;this.studioIdleNextAt=now+7000;this.studioAmbientStarted=now;return true;}
+  this.poseForThumb(state.weapon,state.appearanceSeed,state.equipment,state.weaponConfiguration,state.magazines,state.wardrobe,false,false,this.rig,{fraction:0,gesture});return true;
+ }
  private cancelStudioVisualAction(repaint=true):void{
   if(this.studioActionAt===null)return;this.studioActionAt=null;this.host.dataset.studioVisualAction='settled';
   if(repaint)this.repaintInspectionPose();
@@ -850,7 +871,7 @@ export class CampaignKitPreview{
   this.poseForThumb(state.weapon,state.appearanceSeed,state.equipment,state.weaponConfiguration,state.magazines,state.wardrobe,false,false,this.rig,{fraction:0,action});return true;
  }
  private stopInspectionIdle():void{
-  this.cancelStudioVisualAction(false);this.clearStudioFeedback();
+  this.cancelStudioGearGesture(false);this.cancelStudioVisualAction(false);this.clearStudioFeedback();
   if(this.idleFrame!==null)cancelAnimationFrame(this.idleFrame);
   this.idleFrame=null;
  }
@@ -1113,7 +1134,7 @@ export class CampaignKitPreview{
  private pointerDown=(event:PointerEvent)=>{
   this.cancelStudioOrbit();
   this.idleQuietUntil=performance.now()+1200;
-  if(this.chromeOwner==='studio'){this.cancelStudioVisualAction();this.studioNextActionAt=Math.max(this.studioNextActionAt,performance.now()+12000);}
+  if(this.chromeOwner==='studio'){this.cancelStudioGearGesture();this.studioNextGestureAt=performance.now()+12000;this.cancelStudioVisualAction();this.studioNextActionAt=Math.max(this.studioNextActionAt,performance.now()+12000);}
   // Ignore secondary touch contacts and non-primary mouse/pen buttons.
   // An ignored press must not capture the preview or block the next drag.
   if(event.target instanceof Element&&
@@ -1266,7 +1287,7 @@ export class CampaignKitPreview{
  playStudioEquipFeedback(slot:LoadoutSlot,physical=true):void{
   if(this.chromeOwner!=='studio'||!this.rig||!this.visualSnapshot||!this.inspectionAnimation||document.hidden||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
   if(this.studioPoseMotion){this.studioPendingFeedback={slot,physical};return;}
-  this.cancelStudioVisualAction();this.clearStudioFeedback();
+  this.cancelStudioGearGesture();this.cancelStudioVisualAction();this.clearStudioFeedback();
   const r=this.rig,state=this.visualSnapshot;
   const mesh=this.previewGearMesh(slot,state.equipment.slots[slot],state.equipment,state.wardrobe);
   const nodes:THREE.Object3D[]=[];
@@ -1308,18 +1329,18 @@ export class CampaignKitPreview{
    if(this.chromeOwner==='studio'){
     if(this.sampleStudioPoseMotion(now)){this.draw();return;}
     if(this.sampleStudioVisualActionFrame(now)){this.draw();return;}
+    if(this.sampleStudioGearGestureFrame(now)){this.draw();return;}
     if(this.studioIdleVariation&&this.showHeldWeapon&&!this.clothesOnly&&!this.studioSecondaryHeld&&!this.studioFeedback&&this.pointerId===null&&this.touchPointers.size===0&&now>=this.studioIdleNextAt){
      const from=this.inspectionPoseId,cue=nextStudioReadiness(from,this.studioReadinessCursor,this.studioWeaponInspection),to=cue.pose;this.studioReadinessCursor=cue.cursor;this.inspectionPoseId=to;this.host.dataset.studioPose=to;
      this.beginStudioPoseMotion(from,to,0,0);this.studioIdleNextAt=now+cue.delay;return;
     }
    }
-   this.applyInspectionIdle((now-this.idleStarted)/1000);
-   this.draw();
+   if(this.applyInspectionIdle((now-this.idleStarted)/1000))this.draw();
   };
   this.idleFrame=requestAnimationFrame(frame);
  }
- private applyInspectionIdle(t:number):void{
-  if(!this.rig||!this.idleBase)return;
+ private applyInspectionIdle(t:number):boolean{
+  if(!this.rig||!this.idleBase)return false;
   const b=this.idleBase;
   const lastPitch=this.rig.head.rotation.x,lastYaw=this.rig.head.rotation.y;
   if(this.chromeOwner==='studio'){
@@ -1332,7 +1353,9 @@ export class CampaignKitPreview{
    if(feedback){const motion=studioEquipEnvelope((now-feedback.at)/1000);for(const {node,y} of feedback.nodes)node.position.y=y+motion.pop*.55;pitch+=feedback.pitch*motion.gaze;yaw+=feedback.yaw*motion.gaze;if(motion.done){this.clearStudioFeedback();this.studioAmbientStarted=now;}}
    const dt=this.studioHeadSampleAt?(now-this.studioHeadSampleAt)/1000:.033;this.studioHeadSampleAt=now;
    this.rig.head.rotation.x=studioHeadApproach(lastPitch,pitch,dt);this.rig.head.rotation.y=studioHeadApproach(lastYaw,yaw,dt);
-   this.host.dataset.studioAmbientCue=cue.kind;return;
+   this.host.dataset.studioAmbientCue=cue.kind;
+   // Resting frames are identical; don't submit WebGL work just to poll the cue clock.
+   return !!feedback||Math.abs(lastPitch-this.rig.head.rotation.x)>1e-7||Math.abs(lastYaw-this.rig.head.rotation.y)>1e-7;
   }
   // Legacy preview keeps its existing idle presentation.
   // Smooth low-amplitude breathing; slight occasional independent gaze.
@@ -1360,6 +1383,7 @@ export class CampaignKitPreview{
    this.rig.head.rotation.x+=feedback.pitch*motion.gaze;this.rig.head.rotation.y+=feedback.yaw*motion.gaze;
    if(motion.done)this.clearStudioFeedback();
   }
+  return true;
  }
  private verifyStudioBodyScales():void{
   if(!this.studioDebugWitness||!this.rig)return;
