@@ -17,8 +17,8 @@ export function studioWeaponOptions(options:readonly OutfitterChoiceOption[],cur
  const visible=options.filter(o=>{
   if(o.value===current.id)return true;
   const m=studioWeaponMetadata(o,current);
-  if(state.mode==='class'&&state.classId!=='all'&&m.weapon!==state.classId)return false;
-  if(state.mode==='family'&&state.familyId!=='all'&&m.family!==state.familyId)return false;
+  if(state.classId!=='all'&&m.weapon!==state.classId)return false;
+  if(state.familyId!=='all'&&m.family!==state.familyId)return false;
   if(state.mode==='favorites'&&!favorites.has(o.value))return false;
   return !query||[m.name,m.familyLabel,m.weapon??'',o.value].some(s=>s.toLowerCase().includes(query));
  });
