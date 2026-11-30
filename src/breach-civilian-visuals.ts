@@ -183,7 +183,7 @@ function updateSharedCivilianRig(r:UnifiedCivilianRig,c:CivilianActor,now:number
   wardrobe:r.wardrobe,gait:pose==='run'?'run':'walk',
   downProgress:down?physical.fallBlend:physical.kneel,
   replayFeet,poseDiagnostics:false
- },r.lastTime>=0&&now>=r.lastTime?Math.min(.08,now-r.lastTime):0);
+ },authoredNpc&&!npcHistory?0:r.lastTime>=0&&now>=r.lastTime?Math.min(.08,now-r.lastTime):0);
  // Only actual GO-time restraint earns a cuff band. The shared operator
  // hands-behind pose remains the sole hand/arm IK writer. The tiny ring is
  // attached to the resulting wrist and reuses geometry across civilians.
