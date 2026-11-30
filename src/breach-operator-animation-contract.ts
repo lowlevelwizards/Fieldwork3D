@@ -181,6 +181,10 @@ export type OperatorPose={
   /** HA11 optional evidence-scoped NPC expression. */
   /** Explicitly allow the live NPC display handoff, never a historical seek. */
   npcHistory?:boolean;
+  /** HA12 paired casualty expression, no ownership change. */
+  authoredTransportPreview?:boolean;
+  /** HA13 visual equipment-weight expression, independent of motor penalty. */
+  authoredEquipmentWeightPreview?:boolean;
   npcExpressionEvidence?:import('./breach-authored-npc.ts').NpcExpressionEvidence;
   authoredPostureWeight?:number;
   momentumChoreography?:MomentumChoreography;

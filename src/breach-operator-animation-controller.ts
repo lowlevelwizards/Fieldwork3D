@@ -23,6 +23,7 @@ import * as THREE from 'three';
 import {readSlingKind} from './breach-weapon-retention.ts';
 import {sampleSecondaryRetention} from './breach-secondary-retention.ts';
 import {patientTransportContacts,patientRootTransform,patientWrist,patientChestTilt,patientHipOffset,patientDrape,TRANSPORT_PATIENT_CHEST_Y,TRANSPORT_PATIENT_HIP_Y} from './breach-transport-patient-pose.ts';
+import {carrierExpression,patientExpression} from './breach-authored-transport.ts';
 import {sampleLoadedCarrier} from './breach-loaded-carrier-pose.ts';
 import {sampleTransportContact,transportContactHands} from './breach-transport-contact.ts';
 import {oneHandRetentionWeight,retainedActionHands} from './breach-weapon-retention-actions.ts';
@@ -68,6 +69,7 @@ import {samplePostureTransition,feasiblePostureOffset} from './breach-authored-p
 import {lowerBodyExpression,feasibleLowerBodyShift} from './breach-lower-body-expression.ts';
 import {npcLocomotionSupport} from './breach-npc-locomotion-support.ts';
 import {packInertia} from './breach-gear-inertia.ts';
+import {visualEquipmentLoad,loadedBodyExpression,loadedPackMotion} from './breach-authored-equipment-weight.ts';
 import {LEG_HIP_HEIGHT,LEG_ANKLE_HEIGHT,legRestRise} from './breach-leg-geometry.ts';
 import {turnHierarchy} from './breach-turn-hierarchy.ts';
 import {contactReaction,glassBashMotion} from './breach-contact-reactions.ts';
@@ -165,6 +167,9 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     sampleTransportContact(p.transportContact):null;
   const loaded=!p.down&&!p.surrender&&p.loadedTransport?
     sampleLoadedCarrier(p.loadedTransport,physicalSpeed,p.stride):null;
+  const carrierAccent=p.authoredTransportPreview&&!p.down&&!p.surrender&&(p.loadedTransport||p.transportContact)?
+    carrierExpression(p.loadedTransport,p.transportContact,physicalSpeed):undefined;
+  const patientAccent=p.authoredTransportPreview&&p.down&&p.transportPatient?patientExpression(p.transportPatient):undefined;
   const crouch=postureCrouch+(p.coverStanceDrop??0)+(transportContact?.bend??0)*7+(loaded?.crouch??0);
   frame.hip.position.y=LEG_HIP_HEIGHT-crouch;
   frame.chest.position.y=26-crouch;
@@ -311,10 +316,18 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     transport:!!p.transportContact||!!p.loadedTransport||!!p.transportPatient,
     competingContact:!!physicalContact||doorActive||treatmentActive||!!kick||bash.active||
       !!p.lockpickActive||!!p.studioGesture||!!p.civilianGesture});
+  const visualLoad=p.authoredEquipmentWeightPreview?visualEquipmentLoad(r,
+    r.root.userData.fieldworkLightingAppearanceKey??'',p.equipment,
+    p.weaponConfiguration?.weapon===p.weapon?p.weaponConfiguration:undefined,p.unarmedPreview):undefined;
+  const loadExpression=visualLoad&&p.replayFeet?loadedBodyExpression({load:visualLoad,speed:physicalSpeed,
+    feet:targets,acceleration:p.acceleration,drive:p.motionImpulse?.drive,brake:p.motionImpulse?.brake,
+    aim:p.aimBlend??(p.aiming?1:0),suppressed:authoredSuppressed||!!p.handlingOverride,
+    blocked:p.blocked,direction:travelYaw-p.heading}):undefined;
   const authoredLocomotion=p.authoredLocomotionPreview&&p.replayFeet?
     sampleAuthoredLocomotion({velocity:physicalSpeed,heading:p.heading,
       travelYaw,feet:targets,gait:p.gait,posture:p.posture,injury:p.injury,
-      unarmed:p.unarmedPreview,load:p.authoredLocomotionLoad,
+      unarmed:p.unarmedPreview,load:visualLoad&&!p.handlingOverride&&!p.aiming&&!(p.aimBlend??0)?
+        Math.max(visualLoad.load,p.authoredLocomotionLoad??0):p.authoredLocomotionLoad,
       tension:p.aiming||p.handlingIntent==='engage'||p.handlingIntent==='pie'||
         p.handlingIntent==='look'?1:p.posture==='crouch'?.55:0,
       aim:p.aimBlend??(p.aiming?1:0),blocked:p.blocked,
@@ -347,8 +360,11 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     motion.headCounter+=transition.headCounter??0;
     motion.headPitchCounter+=transition.headPitchCounter??0;
   }
+  if(loadExpression){motion.torsoForward+=loadExpression.lean;motion.headPitchCounter+=loadExpression.head;}
   // Pack follows the torso with restrained inertia, not separate timing.
-  const packMotion=packInertia(p.acceleration??0,motion.torsoSide);
+  const packMotion=visualLoad?loadedPackMotion(p.acceleration??0,motion.torsoSide,visualLoad,
+    p.motionImpulse?.drive??0,p.motionImpulse?.brake??0,authoredSuppressed||p.aiming||!!p.handlingOverride):
+    packInertia(p.acceleration??0,motion.torsoSide);
    const packMotionScale=r.visualKit.packPreview.motionScale??0;
   attachments[EAI.pack].position.set(-8.2,0,
     packMotion.side*r.personality.packScale*packMotionScale);
@@ -442,6 +458,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   }
   frame.head.rotation.z=motion.headPitchCounter+(interactionCandidate?.headPitch??0)+(trauma?.headPitch??0);
   frame.head.rotation.x+=trauma?.headRoll??0;
+  if(carrierAccent){frame.head.rotation.z+=carrierAccent.headPitch;frame.head.rotation.x+=carrierAccent.headRoll;}
   if(p.studioGesture){const {kind,weight}=p.studioGesture;const w=clamp(weight,0,1);
    if(kind==='stretch'){frame.head.rotation.z+=.17*w;frame.head.rotation.x-=.08*w;}
    if(kind==='watch'||kind==='gear'){frame.head.rotation.x+=.20*w;frame.head.rotation.y+=.12*w;}
@@ -487,7 +504,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     frame.hip.position.set(patientHipOffset(patient),TRANSPORT_PATIENT_HIP_Y,0);
     frame.hip.rotation.set(0,0,-.18*patientDrape(patient));
     frame.chest.position.set(0,TRANSPORT_PATIENT_CHEST_Y,0);frame.chest.rotation.set(0,0,patientChestTilt(patient));
-    frame.head.rotation.set(0,0,.25*patientDrape(patient));
+    frame.head.rotation.set(patientAccent?.headRoll??0,0,
+      .25*patientDrape(patient)+(patientAccent?.headPitch??0));
   }
   const lowerExpression=p.authoredLowerBodyPreview&&p.replayFeet&&!authoredSuppressed&&!p.blocked?
     lowerBodyExpression({feet:targets,velocity:physicalSpeed,gait:p.gait,
@@ -525,7 +543,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       frame.head.rotation.z+=postureRequest.headPitch*fraction;
     }
   }
-  if(lowerExpression||authoredTransition?.pelvisY||idleCandidate?.supportWeight||interactionCandidate?.compression||trauma?.compression){
+  if(lowerExpression||authoredTransition?.pelvisY||idleCandidate?.supportWeight||interactionCandidate?.compression||trauma?.compression||loadExpression?.compression){
     // Same local frame and ankle locations as the existing leg solver.
     const inverse=scratch.bodyInverse.setFromEuler(
       scratch.bodyEuler.set(r.legacyPitch,r.legacyYaw,r.legacyRoll,'XYZ')).invert();
@@ -540,7 +558,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       x:p.unarmedPreview?frame.hip.position.x:0,
       y:frame.hip.position.y,z:frame.hip.position.z},ankles,targets,{
         compression:Math.min(.36,(lowerExpression?.compression??0)-
-          (authoredTransition?.pelvisY??0)+(interactionCandidate?.compression??0)+(trauma?.compression??0)),
+          (authoredTransition?.pelvisY??0)+(interactionCandidate?.compression??0)+(trauma?.compression??0)+(loadExpression?.compression??0)),
         supportWeight:Math.max(lowerExpression?.supportWeight??0,idleCandidate?.supportWeight??0,interactionCandidate?.supportWeight??0,trauma?.supportWeight??0),
         kneeOutward:lowerExpression?.kneeOutward??[0,0],
         kneeForward:lowerExpression?.kneeForward??[0,0],pitch:lowerExpression?.pitch??[0,0]});
@@ -1416,7 +1434,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     if(p.transportPatient&&p.down){
       const base=i===0?ANATOMY.shoulderLeft:ANATOMY.shoulderRight;
       const shoulder=P(base.x,base.y,base.z),wrist=patientWrist(p.transportPatient,sign);
-      const solved=solveTwoBone(shoulder,P(wrist.x,wrist.y,wrist.z),10,10,P(-4,-6,sign*4),ARM_LIMITS);
+      const solved=solveTwoBone(shoulder,P(wrist.x,wrist.y,wrist.z),10,10,P(-4,-6-(patientAccent?.elbowDrop??0),sign*4+(patientAccent?.elbowSway??0)),ARM_LIMITS);
       arm.bend.copy(solved.bendPlane);arm.outOfReach=!solved.reached;
       r.elbowSpread[i]=Math.max(0,sign*(solved.joint.z-shoulder.z));
       setOperatorArmSegments(scratch,i as 0|1,shoulder,solved.joint,solved.effector,scratch.sides[i]);
@@ -1429,6 +1447,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       const requested=pairContacts?frame.chest.worldToLocal(pairContacts[i].clone()):P(target.x,target.y,target.z);
       const pole=p.loadedTransport?.mode==='carry'?
         (i===0?P(5,-6,-4):P(-5,-5,7)):P(1,-8,sign*5);
+      if(carrierAccent){pole.y-=carrierAccent.elbowDrop;pole.z+=sign*carrierAccent.elbowOutward;}
       const solved=solveTwoBone(shoulder,requested,10,10,pole,ARM_LIMITS);
       if(diagnosticsEnabled&&pairContacts)r.root.userData.transportContactErrors.push(solved.effector.distanceTo(requested));
       arm.bend.copy(solved.bendPlane);arm.outOfReach=!solved.reached;

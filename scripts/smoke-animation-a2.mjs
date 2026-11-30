@@ -6,7 +6,8 @@ const port=4212,origin='http://127.0.0.1:'+port;
 const server=spawn(process.execPath,['node_modules/vite/bin/vite.js',
  '--host','127.0.0.1','--port',String(port),'--strictPort'],
  {stdio:'ignore'});
-const ha10=process.argv.includes('--ha10')?'1':process.argv.includes('--ha10-baseline')?'0':null;
+const ha13=process.argv.includes('--ha13')?'1':process.argv.includes('--ha13-baseline')?'0':null;
+const ha10=ha13!==null?'1':process.argv.includes('--ha10')?'1':process.argv.includes('--ha10-baseline')?'0':null;
 const ha9=ha10!==null?'1':process.argv.includes('--ha9')?'1':process.argv.includes('--ha9-baseline')?'0':null;
 const ha8=ha9!==null?'1':process.argv.includes('--ha8')?'1':process.argv.includes('--ha8-baseline')?'0':null;
 const ha7=ha8!==null?'1':process.argv.includes('--ha7')?'1':process.argv.includes('--ha7-baseline')?'0':null;
@@ -15,7 +16,8 @@ const ha5=ha6!==null?'1':process.argv.includes('--ha5')?'1':process.argv.include
 const ha4=ha5!==null?'1':process.argv.includes('--ha4')?'1':process.argv.includes('--ha4-baseline')?'0':null;
 const ha3=ha4!==null?'1':process.argv.includes('--ha3')?'1':process.argv.includes('--ha3-baseline')?'0':null;
 const ha2=ha3!==null?'1':process.argv.includes('--ha2')?'1':process.argv.includes('--ha2-baseline')?'0':null;
-const out=ha10!==null?'artifacts/ha10/gallery/'+(ha10==='1'?'candidate':'baseline'):
+const out=ha13!==null?'artifacts/ha13/gallery/'+(ha13==='1'?'candidate':'baseline'):
+ ha10!==null?'artifacts/ha10/gallery/'+(ha10==='1'?'candidate':'baseline'):
  ha9!==null?'artifacts/ha9/gallery/'+(ha9==='1'?'candidate':'baseline'):
  ha8!==null?'artifacts/ha8/gallery/'+(ha8==='1'?'candidate':'baseline'):
  ha7!==null?'artifacts/ha7/gallery/'+(ha7==='1'?'candidate':'baseline'):
@@ -39,7 +41,14 @@ const fullTracks=[
  {name:'low-ready',time:650},{name:'high-ready',time:650},
  {name:'ready',time:650},{name:'point-shoot',time:650}
 ];
-const tracks=ha10!==null?[
+const tracks=ha13!==null?[
+ {name:'walk',time:900,armor:'armor-bare',pack:'no-pack'},
+ {name:'walk',time:900,armor:'plate-standard',pack:'field-pack'},
+ {name:'run',time:850,armor:'plate-standard',pack:'field-pack'},
+ {name:'accelerate',time:950,armor:'plate-standard',pack:'rucksack'},
+ {name:'stop',time:1300,armor:'plate-standard',pack:'rucksack'},
+ {name:'active-aim',time:1100,armor:'plate-standard',pack:'field-pack'}
+]:ha10!==null?[
  {name:'wounded',time:900},{name:'wounded-arm',time:1000},
  {name:'wounded-leg',time:1000},{name:'wounded-head',time:900},
  {name:'flash-stagger',time:850},{name:'down-forward',time:750},
@@ -107,7 +116,7 @@ try{
    deviceScaleFactor:2,isMobile:true,hasTouch:true});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(origin+'/operator-lab.html?tab=poses'+(ha2===null?'':'&ha2='+ha2)+(ha3===null?'':'&ha3='+ha3)+(ha4===null?'':'&ha4='+ha4)+(ha5===null?'':'&ha5='+ha5)+(ha6===null?'':'&ha6='+ha6)+(ha7===null?'':'&ha7='+ha7)+(ha8===null?'':'&ha8='+ha8)+(ha9===null?'':'&ha9='+ha9)+(ha10===null?'':'&ha10='+ha10),{waitUntil:'domcontentloaded'});
+  await page.goto(origin+'/operator-lab.html?tab=poses'+(ha2===null?'':'&ha2='+ha2)+(ha3===null?'':'&ha3='+ha3)+(ha4===null?'':'&ha4='+ha4)+(ha5===null?'':'&ha5='+ha5)+(ha6===null?'':'&ha6='+ha6)+(ha7===null?'':'&ha7='+ha7)+(ha8===null?'':'&ha8='+ha8)+(ha9===null?'':'&ha9='+ha9)+(ha10===null?'':'&ha10='+ha10)+(ha13===null?'':'&ha13='+ha13),{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>document.querySelector('#preview')?.dataset.ready==='true',
    null,{timeout:40000});
   // Pose QA MUST render a physical firearm. The Lab defaults to an
@@ -143,11 +152,14 @@ try{
   if(ha10!==null)await page.waitForFunction(mode=>
     document.querySelector('#preview')?.dataset.authoredTrauma===mode,
     ha10==='1'?'ha10':'baseline',{timeout:20000});
+  if(ha13!==null)await page.waitForFunction(mode=>document.querySelector('#preview')?.dataset.authoredEquipmentWeight===mode,ha13==='1'?'ha13':'baseline');
   const carryModes={
    'low-ready':'low','high-ready':'high','ready':'ready',
    'point-shoot':'point','active-aim':'ads','short-stock':'short'
   };
   for(const item of tracks){
+   if(item.armor)await page.locator('#poseArmor').selectOption(item.armor);
+   if(item.pack)await page.locator('#posePack').selectOption(item.pack);
    if(item.weapon)await page.locator('#poseWeapon').selectOption(item.weapon);
    await page.locator('#poseAnimation').selectOption(item.name);
    await page.locator('#timeline').evaluate((node,time)=>{
@@ -164,12 +176,14 @@ try{
      {mode:carryModes[item.name]},{timeout:20000});
    if(ha6===null&&await page.locator('#weapon').inputValue()!=='carbine')
     throw Error('Weapon QA unexpectedly became unarmed');
-   await page.screenshot({path:out+'/iphone-'+item.name+(ha2===null?'':'-'+item.time)+'.png'});
+   await page.screenshot({path:out+'/iphone-'+item.name+(ha2===null?'':'-'+item.time)+(item.pack?'-'+item.pack:'')+'.png'});
   }
   await page.setViewportSize({width:1120,height:820});
   for(const item of (ha2!==null?tracks:[tracks[0],tracks[1],tracks[4],tracks[9],
    ...tracks.filter(t=>['low-ready','high-ready','ready','point-shoot',
       'active-aim','short-stock'].includes(t.name))])){
+   if(item.armor)await page.locator('#poseArmor').selectOption(item.armor);
+   if(item.pack)await page.locator('#posePack').selectOption(item.pack);
    if(item.weapon)await page.locator('#poseWeapon').selectOption(item.weapon);
    await page.locator('#poseAnimation').selectOption(item.name);
    await page.locator('#timeline').evaluate((node,time)=>{
@@ -183,7 +197,7 @@ try{
     await page.waitForFunction(({mode})=>
      document.querySelector('#preview')?.dataset.weaponHandling===mode,
      {mode:carryModes[item.name]},{timeout:20000});
-   await page.screenshot({path:out+'/desktop-'+item.name+(ha2===null?'':'-'+item.time)+'.png'});
+   await page.screenshot({path:out+'/desktop-'+item.name+(ha2===null?'':'-'+item.time)+(item.pack?'-'+item.pack:'')+'.png'});
   }
   // Three silhouettes cannot prove all weapon families, but these are
   // actual 3D model frames of distinct AR, AK and HK proportions, not a
