@@ -6,10 +6,14 @@ const port=4212,origin='http://127.0.0.1:'+port;
 const server=spawn(process.execPath,['node_modules/vite/bin/vite.js',
  '--host','127.0.0.1','--port',String(port),'--strictPort'],
  {stdio:'ignore'});
-const ha4=process.argv.includes('--ha4')?'1':process.argv.includes('--ha4-baseline')?'0':null;
+const ha6=process.argv.includes('--ha6')?'1':process.argv.includes('--ha6-baseline')?'0':null;
+const ha5=ha6!==null?'1':process.argv.includes('--ha5')?'1':process.argv.includes('--ha5-baseline')?'0':null;
+const ha4=ha5!==null?'1':process.argv.includes('--ha4')?'1':process.argv.includes('--ha4-baseline')?'0':null;
 const ha3=ha4!==null?'1':process.argv.includes('--ha3')?'1':process.argv.includes('--ha3-baseline')?'0':null;
 const ha2=ha3!==null?'1':process.argv.includes('--ha2')?'1':process.argv.includes('--ha2-baseline')?'0':null;
-const out=ha4!==null?'artifacts/ha4/gallery/'+(ha4==='1'?'candidate':'baseline'):
+const out=ha6!==null?'artifacts/ha6/gallery/'+(ha6==='1'?'candidate':'baseline'):
+ ha5!==null?'artifacts/ha5/gallery/'+(ha5==='1'?'candidate':'baseline'):
+ ha4!==null?'artifacts/ha4/gallery/'+(ha4==='1'?'candidate':'baseline'):
  ha3!==null?'artifacts/ha3/gallery/'+(ha3==='1'?'candidate':'baseline'):
  ha2===null?'artifacts/animation-a2/gallery':
  'artifacts/ha2/gallery/'+(ha2==='1'?'candidate':'baseline');
@@ -27,7 +31,20 @@ const fullTracks=[
  {name:'low-ready',time:650},{name:'high-ready',time:650},
  {name:'ready',time:650},{name:'point-shoot',time:650}
 ];
-const tracks=ha4!==null?[
+const tracks=ha6!==null?[
+ {name:'pistol-draw',time:250,weapon:'glock-g19-gen3'},
+ {name:'pistol-draw',time:450,weapon:'glock-g19-gen3'},
+ {name:'pistol-holster',time:450,weapon:'glock-g19-gen3'},
+ {name:'pistol-holster',time:650,weapon:'glock-g19-gen3'},
+ {name:'low-ready',time:650,weapon:'ar-m4a1'},
+ {name:'short-stock',time:900,weapon:'ak-akm'},
+ {name:'high-ready',time:650,weapon:'hk-mp5a3'}
+]:ha5!==null?[
+ {name:'posture-cycle',time:850},{name:'posture-cycle',time:2550},
+ {name:'posture-moving',time:920},{name:'posture-interrupt',time:1050},
+ {name:'posture-kneel',time:950},{name:'posture-escort',time:2200},
+ {name:'posture-medical',time:950},{name:'posture-cover',time:950}
+]:ha4!==null?[
  {name:'accelerate',time:200},{name:'accelerate',time:950},
  {name:'stop',time:1300},{name:'restart',time:1700},
  {name:'strafe-reverse',time:1600},{name:'turn-90',time:1250},
@@ -56,7 +73,7 @@ try{
    deviceScaleFactor:2,isMobile:true,hasTouch:true});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(origin+'/operator-lab.html?tab=poses'+(ha2===null?'':'&ha2='+ha2)+(ha3===null?'':'&ha3='+ha3)+(ha4===null?'':'&ha4='+ha4),{waitUntil:'domcontentloaded'});
+  await page.goto(origin+'/operator-lab.html?tab=poses'+(ha2===null?'':'&ha2='+ha2)+(ha3===null?'':'&ha3='+ha3)+(ha4===null?'':'&ha4='+ha4)+(ha5===null?'':'&ha5='+ha5)+(ha6===null?'':'&ha6='+ha6),{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>document.querySelector('#preview')?.dataset.ready==='true',
    null,{timeout:40000});
   // Pose QA MUST render a physical firearm. The Lab defaults to an
@@ -74,11 +91,18 @@ try{
   if(ha4!==null)await page.waitForFunction(mode=>
     document.querySelector('#preview')?.dataset.authoredTransitions===mode,
     ha4==='1'?'ha4':'baseline',{timeout:20000});
+  if(ha5!==null)await page.waitForFunction(mode=>
+    document.querySelector('#preview')?.dataset.authoredPosture===mode,
+    ha5==='1'?'ha5':'baseline',{timeout:20000});
+  if(ha6!==null)await page.waitForFunction(mode=>
+    document.querySelector('#preview')?.dataset.authoredHandling===mode,
+    ha6==='1'?'ha6':'baseline',{timeout:20000});
   const carryModes={
    'low-ready':'low','high-ready':'high','ready':'ready',
    'point-shoot':'point','active-aim':'ads','short-stock':'short'
   };
   for(const item of tracks){
+   if(item.weapon)await page.locator('#poseWeapon').selectOption(item.weapon);
    await page.locator('#poseAnimation').selectOption(item.name);
    await page.locator('#timeline').evaluate((node,time)=>{
     node.value=String(time);node.dispatchEvent(new Event('input',{bubbles:true}));
@@ -92,7 +116,7 @@ try{
     await page.waitForFunction(({mode})=>
      document.querySelector('#preview')?.dataset.weaponHandling===mode,
      {mode:carryModes[item.name]},{timeout:20000});
-   if(await page.locator('#weapon').inputValue()!=='carbine')
+   if(ha6===null&&await page.locator('#weapon').inputValue()!=='carbine')
     throw Error('Weapon QA unexpectedly became unarmed');
    await page.screenshot({path:out+'/iphone-'+item.name+(ha2===null?'':'-'+item.time)+'.png'});
   }
@@ -100,6 +124,7 @@ try{
   for(const item of (ha2!==null?tracks:[tracks[0],tracks[1],tracks[4],tracks[9],
    ...tracks.filter(t=>['low-ready','high-ready','ready','point-shoot',
       'active-aim','short-stock'].includes(t.name))])){
+   if(item.weapon)await page.locator('#poseWeapon').selectOption(item.weapon);
    await page.locator('#poseAnimation').selectOption(item.name);
    await page.locator('#timeline').evaluate((node,time)=>{
     node.value=String(time);node.dispatchEvent(new Event('input',{bubbles:true}));

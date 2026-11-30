@@ -12,6 +12,7 @@ import type {ExecutionEvent} from './breach-execution-events.ts';
 import {copyMedicalCondition,newMedicalCondition} from './breach-medical-wounds.ts';
 import {normalizedMedicalSupplies,kitMedicalSupplies} from './equipment-medical-supplies.ts';
 import type {FieldInventory} from './equipment-field-inventory.ts';
+import {postureWeights} from './breach-authored-posture.ts';
 import {ReplayMotionRecorder,type ReplayPresentation} from './breach-replay-motion.ts';
 import {ReplayPlanRecorder} from './breach-replay-plans.ts';
 import {ReplayBallisticsRecorder} from './breach-replay-ballistics.ts';
@@ -512,10 +513,16 @@ export class MissionRecorder{
       Math.max(0,Math.min(1,(t-previous.t)/(next.t-previous.t))):0;
     return {previous,next,alpha};
   }
+  presentation(time:number,ids:readonly string[],includeDoors=true,
+    includeChoreography=false,includePosture=false):ReplayPresentation{
+    const sampled=this.motion.presentation(time,ids,includeDoors,includeChoreography);
+    if(includePosture)sampled.postureWeights=postureWeights(this.frames,ids,time);
+    return sampled;
+  }
   at(time:number):ReplayFrame|null{return this.surrounding(time)?.previous??null;}
   /** A render-only snapshot. Outcomes/discrete changes remain on the left
    * authoritative sample. No mutation of stored frames or motor state. */
-  sample(time:number,includeChoreography=false):ReplayFrame|null{
+  sample(time:number,includeChoreography=false,includePosture=false):ReplayFrame|null{
     const span=this.surrounding(time);
     if(!span)return null;
     const {previous,next,alpha}=span;
@@ -570,8 +577,8 @@ export class MissionRecorder{
       },heading:mixAngle(c.heading,later.heading,alpha),
       velocity:mix(c.velocity,later.velocity,alpha)};
     });
-    const presentation=this.motion.presentation(t,actors.map(a=>a.id),true,
-      includeChoreography);
+    const presentation=this.presentation(t,actors.map(a=>a.id),true,
+      includeChoreography,includePosture);
     for(const actor of actors)
       presentation.travelYaw[actor.id]=actor.travelYaw??actor.heading;
     const delta=t-previous.t;

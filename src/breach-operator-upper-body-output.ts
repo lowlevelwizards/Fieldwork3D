@@ -89,17 +89,18 @@ export function orientOperatorSupportPalmOnShoulder(
  * Does NOT alter any of the game's existing primary/secondary hand IK.
  */
 export function orientLabPistolHand(scratch:OperatorPoseScratch,
- index:0|1,pitch:number,retention:boolean):void{
+ index:0|1,pitch:number,retention:boolean,weight=1):void{
  const output=scratch.armOutput;
  const hand=output.transforms[index*3+2];
  const q=output.rockQuaternion;
- const angle=index===1?(.16+.34*pitch):
-  (retention?.08:(.12+.30*pitch));
+ const w=Math.max(0,Math.min(1,weight));
+ const angle=(index===1?(.16+.34*pitch):
+  (retention?.08:(.12+.30*pitch)))*w;
  hand.quaternion.multiply(q.setFromAxisAngle(localZ,angle));
  if(index===0)
   hand.quaternion.multiply(q.setFromAxisAngle(localY,
-   retention?-.15:-.27));
- else hand.quaternion.multiply(q.setFromAxisAngle(localY,-.13));
+   (retention?-.15:-.27)*w));
+ else hand.quaternion.multiply(q.setFromAxisAngle(localY,-.13*w));
  output.handEuler[index].setFromQuaternion(hand.quaternion);
 }
 export function operatorHandTransform(scratch:OperatorPoseScratch,
