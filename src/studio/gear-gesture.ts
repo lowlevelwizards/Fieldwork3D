@@ -3,10 +3,13 @@ import type {OperatorPose} from '../breach-operator-animation-contract.ts';
 export type StudioGestureKind='helmet'|'watch'|'gear'|'stretch'|'settle';
 export type StudioGesture=Readonly<{kind:StudioGestureKind;weight:number}>;
 const smooth=(n:number)=>{const x=Math.max(0,Math.min(1,n));return x*x*(3-2*x);};
-export function studioGestureFor(slot:LoadoutSlot|null,component:string,looks:{headwear:string;wrist:string},cursor:number):StudioGestureKind|null{
- if(slot==='head')return looks.headwear!=='bare'?'helmet':null;
+export function studioGestureFor(slot:LoadoutSlot|null,component:string,looks:{headwear:string;wrist:string;armorStyle?:string;rigStyle?:string;beltStyle?:string;top?:string},cursor:number):StudioGestureKind|null{
+ if(slot==='head')return ['soviet-steel','pasgt','ach','mich-2001','mich-2002','m1-steel','ddr-m56'].includes(looks.headwear)?'helmet':null;
  if(slot==='hands'&&component==='wrist')return looks.wrist!=='wrist-none'?'watch':null;
- if(slot==='armor'||slot==='rig'||slot==='belt'||slot==='top')return 'gear';
+ if(slot==='armor')return looks.armorStyle&&looks.armorStyle!=='armor-bare'?'gear':null;
+ if(slot==='rig')return looks.rigStyle&&looks.rigStyle!=='no-rig'?'gear':null;
+ if(slot==='belt')return looks.beltStyle&&looks.beltStyle!=='no-belt'?'gear':null;
+ if(slot==='top')return looks.top&&looks.top!=='base-layer'?'gear':null;
  if(slot===null){const cues:StudioGestureKind[]=looks.wrist!=='wrist-none'?['stretch','settle','watch']:['stretch','settle'];return cues[Math.max(0,Math.floor(cursor))%cues.length];}
  return null;
 }

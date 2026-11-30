@@ -65,3 +65,11 @@ ST5c: atomic Unequip optional gear action through the existing standalone and co
 ST34/35a: Studio-only gear/helmet/wrist inspection gestures via existing held-one retention and single solved arm targets, with bounded head stretch and planted-foot knee-settle cue. Context checks, visibility/gesture interruption, no runtime gameplay inputs or state changes. Actual rendered contact, motion blends and device acceptance pending.
 
 ST5d: category-scoped clear, head/wrist/knee cosmetic removal, shared Standalone/Quick/Campaign authority. Explicit confirmations; no primary/clothing/footwear removal, and no partial publication on incompatible fit. Added category transaction witness; runtime acceptance pending.
+
+ST32b/ST37–38a: sidearm visual inspection cue sampled through existing sidearm pose inputs (no inventory changes), with context/gesture/visibility interruption. Expanded focused acceptance and actual browser saved-library return assertion; existing integrated suite covers desktop/portrait/landscape and authoritative Quick/Campaign commit/rollback. Native device visual review remains open. Model-specific inspection contact polish not claimed complete.
+
+ST34b/ST38b: gate gear gestures to actual worn item kinds, exercise real rig finite transforms/unchanged scales and return-to-base endpoints for each cue, and fix browser saved-library witness to enter Weapons then restore original Head context for the remainder of the established smoke. Pending CI.
+
+ST36b: cache the unchanged live Studio carry-placement ledger across pose frames, without sharing with thumbnail or clothes-only projections; clear on operator/snapshot change and disposal. Existing exact thumbnail key, bounded LRU, detached rig, renderer disposal retained. Native performance profiling remains open.
+
+ST9b: initial camera focus reads currently selected valid detail choices, including pre-existing rear goggles/side mounts; last explicit edit only wins when still available. Added focused camera witness. No extra camera focus when the component key is unchanged.

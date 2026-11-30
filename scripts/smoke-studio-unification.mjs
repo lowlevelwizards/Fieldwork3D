@@ -138,6 +138,15 @@ try{
     await page.getByRole('button',{name:'SAVE CURRENT',exact:true}).click();
     assert.ok(await page.evaluate(()=>JSON.parse(localStorage.getItem('fieldwork3d.operator-studio-presets.v1')??'{}').presets?.some(x=>x.name==='Studio acceptance')));
     await page.getByRole('button',{name:'BACK TO ITEMS',exact:true}).click();
+    await page.locator('[data-group="weapons"]').click();
+    await page.getByRole('button',{name:'Saved builds',exact:true}).click();
+    await page.locator('.fw-studio-arsenal-gallery .arsenal-shell').waitFor({state:'visible'});
+    assert.equal(await page.locator('.fw-studio-arsenal-editor').isHidden(),true,'saved library entry opened editor prematurely');
+    assert.ok(await page.locator('.fw-studio-arsenal-gallery').getByRole('button',{name:/Saved ·/}).count()>0,'saved build filter missing');
+    await page.locator('.fw-studio-header').getByRole('button',{name:'Back',exact:true}).click();
+    await preview.waitFor({state:'visible',timeout:30000});
+    assert.equal(await page.locator('[data-group="weapons"]').getAttribute('aria-pressed'),'true','saved builds return lost weapon category');
+    await page.locator('[data-group="head"]').click();
     await page.getByRole('button',{name:'Arsenal',exact:true}).click();
     await page.locator('.fw-studio-arsenal-gallery .arsenal-shell').waitFor({state:'visible'});
     await page.screenshot({path:output+'/desktop-arsenal.png'});

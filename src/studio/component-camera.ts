@@ -1,6 +1,11 @@
 import type {LoadoutSlot} from '../equipment-loadouts.ts';
 import type {EquipmentPreviewFocus} from '../equipment-preview.ts';
 export type StudioComponentFrame=Readonly<{key:string;area:EquipmentPreviewFocus;height:number;span:number;width:number;azimuth:number;headOffset?:number;rise:number}>;
+/** Prefer the last explicit edit only while it still exists in the current group. */
+export function studioDetailCameraChoice(choices:readonly {id:string;selected:boolean;disabled?:boolean}[],remembered=''):string{
+ if(remembered&&choices.some(c=>c.id===remembered&&!c.disabled))return remembered;
+ return choices.find(c=>c.selected&&!c.disabled)?.id??'';
+}
 /** Relative crops are presentation-only. Head anchor is the actual posed head joint. */
 export function studioComponentFrame(slot:LoadoutSlot,component='equipment',detail='',choice=''):StudioComponentFrame{
  const f=(key:string,area:EquipmentPreviewFocus,height:number,span:number,width:number,azimuth=.72,rise=.12,headOffset?:number):StudioComponentFrame=>({key,area,height,span,width,azimuth,rise,headOffset});
