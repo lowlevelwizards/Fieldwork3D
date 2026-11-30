@@ -70,11 +70,15 @@ export function validateBodyChoreography(clip:BodyChoreography):void{
 // Compile once at content load, never validate/clone on every pose frame.
 export function compileBodyChoreography(clip:BodyChoreography):BodyChoreography{
  validateBodyChoreography(clip);
- return Object.freeze({...clip,timing:Object.freeze({...clip.timing}),
+ return Object.freeze({version:1,format:'fieldwork-body-choreography',
+  id:clip.id,duration:clip.duration,mode:clip.mode,
+  timing:Object.freeze(clip.timing.kind==='event'?{kind:'event' as const}:
+   {kind:'contact-phase' as const,phase:clip.timing.phase}),
   mask:Object.freeze([...clip.mask]),
-  keys:Object.freeze(clip.keys.map(k=>Object.freeze({
-   ...k,value:Object.freeze({...k.value})}))),
-  markers:Object.freeze((clip.markers??[]).map(m=>Object.freeze({...m})))});
+  keys:Object.freeze(clip.keys.map(k=>Object.freeze({at:k.at,
+   ...(k.ease===undefined?{}:{ease:k.ease}),value:Object.freeze({...k.value})}))),
+  markers:Object.freeze((clip.markers??[]).map(m=>Object.freeze({
+   at:m.at,kind:m.kind,name:m.name})))});
 }
 export function readBodyChoreography(source:string):BodyChoreography{
  if(source.length>100000)throw Error('HA1: body choreography JSON too large');
@@ -157,8 +161,13 @@ export function composeBodyLayer(base:BodyPose,layer:BodySample|null,
   const target=layer.pose[c],from=base[c]??0;
   if(target===undefined||!Number.isFinite(target)||!Number.isFinite(from))
    continue;
-  const requested=layer.mode==='additive'?from+bounded(c,target):bounded(c,target);
-  result[c]=mix(from,bounded(c,requested),weight);
+  const limit=BODY_CHANNEL_LIMITS[c];
+  // Preserve pre-existing procedural excursions: an additive layer may
+  // move an out-of-range baseline toward its limit, never farther away.
+  const requested=layer.mode==='additive'?
+   clamp(from+bounded(c,target),Math.min(-limit,from),Math.max(limit,from)):
+   bounded(c,target);
+  result[c]=mix(from,requested,weight);
  }
  return result;
 }
@@ -169,6 +178,7 @@ export function blendBodyTransition(from:BodyPose,to:BodyPose,
  if(!Number.isFinite(age)||!Number.isFinite(duration)||duration<=0)
   return {...from};
  const t=smooth(weight01(age/duration)),result={...from};
+ if(t===0)return result;
  for(const c of mask){
   const a=from[c]??0,b=to[c]??0;
   if(Number.isFinite(a)&&Number.isFinite(b))result[c]=mix(a,b,t);
