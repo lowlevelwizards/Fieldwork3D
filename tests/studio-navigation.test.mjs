@@ -41,3 +41,5 @@ test('reentrant host callbacks cannot change route or close twice',()=>{
 });
 
 test('saved build entry is distinct from editing equipped build and restores category',()=>{const {nav}=setup();nav.selectCategory('primary');nav.openArsenal('primary',true);assert.equal(nav.route.browseSaved,true);nav.openArsenal('primary');assert.equal(nav.route.browseSaved,undefined);nav.openArsenal('primary',true);nav.back();assert.deepEqual(nav.route,{workspace:'operators',operatorId:'rook',category:'primary'});});
+
+test('secondary saved builds retain explicit library route',()=>{const {nav}=setup();nav.selectCategory('primary');nav.openArsenal('secondary',true);assert.equal(nav.route.browseSaved,true);nav.back();assert.equal(nav.route.category,'primary');});

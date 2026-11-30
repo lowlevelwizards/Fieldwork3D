@@ -87,7 +87,7 @@ export type SecondaryGalleryOpen=Readonly<{
  glock:(recipe:ReturnType<typeof factoryGlockRecipe>,onLibraryChange:()=>void)=>void;
  m9:(id:M9AppearanceId)=>void;
 }>;
-export function mountGlockArsenalGallery(open?:SecondaryGalleryOpen):{section:HTMLElement;activate:()=>void;setPaused:(value:boolean)=>void;dispose:()=>void;refreshSavedBuilds:()=>void}{
+export function mountGlockArsenalGallery(open?:SecondaryGalleryOpen):{section:HTMLElement;activate:()=>void;setPaused:(value:boolean)=>void;dispose:()=>void;refreshSavedBuilds:()=>void;showSavedBuilds:()=>void}{
  const {layout:section,heroMedia:feature,heroTitle:modelLabel,heroHint:desc,
   grid:cards,search,filters,count,openWorkbench,
   savedControls:savedActions}=createArsenalGalleryChrome('secondary');
@@ -286,5 +286,6 @@ export function mountGlockArsenalGallery(open?:SecondaryGalleryOpen):{section:HT
  };
  window.addEventListener('pagehide',dispose,{once:true});
  function refreshSavedBuilds(){if(!disposed&&activated){renderFilters();renderCards();}}
- return {section,activate,setPaused:previewQueue.setPaused,dispose,refreshSavedBuilds};
+ function showSavedBuilds(){if(disposed)return;filterState.value='saved';activate();refreshSavedBuilds();}
+ return {section,activate,setPaused:previewQueue.setPaused,dispose,refreshSavedBuilds,showSavedBuilds};
 }

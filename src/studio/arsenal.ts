@@ -106,7 +106,7 @@ export function createStudioArsenal(ports:StudioArsenalPorts,
    update(next:StudioRoute){
     if(disposed)return;if(next.workspace!=='arsenal')throw new Error('Arsenal route required');
     const changed=route.slot!==next.slot||route.operatorId!==next.operatorId||route.browseSaved!==next.browseSaved;route=next;
-    if(changed){retireEditor();gallery.showCategory(route.slot??'primary');if(route.browseSaved)gallery.refreshSavedBuilds?.();updateEquipped();}
+    if(changed){retireEditor();gallery.showCategory(route.slot??'primary');if(route.browseSaved){if(route.slot==='secondary')gallery.showSecondarySavedBuilds?.();else gallery.refreshSavedBuilds?.();}updateEquipped();}
    },
    dispose(){
     if(disposed)return;disposed=true;

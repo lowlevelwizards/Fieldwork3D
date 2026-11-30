@@ -3,7 +3,7 @@ import {confirmStudioAction} from './confirmation.ts';
 import {createEquipmentWorkspace} from '../ui/equipment-workspace.ts';
 import {captureStudioLabFixture,studioLabFixtureUrl} from '../studio-lab-fixture.ts';
 import {INSPECTION_POSES,type InspectionPoseId} from '../operator-inspection-poses.ts';
-import type {EquipmentThumbnailTarget} from '../equipment-preview.ts';
+import type {EquipmentThumbnailTarget,StudioCameraMemory} from '../equipment-preview.ts';
 import type {PreviewCarryLocation} from '../equipment-preview-carry-focus.ts';
 import type {LoadoutSlot} from '../equipment-loadouts.ts';
 import {studioClothingCategory,studioIdentityGroup} from './clothes-inspection.ts';
@@ -39,7 +39,7 @@ export type StudioEquipmentSnapshot=Readonly<{
  member:Member;sources:Sources;locked:boolean;arsenalDisabled?:boolean;
  thumbnailTarget:(slot:LoadoutSlot,id:string)=>EquipmentThumbnailTarget;
 }>;
-type PanelMount=(host:HTMLElement,id:string,view:{current:()=>boolean;preview:(member:Member)=>void;inspect:(location:PreviewCarryLocation)=>void;close:(message?:string)=>void})=>{dispose:()=>void};
+type PanelMount=(host:HTMLElement,id:string,view:{current:()=>boolean;preview:(member:Member)=>void;thumbnail:(member:Member,valid:()=>boolean)=>Promise<string|null>;inspect:(location:PreviewCarryLocation)=>void;close:(message?:string)=>void})=>{dispose:()=>void};
 export type StudioEquipmentPorts=Readonly<{
  readOperator:(id:string)=>StudioEquipmentSnapshot|null;
  readOriginal?:(id:string)=>Member|null;
@@ -64,6 +64,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
  const workspace=createWorkspace();
  const azimuths=new Map<string,number>();
  const zooms=new Map<string,number>();
+ const cameras=new Map<string,StudioCameraMemory>();
  const appearanceMemory=new Map<string,{groupId?:string;scroll:Map<string,number>;expanded?:Set<string>}>();
  const itemGroupMemory=new Map<string,string>();
  const weaponBrowseMemory=new Map<string,StudioWeaponBrowse>();
@@ -285,7 +286,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   let gallery:ReturnType<Workspace['mountGallery']>|null=null,railGeneration=0,railKey='',rosterKey='';
   const controls=new Map<string,HTMLButtonElement>();
   let restoreDraftView=false;
-  const rememberOrbit=()=>{if(!restoreDraftView&&!referenceActive&&!comparing&&activeId&&workspace.preview?.isReady()){azimuths.set(activeId,workspace.preview.getAzimuth());zooms.set(activeId,workspace.preview.getZoomScale());}};
+  const rememberOrbit=()=>{if(!restoreDraftView&&!referenceActive&&!comparing&&activeId&&workspace.preview?.isReady()){azimuths.set(activeId,workspace.preview.getAzimuth());zooms.set(activeId,workspace.preview.getZoomScale());cameras.set(activeId,workspace.preview.getStudioCameraMemory());}};
   function select(slot:LoadoutSlot){if(!disposed&&!identityOpen&&!referenceActive&&!comparing&&snapshot?.sources.has(slot))actions.selectCategory(route.category===slot?null:slot);}
   function setNote(message:string){note.textContent=message;note.hidden=!message;}
   function pulseEquippedCard(host:HTMLElement,selector:string){const card=host.querySelector<HTMLElement>(selector);if(card)card.classList.add('fw-studio-equip-confirmed');}
@@ -340,7 +341,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    referenceHost.append(content);
    try{referenceSession=mount(content,id,{current,preview:member=>{if(current()){
     const p=workspace.mountPreview(previewHost,member,'full',undefined,'studio');p.setOnTapSlot(null);p.clearTransientSelection();applyInspection(p);fitReferencePreview(p);
-   }},inspect:location=>{if(current())workspace.preview?.highlightCarryLocation(location);},close:message=>{if(current())closeReference(message);}});}catch{closeReference('Studio panel unavailable.');}
+   }},thumbnail:(member,valid)=>current()?workspace.preview?.renderModelThumbnailAsync({kind:'operator',weapon:member.weapon,appearanceSeed:member.appearanceSeed,equipment:member.loadout,weaponConfiguration:member.weaponConfiguration,wardrobe:member.wardrobe,magazines:member.magazines??[]},()=>current()&&valid())??Promise.resolve(null):Promise.resolve(null),inspect:location=>{if(current())workspace.preview?.highlightCarryLocation(location);},close:message=>{if(current())closeReference(message);}});}catch{closeReference('Studio panel unavailable.');}
   }
   function fitReferencePreview(p:NonNullable<Workspace['preview']>){p.resetZoom();p.refitStudioCamera();p.focusOn('full',false);p.orbitStudioTo(.72);}
   function focusComponent(slot:LoadoutSlot,component='equipment',detail='',force=false){
@@ -423,12 +424,13 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
      control(browse.expanded?'Carousel':'Expand catalog',()=>{if(browse.expanded){drawerOverride=null;syncDrawer();}updateBrowse({expanded:!browse.expanded});},browse.expanded);
      if(browse.query||browse.favoritesOnly)control('Clear filters',()=>updateBrowse({query:'',favoritesOnly:false}));
      if(!current.arsenalDisabled)control('Saved builds',()=>{if(!disposed&&!current.locked&&token===panelGeneration)actions.openArsenal('secondary',true);});
+     if(equipped&&!studioSecondaryOptions(models,browse.query,browse.favoritesOnly,secondaryFavorites).some(m=>m.id===equipped.model)){const shortcut=control('Equipped: '+(models.find(m=>m.id===equipped.model)?.name??equipped.model),()=>updateBrowse({query:'',favoritesOnly:false}));shortcut.dataset.equippedShortcut='true';}
      nav.after(quick,search);
     }
     const scrollKey=id+':'+secondaryTab;
     viewport.addEventListener('scroll',()=>{if(panel.isConnected)secondaryScroll.set(scrollKey,viewport.scrollLeft);},{passive:true});
     const variants=secondaryTab==='finish'?[['factory','Factory'],['black','Black'],['coyote','Coyote']] as const:secondaryTab==='optic'?[['none','Iron sights'],['micro','Micro red dot']] as const:[['none','No light'],['compact','Compact light']] as const;
-    const entries=secondaryTab==='models'||!equipped?studioSecondaryOptions(models,equipped?.model,browse.query,browse.favoritesOnly,secondaryFavorites):variants.map(([id,name])=>({id,name,recipe:{...equipped,customization:{...equipped.customization,[secondaryTab]:id}}}));
+    const entries=secondaryTab==='models'||!equipped?studioSecondaryOptions(models,browse.query,browse.favoritesOnly,secondaryFavorites):variants.map(([id,name])=>({id,name,recipe:{...equipped,customization:{...equipped.customization,[secondaryTab]:id}}}));
     const chooseRecipe=(recipe:GlockRecipe|null)=>{if(disposed||token!==panelGeneration||current.locked)return;const quote=ports.secondary?.quote(id,recipe);if(!quote?.ok){setNote(quote?.reason??'Secondary change unavailable.');return;}const apply=()=>{const ok=ports.secondary?.choose(id,recipe);refresh();if(!ok)setNote('Secondary change unavailable.');else {if(quote.autoBelt)setNote('Duty Belt and holster fitted automatically.');workspace.preview?.playStudioEquipFeedback('primary',false);pulseEquippedCard(itemHost,'[data-secondary-gallery] [data-equipped="true"]');}};if(quote.autoBelt)confirmStudio('Fit Duty Belt','Existing carried equipment will be retained if it fits.',apply,()=>!referenceActive&&!comparing&&token===panelGeneration&&snapshot?.member.id===id&&!snapshot.locked);else apply();};
     const thumbJobs=new Map<HTMLElement,{frame:HTMLElement;target:EquipmentThumbnailTarget}>();
     for(const entry of entries){
@@ -618,7 +620,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    }}
    showCategory();
    // Context selection can reset framing; restore the draft orbit only after it has settled on its component.
-   if(restoreView&&!changed){preview.setAzimuth(azimuths.get(id)??.72);preview.setZoomScale(zooms.get(id)??1);}
+   if(restoreView&&!changed){const memory=cameras.get(id);if(memory)preview.restoreStudioCameraMemory(memory);else{preview.setAzimuth(azimuths.get(id)??.72);preview.setZoomScale(zooms.get(id)??1);}}
   }
   function backFromEquipment():boolean{
    if(identityOpen){identityOpen=false;clothesOverride=null;drawerOverride=null;showCategory();return true;}

@@ -482,3 +482,9 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 .fw-studio-carry-ammo{display:grid;gap:4px;margin-top:6px}
 .fw-studio-carry-ammo>small{color:var(--fw-text-muted);font-size:12px}
 @media(orientation:portrait) and (max-height:680px){.fw-studio-drawer-header :is(.fw-studio-subcategories,.fw-studio-appearance-picker,.fw-studio-drawer-tabs){padding-block:0;margin-block:0}}
+
+/* SX25: portrait previews from the actual authored look, with textile fallback. */
+.fw-studio-reference-host .reference-operator-thumbnail{display:grid;place-items:center;aspect-ratio:5/7;max-height:132px;overflow:hidden;background:#263830;color:var(--fw-text-muted)}
+.fw-studio-reference-host .reference-operator-thumbnail img{width:100%;height:100%;object-fit:contain}
+.fw-studio-reference-host .reference-card:has(.reference-operator-thumbnail) .reference-pattern{height:12px}
+.fw-studio-reference-host .reference-card[aria-pressed=true]{border-color:#fff;background:var(--fw-panel-raised)}

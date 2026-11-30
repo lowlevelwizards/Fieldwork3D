@@ -49,7 +49,7 @@ export function createStudioNavigation(input:StudioContext,ports:StudioNavigatio
   if(closed||transitioning)return false;
   if(slot&&!route.operatorId)return false;
   const previous=route.workspace==='operators'?route:returnRoute;
-  return change({workspace:'arsenal',operatorId:route.operatorId,slot,...(browseSaved&&slot==='primary'?{browseSaved:true as const}:{})},previous);
+  return change({workspace:'arsenal',operatorId:route.operatorId,slot,...(browseSaved&&slot!==null?{browseSaved:true as const}:{})},previous);
  }
  function back():boolean{
   if(closed||transitioning)return false;
