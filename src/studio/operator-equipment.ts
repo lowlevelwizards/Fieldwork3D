@@ -3,7 +3,7 @@ import {confirmStudioAction} from './confirmation.ts';
 import {createEquipmentWorkspace} from '../ui/equipment-workspace.ts';
 import {captureStudioLabFixture,studioLabFixtureUrl} from '../studio-lab-fixture.ts';
 import {INSPECTION_POSES,type InspectionPoseId} from '../operator-inspection-poses.ts';
-import type {EquipmentThumbnailTarget} from '../equipment-preview.ts';
+import type {EquipmentThumbnailTarget,StudioCameraMemory} from '../equipment-preview.ts';
 import type {PreviewCarryLocation} from '../equipment-preview-carry-focus.ts';
 import type {LoadoutSlot} from '../equipment-loadouts.ts';
 import {studioClothingCategory,studioIdentityGroup} from './clothes-inspection.ts';
@@ -64,6 +64,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
  const workspace=createWorkspace();
  const azimuths=new Map<string,number>();
  const zooms=new Map<string,number>();
+ const cameras=new Map<string,StudioCameraMemory>();
  const appearanceMemory=new Map<string,{groupId?:string;scroll:Map<string,number>;expanded?:Set<string>}>();
  const itemGroupMemory=new Map<string,string>();
  const weaponBrowseMemory=new Map<string,StudioWeaponBrowse>();
@@ -285,7 +286,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   let gallery:ReturnType<Workspace['mountGallery']>|null=null,railGeneration=0,railKey='',rosterKey='';
   const controls=new Map<string,HTMLButtonElement>();
   let restoreDraftView=false;
-  const rememberOrbit=()=>{if(!restoreDraftView&&!referenceActive&&!comparing&&activeId&&workspace.preview?.isReady()){azimuths.set(activeId,workspace.preview.getAzimuth());zooms.set(activeId,workspace.preview.getZoomScale());}};
+  const rememberOrbit=()=>{if(!restoreDraftView&&!referenceActive&&!comparing&&activeId&&workspace.preview?.isReady()){azimuths.set(activeId,workspace.preview.getAzimuth());zooms.set(activeId,workspace.preview.getZoomScale());cameras.set(activeId,workspace.preview.getStudioCameraMemory());}};
   function select(slot:LoadoutSlot){if(!disposed&&!identityOpen&&!referenceActive&&!comparing&&snapshot?.sources.has(slot))actions.selectCategory(route.category===slot?null:slot);}
   function setNote(message:string){note.textContent=message;note.hidden=!message;}
   function pulseEquippedCard(host:HTMLElement,selector:string){const card=host.querySelector<HTMLElement>(selector);if(card)card.classList.add('fw-studio-equip-confirmed');}
@@ -619,7 +620,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    }}
    showCategory();
    // Context selection can reset framing; restore the draft orbit only after it has settled on its component.
-   if(restoreView&&!changed){preview.setAzimuth(azimuths.get(id)??.72);preview.setZoomScale(zooms.get(id)??1);}
+   if(restoreView&&!changed){const memory=cameras.get(id);if(memory)preview.restoreStudioCameraMemory(memory);else{preview.setAzimuth(azimuths.get(id)??.72);preview.setZoomScale(zooms.get(id)??1);}}
   }
   function backFromEquipment():boolean{
    if(identityOpen){identityOpen=false;clothesOverride=null;drawerOverride=null;showCategory();return true;}
