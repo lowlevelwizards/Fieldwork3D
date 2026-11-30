@@ -2,6 +2,7 @@
  * Visual IK cannot teleport planted feet, modify motor position, or decide a
  * new footfall. Replay uses recorded targets, not accumulated render state.
  */
+import {patientExpression} from './breach-authored-transport.ts';
 import {patientAnkleOffset} from './breach-transport-patient-pose.ts';
 import type {LowerBodyExpression} from './breach-lower-body-expression.ts';
 import type {BodyPose} from './breach-body-choreography.ts';
@@ -132,14 +133,16 @@ export function applyOperatorLegIK(r:OperatorRig,p:OperatorPose,
     relative.copy(hipLocal).addScaledVector(offset,maxReach/length);
   }
   const pole=scratch.legPoles[i];
+  const casualty=p.authoredTransportPreview&&p.down&&p.transportPatient?patientExpression(p.transportPatient):undefined;
   // HA2 changes only the preferred knee plane. The existing target and
   // fixed limb lengths are unchanged. Restore scratch immediately.
   if(authored||lowerExpression)pole.set(4.5+(lowerExpression?.kneeForward[i]??0),0,sign*(1.1+
     (i===0?authored?.kneeLeftOutward??0:authored?.kneeRightOutward??0)+
     (lowerExpression?.kneeOutward[i]??0)));
+  if(casualty){pole.x+=casualty.kneeForward;pole.z+=sign*casualty.kneeOutward;}
   const leg=solveTwoBone(hipLocal,relative,LEG_UPPER_LENGTH,LEG_LOWER_LENGTH,
     pole,LEG_LIMITS,foot.bend,scratch.legs[i]);
-  if(authored||lowerExpression)pole.set(4.5,0,sign*1.1);
+  if(authored||lowerExpression||casualty)pole.set(4.5,0,sign*1.1);
   foot.bend.copy(leg.bendPlane);
   foot.outOfReach=!leg.reached;
   // Never shift a scheduled foot to hide an unreachable knee. The tiny

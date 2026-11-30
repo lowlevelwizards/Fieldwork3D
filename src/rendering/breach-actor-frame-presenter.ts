@@ -23,6 +23,7 @@ export type ActorSceneReconciliationHost<T extends FrameActorVisual>={
  retireMissingHostile?:(id:string)=>void;
  authoredNpc?:boolean;
  npcHistory?:boolean;
+ authoredTransport?:boolean;
 };
 export function reconcileSceneActorLifetimes<T extends FrameActorVisual>(
  s:Session,host:ActorSceneReconciliationHost<T>,omniscient:boolean,
@@ -60,6 +61,6 @@ export function reconcileSceneActorLifetimes<T extends FrameActorVisual>(
    // Hidden rigs have no draw/physics effect; re-pose on the very first
    // visible frame (including replay seeks) rather than every hidden RAF.
    rig.root.visible=visible;
-   if(visible)updateCivilianRig(rig,civil,s.seconds,undefined,readTransportPatientPose(civil,s.operators),host.authoredNpc,host.npcHistory);
+   if(visible)updateCivilianRig(rig,civil,s.seconds,undefined,readTransportPatientPose(civil,s.operators),host.authoredNpc,host.npcHistory,host.authoredTransport);
  }
 }

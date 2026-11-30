@@ -50,9 +50,9 @@ function draw(){
  patient.root.position.set(t.patient.x,0,t.patient.y);
  const busy=t.stage!=='released',supported=sling!=='sling-none';
  const retentionMode=sling==='sling-single-point'?'front-slung':'side-slung';
- poseOperator(patient,{...base,x:t.patient.x,z:t.patient.y,heading:Math.PI,seconds:t.time,down:true,downProgress:1,injury:3,
+ poseOperator(patient,{...base,authoredTransportPreview:new URLSearchParams(location.search).get('ha12')!=='0',x:t.patient.x,z:t.patient.y,heading:Math.PI,seconds:t.time,down:true,downProgress:1,injury:3,
   unarmedPreview:neutral,worldWeaponReleased:!neutral,equipment:neutral?civilianSharedEquipment():kit,transportPatient:t.pose},0);
- poseOperator(carrier,{...base,x:t.carrier.x,z:t.carrier.y,heading,travelYaw:t.heading,seconds:t.time,
+ poseOperator(carrier,{...base,authoredTransportPreview:new URLSearchParams(location.search).get('ha12')!=='0',x:t.carrier.x,z:t.carrier.y,heading,travelYaw:t.heading,seconds:t.time,
   velocity:t.speed,stride:t.stride,equipment:kit,weaponConfiguration:config,gait:'walk',
   primaryGrounded:busy&&!supported,retentionTransition:busy&&supported?{mode:retentionMode,desired:retentionMode,weight:1}:undefined,
   transportContact:t.contact,loadedTransport:t.pose?{mode:m,patientId:'patient',patient:t.patient,heading:t.heading,patientPose:t.pose}:undefined},0);

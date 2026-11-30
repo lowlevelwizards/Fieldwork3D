@@ -212,6 +212,7 @@ export class TacticalScene3D{
   // already has the P1 epoch cache. Explicit 0 retains the diagnostic A/B.
   private readonly authoredLocomotionPreview=new URLSearchParams(location.search).get('ha2')!=='0';
   private readonly authoredLowerBodyPreview=new URLSearchParams(location.search).get('ha3')!=='0';
+  private readonly authoredTransportPreview=new URLSearchParams(location.search).get('ha12')!=='0';
   private readonly authoredNpcPreview=new URLSearchParams(location.search).get('ha11')!=='0';
   private readonly authoredTraumaPreview=new URLSearchParams(location.search).get('ha10')!=='0';
   private readonly authoredInteractionPreview=new URLSearchParams(location.search).get('ha9')!=='0';
@@ -2535,6 +2536,7 @@ export class TacticalScene3D{
       scene:this.scene,actors:this.actors,civilianRigs:this.civilianRigs,
       actorIds:this.frameActorIds,civilianIds:this.frameCivilianIds,
       authoredNpc:this.authoredNpcPreview,
+      authoredTransport:this.authoredTransportPreview,
       npcHistory:!replay,
       retireMissingHostile:id=>this.retireHostileActor(id)
     },omniscient,replayDisclosurePolicy);
@@ -2928,6 +2930,7 @@ export class TacticalScene3D{
         authoredIdlePreview:this.authoredIdlePreview,
         authoredInteractionPreview:this.authoredInteractionPreview,
         authoredTraumaPreview:this.authoredTraumaPreview,
+        authoredTransportPreview:this.authoredTransportPreview,
         npcHistory:!replay,
         npcExpressionEvidence:this.authoredNpcPreview&&actor.side==='red'?
           {kind:'hostile',physical:hostilePhysicalityAt(actor,poseSeconds)}:undefined,
