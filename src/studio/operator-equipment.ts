@@ -475,7 +475,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
     if(itemPicker){
      itemPicker.hidden=!itemGroups.length;
      itemPicker.replaceChildren();
-     for(const entry of [{id:'equipment',label:slot==='head'?'Headwear':'Equipment'},...itemGroups]){
+     for(const entry of [{id:'equipment',label:SLOT_NAMES[slot]??'Items'},...itemGroups]){
       const button=doc.createElement('button');button.type='button';button.dataset.itemGroup=entry.id;button.textContent=entry.label;button.setAttribute('aria-pressed',String(entry.id===activeGroup));
       button.addEventListener('click',()=>{if(!disposed&&token===panelGeneration&&entry.id!==activeGroup){itemGroupMemory.set(itemKey,entry.id);showCategory();}});itemPicker.append(button);
      }
@@ -549,7 +549,13 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
      if(state.query){const clear=doc.createElement('button');clear.type='button';clear.textContent='Clear';clear.addEventListener('click',()=>change({query:''}));search.append(clear);}
      weaponFilters.append(quick,search);
      if(!current.arsenalDisabled){const library=doc.createElement('button');library.type='button';library.className='fw-studio-weapon-favorite';library.textContent='Saved builds';library.disabled=current.locked;library.addEventListener('click',()=>{if(!disposed&&!current.locked&&token===panelGeneration)actions.openArsenal('primary',true);});quick.append(library);}
-     const filtered=new Map(current.sources);filtered.set('primary',{value:source.value,options:studioWeaponOptions(all,equipped,state,weaponFavorites)});gallerySources=filtered;
+     const matches=studioWeaponOptions(all,equipped,state,weaponFavorites);
+     const filtered=new Map(current.sources);filtered.set('primary',{value:source.value,options:matches});gallerySources=filtered;
+     if(!matches.some(o=>o.value===source.value)){
+      const equippedOption=all.find(o=>o.value===source.value);const shortcut=doc.createElement('button');shortcut.type='button';shortcut.className='fw-studio-weapon-favorite';shortcut.dataset.equippedShortcut='true';shortcut.textContent='Equipped: '+(equippedOption?studioWeaponMetadata(equippedOption,equipped).name:source.value);shortcut.addEventListener('click',()=>change(defaultStudioWeaponBrowse()));quick.prepend(shortcut);
+      if(!current.arsenalDisabled){const edit=doc.createElement('button');edit.type='button';edit.className='fw-studio-weapon-favorite';edit.textContent='Edit equipped attachments';edit.disabled=current.locked;edit.addEventListener('click',()=>{if(!disposed&&!current.locked&&token===panelGeneration)actions.openArsenal('primary');});quick.append(edit);}
+     }
+     if(!matches.length){const empty=doc.createElement('p');empty.className='fw-studio-weapon-empty';empty.textContent='No matching weapons. Clear filters to browse all models.';weaponFilters.append(empty);}
 
 
     }
