@@ -172,6 +172,8 @@ export type OperatorPose={
   authoredHandlingPreview?:boolean;
   /** HA7 optional manipulation accents; action owner and prop identity are unchanged. */
   authoredManipulationPreview?:boolean;
+  /** HA8 deterministic idle personality candidate. */
+  authoredIdlePreview?:boolean;
   authoredPostureWeight?:number;
   momentumChoreography?:MomentumChoreography;
   /** HA2 diagnostic visual load fraction, not gameplay encumbrance. */
