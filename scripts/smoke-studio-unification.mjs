@@ -246,6 +246,17 @@ try{
        assert.equal(await cards.filter({hasText:'MP5A3'}).count(),1);
        await page.getByRole('button',{name:'Clear filters',exact:true}).click();
        assert.equal(await cards.count(),allCount);
+       const equippedId=await gallery.locator('[data-item-id][data-equipped="true"]').getAttribute('data-item-id');
+       const model=gallery.locator('.fw-studio-weapon-card').filter({has:page.locator('[data-item-id][data-equipped="false"]')}).first();
+       const modelId=await model.locator('[data-item-id]').getAttribute('data-item-id');
+       const favorite=model.locator('.fw-studio-card-favorite');assert.equal(await favorite.getAttribute('aria-pressed'),'false');
+       await favorite.click();assert.equal(await favorite.getAttribute('aria-pressed'),'true');
+       assert.equal(await gallery.locator('[data-item-id][data-equipped="true"]').getAttribute('data-item-id'),equippedId,'favorite equipped an alternative');
+       await page.locator('[data-weapon-browse="favorites"]').click();assert.equal(await cards.count(),2);
+       assert.equal(await gallery.locator('[data-item-id="'+modelId+'"]').count(),1);
+       await page.getByRole('button',{name:'Clear filters',exact:true}).click();await model.locator('.fw-studio-card-favorite').click();
+       await page.getByRole('button',{name:'Expand catalog',exact:true}).click();assert.equal(await gallery.getAttribute('data-expanded-catalog'),'true');assert.equal(await cards.count(),allCount);
+       await page.getByRole('button',{name:'Carousel',exact:true}).click();assert.equal(await gallery.getAttribute('data-expanded-catalog'),null);
       }
       for(let i=0;i<await cards.count();i++){
        const card=cards.nth(i);await card.scrollIntoViewIfNeeded();
