@@ -280,7 +280,8 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   const detailCameraChoices=new Map<string,string>();
   let gallery:ReturnType<Workspace['mountGallery']>|null=null,railGeneration=0,railKey='',rosterKey='';
   const controls=new Map<string,HTMLButtonElement>();
-  const rememberOrbit=()=>{if(activeId&&workspace.preview?.isReady()){azimuths.set(activeId,workspace.preview.getAzimuth());zooms.set(activeId,workspace.preview.getZoomScale());}};
+  let restoreDraftView=false;
+  const rememberOrbit=()=>{if(!restoreDraftView&&!referenceActive&&!comparing&&activeId&&workspace.preview?.isReady()){azimuths.set(activeId,workspace.preview.getAzimuth());zooms.set(activeId,workspace.preview.getZoomScale());}};
   function select(slot:LoadoutSlot){if(!disposed&&!identityOpen&&!referenceActive&&!comparing&&snapshot?.sources.has(slot))actions.selectCategory(route.category===slot?null:slot);}
   function setNote(message:string){note.textContent=message;note.hidden=!message;}
   function pulseEquippedCard(host:HTMLElement,selector:string){const card=host.querySelector<HTMLElement>(selector);if(card)card.classList.add('fw-studio-equip-confirmed');}
@@ -294,12 +295,12 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    if(disposed||referenceActive||comparing||!snapshot)return;
    const original=ports.readOriginal?.(snapshot.member.id);
    if(!original||JSON.stringify(original)===JSON.stringify(snapshot.member))return;
-   comparing=true;panelGeneration++;workspace.beginRender();gallery=null;
+   rememberOrbit();restoreDraftView=true;comparing=true;panelGeneration++;workspace.beginRender();gallery=null;
    if(appearanceHost)clearStudioAppearance(appearanceHost);
    drawer.hidden=true;rail.hidden=true;if(roster)roster.inert=true;operatorMenuToggle.disabled=true;
    setPopup(null);returnToDraft.hidden=false;root.dataset.comparing='true';
    const p=workspace.mountPreview(previewHost,original,'full',undefined,'studio');
-   p.setOnTapSlot(null);p.clearTransientSelection();applyInspection(p);p.focusOn('full',false);
+   p.setOnTapSlot(null);p.clearTransientSelection();applyInspection(p);fitReferencePreview(p);
    setNote('Saved look · Your unapplied changes are unchanged.');updateComparisonButton();
   }
   function endComparisonChrome(){
@@ -317,11 +318,12 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   }
   function openReference(kind:'references'|'carry'|'presets'='references'){
    const mount=ports[kind];if(disposed||referenceActive||comparing||!snapshot||!referenceHost||!mount)return;
+   rememberOrbit();restoreDraftView=true;
    const id=snapshot.member.id,token=++referenceGeneration;drawerBody.scrollTop=0;referenceActive=true;setPopup(null);updateComparisonButton();
    identityOpen=false;setColorOpen(false);if(kind!=='carry')libraryChoice=kind;
    panelGeneration++;workspace.retireGallery();gallery=null;if(appearanceHost)clearStudioAppearance(appearanceHost);
    subnav.hidden=true;weaponFilters.hidden=true;if(tabs)tabs.hidden=true;if(itemPicker)itemPicker.hidden=true;itemHost.hidden=true;if(appearanceHost)appearanceHost.hidden=true;
-   drawer.hidden=false;drawerOverride=null;drawerSuggested=2;syncDrawer();referenceHost.hidden=false;root.dataset.referenceOpen='true';root.dataset.panelKind=kind;rail.hidden=true;workspace.preview?.setOnTapSlot(null);
+   drawer.hidden=false;drawerOverride=null;drawerSuggested=2;syncDrawer();referenceHost.hidden=false;root.dataset.referenceOpen='true';root.dataset.panelKind=kind;rail.hidden=true;workspace.preview?.setOnTapSlot(null);if(workspace.preview){workspace.preview.clearTransientSelection();applyInspection(workspace.preview);fitReferencePreview(workspace.preview);}
    if(roster)roster.inert=true;setOperatorMenu(false);operatorMenuToggle.disabled=true;historyControls.hidden=true;identityActions.hidden=true;if(libraryButton)libraryButton.disabled=true;if(carryButton)carryButton.disabled=true;
    const current=()=>!disposed&&referenceActive&&token===referenceGeneration&&route.operatorId===id;
    const content=doc.createElement('div');content.className='fw-studio-library-content';
@@ -333,9 +335,10 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    }
    referenceHost.append(content);
    try{referenceSession=mount(content,id,{current,preview:member=>{if(current()){
-    const p=workspace.mountPreview(previewHost,member,'full',undefined,'studio');p.setOnTapSlot(null);p.clearTransientSelection();applyInspection(p);p.focusOn('full',false);
+    const p=workspace.mountPreview(previewHost,member,'full',undefined,'studio');p.setOnTapSlot(null);p.clearTransientSelection();applyInspection(p);fitReferencePreview(p);
    }},inspect:location=>{if(current())workspace.preview?.highlightCarryLocation(location);},close:message=>{if(current())closeReference(message);}});}catch{closeReference('Studio panel unavailable.');}
   }
+  function fitReferencePreview(p:NonNullable<Workspace['preview']>){p.resetZoom();p.refitStudioCamera();p.focusOn('full',false);p.orbitStudioTo(.72);}
   function focusComponent(slot:LoadoutSlot,component='equipment',detail='',force=false){
    activeCameraComponent=component;activeCameraDetail=detail;syncIdleVariation();
    const group=detail&&snapshot&&ports.appearance?ports.appearance.groups(snapshot.member,slot).find(g=>g.id===detail):undefined;
@@ -586,7 +589,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    if(!snapshot){activeId=null;railKey='';railGeneration++;rail.replaceChildren();controls.clear();workspace.releasePreview();drawer.hidden=true;setNote('Select an available operator.');return;}
    const id=snapshot.member.id,changed=id!==activeId;
    const preview=workspace.mountPreview(previewHost,snapshot.member,'full',azimuths.get(id),'studio');
-   if(changed){lastContextSlot=undefined;preview.setAzimuth(azimuths.get(id)??.72);preview.setZoomScale(zooms.get(id)??1);}
+   if(changed||restoreDraftView){lastContextSlot=undefined;preview.setAzimuth(azimuths.get(id)??.72);preview.setZoomScale(zooms.get(id)??1);restoreDraftView=false;}
    activeId=id;preview.setOnTapSlot(select);applyInspection(preview);
    const nextRailKey=JSON.stringify([id,STUDIO_GROUPS.map(g=>g.slots.filter(s=>snapshot?.sources.has(s)))]);
    if(nextRailKey!==railKey){railKey=nextRailKey;railGeneration++;rail.replaceChildren();controls.clear();
