@@ -147,6 +147,9 @@ try{
     await page.getByLabel('Preset name',{exact:true}).fill('Studio acceptance');
     await page.getByRole('button',{name:'SAVE CURRENT',exact:true}).click();
     const preset=page.locator('[data-preset-name="Studio acceptance"]');assert.equal(await preset.getAttribute('aria-pressed'),'true');assert.equal(await page.locator('.fw-studio-library-content select[aria-label="Saved configuration"]').count(),0);await page.getByRole('button',{name:'New preset',exact:true}).click();assert.equal(await preset.getAttribute('aria-pressed'),'false');await preset.click();assert.equal(await page.getByLabel('Preset name',{exact:true}).inputValue(),'Studio acceptance');
+    assert.equal(await page.locator('.fw-studio-preset-preview-label').textContent(),'Preview only · not applied');
+    const stored=await page.evaluate(()=>localStorage.getItem('fieldwork3d.operator-studio-presets.v1'));await page.getByRole('button',{name:'DELETE',exact:true}).click();const deletion=page.getByRole('dialog',{name:'Delete preset'});await deletion.getByRole('button',{name:'Cancel',exact:true}).click();assert.equal(await page.evaluate(()=>localStorage.getItem('fieldwork3d.operator-studio-presets.v1')),stored,'cancel mutated preset library');
+    await page.getByRole('button',{name:'SAVE CURRENT',exact:true}).click();const replace=page.getByRole('dialog',{name:'Replace preset'});await replace.getByRole('button',{name:'Cancel',exact:true}).click();assert.equal(await page.evaluate(()=>localStorage.getItem('fieldwork3d.operator-studio-presets.v1')),stored);
     assert.ok(await page.evaluate(()=>JSON.parse(localStorage.getItem('fieldwork3d.operator-studio-presets.v1')??'{}').presets?.some(x=>x.name==='Studio acceptance')));
     await page.getByRole('button',{name:'BACK TO ITEMS',exact:true}).click();
     await page.locator('[data-group="weapons"]').click();
