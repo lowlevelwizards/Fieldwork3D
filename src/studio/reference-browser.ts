@@ -6,7 +6,7 @@ import {previewStudioReference,previewStudioProposal,type ReferenceSelection} fr
 import type {RosterMember} from '../breach-roster.ts';
 export function mountStudioReferences(host:HTMLElement,ports:{
  read:()=>RosterMember|null;locked:()=>boolean;current:()=>boolean;
- preview:(member:RosterMember)=>void;apply:(selection:ReferenceSelection)=>boolean;canApplyEquipment?:()=>boolean;close:(message?:string)=>void;
+ preview:(member:RosterMember)=>void;thumbnail?:(member:RosterMember,valid:()=>boolean)=>Promise<string|null>;apply:(selection:ReferenceSelection)=>boolean;canApplyEquipment?:()=>boolean;close:(message?:string)=>void;
 }){
  let disposed=false;
  const active=()=>!disposed&&ports.current();
@@ -27,6 +27,7 @@ export function mountStudioReferences(host:HTMLElement,ports:{
  };
  browser=new FactionReferenceBrowser(panel,{
   studioPresentation:true,
+  renderLookThumbnail:ports.thumbnail?(id,valid)=>{const m=read();if(!m||!valid())return Promise.resolve(null);try{return ports.thumbnail!(previewStudioReference(m,id),()=>active()&&valid());}catch{return Promise.resolve(null);}}:undefined,
   onPreview:preview,onComparePreview:id=>{const m=read();if(!m)return;if(!id){preview(browser.selectedId);return;}try{ports.preview(previewStudioReference(m,id));status.textContent='Comparison preview only · selected look unchanged.';}catch{status.textContent='Comparison preview unavailable.';}},onClose:()=>{if(active())ports.close();},
   compatibility:id=>{const m=read();return m?referenceLookForKit(id,m.loadout,m.wardrobe):{substituted:[],lostPrints:[]};},
   proposalBaseline:()=>read()?.loadout,
