@@ -84,6 +84,7 @@ export class FactionReferenceBrowser{
  private detailExpanded=false;
  private retireLookThumbnails:(()=>void)|null=null;
  private lookGeneration=0;
+ private retireCompareThumbnails:(()=>void)|null=null;
  private timelineHasMatch=true;
  private readonly summary:HTMLElement;
  private readonly apply:HTMLButtonElement;
@@ -226,7 +227,7 @@ export class FactionReferenceBrowser{
   this.renderList();this.renderDetail();
   this.hooks.onPreview(this.chosen);
  }
- hide(){this.lookGeneration++;this.retireLookThumbnails?.();this.retireLookThumbnails=null;this.clearProposal();this.root.hidden=true;}
+ hide(){this.retireCompareThumbnails?.();this.retireCompareThumbnails=null;this.lookGeneration++;this.retireLookThumbnails?.();this.retireLookThumbnails=null;this.clearProposal();this.root.hidden=true;}
  select(id:string){
   if(!FACTION_REFERENCES.some(x=>x.id===id))return;
   this.clearProposal();this.chosen=id;this.detailExpanded=false;
@@ -458,7 +459,10 @@ export class FactionReferenceBrowser{
   }
   left.value=this.gearCompareFrom;right.value=this.gearCompareTo;
   const result=el('div','reference-evolution-diff');
+  const portraits=el('div','reference-compare-portraits');let portraitGeneration=0;
+  const renderPortraits=()=>{const generation=++portraitGeneration;this.retireCompareThumbnails?.();this.retireCompareThumbnails=null;portraits.replaceChildren();if(!compare.open||!this.hooks.renderLookThumbnail)return;const jobs=new Map<HTMLElement,{frame:HTMLElement;target:string}>();for(const [index,field] of [left,right].entries()){if(!field.value)continue;const card=el('figure','reference-compare-portrait');const frame=el('div','reference-operator-thumbnail','…');frame.dataset.thumbnail='pending';const label=el('figcaption','',(index===0?'A · ':'B · ')+(field.selectedOptions[0]?.textContent??field.value));card.append(frame,label);portraits.append(card);jobs.set(card,{frame,target:field.value});}this.retireCompareThumbnails=scheduleStudioThumbnails(portraits,jobs,id=>this.hooks.renderLookThumbnail!(id,()=>generation===portraitGeneration&&compare.open&&portraits.isConnected&&!this.root.hidden));};
   const paint=()=>{
+   renderPortraits();
    const a=visuals.find(x=>x.referenceId===left.value);
    const b=visuals.find(x=>x.referenceId===right.value);
    if(!a||!b){result.replaceChildren();return;}
@@ -489,7 +493,7 @@ export class FactionReferenceBrowser{
   });
   controls.append(left,right);
   if(this.hooks.studioPresentation&&this.hooks.onComparePreview){const visual=el('div','reference-compare-visual');const a=el('button','','Preview first');const b=el('button','','Preview second');const reset=el('button','','Return to selected look');for(const button of [a,b,reset])button.type='button';a.addEventListener('click',()=>{if(left.value)this.hooks.onComparePreview?.(left.value);});b.addEventListener('click',()=>{if(right.value)this.hooks.onComparePreview?.(right.value);});reset.addEventListener('click',()=>this.hooks.onComparePreview?.(null));visual.append(a,b,reset);controls.append(visual);}
-  compare.append(controls,result);paint();
+  if(this.hooks.studioPresentation&&this.hooks.renderLookThumbnail){compare.addEventListener('toggle',renderPortraits);compare.append(controls,portraits,result);}else compare.append(controls,result);paint();
   panel.append(compare);
   if(selected.contentDemand.length){
    const demand=el('details','reference-evolution-demand');
@@ -509,6 +513,7 @@ export class FactionReferenceBrowser{
  }
  /** Research coverage does not require a 3D appearance snapshot. */
  private renderHistorical(){
+  this.retireCompareThumbnails?.();this.retireCompareThumbnails=null;
   const active=this.timelineMode&&(!this.hooks.studioPresentation||this.researchOpen)?timelineById(this.timeline.value):undefined;
   this.historicalPanel.hidden=!active;
   this.historicalPanel.replaceChildren();
