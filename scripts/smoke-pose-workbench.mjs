@@ -119,6 +119,7 @@ try{
   if(!(await page.locator('#wbTimelinePlay').innerText())
     .includes('PAUSE'))throw Error('A1 mobile playback did not start');
   await page.locator('#wbTimelinePlay').click();
+  await page.locator('#wbTimelineTime').evaluate(e=>{e.value='600';e.dispatchEvent(new Event('input',{bubbles:true}));});
   const frameBefore=Number(await page.locator('#wbTimelineTime').inputValue());
   await page.locator('#wbFrameBack').click();
   if(Number(await page.locator('#wbTimelineTime').inputValue())>=frameBefore)

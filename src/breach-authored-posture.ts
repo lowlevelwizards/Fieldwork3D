@@ -118,3 +118,16 @@ export function feasiblePostureOffset(hip:Point,ankles:readonly [Point,Point],dy
  }
  return 0;
 }
+
+/** Editor-only three-axis request. Keep both real ankle targets and never
+ * worsen either leg's existing reach gap. Return a coupled feasible fraction. */
+export function feasibleWorkbenchHipOffset(hip:Point,ankles:readonly [Point,Point],offset:Point):Point{
+ if(![hip,offset,...ankles].every(p=>[p.x,p.y,p.z].every(Number.isFinite)))return {x:0,y:0,z:0};
+ const a=gap(hip,ankles[0],-1,0),b=gap(hip,ankles[1],1,0);
+ for(const scale of [1,.5,.25,.125,.0625,.03125]){
+  const q={x:offset.x*scale,y:offset.y*scale,z:offset.z*scale};
+  const shifted={x:hip.x+q.x,y:hip.y+q.y,z:hip.z+q.z};
+  if(gap(shifted,ankles[0],-1,0)<=a+1e-7&&gap(shifted,ankles[1],1,0)<=b+1e-7)return q;
+ }
+ return {x:0,y:0,z:0};
+}

@@ -131,7 +131,7 @@ noscript{position:absolute;top:15%;left:8%;right:8%;background:#1c312a;padding:1
 <div class="actions"><button id="wbTimelineSave" type="button">SAVE SEQUENCE</button><button id="wbTimelineExport" type="button">SHOW SEQUENCE JSON</button><button id="wbTimelineImport" type="button">IMPORT SEQUENCE JSON</button><button id="wbTimelineReset" type="button">RESET TWO-KEY SEQUENCE</button></div>
 </div></details>
 <details id="wbBodyDetails"><summary>HA14 · BODY CHANNEL CLIPS</summary><div class="detailsBody">
-<p>Author a bounded typed body clip. The separate body audition uses the real rig and existing IK. Pelvis forward/side and elbow channels can be edited and exported, but are not applied in this preview. Contact-phase clips are sampled as normalized progress, not simulated footsteps.</p>
+<p>Author a bounded typed body clip. The separate body audition uses the real rig and existing IK. Pelvis offsets are constrained by existing leg reach; elbow guides use the Workbench IK solver. Contact-phase clips are sampled as normalized progress, not simulated footsteps.</p>
 <div class="actions"><button id="wbBodyNew" type="button">NEW CLIP</button><button id="wbBodyMirror" type="button">MIRROR CLIP</button><label><input type="checkbox" id="wbBodyPreview"> AUDITION BODY</label></div>
 <div class="row"><label for="wbBodyTime">TIME / PHASE</label><input id="wbBodyTime" type="range" min="0" max="1000" step="1" value="500"><output id="wbBodyTimeValue"></output></div>
 <div class="row"><label for="wbBodyChannel">CHANNEL</label><select id="wbBodyChannel"></select><input id="wbBodyValue" type="number" step=".01" aria-label="Body channel value"></div>

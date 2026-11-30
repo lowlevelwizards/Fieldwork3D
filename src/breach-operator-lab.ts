@@ -141,7 +141,9 @@ ha14LayerPreview?.addEventListener('change',()=>{
  authoredIdlePreview=enabled('ha8');
  authoredInteractionPreview=enabled('ha9');
  authoredTraumaPreview=enabled('ha10');
- authoredNpcPreview=enabled('ha11');
+ const nextNpc=enabled('ha11');
+ if(nextNpc!==authoredNpcPreview&&npcPreview){npcPreview.dispose();npcPreview=null;}
+ authoredNpcPreview=nextNpc;
  authoredEquipmentWeightPreview=enabled('ha13');
 });
 const authoredLocomotionLoad=Math.max(0,Math.min(1,Number(poseFlags.get('ha2Load'))||0));
@@ -1311,6 +1313,14 @@ let labSwitch:null|{from:Handling;to:Handling;
   authoredArms?:readonly {shoulder:THREE.Vector3;elbow:THREE.Vector3;
     wrist:THREE.Vector3;bend:THREE.Vector3}[]}=null;
 let rig:OperatorRig|null=null,track:LabTrack='idle';
+let authoredReferenceRig:OperatorRig|null=null;
+const authoredCompare=choose<HTMLInputElement>('ha14Compare');
+const authoredCompareStatus=choose<HTMLOutputElement>('ha14CompareStatus');
+const authoredReferenceOffset=new THREE.Vector3();
+function clearAuthoredReference(){
+ if(authoredReferenceRig){clearLabBerettaPreview(authoredReferenceRig);releaseOperatorPreviewRig(scene,authoredReferenceRig);authoredReferenceRig=null;}
+}
+authoredCompare.addEventListener('change',()=>{if(!authoredCompare.checked)clearAuthoredReference();fit();});
 const labPistolHandWorld=new THREE.Vector3();
 const labPistolGripWorld=new THREE.Vector3();
 const labPistolWristWorld=new THREE.Vector3();
@@ -1427,7 +1437,7 @@ const supportBoxes=[0,1].map(()=>{
 const build=()=>{
   if(variantComparing)endVariantComparison();
   labSwitch=null;
-  clearComparison();clearGaitCompare();
+  clearComparison();clearGaitCompare();clearAuthoredReference();
   if(rig){clearAttachmentPreview(rig);clearLabBerettaPreview(rig);releaseOperatorPreviewRig(scene,rig);}
   endKitComparison();
   rig=createOperatorRig(operator.value,operator.value==='hostile'?'red':'blue');
@@ -1450,7 +1460,7 @@ function fit(next='iso'){
   camera.position.set(center.x+relative.x,next==='top'?115:
     ['front','back','side'].includes(next)?16:48,
     center.z+relative.z);
-  if(comparing||kitComparing||variantComparing||gaitComparing){
+  if(comparing||kitComparing||variantComparing||gaitComparing||authoredCompare.checked){
     camera.zoom=comparing?.28:variantComparing?.60:
       kitComparing?.48:.52;
     refreshVisibleWindow();updateSafeProjection();
@@ -2066,6 +2076,8 @@ function draw(){
    for(const body of kitBodies)body.root.visible=false;
    for(const body of variantBodies)body.root.visible=false;
    if(gaitCompareRig)gaitCompareRig.root.visible=false;
+   if(authoredReferenceRig)authoredReferenceRig.root.visible=false;
+   authoredCompareStatus.textContent=authoredCompare.checked?'NPC: use layer selector for matched single-rig audition':'';
    doorProp.visible=false;
    if(shoulderLeaderRig)shoulderLeaderRig.root.visible=false;
    debug.visible=false;labelLayer.hidden=true;
@@ -2363,6 +2375,25 @@ function draw(){
     gaitCompareStatus.textContent='LEFT: PRE-180 · RIGHT: HYBRID · '+
       'SYNC '+clock.toFixed(2)+'s';
   }else if(gaitCompareRig)gaitCompareRig.root.visible=false;
+  const compareAuthored=authoredCompare.checked&&!comparing&&!kitComparing&&!variantComparing&&!gaitComparing&&!shoulderTrack;
+  if(compareAuthored&&rig.lastPose){
+    if(!authoredReferenceRig){authoredReferenceRig=createOperatorRig(operator.value,operator.value==='hostile'?'red':'blue');scene.add(authoredReferenceRig.root);}
+    const reference=authoredReferenceRig;
+    // Identical input and time; solve at the original world contacts, then
+    // translate the whole displayed reference rig for inspection only.
+    poseOperator(reference,{...rig.lastPose,authoredEquipmentWeightPreview:false,authoredLocomotionPreview:false,
+      authoredLowerBodyPreview:false,authoredTransitionPreview:false,authoredPosturePreview:false,authoredHandlingPreview:false,
+      authoredManipulationPreview:false,authoredIdlePreview:false,authoredInteractionPreview:false,authoredTraumaPreview:false},0);
+    if(sidearm){reference.weapon.visible=false;reference.droppedGun.visible=false;}
+    presentLabBerettaPreview(reference,sidearm&&isM9AppearanceId(sidearm)?sidearm:null);
+    camera.updateMatrixWorld();
+    authoredReferenceOffset.setFromMatrixColumn(camera.matrixWorld,0);authoredReferenceOffset.y=0;authoredReferenceOffset.normalize().multiplyScalar(34);
+    reference.root.position.add(authoredReferenceOffset);reference.root.visible=true;
+    authoredCompareStatus.textContent='RIGHT: PROCEDURAL · LEFT: CURRENT · '+clock.toFixed(2)+'s · grip Δ '+rig.gripError.toFixed(2)+' / '+reference.gripError.toFixed(2);
+  }else{
+    if(authoredReferenceRig)authoredReferenceRig.root.visible=false;
+    authoredCompareStatus.textContent=authoredCompare.checked?'Exit other comparisons or paired contact tracks first':'';
+  }
   rig.root.visible=!comparing&&!kitComparing&&!variantComparing;
   if(kitComparing&&rig.lastPose){
    const types=['light','standard','heavy'] as const;

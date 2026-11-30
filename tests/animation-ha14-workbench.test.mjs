@@ -30,3 +30,11 @@ test('HA14 mirrored clips preserve dense keys, timing and contact metadata',()=>
  assert.deepEqual(mirrored.markers,clip.markers);
  assert.deepEqual(mirrorWorkbenchBodyClip(mirrored).keys,clip.keys);
 });
+
+import {feasibleWorkbenchHipOffset} from '../src/breach-authored-posture.ts';
+test('HA14 pelvis preview accepts only finite, reach-safe coupled shifts',()=>{
+ const hip={x:0,y:19,z:0},ankles=[{x:0,y:1,z:-3},{x:0,y:1,z:3}];
+ const q=feasibleWorkbenchHipOffset(hip,ankles,{x:.2,y:-.2,z:.1});
+ assert.ok(q.x>=0&&q.x<=.2&&q.y>=-.2&&q.y<=0&&q.z>=0&&q.z<=.1);
+ assert.deepEqual(feasibleWorkbenchHipOffset(hip,ankles,{x:NaN,y:1,z:0}),{x:0,y:0,z:0});
+});

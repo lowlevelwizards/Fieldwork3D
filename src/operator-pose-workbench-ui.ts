@@ -210,10 +210,17 @@ function refreshBodyPreview(){
  if(bodyPreviewToggle.checked&&workbenchInput){
   timelinePlaying=false;animate=false;showingBody=true;
   poseOperator(rig,{...workbenchInput,poseDiagnostics:true,workbenchBodyPreview:{pose:sample,mask:bodyClip.mask,mode:bodyClip.mode,weight:1}},0);
+  if(sample.elbowLeftOutward||sample.elbowRightOutward){
+   const manual=captureWorkbenchPose(rig,edited.weapon,edited.preset,activeConfiguration);
+   manual.targets.supportElbow[2]-=sample.elbowLeftOutward??0;
+   manual.targets.firingElbow[2]+=sample.elbowRightOutward??0;
+   const report=applyWorkbenchPose(rig,manual,activeConfiguration);
+   setReport(report);
+  }
   for(const marker of targetMarkers.values())marker.visible=false;
   for(const marker of solvedMarkers)marker.visible=false;
   for(const line of armLines)line.visible=false;
-  readout.textContent='BODY AUDITION · existing rig and IK; arm/pelvis channels may be limited by preview support.';
+  readout.textContent='BODY AUDITION · existing rig and IK; pelvis offsets are limited by reach.';
  }
 }
 function refreshReference(){
