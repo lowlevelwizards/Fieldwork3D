@@ -86,9 +86,12 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 .fw-studio-camo-library .fw-material-filter-row{display:flex;gap:4px;flex-wrap:wrap}
 .fw-studio-camo-library .fw-material-filter{display:flex;flex-direction:column;font-size:10px;max-width:100%}
 .fw-studio-camo-library select,.fw-studio-camo-library input,.fw-studio-camo-library button{background:var(--fw-panel);color:var(--fw-text);border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm);padding:4px}
-.fw-studio-camo-library .fw-material-favorite{min-width:28px;min-height:28px;font-size:17px}
+.fw-studio-camo-library .fw-material-favorite{position:absolute;top:0;right:0;z-index:2;min-width:44px;min-height:44px;font-size:18px;background:transparent;border:0;color:#fff;text-shadow:0 1px 3px #111,0 0 3px #111;padding:0;display:grid;place-items:center}
+.fw-studio-camo-library .fw-material-favorite[aria-pressed=true]{color:#fff}
+.fw-studio-camo-library .fw-material-favorite:focus-visible{outline-offset:-3px}
 .fw-studio-print-card{position:relative;flex:0 0 94px;display:flex;flex-direction:column;align-items:stretch;gap:2px}
 .fw-studio-print-card .fw-studio-appearance-choice{flex:1 1 auto;width:100%}
+.fw-studio-print-card .fw-studio-appearance-choice::after{left:7px;right:auto}
 .fw-studio-camo-library .fw-camo-results{display:block;font-size:10px;padding:4px 0}
 
 /* SU6.4 — shared research browser stays in the same operator workspace. */
@@ -409,3 +412,12 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 .fw-studio-equipment[data-panel-kind=carry] .fw-field-inventory-zones button[aria-pressed=true]{border-color:#fff;background:var(--fw-panel-raised)}
 .fw-studio-equipment[data-panel-kind=carry] .fw-carry-zone-summary{font:500 11px var(--fw-font-menu);color:var(--fw-text-muted);line-height:1.3;overflow-wrap:anywhere}
 .fw-studio-equipment[data-panel-kind=carry] .fw-field-inventory-automatic-row button{min-height:44px}
+
+/* SX3: authored modal, independent of the viewport and drawer scroll. */
+.fw-studio-dialog{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(340px,calc(100% - 32px));max-height:calc(100dvh - 32px);overflow:auto;border:1px solid var(--fw-panel-border);border-radius:8px;background:var(--fw-panel-deep);color:var(--fw-text);padding:16px;font:700 14px var(--fw-font-menu)}
+.fw-studio-dialog::backdrop{background:#0d1718bb}
+.fw-studio-dialog form,.fw-studio-dialog label{display:grid;gap:10px}
+.fw-studio-dialog input{width:100%;min-width:0;min-height:44px;padding:8px;border-radius:4px;border:1px solid var(--fw-panel-border);background:var(--fw-panel);color:var(--fw-text);font-size:16px}
+.fw-studio-dialog-actions{display:flex;justify-content:flex-end;gap:6px}
+.fw-studio-dialog-actions button{min-height:44px;padding:6px 14px;border:1px solid var(--fw-panel-border);border-radius:4px;background:transparent;color:var(--fw-text);font:700 14px var(--fw-font-menu)}
+.fw-studio-dialog-actions button[type=submit]{background:var(--fw-brass);color:#192b24;border-color:transparent}

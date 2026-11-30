@@ -241,6 +241,10 @@ try{
        assert.equal(await cards.filter({hasText:'G3A3'}).count(),1);
        assert.equal(await cards.filter({hasText:'MP5A3'}).count(),1);
        await page.locator('[data-weapon-browse="class"]').click();
+       await page.locator('[data-weapon-class="smg"]').click();
+       assert.equal(await cards.filter({hasText:'G3A3'}).count(),0);
+       assert.equal(await cards.filter({hasText:'MP5A3'}).count(),1);
+       await page.getByRole('button',{name:'Clear filters',exact:true}).click();
        assert.equal(await cards.count(),allCount);
       }
       for(let i=0;i<await cards.count();i++){
@@ -435,8 +439,8 @@ try{
     await armor.click();
    }
    const rename=overlay.getByRole('button',{name:'Rename operator',exact:true});
-   page.once('dialog',dialog=>dialog.accept(name));
    await rename.click();
+   const renameDialog=overlay.getByRole('dialog',{name:'Rename operator'});await renameDialog.getByLabel('Operator callsign').fill(name);await renameDialog.getByRole('button',{name:'Rename',exact:true}).click();
    await overlay.getByLabel('Select operator',{exact:true}).filter({hasText:name}).waitFor({state:'visible'});
    assert.equal(await saved(),before,mode+' published before Apply');
    const operatorMenu=overlay.getByRole('button',{name:'Operator actions',exact:true});
