@@ -15,7 +15,6 @@ export function studioWeaponMetadata(option:OutfitterChoiceOption,current:Equipp
 export function studioWeaponOptions(options:readonly OutfitterChoiceOption[],current:Equipped,state:StudioWeaponBrowse,favorites:ReadonlySet<string>):OutfitterChoiceOption[]{
  const query=state.query.trim().toLowerCase();
  const visible=options.filter(o=>{
-  if(o.value===current.id)return true;
   const m=studioWeaponMetadata(o,current);
   if(state.classId!=='all'&&m.weapon!==state.classId)return false;
   if(state.familyId!=='all'&&m.family!==state.familyId)return false;
