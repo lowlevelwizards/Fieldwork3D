@@ -39,7 +39,7 @@ export type StudioEquipmentSnapshot=Readonly<{
  member:Member;sources:Sources;locked:boolean;arsenalDisabled?:boolean;
  thumbnailTarget:(slot:LoadoutSlot,id:string)=>EquipmentThumbnailTarget;
 }>;
-type PanelMount=(host:HTMLElement,id:string,view:{current:()=>boolean;preview:(member:Member)=>void;inspect:(location:PreviewCarryLocation)=>void;close:(message?:string)=>void})=>{dispose:()=>void};
+type PanelMount=(host:HTMLElement,id:string,view:{current:()=>boolean;preview:(member:Member)=>void;thumbnail:(member:Member,valid:()=>boolean)=>Promise<string|null>;inspect:(location:PreviewCarryLocation)=>void;close:(message?:string)=>void})=>{dispose:()=>void};
 export type StudioEquipmentPorts=Readonly<{
  readOperator:(id:string)=>StudioEquipmentSnapshot|null;
  readOriginal?:(id:string)=>Member|null;
@@ -340,7 +340,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    referenceHost.append(content);
    try{referenceSession=mount(content,id,{current,preview:member=>{if(current()){
     const p=workspace.mountPreview(previewHost,member,'full',undefined,'studio');p.setOnTapSlot(null);p.clearTransientSelection();applyInspection(p);fitReferencePreview(p);
-   }},inspect:location=>{if(current())workspace.preview?.highlightCarryLocation(location);},close:message=>{if(current())closeReference(message);}});}catch{closeReference('Studio panel unavailable.');}
+   }},thumbnail:(member,valid)=>current()?workspace.preview?.renderModelThumbnailAsync({kind:'operator',weapon:member.weapon,appearanceSeed:member.appearanceSeed,equipment:member.loadout,weaponConfiguration:member.weaponConfiguration,wardrobe:member.wardrobe,magazines:member.magazines??[]},()=>current()&&valid())??Promise.resolve(null):Promise.resolve(null),inspect:location=>{if(current())workspace.preview?.highlightCarryLocation(location);},close:message=>{if(current())closeReference(message);}});}catch{closeReference('Studio panel unavailable.');}
   }
   function fitReferencePreview(p:NonNullable<Workspace['preview']>){p.resetZoom();p.refitStudioCamera();p.focusOn('full',false);p.orbitStudioTo(.72);}
   function focusComponent(slot:LoadoutSlot,component='equipment',detail='',force=false){
