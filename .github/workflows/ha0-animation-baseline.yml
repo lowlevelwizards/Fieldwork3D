@@ -18,6 +18,8 @@ on:
       - 'docs/hybrid-animation-ha13-equipment.md'
       - 'docs/hybrid-animation-ha14-workbench.md'
       - 'docs/hybrid-animation-ha15-retirement.md'
+      - 'docs/hybrid-animation-ha16-closeout.md'
+      - 'scripts/verification/audit-ha16-animation-closeout.mjs'
       - 'tests/animation-ha15-retirement.test.mjs'
       - 'scripts/verification/audit-ha15-animation-consumers.mjs'
       - 'src/breach-animation-easing.ts'
@@ -129,6 +131,7 @@ jobs:
         run: |
           status=0
           node scripts/verification/audit-ha15-animation-consumers.mjs --out artifacts/ha0/ha15-consumers.json || status=1
+          node --experimental-strip-types scripts/verification/audit-ha16-animation-closeout.mjs --quick --out artifacts/ha0/ha16-closeout.json || status=1
           node --experimental-strip-types scripts/audit-animation-a0.mjs --out artifacts/ha0/a0.json || status=1
           node --experimental-strip-types scripts/audit-animation-a2.mjs --out artifacts/ha0/motion.json || status=1
           node --experimental-strip-types scripts/audit-animation-a2-2.mjs --out artifacts/ha0/transitions.json || status=1
