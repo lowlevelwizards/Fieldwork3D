@@ -10,6 +10,7 @@ import {CARRIER_LABELS,carryContentSummary,carryItemLabel} from './carry-present
 type Options={presentation?:'studio';locked?:boolean;maxFlash?:number;maxWedges?:number;
  onCommit:(inventory:FieldInventory,focusLabel?:string)=>void;
  onInspectLocation?:(location:FieldCarryLocation)=>void;
+ onInspectCarrier?:(carrier:Carrier)=>void;
  selectedCarrier?:Carrier;onSelectCarrier?:(carrier:Carrier)=>void};
 const el=(tag:string,className:string,value='')=>{
  const n=document.createElement(tag);n.className=className;n.textContent=value;return n;
@@ -33,7 +34,7 @@ export function createAutomaticCarryEditor(source:UnifiedPreparationSource,optio
  const carrierRows=unifiedPreparationSummary(input,manifest).filter(s=>s.total||s.items);
  const inspector=el('section','fw-field-inventory-carrier-contents');inspector.setAttribute('aria-live','polite');
  let selectedCarrier=carrierRows.find(s=>s.carrier===options.selectedCarrier)?.carrier??carrierRows[0]?.carrier;
- const selectCarrier=(carrier:Carrier,notify:boolean)=>{selectedCarrier=carrier;for(const button of slots.querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.carrier===carrier));const items=contentsByCarrier.find(g=>g.carrier===carrier)?.items??[];inspector.replaceChildren(el('strong','',CARRIER_LABELS[carrier]+' contents'));if(!items.length)inspector.append(el('p','','Empty'));else for(const item of items)inspector.append(el('p','',item.quantity+' × '+item.name));if(notify){options.onSelectCarrier?.(carrier);options.onInspectLocation?.(carrier==='armor'?'rig':carrier);}};
+ const selectCarrier=(carrier:Carrier,notify:boolean)=>{selectedCarrier=carrier;for(const button of slots.querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.carrier===carrier));const items=contentsByCarrier.find(g=>g.carrier===carrier)?.items??[];inspector.replaceChildren(el('strong','',CARRIER_LABELS[carrier]+' contents'));if(!items.length)inspector.append(el('p','','Empty'));else for(const item of items)inspector.append(el('p','',item.quantity+' × '+item.name));if(notify){options.onSelectCarrier?.(carrier);if(options.onInspectCarrier)options.onInspectCarrier(carrier);else options.onInspectLocation?.(carrier==='armor'?'rig':carrier);}};
  for(const s of carrierRows){
   if(!s.total&&!s.items)continue;
   const b=document.createElement('button');b.type='button';b.textContent=CARRIER_LABELS[s.carrier]+' · '+s.used+'/'+s.total;

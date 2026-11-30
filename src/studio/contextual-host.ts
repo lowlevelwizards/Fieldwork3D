@@ -107,7 +107,7 @@ export function mountContextualStudio(host:HTMLElement,config:OperatorStudioBrid
   appearance:{groups:(m,slot)=>studioAppearanceGroups(m.loadout,m.wardrobe??initialWardrobe(),slot,m.appearanceSeed),
    choose:(id,slot,group,choice)=>stage(id,{kind:'appearance',slot,group,choice})},
   onAutoPack:id=>stage(id,{kind:'refit'}),
-  carry:(h,id,view)=>mountStudioCarry(h,{...view,read:()=>member(id),locked,commit:inventory=>view.current()&&stage(id,{kind:'field',inventory}),refit:()=>view.current()&&stage(id,{kind:'refit'})}),
+  carry:(h,id,view)=>mountStudioCarry(h,{...view,read:()=>member(id),locked,commit:inventory=>view.current()&&stage(id,{kind:'field',inventory}),refit:()=>view.current()&&stage(id,{kind:'refit'}),secondary:mode==='quick'?{quote:recipe=>{const state=tx.read();return state.mode==='quick'?quoteStudioSecondary(state.roster,id,recipe):{ok:false,reason:'Unavailable'};},choose:recipe=>view.current()&&stage(id,{kind:'secondary',recipe})}:undefined}),
   references:(h,id,view)=>mountStudioReferences(h,{...view,read:()=>member(id),locked,canApplyEquipment:()=>!restricted()&&(mode==='quick'||(tx.read() as Extract<StudioModeState,{mode:'campaign'}>).campaign.rules?.template!=='dispatch'),
    apply:selection=>view.current()&&reference(id,selection)}),
   presets:(h,id,view)=>mountStudioPresets(h,{...view,read:()=>member(id),locked,storage:()=>window.localStorage,
@@ -119,7 +119,7 @@ export function mountContextualStudio(host:HTMLElement,config:OperatorStudioBrid
   secondary:mode==='quick'?{quote:(id,recipe)=>{const state=tx.read();return state.mode==='quick'?quoteStudioSecondary(state.roster,id,recipe):{ok:false,reason:'Unavailable'};},choose:(id,recipe)=>stage(id,{kind:'secondary',recipe})}:undefined,
   history:{read:()=>({undoOperator:tx.undoLabel,redoOperator:tx.redoLabel,dirty:tx.dirty}),
    undo:()=>{const ok=tx.undo();label();return ok;},redo:()=>{const ok=tx.redo();label();return ok;},
-   reset:()=>{if(!window.confirm('Discard all unapplied changes and reload current equipment?'))return false;const ok=tx.reload();label();return ok;}}
+   reset:()=>{const ok=tx.reload();label();return ok;}}
  });
  const arsenal=createStudioArsenal({
   equipped:route=>route.operatorId&&!restricted()&&!locked()?equippedStudioBuild(member(route.operatorId),route.slot):null,

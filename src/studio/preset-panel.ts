@@ -1,3 +1,4 @@
+import {confirmStudioAction} from './confirmation.ts';
 /** One preset UI, two explicitly different preset scopes. */
 import {STUDIO_PRESET_STORAGE_KEY,STUDIO_PRESET_LIMIT,readStudioPresets,saveStudioPreset,deleteStudioPreset,commitStudioPresetChange,normalizeStudioPresetName,type StudioPreset} from '../operator-studio-presets.ts';
 import {KIT_PRESET_KEY,KIT_PRESET_LIMIT,readKitPresets,captureKitPreset,commitKitPresets,type StudioKitPreset} from './kit-presets.ts';
@@ -15,11 +16,7 @@ export function mountStudioPresets(host:HTMLElement,ports:{
  let storageAvailable=true;
  try{const storage=ports.storage();appearance=readStudioPresets(storage.getItem(STUDIO_PRESET_STORAGE_KEY));kits=readKitPresets(storage.getItem(KIT_PRESET_KEY));}
  catch{storageAvailable=false;}
- function confirmPreset(title:string,description:string,run:()=>void){
-  if(!active()||ports.locked()||host.querySelector('dialog[open]'))return;
-  const dialog=doc.createElement('dialog');dialog.className='fw-studio-dialog';dialog.setAttribute('aria-label',title);const form=doc.createElement('form');const heading=doc.createElement('strong');heading.textContent=title;const text=doc.createElement('p');text.textContent=description;
-  const actions=doc.createElement('div');actions.className='fw-studio-dialog-actions';const cancel=doc.createElement('button');cancel.type='button';cancel.textContent='Cancel';cancel.addEventListener('click',()=>dialog.close());const yes=doc.createElement('button');yes.type='submit';yes.textContent='Confirm';actions.append(cancel,yes);form.append(heading,text,actions);dialog.append(form);dialog.addEventListener('close',()=>dialog.remove(),{once:true});form.addEventListener('submit',e=>{e.preventDefault();dialog.close();if(active()&&!ports.locked())run();});host.append(dialog);dialog.showModal();cancel.focus();
- }
+ function confirmPreset(title:string,message:string,apply:()=>void){confirmStudioAction(host,{title,message,apply,valid:()=>active()&&!ports.locked()});}
  function render(message=''){
   if(!active())return;host.replaceChildren();
   const head=doc.createElement('div');head.className='fw-studio-panel-actions';
