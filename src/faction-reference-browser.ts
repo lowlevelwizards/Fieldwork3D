@@ -28,7 +28,7 @@ const CONTENT_DEMAND=prioritizeContentDemand();
 const FACTION_GROUPS=consolidatedFactions();
 export type ReferenceCompatibility={substituted:readonly string[];lostPrints:readonly string[]};
 export type ReferenceBrowserHooks={
- onPreview:(id:string)=>void;onApply:(id:string)=>void;onClose:()=>void;
+ onPreview:(id:string)=>void;onComparePreview?:(id:string|null)=>void;onApply:(id:string)=>void;onClose:()=>void;
  compatibility:(id:string)=>ReferenceCompatibility;
  proposalBaseline?:()=>EquipmentLoadout|undefined;
  onProposalPreview?:(proposal:HistoricalLoadoutProposal|null)=>void;
@@ -192,7 +192,7 @@ export class FactionReferenceBrowser{
   this.detail=el('div','reference-detail');
   this.apply=el('button','reference-apply','USE COMPATIBLE LOOK');
   this.researchNav=el('nav','reference-workspace-nav');this.researchNav.setAttribute('aria-label','Reference workspace');
-  if(hooks.studioPresentation){for(const [key,label] of [['browse','Browse looks'],['research','Research & compare']] as const){const button=el('button','',label);button.type='button';button.dataset.referenceWorkspace=key;button.addEventListener('click',()=>{const next=key==='research';if(next===this.researchOpen)return;if(!next)this.clearProposal();this.researchOpen=next;this.renderList();});this.researchNav.append(button);}}
+  if(hooks.studioPresentation){for(const [key,label] of [['browse','Browse looks'],['research','Research & compare']] as const){const button=el('button','',label);button.type='button';button.dataset.referenceWorkspace=key;button.addEventListener('click',()=>{const next=key==='research';if(next===this.researchOpen)return;if(!next){this.clearProposal();this.hooks.onComparePreview?.(null);}this.researchOpen=next;this.renderList();});this.researchNav.append(button);}}
   this.apply.type='button';
   this.apply.addEventListener('click',()=>hooks.onApply(this.chosen));
   for(const c of [this.search,this.organization,this.era,this.country])
@@ -298,6 +298,7 @@ export class FactionReferenceBrowser{
  private renderStudioSelectors(){
   const fields:[HTMLSelectElement,string][]=[[this.view,'Browse'],...(this.timelineMode?[[this.timelineOrganization,'Faction'],[this.timeline,'Role'],[this.timelineEnvironment,'Environment']] as [HTMLSelectElement,string][]:[])];
   this.studioSelectors.replaceChildren();
+  for(const c of [this.search,this.organization,this.era,this.country])c.hidden=this.timelineMode;
   for(const [field,label] of fields){const selected=field.selectedOptions[0];const button=el('button','reference-selector-trigger',label+': '+(selected?.textContent??'—'));button.type='button';button.dataset.referenceSelector=label;button.setAttribute('aria-expanded',String(this.studioSelectorOpen===label));button.addEventListener('click',()=>{this.studioSelectorOpen=this.studioSelectorOpen===label?'':label;this.renderStudioSelectors();this.studioSelectors.querySelector<HTMLButtonElement>('[data-reference-selector="'+label+'"]')?.focus({preventScroll:true});});this.studioSelectors.append(button);}
   const field=fields.find(([,label])=>label===this.studioSelectorOpen)?.[0];
   if(field){const panel=el('div','reference-selector-options');panel.setAttribute('role','group');panel.setAttribute('aria-label',this.studioSelectorOpen+' choices');const search=el('input');search.type='search';search.placeholder='Find '+this.studioSelectorOpen.toLowerCase();search.setAttribute('aria-label',search.placeholder);const options=el('div','reference-selector-results');for(const opt of Array.from(field.options)){const button=el('button','',opt.textContent??opt.value);button.type='button';button.dataset.referenceValue=opt.value;button.setAttribute('aria-pressed',String(opt.value===field.value));button.addEventListener('click',()=>{const label=this.studioSelectorOpen;this.studioSelectorOpen='';field.value=opt.value;field.dispatchEvent(new Event('change',{bubbles:true}));this.studioSelectors.querySelector<HTMLButtonElement>('[data-reference-selector="'+label+'"]')?.focus({preventScroll:true});});options.append(button);}search.addEventListener('input',()=>{const query=search.value.trim().toLowerCase();for(const button of options.querySelectorAll('button'))button.hidden=!(button.textContent??'').toLowerCase().includes(query);});panel.append(search,options);this.studioSelectors.append(panel);}
@@ -477,7 +478,9 @@ export class FactionReferenceBrowser{
   right.addEventListener('change',()=>{
    this.gearCompareTo=right.value;paint();
   });
-  controls.append(left,right);compare.append(controls,result);paint();
+  controls.append(left,right);
+  if(this.hooks.studioPresentation&&this.hooks.onComparePreview){const visual=el('div','reference-compare-visual');const a=el('button','','Preview first');const b=el('button','','Preview second');const reset=el('button','','Return to selected look');for(const button of [a,b,reset])button.type='button';a.addEventListener('click',()=>{if(left.value)this.hooks.onComparePreview?.(left.value);});b.addEventListener('click',()=>{if(right.value)this.hooks.onComparePreview?.(right.value);});reset.addEventListener('click',()=>this.hooks.onComparePreview?.(null));visual.append(a,b,reset);controls.append(visual);}
+  compare.append(controls,result);paint();
   panel.append(compare);
   if(selected.contentDemand.length){
    const demand=el('details','reference-evolution-demand');
