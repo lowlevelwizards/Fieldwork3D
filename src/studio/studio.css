@@ -439,3 +439,10 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 .fw-studio-appearance-choices[data-compact-toggles=true]>.fw-studio-appearance-choice::after{display:none}
 .fw-studio-toggle-indicator{flex:0 0 16px;line-height:16px;text-align:center;color:var(--fw-text-muted);border:1px solid var(--fw-panel-border);border-radius:3px}
 .fw-studio-appearance-choice[aria-pressed=true]>.fw-studio-toggle-indicator{background:var(--fw-brass);color:#192b24;border-color:transparent}
+
+/* SX5/SX20: explicit equipped shortcut and selected storage carrier. */
+.fw-studio-weapon-quick>[data-equipped-shortcut=true]{color:var(--fw-text-warm);border-color:var(--fw-sage);max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.fw-studio-weapon-empty{font:600 12px var(--fw-font-menu);color:var(--fw-text-muted);margin:4px 6px}
+.fw-studio-equipment[data-panel-kind=carry] .fw-field-inventory-zones button[aria-pressed=true]{border-color:#fff;background:var(--fw-panel-raised)}
+.fw-studio-equipment[data-panel-kind=carry] .fw-field-inventory-carrier-contents{display:grid;gap:3px;padding:7px 8px;background:var(--fw-panel-deep);border:1px solid var(--fw-panel-border);border-radius:4px}
+.fw-studio-equipment[data-panel-kind=carry] .fw-field-inventory-carrier-contents p{margin:0}

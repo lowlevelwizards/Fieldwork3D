@@ -19,6 +19,7 @@ export function studioComponentFrame(slot:LoadoutSlot,component='equipment',deta
   const offset=component==='facewear'?-1.5:2;
   return f('head:'+component+':'+direction,'head',.85,component==='facewear'?.49:.40,.34,angle,top?.65:.12,offset);
  }
+ if(slot==='primary'&&component==='secondary')return f('sidearm','weapon',.56,.62,.66,1.0);
  if(slot==='feet')return f('feet','legs',.10,.30,.40);
  if(slot==='legs'&&component==='knees')return f('knees','legs',.25,.36,.45);
  if(slot==='legs')return f('legs','legs',.27,.65,.48);

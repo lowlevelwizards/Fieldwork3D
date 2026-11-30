@@ -135,6 +135,9 @@ try{
     await page.locator('.fw-field-inventory[data-carry-mode="unified"]').waitFor({state:'visible'});
     assert.equal(await page.locator('.fw-studio-carry-heading strong').textContent(),'Carried Equipment');
     assert.ok(await page.locator('.fw-carry-zone-summary').count()>0,'missing storage contents summary');
+    const carriers=page.locator('.fw-field-inventory-zones [data-carrier]');assert.equal(await carriers.locator('xpath=self::*[@aria-pressed="true"]').count(),1);
+    if(await carriers.count()>1){const carrierId=await carriers.locator('xpath=self::*[@aria-pressed="false"]').first().getAttribute('data-carrier');assert.ok(carrierId);const target=carriers.locator('xpath=self::*[@data-carrier="'+carrierId+'"]');await target.click();assert.equal(await target.getAttribute('aria-pressed'),'true','clicked carrier was not selected');assert.equal(await carriers.locator('xpath=self::*[@aria-pressed="true"]').count(),1);assert.ok((await page.locator('.fw-field-inventory-carrier-contents strong').textContent()).endsWith(' contents'));}
+    assert.equal(await page.locator('.fw-field-inventory-automatic-details').count(),0,'duplicated inventory disclosure');
     await page.screenshot({path:output+'/desktop-carry.png'});
     await page.getByRole('button',{name:'BACK TO ITEMS',exact:true}).click();
     await page.getByRole('button',{name:'Operator actions',exact:true}).click();
@@ -236,7 +239,7 @@ try{
       if(slot==='primary'){
        const allCount=await cards.count();await page.locator('[data-weapon-class="smg"]').click();
        assert.ok(await cards.count()>1&&await cards.count()<allCount,'weapon class filter did not narrow catalog');
-       assert.equal(await gallery.locator('[data-item-id][data-equipped="true"]').count(),1,'filter hid equipped weapon');
+       if(!await gallery.locator('[data-item-id][data-equipped="true"]').count())assert.equal(await page.locator('[data-equipped-shortcut]').count(),1,'missing equipped shortcut');
        await page.locator('[data-weapon-class="all"]').click();assert.equal(await cards.count(),allCount);
        await page.locator('[data-weapon-browse="family"]').click();
        await page.locator('[data-weapon-family="hk"]').click();
@@ -255,7 +258,7 @@ try{
        const favorite=model.locator('.fw-studio-card-favorite');assert.equal(await favorite.getAttribute('aria-pressed'),'false');
        await favorite.click();assert.equal(await favorite.getAttribute('aria-pressed'),'true');
        assert.equal(await gallery.locator('[data-item-id][data-equipped="true"]').getAttribute('data-item-id'),equippedId,'favorite equipped an alternative');
-       await page.locator('[data-weapon-browse="favorites"]').click();assert.equal(await cards.count(),2);
+       await page.locator('[data-weapon-browse="favorites"]').click();assert.equal(await cards.count(),1);assert.equal(await page.locator('[data-equipped-shortcut]').count(),1);
        assert.equal(await gallery.locator('[data-item-id="'+modelId+'"]').count(),1);
        await page.getByRole('button',{name:'Clear filters',exact:true}).click();await model.locator('.fw-studio-card-favorite').click();
        await page.getByRole('button',{name:'Expand catalog',exact:true}).click();assert.equal(await gallery.getAttribute('data-expanded-catalog'),'true');assert.equal(await cards.count(),allCount);

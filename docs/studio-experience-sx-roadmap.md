@@ -37,3 +37,11 @@ SX6/SX7: current canonical Glock sidearm models now support independent persiste
 SX3/SX11: authored confirmation dialogs for saved appearance, optional gear, category clearing and automatic Duty Belt fitting. Cancel is non-mutating; acceptance checks current operator/category before applying. Existing quote authority retained.
 SX12a: full-view refit and default zoom for library/carry/comparison previews; prevent those previews overwriting remembered draft orbit and zoom. Device visual acceptance and broader component camera work remain open.
 Targeted browser and unit coverage updated; exact-head CI pending. No changes to gameplay or regression gates.
+
+## SX Release C1 successor
+B3 #2108 merged as a5b87f3 after all four workflows passed; deployment 46337888936 passed including public expected-build verification.
+SX5: primary catalog now strictly matches filters. Separate equipped shortcut restores unfiltered catalog and preserves attachment access; clear empty-state message. Existing secondary equipped exception remains open. Unit/browser assertions updated.
+SX9: base equipment picker uses actual slot names instead of generic Equipment. Deeper navigation flattening remains open.
+SX13/SX14: distinct sidearm framing profile; restore draft orbit/zoom after component selection on return from library/carry/comparison. Physical-device fit and manual pitch/distance acceptance remain open.
+SX19/SX20: carrier capacity cards and one active contents inspector; shorter copy, selection retained across quantity updates, existing placement/quote authority preserved. Armor visual marker still maps to rig as before. Quantity coverage beyond existing field items remains SX21 work.
+Targeted regression checks added. Exact-head CI and native device acceptance pending; no additional production release queued.

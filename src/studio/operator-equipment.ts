@@ -475,7 +475,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
     if(itemPicker){
      itemPicker.hidden=!itemGroups.length;
      itemPicker.replaceChildren();
-     for(const entry of [{id:'equipment',label:slot==='head'?'Headwear':'Equipment'},...itemGroups]){
+     for(const entry of [{id:'equipment',label:SLOT_NAMES[slot]??'Items'},...itemGroups]){
       const button=doc.createElement('button');button.type='button';button.dataset.itemGroup=entry.id;button.textContent=entry.label;button.setAttribute('aria-pressed',String(entry.id===activeGroup));
       button.addEventListener('click',()=>{if(!disposed&&token===panelGeneration&&entry.id!==activeGroup){itemGroupMemory.set(itemKey,entry.id);showCategory();}});itemPicker.append(button);
      }
@@ -549,7 +549,13 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
      if(state.query){const clear=doc.createElement('button');clear.type='button';clear.textContent='Clear';clear.addEventListener('click',()=>change({query:''}));search.append(clear);}
      weaponFilters.append(quick,search);
      if(!current.arsenalDisabled){const library=doc.createElement('button');library.type='button';library.className='fw-studio-weapon-favorite';library.textContent='Saved builds';library.disabled=current.locked;library.addEventListener('click',()=>{if(!disposed&&!current.locked&&token===panelGeneration)actions.openArsenal('primary',true);});quick.append(library);}
-     const filtered=new Map(current.sources);filtered.set('primary',{value:source.value,options:studioWeaponOptions(all,equipped,state,weaponFavorites)});gallerySources=filtered;
+     const matches=studioWeaponOptions(all,equipped,state,weaponFavorites);
+     const filtered=new Map(current.sources);filtered.set('primary',{value:source.value,options:matches});gallerySources=filtered;
+     if(!matches.some(o=>o.value===source.value)){
+      const equippedOption=all.find(o=>o.value===source.value);const shortcut=doc.createElement('button');shortcut.type='button';shortcut.className='fw-studio-weapon-favorite';shortcut.dataset.equippedShortcut='true';shortcut.textContent='Equipped: '+(equippedOption?studioWeaponMetadata(equippedOption,equipped).name:source.value);shortcut.addEventListener('click',()=>change(defaultStudioWeaponBrowse()));quick.prepend(shortcut);
+      if(!current.arsenalDisabled){const edit=doc.createElement('button');edit.type='button';edit.className='fw-studio-weapon-favorite';edit.textContent='Edit equipped attachments';edit.disabled=current.locked;edit.addEventListener('click',()=>{if(!disposed&&!current.locked&&token===panelGeneration)actions.openArsenal('primary');});quick.append(edit);}
+     }
+     if(!matches.length){const empty=doc.createElement('p');empty.className='fw-studio-weapon-empty';empty.textContent='No matching weapons. Clear filters to browse all models.';weaponFilters.append(empty);}
 
 
     }
@@ -589,7 +595,8 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    if(!snapshot){activeId=null;railKey='';railGeneration++;rail.replaceChildren();controls.clear();workspace.releasePreview();drawer.hidden=true;setNote('Select an available operator.');return;}
    const id=snapshot.member.id,changed=id!==activeId;
    const preview=workspace.mountPreview(previewHost,snapshot.member,'full',azimuths.get(id),'studio');
-   if(changed||restoreDraftView){lastContextSlot=undefined;preview.setAzimuth(azimuths.get(id)??.72);preview.setZoomScale(zooms.get(id)??1);restoreDraftView=false;}
+   const restoreView=restoreDraftView;
+   if(changed||restoreView){lastContextSlot=undefined;preview.setAzimuth(azimuths.get(id)??.72);preview.setZoomScale(zooms.get(id)??1);restoreDraftView=false;}
    activeId=id;preview.setOnTapSlot(select);applyInspection(preview);
    const nextRailKey=JSON.stringify([id,STUDIO_GROUPS.map(g=>g.slots.filter(s=>snapshot?.sources.has(s)))]);
    if(nextRailKey!==railKey){railKey=nextRailKey;railGeneration++;rail.replaceChildren();controls.clear();
@@ -604,6 +611,8 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
     });rail.append(button);controls.set(group.id,button);
    }}
    showCategory();
+   // Context selection can reset framing; restore the draft orbit only after it has settled on its component.
+   if(restoreView&&!changed){preview.setAzimuth(azimuths.get(id)??.72);preview.setZoomScale(zooms.get(id)??1);}
   }
   function backFromEquipment():boolean{
    if(identityOpen){identityOpen=false;clothesOverride=null;drawerOverride=null;showCategory();return true;}

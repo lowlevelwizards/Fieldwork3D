@@ -5,3 +5,5 @@ test('footwear, knees and pack have distinct useful crops',()=>{assert.ok(studio
 
 import {studioDetailCameraChoice} from '../src/studio/component-camera.ts';
 test('existing rear goggles and side mounts determine camera on first opening, stale choices do not',()=>{const goggles=[{id:'front',selected:false},{id:'rear',selected:true}];assert.equal(studioDetailCameraChoice(goggles),'rear');assert.equal(studioComponentFrame('head','equipment','helmet-goggles',studioDetailCameraChoice(goggles)).key,'head:equipment:rear');assert.equal(studioDetailCameraChoice(goggles,'missing'),'rear');assert.equal(studioDetailCameraChoice(goggles,'front'),'front');assert.equal(studioDetailCameraChoice([{id:'left',selected:true},{id:'right',selected:false,disabled:true}],'right'),'left');});
+
+test('sidearm has a distinct tighter inspection profile than primary',()=>{const primary=studioComponentFrame('primary'),secondary=studioComponentFrame('primary','secondary');assert.notEqual(primary.key,secondary.key);assert.ok(secondary.span<primary.span);assert.ok(secondary.width<primary.width);});
