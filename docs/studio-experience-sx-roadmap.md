@@ -58,3 +58,12 @@ C1 public deployment 46339993911 succeeded. C2 #2110 initially failed release pr
 SX22b: selected presets preview through existing standalone and mode-specific pure proposal transformations, without staging or publishing; unavailable proposals retain current operator. Authored replace/delete confirmations with cancel protection. Browser assertions added. Exact-head CI and physical-device acceptance pending.
 SX24/SX28: separate Studio look browsing from research/comparison, default look gallery excludes research panels; existing evidence and proposal tools remain available in explicit research workspace. Non-Studio reference browser retains existing presentation. Authored faction/role selectors, timeline/gallery composition, separate comparison and proposal workflow remain open.
 No additional production merge while C2 deployment outstanding. No gameplay authority or regression gate changes.
+
+## SX Release E1 successor
+D1 #2111 merged as b5e1c5c after four successful workflows; deployment 46341030894 succeeded including public expected-build verification.
+SX24/SX25: authored searchable faction, role, environment, browse and all-look filter panels; snapshot years shown in a dedicated rail. Existing exact-year input retained. Faction/role changes update the shared operator preview even if the new first snapshot is selected internally. Empty matches cannot be applied.
+SX26: ordinary reference view emphasizes representative appearance; gear breakdown, modeled attachments, missing assets and source notes available in a collapsed inspector.
+SX27: first/second snapshot preview and return controls reuse shared operator canvas without changing selection or applying equipment; evidence differences retained.
+SX29: authored confirmation for supported historical equipment proposals, retaining mode-specific authorization.
+SX8/SX9/SX31: eliminated redundant helmet section rail, preserved ordered canonical groups and compact toggles, simplified Back, retired index CSS. SX14/SX33: reference camera reset uses full view, Escape dismisses active popup and restores trigger focus.
+Browser assertions added for selector search, year selection, inspection and A/B preview, flattened helmet rail. Exact-head CI and physical-device review pending. No authority/gate changes. Remaining: broader camera/clipping/animation visual acceptance, supported quantity access, Arsenal parity, consolidated dialog/controller ownership, profiling/device matrix and final verification.
