@@ -121,6 +121,7 @@ const authoredLocomotionPreview=poseFlags.get('ha2')!=='0';
 const authoredLowerBodyPreview=poseFlags.get('ha3')==='1';
 const authoredTransitionPreview=poseFlags.get('ha4')==='1';
 const authoredPosturePreview=poseFlags.get('ha5')==='1';
+const authoredHandlingPreview=poseFlags.get('ha6')==='1';
 const authoredLocomotionLoad=Math.max(0,Math.min(1,Number(poseFlags.get('ha2Load'))||0));
 /** Explicit debugging only: no world-matrix sampling in normal Lab frames. */
 const poseTemporalEnabled=poseFlags.get('poseTemporal')==='1';
@@ -2249,7 +2250,7 @@ function draw(){
     pelvisYaw:state.pelvisYaw,
     hybridSupport:gaitReference.value==='candidate',
     authoredLocomotionPreview,authoredLocomotionLoad,authoredLowerBodyPreview,authoredTransitionPreview,
-    authoredPosturePreview,authoredPostureWeight:authoredPosturePreview?sampleLabPostureWeight(track,clock):undefined,
+    authoredHandlingPreview,authoredPosturePreview,authoredPostureWeight:authoredPosturePreview?sampleLabPostureWeight(track,clock):undefined,
     deterministic:true,shotHeading:motion.heading,
      equipment:currentKit,appearanceSeed:labPalette,wardrobe:wardrobeOptions,unifiedCarry:stagedCarry,
      faceStyle:choose<HTMLSelectElement>('faceTreatment').value as
@@ -2326,13 +2327,13 @@ function draw(){
     poseOperator(rig,{...pose,x:motion.x-19,z:motion.z,
       replayFeet:footOffset(historical.feet,-19),
       pelvisYaw:historical.state.pelvisYaw,
-      authoredLocomotionPreview:false,authoredLowerBodyPreview:false,authoredTransitionPreview:false,authoredPosturePreview:false,hybridSupport:false,deterministic:true},0);
+      authoredLocomotionPreview:false,authoredLowerBodyPreview:false,authoredTransitionPreview:false,authoredPosturePreview:false,authoredHandlingPreview:false,hybridSupport:false,deterministic:true},0);
     const other=gaitCompareRig!;
     other.root.visible=true;other.root.position.set(motion.x+19,0,motion.z);
     poseOperator(other,{...pose,x:motion.x+19,z:motion.z,
       replayFeet:footOffset(hybrid.feet,19),
       pelvisYaw:hybrid.state.pelvisYaw,
-      authoredLocomotionPreview:false,authoredLowerBodyPreview:false,authoredTransitionPreview:false,authoredPosturePreview:false,hybridSupport:true,deterministic:true},0);
+      authoredLocomotionPreview:false,authoredLowerBodyPreview:false,authoredTransitionPreview:false,authoredPosturePreview:false,authoredHandlingPreview:false,hybridSupport:true,deterministic:true},0);
     gaitCompareStatus.textContent='LEFT: PRE-180 · RIGHT: HYBRID · '+
       'SYNC '+clock.toFixed(2)+'s';
   }else if(gaitCompareRig)gaitCompareRig.root.visible=false;
@@ -2411,6 +2412,7 @@ function draw(){
   canvas.dataset.authoredLowerBody=authoredLowerBodyPreview?'ha3':'baseline';
   canvas.dataset.authoredTransitions=authoredTransitionPreview?'ha4':'baseline';
   canvas.dataset.authoredPosture=authoredPosturePreview?'ha5':'baseline';
+  canvas.dataset.authoredHandling=authoredHandlingPreview?'ha6':'baseline';
   canvas.dataset.weaponHandling=selectedHandling??'automatic';
   canvas.dataset.handlingFrom=transition?.from??'';
   canvas.dataset.handlingTo=transition?.to??'';
