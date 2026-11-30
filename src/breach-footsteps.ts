@@ -14,6 +14,8 @@ export type FootstepState={
   contact:boolean;worldYaw:number;fromYaw:number;targetYaw:number;
   reason:StepReason;lastTouchdown:number;
   swingDuration:number;landingDuration:number;recoveryDuration:number;
+  /** Lift selected at step launch, not re-evaluated during a swing. */
+  swingLift?:number;
 };
 export type FootstepScheduler={
   feet:[FootstepState,FootstepState];initialized:boolean;
@@ -259,6 +261,7 @@ function startStep(s:FootstepScheduler,index:number,input:FootstepInput){
   foot.reason=pivot?'turn':settle?'settle':'locomotion';
   foot.phaseStart=input.time;foot.phaseDuration=bounds.unloadDuration;
   foot.swingDuration=bounds.swingDuration;
+  foot.swingLift=input.cautious?2.1:3.4;
   foot.landingDuration=bounds.landingDuration;
   foot.recoveryDuration=bounds.recoveryDuration;
   s.lastStepFoot=index;s.lastStepAt=input.time;
@@ -298,7 +301,7 @@ function target(foot:FootstepState,input:FootstepInput):FootTarget{
   const e=ease(t),movement=footArticulation('swinging',t);
   return {position:{x:mix(foot.swingFrom.x,foot.swingTo.x,e),
     y:mix(foot.swingFrom.y,foot.swingTo.y,e)},
-    height:movement.rise*(input.cautious?2.1:3.4),
+    height:movement.rise*(foot.swingLift??(input.cautious?2.1:3.4)),
     worldYaw:foot.fromYaw+deltaAngle(foot.fromYaw,foot.targetYaw)*e,
     phase:foot.phase,contact:false,reason:foot.reason,progress:t,
     pitch:movement.pitch};
@@ -343,7 +346,7 @@ export function advanceFootsteps(s:FootstepScheduler,source:FootstepInput):
         foot.fromYaw=foot.worldYaw;foot.targetYaw=input.rootYaw;
         foot.phase='unloading';foot.contact=true;foot.reason='settle';
         foot.phaseStart=input.time;foot.phaseDuration=.055;
-        foot.swingDuration=.22;foot.landingDuration=.065;
+        foot.swingDuration=.22;foot.swingLift=input.cautious?2.1:3.4;foot.landingDuration=.065;
         foot.recoveryDuration=.085;s.lastStepFoot=selected;
         s.lastStepAt=input.time;
       }

@@ -6,7 +6,7 @@ import type {TeamActor} from './breach-game.ts';
 import type {Door} from './breach-core.ts';
 import {footAnchorReachable} from './breach-navigation.ts';
 import {footArticulation} from './breach-foot-articulation.ts';
-import type {FootTarget,FootstepInput} from './breach-footsteps.ts';
+import type {FootTarget,FootstepInput,StepReason} from './breach-footsteps.ts';
 import {indexMovementImpulses,sampleMovementImpulses,sampleMomentumChoreography,
  type MotionEvent,type MomentumEnvelope,type MomentumChoreography} from './breach-motion-transitions.ts';
 import {createLiveGait,advanceLiveGait,type LiveGaitState}
@@ -17,6 +17,7 @@ type FootEvent={
   at:number;from:{x:number;y:number};to:{x:number;y:number};
   fromYaw:number;toYaw:number;unload:number;swing:number;lift:number;
   landing:number;recovery:number;
+  reason?:StepReason;
 };
 type ActorTrack={
   gait:LiveGaitState;lastVelocity:number;
@@ -48,6 +49,9 @@ export type ReplayPresentation={
   momentum:Record<string,MomentumEnvelope>;
   momentumChoreography?:Record<string,MomentumChoreography>;
   postureWeights?:Record<string,number>;
+  /** Render-only continuous scalar cues, never part of the archived facts. */
+  visualAcceleration?:Record<string,number>;
+  visualTravelYaw?:Record<string,number>;
   doors:Record<string,number>;
 };
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
@@ -106,7 +110,7 @@ export function sampleFootEvents(events:readonly FootEvent[],time:number,
     const motion=footArticulation('unloading',p);
     return {position:{...e.from},height:0,
       worldYaw:e.fromYaw,phase:'unloading',contact:true,
-      progress:p,pitch:motion.pitch};
+      progress:p,pitch:motion.pitch,...(e.reason?{reason:e.reason}:{})};
   }
   const progress=(elapsed-e.unload)/e.swing;
   if(progress<1){
@@ -116,7 +120,7 @@ export function sampleFootEvents(events:readonly FootEvent[],time:number,
       y:e.from.y+(e.to.y-e.from.y)*k},
       height:motion.rise*e.lift,
       worldYaw:e.fromYaw+angular(e.fromYaw,e.toYaw)*k,
-      phase:'swinging',contact:false,progress:t,pitch:motion.pitch};
+      phase:'swinging',contact:false,progress:t,pitch:motion.pitch,...(e.reason?{reason:e.reason}:{})};
   }
   const after=elapsed-e.unload-e.swing;
   const phase=after<e.landing?'landing':
@@ -126,7 +130,15 @@ export function sampleFootEvents(events:readonly FootEvent[],time:number,
   const motion=footArticulation(phase,p);
   return {position:{...e.to},height:motion.rise,
     worldYaw:e.toYaw,phase,contact:true,
-    progress:p,pitch:motion.pitch};
+    progress:p,pitch:motion.pitch,...(e.reason?{reason:e.reason}:{})};
+}
+/** Sparse facts are sample-and-hold until the final fixed tick before
+ * the next recorded change. Avoid smearing isolated changes over seconds.
+ * Preserve malformed/old archive sampling semantics on the raw channel. */
+export function visualCueBlend(a:{at:number}|undefined,b:{at:number}|undefined,time:number):number{
+ if(!a||!b||!Number.isFinite(time)||!Number.isFinite(a.at)||!Number.isFinite(b.at)||b.at<=a.at)return 0;
+ const duration=Math.min(1/60,b.at-a.at);
+ return clamp((time-(b.at-duration))/duration,0,1);
 }
 type SamplingCursor={index:number;length:number;ordered:boolean};
 /** Cached lookup positions, never rendered poses or replay knowledge. */
@@ -275,7 +287,7 @@ export class ReplayMotionRecorder{
           to:{...foot.swingTo},fromYaw:foot.fromYaw,
           toYaw:foot.targetYaw,unload:foot.phaseDuration,
           swing:foot.swingDuration,landing:foot.landingDuration,
-          recovery:foot.recoveryDuration,lift:input.cautious?2.1:3.4});
+          recovery:foot.recoveryDuration,lift:foot.swingLift??(input.cautious?2.1:3.4),reason:foot.reason});
       }
       // Reuse the track-owned last sample; it must never alias actor.p.
       track.last.x=position.x;track.last.y=position.y;track.last.t=time;
@@ -327,12 +339,14 @@ export class ReplayMotionRecorder{
   direction(id:string):number|undefined{return this.actors.get(id)?.travelYaw;}
   /** Live poses need feet and facing but never historical door playback.
    * Do not seek every door timeline on every tactical render frame. */
-  presentation(time:number,ids:readonly string[],includeDoors=true,includeChoreography=false):ReplayPresentation{
+  presentation(time:number,ids:readonly string[],includeDoors=true,includeChoreography=false,includeVisualCues=false):ReplayPresentation{
     const feet:Record<string,ReplayFeet>={};
     const travelYaw:Record<string,number>={};
     const pelvisYaw:Record<string,number>={};
     const acceleration:Record<string,number>={};
     const momentum:Record<string,MomentumEnvelope>={};
+    const visualAcceleration:Record<string,number>|undefined=includeVisualCues?{}:undefined;
+    const visualTravelYaw:Record<string,number>|undefined=includeVisualCues?{}:undefined;
     const momentumChoreography:Record<string,MomentumChoreography>|undefined=
       includeChoreography?{}:undefined;
     for(const id of ids){
@@ -346,9 +360,18 @@ export class ReplayMotionRecorder{
       // The previous implementation leaked the final recorded yaw into
       // earlier replay frames after turns and strafing reversals.
       const travel=track.travelYawEvents;
-      travelYaw[id]=travel[this.seekIndex(travel,time)]?.yaw??track.travelYaw;
-      const acc=track.accelEvents;
-      acceleration[id]=acc[this.seekIndex(acc,time)]?.acceleration??0;
+      const travelIndex=this.seekIndex(travel,time);
+      const travelNow=travel[travelIndex],travelNext=travel[travelIndex+1];
+      travelYaw[id]=travelNow?.yaw??track.travelYaw;
+      const acc=track.accelEvents,accIndex=this.seekIndex(acc,time);
+      const accNow=acc[accIndex],accNext=acc[accIndex+1];
+      acceleration[id]=accNow?.acceleration??0;
+      if(visualAcceleration&&visualTravelYaw){
+       visualAcceleration[id]=acceleration[id]+(Number.isFinite(accNext?.acceleration)?
+        (accNext.acceleration-acceleration[id])*visualCueBlend(accNow,accNext,time):0);
+       visualTravelYaw[id]=travelYaw[id]+(Number.isFinite(travelNext?.yaw)?
+        angular(travelYaw[id],travelNext.yaw)*visualCueBlend(travelNow,travelNext,time):0);
+      }
       // Reuse the same session-local seek cursors as feet, yaw and doors.
       // The original impulse envelope, expiry and archive evidence stay
       // authoritative; no additional per-actor event arrays or pose caches.
@@ -373,7 +396,8 @@ export class ReplayMotionRecorder{
       doors[id]=a.fraction+(b.fraction-a.fraction)*alpha;
     }
     return {feet,travelYaw,pelvisYaw,acceleration,momentum,doors,
-      ...(momentumChoreography?{momentumChoreography}:{})};
+      ...(momentumChoreography?{momentumChoreography}:{}),
+      ...(visualAcceleration&&visualTravelYaw?{visualAcceleration,visualTravelYaw}:{})};
   }
   /** Export exactly the evidence required by presentation and footsteps.
    * No active live-gait state or simulation scheduler is serialized.

@@ -181,7 +181,7 @@ import type {ReplayDoorKnowledgeHistory} from './breach-replay-door-knowledge.ts
 import type {ReplayWindowKnowledgeHistory} from './breach-replay-window-knowledge.ts';
 import {personalCoverVisible}
   from './breach-replay-personal-visibility.ts';
-import {interpolatedActor,type RenderFrame}
+import {interpolatedActor,interpolatedPoseScalar,type RenderFrame}
   from './breach-frame-interpolation.ts';
 
 /** One authoritative 2D world, physically represented in one 3D scene.
@@ -2905,10 +2905,10 @@ export class TacticalScene3D{
         heading:transport?.heading??(previewPreOpen?
           doorFacing:loadedHeading??drawActor.heading),
         handlingOverride:previewPreOpen?'high':undefined,
-        velocity:actor.traversal?0:actor.velocity,
+        velocity:actor.traversal?0:interpolatedPoseScalar(actor,renderFrame,'velocity'),
         seconds:poseSeconds,idleLifeSeconds:actorIdleSeconds,
         precontact,
-        stride:actor.traversal?0:actor.stride,
+        stride:actor.traversal?0:interpolatedPoseScalar(actor,renderFrame,'stride'),
         traversalProgress:actor.traversal?
           actor.traversalElapsed/Math.max(.001,actor.traversal.duration):0,
         appearanceSeed:actor.appearanceSeed,
@@ -2984,14 +2984,14 @@ export class TacticalScene3D{
         deterministic:!!replay,
         replayFeet:replay?.feet[actor.id]??liveMotion?.feet[actor.id],
         hybridSupport:true,
-        acceleration:replay?.acceleration[actor.id]??
-          liveMotion?.acceleration[actor.id]??0,
+        acceleration:replay?.visualAcceleration?.[actor.id]??liveMotion?.visualAcceleration?.[actor.id]??
+          replay?.acceleration[actor.id]??liveMotion?.acceleration[actor.id]??0,
         motionImpulse:replay?.momentum[actor.id]??
           liveMotion?.momentum[actor.id],
         pelvisYaw:loadedTransport?.mode==='drag'?undefined:
            replay?.pelvisYaw[actor.id]??liveMotion?.pelvisYaw[actor.id],
         travelYaw:replay?.travelYaw[actor.id]??
-          liveMotion?.travelYaw[actor.id],
+          liveMotion?.visualTravelYaw?.[actor.id]??liveMotion?.travelYaw[actor.id],
         posture:actor.posture,coverStanceDrop:actor.coverStanceDrop??0,
         injury:actor.injuryStage,weapon:actor.weapon,
         gait:loadedTransport?'walk':actor.squeeze?'squeeze':
