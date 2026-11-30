@@ -119,7 +119,7 @@ export function mountContextualStudio(host:HTMLElement,config:OperatorStudioBrid
   secondary:mode==='quick'?{quote:(id,recipe)=>{const state=tx.read();return state.mode==='quick'?quoteStudioSecondary(state.roster,id,recipe):{ok:false,reason:'Unavailable'};},choose:(id,recipe)=>stage(id,{kind:'secondary',recipe})}:undefined,
   history:{read:()=>({undoOperator:tx.undoLabel,redoOperator:tx.redoLabel,dirty:tx.dirty}),
    undo:()=>{const ok=tx.undo();label();return ok;},redo:()=>{const ok=tx.redo();label();return ok;},
-   reset:()=>{if(!window.confirm('Discard all unapplied changes and reload current equipment?'))return false;const ok=tx.reload();label();return ok;}}
+   reset:()=>{const ok=tx.reload();label();return ok;}}
  });
  const arsenal=createStudioArsenal({
   equipped:route=>route.operatorId&&!restricted()&&!locked()?equippedStudioBuild(member(route.operatorId),route.slot):null,
