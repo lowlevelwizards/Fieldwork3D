@@ -9,7 +9,8 @@ const rig=()=>({
  lastHandling:'low',lastHandlingAt:0,autoHandling:null,
  handlingProfile:handlingProfile('low','carbine'),
  weapon:new THREE.Group(),
- arms:[{bend:V(0,-1,-1)},{bend:V(0,-1,1)}]
+ arms:[{bend:V(0,-1,-1),hand:{position:V(8,0,-2)}},
+ {bend:V(0,-1,1),hand:{position:V(3,0,2)}}]
 });
 const pose=(seconds,extra={})=>({
  seconds,weapon:'carbine',down:false,surrender:false,aiming:false,
