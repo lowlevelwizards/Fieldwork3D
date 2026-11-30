@@ -570,7 +570,8 @@ export class MissionRecorder{
       },heading:mixAngle(c.heading,later.heading,alpha),
       velocity:mix(c.velocity,later.velocity,alpha)};
     });
-    const presentation=this.motion.presentation(t,actors.map(a=>a.id));
+    const presentation=this.motion.presentation(t,actors.map(a=>a.id),true,
+      typeof location!=='undefined'&&new URLSearchParams(location.search).get('ha4')==='1');
     for(const actor of actors)
       presentation.travelYaw[actor.id]=actor.travelYaw??actor.heading;
     const delta=t-previous.t;
