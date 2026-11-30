@@ -11,3 +11,8 @@ Baseline main 4ae021654afdf61ecd39c4b3d7f9fc87fb4307d5 (#2104). Ten physical-iPh
 Default selection shows cards and contextual actions without vertical scrolling on typical phones; expanded browsing is bounded and reachable; no competing popup; actual game assets remain canonical. Preserve transaction/stock authorization, deterministic carry placement, historic evidence distinctions, saved IDs and gameplay. Test desktop, 320–430 CSS px portrait, short landscape, keyboard and WebKit; native iPhone visual acceptance is independent from Chromium. Use existing targeted Studio CI lane. Group compatible commits; no merge while production deployment unresolved. Verify public expected revision before next release. Do not weaken unrelated movement gates.
 ## Ledger
 SX0: screenshot/source baseline recorded. Runtime/browser and physical device acceptance pending. No changes to main.
+
+SX1/SX2: portrait caps reserve stage space; the grip is separate from the bounded scroll body. Category changes and reference entry reset vertical position. Detail sections are a horizontal rail. Full responsive rule consolidation and short-screen acceptance remain open.
+SX3a: roster, color, actions and developer view share exclusive popup state, outside dismissal and back handling; authored rename and confirmation dialogs remain open.
+SX4/SX5a: single selected card frame, compact weapon action rail, collapsed search until requested. Combined class/family filters, metadata and favorites remain open.
+Integrated Chromium smoke now checks grip stability, popup exclusivity and collapsed weapon search. CI pending; no native device run or public deployment verified. This is an initial release batch, not full SX0–5 completion.
