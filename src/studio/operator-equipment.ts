@@ -179,10 +179,9 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   const restoreLook=ports.resetAppearance?doc.createElement('button'):null;
   if(restoreLook){restoreLook.type='button';restoreLook.textContent='Restore saved appearance';restoreLook.disabled=true;operatorMenu.append(restoreLook);
    restoreLook.addEventListener('click',()=>{if(disposed||referenceActive||comparing||!snapshot||snapshot.locked||restoreLook.disabled)return;
-    if(!doc.defaultView?.confirm('Restore this operator’s saved appearance? Equipped items, inventory and other operators will be kept.'))return;
-    const ok=ports.resetAppearance?.(snapshot.member.id);refresh();if(!ok)setNote('Saved appearance is unavailable for the current equipment.');
+    const id=snapshot.member.id;confirmStudio('Restore saved appearance','Equipped items, inventory and other operators will be kept.',()=>{const ok=ports.resetAppearance?.(id);refresh();if(!ok)setNote('Saved appearance is unavailable for the current equipment.');},()=>!referenceActive&&!comparing&&snapshot?.member.id===id&&!snapshot.locked);
    });}
-  if(ports.clearOptional){const clear=doc.createElement('button');clear.type='button';clear.textContent='Unequip optional gear';operatorMenu.append(clear);clear.addEventListener('click',()=>{if(disposed||referenceActive||comparing||!snapshot||snapshot.locked)return;const id=snapshot.member.id;if(!doc.defaultView?.confirm('Remove optional equipment? Required clothing, primary weapon and footwear stay equipped. If the remaining storage cannot fit supplies, nothing changes.'))return;const ok=ports.clearOptional?.(id);setOperatorMenu(false);refresh();if(!ok)setNote('No removable gear or remaining storage cannot fit equipment.');});}
+  if(ports.clearOptional){const clear=doc.createElement('button');clear.type='button';clear.textContent='Unequip optional gear';operatorMenu.append(clear);clear.addEventListener('click',()=>{if(disposed||referenceActive||comparing||!snapshot||snapshot.locked)return;const id=snapshot.member.id;confirmStudio('Unequip optional gear','Required clothing, primary weapon and footwear stay equipped. If the remaining storage cannot fit supplies, nothing changes.',()=>{const ok=ports.clearOptional?.(id);refresh();if(!ok)setNote('No removable gear or remaining storage cannot fit equipment.');},()=>!referenceActive&&!comparing&&snapshot?.member.id===id&&!snapshot.locked);});}
   let libraryChoice:'presets'|'references'=ports.presets?'presets':'references';
   const libraryButton=ports.references||ports.presets?doc.createElement('button'):null;
   if(libraryButton){libraryButton.type='button';libraryButton.textContent='LIBRARY';operatorMenu.append(libraryButton);libraryButton.addEventListener('click',()=>{if(!referenceActive)openReference(libraryChoice);});}
@@ -210,6 +209,14 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    let popup:Popup|null=null;
    function setPopup(next:Popup|null){popup=next;colorMenu.hidden=next!=='color';colorToggle.setAttribute('aria-expanded',String(next==='color'));if(roster)roster.open=next==='roster';rosterTitle.setAttribute('aria-expanded',String(next==='roster'));operatorMenu.hidden=next!=='actions';operatorMenuToggle.setAttribute('aria-expanded',String(next==='actions'));viewMenu.hidden=next!=='view';viewToggle.setAttribute('aria-expanded',String(next==='view'));}
    rosterTitle.addEventListener('click',e=>{e.preventDefault();if(!disposed&&!referenceActive&&!comparing)setPopup(popup==='roster'?null:'roster');});
+   function confirmStudio(title:string,message:string,apply:()=>void,valid:()=>boolean=()=>!disposed){
+    setPopup(null);if(root.querySelector('dialog[open]'))return;
+    const trigger=doc.activeElement;const dialog=doc.createElement('dialog');dialog.className='fw-studio-dialog';dialog.setAttribute('aria-label',title);
+    const form=doc.createElement('form');const heading=doc.createElement('strong');heading.textContent=title;const copy=doc.createElement('p');copy.textContent=message;
+    const actions=doc.createElement('div');actions.className='fw-studio-dialog-actions';const cancel=doc.createElement('button');cancel.type='button';cancel.textContent='Cancel';cancel.addEventListener('click',()=>dialog.close());const yes=doc.createElement('button');yes.type='submit';yes.textContent='Confirm';actions.append(cancel,yes);form.append(heading,copy,actions);dialog.append(form);
+    dialog.addEventListener('close',()=>{dialog.remove();if(trigger instanceof HTMLElement&&trigger.isConnected)trigger.focus({preventScroll:true});},{once:true});
+    form.addEventListener('submit',e=>{e.preventDefault();dialog.close();if(!disposed&&valid())apply();});root.append(dialog);dialog.showModal();cancel.focus();
+   }
    const outsidePopup=(e:PointerEvent)=>{if(!popup)return;const path=e.composedPath();const elements=[colorToggle,colorMenu,roster,operatorMenuToggle,operatorMenu,viewToggle,viewMenu];if(!elements.some(el=>el&&path.includes(el)))setPopup(null);};
    doc.addEventListener('pointerdown',outsidePopup,true);
    viewControls.append(viewToggle,viewMenu);
@@ -376,7 +383,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
     }
     if(hasCarry)addSub('Carry',()=>openReference('carry'));
     if(ports.clearOptional&&!current.locked&&(group.id!=='weapons'||hasSecondary)){
-     subnav.hidden=false;const clear=addSub('Clear category',()=>{if(!doc.defaultView?.confirm('Remove optional items in '+group.label+'? Required equipment and supplies are protected.'))return;const ok=ports.clearOptional?.(id,slots);refresh();if(!ok)setNote('No removable items or incompatible remaining storage.');});clear.dataset.studioClearCategory=group.id;
+     subnav.hidden=false;const clear=addSub('Clear category',()=>{confirmStudio('Clear '+group.label,'Required equipment and supplies are protected.',()=>{const ok=ports.clearOptional?.(id,slots);refresh();if(!ok)setNote('No removable items or incompatible remaining storage.');},()=>!referenceActive&&!comparing&&token===panelGeneration&&snapshot?.member.id===id&&!snapshot.locked);});clear.dataset.studioClearCategory=group.id;
     }
    }
    if(selected==='primary'&&secondaryOpen&&ports.secondary){
@@ -415,7 +422,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
     viewport.addEventListener('scroll',()=>{if(panel.isConnected)secondaryScroll.set(scrollKey,viewport.scrollLeft);},{passive:true});
     const variants=secondaryTab==='finish'?[['factory','Factory'],['black','Black'],['coyote','Coyote']] as const:secondaryTab==='optic'?[['none','Iron sights'],['micro','Micro red dot']] as const:[['none','No light'],['compact','Compact light']] as const;
     const entries=secondaryTab==='models'||!equipped?studioSecondaryOptions(models,equipped?.model,browse.query,browse.favoritesOnly,secondaryFavorites):variants.map(([id,name])=>({id,name,recipe:{...equipped,customization:{...equipped.customization,[secondaryTab]:id}}}));
-    const chooseRecipe=(recipe:GlockRecipe|null)=>{if(disposed||token!==panelGeneration||current.locked)return;const quote=ports.secondary?.quote(id,recipe);if(!quote?.ok){setNote(quote?.reason??'Secondary change unavailable.');return;}if(quote.autoBelt&&!doc.defaultView?.confirm('Equip a Duty Belt with this sidearm? Existing carried equipment will be retained if it fits.'))return;const ok=ports.secondary?.choose(id,recipe);refresh();if(!ok)setNote('Secondary change unavailable.');else {if(quote.autoBelt)setNote('Duty Belt and holster fitted automatically.');workspace.preview?.playStudioEquipFeedback('primary',false);pulseEquippedCard(itemHost,'[data-secondary-gallery] [data-equipped="true"]');}};
+    const chooseRecipe=(recipe:GlockRecipe|null)=>{if(disposed||token!==panelGeneration||current.locked)return;const quote=ports.secondary?.quote(id,recipe);if(!quote?.ok){setNote(quote?.reason??'Secondary change unavailable.');return;}const apply=()=>{const ok=ports.secondary?.choose(id,recipe);refresh();if(!ok)setNote('Secondary change unavailable.');else {if(quote.autoBelt)setNote('Duty Belt and holster fitted automatically.');workspace.preview?.playStudioEquipFeedback('primary',false);pulseEquippedCard(itemHost,'[data-secondary-gallery] [data-equipped="true"]');}};if(quote.autoBelt)confirmStudio('Fit Duty Belt','Existing carried equipment will be retained if it fits.',apply,()=>!referenceActive&&!comparing&&token===panelGeneration&&snapshot?.member.id===id&&!snapshot.locked);else apply();};
     for(const entry of entries){
      const chosen=(secondaryTab==='models'?(equipped?.model??'none'):equipped?.customization[secondaryTab])===entry.id,quote=ports.secondary.quote(id,entry.recipe);
      const button=doc.createElement('button');button.type='button';button.className='fw-outfitter-option';if(secondaryTab==='models')button.dataset.secondaryModel=entry.id;else button.dataset.secondaryOption=entry.id;button.dataset.equipped=String(chosen);button.dataset.selected=String(chosen);button.setAttribute('aria-pressed',String(chosen));button.disabled=current.locked||(!chosen&&!quote.ok);if(!quote.ok)button.title=quote.reason??'Unavailable';else if(quote.autoBelt)button.title='Includes compatible Duty Belt';
@@ -613,6 +620,6 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    if(disposed)return;if(next.workspace!=='operators')throw new Error('Operator route required');
    const changed=next.operatorId!==route.operatorId;if(changed)closeReference(undefined,false);if(changed||next.category!==route.category){identityOpen=false;setPopup(null);secondaryOpen=false;clothesOverride=null;identityFace=false;drawerOverride=null;}route=next;
    if(changed||comparing)refresh();else showCategory();
-  },back(){if(popup){setPopup(null);return true;}if(referenceActive){closeReference();return true;}if(comparing){refresh();return true;}return backFromEquipment();},dispose};
+  },back(){const dialog=root.querySelector<HTMLDialogElement>('dialog[open]');if(dialog){dialog.close();return true;}if(popup){setPopup(null);return true;}if(referenceActive){closeReference();return true;}if(comparing){refresh();return true;}return backFromEquipment();},dispose};
  };
 }
