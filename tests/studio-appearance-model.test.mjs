@@ -30,3 +30,5 @@ test('footwear changes expose curated colors and low shoes reject blousing',()=>
  const hems=group(kit,w,'legs','hem');assert.ok(hems);assert.ok(!hems.choices.some(c=>c.id==='bloused'));
  assert.equal(editStudioAppearance(kit,w,'legs','hem','bloused'),w);
 });
+
+test('blousing preference is retained across low shoes and restored with boots',()=>{const base=initialEquipmentLoadout(),low=setEquipmentChoice(base,'feet','feet-light'),high=setEquipmentChoice(base,'feet','feet-boots');const w={...initialWardrobe(),styles:{trousers:'bdu-trousers'},trouserHem:'bloused'};const a=group(low,w,'legs','hem');assert.ok(a.choices.find(c=>c.id==='unbloused').selected);assert.match(a.choices.find(c=>c.id==='unbloused').note,/preference retained/);assert.equal(w.trouserHem,'bloused');assert.ok(group(high,w,'legs','hem').choices.find(c=>c.id==='bloused').selected);const cuffed=editStudioAppearance(low,w,'legs','hem','cuffed');assert.equal(cuffed.trouserHem,'cuffed');});

@@ -30,7 +30,8 @@ import type {StudioComponentFrame} from './studio/component-camera.ts';
 import {studioThumbnailKey,readStudioThumbnail,rememberStudioThumbnail} from './studio/thumbnail-cache.ts';
 import {buildGlockAppearance,clearGlockAppearance} from './weapons/geometry/glock-family-silhouettes.ts';
 import type {GlockRecipe} from './arsenal/glock-saved-builds.ts';
-import {studioEquipEnvelope,studioPoseProgress,nextStudioIdlePose,studioHeadApproach} from './studio/presentation-context.ts';
+import {studioEquipEnvelope,studioPoseProgress,studioHeadApproach} from './studio/presentation-context.ts';
+import {sampleStudioAmbient,nextStudioReadiness} from './studio/presentation-timeline.ts';
 import type {HandlingTransition} from './breach-handling-transition.ts';
 
 /** Optional explicit authored configuration is for isolated thumbnail capture only. */
@@ -110,7 +111,10 @@ export class CampaignKitPreview{
  private studioPoseMotion:{at:number;transition:HandlingTransition;fromFraction:number;toFraction:number}|null=null;
  private studioPendingFeedback:{slot:LoadoutSlot;physical:boolean}|null=null;
  private studioIdleVariation=false;
+ private studioWeaponInspection=false;
  private studioIdleNextAt=0;
+ private studioReadinessCursor=0;
+ private studioAmbientStarted=0;
  private studioDebugWitness=false;
  private studioBodyScales:readonly number[]|null=null;
  private studioHeadSampleAt=0;
@@ -139,7 +143,7 @@ export class CampaignKitPreview{
  private readonly studioBoundsSize=new THREE.Vector3();
  private readonly studioBoundsCenter=new THREE.Vector3();
  private readonly cameraAim=new THREE.Vector3();
- private readonly studioVisibilityChange=()=>{if(document.hidden)this.stopInspectionIdle();else this.startInspectionIdle();};
+ private readonly studioVisibilityChange=()=>{if(document.hidden){this.stopInspectionIdle();this.studioPoseMotion=null;this.studioPendingFeedback=null;this.host.dataset.studioPoseMotion='settled';}else{const now=performance.now();this.studioAmbientStarted=now;this.studioIdleNextAt=now+13000;this.repaintInspectionPose();this.startInspectionIdle();}};
  private renderedWidth=0;
  private renderedHeight=0;
  /** Coalesce bursty pointermove events to one render per display frame. */
@@ -810,9 +814,9 @@ export class CampaignKitPreview{
   this.studioPoseMotion={at:performance.now(),fromFraction,toFraction,transition:{from:inspectionPose(from)!.handlingOverride,to:inspectionPose(to)!.handlingOverride,alpha:0,fromProfile:r.handlingProfile??undefined,fromWeapon:{origin:r.weapon.position.clone(),rotation:r.weapon.rotation.clone()}}};
   this.host.dataset.studioPoseMotion='active';
  }
- setStudioIdleVariation(enabled:boolean):void{
-  if(this.studioIdleVariation===enabled)return;
-  this.studioIdleVariation=enabled;this.studioIdleNextAt=performance.now()+9000;
+ setStudioIdleVariation(enabled:boolean,weaponInspection=false):void{
+  if(this.studioIdleVariation===enabled&&this.studioWeaponInspection===weaponInspection)return;
+  this.studioIdleVariation=enabled;this.studioWeaponInspection=weaponInspection;const now=performance.now();this.studioIdleNextAt=now+(weaponInspection?4500:13000);this.studioAmbientStarted=now;this.studioReadinessCursor=0;
  }
  private sampleStudioPoseMotion(now:number):boolean{
   const motion=this.studioPoseMotion,state=this.visualSnapshot;
@@ -821,7 +825,7 @@ export class CampaignKitPreview{
   const fraction=motion.fromFraction+(motion.toFraction-motion.fromFraction)*alpha;
   this.poseForThumb(state.weapon,state.appearanceSeed,state.equipment,state.weaponConfiguration,state.magazines,state.wardrobe,false,false,this.rig,{fraction,transition:alpha<1?{...motion.transition,alpha}:undefined});
   if(alpha>=1){
-   this.studioPoseMotion=null;this.host.dataset.studioPoseMotion='settled';this.studioIdleNextAt=now+9000;
+   this.studioPoseMotion=null;this.host.dataset.studioPoseMotion='settled';this.studioIdleNextAt=Math.max(this.studioIdleNextAt,now+(this.studioWeaponInspection?1500:10000));
    const pending=this.studioPendingFeedback;this.studioPendingFeedback=null;
    if(pending)this.playStudioEquipFeedback(pending.slot,pending.physical);
   }
@@ -1137,6 +1141,7 @@ export class CampaignKitPreview{
   if(this.touchPointers.size<2){this.pinchDistance=0;const remaining=this.pointerId===null?undefined:this.touchPointers.get(this.pointerId);if(remaining){this.lastX=remaining.x;this.lastY=remaining.y;}}
   if(event.pointerId!==this.pointerId)return;
   this.pointerId=null;
+  if(this.chromeOwner==='studio')this.studioIdleNextAt=Math.max(this.studioIdleNextAt,performance.now()+2500);
   const tap=!this.movedOnPress&&
    Math.hypot(event.clientX-this.downX,event.clientY-this.downY)<9;
   if(tap&&event.type==='pointerup')this.tapEquipmentAt(event.clientX,event.clientY);
@@ -1260,7 +1265,8 @@ export class CampaignKitPreview{
   const direction=r.legacyFrame.worldToLocal(center).sub(from);
   const yaw=slot==='head'||slot==='backpack'?0:THREE.MathUtils.clamp(Math.atan2(-direction.z,Math.max(3,direction.x)),-.32,.32);
   const pitch=slot==='head'?-.12:slot==='backpack'?-.08:THREE.MathUtils.clamp(Math.atan2(-direction.y,Math.max(4,Math.hypot(direction.x,direction.z))),-.16,.34);
-  this.studioFeedback={at:performance.now(),nodes:nodes.map(node=>({node,y:node.position.y})),pitch,yaw};
+  const at=performance.now();this.studioAmbientStarted=at;this.studioIdleNextAt=Math.max(this.studioIdleNextAt,at+11000);
+  this.studioFeedback={at,nodes:nodes.map(node=>({node,y:node.position.y})),pitch,yaw};
   this.host.dataset.studioEquipFeedback='active';
   this.host.dataset.studioFeedbackCount=String(Number(this.host.dataset.studioFeedbackCount??0)+1);
   this.idleQuietUntil=0;
@@ -1282,9 +1288,9 @@ export class CampaignKitPreview{
    this.idleLastPaint=now;
    if(this.chromeOwner==='studio'){
     if(this.sampleStudioPoseMotion(now)){this.draw();return;}
-    if(this.studioIdleVariation&&this.showHeldWeapon&&!this.clothesOnly&&!this.studioSecondaryHeld&&!this.studioFeedback&&now>=this.studioIdleNextAt){
-     const from=this.inspectionPoseId,to=nextStudioIdlePose(from);this.inspectionPoseId=to;this.host.dataset.studioPose=to;
-     this.beginStudioPoseMotion(from,to,0,0);this.studioIdleNextAt=now+9000;return;
+    if(this.studioIdleVariation&&this.showHeldWeapon&&!this.clothesOnly&&!this.studioSecondaryHeld&&!this.studioFeedback&&this.pointerId===null&&this.touchPointers.size===0&&now>=this.studioIdleNextAt){
+     const from=this.inspectionPoseId,cue=nextStudioReadiness(from,this.studioReadinessCursor,this.studioWeaponInspection),to=cue.pose;this.studioReadinessCursor=cue.cursor;this.inspectionPoseId=to;this.host.dataset.studioPose=to;
+     this.beginStudioPoseMotion(from,to,0,0);this.studioIdleNextAt=now+cue.delay;return;
     }
    }
    this.applyInspectionIdle((now-this.idleStarted)/1000);
@@ -1296,6 +1302,19 @@ export class CampaignKitPreview{
   if(!this.rig||!this.idleBase)return;
   const b=this.idleBase;
   const lastPitch=this.rig.head.rotation.x,lastYaw=this.rig.head.rotation.y;
+  if(this.chromeOwner==='studio'){
+   const now=performance.now(),feedback=this.studioFeedback;
+   const cue=sampleStudioAmbient((now-this.studioAmbientStarted)/1000,this.studioIdleVariation&&!feedback&&this.inspectionPoseId!=='sight'&&this.pointerId===null&&this.touchPointers.size===0);
+   let pitch=b.headX+cue.pitch,yaw=b.headY+cue.yaw;
+   // Stable canonical pose: never rotate a held weapon after hand IK or
+   // bounce hip/chest independently of their already solved limbs.
+   this.rig.chest.rotation.z=b.chestZ;this.rig.hip.position.y=b.hipY;this.rig.chest.position.y=b.chestY;this.rig.weapon.rotation.x=b.weaponX;
+   if(feedback){const motion=studioEquipEnvelope((now-feedback.at)/1000);for(const {node,y} of feedback.nodes)node.position.y=y+motion.pop*.55;pitch+=feedback.pitch*motion.gaze;yaw+=feedback.yaw*motion.gaze;if(motion.done){this.clearStudioFeedback();this.studioAmbientStarted=now;}}
+   const dt=this.studioHeadSampleAt?(now-this.studioHeadSampleAt)/1000:.033;this.studioHeadSampleAt=now;
+   this.rig.head.rotation.x=studioHeadApproach(lastPitch,pitch,dt);this.rig.head.rotation.y=studioHeadApproach(lastYaw,yaw,dt);
+   this.host.dataset.studioAmbientCue=cue.kind;return;
+  }
+  // Legacy preview keeps its existing idle presentation.
   // Smooth low-amplitude breathing; slight occasional independent gaze.
   const glanceCycle=t%13,glanceWindow=Math.max(0,1-
    Math.abs(glanceCycle-6.5)/2.0);
@@ -1320,11 +1339,6 @@ export class CampaignKitPreview{
    for(const {node,y} of feedback.nodes)node.position.y=y+motion.pop*.55;
    this.rig.head.rotation.x+=feedback.pitch*motion.gaze;this.rig.head.rotation.y+=feedback.yaw*motion.gaze;
    if(motion.done)this.clearStudioFeedback();
-  }
-  if(this.chromeOwner==='studio'){
-   const now=performance.now(),dt=this.studioHeadSampleAt?(now-this.studioHeadSampleAt)/1000:.033;this.studioHeadSampleAt=now;
-   this.rig.head.rotation.x=studioHeadApproach(lastPitch,this.rig.head.rotation.x,dt);
-   this.rig.head.rotation.y=studioHeadApproach(lastYaw,this.rig.head.rotation.y,dt);
   }
  }
  private verifyStudioBodyScales():void{

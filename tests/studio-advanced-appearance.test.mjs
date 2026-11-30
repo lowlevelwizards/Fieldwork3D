@@ -26,3 +26,6 @@ test('identity marking choices enforce catalog slot eligibility',()=>{
  assert.equal(next.markings.rightShoulder,'flag-us-reversed');
  assert.deepEqual(editStudioAppearance(kit,next,'top','marking:rightShoulder','none').markings,{});
 });
+
+import {rigColorAssembly} from '../src/operator-rig-authenticity-policy.ts';
+test('rig material override groups follow the selected physical assembly, including stale preferences',()=>{for(const [id,physical] of [['no-rig','rig-none'],['micro-rig','rig-light'],['chest-placard','rig-light'],['chicom-rig','rig-light'],['light-rig','rig-light'],['bandolier','rig-light'],['field-webbing','rig-full'],['full-chest','rig-full'],['split-front','rig-full'],['alice-lc2','rig-full'],['m1956-lce','rig-full'],['lbv','rig-full'],['sadf-webbing','rig-full']]){const kit=setEquipmentChoice(initialEquipmentLoadout(),'rig',physical),w={...initialWardrobe(),styles:{rigStyle:id},pouchSolid:'khaki',strapSolid:'khaki'};const assembly=rigColorAssembly(id);assert.equal(!!group(kit,w,'rig','pouchSolid'),assembly.detachablePouches,id);assert.equal(!!group(kit,w,'rig','strapSolid'),assembly.replaceableHarness,id);if(!assembly.detachablePouches)assert.equal(editStudioAppearance(kit,w,'rig','pouchSolid','black'),w);}});

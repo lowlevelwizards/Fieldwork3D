@@ -91,7 +91,9 @@ export function studioAppearanceGroups(kit:EquipmentLoadout,w:WardrobeOptions,sl
  if(slot==='legs'&&kit.slots.legs!=='legs-none'){
   const values=trouserHemOptions(outfit.trousers,outfit.footwear);
   if(values.length>1)groups.push({id:'hem',label:'Trouser hem',tab:'details',choices:values.map(id=>({
-   id,label:label(id),selected:resolveFootwearHem(outfit.trousers,outfit.footwear,w.trouserHem)===id,change:now=>({...now,trouserHem:id})}))});
+   id,label:label(id),selected:resolveFootwearHem(outfit.trousers,outfit.footwear,w.trouserHem)===id,
+   note:id==='unbloused'&&!values.includes('bloused')&&w.trouserHem==='bloused'?'Bloused preference retained; select boots to restore.':undefined,
+   change:now=>({...now,trouserHem:id})}))});
  }
  return [...groups,...studioAdvancedAppearanceGroups(kit,w,slot)];
 }

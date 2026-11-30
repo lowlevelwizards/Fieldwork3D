@@ -213,7 +213,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   const clothesActive=()=>!referenceActive&&!comparing&&(clothesOverride??(identityFace||studioClothingCategory(route.category)));
   const contextPose=()=>debugView?inspectionPoseId:studioContextPose(referenceActive||comparing?null:route.category as LoadoutSlot|null);
   const contextSidearm=()=>!identityOpen&&!referenceActive&&!comparing&&route.category==='primary'&&secondaryOpen;
-  const syncIdleVariation=()=>workspace.preview?.setStudioIdleVariation(!debugView&&!identityOpen&&!referenceActive&&!comparing&&route.category===null);
+  const syncIdleVariation=()=>{const available=!debugView&&!identityOpen&&!referenceActive&&!comparing;const weapon=available&&route.category==='primary'&&!secondaryOpen;workspace.preview?.setStudioIdleVariation(available&&(route.category===null||weapon),weapon);};
   const syncClothes=(apply=true)=>{const enabled=clothesActive();clothesToggle.textContent=enabled?'Show full kit':'Clothes only';clothesToggle.setAttribute('aria-pressed',String(enabled));weaponToggle.disabled=enabled;if(apply){workspace.preview?.setStudioInspectionState(held,enabled,contextPose(),inspectionAnimation,enabled&&identityFace,contextSidearm());syncIdleVariation();}};
   clothesToggle.addEventListener('click',()=>{if(!disposed&&!referenceActive&&!comparing){clothesOverride=!clothesActive();syncClothes();}});
   if(debugView)viewMenu.append(clothesToggle);else operatorMenu.append(clothesToggle);
