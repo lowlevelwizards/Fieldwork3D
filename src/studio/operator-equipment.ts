@@ -219,6 +219,8 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    }
    const outsidePopup=(e:PointerEvent)=>{if(!popup)return;const path=e.composedPath();const elements=[colorToggle,colorMenu,roster,operatorMenuToggle,operatorMenu,viewToggle,viewMenu];if(!elements.some(el=>el&&path.includes(el)))setPopup(null);};
    doc.addEventListener('pointerdown',outsidePopup,true);
+   const escapePopup=(event:KeyboardEvent)=>{if(event.key!=='Escape'||!popup||root.querySelector('dialog[open]'))return;const previous=popup;setPopup(null);(previous==='color'?colorToggle:previous==='roster'?rosterTitle:previous==='actions'?operatorMenuToggle:viewToggle).focus({preventScroll:true});event.preventDefault();event.stopPropagation();};
+   doc.addEventListener('keydown',escapePopup,true);
    viewControls.append(viewToggle,viewMenu);
    const viewAction=(label:string,run:()=>void)=>{
    const button=doc.createElement('button');button.type='button';button.textContent=label;
@@ -235,7 +237,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   viewAction('Side',()=>workspace.preview?.setAzimuth(Math.PI/2));
   viewAction('Back view',()=>workspace.preview?.setAzimuth(Math.PI));
   }
-  const resetCamera=doc.createElement('button');resetCamera.type='button';resetCamera.textContent='↺';resetCamera.setAttribute('aria-label','Reset camera');resetCamera.addEventListener('click',()=>{const p=workspace.preview;if(selected){focusComponent(selected,activeCameraComponent,activeCameraDetail,true);}else{p?.resetZoom();p?.refitStudioCamera();p?.orbitStudioTo(.72);p?.focusOn('full');}});viewControls.append(resetCamera);
+  const resetCamera=doc.createElement('button');resetCamera.type='button';resetCamera.textContent='↺';resetCamera.setAttribute('aria-label','Reset camera');resetCamera.addEventListener('click',()=>{const p=workspace.preview;if((referenceActive||comparing)&&p){fitReferencePreview(p);return;}if(selected){focusComponent(selected,activeCameraComponent,activeCameraDetail,true);}else{p?.resetZoom();p?.refitStudioCamera();p?.orbitStudioTo(.72);p?.focusOn('full');}});viewControls.append(resetCamera);
   
   const clothesToggle=doc.createElement('button');clothesToggle.type='button';
   const clothesActive=()=>!referenceActive&&!comparing&&(clothesOverride??(identityFace||studioClothingCategory(route.category)));
@@ -620,13 +622,12 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    const c=activeAppearanceContext;
    if(c&&c.tab!=='items'){
     const memory=appearanceMemory.get(c.memoryKey);
-    if(c.tab==='details'&&c.slot==='head'&&c.component==='equipment'&&memory&&!memory.detailIndexOnly&&appearanceHost?.querySelector('.fw-studio-detail-index')){memory.detailIndexOnly=true;showCategory();return true;}
     if(memory)memory.detailIndexOnly=false;tabMemory.set(c.tabKey,'items');drawerOverride=null;showCategory();return true;
    }
    if(c&&c.component!=='equipment'){itemGroupMemory.set(c.itemKey,'equipment');showCategory();return true;}
    if(route.category){actions.selectCategory(null);return true;}return false;
   }
-  function dispose(){if(disposed)return;disposed=true;doc.removeEventListener('pointerdown',outsidePopup,true);try{closeReference(undefined,false);if(appearanceHost)clearStudioAppearance(appearanceHost);rememberOrbit();workspace.dispose();}finally{root.remove();mounted=false;}}
+  function dispose(){if(disposed)return;disposed=true;doc.removeEventListener('pointerdown',outsidePopup,true);doc.removeEventListener('keydown',escapePopup,true);try{closeReference(undefined,false);if(appearanceHost)clearStudioAppearance(appearanceHost);rememberOrbit();workspace.dispose();}finally{root.remove();mounted=false;}}
   try{refresh();}catch(error){dispose();throw error;}
   return {update(next:StudioRoute){
    if(disposed)return;if(next.workspace!=='operators')throw new Error('Operator route required');

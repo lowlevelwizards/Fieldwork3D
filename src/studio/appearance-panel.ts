@@ -4,7 +4,7 @@ import {createCamoBrowseControls,createCamoFavoriteButton,createCamoResultSummar
 import {readCamoBrowserPrefs,camoBrowseSection} from '../operator-material-browser.ts';
 import {browseStudioPrintChoices,isStudioPrint} from './appearance-browser.ts';
 import type {AppearanceChoice,AppearanceGroup,AppearanceTab} from './appearance-model.ts';
-import {studioHelmetDetailSection,studioHelmetDetailSections} from './appearance-component.ts';
+import {studioHelmetDetailSections} from './appearance-component.ts';
 import {studioAccessoryEmpty} from './optional-removal.ts';
 type Thumbnail=NonNullable<AppearanceChoice['thumbnail']>|{groupId:string;choiceId:string};
 const visualDetail=(id:string)=>/^(helmet-|pasgt-|m1-|m56-|ssh40-|beret-|band-color$|face-wear$|mask-construction$|goggle-position$|frame-shape$|identity-hair$|sleeves$|hem$|alice-load$|m1956-load$)/.test(id);
@@ -22,23 +22,12 @@ export function renderStudioAppearance(host:HTMLElement,groups:readonly Appearan
  onGroupActive?.(active.id);
  if(memory)memory.groupId=active.id;
  if(available.length>1){
-  let visibleGroups=available;
-  if(tab==='details'&&available.some(g=>/^(helmet-|pasgt-|m1-|m56-|ssh40-|beret-)/.test(g.id))){
-   const sections=studioHelmetDetailSections(available);
-   if(sections.size>1){
-    const selected=memory?.detailIndexOnly?'':studioHelmetDetailSection(active.id);
-    visibleGroups=sections.get(selected)??available;
-    const index=doc.createElement('nav');index.className='fw-studio-detail-index';index.setAttribute('aria-label','Helmet detail categories');
-    for(const [name,entries] of sections){
-     const b=doc.createElement('button');b.type='button';b.textContent=name;b.dataset.detailSection=name;b.setAttribute('aria-pressed',String(name===selected));
-     b.addEventListener('click',()=>{if(!host.contains(index)||name===selected)return;const state=memory??{scroll:new Map<string,number>()};state.detailIndexOnly=false;state.groupId=entries[0].id;renderStudioAppearance(host,groups,tab,locked,onChoose,state,renderThumbnail,onGroupActive);host.querySelector<HTMLButtonElement>('[data-detail-section="'+name+'"]')?.focus({preventScroll:true});});
-     index.append(b);
-    }
-    host.append(index);
-    if(memory?.detailIndexOnly){const hint=doc.createElement('p');hint.className='fw-studio-detail-index-hint';hint.textContent='Choose a helmet detail to inspect.';host.append(hint);return;}
-   }
-  }
-  const picker=doc.createElement('nav');picker.className='fw-studio-appearance-picker';picker.setAttribute('aria-label','Appearance settings');
+  // Helmet groups keep their authored category order, but use a single rail.
+  // A separate section picker used to consume an entire row before the choices.
+  const helmet=tab==='details'&&available.some(g=>/^(helmet-|pasgt-|m1-|m56-|ssh40-|beret-)/.test(g.id));
+  const visibleGroups=helmet?[...studioHelmetDetailSections(available).values()].flat():available;
+  if(memory)memory.detailIndexOnly=false;
+  const picker=doc.createElement('nav');picker.className='fw-studio-appearance-picker';picker.setAttribute('aria-label',helmet?'Helmet settings':'Appearance settings');
   for(const group of visibleGroups){
    const button=doc.createElement('button');button.type='button';button.dataset.appearanceGroup=group.id;button.textContent=group.label;button.setAttribute('aria-pressed',String(group.id===active.id));
    button.addEventListener('click',()=>{
