@@ -162,6 +162,8 @@ export type OperatorPose={
   treatmentPoint?:{x:number;y:number};
   /** HA2 explicit authored locomotion audition; absent from gameplay/replay. */
   authoredLocomotionPreview?:boolean;
+  /** HA3 lower-body audition; not enabled in production until accepted. */
+  authoredLowerBodyPreview?:boolean;
   /** HA2 diagnostic visual load fraction, not gameplay encumbrance. */
   authoredLocomotionLoad?:number;
   /** Opt-in to contact-position weight transfer for lab candidate only. */
