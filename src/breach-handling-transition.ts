@@ -16,9 +16,8 @@ export type HandlingTransition={from:Handling;to:Handling;alpha:number;
   authoredHip?:{position:THREE.Vector3;rotation:THREE.Euler};
   authoredArms?:readonly {shoulder:THREE.Vector3;elbow:THREE.Vector3;
     wrist:THREE.Vector3;bend:THREE.Vector3}[]};
-export const smoothHandling=(x:number)=>{
- const t=Math.max(0,Math.min(1,x));return t*t*(3-2*t);
-};
+import {smoothPosePhase} from './breach-animation-easing.ts';
+export const smoothHandling=smoothPosePhase;
 export function blendedHandlingProfile(from:Handling,to:Handling,
  alpha:number,weapon:WeaponId,fromSnapshot?:HandlingProfile):HandlingProfile{
  const a=fromSnapshot??handlingProfile(from,weapon),b=handlingProfile(to,weapon),

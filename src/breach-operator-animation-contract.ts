@@ -160,15 +160,15 @@ export type OperatorPose={
   lockpickActive?:boolean;lockpickProgress?:number;
   interactionCrouch?:number;
   treatmentPoint?:{x:number;y:number};
-  /** HA2 explicit authored locomotion audition; absent from gameplay/replay. */
+  /** HA2 contact-driven authored locomotion; production adapters default on. */
   authoredLocomotionPreview?:boolean;
   /** Explicit isolated Workbench audition. Never supplied by tactical or replay adapters. */
   workbenchBodyPreview?:import('./breach-body-choreography.ts').BodySample;
-  /** HA3 lower-body audition; not enabled in production until accepted. */
+  /** HA3 contact-constrained lower-body expression; production adapters default on. */
   authoredLowerBodyPreview?:boolean;
-  /** HA4 transition audition, driven by recorded acceleration and foot cues. */
+  /** HA4 transition expression, driven by recorded acceleration and foot cues. */
   authoredTransitionPreview?:boolean;
-  /** HA5 visual stance candidate; movement and action state remain authoritative. */
+  /** HA5 visual stance expression; movement and action state remain authoritative. */
   authoredPosturePreview?:boolean;
   /** HA6 optional handling continuity audition, never weapon action authority. */
   authoredHandlingPreview?:boolean;

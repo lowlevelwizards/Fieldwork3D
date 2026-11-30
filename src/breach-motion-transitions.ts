@@ -23,17 +23,20 @@ export function indexMovementImpulses(
  }
  return {drive,brake};
 }
-/** Same binary/cursor lookup as the legacy envelope. No new event history. */
-export function movementImpulseCue(events:readonly MotionEvent[],time:number,
- duration:number,selectedIndex?:number):MomentumCue|null{
- if(!Number.isFinite(time)||!Number.isFinite(duration)||duration<=0||
-    !events.length||time<events[0].at)return null;
+function selectedImpulseIndex(events:readonly MotionEvent[],time:number,selectedIndex?:number):number{
  let lo=selectedIndex??0,hi=events.length-1;
  if(selectedIndex===undefined)while(lo<hi){
   const mid=Math.ceil((lo+hi)/2);
   if(events[mid].at<=time)lo=mid;else hi=mid-1;
  }
- const event=events[lo];
+ return lo;
+}
+/** Same binary/cursor lookup as the legacy envelope. No new event history. */
+export function movementImpulseCue(events:readonly MotionEvent[],time:number,
+ duration:number,selectedIndex?:number):MomentumCue|null{
+ if(!Number.isFinite(time)||!Number.isFinite(duration)||duration<=0||
+    !events.length||time<events[0].at)return null;
+ const event=events[selectedImpulseIndex(events,time,selectedIndex)];
  if(!event)return null;
  const age=time-event.at;
  return age>=0&&age<duration&&Number.isFinite(event.strength)?
@@ -49,17 +52,13 @@ export function movementImpulseSample(
  events:readonly MotionEvent[],time:number,duration:number,
  selectedIndex?:number):number{
  if(!events.length||time<events[0].at)return 0;
- let lo=selectedIndex??0,hi=events.length-1;
- // Direct callers preserve the historical binary seek. Replay can provide
- // a previously validated index without repeating the same search.
- if(selectedIndex===undefined)while(lo<hi){
-  const mid=Math.ceil((lo+hi)/2);
-  if(events[mid].at<=time)lo=mid;else hi=mid-1;
- }
- const age=time-events[lo].at;
+ // Direct and cursor callers retain the same right-biased lookup, including
+ // legacy duplicate times and nonfinite input behavior.
+ const event=events[selectedImpulseIndex(events,time,selectedIndex)];
+ const age=time-event.at;
  if(age<0||age>=duration)return 0;
  // Ends at exactly zero. No lingering spring energy or render history.
- return events[lo].strength*(1-smooth(age/duration));
+ return event.strength*(1-smooth(age/duration));
 }
 export function sampleMovementImpulses(
  drive:readonly MotionEvent[],brake:readonly MotionEvent[],

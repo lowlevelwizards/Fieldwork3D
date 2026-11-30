@@ -117,7 +117,7 @@ let wardrobeOptions:WardrobeOptions=initialWardrobe();
 // link routes to that category; it no longer freezes or overlays the model.
 import {visualEquipmentLoad} from './breach-authored-equipment-weight.ts';
 const poseFlags=new URLSearchParams(location.search);
-// HA2 uses the existing Lab only; never changes live gameplay defaults.
+// Lab-only selection; production defaults are owned by the live/replay adapters.
 let authoredLocomotionPreview=poseFlags.get('ha2')!=='0';
 let authoredLowerBodyPreview=poseFlags.get('ha3')!=='0';
 let authoredTransitionPreview=poseFlags.get('ha4')!=='0';
@@ -1318,6 +1318,7 @@ let authoredReferenceRig:OperatorRig|null=null;
 const authoredCompare=choose<HTMLInputElement>('ha14Compare');
 const authoredCompareStatus=choose<HTMLOutputElement>('ha14CompareStatus');
 const authoredReferenceOffset=new THREE.Vector3();
+const gearDiagnosticOwner={};
 function clearAuthoredReference(){
  if(authoredReferenceRig){clearLabBerettaPreview(authoredReferenceRig);releaseOperatorPreviewRig(scene,authoredReferenceRig);authoredReferenceRig=null;}
 }
@@ -2464,7 +2465,7 @@ function draw(){
   control.target.x+=dx;control.target.z+=dz;
   cameraFollow={x:motion.x,z:motion.z};
   updateEquipmentInspection(currentKit);
-  const load=visualEquipmentLoad(rig,rig.root.userData.fieldworkLightingAppearanceKey??'',currentKit,exactWeaponConfig,weapon.value==='none');
+  const load=visualEquipmentLoad(gearDiagnosticOwner,rig.root.userData.fieldworkLightingAppearanceKey??'',currentKit,exactWeaponConfig,weapon.value==='none');
   const pack=rig.visualKit.packPreview;
   const gearReadout=choose<HTMLOutputElement>('ha14EquipmentMotion');
   gearReadout.textContent='KIT '+load.kg.toFixed(2)+' kg · configured weapon '+(exactWeaponConfig?load.weaponKg.toFixed(2)+' kg':'not resolved')+' · visual load '+Math.round(load.load*100)+'% · pack '+(pack.active?.style??'none')+' · mount motion scale '+(pack.motionScale??0).toFixed(3)+' · HA13 '+(authoredEquipmentWeightPreview?'on':'off');
