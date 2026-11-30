@@ -2272,9 +2272,10 @@ function draw(){
       track==='down-right'?'right':
       track==='down-slump'?'slump':'forward',
     downProgress:motion.down?Math.max(0,Math.min(1,(clock-.45)/.58)):sampleLabPostureAction(track,clock).downProgress,
-    hitRegion:track==='wounded'?'torso':undefined,
+    hitRegion:track==='wounded-arm'?'arm':track==='wounded-leg'?'leg':track==='wounded-head'?'head':track==='wounded'?'torso':undefined,
+    flashActive:track==='flash-stagger'&&clock>=.7&&clock<1.7,
     hitYaw:motion.heading+Math.PI/2,
-    hitAge:track==='wounded'?Math.max(0,clock-.7):undefined,
+    hitAge:track.startsWith('wounded')?clock-.7:undefined,
     hitSeverity:2},0);
   if(sidearm&&!comparing){
    // Even during a holster/draw phase the hidden primary must not suddenly

@@ -31,7 +31,8 @@ export function traumaExpression(p:TraumaEvidence):TraumaExpression{
  if(p.firing||p.exclusive)return zero;
  const aim=1-unit(p.aim??0),age=p.age??100;
  const impact=pulse(age/.5)*unit((p.severity??1)/2);
- const side=Math.sin((p.hitYaw??p.heading)-p.heading);
+ const yaw=Number.isFinite(p.hitYaw)?p.hitYaw!:p.heading;
+ const side=Math.sin(yaw-p.heading);
  const injury=unit(p.injury/2),guard=p.region!=='leg'&&injury>0?
   pulse(age/1.1)*aim:0;
  const leg=p.region==='leg'?injury:0;

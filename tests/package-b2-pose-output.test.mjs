@@ -198,7 +198,7 @@ test('B2: the actual evaluator stages solved limbs and late-finalized equipment 
   'applyOperatorLegIK(workingRig,p,scratch,targets,kick,headingYaw,smooth,',
   "stageDirectOperatorPoseOutput(r,p,'lower-body',legPose)",
   "stageDirectOperatorPoseOutput(r,p,'upper-body',",
-  'applyOperatorTraumaPose(r,p,downProgress,frame)',
+  'applyOperatorTraumaPose(r,p,downProgress,frame,preIkFlash,trauma)',
   'finishOperatorPoseFrame(r,p,',
   "stageDirectOperatorPoseOutput(r,p,'frame',",
   "stageDirectOperatorPoseOutput(r,p,'body',",

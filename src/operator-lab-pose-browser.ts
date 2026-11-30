@@ -107,7 +107,7 @@ export function poseTrackGroup(track:LabTrack):string{
  if(['flash','door','kick','bash','look'].includes(track)||
    track.startsWith('pre-open')||track.startsWith('stack-shoulder'))
   return 'INTERACTIONS';
- if(track.startsWith('down')||track==='wounded')
+ if(track.startsWith('down')||track.startsWith('wounded')||track==='flash-stagger')
   return 'INJURY / FALLS';
  return 'MOVEMENT';
 }
