@@ -38,6 +38,8 @@ export function sampleHandlingTransition(
        duration:(handling==='short'||r.lastHandling==='short')?.15:
          (p.aiming||p.firing)?.18:.26,
        fromProfile:r.handlingProfile??handlingProfile(r.lastHandling,p.weapon),
+       fromBends:p.authoredHandlingPreview?
+         [r.arms[0].bend.clone(),r.arms[1].bend.clone()]:undefined,
        fromWeapon:{origin:r.weapon.position.clone(),
          rotation:r.weapon.rotation.clone()}};
    }else r.autoHandling=null;
