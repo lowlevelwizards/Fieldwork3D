@@ -13,7 +13,7 @@ export function clearStudioAppearance(host:HTMLElement){retire.get(host)?.();ret
 /** Small, scoped DOM surface; real authored textile pixels, no new WebGL. */
 export function renderStudioAppearance(host:HTMLElement,groups:readonly AppearanceGroup[],tab:AppearanceTab,
  locked:boolean,onChoose:(groupId:string,choiceId:string)=>void,
- memory?:{groupId?:string;scroll:Map<string,number>;expanded?:Set<string>;detailIndexOnly?:boolean},
+ memory?:{groupId?:string;scroll:Map<string,number>;expanded?:Set<string>},
  renderThumbnail?:(target:Thumbnail)=>Promise<string|null>|null,onGroupActive?:(id:string)=>void){
  const doc=host.ownerDocument;clearStudioAppearance(host);
  const available=groups.filter(g=>g.tab===tab);
@@ -26,7 +26,6 @@ export function renderStudioAppearance(host:HTMLElement,groups:readonly Appearan
   // A separate section picker used to consume an entire row before the choices.
   const helmet=tab==='details'&&available.some(g=>/^(helmet-|pasgt-|m1-|m56-|ssh40-|beret-)/.test(g.id));
   const visibleGroups=helmet?[...studioHelmetDetailSections(available).values()].flat():available;
-  if(memory)memory.detailIndexOnly=false;
   const picker=doc.createElement('nav');picker.className='fw-studio-appearance-picker';picker.setAttribute('aria-label',helmet?'Helmet settings':'Appearance settings');
   for(const group of visibleGroups){
    const button=doc.createElement('button');button.type='button';button.dataset.appearanceGroup=group.id;button.textContent=group.label;button.setAttribute('aria-pressed',String(group.id===active.id));
