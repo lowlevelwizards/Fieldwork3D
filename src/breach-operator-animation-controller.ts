@@ -59,9 +59,10 @@ import {interpolateWeaponCarry,lowReadyBlendPhase}
  from './breach-low-ready-transition.ts';
 import {bodyFromContacts} from './breach-body-motion.ts';
 import {sampleAuthoredLocomotion} from './breach-authored-locomotion.ts';
+import {lowerBodyExpression,feasibleLowerBodyShift} from './breach-lower-body-expression.ts';
 import {npcLocomotionSupport} from './breach-npc-locomotion-support.ts';
 import {packInertia} from './breach-gear-inertia.ts';
-import {LEG_HIP_HEIGHT,legRestRise} from './breach-leg-geometry.ts';
+import {LEG_HIP_HEIGHT,LEG_ANKLE_HEIGHT,legRestRise} from './breach-leg-geometry.ts';
 import {turnHierarchy} from './breach-turn-hierarchy.ts';
 import {contactReaction,glassBashMotion} from './breach-contact-reactions.ts';
 import {kickMotion} from './breach-door-actions.ts';
@@ -246,14 +247,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     position:{x:p.x,y:p.z}});
   // HA2: explicit Lab audition only, before body transforms and existing IK.
   // Actual action owners take precedence; never change recorded foot targets.
-  const authoredLocomotion=p.authoredLocomotionPreview&&p.replayFeet?
-    sampleAuthoredLocomotion({velocity:physicalSpeed,heading:p.heading,
-      travelYaw,feet:targets,gait:p.gait,posture:p.posture,injury:p.injury,
-      unarmed:p.unarmedPreview,load:p.authoredLocomotionLoad,
-      tension:p.aiming||p.handlingIntent==='engage'||p.handlingIntent==='pie'||
-        p.handlingIntent==='look'?1:p.posture==='crouch'?.55:0,
-      aim:p.aimBlend??(p.aiming?1:0),blocked:p.blocked,
-      suppressed:p.down||p.surrender||p.firing||reloadActive||throwActive||
+  const authoredSuppressed=p.down||p.surrender||p.firing||reloadActive||throwActive||
         treatmentActive||doorActive||equipmentActive||!!physicalContact||
         !!kick||bash.active||!!p.lockpickActive||!!p.transportContact||
         !!p.loadedTransport||!!p.transportPatient||!!p.secondaryReload||
@@ -261,7 +255,15 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
         !!p.studioGesture||!!p.civilianGesture||!!activeTransition||
         (p.traversalProgress??0)>0||(p.interactionCrouch??0)>0||
         (p.coverStanceDrop??0)!==0||p.flashActive||
-        (p.hitAge??100)<.4}):undefined;
+        (p.hitAge??100)<.4;
+  const authoredLocomotion=p.authoredLocomotionPreview&&p.replayFeet?
+    sampleAuthoredLocomotion({velocity:physicalSpeed,heading:p.heading,
+      travelYaw,feet:targets,gait:p.gait,posture:p.posture,injury:p.injury,
+      unarmed:p.unarmedPreview,load:p.authoredLocomotionLoad,
+      tension:p.aiming||p.handlingIntent==='engage'||p.handlingIntent==='pie'||
+        p.handlingIntent==='look'?1:p.posture==='crouch'?.55:0,
+      aim:p.aimBlend??(p.aiming?1:0),blocked:p.blocked,
+      suppressed:authoredSuppressed}):undefined;
   if(authoredLocomotion){
     // Aiming retains the existing chest/weapon geometry. Knee bend
     // directions alone may still express movement without moving shoes.
@@ -405,7 +407,27 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     frame.chest.position.set(0,TRANSPORT_PATIENT_CHEST_Y,0);frame.chest.rotation.set(0,0,patientChestTilt(patient));
     frame.head.rotation.set(0,0,.25*patientDrape(patient));
   }
-  const legPose=applyOperatorLegIK(workingRig,p,scratch,targets,kick,headingYaw,smooth,authoredLocomotion);
+  const lowerExpression=p.authoredLowerBodyPreview&&p.replayFeet&&!authoredSuppressed&&!p.blocked?
+    lowerBodyExpression({feet:targets,velocity:physicalSpeed,gait:p.gait,
+      posture:p.posture,injury:p.injury,aim:aimLevel}):undefined;
+  if(lowerExpression){
+    // Same local frame and ankle locations as the existing leg solver.
+    const inverse=scratch.bodyInverse.setFromEuler(
+      scratch.bodyEuler.set(r.legacyPitch,r.legacyYaw,r.legacyRoll,'XYZ')).invert();
+    const ankles=scratch.relative;
+    for(const i of [0,1] as const){
+      const foot=targets[i];
+      ankles[i].set(foot.position.x-p.x,
+        LEG_ANKLE_HEIGHT+foot.height-frame.root.position.y,foot.position.y-p.z)
+        .applyQuaternion(inverse);
+    }
+    const shift=feasibleLowerBodyShift({
+      x:p.unarmedPreview?frame.hip.position.x:0,
+      y:frame.hip.position.y,z:frame.hip.position.z},ankles,targets,lowerExpression);
+    frame.hip.position.y+=shift.y;
+    frame.hip.position.z+=shift.z;
+  }
+  const legPose=applyOperatorLegIK(workingRig,p,scratch,targets,kick,headingYaw,smooth,authoredLocomotion,lowerExpression);
   // B3: all eight lower-body transforms are now computed off-scene.
   // Only the final B2 publication may write those visible leg nodes.
   stageDirectOperatorPoseOutput(r,p,'lower-body',legPose);
