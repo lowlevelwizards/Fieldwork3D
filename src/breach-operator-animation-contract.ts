@@ -168,6 +168,8 @@ export type OperatorPose={
   authoredTransitionPreview?:boolean;
   /** HA5 visual stance candidate; movement and action state remain authoritative. */
   authoredPosturePreview?:boolean;
+  /** HA6 optional handling continuity audition, never weapon action authority. */
+  authoredHandlingPreview?:boolean;
   authoredPostureWeight?:number;
   momentumChoreography?:MomentumChoreography;
   /** HA2 diagnostic visual load fraction, not gameplay encumbrance. */
