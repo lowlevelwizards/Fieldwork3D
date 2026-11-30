@@ -16,3 +16,10 @@ SX1/SX2: portrait caps reserve stage space; the grip is separate from the bounde
 SX3a: roster, color, actions and developer view share exclusive popup state, outside dismissal and back handling; authored rename and confirmation dialogs remain open.
 SX4/SX5a: single selected card frame, compact weapon action rail, collapsed search until requested. Combined class/family filters, metadata and favorites remain open.
 Integrated Chromium smoke now checks grip stability, popup exclusivity and collapsed weapon search. CI pending; no native device run or public deployment verified. This is an initial release batch, not full SX0–5 completion.
+
+## SX successor batch
+A1 #2105 merged as 018c2c1 after all four PR workflows succeeded, including integrated Studio acceptance. Pages deployment/public build verification pending.
+SX5b/c: class and family filters now intersect; picker switches retain filters, available families are constrained by the selected class, and a reset action restores default browse. Equipped exception preserved until separate equipped shortcut is introduced. Unit and browser regressions updated.
+SX10a: swatch favorite is an overlaid accessible control rather than a separate row. Native device visual review pending.
+SX3b: authored modal rename with draft authority and callsign validation retained; contextual browser smoke updated. Remaining destructive confirmations not yet converted.
+Successor acceptance pending; no second production release until A1 public verification.
