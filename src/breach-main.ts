@@ -265,7 +265,7 @@ const sessionLifecycleObserver=createBreachSessionLifecycleObserver({
 function observeSessionLifecycle():void{
  sessionLifecycleObserver.observe({session:state,recorder,replaying});
 }
-const replayPlayback=new ReplayPlaybackController();
+const replayPlayback=new ReplayPlaybackController(bootConfig.authoredTransitions);
 
 const replayQuickVideo=new ReplayQuickVideo(
   (blob,mime)=>{
