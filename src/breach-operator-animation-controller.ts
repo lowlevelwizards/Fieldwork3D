@@ -50,6 +50,7 @@ import {beginOperatorArmPose,setOperatorArmSegments,setOperatorHandPose,
  operatorHandTransform,operatorHandEuler,
  finishOperatorArmPose} from './breach-operator-upper-body-output.ts';
 import {idleLifeAt} from './breach-idle-life.ts';
+import {authoredIdleAt} from './breach-authored-idle.ts';
 import {studioGestureHand} from './studio/gear-gesture.ts';
 import {lowReadyFamilyFit,lowReadyElbowPole}
  from './breach-low-ready-family-fit.ts';
@@ -226,7 +227,30 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   // the next frame's starting point.
   const turns=sampleOperatorTurnAngles(r,p,turn,dt,discontinuity);
   frame.chest.rotation.y=turns.chest;
-  const idleLife=idleLifeAt(p.idleLifeSeconds??p.seconds,
+  const authoredSuppressed=p.down||p.surrender||p.firing||reloadActive||throwActive||
+        treatmentActive||doorActive||equipmentActive||!!physicalContact||
+        !!kick||bash.active||!!p.lockpickActive||!!p.transportContact||
+        !!p.loadedTransport||!!p.transportPatient||!!p.secondaryReload||
+        (!!p.secondarySwitch&&(p.secondarySwitch.fraction>0||
+          p.secondarySwitch.active!=='primary'||p.secondarySwitch.desired!=='primary'))||
+        (!!p.retentionTransition&&(p.retentionTransition.weight>0||
+          p.retentionTransition.mode!==null||p.retentionTransition.desired!==null))||
+        !!p.studioGesture||!!p.civilianGesture||!!activeTransition||
+        (p.traversalProgress??0)>0||(p.interactionCrouch??0)>0||
+        (p.coverStanceDrop??0)!==0||p.flashActive||
+        (p.hitAge??100)<.4;
+  const idleCandidate=p.authoredIdlePreview?authoredIdleAt(
+    p.idleLifeSeconds??p.seconds,p.appearanceSeed??0,{
+      speed:physicalSpeed,aiming:p.aiming||(p.aimBlend??0)>.08,
+      firing:p.firing,reloading:reloadActive,down:p.down,surrender:p.surrender,
+      exclusiveAction:authoredSuppressed||!!p.handlingOverride||
+        handOwners.left!=='weapon'||handOwners.right!=='weapon',
+      precontact:p.precontact,injury:p.injury,blocked:p.blocked,
+      tension:p.handlingIntent==='engage'||p.handlingIntent==='look'||p.handlingIntent==='pie'?1:0,
+      recovery:p.motionImpulse?.brake,turning:p.turning,
+      grounded:!!p.replayFeet&&targets.every(f=>f.contact&&f.phase==='planted')
+    }):undefined;
+  const idleLife=idleCandidate??idleLifeAt(p.idleLifeSeconds??p.seconds,
     p.appearanceSeed??0,{speed:physicalSpeed,aiming:p.aiming||
       (p.aimBlend??0)>.16,firing:p.firing,reloading:p.reload>0,
       down:p.down,surrender:p.surrender,interacting:!!p.treatmentActive||
@@ -256,18 +280,6 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     transport:!!p.transportContact||!!p.loadedTransport||!!p.transportPatient,
     competingContact:!!physicalContact||doorActive||treatmentActive||!!kick||bash.active||
       !!p.lockpickActive||!!p.studioGesture||!!p.civilianGesture});
-  const authoredSuppressed=p.down||p.surrender||p.firing||reloadActive||throwActive||
-        treatmentActive||doorActive||equipmentActive||!!physicalContact||
-        !!kick||bash.active||!!p.lockpickActive||!!p.transportContact||
-        !!p.loadedTransport||!!p.transportPatient||!!p.secondaryReload||
-        (!!p.secondarySwitch&&(p.secondarySwitch.fraction>0||
-          p.secondarySwitch.active!=='primary'||p.secondarySwitch.desired!=='primary'))||
-        (!!p.retentionTransition&&(p.retentionTransition.weight>0||
-          p.retentionTransition.mode!==null||p.retentionTransition.desired!==null))||
-        !!p.studioGesture||!!p.civilianGesture||!!activeTransition||
-        (p.traversalProgress??0)>0||(p.interactionCrouch??0)>0||
-        (p.coverStanceDrop??0)!==0||p.flashActive||
-        (p.hitAge??100)<.4;
   const authoredLocomotion=p.authoredLocomotionPreview&&p.replayFeet?
     sampleAuthoredLocomotion({velocity:physicalSpeed,heading:p.heading,
       travelYaw,feet:targets,gait:p.gait,posture:p.posture,injury:p.injury,
@@ -471,7 +483,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       frame.head.rotation.z+=postureRequest.headPitch*fraction;
     }
   }
-  if(lowerExpression||authoredTransition?.pelvisY){
+  if(lowerExpression||authoredTransition?.pelvisY||idleCandidate?.supportWeight){
     // Same local frame and ankle locations as the existing leg solver.
     const inverse=scratch.bodyInverse.setFromEuler(
       scratch.bodyEuler.set(r.legacyPitch,r.legacyYaw,r.legacyRoll,'XYZ')).invert();
@@ -486,7 +498,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       x:p.unarmedPreview?frame.hip.position.x:0,
       y:frame.hip.position.y,z:frame.hip.position.z},ankles,targets,{
         compression:Math.min(.36,(lowerExpression?.compression??0)-
-          (authoredTransition?.pelvisY??0)),supportWeight:lowerExpression?.supportWeight??0,
+          (authoredTransition?.pelvisY??0)),supportWeight:Math.max(lowerExpression?.supportWeight??0,idleCandidate?.supportWeight??0),
         kneeOutward:lowerExpression?.kneeOutward??[0,0],
         kneeForward:lowerExpression?.kneeForward??[0,0],pitch:lowerExpression?.pitch??[0,0]});
     frame.hip.position.y+=shift.y;
