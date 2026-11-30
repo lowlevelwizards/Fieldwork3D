@@ -369,7 +369,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    if(!selected){identityFace=false;syncClothes();drawer.hidden=true;gallery=null;workspace.retireGallery();preview?.focusOn('full');return;}
    drawer.hidden=false;setDrawerSuggested(false);itemHost.hidden=false;preview?.setSelectedSlot(selected);
    const current=snapshot,id=current.member.id;
-   subnav.replaceChildren();subnav.hidden=true;
+   subnav.replaceChildren();subnav.hidden=true;let compactClear:HTMLButtonElement|null=null;
    if(identityOpen){subnav.hidden=false;const back=doc.createElement('button');back.type='button';back.textContent='‹ Back to equipment';back.addEventListener('click',()=>{if(disposed||token!==panelGeneration)return;identityOpen=false;clothesOverride=null;drawerOverride=null;showCategory();});subnav.append(back);}
    if(group){
     groupMemory.set(group.id,selected);
@@ -392,7 +392,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
     }
     if(hasCarry)addSub('Carry',()=>openReference('carry'));
     if(ports.clearOptional&&!current.locked&&(group.id!=='weapons'||hasSecondary)){
-     subnav.hidden=false;const clear=addSub('Clear category',()=>{confirmStudio('Clear '+group.label,'Required equipment and supplies are protected.',()=>{const ok=ports.clearOptional?.(id,slots);refresh();if(!ok)setNote('No removable items or incompatible remaining storage.');},()=>!referenceActive&&!comparing&&token===panelGeneration&&snapshot?.member.id===id&&!snapshot.locked);});clear.dataset.studioClearCategory=group.id;
+     subnav.hidden=false;const clear=addSub('Clear category',()=>{confirmStudio('Clear '+group.label,'Required equipment and supplies are protected.',()=>{const ok=ports.clearOptional?.(id,slots);refresh();if(!ok)setNote('No removable items or incompatible remaining storage.');},()=>!referenceActive&&!comparing&&token===panelGeneration&&snapshot?.member.id===id&&!snapshot.locked);});clear.dataset.studioClearCategory=group.id;if(slots.length===1&&!hasSecondary&&!hasCarry&&itemPicker){compactClear=clear;}
     }
    }
    if(selected==='primary'&&secondaryOpen&&ports.secondary){
@@ -492,6 +492,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
       const button=doc.createElement('button');button.type='button';button.dataset.itemGroup=entry.id;button.textContent=entry.label;button.setAttribute('aria-pressed',String(entry.id===activeGroup));
       button.addEventListener('click',()=>{if(!disposed&&token===panelGeneration&&entry.id!==activeGroup){itemGroupMemory.set(itemKey,entry.id);showCategory();}});itemPicker.append(button);
      }
+     if(compactClear&&itemGroups.length){itemPicker.append(compactClear);subnav.hidden=true;compactClear.classList.add('fw-studio-clear-compact');}
      const selectedGroup=itemPicker.querySelector<HTMLElement>('[aria-pressed="true"]');if(selectedGroup)itemPicker.scrollLeft=Math.max(0,selectedGroup.offsetLeft-itemPicker.offsetLeft);
     }
     itemHost.hidden=tab!=='items'||!!itemGroup;appearanceHost.hidden=!itemHost.hidden;
