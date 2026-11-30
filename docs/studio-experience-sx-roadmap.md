@@ -1,0 +1,13 @@
+# SX — Studio Experience and Consolidation
+Baseline main 4ae021654afdf61ecd39c4b3d7f9fc87fb4307d5 (#2104). Ten physical-iPhone screenshots show hidden item cards, layered controls, overlapping identity popups, inconsistent framing and dense carry/reference views. Source audit confirms separate popup state, vertically stacked weapon filters, drawer caps and legacy reference layout. Exact camera/render causes require reproduction. 
+## Release batches
+- A SX0–4: baseline, layout/style cleanup, drawer and fixed navigation, exclusive popups/authored dialogs, component visual consistency.
+- B SX5–11: compact weapon browser, combined class/family/search, metadata/secondary parity, favorites/saved builds/expanded catalog, head and clothing hierarchy, materials and contextual removal.
+- C SX12–18: responsive camera fitting, component bounds, orbit/zoom persistence, thumbnails, clipping and animation visual acceptance.
+- D SX19–23: first-class carry, carrier inspection, supported quantity controls, presets, Arsenal parity.
+- E SX24–29: faction/role/year browsing, reference gallery/inspection, comparison, research and authorized proposals.
+- F SX30–36: controller/style consolidation, performance, accessibility, mode parity, native device review and production verification.
+## Acceptance
+Default selection shows cards and contextual actions without vertical scrolling on typical phones; expanded browsing is bounded and reachable; no competing popup; actual game assets remain canonical. Preserve transaction/stock authorization, deterministic carry placement, historic evidence distinctions, saved IDs and gameplay. Test desktop, 320–430 CSS px portrait, short landscape, keyboard and WebKit; native iPhone visual acceptance is independent from Chromium. Use existing targeted Studio CI lane. Group compatible commits; no merge while production deployment unresolved. Verify public expected revision before next release. Do not weaken unrelated movement gates.
+## Ledger
+SX0: screenshot/source baseline recorded. Runtime/browser and physical device acceptance pending. No changes to main.
