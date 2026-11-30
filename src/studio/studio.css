@@ -159,13 +159,13 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 .fw-studio-workspace:has(>.fw-studio-equipment){overflow:hidden}
 .fw-studio-equipment-drawer{overscroll-behavior:contain;min-height:0}
 @media(orientation:portrait){
- .fw-studio-equipment,.fw-studio-equipment[data-reference-open=true]{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto auto;gap:3px}
+ .fw-studio-equipment,.fw-studio-equipment[data-reference-open=true]{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(96px,1fr) auto auto auto;gap:3px}
  .fw-studio-equipment-preview.campaign-kit-preview,.fw-studio-equipment[data-reference-open=true] .fw-studio-equipment-preview{grid-column:1;grid-row:2}
  .fw-studio-equipment .fw-studio-view-controls{grid-column:1;grid-row:3;min-height:44px}
  .fw-studio-equipment-zones{grid-column:1;grid-row:4;flex-direction:row;overflow-x:auto;overflow-y:hidden;min-width:0;scrollbar-width:none;gap:2px;touch-action:pan-x}
  .fw-studio-equipment-zones button{flex:0 0 auto;min-height:44px;min-width:54px;border:0;border-radius:5px;background:transparent;padding:0 9px;font-size:12px}
  .fw-studio-equipment-zones button[aria-pressed=true]{background:var(--fw-panel-raised);box-shadow:inset 0 -2px var(--fw-brass)}
- .fw-studio-equipment-drawer,.fw-studio-equipment[data-reference-open=true] .fw-studio-equipment-drawer{grid-column:1;grid-row:5;max-height:36dvh}
+ .fw-studio-equipment-drawer,.fw-studio-equipment[data-reference-open=true] .fw-studio-equipment-drawer{grid-column:1;grid-row:5}
 }
 @media(orientation:landscape) and (max-height:650px){.fw-studio-equipment-preview.campaign-kit-preview{min-height:0}.fw-studio-equipment-drawer{max-height:none}}
 
@@ -317,14 +317,14 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 .fw-studio-camo-library .fw-material-filter .fw-studio-setting-rail button[aria-pressed=true]{background:var(--fw-panel-raised);border-color:var(--fw-sage)}
 .fw-studio-camo-library .fw-material-advanced{min-width:0;width:100%}
 
-/* SP6: adaptive drawer stays in the grid, never covers the live operator. */
+/* SX1: portrait drawer caps reserve room for shell chrome and a usable stage. */
 .fw-studio-drawer-grip{display:none}
 @media(orientation:portrait){
- .fw-studio-drawer-grip{position:sticky;top:0;z-index:3;display:grid;place-items:center;width:100%;height:30px;min-height:30px;padding:0;background:var(--fw-bg);border:0;touch-action:none;cursor:ns-resize}
+ .fw-studio-drawer-grip{position:sticky;top:0;z-index:3;display:grid;place-items:center;width:100%;height:24px;min-height:24px;padding:0;background:var(--fw-bg);border:0;touch-action:none;cursor:ns-resize}
  .fw-studio-drawer-grip::after{content:"";width:34px;height:4px;border-radius:3px;background:var(--fw-text-muted);opacity:.65}
- .fw-studio-equipment[data-drawer-size=compact] .fw-studio-equipment-drawer{max-height:36dvh}
- .fw-studio-equipment[data-drawer-size=focused] .fw-studio-equipment-drawer{max-height:min(52dvh,max(120px,calc(100dvh - 260px)))}
- .fw-studio-equipment[data-drawer-size=expanded] .fw-studio-equipment-drawer{max-height:min(68dvh,max(120px,calc(100dvh - 210px)))}
+ .fw-studio-equipment[data-drawer-size=compact] .fw-studio-equipment-drawer{max-height:min(46dvh,max(120px,calc(100dvh - 310px)))}
+ .fw-studio-equipment[data-drawer-size=focused] .fw-studio-equipment-drawer{max-height:min(54dvh,max(120px,calc(100dvh - 290px)))}
+ .fw-studio-equipment[data-drawer-size=expanded] .fw-studio-equipment-drawer{max-height:min(64dvh,max(120px,calc(100dvh - 270px)))}
  .fw-studio-equipment[data-drawer-dragging=true] .fw-studio-equipment-drawer{max-height:var(--studio-drawer-drag-height);height:var(--studio-drawer-drag-height)}
 
 }
@@ -361,13 +361,13 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 }
 
 /* ST4: short helmet sections instead of one unbounded detail rail. */
-.fw-studio-detail-index{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:3px;padding:3px 4px}
-.fw-studio-detail-index button{min-height:44px;min-width:0;padding:4px 5px;border:1px solid var(--fw-panel-border);border-radius:4px;background:transparent;color:var(--fw-text-muted);font:700 12px var(--fw-font-menu)}
+.fw-studio-detail-index{display:flex;gap:3px;padding:3px 4px;overflow-x:auto;scrollbar-width:none;min-width:0;touch-action:pan-x}
+.fw-studio-detail-index button{flex:0 0 auto;white-space:nowrap;min-height:44px;min-width:0;padding:4px 9px;border:1px solid var(--fw-panel-border);border-radius:4px;background:transparent;color:var(--fw-text-muted);font:700 12px var(--fw-font-menu)}
 .fw-studio-detail-index button[aria-pressed=true]{color:var(--fw-text-warm);background:var(--fw-panel-raised);box-shadow:inset 0 -2px var(--fw-brass)}
 
 /* ST5a: selected preview frame has a stable white outline, independent of the card dot. */
 .fw-studio-equipment-drawer .fw-outfitter-gallery[data-presentation=studio] .fw-outfitter-option[data-selected=true]{border-color:#fff!important}
-.fw-studio-equipment-drawer .fw-outfitter-option[data-selected=true] .fw-outfitter-gallery-image,.fw-studio-appearance-choice[aria-pressed=true] :is(.fw-studio-accessory-thumb,.fw-studio-swatch,.fw-studio-marking-thumb){outline:1px solid #fff;outline-offset:-1px}
+/* The selected card owns the white frame; the inner preview does not repeat it. */
 .fw-studio-appearance-choice[aria-pressed=true]{border-color:#fff}
 .fw-studio-arsenal-gallery .arsenal-card[aria-pressed=true]{border-color:#fff}
 
