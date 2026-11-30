@@ -28,7 +28,8 @@ export type PlaybackStep={
 export type PlaybackFrameStep=PlaybackStep&{frame:ReplayFrame|null};
 
 export class ReplayPlaybackController{
- constructor(private readonly authoredTransitions=false){}
+ constructor(private readonly authoredTransitions=false,
+  private readonly authoredPosture=false){}
  playing=false;time=0;rate=1;effectiveRate=1;
  incident:{range:ReplayLoopRange;loop:boolean;scoped:boolean}|null=null;
  savedIncidentRange:ReplayLoopRange|null=null;
@@ -130,7 +131,7 @@ export class ReplayPlaybackController{
  }
  /** Only recorded outcomes are ever applied; no historical simulation tick. */
  applyRecordedFrame(recorder:MissionRecorder,state:Session):ReplayFrame|null{
-   const frame=recorder.sample(this.time,this.authoredTransitions);
+   const frame=recorder.sample(this.time,this.authoredTransitions,this.authoredPosture);
    if(frame)applyReplayFrame(state,frame);
    return frame;
  }
