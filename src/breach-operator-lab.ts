@@ -34,7 +34,7 @@ import {lateralAxis,sideOffset,uncrossed} from './breach-locomotion.ts';
 import {bodyFromContacts} from './breach-body-motion.ts';
 import {LEG_UPPER_LENGTH,LEG_LOWER_LENGTH,LEG_HIP_SIDE} from './breach-leg-geometry.ts';
 import {LabMotionCache,LabHistoricalMotionCache,LabDistanceMotionCache,
-  sampleLabMovementImpulse,sampleLabMomentumChoreography,sampleLabTrack,TRACK_DURATION,type LabTrack}
+  sampleLabMovementImpulse,sampleLabMomentumChoreography,sampleLabPostureWeight,sampleLabPostureAction,sampleLabTrack,TRACK_DURATION,type LabTrack}
   from './breach-lab-tracks.ts';
 import type {WeaponId} from './breach-combat.ts';
 import {initialEquipmentLoadout,setEquipmentChoice,syncPrimaryWeapon,
@@ -120,6 +120,7 @@ const poseFlags=new URLSearchParams(location.search);
 const authoredLocomotionPreview=poseFlags.get('ha2')!=='0';
 const authoredLowerBodyPreview=poseFlags.get('ha3')==='1';
 const authoredTransitionPreview=poseFlags.get('ha4')==='1';
+const authoredPosturePreview=poseFlags.get('ha5')==='1';
 const authoredLocomotionLoad=Math.max(0,Math.min(1,Number(poseFlags.get('ha2Load'))||0));
 /** Explicit debugging only: no world-matrix sampling in normal Lab frames. */
 const poseTemporalEnabled=poseFlags.get('poseTemporal')==='1';
@@ -2222,7 +2223,8 @@ function draw(){
     handlingIntent:preOpenTrack?'door':shoulderTrack?'stack':'hold',
     lastThrowAt:motion.throwAt,
     down:motion.down||Number(injury.value)===3,
-    surrender:false,aiming:retentionSample?false:pistolFrame?
+    ...sampleLabPostureAction(track,clock),
+    aiming:retentionSample?false:pistolFrame?
      pistolFrame.aim>.2:motion.aim>.2,
     firing:!!pistolFrame&&pistolFrame.recoil>.01,turning:motion.turning,
     aimBlend:pistolFrame?.aim??motion.aim,
@@ -2247,6 +2249,7 @@ function draw(){
     pelvisYaw:state.pelvisYaw,
     hybridSupport:gaitReference.value==='candidate',
     authoredLocomotionPreview,authoredLocomotionLoad,authoredLowerBodyPreview,authoredTransitionPreview,
+    authoredPosturePreview,authoredPostureWeight:authoredPosturePreview?sampleLabPostureWeight(track,clock):undefined,
     deterministic:true,shotHeading:motion.heading,
      equipment:currentKit,appearanceSeed:labPalette,wardrobe:wardrobeOptions,unifiedCarry:stagedCarry,
      faceStyle:choose<HTMLSelectElement>('faceTreatment').value as
@@ -2261,7 +2264,7 @@ function draw(){
       track==='down-left'?'left':
       track==='down-right'?'right':
       track==='down-slump'?'slump':'forward',
-    downProgress:motion.down?Math.max(0,Math.min(1,(clock-.45)/.58)):0,
+    downProgress:motion.down?Math.max(0,Math.min(1,(clock-.45)/.58)):sampleLabPostureAction(track,clock).downProgress,
     hitRegion:track==='wounded'?'torso':undefined,
     hitYaw:motion.heading+Math.PI/2,
     hitAge:track==='wounded'?Math.max(0,clock-.7):undefined,
@@ -2323,13 +2326,13 @@ function draw(){
     poseOperator(rig,{...pose,x:motion.x-19,z:motion.z,
       replayFeet:footOffset(historical.feet,-19),
       pelvisYaw:historical.state.pelvisYaw,
-      authoredLocomotionPreview:false,authoredLowerBodyPreview:false,authoredTransitionPreview:false,hybridSupport:false,deterministic:true},0);
+      authoredLocomotionPreview:false,authoredLowerBodyPreview:false,authoredTransitionPreview:false,authoredPosturePreview:false,hybridSupport:false,deterministic:true},0);
     const other=gaitCompareRig!;
     other.root.visible=true;other.root.position.set(motion.x+19,0,motion.z);
     poseOperator(other,{...pose,x:motion.x+19,z:motion.z,
       replayFeet:footOffset(hybrid.feet,19),
       pelvisYaw:hybrid.state.pelvisYaw,
-      authoredLocomotionPreview:false,authoredLowerBodyPreview:false,authoredTransitionPreview:false,hybridSupport:true,deterministic:true},0);
+      authoredLocomotionPreview:false,authoredLowerBodyPreview:false,authoredTransitionPreview:false,authoredPosturePreview:false,hybridSupport:true,deterministic:true},0);
     gaitCompareStatus.textContent='LEFT: PRE-180 · RIGHT: HYBRID · '+
       'SYNC '+clock.toFixed(2)+'s';
   }else if(gaitCompareRig)gaitCompareRig.root.visible=false;
@@ -2407,6 +2410,7 @@ function draw(){
   canvas.dataset.authoredLocomotion=authoredLocomotionPreview?'ha2':'baseline';
   canvas.dataset.authoredLowerBody=authoredLowerBodyPreview?'ha3':'baseline';
   canvas.dataset.authoredTransitions=authoredTransitionPreview?'ha4':'baseline';
+  canvas.dataset.authoredPosture=authoredPosturePreview?'ha5':'baseline';
   canvas.dataset.weaponHandling=selectedHandling??'automatic';
   canvas.dataset.handlingFrom=transition?.from??'';
   canvas.dataset.handlingTo=transition?.to??'';
