@@ -241,6 +241,10 @@ try{
        assert.equal(await cards.filter({hasText:'G3A3'}).count(),1);
        assert.equal(await cards.filter({hasText:'MP5A3'}).count(),1);
        await page.locator('[data-weapon-browse="class"]').click();
+       await page.locator('[data-weapon-class="smg"]').click();
+       assert.equal(await cards.filter({hasText:'G3A3'}).count(),0);
+       assert.equal(await cards.filter({hasText:'MP5A3'}).count(),1);
+       await page.getByRole('button',{name:'Clear filters',exact:true}).click();
        assert.equal(await cards.count(),allCount);
       }
       for(let i=0;i<await cards.count();i++){
