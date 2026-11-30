@@ -65,6 +65,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
  const appearanceMemory=new Map<string,{groupId?:string;scroll:Map<string,number>;expanded?:Set<string>;detailIndexOnly?:boolean}>();
  const itemGroupMemory=new Map<string,string>();
  const weaponBrowseMemory=new Map<string,StudioWeaponBrowse>();
+ const expandedWeaponCatalog=new Set<string>();
  const secondaryScroll=new Map<string,number>();
  let secondaryOpen=false;
  let secondaryTab:'models'|'finish'|'optic'|'light'='models';
@@ -505,6 +506,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
      const quick=doc.createElement('div');quick.className='fw-studio-weapon-quick';
      const search=doc.createElement('form');search.className='fw-studio-weapon-search';search.hidden=!state.query;
      const findToggle=doc.createElement('button');findToggle.type='button';findToggle.className='fw-studio-weapon-favorite';findToggle.textContent='Search';findToggle.setAttribute('aria-expanded',String(!search.hidden));findToggle.addEventListener('click',()=>{search.hidden=!search.hidden;findToggle.setAttribute('aria-expanded',String(!search.hidden));if(!search.hidden)input.focus();});quick.append(findToggle);
+     const gridToggle=doc.createElement('button');gridToggle.type='button';gridToggle.className='fw-studio-weapon-favorite';gridToggle.textContent=expandedWeaponCatalog.has(id)?'Carousel':'Expand catalog';gridToggle.setAttribute('aria-pressed',String(expandedWeaponCatalog.has(id)));gridToggle.addEventListener('click',()=>{if(disposed||token!==panelGeneration)return;if(expandedWeaponCatalog.has(id)){expandedWeaponCatalog.delete(id);drawerOverride=null;syncDrawer();}else{expandedWeaponCatalog.add(id);changeDrawer(2);}workspace.retireGallery();gallery=null;showCategory();});quick.append(gridToggle);
      if(state.classId!=='all'||state.familyId!=='all'||state.query||state.mode==='favorites'){const reset=doc.createElement('button');reset.type='button';reset.className='fw-studio-weapon-favorite';reset.textContent='Clear filters';reset.addEventListener('click',()=>change(defaultStudioWeaponBrowse()));quick.append(reset);}
      const input=doc.createElement('input');input.type='search';input.placeholder='Find weapon or family';input.setAttribute('aria-label','Find weapon or family');input.value=state.query;input.autocomplete='off';
      const submit=doc.createElement('button');submit.type='submit';submit.textContent='Find';search.append(input,submit);
@@ -520,6 +522,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    gallery??=workspace.mountGallery(id,{
     host:itemHost,presentation:'studio',sources:gallerySources,kit:current.member.loadout,magazines:current.member.magazines??[],locked:current.locked,
     arsenalDisabled:current.arsenalDisabled||current.locked,
+    expandedCatalog:selected==='primary'&&expandedWeaponCatalog.has(id),
     favorite:selected==='primary'?{read:itemId=>familyPreset(itemId)?weaponFavorites.has(itemId):undefined,toggle:itemId=>{if(disposed||token!==panelGeneration||!familyPreset(itemId))return;if(weaponFavorites.has(itemId))weaponFavorites.delete(itemId);else weaponFavorites.add(itemId);writeStudioWeaponFavorites(storage,weaponFavorites);if(weaponBrowseMemory.get(id)?.mode==='favorites'){workspace.retireGallery();gallery=null;showCategory();}}}:undefined,
     renderModel:(slot,itemId)=>workspace.preview?.renderModelThumbnailAsync(current.thumbnailTarget(slot,itemId),()=>!disposed&&selected===slot&&snapshot?.member.id===id&&!referenceActive&&!comparing)??null,
     onEquip:(slot,itemId)=>{
