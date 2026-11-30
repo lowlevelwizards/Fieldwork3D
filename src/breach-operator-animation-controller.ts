@@ -281,11 +281,13 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     motion.headPitchCounter+=authoredLocomotion.headPitchCounter??0;
   }
   // HA4: recorded event age and existing contact phase only; action owners win.
-  if(p.authoredTransitionPreview&&p.replayFeet&&!authoredSuppressed){
-    const transition=sampleAuthoredTransitions({velocity:physicalSpeed,heading:p.heading,
+  const authoredTransition=p.authoredTransitionPreview&&p.replayFeet&&!authoredSuppressed?
+    sampleAuthoredTransitions({velocity:physicalSpeed,heading:p.heading,
       travelYaw,pelvisYaw:p.pelvisYaw,turning:p.turning,feet:targets,
       cues:p.momentumChoreography,gait:p.gait,posture:p.posture,injury:p.injury,
-      aim:p.aimBlend??(p.aiming?1:0),blocked:p.blocked});
+      aim:p.aimBlend??(p.aiming?1:0),blocked:p.blocked}):undefined;
+  if(authoredTransition){
+    const transition=authoredTransition;
     // Pelvis compression is handled by HA3 reach-aware composition below.
     motion.torsoForward+=transition.torsoForward??0;
     motion.torsoSide+=transition.torsoSide??0;
@@ -428,7 +430,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const lowerExpression=p.authoredLowerBodyPreview&&p.replayFeet&&!authoredSuppressed&&!p.blocked?
     lowerBodyExpression({feet:targets,velocity:physicalSpeed,gait:p.gait,
       posture:p.posture,injury:p.injury,aim:aimLevel}):undefined;
-  if(lowerExpression){
+  if(lowerExpression||authoredTransition?.pelvisY){
     // Same local frame and ankle locations as the existing leg solver.
     const inverse=scratch.bodyInverse.setFromEuler(
       scratch.bodyEuler.set(r.legacyPitch,r.legacyYaw,r.legacyRoll,'XYZ')).invert();
@@ -441,7 +443,11 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     }
     const shift=feasibleLowerBodyShift({
       x:p.unarmedPreview?frame.hip.position.x:0,
-      y:frame.hip.position.y,z:frame.hip.position.z},ankles,targets,lowerExpression);
+      y:frame.hip.position.y,z:frame.hip.position.z},ankles,targets,{
+        compression:Math.min(.36,(lowerExpression?.compression??0)-
+          (authoredTransition?.pelvisY??0)),supportWeight:lowerExpression?.supportWeight??0,
+        kneeOutward:lowerExpression?.kneeOutward??[0,0],
+        kneeForward:lowerExpression?.kneeForward??[0,0],pitch:lowerExpression?.pitch??[0,0]});
     frame.hip.position.y+=shift.y;
     frame.hip.position.z+=shift.z;
   }
