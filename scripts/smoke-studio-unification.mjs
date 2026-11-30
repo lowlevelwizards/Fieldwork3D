@@ -208,9 +208,12 @@ try{
       assert.equal(await secondary.locator('[data-secondary-model]').count(),4,'secondary model choices missing');
       await page.waitForFunction(()=>!document.querySelector('[data-secondary-gallery] [data-thumbnail="pending"]'),null,{timeout:30000});
       assert.equal(await secondary.locator('[data-thumbnail="unavailable"]').count(),0,'secondary preview missing');
+      const favorite=secondary.locator('.fw-studio-card-favorite').first();const oldFav=await favorite.getAttribute('aria-pressed');await favorite.click();assert.notEqual(await favorite.getAttribute('aria-pressed'),oldFav);await favorite.click();assert.equal(await favorite.getAttribute('aria-pressed'),oldFav);
+      await secondary.getByRole('button',{name:'Search sidearms',exact:true}).click();await secondary.getByRole('searchbox',{name:'Find sidearm'}).fill('Glock 26');await secondary.getByRole('button',{name:'Find',exact:true}).click();assert.equal(await secondary.locator('[data-secondary-model="glock-g26"]').count(),1);assert.ok(await secondary.locator('[data-secondary-model]').count()<4);await secondary.getByRole('button',{name:'Clear filters',exact:true}).click();assert.equal(await secondary.locator('[data-secondary-model]').count(),4);
+      await secondary.getByRole('button',{name:'Expand catalog',exact:true}).click();assert.equal(await secondary.getAttribute('data-expanded-catalog'),'true');await secondary.getByRole('button',{name:'Carousel',exact:true}).click();assert.equal(await secondary.getAttribute('data-expanded-catalog'),null);
       const available=secondary.locator('[data-secondary-model]:not([data-secondary-model="none"]):not(:disabled)');
       if(await available.count()){
-       await available.first().click();
+       await available.first().click();const beltDialog=page.getByRole('dialog',{name:'Fit Duty Belt'});if(await beltDialog.isVisible())await beltDialog.getByRole('button',{name:'Confirm',exact:true}).click();
        const finish=secondary.locator('[data-secondary-group="finish"]');await finish.click();
        assert.equal(await secondary.locator('[data-secondary-option]').count(),3,'missing inline sidearm finishes');
        await secondary.locator('[data-secondary-option="coyote"]:not(:disabled)').click();
@@ -334,7 +337,7 @@ try{
      await page.waitForFunction(id=>document.querySelector('.fw-studio-appearance-host [data-choice-id="'+id+'"][aria-pressed="true"]'),chosenSkin);
      const actions=page.getByRole('button',{name:'Operator actions',exact:true});
      await actions.click();
-     await page.getByRole('button',{name:'Restore saved appearance',exact:true}).click();
+     await page.getByRole('button',{name:'Restore saved appearance',exact:true}).click();await page.getByRole('dialog',{name:'Restore saved appearance'}).getByRole('button',{name:'Confirm',exact:true}).click();
      await page.waitForFunction(id=>document.querySelector('.fw-studio-appearance-host [data-choice-id="'+id+'"][aria-pressed="true"]'),savedSkin);
      if(await actions.getAttribute('aria-expanded')!=='true')await actions.click();
      await page.getByRole('button',{name:'UNDO ROOK',exact:true}).click();
@@ -431,7 +434,7 @@ try{
     const issued=overlay.locator('.fw-studio-item-host [data-item-id][data-equipped="true"]').first();
     if(await issued.count()){
      const originalItem=await issued.getAttribute('data-item-id');
-     page.once('dialog',dialog=>dialog.accept());await clear.click();
+     await clear.click();const confirm=overlay.getByRole('dialog',{name:'Clear Head'});await confirm.getByRole('button',{name:'Cancel',exact:true}).click();assert.equal(await issued.getAttribute('data-item-id'),originalItem,'cancel changed equipment');await clear.click();await confirm.getByRole('button',{name:'Confirm',exact:true}).click();
      assert.equal(await saved(),before,mode+' category clear published before Apply');
      const current=overlay.locator('.fw-studio-item-host [data-item-id][data-equipped="true"]').first();
      if(!await current.count()||await current.getAttribute('data-item-id')!==originalItem){
