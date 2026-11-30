@@ -183,6 +183,8 @@ export type OperatorPose={
   npcHistory?:boolean;
   /** HA12 paired casualty expression, no ownership change. */
   authoredTransportPreview?:boolean;
+  /** HA13 visual equipment-weight expression, independent of motor penalty. */
+  authoredEquipmentWeightPreview?:boolean;
   npcExpressionEvidence?:import('./breach-authored-npc.ts').NpcExpressionEvidence;
   authoredPostureWeight?:number;
   momentumChoreography?:MomentumChoreography;

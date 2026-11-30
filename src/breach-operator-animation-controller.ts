@@ -69,6 +69,7 @@ import {samplePostureTransition,feasiblePostureOffset} from './breach-authored-p
 import {lowerBodyExpression,feasibleLowerBodyShift} from './breach-lower-body-expression.ts';
 import {npcLocomotionSupport} from './breach-npc-locomotion-support.ts';
 import {packInertia} from './breach-gear-inertia.ts';
+import {visualEquipmentLoad,loadedBodyExpression,loadedPackMotion} from './breach-authored-equipment-weight.ts';
 import {LEG_HIP_HEIGHT,LEG_ANKLE_HEIGHT,legRestRise} from './breach-leg-geometry.ts';
 import {turnHierarchy} from './breach-turn-hierarchy.ts';
 import {contactReaction,glassBashMotion} from './breach-contact-reactions.ts';
@@ -315,10 +316,18 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     transport:!!p.transportContact||!!p.loadedTransport||!!p.transportPatient,
     competingContact:!!physicalContact||doorActive||treatmentActive||!!kick||bash.active||
       !!p.lockpickActive||!!p.studioGesture||!!p.civilianGesture});
+  const visualLoad=p.authoredEquipmentWeightPreview?visualEquipmentLoad(r,
+    r.root.userData.fieldworkLightingAppearanceKey??'',p.equipment,
+    p.weaponConfiguration?.weapon===p.weapon?p.weaponConfiguration:undefined,p.unarmedPreview):undefined;
+  const loadExpression=visualLoad&&p.replayFeet?loadedBodyExpression({load:visualLoad,speed:physicalSpeed,
+    feet:targets,acceleration:p.acceleration,drive:p.motionImpulse?.drive,brake:p.motionImpulse?.brake,
+    aim:p.aimBlend??(p.aiming?1:0),suppressed:authoredSuppressed||!!p.handlingOverride,
+    blocked:p.blocked,direction:travelYaw-p.heading}):undefined;
   const authoredLocomotion=p.authoredLocomotionPreview&&p.replayFeet?
     sampleAuthoredLocomotion({velocity:physicalSpeed,heading:p.heading,
       travelYaw,feet:targets,gait:p.gait,posture:p.posture,injury:p.injury,
-      unarmed:p.unarmedPreview,load:p.authoredLocomotionLoad,
+      unarmed:p.unarmedPreview,load:visualLoad&&!p.handlingOverride&&!p.aiming&&!(p.aimBlend??0)?
+        Math.max(visualLoad.load,p.authoredLocomotionLoad??0):p.authoredLocomotionLoad,
       tension:p.aiming||p.handlingIntent==='engage'||p.handlingIntent==='pie'||
         p.handlingIntent==='look'?1:p.posture==='crouch'?.55:0,
       aim:p.aimBlend??(p.aiming?1:0),blocked:p.blocked,
@@ -351,8 +360,11 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     motion.headCounter+=transition.headCounter??0;
     motion.headPitchCounter+=transition.headPitchCounter??0;
   }
+  if(loadExpression){motion.torsoForward+=loadExpression.lean;motion.headPitchCounter+=loadExpression.head;}
   // Pack follows the torso with restrained inertia, not separate timing.
-  const packMotion=packInertia(p.acceleration??0,motion.torsoSide);
+  const packMotion=visualLoad?loadedPackMotion(p.acceleration??0,motion.torsoSide,visualLoad,
+    p.motionImpulse?.drive??0,p.motionImpulse?.brake??0,authoredSuppressed||p.aiming||!!p.handlingOverride):
+    packInertia(p.acceleration??0,motion.torsoSide);
    const packMotionScale=r.visualKit.packPreview.motionScale??0;
   attachments[EAI.pack].position.set(-8.2,0,
     packMotion.side*r.personality.packScale*packMotionScale);
@@ -531,7 +543,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       frame.head.rotation.z+=postureRequest.headPitch*fraction;
     }
   }
-  if(lowerExpression||authoredTransition?.pelvisY||idleCandidate?.supportWeight||interactionCandidate?.compression||trauma?.compression){
+  if(lowerExpression||authoredTransition?.pelvisY||idleCandidate?.supportWeight||interactionCandidate?.compression||trauma?.compression||loadExpression?.compression){
     // Same local frame and ankle locations as the existing leg solver.
     const inverse=scratch.bodyInverse.setFromEuler(
       scratch.bodyEuler.set(r.legacyPitch,r.legacyYaw,r.legacyRoll,'XYZ')).invert();
@@ -546,7 +558,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       x:p.unarmedPreview?frame.hip.position.x:0,
       y:frame.hip.position.y,z:frame.hip.position.z},ankles,targets,{
         compression:Math.min(.36,(lowerExpression?.compression??0)-
-          (authoredTransition?.pelvisY??0)+(interactionCandidate?.compression??0)+(trauma?.compression??0)),
+          (authoredTransition?.pelvisY??0)+(interactionCandidate?.compression??0)+(trauma?.compression??0)+(loadExpression?.compression??0)),
         supportWeight:Math.max(lowerExpression?.supportWeight??0,idleCandidate?.supportWeight??0,interactionCandidate?.supportWeight??0,trauma?.supportWeight??0),
         kneeOutward:lowerExpression?.kneeOutward??[0,0],
         kneeForward:lowerExpression?.kneeForward??[0,0],pitch:lowerExpression?.pitch??[0,0]});
