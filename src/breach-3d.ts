@@ -2911,6 +2911,8 @@ export class TacticalScene3D{
         // HA2: live and recorded playback use the same contact-driven presentation.
         authoredLocomotionPreview:true,
         authoredTransitionPreview:!!(replay?.momentumChoreography??liveMotion?.momentumChoreography),
+        authoredPosturePreview:!!(replay?.postureWeights??liveMotion?.postureWeights),
+        authoredPostureWeight:replay?.postureWeights?.[actor.id]??liveMotion?.postureWeights?.[actor.id],
         momentumChoreography:replay?.momentumChoreography?.[actor.id]??
           liveMotion?.momentumChoreography?.[actor.id],
         poseDiagnostics:false,
