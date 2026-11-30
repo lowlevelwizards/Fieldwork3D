@@ -60,7 +60,8 @@ export function createEquipmentWorkspace(ports:WorkspacePorts={}){
    onAutoPack:options.onAutoPack?()=>{if(current())options.onAutoPack?.();}:undefined,
    onInspect:(slot,itemId)=>{if(current())options.onInspect?.(slot,itemId);},
    onSelectCategory:slot=>{if(current())options.onSelectCategory?.(slot);},
-   onAdvanced:options.onAdvanced?()=>{if(current())options.onAdvanced?.();}:undefined
+   onAdvanced:options.onAdvanced?()=>{if(current())options.onAdvanced?.();}:undefined,
+   favorite:options.favorite?{read:id=>current()?options.favorite?.read(id):undefined,toggle:id=>{if(current())options.favorite?.toggle(id);}}:undefined
   });
   return gallery;
  }

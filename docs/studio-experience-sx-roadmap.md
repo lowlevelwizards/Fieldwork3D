@@ -23,3 +23,10 @@ SX5b/c: class and family filters now intersect; picker switches retain filters, 
 SX10a: swatch favorite is an overlaid accessible control rather than a separate row. Native device visual review pending.
 SX3b: authored modal rename with draft authority and callsign validation retained; contextual browser smoke updated. Remaining destructive confirmations not yet converted.
 Successor acceptance pending; no second production release until A1 public verification.
+
+## SX Release B2 successor
+A1 public Pages verification succeeded (46333147244). A2/B1 #2106 merged as 5697d03 after all four PR workflows passed; deployment 46334613011 completed successfully including public expected-build verification.
+SX7a: primary catalog favorites are separate sibling controls on canonical model cards; no equipment mutation. Generation guard prevents stale callbacks. Existing equipped exception retained until distinct shortcut is implemented. Secondary favorites and complete parity remain open.
+SX7b: expanded primary catalog grid with bounded vertical scroll and explicit carousel return, preserving the existing thumbnail scheduler and availability/authorization. Native device sizing and scroll behavior pending.
+SX8a: binary accessory controls use compact pressed-state buttons, preserving disabled reasons and explicit prerequisite repairs; distinct shell models retain visual cards. Additional hierarchy simplification remains open.
+Integrated browser assertions cover favorites without equipping, grid/carousel navigation, compact helmet toggles and shell cut thumbnails. Pending exact-head CI and native device acceptance. No gameplay changes or additional production release queued.

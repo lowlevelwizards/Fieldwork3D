@@ -21,6 +21,7 @@ const SLOT_LABEL:Partial<Record<LoadoutSlot,string>>={
 export type OutfitterGalleryOptions={
  host:HTMLElement;
  presentation?:'studio';
+ expandedCatalog?:boolean;
  sources:ReadonlyMap<LoadoutSlot,OutfitterChoiceSource>;
  kit:EquipmentLoadout;
  magazines:readonly MagazineItem[];
@@ -35,13 +36,14 @@ export type OutfitterGalleryOptions={
  onInspect?:(slot:LoadoutSlot,id:string)=>void;
  onSelectCategory?:(slot:LoadoutSlot)=>void;
  onAdvanced?:()=>void;
+ favorite?:{read:(id:string)=>boolean|undefined;toggle:(id:string)=>void};
 };
 type Choice={id:string;label:string;mass:string;kind:'gear';
  issued:boolean;equipped:boolean;reason?:string;};
 export function createOutfitterGallery(options:OutfitterGalleryOptions){
  const root=el('section','fw-outfitter-gallery');
  root.setAttribute('aria-label','Selected equipment and options');
- const studio=options.presentation==='studio';if(studio)root.dataset.presentation='studio';
+ const studio=options.presentation==='studio';if(studio){root.dataset.presentation='studio';if(options.expandedCatalog)root.dataset.expandedCatalog='true';}
  const heading=el('div','fw-outfitter-gallery-head');
  const name=el('strong','','WEAPON');
  const detail=el('span','','SWIPE TO BROWSE');
@@ -49,7 +51,7 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
  const viewport=el('div','fw-outfitter-gallery-scroll');
  const rail=el('div','fw-outfitter-options');
  rail.setAttribute('role','group');
- rail.setAttribute('aria-label','Horizontal equipment choices');
+ rail.setAttribute('aria-label',studio&&options.expandedCatalog?'Equipment catalog':'Horizontal equipment choices');
  viewport.append(rail);
  const context=el('div','fw-outfitter-context');
  context.setAttribute('aria-live','polite');
@@ -270,7 +272,12 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
    if(!studio||!choice.issued)copy.append(el('small','',choice.issued?choice.mass:choice.reason??'UNAVAILABLE'));
    tile.replaceChildren(copy);
    addImage(tile,choice,slot);
-   rail.append(tile);
+   const favored=studio&&slot==='primary'?options.favorite?.read(choice.id):undefined;
+   if(favored===undefined){rail.append(tile);continue;}
+   const wrap=el('div','fw-studio-weapon-card');
+   const star=action(favored?'★':'☆',()=>{if(disposed||!star.isConnected)return;options.favorite?.toggle(choice.id);syncStar();},'fw-studio-card-favorite');
+   function syncStar(){const value=!!options.favorite?.read(choice.id);star.textContent=value?'★':'☆';star.setAttribute('aria-pressed',String(value));star.setAttribute('aria-label',(value?'Remove favorite: ':'Favorite: ')+choice.label);}
+   syncStar();wrap.append(tile,star);rail.append(wrap);
   }
   if(!choices.length)context.append(el('p','fw-outfitter-gallery-note','Nothing issued.'));
   else if(!choices.some(choice=>choice.issued))
@@ -282,6 +289,7 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
    scrollFrame=0;
    if(disposed||!root.isConnected)return;
    const saved=positions.get(slot);
+   if(options.expandedCatalog&&studio){viewport.scrollTop=0;return;}
    if(saved!==undefined||!studio){viewport.scrollLeft=saved??0;return;}
    const current=rail.querySelector<HTMLElement>('[data-selected="true"]');
    if(current){const card=current.getBoundingClientRect(),view=viewport.getBoundingClientRect();
@@ -290,7 +298,7 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
   });
  };
  viewport.addEventListener('scroll',()=>{
-  if(!disposed)positions.set(active,viewport.scrollLeft);
+  if(!disposed&&!options.expandedCatalog)positions.set(active,viewport.scrollLeft);
  },{passive:true});
  /** Retire detached gallery jobs and invalidate any in-flight async image. */
  const dispose=()=>{

@@ -246,6 +246,17 @@ try{
        assert.equal(await cards.filter({hasText:'MP5A3'}).count(),1);
        await page.getByRole('button',{name:'Clear filters',exact:true}).click();
        assert.equal(await cards.count(),allCount);
+       const equippedId=await gallery.locator('[data-item-id][data-equipped="true"]').getAttribute('data-item-id');
+       const model=gallery.locator('.fw-studio-weapon-card').filter({has:page.locator('[data-item-id][data-equipped="false"]')}).first();
+       const modelId=await model.locator('[data-item-id]').getAttribute('data-item-id');
+       const favorite=model.locator('.fw-studio-card-favorite');assert.equal(await favorite.getAttribute('aria-pressed'),'false');
+       await favorite.click();assert.equal(await favorite.getAttribute('aria-pressed'),'true');
+       assert.equal(await gallery.locator('[data-item-id][data-equipped="true"]').getAttribute('data-item-id'),equippedId,'favorite equipped an alternative');
+       await page.locator('[data-weapon-browse="favorites"]').click();assert.equal(await cards.count(),2);
+       assert.equal(await gallery.locator('[data-item-id="'+modelId+'"]').count(),1);
+       await page.getByRole('button',{name:'Clear filters',exact:true}).click();await model.locator('.fw-studio-card-favorite').click();
+       await page.getByRole('button',{name:'Expand catalog',exact:true}).click();assert.equal(await gallery.getAttribute('data-expanded-catalog'),'true');assert.equal(await cards.count(),allCount);
+       await page.getByRole('button',{name:'Carousel',exact:true}).click();assert.equal(await gallery.getAttribute('data-expanded-catalog'),null);
       }
       for(let i=0;i<await cards.count();i++){
        const card=cards.nth(i);await card.scrollIntoViewIfNeeded();
@@ -305,6 +316,7 @@ try{
       assert.ok(await frames.count()>=3,'helmet cuts lack visual cards');
       for(let i=0;i<await frames.count();i++){const frame=frames.nth(i);await frame.scrollIntoViewIfNeeded();await page.waitForFunction(el=>el.dataset.thumbnail!=='pending',await frame.elementHandle(),{timeout:20000});assert.equal(await frame.getAttribute('data-thumbnail'),'rendered');}
      }
+     const mountSection=page.locator('[data-detail-section="Mounts & accessories"]');if(await mountSection.count()){await mountSection.click();const structure=page.locator('[data-appearance-group="helmet-structure"]');if(await structure.count()){await structure.click();const controls=page.locator('.fw-studio-appearance-choices[data-compact-toggles="true"]');assert.equal(await controls.count(),1);assert.ok(await controls.locator('[data-compact-toggle="true"]').count()>=3);assert.equal(await controls.locator('[data-thumbnail]').count(),0);}}
      await page.getByRole('button',{name:'Identity',exact:true}).click();
      await page.locator('[data-appearance-group="identity-skin"]').click();
      assert.equal(await page.locator('.fw-studio-equipment-preview').getAttribute('data-visible-face'),'true');
