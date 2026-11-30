@@ -6,13 +6,15 @@ const port=4212,origin='http://127.0.0.1:'+port;
 const server=spawn(process.execPath,['node_modules/vite/bin/vite.js',
  '--host','127.0.0.1','--port',String(port),'--strictPort'],
  {stdio:'ignore'});
-const ha7=process.argv.includes('--ha7')?'1':process.argv.includes('--ha7-baseline')?'0':null;
+const ha8=process.argv.includes('--ha8')?'1':process.argv.includes('--ha8-baseline')?'0':null;
+const ha7=ha8!==null?'1':process.argv.includes('--ha7')?'1':process.argv.includes('--ha7-baseline')?'0':null;
 const ha6=ha7!==null?'1':process.argv.includes('--ha6')?'1':process.argv.includes('--ha6-baseline')?'0':null;
 const ha5=ha6!==null?'1':process.argv.includes('--ha5')?'1':process.argv.includes('--ha5-baseline')?'0':null;
 const ha4=ha5!==null?'1':process.argv.includes('--ha4')?'1':process.argv.includes('--ha4-baseline')?'0':null;
 const ha3=ha4!==null?'1':process.argv.includes('--ha3')?'1':process.argv.includes('--ha3-baseline')?'0':null;
 const ha2=ha3!==null?'1':process.argv.includes('--ha2')?'1':process.argv.includes('--ha2-baseline')?'0':null;
-const out=ha7!==null?'artifacts/ha7/gallery/'+(ha7==='1'?'candidate':'baseline'):
+const out=ha8!==null?'artifacts/ha8/gallery/'+(ha8==='1'?'candidate':'baseline'):
+ ha7!==null?'artifacts/ha7/gallery/'+(ha7==='1'?'candidate':'baseline'):
  ha6!==null?'artifacts/ha6/gallery/'+(ha6==='1'?'candidate':'baseline'):
  ha5!==null?'artifacts/ha5/gallery/'+(ha5==='1'?'candidate':'baseline'):
  ha4!==null?'artifacts/ha4/gallery/'+(ha4==='1'?'candidate':'baseline'):
@@ -33,7 +35,13 @@ const fullTracks=[
  {name:'low-ready',time:650},{name:'high-ready',time:650},
  {name:'ready',time:650},{name:'point-shoot',time:650}
 ];
-const tracks=ha7!==null?[
+const tracks=ha8!==null?[
+ {name:'idle',time:900},{name:'idle',time:2600},
+ {name:'idle-relaxed',time:1700},{name:'idle-watch',time:1700},
+ {name:'idle-observe',time:1700},{name:'idle-tense',time:1700},
+ {name:'idle-injured',time:1700},{name:'stop',time:1500},
+ {name:'aim',time:1500}
+]:ha7!==null?[
  {name:'reload-emergency',time:880,weapon:'ar-m4a1'},
  {name:'reload-retention',time:880,weapon:'ak-akm'},
  {name:'reload-emergency',time:890,weapon:'hk-mp5a3'},
@@ -83,7 +91,7 @@ try{
    deviceScaleFactor:2,isMobile:true,hasTouch:true});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(origin+'/operator-lab.html?tab=poses'+(ha2===null?'':'&ha2='+ha2)+(ha3===null?'':'&ha3='+ha3)+(ha4===null?'':'&ha4='+ha4)+(ha5===null?'':'&ha5='+ha5)+(ha6===null?'':'&ha6='+ha6)+(ha7===null?'':'&ha7='+ha7),{waitUntil:'domcontentloaded'});
+  await page.goto(origin+'/operator-lab.html?tab=poses'+(ha2===null?'':'&ha2='+ha2)+(ha3===null?'':'&ha3='+ha3)+(ha4===null?'':'&ha4='+ha4)+(ha5===null?'':'&ha5='+ha5)+(ha6===null?'':'&ha6='+ha6)+(ha7===null?'':'&ha7='+ha7)+(ha8===null?'':'&ha8='+ha8),{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>document.querySelector('#preview')?.dataset.ready==='true',
    null,{timeout:40000});
   // Pose QA MUST render a physical firearm. The Lab defaults to an
@@ -110,6 +118,9 @@ try{
   if(ha7!==null)await page.waitForFunction(mode=>
     document.querySelector('#preview')?.dataset.authoredManipulation===mode,
     ha7==='1'?'ha7':'baseline',{timeout:20000});
+  if(ha8!==null)await page.waitForFunction(mode=>
+    document.querySelector('#preview')?.dataset.authoredIdle===mode,
+    ha8==='1'?'ha8':'baseline',{timeout:20000});
   const carryModes={
    'low-ready':'low','high-ready':'high','ready':'ready',
    'point-shoot':'point','active-aim':'ads','short-stock':'short'
