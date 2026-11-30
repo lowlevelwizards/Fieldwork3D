@@ -2,9 +2,7 @@
  * timer, hit volume, clearance, root displacement or contact authority. */
 import {compileBodyChoreography,sampleBodyPose,type BodyPose}
  from './breach-body-choreography.ts';
-import {LEG_UPPER_LENGTH,LEG_LOWER_LENGTH,LEG_HIP_SIDE,legMaximumLength}
- from './breach-leg-geometry.ts';
-import {LEG_LIMITS} from './breach-ik.ts';
+import {feasiblePelvisFraction} from './breach-pelvis-reach.ts';
 export type Posture='stand'|'crouch';
 export type PostureEvidence=Readonly<{t:number;actors:readonly Readonly<{id:string;posture:Posture}>[]}>;
 export const POSTURE_BLEND_SECONDS=.42;
@@ -98,36 +96,13 @@ export function samplePostureTransition(p:PostureInput):PostureRequest{
   headPitch:(accents.headPitchCounter??0)*accentGain};
 }
 type Point=Readonly<{x:number;y:number;z:number}>;
-const min=Math.sqrt(LEG_UPPER_LENGTH**2+LEG_LOWER_LENGTH**2+
- 2*LEG_UPPER_LENGTH*LEG_LOWER_LENGTH*Math.cos(LEG_LIMITS.maxBend));
-const max=legMaximumLength();
-const gap=(hip:Point,ankle:Point,side:number,dy:number)=>{
- const d=Math.hypot(hip.x-ankle.x,hip.y+dy-ankle.y,
-  hip.z+side*LEG_HIP_SIDE-ankle.z);
- return Math.max(0,min-d,d-max);
-};
-/** A signed vertical request must not worsen either leg's existing gap.
- * No ankle edits. Halve the request to preserve a feasible partial pose. */
+/** Continuous signed vertical correction, with shared ankle constraints. */
 export function feasiblePostureOffset(hip:Point,ankles:readonly [Point,Point],dy:number):number{
- if(!Number.isFinite(dy)||!Number.isFinite(hip.x+hip.y+hip.z+
-  ankles[0].x+ankles[0].y+ankles[0].z+ankles[1].x+ankles[1].y+ankles[1].z))return 0;
- const a=gap(hip,ankles[0],-1,0),b=gap(hip,ankles[1],1,0);
- for(const scale of [1,.5,.25,.125,.0625,.03125]){
-  const q=dy*scale;
-  if(gap(hip,ankles[0],-1,q)<=a+1e-7&&gap(hip,ankles[1],1,q)<=b+1e-7)return q;
- }
- return 0;
+ const scale=feasiblePelvisFraction(hip,ankles,{x:0,y:dy,z:0});
+ return scale===0?0:dy*scale;
 }
-
-/** Editor-only three-axis request. Keep both real ankle targets and never
- * worsen either leg's existing reach gap. Return a coupled feasible fraction. */
+/** Editor-only three-axis request; no contact displacement. */
 export function feasibleWorkbenchHipOffset(hip:Point,ankles:readonly [Point,Point],offset:Point):Point{
- if(![hip,offset,...ankles].every(p=>[p.x,p.y,p.z].every(Number.isFinite)))return {x:0,y:0,z:0};
- const a=gap(hip,ankles[0],-1,0),b=gap(hip,ankles[1],1,0);
- for(const scale of [1,.5,.25,.125,.0625,.03125]){
-  const q={x:offset.x*scale,y:offset.y*scale,z:offset.z*scale};
-  const shifted={x:hip.x+q.x,y:hip.y+q.y,z:hip.z+q.z};
-  if(gap(shifted,ankles[0],-1,0)<=a+1e-7&&gap(shifted,ankles[1],1,0)<=b+1e-7)return q;
- }
- return {x:0,y:0,z:0};
+ const scale=feasiblePelvisFraction(hip,ankles,offset);
+ return scale===0?{x:0,y:0,z:0}:{x:offset.x*scale,y:offset.y*scale,z:offset.z*scale};
 }

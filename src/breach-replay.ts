@@ -515,7 +515,7 @@ export class MissionRecorder{
   }
   presentation(time:number,ids:readonly string[],includeDoors=true,
     includeChoreography=false,includePosture=false):ReplayPresentation{
-    const sampled=this.motion.presentation(time,ids,includeDoors,includeChoreography);
+    const sampled=this.motion.presentation(time,ids,includeDoors,includeChoreography,true);
     if(includePosture)sampled.postureWeights=postureWeights(this.frames,ids,time);
     return sampled;
   }

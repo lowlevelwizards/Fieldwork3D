@@ -1,4 +1,4 @@
-/** Five-phase physical contact animation for the lab-only hybrid.
+/** Five-phase physical contact animation for the production hybrid.
  * Uses the shared boot articulation rather than another bob oscillator.
  */
 import {footArticulation} from './breach-foot-articulation.ts';
@@ -17,11 +17,15 @@ export function hybridPhaseDurations(input:FootstepInput){
    landing:run?.04:pie?.07:.055,
    recovery:run?.04:pie?.09:.07};
 }
+export function hybridSwingLift(input:FootstepInput):number{
+ return (input.gait==='run'?3.6:input.gait==='pie'||input.gait==='squeeze'?1.8:3)*(input.posture==='crouch'?.64:1);
+}
 export function beginHybridContact(f:FootstepState,input:FootstepInput){
  const d=hybridPhaseDurations(input);
  f.phase='unloading';f.contact=true;f.phaseStart=input.time;
  f.phaseDuration=d.unload;f.swingDuration=d.swing;
  f.landingDuration=d.landing;f.recoveryDuration=d.recovery;
+ f.swingLift=hybridSwingLift(input);
 }
 export function advanceHybridContact(f:FootstepState,time:number){
  for(let step=0;step<5;step++){
@@ -52,9 +56,7 @@ export function hybridFootTarget(f:FootstepState,input:FootstepInput):FootTarget
   return {position:{
    x:lerp(f.swingFrom.x,f.swingTo.x,x),
    y:lerp(f.swingFrom.y,f.swingTo.y,x)},
-   height:shape.rise*(input.gait==='run'?3.6:
-     input.gait==='pie'||input.gait==='squeeze'?1.8:3)*
-     (input.posture==='crouch'?.64:1),
+   height:shape.rise*(f.swingLift??hybridSwingLift(input)),
    worldYaw:f.fromYaw+Math.atan2(
      Math.sin(f.targetYaw-f.fromYaw),
      Math.cos(f.targetYaw-f.fromYaw))*x,

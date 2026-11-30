@@ -6,6 +6,7 @@ import {samplePostureWeight,type PostureEvidence} from './breach-authored-postur
 import {indexMovementImpulses,sampleMovementImpulses,sampleMomentumChoreography,
   type MomentumEnvelope,type MomentumChoreography,type MotionEvent}
   from './breach-motion-transitions.ts';
+import {advanceHybridContact,hybridFootTarget} from './breach-hybrid-contact.ts';
 import {advanceFootsteps,createFootstepScheduler,
   type FootstepInput,type FootstepScheduler,type FootTarget}
   from './breach-footsteps.ts';
@@ -277,7 +278,19 @@ export class LabDistanceMotionCache{
     const t=clamp(time,0,TRACK_DURATION),motion=sampleLabTrack(this.kind,t);
     const index=Math.floor(t*60+1e-8);
     const state=cloneDistanceGait(this.frames[Math.min(index,this.frames.length-1)]);
-    const feet=recordedFeet(this.targets,t);
+    // Evaluate the existing planned step at the actual display time. The
+    // old sample-and-hold across phase boundaries froze the ankle for part
+    // of a frame, then jumped at the next 60 Hz tick. No new step is planned.
+    const alpha=clamp(t*60-index,0,1);
+    if(alpha<1e-8)return {motion,feet:this.targets[index].map(foot=>({...foot,position:{...foot.position}})) as [FootTarget,FootTarget],state};
+    const next=this.frames[Math.min(index+1,this.frames.length-1)];
+    state.pelvisYaw+=Math.atan2(Math.sin(next.pelvisYaw-state.pelvisYaw),
+      Math.cos(next.pelvisYaw-state.pelvisYaw))*alpha;
+    const input=gaitInput(t,motion,this.kind);
+    const feet=state.feet.map(foot=>{
+      advanceHybridContact(foot,t);
+      return hybridFootTarget(foot,input);
+    }) as [FootTarget,FootTarget];
     return {motion,feet,state};
   }
 }
