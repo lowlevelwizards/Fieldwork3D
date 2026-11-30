@@ -1,7 +1,7 @@
 import type {PreviewCarryLocation} from '../equipment-preview-carry-focus.ts';
 import type {LoadoutSlot} from '../equipment-loadouts.ts';
 import type {EquipmentPreviewFocus} from '../equipment-preview.ts';
-export type StudioComponentFrame=Readonly<{key:string;area:EquipmentPreviewFocus;height:number;span:number;width:number;azimuth:number;headOffset?:number;rise:number}>;
+export type StudioComponentFrame=Readonly<{key:string;area:EquipmentPreviewFocus;height:number;span:number;width:number;azimuth:number;headOffset?:number;anchor?:'hands';rise:number}>;
 /** Prefer the last explicit edit only while it still exists in the current group. */
 export function studioDetailCameraChoice(choices:readonly {id:string;selected:boolean;disabled?:boolean}[],remembered=''):string{
  if(remembered&&choices.some(c=>c.id===remembered&&!c.disabled))return remembered;
@@ -24,8 +24,8 @@ export function studioComponentFrame(slot:LoadoutSlot,component='equipment',deta
  if(slot==='feet')return f('feet','legs',.10,.30,.40);
  if(slot==='legs'&&component==='knees')return f('knees','legs',.25,.36,.45);
  if(slot==='legs')return f('legs','legs',.27,.65,.48);
- if(slot==='hands'&&component==='wrist')return f('wrist','torso',.50,.55,.72,1.0);
- if(slot==='hands')return f('hands','torso',.50,.60,.72,1.0);
+ if(slot==='hands'&&component==='wrist')return {...f('wrist','torso',.50,.42,.52,1.0,.22),anchor:'hands'};
+ if(slot==='hands')return {...f('hands','torso',.50,.48,.58,1.0,.22),anchor:'hands'};
  if(slot==='backpack')return f('pack','back',.60,.72,.63,Math.PI+.45);
  if(slot==='belt'||slot==='medical'||slot==='utility'||slot==='tactical')return f(slot,'belt',.45,.50,.66);
  if(slot==='top'||slot==='armor'||slot==='rig')return f(slot,'torso',.63,.66,.70);
