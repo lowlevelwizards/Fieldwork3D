@@ -365,9 +365,6 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 }
 
 /* ST4: short helmet sections instead of one unbounded detail rail. */
-.fw-studio-detail-index{display:flex;gap:3px;padding:3px 4px;overflow-x:auto;scrollbar-width:none;min-width:0;touch-action:pan-x}
-.fw-studio-detail-index button{flex:0 0 auto;white-space:nowrap;min-height:44px;min-width:0;padding:4px 9px;border:1px solid var(--fw-panel-border);border-radius:4px;background:transparent;color:var(--fw-text-muted);font:700 12px var(--fw-font-menu)}
-.fw-studio-detail-index button[aria-pressed=true]{color:var(--fw-text-warm);background:var(--fw-panel-raised);box-shadow:inset 0 -2px var(--fw-brass)}
 
 /* SX4: one white card frame and selection dot. */
 .fw-studio-equipment-drawer .fw-outfitter-gallery[data-presentation=studio] .fw-outfitter-option[data-selected=true]{border-color:#fff!important}
@@ -394,7 +391,6 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 .fw-studio-color-menu button{height:44px;width:44px;display:grid;place-items:center;background:transparent;border:1px solid var(--fw-panel-border);border-radius:4px}
 .fw-studio-color-menu button[aria-pressed=true]{border-color:white}
 
-.fw-studio-detail-index-hint{margin:4px 8px;color:var(--fw-text-muted);font:600 12px var(--fw-font-menu)}
 
 /* ST12–14a: independent class/family browsing, search and favorite preference. */
 .fw-studio-weapon-filters:not([hidden]){display:grid;min-width:0;gap:2px;padding:0 4px}
@@ -473,3 +469,9 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 .fw-studio-reference-host .reference-selector-results button[aria-pressed=true],.fw-studio-reference-host .reference-studio-years button[aria-pressed=true]{border-color:#fff;background:var(--fw-panel-raised)}
 .fw-studio-reference-host .reference-studio-years{display:flex;gap:4px;overflow-x:auto;width:100%;min-width:0;touch-action:pan-x}
 .fw-studio-reference-host .reference-studio-years button{flex:0 0 auto;min-height:44px;padding-inline:12px}
+
+.fw-studio-reference-host .reference-inspection-disclosure{border-top:1px solid var(--fw-panel-border);padding-block:5px}
+.fw-studio-reference-host .reference-inspection-disclosure summary{min-height:40px;display:list-item;cursor:pointer;font:700 13px var(--fw-font-menu)}
+.fw-studio-reference-host .reference-inspection{display:grid;gap:6px}
+.fw-studio-reference-host .reference-compare-visual{display:flex;flex-wrap:wrap;gap:4px;width:100%}
+.fw-studio-reference-host .reference-compare-visual button{flex:1 1 auto;min-height:44px}
