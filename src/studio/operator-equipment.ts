@@ -4,7 +4,7 @@ import {createEquipmentWorkspace} from '../ui/equipment-workspace.ts';
 import {captureStudioLabFixture,studioLabFixtureUrl} from '../studio-lab-fixture.ts';
 import {INSPECTION_POSES,type InspectionPoseId} from '../operator-inspection-poses.ts';
 import type {EquipmentThumbnailTarget} from '../equipment-preview.ts';
-import type {FieldCarryLocation} from '../equipment-field-inventory.ts';
+import type {PreviewCarryLocation} from '../equipment-preview-carry-focus.ts';
 import type {LoadoutSlot} from '../equipment-loadouts.ts';
 import {studioClothingCategory,studioIdentityGroup} from './clothes-inspection.ts';
 import {recordCamoRecent} from '../operator-material-browser.ts';
@@ -39,7 +39,7 @@ export type StudioEquipmentSnapshot=Readonly<{
  member:Member;sources:Sources;locked:boolean;arsenalDisabled?:boolean;
  thumbnailTarget:(slot:LoadoutSlot,id:string)=>EquipmentThumbnailTarget;
 }>;
-type PanelMount=(host:HTMLElement,id:string,view:{current:()=>boolean;preview:(member:Member)=>void;inspect:(location:FieldCarryLocation)=>void;close:(message?:string)=>void})=>{dispose:()=>void};
+type PanelMount=(host:HTMLElement,id:string,view:{current:()=>boolean;preview:(member:Member)=>void;inspect:(location:PreviewCarryLocation)=>void;close:(message?:string)=>void})=>{dispose:()=>void};
 export type StudioEquipmentPorts=Readonly<{
  readOperator:(id:string)=>StudioEquipmentSnapshot|null;
  readOriginal?:(id:string)=>Member|null;
