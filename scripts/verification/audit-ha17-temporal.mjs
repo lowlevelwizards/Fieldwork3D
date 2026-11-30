@@ -17,7 +17,7 @@ for(const track of tracks){
  const film=new LabDistanceMotionCache(track),results={track};
  for(const mode of ['previous','continuous']){
   const rig=createOperatorRig('ha17-temporal','blue',true);
-  const metric={maxFootFrameDelta:0,maxHipFrameDelta:0,maxTorsoFrameRotation:0,maxHeadFrameRotation:0,maxContactAnchorError:0,stationaryContactFrameCount:0,peakTorsoTime:0,peakFootTime:0,invalidFrames:0};
+  const metric={maxFootFrameDelta:0,maxHipFrameDelta:0,maxTorsoFrameRotation:0,maxHeadFrameRotation:0,maxContactAnchorError:0,stationaryContactFrameCount:0,peakTorsoTime:0,peakFootTime:0,peakContactTime:0,contactSubstitutionFrames:0,invalidFrames:0};
   let prior=null;
   try{
    for(let tick=0;tick<=4*120;tick++){
@@ -47,7 +47,9 @@ for(const track of tracks){
       if(f.contact&&old.contact&&f.position.x===old.position.x&&f.position.y===old.position.y){
        metric.stationaryContactFrameCount++;
        const actual=rig.feet[i].shoe.getWorldPosition(scratch);
-       metric.maxContactAnchorError=Math.max(metric.maxContactAnchorError,Math.hypot(actual.x-f.position.x,actual.z-f.position.y));
+       const error=Math.hypot(actual.x-f.position.x,actual.z-f.position.y);
+       if(error>metric.maxContactAnchorError){metric.maxContactAnchorError=error;metric.peakContactTime=seconds;}
+       if(error>1e-4)metric.contactSubstitutionFrames++;
       }
      }
     }

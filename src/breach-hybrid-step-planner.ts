@@ -1,5 +1,5 @@
 /** Deliberate stepping is a support decision, not a frame-time oscillator.
- * Lab-only hybrid until the visual comparison and reach gate pass.
+ * Fixed-step hybrid planner used by live recording and the Lab.
  */
 import type {FootstepInput,FootstepState} from './breach-footsteps.ts';
 import {horizontalLegReach} from './breach-leg-geometry.ts';
@@ -53,7 +53,13 @@ export function decideHybridStep(
  if(!moving&&!pivot&&!needsSettle&&!residualYaw)return null;
  // Only one step can launch per fixed tick. The accumulator retains a
  // bounded distance debt when a high-speed motor outruns the feet.
- if(moving&&(s.accumulated>=threshold||urgent||
+ // From a fresh running stance, the trailing boot must begin its first
+ // unloading before the other shoe's full swing uses up its reach budget.
+ // Waiting for the normal walk-like initial distance caused a visible
+ // emergency anchor replacement on the second step. The usual steady
+ // cadence, one-airborne-foot rule and actual motor are unchanged.
+ const runLaunch=input.gait==='run'&&s.lastStepAt<0;
+ if(moving&&(runLaunch||s.accumulated>=threshold||urgent||
     s.lastStepAt<0&&s.accumulated>=threshold*.36))
    return {index:!side&&urgent&&reaches[1-next]>reaches[next]+2?
      (1-next) as 0|1:next,reason:'locomotion',threshold};

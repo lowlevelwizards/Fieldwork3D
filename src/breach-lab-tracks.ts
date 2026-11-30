@@ -282,7 +282,7 @@ export class LabDistanceMotionCache{
     // old sample-and-hold across phase boundaries froze the ankle for part
     // of a frame, then jumped at the next 60 Hz tick. No new step is planned.
     const alpha=clamp(t*60-index,0,1);
-    if(alpha<1e-8)return {motion,feet:recordedFeet(this.targets,t),state};
+    if(alpha<1e-8)return {motion,feet:this.targets[index].map(foot=>({...foot,position:{...foot.position}})) as [FootTarget,FootTarget],state};
     const next=this.frames[Math.min(index+1,this.frames.length-1)];
     state.pelvisYaw+=Math.atan2(Math.sin(next.pelvisYaw-state.pelvisYaw),
       Math.cos(next.pelvisYaw-state.pelvisYaw))*alpha;

@@ -90,3 +90,17 @@ test('HA17 fractional Lab samples follow real step clock rather than holding the
  assert.equal(JSON.stringify(film.frames),before);
  const first=film.sample(.825);film.sample(3.1);assert.deepEqual(film.sample(.825),first);
 });
+
+import {validatedReplayFeet} from '../src/breach-footsteps.ts';
+test('HA17 fresh run begins early enough to keep the first supporting boot inside replay guard',()=>{
+ const film=new LabDistanceMotionCache('run');
+ const first=film.frames.find(s=>s.stepsTaken>0);
+ assert.ok(first&&first.lastStepAt<=2/60);
+ for(let k=0;k<=60;k++){
+  const time=k/120,{motion:m,feet,state}=film.sample(time);
+  const p={...input,time,position:{x:m.x,y:m.z},rootYaw:-m.heading,facingYaw:m.heading,
+   travelYaw:m.travelYaw,speed:m.speed,turning:m.turning};
+  assert.deepEqual(validatedReplayFeet(p,feet),feet,'unexpected fresh-run anchor substitution at '+time);
+  assert.ok(feet.some(f=>f.contact),'must retain a supporting foot');
+ }
+});
