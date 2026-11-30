@@ -174,6 +174,8 @@ export type OperatorPose={
   authoredManipulationPreview?:boolean;
   /** HA8 deterministic idle personality candidate. */
   authoredIdlePreview?:boolean;
+  /** HA9 optional environmental contact expression. */
+  authoredInteractionPreview?:boolean;
   authoredPostureWeight?:number;
   momentumChoreography?:MomentumChoreography;
   /** HA2 diagnostic visual load fraction, not gameplay encumbrance. */
