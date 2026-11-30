@@ -87,7 +87,10 @@ export function sampleAuthoredTransitions(p:TransitionInput):BodyPose{
   }
   // A turn is derived from existing pelvis/facing mismatch and recorded
   // corrective foot phase. No rotation of the root or planted shoe.
-  if(!p.blocked&&foot.reason==='turn'&&foot.phase!=='planted'){
+  // Older replay foot samples omit reason; the recorded pelvis/facing
+  // mismatch plus a low-speed corrective phase is sufficient evidence.
+  if(!p.blocked&&foot.phase!=='planted'&&
+     (foot.reason==='turn'||(foot.reason===undefined&&p.velocity<6))){
    const mismatch=angle(p.heading+(p.pelvisYaw??-p.heading));
    const amount=smooth(Math.abs(mismatch)/.55)*smooth(p.turning/2)*slow;
    add(pivot,t,amount*pulse(foot),0,Math.sign(mismatch));
