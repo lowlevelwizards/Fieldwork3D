@@ -90,7 +90,8 @@ export function renderStudioAppearance(host:HTMLElement,groups:readonly Appearan
   };
   const library=group.camoBrowser;
   const prints=library?group.choices.filter(isStudioPrint):[];
-  for(const choice of group.choices)if(choice!==removal&&(!library||!isStudioPrint(choice)))rail.append(makeChoice(choice));
+  const materialActions=library&&prints.length?group.choices.filter(c=>!isStudioPrint(c)&&['auto','plain','match','reroll'].includes(c.id)):[];
+  for(const choice of group.choices)if(choice!==removal&&!materialActions.includes(choice)&&(!library||!isStudioPrint(choice)))rail.append(makeChoice(choice));
   section.append(title,rail);
   if(removal){const bar=doc.createElement('div');bar.className='fw-studio-removal-bar';const current=doc.createElement('span');current.textContent=group.choices.find(c=>c.selected)?.label??'None equipped';bar.append(current);const remove=doc.createElement('button');remove.type='button';remove.textContent='Remove';remove.dataset.studioRemove='true';remove.disabled=locked||removal.selected||!!removal.disabled;remove.addEventListener('click',()=>{if(host.contains(remove)&&!remove.disabled)onChoose(group.id,removal.id);});bar.append(remove);section.append(bar);}
   if(library&&prints.length){
@@ -108,12 +109,12 @@ export function renderStudioAppearance(host:HTMLElement,groups:readonly Appearan
    const state=createCamoBrowseControls(filters,library.key,()=>paint(),'studio');
    const showResults=createCamoResultSummary(libraryPanel);
    const actions=doc.createElement('div');actions.className='fw-studio-material-actions';
-   for(const choice of group.choices.filter(c=>!isStudioPrint(c)&&(c.id==='auto'||c.id==='plain'||c.id==='match'||c.id==='reroll'))){
-    const button=doc.createElement('button');button.type='button';button.textContent=choice.label;button.disabled=locked||!!choice.disabled||choice.selected;
+   for(const choice of materialActions){
+    const button=doc.createElement('button');button.type='button';button.textContent=choice.label;button.dataset.choiceId=choice.id;button.setAttribute('aria-pressed',String(choice.selected));button.disabled=locked||!!choice.disabled||(choice.selected&&!choice.toggle&&choice.id!=='reroll');
     button.addEventListener('click',()=>{if(host.contains(button)&&!button.disabled)onChoose(group.id,choice.id);});actions.append(button);
    }
-   libraryPanel.append(printRail,actions,filters);
-   section.insertBefore(nav,rail);section.append(libraryPanel);
+   libraryPanel.append(printRail,filters);
+   section.insertBefore(nav,rail);section.append(libraryPanel);if(actions.childElementCount)section.append(actions);
    function applyMode(){
     rail.hidden=mode!=='solid';libraryPanel.hidden=mode==='solid';
     for(const b of nav.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.materialMode===mode));
