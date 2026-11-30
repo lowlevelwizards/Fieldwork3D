@@ -482,21 +482,22 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
      const toolbar=doc.createElement('div');toolbar.className='fw-studio-weapon-toolbar';
      const modes=doc.createElement('div');modes.className='fw-studio-setting-rail';
      for(const [key,label] of [['class','Class'],['family','Family'],['favorites','Favorites']] as const){
-      const b=doc.createElement('button');b.type='button';b.textContent=label;b.dataset.weaponBrowse=key;b.setAttribute('aria-pressed',String(state.mode===key));b.addEventListener('click',()=>{if(key!==state.mode)change({mode:key});});modes.append(b);
+      const b=doc.createElement('button');b.type='button';b.textContent=key==='class'&&state.classId!=='all'?state.classId:key==='family'&&state.familyId!=='all'?(state.familyId==='other'?'Other':STUDIO_WEAPON_FAMILIES[state.familyId]):label;b.dataset.weaponBrowse=key;b.setAttribute('aria-pressed',String(state.mode===key));b.addEventListener('click',()=>{if(key!==state.mode)change({mode:key});});modes.append(b);
      }
      const sort=doc.createElement('button');sort.type='button';sort.textContent=state.sort==='az'?'A–Z':'Catalog';sort.setAttribute('aria-label','Sort weapons: '+sort.textContent);sort.addEventListener('click',()=>change({sort:state.sort==='az'?'catalog':'az'}));toolbar.append(modes,sort);weaponFilters.append(toolbar);
      const rail=doc.createElement('div');rail.className='fw-studio-setting-rail';
      if(state.mode==='class'){
       const classes=[['all','All'],['rifle','Rifles'],['carbine','Carbines'],['smg','SMGs'],['shotgun','Shotguns']] as const;
-      for(const [key,label] of classes){if(key!=='all'&&!metadata.some(m=>m.weapon===key))continue;const b=doc.createElement('button');b.type='button';b.textContent=label;b.dataset.weaponClass=key;b.setAttribute('aria-pressed',String(state.classId===key));b.addEventListener('click',()=>{if(key!==state.classId)change({classId:key});});rail.append(b);}
+      for(const [key,label] of classes){if(key!=='all'&&!metadata.some(m=>m.weapon===key))continue;const b=doc.createElement('button');b.type='button';b.textContent=label;b.dataset.weaponClass=key;b.setAttribute('aria-pressed',String(state.classId===key));b.addEventListener('click',()=>{if(key!==state.classId)change({classId:key,familyId:state.familyId==='all'||key==='all'||metadata.some(m=>m.family===state.familyId&&m.weapon===key)?state.familyId:'all'});});rail.append(b);}
      }else if(state.mode==='family'){
       const families:[StudioWeaponBrowse['familyId'],string][]=[['all','All'],...(Object.entries(STUDIO_WEAPON_FAMILIES) as [WeaponFamily,string][]),['other','Other']];
-      for(const [key,label] of families){if(key!=='all'&&!metadata.some(m=>m.family===key))continue;const b=doc.createElement('button');b.type='button';b.textContent=label;b.dataset.weaponFamily=key;b.setAttribute('aria-pressed',String(state.familyId===key));b.addEventListener('click',()=>{if(key!==state.familyId)change({familyId:key});});rail.append(b);}
+      for(const [key,label] of families){if(key!=='all'&&!metadata.some(m=>m.family===key&&(state.classId==='all'||m.weapon===state.classId)))continue;const b=doc.createElement('button');b.type='button';b.textContent=label;b.dataset.weaponFamily=key;b.setAttribute('aria-pressed',String(state.familyId===key));b.addEventListener('click',()=>{if(key!==state.familyId)change({familyId:key});});rail.append(b);}
      }
      if(rail.childElementCount)weaponFilters.append(rail);
      const quick=doc.createElement('div');quick.className='fw-studio-weapon-quick';
      const search=doc.createElement('form');search.className='fw-studio-weapon-search';search.hidden=!state.query;
      const findToggle=doc.createElement('button');findToggle.type='button';findToggle.className='fw-studio-weapon-favorite';findToggle.textContent='Search';findToggle.setAttribute('aria-expanded',String(!search.hidden));findToggle.addEventListener('click',()=>{search.hidden=!search.hidden;findToggle.setAttribute('aria-expanded',String(!search.hidden));if(!search.hidden)input.focus();});quick.append(findToggle);
+     if(state.classId!=='all'||state.familyId!=='all'||state.query||state.mode==='favorites'){const reset=doc.createElement('button');reset.type='button';reset.className='fw-studio-weapon-favorite';reset.textContent='Clear filters';reset.addEventListener('click',()=>change(defaultStudioWeaponBrowse()));quick.append(reset);}
      const input=doc.createElement('input');input.type='search';input.placeholder='Find weapon or family';input.setAttribute('aria-label','Find weapon or family');input.value=state.query;input.autocomplete='off';
      const submit=doc.createElement('button');submit.type='submit';submit.textContent='Find';search.append(input,submit);
      search.addEventListener('submit',event=>{event.preventDefault();change({query:input.value.trim()});});
