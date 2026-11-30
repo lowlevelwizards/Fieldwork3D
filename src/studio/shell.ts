@@ -1,3 +1,4 @@
+import {confirmStudioAction} from './confirmation.ts';
 import {createStudioNavigation,type StudioContext,type StudioEntry,type StudioRoute,type StudioWeaponSlot,type StudioWorkspace} from './navigation.ts';
 
 /** A mounted workspace owns its listeners and resources. update must not remount. */
@@ -19,6 +20,7 @@ export type StudioShellOptions=Readonly<{
  onClose:(context:StudioContext)=>void;
  onError?:(error:unknown)=>void;
  headerActions?:HTMLElement;
+ discardConfirmation?:()=>string|null;
 }>;
 const occupiedHosts=new WeakSet<HTMLElement>();
 
@@ -66,7 +68,7 @@ export function mountStudioShell(host:HTMLElement,options:StudioShellOptions){
     selectOperator:(id:string|null,category?:string|null)=>guard(()=>nav.selectOperator(id,category)),
     selectCategory:(category:string|null)=>guard(()=>nav.selectCategory(category)),
     openArsenal:(slot?:StudioWeaponSlot|null,browseSaved?:boolean)=>guard(()=>nav.openArsenal(slot,browseSaved)),
-    back:()=>guard(nav.back),close:()=>guard(nav.close)
+    back:()=>guard(requestBack),close:()=>guard(requestClose)
    });
    // A mount that throws is responsible for any resources it allocated before returning.
    const view=options.workspaces[route.workspace](body,route,actions);
@@ -78,13 +80,20 @@ export function mountStudioShell(host:HTMLElement,options:StudioShellOptions){
    if(moveFocus&&!disposed)(route.workspace==='operators'?operators:arsenal).focus();
   }
  }
- const goBack=()=>!disposed&&(active?.back?.()||nav.back());
+ function requestClose():boolean{
+  if(disposed||root.querySelector('dialog[open]'))return false;
+  const message=options.discardConfirmation?.();if(!message)return nav.close();
+  const token=generation;
+  return confirmStudioAction(root,{title:'Discard unapplied changes',message,confirmLabel:'Discard',apply:()=>{nav.close();},valid:()=>!disposed&&generation===token});
+ }
+ function requestBack():boolean{return nav.route.workspace==='operators'?requestClose():nav.back();}
+ const goBack=()=>!disposed&&(active?.back?.()||requestBack());
  back.addEventListener('click',goBack);
  operators.addEventListener('click',()=>{if(nav.route.workspace==='arsenal')nav.back();});
  arsenal.addEventListener('click',()=>{if(nav.route.workspace==='operators')nav.openArsenal();});
  retry.addEventListener('click',()=>render(nav.route));
  root.addEventListener('keydown',event=>{
-  if(event.key==='Escape'&&!event.defaultPrevented){event.preventDefault();goBack();}
+  if(event.key==='Escape'&&!event.defaultPrevented&&!root.querySelector('dialog[open]')){event.preventDefault();goBack();}
  });
  occupiedHosts.add(host);host.append(root);render(nav.route);
  if(!disposed)back.focus();
@@ -92,5 +101,5 @@ export function mountStudioShell(host:HTMLElement,options:StudioShellOptions){
   selectOperator:(id:string|null,category?:string|null)=>!disposed&&nav.selectOperator(id,category),
   selectCategory:(category:string|null)=>!disposed&&nav.selectCategory(category),
   openArsenal:(slot?:StudioWeaponSlot|null,browseSaved?:boolean)=>!disposed&&nav.openArsenal(slot,browseSaved),
-  back:goBack,close:()=>!disposed&&nav.close(),dispose:destroy};
+  back:goBack,close:requestClose,dispose:destroy};
 }
