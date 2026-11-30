@@ -5,10 +5,12 @@ import {quoteUnifiedPreparation,unifiedPreparationSummary,type UnifiedPreparatio
 import {FIELD_ITEMS,FIELD_ITEM_IDS,fieldQuantity,readFieldInventory,replaceFieldQuantity,type FieldInventory,type FieldItemId,type FieldCarryLocation} from '../equipment-field-inventory.ts';
 import {quoteUnifiedLoadout} from '../equipment-unified-loadout.ts';
 import {itemDefinition} from '../equipment-catalog.ts';
+import type {Carrier} from '../equipment-fixed-carrier-slots.ts';
 import {CARRIER_LABELS,carryContentSummary,carryItemLabel} from './carry-presentation.ts';
 type Options={presentation?:'studio';locked?:boolean;maxFlash?:number;maxWedges?:number;
  onCommit:(inventory:FieldInventory,focusLabel?:string)=>void;
- onInspectLocation?:(location:FieldCarryLocation)=>void};
+ onInspectLocation?:(location:FieldCarryLocation)=>void;
+ selectedCarrier?:Carrier;onSelectCarrier?:(carrier:Carrier)=>void};
 const el=(tag:string,className:string,value='')=>{
  const n=document.createElement(tag);n.className=className;n.textContent=value;return n;
 };
@@ -28,21 +30,25 @@ export function createAutomaticCarryEditor(source:UnifiedPreparationSource,optio
  const status=el('p','fw-carry-change-preview-status',manifest.valid?'All equipment fits':'Cannot fit: '+[...new Set(manifest.unplaced.map(x=>carryItemLabel(x.id,input,labels)))].join(', '));
  status.setAttribute('role','status');root.append(status);
  const slots=el('div','fw-field-inventory-zones');
- for(const s of unifiedPreparationSummary(input,manifest)){
+ const carrierRows=unifiedPreparationSummary(input,manifest).filter(s=>s.total||s.items);
+ const inspector=el('section','fw-field-inventory-carrier-contents');inspector.setAttribute('aria-live','polite');
+ let selectedCarrier=carrierRows.find(s=>s.carrier===options.selectedCarrier)?.carrier??carrierRows[0]?.carrier;
+ const selectCarrier=(carrier:Carrier,notify:boolean)=>{selectedCarrier=carrier;for(const button of slots.querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.carrier===carrier));const items=contentsByCarrier.find(g=>g.carrier===carrier)?.items??[];inspector.replaceChildren(el('strong','',CARRIER_LABELS[carrier]+' contents'));if(!items.length)inspector.append(el('p','','Empty'));else for(const item of items)inspector.append(el('p','',item.quantity+' × '+item.name));if(notify){options.onSelectCarrier?.(carrier);options.onInspectLocation?.(carrier==='armor'?'rig':carrier);}};
+ for(const s of carrierRows){
   if(!s.total&&!s.items)continue;
   const b=document.createElement('button');b.type='button';b.textContent=CARRIER_LABELS[s.carrier]+' · '+s.used+'/'+s.total;
   b.dataset.carrier=s.carrier;
   if(studio){
    if(s.total>0){const meter=document.createElement('progress');meter.max=s.total;meter.value=Math.min(s.used,s.total);meter.setAttribute('aria-label',CARRIER_LABELS[s.carrier]+' occupied positions');b.append(meter);}
    const items=contentsByCarrier.find(g=>g.carrier===s.carrier)?.items??[];
-   const preview=el('small','fw-carry-zone-summary',items.length?items.map(x=>x.quantity+'× '+x.name).join(' · '):'Empty');b.append(preview);
+   const preview=el('small','fw-carry-zone-summary',items.length?items.reduce((total,item)=>total+item.quantity,0)+' items':'Empty');b.append(preview);
   }
   b.setAttribute('aria-label','Inspect '+s.carrier+' storage');
-  b.addEventListener('click',()=>{if(studio){for(const button of slots.querySelectorAll('button'))button.setAttribute('aria-pressed',String(button===b));}options.onInspectLocation?.(s.carrier==='armor'?'rig':s.carrier);});
+  b.addEventListener('click',()=>{if(studio)selectCarrier(s.carrier,true);else options.onInspectLocation?.(s.carrier==='armor'?'rig':s.carrier);});
   slots.append(b);
  }
  root.append(slots);
- if(studio){root.append(el('strong','fw-carry-section-title','Field equipment quantities'));root.append(el('p','fw-carry-quantity-hint','Use + and − to change quantities. Placement is automatic; occupied positions are not item counts.'));}
+ if(studio){if(selectedCarrier){selectCarrier(selectedCarrier,false);root.append(inspector);}root.append(el('strong','fw-carry-section-title','Field equipment quantities'));}
  const rows=el('div','fw-field-inventory-automatic-rows');
  const change=(id:FieldItemId,quantity:number)=>{
   const next=replaceFieldQuantity(inventory,id,quantity);
@@ -74,6 +80,6 @@ export function createAutomaticCarryEditor(source:UnifiedPreparationSource,optio
   for(const item of group.items)section.append(el('p','',item.quantity+' × '+item.name));
   contents.append(section);
  }
- root.append(contents);
+ if(!studio)root.append(contents);
  return root;
 }
