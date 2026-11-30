@@ -30,3 +30,10 @@ SX7a: primary catalog favorites are separate sibling controls on canonical model
 SX7b: expanded primary catalog grid with bounded vertical scroll and explicit carousel return, preserving the existing thumbnail scheduler and availability/authorization. Native device sizing and scroll behavior pending.
 SX8a: binary accessory controls use compact pressed-state buttons, preserving disabled reasons and explicit prerequisite repairs; distinct shell models retain visual cards. Additional hierarchy simplification remains open.
 Integrated browser assertions cover favorites without equipping, grid/carousel navigation, compact helmet toggles and shell cut thumbnails. Pending exact-head CI and native device acceptance. No gameplay changes or additional production release queued.
+
+## SX Release B3 successor
+B2 #2107 merged as 8217995 after all six PR workflows succeeded; deployment 46336908057 succeeded, including public expected-build verification.
+SX6/SX7: current canonical Glock sidearm models now support independent persisted favorites, search, expanded catalog, clear filters and saved builds. Existing quote/choose authorization retained. Additional sidearm families and separate equipped shortcut remain open.
+SX3/SX11: authored confirmation dialogs for saved appearance, optional gear, category clearing and automatic Duty Belt fitting. Cancel is non-mutating; acceptance checks current operator/category before applying. Existing quote authority retained.
+SX12a: full-view refit and default zoom for library/carry/comparison previews; prevent those previews overwriting remembered draft orbit and zoom. Device visual acceptance and broader component camera work remain open.
+Targeted browser and unit coverage updated; exact-head CI pending. No changes to gameplay or regression gates.
