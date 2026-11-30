@@ -193,7 +193,9 @@ export class CampaignKitPreview{
   const phase=(name:string)=>{if(!profile)return;const end=performance.now();performance.measure('studio-preview:'+name,{start:phaseStart,end});phaseStart=end;};
   try{
    this.renderer=new THREE.WebGLRenderer({
-    antialias:this.chromeOwner==='studio',alpha:false,powerPreference:'low-power'});
+    // Studio shares this context with detached thumbnail renders and can be idle indefinitely.
+    // Preserve its displayed frame across framebuffer switches (not the gameplay renderer).
+    preserveDrawingBuffer:this.chromeOwner==='studio',antialias:this.chromeOwner==='studio',alpha:false,powerPreference:'low-power'});
    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
    this.renderer.setClearColor(this.chromeOwner==='studio'?0xc4c7bd:0x1b2d2a,1);
    host.append(this.renderer.domElement);
