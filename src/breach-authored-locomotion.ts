@@ -17,8 +17,7 @@ export type LocomotionProfileInput=Readonly<{
  suppressed?:boolean;aim?:number;
 }>;
 const channels=['pelvisY','torsoForward','torsoSide','torsoYaw','chestLift',
- 'headPitchCounter','headCounter','kneeLeftOutward','kneeRightOutward'] as const
- satisfies readonly BodyChannel[];
+ 'headPitchCounter','headCounter','kneeLeftOutward','kneeRightOutward'] as const satisfies readonly BodyChannel[];
 type KeyValues=readonly [number,number,number,number,number,number,number,number,number];
 type PhasePeaks=Readonly<Record<ActiveFootPhase,KeyValues>>;
 const phases=['unloading','swinging','landing','recovering'] as const;
