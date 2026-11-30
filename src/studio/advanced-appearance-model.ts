@@ -40,11 +40,11 @@ export function studioAdvancedAppearanceGroups(kit:EquipmentLoadout,w:WardrobeOp
   }
   if(['bdu-shirt','acu-shirt','combat-shirt','smock-jacket','gorka-jacket','button-up-shirt'].includes(top)){
    const auto=resolvedCuffSolid({print:w.fabricCamo?.top,solid:w.fabricSolids?.top,fallback:'olive-drab'});
-   override('cuffSolid','Cuff fabric override',solidChoicesFor('top').filter(id=>id!=='off-white'),auto);
+   override('cuffSolid','Cuff fabric override',solidChoicesFor('top',looks).filter(id=>id!=='off-white'),auto);
   }
   if(top==='combat-shirt'){
    const auto=resolvedCombatKnitSolid({print:w.fabricCamo?.top,solid:w.fabricSolids?.top,fallback:'khaki'});
-   override('knitSolid','Combat shirt knit override',solidChoicesFor('top'),auto);
+   override('knitSolid','Combat shirt knit override',solidChoicesFor('top',looks),auto);
   }
  }
  if(slot==='rig'&&looks.rigStyle!=='no-rig'){

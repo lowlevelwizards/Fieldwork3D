@@ -17,8 +17,10 @@ export const INSPECTION_POSES=[
  {id:'ready',label:'Ready',posture:'stand',handlingOverride:READY_INSPECTION_TRACKS[2].mode,track:READY_INSPECTION_TRACKS[2].track},
  {id:'crouch',label:'Crouched',posture:'crouch',handlingOverride:READY_INSPECTION_TRACKS[1].mode,track:'crouch'}
 ] as const;
-export type InspectionPoseId=typeof INSPECTION_POSES[number]['id'];
-export function inspectionPose(id:unknown){return INSPECTION_POSES.find(p=>p.id===id);}
+// Studio-only sight presentation is not an extra legacy menu or simulation mode.
+const STUDIO_SIGHT_POSE={id:'sight',label:'Sight inspection',posture:'stand',handlingOverride:READY_INSPECTION_TRACKS[5].mode,track:READY_INSPECTION_TRACKS[5].track} as const;
+export type InspectionPoseId=typeof INSPECTION_POSES[number]['id']|typeof STUDIO_SIGHT_POSE.id;
+export function inspectionPose(id:unknown){return id==='sight'?STUDIO_SIGHT_POSE:INSPECTION_POSES.find(p=>p.id===id);}
 export function inspectionPoseFrame(id:InspectionPoseId,held:boolean,thumbnail=false,forceHeld=false){
  const pose=thumbnail?INSPECTION_POSES[0]:inspectionPose(id)??INSPECTION_POSES[0];
  return {posture:pose.posture,handlingOverride:pose.handlingOverride,unarmedPreview:!(held||forceHeld)};

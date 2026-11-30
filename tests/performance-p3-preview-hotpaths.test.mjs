@@ -60,7 +60,13 @@ test('secondary inspector coalesces pointer renders and only resizes on change',
 
 test('Studio pauses its idle scheduler on hidden tabs and releases the visibility listener',()=>{
  const code=src('equipment-preview.ts');
- assert.match(code,/studioVisibilityChange=\(\)=>\{if\(document\.hidden\)this\.stopInspectionIdle\(\);else this\.startInspectionIdle\(\);\}/);
+ const visibility=code.slice(code.indexOf('private readonly studioVisibilityChange='),code.indexOf(' private renderedWidth='));
+ assert.match(visibility,/if\(document\.hidden\)\{this\.stopInspectionIdle\(\);/);
+ assert.match(visibility,/this\.studioPoseMotion=null;this\.studioPendingFeedback=null;/);
+ assert.match(visibility,/else\{[^}]*this\.repaintInspectionPose\(\);this\.startInspectionIdle\(\);\}/);
+ const stop=code.slice(code.indexOf(' private stopInspectionIdle()'),code.indexOf(' private repaintInspectionPose()'));
+ assert.match(stop,/this\.cancelStudioVisualAction\(false\)/);
+ assert.match(stop,/cancelAnimationFrame\(this\.idleFrame\)/);
  assert.match(code,/document\.addEventListener\('visibilitychange',this\.studioVisibilityChange\)/);
  assert.match(code,/document\.removeEventListener\('visibilitychange',this\.studioVisibilityChange\)/);
  assert.match(code,/this\.studioBounds\.getSize\(this\.studioBoundsSize\)/);

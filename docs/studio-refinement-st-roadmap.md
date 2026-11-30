@@ -46,4 +46,12 @@ ST22a: slightly enlarged short-sleeve cross sections and proximal overlap, plus 
 
 ST26b: actual cargo-shorts wardrobe choice uses existing authorized civilian light-trouser issue, knee-length upper fabric with pocket and hem, uncovered lower legs and dedicated solids. Base Shorts is hidden for new Studio selection; no new inventory identity or legacy save rewrite. Visual acceptance pending.
 
+ST28–31 initial presentation architecture: remove independent Studio weapon/hip/chest idle offsets after solved IK; keep existing canonical transition owner; sparse deterministic gaze cues with true resting intervals and variable readiness cadence; equip feedback supersedes ambient gaze. Legacy preview unaffected. Explicit gesture cancellation, authored action poses, gear-specific interactions and device animation acceptance remain open.
+
 ST27 user correction: Hydration Carrier is restored as the first actual backpack, before Assault Panel; existing compatibility and authorization retained. ST22 acceptance uses a 1e-6 float tolerance at the authored .52 sleeve boundary, retaining the geometry limit.
+
+ST32a: Studio-only sight-inspection cue using existing canonical pose solver, short dwell mixed with low/ready/high poses in primary editing, and no idle head offsets during sight inspection. No gameplay aim command, firing or inventory changes. Secondary/one-handed inspections and authored manipulation actions remain open.
+
+ST25: expose the retained blousing preference when low footwear forces an unbloused effective hem; boots restore the preference, explicit cuff choice replaces it. ST27b: regression coverage of all issued rig styles and rejected stale material edits; no new controls for fixed-pouch or fixed-harness models. ST24b: cuff/knit choices follow the selected shirt palette. Validation pending.
+
+ST33a: read-only Studio animation sampling from existing Lab tracks in the primary inspection context, infrequent cue cadence, only with issued spare stock, interruptions on outfit/context/pointer changes. No gameplay state or ammunition exchange. Model-specific authored gestures and sidearm action integration remain open. Integrated browser validation required.
