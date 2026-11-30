@@ -24,14 +24,14 @@ export function mountStudioPresets(host:HTMLElement,ports:{
   head.append(button('BACK TO ITEMS',()=>ports.close()),button('APPEARANCE',()=>{scope='appearance';selected='';render();},scope==='appearance'));
   if(ports.applyKit)head.append(button('OPERATOR CONFIGURATION',()=>{scope='kit';selected='';render();},scope==='kit'));
   const status=doc.createElement('p');status.setAttribute('role','status');status.textContent=message||(!storageAvailable?'Preset storage unavailable.':'');
-  const help=doc.createElement('p');help.textContent=scope==='appearance'?'Compatible appearance only. Uses your existing Studio preset library.':
-   'Primary and supported secondary builds, wearables, field equipment quantities and appearance. No owned items, magazine serials or campaign records are saved. Old configurations without a sidearm field retain the current sidearm.';
+  const help=doc.createElement('p');help.textContent=scope==='appearance'?'Appearance only · compatible with equipped items.':
+   'Configuration · weapons, wearables, quantities and appearance. Does not save owned items or career records.';
   if(scope==='kit'&&ports.kitScopeNote)help.textContent=ports.kitScopeNote+' No owned items, magazine serials or career records are saved.';
-  const list=doc.createElement('select');list.setAttribute('aria-label','Saved configuration');
-  const none=doc.createElement('option');none.value='';none.textContent='SELECT PRESET';list.append(none);
+  const list=doc.createElement('div');list.className='fw-studio-preset-list';list.setAttribute('role','group');list.setAttribute('aria-label','Saved configuration');
   const rows=scope==='appearance'?appearance:kits;
-  for(const row of rows){const opt=doc.createElement('option');opt.value=row.name;opt.textContent=row.name;list.append(opt);}
-  list.value=selected;list.addEventListener('change',()=>{selected=list.value;render();});
+  if(!rows.length){const empty=doc.createElement('p');empty.textContent='No saved '+(scope==='appearance'?'appearances':'configurations')+' yet.';list.append(empty);}
+  for(const row of rows){const card=button(row.name,()=>{selected=row.name;render();});card.dataset.presetName=row.name;card.setAttribute('aria-pressed',String(selected===row.name));list.append(card);}
+  if(selected){const clear=button('New preset',()=>{selected='';render();});clear.className='fw-studio-preset-new';list.append(clear);}
   const name=doc.createElement('input');name.placeholder='Preset name';name.maxLength=32;name.value=selected;name.setAttribute('aria-label','Preset name');
   const actions=doc.createElement('div');actions.className='fw-studio-panel-actions';
   const row=rows.find(x=>x.name===selected),locked=ports.locked();
