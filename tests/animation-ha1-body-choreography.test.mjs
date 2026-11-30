@@ -128,3 +128,20 @@ test('HA1 transition interruption is explicit and deterministic; variation is st
  assert.ok(new Set(Array.from({length:30},(_,i)=>
   selectBodyVariation(choices,17,i,'walk'))).size>1);
 });
+
+test('HA1 Workbench edits retain typed masks, exact endpoints and immutable keys',async()=>{
+ const {upsertWorkbenchBodyKey,removeWorkbenchBodyKey,
+  readBodyChoreography:readEditorBody}=await import(
+   '../src/operator-workbench-choreography.ts');
+ const c=clip(),v={pelvisY:-.5,pelvisSide:.3,kneeLeftForward:.1};
+ const edited=upsertWorkbenchBodyKey(c,.25,v,'smooth');
+ assert.equal(edited.keys.length,4);
+ assert.deepEqual(sampleBodyPose(edited,.25),v);
+ assert.deepEqual(readEditorBody(JSON.stringify(edited)),edited);
+ assert.equal(c.keys.length,3);
+ assert.equal(removeWorkbenchBodyKey(edited,0),edited);
+ assert.equal(removeWorkbenchBodyKey(edited,1),edited);
+ assert.equal(removeWorkbenchBodyKey(edited,.25).keys.length,3);
+ assert.throws(()=>upsertWorkbenchBodyKey(c,.2,{pelvisY:0}));
+ assert.throws(()=>upsertWorkbenchBodyKey(c,2,v));
+});
