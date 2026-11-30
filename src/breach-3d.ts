@@ -3026,8 +3026,8 @@ export class TacticalScene3D{
         custodyWalking:actor.surrendered&&!!actor.escortLeaderId||
           actor.surrendered&&actor.suspectEscapeMode==='flee',
         aiming:!actor.traversal&&actor.aim>.20,
-        turning:actor.turning,firing:!!firing&&!actor.traversal,
-        aimBlend:actor.aim,recoil:actor.recoil*6,
+        turning:interpolatedPoseScalar(actor,renderFrame,'turning'),firing:!!firing&&!actor.traversal,
+        aimBlend:firing?actor.aim:interpolatedPoseScalar(actor,renderFrame,'aim'),recoil:actor.recoil*6,
         shotHeading:previewPreOpen?doorFacing:drawActor.weaponYaw,
         shoulderOffset:actor.aimSideOffset??0,
         shoulderPullback:clearance.shoulderPullback,

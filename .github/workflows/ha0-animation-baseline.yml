@@ -22,6 +22,7 @@ on:
       - 'docs/hybrid-animation-ha17-continuity.md'
       - 'tests/animation-ha17-continuity.test.mjs'
       - 'src/breach-hybrid-contact.ts'
+      - 'src/breach-pelvis-reach.ts'
       - 'src/breach-footsteps.ts'
       - 'src/breach-frame-interpolation.ts'
       - 'src/breach-replay-motion.ts'

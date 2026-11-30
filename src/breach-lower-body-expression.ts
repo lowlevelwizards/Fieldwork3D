@@ -3,9 +3,7 @@
  * Grounded shoe orientation remains exactly the recorded one. */
 import type {FootTarget} from './breach-footsteps.ts';
 import {footBearing} from './breach-contact-balance.ts';
-import {LEG_UPPER_LENGTH,LEG_LOWER_LENGTH,LEG_HIP_SIDE,legMaximumLength}
- from './breach-leg-geometry.ts';
-import {LEG_LIMITS} from './breach-ik.ts';
+import {feasiblePelvisFraction} from './breach-pelvis-reach.ts';
 export type LowerBodyInput=Readonly<{
  feet:readonly [FootTarget,FootTarget];velocity:number;
  gait?:'walk'|'run'|'pie'|'squeeze';posture:'stand'|'crouch';
@@ -62,14 +60,6 @@ export function lowerBodyExpression(p:LowerBodyInput):LowerBodyExpression{
  const supportWeight=(.10+.15*moving)*gain*aim;
  return {compression,supportWeight,kneeOutward,kneeForward,pitch};
 }
-const minReach=Math.sqrt(LEG_UPPER_LENGTH**2+LEG_LOWER_LENGTH**2+
- 2*LEG_UPPER_LENGTH*LEG_LOWER_LENGTH*Math.cos(LEG_LIMITS.maxBend));
-const maxReach=legMaximumLength();
-function gap(hip:Point,ankle:Point,side:number,shift:Shift){
- const d=Math.hypot(hip.x-ankle.x,hip.y+shift.y-ankle.y,
-  hip.z+side*LEG_HIP_SIDE+shift.z-ankle.z);
- return Math.max(0,minReach-d,d-maxReach);
-}
 /** Choose a bounded local hip correction from actual ankle locations.
  * Test both the planted and moving leg against the identical IK lengths.
  * Never worsen a pre-existing reach error, including near-max crouch bend.
@@ -78,7 +68,7 @@ function gap(hip:Point,ankle:Point,side:number,shift:Shift){
 export function feasibleLowerBodyShift(hip:Point,
  ankles:readonly [Point,Point],feet:readonly [FootTarget,FootTarget],
  expression:LowerBodyExpression):Shift{
- if(![hip.x,hip.y,hip.z,...ankles.flatMap(a=>[a.x,a.y,a.z])].every(Number.isFinite))
+ if(!Number.isFinite(hip.x+hip.y+hip.z+ankles[0].x+ankles[0].y+ankles[0].z+ankles[1].x+ankles[1].y+ankles[1].z))
   return {y:0,z:0};
  const left=unit(footBearing(feet[0])),right=unit(footBearing(feet[1]));
  const total=left+right;
@@ -86,12 +76,6 @@ export function feasibleLowerBodyShift(hip:Point,
   (ankles[0].z*left+ankles[1].z*right)/total:hip.z;
  const y=-clamp(expression.compression,0,.36);
  const z=clamp((center-hip.z)*expression.supportWeight,-.45,.45);
- const zero={y:0,z:0};
- const a=gap(hip,ankles[0],-1,zero),b=gap(hip,ankles[1],1,zero);
- for(const scale of [1,.5,.25,.125]){
-  const shift={y:y*scale,z:z*scale};
-  if(gap(hip,ankles[0],-1,shift)<=a+1e-7&&
-     gap(hip,ankles[1],1,shift)<=b+1e-7)return shift;
- }
- return zero;
+ const scale=feasiblePelvisFraction(hip,ankles,{x:0,y,z});
+ return scale===0?{y:0,z:0}:{y:y*scale,z:z*scale};
 }

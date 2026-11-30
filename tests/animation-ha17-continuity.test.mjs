@@ -40,3 +40,30 @@ test('HA17 sparse visual cues are continuous at fixed-tick boundaries; raw archi
  assert.deepEqual(rec.presentation(1-1/120,['rook'],false,false,true),sample);
  assert.deepEqual(rec.toArchive(),data);
 });
+
+import {feasiblePelvisFraction} from '../src/breach-pelvis-reach.ts';
+import {LEG_HIP_SIDE,LEG_UPPER_LENGTH,LEG_LOWER_LENGTH,legMaximumLength} from '../src/breach-leg-geometry.ts';
+import {LEG_LIMITS} from '../src/breach-ik.ts';
+import {feasiblePostureOffset,feasibleWorkbenchHipOffset} from '../src/breach-authored-posture.ts';
+const reachMin=Math.sqrt(LEG_UPPER_LENGTH**2+LEG_LOWER_LENGTH**2+2*LEG_UPPER_LENGTH*LEG_LOWER_LENGTH*Math.cos(LEG_LIMITS.maxBend));
+const reachMax=legMaximumLength();
+const gap=(hip,ankle,i)=>{const d=Math.hypot(hip.x-ankle.x,hip.y-ankle.y,hip.z+(i===0?-1:1)*LEG_HIP_SIDE-ankle.z);return Math.max(0,reachMin-d,d-reachMax);};
+test('HA17 continuous pelvis limit avoids half-step jumps while preserving both ankle reach bounds',()=>{
+ const ankles=[{x:0,y:0,z:-LEG_HIP_SIDE},{x:0,y:0,z:LEG_HIP_SIDE}];
+ let last;
+ for(let i=0;i<=200;i++){
+  const hip={x:0,y:reachMax-1.5+i*.01,z:0};
+  const dy=feasiblePostureOffset(hip,ankles,1);
+  assert.ok(dy>=0&&dy<=1);
+  if(last!==undefined)assert.ok(Math.abs(dy-last)<=.010001);
+  for(let j=0;j<2;j++)assert.ok(gap({...hip,y:hip.y+dy},ankles[j],j)<=gap(hip,ankles[j],j)+1e-8);
+  last=dy;
+ }
+ assert.equal(feasiblePelvisFraction({x:0,y:reachMax+1,z:0},ankles,{x:0,y:1,z:0}),0);
+ assert.equal(feasiblePelvisFraction({x:0,y:reachMin-1,z:0},ankles,{x:0,y:-1,z:0}),0);
+ const hip={x:1,y:18,z:.3},offset={x:4,y:5,z:2};
+ const q=feasibleWorkbenchHipOffset(hip,ankles,offset);
+ assert.ok(q.x>0&&q.x<offset.x);
+ assert.ok(Math.abs(q.x/offset.x-q.y/offset.y)<1e-10);
+ for(let j=0;j<2;j++)assert.ok(gap({x:hip.x+q.x,y:hip.y+q.y,z:hip.z+q.z},ankles[j],j)<=gap(hip,ankles[j],j)+1e-8);
+});
