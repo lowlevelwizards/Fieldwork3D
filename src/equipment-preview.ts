@@ -40,6 +40,7 @@ import type {HandlingTransition} from './breach-handling-transition.ts';
 export type OperatorThumbnailTarget={kind:'operator';weapon:WeaponId;appearanceSeed:number;equipment:EquipmentLoadout;weaponConfiguration?:WeaponConfiguration;wardrobe?:WardrobeOptions;magazines:readonly MagazineItem[]};
 export type EquipmentThumbnailTarget=EquipmentInspectionTarget|OperatorThumbnailTarget|
  {kind:'gear';slot:LoadoutSlot;itemId:string;weaponConfiguration?:WeaponConfiguration;appearance?:{slot:WardrobeSlot;id:string};detailPreview?:{group:string;wardrobe:WardrobeOptions};secondaryPreview?:GlockRecipe};
+export type StudioCameraMemory=Readonly<{azimuth:number;zoom:number;pitch:number|null;distance:number|null;aspect:number}>;
 export type EquipmentPreviewFocus='full'|'head'|'torso'|'weapon'|'carry'|'back'|'belt'|'legs';
 const PREVIEW_FOCUS_TARGETS:Record<EquipmentPreviewFocus,readonly [number,number,number]>={
  full:[34,84,22],head:[57,66,23],torso:[38,69,22],
@@ -275,7 +276,7 @@ export class CampaignKitPreview{
   if(this.chromeOwner!=='studio')this.modelThumbCache.clear();
   this.poseForThumb(weapon,appearanceSeed,equipment,weaponConfiguration,magazines,wardrobe);
   if(retainHead){const head=this.rig.head;head.rotation.x+=THREE.MathUtils.clamp(previousPitch-head.rotation.x,-.35,.35);head.rotation.y+=THREE.MathUtils.clamp(previousYaw-head.rotation.y,-.40,.40);this.studioHeadSampleAt=performance.now();}
-  this.fitFullOperator();
+  this.fitFullOperator(this.chromeOwner==='studio'&&this.focusArea==='full'&&this.studioManualDistance===null);
   this.refreshInspection();
   this.refreshSelectionDot();
   this.draw();
@@ -1278,6 +1279,8 @@ export class CampaignKitPreview{
   });
  }
  getAzimuth(){return this.azimuth;}
+ getStudioCameraMemory():StudioCameraMemory{return {azimuth:this.azimuth,zoom:this.zoomScale,pitch:this.studioManualPitch,distance:this.studioManualDistance,aspect:this.studioManualAspect};}
+ restoreStudioCameraMemory(view:StudioCameraMemory):void{if(this.chromeOwner!=='studio')return;this.cancelStudioOrbit();if(this.focusFrame!==null){cancelAnimationFrame(this.focusFrame);this.focusFrame=null;}this.azimuth=view.azimuth;this.zoomScale=view.zoom;this.studioManualPitch=view.pitch;this.studioManualDistance=view.distance;this.studioManualAspect=view.aspect;this.updateOrientationLabel();this.draw();}
  /** Discrete, touch-accessible orbit controls share keyboard/drag camera state. */
  rotateBy(degrees:number):void{
   if(Number.isFinite(degrees))this.setAzimuth(this.azimuth+degrees*Math.PI/180);
