@@ -32,3 +32,15 @@ export function readStudioWeaponFavorites(storage:Pick<Storage,'getItem'>|undefi
 export function writeStudioWeaponFavorites(storage:Pick<Storage,'setItem'>|undefined,ids:ReadonlySet<string>):void{
  try{storage?.setItem(FAVORITES_KEY,JSON.stringify([...ids].filter(id=>!!familyPreset(id))));}catch{/* optional preference, never blocks equipment */}
 }
+
+/** Sidearm browsing is presentation-only; the caller supplies canonical model IDs. */
+const SECONDARY_FAVORITES_KEY='fieldwork3d.studio-secondary-favorites.v1';
+export function readStudioSecondaryFavorites(storage:Pick<Storage,'getItem'>|undefined,valid:ReadonlySet<string>):Set<string>{
+ try{const raw=JSON.parse(storage?.getItem(SECONDARY_FAVORITES_KEY)??'[]');return new Set(Array.isArray(raw)?raw.filter((id):id is string=>typeof id==='string'&&valid.has(id)):[]);}catch{return new Set();}
+}
+export function writeStudioSecondaryFavorites(storage:Pick<Storage,'setItem'>|undefined,ids:ReadonlySet<string>,valid:ReadonlySet<string>):void{
+ try{storage?.setItem(SECONDARY_FAVORITES_KEY,JSON.stringify([...ids].filter(id=>valid.has(id))));}catch{/* preference only */}
+}
+export function studioSecondaryOptions<T extends {id:string;name:string}>(models:readonly T[],equipped:string|undefined,query:string,favoritesOnly:boolean,favorites:ReadonlySet<string>):T[]{
+ const q=query.trim().toLowerCase();return models.filter(m=>m.id===equipped||((!favoritesOnly||favorites.has(m.id))&&(!q||[m.id,m.name].some(v=>v.toLowerCase().includes(q)))));
+}
