@@ -51,6 +51,7 @@ const equipment=createStudioOperatorEquipment({
  onAutoPack:id=>draft.change(id,roster=>refitStudioCarry(roster,id))==='changed',
  carry:(host,id,view)=>mountStudioCarry(host,{...view,read:()=>draft.read().members.find(m=>m.id===id)??null,
   locked:()=>leaving,commit:inventory=>view.current()&&!leaving&&draft.change(id,roster=>equipRosterFieldInventory(roster,id,inventory,'unified'))==='changed',
+  secondary:{quote:recipe=>quoteStudioSecondary(draft.read(),id,recipe),choose:recipe=>view.current()&&!leaving&&draft.change(id,roster=>applyStudioSecondary(roster,id,recipe))==='changed'},
   refit:()=>view.current()&&!leaving&&draft.change(id,roster=>refitStudioCarry(roster,id))==='changed'}),
  references:(host,id,view)=>mountStudioReferences(host,{...view,read:()=>draft.read().members.find(m=>m.id===id)??null,
   locked:()=>leaving,apply:selection=>view.current()&&!leaving&&draft.change(id,roster=>applyStudioReference(roster,id,selection))==='changed'}),
