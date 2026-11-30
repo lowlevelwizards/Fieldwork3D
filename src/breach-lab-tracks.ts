@@ -2,6 +2,7 @@
  * No separate animation engine: the same Build 119 scheduler is sampled
  * at a fixed simulation rate and the Build 120 rig renders the results.
  */
+import {samplePostureWeight,type PostureEvidence} from './breach-authored-posture.ts';
 import {indexMovementImpulses,sampleMovementImpulses,sampleMomentumChoreography,
   type MomentumEnvelope,type MomentumChoreography,type MotionEvent}
   from './breach-motion-transitions.ts';
@@ -13,6 +14,7 @@ export const LAB_TRACKS=[
   'strafe-left','strafe-right','strafe','strafe-stop',
   'strafe-reverse','mixed','turn-90','turn-180','turn','pivot-reverse',
   'pie','squeeze','look','crouch-walk','crouch','wounded','aim',
+  'posture-cycle','posture-moving','posture-interrupt','posture-kneel','posture-escort','posture-medical','posture-cover',
   'high-ready','low-ready','ready','short-stock','active-aim',
   'point-shoot','ready-to-ads','ads-to-low','reload',
   'reload-emergency','reload-retention','reload-shotgun',
@@ -77,6 +79,8 @@ function position(kind:LabTrack,t:number){
     case 'look':x=34*Math.min(t,3.5);heading=.9;break;
     case 'crouch-walk':case 'crouch':
       x=19*Math.min(t,3.6);break;
+    case 'posture-moving':x=22*Math.min(t,3.65);break;
+    case 'posture-escort':x=12*clamp(t-2.3,0,1.5);break;
     case 'wounded':x=23*Math.min(t,3.6);break;
   }
   return {x,z,heading};
@@ -94,7 +98,9 @@ export function sampleLabTrack(kind:LabTrack,time:number):LabMotion{
   const travelYaw=speed>.01?Math.atan2(vz,vx):p.heading;
   const turning=Math.abs(next.heading-past.heading)/interval;
   const injury=kind==='wounded'?2:0;
-  const posture=kind==='crouch'||kind==='crouch-walk'?
+  const switching=kind==='posture-cycle'||kind==='posture-moving'||kind==='posture-interrupt';
+  const low=switching&&t>=.75&&t<(kind==='posture-interrupt'?1.0:2.4);
+  const posture=kind==='crouch'||kind==='crouch-walk'||low?
     'crouch' as const:'stand' as const;
   const aim=['aim','pie','look','strafe','strafe-left',
     'strafe-right','active-aim','point-shoot',
@@ -143,6 +149,28 @@ export function sampleLabMomentumChoreography(kind:LabTrack,time:number):Momentu
  const index=labMomentumIndex(kind);
  return sampleMomentumChoreography(index.drive,index.brake,
    Math.max(0,Math.min(TRACK_DURATION,time)));
+}
+
+/** HA5: use the same causal sampling kernel and 20Hz film cadence as gameplay. */
+const labPostures=new Map<LabTrack,PostureEvidence[]>();
+export function sampleLabPostureWeight(kind:LabTrack,time:number):number|undefined{
+ let frames=labPostures.get(kind);
+ if(!frames){
+  frames=Array.from({length:TRACK_DURATION*20+1},(_,i)=>({
+    t:i/20,actors:[{id:'lab',posture:sampleLabTrack(kind,i/20).posture}]}));
+  labPostures.set(kind,frames);
+ }
+ return samplePostureWeight(frames,'lab',clamp(time,0,TRACK_DURATION));
+}
+export function sampleLabPostureAction(kind:LabTrack,time:number){
+ const t=clamp(time,0,TRACK_DURATION);
+ const surrender=(kind==='posture-kneel'||kind==='posture-escort')&&t>=.65;
+ const ramp=ease((t-.65)/.65);
+ const custody=kind==='posture-escort'?ease((t-2)/.45):0;
+ const interaction=kind==='posture-medical'?ease((t-.7)/.5)*(1-ease((t-2.3)/.5)):0;
+ const coverDrop=kind==='posture-cover'?3*ease((t-.7)/.5)*(1-ease((t-2.3)/.5)):0;
+ return {surrender,downProgress:surrender?ramp:0,custodyWalkBlend:custody,
+  custodyWalking:custody>.5,interactionCrouch:interaction,coverStanceDrop:coverDrop};
 }
 
 /** Sample a recorded 60Hz timeline without advancing any gait scheduler.
