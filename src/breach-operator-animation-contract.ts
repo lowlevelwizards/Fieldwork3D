@@ -170,6 +170,8 @@ export type OperatorPose={
   authoredPosturePreview?:boolean;
   /** HA6 optional handling continuity audition, never weapon action authority. */
   authoredHandlingPreview?:boolean;
+  /** HA7 optional manipulation accents; action owner and prop identity are unchanged. */
+  authoredManipulationPreview?:boolean;
   authoredPostureWeight?:number;
   momentumChoreography?:MomentumChoreography;
   /** HA2 diagnostic visual load fraction, not gameplay encumbrance. */
