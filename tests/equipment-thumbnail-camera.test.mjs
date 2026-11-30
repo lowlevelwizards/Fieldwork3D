@@ -66,3 +66,5 @@ test('catalog key and fill translate with item bounds and illuminate the camera-
   assert.ok(a[key].clone().sub(center).dot(camera.clone().sub(center))>0);
  }
 });
+
+test('Studio capture ratios match weapon and gear card frames, including compact sidearms',()=>{const bounds=new THREE.Box3(new THREE.Vector3(-12,-9,-3),new THREE.Vector3(12,9,3));for(const [category,ratio] of [['weapon',16/9],['sidearm',8/7],['head',8/7],['backpack',8/7]]){const shot=frameStudioArmoryObject(bounds,category);assert.equal(shot.width/shot.height,ratio);assert.equal(shot.halfWidth/shot.halfHeight,ratio);const camera=new THREE.OrthographicCamera(-shot.halfWidth,shot.halfWidth,shot.halfHeight,-shot.halfHeight,.1,1200);camera.position.copy(shot.position);camera.lookAt(shot.center);camera.updateMatrixWorld(true);for(let bits=0;bits<8;bits++){const p=new THREE.Vector3(bits&1?bounds.max.x:bounds.min.x,bits&2?bounds.max.y:bounds.min.y,bits&4?bounds.max.z:bounds.min.z).project(camera);assert.ok(Math.abs(p.x)<.9&&Math.abs(p.y)<.9);}}});
