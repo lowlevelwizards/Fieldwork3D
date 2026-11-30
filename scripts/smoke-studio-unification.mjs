@@ -49,6 +49,13 @@ try{
     assert.ok(expanded&&panel&&expanded.height>=110&&expanded.y+expanded.height<=panel.y,'expanded drawer obscured stage');
     await grip.click();assert.equal(await page.locator('.fw-studio-equipment').getAttribute('data-drawer-size'),'expanded');
     await grip.click();assert.equal(await page.locator('.fw-studio-equipment').getAttribute('data-drawer-expanded'),'false');
+    const scrollBody=drawer.locator('.fw-studio-drawer-body');assert.equal(await scrollBody.count(),1);
+    assert.equal(await scrollBody.evaluate(el=>getComputedStyle(el).overflowY),'auto');
+    const beforeGrip=await grip.boundingBox();await scrollBody.evaluate(el=>{el.scrollTop=el.scrollHeight});const afterGrip=await grip.boundingBox();assert.ok(beforeGrip&&afterGrip&&Math.abs(beforeGrip.y-afterGrip.y)<1,'drawer handle scrolled with content');await scrollBody.evaluate(el=>{el.scrollTop=0});
+    const palette=page.getByRole('button',{name:'Operator identification color',exact:true}),roster=page.getByLabel('Select operator',{exact:true}),actions=page.getByRole('button',{name:'Operator actions',exact:true});
+    await palette.click();await roster.click();assert.equal(await palette.getAttribute('aria-expanded'),'false');assert.equal(await roster.getAttribute('aria-expanded'),'true');
+    await actions.click();assert.equal(await roster.getAttribute('aria-expanded'),'false');assert.equal(await actions.getAttribute('aria-expanded'),'true');
+    await palette.click();assert.equal(await actions.getAttribute('aria-expanded'),'false');await palette.click();
    }
    assert.equal(await page.locator('.fw-studio-equipment-zones button').count(),6);
    const facewear=page.locator('[data-item-group="facewear"]');
@@ -139,6 +146,8 @@ try{
     assert.ok(await page.evaluate(()=>JSON.parse(localStorage.getItem('fieldwork3d.operator-studio-presets.v1')??'{}').presets?.some(x=>x.name==='Studio acceptance')));
     await page.getByRole('button',{name:'BACK TO ITEMS',exact:true}).click();
     await page.locator('[data-group="weapons"]').click();
+    const findToggle=page.getByRole('button',{name:'Search',exact:true}),weaponSearch=page.getByRole('searchbox',{name:'Find weapon or family'});
+    assert.ok(await weaponSearch.isHidden(),'default browser wastes space on search input');await findToggle.click();await weaponSearch.waitFor({state:'visible'});await findToggle.click();assert.ok(await weaponSearch.isHidden());
     await page.getByRole('button',{name:'Saved builds',exact:true}).click();
     await page.locator('.fw-studio-arsenal-gallery .arsenal-shell').waitFor({state:'visible'});
     assert.equal(await page.locator('.fw-studio-arsenal-editor').isHidden(),true,'saved library entry opened editor prematurely');
