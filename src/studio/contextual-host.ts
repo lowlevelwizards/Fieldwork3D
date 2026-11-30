@@ -1,3 +1,4 @@
+import {quoteStudioCampaignResupply,studioCampaignStock} from './campaign-resupply.ts';
 import type {StudioEntry} from './navigation.ts';
 /** Opt-in contextual Studio. Same workspace as standalone; authoritative mode state
  * is only replaced after one explicit, successful Apply. */
@@ -107,7 +108,7 @@ export function mountContextualStudio(host:HTMLElement,config:OperatorStudioBrid
   appearance:{groups:(m,slot)=>studioAppearanceGroups(m.loadout,m.wardrobe??initialWardrobe(),slot,m.appearanceSeed),
    choose:(id,slot,group,choice)=>stage(id,{kind:'appearance',slot,group,choice})},
   onAutoPack:id=>stage(id,{kind:'refit'}),
-  carry:(h,id,view)=>mountStudioCarry(h,{...view,read:()=>member(id),locked,commit:inventory=>view.current()&&stage(id,{kind:'field',inventory}),refit:()=>view.current()&&stage(id,{kind:'refit'}),secondary:mode==='quick'?{quote:recipe=>{const state=tx.read();return state.mode==='quick'?quoteStudioSecondary(state.roster,id,recipe):{ok:false,reason:'Unavailable'};},choose:recipe=>view.current()&&stage(id,{kind:'secondary',recipe})}:undefined}),
+  carry:(h,id,view)=>mountStudioCarry(h,{...view,read:()=>member(id),locked,commit:inventory=>view.current()&&stage(id,{kind:'field',inventory}),refit:()=>view.current()&&stage(id,{kind:'refit'}),campaignSupply:mode==='campaign'?{read:()=>{const s=tx.read();return s.mode==='campaign'?studioCampaignStock(s.campaign,id):null;},quote:kind=>{const s=tx.read();return s.mode==='campaign'?quoteStudioCampaignResupply(s.campaign,id,kind):{ok:false,reason:'Unavailable'};},issue:kind=>view.current()&&stageTransform(id,s=>{if(s.mode!=='campaign')return null;const q=quoteStudioCampaignResupply(s.campaign,id,kind);return q.ok?{mode:'campaign',campaign:q.state}:null;})}:undefined,secondary:mode==='quick'?{quote:recipe=>{const state=tx.read();return state.mode==='quick'?quoteStudioSecondary(state.roster,id,recipe):{ok:false,reason:'Unavailable'};},choose:recipe=>view.current()&&stage(id,{kind:'secondary',recipe})}:undefined}),
   references:(h,id,view)=>mountStudioReferences(h,{...view,read:()=>member(id),locked,canApplyEquipment:()=>!restricted()&&(mode==='quick'||(tx.read() as Extract<StudioModeState,{mode:'campaign'}>).campaign.rules?.template!=='dispatch'),
    apply:selection=>view.current()&&reference(id,selection)}),
   presets:(h,id,view)=>mountStudioPresets(h,{...view,read:()=>member(id),locked,storage:()=>window.localStorage,
