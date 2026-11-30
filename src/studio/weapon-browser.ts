@@ -40,6 +40,6 @@ export function readStudioSecondaryFavorites(storage:Pick<Storage,'getItem'>|und
 export function writeStudioSecondaryFavorites(storage:Pick<Storage,'setItem'>|undefined,ids:ReadonlySet<string>,valid:ReadonlySet<string>):void{
  try{storage?.setItem(SECONDARY_FAVORITES_KEY,JSON.stringify([...ids].filter(id=>valid.has(id))));}catch{/* preference only */}
 }
-export function studioSecondaryOptions<T extends {id:string;name:string}>(models:readonly T[],equipped:string|undefined,query:string,favoritesOnly:boolean,favorites:ReadonlySet<string>):T[]{
- const q=query.trim().toLowerCase();return models.filter(m=>m.id===equipped||((!favoritesOnly||favorites.has(m.id))&&(!q||[m.id,m.name].some(v=>v.toLowerCase().includes(q)))));
+export function studioSecondaryOptions<T extends {id:string;name:string}>(models:readonly T[],query:string,favoritesOnly:boolean,favorites:ReadonlySet<string>):T[]{
+ const q=query.trim().toLowerCase();return models.filter(m=>(!favoritesOnly||favorites.has(m.id))&&(!q||[m.id,m.name].some(v=>v.toLowerCase().includes(q))));
 }

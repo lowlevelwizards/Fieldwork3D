@@ -15,3 +15,5 @@ test('each real carrier has a bounded marker on an existing operator bone',()=>{
  assert.equal(previewCarryFocus('backpack').bone,'pack');
  assert.equal(previewCarryFocus('pocket').bone,'hip');
 });
+
+test('armor has a distinct presentation-only anchor without altering field storage locations',()=>{assert.notDeepEqual(previewCarryFocus('armor'),previewCarryFocus('rig'));assert.equal(previewCarryFocus('armor').bone,'chest');assert.ok(!FIELD_CARRY_LOCATIONS.includes('armor'));});

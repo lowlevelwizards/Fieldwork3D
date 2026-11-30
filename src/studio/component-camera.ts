@@ -1,3 +1,4 @@
+import type {PreviewCarryLocation} from '../equipment-preview-carry-focus.ts';
 import type {LoadoutSlot} from '../equipment-loadouts.ts';
 import type {EquipmentPreviewFocus} from '../equipment-preview.ts';
 export type StudioComponentFrame=Readonly<{key:string;area:EquipmentPreviewFocus;height:number;span:number;width:number;azimuth:number;headOffset?:number;rise:number}>;
@@ -29,4 +30,10 @@ export function studioComponentFrame(slot:LoadoutSlot,component='equipment',deta
  if(slot==='belt'||slot==='medical'||slot==='utility'||slot==='tactical')return f(slot,'belt',.45,.50,.66);
  if(slot==='top'||slot==='armor'||slot==='rig')return f(slot,'torso',.63,.66,.70);
  return f('weapon','weapon',.53,.92,1);
+}
+
+/** Carry markers are separate visual contexts; keep inventory authority untouched. */
+export function studioCarryComponentFrame(location:PreviewCarryLocation):StudioComponentFrame{
+ const profiles:Record<PreviewCarryLocation,{height:number;span:number;width:number;azimuth:number}>={rig:{height:.62,span:.68,width:.70,azimuth:.72},armor:{height:.68,span:.70,width:.72,azimuth:.55},belt:{height:.45,span:.58,width:.72,azimuth:.72},pocket:{height:.34,span:.62,width:.62,azimuth:1.15},backpack:{height:.60,span:.76,width:.70,azimuth:Math.PI+.45}};
+ return {key:'carry:'+location,area:'carry',rise:.12,...profiles[location]};
 }

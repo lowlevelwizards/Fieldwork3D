@@ -10,6 +10,7 @@ on:
       - 'src/equipment-wardrobe-thumbnail.ts'
       - 'src/equipment-preview.ts'
       - 'scripts/smoke-studio-unification.mjs'
+      - 'scripts/smoke-studio-webkit.mjs'
       - 'src/operator-studio.ts'
       - 'src/operator-studio-graphic-lighting.ts'
       - 'src/operator-wardrobe-head-visuals.ts'
@@ -102,6 +103,13 @@ jobs:
         env:
           STUDIO_CATALOG_AUDIT: ${{ (startsWith(github.head_ref, 'feat/studio-redesign') || (startsWith(github.head_ref, 'feat/studio-presentation') || startsWith(github.head_ref, 'feature/st-studio-refinement-'))) && '1' || '0' }}
         run: node scripts/smoke-studio-unification.mjs
+      - name: SX WebKit phone-sized acceptance
+        if: ${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'feature/st-studio-refinement-sx-') }}
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          npx playwright install --with-deps webkit
+          node scripts/smoke-studio-webkit.mjs
       - uses: actions/upload-artifact@v4
         if: ${{ always() && github.event_name == 'pull_request' && (startsWith(github.head_ref, 'feat/studio-unification') || startsWith(github.head_ref, 'feat/studio-redesign') || (startsWith(github.head_ref, 'feat/studio-presentation') || startsWith(github.head_ref, 'feature/st-studio-refinement-'))) }}
         with:

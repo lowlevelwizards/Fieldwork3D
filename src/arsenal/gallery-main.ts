@@ -255,7 +255,7 @@ function dispose(){
  shell.remove();window.removeEventListener('pagehide',dispose);
 }
 window.addEventListener('pagehide',dispose,{once:true});
-try{showCategory(options.initialCategory??'primary');if(options.initialSaved&&category==='primary')refreshLibrary();}
+try{showCategory(options.initialCategory??'primary');if(options.initialSaved){if(category==='primary')refreshLibrary();else secondaryGallery.showSavedBuilds();}}
 catch(error){dispose();throw error;}
-return {showCategory,setVisible,dispose,refreshSavedBuilds:refreshLibrary,refreshSecondaryBuilds:secondaryGallery.refreshSavedBuilds};
+return {showCategory,setVisible,dispose,refreshSavedBuilds:refreshLibrary,refreshSecondaryBuilds:secondaryGallery.refreshSavedBuilds,showSecondarySavedBuilds:secondaryGallery.showSavedBuilds};
 }
