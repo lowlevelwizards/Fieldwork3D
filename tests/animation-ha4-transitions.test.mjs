@@ -45,6 +45,9 @@ test('HA4 commit, brake, restart, pivot, settle and action suppression',()=>{
  const turn=sampleAuthoredTransitions(input({velocity:0,heading:.5,pelvisYaw:0,
   turning:3,feet:[foot('swinging',.4,'turn'),foot()]}));
  assert.ok(Math.abs(turn.torsoYaw)>0);
+ const legacyFoot={...foot('swinging',.4),reason:undefined};
+ assert.deepEqual(sampleAuthoredTransitions(input({velocity:0,heading:.5,pelvisYaw:0,
+  turning:3,feet:[legacyFoot,foot()]})),turn);
  const mirrored=sampleAuthoredTransitions(input({velocity:0,heading:-.5,pelvisYaw:0,
   turning:3,feet:[foot('swinging',.4,'turn'),foot()]}));
  assert.ok(Math.abs(turn.torsoYaw+mirrored.torsoYaw)<1e-8);
