@@ -1,3 +1,4 @@
+import {confirmStudioAction} from '../studio/confirmation.ts';
 /** Secondary Arsenal gallery: standalone weapon inspection and saved references.
  * Real operator equipment is edited through the shared Quick Play loadout UI.
  */
@@ -88,9 +89,14 @@ export type SecondaryGalleryOpen=Readonly<{
  m9:(id:M9AppearanceId)=>void;
 }>;
 export function mountGlockArsenalGallery(open?:SecondaryGalleryOpen):{section:HTMLElement;activate:()=>void;setPaused:(value:boolean)=>void;dispose:()=>void;refreshSavedBuilds:()=>void;showSavedBuilds:()=>void}{
- const {layout:section,heroMedia:feature,heroTitle:modelLabel,heroHint:desc,
+ const {layout:section,heroCopy,heroMedia:feature,heroTitle:modelLabel,heroHint:desc,
   grid:cards,search,filters,count,openWorkbench,
   savedControls:savedActions}=createArsenalGalleryChrome('secondary');
+ const renameBox=document.createElement('form');renameBox.className='arsenal-rename-box';renameBox.hidden=true;
+ const renameInput=document.createElement('input');renameInput.type='text';renameInput.maxLength=32;renameInput.setAttribute('aria-label','New saved secondary build name');
+ const renameSave=document.createElement('button');renameSave.type='submit';renameSave.textContent='SAVE NAME';const renameCancel=document.createElement('button');renameCancel.type='button';renameCancel.textContent='CANCEL';renameBox.append(renameInput,renameSave,renameCancel);const savedFeedback=document.createElement('p');savedFeedback.className='arsenal-saved-feedback';savedFeedback.setAttribute('role','status');heroCopy.append(renameBox,savedFeedback);let renameId:string|null=null;
+ renameCancel.addEventListener('click',()=>{renameId=null;renameBox.hidden=true;});
+ renameBox.addEventListener('submit',event=>{event.preventDefault();if(disposed||!renameId||renameId!==selectedSavedId)return;const changed=renameGlockSavedBuild(loadGlockLibrary(),renameId,renameInput.value);if(!changed||!saveGlockLibrary(changed)){savedFeedback.textContent='Could not save name';return;}renameId=null;renameBox.hidden=true;renderFilters();renderCards();});
  const renderer=new GlockGallerySnapshots();
  const previewQueue=createArsenalPreviewQueue();
  let observer:IntersectionObserver|null=null;
@@ -140,17 +146,14 @@ export function mountGlockArsenalGallery(open?:SecondaryGalleryOpen):{section:HT
   for(const button of cards.querySelectorAll<HTMLButtonElement>('[data-glock-saved]'))
    button.setAttribute('aria-pressed',String(button.dataset.glockSaved===selectedSavedId));
   savedActions.hidden=!selectedSavedId;
-  savedActions.replaceChildren();
+  savedActions.replaceChildren();if(renameId!==selectedSavedId){renameId=null;renameBox.hidden=true;}
   if(selectedSavedId){
    const saved=loadGlockLibrary().builds.find(b=>b.id===selectedSavedId);
    if(saved){
     const {rename,duplicate,remove}=createArsenalSavedActionButtons();
     rename.addEventListener('click',()=>{
      if(disposed)return;
-     const next=window.prompt('Rename saved secondary build',saved.name);
-     if(next===null)return;
-     const changed=renameGlockSavedBuild(loadGlockLibrary(),saved.id,next);
-     if(changed&&saveGlockLibrary(changed)){renderFilters();renderCards();}
+     renameId=saved.id;renameInput.value=saved.name;renameBox.hidden=false;renameInput.focus();renameInput.select();
     });
     duplicate.addEventListener('click',()=>{
      if(disposed)return;
@@ -161,10 +164,8 @@ export function mountGlockArsenalGallery(open?:SecondaryGalleryOpen):{section:HT
     });
     remove.addEventListener('click',()=>{
      if(disposed)return;
-     if(!window.confirm('Delete '+saved.name+'?'))return;
-     if(saveGlockLibrary(deleteGlockSavedBuild(loadGlockLibrary(),saved.id))){
-      selectedSavedId=null;renderFilters();renderCards();refresh();
-     }
+     const erase=()=>{if(saveGlockLibrary(deleteGlockSavedBuild(loadGlockLibrary(),saved.id))){selectedSavedId=null;renderFilters();renderCards();refresh();}else savedFeedback.textContent='Could not delete build';};
+     if(open)confirmStudioAction(section,{title:'Delete saved build',message:'Delete '+saved.name+' from the library? Equipped weapons are unchanged.',apply:erase,valid:()=>!disposed&&!section.hidden&&selectedSavedId===saved.id});else if(window.confirm('Delete '+saved.name+'?'))erase();
     });
     savedActions.append(rename,duplicate,remove);
    }
