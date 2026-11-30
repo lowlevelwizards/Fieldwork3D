@@ -1,3 +1,4 @@
+import {SIDEARM_PREVIEW_REFERENCES} from '../weapons/geometry/sidearm-preview.ts';
 import {scheduleStudioThumbnails} from './thumbnail-scheduler.ts';
 import {confirmStudioAction} from './confirmation.ts';
 import {createEquipmentWorkspace} from '../ui/equipment-workspace.ts';
@@ -72,7 +73,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
  const secondaryBrowseMemory=new Map<string,{query:string;favoritesOnly:boolean;expanded:boolean}>();
  const secondaryScroll=new Map<string,number>();
  let secondaryOpen=false;
- let secondaryTab:'models'|'finish'|'optic'|'light'='models';
+ let secondaryTab:'models'|'references'|'finish'|'optic'|'light'='models';
  let mounted=false,held=true,identityFace=false,clothesOverride:boolean|null=null,inspectionPoseId:InspectionPoseId='low',inspectionAnimation=true;
  return (host,initial,actions:StudioWorkspaceActions)=>{
   if(initial.workspace!=='operators')throw new Error('Operator route required');
@@ -405,14 +406,18 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
     const detail=doc.createElement('div');detail.className='fw-outfitter-context';panel.append(detail);
     const equipped=captureStudioSecondary(current.member);
     const models=GLOCK_APPEARANCE_REFERENCES.map(model=>({id:model.id,name:model.name,recipe:equipped?.model===model.id?equipped:{...factoryGlockRecipe(model.id),holster:equipped?.holster??current.member.loadout.secondary?.holster??'belt-right'}}));
-    if(!equipped)secondaryTab='models';
+    if(!equipped&&secondaryTab!=='references')secondaryTab='models';
     const browse=secondaryBrowseMemory.get(id)??{query:'',favoritesOnly:false,expanded:false};
     const updateBrowse=(patch:Partial<typeof browse>)=>{if(disposed||token!==panelGeneration)return;secondaryBrowseMemory.set(id,{...browse,...patch});showCategory();};
     if(secondaryTab==='models'&&browse.expanded){panel.dataset.expandedCatalog='true';if(currentDrawer()!==2)changeDrawer(2);}
     const nav=doc.createElement('nav');nav.className='fw-studio-setting-rail';nav.setAttribute('aria-label','Secondary settings');
-    const groups=[['models','Models'],['finish','Finish'],['optic','Sights'],['light','Light']] as const;
-    for(const [key,label] of groups){if(!equipped&&key!=='models')continue;const b=doc.createElement('button');b.type='button';b.textContent=label;b.dataset.secondaryGroup=key;b.setAttribute('aria-pressed',String(secondaryTab===key));b.addEventListener('click',()=>{if(disposed||token!==panelGeneration||secondaryTab===key)return;secondaryTab=key;showCategory();});nav.append(b);}
+    const groups=[['models','Models'],['references','Other families'],['finish','Finish'],['optic','Sights'],['light','Light']] as const;
+    for(const [key,label] of groups){if(!equipped&&key!=='models'&&key!=='references')continue;const b=doc.createElement('button');b.type='button';b.textContent=label;b.dataset.secondaryGroup=key;b.setAttribute('aria-pressed',String(secondaryTab===key));b.addEventListener('click',()=>{if(disposed||token!==panelGeneration||secondaryTab===key)return;secondaryTab=key;showCategory();});nav.append(b);}
     panel.prepend(nav);
+    if(secondaryTab==='references'){
+     const jobs=new Map<HTMLElement,{frame:HTMLElement;target:EquipmentThumbnailTarget}>();for(const model of SIDEARM_PREVIEW_REFERENCES.filter(m=>m.family!=='glock')){const card=doc.createElement('article');card.className='fw-outfitter-option';card.dataset.sidearmReference=model.id;const frame=doc.createElement('div');frame.className='fw-outfitter-gallery-image';frame.dataset.thumbnail='pending';frame.textContent='…';const name=doc.createElement('strong');name.textContent=model.name;const label=doc.createElement('small');label.textContent='Appearance reference · not issuable';card.append(frame,name,label);cards.append(card);jobs.set(card,{frame,target:{kind:'gear',slot:'primary',itemId:current.member.loadout.slots.primary,sidearmReference:model.id}});}
+     const note=doc.createElement('p');note.className='fw-outfitter-gallery-note';note.textContent='These are modeled factory references. Issuing a sidearm requires a supported gameplay and inventory adapter.';detail.append(note);itemHost.append(panel);retireSecondaryThumbs=scheduleStudioThumbnails(viewport,jobs,target=>preview?.renderModelThumbnailAsync(target,()=>!disposed&&token===panelGeneration&&panel.isConnected)??null);return;
+    }
     if(secondaryTab==='models'){
      const quick=doc.createElement('div');quick.className='fw-studio-weapon-quick';
      const control=(label:string,run:()=>void,pressed?:boolean)=>{const b=doc.createElement('button');b.type='button';b.className='fw-studio-weapon-favorite';b.textContent=label;if(pressed!==undefined)b.setAttribute('aria-pressed',String(pressed));b.addEventListener('click',run);quick.append(b);return b;};
