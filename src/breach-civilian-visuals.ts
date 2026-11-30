@@ -158,6 +158,9 @@ function updateSharedCivilianRig(r:UnifiedCivilianRig,c:CivilianActor,now:number
  r.root.position.set(c.p.x,transportHeight,c.p.y);
  poseOperator(r.character,{
   x:c.p.x,z:c.p.y,heading:c.heading,velocity:moving?c.velocity:0,
+  // Civilian movement faces the motor heading. A historical pose must not
+  // infer travel from the previously displayed position (including itself).
+  travelYaw:authoredNpc?c.heading:undefined,
   seconds:now,stride:moving?Math.max(.05,c.velocity/53):0,
   // Sample the crouch INTO the leg IK solve at the same moment as
   // pelvis/torso height. Blending a crouched hip after leg IK separates
