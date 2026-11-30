@@ -195,7 +195,7 @@ test('B2: the actual evaluator stages solved limbs and late-finalized equipment 
   import.meta.url),'utf8');
  const points=[
   'beginOperatorPoseOutput(r,p)',
-  'applyOperatorLegIK(workingRig,p,scratch,targets,kick,headingYaw,smooth)',
+  'applyOperatorLegIK(workingRig,p,scratch,targets,kick,headingYaw,smooth,',
   "stageDirectOperatorPoseOutput(r,p,'lower-body',legPose)",
   "stageDirectOperatorPoseOutput(r,p,'upper-body',",
   'applyOperatorTraumaPose(r,p,downProgress,frame)',
@@ -209,6 +209,7 @@ test('B2: the actual evaluator stages solved limbs and late-finalized equipment 
  const found=points.map(point=>src.indexOf(point));
  assert.ok(found.every(index=>index>=0));
  assert.deepEqual(found,[...found].sort((a,b)=>a-b));
+ assert.equal(src.split('applyOperatorLegIK(workingRig,p,scratch,targets,kick,headingYaw,smooth,').length-1,1);
  assert.equal((src.match(/commitOperatorPoseOutput\(r,p\)/g)??[]).length,1);
  assert.ok(out.includes('COMPLETE_STAGE_MASK'));
  assert.ok(out.includes('Duplicate pose-output owner'));

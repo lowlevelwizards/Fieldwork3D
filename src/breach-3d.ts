@@ -2908,6 +2908,8 @@ export class TacticalScene3D{
         // B30: live and replay use the new posing by default.
         // This changes rendered anatomy only, not fixed-step ammo/shot.
         poseV3Preview:true,poseV4ReloadPreview:true,
+        // HA2: live and recorded playback use the same contact-driven presentation.
+        authoredLocomotionPreview:true,
         poseDiagnostics:false,
         unifiedCarry:actor.unifiedCarry,
         magazineCarryLocations:carried.locations,
