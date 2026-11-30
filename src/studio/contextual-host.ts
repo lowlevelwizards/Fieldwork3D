@@ -147,7 +147,8 @@ export function mountContextualStudio(host:HTMLElement,config:OperatorStudioBrid
  const finish=()=>{if(disposed)return;disposed=true;tx.dispose();root.remove();onClose();};
  let shell:ReturnType<typeof mountStudioShell>;
  try{shell=mountStudioShell(body,{context:{mode,operatorId:first.id,returnTo:openingMode},entry,headerActions:header,workspaces:{operators:equipment,arsenal},
-  canLeave:(_from,to)=>to!==null||!tx.dirty||window.confirm('Discard unapplied Studio changes?'),
+  canLeave:()=>!disposed,
+  discardConfirmation:()=>tx.dirty?'Discard unapplied Studio changes? Your current campaign or Quick Play equipment remains unchanged.':null,
   onClose:finish,onError:()=>label('Workspace unavailable. Use Back to return.')});}
  catch(error){finish();throw error;}
  apply.addEventListener('click',()=>{
