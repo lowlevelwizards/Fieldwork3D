@@ -397,6 +397,28 @@ try{
    }
    await open();
    const before=await saved(),name='STUDIO TEST '+mode.toUpperCase();
+   // Scope-specific removal must remain in the detached mode draft.
+   const headCategory=overlay.locator('[data-group="head"]');
+   if(await headCategory.isVisible()){
+    if(await headCategory.getAttribute('aria-pressed')!=='true')await headCategory.click();
+    const clear=overlay.locator('[data-studio-clear-category="head"]');
+    await clear.waitFor({state:'visible'});
+    const issued=overlay.locator('.fw-studio-item-host [data-item-id][data-equipped="true"]').first();
+    if(await issued.count()){
+     const originalItem=await issued.getAttribute('data-item-id');
+     page.once('dialog',dialog=>dialog.accept());await clear.click();
+     assert.equal(await saved(),before,mode+' category clear published before Apply');
+     const current=overlay.locator('.fw-studio-item-host [data-item-id][data-equipped="true"]').first();
+     if(!await current.count()||await current.getAttribute('data-item-id')!==originalItem){
+      const menu=overlay.getByRole('button',{name:'Operator actions',exact:true});if(await menu.getAttribute('aria-expanded')!=='true')await menu.click();
+      await overlay.getByRole('button',{name:/^UNDO /}).click();
+      await overlay.locator('.fw-studio-item-host [data-item-id="'+originalItem+'"][data-equipped="true"]').waitFor({state:'visible'});
+      assert.equal(await saved(),before,mode+' category undo published draft');
+      if(await menu.getAttribute('aria-expanded')==='true')await menu.click();
+     }
+    }
+    await headCategory.click();
+   }
    assert.equal(await overlay.getByRole('button',{name:'View',exact:true}).isVisible(),false,'player-facing debug menu visible');
    const armor=overlay.locator('[data-group="armor"]');if(await armor.isVisible()){
     if(await armor.getAttribute('aria-pressed')!=='true')await armor.click();
