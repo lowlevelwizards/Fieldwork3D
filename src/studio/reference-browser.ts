@@ -29,7 +29,7 @@ export function mountStudioReferences(host:HTMLElement,ports:{
  };
  browser=new FactionReferenceBrowser(panel,{
   studioPresentation:true,
-  onPreview:preview,onClose:()=>{if(active())ports.close();},
+  onPreview:preview,onComparePreview:id=>{const m=read();if(!m)return;if(!id){preview(browser.selectedId);return;}try{ports.preview(previewStudioReference(m,id));status.textContent='Comparison preview only · selected look unchanged.';}catch{status.textContent='Comparison preview unavailable.';}},onClose:()=>{if(active())ports.close();},
   compatibility:id=>{const m=read();return m?referenceLookForKit(id,m.loadout,m.wardrobe):{substituted:[],lostPrints:[]};},
   proposalBaseline:()=>read()?.loadout,
   onApply:id=>apply({kind:'reference',id}),
