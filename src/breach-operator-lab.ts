@@ -123,7 +123,7 @@ const authoredTransitionPreview=poseFlags.get('ha4')==='1';
 const authoredPosturePreview=poseFlags.get('ha5')!=='0';
 const authoredHandlingPreview=poseFlags.get('ha6')!=='0';
 const authoredManipulationPreview=poseFlags.get('ha7')==='1';
-const authoredIdlePreview=poseFlags.get('ha8')==='1';
+const authoredIdlePreview=poseFlags.get('ha8')!=='0';
 const authoredLocomotionLoad=Math.max(0,Math.min(1,Number(poseFlags.get('ha2Load'))||0));
 /** Explicit debugging only: no world-matrix sampling in normal Lab frames. */
 const poseTemporalEnabled=poseFlags.get('poseTemporal')==='1';

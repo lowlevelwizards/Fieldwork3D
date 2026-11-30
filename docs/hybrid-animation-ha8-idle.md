@@ -1,6 +1,6 @@
 # HA8 — Idle life and personality
 
-Presentation-only layer, opt-in with ha8=1 in existing tactical and Operator Lab. Replaces the legacy idle sampler only when enabled; no new clock, actor AI, autonomous aim order, movement or pose publisher. Existing paused planning clock and deterministic replay clock remain authoritative.
+Presentation-only layer, enabled by default, with ha8=0 as baseline in existing tactical and Operator Lab. Replaces the legacy idle sampler only when enabled; no new clock, actor AI, autonomous aim order, movement or pose publisher. Existing paused planning clock and deterministic replay clock remain authoritative.
 
 - HA8a: neutral, relaxed, attentive, tense, recovering and injured profiles with differentiated breath timing and magnitude, sparse seed-stable glance events, holds and returns, bounded torso sway and support weighting. No random walk.
 - HA8b: consume precontact facts, injury, recorded braking envelope, handling intent, speed and turning. Existing action ownership suppresses the candidate during reload, aim, firing, contacts, surrender, transport, traversal, impact, explicit reference poses and handling transitions. No independent weapon or hand transforms. Grounded support weighting passes through HA3 bilateral reach gate; no contact relocation or extra solver.
