@@ -11,6 +11,9 @@ on:
       - 'docs/hybrid-animation-ha6-handling.md'
       - 'docs/hybrid-animation-ha7-manipulation.md'
       - 'docs/hybrid-animation-ha8-idle.md'
+      - 'docs/hybrid-animation-ha9-interactions.md'
+      - 'src/breach-authored-interaction.ts'
+      - 'tests/animation-ha9-interaction.test.mjs'
       - 'src/breach-authored-idle.ts'
       - 'tests/animation-ha8-idle.test.mjs'
       - 'src/breach-manipulation-choreography.ts'
@@ -88,7 +91,7 @@ jobs:
           node --version > artifacts/ha0/node.txt
           uname -a > artifacts/ha0/runner.txt
       - name: Existing critical animation and contact tests
-        run: node --experimental-strip-types --test tests/animation-a0-baseline.test.mjs tests/animation-a1-choreography.test.mjs tests/animation-ha1-body-choreography.test.mjs tests/animation-ha2-locomotion.test.mjs tests/animation-ha3-lower-body.test.mjs tests/animation-ha4-transitions.test.mjs tests/animation-ha5-posture.test.mjs tests/animation-ha6-handling.test.mjs tests/animation-ha7-manipulation.test.mjs tests/animation-ha8-idle.test.mjs tests/breach-reload-v4-timeline.test.mjs tests/breach-reload-v4-magazine.test.mjs tests/secondary-s8-3-physical-magazine.test.mjs tests/f6-equipment-interaction-pose.test.mjs tests/f6-flash-handoff.test.mjs tests/f6-wedge-handoff.test.mjs tests/f6-cuff-handoff.test.mjs tests/breach-pose-transition-director.test.mjs tests/breach-authored-transition-critical.test.mjs tests/secondary-s6-2-posed-hands.test.mjs tests/weapon-retention-wr6.test.mjs tests/weapon-retention-wr9.test.mjs tests/breach-pause-motion.test.mjs tests/consolidation-stage2-config-persistence.test.mjs tests/refactor-e4e-momentum-cursors.test.mjs tests/refactor-e4d-motion-sampling-cursors.test.mjs tests/animation-a2-*.test.mjs tests/breach-motion-*.test.mjs tests/breach-closeout-stage4-pose-output.test.mjs tests/eqa3-16n-npc-locomotion-support.test.mjs tests/door-traversal-d4-pose.test.mjs
+        run: node --experimental-strip-types --test tests/animation-a0-baseline.test.mjs tests/animation-a1-choreography.test.mjs tests/animation-ha1-body-choreography.test.mjs tests/animation-ha2-locomotion.test.mjs tests/animation-ha3-lower-body.test.mjs tests/animation-ha4-transitions.test.mjs tests/animation-ha5-posture.test.mjs tests/animation-ha6-handling.test.mjs tests/animation-ha7-manipulation.test.mjs tests/animation-ha8-idle.test.mjs tests/animation-ha9-interaction.test.mjs tests/a3-10-contact-lab-palm.test.mjs tests/breach-reload-v4-timeline.test.mjs tests/breach-reload-v4-magazine.test.mjs tests/secondary-s8-3-physical-magazine.test.mjs tests/f6-equipment-interaction-pose.test.mjs tests/f6-flash-handoff.test.mjs tests/f6-wedge-handoff.test.mjs tests/f6-cuff-handoff.test.mjs tests/breach-pose-transition-director.test.mjs tests/breach-authored-transition-critical.test.mjs tests/secondary-s6-2-posed-hands.test.mjs tests/weapon-retention-wr6.test.mjs tests/weapon-retention-wr9.test.mjs tests/breach-pause-motion.test.mjs tests/consolidation-stage2-config-persistence.test.mjs tests/refactor-e4e-momentum-cursors.test.mjs tests/refactor-e4d-motion-sampling-cursors.test.mjs tests/animation-a2-*.test.mjs tests/breach-motion-*.test.mjs tests/breach-closeout-stage4-pose-output.test.mjs tests/eqa3-16n-npc-locomotion-support.test.mjs tests/door-traversal-d4-pose.test.mjs
       - name: Collect deterministic pose and motion baselines
         if: success() || failure()
         run: |
@@ -126,13 +129,13 @@ jobs:
         run: |
           mkdir -p artifacts/ha0
           git rev-parse HEAD > artifacts/ha0/head.txt
-          node scripts/smoke-animation-a2.mjs --ha8-baseline
-          node scripts/smoke-animation-a2.mjs --ha8
+          node scripts/smoke-animation-a2.mjs --ha9-baseline
+          node scripts/smoke-animation-a2.mjs --ha9
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ha0-lab-gallery-${{ github.event.pull_request.head.sha || github.sha }}
           path: |
             artifacts/ha0/head.txt
-            artifacts/ha8/gallery/
+            artifacts/ha9/gallery/
           if-no-files-found: error
