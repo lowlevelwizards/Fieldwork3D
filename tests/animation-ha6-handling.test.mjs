@@ -10,6 +10,7 @@ import {createOperatorRig,poseOperator} from '../src/breach-operator-rig.ts';
 import {captureAnimationQuality,compareAnimationFrames} from '../src/breach-animation-quality.ts';
 import {initialEquipmentLoadout} from '../src/equipment-loadouts.ts';
 import {initialSecondaryEquipment} from '../src/secondary-equipment.ts';
+import {initialWeaponConfiguration,setWeaponAttachment} from '../src/equipment-weapon-assemblies.ts';
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
 test('HA6 bend arc keeps exact endpoints, inputs and rigid arm lengths',()=>{
  const shoulder=V(0,4,7),wrist=V(12,0,3),a=V(1,-6,4),b=V(5,-9,-2);
@@ -82,5 +83,33 @@ test('HA6 real rig sidearm draw/reversal preserves output, endpoints and issued 
    assert.equal(count,1);assert.equal(JSON.stringify(equipment),before);
   }
   assert.ok(changed>0);
+ }finally{a.dispose();b.dispose();}
+});
+
+test('HA6 slung and held handoffs keep weapon fit and protected action endpoints',()=>{
+ const a=createOperatorRig('ha6-slung','blue',true),b=createOperatorRig('ha6-slung','blue',true);
+ const equipment={...initialEquipmentLoadout(),secondary:initialSecondaryEquipment('ha6-slung','glock-g19x')};
+ const weaponConfiguration=setWeaponAttachment(initialWeaponConfiguration('carbine'),'sling','sling-two-point');
+ try{
+  for(const fraction of [0,.4,.45,.48,.495,.5,.55,.7,.9,1,.7,.495,0]){
+   const p={...base,equipment,weaponConfiguration,
+    secondarySwitch:{active:fraction===1?'secondary':'primary',desired:fraction===0?'primary':'secondary',fraction}};
+   poseOperator(a,p,0);poseOperator(b,{...p,authoredHandlingPreview:true},0);
+   const x=captureAnimationQuality(a,1),y=captureAnimationQuality(b,1);
+   assert.equal(y.invalidSlots,0);
+   assert.ok(a.weapon.position.distanceTo(b.weapon.position)<1e-7);
+   assert.ok(a.weapon.quaternion.angleTo(b.weapon.quaternion)<1e-6);
+   assert.equal(a.weapon.visible,b.weapon.visible);
+   for(const id of ['leg-0-shoe','leg-1-shoe'])assert.deepEqual(y.slots[id],x.slots[id]);
+   poseOperator(b,{...p,authoredHandlingPreview:true},-1);
+   assert.equal(compareAnimationFrames(y,captureAnimationQuality(b,1)).frozenDrift,false);
+  }
+  for(const weapon of ['carbine','rifle','smg','shotgun']){
+   for(const handlingOverride of ['low','ready','high','short','ads']){
+    const p={...base,weapon,weaponConfiguration:initialWeaponConfiguration(weapon),handlingOverride,aiming:true,firing:true,aimBlend:1};
+    poseOperator(a,p,0);poseOperator(b,{...p,authoredHandlingPreview:true},0);
+    assert.equal(compareAnimationFrames(captureAnimationQuality(a,1),captureAnimationQuality(b,1)).frozenDrift,false);
+   }
+  }
  }finally{a.dispose();b.dispose();}
 });
