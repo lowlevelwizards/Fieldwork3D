@@ -123,6 +123,7 @@ const authoredTransitionPreview=poseFlags.get('ha4')==='1';
 const authoredPosturePreview=poseFlags.get('ha5')!=='0';
 const authoredHandlingPreview=poseFlags.get('ha6')!=='0';
 const authoredManipulationPreview=poseFlags.get('ha7')==='1';
+const authoredIdlePreview=poseFlags.get('ha8')==='1';
 const authoredLocomotionLoad=Math.max(0,Math.min(1,Number(poseFlags.get('ha2Load'))||0));
 /** Explicit debugging only: no world-matrix sampling in normal Lab frames. */
 const poseTemporalEnabled=poseFlags.get('poseTemporal')==='1';
@@ -2251,6 +2252,8 @@ function draw(){
     pelvisYaw:state.pelvisYaw,
     hybridSupport:gaitReference.value==='candidate',
     authoredLocomotionPreview,authoredLocomotionLoad,authoredLowerBodyPreview,authoredTransitionPreview,
+    authoredIdlePreview,precontact:track==='idle-relaxed'?'relaxed':track==='idle-watch'?'watch':track==='idle-observe'?'observe':undefined,
+    ...(track==='idle-tense'?{blocked:true}:{}),
     authoredManipulationPreview,authoredHandlingPreview,authoredPosturePreview,authoredPostureWeight:authoredPosturePreview?sampleLabPostureWeight(track,clock):undefined,
     deterministic:true,shotHeading:motion.heading,
      equipment:currentKit,appearanceSeed:labPalette,wardrobe:wardrobeOptions,unifiedCarry:stagedCarry,
@@ -2328,13 +2331,13 @@ function draw(){
     poseOperator(rig,{...pose,x:motion.x-19,z:motion.z,
       replayFeet:footOffset(historical.feet,-19),
       pelvisYaw:historical.state.pelvisYaw,
-      authoredLocomotionPreview:false,authoredLowerBodyPreview:false,authoredTransitionPreview:false,authoredPosturePreview:false,authoredHandlingPreview:false,authoredManipulationPreview:false,hybridSupport:false,deterministic:true},0);
+      authoredLocomotionPreview:false,authoredLowerBodyPreview:false,authoredTransitionPreview:false,authoredPosturePreview:false,authoredHandlingPreview:false,authoredManipulationPreview:false,authoredIdlePreview:false,hybridSupport:false,deterministic:true},0);
     const other=gaitCompareRig!;
     other.root.visible=true;other.root.position.set(motion.x+19,0,motion.z);
     poseOperator(other,{...pose,x:motion.x+19,z:motion.z,
       replayFeet:footOffset(hybrid.feet,19),
       pelvisYaw:hybrid.state.pelvisYaw,
-      authoredLocomotionPreview:false,authoredLowerBodyPreview:false,authoredTransitionPreview:false,authoredPosturePreview:false,authoredHandlingPreview:false,authoredManipulationPreview:false,hybridSupport:true,deterministic:true},0);
+      authoredLocomotionPreview:false,authoredLowerBodyPreview:false,authoredTransitionPreview:false,authoredPosturePreview:false,authoredHandlingPreview:false,authoredManipulationPreview:false,authoredIdlePreview:false,hybridSupport:true,deterministic:true},0);
     gaitCompareStatus.textContent='LEFT: PRE-180 · RIGHT: HYBRID · '+
       'SYNC '+clock.toFixed(2)+'s';
   }else if(gaitCompareRig)gaitCompareRig.root.visible=false;
@@ -2415,6 +2418,7 @@ function draw(){
   canvas.dataset.authoredPosture=authoredPosturePreview?'ha5':'baseline';
   canvas.dataset.authoredHandling=authoredHandlingPreview?'ha6':'baseline';
   canvas.dataset.authoredManipulation=authoredManipulationPreview?'ha7':'baseline';
+  canvas.dataset.authoredIdle=authoredIdlePreview?'ha8':'baseline';
   canvas.dataset.weaponHandling=selectedHandling??'automatic';
   canvas.dataset.handlingFrom=transition?.from??'';
   canvas.dataset.handlingTo=transition?.to??'';
