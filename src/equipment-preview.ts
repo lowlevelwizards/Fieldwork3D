@@ -6,8 +6,7 @@ import type {EquipmentLoadout} from './equipment-loadouts.ts';
 import type {WardrobeOptions} from './operator-wardrobe-data.ts';
 import type {MagazineItem} from './breach-magazines.ts';
 import {carryPlacementLedger} from './equipment-carry-placement.ts';
-import type {FieldCarryLocation} from './equipment-field-inventory.ts';
-import {previewCarryFocus} from './equipment-preview-carry-focus.ts';
+import {previewCarryFocus,type PreviewCarryLocation} from './equipment-preview-carry-focus.ts';
 import {inspectEquipmentMesh,measureEquipmentMesh,
  type EquipmentInspectionTarget} from './equipment-visual-inspection.ts';
 import {equippedFlashCharges} from './equipment-loadouts.ts';
@@ -26,7 +25,7 @@ import {clothesInspection} from './studio/clothes-inspection.ts';
 import {detachedCatalogModel} from './studio/catalog-preview-model.ts';
 import {studioFullViewDistance,STUDIO_OVERVIEW_PITCH} from './studio/full-view-fit.ts';
 import {studioOrbitPitch,studioOrbitDelta} from './studio/camera-gesture.ts';
-import type {StudioComponentFrame} from './studio/component-camera.ts';
+import {studioCarryComponentFrame,type StudioComponentFrame} from './studio/component-camera.ts';
 import {studioThumbnailKey,readStudioThumbnail,rememberStudioThumbnail} from './studio/thumbnail-cache.ts';
 import {buildGlockAppearance,clearGlockAppearance} from './weapons/geometry/glock-family-silhouettes.ts';
 import type {GlockRecipe} from './arsenal/glock-saved-builds.ts';
@@ -57,7 +56,7 @@ export class CampaignKitPreview{
  // SP1: offscreen catalog captures own a separate pose, never the live rig.
  private thumbnailRig:OperatorRig|null=null;
  private carryMarker:THREE.Mesh<THREE.RingGeometry,THREE.MeshBasicMaterial>|null=null;
- private selectedCarryLocation:FieldCarryLocation|null=null;
+ private selectedCarryLocation:PreviewCarryLocation|null=null;
  private selectedInspection:EquipmentInspectionTarget|null=null;
  private inspectedMesh:THREE.Object3D|null=null;
  private readonly inspectionBounds=new THREE.Box3();
@@ -675,7 +674,7 @@ export class CampaignKitPreview{
  }
  /** Highlight the actual operator carrying position; no new renderer, stock
   * write, item mesh, physics or perpetual animation loop is created. */
- highlightCarryLocation(location:FieldCarryLocation|null):void{
+ highlightCarryLocation(location:PreviewCarryLocation|null):void{
   if(!this.rig||!this.renderer)return;
   this.clearTransientSelection();
   if(this.inspectionBox)this.inspectionBox.visible=false;
@@ -708,7 +707,7 @@ export class CampaignKitPreview{
   marker.scale.setScalar(socket.radius/6.2);
   marker.visible=true;
   this.host.dataset.carryHighlight=location;
-  this.focusOn('carry');
+  if(this.chromeOwner==='studio'){this.focusStudioComponent(studioCarryComponentFrame(location),true);}else this.focusOn('carry');
   this.draw();
  }
  /** Move one canvas between rebuilt HTML hosts while maintaining its view state. */
