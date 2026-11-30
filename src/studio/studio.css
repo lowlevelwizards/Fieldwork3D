@@ -366,7 +366,7 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 .fw-studio-detail-index button{flex:0 0 auto;white-space:nowrap;min-height:44px;min-width:0;padding:4px 9px;border:1px solid var(--fw-panel-border);border-radius:4px;background:transparent;color:var(--fw-text-muted);font:700 12px var(--fw-font-menu)}
 .fw-studio-detail-index button[aria-pressed=true]{color:var(--fw-text-warm);background:var(--fw-panel-raised);box-shadow:inset 0 -2px var(--fw-brass)}
 
-/* ST5a: selected preview frame has a stable white outline, independent of the card dot. */
+/* SX4: one white card frame and selection dot. */
 .fw-studio-equipment-drawer .fw-outfitter-gallery[data-presentation=studio] .fw-outfitter-option[data-selected=true]{border-color:#fff!important}
 /* The selected card owns the white frame; the inner preview does not repeat it. */
 .fw-studio-appearance-choice[aria-pressed=true]{border-color:#fff}
@@ -395,11 +395,13 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 
 /* ST12–14a: independent class/family browsing, search and favorite preference. */
 .fw-studio-weapon-filters:not([hidden]){display:grid;min-width:0;gap:2px;padding:0 4px}
-.fw-studio-weapon-toolbar,.fw-studio-weapon-search{display:flex;min-width:0;align-items:center;gap:4px}
+.fw-studio-weapon-toolbar,.fw-studio-weapon-search,.fw-studio-weapon-quick{display:flex;min-width:0;align-items:center;gap:4px}
+.fw-studio-weapon-quick{overflow-x:auto;scrollbar-width:none;touch-action:pan-x}
+.fw-studio-weapon-quick>button{flex:0 0 auto;white-space:nowrap}
 .fw-studio-weapon-toolbar .fw-studio-setting-rail{flex:1;min-width:0}
 .fw-studio-weapon-toolbar>button,.fw-studio-weapon-search button,.fw-studio-weapon-favorite{min-height:44px;border:1px solid var(--fw-panel-border);border-radius:4px;background:transparent;color:var(--fw-text-muted);padding:4px 9px;font:700 12px var(--fw-font-menu)}
 .fw-studio-weapon-search input{min-width:0;flex:1;min-height:44px;color:var(--fw-text);background:var(--fw-panel-deep);border:1px solid var(--fw-panel-border);border-radius:4px;padding:5px 8px;font:600 14px var(--fw-font-menu)}
-.fw-studio-weapon-favorite{justify-self:start}.fw-studio-weapon-favorite[aria-pressed=true]{color:var(--fw-text-warm)}
+.fw-studio-weapon-favorite{justify-self:start;border-color:transparent;background:transparent}.fw-studio-weapon-favorite[aria-pressed=true]{color:var(--fw-text-warm)}
 
 /* ST17a: storage is a capacity overview; quantity editing is a separate task. */
 .fw-studio-carry-heading{display:grid;gap:4px;padding:7px 8px 2px}.fw-studio-carry-heading strong{font:800 17px var(--fw-font-display);color:var(--fw-text-warm)}.fw-studio-carry-heading p,.fw-carry-quantity-hint{margin:0;color:var(--fw-text-muted);font:600 12px var(--fw-font-menu);line-height:1.35}
