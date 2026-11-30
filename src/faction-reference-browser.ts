@@ -35,6 +35,7 @@ export type ReferenceBrowserHooks={
  onApplyProposedLook?:(proposal:HistoricalLoadoutProposal)=>void;
  onApplyProposedEquipment?:(proposal:HistoricalLoadoutProposal)=>void;
  canApplyProposedEquipment?:()=>boolean;
+ studioPresentation?:boolean;
 };
 const el=<K extends keyof HTMLElementTagNameMap>(tag:K,cls?:string,text?:string)=>{
  const node=document.createElement(tag);
@@ -73,6 +74,8 @@ export class FactionReferenceBrowser{
  private readonly proposalLocks=new Set<string>();
  private readonly proposalAlternatives=new Map<string,string>();
  private timelineMode=true;
+ private researchOpen=false;
+ private readonly researchNav:HTMLElement;
  private timelineHasMatch=true;
  private readonly summary:HTMLElement;
  private readonly apply:HTMLButtonElement;
@@ -182,11 +185,13 @@ export class FactionReferenceBrowser{
   this.list.setAttribute('aria-label','Faction reference choices');
   this.detail=el('div','reference-detail');
   this.apply=el('button','reference-apply','USE COMPATIBLE LOOK');
+  this.researchNav=el('nav','reference-workspace-nav');this.researchNav.setAttribute('aria-label','Reference workspace');
+  if(hooks.studioPresentation){for(const [key,label] of [['browse','Browse looks'],['research','Research & compare']] as const){const button=el('button','',label);button.type='button';button.dataset.referenceWorkspace=key;button.addEventListener('click',()=>{const next=key==='research';if(next===this.researchOpen)return;if(!next)this.clearProposal();this.researchOpen=next;this.renderList();});this.researchNav.append(button);}}
   this.apply.type='button';
   this.apply.addEventListener('click',()=>hooks.onApply(this.chosen));
   for(const c of [this.search,this.organization,this.era,this.country])
    c.addEventListener(c===this.search?'input':'change',()=>this.renderList());
-  root.replaceChildren(heading,controls,this.timelineControls,this.timelineStatus,
+  root.replaceChildren(heading,controls,this.timelineControls,this.researchNav,this.timelineStatus,
    this.gearTimelinePanel,this.historicalPanel,this.summary,this.list,this.detail,this.apply);
   root.hidden=true;
   this.renderList();this.renderDetail();
@@ -281,6 +286,14 @@ export class FactionReferenceBrowser{
   this.list.replaceChildren(fragment);
   this.renderHistorical();
   if(this.timelineMode)this.renderDetail();
+  this.syncResearchWorkspace();
+ }
+ private syncResearchWorkspace(){
+  if(!this.hooks.studioPresentation){this.researchNav.hidden=true;return;}
+  this.researchNav.hidden=!this.timelineMode;
+  const research=this.timelineMode&&this.researchOpen;
+  for(const button of this.researchNav.querySelectorAll<HTMLButtonElement>('button'))button.setAttribute('aria-pressed',String((button.dataset.referenceWorkspace==='research')===research));
+  this.summary.hidden=research;this.list.hidden=research;this.detail.hidden=research;this.apply.hidden=research;
  }
  /** Authored appearance changes are separated by environment; a research
   * boundary is never presented as an actual issue or retirement switch. */
@@ -469,7 +482,7 @@ export class FactionReferenceBrowser{
  }
  /** Research coverage does not require a 3D appearance snapshot. */
  private renderHistorical(){
-  const active=this.timelineMode?timelineById(this.timeline.value):undefined;
+  const active=this.timelineMode&&(!this.hooks.studioPresentation||this.researchOpen)?timelineById(this.timeline.value):undefined;
   this.historicalPanel.hidden=!active;
   this.historicalPanel.replaceChildren();
   this.renderGearChronology(active);

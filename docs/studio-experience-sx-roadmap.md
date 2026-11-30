@@ -52,3 +52,9 @@ SX15: weapon thumbnail captures now exactly match 16:9 cards; sidearms use a ded
 SX10: material actions shared across solid/camouflage/favorites instead of duplicated choices; preserved canonical choice IDs and authority. Browser acceptance updated.
 SX22a: saved configurations use authored selectable cards and explicit new-preset action instead of native select. Scope and storage authority retained; previews and preset confirmation cleanup remain open. Browser acceptance updated.
 Successor exact-head CI and native device acceptance pending; no second release while C1 deployment outstanding.
+
+## SX Release D1 successor
+C1 public deployment 46339993911 succeeded. C2 #2110 initially failed release preflight while C1 was deploying; reran that failed check only after public verification, all six applicable workflows passed (two skipped), merged as e2c93cd. Deployment 46340378124 is running.
+SX22b: selected presets preview through existing standalone and mode-specific pure proposal transformations, without staging or publishing; unavailable proposals retain current operator. Authored replace/delete confirmations with cancel protection. Browser assertions added. Exact-head CI and physical-device acceptance pending.
+SX24/SX28: separate Studio look browsing from research/comparison, default look gallery excludes research panels; existing evidence and proposal tools remain available in explicit research workspace. Non-Studio reference browser retains existing presentation. Authored faction/role selectors, timeline/gallery composition, separate comparison and proposal workflow remain open.
+No additional production merge while C2 deployment outstanding. No gameplay authority or regression gate changes.

@@ -111,6 +111,8 @@ export function mountContextualStudio(host:HTMLElement,config:OperatorStudioBrid
   references:(h,id,view)=>mountStudioReferences(h,{...view,read:()=>member(id),locked,canApplyEquipment:()=>!restricted()&&(mode==='quick'||(tx.read() as Extract<StudioModeState,{mode:'campaign'}>).campaign.rules?.template!=='dispatch'),
    apply:selection=>view.current()&&reference(id,selection)}),
   presets:(h,id,view)=>mountStudioPresets(h,{...view,read:()=>member(id),locked,storage:()=>window.localStorage,
+   previewAppearance:p=>{const m=member(id);if(!m)return null;const next=applyStudioModeCommand(tx.read(),id,{kind:'wardrobe',wardrobe:outfitPresetForKit(p.wardrobe,m.loadout)});return next?studioModeMembers(next).find(x=>x.id===id)??null:null;},
+   previewKit:p=>{const s=tx.read();const next:StudioModeState=s.mode==='quick'?{mode:'quick',roster:applyStudioKitPreset(s.roster,id,p)}:{mode:'campaign',campaign:applyStudioCampaignKit(s.campaign,id,p)};if(s.mode==='quick'&&next.mode==='quick'&&next.roster===s.roster||s.mode==='campaign'&&next.mode==='campaign'&&next.campaign===s.campaign)return null;return studioModeMembers(next).find(x=>x.id===id)??null;},
    applyAppearance:p=>{const m=member(id);return !!m&&view.current()&&stage(id,{kind:'wardrobe',wardrobe:outfitPresetForKit(p.wardrobe,m.loadout)});},
    kitScopeNote:mode==='campaign'?'Campaign uses exact owned primary weapons, available stock and field kit. Current issued sidearm is retained.':'',
    applyKit:p=>view.current()&&stageTransform(id,s=>s.mode==='quick'?{mode:'quick',roster:applyStudioKitPreset(s.roster,id,p)}:{mode:'campaign',campaign:applyStudioCampaignKit(s.campaign,id,p)})}),

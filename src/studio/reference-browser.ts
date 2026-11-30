@@ -25,6 +25,7 @@ export function mountStudioReferences(host:HTMLElement,ports:{
   else status.textContent='No change applied. Check proposal compatibility and carry fit.';
  };
  browser=new FactionReferenceBrowser(panel,{
+  studioPresentation:true,
   onPreview:preview,onClose:()=>{if(active())ports.close();},
   compatibility:id=>{const m=read();return m?referenceLookForKit(id,m.loadout,m.wardrobe):{substituted:[],lostPrints:[]};},
   proposalBaseline:()=>read()?.loadout,
