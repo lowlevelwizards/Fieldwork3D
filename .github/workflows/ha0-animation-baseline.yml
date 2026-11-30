@@ -5,6 +5,9 @@ on:
       - 'docs/hybrid-animation-ha0-baseline.md'
       - 'docs/hybrid-animation-ha1-foundation.md'
       - 'docs/hybrid-animation-ha2-locomotion.md'
+      - 'docs/hybrid-animation-ha3-lower-body.md'
+      - 'src/breach-lower-body-expression.ts'
+      - 'tests/animation-ha3-lower-body.test.mjs'
       - 'src/breach-authored-locomotion.ts'
       - 'src/breach-3d.ts'
       - 'src/breach-operator-animation-contract.ts'
@@ -42,7 +45,7 @@ jobs:
           node --version > artifacts/ha0/node.txt
           uname -a > artifacts/ha0/runner.txt
       - name: Existing critical animation and contact tests
-        run: node --experimental-strip-types --test tests/animation-a0-baseline.test.mjs tests/animation-a1-choreography.test.mjs tests/animation-ha1-body-choreography.test.mjs tests/animation-ha2-locomotion.test.mjs tests/animation-a2-*.test.mjs tests/breach-motion-*.test.mjs tests/breach-closeout-stage4-pose-output.test.mjs tests/eqa3-16n-npc-locomotion-support.test.mjs tests/door-traversal-d4-pose.test.mjs
+        run: node --experimental-strip-types --test tests/animation-a0-baseline.test.mjs tests/animation-a1-choreography.test.mjs tests/animation-ha1-body-choreography.test.mjs tests/animation-ha2-locomotion.test.mjs tests/animation-ha3-lower-body.test.mjs tests/animation-a2-*.test.mjs tests/breach-motion-*.test.mjs tests/breach-closeout-stage4-pose-output.test.mjs tests/eqa3-16n-npc-locomotion-support.test.mjs tests/door-traversal-d4-pose.test.mjs
       - name: Collect deterministic pose and motion baselines
         if: success() || failure()
         run: |
@@ -80,13 +83,13 @@ jobs:
         run: |
           mkdir -p artifacts/ha0
           git rev-parse HEAD > artifacts/ha0/head.txt
-          node scripts/smoke-animation-a2.mjs --ha2-baseline
-          node scripts/smoke-animation-a2.mjs --ha2
+          node scripts/smoke-animation-a2.mjs --ha3-baseline
+          node scripts/smoke-animation-a2.mjs --ha3
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ha0-lab-gallery-${{ github.event.pull_request.head.sha || github.sha }}
           path: |
             artifacts/ha0/head.txt
-            artifacts/ha2/gallery/
+            artifacts/ha3/gallery/
           if-no-files-found: error
