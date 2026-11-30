@@ -2,6 +2,7 @@
  * never simulation damage or physical actor movement.
  */
 import type * as THREE from 'three';
+import type {TraumaExpression} from './breach-authored-trauma.ts';
 import {canonicalRootOrientation} from './operator-axis-convention.ts';
 import {updateOperatorPoseCavity} from './operator-pose-cavity-lighting.ts';
 import type {OperatorRig} from './breach-operator-rig.ts';
@@ -10,13 +11,14 @@ import type {OperatorEquipmentPoseScratch,OperatorFramePoseScratch}
  from './breach-operator-pose-scratch.ts';
 import {EQUIPMENT_ATTACHMENT_INDEX as EAI} from './breach-operator-pose-scratch.ts';
 export function applyOperatorTraumaPose(r:OperatorRig,p:OperatorPose,
- downProgress:number,working?:OperatorFramePoseScratch):void{
+ downProgress:number,working?:OperatorFramePoseScratch,
+ flashAlreadyResolved=false,trauma?:TraumaExpression):void{
  const root=working?.root??r.root;
  const chest=working?.chest??r.chest;
  const head=working?.head??r.head;
   // The pose system is the final writer for actor tilts and reactions.
   // The scene controls XY world placement only, not anatomy or weapon pose.
-  if(p.flashActive&&!p.down){
+  if(p.flashActive&&!p.down&&!flashAlreadyResolved){
     r.legacyRoll+=.10*Math.sin(p.seconds*24);
     root.quaternion.copy(
       canonicalRootOrientation(r.legacyPitch,r.legacyYaw,r.legacyRoll));
@@ -25,8 +27,8 @@ export function applyOperatorTraumaPose(r:OperatorRig,p:OperatorPose,
   else if(p.down&&!p.transportPatient){
     // Spine and neck settle independently; the fall isn't a single
     // rigid mannequin tipping around the operator origin.
-    chest.rotation.x=-.18*Math.sin(Math.PI*downProgress)-.05;
-    head.rotation.z=.13*Math.sin(Math.PI*downProgress);
+    chest.rotation.x=-.18*Math.sin(Math.PI*downProgress)-.05+(trauma?.fallChestRoll??0);
+    head.rotation.z=.13*Math.sin(Math.PI*downProgress)+(trauma?.fallHeadPitch??0);
   }
   // Wounds do not leave an incapacitated actor standing in the old
   // locomotion/ready pose. Final angles are deterministic from the hit.
