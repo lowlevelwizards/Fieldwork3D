@@ -131,7 +131,7 @@ export function createCivilianRig(c:CivilianActor,useSharedCharacter=false):Civi
  * movement, damage, sight, rescue and replay data are untouched.
  */
 function updateSharedCivilianRig(r:UnifiedCivilianRig,c:CivilianActor,now:number,
- replayFeet?:[FootTarget,FootTarget],transportPatient?:TransportPatientPose){
+ replayFeet?:[FootTarget,FootTarget],transportPatient?:TransportPatientPose,authoredNpc=false){
  const physical=civilianPhysicalityAt(c,now);
  const pose=physical.pose;
  const down=pose==='down'||pose==='carried'||pose==='dragged';
@@ -168,6 +168,7 @@ function updateSharedCivilianRig(r:UnifiedCivilianRig,c:CivilianActor,now:number
   transportPatient,
   down,surrender:secured&&physical.kneel>.001,aiming:false,firing:false,
   civilianGesture:gesture,
+  npcExpressionEvidence:authoredNpc?{kind:'civilian',physical,seed:c.appearanceSeed,age:now-c.stateSince}:undefined,
   // Named physical state/gesture handoff uses the same displayed pose
   // buffers as operators. No simulation clock, extra foot solver or
   // current roster lookup. Manual timeline seeks stay direct.
@@ -198,10 +199,10 @@ function updateSharedCivilianRig(r:UnifiedCivilianRig,c:CivilianActor,now:number
    physical.restraintBlend>.68;
  // Per-frame absolute evidence-scoped gaze is derived by the same pure
  // interpreter as the legacy skeleton. poseOperator resets the head first.
- r.character.head.rotation.y+=physical.headYaw;
+ if(!authoredNpc)r.character.head.rotation.y+=physical.headYaw;
  // A brief, local upper-body hunch differentiates freezing from hiding
  // without inventing a new stance or changing the real character root.
- if(c.state==='frozen'&&!down)
+ if(!authoredNpc&&c.state==='frozen'&&!down)
    r.character.chest.rotation.x+=.05*physical.shelter;
  // The shared animator's generic kit presentation can restore the unused
  // pack slot on its final frame. Neutrals have NO equipment inventory:
@@ -227,9 +228,9 @@ export function disposeCivilianRig(r:CivilianRig):void{
 }
 export function updateCivilianRig(r:CivilianRig,
  c:CivilianActor,now:number,
-  replayFeet?:[FootTarget,FootTarget],transportPatient?:TransportPatientPose):void{
+  replayFeet?:[FootTarget,FootTarget],transportPatient?:TransportPatientPose,authoredNpc=false):void{
  if('character' in r){
-  updateSharedCivilianRig(r,c,now,replayFeet,transportPatient);
+  updateSharedCivilianRig(r,c,now,replayFeet,transportPatient,authoredNpc);
   return;
  }
  r.root.position.set(c.p.x,0,c.p.y);

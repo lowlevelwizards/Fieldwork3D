@@ -178,6 +178,8 @@ export type OperatorPose={
   authoredInteractionPreview?:boolean;
   /** HA10 contact-safe trauma presentation candidate. */
   authoredTraumaPreview?:boolean;
+  /** HA11 optional evidence-scoped NPC expression. */
+  npcExpressionEvidence?:import('./breach-authored-npc.ts').NpcExpressionEvidence;
   authoredPostureWeight?:number;
   momentumChoreography?:MomentumChoreography;
   /** HA2 diagnostic visual load fraction, not gameplay encumbrance. */

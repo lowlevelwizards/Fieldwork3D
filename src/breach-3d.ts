@@ -210,6 +210,7 @@ export class TacticalScene3D{
   private readonly presentationSight=new PresentationSightMemo();
   // Active live frames benefit from exact-coordinate sharing; planning
   // already has the P1 epoch cache. Explicit 0 retains the diagnostic A/B.
+  private readonly authoredNpcPreview=new URLSearchParams(location.search).get('ha11')==='1';
   private readonly authoredTraumaPreview=new URLSearchParams(location.search).get('ha10')==='1';
   private readonly authoredInteractionPreview=new URLSearchParams(location.search).get('ha9')==='1';
   private readonly authoredIdlePreview=new URLSearchParams(location.search).get('ha8')!=='0';
@@ -2531,6 +2532,7 @@ export class TacticalScene3D{
     reconcileSceneActorLifetimes(s,{
       scene:this.scene,actors:this.actors,civilianRigs:this.civilianRigs,
       actorIds:this.frameActorIds,civilianIds:this.frameCivilianIds,
+      authoredNpc:this.authoredNpcPreview,
       retireMissingHostile:id=>this.retireHostileActor(id)
     },omniscient,replayDisclosurePolicy);
     if(s.rescue&&!s.civilians.some(c=>c.rescueTarget)){
@@ -2922,6 +2924,8 @@ export class TacticalScene3D{
         authoredIdlePreview:this.authoredIdlePreview,
         authoredInteractionPreview:this.authoredInteractionPreview,
         authoredTraumaPreview:this.authoredTraumaPreview,
+        npcExpressionEvidence:this.authoredNpcPreview&&actor.side==='red'?
+          {kind:'hostile',physical:hostilePhysicalityAt(actor,poseSeconds)}:undefined,
         authoredPostureWeight:replay?.postureWeights?.[actor.id]??liveMotion?.postureWeights?.[actor.id],
         momentumChoreography:replay?.momentumChoreography?.[actor.id]??
           liveMotion?.momentumChoreography?.[actor.id],
@@ -3050,7 +3054,7 @@ export class TacticalScene3D{
       // Read-only, evidence-scoped head-only investigation. Apply AFTER
       // the existing weapon/IK owner resolves its pose; never rotate the
       // root or weapon, or grant an unseen source position in replay.
-      if(actor.side==='red'){
+      if(actor.side==='red'&&!this.authoredNpcPreview){
         const attention=hostilePhysicalityAt(actor,poseSeconds);
         object.physical.head.rotation.y+=attention.headYaw;
         // Tiny suppression guard uses the head only: chest, weapon, and
