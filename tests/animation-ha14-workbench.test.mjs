@@ -19,3 +19,14 @@ test('HA14 timeline clamps, loops and rejects invalid clock inputs',()=>{
  assert.equal(advanceWorkbenchClock(0,-1,1,false),0);
  assert.equal(advanceWorkbenchClock(0,NaN,1,true),0);
 });
+
+import {mirrorWorkbenchBodyClip} from '../src/operator-workbench-choreography.ts';
+import {compileBodyChoreography} from '../src/breach-body-choreography.ts';
+test('HA14 mirrored clips preserve dense keys, timing and contact metadata',()=>{
+ const clip=compileBodyChoreography({version:1,format:'fieldwork-body-choreography',id:'mirror',mode:'additive',duration:1,timing:{kind:'contact-phase',phase:'swinging'},mask:['kneeLeftForward','torsoSide'],keys:[{at:0,value:{kneeLeftForward:0,torsoSide:0}},{at:1,value:{kneeLeftForward:.2,torsoSide:.1}}],markers:[{at:.5,kind:'contact',name:'swing'}]});
+ const mirrored=mirrorWorkbenchBodyClip(clip);
+ assert.equal(mirrored.keys[1].value.kneeRightForward,.2);
+ assert.equal(mirrored.keys[1].value.torsoSide,-.1);
+ assert.deepEqual(mirrored.markers,clip.markers);
+ assert.deepEqual(mirrorWorkbenchBodyClip(mirrored).keys,clip.keys);
+});

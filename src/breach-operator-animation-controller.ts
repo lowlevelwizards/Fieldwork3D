@@ -64,6 +64,7 @@ import {interpolateWeaponCarry,lowReadyBlendPhase}
  from './breach-low-ready-transition.ts';
 import {bodyFromContacts} from './breach-body-motion.ts';
 import {sampleAuthoredLocomotion} from './breach-authored-locomotion.ts';
+import {composeBodyLayer} from './breach-body-choreography.ts';
 import {sampleAuthoredTransitions} from './breach-authored-transitions.ts';
 import {samplePostureTransition,feasiblePostureOffset} from './breach-authored-posture.ts';
 import {lowerBodyExpression,feasibleLowerBodyShift} from './breach-lower-body-expression.ts';
@@ -361,6 +362,12 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     motion.headPitchCounter+=transition.headPitchCounter??0;
   }
   if(loadExpression){motion.torsoForward+=loadExpression.lean;motion.headPitchCounter+=loadExpression.head;}
+  const workbenchSample=p.deterministic&&p.poseDiagnostics===true&&!authoredSuppressed?p.workbenchBodyPreview:undefined;
+  if(workbenchSample){
+    const channels=['torsoForward','torsoSide','torsoYaw','chestLift','headCounter','headPitchCounter'] as const;
+    const sampled=composeBodyLayer(motion,workbenchSample,channels);
+    for(const c of channels)motion[c]=sampled[c]??motion[c];
+  }
   // Pack follows the torso with restrained inertia, not separate timing.
   const packMotion=visualLoad?loadedPackMotion(p.acceleration??0,motion.torsoSide,visualLoad,
     p.motionImpulse?.drive??0,p.motionImpulse?.brake??0,authoredSuppressed||p.aiming||!!p.handlingOverride):
@@ -507,9 +514,25 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     frame.head.rotation.set(patientAccent?.headRoll??0,0,
       .25*patientDrape(patient)+(patientAccent?.headPitch??0));
   }
-  const lowerExpression=p.authoredLowerBodyPreview&&p.replayFeet&&!authoredSuppressed&&!p.blocked?
+  const normalLowerExpression=p.authoredLowerBodyPreview&&p.replayFeet&&!authoredSuppressed&&!p.blocked?
     lowerBodyExpression({feet:targets,velocity:physicalSpeed,gait:p.gait,
       posture:p.posture,injury:p.injury,aim:aimLevel}):undefined;
+  const bodyLegs=workbenchSample?composeBodyLayer({},workbenchSample,['pelvisY','kneeLeftForward','kneeRightForward','kneeLeftOutward','kneeRightOutward']):undefined;
+  const lowerExpression=bodyLegs?{
+    compression:normalLowerExpression?.compression??0,supportWeight:normalLowerExpression?.supportWeight??0,
+    kneeForward:[bodyLegs.kneeLeftForward??0,bodyLegs.kneeRightForward??0] as const,
+    kneeOutward:[bodyLegs.kneeLeftOutward??0,bodyLegs.kneeRightOutward??0] as const,
+    pitch:normalLowerExpression?.pitch??[0,0] as const}:normalLowerExpression;
+  if(bodyLegs?.pelvisY){
+    const inverse=scratch.bodyInverse.setFromEuler(scratch.bodyEuler.set(r.legacyPitch,r.legacyYaw,r.legacyRoll,'XYZ')).invert();
+    const ankles=scratch.relative;
+    for(const i of [0,1] as const){
+      const foot=targets[i];
+      ankles[i].set(foot.position.x-p.x,LEG_ANKLE_HEIGHT+foot.height-frame.root.position.y,foot.position.y-p.z).applyQuaternion(inverse);
+    }
+    const dy=feasiblePostureOffset({x:p.unarmedPreview?frame.hip.position.x:0,y:frame.hip.position.y,z:frame.hip.position.z},ankles,bodyLegs.pelvisY);
+    frame.hip.position.y+=dy;frame.chest.position.y+=dy;
+  }
   // HA5: a coupled vertical silhouette correction, immediately before the
   // one existing IK stage. Aiming, physical hand owners and trauma retain
   // their calibrated endpoints. Contact actions may get a hip-only accent.

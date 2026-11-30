@@ -31,6 +31,8 @@ const kit=initialEquipmentLoadout();
 const base:OperatorPose={x:0,z:0,heading:0,velocity:0,seconds:0,stride:0,posture:'stand',injury:0,weapon:'carbine',reload:0,reloadDuration:1.8,lastThrowAt:-100,lastDoorAt:-100,down:false,surrender:false,aiming:false,firing:false,turning:0,deterministic:true,poseDiagnostics:true};
 let track=buildTransportLabTrack('drag','straight'),frame=0,playing=false,last=0,acc=0,dirty=true;
 const mode=()=>select('mode').value as TransportMode;
+const transportPreview=select('ha12Preview');
+transportPreview.value=new URLSearchParams(location.search).get('ha12')==='0'?'baseline':'authored';
 const scenario=()=>select('scenario').value as LabScenario;
 function rebuild(){
  playing=false;el('play').textContent='PLAY';frame=0;
@@ -50,9 +52,9 @@ function draw(){
  patient.root.position.set(t.patient.x,0,t.patient.y);
  const busy=t.stage!=='released',supported=sling!=='sling-none';
  const retentionMode=sling==='sling-single-point'?'front-slung':'side-slung';
- poseOperator(patient,{...base,authoredTransportPreview:new URLSearchParams(location.search).get('ha12')!=='0',x:t.patient.x,z:t.patient.y,heading:Math.PI,seconds:t.time,down:true,downProgress:1,injury:3,
+ poseOperator(patient,{...base,authoredTransportPreview:transportPreview.value==='authored',x:t.patient.x,z:t.patient.y,heading:Math.PI,seconds:t.time,down:true,downProgress:1,injury:3,
   unarmedPreview:neutral,worldWeaponReleased:!neutral,equipment:neutral?civilianSharedEquipment():kit,transportPatient:t.pose},0);
- poseOperator(carrier,{...base,authoredTransportPreview:new URLSearchParams(location.search).get('ha12')!=='0',x:t.carrier.x,z:t.carrier.y,heading,travelYaw:t.heading,seconds:t.time,
+ poseOperator(carrier,{...base,authoredTransportPreview:transportPreview.value==='authored',x:t.carrier.x,z:t.carrier.y,heading,travelYaw:t.heading,seconds:t.time,
   velocity:t.speed,stride:t.stride,equipment:kit,weaponConfiguration:config,gait:'walk',
   primaryGrounded:busy&&!supported,retentionTransition:busy&&supported?{mode:retentionMode,desired:retentionMode,weight:1}:undefined,
   transportContact:t.contact,loadedTransport:t.pose?{mode:m,patientId:'patient',patient:t.patient,heading:t.heading,patientPose:t.pose}:undefined},0);
@@ -74,7 +76,7 @@ function draw(){
  slider.value=String(frame);detail.textContent=t.stage.toUpperCase()+' · '+t.time.toFixed(2)+'s / FRAME '+frame+'\nSPEED '+t.speed.toFixed(1)+' · SEPARATION '+Math.hypot(t.carrier.x-t.patient.x,t.carrier.y-t.patient.y).toFixed(1)+' · BLOCKED '+t.blocked+'\nWRIST ERROR '+(errors.length?errors.map(e=>e.toFixed(2)).join(' / '):'—');
 }
 for(const id of ['mode','scenario'])select(id).onchange=rebuild;
-for(const id of ['sling','view'])select(id).onchange=()=>{dirty=true;};
+for(const id of ['sling','view','ha12Preview'])select(id).onchange=()=>{dirty=true;};
 select('subject').onchange=()=>{scene.remove(patient.root);patient.dispose();patient=createOperatorRig('ct-lab-patient',select('subject').value==='red'?'red':'blue',true);scene.add(patient.root);dirty=true;};
 el('play').onclick=()=>{playing=!playing;el('play').textContent=playing?'PAUSE':'PLAY';if(frame===track.length-1)frame=0;dirty=true;};
 el('reset').onclick=rebuild;el('step').onclick=()=>{playing=false;el('play').textContent='PLAY';frame=Math.min(frame+1,track.length-1);dirty=true;};

@@ -109,7 +109,7 @@ export function readWorkbenchChoreography(source:string):
  * asset type sampled by the same A1 kernel. UI routing remains with HA14. */
 export {readBodyChoreography,sampleBodyPose,mirrorBodyPose}
  from './breach-body-choreography.ts';
-import {compileBodyChoreography,type BodyChoreography,type BodyPose}
+import {compileBodyChoreography,mirrorBodyPose,type BodyChannel,type BodyChoreography,type BodyPose}
  from './breach-body-choreography.ts';
 export function upsertWorkbenchBodyKey(clip:BodyChoreography,at:number,
  value:BodyPose,ease?:import('./breach-animation-choreography.ts').ChoreographyEase
@@ -157,4 +157,10 @@ export function advanceWorkbenchClock(time:number,delta:number,duration:number,l
  if(!Number.isFinite(time)||!Number.isFinite(delta)||!Number.isFinite(duration)||duration<=0)return 0;
  const next=Math.max(0,time+delta);
  return loop?next%duration:Math.min(next,duration);
+}
+
+/** Mirror all typed keys and their dense channel mask; cues are descriptive. */
+export function mirrorWorkbenchBodyClip(clip:BodyChoreography):BodyChoreography{
+ const keys=clip.keys.map(key=>({...key,value:mirrorBodyPose(key.value)}));
+ return compileBodyChoreography({...clip,mask:Object.keys(keys[0].value) as BodyChannel[],keys});
 }

@@ -162,6 +162,8 @@ export type OperatorPose={
   treatmentPoint?:{x:number;y:number};
   /** HA2 explicit authored locomotion audition; absent from gameplay/replay. */
   authoredLocomotionPreview?:boolean;
+  /** Explicit isolated Workbench audition. Never supplied by tactical or replay adapters. */
+  workbenchBodyPreview?:import('./breach-body-choreography.ts').BodySample;
   /** HA3 lower-body audition; not enabled in production until accepted. */
   authoredLowerBodyPreview?:boolean;
   /** HA4 transition audition, driven by recorded acceleration and foot cues. */
