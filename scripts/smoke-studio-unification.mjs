@@ -371,6 +371,7 @@ try{
       await page.locator('[data-material-mode="favorites"]').click();
       await page.locator('[data-material-mode="solid"]').click();
       assert.ok(await page.locator('.fw-studio-camo-library').isHidden(),'camo library remained under solids');
+      const materialActions=page.locator('.fw-studio-material-actions');if(await materialActions.count()){assert.ok(await materialActions.isVisible(),'material actions hidden in solid mode');const ids=await materialActions.locator('[data-choice-id]').evaluateAll(nodes=>nodes.map(n=>n.dataset.choiceId));assert.equal(new Set(ids).size,ids.length);for(const id of ids)assert.equal(await page.locator('.fw-studio-appearance-host [data-choice-id="'+id+'"]').count(),1,'duplicate material action');await camo.click();assert.ok(await materialActions.isVisible(),'material actions hidden in camo mode');await page.locator('[data-material-mode="solid"]').click();}
      }
      await page.locator('.fw-studio-drawer-tabs').getByRole('button',{name:'DETAILS',exact:true}).click();
      const sleeves=page.locator('[data-appearance-group="sleeves"]');
