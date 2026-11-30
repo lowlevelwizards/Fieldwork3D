@@ -1,10 +1,11 @@
+import {scheduleStudioThumbnails} from './thumbnail-scheduler.ts';
 import {headwearCamoPixels,headwearCamoSize} from '../operator-headwear-camo.ts';
 import {markingBitmap} from '../operator-identity-marking-art.ts';
 import {createCamoBrowseControls,createCamoFavoriteButton,createCamoResultSummary} from '../operator-material-browser-ui.ts';
 import {readCamoBrowserPrefs,camoBrowseSection} from '../operator-material-browser.ts';
 import {browseStudioPrintChoices,isStudioPrint} from './appearance-browser.ts';
 import type {AppearanceChoice,AppearanceGroup,AppearanceTab} from './appearance-model.ts';
-import {studioHelmetDetailSection,studioHelmetDetailSections} from './appearance-component.ts';
+import {studioHelmetDetailSections} from './appearance-component.ts';
 import {studioAccessoryEmpty} from './optional-removal.ts';
 type Thumbnail=NonNullable<AppearanceChoice['thumbnail']>|{groupId:string;choiceId:string};
 const visualDetail=(id:string)=>/^(helmet-|pasgt-|m1-|m56-|ssh40-|beret-|band-color$|face-wear$|mask-construction$|goggle-position$|frame-shape$|identity-hair$|sleeves$|hem$|alice-load$|m1956-load$)/.test(id);
@@ -13,7 +14,7 @@ export function clearStudioAppearance(host:HTMLElement){retire.get(host)?.();ret
 /** Small, scoped DOM surface; real authored textile pixels, no new WebGL. */
 export function renderStudioAppearance(host:HTMLElement,groups:readonly AppearanceGroup[],tab:AppearanceTab,
  locked:boolean,onChoose:(groupId:string,choiceId:string)=>void,
- memory?:{groupId?:string;scroll:Map<string,number>;expanded?:Set<string>;detailIndexOnly?:boolean},
+ memory?:{groupId?:string;scroll:Map<string,number>;expanded?:Set<string>},
  renderThumbnail?:(target:Thumbnail)=>Promise<string|null>|null,onGroupActive?:(id:string)=>void){
  const doc=host.ownerDocument;clearStudioAppearance(host);
  const available=groups.filter(g=>g.tab===tab);
@@ -22,23 +23,11 @@ export function renderStudioAppearance(host:HTMLElement,groups:readonly Appearan
  onGroupActive?.(active.id);
  if(memory)memory.groupId=active.id;
  if(available.length>1){
-  let visibleGroups=available;
-  if(tab==='details'&&available.some(g=>/^(helmet-|pasgt-|m1-|m56-|ssh40-|beret-)/.test(g.id))){
-   const sections=studioHelmetDetailSections(available);
-   if(sections.size>1){
-    const selected=memory?.detailIndexOnly?'':studioHelmetDetailSection(active.id);
-    visibleGroups=sections.get(selected)??available;
-    const index=doc.createElement('nav');index.className='fw-studio-detail-index';index.setAttribute('aria-label','Helmet detail categories');
-    for(const [name,entries] of sections){
-     const b=doc.createElement('button');b.type='button';b.textContent=name;b.dataset.detailSection=name;b.setAttribute('aria-pressed',String(name===selected));
-     b.addEventListener('click',()=>{if(!host.contains(index)||name===selected)return;const state=memory??{scroll:new Map<string,number>()};state.detailIndexOnly=false;state.groupId=entries[0].id;renderStudioAppearance(host,groups,tab,locked,onChoose,state,renderThumbnail,onGroupActive);host.querySelector<HTMLButtonElement>('[data-detail-section="'+name+'"]')?.focus({preventScroll:true});});
-     index.append(b);
-    }
-    host.append(index);
-    if(memory?.detailIndexOnly){const hint=doc.createElement('p');hint.className='fw-studio-detail-index-hint';hint.textContent='Choose a helmet detail to inspect.';host.append(hint);return;}
-   }
-  }
-  const picker=doc.createElement('nav');picker.className='fw-studio-appearance-picker';picker.setAttribute('aria-label','Appearance settings');
+  // Helmet groups keep their authored category order, but use a single rail.
+  // A separate section picker used to consume an entire row before the choices.
+  const helmet=tab==='details'&&available.some(g=>/^(helmet-|pasgt-|m1-|m56-|ssh40-|beret-)/.test(g.id));
+  const visibleGroups=helmet?[...studioHelmetDetailSections(available).values()].flat():available;
+  const picker=doc.createElement('nav');picker.className='fw-studio-appearance-picker';picker.setAttribute('aria-label',helmet?'Helmet settings':'Appearance settings');
   for(const group of visibleGroups){
    const button=doc.createElement('button');button.type='button';button.dataset.appearanceGroup=group.id;button.textContent=group.label;button.setAttribute('aria-pressed',String(group.id===active.id));
    button.addEventListener('click',()=>{
@@ -147,36 +136,7 @@ export function renderStudioAppearance(host:HTMLElement,groups:readonly Appearan
    host.append(section);applyMode();
   }else host.append(section);
   if(memory){rail.scrollLeft=memory.scroll.get(group.id)??0;rail.addEventListener('scroll',()=>{if(host.contains(rail))memory.scroll.set(group.id,rail.scrollLeft);});}
-  if(renderThumbnail&&jobs.size)retire.set(host,scheduleAppearanceThumbnails(rail,jobs,renderThumbnail));
+  if(renderThumbnail&&jobs.size)retire.set(host,scheduleStudioThumbnails(rail,jobs,renderThumbnail));
  }
 }
 
-/** Only near-visible cards are queued; one outstanding capture per panel.
- * Retiring the panel cancels its frame and observer and rejects late results. */
-function scheduleAppearanceThumbnails(rail:HTMLElement,jobs:Map<HTMLElement,{frame:HTMLElement;target:Thumbnail}>,
- render:(target:Thumbnail)=>Promise<string|null>|null){
- let disposed=false,busy=false,frame:number|null=null;
- const queue:HTMLElement[]=[];
- const schedule=()=>{if(!disposed&&!busy&&frame===null&&queue.length)frame=requestAnimationFrame(()=>{frame=null;void paint();});};
- async function paint(){
-  if(disposed||busy||!rail.isConnected)return;
-  const card=queue.shift(),job=card&&jobs.get(card);if(!card||!job){schedule();return;}
-  busy=true;jobs.delete(card);
-  try{
-   const url=await render(job.target);
-   if(!disposed&&rail.contains(card)&&rail.isConnected){
-    job.frame.dataset.thumbnail=url?'rendered':'unavailable';
-    if(url){const image=rail.ownerDocument.createElement('img');image.src=url;image.alt='';image.decoding='async';job.frame.replaceChildren(image);}
-    else job.frame.textContent='No preview';
-   }
-  }catch{if(!disposed&&rail.contains(card)){job.frame.dataset.thumbnail='unavailable';job.frame.textContent='No preview';}}
-  finally{busy=false;schedule();}
- }
- const enqueue=(card:HTMLElement)=>{if(!disposed&&jobs.has(card)&&!queue.includes(card)){queue.push(card);schedule();}};
- const observer=typeof IntersectionObserver==='undefined'?null:new IntersectionObserver(entries=>{
-  if(disposed)return;
-  for(const entry of entries)if(entry.isIntersecting){enqueue(entry.target as HTMLElement);observer?.unobserve(entry.target);}
- },{root:rail,rootMargin:'48px'});
- for(const card of jobs.keys())if(observer)observer.observe(card);else enqueue(card);
- return ()=>{disposed=true;observer?.disconnect();if(frame!==null)cancelAnimationFrame(frame);frame=null;queue.length=0;jobs.clear();};
-}

@@ -21,3 +21,5 @@ test('standalone pistol thumbnail is keyed by model and visible finish, not wear
  assert.notEqual(first,studioThumbnailKey('rook',{...target,secondaryPreview:{...recipe,customization:{finish:'coyote'}}}));
  assert.notEqual(first,studioThumbnailKey('rook',{...target,secondaryPreview:{...recipe,model:'glock-g26'}}));
 });
+
+test('full operator snapshots are independent of the live selection but include the explicit outfit',()=>{const target={kind:'operator',appearanceSeed:1,weapon:'carbine',equipment:{slots:{head:'a'}},magazines:[]};assert.equal(studioThumbnailKey('live-a',target),studioThumbnailKey('live-b',target));assert.notEqual(studioThumbnailKey('live-a',target),studioThumbnailKey('live-a',{...target,equipment:{slots:{head:'b'}}}));});

@@ -51,11 +51,12 @@ try{
     await grip.click();assert.equal(await page.locator('.fw-studio-equipment').getAttribute('data-drawer-expanded'),'false');
     const scrollBody=drawer.locator('.fw-studio-drawer-body');assert.equal(await scrollBody.count(),1);
     assert.equal(await scrollBody.evaluate(el=>getComputedStyle(el).overflowY),'auto');
-    const beforeGrip=await grip.boundingBox();await scrollBody.evaluate(el=>{el.scrollTop=el.scrollHeight});const afterGrip=await grip.boundingBox();assert.ok(beforeGrip&&afterGrip&&Math.abs(beforeGrip.y-afterGrip.y)<1,'drawer handle scrolled with content');await scrollBody.evaluate(el=>{el.scrollTop=0});
+    const header=drawer.locator('.fw-studio-drawer-header');assert.equal(await header.count(),1);const beforeGrip=await grip.boundingBox(),beforeHeader=await header.boundingBox();await scrollBody.evaluate(el=>{el.scrollTop=el.scrollHeight});const afterGrip=await grip.boundingBox(),afterHeader=await header.boundingBox();assert.ok(beforeGrip&&afterGrip&&Math.abs(beforeGrip.y-afterGrip.y)<1,'drawer handle scrolled with content');assert.ok(beforeHeader&&afterHeader&&Math.abs(beforeHeader.y-afterHeader.y)<1,'drawer navigation scrolled with content');await scrollBody.evaluate(el=>{el.scrollTop=0});
     const palette=page.getByRole('button',{name:'Operator identification color',exact:true}),roster=page.getByLabel('Select operator',{exact:true}),actions=page.getByRole('button',{name:'Operator actions',exact:true});
     await palette.click();await roster.click();assert.equal(await palette.getAttribute('aria-expanded'),'false');assert.equal(await roster.getAttribute('aria-expanded'),'true');
     await actions.click();assert.equal(await roster.getAttribute('aria-expanded'),'false');assert.equal(await actions.getAttribute('aria-expanded'),'true');
-    await palette.click();assert.equal(await actions.getAttribute('aria-expanded'),'false');await palette.click();
+    await palette.click();assert.equal(await actions.getAttribute('aria-expanded'),'false');await page.keyboard.press('Escape');assert.equal(await palette.getAttribute('aria-expanded'),'false');assert.ok(await palette.evaluate(el=>el===document.activeElement));
+    for(const size of [{width:320,height:568},{width:430,height:932}]){await page.setViewportSize(size);await page.waitForFunction(()=>document.querySelector('.fw-studio-equipment-preview canvas')?.clientHeight>=96);const stage=await preview.boundingBox();const content=await scrollBody.boundingBox();assert.ok(stage&&stage.width>=150&&stage.height>=96,'narrow portrait collapsed stage');assert.ok(content&&content.height>0,'fixed navigation hid drawer content');}await page.setViewportSize({width:view.width,height:view.height});
    }
    assert.equal(await page.locator('.fw-studio-equipment-zones button').count(),6);
    const facewear=page.locator('[data-item-group="facewear"]');
@@ -128,6 +129,13 @@ try{
     await page.getByRole('button',{name:'LIBRARY',exact:true}).click();
     await page.getByRole('button',{name:'Historical references',exact:true}).click();
     await page.locator('.fw-studio-reference-host .reference-list').waitFor({state:'visible'});
+    const references=page.locator('.fw-studio-reference-host');assert.ok(await references.locator('.reference-historical-panel').isHidden(),'research crowded the default look gallery');await references.getByRole('button',{name:'Research & compare',exact:true}).click();assert.ok(await references.locator('.reference-historical-panel').isVisible());assert.ok(await references.locator('.reference-list').isHidden());await references.getByRole('button',{name:'Browse looks',exact:true}).click();assert.ok(await references.locator('.reference-list').isVisible());assert.ok(await references.locator('.reference-historical-panel').isHidden());
+    const faction=references.locator('[data-reference-selector="Faction"]');await faction.click();const factionChoices=references.getByRole('group',{name:'Faction choices'});await factionChoices.getByRole('searchbox').fill('zzzz-no-faction');assert.equal(await factionChoices.locator('[data-reference-value]:visible').count(),0);await factionChoices.getByRole('searchbox').fill('');await factionChoices.locator('[aria-pressed="true"]').click();assert.equal(await faction.getAttribute('aria-expanded'),'false');
+    const role=references.locator('[data-reference-selector="Role"]');await role.click();await references.getByRole('group',{name:'Role choices'}).locator('[aria-pressed="true"]').click();
+    const years=references.locator('[data-reference-year]');assert.ok(await years.count()>0);const year=await years.first().getAttribute('data-reference-year');await years.first().click();assert.equal(await references.getByLabel('Reference year',{exact:true}).inputValue(),year);assert.equal(await references.locator('[data-reference-year="'+year+'"]').getAttribute('aria-pressed'),'true');
+    const inspection=references.locator('.reference-inspection-disclosure');assert.equal(await inspection.getAttribute('open'),null);await inspection.locator('summary').click();assert.ok(await inspection.locator('.reference-inspection').isVisible());
+    await references.getByRole('button',{name:'Research & compare',exact:true}).click();const compare=references.locator('.reference-evolution-compare');if(await compare.count()){await compare.locator('summary').click();await compare.getByRole('button',{name:'Preview first',exact:true}).click();await compare.getByRole('button',{name:'Preview second',exact:true}).click();await compare.getByRole('button',{name:'Return to selected look',exact:true}).click();}await references.getByRole('button',{name:'Browse looks',exact:true}).click();
+    const lookFrame=references.locator('.reference-operator-thumbnail').first();await lookFrame.scrollIntoViewIfNeeded();await page.waitForFunction(el=>el.dataset.thumbnail!=='pending',await lookFrame.elementHandle(),{timeout:30000});assert.equal(await lookFrame.getAttribute('data-thumbnail'),'rendered','historical full body thumbnail unavailable');assert.equal(await lookFrame.locator('img').count(),1);
     await page.screenshot({path:output+'/desktop-references.png'});
     await page.getByRole('button',{name:'BACK TO CUSTOMIZE',exact:true}).click();
     await page.getByRole('button',{name:'Operator actions',exact:true}).click();
@@ -136,8 +144,8 @@ try{
     assert.equal(await page.locator('.fw-studio-carry-heading strong').textContent(),'Carried Equipment');
     assert.ok(await page.locator('.fw-carry-zone-summary').count()>0,'missing storage contents summary');
     const carriers=page.locator('.fw-field-inventory-zones [data-carrier]');assert.equal(await carriers.locator('xpath=self::*[@aria-pressed="true"]').count(),1);
-    if(await carriers.count()>1){const carrierId=await carriers.locator('xpath=self::*[@aria-pressed="false"]').first().getAttribute('data-carrier');assert.ok(carrierId);const target=carriers.locator('xpath=self::*[@data-carrier="'+carrierId+'"]');await target.click();assert.equal(await target.getAttribute('aria-pressed'),'true','clicked carrier was not selected');assert.equal(await carriers.locator('xpath=self::*[@aria-pressed="true"]').count(),1);assert.ok((await page.locator('.fw-field-inventory-carrier-contents strong').textContent()).endsWith(' contents'));}
-    assert.equal(await page.locator('.fw-field-inventory-automatic-details').count(),0,'duplicated inventory disclosure');
+    if(await carriers.count()>1){const carrierId=await carriers.locator('xpath=self::*[@aria-pressed="false"]').first().getAttribute('data-carrier');assert.ok(carrierId);const target=carriers.locator('xpath=self::*[@data-carrier="'+carrierId+'"]');await target.click();assert.equal(await target.getAttribute('aria-pressed'),'true','clicked carrier was not selected');assert.equal(await page.locator('.fw-studio-equipment-preview').getAttribute('data-carry-highlight'),carrierId);assert.equal(await carriers.locator('xpath=self::*[@aria-pressed="true"]').count(),1);assert.ok((await page.locator('.fw-field-inventory-carrier-contents strong').textContent()).endsWith(' contents'));}
+    assert.equal(await page.locator('.fw-field-inventory-automatic-details').count(),0,'duplicated inventory disclosure');assert.ok(await page.locator('.fw-studio-carry-ammo').getByText('Primary reserve',{exact:true}).isVisible());
     await page.screenshot({path:output+'/desktop-carry.png'});
     await page.getByRole('button',{name:'BACK TO ITEMS',exact:true}).click();
     await page.getByRole('button',{name:'Operator actions',exact:true}).click();
@@ -147,6 +155,9 @@ try{
     await page.getByLabel('Preset name',{exact:true}).fill('Studio acceptance');
     await page.getByRole('button',{name:'SAVE CURRENT',exact:true}).click();
     const preset=page.locator('[data-preset-name="Studio acceptance"]');assert.equal(await preset.getAttribute('aria-pressed'),'true');assert.equal(await page.locator('.fw-studio-library-content select[aria-label="Saved configuration"]').count(),0);await page.getByRole('button',{name:'New preset',exact:true}).click();assert.equal(await preset.getAttribute('aria-pressed'),'false');await preset.click();assert.equal(await page.getByLabel('Preset name',{exact:true}).inputValue(),'Studio acceptance');
+    assert.equal(await page.locator('.fw-studio-preset-preview-label').textContent(),'Preview only · not applied');
+    const stored=await page.evaluate(()=>localStorage.getItem('fieldwork3d.operator-studio-presets.v1'));await page.getByRole('button',{name:'DELETE',exact:true}).click();const deletion=page.getByRole('dialog',{name:'Delete preset'});await deletion.getByRole('button',{name:'Cancel',exact:true}).click();assert.equal(await page.evaluate(()=>localStorage.getItem('fieldwork3d.operator-studio-presets.v1')),stored,'cancel mutated preset library');
+    await page.getByRole('button',{name:'SAVE CURRENT',exact:true}).click();const replace=page.getByRole('dialog',{name:'Replace preset'});await replace.getByRole('button',{name:'Cancel',exact:true}).click();assert.equal(await page.evaluate(()=>localStorage.getItem('fieldwork3d.operator-studio-presets.v1')),stored);
     assert.ok(await page.evaluate(()=>JSON.parse(localStorage.getItem('fieldwork3d.operator-studio-presets.v1')??'{}').presets?.some(x=>x.name==='Studio acceptance')));
     await page.getByRole('button',{name:'BACK TO ITEMS',exact:true}).click();
     await page.locator('[data-group="weapons"]').click();
@@ -210,10 +221,10 @@ try{
       const secondary=page.locator('[data-secondary-gallery]');
       await secondary.waitFor({state:'visible'});
       assert.equal(await secondary.locator('[data-secondary-model]').count(),4,'secondary model choices missing');
-      await page.waitForFunction(()=>!document.querySelector('[data-secondary-gallery] [data-thumbnail="pending"]'),null,{timeout:30000});
+      const sidearmFrames=secondary.locator('[data-thumbnail]');for(let i=0;i<await sidearmFrames.count();i++){const frame=sidearmFrames.nth(i);await frame.scrollIntoViewIfNeeded();await page.waitForFunction(el=>el.dataset.thumbnail!=='pending',await frame.elementHandle(),{timeout:30000});}
       assert.equal(await secondary.locator('[data-thumbnail="unavailable"]').count(),0,'secondary preview missing');
       const favorite=secondary.locator('.fw-studio-card-favorite').first();const oldFav=await favorite.getAttribute('aria-pressed');await favorite.click();assert.notEqual(await favorite.getAttribute('aria-pressed'),oldFav);await favorite.click();assert.equal(await favorite.getAttribute('aria-pressed'),oldFav);
-      await secondary.getByRole('button',{name:'Search sidearms',exact:true}).click();await secondary.getByRole('searchbox',{name:'Find sidearm'}).fill('Glock 26');await secondary.getByRole('button',{name:'Find',exact:true}).click();assert.equal(await secondary.locator('[data-secondary-model="glock-g26"]').count(),1);assert.ok(await secondary.locator('[data-secondary-model]').count()<4);await secondary.getByRole('button',{name:'Clear filters',exact:true}).click();assert.equal(await secondary.locator('[data-secondary-model]').count(),4);
+      await secondary.getByRole('button',{name:'Search sidearms',exact:true}).click();await secondary.getByRole('searchbox',{name:'Find sidearm'}).fill('Glock 26');await secondary.getByRole('button',{name:'Find',exact:true}).click();assert.equal(await secondary.locator('[data-secondary-model="glock-g26"]').count(),1);assert.equal(await secondary.locator('[data-secondary-model]').count(),1);await secondary.getByRole('button',{name:'Clear filters',exact:true}).click();assert.equal(await secondary.locator('[data-secondary-model]').count(),4);
       await secondary.getByRole('button',{name:'Expand catalog',exact:true}).click();assert.equal(await secondary.getAttribute('data-expanded-catalog'),'true');await secondary.getByRole('button',{name:'Carousel',exact:true}).click();assert.equal(await secondary.getAttribute('data-expanded-catalog'),null);
       const available=secondary.locator('[data-secondary-model]:not([data-secondary-model="none"]):not(:disabled)');
       if(await available.count()){
@@ -225,6 +236,7 @@ try{
        await secondary.locator('[data-secondary-group="models"]').click();
        assert.equal(await secondary.locator('[data-secondary-model]').count(),4);
       }
+      const carry=page.locator('.fw-studio-subcategories').getByRole('button',{name:'Carry',exact:true});await carry.click();const add=page.getByRole('button',{name:'Add one sidearm spare magazine',exact:true});if(await add.count()&&await add.isEnabled()){const row=page.locator('.fw-studio-carry-ammo .fw-field-inventory-automatic-row').filter({hasText:'Sidearm spare magazines'});const before=Number(await row.locator('span').textContent());await add.click();assert.equal(Number(await row.locator('span').textContent()),before+1);await page.getByRole('button',{name:'Remove one sidearm spare magazine',exact:true}).click();assert.equal(Number(await row.locator('span').textContent()),before);}await page.getByRole('button',{name:'BACK TO ITEMS',exact:true}).click();
       await page.locator('.fw-studio-subcategories [data-slot="primary"]').click();
      }
      const slots=[['weapons','primary'],['head','head'],['clothing','top'],['clothing','legs'],['clothing','hands'],['clothing','feet'],['armor','armor'],['gear','rig'],['gear','belt'],['gear','backpack'],['equipment','medical'],['equipment','utility']]; // Tactical consumables are intentionally routed through Carry, not catalogOutfitterSources.
@@ -323,7 +335,7 @@ try{
       assert.ok(await frames.count()>=3,'helmet cuts lack visual cards');
       for(let i=0;i<await frames.count();i++){const frame=frames.nth(i);await frame.scrollIntoViewIfNeeded();await page.waitForFunction(el=>el.dataset.thumbnail!=='pending',await frame.elementHandle(),{timeout:20000});assert.equal(await frame.getAttribute('data-thumbnail'),'rendered');}
      }
-     const mountSection=page.locator('[data-detail-section="Mounts & accessories"]');if(await mountSection.count()){await mountSection.click();const structure=page.locator('[data-appearance-group="helmet-structure"]');if(await structure.count()){await structure.click();const controls=page.locator('.fw-studio-appearance-choices[data-compact-toggles="true"]');assert.equal(await controls.count(),1);assert.ok(await controls.locator('[data-compact-toggle="true"]').count()>=3);assert.equal(await controls.locator('[data-thumbnail]').count(),0);}}
+     assert.equal(await page.locator('.fw-studio-detail-index').count(),0,'redundant helmet section rail');const structure=page.locator('[data-appearance-group="helmet-structure"]');if(await structure.count()){await structure.click();const controls=page.locator('.fw-studio-appearance-choices[data-compact-toggles="true"]');assert.equal(await controls.count(),1);assert.ok(await controls.locator('[data-compact-toggle="true"]').count()>=3);assert.equal(await controls.locator('[data-thumbnail]').count(),0);}
      await page.getByRole('button',{name:'Identity',exact:true}).click();
      await page.locator('[data-appearance-group="identity-skin"]').click();
      assert.equal(await page.locator('.fw-studio-equipment-preview').getAttribute('data-visible-face'),'true');
@@ -463,6 +475,7 @@ try{
    const renameDialog=overlay.getByRole('dialog',{name:'Rename operator'});await renameDialog.getByLabel('Operator callsign').fill(name);await renameDialog.getByRole('button',{name:'Rename',exact:true}).click();
    await overlay.getByLabel('Select operator',{exact:true}).filter({hasText:name}).waitFor({state:'visible'});
    assert.equal(await saved(),before,mode+' published before Apply');
+   const resetMenu=overlay.getByRole('button',{name:'Operator actions',exact:true});if(await resetMenu.getAttribute('aria-expanded')!=='true')await resetMenu.click();await overlay.getByRole('button',{name:'RESET ALL',exact:true}).click();const resetDialog=overlay.getByRole('dialog',{name:'Reset all changes'});await resetDialog.getByRole('button',{name:'Cancel',exact:true}).click();assert.ok(await overlay.getByLabel('Select operator',{exact:true}).filter({hasText:name}).isVisible());assert.equal(await saved(),before,'reset cancellation published a draft');
    const operatorMenu=overlay.getByRole('button',{name:'Operator actions',exact:true});
    if(await operatorMenu.getAttribute('aria-expanded')==='true')await operatorMenu.click();
    const apply=overlay.getByRole('button',{name:'APPLY CHANGES',exact:true});

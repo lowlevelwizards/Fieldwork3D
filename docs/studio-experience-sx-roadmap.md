@@ -52,3 +52,35 @@ SX15: weapon thumbnail captures now exactly match 16:9 cards; sidearms use a ded
 SX10: material actions shared across solid/camouflage/favorites instead of duplicated choices; preserved canonical choice IDs and authority. Browser acceptance updated.
 SX22a: saved configurations use authored selectable cards and explicit new-preset action instead of native select. Scope and storage authority retained; previews and preset confirmation cleanup remain open. Browser acceptance updated.
 Successor exact-head CI and native device acceptance pending; no second release while C1 deployment outstanding.
+
+## SX Release D1 successor
+C1 public deployment 46339993911 succeeded. C2 #2110 initially failed release preflight while C1 was deploying; reran that failed check only after public verification, all six applicable workflows passed (two skipped), merged as e2c93cd. Deployment 46340378124 is running.
+SX22b: selected presets preview through existing standalone and mode-specific pure proposal transformations, without staging or publishing; unavailable proposals retain current operator. Authored replace/delete confirmations with cancel protection. Browser assertions added. Exact-head CI and physical-device acceptance pending.
+SX24/SX28: separate Studio look browsing from research/comparison, default look gallery excludes research panels; existing evidence and proposal tools remain available in explicit research workspace. Non-Studio reference browser retains existing presentation. Authored faction/role selectors, timeline/gallery composition, separate comparison and proposal workflow remain open.
+No additional production merge while C2 deployment outstanding. No gameplay authority or regression gate changes.
+
+## SX Release E1 successor
+D1 #2111 merged as b5e1c5c after four successful workflows; deployment 46341030894 succeeded including public expected-build verification.
+SX24/SX25: authored searchable faction, role, environment, browse and all-look filter panels; snapshot years shown in a dedicated rail. Existing exact-year input retained. Faction/role changes update the shared operator preview even if the new first snapshot is selected internally. Empty matches cannot be applied.
+SX26: ordinary reference view emphasizes representative appearance; gear breakdown, modeled attachments, missing assets and source notes available in a collapsed inspector.
+SX27: first/second snapshot preview and return controls reuse shared operator canvas without changing selection or applying equipment; evidence differences retained.
+SX29: authored confirmation for supported historical equipment proposals, retaining mode-specific authorization.
+SX8/SX9/SX31: eliminated redundant helmet section rail, preserved ordered canonical groups and compact toggles, simplified Back, retired index CSS. SX14/SX33: reference camera reset uses full view, Escape dismisses active popup and restores trigger focus.
+Browser assertions added for selector search, year selection, inspection and A/B preview, flattened helmet rail. Exact-head CI and physical-device review pending. No authority/gate changes. Remaining: broader camera/clipping/animation visual acceptance, supported quantity access, Arsenal parity, consolidated dialog/controller ownership, profiling/device matrix and final verification.
+
+## SX Release F1 successor
+E1 #2113 merged as a508ecf after four successful workflows. Deployment 46341868849 passed including public expected-build verification.
+SX2: drawer subcategory/component/tab navigation now outside its scroll body. Added 320px and 430px portrait resizing checks and fixed-header witness.
+SX3/SX30: shared authored confirmation presentation for operator actions, preset replace/delete and historical proposal; reset-all uses authored guarded confirmation and existing host reset authority. Host-level leave prompts remain unchanged.
+SX16/SX30/SX32: shared cancellable thumbnail scheduler for appearance and sidearm cards; only near-visible sidearm cards submit work, and panel changes retire pending work. Existing bounded exact-snapshot cache retained.
+SX19–21: Carry shortcut in Weapons; primary reserve summary and sidearm spare quantity changes through existing standalone/Quick Play quote/issue authority, read-only in Campaign where no issue adapter exists. Distinct armor marker and carrier camera profiles, pack inspected from rear. Primary ammo, medical and tools retain existing issue authority; no invented stock controls.
+SX31/SX33: removed unused detail-index state and added keyboard Escape/focus checks. Unit/browser checks added for carrier identity, camera profiles, responsive navigation, quantity changes and reset cancellation. Exact-head CI and native physical-device acceptance pending.
+Remaining explicit gaps: SX6 complete sidearm-family parity (current canonical issue adapter supports Glock), SX12–18 native device framing, clipping and contact polish; SX21 additional quantity controls need mode-specific stock/issue adapters, SX23 further attachment editor visual parity; SX25 full-operator gallery thumbnails, SX27 richer compare presentation; SX30/31 broader controller/style cleanup, SX32 measured device profiling, SX33–36 WebKit/native phone and final acceptance. Do not mark full roadmap closed on automated checks alone.
+
+## SX Release F2 successor
+F1 #2114 merged as 8613575 after all seven applicable workflows passed (two skipped); deployment 46342619574 passed including public expected-build verification.
+SX6/SX7/SX23: strict sidearm filter membership with separate equipped shortcut; secondary Saved builds route retains library mode, opens correct saved filter rather than editing equipped pistol. Existing Beretta inspection remains separate from supported Glock issue authority.
+SX25: full-body reference thumbnails use the detached operator rig, existing renderer and bounded thumbnail cache, explicit visual snapshot key and cancellable near-visible scheduling. Captures use portrait framing; no additional WebGL context. Browser/unit assertions added.
+SX12/SX14: auto-fit overview refreshes visible bounds after equipment changes; reference/carry/comparison return restores manual pitch and distance as well as azimuth/zoom. Native device visual acceptance still required.
+SX33/SX35: focused WebKit touch/layout and rendered-thumbnail smoke added to existing CI lane; collects portrait and landscape captures and metrics. Not physical iOS acceptance.
+Remaining closure gates: exact-head F2 CI, public F2 deployment, physical iPhone framing/scroll/gesture/thermal review, screenshot-based clothing and equipment clipping/contact acceptance, further device-driven tuning if warranted. Unsupported sidearm issue and primary ammo/medical/tools stock controls remain genuine domain limitations; no speculative authority added. Broader editor visual parity, richer side-by-side comparison, host-level discard dialogs and further controller/style decomposition remain incomplete. This is not full SX closure.

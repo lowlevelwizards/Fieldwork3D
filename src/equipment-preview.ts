@@ -6,8 +6,7 @@ import type {EquipmentLoadout} from './equipment-loadouts.ts';
 import type {WardrobeOptions} from './operator-wardrobe-data.ts';
 import type {MagazineItem} from './breach-magazines.ts';
 import {carryPlacementLedger} from './equipment-carry-placement.ts';
-import type {FieldCarryLocation} from './equipment-field-inventory.ts';
-import {previewCarryFocus} from './equipment-preview-carry-focus.ts';
+import {previewCarryFocus,type PreviewCarryLocation} from './equipment-preview-carry-focus.ts';
 import {inspectEquipmentMesh,measureEquipmentMesh,
  type EquipmentInspectionTarget} from './equipment-visual-inspection.ts';
 import {equippedFlashCharges} from './equipment-loadouts.ts';
@@ -26,7 +25,7 @@ import {clothesInspection} from './studio/clothes-inspection.ts';
 import {detachedCatalogModel} from './studio/catalog-preview-model.ts';
 import {studioFullViewDistance,STUDIO_OVERVIEW_PITCH} from './studio/full-view-fit.ts';
 import {studioOrbitPitch,studioOrbitDelta} from './studio/camera-gesture.ts';
-import type {StudioComponentFrame} from './studio/component-camera.ts';
+import {studioCarryComponentFrame,type StudioComponentFrame} from './studio/component-camera.ts';
 import {studioThumbnailKey,readStudioThumbnail,rememberStudioThumbnail} from './studio/thumbnail-cache.ts';
 import {buildGlockAppearance,clearGlockAppearance} from './weapons/geometry/glock-family-silhouettes.ts';
 import type {GlockRecipe} from './arsenal/glock-saved-builds.ts';
@@ -38,8 +37,10 @@ import {sampleStudioSidearmInspection,type StudioSidearmFrame} from './studio/si
 import type {HandlingTransition} from './breach-handling-transition.ts';
 
 /** Optional explicit authored configuration is for isolated thumbnail capture only. */
-export type EquipmentThumbnailTarget=EquipmentInspectionTarget|
+export type OperatorThumbnailTarget={kind:'operator';weapon:WeaponId;appearanceSeed:number;equipment:EquipmentLoadout;weaponConfiguration?:WeaponConfiguration;wardrobe?:WardrobeOptions;magazines:readonly MagazineItem[]};
+export type EquipmentThumbnailTarget=EquipmentInspectionTarget|OperatorThumbnailTarget|
  {kind:'gear';slot:LoadoutSlot;itemId:string;weaponConfiguration?:WeaponConfiguration;appearance?:{slot:WardrobeSlot;id:string};detailPreview?:{group:string;wardrobe:WardrobeOptions};secondaryPreview?:GlockRecipe};
+export type StudioCameraMemory=Readonly<{azimuth:number;zoom:number;pitch:number|null;distance:number|null;aspect:number}>;
 export type EquipmentPreviewFocus='full'|'head'|'torso'|'weapon'|'carry'|'back'|'belt'|'legs';
 const PREVIEW_FOCUS_TARGETS:Record<EquipmentPreviewFocus,readonly [number,number,number]>={
  full:[34,84,22],head:[57,66,23],torso:[38,69,22],
@@ -57,7 +58,7 @@ export class CampaignKitPreview{
  // SP1: offscreen catalog captures own a separate pose, never the live rig.
  private thumbnailRig:OperatorRig|null=null;
  private carryMarker:THREE.Mesh<THREE.RingGeometry,THREE.MeshBasicMaterial>|null=null;
- private selectedCarryLocation:FieldCarryLocation|null=null;
+ private selectedCarryLocation:PreviewCarryLocation|null=null;
  private selectedInspection:EquipmentInspectionTarget|null=null;
  private inspectedMesh:THREE.Object3D|null=null;
  private readonly inspectionBounds=new THREE.Box3();
@@ -275,7 +276,7 @@ export class CampaignKitPreview{
   if(this.chromeOwner!=='studio')this.modelThumbCache.clear();
   this.poseForThumb(weapon,appearanceSeed,equipment,weaponConfiguration,magazines,wardrobe);
   if(retainHead){const head=this.rig.head;head.rotation.x+=THREE.MathUtils.clamp(previousPitch-head.rotation.x,-.35,.35);head.rotation.y+=THREE.MathUtils.clamp(previousYaw-head.rotation.y,-.40,.40);this.studioHeadSampleAt=performance.now();}
-  this.fitFullOperator();
+  this.fitFullOperator(this.chromeOwner==='studio'&&this.focusArea==='full'&&this.studioManualDistance===null);
   this.refreshInspection();
   this.refreshSelectionDot();
   this.draw();
@@ -407,6 +408,7 @@ export class CampaignKitPreview{
   if(previous)return previous;
   const original=this.visualSnapshot;
   const studio=this.chromeOwner==='studio';
+  if(target.kind==='operator'&&!studio)return null;
   // Debug-only witness compares the live transform state synchronously around
   // each GPU submission, before idle can advance on the next animation frame.
   const witness=studio&&new URLSearchParams(window.location.search).get('studioDebug')==='1';
@@ -438,7 +440,8 @@ export class CampaignKitPreview{
     const projected=clothesInspection(previewKit,previewWardrobe);
     previewKit=projected.equipment;previewWardrobe=projected.wardrobe;
    }
-   if(target.kind==='gear'&&target.secondaryPreview){sidearm=buildGlockAppearance(target.secondaryPreview.model,{customization:target.secondaryPreview.customization});}
+   if(target.kind==='operator')this.poseForThumb(target.weapon,target.appearanceSeed,target.equipment,target.weaponConfiguration,target.magazines,target.wardrobe,true,true,captureRig);
+   else if(target.kind==='gear'&&target.secondaryPreview){sidearm=buildGlockAppearance(target.secondaryPreview.model,{customization:target.secondaryPreview.customization});}
    else if(target.kind==='gear'||studio){
     const weapon=target.kind==='gear'&&target.slot==='primary'&&target.itemId.startsWith('primary-')?
      target.itemId.slice(8) as WeaponId:original.weapon;
@@ -447,7 +450,7 @@ export class CampaignKitPreview{
       weapon===original.weapon?original.weaponConfiguration:undefined,
      studio&&garment?[]:original.magazines,previewWardrobe,target.kind==='gear'&&target.slot==='primary',true,captureRig);
    }
-   let selected=sidearm??(target.kind==='gear'?
+   let selected=sidearm??(target.kind==='operator'?captureRig.root:target.kind==='gear'?
     target.appearance&&isCosmeticThumbnailSlot(target.appearance.slot)?wardrobeAccessoryThumbnail(captureRig,target.appearance.slot,target.appearance.id):
     target.detailPreview&&target.slot==='head'&&/^(face-wear|mask-construction|goggle-position|frame-shape|identity-hair)$/.test(target.detailPreview.group)?captureRig.head:
     garment?wardrobeGarmentThumbnail(captureRig,target.slot,resolvedWardrobe(previewWardrobe,previewKit),target.detailPreview?.group==='hem',studio):
@@ -473,7 +476,7 @@ export class CampaignKitPreview{
    const bounds=this.chromeOwner==='studio'?visibleArmoryBounds(isolated):new THREE.Box3().setFromObject(isolated,true);
    if(bounds.isEmpty())return null;
    const center=bounds.getCenter(new THREE.Vector3());
-   const category:ArmoryShotCategory=target.kind==='gear'?
+   const category:ArmoryShotCategory=target.kind==='operator'?'operator':target.kind==='gear'?
     target.secondaryPreview?'sidearm':target.slot==='primary'?'weapon':
     target.slot==='head'?'head':garment&&target.slot==='top'?'top':garment&&target.slot==='legs'?'legs':garment&&target.slot==='feet'?'feet':
     target.slot==='armor'?'armor':target.slot==='rig'?'rig':
@@ -675,7 +678,7 @@ export class CampaignKitPreview{
  }
  /** Highlight the actual operator carrying position; no new renderer, stock
   * write, item mesh, physics or perpetual animation loop is created. */
- highlightCarryLocation(location:FieldCarryLocation|null):void{
+ highlightCarryLocation(location:PreviewCarryLocation|null):void{
   if(!this.rig||!this.renderer)return;
   this.clearTransientSelection();
   if(this.inspectionBox)this.inspectionBox.visible=false;
@@ -708,7 +711,7 @@ export class CampaignKitPreview{
   marker.scale.setScalar(socket.radius/6.2);
   marker.visible=true;
   this.host.dataset.carryHighlight=location;
-  this.focusOn('carry');
+  if(this.chromeOwner==='studio'){this.focusStudioComponent(studioCarryComponentFrame(location),true);}else this.focusOn('carry');
   this.draw();
  }
  /** Move one canvas between rebuilt HTML hosts while maintaining its view state. */
@@ -1276,6 +1279,8 @@ export class CampaignKitPreview{
   });
  }
  getAzimuth(){return this.azimuth;}
+ getStudioCameraMemory():StudioCameraMemory{return {azimuth:this.azimuth,zoom:this.zoomScale,pitch:this.studioManualPitch,distance:this.studioManualDistance,aspect:this.studioManualAspect};}
+ restoreStudioCameraMemory(view:StudioCameraMemory):void{if(this.chromeOwner!=='studio')return;this.cancelStudioOrbit();if(this.focusFrame!==null){cancelAnimationFrame(this.focusFrame);this.focusFrame=null;}this.azimuth=view.azimuth;this.zoomScale=view.zoom;this.studioManualPitch=view.pitch;this.studioManualDistance=view.distance;this.studioManualAspect=view.aspect;this.updateOrientationLabel();this.draw();}
  /** Discrete, touch-accessible orbit controls share keyboard/drag camera state. */
  rotateBy(degrees:number):void{
   if(Number.isFinite(degrees))this.setAzimuth(this.azimuth+degrees*Math.PI/180);
