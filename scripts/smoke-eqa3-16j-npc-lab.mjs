@@ -5,7 +5,8 @@ import {spawn} from 'node:child_process';
 import {mkdir} from 'node:fs/promises';
 import {chromium} from 'playwright';
 const port=4295,root='http://127.0.0.1:'+port;
-const output='artifacts/eqa3-16j';
+const ha11=process.argv.includes('--ha11')?'1':process.argv.includes('--ha11-baseline')?'0':null;
+const output=ha11===null?'artifacts/eqa3-16j':'artifacts/ha11/gallery/'+(ha11==='1'?'candidate':'baseline');
 const server=spawn(process.execPath,[
  'node_modules/vite/bin/vite.js','--host','127.0.0.1',
  '--port',String(port),'--strictPort'
@@ -28,13 +29,14 @@ try{
  const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
- await page.goto(root+'/operator-lab.html?tab=npc',{
+ await page.goto(root+'/operator-lab.html?tab=npc'+(ha11===null?'':'&ha11='+ha11),{
   waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>
   document.getElementById('preview')?.dataset.ready==='true'&&
   document.getElementById('preview')?.dataset.npcTrack==='civ-idle'&&
   Number(document.getElementById('preview')?.dataset.drawCalls)>0,
   null,{timeout:60000});
+ if(ha11!==null)await page.waitForFunction(mode=>document.getElementById('preview')?.dataset.authoredNpc===mode,ha11==='1'?'ha11':'baseline');
  if(await page.locator('main').getAttribute('data-lab-active')!=='npc')
   throw Error('NPC category deep link did not open');
  const options=await page.locator('#npcLabTrack option').count();
@@ -66,6 +68,11 @@ try{
   return result;
  };
  await mkdir(output,{recursive:true});
+ if(ha11!==null){
+  await pose('civ-work',1.7,'09-work');await pose('civ-seated',1.7,'10-seated');
+  await pose('civ-walk',1.7,'11-walk');await pose('civ-injured-walk',1.7,'12-injured');
+  await pose('host-fire',1.7,'13-protected-fire');
+ }
  const shots=[];
  shots.push(await pose('civ-frozen',2,'01-civilian-frozen'));
  shots.push(await pose('civ-hiding',2,'02-civilian-hiding'));

@@ -2063,6 +2063,7 @@ function draw(){
    diagnosticText.textContent='';
    canvas.dataset.track=chosen.id;
    canvas.dataset.npcTrack=chosen.id;
+   canvas.dataset.authoredNpc=authoredNpcPreview?'ha11':'baseline';
    canvas.dataset.npcPose=result.pose;
    canvas.dataset.npcModel=result.model;
    canvas.dataset.npcHeadYaw=result.headYaw.toFixed(4);
