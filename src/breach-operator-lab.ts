@@ -115,6 +115,7 @@ let labPalette=1;
 let wardrobeOptions:WardrobeOptions=initialWardrobe();
 // Pose Fit is a normal Operator Lab category. The legacy ?poseFit=1
 // link routes to that category; it no longer freezes or overlays the model.
+import {visualEquipmentLoad} from './breach-authored-equipment-weight.ts';
 const poseFlags=new URLSearchParams(location.search);
 // HA2 uses the existing Lab only; never changes live gameplay defaults.
 let authoredLocomotionPreview=poseFlags.get('ha2')!=='0';
@@ -1353,6 +1354,10 @@ let cameraFollow={x:0,z:0};
 const npcSelect=choose<HTMLSelectElement>('npcLabTrack');
 const npcStatus=choose<HTMLOutputElement>('npcLabStatus');
 let npcPreview:NpcLabPreview|null=null;
+let npcReference:NpcLabPreview|null=null;
+const npcCompare=choose<HTMLInputElement>('ha14NpcCompare');
+const npcCompareStatus=choose<HTMLOutputElement>('ha14NpcCompareStatus');
+npcCompare.addEventListener('change',()=>{if(!npcCompare.checked){npcReference?.dispose();npcReference=null;}fit();});
 const npcActive=()=>document.querySelector('main')?.getAttribute(
  'data-lab-active')==='npc';
 const npcCategories=new Map<string,HTMLOptGroupElement>();
@@ -1460,7 +1465,7 @@ function fit(next='iso'){
   camera.position.set(center.x+relative.x,next==='top'?115:
     ['front','back','side'].includes(next)?16:48,
     center.z+relative.z);
-  if(comparing||kitComparing||variantComparing||gaitComparing||authoredCompare.checked){
+  if(comparing||kitComparing||variantComparing||gaitComparing||authoredCompare.checked||(npcActive()&&npcCompare.checked)){
     camera.zoom=comparing?.28:variantComparing?.60:
       kitComparing?.48:.52;
     refreshVisibleWindow();updateSafeProjection();
@@ -2077,12 +2082,22 @@ function draw(){
    for(const body of variantBodies)body.root.visible=false;
    if(gaitCompareRig)gaitCompareRig.root.visible=false;
    if(authoredReferenceRig)authoredReferenceRig.root.visible=false;
-   authoredCompareStatus.textContent=authoredCompare.checked?'NPC: use layer selector for matched single-rig audition':'';
+   authoredCompareStatus.textContent='';
    doorProp.visible=false;
    if(shoulderLeaderRig)shoulderLeaderRig.root.visible=false;
    debug.visible=false;labelLayer.hidden=true;
    const chosen=NPC_LAB_POSES.find(p=>p.id===npcSelect.value)!;
    const result=npcPreview.render(chosen.id,clock);
+   if(npcCompare.checked){
+    npcReference??=new NpcLabPreview(scene,false);
+    const reference=npcReference.render(chosen.id,clock);
+    camera.updateMatrixWorld();
+    authoredReferenceOffset.setFromMatrixColumn(camera.matrixWorld,0);authoredReferenceOffset.y=0;authoredReferenceOffset.normalize().multiplyScalar(17);
+    npcReference.offsetDisplay(authoredReferenceOffset);
+    npcPreview.offsetDisplay(authoredReferenceOffset.negate());
+    npcCompareStatus.textContent='LEFT: CURRENT · RIGHT: PROCEDURAL · '+clock.toFixed(2)+'s · head yaw '+result.headYaw.toFixed(3)+' / '+reference.headYaw.toFixed(3);
+   }else npcCompareStatus.textContent='';
+   canvas.dataset.ha14NpcCompare=String(npcCompare.checked);
    npcStatus.textContent=result.label+' · '+chosen.description+
     '\nACTUAL POSE '+result.pose.toUpperCase()+
     ' · '+result.model.toUpperCase()+' RIG'+
@@ -2112,6 +2127,8 @@ function draw(){
    return;
   }
   if(npcPreview){npcPreview.dispose();npcPreview=null;}
+  if(npcReference){npcReference.dispose();npcReference=null;}
+  canvas.dataset.ha14NpcCompare='false';
   canvas.dataset.npcTrack='';
   const {motion,feet,state}=cache.sample(clock);
   const previewHandling=LAB_HANDLING;
@@ -2447,6 +2464,11 @@ function draw(){
   control.target.x+=dx;control.target.z+=dz;
   cameraFollow={x:motion.x,z:motion.z};
   updateEquipmentInspection(currentKit);
+  const load=visualEquipmentLoad(rig,rig.root.userData.fieldworkLightingAppearanceKey??'',currentKit,exactWeaponConfig,weapon.value==='none');
+  const pack=rig.visualKit.packPreview;
+  const gearReadout=choose<HTMLOutputElement>('ha14EquipmentMotion');
+  gearReadout.textContent='KIT '+load.kg.toFixed(2)+' kg · configured weapon '+(exactWeaponConfig?load.weaponKg.toFixed(2)+' kg':'not resolved')+' · visual load '+Math.round(load.load*100)+'% · pack '+(pack.active?.style??'none')+' · mount motion scale '+(pack.motionScale??0).toFixed(3)+' · HA13 '+(authoredEquipmentWeightPreview?'on':'off');
+  canvas.dataset.ha14EquipmentLoad=load.kg.toFixed(3);
   timeline.value=String(Math.round(clock*1000));
   timeOutput.textContent=clock.toFixed(2)+'s';
   if(comparing||kitComparing||variantComparing){

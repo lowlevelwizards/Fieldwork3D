@@ -98,6 +98,13 @@ try{
  const back=await pose('civ-heard',1.5,'08-return-to-civilian');
  if(back.model!=='civilian'||Math.abs(back.yaw)<.02)
   throw Error('Returning to NPC category did not rebuild real evidence gaze');
+ if(process.argv.includes('--ha14')){
+  await page.locator('#ha14NpcCompare').check();
+  await pose('civ-flee',2,'ha14-civilian-pair');
+  await page.waitForFunction(()=>document.getElementById('preview')?.dataset.ha14NpcCompare==='true');
+  await pose('host-lookback',1.5,'ha14-hostile-pair');
+  await page.locator('#ha14NpcCompare').uncheck();
+ }
  if(errors.length)throw Error('Lab browser errors: '+errors.slice(0,5).join(' | '));
  console.log('EQA3_16J_OPERATOR_LAB',JSON.stringify({
   options,actualWebGL:true,phone:true,records:shots,afterReturn:back,

@@ -156,6 +156,8 @@ jobs:
           mkdir -p artifacts/ha0
           git rev-parse HEAD > artifacts/ha0/head.txt
           node scripts/smoke-pose-workbench.mjs
+          node scripts/smoke-eqa3-16j-npc-lab.mjs --ha14
+          node scripts/smoke-animation-ha12.mjs --ha14
           node scripts/smoke-animation-a2.mjs --ha13-baseline
           node scripts/smoke-animation-a2.mjs --ha13
       - uses: actions/upload-artifact@v4
@@ -166,4 +168,6 @@ jobs:
             artifacts/ha0/head.txt
             artifacts/ha13/gallery/
             pose-workbench-captures/
+            artifacts/eqa3-16j/
+            artifacts/ha12/gallery/
           if-no-files-found: error

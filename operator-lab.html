@@ -345,6 +345,7 @@ main[data-lab-active="poses"] #weapon{display:none}
 <section class="npc-lab-workspace" data-lab-group="npc" aria-label="Civilian and hostile animation library">
  <label>NPC / REACTION TRACK
   <select id="npcLabTrack" aria-label="Every civilian and hostile reaction animation"></select>
+  <label><input type="checkbox" id="ha14NpcCompare"> Compare procedural NPC</label><output id="ha14NpcCompareStatus"></output>
  </label>
  <output id="npcLabStatus" aria-live="polite">Select an NPC reaction to preview its real 3D rig.</output>
  <div class="row">
@@ -458,6 +459,7 @@ main[data-lab-active="poses"] #weapon{display:none}
 <button type="button" data-inspection-view="back">REAR</button>
 <button type="button" data-inspection-view="iso">3/4</button>
 </div>
+<output id="ha14EquipmentMotion" class="equipment-inspection-status"></output>
 <output id="inspectionStatus" class="equipment-inspection-status" aria-live="polite">Select a piece to inspect its actual model and placement.</output>
 </details>
 <details id="wardrobePanel" open><summary>3D APPEARANCE · ITEM BROWSER</summary>
