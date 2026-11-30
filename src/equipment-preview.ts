@@ -474,7 +474,7 @@ export class CampaignKitPreview{
    if(bounds.isEmpty())return null;
    const center=bounds.getCenter(new THREE.Vector3());
    const category:ArmoryShotCategory=target.kind==='gear'?
-    target.slot==='primary'?'weapon':
+    target.secondaryPreview?'sidearm':target.slot==='primary'?'weapon':
     target.slot==='head'?'head':garment&&target.slot==='top'?'top':garment&&target.slot==='legs'?'legs':garment&&target.slot==='feet'?'feet':
     target.slot==='armor'?'armor':target.slot==='rig'?'rig':
     target.slot==='belt'?'belt':target.slot==='backpack'?'backpack':'small':
