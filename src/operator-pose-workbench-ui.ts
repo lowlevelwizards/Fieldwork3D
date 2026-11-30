@@ -18,7 +18,7 @@ import {
 } from './operator-pose-workbench.ts';
 import {createWorkbenchChoreography,sampleWorkbenchChoreography,
  upsertWorkbenchKey,removeWorkbenchKey,addWorkbenchMarker,
- readWorkbenchChoreography,type WorkbenchChoreography}
+ readWorkbenchChoreography,isolateWorkbenchPose,advanceWorkbenchClock,type WorkbenchChoreography,type WorkbenchIsolation}
  from './operator-workbench-choreography.ts';
 
 type Selection=WorkbenchTarget|'torso'|'weaponRotation';
@@ -186,6 +186,11 @@ const timelineKeys=get<HTMLOutputElement>('wbTimelineKeys');
 const timelineStoreKey='fieldwork.operator-choreography-library.v1';
 let timeline:WorkbenchChoreography|null=null;
 let timelineClock=0,timelinePreview=false,timelinePlaying=false;
+const timelineSpeed=get<HTMLSelectElement>('wbTimelineSpeed');
+const timelineLoop=get<HTMLInputElement>('wbTimelineLoop');
+const timelineIsolation=get<HTMLSelectElement>('wbTimelineIsolation');
+const timelineBaseline=get<HTMLInputElement>('wbTimelineBaseline');
+const timelineIK=get<HTMLInputElement>('wbTimelineIK');
 const savedTimelines:Record<string,WorkbenchChoreography>={};
 try{
  const raw=localStorage.getItem(timelineStoreKey);
@@ -386,18 +391,20 @@ const setReport=(report:WorkbenchReport)=>{
 };
 function applyAndRenderTargets(){
  const shown=timelinePreview&&timeline?
-  sampleWorkbenchChoreography(timeline,timelineClock):
+  timelineBaseline.checked?baseline:isolateWorkbenchPose(baseline,sampleWorkbenchChoreography(timeline,timelineClock),timelineIsolation.value as WorkbenchIsolation):
   progress>=.999?edited:
   interpolateWorkbenchPose(baseline,edited,progress);
  const report=applyWorkbenchPose(rig,shown,activeConfiguration);
  rig.root.updateMatrixWorld(true);
  for(const name of markers){
   const mesh=targetMarkers.get(name)!;
+  mesh.visible=timelineIK.checked;
   mesh.position.copy(toWorld(shown.targets[name]));
   mesh.scale.setScalar(name===selection?1.35:1);
  }
  for(let index=0;index<2;index++){
   const data=index===0?report.support:report.firing;
+  solvedMarkers[index].visible=timelineIK.checked;armLines[index].visible=timelineIK.checked;
   solvedMarkers[index].position.copy(toWorld(data.elbow));
   const shoulder=toWorld(data.shoulder),elbow=toWorld(data.elbow),
     hand=toWorld(data.hand);
@@ -543,6 +550,15 @@ get<HTMLButtonElement>('wbSnap').addEventListener('click',()=>{
  notify('Hand targets snapped to the actual rigid weapon grip sockets.');
 });
 
+for(const [id,delta] of [['wbFrameBack',-1],['wbFrameNext',1]] as const){
+ get<HTMLButtonElement>(id).addEventListener('click',()=>{
+  timelinePlaying=false;
+  showTimeline(timelineClock+delta/60);
+ });
+}
+for(const control of [timelineIsolation,timelineBaseline,timelineIK]){
+ control.addEventListener('change',()=>applyAndRenderTargets());
+}
 timelineSlider.addEventListener('input',()=>{
  timelinePlaying=false;
  showTimeline(Number(timelineSlider.value)/1000);
@@ -738,8 +754,8 @@ function tick(now:number){
  const dt=Math.min(.05,Math.max(0,(now-lastTick)/1000));
  lastTick=now;
  if(timelinePlaying&&timeline){
-  const next=Math.min(timeline.duration,timelineClock+dt);
-  if(next>=timeline.duration)timelinePlaying=false;
+  const next=advanceWorkbenchClock(timelineClock,dt*Number(timelineSpeed.value),timeline.duration,timelineLoop.checked);
+  if(next>=timeline.duration&&!timelineLoop.checked)timelinePlaying=false;
   showTimeline(next);refreshTimeline();
  }
  if(animate){

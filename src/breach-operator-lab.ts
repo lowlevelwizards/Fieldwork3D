@@ -117,17 +117,33 @@ let wardrobeOptions:WardrobeOptions=initialWardrobe();
 // link routes to that category; it no longer freezes or overlays the model.
 const poseFlags=new URLSearchParams(location.search);
 // HA2 uses the existing Lab only; never changes live gameplay defaults.
-const authoredLocomotionPreview=poseFlags.get('ha2')!=='0';
-const authoredLowerBodyPreview=poseFlags.get('ha3')!=='0';
-const authoredTransitionPreview=poseFlags.get('ha4')!=='0';
-const authoredPosturePreview=poseFlags.get('ha5')!=='0';
-const authoredHandlingPreview=poseFlags.get('ha6')!=='0';
-const authoredManipulationPreview=poseFlags.get('ha7')!=='0';
-const authoredIdlePreview=poseFlags.get('ha8')!=='0';
-const authoredInteractionPreview=poseFlags.get('ha9')!=='0';
-const authoredTraumaPreview=poseFlags.get('ha10')!=='0';
-const authoredNpcPreview=poseFlags.get('ha11')!=='0';
-const authoredEquipmentWeightPreview=poseFlags.get('ha13')!=='0';
+let authoredLocomotionPreview=poseFlags.get('ha2')!=='0';
+let authoredLowerBodyPreview=poseFlags.get('ha3')!=='0';
+let authoredTransitionPreview=poseFlags.get('ha4')!=='0';
+let authoredPosturePreview=poseFlags.get('ha5')!=='0';
+let authoredHandlingPreview=poseFlags.get('ha6')!=='0';
+let authoredManipulationPreview=poseFlags.get('ha7')!=='0';
+let authoredIdlePreview=poseFlags.get('ha8')!=='0';
+let authoredInteractionPreview=poseFlags.get('ha9')!=='0';
+let authoredTraumaPreview=poseFlags.get('ha10')!=='0';
+let authoredNpcPreview=poseFlags.get('ha11')!=='0';
+let authoredEquipmentWeightPreview=poseFlags.get('ha13')!=='0';
+const ha14LayerPreview=document.getElementById('ha14LayerPreview') as HTMLSelectElement|null;
+ha14LayerPreview?.addEventListener('change',()=>{
+ const selection=ha14LayerPreview.value;
+ const enabled=(key:string)=>selection==='default'?poseFlags.get(key)!=='0':selection==='all'||selection===key;
+ authoredLocomotionPreview=enabled('ha2');
+ authoredLowerBodyPreview=enabled('ha3');
+ authoredTransitionPreview=enabled('ha4');
+ authoredPosturePreview=enabled('ha5');
+ authoredHandlingPreview=enabled('ha6');
+ authoredManipulationPreview=enabled('ha7');
+ authoredIdlePreview=enabled('ha8');
+ authoredInteractionPreview=enabled('ha9');
+ authoredTraumaPreview=enabled('ha10');
+ authoredNpcPreview=enabled('ha11');
+ authoredEquipmentWeightPreview=enabled('ha13');
+});
 const authoredLocomotionLoad=Math.max(0,Math.min(1,Number(poseFlags.get('ha2Load'))||0));
 /** Explicit debugging only: no world-matrix sampling in normal Lab frames. */
 const poseTemporalEnabled=poseFlags.get('poseTemporal')==='1';

@@ -130,3 +130,31 @@ export function removeWorkbenchBodyKey(clip:BodyChoreography,
  return compileBodyChoreography({...clip,
   keys:clip.keys.filter(k=>k.at!==at)});
 }
+
+/** HA14 inspection only: isolated channels retain the procedural reference for
+ * every other channel. Full sequence keys and gameplay poses stay untouched. */
+export type WorkbenchIsolation='all'|'torso'|'weapon'|'support'|'firing';
+export function isolateWorkbenchPose(base:WorkbenchPose,sample:WorkbenchPose,
+ channel:WorkbenchIsolation):WorkbenchPose{
+ if(base.weapon!==sample.weapon||base.preset!==sample.preset)
+  throw Error('HA14: incompatible preview');
+ if(channel==='all')return cloneWorkbenchPose(sample);
+ const result=cloneWorkbenchPose(base);
+ if(channel==='torso')result.torso=[...sample.torso];
+ if(channel==='weapon'){
+  result.targets.stock=[...sample.targets.stock];
+  result.weaponRotation=[...sample.weaponRotation];
+ }
+ if(channel==='support'||channel==='firing'){
+  for(const key of ['Shoulder','Elbow','Hand'] as const){
+   const target=`${channel}${key}` as keyof WorkbenchPose['targets'];
+   result.targets[target]=[...sample.targets[target]];
+  }
+ }
+ return result;
+}
+export function advanceWorkbenchClock(time:number,delta:number,duration:number,loop:boolean):number{
+ if(!Number.isFinite(time)||!Number.isFinite(delta)||!Number.isFinite(duration)||duration<=0)return 0;
+ const next=Math.max(0,time+delta);
+ return loop?next%duration:Math.min(next,duration);
+}
