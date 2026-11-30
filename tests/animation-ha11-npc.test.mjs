@@ -47,7 +47,9 @@ test('HA11 actual civilian rigs preserve shoes, restraint and action state acros
     assert.equal(JSON.stringify([c,feet]),before);
     if(compareAnimationFrames(x,y).maxVisibleRotationRadians>.001)changes++;
     updateCivilianRig(b,c,t,feet,undefined,true);
-    assert.equal(compareAnimationFrames(y,captureAnimationQuality(b.character,t)).frozenDrift,false);
+    const repeat=captureAnimationQuality(b.character,t);
+    const delta=compareAnimationFrames(y,repeat);
+    assert.equal(delta.frozenDrift,false,track+'/'+t+' '+JSON.stringify(delta)+' '+JSON.stringify(Object.keys(y.slots).filter(id=>y.slots[id].some((v,i)=>Math.abs(v-repeat.slots[id][i])>1e-6))));
    }
   }
   assert.ok(changes>0);
