@@ -1,3 +1,4 @@
+import {scheduleStudioThumbnails} from './studio/thumbnail-scheduler.ts';
 /** Compact, lazy 2D reference browser. One shared 3D operator canvas remains above it. */
 import {FACTION_REFERENCES,type FactionReference} from './faction-reference-catalog.ts';
 import {referenceVisualStatus} from './faction-reference-audit.ts';
@@ -36,6 +37,7 @@ export type ReferenceBrowserHooks={
  onApplyProposedEquipment?:(proposal:HistoricalLoadoutProposal)=>void;
  canApplyProposedEquipment?:()=>boolean;
  studioPresentation?:boolean;
+ renderLookThumbnail?:(id:string,valid:()=>boolean)=>Promise<string|null>;
 };
 const el=<K extends keyof HTMLElementTagNameMap>(tag:K,cls?:string,text?:string)=>{
  const node=document.createElement(tag);
@@ -80,6 +82,8 @@ export class FactionReferenceBrowser{
  private readonly studioYears:HTMLElement;
  private studioSelectorOpen='';
  private detailExpanded=false;
+ private retireLookThumbnails:(()=>void)|null=null;
+ private lookGeneration=0;
  private timelineHasMatch=true;
  private readonly summary:HTMLElement;
  private readonly apply:HTMLButtonElement;
@@ -222,7 +226,7 @@ export class FactionReferenceBrowser{
   this.renderList();this.renderDetail();
   this.hooks.onPreview(this.chosen);
  }
- hide(){this.clearProposal();this.root.hidden=true;}
+ hide(){this.lookGeneration++;this.retireLookThumbnails?.();this.retireLookThumbnails=null;this.clearProposal();this.root.hidden=true;}
  select(id:string){
   if(!FACTION_REFERENCES.some(x=>x.id===id))return;
   this.clearProposal();this.chosen=id;this.detailExpanded=false;
@@ -242,6 +246,7 @@ export class FactionReferenceBrowser{
   if(!this.root.hidden)this.renderDetail();
  }
  private renderList(){
+  const generation=++this.lookGeneration;this.retireLookThumbnails?.();this.retireLookThumbnails=null;
   const query=this.search.value.trim().toLowerCase();
   const active=timelineById(this.timeline.value);
   const year=Number(this.timelineYear.value);
@@ -275,6 +280,7 @@ export class FactionReferenceBrowser{
    found.length+' MATCHING SNAPSHOT(S) · '+year:
    found.length+' / '+FACTION_REFERENCES.length+' REFERENCE KITS';
   const fragment=document.createDocumentFragment();
+  const thumbnailJobs=new Map<HTMLElement,{frame:HTMLElement;target:string}>();
   for(const r of found){
    const button=el('button','reference-card');
    button.type='button';button.setAttribute('aria-pressed',String(this.chosen===r.id));
@@ -285,6 +291,7 @@ export class FactionReferenceBrowser{
    }else swatch.classList.add('reference-pattern-solid');
    const body=el('span','reference-card-copy');
    body.append(el('strong','',r.name),el('small','',r.country+' · '+r.era.label));
+   if(this.hooks.studioPresentation&&this.hooks.renderLookThumbnail){const frame=el('span','reference-operator-thumbnail');frame.dataset.thumbnail='pending';frame.textContent='…';button.append(frame);thumbnailJobs.set(button,{frame,target:r.id});}
    button.append(swatch,body);
    button.addEventListener('click',()=>this.select(r.id));
    fragment.append(button);
@@ -295,6 +302,7 @@ export class FactionReferenceBrowser{
   if(this.timelineMode||this.hooks.studioPresentation)this.renderDetail();
   this.syncResearchWorkspace();
   if(this.hooks.studioPresentation)this.renderStudioSelectors();
+  if(!this.list.hidden&&this.hooks.renderLookThumbnail&&thumbnailJobs.size)this.retireLookThumbnails=scheduleStudioThumbnails(this.list,thumbnailJobs,id=>this.hooks.renderLookThumbnail!(id,()=>generation===this.lookGeneration&&!this.root.hidden&&this.list.isConnected));
  }
  private renderStudioSelectors(){
   const fields:[HTMLSelectElement,string][]=[[this.view,'Browse'],...(this.timelineMode?[[this.timelineOrganization,'Faction'],[this.timeline,'Role'],[this.timelineEnvironment,'Environment']] as [HTMLSelectElement,string][]:[[this.organization,'Role'],[this.era,'Era'],[this.country,'Country']] as [HTMLSelectElement,string][])];
