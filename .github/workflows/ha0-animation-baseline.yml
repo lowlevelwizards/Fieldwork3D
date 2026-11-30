@@ -3,6 +3,10 @@ on:
   pull_request:
     paths:
       - 'docs/hybrid-animation-ha0-baseline.md'
+      - 'docs/hybrid-animation-ha1-foundation.md'
+      - 'src/breach-body-choreography.ts'
+      - 'src/operator-workbench-choreography.ts'
+      - 'tests/animation-ha1-body-choreography.test.mjs'
       - '.github/workflows/ha0-animation-baseline.yml'
   workflow_dispatch:
 permissions:
@@ -29,7 +33,7 @@ jobs:
           node --version > artifacts/ha0/node.txt
           uname -a > artifacts/ha0/runner.txt
       - name: Existing critical animation and contact tests
-        run: node --experimental-strip-types --test tests/animation-a0-baseline.test.mjs tests/animation-a1-choreography.test.mjs tests/animation-a2-*.test.mjs tests/breach-motion-*.test.mjs tests/breach-closeout-stage4-pose-output.test.mjs tests/eqa3-16n-npc-locomotion-support.test.mjs tests/door-traversal-d4-pose.test.mjs
+        run: node --experimental-strip-types --test tests/animation-a0-baseline.test.mjs tests/animation-a1-choreography.test.mjs tests/animation-ha1-body-choreography.test.mjs tests/animation-a2-*.test.mjs tests/breach-motion-*.test.mjs tests/breach-closeout-stage4-pose-output.test.mjs tests/eqa3-16n-npc-locomotion-support.test.mjs tests/door-traversal-d4-pose.test.mjs
       - name: Collect deterministic pose and motion baselines
         if: success() || failure()
         run: |
