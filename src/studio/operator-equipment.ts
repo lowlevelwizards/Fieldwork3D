@@ -63,7 +63,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
  const workspace=createWorkspace();
  const azimuths=new Map<string,number>();
  const zooms=new Map<string,number>();
- const appearanceMemory=new Map<string,{groupId?:string;scroll:Map<string,number>;expanded?:Set<string>;detailIndexOnly?:boolean}>();
+ const appearanceMemory=new Map<string,{groupId?:string;scroll:Map<string,number>;expanded?:Set<string>}>();
  const itemGroupMemory=new Map<string,string>();
  const weaponBrowseMemory=new Map<string,StudioWeaponBrowse>();
  const expandedWeaponCatalog=new Set<string>();
@@ -102,7 +102,8 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   drawerGrip.addEventListener('lostpointercapture',()=>{if(dragStart!==null)endDrag();});
   const drawerBody=doc.createElement('div');drawerBody.className='fw-studio-drawer-body';
   drawer.append(drawerGrip,drawerBody);syncDrawer();
-  const subnav=doc.createElement('nav');subnav.className='fw-studio-subcategories';subnav.setAttribute('aria-label','Equipment subcategories');drawerBody.append(subnav);
+  const drawerHeader=doc.createElement('div');drawerHeader.className='fw-studio-drawer-header';drawer.insertBefore(drawerHeader,drawerBody);
+  const subnav=doc.createElement('nav');subnav.className='fw-studio-subcategories';subnav.setAttribute('aria-label','Equipment subcategories');drawerHeader.append(subnav);
   const groupMemory=new Map<string,LoadoutSlot>();
   const tabs=ports.appearance?doc.createElement('nav'):null;
   const itemPicker=ports.appearance?doc.createElement('nav'):null;
@@ -115,7 +116,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   const secondaryFavorites=readStudioSecondaryFavorites(storage,validSecondaryIds);
   const appearanceHost=tabs?doc.createElement('div'):null;
   if(tabs&&appearanceHost){tabs.className='fw-studio-drawer-tabs';tabs.setAttribute('aria-label','Customization options');
-   itemHost.className='fw-studio-item-host';appearanceHost.className='fw-studio-appearance-host';drawerBody.append(tabs,weaponFilters,itemHost,appearanceHost);if(itemPicker)tabs.before(itemPicker);}
+   itemHost.className='fw-studio-item-host';appearanceHost.className='fw-studio-appearance-host';drawerHeader.append(tabs);drawerBody.append(weaponFilters,itemHost,appearanceHost);if(itemPicker)drawerHeader.insertBefore(itemPicker,tabs);}
   if(!tabs)drawerBody.append(weaponFilters,itemHost);
   const tabMemory=new Map<string,AppearanceTab>();
   let panelGeneration=0;
@@ -374,7 +375,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
     };
     const slots=group.slots.filter(s=>current.sources.has(s));
     const hasSecondary=group.id==='weapons'&&!!ports.secondary;
-    const hasCarry=(group.id==='equipment'||group.id==='gear')&&!!ports.carry;
+    const hasCarry=(group.id==='weapons'||group.id==='equipment'||group.id==='gear')&&!!ports.carry;
     subnav.hidden=slots.length<2&&!hasSecondary&&!hasCarry;
     if(!subnav.hidden)for(const s of slots){
      const button=addSub(SLOT_NAMES[s]??s,()=>{if(s==='primary'&&secondaryOpen){secondaryOpen=false;workspace.retireGallery();gallery=null;showCategory();}else actions.selectCategory(s);},s);
@@ -470,7 +471,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
     tabs.hidden=available.length===1;tabs.replaceChildren();
     for(const t of available){
      const button=doc.createElement('button');button.type='button';button.textContent=t.toUpperCase();button.setAttribute('aria-pressed',String(t===tab));
-     button.addEventListener('click',()=>{if(!disposed&&token===panelGeneration){drawerOverride=null;const state=appearanceMemory.get(tabKey+':'+t);if(state)state.detailIndexOnly=false;tabMemory.set(tabKey,t);showCategory();}});tabs.append(button);
+     button.addEventListener('click',()=>{if(!disposed&&token===panelGeneration){drawerOverride=null;tabMemory.set(tabKey,t);showCategory();}});tabs.append(button);
     }
     if(itemPicker){
      itemPicker.hidden=!itemGroups.length;
@@ -619,8 +620,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    if(secondaryOpen&&selected==='primary'){secondaryOpen=false;workspace.retireGallery();gallery=null;showCategory();return true;}
    const c=activeAppearanceContext;
    if(c&&c.tab!=='items'){
-    const memory=appearanceMemory.get(c.memoryKey);
-    if(memory)memory.detailIndexOnly=false;tabMemory.set(c.tabKey,'items');drawerOverride=null;showCategory();return true;
+    tabMemory.set(c.tabKey,'items');drawerOverride=null;showCategory();return true;
    }
    if(c&&c.component!=='equipment'){itemGroupMemory.set(c.itemKey,'equipment');showCategory();return true;}
    if(route.category){actions.selectCategory(null);return true;}return false;
