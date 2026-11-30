@@ -595,7 +595,8 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    if(!snapshot){activeId=null;railKey='';railGeneration++;rail.replaceChildren();controls.clear();workspace.releasePreview();drawer.hidden=true;setNote('Select an available operator.');return;}
    const id=snapshot.member.id,changed=id!==activeId;
    const preview=workspace.mountPreview(previewHost,snapshot.member,'full',azimuths.get(id),'studio');
-   if(changed||restoreDraftView){lastContextSlot=undefined;preview.setAzimuth(azimuths.get(id)??.72);preview.setZoomScale(zooms.get(id)??1);restoreDraftView=false;}
+   const restoreView=restoreDraftView;
+   if(changed||restoreView){lastContextSlot=undefined;preview.setAzimuth(azimuths.get(id)??.72);preview.setZoomScale(zooms.get(id)??1);restoreDraftView=false;}
    activeId=id;preview.setOnTapSlot(select);applyInspection(preview);
    const nextRailKey=JSON.stringify([id,STUDIO_GROUPS.map(g=>g.slots.filter(s=>snapshot?.sources.has(s)))]);
    if(nextRailKey!==railKey){railKey=nextRailKey;railGeneration++;rail.replaceChildren();controls.clear();
@@ -610,6 +611,8 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
     });rail.append(button);controls.set(group.id,button);
    }}
    showCategory();
+   // Context selection can reset framing; restore the draft orbit only after it has settled on its component.
+   if(restoreView&&!changed){preview.setAzimuth(azimuths.get(id)??.72);preview.setZoomScale(zooms.get(id)??1);}
   }
   function backFromEquipment():boolean{
    if(identityOpen){identityOpen=false;clothesOverride=null;drawerOverride=null;showCategory();return true;}
