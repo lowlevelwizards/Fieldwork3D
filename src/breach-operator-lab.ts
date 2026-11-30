@@ -116,6 +116,9 @@ let wardrobeOptions:WardrobeOptions=initialWardrobe();
 // Pose Fit is a normal Operator Lab category. The legacy ?poseFit=1
 // link routes to that category; it no longer freezes or overlays the model.
 const poseFlags=new URLSearchParams(location.search);
+// HA2 uses the existing Lab only; never changes live gameplay defaults.
+const authoredLocomotionPreview=poseFlags.get('ha2')==='1';
+const authoredLocomotionLoad=Math.max(0,Math.min(1,Number(poseFlags.get('ha2Load'))||0));
 /** Explicit debugging only: no world-matrix sampling in normal Lab frames. */
 const poseTemporalEnabled=poseFlags.get('poseTemporal')==='1';
 const poseTemporalMonitor=new PoseTemporalMonitor();
@@ -2236,6 +2239,7 @@ function draw(){
     replayFeet:feet,
     pelvisYaw:state.pelvisYaw,
     hybridSupport:gaitReference.value==='candidate',
+    authoredLocomotionPreview,authoredLocomotionLoad,
     deterministic:true,shotHeading:motion.heading,
      equipment:currentKit,appearanceSeed:labPalette,wardrobe:wardrobeOptions,unifiedCarry:stagedCarry,
      faceStyle:choose<HTMLSelectElement>('faceTreatment').value as
@@ -2393,6 +2397,7 @@ function draw(){
   canvas.dataset.compareGaits=String(gaitComparing);
   canvas.dataset.silhouette=String(silhouettes);
   canvas.dataset.track=track;
+  canvas.dataset.authoredLocomotion=authoredLocomotionPreview?'ha2':'baseline';
   canvas.dataset.weaponHandling=selectedHandling??'automatic';
   canvas.dataset.handlingFrom=transition?.from??'';
   canvas.dataset.handlingTo=transition?.to??'';
