@@ -459,6 +459,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     if(postureRequest.coupled){
       const fraction=clamp(dy/postureRequest.hipY,0,1);
       frame.chest.position.y+=dy;
+      frame.chest.position.x+=postureRequest.chestForward*fraction;
       frame.chest.rotation.z+=postureRequest.torsoLean*fraction;
       frame.head.rotation.z+=postureRequest.headPitch*fraction;
     }
