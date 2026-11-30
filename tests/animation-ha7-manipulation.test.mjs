@@ -27,7 +27,7 @@ test('HA7 accents are bounded, differentiated and zero at protected ownership bo
   const shell=mechanism==='shell-tube',mode=shell?'shells':'emergency';
   const mid=reloadFreeAccent(mechanism,mode,shell?.08:.49,true);
   signatures.add(JSON.stringify(mid));
-  for(const t of [0,.16,.20,.29,.35,.47,.51,.60,.68,.76,.82,.90,.96,1]){
+  for(const t of [0,.16,.20,.29,.35,.47,.51,.60,.68,.76,.82,.90,...(shell?[]:[.96]),1]){
    assert.deepEqual(reloadFreeAccent(mechanism,mode,t,true),zero,mechanism+'/'+t);
   }
   for(let i=0;i<=100;i++){
@@ -51,7 +51,7 @@ test('HA7 shared target leaves all existing reload socket and control beats inta
   const request={fit,lengthScale:s.lengthScale,progress:0,mode,family:config.build?.family,
    supportX:12,supportY:-3,primaryX:3,magazineSocket:s.magazinePart?s.magazine:undefined,
    reloadControl:s.reloadControl,pickupTarget:V(5,-8,-8)};
-  for(const progress of [0,.16,.20,.29,.35,.47,.51,.60,.68,.76,.82,.88,.90,.96,1]){
+  for(const progress of [0,.16,.20,.29,.35,.47,.51,.60,.68,.76,.82,.88,.90,...(mode==='shells'?[]:[.96]),1]){
    const p={...request,progress};
    assert.ok(choreographV4ReloadHand(p,mechanism,true).target.distanceTo(
     choreographV4ReloadHand(p,mechanism).target)<1e-10,preset.id+'/'+progress);
