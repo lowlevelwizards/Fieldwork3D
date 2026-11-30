@@ -412,3 +412,12 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 .fw-studio-equipment[data-panel-kind=carry] .fw-field-inventory-zones button[aria-pressed=true]{border-color:#fff;background:var(--fw-panel-raised)}
 .fw-studio-equipment[data-panel-kind=carry] .fw-carry-zone-summary{font:500 11px var(--fw-font-menu);color:var(--fw-text-muted);line-height:1.3;overflow-wrap:anywhere}
 .fw-studio-equipment[data-panel-kind=carry] .fw-field-inventory-automatic-row button{min-height:44px}
+
+/* SX3: authored modal, independent of the viewport and drawer scroll. */
+.fw-studio-dialog{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(340px,calc(100% - 32px));max-height:calc(100dvh - 32px);overflow:auto;border:1px solid var(--fw-panel-border);border-radius:8px;background:var(--fw-panel-deep);color:var(--fw-text);padding:16px;font:700 14px var(--fw-font-menu)}
+.fw-studio-dialog::backdrop{background:#0d1718bb}
+.fw-studio-dialog form,.fw-studio-dialog label{display:grid;gap:10px}
+.fw-studio-dialog input{width:100%;min-width:0;min-height:44px;padding:8px;border-radius:4px;border:1px solid var(--fw-panel-border);background:var(--fw-panel);color:var(--fw-text);font-size:16px}
+.fw-studio-dialog-actions{display:flex;justify-content:flex-end;gap:6px}
+.fw-studio-dialog-actions button{min-height:44px;padding:6px 14px;border:1px solid var(--fw-panel-border);border-radius:4px;background:transparent;color:var(--fw-text);font:700 14px var(--fw-font-menu)}
+.fw-studio-dialog-actions button[type=submit]{background:var(--fw-brass);color:#192b24;border-color:transparent}
