@@ -494,15 +494,17 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
       for(const [key,label] of families){if(key!=='all'&&!metadata.some(m=>m.family===key))continue;const b=doc.createElement('button');b.type='button';b.textContent=label;b.dataset.weaponFamily=key;b.setAttribute('aria-pressed',String(state.familyId===key));b.addEventListener('click',()=>{if(key!==state.familyId)change({familyId:key});});rail.append(b);}
      }
      if(rail.childElementCount)weaponFilters.append(rail);
-     const search=doc.createElement('form');search.className='fw-studio-weapon-search';
+     const quick=doc.createElement('div');quick.className='fw-studio-weapon-quick';
+     const search=doc.createElement('form');search.className='fw-studio-weapon-search';search.hidden=!state.query;
+     const findToggle=doc.createElement('button');findToggle.type='button';findToggle.className='fw-studio-weapon-favorite';findToggle.textContent='Search';findToggle.setAttribute('aria-expanded',String(!search.hidden));findToggle.addEventListener('click',()=>{search.hidden=!search.hidden;findToggle.setAttribute('aria-expanded',String(!search.hidden));if(!search.hidden)input.focus();});quick.append(findToggle);
      const input=doc.createElement('input');input.type='search';input.placeholder='Find weapon or family';input.setAttribute('aria-label','Find weapon or family');input.value=state.query;input.autocomplete='off';
      const submit=doc.createElement('button');submit.type='submit';submit.textContent='Find';search.append(input,submit);
      search.addEventListener('submit',event=>{event.preventDefault();change({query:input.value.trim()});});
      if(state.query){const clear=doc.createElement('button');clear.type='button';clear.textContent='Clear';clear.addEventListener('click',()=>change({query:''}));search.append(clear);}
-     weaponFilters.append(search);
-     if(!current.arsenalDisabled){const library=doc.createElement('button');library.type='button';library.className='fw-studio-weapon-favorite';library.textContent='Saved builds';library.disabled=current.locked;library.addEventListener('click',()=>{if(!disposed&&!current.locked&&token===panelGeneration)actions.openArsenal('primary',true);});weaponFilters.append(library);}
+     weaponFilters.append(quick,search);
+     if(!current.arsenalDisabled){const library=doc.createElement('button');library.type='button';library.className='fw-studio-weapon-favorite';library.textContent='Saved builds';library.disabled=current.locked;library.addEventListener('click',()=>{if(!disposed&&!current.locked&&token===panelGeneration)actions.openArsenal('primary',true);});quick.append(library);}
      const filtered=new Map(current.sources);filtered.set('primary',{value:source.value,options:studioWeaponOptions(all,equipped,state,weaponFavorites)});gallerySources=filtered;
-     if(familyPreset(source.value)){const favorite=doc.createElement('button');favorite.type='button';favorite.className='fw-studio-weapon-favorite';favorite.textContent=weaponFavorites.has(source.value)?'★ Equipped weapon':'☆ Equipped weapon';favorite.setAttribute('aria-label',weaponFavorites.has(source.value)?'Remove equipped weapon from favorites':'Favorite equipped weapon');favorite.setAttribute('aria-pressed',String(weaponFavorites.has(source.value)));favorite.addEventListener('click',()=>{if(disposed||token!==panelGeneration)return;if(weaponFavorites.has(source.value))weaponFavorites.delete(source.value);else weaponFavorites.add(source.value);writeStudioWeaponFavorites(storage,weaponFavorites);change({});});weaponFilters.append(favorite);}
+     if(familyPreset(source.value)){const favorite=doc.createElement('button');favorite.type='button';favorite.className='fw-studio-weapon-favorite';favorite.textContent=weaponFavorites.has(source.value)?'★ Equipped weapon':'☆ Equipped weapon';favorite.setAttribute('aria-label',weaponFavorites.has(source.value)?'Remove equipped weapon from favorites':'Favorite equipped weapon');favorite.setAttribute('aria-pressed',String(weaponFavorites.has(source.value)));favorite.addEventListener('click',()=>{if(disposed||token!==panelGeneration)return;if(weaponFavorites.has(source.value))weaponFavorites.delete(source.value);else weaponFavorites.add(source.value);writeStudioWeaponFavorites(storage,weaponFavorites);change({});});quick.append(favorite);}
 
     }
    }
