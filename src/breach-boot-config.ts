@@ -79,7 +79,7 @@ export function parseBreachBootConfig(query:string|URLSearchParams):BreachBootCo
   coldBenchEnabled:params.get('coldBench')==='1',
   cpuTraceEnabled:params.get('cpuTrace')==='1',
   authoredTransitions:params.get('ha4')==='1',
-  authoredPosture:params.get('ha5')==='1',
+  authoredPosture:params.get('ha5')!=='0',
   focusFx:params.get('focusFx')
  });
 }
