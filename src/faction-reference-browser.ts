@@ -79,6 +79,7 @@ export class FactionReferenceBrowser{
  private readonly studioSelectors:HTMLElement;
  private readonly studioYears:HTMLElement;
  private studioSelectorOpen='';
+ private detailExpanded=false;
  private timelineHasMatch=true;
  private readonly summary:HTMLElement;
  private readonly apply:HTMLButtonElement;
@@ -224,7 +225,7 @@ export class FactionReferenceBrowser{
  hide(){this.clearProposal();this.root.hidden=true;}
  select(id:string){
   if(!FACTION_REFERENCES.some(x=>x.id===id))return;
-  this.clearProposal();this.chosen=id;
+  this.clearProposal();this.chosen=id;this.detailExpanded=false;
   const lineage=timelineForReference(id);
   if(lineage&&this.timelineMode){
    this.timelineOrganization.value=lineage.organizationId;
@@ -780,8 +781,7 @@ export class FactionReferenceBrowser{
       ' · TEMPORARY VISUAL PROXY (TRUE FAMILY NOT YET MODELED)')),
    el('p','reference-status',status==='missing-defining-assets'?
     'RECOGNIZABLE APPROXIMATION · DEFINING DETAILS MISSING':'RECOGNIZABLE APPROXIMATION'),
-   el('p','reference-sources',r.sourceNotes),
-   ...(r.gearFitNote?[el('p','reference-sources','GEAR MODEL FIT · '+r.gearFitNote)]:[])
+   ...(!this.hooks.studioPresentation?[el('p','reference-sources',r.sourceNotes),...(r.gearFitNote?[el('p','reference-sources','GEAR MODEL FIT · '+r.gearFitNote)]:[])]:[])
   );
   if(options.length>1){
    const section=el('div','reference-weapon-choices');
@@ -850,7 +850,8 @@ export class FactionReferenceBrowser{
   if(preview.incompatibleChannels.length||preview.technicalIssues.length)
    gear.append(el('p','reference-compat-warning','Preview compromises: '+
     [...preview.incompatibleChannels,...preview.technicalIssues].join(', ')));
-  this.detail.append(gear);
+  const inspection=el('div','reference-inspection');
+  inspection.append(gear);
   const attachments=el('div','reference-gap-list');
   attachments.append(el('strong','','VISIBLE WEAPON ART'));
   const installed=Object.entries(issued.weaponConfiguration.slots)
@@ -858,15 +859,16 @@ export class FactionReferenceBrowser{
   for(const [slot,id] of installed)
    attachments.append(el('span','',slot+' · '+(WEAPON_ATTACHMENTS[id]?.name??id)));
   attachments.append(el('small','reference-meta','Modeled preset only · not evidence of historical attachment issue'));
-  this.detail.append(attachments);
+  inspection.append(attachments);
   const missing=unresolvedReferenceGaps(r);
   if(missing.length){
    const block=el('div','reference-gap-list');
    block.append(el('strong','','MISSING VISUAL DETAILS'));
    for(const gap of missing)
     block.append(el('span','',gap.label+' · '+gap.importance));
-   this.detail.append(block);
+   inspection.append(block);
   }
+  if(this.hooks.studioPresentation){const details=el('details','reference-inspection-disclosure');details.open=this.detailExpanded;details.addEventListener('toggle',()=>{this.detailExpanded=details.open;});details.append(el('summary','','Equipment breakdown & source notes'),inspection,el('p','reference-sources',r.sourceNotes));if(r.gearFitNote)details.append(el('p','reference-sources','GEAR MODEL FIT · '+r.gearFitNote));this.detail.append(details);}else this.detail.append(inspection);
   if(fit.substituted.length||fit.lostPrints.length){
    const warnings=el('p','reference-compat-warning',
     'YOUR EQUIPPED KIT WILL SUBSTITUTE '+fit.substituted.length+
