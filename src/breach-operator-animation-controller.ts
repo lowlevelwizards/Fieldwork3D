@@ -86,7 +86,7 @@ import {choreographV4ReloadHand} from './breach-reload-v4-hand.ts';
 import {prepareOperatorPoseDecision,resolveOperatorPoseDecision}
  from './breach-pose-decision.ts';
 import {chooseTorsoAssist} from './breach-pose-v3-body-assist.ts';
-import {cachedCoupledUpperBody,cachedCoordinatedUpperBody,cachedSupportUpperBody,solveUnifiedFallbackArm,solveUnifiedRetentionArm,continuousElbowPole} from './breach-unified-upper-body.ts';
+import {cachedCoupledUpperBody,cachedCoordinatedUpperBody,cachedSupportUpperBody,solveUnifiedFallbackArm,solveUnifiedRetentionArm,continuousElbowPole,steadyCarryBends} from './breach-unified-upper-body.ts';
 import type {solveV3CoordinatedPose} from './breach-pose-v3-coordinated.ts';
 import {ANATOMY,elbowCorridor,equipmentStockPush} from './breach-anatomy.ts';
 import {handlingProfile} from './breach-handling-profiles.ts';
@@ -423,6 +423,16 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   // same fixed-step weapon solution used by ballistics.
   const freeMotion=p.down||p.surrender||p.firing?0:
     clamp((.32-aimLevel)/.32,0,1);
+  // HA18: the body already transmits ground impacts. Do not amplify the
+  // same foot impulse a second time in an independently rattling rifle.
+  // This changes only free carry; aim, shots and authored inspection stay exact.
+  const steadyCarryMotion=p.steadyUpperBody!==false&&!!p.replayFeet&&
+    !p.handlingOverride&&!p.unarmedPreview&&!p.aiming&&!p.firing&&
+    (handling==='low'||handling==='high'||handling==='ready')&&
+    !p.down&&!p.surrender&&!reloadActive&&!treatmentActive&&!throwActive&&
+    !doorActive&&!equipmentActive&&!physicalContact&&!transportContact&&!loaded&&
+    !p.secondaryReload&&!p.lockpickActive&&!p.obstruction&&!p.clearanceBlocked;
+  const carrySway=steadyCarryMotion?.32:1;
   frame.chest.position.y=26-crouch+idleLife.breathe+motion.pelvisY*.5+
     motion.chestLift*freeMotion*1.4-
     bash.brace*.4-buckle*7-kneelChestDrop+mannequinLift-
@@ -779,8 +789,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     shortFrom:p.clearanceShortFrom??shortStockSourceHandling(
       p.aimBlend??(p.aiming?1:0),moving,p.weapon,!!p.friendlyNear),
     relaxedLowReady,
-    swayYaw:authoringCarry?0:motion.weaponYaw*freeMotion,
-    swayPitch:authoringCarry?0:motion.weaponPitch*freeMotion,
+    swayYaw:authoringCarry?0:motion.weaponYaw*freeMotion*carrySway,
+    swayPitch:authoringCarry?0:motion.weaponPitch*freeMotion*carrySway,
     armorPush:equipmentStockPush(p.equipment),
     // Non-firing movement and manipulation cannot retain stale visual ADS.
     // This affects only carry presentation, never shot-time muzzle authority.
@@ -1454,6 +1464,16 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       !!physicalContact||!!transportContact||!!loaded||!!p.secondaryReload||!!p.lockpickActive||
       !!kick||bash.active||!!p.studioGesture||!!p.civilianGesture,
     unarmed:p.unarmedPreview});
+  // Low/high carry already has a single authored gun seat. Reuse a stable
+  // validated neutral bend, rather than re-ranking elbow silhouettes on
+  // every footfall. Keep action owners and explicit stance bridges intact.
+  const steadyBends=steadyCarryMotion&&aimLevel<.01&&!authoredSuppressed&&
+    !activeTransition&&!carryTransitionActive&&!retention&&!secondaryTarget&&
+    !p.primaryGrounded&&!p.poseV3StrictContact&&dynamicEnvelope&&
+    (handling==='low'||handling==='high')?steadyCarryBends(r,{
+      weapon:p.weapon,configuration:config,handling,envelope:dynamicEnvelope,
+      shoulders:[shoulderFor(0),shoulderFor(1)],
+      armorPush:equipmentStockPush(p.equipment),visual:!!p.poseV3Preview}):null;
   for(let i=0;i<2;i++){
     const sign=i===0?-1:1,arm=r.arms[i];
     if(p.transportPatient&&p.down){
@@ -1805,6 +1825,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       sourceContinuity:!!sourceArm&&!!activeTransition&&
         activeTransition.alpha<1,
       transitionPhase:activeTransition?.alpha,
+      steadyBend:steadyBends?.[i],
       liveContinuity:!p.deterministic&&!discontinuity&&!!r.lastPose&&
         !reloadActive&&!reaching&&!p.firing,
       outboardFiring:handling==='short'&&i===1,
