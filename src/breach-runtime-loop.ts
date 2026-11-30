@@ -418,7 +418,8 @@ function tick(now:number){
       !replaying?recorder.motion.presentation(Math.max(0,
         state.phase==='running'?
           state.seconds-(1-Math.min(1,accum*60))/60:
-          state.seconds),state.operators.map(a=>a.id),false):null,
+          state.seconds),state.operators.map(a=>a.id),false,
+          typeof location!=='undefined'&&new URLSearchParams(location.search).get('ha4')==='1'):null,
       // Director CAM uses personal sight only for its rendered view.
       // The replay-wide TEAM/FULL preference is never silently mutated.
       replaying?(replayCamera.directorCamDisclosure()??
