@@ -16,7 +16,7 @@ import type {SecondarySwitchState} from './secondary-switching.ts';
 import type {SecondaryTimedReload} from './secondary-timed-reload.ts';
 import type {LabPistolContacts} from './secondary-upper-body-pose.ts';
 import type {ReplayFeet} from './breach-replay-motion.ts';
-import type {MomentumEnvelope} from './breach-motion-transitions.ts';
+import type {MomentumEnvelope,MomentumChoreography} from './breach-motion-transitions.ts';
 import type {ReloadMode} from './breach-magazines.ts';
 import type {BashRole,GlassBashContact} from './breach-contact-reactions.ts';
 import type {Handling,HandlingIntent} from './breach-weapon-pose.ts';
@@ -164,6 +164,9 @@ export type OperatorPose={
   authoredLocomotionPreview?:boolean;
   /** HA3 lower-body audition; not enabled in production until accepted. */
   authoredLowerBodyPreview?:boolean;
+  /** HA4 transition audition, driven by recorded acceleration and foot cues. */
+  authoredTransitionPreview?:boolean;
+  momentumChoreography?:MomentumChoreography;
   /** HA2 diagnostic visual load fraction, not gameplay encumbrance. */
   authoredLocomotionLoad?:number;
   /** Opt-in to contact-position weight transfer for lab candidate only. */
