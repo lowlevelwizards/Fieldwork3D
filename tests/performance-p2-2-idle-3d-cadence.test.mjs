@@ -36,7 +36,8 @@ test('P2.2 tactical RAF, UI and camera responsiveness survive skipped idle 3D',(
  const stage={setMiniatureFocusContext(){events.push('focus');},
   update(_s,_selected,dt){events.push('3d');sceneDeltas.push(dt);}};
  const recorder={duration:1,frames:[],motion:{stepEventCount:0,
-  presentation(){return null;}}};
+  presentation(){return null;}},
+  presentation(...args){return this.motion.presentation(...args);}};
  const before=performance.now(),base=before+10;
  let runtime;
  try{
