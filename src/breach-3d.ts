@@ -210,11 +210,13 @@ export class TacticalScene3D{
   private readonly presentationSight=new PresentationSightMemo();
   // Active live frames benefit from exact-coordinate sharing; planning
   // already has the P1 epoch cache. Explicit 0 retains the diagnostic A/B.
-  private readonly authoredNpcPreview=new URLSearchParams(location.search).get('ha11')==='1';
-  private readonly authoredTraumaPreview=new URLSearchParams(location.search).get('ha10')==='1';
-  private readonly authoredInteractionPreview=new URLSearchParams(location.search).get('ha9')==='1';
+  private readonly authoredLocomotionPreview=new URLSearchParams(location.search).get('ha2')!=='0';
+  private readonly authoredLowerBodyPreview=new URLSearchParams(location.search).get('ha3')!=='0';
+  private readonly authoredNpcPreview=new URLSearchParams(location.search).get('ha11')!=='0';
+  private readonly authoredTraumaPreview=new URLSearchParams(location.search).get('ha10')!=='0';
+  private readonly authoredInteractionPreview=new URLSearchParams(location.search).get('ha9')!=='0';
   private readonly authoredIdlePreview=new URLSearchParams(location.search).get('ha8')!=='0';
-  private readonly authoredManipulationPreview=new URLSearchParams(location.search).get('ha7')==='1';
+  private readonly authoredManipulationPreview=new URLSearchParams(location.search).get('ha7')!=='0';
   private readonly authoredHandlingPreview=new URLSearchParams(location.search).get('ha6')!=='0';
   private readonly v19FrameSight=new URLSearchParams(location.search).get('v19FrameSight')!=='0';
   /** Reused every 3D frame; occupancy only affects roof presentation. */
@@ -2533,6 +2535,7 @@ export class TacticalScene3D{
       scene:this.scene,actors:this.actors,civilianRigs:this.civilianRigs,
       actorIds:this.frameActorIds,civilianIds:this.frameCivilianIds,
       authoredNpc:this.authoredNpcPreview,
+      npcHistory:!replay,
       retireMissingHostile:id=>this.retireHostileActor(id)
     },omniscient,replayDisclosurePolicy);
     if(s.rescue&&!s.civilians.some(c=>c.rescueTarget)){
@@ -2916,7 +2919,8 @@ export class TacticalScene3D{
         // This changes rendered anatomy only, not fixed-step ammo/shot.
         poseV3Preview:true,poseV4ReloadPreview:true,
         // HA2: live and recorded playback use the same contact-driven presentation.
-        authoredLocomotionPreview:true,
+        authoredLocomotionPreview:this.authoredLocomotionPreview,
+        authoredLowerBodyPreview:this.authoredLowerBodyPreview,
         authoredTransitionPreview:!!(replay?.momentumChoreography??liveMotion?.momentumChoreography),
         authoredPosturePreview:!!(replay?.postureWeights??liveMotion?.postureWeights),
         authoredHandlingPreview:this.authoredHandlingPreview,
@@ -2924,6 +2928,7 @@ export class TacticalScene3D{
         authoredIdlePreview:this.authoredIdlePreview,
         authoredInteractionPreview:this.authoredInteractionPreview,
         authoredTraumaPreview:this.authoredTraumaPreview,
+        npcHistory:!replay,
         npcExpressionEvidence:this.authoredNpcPreview&&actor.side==='red'?
           {kind:'hostile',physical:hostilePhysicalityAt(actor,poseSeconds)}:undefined,
         authoredPostureWeight:replay?.postureWeights?.[actor.id]??liveMotion?.postureWeights?.[actor.id],

@@ -118,15 +118,15 @@ let wardrobeOptions:WardrobeOptions=initialWardrobe();
 const poseFlags=new URLSearchParams(location.search);
 // HA2 uses the existing Lab only; never changes live gameplay defaults.
 const authoredLocomotionPreview=poseFlags.get('ha2')!=='0';
-const authoredLowerBodyPreview=poseFlags.get('ha3')==='1';
-const authoredTransitionPreview=poseFlags.get('ha4')==='1';
+const authoredLowerBodyPreview=poseFlags.get('ha3')!=='0';
+const authoredTransitionPreview=poseFlags.get('ha4')!=='0';
 const authoredPosturePreview=poseFlags.get('ha5')!=='0';
 const authoredHandlingPreview=poseFlags.get('ha6')!=='0';
-const authoredManipulationPreview=poseFlags.get('ha7')==='1';
+const authoredManipulationPreview=poseFlags.get('ha7')!=='0';
 const authoredIdlePreview=poseFlags.get('ha8')!=='0';
-const authoredInteractionPreview=poseFlags.get('ha9')==='1';
-const authoredTraumaPreview=poseFlags.get('ha10')==='1';
-const authoredNpcPreview=poseFlags.get('ha11')==='1';
+const authoredInteractionPreview=poseFlags.get('ha9')!=='0';
+const authoredTraumaPreview=poseFlags.get('ha10')!=='0';
+const authoredNpcPreview=poseFlags.get('ha11')!=='0';
 const authoredLocomotionLoad=Math.max(0,Math.min(1,Number(poseFlags.get('ha2Load'))||0));
 /** Explicit debugging only: no world-matrix sampling in normal Lab frames. */
 const poseTemporalEnabled=poseFlags.get('poseTemporal')==='1';

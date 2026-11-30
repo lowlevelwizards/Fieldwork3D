@@ -179,6 +179,8 @@ export type OperatorPose={
   /** HA10 contact-safe trauma presentation candidate. */
   authoredTraumaPreview?:boolean;
   /** HA11 optional evidence-scoped NPC expression. */
+  /** Explicitly allow the live NPC display handoff, never a historical seek. */
+  npcHistory?:boolean;
   npcExpressionEvidence?:import('./breach-authored-npc.ts').NpcExpressionEvidence;
   authoredPostureWeight?:number;
   momentumChoreography?:MomentumChoreography;

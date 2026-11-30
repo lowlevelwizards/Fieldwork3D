@@ -291,6 +291,7 @@ function blendCompletePoseOutput(output:MutableOutput,p:OperatorPose,
  */
 function blendNpcPoseHandoff(output:MutableOutput,p:OperatorPose):void{
  const key=p.npcTransitionKey;
+ if(p.npcExpressionEvidence&&!p.npcHistory){output.npcKey=key??null;output.npcStart=null;return;}
  if(!key){output.npcKey=null;output.npcStart=null;return;}
  if(!output.valid){output.npcKey=key;return;}
  const prev=output.lastVisualSeconds;

@@ -131,7 +131,7 @@ export function createCivilianRig(c:CivilianActor,useSharedCharacter=false):Civi
  * movement, damage, sight, rescue and replay data are untouched.
  */
 function updateSharedCivilianRig(r:UnifiedCivilianRig,c:CivilianActor,now:number,
- replayFeet?:[FootTarget,FootTarget],transportPatient?:TransportPatientPose,authoredNpc=false){
+ replayFeet?:[FootTarget,FootTarget],transportPatient?:TransportPatientPose,authoredNpc=false,npcHistory=false){
  const physical=civilianPhysicalityAt(c,now);
  const pose=physical.pose;
  const down=pose==='down'||pose==='carried'||pose==='dragged';
@@ -168,6 +168,7 @@ function updateSharedCivilianRig(r:UnifiedCivilianRig,c:CivilianActor,now:number
   transportPatient,
   down,surrender:secured&&physical.kneel>.001,aiming:false,firing:false,
   civilianGesture:gesture,
+  npcHistory,
   npcExpressionEvidence:authoredNpc?{kind:'civilian',physical,seed:c.appearanceSeed,age:now-c.stateSince}:undefined,
   // Named physical state/gesture handoff uses the same displayed pose
   // buffers as operators. No simulation clock, extra foot solver or
@@ -228,9 +229,9 @@ export function disposeCivilianRig(r:CivilianRig):void{
 }
 export function updateCivilianRig(r:CivilianRig,
  c:CivilianActor,now:number,
-  replayFeet?:[FootTarget,FootTarget],transportPatient?:TransportPatientPose,authoredNpc=false):void{
+  replayFeet?:[FootTarget,FootTarget],transportPatient?:TransportPatientPose,authoredNpc=false,npcHistory=false):void{
  if('character' in r){
-  updateSharedCivilianRig(r,c,now,replayFeet,transportPatient,authoredNpc);
+  updateSharedCivilianRig(r,c,now,replayFeet,transportPatient,authoredNpc,npcHistory);
   return;
  }
  r.root.position.set(c.p.x,0,c.p.y);

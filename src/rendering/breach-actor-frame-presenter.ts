@@ -22,6 +22,7 @@ export type ActorSceneReconciliationHost<T extends FrameActorVisual>={
   * Preloaded friendly rigs intentionally survive for the next session. */
  retireMissingHostile?:(id:string)=>void;
  authoredNpc?:boolean;
+ npcHistory?:boolean;
 };
 export function reconcileSceneActorLifetimes<T extends FrameActorVisual>(
  s:Session,host:ActorSceneReconciliationHost<T>,omniscient:boolean,
@@ -59,6 +60,6 @@ export function reconcileSceneActorLifetimes<T extends FrameActorVisual>(
    // Hidden rigs have no draw/physics effect; re-pose on the very first
    // visible frame (including replay seeks) rather than every hidden RAF.
    rig.root.visible=visible;
-   if(visible)updateCivilianRig(rig,civil,s.seconds,undefined,readTransportPatientPose(civil,s.operators),host.authoredNpc);
+   if(visible)updateCivilianRig(rig,civil,s.seconds,undefined,readTransportPatientPose(civil,s.operators),host.authoredNpc,host.npcHistory);
  }
 }
