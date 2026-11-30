@@ -88,7 +88,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   const setDrawerSuggested=(expanded:boolean)=>{drawerSuggested=expanded?1:0;syncDrawer();};
   const changeDrawer=(size:number)=>{drawerOverride=Math.max(0,Math.min(2,size)) as DrawerSize;syncDrawer();};
   const viewportHeight=()=>doc.defaultView?.innerHeight??root.clientHeight;
-  const dragLimit=(height:number)=>Math.max(120,Math.min(Math.max(120,Math.min(viewportHeight()*.68,viewportHeight()-210)),height));
+  const dragLimit=(height:number)=>Math.max(120,Math.min(Math.max(120,Math.min(viewportHeight()*.64,viewportHeight()-270)),height));
   const endDrag=()=>{dragStart=null;root.style.removeProperty('--studio-drawer-drag-height');delete root.dataset.drawerDragging;};
   drawerGrip.addEventListener('click',()=>{if(dragHandled){dragHandled=false;return;}changeDrawer((currentDrawer()+1)%3);});
   drawerGrip.addEventListener('keydown',e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();changeDrawer(currentDrawer()+(e.key==='ArrowUp'?1:-1));}});
@@ -97,8 +97,9 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   drawerGrip.addEventListener('pointerup',e=>{if(dragStart!==null){const delta=dragStart-e.clientY;if(Math.abs(delta)>22){const step=Math.abs(delta)>viewportHeight()*.22?2:1;changeDrawer(currentDrawer()+Math.sign(delta)*step);dragHandled=true;}endDrag();}});
   drawerGrip.addEventListener('pointercancel',()=>{endDrag();dragHandled=false;});
   drawerGrip.addEventListener('lostpointercapture',()=>{if(dragStart!==null)endDrag();});
-  drawer.append(drawerGrip);syncDrawer();
-  const subnav=doc.createElement('nav');subnav.className='fw-studio-subcategories';subnav.setAttribute('aria-label','Equipment subcategories');drawer.append(subnav);
+  const drawerBody=doc.createElement('div');drawerBody.className='fw-studio-drawer-body';
+  drawer.append(drawerGrip,drawerBody);syncDrawer();
+  const subnav=doc.createElement('nav');subnav.className='fw-studio-subcategories';subnav.setAttribute('aria-label','Equipment subcategories');drawerBody.append(subnav);
   const groupMemory=new Map<string,LoadoutSlot>();
   const tabs=ports.appearance?doc.createElement('nav'):null;
   const itemPicker=ports.appearance?doc.createElement('nav'):null;
@@ -109,12 +110,12 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   const weaponFavorites=readStudioWeaponFavorites(storage);
   const appearanceHost=tabs?doc.createElement('div'):null;
   if(tabs&&appearanceHost){tabs.className='fw-studio-drawer-tabs';tabs.setAttribute('aria-label','Customization options');
-   itemHost.className='fw-studio-item-host';appearanceHost.className='fw-studio-appearance-host';drawer.append(tabs,weaponFilters,itemHost,appearanceHost);if(itemPicker)tabs.before(itemPicker);}
-  if(!tabs&&itemHost!==drawer)drawer.append(weaponFilters,itemHost);
+   itemHost.className='fw-studio-item-host';appearanceHost.className='fw-studio-appearance-host';drawerBody.append(tabs,weaponFilters,itemHost,appearanceHost);if(itemPicker)tabs.before(itemPicker);}
+  if(!tabs)drawerBody.append(weaponFilters,itemHost);
   const tabMemory=new Map<string,AppearanceTab>();
   let panelGeneration=0;
   const referenceHost=ports.references||ports.carry||ports.presets?doc.createElement('div'):null;
-  if(referenceHost){referenceHost.className='fw-studio-reference-host';referenceHost.hidden=true;drawer.append(referenceHost);}
+  if(referenceHost){referenceHost.className='fw-studio-reference-host';referenceHost.hidden=true;drawerBody.append(referenceHost);}
   let referenceActive=false,referenceSession:{dispose:()=>void}|null=null,referenceGeneration=0;
   const note=doc.createElement('p');note.setAttribute('role','status');note.hidden=true;
   const identity=doc.createElement('div');identity.className='fw-studio-equipment-identity';
@@ -291,7 +292,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   }
   function openReference(kind:'references'|'carry'|'presets'='references'){
    const mount=ports[kind];if(disposed||referenceActive||comparing||!snapshot||!referenceHost||!mount)return;
-   const id=snapshot.member.id,token=++referenceGeneration;referenceActive=true;setViewOpen(false);updateComparisonButton();
+   const id=snapshot.member.id,token=++referenceGeneration;drawerBody.scrollTop=0;referenceActive=true;setViewOpen(false);updateComparisonButton();
    identityOpen=false;setColorOpen(false);if(kind!=='carry')libraryChoice=kind;
    panelGeneration++;workspace.retireGallery();gallery=null;if(appearanceHost)clearStudioAppearance(appearanceHost);
    subnav.hidden=true;weaponFilters.hidden=true;if(tabs)tabs.hidden=true;if(itemPicker)itemPicker.hidden=true;itemHost.hidden=true;if(appearanceHost)appearanceHost.hidden=true;
@@ -329,7 +330,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    const group=identityOpen?undefined:STUDIO_GROUPS.find(g=>selected!==null&&g.slots.includes(selected));
    for(const [key,button] of controls)button.setAttribute('aria-pressed',String(group?.id===key));
    const preview=workspace.preview;
-   if(lastContextSlot!==selected){lastContextSlot=selected;activeCameraComponent='equipment';activeCameraDetail='';}
+   if(lastContextSlot!==selected){drawerBody.scrollTop=0;lastContextSlot=selected;activeCameraComponent='equipment';activeCameraDetail='';}
    preview?.clearTransientSelection();
    if(!selected){identityFace=false;syncClothes();drawer.hidden=true;gallery=null;workspace.retireGallery();preview?.focusOn('full');return;}
    drawer.hidden=false;setDrawerSuggested(false);itemHost.hidden=false;preview?.setSelectedSlot(selected);
