@@ -136,7 +136,7 @@ try{
     assert.equal(await page.locator('.fw-studio-carry-heading strong').textContent(),'Carried Equipment');
     assert.ok(await page.locator('.fw-carry-zone-summary').count()>0,'missing storage contents summary');
     const carriers=page.locator('.fw-field-inventory-zones [data-carrier]');assert.equal(await carriers.locator('xpath=self::*[@aria-pressed="true"]').count(),1);
-    if(await carriers.count()>1){const target=carriers.locator('xpath=self::*[@aria-pressed="false"]').first();await target.click();assert.equal(await target.getAttribute('aria-pressed'),'true');assert.equal(await carriers.locator('xpath=self::*[@aria-pressed="true"]').count(),1);assert.ok((await page.locator('.fw-field-inventory-carrier-contents strong').textContent()).endsWith(' contents'));}
+    if(await carriers.count()>1){const carrierId=await carriers.locator('xpath=self::*[@aria-pressed="false"]').first().getAttribute('data-carrier');assert.ok(carrierId);const target=carriers.locator('xpath=self::*[@data-carrier="'+carrierId+'"]');await target.click();assert.equal(await target.getAttribute('aria-pressed'),'true','clicked carrier was not selected');assert.equal(await carriers.locator('xpath=self::*[@aria-pressed="true"]').count(),1);assert.ok((await page.locator('.fw-field-inventory-carrier-contents strong').textContent()).endsWith(' contents'));}
     assert.equal(await page.locator('.fw-field-inventory-automatic-details').count(),0,'duplicated inventory disclosure');
     await page.screenshot({path:output+'/desktop-carry.png'});
     await page.getByRole('button',{name:'BACK TO ITEMS',exact:true}).click();
