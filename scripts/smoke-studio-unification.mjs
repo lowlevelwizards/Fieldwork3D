@@ -128,6 +128,7 @@ try{
     await page.getByRole('button',{name:'LIBRARY',exact:true}).click();
     await page.getByRole('button',{name:'Historical references',exact:true}).click();
     await page.locator('.fw-studio-reference-host .reference-list').waitFor({state:'visible'});
+    const references=page.locator('.fw-studio-reference-host');assert.ok(await references.locator('.reference-historical-panel').isHidden(),'research crowded the default look gallery');await references.getByRole('button',{name:'Research & compare',exact:true}).click();assert.ok(await references.locator('.reference-historical-panel').isVisible());assert.ok(await references.locator('.reference-list').isHidden());await references.getByRole('button',{name:'Browse looks',exact:true}).click();assert.ok(await references.locator('.reference-list').isVisible());assert.ok(await references.locator('.reference-historical-panel').isHidden());
     await page.screenshot({path:output+'/desktop-references.png'});
     await page.getByRole('button',{name:'BACK TO CUSTOMIZE',exact:true}).click();
     await page.getByRole('button',{name:'Operator actions',exact:true}).click();
