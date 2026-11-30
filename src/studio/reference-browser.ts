@@ -20,9 +20,12 @@ export function mountStudioReferences(host:HTMLElement,ports:{
  };
  const apply=(selection:ReferenceSelection)=>{
   if(!read()||ports.locked())return;
-  if(selection.kind==='proposal-equipment'&&(ports.canApplyEquipment?.()===false||!window.confirm('Stage the supported historical proposal? Existing gear and carry may change.')))return;
-  if(ports.apply(selection))ports.close('Historical derivative applied · undo available.');
-  else status.textContent='No change applied. Check proposal compatibility and carry fit.';
+  const stage=()=>{if(!read()||ports.locked()||selection.kind==='proposal-equipment'&&ports.canApplyEquipment?.()===false)return;if(ports.apply(selection))ports.close('Historical derivative applied · undo available.');else status.textContent='No change applied. Check proposal compatibility and carry fit.';};
+  if(selection.kind!=='proposal-equipment'){stage();return;}
+  if(ports.canApplyEquipment?.()===false||host.querySelector('dialog[open]'))return;
+  const doc=host.ownerDocument,dialog=doc.createElement('dialog');dialog.className='fw-studio-dialog';dialog.setAttribute('aria-label','Stage historical proposal');
+  const form=doc.createElement('form');const title=doc.createElement('strong');title.textContent='Stage supported equipment';const note=doc.createElement('p');note.textContent='Existing gear and carry may change. The proposal is a research-informed derivative, not proof of a complete historical kit.';
+  const actions=doc.createElement('div');actions.className='fw-studio-dialog-actions';const cancel=doc.createElement('button');cancel.type='button';cancel.textContent='Cancel';cancel.addEventListener('click',()=>dialog.close());const yes=doc.createElement('button');yes.type='submit';yes.textContent='Confirm';actions.append(cancel,yes);form.append(title,note,actions);dialog.append(form);dialog.addEventListener('close',()=>dialog.remove(),{once:true});form.addEventListener('submit',e=>{e.preventDefault();dialog.close();stage();});host.append(dialog);dialog.showModal();cancel.focus();
  };
  browser=new FactionReferenceBrowser(panel,{
   studioPresentation:true,
