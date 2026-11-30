@@ -415,11 +415,11 @@ function tick(now:number){
         {previous:previousRenderActors,previousDoors:previousRenderDoors??undefined,
           alpha:Math.min(1,accum*60)}:null,
       // Pausing the encounter must NOT switch to render-local footsteps.
-      !replaying?recorder.motion.presentation(Math.max(0,
+      !replaying?recorder.presentation(Math.max(0,
         state.phase==='running'?
           state.seconds-(1-Math.min(1,accum*60))/60:
           state.seconds),state.operators.map(a=>a.id),false,
-          config.boot.authoredTransitions):null,
+          config.boot.authoredTransitions,config.boot.authoredPosture):null,
       // Director CAM uses personal sight only for its rendered view.
       // The replay-wide TEAM/FULL preference is never silently mutated.
       replaying?(replayCamera.directorCamDisclosure()??
