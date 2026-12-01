@@ -71,6 +71,28 @@ try{
   await page.evaluate(()=>localStorage.removeItem('fieldwork.runtime-weapon-poses.draft.v3'));
   await page.reload({waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>document.querySelector('#preview')?.dataset.ready==='true');
+  // W7: recover the exact unsaved stance and selection without publishing.
+  await page.locator('#wbWeapon').selectOption('hk-g3');
+  await page.locator('#wbPoseSlot').selectOption('ads');
+  await page.locator('[data-target=stock]').click();
+  await page.locator('#xyzControls input[type=number]').first().fill('4.73');
+  await page.locator('#xyzControls input[type=number]').first().dispatchEvent('change');
+  await page.waitForFunction(()=>{const s=JSON.parse(localStorage.getItem('fieldwork.pose-workbench.session.v1')||'null');return s?.edits.some(e=>e.pose.preset==='hk-g3'&&e.slot==='ads'&&e.pose.targets.stock[0]===4.73);});
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>document.querySelector('#preview')?.dataset.ready==='true');
+  if(await page.locator('#wbWeapon').inputValue()!=='hk-g3'||await page.locator('#wbPoseSlot').inputValue()!=='ads')throw Error('Session failed to restore weapon and stance');
+  if(Number(await page.locator('#xyzControls input[type=number]').first().inputValue())!==4.73)throw Error('Recovered stance lost exact edit');
+  if(await page.evaluate(()=>!!localStorage.getItem('fieldwork.runtime-weapon-poses.v3')))throw Error('Session recovery published gameplay unexpectedly');
+  await workspace('files');
+  await page.locator('#wbExportBackup').click();
+  const backup=JSON.parse(await page.locator('#poseJson').inputValue());
+  if(backup.kind!=='fieldwork-workbench-backup'||!backup.session.edits.some(e=>e.pose.preset==='hk-g3'&&e.slot==='ads'))throw Error('Backup lost recovered edit');
+  await page.locator('#wbWeapon').selectOption('ar-m4a1');
+  await page.locator('#wbPoseSlot').selectOption('ready');
+  page.once('dialog',d=>d.accept());
+  await page.locator('#wbImportBackup').click();
+  if(await page.locator('#wbWeapon').inputValue()!=='hk-g3')throw Error('Workspace restore lost selection');
+  await page.locator('#wbWeapon').selectOption('ar-m4a1');
   // PW v3: actual new path, separate draft and publication, real track.
   await page.locator('#wbPoseSlot').selectOption('ready');
   await page.locator('#wbSaveSlot').click();
