@@ -64,7 +64,7 @@ import {interpolateWeaponCarry,lowReadyBlendPhase}
  from './breach-low-ready-transition.ts';
 import {bodyFromContacts} from './breach-body-motion.ts';
 import {cohesiveTorso,cohesiveSupportFit,cohesiveCarryContacts} from './breach-cohesive-carry.ts';
-import {sampleCarryCadence,naturalCarryTorso,naturalPelvisSide,passiveCarryTurn,passiveChestTurn} from './breach-natural-locomotion.ts';
+import {sampleCarryCadence,naturalCarryTorso,samplePelvisCadence,naturalPelvisSide,passiveCarryTurn,passiveChestTurn} from './breach-natural-locomotion.ts';
 import {sampleAuthoredLocomotion} from './breach-authored-locomotion.ts';
 import {composeBodyLayer} from './breach-body-choreography.ts';
 import {sampleAuthoredTransitions} from './breach-authored-transitions.ts';
@@ -274,7 +274,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     (!p.retentionTransition||p.retentionTransition.weight===0&&p.retentionTransition.mode===null&&p.retentionTransition.desired===null);
   // Use the recorded phase evidence, even when an old contact needs the
   // existing position guard. A reset shoe must not also flip the hip pulse.
-  const pelvisCadence=p.replayFeet?sampleCarryCadence(p.replayFeet,physicalSpeed,p.turning):cadence;
+  const pelvisCadence=samplePelvisCadence(p.replayFeet??targets);
   const pelvisSide=sampleOperatorPelvisSide(r,p,pelvisEligible?
     naturalPelvisSide(pelvisCadence,p.gait,p.posture,p.injury):undefined,dt,discontinuity);
   const turn=turnHierarchy({pelvisYaw:headingYaw,

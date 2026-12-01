@@ -30,7 +30,7 @@ for(const track of ['walk','run','stop','strafe-reverse']){
      if(last){const dz=z-last.z;delta.push(Math.abs(dz));chestAngles.push(r.chest.quaternion.angleTo(last.chest));if(Math.abs(dz)>peak){peak=Math.abs(dz);peakTime=seconds;}if(lastDelta!==null)rattle.push(Math.abs(dz-lastDelta));lastDelta=dz;}
      last={z,chest:r.chest.quaternion.clone()};
     }
-    if(mode==='ha21'){assert.ok(stats(side).max<=.300001,'bounded hip '+track+' '+context);assert.ok(stats(waist).max<=.045001,'coupled waist '+track+' '+context);assert.ok(stats(delta).max<=.20,'no lateral pop '+track+' '+context);}
+    if(mode==='ha21'){assert.ok(stats(side).max<=.300001,'bounded hip '+track+' '+context);assert.ok(stats(waist).max<=.045001,'coupled waist '+track+' '+context);assert.ok(stats(delta).max<=.20,'no lateral pop '+track+' '+context+' max='+stats(delta).max+' t='+peakTime);}
     result[mode]={side:stats(side),delta:stats(delta),rattle:stats(rattle),waist:stats(waist),chestAngle:stats(chestAngles),peakTime,reach};
    }finally{r.dispose();}
   }

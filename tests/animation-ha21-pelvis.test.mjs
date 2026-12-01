@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {sampleCarryCadence,naturalPelvisSide,approachPelvisSide} from '../src/breach-natural-locomotion.ts';
+import {sampleCarryCadence,samplePelvisCadence,naturalPelvisSide,approachPelvisSide} from '../src/breach-natural-locomotion.ts';
 import {createOperatorRig,poseOperator} from '../src/breach-operator-rig.ts';
 import {LabDistanceMotionCache} from '../src/breach-lab-tracks.ts';
 import {initialWeaponConfiguration} from '../src/equipment-weapon-assemblies.ts';
@@ -35,4 +35,13 @@ test('HA21 actual Lab HOLD and gameplay carry share centered hips; shoes and fir
    }
   }
  }finally{a.dispose();b.dispose();}
+});
+
+test('HA21b motor stop does not cut off the launched hip transfer; recovery settles it',()=>{
+ const foot=(phase,progress)=>({phase,progress,contact:phase!=='swinging',position:{x:0,y:0},height:0,worldYaw:0});
+ const feet=[foot('swinging',.6),foot('planted',1)];
+ const hip=naturalPelvisSide(samplePelvisCadence(feet),'walk','stand',0);
+ assert.ok(hip>.1);
+ assert.equal(naturalPelvisSide(samplePelvisCadence([foot('recovering',1),feet[1]]),'walk','stand',0),0);
+ assert.equal(naturalPelvisSide(samplePelvisCadence([foot('planted',1),feet[1]]),'walk','stand',0),0);
 });

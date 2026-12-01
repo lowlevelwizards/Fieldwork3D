@@ -30,6 +30,12 @@ export function sampleCarryCadence(feet:readonly [FootTarget,FootTarget],speed:n
 /** HA21: the hip travels only a small fraction of its 9.6-unit width.
  * Broad contact pulse, independent of the weapon's ready/low/high mode.
  * No support-centroid division, binary bearing-side choice or extra sway. */
+/** Keep a launched step's lateral expression through landing/recovery,
+ * even when instantaneous motor velocity falls to zero. A planted pair
+ * already evaluates to zero. No extra state or replay clock required. */
+export function samplePelvisCadence(feet:readonly [FootTarget,FootTarget]):CarryCadence{
+ return sampleCarryCadence(feet,22,0);
+}
 export function naturalPelvisSide(c:CarryCadence,gait:'walk'|'run'|'pie'|'squeeze'|undefined,posture:'stand'|'crouch',injury:number):number{
  const amplitude=gait==='run'?.30:gait==='pie'||gait==='squeeze'?.14:.25;
  return Math.max(-1,Math.min(1,c.transfer))*amplitude*(posture==='crouch'?.6:1)*(injury>=2?.65:1);
