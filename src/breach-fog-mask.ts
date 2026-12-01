@@ -57,8 +57,14 @@ export function paintFogMemory(ctx:CanvasRenderingContext2D,s:Session,
   // world temporary fog fill, no outdoor grid scan and no erase/re-cover pass.
   // The same cached site footprint builds the static 3D fog mesh.
   if(s.intel.mode==='exterior-known'&&s.site){
+    // Rasterize the union in one nonzero-winding fill. Separate fillRect
+    // calls antialias each shared fractional edge independently, so two
+    // opaque adjoining rooms can leave a partially transparent seam.
+    // A single path preserves exact geometry without extending outside it.
+    ctx.beginPath();
     for(const rect of exteriorKnownFogRects(s.site))
-      ctx.fillRect(rect.x,rect.y,rect.w,rect.h);
+      ctx.rect(rect.x,rect.y,rect.w,rect.h);
+    ctx.fill();
   }else{
     ctx.fillRect(bounds.minX,bounds.minY,
       bounds.maxX-bounds.minX,bounds.maxY-bounds.minY);
