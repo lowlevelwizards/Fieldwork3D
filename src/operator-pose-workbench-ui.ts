@@ -151,7 +151,7 @@ function renderLibraryStatus(){
  const generatedCount=entries.filter(e=>e.quality==='generated').length;
  libraryStats.textContent=PRESET_CATALOG.length+
   ' weapons · '+references+' references · '+tuned+
-  ' hand-tuned · '+generated+' transferred drafts';
+  ' hand-tuned · '+generatedCount+' transferred drafts';
  get<HTMLElement>('wbLibraryDetails').hidden=currentSlot()!=='short';
  const entry=currentSlot()==='short'?library.entries[edited?.preset??'']:undefined;
  const saved=edited?resolveRuntimePose(edited.weapon,activeConfiguration,currentSlot(),runtimeDraft):null;
