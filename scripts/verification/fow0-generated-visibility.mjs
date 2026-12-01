@@ -43,6 +43,7 @@ try{
      const {windowCoveringSightSegments}=await import('/src/breach-window-covering-optics.ts');
      const {sightRangeForSite}=await import('/src/breach-visibility-range-policy.ts');
      const {liveVisibility}=await import('/src/breach-game.ts');
+     const {probeRenderedFogDepth}=await import('/scripts/verification/fow7-rendered-depth-probe.ts');
      const scene=window.fow0Scene;
      // Standard seed cases use the actual fresh-session generator (including seeded door starts).
      // Additional forced archetype cases use the explicit generated site path.
@@ -91,6 +92,7 @@ try{
      }
      const counts={visible:0,explored:0,unknown:0,briefed:0,visibleDark:0,exploredDark:0,unknownClear:0,unknownPartial:0,footprintMiss:0};
      const samples=[];
+     const raster={boundaryUnknownClear:0,stableUnknownClear:0,examples:[]};
      const rects=exteriorKnownFogRects(site);
      // FOW2: compare continuous polygon geometry with the authoritative
      // point oracle independently of remembered cells or canvas rasterization.
@@ -132,6 +134,25 @@ try{
       classifySight(x,y,info.currentlyVisible);
       const mismatch=key==='visible'&&a===255?'visibleDark':key==='explored'&&a>=245?'exploredDark':key==='unknown'&&a<20?'unknownClear':key==='unknown'&&a<245?'unknownPartial':null;
       if(mismatch){counts[mismatch]++;if(samples.length<24)samples.push({room:room.id,x,y,alpha:a,reason:info.reason,mismatch});}
+      if(mismatch==='unknownClear'){
+       // Pixel centers need not equal the queried integer world point.
+       // Distinguish finite raster coverage and near-foot context from
+       // an unexplained clear region surrounded by genuinely unknown ground.
+       const dx=(b.maxX-b.minX)/w,dy=(b.maxY-b.minY)/h;
+       const cx=b.minX+(Math.floor((x-b.minX)/dx)+.5)*dx;
+       const cy=b.minY+(Math.floor((y-b.minY)/dy)+.5)*dy;
+       const probes=[];
+       for(const ox of [-dx,0,dx])for(const oy of [-dy,0,dy]){
+        const p={x:cx+ox,y:cy+oy};
+        const q=inspectFogPoint(s,p);
+        const vector=polygonVisible(p.x,p.y);
+        const foot=team(s).some(o=>o.health>0&&Math.hypot(o.p.x-p.x,o.p.y-p.y)<7);
+        probes.push({p,reason:q.reason,vector,foot});
+       }
+       const boundary=probes.some(q=>q.reason!=='unknown'||q.vector||q.foot);
+       raster[boundary?'boundaryUnknownClear':'stableUnknownClear']++;
+       if(raster.examples.length<12)raster.examples.push({x,y,cx,cy,alpha:a,boundary,probes});
+      }
       if(mode==='exterior-known'&&!rects.some(r=>x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h))counts.footprintMiss++;
      }
      let uvMismatch=0;
@@ -142,7 +163,12 @@ try{
      }
      const expectedExterior=mode==='exterior-known';
      const meshModeCorrect=scene.exteriorKnownFog.visible===expectedExterior&&scene.smoothFog.visible===(mode!=='full-view'&&!expectedExterior);
-     return {...item,name:site.name,planFamily:site.planFamily,mode,bounds:b,rooms:site.rooms.length,seenGround:s.seenGround.size,counts,samples,sight,cachedAlphaMismatch,cacheDeltaMax,cacheDeltaOver4,cacheDeltaOver16,cacheOpaqueContradictions,directMaxDelta,directOver16,uvMismatch,meshModeCorrect,knowledgeUnchanged:before===snapshot()};
+     // Actual main scene framebuffer readback for residential reproductions.
+     // Use the production camera and scene, not an isolated top-down quad.
+     const renderedDepth=mode==='exterior-known'&&[44,45,46,97,123,23].includes(item.seed)?
+       probeRenderedFogDepth(scene.renderer,scene.scene,scene.projectionCamera,
+        scene.exteriorKnownFog,canvas,b,scene.width,scene.height):null;
+     return {...item,raster,renderedDepth,name:site.name,planFamily:site.planFamily,mode,bounds:b,rooms:site.rooms.length,seenGround:s.seenGround.size,counts,samples,sight,cachedAlphaMismatch,cacheDeltaMax,cacheDeltaOver4,cacheDeltaOver16,cacheOpaqueContradictions,directMaxDelta,directOver16,uvMismatch,meshModeCorrect,knowledgeUnchanged:before===snapshot()};
     },{item,mode});
     results.push({viewport,...record});
     if(mode==='exterior-known'&&['house','townhouse','apartment'].includes(item.archetype)){
@@ -154,6 +180,10 @@ try{
   }
   await page.close();
  }
+ const depth=results.filter(r=>r.renderedDepth).map(r=>r.renderedDepth);
+ const aggregate=depth.reduce((a,d)=>({low:a.low+d.lowChecked,high:a.high+d.highChecked,leaks:a.leaks+d.lowLeaks,occluded:a.occluded+d.highOccluded,changed:a.changed+d.changedPixels}),{low:0,high:0,leaks:0,occluded:0,changed:0});
+ console.log('FOW7 rendered depth '+JSON.stringify(aggregate));
+ if(depth.length!==12||aggregate.low===0||aggregate.high===0||aggregate.changed===0||aggregate.leaks||aggregate.occluded)throw Error('FOW7 actual rendered depth witness failed '+JSON.stringify(aggregate));
  const failures=results.filter(r=>r.cacheDeltaOver16||r.uvMismatch||!r.meshModeCorrect||!r.knowledgeUnchanged||r.counts.footprintMiss||r.sight.stableDisagreement);
  // FOW0 records LOS-vs-mask discrepancies, not all boundary samples are valid
  // hard gates yet (cell rasterization, distant grading and live ray edges).
