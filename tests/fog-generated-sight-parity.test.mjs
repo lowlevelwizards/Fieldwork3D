@@ -81,7 +81,10 @@ test('far sight is graded inside actual LOS rather than fully erased',()=>{
   }
   for(const gradient of gradients.filter(g=>g.radii[5]!==7)){
    assert.equal(gradient.stops[0].color,'rgba(255,255,255,1)');
-   assert.equal(gradient.stops.at(-1).color,'rgba(255,255,255,.08)');
+   assert.equal(gradient.stops.at(-1).color,'rgba(255,255,255,.75)');
+   const erase=Number(gradient.stops.at(-1).color.split(',').at(-1).replace(')',''));
+   assert.ok(1-erase<.45,'live ground must stay lighter than remembered ground');
+   assert.ok(.55*(1-erase)<=.14,'isolated remembered tile contrast must remain bounded');
    assert.ok(gradient.radii[5]<=600,
     'very large generated sites must not stretch fully clear ground cones');
    assert.ok(gradient.radii[5]>gradient.radii[2]);
