@@ -37,6 +37,12 @@ try{
      const {inspectFogPoint}=await import('/src/breach-visibility-diagnostics.ts');
      const {paintFogMask,paintFogMemory,paintFogVisibility,maskBounds}=await import('/src/breach-fog-mask.ts');
      const {exteriorKnownFogRects,fogUvAt}=await import('/src/breach-fog-domain.ts');
+     const {visionPolygon}=await import('/src/breach-vision-polygon.ts');
+     const {sessionWorldGeometry}=await import('/src/breach-world-context.ts');
+     const {effectiveEyeHeight}=await import('/src/breach-cover-height.ts');
+     const {windowCoveringSightSegments}=await import('/src/breach-window-covering-optics.ts');
+     const {sightRangeForSite}=await import('/src/breach-visibility-range-policy.ts');
+     const {liveVisibility}=await import('/src/breach-game.ts');
      const scene=window.fow0Scene;
      // Standard seed cases use the actual fresh-session generator (including seeded door starts).
      // Additional forced archetype cases use the explicit generated site path.
@@ -48,7 +54,7 @@ try{
      const snapshot=()=>JSON.stringify({seen:[...s.seenGround],walls:[...s.intel.walls],doors:[...s.intel.doors],cover:[...s.intel.cover],rooms:[...s.intel.rooms]});
      const before=snapshot();
      scene.applySite(site);scene.setMode('iso');scene.update(s,team(s)[0].id,1,null,mode==='full-view');
-     const b=maskBounds(site),canvas=scene.fogCanvas,ctx=canvas.getContext('2d');
+     const b=maskBounds(site),canvas=scene.fogCanvas;
      const w=canvas.width,h=canvas.height;
      // Read back copies, not the persistent production canvas: repeated
      // getImageData can move Chromium's canvas between GPU and CPU rasterizers.
@@ -86,6 +92,33 @@ try{
      const counts={visible:0,explored:0,unknown:0,briefed:0,visibleDark:0,exploredDark:0,unknownClear:0,unknownPartial:0,footprintMiss:0};
      const samples=[];
      const rects=exteriorKnownFogRects(site);
+     // FOW2: compare continuous polygon geometry with the authoritative
+     // point oracle independently of remembered cells or canvas rasterization.
+     const world=sessionWorldGeometry(s),range=sightRangeForSite(site);
+     const polygons=mode==='full-view'?[]:team(s).filter(a=>a.health>0).map(a=>{
+      const low=a.posture==='crouch'||effectiveEyeHeight(a)<25;
+      return visionPolygon(a.p,a.heading,range,world.walls,s.doors,low,world.cover,windowCoveringSightSegments(s,low));
+     });
+     const inside=(poly,x,y)=>{
+      let hit=false;
+      for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+       const a=poly[i],b=poly[j];
+       if((a.y>y)!==(b.y>y)&&x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x)hit=!hit;
+      }
+      return hit;
+     };
+     const polygonVisible=(x,y)=>polygons.some(poly=>inside(poly,x,y));
+     const sight={tested:0,polygonFalseDark:0,polygonFalseClear:0,boundaryDisagreement:0,stableDisagreement:0,examples:[]};
+     const offsets=[[2,0],[-2,0],[0,2],[0,-2]];
+     const classifySight=(x,y,actual)=>{
+      const vector=polygonVisible(x,y);
+      sight.tested++;
+      if(vector===actual)return;
+      sight[actual?'polygonFalseDark':'polygonFalseClear']++;
+      const stable=offsets.every(([dx,dy])=>liveVisibility(s,{x:x+dx,y:y+dy})===actual&&polygonVisible(x+dx,y+dy)===vector);
+      sight[stable?'stableDisagreement':'boundaryDisagreement']++;
+      if(sight.examples.length<20)sight.examples.push({x,y,actual,vector,stable});
+     };
      const pixelAt=(x,y)=>{
       const px=Math.floor((x-b.minX)*w/(b.maxX-b.minX)),py=Math.floor((y-b.minY)*h/(b.maxY-b.minY));
       return px>=0&&py>=0&&px<w&&py<h?live[(py*w+px)*4+3]:null;
@@ -96,6 +129,7 @@ try{
       const key=info.reason==='currently-visible'?'visible':info.reason;
       counts[key]++;
       if(mode==='full-view')continue;
+      classifySight(x,y,info.currentlyVisible);
       const mismatch=key==='visible'&&a===255?'visibleDark':key==='explored'&&a>=245?'exploredDark':key==='unknown'&&a<20?'unknownClear':key==='unknown'&&a<245?'unknownPartial':null;
       if(mismatch){counts[mismatch]++;if(samples.length<24)samples.push({room:room.id,x,y,alpha:a,reason:info.reason,mismatch});}
       if(mode==='exterior-known'&&!rects.some(r=>x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h))counts.footprintMiss++;
@@ -108,7 +142,7 @@ try{
      }
      const expectedExterior=mode==='exterior-known';
      const meshModeCorrect=scene.exteriorKnownFog.visible===expectedExterior&&scene.smoothFog.visible===(mode!=='full-view'&&!expectedExterior);
-     return {...item,name:site.name,planFamily:site.planFamily,mode,bounds:b,rooms:site.rooms.length,seenGround:s.seenGround.size,counts,samples,cachedAlphaMismatch,cacheDeltaMax,cacheDeltaOver4,cacheDeltaOver16,cacheOpaqueContradictions,directMaxDelta,directOver16,uvMismatch,meshModeCorrect,knowledgeUnchanged:before===snapshot()};
+     return {...item,name:site.name,planFamily:site.planFamily,mode,bounds:b,rooms:site.rooms.length,seenGround:s.seenGround.size,counts,samples,sight,cachedAlphaMismatch,cacheDeltaMax,cacheDeltaOver4,cacheDeltaOver16,cacheOpaqueContradictions,directMaxDelta,directOver16,uvMismatch,meshModeCorrect,knowledgeUnchanged:before===snapshot()};
     },{item,mode});
     results.push({viewport,...record});
     if(mode==='exterior-known'&&['house','townhouse','apartment'].includes(item.archetype)){
