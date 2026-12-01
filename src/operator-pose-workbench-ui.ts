@@ -148,7 +148,7 @@ function renderLibraryStatus(){
  const entries=Object.values(library.entries);
  const references=entries.filter(e=>e.quality==='reference').length;
  const tuned=entries.filter(e=>e.quality==='tuned').length;
- const generated=entries.filter(e=>e.quality==='generated').length;
+ const generatedCount=entries.filter(e=>e.quality==='generated').length;
  libraryStats.textContent=PRESET_CATALOG.length+
   ' weapons · '+references+' references · '+tuned+
   ' hand-tuned · '+generated+' transferred drafts';
