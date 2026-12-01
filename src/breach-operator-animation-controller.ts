@@ -1972,7 +1972,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       wanted.y-=interactionCandidate.elbowDrop;
       wanted.z+=sign*interactionCandidate.elbowOutward;
     }
-    const armFit=authoredOwner&&!retention&&!secondaryTarget&&!reaching?{solution:solveTwoBone(shoulder,desired,10,10,wanted,ARM_LIMITS),dynamic:null}:solveUnifiedFallbackArm({
+    const armFit=authoredOwner&&!referenceAim&&!retention&&!secondaryTarget&&!reaching?{solution:solveTwoBone(shoulder,desired,10,10,wanted,ARM_LIMITS),dynamic:null}:solveUnifiedFallbackArm({
       shoulder,wrist,desired,preferredPole:wanted,
       previousBend:sourceArm?.bend??arm.bend,
       side:sign as -1|1,
