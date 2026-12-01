@@ -38,20 +38,26 @@ try{
    throw Error('XYZ sliders are not visible');
   if(await page.locator('[data-target]').count()!==9)
    throw Error('Missing stock, shoulders, hands, elbows, torso or weapon angle');
+  if(await page.locator('[data-workspace-panel]:visible').count()!==1)throw Error('Workbench must start with one focused workspace');
+  const workspace=async name=>page.locator('[data-workspace='+name+']').click();
   await page.screenshot({path:output+'/phone-default.png'});
   // PW v3: actual new path, separate draft and publication, real track.
   await page.locator('#wbPoseSlot').selectOption('ready');
   await page.locator('#wbSaveSlot').click();
   await page.locator('#wbSnap').click();
+  await page.locator('#wbRuntimeDetails').evaluate(e=>e.open=true);
   await page.locator('#wbSupportOffset').fill('0.3,-0.2,0.1');await page.locator('#wbSupportOffset').dispatchEvent('change');
   const offsetBefore=await page.locator('#wbSupportOffset').inputValue();
   await page.locator('#xyzControls input[type=range]').first().evaluate(e=>{e.value=String(Number(e.value)+1);e.dispatchEvent(new Event('input',{bubbles:true}));});
   if(await page.locator('#wbSupportOffset').inputValue()!==offsetBefore)throw Error('PW weapon-local grip changed while moving stock');
   await page.locator('#wbSaveContacts').click();
+  await workspace('test');
   await page.locator('#wbMotionTrack').selectOption('strafe-left');
   await page.locator('#wbMotionPlay').click();
   await page.waitForFunction(()=>document.querySelector('#wbMotionReport')?.textContent.includes('Actual gameplay'));
   await page.locator('#wbMotionPlay').click();
+  await workspace('library');
+  await page.locator('#wbPublicationDetails').evaluate(e=>e.open=true);
   await page.locator('#wbPublishRuntime').click();
   if(!await page.evaluate(()=>!!localStorage.getItem('fieldwork.runtime-weapon-poses.v3')))throw Error('PW explicit publication missing');
   await page.locator('#wbRevertRuntime').click();
@@ -93,18 +99,22 @@ try{
   // Static sample that a user can share later; not live short-stock data.
   await page.locator('#wbSnap').click();
   await page.screenshot({path:output+'/phone-authored.png'});
+  await workspace('files');
   await page.locator('#wbExport').click();
   const recipe=JSON.parse(await page.locator('#poseJson').inputValue());
-  if(recipe.version!==1||recipe.preset!=='ar-m4a1'||
+  if(recipe.version!==1||recipe.stance!=='short'||recipe.preset!=='ar-m4a1'||
     !recipe.targets.stock||!recipe.targets.firingElbow)
    throw Error('Exported pose JSON omitted authored model targets');
   await page.locator('#wbSave').click();
+  await workspace('pose');
   await page.locator('#wbReset').click();
+  await workspace('files');
   await page.locator('#wbLoad').click();
   await page.locator('#wbExport').click();
   const loaded=JSON.parse(await page.locator('#poseJson').inputValue());
   if(JSON.stringify(loaded)!==JSON.stringify(recipe))
    throw Error('Local save/load did not roundtrip pose recipe');
+  await workspace('test');
   await page.locator('#wbPreviewDetails').evaluate(e=>e.open=true);
   await page.locator('#blend').evaluate(e=>{
    e.value='40';e.dispatchEvent(new Event('input',{bubbles:true}));
@@ -113,6 +123,7 @@ try{
    document.querySelector('#preview')?.dataset.poseBlend==='0.400');
   await page.locator('#wbEnd').click();
   // A1: exercise real mobile WebGL sequence authoring, not just DOM IDs.
+  await workspace('animate');
   await page.locator('#wbChoreographyDetails').evaluate(e=>e.open=true);
   await page.locator('#wbTimelineTime').evaluate(e=>{
    e.value='600';e.dispatchEvent(new Event('input',{bubbles:true}));
@@ -177,6 +188,7 @@ try{
   if(!(await page.locator('#wbPresetStatus').innerText())
     .includes('HUMAN REFERENCE'))
    throw Error('Original AKM reference was not loaded');
+  await workspace('library');
   await page.locator('#wbApplyAll').click();
   if(!(await page.locator('#wbLibraryStats').innerText())
     .includes('transferred drafts'))
@@ -187,6 +199,7 @@ try{
   if(!(await page.locator('#wbPresetStatus').innerText())
     .includes('TRANSFER DRAFT'))
    throw Error('M16 must be its own retargeted draft');
+  await workspace('pose');
   const m16Stock=page.locator('#xyzControls input[type=range]').first();
   const startM16=Number(await m16Stock.inputValue());
   await m16Stock.evaluate(e=>{
@@ -203,6 +216,7 @@ try{
   if(!(await page.locator('#wbPresetStatus').innerText())
     .includes('YOUR TUNED POSE'))
    throw Error('Adjusted weapon was not marked tuned');
+  await workspace('library');
   await page.locator('#wbExportLibrary').click();
   const full=JSON.parse(await page.locator('#poseJson').inputValue());
   if(full.version!==2||full.kind!=='fieldwork-pose-library'||
@@ -213,7 +227,9 @@ try{
     JSON.stringify(Object.fromEntries(
      ['ar-m4a1','ak-akm','ar-m16a1'].map(id=>[id,full.entries[id]?.quality]))));
   await page.locator('#wbSaveLibrary').click();
+  await workspace('pose');
   await page.locator('#wbReset').click();
+  await workspace('library');
   await page.locator('#wbLoadLibrary').click();
   await page.locator('#wbExportLibrary').click();
   if(JSON.stringify(JSON.parse(await page.locator(
