@@ -224,8 +224,29 @@ export function paintFogVisibility(ctx:CanvasRenderingContext2D,s:Session){
   ctx.filter='none';
   ctx.restore();
 }
-/** Legacy one-shot path retained for deterministic visual comparison and
- * as a safe fallback if incremental presentation fails on a device. */
+/** FOW5: the single production composition path for 2D and 3D. The
+ * refresh gate owns memory invalidation; canvas dimensions are an extra
+ * resource-safety guard. Callers own their GPU texture and presentation
+ * cadence. Neither composition nor cache changes session knowledge. */
+export function composeFogLayers(ctx:CanvasRenderingContext2D,
+  memory:CanvasRenderingContext2D,s:Session,memoryInvalid:boolean,
+  diagnostic:FogDiagnostic='normal'):boolean{
+  const size=maskSize(s.site);
+  const resized=memory.canvas.width!==size.width||memory.canvas.height!==size.height;
+  const repainted=memoryInvalid||resized;
+  if(repainted)paintFogMemory(memory,s,diagnostic);
+  const {w,h}=prepare(ctx,s.site);
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.globalCompositeOperation='source-over';
+  ctx.filter='none';
+  ctx.clearRect(0,0,w,h);
+  ctx.drawImage(memory.canvas,0,0);
+  paintFogVisibility(ctx,s);
+  return repainted;
+}
+
+/** Independent one-shot painter for diagnostics and deterministic tests.
+ * Production renderers both use composeFogLayers instead. */
 export function paintFogMask(ctx:CanvasRenderingContext2D,s:Session,
   diagnostic:FogDiagnostic='normal'){
   paintFogMemory(ctx,s,diagnostic);
