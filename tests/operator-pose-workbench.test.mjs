@@ -8,7 +8,7 @@ import {initialWeaponConfiguration,selectWeaponFamilyPreset}
 import {
  WORKBENCH_TARGETS,captureWorkbenchPose,cloneWorkbenchPose,
  applyWorkbenchPose,weaponWorkbenchContacts,snapWorkbenchHandsToGun,assistWorkbenchReach,
- interpolateWorkbenchPose,readWorkbenchPose
+ interpolateWorkbenchPose,interpolateWorkbenchContactPose,readWorkbenchPose
 } from '../src/operator-pose-workbench.ts';
 
 const configuration=selectWeaponFamilyPreset(
@@ -157,5 +157,24 @@ test('reach assistance preserves weapon and hand targets, advances only bounded 
   p.targets.supportHand=[50,4,-2];
   assert.ok(assistWorkbenchReach(p).remaining>0);
   assert.ok(p.targets.supportShoulder[0]<=5.8);
+ }finally{rig.dispose();}
+});
+
+test('stance preview keeps snapped wrist targets on the rigid weapon throughout its arc',()=>{
+ const rig=createOperatorRig('workbench-contact-transition','blue');
+ try{
+  setReady(rig);
+  const a=captureWorkbenchPose(rig,'carbine','ar-m4a1',configuration);
+  const b=cloneWorkbenchPose(a);
+  b.targets.stock[1]+=3;b.weaponRotation[2]+=25;b.torso[2]-=12;
+  snapWorkbenchHandsToGun(a,configuration);snapWorkbenchHandsToGun(b,configuration);
+  assert.deepEqual(interpolateWorkbenchContactPose(a,b,0,configuration),a);
+  assert.deepEqual(interpolateWorkbenchContactPose(a,b,1,configuration),b);
+  for(const phase of [.1,.25,.5,.75,.9]){
+   const p=interpolateWorkbenchContactPose(a,b,phase,configuration);
+   const contacts=weaponWorkbenchContacts(p,configuration);
+   assert.ok(new THREE.Vector3(...p.targets.supportHand).distanceTo(contacts.support)<1e-8);
+   assert.ok(new THREE.Vector3(...p.targets.firingHand).distanceTo(contacts.firing)<1e-8);
+  }
  }finally{rig.dispose();}
 });
