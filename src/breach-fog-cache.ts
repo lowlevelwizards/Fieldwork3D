@@ -72,18 +72,28 @@ export class FogRefreshGate {
  private site:Session['site']|null=null;
  private mode='';
  private seenRevision=-1;private seenCount=-1;private objectRevision=-1;
- private seconds=-Infinity;private observedSeconds=-Infinity;private signature='';
+ private observedSeconds=-Infinity;private signature='';
+ private replaying=false;
  get owner(){return this.session;}
  private elapsed=Infinity;
- invalidate(){this.session=null;this.elapsed=Infinity;this.signature='';}
+ invalidate(){
+  this.session=null;this.site=null;this.elapsed=Infinity;this.signature='';
+  this.observedSeconds=-Infinity;this.replaying=false;
+ }
  poll(s:Session,dt:number,period:number,replaying=false,forceProbe=false):{paint:boolean;memoryInvalid:boolean}{
   this.elapsed+=Math.max(0,dt);
   const ownerChanged=this.session!==s||this.site!==s.site;
-  const memoryInvalid=ownerChanged||this.mode!==s.intel.mode||
-   this.seenRevision!==s.seenGroundRevision||this.seenCount!==s.seenGround.size||
-   s.seconds<this.seconds;
+  // Compare with the immediately preceding observation, not the last
+  // scheduled texture paint: even a short rewind between probes must
+  // invalidate historical memory. Entering/leaving replay is an ownership
+  // boundary even if the session, timestamp and scalar revisions coincide.
+  const rewind=s.seconds<this.observedSeconds;
+  const replayChanged=this.replaying!==replaying;
+  const memoryInvalid=ownerChanged||replayChanged||rewind||
+   this.mode!==s.intel.mode||
+   this.seenRevision!==s.seenGroundRevision||this.seenCount!==s.seenGround.size;
   const seek=replaying&&Math.abs(s.seconds-this.observedSeconds)>.15;
-  this.observedSeconds=s.seconds;
+  this.observedSeconds=s.seconds;this.replaying=replaying;
   const urgent=memoryInvalid||this.objectRevision!==s.objectRevision||seek;
   if(!urgent&&!forceProbe&&this.elapsed<period)return {paint:false,memoryInvalid:false};
   const signature=fogSessionFingerprint(s);
@@ -91,7 +101,7 @@ export class FogRefreshGate {
   // Reset the probe cadence even if unchanged: don't hash every idle RAF.
   this.elapsed=0;this.session=s;this.site=s.site;this.mode=s.intel.mode;
   this.seenRevision=s.seenGroundRevision;this.seenCount=s.seenGround.size;
-  this.objectRevision=s.objectRevision;this.seconds=s.seconds;this.signature=signature;
+  this.objectRevision=s.objectRevision;this.signature=signature;
   return {paint,memoryInvalid};
  }
 }

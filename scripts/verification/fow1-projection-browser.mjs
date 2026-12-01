@@ -98,7 +98,28 @@ try{
   }
   check(disposed>=3,'Expected initial, expanded and return-to-standard texture swaps');
   check(windowChecks>0&&windowTransitions>0,'Missing real window disclosure witnesses');
-  return {seamMin,disposed,distant,windowChecks,windowTransitions,records};
+  // Exercise a short timeline rewind using the actual persistent renderer.
+  // No physics is stepped: this is the refresh boundary itself.
+  const lifecycleSite=generateSite(44,'standard',undefined,{mission:'intel'},{archetype:'house'});
+  activateSite(lifecycleSite);
+  const lifecycle=newSession(0,44,'true-blind','standard',undefined,lifecycleSite);
+  scene.applySite(lifecycleSite);scene.setMode('iso');
+  const paint=()=>scene.update(lifecycle,team(lifecycle)[0].id,.001,null,false);
+  lifecycle.seconds=10;paint();
+  const beforeRewind=scene.fogMemoryPaints;
+  lifecycle.seconds=10.03;paint();
+  check(scene.fogMemoryPaints===beforeRewind,'Ordinary short forward observation rebuilt memory');
+  lifecycle.seconds=10.02;paint();
+  check(scene.fogMemoryPaints===beforeRewind+1,'Short rewind did not rebuild actual memory texture');
+  scene.update(lifecycle,team(lifecycle)[0].id,.001,null,true);
+  check(!scene.smoothFog.visible&&!scene.exteriorKnownFog.visible,'Omniscient mask remains visible');
+  paint();
+  check(scene.smoothFog.visible&&scene.fogMemoryPaints===beforeRewind+2,'Returning from omniscience did not restore fog');
+  const other=newSession(0,44,'true-blind','standard',undefined,lifecycleSite);
+  other.seconds=lifecycle.seconds;
+  scene.update(other,team(other)[0].id,.001,null,false);
+  check(scene.fogMemoryPaints===beforeRewind+3,'Same-site replacement session reused old fog memory');
+  return {seamMin,disposed,distant,windowChecks,windowTransitions,lifecycleChecks:4,records};
  });
  writeFileSync(out+'/summary.json',JSON.stringify(result,null,2));
  console.log('FOW1 '+JSON.stringify(result));
