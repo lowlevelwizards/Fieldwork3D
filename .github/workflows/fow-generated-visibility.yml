@@ -33,13 +33,13 @@ jobs:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
       - run: npx playwright install chromium
       - name: Focused footprint regression tests
-        if: ${{ (startsWith(github.head_ref, 'fix/fow1-') || startsWith(github.head_ref, 'fix/fow2-')) }}
-        run: node --experimental-strip-types --test tests/fog-procedural-site-bounds-regression.test.mjs tests/fog-exterior-unseen-apertures-regression.test.mjs tests/fog-interior-occlusion-regression.test.mjs tests/fog-generated-sight-parity.test.mjs
+        if: ${{ (startsWith(github.head_ref, 'fix/fow1-') || startsWith(github.head_ref, 'fix/fow2-') || startsWith(github.head_ref, 'fix/fow3-')) }}
+        run: node --experimental-strip-types --test tests/fog-procedural-site-bounds-regression.test.mjs tests/fog-exterior-unseen-apertures-regression.test.mjs tests/fog-interior-occlusion-regression.test.mjs tests/fog-generated-sight-parity.test.mjs tests/package-c6-world-geometry-contract.test.mjs tests/wc3-window-covering-optics.test.mjs
       - name: Real GPU projection and seam witness
-        if: ${{ (startsWith(github.head_ref, 'fix/fow1-') || startsWith(github.head_ref, 'fix/fow2-')) }}
+        if: ${{ (startsWith(github.head_ref, 'fix/fow1-') || startsWith(github.head_ref, 'fix/fow2-') || startsWith(github.head_ref, 'fix/fow3-')) }}
         run: node scripts/verification/fow1-projection-browser.mjs
       - name: Broad generated-map baseline
-        if: ${{ !startsWith(github.head_ref, 'fix/fow2-') }}
+        if: ${{ !startsWith(github.head_ref, 'fix/fow2-') && !startsWith(github.head_ref, 'fix/fow3-') }}
         run: node scripts/verification/fow0-generated-visibility.mjs
       - uses: actions/upload-artifact@v4
         if: always()
