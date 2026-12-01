@@ -66,10 +66,9 @@ test('exterior briefing clears accessible outside but re-covers exact rooms',()=
  assert.equal(exteriorBriefedAt(site,{x:120,y:120}),false);
  const {ctx,calls}=recorder();
  paintFogMemory(ctx,{...session('exterior-known',site),seenGround:new Set()});
- assert.ok(calls.some(c=>c.kind==='rect'&&
+ assert.ok(calls.some(c=>c.kind==='path'&&
    c.mode==='source-over'&&c.style===UNKNOWN_FOG_COLOR&&
-   c.rect[0]===100&&c.rect[1]===100&&
-   c.rect[2]===120&&c.rect[3]===160),
+   c.rects.some(r=>r[0]===100&&r[1]===100&&r[2]===120&&r[3]===160)),
    'each indoor module is re-covered after exterior clearing');
  assert.equal(pathErases(calls).length,0,
    'briefed exterior cannot be mistaken for observed indoor memory');

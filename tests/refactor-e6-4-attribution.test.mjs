@@ -74,9 +74,13 @@ test('E6.4 appearance profiler measures the original exact serialization and imm
  }finally{rig.dispose();}
 });
 
-test('E6.4 retains one persistent CanvasTexture and records renderer callback submissions',()=>{
- assert.match(scene,/this\.fogTexture=new THREE\.CanvasTexture\(this\.fogCanvas\)/);
- assert.match(scene,/this\.fogTexture\.onUpdate=\(\)=>\{/);
+test('E6.4 retains a dimension-stable CanvasTexture and records renderer callback submissions',()=>{
+ assert.match(scene,/const texture=new THREE\.CanvasTexture\(this\.fogCanvas\)/);
+ assert.match(scene,/this\.fogTexture=this\.createFogTexture\(\)/);
+ assert.match(scene,/if\(this\.fogCanvas\.width!==fogSize\.width\|\|this\.fogCanvas\.height!==fogSize\.height\)\{/);
+ assert.match(scene,/material\.map=this\.fogTexture/);
+ assert.match(scene,/retired\.dispose\(\)/);
+ assert.match(scene,/texture\.onUpdate=\(\)=>\{/);
  assert.match(scene,/this\.fogTextureSubmittedUploads\+\+/);
  assert.match(scene,/this\.fogTextureSubmittedBytesEstimate\+=/);
  assert.match(scene,/this\.fogCanvas\.width\*this\.fogCanvas\.height\*4/);
