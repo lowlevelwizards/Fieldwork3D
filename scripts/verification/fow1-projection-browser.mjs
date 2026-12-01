@@ -1,0 +1,55 @@
+import {spawn} from 'node:child_process';
+import {existsSync,mkdirSync,writeFileSync} from 'node:fs';
+import {chromium} from 'playwright';
+const port=4423,base='http://127.0.0.1:'+port,out='artifacts/fow1';
+mkdirSync(out,{recursive:true});
+const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','--host','127.0.0.1','--port',String(port),'--strictPort'],{stdio:'ignore'});
+let browser;
+try{
+ let ready=false;for(let i=0;i<120;i++){try{if((await fetch(base+'/index.html')).ok){ready=true;break;}}catch{}await new Promise(r=>setTimeout(r,200));}
+ if(!ready)throw Error('FOW1 Vite unavailable');
+ const chrome=['/usr/bin/google-chrome','/usr/bin/google-chrome-stable','/opt/google/chrome/chrome'].find(existsSync);
+ browser=await chromium.launch({headless:true,...(chrome?{executablePath:chrome}:{}),args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1});
+ await page.route('**/fow1-probe*',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><html><body style="margin:0"></body></html>'}));
+ await page.goto(base+'/fow1-probe');
+ const result=await page.evaluate(async ()=>{
+  const {paintFogMemory,maskBounds}=await import('/src/breach-fog-mask.ts');
+  const {TacticalScene3D}=await import('/src/breach-3d.ts');
+  const {newSession,team}=await import('/src/breach-game.ts');
+  const {generateSite}=await import('/src/breach-site.ts');
+  const {activateSite}=await import('/src/breach-core.ts');
+  // Import the same Three package using Vite's served module. A separate
+  // helper module imports the bare specifier via Vite's dependency resolver.
+  const {probeFogProjection}=await import('/scripts/verification/fow1-projection-probe.ts');
+  const check=(v,m)=>{if(!v)throw Error(m);};
+  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+  const room=(id,x,y,w,h)=>({id,x,y,w,h,kind:'room',tone:0});
+  const site={bounds:{minX:0,minY:0,maxX:300,maxY:300},rooms:[
+    room('left',20,40,80.5,180),room('right',100.5,60,150,140)
+  ]};
+  paintFogMemory(ctx,{site,intel:{mode:'exterior-known'},seenGround:new Set()});
+  const seam=ctx.getImageData(99,80,3,100).data;
+  let seamMin=255;for(let i=3;i<seam.length;i+=4)seamMin=Math.min(seamMin,seam[i]);
+  check(seamMin===255,'Opaque room union contains an internal fractional seam: '+seamMin);
+  check(ctx.getImageData(200,35,1,1).data[3]===0,'Outside got concealed');
+  const scene=new TacticalScene3D();scene.resize(390,844);document.body.appendChild(scene.canvas);
+  const records=[];
+  for(const [archetype,seed,scale] of [['house',44,'standard'],['townhouse',45,'standard'],['apartment',123,'expanded']]){
+   const site=generateSite(seed,scale,undefined,{mission:'intel'},{archetype});
+   activateSite(site);
+   for(const mode of ['exterior-known','true-blind','floor-plan']){
+    const s=newSession(0,seed,mode,scale,undefined,site);
+    scene.applySite(site);scene.setMode('iso');scene.update(s,team(s)[0].id,1,null,false);
+    const mesh=mode==='exterior-known'?scene.exteriorKnownFog:scene.smoothFog;
+    const witness=probeFogProjection(scene.renderer,mesh,scene.fogCanvas,maskBounds(site));
+    records.push({archetype,seed,scale,mode,...witness});
+   }
+  }
+  return {seamMin,records};
+ });
+ writeFileSync(out+'/summary.json',JSON.stringify(result,null,2));
+ console.log('FOW1 '+JSON.stringify(result));
+ await page.screenshot({path:out+'/last-residential.png'});
+ if(result.records.some(r=>r.samples===0||r.mismatches>0))throw Error('Fog mesh/texture GPU projection mismatch');
+}finally{await browser?.close();server.kill('SIGTERM');}
