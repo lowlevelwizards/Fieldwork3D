@@ -2198,6 +2198,12 @@ export class TacticalScene3D{
       const seen=personalWindows&&replayDisclosurePolicy?.observerId?
         replayWindowHistory?.at(s.seconds,replayDisclosurePolicy.observerId,id):
         null;
+      // The static window frame shares the same architectural disclosure
+      // as Floor Plan. Physical Director retains opaque structural context.
+      // Do not infer knowledge from whichever wall happens to be nearby.
+      const windowKnown=!!current&&windowPresentationKnown(s,current,omniscient);
+      if(glass.parent)glass.parent.visible=windowKnown||
+        (this.physicalDirectorActive&&!bodycamAudition);
       const covering=windowCoveringVisualForParent(glass.parent);
       if(covering){
         covering.visible=personalWindows?!!seen?.covering:
