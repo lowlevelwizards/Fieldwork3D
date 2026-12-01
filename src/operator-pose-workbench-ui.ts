@@ -27,6 +27,7 @@ import {newRuntimePoseLibrary,bundledRuntimePoseLibrary,parseRuntimePoseLibrary,
 import {authoredRuntimePose,type Handling} from './breach-weapon-pose.ts';
 import {initialEquipmentLoadout,setEquipmentChoice} from './equipment-loadouts.ts';
 import {LabDistanceMotionCache,sampleLabMovementImpulse,sampleLabMomentumChoreography,type LabTrack} from './breach-lab-tracks.ts';
+import {WORKBENCH_SESSION_STORAGE,readWorkbenchSession,readWorkbenchBackup,type WorkbenchSession,type SessionEdit,type WorkbenchBackup} from './operator-workbench-session.ts';
 type Selection=WorkbenchTarget|'torso'|'weaponRotation';
 const get=<T extends HTMLElement>(id:string):T=>{
  const item=document.getElementById(id);
@@ -73,7 +74,25 @@ const scopedKey=()=>poseScopeKey(poseScope.value as PoseScope,edited.preset);
 let motionPaused=false;
 let motionFilm:LabDistanceMotionCache|null=null,motionTime=0,motionPeak=0,motionPrior:THREE.Vector3[]|null=null,motionBefore:THREE.Vector3[]|null=null;
 const editedSlots=new Map<string,WorkbenchPose>();
-function saveRuntimeDraft(){localStorage.setItem(DRAFT_POSE_STORAGE,JSON.stringify(runtimeDraft));}
+const editSettings=new Map<string,Pick<SessionEdit,'follow'|'palms'>>();
+const recoveryStatus=get<HTMLOutputElement>('wbSessionStatus');
+let recoveryTimer:number|undefined,recoveryReady=false;
+function collectSession():WorkbenchSession{
+ return {version:1,kind:'fieldwork-workbench-session',preset:edited.preset,slot:currentSlot(),selection,fine:fine.checked,reachAssist:reachAssist.checked,edits:Array.from(editedSlots,([key,pose])=>({pose:cloneWorkbenchPose(pose),slot:key.slice(key.lastIndexOf(':')+1) as Handling,...(editSettings.get(key)??{follow:false})}))};
+}
+function persistSession(){
+ if(!recoveryReady)return;
+ if(recoveryTimer!==undefined){window.clearTimeout(recoveryTimer);recoveryTimer=undefined;}
+ try{localStorage.setItem(WORKBENCH_SESSION_STORAGE,JSON.stringify(collectSession()));recoveryStatus.dataset.warning='false';recoveryStatus.textContent=editedSlots.size?editedSlots.size+' unsaved stance edit(s) recovered locally · not published':'Local recovery up to date';}
+ catch{recoveryStatus.dataset.warning='true';recoveryStatus.textContent='Local recovery unavailable · export a workspace backup';}
+}
+function scheduleRecovery(){if(!recoveryReady)return;if(recoveryTimer!==undefined)window.clearTimeout(recoveryTimer);recoveryTimer=window.setTimeout(persistSession,200);}
+function rememberCurrentEdit(){const key=edited.preset+':'+currentSlot();editedSlots.set(key,cloneWorkbenchPose(edited));let palms:SessionEdit['palms'];try{const p=readPalmAngles();palms=[[...p[0]],[...p[1]]];}catch{}editSettings.set(key,{follow:follow.checked,...(palms?{palms}:{})});scheduleRecovery();}
+function clearRecoveredEdit(key:string){editedSlots.delete(key);editSettings.delete(key);scheduleRecovery();}
+function loadSession(s:WorkbenchSession){editedSlots.clear();editSettings.clear();for(const row of s.edits){const key=row.pose.preset+':'+row.slot;editedSlots.set(key,cloneWorkbenchPose(row.pose));editSettings.set(key,{follow:row.follow,palms:row.palms});}poseSlot.value=s.slot;fine.checked=s.fine;reachAssist.checked=s.reachAssist;restorePreset(s.preset);setSelection(s.selection);scheduleRecovery();}
+window.addEventListener('pagehide',persistSession);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')persistSession();});
+function saveRuntimeDraft(){localStorage.setItem(DRAFT_POSE_STORAGE,JSON.stringify(runtimeDraft));scheduleRecovery();}
 const libraryKey='fieldwork.operator-pose-library.v2';
 let library:PoseLibrary=newPoseLibrary();
 try{
@@ -186,7 +205,7 @@ function renderLibraryStatus(){
 }
 function storeEdited(tuned=false){
  if(!edited)return;
- if(tuned)editedSlots.set(edited.preset+':'+currentSlot(),cloneWorkbenchPose(edited));
+ if(tuned)rememberCurrentEdit();
  if(currentSlot()!=='short'){if(tuned)renderLibraryStatus();return;}
  // Browsing a v3 generated short-stock candidate is not a human edit.
  if(!tuned&&runtimeDraft.poses['weapon:'+edited.preset]?.short?.quality==='generated')return;
@@ -204,15 +223,17 @@ function restorePreset(id:string){
  let inherited:WorkbenchPose|undefined;
  if(saved){const old=getRuntimePoseLibrary();installRuntimePoseLibrary(runtimeDraft);try{const p=authoredRuntimePose(currentSlot(),spec.weapon,spec.configuration);if(p)inherited={...cloneWorkbenchPose(p),preset:id,weapon:spec.weapon};}finally{installRuntimePoseLibrary(old);}}
  const generated=runtimeDraft.poses['weapon:'+id]?.[currentSlot()];
- const retained=editedSlots.get(id+':'+currentSlot())??(generated?.quality==='generated'?generated.pose:undefined)??inherited??entry?.pose;
+ const recovered=editedSlots.get(id+':'+currentSlot());
+ const settings=editSettings.get(id+':'+currentSlot());
+ const retained=recovered??(generated?.quality==='generated'?generated.pose:undefined)??inherited??entry?.pose;
  rebaseFromReady(id,retained);
  const contact=resolveRuntimeContacts(spec.weapon,spec.configuration,runtimeDraft);
- if(contact){const c=weaponWorkbenchContacts(edited,activeConfiguration),p=contact.contacts;const add=(v:THREE.Vector3,a:Vec3)=>v.clone().add(new THREE.Vector3(a[0]*c.lengthScale,a[1],a[2]).applyEuler(c.rotation)).toArray() as Vec3;edited.targets.supportHand=add(c.support,p.support);edited.targets.firingHand=add(c.firing,p.firing);}
- get<HTMLInputElement>('wbSupportRotation').value=(contact?.contacts.supportRotation??[0,0,0]).join(',');get<HTMLInputElement>('wbFiringRotation').value=(contact?.contacts.firingRotation??[0,0,0]).join(',');
- follow.checked=!!contact||!retained;
+ if(contact&&!recovered){const c=weaponWorkbenchContacts(edited,activeConfiguration),p=contact.contacts;const add=(v:THREE.Vector3,a:Vec3)=>v.clone().add(new THREE.Vector3(a[0]*c.lengthScale,a[1],a[2]).applyEuler(c.rotation)).toArray() as Vec3;edited.targets.supportHand=add(c.support,p.support);edited.targets.firingHand=add(c.firing,p.firing);}
+ get<HTMLInputElement>('wbSupportRotation').value=(settings?.palms?.[0]??contact?.contacts.supportRotation??[0,0,0]).join(',');get<HTMLInputElement>('wbFiringRotation').value=(settings?.palms?.[1]??contact?.contacts.firingRotation??[0,0,0]).join(',');
+ follow.checked=settings?.follow??(!!contact||!retained);
  runtimeStatus.textContent=(generated?.quality==='generated'?'Generated draft':saved?.key??'Gameplay default')+' · '+currentSlot()+' · '+(contact?.key??'default contacts');
  applyAndRenderTargets();
- renderLibraryStatus();
+ renderLibraryStatus();scheduleRecovery();
 }
 function sourcePose():WorkbenchPose|'references'{
  if(sourceControl.value==='references')return 'references';
@@ -571,11 +592,13 @@ function refreshSelection(){
   xyzControls.append(container);
  }
 }
-fine.addEventListener('change',refreshSelection);
+fine.addEventListener('change',()=>{refreshSelection();scheduleRecovery();});
+reachAssist.addEventListener('change',scheduleRecovery);
+follow.addEventListener('change',()=>{if(editedSlots.has(edited.preset+':'+currentSlot()))rememberCurrentEdit();});
 get<HTMLButtonElement>('wbResetTarget').addEventListener('click',()=>{checkpoint('reset target',true);const offsets=(selection==='stock'||selection==='weaponRotation')&&follow.checked?currentGripOffsets():null;getArray(edited,selection).splice(0,3,...getArray(baseline,selection));if(offsets)applyGripOffsets(offsets);maybeAssist(selection);endPreview();refreshSelection();applyAndRenderTargets();storeEdited(true);notify('Selected target reset.');});
 get<HTMLButtonElement>('wbFitReach').addEventListener('click',()=>{checkpoint('fit reach',true);endPreview();const result=assistWorkbenchReach(edited);syncAxisValues();applyAndRenderTargets();storeEdited(true);notify(result.remaining>.001?'Reach still limited; move stock or grip closer.':result.moved>.001?'Shoulder reach adjusted; wrist targets preserved.':'Reach is already within range.');});
 function setSelection(key:Selection){
- selection=key;refreshSelection();applyAndRenderTargets();
+ selection=key;refreshSelection();applyAndRenderTargets();scheduleRecovery();
 }
 for(const button of document.querySelectorAll<HTMLButtonElement>('[data-target]')){
  button.addEventListener('click',()=>setSelection(button.dataset.target as Selection));
@@ -703,13 +726,13 @@ get<HTMLButtonElement>('wbPrev').addEventListener('click',()=>walk(-1));
 get<HTMLButtonElement>('wbNext').addEventListener('click',()=>walk(1));
 get<HTMLButtonElement>('wbReset').addEventListener('click',()=>{
  checkpoint('reset',true);endPreview();const id=edited.preset;rebaseFromReady(id);
- storeEdited(true);follow.checked=true;
+ follow.checked=true;storeEdited(true);
  notify('Reset to the gameplay stance. Saved drafts remain available.');
 });
 get<HTMLButtonElement>('wbLoadReference').addEventListener('click',()=>{
  const id=edited.preset,original=AUTHORED_SHORT_REFERENCES[id];
  if(!original)return;
- editedSlots.delete(id+':short');rebaseFromReady(id,original);
+ clearRecoveredEdit(id+':short');rebaseFromReady(id,original);
  library.entries[id]={pose:cloneWorkbenchPose(original),
   quality:'reference'};
  follow.checked=false;renderLibraryStatus();
@@ -945,15 +968,15 @@ function storeSlot(library:RuntimePoseLibrary,key:string){library.poses[key]??={
 function guarded(fn:()=>void){try{fn();}catch(error){notify(error instanceof Error?error.message:String(error));}}
 poseSlot.addEventListener('change',()=>{endPreview();restorePreset(edited.preset);notify('Editing '+currentSlot()+' stance.');});
 poseScope.addEventListener('change',()=>renderLibraryStatus());
-get<HTMLButtonElement>('wbSaveSlot').addEventListener('click',()=>guarded(()=>{endPreview();storeSlot(runtimeDraft,scopedKey());runtimeDraft=parseRuntimePoseLibrary(JSON.stringify(runtimeDraft));saveRuntimeDraft();editedSlots.delete(edited.preset+':'+currentSlot());runtimeStatus.textContent='Saved '+scopedKey()+' / '+currentSlot()+' as draft';renderLibraryStatus();notify('Saved '+currentSlot()+' draft · '+poseScope.value+' scope.');}));
+get<HTMLButtonElement>('wbSaveSlot').addEventListener('click',()=>guarded(()=>{endPreview();storeSlot(runtimeDraft,scopedKey());runtimeDraft=parseRuntimePoseLibrary(JSON.stringify(runtimeDraft));saveRuntimeDraft();clearRecoveredEdit(edited.preset+':'+currentSlot());runtimeStatus.textContent='Saved '+scopedKey()+' / '+currentSlot()+' as draft';renderLibraryStatus();notify('Saved '+currentSlot()+' draft · '+poseScope.value+' scope.');}));
 get<HTMLButtonElement>('wbSaveContacts').addEventListener('click',()=>guarded(()=>{endPreview();const copy=parseRuntimePoseLibrary(JSON.stringify(runtimeDraft));copy.contacts[scopedKey()]=contactRecipe();runtimeDraft=parseRuntimePoseLibrary(JSON.stringify(copy));saveRuntimeDraft();runtimeStatus.textContent='Saved weapon-local contacts · '+scopedKey();}));
-get<HTMLButtonElement>('wbRemoveSlot').addEventListener('click',()=>guarded(()=>{endPreview();delete runtimeDraft.poses[scopedKey()]?.[currentSlot()];editedSlots.delete(edited.preset+':'+currentSlot());saveRuntimeDraft();restorePreset(edited.preset);}));
+get<HTMLButtonElement>('wbRemoveSlot').addEventListener('click',()=>guarded(()=>{endPreview();delete runtimeDraft.poses[scopedKey()]?.[currentSlot()];clearRecoveredEdit(edited.preset+':'+currentSlot());saveRuntimeDraft();restorePreset(edited.preset);}));
 get<HTMLButtonElement>('wbPublishRuntime').addEventListener('click',()=>guarded(()=>{endPreview();const validated=parseRuntimePoseLibrary(JSON.stringify(runtimeDraft));localStorage.setItem(RUNTIME_POSE_STORAGE,JSON.stringify(validated));published=validated;installRuntimePoseLibrary(published);runtimeStatus.textContent='Published locally. Reload gameplay / Lab to use it.';notify('Runtime library published to this browser; export for a shared release.');}));
 get<HTMLButtonElement>('wbRevertRuntime').addEventListener('click',()=>guarded(()=>{endPreview();localStorage.removeItem(RUNTIME_POSE_STORAGE);published=bundledRuntimePoseLibrary();installRuntimePoseLibrary(published);runtimeStatus.textContent='Local publication removed; drafts kept.';}));
 get<HTMLButtonElement>('wbExportRuntime').addEventListener('click',()=>guarded(()=>{jsonField.value=JSON.stringify(runtimeDraft,null,2);downloadText(jsonField.value,'fieldwork-runtime-poses-v3.json');notify('Draft runtime library exported; publish or commit separately.');}));
-get<HTMLButtonElement>('wbImportRuntime').addEventListener('click',()=>guarded(()=>{endPreview();runtimeDraft=parseRuntimePoseLibrary(jsonField.value);saveRuntimeDraft();editedSlots.clear();restorePreset(edited.preset);notify('V3 draft imported, not published.');}));
+get<HTMLButtonElement>('wbImportRuntime').addEventListener('click',()=>guarded(()=>{endPreview();runtimeDraft=parseRuntimePoseLibrary(jsonField.value);saveRuntimeDraft();editedSlots.clear();editSettings.clear();restorePreset(edited.preset);notify('V3 draft imported, not published.');}));
 function refreshRuntimeAudition(){const preview=parseRuntimePoseLibrary(JSON.stringify(runtimeDraft));const key=poseScopeKey('weapon',edited.preset);for(const slot of ['ready','ads'] as const){const local=editedSlots.get(edited.preset+':'+slot);if(local){preview.poses[key]??={};preview.poses[key]![slot]={quality:'tuned',pose:cloneWorkbenchPose(local)};}}storeSlot(preview,key);preview.contacts[key]=contactRecipe();installRuntimePoseLibrary(preview);}
-for(const id of ['wbSupportRotation','wbFiringRotation'])get<HTMLInputElement>(id).addEventListener('change',()=>guarded(applyAndRenderTargets));
+for(const id of ['wbSupportRotation','wbFiringRotation'])get<HTMLInputElement>(id).addEventListener('change',()=>guarded(()=>{readPalmAngles();applyAndRenderTargets();storeEdited(true);}));
 get<HTMLSelectElement>('wbPreviewArmor').addEventListener('change',()=>{workbenchInput={...workbenchInput,equipment:setEquipmentChoice(initialEquipmentLoadout(edited.weapon),'armor',get<HTMLSelectElement>('wbPreviewArmor').value)};if(!motionFilm){poseOperator(rig,workbenchInput,0);applyAndRenderTargets();}});
 get<HTMLSelectElement>('wbMotionTrack').addEventListener('change',()=>{if(motionFilm){motionFilm=new LabDistanceMotionCache(get<HTMLSelectElement>('wbMotionTrack').value as LabTrack);motionTime=0;motionPrior=null;motionBefore=null;}});
 get<HTMLButtonElement>('wbMotionPlay').addEventListener('click',()=>guarded(()=>{
@@ -995,7 +1018,7 @@ function downloadText(content:string,name:string){
 }
 function importLibrary(content:string){
  const loaded=parsePoseLibrary(content);
- library=loaded;for(const key of editedSlots.keys())if(key.endsWith(':short'))editedSlots.delete(key);syncCatalog();
+ library=loaded;for(const key of editedSlots.keys())if(key.endsWith(':short'))clearRecoveredEdit(key);syncCatalog();
  restorePreset(library.entries[edited.preset]?edited.preset:'ar-m4a1');
  notify('Imported '+Object.keys(library.entries).length+
   ' independent weapon poses. No live gameplay changes.');
@@ -1042,16 +1065,28 @@ get<HTMLButtonElement>('wbSave').addEventListener('click',()=>{
 });
 get<HTMLButtonElement>('wbLoad').addEventListener('click',()=>{
  try{
-  if(currentSlot()!=='short'){runtimeDraft=parseRuntimePoseLibrary(localStorage.getItem(DRAFT_POSE_STORAGE)??JSON.stringify(published));editedSlots.clear();restorePreset(edited.preset);return;}
+  if(currentSlot()!=='short'){runtimeDraft=parseRuntimePoseLibrary(localStorage.getItem(DRAFT_POSE_STORAGE)??JSON.stringify(published));editedSlots.clear();editSettings.clear();restorePreset(edited.preset);return;}
   const saved=localStorage.getItem(libraryKey)||
    localStorage.getItem(saveKey);
   if(!saved)throw Error('No saved pose found');
   importPose(saved);
  }catch(error){notify(error instanceof Error?error.message:String(error));}
 });
+function backupWorkspace():WorkbenchBackup{return {version:1,kind:'fieldwork-workbench-backup',session:collectSession(),draft:runtimeDraft,legacy:library};}
+function restoreWorkspace(source:string){
+ const backup=readWorkbenchBackup(source);
+ if(!window.confirm('Replace your current local pose workspace with this backup? Published gameplay poses will not change.'))return;
+ endPreview();runtimeDraft=backup.draft;library=backup.legacy;
+ saveRuntimeDraft();localStorage.setItem(libraryKey,JSON.stringify(library));
+ loadSession(backup.session);persistSession();openWorkspace('pose');
+ notify('Workspace restored · published gameplay unchanged.');
+}
+get<HTMLButtonElement>('wbExportBackup').addEventListener('click',()=>guarded(()=>{persistSession();jsonField.value=JSON.stringify(backupWorkspace(),null,2);downloadText(jsonField.value,'fieldwork-pose-workspace.json');notify('Workspace backup exported.');}));
+get<HTMLButtonElement>('wbImportBackup').addEventListener('click',()=>guarded(()=>restoreWorkspace(jsonField.value)));
 function importPose(source:string){
  const parsed:unknown=JSON.parse(source);
- if(parsed&&typeof parsed==='object'&&(parsed as {version?:number}).version===3){runtimeDraft=parseRuntimePoseLibrary(source);saveRuntimeDraft();editedSlots.clear();restorePreset(edited.preset);notify('V3 draft imported, not published.');return;}
+ if(parsed&&typeof parsed==='object'&&(parsed as {kind?:string}).kind==='fieldwork-workbench-backup'){restoreWorkspace(source);return;}
+ if(parsed&&typeof parsed==='object'&&(parsed as {version?:number}).version===3){runtimeDraft=parseRuntimePoseLibrary(source);saveRuntimeDraft();editedSlots.clear();editSettings.clear();restorePreset(edited.preset);notify('V3 draft imported, not published.');return;}
  if(parsed&&typeof parsed==='object'&&
   (parsed as {version?:number}).version===2){
   importLibrary(source);return;
@@ -1067,9 +1102,8 @@ function importPose(source:string){
   poseSlot.value=declared;
  }
  if(currentSlot()==='short')library.entries[pose.preset]={pose:cloneWorkbenchPose(pose),quality:'tuned'};
- editedSlots.set(pose.preset+':'+currentSlot(),cloneWorkbenchPose(pose));
  clearHistory();rebaseFromReady(pose.preset,pose);
- follow.checked=false;renderLibraryStatus();
+ follow.checked=false;rememberCurrentEdit();renderLibraryStatus();
  notify('Imported '+pose.preset+' / '+currentSlot()+'; other drafts retained.');
 }
 get<HTMLButtonElement>('wbImport').addEventListener('click',()=>{
@@ -1130,10 +1164,12 @@ function tick(now:number){
 }
 try{
  syncCatalog();
- restorePreset('ar-m4a1');
- setSelection('stock');
+ let recovered:WorkbenchSession|null=null;
+ try{const raw=localStorage.getItem(WORKBENCH_SESSION_STORAGE);if(raw)recovered=readWorkbenchSession(raw);}catch{recoveryStatus.dataset.warning='true';recoveryStatus.textContent='Previous recovery could not be read';}
+ if(recovered){loadSession(recovered);}else{restorePreset('ar-m4a1');setSelection('stock');}
+ recoveryReady=true;persistSession();
  resize();
- notify('Choose a weapon and stance. Edit, test, then save a draft.');
+ notify(recovered?'Editing session restored. Saved gameplay remains unchanged.':'Choose a weapon and stance. Edit, test, then save a draft.');
  requestAnimationFrame(tick);
 }catch(error){
  notify('POSE WORKBENCH FAILED: '+(error instanceof Error?error.message:String(error)));
