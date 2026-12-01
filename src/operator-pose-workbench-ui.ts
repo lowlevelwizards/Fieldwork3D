@@ -15,7 +15,7 @@ import {AUTHORED_SHORT_REFERENCES,PRESET_CATALOG,PRESET_IDS,
 import {
  WORKBENCH_TARGETS,captureWorkbenchPose,cloneWorkbenchPose,
  snapWorkbenchHandsToGun,assistWorkbenchReach,applyWorkbenchPose,weaponWorkbenchContacts,
- interpolateWorkbenchPose,readWorkbenchPose,
+ interpolateWorkbenchPose,interpolateWorkbenchContactPose,readWorkbenchPose,
  type WorkbenchPose,type WorkbenchTarget,type WorkbenchReport,type Vec3
 } from './operator-pose-workbench.ts';
 import {createWorkbenchChoreography,sampleWorkbenchChoreography,
@@ -61,7 +61,7 @@ const currentSlot=()=>poseSlot.value as Handling;
 let workspace='pose';
 function openWorkspace(next:string){
  if(next===workspace)return;
- if(workspace==='test'||workspace==='animate'){endPreview();applyAndRenderTargets();}
+ if(workspace==='test'||workspace==='animate'){endPreview();if(workspace==='test')testCompare.checked=false;if(workspace==='animate')compareToggle.checked=false;refreshReference();resize();applyAndRenderTargets();}
  workspace=next;
  for(const el of document.querySelectorAll<HTMLElement>('[data-workspace-panel]'))el.hidden=el.dataset.workspacePanel!==next;
  for(const button of document.querySelectorAll<HTMLButtonElement>('[data-workspace]'))button.setAttribute('aria-pressed',String(button.dataset.workspace===next));
@@ -70,6 +70,7 @@ function openWorkspace(next:string){
 }
 for(const button of document.querySelectorAll<HTMLButtonElement>('[data-workspace]'))button.addEventListener('click',()=>openWorkspace(button.dataset.workspace!));
 const scopedKey=()=>poseScopeKey(poseScope.value as PoseScope,edited.preset);
+let motionPaused=false;
 let motionFilm:LabDistanceMotionCache|null=null,motionTime=0,motionPeak=0,motionPrior:THREE.Vector3[]|null=null,motionBefore:THREE.Vector3[]|null=null;
 const editedSlots=new Map<string,WorkbenchPose>();
 function saveRuntimeDraft(){localStorage.setItem(DRAFT_POSE_STORAGE,JSON.stringify(runtimeDraft));}
@@ -283,6 +284,11 @@ let activeConfiguration:WeaponConfiguration|undefined;
 let workbenchInput:OperatorPose;
 let referenceRig:OperatorRig|null=null;
 const compareToggle=get<HTMLInputElement>('wbTimelineCompare');
+const testCompare=get<HTMLInputElement>('wbTestCompare');
+const transitionFrom=get<HTMLSelectElement>('wbTransitionFrom'),transitionSpeed=get<HTMLSelectElement>('wbTransitionSpeed'),transitionLock=get<HTMLInputElement>('wbTransitionLock');
+let transitionSource:WorkbenchPose|null=null;
+const motionTimeSlider=get<HTMLInputElement>('wbMotionTime'),motionPauseButton=get<HTMLButtonElement>('wbMotionPause'),motionStepButton=get<HTMLButtonElement>('wbMotionStep');
+const comparisonEnabled=()=>compareToggle.checked||testCompare.checked;
 const comparisonOffset=new THREE.Vector3();
 const bodyPreviewToggle=get<HTMLInputElement>('wbBodyPreview');
 let showingBody=false;
@@ -329,9 +335,10 @@ function refreshBodyPreview(){
  }
 }
 function refreshReference(){
- if(!compareToggle.checked||!workbenchInput){if(referenceRig)referenceRig.root.visible=false;return;}
+ if(!comparisonEnabled()||!workbenchInput){if(referenceRig)referenceRig.root.visible=false;return;}
  if(!referenceRig){referenceRig=createOperatorRig('rook','blue');scene.add(referenceRig.root);}
  poseOperator(referenceRig,workbenchInput,0);
+ if(testCompare.checked&&baseline)applyWorkbenchPose(referenceRig,baseline,activeConfiguration);
  referenceRig.root.visible=true;
 }
 
@@ -475,6 +482,7 @@ function rebaseFromReady(preset:string,retain?:WorkbenchPose){
  workbenchInput=input;bodyPreviewToggle.checked=false;showingBody=false;
  poseOperator(rig,input,0);refreshReference();
  baseline=captureWorkbenchPose(rig,spec.weapon,preset,spec.configuration);
+ transitionSource=null;transitionFrom.value='baseline';
  edited=retain?cloneWorkbenchPose(retain):cloneWorkbenchPose(baseline);
  weaponPicker.value=preset;
  previewSlider.value='100';previewValue.textContent='100%';
@@ -485,7 +493,7 @@ function rebaseFromReady(preset:string,retain?:WorkbenchPose){
  timelinePlaying=false;timelinePreview=false;
  refreshTimeline();
  get<HTMLButtonElement>('wbAnimate').textContent='PLAY TRANSITION';
- refreshSelection();
+ refreshReference();refreshSelection();
  applyAndRenderTargets();
 }
 function getArray(pose:WorkbenchPose,key:Selection):Vec3{
@@ -493,7 +501,7 @@ function getArray(pose:WorkbenchPose,key:Selection):Vec3{
   pose.weaponRotation:pose.targets[key];
 }
 function endPreview(keepMotion=false){
- if(motionFilm&&!keepMotion){motionFilm=null;installRuntimePoseLibrary(published);rig.root.position.set(0,0,0);poseOperator(rig,workbenchInput,0);get<HTMLButtonElement>('wbMotionPlay').textContent='PLAY';}
+ if(motionFilm&&!keepMotion){motionFilm=null;motionPaused=false;installRuntimePoseLibrary(published);rig.root.position.set(0,0,0);poseOperator(rig,workbenchInput,0);get<HTMLButtonElement>('wbMotionPlay').textContent='PLAY';syncMotionControls();}
  stopTimeline();
  animate=false;progress=1;previewSlider.value='100';
  previewValue.textContent='100%';
@@ -587,7 +595,7 @@ function applyAndRenderTargets(){
  const shown=timelinePreview&&timeline?
   timelineBaseline.checked?baseline:isolateWorkbenchPose(baseline,sampleWorkbenchChoreography(timeline,timelineClock),timelineIsolation.value as WorkbenchIsolation):
   progress>=.999?edited:
-  interpolateWorkbenchPose(baseline,edited,progress);
+  transitionLock.checked?interpolateWorkbenchContactPose(transitionSource??baseline,edited,progress,activeConfiguration):interpolateWorkbenchPose(transitionSource??baseline,edited,progress);
  let palms:readonly [Vec3,Vec3]|undefined;try{palms=readPalmAngles();}catch{/* retain valid default while user types */}
  const report=applyWorkbenchPose(rig,shown,activeConfiguration,palms);
  rig.root.updateMatrixWorld(true);
@@ -611,6 +619,7 @@ function applyAndRenderTargets(){
   attr.needsUpdate=true;
  }
  setReport(report);
+ get<HTMLOutputElement>('wbTransitionReport').textContent='Hand gap '+report.maxContactGap.toFixed(2)+' · reach error '+report.maxReachError.toFixed(2);
 }
 const raycaster=new THREE.Raycaster();
 const cursor=new THREE.Vector2();
@@ -757,7 +766,7 @@ get<HTMLButtonElement>('wbSnap').addEventListener('click',()=>{
 });
 
 compareToggle.addEventListener('change',()=>{
- refreshReference();camera.zoom=compareToggle.checked?.45:compact?.93:1.1;camera.updateProjectionMatrix();
+ refreshReference();camera.zoom=comparisonEnabled()?.45:compact?.93:1.1;camera.updateProjectionMatrix();
 });
 bodyPreviewToggle.addEventListener('change',()=>{
  if(bodyPreviewToggle.checked)refreshBodyPreview();else applyAndRenderTargets();
@@ -883,6 +892,16 @@ get<HTMLButtonElement>('wbTimelineReset').addEventListener('click',()=>{
  saveTimeline();applyAndRenderTargets();
  notify('Recreated a two-key baseline to edited pose sequence.');
 });
+function captureTransitionSource(slot:Handling):WorkbenchPose{
+ const id=edited.preset,saved=editedSlots.get(id+':'+slot)??runtimeDraft.poses['weapon:'+id]?.[slot]?.pose;
+ if(slot===currentSlot())return cloneWorkbenchPose(edited);
+ if(saved)return cloneWorkbenchPose(saved);
+ const temp=createOperatorRig('workbench-transition','blue');
+ try{poseOperator(temp,{...workbenchInput,handlingOverride:slot,aiming:slot==='ads',aimBlend:slot==='ads'?1:slot==='point'?.5:0},0);return captureWorkbenchPose(temp,edited.weapon,id,activeConfiguration);}finally{temp.dispose();}
+}
+transitionFrom.addEventListener('change',()=>{endPreview();transitionSource=transitionFrom.value==='baseline'?null:captureTransitionSource(transitionFrom.value as Handling);progress=0;previewSlider.value='0';previewValue.textContent='0%';applyAndRenderTargets();});
+transitionLock.addEventListener('change',applyAndRenderTargets);
+testCompare.addEventListener('change',()=>{refreshReference();resize();});
 previewSlider.addEventListener('input',()=>{
  stopTimeline();
  animate=false;progress=Number(previewSlider.value)/100;
@@ -892,7 +911,7 @@ previewSlider.addEventListener('input',()=>{
 });
 get<HTMLButtonElement>('wbAnimate').addEventListener('click',()=>{
  animate=!animate;
- if(animate)animationTime=0;
+ if(animate)animationTime=Math.acos(1-2*progress)/1.75;
  get<HTMLButtonElement>('wbAnimate').textContent=animate?
   'PAUSE TRANSITION':'PLAY TRANSITION';
 });
@@ -940,12 +959,16 @@ get<HTMLSelectElement>('wbMotionTrack').addEventListener('change',()=>{if(motion
 get<HTMLButtonElement>('wbMotionPlay').addEventListener('click',()=>guarded(()=>{
  if(motionFilm){endPreview();applyAndRenderTargets();return;}
  endPreview();refreshRuntimeAudition();
- motionFilm=new LabDistanceMotionCache(get<HTMLSelectElement>('wbMotionTrack').value as LabTrack);motionTime=0;motionPeak=0;motionPrior=null;motionBefore=null;get<HTMLButtonElement>('wbMotionPlay').textContent='STOP';
+ motionFilm=new LabDistanceMotionCache(get<HTMLSelectElement>('wbMotionTrack').value as LabTrack);motionTime=0;motionPaused=false;motionPeak=0;motionPrior=null;motionBefore=null;get<HTMLButtonElement>('wbMotionPlay').textContent='STOP';syncMotionControls();
 }));
+function syncMotionControls(){motionTimeSlider.disabled=!motionFilm;motionPauseButton.disabled=!motionFilm;motionStepButton.disabled=!motionFilm;motionPauseButton.textContent=motionPaused?'Resume':'Pause';motionTimeSlider.value=String(Math.round(motionTime*1000));get<HTMLOutputElement>('wbMotionTimeValue').textContent=motionTime.toFixed(2)+'s';}
+motionPauseButton.addEventListener('click',()=>{if(motionFilm){motionPaused=!motionPaused;syncMotionControls();}});
+motionStepButton.addEventListener('click',()=>{if(motionFilm){motionPaused=true;auditionMotion(1/60);syncMotionControls();}});
+motionTimeSlider.addEventListener('input',()=>{if(motionFilm){motionPaused=true;motionTime=Number(motionTimeSlider.value)/1000;motionPrior=null;motionBefore=null;auditionMotion(0);syncMotionControls();}});
 function auditionMotion(dt:number){
  if(!motionFilm)return;
  const track=get<HTMLSelectElement>('wbMotionTrack').value as LabTrack;
- motionTime+=dt;if(motionTime>=4){motionTime=0;motionPrior=null;motionBefore=null;}
+ motionTime+=dt;if(motionTime>4){motionTime=0;motionPrior=null;motionBefore=null;}
  const {motion:m,feet,state}=motionFilm.sample(motionTime),slot=currentSlot();
  const aim=slot==='ads'?1:slot==='point'?.5:m.aim;
  rig.root.position.set(m.x,0,m.z);
@@ -953,7 +976,7 @@ function auditionMotion(dt:number){
  rig.root.position.set(0,0,0);rig.root.updateMatrixWorld(true);
  const points=rig.arms.map(a=>a.lower.position.clone().multiplyScalar(2).sub(a.hand.position));
  if(motionBefore&&motionPrior)for(let i=0;i<2;i++)motionPeak=Math.max(motionPeak,points[i].clone().add(motionBefore[i]).multiplyScalar(.5).distanceTo(motionPrior[i]));
- motionBefore=motionPrior;motionPrior=points;
+ motionBefore=motionPrior;motionPrior=points;syncMotionControls();
  for(const marker of targetMarkers.values())marker.visible=false;for(const marker of solvedMarkers)marker.visible=false;for(const line of armLines)line.visible=false;
  motionReport.textContent='Actual gameplay · '+(rig.lastHandling??slot)+' · '+(rig.root.userData.runtimePoseOwner??'fallback')+' · reach warnings '+rig.arms.filter(a=>a.outOfReach).length+' · grip Δ '+rig.gripError.toFixed(2)+' · peak elbow excursion '+motionPeak.toFixed(3)+' · '+((rig.root.userData.runtimePoseWarnings??[]) as string[]).join(', ');
 }
@@ -1065,7 +1088,7 @@ function resize(){
  const aspect=width/height;
  camera.left=-36*aspect;camera.right=36*aspect;
  camera.top=36;camera.bottom=-36;
- camera.zoom=compareToggle.checked?.45:compact?.93:1.1;
+ camera.zoom=comparisonEnabled()?.45:compact?.93:1.1;
  camera.updateProjectionMatrix();
 }
 window.addEventListener('resize',resize);
@@ -1078,9 +1101,9 @@ function tick(now:number){
   if(next>=timeline.duration&&!timelineLoop.checked)timelinePlaying=false;
   showTimeline(next);refreshTimeline();
  }
- if(motionFilm)auditionMotion(dt);
+ if(motionFilm&&!motionPaused)auditionMotion(dt*Number(get<HTMLSelectElement>('wbMotionSpeed').value));
  if(animate){
-  animationTime+=dt;
+  animationTime+=dt*Number(transitionSpeed.value);
   progress=(1-Math.cos(animationTime*1.75))/2;
   previewSlider.value=String(Math.round(progress*100));
   previewValue.textContent=previewSlider.value+'%';
