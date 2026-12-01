@@ -154,9 +154,10 @@ try{
   }
   await page.close();
  }
- const failures=results.filter(r=>r.cacheDeltaOver16||r.uvMismatch||!r.meshModeCorrect||!r.knowledgeUnchanged||r.counts.footprintMiss);
+ const failures=results.filter(r=>r.cacheDeltaOver16||r.uvMismatch||!r.meshModeCorrect||!r.knowledgeUnchanged||r.counts.footprintMiss||r.sight.stableDisagreement);
  // FOW0 records LOS-vs-mask discrepancies, not all boundary samples are valid
  // hard gates yet (cell rasterization, distant grading and live ray edges).
- // Structural/cache/ownership contradictions are already exact invariants.
+ // Structural/cache/ownership contradictions and stable LOS disagreement
+ // are hard gates; retain boundary diagnostics for later visual evaluation.
  if(failures.length||errors.length)throw Error('FOW0 exact invariant failures: '+failures.length+'; browser errors: '+errors.join(' | '));
 }finally{await browser?.close();server.kill('SIGTERM');}
