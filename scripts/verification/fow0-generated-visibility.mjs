@@ -35,7 +35,7 @@ try{
      const {newSession,team}=await import('/src/breach-game.ts');
      const {activateSite}=await import('/src/breach-core.ts');
      const {inspectFogPoint}=await import('/src/breach-visibility-diagnostics.ts');
-     const {paintFogMask,maskBounds}=await import('/src/breach-fog-mask.ts');
+     const {paintFogMask,paintFogMemory,paintFogVisibility,maskBounds}=await import('/src/breach-fog-mask.ts');
      const {exteriorKnownFogRects,fogUvAt}=await import('/src/breach-fog-domain.ts');
      const scene=window.fow0Scene;
      // Standard seed cases use the actual fresh-session generator (including seeded door starts).
@@ -49,16 +49,34 @@ try{
      const before=snapshot();
      scene.applySite(site);scene.setMode('iso');scene.update(s,team(s)[0].id,1,null,mode==='full-view');
      const b=maskBounds(site),canvas=scene.fogCanvas,ctx=canvas.getContext('2d');
-     const reference=document.createElement('canvas'),ref=reference.getContext('2d',{willReadFrequently:true});
-     paintFogMask(ref,s);
      const w=canvas.width,h=canvas.height;
-     const live=ctx.getImageData(0,0,w,h).data,expected=ref.getImageData(0,0,w,h).data;
+     // Read back copies, not the persistent production canvas: repeated
+     // getImageData can move Chromium's canvas between GPU and CPU rasterizers.
+     const read=(source)=>{
+      const copy=document.createElement('canvas');copy.width=w;copy.height=h;
+      const target=copy.getContext('2d',{willReadFrequently:true});
+      target.drawImage(source,0,0);return target.getImageData(0,0,w,h).data;
+     };
+     const reference=document.createElement('canvas'),ref=reference.getContext('2d');
+     reference.width=w;reference.height=h;
+     const memory=document.createElement('canvas'),mem=memory.getContext('2d');
+     memory.width=w;memory.height=h;paintFogMemory(mem,s);
+     ref.drawImage(memory,0,0);paintFogVisibility(ref,s);
+     // Compare cache to an independent freshly rebuilt two-layer mask.
+     // Keep direct 2D composition as a distinct raster-path comparison.
+     const direct=document.createElement('canvas'),directCtx=direct.getContext('2d');
+     direct.width=w;direct.height=h;paintFogMask(directCtx,s);
+     const live=read(canvas),expected=read(reference),oneShot=read(direct);
+     let directMaxDelta=0,directOver16=0;
      let cachedAlphaMismatch=0,cacheDeltaMax=0,cacheDeltaOver4=0,cacheDeltaOver16=0,cacheOpaqueContradictions=0;
      // Canvas backing stores and drawImage may quantize premultiplied alpha.
      // Preserve the old >1 counter for comparison but distinguish a material
      // visibility contradiction from a small compositing-rounding difference.
      if(mode!=='full-view')for(let i=3;i<live.length;i+=4){
       const d=Math.abs(live[i]-expected[i]);
+      const directDelta=Math.abs(live[i]-oneShot[i]);
+      directMaxDelta=Math.max(directMaxDelta,directDelta);
+      if(directDelta>16)directOver16++;
       cacheDeltaMax=Math.max(cacheDeltaMax,d);
       if(d>1)cachedAlphaMismatch++;
       if(d>4)cacheDeltaOver4++;
@@ -90,7 +108,7 @@ try{
      }
      const expectedExterior=mode==='exterior-known';
      const meshModeCorrect=scene.exteriorKnownFog.visible===expectedExterior&&scene.smoothFog.visible===(mode!=='full-view'&&!expectedExterior);
-     return {...item,name:site.name,planFamily:site.planFamily,mode,bounds:b,rooms:site.rooms.length,seenGround:s.seenGround.size,counts,samples,cachedAlphaMismatch,cacheDeltaMax,cacheDeltaOver4,cacheDeltaOver16,cacheOpaqueContradictions,uvMismatch,meshModeCorrect,knowledgeUnchanged:before===snapshot()};
+     return {...item,name:site.name,planFamily:site.planFamily,mode,bounds:b,rooms:site.rooms.length,seenGround:s.seenGround.size,counts,samples,cachedAlphaMismatch,cacheDeltaMax,cacheDeltaOver4,cacheDeltaOver16,cacheOpaqueContradictions,directMaxDelta,directOver16,uvMismatch,meshModeCorrect,knowledgeUnchanged:before===snapshot()};
     },{item,mode});
     results.push({viewport,...record});
     if(mode==='exterior-known'&&['house','townhouse','apartment'].includes(item.archetype)){
