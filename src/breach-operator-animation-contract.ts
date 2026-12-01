@@ -56,6 +56,8 @@ export type OperatorPose={
   cohesiveUpperBody?:boolean;
   /** HA20 diagnostic A/B; natural contact-phase carry defaults on. */
   naturalCarryMotion?:boolean;
+  /** HA21 diagnostic A/B; bounded locomotion pelvis defaults on independently of weapon carry. */
+  naturalPelvisMotion?:boolean;
   /** Diagnostic-only: compare against the original strict contact budget. */
   poseV3StrictContact?:boolean;
   /** V4 rifle, hand, magazine and controls; enabled for live reloads. */

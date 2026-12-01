@@ -27,6 +27,24 @@ export function sampleCarryCadence(feet:readonly [FootTarget,FootTarget],speed:n
  return {transfer:Math.max(-1,Math.min(1,l.side-r.side))*(gain+pivot),
   rise:Math.max(-1,Math.min(1,l.rise+r.rise))*gain,gain};
 }
+/** HA21: the hip travels only a small fraction of its 9.6-unit width.
+ * Broad contact pulse, independent of the weapon's ready/low/high mode.
+ * No support-centroid division, binary bearing-side choice or extra sway. */
+/** Keep a launched step's lateral expression through landing/recovery,
+ * even when instantaneous motor velocity falls to zero. A planted pair
+ * already evaluates to zero. No extra state or replay clock required. */
+export function samplePelvisCadence(feet:readonly [FootTarget,FootTarget]):CarryCadence{
+ return sampleCarryCadence(feet,22,0);
+}
+export function naturalPelvisSide(c:CarryCadence,gait:'walk'|'run'|'pie'|'squeeze'|undefined,posture:'stand'|'crouch',injury:number):number{
+ const amplitude=gait==='run'?.30:gait==='pie'||gait==='squeeze'?.14:.25;
+ return Math.max(-1,Math.min(1,c.transfer))*amplitude*(posture==='crouch'?.6:1)*(injury>=2?.65:1);
+}
+/** Exponential approach is applied only to the scalar hip request before
+ * reach and leg IK. Deterministic replay samples the contact curve directly. */
+export function approachPelvisSide(previous:number,target:number,dt:number):number{
+ return mix(previous,target,1-Math.exp(-Math.max(0,dt)/.075));
+}
 export function naturalCarryTorso(m:BodyMotion,speed:number,direction:number,crouch:boolean,weight:number,c:CarryCadence,run:boolean){
  const t=unit(weight),s=unit(speed/72),scale=crouch?.55:1;
  const f=-Math.cos(direction)*s*.075*scale;

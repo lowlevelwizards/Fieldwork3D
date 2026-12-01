@@ -6,7 +6,7 @@ import {flashCanisterSocket,wedgeSocket,flexCuffSocket}
  from './equipment-field-visuals.ts';
 import {presentFlashHandoff,presentWedgeHandoff,presentFlexCuffHandoff}
  from './breach-operator-field-handoff.ts';
-import {beginOperatorAnimationFrame,sampleOperatorTurnAngles} from './breach-operator-animation-frame.ts';
+import {beginOperatorAnimationFrame,sampleOperatorTurnAngles,sampleOperatorPelvisSide} from './breach-operator-animation-frame.ts';
 import {beginOperatorFramePose,workingOperatorRig,finishOperatorFramePose}
  from './breach-operator-frame-output.ts';
 import {updateOperatorAppearance} from './breach-operator-appearance.ts';
@@ -64,7 +64,7 @@ import {interpolateWeaponCarry,lowReadyBlendPhase}
  from './breach-low-ready-transition.ts';
 import {bodyFromContacts} from './breach-body-motion.ts';
 import {cohesiveTorso,cohesiveSupportFit,cohesiveCarryContacts} from './breach-cohesive-carry.ts';
-import {sampleCarryCadence,naturalCarryTorso,passiveCarryTurn,passiveChestTurn} from './breach-natural-locomotion.ts';
+import {sampleCarryCadence,naturalCarryTorso,samplePelvisCadence,naturalPelvisSide,passiveCarryTurn,passiveChestTurn} from './breach-natural-locomotion.ts';
 import {sampleAuthoredLocomotion} from './breach-authored-locomotion.ts';
 import {composeBodyLayer} from './breach-body-choreography.ts';
 import {sampleAuthoredTransitions} from './breach-authored-transitions.ts';
@@ -258,6 +258,25 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     p.clearanceBlend===undefined;
   const natural=p.naturalCarryMotion!==false&&cohesiveGrip;
   const cadence=sampleCarryCadence(targets,physicalSpeed,p.turning);
+  // Pelvis motion is locomotion, not weapon handling. In particular Lab
+  // HOLD uses READY rather than the gameplay LOW carry; both must use the
+  // same centered hips. Never re-enable centroid sway on a passive stance
+  // switch or on the last frame of a walk. Static authored poses/actions
+  // retain their own transform owners.
+  const pelvisEligible=p.naturalPelvisMotion!==false&&!p.handlingOverride&&
+    !p.poseV3StrictContact&&!p.down&&!p.surrender&&!p.firing&&!p.aiming&&aimLevel<.01&&
+    !reloadActive&&!treatmentActive&&!throwActive&&!doorActive&&!equipmentActive&&
+    !physicalContact&&!transportContact&&!loaded&&!p.transportPatient&&!p.secondaryReload&&
+    !p.lockpickActive&&!kick&&!bash.active&&!p.flashActive&&!p.studioGesture&&!p.civilianGesture&&
+    !p.primaryGrounded&&!(p.traversalProgress??0)&&!(p.interactionCrouch??0)&&
+    !(p.coverStanceDrop??0)&&(p.hitAge??100)>=.4&&
+    (!p.secondarySwitch||p.secondarySwitch.fraction===0&&p.secondarySwitch.active==='primary'&&p.secondarySwitch.desired==='primary')&&
+    (!p.retentionTransition||p.retentionTransition.weight===0&&p.retentionTransition.mode===null&&p.retentionTransition.desired===null);
+  // Use the recorded phase evidence, even when an old contact needs the
+  // existing position guard. A reset shoe must not also flip the hip pulse.
+  const pelvisCadence=samplePelvisCadence(p.replayFeet??targets);
+  const pelvisSide=sampleOperatorPelvisSide(r,p,pelvisEligible?
+    naturalPelvisSide(pelvisCadence,p.gait,p.posture,p.injury):undefined,dt,discontinuity);
   const turn=turnHierarchy({pelvisYaw:headingYaw,
     bodyHeading:p.heading,targetHeading:p.shotHeading??p.heading,
     speed:physicalSpeed,aiming:p.aiming});
@@ -337,7 +356,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     injury:p.injury,posture:p.posture,feet:targets,gait:p.gait,
     down:p.down,surrender:p.surrender,
     hybridSupport:p.hybridSupport,acceleration:p.acceleration,
-    naturalCarryTransfer:natural?cadence.transfer:undefined,pelvisHeading:natural?-headingYaw:undefined,
+    naturalCarryTransfer:natural?cadence.transfer:undefined,pelvisHeading:natural||pelvisEligible?-headingYaw:undefined,
+    pelvisSideOverride:pelvisSide,
     motionImpulse:p.motionImpulse,blocked:p.blocked,
     seconds:p.seconds,personalPhase:r.personality.phase,
     personalLooseness:r.personality.looseness,
@@ -439,7 +459,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   frame.hip.position.y+=mannequinLift;
   // The pelvic shell accepts support rotation but is not a second
   // independent writer of the world/root heading or foot anchors.
-  frame.hip.rotation.x=clamp(-motion.support*physicalSpeed/72*.022,-.03,.03);
+  frame.hip.rotation.x=pelvisSide!==undefined?
+    -pelvisSide*.030:clamp(-motion.support*physicalSpeed/72*.022,-.03,.03);
   const kickSupportSide=kick?(p.kickFoot===0?1:-1):0;
   frame.hip.position.z=motion.pelvisSide+
     poseWeight*profile.pelvisShift+
@@ -465,7 +486,9 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     torso.chestLift*freeMotion-
     bash.brace*.4-buckle*7-kneelChestDrop+mannequinLift-
     poseWeight*profile.stanceCompression;
-  frame.chest.position.z=torso.pelvisSide+
+  // The small whole-body translation follows the pelvis; retain the
+  // existing thorax counter-rotation without shearing the waist sideways.
+  frame.chest.position.z=(pelvisSide!==undefined?pelvisSide*.85:torso.pelvisSide)+
     poseWeight*profile.pelvisShift*.45+
     kickSupportSide*(kick?.brace??0)*.60;
   frame.chest.rotation.z=torso.forward+idleLife.sway+
@@ -624,7 +647,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
           (authoredTransition?.pelvisY??0)+(interactionCandidate?.compression??0)+(trauma?.compression??0)+(loadExpression?.compression??0)),
         // HA20's broad transfer already owns lateral hip motion. Do not
         // independently move the hip toward a second bearing centroid.
-        supportWeight:natural?0:Math.max(lowerExpression?.supportWeight??0,idleCandidate?.supportWeight??0,interactionCandidate?.supportWeight??0,trauma?.supportWeight??0),
+        supportWeight:natural||pelvisEligible?0:Math.max(lowerExpression?.supportWeight??0,idleCandidate?.supportWeight??0,interactionCandidate?.supportWeight??0,trauma?.supportWeight??0),
         kneeOutward:lowerExpression?.kneeOutward??[0,0],
         kneeForward:lowerExpression?.kneeForward??[0,0],pitch:lowerExpression?.pitch??[0,0]});
     frame.hip.position.y+=shift.y;
