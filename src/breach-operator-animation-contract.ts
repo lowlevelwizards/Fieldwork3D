@@ -54,6 +54,8 @@ export type OperatorPose={
   steadyUpperBody?:boolean;
   /** HA19 diagnostic A/B only; cohesive passive carry defaults on. */
   cohesiveUpperBody?:boolean;
+  /** HA20 diagnostic A/B; natural contact-phase carry defaults on. */
+  naturalCarryMotion?:boolean;
   /** Diagnostic-only: compare against the original strict contact budget. */
   poseV3StrictContact?:boolean;
   /** V4 rifle, hand, magazine and controls; enabled for live reloads. */

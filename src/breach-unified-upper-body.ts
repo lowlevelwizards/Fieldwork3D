@@ -191,6 +191,8 @@ export type FallbackArmRequest={
  /** HA18 rest reference is a pure bend direction, not previous-frame state. */
  steadyBend?:THREE.Vector3|null;
  cohesiveCarry?:boolean;
+ /** Live-only validated bend rate limit; deterministic replay stays pure. */
+ carryContinuityDt?:number;
  outboardFiring?:boolean;
  transitionPhase?:number;
  envelope:PoseClearanceEnvelope|null;
@@ -285,11 +287,24 @@ export function solveUnifiedFallbackArm(req:FallbackArmRequest):
    // restores normal carry/armor correction without moving the actual gun.
    return {solution:solved,dynamic:null,used:'authored'};
  }
+ // Keep the prior visible bend as long as it is still valid; approach
+ // the settled reference along the same exact wrist circle. If the
+ // previous pole is no longer valid, clearance takes priority.
+ const retainContinuity=(target:LimbSolution):LimbSolution=>{
+   if(!envelope||!req.cohesiveCarry||req.carryContinuityDt===undefined||req.carryContinuityDt<=0)return target;
+   const prior=trySteadyCarryArm(shoulder,wrist,previousBend,side,envelope,req.allowVisualOverlap);
+   if(!prior)return target;
+   const angle=prior.bendPlane.angleTo(target.bendPlane);
+   const fraction=Math.min(1,req.carryContinuityDt*5/Math.max(angle,1e-6));
+   if(fraction>=1)return target;
+   const pole=continuousElbowPole(shoulder,wrist,prior.joint,target.joint,side,fraction);
+   return trySteadyCarryArm(shoulder,wrist,pole,side,envelope,req.allowVisualOverlap)??target;
+ };
  if(req.steadyBend&&envelope&&req.mode==='carry'&&!req.sourceContinuity){
    const target=req.cohesiveCarry?wrist:desired;
    const stable=trySteadyCarryArm(shoulder,target,req.steadyBend,side,
      envelope,req.allowVisualOverlap,scratch.arms[armIndex]);
-   if(stable)return {solution:stable,dynamic:null,used:'authored'};
+   if(stable)return {solution:retainContinuity(stable),dynamic:null,used:'authored'};
    // Retain the authored bend as the reference even if a collision forces
    // a correction. Fit the attainable wrist, not the impossible raw grip.
    // Move only as far along the elbow arc as the existing clearance gate
@@ -307,7 +322,7 @@ export function solveUnifiedFallbackArm(req:FallbackArmRequest):
          const tested=trySteadyCarryArm(shoulder,wrist,pole,side,envelope,req.allowVisualOverlap);
          if(tested){best=tested;hi=mid;}else lo=mid;
        }
-       return {solution:best,dynamic:candidate,used:'authored'};
+       return {solution:retainContinuity(best),dynamic:candidate,used:'authored'};
      }
    }
    // Scratch was used by the validation probe; restore the original fallback.
@@ -335,7 +350,7 @@ export function solveUnifiedFallbackArm(req:FallbackArmRequest):
      allowVisualOverlap:req.allowVisualOverlap
    });
    if(dynamic.solution)
-     return finish(dynamic.solution,dynamic,'dynamic');
+     return finish(retainContinuity(dynamic.solution),dynamic,'dynamic');
  }
  if(!req.neutral&&!req.down&&!req.surrender){
    const score=(candidate:LimbSolution)=>armorArmIntrusion(

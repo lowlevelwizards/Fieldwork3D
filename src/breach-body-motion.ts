@@ -14,6 +14,8 @@ export type BalanceInput={velocity:number;heading:number;travelYaw:number;
   gait?:'run'|'walk'|'pie'|'squeeze';
   /** Lab candidate: use actual weighted shoe positions for load transfer. */
   hybridSupport?:boolean;acceleration?:number;weaponWeight?:number;
+  /** HA20 passive presentation only: broad signed step transfer. */
+  naturalCarryTransfer?:number;pelvisHeading?:number;
   motionImpulse?:MomentumEnvelope;blocked?:boolean;
   tacticalTension?:number;seconds?:number;
   personalPhase?:number;personalLooseness?:number;
@@ -61,8 +63,9 @@ export function bodyFromContacts(input:BalanceInput):BodyMotion{
   const bearing=input.position?load.bearingSide*.225+
     support*.10:support*1.15;
   const lateralGain=input.hybridSupport?1.055:1;
-  const pelvisSide=clamp(bearing*lateralGain,-1.65,1.65)*
-    moving*crouch*clamp(.9+gaitAmp*.1,.92,1.12);
+  const pelvisSide=input.naturalCarryTransfer!==undefined?
+    clamp(input.naturalCarryTransfer,-1,1)*crouch*(input.gait==='run'?1.18:.92):
+    clamp(bearing*lateralGain,-1.65,1.65)*moving*crouch*clamp(.9+gaitAmp*.1,.92,1.12);
   // Only receiving weight can compress the pelvis; airborne frames must
   // not invent an additional grounded contact.
   pelvisY-=receiving*load.singleSupport*.14*
@@ -71,7 +74,8 @@ export function bodyFromContacts(input:BalanceInput):BodyMotion{
   // Physical pelvis compression comes from the support-foot reach budget,
   // not from a separate stance-radius correction in the renderer.
   if(input.position){
-    const lateral={x:-Math.sin(input.heading),y:Math.cos(input.heading)};
+    const hipHeading=input.pelvisHeading??input.heading;
+    const lateral={x:-Math.sin(hipHeading),y:Math.cos(hipHeading)};
     // Reach-limiting uses the very same neutral hip height as the rig.
     const restHip=LEG_HIP_HEIGHT-(input.posture==='crouch'?8:0)+
       legRestRise(input.velocity,input.posture,
