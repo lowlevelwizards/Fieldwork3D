@@ -16,6 +16,8 @@ export type BalanceInput={velocity:number;heading:number;travelYaw:number;
   hybridSupport?:boolean;acceleration?:number;weaponWeight?:number;
   /** HA20 passive presentation only: broad signed step transfer. */
   naturalCarryTransfer?:number;pelvisHeading?:number;
+  /** HA21 final lateral request; same hip origin for reach and leg IK. */
+  pelvisSideOverride?:number;
   motionImpulse?:MomentumEnvelope;blocked?:boolean;
   tacticalTension?:number;seconds?:number;
   personalPhase?:number;personalLooseness?:number;
@@ -63,9 +65,9 @@ export function bodyFromContacts(input:BalanceInput):BodyMotion{
   const bearing=input.position?load.bearingSide*.225+
     support*.10:support*1.15;
   const lateralGain=input.hybridSupport?1.055:1;
-  const pelvisSide=input.naturalCarryTransfer!==undefined?
+  const pelvisSide=input.pelvisSideOverride??(input.naturalCarryTransfer!==undefined?
     clamp(input.naturalCarryTransfer,-1,1)*crouch*(input.gait==='run'?1.18:.92):
-    clamp(bearing*lateralGain,-1.65,1.65)*moving*crouch*clamp(.9+gaitAmp*.1,.92,1.12);
+    clamp(bearing*lateralGain,-1.65,1.65)*moving*crouch*clamp(.9+gaitAmp*.1,.92,1.12));
   // Only receiving weight can compress the pelvis; airborne frames must
   // not invent an additional grounded contact.
   pelvisY-=receiving*load.singleSupport*.14*

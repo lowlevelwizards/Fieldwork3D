@@ -4,12 +4,14 @@
  */
 import * as THREE from 'three';
 import type {OperatorRig} from './breach-operator-rig.ts';
+import {approachPelvisSide} from './breach-natural-locomotion.ts';
 import type {OperatorPose} from './breach-operator-animation-contract.ts';
 import {createOperatorPoseScratch,type OperatorPoseScratch}
  from './breach-operator-pose-scratch.ts';
 
 const scratchByRig=new WeakMap<OperatorRig,OperatorPoseScratch>();
 const turnByRig=new WeakMap<OperatorRig,{chest:number;head:number}>();
+const pelvisSideByRig=new WeakMap<OperatorRig,number>();
 const clamp=(x:number,a:number,b:number)=>Math.max(a,Math.min(b,x));
 const diff=(a:number,b:number)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 const approach=(v:number,target:number,rate:number,dt:number)=>
@@ -36,6 +38,7 @@ export function operatorPoseScratchForRig(r:OperatorRig):OperatorPoseScratch{
 export function releaseOperatorAnimationFrame(r:OperatorRig):void{
  scratchByRig.delete(r);
  turnByRig.delete(r);
+ pelvisSideByRig.delete(r);
 }
 /** Restores handoff visibility for replay seeks and gathers reusable scratch. */
 export function beginOperatorAnimationFrame(
@@ -70,4 +73,13 @@ export function sampleOperatorTurnAngles(r:OperatorRig,p:OperatorPose,
   turns.head=approach(turns.head,turn.headYaw,10.0,dt);
  }
  return turns;
+}
+
+/** HA21: one live hip request, before leg IK. No filtering of scene nodes,
+ * recorded contacts, root movement or deterministic replay/seek output. */
+export function sampleOperatorPelvisSide(r:OperatorRig,p:OperatorPose,target:number|undefined,dt:number,discontinuity:boolean):number|undefined{
+ if(target===undefined||p.deterministic){pelvisSideByRig.delete(r);return target;}
+ const previous=pelvisSideByRig.get(r);
+ const result=previous===undefined||discontinuity||!r.lastPose?target:approachPelvisSide(previous,target,dt);
+ pelvisSideByRig.set(r,result);return result;
 }

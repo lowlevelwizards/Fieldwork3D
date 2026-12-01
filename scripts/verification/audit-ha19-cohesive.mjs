@@ -36,7 +36,7 @@ for(const track of ['walk','run','strafe-reverse','stop']){
       authoredLocomotionPreview:true,authoredLowerBodyPreview:true,authoredTransitionPreview:true,
       authoredPosturePreview:true,authoredPostureWeight:sampleLabPostureWeight(track,seconds),
       motionImpulse:sampleLabMovementImpulse(track,seconds),momentumChoreography:sampleLabMomentumChoreography(track,seconds),
-      poseDiagnostics:false,naturalCarryMotion:false,cohesiveUpperBody:mode==='ha19',steadyUpperBody:true};
+      poseDiagnostics:false,naturalPelvisMotion:false,naturalCarryMotion:false,cohesiveUpperBody:mode==='ha19',steadyUpperBody:true};
      rig.root.position.set(m.x,0,m.z);poseOperator(rig,p,0);rig.root.updateMatrixWorld(true);
      const wrists=rig.arms.map(a=>a.hand.position.clone());
      const elbows=rig.arms.map((a,i)=>a.lower.position.clone().multiplyScalar(2).sub(wrists[i]));
