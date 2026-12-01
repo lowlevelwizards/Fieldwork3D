@@ -105,6 +105,28 @@ export function snapWorkbenchHandsToGun(pose:WorkbenchPose,
  pose.targets.supportHand=coords(c.support);
  pose.targets.firingHand=coords(c.firing);
 }
+/** Explicit editor-only reach assistance. Preserve rigid weapon and hand
+ * targets; advance the shoulder just enough to regain a bent arm. A capped
+ * shoulder never hides an impossible grip. It is still reported by IK. */
+export function assistWorkbenchReach(pose:WorkbenchPose):{moved:number;remaining:number}{
+ let moved=0,remaining=0;
+ const reserve=18.8;
+ for(const side of ['support','firing'] as const){
+  const shoulder=pose.targets[side==='support'?'supportShoulder':'firingShoulder'];
+  const hand=pose.targets[side==='support'?'supportHand':'firingHand'];
+  const elbow=pose.targets[side==='support'?'supportElbow':'firingElbow'];
+  const dy=hand[1]-shoulder[1],dz=hand[2]-shoulder[2];
+  const dx=Math.sqrt(Math.max(0,reserve*reserve-dy*dy-dz*dz));
+  const max=side==='support'?5.8:3.2;
+  const forward=Math.max(0,Math.min(max-shoulder[0],hand[0]-dx-shoulder[0]));
+  shoulder[0]+=forward;
+  elbow[0]+=forward*.5;
+  moved+=forward;
+  remaining=Math.max(remaining,Math.max(0,vec(hand).distanceTo(vec(shoulder))-19.92));
+ }
+ return {moved,remaining};
+}
+
 /** Offline authoring has no tactical/action clock. This immutable fallback
  * is used only when an editor is handed an unposed rig; normal Workbench
  * initialization poses one neutral ready frame first. The B2 publisher
