@@ -52,6 +52,8 @@ export type OperatorPose={
   poseV3Preview?:boolean;
   /** HA18 diagnostic A/B only; steady two-handed carry is on by default. */
   steadyUpperBody?:boolean;
+  /** HA19 diagnostic A/B only; cohesive passive carry defaults on. */
+  cohesiveUpperBody?:boolean;
   /** Diagnostic-only: compare against the original strict contact budget. */
   poseV3StrictContact?:boolean;
   /** V4 rifle, hand, magazine and controls; enabled for live reloads. */
