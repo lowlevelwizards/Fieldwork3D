@@ -130,7 +130,7 @@ function restorePreset(id:string){
  const contact=resolveRuntimeContacts(spec.weapon,spec.configuration,runtimeDraft);
  if(contact){const c=weaponWorkbenchContacts(edited,activeConfiguration),p=contact.contacts;const add=(v:THREE.Vector3,a:Vec3)=>v.clone().add(new THREE.Vector3(a[0]*c.lengthScale,a[1],a[2]).applyEuler(c.rotation)).toArray() as Vec3;edited.targets.supportHand=add(c.support,p.support);edited.targets.firingHand=add(c.firing,p.firing);}
  get<HTMLInputElement>('wbSupportRotation').value=(contact?.contacts.supportRotation??[0,0,0]).join(',');get<HTMLInputElement>('wbFiringRotation').value=(contact?.contacts.firingRotation??[0,0,0]).join(',');
- follow.checked=!retained&&!contact;
+ follow.checked=!!contact||!retained;
  runtimeStatus.textContent=(saved?.key??'Existing gameplay fallback')+' · '+currentSlot()+' · '+(contact?.key??'default contacts');
  applyAndRenderTargets();
  renderLibraryStatus();
@@ -398,12 +398,12 @@ function endPreview(keepMotion=false){
 }
 function updateValue(key:Selection,index:number,numberValue:number){
  if(!Number.isFinite(numberValue))return;
+ const offsets=(key==='stock'||key==='weaponRotation')&&follow.checked?currentGripOffsets():null;
  const arr=getArray(edited,key);
  const [min,max]=key==='torso'||key==='weaponRotation'?
   clamps.angle:clamps.position;
  arr[index]=round(Math.max(min,Math.min(max,numberValue)));
- if((key==='stock'||key==='weaponRotation')&&follow.checked)
-  snapWorkbenchHandsToGun(edited,activeConfiguration);
+ if(offsets)applyGripOffsets(offsets);
  if(key==='supportHand'||key==='firingHand')follow.checked=false;
  endPreview(true);syncAxisValues();applyAndRenderTargets();
  storeEdited(true);
@@ -476,6 +476,7 @@ const setReport=(report:WorkbenchReport)=>{
     '\nJOINT LENGTHS LOCKED · No automatic armor/elbow solver.');
 };
 function applyAndRenderTargets(){
+ syncGripOffsets();
  if(motionFilm){try{refreshRuntimeAudition();motionPeak=0;motionPrior=null;motionBefore=null;auditionMotion(0);}catch(error){notify(error instanceof Error?error.message:String(error));}return;}
  if(showingBody){bodyPreviewToggle.checked=false;showingBody=false;poseOperator(rig,workbenchInput,0);}
  const shown=timelinePreview&&timeline?
@@ -537,12 +538,12 @@ canvas.addEventListener('pointermove',event=>{
  const hit=new THREE.Vector3();
  if(raycaster.ray.intersectPlane(dragPlane,hit)){
   const local=toLocal(hit);
+  const offsets=dragging==='stock'&&follow.checked?currentGripOffsets():null;
   const values=edited.targets[dragging];
   values[0]=round(Math.max(-30,Math.min(35,local.x)));
   values[1]=round(Math.max(-30,Math.min(35,local.y)));
   values[2]=round(Math.max(-30,Math.min(35,local.z)));
-  if(dragging==='stock'&&follow.checked)
-   snapWorkbenchHandsToGun(edited,activeConfiguration);
+  if(offsets)applyGripOffsets(offsets);
   if(dragging==='firingHand'||dragging==='supportHand')
    follow.checked=false;
   endPreview();syncAxisValues();applyAndRenderTargets();
@@ -784,12 +785,25 @@ function readPalmAngles():readonly [Vec3,Vec3]{
  const rotation=(id:string):Vec3=>{const a=get<HTMLInputElement>(id).value.split(',').map(Number);if(a.length!==3||a.some(x=>!Number.isFinite(x)||Math.abs(x)>180))throw Error('Enter three palm angles between -180 and 180');return a as Vec3;};
  return [rotation('wbSupportRotation'),rotation('wbFiringRotation')];
 }
-function contactRecipe():WeaponContactRecipe{
+type GripOffsets={support:Vec3;firing:Vec3};
+function currentGripOffsets():GripOffsets{
  const c=weaponWorkbenchContacts(edited,activeConfiguration),inverse=new THREE.Quaternion().setFromEuler(c.rotation).invert();
  const offset=(key:'supportHand'|'firingHand',base:THREE.Vector3):Vec3=>{const v=new THREE.Vector3(...edited.targets[key]).sub(base).applyQuaternion(inverse);v.x/=c.lengthScale;return v.toArray() as Vec3;};
- const [supportRotation,firingRotation]=readPalmAngles();
- return {support:offset('supportHand',c.support),firing:offset('firingHand',c.firing),supportRotation,firingRotation};
+ return {support:offset('supportHand',c.support),firing:offset('firingHand',c.firing)};
 }
+function applyGripOffsets(offsets:GripOffsets){
+ const c=weaponWorkbenchContacts(edited,activeConfiguration);
+ const point=(base:THREE.Vector3,a:Vec3)=>base.clone().add(new THREE.Vector3(a[0]*c.lengthScale,a[1],a[2]).applyEuler(c.rotation)).toArray() as Vec3;
+ edited.targets.supportHand=point(c.support,offsets.support);edited.targets.firingHand=point(c.firing,offsets.firing);
+}
+function syncGripOffsets(){if(!edited)return;const offsets=currentGripOffsets();get<HTMLInputElement>('wbSupportOffset').value=offsets.support.map(x=>x.toFixed(3)).join(',');get<HTMLInputElement>('wbFiringOffset').value=offsets.firing.map(x=>x.toFixed(3)).join(',');}
+function contactRecipe():WeaponContactRecipe{
+ const [supportRotation,firingRotation]=readPalmAngles();return {...currentGripOffsets(),supportRotation,firingRotation};
+}
+for(const [id,side] of [['wbSupportOffset','support'],['wbFiringOffset','firing']] as const)get<HTMLInputElement>(id).addEventListener('change',()=>guarded(()=>{
+ const a=get<HTMLInputElement>(id).value.split(',').map(Number);if(a.length!==3||a.some(x=>!Number.isFinite(x)||Math.abs(x)>12))throw Error('Enter three grip offsets between -12 and 12');
+ const offsets=currentGripOffsets();offsets[side]=a as Vec3;applyGripOffsets(offsets);follow.checked=true;endPreview(true);syncAxisValues();applyAndRenderTargets();storeEdited(true);
+}));
 function storeSlot(library:RuntimePoseLibrary,key:string){library.poses[key]??={};library.poses[key]![currentSlot()]={quality:'tuned',pose:cloneWorkbenchPose(edited)};}
 function guarded(fn:()=>void){try{fn();}catch(error){notify(error instanceof Error?error.message:String(error));}}
 poseSlot.addEventListener('change',()=>{endPreview();restorePreset(edited.preset);});
@@ -816,7 +830,7 @@ function auditionMotion(dt:number){
  const {motion:m,feet,state}=motionFilm.sample(motionTime),slot=currentSlot();
  const aim=slot==='ads'?1:slot==='point'?.5:m.aim;
  rig.root.position.set(m.x,0,m.z);
- poseOperator(rig,{...workbenchInput,deterministic:false,handlingOverride:undefined,handlingIntent:slot==='low'?'move':slot==='high'?'run':slot==='short'?'squeeze':slot==='point'||slot==='ads'?'engage':'hold',x:m.x,z:m.z,heading:m.heading,travelYaw:m.travelYaw,pelvisYaw:state.pelvisYaw,seconds:motionTime,stride:motionTime*40,velocity:m.speed,posture:m.posture,turning:m.turning,aiming:aim>.3,aimBlend:aim,reload:m.reload,lastDoorAt:m.doorAt,replayFeet:feet,hybridSupport:true,gait:track==='run'?'run':'walk',poseV3Preview:true,poseV4ReloadPreview:true,authoredLocomotionPreview:true,authoredLowerBodyPreview:true,authoredTransitionPreview:true,authoredHandlingPreview:true,authoredIdlePreview:true,authoredPosturePreview:true,motionImpulse:sampleLabMovementImpulse(track,motionTime),momentumChoreography:sampleLabMomentumChoreography(track,motionTime),poseDiagnostics:true},dt);
+ poseOperator(rig,{...workbenchInput,deterministic:false,handlingOverride:undefined,handlingIntent:slot==='low'?'move':slot==='high'?'stack':slot==='short'?'squeeze':slot==='point'||slot==='ads'?'engage':'hold',friendlyNear:slot==='high'||slot==='low',x:m.x,z:m.z,heading:m.heading,travelYaw:m.travelYaw,pelvisYaw:state.pelvisYaw,seconds:motionTime,stride:motionTime*40,velocity:m.speed,posture:m.posture,turning:m.turning,aiming:aim>.3,aimBlend:aim,reload:m.reload,lastDoorAt:m.doorAt,replayFeet:feet,hybridSupport:true,gait:track==='run'?'run':'walk',poseV3Preview:true,poseV4ReloadPreview:true,authoredLocomotionPreview:true,authoredLowerBodyPreview:true,authoredTransitionPreview:true,authoredHandlingPreview:true,authoredIdlePreview:true,authoredPosturePreview:true,motionImpulse:sampleLabMovementImpulse(track,motionTime),momentumChoreography:sampleLabMomentumChoreography(track,motionTime),poseDiagnostics:true},dt);
  rig.root.position.set(0,0,0);rig.root.updateMatrixWorld(true);
  const points=rig.arms.map(a=>a.lower.position.clone().multiplyScalar(2).sub(a.hand.position));
  if(motionBefore&&motionPrior)for(let i=0;i<2;i++)motionPeak=Math.max(motionPeak,points[i].clone().add(motionBefore[i]).multiplyScalar(.5).distanceTo(motionPrior[i]));

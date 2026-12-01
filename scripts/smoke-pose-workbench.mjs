@@ -43,6 +43,10 @@ try{
   await page.locator('#wbPoseSlot').selectOption('ready');
   await page.locator('#wbSaveSlot').click();
   await page.locator('#wbSnap').click();
+  await page.locator('#wbSupportOffset').fill('0.3,-0.2,0.1');await page.locator('#wbSupportOffset').dispatchEvent('change');
+  const offsetBefore=await page.locator('#wbSupportOffset').inputValue();
+  await page.locator('#xyzControls input[type=range]').first().evaluate(e=>{e.value=String(Number(e.value)+1);e.dispatchEvent(new Event('input',{bubbles:true}));});
+  if(await page.locator('#wbSupportOffset').inputValue()!==offsetBefore)throw Error('PW weapon-local grip changed while moving stock');
   await page.locator('#wbSaveContacts').click();
   await page.locator('#wbMotionTrack').selectOption('strafe-left');
   await page.locator('#wbMotionPlay').click();
@@ -52,6 +56,11 @@ try{
   if(!await page.evaluate(()=>!!localStorage.getItem('fieldwork.runtime-weapon-poses.v3')))throw Error('PW explicit publication missing');
   await page.locator('#wbRevertRuntime').click();
   if(await page.evaluate(()=>!!localStorage.getItem('fieldwork.runtime-weapon-poses.v3')))throw Error('PW local revert failed');
+  // Keep the old v2 authoring regression independent of the deliberately
+  // offset v3 draft; a fresh browser draft must not mutate its references.
+  await page.evaluate(()=>localStorage.removeItem('fieldwork.runtime-weapon-poses.draft.v3'));
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>document.querySelector('#preview')?.dataset.ready==='true');
   await page.locator('#wbPoseSlot').selectOption('short');
   // Slider must remain mounted across repeated input events, or the
   // iPhone's touch drag loses capture after a single update.
