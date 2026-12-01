@@ -178,3 +178,19 @@ test('stance preview keeps snapped wrist targets on the rigid weapon throughout 
   }
  }finally{rig.dispose();}
 });
+
+import {readWorkbenchSession,readWorkbenchBackup} from '../src/operator-workbench-session.ts';
+import {newRuntimePoseLibrary} from '../src/breach-runtime-pose-library.ts';
+import {newPoseLibrary,AUTHORED_SHORT_REFERENCES} from '../src/operator-pose-library.ts';
+test('session recovery retains exact per-stance edits independently of approved draft library',()=>{
+ const pose=structuredClone(AUTHORED_SHORT_REFERENCES['ar-m4a1']);
+ const session={version:1,kind:'fieldwork-workbench-session',preset:pose.preset,slot:'ads',selection:'supportHand',fine:true,reachAssist:false,edits:[{pose,slot:'ready',follow:true,palms:[[1,2,3],[0,0,0]]},{pose:{...pose,targets:{...pose.targets,stock:[4.41,6.6,4.68]}},slot:'ads',follow:false}]};
+ assert.deepEqual(readWorkbenchSession(JSON.stringify(session)),session);
+ const backup={version:1,kind:'fieldwork-workbench-backup',session,draft:newRuntimePoseLibrary(),legacy:newPoseLibrary()};
+ const restored=readWorkbenchBackup(JSON.stringify(backup));
+ assert.deepEqual(restored,backup);
+ assert.deepEqual(restored.draft.poses,{});
+ assert.throws(()=>readWorkbenchSession(JSON.stringify({...session,edits:[session.edits[0],session.edits[0]]})),/Duplicate/);
+ assert.throws(()=>readWorkbenchSession(JSON.stringify({...session,slot:'invalid'})),/Invalid/);
+ assert.throws(()=>readWorkbenchSession(JSON.stringify({...session,edits:[{...session.edits[0],palms:[[999,0,0],[0,0,0]]}]})),/Invalid/);
+});
