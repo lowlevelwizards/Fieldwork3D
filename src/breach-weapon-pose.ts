@@ -321,7 +321,16 @@ function fitWeaponPoseBase(input:WeaponPoseInput):WeaponFit{
   const deg=THREE.MathUtils.degToRad;
   rotation=aiming?new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromEuler(base.rotation).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),deg(custom.weaponRotation[0]))),'XYZ'):
    new THREE.Euler(deg(custom.weaponRotation[0]),input.yaw+deg(custom.weaponRotation[1]),deg(custom.weaponRotation[2]),'XYZ');
-  stock=new THREE.Vector3(...custom.targets.stock);stock.x+=clamp(input.armorPush??0,0,1.25)-clamp(input.recoil,0,5);
+  stock=new THREE.Vector3(...custom.targets.stock);
+  if(input.aimBlend!==undefined){
+   const ready=authoredRuntimePose('ready',input.weapon,input.configuration);
+   const ads=authoredRuntimePose('ads',input.weapon,input.configuration);
+   if(ready&&ads){
+    const t=clamp(input.aimBlend,0,1);
+    stock.set(...ready.targets.stock).lerp(new THREE.Vector3(...ads.targets.stock),t);
+   }
+  }
+  stock.x+=clamp(input.armorPush??0,0,1.25)-clamp(input.recoil,0,5);
   origin=stock.clone().sub(new THREE.Vector3(data.stockX*data.lengthScale,0,0).applyEuler(rotation));
  }
  const point=(x:number,y:number,z:number)=>new THREE.Vector3(x*data.lengthScale,y,z).applyEuler(rotation).add(origin);
