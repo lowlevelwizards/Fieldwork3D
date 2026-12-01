@@ -25,7 +25,8 @@ function context(canvas,draws=[]){
   clearRect(...args){draws.push({op:'clear',args});},
   fillRect(...args){draws.push({op:this.globalCompositeOperation,
     color:this.fillStyle,args});},
-  drawImage(){},beginPath(){},rect(){},fill(){},clip(){},
+  drawImage(){},beginPath(){},rect(...args){draws.push({op:'pathRect',args});},
+  fill(){draws.push({op:'fill',composite:this.globalCompositeOperation});},clip(){},
   moveTo(){},lineTo(){},closePath(){}
  };
 }
@@ -40,9 +41,11 @@ test('procedural exterior-known mask re-covers only physical modules',()=>{
  const shape=exteriorKnownFogRects(site);
  assert.equal(exteriorKnownFogRects(site),shape,
   'footprint should be memoized by site identity');
- const covered=draws.filter(d=>d.op==='source-over'&&d.args[2]!==undefined);
+ const covered=draws.filter(d=>d.op==='pathRect');
  // Direct exterior-known paint contains only the shared concealed rects.
  assert.equal(covered.length,shape.length);
+ assert.equal(draws.filter(d=>d.op==='fill'&&d.composite==='source-over').length,1,
+  'all concealed modules must rasterize in a single path');
  for(const r of shape){
   assert.ok(covered.some(d=>d.args[0]===r.x&&d.args[1]===r.y&&
    d.args[2]===r.w&&d.args[3]===r.h));
