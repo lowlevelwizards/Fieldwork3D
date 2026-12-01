@@ -167,11 +167,11 @@ import {muzzleFlashCue,mostRecentActiveMuzzleShot,impactPulse,
  from './breach-combat-cues.ts';
 import {confinedGroundRadius} from './breach-ground-geometry.ts';
 import {WALL_VISUAL_HEIGHT} from './breach-door-proportions.ts';
-import {paintFogMemory,paintFogVisibility,occupiedFogRooms,
+import {composeFogLayers,occupiedFogRooms,
   FOG_WIDTH,FOG_HEIGHT,maskSize,type FogDiagnostic}
   from './breach-fog-mask.ts';
 
-import {FogRefreshGate,fogMemoryFingerprint} from './breach-fog-cache.ts';
+import {FogRefreshGate} from './breach-fog-cache.ts';
 import {wallOccludesFriendly} from './breach-camera-occlusion.ts';
 import {groupWallPresentation,resolveWallPresentation,applyWallMaterialState,type WallPresentationOwner} from './rendering/breach-wall-presentation.ts';
 import type {ReplayPresentation} from './breach-replay-motion.ts';
@@ -321,8 +321,6 @@ export class TacticalScene3D{
   private readonly fogRefresh=new FogRefreshGate();
   /** W5 production depth; explicit legacy mode for diagnostic comparison. */
   wallDepthOpaque=typeof location==='undefined'||new URLSearchParams(location.search).get('wallDepth')!=='legacy';
-  private lastMemoryFogSignature='';
-  private lastMemoryFogSession:Session|null=null;
   private readonly fogDiagnostic:FogDiagnostic=
     new URLSearchParams(location.search).get('fogDebug')==='palette'?
       'palette':'normal';
@@ -1457,7 +1455,6 @@ export class TacticalScene3D{
     this.composeSiteWorld(site);
     this.root.add(this.fogUnknown,this.fogExplored);
     this.fogRefresh.invalidate();
-    this.lastMemoryFogSignature='';this.lastMemoryFogSession=null;
     this.resetCamera();
   }
   /** Scene lifecycle owns all resources; builders receive only the current
@@ -3570,26 +3567,8 @@ export class TacticalScene3D{
       const decision=this.fogRefresh.poll(s,dt,this.quality.mode==='quality'?.055:.10,!!replay);
       if(decision.paint){
         const fogComposeStart=this.profileSceneUpdate?performance.now():0;
-        // Static exploration memory changes less often than live sight.
-        const memorySignature=fogMemoryFingerprint({
-          mode:s.intel.mode,seed:s.site?.seed??null,
-          seenRevision:s.seenGroundRevision,
-          rooms:s.intel.rooms.size,walls:s.intel.walls.size,
-          doors:s.intel.doors.size,cover:s.intel.cover.size
-        });
-        if(decision.memoryInvalid||this.lastMemoryFogSession!==s||
-           this.lastMemoryFogSignature!==memorySignature){
-          paintFogMemory(this.fogMemoryContext,s,this.fogDiagnostic);
-          this.lastMemoryFogSignature=memorySignature;
-          this.lastMemoryFogSession=s;
-          this.fogMemoryPaints++;
-        }
-        this.fogContext.setTransform(1,0,0,1,0,0);
-        this.fogContext.globalCompositeOperation='source-over';
-        this.fogContext.clearRect(0,0,
-          this.fogCanvas.width,this.fogCanvas.height);
-        this.fogContext.drawImage(this.fogMemoryCanvas,0,0);
-        paintFogVisibility(this.fogContext,s);
+        if(composeFogLayers(this.fogContext,this.fogMemoryContext,s,
+          decision.memoryInvalid,this.fogDiagnostic))this.fogMemoryPaints++;
         this.fogSightPaints++;
         this.fogTexture.needsUpdate=true;
         this.fogTextureUpdateRequests++;
