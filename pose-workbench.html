@@ -94,7 +94,7 @@ noscript{position:absolute;top:15%;left:8%;right:8%;background:#1c312a;padding:1
 #wbRuntimeDetails input[type=text]{max-width:100%;min-width:0;width:100%;padding:6px;background:#172820;color:var(--ink);border:1px solid #648173;border-radius:4px}
 #wbRuntimeDetails .row{display:grid;grid-template-columns:1fr 1fr}
 .wbResetRow{margin-top:9px}
-#wbWorkspaceContent .detailsBody{min-width:0}
+#wbStanceCoverage{display:block;font-size:12px;color:var(--ink);line-height:1.6}.wbCoverageLegend{color:var(--muted);font-size:11px;margin:2px 0 10px}#wbWorkspaceContent .detailsBody{min-width:0}
 #wbWorkspaceContent .actions button{flex:1 1 120px}
 @media(min-width:800px){body{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,420px);grid-template-rows:auto minmax(0,1fr)}header{grid-column:1/-1}#stage{min-height:0}#editor{height:100%;max-height:none;min-height:0;border-top:0;border-left:1px solid var(--line)}#wbWorkspaceContent{padding:14px}#wbContext{padding:12px 12px 0}}
 @media(max-height:680px) and (max-width:799px){#editor{height:58dvh;min-height:245px}#stage{min-height:100px}.wbHeading small{display:none}}
@@ -131,7 +131,7 @@ noscript{position:absolute;top:15%;left:8%;right:8%;background:#1c312a;padding:1
 <div class="row"><label for="blend">BLEND</label><input id="blend" type="range" min="0" max="100" step="1" value="100"><output id="blendValue">100%</output></div>
 <div class="actions"><button type="button" id="wbAnimate">PLAY TRANSITION</button><button type="button" id="wbEnd">EDIT FINAL POSE</button></div>
 </div></details></section>
-<section data-workspace-panel="library" aria-label="library" hidden><div class="wbHeading"><div><strong>Manage saved poses</strong><small>Drafts are private to this browser until published.</small></div></div><div class="row"><label for="wbPoseScope">SCOPE</label><select id="wbPoseScope"><option value="weapon">This weapon</option><option value="family">Family + class</option><option value="class">Compatible class</option></select></div><output id="wbRuntimeStatus">Draft — not published</output><div class="actions"><button type="button" id="wbRemoveSlot">Clear saved stance</button></div><details id="wbLibraryDetails" open><summary>Legacy short-stock transfer</summary>
+<section data-workspace-panel="library" aria-label="library" hidden><div class="wbHeading"><div><strong>Manage saved poses</strong><small>Drafts are private to this browser until published.</small></div></div><output id="wbStanceCoverage" aria-live="polite"></output><p class="wbCoverageLegend">✓ saved weapon pose · • unsaved edit · ○ inherited/default</p><div class="row"><label for="wbPoseScope">Apply saved draft to</label><select id="wbPoseScope"><option value="weapon">This weapon</option><option value="family">Family + class</option><option value="class">Compatible class</option></select></div><output id="wbRuntimeStatus">Draft — not published</output><div class="actions"><button type="button" id="wbRemoveSlot">Clear saved stance</button></div><details id="wbLibraryDetails" open><summary>Legacy short-stock transfer</summary>
 <div class="detailsBody">
 <output id="wbLibraryStats">2 human references · 0 transferred drafts</output>
 <p>Pick a source and apply a transferable short-stock starting pose to every compatible weapon preset. Each weapon gets its own editable copy, with hands adapted to its real grips. Your manually tuned poses and the two original references are protected.</p>
