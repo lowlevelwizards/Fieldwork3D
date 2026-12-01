@@ -45,17 +45,18 @@ test('A1: unused property expansions are absent; active footprint pipeline retai
  assert.ok(active.includes('architectural-compiler')||active.includes('generate'));
 });
 
-test('A1: only 3D fog rollback is retired; 2D shared painter remains functional',()=>{
+test('FOW5: both renderers use one cached composition path',()=>{
  const threeD=source('src/breach-3d.ts');
  assert.ok(!threeD.includes('fogLegacy'),'3D must not advertise an obsolete alternate mode');
  assert.ok(!threeD.includes('paintFogMask('),'3D uses memory and live visibility layers');
- assert.ok(threeD.includes('paintFogMemory('));
- assert.ok(threeD.includes('paintFogVisibility('));
+ assert.ok(threeD.includes('composeFogLayers('));
  const painter=source('src/breach-fog-mask.ts');
  const twoD=source('src/breach-2d-visibility-renderer.ts');
  assert.ok(painter.includes('export function paintFogMask('));
- assert.ok(twoD.includes('paintFogMask('));
- assert.ok(threeD.includes('fogMemoryFingerprint('));
+ assert.ok(twoD.includes('composeFogLayers('));
+ assert.ok(!twoD.includes('paintFogMask('));
+ assert.ok(!threeD.includes('fogMemoryFingerprint('));
+ assert.ok(painter.includes('export function composeFogLayers('));
  assert.ok(threeD.includes('fogRefresh.poll('));
 });
 
