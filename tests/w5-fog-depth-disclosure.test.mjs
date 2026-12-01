@@ -61,3 +61,18 @@ test('sparse fine memory matches old bounded grid enumeration, including malform
  const expected=[];for(let row=Math.floor(bounds.minY/20);row<Math.ceil(bounds.maxY/20);row++)for(let col=Math.floor(bounds.minX/20);col<Math.ceil(bounds.maxX/20);col++)if(seen.has('fine:'+col+','+row))expected.push({col,row});
  assert.deepEqual(rememberedFineCells(seen,bounds),expected);
 });
+
+// FOW4: the previous observation can be newer than the last paint.
+// Every replay boundary must refresh even with identical scalar revisions.
+test('FOW4 short rewind between probes and replay transitions invalidate memory immediately',()=>{
+ const s=make(),g=new FogRefreshGate();
+ s.seconds=10;assert.deepEqual(g.poll(s,0,.1,true),{paint:true,memoryInvalid:true});
+ s.seconds=10.05;assert.equal(g.poll(s,.016,.1,true).paint,false);
+ s.seconds=10.03;assert.deepEqual(g.poll(s,.016,.1,true),{paint:true,memoryInvalid:true});
+ assert.equal(g.poll(s,0,.1,true).paint,false);
+ assert.deepEqual(g.poll(s,0,.1,false),{paint:true,memoryInvalid:true});
+ assert.equal(g.poll(s,0,.1,false).paint,false);
+ assert.deepEqual(g.poll(s,0,.1,true),{paint:true,memoryInvalid:true});
+ g.invalidate();assert.equal(g.owner,null);
+ assert.deepEqual(g.poll(s,0,.1,true),{paint:true,memoryInvalid:true});
+});
