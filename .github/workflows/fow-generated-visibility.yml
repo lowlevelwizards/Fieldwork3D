@@ -1,0 +1,37 @@
+name: FOW generated visibility baseline
+on:
+  pull_request:
+    paths:
+      - 'scripts/verification/fow0-generated-visibility.mjs'
+      - '.github/workflows/fow-generated-visibility.yml'
+      - 'src/breach-fog-*.ts'
+      - 'src/breach-vision-polygon.ts'
+      - 'src/breach-ground-*.ts'
+      - 'src/breach-site-footprint.ts'
+      - 'src/rendering/breach-fog-mesh-composition.ts'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: fow-generated-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      - run: npx playwright install chromium
+      - run: node scripts/verification/fow0-generated-visibility.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fow0-generated-visibility
+          path: artifacts/fow0
