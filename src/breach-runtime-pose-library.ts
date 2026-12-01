@@ -56,12 +56,17 @@ export function poseScopeKey(scope:PoseScope,preset:string):string{
  if(scope==='family'&&p)return 'family:'+p.family+':'+p.weapon;
  return 'class:'+(p?.weapon??'shotgun');
 }
+const resolutionCache=new WeakMap<WeaponConfiguration,string[]>();
+const classicResolutionCache=new Map<WeaponId,string[]>();
 export function poseResolutionKeys(weapon:WeaponId,config?:WeaponConfiguration):string[]{
- const b=config?.build;
+ const valid=config?.weapon===weapon?config:undefined;
+ const cached=valid?resolutionCache.get(valid):classicResolutionCache.get(weapon);if(cached)return cached;
+ const b=valid?.build;
  const candidates=b?FAMILY_PRESETS.filter(p=>p.weapon===weapon&&p.family===b.family&&p.parts.receiver===b.parts.receiver&&p.parts.barrel===b.parts.barrel):[];
  const score=(p:typeof FAMILY_PRESETS[number])=>FAMILY_PART_SLOTS.filter(s=>s!=='magazine'&&p.parts[s]===b?.parts[s]).length;
  const exact=b?candidates.sort((a,b)=>score(b)-score(a))[0]:defaultCatalogReference(weapon);
- return [...(!b&&weapon==='shotgun'?['weapon:shotgun']:[]),...(exact?['weapon:'+exact.id]:[]),...(b?['family:'+b.family+':'+weapon]:exact?['family:'+exact.family+':'+weapon]:[]),'class:'+weapon];
+ const keys=[...(!b&&weapon==='shotgun'?['weapon:shotgun']:[]),...(exact?['weapon:'+exact.id]:[]),...(b?['family:'+b.family+':'+weapon]:exact?['family:'+exact.family+':'+weapon]:[]),'class:'+weapon];
+ if(valid)resolutionCache.set(valid,keys);else classicResolutionCache.set(weapon,keys);return keys;
 }
 export const bundledRuntimePoseLibrary=()=>parseRuntimePoseLibrary(JSON.stringify(SHIPPED_WEAPON_POSES));
 let active=bundledRuntimePoseLibrary(),revision=0;

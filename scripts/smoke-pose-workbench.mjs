@@ -39,6 +39,20 @@ try{
   if(await page.locator('[data-target]').count()!==9)
    throw Error('Missing stock, shoulders, hands, elbows, torso or weapon angle');
   await page.screenshot({path:output+'/phone-default.png'});
+  // PW v3: actual new path, separate draft and publication, real track.
+  await page.locator('#wbPoseSlot').selectOption('ready');
+  await page.locator('#wbSaveSlot').click();
+  await page.locator('#wbSnap').click();
+  await page.locator('#wbSaveContacts').click();
+  await page.locator('#wbMotionTrack').selectOption('strafe-left');
+  await page.locator('#wbMotionPlay').click();
+  await page.waitForFunction(()=>document.querySelector('#wbMotionReport')?.textContent.includes('Actual gameplay'));
+  await page.locator('#wbMotionPlay').click();
+  await page.locator('#wbPublishRuntime').click();
+  if(!await page.evaluate(()=>!!localStorage.getItem('fieldwork.runtime-weapon-poses.v3')))throw Error('PW explicit publication missing');
+  await page.locator('#wbRevertRuntime').click();
+  if(await page.evaluate(()=>!!localStorage.getItem('fieldwork.runtime-weapon-poses.v3')))throw Error('PW local revert failed');
+  await page.locator('#wbPoseSlot').selectOption('short');
   // Slider must remain mounted across repeated input events, or the
   // iPhone's touch drag loses capture after a single update.
   const slider=page.locator('#xyzControls input[type=range]').first();
