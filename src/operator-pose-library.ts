@@ -7,8 +7,10 @@ import * as THREE from 'three';
 import {FAMILY_PRESETS,familyPreset} from './equipment-weapon-families.ts';
 import {initialWeaponConfiguration,selectWeaponFamilyPreset,
  type WeaponConfiguration} from './equipment-weapon-assemblies.ts';
-import {cloneWorkbenchPose,weaponWorkbenchContacts,readWorkbenchPose,
+import {cloneWorkbenchPose,weaponWorkbenchContacts,readWorkbenchPose,assistWorkbenchReach,
  type WorkbenchPose,type Vec3} from './operator-pose-workbench.ts';
+import type {Handling} from './breach-weapon-pose.ts';
+import {poseScopeKey,resolveRuntimePose,type RuntimePoseLibrary} from './breach-runtime-pose-library.ts';
 import type {WeaponId} from './breach-combat.ts';
 export type PoseQuality='reference'|'generated'|'tuned';
 export type PoseEntry={pose:WorkbenchPose;quality:PoseQuality;from?:string};
@@ -114,6 +116,57 @@ export function transferPoseToWeapon(source:WorkbenchPose,
  };
  adjust('firing');adjust('support');
  return next;
+}
+/** General stance transfer keeps the original shoulder seat for normal
+ * carries, not the legacy short-stock firing-wrist anchoring heuristic.
+ * Hands are recomputed at the recipient's actual model grip coordinates.
+ * These are candidates for human review, not approved gameplay overrides. */
+export function transferWorkbenchStance(source:WorkbenchPose,targetPreset:string,slot:Handling):WorkbenchPose{
+ const target=specForPreset(targetPreset);
+ const next=slot==='short'?transferPoseToWeapon(source,targetPreset):cloneWorkbenchPose(source);
+ next.preset=targetPreset;next.weapon=target.weapon;
+ const gun=weaponWorkbenchContacts(next,target.configuration);
+ for(const side of ['support','firing'] as const){
+  const hand=side==='support'?'supportHand':'firingHand';
+  const elbow=side==='support'?'supportElbow':'firingElbow';
+  const contact=axis(source.targets[hand]);
+  const wanted=gun[side].clone();
+  next.targets[hand]=xyz(wanted);
+  next.targets[elbow]=xyz(axis(source.targets[elbow]).addScaledVector(wanted.sub(contact),.46));
+ }
+ assistWorkbenchReach(next);
+ return next;
+}
+export type StanceTransferPlan={slot:Handling;source:string;entries:Record<string,WorkbenchPose>;protected:string[];skipped:string[]};
+/** Plan first; only apply the exact visible candidate set on confirmation.
+ * A generated row is never resolved as an approved runtime pose. */
+export function planStanceTransfer(source:WorkbenchPose,slot:Handling,draft:RuntimePoseLibrary,
+ shipped:RuntimePoseLibrary,targets:readonly string[],replaceGenerated=false,
+ unsaved:ReadonlySet<string>=new Set(),legacy?:PoseLibrary):StanceTransferPlan{
+ const result:StanceTransferPlan={slot,source:source.preset,entries:{},protected:[],skipped:[]};
+ for(const id of new Set(targets)){
+  if(!PRESET_IDS.has(id)||id===source.preset){result.skipped.push(id);continue;}
+  const spec=specForPreset(id),key=poseScopeKey('weapon',id);
+  const existing=draft.poses[key]?.[slot];
+  const historical=slot==='short'?legacy?.entries[id]:undefined;
+  if(existing?.quality==='tuned'||shipped.poses[key]?.[slot]?.quality==='tuned'||
+    resolveRuntimePose(spec.weapon,spec.configuration,slot,draft)||
+    unsaved.has(id+':'+slot)||historical?.quality==='reference'||historical?.quality==='tuned'){
+   result.protected.push(id);continue;
+  }
+  if((existing||historical)&&!replaceGenerated){result.skipped.push(id);continue;}
+  result.entries[id]=transferWorkbenchStance(source,id,slot);
+ }
+ return result;
+}
+export function applyStanceTransfer(draft:RuntimePoseLibrary,plan:StanceTransferPlan):number{
+ let count=0;
+ for(const [id,pose] of Object.entries(plan.entries)){
+  const key=poseScopeKey('weapon',id);
+  if(draft.poses[key]?.[plan.slot]?.quality==='tuned')continue;
+  draft.poses[key]??={};draft.poses[key]![plan.slot]={quality:'generated',pose:cloneWorkbenchPose(pose)};count++;
+ }
+ return count;
 }
 /** Nearest human reference: AK for AK/rifle and shotgun, M4 for AR/SMG.
  * This is a heuristic only; the quality remains "generated" until edited.
