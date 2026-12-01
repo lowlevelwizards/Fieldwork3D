@@ -106,6 +106,7 @@ noscript{position:absolute;top:15%;left:8%;right:8%;background:#1c312a;padding:1
 .wbCatalogSlots{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px}.wbCatalogSlots button{font-size:10px;min-height:32px;padding:2px;line-height:1.1;background:#192924;border-color:#49675b}.wbCatalogSlots button[data-quality=tuned]{background:#385244;color:#e0efc6}.wbCatalogSlots button[data-quality=generated]{color:var(--gold)}.wbCatalogSlots button[data-quality=edited]{color:#f3d0a3}.wbCatalogSlots button[aria-pressed=true]{border-color:#f7f7ee;box-shadow:inset 0 0 0 1px #f7f7ee}
 #wbTransferCandidates{max-height:150px;overflow:auto;white-space:pre-line;font-size:12px;color:var(--muted)}
 #wbMotionTime{flex:1;min-width:60px;accent-color:var(--gold)}.wbPlayback button{min-height:32px;padding:5px 8px}.wbPlayback select{flex:0 1 90px}#wbMotionReport,#wbTransitionReport{display:block;color:var(--muted);font-size:12px;white-space:pre-line;line-height:1.45;margin:6px 0}
+#wbSessionStatus{display:block;font-size:10px;line-height:1.3;color:var(--muted);margin-bottom:2px}#wbSessionStatus[data-warning=true]{color:var(--gold)}
 </style>
 </head>
 <body>
@@ -178,14 +179,14 @@ noscript{position:absolute;top:15%;left:8%;right:8%;background:#1c312a;padding:1
 <div class="actions"><button id="wbBodyCapture" type="button">CAPTURE DISPLAYED UPPER POSE</button><button id="wbBodySave" type="button">SAVE BODY CLIP</button><button id="wbBodyLoad" type="button">LOAD BODY CLIP</button></div>
 <output id="wbBodyStatus"></output>
 </div></details></section>
-<section data-workspace-panel="files" aria-label="files" hidden><details open id="wbFileDetails"><summary>Pose files & legacy storage</summary><div class="detailsBody">
-<p>Export this weapon's exact authored XYZ positions as version 1 JSON. The entire library uses version 2 JSON, preserving separate poses and edits per weapon. Paste either format back here to import. A single-pose export includes its stance; old exports without a stance use the selected stance.</p>
-<div class="actions"><button type="button" id="wbExport">Show pose JSON</button><button type="button" id="wbSave">Save locally (legacy)</button><button type="button" id="wbLoad">Load saved</button></div>
+<section data-workspace-panel="files" aria-label="files" hidden><div class="wbHeading"><div><strong>Save and exchange your work</strong><small>Recovery edits are separate from approved gameplay drafts.</small></div></div><div class="actions"><button type="button" id="wbExportBackup">Export pose workspace</button><button type="button" id="wbImportBackup">Restore workspace from JSON</button></div><p class="wbCoverageLegend">Workspace backup includes saved pose libraries and recovered stance edits. It does not publish gameplay or include animation clips.</p><details open id="wbFileDetails"><summary>Pose JSON & compatibility</summary><div class="detailsBody">
+<p>Copy or download a single pose, import a pose or library, or restore a workspace backup. Older pose files without a stance use the selected stance.</p>
+<div class="actions"><button type="button" id="wbExport">Show pose JSON</button><button type="button" id="wbSave">Save compatibility copy</button><button type="button" id="wbLoad">Load compatibility copy</button></div>
 <textarea id="poseJson" spellcheck="false" aria-label="Pose recipe JSON for export and import" placeholder="Exported pose JSON appears here. You can also paste JSON here and tap Import."></textarea>
-<div class="actions"><button type="button" id="wbImport">IMPORT POSE OR LIBRARY JSON</button><button type="button" id="wbDownload">DOWNLOAD JSON</button></div>
+<div class="actions"><button type="button" id="wbImport">Import JSON</button><button type="button" id="wbDownload">Download JSON</button></div>
 </div></details></section>
 </div>
-<div id="wbFooter"><output id="status" aria-live="polite"></output><div class="actions"><button type="button" id="wbSaveSlot" class="primary">Save draft</button><button class="primary" type="button" id="wbCopy">Copy pose</button></div></div>
+<div id="wbFooter"><output id="wbSessionStatus" aria-live="polite">Local recovery starting…</output><output id="status" aria-live="polite"></output><div class="actions"><button type="button" id="wbSaveSlot" class="primary">Save draft</button><button class="primary" type="button" id="wbCopy">Copy pose</button></div></div>
 </main>
 <noscript>JavaScript is required to display the 3D operator pose editor.</noscript>
 <script type="module" src="./src/operator-pose-workbench-ui.ts"></script>
