@@ -106,6 +106,9 @@ function renderLibraryStatus(){
  const entry=currentSlot()==='short'?library.entries[edited?.preset??'']:undefined;
  const saved=edited?resolveRuntimePose(edited.weapon,activeConfiguration,currentSlot(),runtimeDraft):null;
  const local=edited&&editedSlots.has(edited.preset+':'+currentSlot());
+ const coverage=get<HTMLOutputElement>('wbStanceCoverage');
+ const slots=Array.from(poseSlot.options).map(o=>o.value as Handling);
+ coverage.textContent=slots.map(slot=>{const saved=edited&&runtimeDraft.poses['weapon:'+edited.preset]?.[slot];const local=edited&&editedSlots.has(edited.preset+':'+slot);return (local?'• ':saved?'✓ ':'○ ')+slot.replace('ads','ADS');}).join('  ·  ');
  const statusName=currentSlot()!=='short'?(local?'YOUR EDIT':saved?(saved.key.startsWith('weapon:')?'SAVED POSE':'INHERITED POSE'):'GAMEPLAY DEFAULT'):
    entry?.quality==='reference'?'HUMAN REFERENCE':
    entry?.quality==='tuned'?'YOUR TUNED POSE':
@@ -117,11 +120,14 @@ function renderLibraryStatus(){
   currentSlot()!=='short'||!AUTHORED_SHORT_REFERENCES[edited?.preset??''];
  get<HTMLButtonElement>('wbLoadReference').hidden=currentSlot()!=='short';
  for(const option of Array.from(weaponPicker.options)){
-  const row=library.entries[option.value];
+  const row=currentSlot()==='short'?library.entries[option.value]:undefined;
   const preset=PRESET_CATALOG.find(x=>x.id===option.value);
-  option.textContent=(row?.quality==='reference'?'★ ':
-   row?.quality==='tuned'?'✓ ':row?'~ ':'· ')+
-   (preset?.name??option.value);
+  const saved=runtimeDraft.poses['weapon:'+option.value]?.[currentSlot()];
+  const changed=editedSlots.has(option.value+':'+currentSlot());
+  const marker=changed?'• ':saved?'✓ ':row?.quality==='reference'?'★ ':
+   row?.quality==='tuned'?'✓ ':row?'~ ':'';
+  const label=marker+(preset?.name??option.value);
+  if(option.textContent!==label)option.textContent=label;
  }
  if(edited)weaponPicker.value=edited.preset;
 }
@@ -507,7 +513,7 @@ for(const button of document.querySelectorAll<HTMLButtonElement>('[data-target]'
 }
 const setReport=(report:WorkbenchReport)=>{
  const fmt=(value:number)=>value.toFixed(2);
- const warning=report.maxReachError>.3||report.maxContactGap>2;
+ const warning=report.maxReachError>.3||report.maxContactGap>.5;
  readout.dataset.warning=String(warning);
  readout.textContent=(warning?'Check hand contact / reach':'Pose within contact tolerance')+
    '\nSupport hand gap '+fmt(report.support.gripGap)+' · Firing hand gap '+fmt(report.firing.gripGap)+
