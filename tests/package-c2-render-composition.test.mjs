@@ -235,7 +235,6 @@ test('C2 fog helper is geometry-only, not a second disclosure or simulation owne
  const code=helper.replace(/\/\*[\s\S]*?\*\//g,'').replace(/\/\/[^\n]*/g,'');
  assert.doesNotMatch(code,/\bSession\b|\bliveVisibility\b|\bisSeen\b|\bposeOperator\b/);
  assert.doesNotMatch(code,/\bWebGLRenderer\b|\bpaintFogVisibility\b|\brequestAnimationFrame\b/);
- assert.match(scene,/paintFogMemory\(this\.fogMemoryContext,s,this\.fogDiagnostic\)/);
- assert.match(scene,/paintFogVisibility\(this\.fogContext,s\)/);
+ assert.match(scene,/composeFogLayers\(this\.fogContext,this\.fogMemoryContext,s,/);
  assert.match(scene,/this\.fogTexture\.needsUpdate=true/);
 });

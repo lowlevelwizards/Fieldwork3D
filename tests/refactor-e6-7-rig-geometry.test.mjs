@@ -43,6 +43,6 @@ test('E6.7 preserves segment cuts and rig-owned editable geometry',()=>{
    down:false,surrender:false,aiming:false,firing:false,turning:0,
    deterministic:true},0);
   assert.match(scene,/withinContactPrewarmBudget\(true,coldPrewarmBuilt\)/);
-  assert.match(scene,/paintFogVisibility\(this\.fogContext,s\)/);
+  assert.match(scene,/composeFogLayers\(this\.fogContext,this\.fogMemoryContext,s,/);
  }finally{r.dispose();}
 });
