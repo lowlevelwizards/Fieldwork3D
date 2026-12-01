@@ -229,6 +229,26 @@ export function interpolateWorkbenchPose(a:WorkbenchPose,b:WorkbenchPose,
   torso:mix(a.torso,b.torso,true),
   weaponRotation:mix(a.weaponRotation,b.weaponRotation,true)};
 }
+/** Interpolate grip offsets in weapon space rather than chest space.
+ * Exact authored endpoints remain unchanged; the contact path follows
+ * the same rigid weapon through its entire rotational arc. */
+export function interpolateWorkbenchContactPose(a:WorkbenchPose,b:WorkbenchPose,
+ phase:number,configuration?:WeaponConfiguration):WorkbenchPose{
+ const t=clamp(phase,0,1);
+ const next=interpolateWorkbenchPose(a,b,t);
+ if(t===0||t===1)return next;
+ const ca=weaponWorkbenchContacts(a,configuration),cb=weaponWorkbenchContacts(b,configuration);
+ const cn=weaponWorkbenchContacts(next,configuration),eased=t*t*(3-2*t);
+ const local=(pose:WorkbenchPose,c:typeof ca,side:'support'|'firing')=>{
+  const hand=side==='support'?'supportHand':'firingHand';
+  return vec(pose.targets[hand]).sub(c[side]).applyQuaternion(new THREE.Quaternion().setFromEuler(c.rotation).invert());
+ };
+ for(const side of ['support','firing'] as const){
+  const hand=side==='support'?'supportHand':'firingHand';
+  next.targets[hand]=coords(local(a,ca,side).lerp(local(b,cb,side),eased).applyEuler(cn.rotation).add(cn[side]));
+ }
+ return next;
+}
 /** Strict import boundary for a shareable, reproducible pose recipe. */
 export function readWorkbenchPose(source:string):WorkbenchPose{
  if(source.length>16000)throw Error('Pose JSON is too large');
