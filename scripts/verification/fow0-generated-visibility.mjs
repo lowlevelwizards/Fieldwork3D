@@ -38,12 +38,16 @@ try{
      const {paintFogMask,maskBounds}=await import('/src/breach-fog-mask.ts');
      const {exteriorKnownFogRects,fogUvAt}=await import('/src/breach-fog-domain.ts');
      const scene=window.fow0Scene;
-     const site=generateSite(item.seed,item.scale,undefined,{mission:'intel'},{archetype:item.archetype});
+     // Standard seed cases use the actual fresh-session generator (including seeded door starts).
+     // Additional forced archetype cases use the explicit generated site path.
+     const native=item.seed>=44&&item.seed<=54;
+     const prebuilt=native?undefined:generateSite(item.seed,item.scale,undefined,{mission:'intel'},{archetype:item.archetype});
+     const s=newSession(0,item.seed,mode,item.scale,undefined,prebuilt,{mission:'intel'});
+     const site=s.site;if(!site||site.archetype!==item.archetype)throw Error('Unexpected generated archetype '+item.archetype);
      activateSite(site);
-     const s=newSession(0,site.seed,mode,item.scale,undefined,site);
      const snapshot=()=>JSON.stringify({seen:[...s.seenGround],walls:[...s.intel.walls],doors:[...s.intel.doors],cover:[...s.intel.cover],rooms:[...s.intel.rooms]});
      const before=snapshot();
-     scene.applySite(site);scene.setMode('iso');scene.update(s,team(s)[0].id,1,null,false);
+     scene.applySite(site);scene.setMode('iso');scene.update(s,team(s)[0].id,1,null,mode==='full-view');
      const b=maskBounds(site),canvas=scene.fogCanvas,ctx=canvas.getContext('2d');
      const reference=document.createElement('canvas'),ref=reference.getContext('2d',{willReadFrequently:true});
      paintFogMask(ref,s);
