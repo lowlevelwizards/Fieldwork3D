@@ -7,6 +7,7 @@ on:
       - 'tests/fog-*-regression.test.mjs'
       - '.github/workflows/fow-generated-visibility.yml'
       - 'src/breach-fog-*.ts'
+      - 'src/breach-3d.ts'
       - 'src/breach-vision-polygon.ts'
       - 'src/breach-ground-*.ts'
       - 'src/breach-site-footprint.ts'
@@ -38,7 +39,6 @@ jobs:
         if: ${{ startsWith(github.head_ref, 'fix/fow1-') }}
         run: node scripts/verification/fow1-projection-browser.mjs
       - name: Broad generated-map baseline
-        if: ${{ !startsWith(github.head_ref, 'fix/fow1-') }}
         run: node scripts/verification/fow0-generated-visibility.mjs
       - uses: actions/upload-artifact@v4
         if: always()
