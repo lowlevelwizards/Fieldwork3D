@@ -8,8 +8,9 @@ import {createOperatorRig,poseOperator} from '../src/breach-operator-rig.ts';
 import {
  AUTHORED_SHORT_REFERENCES,PRESET_CATALOG,PRESET_IDS,
  newPoseLibrary,applyToAllWeapons,referenceForPreset,
- specForPreset,transferPoseToWeapon,parsePoseLibrary
+ specForPreset,transferPoseToWeapon,parsePoseLibrary,transferWorkbenchStance,planStanceTransfer,applyStanceTransfer
 } from '../src/operator-pose-library.ts';
+import {bundledRuntimePoseLibrary,newRuntimePoseLibrary,resolveRuntimePose,parseRuntimePoseLibrary} from '../src/breach-runtime-pose-library.ts';
 const round=(v)=>Math.round(v*1000)/1000;
 const wristGap=(p,side)=>{
  const fit=weaponWorkbenchContacts(p,specForPreset(p.preset).configuration);
@@ -148,4 +149,38 @@ test('mobile editor exposes batch, per-preset tuning and export controls',()=>{
  assert.match(script,/parsePoseLibrary/);
  assert.match(script,/PRESET_CATALOG/);
  assert.doesNotMatch(script,/solveUnifiedFallbackArm|weaponClearance/);
+});
+
+test('normal stance transfer preserves seat and derives exact recipient wrist contacts',()=>{
+ const shipped=bundledRuntimePoseLibrary(),source=shipped.poses['weapon:hk-g3'].ads.pose;
+ for(const id of ['ar-m4a1','ak-akm','ar-m16a1','g36-service','shotgun']){
+  const target=transferWorkbenchStance(source,id,'ads');
+  assert.deepEqual(target.targets.stock,source.targets.stock);
+  assert.deepEqual(target.torso,source.torso);
+  assert.deepEqual(target.weaponRotation,source.weaponRotation);
+  assert.ok(wristGap(target,'support')<1e-8,id);
+  assert.ok(wristGap(target,'firing')<1e-8,id);
+ }
+});
+test('reviewed stance transfers protect human poses and do not activate generated candidates',()=>{
+ const shipped=bundledRuntimePoseLibrary(),draft=newRuntimePoseLibrary();
+ const source=shipped.poses['weapon:hk-g3'].ads.pose;
+ const targets=['hk-g3','g36-service','ak-aks74u','ar-m4a1','ar-m16a1','hk-mp5k'];
+ const before=JSON.stringify(draft);
+ const plan=planStanceTransfer(source,'ads',draft,shipped,targets,false,new Set(['ar-m16a1:ads']));
+ assert.equal(JSON.stringify(draft),before);
+ assert.deepEqual(Object.keys(plan.entries),['ar-m4a1']);
+ assert.ok(plan.protected.includes('g36-service'));
+ assert.ok(plan.protected.includes('ak-aks74u'));
+ assert.ok(plan.protected.includes('ar-m16a1'));
+ assert.ok(plan.skipped.includes('hk-mp5k'));
+ assert.equal(applyStanceTransfer(draft,plan),1);
+ const restored=parseRuntimePoseLibrary(JSON.stringify(draft));
+ assert.equal(restored.poses['weapon:ar-m4a1'].ads.quality,'generated');
+ const spec=specForPreset('ar-m4a1');
+ assert.equal(resolveRuntimePose(spec.weapon,spec.configuration,'ads',restored),null);
+ assert.equal(Object.keys(planStanceTransfer(source,'ads',restored,shipped,['ar-m4a1']).entries).length,0);
+ assert.equal(Object.keys(planStanceTransfer(source,'ads',restored,shipped,['ar-m4a1'],true).entries).length,1);
+ restored.poses['weapon:ar-m4a1'].ads.quality='tuned';
+ assert.equal(applyStanceTransfer(restored,plan),0);
 });
