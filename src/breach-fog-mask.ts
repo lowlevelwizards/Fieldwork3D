@@ -89,19 +89,13 @@ export function paintFogMemory(ctx:CanvasRenderingContext2D,s:Session,
   // all previously visited interiors transparent.
   const EXPLORED_ERASE=.55,BLUEPRINT_ERASE=.40;
   const exploredFine:Pt[]=rememberedFineCells(s.seenGround,bounds).map(c=>({x:c.col*20,y:c.row*20}));
-  const blueprint:Pt[]=[];
-  // Only the floor-plan briefing intentionally covers every coarse cell.
-  // True Blind and Exterior Known visit just actual remembered keys.
-  if(s.intel.mode==='floor-plan')for(let row=Math.floor(bounds.minY/20);row<Math.ceil(bounds.maxY/20);row++)
-    for(let col=Math.floor(bounds.minX/20);col<Math.ceil(bounds.maxX/20);col++)
-      blueprint.push({x:col*20,y:row*20});
-  // Briefed plan geometry is readable but never equivalent to sight.
-  if(blueprint.length){
-    ctx.filter='blur(2.8px)';
+  // The entire Floor Plan is briefed, not a set of independently
+  // discovered cells. One uniform fill avoids blurred dark map borders
+  // and the allocation of a full map's worth of unnecessary grid cells.
+  if(s.intel.mode==='floor-plan'){
     ctx.fillStyle='rgba(255,255,255,'+BLUEPRINT_ERASE+')';
-    ctx.beginPath();
-    for(const p of blueprint)ctx.rect(p.x,p.y,20,20);
-    ctx.fill();
+    ctx.fillRect(bounds.minX,bounds.minY,
+      bounds.maxX-bounds.minX,bounds.maxY-bounds.minY);
   }
   // Merge every fine + micro tile into a single filled path, so overlapping
   // exploration cannot repeatedly erase fog. On Floor Plan the prebriefed
@@ -196,9 +190,9 @@ export function paintFogVisibility(ctx:CanvasRenderingContext2D,s:Session){
       const ramp=ctx.createRadialGradient(a.p.x,a.p.y,
         NEAR_FINE_SIGHT_RANGE*.65,a.p.x,a.p.y,displayFadeEnd);
       ramp.addColorStop(0,'rgba(255,255,255,1)');
-      ramp.addColorStop(.3,'rgba(255,255,255,.92)');
-      ramp.addColorStop(.7,'rgba(255,255,255,.8)');
-      ramp.addColorStop(1,'rgba(255,255,255,.75)');
+      ramp.addColorStop(.3,'rgba(255,255,255,.98)');
+      ramp.addColorStop(.7,'rgba(255,255,255,.94)');
+      ramp.addColorStop(1,'rgba(255,255,255,.90)');
       ctx.fillStyle=ramp;
     }else ctx.fillStyle='#fff';
     ctx.beginPath();
@@ -224,8 +218,29 @@ export function paintFogVisibility(ctx:CanvasRenderingContext2D,s:Session){
   ctx.filter='none';
   ctx.restore();
 }
-/** Legacy one-shot path retained for deterministic visual comparison and
- * as a safe fallback if incremental presentation fails on a device. */
+/** FOW5: the single production composition path for 2D and 3D. The
+ * refresh gate owns memory invalidation; canvas dimensions are an extra
+ * resource-safety guard. Callers own their GPU texture and presentation
+ * cadence. Neither composition nor cache changes session knowledge. */
+export function composeFogLayers(ctx:CanvasRenderingContext2D,
+  memory:CanvasRenderingContext2D,s:Session,memoryInvalid:boolean,
+  diagnostic:FogDiagnostic='normal'):boolean{
+  const size=maskSize(s.site);
+  const resized=memory.canvas.width!==size.width||memory.canvas.height!==size.height;
+  const repainted=memoryInvalid||resized;
+  if(repainted)paintFogMemory(memory,s,diagnostic);
+  const {w,h}=prepare(ctx,s.site);
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.globalCompositeOperation='source-over';
+  ctx.filter='none';
+  ctx.clearRect(0,0,w,h);
+  ctx.drawImage(memory.canvas,0,0);
+  paintFogVisibility(ctx,s);
+  return repainted;
+}
+
+/** Independent one-shot painter for diagnostics and deterministic tests.
+ * Production renderers both use composeFogLayers instead. */
 export function paintFogMask(ctx:CanvasRenderingContext2D,s:Session,
   diagnostic:FogDiagnostic='normal'){
   paintFogMemory(ctx,s,diagnostic);

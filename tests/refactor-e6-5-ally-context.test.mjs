@@ -111,5 +111,5 @@ test('scene has exactly one teammate pass per posed operator; PERF remains opt-i
  assert.match(loop,/E6\.5 ALLY CONTEXT/);
  assert.match(loop,/intervalE6\.allyContextMs\+=actorCost\?\.allyContextMs\?\?0/);
  assert.match(scene,/withinContactPrewarmBudget\(true,coldPrewarmBuilt\)/);
- assert.match(scene,/paintFogVisibility\(this\.fogContext,s\)/);
+ assert.match(scene,/composeFogLayers\(this\.fogContext,this\.fogMemoryContext,s,/);
 });

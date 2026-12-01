@@ -85,8 +85,7 @@ test('E6.1 contact protections and E6.3 fog render responsibilities remain intac
  assert.match(scene,/withinContactPrewarmBudget\(true,coldPrewarmBuilt\)/);
  assert.match(scene,/if\(!visible&&!this\.actors\.has\(actor\.id\)&&!prewarmHostile\)continue;/);
  assert.match(scene,/object\.root\.visible=visible;/);
- assert.match(scene,/paintFogMemory\(this\.fogMemoryContext,s,this\.fogDiagnostic\)/);
- assert.match(scene,/paintFogVisibility\(this\.fogContext,s\)/);
+ assert.match(scene,/composeFogLayers\(this\.fogContext,this\.fogMemoryContext,s,/);
  assert.match(scene,/this\.fogRefresh\.poll\(s,dt,/);
  assert.match(fogCode,/signature!==this\.signature/);
  assert.match(scene,/this\.fogTexture\.needsUpdate=true;/);

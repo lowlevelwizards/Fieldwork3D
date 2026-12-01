@@ -101,5 +101,5 @@ test('E6.6 is explicitly activated by PERF, exports local file, without a second
  assert.match(panel,/type:'application\/json;charset=utf-8'/);
  assert.match(timeline,/schema:'fieldwork-e6\.6-encounter-v1'/);
  assert.match(scene,/withinContactPrewarmBudget\(true,coldPrewarmBuilt\)/);
- assert.match(scene,/paintFogVisibility\(this\.fogContext,s\)/);
+ assert.match(scene,/composeFogLayers\(this\.fogContext,this\.fogMemoryContext,s,/);
 });

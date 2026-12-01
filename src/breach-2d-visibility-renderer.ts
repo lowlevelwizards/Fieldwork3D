@@ -5,7 +5,7 @@
 import type {Session} from './breach-game.ts';
 import type {ViewMode} from './breach-3d.ts';
 import {FogRefreshGate} from './breach-fog-cache.ts';
-import {paintFogMask,maskBounds,FOG_WIDTH,FOG_HEIGHT} from './breach-fog-mask.ts';
+import {composeFogLayers,maskBounds,FOG_WIDTH,FOG_HEIGHT} from './breach-fog-mask.ts';
 import {paintReplayPersonalGround} from './breach-replay-ground-overlay.ts';
 import type {ReplayKnowledgeController} from './breach-replay-knowledge-controller.ts';
 import type {ReplayPlaybackController} from './breach-replay-playback-controller.ts';
@@ -25,6 +25,10 @@ if(!fogContext)throw Error('Fog canvas unavailable');
 const replayGroundCanvas=document.createElement('canvas');
 const replayGroundContext=replayGroundCanvas.getContext('2d');
 if(!replayGroundContext)throw Error('Replay ground canvas unavailable');
+const fogMemoryCanvas=document.createElement('canvas');
+fogMemoryCanvas.width=FOG_WIDTH;fogMemoryCanvas.height=FOG_HEIGHT;
+const fogMemoryContext=fogMemoryCanvas.getContext('2d');
+if(!fogMemoryContext)throw Error('Fog memory canvas unavailable');
 const fogRefresh=new FogRefreshGate();
 let fogTime=-1;
 function renderReplayPersonalGround():void{
@@ -65,7 +69,8 @@ function fog(){
   // Paused aim changes at the same simulation timestamp must still be
   // noticed. Only changed signatures actually repaint the texture.
   const decision=fogRefresh.poll(state,dt,.055,replaying,stationary);
-  if(decision.paint)paintFogMask(fogContext!,state,debugPalette?'palette':'normal');
+  if(decision.paint)composeFogLayers(fogContext!,fogMemoryContext!,state,
+    decision.memoryInvalid,debugPalette?'palette':'normal');
   // Site-specific mask resolution and envelope must map back to the same
   // site-space coordinates as floors, doors and the 3D texture. Generated
   // maps are not restricted to the historical 640 x 740 practice bounds.

@@ -44,9 +44,11 @@ test('floor plan reveals briefing geometry without promoting it to live sight',(
  const {ctx,calls}=recorder();
  paintFogMemory(ctx,session('floor-plan'));
  const paths=pathErases(calls);
- assert.equal(paths.length,2);
- assert.equal(paths[0].style,'rgba(255,255,255,0.4)');
- assert.equal(paths[1].style,'rgba(255,255,255,0.25)');
+ assert.equal(paths.length,1);
+ const brief=calls.find(c=>c.kind==='rect'&&c.mode==='destination-out');
+ assert.equal(brief.style,'rgba(255,255,255,0.4)');
+ assert.deepEqual(brief.rect,[0,0,640,740]);
+ assert.equal(paths[0].style,'rgba(255,255,255,0.25)');
  assert.ok(Math.abs((1-.4)*(1-.25)-.45)<1e-9,
    'plan + remembered compositing matches normal exploration opacity');
 });

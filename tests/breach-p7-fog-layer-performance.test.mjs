@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {paintFogMemory,paintFogVisibility,paintFogMask,UNKNOWN_FOG_COLOR}
   from '../src/breach-fog-mask.ts';
-import {fogMemoryFingerprint,fogFingerprint} from '../src/breach-fog-cache.ts';
+import {FogRefreshGate,fogFingerprint} from '../src/breach-fog-cache.ts';
 import {newSession} from '../src/breach-game.ts';
 import {snapshot,applyReplayFrame} from '../src/breach-replay.ts';
 
@@ -53,12 +53,17 @@ test('memory pass is independent of live cone movement and never clears rooms',(
   assert.ok(!memory.calls.some(x=>x==='move'),'memory pass must not draw sight rays');
   assert.ok(live.calls.some(x=>x==='move'),'live pass must draw vision polygons');
 });
-test('fog memory fingerprint changes for same-sized but different memories',()=>{
-  const a={mode:'true-blind',seed:11,seenRevision:3,rooms:0,
-    walls:1,doors:1,cover:0};
-  assert.equal(fogMemoryFingerprint(a),fogMemoryFingerprint({...a}));
-  assert.notEqual(fogMemoryFingerprint(a),fogMemoryFingerprint({...a,seenRevision:4}));
-  assert.notEqual(fogMemoryFingerprint(a),fogMemoryFingerprint({...a,mode:'floor-plan'}));
+test('shared refresh gate tracks ground memory rather than unrelated architectural intel',()=>{
+  const s={...fakeSession('true-blind'),seconds:0,seenGroundRevision:3,objectRevision:0};
+  const gate=new FogRefreshGate();
+  assert.deepEqual(gate.poll(s,0,.1),{paint:true,memoryInvalid:true});
+  s.intel.walls.add(1);s.intel.doors.add('d');s.intel.cover.add(2);s.intel.rooms.add('r');
+  s.objectRevision++;
+  assert.deepEqual(gate.poll(s,0,.1),{paint:true,memoryInvalid:false});
+  s.seenGroundRevision++;
+  assert.deepEqual(gate.poll(s,0,.1),{paint:true,memoryInvalid:true});
+  s.intel.mode='floor-plan';
+  assert.deepEqual(gate.poll(s,0,.1),{paint:true,memoryInvalid:true});
   const key={mode:'true-blind',seed:11,seenCount:10,seenRevision:3,
     revision:0,actors:[],doors:[]};
   assert.notEqual(fogFingerprint(key),fogFingerprint({...key,seenRevision:4}));
