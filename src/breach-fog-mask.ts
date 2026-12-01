@@ -89,19 +89,13 @@ export function paintFogMemory(ctx:CanvasRenderingContext2D,s:Session,
   // all previously visited interiors transparent.
   const EXPLORED_ERASE=.55,BLUEPRINT_ERASE=.40;
   const exploredFine:Pt[]=rememberedFineCells(s.seenGround,bounds).map(c=>({x:c.col*20,y:c.row*20}));
-  const blueprint:Pt[]=[];
-  // Only the floor-plan briefing intentionally covers every coarse cell.
-  // True Blind and Exterior Known visit just actual remembered keys.
-  if(s.intel.mode==='floor-plan')for(let row=Math.floor(bounds.minY/20);row<Math.ceil(bounds.maxY/20);row++)
-    for(let col=Math.floor(bounds.minX/20);col<Math.ceil(bounds.maxX/20);col++)
-      blueprint.push({x:col*20,y:row*20});
-  // Briefed plan geometry is readable but never equivalent to sight.
-  if(blueprint.length){
-    ctx.filter='blur(2.8px)';
+  // The entire Floor Plan is briefed, not a set of independently
+  // discovered cells. One uniform fill avoids blurred dark map borders
+  // and the allocation of a full map's worth of unnecessary grid cells.
+  if(s.intel.mode==='floor-plan'){
     ctx.fillStyle='rgba(255,255,255,'+BLUEPRINT_ERASE+')';
-    ctx.beginPath();
-    for(const p of blueprint)ctx.rect(p.x,p.y,20,20);
-    ctx.fill();
+    ctx.fillRect(bounds.minX,bounds.minY,
+      bounds.maxX-bounds.minX,bounds.maxY-bounds.minY);
   }
   // Merge every fine + micro tile into a single filled path, so overlapping
   // exploration cannot repeatedly erase fog. On Floor Plan the prebriefed
@@ -196,9 +190,9 @@ export function paintFogVisibility(ctx:CanvasRenderingContext2D,s:Session){
       const ramp=ctx.createRadialGradient(a.p.x,a.p.y,
         NEAR_FINE_SIGHT_RANGE*.65,a.p.x,a.p.y,displayFadeEnd);
       ramp.addColorStop(0,'rgba(255,255,255,1)');
-      ramp.addColorStop(.3,'rgba(255,255,255,.92)');
-      ramp.addColorStop(.7,'rgba(255,255,255,.8)');
-      ramp.addColorStop(1,'rgba(255,255,255,.75)');
+      ramp.addColorStop(.3,'rgba(255,255,255,.98)');
+      ramp.addColorStop(.7,'rgba(255,255,255,.94)');
+      ramp.addColorStop(1,'rgba(255,255,255,.90)');
       ctx.fillStyle=ramp;
     }else ctx.fillStyle='#fff';
     ctx.beginPath();

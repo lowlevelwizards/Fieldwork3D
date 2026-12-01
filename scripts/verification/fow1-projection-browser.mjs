@@ -44,8 +44,15 @@ try{
   paintFogMemory(ctx,remote);paintFogVisibility(ctx,remote);
   const alpha=(x,y)=>ctx.getImageData(x,y,1,1).data[3];
   const distant={remembered:alpha(710,150),unsampled:alpha(730,150),outside:alpha(20,150)};
-  check(distant.unsampled<=65&&distant.unsampled-distant.remembered<=36,'Distant live ground remains fragmented '+JSON.stringify(distant));
+  check(distant.unsampled<=26&&distant.unsampled-distant.remembered<=15,'Distant live ground remains fragmented '+JSON.stringify(distant));
   check(distant.outside===255,'Live contrast change exposed unseen ground');
+  // FOW6: briefed ground has one uniform opacity all the way to the
+  // map edge, without a blurred dark border or repeated tile coverage.
+  const brief={...remote,site:{...remoteSite,bounds:{minX:-13,minY:-17,maxX:1187,maxY:383}},
+    intel:{mode:'floor-plan'},seenGround:new Set(),operators:[]};
+  paintFogMemory(ctx,brief);
+  const blueprint=[alpha(0,0),alpha(1199,399),alpha(600,200),alpha(0,200)];
+  check(blueprint.every(a=>a===153),'Floor Plan tint is not uniform '+JSON.stringify(blueprint));
   const scene=new TacticalScene3D();scene.resize(390,844);document.body.appendChild(scene.canvas);
   const records=[];
   let currentSession,planCanvas,parityChecks=0;
@@ -146,7 +153,7 @@ try{
   scene.update(other,team(other)[0].id,.001,null,false);
   check(scene.fogMemoryPaints===beforeObjects+1,'Ground memory revision did not repaint');
   comparePlan(other);
-  return {seamMin,disposed,distant,windowChecks,windowTransitions,lifecycleChecks:4,parityChecks,records};
+  return {seamMin,disposed,distant,blueprint,windowChecks,windowTransitions,lifecycleChecks:4,parityChecks,records};
  });
  writeFileSync(out+'/summary.json',JSON.stringify(result,null,2));
  console.log('FOW1 '+JSON.stringify(result));
