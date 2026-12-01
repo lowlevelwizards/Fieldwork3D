@@ -10,7 +10,7 @@ import {BODY_CHANNELS,BODY_CHANNEL_LIMITS,compileBodyChoreography,readBodyChoreo
 import {mirrorWorkbenchBodyClip,upsertWorkbenchBodyKey,removeWorkbenchBodyKey,addWorkbenchBodyMarker} from './operator-workbench-choreography.ts';
 import {AUTHORED_SHORT_REFERENCES,PRESET_CATALOG,PRESET_IDS,
  applyToAllWeapons,newPoseLibrary,parsePoseLibrary,referenceForPreset,
- specForPreset,transferPoseToWeapon,type PoseLibrary}
+ specForPreset,transferPoseToWeapon,planStanceTransfer,applyStanceTransfer,type StanceTransferPlan,type PoseLibrary}
  from './operator-pose-library.ts';
 import {
  WORKBENCH_TARGETS,captureWorkbenchPose,cloneWorkbenchPose,
@@ -66,6 +66,7 @@ function openWorkspace(next:string){
  for(const el of document.querySelectorAll<HTMLElement>('[data-workspace-panel]'))el.hidden=el.dataset.workspacePanel!==next;
  for(const button of document.querySelectorAll<HTMLButtonElement>('[data-workspace]'))button.setAttribute('aria-pressed',String(button.dataset.workspace===next));
  get<HTMLElement>('wbWorkspaceContent').scrollTop=0;
+ if(next==='library')renderCatalogBrowser();
 }
 for(const button of document.querySelectorAll<HTMLButtonElement>('[data-workspace]'))button.addEventListener('click',()=>openWorkspace(button.dataset.workspace!));
 const scopedKey=()=>poseScopeKey(poseScope.value as PoseScope,edited.preset);
@@ -79,6 +80,54 @@ try{
  if(previous)library=parsePoseLibrary(previous);
 }catch{library=newPoseLibrary();}
 let pinnedSource:WorkbenchPose|null=null;
+let pinnedStance:{pose:WorkbenchPose;slot:Handling}|null=null;
+let reviewedTransfer:StanceTransferPlan|null=null;
+const catalogSearch=get<HTMLInputElement>('wbCatalogSearch'),catalogFamily=get<HTMLSelectElement>('wbCatalogFamily'),catalogStatus=get<HTMLSelectElement>('wbCatalogStatus');
+const slotLabels:Record<Handling,string>={low:'Low',high:'High',ready:'Ready',point:'Point',ads:'ADS',short:'Short'};
+const catalogSlots:Handling[]=['low','high','ready','point','ads','short'];
+function stanceQuality(id:string,slot:Handling):'edited'|'tuned'|'generated'|'missing'{
+ if(editedSlots.has(id+':'+slot))return 'edited';
+ const row=runtimeDraft.poses['weapon:'+id]?.[slot];
+ if(row)return row.quality;
+ const legacy=slot==='short'?library.entries[id]:undefined;
+ if(legacy)return legacy.quality==='generated'?'generated':'tuned';
+ return 'missing';
+}
+function openCatalogPose(id:string,slot:Handling){endPreview();storeEdited();poseSlot.value=slot;restorePreset(id);openWorkspace('pose');notify('Editing '+slot+' · '+id);}
+let catalogSignature='';
+function renderCatalogBrowser(){
+ if(workspace!=='library'||!edited)return;
+ const q=catalogSearch.value.trim().toLowerCase(),family=catalogFamily.value,quality=catalogStatus.value;
+ const rows=PRESET_CATALOG.filter(p=>(!family||p.family===family)&&(!q||(p.name+' '+p.id+' '+p.family).toLowerCase().includes(q))&&(!quality||stanceQuality(p.id,currentSlot())===quality));
+ const signature=JSON.stringify([edited.preset,currentSlot(),rows.map(p=>[p.id,...catalogSlots.map(s=>stanceQuality(p.id,s))])]);
+ if(signature===catalogSignature)return;catalogSignature=signature;
+ const grid=get<HTMLElement>('wbCatalogGrid'),scroll=grid.scrollTop;
+ const frag=document.createDocumentFragment();
+ for(const p of rows){
+  const card=document.createElement('div');card.className='wbCatalogCard'+(p.id===edited.preset?' selected':'');card.dataset.preset=p.id;
+  const head=document.createElement('div');head.className='wbCatalogHead';
+  const name=document.createElement('button');name.type='button';name.textContent=p.name;name.addEventListener('click',()=>openCatalogPose(p.id,currentSlot()));
+  const familyLabel=document.createElement('small');familyLabel.textContent=p.family.toUpperCase()+' · '+p.weapon;head.append(name,familyLabel);
+  const slots=document.createElement('div');slots.className='wbCatalogSlots';
+  for(const slot of catalogSlots){const state=stanceQuality(p.id,slot);const b=document.createElement('button');b.type='button';b.dataset.quality=state;b.dataset.slot=slot;b.textContent=slotLabels[slot]+' '+({tuned:'✓',generated:'~',edited:'•',missing:'○'}[state]);b.setAttribute('aria-label',p.name+' '+slotLabels[slot]+': '+state);b.setAttribute('aria-pressed',String(p.id===edited.preset&&slot===currentSlot()));b.addEventListener('click',()=>openCatalogPose(p.id,slot));slots.append(b);}
+  card.append(head,slots);frag.append(card);
+ }
+ grid.replaceChildren(frag);grid.scrollTop=scroll;get<HTMLOutputElement>('wbCatalogCount').textContent=rows.length+' / '+PRESET_CATALOG.length+' weapons · filter status for '+slotLabels[currentSlot()];
+}
+for(const family of [...new Set(PRESET_CATALOG.map(p=>p.family))].sort()){const o=document.createElement('option');o.value=family;o.textContent=family.toUpperCase();catalogFamily.append(o);}
+catalogSearch.addEventListener('input',renderCatalogBrowser);catalogFamily.addEventListener('change',renderCatalogBrowser);catalogStatus.addEventListener('change',renderCatalogBrowser);
+function invalidateTransfer(){reviewedTransfer=null;get<HTMLButtonElement>('wbApplyTransfer').disabled=true;get<HTMLOutputElement>('wbTransferReview').textContent='Review the current destinations first.';get<HTMLElement>('wbTransferCandidates').textContent='';}
+function makeTransferPlan(){
+ if(!pinnedStance)throw Error('Pin a source pose first.');
+ const mode=get<HTMLSelectElement>('wbTransferTarget').value;
+ const family=PRESET_CATALOG.find(p=>p.id===edited.preset)?.family;
+ const targets=mode==='all'?PRESET_CATALOG.map(p=>p.id):mode==='family'?PRESET_CATALOG.filter(p=>p.family===family).map(p=>p.id):[edited.preset];
+ return planStanceTransfer(pinnedStance.pose,pinnedStance.slot,runtimeDraft,bundledRuntimePoseLibrary(),targets,get<HTMLInputElement>('wbReplaceStanceGenerated').checked,new Set(editedSlots.keys()),library);
+}
+get<HTMLButtonElement>('wbPinStance').addEventListener('click',()=>{pinnedStance={pose:cloneWorkbenchPose(edited),slot:currentSlot()};get<HTMLOutputElement>('wbPinnedStance').textContent=edited.preset+' · '+slotLabels[currentSlot()];invalidateTransfer();});
+for(const id of ['wbTransferTarget','wbReplaceStanceGenerated'])get<HTMLElement>(id).addEventListener('change',invalidateTransfer);
+get<HTMLButtonElement>('wbPlanTransfer').addEventListener('click',()=>guarded(()=>{reviewedTransfer=makeTransferPlan();const ids=Object.keys(reviewedTransfer.entries);get<HTMLOutputElement>('wbTransferReview').textContent=ids.length+' candidates · '+reviewedTransfer.protected.length+' protected · '+reviewedTransfer.skipped.length+' skipped';get<HTMLElement>('wbTransferCandidates').textContent=ids.map(id=>PRESET_CATALOG.find(p=>p.id===id)?.name??id).join('\n');get<HTMLButtonElement>('wbApplyTransfer').disabled=ids.length===0;}));
+get<HTMLButtonElement>('wbApplyTransfer').addEventListener('click',()=>guarded(()=>{if(!reviewedTransfer)return;const fresh=makeTransferPlan();if(JSON.stringify(fresh)!==JSON.stringify(reviewedTransfer)){invalidateTransfer();throw Error('Destinations changed. Review transfer again.');}const copy=parseRuntimePoseLibrary(JSON.stringify(runtimeDraft));const n=applyStanceTransfer(copy,fresh);runtimeDraft=parseRuntimePoseLibrary(JSON.stringify(copy));saveRuntimeDraft();invalidateTransfer();restorePreset(edited.preset);notify('Saved '+n+' generated '+slotLabels[fresh.slot]+' drafts; gameplay unchanged.');}));
 function syncCatalog(){
  weaponPicker.replaceChildren();
  const groups=new Map<string,HTMLOptGroupElement>();
@@ -99,19 +148,20 @@ function renderLibraryStatus(){
  const entries=Object.values(library.entries);
  const references=entries.filter(e=>e.quality==='reference').length;
  const tuned=entries.filter(e=>e.quality==='tuned').length;
- const generated=entries.filter(e=>e.quality==='generated').length;
+ const generatedCount=entries.filter(e=>e.quality==='generated').length;
  libraryStats.textContent=PRESET_CATALOG.length+
   ' weapons · '+references+' references · '+tuned+
-  ' hand-tuned · '+generated+' transferred drafts';
+  ' hand-tuned · '+generatedCount+' transferred drafts';
  get<HTMLElement>('wbLibraryDetails').hidden=currentSlot()!=='short';
  const entry=currentSlot()==='short'?library.entries[edited?.preset??'']:undefined;
  const saved=edited?resolveRuntimePose(edited.weapon,activeConfiguration,currentSlot(),runtimeDraft):null;
+ const generated=edited&&runtimeDraft.poses['weapon:'+edited.preset]?.[currentSlot()]?.quality==='generated';
  const local=edited&&editedSlots.has(edited.preset+':'+currentSlot());
  const coverage=get<HTMLOutputElement>('wbStanceCoverage');
  const slots=Array.from(poseSlot.options).map(o=>o.value as Handling);
- coverage.textContent=slots.map(slot=>{const saved=edited&&runtimeDraft.poses['weapon:'+edited.preset]?.[slot];const local=edited&&editedSlots.has(edited.preset+':'+slot);return (local?'• ':saved?'✓ ':'○ ')+slot.replace('ads','ADS');}).join('  ·  ');
- const statusName=currentSlot()!=='short'?(local?'YOUR EDIT':saved?(saved.key.startsWith('weapon:')?'SAVED POSE':'INHERITED POSE'):'GAMEPLAY DEFAULT'):
-   entry?.quality==='reference'?'HUMAN REFERENCE':
+ coverage.textContent=slots.map(slot=>{const saved=edited&&runtimeDraft.poses['weapon:'+edited.preset]?.[slot];const local=edited&&editedSlots.has(edited.preset+':'+slot);return (local?'• ':saved?.quality==='generated'?'~ ':saved?'✓ ':'○ ')+slot.replace('ads','ADS');}).join('  ·  ');
+ const statusName=currentSlot()!=='short'?(local?'YOUR EDIT':generated?'TRANSFER DRAFT':saved?(saved.key.startsWith('weapon:')?'SAVED POSE':'INHERITED POSE'):'GAMEPLAY DEFAULT'):
+   generated?'TRANSFER DRAFT':entry?.quality==='reference'?'HUMAN REFERENCE':
    entry?.quality==='tuned'?'YOUR TUNED POSE':
    entry?.quality==='generated'?'TRANSFER DRAFT':'GAMEPLAY DEFAULT';
  presetStatus.textContent=statusName;
@@ -125,17 +175,20 @@ function renderLibraryStatus(){
   const preset=PRESET_CATALOG.find(x=>x.id===option.value);
   const saved=runtimeDraft.poses['weapon:'+option.value]?.[currentSlot()];
   const changed=editedSlots.has(option.value+':'+currentSlot());
-  const marker=changed?'• ':saved?'✓ ':row?.quality==='reference'?'★ ':
+  const marker=changed?'• ':saved?.quality==='generated'?'~ ':saved?'✓ ':row?.quality==='reference'?'★ ':
    row?.quality==='tuned'?'✓ ':row?'~ ':'';
   const label=marker+(preset?.name??option.value);
   if(option.textContent!==label)option.textContent=label;
  }
  if(edited)weaponPicker.value=edited.preset;
+ renderCatalogBrowser();
 }
 function storeEdited(tuned=false){
  if(!edited)return;
  if(tuned)editedSlots.set(edited.preset+':'+currentSlot(),cloneWorkbenchPose(edited));
  if(currentSlot()!=='short'){if(tuned)renderLibraryStatus();return;}
+ // Browsing a v3 generated short-stock candidate is not a human edit.
+ if(!tuned&&runtimeDraft.poses['weapon:'+edited.preset]?.short?.quality==='generated')return;
  const previous=library.entries[edited.preset];
  library.entries[edited.preset]={pose:cloneWorkbenchPose(edited),
   quality:tuned?'tuned':previous?.quality??'tuned',
@@ -143,19 +196,20 @@ function storeEdited(tuned=false){
  renderLibraryStatus();
 }
 function restorePreset(id:string){
- clearHistory();
+ invalidateTransfer();clearHistory();
  const entry=currentSlot()==='short'?library.entries[id]:undefined;
  const spec=specForPreset(id);
  const saved=resolveRuntimePose(spec.weapon,spec.configuration,currentSlot(),runtimeDraft);
  let inherited:WorkbenchPose|undefined;
  if(saved){const old=getRuntimePoseLibrary();installRuntimePoseLibrary(runtimeDraft);try{const p=authoredRuntimePose(currentSlot(),spec.weapon,spec.configuration);if(p)inherited={...cloneWorkbenchPose(p),preset:id,weapon:spec.weapon};}finally{installRuntimePoseLibrary(old);}}
- const retained=editedSlots.get(id+':'+currentSlot())??inherited??entry?.pose;
+ const generated=runtimeDraft.poses['weapon:'+id]?.[currentSlot()];
+ const retained=editedSlots.get(id+':'+currentSlot())??(generated?.quality==='generated'?generated.pose:undefined)??inherited??entry?.pose;
  rebaseFromReady(id,retained);
  const contact=resolveRuntimeContacts(spec.weapon,spec.configuration,runtimeDraft);
  if(contact){const c=weaponWorkbenchContacts(edited,activeConfiguration),p=contact.contacts;const add=(v:THREE.Vector3,a:Vec3)=>v.clone().add(new THREE.Vector3(a[0]*c.lengthScale,a[1],a[2]).applyEuler(c.rotation)).toArray() as Vec3;edited.targets.supportHand=add(c.support,p.support);edited.targets.firingHand=add(c.firing,p.firing);}
  get<HTMLInputElement>('wbSupportRotation').value=(contact?.contacts.supportRotation??[0,0,0]).join(',');get<HTMLInputElement>('wbFiringRotation').value=(contact?.contacts.firingRotation??[0,0,0]).join(',');
  follow.checked=!!contact||!retained;
- runtimeStatus.textContent=(saved?.key??'Gameplay default')+' · '+currentSlot()+' · '+(contact?.key??'default contacts');
+ runtimeStatus.textContent=(generated?.quality==='generated'?'Generated draft':saved?.key??'Gameplay default')+' · '+currentSlot()+' · '+(contact?.key??'default contacts');
  applyAndRenderTargets();
  renderLibraryStatus();
 }
