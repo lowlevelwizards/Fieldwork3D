@@ -35,8 +35,8 @@ test('same view fingerprint is used in both 2D and 3D, with no LOS caching',()=>
  const three=readFileSync(new URL('../src/breach-3d.ts',import.meta.url),'utf8');
  assert.match(canvas,/fogRefresh\.poll\(state,dt,/);
  assert.match(three,/fogRefresh\.poll\(s,dt,/);
- assert.match(canvas,/paintFogMask\(fogContext!/);
- assert.match(three,/paintFogVisibility\(this\.fogContext,s\)/);
+ assert.match(canvas,/composeFogLayers\(fogContext!,fogMemoryContext!/);
+ assert.match(three,/composeFogLayers\(this\.fogContext,this\.fogMemoryContext,s,/);
 });
 test('shared fog fingerprint invalidates actor, door, mode and memory changes',()=>{
  try{

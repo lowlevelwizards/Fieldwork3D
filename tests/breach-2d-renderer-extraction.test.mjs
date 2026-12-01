@@ -38,7 +38,7 @@ test('world, fog, actors and overlays have distinct ownership',()=>{
  assert.match(world,/function architecture\(\)/);
  assert.match(world,/function renderWeaponLights2D\(\)/);
  assert.match(world,/function renderGroundMarks\(\)/);
- assert.match(fog,/paintFogMask\(/);
+ assert.match(fog,/composeFogLayers\(/);
  assert.match(fog,/renderPersonalGround:renderReplayPersonalGround/);
  assert.match(fog,/invalidate:\(\)=>\{fogRefresh\.invalidate\(\);fogTime=-1;\}/);
  assert.match(actors,/function civilianSprite\(/);
