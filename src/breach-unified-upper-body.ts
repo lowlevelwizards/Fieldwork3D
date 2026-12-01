@@ -23,6 +23,7 @@ import {neutralMannequinElbowPole} from './operator-mannequin-pose.ts';
 import type {PoseConstraintMode} from './breach-pose-v3-constraints.ts';
 
 import type {WeaponId} from './breach-combat.ts';
+import {runtimePoseRevision} from './breach-runtime-pose-library.ts';
 import {fitWeaponPose,liveReadyCarryPose,clampReach,type Handling,type WeaponFit} from './breach-weapon-pose.ts';
 import {cohesiveSupportFit,cohesiveCarryContacts} from './breach-cohesive-carry.ts';
 import {elbowCorridor} from './breach-anatomy.ts';
@@ -125,19 +126,19 @@ export function cachedSupportUpperBody(rig:object,p:SupportGripRequest):
  * handling and armor, never per footfall. No candidate torso assist.
  * A handling transition still owns its explicit rigid fit interpolation. */
 type PassiveFitKey={weapon:WeaponId;configuration?:WeaponConfiguration;handling:Handling;armorPush:number;shoulderOffset?:number;shoulderPullback?:number};
-const passiveFitCache=new WeakMap<object,{key:PassiveFitKey;fit:WeaponFit}>();
+const passiveFitCache=new WeakMap<object,{key:PassiveFitKey;fit:WeaponFit;revision:number}>();
 export function settledPassiveFit(owner:object,p:PassiveFitKey):WeaponFit{
  const cached=passiveFitCache.get(owner);
- if(cached&&Object.keys(p).every(k=>p[k as keyof PassiveFitKey]===cached.key[k as keyof PassiveFitKey]))return cached.fit;
+ if(cached&&cached.revision===runtimePoseRevision()&&Object.keys(p).every(k=>p[k as keyof PassiveFitKey]===cached.key[k as keyof PassiveFitKey]))return cached.fit;
  const fit=fitWeaponPose({...p,yaw:0,recoil:0,aimBlend:0});
- passiveFitCache.set(owner,{key:{...p},fit});return fit;
+ passiveFitCache.set(owner,{key:{...p},fit,revision:runtimePoseRevision()});return fit;
 }
 
 /** Stable rest-carry bend references. Fit the neutral gun once per immutable
  * assembly/gear/handling, then transport the bend to the actual grip each
  * frame. No render history, no cached world targets, no second rig writer. */
 type SteadyCarryKey={weapon:WeaponId;configuration:WeaponConfiguration|undefined;
- handling:Handling;armor:string;rig:string;top:string;armorPush:number;visual:boolean;cohesive:boolean};
+ handling:Handling;armor:string;rig:string;top:string;armorPush:number;visual:boolean;cohesive:boolean;revision:number};
 const steadyCarryCache=new WeakMap<object,{key:SteadyCarryKey;
  bends:readonly [THREE.Vector3|null,THREE.Vector3|null]}>();
 export function steadyCarryBends(owner:object,p:{weapon:WeaponId;
@@ -146,7 +147,7 @@ export function steadyCarryBends(owner:object,p:{weapon:WeaponId;
  readonly [THREE.Vector3|null,THREE.Vector3|null]{
  const key:SteadyCarryKey={weapon:p.weapon,configuration:p.configuration,
   handling:p.handling,armor:p.envelope.armor,rig:p.envelope.rig,top:p.envelope.top,
-  armorPush:p.armorPush,visual:p.visual,cohesive:!!p.cohesive};
+  armorPush:p.armorPush,visual:p.visual,cohesive:!!p.cohesive,revision:runtimePoseRevision()};
  const prior=steadyCarryCache.get(owner);
  if(prior&&Object.keys(key).every(k=>key[k as keyof SteadyCarryKey]===prior.key[k as keyof SteadyCarryKey]))return prior.bends;
  let fit=fitWeaponPose({weapon:p.weapon,configuration:p.configuration,

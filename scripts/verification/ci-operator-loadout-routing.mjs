@@ -55,6 +55,8 @@ export const specs={
     "operator-lab.html",
     "src/operator-pose-workbench.ts",
     "src/operator-pose-library.ts",
+    "src/breach-runtime-pose-library.ts",
+    "tests/runtime-weapon-pose-library.test.mjs",
     "src/operator-pose-workbench-ui.ts",
     "scripts/smoke-pose-workbench.mjs",
     "tests/operator-pose-workbench.test.mjs",

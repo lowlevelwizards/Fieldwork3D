@@ -10,6 +10,7 @@ import {authoredShortPhase}
 import {shortStockReference,sameAuthoredReferenceBuild,
  transferShortStockPose} from './breach-authored-short-stock.ts';
 import type {WorkbenchPose} from './operator-pose-workbench.ts';
+import {resolveRuntimePose,resolveRuntimeContacts,runtimePoseRevision} from './breach-runtime-pose-library.ts';
 import {AUTHORED_READY_CARRIES,type ReadyCarry}
  from './breach-authored-ready-carries.ts';
 import {handlingProfile} from './breach-handling-profiles.ts';
@@ -77,8 +78,24 @@ const M4_REFERENCE_CONFIG=selectWeaponFamilyPreset(
  initialWeaponConfiguration('carbine'),'ar-m4a1');
 const AK_REFERENCE_CONFIG=selectWeaponFamilyPreset(
  initialWeaponConfiguration('rifle'),'ak-akm');
+type RuntimePoseCache={revision:number;slots:Partial<Record<Handling,Readonly<WorkbenchPose>|null>>};
+const runtimeModularPoses=new WeakMap<WeaponConfiguration,RuntimePoseCache>();
+const runtimeClassicPoses=new Map<WeaponId,RuntimePoseCache>();
+export function authoredRuntimePose(mode:Handling,weapon:WeaponId,configuration?:WeaponConfiguration):Readonly<WorkbenchPose>|null{
+ const valid=configuration?.weapon===weapon?configuration:undefined,revision=runtimePoseRevision();
+ let cache=valid?runtimeModularPoses.get(valid):runtimeClassicPoses.get(weapon);
+ if(!cache||cache.revision!==revision){cache={revision,slots:{}};if(valid)runtimeModularPoses.set(valid,cache);else runtimeClassicPoses.set(weapon,cache);}
+ if(mode in cache.slots)return cache.slots[mode]??null;
+ const resolved=resolveRuntimePose(weapon,valid,mode);
+ if(!resolved){cache.slots[mode]=null;return null;}
+ const source=resolved.pose,sourceConfig=source.preset==='shotgun'?undefined:selectWeaponFamilyPreset(initialWeaponConfiguration(source.weapon),source.preset);
+ const from=weaponGrips(source.weapon,sourceConfig,'ready'),to=weaponGrips(weapon,valid,'ready');
+ const pose=Object.keys(from).every(key=>from[key as keyof WeaponGrip]===to[key as keyof WeaponGrip])?source:transferShortStockPose(source,from,to,weapon,source.preset);
+ cache.slots[mode]=pose;return pose;
+}
 export function liveShortStockPose(weapon:WeaponId,
  configuration?:WeaponConfiguration):Readonly<WorkbenchPose>{
+ const custom=authoredRuntimePose('short',weapon,configuration);if(custom)return custom;
  const valid=configuration?.weapon===weapon?configuration:undefined;
  if(valid){
   const cached=authoredPoseCache.get(valid);
@@ -127,6 +144,7 @@ export function seatTransferredLowCarry(source:Readonly<WorkbenchPose>):Workbenc
 }
 export function liveReadyCarryPose(mode:ReadyCarry,weapon:WeaponId,
  configuration?:WeaponConfiguration):Readonly<WorkbenchPose>{
+ const custom=authoredRuntimePose(mode,weapon,configuration);if(custom)return custom;
  const valid=configuration?.weapon===weapon?configuration:undefined;
  const cache=valid?carryModularCache.get(valid):carryClassicCache.get(weapon);
  if(cache?.[mode])return cache[mode]!;
@@ -229,6 +247,31 @@ export function fitWeaponPose(input:WeaponPoseInput):WeaponFit{
  };
 }
 function fitWeaponPoseBase(input:WeaponPoseInput):WeaponFit{
+ const base=fitWeaponPoseLegacy(input);
+ const custom=authoredRuntimePose(input.handling,input.weapon,input.configuration);
+ const contacts=resolveRuntimeContacts(input.weapon,input.configuration)?.contacts;
+ if(!custom&&!contacts)return base;
+ const data=weaponGrips(input.weapon,input.configuration,'ready');
+ let {origin,rotation,stock}=base;
+ // Existing HIGH/LOW/SHORT already resolve the authored endpoints. READY
+ // can own its neutral seat. POINT/ADS retain the authoritative bore yaw
+ // and elevation; authored roll is around the bore only.
+ if(custom&&!input.blendFrom&&!input.blendSnapshot&&['ready','point','ads'].includes(input.handling)){
+  const aiming=input.handling!=='ready'||(input.aimBlend??0)>.01;
+  const deg=THREE.MathUtils.degToRad;
+  rotation=aiming?new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromEuler(base.rotation).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),deg(custom.weaponRotation[0]))),'XYZ'):
+   new THREE.Euler(deg(custom.weaponRotation[0]),input.yaw+deg(custom.weaponRotation[1]),deg(custom.weaponRotation[2]),'XYZ');
+  stock=new THREE.Vector3(...custom.targets.stock);stock.x+=clamp(input.armorPush??0,0,1.25)-clamp(input.recoil,0,5);
+  origin=stock.clone().sub(new THREE.Vector3(data.stockX*data.lengthScale,0,0).applyEuler(rotation));
+ }
+ const point=(x:number,y:number,z:number)=>new THREE.Vector3(x*data.lengthScale,y,z).applyEuler(rotation).add(origin);
+ const p=contacts?.firing??[0,0,0],s=contacts?.support??[0,0,0];
+ const primary=point(data.primaryX+p[0],data.primaryY+p[1],1.8+p[2]);
+ const support=point(data.supportX+s[0],data.supportY+s[1],-1.6+s[2]);
+ const rg=Math.max(0,primary.distanceTo(new THREE.Vector3(1,4,7))-LIMIT),lg=Math.max(0,support.distanceTo(new THREE.Vector3(1,4,-7))-LIMIT);
+ return {...base,origin,rotation,stock,primary,support,twoHanded:rg===0&&lg===0,primaryReachable:rg===0,contactError:rg+lg};
+}
+function fitWeaponPoseLegacy(input:WeaponPoseInput):WeaponFit{
   // User-authored M4A1/AKM pose family. All physical weapon builds have
   // one cached underarm tuck, derived from their *real* grip sockets.
   // Retain the one true rigid weapon transform for rendering and firing.
