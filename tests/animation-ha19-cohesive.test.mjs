@@ -1,14 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {cohesiveTorso,reachableSupportOnSegment,cohesiveSupportFit} from '../src/breach-cohesive-carry.ts';
+import {cohesiveTorso,reachableSupportOnSegment,cohesiveSupportFit,cohesiveCarryContacts} from '../src/breach-cohesive-carry.ts';
 import {initialWeaponConfiguration} from '../src/equipment-weapon-assemblies.ts';
 import {initialEquipmentLoadout} from '../src/equipment-loadouts.ts';
 import {createOperatorRig,poseOperator} from '../src/breach-operator-rig.ts';
 import {captureAnimationQuality,compareAnimationFrames} from '../src/breach-animation-quality.ts';
 import {LabDistanceMotionCache} from '../src/breach-lab-tracks.ts';
 import {fitWeaponPose} from '../src/breach-weapon-pose.ts';
-import {riflePoseContacts} from '../src/breach-weapon-contact-zones.ts';
 const v=(x,y,z)=>new THREE.Vector3(x,y,z);
 test('HA19 support contact is continuous on furniture, not a discrete grip search',()=>{
  const near=v(0,0,0),far=v(20,0,0),preferred=v(15,0,0);
@@ -21,9 +20,12 @@ test('HA19 support contact is continuous on furniture, not a discrete grip searc
   prev=p;
  }
  const config=initialWeaponConfiguration('carbine'),f=fitWeaponPose({weapon:'carbine',configuration:config,handling:'low',yaw:0,recoil:0});
- const contact=riflePoseContacts('carbine',config);
- if(contact){const g=cohesiveSupportFit(f,contact,v(1,4,-7));
- for(const key of ['origin','rotation','stock','primary'])assert.strictEqual(g[key],f[key]);}
+ const contact=cohesiveCarryContacts('carbine',config);
+ assert.ok(contact,'legacy configuration uses real rendered family furniture');
+ assert.strictEqual(cohesiveCarryContacts('carbine',config),contact);
+ const g=cohesiveSupportFit(f,contact,v(1,4,-7));
+ for(const key of ['origin','rotation','stock','primary'])assert.strictEqual(g[key],f[key]);
+ assert.ok(g.support.distanceTo(v(1,4,-7))<=19.92);
 });
 test('HA19 preserves sustained locomotion lean and attenuates duplicate chest pulses only',()=>{
  const m={torsoForward:-.075,torsoSide:.1,torsoYaw:.09,pelvisY:-1,pelvisSide:1,chestLift:.5};

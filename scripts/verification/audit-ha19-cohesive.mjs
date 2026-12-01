@@ -23,6 +23,7 @@ for(const track of ['walk','run','strafe-reverse','stop']){
    const values={chestAngle:[],chestTravel:[],weaponAngle:[],weaponWorldAngle:[],weaponTravel:[],wristTravel:[],elbowTravel:[],elbowRattle:[],wristRattle:[],weaponRattle:[]};
    const steadyValues=Object.fromEntries(Object.keys(values).map(k=>[k,[]]));
    let last=null,priorDelta=null,invalid=0,maxGripError=0,unreachable=0,peakElbowTime=0,peakElbow=0;
+   const reachByArm=[0,0];
    try{
     for(let t=0;t<=480;t++){
      const seconds=t/120,{motion:m,feet,state}=film.sample(seconds);
@@ -41,7 +42,7 @@ for(const track of ['walk','run','strafe-reverse','stop']){
      const elbows=rig.arms.map((a,i)=>a.lower.position.clone().multiplyScalar(2).sub(wrists[i]));
      const cur={chest:rig.chest.quaternion.clone(),chestPos:rig.chest.position.clone(),w:rig.weapon.position.clone(),q:rig.weapon.quaternion.clone(),world:rig.weapon.getWorldQuaternion(new THREE.Quaternion()),wrists,elbows};
      if([...cur.w.toArray(),...cur.q.toArray(),...wrists.flatMap(v=>v.toArray()),...elbows.flatMap(v=>v.toArray())].some(v=>!Number.isFinite(v)))invalid++;
-     maxGripError=Math.max(maxGripError,rig.gripError);unreachable+=rig.arms.filter(a=>a.outOfReach).length;
+     maxGripError=Math.max(maxGripError,rig.gripError);unreachable+=rig.arms.filter(a=>a.outOfReach).length;rig.arms.forEach((a,i)=>{if(a.outOfReach)reachByArm[i]++;});
      if(last){
       const dw=cur.w.clone().sub(last.w),de=elbows.map((v,i)=>v.clone().sub(last.elbows[i])),dh=wrists.map((v,i)=>v.clone().sub(last.wrists[i]));
       const e=Math.max(...de.map(v=>v.length()));if(e>peakElbow){peakElbow=e;peakElbowTime=seconds;}
@@ -55,7 +56,7 @@ for(const track of ['walk','run','strafe-reverse','stop']){
      last=cur;
     }
     assert.equal(invalid,0,track+' '+weapon+' '+mode);
-    result[mode]={...Object.fromEntries(Object.entries(values).map(([k,v])=>[k,stats(v)])),maxGripError,unreachable,peakElbowTime,steady:Object.fromEntries(Object.entries(steadyValues).map(([k,v])=>[k,stats(v)]))};
+    result[mode]={...Object.fromEntries(Object.entries(values).map(([k,v])=>[k,stats(v)])),maxGripError,unreachable,reachByArm,peakElbowTime,steady:Object.fromEntries(Object.entries(steadyValues).map(([k,v])=>[k,stats(v)]))};
    }finally{rig.dispose();}
   }
   report.cases.push(result);

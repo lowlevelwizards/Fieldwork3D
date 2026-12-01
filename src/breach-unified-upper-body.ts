@@ -24,8 +24,7 @@ import type {PoseConstraintMode} from './breach-pose-v3-constraints.ts';
 
 import type {WeaponId} from './breach-combat.ts';
 import {fitWeaponPose,liveReadyCarryPose,clampReach,type Handling} from './breach-weapon-pose.ts';
-import {cohesiveSupportFit} from './breach-cohesive-carry.ts';
-import {riflePoseContacts} from './breach-weapon-contact-zones.ts';
+import {cohesiveSupportFit,cohesiveCarryContacts} from './breach-cohesive-carry.ts';
 import {elbowCorridor} from './breach-anatomy.ts';
 import {handlingProfile} from './breach-handling-profiles.ts';
 import type {WeaponConfiguration} from './equipment-weapon-assemblies.ts';
@@ -140,7 +139,7 @@ export function steadyCarryBends(owner:object,p:{weapon:WeaponId;
  if(prior&&Object.keys(key).every(k=>key[k as keyof SteadyCarryKey]===prior.key[k as keyof SteadyCarryKey]))return prior.bends;
  let fit=fitWeaponPose({weapon:p.weapon,configuration:p.configuration,
   handling:p.handling,yaw:0,recoil:0,armorPush:p.armorPush,aimBlend:0});
- const contacts=p.cohesive?riflePoseContacts(p.weapon,p.configuration):null;
+ const contacts=p.cohesive?cohesiveCarryContacts(p.weapon,p.configuration):null;
  if(contacts)fit=cohesiveSupportFit(fit,contacts,p.shoulders[0]);
  const profile=handlingProfile(p.handling,p.weapon);
  const bend=(i:0|1)=>{

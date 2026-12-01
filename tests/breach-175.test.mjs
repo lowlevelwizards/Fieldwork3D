@@ -29,5 +29,5 @@ test('175: active firing suppresses cosmetic sway instead of steering hidden sho
  assert.match(rig,/p\.firing\?0/);
  assert.match(rig,/swayYaw:authoringCarry\?0:motion\.weaponYaw\*freeMotion/);
  assert.match(rig,/swayPitch:authoringCarry\?0:motion\.weaponPitch\*freeMotion/);
- assert.match(rig,/motion\.chestLift\*freeMotion/);
+ assert.match(rig,/torso\.chestLift\*freeMotion/);
 });

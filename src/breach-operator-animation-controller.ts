@@ -63,8 +63,7 @@ import {poseClearanceEnvelope} from './breach-pose-clearance-envelope.ts';
 import {interpolateWeaponCarry,lowReadyBlendPhase}
  from './breach-low-ready-transition.ts';
 import {bodyFromContacts} from './breach-body-motion.ts';
-import {cohesiveTorso,cohesiveSupportFit} from './breach-cohesive-carry.ts';
-import {riflePoseContacts} from './breach-weapon-contact-zones.ts';
+import {cohesiveTorso,cohesiveSupportFit,cohesiveCarryContacts} from './breach-cohesive-carry.ts';
 import {sampleAuthoredLocomotion} from './breach-authored-locomotion.ts';
 import {composeBodyLayer} from './breach-body-choreography.ts';
 import {sampleAuthoredTransitions} from './breach-authored-transitions.ts';
@@ -979,7 +978,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   // around the buttstock while the actual gun uses a different transform.
   // Only passive, two-handed carry may choose a reachable furniture point.
   const cohesiveGrip=cohesive&&aimLevel<.01&&(handling==='low'||handling==='high');
-  const contacts=cohesiveGrip?riflePoseContacts(p.weapon,config):null;
+  const contacts=cohesiveGrip?cohesiveCarryContacts(p.weapon,config):null;
   if(contacts)fit=cohesiveSupportFit(fit,contacts,shoulderFor(0));
   const authoredDestinationFit=fit;
   const authoredBridge=!manualShort&&authoredLabSwitch&&

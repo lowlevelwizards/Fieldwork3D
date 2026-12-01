@@ -3,7 +3,26 @@
 import * as THREE from 'three';
 import type {BodyMotion} from './breach-body-motion.ts';
 import type {WeaponFit} from './breach-weapon-pose.ts';
-import type {RiflePoseContacts} from './breach-weapon-contact-zones.ts';
+import {riflePoseContacts,type RiflePoseContacts} from './breach-weapon-contact-zones.ts';
+import {defaultCatalogReference,initialWeaponFamilyBuild} from './equipment-weapon-families.ts';
+import {initialWeaponConfiguration,type WeaponConfiguration} from './equipment-weapon-assemblies.ts';
+import {weaponGrips} from './breach-weapon-pose.ts';
+import type {WeaponId} from './breach-combat.ts';
+const classicContacts=new Map<WeaponId,RiflePoseContacts|null>();
+const configContacts=new WeakMap<WeaponConfiguration,RiflePoseContacts|null>();
+/** Legacy saves still display the catalog family geometry. Use the exact
+ * same fallback family for support furniture and the actual rendered scale. */
+export function cohesiveCarryContacts(weapon:WeaponId,configuration?:WeaponConfiguration):RiflePoseContacts|null{
+ const config=configuration?.weapon===weapon?configuration:undefined;
+ const cached=config?configContacts.get(config):classicContacts.get(weapon);
+ if(cached!==undefined)return cached;
+ const base=config??initialWeaponConfiguration(weapon);
+ const build=base.build??initialWeaponFamilyBuild(defaultCatalogReference(weapon).id);
+ const range=build?riflePoseContacts(weapon,base.build?base:{...base,build}):null;
+ const result=range?{...range,scale:weaponGrips(weapon,config,'ready').lengthScale}:null;
+ if(config)configContacts.set(config,result);else classicContacts.set(weapon,result);
+ return result;
+}
 const unit=(x:number)=>Math.max(0,Math.min(1,x));
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t;
 export function cohesiveTorso(m:BodyMotion,speed:number,direction:number,crouch:boolean,weight:number){
