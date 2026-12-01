@@ -216,7 +216,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const {profile,upperBody:upperBodyPlan,poseWeight}=decision;
   const runtimePose=authoredRuntimePose(handling,p.weapon,p.weaponConfiguration);
   const runtimeContacts=resolveRuntimeContacts(p.weapon,p.weaponConfiguration)?.contacts;
-  const authoredOwner=!!(runtimePose||runtimeContacts)&&!p.poseV3StrictContact&&!p.down&&!p.surrender&&!p.unarmedPreview&&!p.firing&&!reloadActive&&!treatmentActive&&!doorActive&&!throwActive&&!equipmentActive&&!physicalContact&&!transportContact&&!loaded&&!p.primaryGrounded&&!p.secondaryReload&&!p.studioGesture&&!p.civilianGesture&&handOwners.left==='weapon'&&handOwners.right==='weapon'&&(!p.secondarySwitch||p.secondarySwitch.fraction===0&&p.secondarySwitch.active==='primary'&&p.secondarySwitch.desired==='primary');
+  const referenceAim=!!runtimePose&&['ready','point','ads'].includes(handling);
+  const authoredOwner=!!(runtimePose||runtimeContacts)&&!p.poseV3StrictContact&&!p.down&&!p.surrender&&!p.unarmedPreview&&(!p.firing||referenceAim)&&!reloadActive&&!treatmentActive&&!doorActive&&!throwActive&&!equipmentActive&&!physicalContact&&!transportContact&&!loaded&&!p.primaryGrounded&&!p.secondaryReload&&!p.studioGesture&&!p.civilianGesture&&handOwners.left==='weapon'&&handOwners.right==='weapon'&&(!p.secondarySwitch||p.secondarySwitch.fraction===0&&p.secondarySwitch.active==='primary'&&p.secondarySwitch.desired==='primary');
   // Explicit laboratory stances can shift the chest/weight. Live combat
   // retains the authoritative shot-time muzzle/chest transform until the
   // equivalent shot-time balance transform is integrated.
@@ -521,6 +522,15 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   frame.chest.rotation.y+=torso.yaw+
     poseWeight*profile.torsoTurn+
     relaxedLowReady*(familyLow?.torsoTurn??0);
+  // Ready->ADS lean is rotation, not a second translation of the chest.
+  // The additional lean is compensated at the weapon transform below so
+  // the aimed bore does not follow the torso into the floor.
+  const aimReference=referenceAim?authoredRuntimePose('ads',p.weapon,p.weaponConfiguration):null;
+  const readyReference=referenceAim?authoredRuntimePose('ready',p.weapon,p.weaponConfiguration):null;
+  const authoredAimLean=authoredOwner&&aimReference&&readyReference?
+    THREE.MathUtils.degToRad(clamp(aimReference.torso[2]-readyReference.torso[2],-18,0))*
+    (p.handlingOverride==='ads'?1:p.handlingOverride==='point'?.5:aimLevel):0;
+  frame.chest.rotation.z+=authoredAimLean;
   if(authoredOwner&&runtimePose&&consolidated){
     const deg=THREE.MathUtils.degToRad;frame.chest.rotation.x+=deg(runtimePose.torso[0]);frame.chest.rotation.y+=deg(runtimePose.torso[1]);frame.chest.rotation.z+=deg(runtimePose.torso[2]);
   }
@@ -779,7 +789,15 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     // Existing modular low ready uses fixed anatomical anchors. Blend
     // *from the rendered old shoulder* when the Lab enters that mode,
     // otherwise the first frame can still pop despite a smooth gun.
-    if(authoredOwner&&runtimePose){const requested=P(...runtimePose.targets[i===0?'supportShoulder':'firingShoulder']);const delta=requested.sub(target);if(delta.length()>2)delta.setLength(2);target.add(delta);}
+    if(authoredOwner&&runtimePose){
+      const key=i===0?'supportShoulder':'firingShoulder';
+      const requested=referenceAim&&aimReference&&readyReference?
+        P(...readyReference.targets[key]).lerp(P(...aimReference.targets[key]),
+          p.handlingOverride==='ads'?1:p.handlingOverride==='point'?.5:aimLevel):
+        P(...runtimePose.targets[key]);
+      const delta=requested.sub(target);const limit=referenceAim&&i===0?4.8:2;
+      if(delta.length()>limit)delta.setLength(limit);target.add(delta);
+    }
     const source=authoredLabSwitch?activeTransition?.authoredArms?.[i]:null;
     return source?source.shoulder.clone().lerp(
       target,lowReadyBlendPhase(activeTransition!.alpha)):target;
@@ -1063,6 +1081,13 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   // Only passive, two-handed carry may choose a reachable furniture point.
   const contacts=!runtimeContacts&&(consolidated||cohesiveGrip)?cohesiveCarryContacts(p.weapon,config):null;
   if(contacts)fit=cohesiveSupportFit(fit,contacts,shoulderFor(0));
+  if(authoredAimLean!==0){
+    const inverse=new THREE.Quaternion().setFromAxisAngle(P(0,0,1),-authoredAimLean);
+    const rotate=(v:THREE.Vector3)=>v.clone().applyQuaternion(inverse);
+    fit={...fit,origin:rotate(fit.origin),stock:rotate(fit.stock),
+      primary:rotate(fit.primary),support:rotate(fit.support),
+      rotation:new THREE.Euler().setFromQuaternion(inverse.clone().multiply(new THREE.Quaternion().setFromEuler(fit.rotation)),'XYZ')};
+  }
   const authoredDestinationFit=fit;
   const authoredBridge=!manualShort&&authoredLabSwitch&&
     !!activeTransition?.authoredFrom&&activeTransition.alpha<1;
@@ -1073,6 +1098,12 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     {fit,active:false,alpha:1,bends:null,hands:null}:
     sampleCarryTransition(r,p,fit,!!coupled);
   fit=carryTransition.fit;
+  // Reproject on the FINAL rigid weapon (including the carry bridge).
+  // A wrist never follows an independent world-space transition curve.
+  if(authoredOwner&&referenceAim&&!runtimeContacts){
+    const physical=cohesiveCarryContacts(p.weapon,config);
+    if(physical)fit=cohesiveSupportFit(fit,physical,shoulderFor(0));
+  }
   const carryTransitionActive=carryTransition.active;
   const carryTransitionAlpha=carryTransition.alpha;
   const carryTransitionBends=carryTransition.bends;
@@ -1779,7 +1810,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     }else if(i===0&&contactReach>.001){
       desired.lerp(shoulder.clone().add(P(11,-3,-2)),contactReach);
     }
-    if(carryTransitionActive&&carryTransitionHands&&!(i===0&&reaching))
+    if(carryTransitionActive&&carryTransitionHands&&!(i===0&&reaching)&&!(authoredOwner&&referenceAim&&!releaseLeft&&!releaseRight))
       desired.copy(carryTransitionHands[i]).lerp(
         desired,carryTransitionAlpha);
     // At phase zero reproduce the *exact* displayed source anatomy.
@@ -1832,6 +1863,13 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       const gesture=p.studioGesture,target=i===0&&gesture?studioGestureHand(gesture.kind):null;
       if(target&&gesture)desired.lerp(P(...target),clamp(gesture.weight,0,1));
     }
+    // Reach with the shoulder before clamping the arm. Keep movement
+    // bounded to the authored anatomical envelope; never stretch bones.
+    if(authoredOwner&&referenceAim&&i===0&&!releaseLeft&&!reaching&&!retention&&!secondaryTarget){
+      const dy=desired.y-shoulder.y,dz=desired.z-shoulder.z;
+      const reachX=Math.sqrt(Math.max(0,19.25**2-dy*dy-dz*dz));
+      shoulder.x=Math.max(shoulder.x,Math.min(5.8,desired.x-reachX));
+    }
     const reachable=desired.distanceTo(shoulder)<=19.92;
     // Evaluate the true handle target even during the wind-up: easing the
     // arm from the weapon must not hide an unreachable world interaction.
@@ -1859,7 +1897,11 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       P(corridor.x,corridor.y,corridor.z).sub(shoulder);
     if(authoredOwner&&runtimePose){
       const key=i===0?'supportElbow':'firingElbow';
-      wanted.copy(new THREE.Vector3(...runtimePose.targets[key]).sub(shoulder));
+      const guide=referenceAim&&aimReference&&readyReference?
+        P(...readyReference.targets[key]).lerp(P(...aimReference.targets[key]),
+          p.handlingOverride==='ads'?1:p.handlingOverride==='point'?.5:aimLevel):
+        P(...runtimePose.targets[key]);
+      wanted.copy(guide.sub(shoulder));
       if(manualShort&&manualPhase<1){const from=authoredRuntimePose(manualSource,p.weapon,p.weaponConfiguration);const e=elbowCorridor(manualSource,sign as -1|1,handlingProfile(manualSource,p.weapon));const old=from?P(...from.targets[key]).sub(shoulder):P(e.x,e.y,e.z).sub(shoulder);wanted.copy(handlingBendGuide(shoulder,wrist,old,wanted,sign as -1|1,manualPhase));}
     }else if(authoredOwner&&steadyBends?.[i])wanted.copy(steadyBends[i]!);
     if(carryTransitionActive&&carryTransitionBends){
