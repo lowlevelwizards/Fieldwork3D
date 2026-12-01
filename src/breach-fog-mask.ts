@@ -166,12 +166,13 @@ export function paintFogVisibility(ctx:CanvasRenderingContext2D,s:Session){
   // Live directional LOS is already vector geometry. Native raster
   // antialiasing keeps its edge crisp; no Gaussian halo through walls.
   ctx.filter='none';
-  // The physical sight range reaches the map edge, but rendering the
-  // entire far cone as completely transparent creates enormous black/clear
-  // shadow wedges behind small fixtures. Grade only VISIBLE ground by
-  // distance: near geometry is clear; far geometry remains subdued. Unknown
-  // ground OUTSIDE each exact LOS polygon stays fully opaque. This changes
-  // presentation, not actors, detection, exploration or ray occlusion.
+  // Grade only VISIBLE ground, keeping distant sight readable even before
+  // its staggered fine-cell discovery samples have been accumulated. The
+  // weakest live erase must exceed the .55 explored erase: otherwise
+  // visible-but-not-yet-remembered ground is darker than old memory and
+  // isolated scheduled discovery cells look like bright square holes.
+  // Unknown ground OUTSIDE each exact LOS polygon stays fully opaque.
+  // This is presentation only, not actor sight, discovery or occlusion.
   // There are at most the living squad's few polygons per changed fog paint;
   // gradients are native Canvas paints, not extra point/visibility queries.
   const range=sightRangeForSite(s.site);
@@ -195,9 +196,9 @@ export function paintFogVisibility(ctx:CanvasRenderingContext2D,s:Session){
       const ramp=ctx.createRadialGradient(a.p.x,a.p.y,
         NEAR_FINE_SIGHT_RANGE*.65,a.p.x,a.p.y,displayFadeEnd);
       ramp.addColorStop(0,'rgba(255,255,255,1)');
-      ramp.addColorStop(.3,'rgba(255,255,255,.8)');
-      ramp.addColorStop(.7,'rgba(255,255,255,.3)');
-      ramp.addColorStop(1,'rgba(255,255,255,.08)');
+      ramp.addColorStop(.3,'rgba(255,255,255,.92)');
+      ramp.addColorStop(.7,'rgba(255,255,255,.8)');
+      ramp.addColorStop(1,'rgba(255,255,255,.75)');
       ctx.fillStyle=ramp;
     }else ctx.fillStyle='#fff';
     ctx.beginPath();
