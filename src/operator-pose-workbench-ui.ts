@@ -85,7 +85,7 @@ let reviewedTransfer:StanceTransferPlan|null=null;
 const catalogSearch=get<HTMLInputElement>('wbCatalogSearch'),catalogFamily=get<HTMLSelectElement>('wbCatalogFamily'),catalogStatus=get<HTMLSelectElement>('wbCatalogStatus');
 const slotLabels:Record<Handling,string>={low:'Low',high:'High',ready:'Ready',point:'Point',ads:'ADS',short:'Short'};
 const catalogSlots:Handling[]=['low','high','ready','point','ads','short'];
-function stanceQuality(id:string,slot:Handling){
+function stanceQuality(id:string,slot:Handling):'edited'|'tuned'|'generated'|'missing'{
  if(editedSlots.has(id+':'+slot))return 'edited';
  const row=runtimeDraft.poses['weapon:'+id]?.[slot];
  if(row)return row.quality;
@@ -126,7 +126,7 @@ function makeTransferPlan(){
 }
 get<HTMLButtonElement>('wbPinStance').addEventListener('click',()=>{pinnedStance={pose:cloneWorkbenchPose(edited),slot:currentSlot()};get<HTMLOutputElement>('wbPinnedStance').textContent=edited.preset+' · '+slotLabels[currentSlot()];invalidateTransfer();});
 for(const id of ['wbTransferTarget','wbReplaceStanceGenerated'])get<HTMLElement>(id).addEventListener('change',invalidateTransfer);
-get<HTMLButtonElement>('wbPlanTransfer').addEventListener('click',()=>guarded(()=>{reviewedTransfer=makeTransferPlan();const ids=Object.keys(reviewedTransfer.entries);get<HTMLOutputElement>('wbTransferReview').textContent=ids.length+' candidates · '+reviewedTransfer.protected.length+' protected · '+reviewedTransfer.skipped.length+' skipped';get<HTMLElement>('wbTransferCandidates').textContent=ids.map(id=>PRESET_CATALOG.find(p=>p.id===id)?.name??id).join('\\n');get<HTMLButtonElement>('wbApplyTransfer').disabled=ids.length===0;}));
+get<HTMLButtonElement>('wbPlanTransfer').addEventListener('click',()=>guarded(()=>{reviewedTransfer=makeTransferPlan();const ids=Object.keys(reviewedTransfer.entries);get<HTMLOutputElement>('wbTransferReview').textContent=ids.length+' candidates · '+reviewedTransfer.protected.length+' protected · '+reviewedTransfer.skipped.length+' skipped';get<HTMLElement>('wbTransferCandidates').textContent=ids.map(id=>PRESET_CATALOG.find(p=>p.id===id)?.name??id).join('\n');get<HTMLButtonElement>('wbApplyTransfer').disabled=ids.length===0;}));
 get<HTMLButtonElement>('wbApplyTransfer').addEventListener('click',()=>guarded(()=>{if(!reviewedTransfer)return;const fresh=makeTransferPlan();if(JSON.stringify(fresh)!==JSON.stringify(reviewedTransfer)){invalidateTransfer();throw Error('Destinations changed. Review transfer again.');}const copy=parseRuntimePoseLibrary(JSON.stringify(runtimeDraft));const n=applyStanceTransfer(copy,fresh);runtimeDraft=parseRuntimePoseLibrary(JSON.stringify(copy));saveRuntimeDraft();invalidateTransfer();restorePreset(edited.preset);notify('Saved '+n+' generated '+slotLabels[fresh.slot]+' drafts; gameplay unchanged.');}));
 function syncCatalog(){
  weaponPicker.replaceChildren();
