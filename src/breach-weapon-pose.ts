@@ -10,7 +10,7 @@ import {authoredShortPhase}
 import {shortStockReference,sameAuthoredReferenceBuild,
  transferShortStockPose} from './breach-authored-short-stock.ts';
 import type {WorkbenchPose} from './operator-pose-workbench.ts';
-import {resolveRuntimePose,resolveRuntimeContacts,runtimePoseRevision,getRuntimePoseLibrary} from './breach-runtime-pose-library.ts';
+import {resolveRuntimePose,resolveRuntimeContacts,runtimePoseRevision,getRuntimePoseLibrary,poseResolutionKeys} from './breach-runtime-pose-library.ts';
 import {AUTHORED_READY_CARRIES,type ReadyCarry}
  from './breach-authored-ready-carries.ts';
 import {familyPreset,defaultCatalogReference} from './equipment-weapon-families.ts';
@@ -104,9 +104,17 @@ export function authoredRuntimePose(mode:Handling,weapon:WeaponId,configuration?
  * Cache via authoredRuntimePose; no generation in the animation frame loop. */
 function deriveReferencePose(mode:Handling,weapon:WeaponId,
  config?:WeaponConfiguration):Readonly<WorkbenchPose>|null{
- if(mode!=='ready'&&mode!=='ads')return null;
+ if(mode!=='ready'&&mode!=='ads'&&mode!=='point')return null;
  // Retain dedicated stockless/folded handling rather than invent a shoulder seat.
  if(stocklessMP5K(config))return null;
+ if(mode==='point'){
+  const ready=authoredRuntimePose('ready',weapon,config),ads=authoredRuntimePose('ads',weapon,config);
+  if(!ready||!ads)return null;
+  const mix=(a:readonly number[],b:readonly number[]):[number,number,number]=>[0,1,2].map(i=>(a[i]+b[i])*.5) as [number,number,number];
+  return {version:1,weapon,preset:ready.preset,torso:mix(ready.torso,ads.torso),
+   weaponRotation:mix(ready.weaponRotation,ads.weaponRotation),
+   targets:Object.fromEntries(Object.entries(ready.targets).map(([key,a])=>[key,mix(a,ads.targets[key as keyof WorkbenchPose['targets']])])) as WorkbenchPose['targets']};
+ }
  const target=weaponGrips(weapon,config,'ready');
  const family=config?.build?.family??defaultCatalogReference(weapon).family;
  const sources=Object.entries(getRuntimePoseLibrary().poses).flatMap(([key,slots])=>{
@@ -121,7 +129,7 @@ function deriveReferencePose(mode:Handling,weapon:WeaponId,
   return [{p,g,score}];
  }).sort((a,b)=>a.score-b.score);
  const source=sources[0];if(!source)return null;
- const id=config?.build?.family??defaultCatalogReference(weapon).id;
+ const id=poseResolutionKeys(weapon,config).find(k=>k.startsWith('weapon:'))?.slice(7)??defaultCatalogReference(weapon).id;
  const next=transferShortStockPose(source.p,source.g,target,weapon,id);
  // Preserve a shoulder seat, not the firing hand's absolute XYZ across
  // different stock lengths. The real gun owns both wrist positions.
