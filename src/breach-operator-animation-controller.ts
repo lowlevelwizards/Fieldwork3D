@@ -77,6 +77,7 @@ import {LEG_HIP_HEIGHT,LEG_ANKLE_HEIGHT,legRestRise} from './breach-leg-geometry
 import {attachChestAtWaist,doorLeanAngle,doorContactInChest} from './breach-waist-anchor.ts';
 import {authoredRuntimePose} from './breach-weapon-pose.ts';
 import {resolveRuntimeContacts} from './breach-runtime-pose-library.ts';
+import {evaluateArmConstraint} from './breach-pose-v3-constraints.ts';
 import {turnHierarchy} from './breach-turn-hierarchy.ts';
 import {contactReaction,glassBashMotion} from './breach-contact-reactions.ts';
 import {kickMotion} from './breach-door-actions.ts';
@@ -778,6 +779,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     // Existing modular low ready uses fixed anatomical anchors. Blend
     // *from the rendered old shoulder* when the Lab enters that mode,
     // otherwise the first frame can still pop despite a smooth gun.
+    if(authoredOwner&&runtimePose){const requested=P(...runtimePose.targets[i===0?'supportShoulder':'firingShoulder']);const delta=requested.sub(target);if(delta.length()>2)delta.setLength(2);target.add(delta);}
     const source=authoredLabSwitch?activeTransition?.authoredArms?.[i]:null;
     return source?source.shoulder.clone().lerp(
       target,lowReadyBlendPhase(activeTransition!.alpha)):target;
@@ -1423,7 +1425,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   }
   // The base hold is calculated from the very same ready/aim source used
   // by shot-time geometry. No previous-frame elbow memory; replay is pure.
-  const manualCarry=!consolidated&&!cohesiveGrip&&(handling==='high'||handling==='low')&&
+  const manualCarry=!authoredOwner&&!consolidated&&!cohesiveGrip&&(handling==='high'||handling==='low')&&
     !p.unarmedPreview&&!p.down&&!p.surrender&&!reloadActive&&
     !treatmentActive&&!throwActive&&!doorActive&&
     !p.traversalProgress&&!p.firing&&
@@ -1580,6 +1582,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       weapon:p.weapon,configuration:config,handling,envelope:dynamicEnvelope,
       shoulders:[shoulderFor(0),shoulderFor(1)],
       armorPush:equipmentStockPush(p.equipment),visual:!!p.poseV3Preview,cohesive:cohesiveGrip||consolidated}):null;
+  const authoredWarnings:string[]=[];
   for(let i=0;i<2;i++){
     const sign=i===0?-1:1,arm=r.arms[i];
     if(p.transportPatient&&p.down){
@@ -1717,18 +1720,6 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       continue;
     }
     const shoulder=shoulderFor(i);
-    // Authored wrist contacts travel with the rigid gun. The authored elbow
-    // is one IK guide; don't re-rank alternate poses on every footstep.
-    if(authoredOwner&&runtimePose&&!retention&&!secondaryTarget&&!reaching&&!activeTransition&&!carryTransitionActive&&!(handling==='short'&&p.shortCompression!==undefined&&p.shortCompression<1)){
-      const idx=i as 0|1,guide=new THREE.Vector3(...runtimePose.targets[i===0?'supportElbow':'firingElbow']).sub(shoulder);
-      const desired=i===0?fit.support:fit.primary;
-      const solved=solveTwoBone(shoulder,desired,10,10,guide,ARM_LIMITS);
-      arm.bend.copy(solved.bendPlane);arm.outOfReach=!solved.reached;r.elbowSpread[i]=Math.max(0,sign*(solved.joint.z-shoulder.z));
-      setOperatorArmSegments(scratch,idx,shoulder,solved.joint,solved.effector,scratch.sides[i]);
-      setOperatorHandPose(scratch,idx,solved.effector,fit.rotation.y);
-      if(runtimeContacts){const angles=i===0?runtimeContacts.supportRotation:runtimeContacts.firingRotation;const q=new THREE.Quaternion().setFromEuler(fit.rotation).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(...angles.map(THREE.MathUtils.degToRad) as [number,number,number],'XYZ')));operatorHandTransform(scratch,idx).quaternion.copy(q);operatorHandEuler(scratch,idx).setFromQuaternion(q);}
-      r.gripError=Math.max(r.gripError,desired.distanceTo(solved.effector));continue;
-    }
     const sourceArm=authoredLabSwitch?
       activeTransition?.authoredArms?.[i]:undefined;
     const grip=i===0?leftGrip:rightGrip;
@@ -1866,7 +1857,11 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     const wanted=neutralArms?neutralMannequinElbowPole(sign as -1|1):
       familyPole?P(familyPole.x,familyPole.y,familyPole.z):
       P(corridor.x,corridor.y,corridor.z).sub(shoulder);
-    if(authoredOwner&&runtimePose)wanted.copy(new THREE.Vector3(...runtimePose.targets[i===0?'supportElbow':'firingElbow']).sub(shoulder));
+    if(authoredOwner&&runtimePose){
+      const key=i===0?'supportElbow':'firingElbow';
+      wanted.copy(new THREE.Vector3(...runtimePose.targets[key]).sub(shoulder));
+      if(manualShort&&manualPhase<1){const from=authoredRuntimePose(manualSource,p.weapon,p.weaponConfiguration);const e=elbowCorridor(manualSource,sign as -1|1,handlingProfile(manualSource,p.weapon));const old=from?P(...from.targets[key]).sub(shoulder):P(e.x,e.y,e.z).sub(shoulder);wanted.copy(handlingBendGuide(shoulder,wrist,old,wanted,sign as -1|1,manualPhase));}
+    }else if(authoredOwner&&steadyBends?.[i])wanted.copy(steadyBends[i]!);
     if(carryTransitionActive&&carryTransitionBends){
       const destination=coupled?coupled.arms[i].bendPlane:wanted;
       if(handlingContinuity)wanted.copy(handlingBendGuide(shoulder,wrist,
@@ -1935,7 +1930,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       wanted.y-=interactionCandidate.elbowDrop;
       wanted.z+=sign*interactionCandidate.elbowOutward;
     }
-    const armFit=solveUnifiedFallbackArm({
+    const armFit=authoredOwner&&!retention&&!secondaryTarget&&!reaching?{solution:solveTwoBone(shoulder,desired,10,10,wanted,ARM_LIMITS),dynamic:null}:solveUnifiedFallbackArm({
       shoulder,wrist,desired,preferredPole:wanted,
       previousBend:sourceArm?.bend??arm.bend,
       side:sign as -1|1,
@@ -1961,6 +1956,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       scratch,armIndex:i as 0|1
     });
     const solved=armFit.solution;
+    if(authoredOwner&&diagnosticsEnabled){const report=evaluateArmConstraint({shoulder,arm:solved,side:sign as -1|1,envelope:dynamicEnvelope??poseClearanceEnvelope(clothing.armorStyle,clothing.rigStyle,clothing.top),mode:p.aiming?'aim':'carry',allowVisualOverlap:true});for(const reason of report.reasons)authoredWarnings.push((i===0?'support':'firing')+': '+reason);}
     if(armFit.dynamic){
       const dynamic=armFit.dynamic;
       v3DynamicReports?.push({side:i===0?'support':'firing',
@@ -1987,11 +1983,13 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       shoulder,solved.joint,solved.effector,scratch.sides[i]);
     setOperatorHandPose(scratch,i as 0|1,solved.effector,
       p.unarmedPreview||p.surrender?0:clamp(fit.rotation.y,-1,1));
+    if(runtimeContacts&&authoredOwner&&!retention&&!secondaryTarget&&!reaching){const idx=i as 0|1,angles=i===0?runtimeContacts.supportRotation:runtimeContacts.firingRotation;const q=new THREE.Quaternion().setFromEuler(fit.rotation).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(...angles.map(THREE.MathUtils.degToRad) as [number,number,number],'XYZ')));operatorHandTransform(scratch,idx).quaternion.copy(q);operatorHandEuler(scratch,idx).setFromQuaternion(q);}
     // The top shoulder surface is upward-facing, unlike a door handle:
     // settle the palm over it after the one authoritative wrist solve.
     if(i===0&&physicalContact?.contact.intent==='teammate')
       orientOperatorSupportPalmOnShoulder(scratch,physicalContact.weight);
   }
+  r.root.userData.runtimePoseWarnings=diagnosticsEnabled?authoredWarnings:null;
   r.root.userData.poseV3DynamicReport=p.poseV3Preview&&diagnosticsEnabled?
     v3DynamicReports:null;
   // AK rock-in is local to the detached magazine and the gripping palm.

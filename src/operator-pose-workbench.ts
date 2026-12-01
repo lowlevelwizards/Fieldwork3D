@@ -13,7 +13,7 @@ import type {OperatorPose} from './breach-operator-animation-contract.ts';
 import {operatorPoseScratchForRig} from './breach-operator-animation-frame.ts';
 import {beginOperatorFramePose,finishOperatorFramePose}
  from './breach-operator-frame-output.ts';
-import {beginOperatorArmPose,setOperatorArmSegments,setOperatorHandPose,
+import {beginOperatorArmPose,setOperatorArmSegments,setOperatorHandPose,operatorHandTransform,operatorHandEuler,
  finishOperatorArmPose} from './breach-operator-upper-body-output.ts';
 import {beginOperatorEquipmentPose,finishOperatorEquipmentPose}
  from './breach-operator-equipment-output.ts';
@@ -123,7 +123,7 @@ const WORKBENCH_OUTPUT_INPUT:OperatorPose={
  * is geometrically impossible. No joint stretch or hidden wrist teleport.
  */
 export function applyWorkbenchPose(rig:OperatorRig,pose:WorkbenchPose,
- configuration?:WeaponConfiguration):WorkbenchReport{
+ configuration?:WeaponConfiguration,palmAngles?:readonly [Vec3,Vec3]):WorkbenchReport{
  const gun=weaponWorkbenchContacts(pose,configuration);
  // B7: use the SAME rig-local B3-B6 scratch and B2 six-stage publisher as
  // gameplay, replay, Studio and Operator Lab. Manual targets remain the
@@ -151,6 +151,7 @@ export function applyWorkbenchPose(rig:OperatorRig,pose:WorkbenchPose,
   setOperatorArmSegments(scratch,index,shoulder,solution.joint,
    solution.effector,side);
   setOperatorHandPose(scratch,index,solution.effector,gun.rotation.y);
+  if(palmAngles){const q=new THREE.Quaternion().setFromEuler(gun.rotation).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(...palmAngles[index].map(rads) as Vec3,'XYZ')));operatorHandTransform(scratch,index).quaternion.copy(q);operatorHandEuler(scratch,index).setFromQuaternion(q);}
   arm.bend.copy(solution.bendPlane);
   arm.outOfReach=!solution.reached;
   rig.elbowSpread[index]=Math.max(0,(index===0?-1:1)*

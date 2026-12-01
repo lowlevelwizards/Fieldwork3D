@@ -78,12 +78,20 @@ const M4_REFERENCE_CONFIG=selectWeaponFamilyPreset(
  initialWeaponConfiguration('carbine'),'ar-m4a1');
 const AK_REFERENCE_CONFIG=selectWeaponFamilyPreset(
  initialWeaponConfiguration('rifle'),'ak-akm');
+type RuntimePoseCache={revision:number;slots:Partial<Record<Handling,Readonly<WorkbenchPose>|null>>};
+const runtimeModularPoses=new WeakMap<WeaponConfiguration,RuntimePoseCache>();
+const runtimeClassicPoses=new Map<WeaponId,RuntimePoseCache>();
 export function authoredRuntimePose(mode:Handling,weapon:WeaponId,configuration?:WeaponConfiguration):Readonly<WorkbenchPose>|null{
- const resolved=resolveRuntimePose(weapon,configuration,mode);
- if(!resolved)return null;
- const source=resolved.pose;
- const sourceConfig=selectWeaponFamilyPreset(initialWeaponConfiguration(source.weapon),source.preset);
- return transferShortStockPose(source,weaponGrips(source.weapon,sourceConfig,'ready'),weaponGrips(weapon,configuration,'ready'),weapon,source.preset);
+ const valid=configuration?.weapon===weapon?configuration:undefined,revision=runtimePoseRevision();
+ let cache=valid?runtimeModularPoses.get(valid):runtimeClassicPoses.get(weapon);
+ if(!cache||cache.revision!==revision){cache={revision,slots:{}};if(valid)runtimeModularPoses.set(valid,cache);else runtimeClassicPoses.set(weapon,cache);}
+ if(mode in cache.slots)return cache.slots[mode]??null;
+ const resolved=resolveRuntimePose(weapon,valid,mode);
+ if(!resolved){cache.slots[mode]=null;return null;}
+ const source=resolved.pose,sourceConfig=source.preset==='shotgun'?undefined:selectWeaponFamilyPreset(initialWeaponConfiguration(source.weapon),source.preset);
+ const from=weaponGrips(source.weapon,sourceConfig,'ready'),to=weaponGrips(weapon,valid,'ready');
+ const pose=Object.keys(from).every(key=>from[key as keyof WeaponGrip]===to[key as keyof WeaponGrip])?source:transferShortStockPose(source,from,to,weapon,source.preset);
+ cache.slots[mode]=pose;return pose;
 }
 export function liveShortStockPose(weapon:WeaponId,
  configuration?:WeaponConfiguration):Readonly<WorkbenchPose>{

@@ -7,6 +7,7 @@ import type {WeaponConfiguration} from './equipment-weapon-assemblies.ts';
 import type {WeaponId} from './breach-combat.ts';
 import type {WorkbenchPose,Vec3} from './operator-pose-workbench.ts';
 import type {Handling} from './breach-weapon-pose.ts';
+import {SHIPPED_WEAPON_POSES} from './breach-shipped-weapon-poses.ts';
 export const POSE_SLOTS=['low','high','ready','point','ads','short'] as const;
 export const RUNTIME_POSE_STORAGE='fieldwork.runtime-weapon-poses.v3';
 export const DRAFT_POSE_STORAGE='fieldwork.runtime-weapon-poses.draft.v3';
@@ -57,10 +58,13 @@ export function poseScopeKey(scope:PoseScope,preset:string):string{
 }
 export function poseResolutionKeys(weapon:WeaponId,config?:WeaponConfiguration):string[]{
  const b=config?.build;
- const exact=b?FAMILY_PRESETS.find(p=>p.weapon===weapon&&p.family===b.family&&FAMILY_PART_SLOTS.filter(s=>s!=='magazine').every(s=>p.parts[s]===b.parts[s])):defaultCatalogReference(weapon);
- return [...(exact?['weapon:'+exact.id]:[]),...(b?['family:'+b.family+':'+weapon]:exact?['family:'+exact.family+':'+weapon]:[]),'class:'+weapon];
+ const candidates=b?FAMILY_PRESETS.filter(p=>p.weapon===weapon&&p.family===b.family&&p.parts.receiver===b.parts.receiver&&p.parts.barrel===b.parts.barrel):[];
+ const score=(p:typeof FAMILY_PRESETS[number])=>FAMILY_PART_SLOTS.filter(s=>s!=='magazine'&&p.parts[s]===b?.parts[s]).length;
+ const exact=b?candidates.sort((a,b)=>score(b)-score(a))[0]:defaultCatalogReference(weapon);
+ return [...(!b&&weapon==='shotgun'?['weapon:shotgun']:[]),...(exact?['weapon:'+exact.id]:[]),...(b?['family:'+b.family+':'+weapon]:exact?['family:'+exact.family+':'+weapon]:[]),'class:'+weapon];
 }
-let active=newRuntimePoseLibrary(),revision=0;
+export const bundledRuntimePoseLibrary=()=>parseRuntimePoseLibrary(JSON.stringify(SHIPPED_WEAPON_POSES));
+let active=bundledRuntimePoseLibrary(),revision=0;
 try{if(typeof localStorage!=='undefined'){const raw=localStorage.getItem(RUNTIME_POSE_STORAGE);if(raw)active=parseRuntimePoseLibrary(raw);}}catch{/* invalid local draft never affects gameplay */}
 export function runtimePoseRevision(){return revision;}
 export function getRuntimePoseLibrary(){return active;}
