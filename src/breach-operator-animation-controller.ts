@@ -64,6 +64,7 @@ import {interpolateWeaponCarry,lowReadyBlendPhase}
  from './breach-low-ready-transition.ts';
 import {bodyFromContacts} from './breach-body-motion.ts';
 import {cohesiveTorso,cohesiveSupportFit,cohesiveCarryContacts} from './breach-cohesive-carry.ts';
+import {sampleCarryCadence,naturalCarryTorso,passiveCarryTurn,passiveChestTurn} from './breach-natural-locomotion.ts';
 import {sampleAuthoredLocomotion} from './breach-authored-locomotion.ts';
 import {composeBodyLayer} from './breach-body-choreography.ts';
 import {sampleAuthoredTransitions} from './breach-authored-transitions.ts';
@@ -229,12 +230,46 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   r.legacyYaw=p.loadedTransport?.mode==='drag'?-p.heading:scheduledYaw??(p.deterministic||discontinuity||!r.lastPose?
     motorYaw:approach(r.legacyYaw,motorYaw,3.8,dt));
   const headingYaw=r.legacyYaw;
+  const aimLevel=clamp(p.aimBlend??(p.aiming?1:0),0,1);
+  // Physical bob fades out before firing: live muzzle geometry remains the
+  // same fixed-step weapon solution used by ballistics.
+  const freeMotion=p.down||p.surrender||p.firing?0:
+    clamp((.32-aimLevel)/.32,0,1);
+  // HA18: the body already transmits ground impacts. Do not amplify the
+  // same foot impulse a second time in an independently rattling rifle.
+  // This changes only free carry; aim, shots and authored inspection stay exact.
+  const steadyCarryMotion=p.steadyUpperBody!==false&&!!p.replayFeet&&
+    !p.handlingOverride&&!p.unarmedPreview&&!p.aiming&&!p.firing&&
+    (handling==='low'||handling==='high'||handling==='ready')&&
+    !p.down&&!p.surrender&&!reloadActive&&!treatmentActive&&!throwActive&&
+    !doorActive&&!equipmentActive&&!physicalContact&&!transportContact&&!loaded&&
+    !p.secondaryReload&&!p.lockpickActive&&!p.obstruction&&!p.clearanceBlocked;
+  // Protect every active contact/weapon owner and explicit inspection.
+  // Ordinary carry has one chest and one set of gun-relative hands.
+  const cohesive=p.cohesiveUpperBody!==false&&steadyCarryMotion&&
+    !p.poseV3StrictContact&&!p.primaryGrounded&&!p.flashActive&&!kick&&!bash.active&&
+    !p.studioGesture&&!p.civilianGesture&&!p.transportPatient&&
+    !(p.traversalProgress??0)&&!(p.interactionCrouch??0)&&
+    (p.hitAge??100)>=.4&&
+    (!p.secondarySwitch||p.secondarySwitch.fraction===0&&p.secondarySwitch.active==='primary'&&p.secondarySwitch.desired==='primary')&&
+    (!p.retentionTransition||p.retentionTransition.weight===0&&p.retentionTransition.mode===null&&p.retentionTransition.desired===null);
+  const cohesion=cohesive?1-smooth(aimLevel/.20):0;
+  const cohesiveGrip=cohesive&&aimLevel<.01&&(handling==='low'||handling==='high')&&
+    p.clearanceBlend===undefined;
+  const natural=p.naturalCarryMotion!==false&&cohesiveGrip;
+  const cadence=sampleCarryCadence(targets,physicalSpeed,p.turning);
   const turn=turnHierarchy({pelvisYaw:headingYaw,
     bodyHeading:p.heading,targetHeading:p.shotHeading??p.heading,
     speed:physicalSpeed,aiming:p.aiming});
   // Never smooth from frame.chest.rotation.y. Later body sway, stance and
   // coordinated IK add offsets to that Euler, which must not persist as
   // the next frame's starting point.
+  if(natural){
+    const bodyDelta=diff(headingYaw,-p.heading);
+    const targetDelta=diff(headingYaw,-(p.shotHeading??p.heading));
+    turn.chestYaw=passiveChestTurn(bodyDelta)*.82+passiveChestTurn(targetDelta)*.18;
+    turn.headYaw=passiveChestTurn(targetDelta-turn.chestYaw,.43);
+  }
   const turns=sampleOperatorTurnAngles(r,p,turn,dt,discontinuity);
   frame.chest.rotation.y=turns.chest;
   const authoredSuppressed=p.down||p.surrender||p.firing||reloadActive||throwActive||
@@ -302,6 +337,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     injury:p.injury,posture:p.posture,feet:targets,gait:p.gait,
     down:p.down,surrender:p.surrender,
     hybridSupport:p.hybridSupport,acceleration:p.acceleration,
+    naturalCarryTransfer:natural?cadence.transfer:undefined,pelvisHeading:natural?-headingYaw:undefined,
     motionImpulse:p.motionImpulse,blocked:p.blocked,
     seconds:p.seconds,personalPhase:r.personality.phase,
     personalLooseness:r.personality.looseness,
@@ -419,33 +455,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     const toQ=scratch.poseBlendTo.setFromEuler(frame.hip.rotation);
     frame.hip.rotation.setFromQuaternion(fromQ.slerp(toQ,t),'XYZ');
   }
-  const aimLevel=clamp(p.aimBlend??(p.aiming?1:0),0,1);
-  // Physical bob fades out before firing: live muzzle geometry remains the
-  // same fixed-step weapon solution used by ballistics.
-  const freeMotion=p.down||p.surrender||p.firing?0:
-    clamp((.32-aimLevel)/.32,0,1);
-  // HA18: the body already transmits ground impacts. Do not amplify the
-  // same foot impulse a second time in an independently rattling rifle.
-  // This changes only free carry; aim, shots and authored inspection stay exact.
-  const steadyCarryMotion=p.steadyUpperBody!==false&&!!p.replayFeet&&
-    !p.handlingOverride&&!p.unarmedPreview&&!p.aiming&&!p.firing&&
-    (handling==='low'||handling==='high'||handling==='ready')&&
-    !p.down&&!p.surrender&&!reloadActive&&!treatmentActive&&!throwActive&&
-    !doorActive&&!equipmentActive&&!physicalContact&&!transportContact&&!loaded&&
-    !p.secondaryReload&&!p.lockpickActive&&!p.obstruction&&!p.clearanceBlocked;
-  // Protect every active contact/weapon owner and explicit inspection.
-  // Ordinary carry has one chest and one set of gun-relative hands.
-  const cohesive=p.cohesiveUpperBody!==false&&steadyCarryMotion&&
-    !p.poseV3StrictContact&&!p.primaryGrounded&&!p.flashActive&&!kick&&!bash.active&&
-    !p.studioGesture&&!p.civilianGesture&&!p.transportPatient&&
-    !(p.traversalProgress??0)&&!(p.interactionCrouch??0)&&
-    (p.hitAge??100)>=.4&&
-    (!p.secondarySwitch||p.secondarySwitch.fraction===0&&p.secondarySwitch.active==='primary'&&p.secondarySwitch.desired==='primary')&&
-    (!p.retentionTransition||p.retentionTransition.weight===0&&p.retentionTransition.mode===null&&p.retentionTransition.desired===null);
-  const cohesion=cohesive?1-smooth(aimLevel/.20):0;
-  const cohesiveGrip=cohesive&&aimLevel<.01&&(handling==='low'||handling==='high')&&
-    p.clearanceBlend===undefined;
-  const torso=cohesiveTorso(motion,physicalSpeed,travelYaw-p.heading,p.posture==='crouch',cohesion);
+  const torso=natural?naturalCarryTorso(motion,physicalSpeed,travelYaw-p.heading,p.posture==='crouch',cohesion,cadence,p.gait==='run'):
+    cohesiveTorso(motion,physicalSpeed,travelYaw-p.heading,p.posture==='crouch',cohesion);
   // A carried firearm is held against the chest, not stabilized against
   // every small step-driven chest yaw. The thorax supplies its entire
   // step response. Keep genuine turn/aim direction and clearance intact.
@@ -611,7 +622,9 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       y:frame.hip.position.y,z:frame.hip.position.z},ankles,targets,{
         compression:Math.min(.36,(lowerExpression?.compression??0)-
           (authoredTransition?.pelvisY??0)+(interactionCandidate?.compression??0)+(trauma?.compression??0)+(loadExpression?.compression??0)),
-        supportWeight:Math.max(lowerExpression?.supportWeight??0,idleCandidate?.supportWeight??0,interactionCandidate?.supportWeight??0,trauma?.supportWeight??0),
+        // HA20's broad transfer already owns lateral hip motion. Do not
+        // independently move the hip toward a second bearing centroid.
+        supportWeight:natural?0:Math.max(lowerExpression?.supportWeight??0,idleCandidate?.supportWeight??0,interactionCandidate?.supportWeight??0,trauma?.supportWeight??0),
         kneeOutward:lowerExpression?.kneeOutward??[0,0],
         kneeForward:lowerExpression?.kneeForward??[0,0],pitch:lowerExpression?.pitch??[0,0]});
     frame.hip.position.y+=shift.y;
@@ -691,8 +704,9 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const data=weaponGrips(p.weapon,p.weaponConfiguration,
     handling,relaxedLowReady);
   const recoil=p.recoil??(p.firing?1.5:0);
-  const relativeYaw=-(p.shotHeading??p.heading)-r.legacyYaw-
+  const rawRelativeYaw=-(p.shotHeading??p.heading)-r.legacyYaw-
     frame.chest.rotation.y+(cohesiveGrip?torso.yaw:0);
+  const relativeYaw=natural?passiveCarryTurn(rawRelativeYaw):rawRelativeYaw;
   const shoulderFor=(i:number)=>{
     const sign=i===0?-1:1;
     const base=i===0?ANATOMY.shoulderLeft:ANATOMY.shoulderRight;
@@ -1849,6 +1863,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       transitionPhase:activeTransition?.alpha,
       steadyBend:steadyBends?.[i],
       cohesiveCarry:cohesiveGrip,
+      carryContinuityDt:natural&&!p.deterministic&&!discontinuity&&r.lastPose&&r.lastHandling===handling&&!activeTransition&&!carryTransitionActive?dt:undefined,
       liveContinuity:!p.deterministic&&!discontinuity&&!!r.lastPose&&
         !reloadActive&&!reaching&&!p.firing,
       outboardFiring:handling==='short'&&i===1,

@@ -1,0 +1,5 @@
+# HA20 — natural coordinated carry
+
+Feedback: HA19 thorax too quiet, occasional elbow jump, sideways pelvis pop and awkward 180-degree turn.
+
+Use one broad contact-phase weight-transfer curve, with zero slope at phase boundaries and no division by near-zero contact weights. Passive hip lateral shift uses that curve, not bearing-foot centroid plus secondary HA3 lateral correction; retain the existing reach checks and all shoe anchors. Restore visible torso roll, yaw and rise from the same cadence, keeping rigid chest-relative weapon/hand ownership. Passive large turns use continuous bounded chest and weapon anticipation, rather than unbounded firearm counter-rotation against a lagging supported pelvis. True aiming, firing and contact actions retain the previous path. Live carry can rate-limit a previously valid elbow bend along the exact wrist circle; if clearance fails, safety takes priority. Replay remains deterministic. Audit includes walk/run and full 180-degree turns, pivot reversal and lateral/stop sequences, with hip lateral rattle, yaw, chest and arm measurements. No scheduler or simulation change. Visual acceptance pending.
