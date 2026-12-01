@@ -726,13 +726,13 @@ get<HTMLButtonElement>('wbPrev').addEventListener('click',()=>walk(-1));
 get<HTMLButtonElement>('wbNext').addEventListener('click',()=>walk(1));
 get<HTMLButtonElement>('wbReset').addEventListener('click',()=>{
  checkpoint('reset',true);endPreview();const id=edited.preset;rebaseFromReady(id);
- storeEdited(true);follow.checked=true;
+ follow.checked=true;storeEdited(true);
  notify('Reset to the gameplay stance. Saved drafts remain available.');
 });
 get<HTMLButtonElement>('wbLoadReference').addEventListener('click',()=>{
  const id=edited.preset,original=AUTHORED_SHORT_REFERENCES[id];
  if(!original)return;
- editedSlots.delete(id+':short');rebaseFromReady(id,original);
+ clearRecoveredEdit(id+':short');rebaseFromReady(id,original);
  library.entries[id]={pose:cloneWorkbenchPose(original),
   quality:'reference'};
  follow.checked=false;renderLibraryStatus();
