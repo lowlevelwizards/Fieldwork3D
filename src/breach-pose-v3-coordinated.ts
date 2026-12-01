@@ -30,6 +30,8 @@ export type CoordinatedRequest={
  /** V4 animation-only overlap allowances; never use outside reloading. */
  allowReloadOverlap?:boolean;
  allowVisualOverlap?:boolean;
+ /** HA23: action owns torso; solve the arms without moving its hinge. */
+ lockChest?:boolean;
 };
 export type CoordinatedRejections={
  primaryReach:number;primaryClearance:number;
@@ -108,8 +110,8 @@ export function solveV3CoordinatedPose(req:CoordinatedRequest):CoordinatedResult
    count(arm+':lower:'+id,c.lowerExcess);
   }
  };
- const yawSeeds=V3_TORSO_YAWS;
- for(const leanX of V3_TORSO_LEANS){
+ const yawSeeds=req.lockChest?[0]:V3_TORSO_YAWS;
+ for(const leanX of req.lockChest?[0]:V3_TORSO_LEANS){
   const approvedBefore=validCandidates;
   // Lean is tried only when the neutral body cannot find a valid solution,
   // and secondary yaw samples are reduced to keep the candidate set finite.

@@ -60,6 +60,8 @@ export type OperatorPose={
   naturalPelvisMotion?:boolean;
   /** HA22 diagnostic A/B only: one passive carry authority, default on. */
   consolidatedCarry?:boolean;
+  /** HA23 diagnostic A/B; waist-anchored reload and door reach defaults on. */
+  anchoredActionTorso?:boolean;
   /** Diagnostic-only: compare against the original strict contact budget. */
   poseV3StrictContact?:boolean;
   /** V4 rifle, hand, magazine and controls; enabled for live reloads. */

@@ -74,6 +74,7 @@ import {npcLocomotionSupport} from './breach-npc-locomotion-support.ts';
 import {packInertia} from './breach-gear-inertia.ts';
 import {visualEquipmentLoad,loadedBodyExpression,loadedPackMotion} from './breach-authored-equipment-weight.ts';
 import {LEG_HIP_HEIGHT,LEG_ANKLE_HEIGHT,legRestRise} from './breach-leg-geometry.ts';
+import {attachChestAtWaist,doorLeanAngle,doorContactInChest} from './breach-waist-anchor.ts';
 import {turnHierarchy} from './breach-turn-hierarchy.ts';
 import {contactReaction,glassBashMotion} from './breach-contact-reactions.ts';
 import {kickMotion} from './breach-door-actions.ts';
@@ -205,6 +206,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const {treatmentActive,reloadActive,reloadProgress,reloadMode,
     throwAge,throwActive,doorAge,doorActive,gripWeight,handOwners,
     physicalContact,equipmentActive}=actionState;
+  const anchoredAction=p.anchoredActionTorso!==false&&!p.down&&!p.surrender&&!p.firing&&!p.poseV3StrictContact&&!p.handlingOverride&&!p.transportPatient&&!loaded&&!transportContact&&
+    (reloadActive||doorActive&&!treatmentActive&&!throwActive&&!equipmentActive);
   const {manual:manualShort,rawProgress:manualRaw}=decision.shortStock;
   const {active:activeTransition,authoredLabSwitch}=decision.transition;
   const {profile,upperBody:upperBodyPlan,poseWeight}=decision;
@@ -668,6 +671,17 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     kneeForward:[(lowerExpression?.kneeForward[0]??0)+trauma.kneeForward[0],(lowerExpression?.kneeForward[1]??0)+trauma.kneeForward[1]] as const,
     kneeOutward:[(lowerExpression?.kneeOutward[0]??0)+trauma.kneeOutward[0],(lowerExpression?.kneeOutward[1]??0)+trauma.kneeOutward[1]] as const,
     pitch:lowerExpression?.pitch??[0,0] as const}:lowerExpression;
+  // Resolve the chest hinge once, before weapon fitting and arm targets.
+  // Legacy door reach may lean; sustained physical contacts retain their
+  // calibrated action angle, not a second translation toward the handle.
+  if(anchoredAction){
+    if(doorActive&&!reloadActive&&!physicalContact&&gripWeight<=0&&p.doorPoint){
+      const reach=p.lockpickActive?smooth(doorAge/.32):smooth(doorAge/.32)*(1-smooth((doorAge-.62)/.48));
+      const forward=P(p.doorPoint.x-p.x,0,p.doorPoint.y-p.z).applyAxisAngle(P(0,1,0),-r.legacyYaw-frame.chest.rotation.y).x-frame.hip.position.x;
+      frame.chest.rotation.z+=doorLeanAngle(forward,reach);
+    }
+    attachChestAtWaist(frame.hip,frame.chest);
+  }
   const legPose=applyOperatorLegIK(workingRig,p,scratch,targets,kick,headingYaw,smooth,authoredLocomotion,traumaLegs,!!workbenchSample);
   // B3: all eight lower-body transforms are now computed off-scene.
   // Only the final B2 publication may write those visible leg nodes.
@@ -844,6 +858,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   // seats the same gun once; it follows the moving chest as a unit.
   const fixedCarry=consolidated&&!activeTransition;
   r.root.userData.passiveCarryOwner=consolidated?'chest-local':null;
+  r.root.userData.actionTorsoOwner=anchoredAction?'waist-hinge':null;
   let fit=fixedCarry?settledPassiveFit(r,{weapon:p.weapon,handling,configuration:config,
     armorPush:equipmentStockPush(p.equipment),shoulderOffset:p.shoulderOffset,shoulderPullback:p.shoulderPullback}):
     reloadSeed?.fit??coupled?.fit??fitWeaponPose({weapon:p.weapon,handling,
@@ -991,7 +1006,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       fit,weapon:p.weapon,configuration:coupledConfig,shoulders,
       chestRotation:frame.chest.rotation,envelope,mode:constraintMode,
       releasedSupportTarget:releasedTarget,
-      allowReloadOverlap,allowVisualOverlap
+      allowReloadOverlap,allowVisualOverlap,lockChest:anchoredAction
     });
     const result=solve.result;
     const cacheHit=solve.cached;
@@ -1162,9 +1177,11 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     p.weapon==='shotgun'?.48:1,p.weapon==='shotgun'?.55:1,1);
   // Body-assisted V3 preview keeps the firearm world-fixed by applying
   // the matching parent-space chest lean after the usual door/bashing reset.
-  frame.chest.position.x=bash.reach*.18+v3LeanParentX;
-  frame.chest.position.y+=v3LeanParentY;
-  frame.chest.position.z+=v3LeanParentZ;
+  if(!anchoredAction){
+    frame.chest.position.x=bash.reach*.18+v3LeanParentX;
+    frame.chest.position.y+=v3LeanParentY;
+    frame.chest.position.z+=v3LeanParentZ;
+  }
   if(authoredLabSwitch&&activeTransition?.authoredChest){
     const phase=lowReadyBlendPhase(activeTransition.alpha);
     if(phase<1){
@@ -1363,8 +1380,13 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     // stay fixed while the left hand tracks a moving leaf. Retain the
     // legacy one-shot lean only for explicit non-grip interactions.
     const lean=anchor||gripWeight>0?0:clamp(local.x-13,0,2.4)*reach;
-    if(!anchor&&gripWeight<=0)frame.chest.position.x=lean;
-    fullDoorContact=local.sub(P(lean,0,0)).clone();
+    if(anchoredAction){
+      fullDoorContact=doorContactInChest(P(doorTarget.x,anchor?.point.y??19,doorTarget.y),
+        P(p.x,frame.root.position.y,p.z),new THREE.Euler(r.legacyPitch,r.legacyYaw,r.legacyRoll,'XYZ'),frame.chest);
+    }else{
+      if(!anchor&&gripWeight<=0)frame.chest.position.x=lean;
+      fullDoorContact=local.sub(P(lean,0,0)).clone();
+    }
     leftGrip.copy(fit.support).lerp(fullDoorContact,reach);
     if(p.lockpickActive){
       const phase=(p.lockpickProgress??0)*Math.PI*20;
