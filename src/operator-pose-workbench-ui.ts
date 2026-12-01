@@ -23,7 +23,7 @@ import {createWorkbenchChoreography,sampleWorkbenchChoreography,
  readWorkbenchChoreography,isolateWorkbenchPose,advanceWorkbenchClock,type WorkbenchChoreography,type WorkbenchIsolation}
  from './operator-workbench-choreography.ts';
 
-import {newRuntimePoseLibrary,bundledRuntimePoseLibrary,parseRuntimePoseLibrary,getRuntimePoseLibrary,installRuntimePoseLibrary,resolveRuntimePose,resolveRuntimeContacts,poseScopeKey,RUNTIME_POSE_STORAGE,DRAFT_POSE_STORAGE,type PoseScope,type RuntimePoseLibrary,type WeaponContactRecipe} from './breach-runtime-pose-library.ts';
+import {newRuntimePoseLibrary,bundledRuntimePoseLibrary,parseRuntimePoseLibrary,getRuntimePoseLibrary,installRuntimePoseLibrary,withRuntimePosePreview,resolveRuntimePose,resolveRuntimeContacts,poseScopeKey,RUNTIME_POSE_STORAGE,DRAFT_POSE_STORAGE,type PoseScope,type RuntimePoseLibrary,type WeaponContactRecipe} from './breach-runtime-pose-library.ts';
 import {authoredRuntimePose,type Handling} from './breach-weapon-pose.ts';
 import {initialEquipmentLoadout,setEquipmentChoice} from './equipment-loadouts.ts';
 import {LabDistanceMotionCache,sampleLabMovementImpulse,sampleLabMomentumChoreography,type LabTrack} from './breach-lab-tracks.ts';
@@ -1023,13 +1023,20 @@ function auditionMotion(dt:number){
  const rise=phase*phase*(3-2*phase);
  const aim=transitionTrack?rise:slot==='ads'?1:slot==='point'?.5:m.aim;
  rig.root.position.set(m.x,0,m.z);
- poseOperator(rig,{...workbenchInput,deterministic:false,handlingOverride:undefined,handlingIntent:transitionTrack?'engage':slot==='low'?'move':slot==='high'?'stack':slot==='short'?'squeeze':slot==='point'||slot==='ads'?'engage':'hold',friendlyNear:slot==='high'||slot==='low',x:m.x,z:m.z,heading:m.heading,travelYaw:m.travelYaw,pelvisYaw:state.pelvisYaw,seconds:motionTime,stride:motionTime*40,velocity:m.speed,posture:m.posture,turning:m.turning,aiming:aim>.3,aimBlend:aim,reload:m.reload,lastDoorAt:m.doorAt,replayFeet:feet,hybridSupport:true,gait:track==='run'?'run':'walk',poseV3Preview:true,poseV4ReloadPreview:true,authoredLocomotionPreview:true,authoredLowerBodyPreview:true,authoredTransitionPreview:true,authoredHandlingPreview:true,authoredIdlePreview:true,authoredPosturePreview:true,motionImpulse:sampleLabMovementImpulse(track,motionTime),momentumChoreography:sampleLabMomentumChoreography(track,motionTime),poseDiagnostics:true},dt);
+ const frameInput:OperatorPose={...workbenchInput,deterministic:false,handlingOverride:undefined,handlingIntent:transitionTrack?'engage':slot==='low'?'move':slot==='high'?'stack':slot==='short'?'squeeze':slot==='point'||slot==='ads'?'engage':'hold',friendlyNear:slot==='high'||slot==='low',x:m.x,z:m.z,heading:m.heading,travelYaw:m.travelYaw,pelvisYaw:state.pelvisYaw,seconds:motionTime,stride:motionTime*40,velocity:m.speed,posture:m.posture,turning:m.turning,aiming:aim>.3,aimBlend:aim,reload:m.reload,lastDoorAt:m.doorAt,replayFeet:feet,hybridSupport:true,gait:track==='run'?'run':'walk',poseV3Preview:true,poseV4ReloadPreview:true,authoredLocomotionPreview:true,authoredLowerBodyPreview:true,authoredTransitionPreview:true,authoredHandlingPreview:true,authoredIdlePreview:true,authoredPosturePreview:true,motionImpulse:sampleLabMovementImpulse(track,motionTime),momentumChoreography:sampleLabMomentumChoreography(track,motionTime),poseDiagnostics:true};
+ poseOperator(rig,frameInput,dt);
+ if(testCompare.checked){
+  if(!referenceRig){referenceRig=createOperatorRig('rook','blue');scene.add(referenceRig.root);}
+  referenceRig.root.visible=true;referenceRig.root.position.set(m.x,0,m.z);
+  withRuntimePosePreview(published,()=>poseOperator(referenceRig!,frameInput,dt));
+  referenceRig.root.position.set(0,0,0);referenceRig.root.updateMatrixWorld(true);
+ }
  rig.root.position.set(0,0,0);rig.root.updateMatrixWorld(true);
  const points=rig.arms.map(a=>a.lower.position.clone().multiplyScalar(2).sub(a.hand.position));
  if(motionBefore&&motionPrior)for(let i=0;i<2;i++)motionPeak=Math.max(motionPeak,points[i].clone().add(motionBefore[i]).multiplyScalar(.5).distanceTo(motionPrior[i]));
  motionBefore=motionPrior;motionPrior=points;syncMotionControls();
  for(const marker of targetMarkers.values())marker.visible=false;for(const marker of solvedMarkers)marker.visible=false;for(const line of armLines)line.visible=false;
- motionReport.textContent='Actual gameplay · '+(rig.lastHandling??slot)+' · '+(rig.root.userData.runtimePoseOwner??'fallback')+' · reach warnings '+rig.arms.filter(a=>a.outOfReach).length+' · grip Δ '+rig.gripError.toFixed(2)+' · peak elbow excursion '+motionPeak.toFixed(3)+' · '+((rig.root.userData.runtimePoseWarnings??[]) as string[]).join(', ');
+ motionReport.textContent=(testCompare.checked&&referenceRig?.root.visible?'Published reference grip Δ '+referenceRig.gripError.toFixed(2)+' · reach warnings '+referenceRig.arms.filter(a=>a.outOfReach).length+'\n':'')+'Actual gameplay · '+(rig.lastHandling??slot)+' · '+(rig.root.userData.runtimePoseOwner??'fallback')+' · reach warnings '+rig.arms.filter(a=>a.outOfReach).length+' · grip Δ '+rig.gripError.toFixed(2)+' · peak elbow excursion '+motionPeak.toFixed(3)+' · '+((rig.root.userData.runtimePoseWarnings??[]) as string[]).join(', ');
 }
 const serialized=()=>JSON.stringify({...edited,stance:currentSlot()},null,2);
 const exportLibrary=()=>{storeEdited();return JSON.stringify(library,null,2);};
