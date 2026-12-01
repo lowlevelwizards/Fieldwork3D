@@ -29,7 +29,7 @@ function recorder(){
   save(){},restore(){},setTransform(){},clearRect(...v){calls.push(['clear',...v]);},
   fillRect(...v){calls.push(['fillRect',this.globalCompositeOperation,this.fillStyle,...v]);},
   beginPath(){calls.push(['beginPath']);},moveTo(){},lineTo(){},closePath(){},
-  rect(){},fill(){calls.push(['fill',this.globalCompositeOperation,this.fillStyle]);},
+  rect(...v){calls.push(['rect',this.globalCompositeOperation,this.fillStyle,...v]);},fill(){calls.push(['fill',this.globalCompositeOperation,this.fillStyle]);},
   stroke(){calls.push(['stroke',this.globalCompositeOperation,this.lineWidth]);}
  };
  return {ctx,calls};
@@ -47,9 +47,10 @@ test('exterior briefing keeps indoor floor concealed with no operator sight',()=
    c[1]==='source-over'&&c[3]===0&&c[4]===0&&
    c[5]===450&&c[6]===450),
    'outdoor terrain must never receive a full-world unknown fog fill');
- assert.ok(calls.some(c=>c[0]==='fillRect'&&c[1]==='source-over'&&
+ assert.ok(calls.some(c=>c[0]==='rect'&&c[1]==='source-over'&&
    c[2]===UNKNOWN_FOG_COLOR&&c[3]===100&&c[4]===100&&
    c[5]===240&&c[6]===200));
+ assert.equal(calls.filter(c=>c[0]==='fill'&&c[1]==='source-over').length,1);
  // No unconditional 11-unit wall/door/window erase path survives. Those
  // strips previously disclosed floor/shadows even without any teammate.
  assert.equal(calls.filter(c=>c[0]==='stroke').length,0);
