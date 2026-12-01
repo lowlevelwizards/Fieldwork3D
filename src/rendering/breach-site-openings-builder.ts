@@ -40,7 +40,6 @@ export type SiteOpeningsHost={
  recordDoorGlass:(id:string,value:boolean)=>void;
  recordDoorOpen:(id:string,value:number)=>void;
  registerGlass:(id:string,glass:THREE.Mesh)=>void;
- registerWallSurface:(obj:THREE.Group,index:number)=>void;
 };
 /** Blueprint-style ground sweep, fixed to the actual hinge and opening side. */
 export function doorSweepArc(door:Door,length:number,
@@ -424,11 +423,8 @@ export function buildSiteWindows(site:Site,host:SiteOpeningsHost,
         host.promoteFacadeDetails(group);
         group.userData.fogFacade=true;
       }
-      const nearest=site.walls.findIndex(w=>
-        Math.hypot(w.a.x-opening.x,w.a.y-opening.y)<38||
-        Math.hypot(w.b.x-opening.x,w.b.y-opening.y)<38);
-      if(nearest>=0||publicWindow)
-        host.registerWallSurface(group,nearest);
+      // The window owns its disclosure; never borrow an arbitrary nearby
+      // wall's intel index. The registered glass parent is gated by window ID.
       host.root.add(group);
     }
 }
