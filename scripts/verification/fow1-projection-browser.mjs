@@ -35,18 +35,32 @@ try{
   check(ctx.getImageData(200,35,1,1).data[3]===0,'Outside got concealed');
   const scene=new TacticalScene3D();scene.resize(390,844);document.body.appendChild(scene.canvas);
   const records=[];
-  for(const [archetype,seed,scale] of [['house',44,'standard'],['townhouse',45,'standard'],['apartment',123,'expanded']]){
+  let disposed=0;
+  for(const [archetype,seed,scale] of [['house',44,'standard'],['townhouse',45,'standard'],['apartment',123,'expanded'],['house',44,'standard']]){
    const site=generateSite(seed,scale,undefined,{mission:'intel'},{archetype});
    activateSite(site);
    for(const mode of ['exterior-known','true-blind','floor-plan']){
     const s=newSession(0,seed,mode,scale,undefined,site);
+    const retired=scene.fogTexture;
+    let disposals=0;
+    const onDispose=()=>disposals++;
+    retired.addEventListener('dispose',onDispose);
+    const oldSize=scene.fogCanvas.width+'x'+scene.fogCanvas.height;
     scene.applySite(site);scene.setMode('iso');scene.update(s,team(s)[0].id,1,null,false);
+    const size=scene.fogCanvas.width+'x'+scene.fogCanvas.height;
+    const resized=size!==oldSize;
+    check((scene.fogTexture!==retired)===resized,'Texture identity must change only on resize');
+    check(disposals===(resized?1:0),'Retired texture must be disposed exactly once');
+    check(scene.smoothFog.material.map===scene.fogTexture&&scene.exteriorKnownFog.material.map===scene.fogTexture,'Fog meshes must share replacement texture');
+    retired.removeEventListener('dispose',onDispose);
+    disposed+=disposals;
     const mesh=mode==='exterior-known'?scene.exteriorKnownFog:scene.smoothFog;
     const witness=probeFogProjection(scene.renderer,mesh,scene.fogCanvas,maskBounds(site));
-    records.push({archetype,seed,scale,mode,...witness});
+    records.push({archetype,seed,scale,mode,size,resized,...witness});
    }
   }
-  return {seamMin,records};
+  check(disposed>=3,'Expected initial, expanded and return-to-standard texture swaps');
+  return {seamMin,disposed,records};
  });
  writeFileSync(out+'/summary.json',JSON.stringify(result,null,2));
  console.log('FOW1 '+JSON.stringify(result));
