@@ -319,7 +319,7 @@ function fitWeaponPoseBase(input:WeaponPoseInput):WeaponFit{
  if(custom&&!input.blendFrom&&!input.blendSnapshot&&['ready','point','ads'].includes(input.handling)){
   const aiming=input.handling!=='ready'||(input.aimBlend??0)>.01;
   const deg=THREE.MathUtils.degToRad;
-  rotation=aiming?new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromEuler(base.rotation).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),deg(custom.weaponRotation[0]))),'XYZ'):
+  rotation=aiming&&custom.weaponRotation[0]===0?base.rotation.clone():aiming?new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromEuler(base.rotation).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),deg(custom.weaponRotation[0]))),'XYZ'):
    new THREE.Euler(deg(custom.weaponRotation[0]),input.yaw+deg(custom.weaponRotation[1])+(input.swayYaw??0),deg(custom.weaponRotation[2])+(input.swayPitch??0),'XYZ');
   stock=new THREE.Vector3(...custom.targets.stock);
   if(input.aimBlend!==undefined){
