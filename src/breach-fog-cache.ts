@@ -28,16 +28,6 @@ export function fogFingerprint(state:FogFingerprintInput):string{
   return key;
 }
 
-/** Persistent memories can change much less often than moving sight cones.
- * Only scalar revisions and site identity enter this hot-path key. */
-export function fogMemoryFingerprint(state:{
-  mode:string;seed:number|null;seenRevision:number;
-  rooms:number;walls:number;doors:number;cover:number;
-}):string{
-  return [state.mode,state.seed??'none',state.seenRevision,
-    state.rooms,state.walls,state.doors,state.cover].join('|');
-}
-
 /** One live fog signature for Canvas2D and Three.js. No new LOS work.
  * Time and session identity are independent: renderers compare the latter
  * themselves so two sites with identical seed/actor data never share fog.
