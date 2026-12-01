@@ -50,6 +50,8 @@ export type OperatorPose={
   loadedTransport?:import('./breach-loaded-carrier-pose.ts').LoadedTransportPose;
   /** V3 whole-arm fitting; enabled by the live tactical renderer. */
   poseV3Preview?:boolean;
+  /** HA18 diagnostic A/B only; steady two-handed carry is on by default. */
+  steadyUpperBody?:boolean;
   /** Diagnostic-only: compare against the original strict contact budget. */
   poseV3StrictContact?:boolean;
   /** V4 rifle, hand, magazine and controls; enabled for live reloads. */

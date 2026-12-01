@@ -15,6 +15,7 @@ import {lowReadyFamilyFit,lowReadyElbowPole}
  from './breach-low-ready-family-fit.ts';
 import {evaluateSleeveArmorContact}
  from './breach-pose-clearance-envelope.ts';
+import {evaluateArmConstraint} from './breach-pose-v3-constraints.ts';
 import {solveV3DynamicArm,type DynamicArmFit}
  from './breach-pose-v3-dynamic-arm.ts';
 import type {OperatorPoseScratch} from './breach-operator-pose-scratch.ts';
@@ -22,6 +23,9 @@ import {neutralMannequinElbowPole} from './operator-mannequin-pose.ts';
 import type {PoseConstraintMode} from './breach-pose-v3-constraints.ts';
 
 import type {WeaponId} from './breach-combat.ts';
+import {fitWeaponPose,type Handling} from './breach-weapon-pose.ts';
+import {elbowCorridor} from './breach-anatomy.ts';
+import {handlingProfile} from './breach-handling-profiles.ts';
 import type {WeaponConfiguration} from './equipment-weapon-assemblies.ts';
 import type {PoseClearanceEnvelope} from './breach-pose-clearance-envelope.ts';
 import {solveCoupledLowReady,type CoupledLowReadySolution}
@@ -116,6 +120,48 @@ export function cachedSupportUpperBody(rig:object,p:SupportGripRequest):
  return {result,cached:false,source:'fresh'};
 }
 
+/** Stable rest-carry bend references. Fit the neutral gun once per immutable
+ * assembly/gear/handling, then transport the bend to the actual grip each
+ * frame. No render history, no cached world targets, no second rig writer. */
+type SteadyCarryKey={weapon:WeaponId;configuration:WeaponConfiguration|undefined;
+ handling:Handling;armor:string;rig:string;top:string;armorPush:number;visual:boolean};
+const steadyCarryCache=new WeakMap<object,{key:SteadyCarryKey;
+ bends:readonly [THREE.Vector3|null,THREE.Vector3|null]}>();
+export function steadyCarryBends(owner:object,p:{weapon:WeaponId;
+ configuration?:WeaponConfiguration;handling:Handling;envelope:PoseClearanceEnvelope;
+ shoulders:readonly [THREE.Vector3,THREE.Vector3];armorPush:number;visual:boolean}):
+ readonly [THREE.Vector3|null,THREE.Vector3|null]{
+ const key:SteadyCarryKey={weapon:p.weapon,configuration:p.configuration,
+  handling:p.handling,armor:p.envelope.armor,rig:p.envelope.rig,top:p.envelope.top,
+  armorPush:p.armorPush,visual:p.visual};
+ const prior=steadyCarryCache.get(owner);
+ if(prior&&Object.keys(key).every(k=>key[k as keyof SteadyCarryKey]===prior.key[k as keyof SteadyCarryKey]))return prior.bends;
+ const fit=fitWeaponPose({weapon:p.weapon,configuration:p.configuration,
+  handling:p.handling,yaw:0,recoil:0,armorPush:p.armorPush,aimBlend:0});
+ const profile=handlingProfile(p.handling,p.weapon);
+ const bend=(i:0|1)=>{
+  const side=i===0?-1:1,shoulder=p.shoulders[i];
+  const a=elbowCorridor(p.handling,side,profile);
+  const result=solveV3DynamicArm({shoulder,wrist:i===0?fit.support:fit.primary,
+   side,mode:'carry',envelope:p.envelope,
+   preferredPole:new THREE.Vector3(a.x,a.y,a.z).sub(shoulder),
+   allowVisualOverlap:p.visual});
+  return result.solution?.bendPlane.clone()??null;
+ };
+ const bends=[bend(0),bend(1)] as const;
+ steadyCarryCache.set(owner,{key,bends});return bends;
+}
+/** Reproject only the bend plane. The actual hand target, both 10-unit bones,
+ * and original fitted-gear validity are still authoritative. */
+export function trySteadyCarryArm(shoulder:THREE.Vector3,wrist:THREE.Vector3,
+ bend:THREE.Vector3,side:-1|1,envelope:PoseClearanceEnvelope,visual:boolean,
+ out?:LimbSolution):LimbSolution|null{
+ const solution=solveTwoBone(shoulder,wrist,10,10,bend,ARM_LIMITS,undefined,out);
+ const report=evaluateArmConstraint({shoulder,arm:solution,side,envelope,
+  mode:'carry',allowVisualOverlap:visual});
+ return report.valid?solution:null;
+}
+
 /** One fallback arm solver. It first retains the interpolated pole where
  * valid, then tries finite equipment-aware candidates. The historical
  * simple armor retry is a last-resort compatibility strategy, never a
@@ -129,6 +175,8 @@ export type FallbackArmRequest={
  firing:boolean;sourceContinuity:boolean;
  /** Live strafe uses previous rendered bend, replay always uses pose time. */
  liveContinuity?:boolean;
+ /** HA18 rest reference is a pure bend direction, not previous-frame state. */
+ steadyBend?:THREE.Vector3|null;
  outboardFiring?:boolean;
  transitionPhase?:number;
  envelope:PoseClearanceEnvelope|null;
@@ -222,6 +270,14 @@ export function solveUnifiedFallbackArm(req:FallbackArmRequest):
    // Preserve that path until the transition completes; the settled frame
    // restores normal carry/armor correction without moving the actual gun.
    return {solution:solved,dynamic:null,used:'authored'};
+ }
+ if(req.steadyBend&&envelope&&req.mode==='carry'&&!req.sourceContinuity){
+   const stable=trySteadyCarryArm(shoulder,desired,req.steadyBend,side,
+     envelope,req.allowVisualOverlap,scratch.arms[armIndex]);
+   if(stable)return {solution:stable,dynamic:null,used:'authored'};
+   // Scratch was used by the validation probe; restore the original fallback.
+   solved=solveTwoBone(shoulder,wrist,10,10,preferredPole,ARM_LIMITS,
+     previousBend,scratch.arms[armIndex]);
  }
  let dynamicAccepted=false;
  if(req.sourceContinuity&&envelope&&solved.reached){
