@@ -69,7 +69,7 @@ test('2D fog actually refreshes paused sight/doors but respects active cadence',
      save(){},restore(){},setTransform(){},clearRect(){},rect(){},
      beginPath(){},moveTo(){},lineTo(){},closePath(){},
      quadraticCurveTo(){},clip(){},fill(){},
-     fillRect(){this.paintCount++;}
+     fillRect(){this.paintCount++;},drawImage(){this.paintCount++;}
    };
    canvas.getContext=()=>ctx;contexts.push(ctx);return canvas;
   }};
