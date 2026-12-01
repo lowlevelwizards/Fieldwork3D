@@ -187,6 +187,8 @@ function storeEdited(tuned=false){
  if(!edited)return;
  if(tuned)editedSlots.set(edited.preset+':'+currentSlot(),cloneWorkbenchPose(edited));
  if(currentSlot()!=='short'){if(tuned)renderLibraryStatus();return;}
+ // Browsing a v3 generated short-stock candidate is not a human edit.
+ if(!tuned&&runtimeDraft.poses['weapon:'+edited.preset]?.short?.quality==='generated')return;
  const previous=library.entries[edited.preset];
  library.entries[edited.preset]={pose:cloneWorkbenchPose(edited),
   quality:tuned?'tuned':previous?.quality??'tuned',
