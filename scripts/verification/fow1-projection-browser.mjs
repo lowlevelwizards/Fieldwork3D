@@ -14,7 +14,7 @@ try{
  await page.route('**/fow1-probe*',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><html><body style="margin:0"></body></html>'}));
  await page.goto(base+'/fow1-probe');
  const result=await page.evaluate(async ()=>{
-  const {paintFogMemory,maskBounds}=await import('/src/breach-fog-mask.ts');
+  const {paintFogMemory,paintFogVisibility,maskBounds}=await import('/src/breach-fog-mask.ts');
   const {TacticalScene3D}=await import('/src/breach-3d.ts');
   const {newSession,team}=await import('/src/breach-game.ts');
   const {generateSite}=await import('/src/breach-site.ts');
@@ -33,6 +33,16 @@ try{
   let seamMin=255;for(let i=3;i<seam.length;i+=4)seamMin=Math.min(seamMin,seam[i]);
   check(seamMin===255,'Opaque room union contains an internal fractional seam: '+seamMin);
   check(ctx.getImageData(200,35,1,1).data[3]===0,'Outside got concealed');
+  // FOW2: a remote sampled tile and the adjacent unsampled tile are both
+  // in live LOS. Staggered discovery must not look like a bright hole.
+  const remoteSite={bounds:{minX:0,minY:0,maxX:1200,maxY:400},rooms:[],walls:[],cover:[]};
+  const remote={site:remoteSite,intel:{mode:'true-blind'},seenGround:new Set(['fine:35,7']),doors:[],
+    operators:[{id:'probe',side:'blue',health:2,heading:0,p:{x:50,y:150},posture:'stand'}]};
+  paintFogMemory(ctx,remote);paintFogVisibility(ctx,remote);
+  const alpha=(x,y)=>ctx.getImageData(x,y,1,1).data[3];
+  const distant={remembered:alpha(710,150),unsampled:alpha(730,150),outside:alpha(20,150)};
+  check(distant.unsampled<=65&&distant.unsampled-distant.remembered<=36,'Distant live ground remains fragmented '+JSON.stringify(distant));
+  check(distant.outside===255,'Live contrast change exposed unseen ground');
   const scene=new TacticalScene3D();scene.resize(390,844);document.body.appendChild(scene.canvas);
   const records=[];
   let disposed=0;
@@ -60,7 +70,7 @@ try{
    }
   }
   check(disposed>=3,'Expected initial, expanded and return-to-standard texture swaps');
-  return {seamMin,disposed,records};
+  return {seamMin,disposed,distant,records};
  });
  writeFileSync(out+'/summary.json',JSON.stringify(result,null,2));
  console.log('FOW1 '+JSON.stringify(result));
