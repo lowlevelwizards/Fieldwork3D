@@ -14,7 +14,7 @@ import {AUTHORED_SHORT_REFERENCES,PRESET_CATALOG,PRESET_IDS,
  from './operator-pose-library.ts';
 import {
  WORKBENCH_TARGETS,captureWorkbenchPose,cloneWorkbenchPose,
- snapWorkbenchHandsToGun,applyWorkbenchPose,weaponWorkbenchContacts,
+ snapWorkbenchHandsToGun,assistWorkbenchReach,applyWorkbenchPose,weaponWorkbenchContacts,
  interpolateWorkbenchPose,readWorkbenchPose,
  type WorkbenchPose,type WorkbenchTarget,type WorkbenchReport,type Vec3
 } from './operator-pose-workbench.ts';
@@ -42,6 +42,7 @@ const targetTitle=get<HTMLElement>('wbSelected');
 const axisHint=get<HTMLElement>('wbAxisHint');
 const xyzControls=get<HTMLElement>('xyzControls');
 const follow=get<HTMLInputElement>('wbFollow');
+const fine=get<HTMLInputElement>('wbFine'),dragAxis=get<HTMLSelectElement>('wbDragAxis'),reachAssist=get<HTMLInputElement>('wbReachAssist');
 const previewSlider=get<HTMLInputElement>('blend');
 const previewValue=get<HTMLOutputElement>('blendValue');
 const jsonField=get<HTMLTextAreaElement>('poseJson');
@@ -444,6 +445,7 @@ function endPreview(keepMotion=false){
  previewValue.textContent='100%';
  get<HTMLButtonElement>('wbAnimate').textContent='PLAY TRANSITION';
 }
+function maybeAssist(key:Selection){if(reachAssist.checked&&(key==='stock'||key==='weaponRotation'||key==='supportHand'||key==='firingHand'))assistWorkbenchReach(edited);}
 function updateValue(key:Selection,index:number,numberValue:number){
  if(!Number.isFinite(numberValue))return;
  checkpoint(key+':'+index);
@@ -454,6 +456,7 @@ function updateValue(key:Selection,index:number,numberValue:number){
  arr[index]=round(Math.max(min,Math.min(max,numberValue)));
  if(offsets)applyGripOffsets(offsets);
  if(key==='supportHand'||key==='firingHand')follow.checked=false;
+ maybeAssist(key);
  endPreview(true);syncAxisValues();applyAndRenderTargets();
  storeEdited(true);
 }
@@ -487,7 +490,7 @@ function refreshSelection(){
   const label=document.createElement('label');
   const id='wbAxis'+i;label.htmlFor=id;label.textContent=captions[i];
   const slider=document.createElement('input');
-  slider.type='range';slider.id=id;slider.step=isAngle?'1':'.1';
+  slider.type='range';slider.id=id;slider.step=fine.checked?(isAngle?'.1':'.01'):(isAngle?'1':'.1');
   slider.min=isAngle?'-90':'-30';slider.max=isAngle?'90':'35';
   slider.value=String(data[i]);
   slider.setAttribute('aria-label',targetNames[selection]+' '+captions[i]);
@@ -501,10 +504,14 @@ function refreshSelection(){
   numeric.addEventListener('change',()=>{
    updateValue(selection,i,Number(numeric.value));
   });
-  container.append(label,slider,numeric);
+  const nudge=(direction:number)=>{const button=document.createElement('button');button.type='button';button.className='nudge';button.textContent=direction<0?'−':'+';button.setAttribute('aria-label',(direction<0?'Decrease ':'Increase ')+captions[i]);button.addEventListener('click',()=>updateValue(selection,i,getArray(edited,selection)[i]+direction*Number(slider.step)));return button;};
+  container.append(label,slider,nudge(-1),numeric,nudge(1));
   xyzControls.append(container);
  }
 }
+fine.addEventListener('change',refreshSelection);
+get<HTMLButtonElement>('wbResetTarget').addEventListener('click',()=>{checkpoint('reset target',true);const offsets=(selection==='stock'||selection==='weaponRotation')&&follow.checked?currentGripOffsets():null;getArray(edited,selection).splice(0,3,...getArray(baseline,selection));if(offsets)applyGripOffsets(offsets);maybeAssist(selection);endPreview();refreshSelection();applyAndRenderTargets();storeEdited(true);notify('Selected target reset.');});
+get<HTMLButtonElement>('wbFitReach').addEventListener('click',()=>{checkpoint('fit reach',true);endPreview();const result=assistWorkbenchReach(edited);syncAxisValues();applyAndRenderTargets();storeEdited(true);notify(result.remaining>.001?'Reach still limited; move stock or grip closer.':result.moved>.001?'Shoulder reach adjusted; wrist targets preserved.':'Reach is already within range.');});
 function setSelection(key:Selection){
  selection=key;refreshSelection();applyAndRenderTargets();
 }
@@ -556,6 +563,8 @@ const cursor=new THREE.Vector2();
 const dragPlane=new THREE.Plane();
 const camNormal=new THREE.Vector3();
 let dragging:WorkbenchTarget|null=null;
+let dragPointer:number|null=null;
+const dragStart=new THREE.Vector3(),dragOffset=new THREE.Vector3();
 function rayFromPointer(event:PointerEvent){
  const bounds=canvas.getBoundingClientRect();
  cursor.set((event.clientX-bounds.left)/bounds.width*2-1,
@@ -563,7 +572,7 @@ function rayFromPointer(event:PointerEvent){
  raycaster.setFromCamera(cursor,camera);
 }
 canvas.addEventListener('pointerdown',event=>{
- if(motionFilm)return;
+ if(motionFilm||workspace!=='pose'||dragPointer!==null)return;
  if(event.button!==0&&event.pointerType!=='touch')return;
  rayFromPointer(event);
  const hit=raycaster.intersectObjects([...targetMarkers.values()].filter(m=>m.visible))[0];
@@ -573,16 +582,21 @@ canvas.addEventListener('pointerdown',event=>{
  setSelection(dragging);
  camera.getWorldDirection(camNormal).negate();
  dragPlane.setFromNormalAndCoplanarPoint(camNormal,hit.object.position);
+ dragStart.copy(v(edited.targets[dragging]));
+ const hitOnPlane=new THREE.Vector3();
+ if(raycaster.ray.intersectPlane(dragPlane,hitOnPlane))dragOffset.copy(dragStart).sub(toLocal(hitOnPlane));else dragOffset.set(0,0,0);
+ dragPointer=event.pointerId;
  orbit.enabled=false;
  canvas.setPointerCapture(event.pointerId);
  event.preventDefault();event.stopPropagation();
 },true);
 canvas.addEventListener('pointermove',event=>{
- if(!dragging)return;
+ if(!dragging||event.pointerId!==dragPointer)return;
  rayFromPointer(event);
  const hit=new THREE.Vector3();
  if(raycaster.ray.intersectPlane(dragPlane,hit)){
-  const local=toLocal(hit);
+  const local=toLocal(hit).add(dragOffset);
+  if(dragAxis.value!=='free'){const axis=Number(dragAxis.value);for(let i=0;i<3;i++)if(i!==axis)local.setComponent(i,dragStart.getComponent(i));}
   const offsets=dragging==='stock'&&follow.checked?currentGripOffsets():null;
   const values=edited.targets[dragging];
   values[0]=round(Math.max(-30,Math.min(35,local.x)));
@@ -591,14 +605,16 @@ canvas.addEventListener('pointermove',event=>{
   if(offsets)applyGripOffsets(offsets);
   if(dragging==='firingHand'||dragging==='supportHand')
    follow.checked=false;
+  maybeAssist(dragging);
   endPreview();syncAxisValues();applyAndRenderTargets();
   storeEdited(true);
  }
  event.preventDefault();
 },true);
-function finishDrag(){dragging=null;orbit.enabled=true;lastEditGroup='';}
+function finishDrag(event:PointerEvent){if(event.pointerId!==dragPointer)return;dragging=null;dragPointer=null;orbit.enabled=true;lastEditGroup='';}
 canvas.addEventListener('pointerup',finishDrag,true);
 canvas.addEventListener('pointercancel',finishDrag,true);
+canvas.addEventListener('lostpointercapture',finishDrag,true);
 for(const button of document.querySelectorAll<HTMLButtonElement>('[data-view]')){
  button.addEventListener('click',()=>{
   const name=button.dataset.view;
@@ -679,7 +695,7 @@ get<HTMLButtonElement>('wbTransferSelected').addEventListener('click',()=>{
  }catch(error){notify(error instanceof Error?error.message:String(error));}
 });
 get<HTMLButtonElement>('wbSnap').addEventListener('click',()=>{
- checkpoint('snap',true);snapWorkbenchHandsToGun(edited,activeConfiguration);
+ checkpoint('snap',true);snapWorkbenchHandsToGun(edited,activeConfiguration);if(reachAssist.checked)assistWorkbenchReach(edited);
  follow.checked=true;endPreview();applyAndRenderTargets();
  storeEdited(true);
  if(selection==='firingHand'||selection==='supportHand')refreshSelection();
