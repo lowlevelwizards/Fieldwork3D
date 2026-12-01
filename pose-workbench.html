@@ -68,28 +68,70 @@ textarea{width:100%;height:125px;min-height:85px;resize:vertical;padding:9px;fon
 noscript{position:absolute;top:15%;left:8%;right:8%;background:#1c312a;padding:15px;color:white}
 @media(min-width:800px){#editor{height:340px;max-height:52dvh;padding:16px max(20px,calc((100vw - 980px)/2))}.xyz{grid-template-columns:60px 1fr 90px}header{padding-left:24px;padding-right:24px}}
 @media(max-height:680px){#editor{height:55dvh;min-height:235px}#stage{min-height:130px}header{padding-top:6px;padding-bottom:6px}}
+/* Workspaces keep the viewport visible and the primary edit controls close. */
+[hidden]{display:none!important}
+#editor{display:flex;flex-direction:column;overflow:hidden;padding:0;height:52dvh;min-height:280px;border-top:1px solid var(--line)}
+#wbContext{flex:none;padding:8px 10px 0;background:#21362f}
+#wbContext .row{margin:0 0 6px;gap:6px}
+.wbWeaponRow .field{flex:1;min-width:0}
+.wbStanceRow select{flex:0 1 138px}
+#wbPresetStatus{flex:1;min-width:0;font-size:11px;line-height:1.2;text-align:right;text-transform:none;letter-spacing:0}
+#wbWorkspaceNav{display:flex;gap:3px;overflow-x:auto;padding:0 0 7px}
+#wbWorkspaceNav button{flex:1;min-width:max-content;padding:6px 10px;min-height:35px;background:transparent;border-color:transparent;color:var(--muted)}
+#wbWorkspaceNav button[aria-pressed=true]{color:var(--ink);background:#314940;border-color:#839b84}
+#wbWorkspaceContent{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:10px 12px 14px}
+#wbFooter{flex:none;padding:5px 10px max(8px,env(safe-area-inset-bottom));background:#192924;border-top:1px solid #4a6456}
+#wbFooter #status{min-height:14px;max-height:32px;overflow:auto;margin:0 0 4px;font-size:11px}
+#wbFooter .actions{flex-wrap:nowrap}
+#wbFooter button{min-height:36px}
+.wbHeading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.wbHeading strong{display:block;font-size:15px}.wbHeading small{display:block;color:var(--muted);font-size:11px}
+#wbTargets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible;white-space:normal;gap:4px;padding-bottom:6px}
+#wbTargets button{min-width:0;min-height:32px;padding:5px 3px;font-size:12px;line-height:1.1}
+#targetTitle strong{font-size:14px}#targetTitle small{font-size:11px}
+.xyz{grid-template-columns:82px minmax(0,1fr) 63px;gap:6px}.xyz label{font-size:11px;line-height:1.1}.xyz input[type=number]{width:63px}
+#readout{font:12px/1.4 system-ui,sans-serif;min-height:0}
+#wbRuntimeDetails input[type=text]{max-width:100%;min-width:0;width:100%;padding:6px;background:#172820;color:var(--ink);border:1px solid #648173;border-radius:4px}
+#wbRuntimeDetails .row{display:grid;grid-template-columns:1fr 1fr}
+.wbResetRow{margin-top:9px}
+#wbWorkspaceContent .detailsBody{min-width:0}
+#wbWorkspaceContent .actions button{flex:1 1 120px}
+@media(min-width:800px){body{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,420px);grid-template-rows:auto minmax(0,1fr)}header{grid-column:1/-1}#stage{min-height:0}#editor{height:100%;max-height:none;min-height:0;border-top:0;border-left:1px solid var(--line)}#wbWorkspaceContent{padding:14px}#wbContext{padding:12px 12px 0}}
+@media(max-height:680px) and (max-width:799px){#editor{height:58dvh;min-height:245px}#stage{min-height:100px}.wbHeading small{display:none}}
 </style>
 </head>
 <body>
-<header><div><strong>FIELDWORK / POSE WORKBENCH</strong><small>MANUAL IK AUTHORING · LAB-ONLY · DOES NOT CHANGE BATTLE POSES</small></div><nav><a href="./operator-lab.html?tab=poses">← OPERATOR LAB</a></nav></header>
+<header><div><strong>FIELDWORK / POSE WORKBENCH</strong><small>POSE EDITOR · DRAFTS DO NOT CHANGE GAMEPLAY</small></div><nav><a href="./operator-lab.html?tab=poses">← OPERATOR LAB</a></nav></header>
 <section id="stage" aria-label="Interactive 3D operator pose">
 <canvas id="preview" aria-label="3D operator pose with draggable joint targets"></canvas>
 <div id="viewButtons" role="group" aria-label="Camera views"><button type="button" data-view="front">FRONT</button><button type="button" data-view="side">SIDE</button><button type="button" data-view="iso">3/4</button></div>
-<output id="stageLegend">LOCAL XYZ · X FORWARD · Y UP · Z RIGHT</output>
-<div id="stageHelp">Tap a colored handle to select · Drag to move in screen plane · Pinch/orbit away from handles</div>
+<output id="stageLegend">Drag handles · Orbit to inspect</output>
+<div id="stageHelp">Drag to edit · Pinch to zoom</div>
 </section>
 <main id="editor">
-<div class="row">
-<div class="field"><label for="wbWeapon">WEAPON</label><select id="wbWeapon"><option value="ar-m4a1">M4A1</option><option value="ak-akm">AKM</option></select></div>
-<button type="button" id="wbPrev" aria-label="Previous weapon">◀</button>
-<button type="button" id="wbNext" aria-label="Next weapon">▶</button>
-<button type="button" id="wbReset">START FROM READY</button>
-</div>
-<div class="row"><label for="wbPoseSlot">POSE SLOT</label><select id="wbPoseSlot"><option value="short">Short-stock</option><option value="low">Low ready</option><option value="high">High ready</option><option value="ready">Ready</option><option value="point">Point</option><option value="ads">ADS</option></select><label for="wbPoseScope">SCOPE</label><select id="wbPoseScope"><option value="weapon">This weapon</option><option value="family">Family + class</option><option value="class">Compatible class</option></select></div>
-<details open id="wbRuntimeDetails"><summary>GAMEPLAY POSE AUTHORING</summary><div class="detailsBody"><output id="wbRuntimeStatus">Draft — not published</output><div class="actions"><button type="button" id="wbSaveSlot">SAVE STANCE DRAFT</button><button type="button" id="wbSaveContacts">SAVE WEAPON CONTACTS</button><button type="button" id="wbRemoveSlot">CLEAR SCOPED STANCE</button></div><small>Drag wrists in the preview or enter weapon-local XYZ offsets below, then save weapon contacts to carry the adjustment across every stance. Contact offsets are weapon-local; each stance owns stock and elbow guides. ADS/point retain aim direction. Family scope is limited to compatible weapon class.</small><div class="row"><label for="wbSupportOffset">Support grip XYZ offset</label><input id="wbSupportOffset" type="text" value="0,0,0"><label for="wbFiringOffset">Firing grip XYZ offset</label><input id="wbFiringOffset" type="text" value="0,0,0"></div><div class="row"><label for="wbSupportRotation">Support palm XYZ°</label><input id="wbSupportRotation" type="text" value="0,0,0"><label for="wbFiringRotation">Firing palm XYZ°</label><input id="wbFiringRotation" type="text" value="0,0,0"></div><div class="row"><label for="wbMotionTrack">GAMEPLAY AUDITION</label><select id="wbMotionTrack"><option value="idle">Idle</option><option value="walk">Walk</option><option value="run">Run</option><option value="strafe-left">Strafe left</option><option value="strafe-right">Strafe right</option><option value="back">Backpedal</option><option value="turn-90">90° turn</option><option value="turn-180">180° turn</option><option value="reload">Reload</option></select><button id="wbMotionPlay" type="button">PLAY</button><label for="wbPreviewArmor">Armor</label><select id="wbPreviewArmor"><option value="armor-none">None</option><option value="armor-soft">Soft</option><option value="armor-carrier">Carrier</option></select></div><output id="wbMotionReport"></output><div class="actions"><button id="wbPublishRuntime" type="button" class="primary">PUBLISH TO THIS BROWSER</button><button id="wbExportRuntime" type="button">EXPORT V3 LIBRARY</button><button id="wbImportRuntime" type="button">IMPORT V3 DRAFT</button><button id="wbRevertRuntime" type="button">REVERT LOCAL PUBLICATION</button></div><small>Publish applies to gameplay on this browser after reload. Export the library for a project-wide release; other players do not receive local edits.</small></div></details>
-<div class="row"><output id="wbPresetStatus">M4A1 · HUMAN REFERENCE</output>
-<button type="button" id="wbLoadReference">LOAD HUMAN REFERENCE</button></div>
-<details id="wbLibraryDetails" open><summary>POSE LIBRARY · APPLY TO ALL WEAPONS</summary>
+<div id="wbContext"><div class="row wbWeaponRow"><div class="field"><label for="wbWeapon">Weapon</label><select id="wbWeapon"><option value="ar-m4a1">M4A1</option><option value="ak-akm">AKM</option></select></div><button type="button" id="wbPrev" aria-label="Previous weapon">◀</button><button type="button" id="wbNext" aria-label="Next weapon">▶</button></div>
+<div class="row wbStanceRow"><label for="wbPoseSlot">Stance</label><select id="wbPoseSlot"><option value="low">Low ready</option><option value="high">High ready</option><option value="ready" selected>Ready</option><option value="point">Point</option><option value="ads">ADS</option><option value="short">Short-stock</option></select><output id="wbPresetStatus" aria-live="polite"></output></div>
+<nav id="wbWorkspaceNav" aria-label="Workbench workspace"><button type="button" data-workspace="pose" aria-pressed="true">Pose</button><button type="button" data-workspace="test" aria-pressed="false">Test</button><button type="button" data-workspace="library" aria-pressed="false">Library</button><button type="button" data-workspace="animate" aria-pressed="false">Animate</button><button type="button" data-workspace="files" aria-pressed="false">Files</button></nav></div>
+<div id="wbWorkspaceContent">
+<section data-workspace-panel="pose" aria-label="pose"><div class="wbHeading"><div><strong>Shape the pose</strong><small>Choose a target or drag a handle on the operator.</small></div><label class="checkline"><input type="checkbox" id="wbGuides" checked>Guides</label></div><div id="wbTargets" role="group" aria-label="Editable pose targets">
+<button type="button" data-target="stock">Stock</button>
+<button type="button" data-target="firingShoulder">Firing shoulder</button>
+<button type="button" data-target="supportShoulder">Support shoulder</button>
+<button type="button" data-target="firingHand">Firing hand</button>
+<button type="button" data-target="supportHand">Support hand</button>
+<button type="button" data-target="firingElbow">Firing elbow</button>
+<button type="button" data-target="supportElbow">Support elbow</button>
+<button type="button" data-target="torso">Torso</button>
+<button type="button" data-target="weaponRotation">Weapon angle</button>
+</div><div id="targetTitle"><strong id="wbSelected">STOCK</strong><small id="wbAxisHint">Buttplate location · chest-local coordinates</small></div>
+<div id="xyzControls" role="group" aria-label="XYZ target controls"></div><div class="row"><label class="checkline"><input id="wbFollow" type="checkbox" checked>Keep hands with weapon</label><button type="button" id="wbSnap">Snap to grips</button></div><output id="readout" aria-live="polite">Loading actual operator rig…</output><details id="wbRuntimeDetails"><summary>Advanced grip offsets</summary><div class="detailsBody"><p>Weapon-local offsets and palm rotations apply across stances only when saved separately.</p><div class="row"><label for="wbSupportOffset">Support grip XYZ offset</label><input id="wbSupportOffset" type="text" value="0,0,0"><label for="wbFiringOffset">Firing grip XYZ offset</label><input id="wbFiringOffset" type="text" value="0,0,0"></div><div class="row"><label for="wbSupportRotation">Support palm XYZ°</label><input id="wbSupportRotation" type="text" value="0,0,0"><label for="wbFiringRotation">Firing palm XYZ°</label><input id="wbFiringRotation" type="text" value="0,0,0"></div><div class="actions"><button type="button" id="wbSaveContacts">Save grip offsets</button></div></div></details><div class="actions wbResetRow"><button type="button" id="wbReset">Reset pose</button><button type="button" id="wbLoadReference">Restore short-stock reference</button></div></section>
+<section data-workspace-panel="test" aria-label="test" hidden><div class="wbHeading"><div><strong>Test in motion</strong><small>Preview your current edit without publishing it.</small></div></div><div class="row"><label for="wbMotionTrack">Motion</label><select id="wbMotionTrack"><option value="idle">Idle</option><option value="walk">Walk</option><option value="run">Run</option><option value="strafe-left">Strafe left</option><option value="strafe-right">Strafe right</option><option value="back">Backpedal</option><option value="turn-90">90° turn</option><option value="turn-180">180° turn</option><option value="reload">Reload</option></select><button id="wbMotionPlay" type="button">PLAY</button><label for="wbPreviewArmor">Armor</label><select id="wbPreviewArmor"><option value="armor-none">None</option><option value="armor-soft">Soft</option><option value="armor-carrier">Carrier</option></select></div><output id="wbMotionReport"></output><details open id="wbPreviewDetails"><summary>Pose transition</summary>
+<div class="detailsBody">
+<p>Scrub from the original ready pose into your authored pose. Both hands, both elbow guides, shoulders, stock, weapon orientation and torso interpolate together. This is a preview only.</p>
+<div class="row"><label for="blend">BLEND</label><input id="blend" type="range" min="0" max="100" step="1" value="100"><output id="blendValue">100%</output></div>
+<div class="actions"><button type="button" id="wbAnimate">PLAY TRANSITION</button><button type="button" id="wbEnd">EDIT FINAL POSE</button></div>
+</div></details></section>
+<section data-workspace-panel="library" aria-label="library" hidden><div class="wbHeading"><div><strong>Manage saved poses</strong><small>Drafts are private to this browser until published.</small></div></div><div class="row"><label for="wbPoseScope">SCOPE</label><select id="wbPoseScope"><option value="weapon">This weapon</option><option value="family">Family + class</option><option value="class">Compatible class</option></select></div><output id="wbRuntimeStatus">Draft — not published</output><div class="actions"><button type="button" id="wbRemoveSlot">Clear saved stance</button></div><details id="wbLibraryDetails" open><summary>Legacy short-stock transfer</summary>
 <div class="detailsBody">
 <output id="wbLibraryStats">2 human references · 0 transferred drafts</output>
 <p>Pick a source and apply a transferable short-stock starting pose to every compatible weapon preset. Each weapon gets its own editable copy, with hands adapted to its real grips. Your manually tuned poses and the two original references are protected.</p>
@@ -98,30 +140,8 @@ noscript{position:absolute;top:15%;left:8%;right:8%;background:#1c312a;padding:1
 <label class="checkline"><input type="checkbox" id="wbReplaceGenerated">Replace existing automatically transferred drafts (never overwrite tuned poses)</label>
 <output id="wbBulkStatus">The results are workbench drafts, not battle animations.</output>
 <div class="actions"><button type="button" id="wbExportLibrary">EXPORT ENTIRE LIBRARY</button><button type="button" id="wbSaveLibrary">SAVE ENTIRE LIBRARY</button><button type="button" id="wbLoadLibrary">LOAD ENTIRE LIBRARY</button></div>
-</div></details>
-<div id="wbTargets" role="group" aria-label="Editable pose targets">
-<button type="button" data-target="stock">STOCK</button>
-<button type="button" data-target="firingShoulder">R SHOULDER</button>
-<button type="button" data-target="supportShoulder">L SHOULDER</button>
-<button type="button" data-target="firingHand">R HAND</button>
-<button type="button" data-target="supportHand">L HAND</button>
-<button type="button" data-target="firingElbow">R ELBOW</button>
-<button type="button" data-target="supportElbow">L ELBOW</button>
-<button type="button" data-target="torso">UPPER BODY</button>
-<button type="button" data-target="weaponRotation">GUN ANGLE</button>
-</div>
-<div id="targetTitle"><strong id="wbSelected">STOCK</strong><small id="wbAxisHint">Buttplate location · chest-local coordinates</small></div>
-<div id="xyzControls" role="group" aria-label="XYZ target controls"></div>
-<div class="row"><label class="checkline"><input id="wbFollow" type="checkbox" checked>MOVE HAND TARGETS WITH RIFLE</label><button type="button" id="wbSnap">SNAP HANDS TO GRIPS</button></div>
-<output id="readout" aria-live="polite">Loading actual operator rig…</output>
-<output id="status" aria-live="polite"></output>
-<details id="wbPreviewDetails"><summary>READY → YOUR POSE · TRANSITION PREVIEW</summary>
-<div class="detailsBody">
-<p>Scrub from the original ready pose into your authored pose. Both hands, both elbow guides, shoulders, stock, weapon orientation and torso interpolate together. This is a preview only.</p>
-<div class="row"><label for="blend">BLEND</label><input id="blend" type="range" min="0" max="100" step="1" value="100"><output id="blendValue">100%</output></div>
-<div class="actions"><button type="button" id="wbAnimate">PLAY TRANSITION</button><button type="button" id="wbEnd">EDIT FINAL POSE</button></div>
-</div></details>
-<details id="wbChoreographyDetails"><summary>HA14 · ANIMATION TIMELINE / KEYFRAMES</summary>
+</div></details><details id="wbPublicationDetails"><summary>Publish or exchange gameplay library</summary><div class="detailsBody"><p>Publish applies to this browser after reload. It does not update the shared game.</p><div class="actions"><button id="wbPublishRuntime" type="button" class="primary">Publish saved drafts locally</button><button id="wbExportRuntime" type="button">Export gameplay library</button><button id="wbImportRuntime" type="button">Import gameplay library</button><button id="wbRevertRuntime" type="button">Revert local publication</button></div></div></details></section>
+<section data-workspace-panel="animate" aria-label="animate" hidden><div class="wbHeading"><div><strong>Animation authoring</strong><small>Separate sequence and body-clip tools.</small></div></div><details open id="wbChoreographyDetails"><summary>Pose timeline & keyframes</summary>
 <div class="detailsBody">
 <p>Author a sequence of IK poses. Scrub and play the real operator rig; use LOAD FRAME TO EDIT to edit a sampled pose, then CAPTURE EDITED POSE to place it at the selected time. Markers are visual metadata, never inventory or ballistic events. Sequences are saved per weapon, do not automatically change battle animations.</p>
 <div class="row"><label for="wbTimelineTime">TIME</label><input id="wbTimelineTime" type="range" min="0" max="1200" step="1" value="1200" aria-label="Choreography timeline time"><output id="wbTimelineValue">1.20s</output></div>
@@ -131,8 +151,7 @@ noscript{position:absolute;top:15%;left:8%;right:8%;background:#1c312a;padding:1
 <div class="actions"><button id="wbTimelinePlay" type="button">PLAY TIMELINE</button><button id="wbTimelineEdit" type="button">LOAD FRAME TO EDIT</button><button id="wbTimelineCapture" type="button" class="primary">CAPTURE EDITED POSE</button><button id="wbTimelineRemove" type="button">REMOVE INTERIOR KEY</button></div>
 <div class="row"><label for="wbCueName">MARKER</label><input id="wbCueName" type="text" maxlength="80" placeholder="e.g. hand release" value="support release"><select id="wbCueKind" aria-label="Marker type"><option value="cue">VISUAL CUE</option><option value="contact">CONTACT NOTE</option></select><button id="wbCueAdd" type="button">ADD MARKER</button></div>
 <div class="actions"><button id="wbTimelineSave" type="button">SAVE SEQUENCE</button><button id="wbTimelineExport" type="button">SHOW SEQUENCE JSON</button><button id="wbTimelineImport" type="button">IMPORT SEQUENCE JSON</button><button id="wbTimelineReset" type="button">RESET TWO-KEY SEQUENCE</button></div>
-</div></details>
-<details id="wbBodyDetails"><summary>HA14 · BODY CHANNEL CLIPS</summary><div class="detailsBody">
+</div></details><details id="wbBodyDetails"><summary>Body animation channels</summary><div class="detailsBody">
 <p>Author a bounded typed body clip. The separate body audition uses the real rig and existing IK. Pelvis offsets are constrained by existing leg reach; elbow guides use the Workbench IK solver. Contact-phase clips are sampled as normalized progress, not simulated footsteps.</p>
 <div class="actions"><button id="wbBodyNew" type="button">NEW CLIP</button><button id="wbBodyMirror" type="button">MIRROR CLIP</button><label><input type="checkbox" id="wbBodyPreview"> AUDITION BODY</label></div>
 <div class="row"><label for="wbBodyTime">TIME / PHASE</label><input id="wbBodyTime" type="range" min="0" max="1000" step="1" value="500"><output id="wbBodyTimeValue"></output></div>
@@ -141,13 +160,15 @@ noscript{position:absolute;top:15%;left:8%;right:8%;background:#1c312a;padding:1
 <div class="actions"><label>MARKER <input id="wbBodyMarkerName" type="text" maxlength="80" placeholder="Contact or cue"></label><select id="wbBodyMarkerKind" aria-label="Body marker kind"><option value="contact">Contact</option><option value="cue">Cue</option></select><button id="wbBodyMarkerAdd" type="button">ADD NOTE</button></div>
 <div class="actions"><button id="wbBodyCapture" type="button">CAPTURE DISPLAYED UPPER POSE</button><button id="wbBodySave" type="button">SAVE BODY CLIP</button><button id="wbBodyLoad" type="button">LOAD BODY CLIP</button></div>
 <output id="wbBodyStatus"></output>
-</div></details>
-<details open><summary>EXPORT / IMPORT / SAVE</summary><div class="detailsBody">
-<p>Export this weapon's exact authored XYZ positions as version 1 JSON. The entire library uses version 2 JSON, preserving separate poses and edits per weapon. Paste either format back here to import. These drafts do not affect gameplay.</p>
-<div class="actions"><button class="primary" type="button" id="wbCopy">COPY POSE JSON</button><button type="button" id="wbExport">SHOW JSON</button><button type="button" id="wbSave">SAVE LOCALLY</button><button type="button" id="wbLoad">LOAD SAVED</button></div>
+</div></details></section>
+<section data-workspace-panel="files" aria-label="files" hidden><details open id="wbFileDetails"><summary>Pose files & legacy storage</summary><div class="detailsBody">
+<p>Export this weapon's exact authored XYZ positions as version 1 JSON. The entire library uses version 2 JSON, preserving separate poses and edits per weapon. Paste either format back here to import. A single-pose export includes its stance; old exports without a stance use the selected stance.</p>
+<div class="actions"><button type="button" id="wbExport">Show pose JSON</button><button type="button" id="wbSave">Save locally (legacy)</button><button type="button" id="wbLoad">Load saved</button></div>
 <textarea id="poseJson" spellcheck="false" aria-label="Pose recipe JSON for export and import" placeholder="Exported pose JSON appears here. You can also paste JSON here and tap Import."></textarea>
 <div class="actions"><button type="button" id="wbImport">IMPORT POSE OR LIBRARY JSON</button><button type="button" id="wbDownload">DOWNLOAD JSON</button></div>
-</div></details>
+</div></details></section>
+</div>
+<div id="wbFooter"><output id="status" aria-live="polite"></output><div class="actions"><button type="button" id="wbSaveSlot" class="primary">Save draft</button><button class="primary" type="button" id="wbCopy">Copy pose</button></div></div>
 </main>
 <noscript>JavaScript is required to display the 3D operator pose editor.</noscript>
 <script type="module" src="./src/operator-pose-workbench-ui.ts"></script>
