@@ -9,7 +9,7 @@ import {initialWeaponConfiguration,selectWeaponFamilyPreset,
  type WeaponConfiguration} from './equipment-weapon-assemblies.ts';
 import {cloneWorkbenchPose,weaponWorkbenchContacts,readWorkbenchPose,assistWorkbenchReach,
  type WorkbenchPose,type Vec3} from './operator-pose-workbench.ts';
-import type {Handling} from './breach-weapon-pose.ts';
+import {stocklessMP5K,type Handling} from './breach-weapon-pose.ts';
 import {poseScopeKey,resolveRuntimePose,type RuntimePoseLibrary} from './breach-runtime-pose-library.ts';
 import type {WeaponId} from './breach-combat.ts';
 export type PoseQuality='reference'|'generated'|'tuned';
@@ -147,6 +147,7 @@ export function planStanceTransfer(source:WorkbenchPose,slot:Handling,draft:Runt
  for(const id of new Set(targets)){
   if(!PRESET_IDS.has(id)||id===source.preset){result.skipped.push(id);continue;}
   const spec=specForPreset(id),key=poseScopeKey('weapon',id);
+  if(slot!=='short'&&stocklessMP5K(spec.configuration)!==stocklessMP5K(specForPreset(source.preset).configuration)){result.skipped.push(id);continue;}
   const existing=draft.poses[key]?.[slot];
   const historical=slot==='short'?legacy?.entries[id]:undefined;
   if(existing?.quality==='tuned'||shipped.poses[key]?.[slot]?.quality==='tuned'||
