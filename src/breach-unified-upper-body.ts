@@ -97,7 +97,7 @@ export function cachedCoordinatedUpperBody(rig:object,p:CoordinatedRequest):
    p.shoulders.map(v=>v.toArray()),
    (p.chestRotation??new THREE.Euler()).toArray(),
    p.releasedSupportTarget?.toArray()??null,p.mode,
-   !!p.allowReloadOverlap,!!p.allowVisualOverlap]);
+   !!p.allowReloadOverlap,!!p.allowVisualOverlap,!!p.lockChest]);
  const cached=perRigCoordinated.get(rig);
  if(cached?.key===key)
    return {result:cached.result,cached:true,source:'rig'};
