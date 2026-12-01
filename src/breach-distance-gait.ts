@@ -114,9 +114,9 @@ export function advanceDistanceGait(s:DistanceGaitState,input:FootstepInput):
   // A2.3: stationary turns cannot swivel the hips through two unmoving
   // planted boots. Use their real, fixed-step corrective replant yaws.
   s.pelvisYaw=supportedPivotYaw(s.pelvisYaw,input.rootYaw,
-    // During swing, the boot's actual eased yaw gradually releases the
-    // pelvis toward the next support; no discontinuous touchdown jump.
-    result[0].worldYaw,result[1].worldYaw,
+    // Use planted boot yaw as the support authority. The eased approach
+    // absorbs touchdown corrections without anticipating an airborne boot.
+    s.feet[0].worldYaw,s.feet[1].worldYaw,
     travelled<.04&&input.speed<6);
   return result;
 }
