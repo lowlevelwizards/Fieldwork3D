@@ -85,6 +85,11 @@ try{
   });
   if(Number(await slider.inputValue())>=Number(after))
    throw Error('XYZ slider DOM reset or drag could not continue');
+  const editedX=Number(await slider.inputValue());
+  await page.locator('#wbUndo').click();
+  if(Number(await slider.inputValue())===editedX)throw Error('Pose undo did not restore an earlier edit');
+  await page.locator('#wbRedo').click();
+  if(Number(await slider.inputValue())!==editedX)throw Error('Pose redo did not restore the edited target');
   await page.locator('[data-target=firingElbow]').click();
   if(await page.locator('#xyzControls input[type=range]').count()!==3)
    throw Error('Firing elbow editor missing XYZ sliders');
@@ -105,6 +110,10 @@ try{
   if(recipe.version!==1||recipe.stance!=='short'||recipe.preset!=='ar-m4a1'||
     !recipe.targets.stock||!recipe.targets.firingElbow)
    throw Error('Exported pose JSON omitted authored model targets');
+  await page.locator('#wbPoseSlot').selectOption('ads');
+  await page.locator('#poseJson').fill(JSON.stringify(recipe));
+  await page.locator('#wbImport').click();
+  if(await page.locator('#wbPoseSlot').inputValue()!=='short')throw Error('Stance-labelled import restored wrong stance');
   await page.locator('#wbSave').click();
   await workspace('pose');
   await page.locator('#wbReset').click();
