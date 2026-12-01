@@ -323,7 +323,7 @@ let workbenchInput:OperatorPose;
 let referenceRig:OperatorRig|null=null;
 let transferPreview=false;
 function clearTransferPreview(){if(!transferPreview)return;transferPreview=false;get<HTMLButtonElement>('wbEndTransferPreview').hidden=true;get<HTMLOutputElement>('wbTransferPreviewStatus').textContent='';poseOperator(rig,workbenchInput,0);refreshReference();resize();applyAndRenderTargets();}
-function previewTransferCandidate(id:string){const candidate=reviewedTransfer?.entries[id];if(!candidate)return;const spec=specForPreset(id);const slot=reviewedTransfer!.slot;const input:OperatorPose={...workbenchInput,weapon:spec.weapon,weaponConfiguration:spec.configuration,equipment:initialEquipmentLoadout(spec.weapon),handlingOverride:slot==='short'?'ready':slot,aiming:slot==='ads',aimBlend:slot==='ads'?1:slot==='point'?.5:0};endPreview();transferPreview=true;poseOperator(rig,input,0);const report=applyWorkbenchPose(rig,candidate,spec.configuration);if(!referenceRig){referenceRig=createOperatorRig('rook','blue');scene.add(referenceRig.root);}poseOperator(referenceRig,input,0);referenceRig.root.visible=true;for(const marker of targetMarkers.values())marker.visible=false;for(const marker of solvedMarkers)marker.visible=false;for(const line of armLines)line.visible=false;get<HTMLButtonElement>('wbEndTransferPreview').hidden=false;get<HTMLOutputElement>('wbTransferPreviewStatus').textContent=id+' · candidate / published reference · hand gap '+report.maxContactGap.toFixed(2)+' · reach '+report.maxReachError.toFixed(2);resize();requestRender();}
+function previewTransferCandidate(id:string){const candidate=reviewedTransfer?.entries[id];if(!candidate)return;const spec=specForPreset(id);const slot=reviewedTransfer!.slot;const input:OperatorPose={...workbenchInput,weapon:spec.weapon,weaponConfiguration:spec.configuration,equipment:initialEquipmentLoadout(spec.weapon),handlingOverride:slot==='short'?'ready':slot,aiming:slot==='ads',aimBlend:slot==='ads'?1:slot==='point'?.5:0};endPreview();transferPreview=true;poseOperator(rig,input,0);const report=applyWorkbenchPose(rig,candidate,spec.configuration);if(!referenceRig){referenceRig=createOperatorRig('rook','blue');scene.add(referenceRig.root);}withRuntimePosePreview(published,()=>poseOperator(referenceRig!,input,0));referenceRig.root.visible=true;for(const marker of targetMarkers.values())marker.visible=false;for(const marker of solvedMarkers)marker.visible=false;for(const line of armLines)line.visible=false;get<HTMLButtonElement>('wbEndTransferPreview').hidden=false;get<HTMLOutputElement>('wbTransferPreviewStatus').textContent=id+' · candidate / published reference · hand gap '+report.maxContactGap.toFixed(2)+' · reach '+report.maxReachError.toFixed(2);resize();requestRender();}
 get<HTMLButtonElement>('wbEndTransferPreview').addEventListener('click',clearTransferPreview);
 const compareToggle=get<HTMLInputElement>('wbTimelineCompare');
 const testCompare=get<HTMLInputElement>('wbTestCompare');
@@ -381,8 +381,8 @@ function refreshReference(){
  requestRender();
  if(!comparisonEnabled()||!workbenchInput){if(referenceRig)referenceRig.root.visible=false;return;}
  if(!referenceRig){referenceRig=createOperatorRig('rook','blue');scene.add(referenceRig.root);}
- poseOperator(referenceRig,workbenchInput,0);
- if(testCompare.checked&&baseline)applyWorkbenchPose(referenceRig,baseline,activeConfiguration);
+ withRuntimePosePreview(published,()=>poseOperator(referenceRig!,workbenchInput,0));
+ if(testCompare.checked&&baseline&&!motionFilm)applyWorkbenchPose(referenceRig,baseline,activeConfiguration);
  referenceRig.root.visible=true;
 }
 
@@ -948,7 +948,7 @@ function captureTransitionSource(slot:Handling):WorkbenchPose{
 }
 transitionFrom.addEventListener('change',()=>{endPreview();transitionSource=transitionFrom.value==='baseline'?null:captureTransitionSource(transitionFrom.value as Handling);progress=0;previewSlider.value='0';previewValue.textContent='0%';applyAndRenderTargets();});
 transitionLock.addEventListener('change',applyAndRenderTargets);
-testCompare.addEventListener('change',()=>{refreshReference();resize();});
+testCompare.addEventListener('change',()=>{refreshReference();resize();if(motionFilm)auditionMotion(0);});
 previewSlider.addEventListener('input',()=>{
  stopTimeline();
  animate=false;progress=Number(previewSlider.value)/100;
