@@ -88,7 +88,7 @@ import {choreographV4ReloadHand} from './breach-reload-v4-hand.ts';
 import {prepareOperatorPoseDecision,resolveOperatorPoseDecision}
  from './breach-pose-decision.ts';
 import {chooseTorsoAssist} from './breach-pose-v3-body-assist.ts';
-import {cachedCoupledUpperBody,cachedCoordinatedUpperBody,cachedSupportUpperBody,solveUnifiedFallbackArm,solveUnifiedRetentionArm,continuousElbowPole,steadyCarryBends} from './breach-unified-upper-body.ts';
+import {cachedCoupledUpperBody,cachedCoordinatedUpperBody,cachedSupportUpperBody,solveUnifiedFallbackArm,solveUnifiedRetentionArm,continuousElbowPole,steadyCarryBends,settledPassiveFit} from './breach-unified-upper-body.ts';
 import type {solveV3CoordinatedPose} from './breach-pose-v3-coordinated.ts';
 import {ANATOMY,elbowCorridor,equipmentStockPush} from './breach-anatomy.ts';
 import {handlingProfile} from './breach-handling-profiles.ts';
@@ -256,8 +256,15 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const cohesion=cohesive?1-smooth(aimLevel/.20):0;
   const cohesiveGrip=cohesive&&aimLevel<.01&&(handling==='low'||handling==='high')&&
     p.clearanceBlend===undefined;
-  const natural=p.naturalCarryMotion!==false&&cohesiveGrip;
-  const cadence=sampleCarryCadence(targets,physicalSpeed,p.turning);
+  // HA22: select one passive owner for all ordinary shoulder-fired carries.
+  // Older diagnostic flags still opt out as a group for exact historical A/B.
+  const consolidated=p.consolidatedCarry!==false&&p.naturalCarryMotion!==false&&
+    cohesive&&aimLevel<.01&&p.clearanceBlend===undefined&&
+    (handling==='low'||handling==='high'||handling==='ready')&&
+    handOwners.left==='weapon'&&handOwners.right==='weapon';
+  const natural=p.naturalCarryMotion!==false&&(cohesiveGrip||consolidated);
+  const cadence=consolidated?samplePelvisCadence(p.replayFeet??targets):
+    sampleCarryCadence(targets,physicalSpeed,p.turning);
   // Pelvis motion is locomotion, not weapon handling. In particular Lab
   // HOLD uses READY rather than the gameplay LOW carry; both must use the
   // same centered hips. Never re-enable centroid sway on a passive stance
@@ -299,7 +306,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
           p.secondarySwitch.active!=='primary'||p.secondarySwitch.desired!=='primary'))||
         (!!p.retentionTransition&&(p.retentionTransition.weight>0||
           p.retentionTransition.mode!==null||p.retentionTransition.desired!==null))||
-        !!p.studioGesture||!!p.civilianGesture||!!activeTransition||
+        !!p.studioGesture||!!p.civilianGesture||!!activeTransition&&!consolidated||
         (p.traversalProgress??0)>0||(p.interactionCrouch??0)>0||
         (p.coverStanceDrop??0)!==0||p.flashActive||
         (p.hitAge??100)<.4;
@@ -481,7 +488,10 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   // A carried firearm is held against the chest, not stabilized against
   // every small step-driven chest yaw. The thorax supplies its entire
   // step response. Keep genuine turn/aim direction and clearance intact.
-  const carrySway=cohesiveGrip?0:steadyCarryMotion?.32*(1-.75*cohesion):1;
+  // The single chest cadence owns all passive body motion; remove the
+  // second chest height contribution from instantaneous contact reach.
+  if(consolidated){torso.pelvisY=0;}
+  const carrySway=consolidated||cohesiveGrip?0:steadyCarryMotion?.32*(1-.75*cohesion):1;
   frame.chest.position.y=26-crouch+idleLife.breathe+torso.pelvisY+
     torso.chestLift*freeMotion-
     bash.brace*.4-buckle*7-kneelChestDrop+mannequinLift-
@@ -729,7 +739,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const recoil=p.recoil??(p.firing?1.5:0);
   const rawRelativeYaw=-(p.shotHeading??p.heading)-r.legacyYaw-
     frame.chest.rotation.y+(cohesiveGrip?torso.yaw:0);
-  const relativeYaw=natural?passiveCarryTurn(rawRelativeYaw):rawRelativeYaw;
+  const relativeYaw=consolidated?0:natural?passiveCarryTurn(rawRelativeYaw):rawRelativeYaw;
   const shoulderFor=(i:number)=>{
     const sign=i===0?-1:1;
     const base=i===0?ANATOMY.shoulderLeft:ANATOMY.shoulderRight;
@@ -830,7 +840,13 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   // displayed rifle away from the exported XYZ weapon transform.
   const authoringCarry=(p.handlingOverride==='high'||
     p.handlingOverride==='low')&&physicalSpeed<.2;
-  let fit=reloadSeed?.fit??coupled?.fit??fitWeaponPose({weapon:p.weapon,handling,
+  // Only a transition needs a changing rigid fit. The settled carry
+  // seats the same gun once; it follows the moving chest as a unit.
+  const fixedCarry=consolidated&&!activeTransition;
+  r.root.userData.passiveCarryOwner=consolidated?'chest-local':null;
+  let fit=fixedCarry?settledPassiveFit(r,{weapon:p.weapon,handling,configuration:config,
+    armorPush:equipmentStockPush(p.equipment),shoulderOffset:p.shoulderOffset,shoulderPullback:p.shoulderPullback}):
+    reloadSeed?.fit??coupled?.fit??fitWeaponPose({weapon:p.weapon,handling,
     configuration:p.weaponConfiguration,shoulderOffset:p.shoulderOffset,
     shoulderPullback:p.shoulderPullback,
     // Explicit Lab short-stock is the exact XYZ pose exported from the
@@ -883,7 +899,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   // Lab-only: a family rifle may be gripped farther back on its *actual*
   // handguard/magwell. This is a contact change, never a muzzle transform.
   // Do not apply to shot-time ballistics or alter an approved coupled pose.
-  if(!coupled&&upperBodyPlan.supportEligible&&coupledConfig?.build){
+  if(!consolidated&&!coupled&&upperBodyPlan.supportEligible&&coupledConfig?.build){
     const supportSearch=cachedSupportUpperBody(r,{
       weapon:p.weapon,configuration:coupledConfig,fit,
       shoulder:supportSearchShoulder(0),
@@ -939,7 +955,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const v3ReloadCorridor:V3ReloadCorridorProfile=p.poseV3Preview?
     (p.poseV3ReloadCorridor??(legacyAkReload?'compact':'canonical')):
     'canonical';
-   if(!coupled&&upperBodyPlan.coordinatedEligible&&coupledConfig?.build){
+   if(!consolidated&&!coupled&&upperBodyPlan.coordinatedEligible&&coupledConfig?.build){
     const activeReloadSocket=reloadActive?
       weaponPresentationSockets(p.weapon,p.weaponConfiguration):null;
     const envelope=poseEnvelope!;
@@ -1019,7 +1035,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   // The low/high carry must not rotate an independently authored wrist
   // around the buttstock while the actual gun uses a different transform.
   // Only passive, two-handed carry may choose a reachable furniture point.
-  const contacts=cohesiveGrip?cohesiveCarryContacts(p.weapon,config):null;
+  const contacts=consolidated||cohesiveGrip?cohesiveCarryContacts(p.weapon,config):null;
   if(contacts)fit=cohesiveSupportFit(fit,contacts,shoulderFor(0));
   const authoredDestinationFit=fit;
   const authoredBridge=!manualShort&&authoredLabSwitch&&
@@ -1376,7 +1392,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   }
   // The base hold is calculated from the very same ready/aim source used
   // by shot-time geometry. No previous-frame elbow memory; replay is pure.
-  const manualCarry=!cohesiveGrip&&(handling==='high'||handling==='low')&&
+  const manualCarry=!consolidated&&!cohesiveGrip&&(handling==='high'||handling==='low')&&
     !p.unarmedPreview&&!p.down&&!p.surrender&&!reloadActive&&
     !treatmentActive&&!throwActive&&!doorActive&&
     !p.traversalProgress&&!p.firing&&
@@ -1529,10 +1545,10 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const steadyBends=steadyCarryMotion&&aimLevel<.01&&!authoredSuppressed&&
     !activeTransition&&!carryTransitionActive&&!retention&&!secondaryTarget&&
     !p.primaryGrounded&&!p.poseV3StrictContact&&dynamicEnvelope&&
-    (handling==='low'||handling==='high')?steadyCarryBends(r,{
+    (handling==='low'||handling==='high'||consolidated&&handling==='ready')?steadyCarryBends(r,{
       weapon:p.weapon,configuration:config,handling,envelope:dynamicEnvelope,
       shoulders:[shoulderFor(0),shoulderFor(1)],
-      armorPush:equipmentStockPush(p.equipment),visual:!!p.poseV3Preview,cohesive:cohesiveGrip}):null;
+      armorPush:equipmentStockPush(p.equipment),visual:!!p.poseV3Preview,cohesive:cohesiveGrip||consolidated}):null;
   for(let i=0;i<2;i++){
     const sign=i===0?-1:1,arm=r.arms[i];
     if(p.transportPatient&&p.down){
@@ -1885,7 +1901,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
         activeTransition.alpha<1,
       transitionPhase:activeTransition?.alpha,
       steadyBend:steadyBends?.[i],
-      cohesiveCarry:cohesiveGrip,
+      cohesiveCarry:cohesiveGrip||consolidated,
       carryContinuityDt:natural&&!p.deterministic&&!discontinuity&&r.lastPose&&r.lastHandling===handling&&!activeTransition&&!carryTransitionActive?dt:undefined,
       liveContinuity:!p.deterministic&&!discontinuity&&!!r.lastPose&&
         !reloadActive&&!reaching&&!p.firing,
