@@ -41,6 +41,12 @@ try{
   if(await page.locator('[data-workspace-panel]:visible').count()!==1)throw Error('Workbench must start with one focused workspace');
   const workspace=async name=>page.locator('[data-workspace='+name+']').click();
   await page.screenshot({path:output+'/phone-default.png'});
+  // W8: a stationary editing viewport should not render continuously.
+  await page.waitForTimeout(450);
+  const idleRenderCount=Number(await page.locator('#preview').getAttribute('data-render-count'));
+  await page.waitForTimeout(300);
+  const idleAfter=Number(await page.locator('#preview').getAttribute('data-render-count'));
+  if(!Number.isFinite(idleRenderCount)||idleAfter-idleRenderCount>2)throw Error('Idle Workbench still renders continuously');
   await page.locator('#wbFine').check();
   if(await page.locator('#xyzControls input[type=range]').first().getAttribute('step')!=='.01')throw Error('Fine editing did not change positional step');
   const xBefore=Number(await page.locator('#xyzControls input[type=number]').first().inputValue());
@@ -56,6 +62,8 @@ try{
   // W4–W5: discover an authored stance and transfer to an untouched weapon.
   await workspace('library');
   await page.locator('#wbCatalogSearch').fill('hk-g3');
+  await page.locator('#wbCatalogGrid [data-preset="hk-g3"]').scrollIntoViewIfNeeded();
+  await page.waitForFunction(()=>{const img=document.querySelector('#wbCatalogGrid [data-preset="hk-g3"] img[data-rendered="true"]');return img?.src?.startsWith('data:image/png');},null,{timeout:25000});
   await page.locator('#wbCatalogGrid [data-preset="hk-g3"] [data-slot="ads"]').click();
   if(await page.locator('#wbPoseSlot').inputValue()!=='ads')throw Error('Catalog stance cell did not select ADS');
   await workspace('library');
@@ -64,6 +72,11 @@ try{
   await page.locator('#wbWeapon').selectOption('ar-m4a1');
   await page.locator('#wbPlanTransfer').click();
   if(!(await page.locator('#wbTransferReview').innerText()).includes('1 candidates'))throw Error('Transfer plan did not review M4A1 ADS');
+  const transferBefore=await page.evaluate(()=>localStorage.getItem('fieldwork.runtime-weapon-poses.draft.v3'));
+  await page.locator('#wbTransferCandidates button').first().click();
+  await page.waitForFunction(()=>document.querySelector('#wbTransferPreviewStatus')?.textContent.includes('candidate / published reference'));
+  if(await page.evaluate(()=>localStorage.getItem('fieldwork.runtime-weapon-poses.draft.v3'))!==transferBefore)throw Error('Transfer preview unexpectedly saved a draft');
+  await page.locator('#wbEndTransferPreview').click();
   await page.locator('#wbApplyTransfer').click();
   const transferred=await page.evaluate(()=>JSON.parse(localStorage.getItem('fieldwork.runtime-weapon-poses.draft.v3')));
   if(transferred.poses['weapon:ar-m4a1']?.ads?.quality!=='generated')throw Error('Transferred draft was not stored as generated');
@@ -108,9 +121,12 @@ try{
   await page.locator('#wbMotionPlay').click();
   await page.waitForFunction(()=>document.querySelector('#wbMotionReport')?.textContent.includes('Actual gameplay'));
   await page.locator('#wbMotionPause').click();
+  await page.locator('#wbTestCompare').check();
+  await page.waitForFunction(()=>document.querySelector('#wbMotionReport')?.textContent.includes('Published reference grip'));
   await page.locator('#wbMotionTime').evaluate(e=>{e.value='1000';e.dispatchEvent(new Event('input',{bubbles:true}));});
   await page.locator('#wbMotionStep').click();
   if(Number(await page.locator('#wbMotionTime').inputValue())<=1000)throw Error('Frame step failed');
+  await page.locator('#wbTestCompare').uncheck();
 
   await page.locator('#wbMotionPlay').click();
   await workspace('library');
