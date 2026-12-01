@@ -41,6 +41,18 @@ try{
   if(await page.locator('[data-workspace-panel]:visible').count()!==1)throw Error('Workbench must start with one focused workspace');
   const workspace=async name=>page.locator('[data-workspace='+name+']').click();
   await page.screenshot({path:output+'/phone-default.png'});
+  await page.locator('#wbFine').check();
+  if(await page.locator('#xyzControls input[type=range]').first().getAttribute('step')!=='.01')throw Error('Fine editing did not change positional step');
+  const xBefore=Number(await page.locator('#xyzControls input[type=number]').first().inputValue());
+  await page.locator('#xyzControls .nudge').nth(1).click();
+  const xAfter=Number(await page.locator('#xyzControls input[type=number]').first().inputValue());
+  if(Math.abs(xAfter-xBefore-.01)>.001)throw Error('Fine nudge did not adjust the selected axis');
+  await page.locator('#wbResetTarget').click();
+  await page.locator('#wbFine').uncheck();
+  await page.locator('#wbDragAxis').selectOption('1');
+  await page.locator('#wbDragAxis').selectOption('free');
+  await page.locator('#wbFitReach').click();
+
   // PW v3: actual new path, separate draft and publication, real track.
   await page.locator('#wbPoseSlot').selectOption('ready');
   await page.locator('#wbSaveSlot').click();
