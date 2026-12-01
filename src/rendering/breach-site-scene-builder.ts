@@ -602,8 +602,7 @@ export function buildGeneratedSite(site:Site,host:SiteSceneBuildPort):void {
       registerDoor:(id,visual)=>host.doors.set(id,visual),
       recordDoorGlass:(id,value)=>host.observedDoorGlass.set(id,value),
       recordDoorOpen:(id,value)=>host.observedDoorOpen.set(id,value),
-      registerGlass:(id,glass)=>host.windowGlass.set(id,glass),
-      registerWallSurface:(obj,index)=>host.intelSurfaces.push({obj,kind:'wall',index})
+      registerGlass:(id,glass)=>host.windowGlass.set(id,glass)
     };
     buildArchitecturalOpenings(site,openingHost,host.solid(theme.trim));
     const doorTrim=host.solid(age(theme.trim,'painted-wood'),.9,'painted-wood');

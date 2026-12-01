@@ -19,6 +19,8 @@ try{
   const {newSession,team}=await import('/src/breach-game.ts');
   const {generateSite}=await import('/src/breach-site.ts');
   const {activateSite}=await import('/src/breach-core.ts');
+  const {windowPresentationKnown}=await import('/src/breach-presentation.ts');
+  const {windowBarrierMatches}=await import('/src/worldgen/window-geometry-contract.ts');
   // Import the same Three package using Vite's served module. A separate
   // helper module imports the bare specifier via Vite's dependency resolver.
   const {probeFogProjection}=await import('/scripts/verification/fow1-projection-probe.ts');
@@ -45,6 +47,7 @@ try{
   check(distant.outside===255,'Live contrast change exposed unseen ground');
   const scene=new TacticalScene3D();scene.resize(390,844);document.body.appendChild(scene.canvas);
   const records=[];
+  let windowChecks=0,windowTransitions=0;
   let disposed=0;
   for(const [archetype,seed,scale] of [['house',44,'standard'],['townhouse',45,'standard'],['apartment',123,'expanded'],['house',44,'standard']]){
    const site=generateSite(seed,scale,undefined,{mission:'intel'},{archetype});
@@ -67,10 +70,35 @@ try{
     const mesh=mode==='exterior-known'?scene.exteriorKnownFog:scene.smoothFog;
     const witness=probeFogProjection(scene.renderer,mesh,scene.fogCanvas,maskBounds(site));
     records.push({archetype,seed,scale,mode,size,resized,...witness});
+    const verifyWindows=()=>{
+      for(const [id,glass] of scene.windowGlass){
+        const current=s.windows.find(w=>w.id===id);
+        check(!!glass.parent&&glass.parent.visible===!!(current&&windowPresentationKnown(s,current)),
+          '3D window disclosure differs from shared 2D policy '+id+' '+mode);
+        windowChecks++;
+      }
+    };
+    verifyWindows();
+    if(mode==='true-blind'){
+      // Known nearby walls must not expose an undiscovered window; a
+      // discovered physical window must not depend on nearby wall intel.
+      s.intel.cover.clear();
+      site.walls.forEach((_,i)=>s.intel.walls.add(i));
+      scene.update(s,team(s)[0].id,1,null,false);verifyWindows();
+      const current=s.windows.find(w=>site.cover.some(o=>windowBarrierMatches(w,o)));
+      if(current){
+        const index=site.cover.findIndex(o=>windowBarrierMatches(current,o));
+        s.intel.walls.clear();s.intel.cover.add(index);
+        scene.update(s,team(s)[0].id,1,null,false);verifyWindows();
+        check(scene.windowGlass.get(current.id)?.parent.visible===true,'Discovered window hidden by unrelated wall intel');
+        windowTransitions++;
+      }
+    }
    }
   }
   check(disposed>=3,'Expected initial, expanded and return-to-standard texture swaps');
-  return {seamMin,disposed,distant,records};
+  check(windowChecks>0&&windowTransitions>0,'Missing real window disclosure witnesses');
+  return {seamMin,disposed,distant,windowChecks,windowTransitions,records};
  });
  writeFileSync(out+'/summary.json',JSON.stringify(result,null,2));
  console.log('FOW1 '+JSON.stringify(result));
