@@ -10,9 +10,10 @@ import {authoredShortPhase}
 import {shortStockReference,sameAuthoredReferenceBuild,
  transferShortStockPose} from './breach-authored-short-stock.ts';
 import type {WorkbenchPose} from './operator-pose-workbench.ts';
-import {resolveRuntimePose,resolveRuntimeContacts,runtimePoseRevision} from './breach-runtime-pose-library.ts';
+import {resolveRuntimePose,resolveRuntimeContacts,runtimePoseRevision,getRuntimePoseLibrary,poseResolutionKeys} from './breach-runtime-pose-library.ts';
 import {AUTHORED_READY_CARRIES,type ReadyCarry}
  from './breach-authored-ready-carries.ts';
+import {familyPreset,defaultCatalogReference} from './equipment-weapon-families.ts';
 import {handlingProfile} from './breach-handling-profiles.ts';
 import {chooseCarry,type CarryFacts} from './breach-carry-policy.ts';
 import {lowReadyFamilyFit,lowReadyPocket} from './breach-low-ready-family-fit.ts';
@@ -87,11 +88,70 @@ export function authoredRuntimePose(mode:Handling,weapon:WeaponId,configuration?
  if(!cache||cache.revision!==revision){cache={revision,slots:{}};if(valid)runtimeModularPoses.set(valid,cache);else runtimeClassicPoses.set(weapon,cache);}
  if(mode in cache.slots)return cache.slots[mode]??null;
  const resolved=resolveRuntimePose(weapon,valid,mode);
- if(!resolved){cache.slots[mode]=null;return null;}
+ if(!resolved){
+  // Approved Ready/ADS silhouettes are the reference language, not copied
+  // per-weapon wrist positions. Missing slots inherit the nearest physical
+  // anchor; these remain derived defaults, never marked human-tuned.
+  const pose=deriveReferencePose(mode,weapon,valid);
+  cache.slots[mode]=pose;return pose;
+ }
  const source=resolved.pose,sourceConfig=source.preset==='shotgun'?undefined:selectWeaponFamilyPreset(initialWeaponConfiguration(source.weapon),source.preset);
  const from=weaponGrips(source.weapon,sourceConfig,'ready'),to=weaponGrips(weapon,valid,'ready');
  const pose=Object.keys(from).every(key=>from[key as keyof WeaponGrip]===to[key as keyof WeaponGrip])?source:transferShortStockPose(source,from,to,weapon,source.preset);
  cache.slots[mode]=pose;return pose;
+}
+/** Pick the closest authored long-gun silhouette by family and grip span.
+ * Cache via authoredRuntimePose; no generation in the animation frame loop. */
+function deriveReferencePose(mode:Handling,weapon:WeaponId,
+ config?:WeaponConfiguration):Readonly<WorkbenchPose>|null{
+ if(mode!=='ready'&&mode!=='ads'&&mode!=='point')return null;
+ // Retain dedicated stockless/folded handling rather than invent a shoulder seat.
+ if(stocklessMP5K(config))return null;
+ if(mode==='point'){
+  const ready=authoredRuntimePose('ready',weapon,config),ads=authoredRuntimePose('ads',weapon,config);
+  if(!ready||!ads)return null;
+  const mix=(a:readonly number[],b:readonly number[]):[number,number,number]=>[0,1,2].map(i=>(a[i]+b[i])*.5) as [number,number,number];
+  return {version:1,weapon,preset:ready.preset,torso:mix(ready.torso,ads.torso),
+   weaponRotation:mix(ready.weaponRotation,ads.weaponRotation),
+   targets:Object.fromEntries(Object.entries(ready.targets).map(([key,a])=>[key,mix(a,ads.targets[key as keyof WorkbenchPose['targets']])])) as WorkbenchPose['targets']};
+ }
+ const target=weaponGrips(weapon,config,'ready');
+ const family=config?.build?.family??defaultCatalogReference(weapon).family;
+ const sources=Object.entries(getRuntimePoseLibrary().poses).flatMap(([key,slots])=>{
+  const row=slots[mode];
+  if(!key.startsWith('weapon:')||row?.quality!=='tuned')return [];
+  const p=row.pose, preset=familyPreset(p.preset);
+  if(!preset)return [];
+  const cfg=selectWeaponFamilyPreset(initialWeaponConfiguration(p.weapon),p.preset);
+  const g=weaponGrips(p.weapon,cfg,'ready');
+  const span=(v:WeaponGrip)=>(v.supportX-v.stockX)*v.lengthScale;
+  const score=Math.abs(span(g)-span(target))+(p.weapon===weapon?0:3)+(preset.family===family?0:2);
+  return [{p,g,score}];
+ }).sort((a,b)=>a.score-b.score);
+ const source=sources[0];if(!source)return null;
+ const id=poseResolutionKeys(weapon,config).find(k=>k.startsWith('weapon:'))?.slice(7)??defaultCatalogReference(weapon).id;
+ const next=transferShortStockPose(source.p,source.g,target,weapon,id);
+ // Preserve a shoulder seat, not the firing hand's absolute XYZ across
+ // different stock lengths. The real gun owns both wrist positions.
+ next.targets.stock=[...source.p.targets.stock];
+ const stock=new THREE.Vector3(...next.targets.stock);
+ const d=THREE.MathUtils.degToRad;
+ const q=new THREE.Euler(d(next.weaponRotation[0]),d(next.weaponRotation[1]),d(next.weaponRotation[2]),'XYZ');
+ const point=(x:number,y:number,z:number)=>new THREE.Vector3((x-target.stockX)*target.lengthScale,y,z).applyEuler(q).add(stock);
+ const support=point(target.supportX,target.supportY,-1.6),firing=point(target.primaryX,target.primaryY,1.8);
+ for(const [hand,elbow,contact] of [
+  ['supportHand','supportElbow',support],['firingHand','firingElbow',firing]
+ ] as const){
+  const prior=new THREE.Vector3(...source.p.targets[hand]);
+  next.targets[hand]=contact.toArray();
+  next.targets[elbow]=new THREE.Vector3(...source.p.targets[elbow]).addScaledVector(contact.clone().sub(prior),.46).toArray();
+ }
+ // Protract the support shoulder only as much as the longer furniture needs.
+ const s=next.targets.supportShoulder;
+ const dy=support.y-s[1],dz=support.z-s[2];
+ const maxX=Math.sqrt(Math.max(0,19.25**2-dy*dy-dz*dz));
+ s[0]=Math.min(5.8,Math.max(s[0],support.x-maxX));
+ return next;
 }
 export function liveShortStockPose(weapon:WeaponId,
  configuration?:WeaponConfiguration):Readonly<WorkbenchPose>{
@@ -259,9 +319,18 @@ function fitWeaponPoseBase(input:WeaponPoseInput):WeaponFit{
  if(custom&&!input.blendFrom&&!input.blendSnapshot&&['ready','point','ads'].includes(input.handling)){
   const aiming=input.handling!=='ready'||(input.aimBlend??0)>.01;
   const deg=THREE.MathUtils.degToRad;
-  rotation=aiming?new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromEuler(base.rotation).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),deg(custom.weaponRotation[0]))),'XYZ'):
-   new THREE.Euler(deg(custom.weaponRotation[0]),input.yaw+deg(custom.weaponRotation[1]),deg(custom.weaponRotation[2]),'XYZ');
-  stock=new THREE.Vector3(...custom.targets.stock);stock.x+=clamp(input.armorPush??0,0,1.25)-clamp(input.recoil,0,5);
+  rotation=aiming&&custom.weaponRotation[0]===0?base.rotation.clone():aiming?new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromEuler(base.rotation).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),deg(custom.weaponRotation[0]))),'XYZ'):
+   new THREE.Euler(deg(custom.weaponRotation[0]),input.yaw+deg(custom.weaponRotation[1])+(input.swayYaw??0),deg(custom.weaponRotation[2])+(input.swayPitch??0),'XYZ');
+  stock=new THREE.Vector3(...custom.targets.stock);
+  if(input.aimBlend!==undefined){
+   const ready=authoredRuntimePose('ready',input.weapon,input.configuration);
+   const ads=authoredRuntimePose('ads',input.weapon,input.configuration);
+   if(ready&&ads){
+    const t=clamp(input.aimBlend,0,1);
+    stock.set(...ready.targets.stock).lerp(new THREE.Vector3(...ads.targets.stock),t);
+   }
+  }
+  stock.x+=clamp(input.armorPush??0,0,1.25)-clamp(input.recoil,0,5);
   origin=stock.clone().sub(new THREE.Vector3(data.stockX*data.lengthScale,0,0).applyEuler(rotation));
  }
  const point=(x:number,y:number,z:number)=>new THREE.Vector3(x*data.lengthScale,y,z).applyEuler(rotation).add(origin);

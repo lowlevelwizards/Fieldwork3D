@@ -7,7 +7,7 @@ import {initialWeaponConfiguration,selectWeaponFamilyPreset}
  from '../src/equipment-weapon-assemblies.ts';
 import {
  WORKBENCH_TARGETS,captureWorkbenchPose,cloneWorkbenchPose,
- applyWorkbenchPose,weaponWorkbenchContacts,snapWorkbenchHandsToGun,
+ applyWorkbenchPose,weaponWorkbenchContacts,snapWorkbenchHandsToGun,assistWorkbenchReach,
  interpolateWorkbenchPose,readWorkbenchPose
 } from '../src/operator-pose-workbench.ts';
 
@@ -131,4 +131,31 @@ test('workbench is a separate production-built page with discoverable entry',()=
  assert.match(ui,/slider\.type='range'/); // continuous XYZ sliders
  assert.match(ui,/snapWorkbenchHandsToGun/);
  assert.doesNotMatch(ui,/carryElbowViolation|solveUnifiedFallbackArm|weaponClearance/);
+});
+
+test('reach assistance preserves weapon and hand targets, advances only bounded shoulders and is idempotent',()=>{
+ const rig=createOperatorRig('workbench-assist','blue');
+ try{
+  setReady(rig);
+  const p=captureWorkbenchPose(rig,'carbine','ar-m4a1',configuration);
+  p.targets.supportShoulder=[1,4,-6];
+  p.targets.supportHand=[24,4,-2];
+  const original=cloneWorkbenchPose(p);
+  const result=assistWorkbenchReach(p);
+  assert.ok(result.moved>0);
+  assert.ok(p.targets.supportShoulder[0]<=5.8);
+  assert.deepEqual(p.targets.supportHand,original.targets.supportHand);
+  assert.deepEqual(p.targets.firingHand,original.targets.firingHand);
+  assert.deepEqual(p.targets.stock,original.targets.stock);
+  assert.deepEqual(p.weaponRotation,original.weaponRotation);
+  assert.deepEqual(p.torso,original.torso);
+  assert.ok(new THREE.Vector3(...p.targets.supportShoulder).distanceTo(new THREE.Vector3(...p.targets.supportHand))<
+   new THREE.Vector3(...original.targets.supportShoulder).distanceTo(new THREE.Vector3(...original.targets.supportHand)));
+  const settled=cloneWorkbenchPose(p);
+  assistWorkbenchReach(p);
+  assert.deepEqual(p,settled);
+  p.targets.supportHand=[50,4,-2];
+  assert.ok(assistWorkbenchReach(p).remaining>0);
+  assert.ok(p.targets.supportShoulder[0]<=5.8);
+ }finally{rig.dispose();}
 });

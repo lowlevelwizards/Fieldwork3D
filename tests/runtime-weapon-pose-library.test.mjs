@@ -19,6 +19,9 @@ test('PW v3 independent slots, exact override, family and class inheritance, val
 });
 test('PW weapon-local contact correction follows actual rigid weapon; restore original library',()=>{
  const old=getRuntimePoseLibrary(),d=newRuntimePoseLibrary(),input={weapon:'carbine',configuration:config,handling:'ready',yaw:0,recoil:0,aimBlend:0};
+ // Compare the same installed pose library before and after contact editing;
+ // shipped authored fallbacks are now nonempty and must not be removed mid-comparison.
+ installRuntimePoseLibrary(d);
  const before=fitWeaponPose(input);
  d.contacts['weapon:ar-m4a1']={support:[.5,-.5,0],firing:[0,0,0],supportRotation:[0,0,0],firingRotation:[0,0,0]};
  try{installRuntimePoseLibrary(d);const after=fitWeaponPose(input);assert.ok(after.origin.distanceTo(before.origin)<1e-8);assert.ok(after.support.distanceTo(before.support)>.1);assert.ok(after.primary.distanceTo(before.primary)<1e-8);}finally{installRuntimePoseLibrary(old);}
