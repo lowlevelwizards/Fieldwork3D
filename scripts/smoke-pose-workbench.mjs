@@ -85,6 +85,11 @@ try{
   await page.locator('#wbMotionTrack').selectOption('strafe-left');
   await page.locator('#wbMotionPlay').click();
   await page.waitForFunction(()=>document.querySelector('#wbMotionReport')?.textContent.includes('Actual gameplay'));
+  await page.locator('#wbMotionPause').click();
+  await page.locator('#wbMotionTime').evaluate(e=>{e.value='1000';e.dispatchEvent(new Event('input',{bubbles:true}));});
+  await page.locator('#wbMotionStep').click();
+  if(Number(await page.locator('#wbMotionTime').inputValue())<=1000)throw Error('Frame step failed');
+
   await page.locator('#wbMotionPlay').click();
   await workspace('library');
   await page.locator('#wbPublicationDetails').evaluate(e=>e.open=true);
@@ -155,6 +160,11 @@ try{
    throw Error('Local save/load did not roundtrip pose recipe');
   await workspace('test');
   await page.locator('#wbPreviewDetails').evaluate(e=>e.open=true);
+  await page.locator('#wbTransitionFrom').selectOption('ready');
+  if(await page.locator('#blend').inputValue()!=='0')throw Error('Selecting a transition source did not reset progress');
+  await page.locator('#wbTestCompare').check();
+  await page.locator('#wbTestCompare').uncheck();
+
   await page.locator('#blend').evaluate(e=>{
    e.value='40';e.dispatchEvent(new Event('input',{bubbles:true}));
   });
