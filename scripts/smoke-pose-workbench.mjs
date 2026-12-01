@@ -53,6 +53,24 @@ try{
   await page.locator('#wbDragAxis').selectOption('free');
   await page.locator('#wbFitReach').click();
 
+  // W4–W5: discover an authored stance and transfer to an untouched weapon.
+  await workspace('library');
+  await page.locator('#wbCatalogSearch').fill('hk-g3');
+  await page.locator('#wbCatalogGrid [data-preset="hk-g3"] [data-slot="ads"]').click();
+  if(await page.locator('#wbPoseSlot').inputValue()!=='ads')throw Error('Catalog stance cell did not select ADS');
+  await workspace('library');
+  await page.locator('#wbStanceTransfer').evaluate(e=>e.open=true);
+  await page.locator('#wbPinStance').click();
+  await page.locator('#wbWeapon').selectOption('ar-m4a1');
+  await page.locator('#wbPlanTransfer').click();
+  if(!(await page.locator('#wbTransferReview').innerText()).includes('1 candidates'))throw Error('Transfer plan did not review M4A1 ADS');
+  await page.locator('#wbApplyTransfer').click();
+  const transferred=await page.evaluate(()=>JSON.parse(localStorage.getItem('fieldwork.runtime-weapon-poses.draft.v3')));
+  if(transferred.poses['weapon:ar-m4a1']?.ads?.quality!=='generated')throw Error('Transferred draft was not stored as generated');
+  if(transferred.poses['weapon:hk-g3']?.ads?.quality!=='tuned')throw Error('Authored ADS source was overwritten');
+  await page.evaluate(()=>localStorage.removeItem('fieldwork.runtime-weapon-poses.draft.v3'));
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>document.querySelector('#preview')?.dataset.ready==='true');
   // PW v3: actual new path, separate draft and publication, real track.
   await page.locator('#wbPoseSlot').selectOption('ready');
   await page.locator('#wbSaveSlot').click();
