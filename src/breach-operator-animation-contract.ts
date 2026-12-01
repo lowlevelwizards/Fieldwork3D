@@ -58,6 +58,8 @@ export type OperatorPose={
   naturalCarryMotion?:boolean;
   /** HA21 diagnostic A/B; bounded locomotion pelvis defaults on independently of weapon carry. */
   naturalPelvisMotion?:boolean;
+  /** HA22 diagnostic A/B only: one passive carry authority, default on. */
+  consolidatedCarry?:boolean;
   /** Diagnostic-only: compare against the original strict contact budget. */
   poseV3StrictContact?:boolean;
   /** V4 rifle, hand, magazine and controls; enabled for live reloads. */

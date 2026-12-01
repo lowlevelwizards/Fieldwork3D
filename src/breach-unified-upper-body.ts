@@ -23,7 +23,7 @@ import {neutralMannequinElbowPole} from './operator-mannequin-pose.ts';
 import type {PoseConstraintMode} from './breach-pose-v3-constraints.ts';
 
 import type {WeaponId} from './breach-combat.ts';
-import {fitWeaponPose,liveReadyCarryPose,clampReach,type Handling} from './breach-weapon-pose.ts';
+import {fitWeaponPose,liveReadyCarryPose,clampReach,type Handling,type WeaponFit} from './breach-weapon-pose.ts';
 import {cohesiveSupportFit,cohesiveCarryContacts} from './breach-cohesive-carry.ts';
 import {elbowCorridor} from './breach-anatomy.ts';
 import {handlingProfile} from './breach-handling-profiles.ts';
@@ -119,6 +119,18 @@ export function cachedSupportUpperBody(rig:object,p:SupportGripRequest):
  const result=chooseV3SupportGrip(p);
  perRigSupport.set(rig,{key,result});
  return {result,cached:false,source:'fresh'};
+}
+
+/** HA22 settled passive firearm placement. Once per immutable assembly,
+ * handling and armor, never per footfall. No candidate torso assist.
+ * A handling transition still owns its explicit rigid fit interpolation. */
+type PassiveFitKey={weapon:WeaponId;configuration?:WeaponConfiguration;handling:Handling;armorPush:number;shoulderOffset?:number;shoulderPullback?:number};
+const passiveFitCache=new WeakMap<object,{key:PassiveFitKey;fit:WeaponFit}>();
+export function settledPassiveFit(owner:object,p:PassiveFitKey):WeaponFit{
+ const cached=passiveFitCache.get(owner);
+ if(cached&&Object.keys(p).every(k=>p[k as keyof PassiveFitKey]===cached.key[k as keyof PassiveFitKey]))return cached.fit;
+ const fit=fitWeaponPose({...p,yaw:0,recoil:0,aimBlend:0});
+ passiveFitCache.set(owner,{key:{...p},fit});return fit;
 }
 
 /** Stable rest-carry bend references. Fit the neutral gun once per immutable
