@@ -790,6 +790,23 @@ export class TacticalScene3D{
   private fogMemoryCanvas!:HTMLCanvasElement;
   private fogMemoryContext!:CanvasRenderingContext2D;
   private fogTexture!:THREE.CanvasTexture;
+  private createFogTexture():THREE.CanvasTexture{
+    const texture=new THREE.CanvasTexture(this.fogCanvas);
+    // The renderer invokes onUpdate after submitting a changed texture.
+    // This is NOT a GPU timer or a completed-transfer measurement.
+    texture.onUpdate=()=>{
+      this.fogTextureSubmittedUploads++;
+      this.fogTextureSubmittedBytesEstimate+=
+        this.fogCanvas.width*this.fogCanvas.height*4;
+    };
+    // Canvas pixels are authored as CSS/sRGB colors. Without this the GPU
+    // interprets their values as linear and re-encodes them, turning the
+    // intended dark #122022 concealment into a bright blue-grey sheet.
+    texture.colorSpace=THREE.SRGBColorSpace;
+    texture.minFilter=THREE.LinearFilter;
+    texture.magFilter=THREE.LinearFilter;
+    return texture;
+  }
   private smoothFog!:THREE.Mesh;
   private exteriorKnownFog!:THREE.Mesh;
   private actors=new Map<string,{side:TeamActor['side'];root:THREE.Group;flash:THREE.Mesh;
@@ -1106,21 +1123,7 @@ export class TacticalScene3D{
     const memoryContext=this.fogMemoryCanvas.getContext('2d');
     if(!memoryContext)throw Error('Fog memory canvas unavailable');
     this.fogMemoryContext=memoryContext;
-    this.fogTexture=new THREE.CanvasTexture(this.fogCanvas);
-    // The renderer invokes onUpdate after submitting a changed texture.
-    // This is NOT a GPU timer or a completed-transfer measurement. Reuse
-    // one callback and texture through map swaps; no separate renderer hook.
-    this.fogTexture.onUpdate=()=>{
-      this.fogTextureSubmittedUploads++;
-      this.fogTextureSubmittedBytesEstimate+=
-        this.fogCanvas.width*this.fogCanvas.height*4;
-    };
-    // Canvas pixels are authored as CSS/sRGB colors. Without this the GPU
-    // interprets their values as linear and re-encodes them, turning the
-    // intended dark #122022 concealment into a bright blue-grey sheet.
-    this.fogTexture.colorSpace=THREE.SRGBColorSpace;
-    this.fogTexture.minFilter=THREE.LinearFilter;
-    this.fogTexture.magFilter=THREE.LinearFilter;
+    this.fogTexture=this.createFogTexture();
     const fogMat=new THREE.MeshBasicMaterial({
       map:this.fogTexture,transparent:true,depthTest:true,opacity:1,
       depthWrite:false,toneMapped:false,side:THREE.DoubleSide});
@@ -1430,11 +1433,20 @@ export class TacticalScene3D{
     this.shotEffectPool.clear(effect=>{
       effect.material.dispose();effect.impactMaterial.dispose();
     });
-    // Only the site-dependent fog MESH geometry changes here.
-    // Canvas and its disclosure/painting rules remain owned by this scene.
+    // WebGL texture storage is immutable after its first upload. Resizing
+    // the source canvas alone leaves the previous allocation bound, even
+    // with needsUpdate. Replace only on dimension changes, not on repaint.
     const fogSize=maskSize(site);
-    if(this.fogCanvas.width!==fogSize.width)this.fogCanvas.width=fogSize.width;
-    if(this.fogCanvas.height!==fogSize.height)this.fogCanvas.height=fogSize.height;
+    if(this.fogCanvas.width!==fogSize.width||this.fogCanvas.height!==fogSize.height){
+      const retired=this.fogTexture;
+      this.fogCanvas.width=fogSize.width;
+      this.fogCanvas.height=fogSize.height;
+      this.fogTexture=this.createFogTexture();
+      const material=this.smoothFog.material as THREE.MeshBasicMaterial;
+      material.map=this.fogTexture;
+      // Both meshes share this material. The shader variant is unchanged.
+      retired.dispose();
+    }
     if(this.fogMemoryCanvas.width!==fogSize.width)
       this.fogMemoryCanvas.width=fogSize.width;
     if(this.fogMemoryCanvas.height!==fogSize.height)
