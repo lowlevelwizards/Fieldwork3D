@@ -1102,7 +1102,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   // A wrist never follows an independent world-space transition curve.
   if(authoredOwner&&referenceAim&&!runtimeContacts){
     const physical=cohesiveCarryContacts(p.weapon,config);
-    if(physical)fit=cohesiveSupportFit(fit,physical,shoulderFor(0));
+    if(physical){const shoulder=shoulderFor(0);const near=physical.support.near;const preferred=fit.support.clone();const close=new THREE.Vector3(near.x*physical.scale,near.y,near.z).applyEuler(fit.rotation).add(fit.origin);fit=cohesiveSupportFit({...fit,support:preferred.lerp(close,.65)},physical,shoulder);}
   }
   const carryTransitionActive=carryTransition.active;
   const carryTransitionAlpha=carryTransition.alpha;
@@ -1867,7 +1867,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     // bounded to the authored anatomical envelope; never stretch bones.
     if(authoredOwner&&referenceAim&&i===0&&!releaseLeft&&!reaching&&!retention&&!secondaryTarget){
       const dy=desired.y-shoulder.y,dz=desired.z-shoulder.z;
-      const reachX=Math.sqrt(Math.max(0,19.25**2-dy*dy-dz*dz));
+      const reachX=Math.sqrt(Math.max(0,17.75**2-dy*dy-dz*dz));
       shoulder.x=Math.max(shoulder.x,Math.min(5.8,desired.x-reachX));
     }
     const reachable=desired.distanceTo(shoulder)<=19.92;
