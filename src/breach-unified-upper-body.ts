@@ -156,7 +156,10 @@ export function steadyCarryBends(owner:object,p:{weapon:WeaponId;
   const result=solveV3DynamicArm({shoulder,wrist,
    side,mode:'carry',envelope:p.envelope,preferredPole:preferred,
    allowVisualOverlap:p.visual});
-  return result.solution?.bendPlane.clone()??null;
+  // When the neutral fit cannot meet all equipment constraints, retain a
+  // deterministic authored reference for the clamped wrist. The runtime
+  // solver still validates it and searches for clearance when required.
+  return result.solution?.bendPlane.clone()??(p.cohesive?preferred.normalize():null);
  };
  const bends=[bend(0),bend(1)] as const;
  steadyCarryCache.set(owner,{key,bends});return bends;
@@ -283,9 +286,30 @@ export function solveUnifiedFallbackArm(req:FallbackArmRequest):
    return {solution:solved,dynamic:null,used:'authored'};
  }
  if(req.steadyBend&&envelope&&req.mode==='carry'&&!req.sourceContinuity){
-   const stable=trySteadyCarryArm(shoulder,req.cohesiveCarry?wrist:desired,req.steadyBend,side,
+   const target=req.cohesiveCarry?wrist:desired;
+   const stable=trySteadyCarryArm(shoulder,target,req.steadyBend,side,
      envelope,req.allowVisualOverlap,scratch.arms[armIndex]);
    if(stable)return {solution:stable,dynamic:null,used:'authored'};
+   // Retain the authored bend as the reference even if a collision forces
+   // a correction. Fit the attainable wrist, not the impossible raw grip.
+   // Move only as far along the elbow arc as the existing clearance gate
+   // requires. This avoids a full elbow-family jump at the validity edge.
+   if(req.cohesiveCarry){
+     const reference=solveTwoBone(shoulder,wrist,10,10,req.steadyBend,ARM_LIMITS);
+     const candidate=solveV3DynamicArm({shoulder,wrist,side,mode:'carry',envelope,
+       preferredPole:req.steadyBend,referenceBend:reference.bendPlane,
+       continuityBias:8,allowVisualOverlap:req.allowVisualOverlap});
+     if(candidate.solution){
+       let lo=0,hi=1,best=candidate.solution;
+       for(let i=0;i<7;i++){
+         const mid=(lo+hi)*.5;
+         const pole=continuousElbowPole(shoulder,wrist,reference.joint,candidate.solution.joint,side,mid);
+         const tested=trySteadyCarryArm(shoulder,wrist,pole,side,envelope,req.allowVisualOverlap);
+         if(tested){best=tested;hi=mid;}else lo=mid;
+       }
+       return {solution:best,dynamic:candidate,used:'authored'};
+     }
+   }
    // Scratch was used by the validation probe; restore the original fallback.
    solved=solveTwoBone(shoulder,wrist,10,10,preferredPole,ARM_LIMITS,
      previousBend,scratch.arms[armIndex]);
@@ -300,7 +324,7 @@ export function solveUnifiedFallbackArm(req:FallbackArmRequest):
  let dynamic:DynamicArmFit|null=null;
  if(envelope&&!req.neutral&&!req.down&&!req.surrender&&!req.firing){
    dynamic=solveV3DynamicArm({
-     shoulder,wrist:desired,side,mode:req.mode,
+     shoulder,wrist:req.cohesiveCarry?wrist:desired,side,mode:req.mode,
      envelope,preferredPole,
      // During interruption, prefer the existing visible elbow among
      // equally valid OBB candidates; never infer a new random pole.

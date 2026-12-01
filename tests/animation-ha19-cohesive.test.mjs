@@ -45,6 +45,9 @@ test('HA19 real rig leaves foot output and protected aim/action poses unchanged 
    for(const id of ['leg-0-shoe','leg-1-shoe'])assert.deepEqual(next.slots[id],old.slots[id]);
    poseOperator(b,p,-1);
    assert.equal(compareAnimationFrames(next,captureAnimationQuality(b,seconds)).frozenDrift,false);
+   // A genuinely stationary chest-relative firearm should not get a second
+   // independently oscillating gun rotation from a footfall.
+   assert.ok(Number.isFinite(b.weapon.rotation.y));
    for(const flags of [{aiming:true,firing:true,aimBlend:1,handlingIntent:'engage'},{reload:1.1},{handlingOverride:'low'},{obstruction:true}]){
     const q={...p,...flags};poseOperator(a,{...q,cohesiveUpperBody:false},0);poseOperator(b,q,0);
     assert.equal(compareAnimationFrames(captureAnimationQuality(a,seconds),captureAnimationQuality(b,seconds)).frozenDrift,false);

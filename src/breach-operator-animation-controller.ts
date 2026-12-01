@@ -443,8 +443,13 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     (!p.secondarySwitch||p.secondarySwitch.fraction===0&&p.secondarySwitch.active==='primary'&&p.secondarySwitch.desired==='primary')&&
     (!p.retentionTransition||p.retentionTransition.weight===0&&p.retentionTransition.mode===null&&p.retentionTransition.desired===null);
   const cohesion=cohesive?1-smooth(aimLevel/.20):0;
+  const cohesiveGrip=cohesive&&aimLevel<.01&&(handling==='low'||handling==='high')&&
+    p.clearanceBlend===undefined;
   const torso=cohesiveTorso(motion,physicalSpeed,travelYaw-p.heading,p.posture==='crouch',cohesion);
-  const carrySway=steadyCarryMotion?.32*(1-.75*cohesion):1;
+  // A carried firearm is held against the chest, not stabilized against
+  // every small step-driven chest yaw. The thorax supplies its entire
+  // step response. Keep genuine turn/aim direction and clearance intact.
+  const carrySway=cohesiveGrip?0:steadyCarryMotion?.32*(1-.75*cohesion):1;
   frame.chest.position.y=26-crouch+idleLife.breathe+torso.pelvisY+
     torso.chestLift*freeMotion-
     bash.brace*.4-buckle*7-kneelChestDrop+mannequinLift-
@@ -687,7 +692,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     handling,relaxedLowReady);
   const recoil=p.recoil??(p.firing?1.5:0);
   const relativeYaw=-(p.shotHeading??p.heading)-r.legacyYaw-
-    frame.chest.rotation.y;
+    frame.chest.rotation.y+(cohesiveGrip?torso.yaw:0);
   const shoulderFor=(i:number)=>{
     const sign=i===0?-1:1;
     const base=i===0?ANATOMY.shoulderLeft:ANATOMY.shoulderRight;
@@ -977,7 +982,6 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   // The low/high carry must not rotate an independently authored wrist
   // around the buttstock while the actual gun uses a different transform.
   // Only passive, two-handed carry may choose a reachable furniture point.
-  const cohesiveGrip=cohesive&&aimLevel<.01&&(handling==='low'||handling==='high');
   const contacts=cohesiveGrip?cohesiveCarryContacts(p.weapon,config):null;
   if(contacts)fit=cohesiveSupportFit(fit,contacts,shoulderFor(0));
   const authoredDestinationFit=fit;
