@@ -242,6 +242,16 @@ async function assess(browser,{name,width,height,mobile}){
   check(await page.locator('.campaign-ce-team-rail .campaign-uxr-slot').count()===4,name+' introduction roster missing');
   await page.getByRole('button',{name:'REVIEW FIRST ASSIGNMENT',exact:true}).click();
   check(await page.locator('.campaign-preflight[role="dialog"]').count()===1,name+' first assignment review did not open');
+  const firstSheet=page.locator('.campaign-preflight[role="dialog"]');
+  const firstTitle=await firstSheet.locator('h2').textContent();
+  check(firstTitle==='Urgent Welfare Response',name+' opening incident mismatch');
+  await firstSheet.getByRole('button',{name:'PREPARE TEAM',exact:true}).click();
+  check(await page.locator('#campaign-tab-personnel').getAttribute('aria-selected')==='true',name+' optional team preparation failed');
+  await page.locator('#campaign-panel-personnel .campaign-preparation-return button').click();
+  check(await firstSheet.locator('h2').textContent()===firstTitle,name+' preparation changed case identity');
+  await firstSheet.getByRole('button',{name:'REVIEW SUPPLIES',exact:true}).click();
+  await page.locator('#campaign-panel-logistics .campaign-preparation-return button').click();
+  check(await firstSheet.locator('h2').textContent()===firstTitle,name+' supply return changed case identity');
   await page.getByRole('button',{name:'RETURN TO HQ',exact:true}).click();
   await page.getByRole('button',{name:'REVIEW ASSIGNMENT',exact:true}).click();
   check(await page.locator('.campaign-preflight[role="dialog"]').count()===1,name+' HQ assignment review did not open');
