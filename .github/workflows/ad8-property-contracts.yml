@@ -5,6 +5,8 @@ on:
       - 'src/worldgen/detached-structures.ts'
       - 'src/worldgen/connected-annexes.ts'
       - 'src/worldgen/shared-property-exterior.ts'
+      - 'src/worldgen/property-topology.ts'
+      - 'src/worldgen/encounter-*.ts'
       - 'src/worldgen/exterior-sites.ts'
       - 'src/breach-site.ts'
       - 'src/breach-door-proportions.ts'
