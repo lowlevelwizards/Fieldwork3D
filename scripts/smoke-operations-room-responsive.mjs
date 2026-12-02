@@ -347,7 +347,8 @@ async function assess(browser,{name,width,height,mobile}){
     check(await row.getAttribute('open')!==null,name+' operator inspector did not reopen');
     check(await row.locator('.campaign-person-actions button').first().isVisible(),
      name+' operator loadout action inaccessible');
-    await row.locator(':scope > summary').click();
+    // Leave the selected operator expanded for the actual visual witness.
+    if(supportsGL)await page.locator('.campaign-selected-model:visible img').waitFor({state:'visible',timeout:30000});
    }
    if(tab==='contracts'){
     check(await page.locator('.verdigris-map,.campaign-graph-board').count()===0,
@@ -368,7 +369,9 @@ async function assess(browser,{name,width,height,mobile}){
     check(await caseInfo.getAttribute('open')===null,name+' case starts expanded');
     await caseInfo.locator('summary').click();
     check(await caseInfo.getAttribute('open')!==null,name+' case intelligence did not expand');
-    await caseInfo.locator('dialog[open] .campaign-detail-back').click();
+    const sheet=caseInfo.locator('dialog[open].campaign-compact-detail');
+    await sheet.waitFor({state:'visible'});
+    await sheet.locator('.campaign-detail-back').click();
    }
    if(tab==='logistics'){
     check(await page.locator('.campaign-supply-asset').count()===4,name+' supply model targets missing');
@@ -380,6 +383,10 @@ async function assess(browser,{name,width,height,mobile}){
      name+' more than one purchase option visible');
     await page.locator('.campaign-uxr-procurement > summary').click();
     check(await page.locator('.campaign-procurement-choice').count()>0,name+' visual procurement choices missing');
+    if(supportsGL){
+     await page.locator('.campaign-procurement-model-image img').waitFor({state:'visible',timeout:30000});
+     check(await page.locator('.campaign-procurement-model-image img').evaluate(img=>img.complete&&img.naturalWidth>0),name+' selected catalog weapon image missing');
+    }
     const procurement=page.locator('.campaign-procurement-item').first();
     check(await procurement.count()===1,name+' procurement item missing');
     check(await procurement.locator('button').count()===1,
@@ -436,6 +443,7 @@ async function assess(browser,{name,width,height,mobile}){
      check(await page.locator('.campaign-chronicle').getByText(
       'First shift · no completed responses recorded yet.').isVisible(),
       name+' empty campaign history state missing');
+     check(await page.locator('.campaign-investigation-route').count()===0,name+' first shift repeats open assignments as investigation history');
     }
     const milestones=page.locator('.campaign-career-timeline');
     if(await milestones.count()){
