@@ -1,3 +1,4 @@
+import {roomContainsRectangle,roomContainsPoint} from './room-footprint.ts';
 /** Deterministic semantic dressing. Decorations never invent collision. */
 import {type Site} from '../breach-site.ts';
 import {primaryEntranceSpan} from './primary-entrance.ts';
@@ -35,6 +36,7 @@ export function dressSite(site:Site,seed:number):Site{
   // They can sit beneath furniture without adding collision.
   const addTextile=(kind:DecorativeDetail['kind'],x:number,y:number,
     width:number,depth:number)=>{
+   if(room.polygon&&!roomContainsRectangle(room,{x:x-width/2,y:y-depth/2,w:width,h:depth}))return;
    dressing.push({id:room.id+':textile:'+dressing.length,roomId:room.id,
      kind,x,y,elevation:0,angle:0,placement:'floor',width,depth});
   };
@@ -45,7 +47,7 @@ export function dressSite(site:Site,seed:number):Site{
    continue;
   }
   const inRoom=site.cover.filter(c=>c.fixture&&
-   c.x>=room.x&&c.x<=room.x+room.w&&c.y>=room.y&&c.y<=room.y+room.h);
+   roomContainsPoint(room,c));
   if(room.purpose==='living'||room.purpose==='studio'){
    const anchor=inRoom.find(c=>c.fixture==='coffee-table')??
      inRoom.find(c=>c.fixture==='sofa');
@@ -77,7 +79,7 @@ export function dressSite(site:Site,seed:number):Site{
   let detailsAdded=0;
   const usedKinds=new Set<SurfaceDetail>();
   const supports=site.cover.filter(c=>c.fixture&&
-   c.x>=room.x&&c.x<=room.x+room.w&&c.y>=room.y&&c.y<=room.y+room.h&&
+   roomContainsPoint(room,c)&&
    c.w>=18&&c.h>=16);
   for(const [i,item] of supports.entries()){
    if(detailsAdded>=detailBudget)break;
@@ -107,6 +109,7 @@ export function dressSite(site:Site,seed:number):Site{
      const x=sofa.x+sign*(sofa.w/2+10),y=sofa.y;
      if(x<room.x+10||x>room.x+room.w-10||
        y<room.y+10||y>room.y+room.h-10)continue;
+     if(room.polygon&&!roomContainsRectangle(room,{x,y,w:0,h:0},10))continue;
      if(site.cover.some(o=>Math.abs(o.x-x)<o.w/2+7&&
        Math.abs(o.y-y)<o.h/2+7))continue;
      if(site.doors.some(d=>Math.hypot(x-(d.a.x+d.b.x)/2,
@@ -140,5 +143,10 @@ export function dressSite(site:Site,seed:number):Site{
         front.a.y-front.b.y)-6),depth:12});
   }
  }
- return {...site,condition,dressing};
+ const polygons=new Map(site.rooms.filter(r=>r.polygon).map(r=>[r.id,r]));
+ return {...site,condition,dressing:polygons.size?dressing.filter(d=>{
+  const r=polygons.get(d.roomId);if(!r)return true;
+  const w=d.width??0,h=d.depth??0;
+  return roomContainsRectangle(r,{x:d.x-w/2,y:d.y-h/2,w,h});
+ }):dressing};
 }
