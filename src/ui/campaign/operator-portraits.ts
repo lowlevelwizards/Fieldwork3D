@@ -2,7 +2,7 @@ import type {CampaignState,CampaignOperator} from '../../campaign-state.ts';
 import {CampaignKitPreview,type OperatorThumbnailTarget} from '../../equipment-preview.ts';
 import {studioThumbnailKey,readStudioThumbnail,rememberStudioThumbnail} from '../../studio/thumbnail-cache.ts';
 
-const targetFor=(p:CampaignOperator):OperatorThumbnailTarget=>({kind:'operator',portrait:true,
+const targetFor=(p:CampaignOperator,full:boolean):OperatorThumbnailTarget=>({kind:'operator',...(full?{}:{portrait:true as const}),
  weapon:p.weapon,appearanceSeed:p.appearanceSeed,equipment:p.loadout,
  weaponConfiguration:p.weaponConfiguration,wardrobe:p.wardrobe,magazines:p.magazines??[]});
 /** Static portraits from committed wardrobe and equipment, not fictional faces.
@@ -17,9 +17,10 @@ export function createCampaignPortraits(){
   const current=()=>token===revision&&root.isConnected&&!root.hidden;
   const groups=new Map<string,{person:CampaignOperator;target:OperatorThumbnailTarget;hosts:HTMLElement[]}>();
   for(const host of root.querySelectorAll<HTMLElement>('[data-campaign-portrait]')){
+   if(host.closest('[hidden]')||!host.getClientRects().length)continue;
    const person=c.operators.find(p=>p.id===host.dataset.campaignPortrait);
    if(!person)continue;
-   const target=targetFor(person),key=studioThumbnailKey(null,target);
+   const target=targetFor(person,host.dataset.campaignPortraitFrame==='full'),key=studioThumbnailKey(null,target);
    const group=groups.get(key);
    if(group)group.hosts.push(host);else groups.set(key,{person,target,hosts:[host]});
   }
@@ -33,6 +34,7 @@ export function createCampaignPortraits(){
   for(const [key,g] of groups){
    const hit=readStudioThumbnail(cache,key);
    if(hit){show(g.hosts,hit);groups.delete(key);}
+   else for(const host of g.hosts)host.dataset.portraitState='loading';
   }
   if(!groups.size)return;
   tail=tail.catch(()=>{}).then(async()=>{
