@@ -12,7 +12,7 @@ import {isDispatchPilot,mayChooseCampaignContent}
  from './dispatch-campaign-eligibility.ts';
 import {campaignIncidentView} from './dispatch-incident-view.ts';
 import {dispatchCaseDossier} from './dispatch-case-dossier.ts';
-import {graphLocationLabel,graphCaseLabel,graphSourceNarrative} from './dispatch-campaign-graph.ts';
+import {graphLocationLabel,graphSourceNarrative} from './dispatch-campaign-graph.ts';
 import {focusCampaignDetail} from './ui/campaign/focused-detail.ts';
 import {createCampaignPortraits} from './ui/campaign/operator-portraits.ts';
 import {dispatchCaseCloseout} from './dispatch-case-closeout.ts';
@@ -1252,9 +1252,24 @@ export class CampaignScreen{
   }
   main.append(grid);
   const chronicle=node('section','campaign-section campaign-chronicle');
-  chronicle.append(node('h2','','UNIT CHRONICLE'));
+  if(isDispatchPilot(c)){
+   const dept=c.dispatchDepartment??initialDispatchDepartment();
+   const glance=node('div','campaign-service-glance');
+   const openInvestigations=new Set(c.contracts.filter(k=>k.graph&&
+    (k.status==='accepted'||k.status==='available'&&k.deadline>=c.day)).map(k=>k.graph!.rootId)).size;
+   for(const [label,value] of [
+    ['DEPARTMENT STANDING',dept.standing+'/100'],
+    ['RESPONSES COMPLETED',String(dept.successful)],
+    ['ACTIVE PERSONNEL',String(activeOperators.length)],
+    ['OPEN INVESTIGATIONS',String(openInvestigations)]
+   ]){
+    const cell=node('div');cell.append(node('small','',label),node('strong','',value));glance.append(cell);
+   }
+   chronicle.append(glance);
+   chronicle.append(node('h2','','SERVICE RECORD'));
+  }else chronicle.append(node('h2','','UNIT CHRONICLE'));
   if(c.history.length===0)chronicle.append(node('p','campaign-note',
-   'Your unit history will appear here after its first operation.'));
+   'First shift · no completed responses recorded yet.'));
   const recentReports=c.history.slice(-8).reverse();
   const operationBoard=node('div','campaign-operation-board campaign-uxr-record-index');
   const renderOperation=(report:(typeof c.history)[number])=>{
@@ -1370,7 +1385,8 @@ export class CampaignScreen{
    for(const root of roots){
     const cases=c.contracts.filter(k=>k.graph?.rootId===root.id);
     const group=node('details','campaign-investigation-group');
-    group.append(node('summary','',graphCaseLabel(root)??'Investigation'));
+    group.append(node('summary','',campaignIncidentView(c,root).title+
+     (cases.length>1?' · '+cases.length+' REVEALED RESPONSES':'')));
     for(const k of cases){
      const row=node('article','campaign-investigation-entry');
      const status=k.status==='available'&&k.deadline<c.day?'EXPIRED':k.status.toUpperCase();
