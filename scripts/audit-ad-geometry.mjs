@@ -13,7 +13,9 @@ for(const kind of ARCHITECTURAL_FAMILIES){
  for(let seed=0;seed<n;seed++){
   try{
    const site=compileArchitecturalSite(kind,seed,'medium');
-   profiles.push({...describeRoomGeometry(site.rooms),wing:site.planFamily?.includes('outer wing')??false});
+   profiles.push({...describeRoomGeometry(site.rooms),wing:site.planFamily?.includes('outer wing')??false,
+    compound:site.planFamily?.includes('compound alcove')??false,
+    staggered:site.planFamily?.includes('staggered partitions')??false});
   }catch(e){failures.push({kind,seed,error:String(e)});}
  }
  const count=profiles.length;
@@ -24,7 +26,9 @@ for(const kind of ARCHITECTURAL_FAMILIES){
   distinctRoomMixes:new Set(profiles.map(p=>p.roomSignature)).size,
   irregularRoomCount:profiles.reduce((a,p)=>a+p.irregularRooms,0),
   courtyardCount:profiles.filter(p=>p.footprint.courtyards>0).length,
-  outerWingCount:profiles.filter(p=>p.wing).length});
+  outerWingCount:profiles.filter(p=>p.wing).length,
+  staggeredCount:profiles.filter(p=>p.staggered).length,
+  compoundCount:profiles.filter(p=>p.compound).length});
 }
 console.log(JSON.stringify({samplesPerKind:n,results,failures},null,2));
 if(failures.length)process.exitCode=1;
