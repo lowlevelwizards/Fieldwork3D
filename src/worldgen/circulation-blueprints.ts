@@ -17,10 +17,10 @@ const grammars:Partial<Record<BuildingArchetype,readonly Grammar[]>>={
     [null,null,'kitchen','hallway','living'],
     [null,null,'dining','hallway','living']]},
   {pattern:'hub',family:'central family room',widths:[154,162,150],
-   depths:[130,152,125],front:{row:2,col:1},cells:[
+   depths:[130,152,125],front:{row:2,col:2},cells:[
     ['bedroom','bathroom','bedroom'],
-    ['living','living','kitchen'],
-    ['living','foyer','dining']]}
+    ['living','living','living'],
+    ['kitchen','dining','foyer']]}
  ],
  townhouse:[
   {pattern:'branch',family:'transverse domestic hall',widths:[144,72,144],
