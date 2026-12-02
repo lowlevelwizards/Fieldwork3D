@@ -12,6 +12,7 @@ import {fitSpatialProgram} from './spatial-program-fit.ts';
 import {synthesizeFootprint} from './footprint-synthesis.ts';
 import {synthesizeOuterWing} from './outer-wing-synthesis.ts';
 import {roomSideContacts,staggerRoomPartition} from './independent-partitions.ts';
+import {compoundRoomCells} from './compound-room-geometry.ts';
 import {fitFunctionalBaySizes} from './functional-bay-sizing.ts';
 import {relationshipScore,allowSecondaryConnection} from './room-relationships.ts';
 import {chooseCirculationTree} from './privacy-aware-circulation.ts';
@@ -151,11 +152,18 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
  const staggered=kind!=='apartment'&&kind!=='motel'&&scale!=='small'&&scale!=='large'&&
    (seed>>>0)%5===4?staggerRoomPartition(cells,frontage,seed):null;
  if(staggered)cells.forEach((c,i)=>{c.room=staggered[i];});
- const family=b.family+(staggered?' / staggered partitions':'');
+ // AD3 uses the same exact contact compiler. New pieces have no authored
+ // grid coordinates, and are never eligible to become the main entrance.
+ const compound=kind!=='apartment'&&kind!=='motel'&&scale!=='small'&&scale!=='large'&&
+   (seed>>>0)%5===1?compoundRoomCells(cells,frontage,seed):null;
+ if(compound)cells.splice(0,cells.length,...compound);
+ const physicalRooms=staggered||compound?cells.map(c=>c.room):null;
+ const family=b.family+(staggered?' / staggered partitions':'')+
+   (compound?' / compound alcove':'');
  const internal:Edge[]=[],walls:Segment[]=[],doors:Door[]=[];
  const point=(x:number,y:number):Pt=>({x,y});
- const addEdge=(c:Cell,i:number,wall:Segment,orientation:Edge['orientation'])=>{
-  const a=lookup.get(key(c.row,c.col))!,neighbor=cells[i];
+ const addEdge=(a:number,i:number,wall:Segment,orientation:Edge['orientation'])=>{
+  const c=cells[a],neighbor=cells[i];
   // Cashier counter and sales floor form one public retail space, not a
   // separate room that shoppers must open a door to enter.
   const salesCashier=openRetailCheckout&&
@@ -166,7 +174,7 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
  };
  const adj=(c:Cell,row:number,col:number,wall:Segment,orientation:Edge['orientation'])=>{
   const i=lookup.get(key(row,col));if(i===undefined)return false;
-  addEdge(c,i,wall,orientation);return true;
+  addEdge(lookup.get(key(c.row,c.col))!,i,wall,orientation);return true;
  };
  let frontFound=false;
  const emitFront=(c:Cell,south:Segment)=>{
@@ -178,7 +186,7 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
    frontFound=true;
   }else walls.push(south);
  };
- if(staggered){
+ if(physicalRooms){
   // Each occupied interface is emitted once (east/south); north/west
   // emit only exterior spans. Partial overlaps end at real T-junctions.
   for(let i=0;i<cells.length;i++){
@@ -187,11 +195,11 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
     const horizontal=direction==='north'||direction==='south';
     const positive=direction==='east'||direction==='south';
     const coord=horizontal?r.y+(positive?r.h:0):r.x+(positive?r.w:0);
-    for(const contact of roomSideContacts(staggered,i,direction)){
+    for(const contact of roomSideContacts(physicalRooms,i,direction)){
      const wall=horizontal?side(contact.lo,coord,contact.hi,coord):
       side(coord,contact.lo,coord,contact.hi);
      if(contact.neighbor!==undefined){
-      if(positive)addEdge(c,contact.neighbor,wall,horizontal?'horizontal':'vertical');
+      if(positive)addEdge(i,contact.neighbor,wall,horizontal?'horizontal':'vertical');
      }else if(direction==='south')emitFront(c,wall);
      else walls.push(wall);
     }
