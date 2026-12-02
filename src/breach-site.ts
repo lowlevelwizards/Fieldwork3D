@@ -13,6 +13,7 @@ import {orientArchitecturalSite,type EntrySide} from './worldgen/site-orientatio
 import {buildingIdentity} from './worldgen/building-identity.ts';
 import {measureSiteCompleteness,shouldTryAnotherLayout,preferCompleteCandidate} from './worldgen/site-completeness.ts';
 import {repairDoorwayClutter} from './worldgen/doorway-clutter-repair.ts';
+import {reconcileFurnishingFlow} from './worldgen/furnishing-flow-reconciliation.ts';
 import {addAngledInteriorPartition} from './worldgen/angled-interior-partitions.ts';
 import {selectChamferPrototype,chamferPlacementValid} from './worldgen/prototype-chamfer-room.ts';
 import {addDetachedStructure,detachedStructuresReachable} from './worldgen/detached-structures.ts';
@@ -166,7 +167,11 @@ export function generateSite(seed:number,scale:SiteScale='standard',
    // door. Keep this deterministic, conservative and pre-spawn: essential
    // fixtures are never deleted to manufacture a route.
    const furnished=applyArchetype(orientArchitecturalSite(geometry,seed),seed);
-   const accessible=repairDoorwayClutter(furnished).site;
+   const tidied=repairDoorwayClutter(furnished).site;
+   // Only new architectural cohorts receive the bounded corrective pass.
+   const newGeometry=tidied.rooms.some(r=>r.polygon||r.structureId)||
+     /circulation |compound alcove|staggered partitions|outer wing|historic (addition|conversion)/.test(tidied.planFamily??'');
+   const accessible=newGeometry?reconcileFurnishingFlow(tidied).site:tidied;
    // AD7a: use actual furnished geometry, never insert a wall through a
    // fixture or change the rectangular floor/roof disclosure contract.
    const partitioned=(scale==='medium'||scale==='expanded')&&(seed>>>0)%17===7?
