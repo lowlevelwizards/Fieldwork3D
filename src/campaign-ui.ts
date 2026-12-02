@@ -2965,6 +2965,8 @@ export class CampaignScreen{
    add('OPERATIONAL EMPHASIS',
     dossier.situation.emphasis+' · '+dossier.situation.siteScale);
   }else add('OBJECTIVE',view.description,true);
+  const graphLocation=graphLocationLabel(contract);
+  if(graphLocation)add('REPORTED LOCATION',graphLocation,true);
   if(isDispatchPilot(campaign))add('CALL REFERENCE',view.reference);
   if(isDispatchPilot(campaign)&&contract.dispatchCase)
    add('PROPERTY TYPE',contract.dispatchCase.archetype.replace(/-/g,' ').toUpperCase());
