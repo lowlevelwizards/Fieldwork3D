@@ -243,7 +243,7 @@ export class CampaignScreen{
   const openNew=(trigger:HTMLElement)=>showSubpage('NEW CAMPAIGN',
    'Choose a setting, then configure the experience.',trigger,target=>{
     target.append(
-     option('DISPATCH','Police tactical career, historical and creative profiles',
+     option('DISPATCH','Lead a tactical response unit and build its service history',
       this.handlers.newDispatch),
      option('CLASSIC CAMPAIGN','Original persistent Field Operations',
       this.handlers.newCampaign),
@@ -495,7 +495,7 @@ export class CampaignScreen{
   const top=node('div','campaign-head');
   const title=node('div','campaign-heading');
   title.append(node('div','campaign-eyebrow','FIELDWORK / VERDIGRIS'));
-  title.append(node('h1','','OPERATIONS ROOM'));
+  title.append(node('h1','',isDispatchPilot(c)?'HEADQUARTERS':'OPERATIONS ROOM'));
   const rules=effectiveCampaignRules(c).mission;
   // Keep persistent setting and department metadata available without making
   // players read it above every campaign action on a phone.
@@ -1366,7 +1366,8 @@ export class CampaignScreen{
    button('QUICK PLAY (NO CAMPAIGN PROGRESS)',this.handlers.quickPlay));
   utilities.append(utilityContent);footer.append(utilities);
   const overview=node('section','campaign-section campaign-overview');
-  overview.append(node('h2','','OPERATIONS DASHBOARD'));
+  const dispatchHQ=isDispatchPilot(c);
+  overview.append(node('h2','',dispatchHQ?'ON DUTY':'OPERATIONS DASHBOARD'));
   // The first viewport describes a decision instead of showing a lone button.
   const operations=projectOperationsSummary(c);
   const availableContracts=operations.cases;
@@ -1374,7 +1375,7 @@ export class CampaignScreen{
   const nextCard=node('section','campaign-next-action');
   nextCard.append(node('div','campaign-next-action-eyebrow',
    accepted?'DEPLOYMENT IN PROGRESS':
-    leadCase?'EARLIEST DEADLINE · '+availableContracts.length+' OPEN':'NO OPEN ASSIGNMENTS'));
+    leadCase?(dispatchHQ?'NEXT ASSIGNMENT':'EARLIEST DEADLINE')+' · '+availableContracts.length+' OPEN':'NO OPEN ASSIGNMENTS'));
   if(accepted){
    const current=campaignIncidentView(c,accepted);
    nextCard.append(node('h3','',current.title),
@@ -1382,14 +1383,20 @@ export class CampaignScreen{
      accepted.region+' · Assignment accepted · Return to mission planning'));
   }else{
    nextCard.append(node('h3','',
-    leadCase?campaignIncidentView(c,leadCase).title:'NO OPEN CONTRACTS'),
+    leadCase?campaignIncidentView(c,leadCase).title:dispatchHQ?'NO OPEN ASSIGNMENTS':'NO OPEN CONTRACTS'),
     node('p','campaign-note',leadCase?
      leadCase.region+' · '+leadCase.reward+' CR · DUE DAY '+leadCase.deadline:
      'No current assignments to accept. Review records or prepare the team.'));
   }
+  if(dispatchHQ&&leadCase&&!accepted){
+   const dossier=dispatchCaseDossier(c,leadCase);
+   nextCard.append(node('p','campaign-note',dossier?.lead??campaignIncidentView(c,leadCase).description));
+  }
   const nextAction=accepted?
    button('CONTINUE DEPLOYMENT · '+campaignIncidentView(c,accepted).title.toUpperCase(),
     this.handlers.resumeContract,'campaign-primary'):
+   dispatchHQ&&leadCase?
+    button('REVIEW ASSIGNMENT',()=>this.reviewContract(leadCase,c),'campaign-primary'):
    availableContracts.length?
     button('BROWSE CONTRACTS · '+availableContracts.length+' AVAILABLE',
      ()=>activateTab('contracts'),'campaign-primary'):
@@ -1397,6 +1404,9 @@ export class CampaignScreen{
      ()=>activateTab('personnel'),'campaign-primary');
   nextAction.classList.add('campaign-overview-primary-action');
   nextCard.append(nextAction);
+  if(dispatchHQ&&availableContracts.length)
+   nextCard.append(button('VIEW ALL ASSIGNMENTS · '+availableContracts.length,
+    ()=>activateTab('contracts')));
   overview.append(nextCard);
   if(isDispatchPilot(c)){
    const identity=dispatchDepartmentView(c);
@@ -1438,7 +1448,7 @@ export class CampaignScreen{
   }
   // UXR-03: one compact, truthful readiness summary and contextual blockers.
   const readiness=node('section','campaign-readiness campaign-uxr-readiness');
-  readiness.append(node('h2','','DEPLOYMENT STATUS'));
+  readiness.append(node('h2','',dispatchHQ?'TEAM READINESS':'DEPLOYMENT STATUS'));
   const statusStrip=node('div','campaign-uxr-status-strip');
   for(const [value,label] of [
    [operations.ready+'/4','READY'],
@@ -1450,7 +1460,7 @@ export class CampaignScreen{
    cell.append(node('strong','',value),node('span','',label));
    statusStrip.append(cell);
   }
-  readiness.append(statusStrip);
+  if(!dispatchHQ)readiness.append(statusStrip);
   if(!operations.attention.length)
    readiness.append(node('p','campaign-readiness-ok','TEAM READY · NO URGENT LOGISTICS ALERTS'));
   for(const alert of operations.attention){
@@ -1468,8 +1478,18 @@ export class CampaignScreen{
   const workspace=node('div','campaign-overview-workspace');
   const priority=node('div','campaign-overview-priority');
   const support=node('div','campaign-overview-support');
-  priority.append(nextCard,readiness);
-  support.append(shortcuts);
+  if(dispatchHQ){
+   const team=node('section','campaign-readiness campaign-uxr-readiness');
+   team.append(node('h2','','YOUR TEAM · '+operations.ready+'/4 READY'),
+    this.campaignTeamRail(c,id=>{
+     activateTab('personnel');
+     if(id&&validOperators.some(o=>o.id===id))selectOperator(id);
+    }));
+   priority.append(team,nextCard,readiness);
+  }else{
+   priority.append(nextCard,readiness);
+   support.append(shortcuts);
+  }
   const department=overview.querySelector<HTMLElement>('.campaign-department-identity');
   if(department)support.append(department);
   workspace.append(priority,support);
@@ -1533,9 +1553,9 @@ export class CampaignScreen{
    k.status==='available'&&k.deadline>=c.day).length;
   const recordedOperationCount=c.history.length;
   for(const [tab,label,accessible] of [
-   ['overview','Ops','Overview'],['personnel','Squad','Personnel'],
+   ['overview',dispatchHQ?'HQ':'Ops','Overview'],['personnel',dispatchHQ?'Team':'Squad','Personnel'],
    ['contracts','Cases','Contracts'],['logistics','Supply','Logistics'],
-   ['chronicle','Records','Chronicle']
+   ['chronicle',dispatchHQ?'Career':'Records','Chronicle']
   ] as const){
    const panel=sections[tab];
    panel.id='campaign-panel-'+tab;panel.setAttribute('role','tabpanel');
