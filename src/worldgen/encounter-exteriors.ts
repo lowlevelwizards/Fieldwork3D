@@ -1,3 +1,4 @@
+import {overlapsSharedAccess} from './shared-property-exterior.ts';
 /** Optional physically valid exterior occupancy: no free teleport, no
  * automatic front-door ambush, and no off-map spawn. */
 import type {Site,ExteriorZone} from '../breach-site.ts';
@@ -18,6 +19,7 @@ export function assignExteriorOccupants(site:Site,actors:EncounterActorSpec[],
  const exterior:EncounterActorSpec[]=actors.map(a=>({...a}));
  const preferred=zones.filter(z=>z.id!=='arrival-forecourt'&&
   ['service','yard','patio','parking','driveway'].includes(z.kind))
+  .filter(z=>!z.id.startsWith('ad8-access-'))
   .map(z=>({z,k:rng()+((industrial&&z.kind==='service')? .4 : 0)}))
   .sort((a,b)=>b.k-a.k).slice(0,3);
  const maxExterior=Math.min(2,Math.max(1,Math.floor(actors.length/4)));
@@ -32,7 +34,7 @@ export function assignExteriorOccupants(site:Site,actors:EncounterActorSpec[],
    if(count>=maxExterior||attempts>=7)break;
    for(const p of candidates(z)){
     if(++attempts>7)break;
-    if(!exteriorSpawnAllowed(site,z,p)||!passable(p)||
+    if(overlapsSharedAccess(zones,{...p,w:16,h:16})||!exteriorSpawnAllowed(site,z,p)||!passable(p)||
        // An insertion must never start looking directly at a nearby lookout.
        (site.spawn.some(operator=>distance(operator,p)<275&&
         !site.walls.some(w=>segmentsCross({a:operator,b:p},w))))||
