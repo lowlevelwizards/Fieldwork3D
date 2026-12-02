@@ -891,7 +891,8 @@ export class CampaignScreen{
    [c.supplies.ammo,'ROUNDS'],
    [c.supplies.medical,'MEDICAL KITS'],
    [c.supplies.flash,'FLASHBANGS'],
-   [c.supplies.wedges,'DOOR WEDGES']
+   [c.supplies.wedges,'DOOR WEDGES'],
+   [c.supplies.cuffs,'FLEX CUFFS']
   ] as const;
   for(let i=0;i<supplyFacts.length;i++){
    const [count,label]=supplyFacts[i];
@@ -950,7 +951,8 @@ export class CampaignScreen{
    ['60 ROUNDS',120,this.handlers.buyAmmo],
    ['MEDICAL KIT',170,this.handlers.buyMedical],
    ['2 FLASHBANGS',150,this.handlers.buyFlash],
-   [FIELD_STOCK_PACKS.wedges.name,FIELD_STOCK_PACKS.wedges.price,this.handlers.buyWedges]
+   [FIELD_STOCK_PACKS.wedges.name,FIELD_STOCK_PACKS.wedges.price,this.handlers.buyWedges],
+   [FIELD_STOCK_PACKS.cuffs.name,FIELD_STOCK_PACKS.cuffs.price,this.handlers.buyCuffs]
   ] as const){
    const price=isDispatchPilot(c)&&effectiveDispatchSetup(c).economy==='unlimited'?
     'NO CHARGE':cost+' CR';
@@ -963,7 +965,9 @@ export class CampaignScreen{
     (label==='2 FLASHBANGS'&&(!!c.activeContractId||c.supplies.flash>998))||
     (label===FIELD_STOCK_PACKS.wedges.name&&
      (!!c.activeContractId||c.supplies.wedges>
-      FIELD_STOCK_LIMIT-FIELD_STOCK_PACKS.wedges.quantity));
+      FIELD_STOCK_LIMIT-FIELD_STOCK_PACKS.wedges.quantity))||
+    (label===FIELD_STOCK_PACKS.cuffs.name&&
+     (!!c.activeContractId||c.supplies.cuffs>FIELD_STOCK_LIMIT-FIELD_STOCK_PACKS.cuffs.quantity));
    if(buy.disabled){
     const why=label==='2 FLASHBANGS'&&!!c.activeContractId?
      'Unavailable during an active deployment':
@@ -973,7 +977,11 @@ export class CampaignScreen{
       'Finish the active deployment before acquiring field supplies':
      label===FIELD_STOCK_PACKS.wedges.name&&
       c.supplies.wedges>FIELD_STOCK_LIMIT-FIELD_STOCK_PACKS.wedges.quantity?
-      'Door wedge stock full':'Insufficient campaign funds';
+      'Door wedge stock full':
+     label===FIELD_STOCK_PACKS.cuffs.name&&!!c.activeContractId?
+      'Finish the active deployment before acquiring field supplies':
+     label===FIELD_STOCK_PACKS.cuffs.name&&c.supplies.cuffs>FIELD_STOCK_LIMIT-FIELD_STOCK_PACKS.cuffs.quantity?
+      'Flex cuff stock full':'Insufficient campaign funds';
     buy.title=why;
     buy.setAttribute('aria-description',why);
    }
