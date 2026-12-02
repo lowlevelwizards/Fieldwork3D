@@ -137,12 +137,12 @@ async function assessEstablishedCareer(page,name,mobile){
   if(tab==='logistics'){
    const stock=await page.locator('.campaign-logistics-stat strong')
     .allTextContents();
-   check(stock.length===5&&stock.slice(0,3).every(count=>count.trim()==='0'),
+   check(stock.length===4&&stock.slice(0,3).every(count=>count.trim()==='0'),
     name+' exhausted reserves were not restored');
    check(await page.locator('.campaign-uxr-stock-button[aria-pressed="true"]').count()===1,
     name+' selected HQ resource is not identifiable');
    // Zero stock is not automatically an alert: only an actual refill deficit
-   // requires a warning. The five authoritative quantities remain visible.
+   // requires a warning. The four authoritative quantities remain visible.
   }
   if(tab==='chronicle'){
    const recent=page.locator('.campaign-chronicle>.campaign-uxr-record-index');
@@ -311,9 +311,9 @@ async function assess(browser,{name,width,height,mobile}){
     // Keep the case open so the logistics action can test persistent state.
    }
    if(tab==='logistics'){
-    check(await page.locator('.campaign-uxr-stock-button').count()===5,
-     name+' five selectable HQ resources missing');
-    check(await page.locator('.campaign-supply-offer button').count()===5,
+    check(await page.locator('.campaign-uxr-stock-button').count()===4,
+     name+' four selectable HQ resources missing');
+    check(await page.locator('.campaign-supply-offer button').count()===4,
      name+' replenishment actions missing');
     check(await page.locator('.campaign-supply-offer:visible').count()===1,
      name+' more than one purchase option visible');
