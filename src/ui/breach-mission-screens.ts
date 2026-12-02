@@ -10,7 +10,7 @@ import {confirmFieldworkAction} from './fieldwork-controls.ts';
 import {disposeAfterActionPresentation} from './breach-after-action-controller.ts';
 import {team,operationBriefing,type Session} from '../breach-game.ts';
 import {contractThreatIntel,type CampaignState} from '../campaign-state.ts';
-import {graphCaseCause} from '../dispatch-campaign-graph.ts';
+import {graphCaseCause,graphLocationLabel} from '../dispatch-campaign-graph.ts';
 import type {DispatchIncidentContext} from '../dispatch-incident-context.ts';
 import {createBriefingCardModel,type BriefingReport,type BriefingTab}
  from '../briefing/briefing-view-model.ts';
@@ -250,6 +250,8 @@ function syncBriefingCard():void{
    model.followUp??''
  ].filter(Boolean).join('\n');
  if(incident&&job){
+  const location=graphLocationLabel(job);
+  if(location)ui.briefingCampaignContext.textContent+='\n'+location;
   const cause=graphCaseCause(job);
   if(cause)ui.briefingCampaignContext.textContent+='\n'+cause;
  }
