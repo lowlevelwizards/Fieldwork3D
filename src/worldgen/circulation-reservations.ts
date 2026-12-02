@@ -4,6 +4,7 @@
  * No path search or mutable global state is involved.
  */
 import type {Site,Room} from '../breach-site.ts';
+import {geometryCirculationReservations} from './geometry-circulation.ts';
 import {functionalSpacePlan} from './functional-space.ts';
 import {pointToSegment,type Obstacle,type Pt} from '../breach-core.ts';
 export type CirculationReservation={
@@ -11,7 +12,7 @@ export type CirculationReservation={
  from:Pt;to:Pt;radius:number;
 };
 type SiteGeometry=Pick<Site,'rooms'|'doors'|'openings'> &
- Partial<Pick<Site,'archetype'|'walls'>>;
+ Partial<Pick<Site,'archetype'|'walls'|'planFamily'>>;
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n));
 const inBounds=(p:Pt,r:Room,margin=1)=>p.x>=r.x+margin&&
  p.x<=r.x+r.w-margin&&p.y>=r.y+margin&&p.y<=r.y+r.h-margin;
@@ -100,7 +101,7 @@ export function circulationReservations(site:SiteGeometry):CirculationReservatio
     roomId:room.id,kind:'through-route',from,to:center,radius:12});
   }
  }
- return result;
+ return [...result,...geometryCirculationReservations(site)];
 }
 export function overlapsCirculationReservation(
  obstacle:Pick<Obstacle,'x'|'y'|'w'|'h'>,
