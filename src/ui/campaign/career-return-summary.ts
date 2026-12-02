@@ -1,0 +1,30 @@
+/** CE8: read-only career return summary; never settle or award a result. */
+import type {CampaignState,Contract} from '../../campaign-state.ts';
+import {campaignIncidentView} from '../../dispatch-incident-view.ts';
+
+export function projectCareerReturn(c:CampaignState){
+ const report=c.history.at(-1);
+ if(!report)return null;
+ const contract=c.contracts.find(k=>k.id===report.contractId);
+ const title=contract?campaignIncidentView(c,contract).title:'Previous operation';
+ const headline=report.disposition==='withdrawn'?'Team withdrew':
+  report.outcome==='success'?'Assignment completed':'Assignment unresolved';
+ const participants=new Set(report.participatingIds);
+ const recovering=c.operators.filter(o=>participants.has(o.id)&&o.recoveryDays>0&&
+  o.status!=='lost'&&o.status!=='retired');
+ const missing=c.operators.filter(o=>participants.has(o.id)&&o.status==='lost');
+ const linked=c.contracts.filter(k=>k.followUpOf===report.contractId&&
+  k.status==='available'&&k.deadline>=c.day)
+  .sort((a,b)=>a.deadline-b.deadline||a.id.localeCompare(b.id));
+ const caseTitle=(k:Contract)=>campaignIncidentView(c,k).title;
+ const evidence=typeof report.intelRecovered==='number'&&Number.isFinite(report.intelRecovered)?
+  Math.max(0,Math.floor(report.intelRecovered)):null;
+ return {reportId:report.id,title,headline,day:report.day,
+  objective:report.objective?'Objective recorded complete':'Objective recorded incomplete',
+  evidence,standingDelta:report.dispatchCareer?.standingDelta??null,
+  recovering:recovering.map(o=>({id:o.id,name:o.callsign,days:o.recoveryDays})),
+  missing:missing.map(o=>({id:o.id,name:o.callsign})),
+  linked:linked.map(k=>({id:k.id,title:caseTitle(k),deadline:k.deadline,
+   recovery:!!k.recoveryOperatorId})),
+  funding:report.dispatchCareer?.operatingSupport??null};
+}
