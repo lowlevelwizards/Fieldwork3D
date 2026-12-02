@@ -5,11 +5,19 @@ import type {BuildingArchetype} from './breach-site.ts';
 import {validDispatchCase} from './dispatch-case-contract.ts';
 import {validRecoveredIntelReceipt} from './breach-optional-intel.ts';
 
-type NodeId='opening'|'records'|'contact'|'conclusion';
+type NodeId='opening'|'records'|'contact'|'verification'|'conclusion';
 type Trigger='records'|'communications'|'objective';
 type NodeSpec={kind:Contract['kind'];incidentId:string;archetype:BuildingArchetype;
  scale:Contract['scale'];risk:Contract['risk']};
-type Template={label:string;opening:NodeSpec;records:NodeSpec;contact:NodeSpec;conclusion:NodeSpec};
+type Edge={from:NodeId;to:NodeId;trigger:Trigger};
+type Template={label:string;opening:NodeSpec;records:NodeSpec;contact:NodeSpec;conclusion:NodeSpec;
+ verification?:NodeSpec;edges?:readonly Edge[]};
+const defaultEdges:readonly Edge[]=[
+ {from:'opening',to:'records',trigger:'records'},
+ {from:'opening',to:'contact',trigger:'communications'},
+ {from:'records',to:'conclusion',trigger:'objective'},
+ {from:'contact',to:'conclusion',trigger:'objective'}
+];
 const node=(kind:Contract['kind'],incidentId:string,archetype:BuildingArchetype,
  scale:Contract['scale'],risk:Contract['risk']):NodeSpec=>({kind,incidentId,archetype,scale,risk});
 const commercial=(opening:NodeSpec,label:string):Template=>({label,opening,
@@ -27,34 +35,57 @@ const TEMPLATES={
  'townhouse-response':residential(node('clear','compromised-hideout','townhouse','small',1),'Townhouse site inquiry'),
  'warehouse-response':commercial(node('clear','shipment-security','warehouse','small',1),'Commercial shipment inquiry'),
  'office-response':commercial(node('intel','records-review','office','small',1),'Office records inquiry')
+ // New IDs preserve the exact meaning of already persisted templates.
+ ,'retail-trace-v2':{...commercial(node('clear','after-hours-sweep','retail','small',1),'Retail records trail'),
+  edges:[{from:'opening',to:'records',trigger:'records'},
+   {from:'opening',to:'contact',trigger:'communications'},
+   {from:'records',to:'contact',trigger:'objective'},
+   {from:'contact',to:'conclusion',trigger:'objective'}]}
+ ,'welfare-trace-v2':{...residential(node('rescue','welfare-response','house','small',1),'Welfare contact trail'),
+  verification:node('rescue','isolated-employee','garage','standard',2),
+  edges:[{from:'opening',to:'records',trigger:'records'},
+   {from:'opening',to:'contact',trigger:'communications'},
+   {from:'records',to:'verification',trigger:'objective'},
+   {from:'contact',to:'verification',trigger:'objective'},
+   {from:'verification',to:'conclusion',trigger:'objective'}]}
+ ,'shipment-trace-v2':{...commercial(node('clear','shipment-security','warehouse','small',1),'Shipment documentation trail'),
+  verification:node('intel','equipment-trace','garage','standard',2),
+  edges:[{from:'opening',to:'records',trigger:'records'},
+   {from:'opening',to:'contact',trigger:'communications'},
+   {from:'records',to:'verification',trigger:'records'},
+   {from:'verification',to:'conclusion',trigger:'objective'},
+   {from:'contact',to:'conclusion',trigger:'objective'}]}
 } satisfies Record<string,Template>;
 type TemplateId=keyof typeof TEMPLATES;
-type Source={contractId:string;trigger:Trigger};
+export type GraphSource={contractId:string;trigger:Trigger;receiptId?:string};
+type Source=GraphSource;
 export type DispatchGraphCaseV1={version:1;templateId:TemplateId;rootId:string;
  nodeId:NodeId;sources:Source[]};
-const ids=Object.keys(TEMPLATES) as TemplateId[];
-const nodeIds:readonly NodeId[]=['opening','records','contact','conclusion'];
+const legacyIds:TemplateId[]=['shop-response','house-response','apartment-response','townhouse-response','warehouse-response','office-response'];
+const ids:TemplateId[]=['retail-trace-v2','welfare-trace-v2','apartment-response','townhouse-response','shipment-trace-v2','office-response'];
+const nodeIds:readonly NodeId[]=['opening','records','contact','conclusion','verification'];
+const templateFor=(id:TemplateId):Template=>TEMPLATES[id];
+const edgesFor=(id:TemplateId)=>templateFor(id).edges??defaultEdges;
 const hash=(value:number)=>{let x=value>>>0;x=Math.imul(x^(x>>>16),0x7feb352d);
  x=Math.imul(x^(x>>>15),0x846ca68b);return (x^(x>>>16))>>>0;};
 const caseId=(root:string,id:NodeId)=>id==='opening'?root:root+'-cg-'+id;
-const triggers:Readonly<Record<NodeId,readonly Trigger[]>>={
- opening:[],records:['records'],contact:['communications'],conclusion:['objective']
-};
+
 export function validDispatchGraphCase(value:unknown,contract:Contract):value is DispatchGraphCaseV1{
  if(!value||typeof value!=='object'||Array.isArray(value))return false;
  const g=value as DispatchGraphCaseV1;
  if(Object.keys(g).length!==5||g.version!==1||!Object.hasOwn(TEMPLATES,g.templateId)||
   typeof g.rootId!=='string'||!g.rootId||g.rootId.length>160||!nodeIds.includes(g.nodeId)||
   contract.id!==caseId(g.rootId,g.nodeId)||!Array.isArray(g.sources)||g.sources.length>2)return false;
- const spec=TEMPLATES[g.templateId][g.nodeId];
- if(contract.kind!==spec.kind||contract.scale!==spec.scale||contract.risk!==spec.risk||
+ const spec=templateFor(g.templateId)[g.nodeId];
+ if(!spec||contract.kind!==spec.kind||contract.scale!==spec.scale||contract.risk!==spec.risk||
   contract.dispatchCase?.incidentId!==spec.incidentId||contract.dispatchCase?.archetype!==spec.archetype)return false;
  if(g.nodeId==='opening')return g.sources.length===0&&!contract.followUpOf;
  if(!g.sources.length||contract.followUpOf!==g.sources[0]?.contractId)return false;
  return new Set(g.sources.map(s=>s?.contractId)).size===g.sources.length&&g.sources.every(s=>
-  !!s&&Object.keys(s).length===2&&triggers[g.nodeId].includes(s.trigger)&&
-  (g.nodeId==='conclusion'?[caseId(g.rootId,'records'),caseId(g.rootId,'contact')].includes(s.contractId):
-   s.contractId===g.rootId));
+  !!s&&Object.keys(s).every(key=>['contractId','trigger','receiptId'].includes(key))&&
+  edgesFor(g.templateId).some(e=>e.to===g.nodeId&&e.trigger===s.trigger&&caseId(g.rootId,e.from)===s.contractId)&&
+  (s.receiptId===undefined?(!g.templateId.endsWith('-v2')||s.trigger==='objective'):
+   s.trigger!=='objective'&&typeof s.receiptId==='string'&&s.receiptId.length>0&&s.receiptId.length<=200));
 }
 const descriptions:Record<Contract['kind'],string>={
  clear:'Secure the designated site.',intel:'Recover the designated intelligence package and extract.',
@@ -62,7 +93,8 @@ const descriptions:Record<Contract['kind'],string>={
  hold:'Secure and hold the designated location.'
 };
 function materialize(base:Contract,templateId:TemplateId,rootId:string,nodeId:NodeId,sources:Source[]):Contract{
- const spec=TEMPLATES[templateId][nodeId];
+ const spec=templateFor(templateId)[nodeId];
+ if(!spec)throw Error('Missing investigation node');
  const graph:DispatchGraphCaseV1={version:1,templateId,rootId,nodeId,sources};
  const dispatchCase={version:1 as const,incidentId:spec.incidentId,archetype:spec.archetype};
  if(!validDispatchCase(dispatchCase,spec.kind))throw Error('Incompatible authored investigation node');
@@ -71,12 +103,13 @@ function materialize(base:Contract,templateId:TemplateId,rootId:string,nodeId:No
   ...(sources.length?{followUpOf:sources[0].contractId}:{})};
 }
 /** All day-one choices are compact. The player cannot bypass size by choosing another case. */
-export function graphOpeningOffers(c:CampaignState):CampaignState{
+export function graphOpeningOffers(c:CampaignState,legacy=false):CampaignState{
  const open=c.contracts.filter(k=>k.status==='available').sort((a,b)=>a.deadline-b.deadline||a.id.localeCompare(b.id));
  if(!open.length||open.some(k=>k.graph))return c;
- const offset=hash(c.seed^0x78a45b19)%ids.length;
+ const pool=legacy?legacyIds:ids;
+ const offset=hash(c.seed^0x78a45b19)%pool.length;
  const replacements=new Map(open.map((k,i)=>{
-  const template=ids[(offset+i)%ids.length];
+  const template=pool[(offset+i)%pool.length];
   return [k.id,materialize({...k,region:'Verdigris City',intel:'floor-plan',
    objectiveIntel:'confirmed',reward:470,deadline:c.day+2},template,k.id,'opening',[])];
  }));
@@ -99,15 +132,16 @@ export function advanceDispatchGraph(contracts:Contract[],parent:Contract,r:Camp
  const g=parent.graph;
  if(!g||!validDispatchGraphCase(g,parent))return contracts;
  const receipts=Array.isArray(r.recoveredEvidence)?r.recoveredEvidence.filter(validRecoveredIntelReceipt):[];
- const targets:{id:NodeId;trigger:Trigger}[]=[];
- if(g.nodeId==='opening'){
-  if(receipts.some(x=>x.kind==='documents'||x.kind==='digital'))targets.push({id:'records',trigger:'records'});
-  if(receipts.some(x=>x.kind==='communications'))targets.push({id:'contact',trigger:'communications'});
- }else if((g.nodeId==='records'||g.nodeId==='contact')&&r.outcome==='success'&&r.objective)
-  targets.push({id:'conclusion',trigger:'objective'});
+ const targets=edgesFor(g.templateId).filter(e=>e.from===g.nodeId).flatMap(e=>{
+  const receipt=receipts.filter(x=>e.trigger==='records'?(x.kind==='documents'||x.kind==='digital'):
+   e.trigger==='communications'&&x.kind==='communications').sort((a,b)=>a.id.localeCompare(b.id))[0];
+  if(e.trigger==='objective'?r.outcome!=='success'||!r.objective:!receipt)return [];
+  return [{id:e.to,trigger:e.trigger,receiptId:receipt?.id}];
+ });
  let out=[...contracts];
  for(const target of targets){
-  const id=caseId(g.rootId,target.id),source={contractId:parent.id,trigger:target.trigger};
+  const id=caseId(g.rootId,target.id),source:Source={contractId:parent.id,trigger:target.trigger,
+   ...(target.receiptId?{receiptId:target.receiptId}:{})};
   const existing=out.find(k=>k.id===id);
   if(existing){
    if(existing.graph&&existing.graph.rootId===g.rootId&&
@@ -115,7 +149,9 @@ export function advanceDispatchGraph(contracts:Contract[],parent:Contract,r:Camp
     out=out.map(k=>k.id===id?{...k,graph:{...existing.graph!,sources:[...existing.graph!.sources,source]}}:k);
    continue;
   }
-  const seed=hash(parent.seed^hash(day)^hash(nodeIds.indexOf(target.id)+97))||1;
+  const root=out.find(k=>k.id===g.rootId);
+  // Node seed is independent of the path and day that first revealed it.
+  const seed=hash((root?.seed??parent.seed)^hash(nodeIds.indexOf(target.id)+97))||1;
   const base:Contract={id,seed,kind:'intel',scale:'standard',region:parent.region,
    title:'Related inquiry',description:'',risk:2,intel:'scouted',objectiveIntel:'approximate',
    reward:target.id==='conclusion'?930:700,deadline:day+5,status:'available'};
