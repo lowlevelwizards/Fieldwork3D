@@ -55,8 +55,20 @@ export function detachedStructuresReachable(site:Site):boolean{
  const secondary=site.rooms.filter(r=>r.structureId);
  if(!secondary.length)return true;
  const origin=site.spawn[0];if(!origin)return false;
- return withTemporarySiteGeometry(site,()=>passable(origin)&&secondary.every(r=>{
+ return withTemporarySiteGeometry(site,()=>{
+  // Verify every new portal independently, not just one fortunate route
+  // into the secondary building. Both standing approaches must be clear.
+  const doors=site.doors.filter(d=>d.id.startsWith('AD8-'));
+  if(!doors.length||!doors.every(d=>{
+   const dx=d.b.x-d.a.x,dy=d.b.y-d.a.y,len=Math.hypot(dx,dy);
+   if(Math.abs(len-ordinaryDoorOpeningWidth(d.id))>.01)return false;
+   const m=p((d.a.x+d.b.x)/2,(d.a.y+d.b.y)/2);
+   const a=p(m.x-dy/len*20,m.y+dx/len*20),b=p(m.x+dy/len*20,m.y-dx/len*20);
+   return passable(m)&&passable(a)&&passable(b);
+  }))return false;
+  return passable(origin)&&secondary.every(r=>{
   const points=[.28,.5,.72].flatMap(v=>[.28,.5,.72].map(u=>p(r.x+r.w*u,r.y+r.h*v)));
   return points.some(q=>passable(q)&&route(origin,q).length>0);
- }));
+  });
+ });
 }
