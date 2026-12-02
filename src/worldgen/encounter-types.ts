@@ -19,6 +19,8 @@ export type EncounterContext = {
   mission?:OperationKind;
   /** Only Campaign supplies a contract risk. */
   risk?:1|2|3;
+  /** CG10: bounded campaign-only distribution bias, not additional population. */
+  campaignPressure?:'heightened';
   /** Quick Play adjusts population only, not AI intelligence or accuracy. */
   presence?:'light'|'typical'|'heavy';
   /** Ambient bystanders are separate from mandatory rescue objectives. */
