@@ -13,6 +13,7 @@ import {synthesizeFootprint} from './footprint-synthesis.ts';
 import {synthesizeOuterWing} from './outer-wing-synthesis.ts';
 import {roomSideContacts,staggerRoomPartition} from './independent-partitions.ts';
 import {compoundRoomCells} from './compound-room-geometry.ts';
+import {evolveConstruction} from './construction-history.ts';
 import {circulationBlueprint,circulationHubRole} from './circulation-blueprints.ts';
 import {fitFunctionalBaySizes} from './functional-bay-sizing.ts';
 import {relationshipScore,allowSecondaryConnection} from './room-relationships.ts';
@@ -112,8 +113,13 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
  // AD1: bounded outer-wing trials on medium/legacy maps. Leave compact
  // small and large authored programs untouched until their separate audit.
  const setback=!circulationPlan&&seed%3===0?synthesizeFootprint(functional,seed):functional;
- const authored=scale!=='small'&&scale!=='large'&&(seed>>>0)%5===2?
+ const massing=scale!=='small'&&scale!=='large'&&(seed>>>0)%5===2?
    synthesizeOuterWing(setback,seed):setback;
+ // AD6: a separate medium/expanded cohort evolves its existing building
+ // instead of replacing the core program. Compact and large scale budgets
+ // remain governed by their dedicated authored plans.
+ const authored=(scale==='medium'||scale==='expanded')&&(seed>>>0)%5===0?
+   evolveConstruction(massing,seed):massing;
  // Compact buildings use the identical architectural grammar, with smaller
  // habitable rooms while preserving the minimum operator aperture clearance.
  const basePlan:Blueprint=scale!=='standard'?authored:{
