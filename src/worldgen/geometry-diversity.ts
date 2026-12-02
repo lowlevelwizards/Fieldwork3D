@@ -4,6 +4,7 @@
  * silhouette. Aspect buckets are deliberately coarse (not seed-scale noise).
  */
 import type {Room} from '../breach-site.ts';
+import {roomFloorArea,roomBoundarySegments} from './room-footprint.ts';
 import type {Blueprint} from './architectural-program.ts';
 type Rect=Pick<Room,'x'|'y'|'w'|'h'>;
 type Grid=boolean[][];
@@ -75,7 +76,18 @@ export function describeRoomGeometry(rooms:readonly Room[]){
   zones.set(key,[...(zones.get(key)??[]),r]);
  }
  const profiles=[...zones.values()].map(parts=>describeGeometry(parts));
- return {footprint:describeGeometry(rooms),roomCount:profiles.length,
+ // Polygon rooms in the current pilot replace nonoverlapping rectangular
+ // modules. Preserve historical orthogonal signatures, and report exact
+ // removed floor area and diagonal edge counts separately instead of
+ // pretending the rectangular occupancy grid resolves diagonal boundaries.
+ const polygonRooms=rooms.filter(r=>r.polygon);
+ const clippedArea=polygonRooms.reduce((sum,r)=>sum+r.w*r.h-roomFloorArea(r),0);
+ const diagonalEdges=polygonRooms.reduce((sum,r)=>sum+roomBoundarySegments(r)
+  .filter(s=>s.a.x!==s.b.x&&s.a.y!==s.b.y).length,0);
+ const footprint=describeGeometry(rooms);
+ return {footprint,roomCount:profiles.length,
+  polygonRooms:polygonRooms.length,diagonalEdges,clippedArea,
+  actualFloorArea:footprint.area-clippedArea,
   irregularRooms:profiles.filter(p=>p.concaveCorners>0).length,
   distinctRoomShapes:new Set(profiles.map(p=>p.signature)).size,
   roomSignature:profiles.map(p=>p.signature).sort().join('|')};
