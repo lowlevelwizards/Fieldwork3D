@@ -1,3 +1,4 @@
+import {planSharedPropertyExterior,overlapsPropertyRect,overlapsSharedAccess,isPropertyAccess} from './shared-property-exterior.ts';
 /** Architectural exterior zones share existing tactical bounds.
  * Does not invent a new world coordinate system or dynamic-bound API.
  */
@@ -125,6 +126,13 @@ export function addExteriorProperty(site:Site,seed:number,vehiclePlacement=false
    zones.push({id:'court-'+courts++,kind:industrial?'service':
      residential?'garden':'patio',x:cx,y:cy,w,h});
   }
+ // Shared yards replace generic court patches in the inter-building gap.
+ const shared=planSharedPropertyExterior(site);
+ if(shared.length&&!arrivalRetrofit){
+  for(let i=zones.length-1;i>=0;i--)
+   if(zones[i].id.startsWith('court-')&&shared.some(z=>overlapsPropertyRect(z,zones[i])))zones.splice(i,1);
+  zones.push(...shared);
+ }
  // Author the property frontage ONCE from the final exterior zones.
  // A single geometric road/curb plan drives BOTH placement and presentation.
  // Never introduce extra runtime geometry or a second motor collider.
@@ -161,7 +169,7 @@ export function addExteriorProperty(site:Site,seed:number,vehiclePlacement=false
   ...(arrivalRetrofit?(site.encounter?.actors??[]).flatMap(a=>[a.position,...(a.routine??[])]):[]),
   ...(arrivalRetrofit?(site.encounter?.neutrals??[]).flatMap(a=>[a.position,...(a.routine??[])]):[])];
  const worldBounds=site.bounds??{minX:0,minY:0,maxX:640,maxY:740};
- const placementZones=arrivalRetrofit?modernFront:zones;
+ const placementZones=(arrivalRetrofit?modernFront:zones).filter(z=>!isPropertyAccess(z));
  for(const zone of placementZones){
   const requests=exteriorRoleRequests(kind,zone,seed);
   const budget=exteriorRoleBudget(zone);
@@ -240,6 +248,7 @@ export function addExteriorProperty(site:Site,seed:number,vehiclePlacement=false
     if(doorCenters.some(d=>(d.x-x)**2+(d.y-y)**2<68*68)||
       intersectsExteriorDoorReserve(doorReserves,candidate))continue;
     if(overlapsArrivalLane(site,zone,candidate)||intersectsVehicleParkingReserve(zone,candidate))continue;
+    if(overlapsSharedAccess(zones,candidate))continue;
     if(cover.some(o=>overlaps(o,candidate)))continue;
     cover.push(candidate);acceptedByRole.set(request.role,candidate);accepted=true;break;
    }
@@ -275,6 +284,7 @@ export function addExteriorProperty(site:Site,seed:number,vehiclePlacement=false
      if(overlapsPublicStreetRoad(site,candidate,streetPlan))continue;
      if(protectedPoints.some(p=>Math.abs(p.x-candidate.x)<w/2+23&&
        Math.abs(p.y-candidate.y)<h/2+23))continue;
+     if(overlapsSharedAccess(zones,candidate))continue;
      if(intersectsExteriorDoorReserve(doorReserves,candidate)||cover.some(other=>overlaps(other,candidate)))continue;
      if(site.rooms.some(room=>candidate.x+w/2>room.x&&
        candidate.x-w/2<room.x+room.w&&candidate.y+h/2>room.y&&
@@ -317,6 +327,7 @@ export function addExteriorProperty(site:Site,seed:number,vehiclePlacement=false
          y-canopy.h/2<room.y+room.h+4))continue;
        if(overlapsArrivalLane(site,zone,canopy))continue;
      }
+     if(overlapsSharedAccess(zones,candidate))continue;
      if(cover.some(o=>overlaps(o,candidate)))continue;
      cover.push(candidate);
    }
