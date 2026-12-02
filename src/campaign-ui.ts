@@ -13,6 +13,7 @@ import {isDispatchPilot,mayChooseCampaignContent}
 import {campaignIncidentView} from './dispatch-incident-view.ts';
 import {dispatchCaseDossier} from './dispatch-case-dossier.ts';
 import {graphCaseLabel,graphLocationLabel,graphSourceNarrative} from './dispatch-campaign-graph.ts';
+import {renderVerdigrisMap} from './ui/campaign/verdigris-map.ts';
 import {dispatchCaseCloseout} from './dispatch-case-closeout.ts';
 import {historicalDispatchIncident} from './dispatch-incident-context.ts';
 import {initialDispatchDepartment,dispatchStandingTier}
@@ -132,6 +133,7 @@ export class CampaignScreen{
  private homeTab:'overview'|'personnel'|'contracts'|'logistics'|'chronicle'='overview';
  private selectedSquadOperatorId:string|null=null;
  private selectedCaseId:string|null=null;
+ private mapSelection={campaign:'',root:null as string|null,point:null as string|null};
  private selectedSupplyIndex=0;
  private selectedProcurementPreset='';
  private selectedRecordId:string|null=null;
@@ -469,6 +471,8 @@ export class CampaignScreen{
   main.querySelector<HTMLButtonElement>('.campaign-primary')?.focus({preventScroll:true});
  }
  home(c:CampaignState,slot?:CampaignSlot){
+  if(this.mapSelection.campaign!==c.id||(slot&&slot!==this.currentSlot))
+   this.mapSelection={campaign:c.id,root:null,point:null};
   if(this.introduceNewDispatch&&slot==='dispatch'&&isDispatchPilot(c)){
    this.introduceNewDispatch=false;this.currentSlot=slot;
    this.dispatchIntroduction(c);return;
@@ -1130,6 +1134,13 @@ export class CampaignScreen{
   if(isDispatchPilot(c)){
    const revealed=c.contracts.filter(k=>k.graph);
    if(revealed.length){
+    const city=renderVerdigrisMap(c,k=>{
+     this.selectedCaseId=k.id;
+     this.reviewContract(k,c);
+    },this.mapSelection,(root,point)=>{
+     this.mapSelection={campaign:c.id,root,point};
+    });
+    if(city)jobs.prepend(city);
     const board=node('section','campaign-graph-board');
     board.append(node('h2','','INVESTIGATIONS'),
      node('p','campaign-note','Discovered cases and their recorded connections. Other calls are independent.'));
@@ -1454,7 +1465,7 @@ export class CampaignScreen{
   nextAction.classList.add('campaign-overview-primary-action');
   nextCard.append(nextAction);
   if(dispatchHQ&&availableContracts.length)
-   nextCard.append(button('VIEW ALL ASSIGNMENTS · '+availableContracts.length,
+   nextCard.append(button(c.contracts.some(k=>k.graph)?'OPEN VERDIGRIS CASE MAP':'VIEW ALL ASSIGNMENTS · '+availableContracts.length,
     ()=>activateTab('contracts')));
   overview.append(nextCard);
   if(isDispatchPilot(c)){
