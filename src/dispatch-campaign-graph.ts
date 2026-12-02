@@ -128,16 +128,25 @@ const fictionalStreets=['Mercer Row','Juniper Lane','Foundry Walk','Alder Court'
 const textHash=(s:string)=>[...s].reduce((n,ch)=>Math.imul(n^ch.charCodeAt(0),16777619)>>>0,2166136261);
 /** Derived from a revealed node ID, not world coordinates. Stable across reloads
  * and alternate paths; only fictional Verdigris locations are presented. */
-export function graphLocationLabel(k:Contract):string|null{
+export function graphLocation(k:Contract){
  const g=k.graph;
  if(!g||!validDispatchGraphCase(g,k))return null;
  const h=hash(textHash(g.rootId));
  const index=nodeIds.indexOf(g.nodeId);
- const street=fictionalStreets[(h+index)%fictionalStreets.length];
+ const streetIndex=(h+index)%fictionalStreets.length;
+ const street=fictionalStreets[streetIndex];
  const property=10+((h>>>8)%70)+index*7;
- // Root suffix disambiguates addresses across simultaneously active cases.
- return property+' '+street+' · V-'+g.rootId.split('-').at(-1)?.toUpperCase();
+ // The fictional city is a fixed 2x4 district diagram. Address position
+ // is stable and independent of reveal order, zoom, active cases or day.
+ const x=14+(streetIndex%2)*47+(property%13)*.5;
+ const y=13+Math.floor(streetIndex/2)*24+(property%7)*.55;
+ return {id:k.id,street,property,streetIndex,x,y,
+  label:property+' '+street+' · V-'+g.rootId.split('-').at(-1)?.toUpperCase()};
 }
+export function graphLocationLabel(k:Contract):string|null{
+ return graphLocation(k)?.label??null;
+}
+export const VERDIGRIS_STREETS=fictionalStreets;
 export function graphSourceNarrative(k:Contract,s:GraphSource,report?:CampaignReport):string{
  const location=graphLocationLabel(k);
  if(!location)return graphSourceLabel(s.trigger);
