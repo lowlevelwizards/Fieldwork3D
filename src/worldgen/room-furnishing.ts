@@ -1,4 +1,5 @@
-import {roomContainsRectangle} from './room-footprint.ts';
+import {roomContainsRectangle,roomFloorArea} from './room-footprint.ts';
+import {actualWallAnchors,geometryAwareRoom,prefersWallAnchor} from './geometry-furnishing-anchors.ts';
 /** Deterministic room composition placement.
  * Keeps door swings, enemy/objective positions and circulation clear.
  * Room-centric layout replaces arbitrary scattered cover boxes. */
@@ -111,8 +112,8 @@ function position(room:Room,w:number,h:number,side:Anchor):Pt{
  * Repeated chairs and storage banks are intentional separate objects.
  */
 function activityFurniture(purpose:string,room:Room,items:readonly Item[],subtype=''):Item[]{
- const spacious=room.w*room.h>=22000;
- const large=room.w*room.h>=34000;
+ const spacious=roomFloorArea(room)>=22000;
+ const large=roomFloorArea(room)>=34000;
  const extras:Item[]=[];
  const add=(id:string,anchor:Anchor)=>extras.push({id,anchor});
  switch(purpose){
@@ -415,6 +416,8 @@ export function furnishRooms(site:Site,seed:number):Site{
    const candidates=[
      ...activityClusterCandidates(room,item.id,w,h,fixtures),
      ...relatedFurniturePositions(room,item.id,w,h,zoneFixtures),
+     ...(geometryAwareRoom(site,room)&&prefersWallAnchor(item.id)?
+       actualWallAnchors(room,w,h,site.walls).map(a=>a.position):[]),
      ...order.map(anchor=>position(room,w,h,anchor)),
      ...perimeterPositions(room,w,h),
    ];
