@@ -1458,6 +1458,8 @@ export class CampaignScreen{
   const nextAction=accepted?
    button('CONTINUE DEPLOYMENT · '+campaignIncidentView(c,accepted).title.toUpperCase(),
     this.handlers.resumeContract,'campaign-primary'):
+   duty?.stage==='readiness'?
+    button('REVIEW TEAM READINESS',()=>activateTab('personnel'),'campaign-primary'):
    dispatchHQ&&leadCase?
     button('REVIEW ASSIGNMENT',()=>this.reviewContract(leadCase,c,'RETURN TO HQ'),'campaign-primary'):
    availableContracts.length?
