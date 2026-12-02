@@ -1579,6 +1579,16 @@ export class CampaignScreen{
      }
      update.append(leads);
     }
+    if(returned.newInvestigations.length){
+     const arrivals=node('div','campaign-ce-connected-leads');
+     arrivals.append(node('h3','','NEW INDEPENDENT INVESTIGATION'),
+      node('p','campaign-note','A separate incident has been reported. It is not a discovered connection to the previous response.'));
+     for(const item of returned.newInvestigations){
+      const job=availableContracts.find(k=>k.id===item.id);
+      if(job)arrivals.append(button(item.title,()=>this.reviewContract(job,c,'RETURN TO HQ')));
+     }
+     update.append(arrivals);
+    }
     update.append(button('VIEW OPERATION RECORD',()=>activateTab('chronicle')));
     priority.append(team,update,nextCard,readiness);
    }else priority.append(team,nextCard,readiness);
