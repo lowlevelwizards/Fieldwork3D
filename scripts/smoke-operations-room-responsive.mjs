@@ -330,7 +330,7 @@ async function assess(browser,{name,width,height,mobile}){
     }
     await city.getByRole('button',{name:'REVIEW ASSIGNMENT',exact:true}).click();
     check(await page.locator('.campaign-preflight[role="dialog"]').count()===1,name+' map case review missing');
-    await page.getByRole('button',{name:'RETURN TO CASES',exact:true}).click();
+    await page.getByRole('button',{name:'RETURN TO CONTRACTS',exact:true}).click();
     check(await page.evaluate(()=>localStorage.getItem('fieldwork3d.dispatch-campaign.v1'))===initialDispatchSave,
      name+' browsing the city map mutated the saved campaign');
     const caseInfo=page.locator('.campaign-contract-intelligence').first();
