@@ -491,12 +491,15 @@ function deployCampaignContract(){
 }
 function returnAfterCampaignMission(){
  if(model.mode==='mission'&&(config.getSession().phase==='won'||config.getSession().phase==='lost')){
-  showCampaignHome();return true;
+  showCampaignHome();
+  if(model.campaign)campaignScreen.showCareerDevelopments(model.campaign);
+  return true;
  }
  return false;
 }
 backButton.addEventListener('click',()=>{
  if(model.mode==='mission'&&config.getSession().phase==='running')return;
+ if(returnAfterCampaignMission())return;
  if(model.campaign)showCampaignHome();
  else campaignMenu();
 });
