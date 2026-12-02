@@ -1,4 +1,5 @@
 import {roomContainsRectangle,roomContainsPoint} from './room-footprint.ts';
+import {isGeometryAllocationZone,rankZoneCellsForFixture} from './zone-furnishing-allocation.ts';
 import {actualWallAnchors,geometryAwareRoom,prefersWallAnchor} from './geometry-furnishing-anchors.ts';
 /** Bounded second pass that actually attempts missing essential fixtures.
  * Searches all rectangles of a connected zone; does not invent furniture,
@@ -94,7 +95,9 @@ function recoverPass(site:Input,initial:readonly Obstacle[],
     for(const fixture of alternatives){
      const asset=propDefinition(fixture);
      if(!asset?.solid)continue;
-     for(const room of rooms){
+     const orderedRooms=site.walls&&isGeometryAllocationZone(site,rooms)?
+      rankZoneCellsForFixture({walls:site.walls},rooms,fixture):rooms;
+     for(const room of orderedRooms){
       if(asset.width>room.w-18||asset.depth>room.h-18)continue;
       const spots=[...(site.walls&&geometryAwareRoom(site,room)&&prefersWallAnchor(fixture)?
        actualWallAnchors(room,asset.width,asset.depth,site.walls).map(a=>a.position):[]),
