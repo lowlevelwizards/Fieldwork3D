@@ -403,7 +403,7 @@ test('C8 UI-only disclosure continuity survives in-place campaign refresh',()=>{
  assert.match(home,/const openWorkspaceDetails=wasInOperations\?/);
  assert.match(home,/details\[data-campaign-detail\]\[open\]/);
  assert.match(home,/for\(const detail of this\.root\.querySelectorAll<HTMLDetailsElement>\(/);
- assert.match(home,/detail\.open=openWorkspaceDetails\.has/);
+ assert.match(home,/detail\.open=visibleRoute&&openWorkspaceDetails\.has/);
  for(const key of [
   'campaign-context','more-history','personnel-milestones',
   'service-record','related-cases','closeout-notes',
@@ -417,9 +417,9 @@ test('C8 UI-only disclosure continuity survives in-place campaign refresh',()=>{
 test('C8 browser smoke tests continuity after a real campaign purchase',()=>{
  const script=readFileSync(new URL('../scripts/smoke-operations-room-responsive.mjs',import.meta.url),'utf8');
  assert.match(script,/const purchase=page\.locator\('\.campaign-supply-offer button:enabled'\)/);
- assert.match(script,/campaign context collapsed after purchase/);
- assert.match(script,/case information collapsed after purchase/);
- assert.match(script,/armory requirements collapsed after purchase/);
+ assert.match(script,/closed campaign context reopened after purchase/);
+ assert.match(script,/closed case information reopened after purchase/);
+ assert.match(script,/closed procurement route reopened after purchase/);
 });
 
 test('C9 browser acceptance includes domain-settled campaign persistence scenarios',()=>{
