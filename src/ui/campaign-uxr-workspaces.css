@@ -445,3 +445,59 @@
 .campaign-duty-return>summary{min-height:44px;padding:10px;cursor:pointer;font-size:13px;font-weight:650;overflow-wrap:anywhere}
 .campaign-duty-return>.campaign-ce-return{border:0;margin:0}
 @media(max-width:600px){.campaign-duty-banner{padding:9px 10px}.campaign-duty-banner h2{font-size:16px}}
+
+
+/* CX2: real-model portraits and less dashboard-like primary views. */
+.campaign-portrait-capture{position:fixed;left:-512px;top:0;width:160px;height:224px;opacity:0;pointer-events:none;overflow:hidden}
+.campaign-uxr-slot-avatar[data-campaign-portrait]{font:700 18px var(--fw-font-display);background:#263830}
+.campaign-operator-portrait{display:block;width:100%;height:100%;object-fit:cover;object-position:center 36%}
+.campaign-uxr-slot-avatar[data-portrait-state="unavailable"]{color:var(--fw-text-muted)}
+.campaign-intro-compact{gap:12px;padding:6px 0}
+.campaign-intro-compact .campaign-creator-review{background:transparent;border:0;padding:0;gap:8px}
+.campaign-intro-compact .campaign-creator-review h2,
+.campaign-intro-compact .campaign-creator-review h3,
+.campaign-intro-compact .campaign-creator-review p{margin:0}
+.campaign-intro-compact .campaign-ce-team-rail{margin:0 0 8px}
+.campaign-intro-compact .campaign-ce-team-rail .campaign-uxr-slot-avatar{height:clamp(74px,18vw,128px)}
+.campaign-intro-compact .campaign-creator-actions{display:flex;flex-direction:column-reverse;gap:6px}
+.campaign-intro-compact .campaign-creator-actions button{flex:0 0 auto;margin:0}
+.campaign-cx2 .campaign-section{border:0!important;background:transparent!important;padding:0;box-shadow:none}
+.campaign-cx2 .campaign-overview-priority{gap:9px}
+.campaign-cx2 .campaign-readiness{padding:9px;border-radius:5px}
+.campaign-cx2 .campaign-next-action{padding:12px}
+.campaign-cx2 .campaign-personnel-workspace .campaign-assignment{margin:0;padding:0}
+.campaign-cx2 .campaign-personnel-workspace .campaign-assignment-slots{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.campaign-cx2 .campaign-personnel-workspace .campaign-uxr-slot-main{min-height:0;padding:6px 4px;gap:4px;align-items:center;text-align:center}
+.campaign-cx2 .campaign-personnel-workspace .campaign-uxr-slot-top{justify-content:center;gap:3px;flex-wrap:wrap;font-size:10px}
+.campaign-cx2 .campaign-personnel-workspace .campaign-uxr-slot-avatar{width:100%;height:clamp(65px,18vw,100px)}
+.campaign-cx2 .campaign-personnel-workspace .campaign-uxr-slot-main>strong{font-size:clamp(11px,3.5vw,18px)}
+.campaign-cx2 .campaign-personnel-workspace .campaign-uxr-slot-main>small{font-size:9px}
+.campaign-cx2 .campaign-personnel-workspace .campaign-uxr-slot-change{min-height:44px;font-size:10px}
+.campaign-cx2 .campaign-logistics-supply-panel .campaign-logistics-stats.campaign-uxr-stock{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.campaign-cx2 .campaign-uxr-stock-button{padding:7px 5px;min-height:62px}
+.campaign-cx2 .campaign-uxr-stock-button span{font-size:10px;overflow-wrap:anywhere;white-space:normal}
+.campaign-cx2 .campaign-refill-satisfied{background:transparent;border:0;padding:4px 0}
+.campaign-cx2 .campaign-refill-satisfied .campaign-uxr-refill-breakdown,
+.campaign-cx2 .campaign-refill-satisfied>button:disabled{display:none}
+.campaign-cx2 .campaign-case-browser-compact .campaign-uxr-case-index{padding:2px 0 8px}
+.campaign-cx2 .campaign-case-browser-compact .campaign-contract-board-summary{margin:0 0 3px}
+.campaign-preflight-compact .campaign-preflight-primary{gap:5px}
+.campaign-preflight-compact .campaign-preflight-primary .campaign-preflight-field{border:0;background:transparent;padding:5px 0}
+.campaign-preflight-compact .campaign-preflight-primary .campaign-preflight-field p{margin:3px 0}
+.campaign-preflight-compact .campaign-preflight-roster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px;margin:8px 0}
+.campaign-preflight-compact .campaign-preflight-roster h3{grid-column:1/-1;margin:2px 0}
+.campaign-preflight-compact .campaign-preflight-member{display:grid;justify-content:start;gap:2px;min-height:0;padding:3px 0}
+.campaign-preflight-compact .campaign-preflight-member span{text-align:left}
+.campaign-preflight-compact .campaign-preflight-actions{position:sticky;bottom:0;background:var(--fw-panel-deep);padding:8px 0 0;margin-top:6px}
+.campaign-preflight-compact .campaign-preflight-commit-note{margin:5px 0}
+@media(max-width:640px){
+ .campaign-screen:has(.campaign-cx2){padding-bottom:calc(68px + env(safe-area-inset-bottom))}
+ .campaign-cx2 .campaign-tabs{position:fixed;inset:auto 0 0;z-index:10;margin:0;padding:6px max(8px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));border-top:1px solid var(--fw-panel-border);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+ .campaign-cx2 .campaign-tab{padding:6px 3px;font-size:12px}
+ .campaign-cx2 .campaign-head h1{font-size:25px;margin:3px 0 4px}
+ .campaign-cx2 .campaign-funds{margin:4px 0 9px}
+ .campaign-cx2 .campaign-preparation-return button{margin:0 0 7px}
+ .campaign-preflight-compact{padding:13px;max-height:calc(100dvh - 36px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+ .campaign-preflight-compact h2{margin:3px 0 7px}
+ .campaign-preflight-compact .campaign-preflight-actions{flex-direction:row}
+}
