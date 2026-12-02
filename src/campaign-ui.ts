@@ -12,7 +12,8 @@ import {isDispatchPilot,mayChooseCampaignContent}
  from './dispatch-campaign-eligibility.ts';
 import {campaignIncidentView} from './dispatch-incident-view.ts';
 import {dispatchCaseDossier} from './dispatch-case-dossier.ts';
-import {graphLocationLabel} from './dispatch-campaign-graph.ts';
+import {graphLocationLabel,graphCaseLabel,graphSourceNarrative} from './dispatch-campaign-graph.ts';
+import {focusCampaignDetail} from './ui/campaign/focused-detail.ts';
 import {createCampaignPortraits} from './ui/campaign/operator-portraits.ts';
 import {dispatchCaseCloseout} from './dispatch-case-closeout.ts';
 import {historicalDispatchIncident} from './dispatch-incident-context.ts';
@@ -180,8 +181,8 @@ export class CampaignScreen{
  private workbenchCore:string|null=null;
  private workbenchVisualKey:string|null=null;
  private disposeGallery(){
-  this.portraits.cancel();
   this.equipmentWorkspace.beginRender();
+  this.portraits.cancel();
  }
  private disposePreview(){
   if(this.preview&&this.lastArmoryRenderedId)
@@ -590,6 +591,7 @@ export class CampaignScreen{
     tile.dataset.selected=String(tile.dataset.operatorId===id);
    for(const tile of reserveRail.querySelectorAll<HTMLElement>('.campaign-uxr-reserve'))
     tile.dataset.selected=String(tile.dataset.operatorId===id);
+   if(this.root.isConnected)this.portraits.paint(this.root,c);
   };
   const showSlotPicker=(slot:number)=>{
    if(c.activeContractId)return;
@@ -677,13 +679,15 @@ export class CampaignScreen{
    reserve.dataset.selected=String(p.id===selectedId);
    reserve.setAttribute('aria-label','Inspect reserve '+p.callsign+
     (p.recoveryDays?' · recovering '+p.recoveryDays+' days':' · ready'));
-   reserve.append(node('span','campaign-uxr-reserve-avatar',p.callsign.slice(0,2).toUpperCase()),
+   const reserveAvatar=node('span','campaign-uxr-reserve-avatar',p.callsign.slice(0,2).toUpperCase());
+   reserveAvatar.dataset.campaignPortrait=p.id;
+   reserve.append(reserveAvatar,
     node('strong','',p.callsign),
     node('small','',p.recoveryDays?p.recoveryDays+'D RECOVERY':'READY'));
    reserveTiles.append(reserve);
   }
   reserveRail.append(reserveTiles);
-  rosterPanel.append(reserveRail);
+  if(!isDispatchPilot(c))rosterPanel.append(reserveRail);
   const roster=node('div','campaign-roster campaign-uxr-inspector');
   if(!activeOperators.length)roster.append(node('p','campaign-note',
    'No active operators. Recruit personnel to prepare your next deployment.'));
@@ -691,6 +695,11 @@ export class CampaignScreen{
    const card=node('article','campaign-person');
    card.dataset.operatorId=p.id;
    card.hidden=p.id!==selectedId;
+   if(isDispatchPilot(c)){
+    const model=node('div','campaign-selected-model',p.callsign.slice(0,2));
+    model.dataset.campaignPortrait=p.id;model.dataset.campaignPortraitFrame='full';
+    model.setAttribute('aria-hidden','true');card.append(model);
+   }
    const tools=node('details','campaign-person-expand');
    tools.open=this.expandedOperatorTools.has(p.id)||p.id===selectedId;
    tools.addEventListener('toggle',()=>{
@@ -832,7 +841,7 @@ export class CampaignScreen{
    const look=button('APPEARANCE',()=>this.handlers.openStudio(p.id));
    look.disabled=!!c.activeContractId;
    look.setAttribute('aria-label','Edit '+p.callsign+' appearance in Operator Studio');
-   actions.append(look);
+   if(!isDispatchPilot(c))actions.append(look);
    careActions.append(weaponPick);
    const refill=quoteCampaignOperatorRefill(c,p.id);
    const resupply=button('REFILL '+(refill?.roundsIssued??0)+' ROUNDS · '+
@@ -879,6 +888,14 @@ export class CampaignScreen{
    }
    care.append(careActions);
    tools.append(profile,actions,care);
+   if(isDispatchPilot(c)){
+    focusCampaignDetail(care,p.callsign+' / EQUIPMENT & CARE');
+    const slot=c.squadIds.indexOf(p.id);
+    if(slot>=0){
+     const change=button('CHANGE ASSIGNMENT',()=>showSlotPicker(slot));
+     change.disabled=!!c.activeContractId;actions.append(change);
+    }
+   }
    roster.append(card);
   }
   rosterPanel.append(roster);
@@ -1043,17 +1060,27 @@ export class CampaignScreen{
    procurement.dataset.campaignDetail='weapon-procurement';
    procurement.append(node('summary','','WEAPON PROCUREMENT · '+offerings.length+' MODELS'),inventory);
    logisticsWorkspace.append(procurement);
+   if(isDispatchPilot(c)){
+    focusCampaignDetail(procurement,'ARMORY & PROCUREMENT');
+    focusCampaignDetail(refillBreakdown,'OPERATOR ALLOCATION');
+   }
   logistics.append(logisticsWorkspace);
   const recruit=button('RECRUIT OPERATOR · '+
    (isDispatchPilot(c)&&effectiveDispatchSetup(c).economy==='unlimited'?
     'NO CHARGE':'450 CR'),this.handlers.recruit);
   recruit.disabled=c.operators.length>=32||c.operators.filter(o=>o.status!=='lost'&&o.status!=='retired').length>=8||
    !canAffordCampaignPurchase(c,450)||!!c.activeContractId;
-  personnel.append(recruit);
+  if(isDispatchPilot(c)){
+   const personnelDetail=node('details','campaign-personnel-reserve-route');
+   personnelDetail.append(node('summary','','RESERVES & RECRUITMENT · '+reserves.length),reserveRail,recruit);
+   focusCampaignDetail(personnelDetail,'RESERVES & RECRUITMENT');
+   personnelDetail.addEventListener('toggle',()=>{if(personnelDetail.open)this.portraits.paint(this.root,c);});
+   personnel.append(personnelDetail);
+  }else personnel.append(recruit);
   const notice=node('p','campaign-note',c.history.length?
    'LAST OPERATION: '+c.history[c.history.length-1].grade+' · '+c.history[c.history.length-1].outcome.toUpperCase():
    'No operations completed. Select your first contract.');
-  personnel.append(notice);
+  if(!isDispatchPilot(c))personnel.append(notice);
   grid.append(personnel);
   const jobs=node('section','campaign-section');
   jobs.append(node('h2','',isDispatchPilot(c)?'OPEN ASSIGNMENTS':'AVAILABLE CONTRACTS'));
@@ -1570,8 +1597,8 @@ export class CampaignScreen{
     update.append(button('VIEW OPERATION RECORD',()=>activateTab('chronicle')));
     const detail=node('details','campaign-duty-return');
     detail.dataset.campaignDetail='latest-response-'+returned.reportId;
-    detail.open=returned.linked.length>0||returned.missing.length>0||returned.recovering.length>0;
     detail.append(node('summary','',returned.headline+' · '+returned.title),update);
+    focusCampaignDetail(detail,'LATEST RESPONSE');
     priority.append(team,nextCard,detail,readiness);
    }else priority.append(team,nextCard,readiness);
   }else{
@@ -1579,7 +1606,10 @@ export class CampaignScreen{
    support.append(shortcuts);
   }
   const department=overview.querySelector<HTMLElement>('.campaign-department-identity');
-  if(department)support.append(department);
+  if(department){support.append(department);
+   if(dispatchHQ&&department instanceof HTMLDetailsElement)focusCampaignDetail(department,'DEPARTMENT PROFILE');
+  }
+  if(dispatchHQ)focusCampaignDetail(utilities,'CAMPAIGN SAVES & MODES');
   workspace.append(priority,support);
   overview.append(workspace,footer);
   grid.append(overview,logistics);
@@ -1625,6 +1655,7 @@ export class CampaignScreen{
     trigger.tabIndex=selected?0:-1;
    }
    this.root.scrollTop=0;
+   this.portraits.paint(this.root,c);
   };
   nav.addEventListener('keydown',event=>{
    if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
@@ -1675,14 +1706,20 @@ export class CampaignScreen{
    nav.append(trigger);
   }
   main.insertBefore(nav,grid);
-  if(dispatchHQ)main.classList.add('campaign-cx2');
+  if(dispatchHQ){
+   main.classList.add('campaign-cx2','campaign-cx-screen');
+   top.classList.add('campaign-cx-status');
+   focusCampaignDetail(campaignContext,'CAMPAIGN CONTEXT');
+   // Advanced information lives behind a dedicated secondary screen, not an expanded primary page.
+   for(const detail of jobs.querySelectorAll<HTMLDetailsElement>('.campaign-contract-intelligence'))focusCampaignDetail(detail,'CASE INFORMATION');
+  }
   this.root.append(main);
   this.portraits.paint(this.root,c);
   // The same disclosure identities survive in-place rerenders. Native details
   // keep their own keyboard behavior; re-open only items the user had expanded.
   for(const detail of this.root.querySelectorAll<HTMLDetailsElement>(
    'details[data-campaign-detail]')){
-   if(previousWorkspaceDetails.has(detail.dataset.campaignDetail??''))
+   if(!detail.classList.contains('campaign-focused-entry')&&previousWorkspaceDetails.has(detail.dataset.campaignDetail??''))
     detail.open=openWorkspaceDetails.has(detail.dataset.campaignDetail??'');
   }
   if(restoreScroll>0)this.root.scrollTop=restoreScroll;
