@@ -1,3 +1,4 @@
+import {roomContainsRectangle} from './room-footprint.ts';
 /** Bounded second pass that actually attempts missing essential fixtures.
  * Searches all rectangles of a connected zone; does not invent furniture,
  * shrink assets, ignore door clearances or claim unsatisfied rooms are complete.
@@ -127,6 +128,7 @@ function recoverPass(site:Input,initial:readonly Obstacle[],
         const placed={...candidate,w,h,orientation};
         if(pos.x-w/2<room.x+9||pos.x+w/2>room.x+room.w-9||
           pos.y-h/2<room.y+9||pos.y+h/2>room.y+room.h-9)return false;
+        if(room.polygon&&!roomContainsRectangle(room,{x:pos.x-w/2,y:pos.y-h/2,w,h},9))return false;
         if(retained.some(o=>collides(o,placed)))return false;
         if(overlapsCirculationReservation(placed,
           mandatoryCirculation,room.id))return false;
