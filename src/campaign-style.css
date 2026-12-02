@@ -2688,3 +2688,7 @@ details.campaign-department-identity[open]>*:not(summary){margin:10px 13px 0}
  }
 }
 
+
+/* CE5: inline preparation controls remain compact and touch-accessible. */
+.campaign-preflight-member>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.campaign-preflight-member .campaign-preflight-kit{flex:none;min-width:48px;min-height:44px;margin:0;padding:6px 8px;border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm);background:var(--fw-panel-raised);color:var(--fw-text);font:650 12px var(--fw-font-menu);cursor:pointer}
