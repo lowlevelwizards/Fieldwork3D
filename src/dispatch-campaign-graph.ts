@@ -144,11 +144,18 @@ export function graphSourceNarrative(k:Contract,s:GraphSource,report?:CampaignRe
  const receipt=report?.contractId===s.contractId&&s.receiptId?
   report.recoveredEvidence?.find(r=>r.id===s.receiptId&&validRecoveredIntelReceipt(r)):undefined;
  const item=receipt?(receipt.model??receipt.kind).replaceAll('-',' '):null;
+ const template=k.graph?.templateId;
+ // Authored interpretations are revealed only after settlement, not claims
+ // that the physical prop already displayed a readable address on the map.
+ const recordType=template==='retail-trace-v2'?'a business transaction record':
+  template==='welfare-trace-v2'?'a contact record':
+  template==='shipment-trace-v2'?(k.graph?.nodeId==='verification'?'an equipment provenance record':'a shipment record'):
+  'a related property record';
  const record=s.trigger==='records'?
-  (item?'Recovered '+item:'Recovered records')+' reference a property':
+  (item?'Recovered '+item+' contains ':'Recovered material contains ')+recordType+' referring to':
   s.trigger==='communications'?
-  (item?'Recovered '+item:'Recovered communications')+' reference a contact location':
-  'Following the completed objective, a related response has been authorized at a property';
+  (item?'Recovered '+item:'Recovered communications')+' contains a contact reference for':
+  'Following the completed objective, a related response has been authorized at';
  return record+': '+location+'. This is a reported lead, not confirmation of occupants or shared suspects.';
 }
 export function graphCaseCause(k:Contract):string|null{
@@ -187,7 +194,9 @@ export function advanceDispatchGraph(contracts:Contract[],parent:Contract,r:Camp
   }
   const root=out.find(k=>k.id===g.rootId);
   // Node seed is independent of the path and day that first revealed it.
-  const seed=hash((root?.seed??parent.seed)^hash(nodeIds.indexOf(target.id)+97))||1;
+  const seed=g.templateId.endsWith('-v2')?
+   hash((root?.seed??parent.seed)^hash(nodeIds.indexOf(target.id)+97))||1:
+   hash(parent.seed^hash(day)^hash(nodeIds.indexOf(target.id)+97))||1;
   const base:Contract={id,seed,kind:'intel',scale:'standard',region:parent.region,
    title:'Related inquiry',description:'',risk:2,intel:'scouted',objectiveIntel:'approximate',
    reward:target.id==='conclusion'?930:700,deadline:day+5,status:'available'};
