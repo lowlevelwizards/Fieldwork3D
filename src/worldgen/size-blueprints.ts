@@ -155,11 +155,11 @@ function extendedOffsetWing(kind:BuildingArchetype,medium:Blueprint):Blueprint{
   front:{col:medium.front.col,row:medium.front.row+1}};
 }
 export function sizedBlueprint(kind:BuildingArchetype,seed:number,
- tier:'small'|'large',medium:Blueprint):Blueprint{
+ tier:'small'|'large',medium:Blueprint,architecturalDiversity=true):Blueprint{
  if(tier==='small'){
   // AD5: genuine compact building programs, including the unit-owned small
   // apartment path which delegates to this function before assigning units.
-  if((seed>>>0)%7===6){
+  if(architecturalDiversity&&(seed>>>0)%7===6){
    const tailored=compactArchetypeBlueprint(kind,seed);
    if(tailored)return tailored;
   }

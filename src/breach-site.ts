@@ -107,7 +107,9 @@ export function generateSite(seed:number,scale:SiteScale='standard',
   /** Explicit AD8 pilot override; default is a bounded seed cohort. */
   detachedStructures?:boolean;
   /** Explicit connected property pilot override. */
-  connectedAnnexes?:boolean}={}):Site{
+  connectedAnnexes?:boolean;
+  /** Disable new AD architectural grammars, not a frozen historical engine. */
+  architecturalDiversity?:boolean}={}):Site{
  const kind=generationOptions.archetype??
    (['house','townhouse','apartment','retail','office',
   'garage','warehouse','restaurant','motel','utility','clinic'] as const)
@@ -129,6 +131,8 @@ export function generateSite(seed:number,scale:SiteScale='standard',
  let bestGrade:ReturnType<typeof measureSiteCompleteness>|undefined;
  let firstSuccess=-1;
  let bestUsesNewGeometry=false;
+ let firstLayoutSeed=seed;
+ let fallbackForHardFlow=false;
  const sampleDiversity=shouldSampleTopologyAlternative(seed,scale);
  // Select the same canonical architecture and encounter as the existing
  // generator, then retrofit its finished frontage. Parking may not change
@@ -145,16 +149,21 @@ export function generateSite(seed:number,scale:SiteScale='standard',
   if(firstSuccess>=0&&attempt>firstSuccess+1)break;
   try{
    onProgress?.('layout',attempt);
+   // Reuse the one existing comparison slot for the established grammar
+   // at the same layout seed when the first new architecture is obstructed.
+   const ordinaryFallback=fallbackForHardFlow&&attempt===firstSuccess+1;
+   const allowDiversity=generationOptions.architecturalDiversity!==false&&!ordinaryFallback;
+   const layoutSeed=ordinaryFallback?firstLayoutSeed:seed+attempt*9973;
    const compiled=partitionMotelGuestUnits(
-     compileArchitecturalSite(kind,seed+attempt*9973,scale,subtype,
-       mission,generationOptions.expandedDoorFamilies??scale==='large'));
-   const pilot=generationOptions.chamferPilot===true&&
+     compileArchitecturalSite(kind,layoutSeed,scale,subtype,
+       mission,generationOptions.expandedDoorFamilies??scale==='large',allowDiversity));
+   const pilot=allowDiversity&&generationOptions.chamferPilot===true&&
      generationOptions.vehiclePlacement===false&&!useStreet&&
      (scale==='medium'||scale==='expanded')&&attempt<5;
    const chamfered=pilot?(selectChamferPrototype(compiled,seed+attempt*9973)??compiled):compiled;
    // Separate property grammar from polygon pilots and preserve a final
    // ordinary-layout retry. No private-unit or compact-scale expansion.
-   const propertyCohort=!pilot&&(scale==='medium'||scale==='expanded')&&attempt<5;
+   const propertyCohort=allowDiversity&&!pilot&&(scale==='medium'||scale==='expanded')&&attempt<5;
    const connected=propertyCohort&&(generationOptions.connectedAnnexes??
     (generationOptions.detachedStructures===undefined&&(seed>>>0)%19===12));
    const detached=propertyCohort&&(generationOptions.detachedStructures??((seed>>>0)%19===11));
@@ -175,7 +184,7 @@ export function generateSite(seed:number,scale:SiteScale='standard',
    const accessible=newGeometry?reconcileFurnishingFlow(tidied).site:tidied;
    // AD7a: use actual furnished geometry, never insert a wall through a
    // fixture or change the rectangular floor/roof disclosure contract.
-   const partitioned=(scale==='medium'||scale==='expanded')&&(seed>>>0)%17===7?
+   const partitioned=allowDiversity&&(scale==='medium'||scale==='expanded')&&(seed>>>0)%17===7?
      addAngledInteriorPartition(accessible,seed):accessible;
    const candidate=attachEncounterPlan(partitioned,contextWithIntent);
    if(geometry.rooms.some(r=>r.polygon)&&!chamferPlacementValid(candidate))
@@ -199,6 +208,8 @@ export function generateSite(seed:number,scale:SiteScale='standard',
    }
    if(firstSuccess<0){
     firstSuccess=attempt;
+    firstLayoutSeed=layoutSeed;
+    fallbackForHardFlow=newGeometry&&(grade.hardMobilityIssues??0)>0;
     if(!sampleDiversity&&!shouldTryAnotherLayout(grade,scale)&&
       !(newGeometry&&(grade.hardMobilityIssues??0)>0))
       return finish(candidate);

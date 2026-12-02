@@ -97,14 +97,14 @@ function cutPaired(wall:Segment,id:string,walls:Segment[],doors:Door[],fraction=
 }
 export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
  scale:SiteScale='expanded',subtype='',mission?:OperationKind,
- expandedDoorFamilies=scale==='large'):Site{
+ expandedDoorFamilies=scale==='large',architecturalDiversity=true):Site{
  const baseline=architecturalBlueprint(kind,seed);
- const selected:Blueprint=kind==='apartment'?apartmentUnitBlueprint(seed,scale):
-   scale==='small'||scale==='large'?sizedBlueprint(kind,seed,scale,baseline):baseline;
+ const selected:Blueprint=kind==='apartment'?apartmentUnitBlueprint(seed,scale,architecturalDiversity):
+   scale==='small'||scale==='large'?sizedBlueprint(kind,seed,scale,baseline,architecturalDiversity):baseline;
  // AD4 uses purpose-authored physical circulation as a separate seed cohort.
  // Keep its hall/hub structure intact instead of optimizing it back into a
  // generic room arrangement. Legacy, small and large sizes remain unchanged.
- const circulationPlan=(scale==='medium'||scale==='expanded')&&(seed>>>0)%5===3?
+ const circulationPlan=architecturalDiversity&&(scale==='medium'||scale==='expanded')&&(seed>>>0)%5===3?
    circulationBlueprint(kind,seed):null;
  const program=ensureFacilityProgram(specializeBlueprint(circulationPlan??selected,subtype,seed),scale);
  const functional=circulationPlan?program:fitSpatialProgram(program);
@@ -113,12 +113,12 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
  // AD1: bounded outer-wing trials on medium/legacy maps. Leave compact
  // small and large authored programs untouched until their separate audit.
  const setback=!circulationPlan&&seed%3===0?synthesizeFootprint(functional,seed):functional;
- const massing=scale!=='small'&&scale!=='large'&&(seed>>>0)%5===2?
+ const massing=architecturalDiversity&&scale!=='small'&&scale!=='large'&&(seed>>>0)%5===2?
    synthesizeOuterWing(setback,seed):setback;
  // AD6: a separate medium/expanded cohort evolves its existing building
  // instead of replacing the core program. Compact and large scale budgets
  // remain governed by their dedicated authored plans.
- const authored=(scale==='medium'||scale==='expanded')&&(seed>>>0)%5===0?
+ const authored=architecturalDiversity&&(scale==='medium'||scale==='expanded')&&(seed>>>0)%5===0?
    evolveConstruction(massing,seed):massing;
  // Compact buildings use the identical architectural grammar, with smaller
  // habitable rooms while preserving the minimum operator aperture clearance.
@@ -162,12 +162,12 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
  }
  // AD2 is intentionally orthogonal and bounded: no ownership changes,
  // no exterior shape edits, and no new geometry path for unaffected seeds.
- const staggered=kind!=='apartment'&&kind!=='motel'&&scale!=='small'&&scale!=='large'&&
+ const staggered=architecturalDiversity&&kind!=='apartment'&&kind!=='motel'&&scale!=='small'&&scale!=='large'&&
    (seed>>>0)%5===4?staggerRoomPartition(cells,frontage,seed):null;
  if(staggered)cells.forEach((c,i)=>{c.room=staggered[i];});
  // AD3 uses the same exact contact compiler. New pieces have no authored
  // grid coordinates, and are never eligible to become the main entrance.
- const compound=kind!=='apartment'&&kind!=='motel'&&scale!=='small'&&scale!=='large'&&
+ const compound=architecturalDiversity&&kind!=='apartment'&&kind!=='motel'&&scale!=='small'&&scale!=='large'&&
    (seed>>>0)%5===1?compoundRoomCells(cells,frontage,seed):null;
  if(compound)cells.splice(0,cells.length,...compound);
  const physicalRooms=staggered||compound?cells.map(c=>c.room):null;
