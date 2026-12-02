@@ -12,7 +12,7 @@ import {isDispatchPilot,mayChooseCampaignContent}
  from './dispatch-campaign-eligibility.ts';
 import {campaignIncidentView} from './dispatch-incident-view.ts';
 import {dispatchCaseDossier} from './dispatch-case-dossier.ts';
-import {graphCaseLabel,graphSourceLabel} from './dispatch-campaign-graph.ts';
+import {graphCaseLabel,graphLocationLabel,graphSourceNarrative} from './dispatch-campaign-graph.ts';
 import {dispatchCaseCloseout} from './dispatch-case-closeout.ts';
 import {historicalDispatchIncident} from './dispatch-incident-context.ts';
 import {initialDispatchDepartment,dispatchStandingTier}
@@ -1146,10 +1146,12 @@ export class CampaignScreen{
       const state=k.status==='available'&&k.deadline<c.day?'EXPIRED':k.status.toUpperCase();
       row.append(node('strong','',campaignIncidentView(c,k).title),
        node('small','',state+' · '+(k.dispatchCase?.archetype??'site').toUpperCase()));
+      const location=graphLocationLabel(k);
+      if(location)row.append(node('p','campaign-note',location));
       for(const source of k.graph?.sources??[]){
        const prior=cases.find(x=>x.id===source.contractId);
        row.append(node('p','campaign-note','FROM '+(prior?campaignIncidentView(c,prior).title:'EARLIER RESPONSE')+
-        ' — '+graphSourceLabel(source.trigger)));
+        ' — '+graphSourceNarrative(k,source,c.history.find(r=>r.contractId===source.contractId))));
       }
       if(!accepted&&k.status==='available'&&k.deadline>=c.day)
        row.append(button('REVIEW '+campaignIncidentView(c,k).title,()=>this.reviewContract(k,c)));
@@ -1543,6 +1545,7 @@ export class CampaignScreen{
      node('p','campaign-note',returned.objective));
     if(returned.evidence!==null)update.append(node('p','campaign-note',
      returned.evidence+' VERIFIED INTELLIGENCE ITEMS RECOVERED'));
+    for(const lead of returned.discoveredLeads)update.append(node('p','campaign-note',lead.description));
     if(returned.standingDelta!==null)update.append(node('p','campaign-note',
      'DEPARTMENT STANDING '+(returned.standingDelta>0?'+':'')+returned.standingDelta));
     if(returned.funding)update.append(node('p','campaign-note',
