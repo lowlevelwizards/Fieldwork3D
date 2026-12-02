@@ -21,7 +21,10 @@ import {shouldSampleTopologyAlternative} from './worldgen/topology-diversity.ts'
 import {preferTacticalLayoutCandidate} from './worldgen/tactical-layout-selection.ts';
 import type {EncounterContext,EncounterPlan} from './worldgen/encounter-types.ts';
 export type Room={id:string;zoneId?:string;unitId?:string;x:number;y:number;w:number;h:number;
-  kind:'room'|'hall';tone:number;purpose?:string};
+  kind:'room'|'hall';tone:number;purpose?:string;
+  /** Optional convex world-space floor boundary; rectangles remain default.
+   * Reserved for authored geometry until all consumers pass AD7b gates. */
+  polygon?:Pt[]};
 export type BuildingArchetype='house'|'townhouse'|'apartment'|'retail'|'office'|'garage'|'warehouse'|'restaurant'|'motel'|'utility'|'clinic';
 export type ExteriorZone={id:string;kind:'yard'|'patio'|'driveway'|'service'|'garden'|'parking';x:number;y:number;w:number;h:number;
   /** Optional new-site vehicle row, serialized with the site. Older sites retain their original markings. */
