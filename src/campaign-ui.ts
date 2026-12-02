@@ -12,6 +12,7 @@ import {isDispatchPilot,mayChooseCampaignContent}
  from './dispatch-campaign-eligibility.ts';
 import {campaignIncidentView} from './dispatch-incident-view.ts';
 import {dispatchCaseDossier} from './dispatch-case-dossier.ts';
+import {graphCaseLabel,graphSourceLabel} from './dispatch-campaign-graph.ts';
 import {dispatchCaseCloseout} from './dispatch-case-closeout.ts';
 import {historicalDispatchIncident} from './dispatch-incident-context.ts';
 import {initialDispatchDepartment,dispatchStandingTier}
@@ -1124,6 +1125,39 @@ export class CampaignScreen{
     browser.append(node('p','campaign-contract-board-summary',
      'INTEL '+campaignIntelBalance(c)+' · EARLIEST DEADLINE FIRST'),browseHead,board,indexRail);
     jobs.append(browser);
+   }
+  }
+  if(isDispatchPilot(c)){
+   const revealed=c.contracts.filter(k=>k.graph);
+   if(revealed.length){
+    const board=node('section','campaign-graph-board');
+    board.append(node('h2','','INVESTIGATIONS'),
+     node('p','campaign-note','Discovered cases and their recorded connections. Other calls are independent.'));
+    for(const root of revealed.filter(k=>k.graph?.nodeId==='opening')){
+     const cases=revealed.filter(k=>k.graph?.rootId===root.id);
+     const open=cases.some(k=>k.status==='accepted'||(k.status==='available'&&k.deadline>=c.day));
+     const completed=cases.some(k=>k.graph?.nodeId==='conclusion'&&k.status==='completed');
+     const group=node('details','campaign-graph-group');
+     group.dataset.campaignDetail='graph-'+root.id;
+     group.append(node('summary','',graphCaseLabel(root)+' · '+
+      (open?'ACTIVE':completed?'CONCLUDED':'NO OPEN LEADS')));
+     for(const k of cases){
+      const row=node('div','campaign-graph-node');
+      const state=k.status==='available'&&k.deadline<c.day?'EXPIRED':k.status.toUpperCase();
+      row.append(node('strong','',campaignIncidentView(c,k).title),
+       node('small','',state+' · '+(k.dispatchCase?.archetype??'site').toUpperCase()));
+      for(const source of k.graph?.sources??[]){
+       const prior=cases.find(x=>x.id===source.contractId);
+       row.append(node('p','campaign-note','FROM '+(prior?campaignIncidentView(c,prior).title:'EARLIER RESPONSE')+
+        ' — '+graphSourceLabel(source.trigger)));
+      }
+      if(!accepted&&k.status==='available'&&k.deadline>=c.day)
+       row.append(button('REVIEW '+campaignIncidentView(c,k).title,()=>this.reviewContract(k,c)));
+      group.append(row);
+     }
+     board.append(group);
+    }
+    jobs.append(board);
    }
   }
   grid.append(jobs);
