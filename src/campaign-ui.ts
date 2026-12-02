@@ -73,6 +73,7 @@ import {FieldInventoryUndoHistory} from './equipment-field-undo.ts';
 import {recoveredEvidenceSummary} from './breach-optional-intel.ts';
 import {campaignIntelBalance,contractObjectiveIntel,contractThreatIntel,campaignSquadPresent} from './campaign-state.ts';
 import {projectOperationsSummary} from './ui/campaign/operations-summary.ts';
+import {projectDispatchDuty} from './ui/campaign/dispatch-duty.ts';
 import {projectCareerReturn} from './ui/campaign/career-return-summary.ts';
 import './campaign-style.css';
 import './ui/campaign-uxr-workspaces.css';
@@ -441,6 +442,7 @@ export class CampaignScreen{
   const main=node('main','campaign-shell campaign-creator');
   const identity=dispatchDepartmentView(c);
   const header=node('header');
+  header.classList.add('campaign-duty-header');
   header.append(node('small','','FIELDWORK / DISPATCH · DAY '+c.day),
    node('h1','','MEET YOUR TEAM'));
   main.append(header,node('p','',identity.unit+' · '+identity.period+' REFERENCE'),
@@ -1427,7 +1429,8 @@ export class CampaignScreen{
   // The first viewport describes a decision instead of showing a lone button.
   const operations=projectOperationsSummary(c);
   const availableContracts=operations.cases;
-  const leadCase=operations.leadCase;
+  const duty=dispatchHQ?projectDispatchDuty(c):null;
+  const leadCase=duty?.lead??operations.leadCase;
   const nextCard=node('section','campaign-next-action');
   nextCard.append(node('div','campaign-next-action-eyebrow',
    accepted?'DEPLOYMENT IN PROGRESS':
@@ -1542,6 +1545,10 @@ export class CampaignScreen{
   const priority=node('div','campaign-overview-priority');
   const support=node('div','campaign-overview-support');
   if(dispatchHQ){
+   const shift=node('section','campaign-duty-banner');
+   shift.append(node('div','campaign-duty-kicker','VERDIGRIS / DISPATCH · DAY '+c.day),
+    node('h2','',duty!.title),node('p','campaign-note',duty!.detail));
+   priority.append(shift);
    const team=node('section','campaign-readiness campaign-uxr-readiness');
    team.append(node('h2','','YOUR TEAM · '+operations.ready+'/4 READY'),
     this.campaignTeamRail(c,id=>{
@@ -1590,7 +1597,11 @@ export class CampaignScreen{
      update.append(arrivals);
     }
     update.append(button('VIEW OPERATION RECORD',()=>activateTab('chronicle')));
-    priority.append(team,update,nextCard,readiness);
+    const detail=node('details','campaign-duty-return');
+    detail.dataset.campaignDetail='latest-response-'+returned.reportId;
+    detail.open=returned.linked.length>0||returned.missing.length>0||returned.recovering.length>0;
+    detail.append(node('summary','',returned.headline+' · '+returned.title),update);
+    priority.append(team,nextCard,detail,readiness);
    }else priority.append(team,nextCard,readiness);
   }else{
    priority.append(nextCard,readiness);
