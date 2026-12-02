@@ -1,3 +1,4 @@
+import {roomContainsRectangle} from './room-footprint.ts';
 /** Connected restaurant kitchen stations with a real walkable working face.
  * Reserve complete prep > cooking > wash work lines before generic furnishing.
  */
@@ -10,7 +11,8 @@ const hits=(o:Obstacle,c:Obstacle,gap=6)=>
  Math.abs(o.x-c.x)<(o.w+c.w)/2+gap&&Math.abs(o.y-c.y)<(o.h+c.h)/2+gap;
 const inside=(o:Obstacle,r:Room)=>
  o.x-o.w/2>r.x+9&&o.x+o.w/2<r.x+r.w-9&&
- o.y-o.h/2>r.y+9&&o.y+o.h/2<r.y+r.h-9;
+ o.y-o.h/2>r.y+9&&o.y+o.h/2<r.y+r.h-9&&
+ (!r.polygon||roomContainsRectangle(r,{x:o.x-o.w/2,y:o.y-o.h/2,w:o.w,h:o.h},9));
 export function planKitchenWorklines(site:Site,occupied:readonly Obstacle[]):Obstacle[]{
  if(site.archetype!=='restaurant')return [];
  const protectedPoints:Pt[]=[...site.spawn,...site.enemies,site.objective,
