@@ -1,5 +1,7 @@
 import type {CampaignState,CampaignOperator} from '../../campaign-state.ts';
-import {CampaignKitPreview,type OperatorThumbnailTarget} from '../../equipment-preview.ts';
+import {CampaignKitPreview,type OperatorThumbnailTarget,type EquipmentThumbnailTarget} from '../../equipment-preview.ts';
+import {familyPreset} from '../../equipment-weapon-families.ts';
+import {initialWeaponConfiguration,readWeaponConfiguration} from '../../equipment-weapon-assemblies.ts';
 import {studioThumbnailKey,readStudioThumbnail,rememberStudioThumbnail} from '../../studio/thumbnail-cache.ts';
 
 const targetFor=(p:CampaignOperator,full:boolean):OperatorThumbnailTarget=>({kind:'operator',...(full?{campaignFull:true as const}:{portrait:true as const}),
@@ -15,19 +17,32 @@ export function createCampaignPortraits(){
  function paint(root:HTMLElement,c:CampaignState){
   const token=++revision;
   const current=()=>token===revision&&root.isConnected&&!root.hidden;
-  const groups=new Map<string,{person:CampaignOperator;target:OperatorThumbnailTarget;hosts:HTMLElement[]}>();
-  for(const host of root.querySelectorAll<HTMLElement>('[data-campaign-portrait]')){
+  const groups=new Map<string,{person:CampaignOperator;target:EquipmentThumbnailTarget;hosts:HTMLElement[]}>();
+  const base=c.operators.find(p=>c.squadIds.includes(p.id))??c.operators[0];
+  for(const host of root.querySelectorAll<HTMLElement>('[data-campaign-portrait],[data-campaign-asset]')){
    if(host.closest('[hidden]')||!host.getClientRects().length)continue;
-   const person=c.operators.find(p=>p.id===host.dataset.campaignPortrait);
+   const asset=host.dataset.campaignAsset;
+   const person=asset?base:c.operators.find(p=>p.id===host.dataset.campaignPortrait);
    if(!person)continue;
-   const target=targetFor(person,host.dataset.campaignPortraitFrame==='full'),key=studioThumbnailKey(null,target);
+   let target:EquipmentThumbnailTarget;
+   if(asset==='ammo')target={kind:'magazine'};
+   else if(asset==='medical')target={kind:'medical'};
+   else if(asset==='flash')target={kind:'field',id:'flashbang'};
+   else if(asset==='wedges')target={kind:'gear',slot:'utility',itemId:'utility-wedge'};
+   else if(asset?.startsWith('weapon:')){
+    const preset=familyPreset(asset.slice(7));if(!preset)continue;
+    target={kind:'gear',slot:'primary',itemId:'primary-'+preset.weapon,
+     weaponConfiguration:readWeaponConfiguration({...initialWeaponConfiguration(preset.weapon),
+      build:{family:preset.family,parts:preset.parts}},preset.weapon)};
+   }else target=targetFor(person,host.dataset.campaignPortraitFrame==='full');
+   const key=studioThumbnailKey(asset?JSON.stringify(targetFor(person,false)):null,target);
    const group=groups.get(key);
    if(group)group.hosts.push(host);else groups.set(key,{person,target,hosts:[host]});
   }
   function show(hosts:HTMLElement[],data:string){
    for(const host of hosts)if(current()&&host.isConnected){
     const image=document.createElement('img');image.alt='';image.src=data;
-    image.className='campaign-operator-portrait';
+    image.className=host.dataset.campaignAsset?'campaign-asset-image':'campaign-operator-portrait';
     host.replaceChildren(image);host.dataset.portraitState='ready';
    }
   }
@@ -45,7 +60,7 @@ export function createCampaignPortraits(){
    try{
     const first=groups.values().next().value;
     if(!first)return;
-    const p=first.person;
+    const p=base??first.person;
     preview=new CampaignKitPreview(host,p.id,p.weapon,p.appearanceSeed,p.loadout,
      p.weaponConfiguration,p.magazines??[],p.wardrobe,'full',.72,'studio');
     host.tabIndex=-1;
