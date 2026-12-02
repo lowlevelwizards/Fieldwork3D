@@ -10,6 +10,7 @@ import {confirmFieldworkAction} from './fieldwork-controls.ts';
 import {disposeAfterActionPresentation} from './breach-after-action-controller.ts';
 import {team,operationBriefing,type Session} from '../breach-game.ts';
 import {contractThreatIntel,type CampaignState} from '../campaign-state.ts';
+import {graphCaseCause} from '../dispatch-campaign-graph.ts';
 import type {DispatchIncidentContext} from '../dispatch-incident-context.ts';
 import {createBriefingCardModel,type BriefingReport,type BriefingTab}
  from '../briefing/briefing-view-model.ts';
@@ -248,6 +249,10 @@ function syncBriefingCard():void{
      job.region.toUpperCase()+' · RISK '+job.risk+' · '+job.title:''),
    model.followUp??''
  ].filter(Boolean).join('\n');
+ if(incident&&job){
+  const cause=graphCaseCause(job);
+  if(cause)ui.briefingCampaignContext.textContent+='\n'+cause;
+ }
  if(incident&&job&&campaign?.history.length===0){
   ui.briefingCampaignContext.textContent+='\nFIRST ASSIGNMENT · Review the objective and available intelligence. Equipment preparation is optional. Close this briefing to plan on the map; GO starts execution.';
  }
