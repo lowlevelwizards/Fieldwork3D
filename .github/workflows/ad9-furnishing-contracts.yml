@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'src/worldgen/geometry-furnishing-anchors.ts'
+      - 'src/worldgen/furnishing-flow-reconciliation.ts'
+      - 'src/breach-site.ts'
       - 'src/worldgen/room-composition-variants.ts'
       - 'src/worldgen/geometry-circulation.ts'
       - 'src/worldgen/circulation-reservations.ts'
