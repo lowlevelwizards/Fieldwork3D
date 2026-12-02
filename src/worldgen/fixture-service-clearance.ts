@@ -3,6 +3,7 @@
  * nor changes tactical collision; the existing obstacles remain authoritative.
  */
 import type {Site,Room} from '../breach-site.ts';
+import {roomContainsRectangle,roomContainsPoint} from './room-footprint.ts';
 import type {Obstacle,Pt} from '../breach-core.ts';
 const workplaces=new Set([
  'sink','toilet','shower','bathtub','stove','fridge','counter','workbench',
@@ -24,7 +25,8 @@ export const requiresServiceApproach=(fixture?:string):boolean=>
 export type ServiceIssue={index:number;roomId:string;fixture:string;
  reason:'faces-wall'|'blocked-approach'};
 const inside=(p:Pt,r:Room)=>p.x>r.x+5&&p.x<r.x+r.w-5&&
- p.y>r.y+5&&p.y<r.y+r.h-5;
+ p.y>r.y+5&&p.y<r.y+r.h-5&&
+ (!r.polygon||roomContainsRectangle(r,{...p,w:0,h:0},5));
 export function serviceApproachPoint(o:Obstacle,turn=o.orientation??0,offset=16):Pt{
  const half=turn%2===0?o.h/2:o.w/2;
  const dist=half+offset;
@@ -46,7 +48,8 @@ export function auditFixtureService(site:Pick<Site,'rooms'|'cover'>):ServiceIssu
  for(const [index,item] of site.cover.entries()){
   if(!workplaces.has(item.fixture??''))continue;
   const room=site.rooms.find(r=>r.kind==='room'&&
-   item.x>r.x&&item.x<r.x+r.w&&item.y>r.y&&item.y<r.y+r.h);
+   item.x>r.x&&item.x<r.x+r.w&&item.y>r.y&&item.y<r.y+r.h&&
+   (!r.polygon||roomContainsPoint(r,item)));
   if(!room)continue;
   const p=serviceApproachPoint(item);
   const reason=!inside(p,room)?'faces-wall':
