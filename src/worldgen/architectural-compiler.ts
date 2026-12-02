@@ -13,6 +13,7 @@ import {synthesizeFootprint} from './footprint-synthesis.ts';
 import {synthesizeOuterWing} from './outer-wing-synthesis.ts';
 import {roomSideContacts,staggerRoomPartition} from './independent-partitions.ts';
 import {compoundRoomCells} from './compound-room-geometry.ts';
+import {circulationBlueprint,circulationHubRole} from './circulation-blueprints.ts';
 import {fitFunctionalBaySizes} from './functional-bay-sizing.ts';
 import {relationshipScore,allowSecondaryConnection} from './room-relationships.ts';
 import {chooseCirculationTree} from './privacy-aware-circulation.ts';
@@ -99,13 +100,18 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
  const baseline=architecturalBlueprint(kind,seed);
  const selected:Blueprint=kind==='apartment'?apartmentUnitBlueprint(seed,scale):
    scale==='small'||scale==='large'?sizedBlueprint(kind,seed,scale,baseline):baseline;
- const functional=fitSpatialProgram(ensureFacilityProgram(
-   specializeBlueprint(selected,subtype,seed),scale));
+ // AD4 uses purpose-authored physical circulation as a separate seed cohort.
+ // Keep its hall/hub structure intact instead of optimizing it back into a
+ // generic room arrangement. Legacy, small and large sizes remain unchanged.
+ const circulationPlan=(scale==='medium'||scale==='expanded')&&(seed>>>0)%5===3?
+   circulationBlueprint(kind,seed):null;
+ const program=ensureFacilityProgram(specializeBlueprint(circulationPlan??selected,subtype,seed),scale);
+ const functional=circulationPlan?program:fitSpatialProgram(program);
  // Only a subset of deterministic seeds exercise module relocation until
  // unit-aware topology and broad mobile benchmarks are completed.
  // AD1: bounded outer-wing trials on medium/legacy maps. Leave compact
  // small and large authored programs untouched until their separate audit.
- const setback=seed%3===0?synthesizeFootprint(functional,seed):functional;
+ const setback=!circulationPlan&&seed%3===0?synthesizeFootprint(functional,seed):functional;
  const authored=scale!=='small'&&scale!=='large'&&(seed>>>0)%5===2?
    synthesizeOuterWing(setback,seed):setback;
  // Compact buildings use the identical architectural grammar, with smaller
@@ -131,7 +137,8 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
  const frontage=choosePublicFrontage(b,seed);
  const openRetailCheckout=kind==='retail'&&
    (subtype==='convenience-store'||(seed>>>0)%4===1);
- const circulationStyle=circulationFor(kind,seed);
+ const hubRole=circulationHubRole(b);
+ const circulationStyle=circulationPlan?(hubRole?'enfilade':'spine'):circulationFor(kind,seed);
  const xs=[80],ys=[92];
  for(const w of b.widths)xs.push(xs[xs.length-1]+w);
  for(const h of b.depths)ys.push(ys[ys.length-1]+h);
@@ -169,7 +176,8 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
   const salesCashier=openRetailCheckout&&
     [c.role,neighbor.role].sort().join('|')==='checkout|sales';
   internal.push({a,b:i,wall,length:span(wall),orientation,
-   score:weight(c,neighbor,rng,circulationStyle,kind),
+   score:weight(c,neighbor,rng,circulationStyle,kind)-
+    (hubRole&&c.role!==neighbor.role&&(c.role===hubRole||neighbor.role===hubRole)?32:0),
    free:straight(c,neighbor)||salesCashier,selected:false});
  };
  const adj=(c:Cell,row:number,col:number,wall:Segment,orientation:Edge['orientation'])=>{
