@@ -344,15 +344,15 @@ async function assess(browser,{name,width,height,mobile}){
    if(tab==='contracts'){
     check(await page.locator('.verdigris-map,.campaign-graph-board').count()===0,
      name+' redundant case map or investigation browser still mounted');
-    const caseRail=page.locator('.campaign-uxr-case-index');
-    check(await caseRail.locator('button').count()===initialCases.length,name+' case selector missing');
-    await caseRail.locator('button').nth(1).click();
-    check(await caseRail.locator('button').nth(1).getAttribute('aria-current')==='true',
-     name+' case selection failed');
-    await page.locator('.campaign-contract:visible .campaign-contract-review').click();
+    const cards=page.locator('.campaign-incident-card:visible');
+    check(await cards.count()===initialCases.length,name+' incident comparisons missing');
+    check(await page.locator('.campaign-uxr-case-index').count()===0,name+' duplicate case selector remains');
+    const selectedTitle=await cards.nth(1).locator('.campaign-contract-identity strong').textContent();
+    await cards.nth(1).locator('.campaign-contract-review').click();
+    check(await page.locator('#campaign-preflight-title').textContent()===selectedTitle,name+' selected incident review mismatch');
     check(await page.locator('.campaign-preflight[role="dialog"]').count()===1,name+' selected case review missing');
     await page.getByRole('button',{name:'RETURN TO CONTRACTS',exact:true}).click();
-    await caseRail.locator('button').first().click();
+    check(await cards.count()===initialCases.length,name+' incident choices missing after review');
     check(await page.evaluate(()=>localStorage.getItem('fieldwork3d.dispatch-campaign.v1'))===initialDispatchSave,
      name+' browsing cases mutated the saved campaign');
     const caseInfo=page.locator('.campaign-contract-intelligence').first();
@@ -363,6 +363,7 @@ async function assess(browser,{name,width,height,mobile}){
     await caseInfo.locator('dialog[open] .campaign-detail-back').click();
    }
    if(tab==='logistics'){
+    check(await page.locator('.campaign-supply-asset').count()===4,name+' supply model targets missing');
     check(await page.locator('.campaign-uxr-stock-button').count()===4,
      name+' four selectable HQ resources missing');
     check(await page.locator('.campaign-supply-offer button').count()===4,
@@ -370,6 +371,7 @@ async function assess(browser,{name,width,height,mobile}){
     check(await page.locator('.campaign-supply-offer:visible').count()===1,
      name+' more than one purchase option visible');
     await page.locator('.campaign-uxr-procurement > summary').click();
+    check(await page.locator('.campaign-procurement-choice').count()>0,name+' visual procurement choices missing');
     const procurement=page.locator('.campaign-procurement-item').first();
     check(await procurement.count()===1,name+' procurement item missing');
     check(await procurement.locator('button').count()===1,
@@ -424,7 +426,7 @@ async function assess(browser,{name,width,height,mobile}){
      await record.locator(':scope > summary').click();
     }else{
      check(await page.locator('.campaign-chronicle').getByText(
-      'Your unit history will appear here after its first operation.').isVisible(),
+      'First shift · no completed responses recorded yet.').isVisible(),
       name+' empty campaign history state missing');
     }
     const milestones=page.locator('.campaign-career-timeline');
