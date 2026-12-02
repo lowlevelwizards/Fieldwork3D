@@ -61,9 +61,9 @@ export function buildFloorMaskAtlas(site:Site,level:number,marks:readonly WearMa
  return {pages,slots};
 }
 export function floorMaskGeometry(w:number,h:number,d:number,slot:FloorMaskSlot){
- const geometry=slot.room.polygon?polygonRoomGeometry(slot.room,h):
+ const geometry=slot.room?.polygon?polygonRoomGeometry(slot.room,h):
   mapBoxPixelUV(new THREE.BoxGeometry(w,h,d),w,h,d);
- if(slot.room.polygon){w=slot.room.w;d=slot.room.h;}
+ if(slot.room?.polygon){w=slot.room.w;d=slot.room.h;}
  const pos=geometry.getAttribute('position'),normal=geometry.getAttribute('normal');
  const uv=new Float32Array(pos.count*3),height=slot.texture.image.height,width=slot.texture.image.width;
  const aw=slot.metricWidth??FLOOR_MASK_SIZE,ah=slot.metricHeight??FLOOR_MASK_SIZE;
