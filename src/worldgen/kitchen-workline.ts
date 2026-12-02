@@ -1,3 +1,4 @@
+import {zoneAllocationOrder,zoneHasSignature} from './zone-furnishing-allocation.ts';
 import {roomContainsRectangle} from './room-footprint.ts';
 /** Connected restaurant kitchen stations with a real walkable working face.
  * Reserve complete prep > cooking > wash work lines before generic furnishing.
@@ -18,7 +19,7 @@ export function planKitchenWorklines(site:Site,occupied:readonly Obstacle[]):Obs
  const protectedPoints:Pt[]=[...site.spawn,...site.enemies,site.objective,
   site.extract,site.entrance];
  const result:Obstacle[]=[];
- for(const room of site.rooms.filter(r=>r.kind==='room'&&
+ for(const room of zoneAllocationOrder(site).filter(r=>r.kind==='room'&&
    r.purpose==='kitchen'&&r.w>=180&&r.h>=110)){
   // A completed station sequence is one installation, not one on each wall.
   if(kinds.every(id=>occupied.some(o=>o.fixture===id&&
@@ -27,6 +28,8 @@ export function planKitchenWorklines(site:Site,occupied:readonly Obstacle[]):Obs
   // parallel line on the opposite wall when this pass is reapplied.
   if([...occupied,...result].some(o=>kinds.includes(o.fixture as typeof kinds[number])&&
     o.x>room.x&&o.x<room.x+room.w&&o.y>room.y&&o.y<room.y+room.h))continue;
+  const zoneRooms=site.rooms.filter(r=>(r.zoneId??r.id)===(room.zoneId??room.id));
+  if(kinds.some(id=>zoneHasSignature(room,zoneRooms,id,[...occupied,...result])))continue;
   const center=room.x+room.w/2;
   const candidates=[1,-1].map(side=>kinds.map((id,i):Obstacle=>({
    x:center+(i-1)*51,y:room.y+room.h/2+side*(room.h/2-28),
