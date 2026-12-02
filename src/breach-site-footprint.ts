@@ -28,7 +28,8 @@ function buildGrid(site:Site):ExteriorGrid{
    const bottom=Math.min(rows-1,Math.ceil((r.y+r.h-minY)/STEP));
    for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++){
      const px=minX+(x+.5)*STEP,py=minY+(y+.5)*STEP;
-     if(roomContainsPoint(r,{x:px,y:py}))
+     if(r.polygon?roomContainsPoint(r,{x:px,y:py}):
+       px>=r.x&&px<=r.x+r.w&&py>=r.y&&py<=r.y+r.h)
        blocked[y*cols+x]=1;
    }
  }
