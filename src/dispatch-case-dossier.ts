@@ -6,7 +6,7 @@ import type {CampaignState,Contract} from './campaign-state.ts';
 import {isDispatchPilot} from './dispatch-campaign-eligibility.ts';
 import {campaignIncidentView} from './dispatch-incident-view.ts';
 import {dispatchIncidentDefinition,validDispatchCase} from './dispatch-case-contract.ts';
-import {graphCaseCause,graphLocationLabel} from './dispatch-campaign-graph.ts';
+import {graphCaseCause,graphLocationLabel,graphSituation} from './dispatch-campaign-graph.ts';
 import {selectAuthoredIncidentWording} from './briefing/incident-wording.ts';
 
 export type DispatchLinkedOperation=Readonly<{
@@ -84,7 +84,8 @@ export function dispatchCaseDossier(campaign:CampaignState,
  related.reverse();
  return Object.freeze({
   lead:graphCaseCause(current)??wording?.lead??'No detailed reported lead retained for this assignment.',
-  context:wording?.context??'Only the existing contract objective is confirmed.',
+  context:[wording?.context??'Only the existing contract objective is confirmed.',
+   ...(graphSituation(campaign,current)?.notes??[])].join(' '),
   objective:OBJECTIVES[current.kind],
   site:[graphLocationLabel(current),current.dispatchCase?.archetype?.replace(/-/g,' ').toUpperCase()??
    'SITE TYPE NOT RECORDED'].filter(Boolean).join(' · '),
