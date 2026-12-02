@@ -975,6 +975,11 @@ export class CampaignScreen{
     label==='DOOR WEDGES'?squadQuote.wedgesWanted:0;
    if(needed>count)fact.classList.add('is-low');
    fact.setAttribute('aria-label','Select '+label+' · '+count+' in HQ stock');
+   if(isDispatchPilot(c)){
+    const asset=node('span','campaign-supply-asset');
+    asset.dataset.campaignAsset=['ammo','medical','flash','wedges'][i];
+    asset.setAttribute('aria-hidden','true');fact.append(asset);
+   }
    fact.append(node('strong','',String(count)),node('span','',label));
    stockButtons.push(fact);stock.append(fact);
   }
@@ -1102,16 +1107,56 @@ export class CampaignScreen{
     const buy=button('PURCHASE '+quote.name,()=>this.handlers.buyCatalogWeapon(quote.presetId));
     buy.disabled=!quote.canPurchase;
     buy.title=quote.authorization;buy.setAttribute('aria-describedby',reasonId);
+    if(isDispatchPilot(c)){
+     const model=node('div','campaign-procurement-model-image');model.dataset.campaignAsset='weapon:'+quote.presetId;
+     model.setAttribute('aria-hidden','true');row.append(model);
+    }
     row.append(heading,metrics,buy,eligibility);detail.append(row);
    };
    chooser.addEventListener('change',renderProcurement);
-   renderProcurement();inventory.append(chooser,detail);
+   renderProcurement();
+   if(isDispatchPilot(c)){
+    const families=node('div','campaign-procurement-families');
+    const choices=node('div','campaign-procurement-choices');
+    const pager=node('div','campaign-procurement-pager');
+    let group=selected?.weapon??offerings[0]?.weapon??'carbine';
+    let page=0;
+    const draw=()=>{
+     families.replaceChildren();choices.replaceChildren();pager.replaceChildren();
+     const groups=[...new Set(offerings.map(q=>q.weapon))];
+     for(const kind of groups){
+      const tab=button(kind.toUpperCase(),()=>{group=kind;page=0;draw();});
+      tab.setAttribute('aria-pressed',String(kind===group));families.append(tab);
+     }
+     const list=offerings.filter(q=>q.weapon===group);
+     const count=Math.max(1,Math.ceil(list.length/4));page=Math.min(page,count-1);
+     for(const q of list.slice(page*4,page*4+4)){
+      const item=button('',()=>{
+       chooser.value=q.presetId;renderProcurement();draw();
+      },'campaign-procurement-choice');
+      const model=node('span','campaign-procurement-choice-image');model.dataset.campaignAsset='weapon:'+q.presetId;
+      model.setAttribute('aria-hidden','true');
+      item.append(model,node('strong','',q.name),node('small','',q.canPurchase?q.priceLabel:'RESTRICTED'));
+      item.setAttribute('aria-pressed',String(q.presetId===chooser.value));
+      choices.append(item);
+     }
+     if(count>1){
+      const prev=button('‹',()=>{page--;draw();});prev.disabled=page===0;prev.setAttribute('aria-label','Previous weapon models');
+      const next=button('›',()=>{page++;draw();});next.disabled=page===count-1;next.setAttribute('aria-label','Next weapon models');
+      pager.append(prev,node('span','',String(page+1)+' / '+count),next);
+     }
+     if(inventory.isConnected)this.portraits.paint(this.root,c);
+    };
+    if(selected)page=Math.max(0,Math.floor(offerings.filter(q=>q.weapon===group).findIndex(q=>q.presetId===selected.presetId)/4));
+    chooser.hidden=true;inventory.append(chooser,families,choices,pager,detail);draw();
+   }else inventory.append(chooser,detail);
    const procurement=node('details','campaign-uxr-procurement');
    procurement.dataset.campaignDetail='weapon-procurement';
    procurement.append(node('summary','','WEAPON PROCUREMENT · '+offerings.length+' MODELS'),inventory);
    logisticsWorkspace.append(procurement);
    if(isDispatchPilot(c)){
     focusCampaignDetail(procurement,'ARMORY & PROCUREMENT');
+    procurement.addEventListener('toggle',()=>{if(procurement.open)requestAnimationFrame(()=>this.portraits.paint(this.root,c));});
     focusCampaignDetail(refillBreakdown,'OPERATOR ALLOCATION');
    }
   logistics.append(logisticsWorkspace);
@@ -1215,8 +1260,24 @@ export class CampaignScreen{
     showCase(current);
     this.selectedCaseId=sorted[current].id;
     if(isDispatchPilot(c)){
-     browser.classList.add('campaign-case-browser-compact');
-     browser.append(node('p','campaign-contract-board-summary','INTEL '+campaignIntelBalance(c)),indexRail,board);
+     browser.classList.add('campaign-case-browser-compact','campaign-incident-list');
+     board.classList.add('campaign-incident-cards');
+     // The incident cards themselves are the selector. Keep the existing
+     // contract intel and review callbacks, not a second copy of each case.
+     let batch=Math.floor(current/3);
+     const pager=node('div','campaign-incident-pager');
+     const draw=()=>{
+      for(let i=0;i<pages.length;i++)pages[i].hidden=Math.floor(i/3)!==batch;
+      pager.replaceChildren();
+      const total=Math.ceil(pages.length/3);
+      if(total>1){
+       const back=button('‹',()=>{batch--;draw();});back.disabled=batch===0;back.setAttribute('aria-label','Previous assignments');
+       const forward=button('›',()=>{batch++;draw();});forward.disabled=batch===total-1;forward.setAttribute('aria-label','Next assignments');
+       pager.append(back,node('span','',String(batch+1)+' / '+total),forward);
+      }
+     };
+     pages.forEach((page,i)=>{page.dataset.caseId=sorted[i].id;page.addEventListener('click',()=>{this.selectedCaseId=sorted[i].id;});});
+     browser.append(node('p','campaign-contract-board-summary','INTEL '+campaignIntelBalance(c)),board,pager);draw();
     }else browser.append(node('p','campaign-contract-board-summary',
      'INTEL '+campaignIntelBalance(c)+' · EARLIEST DEADLINE FIRST'),browseHead,board,indexRail);
     jobs.append(browser);
@@ -3053,7 +3114,7 @@ export class CampaignScreen{
      'PRIOR RESPONSE · '+last.title+' · '+last.outcome.toUpperCase()));
   }
   intelligence.append(node('p','campaign-contract-description',view.description));
-  if(isDispatchPilot(campaign))card.append(node('p','campaign-contract-description',dossier?.lead??view.description));
+  if(isDispatchPilot(campaign))card.classList.add('campaign-incident-card');
   card.append(intelligence);
   const terms=node('div','campaign-contract-terms');
   const reward=node('div','campaign-contract-term');
@@ -3089,7 +3150,7 @@ export class CampaignScreen{
    research.disabled=campaignIntelBalance(campaign)<cost;
    intelControls.append(research);
   }
-  card.append(button('REVIEW DEPLOYMENT',()=>this.reviewContract(c,campaign),
+  card.append(button(isDispatchPilot(campaign)?'REVIEW ASSIGNMENT':'REVIEW DEPLOYMENT',()=>{this.selectedCaseId=c.id;this.reviewContract(c,campaign);},
    'campaign-primary campaign-contract-review'));
   return card;
  }
