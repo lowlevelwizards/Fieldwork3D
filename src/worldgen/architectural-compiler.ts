@@ -10,6 +10,7 @@ import {ensureFacilityProgram} from './facility-programs.ts';
 import {specializeBlueprint} from './subtype-blueprints.ts';
 import {fitSpatialProgram} from './spatial-program-fit.ts';
 import {synthesizeFootprint} from './footprint-synthesis.ts';
+import {synthesizeOuterWing} from './outer-wing-synthesis.ts';
 import {fitFunctionalBaySizes} from './functional-bay-sizing.ts';
 import {relationshipScore,allowSecondaryConnection} from './room-relationships.ts';
 import {chooseCirculationTree} from './privacy-aware-circulation.ts';
@@ -100,7 +101,11 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
    specializeBlueprint(selected,subtype,seed),scale));
  // Only a subset of deterministic seeds exercise module relocation until
  // unit-aware topology and broad mobile benchmarks are completed.
- const authored=seed%3===0?synthesizeFootprint(functional,seed):functional;
+ // AD1: bounded outer-wing trials on medium/legacy maps. Leave compact
+ // small and large authored programs untouched until their separate audit.
+ const setback=seed%3===0?synthesizeFootprint(functional,seed):functional;
+ const authored=scale!=='small'&&scale!=='large'&&(seed>>>0)%5===2?
+   synthesizeOuterWing(setback,seed):setback;
  // Compact buildings use the identical architectural grammar, with smaller
  // habitable rooms while preserving the minimum operator aperture clearance.
  const basePlan:Blueprint=scale!=='standard'?authored:{
