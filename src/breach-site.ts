@@ -16,6 +16,7 @@ import {repairDoorwayClutter} from './worldgen/doorway-clutter-repair.ts';
 import {addAngledInteriorPartition} from './worldgen/angled-interior-partitions.ts';
 import {selectChamferPrototype,chamferPlacementValid} from './worldgen/prototype-chamfer-room.ts';
 import {addDetachedStructure,detachedStructuresReachable} from './worldgen/detached-structures.ts';
+import {addConnectedAnnex} from './worldgen/connected-annexes.ts';
 import {attachEncounterPlan} from './worldgen/encounter-director.ts';
 import {missionForSeed} from './breach-operations.ts';
 import {chooseGenerationIncidentIntent} from './briefing/incident-intent.ts';
@@ -102,7 +103,9 @@ export function generateSite(seed:number,scale:SiteScale='standard',
   /** AD7e experimental generation witness; never implicit. */
   chamferPilot?:boolean;
   /** Explicit AD8 pilot override; default is a bounded seed cohort. */
-  detachedStructures?:boolean}={}):Site{
+  detachedStructures?:boolean;
+  /** Explicit connected property pilot override. */
+  connectedAnnexes?:boolean}={}):Site{
  const kind=generationOptions.archetype??
    (['house','townhouse','apartment','retail','office',
   'garage','warehouse','restaurant','motel','utility','clinic'] as const)
@@ -148,9 +151,13 @@ export function generateSite(seed:number,scale:SiteScale='standard',
    const chamfered=pilot?(selectChamferPrototype(compiled,seed+attempt*9973)??compiled):compiled;
    // Separate property grammar from polygon pilots and preserve a final
    // ordinary-layout retry. No private-unit or compact-scale expansion.
-   const detached=!pilot&&(scale==='medium'||scale==='expanded')&&attempt<5&&
-    (generationOptions.detachedStructures??((seed>>>0)%19===11));
-   const geometry=detached?(addDetachedStructure(chamfered,seed+attempt*9973)??chamfered):chamfered;
+   const propertyCohort=!pilot&&(scale==='medium'||scale==='expanded')&&attempt<5;
+   const connected=propertyCohort&&(generationOptions.connectedAnnexes??
+    (generationOptions.detachedStructures===undefined&&(seed>>>0)%19===12));
+   const detached=propertyCohort&&(generationOptions.detachedStructures??((seed>>>0)%19===11));
+   const propertySeed=seed+attempt*9973;
+   const geometry=(connected?addConnectedAnnex(chamfered,propertySeed):null)??
+    (detached?addDetachedStructure(chamfered,propertySeed):null)??chamfered;
    geometry.seed=seed;
    geometry.identity=buildingIdentity(kind,seed,scale,geometry.roomCount);
    onProgress?.('furnishing',attempt);
