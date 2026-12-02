@@ -2956,6 +2956,30 @@ export class CampaignScreen{
   panel.append(roster);
   if(dispatch)panel.append(node('p','campaign-note',
    'Review your team and equipment if needed. Accepting this assignment commits it to your campaign and opens the on-site briefing; execution does not start yet.'));
+  const fix=(tab:'personnel'|'logistics',operatorId?:string,edit=false)=>{
+   dismiss();
+   this.preparationContractId=contract.id;
+   this.homeTab=tab;
+   if(operatorId)this.selectedSquadOperatorId=operatorId;
+   this.home(campaign);
+   this.root.scrollTop=0;
+   if(edit&&operatorId){
+    const legacy=()=>{this.armoryOperatorId=operatorId;this.home(campaign);};
+    if(!this.handlers.tryStudioEquipment?.(operatorId,legacy))legacy();
+   }
+  };
+  if(dispatch){
+   const prep=node('div','campaign-preflight-fix-actions');
+   prep.append(button('PREPARE TEAM',()=>fix('personnel')),
+    button('REVIEW SUPPLIES',()=>fix('logistics')));
+   panel.append(prep);
+   for(const member of assigned){
+    if(member.status==='lost'||member.status==='retired')continue;
+    const edit=button('EDIT '+member.callsign+' KIT',()=>fix('personnel',member.id,true));
+    edit.setAttribute('aria-label','Prepare '+member.callsign+' equipment for this assignment');
+    roster.append(edit);
+   }
+  }
   const cautions:string[]=[];
   if(assigned.length<4)cautions.push('Only '+assigned.length+' of 4 squad slots filled');
   if(assigned.some(p=>p.recoveryDays>0))cautions.push('Assigned operator still recovering');
@@ -2971,14 +2995,6 @@ export class CampaignScreen{
    const needsSquad=!campaignSquadPresent(campaign)||
      assigned.some(p=>p.recoveryDays>0);
    const needsSupply=campaign.supplies.ammo<60||campaign.supplies.medical===0;
-   const fix=(tab:'personnel'|'logistics')=>{
-    dismiss();
-    this.preparationContractId=contract.id;
-    this.homeTab=tab;
-    this.home(campaign);
-    // A targeted prep shortcut should land at the start of its new section.
-    this.root.scrollTop=0;
-   };
    if(needsSquad)repairActions.append(button('REVIEW SQUAD',()=>fix('personnel')));
    if(needsSupply)repairActions.append(button('CHECK LOGISTICS',()=>fix('logistics')));
    warnings.append(repairActions);
