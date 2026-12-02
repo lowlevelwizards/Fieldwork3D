@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {preferNavigableCandidate,preferCompleteCandidate,measureSiteCompleteness} from '../src/worldgen/site-completeness.ts';
+import {compileArchitecturalSite} from '../src/worldgen/architectural-compiler.ts';
 import {generateSite} from '../src/breach-site.ts';
 import {auditTacticalMobility} from '../src/worldgen/tactical-mobility-audit.ts';
 test('new architecture candidate selection cannot exchange a clear passage for a better soft furnishing score',()=>{
@@ -23,4 +24,24 @@ test('retail 113 tracks the pre-frontage and final flow audit independently',()=
   console.log('AD10a retail flow',label,JSON.stringify({family:s.planFamily,hard,issues:m.issues.filter(i=>['blocked-flow','blocked-approach','pinched-threshold'].includes(i.kind))}));
  }
  assert.ok(b.blockedFlow+b.blockedApproaches<=a.blockedFlow+a.blockedApproaches,'frontage must not add blocked flow');
+});
+
+test('architecture opt-out preserves the established grammar independently of property pilot switches',()=>{
+ for(const [seed,scale] of [[113,'medium'],[27,'small'],[11,'medium']]){
+  const options={architecturalDiversity:false,vehiclePlacement:false,detachedStructures:true,connectedAnnexes:true,chamferPilot:true};
+  const site=generateSite(seed,scale,undefined,{},options);
+  assert.ok(!site.rooms.some(r=>r.structureId||r.polygon));
+  assert.ok(!/circulation |compound alcove|staggered partitions|AD5 compact/.test(site.planFamily??''));
+  assert.deepEqual(generateSite(seed,scale,undefined,{},options),site);
+ }
+});
+test('ordinary grammar is a real distinct physical candidate for the retail regression',()=>{
+ const before=compileArchitecturalSite('retail',113,'medium','',undefined,false,true);
+ const control=compileArchitecturalSite('retail',113,'medium','',undefined,false,false);
+ assert.notDeepEqual(before.rooms,control.rooms);
+ assert.ok(before.doors.some(d=>d.id==='FRONT'));
+ assert.ok(control.doors.some(d=>d.id==='FRONT'));
+ const actual=generateSite(113,'medium');
+ const a=auditTacticalMobility(actual);
+ console.log('AD10a fallback selection',JSON.stringify({family:actual.planFamily,blockedFlow:a.blockedFlow,blockedApproaches:a.blockedApproaches}));
 });
