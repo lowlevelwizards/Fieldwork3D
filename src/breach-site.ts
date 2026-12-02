@@ -11,7 +11,7 @@ import {compileArchitecturalSite} from './worldgen/architectural-compiler.ts';
 import {partitionMotelGuestUnits} from './worldgen/motel-suites.ts';
 import {orientArchitecturalSite,type EntrySide} from './worldgen/site-orientation.ts';
 import {buildingIdentity} from './worldgen/building-identity.ts';
-import {measureSiteCompleteness,shouldTryAnotherLayout,preferCompleteCandidate} from './worldgen/site-completeness.ts';
+import {measureSiteCompleteness,shouldTryAnotherLayout,preferCompleteCandidate,preferNavigableCandidate} from './worldgen/site-completeness.ts';
 import {repairDoorwayClutter} from './worldgen/doorway-clutter-repair.ts';
 import {reconcileFurnishingFlow} from './worldgen/furnishing-flow-reconciliation.ts';
 import {addAngledInteriorPartition} from './worldgen/angled-interior-partitions.ts';
@@ -128,6 +128,7 @@ export function generateSite(seed:number,scale:SiteScale='standard',
  let best:Site|undefined;
  let bestGrade:ReturnType<typeof measureSiteCompleteness>|undefined;
  let firstSuccess=-1;
+ let bestUsesNewGeometry=false;
  const sampleDiversity=shouldSampleTopologyAlternative(seed,scale);
  // Select the same canonical architecture and encounter as the existing
  // generator, then retrofit its finished frontage. Parking may not change
@@ -189,14 +190,17 @@ export function generateSite(seed:number,scale:SiteScale='standard',
    }
    onProgress?.('scoring',attempt);
    const grade=measureSiteCompleteness(candidate);
-   if(!bestGrade||preferCompleteCandidate(grade,bestGrade)||
+   const prioritizeFlow=newGeometry||bestUsesNewGeometry;
+   if(!bestGrade||(prioritizeFlow?preferNavigableCandidate(grade,bestGrade):preferCompleteCandidate(grade,bestGrade))||
      (sampleDiversity&&best&&grade.score===bestGrade.score&&
+       (!prioritizeFlow||grade.hardMobilityIssues===bestGrade.hardMobilityIssues)&&
        preferTacticalLayoutCandidate(candidate,best,seed,mission))){
-    best=candidate;bestGrade=grade;
+    best=candidate;bestGrade=grade;bestUsesNewGeometry=newGeometry;
    }
    if(firstSuccess<0){
     firstSuccess=attempt;
-    if(!sampleDiversity&&!shouldTryAnotherLayout(grade,scale))
+    if(!sampleDiversity&&!shouldTryAnotherLayout(grade,scale)&&
+      !(newGeometry&&(grade.hardMobilityIssues??0)>0))
       return finish(candidate);
    }
    // Only the first eligible complete site earns ONE extra comparison.
