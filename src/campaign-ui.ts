@@ -473,6 +473,12 @@ export class CampaignScreen{
   this.portraits.paint(this.root,c);
   main.querySelector<HTMLButtonElement>('.campaign-primary')?.focus({preventScroll:true});
  }
+ /** A completed tactical return reveals career consequences once, not on cold resume. */
+ showCareerDevelopments(c:CampaignState){
+  if(!isDispatchPilot(c)||c.activeContractId||!c.history.length)return;
+  const latest=this.root.querySelector<HTMLDetailsElement>('.campaign-duty-return');
+  if(latest)latest.open=true;
+ }
  home(c:CampaignState,slot?:CampaignSlot){
   if(this.displayedCampaignId!==c.id||(slot&&slot!==this.currentSlot)){
    this.displayedCampaignId=c.id;this.homeTab='overview';
@@ -1604,7 +1610,7 @@ export class CampaignScreen{
      'OPERATING SUPPORT +'+returned.funding+' CR'));
     for(const person of returned.recovering)
      update.append(button(person.name+' · RECOVERING '+person.days+'D',()=>{
-      activateTab('personnel');selectOperator(person.id);
+      detail.open=false;activateTab('personnel');selectOperator(person.id);
      }));
     for(const person of returned.missing)
      update.append(node('p','campaign-note',person.name+' · MISSING / FATE UNCONFIRMED'));
@@ -1616,7 +1622,7 @@ export class CampaignScreen{
       const job=availableContracts.find(k=>k.id===link.id);
       if(!job)continue;
       leads.append(button((link.recovery?'RECOVERY · ':'RELATED CASE · ')+link.title+
-       ' · DAY '+link.deadline,()=>this.reviewContract(job,c,'RETURN TO HQ')));
+       ' · DAY '+link.deadline,()=>{detail.open=false;this.reviewContract(job,c,'RETURN TO HQ');}));
      }
      update.append(leads);
     }
@@ -1626,15 +1632,15 @@ export class CampaignScreen{
       node('p','campaign-note','A separate incident has been reported. It is not a discovered connection to the previous response.'));
      for(const item of returned.newInvestigations){
       const job=availableContracts.find(k=>k.id===item.id);
-      if(job)arrivals.append(button(item.title,()=>this.reviewContract(job,c,'RETURN TO HQ')));
+      if(job)arrivals.append(button(item.title,()=>{detail.open=false;this.reviewContract(job,c,'RETURN TO HQ');}));
      }
      update.append(arrivals);
     }
-    update.append(button('VIEW OPERATION RECORD',()=>activateTab('chronicle')));
+    update.append(button('VIEW OPERATION RECORD',()=>{detail.open=false;activateTab('chronicle');}));
     const detail=node('details','campaign-duty-return');
     detail.dataset.campaignDetail='latest-response-'+returned.reportId;
     detail.append(node('summary','',returned.headline+' · '+returned.title),update);
-    focusCampaignDetail(detail,'LATEST RESPONSE');
+    focusCampaignDetail(detail,'CAREER DEVELOPMENTS');
     priority.append(team,nextCard,detail,readiness);
    }else priority.append(team,nextCard,readiness);
    if(operations.ready===4&&!operations.attention.length)readiness.hidden=true;
