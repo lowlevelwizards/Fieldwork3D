@@ -43,5 +43,15 @@ test('ordinary grammar is a real distinct physical candidate for the retail regr
  assert.ok(control.doors.some(d=>d.id==='FRONT'));
  const actual=generateSite(113,'medium');
  const a=auditTacticalMobility(actual);
+ assert.equal(a.blockedFlow+a.blockedApproaches,0,'retail 113 must retain confirmed clear flow');
  console.log('AD10a fallback selection',JSON.stringify({family:actual.planFamily,blockedFlow:a.blockedFlow,blockedApproaches:a.blockedApproaches}));
+});
+
+test('garage 115 retains ordinary alternate comparison before emergency fallback',()=>{
+ const attempts=[];
+ const site=generateSite(115,'medium',(phase,n)=>{if(phase==='layout')attempts.push(n);});
+ const a=auditTacticalMobility(site);
+ console.log('AD10a garage 115',JSON.stringify({family:site.planFamily,attempts,blockedFlow:a.blockedFlow,blockedApproaches:a.blockedApproaches,issues:a.issues}));
+ assert.ok(attempts.length<=6);
+ assert.equal(a.blockedFlow+a.blockedApproaches,0,'garage 115 must not add blocked routes');
 });

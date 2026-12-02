@@ -15,13 +15,14 @@ const oldRun=(await import(pathToFileURL(resolve(base,'tests/fixtures/breach-sta
 const options={seed:27,mission:'rescue',premise:'routine'};
 const oldSite=oldGenerate(27,'small',undefined,options,{vehiclePlacement:false,streetInfrastructure:false});
 // The V18 witness is deliberately vehicle-free even after VEH becomes default.
-const newSite=generateSite(27,'small',undefined,options,{vehiclePlacement:false,streetInfrastructure:false});
+const newSite=generateSite(27,'small',undefined,options,{vehiclePlacement:false,streetInfrastructure:false,architecturalDiversity:false});
 const args={mission:'rescue',intel:'floor-plan',enableCivilians:true,ticks:120,sampleEvery:20,record:true};
 const oldResult=oldRun({...args,site:oldSite});
 const preserved=runStage1Scenario({...args,site:oldSite});
 const revised=runStage1Scenario({...args,site:newSite});
 const preV18='32b97cc3908c2c2655d5729996b6513d57efa339f1ed63b8b82aadf204592136';
 const releasedV18='4493f9bf02ba61ed927422ee60ef48dbf402eeda0b4aaa813e609246a59c1d88';
+console.log('V18_BASE_DIAGNOSTIC '+JSON.stringify({old:oldResult.fingerprint,preserved:preserved.fingerprint,revised:revised.fingerprint,oldFamily:oldSite.planFamily,newFamily:newSite.planFamily,oldCover:oldSite.cover.length,newCover:newSite.cover.length}));
 assert.ok([preV18,releasedV18].includes(oldResult.fingerprint),'base must be one of the verified V18 historical fingerprints');
 assert.equal(preserved.fingerprint,oldResult.fingerprint,'saved site simulation changed');
 assert.deepEqual(preserved.checkpoints,oldResult.checkpoints,'saved physical and actor snapshots changed');

@@ -146,12 +146,13 @@ export function generateSite(seed:number,scale:SiteScale='standard',
  for(let attempt=0;attempt<6;attempt++){
   // One optional alternate after the first navigable map; do not multiply
   // full scene generation on every mobile load.
-  if(firstSuccess>=0&&attempt>firstSuccess+1)break;
+  if(firstSuccess>=0&&attempt>firstSuccess+1&&
+    !(fallbackForHardFlow&&attempt===firstSuccess+2&&(bestGrade?.hardMobilityIssues??0)>0))break;
   try{
    onProgress?.('layout',attempt);
-   // Reuse the one existing comparison slot for the established grammar
-   // at the same layout seed when the first new architecture is obstructed.
-   const ordinaryFallback=fallbackForHardFlow&&attempt===firstSuccess+1;
+   // Keep the usual alternate before spending one emergency comparison
+   // on the established grammar at the first successful layout seed.
+   const ordinaryFallback=fallbackForHardFlow&&attempt===firstSuccess+2;
    const allowDiversity=generationOptions.architecturalDiversity!==false&&!ordinaryFallback;
    const layoutSeed=ordinaryFallback?firstLayoutSeed:seed+attempt*9973;
    const compiled=partitionMotelGuestUnits(
@@ -217,7 +218,8 @@ export function generateSite(seed:number,scale:SiteScale='standard',
    // Only the first eligible complete site earns ONE extra comparison.
    // Once selected, never run an unbounded search for a desired shape.
    if(grade.score===0&&!sampleDiversity)return finish(candidate);
-   if(sampleDiversity&&firstSuccess>=0&&attempt===firstSuccess+1)
+   if(sampleDiversity&&firstSuccess>=0&&attempt===firstSuccess+1&&
+      !(fallbackForHardFlow&&(bestGrade?.hardMobilityIssues??0)>0))
      return finish(best!);
   }catch(error){
    // Preserve useful failure evidence for offline diagnosis. Retry decisions
