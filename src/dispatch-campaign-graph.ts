@@ -123,8 +123,44 @@ export function graphSourceLabel(trigger:Trigger):string{
   trigger==='communications'?'Recovered communications prompted a reported contact inquiry.':
   'The completed related objective prompted a further reported inquiry.';
 }
+const fictionalStreets=['Mercer Row','Juniper Lane','Foundry Walk','Alder Court',
+ 'Briar Terrace','Copper Lane','Willow Close','Lantern Street'] as const;
+const textHash=(s:string)=>[...s].reduce((n,ch)=>Math.imul(n^ch.charCodeAt(0),16777619)>>>0,2166136261);
+/** Derived from a revealed node ID, not world coordinates. Stable across reloads
+ * and alternate paths; only fictional Verdigris locations are presented. */
+export function graphLocationLabel(k:Contract):string|null{
+ const g=k.graph;
+ if(!g||!validDispatchGraphCase(g,k))return null;
+ const h=hash(textHash(g.rootId));
+ const index=nodeIds.indexOf(g.nodeId);
+ const street=fictionalStreets[(h+index)%fictionalStreets.length];
+ const property=10+((h>>>8)%70)+index*7;
+ // Root suffix disambiguates addresses across simultaneously active cases.
+ return property+' '+street+' · V-'+g.rootId.split('-').at(-1)?.toUpperCase();
+}
+export function graphSourceNarrative(k:Contract,s:GraphSource,report?:CampaignReport):string{
+ const location=graphLocationLabel(k);
+ if(!location)return graphSourceLabel(s.trigger);
+ const receipt=report?.contractId===s.contractId&&s.receiptId?
+  report.recoveredEvidence?.find(r=>r.id===s.receiptId&&validRecoveredIntelReceipt(r)):undefined;
+ const item=receipt?(receipt.model??receipt.kind).replaceAll('-',' '):null;
+ const record=s.trigger==='records'?
+  (item?'Recovered '+item:'Recovered records')+' reference a property':
+  s.trigger==='communications'?
+  (item?'Recovered '+item:'Recovered communications')+' reference a contact location':
+  'Following the completed objective, a related response has been authorized at a property';
+ return record+': '+location+'. This is a reported lead, not confirmation of occupants or shared suspects.';
+}
 export function graphCaseCause(k:Contract):string|null{
- return k.graph?.sources.length?k.graph.sources.map(s=>graphSourceLabel(s.trigger)).join(' '):null;
+ return k.graph?.sources.length?k.graph.sources.map(s=>graphSourceNarrative(k,s)).join(' '):null;
+}
+/** Only receipt IDs that actually unlocked a revealed edge are annotated.
+ * Do not display uncollected or merely discovered items as story evidence. */
+export function graphRecoveredLeads(c:CampaignState,report:CampaignReport){
+ return c.contracts.flatMap(k=>(k.graph?.sources??[]).filter(s=>
+  s.contractId===report.contractId&&!!s.receiptId&&report.recoveredEvidence?.some(r=>r.id===s.receiptId&&validRecoveredIntelReceipt(r)))
+  .map(s=>({contractId:k.id,receiptId:s.receiptId!,location:graphLocationLabel(k),
+   description:graphSourceNarrative(k,s,report)})));
 }
 /** CG3: only validated physically recovered receipt kinds create evidence branches.
  * A completed branch can expose a shared conclusion; no duplicate node IDs. */
