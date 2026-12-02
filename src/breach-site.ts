@@ -15,6 +15,7 @@ import {measureSiteCompleteness,shouldTryAnotherLayout,preferCompleteCandidate} 
 import {repairDoorwayClutter} from './worldgen/doorway-clutter-repair.ts';
 import {addAngledInteriorPartition} from './worldgen/angled-interior-partitions.ts';
 import {selectChamferPrototype,chamferPlacementValid} from './worldgen/prototype-chamfer-room.ts';
+import {addDetachedStructure,detachedStructuresReachable} from './worldgen/detached-structures.ts';
 import {attachEncounterPlan} from './worldgen/encounter-director.ts';
 import {missionForSeed} from './breach-operations.ts';
 import {chooseGenerationIncidentIntent} from './briefing/incident-intent.ts';
@@ -25,7 +26,9 @@ export type Room={id:string;zoneId?:string;unitId?:string;x:number;y:number;w:nu
   kind:'room'|'hall';tone:number;purpose?:string;
   /** Optional convex world-space floor boundary; rectangles remain default.
    * Reserved for authored geometry until all consumers pass AD7b gates. */
-  polygon?:Pt[]};
+  polygon?:Pt[];
+  /** AD8: secondary structure identity; absent on the primary building. */
+  structureId?:string};
 export type BuildingArchetype='house'|'townhouse'|'apartment'|'retail'|'office'|'garage'|'warehouse'|'restaurant'|'motel'|'utility'|'clinic';
 export type ExteriorZone={id:string;kind:'yard'|'patio'|'driveway'|'service'|'garden'|'parking';x:number;y:number;w:number;h:number;
   /** Optional new-site vehicle row, serialized with the site. Older sites retain their original markings. */
@@ -97,7 +100,9 @@ export function generateSite(seed:number,scale:SiteScale='standard',
  encounterContext:EncounterContext={},
  generationOptions:{archetype?:BuildingArchetype;vehiclePlacement?:boolean;streetInfrastructure?:boolean;expandedDoorFamilies?:boolean;
   /** AD7e experimental generation witness; never implicit. */
-  chamferPilot?:boolean}={}):Site{
+  chamferPilot?:boolean;
+  /** Explicit AD8 pilot override; default is a bounded seed cohort. */
+  detachedStructures?:boolean}={}):Site{
  const kind=generationOptions.archetype??
    (['house','townhouse','apartment','retail','office',
   'garage','warehouse','restaurant','motel','utility','clinic'] as const)
@@ -125,7 +130,8 @@ export function generateSite(seed:number,scale:SiteScale='standard',
  // ST is the normal new-site generation path. Explicit historical/no-vehicle
  // witnesses keep the old path unless streetInfrastructure is requested.
  const useStreet=generationOptions.streetInfrastructure??generationOptions.vehiclePlacement!==false;
- const finish=(site:Site)=>withSitePropIds(useStreet?
+ const prepared=new WeakMap<Site,Site>();
+ const finish=(site:Site)=>prepared.get(site)??withSitePropIds(useStreet?
   attachStreetInfrastructure(site,generationOptions.vehiclePlacement!==false):generationOptions.vehiclePlacement!==false?attachPlannedVehicles(site):site);
  for(let attempt=0;attempt<6;attempt++){
   // One optional alternate after the first navigable map; do not multiply
@@ -139,7 +145,12 @@ export function generateSite(seed:number,scale:SiteScale='standard',
    const pilot=generationOptions.chamferPilot===true&&
      generationOptions.vehiclePlacement===false&&!useStreet&&
      (scale==='medium'||scale==='expanded')&&attempt<5;
-   const geometry=pilot?(selectChamferPrototype(compiled,seed+attempt*9973)??compiled):compiled;
+   const chamfered=pilot?(selectChamferPrototype(compiled,seed+attempt*9973)??compiled):compiled;
+   // Separate property grammar from polygon pilots and preserve a final
+   // ordinary-layout retry. No private-unit or compact-scale expansion.
+   const detached=!pilot&&(scale==='medium'||scale==='expanded')&&attempt<5&&
+    (generationOptions.detachedStructures??((seed>>>0)%19===11));
+   const geometry=detached?(addDetachedStructure(chamfered,seed+attempt*9973)??chamfered):chamfered;
    geometry.seed=seed;
    geometry.identity=buildingIdentity(kind,seed,scale,geometry.roomCount);
    onProgress?.('furnishing',attempt);
@@ -155,6 +166,12 @@ export function generateSite(seed:number,scale:SiteScale='standard',
    const candidate=attachEncounterPlan(partitioned,contextWithIntent);
    if(geometry.rooms.some(r=>r.polygon)&&!chamferPlacementValid(candidate))
      throw Error('AD7e pilot rejected out-of-footprint placement');
+   if(candidate.rooms.some(r=>r.structureId)){
+    const finished=finish(candidate);
+    if(!detachedStructuresReachable(finished))
+      throw Error('AD8 detached structure has no reachable interior');
+    prepared.set(candidate,finished);
+   }
    onProgress?.('scoring',attempt);
    const grade=measureSiteCompleteness(candidate);
    if(!bestGrade||preferCompleteCandidate(grade,bestGrade)||
