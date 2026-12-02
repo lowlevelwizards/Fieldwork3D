@@ -9,13 +9,13 @@ import {assessUnitContracts} from './unit-contracts.ts';
 import {auditFixtureService} from './fixture-service-clearance.ts';
 import {ROOM_CONTRACTS} from './room-contracts.ts';
 import {inspectCounterAccess} from './service-counter-access.ts';
-import {auditTacticalMobility} from './tactical-mobility-audit.ts';
+import {auditTacticalMobility,type MobilityAudit} from './tactical-mobility-audit.ts';
 const important=new Set(['kitchen','bathroom','restroom','guest','exam',
  'treatment','bay','workshop','waiting','bedroom','living']);
 export type CompletenessScore={missingEssentials:number;
  criticalMissing:number;incompleteUnits:number;blockedWorkingFaces:number;
- counterAccessProblems:number;mobilityIssues:number;score:number};
-export function measureSiteCompleteness(site:Site):CompletenessScore{
+ counterAccessProblems:number;mobilityIssues:number;hardMobilityIssues?:number;score:number};
+export function measureSiteCompleteness(site:Site,precomputedMobility?:MobilityAudit):CompletenessScore{
  const contracts=assessRoomContracts(site);
  let missingEssentials=0,criticalMissing=0;
  for(const contract of contracts){
@@ -36,9 +36,10 @@ export function measureSiteCompleteness(site:Site):CompletenessScore{
   count+Number(!counter.customerClear)+Number(!counter.staffClear),0);
  // Assess only local door clearances during generator candidate selection.
  // Full operational routes are evaluated separately in the on-demand audit.
- const mobility=auditTacticalMobility(site);
+ const mobility=precomputedMobility??auditTacticalMobility(site);
  return {missingEssentials,criticalMissing,incompleteUnits,blockedWorkingFaces,
-  counterAccessProblems,mobilityIssues:mobility.blockedApproaches+
+  counterAccessProblems,hardMobilityIssues:mobility.blockedApproaches+mobility.blockedFlow+mobility.pinchedThresholds,
+  mobilityIssues:mobility.blockedApproaches+
     mobility.pinchedThresholds+mobility.blockedSwings+
     mobility.blockedFlow*3+mobility.tightApproaches,
   score:criticalMissing*3+missingEssentials+incompleteUnits*8+
@@ -57,4 +58,12 @@ export function shouldTryAnotherLayout(score:CompletenessScore,scale:SiteScale){
 export function preferCompleteCandidate(candidate:CompletenessScore,
  incumbent:CompletenessScore):boolean{
  return candidate.score<incumbent.score;
+}
+
+/** AD10a: for a new architecture cohort, do not trade a blocked passage
+ * for a marginally better furnishing score. Keep the ordinary scoring
+ * policy available for legacy generation and historical fixture tests. */
+export function preferNavigableCandidate(candidate:CompletenessScore,incumbent:CompletenessScore):boolean{
+ const a=candidate.hardMobilityIssues??0,b=incumbent.hardMobilityIssues??0;
+ return a!==b?a<b:preferCompleteCandidate(candidate,incumbent);
 }
