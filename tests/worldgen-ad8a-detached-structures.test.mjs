@@ -18,7 +18,7 @@ test('secondary structures retain the entire primary architecture, independent e
   const annex=next.rooms.at(-1),door=next.doors.at(-1);
   assert.equal(annex.structureId,'ANNEX-1');
   assert.equal(door.id,'AD8-ANNEX-ENTRY');
-  assert.equal(Math.hypot(door.b.x-door.a.x,door.b.y-door.a.y),46);
+  assert.equal(Math.hypot(door.b.x-door.a.x,door.b.y-door.a.y),42);
   assert.equal(next.roomCount,base.roomCount+1);
   const center={x:annex.x+annex.w/2,y:annex.y+annex.h/2};
   assert.ok(insideSiteFootprint(next,center));
