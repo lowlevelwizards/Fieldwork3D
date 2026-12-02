@@ -37,7 +37,7 @@ import {sampleStudioSidearmInspection,type StudioSidearmFrame} from './studio/si
 import type {HandlingTransition} from './breach-handling-transition.ts';
 
 /** Optional explicit authored configuration is for isolated thumbnail capture only. */
-export type OperatorThumbnailTarget={kind:'operator';weapon:WeaponId;appearanceSeed:number;equipment:EquipmentLoadout;weaponConfiguration?:WeaponConfiguration;wardrobe?:WardrobeOptions;magazines:readonly MagazineItem[]};
+export type OperatorThumbnailTarget={kind:'operator';weapon:WeaponId;appearanceSeed:number;equipment:EquipmentLoadout;weaponConfiguration?:WeaponConfiguration;wardrobe?:WardrobeOptions;magazines:readonly MagazineItem[];portrait?:true};
 export type EquipmentThumbnailTarget=EquipmentInspectionTarget|OperatorThumbnailTarget|
  {kind:'gear';slot:LoadoutSlot;itemId:string;weaponConfiguration?:WeaponConfiguration;appearance?:{slot:WardrobeSlot;id:string};detailPreview?:{group:string;wardrobe:WardrobeOptions};secondaryPreview?:GlockRecipe};
 export type StudioCameraMemory=Readonly<{azimuth:number;zoom:number;pitch:number|null;distance:number|null;aspect:number}>;
@@ -475,7 +475,13 @@ export class CampaignKitPreview{
    modelScene.add(isolated);
    const bounds=this.chromeOwner==='studio'?visibleArmoryBounds(isolated):new THREE.Box3().setFromObject(isolated,true);
    if(bounds.isEmpty())return null;
-   const center=bounds.getCenter(new THREE.Vector3());
+   const shotBounds=target.kind==='operator'&&target.portrait&&studio?
+    (()=>{const head=captureRig.head.getWorldPosition(new THREE.Vector3());
+     // Focus on the actual head and shoulders, not a scaled full-body icon.
+     const height=bounds.max.y-bounds.min.y;
+     return new THREE.Box3(new THREE.Vector3(head.x-height*.19,head.y-height*.27,head.z-height*.19),
+      new THREE.Vector3(head.x+height*.19,head.y+height*.15,head.z+height*.19));})():bounds;
+   const center=shotBounds.getCenter(new THREE.Vector3());
    const category:ArmoryShotCategory=target.kind==='operator'?'operator':target.kind==='gear'?
     target.secondaryPreview?'sidearm':target.slot==='primary'?'weapon':
     target.slot==='head'?'head':garment&&target.slot==='top'?'top':garment&&target.slot==='legs'?'legs':garment&&target.slot==='feet'?'feet':
@@ -483,7 +489,7 @@ export class CampaignKitPreview{
     target.slot==='belt'?'belt':target.slot==='backpack'?'backpack':'small':
     target.kind==='armor'?'armor':target.kind==='rig'?'rig':
     target.kind==='belt'?'belt':target.kind==='backpack'?'backpack':'small';
-   const studioShot=this.chromeOwner==='studio'?frameStudioArmoryObject(bounds,category):null;
+   const studioShot=this.chromeOwner==='studio'?frameStudioArmoryObject(shotBounds,category):null;
    const shot=studioShot??frameArmoryObject(bounds,category);
    const camera=studioShot?new THREE.OrthographicCamera(-studioShot.halfWidth,studioShot.halfWidth,studioShot.halfHeight,-studioShot.halfHeight,.1,1200):new THREE.PerspectiveCamera(34,shot.width/shot.height,.1,1200);
    camera.position.copy(shot.position);

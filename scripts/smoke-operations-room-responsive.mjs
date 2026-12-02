@@ -165,16 +165,20 @@ async function assessEstablishedCareer(page,name,mobile){
     .waitFor({state:'attached',timeout:5000});
    check(await earlier.locator('.campaign-operation-record').count()===2,
     name+' earlier history failed to load remaining two records');
+   await earlier.locator('dialog[open] .campaign-detail-back').click();
    const detail=page.locator('.campaign-uxr-record-inspector .campaign-operation-detail').first();
    await detail.locator(':scope > summary').click();
    check(await detail.locator('.campaign-operation-participants').isVisible(),
     name+' saved operation participants inaccessible');
    await detail.locator(':scope > summary').click();
+   const archiveRoute=page.locator('.campaign-career-archive-route');
+   await archiveRoute.locator(':scope > summary').click();
    const milestones=page.locator('.campaign-career-timeline');
    check(await milestones.count()===1,name+' recorded milestones missing');
    await milestones.locator(':scope > summary').click();
    check(await milestones.locator('.campaign-career-event').count()>0,
     name+' saved personnel milestones inaccessible');
+   await archiveRoute.locator('dialog[open] .campaign-detail-back').click();
   }
   if(mobile){
    const tabs=page.locator('.campaign-tab');
@@ -246,10 +250,25 @@ async function assess(browser,{name,width,height,mobile}){
   const initialDispatchSave=await page.evaluate(()=>localStorage.getItem('fieldwork3d.dispatch-campaign.v1'));
   check(!!initialDispatchSave,name+' introduction shown before successful save');
   check(await page.locator('.campaign-ce-team-rail .campaign-uxr-slot').count()===4,name+' introduction roster missing');
+  check(await page.locator('.campaign-ce-team-rail [data-campaign-portrait]').count()===4,
+   name+' real model portrait targets missing');
+  check(await page.locator('.campaign-ce-team-rail .campaign-uxr-silhouette-head').count()===0,
+   name+' placeholder silhouette still mounted');
+  // Explicitly require actual model readback where the browser supports WebGL.
+  // Headless software GL may be unavailable; no false image is manufactured.
+  const supportsGL=await page.evaluate(()=>{
+   const gl=document.createElement('canvas').getContext('webgl2');
+   if(!gl)return false;gl.getExtension('WEBGL_lose_context')?.loseContext();return true;
+  });
+  if(supportsGL)await page.waitForFunction(()=>document.querySelectorAll(
+   '.campaign-ce-team-rail img.campaign-operator-portrait').length===4,{},{timeout:30000});
+  check(await page.locator('.campaign-intro-compact .campaign-creator-actions button').count()===2,
+   name+' redundant introduction actions');
+
   await page.getByRole('button',{name:'REVIEW FIRST ASSIGNMENT',exact:true}).click();
   check(await page.locator('.campaign-preflight[role="dialog"]').count()===1,name+' first assignment review did not open');
   const firstSheet=page.locator('.campaign-preflight[role="dialog"]');
-  const firstTitle=await firstSheet.locator('h2').textContent();
+  const firstTitle=await firstSheet.locator('#campaign-preflight-title').textContent();
   check(!!firstTitle,name+' opening incident title absent');
   const initialCases=JSON.parse(initialDispatchSave).contracts;
   check(initialCases.length===3&&initialCases.every(k=>k.scale==='small'&&k.graph?.nodeId==='opening'),
@@ -257,10 +276,10 @@ async function assess(browser,{name,width,height,mobile}){
   await firstSheet.getByRole('button',{name:'PREPARE TEAM',exact:true}).click();
   check(await page.locator('#campaign-tab-personnel').getAttribute('aria-selected')==='true',name+' optional team preparation failed');
   await page.locator('#campaign-panel-personnel .campaign-preparation-return button').click();
-  check(await firstSheet.locator('h2').textContent()===firstTitle,name+' preparation changed case identity');
+  check(await firstSheet.locator('#campaign-preflight-title').textContent()===firstTitle,name+' preparation changed case identity');
   await firstSheet.getByRole('button',{name:'REVIEW SUPPLIES',exact:true}).click();
   await page.locator('#campaign-panel-logistics .campaign-preparation-return button').click();
-  check(await firstSheet.locator('h2').textContent()===firstTitle,name+' supply return changed case identity');
+  check(await firstSheet.locator('#campaign-preflight-title').textContent()===firstTitle,name+' supply return changed case identity');
   await page.getByRole('button',{name:'RETURN TO HQ',exact:true}).click();
   await page.getByRole('button',{name:'REVIEW ASSIGNMENT',exact:true}).click();
   check(await page.locator('.campaign-preflight[role="dialog"]').count()===1,name+' HQ assignment review did not open');
@@ -283,6 +302,9 @@ async function assess(browser,{name,width,height,mobile}){
    check(d.scroll<=d.width+3,name+' '+tab+' horizontal overflow '+d.scroll+'/'+d.width);
    check((d.panel??0)>0,name+' '+tab+' panel hidden or zero width');
    if(mobile){
+    const fit=await page.locator('.campaign-cx-screen .campaign-grid').evaluate(el=>({h:el.clientHeight,scroll:el.scrollHeight}));
+    console.log(name+' primary '+tab+' fit',JSON.stringify(fit));
+    check(fit.scroll<=fit.h+3,name+' primary '+tab+' requires vertical scrolling '+fit.scroll+'/'+fit.h);
     const rect=await trigger.boundingBox();
     check(rect&&rect.height>=44,name+' '+tab+' tap target too short');
    }
@@ -310,6 +332,7 @@ async function assess(browser,{name,width,height,mobile}){
     await contextDisclosure.locator(':scope > summary').click();
     check(await contextDisclosure.getAttribute('open')!==null,
      name+' campaign context did not expand');
+    await contextDisclosure.locator('dialog[open] .campaign-detail-back').click();
    }
    if(tab==='personnel'){
     const row=page.locator('.campaign-person-expand').first();
@@ -324,29 +347,25 @@ async function assess(browser,{name,width,height,mobile}){
     await row.locator(':scope > summary').click();
    }
    if(tab==='contracts'){
-    const city=page.locator('.verdigris-map');
-    check(await city.count()===1,name+' missing Verdigris city map');
-    check(await city.locator('.verdigris-map-pin').count()===1,name+' map exposed unrevealed initial properties');
-    const firstLocation=await city.locator('.verdigris-map-pin').getAttribute('aria-label');
-    await city.getByRole('button',{name:'NEXT',exact:true}).click();
-    check(await city.locator('.verdigris-map-pin').getAttribute('aria-label')!==firstLocation,
-     name+' map did not change investigation');
-    await city.locator('.verdigris-map-pin').click();
-    if(mobile){
-     const pin=await city.locator('.verdigris-map-pin').boundingBox();
-     check(pin&&pin.width>=44&&pin.height>=44,name+' map pin tap target too small');
-    }
-    await city.getByRole('button',{name:'REVIEW ASSIGNMENT',exact:true}).click();
-    check(await page.locator('.campaign-preflight[role="dialog"]').count()===1,name+' map case review missing');
+    check(await page.locator('.verdigris-map,.campaign-graph-board').count()===0,
+     name+' redundant case map or investigation browser still mounted');
+    const caseRail=page.locator('.campaign-uxr-case-index');
+    check(await caseRail.locator('button').count()===initialCases.length,name+' case selector missing');
+    await caseRail.locator('button').nth(1).click();
+    check(await caseRail.locator('button').nth(1).getAttribute('aria-current')==='true',
+     name+' case selection failed');
+    await page.locator('.campaign-contract:visible .campaign-contract-review').click();
+    check(await page.locator('.campaign-preflight[role="dialog"]').count()===1,name+' selected case review missing');
     await page.getByRole('button',{name:'RETURN TO CONTRACTS',exact:true}).click();
+    await caseRail.locator('button').first().click();
     check(await page.evaluate(()=>localStorage.getItem('fieldwork3d.dispatch-campaign.v1'))===initialDispatchSave,
-     name+' browsing the city map mutated the saved campaign');
+     name+' browsing cases mutated the saved campaign');
     const caseInfo=page.locator('.campaign-contract-intelligence').first();
     check(await caseInfo.count()===1,name+' no case intelligence disclosure');
     check(await caseInfo.getAttribute('open')===null,name+' case starts expanded');
     await caseInfo.locator('summary').click();
     check(await caseInfo.getAttribute('open')!==null,name+' case intelligence did not expand');
-    // Keep the case open so the logistics action can test persistent state.
+    await caseInfo.locator('dialog[open] .campaign-detail-back').click();
    }
    if(tab==='logistics'){
     check(await page.locator('.campaign-uxr-stock-button').count()===4,
@@ -369,6 +388,7 @@ async function assess(browser,{name,width,height,mobile}){
      name+' requirements did not expand');
     check(await requirements.locator('.campaign-procurement-status').isVisible(),
      name+' purchase authorization explanation inaccessible');
+    await page.locator('.campaign-uxr-procurement dialog[open] .campaign-detail-back').click();
     const purchase=page.locator('.campaign-supply-offer button:enabled').first();
     if(await purchase.count()){
      const before=await page.evaluate(()=>
@@ -380,15 +400,17 @@ async function assess(browser,{name,width,height,mobile}){
       name+' procurement action did not update its authoritative campaign save');
      check(await page.locator('#fieldworkActionToast').isVisible(),
       name+' saved procurement action had no visible acknowledgement');
-     check(await page.locator('.campaign-context').getAttribute('open')!==null,
-      name+' campaign context collapsed after purchase');
-     check(await page.locator('.campaign-contract-intelligence').first().getAttribute('open')!==null,
-      name+' case information collapsed after purchase');
-     check(await page.locator('.campaign-procurement-eligibility').first().getAttribute('open')!==null,
-      name+' armory requirements collapsed after purchase');
+     check(await page.locator('.campaign-context').getAttribute('open')===null,
+      name+' closed campaign context reopened after purchase');
+     check(await page.locator('.campaign-contract-intelligence').first().getAttribute('open')===null,
+      name+' closed case information reopened after purchase');
+     check(await page.locator('.campaign-uxr-procurement').getAttribute('open')===null,
+      name+' closed procurement route reopened after purchase');
     }
-    await page.locator('.campaign-procurement-eligibility').first()
-     .locator(':scope > summary').click();
+    await page.locator('.campaign-uxr-procurement > summary').click();
+    await page.locator('.campaign-uxr-procurement dialog[open]').waitFor({state:'visible',timeout:5000});
+    await page.locator('.campaign-procurement-item').first().waitFor({state:'visible',timeout:5000});
+    await page.locator('.campaign-uxr-procurement dialog[open] .campaign-detail-back').click();
    }
    if(tab==='chronicle'){
     const history=page.locator('.campaign-operation-record').first();
@@ -414,10 +436,13 @@ async function assess(browser,{name,width,height,mobile}){
     if(await milestones.count()){
      check(await milestones.getAttribute('open')===null,
       name+' milestones should start collapsed');
+     const archiveRoute=page.locator('.campaign-career-archive-route');
+     await archiveRoute.locator(':scope > summary').click();
      await milestones.locator(':scope > summary').click();
      check(await milestones.locator('.campaign-career-event').count()>0,
       name+' milestone history inaccessible');
      await milestones.locator(':scope > summary').click();
+     await archiveRoute.locator('dialog[open] .campaign-detail-back').click();
     }
    }
    await page.screenshot({path:out+'/'+name+'-'+tab+'.png',animations:'disabled'});
@@ -463,5 +488,6 @@ try{
  try{
   await assess(browser,{name:'desktop',width:1440,height:900,mobile:false});
   await assess(browser,{name:'phone',width:390,height:844,mobile:true});
+  await assess(browser,{name:'large-phone',width:430,height:932,mobile:true});
  }finally{await browser.close();}
 }finally{server.kill('SIGTERM');}

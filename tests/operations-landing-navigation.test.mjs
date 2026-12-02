@@ -78,9 +78,10 @@ test('Operations first viewport keeps priority ahead of secondary controls',()=>
  assert.match(overview,/support\.append\(shortcuts\)/);
  assert.match(overview,/projectOperationsSummary\(c\)/);
  assert.match(overview,/campaign-uxr-status-strip/);
- assert.match(overview,/if\(department\)support\.append\(department\)/);
+ assert.match(overview,/if\(department\)\{support\.append\(department\)/);
  assert.match(overview,/workspace\.append\(priority,support\)/);
- assert.match(overview,/overview\.append\(workspace,footer\)/);
+ assert.match(overview,/overview\.append\(workspace\)/);
+ assert.match(overview,/management\.append\(footer\)/);
  assert.doesNotMatch(overview,/overview\.insertBefore\(readiness/);
 });
 
@@ -192,8 +193,8 @@ test('Logistics has stock, replenish actions and armory in task-first DOM order'
  assert.match(logistics,/const supplyPanel=node\('section','campaign-logistics-supply-panel'\)/);
  assert.match(logistics,/node\('h2','','RESERVE SUPPLIES'\)/);
  assert.match(logistics,/supplyPanel\.append\(stock\);/);
- assert.match(logistics,/supplyPanel\.append\(squadReplenish,node\('h3','campaign-logistics-buy-heading'/);
- assert.match(logistics,/supplyPanel\.append\(purchases\)/);
+ assert.match(logistics,/supplyPanel\.append\(node\('h3','campaign-logistics-buy-heading'/);
+ assert.match(logistics,/supplyPanel\.append\(purchases,squadReplenish\)/);
  assert.match(logistics,/logisticsWorkspace\.append\(supplyPanel\)/);
  assert.match(logistics,/procurement\.append\(node\('summary'[\s\S]*?inventory\)/);
  assert.match(logistics,/logisticsWorkspace\.append\(procurement\)/);
@@ -402,7 +403,7 @@ test('C8 UI-only disclosure continuity survives in-place campaign refresh',()=>{
  assert.match(home,/const openWorkspaceDetails=wasInOperations\?/);
  assert.match(home,/details\[data-campaign-detail\]\[open\]/);
  assert.match(home,/for\(const detail of this\.root\.querySelectorAll<HTMLDetailsElement>\(/);
- assert.match(home,/detail\.open=openWorkspaceDetails\.has/);
+ assert.match(home,/detail\.open=visibleRoute&&openWorkspaceDetails\.has/);
  for(const key of [
   'campaign-context','more-history','personnel-milestones',
   'service-record','related-cases','closeout-notes',
@@ -416,9 +417,9 @@ test('C8 UI-only disclosure continuity survives in-place campaign refresh',()=>{
 test('C8 browser smoke tests continuity after a real campaign purchase',()=>{
  const script=readFileSync(new URL('../scripts/smoke-operations-room-responsive.mjs',import.meta.url),'utf8');
  assert.match(script,/const purchase=page\.locator\('\.campaign-supply-offer button:enabled'\)/);
- assert.match(script,/campaign context collapsed after purchase/);
- assert.match(script,/case information collapsed after purchase/);
- assert.match(script,/armory requirements collapsed after purchase/);
+ assert.match(script,/closed campaign context reopened after purchase/);
+ assert.match(script,/closed case information reopened after purchase/);
+ assert.match(script,/closed procurement route reopened after purchase/);
 });
 
 test('C9 browser acceptance includes domain-settled campaign persistence scenarios',()=>{
