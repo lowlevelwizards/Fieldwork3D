@@ -1,0 +1,61 @@
+/** AD8a: bounded secondary structures on the same tactical property.
+ * Detached buildings are physical rooms with independent exterior access,
+ * not large outdoor cover objects. Preserve the original core and FRONT.
+ * No second street, duplicate spawn or fabricated interior corridor.
+ */
+import type {Site,Room,BuildingArchetype} from '../breach-site.ts';
+import {withTemporarySiteGeometry,passable,route,type Pt,type Segment,type Door} from '../breach-core.ts';
+const programs:Partial<Record<BuildingArchetype,{role:string;w:number;h:number;label:string}>>={
+ house:{role:'garage-storage',w:176,h:150,label:'detached garage'},
+ townhouse:{role:'storage',w:136,h:128,label:'garden store'},
+ retail:{role:'stockroom',w:154,h:140,label:'stock annex'},
+ office:{role:'storage',w:144,h:132,label:'records annex'},
+ garage:{role:'workshop',w:176,h:156,label:'detached workshop'},
+ warehouse:{role:'storage',w:184,h:160,label:'outbuilding'},
+ restaurant:{role:'storage',w:144,h:132,label:'service store'},
+ utility:{role:'maintenance',w:160,h:144,label:'maintenance annex'},
+ clinic:{role:'supply',w:144,h:132,label:'supply annex'}
+};
+const p=(x:number,y:number):Pt=>({x,y});
+export function addDetachedStructure(site:Site,seed:number):Site|null{
+ const spec=programs[site.archetype??'house'];
+ if(!spec||!site.rooms.length||site.rooms.some(r=>r.unitId||r.polygon||r.structureId)||
+   site.cover.length||site.windows?.length)return null;
+ const minX=Math.min(...site.rooms.map(r=>r.x)),maxX=Math.max(...site.rooms.map(r=>r.x+r.w));
+ const minY=Math.min(...site.rooms.map(r=>r.y)),maxY=Math.max(...site.rooms.map(r=>r.y+r.h));
+ const area=site.rooms.reduce((sum,r)=>sum+r.w*r.h,0);
+ if(spec.w*spec.h>area*.36||maxY-minY<spec.h+24)return null;
+ // Side lot: stay behind the original south-facing front facade and
+ // preserve its approach. Rotation later transforms all physical geometry.
+ const gap=104,west=(seed>>>0)%2===1;
+ const x=west?minX-gap-spec.w:maxX+gap;
+ const y=minY+Math.round((maxY-minY-spec.h)*.30);
+ const w=spec.w,h=spec.h;
+ const room:Room={id:'AD8-ANNEX-R1',zoneId:'AD8-ANNEX-R1',structureId:'ANNEX-1',
+  x,y,w,h,kind:'room',tone:1,purpose:spec.role};
+ const mid=y+h/2,edge=west?x+w:x,half=23;
+ const a=p(edge,mid-half),b=p(edge,mid+half);
+ const walls:Segment[]=[
+  {a:p(x,y),b:p(x+w,y)},{a:p(x,y+h),b:p(x+w,y+h)},
+  {a:p(west?x:x+w,y),b:p(west?x:x+w,y+h)},
+  {a:p(edge,y),b:a},{a:b,b:p(edge,y+h)}
+ ];
+ const door:Door={id:'AD8-ANNEX-ENTRY',a,b,kind:'hinged',hinge:'a',open:false,openedAt:-1};
+ const bounds=site.bounds??{minX:0,minY:0,maxX:640,maxY:740};
+ return {...site,rooms:[...site.rooms,room],walls:[...site.walls,...walls],
+  doors:[...site.doors,door],roomCount:site.roomCount+1,
+  planFamily:(site.planFamily??site.name)+' / '+spec.label,
+  bounds:{...bounds,minX:Math.min(bounds.minX,x-80),maxX:Math.max(bounds.maxX,x+w+84)}};
+}
+/** Verify each secondary room has at least one real operator-sized
+ * reachable interior point after furnishing and exterior placement.
+ * Only runs for the bounded secondary-building cohort. */
+export function detachedStructuresReachable(site:Site):boolean{
+ const secondary=site.rooms.filter(r=>r.structureId);
+ if(!secondary.length)return true;
+ const origin=site.spawn[0];if(!origin)return false;
+ return withTemporarySiteGeometry(site,()=>passable(origin)&&secondary.every(r=>{
+  const points=[.28,.5,.72].flatMap(v=>[.28,.5,.72].map(u=>p(r.x+r.w*u,r.y+r.h*v)));
+  return points.some(q=>passable(q)&&route(origin,q).length>0);
+ }));
+}
