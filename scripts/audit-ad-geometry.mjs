@@ -1,4 +1,4 @@
-/** AD0–AD5 offline geometry audit. Measures compiled floor geometry rather
+/** AD0–AD6 offline geometry audit. Measures compiled floor geometry rather
  * than family labels, and reports failures instead of dropping them silently.
  * Usage: node --experimental-strip-types scripts/audit-ad-geometry.mjs [samples-per-kind] [scale|all]
  */
@@ -21,6 +21,7 @@ for(const tier of scales)for(const kind of ARCHITECTURAL_FAMILIES){
     compound:site.planFamily?.includes('compound alcove')??false,
     staggered:site.planFamily?.includes('staggered partitions')??false,
     compact:site.planFamily?.startsWith('AD5 compact')??false,
+    history:site.planFamily?.match(/ \/ historic (addition|conversion) /)?.[1]??null,
     circulation:site.planFamily?.match(/^circulation (offset|branch|hub) /)?.[1]??null});
   }catch(e){failures.push({kind,scale:tier,seed,error:String(e)});}
  }
@@ -36,6 +37,8 @@ for(const tier of scales)for(const kind of ARCHITECTURAL_FAMILIES){
   staggeredCount:profiles.filter(p=>p.staggered).length,
   compoundCount:profiles.filter(p=>p.compound).length,
   compactCount:profiles.filter(p=>p.compact).length,
+  historicAdditions:profiles.filter(p=>p.history==='addition').length,
+  historicConversions:profiles.filter(p=>p.history==='conversion').length,
   circulationPatterns:Object.fromEntries(['offset','branch','hub'].map(pattern=>
    [pattern,profiles.filter(p=>p.circulation===pattern).length]))});
 }
