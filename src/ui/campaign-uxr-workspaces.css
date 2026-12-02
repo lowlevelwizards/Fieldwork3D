@@ -721,3 +721,44 @@
  .campaign-incident-card .campaign-contract-review{font-size:10px}
  .campaign-supply-asset{height:42px}
 }
+
+
+/* CX16: small amounts of supporting information use content-sized sheets,
+ * not another empty phone page. Full catalog/history routes stay full size. */
+.campaign-focused-detail.campaign-compact-detail{
+ width:min(calc(100% - 24px),540px);height:auto;max-height:calc(100% - 36px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+ border:1px solid var(--fw-panel-border);border-radius:10px;
+ padding:14px;background:var(--fw-panel-deep);gap:7px
+}
+.campaign-compact-detail>header{background:var(--fw-panel-deep);padding:0 0 6px}
+.campaign-compact-detail .campaign-focused-body{gap:5px}
+.campaign-compact-detail .campaign-note{margin:4px 0;line-height:1.4}
+.campaign-compact-detail .campaign-preflight-fields{gap:6px}
+.campaign-compact-detail .campaign-preflight-field{padding:5px 0;border:0;background:transparent}
+.campaign-compact-detail .campaign-preflight-field p{margin:3px 0}
+.campaign-cx-screen .campaign-focused-entry>summary,.campaign-preflight-compact .campaign-focused-entry>summary{
+ border:0;border-bottom:1px solid var(--fw-panel-border);border-radius:0;background:transparent;padding:5px 3px;
+ color:var(--fw-text-muted);font:650 12px/1.3 var(--fw-font-menu);min-height:44px
+}
+.campaign-cx-screen .campaign-person-care>summary{padding:5px 3px}
+.campaign-cx-screen .campaign-person-expand .campaign-person-head{flex-wrap:wrap;gap:3px}
+.campaign-cx-screen .campaign-person-expand .campaign-person-performance{gap:3px}
+.campaign-cx-screen .campaign-person-actions{gap:4px}
+.campaign-cx-screen .campaign-person-actions>button,.campaign-cx-screen .campaign-person-profile{min-height:44px}
+.campaign-cx-screen .campaign-skill-glance .campaign-skill-track{margin:0 0 1px}
+.campaign-cx-screen .campaign-incident-list .campaign-incident-card .campaign-contract-terms{padding:2px 0;margin:0;gap:6px}
+.campaign-operator-profile .campaign-operator-profile-header{align-items:center;gap:8px}
+.campaign-operator-profile .campaign-dossier-model{height:clamp(90px,19dvh,170px)}
+.campaign-operator-profile .campaign-dossier>summary{min-height:44px}
+.campaign-operator-profile .campaign-dossier .campaign-note{margin:4px 0}
+.campaign-cx-screen button:focus:not(:focus-visible),
+.campaign-cx-screen summary:focus:not(:focus-visible),
+.campaign-focused-detail button:focus:not(:focus-visible),
+.campaign-preflight-compact button:focus:not(:focus-visible){outline:none}
+@media(max-width:640px){
+ .campaign-cx-screen .campaign-personnel-roster-panel .campaign-person:not([hidden]){gap:7px}
+ .campaign-cx-screen .campaign-selected-model{height:clamp(150px,30dvh,270px)}
+ .campaign-cx-screen .campaign-incident-list .campaign-incident-card .campaign-contract-intelligence>summary{padding:3px 0}
+ .campaign-cx-screen .campaign-service-glance{gap:5px;margin:4px 0 8px}
+ .campaign-cx-screen .campaign-service-glance>div{padding:7px}
+}
