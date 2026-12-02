@@ -1,3 +1,4 @@
+import {roomContainsPoint,roomContainsRectangle} from './room-footprint.ts';
 /** Physically grounded encounter placement. Functional rooms are evaluated
  * after furnishing, rather than cloning the same few compiler anchors until
  * a crowd forms. Route checks are deferred to selected rooms (bounded on mobile).
@@ -15,9 +16,10 @@ import {rankPreparedPositions,preparedWatchHeading} from './defender-cover-posit
 
 const dist=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
 const roomOf=(site:Site,p:Pt)=>site.rooms.find(r=>r.kind==='room'&&
- p.x>=r.x&&p.x<=r.x+r.w&&p.y>=r.y&&p.y<=r.y+r.h);
+ roomContainsPoint(r,p));
 const inside=(p:Pt,r:Room,margin=20)=>p.x>=r.x+margin&&
- p.x<=r.x+r.w-margin&&p.y>=r.y+margin&&p.y<=r.y+r.h-margin;
+ p.x<=r.x+r.w-margin&&p.y>=r.y+margin&&p.y<=r.y+r.h-margin&&
+ (!r.polygon||roomContainsRectangle(r,{x:p.x,y:p.y,w:0,h:0},margin));
 
 export type PlacementResult={actors:EncounterActorSpec[];
  groups:EncounterGroup[];rejected:number;fallbacks:number};
