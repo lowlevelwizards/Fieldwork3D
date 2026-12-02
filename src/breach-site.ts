@@ -17,6 +17,7 @@ import {addAngledInteriorPartition} from './worldgen/angled-interior-partitions.
 import {selectChamferPrototype,chamferPlacementValid} from './worldgen/prototype-chamfer-room.ts';
 import {addDetachedStructure,detachedStructuresReachable} from './worldgen/detached-structures.ts';
 import {addConnectedAnnex} from './worldgen/connected-annexes.ts';
+import {auditPropertyPopulation} from './worldgen/property-topology.ts';
 import {attachEncounterPlan} from './worldgen/encounter-director.ts';
 import {missionForSeed} from './breach-operations.ts';
 import {chooseGenerationIncidentIntent} from './briefing/incident-intent.ts';
@@ -177,6 +178,8 @@ export function generateSite(seed:number,scale:SiteScale='standard',
     const finished=finish(candidate);
     if(!detachedStructuresReachable(finished))
       throw Error('AD8 detached structure has no reachable interior');
+    const populationIssues=auditPropertyPopulation(finished);
+    if(populationIssues.length)throw Error('AD8 property population: '+populationIssues[0]);
     prepared.set(candidate,finished);
    }
    onProgress?.('scoring',attempt);
