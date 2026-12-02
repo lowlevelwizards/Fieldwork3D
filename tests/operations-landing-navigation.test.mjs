@@ -417,7 +417,7 @@ test('C8 UI-only disclosure continuity survives in-place campaign refresh',()=>{
 test('C8 browser smoke tests continuity after a real campaign purchase',()=>{
  const script=readFileSync(new URL('../scripts/smoke-operations-room-responsive.mjs',import.meta.url),'utf8');
  assert.match(script,/const purchase=page\.locator\('\.campaign-supply-offer button:enabled'\)/);
- assert.match(script,/closed campaign context reopened after purchase/);
+ assert.match(script,/passive campaign identity changed after purchase/);
  assert.match(script,/closed case information reopened after purchase/);
  assert.match(script,/closed procurement route reopened after purchase/);
 });
