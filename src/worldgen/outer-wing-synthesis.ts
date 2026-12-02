@@ -10,6 +10,8 @@ import {describeBlueprintGeometry} from './geometry-diversity.ts';
 type Grid=(string|null)[][];
 const protectedRoles=new Set(['hallway','aisle','guest','bathroom','restroom',
  'bedroom','exam','treatment']);
+const openRoles=new Set(['living','kitchen','dining','sales','stockroom','loading',
+ 'storage','waiting','reception','lobby','hallway','aisle','cubicles','bay','equipment']);
 const directions=[[-1,0],[1,0],[0,-1],[0,1]] as const;
 const at=(g:Grid,r:number,c:number)=>g[r]?.[c]??null;
 function trim(b:Blueprint):Blueprint{
@@ -35,7 +37,8 @@ function connected(b:Blueprint):boolean{
   seen.add(key);
   for(const [dr,dc] of directions){
    const contact=dr===0?b.depths[r]:b.widths[c];
-   if(contact>=68&&at(g,r+dr,c+dc))pending.push([r+dr,c+dc]);
+   const role=at(g,r,c),other=at(g,r+dr,c+dc);
+   if(other&&(contact>=68||(role===other&&role!==null&&openRoles.has(role))))pending.push([r+dr,c+dc]);
   }
  }
  return seen.size===g.flat().filter(Boolean).length;
@@ -70,8 +73,8 @@ export function synthesizeOuterWing(plan:Blueprint,seed:number):Blueprint{
     else widths.push(plan.widths[c]);
    }
    const candidate=trim({...plan,cells,widths,depths,front});
-   if(candidate.cells[front.row]?.[front.col]===undefined&&
-      !candidate.cells[candidate.front.row]?.[candidate.front.col])continue;
+   if(candidate.cells[candidate.front.row]?.[candidate.front.col]!==
+      plan.cells[plan.front.row]?.[plan.front.col])continue;
    if(candidate.cells[candidate.front.row+1]?.[candidate.front.col])continue;
    if(!connected(candidate))continue;
    if(candidate.widths.reduce((a,b)=>a+b,0)>plan.widths.reduce((a,b)=>a+b,0)*1.45||
