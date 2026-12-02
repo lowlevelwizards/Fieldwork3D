@@ -27,7 +27,7 @@ export function reconcileFurnishingFlow(site:Site):{site:Site;moved:number;remai
  const reservations=circulationReservations(site);
  const landmarks:Pt[]=[...site.spawn,...site.enemies,site.objective,site.extract,site.entrance];
  for(const issue of issues.slice(0,2)){
-  if(!blocked(current).some(i=>key(i)===key(issue)))continue;
+  if(!issues.some(i=>key(i)===key(issue)))continue;
   const door=current.doors.find(d=>d.id===issue.doorId);if(!door)continue;
   const m={x:(door.a.x+door.b.x)/2,y:(door.a.y+door.b.y)/2};
   const options=current.cover.map((o,i)=>({o,i,r:owner(current,o)}))
@@ -43,7 +43,7 @@ export function reconcileFurnishingFlow(site:Site):{site:Site;moved:number;remai
    const points=[0,.25,.5,.75,1].flatMap(v=>[0,.5,1].map(u=>({x:x0+(x1-x0)*u,y:y0+(y1-y0)*v})))
     .sort((a,b)=>Math.hypot(a.x-o.x,a.y-o.y)-Math.hypot(b.x-o.x,b.y-o.y));
    const oldService=new Set(auditFixtureService(current).map(s=>s.index+':'+s.reason));
-   const oldMobility=new Set(blocked(current).map(key));
+   const oldMobility=new Set(issues.map(key));
    for(const p of points){
     const candidate={...o,...p};
     if(Math.hypot(p.x-o.x,p.y-o.y)<12||
@@ -53,16 +53,18 @@ export function reconcileFurnishingFlow(site:Site):{site:Site;moved:number;remai
       current.doors.some(d=>pointToSegment(p,d)<Math.hypot(o.w,o.h)/2+22)||
       landmarks.some(q=>Math.abs(q.x-p.x)<o.w/2+24&&Math.abs(q.y-p.y)<o.h/2+24)||
       overlapsCirculationReservation(candidate,reservations,r.id))continue;
-    if(++attempts>12)return {site:current,moved,remaining:blocked(current).length};
+    if(++attempts>12)return {site:current,moved,remaining:issues.length};
     const next={...current,cover:current.cover.map((q,j)=>j===i?candidate:q)};
+    // Reject cheap single-door failures before rescanning the whole property.
+    const local=blocked({...next,doors:[door]});
+    if(local.some(q=>key(q)===key(issue)))continue;
     const newMobility=blocked(next);
     if(newMobility.length>=oldMobility.size||newMobility.some(q=>!oldMobility.has(key(q))))continue;
     if(auditFixtureService(next).some(q=>!oldService.has(q.index+':'+q.reason)))continue;
-    current=next;moved++;accepted=true;break;
+    current=next;issues=newMobility;moved++;accepted=true;break;
    }
    if(accepted)break;
   }
  }
- issues=blocked(current);
  return {site:current,moved,remaining:issues.length};
 }
