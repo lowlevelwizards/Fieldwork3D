@@ -4,6 +4,8 @@ import {roomContainsPoint,roomContainsRectangle} from './room-footprint.ts';
  */
 import type {Site,Room} from '../breach-site.ts';
 import type {Obstacle,Pt} from '../breach-core.ts';
+import {geometryCirculationReservations} from './geometry-circulation.ts';
+import {overlapsCirculationReservation,type CirculationReservation} from './circulation-reservations.ts';
 import {fixtureServiceClear} from './fixture-service-clearance.ts';
 import {SERVICE_COUNTERS,counterApproachFor} from './service-counter-access.ts';
 export type QuarterTurn=0|1|2|3;
@@ -37,13 +39,15 @@ const groups:Record<string,readonly string[]>={
 const near=(a:Obstacle,b:Obstacle)=>Math.hypot(a.x-b.x,a.y-b.y);
 const within=(p:Pt,r:Room)=>roomContainsPoint(r,p);
 export function rotatedFootprint(o:Obstacle,turn:QuarterTurn):{w:number;h:number}{
- return turn%2?{w:o.h,h:o.w}:{w:o.w,h:o.h};
+ return (turn%2)!==((o.orientation??0)%2)?{w:o.h,h:o.w}:{w:o.w,h:o.h};
 }
-function legal(site:Site,out:readonly Obstacle[],index:number,r:Room,turn:QuarterTurn){
+function legal(site:Site,out:readonly Obstacle[],index:number,r:Room,turn:QuarterTurn,reservations:readonly CirculationReservation[]){
  const item=out[index],{w,h}=rotatedFootprint(item,turn);
  if(item.x-w/2<r.x+8||item.x+w/2>r.x+r.w-8||
    item.y-h/2<r.y+8||item.y+h/2>r.y+r.h-8)return false;
  if(r.polygon&&!roomContainsRectangle(r,{x:item.x-w/2,y:item.y-h/2,w,h},8))return false;
+ if(overlapsCirculationReservation({...item,w,h},reservations,r.id)&&
+   !overlapsCirculationReservation(item,reservations,r.id))return false;
  if(out.some((o,j)=>j!==index&&
    Math.abs(o.x-item.x)<(o.w+w)/2+3&&
    Math.abs(o.y-item.y)<(o.h+h)/2+3))return false;
@@ -66,6 +70,7 @@ function legal(site:Site,out:readonly Obstacle[],index:number,r:Room,turn:Quarte
 }
 export function orientFurnishings(site:Site,items:readonly Obstacle[]):Obstacle[]{
  const out=items.map(o=>({...o}));
+ const reservations=geometryCirculationReservations(site);
  for(let i=0;i<out.length;i++){
   const item=out[i],fixture=item.fixture??'';
   if(!directional.has(fixture))continue;
@@ -98,7 +103,7 @@ export function orientFurnishings(site:Site,items:readonly Obstacle[]):Obstacle[
    return Number(access.customerClear)+Number(access.staffClear);
   };
   const canUse=(turn:QuarterTurn)=>{
-   if(!legal(site,out,i,room,turn))return false;
+   if(!legal(site,out,i,room,turn,reservations))return false;
    const candidate=shaped(turn);
    if(!fixtureServiceClear(room,candidate,out,i))return false;
    if(SERVICE_COUNTERS.has(fixture))return counterScore(turn)===2;
@@ -108,9 +113,9 @@ export function orientFurnishings(site:Site,items:readonly Obstacle[]):Obstacle[
   // If the geometry cannot satisfy both, maximize accessible sides instead
   // of pretending its original direction is a functional workstation.
   const fallback=SERVICE_COUNTERS.has(fixture)?
-   ranked.filter(turn=>legal(site,out,i,room,turn)).sort((a,b)=>
+   ranked.filter(turn=>legal(site,out,i,room,turn,reservations)).sort((a,b)=>
     counterScore(b)-counterScore(a))[0]:
-   ranked.find(turn=>legal(site,out,i,room,turn));
+   ranked.find(turn=>legal(site,out,i,room,turn,reservations));
   const turn=ranked.find(canUse)??fallback;
   if(turn===undefined)continue; // never force an invalid collision.
   const dims=rotatedFootprint(item,turn);
