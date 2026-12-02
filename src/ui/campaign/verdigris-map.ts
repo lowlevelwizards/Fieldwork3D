@@ -46,7 +46,7 @@ export function renderVerdigrisMap(c:CampaignState,onReview:(k:Contract)=>void,
  const note=element('p','campaign-note','Schematic city map · select a revealed property to inspect its case. Lines show recorded links, not travel routes.');
  const nav=element('div','verdigris-map-nav'), map=element('div','verdigris-map-plot');
  const summary=element('div','verdigris-map-summary');
- const legend=element('p','campaign-note verdigris-map-legend','○ Available   ◇ Accepted   ✓ Completed   × Failed / expired');
+ const legend=element('p','campaign-note verdigris-map-legend','○ Available   ◇ Accepted   ✓ Completed   × Failed / expired · faint dots: other active investigations');
  const groupTitle=element('div','verdigris-map-group-title');
  const groupLabel=element('strong'),groupState=element('small');
  groupTitle.append(groupLabel,groupState);
@@ -56,7 +56,16 @@ export function renderVerdigrisMap(c:CampaignState,onReview:(k:Contract)=>void,
  const prev=control('PREV',()=>{index--;selected=null;draw();});
  const next=control('NEXT',()=>{index++;selected=null;draw();});
  nav.append(prev,groupTitle,next);
- wrapper.append(heading,note,nav,map,legend,summary,
+ const picker=element('details','verdigris-map-picker');
+ picker.append(element('summary','','ALL INVESTIGATIONS · '+model.groups.length));
+ const groupButtons=model.groups.map((g,i)=>{
+  const b=control(g.label+' · '+(g.active?'ACTIVE':g.concluded?'CONCLUDED':'NO OPEN LEADS'),()=>{
+   index=i;selected=null;picker.open=false;draw();
+   picker.querySelector('summary')?.focus({preventScroll:true});
+  });
+  picker.append(b);return b;
+ });
+ wrapper.append(heading,note,nav,picker,map,legend,summary,
   element('p','campaign-note',model.independent+' independent open or accepted call'+(model.independent===1?'':'s')+' · listed separately below.'));
  function draw(){
   const group=model.groups[index];
@@ -65,6 +74,7 @@ export function renderVerdigrisMap(c:CampaignState,onReview:(k:Contract)=>void,
   onSelect(group.id,point.id);
   prev.disabled=index===0;next.disabled=index===model.groups.length-1;
   groupLabel.textContent=group.label;
+  groupButtons.forEach((button,i)=>button.setAttribute('aria-current',i===index?'true':'false'));
   groupState.textContent=(index+1)+' / '+model.groups.length+' · '+(group.active?'ACTIVE':group.concluded?'CONCLUDED':'NO OPEN LEADS');
   map.replaceChildren();
   const picture=svg('svg',{viewBox:'0 0 100 100',preserveAspectRatio:'none','aria-hidden':'true'});
@@ -76,6 +86,8 @@ export function renderVerdigrisMap(c:CampaignState,onReview:(k:Contract)=>void,
    const label=svg('text',{x:x+2,y:y+2.4,class:'verdigris-street-label'});
    label.textContent=VERDIGRIS_STREETS[i];picture.append(label);
   }
+  for(const other of model.groups.filter(g=>g.id!==group.id&&g.active))
+   for(const p of other.points)picture.append(svg('circle',{cx:p.location.x,cy:p.location.y,r:1.35,class:'verdigris-other-case'}));
   for(const edge of group.edges){
    const a=group.points.find(p=>p.id===edge.from)!,b=group.points.find(p=>p.id===edge.to)!;
    picture.append(svg('path',{d:'M '+a.location.x+' '+a.location.y+' L '+b.location.x+' '+b.location.y,
