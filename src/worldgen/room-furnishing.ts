@@ -1,3 +1,4 @@
+import {roomContainsRectangle} from './room-footprint.ts';
 /** Deterministic room composition placement.
  * Keeps door swings, enemy/objective positions and circulation clear.
  * Room-centric layout replaces arbitrary scattered cover boxes. */
@@ -255,6 +256,7 @@ export function furnishRooms(site:Site,seed:number):Site{
            o.x+o.w/2<room.x+room.w-9&&o.y-o.h/2>room.y+9&&
            o.y+o.h/2<room.y+room.h-9;
          if(!group.every(within))continue;
+         if(room.polygon&&!group.every(o=>roomContainsRectangle(room,{x:o.x-o.w/2,y:o.y-o.h/2,w:o.w,h:o.h},9)))continue;
          if(group.some(o=>[...site.doors].some(d=>
            Math.hypot(o.x-(d.a.x+d.b.x)/2,o.y-(d.a.y+d.b.y)/2)<38)))continue;
          if(group.some(o=>reserved.some(p=>Math.abs(p.x-o.x)<o.w/2+15&&
@@ -289,6 +291,7 @@ export function furnishRooms(site:Site,seed:number):Site{
          y-(d.a.y+d.b.y)/2)<50))continue;
        if(reserved.some(p=>Math.abs(x-p.x)<w/2+8&&
          Math.abs(y-p.y)<h/2+8))continue;
+       if(room.polygon&&!roomContainsRectangle(room,{x:booth.x-booth.w/2,y:booth.y-booth.h/2,w:booth.w,h:booth.h},9))continue;
        if(output.some(o=>overlap(o,booth,4)))continue;
        output.push(booth);placed++;
      }
@@ -430,6 +433,7 @@ export function furnishRooms(site:Site,seed:number):Site{
    for(const p of candidates){
     if(p.x-w/2<room.x+9||p.x+w/2>room.x+room.w-9||
        p.y-h/2<room.y+9||p.y+h/2>room.y+room.h-9)continue;
+    if(room.polygon&&!roomContainsRectangle(room,{x:p.x-w/2,y:p.y-h/2,w,h},9))continue;
     const candidate:Obstacle={...p,w,h,fixture:item.id,low:asset.cover==='low'};
     // Only optional additions obey the soft density budget. Never remove
     // mandatory sanitary fixtures or equipment to satisfy a furniture ratio.
