@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newDispatchPilotCampaign,prepareDispatchOpening} from '../src/dispatch-campaign-starter.ts';
 import {acceptContract,resolveOperation,readCampaign} from '../src/campaign-state.ts';
-import {graphCaseCause} from '../src/dispatch-campaign-graph.ts';
-const fresh=()=>prepareDispatchOpening(newDispatchPilotCampaign(503));
+import {graphCaseCause,graphOpeningOffers,graphLocationLabel,graphRecoveredLeads} from '../src/dispatch-campaign-graph.ts';
+const fresh=()=>graphOpeningOffers(newDispatchPilotCampaign(503),true);
 const receipt=(kind,id)=>({kind,id});
 function settle(c,k,{outcome='success',evidence=[],count=evidence.length}={}){
  const active=acceptContract(c,k.id);
@@ -60,4 +60,67 @@ test('CG2 malformed graph metadata and incompatible node types fail save validat
  const base=fresh(),root=base.contracts[0];
  const invalid={...root,graph:{...root.graph,nodeId:'conclusion'}};
  assert.equal(readCampaign(JSON.stringify({...base,contracts:[invalid,...base.contracts.slice(1)]})),null);
+});
+
+const newer=(templateId)=>{
+ for(let seed=1;seed<=64;seed++){
+  const campaign=prepareDispatchOpening(newDispatchPilotCampaign(seed));
+  const root=campaign.contracts.find(k=>k.graph?.templateId===templateId);
+  if(root)return {campaign,root};
+ }
+ throw Error('Opening template missing: '+templateId);
+};
+const findNode=(c,root,id)=>cases(c,root).find(k=>k.graph.nodeId===id);
+test('CG6 retail trail reveals contact from a completed records inquiry',()=>{
+ const {campaign,root}=newer('retail-trace-v2');
+ let c=settle(campaign,root,{evidence:[receipt('documents','retail-ledger')]});
+ const records=findNode(c,root,'records');
+ assert.ok(records);
+ assert.equal(findNode(c,root,'contact'),undefined);
+ c=settle(c,records);
+ const contact=findNode(c,root,'contact');
+ assert.ok(contact);
+ assert.equal(contact.graph.sources[0].trigger,'objective');
+ assert.equal(findNode(c,root,'conclusion'),undefined);
+ c=settle(c,contact);
+ assert.ok(findNode(c,root,'conclusion'));
+});
+test('CG6 welfare trail converges at an intermediate response independent of path',()=>{
+ const {campaign,root}=newer('welfare-trace-v2');
+ const start=settle(campaign,root,{evidence:[receipt('documents','welfare-doc'),receipt('communications','welfare-phone')]});
+ const records=findNode(start,root,'records'),contact=findNode(start,root,'contact');
+ const a=settle(start,records),b=settle(start,contact);
+ const x=findNode(a,root,'verification'),y=findNode(b,root,'verification');
+ assert.ok(x&&y);
+ assert.equal(x.seed,y.seed);
+ assert.equal(graphLocationLabel(x),graphLocationLabel(y));
+ const merged=settle(a,contact);
+ const verification=findNode(merged,root,'verification');
+ assert.equal(verification.graph.sources.length,2);
+ assert.equal(findNode(merged,root,'conclusion'),undefined);
+ assert.ok(findNode(settle(merged,verification),root,'conclusion'));
+});
+test('CG6 shipment records route requires a second physically recovered receipt',()=>{
+ const {campaign,root}=newer('shipment-trace-v2');
+ const start=settle(campaign,root,{evidence:[receipt('documents','shipment-manifest')]});
+ const records=findNode(start,root,'records');
+ assert.equal(findNode(settle(start,records),root,'verification'),undefined);
+ const next=settle(start,records,{outcome:'failure',evidence:[receipt('digital','equipment-index')]});
+ assert.ok(findNode(next,root,'verification'));
+ assert.equal(findNode(next,root,'conclusion'),undefined);
+});
+test('CG7 only revealed edges receive named locations and recovered evidence references',()=>{
+ const {campaign,root}=newer('shipment-trace-v2');
+ const next=settle(campaign,root,{evidence:[receipt('documents','manifest'),receipt('digital','backup')]});
+ const report=next.history.at(-1),leads=graphRecoveredLeads(next,report);
+ const records=findNode(next,root,'records');
+ assert.equal(leads.length,1);
+ assert.equal(leads[0].receiptId,'backup');
+ assert.equal(leads[0].location,graphLocationLabel(records));
+ assert.match(leads[0].description,/shipment record/);
+ assert.ok(!leads[0].description.includes('undefined'));
+ const loaded=readCampaign(JSON.stringify(next));
+ assert.equal(graphLocationLabel(findNode(loaded,root,'records')),leads[0].location);
+ const forged={...records,graph:{...records.graph,sources:[{...records.graph.sources[0],receiptId:'not-extracted'}]}};
+ assert.equal(readCampaign(JSON.stringify({...next,contracts:next.contracts.map(k=>k.id===records.id?forged:k)})),null);
 });
