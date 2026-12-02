@@ -37,7 +37,7 @@ import {sampleStudioSidearmInspection,type StudioSidearmFrame} from './studio/si
 import type {HandlingTransition} from './breach-handling-transition.ts';
 
 /** Optional explicit authored configuration is for isolated thumbnail capture only. */
-export type OperatorThumbnailTarget={kind:'operator';weapon:WeaponId;appearanceSeed:number;equipment:EquipmentLoadout;weaponConfiguration?:WeaponConfiguration;wardrobe?:WardrobeOptions;magazines:readonly MagazineItem[];portrait?:true};
+export type OperatorThumbnailTarget={kind:'operator';weapon:WeaponId;appearanceSeed:number;equipment:EquipmentLoadout;weaponConfiguration?:WeaponConfiguration;wardrobe?:WardrobeOptions;magazines:readonly MagazineItem[];portrait?:true;campaignFull?:true};
 export type EquipmentThumbnailTarget=EquipmentInspectionTarget|OperatorThumbnailTarget|
  {kind:'gear';slot:LoadoutSlot;itemId:string;weaponConfiguration?:WeaponConfiguration;appearance?:{slot:WardrobeSlot;id:string};detailPreview?:{group:string;wardrobe:WardrobeOptions};secondaryPreview?:GlockRecipe};
 export type StudioCameraMemory=Readonly<{azimuth:number;zoom:number;pitch:number|null;distance:number|null;aspect:number}>;
@@ -490,14 +490,21 @@ export class CampaignKitPreview{
     target.kind==='armor'?'armor':target.kind==='rig'?'rig':
     target.kind==='belt'?'belt':target.kind==='backpack'?'backpack':'small';
    const studioShot=this.chromeOwner==='studio'?frameStudioArmoryObject(shotBounds,category):null;
-   const shot=studioShot??frameArmoryObject(bounds,category);
-   const camera=studioShot?new THREE.OrthographicCamera(-studioShot.halfWidth,studioShot.halfWidth,studioShot.halfHeight,-studioShot.halfHeight,.1,1200):new THREE.PerspectiveCamera(34,shot.width/shot.height,.1,1200);
+   const baseShot=studioShot??frameArmoryObject(bounds,category);
+   // Campaign portraits need their own image aspect and pixel density.
+   // Keep the orthographic bounds, expand horizontally for a square crop,
+   // and leave ordinary Studio catalog images unchanged.
+   const shot=target.kind==='operator'&&target.portrait&&studioShot?
+    {...studioShot,width:320,height:320,halfWidth:studioShot.halfHeight}:
+    target.kind==='operator'&&target.campaignFull?
+     {...baseShot,width:480,height:672}:baseShot;
+   const camera=studioShot?new THREE.OrthographicCamera(-(target.kind==='operator'&&target.portrait?studioShot.halfHeight:studioShot.halfWidth),target.kind==='operator'&&target.portrait?studioShot.halfHeight:studioShot.halfWidth,studioShot.halfHeight,-studioShot.halfHeight,.1,1200):new THREE.PerspectiveCamera(34,shot.width/shot.height,.1,1200);
    camera.position.copy(shot.position);
    camera.lookAt(shot.center);
    if(studio){
     // Match the neutral Studio preview rather than bleaching fabrics with
     // the older warm, over-bright item lights. Rear-facing packs get fill too.
-    modelScene.add(new THREE.HemisphereLight(0xffffff,0x798a7f,1.65));
+    modelScene.add(new THREE.HemisphereLight(0xffffff,0x798a7f,target.kind==='operator'&&(target.portrait||target.campaignFull)?2.5:1.65));
     const positions=studioCatalogLightPositions(center,camera.position);
     const light=new THREE.DirectionalLight(0xfff2d6,2.3);
     const fill=new THREE.DirectionalLight(0xaec5c2,.65);
