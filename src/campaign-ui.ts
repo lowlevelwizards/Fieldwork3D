@@ -135,6 +135,7 @@ export class CampaignScreen{
  private selectedSquadOperatorId:string|null=null;
  private selectedCaseId:string|null=null;
  private readonly portraits=createCampaignPortraits();
+ private displayedCampaignId:string|null=null;
  private selectedSupplyIndex=0;
  private selectedProcurementPreset='';
  private selectedRecordId:string|null=null;
@@ -472,6 +473,12 @@ export class CampaignScreen{
   main.querySelector<HTMLButtonElement>('.campaign-primary')?.focus({preventScroll:true});
  }
  home(c:CampaignState,slot?:CampaignSlot){
+  if(this.displayedCampaignId!==c.id||(slot&&slot!==this.currentSlot)){
+   this.displayedCampaignId=c.id;this.homeTab='overview';
+   this.selectedSquadOperatorId=null;this.selectedCaseId=null;
+   this.selectedSupplyIndex=0;this.selectedRecordId=null;this.selectedProcurementPreset='';
+   this.armoryOperatorId=null;
+  }
   if(this.introduceNewDispatch&&slot==='dispatch'&&isDispatchPilot(c)){
    this.introduceNewDispatch=false;this.currentSlot=slot;
    this.dispatchIntroduction(c);return;
@@ -483,6 +490,9 @@ export class CampaignScreen{
   const restoreScroll=wasInOperations?this.root.scrollTop:0;
   // Capture open, keyed disclosures before the DOM is replaced. This is UI
   // state only: supply, squad and treatment actions never mutate the save.
+  const previousWorkspaceDetails=wasInOperations?
+   new Set(Array.from(this.root.querySelectorAll<HTMLDetailsElement>(
+    'details[data-campaign-detail]')).map(el=>el.dataset.campaignDetail??'')):new Set<string>();
   const openWorkspaceDetails=wasInOperations?
    new Set(Array.from(this.root.querySelectorAll<HTMLDetailsElement>(
     'details[data-campaign-detail][open]')).map(el=>el.dataset.campaignDetail??'')):new Set<string>();
@@ -1672,7 +1682,8 @@ export class CampaignScreen{
   // keep their own keyboard behavior; re-open only items the user had expanded.
   for(const detail of this.root.querySelectorAll<HTMLDetailsElement>(
    'details[data-campaign-detail]')){
-   detail.open=openWorkspaceDetails.has(detail.dataset.campaignDetail??'');
+   if(previousWorkspaceDetails.has(detail.dataset.campaignDetail??''))
+    detail.open=openWorkspaceDetails.has(detail.dataset.campaignDetail??'');
   }
   if(restoreScroll>0)this.root.scrollTop=restoreScroll;
   // Purchases, treatment and assignments rebuild this view. Return keyboard
