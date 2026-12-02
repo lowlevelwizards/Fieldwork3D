@@ -237,6 +237,8 @@ async function assess(browser,{name,width,height,mobile}){
   await page.getByRole('button',{name:/^DISPATCH —/}).click();
   await page.getByRole('button',{name:'CREATE DISPATCH',exact:true}).click();
   await page.getByRole('heading',{name:'MEET YOUR TEAM',exact:true}).waitFor();
+  const initialDispatchSave=await page.evaluate(()=>localStorage.getItem('fieldwork3d.dispatch-campaign.v1'));
+  check(!!initialDispatchSave,name+' introduction shown before successful save');
   check(await page.locator('.campaign-ce-team-rail .campaign-uxr-slot').count()===4,name+' introduction roster missing');
   await page.getByRole('button',{name:'REVIEW FIRST ASSIGNMENT',exact:true}).click();
   check(await page.locator('.campaign-preflight[role="dialog"]').count()===1,name+' first assignment review did not open');
@@ -245,6 +247,8 @@ async function assess(browser,{name,width,height,mobile}){
   check(await page.locator('.campaign-preflight[role="dialog"]').count()===1,name+' HQ assignment review did not open');
   await page.getByRole('button',{name:'RETURN TO HQ',exact:true}).click();
   await page.locator('#campaign-tab-overview').waitFor({timeout:30000});
+  check(await page.evaluate(()=>localStorage.getItem('fieldwork3d.dispatch-campaign.v1'))===initialDispatchSave,
+   name+' reviewing an assignment mutated the saved campaign');
   let c12SavedProcurement=null;
   for(const tab of ['overview','personnel','contracts','logistics','chronicle']){
    const trigger=page.locator('#campaign-tab-'+tab);
