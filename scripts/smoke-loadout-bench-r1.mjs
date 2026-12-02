@@ -29,6 +29,7 @@ try{
    await page.locator('.campaign-landing-primary').click();
    await page.getByRole('button',{name:/^DISPATCH —/}).click();
    await page.getByRole('button',{name:'CREATE DISPATCH',exact:true}).click();
+  await page.getByRole('button',{name:'OPEN HEADQUARTERS',exact:true}).click();
    await page.locator('#campaign-tab-personnel').waitFor({timeout:30000});
    await page.locator('#campaign-tab-personnel').click();
    const person=page.locator('.campaign-person:visible').first();
