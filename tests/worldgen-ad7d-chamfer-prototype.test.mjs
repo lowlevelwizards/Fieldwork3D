@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {prototypeChamferRoom} from '../src/worldgen/prototype-chamfer-room.ts';
 import {roomFloorArea,roomContainsPoint,validRoomPolygon} from '../src/worldgen/room-footprint.ts';
+import {withTemporarySiteGeometry,passable,staticWallBlocksRay} from '../src/breach-core.ts';
+import {insideSiteFootprint,exteriorBriefedAt} from '../src/breach-site-footprint.ts';
 import {assessArchitecture} from '../src/worldgen/architecture-quality.ts';
 const fixture=()=>({seed:5,name:'chamfer witness',archetype:'house',rooms:[{id:'R1',x:100,y:100,w:200,h:160,kind:'room',purpose:'living',tone:0}],walls:[
  {a:{x:100,y:100},b:{x:300,y:100}},
@@ -37,4 +39,18 @@ test('chamfer pilot rejects shared corner, short stub and furnished or protected
  assert.equal(prototypeChamferRoom(occupied,'R1',0,40),null);
  const furnished=fixture();furnished.cover.push({x:200,y:180,w:20,h:20});
  assert.equal(prototypeChamferRoom(furnished,'R1',0,40),null);
+});
+
+test('clipped corner is exterior ground, and the diagonal is the actual collision and sight boundary',()=>{
+ const site=prototypeChamferRoom(fixture(),'R1',0,40);
+ const restored=JSON.parse(JSON.stringify(site));
+ assert.deepEqual(restored,site);
+ assert.equal(insideSiteFootprint(restored,{x:110,y:110}),false);
+ assert.equal(exteriorBriefedAt(restored,{x:110,y:110}),true);
+ assert.equal(insideSiteFootprint(restored,{x:140,y:140}),true);
+ withTemporarySiteGeometry(restored,()=>{
+  assert.equal(passable({x:120,y:120}),false);
+  assert.equal(staticWallBlocksRay({a:{x:110,y:110},b:{x:140,y:140}}),true);
+  assert.equal(passable({x:140,y:140}),true);
+ });
 });
