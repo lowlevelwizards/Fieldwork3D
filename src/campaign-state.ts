@@ -10,6 +10,7 @@ import type {ObjectiveIntelLevel} from './breach-objective-intel.ts';
 import {currentDispatchReference,effectiveDispatchSetup,validDispatchSetup,type DispatchCampaignSetupV1} from './dispatch-campaign-setup.ts';
 import {validDispatchCase,type DispatchCaseV1} from './dispatch-case-contract.ts';
 import {assignDispatchCase} from './dispatch-case-selection.ts';
+import {advanceDispatchGraph,validDispatchGraphCase,refreshDispatchInvestigations,MAX_GRAPH_ROOTS,MAX_GRAPH_NODES,type DispatchGraphCaseV1} from './dispatch-campaign-graph.ts';
 import {advanceDispatchDepartment,initialDispatchDepartment,
  validDispatchDepartment,validDispatchCareerReceipt,
  type DispatchDepartmentV1,type DispatchCareerReceiptV1}
@@ -96,7 +97,7 @@ export type CampaignOperator={
  fieldRestockLayout?:FieldInventory;
 };
 export type Contract={
- id:string;seed:number;kind:OperationKind;scale:'standard'|'expanded';
+ id:string;seed:number;kind:OperationKind;scale:'standard'|'expanded'|'small';
  region:string;title:string;description:string;risk:1|2|3;
  intel:'floor-plan'|'unknown'|'scouted';reward:number;deadline:number;
  status:'available'|'accepted'|'completed'|'failed'|'expired';followUpOf?:string;
@@ -108,6 +109,8 @@ export type Contract={
  threatIntel?:ReportQuality;
  /** D8: optional authored incident; missing on all pre-D8 contracts. */
  dispatchCase?:DispatchCaseV1;
+ /** CG: revealed investigation node, absent on older and independent calls. */
+ graph?:DispatchGraphCaseV1;
 };
 export type CampaignReport={
  id:string;contractId:string;day:number;outcome:'success'|'failure';
@@ -229,10 +232,14 @@ export function startingOperator(id:string,i:number,seed:number):CampaignOperato
    armorCondition:initialArmorIntegrity(initialEquipmentLoadout(weapon))};
 }
 export function createContracts(seed:number,day:number,existing:readonly Contract[]=[],pressure:Record<string,number>={},dispatch=false):Contract[]{
- const archive=existing.filter(c=>c.status!=='available'&&c.status!=='accepted').slice(-80);
+ const settled=existing.filter(c=>c.status!=='available'&&c.status!=='accepted');
+ // Keep the bounded revealed graph records even after ordinary history rotates.
+ const archive=[...settled.filter(c=>c.graph),...settled.filter(c=>!c.graph).slice(-80)];
  const active=existing.filter(c=>c.status==='available'||c.status==='accepted');
  const offers:Contract[]=[...active];
- for(let i=0;offers.filter(c=>c.status==='available').length<3&&i<20;i++){
+ const needsIndependent=dispatch&&existing.some(k=>k.graph);
+ for(let i=0;i<20&&(offers.filter(c=>c.status==='available').length<3||
+  (needsIndependent&&!offers.some(k=>!k.graph&&!k.followUpOf&&k.status==='available'&&k.deadline>=day)));i++){
   const s=hash(seed^Math.imul(day+i,0x9e3779b9))||1;
   const id='ct-'+day+'-'+i+'-'+s.toString(16);
   if(offers.some(c=>c.id===id))continue;
@@ -337,16 +344,36 @@ export function readCampaign(raw:string|null):CampaignState|null{
   for(const contract of c.contracts){
    if(!contract||typeof contract.id!=='string'||!Number.isInteger(contract.seed)||
      !CONTRACTS.some(k=>k.kind===contract.kind)||
+     !['standard','expanded','small'].includes(contract.scale)||
      (contract.recoveryOperatorId!==undefined&&
        (typeof contract.recoveryOperatorId!=='string'||
         !c.operators.some(o=>o.id===contract.recoveryOperatorId)))||
      (contract.threatIntel!==undefined&&!['low','medium','high'].includes(contract.threatIntel))||
      (contract.objectiveIntel!==undefined&&
        !(['unknown','approximate','confirmed'] as string[]).includes(contract.objectiveIntel))||
+     (contract.graph!==undefined&&(parsedRules?.template!=='dispatch'||
+      !validDispatchGraphCase(contract.graph,contract)))||
      (contract.dispatchCase!==undefined&&
        (parsedRules?.template!=='dispatch'||
         !validDispatchCase(contract.dispatchCase,contract.kind))))return null;
   }
+  const graphRows=c.contracts.filter(k=>k.graph);
+  if(graphRows.length>MAX_GRAPH_NODES||new Set(graphRows.map(k=>k.id)).size!==graphRows.length||
+    new Set(graphRows.map(k=>k.graph!.rootId)).size>MAX_GRAPH_ROOTS||graphRows.some(k=>{
+     const g=k.graph!;
+     const root=graphRows.find(row=>row.id===g.rootId);
+     return !root||root.graph?.templateId!==g.templateId||
+      g.sources.some(s=>{
+       const source=graphRows.find(row=>row.id===s.contractId&&row.graph?.rootId===g.rootId);
+       if(!source||(source.status!=='completed'&&source.status!=='failed'))return true;
+       const report=c.history.find(r=>r.contractId===s.contractId);
+       if(!report)return false; // bounded report archive may rotate before graph records
+       if(s.trigger==='objective')return report.outcome!=='success'||!report.objective;
+       if(!s.receiptId)return false; // original v1 source records had no receipt identity
+       return !report.recoveredEvidence?.some(r=>r.id===s.receiptId&&
+        (s.trigger==='records'?(r.kind==='documents'||r.kind==='digital'):r.kind==='communications'));
+      });
+    }))return null;
   const fallback=c.operators.slice(0,4).map(o=>o.id);
   const chosen=Array.isArray(c.squadIds)&&c.squadIds.length===4&&
    new Set(c.squadIds).size===4&&
@@ -567,7 +594,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
    {...o,status:'reserve' as const,missingSinceOperationId:undefined,
     recoveryDays:Math.max(o.recoveryDays,6),injuries:Math.max(o.injuries,2)}:o):developed;
  const day=c.day+1;
- const contracts=c.contracts.map(k=>k.id===r.contractId?
+ let contracts:Contract[]=c.contracts.map(k=>k.id===r.contractId?
   {...k,status:r.outcome==='success'?'completed' as const:'failed' as const}:
   k.status==='available'&&k.deadline<day?{...k,status:'expired' as const}:k);
  const pressure={...c.regionalPressure};
@@ -582,7 +609,9 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
    Number.isFinite(r.intelRecovered)&&r.intelRecovered>=2;
  const nextKind=r.outcome==='success'?followupKind[contract.kind]:
    leadRecovered?(contract.kind==='intel'?'capture':'intel'):undefined;
- if(nextKind){
+ if(contract.graph){
+  contracts=advanceDispatchGraph(contracts,contract,r,day);
+ }else if(nextKind){
   const template=CONTRACTS.find(k=>k.kind===nextKind)!;
   const followup:Contract={id:contract.id+'-followup-'+nextKind,
    followUpOf:contract.id,seed:hash(contract.seed^day^0x69e433a1)||1,
@@ -666,8 +695,8 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
    ...(departmentCycle?{dispatchCareer:departmentCycle.receipt}:{})}].slice(-200),
   journal:[...c.journal,...r.events,...careerEvents].slice(-1000),
   appliedResults:[...c.appliedResults,r.id].slice(-500),
-  contracts:createContracts(c.seed,day,contracts,pressure,
-    c.rules?.template==='dispatch')};
+  contracts:refreshDispatchInvestigations(c,createContracts(c.seed,day,contracts,pressure,
+    c.rules?.template==='dispatch'),day)};
 }
 
 /** Supplies are counted in actual rounds; no infinite free resupply. */

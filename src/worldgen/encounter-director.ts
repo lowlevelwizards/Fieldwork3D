@@ -33,7 +33,7 @@ export function attachEncounterPlan(site:Site,context:EncounterContext={}):Site{
  if(context.strictIncident&&incidentIntentId!==context.incidentId)
   throw new Error('Dispatch incident incompatible with resolved encounter');
  const profile=chooseEncounterProfile(premise,seed,mission,
-   incidentIntentId??undefined);
+   incidentIntentId??undefined,resolved.campaignPressure);
  const target=chooseHostileBudget(site,resolved,premise);
  const anchors=site.enemies;
  // All anchors were checked by the architectural circulation audit.

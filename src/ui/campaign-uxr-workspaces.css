@@ -417,3 +417,31 @@
   justify-content:flex-start;
  }
 }
+
+/* CE2/3: the career introduction and HQ use the same compact identity rail.
+ * Keep a full team glance and the next assignment in the initial phone scroll. */
+.campaign-shell .campaign-ce-team-rail{
+ grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;min-width:0
+}
+.campaign-shell .campaign-ce-team-rail .campaign-uxr-slot-main{
+ min-height:0;padding:6px;gap:4px;align-items:center;text-align:center
+}
+.campaign-ce-team-rail .campaign-uxr-slot-top{width:100%;justify-content:center;flex-wrap:wrap;gap:2px;font-size:9px}
+.campaign-ce-team-rail .campaign-uxr-slot-top>span:first-child{display:none}
+.campaign-ce-team-rail .campaign-uxr-slot-avatar{height:62px;width:100%}
+.campaign-ce-team-rail .campaign-uxr-slot-main>strong{font-size:clamp(11px,3vw,17px)}
+.campaign-ce-team-rail .campaign-uxr-slot-main>small{font-size:9px;overflow-wrap:anywhere}
+.campaign-overview .campaign-ce-team-rail .campaign-uxr-slot-main>small{display:none}
+.campaign-creator-presets> .campaign-creator-preset-grid{grid-template-columns:minmax(0,1fr);margin-bottom:8px}
+.campaign-creator-review .campaign-ce-team-rail{margin:4px 0 12px}
+
+
+/* CE10: restrained departmental shift framing; no second dashboard. */
+.campaign-duty-banner{min-width:0;display:grid;gap:5px;padding:12px 14px;border-left:3px solid #91aa97;background:linear-gradient(100deg,rgba(121,152,135,.12),transparent);border-radius:3px}
+.campaign-duty-kicker{font-size:10px;letter-spacing:.11em;color:var(--fw-text-muted);font-weight:700}
+.campaign-duty-banner h2,.campaign-duty-banner p{margin:0;overflow-wrap:anywhere}
+.campaign-duty-header{border-left:3px solid #91aa97;padding-left:12px}
+.campaign-duty-return{min-width:0;border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm)}
+.campaign-duty-return>summary{min-height:44px;padding:10px;cursor:pointer;font-size:13px;font-weight:650;overflow-wrap:anywhere}
+.campaign-duty-return>.campaign-ce-return{border:0;margin:0}
+@media(max-width:600px){.campaign-duty-banner{padding:9px 10px}.campaign-duty-banner h2{font-size:16px}}

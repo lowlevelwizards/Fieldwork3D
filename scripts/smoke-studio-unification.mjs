@@ -438,6 +438,7 @@ try{
     await page.locator('.campaign-landing-primary').click({timeout:45000});
     await page.getByRole('button',{name:/^DISPATCH —/}).click();
     await page.getByRole('button',{name:'CREATE DISPATCH',exact:true}).click();
+  await page.getByRole('button',{name:'OPEN HEADQUARTERS',exact:true}).click();
     await page.locator('#campaign-tab-personnel').waitFor({timeout:45000});
    }
    await open();

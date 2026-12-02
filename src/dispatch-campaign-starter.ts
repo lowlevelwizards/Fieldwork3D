@@ -5,6 +5,7 @@ import {createDispatchSetup,effectiveDispatchSetup,
  type DispatchCampaignDraft} from './dispatch-campaign-setup.ts';
 import {newCampaign,type CampaignState} from './campaign-state.ts';
 import {createCampaignRules} from './campaign-rules.ts';
+import {graphOpeningOffers} from './dispatch-campaign-graph.ts';
 import {issueDispatchPilotOperator} from './dispatch-pilot-operator.ts';
 import {reconcileCampaignWeaponOwnership,projectCatalogInventory,nextCatalogWeaponSerial} from './equipment-weapon-ownership.ts';
 import {FAMILY_PRESETS,initialWeaponFamilyBuild} from './equipment-weapon-families.ts';
@@ -41,4 +42,12 @@ export function newDispatchPilotCampaign(seed:number,draft?:DispatchCampaignDraf
   campaign={...campaign,inventory:{...campaign.inventory,serializedWeapons:[...owned,serial]}};
  }
  return projectCatalogInventory(campaign);
+}
+
+/** CG1: every initial Department Career choice is a compact authored opening.
+ * Never reroll an existing save; creation calls this once before persistence. */
+export function prepareDispatchOpening(campaign:CampaignState):CampaignState{
+ if(campaign.rules?.template!=='dispatch'||campaign.dispatchSetup?.preset!=='career'||
+    campaign.day!==1||campaign.history.length||campaign.activeContractId)return campaign;
+ return graphOpeningOffers(campaign);
 }

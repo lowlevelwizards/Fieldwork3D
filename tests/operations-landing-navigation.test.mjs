@@ -452,14 +452,16 @@ test('C9 checks restored full roster, lazy history, low stock and active mission
 
 test('C10 predeployment modal traps keyboard across all visible controls',()=>{
  const ui=source('campaign-ui.ts');
- const preflight=ui.slice(ui.indexOf(' private reviewContract(contract:Contract,campaign:CampaignState)'));
+ const start=ui.indexOf(' private reviewContract(contract:Contract,campaign:CampaignState');
+ assert.ok(start>=0,'missing case review method');
+ const preflight=ui.slice(start);
  assert.match(preflight,/const focusable=Array\.from\(panel\.querySelectorAll<HTMLElement>\(/);
  assert.match(preflight,/button:not\(:disabled\),summary,a\[href\],select:not\(:disabled\)/);
  assert.match(preflight,/\.filter\(el=>el\.getClientRects\(\)\.length>0\)/);
  assert.match(preflight,/if\(e\.shiftKey&&\(active===first\|\|!panel\.contains\(active\)\)\)/);
  assert.match(preflight,/else if\(!e\.shiftKey&&\(active===last\|\|!panel\.contains\(active\)\)\)/);
  assert.match(preflight,/panel\.insertBefore\(warnings,roster\)/);
- assert.match(preflight,/const fix=\(tab:'personnel'\|'logistics'\)=>/);
+ assert.match(preflight,/const fix=\(tab:'personnel'\|'logistics'(?:,[^)]*)?\)=>/);
  assert.match(preflight,/this\.preparationContractId=contract\.id/);
  assert.match(preflight,/this\.handlers\.chooseContract\(contract\.id\)/);
 });

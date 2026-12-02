@@ -6,6 +6,7 @@ import type {CampaignState,Contract} from './campaign-state.ts';
 import {isDispatchPilot} from './dispatch-campaign-eligibility.ts';
 import {campaignIncidentView} from './dispatch-incident-view.ts';
 import {dispatchIncidentDefinition,validDispatchCase} from './dispatch-case-contract.ts';
+import {graphCaseCause,graphLocationLabel,graphSituation} from './dispatch-campaign-graph.ts';
 import {selectAuthoredIncidentWording} from './briefing/incident-wording.ts';
 
 export type DispatchLinkedOperation=Readonly<{
@@ -82,17 +83,18 @@ export function dispatchCaseDossier(campaign:CampaignState,
   (related.length>=MAX_LINKS||visited.has(parentId));
  related.reverse();
  return Object.freeze({
-  lead:wording?.lead??'No detailed reported lead retained for this assignment.',
-  context:wording?.context??'Only the existing contract objective is confirmed.',
+  lead:graphCaseCause(current)??wording?.lead??'No detailed reported lead retained for this assignment.',
+  context:[wording?.context??'Only the existing contract objective is confirmed.',
+   ...(graphSituation(campaign,current)?.notes??[])].join(' '),
   objective:OBJECTIVES[current.kind],
-  site:current.dispatchCase?.archetype?.replace(/-/g,' ').toUpperCase()??
-   'SITE TYPE NOT RECORDED',
+  site:[graphLocationLabel(current),current.dispatchCase?.archetype?.replace(/-/g,' ').toUpperCase()??
+   'SITE TYPE NOT RECORDED'].filter(Boolean).join(' · '),
   intelligence:INTELLIGENCE[current.intel],
   uncertainty:'Briefing details are provisional. Occupant numbers, intent and positions are not confirmed.',
   situation:Object.freeze({
    emphasis:EMPHASIS[current.kind],
    riskAssessment:RISK[current.risk]+' CONTRACT RISK · not a verified threat count',
-   siteScale:current.scale==='expanded'?'EXPANDED MISSION FOOTPRINT':'STANDARD MISSION FOOTPRINT',
+   siteScale:current.scale==='small'?'COMPACT MISSION FOOTPRINT':current.scale==='expanded'?'EXPANDED MISSION FOOTPRINT':'STANDARD MISSION FOOTPRINT',
    due:'REGION '+current.region+' · DEADLINE DAY '+current.deadline
   }),
   related:Object.freeze(related),

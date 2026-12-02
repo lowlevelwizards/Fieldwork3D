@@ -26,13 +26,16 @@ export function renderDispatchCampaignCreator(root:HTMLElement,options:{
  const main=el('main');main.className='campaign-shell campaign-creator';
  const header=el('header');header.append(el('small','FIELDWORK / DISPATCH'),
   el('h1','CREATE DISPATCH CAMPAIGN'));
- main.append(header,el('p','Choose a career preset, or customize its rules. Dispatch determines the incident and department setting; sandbox freedom is independent.'));
+ main.append(header,el('p','Take command of a tactical response unit. Respond to incidents, bring your team home and build a department through service. Start with a career or choose another way to play.'));
  const form=el('form');form.noValidate=true;
  // A visible choice communicates the five real experiences better than an opaque select.
  // Native radios retain accessible selection and ordinary keyboard navigation.
  const presets=el('fieldset');presets.className='campaign-creator-presets';
  presets.append(el('legend','CHOOSE YOUR EXPERIENCE'));
  const presetGrid=el('div');presetGrid.className='campaign-creator-preset-grid';
+ const otherPresets=el('details');otherPresets.className='campaign-creator-future';
+ const otherSummary=el('summary','OTHER CAMPAIGN EXPERIENCES');otherPresets.append(otherSummary);
+ const otherGrid=el('div');otherGrid.className='campaign-creator-preset-grid';otherPresets.append(otherGrid);
  const presetInputs=new Map<DispatchPreset,HTMLInputElement>();
  for(const id of DISPATCH_PRESETS){
   const card=el('label');card.className='campaign-creator-preset';
@@ -41,9 +44,9 @@ export function renderDispatchCampaignCreator(root:HTMLElement,options:{
   const copy=el('span');copy.className='campaign-creator-preset-copy';
   copy.append(el('strong',DISPATCH_PRESET_LABELS[id]),
    el('span',DISPATCH_PRESET_DESCRIPTIONS[id]));
-  card.append(input,copy);presetGrid.append(card);presetInputs.set(id,input);
+  card.append(input,copy);(id==='career'?presetGrid:otherGrid).append(card);presetInputs.set(id,input);
  }
- presets.append(presetGrid);form.append(presets);
+ presets.append(presetGrid,otherPresets);form.append(presets);
  const chosenPreset=():DispatchPreset=>
   DISPATCH_PRESETS.find(id=>presetInputs.get(id)?.checked)??'career';
  const settings=el('details');settings.className='campaign-creator-future';
@@ -76,7 +79,7 @@ export function renderDispatchCampaignCreator(root:HTMLElement,options:{
  // Review the effective rule bundle, not the name of its original preset.
  const review=el('section');review.className='campaign-creator-review';
  review.setAttribute('aria-label','Campaign configuration review');
- const reviewTitle=el('h2','CAMPAIGN REVIEW');review.append(reviewTitle);
+ const reviewTitle=el('h2','YOUR DEPARTMENT');review.append(reviewTitle);
  const reviewSummary=el('p');reviewSummary.className='campaign-creator-review-summary';
  review.append(reviewSummary);
  const reviewDetails=el('details');reviewDetails.className='campaign-creator-review-details';
@@ -116,6 +119,8 @@ export function renderDispatchCampaignCreator(root:HTMLElement,options:{
  });
  const refresh=()=>{
   const draft=read(),projection=dispatchCreationReview(draft);
+  otherSummary.textContent=draft.preset==='career'?'OTHER CAMPAIGN EXPERIENCES':
+   'OTHER CAMPAIGN EXPERIENCES · '+DISPATCH_PRESET_LABELS[draft.preset];
   // The domain validator remains the creation gate; this projection only
   // explains the selections and never modifies the campaign or user choices.
   let valid=projection.valid;

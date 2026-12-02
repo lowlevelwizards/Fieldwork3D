@@ -34,7 +34,7 @@ import {familyPreset} from './equipment-weapon-families.ts';
 import {campaignDeploymentSettings} from './campaign-rules.ts';
 import {recoveredIntelReceipts} from './breach-optional-intel.ts';
 import {setObjectiveIntelLevel} from './breach-objective-intel.ts';
-import {newDispatchPilotCampaign} from './dispatch-campaign-starter.ts';
+import {newDispatchPilotCampaign,prepareDispatchOpening} from './dispatch-campaign-starter.ts';
 import {createDispatchSetup,type DispatchCampaignDraft} from './dispatch-campaign-setup.ts';
 import {isDispatchPilot} from './dispatch-campaign-eligibility.ts';
 import {dispatchForceHistory} from './dispatch-force-review.ts';
@@ -304,7 +304,7 @@ const campaignScreen=new CampaignScreen({
    message:'This replaces only the Dispatch save. Export it to keep the existing team and operation history.',
    confirmLabel:'REPLACE DISPATCH',danger:true
   }))return null;
-  const next=newDispatchPilotCampaign(config.randomSeed(),draft);
+  const next=prepareDispatchOpening(newDispatchPilotCampaign(config.randomSeed(),draft));
   if(!config.replaceCampaignSlot(next,'dispatch')){
    void showFieldworkNotice('Save unavailable',
     'Dispatch campaign could not be saved. Other campaign saves were preserved.');

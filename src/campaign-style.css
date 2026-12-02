@@ -2688,3 +2688,44 @@ details.campaign-department-identity[open]>*:not(summary){margin:10px 13px 0}
  }
 }
 
+
+/* CE5: inline preparation controls remain compact and touch-accessible. */
+.campaign-preflight-member>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.campaign-preflight-member .campaign-preflight-kit{flex:none;min-width:48px;min-height:44px;margin:0;padding:6px 8px;border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm);background:var(--fw-panel-raised);color:var(--fw-text);font:650 12px var(--fw-font-menu);cursor:pointer}
+
+/* CG4: revealed case connections, no hidden-node placeholders. */
+.campaign-graph-board{display:grid;gap:8px;margin-top:16px;min-width:0}
+.campaign-graph-board h2{margin:0}
+.campaign-graph-group{padding:8px 10px;border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm);background:var(--fw-panel-deep);min-width:0}
+.campaign-graph-group>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font:700 13px var(--fw-font-menu);overflow-wrap:anywhere}
+.campaign-graph-node{position:relative;display:grid;gap:5px;margin:8px 0 8px 7px;padding:8px 10px 8px 15px;border-left:2px solid var(--fw-sage);min-width:0}
+.campaign-graph-node>small{color:var(--fw-text-muted);font:650 10px var(--fw-font-menu)}
+.campaign-graph-node>p{margin:0;overflow-wrap:anywhere}
+.campaign-graph-node>button{min-height:44px;white-space:normal;margin:3px 0}
+
+/* CG8: fixed fictional city schematic, touch targets separate from SVG. */
+.verdigris-map{display:grid;gap:9px;min-width:0;padding:10px;margin-bottom:14px;border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm);background:var(--fw-panel-deep)}
+.verdigris-map h3,.verdigris-map p{margin:0;overflow-wrap:anywhere}
+.verdigris-map-nav{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:5px}
+.verdigris-map-control{min-height:44px;min-width:44px;touch-action:manipulation}
+.verdigris-map-group-title{display:grid;gap:3px;text-align:center;overflow-wrap:anywhere}
+.verdigris-map-group-title small{font-size:10px;color:var(--fw-text-muted)}
+.verdigris-map-plot{position:relative;aspect-ratio:1/1.12;max-height:500px;isolation:isolate;background:#17231f;border:1px solid #506359;border-radius:6px;overflow:hidden}
+.verdigris-map-streets{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.verdigris-city-block{fill:#263b33;stroke:#485d50;stroke-width:.25}
+.verdigris-city-building{fill:#33473d;stroke:#53665a;stroke-width:.18}
+.verdigris-street-label{fill:#b4c2b4;font-size:2.5px;font-family:var(--fw-font-menu)}
+.verdigris-case-edge{stroke:#c9cdb0;stroke-width:.55;stroke-dasharray:1.3 .8;fill:none;opacity:.9}
+.verdigris-map .verdigris-map-pin{position:absolute;transform:translate(-50%,-50%);width:44px;height:44px;min-width:44px;min-height:44px;padding:0;margin:0;border:1px solid #a6c0aa;background:#1d3028;color:#b9d0b8;border-radius:50%;font-size:23px;display:grid;place-items:center;z-index:1}
+.verdigris-map .verdigris-pin-available{color:#e0cb92;border-color:#c1a569}
+.verdigris-map .verdigris-pin-failed,.verdigris-map .verdigris-pin-expired{color:#d6ada0;border-color:#967267}
+.verdigris-map .verdigris-map-pin[aria-pressed=true]{outline:2px solid #dce8da;outline-offset:2px;z-index:2}
+.verdigris-map-summary{display:grid;gap:7px;padding:10px;border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm)}
+.verdigris-map-summary>button{width:100%;white-space:normal}
+.verdigris-map-legend{font-size:11px}
+
+.verdigris-other-case{fill:#98b1a4;opacity:.42}
+.verdigris-map-picker{min-width:0}
+.verdigris-map-picker>summary{padding:10px 4px;cursor:pointer;font-size:12px;color:var(--fw-text-muted)}
+.verdigris-map-picker>button{display:block;width:100%;margin:4px 0;white-space:normal;text-align:left}
+.verdigris-map-picker>button[aria-current=true]{outline:1px solid #b4c2b4;outline-offset:-2px}

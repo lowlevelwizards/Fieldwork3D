@@ -86,6 +86,10 @@ async function assessEstablishedCareer(page,name,mobile){
   check(dimensions.scroll<=dimensions.width+3,
    name+' established '+tab+' horizontal overflow');
   if(tab==='overview'){
+   check((await page.locator('.campaign-duty-banner').textContent())?.includes('RESTORE TEAM READINESS'),
+    name+' career did not surface recovery as next priority');
+   check(await page.locator('.campaign-duty-return').count()===1,
+    name+' latest response context missing after saved career reload');
    check(await page.locator('.campaign-readiness-warning').count()>=2,
     name+' depleted supplies or recovery warnings missing');
   }
@@ -94,7 +98,7 @@ async function assessEstablishedCareer(page,name,mobile){
     name+' full roster did not render');
    check(await page.locator('.campaign-person-expand').first()
     .locator(':scope > summary').isVisible(),name+' roster summary unreachable');
-   check(await page.locator('.campaign-uxr-slot').count()===4,
+   check(await page.locator('#campaign-panel-personnel .campaign-uxr-slot').count()===4,
     name+' visual deployment slots missing');
    check(await page.locator('.campaign-uxr-reserve').count()===4,
     name+' reserve selector missing or incomplete');
@@ -117,12 +121,14 @@ async function assessEstablishedCareer(page,name,mobile){
    check(warnBeforeRoster,name+' preflight advisories buried after roster');
    const summary=sheet.locator('.campaign-preflight-extra > summary');
    const deploy=sheet.getByRole('button',{name:'ACCEPT & DEPLOY'});
-   await deploy.focus();
-   await deploy.press('Tab');
+   check(await deploy.isDisabled(),name+' injured squad must not be deployable');
+   const cancel=sheet.getByRole('button',{name:'RETURN TO CONTRACTS',exact:true});
+   await cancel.focus();
+   await cancel.press('Tab');
    check(await summary.evaluate(el=>el===document.activeElement),
     name+' preflight forward Tab escaped interactive sheet');
    await summary.press('Shift+Tab');
-   check(await deploy.evaluate(el=>el===document.activeElement),
+   check(await cancel.evaluate(el=>el===document.activeElement),
     name+' preflight reverse Tab escaped interactive sheet');
    await sheet.getByRole('button',{name:'CHECK LOGISTICS'}).click();
    check(await page.locator('#campaign-tab-logistics').getAttribute('aria-selected')==='true',
@@ -137,12 +143,12 @@ async function assessEstablishedCareer(page,name,mobile){
   if(tab==='logistics'){
    const stock=await page.locator('.campaign-logistics-stat strong')
     .allTextContents();
-   check(stock.length===5&&stock.slice(0,3).every(count=>count.trim()==='0'),
+   check(stock.length===4&&stock.slice(0,3).every(count=>count.trim()==='0'),
     name+' exhausted reserves were not restored');
    check(await page.locator('.campaign-uxr-stock-button[aria-pressed="true"]').count()===1,
     name+' selected HQ resource is not identifiable');
    // Zero stock is not automatically an alert: only an actual refill deficit
-   // requires a warning. The five authoritative quantities remain visible.
+   // requires a warning. The four authoritative quantities remain visible.
   }
   if(tab==='chronicle'){
    const recent=page.locator('.campaign-chronicle>.campaign-uxr-record-index');
@@ -236,7 +242,34 @@ async function assess(browser,{name,width,height,mobile}){
   await page.locator('.campaign-landing-primary').click();
   await page.getByRole('button',{name:/^DISPATCH —/}).click();
   await page.getByRole('button',{name:'CREATE DISPATCH',exact:true}).click();
+  await page.getByRole('heading',{name:'MEET YOUR TEAM',exact:true}).waitFor();
+  const initialDispatchSave=await page.evaluate(()=>localStorage.getItem('fieldwork3d.dispatch-campaign.v1'));
+  check(!!initialDispatchSave,name+' introduction shown before successful save');
+  check(await page.locator('.campaign-ce-team-rail .campaign-uxr-slot').count()===4,name+' introduction roster missing');
+  await page.getByRole('button',{name:'REVIEW FIRST ASSIGNMENT',exact:true}).click();
+  check(await page.locator('.campaign-preflight[role="dialog"]').count()===1,name+' first assignment review did not open');
+  const firstSheet=page.locator('.campaign-preflight[role="dialog"]');
+  const firstTitle=await firstSheet.locator('h2').textContent();
+  check(!!firstTitle,name+' opening incident title absent');
+  const initialCases=JSON.parse(initialDispatchSave).contracts;
+  check(initialCases.length===3&&initialCases.every(k=>k.scale==='small'&&k.graph?.nodeId==='opening'),
+   name+' opening choices are not compact graph roots');
+  await firstSheet.getByRole('button',{name:'PREPARE TEAM',exact:true}).click();
+  check(await page.locator('#campaign-tab-personnel').getAttribute('aria-selected')==='true',name+' optional team preparation failed');
+  await page.locator('#campaign-panel-personnel .campaign-preparation-return button').click();
+  check(await firstSheet.locator('h2').textContent()===firstTitle,name+' preparation changed case identity');
+  await firstSheet.getByRole('button',{name:'REVIEW SUPPLIES',exact:true}).click();
+  await page.locator('#campaign-panel-logistics .campaign-preparation-return button').click();
+  check(await firstSheet.locator('h2').textContent()===firstTitle,name+' supply return changed case identity');
+  await page.getByRole('button',{name:'RETURN TO HQ',exact:true}).click();
+  await page.getByRole('button',{name:'REVIEW ASSIGNMENT',exact:true}).click();
+  check(await page.locator('.campaign-preflight[role="dialog"]').count()===1,name+' HQ assignment review did not open');
+  await page.getByRole('button',{name:'RETURN TO HQ',exact:true}).click();
   await page.locator('#campaign-tab-overview').waitFor({timeout:30000});
+  check(await page.evaluate(()=>localStorage.getItem('fieldwork3d.dispatch-campaign.v1'))===initialDispatchSave,
+   name+' reviewing an assignment mutated the saved campaign');
+  check((await page.locator('.campaign-duty-banner').textContent())?.includes('FIRST SHIFT'),
+   name+' initial headquarters duty context missing');
   let c12SavedProcurement=null;
   for(const tab of ['overview','personnel','contracts','logistics','chronicle']){
    const trigger=page.locator('#campaign-tab-'+tab);
@@ -291,6 +324,23 @@ async function assess(browser,{name,width,height,mobile}){
     await row.locator(':scope > summary').click();
    }
    if(tab==='contracts'){
+    const city=page.locator('.verdigris-map');
+    check(await city.count()===1,name+' missing Verdigris city map');
+    check(await city.locator('.verdigris-map-pin').count()===1,name+' map exposed unrevealed initial properties');
+    const firstLocation=await city.locator('.verdigris-map-pin').getAttribute('aria-label');
+    await city.getByRole('button',{name:'NEXT',exact:true}).click();
+    check(await city.locator('.verdigris-map-pin').getAttribute('aria-label')!==firstLocation,
+     name+' map did not change investigation');
+    await city.locator('.verdigris-map-pin').click();
+    if(mobile){
+     const pin=await city.locator('.verdigris-map-pin').boundingBox();
+     check(pin&&pin.width>=44&&pin.height>=44,name+' map pin tap target too small');
+    }
+    await city.getByRole('button',{name:'REVIEW ASSIGNMENT',exact:true}).click();
+    check(await page.locator('.campaign-preflight[role="dialog"]').count()===1,name+' map case review missing');
+    await page.getByRole('button',{name:'RETURN TO CONTRACTS',exact:true}).click();
+    check(await page.evaluate(()=>localStorage.getItem('fieldwork3d.dispatch-campaign.v1'))===initialDispatchSave,
+     name+' browsing the city map mutated the saved campaign');
     const caseInfo=page.locator('.campaign-contract-intelligence').first();
     check(await caseInfo.count()===1,name+' no case intelligence disclosure');
     check(await caseInfo.getAttribute('open')===null,name+' case starts expanded');
@@ -299,9 +349,9 @@ async function assess(browser,{name,width,height,mobile}){
     // Keep the case open so the logistics action can test persistent state.
    }
    if(tab==='logistics'){
-    check(await page.locator('.campaign-uxr-stock-button').count()===5,
-     name+' five selectable HQ resources missing');
-    check(await page.locator('.campaign-supply-offer button').count()===5,
+    check(await page.locator('.campaign-uxr-stock-button').count()===4,
+     name+' four selectable HQ resources missing');
+    check(await page.locator('.campaign-supply-offer button').count()===4,
      name+' replenishment actions missing');
     check(await page.locator('.campaign-supply-offer:visible').count()===1,
      name+' more than one purchase option visible');
