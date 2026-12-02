@@ -316,6 +316,23 @@ async function assess(browser,{name,width,height,mobile}){
     await row.locator(':scope > summary').click();
    }
    if(tab==='contracts'){
+    const city=page.locator('.verdigris-map');
+    check(await city.count()===1,name+' missing Verdigris city map');
+    check(await city.locator('.verdigris-map-pin').count()===1,name+' map exposed unrevealed initial properties');
+    const firstLocation=await city.locator('.verdigris-map-pin').getAttribute('aria-label');
+    await city.getByRole('button',{name:'NEXT',exact:true}).click();
+    check(await city.locator('.verdigris-map-pin').getAttribute('aria-label')!==firstLocation,
+     name+' map did not change investigation');
+    await city.locator('.verdigris-map-pin').click();
+    if(mobile){
+     const pin=await city.locator('.verdigris-map-pin').boundingBox();
+     check(pin&&pin.width>=44&&pin.height>=44,name+' map pin tap target too small');
+    }
+    await city.getByRole('button',{name:'REVIEW ASSIGNMENT',exact:true}).click();
+    check(await page.locator('.campaign-preflight[role="dialog"]').count()===1,name+' map case review missing');
+    await page.getByRole('button',{name:'RETURN TO CASES',exact:true}).click();
+    check(await page.evaluate(()=>localStorage.getItem('fieldwork3d.dispatch-campaign.v1'))===initialDispatchSave,
+     name+' browsing the city map mutated the saved campaign');
     const caseInfo=page.locator('.campaign-contract-intelligence').first();
     check(await caseInfo.count()===1,name+' no case intelligence disclosure');
     check(await caseInfo.getAttribute('open')===null,name+' case starts expanded');
