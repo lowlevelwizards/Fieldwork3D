@@ -680,3 +680,44 @@
  .campaign-cx-screen .campaign-person-actions button,.campaign-cx-screen .campaign-person-profile{font-size:11px}
  .campaign-cx-screen .campaign-person-expand .campaign-person-performance span{font-size:9px;padding:2px 4px}
 }
+
+
+/* CX13–14: compare real incident choices and browse physical equipment. */
+.campaign-incident-list .campaign-incident-cards{display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
+.campaign-incident-list .campaign-incident-card:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 7px;padding:9px;align-items:center}
+.campaign-incident-card .campaign-contract-head,.campaign-incident-card .campaign-contract-location,.campaign-incident-card .campaign-contract-related{grid-column:1/-1}
+.campaign-incident-card .campaign-contract-head strong{font-size:18px}
+.campaign-incident-card .campaign-contract-location{font-size:12px;margin:0}
+.campaign-incident-card .campaign-contract-terms{grid-column:1/-1;display:flex;justify-content:space-between;gap:9px;margin:0;padding:2px 0}
+.campaign-incident-card .campaign-contract-term{display:flex;align-items:center;flex-wrap:wrap;gap:5px;padding:0}
+.campaign-incident-card .campaign-contract-term small:first-child{display:none}
+.campaign-incident-card .campaign-contract-term strong{font-size:14px}
+.campaign-incident-card .campaign-contract-due{font-size:10px}
+.campaign-incident-card .campaign-contract-intelligence{grid-column:1;border:0;margin:0;padding:0}
+.campaign-incident-card .campaign-contract-intelligence>summary{min-height:44px;font-size:10px;padding:3px}
+.campaign-incident-card .campaign-contract-review{grid-column:2;grid-row:4;min-height:44px;width:auto;margin:0;font-size:11px;padding:5px 8px}
+.campaign-incident-card:has(.campaign-contract-related) .campaign-contract-review{grid-row:5}
+.campaign-incident-pager,.campaign-procurement-pager{display:flex;align-items:center;justify-content:center;gap:12px}
+.campaign-incident-pager:empty,.campaign-procurement-pager:empty{display:none}
+.campaign-incident-pager button,.campaign-procurement-pager button{min-width:44px;min-height:44px;margin:0}
+.campaign-supply-asset,.campaign-procurement-choice-image,.campaign-procurement-model-image{position:relative;display:block;overflow:hidden;min-width:0;border-radius:4px;background:#263830}
+.campaign-supply-asset{width:100%;height:58px;grid-row:1;grid-column:1/-1}
+.campaign-asset-image{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.campaign-supply-asset[data-portrait-state=unavailable]{display:none}
+.campaign-cx-screen .campaign-uxr-stock-button{display:grid;grid-template-columns:1fr;justify-items:start;gap:3px}
+.campaign-cx-screen .campaign-uxr-stock-button strong{font-size:24px}
+.campaign-procurement-families{display:flex;gap:4px}
+.campaign-procurement-families button{flex:1;min-width:0;min-height:44px;font-size:11px;padding:4px;margin:0}
+.campaign-procurement-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0}
+.campaign-procurement-choice{display:grid;gap:3px;min-width:0;text-align:left;padding:6px;margin:0}
+.campaign-procurement-choice-image{height:clamp(45px,9dvh,78px)}
+.campaign-procurement-choice small{font-size:10px}
+.campaign-procurement-choice[aria-pressed=true],.campaign-procurement-families button[aria-pressed=true]{outline:2px solid #a5bdae;outline-offset:-2px}
+.campaign-procurement-model-image{height:clamp(80px,15dvh,135px);margin-bottom:5px}
+.campaign-procurement-model[hidden]{display:none!important}
+@media(max-width:640px){
+ .campaign-incident-list .campaign-incident-card:not([hidden]){padding:7px;gap:3px 5px}
+ .campaign-incident-card .campaign-contract-head strong{font-size:16px}
+ .campaign-incident-card .campaign-contract-review{font-size:10px}
+ .campaign-supply-asset{height:42px}
+}
