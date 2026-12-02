@@ -739,8 +739,8 @@ export class CampaignScreen{
      c.squadIds.includes(p.id)?'ASSIGNED':'RESERVE');
    identity.append(monogram,copy,status);
    const performance=node('span','campaign-person-performance');
-   performance.append(node('span','','HANDLING '+Math.round(p.skills.handling*100)+'/100'),
-    node('span','',p.missions+' OPS'),node('span','',p.trait));
+   if(!isDispatchPilot(c))performance.append(node('span','','HANDLING '+Math.round(p.skills.handling*100)+'/100'));
+   performance.append(node('span','',p.missions+' OPS'),node('span','',p.trait));
    summary.append(identity,performance);tools.append(summary);card.append(tools);
    const details=node('details','campaign-dossier');
    details.append(node('summary','','DOSSIER / SKILLS'));
@@ -808,7 +808,7 @@ export class CampaignScreen{
     else{
      const model=node('div','campaign-dossier-model',p.callsign.slice(0,2));
      model.dataset.campaignPortrait=p.id;model.dataset.campaignPortraitFrame='full';
-     panel.insertBefore(model,stats);
+     stats.remove();panel.insertBefore(model,details);
     }
     overlay.append(panel);this.root.append(overlay);
     if(isDispatchPilot(c))this.portraits.paint(overlay,c);
@@ -925,6 +925,7 @@ export class CampaignScreen{
     ].join(' · ')));
     for(const control of [resupply,replenish]){
      if(control===resupply?missingRounds:missingMedical)equipment.append(control);
+     else control.remove();
     }
     const treatment=careActions.querySelector<HTMLButtonElement>('[aria-label="Treat '+p.callsign+'"]');
     if(treatment)equipment.append(treatment);
@@ -1157,7 +1158,7 @@ export class CampaignScreen{
    if(isDispatchPilot(c)){
     focusCampaignDetail(procurement,'ARMORY & PROCUREMENT');
     procurement.addEventListener('toggle',()=>{if(procurement.open)requestAnimationFrame(()=>this.portraits.paint(this.root,c));});
-    focusCampaignDetail(refillBreakdown,'OPERATOR ALLOCATION');
+    focusCampaignDetail(refillBreakdown,'OPERATOR ALLOCATION','sheet');
    }
   logistics.append(logisticsWorkspace);
   const recruit=button('RECRUIT OPERATOR · '+
@@ -1249,6 +1250,7 @@ export class CampaignScreen{
       initialTouch={x:touch.clientX,y:touch.clientY};
     },{passive:true});
     board.addEventListener('touchend',event=>{
+     if(isDispatchPilot(c)){initialTouch=null;return;}
      if(!initialTouch)return;
      const touch=event.changedTouches[0];
      const deltaX=touch.clientX-initialTouch.x;
@@ -1441,8 +1443,10 @@ export class CampaignScreen{
   if(isDispatchPilot(c)){
    const investigation=node('details','campaign-investigation-route');
    investigation.append(node('summary','','INVESTIGATIONS'));
-   const roots=c.contracts.filter(k=>k.graph?.nodeId==='opening');
-   if(!roots.length)investigation.append(node('p','campaign-note','No retained investigations.'));
+   const roots=c.contracts.filter(k=>k.graph?.nodeId==='opening'&&
+    (k.status!=='available'&&k.status!=='accepted'||k.deadline<c.day||
+     c.contracts.some(other=>other.id!==k.id&&other.graph?.rootId===k.id)));
+   if(!roots.length)investigation.append(node('p','campaign-note','Connected case history appears when responses are resolved or new leads are discovered.'));
    for(const root of roots){
     const cases=c.contracts.filter(k=>k.graph?.rootId===root.id);
     const group=node('details','campaign-investigation-group');
@@ -1462,8 +1466,10 @@ export class CampaignScreen{
     }
     investigation.append(group);
    }
-   chronicle.append(investigation);
-   focusCampaignDetail(investigation,'INVESTIGATION HISTORY');
+   if(roots.length){
+    chronicle.append(investigation);
+    focusCampaignDetail(investigation,'INVESTIGATION HISTORY');
+   }
    // Recent linked operations are optional, compact, and derived from real reports.
    const linked=c.contracts.filter(k=>k.followUpOf&&
     c.history.some(report=>report.contractId===k.id)).slice(-8).reverse();
@@ -1762,22 +1768,22 @@ export class CampaignScreen{
   }
   const department=overview.querySelector<HTMLElement>('.campaign-department-identity');
   if(department){support.append(department);
-   if(dispatchHQ&&department instanceof HTMLDetailsElement)focusCampaignDetail(department,'DEPARTMENT PROFILE');
+   if(dispatchHQ&&department instanceof HTMLDetailsElement)focusCampaignDetail(department,'DEPARTMENT PROFILE','sheet');
   }
   if(dispatchHQ){
-   focusCampaignDetail(utilities,'CAMPAIGN SAVES & MODES');
+   focusCampaignDetail(utilities,'CAMPAIGN SAVES & MODES','sheet');
    const archiveRoute=node('details','campaign-career-archive-route');
    archiveRoute.append(node('summary','','SERVICE HISTORY & DEPARTMENT'));
    for(const child of Array.from(chronicle.children)){
     if(child.matches('.campaign-career-timeline,.campaign-case-history,.campaign-career-archive,.campaign-dispatch-service')||
      child.matches('p.campaign-note')&&c.history.length)archiveRoute.append(child);
    }
-   if(archiveRoute.childElementCount>1){chronicle.append(archiveRoute);focusCampaignDetail(archiveRoute,'SERVICE HISTORY');}
+   if(archiveRoute.childElementCount>1){chronicle.append(archiveRoute);focusCampaignDetail(archiveRoute,'SERVICE HISTORY',c.history.length?'page':'sheet');}
    const management=node('details','campaign-hq-management');
    management.append(node('summary','','DEPARTMENT & SAVES'));
    if(department)management.append(department);
    management.append(footer);support.append(management);
-   focusCampaignDetail(management,'DEPARTMENT & SAVES');
+   focusCampaignDetail(management,'DEPARTMENT & SAVES','sheet');
   }
   workspace.append(priority,support);
   overview.append(workspace);
@@ -1882,7 +1888,7 @@ export class CampaignScreen{
    top.classList.add('campaign-cx-status');
    // Career identity is passive metadata, not a separate navigation destination.
    // Advanced information lives behind a dedicated secondary screen, not an expanded primary page.
-   for(const detail of jobs.querySelectorAll<HTMLDetailsElement>('.campaign-contract-intelligence'))focusCampaignDetail(detail,'CASE INFORMATION');
+   for(const detail of jobs.querySelectorAll<HTMLDetailsElement>('.campaign-contract-intelligence'))focusCampaignDetail(detail,'CASE INFORMATION','sheet');
   }
   this.root.append(main);
   this.portraits.paint(this.root,c);
@@ -3242,7 +3248,7 @@ export class CampaignScreen{
   const extra=node('details','campaign-preflight-extra');
   extra.append(node('summary','','CASE INTELLIGENCE & TERMS'),info);
   panel.append(extra);
-  if(dispatch)focusCampaignDetail(extra,'ASSIGNMENT INTELLIGENCE');
+  if(dispatch)focusCampaignDetail(extra,'ASSIGNMENT INTELLIGENCE','sheet');
   const roster=node('div','campaign-preflight-roster');
   roster.append(node('h3','',dispatch?'RESPONSE TEAM':'ASSIGNED OPERATORS'));
   const assigned=campaign.squadIds.map(id=>campaign.operators.find(o=>o.id===id))
@@ -3280,8 +3286,8 @@ export class CampaignScreen{
   };
   if(dispatch){
    const prep=node('div','campaign-preflight-fix-actions');
-   if(assigned.length<4)prep.append(button('FILL TEAM SLOTS',()=>fix('personnel')));
-   prep.append(button('SUPPLY · '+campaign.supplies.ammo+' RDS / '+campaign.supplies.medical+' MED',()=>fix('logistics')));
+   if(campaign.supplies.ammo>=60&&campaign.supplies.medical>0)
+    prep.append(button('SUPPLY · '+campaign.supplies.ammo+' RDS / '+campaign.supplies.medical+' MED',()=>fix('logistics')));
    if(prep.childElementCount)panel.append(prep);
   }
   const cautions:string[]=[];
