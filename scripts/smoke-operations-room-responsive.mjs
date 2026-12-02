@@ -94,7 +94,7 @@ async function assessEstablishedCareer(page,name,mobile){
     name+' full roster did not render');
    check(await page.locator('.campaign-person-expand').first()
     .locator(':scope > summary').isVisible(),name+' roster summary unreachable');
-   check(await page.locator('.campaign-uxr-slot').count()===4,
+   check(await page.locator('#campaign-panel-personnel .campaign-uxr-slot').count()===4,
     name+' visual deployment slots missing');
    check(await page.locator('.campaign-uxr-reserve').count()===4,
     name+' reserve selector missing or incomplete');
@@ -236,6 +236,14 @@ async function assess(browser,{name,width,height,mobile}){
   await page.locator('.campaign-landing-primary').click();
   await page.getByRole('button',{name:/^DISPATCH —/}).click();
   await page.getByRole('button',{name:'CREATE DISPATCH',exact:true}).click();
+  await page.getByRole('heading',{name:'MEET YOUR TEAM',exact:true}).waitFor();
+  check(await page.locator('.campaign-ce-team-rail .campaign-uxr-slot').count()===4,name+' introduction roster missing');
+  await page.getByRole('button',{name:'REVIEW FIRST ASSIGNMENT',exact:true}).click();
+  check(await page.locator('.campaign-preflight[role="dialog"]').count()===1,name+' first assignment review did not open');
+  await page.getByRole('button',{name:'RETURN TO HQ',exact:true}).click();
+  await page.getByRole('button',{name:'REVIEW ASSIGNMENT',exact:true}).click();
+  check(await page.locator('.campaign-preflight[role="dialog"]').count()===1,name+' HQ assignment review did not open');
+  await page.getByRole('button',{name:'RETURN TO HQ',exact:true}).click();
   await page.locator('#campaign-tab-overview').waitFor({timeout:30000});
   let c12SavedProcurement=null;
   for(const tab of ['overview','personnel','contracts','logistics','chronicle']){
