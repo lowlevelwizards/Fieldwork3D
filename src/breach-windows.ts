@@ -1,3 +1,4 @@
+import {roomContainsPoint} from './worldgen/room-footprint.ts';
 /** 142B: real exterior window apertures, blocking low sills and
  * archetype-specific outdoor cover. Visibility and navigation use the same
  * wall/cover geometry as rendering, never a visual-only false opening. */
@@ -48,7 +49,8 @@ export function buildArchetypeEnvironment(site:Site,seed:number,vehiclePlacement
     const length=dist(wall.a,wall.b);
     const p={x:(wall.a.x+wall.b.x)/2,y:(wall.a.y+wall.b.y)/2};
     const occupied=(q:Pt)=>site.rooms.find(r=>
-      q.x>r.x+1&&q.x<r.x+r.w-1&&q.y>r.y+1&&q.y<r.y+r.h-1);
+      q.x>r.x+1&&q.x<r.x+r.w-1&&q.y>r.y+1&&q.y<r.y+r.h-1&&
+      (!r.polygon||roomContainsPoint(r,q)));
     // One occupied side and one outdoors: genuine external glazing only.
     const onA=occupied({x:p.x+(vertical?13:0),y:p.y+(horizontal?13:0)});
     const onB=occupied({x:p.x-(vertical?13:0),y:p.y-(horizontal?13:0)});
