@@ -3,7 +3,7 @@
 import {createDispatchSetup,effectiveDispatchSetup,
  dispatchSetupCustomized,dispatchSetupDisplayLabel,
  type DispatchCampaignDraft} from './dispatch-campaign-setup.ts';
-import {newCampaign,type CampaignState} from './campaign-state.ts';
+import {newCampaign,type CampaignState,type Contract} from './campaign-state.ts';
 import {createCampaignRules} from './campaign-rules.ts';
 import {issueDispatchPilotOperator} from './dispatch-pilot-operator.ts';
 import {reconcileCampaignWeaponOwnership,projectCatalogInventory,nextCatalogWeaponSerial} from './equipment-weapon-ownership.ts';
@@ -41,4 +41,20 @@ export function newDispatchPilotCampaign(seed:number,draft?:DispatchCampaignDraf
   campaign={...campaign,inventory:{...campaign.inventory,serializedWeapons:[...owned,serial]}};
  }
  return projectCatalogInventory(campaign);
+}
+
+/** CE7: one authored opening assignment for a newly created Department Career.
+ * Keep the original seed/id and other offers; never apply during loading or resume.
+ * Geometry remains procedural and the normal incident validator owns compatibility. */
+export function prepareDispatchOpening(campaign:CampaignState):CampaignState{
+ if(campaign.rules?.template!=='dispatch'||campaign.dispatchSetup?.preset!=='career'||
+    campaign.day!==1||campaign.history.length||campaign.activeContractId)return campaign;
+ const first=campaign.contracts.filter(k=>k.status==='available')
+  .sort((a,b)=>a.deadline-b.deadline||a.id.localeCompare(b.id))[0];
+ if(!first)return campaign;
+ const opening:Contract={...first,kind:'rescue',scale:'standard',region:'Verdigris City',
+  title:'Missing Personnel',description:'Find and escort a civilian to extraction.',
+  risk:1,intel:'floor-plan',objectiveIntel:'confirmed',reward:470,deadline:campaign.day+2,
+  dispatchCase:{version:1,incidentId:'welfare-response',archetype:'house'}};
+ return {...campaign,contracts:campaign.contracts.map(k=>k.id===first.id?opening:k)};
 }
