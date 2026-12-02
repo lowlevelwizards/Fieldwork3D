@@ -1,3 +1,4 @@
+import {selectRoomComposition} from './room-composition-variants.ts';
 import {roomContainsRectangle,roomFloorArea} from './room-footprint.ts';
 import {zoneAllocationOrder,zoneHasSignature} from './zone-furnishing-allocation.ts';
 import {actualWallAnchors,geometryAwareRoom,prefersWallAnchor} from './geometry-furnishing-anchors.ts';
@@ -347,7 +348,12 @@ export function furnishRooms(site:Site,seed:number):Site{
     site.archetype==='retail'&&room.purpose==='sales'&&multi&&index%2===1?
       [{id:'retail-endcap',anchor:'nw'},{id:'display-rack',anchor:'se'}]:
     undefined;
-  const available=specialized??defaultItems;
+  // Keep complementary alcove recipes and authored specialist stations.
+  // A primary cell can choose a geometry-eligible alternative without
+  // consuming the shared placement RNG or creating a second signature item.
+  const variant=!specialized&&(!multi||index===0)?
+    selectRoomComposition(site,room,seed):undefined;
+  const available=specialized??variant?.items??defaultItems;
   const placed:Obstacle[]=[];
   const zoneRooms=site.rooms.filter(r=>r.kind==='room'&&
      (r.zoneId??r.id)===zone);
@@ -420,6 +426,8 @@ export function furnishRooms(site:Site,seed:number):Site{
    const candidates=[
      ...activityClusterCandidates(room,item.id,w,h,fixtures),
      ...relatedFurniturePositions(room,item.id,w,h,zoneFixtures),
+     ...(variant?.items.some(v=>v.id===item.id&&v.anchor===item.anchor)?
+       [position(room,w,h,item.anchor)]:[]),
      ...(geometryAwareRoom(site,room)&&prefersWallAnchor(item.id)?
        actualWallAnchors(room,w,h,site.walls).map(a=>a.position):[]),
      ...order.map(anchor=>position(room,w,h,anchor)),
