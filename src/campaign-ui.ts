@@ -1034,7 +1034,7 @@ export class CampaignScreen{
   personnel.append(notice);
   grid.append(personnel);
   const jobs=node('section','campaign-section');
-  jobs.append(node('h2','','AVAILABLE CONTRACTS'));
+  jobs.append(node('h2','',isDispatchPilot(c)?'OPEN ASSIGNMENTS':'AVAILABLE CONTRACTS'));
   const pressure=Object.entries(c.regionalPressure).filter(([,value])=>value!==0);
   if(pressure.length)jobs.append(node('p','campaign-note',
    'REGIONAL PRESSURE: '+pressure.map(([region,n])=>
@@ -2865,7 +2865,10 @@ export class CampaignScreen{
   const heading=node('h2','',view.title);
   heading.id='campaign-preflight-title';
   panel.setAttribute('aria-labelledby',heading.id);
-  panel.append(node('div','campaign-eyebrow',view.category+' / PREDEPLOYMENT REVIEW'),heading);
+  const dispatch=isDispatchPilot(campaign);
+  panel.append(node('div','campaign-eyebrow',dispatch?'DISPATCH / ASSIGNMENT BRIEFING':view.category+' / PREDEPLOYMENT REVIEW'),heading);
+  if(dispatch)panel.append(node('p','campaign-note','01 · REVIEW INCIDENT   /   02 · PREPARE TEAM   /   03 · PLAN ON SITE'));
+
   const info=node('div','campaign-preflight-fields');
   const primaryInfo=node('div','campaign-preflight-primary');
   const add=(label:string,value:string,primary=false)=>{
@@ -2875,7 +2878,8 @@ export class CampaignScreen{
   };
   if(dossier){
    add('REPORTED LEAD · UNCONFIRMED',dossier.lead,true);
-   add('TACTICAL OBJECTIVE',dossier.objective,true);
+   add('WHAT YOUR TEAM MUST DO',dossier.objective,true);
+   add('WHAT YOU KNOW',dossier.intelligence,true);
    add('ASSIGNMENT CONTEXT',dossier.context);
    add('OPERATIONAL EMPHASIS',
     dossier.situation.emphasis+' · '+dossier.situation.siteScale);
@@ -2904,7 +2908,7 @@ export class CampaignScreen{
    confirmed:'Confirmed objective room · exact marker authorized'
   } as const)[contractObjectiveIntel(contract)]);
   add('THREAT REPORT',({low:'Unconfirmed affiliation',medium:'Possible affiliation',high:'Affiliation, experience and issued equipment assessment'} as const)[contractThreatIntel(contract)]);
-  add('INTELLIGENCE',dossier?.intelligence??{
+  if(!dossier)add('INTELLIGENCE',{
    unknown:'Site layout and threats are unknown until discovered',
    scouted:'Exterior intelligence available; interior remains uncertain',
    'floor-plan':'Floor plan known; hostile positions remain unknown'
@@ -2936,7 +2940,7 @@ export class CampaignScreen{
   extra.append(node('summary','','CASE INTELLIGENCE & TERMS'),info);
   panel.append(extra);
   const roster=node('div','campaign-preflight-roster');
-  roster.append(node('h3','','ASSIGNED OPERATORS'));
+  roster.append(node('h3','',dispatch?'YOUR ASSIGNED TEAM':'ASSIGNED OPERATORS'));
   const assigned=campaign.squadIds.map(id=>campaign.operators.find(o=>o.id===id))
    .filter((o):o is NonNullable<typeof o>=>!!o);
   for(const member of assigned){
@@ -2950,6 +2954,8 @@ export class CampaignScreen{
   }
   if(!assigned.length)roster.append(node('p','campaign-note','NO SQUAD ASSIGNED'));
   panel.append(roster);
+  if(dispatch)panel.append(node('p','campaign-note',
+   'Review your team and equipment if needed. Accepting this assignment commits it to your campaign and opens the on-site briefing; execution does not start yet.'));
   const cautions:string[]=[];
   if(assigned.length<4)cautions.push('Only '+assigned.length+' of 4 squad slots filled');
   if(assigned.some(p=>p.recoveryDays>0))cautions.push('Assigned operator still recovering');
