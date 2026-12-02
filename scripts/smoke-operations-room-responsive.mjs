@@ -165,16 +165,20 @@ async function assessEstablishedCareer(page,name,mobile){
     .waitFor({state:'attached',timeout:5000});
    check(await earlier.locator('.campaign-operation-record').count()===2,
     name+' earlier history failed to load remaining two records');
+   await earlier.locator('dialog[open] .campaign-detail-back').click();
    const detail=page.locator('.campaign-uxr-record-inspector .campaign-operation-detail').first();
    await detail.locator(':scope > summary').click();
    check(await detail.locator('.campaign-operation-participants').isVisible(),
     name+' saved operation participants inaccessible');
    await detail.locator(':scope > summary').click();
+   const archiveRoute=page.locator('.campaign-career-archive-route');
+   await archiveRoute.locator(':scope > summary').click();
    const milestones=page.locator('.campaign-career-timeline');
    check(await milestones.count()===1,name+' recorded milestones missing');
    await milestones.locator(':scope > summary').click();
    check(await milestones.locator('.campaign-career-event').count()>0,
     name+' saved personnel milestones inaccessible');
+   await archiveRoute.locator('dialog[open] .campaign-detail-back').click();
   }
   if(mobile){
    const tabs=page.locator('.campaign-tab');
@@ -298,6 +302,9 @@ async function assess(browser,{name,width,height,mobile}){
    check(d.scroll<=d.width+3,name+' '+tab+' horizontal overflow '+d.scroll+'/'+d.width);
    check((d.panel??0)>0,name+' '+tab+' panel hidden or zero width');
    if(mobile){
+    const fit=await page.locator('.campaign-cx-screen .campaign-grid').evaluate(el=>({h:el.clientHeight,scroll:el.scrollHeight}));
+    console.log(name+' primary '+tab+' fit',JSON.stringify(fit));
+    check(fit.scroll<=fit.h+3,name+' primary '+tab+' requires vertical scrolling '+fit.scroll+'/'+fit.h);
     const rect=await trigger.boundingBox();
     check(rect&&rect.height>=44,name+' '+tab+' tap target too short');
    }
@@ -325,6 +332,7 @@ async function assess(browser,{name,width,height,mobile}){
     await contextDisclosure.locator(':scope > summary').click();
     check(await contextDisclosure.getAttribute('open')!==null,
      name+' campaign context did not expand');
+    await contextDisclosure.locator('dialog[open] .campaign-detail-back').click();
    }
    if(tab==='personnel'){
     const row=page.locator('.campaign-person-expand').first();
@@ -357,7 +365,7 @@ async function assess(browser,{name,width,height,mobile}){
     check(await caseInfo.getAttribute('open')===null,name+' case starts expanded');
     await caseInfo.locator('summary').click();
     check(await caseInfo.getAttribute('open')!==null,name+' case intelligence did not expand');
-    // Keep the case open so the logistics action can test persistent state.
+    await caseInfo.locator('dialog[open] .campaign-detail-back').click();
    }
    if(tab==='logistics'){
     check(await page.locator('.campaign-uxr-stock-button').count()===4,
@@ -380,6 +388,7 @@ async function assess(browser,{name,width,height,mobile}){
      name+' requirements did not expand');
     check(await requirements.locator('.campaign-procurement-status').isVisible(),
      name+' purchase authorization explanation inaccessible');
+    await page.locator('.campaign-uxr-procurement dialog[open] .campaign-detail-back').click();
     const purchase=page.locator('.campaign-supply-offer button:enabled').first();
     if(await purchase.count()){
      const before=await page.evaluate(()=>
@@ -391,15 +400,16 @@ async function assess(browser,{name,width,height,mobile}){
       name+' procurement action did not update its authoritative campaign save');
      check(await page.locator('#fieldworkActionToast').isVisible(),
       name+' saved procurement action had no visible acknowledgement');
-     check(await page.locator('.campaign-context').getAttribute('open')!==null,
-      name+' campaign context collapsed after purchase');
-     check(await page.locator('.campaign-contract-intelligence').first().getAttribute('open')!==null,
-      name+' case information collapsed after purchase');
-     check(await page.locator('.campaign-procurement-eligibility').first().getAttribute('open')!==null,
-      name+' armory requirements collapsed after purchase');
+     check(await page.locator('.campaign-context').getAttribute('open')===null,
+      name+' closed campaign context reopened after purchase');
+     check(await page.locator('.campaign-contract-intelligence').first().getAttribute('open')===null,
+      name+' closed case information reopened after purchase');
+     check(await page.locator('.campaign-uxr-procurement').getAttribute('open')===null,
+      name+' closed procurement route reopened after purchase');
     }
-    await page.locator('.campaign-procurement-eligibility').first()
-     .locator(':scope > summary').click();
+    await page.locator('.campaign-uxr-procurement > summary').click();
+    check(await page.locator('.campaign-procurement-item').first().isVisible(),name+' procurement route not restored');
+    await page.locator('.campaign-uxr-procurement dialog[open] .campaign-detail-back').click();
    }
    if(tab==='chronicle'){
     const history=page.locator('.campaign-operation-record').first();
@@ -425,10 +435,13 @@ async function assess(browser,{name,width,height,mobile}){
     if(await milestones.count()){
      check(await milestones.getAttribute('open')===null,
       name+' milestones should start collapsed');
+     const archiveRoute=page.locator('.campaign-career-archive-route');
+     await archiveRoute.locator(':scope > summary').click();
      await milestones.locator(':scope > summary').click();
      check(await milestones.locator('.campaign-career-event').count()>0,
       name+' milestone history inaccessible');
      await milestones.locator(':scope > summary').click();
+     await archiveRoute.locator('dialog[open] .campaign-detail-back').click();
     }
    }
    await page.screenshot({path:out+'/'+name+'-'+tab+'.png',animations:'disabled'});
@@ -474,5 +487,6 @@ try{
  try{
   await assess(browser,{name:'desktop',width:1440,height:900,mobile:false});
   await assess(browser,{name:'phone',width:390,height:844,mobile:true});
+  await assess(browser,{name:'large-phone',width:430,height:932,mobile:true});
  }finally{await browser.close();}
 }finally{server.kill('SIGTERM');}
