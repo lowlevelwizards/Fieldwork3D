@@ -22,7 +22,7 @@ export const ENTRY_DOOR_OPENING_WIDTH=42;
 export function ordinaryDoorOpeningWidth(id:string):number{
  // Property gates are actual fencing access, not human-scale room doors.
  if(id==='PROPERTY-GATE')return 48;
- return id==='FRONT'||id==='SERVICE'||id.startsWith('COURT-')?
+ return id==='FRONT'||id==='SERVICE'||id==='AD8-ANNEX-ENTRY'||id.startsWith('COURT-')?
    ENTRY_DOOR_OPENING_WIDTH:INTERIOR_DOOR_OPENING_WIDTH;
 }
 export type DoorProportions={
