@@ -408,7 +408,8 @@ async function assess(browser,{name,width,height,mobile}){
       name+' closed procurement route reopened after purchase');
     }
     await page.locator('.campaign-uxr-procurement > summary').click();
-    check(await page.locator('.campaign-procurement-item').first().isVisible(),name+' procurement route not restored');
+    await page.locator('.campaign-uxr-procurement dialog[open]').waitFor({state:'visible',timeout:5000});
+    await page.locator('.campaign-procurement-item').first().waitFor({state:'visible',timeout:5000});
     await page.locator('.campaign-uxr-procurement dialog[open] .campaign-detail-back').click();
    }
    if(tab==='chronicle'){
