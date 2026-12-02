@@ -13,6 +13,7 @@ import {orientArchitecturalSite,type EntrySide} from './worldgen/site-orientatio
 import {buildingIdentity} from './worldgen/building-identity.ts';
 import {measureSiteCompleteness,shouldTryAnotherLayout,preferCompleteCandidate} from './worldgen/site-completeness.ts';
 import {repairDoorwayClutter} from './worldgen/doorway-clutter-repair.ts';
+import {addAngledInteriorPartition} from './worldgen/angled-interior-partitions.ts';
 import {attachEncounterPlan} from './worldgen/encounter-director.ts';
 import {missionForSeed} from './breach-operations.ts';
 import {chooseGenerationIncidentIntent} from './briefing/incident-intent.ts';
@@ -137,7 +138,11 @@ export function generateSite(seed:number,scale:SiteScale='standard',
    // fixtures are never deleted to manufacture a route.
    const furnished=applyArchetype(orientArchitecturalSite(geometry,seed),seed);
    const accessible=repairDoorwayClutter(furnished).site;
-   const candidate=attachEncounterPlan(accessible,contextWithIntent);
+   // AD7a: use actual furnished geometry, never insert a wall through a
+   // fixture or change the rectangular floor/roof disclosure contract.
+   const partitioned=(scale==='medium'||scale==='expanded')&&(seed>>>0)%17===7?
+     addAngledInteriorPartition(accessible,seed):accessible;
+   const candidate=attachEncounterPlan(partitioned,contextWithIntent);
    onProgress?.('scoring',attempt);
    const grade=measureSiteCompleteness(candidate);
    if(!bestGrade||preferCompleteCandidate(grade,bestGrade)||
