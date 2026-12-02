@@ -1648,10 +1648,22 @@ export class CampaignScreen{
   }
   if(dispatchHQ){
    focusCampaignDetail(utilities,'CAMPAIGN SAVES & MODES');
-   for(const detail of chronicle.querySelectorAll<HTMLDetailsElement>(':scope > details:not(.campaign-focused-entry)'))focusCampaignDetail(detail);
+   const archiveRoute=node('details','campaign-career-archive-route');
+   archiveRoute.append(node('summary','','SERVICE HISTORY & DEPARTMENT'));
+   for(const child of Array.from(chronicle.children)){
+    if(child.matches('.campaign-career-timeline,.campaign-case-history,.campaign-career-archive,.campaign-dispatch-service')||
+     child.matches('p.campaign-note')&&c.history.length)archiveRoute.append(child);
+   }
+   if(archiveRoute.childElementCount>1){chronicle.append(archiveRoute);focusCampaignDetail(archiveRoute,'SERVICE HISTORY');}
+   const management=node('details','campaign-hq-management');
+   management.append(node('summary','','DEPARTMENT & SAVES'));
+   if(department)management.append(department);
+   management.append(footer);support.append(management);
+   focusCampaignDetail(management,'DEPARTMENT & SAVES');
   }
   workspace.append(priority,support);
-  overview.append(workspace,footer);
+  overview.append(workspace);
+  if(!dispatchHQ)overview.append(footer);
   grid.append(overview,logistics);
   const sections={
    overview,personnel,contracts:jobs,logistics,chronicle
