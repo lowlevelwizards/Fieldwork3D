@@ -525,7 +525,9 @@ export class CampaignScreen{
   const top=node('div','campaign-head');
   const title=node('div','campaign-heading');
   title.append(node('div','campaign-eyebrow','FIELDWORK / VERDIGRIS'));
-  title.append(node('h1','',isDispatchPilot(c)?'HEADQUARTERS':'OPERATIONS ROOM'));
+  const dispatchTitles={overview:'HEADQUARTERS',personnel:'TEAM',contracts:'CASES',logistics:'SUPPLY',chronicle:'CAREER'} as const;
+  const screenTitle=node('h1','',isDispatchPilot(c)?dispatchTitles[this.homeTab]:'OPERATIONS ROOM');
+  title.append(screenTitle);
   const rules=effectiveCampaignRules(c).mission;
   // Keep persistent setting and department metadata available without making
   // players read it above every campaign action on a phone.
@@ -534,7 +536,7 @@ export class CampaignScreen{
   campaignContext.append(node('summary','',
    (this.currentSlot==='dispatch'?'DISPATCH':
     this.currentSlot==='sandbox'?'SANDBOX':'FIELD OPERATIONS')+
-   ' · '+(isDispatchPilot(c)?dispatchDepartmentView(c).preset:c.name??'Original Campaign')));
+   ' · '+(isDispatchPilot(c)?dispatchDepartmentView(c).preset.replace(/^Dispatch /i,''):c.name??'Original Campaign')));
   campaignContext.append(node('p','campaign-home-identity',
    (this.currentSlot==='dispatch'?
     factionReference(currentDispatchReference(c))?.name??'Dispatch':
@@ -1610,7 +1612,7 @@ export class CampaignScreen{
      'OPERATING SUPPORT +'+returned.funding+' CR'));
     for(const person of returned.recovering)
      update.append(button(person.name+' · RECOVERING '+person.days+'D',()=>{
-      detail.open=false;activateTab('personnel');selectOperator(person.id);
+      closeReturn();activateTab('personnel');selectOperator(person.id);
      }));
     for(const person of returned.missing)
      update.append(node('p','campaign-note',person.name+' · MISSING / FATE UNCONFIRMED'));
@@ -1622,7 +1624,7 @@ export class CampaignScreen{
       const job=availableContracts.find(k=>k.id===link.id);
       if(!job)continue;
       leads.append(button((link.recovery?'RECOVERY · ':'RELATED CASE · ')+link.title+
-       ' · DAY '+link.deadline,()=>{detail.open=false;this.reviewContract(job,c,'RETURN TO HQ');}));
+       ' · DAY '+link.deadline,()=>{closeReturn();this.reviewContract(job,c,'RETURN TO HQ');}));
      }
      update.append(leads);
     }
@@ -1632,14 +1634,15 @@ export class CampaignScreen{
       node('p','campaign-note','A separate incident has been reported. It is not a discovered connection to the previous response.'));
      for(const item of returned.newInvestigations){
       const job=availableContracts.find(k=>k.id===item.id);
-      if(job)arrivals.append(button(item.title,()=>{detail.open=false;this.reviewContract(job,c,'RETURN TO HQ');}));
+      if(job)arrivals.append(button(item.title,()=>{closeReturn();this.reviewContract(job,c,'RETURN TO HQ');}));
      }
      update.append(arrivals);
     }
-    update.append(button('VIEW OPERATION RECORD',()=>{detail.open=false;activateTab('chronicle');}));
+    update.append(button('VIEW OPERATION RECORD',()=>{closeReturn();activateTab('chronicle');}));
+    const closeReturn=()=>{const dialog=detail.querySelector<HTMLDialogElement>('dialog[open]');dialog?.close();detail.open=false;};
     const detail=node('details','campaign-duty-return');
     detail.dataset.campaignDetail='latest-response-'+returned.reportId;
-    detail.append(node('summary','',returned.headline+' · '+returned.title),update);
+    detail.append(node('summary','',returned.headline+' · '+returned.title+(returned.evidence? ' · '+returned.evidence+' EVIDENCE':'')),update);
     focusCampaignDetail(detail,'CAREER DEVELOPMENTS');
     priority.append(team,nextCard,detail,readiness);
    }else priority.append(team,nextCard,readiness);
@@ -1705,6 +1708,7 @@ export class CampaignScreen{
   const activateTab=(tab:typeof tabOrder[number])=>{
    if(this.homeTab===tab)return;
    this.homeTab=tab;
+   if(dispatchHQ)screenTitle.textContent=dispatchTitles[tab];
    for(const [id,panel] of Object.entries(sections))
     panel.hidden=id!==tab;
    for(const trigger of nav.querySelectorAll<HTMLButtonElement>('.campaign-tab')){
@@ -1712,7 +1716,7 @@ export class CampaignScreen{
     trigger.setAttribute('aria-selected',String(selected));
     trigger.tabIndex=selected?0:-1;
    }
-   this.root.scrollTop=0;
+   this.root.scrollTop=0;grid.scrollTop=0;
    this.portraits.paint(this.root,c);
   };
   nav.addEventListener('keydown',event=>{
