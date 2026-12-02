@@ -8,6 +8,7 @@ import type {WearMark} from '../worldgen/environment-wear.ts';
 import {buildingTheme,roomFloor} from '../worldgen/building-palettes.ts';
 import {rasterFloorWear} from './floor-wear-raster.ts';
 import {mapBoxPixelUV} from './pixel-materials.ts';
+import {polygonRoomGeometry} from './polygon-room-geometry.ts';
 import {planSurfacePageCounts,uploadSurfacePages} from './surface-atlas-pages.ts';
 export const FLOOR_MASK_SIZE=64;
 export type FloorMaskSlot={room:Room;texture:THREE.DataTexture;row:number;metricWidth?:number;metricHeight?:number};
@@ -60,7 +61,9 @@ export function buildFloorMaskAtlas(site:Site,level:number,marks:readonly WearMa
  return {pages,slots};
 }
 export function floorMaskGeometry(w:number,h:number,d:number,slot:FloorMaskSlot){
- const geometry=mapBoxPixelUV(new THREE.BoxGeometry(w,h,d),w,h,d);
+ const geometry=slot.room.polygon?polygonRoomGeometry(slot.room,h):
+  mapBoxPixelUV(new THREE.BoxGeometry(w,h,d),w,h,d);
+ if(slot.room.polygon){w=slot.room.w;d=slot.room.h;}
  const pos=geometry.getAttribute('position'),normal=geometry.getAttribute('normal');
  const uv=new Float32Array(pos.count*3),height=slot.texture.image.height,width=slot.texture.image.width;
  const aw=slot.metricWidth??FLOOR_MASK_SIZE,ah=slot.metricHeight??FLOOR_MASK_SIZE;
