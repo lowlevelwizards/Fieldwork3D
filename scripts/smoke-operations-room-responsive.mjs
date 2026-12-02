@@ -262,6 +262,7 @@ async function assess(browser,{name,width,height,mobile}){
   });
   if(supportsGL)await page.waitForFunction(()=>document.querySelectorAll(
    '.campaign-ce-team-rail img.campaign-operator-portrait').length===4,{},{timeout:30000});
+  if(supportsGL)check(await page.locator('.campaign-ce-team-rail img.campaign-operator-portrait').evaluateAll(imgs=>imgs.every(img=>img.naturalWidth===320&&img.naturalHeight===320)),name+' campaign portraits have incorrect capture resolution');
   check(await page.locator('.campaign-intro-compact .campaign-creator-actions button').count()===2,
    name+' redundant introduction actions');
 
@@ -275,7 +276,9 @@ async function assess(browser,{name,width,height,mobile}){
    name+' opening choices are not compact graph roots');
   await firstSheet.locator('button.campaign-preflight-member').first().click();
   check(await page.locator('#campaign-tab-personnel').getAttribute('aria-selected')==='true',name+' optional team preparation failed');
-  await page.locator('#campaign-panel-personnel .campaign-preparation-return button').click();
+  const returnControl=page.locator('#campaign-panel-personnel .campaign-preparation-return button');
+  if(mobile){const visible=await returnControl.boundingBox();const header=await page.locator('.campaign-cx-status').boundingBox();check(visible&&header&&visible.y>=header.y+header.height-2,name+' return-to-case control overlaps header');}
+  await returnControl.click();
   check(await firstSheet.locator('#campaign-preflight-title').textContent()===firstTitle,name+' preparation changed case identity');
   await firstSheet.getByRole('button',{name:/^SUPPLY · /}).click();
   await page.locator('#campaign-panel-logistics .campaign-preparation-return button').click();
@@ -332,6 +335,11 @@ async function assess(browser,{name,width,height,mobile}){
    if(tab==='personnel'){
     const row=page.locator('.campaign-person-expand').first();
     check(await row.count()===1,name+' missing operator disclosures');
+    if(supportsGL){
+     await page.locator('.campaign-selected-model:visible img').waitFor({state:'visible',timeout:30000});
+     const shot=await page.locator('.campaign-selected-model:visible img').evaluate(img=>({w:img.naturalWidth,h:img.naturalHeight,fit:getComputedStyle(img).objectFit}));
+     check(shot.w===480&&shot.h===672&&shot.fit==='contain',name+' full body image is cropped or low resolution');
+    }
     check(await row.getAttribute('open')!==null,name+' selected operator inspector starts closed');
     await row.locator(':scope > summary').click();
     check(await row.getAttribute('open')===null,name+' operator inspector did not close');
