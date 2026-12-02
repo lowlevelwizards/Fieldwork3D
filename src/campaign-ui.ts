@@ -1400,6 +1400,10 @@ export class CampaignScreen{
   if(dispatchHQ&&leadCase&&!accepted){
    const dossier=dispatchCaseDossier(c,leadCase);
    nextCard.append(node('p','campaign-note',dossier?.lead??campaignIncidentView(c,leadCase).description));
+   if(leadCase.followUpOf){
+    const prior=dossier?.related.at(-1);
+    if(prior)nextCard.append(node('p','campaign-note','RELATED RESPONSE · '+prior.title));
+   }
   }
   const nextAction=accepted?
    button('CONTINUE DEPLOYMENT · '+campaignIncidentView(c,accepted).title.toUpperCase(),
@@ -1515,6 +1519,18 @@ export class CampaignScreen{
      }));
     for(const person of returned.missing)
      update.append(node('p','campaign-note',person.name+' · MISSING / FATE UNCONFIRMED'));
+    if(returned.linked.length){
+     const leads=node('div','campaign-ce-connected-leads');
+     leads.append(node('h3','','FOLLOW-UP OPPORTUNITIES'),
+      node('p','campaign-note','These assignments are linked to the last response. Review the reported lead before committing.'));
+     for(const link of returned.linked){
+      const job=availableContracts.find(k=>k.id===link.id);
+      if(!job)continue;
+      leads.append(button((link.recovery?'RECOVERY · ':'RELATED CASE · ')+link.title+
+       ' · DAY '+link.deadline,()=>this.reviewContract(job,c,'RETURN TO HQ')));
+     }
+     update.append(leads);
+    }
     update.append(button('VIEW OPERATION RECORD',()=>activateTab('chronicle')));
     priority.append(team,update,nextCard,readiness);
    }else priority.append(team,nextCard,readiness);
