@@ -11,6 +11,7 @@ import type {Obstacle,Pt} from '../breach-core.ts';
 import {propDefinition} from './asset-catalog.ts';
 import {ROOM_CONTRACTS} from './room-contracts.ts';
 import {fixtureServiceClear,requiresServiceApproach} from './fixture-service-clearance.ts';
+import {geometryCirculationRoom} from './geometry-circulation.ts';
 import {circulationReservations,overlapsCirculationReservation}
  from './circulation-reservations.ts';
 type Input=Pick<Site,'rooms'|'doors'|'openings'|'spawn'|'enemies'|'objective'|'extract'> &
@@ -51,6 +52,8 @@ function recoverPass(site:Input,initial:readonly Obstacle[],
  const guarded=['apartment','townhouse','motel','office']
   .includes(site.archetype??'');
  const mandatoryCirculation=circulationReservations(site).filter(lane=>{
+  const owner=site.rooms.find(r=>r.id===lane.roomId);
+  if(owner&&geometryCirculationRoom(site,owner))return lane.kind==='through-route';
   if(!guarded)return false;
   if(lane.kind==='through-route')return true;
   // A footprint can miss a point-radius doorway check but still seal the
