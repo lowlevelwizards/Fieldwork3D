@@ -14,5 +14,5 @@ export function projectDispatchDuty(c:CampaignState){
  if(urgent)return {stage:'urgent',title:'RESPONSE WINDOW CLOSING',detail:'An assignment is approaching its deadline. Review the situation before choosing your next response.',lead};
  if(actionable.length)return {stage:'investigation',title:'FOLLOW THE LEAD',detail:'Recovered material or prior responses have opened related assignments. Review their connections before choosing your next response.',lead};
  if(!lead)return {stage:'standby',title:'ON STANDBY',detail:'Review personnel, reserves and service records while no assignments are open.',lead};
- return {stage:'duty',title:'BACK ON DUTY',detail:'Review the next reported incident or explore the case map. Every response becomes part of your service record.',lead};
+ return {stage:'duty',title:'BACK ON DUTY',detail:'Review the next reported incident or review available assignments. Every response becomes part of your service record.',lead};
 }
