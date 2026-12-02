@@ -14,6 +14,7 @@ import {buildingIdentity} from './worldgen/building-identity.ts';
 import {measureSiteCompleteness,shouldTryAnotherLayout,preferCompleteCandidate} from './worldgen/site-completeness.ts';
 import {repairDoorwayClutter} from './worldgen/doorway-clutter-repair.ts';
 import {addAngledInteriorPartition} from './worldgen/angled-interior-partitions.ts';
+import {selectChamferPrototype,chamferPlacementValid} from './worldgen/prototype-chamfer-room.ts';
 import {attachEncounterPlan} from './worldgen/encounter-director.ts';
 import {missionForSeed} from './breach-operations.ts';
 import {chooseGenerationIncidentIntent} from './briefing/incident-intent.ts';
@@ -94,7 +95,9 @@ export {seeded} from './worldgen/seeded-rng.ts';
 export function generateSite(seed:number,scale:SiteScale='standard',
  onProgress?:(phase:'layout'|'furnishing'|'scoring',attempt:number)=>void,
  encounterContext:EncounterContext={},
- generationOptions:{archetype?:BuildingArchetype;vehiclePlacement?:boolean;streetInfrastructure?:boolean;expandedDoorFamilies?:boolean}={}):Site{
+ generationOptions:{archetype?:BuildingArchetype;vehiclePlacement?:boolean;streetInfrastructure?:boolean;expandedDoorFamilies?:boolean;
+  /** AD7e experimental generation witness; never implicit. */
+  chamferPilot?:boolean}={}):Site{
  const kind=generationOptions.archetype??
    (['house','townhouse','apartment','retail','office',
   'garage','warehouse','restaurant','motel','utility','clinic'] as const)
@@ -130,9 +133,12 @@ export function generateSite(seed:number,scale:SiteScale='standard',
   if(firstSuccess>=0&&attempt>firstSuccess+1)break;
   try{
    onProgress?.('layout',attempt);
-   const geometry=partitionMotelGuestUnits(
+   const compiled=partitionMotelGuestUnits(
      compileArchitecturalSite(kind,seed+attempt*9973,scale,subtype,
        mission,generationOptions.expandedDoorFamilies??scale==='large'));
+   const pilot=generationOptions.chamferPilot===true&&
+     (scale==='medium'||scale==='expanded')&&attempt<5;
+   const geometry=pilot?(selectChamferPrototype(compiled,seed+attempt*9973)??compiled):compiled;
    geometry.seed=seed;
    geometry.identity=buildingIdentity(kind,seed,scale,geometry.roomCount);
    onProgress?.('furnishing',attempt);
@@ -146,6 +152,8 @@ export function generateSite(seed:number,scale:SiteScale='standard',
    const partitioned=(scale==='medium'||scale==='expanded')&&(seed>>>0)%17===7?
      addAngledInteriorPartition(accessible,seed):accessible;
    const candidate=attachEncounterPlan(partitioned,contextWithIntent);
+   if(geometry.rooms.some(r=>r.polygon)&&!chamferPlacementValid(candidate))
+     throw Error('AD7e pilot rejected out-of-footprint placement');
    onProgress?.('scoring',attempt);
    const grade=measureSiteCompleteness(candidate);
    if(!bestGrade||preferCompleteCandidate(grade,bestGrade)||
