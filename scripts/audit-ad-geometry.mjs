@@ -1,8 +1,9 @@
-/** AD0–AD6 offline geometry audit. Measures compiled floor geometry rather
+/** AD0–AD7a offline geometry audit. Measures compiled floor geometry rather
  * than family labels, and reports failures instead of dropping them silently.
- * Usage: node --experimental-strip-types scripts/audit-ad-geometry.mjs [samples-per-kind] [scale|all]
+ * Usage: node --experimental-strip-types scripts/audit-ad-geometry.mjs [samples-per-kind] [scale|all] [compiled|generated]
  */
 import {ARCHITECTURAL_FAMILIES} from '../src/worldgen/architectural-program.ts';
+import {generateSite} from '../src/breach-site.ts';
 import {compileArchitecturalSite} from '../src/worldgen/architectural-compiler.ts';
 import {describeRoomGeometry} from '../src/worldgen/geometry-diversity.ts';
 const n=Number(process.argv[2]??12);
@@ -11,16 +12,19 @@ const scale=process.argv[3]??'medium';
 const supported=['small','standard','expanded','medium','large'];
 if(scale!=='all'&&!supported.includes(scale))throw Error('unsupported scale');
 const scales=scale==='all'?supported:[scale];
+const mode=process.argv[4]??'compiled';
+if(!['compiled','generated'].includes(mode))throw Error('unsupported audit mode');
 const results=[],failures=[];
 for(const tier of scales)for(const kind of ARCHITECTURAL_FAMILIES){
  const profiles=[];
  for(let seed=0;seed<n;seed++){
   try{
-   const site=compileArchitecturalSite(kind,seed,tier);
+   const site=mode==='generated'?generateSite(seed,tier,undefined,{}, {archetype:kind,vehiclePlacement:false}):compileArchitecturalSite(kind,seed,tier);
    profiles.push({...describeRoomGeometry(site.rooms),wing:site.planFamily?.includes('outer wing')??false,
     compound:site.planFamily?.includes('compound alcove')??false,
     staggered:site.planFamily?.includes('staggered partitions')??false,
     compact:site.planFamily?.startsWith('AD5 compact')??false,
+    angled:site.planFamily?.includes('angled divider')??false,
     history:site.planFamily?.match(/ \/ historic (addition|conversion) /)?.[1]??null,
     circulation:site.planFamily?.match(/^circulation (offset|branch|hub) /)?.[1]??null});
   }catch(e){failures.push({kind,scale:tier,seed,error:String(e)});}
@@ -39,8 +43,9 @@ for(const tier of scales)for(const kind of ARCHITECTURAL_FAMILIES){
   compactCount:profiles.filter(p=>p.compact).length,
   historicAdditions:profiles.filter(p=>p.history==='addition').length,
   historicConversions:profiles.filter(p=>p.history==='conversion').length,
+  angledDividers:mode==='generated'?profiles.filter(p=>p.angled).length:null,
   circulationPatterns:Object.fromEntries(['offset','branch','hub'].map(pattern=>
    [pattern,profiles.filter(p=>p.circulation===pattern).length]))});
 }
-console.log(JSON.stringify({samplesPerKind:n,scales,results,failures},null,2));
+console.log(JSON.stringify({samplesPerKind:n,scales,mode,results,failures},null,2));
 if(failures.length)process.exitCode=1;
