@@ -1,3 +1,4 @@
+import {roomContainsPoint,validRoomPolygon} from './room-footprint.ts';
 /** Roadmap 2 / Stage 2: read-only physical integrity contracts for compiled sites.
  * This is a deliberate, on-demand deep audit. Do not run route() for every
  * room during ordinary generation, in the render frame, or in the 60 Hz tick.
@@ -48,7 +49,7 @@ function roomSamples(room:Site['rooms'][number]):Pt[]{
  const all=[...first,...fractions.flatMap(y=>fractions.map(x=>[x,y]))];
  return all.map(([x,y])=>({
    x:room.x+room.w*x,y:room.y+room.h*y
- }));
+ })).filter(p=>!room.polygon||roomContainsPoint(room,p));
 }
 export function auditSitePhysicalIntegrity(site:Site):PhysicalIntegrityReport{
  const blocking:PhysicalIntegrityFinding[]=[],warnings:PhysicalIntegrityFinding[]=[];
@@ -59,6 +60,8 @@ export function auditSitePhysicalIntegrity(site:Site):PhysicalIntegrityReport{
  let checkedRooms=0,checkedPositions=0;
  // All geometry validation is independent of whatever mission was previously
  // active. A corrupt fixture must not crash route finding or be silently ignored.
+ for(const room of site.rooms)if(room.polygon&&!validRoomPolygon(room))
+  add('blocking','invalid-geometry',room.id,'invalid convex floor boundary');
  for(const [i,w] of site.walls.entries())
   if(!finite(w.a)||!finite(w.b)||length(w.a,w.b)<.01)
    add('blocking','invalid-geometry','wall:'+i,'nonfinite or zero-length wall');
