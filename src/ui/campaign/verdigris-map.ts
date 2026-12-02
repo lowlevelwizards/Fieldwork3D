@@ -1,6 +1,6 @@
 /** CG8: fictional city diagram; no undiscovered graph nodes or tactical geometry. */
 import type {CampaignState,Contract} from '../../campaign-state.ts';
-import {graphLocation,graphCaseLabel,graphSourceNarrative,VERDIGRIS_STREETS} from '../../dispatch-campaign-graph.ts';
+import {graphLocation,graphCaseLabel,graphSourceNarrative,graphSituation,VERDIGRIS_STREETS} from '../../dispatch-campaign-graph.ts';
 import {campaignIncidentView} from '../../dispatch-incident-view.ts';
 
 const active=(c:CampaignState,k:Contract)=>k.status==='accepted'||(k.status==='available'&&k.deadline>=c.day);
@@ -11,6 +11,7 @@ export function projectVerdigrisMap(c:CampaignState){
   const status=k.status==='available'&&k.deadline<c.day?'expired':k.status;
   return [{id:k.id,rootId:k.graph!.rootId,location,status,title:campaignIncidentView(c,k).title,
    property:k.dispatchCase?.archetype??'site',deadline:k.deadline,
+   situation:graphSituation(c,k)?.notes??[],
    sources:k.graph!.sources.map(s=>({id:s.contractId,
     description:graphSourceNarrative(k,s,c.history.find(r=>r.contractId===s.contractId))}))}];
  });
@@ -110,6 +111,7 @@ export function renderVerdigrisMap(c:CampaignState,onReview:(k:Contract)=>void,
    element('p','campaign-note',point.location.label+' · '+point.property.toUpperCase()),
    element('p','campaign-note',point.status.toUpperCase()+(point.status==='available'?' · DUE DAY '+point.deadline:'')));
   for(const s of point.sources)summary.append(element('p','campaign-note',s.description));
+  for(const note of point.situation)summary.append(element('p','campaign-note',note));
   const contract=c.contracts.find(k=>k.id===point.id);
   if(contract&&!c.activeContractId&&point.status==='available'){
    const review=control('REVIEW ASSIGNMENT',()=>onReview(contract));
