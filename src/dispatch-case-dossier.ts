@@ -92,7 +92,7 @@ export function dispatchCaseDossier(campaign:CampaignState,
   situation:Object.freeze({
    emphasis:EMPHASIS[current.kind],
    riskAssessment:RISK[current.risk]+' CONTRACT RISK · not a verified threat count',
-   siteScale:current.scale==='expanded'?'EXPANDED MISSION FOOTPRINT':'STANDARD MISSION FOOTPRINT',
+   siteScale:current.scale==='small'?'COMPACT MISSION FOOTPRINT':current.scale==='expanded'?'EXPANDED MISSION FOOTPRINT':'STANDARD MISSION FOOTPRINT',
    due:'REGION '+current.region+' · DEADLINE DAY '+current.deadline
   }),
   related:Object.freeze(related),
