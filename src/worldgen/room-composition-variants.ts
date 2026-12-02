@@ -40,7 +40,7 @@ const recipes:Readonly<Record<string,readonly Recipe[]>>={
   {id:'central-workbench',minArea:24000,minShort:144,items:[item('workbench','center'),item('tool-chest','se')]}],
  waiting:[
   {id:'opposing-seating',minArea:16000,minShort:112,items:[item('chair','west'),item('chair','east')]},
-  {id:'side-seating',minArea:14000,minShort:104,items:[item('bench','nw'),item('chair','se')]}]
+  {id:'side-seating',minArea:14000,minShort:104,items:[item('armchair','nw'),item('chair','se')]}]
 };
 const centerFor=(r:Room,w:number,h:number,a:CompositionAnchor)=>{
  const l=r.x+w/2+13,rr=r.x+r.w-w/2-13,t=r.y+h/2+13,b=r.y+r.h-h/2-13;
