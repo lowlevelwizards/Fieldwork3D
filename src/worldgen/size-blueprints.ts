@@ -4,6 +4,7 @@
  */
 import type {BuildingArchetype} from '../breach-site.ts';
 import type {Blueprint} from './architectural-program.ts';
+import {compactArchetypeBlueprint} from './compact-archetype-blueprints.ts';
 
 type Spec=Omit<Blueprint,'kind'>;
 const SMALL:Record<BuildingArchetype,Spec>={
@@ -156,6 +157,12 @@ function extendedOffsetWing(kind:BuildingArchetype,medium:Blueprint):Blueprint{
 export function sizedBlueprint(kind:BuildingArchetype,seed:number,
  tier:'small'|'large',medium:Blueprint):Blueprint{
  if(tier==='small'){
+  // AD5: genuine compact building programs, including the unit-owned small
+  // apartment path which delegates to this function before assigning units.
+  if((seed>>>0)%7===6){
+   const tailored=compactArchetypeBlueprint(kind,seed);
+   if(tailored)return tailored;
+  }
   const variant=(seed>>>0)%3;
   const source=variant===1?SMALL_ALTERNATE[kind]:
     variant===2?extendedCompact(kind):SMALL[kind];
