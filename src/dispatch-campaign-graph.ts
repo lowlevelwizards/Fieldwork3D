@@ -213,3 +213,58 @@ export function advanceDispatchGraph(contracts:Contract[],parent:Contract,r:Camp
  }
  return out;
 }
+
+
+/** CG9: maintain a rolling set of investigations without rewriting an existing
+ * contract. Only a career that already has graph metadata is eligible.
+ * Archive whole inactive graphs, never isolated parents of retained nodes. */
+export const MAX_GRAPH_ROOTS=12;
+export const MAX_GRAPH_NODES=MAX_GRAPH_ROOTS*5;
+export const MAX_ACTIVE_INVESTIGATIONS=3;
+const isOpen=(k:Contract,day:number)=>k.status==='accepted'||(k.status==='available'&&k.deadline>=day);
+function rootDay(k:Contract):number{
+ const parts=k.id.split('-');
+ const day=Number(parts[0]==='cg'?parts[2]:parts[1]);
+ return Number.isInteger(day)&&day>0?day:1;
+}
+export function refreshDispatchInvestigations(c:CampaignState,contracts:Contract[],day:number):Contract[]{
+ if(c.rules?.template!=='dispatch'||c.dispatchSetup?.preset!=='career'||day<=1||
+  !contracts.some(k=>k.graph))return contracts;
+ const roots=contracts.filter(k=>k.graph?.nodeId==='opening');
+ const activeRoots=new Set(contracts.filter(k=>k.graph&&isOpen(k,day)).map(k=>k.graph!.rootId));
+ if(activeRoots.size>=MAX_ACTIVE_INVESTIGATIONS)return contracts;
+ // Periodic fresh incident; do not leave a career with no open investigations.
+ // Settlement calls this once per day. A stable ID also makes retry harmless.
+ if(activeRoots.size>0&&(day-1)%3!==0)return contracts;
+ const seed=hash(c.seed^hash(day)^0x61e4b7ad)||1;
+ const rootId='cg-root-'+day+'-'+seed.toString(16);
+ if(contracts.some(k=>k.id===rootId))return contracts;
+ let out=contracts;
+ if(roots.length>=MAX_GRAPH_ROOTS){
+  // Preserve any group referenced by an open independent follow-up or MIA case.
+  const byId=new Map(contracts.map(k=>[k.id,k]));
+  const protectedRoots=new Set(activeRoots);
+  for(const k of contracts.filter(k=>!k.graph&&isOpen(k,day))){
+   const seen=new Set<string>();
+   let parent=k.followUpOf;
+   while(parent&&!seen.has(parent)){
+    seen.add(parent);
+    const p=byId.get(parent);
+    if(!p)break;
+    if(p.graph)protectedRoots.add(p.graph.rootId);
+    parent=p.followUpOf;
+   }
+  }
+  const removable=roots.filter(k=>!protectedRoots.has(k.id))
+   .sort((a,b)=>rootDay(a)-rootDay(b)||a.id.localeCompare(b.id))[0];
+  if(!removable)return contracts;
+  out=contracts.filter(k=>k.graph?.rootId!==removable.id);
+ }
+ const used=new Set(out.filter(k=>k.graph?.nodeId==='opening'&&activeRoots.has(k.id)).map(k=>k.graph!.templateId));
+ const offset=hash(seed^0x78a45b19)%ids.length;
+ const template=Array.from({length:ids.length},(_,i)=>ids[(offset+i)%ids.length]).find(id=>!used.has(id))??ids[offset];
+ const base:Contract={id:rootId,seed,kind:'clear',scale:'small',region:'Verdigris City',
+  title:'New investigation',description:'',risk:1,intel:'scouted',objectiveIntel:'approximate',
+  reward:470,deadline:day+4,status:'available'};
+ return [...out,materialize(base,template,rootId,'opening',[])];
+}
