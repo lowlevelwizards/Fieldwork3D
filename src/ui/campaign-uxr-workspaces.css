@@ -762,3 +762,14 @@
  .campaign-cx-screen .campaign-service-glance{gap:5px;margin:4px 0 8px}
  .campaign-cx-screen .campaign-service-glance>div{padding:7px}
 }
+
+
+/* Explicit rows prevent the shared auto-placement grid from putting a
+ * full-width terms strip below the review button on some viewport widths. */
+.campaign-incident-card .campaign-contract-head{grid-row:1}
+.campaign-incident-card .campaign-contract-location{grid-row:2}
+.campaign-incident-card .campaign-contract-related{grid-row:3}
+.campaign-incident-card .campaign-contract-terms{grid-row:3}
+.campaign-incident-card .campaign-contract-intelligence{grid-row:4}
+.campaign-incident-card:has(.campaign-contract-related) .campaign-contract-terms{grid-row:4}
+.campaign-incident-card:has(.campaign-contract-related) .campaign-contract-intelligence{grid-row:5}
