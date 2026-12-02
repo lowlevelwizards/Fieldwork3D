@@ -244,7 +244,10 @@ async function assess(browser,{name,width,height,mobile}){
   check(await page.locator('.campaign-preflight[role="dialog"]').count()===1,name+' first assignment review did not open');
   const firstSheet=page.locator('.campaign-preflight[role="dialog"]');
   const firstTitle=await firstSheet.locator('h2').textContent();
-  check(firstTitle==='Urgent Welfare Response',name+' opening incident mismatch');
+  check(!!firstTitle,name+' opening incident title absent');
+  const initialCases=JSON.parse(initialDispatchSave).contracts;
+  check(initialCases.length===3&&initialCases.every(k=>k.scale==='small'&&k.graph?.nodeId==='opening'),
+   name+' opening choices are not compact graph roots');
   await firstSheet.getByRole('button',{name:'PREPARE TEAM',exact:true}).click();
   check(await page.locator('#campaign-tab-personnel').getAttribute('aria-selected')==='true',name+' optional team preparation failed');
   await page.locator('#campaign-panel-personnel .campaign-preparation-return button').click();
