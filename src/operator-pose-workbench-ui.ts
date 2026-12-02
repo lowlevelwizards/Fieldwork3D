@@ -23,11 +23,12 @@ import {createWorkbenchChoreography,sampleWorkbenchChoreography,
  readWorkbenchChoreography,isolateWorkbenchPose,advanceWorkbenchClock,type WorkbenchChoreography,type WorkbenchIsolation}
  from './operator-workbench-choreography.ts';
 
-import {newRuntimePoseLibrary,bundledRuntimePoseLibrary,parseRuntimePoseLibrary,getRuntimePoseLibrary,installRuntimePoseLibrary,resolveRuntimePose,resolveRuntimeContacts,poseScopeKey,RUNTIME_POSE_STORAGE,DRAFT_POSE_STORAGE,type PoseScope,type RuntimePoseLibrary,type WeaponContactRecipe} from './breach-runtime-pose-library.ts';
+import {newRuntimePoseLibrary,bundledRuntimePoseLibrary,parseRuntimePoseLibrary,getRuntimePoseLibrary,installRuntimePoseLibrary,withRuntimePosePreview,resolveRuntimePose,resolveRuntimeContacts,poseScopeKey,RUNTIME_POSE_STORAGE,DRAFT_POSE_STORAGE,type PoseScope,type RuntimePoseLibrary,type WeaponContactRecipe} from './breach-runtime-pose-library.ts';
 import {authoredRuntimePose,type Handling} from './breach-weapon-pose.ts';
 import {initialEquipmentLoadout,setEquipmentChoice} from './equipment-loadouts.ts';
 import {LabDistanceMotionCache,sampleLabMovementImpulse,sampleLabMomentumChoreography,type LabTrack} from './breach-lab-tracks.ts';
 import {WORKBENCH_SESSION_STORAGE,readWorkbenchSession,readWorkbenchBackup,type WorkbenchSession,type SessionEdit,type WorkbenchBackup} from './operator-workbench-session.ts';
+import {createWorkbenchThumbnails} from './operator-workbench-thumbnails.ts';
 type Selection=WorkbenchTarget|'torso'|'weaponRotation';
 const get=<T extends HTMLElement>(id:string):T=>{
  const item=document.getElementById(id);
@@ -62,6 +63,7 @@ const currentSlot=()=>poseSlot.value as Handling;
 let workspace='pose';
 function openWorkspace(next:string){
  if(next===workspace)return;
+ if(workspace==='library'){clearTransferPreview();retireCatalogThumbnails();}
  if(workspace==='test'||workspace==='animate'){endPreview();if(workspace==='test')testCompare.checked=false;if(workspace==='animate')compareToggle.checked=false;refreshReference();resize();applyAndRenderTargets();}
  workspace=next;
  for(const el of document.querySelectorAll<HTMLElement>('[data-workspace-panel]'))el.hidden=el.dataset.workspacePanel!==next;
@@ -115,6 +117,16 @@ function stanceQuality(id:string,slot:Handling):'edited'|'tuned'|'generated'|'mi
 }
 function openCatalogPose(id:string,slot:Handling){endPreview();storeEdited();poseSlot.value=slot;restorePreset(id);openWorkspace('pose');notify('Editing '+slot+' · '+id);}
 let catalogSignature='';
+let thumbnailObserver:IntersectionObserver|null=null,thumbQueue:HTMLImageElement[]=[],thumbBusy=false,thumbGeneration=0;
+function retireCatalogThumbnails(){thumbGeneration++;thumbnailObserver?.disconnect();thumbQueue=[];catalogSignature='';}
+function paintThumb(img:HTMLImageElement,url:string){img.src=url;img.hidden=false;img.dataset.rendered='true';}
+function scheduleCatalogThumbnails(){
+ retireCatalogThumbnails();
+ const grid=get<HTMLElement>('wbCatalogGrid');
+ thumbnailObserver=new IntersectionObserver(entries=>{for(const entry of entries){if(!entry.isIntersecting)continue;const img=entry.target.querySelector<HTMLImageElement>('img[data-thumb]');if(img&&!img.dataset.rendered&&!thumbQueue.includes(img))thumbQueue.push(img);}pumpCatalogThumbnails();},{root:grid,rootMargin:'40px'});
+ for(const img of grid.querySelectorAll<HTMLImageElement>('img[data-thumb]')){const cached=thumbnails.read(img.dataset.thumb!);if(cached)paintThumb(img,cached);else thumbnailObserver.observe(img.parentElement!);}
+}
+function pumpCatalogThumbnails(){if(thumbBusy||workspace!=='library'||!thumbQueue.length)return;const img=thumbQueue.shift()!;if(!img.isConnected){pumpCatalogThumbnails();return;}const generation=thumbGeneration;thumbBusy=true;requestAnimationFrame(()=>{if(generation!==thumbGeneration||workspace!=='library'||!img.isConnected){thumbBusy=false;pumpCatalogThumbnails();return;}void thumbnails.capture(img.dataset.thumb!,workbenchInput).then(url=>{if(url&&generation===thumbGeneration&&img.isConnected)paintThumb(img,url);}).finally(()=>{thumbBusy=false;pumpCatalogThumbnails();});});}
 function renderCatalogBrowser(){
  if(workspace!=='library'||!edited)return;
  const q=catalogSearch.value.trim().toLowerCase(),family=catalogFamily.value,quality=catalogStatus.value;
@@ -130,13 +142,14 @@ function renderCatalogBrowser(){
   const familyLabel=document.createElement('small');familyLabel.textContent=p.family.toUpperCase()+' · '+p.weapon;head.append(name,familyLabel);
   const slots=document.createElement('div');slots.className='wbCatalogSlots';
   for(const slot of catalogSlots){const state=stanceQuality(p.id,slot);const b=document.createElement('button');b.type='button';b.dataset.quality=state;b.dataset.slot=slot;b.textContent=slotLabels[slot]+' '+({tuned:'✓',generated:'~',edited:'•',missing:'○'}[state]);b.setAttribute('aria-label',p.name+' '+slotLabels[slot]+': '+state);b.setAttribute('aria-pressed',String(p.id===edited.preset&&slot===currentSlot()));b.addEventListener('click',()=>openCatalogPose(p.id,slot));slots.append(b);}
+  const thumb=document.createElement('div');thumb.className='wbCatalogThumb';const img=document.createElement('img');img.alt='';img.hidden=true;img.dataset.thumb=p.id;thumb.append(img);head.prepend(thumb);
   card.append(head,slots);frag.append(card);
  }
- grid.replaceChildren(frag);grid.scrollTop=scroll;get<HTMLOutputElement>('wbCatalogCount').textContent=rows.length+' / '+PRESET_CATALOG.length+' weapons · filter status for '+slotLabels[currentSlot()];
+ grid.replaceChildren(frag);grid.scrollTop=scroll;get<HTMLOutputElement>('wbCatalogCount').textContent=rows.length+' / '+PRESET_CATALOG.length+' weapons · filter status for '+slotLabels[currentSlot()];scheduleCatalogThumbnails();catalogSignature=signature;
 }
 for(const family of [...new Set(PRESET_CATALOG.map(p=>p.family))].sort()){const o=document.createElement('option');o.value=family;o.textContent=family.toUpperCase();catalogFamily.append(o);}
 catalogSearch.addEventListener('input',renderCatalogBrowser);catalogFamily.addEventListener('change',renderCatalogBrowser);catalogStatus.addEventListener('change',renderCatalogBrowser);
-function invalidateTransfer(){reviewedTransfer=null;get<HTMLButtonElement>('wbApplyTransfer').disabled=true;get<HTMLOutputElement>('wbTransferReview').textContent='Review the current destinations first.';get<HTMLElement>('wbTransferCandidates').textContent='';}
+function invalidateTransfer(){clearTransferPreview();reviewedTransfer=null;get<HTMLButtonElement>('wbApplyTransfer').disabled=true;get<HTMLOutputElement>('wbTransferReview').textContent='Review the current destinations first.';get<HTMLElement>('wbTransferCandidates').textContent='';}
 function makeTransferPlan(){
  if(!pinnedStance)throw Error('Pin a source pose first.');
  const mode=get<HTMLSelectElement>('wbTransferTarget').value;
@@ -146,7 +159,7 @@ function makeTransferPlan(){
 }
 get<HTMLButtonElement>('wbPinStance').addEventListener('click',()=>{pinnedStance={pose:cloneWorkbenchPose(edited),slot:currentSlot()};get<HTMLOutputElement>('wbPinnedStance').textContent=edited.preset+' · '+slotLabels[currentSlot()];invalidateTransfer();});
 for(const id of ['wbTransferTarget','wbReplaceStanceGenerated'])get<HTMLElement>(id).addEventListener('change',invalidateTransfer);
-get<HTMLButtonElement>('wbPlanTransfer').addEventListener('click',()=>guarded(()=>{reviewedTransfer=makeTransferPlan();const ids=Object.keys(reviewedTransfer.entries);get<HTMLOutputElement>('wbTransferReview').textContent=ids.length+' candidates · '+reviewedTransfer.protected.length+' protected · '+reviewedTransfer.skipped.length+' skipped';get<HTMLElement>('wbTransferCandidates').textContent=ids.map(id=>PRESET_CATALOG.find(p=>p.id===id)?.name??id).join('\n');get<HTMLButtonElement>('wbApplyTransfer').disabled=ids.length===0;}));
+get<HTMLButtonElement>('wbPlanTransfer').addEventListener('click',()=>guarded(()=>{reviewedTransfer=makeTransferPlan();const ids=Object.keys(reviewedTransfer.entries);get<HTMLOutputElement>('wbTransferReview').textContent=ids.length+' candidates · '+reviewedTransfer.protected.length+' protected · '+reviewedTransfer.skipped.length+' skipped';const host=get<HTMLElement>('wbTransferCandidates');host.replaceChildren();for(const id of ids){const b=document.createElement('button');b.type='button';b.textContent=(PRESET_CATALOG.find(p=>p.id===id)?.name??id)+' · Preview';b.addEventListener('click',()=>guarded(()=>previewTransferCandidate(id)));host.append(b);}get<HTMLButtonElement>('wbApplyTransfer').disabled=ids.length===0;}));
 get<HTMLButtonElement>('wbApplyTransfer').addEventListener('click',()=>guarded(()=>{if(!reviewedTransfer)return;const fresh=makeTransferPlan();if(JSON.stringify(fresh)!==JSON.stringify(reviewedTransfer)){invalidateTransfer();throw Error('Destinations changed. Review transfer again.');}const copy=parseRuntimePoseLibrary(JSON.stringify(runtimeDraft));const n=applyStanceTransfer(copy,fresh);runtimeDraft=parseRuntimePoseLibrary(JSON.stringify(copy));saveRuntimeDraft();invalidateTransfer();restorePreset(edited.preset);notify('Saved '+n+' generated '+slotLabels[fresh.slot]+' drafts; gameplay unchanged.');}));
 function syncCatalog(){
  weaponPicker.replaceChildren();
@@ -278,6 +291,9 @@ const renderer=new THREE.WebGLRenderer({
 renderer.setPixelRatio(Math.min(window.devicePixelRatio,compact?1.35:2));
 renderer.shadowMap.enabled=true;
 renderer.setClearColor(0xc4c5bd);
+const thumbnails=createWorkbenchThumbnails(renderer);
+let renderDirty=true,renderCount=0;
+function requestRender(){renderDirty=true;}
 const scene=new THREE.Scene();
 const camera=new THREE.OrthographicCamera(-36,36,36,-36,.1,700);
 camera.position.set(72,54,72);
@@ -285,6 +301,7 @@ const orbit=new OrbitControls(camera,canvas);
 orbit.target.set(0,27,0);
 orbit.enableDamping=true;orbit.dampingFactor=.1;
 orbit.minZoom=.45;orbit.maxZoom=4.0;
+orbit.addEventListener('change',requestRender);
 const hemi=new THREE.HemisphereLight(0xffffff,0x8a968b,2);
 scene.add(hemi);
 const key=new THREE.DirectionalLight(0xffffff,2.2);
@@ -304,12 +321,16 @@ scene.add(rig.root);
 let activeConfiguration:WeaponConfiguration|undefined;
 let workbenchInput:OperatorPose;
 let referenceRig:OperatorRig|null=null;
+let transferPreview=false;
+function clearTransferPreview(){if(!transferPreview)return;transferPreview=false;get<HTMLButtonElement>('wbEndTransferPreview').hidden=true;get<HTMLOutputElement>('wbTransferPreviewStatus').textContent='';poseOperator(rig,workbenchInput,0);refreshReference();resize();applyAndRenderTargets();}
+function previewTransferCandidate(id:string){const candidate=reviewedTransfer?.entries[id];if(!candidate)return;const spec=specForPreset(id);const slot=reviewedTransfer!.slot;const input:OperatorPose={...workbenchInput,weapon:spec.weapon,weaponConfiguration:spec.configuration,equipment:initialEquipmentLoadout(spec.weapon),handlingOverride:slot==='short'?'ready':slot,aiming:slot==='ads',aimBlend:slot==='ads'?1:slot==='point'?.5:0};endPreview();transferPreview=true;poseOperator(rig,input,0);const report=applyWorkbenchPose(rig,candidate,spec.configuration);if(!referenceRig){referenceRig=createOperatorRig('rook','blue');scene.add(referenceRig.root);}withRuntimePosePreview(published,()=>poseOperator(referenceRig!,input,0));referenceRig.root.visible=true;for(const marker of targetMarkers.values())marker.visible=false;for(const marker of solvedMarkers)marker.visible=false;for(const line of armLines)line.visible=false;get<HTMLButtonElement>('wbEndTransferPreview').hidden=false;get<HTMLOutputElement>('wbTransferPreviewStatus').textContent=id+' · candidate / published reference · hand gap '+report.maxContactGap.toFixed(2)+' · reach '+report.maxReachError.toFixed(2);resize();requestRender();}
+get<HTMLButtonElement>('wbEndTransferPreview').addEventListener('click',clearTransferPreview);
 const compareToggle=get<HTMLInputElement>('wbTimelineCompare');
 const testCompare=get<HTMLInputElement>('wbTestCompare');
 const transitionFrom=get<HTMLSelectElement>('wbTransitionFrom'),transitionSpeed=get<HTMLSelectElement>('wbTransitionSpeed'),transitionLock=get<HTMLInputElement>('wbTransitionLock');
 let transitionSource:WorkbenchPose|null=null;
 const motionTimeSlider=get<HTMLInputElement>('wbMotionTime'),motionPauseButton=get<HTMLButtonElement>('wbMotionPause'),motionStepButton=get<HTMLButtonElement>('wbMotionStep');
-const comparisonEnabled=()=>compareToggle.checked||testCompare.checked;
+const comparisonEnabled=()=>transferPreview||compareToggle.checked||testCompare.checked;
 const comparisonOffset=new THREE.Vector3();
 const bodyPreviewToggle=get<HTMLInputElement>('wbBodyPreview');
 let showingBody=false;
@@ -333,6 +354,7 @@ function refreshBodyChannels(){
  if(bodyClip.mask.includes(previous as BodyChannel))bodyChannel.value=previous;
 }
 function refreshBodyPreview(){
+ requestRender();
  const channel=bodyChannel.value as BodyChannel;
  const sample=sampleBodyPose(bodyClip,bodyAt());
  bodyValue.min=String(-BODY_CHANNEL_LIMITS[channel]);bodyValue.max=String(BODY_CHANNEL_LIMITS[channel]);
@@ -356,10 +378,11 @@ function refreshBodyPreview(){
  }
 }
 function refreshReference(){
+ requestRender();
  if(!comparisonEnabled()||!workbenchInput){if(referenceRig)referenceRig.root.visible=false;return;}
  if(!referenceRig){referenceRig=createOperatorRig('rook','blue');scene.add(referenceRig.root);}
- poseOperator(referenceRig,workbenchInput,0);
- if(testCompare.checked&&baseline)applyWorkbenchPose(referenceRig,baseline,activeConfiguration);
+ withRuntimePosePreview(published,()=>poseOperator(referenceRig!,workbenchInput,0));
+ if(testCompare.checked&&baseline&&!motionFilm)applyWorkbenchPose(referenceRig,baseline,activeConfiguration);
  referenceRig.root.visible=true;
 }
 
@@ -612,6 +635,7 @@ const setReport=(report:WorkbenchReport)=>{
    (report.maxReachError>.3?'\nMove shoulder or grip closer; arms cannot stretch.':'');
 };
 function applyAndRenderTargets(){
+ requestRender();
  syncGripOffsets();
  if(motionFilm){try{refreshRuntimeAudition();motionPeak=0;motionPrior=null;motionBefore=null;auditionMotion(0);}catch(error){notify(error instanceof Error?error.message:String(error));}return;}
  if(showingBody){bodyPreviewToggle.checked=false;showingBody=false;poseOperator(rig,workbenchInput,0);}
@@ -924,7 +948,7 @@ function captureTransitionSource(slot:Handling):WorkbenchPose{
 }
 transitionFrom.addEventListener('change',()=>{endPreview();transitionSource=transitionFrom.value==='baseline'?null:captureTransitionSource(transitionFrom.value as Handling);progress=0;previewSlider.value='0';previewValue.textContent='0%';applyAndRenderTargets();});
 transitionLock.addEventListener('change',applyAndRenderTargets);
-testCompare.addEventListener('change',()=>{refreshReference();resize();});
+testCompare.addEventListener('change',()=>{refreshReference();resize();if(motionFilm)auditionMotion(0);});
 previewSlider.addEventListener('input',()=>{
  stopTimeline();
  animate=false;progress=Number(previewSlider.value)/100;
@@ -989,6 +1013,7 @@ motionPauseButton.addEventListener('click',()=>{if(motionFilm){motionPaused=!mot
 motionStepButton.addEventListener('click',()=>{if(motionFilm){motionPaused=true;auditionMotion(1/60);syncMotionControls();}});
 motionTimeSlider.addEventListener('input',()=>{if(motionFilm){motionPaused=true;motionTime=Number(motionTimeSlider.value)/1000;motionPrior=null;motionBefore=null;auditionMotion(0);syncMotionControls();}});
 function auditionMotion(dt:number){
+ requestRender();
  if(!motionFilm)return;
  const track=get<HTMLSelectElement>('wbMotionTrack').value as LabTrack;
  motionTime+=dt;if(motionTime>4){motionTime=0;motionPrior=null;motionBefore=null;}
@@ -998,13 +1023,20 @@ function auditionMotion(dt:number){
  const rise=phase*phase*(3-2*phase);
  const aim=transitionTrack?rise:slot==='ads'?1:slot==='point'?.5:m.aim;
  rig.root.position.set(m.x,0,m.z);
- poseOperator(rig,{...workbenchInput,deterministic:false,handlingOverride:undefined,handlingIntent:transitionTrack?'engage':slot==='low'?'move':slot==='high'?'stack':slot==='short'?'squeeze':slot==='point'||slot==='ads'?'engage':'hold',friendlyNear:slot==='high'||slot==='low',x:m.x,z:m.z,heading:m.heading,travelYaw:m.travelYaw,pelvisYaw:state.pelvisYaw,seconds:motionTime,stride:motionTime*40,velocity:m.speed,posture:m.posture,turning:m.turning,aiming:aim>.3,aimBlend:aim,reload:m.reload,lastDoorAt:m.doorAt,replayFeet:feet,hybridSupport:true,gait:track==='run'?'run':'walk',poseV3Preview:true,poseV4ReloadPreview:true,authoredLocomotionPreview:true,authoredLowerBodyPreview:true,authoredTransitionPreview:true,authoredHandlingPreview:true,authoredIdlePreview:true,authoredPosturePreview:true,motionImpulse:sampleLabMovementImpulse(track,motionTime),momentumChoreography:sampleLabMomentumChoreography(track,motionTime),poseDiagnostics:true},dt);
+ const frameInput:OperatorPose={...workbenchInput,deterministic:false,handlingOverride:undefined,handlingIntent:transitionTrack?'engage':slot==='low'?'move':slot==='high'?'stack':slot==='short'?'squeeze':slot==='point'||slot==='ads'?'engage':'hold',friendlyNear:slot==='high'||slot==='low',x:m.x,z:m.z,heading:m.heading,travelYaw:m.travelYaw,pelvisYaw:state.pelvisYaw,seconds:motionTime,stride:motionTime*40,velocity:m.speed,posture:m.posture,turning:m.turning,aiming:aim>.3,aimBlend:aim,reload:m.reload,lastDoorAt:m.doorAt,replayFeet:feet,hybridSupport:true,gait:track==='run'?'run':'walk',poseV3Preview:true,poseV4ReloadPreview:true,authoredLocomotionPreview:true,authoredLowerBodyPreview:true,authoredTransitionPreview:true,authoredHandlingPreview:true,authoredIdlePreview:true,authoredPosturePreview:true,motionImpulse:sampleLabMovementImpulse(track,motionTime),momentumChoreography:sampleLabMomentumChoreography(track,motionTime),poseDiagnostics:true};
+ poseOperator(rig,frameInput,dt);
+ if(testCompare.checked){
+  if(!referenceRig){referenceRig=createOperatorRig('rook','blue');scene.add(referenceRig.root);}
+  referenceRig.root.visible=true;referenceRig.root.position.set(m.x,0,m.z);
+  withRuntimePosePreview(published,()=>poseOperator(referenceRig!,frameInput,dt));
+  referenceRig.root.position.set(0,0,0);referenceRig.root.updateMatrixWorld(true);
+ }
  rig.root.position.set(0,0,0);rig.root.updateMatrixWorld(true);
  const points=rig.arms.map(a=>a.lower.position.clone().multiplyScalar(2).sub(a.hand.position));
  if(motionBefore&&motionPrior)for(let i=0;i<2;i++)motionPeak=Math.max(motionPeak,points[i].clone().add(motionBefore[i]).multiplyScalar(.5).distanceTo(motionPrior[i]));
  motionBefore=motionPrior;motionPrior=points;syncMotionControls();
  for(const marker of targetMarkers.values())marker.visible=false;for(const marker of solvedMarkers)marker.visible=false;for(const line of armLines)line.visible=false;
- motionReport.textContent='Actual gameplay · '+(rig.lastHandling??slot)+' · '+(rig.root.userData.runtimePoseOwner??'fallback')+' · reach warnings '+rig.arms.filter(a=>a.outOfReach).length+' · grip Δ '+rig.gripError.toFixed(2)+' · peak elbow excursion '+motionPeak.toFixed(3)+' · '+((rig.root.userData.runtimePoseWarnings??[]) as string[]).join(', ');
+ motionReport.textContent=(testCompare.checked&&referenceRig?.root.visible?'Published reference grip Δ '+referenceRig.gripError.toFixed(2)+' · reach warnings '+referenceRig.arms.filter(a=>a.outOfReach).length+'\n':'')+'Actual gameplay · '+(rig.lastHandling??slot)+' · '+(rig.root.userData.runtimePoseOwner??'fallback')+' · reach warnings '+rig.arms.filter(a=>a.outOfReach).length+' · grip Δ '+rig.gripError.toFixed(2)+' · peak elbow excursion '+motionPeak.toFixed(3)+' · '+((rig.root.userData.runtimePoseWarnings??[]) as string[]).join(', ');
 }
 const serialized=()=>JSON.stringify({...edited,stance:currentSlot()},null,2);
 const exportLibrary=()=>{storeEdited();return JSON.stringify(library,null,2);};
@@ -1119,6 +1151,7 @@ get<HTMLButtonElement>('wbDownload').addEventListener('click',()=>{
  notify(isBundle?'Downloaded all poses.':'Downloaded current pose.');
 });
 function resize(){
+ requestRender();
  const width=Math.max(1,stage.clientWidth),
    height=Math.max(1,stage.clientHeight);
  renderer.setSize(width,height,false);
@@ -1152,9 +1185,8 @@ function tick(now:number){
   comparisonOffset.setFromMatrixColumn(camera.matrixWorld,0);comparisonOffset.y=0;comparisonOffset.normalize().multiplyScalar(30);
   referenceRig.root.position.copy(comparisonOffset);
  }
- renderer.render(scene,camera);
+ if(renderDirty){renderer.render(scene,camera);renderDirty=false;renderCount++;canvas.dataset.renderCount=String(renderCount);canvas.dataset.drawCalls=String(renderer.info.render.calls);}
  canvas.dataset.ready='true';
- canvas.dataset.drawCalls=String(renderer.info.render.calls);
  canvas.dataset.workbenchWeapon=edited.weapon;
  canvas.dataset.workbenchTarget=selection;
  canvas.dataset.poseBlend=progress.toFixed(3);

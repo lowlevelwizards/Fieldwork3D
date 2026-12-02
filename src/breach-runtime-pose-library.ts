@@ -74,6 +74,13 @@ try{if(typeof localStorage!=='undefined'){const raw=localStorage.getItem(RUNTIME
 export function runtimePoseRevision(){return revision;}
 export function getRuntimePoseLibrary(){return active;}
 export function installRuntimePoseLibrary(value:RuntimePoseLibrary){active=parseRuntimePoseLibrary(JSON.stringify(value));revision++;}
+/** Synchronous, editor-only preview scope. Both libraries have already passed
+ * the validation boundary; restore even if the comparison solver throws. */
+export function withRuntimePosePreview<T>(library:RuntimePoseLibrary,run:()=>T):T{
+ const previous=active;if(previous===library)return run();
+ active=library;revision++;
+ try{return run();}finally{active=previous;revision++;}
+}
 export function resolveRuntimePose(weapon:WeaponId,config:WeaponConfiguration|undefined,slot:Handling,library=active){
  for(const key of poseResolutionKeys(weapon,config)){const entry=library.poses[key]?.[slot];if(entry?.quality==='tuned')return {key,pose:entry.pose};}
  return null;

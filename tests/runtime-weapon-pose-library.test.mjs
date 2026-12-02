@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newRuntimePoseLibrary,parseRuntimePoseLibrary,poseScopeKey,resolveRuntimePose,resolveRuntimeContacts,installRuntimePoseLibrary,getRuntimePoseLibrary} from '../src/breach-runtime-pose-library.ts';
+import {newRuntimePoseLibrary,parseRuntimePoseLibrary,poseScopeKey,resolveRuntimePose,resolveRuntimeContacts,installRuntimePoseLibrary,getRuntimePoseLibrary,withRuntimePosePreview} from '../src/breach-runtime-pose-library.ts';
 import {AUTHORED_READY_CARRIES} from '../src/breach-authored-ready-carries.ts';
 import {fitWeaponPose} from '../src/breach-weapon-pose.ts';
 import {initialWeaponConfiguration,selectWeaponFamilyPreset} from '../src/equipment-weapon-assemblies.ts';
@@ -51,4 +51,13 @@ test('PW aimed authored roll preserves bore direction',()=>{
  const old=getRuntimePoseLibrary(),d=newRuntimePoseLibrary(),input={weapon:'carbine',configuration:config,handling:'ads',yaw:.23,recoil:1,aimBlend:1};
  const before=fitWeaponPose(input);d.poses['weapon:ar-m4a1']={ads:{pose:AUTHORED_READY_CARRIES.high,quality:'tuned'}};
  try{installRuntimePoseLibrary(d);const after=fitWeaponPose(input),axis=f=>new THREE.Vector3(1,0,0).applyEuler(f.rotation);assert.ok(axis(after).distanceTo(axis(before))<1e-8);}finally{installRuntimePoseLibrary(old);}
+});
+test('Workbench published comparison scopes the library and restores the edited runtime even on failure',()=>{
+ const original=getRuntimePoseLibrary(),preview=newRuntimePoseLibrary();
+ try{
+  withRuntimePosePreview(preview,()=>{assert.deepEqual(getRuntimePoseLibrary(),preview);});
+  assert.equal(getRuntimePoseLibrary(),original);
+  assert.throws(()=>withRuntimePosePreview(preview,()=>{throw Error('comparison failure');}),/comparison failure/);
+  assert.equal(getRuntimePoseLibrary(),original);
+ }finally{installRuntimePoseLibrary(original);}
 });
