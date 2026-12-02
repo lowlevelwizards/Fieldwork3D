@@ -2692,3 +2692,13 @@ details.campaign-department-identity[open]>*:not(summary){margin:10px 13px 0}
 /* CE5: inline preparation controls remain compact and touch-accessible. */
 .campaign-preflight-member>span{flex:1;min-width:0;overflow-wrap:anywhere}
 .campaign-preflight-member .campaign-preflight-kit{flex:none;min-width:48px;min-height:44px;margin:0;padding:6px 8px;border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm);background:var(--fw-panel-raised);color:var(--fw-text);font:650 12px var(--fw-font-menu);cursor:pointer}
+
+/* CG4: revealed case connections, no hidden-node placeholders. */
+.campaign-graph-board{display:grid;gap:8px;margin-top:16px;min-width:0}
+.campaign-graph-board h2{margin:0}
+.campaign-graph-group{padding:8px 10px;border:1px solid var(--fw-panel-border);border-radius:var(--fw-radius-sm);background:var(--fw-panel-deep);min-width:0}
+.campaign-graph-group>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font:700 13px var(--fw-font-menu);overflow-wrap:anywhere}
+.campaign-graph-node{position:relative;display:grid;gap:5px;margin:8px 0 8px 7px;padding:8px 10px 8px 15px;border-left:2px solid var(--fw-sage);min-width:0}
+.campaign-graph-node>small{color:var(--fw-text-muted);font:650 10px var(--fw-font-menu)}
+.campaign-graph-node>p{margin:0;overflow-wrap:anywhere}
+.campaign-graph-node>button{min-height:44px;white-space:normal;margin:3px 0}
