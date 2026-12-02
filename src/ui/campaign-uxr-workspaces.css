@@ -417,3 +417,20 @@
   justify-content:flex-start;
  }
 }
+
+/* CE2/3: the career introduction and HQ use the same compact identity rail.
+ * Keep a full team glance and the next assignment in the initial phone scroll. */
+.campaign-shell .campaign-ce-team-rail{
+ grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;min-width:0
+}
+.campaign-shell .campaign-ce-team-rail .campaign-uxr-slot-main{
+ min-height:0;padding:6px;gap:4px;align-items:center;text-align:center
+}
+.campaign-ce-team-rail .campaign-uxr-slot-top{width:100%;justify-content:center;flex-wrap:wrap;gap:2px;font-size:9px}
+.campaign-ce-team-rail .campaign-uxr-slot-top>span:first-child{display:none}
+.campaign-ce-team-rail .campaign-uxr-slot-avatar{height:62px;width:100%}
+.campaign-ce-team-rail .campaign-uxr-slot-main>strong{font-size:clamp(11px,3vw,17px)}
+.campaign-ce-team-rail .campaign-uxr-slot-main>small{font-size:9px;overflow-wrap:anywhere}
+.campaign-overview .campaign-ce-team-rail .campaign-uxr-slot-main>small{display:none}
+.campaign-creator-presets> .campaign-creator-preset-grid{grid-template-columns:minmax(0,1fr);margin-bottom:8px}
+.campaign-creator-review .campaign-ce-team-rail{margin:4px 0 12px}
