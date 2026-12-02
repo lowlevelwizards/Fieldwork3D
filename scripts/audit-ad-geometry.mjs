@@ -1,6 +1,6 @@
 /** AD0–AD7a offline geometry audit. Measures compiled floor geometry rather
  * than family labels, and reports failures instead of dropping them silently.
- * Usage: node --experimental-strip-types scripts/audit-ad-geometry.mjs [samples-per-kind] [scale|all] [compiled|generated]
+ * Usage: node --experimental-strip-types scripts/audit-ad-geometry.mjs [samples-per-kind] [scale|all] [compiled|generated|chamfer]
  */
 import {ARCHITECTURAL_FAMILIES} from '../src/worldgen/architectural-program.ts';
 import {generateSite} from '../src/breach-site.ts';
@@ -13,13 +13,13 @@ const supported=['small','standard','expanded','medium','large'];
 if(scale!=='all'&&!supported.includes(scale))throw Error('unsupported scale');
 const scales=scale==='all'?supported:[scale];
 const mode=process.argv[4]??'compiled';
-if(!['compiled','generated'].includes(mode))throw Error('unsupported audit mode');
+if(!['compiled','generated','chamfer'].includes(mode))throw Error('unsupported audit mode');
 const results=[],failures=[];
 for(const tier of scales)for(const kind of ARCHITECTURAL_FAMILIES){
  const profiles=[];
  for(let seed=0;seed<n;seed++){
   try{
-   const site=mode==='generated'?generateSite(seed,tier,undefined,{}, {archetype:kind,vehiclePlacement:false}):compileArchitecturalSite(kind,seed,tier);
+   const site=mode!=='compiled'?generateSite(seed,tier,undefined,{}, {archetype:kind,vehiclePlacement:false,chamferPilot:mode==='chamfer'}):compileArchitecturalSite(kind,seed,tier);
    profiles.push({...describeRoomGeometry(site.rooms),wing:site.planFamily?.includes('outer wing')??false,
     compound:site.planFamily?.includes('compound alcove')??false,
     staggered:site.planFamily?.includes('staggered partitions')??false,
@@ -43,7 +43,10 @@ for(const tier of scales)for(const kind of ARCHITECTURAL_FAMILIES){
   compactCount:profiles.filter(p=>p.compact).length,
   historicAdditions:profiles.filter(p=>p.history==='addition').length,
   historicConversions:profiles.filter(p=>p.history==='conversion').length,
-  angledDividers:mode==='generated'?profiles.filter(p=>p.angled).length:null,
+  angledDividers:mode!=='compiled'?profiles.filter(p=>p.angled).length:null,
+  chamferSites:profiles.filter(p=>p.polygonRooms>0).length,
+  diagonalEdges:profiles.reduce((a,p)=>a+p.diagonalEdges,0),
+  clippedFloorArea:profiles.reduce((a,p)=>a+p.clippedArea,0),
   circulationPatterns:Object.fromEntries(['offset','branch','hub'].map(pattern=>
    [pattern,profiles.filter(p=>p.circulation===pattern).length]))});
 }
