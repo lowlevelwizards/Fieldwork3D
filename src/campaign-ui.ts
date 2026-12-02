@@ -123,6 +123,8 @@ export class CampaignScreen{
  readonly root=node('section','campaign-screen');
  private readonly handlers:CampaignHandlers;
  private currentSlot:CampaignSlot='legacy';
+ /** One-shot presentation intent, never persisted and never used on resume/import. */
+ private introduceNewDispatch=false;
  private lastEntry={legacy:false,sandbox:false,dispatch:false,active:'legacy' as CampaignSlot};
  private armoryOperatorId:string|null=null;
  private homeTab:'overview'|'personnel'|'contracts'|'logistics'|'chronicle'='overview';
@@ -378,7 +380,11 @@ export class CampaignScreen{
    onCancel:()=>this.entry(this.lastEntry.legacy,this.lastEntry.sandbox,
     this.lastEntry.active,this.lastEntry.dispatch,'new'),
    onExport:this.handlers.exportDispatch,
-   onCreate:this.handlers.createDispatch
+   onCreate:async draft=>{
+    this.introduceNewDispatch=true;
+    try{return await this.handlers.createDispatch(draft);}
+    finally{this.introduceNewDispatch=false;}
+   }
   });
  }
  creator(){
@@ -391,7 +397,75 @@ export class CampaignScreen{
    onCreate:this.handlers.createSandbox
   });
  }
+ /** Shared lightweight portrait rail uses the actual assigned career IDs.
+  * Reuse the existing allocation-free silhouettes until rig thumbnails are available. */
+ private campaignTeamRail(c:CampaignState,onSelect?:(id:string|null)=>void){
+  const rail=node('div','campaign-assignment-slots campaign-uxr-squad-grid');
+  for(let i=0;i<4;i++){
+   const p=c.operators.find(o=>o.id===c.squadIds[i]);
+   const tile=node('div','campaign-uxr-slot');
+   const content=onSelect?button('',()=>onSelect(p?.id??null),'campaign-uxr-slot-main'):
+    node('div','campaign-uxr-slot-main');
+   const unavailable=!p||p.status==='retired'||p.status==='lost';
+   const status=unavailable?(p?.status.toUpperCase()??'UNASSIGNED'):
+    p.recoveryDays>0?p.recoveryDays+'D RECOVERY':'READY';
+   if(onSelect)content.setAttribute('aria-label',p?'Review '+p.callsign:'Review empty squad slot');
+   const top=node('div','campaign-uxr-slot-top');
+   top.append(node('span','','0'+(i+1)),
+    node('span',unavailable||p?.recoveryDays?'campaign-uxr-slot-recovering':'',status));
+   const avatar=node('div','campaign-uxr-slot-avatar');
+   avatar.setAttribute('aria-hidden','true');
+   if(p){
+    const color=SQUAD_IDENTIFICATION_COLORS[Math.max(0,c.operators.indexOf(p))%SQUAD_IDENTIFICATION_COLORS.length];
+    avatar.style.setProperty('--uxr-operator-color',p.squadColor??color);
+    avatar.append(node('span','campaign-uxr-silhouette-head'),
+     node('span','campaign-uxr-silhouette-body'),node('span','campaign-uxr-silhouette-shoulder'));
+   }else avatar.textContent='+';
+   content.append(top,avatar,node('strong','',p?.callsign??'EMPTY'),
+    node('small','',p?.background??'OPEN SLOT'));
+   tile.append(content);rail.append(tile);
+  }
+  return rail;
+ }
+ private dispatchIntroduction(c:CampaignState){
+  this.disposeGallery();this.disposePreview();this.armoryOperatorId=null;
+  this.homeTab='overview';this.preparationContractId=null;
+  this.selectedSquadOperatorId=null;this.selectedCaseId=null;
+  this.root.hidden=false;this.root.replaceChildren();this.root.scrollTop=0;
+  const main=node('main','campaign-shell campaign-creator');
+  const identity=dispatchDepartmentView(c);
+  const header=node('header');
+  header.append(node('small','','FIELDWORK / DISPATCH · DAY '+c.day),
+   node('h1','','MEET YOUR TEAM'));
+  main.append(header,node('p','',identity.unit+' · '+identity.period+' REFERENCE'),
+   node('p','','You are responsible for the people you send into the field. Review your team, then respond to your first assignment.'));
+  const form=node('section','campaign-creator-review');
+  form.append(node('h2','','ASSIGNED OPERATORS'),this.campaignTeamRail(c));
+  const lead=projectOperationsSummary(c).leadCase;
+  if(lead){
+   const dossier=dispatchCaseDossier(c,lead);
+   form.append(node('h2','','YOUR FIRST ASSIGNMENT'),
+    node('h3','',campaignIncidentView(c,lead).title),
+    node('p','',dossier?.lead??campaignIncidentView(c,lead).description));
+  }
+  main.append(form);
+  const actions=node('div','campaign-creator-actions');
+  actions.append(button('OPEN HEADQUARTERS',()=>this.home(c,'dispatch')),
+   button(lead?'REVIEW FIRST ASSIGNMENT':'REPORT FOR DUTY',()=>{
+    this.home(c,'dispatch');
+    if(lead)this.reviewContract(lead,c);
+   },'campaign-primary'));
+  main.append(actions,button('REVIEW TEAM & EQUIPMENT',()=>{
+   this.homeTab='personnel';this.home(c,'dispatch');
+  }));
+  this.root.append(main);
+  main.querySelector<HTMLButtonElement>('.campaign-primary')?.focus({preventScroll:true});
+ }
  home(c:CampaignState,slot?:CampaignSlot){
+  if(this.introduceNewDispatch&&slot==='dispatch'&&isDispatchPilot(c)){
+   this.introduceNewDispatch=false;this.currentSlot=slot;
+   this.dispatchIntroduction(c);return;
+  }
   // Preserve the user's place when a purchase or treatment refreshes this view.
   // Opening the campaign from a menu, briefing or loadout still starts at the top.
   const wasInOperations=!this.root.hidden&&
