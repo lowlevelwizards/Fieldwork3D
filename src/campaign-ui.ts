@@ -910,6 +910,10 @@ export class CampaignScreen{
    squadQuote.medicalIssued+' / '+squadQuote.medicalWanted+' MEDICAL PACKS · '+
    squadQuote.wedgesIssued+' / '+squadQuote.wedgesWanted+' WEDGES'+
    (squadQuote.partial?' · PARTIAL / CARRY LIMITED':''));
+  if(!squadQuote.roundsWanted&&!squadQuote.medicalWanted&&!squadQuote.wedgesWanted){
+   squadReplenish.classList.add('campaign-refill-satisfied');
+   refillSummary.textContent='Squad supplied · no refill needed';
+  }
   squadReplenish.append(refillSummary);
   const rows=node('div','campaign-squad-refill-lines');
   for(const line of squadQuote.lines){
@@ -940,7 +944,7 @@ export class CampaignScreen{
   squadReplenish.append(squadRefill);
   refillBreakdown.append(node('p','campaign-muted',
    'Items come from finite HQ stock. Carry-limited gear stays in HQ.'));
-  supplyPanel.append(squadReplenish,node('h3','campaign-logistics-buy-heading',
+  supplyPanel.append(node('h3','campaign-logistics-buy-heading',
    'REPLENISH RESERVES'));
   const purchases=node('div','campaign-purchases campaign-uxr-purchase-panel');
   const purchaseItems:HTMLElement[]=[];
@@ -986,7 +990,7 @@ export class CampaignScreen{
    }
   };
   selectStock(this.selectedSupplyIndex);
-  supplyPanel.append(purchases);
+  supplyPanel.append(purchases,squadReplenish);
   logisticsWorkspace.append(supplyPanel);
   const inventory=node('div','campaign-armory');
   inventory.append(node('h2','','FIELD ARMORY'));
@@ -1428,9 +1432,6 @@ export class CampaignScreen{
      ()=>activateTab('personnel'),'campaign-primary');
   nextAction.classList.add('campaign-overview-primary-action');
   nextCard.append(nextAction);
-  if(dispatchHQ&&availableContracts.length)
-   nextCard.append(button('ALL ASSIGNMENTS · '+availableContracts.length,
-    ()=>activateTab('contracts')));
   overview.append(nextCard);
   if(isDispatchPilot(c)){
    const identity=dispatchDepartmentView(c);
@@ -3028,11 +3029,7 @@ export class CampaignScreen{
      'MISSING · FATE UNCONFIRMED':member.status==='retired'?
      'RETIRED':member.recoveryDays>0?
      'RECOVERING '+member.recoveryDays+' DAYS':'READY')));
-   if(dispatch&&member.status!=='lost'&&member.status!=='retired'){
-    const edit=button('KIT',()=>fix('personnel',member.id,true),'campaign-preflight-kit');
-    edit.setAttribute('aria-label','Prepare '+member.callsign+' equipment for this assignment');
-    person.append(edit);
-   }
+
    roster.append(person);
   }
   if(!assigned.length)roster.append(node('p','campaign-note','NO SQUAD ASSIGNED'));
@@ -3056,9 +3053,9 @@ export class CampaignScreen{
   };
   if(dispatch){
    const prep=node('div','campaign-preflight-fix-actions');
-   prep.append(button('PREPARE TEAM',()=>fix('personnel')),
-    button('REVIEW SUPPLIES',()=>fix('logistics')));
-   panel.append(prep);
+   if(campaignSquadPresent(campaign)&&!assigned.some(p=>p.recoveryDays>0))prep.append(button('PREPARE TEAM',()=>fix('personnel')));
+   if(campaign.supplies.ammo>=60&&campaign.supplies.medical>0)prep.append(button('REVIEW SUPPLIES',()=>fix('logistics')));
+   if(prep.childElementCount)panel.append(prep);
   }
   const cautions:string[]=[];
   if(assigned.length<4)cautions.push('Only '+assigned.length+' of 4 squad slots filled');
