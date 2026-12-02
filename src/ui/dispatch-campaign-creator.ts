@@ -4,6 +4,7 @@
 import {DISPATCH_PRESETS,DISPATCH_PRESET_LABELS,DISPATCH_PRESET_DESCRIPTIONS,
  dispatchPresetDraft,createDispatchSetup,type DispatchCampaignDraft,
  type DispatchPreset} from '../dispatch-campaign-setup.ts';
+import {focusCampaignDetail} from './campaign/focused-detail.ts';
 import {dispatchCreationReview} from '../dispatch-campaign-review.ts';
 import '../ui/campaign-creator.css';
 const el=<K extends keyof HTMLElementTagNameMap>(tag:K,text='')=>{
@@ -23,10 +24,10 @@ export function renderDispatchCampaignCreator(root:HTMLElement,options:{
  onCreate:(draft:DispatchCampaignDraft)=>Promise<boolean|null>;
 }){
  root.replaceChildren();
- const main=el('main');main.className='campaign-shell campaign-creator';
+ const main=el('main');main.className='campaign-shell campaign-creator campaign-cx-creator';
  const header=el('header');header.append(el('small','FIELDWORK / DISPATCH'),
-  el('h1','CREATE DISPATCH CAMPAIGN'));
- main.append(header,el('p','Take command of a tactical response unit. Respond to incidents, bring your team home and build a department through service. Start with a career or choose another way to play.'));
+  el('h1','BEGIN DISPATCH CAREER'));
+ main.append(header,el('p','Lead a tactical response unit. Respond to incidents, investigate connections and bring your team home.'));
  const form=el('form');form.noValidate=true;
  // A visible choice communicates the five real experiences better than an opaque select.
  // Native radios retain accessible selection and ordinary keyboard navigation.
@@ -150,5 +151,8 @@ export function renderDispatchCampaignCreator(root:HTMLElement,options:{
   }).catch(()=>{warning.textContent='Could not create campaign. Existing saves are unchanged.';})
    .finally(()=>{submitting=false;refresh();});
  });
+ focusCampaignDetail(otherPresets,'CAMPAIGN EXPERIENCES');
+ focusCampaignDetail(settings,'CAMPAIGN SETTINGS');
+ focusCampaignDetail(reviewDetails,'RULE REVIEW');
  main.append(form);root.append(main);presetChanged();
 }
