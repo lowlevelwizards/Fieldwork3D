@@ -46,3 +46,36 @@ export function prototypeChamferRoom(site:Site,roomId:string,corner:0|1|2|3,cut=
  walls.push({a,b});
  return {...site,rooms:site.rooms.map(r=>r===room?clipped:r),walls};
 }
+
+/** Deterministic, bounded opt-in pilot selection. No RNG stream is consumed. */
+export function selectChamferPrototype(site:Site,seed:number):Site|null{
+ if(site.archetype==='apartment'||site.archetype==='motel')return null;
+ const roles=new Set(['living','sales','dining','lobby','reception','waiting','cubicles','storage']);
+ const candidates=site.rooms.flatMap((room,index)=>roles.has(room.purpose??'')?
+  ([0,1,2,3] as const).map(corner=>({room,corner,rank:(Math.imul(seed^0x67ab31,index*97+corner*73+1)>>>0)%997})):[]);
+ candidates.sort((a,b)=>a.rank-b.rank);
+ for(const {room,corner} of candidates.slice(0,32)){
+  const cut=Math.min(48,Math.floor((Math.min(room.w,room.h)-32)/2));
+  const next=prototypeChamferRoom(site,room.id,corner,cut);
+  if(next)return {...next,planFamily:(site.planFamily??site.name)+' / chamfer pilot'};
+ }
+ return null;
+}
+/** Conservative post-furnishing guard. Reject any cover whose AABB crosses
+ * the clipped room boundary, including a prop entirely in its missing corner.
+ * Other rooms and exterior structures remain unchanged. */
+export function chamferPlacementValid(site:Site):boolean{
+ const polygons=site.rooms.filter(r=>r.polygon);
+ return polygons.length===1&&polygons.every(room=>{
+  if(!validRoomPolygon(room))return false;
+  if(site.cover.some(o=>{
+   const x=o.x-o.w/2,y=o.y-o.h/2;
+   if(x>=room.x+room.w||y>=room.y+room.h||x+o.w<=room.x||y+o.h<=room.y)return false;
+   // Window barriers intentionally cross their own orthogonal aperture.
+   if(o.fixture==='window-sill'||o.fixture==='glass-barrier')return false;
+   return !roomContainsRectangle(room,{x,y,w:o.w,h:o.h});
+  }))return false;
+  return [site.objective,...site.enemies].every(p=>
+   !overlapBox(room,p.x,p.y,p.x,p.y)||roomContainsPoint(room,p));
+ });
+}
