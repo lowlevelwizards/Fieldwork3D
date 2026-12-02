@@ -78,9 +78,10 @@ test('Operations first viewport keeps priority ahead of secondary controls',()=>
  assert.match(overview,/support\.append\(shortcuts\)/);
  assert.match(overview,/projectOperationsSummary\(c\)/);
  assert.match(overview,/campaign-uxr-status-strip/);
- assert.match(overview,/if\(department\)support\.append\(department\)/);
+ assert.match(overview,/if\(department\)\{support\.append\(department\)/);
  assert.match(overview,/workspace\.append\(priority,support\)/);
- assert.match(overview,/overview\.append\(workspace,footer\)/);
+ assert.match(overview,/overview\.append\(workspace\)/);
+ assert.match(overview,/management\.append\(footer\)/);
  assert.doesNotMatch(overview,/overview\.insertBefore\(readiness/);
 });
 
