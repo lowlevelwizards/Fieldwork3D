@@ -11,6 +11,7 @@ import {specializeBlueprint} from './subtype-blueprints.ts';
 import {fitSpatialProgram} from './spatial-program-fit.ts';
 import {synthesizeFootprint} from './footprint-synthesis.ts';
 import {synthesizeOuterWing} from './outer-wing-synthesis.ts';
+import {roomSideContacts,staggerRoomPartition} from './independent-partitions.ts';
 import {fitFunctionalBaySizes} from './functional-bay-sizing.ts';
 import {relationshipScore,allowSecondaryConnection} from './room-relationships.ts';
 import {chooseCirculationTree} from './privacy-aware-circulation.ts';
@@ -145,10 +146,15 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
   lookup.set(key(row,col),cells.length);
   cells.push({row,col,role,room});
  }
+ // AD2 is intentionally orthogonal and bounded: no ownership changes,
+ // no exterior shape edits, and no new geometry path for unaffected seeds.
+ const staggered=kind!=='apartment'&&kind!=='motel'&&scale!=='small'&&scale!=='large'&&
+   (seed>>>0)%5===4?staggerRoomPartition(cells,frontage,seed):null;
+ if(staggered)cells.forEach((c,i)=>{c.room=staggered[i];});
+ const family=b.family+(staggered?' / staggered partitions':'');
  const internal:Edge[]=[],walls:Segment[]=[],doors:Door[]=[];
  const point=(x:number,y:number):Pt=>({x,y});
- const adj=(c:Cell,row:number,col:number,wall:Segment,orientation:Edge['orientation'])=>{
-  const i=lookup.get(key(row,col));if(i===undefined)return false;
+ const addEdge=(c:Cell,i:number,wall:Segment,orientation:Edge['orientation'])=>{
   const a=lookup.get(key(c.row,c.col))!,neighbor=cells[i];
   // Cashier counter and sales floor form one public retail space, not a
   // separate room that shoppers must open a door to enter.
@@ -157,25 +163,48 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
   internal.push({a,b:i,wall,length:span(wall),orientation,
    score:weight(c,neighbor,rng,circulationStyle,kind),
    free:straight(c,neighbor)||salesCashier,selected:false});
-  return true;
+ };
+ const adj=(c:Cell,row:number,col:number,wall:Segment,orientation:Edge['orientation'])=>{
+  const i=lookup.get(key(row,col));if(i===undefined)return false;
+  addEdge(c,i,wall,orientation);return true;
  };
  let frontFound=false;
- for(const c of cells){
+ const emitFront=(c:Cell,south:Segment)=>{
+  if(c.col===frontage.col&&c.row===frontage.row){
+   const publicPair=expandedDoorFamilies&&['retail','restaurant','office','clinic','motel'].includes(kind)&&
+      seed%3!==1;
+   if(!(publicPair&&cutPaired(south,'FRONT',walls,doors,frontage.fraction)))
+    cut(south,'FRONT',walls,doors,frontage.fraction);
+   frontFound=true;
+  }else walls.push(south);
+ };
+ if(staggered){
+  // Each occupied interface is emitted once (east/south); north/west
+  // emit only exterior spans. Partial overlaps end at real T-junctions.
+  for(let i=0;i<cells.length;i++){
+   const c=cells[i],r=c.room;
+   for(const direction of ['north','west','east','south'] as const){
+    const horizontal=direction==='north'||direction==='south';
+    const positive=direction==='east'||direction==='south';
+    const coord=horizontal?r.y+(positive?r.h:0):r.x+(positive?r.w:0);
+    for(const contact of roomSideContacts(staggered,i,direction)){
+     const wall=horizontal?side(contact.lo,coord,contact.hi,coord):
+      side(coord,contact.lo,coord,contact.hi);
+     if(contact.neighbor!==undefined){
+      if(positive)addEdge(c,contact.neighbor,wall,horizontal?'horizontal':'vertical');
+     }else if(direction==='south')emitFront(c,wall);
+     else walls.push(wall);
+    }
+   }
+  }
+ }else for(const c of cells){
   const x=xs[c.col],xx=xs[c.col+1],y=ys[c.row],yy=ys[c.row+1];
   if(!lookup.has(key(c.row-1,c.col)))walls.push(side(x,y,xx,y));
   if(!lookup.has(key(c.row,c.col-1)))walls.push(side(x,y,x,yy));
   const east=side(xx,y,xx,yy);
   if(!adj(c,c.row,c.col+1,east,'vertical'))walls.push(east);
   const south=side(x,yy,xx,yy);
-  if(!adj(c,c.row+1,c.col,south,'horizontal')){
-   if(c.col===frontage.col&&c.row===frontage.row){
-    const publicPair=expandedDoorFamilies&&['retail','restaurant','office','clinic','motel'].includes(kind)&&
-      seed%3!==1;
-    if(!(publicPair&&cutPaired(south,'FRONT',walls,doors,frontage.fraction)))
-      cut(south,'FRONT',walls,doors,frontage.fraction);
-    frontFound=true;
-   }else walls.push(south);
-  }
+  if(!adj(c,c.row+1,c.col,south,'horizontal'))emitFront(c,south);
  }
  if(!frontFound)throw Error('Blueprint front does not touch perimeter');
  const parent=cells.map((_,i)=>i);
@@ -411,9 +440,9 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
  const units:NonNullable<Site['units']>=[...apartmentUnits].map(([id,roomIds])=>
   ({id,kind:'apartment',roomIds}));
  const west=xs[0],east=xs[xs.length-1],north=ys[0],south=ys[ys.length-1];
- return {seed,name:b.family.toUpperCase(),archetype:kind,scale,
+ return {seed,name:family.toUpperCase(),archetype:kind,scale,
    ...(expandedDoorFamilies?{expandedDoorFamilies:true as const}:{}),
-   planFamily:b.family,programLocked:true,circulationStyle,
+   planFamily:family,programLocked:true,circulationStyle,
    rooms:cells.map(c=>c.room),walls,doors,openings,cover:[],units,
    entrance,spawn,enemies,
   objective:chooseTopologyAwareObjective(cells.map(c=>c.room),doors,
