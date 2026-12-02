@@ -4,13 +4,13 @@
  */
 import type {Pt} from './breach-core.ts';
 import type {Site} from './breach-site.ts';
+import {roomContainsPoint} from './worldgen/room-footprint.ts';
 const STEP=10;
 type ExteriorGrid={minX:number;minY:number;cols:number;rows:number;
   reachable:Uint8Array};
 const caches=new WeakMap<Site,ExteriorGrid>();
 export function insideSiteFootprint(site:Site,p:Pt):boolean{
-  return site.rooms.some(r=>p.x>=r.x&&p.x<=r.x+r.w&&
-    p.y>=r.y&&p.y<=r.y+r.h);
+  return site.rooms.some(r=>roomContainsPoint(r,p));
 }
 function buildGrid(site:Site):ExteriorGrid{
  const rooms=site.rooms;
@@ -28,7 +28,7 @@ function buildGrid(site:Site):ExteriorGrid{
    const bottom=Math.min(rows-1,Math.ceil((r.y+r.h-minY)/STEP));
    for(let y=top;y<=bottom;y++)for(let x=left;x<=right;x++){
      const px=minX+(x+.5)*STEP,py=minY+(y+.5)*STEP;
-     if(px>=r.x&&px<=r.x+r.w&&py>=r.y&&py<=r.y+r.h)
+     if(roomContainsPoint(r,{x:px,y:py}))
        blocked[y*cols+x]=1;
    }
  }
