@@ -121,12 +121,14 @@ async function assessEstablishedCareer(page,name,mobile){
    check(warnBeforeRoster,name+' preflight advisories buried after roster');
    const summary=sheet.locator('.campaign-preflight-extra > summary');
    const deploy=sheet.getByRole('button',{name:'ACCEPT & DEPLOY'});
-   await deploy.focus();
-   await deploy.press('Tab');
+   check(await deploy.isDisabled(),name+' injured squad must not be deployable');
+   const cancel=sheet.getByRole('button',{name:'RETURN TO CONTRACTS',exact:true});
+   await cancel.focus();
+   await cancel.press('Tab');
    check(await summary.evaluate(el=>el===document.activeElement),
     name+' preflight forward Tab escaped interactive sheet');
    await summary.press('Shift+Tab');
-   check(await deploy.evaluate(el=>el===document.activeElement),
+   check(await cancel.evaluate(el=>el===document.activeElement),
     name+' preflight reverse Tab escaped interactive sheet');
    await sheet.getByRole('button',{name:'CHECK LOGISTICS'}).click();
    check(await page.locator('#campaign-tab-logistics').getAttribute('aria-selected')==='true',
