@@ -1,9 +1,10 @@
+import {roomFloorArea,roomContainsPoint,validRoomPolygon} from './room-footprint.ts';
 /** Independent architectural sanity checks, not visual appearance tests.
  * Functional zones can consist of several adjoining room rectangles.
  */
 import type {Site,Room} from '../breach-site.ts';
 import {entryInteriorPoint} from './site-orientation.ts';
-const area=(r:Room)=>r.w*r.h;
+const area=(r:Room)=>roomFloorArea(r);
 export type ArchitectureQuality={
  zones:number;nonrectangularZones:number;hallCells:number;
  guestRooms:number;livingKitchenRatio:number|null;
@@ -19,7 +20,7 @@ export function assessArchitecture(site:Site):ArchitectureQuality{
  }
  let nonrectangularZones=0;
  for(const group of grouped.values()){
-  if(group.length<2)continue;
+  if(group.length<2&&!group[0].polygon)continue;
   const minX=Math.min(...group.map(r=>r.x)),minY=Math.min(...group.map(r=>r.y));
   const maxX=Math.max(...group.map(r=>r.x+r.w)),maxY=Math.max(...group.map(r=>r.y+r.h));
   const combined=group.reduce((total,r)=>total+area(r),0);
@@ -33,9 +34,10 @@ export function assessArchitecture(site:Site):ArchitectureQuality{
  const front=site.doors.find(d=>d.id==='FRONT');
  const entry=entryInteriorPoint(site);
  const frontRoom=entry&&site.rooms.find(r=>entry.x>r.x&&entry.x<r.x+r.w&&
-   entry.y>r.y&&entry.y<r.y+r.h);
+   entry.y>r.y&&entry.y<r.y+r.h&&(!r.polygon||roomContainsPoint(r,entry)));
  const entryPurpose=frontRoom?.purpose??'unknown';
  const errors:string[]=[];
+ for(const room of site.rooms)if(room.polygon&&!validRoomPolygon(room))errors.push('invalid polygon '+room.id);
  if(site.programLocked){
   if(!front)errors.push('missing physical front door');
   if(['clinic','motel','office','retail'].includes(site.archetype??'')&&
