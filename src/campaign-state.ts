@@ -96,7 +96,7 @@ export type CampaignOperator={
  fieldRestockLayout?:FieldInventory;
 };
 export type Contract={
- id:string;seed:number;kind:OperationKind;scale:'standard'|'expanded';
+ id:string;seed:number;kind:OperationKind;scale:'standard'|'expanded'|'small';
  region:string;title:string;description:string;risk:1|2|3;
  intel:'floor-plan'|'unknown'|'scouted';reward:number;deadline:number;
  status:'available'|'accepted'|'completed'|'failed'|'expired';followUpOf?:string;
@@ -337,6 +337,7 @@ export function readCampaign(raw:string|null):CampaignState|null{
   for(const contract of c.contracts){
    if(!contract||typeof contract.id!=='string'||!Number.isInteger(contract.seed)||
      !CONTRACTS.some(k=>k.kind===contract.kind)||
+     !['standard','expanded','small'].includes(contract.scale)||
      (contract.recoveryOperatorId!==undefined&&
        (typeof contract.recoveryOperatorId!=='string'||
         !c.operators.some(o=>o.id===contract.recoveryOperatorId)))||
