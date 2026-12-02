@@ -1,10 +1,10 @@
 /** Detail routes are UI only. Move the existing controls, never duplicate
  * their callbacks or mutate the campaign. Native dialog provides inert background. */
-export function focusCampaignDetail(details:HTMLDetailsElement,title?:string){
+export function focusCampaignDetail(details:HTMLDetailsElement,title?:string,presentation:'page'|'sheet'='page'){
  const summary=details.querySelector(':scope > summary');
  if(!summary)return;
  const dialog=document.createElement('dialog');
- dialog.className='campaign-focused-detail';
+ dialog.className='campaign-focused-detail'+(presentation==='sheet'?' campaign-compact-detail':'');
  const head=document.createElement('header');
  const heading=document.createElement('h2');
  heading.textContent=title??summary.textContent??'DETAILS';
