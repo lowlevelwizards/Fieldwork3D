@@ -248,6 +248,9 @@ function syncBriefingCard():void{
      job.region.toUpperCase()+' · RISK '+job.risk+' · '+job.title:''),
    model.followUp??''
  ].filter(Boolean).join('\n');
+ if(incident&&job&&campaign?.history.length===0){
+  ui.briefingCampaignContext.textContent+='\nFIRST ASSIGNMENT · Review the objective and available intelligence. Equipment preparation is optional. Close this briefing to plan on the map; GO starts execution.';
+ }
  ui.briefingRoster.textContent=brief.squad+' OPERATORS · '+names;
  renderBriefingReports(ui.briefingIntel,model.reports.threat);
  renderBriefingReports(ui.briefingSiteReports,model.reports.site);
