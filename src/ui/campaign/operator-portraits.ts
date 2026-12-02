@@ -2,7 +2,7 @@ import type {CampaignState,CampaignOperator} from '../../campaign-state.ts';
 import {CampaignKitPreview,type OperatorThumbnailTarget} from '../../equipment-preview.ts';
 import {studioThumbnailKey,readStudioThumbnail,rememberStudioThumbnail} from '../../studio/thumbnail-cache.ts';
 
-const targetFor=(p:CampaignOperator,full:boolean):OperatorThumbnailTarget=>({kind:'operator',...(full?{}:{portrait:true as const}),
+const targetFor=(p:CampaignOperator,full:boolean):OperatorThumbnailTarget=>({kind:'operator',...(full?{campaignFull:true as const}:{portrait:true as const}),
  weapon:p.weapon,appearanceSeed:p.appearanceSeed,equipment:p.loadout,
  weaponConfiguration:p.weaponConfiguration,wardrobe:p.wardrobe,magazines:p.magazines??[]});
 /** Static portraits from committed wardrobe and equipment, not fictional faces.
