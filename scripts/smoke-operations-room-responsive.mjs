@@ -86,6 +86,10 @@ async function assessEstablishedCareer(page,name,mobile){
   check(dimensions.scroll<=dimensions.width+3,
    name+' established '+tab+' horizontal overflow');
   if(tab==='overview'){
+   check((await page.locator('.campaign-duty-banner').textContent())?.includes('RESTORE TEAM READINESS'),
+    name+' career did not surface recovery as next priority');
+   check(await page.locator('.campaign-duty-return').count()===1,
+    name+' latest response context missing after saved career reload');
    check(await page.locator('.campaign-readiness-warning').count()>=2,
     name+' depleted supplies or recovery warnings missing');
   }
@@ -262,6 +266,8 @@ async function assess(browser,{name,width,height,mobile}){
   await page.locator('#campaign-tab-overview').waitFor({timeout:30000});
   check(await page.evaluate(()=>localStorage.getItem('fieldwork3d.dispatch-campaign.v1'))===initialDispatchSave,
    name+' reviewing an assignment mutated the saved campaign');
+  check((await page.locator('.campaign-duty-banner').textContent())?.includes('FIRST SHIFT'),
+   name+' initial headquarters duty context missing');
   let c12SavedProcurement=null;
   for(const tab of ['overview','personnel','contracts','logistics','chronicle']){
    const trigger=page.locator('#campaign-tab-'+tab);
