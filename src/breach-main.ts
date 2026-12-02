@@ -1,4 +1,5 @@
 import {campaignEnemyContext} from './campaign-rules.ts';
+import {graphEncounterPressure} from './dispatch-campaign-graph.ts';
 import {drawTacticalPersonStatus,visibleTacticalPerson} from './ui/tactical-person-status.ts';
 import {
   createBreachCanvasGestureController,type TacticalPointer}
@@ -1315,6 +1316,7 @@ function reset(next=state.variant,siteSeed?:number,
     variant:next,seed:siteSeed,missionOverride,prebuiltSite,
     risk:encounterRisk,deferScene,restartStart,
     forceContext:campaignEnemyContext(appFlow.mode,campaign),
+    campaignPressure:dispatchCase?graphEncounterPressure(appFlow.mode,campaign,siteSeed,!!prebuiltSite):undefined,
     incidentId:dispatchCase?.incidentId,archetype:dispatchCase?.archetype,
     trainingSquadSize:training?.squadSize,trainingLighting:training?.lighting,
     trainingLightKit:training?.lightKit
