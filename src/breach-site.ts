@@ -137,6 +137,7 @@ export function generateSite(seed:number,scale:SiteScale='standard',
      compileArchitecturalSite(kind,seed+attempt*9973,scale,subtype,
        mission,generationOptions.expandedDoorFamilies??scale==='large'));
    const pilot=generationOptions.chamferPilot===true&&
+     generationOptions.vehiclePlacement===false&&!useStreet&&
      (scale==='medium'||scale==='expanded')&&attempt<5;
    const geometry=pilot?(selectChamferPrototype(compiled,seed+attempt*9973)??compiled):compiled;
    geometry.seed=seed;
