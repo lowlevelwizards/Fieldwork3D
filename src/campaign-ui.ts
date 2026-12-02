@@ -428,8 +428,7 @@ export class CampaignScreen{
     avatar.dataset.campaignPortrait=p.id;
     avatar.textContent=p.callsign.slice(0,2);
    }else avatar.textContent='+';
-   content.append(top,avatar,node('strong','',p?.callsign??'EMPTY'),
-    node('small','',p?.background??'OPEN SLOT'));
+   content.append(top,avatar,node('strong','',p?.callsign??'EMPTY'));
    tile.append(content);rail.append(tile);
   }
   return rail;
@@ -446,9 +445,9 @@ export class CampaignScreen{
   header.append(node('small','','FIELDWORK / DISPATCH · DAY '+c.day),
    node('h1','','MEET YOUR TEAM'));
   main.append(header,node('p','',identity.unit+' · '+identity.period+' REFERENCE'),
-   node('p','','You are responsible for the people you send into the field. Review your team, then respond to your first assignment.'));
+   node('p','','Meet your response team. Bring your people home.'));
   const form=node('section','campaign-creator-review');
-  form.append(node('h2','','ASSIGNED OPERATORS'),this.campaignTeamRail(c));
+  form.append(this.campaignTeamRail(c));
   const lead=projectOperationsSummary(c).leadCase;
   if(lead){
    const dossier=dispatchCaseDossier(c,lead);
@@ -518,7 +517,7 @@ export class CampaignScreen{
   campaignContext.append(node('summary','',
    (this.currentSlot==='dispatch'?'DISPATCH':
     this.currentSlot==='sandbox'?'SANDBOX':'FIELD OPERATIONS')+
-   ' · '+(c.name??'Original Campaign')));
+   ' · '+(isDispatchPilot(c)?dispatchDepartmentView(c).preset:c.name??'Original Campaign')));
   campaignContext.append(node('p','campaign-home-identity',
    (this.currentSlot==='dispatch'?
     factionReference(currentDispatchReference(c))?.name??'Dispatch':
@@ -1388,7 +1387,7 @@ export class CampaignScreen{
   utilities.append(utilityContent);footer.append(utilities);
   const overview=node('section','campaign-section campaign-overview');
   const dispatchHQ=isDispatchPilot(c);
-  overview.append(node('h2','',dispatchHQ?'ON DUTY':'OPERATIONS DASHBOARD'));
+  if(!dispatchHQ)overview.append(node('h2','','OPERATIONS DASHBOARD'));
   // The first viewport describes a decision instead of showing a lone button.
   const operations=projectOperationsSummary(c);
   const availableContracts=operations.cases;
@@ -2866,7 +2865,9 @@ export class CampaignScreen{
    ['','LOW','MODERATE','HIGH'][c.risk]+' RISK');
   risk.dataset.level=String(c.risk);
   head.append(identity,risk);card.append(head);
-  const location=node('div','campaign-contract-location',c.region);
+  const address=graphLocationLabel(c)?.split(' · ')[0];
+  const location=node('div','campaign-contract-location',address?
+   address+(c.dispatchCase?' · '+c.dispatchCase.archetype.replace(/-/g,' '):''):c.region);
   card.append(location);
   // Keep contract choice concise. The actionable comparison facts remain
   // visible; technical reference, incident text and prior-response specifics
