@@ -42,7 +42,7 @@ function groupGeometry(cells:readonly Cell[],start:number){
 export function compoundRoomCells(cells:readonly Cell[],
  frontage:{row:number;col:number},seed:number):Cell[]|null{
  if(cells.some(c=>c.room.unitId))return null;
- const original=cells.map(c=>c.room),before=contacts(cells);
+ const before=contacts(cells);
  let best:{cells:Cell[];rank:number}|undefined;
  for(let i=0;i<cells.length;i++){
   const a=cells[i];if(!recipients.has(a.role)||a.row===frontage.row)continue;
