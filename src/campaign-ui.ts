@@ -135,6 +135,8 @@ export class CampaignScreen{
  private selectedRecordId:string|null=null;
  /** Keeps the selected case available while preparing squad or supplies. */
  private preparationContractId:string|null=null;
+ private preparationCampaignId:string|null=null;
+ private preparationReturnLabel='RETURN TO CONTRACTS';
  private readonly equipmentWorkspace=createEquipmentWorkspace();
  private get preview(){return this.equipmentWorkspace.preview;}
  private workbench:WeaponWorkbenchPreview|null=null;
@@ -482,6 +484,9 @@ export class CampaignScreen{
   const focusedControl=wasInOperations&&this.root.contains(document.activeElement)?
    document.activeElement as HTMLElement:null;
   const focusedLabel=focusedControl?.getAttribute('aria-label');
+  if(this.preparationCampaignId!==c.id||c.activeContractId||(slot&&slot!==this.currentSlot)){
+   this.preparationContractId=null;this.preparationCampaignId=null;
+  }
   if(slot)this.currentSlot=slot;
   if(this.armoryOperatorId){
    const target=c.operators.find(x=>x.id===this.armoryOperatorId&&x.status!=='lost'&&x.status!=='retired');
@@ -1513,16 +1518,18 @@ export class CampaignScreen{
      const returnButton=button(
       'RETURN TO CASE · '+campaignIncidentView(c,pending).title,
       ()=>{
-       this.preparationContractId=null;
-       this.homeTab='contracts';
+       const returnLabel=this.preparationReturnLabel;
+       this.preparationContractId=null;this.preparationCampaignId=null;
+       this.selectedCaseId=pending.id;
+       this.homeTab=returnLabel==='RETURN TO HQ'?'overview':'contracts';
        this.home(c);
        this.root.scrollTop=0;
-       this.reviewContract(pending,c);
+       this.reviewContract(pending,c,returnLabel);
       },'campaign-primary');
      returnBanner.append(returnButton);
      section.insertBefore(returnBanner,section.firstChild);
     }
-   }else this.preparationContractId=null;
+   }else{this.preparationContractId=null;this.preparationCampaignId=null;}
   }
   const nav=node('nav','campaign-tabs');
   nav.setAttribute('role','tablist');
@@ -2959,6 +2966,9 @@ export class CampaignScreen{
   const fix=(tab:'personnel'|'logistics',operatorId?:string,edit=false)=>{
    dismiss();
    this.preparationContractId=contract.id;
+   this.preparationCampaignId=campaign.id;
+   this.preparationReturnLabel=returnLabel;
+   this.selectedCaseId=contract.id;
    this.homeTab=tab;
    if(operatorId)this.selectedSquadOperatorId=operatorId;
    this.home(campaign);
@@ -3006,6 +3016,8 @@ export class CampaignScreen{
   const cancel=button(returnLabel,()=>dismiss());
   const deploy=button('ACCEPT & DEPLOY',()=>{
    dismiss();
+   this.preparationContractId=null;this.preparationCampaignId=null;
+   this.homeTab='overview';
    this.handlers.chooseContract(contract.id);
   },'campaign-primary');
   deploy.disabled=!campaignSquadPresent(campaign);
