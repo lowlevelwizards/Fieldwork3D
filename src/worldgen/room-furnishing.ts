@@ -1,4 +1,5 @@
 import {roomContainsRectangle,roomFloorArea} from './room-footprint.ts';
+import {zoneAllocationOrder,zoneHasSignature} from './zone-furnishing-allocation.ts';
 import {actualWallAnchors,geometryAwareRoom,prefersWallAnchor} from './geometry-furnishing-anchors.ts';
 /** Deterministic room composition placement.
  * Keeps door swings, enemy/objective positions and circulation clear.
@@ -305,7 +306,7 @@ export function furnishRooms(site:Site,seed:number):Site{
   const key=room.zoneId??room.id;
   zoneCounts.set(key,(zoneCounts.get(key)??0)+1);
  }
- for(const room of site.rooms){
+ for(const room of zoneAllocationOrder(site)){
   if(room.kind==='hall')continue;
   const zone=room.zoneId??room.id,index=zoneSeen.get(zone)??0;
   zoneSeen.set(zone,index+1);
@@ -388,6 +389,7 @@ export function furnishRooms(site:Site,seed:number):Site{
   // an exam bed in a clinic), but never force large furniture inside them.
   if(room.w<72||room.h<72)continue;
   for(const [i,item] of equipment.entries()){
+   if(zoneHasSignature(room,zoneRooms,item.id,[...output,...placed]))continue;
    const asset=propDefinition(item.id);
    if(!asset||!asset.solid){furnishingIssues.push({roomId:room.id,fixture:item.id,reason:'missing-solid-asset'});continue;}
    // Reject an oversized furnishing instead of shrinking it into a toy.
