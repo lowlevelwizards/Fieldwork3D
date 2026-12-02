@@ -12,9 +12,9 @@ This stage introduces optional convex world-space room polygons, not procedural 
 | Static collision and ray intersection | Segment-based already; must verify perimeter closure and openings on actual polygon sites |
 | 3D floor and roof, compiled floor-mask atlas and weathering | Integrated polygon slab/overlay and mask UV path; browser verification pending |
 | 2D tactical map, briefing and remembered floor disclosure | 2D tactical room floor and grid clipped; briefing/other disclosure consumers pending |
-| Window placement/geometry | Pending; existing vertical/horizontal contract must reject or explicitly support angled segments |
-| Furnishing, cover, dressing, encounter positions, exterior property/parking placement | Ordinary furniture and restaurant group containment integrated; kitchen worklines, recovery, orientation, queues, decoration, encounter and exterior consumers pending |
-| Room topology/quality/geometry metrics | Pending actual polygon areas, contact boundaries and signature handling |
+| Window placement/geometry | Exterior window room-side classification uses polygon containment; angled glazing itself remains unsupported; interior glazing audit pending |
+| Furnishing, cover, dressing, encounter positions, exterior property/parking placement | Ordinary and specialized furniture, kitchen worklines, recovery, orientation, queues, decor/fragment and selected encounter placement guards integrated; exterior placement, encounter fallbacks and service approach audit pending |
+| Room topology/quality/geometry metrics | Architecture area/validity and physical room sample checks integrated; topology contact boundaries and geometry signatures pending |
 | Replay and snapshot migration | Pending historical-site parity and polygon roundtrip tests |
 
 ## Release gates
@@ -28,3 +28,5 @@ This stage introduces optional convex world-space room polygons, not procedural 
 AD7a angled internal divider walls remain separate and do not require polygons. No polygon-enabled maps are emitted by this commit.
 
 AD7c adds mesh and atlas regression fixtures. No polygon generation is enabled. The remaining placement and disclosure consumers, snapshot parity and browser tests are required before activation.
+
+AD7d adds an explicit unfurnished chamfer prototype, rejects owned/shared corners or insufficient wall stubs, and includes all-corner geometry, serialization, collision and exterior classification fixtures. It is not called by normal generation. Reconcile release blockers, finish the remaining consumer audits and verify the rendered pilot in browser before activation. The historical W7 dimension-only floor-mask fixture fallback is restored.
