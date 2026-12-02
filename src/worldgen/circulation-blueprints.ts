@@ -45,20 +45,20 @@ const grammars:Partial<Record<BuildingArchetype,readonly Grammar[]>>={
     ['reception','lobby','restroom']]}
  ],
  clinic:[
-  {pattern:'branch',family:'transverse clinical hall',widths:[156,72,156],
+  {pattern:'branch',family:'transverse clinical hall',widths:[156,72,156,130],
    depths:[135,72,130,123],front:{row:3,col:0},cells:[
-    ['exam','hallway','treatment'],
-    ['hallway','hallway','hallway'],
-    ['exam','hallway','supply'],
-    ['waiting','hallway','reception']]},
+    ['exam','hallway','treatment','supply'],
+    ['hallway','hallway','hallway','hallway'],
+    ['exam','hallway','staff','restroom'],
+    ['waiting','reception','reception',null]]},
  ],
  utility:[
   {pattern:'branch',family:'transverse equipment corridor',widths:[174,72,172],
    depths:[144,72,142,125],front:{row:3,col:1},cells:[
-    ['equipment','hallway','control'],
+    ['equipment','hallway','storage'],
     ['hallway','hallway','hallway'],
     ['equipment','hallway','maintenance'],
-    ['storage','hallway','service']]}
+    ['control','hallway','service']]}
  ],
  retail:[
   {pattern:'hub',family:'central showroom and service edge',widths:[158,180,145],
@@ -70,7 +70,7 @@ const grammars:Partial<Record<BuildingArchetype,readonly Grammar[]>>={
  restaurant:[
   {pattern:'hub',family:'central dining room with peripheral service',widths:[162,180,146],
    depths:[138,158,128],front:{row:2,col:1},cells:[
-    ['kitchen','service','pantry'],
+    ['pantry','kitchen','service'],
     ['dining','dining','restroom'],
     ['dining','reception','dining']]}
  ]
