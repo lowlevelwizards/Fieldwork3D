@@ -1,3 +1,4 @@
+import {isPropertyAccess,overlapsSharedAccess,planSharedPropertyExterior} from './shared-property-exterior.ts';
 import {ordinaryDoorOpeningWidth} from '../breach-door-proportions.ts';
 /** AD8a: bounded secondary structures on the same tactical property.
  * Detached buildings are physical rooms with independent exterior access,
@@ -55,7 +56,19 @@ export function detachedStructuresReachable(site:Site):boolean{
  const secondary=site.rooms.filter(r=>r.structureId);
  if(!secondary.length)return true;
  const origin=site.spawn[0];if(!origin)return false;
+ const expected=planSharedPropertyExterior(site);
+ const zones=site.exteriorZones??[];
+ const access=zones.filter(isPropertyAccess);
+ // A finished secondary property must preserve its authored clear path,
+ // even after parking/frontage retrofits. Never silently drop the path.
+ if(!expected.some(isPropertyAccess)||!access.length||
+   expected.filter(isPropertyAccess).some(e=>!access.some(z=>z.id===e.id&&z.x===e.x&&z.y===e.y&&z.w===e.w&&z.h===e.h))||
+   site.cover.some(o=>overlapsSharedAccess(access,o,0)))return false;
  return withTemporarySiteGeometry(site,()=>{
+  // Reserve the centerline against physical walls as well as cover.
+  if(access.some(z=>[.18,.5,.82].some(t=>!passable(p(
+    z.w>=z.h?z.x+(t-.5)*z.w:z.x,
+    z.w>=z.h?z.y:z.y+(t-.5)*z.h)))))return false;
   // Verify every new portal independently, not just one fortunate route
   // into the secondary building. Both standing approaches must be clear.
   const doors=site.doors.filter(d=>d.id.startsWith('AD8-'));
