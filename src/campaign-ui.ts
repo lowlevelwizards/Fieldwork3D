@@ -1560,7 +1560,7 @@ export class CampaignScreen{
   if(!dispatchHQ)readiness.append(statusStrip);
   if(!operations.attention.length){
    if(dispatchHQ&&operations.ready<4)
-    readiness.append(button('REVIEW UNAVAILABLE PERSONNEL',()=>activateTab('personnel'),'campaign-readiness-warning'));
+    readiness.append(node('p','campaign-note','Unavailable personnel · review Team before deployment'));
    else readiness.append(node('p','campaign-readiness-ok','TEAM READY · NO URGENT LOGISTICS ALERTS'));
   }
   for(const alert of operations.attention){
@@ -1637,6 +1637,7 @@ export class CampaignScreen{
     focusCampaignDetail(detail,'LATEST RESPONSE');
     priority.append(team,nextCard,detail,readiness);
    }else priority.append(team,nextCard,readiness);
+   if(operations.ready===4&&!operations.attention.length)readiness.hidden=true;
   }else{
    priority.append(nextCard,readiness);
    support.append(shortcuts);
@@ -1758,8 +1759,10 @@ export class CampaignScreen{
   // keep their own keyboard behavior; re-open only items the user had expanded.
   for(const detail of this.root.querySelectorAll<HTMLDetailsElement>(
    'details[data-campaign-detail]')){
-   if(!detail.classList.contains('campaign-focused-entry')&&previousWorkspaceDetails.has(detail.dataset.campaignDetail??''))
-    detail.open=openWorkspaceDetails.has(detail.dataset.campaignDetail??'');
+   if(previousWorkspaceDetails.has(detail.dataset.campaignDetail??'')){
+    const visibleRoute=!detail.classList.contains('campaign-focused-entry')||!detail.closest('[hidden]');
+    detail.open=visibleRoute&&openWorkspaceDetails.has(detail.dataset.campaignDetail??'');
+   }
   }
   if(restoreScroll>0)this.root.scrollTop=restoreScroll;
   // Purchases, treatment and assignments rebuild this view. Return keyboard
@@ -2980,6 +2983,7 @@ export class CampaignScreen{
      'PRIOR RESPONSE · '+last.title+' · '+last.outcome.toUpperCase()));
   }
   intelligence.append(node('p','campaign-contract-description',view.description));
+  if(isDispatchPilot(campaign))card.append(node('p','campaign-contract-description',dossier?.lead??view.description));
   card.append(intelligence);
   const terms=node('div','campaign-contract-terms');
   const reward=node('div','campaign-contract-term');
@@ -2993,7 +2997,8 @@ export class CampaignScreen{
   deadline.append(node('small','','DEADLINE'),node('strong','','DAY '+c.deadline),due);
   terms.append(reward,deadline);card.append(terms);
   const objectiveLevel=contractObjectiveIntel(c);
-  card.append(node('p','campaign-note',
+  const intelControls=isDispatchPilot(campaign)?intelligence:card;
+  intelControls.append(node('p','campaign-note',
    'OBJECTIVE INTEL · '+objectiveLevel.toUpperCase()+
    (c.followUpOf?' · LINKED CASE LEAD':'')));
   const cost=objectiveLevel==='unknown'?1:objectiveLevel==='approximate'?2:0;
@@ -3003,16 +3008,16 @@ export class CampaignScreen{
     ()=>this.handlers.reconContract(c.id));
    recon.disabled=campaignIntelBalance(campaign)<cost;
    recon.title='AVAILABLE INTEL: '+campaignIntelBalance(campaign);
-   card.append(recon);
+   intelControls.append(recon);
   }
   const threatLevel=contractThreatIntel(c);
-  card.append(node('p','campaign-note','THREAT INTEL · '+threatLevel.toUpperCase()));
+  intelControls.append(node('p','campaign-note','THREAT INTEL · '+threatLevel.toUpperCase()));
   if(threatLevel!=='high'&&c.status==='available'&&!campaign.activeContractId&&this.handlers.researchThreat){
    const cost=threatLevel==='low'?1:2;
    const research=button('RESEARCH + '+(threatLevel==='low'?'AFFILIATION':'EXPERIENCE & EQUIPMENT')+' · '+cost+' INTEL',
     ()=>this.handlers.researchThreat?.(c.id));
    research.disabled=campaignIntelBalance(campaign)<cost;
-   card.append(research);
+   intelControls.append(research);
   }
   card.append(button('REVIEW DEPLOYMENT',()=>this.reviewContract(c,campaign),
    'campaign-primary campaign-contract-review'));
@@ -3188,6 +3193,7 @@ export class CampaignScreen{
    if(e.target===overlay)dismiss();
   });
   overlay.addEventListener('keydown',e=>{
+   if(e.target instanceof HTMLElement&&e.target.closest('dialog[open]'))return;
    if(e.key==='Escape'){e.preventDefault();dismiss();return;}
    if(e.key!=='Tab')return;
    // The sheet may include case intelligence and squad/supply repair actions.
