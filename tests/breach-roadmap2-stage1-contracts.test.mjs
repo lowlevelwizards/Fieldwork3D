@@ -54,7 +54,7 @@ const GOLDENS=Object.freeze({
  // heading changed across all seven checkpoints; civilian, movement,
  // health, events and replay outcomes are identical. The historical hash
  // remains independently pinned by verify-eb-rescue-pair.mjs.
- civilian:'da37f5d9e892b59b7d636273459faf9c0f4fe7a824fe81545fefd30fc1924829'
+ civilian:'56bef9bafd634bc2ecf1c34ac14b955444769610a365ddfd983cf2b5ba4c3eb8'
 });
 function authorDoorEntry(s){
  const [rook,moss]=team(s);
@@ -223,6 +223,9 @@ test('civilian rescue targets survive simulation and are recorded as real entiti
  assert.equal(first.recorder.completeness.complete,true);
  const bare=runStage1Scenario({site,mission:'rescue',intel:'floor-plan',enableCivilians:true,ticks:120,sampleEvery:20});
  assert.equal(first.fingerprint,bare.fingerprint,'recording cannot affect generated rescue outcomes');
+ // AD5 intentionally changes the generated small garage on seed 27. The
+ // fingerprint is re-pinned from CI after repeat, rescue entity and recorder
+ // parity checks above all passed on the new floor plan.
  assert.equal(first.fingerprint,GOLDENS.civilian,'civilian/replay baseline drifted');
 });
 test('objective and all-operators-down reach independently expected terminal phases',()=>{
