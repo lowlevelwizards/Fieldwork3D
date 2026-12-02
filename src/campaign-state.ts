@@ -356,13 +356,21 @@ export function readCampaign(raw:string|null):CampaignState|null{
         !validDispatchCase(contract.dispatchCase,contract.kind))))return null;
   }
   const graphRows=c.contracts.filter(k=>k.graph);
-  if(graphRows.length>12||new Set(graphRows.map(k=>k.id)).size!==graphRows.length||
+  if(graphRows.length>15||new Set(graphRows.map(k=>k.id)).size!==graphRows.length||
     new Set(graphRows.map(k=>k.graph!.rootId)).size>3||graphRows.some(k=>{
      const g=k.graph!;
      const root=graphRows.find(row=>row.id===g.rootId);
      return !root||root.graph?.templateId!==g.templateId||
-      g.sources.some(s=>!graphRows.some(row=>row.id===s.contractId&&row.graph?.rootId===g.rootId&&
-       (row.status==='completed'||row.status==='failed')));
+      g.sources.some(s=>{
+       const source=graphRows.find(row=>row.id===s.contractId&&row.graph?.rootId===g.rootId);
+       if(!source||(source.status!=='completed'&&source.status!=='failed'))return true;
+       const report=c.history.find(r=>r.contractId===s.contractId);
+       if(!report)return false; // bounded report archive may rotate before graph records
+       if(s.trigger==='objective')return report.outcome!=='success'||!report.objective;
+       if(!s.receiptId)return false; // original v1 source records had no receipt identity
+       return !report.recoveredEvidence?.some(r=>r.id===s.receiptId&&
+        (s.trigger==='records'?(r.kind==='documents'||r.kind==='digital'):r.kind==='communications'));
+      });
     }))return null;
   const fallback=c.operators.slice(0,4).map(o=>o.id);
   const chosen=Array.isArray(c.squadIds)&&c.squadIds.length===4&&
