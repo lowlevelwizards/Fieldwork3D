@@ -273,11 +273,11 @@ async function assess(browser,{name,width,height,mobile}){
   const initialCases=JSON.parse(initialDispatchSave).contracts;
   check(initialCases.length===3&&initialCases.every(k=>k.scale==='small'&&k.graph?.nodeId==='opening'),
    name+' opening choices are not compact graph roots');
-  await firstSheet.getByRole('button',{name:'PREPARE TEAM',exact:true}).click();
+  await firstSheet.locator('button.campaign-preflight-member').first().click();
   check(await page.locator('#campaign-tab-personnel').getAttribute('aria-selected')==='true',name+' optional team preparation failed');
   await page.locator('#campaign-panel-personnel .campaign-preparation-return button').click();
   check(await firstSheet.locator('#campaign-preflight-title').textContent()===firstTitle,name+' preparation changed case identity');
-  await firstSheet.getByRole('button',{name:'REVIEW SUPPLIES',exact:true}).click();
+  await firstSheet.getByRole('button',{name:/^SUPPLY · /}).click();
   await page.locator('#campaign-panel-logistics .campaign-preparation-return button').click();
   check(await firstSheet.locator('#campaign-preflight-title').textContent()===firstTitle,name+' supply return changed case identity');
   await page.getByRole('button',{name:'RETURN TO HQ',exact:true}).click();
@@ -323,16 +323,11 @@ async function assess(browser,{name,width,height,mobile}){
    // C1–C4 progressive-disclosure regressions: information stays accessible
    // without forcing every roster and case detail into the initial scroll.
    if(tab==='overview'){
-    check(await page.locator('.campaign-context:not([open])').count()===1,
-     name+' campaign settings must start collapsed');
+    check(await page.locator('.campaign-context-label').count()===1&&await page.locator('.campaign-context').count()===0,
+     name+' campaign identity must be passive metadata');
     check(await page.locator('.campaign-funds .campaign-day').count()===1,
      name+' current day must remain visible');
-    // A campaign context opened by the player must survive later purchases.
-    const contextDisclosure=page.locator('.campaign-context');
-    await contextDisclosure.locator(':scope > summary').click();
-    check(await contextDisclosure.getAttribute('open')!==null,
-     name+' campaign context did not expand');
-    await contextDisclosure.locator('dialog[open] .campaign-detail-back').click();
+    check(await page.locator('.campaign-context-label').isVisible(),name+' campaign identity missing');
    }
    if(tab==='personnel'){
     const row=page.locator('.campaign-person-expand').first();
@@ -400,8 +395,8 @@ async function assess(browser,{name,width,height,mobile}){
       name+' procurement action did not update its authoritative campaign save');
      check(await page.locator('#fieldworkActionToast').isVisible(),
       name+' saved procurement action had no visible acknowledgement');
-     check(await page.locator('.campaign-context').getAttribute('open')===null,
-      name+' closed campaign context reopened after purchase');
+     check(await page.locator('.campaign-context-label').isVisible()&&await page.locator('.campaign-context').count()===0,
+      name+' passive campaign identity changed after purchase');
      check(await page.locator('.campaign-contract-intelligence').first().getAttribute('open')===null,
       name+' closed case information reopened after purchase');
      check(await page.locator('.campaign-uxr-procurement').getAttribute('open')===null,
