@@ -400,14 +400,14 @@ export class CampaignScreen{
  /** Shared lightweight portrait rail uses the actual assigned career IDs.
   * Reuse the existing allocation-free silhouettes until rig thumbnails are available. */
  private campaignTeamRail(c:CampaignState,onSelect?:(id:string|null)=>void){
-  const rail=node('div','campaign-assignment-slots campaign-uxr-squad-grid');
+  const rail=node('div','campaign-assignment-slots campaign-uxr-squad-grid campaign-ce-team-rail');
   for(let i=0;i<4;i++){
    const p=c.operators.find(o=>o.id===c.squadIds[i]);
    const tile=node('div','campaign-uxr-slot');
    const content=onSelect?button('',()=>onSelect(p?.id??null),'campaign-uxr-slot-main'):
     node('div','campaign-uxr-slot-main');
    const unavailable=!p||p.status==='retired'||p.status==='lost';
-   const status=unavailable?(p?.status.toUpperCase()??'UNASSIGNED'):
+   const status=unavailable?(p?.status==='lost'?'MISSING':p?.status.toUpperCase()??'UNASSIGNED'):
     p.recoveryDays>0?p.recoveryDays+'D RECOVERY':'READY';
    if(onSelect)content.setAttribute('aria-label',p?'Review '+p.callsign:'Review empty squad slot');
    const top=node('div','campaign-uxr-slot-top');
@@ -453,7 +453,10 @@ export class CampaignScreen{
   actions.append(button('OPEN HEADQUARTERS',()=>this.home(c,'dispatch')),
    button(lead?'REVIEW FIRST ASSIGNMENT':'REPORT FOR DUTY',()=>{
     this.home(c,'dispatch');
-    if(lead)this.reviewContract(lead,c);
+    if(lead){
+     this.root.querySelector<HTMLButtonElement>('.campaign-overview-primary-action')?.focus({preventScroll:true});
+     this.reviewContract(lead,c,'RETURN TO HQ');
+    }
    },'campaign-primary'));
   main.append(actions,button('REVIEW TEAM & EQUIPMENT',()=>{
    this.homeTab='personnel';this.home(c,'dispatch');
@@ -1396,7 +1399,7 @@ export class CampaignScreen{
    button('CONTINUE DEPLOYMENT · '+campaignIncidentView(c,accepted).title.toUpperCase(),
     this.handlers.resumeContract,'campaign-primary'):
    dispatchHQ&&leadCase?
-    button('REVIEW ASSIGNMENT',()=>this.reviewContract(leadCase,c),'campaign-primary'):
+    button('REVIEW ASSIGNMENT',()=>this.reviewContract(leadCase,c,'RETURN TO HQ'),'campaign-primary'):
    availableContracts.length?
     button('BROWSE CONTRACTS · '+availableContracts.length+' AVAILABLE',
      ()=>activateTab('contracts'),'campaign-primary'):
@@ -1461,8 +1464,11 @@ export class CampaignScreen{
    statusStrip.append(cell);
   }
   if(!dispatchHQ)readiness.append(statusStrip);
-  if(!operations.attention.length)
-   readiness.append(node('p','campaign-readiness-ok','TEAM READY · NO URGENT LOGISTICS ALERTS'));
+  if(!operations.attention.length){
+   if(dispatchHQ&&operations.ready<4)
+    readiness.append(button('REVIEW UNAVAILABLE PERSONNEL',()=>activateTab('personnel'),'campaign-readiness-warning'));
+   else readiness.append(node('p','campaign-readiness-ok','TEAM READY · NO URGENT LOGISTICS ALERTS'));
+  }
   for(const alert of operations.attention){
    const destination=alert.destination;
    const warning=button(alert.label,()=>activateTab(destination),'campaign-readiness-warning');
@@ -2848,7 +2854,7 @@ export class CampaignScreen{
   return card;
  }
  /** Review only information the contract already reveals. Acceptance is a separate action. */
- private reviewContract(contract:Contract,campaign:CampaignState){
+ private reviewContract(contract:Contract,campaign:CampaignState,returnLabel='RETURN TO CONTRACTS'){
   const view=campaignIncidentView(campaign,contract);
   const dossier=dispatchCaseDossier(campaign,contract);
   const prior=document.activeElement instanceof HTMLElement?document.activeElement:null;
@@ -2975,7 +2981,7 @@ export class CampaignScreen{
    panel.insertBefore(warnings,roster);
   }
   const actions=node('div','campaign-preflight-actions');
-  const cancel=button('RETURN TO CONTRACTS',()=>dismiss());
+  const cancel=button(returnLabel,()=>dismiss());
   const deploy=button('ACCEPT & DEPLOY',()=>{
    dismiss();
    this.handlers.chooseContract(contract.id);
