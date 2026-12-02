@@ -1,4 +1,4 @@
-/** AD0–AD8b offline geometry audit. Measures compiled floor geometry rather
+/** AD0–AD8c offline geometry audit. Measures compiled floor geometry rather
  * than family labels, and reports failures instead of dropping them silently.
  * Usage: node --experimental-strip-types scripts/audit-ad-geometry.mjs [samples-per-kind] [scale|all] [compiled|generated|chamfer]
  */
@@ -26,6 +26,8 @@ for(const tier of scales)for(const kind of ARCHITECTURAL_FAMILIES){
     compact:site.planFamily?.startsWith('AD5 compact')??false,
     detached:site.rooms.some(r=>r.structureId)&&!site.rooms.some(r=>r.id==='AD8-LINK-R1'),
     connected:site.rooms.some(r=>r.id==='AD8-LINK-R1'),
+    sharedYards:(site.exteriorZones??[]).filter(z=>z.id.startsWith('ad8-shared-')).length,
+    accessStrips:(site.exteriorZones??[]).filter(z=>z.id.startsWith('ad8-access-')).length,
     angled:site.planFamily?.includes('angled divider')??false,
     history:site.planFamily?.match(/ \/ historic (addition|conversion) /)?.[1]??null,
     circulation:site.planFamily?.match(/^circulation (offset|branch|hub) /)?.[1]??null});
@@ -49,6 +51,8 @@ for(const tier of scales)for(const kind of ARCHITECTURAL_FAMILIES){
   chamferSites:profiles.filter(p=>p.polygonRooms>0).length,
   detachedProperties:mode!=='compiled'?profiles.filter(p=>p.detached).length:null,
   connectedProperties:mode!=='compiled'?profiles.filter(p=>p.connected).length:null,
+  sharedYards:profiles.reduce((a,p)=>a+p.sharedYards,0),
+  secondaryAccessStrips:profiles.reduce((a,p)=>a+p.accessStrips,0),
   diagonalEdges:profiles.reduce((a,p)=>a+p.diagonalEdges,0),
   clippedFloorArea:profiles.reduce((a,p)=>a+p.clippedArea,0),
   circulationPatterns:Object.fromEntries(['offset','branch','hub'].map(pattern=>
