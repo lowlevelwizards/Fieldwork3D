@@ -1,4 +1,4 @@
-/** AD0–AD7a offline geometry audit. Measures compiled floor geometry rather
+/** AD0–AD8a offline geometry audit. Measures compiled floor geometry rather
  * than family labels, and reports failures instead of dropping them silently.
  * Usage: node --experimental-strip-types scripts/audit-ad-geometry.mjs [samples-per-kind] [scale|all] [compiled|generated|chamfer]
  */
@@ -24,6 +24,7 @@ for(const tier of scales)for(const kind of ARCHITECTURAL_FAMILIES){
     compound:site.planFamily?.includes('compound alcove')??false,
     staggered:site.planFamily?.includes('staggered partitions')??false,
     compact:site.planFamily?.startsWith('AD5 compact')??false,
+    detached:site.rooms.some(r=>r.structureId),
     angled:site.planFamily?.includes('angled divider')??false,
     history:site.planFamily?.match(/ \/ historic (addition|conversion) /)?.[1]??null,
     circulation:site.planFamily?.match(/^circulation (offset|branch|hub) /)?.[1]??null});
@@ -45,6 +46,7 @@ for(const tier of scales)for(const kind of ARCHITECTURAL_FAMILIES){
   historicConversions:profiles.filter(p=>p.history==='conversion').length,
   angledDividers:mode!=='compiled'?profiles.filter(p=>p.angled).length:null,
   chamferSites:profiles.filter(p=>p.polygonRooms>0).length,
+  detachedProperties:mode!=='compiled'?profiles.filter(p=>p.detached).length:null,
   diagonalEdges:profiles.reduce((a,p)=>a+p.diagonalEdges,0),
   clippedFloorArea:profiles.reduce((a,p)=>a+p.clippedArea,0),
   circulationPatterns:Object.fromEntries(['offset','branch','hub'].map(pattern=>
