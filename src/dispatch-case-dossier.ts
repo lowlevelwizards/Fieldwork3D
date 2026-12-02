@@ -6,6 +6,7 @@ import type {CampaignState,Contract} from './campaign-state.ts';
 import {isDispatchPilot} from './dispatch-campaign-eligibility.ts';
 import {campaignIncidentView} from './dispatch-incident-view.ts';
 import {dispatchIncidentDefinition,validDispatchCase} from './dispatch-case-contract.ts';
+import {graphCaseCause} from './dispatch-campaign-graph.ts';
 import {selectAuthoredIncidentWording} from './briefing/incident-wording.ts';
 
 export type DispatchLinkedOperation=Readonly<{
@@ -82,7 +83,7 @@ export function dispatchCaseDossier(campaign:CampaignState,
   (related.length>=MAX_LINKS||visited.has(parentId));
  related.reverse();
  return Object.freeze({
-  lead:wording?.lead??'No detailed reported lead retained for this assignment.',
+  lead:graphCaseCause(current)??wording?.lead??'No detailed reported lead retained for this assignment.',
   context:wording?.context??'Only the existing contract objective is confirmed.',
   objective:OBJECTIVES[current.kind],
   site:current.dispatchCase?.archetype?.replace(/-/g,' ').toUpperCase()??
