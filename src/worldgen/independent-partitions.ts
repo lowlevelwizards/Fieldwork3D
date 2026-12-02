@@ -47,6 +47,7 @@ export function staggerRoomPartition(cells:readonly PartitionCell[],
  frontage:{row:number;col:number},seed:number):Room[]|null{
  const original=cells.map(c=>c.room),before=pairs(original);
  const lookup=new Map(cells.map((c,i)=>[c.row+':'+c.col,i]));
+ const maxRow=Math.max(...cells.map(c=>c.row));
  let best:{rooms:Room[];score:number}|undefined;
  for(let i=0;i<cells.length;i++){
   const a=cells[i],j=lookup.get(a.row+':'+(a.col+1));
@@ -54,10 +55,11 @@ export function staggerRoomPartition(cells:readonly PartitionCell[],
   const b=cells[j];
   if(a.row===frontage.row||a.role===b.role||a.room.unitId||b.room.unitId||
     protectedRoles.has(a.role)||protectedRoles.has(b.role))continue;
-  // Both rooms need a solid occupied strip above and below: keep all actual
-  // facade, courtyard and roof boundaries exactly where they were.
-  if([-1,1].some(dr=>!lookup.has((a.row+dr)+':'+a.col)||
-    !lookup.has((a.row+dr)+':'+b.col)))continue;
+  // Both rooms need an occupied strip on each interior row. At the outer
+  //most north/south edge the facade may be resegmented but never moved.
+  if([-1,1].some(dr=>a.row+dr>=0&&a.row+dr<=maxRow&&
+    (!lookup.has((a.row+dr)+':'+a.col)||
+     !lookup.has((a.row+dr)+':'+b.col))))continue;
   for(const delta of [-28,-20,20,28]){
    const aw=a.room.w+delta,bw=b.room.w-delta;
    if(aw<Math.max(100,roomCapacityTarget(a.role).w)||
