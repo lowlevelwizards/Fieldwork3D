@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'src/worldgen/geometry-furnishing-anchors.ts'
+      - 'src/worldgen/zone-furnishing-allocation.ts'
+      - 'src/worldgen/kitchen-workline.ts'
+      - 'src/worldgen/room-contracts.ts'
       - 'src/worldgen/room-furnishing.ts'
       - 'src/worldgen/room-essential-recovery.ts'
       - 'src/worldgen/furniture-density.ts'
