@@ -71,6 +71,7 @@ import {FieldInventoryUndoHistory} from './equipment-field-undo.ts';
 import {recoveredEvidenceSummary} from './breach-optional-intel.ts';
 import {campaignIntelBalance,contractObjectiveIntel,contractThreatIntel,campaignSquadPresent} from './campaign-state.ts';
 import {projectOperationsSummary} from './ui/campaign/operations-summary.ts';
+import {projectCareerReturn} from './ui/campaign/career-return-summary.ts';
 import './campaign-style.css';
 import './ui/campaign-uxr-workspaces.css';
 import {buildQuickLoadoutGroups,loadoutGroupForSlot,QUICK_LOADOUT_GROUPS,
@@ -1496,7 +1497,27 @@ export class CampaignScreen{
      activateTab('personnel');
      if(id&&validOperators.some(o=>o.id===id))selectOperator(id);
     }));
-   priority.append(team,nextCard,readiness);
+   const returned=projectCareerReturn(c);
+   if(returned&&!accepted){
+    const update=node('section','campaign-readiness campaign-uxr-readiness campaign-ce-return');
+    update.append(node('div','campaign-next-action-eyebrow','LATEST RESPONSE · DAY '+returned.day),
+     node('h2','',returned.headline.toUpperCase()),node('h3','',returned.title),
+     node('p','campaign-note',returned.objective));
+    if(returned.evidence!==null)update.append(node('p','campaign-note',
+     returned.evidence+' VERIFIED INTELLIGENCE ITEMS RECOVERED'));
+    if(returned.standingDelta!==null)update.append(node('p','campaign-note',
+     'DEPARTMENT STANDING '+(returned.standingDelta>0?'+':'')+returned.standingDelta));
+    if(returned.funding)update.append(node('p','campaign-note',
+     'OPERATING SUPPORT +'+returned.funding+' CR'));
+    for(const person of returned.recovering)
+     update.append(button(person.name+' · RECOVERING '+person.days+'D',()=>{
+      activateTab('personnel');selectOperator(person.id);
+     }));
+    for(const person of returned.missing)
+     update.append(node('p','campaign-note',person.name+' · MISSING / FATE UNCONFIRMED'));
+    update.append(button('VIEW OPERATION RECORD',()=>activateTab('chronicle')));
+    priority.append(team,update,nextCard,readiness);
+   }else priority.append(team,nextCard,readiness);
   }else{
    priority.append(nextCard,readiness);
    support.append(shortcuts);
