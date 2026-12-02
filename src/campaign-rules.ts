@@ -98,7 +98,7 @@ export function effectiveCampaignRules(campaign:{rules?:CampaignRules}|null):Cam
 }
 export type CampaignContractMission={
  intel:'floor-plan'|'unknown'|'scouted';
- scale:'standard'|'expanded';
+ scale:'standard'|'expanded'|'small';
 };
 export type CampaignDeploymentSettings={intel:IntelMode;scale:SiteScale};
 /** The first real sandbox rule bridge; it does not alter contract identity,
