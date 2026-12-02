@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'src/worldgen/geometry-furnishing-anchors.ts'
+      - 'src/worldgen/geometry-circulation.ts'
+      - 'src/worldgen/circulation-reservations.ts'
+      - 'src/worldgen/prop-orientation.ts'
       - 'src/worldgen/zone-furnishing-allocation.ts'
       - 'src/worldgen/kitchen-workline.ts'
       - 'src/worldgen/room-contracts.ts'
@@ -25,4 +28,4 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npm run check
       - name: Focused geometry and furnishing acceptance
-        run: node --experimental-strip-types --test tests/worldgen-ad9*.test.mjs tests/worldgen-essential-recovery.test.mjs tests/worldgen-25a-serviceable-essentials.test.mjs tests/worldgen-32-02-furniture-density.test.mjs tests/worldgen-zone-furnishing.test.mjs
+        run: node --experimental-strip-types --test tests/worldgen-ad9*.test.mjs tests/worldgen-essential-recovery.test.mjs tests/worldgen-25a-serviceable-essentials.test.mjs tests/worldgen-32-02-furniture-density.test.mjs tests/worldgen-zone-furnishing.test.mjs tests/worldgen-31-01-circulation-reservations.test.mjs
