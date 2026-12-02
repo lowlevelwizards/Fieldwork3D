@@ -198,7 +198,16 @@ export function advanceDispatchGraph(contracts:Contract[],parent:Contract,r:Camp
   if(existing){
    if(existing.graph&&existing.graph.rootId===g.rootId&&
     !existing.graph.sources.some(s=>s.contractId===parent.id)&&existing.graph.sources.length<2)
-    out=out.map(k=>k.id===id?{...k,graph:{...existing.graph!,sources:[...existing.graph!.sources,source]}}:k);
+    out=out.map(k=>{
+     if(k.id!==id)return k;
+     const sources=[...existing.graph!.sources,source];
+     // Corroborating a location authorizes a department floor plan before
+     // commitment. No live enemy or objective coordinates are awarded.
+     const improve=k.status==='available'&&k.deadline>=day&&k.intel==='scouted'&&
+      sources.every(s=>out.some(p=>p.id===s.contractId&&p.status==='completed'));
+     return {...k,...(improve?{intel:'floor-plan' as const}:{}),
+      graph:{...existing.graph!,sources}};
+    });
    continue;
   }
   const root=out.find(k=>k.id===g.rootId);
@@ -267,4 +276,35 @@ export function refreshDispatchInvestigations(c:CampaignState,contracts:Contract
   title:'New investigation',description:'',risk:1,intel:'scouted',objectiveIntel:'approximate',
   reward:470,deadline:day+4,status:'available'};
  return [...out,materialize(base,template,rootId,'opening',[])];
+}
+
+
+/** CG10: derive a scenario circumstance from the revealed, settled case only.
+ * Accepted contracts retain their day and source records during deployment.
+ * No hidden future node, guessed actor identity, or actual threat report. */
+export function graphSituation(c:CampaignState,k:Contract){
+ if(c.rules?.template!=='dispatch'||!k.graph||!validDispatchGraphCase(k.graph,k))return null;
+ const sources=k.graph.sources.map(s=>c.contracts.find(p=>p.id===s.contractId));
+ const unresolved=sources.some(p=>p?.status==='failed');
+ const corroborated=sources.length>1&&sources.every(p=>p?.status==='completed');
+ const daysLeft=Math.max(0,k.deadline-c.day);
+ const actionable=k.status==='available'||k.status==='accepted';
+ const urgent=actionable&&daysLeft<=1;
+ // Time pressure only changes a connected response, not an opening call.
+ const heightened=actionable&&sources.length>0&&(unresolved||urgent);
+ const notes:string[]=[];
+ if(unresolved)notes.push('A related response ended unresolved. Conditions at this property may have changed.');
+ if(corroborated)notes.push('Two completed responses corroborate the location.'+
+  (k.intel==='floor-plan'?' Department floor plan available.':' No additional live threat information confirmed.'));
+ if(urgent)notes.push(daysLeft===0?'Response window closes today.':'Response window closes tomorrow.');
+ if(heightened)notes.push('Allow for a less predictable encounter; the actual occupants and their readiness remain unverified.');
+ return {unresolved,corroborated,urgent,daysLeft,pressure:heightened?'heightened' as const:undefined,notes};
+}
+/** Only a newly generated, accepted campaign mission may receive this context.
+ * Restarts use their stored resolved site and never recalculate the scenario. */
+export function graphEncounterPressure(mode:string,c:CampaignState|null,seed:number|undefined,
+ prebuilt:boolean):'heightened'|undefined{
+ if(mode!=='mission'||!c||prebuilt||!c.activeContractId)return undefined;
+ const job=c.contracts.find(k=>k.id===c.activeContractId&&k.status==='accepted'&&k.seed===seed);
+ return job?graphSituation(c,job)?.pressure:undefined;
 }
