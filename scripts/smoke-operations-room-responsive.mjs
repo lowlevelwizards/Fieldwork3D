@@ -246,6 +246,21 @@ async function assess(browser,{name,width,height,mobile}){
   const initialDispatchSave=await page.evaluate(()=>localStorage.getItem('fieldwork3d.dispatch-campaign.v1'));
   check(!!initialDispatchSave,name+' introduction shown before successful save');
   check(await page.locator('.campaign-ce-team-rail .campaign-uxr-slot').count()===4,name+' introduction roster missing');
+  check(await page.locator('.campaign-ce-team-rail [data-campaign-portrait]').count()===4,
+   name+' real model portrait targets missing');
+  check(await page.locator('.campaign-ce-team-rail .campaign-uxr-silhouette-head').count()===0,
+   name+' placeholder silhouette still mounted');
+  // Explicitly require actual model readback where the browser supports WebGL.
+  // Headless software GL may be unavailable; no false image is manufactured.
+  const supportsGL=await page.evaluate(()=>{
+   const gl=document.createElement('canvas').getContext('webgl2');
+   if(!gl)return false;gl.getExtension('WEBGL_lose_context')?.loseContext();return true;
+  });
+  if(supportsGL)await page.waitForFunction(()=>document.querySelectorAll(
+   '.campaign-ce-team-rail img.campaign-operator-portrait').length===4,{},{timeout:30000});
+  check(await page.locator('.campaign-intro-compact .campaign-creator-actions button').count()===2,
+   name+' redundant introduction actions');
+
   await page.getByRole('button',{name:'REVIEW FIRST ASSIGNMENT',exact:true}).click();
   check(await page.locator('.campaign-preflight[role="dialog"]').count()===1,name+' first assignment review did not open');
   const firstSheet=page.locator('.campaign-preflight[role="dialog"]');
@@ -324,23 +339,19 @@ async function assess(browser,{name,width,height,mobile}){
     await row.locator(':scope > summary').click();
    }
    if(tab==='contracts'){
-    const city=page.locator('.verdigris-map');
-    check(await city.count()===1,name+' missing Verdigris city map');
-    check(await city.locator('.verdigris-map-pin').count()===1,name+' map exposed unrevealed initial properties');
-    const firstLocation=await city.locator('.verdigris-map-pin').getAttribute('aria-label');
-    await city.getByRole('button',{name:'NEXT',exact:true}).click();
-    check(await city.locator('.verdigris-map-pin').getAttribute('aria-label')!==firstLocation,
-     name+' map did not change investigation');
-    await city.locator('.verdigris-map-pin').click();
-    if(mobile){
-     const pin=await city.locator('.verdigris-map-pin').boundingBox();
-     check(pin&&pin.width>=44&&pin.height>=44,name+' map pin tap target too small');
-    }
-    await city.getByRole('button',{name:'REVIEW ASSIGNMENT',exact:true}).click();
-    check(await page.locator('.campaign-preflight[role="dialog"]').count()===1,name+' map case review missing');
+    check(await page.locator('.verdigris-map,.campaign-graph-board').count()===0,
+     name+' redundant case map or investigation browser still mounted');
+    const caseRail=page.locator('.campaign-uxr-case-index');
+    check(await caseRail.locator('button').count()===initialCases.length,name+' case selector missing');
+    await caseRail.locator('button').nth(1).click();
+    check(await caseRail.locator('button').nth(1).getAttribute('aria-current')==='true',
+     name+' case selection failed');
+    await page.locator('.campaign-contract:visible .campaign-contract-review').click();
+    check(await page.locator('.campaign-preflight[role="dialog"]').count()===1,name+' selected case review missing');
     await page.getByRole('button',{name:'RETURN TO CONTRACTS',exact:true}).click();
+    await caseRail.locator('button').first().click();
     check(await page.evaluate(()=>localStorage.getItem('fieldwork3d.dispatch-campaign.v1'))===initialDispatchSave,
-     name+' browsing the city map mutated the saved campaign');
+     name+' browsing cases mutated the saved campaign');
     const caseInfo=page.locator('.campaign-contract-intelligence').first();
     check(await caseInfo.count()===1,name+' no case intelligence disclosure');
     check(await caseInfo.getAttribute('open')===null,name+' case starts expanded');
