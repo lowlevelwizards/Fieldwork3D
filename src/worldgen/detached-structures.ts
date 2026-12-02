@@ -1,3 +1,4 @@
+import {ordinaryDoorOpeningWidth} from '../breach-door-proportions.ts';
 /** AD8a: bounded secondary structures on the same tactical property.
  * Detached buildings are physical rooms with independent exterior access,
  * not large outdoor cover objects. Preserve the original core and FRONT.
@@ -33,7 +34,7 @@ export function addDetachedStructure(site:Site,seed:number):Site|null{
  const w=spec.w,h=spec.h;
  const room:Room={id:'AD8-ANNEX-R1',zoneId:'AD8-ANNEX-R1',structureId:'ANNEX-1',
   x,y,w,h,kind:'room',tone:1,purpose:spec.role};
- const mid=y+h/2,edge=west?x+w:x,half=23;
+ const mid=y+h/2,edge=west?x+w:x,half=ordinaryDoorOpeningWidth('AD8-ANNEX-ENTRY')/2;
  const a=p(edge,mid-half),b=p(edge,mid+half);
  const walls:Segment[]=[
   {a:p(x,y),b:p(x+w,y)},{a:p(x,y+h),b:p(x+w,y+h)},
