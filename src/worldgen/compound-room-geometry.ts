@@ -8,7 +8,7 @@ import {roomSideContacts} from './independent-partitions.ts';
 import {describeGeometry} from './geometry-diversity.ts';
 type Cell={row:number;col:number;role:string;room:Room};
 const recipients=new Set(['living','dining','sales','waiting','reception','lobby','cubicles','storage','stockroom']);
-const donors=new Set(['storage','stockroom','office','break','meeting','pantry','service','parts','supply','staff']);
+const donors=new Set(['storage','stockroom','office','break','meeting','pantry','service','parts','supply','staff','mudroom','utility','maintenance']);
 const openRoles=new Set(['living','kitchen','dining','sales','stockroom','loading',
  'storage','waiting','reception','lobby','hallway','aisle','cubicles','bay','equipment']);
 const sides=['north','west','east','south'] as const;
@@ -43,9 +43,9 @@ export function compoundRoomCells(cells:readonly Cell[],
     (ar.y+ar.h===br.y||br.y+br.h===ar.y);
    if(!horizontal&&!vertical)continue;
    const capacity=roomCapacityTarget(b.role);
-   for(const size of [76,88,100])for(const far of [false,true]){
-    if(horizontal&&(br.h-size<Math.max(96,capacity.d)||br.w<capacity.w))continue;
-    if(vertical&&(br.w-size<Math.max(96,capacity.w)||br.h<capacity.d))continue;
+   for(const size of [72,84,96])for(const far of [false,true]){
+    if(horizontal&&(br.h-size<Math.max(84,capacity.d)||br.w<capacity.w))continue;
+    if(vertical&&(br.w-size<Math.max(84,capacity.w)||br.h<capacity.d))continue;
     if((horizontal?br.w:br.h)<84)continue;
     const reduced={...br},annex={...ar,id:'R'+(cells.length+1),
       x:br.x,y:br.y,w:br.w,h:br.h};
@@ -66,8 +66,8 @@ export function compoundRoomCells(cells:readonly Cell[],
      const free=cells[x].role===cells[y].role&&openRoles.has(cells[x].role);
      return !after.has(key)||((length>=68||free)&&(after.get(key)??0)<Math.min(length,68));
     }))continue;
-    // Never create a narrow new un-walled connection or split an exterior
-    // door frontage into multiple candidate openings.
+    // Never create a narrow new un-walled connection. The frontage row
+    // was excluded above so its authored primary entrance stays intact.
     const rooms=next.map(c=>c.room);
     if(sides.some(side=>roomSideContacts(rooms,rooms.length-1,side).some(s=>{
      if(s.neighbor===undefined||s.hi-s.lo>=68)return false;
