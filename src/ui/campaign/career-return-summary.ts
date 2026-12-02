@@ -22,6 +22,9 @@ export function projectCareerReturn(c:CampaignState){
   Math.max(0,Math.floor(report.intelRecovered)):null;
  return {reportId:report.id,title,headline,day:report.day,
   objective:report.objective?'Objective recorded complete':'Objective recorded incomplete',
+  newInvestigations:c.contracts.filter(k=>k.graph?.nodeId==='opening'&&
+   k.id.startsWith('cg-root-'+(report.day+1)+'-')&&k.status==='available'&&k.deadline>=c.day)
+   .map(k=>({id:k.id,title:caseTitle(k)})),
   evidence,discoveredLeads:graphRecoveredLeads(c,report),standingDelta:report.dispatchCareer?.standingDelta??null,
   recovering:recovering.map(o=>({id:o.id,name:o.callsign,days:o.recoveryDays})),
   missing:missing.map(o=>({id:o.id,name:o.callsign})),
