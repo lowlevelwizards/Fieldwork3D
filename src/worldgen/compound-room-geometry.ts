@@ -26,6 +26,19 @@ function contacts(cells:readonly Cell[],alias?:number){
   }
  return map;
 }
+function groupGeometry(cells:readonly Cell[],start:number){
+ const rooms=cells.map(c=>c.room),role=cells[start].role,seen=new Set<number>();
+ const pending=[start];
+ while(pending.length){
+  const i=pending.pop()!;
+  if(seen.has(i))continue;
+  seen.add(i);
+  for(const side of sides)for(const span of roomSideContacts(rooms,i,side))
+   if(span.neighbor!==undefined&&cells[span.neighbor].role===role&&!seen.has(span.neighbor))
+    pending.push(span.neighbor);
+ }
+ return describeGeometry([...seen].map(i=>rooms[i]));
+}
 export function compoundRoomCells(cells:readonly Cell[],
  frontage:{row:number;col:number},seed:number):Cell[]|null{
  if(cells.some(c=>c.room.unitId))return null;
@@ -60,6 +73,10 @@ export function compoundRoomCells(cells:readonly Cell[],
     if(describeGeometry([ar,annex]).concaveCorners!==1)continue;
     const next=cells.map((c,k)=>({...c,room:k===j?reduced:{...c.room}}));
     next.push({row:-1,col:-1,role:a.role,room:annex});
+    // Check the entire connected zone, not only the two local rectangles.
+    // An already-adjacent same-role room could otherwise fill the new recess.
+    const oldZone=groupGeometry(cells,i),newZone=groupGeometry(next,i);
+    if(newZone.concaveCorners<=oldZone.concaveCorners)continue;
     const after=contacts(next,i);
     if([...before].some(([key,length])=>{
      const [x,y]=key.split(':').map(Number);
