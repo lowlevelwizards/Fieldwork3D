@@ -10,7 +10,7 @@ import type {ObjectiveIntelLevel} from './breach-objective-intel.ts';
 import {currentDispatchReference,effectiveDispatchSetup,validDispatchSetup,type DispatchCampaignSetupV1} from './dispatch-campaign-setup.ts';
 import {validDispatchCase,type DispatchCaseV1} from './dispatch-case-contract.ts';
 import {assignDispatchCase} from './dispatch-case-selection.ts';
-import {advanceDispatchGraph,validDispatchGraphCase,type DispatchGraphCaseV1} from './dispatch-campaign-graph.ts';
+import {advanceDispatchGraph,validDispatchGraphCase,refreshDispatchInvestigations,MAX_GRAPH_ROOTS,MAX_GRAPH_NODES,type DispatchGraphCaseV1} from './dispatch-campaign-graph.ts';
 import {advanceDispatchDepartment,initialDispatchDepartment,
  validDispatchDepartment,validDispatchCareerReceipt,
  type DispatchDepartmentV1,type DispatchCareerReceiptV1}
@@ -237,7 +237,9 @@ export function createContracts(seed:number,day:number,existing:readonly Contrac
  const archive=[...settled.filter(c=>c.graph),...settled.filter(c=>!c.graph).slice(-80)];
  const active=existing.filter(c=>c.status==='available'||c.status==='accepted');
  const offers:Contract[]=[...active];
- for(let i=0;offers.filter(c=>c.status==='available').length<3&&i<20;i++){
+ const needsIndependent=dispatch&&existing.some(k=>k.graph);
+ for(let i=0;i<20&&(offers.filter(c=>c.status==='available').length<3||
+  (needsIndependent&&!offers.some(k=>!k.graph&&!k.followUpOf&&k.status==='available'&&k.deadline>=day)));i++){
   const s=hash(seed^Math.imul(day+i,0x9e3779b9))||1;
   const id='ct-'+day+'-'+i+'-'+s.toString(16);
   if(offers.some(c=>c.id===id))continue;
@@ -356,8 +358,8 @@ export function readCampaign(raw:string|null):CampaignState|null{
         !validDispatchCase(contract.dispatchCase,contract.kind))))return null;
   }
   const graphRows=c.contracts.filter(k=>k.graph);
-  if(graphRows.length>15||new Set(graphRows.map(k=>k.id)).size!==graphRows.length||
-    new Set(graphRows.map(k=>k.graph!.rootId)).size>3||graphRows.some(k=>{
+  if(graphRows.length>MAX_GRAPH_NODES||new Set(graphRows.map(k=>k.id)).size!==graphRows.length||
+    new Set(graphRows.map(k=>k.graph!.rootId)).size>MAX_GRAPH_ROOTS||graphRows.some(k=>{
      const g=k.graph!;
      const root=graphRows.find(row=>row.id===g.rootId);
      return !root||root.graph?.templateId!==g.templateId||
@@ -693,8 +695,8 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
    ...(departmentCycle?{dispatchCareer:departmentCycle.receipt}:{})}].slice(-200),
   journal:[...c.journal,...r.events,...careerEvents].slice(-1000),
   appliedResults:[...c.appliedResults,r.id].slice(-500),
-  contracts:createContracts(c.seed,day,contracts,pressure,
-    c.rules?.template==='dispatch')};
+  contracts:refreshDispatchInvestigations(c,createContracts(c.seed,day,contracts,pressure,
+    c.rules?.template==='dispatch'),day)};
 }
 
 /** Supplies are counted in actual rounds; no infinite free resupply. */
