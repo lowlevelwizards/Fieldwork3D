@@ -20,6 +20,7 @@ import {tacticalFurnitureFamily} from './room-ballistic-furnishing.ts';
 import {createTacticalFurnishingEvaluator} from './tactical-furnishing-evaluator.ts';
 import {placeServiceQueues} from './service-queue-layout.ts';
 import {planKitchenWorklines} from './kitchen-workline.ts';
+import {geometryCirculationRoom} from './geometry-circulation.ts';
 import {circulationReservations,overlapsCirculationReservation} from './circulation-reservations.ts';
 type Anchor='nw'|'ne'|'sw'|'se'|'west'|'east'|'center';
 type Item={id:string;anchor:Anchor};
@@ -229,7 +230,8 @@ export function furnishRooms(site:Site,seed:number):Site{
  const openingCenters=(site.openings??[]).map(d=>({x:(d.a.x+d.b.x)/2,
    y:(d.a.y+d.b.y)/2}));
  const mandatoryThroughRoutes=reservedCirculation.filter(r=>
-   r.kind==='through-route'&&['apartment','townhouse','motel','office'].includes(site.archetype??''));
+   r.kind==='through-route'&&(['apartment','townhouse','motel','office'].includes(site.archetype??'')||
+    site.rooms.some(room=>room.id===r.roomId&&geometryCirculationRoom(site,room))));
  // Preserve architectural sills and outdoor fixtures while furnishing interiors.
  const output:Obstacle[]=[...site.cover];
  const furnishingIssues:NonNullable<Site['furnishingIssues']>=[];
