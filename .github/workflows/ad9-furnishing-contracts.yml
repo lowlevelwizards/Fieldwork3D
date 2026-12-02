@@ -1,0 +1,25 @@
+name: AD9 geometry-aware furnishing contracts
+on:
+  pull_request:
+    paths:
+      - 'src/worldgen/geometry-furnishing-anchors.ts'
+      - 'src/worldgen/room-furnishing.ts'
+      - 'src/worldgen/room-essential-recovery.ts'
+      - 'src/worldgen/furniture-density.ts'
+      - 'src/worldgen/fixture-service-clearance.ts'
+      - 'tests/worldgen-ad9*.test.mjs'
+      - '.github/workflows/ad9-furnishing-contracts.yml'
+  workflow_dispatch:
+jobs:
+  furnishing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-audit --no-fund
+      - run: npm run check
+      - name: Focused geometry and furnishing acceptance
+        run: node --experimental-strip-types --test tests/worldgen-ad9*.test.mjs tests/worldgen-essential-recovery.test.mjs tests/worldgen-25a-serviceable-essentials.test.mjs tests/worldgen-32-02-furniture-density.test.mjs tests/worldgen-zone-furnishing.test.mjs
