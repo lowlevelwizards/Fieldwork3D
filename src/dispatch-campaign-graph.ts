@@ -63,6 +63,9 @@ export type DispatchGraphCaseV1={version:1;templateId:TemplateId;rootId:string;
  nodeId:NodeId;sources:Source[]};
 const legacyIds:TemplateId[]=['shop-response','house-response','apartment-response','townhouse-response','warehouse-response','office-response'];
 const ids:TemplateId[]=['retail-trace-v2','welfare-trace-v2','apartment-response','townhouse-response','shipment-trace-v2','office-response'];
+/** CG11: bounded campaign days, not wall clock. Keep policy centralized. */
+export const GRAPH_PACING=Object.freeze({openingWindow:2,openingStagger:1,
+ branchWindow:5,unresolvedWindow:4,conclusionWindow:6,arrivalWindow:4,arrivalCadence:3});
 const nodeIds:readonly NodeId[]=['opening','records','contact','conclusion','verification'];
 const templateFor=(id:TemplateId):Template=>TEMPLATES[id];
 const edgesFor=(id:TemplateId)=>templateFor(id).edges??defaultEdges;
@@ -111,7 +114,8 @@ export function graphOpeningOffers(c:CampaignState,legacy=false):CampaignState{
  const replacements=new Map(open.map((k,i)=>{
   const template=pool[(offset+i)%pool.length];
   return [k.id,materialize({...k,region:'Verdigris City',intel:'floor-plan',
-   objectiveIntel:'confirmed',reward:470,deadline:c.day+2},template,k.id,'opening',[])];
+   objectiveIntel:'confirmed',reward:470,
+   deadline:c.day+GRAPH_PACING.openingWindow+(legacy?0:i*GRAPH_PACING.openingStagger)},template,k.id,'opening',[])];
  }));
  return {...c,contracts:c.contracts.map(k=>replacements.get(k.id)??k)};
 }
@@ -217,7 +221,9 @@ export function advanceDispatchGraph(contracts:Contract[],parent:Contract,r:Camp
    hash(parent.seed^hash(day)^hash(nodeIds.indexOf(target.id)+97))||1;
   const base:Contract={id,seed,kind:'intel',scale:'standard',region:parent.region,
    title:'Related inquiry',description:'',risk:2,intel:'scouted',objectiveIntel:'approximate',
-   reward:target.id==='conclusion'?930:700,deadline:day+5,status:'available'};
+   reward:target.id==='conclusion'?930:700,
+   deadline:day+(target.id==='conclusion'?GRAPH_PACING.conclusionWindow:
+    r.outcome==='failure'?GRAPH_PACING.unresolvedWindow:GRAPH_PACING.branchWindow),status:'available'};
   out.push(materialize(base,g.templateId,g.rootId,target.id,[source]));
  }
  return out;
@@ -244,7 +250,7 @@ export function refreshDispatchInvestigations(c:CampaignState,contracts:Contract
  if(activeRoots.size>=MAX_ACTIVE_INVESTIGATIONS)return contracts;
  // Periodic fresh incident; do not leave a career with no open investigations.
  // Settlement calls this once per day. A stable ID also makes retry harmless.
- if(activeRoots.size>0&&(day-1)%3!==0)return contracts;
+ if(activeRoots.size>0&&(day-1)%GRAPH_PACING.arrivalCadence!==0)return contracts;
  const seed=hash(c.seed^hash(day)^0x61e4b7ad)||1;
  const rootId='cg-root-'+day+'-'+seed.toString(16);
  if(contracts.some(k=>k.id===rootId))return contracts;
@@ -274,7 +280,7 @@ export function refreshDispatchInvestigations(c:CampaignState,contracts:Contract
  const template=Array.from({length:ids.length},(_,i)=>ids[(offset+i)%ids.length]).find(id=>!used.has(id))??ids[offset];
  const base:Contract={id:rootId,seed,kind:'clear',scale:'small',region:'Verdigris City',
   title:'New investigation',description:'',risk:1,intel:'scouted',objectiveIntel:'approximate',
-  reward:470,deadline:day+4,status:'available'};
+  reward:470,deadline:day+GRAPH_PACING.arrivalWindow,status:'available'};
  return [...out,materialize(base,template,rootId,'opening',[])];
 }
 
