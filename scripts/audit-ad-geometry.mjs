@@ -1,4 +1,4 @@
-/** AD0–AD8c offline geometry audit. Measures compiled floor geometry rather
+/** AD0–AD8d offline geometry audit. Measures compiled floor geometry rather
  * than family labels, and reports failures instead of dropping them silently.
  * Usage: node --experimental-strip-types scripts/audit-ad-geometry.mjs [samples-per-kind] [scale|all] [compiled|generated|chamfer]
  */
@@ -6,6 +6,7 @@ import {ARCHITECTURAL_FAMILIES} from '../src/worldgen/architectural-program.ts';
 import {generateSite} from '../src/breach-site.ts';
 import {compileArchitecturalSite} from '../src/worldgen/architectural-compiler.ts';
 import {describeRoomGeometry} from '../src/worldgen/geometry-diversity.ts';
+import {describeProperty} from '../src/worldgen/property-topology.ts';
 const n=Number(process.argv[2]??12);
 if(!Number.isInteger(n)||n<1||n>100)throw Error('samples per kind must be 1–100');
 const scale=process.argv[3]??'medium';
@@ -20,7 +21,10 @@ for(const tier of scales)for(const kind of ARCHITECTURAL_FAMILIES){
  for(let seed=0;seed<n;seed++){
   try{
    const site=mode!=='compiled'?generateSite(seed,tier,undefined,{}, {archetype:kind,vehiclePlacement:false,chamferPilot:mode==='chamfer'}):compileArchitecturalSite(kind,seed,tier);
-   profiles.push({...describeRoomGeometry(site.rooms),wing:site.planFamily?.includes('outer wing')??false,
+   const property=describeProperty(site);
+   profiles.push({...describeRoomGeometry(site.rooms),
+    annexOccupied:property.structures.some(s=>s.id!=='PRIMARY'&&s.occupants>0),
+    interStructureLinks:property.links.length,wing:site.planFamily?.includes('outer wing')??false,
     compound:site.planFamily?.includes('compound alcove')??false,
     staggered:site.planFamily?.includes('staggered partitions')??false,
     compact:site.planFamily?.startsWith('AD5 compact')??false,
@@ -53,6 +57,8 @@ for(const tier of scales)for(const kind of ARCHITECTURAL_FAMILIES){
   connectedProperties:mode!=='compiled'?profiles.filter(p=>p.connected).length:null,
   sharedYards:profiles.reduce((a,p)=>a+p.sharedYards,0),
   secondaryAccessStrips:profiles.reduce((a,p)=>a+p.accessStrips,0),
+  occupiedAnnexes:profiles.filter(p=>p.annexOccupied).length,
+  interStructureLinks:profiles.reduce((a,p)=>a+p.interStructureLinks,0),
   diagonalEdges:profiles.reduce((a,p)=>a+p.diagonalEdges,0),
   clippedFloorArea:profiles.reduce((a,p)=>a+p.clippedArea,0),
   circulationPatterns:Object.fromEntries(['offset','branch','hub'].map(pattern=>
