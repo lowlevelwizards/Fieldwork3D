@@ -2957,6 +2957,11 @@ export class CampaignScreen{
      'MISSING · FATE UNCONFIRMED':member.status==='retired'?
      'RETIRED':member.recoveryDays>0?
      'RECOVERING '+member.recoveryDays+' DAYS':'READY')));
+   if(dispatch&&member.status!=='lost'&&member.status!=='retired'){
+    const edit=button('KIT',()=>fix('personnel',member.id,true),'campaign-preflight-kit');
+    edit.setAttribute('aria-label','Prepare '+member.callsign+' equipment for this assignment');
+    person.append(edit);
+   }
    roster.append(person);
   }
   if(!assigned.length)roster.append(node('p','campaign-note','NO SQUAD ASSIGNED'));
@@ -2983,12 +2988,6 @@ export class CampaignScreen{
    prep.append(button('PREPARE TEAM',()=>fix('personnel')),
     button('REVIEW SUPPLIES',()=>fix('logistics')));
    panel.append(prep);
-   for(const member of assigned){
-    if(member.status==='lost'||member.status==='retired')continue;
-    const edit=button('EDIT '+member.callsign+' KIT',()=>fix('personnel',member.id,true));
-    edit.setAttribute('aria-label','Prepare '+member.callsign+' equipment for this assignment');
-    roster.append(edit);
-   }
   }
   const cautions:string[]=[];
   if(assigned.length<4)cautions.push('Only '+assigned.length+' of 4 squad slots filled');
