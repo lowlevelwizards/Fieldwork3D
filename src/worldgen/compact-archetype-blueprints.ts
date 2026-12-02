@@ -17,7 +17,7 @@ const compact:Record<BuildingArchetype,Spec>={
    ['bedroom','bathroom'],['kitchen','dining'],['living',null]]},
  apartment:{family:'single flat with recessed service end',widths:[150,120,115],depths:[128,142],
   front:{col:0,row:1},cells:[
-   ['bedroom','bathroom','closet'],['living','kitchen',null]]},
+   ['bedroom','bathroom',null],['living','kitchen','closet']]},
  retail:{family:'corner sales floor and rear stock wing',widths:[156,174,115],depths:[136,140],
   front:{col:1,row:1},cells:[
    ['stockroom','sales','storage'],[null,'sales','checkout']]},
