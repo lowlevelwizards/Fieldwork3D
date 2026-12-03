@@ -52,6 +52,7 @@ export function renderStructuredMissionDetails(input:{
    ['OBJECTIVE',stats.objective?'SECURED':'NOT COMPLETED'],
    ['SURVIVORS',String(stats.survived)+' / '+stats.squad.length],
    ['CASUALTIES',String(stats.casualties)],
+   ...(stats.handoverCompleted?[['HANDED OVER ON SITE',String(stats.handedOverPersonnel)] as [string,string]]:[]),
    ['EXTRACTED',String(stats.operationOutcome.extractedOperatorIds.length)],
    ['EVACUATED CASUALTIES',String(stats.operationOutcome.evacuatedCasualtyIds.length)],
    ['LEFT BEHIND',String(stats.operationOutcome.leftBehindOperatorIds.length)]
@@ -67,10 +68,15 @@ export function renderStructuredMissionDetails(input:{
    ['INTELLIGENCE RECOVERED',String(counts.intelligenceRecovered)]
   ]));
  }
+ if(stats.handoverCompleted)root.append(section('SUSPECT CONDITION AT HANDOVER',[
+   ['DECEASED',String(stats.suspectCloseout.deceased)],
+   ['SURRENDERED, NOT RESTRAINED',String(stats.suspectCloseout.unsecuredSurrenders)],
+   ['CRITICAL',String(stats.suspectCloseout.critical)]
+ ]));
  if(stats.optionalIntel.total>0)root.append(section('OPTIONAL INTELLIGENCE',[
    ['DISCOVERED',String(stats.optionalIntel.discovered)+' / '+stats.optionalIntel.total],
    ['COLLECTED · FINAL',String(stats.optionalIntel.collected)],
-   ['PHYSICALLY RECOVERED',String(stats.optionalIntel.recovered)],
+   [stats.handoverCompleted?'RECOVERED BY SUPPORT / TEAM':'PHYSICALLY RECOVERED',String(stats.optionalIntel.recovered)],
    ['CAMPAIGN CREDIT',campaignMode==='mission'?
      String(stats.optionalIntel.recovered)+' INTEL BEFORE RESOURCE CAP':
      'QUICK PLAY · SCORE ONLY']
@@ -91,7 +97,7 @@ export function renderStructuredMissionDetails(input:{
    const capped=component.label==='SCORE LIMIT'&&component.amount<0;
    row.append(make('dt','',capped?'SCORE CAPPED AT 100':component.label),
      make('dd','',capped?
-       String(stats.score-component.amount)+' → '+stats.score:
+       String(100-component.amount)+' → 100':
        (component.amount>0?'+':'')+component.amount));
    ledger.append(row);
   }
@@ -154,10 +160,11 @@ export function renderStructuredMissionDetails(input:{
      timelineTime(pace.firstShotAt)],
    ['OBSERVED OBJECTIVE',pace.objectiveAt===null?'—':
      timelineTime(pace.objectiveAt)],
-   ['RECORDED EXTRACTION',pace.extractionAt===null?'—':
-     timelineTime(pace.extractionAt)],
+   stats.handoverCompleted?['RECORDED HANDOVER',timelineTime(stats.time)]:
+    ['RECORDED EXTRACTION',pace.extractionAt===null?'—':timelineTime(pace.extractionAt)],
    ['CONTACT → OBJECTIVE',metric(pace.contactToObjective,'s')],
-   ['OBJECTIVE → EXIT',metric(pace.objectiveToExtraction,'s')]
+   stats.handoverCompleted?['OBJECTIVE → HANDOVER',metric(pace.objectiveAt===null?null:Math.max(0,stats.time-pace.objectiveAt),'s')]:
+    ['OBJECTIVE → EXIT',metric(pace.objectiveToExtraction,'s')]
  ]));
  // Final observed mission outcome is separate from the force/harm review.
  // SECURED WITHOUT RESTRAINT, physically restrained and actively escorted

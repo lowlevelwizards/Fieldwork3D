@@ -5,6 +5,8 @@
 import {pairInExtraction} from './breach-transport-gameplay.ts';
 import {releaseTransport} from './breach-transport-custody.ts';
 import type {Session,TeamActor} from './breach-game.ts';
+import {activeCombatant} from './breach-suspect-operational-state.ts';
+import {captureVitalStatus,livingCaptureStatus} from './breach-capture-vitals.ts';
 
 export type OperationDisposition='completed'|'withdrawn'|'overwhelmed'|'failed';
 export type OperationOutcome={
@@ -34,6 +36,30 @@ export function canConcludeWithdrawal(s:Pick<Session,
  const mobile=s.operators.filter(a=>a.side==='blue'&&a.health>0);
  if(!mobile.length)return s.extractedOperators?.some(a=>a.health>0)??false;
  return mobile.every(a=>inExtraction(s,a.p));
+}
+/** Dispatch never auto-finishes at the exit; an explicit withdrawal still works. */
+export function operationExitAuthorized(s:Pick<Session,
+ 'manualCloseout'|'operators'|'scenario'|'withdrawalRequested'|'extractedOperators'|'missingRecoveryTargetId'>):boolean{
+ return s.manualCloseout&&!s.missingRecoveryTargetId?canConcludeWithdrawal(s):
+  (!s.withdrawalRequested||canConcludeWithdrawal(s));
+}
+/** Fixed-tick on-site closeout. Intent never bypasses actual objective/custody facts. */
+export function canHandOverScene(s:Session):boolean{
+ if(s.phase!=='running'||!s.started||s.site?.training||!s.manualCloseout||
+   !s.handoverRequested||s.withdrawalRequested||s.missingRecoveryTargetId||s.mission!=='extract')return false;
+ if(!s.operators.some(a=>a.side==='blue'&&a.health>0)||
+   s.operators.some(a=>a.side==='red'&&activeCombatant(a)))return false;
+ if(s.missionType==='capture'){
+   const target=s.operators.find(a=>a.side==='red'&&a.id===s.captureTarget);
+   return !!target&&s.captureSecured&&livingCaptureStatus(captureVitalStatus(target))&&
+    (target.health<=0||target.restrained===true);
+ }
+ if(s.missionType==='rescue'){
+   const person=s.civilians.find(c=>c.rescueTarget);
+   return person?person.health>0&&(person.state==='compliant'||person.state==='escorted'||!!person.carriedById):!!s.rescue;
+ }
+ if(s.missionType==='intel')return deployedTeam(s).some(a=>a.id===s.intelCarrierId&&a.health>0);
+ return true;
 }
 export function requestWithdrawal(s:Pick<Session,
  'phase'|'site'|'started'|'withdrawalRequested'>):boolean{
@@ -114,14 +140,14 @@ export function commitIndividualExtractions(s:Session):TeamActor[]{
 
 export function deriveOperationOutcome(s:Pick<Session,
  'phase'|'mission'|'operators'|'scenario'|
- 'withdrawalCompleted'|'extractedOperators'>):OperationOutcome{
+ 'withdrawalCompleted'|'extractedOperators'|'handoverCompleted'>):OperationOutcome{
  const active=s.operators.filter(a=>a.side==='blue');
  const archived=s.extractedOperators??[];
  const extracted=[...archived.filter(a=>a.health>0),
-  ...active.filter(a=>a.health>0&&inExtraction(s,a.p))];
+  ...active.filter(a=>!s.handoverCompleted&&a.health>0&&inExtraction(s,a.p))];
  const evacuated=[...archived.filter(a=>a.health<=0),
-  ...active.filter(a=>a.health<=0&&inExtraction(s,a.p))];
- const accounted=new Set([...extracted,...evacuated].map(a=>a.id));
+  ...active.filter(a=>!s.handoverCompleted&&a.health<=0&&inExtraction(s,a.p))];
+ const accounted=new Set([...extracted,...evacuated,...(s.handoverCompleted?active:[])].map(a=>a.id));
  const disposition:OperationDisposition=s.phase==='won'?'completed':
   s.withdrawalCompleted===true&&s.phase==='lost'?'withdrawn':
   [...active,...archived].every(a=>a.health<=0)?'overwhelmed':'failed';

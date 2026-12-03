@@ -158,7 +158,7 @@ export function createBreachReplayLibraryController(config:ReplayLibraryHooks){
     ui.replaySaveArchive.disabled=view.busy||saved;
     ui.replaySaveArchive.textContent=saved?'SAVED TO LIBRARY':'SAVE REPLAY';
   }
-  async function saveCurrentReplay():Promise<void>{
+  async function saveCurrentReplay(archiveId?:string):Promise<void>{
     const recorder=config.getRecorder();
     if(view.busy||recorder.frames.length<2)return;
     if(activeSavedReplayId||savedRecordingIds.has(recorder)){
@@ -168,9 +168,9 @@ export function createBreachReplayLibraryController(config:ReplayLibraryHooks){
     view.busy=true;syncSavedButtons();
     try{
       const createdAt=Date.now();
-      const id='replay-'+createdAt.toString(36)+'-'+
-        Math.random().toString(36).slice(2,9);
-      await saveReplayArchive(captureReplayArchive(recorder,id,createdAt));
+      const id=archiveId??('replay-'+createdAt.toString(36)+'-'+
+        Math.random().toString(36).slice(2,9));
+      await saveReplayArchive(captureReplayArchive(recorder,id,createdAt),!!archiveId);
       savedRecordingIds.set(recorder,id);
       if(config.isReplaying())activeSavedReplayId=id;
       const bookmarks=config.getBookmarks();

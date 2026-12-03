@@ -65,11 +65,14 @@ export type CampaignFlowHooks={
  getScale:()=>SiteScale;setScale:(value:SiteScale)=>void;
  getSession:()=>Session;getSelected:()=>string;isReplaying:()=>boolean;
  siteSize:HTMLButtonElement;siteSettings:HTMLElement;briefingRoster:HTMLElement;
+ handoverAnchor?:HTMLButtonElement;
  refreshHud:()=>void;randomSeed:()=>number;
  resetContract:(job:CampaignState['contracts'][number])=>void;
  launchQuickPlay:()=>void|Promise<void>;
  launchTraining:()=>void;
  openReplayLibrary:()=>void;openMenuStudio:()=>void;
+ archiveCampaignReplay?:(id:string)=>void;
+ openCampaignReplay?:(id:string)=>void;
  openStudio:(id:string)=>void;openArsenal:(id:string)=>void;
  tryStudioEquipment?:(id:string,fallback:()=>void)=>boolean;
  showBriefing:()=>void;
@@ -107,6 +110,7 @@ function recordCompletedOperation(){
     id:'operation-'+currentCampaign.activeContractId,contractId:currentCampaign.activeContractId,
     day:currentCampaign.day,outcome:state.phase==='won'?'success':'failure',
     grade:stats.grade,elapsed:stats.time,
+    ...(config.archiveCampaignReplay?{replayId:'career-'+(currentCampaign.seed>>>0).toString(16)+'-'+currentCampaign.day}:{}),
     disposition:stats.operationOutcome.disposition,
     objectiveSecured:stats.operationOutcome.objectiveSecured,
     ...(stats.missingPersonRecovery?{
@@ -115,12 +119,13 @@ function recordCompletedOperation(){
     intelRecovered:stats.optionalIntel.recovered,
     recoveredEvidence:recoveredIntelReceipts(state.optionalIntel,stats.optionalIntel.itemIds),
     intelRecoveryBy:Object.fromEntries(members.flatMap(member=>{
-      const n=state.optionalIntel.filter(item=>item.collectedBy===member.id&&
+      const n=state.handoverCompleted?0:state.optionalIntel.filter(item=>item.collectedBy===member.id&&
         stats.optionalIntel.itemIds.includes(item.id)).length;
       return n?[[careerId(member.id),n]]:[];
     })),
     extractedIds:stats.operationOutcome.extractedOperatorIds.map(careerId),
     leftBehindIds:stats.operationOutcome.leftBehindOperatorIds.map(careerId),
+    ...(state.handoverCompleted?{handedOverIds:state.operators.filter(a=>a.side==='blue'&&a.deathAt==null).map(a=>careerId(a.id))}:{}),
     ...(isDispatchPilot(currentCampaign)?
       {dispatchForce:dispatchForceHistory(stats.forceReview)}:{}),
     participatingIds:members.map(a=>careerId(a.id)),
@@ -149,7 +154,9 @@ function recordCompletedOperation(){
      loadedMagazineId:a.insertedMagazineId
     }))
    };
-   config.setCampaign(resolveOperation(currentCampaign,result));config.saveCampaign();return;
+   config.setCampaign(resolveOperation(currentCampaign,result));config.saveCampaign();
+   if(result.replayId)config.archiveCampaignReplay?.(result.replayId);
+   return;
   }
   const stats=debrief(state);
   const record:OperationRecord={
@@ -175,9 +182,26 @@ function recordCompletedOperation(){
    if(state.pendingExtractionIds)state.pendingExtractionIds.length=0;
    showFieldworkActionFeedback('Withdrawal cancelled; already-extracted personnel remain evacuated');
   }else if(requestWithdrawal(state)){
+   state.handoverRequested=false;
    showFieldworkActionFeedback('Withdrawal ordered — move all mobile operators to extraction');
   }
   config.refreshHud();
+ });
+ const handover=document.createElement('button');
+ handover.type='button';handover.id='campaignHandoverButton';handover.hidden=true;
+ handover.textContent='HAND OVER SCENE';
+ if(config.handoverAnchor){handover.className='header-settings';config.handoverAnchor.before(handover);}
+ else config.siteSettings.append(handover);
+ handover.addEventListener('click',async()=>{
+  const state=config.getSession();
+  if(config.isReplaying()||config.getMode()!=='mission'||!state.manualCloseout||
+     state.missingRecoveryTargetId||state.mission!=='extract'||state.withdrawalRequested)return;
+  if(state.handoverRequested){state.handoverRequested=false;config.refreshHud();return;}
+  if(state.phase!=='planning'){showFieldworkActionFeedback('PAUSE BEFORE HANDOVER');return;}
+  if(!await confirmFieldworkAction({title:'Hand over scene?',message:
+   'Support will assume responsibility for the secured scene, identified evidence and casualties. Unresolved custody and injuries remain in the report. You may continue searching instead.',confirmLabel:'HAND OVER SCENE'}))return;
+  if(config.getSession()!==state||state.phase!=='planning'||state.mission!=='extract'||state.withdrawalRequested)return;
+  state.handoverRequested=true;showFieldworkActionFeedback('HANDOVER REQUESTED — PRESS GO');config.refreshHud();
  });
  const extractSelected=document.createElement('button');
  extractSelected.type='button';extractSelected.id='campaignExtractSelectedButton';
@@ -335,6 +359,7 @@ const campaignScreen=new CampaignScreen({
  quickPlay:()=>{void config.launchQuickPlay();},
  training:()=>config.launchTraining(),
  openReplayLibrary:()=>config.openReplayLibrary(),
+ openCampaignReplay:id=>config.openCampaignReplay?.(id),
  openMenuStudio:()=>config.openMenuStudio(),
  chooseContract:(id)=>{
   const previous=model.campaign;
@@ -521,6 +546,7 @@ export function campaignCarryPreflight(campaign:CampaignState):string|null{
  return null;
 }
 export function applyCampaignRosterToSession(session:Session,campaign:CampaignState,carryMode?:'unified'):void{
+ session.manualCloseout=campaign.rules?.template==='dispatch'&&!session.site?.training;
  const snapshots=new Map<string,DeploymentInventorySnapshot>();
  if(carryMode==='unified')for(const a of team(session)){
   const m=tacticalSlotOperator(campaign,a.id);

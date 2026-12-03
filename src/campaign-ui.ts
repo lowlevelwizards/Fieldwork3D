@@ -91,6 +91,7 @@ export type CampaignHandlers={
  exportDispatch:()=>void;
  exportSandbox:()=>void;showMenu:()=>void;
  openReplayLibrary:()=>void;openMenuStudio:()=>void;
+ openCampaignReplay?:(id:string)=>void;
  chooseContract:(id:string)=>void;resumeContract:()=>void;
  reconContract:(id:string)=>void;
  researchThreat?:(id:string)=>void;
@@ -1102,7 +1103,11 @@ export class CampaignScreen{
    }
   };
   selectStock(this.selectedSupplyIndex);
-  supplyPanel.append(purchases,squadReplenish);
+  if(c.rules?.template==='dispatch'){
+   const routine=node('details','campaign-uxr-refill-breakdown');
+   routine.append(node('summary','','OPTIONAL STOCK MANAGEMENT'),purchases,squadReplenish);
+   supplyPanel.append(node('p','campaign-note','Department issue, routine repairs and medical supplies are restored automatically between deployments. Recovery time still applies.'),routine);
+  }else supplyPanel.append(purchases,squadReplenish);
   logisticsWorkspace.append(supplyPanel);
   const inventory=node('div','campaign-armory');
   inventory.append(node('h2','','FIELD ARMORY'));
@@ -1399,6 +1404,8 @@ export class CampaignScreen{
    facts.append(node('span','','GRADE '+report.grade),
     node('span','',report.participatingIds.length+' OPERATORS'));
    article.append(facts);
+   if(report.replayId&&this.handlers.openCampaignReplay)article.append(button('WATCH REPLAY',
+    ()=>this.handlers.openCampaignReplay?.(report.replayId!),'campaign-landing-link'));
    if(report.recoveredEvidence?.length)article.append(node('p','campaign-note',
     'RECOVERED EVIDENCE · '+recoveredEvidenceSummary(report.recoveredEvidence)));
    // Technical references and after-action evidence remain accessible

@@ -449,11 +449,20 @@ ui.siteSettingsToggle.addEventListener('click',()=>{
       live.started&&!config.isReplaying()&&
       (live.phase==='running'||live.phase==='planning');
     withdrawButton.hidden=!active;
-    withdrawButton.textContent=live.withdrawalRequested?
-      'CANCEL WITHDRAWAL':'WITHDRAW SQUAD';
+    withdrawButton.textContent=live.withdrawalRequested?'CANCEL WITHDRAWAL':'WITHDRAW SQUAD';
     withdrawButton.title=live.withdrawalRequested?
-      'Cancel the withdrawal order; resume the mission':
+      'Cancel the departure order; resume the mission':
       'Preserve partial results by physically returning surviving operators to extraction';
+  }
+  const handover=document.getElementById('campaignHandoverButton') as HTMLButtonElement|null;
+  if(handover){
+   const live=config.getSession();
+   handover.hidden=!campaignMission||config.isReplaying()||!live.manualCloseout||
+    !!live.missingRecoveryTargetId||live.mission!=='extract'||!!live.withdrawalRequested||
+    !['planning','running'].includes(live.phase);
+   handover.textContent=live.handoverRequested?'CANCEL':'HANDOVER';
+   handover.setAttribute('aria-label',live.handoverRequested?'Cancel scene handover':'Hand over scene');
+   handover.title='Conclude a secured incident without returning the squad to extraction';
   }
   const individualExit=document.getElementById('campaignExtractSelectedButton') as HTMLButtonElement|null;
   if(individualExit){

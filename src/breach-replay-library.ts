@@ -86,7 +86,7 @@ export async function listSavedReplays():Promise<SavedReplaySummary[]>{
     return sortReplayLibrary(rows);
   }finally{db.close();}
 }
-export async function saveReplayArchive(archive:ReplayArchiveV1):Promise<void>{
+export async function saveReplayArchive(archive:ReplayArchiveV1,rotateCareer=false):Promise<void>{
   if(!replayArchiveIsValid(archive))
     throw Error('Replay recording is invalid or incompatible');
   const db=await openLibrary();
@@ -96,9 +96,12 @@ export async function saveReplayArchive(archive:ReplayArchiveV1):Promise<void>{
     const index=tx.objectStore(INDEX);
     const existing=await requestValue(index.getAllKeys());
     if(existing.length>=REPLAY_LIBRARY_LIMIT&&!existing.includes(archive.id)){
-      tx.abort();
-      try{await done;}catch{/* intentional rollback */}
-      throw Error('REPLAY LIBRARY FULL — DELETE A RECORDING TO SAVE');
+      const rows=rotateCareer?await requestValue(index.getAll() as IDBRequest<SavedReplaySummary[]>):[];
+      const oldest=rows.filter(row=>row.id.startsWith('career-')&&!row.favorite)
+        .sort((a,b)=>a.createdAt-b.createdAt||a.id.localeCompare(b.id))[0];
+      if(!oldest){tx.abort();try{await done;}catch{/* intentional rollback */}
+        throw Error('REPLAY LIBRARY FULL — DELETE A RECORDING TO SAVE');}
+      index.delete(oldest.id);tx.objectStore(RECORDINGS).delete(oldest.id);
     }
     const prior=await requestValue(index.get(archive.id) as IDBRequest<
       SavedReplaySummary|undefined>);

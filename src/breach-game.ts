@@ -10,7 +10,7 @@ import {projectedTransportPatient} from './breach-transport-controls.ts';
 import {planAim} from './breach-plan-aim-commands.ts';
 import {planWait,planSync} from './breach-plan-utility-commands.ts';
 import {assembleSession} from './breach-session-factory.ts';
-import {canConcludeWithdrawal,commitIndividualExtractions,commitTransportExtractions,deployedTeam} from './breach-operation-outcomes.ts';
+import {canConcludeWithdrawal,operationExitAuthorized,canHandOverScene,commitIndividualExtractions,commitTransportExtractions,deployedTeam} from './breach-operation-outcomes.ts';
 import {observeOptionalIntel,beginOptionalIntelGather,collectProximityOptionalIntel,advanceOptionalIntel,updateEvidenceSupport,
  type OptionalIntelItem,type OptionalIntelGather,eligibleOptionalIntel}
  from './breach-optional-intel.ts';
@@ -453,7 +453,11 @@ export type Session=Omit<TacticalState,'operators'> & {
   rescue:RescueEscort|null;
   captureTarget:string|null;captureSecured:boolean;
   intelCarrierId:string|null;
-  /** Player-requested organized withdrawal; never a primary-objective win. */
+  /** Dispatch permits an explicit on-site support handover after scene security. */
+  manualCloseout?:boolean;
+  handoverRequested?:boolean;
+  handoverCompleted?:boolean;
+  /** Player-requested organized withdrawal or post-objective closeout. */
   withdrawalRequested?:boolean;
   /** Set only after the actual GO-time physical extraction gate. */
   withdrawalCompleted?:boolean;
@@ -2205,7 +2209,7 @@ function mission(s:Session,dt:number){
       s.missionType==='hold'?'POSITION HELD':
       s.missionType==='intel'?'DOCUMENTS RECOVERED':
       s.missionType==='capture'?'TARGET SECURED':'OBJECTIVE SECURED';
-    notify(s,verb+' — EXTRACT');
+    notify(s,verb+(s.manualCloseout&&!s.missingRecoveryTargetId?' — CONTINUE OR HAND OVER SCENE':' — EXTRACT'));
     battleEvent(s,'objective',null,s.scenario.objective,verb,
       {action:'objective-secure',objectId:s.missionType,
        contributorId:atObjective[0]?.id});
@@ -2215,6 +2219,20 @@ function mission(s:Session,dt:number){
   }else if((s.missionType==='hold'||s.missionType==='intel')&&
     s.mission==='secure'){
     s.holdTime=Math.max(0,s.holdTime-dt*.6);
+  }
+  // Dispatch support takes custody on site only after the authored objective
+  // and actual scene security. Special missing-person recovery still requires transport.
+  if(s.handoverRequested){
+    const ready=canHandOverScene(s);
+    s.handoverRequested=false;
+    if(ready){
+      s.handoverCompleted=true;s.mission='done';s.phase='won';
+      s.report=['OPERATION COMPLETE','SCENE HANDED OVER','SUPPORT ASSUMES RESPONSIBILITY'];
+      notify(s,'SCENE HANDED OVER — OPERATION COMPLETE');
+      battleEvent(s,'objective',null,s.scenario.objective,'SCENE HANDED OVER');
+      return;
+    }
+    notify(s,'HANDOVER UNAVAILABLE — CONTINUE OPERATION');
   }
   // Match each rescue person with the real owner of their current custody.
   const validRescueCustody=(a:TeamActor)=>!s.rescue||
@@ -2271,7 +2289,7 @@ function mission(s:Session,dt:number){
     return;
   }
   if(s.mission==='extract'&&
-    (!s.withdrawalRequested||canConcludeWithdrawal(s))&&
+    operationExitAuthorized(s)&&
     team(s).some(a=>a.health>0&&
     near(a.p,s.scenario.extract,37)&&
     !(a.carryingId&&

@@ -17,6 +17,7 @@ import {optionalIntelRecovered} from './breach-optional-intel.ts';
 export function operationBriefing(s:Session){
   const brief=operationBrief(s.missionType);
   return { ...brief,
+    ...(s.manualCloseout&&!s.missingRecoveryTargetId?{extraction:'Secure the scene and hand over to support.'}:{}),
     building:s.site?.archetype?.toUpperCase()??'UNSPECIFIED SITE',
     layout:s.intel.mode==='floor-plan'&&s.site?
       s.site.roomCount+' DOCUMENTED ROOMS':'INTERIOR NOT FULLY CHARTED',
@@ -27,6 +28,7 @@ export function missionText(s:Session){
  if(s.site?.training)return 'TRAINING · '+s.site.name+' · PRACTICE';
   if(s.phase==='won')return 'COMPLETE — OPERATION SUCCESS';
   if(s.phase==='lost')return s.withdrawalCompleted?'SQUAD WITHDRAWN':'MISSION FAILED';
+  if(s.handoverRequested)return 'HANDOVER REQUESTED · GO TO CONFIRM';
   if(s.withdrawalRequested)return 'WITHDRAWAL · '+
     (s.extractedOperators?.length??0)+' EXTRACTED • MOVE REMAINING SQUAD TO EXIT';
   if(s.missingRecoveryTargetId)return 'RECOVER MISSING OPERATOR · DRAG OR CARRY TO EXTRACTION';
@@ -40,6 +42,8 @@ export function missionText(s:Session){
     s.missionType==='capture'?
       'SECURE TARGET · CHECK VITALS · TREAT IF BLEEDING':
     'SECURE OBJECTIVE';
+  if(s.manualCloseout&&s.mission==='extract'&&!s.missingRecoveryTargetId)return
+    'OBJECTIVE SECURED · CONTINUE OR HAND OVER SCENE';
   if(s.missionType==='capture')return 'EXTRACT LIVING CAPTIVE · TREAT IF BLEEDING · ESCORT/DRAG/CARRY';
   return s.missionType==='intel'?
     'RETURN TO EXTRACTION · INTEL CARRIER MUST EXIT':
@@ -95,13 +99,14 @@ export function debrief(s:Session){
     personsStabilized:[...own,...allSuspects].filter(a=>
       captureVitalStatus(a)!=='deceased'&&a.medical.wounds.some(w=>w.stabilized)&&
       !a.medical.wounds.some(w=>w.bleeding>0&&!w.stabilized)).length,
-    suspectsExtracted:(s.extractedSuspects?.length??0)+(s.missionType==='capture'&&s.phase==='won'&&s.captureSecured?1:0),
+    suspectsExtracted:(s.extractedSuspects?.length??0)+(s.missionType==='capture'&&s.phase==='won'&&s.captureSecured&&!s.handoverCompleted?1:0),
     casualtiesEvacuated:evacuated.length,
     intelligenceRecovered:recoveredIntel.length
   };
   const assessment=assessOperation({
     outcome:s.phase==='won'?'success':'failure',
     disposition:operationOutcome.disposition,
+    handover:s.handoverCompleted,dispatch:s.manualCloseout,
     evacuatedCasualties:operationOutcome.evacuatedCasualtyIds.length,
     recoveredIntel:recoveredIntel.length,
     weaponsSecured:interventionCounts.weaponsSecured,
@@ -119,6 +124,11 @@ export function debrief(s:Session){
     extracted:operationOutcome.extractedOperatorIds.length,
   },true);
   return {result:s.phase,operationOutcome,interventionCounts,
+    suspectCloseout:{deceased:allSuspects.filter(e=>captureVitalStatus(e)==='deceased').length,
+      unsecuredSurrenders:allSuspects.filter(e=>e.health>0&&e.surrendered&&!e.restrained).length,
+      critical:allSuspects.filter(e=>captureVitalStatus(e)==='critical').length},
+    handoverCompleted:!!s.handoverCompleted,
+    handedOverPersonnel:s.handoverCompleted?s.operators.filter(a=>a.side==='blue').length:0,
     missingPersonRecovery,
     optionalIntel:{total:s.optionalIntel?.length??0,
       discovered:s.optionalIntel?.filter(i=>i.discovered).length??0,
@@ -148,6 +158,6 @@ export function debrief(s:Session){
     captureVitals,captureOutcome,
     captureDeathAt:target?.deathAt??null,
     captureDownedAt:target?.downedAt??null,
-    rescueExtracted:!!s.rescue&&s.phase==='won',
+    rescueExtracted:!!s.rescue&&s.phase==='won'&&!s.handoverCompleted,
     intelCarrier:s.intelCarrierId};
 }

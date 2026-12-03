@@ -1061,6 +1061,7 @@ function exitReplay(){
 /** Replay Library: load metadata only until a recording is selected.
  * No campaign result, equipment persistence, or live session is modified.
  */
+let replayReturnsToCareer=false;
 const replayLibrary=createBreachReplayLibraryController({
   ui:{
     replayLibraryDialog:ui.replayLibraryDialog,
@@ -1093,6 +1094,7 @@ const replayLibrary=createBreachReplayLibraryController({
   onLibraryOpen:fromMenu=>{appFlow.openLibrary(fromMenu);},
   onLibraryClose:restore=>appFlow.closeLibrary(restore),
   returnToCampaignMenu:()=>{
+    if(replayReturnsToCareer){replayReturnsToCareer=false;showCampaignHome();return;}
     appFlow.setMode('menu');campaignScreen.entry(!!campaignInSlot('legacy'),!!campaignInSlot('sandbox'),
      campaignSlot,!!campaignInSlot('dispatch'));
   }
@@ -1464,7 +1466,7 @@ const campaignFlow=createBreachCampaignFlow({
   getIntel:()=>selectedIntelMode,setIntel:value=>{selectedIntelMode=value;},
   getScale:()=>requestedSiteScale,setScale:value=>{requestedSiteScale=value;},
   getSession:()=>state,getSelected:()=>selected,isReplaying:()=>replaying,
-  siteSize:ui.siteSize,siteSettings:ui.siteSettings,
+  siteSize:ui.siteSize,siteSettings:ui.siteSettings,handoverAnchor:ui.siteSettingsToggle,
   briefingRoster:ui.briefingRoster,refreshHud:refreshTacticalUi,
   randomSeed:randomSiteSeed,
   resetContract:job=>reset(0,job.seed,job.kind,undefined,job.risk,
@@ -1472,6 +1474,11 @@ const campaignFlow=createBreachCampaignFlow({
   launchQuickPlay,
   launchTraining:()=>trainingScreen.show(),
   openReplayLibrary:()=>replayLibrary.openFromMenu(),
+  archiveCampaignReplay:id=>{void replayLibrary.saveCurrentReplay(id);},
+  openCampaignReplay:id=>{
+    replayReturnsToCareer=true;replayLibrary.openFromMenu();
+    void replayLibrary.playSavedReplay(id);
+  },
   openMenuStudio:()=>openOperatorStudio(persistentRoster.members[0]?.id,'quick'),
   openStudio:id=>openOperatorStudio(id,'campaign'),
   tryStudioEquipment:(id,fallback)=>studioBridge.tryOpenUnified(id,'campaign',{workspace:'operators'},fallback),
