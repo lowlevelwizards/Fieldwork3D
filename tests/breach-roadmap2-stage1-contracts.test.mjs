@@ -226,7 +226,13 @@ test('civilian rescue targets survive simulation and are recorded as real entiti
  // AD5 intentionally changes the generated small garage on seed 27. The
  // fingerprint is re-pinned from CI after repeat, rescue entity and recorder
  // parity checks above all passed on the new floor plan.
- assert.equal(first.fingerprint,GOLDENS.civilian,'civilian/replay baseline drifted');
+ assert.equal(first.fingerprint,'d5a4ed06cd8ad747520206649905eaaa84f402d83428e398bd37198d9843d3d9','SD3 civilian/replay baseline drifted');
+ // Preserve the previous exact-layout witness as well as the modern replay.
+ const previous=generateSite(27,'small',undefined,
+  {seed:27,mission:'rescue',premise:'routine'},{vehiclePlacement:false,architecturalTransitions:false});
+ const legacy=runStage1Scenario({site:previous,mission:'rescue',intel:'floor-plan',enableCivilians:true,
+  ticks:120,sampleEvery:20,record:true});
+ assert.equal(legacy.fingerprint,GOLDENS.civilian,'SD2 exact replay baseline drifted');
 });
 test('objective and all-operators-down reach independently expected terminal phases',()=>{
  const won=runStage1Scenario({site:stage1CompletionSite(),mission:'clear',
