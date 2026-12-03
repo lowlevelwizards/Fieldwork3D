@@ -133,6 +133,8 @@ export function advanceMedicalDoorPhase(s:Session,h:number,
       const holder=s.operators.find(a=>a.id===door.heldBy);
       if(!holder||holder.health<=0||holder.surrendered||
          holder.flashUntil>s.seconds||(holder.doorStunUntil??0)>s.seconds||
+         holder.enemyDoorReaction?.kind==='brace'&&
+           holder.enemyDoorReaction.until<=s.seconds||
          holder.plan.length>0||
          holder.nav.length>0||!doorReachable(holder.p,door))
         door.heldBy=null;
