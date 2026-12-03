@@ -43,6 +43,17 @@ export function operationExitAuthorized(s:Pick<Session,
  return s.manualCloseout&&!s.missingRecoveryTargetId?canConcludeWithdrawal(s):
   (!s.withdrawalRequested||canConcludeWithdrawal(s));
 }
+/** Explicit confirmed intent. A running scene consumes it on its next fixed
+ * tick; a paused scene waits for GO. Neither path grants objective success. */
+export function requestSceneHandover(s:Pick<Session,
+ 'phase'|'started'|'site'|'manualCloseout'|'handoverRequested'|
+ 'withdrawalRequested'|'missingRecoveryTargetId'|'mission'>):boolean{
+ if(!s.started||s.site?.training||!s.manualCloseout||s.handoverRequested||
+    s.withdrawalRequested||s.missingRecoveryTargetId||s.mission!=='extract'||
+    (s.phase!=='planning'&&s.phase!=='running'))return false;
+ s.handoverRequested=true;
+ return true;
+}
 /** Fixed-tick on-site closeout. Intent never bypasses actual objective/custody facts. */
 export function canHandOverScene(s:Session):boolean{
  if(s.phase!=='running'||!s.started||s.site?.training||!s.manualCloseout||
