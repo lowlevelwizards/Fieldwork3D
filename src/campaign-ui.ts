@@ -1351,20 +1351,31 @@ export class CampaignScreen{
    const heading=node('div','campaign-career-standing-heading');
    heading.append(node('span','','DEPARTMENT STANDING'),node('strong','',dept.standing+'/100'));
    const track=node('div','campaign-career-standing-track');const progress=node('span');progress.style.width=dept.standing+'%';track.append(progress);
-   standing.append(heading,track,node('p','campaign-note',dispatchStandingTier(dept.standing)));
+   const lastReceipt=c.history.at(-1)?.dispatchCareer;
+   const tier=node('p','campaign-note',dispatchStandingTier(dept.standing));
+   if(lastReceipt){const delta=lastReceipt.standingDelta;
+    const change=node('span','campaign-standing-change',(delta>0?'+':'')+delta+' LAST RESPONSE');
+    change.dataset.direction=delta<0?'down':delta>0?'up':'steady';tier.append(change);}
+   standing.append(heading,track,tier);
    chronicle.append(standing);
    const glance=node('div','campaign-service-glance');
    const openInvestigations=new Set(c.contracts.filter(k=>k.graph&&
     (k.status==='accepted'||k.status==='available'&&k.deadline>=c.day)).map(k=>k.graph!.rootId)).size;
    for(const [label,value] of [
-    ['RESPONSES',String(dept.responses)],
-    ['COMPLETED',String(dept.successful)],
-    ['ACTIVE PERSONNEL',String(activeOperators.length)],
+    ['RESPONSES COMPLETED',dept.successful+' / '+dept.responses],
+    ['DOCUMENTED REVIEWS',String(dept.reviewed)],
+    ['RECORDED SURRENDERS',String(dept.surrenders)],
     ['OPEN INVESTIGATIONS',String(openInvestigations)]
    ]){
     const cell=node('div');cell.append(node('small','',label),node('strong','',value));glance.append(cell);
    }
    chronicle.append(glance);
+   if(dept.recognitions.length){
+    const honors=node('section','campaign-career-honors');
+    honors.append(node('h3','','DEPARTMENT RECOGNITION'));
+    for(const recognition of dept.recognitions)honors.append(node('span','campaign-distinction',recognition));
+    chronicle.append(honors);
+   }
    chronicle.append(node('h2','','RESPONSE HISTORY'));
   }else chronicle.append(node('h2','','UNIT CHRONICLE'));
   if(c.history.length===0)chronicle.append(node('p','campaign-note',
@@ -3156,6 +3167,7 @@ export class CampaignScreen{
     const objective=node('div','campaign-case-objective');
     objective.append(node('small','','OBJECTIVE'),node('strong','',dossier.objective));
     intelligence.append(objective);
+    intelligence.append(node('p','campaign-note',dossier.intelligence));
    }else intelligence.append(node('p','campaign-contract-description',view.description));
   }else intelligence.append(node('p','campaign-contract-description',view.description));
   if(c.followUpOf){
@@ -3190,7 +3202,7 @@ export class CampaignScreen{
    (c.followUpOf?' · LINKED CASE LEAD':'')));
   const cost=objectiveLevel==='unknown'?1:objectiveLevel==='approximate'?2:0;
   if(cost&&c.status==='available'&&!campaign.activeContractId){
-   const recon=button((isDispatchPilot(campaign)?'LOCATE OBJECTIVE':'RECON + '+(objectiveLevel==='unknown'?
+   const recon=button((isDispatchPilot(campaign)?(objectiveLevel==='unknown'?'NARROW SEARCH AREA':'CONFIRM OBJECTIVE ROOM'):'RECON + '+(objectiveLevel==='unknown'?
     'APPROXIMATE AREA':'CONFIRMED ROOM'))+' · '+cost+' INTEL',
     ()=>{this.selectedCaseId=c.id;this.handlers.reconContract(c.id);});
    recon.disabled=campaignIntelBalance(campaign)<cost;
@@ -3202,12 +3214,12 @@ export class CampaignScreen{
   if(isDispatchPilot(campaign)){
    const threatFact=node('div','campaign-intel-fact');
    threatFact.dataset.certainty=threatLevel==='high'?'detailed':threatLevel==='medium'?'approximate':'unknown';
-   threatFact.append(node('span','','Threat intelligence'),node('strong','',threatLevel.toUpperCase()));
+   threatFact.append(node('span','','Threat intelligence'),node('strong','',({low:'LIMITED',medium:'PARTIAL',high:'DETAILED'} as const)[threatLevel]));
    intelControls.append(threatFact);
   }else intelControls.append(node('p','campaign-note','THREAT INTEL · '+threatLevel.toUpperCase()));
   if(threatLevel!=='high'&&c.status==='available'&&!campaign.activeContractId&&this.handlers.researchThreat){
    const cost=threatLevel==='low'?1:2;
-   const research=button((isDispatchPilot(campaign)?'RESEARCH '+(threatLevel==='low'?'AFFILIATION':'THREAT DETAILS'):'RESEARCH + '+(threatLevel==='low'?'AFFILIATION':'EXPERIENCE & EQUIPMENT'))+' · '+cost+' INTEL',
+   const research=button((isDispatchPilot(campaign)?'RESEARCH '+(threatLevel==='low'?'AFFILIATION':'EXPERIENCE & EQUIPMENT'):'RESEARCH + '+(threatLevel==='low'?'AFFILIATION':'EXPERIENCE & EQUIPMENT'))+' · '+cost+' INTEL',
     ()=>{this.selectedCaseId=c.id;this.handlers.researchThreat?.(c.id);});
    research.disabled=campaignIntelBalance(campaign)<cost;
    research.setAttribute('aria-label','Research threat intelligence for '+view.title+' · '+cost+' intel');
@@ -3298,9 +3310,12 @@ export class CampaignScreen{
    fact.append(node('small','',label),node('strong','',value));
    caseFacts.append(fact);
   }
-  if(dispatch)panel.append(caseFacts,primaryInfo);else panel.append(primaryInfo,caseFacts);
+  if(dispatch){
+   if(contract.dispatchCase)panel.append(node('p','campaign-briefing-site',contract.dispatchCase.archetype.replace(/-/g,' ')+' · '+({small:'Compact site',standard:'Standard site',expanded:'Large site'} as const)[contract.scale]));
+   panel.append(caseFacts,primaryInfo);
+  }else panel.append(primaryInfo,caseFacts);
   const extra=node('details','campaign-preflight-extra');
-  extra.append(node('summary','','CASE INTELLIGENCE & TERMS'),info);
+  extra.append(node('summary','',dispatch?'ADDITIONAL INTELLIGENCE':'CASE INTELLIGENCE & TERMS'),info);
   panel.append(extra);
   if(dispatch)extra.classList.add('campaign-inline-briefing-intel');
   const roster=node('div','campaign-preflight-roster');
