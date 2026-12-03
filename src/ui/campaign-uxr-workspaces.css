@@ -948,3 +948,13 @@
 .campaign-briefing-site{font-size:12px;color:var(--cx-muted);margin:3px 0;text-transform:capitalize}
 .campaign-cx-screen .campaign-quick-kit-field .fw-select-trigger:not(:disabled){border-color:#71897c}
 .campaign-cx-screen .campaign-quick-kit-field .fw-select-trigger:disabled{opacity:.55}
+
+/* CX22: make quick editing explicit without adding another instruction row.
+ * Paired intelligence facts and actions stay visually related. */
+.campaign-quick-kit-heading{display:flex;align-items:baseline;justify-content:space-between;gap:6px}
+.campaign-quick-kit-heading>small{font-size:10px;font-weight:650;color:var(--cx-muted)}
+.campaign-intel-group{display:grid;gap:3px;min-width:0;padding:4px 0}
+.campaign-intel-group+.campaign-intel-group{border-top:1px solid var(--fw-panel-border)}
+.campaign-intel-group button{min-height:44px;font-size:11px;margin:0}
+.campaign-hierarchy-briefing .campaign-preflight-member>span{min-width:0;overflow-wrap:anywhere;line-height:1.2}
+.campaign-hierarchy-briefing .campaign-preflight-member[data-readiness="ready"]>span{color:var(--cx-action)}
