@@ -6,7 +6,9 @@ import type {Site,Room} from '../breach-site.ts';
 import {pointToSegment,type Obstacle,type Pt} from '../breach-core.ts';
 import {auditTacticalMobility} from './tactical-mobility-audit.ts';
 import {roomContainsPoint,roomContainsRectangle} from './room-footprint.ts';
-import {ROOM_CONTRACTS} from './room-contracts.ts';
+import {walkingPassageProbes} from './circulation-quality.ts';
+import {boundaryRooms} from './architectural-boundaries.ts';
+import {ROOM_CONTRACTS,roomContractFor} from './room-contracts.ts';
 import {auditFixtureService} from './fixture-service-clearance.ts';
 import {circulationReservations,overlapsCirculationReservation} from './circulation-reservations.ts';
 const movable=new Set(['chair','office-chair','armchair','side-table','coffee-table','box','crate','storage-tote',
@@ -18,17 +20,23 @@ const overlap=(a:Obstacle,b:Obstacle)=>Math.abs(a.x-b.x)<(a.w+b.w)/2+6&&Math.abs
 const owner=(site:Site,o:Obstacle)=>site.rooms.find(r=>r.kind==='room'&&roomContainsPoint(r,o));
 const essential=(site:Site,o:Obstacle,r:Room)=>{
  const group=site.rooms.filter(cell=>(cell.zoneId??cell.id)===(r.zoneId??r.id));
- return (ROOM_CONTRACTS[r.purpose??'']?.required??[]).some(g=>g.includes(o.fixture??'')&&
+ return ((site.circulationDesign===1?roomContractFor(site,r.purpose??''):ROOM_CONTRACTS[r.purpose??''])?.required??[]).some(g=>g.includes(o.fixture??'')&&
   !site.cover.some(p=>p!==o&&g.includes(p.fixture??'')&&group.some(cell=>roomContainsPoint(cell,p))));
 };
 export function reconcileFurnishingFlow(site:Site):{site:Site;moved:number;remaining:number}{
- let current=site,issues=blocked(site),moved=0,attempts=0;
+ const probes=site.circulationDesign===1?walkingPassageProbes(site,12):[];
+ const allBlocked=(s:Site)=>[...blocked(s),...blocked({...s,doors:probes})];
+ const targetPriority=(id:string)=>{
+  const d=[...site.doors,...probes].find(d=>d.id===id);
+  return d&&boundaryRooms(site,d)?.some(r=>['bathroom','restroom','half-bath'].includes(r.purpose??''))?0:id.startsWith('WALK:')?1:2;
+ };
+ let current=site,issues=allBlocked(site),moved=0,attempts=0;
  if(!issues.length)return {site,moved,remaining:0};
  const reservations=circulationReservations(site);
  const landmarks:Pt[]=[...site.spawn,...site.enemies,site.objective,site.extract,site.entrance];
- for(const issue of issues.slice(0,2)){
+ for(const issue of (site.circulationDesign===1?[...issues].sort((a,b)=>targetPriority(a.doorId)-targetPriority(b.doorId)).slice(0,3):issues.slice(0,2))){
   if(!issues.some(i=>key(i)===key(issue)))continue;
-  const door=current.doors.find(d=>d.id===issue.doorId);if(!door)continue;
+  const door=[...current.doors,...probes].find(d=>d.id===issue.doorId);if(!door)continue;
   const m={x:(door.a.x+door.b.x)/2,y:(door.a.y+door.b.y)/2};
   const options=current.cover.map((o,i)=>({o,i,r:owner(current,o)}))
    .filter(({o,r})=>r&&movable.has(o.fixture??'')&&
@@ -53,12 +61,12 @@ export function reconcileFurnishingFlow(site:Site):{site:Site;moved:number;remai
       current.doors.some(d=>pointToSegment(p,d)<Math.hypot(o.w,o.h)/2+22)||
       landmarks.some(q=>Math.abs(q.x-p.x)<o.w/2+24&&Math.abs(q.y-p.y)<o.h/2+24)||
       overlapsCirculationReservation(candidate,reservations,r.id))continue;
-    if(++attempts>12)return {site:current,moved,remaining:issues.length};
+    if(++attempts>(site.circulationDesign===1?16:12))return {site:current,moved,remaining:issues.length};
     const next={...current,cover:current.cover.map((q,j)=>j===i?candidate:q)};
     // Reject cheap single-door failures before rescanning the whole property.
     const local=blocked({...next,doors:[door]});
     if(local.some(q=>key(q)===key(issue)))continue;
-    const newMobility=blocked(next);
+    const newMobility=allBlocked(next);
     if(newMobility.length>=oldMobility.size||newMobility.some(q=>!oldMobility.has(key(q))))continue;
     if(auditFixtureService(next).some(q=>!oldService.has(q.index+':'+q.reason)))continue;
     current=next;issues=newMobility;moved++;accepted=true;break;

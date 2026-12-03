@@ -15,7 +15,8 @@ const oldRun=(await import(pathToFileURL(resolve(base,'tests/fixtures/breach-sta
 const options={seed:27,mission:'rescue',premise:'routine'};
 const oldSite=oldGenerate(27,'small',undefined,options,{vehiclePlacement:false,streetInfrastructure:false});
 // The V18 witness is deliberately vehicle-free even after VEH becomes default.
-const newSite=generateSite(27,'small',undefined,options,{vehiclePlacement:false,streetInfrastructure:false,architecturalDiversity:false});
+const historicalOptions={vehiclePlacement:false,streetInfrastructure:false,architecturalDiversity:false};
+const newSite=generateSite(27,'small',undefined,options,oldSite.architecturalTransitions===1?{vehiclePlacement:false,streetInfrastructure:false,spatialDesign:oldSite.spatialDesign===1,functionalProgram:oldSite.functionalProgram===1,architecturalTransitions:true,circulationDesign:oldSite.circulationDesign===1}:historicalOptions);
 const args={mission:'rescue',intel:'floor-plan',enableCivilians:true,ticks:120,sampleEvery:20,record:true};
 const oldResult=oldRun({...args,site:oldSite});
 const preserved=runStage1Scenario({...args,site:oldSite});
@@ -27,7 +28,8 @@ console.log('V18_BASE_DIAGNOSTIC '+JSON.stringify({old:oldResult.fingerprint,pre
 // and architecture-control replay on 0e9fd75. Retain V18 migration pins;
 // the later production engine is a separate, explicit checkpoint.
 const currentProduction='da37f5d9e892b59b7d636273459faf9c0f4fe7a824fe81545fefd30fc1924829';
-assert.ok([preV18,releasedV18,currentProduction].includes(oldResult.fingerprint),'base must match a verified release checkpoint');
+const sd3Production='d5a4ed06cd8ad747520206649905eaaa84f402d83428e398bd37198d9843d3d9';
+assert.ok([preV18,releasedV18,currentProduction,sd3Production].includes(oldResult.fingerprint),'base must match a verified release checkpoint');
 assert.equal(preserved.fingerprint,oldResult.fingerprint,'saved site simulation changed');
 assert.deepEqual(preserved.checkpoints,oldResult.checkpoints,'saved physical and actor snapshots changed');
 assert.equal(revised.fingerprint,oldResult.fingerprint===preV18?releasedV18:oldResult.fingerprint);

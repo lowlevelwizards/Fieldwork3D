@@ -11,6 +11,9 @@ import {compileArchitecturalSite} from './worldgen/architectural-compiler.ts';
 import {partitionMotelGuestUnits} from './worldgen/motel-suites.ts';
 import {orientArchitecturalSite,type EntrySide} from './worldgen/site-orientation.ts';
 import {buildingIdentity} from './worldgen/building-identity.ts';
+import {isResidential} from './worldgen/residential-program.ts';
+import {walkingNetwork} from './worldgen/circulation-network.ts';
+import {inspectCirculationTopology,inspectWalkingPassages} from './worldgen/circulation-quality.ts';
 import {inspectSiteProgram} from './worldgen/functional-program.ts';
 import {measureSiteCompleteness,shouldTryAnotherLayout,preferCompleteCandidate,preferNavigableCandidate} from './worldgen/site-completeness.ts';
 import {repairDoorwayClutter} from './worldgen/doorway-clutter-repair.ts';
@@ -62,6 +65,10 @@ export type Site={
   functionalProgram?:1;
   /** SD3 transition policy. Old serialized sites remain authoritative. */
   architecturalTransitions?:1;
+  /** SD4 human circulation generation policy. */
+  circulationDesign?:1;
+  /** SD5 household planning and furnishing. */
+  residentialDesign?:1;
   /** Nonpersistent authored practice map; ordinary missions never set this. */
   training?:boolean;
   /** Distinguishes scored training from open-ended practice. */
@@ -123,7 +130,11 @@ export function generateSite(seed:number,scale:SiteScale='standard',
   /** False retains the SD1-only functional policy. */
   functionalProgram?:boolean;
   /** False retains SD2 boundary and furnishing policy. */
-  architecturalTransitions?:boolean}={}):Site{
+  architecturalTransitions?:boolean;
+  /** False retains SD3 circulation generation. */
+  circulationDesign?:boolean;
+  /** False retains SD4 residential policy. */
+  residentialDesign?:boolean}={}):Site{
  const kind=generationOptions.archetype??
    (['house','townhouse','apartment','retail','office',
   'garage','warehouse','restaurant','motel','utility','clinic'] as const)
@@ -151,6 +162,8 @@ export function generateSite(seed:number,scale:SiteScale='standard',
  const spatialDesign=generationOptions.spatialDesign??(generationOptions.architecturalDiversity!==false);
  const functionalProgram=spatialDesign&&generationOptions.functionalProgram!==false;
  const architecturalTransitions=functionalProgram&&generationOptions.architecturalTransitions!==false;
+ const circulationDesign=architecturalTransitions&&generationOptions.circulationDesign!==false;
+ const residentialDesign=circulationDesign&&isResidential(kind)&&generationOptions.residentialDesign!==false;
  // Select the same canonical architecture and encounter as the existing
  // generator, then retrofit its finished frontage. Parking may not change
  // mission selection, room programs, enemy/civilian positions or retries.
@@ -174,7 +187,7 @@ export function generateSite(seed:number,scale:SiteScale='standard',
    const layoutSeed=ordinaryFallback?firstLayoutSeed:seed+attempt*9973;
    const compiled=partitionMotelGuestUnits(
      compileArchitecturalSite(kind,layoutSeed,scale,subtype,
-       mission,generationOptions.expandedDoorFamilies??scale==='large',allowDiversity,spatialDesign,functionalProgram,architecturalTransitions));
+       mission,generationOptions.expandedDoorFamilies??scale==='large',allowDiversity,spatialDesign,functionalProgram,architecturalTransitions,circulationDesign,residentialDesign));
    const pilot=allowDiversity&&(generationOptions.chamferPilot??((seed>>>0)%23===13))&&
      (scale==='medium'||scale==='expanded')&&attempt<5;
    const chamfered=pilot?(selectChamferPrototype(compiled,seed+attempt*9973)??compiled):compiled;
@@ -198,16 +211,16 @@ export function generateSite(seed:number,scale:SiteScale='standard',
    // Only new architectural cohorts receive the bounded corrective pass.
    const newGeometry=tidied.rooms.some(r=>r.polygon||r.structureId)||
      /circulation |compound alcove|staggered partitions|outer wing|historic (addition|conversion)/.test(tidied.planFamily??'');
-   const accessible=newGeometry?reconcileFurnishingFlow(tidied).site:tidied;
+   const accessible=newGeometry||circulationDesign?reconcileFurnishingFlow(tidied).site:tidied;
    // AD7a: use actual furnished geometry, never insert a wall through a
    // fixture or change the rectangular floor/roof disclosure contract.
    const partitioned=allowDiversity&&(scale==='medium'||scale==='expanded')&&(seed>>>0)%17===7?
      addAngledInteriorPartition(accessible,seed):accessible;
    // New independent partitions must preserve access to every room, not
    // merely the current objective. Reject before encounter placement.
-   if(allowDiversity&&partitioned.planFamily?.includes('staggered partitions')){
+   if(circulationDesign||allowDiversity&&partitioned.planFamily?.includes('staggered partitions')){
     const inaccessible=unreachablePartitionRooms(partitioned);
-    if(inaccessible.length)throw Error('AD10c unreachable partition rooms: '+inaccessible.join(','));
+    if(inaccessible.length)throw Error('Physical room access failed: '+inaccessible.join(','));
    }
    const candidate=attachEncounterPlan(partitioned,contextWithIntent);
    if(geometry.rooms.some(r=>r.polygon)){
@@ -231,6 +244,12 @@ export function generateSite(seed:number,scale:SiteScale='standard',
     // Modest structural penalty; hard physical mobility remains authoritative.
     grade.score+=issues.reduce((n,i)=>n+(i.code==='missing-core'?3:i.code==='fragmented-role'?(i.role==='kitchen'?8:2):1),0);
    }
+   if(circulationDesign){
+    const topology=inspectCirculationTopology(walkingNetwork(candidate));
+    const passages=inspectWalkingPassages(candidate,12);
+    const blocked=passages.issues.filter(i=>i.kind==='blocked-flow'||i.kind==='blocked-approach'||i.kind==='pinched-threshold').length;
+    grade.score+=topology.nonPrivateIslands.length*4+topology.privateThroughRooms.length*6+blocked*5;
+   }
    const prioritizeFlow=functionalProgram||newGeometry||bestUsesNewGeometry;
    if(!bestGrade||(prioritizeFlow?preferNavigableCandidate(grade,bestGrade):preferCompleteCandidate(grade,bestGrade))||
      (sampleDiversity&&best&&grade.score===bestGrade.score&&
@@ -241,9 +260,9 @@ export function generateSite(seed:number,scale:SiteScale='standard',
    if(firstSuccess<0){
     firstSuccess=attempt;
     firstLayoutSeed=layoutSeed;
-    fallbackForHardFlow=newGeometry&&(grade.hardMobilityIssues??0)>0;
+    fallbackForHardFlow=(newGeometry||circulationDesign)&&(grade.hardMobilityIssues??0)>0;
     if(!sampleDiversity&&!shouldTryAnotherLayout(grade,scale)&&
-      !(newGeometry&&(grade.hardMobilityIssues??0)>0))
+      !((newGeometry||circulationDesign)&&(grade.hardMobilityIssues??0)>0))
       return finish(candidate);
    }
    // Only the first eligible complete site earns ONE extra comparison.
@@ -251,14 +270,26 @@ export function generateSite(seed:number,scale:SiteScale='standard',
    if(grade.score===0&&!sampleDiversity)return finish(candidate);
    if(sampleDiversity&&firstSuccess>=0&&attempt===firstSuccess+1&&
       !(fallbackForHardFlow&&(bestGrade?.hardMobilityIssues??0)>0))
-     return finish(best!);
+     {if(!circulationDesign||!(bestGrade?.hardMobilityIssues??0))return finish(best!);break;}
   }catch(error){
    // Preserve useful failure evidence for offline diagnosis. Retry decisions
    // remain unchanged; do not silently hide why all variants failed.
    failures.push(error instanceof Error?error.message:String(error));
   }
  }
- if(best)return finish(best);
+ if(best){
+  const result=finish(best);
+  // A complete room-access check alone cannot prove every usable doorway
+  // remains clear. When modern candidates still have hard local failures,
+  // compare one real previous-policy site rather than ship a regression.
+  if(circulationDesign&&measureSiteCompleteness(result).hardMobilityIssues){
+   try{
+    const previous=generateSite(seed,scale,undefined,encounterContext,{...generationOptions,circulationDesign:false,residentialDesign:false});
+    if((measureSiteCompleteness(previous).hardMobilityIssues??0)<(measureSiteCompleteness(result).hardMobilityIssues??0))return previous;
+   }catch{/* retain the valid modern candidate if the previous policy cannot generate */}
+  }
+  return result;
+ }
  throw new Error('Cannot generate connected '+kind+' site for seed '+seed+
   (failures.length?' (last: '+failures.at(-1)+')':''));
 }

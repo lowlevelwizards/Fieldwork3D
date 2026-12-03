@@ -15,7 +15,7 @@ import {geometryCirculationRoom} from './geometry-circulation.ts';
 import {circulationReservations,overlapsCirculationReservation}
  from './circulation-reservations.ts';
 type Input=Pick<Site,'rooms'|'doors'|'openings'|'spawn'|'enemies'|'objective'|'extract'> &
- Partial<Pick<Site,'archetype'|'walls'|'planFamily'|'spatialDesign'>>;
+ Partial<Pick<Site,'archetype'|'walls'|'planFamily'|'spatialDesign'|'circulationDesign'|'architecturalTransitions'|'windows'|'cover'>>;
 export type RecoveryIssue={roomId:string;fixture:string;reason:string};
 const inside=(o:Obstacle,r:Room)=>o.x>r.x&&o.x<r.x+r.w&&o.y>r.y&&o.y<r.y+r.h&&
  (!r.polygon||roomContainsPoint(r,o));
@@ -52,7 +52,7 @@ function recoverPass(site:Input,initial:readonly Obstacle[],
  const guarded=['apartment','townhouse','motel','office']
   .includes(site.archetype??'');
  const mandatoryCirculation=circulationReservations(site).filter(lane=>{
-  if(lane.sharedSpace)return true;
+  if(lane.sharedSpace||lane.humanPrimary)return true;
    const owner=site.rooms.find(r=>r.id===lane.roomId);
   if(owner&&geometryCirculationRoom(site,owner))return lane.kind==='through-route';
   if(!guarded)return false;

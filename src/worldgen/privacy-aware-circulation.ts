@@ -12,7 +12,7 @@ export type PassageCandidate={
  eligible:boolean;
 };
 export function chooseCirculationTree(roles:readonly string[],
- edges:readonly PassageCandidate[]):Set<number>{
+ edges:readonly PassageCandidate[],humanCirculation=false):Set<number>{
  const parents=roles.map((_,i)=>i),degree=roles.map(()=>0);
  const root=(idx:number):number=>{
   while(parents[idx]!==idx)idx=parents[idx];
@@ -28,6 +28,7 @@ export function chooseCirculationTree(roles:readonly string[],
  edges.forEach((edge,i)=>{
   if(edge.free){
    selected.add(i);connect(edge.a,edge.b);
+   if(humanCirculation){degree[edge.a]++;degree[edge.b]++;}
   }
  });
  // Re-evaluate the cost after each new door; a fixed edge sort cannot detect
@@ -38,6 +39,14 @@ export function chooseCirculationTree(roles:readonly string[],
    const edge=edges[i];
    if(selected.has(i)||!edge.eligible||root(edge.a)===root(edge.b))continue;
    let cost=edge.score;
+   if(humanCirculation){
+    const primary=new Set(['hallway','aisle','foyer','vestibule','lobby']);
+    const privateA=privateRooms.has(roles[edge.a]),privateB=privateRooms.has(roles[edge.b]);
+    if(primary.has(roles[edge.a])||primary.has(roles[edge.b]))cost-=24;
+    if(!privateA&&!privateB)cost-=160;
+    if(privateA&&privateB)cost+=90;
+    if(privateA&&degree[edge.a]>0||privateB&&degree[edge.b]>0)cost+=360;
+   }
    if(privateRooms.has(roles[edge.a])&&degree[edge.a]>0)cost+=180;
    if(privateRooms.has(roles[edge.b])&&degree[edge.b]>0)cost+=180;
    if(cost<bestCost){bestCost=cost;best=i;}

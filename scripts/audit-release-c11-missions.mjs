@@ -12,9 +12,11 @@ const rows=[];
 const architectureControl=process.env.C11_ARCHITECTURE_CONTROL==='1';
 const spatialControl=process.env.C11_SPATIAL_CONTROL==='1';
 const transitionControl=process.env.C11_TRANSITION_CONTROL==='1';
+const circulationControl=process.env.C11_CIRCULATION_CONTROL==='1';
+const residentialControl=process.env.C11_RESIDENTIAL_CONTROL==='1';
 try{
  for(const mission of missions)for(const seed of seedList){
-  const site=generateSite(seed,'small',undefined,{mission},transitionControl?{architecturalTransitions:false}:spatialControl?{spatialDesign:false}:architectureControl?{architecturalDiversity:false}:{});
+  const site=generateSite(seed,'small',undefined,{mission},residentialControl?{residentialDesign:false}:circulationControl?{circulationDesign:false}:transitionControl?{architecturalTransitions:false}:spatialControl?{spatialDesign:false}:architectureControl?{architecturalDiversity:false}:{});
   const audits=auditMissionScenario(site,{mission});
   const observed=auditSite(site);
   const plan=site.encounter;

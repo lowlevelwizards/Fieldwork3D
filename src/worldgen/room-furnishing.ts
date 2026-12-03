@@ -1,3 +1,5 @@
+import {fixtureServiceClear,requiresServiceApproach} from './fixture-service-clearance.ts';
+import {planResidentialFurnishing,householdZoneKey} from './residential-furnishing.ts';
 import {selectRoomComposition} from './room-composition-variants.ts';
 import {roomContainsRectangle,roomFloorArea} from './room-footprint.ts';
 import {zoneAllocationOrder,zoneHasSignature} from './zone-furnishing-allocation.ts';
@@ -232,7 +234,7 @@ export function furnishRooms(site:Site,seed:number):Site{
  const openingCenters=(site.openings??[]).map(d=>({x:(d.a.x+d.b.x)/2,
    y:(d.a.y+d.b.y)/2}));
  const mandatoryThroughRoutes=reservedCirculation.filter(r=>
-   r.kind==='through-route'&&(r.sharedSpace||['apartment','townhouse','motel','office'].includes(site.archetype??'')||
+   r.humanPrimary||r.kind==='through-route'&&(r.sharedSpace||['apartment','townhouse','motel','office'].includes(site.archetype??'')||
     site.rooms.some(room=>room.id===r.roomId&&geometryCirculationRoom(site,room))));
  // Preserve architectural sills and outdoor fixtures while furnishing interiors.
  const output:Obstacle[]=[...site.cover];
@@ -240,6 +242,7 @@ export function furnishRooms(site:Site,seed:number):Site{
  const reserved:Pt[]=[...site.spawn,...site.enemies,site.objective,site.extract];
  // Integrated kitchen equipment is reserved as a practical continuous work line.
  output.push(...planKitchenWorklines(site,output));
+ output.push(...planResidentialFurnishing(site,output));
  // Reserve a complete bar installation BEFORE generic furnishing occupies the
  // useful circulation-adjacent space. Only compatible dining plans receive one.
  if(site.archetype==='restaurant'&&
@@ -357,7 +360,7 @@ export function furnishRooms(site:Site,seed:number):Site{
   const available=specialized??variant?.items??defaultItems;
   const placed:Obstacle[]=[];
   const zoneRooms=site.rooms.filter(r=>r.kind==='room'&&
-     (r.zoneId??r.id)===zone);
+     (site.residentialDesign===1?householdZoneKey(r)===householdZoneKey(room):(r.zoneId??r.id)===zone));
   const compact=room.w<108||room.h<104;
   const roomItems=compact?available.slice(0,1):available;
   // Complete required functional groups in single-cell zones. Multi-cell
@@ -398,6 +401,9 @@ export function furnishRooms(site:Site,seed:number):Site{
   // an exam bed in a clinic), but never force large furniture inside them.
   if(room.w<72||room.h<72)continue;
   for(const [i,item] of equipment.entries()){
+   if(site.residentialDesign===1&&['kitchen','bedroom','bathroom','half-bath','living','dining','studio'].includes(room.purpose??'')&&
+     ['fridge','stove','sink','counter','bed','nightstand','dresser','wardrobe','shower','bathtub','toilet','sofa','tv-stand','coffee-table','dining-table'].includes(item.id)&&
+     output.some(o=>o.fixture===item.id&&zoneRooms.some(r=>o.x>r.x&&o.x<r.x+r.w&&o.y>r.y&&o.y<r.y+r.h)))continue;
    if(zoneHasSignature(room,zoneRooms,item.id,[...output,...placed]))continue;
    const asset=propDefinition(item.id);
    if(!asset||!asset.solid){furnishingIssues.push({roomId:room.id,fixture:item.id,reason:'missing-solid-asset'});continue;}
@@ -467,6 +473,7 @@ export function furnishRooms(site:Site,seed:number):Site{
     if(openingCenters.some(o=>(p.x-o.x)**2+(p.y-o.y)**2<openingLimit**2))continue;
     if(reserved.some(q=>Math.abs(q.x-p.x)<w/2+24&&Math.abs(q.y-p.y)<h/2+24))continue;
     if(occupied.some(o=>overlap(o,candidate)))continue;
+    if(site.residentialDesign===1&&zoneFixtures.some(o=>requiresServiceApproach(o.fixture)&&fixtureServiceClear(room,o,occupied)&&!fixtureServiceClear(room,o,[...occupied,candidate])))continue;
     // Additional tall clutter should create choices without completely
     // erasing sightlines at the REAL room doors. Essentials are exempt.
     if(isOptional&&!rankTactical&&!retainsTacticalSightline(

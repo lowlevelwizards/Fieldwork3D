@@ -207,7 +207,7 @@ test('enemy hearing records authentic evidence rather than inventing target sigh
 });
 test('civilian rescue targets survive simulation and are recorded as real entities',()=>{
  const site=generateSite(27,'small',undefined,
-  {seed:27,mission:'rescue',premise:'routine'},{vehiclePlacement:false});
+  {seed:27,mission:'rescue',premise:'routine'},{vehiclePlacement:false,circulationDesign:false});
  const run=()=>runStage1Scenario({
   site,mission:'rescue',intel:'floor-plan',enableCivilians:true,
   ticks:120,sampleEvery:20,record:true
@@ -233,6 +233,14 @@ test('civilian rescue targets survive simulation and are recorded as real entiti
  const legacy=runStage1Scenario({site:previous,mission:'rescue',intel:'floor-plan',enableCivilians:true,
   ticks:120,sampleEvery:20,record:true});
  assert.equal(legacy.fingerprint,GOLDENS.civilian,'SD2 exact replay baseline drifted');
+ const modern=generateSite(27,'small',undefined,{seed:27,mission:'rescue',premise:'routine'},{vehiclePlacement:false});
+ const options={site:modern,mission:'rescue',intel:'floor-plan',enableCivilians:true,ticks:120,sampleEvery:20};
+ const recorded=runStage1Scenario({...options,record:true});
+ const targetModern=recorded.first.civilians.filter(c=>c.rescueTarget);
+ assert.equal(targetModern.length,1);
+ assert.ok(recorded.last.civilians.some(c=>c.id===targetModern[0].id));
+ assert.equal(recorded.recorder.completeness.complete,true);
+ assert.equal(recorded.fingerprint,runStage1Scenario(options).fingerprint,'SD4 recording must preserve outcomes');
 });
 test('objective and all-operators-down reach independently expected terminal phases',()=>{
  const won=runStage1Scenario({site:stage1CompletionSite(),mission:'clear',
