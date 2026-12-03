@@ -1,3 +1,4 @@
+import {serviceIdentity,persistentIdentityLook} from './campaign-operator-identity.ts';
 import {issuedPackStyle} from './operator-backpack-catalog.ts';
 import {rearCarrierMount} from './operator-equipment-assembly.ts';
 import {resolvedWardrobe,setWardrobeStyle} from './operator-wardrobe-data.ts';
@@ -78,6 +79,7 @@ import {SQUAD_IDENTIFICATION_COLORS,readSquadColor} from './operator-squad-color
 export {SQUAD_IDENTIFICATION_COLORS} from './operator-squad-color.ts';
 export type CampaignOperator={
  id:string;callsign:string;background:string;appearanceSeed:number;
+ serviceName?:string;
  squadColor?:string;
  wardrobe?:WardrobeOptions;
  skills:ShootingSkills;experience:ShootingSkills;aptitudes:ShootingSkills;
@@ -86,6 +88,9 @@ export type CampaignOperator={
  status:'available'|'reserve'|'lost'|'retired';
  /** Unrecovered casualty; unconfirmed fate, not a confirmed death. */
  missingSinceOperationId?:string;
+ /** Explicit simulator-confirmed death, never inferred from zero health. */
+ confirmedDeathOperationId?:string;
+ confirmedDeathDay?:number;
  weapon:'carbine'|'smg'|'rifle'|'shotgun';
  magazine:number;reserve:number;shotsFired:number;joinedDay:number;
  loadout:EquipmentLoadout;armorCondition:ArmorIntegrity;
@@ -123,6 +128,7 @@ export type CampaignReport={
  extractedIds?:string[];leftBehindIds?:string[];
  /** On-site Dispatch medical/support custody, distinct from physical extraction. */
  handedOverIds?:string[];
+ deceasedIds?:string[];
  /** Local replay archive reference; film is stored separately in IndexedDB. */
  replayId?:string;
  /** Actual optional evidence physically recovered, not merely discovered. */
@@ -266,10 +272,18 @@ export function newCampaign(seed:number,rules?:CampaignRules,name?:string):Campa
  const parsedRules=rules===undefined?undefined:readCampaignRules(rules);
  if(rules!==undefined&&!parsedRules)throw Error('Unsupported campaign rules');
  const normalized=(seed>>>0)||1;
+ const operators=['rook','moss','ash','vale'].map((id,i)=>startingOperator(id,i,normalized));
+ if(parsedRules?.template==='dispatch'){
+  const used:string[]=[];
+  for(const [i,op] of operators.entries()){
+   const identity=serviceIdentity(normalized,i,used);used.push(identity.callsign);
+   operators[i]={...op,...identity,wardrobe:persistentIdentityLook(op.appearanceSeed,op.wardrobe??initialWardrobe())};
+  }
+ }
  return reconcileCampaignWeaponOwnership({version:1,id:'campaign-'+normalized.toString(16),seed:normalized,day:1,funds:1200,
   intelligence:1,
   ...(name!==undefined?{name:name.trim()}:{}),
-  operators:['rook','moss','ash','vale'].map((id,i)=>startingOperator(id,i,normalized)),
+  operators,
   squadIds:['rook','moss','ash','vale'],
   contracts:createContracts(normalized,1,[],{},parsedRules?.template==='dispatch'),activeContractId:null,
   history:[],journal:[],appliedResults:[],supplies:{medical:3,ammo:240,flash:4,wedges:8,cuffs:12},
@@ -323,6 +337,8 @@ export function readCampaign(raw:string|null):CampaignState|null{
      !Number.isFinite(c.supplies.medical))return null;
   for(const o of c.operators){
    if(!o||typeof o.id!=='string'||typeof o.callsign!=='string'||
+    (o.serviceName!==undefined&&(typeof o.serviceName!=='string'||!o.serviceName.trim()||o.serviceName.length>80))||
+    (o.confirmedDeathOperationId!==undefined&&(typeof o.confirmedDeathOperationId!=='string'||o.status!=='lost'||!!o.missingSinceOperationId||!Number.isInteger(o.confirmedDeathDay)))||
      !SKILL_NAMES.every(k=>Number.isFinite(o.skills?.[k])&&Number.isFinite(o.experience?.[k])&&Number.isFinite(o.aptitudes?.[k])))return null;
   }
   if(c.dispatchSetup!==undefined&&
@@ -338,6 +354,8 @@ export function readCampaign(raw:string|null):CampaignState|null{
    if(report.dispatchCareer!==undefined&&
      (parsedRules?.template!=='dispatch'||
       !validDispatchCareerReceipt(report.dispatchCareer)))return null;
+   if(report.deceasedIds!==undefined&&(!Array.isArray(report.deceasedIds)||report.deceasedIds.length>4||
+    !report.deceasedIds.every(id=>typeof id==='string'&&report.participatingIds.includes(id)&&report.casualties.includes(id))))return null;
    if(report.replayId!==undefined&&(typeof report.replayId!=='string'||report.replayId.length>512))return null;
    if(report.handedOverIds!==undefined&&(!Array.isArray(report.handedOverIds)||
     parsedRules?.template!=='dispatch'||report.handedOverIds.length>4||
@@ -385,10 +403,10 @@ export function readCampaign(raw:string|null):CampaignState|null{
   const fallback=c.operators.slice(0,4).map(o=>o.id);
   const chosen=Array.isArray(c.squadIds)&&c.squadIds.length===4&&
    new Set(c.squadIds).size===4&&
-   c.squadIds.every(id=>c.operators.some(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired'))?
+   c.squadIds.every(id=>c.operators.some(o=>o.id===id))?
    c.squadIds:fallback;
   const legacyStock=(c.inventory as unknown as {weapons?:Record<string,unknown>}|undefined)?.weapons;
-  const operators=c.operators.map(o=>{
+  const operators=c.operators.map((o,i)=>{
    const config=resolveCatalogConfiguration(readWeaponConfiguration(
     (o as {weaponConfiguration?:unknown}).weaponConfiguration,o.weapon),o.weapon,
     starterWeaponPreset(o.id));
@@ -397,7 +415,7 @@ export function readCampaign(raw:string|null):CampaignState|null{
     (o as {magazines?:unknown}).magazines,
     300);
    const fitted=fitMagazineInventory(o.id,o.weapon,config,o.magazine,reserve,parsed);
-   return {...o,...fitted,
+   return {...o,...(parsedRules?.template==='dispatch'&&!o.serviceName?{serviceName:serviceIdentity(c.seed,i).serviceName}:{}),...fitted,
     loadedMagazineId:readLoadedMagazineId(o.id,o.weapon,
      (o as {loadedMagazineId?:unknown}).loadedMagazineId,fitted.magazines),
    loadout:readEquipmentLoadout((o as {loadout?:unknown}).loadout,o.weapon),
@@ -444,7 +462,7 @@ export function acceptContract(c:CampaignState,id:string):CampaignState{
  const found=c.contracts.find(k=>k.id===id&&k.status==='available'&&k.deadline>=c.day);
  if(!found)return c;
  if(found.recoveryOperatorId&&!c.operators.some(o=>
-   o.id===found.recoveryOperatorId&&o.status==='lost'&&
+   o.id===found.recoveryOperatorId&&o.status==='lost'&&!o.confirmedDeathOperationId&&
    !!o.missingSinceOperationId))return c;
  c=restoreDispatchReadiness(c);
  return {...c,activeContractId:id,contracts:c.contracts.map(k=>
@@ -461,10 +479,11 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   advanceDispatchDepartment(c.dispatchDepartment,r):null;
  const participants=new Set(r.participatingIds);
  const casualties=new Set(r.casualties);
+ const deceased=new Set((r.deceasedIds??[]).filter(id=>participants.has(id)&&casualties.has(id)));
  const stabilized=new Set(r.stabilizedIds??[]);
  const critical=new Set(r.criticalIds??[]);
  const evacuated=new Set([...(r.evacuatedIds??[]),...(c.rules?.template==='dispatch'&&r.outcome==='success'?r.handedOverIds??[]:[])]);
- const missing=new Set(r.leftBehindIds??[]);
+ const missing=new Set((r.leftBehindIds??[]).filter(id=>!deceased.has(id)));
  const gainedSkills:SkillGains[]=[];
  const careerEvents:CareerEvent[]=[];
  // Withdrawal is not an automatic fatality. Record custody and recovery
@@ -488,7 +507,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
    detail:'Carried '+count+' verified intelligence item'+(count===1?'':'s')+
      ' out of '+contract.title});
  }
- for(const id of r.leftBehindIds??[])if(participants.has(id))
+ for(const id of missing)if(participants.has(id))
   careerEvents.push({id:r.id+'-'+id+'-unrecovered',day:c.day,
    operatorId:id,operationId:r.id,
    kind:casualties.has(id)?'operator-missing':'unrecovered',
@@ -496,6 +515,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
      'Missing after '+contract.title+'; fate unconfirmed':
      'Not recovered at extraction during '+contract.title});
  const operators=c.operators.map(o=>{
+  if(o.confirmedDeathOperationId)return o;
   if(!participants.has(o.id)){
    const recoveryDays=Math.max(0,o.recoveryDays-1);
    return {...o,recoveryDays,injuries:recoveryDays===0?0:o.injuries};
@@ -509,6 +529,13 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   if(performance?.injuryStage)careerEvents.push({id:r.id+'-'+o.id+'-wound',
    day:c.day,operatorId:o.id,operationId:r.id,kind:'wounded',
    detail:'Wounded during '+contract.title});
+  if(deceased.has(o.id)){
+   careerEvents.push({id:r.id+'-'+o.id+'-death',day:c.day,operatorId:o.id,operationId:r.id,
+    kind:'operator-deceased',detail:'Confirmed deceased during '+contract.title});
+   return {...o,status:'lost' as const,missingSinceOperationId:undefined,
+    confirmedDeathOperationId:r.id,confirmedDeathDay:c.day,recoveryDays:0,injuries:3,
+    missions:o.missions+1,successful:o.successful+(r.outcome==='success'?1:0)};
+  }
   const unrecoveredCasualty=missing.has(o.id)&&casualties.has(o.id);
   const aftercare=assessCampaignAftercare({
    downed:casualties.has(o.id),evacuated:evacuated.has(o.id),
@@ -566,7 +593,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
  // accepted rescue contract and the mission's custody-certified ID qualify.
  const rescuedId=r.outcome==='success'&&contract.recoveryOperatorId&&
    r.missingRecoveredId===contract.recoveryOperatorId&&
-   c.operators.some(o=>o.id===r.missingRecoveredId&&o.status==='lost'&&
+   c.operators.some(o=>o.id===r.missingRecoveredId&&o.status==='lost'&&!o.confirmedDeathOperationId&&
     !!o.missingSinceOperationId)?r.missingRecoveredId:null;
  if(rescuedId)careerEvents.push({id:r.id+'-'+rescuedId+'-recovered',
    day:c.day,operatorId:rescuedId,operationId:r.id,kind:'operator-recovered',
@@ -665,7 +692,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
  // without allowing unlimited duplicate contracts from debrief retries.
  if(contract.recoveryOperatorId&&!rescuedId){
   const missingOperator=c.operators.find(o=>o.id===contract.recoveryOperatorId&&
-    o.status==='lost'&&!!o.missingSinceOperationId);
+    o.status==='lost'&&!o.confirmedDeathOperationId&&!!o.missingSinceOperationId);
   if(missingOperator){
    const retry:Contract={...contract,
     id:contract.id+'-retry-'+day,followUpOf:contract.id,
@@ -755,7 +782,7 @@ export function purchaseFieldStock(c:CampaignState,key:'wedges'|'cuffs'):Campaig
   supplies:{...c.supplies,[key]:c.supplies[key]+pack.quantity}};
 }
 export function treatOperator(c:CampaignState,id:string):CampaignState{
- const o=c.operators.find(m=>m.id===id&&m.recoveryDays>0);
+ const o=c.operators.find(m=>m.id===id&&m.recoveryDays>0&&m.status!=='lost'&&m.status!=='retired');
  if(!o||c.supplies.medical<=0||c.activeContractId)return c;
  return {...c,supplies:{...c.supplies,medical:c.supplies.medical-1},
   operators:c.operators.map(m=>{
@@ -819,7 +846,10 @@ export function hireRecruit(c:CampaignState):CampaignState{
  const id='recruit-'+i;
  const base=startingOperator(id,i,hash(c.seed+i*733+Math.imul(c.day,31)));
  const available=RECRUIT_NAMES.filter(name=>!c.operators.some(o=>o.callsign===name));
- const fresh={...base,callsign:available[(hash(c.seed+i*59)>>>4)%available.length]??('RECRUIT '+i),
+ const identity=c.rules?.template==='dispatch'?serviceIdentity(c.seed,i,c.operators.map(o=>o.callsign)):
+  {callsign:available[(hash(c.seed+i*59)>>>4)%available.length]??('RECRUIT '+i)};
+ const fresh={...base,...identity,
+  ...(c.rules?.template==='dispatch'?{wardrobe:persistentIdentityLook(base.appearanceSeed,base.wardrobe??initialWardrobe())}:{}),
   joinedDay:c.day,status:'reserve' as const};
  const member=isDispatchPilotCampaign(c)?issueDispatchPilotOperator(fresh,
   currentDispatchReference(c)):fresh;
