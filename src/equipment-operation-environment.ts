@@ -3,7 +3,7 @@
 import type {Site} from './breach-site.ts';
 import type {Session} from './breach-game.ts';
 import type {LightingMode} from './equipment-site-lighting.ts';
-import {createSitePowerState,copySitePowerState,type SitePowerState} from './equipment-site-power.ts';
+import {createSitePowerState,type SitePowerState} from './equipment-site-power.ts';
 import {encounterRng} from './worldgen/encounter-rng.ts';
 
 export type OperationEnvironment={mode:LightingMode;power:'supplied'|'partial'|'outage'|'backup'};
