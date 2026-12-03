@@ -33,6 +33,7 @@ import {SKILL_NAMES,canAffordCampaignPurchase,campaignRecruitCost,
  from './campaign-state.ts';
 import {initialArmorIntegrity} from './equipment-armor.ts';
 import {sharedService} from './campaign-history.ts';
+import {personnelProfile,personnelCompetencies,personnelStatus} from './campaign-personnel.ts';
 import {LOADOUT_SLOTS,itemsForSlot,itemDefinition} from './equipment-catalog.ts';
 import {totalEquipmentMass,loadMobilityDescription,loadMovementScale,
  type LoadoutSlot} from './equipment-loadouts.ts';
@@ -630,11 +631,11 @@ export class CampaignScreen{
    for(const p of candidates){
     const state=p.recoveryDays>0?'RECOVERING · '+p.recoveryDays+' DAYS':
      c.squadIds.includes(p.id)?'CURRENTLY ASSIGNED':'READY';
-    const choice=button(p.callsign+' · '+state,()=>{
+    const choice=button(p.callsign+' · '+state+' · '+p.missions+' OPS',()=>{
      closeSlotPicker();
      this.handlers.assignSlot(slot,p.id);
     },'campaign-uxr-picker-choice');
-    choice.disabled=p.id===c.squadIds[slot];
+    choice.disabled=p.id===c.squadIds[slot]||p.recoveryDays>0;
     choice.setAttribute('aria-label','Assign '+p.callsign+' to slot '+(slot+1)+
      (p.recoveryDays>0?' · recovering':''));
     options.append(choice);
@@ -754,9 +755,14 @@ export class CampaignScreen{
    if(!isDispatchPilot(c))performance.append(node('span','','HANDLING '+Math.round(p.skills.handling*100)+'/100'));
    performance.append(node('span','',p.missions+' OPS'),node('span','',p.trait));
    summary.append(identity,performance);tools.append(summary);card.append(tools);
+   const personal=personnelProfile(p);
+   const competency=personnelCompetencies(p)[0]!;
+   const personalSummary=personal.disposition+' · '+personal.experience;
+   const qualification=competency.label+' · '+competency.level;
    const details=node('details','campaign-dossier');
    details.append(node('summary','','DOSSIER / SKILLS'));
-   details.append(node('p','campaign-note','BACKGROUND · '+p.background));
+   details.append(node('p','campaign-note','BACKGROUND · '+p.background),
+    node('p','campaign-note',personalSummary),node('p','campaign-note','STRENGTH · '+qualification));
    details.append(node('p','campaign-note','SPECIAL APTITUDE · '+p.trait));
    for(const distinction of p.distinctions.slice(-4)){
     details.append(node('p','campaign-distinction','✦ '+distinction));
@@ -777,14 +783,14 @@ export class CampaignScreen{
    for(const friend of colleagues){
     const person=c.operators.find(x=>x.id===friend.id);
     details.append(node('p','campaign-note',
-     'Served with '+(person?.callsign??friend.id)+' on '+friend.count+' operations'));
+     (person?.serviceName??person?.callsign??friend.id)+' · '+friend.count+' shared operations'+(friend.rescues?' · '+friend.rescues+' verified recovery'+(friend.rescues===1?'':' events'):'')+(person?' · '+personnelStatus(person):'')));
    }
    const profile=button('VIEW PROFILE',()=>{
     const overlay=node('div','campaign-operator-profile-backdrop');
     const panel=node('section','campaign-operator-profile fw-sheet');
     panel.setAttribute('role','dialog');
     panel.setAttribute('aria-modal','true');
-    const heading=node('h2','',p.callsign+' / SERVICE DOSSIER');
+    const heading=node('h2','',(p.serviceName??p.callsign)+' / SERVICE DOSSIER');
     heading.id='campaign-operator-profile-heading';
     panel.setAttribute('aria-labelledby',heading.id);
     const dismiss=()=>{
@@ -963,7 +969,9 @@ export class CampaignScreen{
      const record=node('details','campaign-inline-service');
      record.dataset.campaignDetail='operator-service:'+p.id;
      record.append(node('summary','','SERVICE HISTORY · '+p.missions+' OPERATIONS'),
-      node('p','campaign-note','JOINED DAY '+p.joinedDay+' · '+p.successful+' COMPLETED RESPONSES'));
+      node('p','campaign-note','JOINED DAY '+p.joinedDay+' · '+p.successful+' COMPLETED RESPONSES'),
+      node('p','campaign-note',p.background+' · '+personalSummary),
+      node('p','campaign-note','STRENGTH · '+qualification));
      for(const report of c.history.filter(r=>r.participatingIds.includes(p.id)).slice(-8).reverse()){
       const job=c.contracts.find(k=>k.id===report.contractId);
       const row=node('div','campaign-note','DAY '+report.day+' · '+(job?campaignIncidentView(c,job).title:'Recorded response')+' · '+report.outcome.toUpperCase());
@@ -974,7 +982,7 @@ export class CampaignScreen{
      for(const e of history)record.append(node('p','campaign-note','DAY '+e.day+' · '+e.detail));
      for(const friend of colleagues){
       const person=c.operators.find(x=>x.id===friend.id);
-      record.append(node('p','campaign-note','Served with '+(person?.callsign??friend.id)+' on '+friend.count+' operations'));
+      record.append(node('p','campaign-note',(person?.serviceName??person?.callsign??friend.id)+' · '+friend.count+' shared operations'+(friend.rescues?' · '+friend.rescues+' verified recovery'+(friend.rescues===1?'':' events'):'')+(person?' · '+personnelStatus(person):'')));
      }
      tools.append(record);
     }
