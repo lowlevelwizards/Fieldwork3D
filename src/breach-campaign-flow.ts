@@ -70,6 +70,8 @@ export type CampaignFlowHooks={
  launchQuickPlay:()=>void|Promise<void>;
  launchTraining:()=>void;
  openReplayLibrary:()=>void;openMenuStudio:()=>void;
+ archiveCampaignReplay?:(id:string)=>void;
+ openCampaignReplay?:(id:string)=>void;
  openStudio:(id:string)=>void;openArsenal:(id:string)=>void;
  tryStudioEquipment?:(id:string,fallback:()=>void)=>boolean;
  showBriefing:()=>void;
@@ -107,6 +109,7 @@ function recordCompletedOperation(){
     id:'operation-'+currentCampaign.activeContractId,contractId:currentCampaign.activeContractId,
     day:currentCampaign.day,outcome:state.phase==='won'?'success':'failure',
     grade:stats.grade,elapsed:stats.time,
+    ...(config.archiveCampaignReplay?{replayId:'career-'+currentCampaign.id+'-'+currentCampaign.activeContractId}:{}),
     disposition:stats.operationOutcome.disposition,
     objectiveSecured:stats.operationOutcome.objectiveSecured,
     ...(stats.missingPersonRecovery?{
@@ -150,7 +153,9 @@ function recordCompletedOperation(){
      loadedMagazineId:a.insertedMagazineId
     }))
    };
-   config.setCampaign(resolveOperation(currentCampaign,result));config.saveCampaign();return;
+   config.setCampaign(resolveOperation(currentCampaign,result));config.saveCampaign();
+   if(result.replayId)config.archiveCampaignReplay?.(result.replayId);
+   return;
   }
   const stats=debrief(state);
   const record:OperationRecord={
@@ -352,6 +357,7 @@ const campaignScreen=new CampaignScreen({
  quickPlay:()=>{void config.launchQuickPlay();},
  training:()=>config.launchTraining(),
  openReplayLibrary:()=>config.openReplayLibrary(),
+ openCampaignReplay:id=>config.openCampaignReplay?.(id),
  openMenuStudio:()=>config.openMenuStudio(),
  chooseContract:(id)=>{
   const previous=model.campaign;
