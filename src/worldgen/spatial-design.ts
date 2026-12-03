@@ -2,8 +2,9 @@
 import type {Room,Site,BuildingArchetype} from '../breach-site.ts';
 import type {Pt,Segment} from '../breach-core.ts';
 import {roomBoundarySegments,roomFloorArea} from './room-footprint.ts';
+import {windowApertureSegment} from './window-geometry-contract.ts';
 import {functionalSpacePlan} from './functional-space.ts';
-type Geometry=Pick<Site,'rooms'|'walls'|'doors'|'openings'|'archetype'>;
+type Geometry=Pick<Site,'rooms'|'walls'|'doors'|'openings'|'archetype'>&Partial<Pick<Site,'windows'|'architecturalTransitions'>>;
 const EPS=.05;
 const length=(s:Segment)=>Math.hypot(s.b.x-s.a.x,s.b.y-s.a.y);
 const pair=(a:string,b:string)=>[a,b].sort().join('|');
@@ -22,7 +23,8 @@ const sharedSpan=(s:Segment,t:Segment):Segment|null=>{
 };
 export type SpaceSeam={roomA:string;roomB:string;span:Segment};
 export function openSpaceSeams(site:Geometry):SpaceSeam[]{
- const blocked=[...site.walls,...site.doors,...(site.openings??[])];
+ const blocked=[...site.walls,...site.doors,...(site.openings??[]),
+  ...(site.architecturalTransitions===1?(site.windows??[]).map(windowApertureSegment):[])];
  const seams:SpaceSeam[]=[];
  for(let i=0;i<site.rooms.length;i++)for(let j=i+1;j<site.rooms.length;j++){
   const a=site.rooms[i],b=site.rooms[j];
