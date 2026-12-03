@@ -14,7 +14,7 @@ for(const [seed,mission,scale] of [[27,'rescue','small'],[16,'clear','small'],[2
  const context={mission,premise:'routine'},options={vehiclePlacement:false,streetInfrastructure:false};
  const oldSite=oldGenerate(seed,scale,undefined,context,options);
  const control=generateSite(seed,scale,undefined,context,{...options,
-  spatialDesign:oldSite.spatialDesign===1,functionalProgram:oldSite.functionalProgram===1});
+  spatialDesign:oldSite.spatialDesign===1,functionalProgram:oldSite.functionalProgram===1,architecturalTransitions:oldSite.architecturalTransitions===1});
  assert.deepEqual(control,oldSite,'exact base site generation drift '+seed);
  const args={mission,intel:'floor-plan',enableCivilians:true,ticks:120,sampleEvery:20,record:true};
  const old=oldRun({...args,site:structuredClone(oldSite)});
