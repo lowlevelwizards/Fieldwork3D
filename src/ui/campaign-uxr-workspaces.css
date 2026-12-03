@@ -773,3 +773,84 @@
 .campaign-incident-card .campaign-contract-intelligence{grid-row:4}
 .campaign-incident-card:has(.campaign-contract-related) .campaign-contract-terms{grid-row:4}
 .campaign-incident-card:has(.campaign-contract-related) .campaign-contract-intelligence{grid-row:5}
+
+
+/* CX18: clear type hierarchy, semantic accents and local disclosures.
+ * Sage = action/confirmed readiness, amber = uncertainty/urgency,
+ * muted neutrals = passive metadata. Keep the existing Fieldwork palette. */
+.campaign-cx-screen,.campaign-hierarchy-briefing{
+ --cx-action:#b6cbb0;--cx-attention:#e0b780;--cx-danger:#e6a39b;
+ --cx-muted:#a9bcb2;--cx-heading:#edf0e4;
+}
+.campaign-cx-screen .campaign-heading h1{font-size:clamp(23px,5.8vw,33px);color:var(--cx-heading);letter-spacing:.01em}
+.campaign-cx-screen .campaign-context-label{color:var(--cx-muted);font-weight:500}
+.campaign-cx-screen .campaign-funds{gap:10px;font-size:12px;line-height:1.35}
+.campaign-cx-screen .campaign-next-action h3,.campaign-intro-compact .campaign-creator-review h3{font-size:clamp(22px,5.8vw,30px);line-height:1.12;color:#edf0e4}
+.campaign-intro-compact .campaign-creator-actions{flex-direction:column}
+.campaign-intro-compact .campaign-creator-actions .campaign-primary{order:-1}
+.campaign-intro-compact .campaign-creator-actions button:not(.campaign-primary){background:transparent;border-color:var(--fw-panel-border)}
+.campaign-cx-screen .campaign-duty-banner h2{color:var(--cx-action)}
+.campaign-cx-screen .campaign-primary,.campaign-hierarchy-briefing .campaign-primary{background:var(--cx-action);color:#14201b;font-weight:800}
+.campaign-cx-screen .campaign-primary:disabled,.campaign-hierarchy-briefing .campaign-primary:disabled{opacity:.5}
+.campaign-cx-screen .campaign-contract-risk[data-level="1"],.campaign-hierarchy-briefing [data-fact="risk"][data-level="1"] strong{color:var(--cx-action)}
+.campaign-cx-screen .campaign-contract-risk[data-level="2"],.campaign-hierarchy-briefing [data-fact="risk"][data-level="2"] strong{color:var(--cx-attention)}
+.campaign-cx-screen .campaign-contract-risk[data-level="3"],.campaign-hierarchy-briefing [data-fact="risk"][data-level="3"] strong{color:var(--cx-danger)}
+.campaign-cx-screen .campaign-contract-due.is-urgent,.campaign-hierarchy-briefing [data-urgent="true"] strong{color:var(--cx-attention);font-weight:800}
+.campaign-cx-screen .campaign-incident-card .campaign-contract-head strong{font-size:clamp(17px,4.6vw,22px);color:var(--cx-heading);line-height:1.12}
+.campaign-cx-screen .campaign-incident-card .campaign-contract-location{color:var(--cx-muted)}
+.campaign-cx-screen .campaign-incident-card .campaign-contract-review{font-size:12px}
+.campaign-cx-screen .campaign-inline-intel>summary,.campaign-inline-briefing-intel>summary,.campaign-inline-service>summary{
+ display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:44px;
+ color:var(--cx-muted,#a9bcb2);cursor:pointer;list-style:none;font-weight:700
+}
+.campaign-inline-intel>summary::-webkit-details-marker,.campaign-inline-briefing-intel>summary::-webkit-details-marker,.campaign-inline-service>summary::-webkit-details-marker{display:none}
+.campaign-inline-intel>summary::after,.campaign-inline-briefing-intel>summary::after,.campaign-inline-service>summary::after{content:'+';font-size:18px;line-height:1;color:var(--cx-action,#b6cbb0)}
+.campaign-inline-intel[open]>summary::after,.campaign-inline-briefing-intel[open]>summary::after,.campaign-inline-service[open]>summary::after{content:'−'}
+.campaign-cx-screen .campaign-incident-card .campaign-inline-intel[open]{grid-column:1/-1;grid-row:5;border-top:1px solid var(--fw-panel-border);padding:5px 2px}
+.campaign-cx-screen .campaign-incident-card:has(.campaign-contract-related) .campaign-inline-intel[open]{grid-row:6}
+.campaign-inline-intel[open]>summary{color:var(--cx-heading)}
+.campaign-inline-intel .campaign-contract-reference{font-size:10px;color:var(--cx-muted)}
+.campaign-inline-intel .campaign-contract-reported-lead{font-size:14px;line-height:1.4;color:var(--cx-heading);margin:4px 0 8px}
+.campaign-inline-intel .campaign-contract-emphasis,.campaign-inline-intel .campaign-note,.campaign-inline-intel .campaign-contract-description{margin:4px 0;font-size:12px;line-height:1.35}
+.campaign-case-intel-actions{display:grid;gap:4px;padding-top:6px;border-top:1px solid var(--fw-panel-border)}
+.campaign-case-intel-actions button{width:100%}
+.campaign-hierarchy-briefing .campaign-preflight-header h2{font-size:clamp(25px,6.5vw,36px);line-height:1.08;color:var(--cx-heading)}
+.campaign-hierarchy-briefing .campaign-preflight-primary{gap:8px}
+.campaign-hierarchy-briefing .campaign-preflight-primary .campaign-preflight-field{padding:5px 0}
+.campaign-hierarchy-briefing .campaign-preflight-primary .campaign-preflight-field>span{font-size:11px;letter-spacing:.055em;font-weight:800;color:var(--cx-muted)}
+.campaign-hierarchy-briefing [data-briefing-role="situation"] p{font-size:14px;color:var(--cx-heading)}
+.campaign-hierarchy-briefing .campaign-preflight-primary [data-briefing-role="objective"]{background:rgba(164,195,151,.08);border-left:3px solid var(--cx-action);padding:8px 10px}
+.campaign-hierarchy-briefing [data-briefing-role="objective"]>span{color:var(--cx-action)}
+.campaign-hierarchy-briefing [data-briefing-role="objective"] p{font-size:17px;font-weight:700;line-height:1.3;color:var(--cx-heading)}
+.campaign-hierarchy-briefing .campaign-preflight-primary [data-briefing-role="intelligence"]>span{color:var(--cx-attention)}
+.campaign-hierarchy-briefing [data-briefing-role="intelligence"] p{font-size:13px;color:var(--cx-muted)}
+.campaign-hierarchy-briefing .campaign-preflight-keyfact{background:transparent;border:0;border-top:1px solid var(--fw-panel-border);border-radius:0;padding:5px 2px}
+.campaign-hierarchy-briefing .campaign-preflight-keyfact strong{font-size:13px;line-height:1.2}
+.campaign-hierarchy-briefing .campaign-preflight-keyfact[data-fact="reward"] strong{color:var(--cx-action)}
+.campaign-hierarchy-briefing .campaign-preflight-roster h3{font-size:14px;color:var(--cx-heading)}
+.campaign-hierarchy-briefing button.campaign-preflight-member{position:relative;border-color:#71897c}
+.campaign-hierarchy-briefing button.campaign-preflight-member::after{content:'›';position:absolute;right:5px;top:3px;font-size:17px;color:var(--cx-action)}
+.campaign-hierarchy-briefing [data-readiness="recovering"]>span{color:var(--cx-attention)}
+.campaign-hierarchy-briefing [data-readiness="unavailable"]>span{color:var(--cx-danger)}
+.campaign-hierarchy-briefing .campaign-preflight-commit-note{font-size:11px;color:var(--cx-muted);line-height:1.3}
+.campaign-cx-screen .campaign-skill-glance{display:grid;grid-template-columns:minmax(0,1fr);gap:2px}
+.campaign-cx-screen .campaign-skill-glance h3{font-size:11px;color:var(--cx-muted);margin:2px 0}
+.campaign-cx-screen .campaign-skill-glance .campaign-skill{font-size:11px;line-height:1.2;gap:4px}
+.campaign-cx-screen .campaign-skill-glance .campaign-skill-track{height:3px;margin-bottom:2px}
+.campaign-cx-screen .campaign-person-integrated .campaign-person-identity strong{font-size:clamp(21px,5vw,28px)}
+.campaign-cx-screen .campaign-person-integrated .campaign-person-state{color:var(--cx-action);border:0;padding:2px 0}
+.campaign-cx-screen .campaign-person-integrated .campaign-person-state.is-recovering{color:var(--cx-attention)}
+.campaign-cx-screen .campaign-inline-service{border-top:1px solid var(--fw-panel-border)}
+.campaign-cx-screen button.campaign-uxr-slot-main{cursor:pointer}
+.campaign-cx-screen button:focus-visible,.campaign-cx-screen summary:focus-visible,.campaign-hierarchy-briefing button:focus-visible,.campaign-hierarchy-briefing summary:focus-visible{outline:2px solid #e0b780;outline-offset:2px}
+@media(prefers-reduced-motion:no-preference){
+ .campaign-inline-intel[open]>:not(summary),.campaign-inline-briefing-intel[open]>:not(summary),.campaign-inline-service[open]>:not(summary){animation:cx-detail-in .17s ease-out}
+ @keyframes cx-detail-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+}
+@supports (interpolate-size:allow-keywords) and selector(details::details-content){
+ @media(prefers-reduced-motion:no-preference){
+  .campaign-inline-intel,.campaign-inline-briefing-intel,.campaign-inline-service{interpolate-size:allow-keywords}
+  .campaign-inline-intel::details-content,.campaign-inline-briefing-intel::details-content,.campaign-inline-service::details-content{block-size:0;overflow:clip;transition:block-size .2s ease,content-visibility .2s allow-discrete}
+  .campaign-inline-intel[open]::details-content,.campaign-inline-briefing-intel[open]::details-content,.campaign-inline-service[open]::details-content{block-size:auto}
+ }
+}
