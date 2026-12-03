@@ -174,8 +174,12 @@ function recordCompletedOperation(){
    state.withdrawalRequested=false;
    if(state.pendingExtractionIds)state.pendingExtractionIds.length=0;
    showFieldworkActionFeedback('Withdrawal cancelled; already-extracted personnel remain evacuated');
+  }else if(state.manualCloseout&&state.mission==='extract'&&state.phase!=='planning'){
+   showFieldworkActionFeedback('PAUSE BEFORE CONCLUDING THE OPERATION');
   }else if(requestWithdrawal(state)){
-   showFieldworkActionFeedback('Withdrawal ordered — move all mobile operators to extraction');
+   showFieldworkActionFeedback(state.manualCloseout&&state.mission==='extract'?
+    'Closeout requested — account for personnel and evidence at extraction, then GO':
+    'Withdrawal ordered — move all mobile operators to extraction');
   }
   config.refreshHud();
  });
