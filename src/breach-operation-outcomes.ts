@@ -35,6 +35,12 @@ export function canConcludeWithdrawal(s:Pick<Session,
  if(!mobile.length)return s.extractedOperators?.some(a=>a.health>0)??false;
  return mobile.every(a=>inExtraction(s,a.p));
 }
+/** Campaign closeout is explicit; legacy Quick Play retains its exit trigger. */
+export function operationExitAuthorized(s:Pick<Session,
+ 'manualCloseout'|'operators'|'scenario'|'withdrawalRequested'|'extractedOperators'>):boolean{
+ return s.manualCloseout?canConcludeWithdrawal(s):
+  (!s.withdrawalRequested||canConcludeWithdrawal(s));
+}
 export function requestWithdrawal(s:Pick<Session,
  'phase'|'site'|'started'|'withdrawalRequested'>):boolean{
  if(s.site?.training||!s.started||
