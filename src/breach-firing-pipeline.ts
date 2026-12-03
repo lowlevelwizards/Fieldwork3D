@@ -296,7 +296,7 @@ function fireSuppression(s:Session,a:TeamActor,dt:number){
     surface,height,age:0,shotId,surfaceRef:hit?undefined:impact.stoppedHit?.surfaceRef,
     ...(surface==='blood'?{bloodKind:'splat' as const,bloodAmount:1}:{})},sessionWorldGeometry(s).walls);
   if(victim){
-    const harm=applyCivilianBulletHit(victim.actor,s.seconds);
+    const harm=applyCivilianBulletHit(victim.actor,s.seconds,shotId);
     recordCivilianHarm(s.civilianHarmEvents,{
       id:shotId,shotId,at:s.seconds,victimId:victim.actor.id,
       actorId:a.id,sourceSide:a.side,before:harm.before,
