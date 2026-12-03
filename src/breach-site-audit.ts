@@ -19,6 +19,7 @@ import {measureSiteCompleteness,type CompletenessScore} from './worldgen/site-co
 import {assessSpaceQuality,type SpaceQuality} from './worldgen/space-quality.ts';
 import {auditTacticalMobility,type MobilityAudit} from './worldgen/tactical-mobility-audit.ts';
 import {assessAccessibilityClearance,type AccessibilityQuality} from './worldgen/accessibility-clearance.ts';
+import {inspectResidential} from './worldgen/residential-audit.ts';
 import {inspectScopedJourneys,type ScopedJourneyAudit} from './worldgen/scoped-human-journeys.ts';
 import {walkingNetwork,type WalkingNetwork} from './worldgen/circulation-network.ts';
 import {inspectCirculationTopology,inspectWalkingPassages,type CirculationTopology} from './worldgen/circulation-quality.ts';
@@ -51,6 +52,7 @@ export type SiteAudit={seed:number;archetype:string;layout:string;
   designQuality:CompletenessScore;spaceQuality:SpaceQuality;
   mobilityQuality:MobilityAudit;
   accessibilityQuality:AccessibilityQuality;humanJourneys:JourneyAudit;
+  residentialQuality?:ReturnType<typeof inspectResidential>;
   scopedJourneys?:ScopedJourneyAudit;walkingNetwork?:WalkingNetwork;circulationTopology?:CirculationTopology;
   walkingPassages?:ReturnType<typeof inspectWalkingPassages>;
   routeFriction:RouteFriction;encounterAudit:EncounterSpatialAudit;
@@ -184,6 +186,7 @@ export function auditSite(site:Site):SiteAudit{
     spaceQuality:assessSpaceQuality(site),
     mobilityQuality:auditTacticalMobility(site),
     accessibilityQuality:assessAccessibilityClearance(site),humanJourneys,
+    ...(site.residentialDesign===1?{residentialQuality:inspectResidential(site)}:{}),
     ...(site.circulationDesign===1?{scopedJourneys:inspectScopedJourneys(site,passable,(a,b)=>straightWorkApproach(a,b,passable)?[b]:route(a,b)),
       walkingNetwork:walkingNetwork(site),circulationTopology:inspectCirculationTopology(walkingNetwork(site)),walkingPassages:inspectWalkingPassages(site)}:{}),
     routeFriction,encounterAudit:auditEncounter(site),
