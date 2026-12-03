@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {kickDoor,PUSHED_OPEN_LIMIT,doorWouldStrikeActors} from '../src/breach-door.ts';
+import {kickDoor,PUSHED_OPEN_LIMIT,doorWouldStrikeActors,initialOpeningYieldCandidate} from '../src/breach-door.ts';
 import {createDoorOrderHandler} from '../src/breach-order-door.ts';
 import {kickReachableImpactFraction} from '../src/breach-door-kick-cover.ts';
 import {newSession,team} from '../src/breach-game.ts';
@@ -100,4 +100,23 @@ test('Q5 kick impact never transmits through an immovable cabinet',()=>{
   assert.ok(limit>.2&&limit<.5,
    'real fixture must stop the kick sweep before an actor behind it');
  }finally{activateSite(null);}
+});
+
+
+test('IR3: a wide force request can yield a stunned shoulder without changing ordinary yield',()=>{
+ const d={...door(),openFraction:1.04,pushTarget:PUSHED_OPEN_LIMIT,latchBroken:true};
+ const leaf=doorLeafSegment(d),next=doorLeafSegment({...d,openFraction:1.105});
+ const dx=leaf.b.x-leaf.a.x,dy=leaf.b.y-leaf.a.y,len=Math.hypot(dx,dy);
+ const mid={x:leaf.a.x+dx*.75,y:leaf.a.y+dy*.75};
+ const future={x:next.a.x+(next.b.x-next.a.x)*.75,y:next.a.y+(next.b.y-next.a.y)*.75};
+ const side=Math.sign((future.x-mid.x)*(-dy)+(future.y-mid.y)*dx);
+ const p={x:mid.x-dy/len*(OPERATOR_RADIUS+1)*side,y:mid.y+dx/len*(OPERATOR_RADIUS+1)*side};
+ assert.equal(initialOpeningYieldCandidate(d,p),null,'ordinary shoulder yield never extends a wide swing');
+ const candidate=initialOpeningYieldCandidate(d,p,2.5,true);
+ assert.ok(candidate,'wide swing has a genuine shoulder contact');
+ assert.ok(Math.hypot(candidate.x-p.x,candidate.y-p.y)<=2.50001);
+ assert.equal(initialOpeningYieldCandidate({...d,heldBy:'guard'},p,2.5,true),null);
+ assert.equal(initialOpeningYieldCandidate({...d,wedged:true},p,2.5,true),null);
+ assert.equal(initialOpeningYieldCandidate({...d,kind:'sliding'},p,2.5,true),null);
+ assert.equal(d.openFraction,1.04,'candidate never advances the door or mutates a body');
 });
