@@ -24,7 +24,7 @@ for(const {seed,mission,scale} of cases){
  const context={mission,premise:'routine'};
  const old=oldGenerate(seed,scale,undefined,context);
  const oldLegacy=oldGenerate(seed,scale,undefined,context,{streetInfrastructure:false});
- const basePolicy={spatialDesign:old.spatialDesign===1,functionalProgram:old.functionalProgram===1,architecturalTransitions:old.architecturalTransitions===1,circulationDesign:old.circulationDesign===1};
+ const basePolicy={spatialDesign:old.spatialDesign===1,functionalProgram:old.functionalProgram===1,architecturalTransitions:old.architecturalTransitions===1,circulationDesign:old.circulationDesign===1,residentialDesign:old.residentialDesign===1};
  const legacy=generateSite(seed,scale,undefined,context,{streetInfrastructure:false,...basePolicy});
  const historicalStreet=generateSite(seed,scale,undefined,context,basePolicy);
  const next=generateSite(seed,scale,undefined,context);
