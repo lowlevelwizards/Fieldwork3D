@@ -50,14 +50,19 @@ function compositionScore(role:string,o:Obstacle,r:Room,prior:readonly Obstacle[
  return edge*.55;
 }
 type State={items:Obstacle[];score:number;fulfilled:number};
+export type PrimaryComposition={rooms:Room[];recipe:readonly (readonly string[])[];required:number};
+export type CompositionPolicy={groups:PrimaryComposition[];score?:(role:string,o:Obstacle,r:Room,prior:readonly Obstacle[])=>number;legal?:(r:Room,o:Obstacle,all:readonly Obstacle[])=>boolean;};
 export function planResidentialFurnishing(site:Site,existing:readonly Obstacle[]):Obstacle[]{
  if(site.residentialDesign!==1||!isResidential(site.archetype))return [];
+ return planPrimaryCompositions(site,existing,{groups:residentialZones(site).map(rooms=>({rooms,recipe:groups[rooms[0].purpose!],required:requiredCount[rooms[0].purpose!]}))});
+}
+export function planPrimaryCompositions(site:Site,existing:readonly Obstacle[],policy:CompositionPolicy):Obstacle[]{
  const output:Obstacle[]=[],lanes=circulationReservations(site);
  const anchors=[...site.spawn,...site.enemies,site.entrance,site.objective,site.extract];
  const portals=[...site.doors,...(site.openings??[]).filter(o=>o.kind!=='serving')];
- const zones=residentialZones(site).sort((a,b)=>(requiredCount[b[0].purpose??'']??0)-(requiredCount[a[0].purpose??'']??0)||a[0].id.localeCompare(b[0].id));
- for(const rooms of zones){
-  const role=rooms[0].purpose!,recipe=groups[role],occupied=[...existing,...output];
+ const zones=[...policy.groups].sort((a,b)=>b.required-a.required||a.rooms[0].id.localeCompare(b.rooms[0].id));
+ for(const {rooms,recipe,required} of zones){
+  const role=rooms[0].purpose!,occupied=[...existing,...output];
   const present=occupied.filter(o=>rooms.some(r=>inside(r,o)));
   let states:State[]=[{items:[],score:0,fulfilled:0}];
   for(const [index,alternatives] of recipe.entries()){
@@ -96,18 +101,18 @@ export function planResidentialFurnishing(site:Site,existing:readonly Obstacle[]
    }
    const next:State[]=[];
    for(const s of states){
-    next.push({...s,score:s.score+(index<requiredCount[role]?180:20)});
+    next.push({...s,score:s.score+(index<required?180:20)});
     const prior=[...present,...s.items];
     const ranked=choices.filter(({o,r})=>{
      if(s.items.some(p=>overlap(p,o)))return false;
      const surrounding=[...occupied,...s.items,o];
-     if(!fixtureServiceClear(r,o,surrounding))return false;
+     if(!fixtureServiceClear(r,o,surrounding)||policy.legal&&!policy.legal(r,o,surrounding))return false;
      return prior.every(p=>{
       const owner=rooms.find(q=>inside(q,p));
-      return !owner||!requiresServiceApproach(p.fixture)||!fixtureServiceClear(owner,p,[...occupied,...s.items])||fixtureServiceClear(owner,p,surrounding);
+      return !owner||(!requiresServiceApproach(p.fixture)||!fixtureServiceClear(owner,p,[...occupied,...s.items])||fixtureServiceClear(owner,p,surrounding))&&(!policy.legal||!policy.legal(owner,p,[...occupied,...s.items])||policy.legal(owner,p,surrounding));
      });
-    }).map(({o,r})=>({o,score:compositionScore(role,o,r,prior)})).sort((a,b)=>a.score-b.score).slice(0,8);
-    for(const {o,score} of ranked)next.push({items:[...s.items,o],score:s.score+score,fulfilled:s.fulfilled+Number(index<requiredCount[role])});
+    }).map(({o,r})=>({o,score:(policy.score??compositionScore)(role,o,r,prior)})).sort((a,b)=>a.score-b.score).slice(0,8);
+    for(const {o,score} of ranked)next.push({items:[...s.items,o],score:s.score+score,fulfilled:s.fulfilled+Number(index<required)});
    }
    states=next.sort((a,b)=>b.fulfilled-a.fulfilled||a.score-b.score||b.items.length-a.items.length).slice(0,8);
   }
