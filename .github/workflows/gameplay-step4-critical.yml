@@ -38,13 +38,23 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Resolve actual tested merge parent
+        id: tested-base
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            echo "sha=$(git rev-parse HEAD^1)" >> "$GITHUB_OUTPUT"
+          else
+            echo "sha=d753c4ff30f54b995b59fd55bd07081cf180de42" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - run: npm install --no-audit --no-fund
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.base.sha || 'd753c4ff30f54b995b59fd55bd07081cf180de42' }}
+          ref: ${{ steps.tested-base.outputs.sha }}
           path: step4-base
       - name: Matched seeded fixed-clock trials, repeat candidate
         run: |
