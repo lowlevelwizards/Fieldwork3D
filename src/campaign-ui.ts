@@ -15,7 +15,7 @@ import {dispatchCaseDossier} from './dispatch-case-dossier.ts';
 import {graphLocationLabel,graphSourceNarrative} from './dispatch-campaign-graph.ts';
 import {focusCampaignDetail} from './ui/campaign/focused-detail.ts';
 import {createCampaignPortraits} from './ui/campaign/operator-portraits.ts';
-import {createCampaignQuickKit} from './ui/campaign/quick-kit.ts';
+import {createCampaignQuickKit,campaignQuickWeaponLabel} from './ui/campaign/quick-kit.ts';
 import {dispatchCaseCloseout} from './dispatch-case-closeout.ts';
 import {historicalDispatchIncident} from './dispatch-incident-context.ts';
 import {initialDispatchDepartment,dispatchStandingTier}
@@ -3191,12 +3191,16 @@ export class CampaignScreen{
   terms.append(reward,deadline);card.append(terms);
   const objectiveLevel=contractObjectiveIntel(c);
   const intelControls=isDispatchPilot(campaign)?node('div','campaign-case-intel-actions'):card;
-  if(isDispatchPilot(campaign))intelligence.append(intelControls);
+  const objectiveControls=isDispatchPilot(campaign)?node('section','campaign-intel-group'):intelControls;
+  const threatControls=isDispatchPilot(campaign)?node('section','campaign-intel-group'):intelControls;
+  if(isDispatchPilot(campaign)){
+   intelligence.append(intelControls);intelControls.append(objectiveControls,threatControls);
+  }
   if(isDispatchPilot(campaign)){
    const objectiveFact=node('div','campaign-intel-fact');
    objectiveFact.dataset.certainty=objectiveLevel;
    objectiveFact.append(node('span','','Objective location'),node('strong','',objectiveLevel.toUpperCase()));
-   intelControls.append(objectiveFact);
+   objectiveControls.append(objectiveFact);
   }else intelControls.append(node('p','campaign-note',
    'OBJECTIVE INTEL · '+objectiveLevel.toUpperCase()+
    (c.followUpOf?' · LINKED CASE LEAD':'')));
@@ -3208,14 +3212,14 @@ export class CampaignScreen{
    recon.disabled=campaignIntelBalance(campaign)<cost;
    recon.title='AVAILABLE INTEL: '+campaignIntelBalance(campaign);
    recon.setAttribute('aria-label','Improve objective intelligence for '+view.title+' · '+cost+' intel');
-   intelControls.append(recon);
+   objectiveControls.append(recon);
   }
   const threatLevel=contractThreatIntel(c);
   if(isDispatchPilot(campaign)){
    const threatFact=node('div','campaign-intel-fact');
    threatFact.dataset.certainty=threatLevel==='high'?'detailed':threatLevel==='medium'?'approximate':'unknown';
    threatFact.append(node('span','','Threat intelligence'),node('strong','',({low:'LIMITED',medium:'PARTIAL',high:'DETAILED'} as const)[threatLevel]));
-   intelControls.append(threatFact);
+   threatControls.append(threatFact);
   }else intelControls.append(node('p','campaign-note','THREAT INTEL · '+threatLevel.toUpperCase()));
   if(threatLevel!=='high'&&c.status==='available'&&!campaign.activeContractId&&this.handlers.researchThreat){
    const cost=threatLevel==='low'?1:2;
@@ -3223,7 +3227,7 @@ export class CampaignScreen{
     ()=>{this.selectedCaseId=c.id;this.handlers.researchThreat?.(c.id);});
    research.disabled=campaignIntelBalance(campaign)<cost;
    research.setAttribute('aria-label','Research threat intelligence for '+view.title+' · '+cost+' intel');
-   intelControls.append(research);
+   threatControls.append(research);
   }
   card.append(button(isDispatchPilot(campaign)?'REVIEW ASSIGNMENT':'REVIEW DEPLOYMENT',()=>{this.selectedCaseId=c.id;this.reviewContract(c,campaign);},
    'campaign-primary campaign-contract-review'));
@@ -3328,7 +3332,7 @@ export class CampaignScreen{
     person.dataset.readiness=member.status==='lost'||member.status==='retired'?'unavailable':member.recoveryDays>0?'recovering':'ready';}
    if(dispatch){const avatar=node('div','campaign-preflight-avatar',member.callsign.slice(0,2));avatar.dataset.campaignPortrait=member.id;person.append(avatar);}
    person.append(node('strong','',member.callsign),node('span','',
-    member.weapon.toUpperCase()+' · '+(member.status==='lost'?
+    (dispatch?campaignQuickWeaponLabel(campaign,member):member.weapon.toUpperCase())+' · '+(member.status==='lost'?
      'MISSING · FATE UNCONFIRMED':member.status==='retired'?
      'RETIRED':member.recoveryDays>0?
      'RECOVERING '+member.recoveryDays+' DAYS':'READY')));
