@@ -232,7 +232,7 @@ export function furnishRooms(site:Site,seed:number):Site{
  const openingCenters=(site.openings??[]).map(d=>({x:(d.a.x+d.b.x)/2,
    y:(d.a.y+d.b.y)/2}));
  const mandatoryThroughRoutes=reservedCirculation.filter(r=>
-   r.kind==='through-route'&&(r.sharedSpace||['apartment','townhouse','motel','office'].includes(site.archetype??'')||
+   r.humanPrimary||r.kind==='through-route'&&(r.sharedSpace||['apartment','townhouse','motel','office'].includes(site.archetype??'')||
     site.rooms.some(room=>room.id===r.roomId&&geometryCirculationRoom(site,room))));
  // Preserve architectural sills and outdoor fixtures while furnishing interiors.
  const output:Obstacle[]=[...site.cover];
