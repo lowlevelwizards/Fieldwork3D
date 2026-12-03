@@ -51,7 +51,7 @@ export function readTransportPatientPose(patient:Patient,carriers:readonly Carri
  const groundHeading=patient.heading;
  const targetHeading=h+Math.PI;
  const turn=Math.atan2(Math.sin(targetHeading-groundHeading),Math.cos(targetHeading-groundHeading));
- return {mode,carrierId:carrier.id,heading:groundHeading+turn*drape,roll:Math.PI/2,
+ return {mode,carrierId:carrier.id,heading:groundHeading+turn*drape,roll:THREE.MathUtils.lerp(-Math.PI/2,Math.PI/2,1-drape),
   chest:{x:THREE.MathUtils.lerp(patient.p.x,shoulderX,drape),
     y:THREE.MathUtils.lerp(5.8,high,drape)+(pickup?2.0*Math.sin(Math.PI*drape):0),
     z:THREE.MathUtils.lerp(patient.p.y,shoulderZ,drape)},release,motion,drape};
