@@ -1466,7 +1466,7 @@ const campaignFlow=createBreachCampaignFlow({
   getIntel:()=>selectedIntelMode,setIntel:value=>{selectedIntelMode=value;},
   getScale:()=>requestedSiteScale,setScale:value=>{requestedSiteScale=value;},
   getSession:()=>state,getSelected:()=>selected,isReplaying:()=>replaying,
-  siteSize:ui.siteSize,siteSettings:ui.siteSettings,
+  siteSize:ui.siteSize,siteSettings:ui.siteSettings,handoverAnchor:ui.siteSettingsToggle,
   briefingRoster:ui.briefingRoster,refreshHud:refreshTacticalUi,
   randomSeed:randomSiteSeed,
   resetContract:job=>reset(0,job.seed,job.kind,undefined,job.risk,
