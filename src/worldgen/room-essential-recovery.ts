@@ -9,13 +9,13 @@ import {actualWallAnchors,geometryAwareRoom,prefersWallAnchor} from './geometry-
 import type {Site,Room} from '../breach-site.ts';
 import type {Obstacle,Pt} from '../breach-core.ts';
 import {propDefinition} from './asset-catalog.ts';
-import {ROOM_CONTRACTS} from './room-contracts.ts';
+import {roomContractFor} from './room-contracts.ts';
 import {fixtureServiceClear,requiresServiceApproach} from './fixture-service-clearance.ts';
 import {geometryCirculationRoom} from './geometry-circulation.ts';
 import {circulationReservations,overlapsCirculationReservation}
  from './circulation-reservations.ts';
 type Input=Pick<Site,'rooms'|'doors'|'openings'|'spawn'|'enemies'|'objective'|'extract'> &
- Partial<Pick<Site,'archetype'|'walls'|'planFamily'>>;
+ Partial<Pick<Site,'archetype'|'walls'|'planFamily'|'spatialDesign'>>;
 export type RecoveryIssue={roomId:string;fixture:string;reason:string};
 const inside=(o:Obstacle,r:Room)=>o.x>r.x&&o.x<r.x+r.w&&o.y>r.y&&o.y<r.y+r.h&&
  (!r.polygon||roomContainsPoint(r,o));
@@ -52,7 +52,8 @@ function recoverPass(site:Input,initial:readonly Obstacle[],
  const guarded=['apartment','townhouse','motel','office']
   .includes(site.archetype??'');
  const mandatoryCirculation=circulationReservations(site).filter(lane=>{
-  const owner=site.rooms.find(r=>r.id===lane.roomId);
+  if(lane.sharedSpace)return true;
+   const owner=site.rooms.find(r=>r.id===lane.roomId);
   if(owner&&geometryCirculationRoom(site,owner))return lane.kind==='through-route';
   if(!guarded)return false;
   if(lane.kind==='through-route')return true;
@@ -69,7 +70,7 @@ function recoverPass(site:Input,initial:readonly Obstacle[],
  let recovered=0;
  for(const [zone,rooms] of groups){
   const role=rooms[0]?.purpose??'storage';
-  const contract=ROOM_CONTRACTS[role];if(!contract)continue;
+  const contract=roomContractFor(site,role);if(!contract)continue;
   const requirementOrder=[...contract.required];
   if(strategy==='constrained'){
    // Re-home the most difficult/largest real equipment first; a shower
@@ -190,7 +191,7 @@ export function recoverRoomEssentials(site:Input,initial:readonly Obstacle[]):{
   const room=site.rooms.find(r=>r.kind==='room'&&
     failing.has(r.zoneId??r.id)&&inside(obstacle,r));
   if(!room)return true;
-  const required=ROOM_CONTRACTS[room.purpose??'']?.required??[];
+  const required=roomContractFor(site,room.purpose??'')?.required??[];
   return !required.some(group=>group.includes(obstacle.fixture!));
  });
  if(stripped.length===initial.length)return first;
