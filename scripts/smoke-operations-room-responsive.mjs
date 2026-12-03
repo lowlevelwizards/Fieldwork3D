@@ -352,6 +352,22 @@ async function assess(browser,{name,width,height,mobile}){
     check(await row.getAttribute('open')!==null,name+' operator inspector did not reopen');
     check(await row.locator('.campaign-person-actions button').first().isVisible(),
      name+' operator loadout action inaccessible');
+    const kit=row.locator('.campaign-quick-kit');
+    check(await kit.isVisible(),name+' quick mission kit missing');
+    const kitControls=kit.locator('button.fw-select-trigger');
+    check(await kitControls.count()>=4,name+' common mission kit controls missing');
+    for(const kind of ['weapon','armor','tool']){
+     const pick=kit.getByRole('button',{name:new RegExp('Change '+kind+' for ')});
+     await pick.click();
+     const menu=page.locator('.fw-select-menu[role="listbox"]');
+     await menu.waitFor({state:'visible'});
+     check(await menu.locator('[role="option"]').count()>0,name+' '+kind+' choices missing');
+     await page.keyboard.press('Escape');
+     check(await menu.count()===0,name+' quick choice did not close');
+    }
+    check(await page.evaluate(()=>localStorage.getItem('fieldwork3d.dispatch-campaign.v1'))===initialDispatchSave,
+     name+' inspecting quick gear mutated campaign');
+    check(await row.locator('.campaign-person-actions button').first().textContent()==='EDIT IN OPERATOR STUDIO ›',name+' Studio editing destination unclear');
     // Leave the selected operator expanded for the actual visual witness.
     if(supportsGL)await page.locator('.campaign-selected-model:visible img').waitFor({state:'visible',timeout:30000});
    }
@@ -377,6 +393,8 @@ async function assess(browser,{name,width,height,mobile}){
     check(await caseInfo.locator('dialog').count()===0,name+' case details opened a redundant dialog');
     await caseInfo.locator('.campaign-case-intel-actions').waitFor({state:'visible',timeout:5000});
     check(await caseInfo.locator('.campaign-intel-fact').count()===2,name+' inline intel certainty missing');
+    check(await caseInfo.locator('.campaign-contract-reference,.campaign-contract-emphasis').count()===0,name+' technical or duplicate case metadata remains');
+    check(await caseInfo.locator('.campaign-case-objective').count()===1,name+' concise case objective missing');
     await cards.nth(1).locator('.campaign-inline-intel > summary').click();
     await page.waitForFunction(()=>document.querySelectorAll('.campaign-inline-intel[open]').length===1);
     check(await caseInfo.getAttribute('open')===null,name+' multiple case details expanded');
