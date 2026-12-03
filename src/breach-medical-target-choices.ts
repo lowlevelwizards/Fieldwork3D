@@ -37,7 +37,7 @@ export function medicalTreatmentChoices(s:Session,actor:TeamActor,at:Pt):
   if(!patient.medical||patient.carriedById||('side' in patient&&captureVitalStatus(patient)==='deceased'))continue;
   const self=patient.id===actor.id;
   const distance=Math.hypot(patient.p.x-at.x,patient.p.y-at.y);
-  if(!self&&(distance>65||!liveVisibility(s,patient.p)||
+  if(!self&&(distance>65||(('side' in patient?patient.side!=='blue':true)&&!liveVisibility(s,patient.p))||
     !sweptBodyClear(at,patient.p,s.doors,5.5,world)))continue;
   const status=medicalPatientStatus({medical:patient.medical});
   if(!self&&status==='UNINJURED')continue;
