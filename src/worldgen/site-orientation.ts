@@ -5,6 +5,7 @@
 import type {Site,Room} from '../breach-site.ts';
 import type {Pt} from '../breach-core.ts';
 import {primaryEntranceSpan} from './primary-entrance.ts';
+import {transformRoomFootprint} from './room-footprint.ts';
 export type EntrySide='south'|'east'|'north'|'west';
 const sides:readonly EntrySide[]=['south','east','north','west'];
 export function orientArchitecturalSite(site:Site,seed:number):Site{
@@ -20,11 +21,7 @@ export function orientArchitecturalSite(site:Site,seed:number):Site{
    default:return {x,y};
   }
  };
- const room=(r:Room):Room=>{
-  const a=point({x:r.x,y:r.y}),b=point({x:r.x+r.w,y:r.y+r.h});
-  return {...r,x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),
-   w:Math.abs(b.x-a.x),h:Math.abs(b.y-a.y)};
- };
+ const room=(r:Room):Room=>transformRoomFootprint(r,point);
  const obstacle=(o:Site['cover'][number]):Site['cover'][number]=>{
   const a=point({x:o.x-o.w/2,y:o.y-o.h/2});
   const b=point({x:o.x+o.w/2,y:o.y+o.h/2});

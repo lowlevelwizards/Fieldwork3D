@@ -1,0 +1,37 @@
+name: AD10 procedural diversity matrix
+on:
+  pull_request:
+    paths:
+      - 'src/breach-site.ts'
+      - 'src/worldgen/**'
+      - 'scripts/audit-ad10-diversity.mjs'
+      - '.github/workflows/ad10-diversity-matrix.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ad10-diversity-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  matrix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        scale: [small, medium, large]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-audit --no-fund
+      - name: Compare authored geometry with architecture control
+        run: node --experimental-strip-types scripts/audit-ad10-diversity.mjs 20 ${{ matrix.scale }} compiled ad10-compiled.json
+      - name: Compare accepted generated geometry, furnishings and mobility
+        run: node --experimental-strip-types scripts/audit-ad10-diversity.mjs 20 ${{ matrix.scale }} generated ad10-generated.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ad10-diversity-${{ matrix.scale }}
+          path: ad10-*.json

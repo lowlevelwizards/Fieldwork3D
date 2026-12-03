@@ -57,6 +57,9 @@ export function planPropertySurfaces(site:Site):PropertySurface[]{
  }
  for(const zone of site.exteriorZones??[]){
    if(zone.w<16||zone.h<16)continue;
+   // Secondary pedestrian strips already own their full paved surface;
+   // do not paint parking lines, vehicle drains or redundant paths on them.
+   if(zone.id.startsWith('ad8-access-'))continue;
    const broad=zone.w>=zone.h;
    if(zone.kind==='yard'){
      const arrival=zone.id==='arrival-forecourt'&&frontCenter;

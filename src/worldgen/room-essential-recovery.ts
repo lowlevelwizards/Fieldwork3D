@@ -1,3 +1,6 @@
+import {roomContainsRectangle,roomContainsPoint} from './room-footprint.ts';
+import {isGeometryAllocationZone,rankZoneCellsForFixture} from './zone-furnishing-allocation.ts';
+import {actualWallAnchors,geometryAwareRoom,prefersWallAnchor} from './geometry-furnishing-anchors.ts';
 /** Bounded second pass that actually attempts missing essential fixtures.
  * Searches all rectangles of a connected zone; does not invent furniture,
  * shrink assets, ignore door clearances or claim unsatisfied rooms are complete.
@@ -8,12 +11,14 @@ import type {Obstacle,Pt} from '../breach-core.ts';
 import {propDefinition} from './asset-catalog.ts';
 import {ROOM_CONTRACTS} from './room-contracts.ts';
 import {fixtureServiceClear,requiresServiceApproach} from './fixture-service-clearance.ts';
+import {geometryCirculationRoom} from './geometry-circulation.ts';
 import {circulationReservations,overlapsCirculationReservation}
  from './circulation-reservations.ts';
 type Input=Pick<Site,'rooms'|'doors'|'openings'|'spawn'|'enemies'|'objective'|'extract'> &
- Partial<Pick<Site,'archetype'>>;
+ Partial<Pick<Site,'archetype'|'walls'|'planFamily'>>;
 export type RecoveryIssue={roomId:string;fixture:string;reason:string};
-const inside=(o:Obstacle,r:Room)=>o.x>r.x&&o.x<r.x+r.w&&o.y>r.y&&o.y<r.y+r.h;
+const inside=(o:Obstacle,r:Room)=>o.x>r.x&&o.x<r.x+r.w&&o.y>r.y&&o.y<r.y+r.h&&
+ (!r.polygon||roomContainsPoint(r,o));
 const collides=(a:Obstacle,b:Obstacle)=>Math.abs(a.x-b.x)<(a.w+b.w)/2+5&&
  Math.abs(a.y-b.y)<(a.h+b.h)/2+5;
 const distance=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -47,6 +52,8 @@ function recoverPass(site:Input,initial:readonly Obstacle[],
  const guarded=['apartment','townhouse','motel','office']
   .includes(site.archetype??'');
  const mandatoryCirculation=circulationReservations(site).filter(lane=>{
+  const owner=site.rooms.find(r=>r.id===lane.roomId);
+  if(owner&&geometryCirculationRoom(site,owner))return lane.kind==='through-route';
   if(!guarded)return false;
   if(lane.kind==='through-route')return true;
   // A footprint can miss a point-radius doorway check but still seal the
@@ -91,9 +98,13 @@ function recoverPass(site:Input,initial:readonly Obstacle[],
     for(const fixture of alternatives){
      const asset=propDefinition(fixture);
      if(!asset?.solid)continue;
-     for(const room of rooms){
+     const orderedRooms=site.walls&&isGeometryAllocationZone(site,rooms)?
+      rankZoneCellsForFixture({walls:site.walls},rooms,fixture):rooms;
+     for(const room of orderedRooms){
       if(asset.width>room.w-18||asset.depth>room.h-18)continue;
-      const spots=candidates(room,asset.width,asset.depth);
+      const spots=[...(site.walls&&geometryAwareRoom(site,room)&&prefersWallAnchor(fixture)?
+       actualWallAnchors(room,asset.width,asset.depth,site.walls).map(a=>a.position):[]),
+       ...candidates(room,asset.width,asset.depth)];
       for(const pos of spots){
        const candidate:Obstacle={...pos,w:asset.width,h:asset.depth,
         fixture,low:asset.cover==='low'};
@@ -127,6 +138,7 @@ function recoverPass(site:Input,initial:readonly Obstacle[],
         const placed={...candidate,w,h,orientation};
         if(pos.x-w/2<room.x+9||pos.x+w/2>room.x+room.w-9||
           pos.y-h/2<room.y+9||pos.y+h/2>room.y+room.h-9)return false;
+        if(room.polygon&&!roomContainsRectangle(room,{x:pos.x-w/2,y:pos.y-h/2,w,h},9))return false;
         if(retained.some(o=>collides(o,placed)))return false;
         if(overlapsCirculationReservation(placed,
           mandatoryCirculation,room.id))return false;
@@ -139,8 +151,9 @@ function recoverPass(site:Input,initial:readonly Obstacle[],
         });
        });
        if(turn===undefined)continue;
+       // Commit exactly the tested oriented physical footprint.
        chosen=requiresServiceApproach(fixture)?
-         {...candidate,orientation:turn}:candidate;
+         {...candidate,w:turn%2?asset.depth:asset.width,h:turn%2?asset.width:asset.depth,orientation:turn}:candidate;
        displaced=colliding;break;
       }
       if(chosen)break;

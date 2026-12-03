@@ -64,12 +64,24 @@ function approachChannel(site:AuditSite,door:Door,side:number,r:number):boolean{
  }
  return true;
 }
-export function auditTacticalMobility(site:AuditSite,maxDoors=32):MobilityAudit{
+/** Conservative per-door AABB broadphase. All lattice samples and the
+ * moving leaf fit within this square, including body clearance. Long or
+ * diagonal walls are kept by endpoint AABB intersection, not midpoint. */
+function localDoorGeometry(site:AuditSite,center:Pt,width:number):AuditSite{
+ const reach=Math.max(52+16+Math.max(OPERATOR_RADIUS,SQUEEZE_RADIUS)+2,width*2+8);
+ const l=center.x-reach,r=center.x+reach,t=center.y-reach,b=center.y+reach;
+ return {...site,walls:site.walls?.filter(w=>Math.max(w.a.x,w.b.x)>=l&&
+   Math.min(w.a.x,w.b.x)<=r&&Math.max(w.a.y,w.b.y)>=t&&Math.min(w.a.y,w.b.y)<=b),
+  cover:site.cover.filter(o=>o.x+o.w/2>=l&&o.x-o.w/2<=r&&
+   o.y+o.h/2>=t&&o.y-o.h/2<=b)};
+}
+export function auditTacticalMobility(site:AuditSite,maxDoors=32,localize=true):MobilityAudit{
  const issues:MobilityIssue[]=[];
  const doors=site.doors.slice(0,Math.max(0,maxDoors));
  for(const door of doors){
   const width=distance(door.a,door.b)||1;
   const center={x:(door.a.x+door.b.x)/2,y:(door.a.y+door.b.y)/2};
+  const local=localize?localDoorGeometry(site,center,width):site;
   const tx=(door.b.x-door.a.x)/width,ty=(door.b.y-door.a.y)/width;
   if(door.kind!=='shutter'&&width<OPERATOR_RADIUS*2+4)
    issues.push({doorId:door.id,kind:'pinched-threshold'});
@@ -80,19 +92,19 @@ export function auditTacticalMobility(site:AuditSite,maxDoors=32):MobilityAudit{
     for(const offset of [0,-9,9,-16,16]){
      const p={x:center.x-ty*side*depth+tx*offset,
        y:center.y+tx*side*depth+ty*offset};
-     if(free(site,p)){found=true;break;}
+     if(free(local,p)){found=true;break;}
     }
    }
    if(!found){
      issues.push({doorId:door.id,kind:'blocked-approach',side});
      continue;
    }
-   if(!approachChannel(site,door,side,OPERATOR_RADIUS)){
+   if(!approachChannel(local,door,side,OPERATOR_RADIUS)){
      // The operator can use a natural sideways squeeze when ordinary
      // shoulder clearance cannot pass; that is a mild circulation problem,
      // not a fully inaccessible doorway.
      issues.push({doorId:door.id,side,
-       kind:approachChannel(site,door,side,SQUEEZE_RADIUS)?
+       kind:approachChannel(local,door,side,SQUEEZE_RADIUS)?
          'tight-approach':'blocked-flow'});
    }
   }
@@ -108,8 +120,8 @@ export function auditTacticalMobility(site:AuditSite,maxDoors=32):MobilityAudit{
      return [.35,.55,.75,.94,.99].some(t=>{
       const p={x:leaf.a.x+(leaf.b.x-leaf.a.x)*t,
        y:leaf.a.y+(leaf.b.y-leaf.a.y)*t};
-      return (site.walls??[]).some(w=>pointToSegment(p,w)<1.25)||
-       site.cover.some(o=>boxGap(p,o)<1.25);
+      return (local.walls??[]).some(w=>pointToSegment(p,w)<1.25)||
+       local.cover.some(o=>boxGap(p,o)<1.25);
      });
     });
    if(blocked)issues.push({doorId:door.id,kind:'blocked-swing'});

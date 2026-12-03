@@ -1,3 +1,4 @@
+import {roomContainsRectangle} from './room-footprint.ts';
 /** Deterministic, non-colliding interior fragments concentrated near walls,
  * dirt traps and old equipment. One instanced draw per affected room.
  */
@@ -27,6 +28,7 @@ export function planInteriorFragments(site:Site):InteriorFragment[]{
      room.x+span*room.w;
    const y=edge===2?room.y+depth:edge===3?room.y+room.h-depth:
      room.y+span*room.h;
+   if(room.polygon&&!roomContainsRectangle(room,{x,y,w:0,h:0},5))continue;
    if(site.cover.some(o=>Math.abs(o.x-x)<o.w/2+2&&Math.abs(o.y-y)<o.h/2+2))continue;
    if(reserved.some(p=>Math.hypot(p.x-x,p.y-y)<18))continue;
    if(site.doors.some(d=>Math.hypot(x-(d.a.x+d.b.x)/2,y-(d.a.y+d.b.y)/2)<24))continue;

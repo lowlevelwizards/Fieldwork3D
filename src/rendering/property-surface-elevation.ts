@@ -55,6 +55,8 @@ export function propertySurfaceCenterHeight(kind:SurfaceKind):number{
  * Forecourts win over narrow service strips without z-buffer ties.
  */
 export function exteriorZoneRenderLift(zoneId:string):number{
+ if(zoneId.startsWith('ad8-access-'))return .175+Number(zoneId.split('-').at(-1))* .005;
+ if(zoneId.startsWith('ad8-shared-'))return .140;
  if(zoneId==='arrival-forecourt')return .105;
  if(zoneId.startsWith('court-'))return .070;
  if(zoneId==='side-passage')return .035;

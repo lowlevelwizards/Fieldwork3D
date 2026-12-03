@@ -1,0 +1,40 @@
+name: AD9 geometry-aware furnishing contracts
+on:
+  pull_request:
+    paths:
+      - 'src/worldgen/geometry-furnishing-anchors.ts'
+      - 'src/worldgen/furnishing-flow-reconciliation.ts'
+      - 'src/breach-site.ts'
+      - 'src/worldgen/room-composition-variants.ts'
+      - 'src/worldgen/geometry-circulation.ts'
+      - 'src/worldgen/circulation-reservations.ts'
+      - 'src/worldgen/prop-orientation.ts'
+      - 'src/worldgen/zone-furnishing-allocation.ts'
+      - 'src/worldgen/kitchen-workline.ts'
+      - 'src/worldgen/room-contracts.ts'
+      - 'src/worldgen/room-furnishing.ts'
+      - 'src/worldgen/room-essential-recovery.ts'
+      - 'src/worldgen/furniture-density.ts'
+      - 'src/worldgen/fixture-service-clearance.ts'
+      - 'src/worldgen/site-completeness.ts'
+      - 'tests/worldgen-ad9*.test.mjs'
+      - 'tests/worldgen-ad10a*.test.mjs'
+      - 'tests/worldgen-ad10e*.test.mjs'
+      - 'src/worldgen/tactical-mobility-audit.ts'
+      - 'src/breach-optional-intel.ts'
+      - 'src/worldgen/site-physical-integrity.ts'
+      - '.github/workflows/ad9-furnishing-contracts.yml'
+  workflow_dispatch:
+jobs:
+  furnishing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-audit --no-fund
+      - run: npm run check
+      - name: Focused geometry and furnishing acceptance
+        run: node --experimental-strip-types --test tests/worldgen-ad9*.test.mjs tests/worldgen-ad10a*.test.mjs tests/worldgen-ad10e*.test.mjs tests/worldgen-essential-recovery.test.mjs tests/worldgen-25a-serviceable-essentials.test.mjs tests/worldgen-32-02-furniture-density.test.mjs tests/worldgen-zone-furnishing.test.mjs tests/worldgen-31-01-circulation-reservations.test.mjs

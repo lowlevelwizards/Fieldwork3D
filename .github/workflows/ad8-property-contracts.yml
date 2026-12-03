@@ -1,0 +1,28 @@
+name: AD8 shared property contracts
+on:
+  pull_request:
+    paths:
+      - 'src/worldgen/detached-structures.ts'
+      - 'src/worldgen/connected-annexes.ts'
+      - 'src/worldgen/shared-property-exterior.ts'
+      - 'src/worldgen/property-topology.ts'
+      - 'src/worldgen/encounter-*.ts'
+      - 'src/worldgen/exterior-sites.ts'
+      - 'src/breach-site.ts'
+      - 'src/breach-door-proportions.ts'
+      - 'tests/worldgen-ad8*.test.mjs'
+      - '.github/workflows/ad8-property-contracts.yml'
+  workflow_dispatch:
+jobs:
+  property:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-audit --no-fund
+      - run: npm run check
+      - name: AD8 geometry and final generation witnesses
+        run: node --experimental-strip-types --test tests/worldgen-ad8*.test.mjs

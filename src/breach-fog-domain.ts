@@ -4,6 +4,7 @@
  */
 import type {Pt} from './breach-core.ts';
 import type {Room,Site,WorldBounds} from './breach-site.ts';
+import {roomBoundary,polygonSignedArea} from './worldgen/room-footprint.ts';
 import {exteriorBriefedAt,insideSiteFootprint} from './breach-site-footprint.ts';
 export type FogRect={x:number;y:number;w:number;h:number};
 const EPS=1e-6;
@@ -39,7 +40,7 @@ const exteriorFogFootprints=new WeakMap<Site,FogRect[]>();
 export function exteriorKnownFogRects(site:Site):FogRect[]{
  const cached=exteriorFogFootprints.get(site);
  if(cached)return cached;
- const regions=unionRoomRects(site.rooms);
+ const regions=unionRoomRects(site.rooms.filter(r=>!r.polygon));
  if(!site.rooms.length){exteriorFogFootprints.set(site,regions);return regions;}
  const minX=Math.min(...site.rooms.map(r=>r.x));
  const minY=Math.min(...site.rooms.map(r=>r.y));
@@ -77,4 +78,19 @@ export function exteriorKnownFogRects(site:Site):FogRect[]{
 export function fogUvAt(p:Pt,b:WorldBounds):{u:number;v:number}{
  return {u:(p.x-b.minX)/(b.maxX-b.minX),
    v:1-(p.y-b.minY)/(b.maxY-b.minY)};
+}
+
+/** Authoritative shared mask paths: exact polygon room edges, rectangular
+ * union for ordinary rooms and enclosed courts. All paths have the same
+ * winding for one nonzero Canvas fill and upward-facing mesh triangles. */
+const exteriorPaths=new WeakMap<Site,readonly Pt[][]>();
+export function exteriorKnownFogPaths(site:Site):readonly Pt[][]{
+ const cached=exteriorPaths.get(site);if(cached)return cached;
+ const paths=exteriorKnownFogRects(site).map(r=>[
+  {x:r.x,y:r.y},{x:r.x+r.w,y:r.y},{x:r.x+r.w,y:r.y+r.h},{x:r.x,y:r.y+r.h}]);
+ for(const room of site.rooms.filter(r=>r.polygon)){
+  const p=[...roomBoundary(room)];
+  paths.push(polygonSignedArea(p)>0?p:p.reverse());
+ }
+ exteriorPaths.set(site,paths);return paths;
 }

@@ -47,6 +47,7 @@ export function visionPolygon(origin:Pt,heading:number,range=240,
   angles.sort((a,b)=>a-b);
   const buckets=range>360?
     angularRayBuckets(origin,heading,rayBlockers,VISION_HALF_ANGLE):null;
+  if(buckets)return conservativeLongRangePolygon(origin,heading,range,angles,buckets.candidates);
   const polygon:Pt[]=[{...origin}];
   let last=-Infinity;
   for(const delta of angles){
@@ -56,11 +57,47 @@ export function visionPolygon(origin:Pt,heading:number,range=240,
     let hit=range;
     // Exact intersection: the buckets only reject segments which cannot
     // occupy this direction, never replace depth/occlusion geometry.
-    for(const edge of buckets?buckets.candidates(delta):rayBlockers){
+    for(const edge of rayBlockers){
       hit=Math.min(hit,rayHit(origin,dx,dy,edge,hit));
       if(hit<=.05)break;
     }
     polygon.push({x:origin.x+dx*hit,y:origin.y+dy*hit});
   }
   return polygon;
+}
+
+/** At long distances connecting a near endpoint ray to a far endpoint ray
+ * can expose a sliver behind a grazing obstruction. Partition the cone at
+ * every angular event (including coincident endpoint directions), then
+ * restrict each sector's two endpoints to all segments spanning the sector.
+ * A chord between two points on the observer side of every blocker stays
+ * on that side. The small inward bias handles inclusive box-grazing tests.
+ * Short-range historical polygons are untouched. */
+function conservativeLongRangePolygon(origin:Pt,heading:number,range:number,
+ angles:readonly number[],candidates:(delta:number)=>readonly Segment[]):Pt[]{
+ const unique=angles.filter((a,i)=>i===0||a-angles[i-1]>1e-10);
+ const polygon:Pt[]=[{...origin}];
+ const lineDepth=(dx:number,dy:number,e:Segment)=>{
+  const ex=e.b.x-e.a.x,ey=e.b.y-e.a.y,denom=cross(dx,dy,ex,ey);
+  if(Math.abs(denom)<1e-12)return range;
+  return Math.max(0,Math.min(range,cross(e.a.x-origin.x,e.a.y-origin.y,ex,ey)/denom));
+ };
+ for(let i=1;i<unique.length;i++){
+  const a=unique[i-1],b=unique[i],mid=(a+b)/2;
+  const ux=Math.cos(heading+a),uy=Math.sin(heading+a);
+  const vx=Math.cos(heading+b),vy=Math.sin(heading+b);
+  const mx=Math.cos(heading+mid),my=Math.sin(heading+mid);
+  let left=range,right=range;
+  for(const e of candidates(mid)){
+   if(rayHit(origin,mx,my,e,range)>=range)continue;
+   left=Math.min(left,lineDepth(ux,uy,e));
+   right=Math.min(right,lineDepth(vx,vy,e));
+  }
+  const add=(x:number,y:number,d:number)=>{
+   const reach=d<range?Math.max(0,d-.025):d;
+   polygon.push({x:origin.x+x*reach,y:origin.y+y*reach});
+  };
+  add(ux,uy,left);add(vx,vy,right);
+ }
+ return polygon;
 }

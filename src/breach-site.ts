@@ -11,8 +11,15 @@ import {compileArchitecturalSite} from './worldgen/architectural-compiler.ts';
 import {partitionMotelGuestUnits} from './worldgen/motel-suites.ts';
 import {orientArchitecturalSite,type EntrySide} from './worldgen/site-orientation.ts';
 import {buildingIdentity} from './worldgen/building-identity.ts';
-import {measureSiteCompleteness,shouldTryAnotherLayout,preferCompleteCandidate} from './worldgen/site-completeness.ts';
+import {measureSiteCompleteness,shouldTryAnotherLayout,preferCompleteCandidate,preferNavigableCandidate} from './worldgen/site-completeness.ts';
 import {repairDoorwayClutter} from './worldgen/doorway-clutter-repair.ts';
+import {reconcileFurnishingFlow} from './worldgen/furnishing-flow-reconciliation.ts';
+import {unreachablePartitionRooms} from './worldgen/site-physical-integrity.ts';
+import {addAngledInteriorPartition} from './worldgen/angled-interior-partitions.ts';
+import {selectChamferPrototype,chamferPlacementValid} from './worldgen/prototype-chamfer-room.ts';
+import {addDetachedStructure,detachedStructuresReachable} from './worldgen/detached-structures.ts';
+import {addConnectedAnnex} from './worldgen/connected-annexes.ts';
+import {auditPropertyPopulation} from './worldgen/property-topology.ts';
 import {attachEncounterPlan} from './worldgen/encounter-director.ts';
 import {missionForSeed} from './breach-operations.ts';
 import {chooseGenerationIncidentIntent} from './briefing/incident-intent.ts';
@@ -20,7 +27,12 @@ import {shouldSampleTopologyAlternative} from './worldgen/topology-diversity.ts'
 import {preferTacticalLayoutCandidate} from './worldgen/tactical-layout-selection.ts';
 import type {EncounterContext,EncounterPlan} from './worldgen/encounter-types.ts';
 export type Room={id:string;zoneId?:string;unitId?:string;x:number;y:number;w:number;h:number;
-  kind:'room'|'hall';tone:number;purpose?:string};
+  kind:'room'|'hall';tone:number;purpose?:string;
+  /** Optional convex world-space floor boundary; rectangles remain default.
+   * Reserved for authored geometry until all consumers pass AD7b gates. */
+  polygon?:Pt[];
+  /** AD8: secondary structure identity; absent on the primary building. */
+  structureId?:string};
 export type BuildingArchetype='house'|'townhouse'|'apartment'|'retail'|'office'|'garage'|'warehouse'|'restaurant'|'motel'|'utility'|'clinic';
 export type ExteriorZone={id:string;kind:'yard'|'patio'|'driveway'|'service'|'garden'|'parking';x:number;y:number;w:number;h:number;
   /** Optional new-site vehicle row, serialized with the site. Older sites retain their original markings. */
@@ -90,7 +102,15 @@ export {seeded} from './worldgen/seeded-rng.ts';
 export function generateSite(seed:number,scale:SiteScale='standard',
  onProgress?:(phase:'layout'|'furnishing'|'scoring',attempt:number)=>void,
  encounterContext:EncounterContext={},
- generationOptions:{archetype?:BuildingArchetype;vehiclePlacement?:boolean;streetInfrastructure?:boolean;expandedDoorFamilies?:boolean}={}):Site{
+ generationOptions:{archetype?:BuildingArchetype;vehiclePlacement?:boolean;streetInfrastructure?:boolean;expandedDoorFamilies?:boolean;
+  /** AD7: default bounded polygon cohort; false disables it explicitly. */
+  chamferPilot?:boolean;
+  /** Explicit AD8 pilot override; default is a bounded seed cohort. */
+  detachedStructures?:boolean;
+  /** Explicit connected property pilot override. */
+  connectedAnnexes?:boolean;
+  /** Disable new AD architectural grammars, not a frozen historical engine. */
+  architecturalDiversity?:boolean}={}):Site{
  const kind=generationOptions.archetype??
    (['house','townhouse','apartment','retail','office',
   'garage','warehouse','restaurant','motel','utility','clinic'] as const)
@@ -111,6 +131,9 @@ export function generateSite(seed:number,scale:SiteScale='standard',
  let best:Site|undefined;
  let bestGrade:ReturnType<typeof measureSiteCompleteness>|undefined;
  let firstSuccess=-1;
+ let bestUsesNewGeometry=false;
+ let firstLayoutSeed=seed;
+ let fallbackForHardFlow=false;
  const sampleDiversity=shouldSampleTopologyAlternative(seed,scale);
  // Select the same canonical architecture and encounter as the existing
  // generator, then retrofit its finished frontage. Parking may not change
@@ -118,17 +141,36 @@ export function generateSite(seed:number,scale:SiteScale='standard',
  // ST is the normal new-site generation path. Explicit historical/no-vehicle
  // witnesses keep the old path unless streetInfrastructure is requested.
  const useStreet=generationOptions.streetInfrastructure??generationOptions.vehiclePlacement!==false;
- const finish=(site:Site)=>withSitePropIds(useStreet?
+ const prepared=new WeakMap<Site,Site>();
+ const finish=(site:Site)=>prepared.get(site)??withSitePropIds(useStreet?
   attachStreetInfrastructure(site,generationOptions.vehiclePlacement!==false):generationOptions.vehiclePlacement!==false?attachPlannedVehicles(site):site);
  for(let attempt=0;attempt<6;attempt++){
   // One optional alternate after the first navigable map; do not multiply
   // full scene generation on every mobile load.
-  if(firstSuccess>=0&&attempt>firstSuccess+1)break;
+  if(firstSuccess>=0&&attempt>firstSuccess+1&&
+    !(fallbackForHardFlow&&attempt===firstSuccess+2&&(bestGrade?.hardMobilityIssues??0)>0))break;
   try{
    onProgress?.('layout',attempt);
-   const geometry=partitionMotelGuestUnits(
-     compileArchitecturalSite(kind,seed+attempt*9973,scale,subtype,
-       mission,generationOptions.expandedDoorFamilies??scale==='large'));
+   // Keep the usual alternate before spending one emergency comparison
+   // on the established grammar at the first successful layout seed.
+   const ordinaryFallback=fallbackForHardFlow&&attempt===firstSuccess+2;
+   const allowDiversity=generationOptions.architecturalDiversity!==false&&!ordinaryFallback;
+   const layoutSeed=ordinaryFallback?firstLayoutSeed:seed+attempt*9973;
+   const compiled=partitionMotelGuestUnits(
+     compileArchitecturalSite(kind,layoutSeed,scale,subtype,
+       mission,generationOptions.expandedDoorFamilies??scale==='large',allowDiversity));
+   const pilot=allowDiversity&&(generationOptions.chamferPilot??((seed>>>0)%23===13))&&
+     (scale==='medium'||scale==='expanded')&&attempt<5;
+   const chamfered=pilot?(selectChamferPrototype(compiled,seed+attempt*9973)??compiled):compiled;
+   // Separate property grammar from polygon pilots and preserve a final
+   // ordinary-layout retry. No private-unit or compact-scale expansion.
+   const propertyCohort=allowDiversity&&!pilot&&(scale==='medium'||scale==='expanded')&&attempt<5;
+   const connected=propertyCohort&&(generationOptions.connectedAnnexes??
+    (generationOptions.detachedStructures===undefined&&(seed>>>0)%19===12));
+   const detached=propertyCohort&&(generationOptions.detachedStructures??((seed>>>0)%19===11));
+   const propertySeed=seed+attempt*9973;
+   const geometry=(connected?addConnectedAnnex(chamfered,propertySeed):null)??
+    (detached?addDetachedStructure(chamfered,propertySeed):null)??chamfered;
    geometry.seed=seed;
    geometry.identity=buildingIdentity(kind,seed,scale,geometry.roomCount);
    onProgress?.('furnishing',attempt);
@@ -136,24 +178,58 @@ export function generateSite(seed:number,scale:SiteScale='standard',
    // door. Keep this deterministic, conservative and pre-spawn: essential
    // fixtures are never deleted to manufacture a route.
    const furnished=applyArchetype(orientArchitecturalSite(geometry,seed),seed);
-   const accessible=repairDoorwayClutter(furnished).site;
-   const candidate=attachEncounterPlan(accessible,contextWithIntent);
+   const tidied=repairDoorwayClutter(furnished).site;
+   // Only new architectural cohorts receive the bounded corrective pass.
+   const newGeometry=tidied.rooms.some(r=>r.polygon||r.structureId)||
+     /circulation |compound alcove|staggered partitions|outer wing|historic (addition|conversion)/.test(tidied.planFamily??'');
+   const accessible=newGeometry?reconcileFurnishingFlow(tidied).site:tidied;
+   // AD7a: use actual furnished geometry, never insert a wall through a
+   // fixture or change the rectangular floor/roof disclosure contract.
+   const partitioned=allowDiversity&&(scale==='medium'||scale==='expanded')&&(seed>>>0)%17===7?
+     addAngledInteriorPartition(accessible,seed):accessible;
+   // New independent partitions must preserve access to every room, not
+   // merely the current objective. Reject before encounter placement.
+   if(allowDiversity&&partitioned.planFamily?.includes('staggered partitions')){
+    const inaccessible=unreachablePartitionRooms(partitioned);
+    if(inaccessible.length)throw Error('AD10c unreachable partition rooms: '+inaccessible.join(','));
+   }
+   const candidate=attachEncounterPlan(partitioned,contextWithIntent);
+   if(geometry.rooms.some(r=>r.polygon)){
+    if(!chamferPlacementValid(candidate))throw Error('AD7e polygon rejected out-of-footprint placement');
+    const finished=finish(candidate);
+    if(!chamferPlacementValid(finished))throw Error('AD7e final polygon geometry rejected');
+    prepared.set(candidate,finished);
+   }
+   if(candidate.rooms.some(r=>r.structureId)){
+    const finished=finish(candidate);
+    if(!detachedStructuresReachable(finished))
+      throw Error('AD8 detached structure has no reachable interior');
+    const populationIssues=auditPropertyPopulation(finished);
+    if(populationIssues.length)throw Error('AD8 property population: '+populationIssues[0]);
+    prepared.set(candidate,finished);
+   }
    onProgress?.('scoring',attempt);
    const grade=measureSiteCompleteness(candidate);
-   if(!bestGrade||preferCompleteCandidate(grade,bestGrade)||
+   const prioritizeFlow=newGeometry||bestUsesNewGeometry;
+   if(!bestGrade||(prioritizeFlow?preferNavigableCandidate(grade,bestGrade):preferCompleteCandidate(grade,bestGrade))||
      (sampleDiversity&&best&&grade.score===bestGrade.score&&
+       (!prioritizeFlow||grade.hardMobilityIssues===bestGrade.hardMobilityIssues)&&
        preferTacticalLayoutCandidate(candidate,best,seed,mission))){
-    best=candidate;bestGrade=grade;
+    best=candidate;bestGrade=grade;bestUsesNewGeometry=newGeometry;
    }
    if(firstSuccess<0){
     firstSuccess=attempt;
-    if(!sampleDiversity&&!shouldTryAnotherLayout(grade,scale))
+    firstLayoutSeed=layoutSeed;
+    fallbackForHardFlow=newGeometry&&(grade.hardMobilityIssues??0)>0;
+    if(!sampleDiversity&&!shouldTryAnotherLayout(grade,scale)&&
+      !(newGeometry&&(grade.hardMobilityIssues??0)>0))
       return finish(candidate);
    }
    // Only the first eligible complete site earns ONE extra comparison.
    // Once selected, never run an unbounded search for a desired shape.
    if(grade.score===0&&!sampleDiversity)return finish(candidate);
-   if(sampleDiversity&&firstSuccess>=0&&attempt===firstSuccess+1)
+   if(sampleDiversity&&firstSuccess>=0&&attempt===firstSuccess+1&&
+      !(fallbackForHardFlow&&(bestGrade?.hardMobilityIssues??0)>0))
      return finish(best!);
   }catch(error){
    // Preserve useful failure evidence for offline diagnosis. Retry decisions

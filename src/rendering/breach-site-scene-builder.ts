@@ -17,6 +17,7 @@ import {buildSiteMicroDebrisMeshes} from './breach-site-micro-debris.ts';
 import {SiteMaterialLifetime} from './site-material-lifetime.ts';
 import {StaticSceneBatches} from './breach-static-batcher.ts';
 import {type PixelSurface} from './pixel-materials.ts';
+import {polygonRoomGeometry} from './polygon-room-geometry.ts';
 import {roomPixelSurface,wallPixelSurface,fixturePixelSurface} from '../worldgen/pixel-surface-selection.ts';
 import {buildingTheme,roomFloor,roomFixtureFinishes,roomAccessoryColor} from '../worldgen/building-palettes.ts';
 import {effectiveCondition} from '../worldgen/condition-visual.ts';
@@ -303,6 +304,10 @@ export function buildGeneratedSite(site:Site,host:SiteSceneBuildPort):void {
         floor.userData.fieldworkDrawFamily='room-floor-compiled';
         group.add(floor);
         host.patinaRoomSurfaces.push({room,texture:slot.texture,floorSlot:slot});
+      }else if(room.polygon){
+        const floor=new THREE.Mesh(polygonRoomGeometry(room,1.6),base);
+        floor.position.set(room.x+room.w/2,-.8,room.y+room.h/2);
+        floor.castShadow=false;floor.receiveShadow=true;group.add(floor);
       }else host.box(group,room.x+room.w/2,-.8,room.y+room.h/2,
         room.w-floorInset,1.6,room.h-floorInset,base,false);
       // One whole-surface spatial aging field: rooms transform before decals.
@@ -318,8 +323,13 @@ export function buildGeneratedSite(site:Site,host:SiteSceneBuildPort):void {
           side:THREE.DoubleSide});
         host.sitePatinaTextures.push(texture);host.sitePatinaMaterials.push(material);
         host.patinaRoomSurfaces.push({room,texture});
-        const overlay=host.plane(group,room.x+room.w/2,room.y+room.h/2,
-          room.w-floorInset,room.h-floorInset,.04,material);
+        const overlay=room.polygon?new THREE.Mesh(polygonRoomGeometry(room,0,'normalized'),material):
+          host.plane(group,room.x+room.w/2,room.y+room.h/2,
+            room.w-floorInset,room.h-floorInset,.04,material);
+        if(room.polygon){
+          overlay.position.set(room.x+room.w/2,.04,room.y+room.h/2);
+          group.add(overlay);
+        }
         overlay.castShadow=false;overlay.receiveShadow=false;
         overlay.userData.fieldworkDrawFamily='room-floor-weathering';
         overlay.userData.fieldworkTransparencyRole='room-floor-weathering';
@@ -411,9 +421,13 @@ export function buildGeneratedSite(site:Site,host:SiteSceneBuildPort):void {
       const roof=new THREE.Group();
       roof.visible=false;host.root.add(roof);
       host.roofGroups.set(room.id,roof);
-      const slab=host.box(roof,room.x+room.w/2,WALL_VISUAL_HEIGHT+3,room.y+room.h/2,
-        Math.max(12,room.w+2),2,Math.max(12,room.h+2),
-        host.roofMaterial,false);
+      const slab=room.polygon?new THREE.Mesh(polygonRoomGeometry(room,2),host.roofMaterial):
+        host.box(roof,room.x+room.w/2,WALL_VISUAL_HEIGHT+3,room.y+room.h/2,
+          Math.max(12,room.w+2),2,Math.max(12,room.h+2),host.roofMaterial,false);
+      if(room.polygon){
+        slab.position.set(room.x+room.w/2,WALL_VISUAL_HEIGHT+3,room.y+room.h/2);
+        slab.castShadow=false;roof.add(slab);
+      }
       slab.receiveShadow=false;
       slab.userData.fieldworkDrawFamily='room-roof';
       slab.userData.fieldworkTransparencyRole='room-roof';

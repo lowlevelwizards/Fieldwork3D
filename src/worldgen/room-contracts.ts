@@ -3,6 +3,7 @@
  * These contracts are diagnostics until the furnishing solver can guarantee them.
  */
 import type {Site} from '../breach-site.ts';
+import {roomContainsPoint} from './room-footprint.ts';
 
 export type RoomContract={
   /** Every group requires at least one item; names within a group are alternatives. */
@@ -76,7 +77,7 @@ export function assessRoomContracts(site:Pick<Site,'rooms'|'cover'>):RoomContrac
   const purpose=rooms[0]?.purpose??'storage';
   const contract=ROOM_CONTRACTS[purpose]??ROOM_CONTRACTS.storage;
   const present=[...new Set(site.cover.filter(o=>o.fixture&&o.fixture!=='window-sill'&&o.fixture!=='glass-barrier'&&
-    rooms.some(r=>o.x>r.x&&o.x<r.x+r.w&&o.y>r.y&&o.y<r.y+r.h))
+    rooms.some(r=>o.x>r.x&&o.x<r.x+r.w&&o.y>r.y&&o.y<r.y+r.h&&(!r.polygon||roomContainsPoint(r,o))))
     .map(o=>o.fixture!))];
   const missing=contract.required.filter(group=>!group.some(id=>present.includes(id)))
     .map(group=>[...group]);

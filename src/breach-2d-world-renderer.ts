@@ -103,12 +103,18 @@ function terrain(){
     for(const room of site.rooms){
       if(spatialSurfaceState(state,'room',room.id,replaying&&replayKnowledge.omniscient)==='unknown')continue;
       const palette=['#666558','#526b66','#77705c','#58605a'];
-      rect(room.x+2,room.y+2,room.w-4,room.h-4,
-        room.kind==='hall'?'#4a5c55':palette[room.tone]);
+      const color=room.kind==='hall'?'#4a5c55':palette[room.tone];
+      if(room.polygon){
+        draw.save();draw.beginPath();
+        room.polygon.forEach((p,i)=>i===0?draw.moveTo(p.x,p.y):draw.lineTo(p.x,p.y));
+        draw.closePath();draw.clip();draw.fillStyle=color;
+        draw.fillRect(room.x,room.y,room.w,room.h);
+      }else rect(room.x+2,room.y+2,room.w-4,room.h-4,color);
       draw.strokeStyle='#b9b09b18';draw.lineWidth=.8;
       for(let a=room.x+15;a<room.x+room.w-10;a+=25)
         for(let b=room.y+15;b<room.y+room.h-10;b+=25)
           draw.strokeRect(a,b,25,25);
+      if(room.polygon)draw.restore();
     }
     draw.strokeStyle='rgba(161,192,175,.06)';
     for(let a=bounds.minX;a<=bounds.maxX;a+=GRID*2)

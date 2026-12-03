@@ -211,7 +211,7 @@ test('B6: no extra motor or pose clock, no visible intermediate body writes',()=
  const output=src('breach-operator-pose-output.ts');
  assert.match(controller,/beginOperatorFramePose\(r,scratch\)/);
  assert.match(controller,/applyOperatorLegIK\(workingRig,p,scratch/);
- assert.match(controller,/applyOperatorTraumaPose\(r,p,downProgress,frame\)/);
+ assert.match(controller,/applyOperatorTraumaPose\(r,p,downProgress,frame,preIkFlash,trauma\)/);
  assert.match(controller,/finishOperatorFramePose\(frame\)/);
  for(const stage of ['frame','body','lower-body','upper-body','weapon',
   'attachments']){

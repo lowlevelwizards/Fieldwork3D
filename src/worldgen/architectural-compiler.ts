@@ -10,6 +10,11 @@ import {ensureFacilityProgram} from './facility-programs.ts';
 import {specializeBlueprint} from './subtype-blueprints.ts';
 import {fitSpatialProgram} from './spatial-program-fit.ts';
 import {synthesizeFootprint} from './footprint-synthesis.ts';
+import {synthesizeOuterWing} from './outer-wing-synthesis.ts';
+import {roomSideContacts,staggerRoomPartition} from './independent-partitions.ts';
+import {compoundRoomCells} from './compound-room-geometry.ts';
+import {evolveConstruction} from './construction-history.ts';
+import {circulationBlueprint,circulationHubRole} from './circulation-blueprints.ts';
 import {fitFunctionalBaySizes} from './functional-bay-sizing.ts';
 import {relationshipScore,allowSecondaryConnection} from './room-relationships.ts';
 import {chooseCirculationTree} from './privacy-aware-circulation.ts';
@@ -92,15 +97,29 @@ function cutPaired(wall:Segment,id:string,walls:Segment[],doors:Door[],fraction=
 }
 export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
  scale:SiteScale='expanded',subtype='',mission?:OperationKind,
- expandedDoorFamilies=scale==='large'):Site{
+ expandedDoorFamilies=scale==='large',architecturalDiversity=true):Site{
  const baseline=architecturalBlueprint(kind,seed);
- const selected:Blueprint=kind==='apartment'?apartmentUnitBlueprint(seed,scale):
-   scale==='small'||scale==='large'?sizedBlueprint(kind,seed,scale,baseline):baseline;
- const functional=fitSpatialProgram(ensureFacilityProgram(
-   specializeBlueprint(selected,subtype,seed),scale));
+ const selected:Blueprint=kind==='apartment'?apartmentUnitBlueprint(seed,scale,architecturalDiversity):
+   scale==='small'||scale==='large'?sizedBlueprint(kind,seed,scale,baseline,architecturalDiversity):baseline;
+ // AD4 uses purpose-authored physical circulation as a separate seed cohort.
+ // Keep its hall/hub structure intact instead of optimizing it back into a
+ // generic room arrangement. Legacy, small and large sizes remain unchanged.
+ const circulationPlan=architecturalDiversity&&(scale==='medium'||scale==='expanded')&&(seed>>>0)%5===3?
+   circulationBlueprint(kind,seed):null;
+ const program=ensureFacilityProgram(specializeBlueprint(circulationPlan??selected,subtype,seed),scale);
+ const functional=circulationPlan?program:fitSpatialProgram(program);
  // Only a subset of deterministic seeds exercise module relocation until
  // unit-aware topology and broad mobile benchmarks are completed.
- const authored=seed%3===0?synthesizeFootprint(functional,seed):functional;
+ // AD1: bounded outer-wing trials on medium/legacy maps. Leave compact
+ // small and large authored programs untouched until their separate audit.
+ const setback=!circulationPlan&&seed%3===0?synthesizeFootprint(functional,seed):functional;
+ const massing=architecturalDiversity&&scale!=='small'&&scale!=='large'&&(seed>>>0)%5===2?
+   synthesizeOuterWing(setback,seed):setback;
+ // AD6: a separate medium/expanded cohort evolves its existing building
+ // instead of replacing the core program. Compact and large scale budgets
+ // remain governed by their dedicated authored plans.
+ const authored=architecturalDiversity&&(scale==='medium'||scale==='expanded')&&(seed>>>0)%5===0?
+   evolveConstruction(massing,seed):massing;
  // Compact buildings use the identical architectural grammar, with smaller
  // habitable rooms while preserving the minimum operator aperture clearance.
  const basePlan:Blueprint=scale!=='standard'?authored:{
@@ -124,7 +143,8 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
  const frontage=choosePublicFrontage(b,seed);
  const openRetailCheckout=kind==='retail'&&
    (subtype==='convenience-store'||(seed>>>0)%4===1);
- const circulationStyle=circulationFor(kind,seed);
+ const hubRole=circulationHubRole(b);
+ const circulationStyle=circulationPlan?(hubRole?'enfilade':'spine'):circulationFor(kind,seed);
  const xs=[80],ys=[92];
  for(const w of b.widths)xs.push(xs[xs.length-1]+w);
  for(const h of b.depths)ys.push(ys[ys.length-1]+h);
@@ -140,37 +160,73 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
   lookup.set(key(row,col),cells.length);
   cells.push({row,col,role,room});
  }
+ // AD2 is intentionally orthogonal and bounded: no ownership changes,
+ // no exterior shape edits, and no new geometry path for unaffected seeds.
+ const staggered=architecturalDiversity&&kind!=='apartment'&&kind!=='motel'&&scale!=='small'&&scale!=='large'&&
+   (seed>>>0)%5===4?staggerRoomPartition(cells,frontage,seed):null;
+ if(staggered)cells.forEach((c,i)=>{c.room=staggered[i];});
+ // AD3 uses the same exact contact compiler. New pieces have no authored
+ // grid coordinates, and are never eligible to become the main entrance.
+ const compound=architecturalDiversity&&kind!=='apartment'&&kind!=='motel'&&scale!=='small'&&scale!=='large'&&
+   (seed>>>0)%5===1?compoundRoomCells(cells,frontage,seed):null;
+ if(compound)cells.splice(0,cells.length,...compound);
+ const physicalRooms=staggered||compound?cells.map(c=>c.room):null;
+ const family=b.family+(staggered?' / staggered partitions':'')+
+   (compound?' / compound alcove':'');
  const internal:Edge[]=[],walls:Segment[]=[],doors:Door[]=[];
  const point=(x:number,y:number):Pt=>({x,y});
- const adj=(c:Cell,row:number,col:number,wall:Segment,orientation:Edge['orientation'])=>{
-  const i=lookup.get(key(row,col));if(i===undefined)return false;
-  const a=lookup.get(key(c.row,c.col))!,neighbor=cells[i];
+ const addEdge=(a:number,i:number,wall:Segment,orientation:Edge['orientation'])=>{
+  const c=cells[a],neighbor=cells[i];
   // Cashier counter and sales floor form one public retail space, not a
   // separate room that shoppers must open a door to enter.
   const salesCashier=openRetailCheckout&&
     [c.role,neighbor.role].sort().join('|')==='checkout|sales';
   internal.push({a,b:i,wall,length:span(wall),orientation,
-   score:weight(c,neighbor,rng,circulationStyle,kind),
+   score:weight(c,neighbor,rng,circulationStyle,kind)-
+    (hubRole&&c.role!==neighbor.role&&(c.role===hubRole||neighbor.role===hubRole)?32:0),
    free:straight(c,neighbor)||salesCashier,selected:false});
-  return true;
+ };
+ const adj=(c:Cell,row:number,col:number,wall:Segment,orientation:Edge['orientation'])=>{
+  const i=lookup.get(key(row,col));if(i===undefined)return false;
+  addEdge(lookup.get(key(c.row,c.col))!,i,wall,orientation);return true;
  };
  let frontFound=false;
- for(const c of cells){
+ const emitFront=(c:Cell,south:Segment)=>{
+  if(c.col===frontage.col&&c.row===frontage.row){
+   const publicPair=expandedDoorFamilies&&['retail','restaurant','office','clinic','motel'].includes(kind)&&
+      seed%3!==1;
+   if(!(publicPair&&cutPaired(south,'FRONT',walls,doors,frontage.fraction)))
+    cut(south,'FRONT',walls,doors,frontage.fraction);
+   frontFound=true;
+  }else walls.push(south);
+ };
+ if(physicalRooms){
+  // Each occupied interface is emitted once (east/south); north/west
+  // emit only exterior spans. Partial overlaps end at real T-junctions.
+  for(let i=0;i<cells.length;i++){
+   const c=cells[i],r=c.room;
+   for(const direction of ['north','west','east','south'] as const){
+    const horizontal=direction==='north'||direction==='south';
+    const positive=direction==='east'||direction==='south';
+    const coord=horizontal?r.y+(positive?r.h:0):r.x+(positive?r.w:0);
+    for(const contact of roomSideContacts(physicalRooms,i,direction)){
+     const wall=horizontal?side(contact.lo,coord,contact.hi,coord):
+      side(coord,contact.lo,coord,contact.hi);
+     if(contact.neighbor!==undefined){
+      if(positive)addEdge(i,contact.neighbor,wall,horizontal?'horizontal':'vertical');
+     }else if(direction==='south')emitFront(c,wall);
+     else walls.push(wall);
+    }
+   }
+  }
+ }else for(const c of cells){
   const x=xs[c.col],xx=xs[c.col+1],y=ys[c.row],yy=ys[c.row+1];
   if(!lookup.has(key(c.row-1,c.col)))walls.push(side(x,y,xx,y));
   if(!lookup.has(key(c.row,c.col-1)))walls.push(side(x,y,x,yy));
   const east=side(xx,y,xx,yy);
   if(!adj(c,c.row,c.col+1,east,'vertical'))walls.push(east);
   const south=side(x,yy,xx,yy);
-  if(!adj(c,c.row+1,c.col,south,'horizontal')){
-   if(c.col===frontage.col&&c.row===frontage.row){
-    const publicPair=expandedDoorFamilies&&['retail','restaurant','office','clinic','motel'].includes(kind)&&
-      seed%3!==1;
-    if(!(publicPair&&cutPaired(south,'FRONT',walls,doors,frontage.fraction)))
-      cut(south,'FRONT',walls,doors,frontage.fraction);
-    frontFound=true;
-   }else walls.push(south);
-  }
+  if(!adj(c,c.row+1,c.col,south,'horizontal'))emitFront(c,south);
  }
  if(!frontFound)throw Error('Blueprint front does not touch perimeter');
  const parent=cells.map((_,i)=>i);
@@ -406,9 +462,9 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
  const units:NonNullable<Site['units']>=[...apartmentUnits].map(([id,roomIds])=>
   ({id,kind:'apartment',roomIds}));
  const west=xs[0],east=xs[xs.length-1],north=ys[0],south=ys[ys.length-1];
- return {seed,name:b.family.toUpperCase(),archetype:kind,scale,
+ return {seed,name:family.toUpperCase(),archetype:kind,scale,
    ...(expandedDoorFamilies?{expandedDoorFamilies:true as const}:{}),
-   planFamily:b.family,programLocked:true,circulationStyle,
+   planFamily:family,programLocked:true,circulationStyle,
    rooms:cells.map(c=>c.room),walls,doors,openings,cover:[],units,
    entrance,spawn,enemies,
   objective:chooseTopologyAwareObjective(cells.map(c=>c.room),doors,

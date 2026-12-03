@@ -9,9 +9,10 @@ import {auditSite} from '../src/breach-site-audit.ts';
 import {activateSite} from '../src/breach-core.ts';
 const seedList=[16,21,38],missions=['clear','hold','intel','rescue','capture'];
 const rows=[];
+const architectureControl=process.env.C11_ARCHITECTURE_CONTROL==='1';
 try{
  for(const mission of missions)for(const seed of seedList){
-  const site=generateSite(seed,'small',undefined,{mission});
+  const site=generateSite(seed,'small',undefined,{mission},architectureControl?{architecturalDiversity:false}:{});
   const audits=auditMissionScenario(site,{mission});
   const observed=auditSite(site);
   const plan=site.encounter;

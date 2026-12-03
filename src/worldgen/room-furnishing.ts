@@ -1,3 +1,7 @@
+import {selectRoomComposition} from './room-composition-variants.ts';
+import {roomContainsRectangle,roomFloorArea} from './room-footprint.ts';
+import {zoneAllocationOrder,zoneHasSignature} from './zone-furnishing-allocation.ts';
+import {actualWallAnchors,geometryAwareRoom,prefersWallAnchor} from './geometry-furnishing-anchors.ts';
 /** Deterministic room composition placement.
  * Keeps door swings, enemy/objective positions and circulation clear.
  * Room-centric layout replaces arbitrary scattered cover boxes. */
@@ -17,6 +21,7 @@ import {tacticalFurnitureFamily} from './room-ballistic-furnishing.ts';
 import {createTacticalFurnishingEvaluator} from './tactical-furnishing-evaluator.ts';
 import {placeServiceQueues} from './service-queue-layout.ts';
 import {planKitchenWorklines} from './kitchen-workline.ts';
+import {geometryCirculationRoom} from './geometry-circulation.ts';
 import {circulationReservations,overlapsCirculationReservation} from './circulation-reservations.ts';
 type Anchor='nw'|'ne'|'sw'|'se'|'west'|'east'|'center';
 type Item={id:string;anchor:Anchor};
@@ -110,8 +115,8 @@ function position(room:Room,w:number,h:number,side:Anchor):Pt{
  * Repeated chairs and storage banks are intentional separate objects.
  */
 function activityFurniture(purpose:string,room:Room,items:readonly Item[],subtype=''):Item[]{
- const spacious=room.w*room.h>=22000;
- const large=room.w*room.h>=34000;
+ const spacious=roomFloorArea(room)>=22000;
+ const large=roomFloorArea(room)>=34000;
  const extras:Item[]=[];
  const add=(id:string,anchor:Anchor)=>extras.push({id,anchor});
  switch(purpose){
@@ -226,7 +231,8 @@ export function furnishRooms(site:Site,seed:number):Site{
  const openingCenters=(site.openings??[]).map(d=>({x:(d.a.x+d.b.x)/2,
    y:(d.a.y+d.b.y)/2}));
  const mandatoryThroughRoutes=reservedCirculation.filter(r=>
-   r.kind==='through-route'&&['apartment','townhouse','motel','office'].includes(site.archetype??''));
+   r.kind==='through-route'&&(['apartment','townhouse','motel','office'].includes(site.archetype??'')||
+    site.rooms.some(room=>room.id===r.roomId&&geometryCirculationRoom(site,room))));
  // Preserve architectural sills and outdoor fixtures while furnishing interiors.
  const output:Obstacle[]=[...site.cover];
  const furnishingIssues:NonNullable<Site['furnishingIssues']>=[];
@@ -255,6 +261,7 @@ export function furnishRooms(site:Site,seed:number):Site{
            o.x+o.w/2<room.x+room.w-9&&o.y-o.h/2>room.y+9&&
            o.y+o.h/2<room.y+room.h-9;
          if(!group.every(within))continue;
+         if(room.polygon&&!group.every(o=>roomContainsRectangle(room,{x:o.x-o.w/2,y:o.y-o.h/2,w:o.w,h:o.h},9)))continue;
          if(group.some(o=>[...site.doors].some(d=>
            Math.hypot(o.x-(d.a.x+d.b.x)/2,o.y-(d.a.y+d.b.y)/2)<38)))continue;
          if(group.some(o=>reserved.some(p=>Math.abs(p.x-o.x)<o.w/2+15&&
@@ -289,6 +296,7 @@ export function furnishRooms(site:Site,seed:number):Site{
          y-(d.a.y+d.b.y)/2)<50))continue;
        if(reserved.some(p=>Math.abs(x-p.x)<w/2+8&&
          Math.abs(y-p.y)<h/2+8))continue;
+       if(room.polygon&&!roomContainsRectangle(room,{x:booth.x-booth.w/2,y:booth.y-booth.h/2,w:booth.w,h:booth.h},9))continue;
        if(output.some(o=>overlap(o,booth,4)))continue;
        output.push(booth);placed++;
      }
@@ -301,7 +309,7 @@ export function furnishRooms(site:Site,seed:number):Site{
   const key=room.zoneId??room.id;
   zoneCounts.set(key,(zoneCounts.get(key)??0)+1);
  }
- for(const room of site.rooms){
+ for(const room of zoneAllocationOrder(site)){
   if(room.kind==='hall')continue;
   const zone=room.zoneId??room.id,index=zoneSeen.get(zone)??0;
   zoneSeen.set(zone,index+1);
@@ -340,7 +348,12 @@ export function furnishRooms(site:Site,seed:number):Site{
     site.archetype==='retail'&&room.purpose==='sales'&&multi&&index%2===1?
       [{id:'retail-endcap',anchor:'nw'},{id:'display-rack',anchor:'se'}]:
     undefined;
-  const available=specialized??defaultItems;
+  // Keep complementary alcove recipes and authored specialist stations.
+  // A primary cell can choose a geometry-eligible alternative without
+  // consuming the shared placement RNG or creating a second signature item.
+  const variant=!specialized&&(!multi||index===0)?
+    selectRoomComposition(site,room,seed):undefined;
+  const available=specialized??variant?.items??defaultItems;
   const placed:Obstacle[]=[];
   const zoneRooms=site.rooms.filter(r=>r.kind==='room'&&
      (r.zoneId??r.id)===zone);
@@ -384,6 +397,7 @@ export function furnishRooms(site:Site,seed:number):Site{
   // an exam bed in a clinic), but never force large furniture inside them.
   if(room.w<72||room.h<72)continue;
   for(const [i,item] of equipment.entries()){
+   if(zoneHasSignature(room,zoneRooms,item.id,[...output,...placed]))continue;
    const asset=propDefinition(item.id);
    if(!asset||!asset.solid){furnishingIssues.push({roomId:room.id,fixture:item.id,reason:'missing-solid-asset'});continue;}
    // Reject an oversized furnishing instead of shrinking it into a toy.
@@ -412,6 +426,10 @@ export function furnishRooms(site:Site,seed:number):Site{
    const candidates=[
      ...activityClusterCandidates(room,item.id,w,h,fixtures),
      ...relatedFurniturePositions(room,item.id,w,h,zoneFixtures),
+     ...(variant?.items.some(v=>v.id===item.id&&v.anchor===item.anchor)?
+       [position(room,w,h,item.anchor)]:[]),
+     ...(geometryAwareRoom(site,room)&&prefersWallAnchor(item.id)?
+       actualWallAnchors(room,w,h,site.walls).map(a=>a.position):[]),
      ...order.map(anchor=>position(room,w,h,anchor)),
      ...perimeterPositions(room,w,h),
    ];
@@ -430,6 +448,7 @@ export function furnishRooms(site:Site,seed:number):Site{
    for(const p of candidates){
     if(p.x-w/2<room.x+9||p.x+w/2>room.x+room.w-9||
        p.y-h/2<room.y+9||p.y+h/2>room.y+room.h-9)continue;
+    if(room.polygon&&!roomContainsRectangle(room,{x:p.x-w/2,y:p.y-h/2,w,h},9))continue;
     const candidate:Obstacle={...p,w,h,fixture:item.id,low:asset.cover==='low'};
     // Only optional additions obey the soft density budget. Never remove
     // mandatory sanitary fixtures or equipment to satisfy a furniture ratio.

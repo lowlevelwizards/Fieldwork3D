@@ -98,9 +98,9 @@ function crossGalleryApartmentBlueprint(seed:number):Blueprint{
    unitIds:mirror?unitIds.map(row=>row.slice().reverse()):unitIds,
    front:{col:3,row:4}};
 }
-export function apartmentUnitBlueprint(seed:number,scale:SiteScale):Blueprint{
+export function apartmentUnitBlueprint(seed:number,scale:SiteScale,architecturalDiversity=true):Blueprint{
  if(scale==='small'){
-  const b=sizedBlueprint('apartment',seed,'small',architecturalBlueprint('apartment',seed));
+  const b=sizedBlueprint('apartment',seed,'small',architecturalBlueprint('apartment',seed),architecturalDiversity);
   return {...b,unitIds:b.cells.map(row=>row.map(role=>
     role&&role!=='hallway'&&role!=='lobby'?'APT-1':null))};
  }

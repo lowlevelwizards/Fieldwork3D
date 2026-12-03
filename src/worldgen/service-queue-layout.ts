@@ -1,3 +1,4 @@
+import {roomContainsRectangle} from './room-footprint.ts';
 /** Place sparse customer queue posts in front of real service counters.
  * Works on final oriented furniture, never on render-only coordinates.
  * Avoids doors, objective/start areas, windows, and all solid fixtures.
@@ -11,7 +12,8 @@ const overlaps=(a:Obstacle,b:Obstacle,gap=6)=>
  Math.abs(a.x-b.x)<(a.w+b.w)/2+gap&&Math.abs(a.y-b.y)<(a.h+b.h)/2+gap;
 const inside=(r:Room,o:Obstacle)=>
  o.x-o.w/2>r.x+12&&o.x+o.w/2<r.x+r.w-12&&
- o.y-o.h/2>r.y+12&&o.y+o.h/2<r.y+r.h-12;
+ o.y-o.h/2>r.y+12&&o.y+o.h/2<r.y+r.h-12&&
+ (!r.polygon||roomContainsRectangle(r,{x:o.x-o.w/2,y:o.y-o.h/2,w:o.w,h:o.h},12));
 export function placeServiceQueues(site:Site):Site{
  const cover=site.cover.slice();
  const access=inspectCounterAccess(site);

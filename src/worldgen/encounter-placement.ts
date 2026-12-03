@@ -1,3 +1,5 @@
+import {roomContainsPoint,roomContainsRectangle} from './room-footprint.ts';
+import {structureOf,PRIMARY_STRUCTURE} from './property-topology.ts';
 /** Physically grounded encounter placement. Functional rooms are evaluated
  * after furnishing, rather than cloning the same few compiler anchors until
  * a crowd forms. Route checks are deferred to selected rooms (bounded on mobile).
@@ -15,9 +17,10 @@ import {rankPreparedPositions,preparedWatchHeading} from './defender-cover-posit
 
 const dist=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
 const roomOf=(site:Site,p:Pt)=>site.rooms.find(r=>r.kind==='room'&&
- p.x>=r.x&&p.x<=r.x+r.w&&p.y>=r.y&&p.y<=r.y+r.h);
+ roomContainsPoint(r,p));
 const inside=(p:Pt,r:Room,margin=20)=>p.x>=r.x+margin&&
- p.x<=r.x+r.w-margin&&p.y>=r.y+margin&&p.y<=r.y+r.h-margin;
+ p.x<=r.x+r.w-margin&&p.y>=r.y+margin&&p.y<=r.y+r.h-margin&&
+ (!r.polygon||roomContainsRectangle(r,{x:p.x,y:p.y,w:0,h:0},margin));
 
 export type PlacementResult={actors:EncounterActorSpec[];
  groups:EncounterGroup[];rejected:number;fallbacks:number};
@@ -132,6 +135,8 @@ export function placeEncounterActors(site:Site,planned:EncounterActorSpec[],
  const placed=new Map<string,EncounterActorSpec>();
  const used=new Map<string,number>();
  const occupiedZones=new Set<string>();
+ const occupiedStructures=new Set<string>();
+ const multipleStructures=site.rooms.some(r=>r.structureId);
  const actorById=new Map(planned.map(actor=>[actor.id,actor]));
  const occupied:{p:Pt;roomId:string;groupId:string}[]=[];
  const eligible=(p:Pt,anchor:Anchor,groupId:string)=>{
@@ -179,7 +184,14 @@ export function placeEncounterActors(site:Site,planned:EncounterActorSpec[],
      objectiveDist<=160?
        (mission==='hold'?125:95)*(1-objectiveDist/450):
        objectiveDist<=240?25:0:0;
-   const score=(count===0?110:-90)+
+   // A small contextual preference, never a forced minimum or new actor.
+   // Keep the first group in the main building when equally suitable;
+   // subsequent non-clustered groups may choose a different structure.
+   const structure=structureOf(anchor.room);
+   const distribution=multipleStructures?
+    occupiedStructures.size===0?(structure===PRIMARY_STRUCTURE?30:0):
+    profile!=='clustered'&&!occupiedStructures.has(structure)?26:0:0;
+   const score=(count===0?110:-90)+distribution+
      (anchor.capacity-count)*12-Math.min(32,originalDist*.065)+
      profileBonus+defendObjective+
      tactical+
@@ -212,6 +224,7 @@ export function placeEncounterActors(site:Site,planned:EncounterActorSpec[],
      occupied.push({p,roomId:anchor.room.id,groupId:group.id});
      used.set(anchor.room.id,(used.get(anchor.room.id)??0)+1);
      occupiedZones.add(anchor.room.zoneId??anchor.room.id);
+     if(multipleStructures)occupiedStructures.add(structureOf(anchor.room));
      if(anchor!==home)fallbacks++;
      accepted=true;break;
     }

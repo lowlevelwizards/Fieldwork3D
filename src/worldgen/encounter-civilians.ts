@@ -1,3 +1,4 @@
+import {roomContainsRectangle} from './room-footprint.ts';
 /** E5-B2: spatially credible civilian population, never an armed actor.
  * No fallbacks that force someone into an unsafe room or door opening.
  * Uses a distinct RNG lane so adding civilians does not re-roll hostiles. */
@@ -70,7 +71,8 @@ export function civilianBudget(site:Site,seed:number,
 }
 function within(p:Pt,r:Room):boolean{
   return p.x>=r.x+22&&p.x<=r.x+r.w-22&&
-    p.y>=r.y+22&&p.y<=r.y+r.h-22;
+    p.y>=r.y+22&&p.y<=r.y+r.h-22&&
+    (!r.polygon||roomContainsRectangle(r,{x:p.x,y:p.y,w:0,h:0},22));
 }
 function localLegClear(from:Pt,to:Pt,
   legal:(p:Pt)=>boolean):boolean{
