@@ -101,6 +101,7 @@ export class BreachMissionController{
        enableIncidentIntent:true,incidentId:request.incidentId,
        archetype:request.archetype,forceContext:request.forceContext,strictIncident:!!request.incidentId,
        campaignPressure:request.campaignPressure});
+    session.manualCloseout=prefs.mode==='mission'&&!session.site?.training;
     setSessionLightingMode(session,request.trainingLighting??
       request.restartStart?.lightingMode??prefs.selectedLightingMode);
     if(request.restartStart?.sitePower)
