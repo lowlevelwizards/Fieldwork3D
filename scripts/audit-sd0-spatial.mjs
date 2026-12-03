@@ -4,6 +4,8 @@ import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {performance} from 'node:perf_hooks';
 import {fileURLToPath} from 'node:url';
+import {describeBoundaries} from '../src/worldgen/architectural-boundaries.ts';
+import {inspectCounterInterfaces} from '../src/worldgen/service-counter-boundaries.ts';
 import {inspectSiteProgram} from '../src/worldgen/functional-program.ts';
 import {generateSite} from '../src/breach-site.ts';
 import {auditSite} from '../src/breach-site-audit.ts';
@@ -34,14 +36,14 @@ function parse(args){
   else if(flag==='--out')options.out=value;
   else if(flag==='--kind'&&ARCHITECTURAL_FAMILIES.includes(value))options.kinds=[value];
   else if(flag==='--scale'&&scales.includes(value))options.scales=[value];
-  else if(flag==='--policy'&&['default','sd1','legacy'].includes(value))options.policy=value;
+  else if(flag==='--policy'&&['default','sd2','sd1','legacy'].includes(value))options.policy=value;
   else throw Error('unknown option '+flag+' '+value);
  }
  return options;
 }
 export function runCorpus(options){
  const {samples,out,kinds,scales,policy='default'}=options;
- const control=policy==='sd1'?{functionalProgram:false}:policy==='legacy'?{spatialDesign:false}:{};
+ const control=policy==='sd2'?{architecturalTransitions:false}:policy==='sd1'?{functionalProgram:false}:policy==='legacy'?{spatialDesign:false}:{};
  const cases=corpusCases(kinds,scales,samples);
  mkdirSync(join(out,'witnesses'),{recursive:true});
  const results=[],worst=new Map(),generation=[],inspection=[];
@@ -64,9 +66,14 @@ export function runCorpus(options){
   try{
    const metrics=spatialMetrics(site),audit=auditSite(site);
    const programIssues=audit.functionalProgramIssues??inspectSiteProgram(site);
+   const boundaries=audit.architecturalBoundaries??describeBoundaries(site);
+   const counters=audit.counterInterfaces??inspectCounterInterfaces(site);
+   const boundaryCounts={};
+   for(const b of boundaries)for(const piece of b.pieces)boundaryCounts[piece.kind]=(boundaryCounts[piece.kind]??0)+1;
    const auditMs=performance.now()-started;inspection.push(auditMs);
    row={...c,id,status:'ok',fingerprint:fingerprint(site),family:site.planFamily??null,
-    generationMs,auditMs,metrics,audit,programIssues};
+    generationMs,auditMs,metrics,audit,programIssues,boundaryCounts,
+    alignedCounters:counters.filter(c=>c.customerClear&&c.staffClear).length};
    const severity=audit.errors.length*1000+metrics.observations.length*10+
     audit.missingWorkflowLinks.length*10+audit.humanJourneys.issues.length*5+
     (100-audit.compositeQuality.score);
@@ -94,6 +101,8 @@ export function runCorpus(options){
    programIssueMaps:ok.filter(r=>r.programIssues?.length).length,
    programKitchenFragmentationMaps:ok.filter(r=>r.programIssues?.some(i=>i.code==='fragmented-role'&&i.role==='kitchen')).length,
    programCapacityIssueMaps:ok.filter(r=>r.programIssues?.some(i=>i.code==='capacity-balance')).length,
+   boundaryCounts:ok.reduce((total,r)=>{for(const [k,n] of Object.entries(r.boundaryCounts))total[k]=(total[k]??0)+n;return total;},{}),
+   alignedCounters:ok.reduce((n,r)=>n+r.alignedCounters,0),
    sharedSpaceCounts:ok.reduce((n,r)=>n+(r.audit.spatialDesign?.spaces.length??0),0),
    mobilityIssueMaps:ok.filter(r=>r.audit.designQuality.mobilityIssues>0).length,
    generationMs:summarizeTimes(rows.map(r=>r.generationMs)),auditMs:summarizeTimes(ok.map(r=>r.auditMs)),
