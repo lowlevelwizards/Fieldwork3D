@@ -445,7 +445,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
         }
         notify(s,'PERSON HOLDING POSITION — FOLLOW TO RESUME');
       }else if(n.interaction==='follow-civilian'){
-        if(!(person.state==='compliant'||person.state==='escorted')){
+        if(!(person.state==='compliant'||person.state==='escorted'||person.rescueTarget&&s.mission==='extract')){
           failCurrentOrder(s,a,n,'ESCORT NOT AVAILABLE');return true;
         }
         if(!setCivilianState(person,'escorted',s.seconds)){
