@@ -121,7 +121,7 @@ export function installationRelated(role:string,anchor:Obstacle,o:Obstacle):bool
  }
  return d<=Math.hypot(anchor.w,anchor.h)/2+Math.hypot(o.w,o.h)/2+25;
 }
-export function planSpecializedCompanions(site:Site,zones:readonly Zone[],existing:readonly Obstacle[],valid:Valid):Obstacle[]{
+export function planSpecializedCompanions(_site:Site,zones:readonly Zone[],existing:readonly Obstacle[],valid:Valid):Obstacle[]{
  const out:Obstacle[]=[];
  for(const z of zones){
   const role=z.role,anchors=(anchorsByRole[role]??[]),companions=companionByRole[role]??[];
