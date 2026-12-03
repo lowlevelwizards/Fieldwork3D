@@ -28,6 +28,9 @@ test('real shutter throat has a protected strip and reports obstruction',()=>{
  assert.equal(inspectIndustrialAccess({...s,cover:[crate]})[0].blocked,true);
  assert.ok(overlapsCirculationReservation(crate,lanes,'L'));
  assert.equal(industrialAccessReservations({...s,industrialDesign:undefined}).length,0);
+ const narrow={...s,rooms:[room('L','loading',100,100,240,45)]};
+ assert.equal(industrialAccessReservations(narrow).length,0);
+ assert.equal(inspectIndustrialAccess(narrow)[0].blocked,true);
 });
 test('lift requires genuinely clear sides, not merely a fitting body',()=>{
  const s=sample('garage',[room('B','bay')]);
@@ -38,7 +41,7 @@ test('lift requires genuinely clear sides, not merely a fitting body',()=>{
 });
 test('industrial work recipes create real primary objects with usable faces',()=>{
  for(const [kind,role,expected] of [
- ['garage','bay','vehicle-lift|workbench'],['garage','workshop','workbench'],['garage','parts','parts-counter|rack|shelf'],
+ ['garage','bay','vehicle-lift'],['garage','workshop','workbench'],['garage','parts','parts-counter|rack|shelf'],
  ['warehouse','storage','rack|shelf'],['warehouse','packing','packing-station|workbench'],['warehouse','loading','pallet|crate'],
  ['utility','equipment','generator|tank|control-panel'],['utility','control','control-panel'],['utility','maintenance','workbench']
  ]){
