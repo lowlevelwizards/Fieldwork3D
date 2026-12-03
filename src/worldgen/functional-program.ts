@@ -102,6 +102,7 @@ export function repairFunctionalProgram(plan:Blueprint,subtype=''):Blueprint{
  const b:Blueprint={...plan,cells};
  const movable=cellsOf(b).filter(c=>!(c.r===b.front.row&&c.c===b.front.col)&&!spine.has(c.role)&&!privateRoles.has(c.role));
  const originalIssues=inspectBlueprintProgram(plan,subtype);
+ if(!originalIssues.length&&!missingCriticalRoomContacts(plan).length)return plan;
  const missing=originalIssues.filter(i=>i.code==='missing-core').map(i=>i.role);
  const admissible=()=>inspectBlueprintProgram(b,subtype).filter(i=>i.code==='missing-core').every(i=>missing.includes(i.role));
  const cost=()=>weights(inspectBlueprintProgram(b,subtype))+missingCriticalRoomContacts(b).length*12+blueprintRelationshipCost(b)*.04;
@@ -211,15 +212,15 @@ export function inspectSiteProgram(site:Site):ProgramIssue[]{
  for(const [owner,zones] of scopes){
   const [structure,unit]=JSON.parse(owner);
   const roles=new Set(zones.map(z=>z.role));
-  if(structure==='PRIMARY'&&!(kind==='apartment'&&unit==='SHARED')&&!(kind==='motel'&&unit!=='SHARED'))
-   for(const alternatives of rule.core)if(!alternatives.some(r=>roles.has(r)))
+  if(structure==='PRIMARY'&&!(kind==='apartment'&&unit==='SHARED'))
+   for(const alternatives of kind==='motel'?(unit==='SHARED'?rule.core.filter(g=>!g.includes('guest')):[['guest'],['bathroom']]):rule.core)if(!alternatives.some(r=>roles.has(r)))
     out.push({code:'missing-core',role:alternatives.join('|'),owner});
   for(const role of rule.continuous){
    const count=new Set(zones.filter(z=>z.role===role).map(z=>z.spaceId)).size;
    if(count>1)out.push({code:'fragmented-role',role,owner,count});
   }
   const areaFor=(selected:readonly string[])=>site.rooms.filter(r=>zones.some(z=>selected.includes(z.role)&&z.roomIds.includes(r.id))).reduce((s,r)=>s+roomFloorArea(r),0);
-  if(structure==='PRIMARY'&&!(kind==='apartment'&&unit==='SHARED')&&!(kind==='motel'&&unit!=='SHARED')){
+  if(structure==='PRIMARY'&&kind!=='motel'&&!(kind==='apartment'&&unit==='SHARED')){
    const cap=principalCapacity(kind,site.identity?.subtype??'');
    const actual=areaFor(cap.roles)/Math.max(1,areaFor([...roles]));
    if(actual+.025<cap.minimum)out.push({code:'capacity-balance',role:cap.roles.join('|'),owner,actual,target:cap.minimum});
