@@ -1,3 +1,4 @@
+import {planWholeZoneFurnishing,wholeZoneAdditionLegal,inspectWholeZoneFurnishing} from './whole-zone-furnishing.ts';
 import {fixtureServiceClear,requiresServiceApproach} from './fixture-service-clearance.ts';
 import {planIndustrialFurnishing,industrialSignaturePresent} from './industrial-furnishing.ts';
 import {industrialFixtureLegal} from './industrial-clearance.ts';
@@ -244,10 +245,20 @@ export function furnishRooms(site:Site,seed:number):Site{
  const furnishingIssues:NonNullable<Site['furnishingIssues']>=[];
  const reserved:Pt[]=[...site.spawn,...site.enemies,site.objective,site.extract];
  // Integrated kitchen equipment is reserved as a practical continuous work line.
- output.push(...planKitchenWorklines(site,output));
- output.push(...planResidentialFurnishing(site,output));
- output.push(...planPublicFurnishing(site,output));
- output.push(...planIndustrialFurnishing(site,output));
+ if(site.wholeZoneFurnishing===1){
+  const line=planKitchenWorklines(site,output);
+  // Commit complete specialist lines only after checking each owned room.
+  for(const room of site.rooms.filter(r=>r.purpose==='kitchen')){
+   const group=line.filter(o=>o.x>room.x&&o.x<room.x+room.w&&o.y>room.y&&o.y<room.y+room.h);
+   if(group.length&&wholeZoneAdditionLegal(site,room,output,group))output.push(...group);
+  }
+  output.push(...planWholeZoneFurnishing(site,output,seed));
+ }else{
+  output.push(...planKitchenWorklines(site,output));
+  output.push(...planResidentialFurnishing(site,output));
+  output.push(...planPublicFurnishing(site,output));
+  output.push(...planIndustrialFurnishing(site,output));
+ }
  // Reserve a complete bar installation BEFORE generic furnishing occupies the
  // useful circulation-adjacent space. Only compatible dining plans receive one.
  if(site.archetype==='restaurant'&&
@@ -277,6 +288,7 @@ export function furnishRooms(site:Site,seed:number):Site{
            Math.abs(p.y-o.y)<o.h/2+15)))continue;
          if(group.some(o=>output.some(other=>overlap(o,other,3))))continue;
          if(site.publicDesign===1&&group.some(o=>overlapsCirculationReservation(o,reservedCirculation,room.id)))continue;
+         if(!wholeZoneAdditionLegal(site,room,output,group))continue;
          output.push(...group);installed=true;break;
        }
        if(installed)break;
@@ -308,12 +320,18 @@ export function furnishRooms(site:Site,seed:number):Site{
          Math.abs(y-p.y)<h/2+8))continue;
        if(room.polygon&&!roomContainsRectangle(room,{x:booth.x-booth.w/2,y:booth.y-booth.h/2,w:booth.w,h:booth.h},9))continue;
        if(output.some(o=>overlap(o,booth,4)))continue;
+       if(!wholeZoneAdditionLegal(site,room,output,[booth]))continue;
        output.push(booth);placed++;
      }
      if(placed>=2)break;
    }
  }
 
+ if(site.wholeZoneFurnishing===1){
+  const result=placeServiceQueues({...site,cover:alignServiceBoundaries(site,output)});
+  const audit=inspectWholeZoneFurnishing(result);
+  return {...result,furnishingIssues:audit.zones.flatMap(z=>z.missing.map(fixture=>({roomId:z.roomIds[0],fixture,reason:'essential-unresolved'})))};
+ }
  const zoneCounts=new Map<string,number>(),zoneSeen=new Map<string,number>();
  for(const room of site.rooms){
   const key=room.zoneId??room.id;
