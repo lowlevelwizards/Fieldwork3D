@@ -640,6 +640,7 @@ export class CampaignScreen{
   };
   for(let slot=0;slot<4;slot++){
    const operator=validOperators.find(p=>p.id===c.squadIds[slot]);
+   const occupant=c.operators.find(p=>p.id===c.squadIds[slot]);
    const tile=node('div','campaign-uxr-slot');
    tile.dataset.operatorId=operator?.id??'';
    tile.dataset.selected=String(operator?.id===selectedId);
@@ -649,10 +650,11 @@ export class CampaignScreen{
    },'campaign-uxr-slot-main');
    inspect.setAttribute('aria-label',operator?
     'Inspect '+operator.callsign+' · squad slot '+(slot+1):
-    'Choose operator for empty squad slot '+(slot+1));
+    occupant?'Replace unavailable '+occupant.callsign+' in squad slot '+(slot+1):
+     'Choose operator for empty squad slot '+(slot+1));
    const top=node('div','campaign-uxr-slot-top');
-   const unavailable=operator?.status==='lost'||operator?.status==='retired';
-   const slotStatus=!operator?'EMPTY':unavailable?(operator.status==='lost'?'MISSING':'RETIRED'):
+   const unavailable=occupant?.status==='lost'||occupant?.status==='retired';
+   const slotStatus=unavailable?(occupant!.status==='lost'?'MISSING':'RETIRED'):!operator?'EMPTY':
     operator.recoveryDays?operator.recoveryDays+'D RECOVERY':'READY';
    inspect.dataset.readiness=!operator||unavailable?'unavailable':operator.recoveryDays?'recovering':'ready';
    inspect.setAttribute('aria-pressed',String(!!operator&&operator.id===selectedId));
@@ -668,7 +670,7 @@ export class CampaignScreen{
     avatar.dataset.campaignPortrait=operator.id;
     avatar.textContent=operator.callsign.slice(0,2);
    }else avatar.textContent='+';
-   inspect.append(top,avatar,node('strong','',operator?.callsign??'UNASSIGNED'),
+   inspect.append(top,avatar,node('strong','',occupant?.callsign??'UNASSIGNED'),
     node('small','',operator?operator.weapon.toUpperCase():'SELECT OPERATOR'));
    const change=button('CHANGE',()=>showSlotPicker(slot),'campaign-uxr-slot-change');
    change.disabled=!!c.activeContractId;
@@ -3187,7 +3189,7 @@ export class CampaignScreen{
   const threatLevel=contractThreatIntel(c);
   if(isDispatchPilot(campaign)){
    const threatFact=node('div','campaign-intel-fact');
-   threatFact.dataset.certainty=threatLevel==='high'?'confirmed':threatLevel==='medium'?'approximate':'unknown';
+   threatFact.dataset.certainty=threatLevel==='high'?'detailed':threatLevel==='medium'?'approximate':'unknown';
    threatFact.append(node('span','','Threat intelligence'),node('strong','',threatLevel.toUpperCase()));
    intelControls.append(threatFact);
   }else intelControls.append(node('p','campaign-note','THREAT INTEL · '+threatLevel.toUpperCase()));
@@ -3291,7 +3293,7 @@ export class CampaignScreen{
    fact.append(node('small','',label),node('strong','',value));
    caseFacts.append(fact);
   }
-  panel.append(primaryInfo,caseFacts);
+  if(dispatch)panel.append(caseFacts,primaryInfo);else panel.append(primaryInfo,caseFacts);
   const extra=node('details','campaign-preflight-extra');
   extra.append(node('summary','','CASE INTELLIGENCE & TERMS'),info);
   panel.append(extra);
