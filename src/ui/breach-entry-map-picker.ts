@@ -32,6 +32,7 @@ export type EntryMapPickerHooks={
  getSite:()=>Site|null;getChoices:()=>readonly DeploymentChoice[];
  getSelected:()=>string;project:(point:Pt)=>Pt;
  getPlacements?:(id:string)=>DeploymentPlacement[];
+ getCurrentPlacements?:()=>DeploymentPlacement[];
  validatePlacements?:(id:string,placements:readonly DeploymentPlacement[])=>boolean;
  operatorName?:(id:string)=>string;
  select:(id:string,placements?:readonly DeploymentPlacement[])=>boolean;onExit:(confirmed:boolean)=>void;
@@ -156,6 +157,8 @@ export function createBreachEntryMapPicker(hooks:EntryMapPickerHooks){
    const site=hooks.getSite();if(!site)return;
    points=entryMapPoints(site,hooks.getChoices());
    selection=hooks.getSelected();resetFormation();
+   const current=hooks.getCurrentPlacements?.();
+   if(current&&hooks.validatePlacements?.(selection,current))placements=current;
    pins.replaceChildren();list.replaceChildren();
    markers.clear();listButtons.clear();placementPins.clear();
    for(const [index,item] of points.entries()){
