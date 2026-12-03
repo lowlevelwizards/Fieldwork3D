@@ -882,3 +882,59 @@
 .campaign-hierarchy-briefing .campaign-preflight-keyfacts{margin:3px 0 7px}
 .campaign-cx-screen .campaign-uxr-stock-button.is-low strong{color:var(--cx-attention)}
 .campaign-cx-screen .campaign-tab[aria-selected="true"]{background:var(--cx-action);color:#14201b;font-weight:800}
+
+
+/* CX19–21: mission preparation stays in Team; advanced appearance is a
+ * deliberate Studio transition. Use full-width kit controls instead of
+ * forcing long item names into the narrow selected-operator stat column. */
+.campaign-cx-screen .campaign-personnel-roster-panel .campaign-person:not([hidden]){
+ display:block;min-width:0;padding:3px 0
+}
+.campaign-cx-screen .campaign-person-integrated{min-width:0;width:100%}
+.campaign-cx-screen .campaign-person-integrated .campaign-person-summary{padding:3px 0}
+.campaign-cx-screen .campaign-person-visual-summary{
+ display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:center;gap:10px;min-width:0
+}
+.campaign-cx-screen .campaign-person-visual-summary .campaign-selected-model{
+ width:100%;height:clamp(118px,20dvh,190px);min-height:0
+}
+.campaign-cx-screen .campaign-person-visual-summary .campaign-skill-glance{grid-template-columns:minmax(0,1fr);gap:3px}
+.campaign-cx-screen .campaign-skill-metric .campaign-skill span:first-child{overflow-wrap:anywhere}
+.campaign-cx-screen .campaign-person-integrated .campaign-operator-equipment{padding:4px 0;margin:4px 0}
+.campaign-quick-kit h3{margin:2px 0 4px;font-size:13px;color:var(--cx-heading)}
+.campaign-quick-kit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.campaign-quick-kit-field{min-width:0;display:grid;gap:2px}
+.campaign-quick-kit-field>small{font:700 10px var(--fw-font-menu);color:var(--cx-muted)}
+.campaign-quick-kit-field .fw-select-trigger{
+ box-sizing:border-box;min-width:0;width:100%;min-height:44px;height:auto;margin:0;
+ white-space:normal;text-align:left;overflow-wrap:anywhere;font-size:12px;line-height:1.2;padding:5px 18px 5px 7px
+}
+.campaign-cx-screen .campaign-person-integrated .campaign-person-actions{display:flex;flex-wrap:wrap;gap:5px}
+.campaign-cx-screen .campaign-person-integrated .campaign-person-actions button{flex:1;min-width:0;font-size:11px;padding:5px 7px;white-space:normal}
+.campaign-cx-screen .campaign-person-integrated .campaign-person-actions .campaign-primary{
+ background:transparent;color:var(--cx-action);border:1px solid var(--cx-action)
+}
+.campaign-cx-screen .campaign-person-integrated .campaign-person-actions .campaign-primary:disabled{opacity:.5}
+.campaign-cx-screen .campaign-case-objective{border-left:2px solid var(--cx-action);padding:4px 8px;margin:5px 0}
+.campaign-case-objective small{display:block;color:var(--cx-muted);font-size:10px;font-weight:700;margin-bottom:3px}
+.campaign-case-objective strong{display:block;font-size:14px;line-height:1.35;color:var(--cx-heading)}
+.campaign-career-standing{padding:10px 0 5px}
+.campaign-career-standing-heading{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.campaign-career-standing-heading>span{font-size:12px;color:var(--cx-muted);font-weight:700}
+.campaign-career-standing-heading>strong{font:800 30px/1.2 var(--fw-font-display);color:var(--cx-heading)}
+.campaign-career-standing-track{height:7px;border-radius:4px;background:var(--fw-panel);overflow:hidden;margin-top:6px}
+.campaign-career-standing-track>span{height:100%;display:block;background:var(--cx-action)}
+.campaign-career-standing>p{margin:4px 0;color:var(--cx-muted);font-size:12px}
+.campaign-cx-screen .campaign-service-glance{gap:5px}
+.campaign-cx-screen .campaign-service-glance>div{padding:7px 8px}
+@media(max-width:640px){
+ .campaign-cx-screen .campaign-person-visual-summary{gap:7px}
+ .campaign-cx-screen .campaign-person-visual-summary .campaign-selected-model{height:clamp(110px,17dvh,155px)}
+ .campaign-cx-screen .campaign-person-visual-summary .campaign-skill-glance{grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 5px}
+ .campaign-cx-screen .campaign-person-visual-summary .campaign-skill-glance .campaign-skill{font-size:10px;line-height:1.15}
+ .campaign-cx-screen .campaign-person-integrated .campaign-person-performance{margin:0}
+ .campaign-cx-screen .campaign-person-integrated .campaign-person-summary{padding:1px 0}
+ .campaign-cx-screen .campaign-person-integrated .campaign-person-actions{margin:3px 0}
+ .campaign-cx-screen .campaign-person-integrated .campaign-operator-equipment>p{font-size:10px;margin:3px 0}
+ .campaign-cx-screen .campaign-personnel-workspace .campaign-uxr-slot-avatar{height:clamp(44px,8dvh,65px)}
+}
