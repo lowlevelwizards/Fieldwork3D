@@ -27,7 +27,7 @@ export function humanCirculationReservations(site:Geometry):CirculationReservati
   const radius=cls==='primary'?13:10;
   const access:Pt[]=[];
   const safe=(p:Pt,margin=radius)=>within(r,p,margin)&&walls.every(w=>pointToSegment(p,w)>=margin+1)&&structural.every(o=>solidDistance(p,o)>=margin);
-  const leg=(a:Pt,b:Pt)=>Array.from({length:Math.max(2,Math.ceil(dist(a,b)/6))+1},(_,i,arr?:unknown)=>i).every(i=>{
+  const leg=(a:Pt,b:Pt)=>Array.from({length:Math.max(2,Math.ceil(dist(a,b)/6))+1},(_,i)=>i).every(i=>{
    const n=Math.max(2,Math.ceil(dist(a,b)/6)),t=i/n;
    return safe({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t},radius);
   });
