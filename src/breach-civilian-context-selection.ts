@@ -23,13 +23,11 @@ export function nearestContextCivilian<T extends Pick<CivilianActor,
   physicalContact:(from:Pt,to:Pt)=>boolean
 ):T|null{
   const spoken=action==='follow'||action==='stop-following';
-  if(spoken&&missionStage!=='extract')return null;
   let nearest:T|null=null,best=spoken?CIVILIAN_VOICE_RANGE:PERSON_CONTACT_REACH;
   for(const person of civilians){
     if(person.health<=0||
-      (action==='stop-following'?!person.rescueTarget||
-         !person.following||person.state!=='escorted':
-       action==='follow'?!person.rescueTarget:
+      (action==='stop-following'?!person.following||person.state!=='escorted':
+       action==='follow'?!(person.state==='compliant'||person.state==='escorted'||person.rescueTarget&&missionStage==='extract'):
        action==='restrain'?person.state!=='compliant'||
          person.restrained===true||person.rescueTarget:
        person.state==='compliant'))

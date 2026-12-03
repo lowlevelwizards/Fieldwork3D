@@ -218,7 +218,7 @@ test('D15.7 live shot and med deterioration both publish real down origins',()=>
  assert.match(src('breach-simulation-medical-door-phase.ts'),
   /recordActualDown\(casualty,s\.seconds\)/);
  assert.match(src('breach-game.ts'),/captureVitalStatus\(prisoner\)/);
- assert.match(src('breach-order-medical.ts'),/captureVitalStatus\(patient\)==='deceased'/);
+ assert.match(src('breach-order-medical.ts'),/captureVitalStatus\(armed\)==='deceased'/);
  assert.match(src('ui/breach-after-action-mission-details.ts'),
   /CAPTURE TARGET · MEDICAL OUTCOME/);
 });

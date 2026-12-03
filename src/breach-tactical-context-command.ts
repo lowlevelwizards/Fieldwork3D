@@ -62,7 +62,7 @@ export function dispatchTacticalContextCommand(input:{
   const patientId=action.slice('ctxTreat:'.length);
   const at=node?.p??finalPoint(a);
   const permitted=medicalTreatmentChoices(state,a,at)
-    .some(patient=>patient.id===patientId&&patient.canTreat);
+    .some(patient=>patient.id===patientId&&patient.canTreat&&(!input.personFocusId||input.personFocusId===patientId));
   return finish(permitted&&planMedicalTreatment(state,selected,patientId,node?.id),
     'PATIENT STABLE, UNREACHABLE, OR TREATMENT SUPPLIES UNAVAILABLE');
  }
@@ -236,7 +236,8 @@ export function dispatchTacticalContextCommand(input:{
   case 'ctxCarryCivilian':{
    const civ=focusedCivilians.filter(c=>c.health<=0&&
     (!c.carriedById||c.carriedById===a.id)&&
-    liveVisibility(state,c.p)&&distance(finalPoint(a),c.p)<34)
+    liveVisibility(state,c.p)&&distance(finalPoint(a),c.p)<34&&
+    sweptBodyClear(finalPoint(a),c.p,state.doors,5.5,sessionWorldGeometry(state)))
     .sort((x,y)=>distance(finalPoint(a),x.p)-
       distance(finalPoint(a),y.p))[0];
    return finish(!!civ&&planCasualtyPickup(state,selected,civ.id,

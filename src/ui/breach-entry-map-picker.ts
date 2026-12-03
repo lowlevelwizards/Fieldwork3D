@@ -4,7 +4,7 @@
 import type {Pt} from '../breach-core.ts';
 import {primaryEntranceSpan} from '../worldgen/primary-entrance.ts';
 import type {Site} from '../breach-site.ts';
-import type {DeploymentChoice} from '../breach-deployment.ts';
+import type {DeploymentChoice,DeploymentPlacement} from '../breach-deployment.ts';
 
 export type EntryMapPoint={
  id:string;kind:DeploymentChoice['kind'];status:DeploymentChoice['status'];
@@ -31,7 +31,11 @@ export function entryMapPoints(site:Pick<Site,'doors'|'windows'|'entrance'>,
 export type EntryMapPickerHooks={
  getSite:()=>Site|null;getChoices:()=>readonly DeploymentChoice[];
  getSelected:()=>string;project:(point:Pt)=>Pt;
- select:(id:string)=>boolean;onExit:(confirmed:boolean)=>void;
+ getPlacements?:(id:string)=>DeploymentPlacement[];
+ getCurrentPlacements?:()=>DeploymentPlacement[];
+ validatePlacements?:(id:string,placements:readonly DeploymentPlacement[])=>boolean;
+ operatorName?:(id:string)=>string;
+ select:(id:string,placements?:readonly DeploymentPlacement[])=>boolean;onExit:(confirmed:boolean)=>void;
 };
 const node=(tag:string,cls:string,text?:string)=>{
  const element=document.createElement(tag);
@@ -46,8 +50,8 @@ export function createBreachEntryMapPicker(hooks:EntryMapPickerHooks){
  root.setAttribute('aria-label','Select mission entry on map');
  const header=node('header','fw-entry-map-header');
  const intro=node('div','fw-entry-map-heading');
- intro.append(node('strong','','SELECT INSERTION'),
-   node('span','','Tap a numbered marker or use the entry list'));
+ intro.append(node('strong','','PREPARE INSERTION'),
+   node('span','','Choose entry, then adjust the starting formation'));
  const back=node('button','fw-entry-map-back','BACK TO BRIEF');
  (back as HTMLButtonElement).type='button';
  header.append(intro,back);
@@ -62,10 +66,45 @@ export function createBreachEntryMapPicker(hooks:EntryMapPickerHooks){
  const confirm=node('button','fw-entry-map-confirm','CONFIRM ENTRY') as HTMLButtonElement;
  confirm.type='button';
  actions.append(status,confirm);
- footer.append(list,actions);
+ const formation=node('div','fw-entry-map-formation');
+ const members=node('div','fw-entry-map-choices');
+ const adjust=node('div','fw-entry-map-choices');
+ formation.append(members,adjust);formation.hidden=!hooks.getPlacements;
+ footer.append(list,formation,actions);
  root.append(header,pins,footer);
  document.body.append(root);
  let open=false,selection='FRONT',points:EntryMapPoint[]=[];
+ let placements:DeploymentPlacement[]=[];let memberIndex=0;
+ const placementPins=new Map<string,HTMLElement>();
+ const changePlacement=(change:(p:DeploymentPlacement)=>DeploymentPlacement)=>{
+  if(!placements[memberIndex])return;
+  const next=placements.map((p,i)=>i===memberIndex?change(p):p);
+  if(hooks.validatePlacements&&!hooks.validatePlacements(selection,next)){
+   status.textContent='POSITION BLOCKED OR OUTSIDE STAGING AREA';return;
+  }
+  placements=next;sync();reposition();
+ };
+ const resetFormation=()=>{placements=hooks.getPlacements?.(selection)??[];memberIndex=0;};
+ const renderFormation=()=>{
+  members.replaceChildren();adjust.replaceChildren();
+  for(const [i,p] of placements.entries()){
+   const name=hooks.operatorName?.(p.id)??p.id.toUpperCase();
+   const b=node('button','fw-entry-map-choice',name) as HTMLButtonElement;b.type='button';
+   b.setAttribute('aria-pressed',String(i===memberIndex));b.onclick=()=>{memberIndex=i;sync();reposition();};members.append(b);
+   if(!placementPins.has(p.id)){
+    const pin=node('div','fw-entry-map-pin fw-entry-map-member',name.slice(0,2).toUpperCase());
+    pin.setAttribute('aria-hidden','true');pins.append(pin);placementPins.set(p.id,pin);
+   }
+  }
+  const controls:[string,(p:DeploymentPlacement)=>DeploymentPlacement][]=[
+   ['↑',p=>({...p,p:{x:p.p.x,y:p.p.y-8}})],['↓',p=>({...p,p:{x:p.p.x,y:p.p.y+8}})],
+   ['←',p=>({...p,p:{x:p.p.x-8,y:p.p.y}})],['→',p=>({...p,p:{x:p.p.x+8,y:p.p.y}})],
+   ['TURN L',p=>({...p,heading:p.heading-Math.PI/4})],['TURN R',p=>({...p,heading:p.heading+Math.PI/4})],
+   [placements[memberIndex]?.posture==='crouch'?'STAND':'CROUCH',p=>({...p,posture:p.posture==='crouch'?'stand':'crouch'})]
+  ];
+  for(const [label,fn] of controls){const b=node('button','fw-entry-map-choice',label) as HTMLButtonElement;b.type='button';b.onclick=()=>changePlacement(fn);adjust.append(b);}
+  const reset=node('button','fw-entry-map-choice','RESET FORMATION') as HTMLButtonElement;reset.type='button';reset.onclick=()=>{resetFormation();sync();reposition();};adjust.append(reset);
+ };
  const markers=new Map<string,HTMLButtonElement>();
  const listButtons=new Map<string,HTMLButtonElement>();
  const sync=()=>{
@@ -73,13 +112,19 @@ export function createBreachEntryMapPicker(hooks:EntryMapPickerHooks){
    button.setAttribute('aria-pressed',String(id===selection));
   const item=points.find(point=>point.id===selection);
   status.textContent=item?.label??'FRONT ENTRANCE';
+  if(hooks.getPlacements)renderFormation();
  };
  const choose=(id:string)=>{
-  selection=id;sync();
+  selection=id;resetFormation();sync();reposition();
  };
  const reposition=()=>{
   if(!open)return;
   const width=innerWidth,height=innerHeight;
+  for(const p of placements){const pin=placementPins.get(p.id);if(!pin)continue;
+   const at=hooks.project(p.p),ahead=hooks.project({x:p.p.x+Math.cos(p.heading)*16,y:p.p.y+Math.sin(p.heading)*16});
+   pin.style.left=at.x+'px';pin.style.top=at.y+'px';pin.style.setProperty('--formation-angle',Math.atan2(ahead.y-at.y,ahead.x-at.x)+'rad');
+   pin.dataset.selected=String(p.id===placements[memberIndex]?.id);pin.dataset.posture=p.posture;
+  }
   for(const item of points){
    const button=markers.get(item.id);
    if(!button)continue;
@@ -93,13 +138,13 @@ export function createBreachEntryMapPicker(hooks:EntryMapPickerHooks){
   }
  };
  const dismiss=()=>{
-  open=false;root.hidden=true;markers.clear();listButtons.clear();
+  open=false;root.hidden=true;markers.clear();listButtons.clear();placementPins.clear();
   pins.replaceChildren();list.replaceChildren();
  };
  const close=(confirmed:boolean)=>{dismiss();hooks.onExit(confirmed);};
  back.addEventListener('click',()=>close(false));
  confirm.addEventListener('click',()=>{
-  if(!hooks.select(selection)){status.textContent='ENTRY NO LONGER AVAILABLE';return;}
+  if(!hooks.select(selection,placements.length?placements:undefined)){status.textContent='ENTRY NO LONGER AVAILABLE';return;}
   close(true);
  });
  root.addEventListener('keydown',event=>{
@@ -111,9 +156,11 @@ export function createBreachEntryMapPicker(hooks:EntryMapPickerHooks){
    if(open)return;
    const site=hooks.getSite();if(!site)return;
    points=entryMapPoints(site,hooks.getChoices());
-   selection=hooks.getSelected();
+   selection=hooks.getSelected();resetFormation();
+   const current=hooks.getCurrentPlacements?.();
+   if(current&&hooks.validatePlacements?.(selection,current))placements=current;
    pins.replaceChildren();list.replaceChildren();
-   markers.clear();listButtons.clear();
+   markers.clear();listButtons.clear();placementPins.clear();
    for(const [index,item] of points.entries()){
     const marker=node('button','fw-entry-map-pin',String(index+1)) as HTMLButtonElement;
     marker.type='button';marker.title=item.label;

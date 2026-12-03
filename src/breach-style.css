@@ -4071,6 +4071,12 @@ body:has(#afterActionDetails:not([hidden])) #fieldwork-update-compact{
 .fw-entry-map-footer{display:grid;gap:9px;
  padding:10px 14px calc(12px + env(safe-area-inset-bottom))}
 .fw-entry-map-choices{display:flex;gap:7px;overflow-x:auto;padding:3px 0}
+.fw-entry-map-formation{display:grid;gap:2px;min-width:0}
+.fw-entry-map-member{display:grid;place-items:center;width:30px;height:30px;min-width:30px;min-height:30px;border:2px solid #9ec1ab;background:#162e28;pointer-events:none;font-size:10px;font-weight:800;box-shadow:none}
+.fw-entry-map-member:after{content:'';position:absolute;left:50%;top:50%;width:22px;height:3px;background:#e9e3c5;transform-origin:0 50%;transform:rotate(var(--formation-angle,0rad)) translateX(12px)}
+.fw-entry-map-member[data-selected=true]{border-color:#fff;background:#496d59;z-index:1}
+.fw-entry-map-member[data-posture=crouch]{border-style:dashed}
+@media(max-height:550px){.fw-entry-map-footer{gap:3px;padding-top:4px;padding-bottom:calc(4px + env(safe-area-inset-bottom))}.fw-entry-map-formation .fw-entry-map-choice{min-height:30px;padding:3px 8px}.fw-entry-map-formation .fw-entry-map-choices{padding:1px 0}}
 .fw-entry-map-choice{white-space:nowrap;min-height:38px;flex-shrink:0}
 .fw-entry-map-choice[aria-pressed="true"]{background:#e5d29b;color:#20302a}
 .fw-entry-map-actions{display:flex;align-items:center;justify-content:space-between;gap:10px}

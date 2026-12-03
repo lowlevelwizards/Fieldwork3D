@@ -9,6 +9,7 @@ import {sampleBleedingEvidence} from './breach-blood-evidence.ts';
 import {releaseDownedSuspectWeapons} from './breach-suspect-weapons.ts';
 import {advanceDownedVitals,recordActualDown} from './breach-capture-vitals.ts';
 import {releaseTransport} from './breach-transport-custody.ts';
+import {setCivilianState} from './breach-civilian-types.ts';
 import {dropCivilianCustody} from './breach-civilian-transport.ts';
 import {wallSafeFall} from './breach-ground-geometry.ts';
 import {advanceDoor,doorReachable,initialOpeningYieldCandidate} from './breach-door.ts';
@@ -97,6 +98,14 @@ export function advanceMedicalDoorPhase(s:Session,h:number,
       battleEvent(s,'down',casualty,casualty.p,casualty.name+' DOWN');
     }else battleEvent(s,'wound',casualty,casualty.p,
       casualty.name+' WOUND DETERIORATING');
+  }
+  for(const person of s.civilians){
+    if(!person.medical||person.health<=0)continue;
+    if(advanceMedicalCondition(person.medical,h)<=0)continue;
+    person.health=Math.max(0,person.health-1);
+    person.injuryStage=person.health<=0?3:1;
+    if(person.health<=0){person.following=null;setCivilianState(person,'incapacitated',s.seconds);}
+    else if(person.state!=='escorted'&&person.state!=='compliant')setCivilianState(person,'wounded',s.seconds);
   }
   sampleBleedingEvidence(s,h);
   // Only attached/releasing hands need D4 reach checks. A valid

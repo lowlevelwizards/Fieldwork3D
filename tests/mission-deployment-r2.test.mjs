@@ -4,7 +4,7 @@ import {generateSite} from '../src/breach-site.ts';
 import {activateSite,passable,route} from '../src/breach-core.ts';
 import {exteriorBriefedAt} from '../src/breach-site-footprint.ts';
 import {verifiedDeploymentChoices} from '../src/breach-deployment.ts';
-import {newSession,team,selectDeployment} from '../src/breach-game.ts';
+import {newSession,team,selectDeployment,deploymentPlacements,validDeploymentPlacements} from '../src/breach-game.ts';
 import {initializeWindows} from '../src/breach-windows.ts';
 import {probeWindowCrossing} from '../src/breach-mantle.ts';
 
@@ -49,5 +49,29 @@ test('R2: insertion is optional, pre-plan only and resets to actual front',()=>{
   assert.equal(selectDeployment(session,'FRONT'),false);
   session.started=true;
   assert.equal(selectDeployment(session,'FRONT'),false);
+ }finally{activateSite(null);}
+});
+
+test('Step 3: alternative insertion faces actual portal; formation edits are atomic',()=>{
+ try{
+  const site=generateSite(12,'small'),s=newSession(0,12,'floor-plan','small',undefined,site);
+  const choice=verifiedDeploymentChoices(site).find(o=>o.id!=='FRONT');
+  const id=choice?.id??'FRONT',portal=choice?.portal??site.entrance;
+  const placement=deploymentPlacements(s,id);
+  assert.equal(placement.length,team(s).length);
+  for(const p of placement)assert.ok(Math.cos(p.heading-Math.atan2(portal.y-p.p.y,portal.x-p.p.x))>.999);
+  const overlapping=placement.map((p,i)=>i===1?{...p,p:{...placement[0].p}}:p);
+  assert.equal(validDeploymentPlacements(s,id,overlapping),false);
+  const before=team(s).map(a=>({...a.p}));
+  assert.equal(selectDeployment(s,id,overlapping),false);
+  assert.deepEqual(team(s).map(a=>a.p),before);
+  assert.equal(validDeploymentPlacements(s,id,placement),true);
+  {
+   placement[0].heading+=Math.PI/4;placement[0].posture='crouch';
+   assert.equal(selectDeployment(s,id,placement),true);
+   assert.equal(team(s)[0].heading,placement[0].heading);
+   assert.equal(team(s)[0].posture,'crouch');
+  }
+  s.started=true;assert.equal(selectDeployment(s,id,placement),false);
  }finally{activateSite(null);}
 });

@@ -12,7 +12,7 @@ import {kitMedicalSupplies,transferMedicalSupply,spendMedicalSupply}
  from './equipment-medical-supplies.ts';
 import {treatmentSupplyForWound,treatmentDuration}
  from './breach-medical-treatment.ts';
-import {bleedingRate,stabilizeWound} from './breach-medical-wounds.ts';
+import {bleedingRate,mostUrgentWound,stabilizeWound} from './breach-medical-wounds.ts';
 import {acquireTransport,releaseTransport} from './breach-transport-custody.ts';
 import {dropCivilianCustody,takeCivilianCustody}
  from './breach-civilian-transport.ts';
@@ -69,7 +69,7 @@ export function createMedicalOrderHandler(port:OrderExecutionPort){
     const civil=s.civilians.find(c=>c.id===n.patientId);
     const friendly=s.operators.find(o=>o.id===n.patientId&&
       (o.side===a.side||captureTargetTransportEligible(s,o,a)||
-       (n.transportPickup&&a.side==='blue'&&o.side==='red'&&o.health<=0)||
+       (a.side==='blue'&&o.side==='red'&&o.health<=0&&o.deathAt==null&&liveVisibility(s,o.p))||
        (a.carryingId===o.id&&o.carriedById===a.id)));
     const patient=friendly??civil;
     if(!patient||patient===a||patient.health>0||
@@ -164,19 +164,20 @@ export function createMedicalOrderHandler(port:OrderExecutionPort){
     return true;
   }
   if(n.kind==='treat'){
-    const patient=s.operators.find(o=>o.id===n.patientId&&
-      (o.side===a.side||a.side==='blue'&&
-        o.side==='red'&&(o.health<=0||o.surrendered===true)));
-    const hostile=!!patient&&patient.side!==a.side;
-    const wound=patient?.medical.wounds.find(w=>w.id===n.woundId);
-    if(!patient||!wound||wound.stabilized||wound.bleeding<=0||
-      captureVitalStatus(patient)==='deceased'){
+    const armed=s.operators.find(o=>o.id===n.patientId&&
+      (o.side===a.side||a.side==='blue'&&o.side==='red'&&(o.health<=0||o.surrendered===true)));
+    const civil=a.side==='blue'?s.civilians.find(c=>c.id===n.patientId&&
+      (c.health<=0||['compliant','escorted','wounded'].includes(c.state))):undefined;
+    const patient=armed??civil;
+    const hostile=!!civil||!!armed&&armed.side!==a.side;
+    const wound=patient?.medical?mostUrgentWound(patient.medical):undefined;
+    if(!patient||!patient.medical||!wound||wound.stabilized||wound.bleeding<=0||
+      (armed&&captureVitalStatus(armed)==='deceased')){
       pop(a);return true;
     }
-    if(hostile&&(!liveVisibility(s,patient.p)||
-       !sweptBodyClear(a.p,patient.p,s.doors,5.5,
-          sessionWorldGeometry(s)))){
-      failCurrentOrder(s,a,n,'CAPTIVE NOT IN PHYSICAL MEDICAL REACH');return true;
+    if((hostile&&!liveVisibility(s,patient.p))||
+       (patient!==a&&near(a.p,patient.p,27)&&!sweptBodyClear(a.p,patient.p,s.doors,5.5,sessionWorldGeometry(s)))){
+      failCurrentOrder(s,a,n,'PATIENT NOT IN PHYSICAL MEDICAL REACH');return true;
     }
     if(patient.carriedById){failCurrentOrder(s,a,n,'SET DOWN CASUALTY BEFORE TREATMENT');return true;}
     const supply=treatmentSupplyForWound(wound,a.medicalSupplies);
@@ -205,11 +206,19 @@ export function createMedicalOrderHandler(port:OrderExecutionPort){
     if(a.actionTimer>=duration){
       if(stabilizeWound(patient.medical,wound.id)){
         spendMedicalSupply(a.medicalSupplies,supply);
+        const name=armed?.name??(civil?.rescueTarget?'RESCUE PERSON':'CIVILIAN');
         const message=bleedingRate(patient.medical)>0?
-          patient.name+' — WOUND TREATED · STILL BLEEDING':patient.name+' — BLEEDING CONTROLLED';
+          name+' — WOUND TREATED · STILL BLEEDING':name+' — BLEEDING CONTROLLED';
         battleEvent(s,'interaction',a,patient.p,a.name+' TREATED '+message,{action:'medical-treatment',targetId:patient.id,contributorId:a.id});
         notify(s,message);
       }
+      // One authored treatment episode controls all currently treatable bleeding.
+      // Keep consuming real supplies and time; no health restoration.
+      const remaining=mostUrgentWound(patient.medical);
+      if(remaining&&treatmentSupplyForWound(remaining,a.medicalSupplies)){
+        a.actionTimer=0;a.treatmentProgress=0;return true;
+      }
+      if(remaining)notify(s,'TREATMENT INCOMPLETE — SUPPLIES UNAVAILABLE');
       pop(a);
     }
     return true;

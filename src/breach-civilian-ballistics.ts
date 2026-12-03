@@ -1,6 +1,7 @@
 /** E5-B5b actual projectile/body intersection. Never use this to
  * acquire a target or discover civilians before a shot is released.
  * Ordered nearest along-ray hit takes precedence over farther actors. */
+import {newMedicalCondition,registerWound} from './breach-medical-wounds.ts';
 import type {Pt} from './breach-core.ts';
 import {setCivilianState,type CivilianActor} from './breach-civilian-types.ts';
 export type CivilianRayHit={actor:CivilianActor;along:number};
@@ -50,12 +51,14 @@ export function firstCivilianAlongRay(from:Pt,yaw:number,maxRange:number,
  }
  return nearest;
 }
-export function applyCivilianBulletHit(actor:CivilianActor,now:number):{
+export function applyCivilianBulletHit(actor:CivilianActor,now:number,shotId=Math.floor(now*1000)):{ 
  before:number;after:number;down:boolean}{
  const before=actor.health;
  if(before<=0)return {before,after:before,down:true};
  actor.health=Math.max(0,before-1);
  actor.injuryStage=actor.health<=0?3:1;
+ actor.medical??=newMedicalCondition();
+ registerWound(actor.medical,shotId,'torso',actor.health<=0?2:1,now);
  // An ambulatory escort keeps following at reduced speed; an ordinary
  // injured civilian stops until assisted. No automatic rescue or healing.
  const stillFollowing=actor.health>0&&actor.following!==null;

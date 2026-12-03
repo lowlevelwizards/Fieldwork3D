@@ -51,7 +51,7 @@ export function readTransportPatientPose(patient:Patient,carriers:readonly Carri
  const groundHeading=patient.heading;
  const targetHeading=h+Math.PI;
  const turn=Math.atan2(Math.sin(targetHeading-groundHeading),Math.cos(targetHeading-groundHeading));
- return {mode,carrierId:carrier.id,heading:groundHeading+turn*drape,roll:Math.PI/2,
+ return {mode,carrierId:carrier.id,heading:groundHeading+turn*drape,roll:THREE.MathUtils.lerp(-Math.PI/2,Math.PI/2,1-drape),
   chest:{x:THREE.MathUtils.lerp(patient.p.x,shoulderX,drape),
     y:THREE.MathUtils.lerp(5.8,high,drape)+(pickup?2.0*Math.sin(Math.PI*drape):0),
     z:THREE.MathUtils.lerp(patient.p.y,shoulderZ,drape)},release,motion,drape};
@@ -63,16 +63,16 @@ export function patientRootTransform(p:TransportPatientPose,scale=1){
  return {position,quaternion:canonicalRootOrientation(0,-p.heading,p.roll),legacy};
 }
 export function patientDrape(p:TransportPatientPose){return p.mode==='carry'?(p.drape??1):0;}
-export function patientChestTilt(p:TransportPatientPose){return .82*patientDrape(p);}
-export function patientHipOffset(p:TransportPatientPose){return 3.4*patientDrape(p);}
+export function patientChestTilt(p:TransportPatientPose){return -.82*patientDrape(p);}
+export function patientHipOffset(p:TransportPatientPose){return -3.4*patientDrape(p);}
 export function patientAnkleOffset(p:TransportPatientPose,side:number){
  const w=patientDrape(p);
- return {x:THREE.MathUtils.lerp(-2.0+Math.abs(p.motion)*.45,-17.5,w),
+ return {x:THREE.MathUtils.lerp(-2.0+Math.abs(p.motion)*.45,17.5,w),
   y:THREE.MathUtils.lerp(-20,-7.5,w),z:side*THREE.MathUtils.lerp(.45,1.1,w)};
 }
 export function patientWrist(p:TransportPatientPose,side:number){
  const w=patientDrape(p);
- return {x:THREE.MathUtils.lerp(-1,-12.5,w),y:THREE.MathUtils.lerp(-11,1.5,w),
+ return {x:THREE.MathUtils.lerp(-1,12.5,w),y:THREE.MathUtils.lerp(-11,1.5,w),
   z:side*THREE.MathUtils.lerp(8.4,7.2,w)};
 }
 
@@ -84,8 +84,8 @@ export function patientTransportContacts(p:TransportPatientPose,carrierHeading:n
  const center=new THREE.Vector3(p.chest.x,p.chest.y,p.chest.z);
  const local=p.mode==='drag'?
   [new THREE.Vector3(.8,4.8,-7.8),new THREE.Vector3(.8,4.8,7.8)]:
-  [new THREE.Vector3(-2.8,4.0,5.2).applyAxisAngle(new THREE.Vector3(0,0,1),patientChestTilt(p)),
-   new THREE.Vector3(patientHipOffset(p)-5.8,-9.6,4.8)];
+  [new THREE.Vector3(2.8,4.0,5.2).applyAxisAngle(new THREE.Vector3(0,0,1),patientChestTilt(p)),
+   new THREE.Vector3(patientHipOffset(p)+5.8,-9.6,4.8)];
  const world=local.map(v=>v.applyQuaternion(legacy).add(center));
  const side=new THREE.Vector3(-Math.sin(carrierHeading),0,Math.cos(carrierHeading));
  // Carry has assigned anatomical tasks: left arm supports the forward

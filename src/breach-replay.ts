@@ -124,7 +124,7 @@ export type CivilianFrame=Pick<CivilianActor,
     carriedById?:string|null;
     transportMode?:CivilianActor['transportMode'];
     /** Added in EQA3.9: old films omit them and use completed posture. */
-    stateSince?:number;restrained?:boolean;
+    stateSince?:number;restrained?:boolean;medical?:CivilianActor['medical'];
     /** Civilian's own witnessed sensory direction, NEVER full enemy truth. */
     lastEvidenceAt?:number;threatEstimate?:Pt|null;
     /** Newer films preserve witnessed gunshot flinch timing. */
@@ -319,6 +319,7 @@ export function snapshot(s:Session,seenGround?:string[],
       id:c.id,p:position(c.p),heading:c.heading,health:c.health,
       injuryStage:c.injuryStage,state:c.state,stateSince:c.stateSince,
       restrained:c.restrained===true,velocity:c.velocity,
+      ...(c.medical&&(c.medical.wounds.length||c.medical.bloodLoss)?{medical:copyMedicalCondition(c.medical)}:{}),
       lastEvidenceAt:c.lastEvidenceAt,lastFlinchAt:c.lastFlinchAt??-100,
       lastEvidenceId:c.lastEvidenceId,
       lastContactAt:c.lastContactAt,
@@ -702,6 +703,7 @@ export function applyReplayFrame(s:Session,f:ReplayFrame):void{
     });
     return {...actor,...copy,p:position(copy.p),
       stateSince:copy.stateSince??(copy.state==='compliant'?f.t-2:f.t),
+      medical:copy.medical?copyMedicalCondition(copy.medical):newMedicalCondition(),
       restrained:copy.restrained===true,
       // Never retain a present-day/omniscient gaze target on film rewind.
       lastEvidenceAt:copy.lastEvidenceAt??-1,

@@ -119,8 +119,6 @@ import {SUSPECT_CHALLENGE_RANGE,SUSPECT_ESCORT_VOICE_RANGE}
 import {activeCombatant,captureTargetResolved} from './breach-suspect-operational-state.ts';
 import {captureVitalStatus,livingCaptureStatus,CAPTURE_VITAL_CHECK_SECONDS,
  recordActualDown} from './breach-capture-vitals.ts';
-import {captureTargetTransportEligible}
- from './breach-capture-transport-policy.ts';
 
 
 import type {CivilianHarmEvent} from './breach-civilian-harm.ts';
@@ -166,7 +164,8 @@ import {type FiringMode} from './breach-ballistics.ts';
 
 
 import {advanceRescueEscort,type RescueEscort} from './breach-rescue-escort.ts';
-import {verifiedDeploymentChoices,type DeploymentChoice} from './breach-deployment.ts';
+import {exteriorBriefedAt} from './breach-site-footprint.ts';
+import {verifiedDeploymentChoices,type DeploymentChoice,type DeploymentPlacement} from './breach-deployment.ts';
 import type {OperationKind} from './breach-operations.ts';
 
 import {initialIntel,bindIntelWorld,observeIntel,routeWithIntel,intelPassable,intelNudgeSegmentClear,doorKnown,type IntelMode,type IntelState} from './breach-intel.ts';
@@ -526,23 +525,45 @@ export function newSession(index=0,siteSeed?:number,
 export function availableDeployments(s:Session):DeploymentChoice[]{
  return s.site?verifiedDeploymentChoices(s.site,sessionWorldGeometry(s)):[];
 }
-export function selectDeployment(s:Session,id:string):boolean{
+export function deploymentPlacements(s:Session,id:string):DeploymentPlacement[]{
+ if(!s.site)return [];
+ const choice=id==='FRONT'?undefined:availableDeployments(s).find(c=>c.id===id);
+ if(id!=='FRONT'&&!choice)return [];
+ const portal=choice?.portal??s.site.entrance;
+ const spots=choice?.spots??s.site.spawn;
+ return team(s).map((a,i)=>({id:a.id,p:clone(spots[i]),heading:angle(spots[i],portal),posture:a.posture}));
+}
+/** Pre-GO formation edits are atomic, exterior-only, and bounded to the
+ * verified staging footprint. No movement through hidden geometry. */
+export function validDeploymentPlacements(s:Session,id:string,placements:readonly DeploymentPlacement[]):boolean{
+ if(!s.site||s.started||s.phase!=='planning'||team(s).some(a=>a.plan.length))return false;
+ const baseline=deploymentPlacements(s,id),world=sessionWorldGeometry(s);
+ if(!baseline.length||baseline.length!==placements.length)return false;
+ const valid=placements.every((p,i)=>p.id===baseline[i].id&&Number.isFinite(p.p.x)&&Number.isFinite(p.p.y)&&Number.isFinite(p.heading)&&
+  (p.posture==='stand'||p.posture==='crouch')&&d(p.p,baseline[i].p)<=32&&world.passable(p.p,8)&&exteriorBriefedAt(s.site,p.p)&&
+  sweptBodyClear(baseline[i].p,p.p,s.doors,8,world)&&placements.every((other,j)=>j===i||d(p.p,other.p)>=20));
+ return valid;
+}
+export function selectDeployment(s:Session,id:string,placements?:readonly DeploymentPlacement[]):boolean{
  if(!s.site||s.started||s.phase!=='planning'||team(s).some(a=>a.plan.length))
   return false;
  const choice=id==='FRONT'?null:availableDeployments(s).find(c=>c.id===id);
  if(id!=='FRONT'&&!choice)return false;
- const positions=choice?.spots??s.site.spawn;
+ const positions=placements?.map(p=>p.p)??choice?.spots??s.site.spawn;
+ if(placements&&!validDeploymentPlacements(s,id,placements))return false;
  if(positions.length<team(s).length||!team(s).every((_,i)=>sessionWorldGeometry(s).passable(positions[i],8)))
   return false;
  team(s).forEach((a,i)=>{
   a.p=clone(positions[i]);a.priorP=clone(positions[i]);
   a.plan=[];a.history=makeHistory();a.nav=[];a.path=[];
-  a.heading=angle(a.p,choice?.approach??s.site!.entrance);
-  a.weaponYaw=a.heading;
+  const portal=choice?.portal??s.site!.entrance;
+  a.heading=placements?.[i].heading??angle(a.p,portal);
+  a.weaponYaw=a.heading;a.squeezeYaw=a.heading;a.aimInstruction=null;a.watch=null;
+  a.posture=placements?.[i].posture??a.posture;a.turning=0;a.velocity=0;
  });
  s.intel=initialIntel(s.intel.mode,s.site,s.doors,sessionWorldGeometry(s));
  bindIntelWorld(s.intel,sessionWorldGeometry(s));
- s.seenGround.clear();s.seenGroundRevision++;s.known.clear();
+ s.seenGround.clear();s.seenGroundRevision++;s.known.clear();s.intelObservedAt=-100;
  s.squadEntryUndo=null;s.squadEntryRedo=null;
  observe(s);
  notify(s,'DEPLOYMENT SET — '+(choice?.id??'FRONT'));
@@ -704,10 +725,9 @@ export function planCivilianInteraction(s:Session,id:string,
    unobstructed:range<=maximumRange&&sweptBodyClear(from,civil.p,s.doors,
      1.5,sessionWorldGeometry(s))
  }).allowed)return false;
- if(action==='follow'&&(!civil.rescueTarget||s.mission!=='extract'))
+ if(action==='follow'&&!(civil.state==='compliant'||civil.state==='escorted'||civil.rescueTarget&&s.mission==='extract'))
    return false;
- if(action==='stop-following'&&(!civil.rescueTarget||
-   s.mission!=='extract'||!alreadyEscorted))return false;
+ if(action==='stop-following'&&!alreadyEscorted)return false;
  if(action==='restrain'&&
     (civil.state!=='compliant'||civil.restrained===true||
      civil.rescueTarget))return false;
@@ -1411,8 +1431,8 @@ export function planCasualtyTransport(s:Session,id:string,patientId:string,
  if(!a||!patient||patient===a||!canEdit(s))return false;
  // D15: only the designated downed CAPTURE target may cross allegiance
  // for patient transport. Same-side casualty orders retain prior rules.
- const captive=!!friendly&&captureTargetTransportEligible(s,friendly,a);
- if(friendly&&((friendly.side!==a.side&&!captive)||friendly.health>0||
+ const captive=!!friendly&&friendly.side==='red'&&a.side==='blue'&&friendly.health<=0&&friendly.deathAt==null;
+ if(friendly&&((friendly.side!==a.side&&!captive)||friendly.health>0||friendly.deathAt!=null||
     (friendly.surrendered&&!captive)))return false;
  if(captive&&friendly&&!liveVisibility(s,friendly.p))return false;
  if(civil&&(!civilianTransportEligible(civil,a)||
@@ -1478,13 +1498,13 @@ export function planCaptureTransportRelease(s:Session,id:string):boolean{
 }
 export function planMedicalTreatment(s:Session,id:string,patientId:string,
  afterNodeId?:number):boolean{
- const a=party(s,id),patient=s.operators.find(o=>o.id===patientId);
- const captive=!!a&&!!patient&&a.side==='blue'&&
-   patient.side==='red'&&(patient.health<=0||patient.surrendered===true)&&
-   captureVitalStatus(patient)!=='deceased'&&
-   liveVisibility(s,patient.p);
- if(!a||!patient||(!captive&&patient.side!==a.side)||
-   !canEdit(s)||captureVitalStatus(patient)==='deceased')return false;
+ const a=party(s,id),armed=s.operators.find(o=>o.id===patientId),
+  civil=s.civilians.find(c=>c.id===patientId),patient=armed??civil;
+ const captive=!!a&&!!armed&&a.side==='blue'&&armed.side==='red'&&
+   (armed.health<=0||armed.surrendered===true)&&captureVitalStatus(armed)!=='deceased'&&liveVisibility(s,armed.p);
+ if(!a||a.health<=0||!patient||!patient.medical||patient.carriedById||!canEdit(s)||
+   (armed&&((!captive&&armed.side!==a.side)||captureVitalStatus(armed)==='deceased'))||
+   (civil&&(a.side!=='blue'||!liveVisibility(s,civil.p)||!(civil.health<=0||civil.state==='compliant'||civil.state==='escorted'||civil.state==='wounded'))))return false;
  const wound=mostUrgentWound(patient.medical);
  if(!wound||!treatmentSupplyForWound(wound,a.medicalSupplies))return false;
  const insertion=afterNodeId===undefined?-1:
@@ -1492,6 +1512,7 @@ export function planMedicalTreatment(s:Session,id:string,patientId:string,
  if(afterNodeId!==undefined&&insertion<0)return false;
  const at=insertion>=0?a.plan[insertion].p:finalPoint(a);
  const distance=d(at,patient.p);
+ if(patient!==a&&distance<=26&&!sweptBodyClear(at,patient.p,s.doors,5.5,sessionWorldGeometry(s)))return false;
  let goal=at;
  if(distance>26){
   const theta=angle(patient.p,at);
@@ -2045,33 +2066,25 @@ function mission(s:Session,dt:number){
   if(s.rescue&&rescuePerson){
     s.rescue.p=clone(rescuePerson.p);
   }
-  if(s.rescue&&s.mission==='extract'&&rescuePerson){
-    const prior=s.rescue.following;
-    let escort=team(s).find(a=>a.id===prior&&a.health>0)??null;
-    if(prior&&rescueEscortSeparated(rescuePerson,escort)){
-      s.rescue.following=null;rescuePerson.following=null;
-      rescuePerson.goal=null;rescuePerson.nav=[];
-      setCivilianState(rescuePerson,'frozen',s.seconds);
-      escort=null;notify(s,'ESCORT SEPARATED — RETURN TO PERSON');
+  // Every explicitly assigned civilian escort uses the same physical motor.
+  for(const person of s.civilians){
+    if(!person.following||person.state!=='escorted'||person.health<=0||person.carriedById)continue;
+    const escort=team(s).find(a=>a.id===person.following&&a.health>0)??null;
+    if(rescueEscortSeparated(person,escort)){
+      person.following=null;person.goal=null;person.nav=[];
+      setCivilianState(person,'compliant',s.seconds);
+      notify(s,'ESCORT SEPARATED — RETURN TO PERSON');continue;
     }
-    // A real neutral requires an authored FOLLOW order. Nearness alone
-    // never re-attaches a separated escort. The legacy marker path
-    // below keeps its original auto-join for older missions.
-    if(escort&&s.rescue.following===escort.id&&
-       s.seconds-rescuePerson.lastEscortRouteAt>=.55){
-      // Plan from actual civilian location to just behind the real escort.
-      // The existing geometry-aware route is bounded and never teleports.
-      const desired=rescueFollowGoal(escort,rescuePerson);
-      const path=cachedEnemyRoute(s,rescuePerson.p,desired,true);
-      const next=path.find(p=>d(p,rescuePerson.p)>10);
-      if(next&&sweptBodyClear(rescuePerson.p,next,s.doors,OPERATOR_RADIUS,sessionWorldGeometry(s))){
-        rescuePerson.goal=clone(next);
-        rescuePerson.state='escorted';
-      }else rescuePerson.goal=null;
-      rescuePerson.lastEscortRouteAt=s.seconds;
+    if(escort&&s.seconds-person.lastEscortRouteAt>=.55){
+      const desired=rescueFollowGoal(escort,person);
+      const path=cachedEnemyRoute(s,person.p,desired,true);
+      const next=path.find(p=>d(p,person.p)>10);
+      person.goal=next&&sweptBodyClear(person.p,next,s.doors,OPERATOR_RADIUS,sessionWorldGeometry(s))?clone(next):null;
+      person.lastEscortRouteAt=s.seconds;
     }
-    s.rescue.p=clone(rescuePerson.p);
-  }else if(s.rescue&&s.mission==='extract'){
+  }
+  if(s.rescue&&rescuePerson){s.rescue.following=rescuePerson.following;s.rescue.p=clone(rescuePerson.p);}
+  if(s.rescue&&s.mission==='extract'&&!rescuePerson){
     // Legacy rescue compatibility: no duplicate real civilian exists.
     const prior=s.rescue.following;
     const escort=team(s).find(a=>a.id===prior&&a.health>0);

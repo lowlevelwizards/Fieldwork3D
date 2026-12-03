@@ -9,6 +9,7 @@ import {adoptPresentationWorldSession,setPresentationWorldSession}
 import {
   newSession,team,availableDeployments,selectDeployment,type Session
 } from './breach-game.ts';
+import type {DeploymentPlacement} from './breach-deployment.ts';
 import type {Site,SiteScale} from './breach-site.ts';
 import type {IntelMode} from './breach-intel.ts';
 import type {LightingMode} from './equipment-site-lighting.ts';
@@ -180,11 +181,18 @@ export class BreachMissionController{
    * validator alone decides whether a recorded entry remains reachable. */
   restoreStartingSetup(session:Session,start:MissionStartSnapshot,
     onInvalidEntry?:(entryId:string)=>void):void{
-    restoreMissionStartingTeam(session,start);
     this.selectedInsertion='FRONT';
-    if(start.entryId!=='FRONT'){
-      if(selectDeployment(session,start.entryId))this.selectedInsertion=start.entryId;
+    const placements=start.squad.map(a=>({id:a.id,p:{...a.p},heading:a.heading,posture:a.posture}));
+    if(session.site){
+      if(selectDeployment(session,start.entryId,placements))this.selectedInsertion=start.entryId;
+      else if(selectDeployment(session,start.entryId))this.selectedInsertion=start.entryId;
       else onInvalidEntry?.(start.entryId);
+    }
+    const validPositions=team(session).map(a=>({id:a.id,p:{...a.p},heading:a.heading,posture:a.posture}));
+    restoreMissionStartingTeam(session,start);
+    if(session.site)for(const a of team(session)){
+      const p=validPositions.find(p=>p.id===a.id);if(!p)continue;
+      a.p={...p.p};a.priorP={...p.p};a.heading=p.heading;a.weaponYaw=p.heading;a.posture=p.posture;
     }
     this.currentStart=structuredClone(start);
     this.deploymentSession=session;
@@ -234,10 +242,9 @@ export class BreachMissionController{
     if(!controls)return;
     const editable=session.phase==='planning'&&!session.started&&
       !replaying&&team(session).every(actor=>actor.plan.length===0);
-    controls.button.hidden=!session.site||session.started||
-      this.deploymentOptions.length===0;
+    controls.button.hidden=!session.site||session.started;
     controls.button.disabled=!editable;
-    controls.button.textContent='CHANGE ENTRY · MAP';
+    controls.button.textContent='EDIT INSERTION · MAP';
     controls.label.textContent=this.selectedInsertion==='FRONT'?
       'FRONT ENTRANCE':this.selectedInsertion.toUpperCase().replaceAll('-', ' ');
     controls.button.title=editable?
@@ -252,14 +259,14 @@ export class BreachMissionController{
     return replaying?[]:[...this.deploymentOptions];
   }
   /** Select exactly one player-picked entry; never silently rotate the list. */
-  selectDeploymentById(session:Session,replaying:boolean,id:string):boolean{
+  selectDeploymentById(session:Session,replaying:boolean,id:string,placements?:readonly DeploymentPlacement[]):boolean{
     this.refreshDeployment(session,replaying);
     if(session.phase!=='planning'||session.started||replaying||
       team(session).some(actor=>actor.plan.length>0)||
       (id!=='FRONT'&&!this.deploymentOptions.some(choice=>choice.id===id)))
       return false;
-    if(id===this.selectedInsertion)return true;
-    if(!selectDeployment(session,id))return false;
+    if(id===this.selectedInsertion&&!placements)return true;
+    if(!selectDeployment(session,id,placements))return false;
     this.selectedInsertion=id;
     if(session.operationDossier)session.operationDossier.identity.entryId=id;
     this.currentStart=captureMissionStart(

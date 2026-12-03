@@ -20,7 +20,7 @@ test('EQA3.7 FOLLOW chooses the real rescue person over a nearer visitor',()=>{
    ()=>true,()=>true);
  assert.equal(selected,target);
  assert.equal(nearestContextCivilian(civilians,from,'follow','secure',
-   ()=>true,()=>true),null,'FOLLOW is only available in extraction');
+   ()=>true,()=>true),null,'unsecured rescue target remains unavailable before objective contact');
  assert.equal(nearestContextCivilian([visitor],from,'follow','extract',
    ()=>true,()=>true),null);
  assert.equal(civilians[0],visitor,'selector must not mutate or sort actors');
@@ -39,7 +39,7 @@ test('EQA3.7 SECURE skips compliant and physically blocked civilians',()=>{
 test('EQA3.7 requires sight beyond physical contact; still rejects out-of-range and incapacitated',()=>{
  const unseen=make('unseen',{x:31,y:0},true);
  const known=make('known',{x:18,y:0},true);
- const distant=make('distant',{x:115,y:0},true);
+ const distant=make('distant',{x:166,y:0},true);
  const down=make('down',{x:9,y:0},true);down.health=0;
  assert.equal(nearestContextCivilian([unseen,down,known,distant],from,
    'follow','extract',p=>p.x===18,()=>true),known);
@@ -78,7 +78,7 @@ test('EQA3.7 direct authoring still rejects remote civilian orders',()=>{
  const s=newSession(),a=team(s)[0];
  const rescue=createCivilian({id:'civ:eqa3-7:distant',
    role:'rescue',persona:'steady',activity:'waiting',
-   position:{x:a.p.x+100,y:a.p.y},heading:0,
+   position:{x:a.p.x+166,y:a.p.y},heading:0,
    roomId:'r',appearanceSeed:21,isRescueTarget:true});
  s.civilians.push(rescue);s.mission='extract';
  assert.equal(planCivilianInteraction(s,a.id,rescue.id,'follow'),false);

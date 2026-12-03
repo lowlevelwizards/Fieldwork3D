@@ -197,3 +197,18 @@ test('a nearby non-objective downed suspect can receive medical care',()=>{
   assert.equal(planMedicalTreatment(s,actor.id,suspect.id),false);
  }finally{activateSite(null);}
 });
+
+test('Step 3: visible wounded civilian shares the explicit patient chooser',async()=>{
+ const {createCivilian}=await import('../src/breach-civilian-types.ts');
+ const {applyCivilianBulletHit}=await import('../src/breach-civilian-ballistics.ts');
+ const s=newSession(0,4,'full-view','small','hold');
+ try{
+  const a=team(s)[0];a.medicalSupplies={'tourniquet':2,'field-dressing':2,'trauma-dressing':2};
+  const c=createCivilian({id:'civ:medical',role:'resident',persona:'steady',activity:'waiting',
+   position:{x:a.p.x+20,y:a.p.y},heading:0,roomId:'r',appearanceSeed:8});
+  applyCivilianBulletHit(c,0,1234);s.civilians.push(c);
+  assert.equal(medicalTreatmentChoices(s,a,a.p).find(p=>p.id===c.id)?.canTreat,true);
+  assert.equal(planMedicalTreatment(s,a.id,c.id),true);
+  assert.equal(a.plan.at(-1)?.patientId,c.id);
+ }finally{activateSite(null);}
+});

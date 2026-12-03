@@ -10,9 +10,10 @@ import {insideSiteFootprint,exteriorBriefedAt,accessibleExteriorWall}
  from './breach-site-footprint.ts';
 import {initializeWindows} from './breach-windows.ts';
 import {windowClimbAvailability,probeWindowCrossing} from './breach-mantle.ts';
+export type DeploymentPlacement={id:string;p:Pt;heading:number;posture:'stand'|'crouch'};
 export type DeploymentChoice={
  id:string;kind:'primary'|'secondary'|'shutter'|'window';
- status:'door'|'open-first'|'break-first';approach:Pt;spots:[Pt,Pt,Pt,Pt];
+ status:'door'|'open-first'|'break-first';approach:Pt;portal?:Pt;spots:[Pt,Pt,Pt,Pt];
 };
 const distance=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
 function verify(site:Site,id:string,kind:DeploymentChoice['kind'],
@@ -49,7 +50,7 @@ function verify(site:Site,id:string,kind:DeploymentChoice['kind'],
    return true;
   };
   if(!spots.every(p=>clear(approach,p)))continue;
-  return {id,kind,status,approach,spots};
+  return {id,kind,status,approach,portal:mid,spots};
  }
  return null;
 }
