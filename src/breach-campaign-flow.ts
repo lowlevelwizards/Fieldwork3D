@@ -132,6 +132,7 @@ function recordCompletedOperation(){
     casualties:members.filter(a=>a.health<=0).map(a=>careerId(a.id)),
     stabilizedIds:stats.stabilizedCasualties.map(careerId),
     criticalIds:stats.criticalCasualties.map(careerId),
+    deceasedIds:stats.deceasedCasualties.map(careerId),
     evacuatedIds:stats.evacuatedCasualties.map(careerId),
     medicalRemaining:Object.fromEntries(members.map(a=>[
      careerId(a.id),{...a.medicalSupplies}])),
