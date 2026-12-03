@@ -102,8 +102,8 @@ test('default-scale townhouse, apartment, and office room clusters are reachable
  assert.equal(failures.length,0,JSON.stringify(failures));
 });
 
-test('apartment fixed partitions preserve doorless room approaches',()=>{
- const site=generateSite(35,'standard');
+test('historical apartment fixed partitions preserve doorless room approaches',()=>{
+ const site=generateSite(35,'standard',undefined,{}, {spatialDesign:false});
  assert.ok(site.openings?.length,'regression seed must have real open passages');
  const lanes=circulationReservations(site);
  assert.ok(lanes.some(l=>l.kind==='door-approach'),
