@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm ci
+      - run: npm install --no-audit --no-fund
       - run: npm run check
       - run: node --experimental-strip-types --test tests/gameplay-step6-personnel.test.mjs tests/campaign-*.test.mjs tests/oc-mia-recovery.test.mjs tests/oc-operations-consequences.test.mjs tests/dispatch-d4-0-recruit.test.mjs tests/equipment-22-04-treatment.test.mjs tests/equipment-24-02-access-timing.test.mjs tests/mission-restart-snapshot.test.mjs
       - run: npm run build
