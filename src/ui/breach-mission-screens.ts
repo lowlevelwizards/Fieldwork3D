@@ -449,10 +449,13 @@ ui.siteSettingsToggle.addEventListener('click',()=>{
       live.started&&!config.isReplaying()&&
       (live.phase==='running'||live.phase==='planning');
     withdrawButton.hidden=!active;
+    const closeout=!!live.manualCloseout&&live.mission==='extract';
     withdrawButton.textContent=live.withdrawalRequested?
-      'CANCEL WITHDRAWAL':'WITHDRAW SQUAD';
+      (closeout?'CANCEL CLOSEOUT':'CANCEL WITHDRAWAL'):
+      (closeout?'CONCLUDE OPERATION':'WITHDRAW SQUAD');
     withdrawButton.title=live.withdrawalRequested?
-      'Cancel the withdrawal order; resume the mission':
+      'Cancel the departure order; resume the mission':closeout?
+      'Request operation closeout; all mobile operators must reach extraction before GO can finish':
       'Preserve partial results by physically returning surviving operators to extraction';
   }
   const individualExit=document.getElementById('campaignExtractSelectedButton') as HTMLButtonElement|null;
