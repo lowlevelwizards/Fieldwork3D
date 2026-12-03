@@ -1,4 +1,6 @@
 import {fixtureServiceClear,requiresServiceApproach} from './fixture-service-clearance.ts';
+import {planIndustrialFurnishing,industrialSignaturePresent} from './industrial-furnishing.ts';
+import {industrialFixtureLegal} from './industrial-clearance.ts';
 import {planPublicFurnishing,publicSignaturePresent,publicFixtureLegal} from './public-furnishing.ts';
 import {planResidentialFurnishing,householdZoneKey} from './residential-furnishing.ts';
 import {selectRoomComposition} from './room-composition-variants.ts';
@@ -245,6 +247,7 @@ export function furnishRooms(site:Site,seed:number):Site{
  output.push(...planKitchenWorklines(site,output));
  output.push(...planResidentialFurnishing(site,output));
  output.push(...planPublicFurnishing(site,output));
+ output.push(...planIndustrialFurnishing(site,output));
  // Reserve a complete bar installation BEFORE generic furnishing occupies the
  // useful circulation-adjacent space. Only compatible dining plans receive one.
  if(site.archetype==='restaurant'&&
@@ -407,7 +410,7 @@ export function furnishRooms(site:Site,seed:number):Site{
    if(site.residentialDesign===1&&['kitchen','bedroom','bathroom','half-bath','living','dining','studio'].includes(room.purpose??'')&&
      ['fridge','stove','sink','counter','bed','nightstand','dresser','wardrobe','shower','bathtub','toilet','sofa','tv-stand','coffee-table','dining-table'].includes(item.id)&&
      output.some(o=>o.fixture===item.id&&zoneRooms.some(r=>o.x>r.x&&o.x<r.x+r.w&&o.y>r.y&&o.y<r.y+r.h)))continue;
-   if(publicSignaturePresent(site,room,item.id,[...output,...placed]))continue;
+   if(publicSignaturePresent(site,room,item.id,[...output,...placed])||industrialSignaturePresent(site,room,item.id,[...output,...placed]))continue;
    if(zoneHasSignature(room,zoneRooms,item.id,[...output,...placed]))continue;
    const asset=propDefinition(item.id);
    if(!asset||!asset.solid){furnishingIssues.push({roomId:room.id,fixture:item.id,reason:'missing-solid-asset'});continue;}
@@ -477,8 +480,14 @@ export function furnishRooms(site:Site,seed:number):Site{
     if(openingCenters.some(o=>(p.x-o.x)**2+(p.y-o.y)**2<openingLimit**2))continue;
     if(reserved.some(q=>Math.abs(q.x-p.x)<w/2+24&&Math.abs(q.y-p.y)<h/2+24))continue;
     if(occupied.some(o=>overlap(o,candidate)))continue;
-    if((site.residentialDesign===1||site.publicDesign===1)&&zoneFixtures.some(o=>requiresServiceApproach(o.fixture)&&fixtureServiceClear(room,o,occupied)&&!fixtureServiceClear(room,o,[...occupied,candidate])))continue;
+    if((site.residentialDesign===1||site.publicDesign===1||site.industrialDesign===1)&&zoneFixtures.some(o=>requiresServiceApproach(o.fixture)&&fixtureServiceClear(room,o,occupied)&&!fixtureServiceClear(room,o,[...occupied,candidate])))continue;
     if(site.publicDesign===1&&(!publicFixtureLegal(site,room,candidate,[...occupied,candidate])||zoneFixtures.some(o=>publicFixtureLegal(site,room,o,occupied)&&!publicFixtureLegal(site,room,o,[...occupied,candidate]))))continue;
+    if(site.industrialDesign===1){
+     const all=[...occupied,candidate];
+     if(!industrialFixtureLegal(site,room,candidate,all)||zoneFixtures.some(o=>{
+      const owner=zoneRooms.find(r=>o.x>r.x&&o.x<r.x+r.w&&o.y>r.y&&o.y<r.y+r.h);return owner&&industrialFixtureLegal(site,owner,o,occupied)&&!industrialFixtureLegal(site,owner,o,all);
+     }))continue;
+    }
     // Additional tall clutter should create choices without completely
     // erasing sightlines at the REAL room doors. Essentials are exempt.
     if(isOptional&&!rankTactical&&!retainsTacticalSightline(
