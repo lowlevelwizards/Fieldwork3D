@@ -39,3 +39,18 @@ test('22.04 interrupted treatment and no kit cannot spend stock',()=>{
  assert.equal(patient.medical.wounds[0].stabilized,false);
  assert.equal(a.medicalSupplies['tourniquet'],1);
 });
+
+test('Step 3: one authored treatment controls multiple wounds, without restoring health',()=>{
+ const s=newSession(),a=s.operators.find(o=>o.id==='rook');
+ a.medicalSupplies={'tourniquet':2,'field-dressing':2,'trauma-dressing':2};
+ registerWound(a.medical,100,'leg',2,0);
+ registerWound(a.medical,101,'arm',2,0);
+ const health=a.health;
+ assert.equal(planMedicalTreatment(s,a.id,a.id),true);
+ assert.equal(a.plan.filter(n=>n.kind==='treat').length,1);
+ s.phase='running';
+ for(let i=0;i<480&&a.plan.length;i++)stepSession(s,1/30);
+ assert.ok(a.medical.wounds.every(w=>w.stabilized));
+ assert.equal(a.health,health);
+ assert.equal(a.medicalSupplies.tourniquet,0);
+});
