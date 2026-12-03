@@ -16,7 +16,8 @@ import {rebuildFrameIdIndex} from './breach-frame-lookup.ts';
 import {FrameActorNeighborhoodIndex} from './breach-actor-neighborhood.ts';
 import {groundBloodFootprintOccluded,groundMarkHiddenByWallFromCamera,groundMarkOccludedFromCamera}
   from './breach-ground-geometry.ts';
-import {lightingPresentation} from './equipment-lighting-presentation.ts';
+import {lightingPresentation,exteriorLightingMode} from './equipment-lighting-presentation.ts';
+import {roomAwareLighting} from './equipment-room-daylight.ts';
 import {SiteFixtureLightingPresenter} from './rendering/breach-site-light-presenter.ts';
 import type {ReplayActorIdentity} from './breach-replay-manifest.ts';
 import * as THREE from 'three';
@@ -2068,8 +2069,9 @@ export class TacticalScene3D{
       replayDisclosurePolicy.observerId===this.replayBodycam.actorId||
       this.photoLiveBodycam&&!replayDisclosurePolicy&&
       this.replayBodycam.actorId===selected);
-    if(this.appliedLightingMode!==s.lightingMode){
-      const mood=lightingPresentation(s.lightingMode);
+    const exteriorMode=exteriorLightingMode(s.lightingMode,roomAwareLighting(s));
+    if(this.appliedLightingMode!==exteriorMode){
+      const mood=lightingPresentation(exteriorMode);
       this.hemisphere.intensity=this.graphicLookEnabled?
        mood.hemisphere*(STUDIO_INSPECTION_LIGHT.hemiIntensity/1.18):
        mood.hemisphere;
@@ -2077,7 +2079,7 @@ export class TacticalScene3D{
       if(this.graphicLookEnabled)
        this.graphicFill.intensity=STUDIO_INSPECTION_LIGHT.fillIntensity*
         G.plumFillBoost*(mood.sun/2.35);
-      this.appliedLightingMode=s.lightingMode;
+      this.appliedLightingMode=exteriorMode;
     }
     this.fixtureLights.update(s,omniscient,personalDisclosure,
       personalGroundEvidence);

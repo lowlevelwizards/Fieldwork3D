@@ -30,10 +30,12 @@ function composeText(
     :style==='operations'
       ?'SITUATION — '+lead+' '+context
       :'INTELLIGENCE SUMMARY — '+context+' '+lead;
-  const content=[summary,'THREAT — '+threat,'SITE — '+site];
+  const environment=other.find(c=>c.id==='environment');
+  const content=[summary,'THREAT — '+threat,'SITE — '+site,
+    ...(environment?['CONDITIONS — '+environment.text]:[])];
   const threatReports=other.filter(c=>c.id.startsWith('threat-'));
   if(threatReports.length)content.push('THREAT ASSESSMENT — '+threatReports.map(c=>c.text).join(' '));
-  const supplemental=other.filter(c=>!c.id.startsWith('threat-'));
+  const supplemental=other.filter(c=>!c.id.startsWith('threat-')&&c.id!=='environment');
   if(length==='detailed'&&supplemental.length)
     content.push('SUPPLEMENTAL REPORTS — '+supplemental.map(c=>
       '['+LABEL(c.source)+' / '+LABEL(c.confidence)+'] '+c.text).join(' '));

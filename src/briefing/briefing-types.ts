@@ -23,6 +23,8 @@ export type MissionTruth={
   risk:1|2|3;
   riskFromContract:boolean;
   intelMode:IntelMode;
+  /** Coarse opening conditions only; no circuit IDs, fixtures or occupants. */
+  environment?:string;
   roomCount:number;
   hostileCount:number;
   /** Private, aggregate starting issue. Never serialized into a player dossier. */

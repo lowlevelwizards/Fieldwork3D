@@ -74,6 +74,8 @@ import {FIELD_STOCK_PACKS,FIELD_STOCK_LIMIT}
 import {FieldInventoryUndoHistory} from './equipment-field-undo.ts';
 import {recoveredEvidenceSummary} from './breach-optional-intel.ts';
 import {campaignIntelBalance,contractObjectiveIntel,contractThreatIntel,campaignSquadPresent} from './campaign-state.ts';
+import {campaignEnvironment,operationEnvironmentLabel} from './equipment-operation-environment.ts';
+import {campaignEnemyContext} from './campaign-rules.ts';
 import {projectOperationsSummary} from './ui/campaign/operations-summary.ts';
 import {projectDispatchDuty} from './ui/campaign/dispatch-duty.ts';
 import {projectCareerReturn} from './ui/campaign/career-return-summary.ts';
@@ -3175,6 +3177,8 @@ export class CampaignScreen{
   const location=node('div','campaign-contract-location',address?
    address+(c.dispatchCase?' · '+c.dispatchCase.archetype.replace(/-/g,' '):''):c.region);
   card.append(location);
+  const conditions=campaignEnvironment(c.seed,campaignEnemyContext('mission',campaign));
+  card.append(node('small','campaign-contract-location',operationEnvironmentLabel(conditions)));
   // Keep contract choice concise. The actionable comparison facts remain
   // visible; technical reference, incident text and prior-response specifics
   // are available without committing to a briefing.
@@ -3288,6 +3292,8 @@ export class CampaignScreen{
    // Context is distinct from the reported lead; repeated objective/scale prose is not.
    if(dossier.context&&dossier.context!==dossier.lead)add('CONTEXT',dossier.context);
   }else add('OBJECTIVE',view.description,true);
+  const conditions=campaignEnvironment(contract.seed,campaignEnemyContext('mission',campaign));
+  add('CONDITIONS',operationEnvironmentLabel(conditions)+'. Interior lighting may vary.',true);
   const graphLocation=graphLocationLabel(contract);
   if(!dispatch){
    if(graphLocation)add('REPORTED LOCATION',graphLocation);

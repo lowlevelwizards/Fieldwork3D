@@ -9,6 +9,7 @@ import {planSiteLighting,type LightingMode,
 import {buildIlluminationBlockers,illuminationAt}
  from './equipment-light-field.ts';
 import {activeWeaponLightSources} from './equipment-portable-light-sources.ts';
+import {ambientForPoint,daylightSources} from './equipment-room-daylight.ts';
 
 /** Always permits slow visual acquisition at close range in ambient darkness.
  * Midday brightness exactly preserves the pre-lighting sight timings.
@@ -18,6 +19,13 @@ export function lightVisibilityGain(illumination:number):number{
  return .30+.70*Math.min(1,level/.67);
 }
 
+/** An issued and deployed optic improves existing dark-scene acquisition,
+ * not range, geometry, FOV, target identity or the shared light field. */
+export function observerLightVisibilityGain(level:number,activeNvg:boolean):number{
+ const base=lightVisibilityGain(level);
+ return activeNvg?Math.min(1,base+(1-base)*.66):base;
+}
+
 type Snapshot={bucket:number;revision:number;mode:LightingMode;
  site:NonNullable<Session['site']>;powerRevision:number;illuminationRevision:number;
  levels:ReadonlyMap<string,number>};
@@ -25,7 +33,7 @@ const snapshots=new WeakMap<Session,Snapshot>();
 const fixtures=new WeakMap<NonNullable<Session['site']>,
  Map<LightingMode,SiteLightingProgram>>();
 const poweredPrograms=new WeakMap<Session,{site:NonNullable<Session['site']>;
- mode:LightingMode;revision:number;program:SiteLightingProgram}>();
+ mode:LightingMode;revision:number;power:Session['sitePower'];program:SiteLightingProgram}>();
 const NO_LEVELS:ReadonlyMap<string,number>=new Map();
 /** Shares one eight-Hz field sample across every observer/subject pairing. */
 export function actorLightingLevels(session:Session):ReadonlyMap<string,number>{
@@ -45,11 +53,11 @@ export function actorLightingLevels(session:Session):ReadonlyMap<string,number>{
  if(power){
   const dynamic=poweredPrograms.get(session);
   if(dynamic&&dynamic.site===site&&dynamic.mode===session.lightingMode&&
-   dynamic.revision===powerRevision)program=dynamic.program;
+   dynamic.revision===powerRevision&&dynamic.power===power)program=dynamic.program;
   else{
    program=planSiteLighting(site,session.lightingMode,power);
    poweredPrograms.set(session,{site,mode:session.lightingMode,
-    revision:powerRevision,program});
+    revision:powerRevision,power,program});
   }
  }else{
   let modes=fixtures.get(site);
@@ -61,13 +69,13 @@ export function actorLightingLevels(session:Session):ReadonlyMap<string,number>{
  // Doors and movable tall cover block a light just as they block the beam.
  const blockers=buildIlluminationBlockers(site.walls,session.doors,
   session.coverState,windowCoveringSightSegments(session));
- const sources=[...program.sources,
+ const sources=[...program.sources,...daylightSources(session,program.ambient),
   ...activeWeaponLightSources(session.operators,session.doors,
    {cover:session.coverState,walls:site.walls})];
  const levels=new Map<string,number>();
  for(const actor of session.operators){
   if(actor.health<=0)continue;
-  levels.set(actor.id,illuminationAt(actor.p,sources,blockers,program.ambient));
+  levels.set(actor.id,illuminationAt(actor.p,sources,blockers,ambientForPoint(session,actor.p,program.ambient)));
  }
  snapshots.set(session,{site,bucket,revision:session.objectRevision,
   mode:session.lightingMode,powerRevision,illuminationRevision,levels});

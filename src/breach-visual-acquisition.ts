@@ -4,7 +4,10 @@
  */
 import {angleDifference,length,targetAngle} from './breach-plan.ts';
 import {visualGain,advanceSight,identificationRate} from './breach-visual-perception.ts';
-import {actorLightingLevels,lightVisibilityGain} from './equipment-sight-lighting.ts';
+import {actorLightingLevels,observerLightVisibilityGain} from './equipment-sight-lighting.ts';
+import {nvgOperational} from './equipment-night-vision.ts';
+import {roomAwareLighting} from './equipment-room-daylight.ts';
+import {weaponLightEmitting} from './equipment-weapon-light-operations.ts';
 import {perceptualReadiness} from './breach-encounter-readiness.ts';
 import {addObservation,visibleObservation} from './breach-awareness.ts';
 import type {Session,TeamActor} from './breach-game.ts';
@@ -18,8 +21,10 @@ export function advanceActorSightProgress(s:Session,dt:number,geometricallyVisib
  // subject, rather than rebuilding lighting for a no-contact tick. The
  // same world state and one snapshot serve every subsequent pair.
  let lighting:ReturnType<typeof actorLightingLevels>|null=null;
+ const modernOptics=roomAwareLighting(s);
  for(const observer of s.operators){
   if(observer.health<=0)continue;
+  const optic=modernOptics&&observer.nvgDeployed===true&&nvgOperational(observer);
   for(const subject of s.operators){
    if(subject.side===observer.side||subject.health<=0)continue;
    const visible=geometricallyVisible(observer,subject,s);
@@ -29,9 +34,9 @@ export function advanceActorSightProgress(s:Session,dt:number,geometricallyVisib
    const signal=visible?visualGain(range,
     angleDifference(observer.heading,angle(observer.p,subject.p)),
     subject.velocity>10,subject.posture==='crouch')*
-    lightVisibilityGain((lighting??(lighting=actorLightingLevels(s)))
-      .get(subject.id)??1)*
-    (subject.weaponLightOn&&subject.weaponConfiguration?.slots.light==='light-compact'?1.18:1)*
+    observerLightVisibilityGain((lighting??(lighting=actorLightingLevels(s)))
+      .get(subject.id)??1,optic)*
+    (subject.weaponLightOn&&weaponLightEmitting(subject)?1.18:1)*
     (observer.side==='red'?perceptualReadiness(
       observer.encounterReadiness??'attentive'):1):0;
    const old=observer.awareness.visualProgress[subject.id]??0;

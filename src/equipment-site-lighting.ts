@@ -3,6 +3,7 @@
  * This is an authoring contract for both tactical illumination and rendering.
  */
 import type {Site} from './breach-site.ts';
+import {roomFloorPoint} from './worldgen/room-footprint.ts';
 import type {IlluminationSource} from './equipment-light-field.ts';
 import type {SitePowerState,SitePowerCircuit} from './equipment-site-power.ts';
 export type LightingMode='day'|'evening'|'night'|'blackout'|'emergency';
@@ -41,7 +42,7 @@ export function siteLightingTopology(site:Site):SiteLightTopology[]{
    /office|retail|clinic|warehouse/.test(site.archetype??'')?'fluorescent':'ceiling';
   result.push({
    id:'light:'+room.id,roomId:room.id,
-   p:{x:room.x+room.w/2,y:room.y+room.h/2},
+   p:roomFloorPoint(room),
    kind,mainCircuit:index%2===0?'mains:0':'mains:1',
    backupEligible:backup,failed:neglected&&mod(site.seed+index*23,7)<3,
    intensity:work?.66:.56,
@@ -65,12 +66,13 @@ export function siteLightingTopology(site:Site):SiteLightTopology[]{
 function poweredSiteLighting(site:Site,mode:LightingMode,
  state:SitePowerState):SiteLightingProgram{
  const ambient=mode==='day'?.85:mode==='evening'?.44:
-  mode==='night'?.10:mode==='blackout'?.035:.055;
+  state.ambientModel==='room-aware'||mode==='night'?.10:mode==='blackout'?.035:.055;
  const fixtures:SiteLight[]=[];
  for(const f of siteLightingTopology(site)){
   if(state.switches[f.id]===false||(f.kind==='street'&&mode==='day'))continue;
   const mains=state.circuits[f.mainCircuit]&&!f.failed;
-  const backup=!mains&&f.backupEligible&&state.circuits['backup:emergency'];
+  const backup=!mains&&f.backupEligible&&state.circuits['backup:emergency']&&
+   (!state.ambientModel||!f.failed);
   if(!mains&&!backup)continue;
   fixtures.push({
    id:f.id,roomId:f.roomId,p:f.p,
@@ -106,7 +108,7 @@ export function planSiteLighting(site:Site,mode:LightingMode='day',
   const mainsOn=mode!=='blackout'&&mode!=='emergency'&&!failure;
   const backupOn=(mode==='emergency'||mode==='blackout')&&backup;
   if(!mainsOn&&!backupOn)continue;
-  const x=room.x+room.w/2,y=room.y+room.h/2;
+  const {x,y}=roomFloorPoint(room);
   const power=backupOn?'backup' as const:'mains' as const;
   fixtures.push({
    id:'light:'+room.id,roomId:room.id,p:{x,y},power,

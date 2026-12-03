@@ -55,6 +55,8 @@ export function intelligenceClaims(truth:MissionTruth,quality:ReportQuality):Int
       text:'Property records list the site as vacant; current use may differ.',
       source:'records',confidence:'credible',
       provenance:'propertyCondition vacant',disclosure:'general'});
+  if(truth.environment)claims.push({id:'environment',text:truth.environment,
+    source:'dispatch',confidence:'credible',provenance:'resolved initial environmental conditions',disclosure:'general'});
   claims.push(...threatDossierClaims(truth.threatGroups??[],quality));
   return claims;
 }

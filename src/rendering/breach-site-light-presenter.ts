@@ -7,11 +7,15 @@ import type {Session} from '../breach-game.ts';
 import {WALL_VISUAL_HEIGHT} from '../breach-door-proportions.ts';
 import {presentDecor} from './breach-3d-disclosure-presenter.ts';
 import {fixtureLightingVisuals,fixtureVisualColor,
- FIXTURE_POOL_RAYS,FIXTURE_VISUAL_CAP,type FixtureVisual}
+ FIXTURE_POOL_RAYS,FIXTURE_VISUAL_CAP,LIGHT_VISUAL_CAP,type FixtureVisual}
  from '../equipment-lighting-visuals.ts';
+import {roomAwareLighting,roomShadeOpacity} from '../equipment-room-daylight.ts';
+import {roomFloorTriangles} from '../worldgen/room-footprint.ts';
+import {spatialSurfaceState} from '../breach-presentation.ts';
 
 const VERTICES_PER_FIXTURE=FIXTURE_POOL_RAYS*9; // three triangles per sector
-const MAX_VERTICES=FIXTURE_VISUAL_CAP*VERTICES_PER_FIXTURE;
+const MAX_VERTICES=LIGHT_VISUAL_CAP*VERTICES_PER_FIXTURE;
+const MAX_SHADE_VERTICES=128*18;
 type DisplayHead={position:{x:number;y:number};microKey:string;fineKey:string};
 const detailAt=(f:FixtureVisual):DisplayHead=>({
  position:f.p,
@@ -23,6 +27,8 @@ export class SiteFixtureLightingPresenter{
  private readonly mesh:THREE.Mesh;
  private readonly geometry:THREE.BufferGeometry;
  private readonly head:THREE.InstancedMesh;
+ private readonly shadeGeometry:THREE.BufferGeometry;
+ private readonly shadeMesh:THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>;
  private readonly scratch=new THREE.Object3D();
  private readonly tint=new THREE.Color();
  private lastVisuals:ReturnType<typeof fixtureLightingVisuals>|null=null;
@@ -58,12 +64,19 @@ export class SiteFixtureLightingPresenter{
   this.head=new THREE.InstancedMesh(headGeometry,headMaterial,FIXTURE_VISUAL_CAP);
   this.head.count=0;this.head.frustumCulled=false;
   this.head.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  scene.add(this.mesh,this.head);
+  this.shadeGeometry=new THREE.BufferGeometry();
+  this.shadeGeometry.setAttribute('position',new THREE.BufferAttribute(new Float32Array(MAX_SHADE_VERTICES*3),3).setUsage(THREE.DynamicDrawUsage));
+  this.shadeGeometry.setDrawRange(0,0);
+  this.shadeMesh=new THREE.Mesh(this.shadeGeometry,new THREE.MeshBasicMaterial({
+   color:0x02070b,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide,toneMapped:false
+  }));
+  this.shadeMesh.frustumCulled=false;this.shadeMesh.renderOrder=1;this.shadeMesh.visible=false;
+  scene.add(this.mesh,this.head,this.shadeMesh);
  }
  reset():void{
   this.lastVisuals=null;this.lastSession=null;this.descriptors.length=0;
   this.lastSeenRevision=-1;this.lastEvidence=null;
-  this.geometry.setDrawRange(0,0);this.head.count=0;
+  this.geometry.setDrawRange(0,0);this.head.count=0;this.shadeGeometry.setDrawRange(0,0);this.shadeMesh.visible=false;
  }
  /** Render-only. Historical personal footage uses recorded fine ground
   * evidence, never a newly calculated current-time LOS result.
@@ -87,8 +100,22 @@ export class SiteFixtureLightingPresenter{
   }
   const positions=this.geometry.getAttribute('position') as THREE.BufferAttribute;
   const colors=this.geometry.getAttribute('color') as THREE.BufferAttribute;
-  let vertex=0;
-  this.head.count=visuals.fixtures.length;
+  let vertex=0,headIndex=0;
+  const shade=roomAwareLighting(s)?roomShadeOpacity(s.lightingMode):0;
+  const shadePositions=this.shadeGeometry.getAttribute('position') as THREE.BufferAttribute;
+  let shadeVertex=0;
+  // Same architectural disclosure; no hidden fixture or power inference.
+  // Historical personal film may shade only already recorded ground.
+  if(shade>0&&s.site&&!personal)for(const room of s.site.rooms.slice(0,128)){
+   if(spatialSurfaceState(s,'room',room.id,omniscient)==='unknown')continue;
+   for(const tri of roomFloorTriangles(room))for(const p of tri){
+    if(shadeVertex<MAX_SHADE_VERTICES)shadePositions.setXYZ(shadeVertex++,p.x,.16,p.y);
+   }
+  }
+  this.shadeMesh.material.opacity=shade;
+  this.shadeGeometry.setDrawRange(0,shadeVertex);
+  this.shadeMesh.visible=shadeVertex>0;
+  if(shadeVertex)shadePositions.needsUpdate=true;
   for(let i=0;i<visuals.fixtures.length;i++){
    const f=visuals.fixtures[i],detail=this.descriptors[i];
    const known=presentDecor(s,detail,omniscient,personal,evidence,
@@ -96,12 +123,13 @@ export class SiteFixtureLightingPresenter{
    const size=f.kind==='fluorescent'?[16,2.0,5]:
     f.kind==='worklight'?[10,3.2,9]:
     f.kind==='emergency'?[8,2.6,5]:f.kind==='street'?[10.5,1.05,6.6]:[10,2.2,10];
-   this.scratch.position.set(f.p.x,f.height??WALL_VISUAL_HEIGHT-5,f.p.y);
-   this.scratch.scale.set(known?size[0]:0,known?size[1]:0,
-    known?size[2]:0);
-   this.scratch.rotation.set(0,0,0);this.scratch.updateMatrix();
-   this.head.setMatrixAt(i,this.scratch.matrix);
-   this.head.setColorAt(i,this.tint.setHex(fixtureVisualColor(f)));
+   if(f.kind!=='daylight'&&headIndex<FIXTURE_VISUAL_CAP){
+    this.scratch.position.set(f.p.x,f.height??WALL_VISUAL_HEIGHT-5,f.p.y);
+    this.scratch.scale.set(known?size[0]:0,known?size[1]:0,known?size[2]:0);
+    this.scratch.rotation.set(0,0,0);this.scratch.updateMatrix();
+    this.head.setMatrixAt(headIndex,this.scratch.matrix);
+    this.head.setColorAt(headIndex++,this.tint.setHex(fixtureVisualColor(f)));
+   }
    if(!known||!f.intensity||f.footprint.length!==FIXTURE_POOL_RAYS+1)
     continue;
    // The center/ring/outer falloff represents the same quadratic drop as
@@ -125,13 +153,15 @@ export class SiteFixtureLightingPresenter{
     write(nearA,.38);write(b,0);write(nearB,.38);
    }
   }
+  this.head.count=headIndex;
   this.head.instanceMatrix.needsUpdate=true;
   if(this.head.instanceColor)this.head.instanceColor.needsUpdate=true;
   this.geometry.setDrawRange(0,vertex);
   if(vertex){positions.needsUpdate=true;colors.needsUpdate=true;}
  }
  dispose(scene:THREE.Scene):void{
-  scene.remove(this.mesh,this.head);
+  scene.remove(this.mesh,this.head,this.shadeMesh);
+  this.shadeGeometry.dispose();this.shadeMesh.material.dispose();
   this.geometry.dispose();
   (this.mesh.material as THREE.Material).dispose();
   this.head.geometry.dispose();

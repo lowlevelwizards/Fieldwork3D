@@ -17,6 +17,7 @@ import type {OperationDossierV1} from './briefing/briefing-types.ts';
 import {MissionRecorder} from './breach-replay.ts';
 import {applyReplayActorIdentity} from './breach-replay-manifest.ts';
 import {setSessionLightingMode,copySitePowerState} from './equipment-site-power.ts';
+import {campaignEnvironment,prepareMissionEnvironment,freshQuickPower} from './equipment-operation-environment.ts';
 import {issuePracticeFlashlightKit} from './equipment-training-flashlight-kit.ts';
 import {
   captureMissionStart,siteForMissionRestart,restoreMissionStartingTeam,
@@ -106,6 +107,16 @@ export class BreachMissionController{
       request.restartStart?.lightingMode??prefs.selectedLightingMode);
     if(request.restartStart?.sitePower)
       session.sitePower=copySitePowerState(request.restartStart.sitePower);
+    // A fresh campaign contract owns its conditions, never a global Quick
+    // Play preference. Historical restart, authored training and study stay exact.
+    if(!request.restartStart&&!request.trainingLighting&&session.site&&!session.site.training){
+      if(prefs.mode==='mission')prepareMissionEnvironment(session,campaignEnvironment(
+        session.site.seed,request.forceContext));
+      else if(prefs.mode==='quick'&&!prefs.legacyStudy){
+        session.sitePower=freshQuickPower(session.site,session.lightingMode);
+        session.illuminationRevision=(session.illuminationRevision??0)+1;
+      }
+    }
     this.applyRequestedCondition(session,prefs.requestedCondition);
     if(!request.initial&&prefs.mode==='quick')this.hooks.refreshQuickRoster();
     this.hooks.applyRoster(session);

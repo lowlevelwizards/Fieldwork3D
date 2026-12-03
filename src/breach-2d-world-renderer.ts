@@ -16,7 +16,9 @@ import {previewKnownDoorSwing} from './breach-door-swing-preview.ts';
 import {spatialSurfaceKnown,spatialSurfaceState,windowPresentationKnown,windowCoveringPresentationKnown} from './breach-presentation.ts';
 import {windowApertureSegment} from './worldgen/window-geometry-contract.ts';
 import {doorKnown} from './breach-intel.ts';
-import {lightingPresentation} from './equipment-lighting-presentation.ts';
+import {lightingPresentation,exteriorLightingMode} from './equipment-lighting-presentation.ts';
+import {roomAwareLighting,roomShadeOpacity} from './equipment-room-daylight.ts';
+import {roomBoundary} from './worldgen/room-footprint.ts';
 import {fixtureLightingVisuals,fixtureVisualColor} from './equipment-lighting-visuals.ts';
 import {sitePowerControls,currentControlState} from './equipment-site-power-controls.ts';
 import {weaponClearance} from './breach-weapon-clearance.ts';
@@ -369,13 +371,26 @@ type Beam2DSessionCache={
 const beam2DBySession=new WeakMap<Session,Beam2DSessionCache>();
 function renderLightingMood2D(){
   const state=getState();
- const mood=lightingPresentation(state.lightingMode);
- if(mood.floorTint<=0)return;
+ const mood=lightingPresentation(exteriorLightingMode(state.lightingMode,roomAwareLighting(state)));
+ const personal=isReplaying()&&replayKnowledge.groundLensOn&&!!replayKnowledge.observerId;
+ const roomShade=roomAwareLighting(state)&&!personal?roomShadeOpacity(state.lightingMode):0;
+ if(mood.floorTint<=0&&roomShade<=0)return;
  draw.save();
  draw.fillStyle='rgba(2,7,11,'+mood.floorTint+')';
  const bounds=state.site?.bounds??{minX:0,minY:0,maxX:W,maxY:H};
  draw.fillRect(bounds.minX-9,bounds.minY-9,
   bounds.maxX-bounds.minX+18,bounds.maxY-bounds.minY+18);
+ if(roomShade>0&&state.site){
+  draw.fillStyle='rgba(2,7,11,'+roomShade+')';
+  for(const room of state.site.rooms){
+   if(spatialSurfaceState(state,'room',room.id,isReplaying()&&replayKnowledge.omniscient)==='unknown')continue;
+   const points=roomBoundary(room);
+   if(!points.length)continue;
+   draw.beginPath();draw.moveTo(points[0].x,points[0].y);
+   for(const p of points.slice(1))draw.lineTo(p.x,p.y);
+   draw.closePath();draw.fill();
+  }
+ }
  draw.restore();
 }
 /** State is shared with ISO; floor fog masks undiscovered geometry.
@@ -429,6 +444,7 @@ function renderFixtureLighting2D(){
   }
   // The fixture itself is equipment, not a beacon revealing an unknown
   // room; require precise recorded/observed ground in restricted intel.
+  if(f.kind==='daylight')continue;
   const width=f.kind==='fluorescent'?12:f.kind==='worklight'?8:6;
   const height=f.kind==='fluorescent'?3:5;
   rect(f.p.x-width/2,f.p.y-height/2,width,height,

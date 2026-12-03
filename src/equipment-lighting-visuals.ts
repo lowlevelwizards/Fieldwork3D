@@ -9,12 +9,14 @@ import {planSiteLighting,siteLightingTopology,
  type SiteLightTopology} from './equipment-site-lighting.ts';
 import {buildIlluminationBlockers} from './equipment-light-field.ts';
 import {lightRayDistance} from './equipment-weapon-light-beam.ts';
+import {daylightSources,DAYLIGHT_SOURCE_CAP} from './equipment-room-daylight.ts';
 
 export const FIXTURE_POOL_RAYS=16;
 export const FIXTURE_VISUAL_CAP=32;
+export const LIGHT_VISUAL_CAP=FIXTURE_VISUAL_CAP+DAYLIGHT_SOURCE_CAP;
 export type FixtureVisualStatus='mains'|'backup'|'off'|'failed';
 export type FixtureVisual={
- id:string;roomId:string;p:Pt;kind:SiteLightTopology['kind'];
+ id:string;roomId:string;p:Pt;kind:SiteLightTopology['kind']|'daylight';
  status:FixtureVisualStatus;intensity:number;range:number;height?:number;
  /** A physically stopped, counterclockwise radial fan; index 0 = origin. */
  footprint:readonly Pt[];
@@ -32,6 +34,7 @@ type Cache={
 const snapshots=new WeakMap<Session,Cache>();
 /** Cosmetic tint is a shared choice; light power and reach come from Session. */
 export function fixtureVisualColor(f:FixtureVisual):number{
+ if(f.kind==='daylight')return 0xf1e3bd;
  if(f.status==='failed')return 0x65534b;
  if(f.status==='off')return 0x4a5552;
  if(f.status==='backup')return 0xc58e65;
@@ -78,6 +81,20 @@ export function fixtureLightingVisuals(s:Session):FixtureLightingVisuals{
   fixtures.push({id:authored.id,roomId:authored.roomId,p:authored.p,
    kind:authored.kind,status,height:authored.height,intensity:lit?.intensity??0,
    range:lit?.range??authored.range,footprint});
+ }
+ // Window daylight shares the bounded pool and actual optical blockers.
+ // It has no physical lamp head or electrical control.
+ for(const source of daylightSources(s,program.ambient)){
+  const footprint:Pt[]=[{...source.p}];
+  for(let i=0;i<FIXTURE_POOL_RAYS;i++){
+   const angle=i*Math.PI*2/FIXTURE_POOL_RAYS;
+   const delta=Math.atan2(Math.sin(angle-(source.heading??0)),Math.cos(angle-(source.heading??0)));
+   const distance=Math.abs(delta)<=(source.halfAngle??Math.PI)?
+     lightRayDistance(source.p,angle,source.range,blockers):0;
+   footprint.push({x:source.p.x+Math.cos(angle)*distance,y:source.p.y+Math.sin(angle)*distance});
+  }
+  fixtures.push({id:source.id,roomId:source.roomId,p:source.p,kind:'daylight',
+   status:'mains',intensity:source.intensity,range:source.range,footprint});
  }
  const visuals={fixtures,activeCount,revision:powerRevision};
  snapshots.set(s,{site,mode:s.lightingMode,powerIdentity:power,
