@@ -25,7 +25,7 @@ import {npcSoundResponse} from './breach-ai-identity.ts';
 import {observeSuspicion,exhaustSuspicionSearch} from './breach-ai-suspicion.ts';
 import {bestBelief,addObservation} from './breach-awareness.ts';
 import {reconcileEnemyIntent,reconcileEnemyPosture} from './breach-ai-reconciliation.ts';
-import {chooseCombatAction} from './breach-ai-combat.ts';
+import {chooseCombatAction,rememberedAreaResponse} from './breach-ai-combat.ts';
 import {shouldSeekHoldCover} from './breach-ai-tactical-response.ts';
 import {reportToListener} from './breach-communication.ts';
 import {missionGroupResponse} from './breach-ai-coordination.ts';
@@ -380,6 +380,19 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
   }
   if(a.flashUntil>s.seconds){
     a.velocity=0;a.aim=0;a.alert='cover';return;
+  }
+  // A short area response can hold the current position before ordinary
+  // investigation resumes. The shared firing pipeline revalidates evidence,
+  // weapon and actual physical clearance; this never creates a player order.
+  if(!visible.length&&a.alert!=='retreat'&&!a.retreatPoint&&
+     !a.fireRetreatTarget&&!a.traversal&&!a.traversalPending&&!a.squeeze&&
+     !a.carryingId&&a.reload<=0&&a.pace!=='run'&&
+     (a.encounterReactionUntil??0)<=s.seconds){
+    const estimate=rememberedAreaResponse({awareness:a.awareness,now:s.seconds,
+      exhaustedAt:a.suspicion.searchExhaustedAt,personality:a.personality,
+      identity:a.npcIdentity,morale:a.morale,suppression:a.suppression,
+      ammunition:a.magazine,visible:false});
+    if(estimate){a.velocity=0;rotate(a,angle(a.p,estimate),dt,s);return;}
   }
   // An anonymous sound or secondhand report isn't an instantaneous
   // navigation command. First orient toward the uncertain estimate; direct
