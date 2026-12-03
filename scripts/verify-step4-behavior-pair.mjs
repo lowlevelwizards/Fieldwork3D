@@ -16,6 +16,8 @@ for(const [id,a] of old){
  for(const field of ['initialHostiles','fingerprint','firstContact','actualShots','phase','duration','roomOrderAccepted'])
   assert.deepEqual(b[field],c[field],id+' repeat '+field);
  assert.deepEqual(b.violations,[]);assert.deepEqual(c.violations,[]);
+ if(a.doorOpensAt!==null)assert.notEqual(b.doorOpensAt,null,id+' newly blocked authored door');
+ if(a.roomOrderAccepted&&!a.doorAuthored)assert.ok(b.roomOrderAccepted,id+' lost authored room route');
 }
 for(const data of [base,candidate,repeat])assert.equal(data.summary.exceptions,0);
 const report={cases:old.size,changed:[...old].filter(([id,r])=>next.get(id).fingerprint!==r.fingerprint).length,
