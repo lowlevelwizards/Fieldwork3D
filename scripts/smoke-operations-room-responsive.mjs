@@ -513,6 +513,30 @@ async function assess(browser,{name,width,height,mobile}){
    await page.getByRole('button',{name:'Continue DISPATCH CAMPAIGN'}).click();
    await page.locator('#campaign-tab-overview').waitFor({timeout:30000});
   }
+  // Exercise a real quick-kit issue only after the read-only browsing and
+  // procurement reload witnesses. No Studio or separate equipment screen.
+  await page.locator('#campaign-tab-personnel').click();
+  const quick=page.locator('.campaign-person:visible .campaign-quick-kit');
+  const beforeQuick=await page.evaluate(()=>localStorage.getItem('fieldwork3d.dispatch-campaign.v1'));
+  const operatorId=await page.locator('.campaign-person:visible').getAttribute('data-operator-id');
+  let changedSlot=null;
+  for(const [kind,slot] of [['armor','armor'],['tool','utility']]){
+   await quick.getByRole('button',{name:new RegExp('Change '+kind+' for ')}).click();
+   const menu=page.locator('.fw-select-menu[role="listbox"]');
+   const alternative=menu.locator('[role="option"]:not(:disabled):not(.is-selected)').first();
+   if(await alternative.count()){
+    await alternative.click();changedSlot=slot;break;
+   }
+   await page.keyboard.press('Escape');
+  }
+  if(changedSlot){
+   const afterQuick=await page.evaluate(()=>localStorage.getItem('fieldwork3d.dispatch-campaign.v1'));
+   const prior=JSON.parse(beforeQuick).operators.find(o=>o.id===operatorId);
+   const next=JSON.parse(afterQuick).operators.find(o=>o.id===operatorId);
+   check(prior.loadout.slots[changedSlot]!==next.loadout.slots[changedSlot],name+' quick issue did not change saved equipment');
+   check(JSON.stringify(prior.wardrobe)===JSON.stringify(next.wardrobe),name+' quick issue changed appearance');
+   check(await page.locator('#campaign-tab-personnel[aria-selected="true"]').count()===1,name+' quick issue left Team');
+  }
   const established=await assessEstablishedCareer(page,name,mobile);
   await assessActiveDeployment(page,name,established);
   check(!errors.length,name+' runtime errors: '+errors.join('; '));
