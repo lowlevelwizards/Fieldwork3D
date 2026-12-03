@@ -1,0 +1,9 @@
+# AD10b paired procedural diversity measurements
+
+Run the same seed/archetype/scale combinations twice on the same engine, with architecturalDiversity enabled and disabled. The control is not a historical executable. Compare compiled geometry and accepted generation separately; a recipe that never survives furnishing/retry should not be credited as a new playable building.
+
+The CI matrix samples 20 seeds for each of the 11 archetypes across small, medium and large: 660 pairs in each of two modes, 2,640 total builds. Generated mode uses normal frontage and vehicle defaults. The pilot polygon mode is not implicitly enabled. For all five scale labels, use the script with the all scale argument outside this bounded CI matrix.
+
+Report actual normalized footprint and room-shape signatures, coarse portal topology (not full open-seam graph), structure/annex yield, fixture mixes, missing essentials, blocked routes, and elapsed generation time. Do not treat distinct family labels as proof of physical diversity. Polygon footprint signatures retain their rectangular approximation; diagonal edges and actual area are recorded separately. Timings are host-side and not FPS. Fail missing cases; do not set an arbitrary diversity improvement threshold before observing the matrix.
+
+Predecessor cd3c068: AD8 and AD9 focused checks pass, 32/32 furnishing tests, retail 113 and garage 115 clear, C0/C4-C7 pass (33/33 valid, zero added route blocks, mean quality 93.8 vs 93.7, median audit ratio 1.81). ST exact control and saved-site parity passed. V18 base/preserved/revised fingerprints all da37f5d9... (historical pinned assertion still fails), C11 comparison against older C-R2 still fails, D3.30 and E6.18 remain failed. No gates waived.
