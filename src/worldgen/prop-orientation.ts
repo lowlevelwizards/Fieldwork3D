@@ -75,6 +75,7 @@ export function orientFurnishings(site:Site,items:readonly Obstacle[]):Obstacle[
   const item=out[i],fixture=item.fixture??'';
   if(!directional.has(fixture))continue;
   const room=site.rooms.find(r=>r.kind==='room'&&within(item,r));if(!room)continue;
+  if(site.publicDesign===1&&item.orientation!==undefined&&legal(site,out,i,room,item.orientation as QuarterTurn,reservations)&&fixtureServiceClear(room,item,out,i)&&(!SERVICE_COUNTERS.has(fixture)||(()=>{const a=counterApproachFor(room,item,out,site);return a.customerClear&&a.staffClear;})()))continue;
   if(site.residentialDesign===1&&item.orientation!==undefined&&
    ['bed','nightstand','dresser','wardrobe','fridge','stove','sink','counter','toilet','shower','bathtub','sofa','armchair','tv-stand','coffee-table','dining-table','chair'].includes(fixture)&&
    fixtureServiceClear(room,item,out,i)&&legal(site,out,i,room,item.orientation as QuarterTurn,reservations))continue;
