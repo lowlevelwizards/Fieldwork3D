@@ -17,3 +17,34 @@ export function chooseCombatAction(s:CombatContext):CombatAction{
  if(!s.laneClear)return 'reposition';
  return 'engage';
 }
+
+/** IR6/7: an area action consumes only recorded perception, not the
+ * live location of an occluded character. No new target ID or aim order. */
+import type {ActorAwareness} from './breach-awareness.ts';
+import type {NpcIdentity} from './breach-ai-identity.ts';
+import type {Pt} from './breach-core.ts';
+export type AreaResponseFacts={
+ awareness:ActorAwareness;now:number;exhaustedAt:number;
+ personality:Temperament;identity?:NpcIdentity;
+ morale:number;suppression:number;ammunition:number;visible:boolean;
+};
+export function rememberedAreaResponse(f:AreaResponseFacts):Pt|null{
+ if(f.visible||f.ammunition<=0||f.morale<.35||f.suppression>.72||
+    !Number.isFinite(f.now)||!f.awareness)return null;
+ const discipline=f.identity?.discipline??.55;
+ const composure=f.identity?.composure??.6;
+ const persistence=f.personality==='aggressor'?2.5:f.personality==='guard'?1.8:
+   composure>.7?1.2:0;
+ const window=persistence*(1-.22*discipline);
+ if(window<=0)return null;
+ let newest:ActorAwareness['contacts'][string]|null=null;
+ for(const belief of Object.values(f.awareness.contacts)){
+  const age=f.now-belief.lastAt;
+  if(belief.source!=='visual'||belief.lastSeenAt===null||
+     belief.lastAt<=f.exhaustedAt||age<.10||age>window||
+     belief.confidence<.7||belief.uncertainty>40||
+     !Number.isFinite(belief.estimate.x)||!Number.isFinite(belief.estimate.y))continue;
+  if(!newest||belief.lastAt>newest.lastAt)newest=belief;
+ }
+ return newest?{...newest.estimate}:null;
+}
