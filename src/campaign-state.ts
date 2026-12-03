@@ -280,7 +280,7 @@ export function newCampaign(seed:number,rules?:CampaignRules,name?:string):Campa
   const used:string[]=[];
   for(const [i,op] of operators.entries()){
    const identity=serviceIdentity(normalized,i,used);used.push(identity.callsign);
-   operators[i]={...op,...identity,wardrobe:persistentIdentityLook(op.appearanceSeed,op.wardrobe??initialWardrobe())};
+   operators[i]={...op,...identity,background:careerBackground(normalized,i,parsedRules.template),wardrobe:persistentIdentityLook(op.appearanceSeed,op.wardrobe??initialWardrobe())};
   }
  }
  return reconcileCampaignWeaponOwnership({version:1,id:'campaign-'+normalized.toString(16),seed:normalized,day:1,funds:1200,
@@ -859,13 +859,29 @@ export function assignOperatorToSlot(c:CampaignState,slot:number,id:string):Camp
  return {...c,squadIds:squads};
 }
 const RECRUIT_NAMES=['KITE','PIPER','JUNO','EMBER','DOVE','LIN','BRAM','SABLE'];
+const CAREER_BACKGROUNDS:Record<CampaignRules['template'],readonly string[]>={
+ dispatch:['Patrol','Emergency Response','Investigations','Transit Policing','Community Policing','Protective Services','Search and Rescue','Rural Policing'],
+ operations:['Infantry','Reconnaissance','Field Medical Support','Engineering','Signals','Military Police','Logistics','Protective Services'],
+ wasteland:['Security','Emergency Response','Field Medical Support','Search and Rescue','Transport','Maintenance','Reconnaissance','Civil Defence'],
+ custom:['Patrol','Reconnaissance','Security','Emergency Response','Field Medical Support','Engineering','Signals','Search and Rescue']
+};
+function careerBackground(seed:number,index:number,template:CampaignRules['template']):string{
+ const pool=CAREER_BACKGROUNDS[template];
+ return pool[hash(seed^Math.imul(index+1,0x59a119))%pool.length]!;
+}
 export function campaignRecruitCost(c:CampaignState):number{
  return c.rules?.template==='dispatch'&&c.operators.filter(o=>o.status!=='lost'&&o.status!=='retired').length<4?0:450;
 }
-export function hireRecruit(c:CampaignState):CampaignState{
- const cost=campaignRecruitCost(c);
- if(!canSpend(c,cost)||campaignCatalogStockAtCapacity(c)||c.operators.length>=32||
-  c.operators.filter(o=>o.status!=='lost'&&o.status!=='retired').length>=8||c.activeContractId)return c;
+/** One candidate and one authorization path; previews do not issue equipment. */
+export function campaignRecruitBlock(c:CampaignState):string|null{
+ if(c.activeContractId)return 'Deployment committed';
+ if(c.operators.length>=32)return 'Career archive capacity reached';
+ if(c.operators.filter(o=>o.status!=='lost'&&o.status!=='retired').length>=8)return 'Active roster full';
+ if(campaignCatalogStockAtCapacity(c))return 'Weapon inventory at capacity';
+ if(!canSpend(c,campaignRecruitCost(c)))return 'Insufficient funds';
+ return null;
+}
+export function campaignRecruitCandidate(c:CampaignState):CampaignOperator{
  const i=c.operators.length;
  const id='recruit-'+i;
  const base=startingOperator(id,i,hash(c.seed+i*733+Math.imul(c.day,31)));
@@ -873,10 +889,13 @@ export function hireRecruit(c:CampaignState):CampaignState{
  const identity=c.rules?serviceIdentity(c.seed,i,c.operators.map(o=>o.callsign)):
   {callsign:available[(hash(c.seed+i*59)>>>4)%available.length]??('RECRUIT '+i)};
  const fresh={...base,...identity,
-  ...(c.rules?{wardrobe:persistentIdentityLook(base.appearanceSeed,base.wardrobe??initialWardrobe())}:{}),
+  ...(c.rules?{background:careerBackground(c.seed,i,c.rules.template),wardrobe:persistentIdentityLook(base.appearanceSeed,base.wardrobe??initialWardrobe())}:{}),
   joinedDay:c.day,status:'reserve' as const};
- const member=isDispatchPilotCampaign(c)?issueDispatchPilotOperator(fresh,
-  currentDispatchReference(c)):fresh;
+ return isDispatchPilotCampaign(c)?issueDispatchPilotOperator(fresh,currentDispatchReference(c)):fresh;
+}
+export function hireRecruit(c:CampaignState):CampaignState{
+ if(campaignRecruitBlock(c))return c;
+ const cost=campaignRecruitCost(c),member=campaignRecruitCandidate(c),id=member.id;
  const event:CareerEvent={id:'join-'+id+'-'+c.day,day:c.day,operatorId:id,
   kind:'joined',detail:'Joined the unit'};
  const serial=newSerializedWeapon(nextCatalogWeaponSerial(c),member.weapon,c.day,member.weaponConfiguration.build);
