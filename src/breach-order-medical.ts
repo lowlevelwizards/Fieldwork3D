@@ -207,7 +207,7 @@ export function createMedicalOrderHandler(port:OrderExecutionPort){
         spendMedicalSupply(a.medicalSupplies,supply);
         const message=bleedingRate(patient.medical)>0?
           patient.name+' — WOUND TREATED · STILL BLEEDING':patient.name+' — BLEEDING CONTROLLED';
-        battleEvent(s,'interaction',a,patient.p,message);
+        battleEvent(s,'interaction',a,patient.p,a.name+' TREATED '+message,{action:'medical-treatment',targetId:patient.id,contributorId:a.id});
         notify(s,message);
       }
       pop(a);
