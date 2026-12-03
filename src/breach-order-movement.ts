@@ -380,10 +380,9 @@ export function createMovementOrderHandler(port:OrderExecutionPort){
     // ordinary walk; explicit RUN/sprint, door entries, and carriers
     // retain their existing independent physical authority.
     const escorted=!running&&n.kind==='move'&&
-      !n.entryDoorId&&!n.stackDoorId&&s.mission==='extract'&&
-      s.rescue?.following===a.id?
-      s.civilians.find(c=>c.rescueTarget&&c.following===a.id&&
-        c.health>0&&!c.carriedById)??null:null;
+      !n.entryDoorId&&!n.stackDoorId?
+      s.civilians.filter(c=>c.following===a.id&&c.state==='escorted'&&c.health>0&&!c.carriedById)
+        .sort((x,y)=>escortWalkMultiplier(a,x)-escortWalkMultiplier(a,y))[0]??null:null;
     // Restrained suspects remain red TeamActors; only the owner of an
     // authored ESCORT walks gently enough to keep a real person behind.
     // Existing RUN and squad-entry ownership retain their original speeds.
