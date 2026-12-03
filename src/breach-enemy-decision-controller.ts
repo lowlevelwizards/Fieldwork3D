@@ -27,6 +27,7 @@ import {observeSuspicion,exhaustSuspicionSearch} from './breach-ai-suspicion.ts'
 import {bestBelief,addObservation} from './breach-awareness.ts';
 import {reconcileEnemyIntent,reconcileEnemyPosture} from './breach-ai-reconciliation.ts';
 import {chooseCombatAction,rememberedAreaResponse} from './breach-ai-combat.ts';
+import {npcAreaResponseProfile} from './breach-ai-pressure-policy.ts';
 import {shouldSeekHoldCover} from './breach-ai-tactical-response.ts';
 import {reportToListener} from './breach-communication.ts';
 import {missionGroupResponse} from './breach-ai-coordination.ts';
@@ -119,6 +120,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
  const world=sessionWorldGeometry(s);
   if(!activeCombatant(a))return;
   if(a.coordinationRole&&s.seconds>=a.coordinationUntil)clearNpcCoordination(a,true);
+  const priorRole=a.coordinationRole;
   // Sound events expire quickly. The optional muzzle-clearance early return
   // must not consume away an actionable noise before the guard can react.
   const strongest=scanEnemySoundEvidence(s,a);
@@ -405,9 +407,10 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
     const selected=contestedDoorChoice(a.p,s.doors,strongest,{
       personality:a.personality,identity:a.npcIdentity,morale:a.morale,
       suppression:a.suppression,ammunition:a.magazine,now:s.seconds,
-      lastResponseAt:a.lastEnemyDoorResponseAt??-100});
+      lastResponseAt:a.lastEnemyDoorResponseAt??-100,activeRole:priorRole});
     if(selected){
       const {door,choice}=selected,point=doorCenter(door);
+      const profile=npcAreaResponseProfile(a.personality,a.npcIdentity,priorRole);
       a.lastEnemyDoorResponseAt=s.seconds;
       const allowed=(action:'hold'|'open')=>doorInteraction({
         target:door,actorId:a.id,actorPosition:a.p,action}).allowed;
@@ -415,13 +418,13 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
         clearNpcSearch(a);clearNpcCoordination(a,true);a.nav=[];a.velocity=0;
         door.heldBy=a.id;a.aim=0;a.lastDoorAt=s.seconds;
         a.lastDoorId=door.id;a.lastDoorMethod='hold';
-        a.enemyDoorReaction={doorId:door.id,kind:'brace',until:s.seconds+2.4,point};
+        a.enemyDoorReaction={doorId:door.id,kind:'brace',until:s.seconds+profile.braceDuration,point};
         battleEvent(s,'door',a,point,a.name+' BRACED '+door.id);
         return;
       }
       if(choice==='area'&&a.reload<=0&&a.pace!=='run'){
         clearNpcSearch(a);clearNpcCoordination(a,true);a.nav=[];a.velocity=0;
-        a.enemyDoorReaction={doorId:door.id,kind:'area',until:s.seconds+1.8,point};
+        a.enemyDoorReaction={doorId:door.id,kind:'area',until:s.seconds+profile.doorAreaDuration,point};
         rotate(a,angle(a.p,point),dt,s);return;
       }
       if(electiveAiWork(s,a,'contested-door-withdrawal')){
@@ -450,7 +453,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
     const estimate=rememberedAreaResponse({awareness:a.awareness,now:s.seconds,
       exhaustedAt:a.suspicion.searchExhaustedAt,personality:a.personality,
       identity:a.npcIdentity,morale:a.morale,suppression:a.suppression,
-      ammunition:a.magazine,visible:false});
+      activeRole:a.coordinationRole,ammunition:a.magazine,visible:false});
     if(estimate){a.velocity=0;rotate(a,angle(a.p,estimate),dt,s);return;}
   }
   // An anonymous sound or secondhand report isn't an instantaneous
