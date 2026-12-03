@@ -4,7 +4,7 @@
  */
 import {type Pt,OPERATOR_RADIUS} from './breach-core.ts';
 import {length,targetAngle,angleDifference} from './breach-plan.ts';
-import {witnessShock,countNearbyEnemyAllies,countRecentlySeenThreats,moraleResponse,fallenAlliesByGroup,enemyPeersByGroup} from './breach-ai-morale.ts';
+import {advanceNpcMorale,witnessShock,countNearbyEnemyAllies,countRecentlySeenThreats,moraleResponse,fallenAlliesByGroup,enemyPeersByGroup} from './breach-ai-morale.ts';
 import {commitSuspectSurrender} from './breach-suspect-compliance.ts';
 import {activeCombatant} from './breach-suspect-operational-state.ts';
 import {attemptNpcWithdrawal} from './breach-ai-task-state.ts';
@@ -50,8 +50,8 @@ export function advanceSimulationActors(s:Session,h:number,
     if(a.health<=0&&a.reload>0){a.reload=0;a.reloadMode=null;}
     a.fireCd=Math.max(0,a.fireCd-h);
     if(a.side==='red'&&activeCombatant(a)){
-      a.morale=Math.min(1,a.morale+h*.006-
-        (a.suppression>.65?h*.075:0));
+      a.morale=advanceNpcMorale(a.morale,a.suppression,h,
+        a.encounterGroupId?a.npcIdentity:undefined);
       // Only a visible nearby casualty affects this actor's resolve.
       for(const fallen of fallenEnemyAllies.get(a.encounterGroupId)??noFallen){
         if(fallen===a||fallen.encounterGroupId!==a.encounterGroupId||
@@ -70,7 +70,8 @@ export function advanceSimulationActors(s:Session,h:number,
       // Nearby members of the same encounter group can steady resolve.
       // Do not pay an extra ally scan every tick for calm defenders.
       const peerSupport=(a.suppression>.25||a.morale<.65)?
-        countNearbyEnemyAllies(a,(groupPeers??=enemyPeersByGroup(s.operators)).get(a.encounterGroupId)??noFallen):0;
+        countNearbyEnemyAllies(a,(groupPeers??=enemyPeersByGroup(s.operators)).get(a.encounterGroupId)??noFallen,
+          a.encounterGroupId?peer=>unobstructed(a.p,peer.p,s,false):undefined):0;
       const threatened=a.suppression>.25||a.morale<.65||
         (a.alert==='retreat'&&a.blockedTime>=2.5);
       const recentThreats=threatened?
