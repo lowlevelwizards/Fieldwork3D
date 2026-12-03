@@ -508,7 +508,8 @@ function deployCampaignContract(){
  config.siteSize.textContent='MAP SIZE · '+model.scale.toUpperCase();
  config.resetContract(job);
  if(job.recoveryOperatorId&&
-    !installMissingPersonRecovery(config.getSession(),job.recoveryOperatorId)){
+    !installMissingPersonRecovery(config.getSession(),job.recoveryOperatorId,
+     model.campaign.operators.find(o=>o.id===job.recoveryOperatorId)?.appearanceSeed)){
   void showFieldworkNotice('Recovery mission unavailable',
    'Unable to establish a transportable casualty at this site.');
   showCampaignHome();return;
