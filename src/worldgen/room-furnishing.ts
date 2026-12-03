@@ -1,3 +1,4 @@
+import {planResidentialFurnishing,householdZoneKey} from './residential-furnishing.ts';
 import {selectRoomComposition} from './room-composition-variants.ts';
 import {roomContainsRectangle,roomFloorArea} from './room-footprint.ts';
 import {zoneAllocationOrder,zoneHasSignature} from './zone-furnishing-allocation.ts';
@@ -240,6 +241,7 @@ export function furnishRooms(site:Site,seed:number):Site{
  const reserved:Pt[]=[...site.spawn,...site.enemies,site.objective,site.extract];
  // Integrated kitchen equipment is reserved as a practical continuous work line.
  output.push(...planKitchenWorklines(site,output));
+ output.push(...planResidentialFurnishing(site,output));
  // Reserve a complete bar installation BEFORE generic furnishing occupies the
  // useful circulation-adjacent space. Only compatible dining plans receive one.
  if(site.archetype==='restaurant'&&
@@ -357,7 +359,7 @@ export function furnishRooms(site:Site,seed:number):Site{
   const available=specialized??variant?.items??defaultItems;
   const placed:Obstacle[]=[];
   const zoneRooms=site.rooms.filter(r=>r.kind==='room'&&
-     (r.zoneId??r.id)===zone);
+     (site.residentialDesign===1?householdZoneKey(r)===householdZoneKey(room):(r.zoneId??r.id)===zone));
   const compact=room.w<108||room.h<104;
   const roomItems=compact?available.slice(0,1):available;
   // Complete required functional groups in single-cell zones. Multi-cell
@@ -398,6 +400,9 @@ export function furnishRooms(site:Site,seed:number):Site{
   // an exam bed in a clinic), but never force large furniture inside them.
   if(room.w<72||room.h<72)continue;
   for(const [i,item] of equipment.entries()){
+   if(site.residentialDesign===1&&['kitchen','bedroom','bathroom','half-bath','living','dining','studio'].includes(room.purpose??'')&&
+     ['fridge','stove','sink','counter','bed','nightstand','dresser','wardrobe','shower','bathtub','toilet','sofa','tv-stand','coffee-table','dining-table'].includes(item.id)&&
+     output.some(o=>o.fixture===item.id&&zoneRooms.some(r=>o.x>r.x&&o.x<r.x+r.w&&o.y>r.y&&o.y<r.y+r.h)))continue;
    if(zoneHasSignature(room,zoneRooms,item.id,[...output,...placed]))continue;
    const asset=propDefinition(item.id);
    if(!asset||!asset.solid){furnishingIssues.push({roomId:room.id,fixture:item.id,reason:'missing-solid-asset'});continue;}
