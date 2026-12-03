@@ -5,7 +5,7 @@ import {roomContainsPoint,roomContainsRectangle} from './room-footprint.ts';
 import type {Site,Room} from '../breach-site.ts';
 import type {Obstacle,Pt} from '../breach-core.ts';
 import {geometryCirculationReservations} from './geometry-circulation.ts';
-import {overlapsCirculationReservation,type CirculationReservation} from './circulation-reservations.ts';
+import {circulationReservations,overlapsCirculationReservation,type CirculationReservation} from './circulation-reservations.ts';
 import {fixtureServiceClear} from './fixture-service-clearance.ts';
 import {SERVICE_COUNTERS,counterApproachFor} from './service-counter-access.ts';
 export type QuarterTurn=0|1|2|3;
@@ -70,7 +70,7 @@ function legal(site:Site,out:readonly Obstacle[],index:number,r:Room,turn:Quarte
 }
 export function orientFurnishings(site:Site,items:readonly Obstacle[]):Obstacle[]{
  const out=items.map(o=>({...o}));
- const reservations=geometryCirculationReservations(site);
+ const reservations=site.architecturalTransitions===1?circulationReservations(site):geometryCirculationReservations(site);
  for(let i=0;i<out.length;i++){
   const item=out[i],fixture=item.fixture??'';
   if(!directional.has(fixture))continue;
