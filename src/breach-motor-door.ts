@@ -330,6 +330,11 @@ export function handleMotorDoor(
       hooks.hear(s,doorCenter(doorAhead),125,'door');
       hooks.notify(s,a.name+' OPENED '+doorAhead.id);
     }
+    // A closing leaf can be physically stalled near its open end while
+    // open=false. Its fraction does not mean an implicit OPEN has finished.
+    // Retain the lawful opening clock until the requested direction changes;
+    // otherwise the >=.72 fast path clears the timer every tick.
+    if(!doorAhead.open)return {paused:true,closed:false};
     if((doorAhead.openFraction??0)<.72){
       // Hinge can be body-obstructed at 57–65% for many seconds.
       // Once its angular motor has truly STOPPED, let the single existing
