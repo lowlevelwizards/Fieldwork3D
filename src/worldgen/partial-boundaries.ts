@@ -4,7 +4,7 @@
 import type {Site} from '../breach-site.ts';
 import {pointToSegment,type Obstacle,type Pt} from '../breach-core.ts';
 import {openSpaceSeams} from './spatial-design.ts';
-import {boundaryPolicy,boundaryLength,boundaryMid} from './architectural-boundaries.ts';
+import {boundaryPolicy,boundaryLength} from './architectural-boundaries.ts';
 import {circulationReservations,overlapsCirculationReservation} from './circulation-reservations.ts';
 const overlaps=(a:Obstacle,b:Obstacle)=>Math.abs(a.x-b.x)<(a.w+b.w)/2+6&&Math.abs(a.y-b.y)<(a.h+b.h)/2+6;
 export function addPartialBoundaries(site:Site,seed:number):Site{
