@@ -123,9 +123,9 @@ export function weaponHandlingModifiers(configuration?:WeaponConfiguration):Weap
  const collapsed=a.configuration.stockPosition==='collapsed';
  const sightSystem=configuredSight(a.mounted.optic.id,platform?.sight??'irons');
  const handling:WeaponHandlingModifiers={
-  turn:clamp(1/(1+(i-1)*.24)*(stock==='stock-compact'?1.055:
+  turn:clamp(1/(1+(i-1)*.29)*(stock==='stock-compact'?1.055:
    stock==='stock-extended'?.975:1)*(platform?.turn??1)*(folded?1.105:collapsed?1.045:1),.82,1.23),
-  acquisition:clamp((1+(i-1)*.22)*(stock==='stock-compact'?.97:
+  acquisition:clamp((1+(i-1)*.27)*(stock==='stock-compact'?.97:
    stock==='stock-extended'?1.035:1)*
    (platform?.acquisition??1)*(folded?1.105:collapsed?1.025:1),.84,1.30),
   recovery:clamp((muzzle==='muzzle-brake'?1.17:1)*
