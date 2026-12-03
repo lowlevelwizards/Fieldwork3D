@@ -590,7 +590,12 @@ function fire(s:Session,a:TeamActor,dt:number){
   if(a.flashUntil>s.seconds){a.aim=0;return;}
   // R8B: tactical HOLD/WITHDRAW must actually cease shooting. These
   // decisions originate in direct observations, not remembered targets.
-  if(a.side==='red'&&contactTactic(a.combatChoice,false).holdFire){
+  const doorReaction=a.side==='red'&&a.alert!=='retreat'&&
+    (a.enemyDoorReaction?.until??0)>s.seconds?a.enemyDoorReaction:undefined;
+  if(doorReaction?.kind==='brace'){a.aim=0;return;}
+  const doorArea=doorReaction?.kind==='area'?doorReaction.point:null;
+  if(a.side==='red'&&contactTactic(a.combatChoice,false).holdFire&&
+     !(doorArea&&a.combatChoice==='hold')){
     a.aim=Math.max(0,a.aim-dt*.25);return;
   }
   if(a.side==='blue'){
@@ -616,7 +621,7 @@ function fire(s:Session,a:TeamActor,dt:number){
   if(a.side==='red'&&!sidearm&&!visible.length&&a.velocity<5&&
      a.alert!=='retreat'&&!a.fireRetreatTarget&&
      (a.doorStunUntil??0)<=s.seconds&&!a.traversalPending){
-    const estimate=rememberedAreaResponse({awareness:a.awareness,now:s.seconds,
+    const estimate=doorArea??rememberedAreaResponse({awareness:a.awareness,now:s.seconds,
       exhaustedAt:a.suspicion?.searchExhaustedAt??-Infinity,personality:a.personality,
       identity:a.npcIdentity,morale:a.morale,suppression:a.suppression,
       ammunition:a.magazine,visible:false});
