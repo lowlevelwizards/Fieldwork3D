@@ -45,7 +45,7 @@ export function industrialPrimaryGroups(site:Site):PrimaryComposition[]{
  });
 }
 const related:Record<string,readonly string[]>={'tool-chest':['vehicle-lift','workbench'],'tool-rack':['workbench','vehicle-lift'],'parts-bin':['parts-counter','rack','shelf'],'box':['packing-station','workbench'],'storage-tote':['packing-station','rack'],'office-chair':['desk','reception-desk','control-panel'],'control-panel':['generator','tank']};
-function score(role:string,o:Obstacle,r:Room,prior:readonly Obstacle[]):number{
+export function industrialCompositionScore(role:string,o:Obstacle,r:Room,prior:readonly Obstacle[]):number{
  const edge=Math.min(o.x-o.w/2-r.x,r.x+r.w-o.x-o.w/2,o.y-o.h/2-r.y,r.y+r.h-o.y-o.h/2);
  const center={x:r.x+r.w/2,y:r.y+r.h/2},f=facing[o.orientation??0];
  const dist=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -58,7 +58,7 @@ function score(role:string,o:Obstacle,r:Room,prior:readonly Obstacle[]):number{
 }
 export function planIndustrialFurnishing(site:Site,existing:readonly Obstacle[]):Obstacle[]{
  if(site.industrialDesign!==1||!isIndustrialArchitecture(site.archetype))return [];
- return planPrimaryCompositions(site,existing,{groups:industrialPrimaryGroups(site),alternativePenalty:65,score,legal:(r,o,all)=>industrialFixtureLegal(site,r,o,all)});
+ return planPrimaryCompositions(site,existing,{groups:industrialPrimaryGroups(site),alternativePenalty:65,score:industrialCompositionScore,legal:(r,o,all)=>industrialFixtureLegal(site,r,o,all)});
 }
 export function industrialSignaturePresent(site:Site,room:Room,id:string,objects:readonly Obstacle[]):boolean{
  if(site.industrialDesign!==1)return false;
