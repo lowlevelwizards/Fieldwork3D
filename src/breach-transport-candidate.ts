@@ -21,7 +21,7 @@ export function nearestTransportCandidate(s:QueryState,
  const options:{p:Pt;value:TransportCandidate}[]=[];
  for(const friend of s.operators){
   if(friend.id===operator.id||friend.side!=='blue'||friend.health>0||
-     friend.surrendered||
+     friend.surrendered||friend.deathAt!=null||
      (friend.carriedById&&friend.carriedById!==operator.id))continue;
   options.push({p:friend.p,value:{
     id:friend.id,name:friend.name,kind:'squad'}});
@@ -34,12 +34,10 @@ export function nearestTransportCandidate(s:QueryState,
   options.push({p:person.p,value:{
     id:person.id,name:label,kind:'civilian'}});
  }
- if(s.missionType==='capture'&&s.captureTarget){
-  const captive=s.operators.find(a=>a.id===s.captureTarget&&
-   a.side==='red'&&a.health<=0&&visible(a.p)&&
-   (!a.carriedById||a.carriedById===operator.id));
-  if(captive)options.push({p:captive.p,value:{
-    id:captive.id,name:'CAPTURE TARGET',kind:'capture'}});
+ for(const captive of s.operators){
+  if(captive.side!=='red'||captive.health>0||captive.deathAt!=null||!visible(captive.p)||
+    (captive.carriedById&&captive.carriedById!==operator.id))continue;
+  options.push({p:captive.p,value:{id:captive.id,name:captive.id===s.captureTarget?'CAPTURE TARGET':'SUSPECT CASUALTY',kind:'capture'}});
  }
  options.sort((a,b)=>dist(operator.p,a.p)-dist(operator.p,b.p)||
    a.value.id.localeCompare(b.value.id));
