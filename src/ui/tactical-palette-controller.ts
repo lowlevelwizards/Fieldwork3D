@@ -560,6 +560,9 @@ export function createTacticalPaletteController(config:{
     secondaryReloadAvailable:!!secondaryKit?.weapon&&
       !!selectAccessibleSecondaryMagazine(secondaryKit),
     doorOpen:!!door&&(door.openFraction??(door.open?1:0))>=.98,
+    // Do not disclose damage on an unobserved distant door.
+    doorLatchBroken:!!door?.latchBroken&&liveVisibility(state,doorCenter(door)),
+    doorKickable:!!door&&door.kind!=='sliding'&&door.kind!=='shutter',
     doorPartial:!!door&&(door.openFraction??(door.open?1:0))>.08&&
       (door.openFraction??(door.open?1:0))<.98,
     availableTools:door?equippedEntryMethods(a.equipment)
