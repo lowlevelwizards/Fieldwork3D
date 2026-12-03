@@ -520,7 +520,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   if(casualties.has(o.id)&&evacuated.has(o.id))careerEvents.push({
     id:r.id+'-'+o.id+'-aftercare',day:c.day,operatorId:o.id,
     operationId:r.id,kind:'casualty-aftercare',
-    detail:r.handedOverIds?.includes(o.id)?'Transferred to medical support on scene · '+aftercareDescription(aftercare):aftercareDescription(aftercare)});
+    detail:r.handedOverIds?.includes(o.id)?'Transferred to medical support on scene · '+aftercareDescription(aftercare).replace('physically evacuated','received into medical care'):aftercareDescription(aftercare)});
   const base={...o,
    // Missing is not recovered, discharged or confirmed dead. Preserve the
    // veteran until a future verified recovery pathway exists.
