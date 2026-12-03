@@ -42,7 +42,7 @@ test('STOP: known followers can be told to hold within voice range; strangers ca
    'stop-following','extract',()=>false,()=>true),following,
    'an existing escort remains known even without present visual sight');
  assert.equal(nearestContextCivilian([following],from,
-   'stop-following','secure',()=>true,()=>true),null);
+   'stop-following','secure',()=>true,()=>true),following);
  assert.equal(nearestContextCivilian([following],from,
    'stop-following','extract',()=>true,()=>false),null);
  assert.equal(nearestContextCivilian([unassigned],from,
