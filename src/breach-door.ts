@@ -237,7 +237,7 @@ export function pushDoor(d:Door,force:number):boolean{
  // Body contact should request the full physically attainable opening,
  // not inch the desired stop upward 0.028 per frame while the operator
  // stands still. The motor still sweeps against walls, cover, and actors.
- if((d.openFraction??0)>=.08&&force>0)
+ if(((d.openFraction??0)>=.08||d.latchBroken&&d.open)&&force>0)
    d.pushTarget=PUSHED_OPEN_LIMIT;
  d.angularVelocity=Math.max(-5.5,Math.min(5.5,
    (d.angularVelocity??0)+force/Math.max(.35,d.resistance??1)));
@@ -462,7 +462,7 @@ export function pressDoorOnBodyAttempt(from:Pt,to:Pt,doors:Door[],
   for(const door of doors){
     if(door.kind==='shutter'||door.kind==='sliding'||
        door.wedged||door.heldBy||
-       (door.openFraction??0)<.08)continue;
+       ((door.openFraction??0)<.08&&!(door.latchBroken&&door.open)))continue;
     const panel=doorLeafSegment(door);
     // A hinged door can only be pushed farther OPEN in the direction its
     // leaf is actually rotating. Opposite-side contact must not drive the
