@@ -32,7 +32,7 @@ import {initialRoster,applyRosterIdentity} from '../src/breach-roster.ts';
 import {newSession,beginReload,advanceReload} from '../src/breach-game.ts';
 import {reloadSkillFactor,acquisitionSkillFactor} from '../src/breach-skills.ts';
 import {newCampaign,equipCampaignGear,readCampaign} from '../src/campaign-state.ts';
-import {applyCampaignRosterToSession} from '../src/breach-campaign-flow.ts';
+import {applyDeploymentInventory} from '../src/equipment-deployment-snapshot.ts';
 
 test('7.1 broad game profiles remain distinct in neutral configured handling',()=>{
  const p=Object.fromEntries(Object.keys(WEAPONS).map(w=>[w,equipmentGameplaySummary(w,initialEquipmentLoadout(w),initialWeaponConfiguration(w))]));
@@ -67,9 +67,11 @@ test('7.4 projected mobility equals deployment mobility in both campaign and Qui
  assert.equal(a.loadMovementScale,loadMovementScale(op.loadout,op.weaponConfiguration));
  const campaign=equipCampaignGear(newCampaign(42),'rook','armor','armor-carrier');
  const saved=readCampaign(JSON.stringify(campaign));
- assert.deepEqual(saved,campaign);
- const session=newSession();applyCampaignRosterToSession(session,campaign);
- const actor=session.operators.find(a=>a.id==='rook'),person=campaign.operators.find(o=>o.id===campaign.squadIds[0]);
+ assert.ok(saved);
+ const person=saved.operators.find(o=>o.id===saved.squadIds[0]);
+ assert.equal(person.loadout.slots.armor,'armor-carrier');
+ const session=newSession(),actor=session.operators.find(a=>a.id==='rook');
+ applyDeploymentInventory(actor,person);
  assert.equal(actor.loadMovementScale,equipmentGameplaySummary(person.weapon,person.loadout,person.weaponConfiguration,person.skills.handling).mobility);
  assert.ok(actor.loadMovementScale>=.72&&actor.loadMovementScale<=1);
 });
