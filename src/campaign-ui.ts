@@ -28,7 +28,7 @@ import {factionReference} from './faction-reference-catalog.ts';
 import {dispatchDepartmentView} from './dispatch-department-view.ts';
 import {catalogWeaponOfferings,catalogWeaponIssueOptions,ownedCatalogWeaponName}
  from './campaign-weapon-procurement.ts';
-import {SKILL_NAMES,canAffordCampaignPurchase,campaignRecruitCost,
+import {SKILL_NAMES,canAffordCampaignPurchase,campaignRecruitCost,campaignRecruitBlock,campaignRecruitCandidate,
  armorRepairCost,weaponServiceCost,canApplyCampaignKitPreset,campaignKitWeaponAvailable,campaignCatalogPresetIssueChoices}
  from './campaign-state.ts';
 import {initialArmorIntegrity} from './equipment-armor.ts';
@@ -1217,11 +1217,19 @@ export class CampaignScreen{
   const recruit=button('RECRUIT OPERATOR · '+
    (recruitCost===0||isDispatchPilot(c)&&effectiveDispatchSetup(c).economy==='unlimited'?
     'NO CHARGE':recruitCost+' CR'),this.handlers.recruit);
-  recruit.disabled=c.operators.length>=32||c.operators.filter(o=>o.status!=='lost'&&o.status!=='retired').length>=8||
-   !canAffordCampaignPurchase(c,recruitCost)||!!c.activeContractId;
+  const recruitBlock=campaignRecruitBlock(c);
+  recruit.disabled=!!recruitBlock;
+  const recruitment=node('div','campaign-recruitment-candidate');
+  if(recruitBlock)recruitment.append(node('p','campaign-note',recruitBlock));
+  else{
+   const candidate=campaignRecruitCandidate(c);
+   recruitment.append(node('strong','',candidate.serviceName??candidate.callsign),
+    node('p','campaign-note',candidate.background+' · '+personnelProfile(candidate).disposition));
+  }
+  recruitment.append(recruit);
   if(isDispatchPilot(c)){
    const personnelDetail=node('details','campaign-personnel-reserve-route');
-   personnelDetail.append(node('summary','','RESERVES & RECRUITMENT · '+reserves.length),reserveRail,recruit);
+   personnelDetail.append(node('summary','','RESERVES & RECRUITMENT · '+reserves.length),reserveRail,recruitment);
    focusCampaignDetail(personnelDetail,'RESERVES & RECRUITMENT');
    personnelDetail.addEventListener('toggle',()=>{if(personnelDetail.open)this.portraits.paint(this.root,c);});
    personnel.append(personnelDetail);
@@ -1229,7 +1237,7 @@ export class CampaignScreen{
     const recover=button('STAND DOWN · ADVANCE ONE DAY',this.handlers.standDown,'campaign-primary');
     recover.disabled=!!c.activeContractId;personnel.append(recover);
    }
-  }else personnel.append(recruit);
+  }else personnel.append(recruitment);
   const notice=node('p','campaign-note',c.history.length?
    'LAST OPERATION: '+c.history[c.history.length-1].grade+' · '+c.history[c.history.length-1].outcome.toUpperCase():
    'No operations completed. Select your first contract.');
@@ -1640,7 +1648,12 @@ export class CampaignScreen{
     metrics.append(node('span','',operator.missions+' DEPLOYMENTS'),
      node('span','',operator.successful+' SUCCESSES'));
     record.append(identity,metrics);
-    const history=node('details','campaign-inline-service');history.append(node('summary','','SERVICE RECORD'));
+    const history=node('details','campaign-inline-service');history.append(node('summary','','SERVICE RECORD'),
+     node('p','campaign-note',operator.background+' · '+personnelProfile(operator).experience));
+    for(const link of sharedService(c,operator.id).slice(0,3)){
+     const teammate=c.operators.find(p=>p.id===link.id);
+     history.append(node('p','campaign-note',(teammate?.serviceName??teammate?.callsign??link.id)+' · '+link.count+' shared operations'+(link.rescues?' · '+link.rescues+' verified recoveries':'')));
+    }
     for(const event of c.journal.filter(e=>e.operatorId===operator.id).slice(-12).reverse())history.append(node('p','campaign-note','DAY '+event.day+' · '+event.detail));
     record.append(history);archive.append(record);
    }
