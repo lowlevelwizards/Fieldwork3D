@@ -15,3 +15,12 @@ B (7.3–7.6): protection/readiness, bounded burden, secondary/attachment and sk
 C (7.7–7.8): presentation, focused checks, manual play acceptance, release only after previous Pages build verified.
 
 No new gun models, item tiers, save schema, micromanagement, or real-world ballistic claims. Game quantities are abstract.
+
+## First rolling implementation batch
+- 7.1–7.2: modest fictional class timing and configured inertia contrasts; no changes to ammo, damage, collision or firing authorization.
+- 7.3: explicit protection profile matching existing armor classes and integrity. Cosmetic plate styles remain cosmetic; explicit separate light/heavy issue tiers are a follow-up, not silently migrated.
+- 7.4: bounded additional catalog bulk in the existing mobility scale; no movement below the current floor. Primary magazine mass and distribution are not newly modeled.
+- 7.5: existing attachment/secondary gameplay authority is reused in summaries; no new secondary timing or inventory mutation.
+- 7.6: shared acquisition skill factor and modest manipulation-only reload skill factor. Physical access remains unchanged.
+- 7.7: role/trade-off hints in quick kit and current gear; shared gallery adds relative handling pips for equipped weapon, mobility comparisons for armor/head choices, and role descriptions where candidate class is known.
+- 7.8: dedicated acceptance workflow; typecheck, selected regression suite, build. Browser/device playtest and release verification still required.
