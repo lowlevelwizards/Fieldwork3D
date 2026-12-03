@@ -28,3 +28,9 @@ test('R5.4 visible caution escalates when same person points weapon at witness',
  assert.notEqual(c.lastEvidenceId,prior);
  assert.ok(c.fear>=.56,'observed pointed weapon causes actual fear');
 });
+
+test('Step 4: actual weapon facing, not torso orientation, drives visible threat classification',()=>{
+ const armed=person('blue');
+ assert.equal(witnessedCivilianThreat({...armed,heading:Math.PI,weaponYaw:0,aim:.9},p(0,0),9),'caution');
+ assert.equal(witnessedCivilianThreat({...armed,heading:0,weaponYaw:Math.PI,aim:.9},p(0,0),9),'alarm');
+});

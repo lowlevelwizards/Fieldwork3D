@@ -74,3 +74,21 @@ test('R2.3: armed activity assignment never promises an unimplemented action',()
   }
  }
 });
+
+test('Step 4: ordinary occupants and observation posts differ inside the same prepared incident',()=>{
+ const site={rooms:[{kind:'room',id:'r',x:0,y:0,w:180,h:180}],cover:[],doors:[]};
+ const person={id:'a',role:'occupant',position:{x:50,y:50},heading:.4,activity:'idle',readiness:'attentive'};
+ const assigned={...person,id:'b',role:'sentry'};
+ const result=assignEncounterActivities(site,[person,assigned],'defensive',25);
+ assert.equal(result[0].readiness,'alerted');assert.equal(result[1].readiness,'prepared');
+ assert.equal(result[0].activity,'idle');assert.equal(result[1].activity,'watching');
+ assert.deepEqual(result.map(x=>x.position),[person.position,assigned.position]);
+ assert.deepEqual(result,assignEncounterActivities(site,[person,assigned],'defensive',25));
+});
+test('Step 4: polygon corner outside real room never supplies a false local observation post',()=>{
+ const site={rooms:[{kind:'room',id:'r',x:0,y:0,w:200,h:200,
+   polygon:[{x:0,y:0},{x:200,y:0},{x:0,y:200}]}],
+  cover:[],doors:[{a:{x:145,y:150},b:{x:165,y:150}}]};
+ const actor={id:'s',role:'sentry',position:{x:80,y:80},heading:.72,activity:'idle',readiness:'prepared'};
+ assert.equal(assignEncounterActivities(site,[actor],'guarded',9)[0].heading,.72);
+});

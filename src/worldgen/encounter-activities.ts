@@ -2,6 +2,8 @@
 import type {Site} from '../breach-site.ts';
 import type {EncounterActorSpec,EncounterPremise,EncounterActivity,EncounterReadiness} from './encounter-types.ts';
 import {encounterRng} from './encounter-rng.ts';
+import {roomContainsPoint,roomBoundarySegments} from './room-footprint.ts';
+import {pointToSegment} from '../breach-core.ts';
 const dist=(a:{x:number;y:number},b:{x:number;y:number})=>Math.hypot(a.x-b.x,a.y-b.y);
 const facing=(from:{x:number;y:number},to:{x:number;y:number},fallback:number)=>
  dist(from,to)>8?Math.atan2(to.y-from.y,to.x-from.x):fallback;
@@ -14,19 +16,18 @@ export function assignEncounterActivities(site:Site,actors:EncounterActorSpec[],
  const alert=premise==='incident'||premise==='disturbance';
  return actors.map(a=>{
   const p=a.position;
-  const room=site.rooms.find(r=>r.kind==='room'&&p.x>=r.x&&p.x<=r.x+r.w&&
-   p.y>=r.y&&p.y<=r.y+r.h);
+  const room=site.rooms.find(r=>r.kind==='room'&&roomContainsPoint(r,p));
   const furniture=site.cover.filter(c=>c.fixture&&room&&
-    c.x>=room.x&&c.x<=room.x+room.w&&c.y>=room.y&&c.y<=room.y+room.h)
+    roomContainsPoint(room,c))
    .sort((b,c)=>dist(p,b)-dist(p,c));
   const near=furniture.find(x=>dist(p,x)<90);
   // A nearby object may orient a neutral idle pose, but is not evidence
   // that the armed actor can physically work, sit or operate the fixture.
   // An observation post faces a real nearby opening, never the nearest
   // unrelated facade/door across an unseen wing of the generated building.
-  const local=(q:{x:number;y:number})=>!!room&&
-    q.x>=room.x-7&&q.y>=room.y-7&&
-    q.x<=room.x+room.w+7&&q.y<=room.y+room.h+7;
+  const local=(q:{x:number;y:number})=>!!room&&(room.polygon?
+    roomContainsPoint(room,q)||roomBoundarySegments(room).some(edge=>pointToSegment(q,edge)<=7):
+    q.x>=room.x-7&&q.y>=room.y-7&&q.x<=room.x+room.w+7&&q.y<=room.y+room.h+7);
   const closeDoor=site.doors.map(d=>({
     x:(d.a.x+d.b.x)/2,y:(d.a.y+d.b.y)/2
   })).filter(q=>local(q)&&dist(p,q)<155)
@@ -57,6 +58,11 @@ export function assignEncounterActivities(site:Site,actors:EncounterActorSpec[],
    // Only real observation of a nearby fixture is represented. No
    // fictitious working tools, seating, or conversations are generated.
    activity='idle';
+   // A building prepared for danger does not make every occupant a
+   // dedicated observation post. Only assigned guards/reserves retain
+   // the highest pre-contact readiness; ordinary people are alert but
+   // not already committed to an imagined opponent.
+   if(prepared)readiness='alerted';
    if(premise==='hideout')readiness=rng()<.25?'relaxed':'attentive';
    if(near){
     heading=facing(p,near,heading);

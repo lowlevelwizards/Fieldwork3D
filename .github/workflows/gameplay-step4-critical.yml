@@ -1,0 +1,81 @@
+name: Gameplay Step 4 human behavior critical
+on:
+  pull_request:
+    paths:
+      - 'src/breach-ai-*.ts'
+      - 'src/breach-enemy-decision-controller.ts'
+      - 'src/breach-simulation-actor-phase.ts'
+      - 'src/breach-civilian-response.ts'
+      - 'src/breach-civilian-movement.ts'
+      - 'src/breach-suspect-compliance.ts'
+      - 'src/worldgen/encounter-activities.ts'
+      - 'scripts/verify-step4-behavior-pair.mjs'
+      - '.github/workflows/gameplay-step4-critical.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: gameplay-step4-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - name: Typecheck and focused human behavior regressions
+        run: |
+          npm run check
+          node --experimental-strip-types --test tests/ea-foundation.test.mjs tests/eb-foundation.test.mjs tests/breach-roadmap3-ai-visual.test.mjs tests/breach-roadmap2-acoustic-perception.test.mjs tests/breach-roadmap4-ai-reconciliation.test.mjs tests/tactical-integration-06-investigation.test.mjs tests/performance-r3-r4-combat-morale.test.mjs tests/civilian-b4-response.test.mjs tests/civilian-r2-behavior.test.mjs tests/release5-civilian-danger.test.mjs tests/performance-p2-11-civilian-cadence.test.mjs tests/civilian-voice-escort-controls.test.mjs tests/worldgen-encounter-activities.test.mjs tests/worldgen-encounter-sparse-e5a.test.mjs tests/worldgen-encounter-integration.test.mjs tests/dispatch-d15-suspect-restraint.test.mjs tests/dispatch-d15-opportunity-escape-rearm.test.mjs
+      - name: Production build
+        run: npm run build
+  paired:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Resolve actual tested merge parent
+        id: tested-base
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            echo "sha=$(git rev-parse HEAD^1)" >> "$GITHUB_OUTPUT"
+          else
+            echo "sha=d753c4ff30f54b995b59fd55bd07081cf180de42" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.tested-base.outputs.sha }}
+          path: step4-base
+      - name: Matched seeded fixed-clock trials, repeat candidate
+        run: |
+          mkdir -p artifacts/step4
+          ln -s "$PWD/node_modules" step4-base/node_modules
+          set +e
+          (cd step4-base && EA_REVISION=$(git rev-parse HEAD) EA_OUTPUT="$GITHUB_WORKSPACE/artifacts/step4/base.json" node --experimental-strip-types scripts/audit-ea0-enemy-baseline.mjs --quick)
+          base_status=$?
+          EA_REVISION="$GITHUB_SHA" EA_OUTPUT=artifacts/step4/candidate.json node --experimental-strip-types scripts/audit-ea0-enemy-baseline.mjs --quick
+          candidate_status=$?
+          EA_REVISION="$GITHUB_SHA" EA_OUTPUT=artifacts/step4/repeat.json node --experimental-strip-types scripts/audit-ea0-enemy-baseline.mjs --quick
+          repeat_status=$?
+          set -e
+          echo "Original physical harness exit: base=$base_status candidate=$candidate_status repeat=$repeat_status"
+          test "$candidate_status" -eq "$repeat_status"
+          if [ "$base_status" -eq 0 ]; then test "$candidate_status" -eq 0; fi
+          node scripts/verify-step4-behavior-pair.mjs artifacts/step4/base.json artifacts/step4/candidate.json artifacts/step4/repeat.json artifacts/step4/pair.json
+          node scripts/compare-ea-baseline.mjs artifacts/step4/base.json artifacts/step4/candidate.json artifacts/step4/metrics.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: step4-behavior-evidence
+          path: artifacts/step4/
+          if-no-files-found: warn

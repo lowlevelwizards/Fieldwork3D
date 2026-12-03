@@ -15,12 +15,17 @@ export function scanEnemyVisualEvidence(s:Session,a:TeamActor,dt:number,
  const visible:TeamActor[]=[];
  let glimpse:TeamActor|null=null;
  for(const b of s.operators){
-  if(b.side!=='blue')continue;
+  if(b.side!=='blue'||b.health<=0)continue;
   if(inSight(a,b,s))visible.push(b);
   if(glimpse===null&&detectedSight(
     a.awareness.visualProgress[b.id]??0))glimpse=b;
  }
  const visualId=visible[0]?.id??null;
+ // A fully settled generated occupant can be surprised again after a
+ // genuine quiet interval. Briefly losing a sightline never rerolls latency.
+ const settled=!!a.encounterGroupId&&!a.contacted&&a.alert==='idle'&&
+   a.suspicion.stage==='unaware'&&a.suspicion.lastEvidenceAt>=0&&
+   s.seconds-a.suspicion.lastEvidenceAt>=12;
  // An unconfirmed person can make a guard curious, but cannot create a
  // target belief, a hostile ID, a squad report or permission to shoot.
  const observation=visualId?visualId:
@@ -39,7 +44,7 @@ export function scanEnemyVisualEvidence(s:Session,a:TeamActor,dt:number,
  advanceSuspicion(a.suspicion,s.seconds,dt,
   a.alert==='investigating'&&!!a.contact);
  if(visualId)maintainVisualContact(a.suspicion,s.seconds);
- if(visible.length&&a.encounterReactionUntil===Number.POSITIVE_INFINITY){
+ if(visible.length&&(a.encounterReactionUntil===Number.POSITIVE_INFINITY||settled)){
   a.encounterReactionStartedAt=s.seconds;
   // Only a directly confirmed actor may set this initial reaction
   // clock; unidentified silhouettes cannot accelerate or delay a shot.

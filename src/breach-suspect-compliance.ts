@@ -25,7 +25,8 @@ export function challengeSuspectDecision(target:Pick<TeamActor,
  // being shot or heavily suppressed. Decisions remain deterministic and
  // use only the existing morale/pressure state, never a per-tick reroll.
  return challengeCompliance(target.morale,target.suppression,target.injuryStage,
-   target.encounterGroupId?target.npcIdentity?.motivation:undefined)?'surrender':'refuse';
+   target.encounterGroupId?target.npcIdentity?.motivation:undefined,
+   target.encounterGroupId?target.npcIdentity:undefined)?'surrender':'refuse';
 }
 export function commitSuspectSurrender(
  s:Session,target:TeamActor,

@@ -31,15 +31,20 @@ test('P2.11 cadence pre-gate is equivalent to the actual response admission for 
  assert.ok(dueTicks>=42&&dueTicks<=46,
   'observer responses remain near the established 120ms cadence');
 });
-test('P2.11 inactive and wounded civilians retain their previous observer clocks',()=>{
+test('Step 4: incapacitated civilians stop sensing; conscious wounded people retain normal cadence',()=>{
  const c=person();
- for(const condition of [{health:1,injuryStage:0},{health:0,injuryStage:3}]){
+ for(const condition of [{health:0,injuryStage:3}]){
   c.health=condition.health;c.injuryStage=condition.injuryStage;
   c.lastSenseAt=0;
   assert.equal(civilianSenseDue(c,1.25),false);
   stepCivilianResponse(c,1.25,1/60,sensoryWorld);
   assert.equal(c.lastSenseAt,0);
  }
+ c.health=1;c.injuryStage=1;c.state='wounded';
+ assert.equal(civilianSenseDue(c,1.25),true);
+ stepCivilianResponse(c,1.25,1/60,sensoryWorld);
+ assert.equal(c.lastSenseAt,1.25);assert.equal(c.state,'wounded');
+ c.lastSenseAt=0;
  // Compliant but physically healthy civilians still perceive evidence
  // before their state-specific early return, exactly as before.
  c.health=2;c.injuryStage=0;c.state='compliant';

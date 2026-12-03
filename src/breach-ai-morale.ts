@@ -3,6 +3,17 @@ export type Resolve='hold'|'withdraw'|'surrender';
 import {npcPressurePolicy,type Temperament} from './breach-ai-pressure-policy.ts';
 export type {Temperament} from './breach-ai-pressure-policy.ts';
 import type {AiMotivation} from './breach-ai-group-profiles.ts';
+import type {NpcIdentity} from './breach-ai-identity.ts';
+/** Existing character traits affect only the rate of resolve recovery/loss.
+ * No hidden roster inputs, random draws, weapon statistics or extra clocks. */
+export function advanceNpcMorale(morale:number,suppression:number,dt:number,
+ identity?:Pick<NpcIdentity,'composure'>):number{
+ const composure=identity&&Number.isFinite(identity.composure)?Math.max(0,Math.min(1,identity.composure)):.5;
+ const recovery=.006*(.8+.4*composure);
+ const pressure=suppression>.65?.075*(1.25-.5*composure):0;
+ const elapsed=Math.max(0,dt);
+ return Math.max(0,Math.min(1,morale+elapsed*recovery-elapsed*pressure));
+}
 export type MoraleContext={nearbyAllies?:number;motivation?:AiMotivation;
  recentlySeenThreats?:number;retreatBlocked?:boolean};
 export function moraleResponse(morale:number,suppression:number,
@@ -44,13 +55,15 @@ export type MoralePeer={
   p:{x:number;y:number}
 };
 export function countNearbyEnemyAllies(
- actor:MoralePeer,roster:readonly MoralePeer[]
+ actor:MoralePeer,roster:readonly MoralePeer[],
+ perceptible?:(peer:MoralePeer)=>boolean
 ):number{
  let nearby=0;
  for(const other of roster){
    if(other===actor||other.side!=='red'||other.health<=0||other.surrendered||
       other.encounterGroupId!==actor.encounterGroupId)continue;
-   if(Math.hypot(other.p.x-actor.p.x,other.p.y-actor.p.y)<130)nearby++;
+   if(Math.hypot(other.p.x-actor.p.x,other.p.y-actor.p.y)<130&&
+     (!perceptible||perceptible(other)))nearby++;
  }
  return nearby;
 }
@@ -77,8 +90,10 @@ export function motivationResolveOffset(motivation?:AiMotivation,supported=false
   motivation==='survive'?-.065:
   motivation==='avoid-capture'?-.045:0;
 }
-export function challengeCompliance(morale:number,suppression:number,injury:number,motivation?:AiMotivation):boolean{
- const resolve=Math.max(0,Math.min(1,morale+motivationResolveOffset(motivation)));
+export function challengeCompliance(morale:number,suppression:number,injury:number,motivation?:AiMotivation,
+ identity?:Pick<NpcIdentity,'composure'>):boolean{
+ const individual=identity&&Number.isFinite(identity.composure)?(Math.max(0,Math.min(1,identity.composure))-.5)*.08:0;
+ const resolve=Math.max(0,Math.min(1,morale+motivationResolveOffset(motivation)+individual));
  const pressure=suppression+Math.min(2,injury)*.11;
  return resolve<=.34||resolve<=.62&&pressure>=.22;
 }
