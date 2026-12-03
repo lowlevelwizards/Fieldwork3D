@@ -115,14 +115,14 @@ function closeSiteChoice(){
 }
 function openSiteChoices(button:HTMLButtonElement,label:string,
  choices:readonly {value:string;label:string;description:string}[],
- selectedValue:string,choose:(value:string)=>void){
+ selectedValue:string,choose:(value:string)=>void,scopeLabel='NEXT SITE'){
  if(siteChoiceOwner===button){closeSiteChoice();return;}
  closeSiteChoice();
  siteChoiceOwner=button;
  button.setAttribute('aria-expanded','true');
  siteChoicePopup.replaceChildren();
  const heading=document.createElement('strong');
- heading.textContent=label+' · NEXT SITE';
+ heading.textContent=label+' · '+scopeLabel;
  siteChoicePopup.append(heading);
  for(const choice of choices){
   const option=document.createElement('button');
@@ -587,7 +587,7 @@ ui.siteLighting.addEventListener('click',()=>{
     else url.searchParams.set('lighting',mode);
     history.replaceState(null,'',url.href);
     config.refreshHud();
-   });
+   },'THIS SITE');
 });
 ui.siteSize.textContent='MAP SIZE · '+config.getScale().toUpperCase();
 // Explicit, touch-friendly choices for next-site rules. This chooser only
