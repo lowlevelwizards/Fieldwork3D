@@ -98,8 +98,27 @@ jobs:
           node scripts/compare-veh-mission-parity.mjs c3-before-missions.json c3-veh-exact-base-missions.json c3-after-missions.json c3-veh-parity.json
       - name: Reject physical map regression
         run: node scripts/compare-release-c0.mjs c3-before-map.json c3-after-map.json c3-map-delta.json
-      - name: Reject exact historic mission world regression (non-vehicle changes)
-        if: ${{ github.head_ref != 'feature/veh-vehicle-overhaul' && github.head_ref != 'feature/veh11-art-refinement' && github.head_ref != 'feature/veh12-identity-palette' }}
+      # Architectural authoring intentionally changes fresh layouts; verify
+      # the established grammar on exact production main and report historic
+      # drift separately. The normal corpus above still requires all new
+      # missions valid. Saved-site replay is checked by AD10d.
+      - name: Checkout exact production base for architectural authoring
+        if: ${{ github.head_ref == 'feature/ad0-ad1-architectural-diversity' }}
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: c3-ad-exact-base
+      - name: Exact established-grammar parity and historical drift attribution
+        if: ${{ github.head_ref == 'feature/ad0-ad1-architectural-diversity' }}
+        run: |
+          ln -s "$PWD/node_modules" c3-ad-exact-base/node_modules
+          cp scripts/audit-release-c11-missions.mjs c3-ad-exact-base/scripts/audit-release-c11-missions.mjs
+          (cd c3-ad-exact-base && node --experimental-strip-types scripts/audit-release-c11-missions.mjs ../c3-ad-exact-base-missions.json)
+          C11_ARCHITECTURE_CONTROL=1 node --experimental-strip-types scripts/audit-release-c11-missions.mjs c3-ad-control-missions.json
+          node scripts/compare-veh-mission-parity.mjs c3-before-missions.json c3-ad-exact-base-missions.json c3-ad-control-missions.json c3-ad-parity.json
+          node scripts/compare-ad-mission-release.mjs c3-ad-exact-base-missions.json c3-after-missions.json c3-ad-modern-delta.json
+      - name: Reject exact historic mission world regression (non-authoring changes)
+        if: ${{ github.head_ref != 'feature/veh-vehicle-overhaul' && github.head_ref != 'feature/veh11-art-refinement' && github.head_ref != 'feature/veh12-identity-palette' && github.head_ref != 'feature/ad0-ad1-architectural-diversity' }}
         run: node scripts/compare-release-c11-missions.mjs c3-before-missions.json c3-after-missions.json c3-mission-delta.json
       - name: TypeScript and production Vite build
         run: npm run build
@@ -119,3 +138,7 @@ jobs:
             c3-vfx-exact-base-delta.json
             c3-veh-exact-base-missions.json
             c3-veh-parity.json
+            c3-ad-exact-base-missions.json
+            c3-ad-control-missions.json
+            c3-ad-parity.json
+            c3-ad-modern-delta.json
