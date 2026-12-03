@@ -627,6 +627,7 @@ function fire(s:Session,a:TeamActor,dt:number){
     const estimate=doorArea??rememberedAreaResponse({awareness:a.awareness,now:s.seconds,
       exhaustedAt:a.suspicion?.searchExhaustedAt??-Infinity,personality:a.personality,
       identity:a.npcIdentity,morale:a.morale,suppression:a.suppression,
+      activeRole:a.coordinationUntil>s.seconds?a.coordinationRole:null,
       ammunition:a.magazine,visible:false});
     if(estimate){a.targetId=null;fireAreaSuppression(s,a,dt,estimate);return;}
   }
