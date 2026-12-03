@@ -1,5 +1,6 @@
 /** Retrospective campaign history; never leaks hidden mission events into live intel. */
 import type {CampaignState,CareerEvent} from './campaign-state.ts';
+import {campaignServiceLinks} from './campaign-personnel.ts';
 import type {BattleEvent} from './breach-combat.ts';
 const NOTE_KINDS=new Set<BattleEvent['kind']>(['wound','down','objective','intel','surrender','door']);
 export function careerEventsForOperation(c:CampaignState,operationId:string,
@@ -19,15 +20,8 @@ export function careerEventsForOperation(c:CampaignState,operationId:string,
  }
  return found.slice(0,18);
 }
-export function sharedService(c:CampaignState,id:string):{id:string;count:number}[]{
- const connections=new Map<string,number>();
- for(const r of c.history){
-  if(!r.participatingIds.includes(id))continue;
-  for(const other of r.participatingIds){
-   if(other===id)continue;
-   connections.set(other,(connections.get(other)??0)+1);
-  }
- }
- return [...connections.entries()].filter(([,count])=>count>=2)
-  .map(([person,count])=>({id:person,count})).sort((a,b)=>b.count-a.count);
+export function sharedService(c:CampaignState,id:string):{id:string;count:number;rescues:number}[]{
+ return campaignServiceLinks(c).filter(l=>(l.a===id||l.b===id)&&(l.count>=2||l.rescues>0))
+  .map(l=>({id:l.a===id?l.b:l.a,count:l.count,rescues:l.rescues}))
+  .sort((a,b)=>b.rescues-a.rescues||b.count-a.count||a.id.localeCompare(b.id));
 }
