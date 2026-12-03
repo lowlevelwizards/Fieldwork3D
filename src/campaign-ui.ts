@@ -419,6 +419,7 @@ export class CampaignScreen{
    const status=unavailable?(p?.status==='lost'?'MISSING':p?.status.toUpperCase()??'UNASSIGNED'):
     p.recoveryDays>0?p.recoveryDays+'D RECOVERY':'READY';
    if(onSelect)content.setAttribute('aria-label',p?'Review '+p.callsign:'Review empty squad slot');
+   content.dataset.readiness=unavailable?'unavailable':p?.recoveryDays?'recovering':'ready';
    const top=node('div','campaign-uxr-slot-top');
    top.append(node('span','','0'+(i+1)),
     node('span',unavailable||p?.recoveryDays?'campaign-uxr-slot-recovering':'',status));
@@ -601,8 +602,11 @@ export class CampaignScreen{
      if(details)details.open=true;
     }
    }
-   for(const tile of slotList.querySelectorAll<HTMLElement>('.campaign-uxr-slot'))
-    tile.dataset.selected=String(tile.dataset.operatorId===id);
+   for(const tile of slotList.querySelectorAll<HTMLElement>('.campaign-uxr-slot')){
+    const selected=tile.dataset.operatorId===id;
+    tile.dataset.selected=String(selected);
+    tile.querySelector('button.campaign-uxr-slot-main')?.setAttribute('aria-pressed',String(selected));
+   }
    for(const tile of reserveRail.querySelectorAll<HTMLElement>('.campaign-uxr-reserve'))
     tile.dataset.selected=String(tile.dataset.operatorId===id);
    if(this.root.isConnected)this.portraits.paint(this.root,c);
@@ -647,10 +651,13 @@ export class CampaignScreen{
     'Inspect '+operator.callsign+' · squad slot '+(slot+1):
     'Choose operator for empty squad slot '+(slot+1));
    const top=node('div','campaign-uxr-slot-top');
+   const unavailable=operator?.status==='lost'||operator?.status==='retired';
+   const slotStatus=!operator?'EMPTY':unavailable?(operator.status==='lost'?'MISSING':'RETIRED'):
+    operator.recoveryDays?operator.recoveryDays+'D RECOVERY':'READY';
+   inspect.dataset.readiness=!operator||unavailable?'unavailable':operator.recoveryDays?'recovering':'ready';
+   inspect.setAttribute('aria-pressed',String(!!operator&&operator.id===selectedId));
    top.append(node('span','','0'+(slot+1)),
-    node('span',operator?.recoveryDays?'campaign-uxr-slot-recovering':'',
-     !operator?'EMPTY':operator.recoveryDays?
-      operator.recoveryDays+'D RECOVERY':'READY'));
+    node('span',unavailable||operator?.recoveryDays?'campaign-uxr-slot-recovering':'',slotStatus));
    // Same committed operator image as introduction and HQ.
    const avatar=node('div','campaign-uxr-slot-avatar');
    avatar.setAttribute('aria-hidden','true');
@@ -935,9 +942,10 @@ export class CampaignScreen{
     skillGlance.append(node('h3','','SKILLS'));
     for(const skill of SKILL_NAMES){
      const value=Math.round(p.skills[skill]*100);
+     const metric=node('div','campaign-skill-metric');
      const line=node('div','campaign-skill');line.append(node('span','',skill.replace(/([A-Z])/g,' $1').toUpperCase()),node('span','',String(value)));
      const bar=node('div','campaign-skill-track');const fill=node('div','campaign-skill-fill');fill.style.width=value+'%';bar.append(fill);
-     skillGlance.append(line,bar);
+     metric.append(line,bar);skillGlance.append(metric);
     }
     tools.insertBefore(skillGlance,equipment);
     if(history.length||colleagues.length||p.distinctions.length){
@@ -3158,7 +3166,12 @@ export class CampaignScreen{
   const objectiveLevel=contractObjectiveIntel(c);
   const intelControls=isDispatchPilot(campaign)?node('div','campaign-case-intel-actions'):card;
   if(isDispatchPilot(campaign))intelligence.append(intelControls);
-  intelControls.append(node('p','campaign-note',
+  if(isDispatchPilot(campaign)){
+   const objectiveFact=node('div','campaign-intel-fact');
+   objectiveFact.dataset.certainty=objectiveLevel;
+   objectiveFact.append(node('span','','Objective location'),node('strong','',objectiveLevel.toUpperCase()));
+   intelControls.append(objectiveFact);
+  }else intelControls.append(node('p','campaign-note',
    'OBJECTIVE INTEL · '+objectiveLevel.toUpperCase()+
    (c.followUpOf?' · LINKED CASE LEAD':'')));
   const cost=objectiveLevel==='unknown'?1:objectiveLevel==='approximate'?2:0;
@@ -3168,17 +3181,22 @@ export class CampaignScreen{
     ()=>{this.selectedCaseId=c.id;this.handlers.reconContract(c.id);});
    recon.disabled=campaignIntelBalance(campaign)<cost;
    recon.title='AVAILABLE INTEL: '+campaignIntelBalance(campaign);
-   recon.setAttribute('aria-label','Improve objective intelligence for '+view.title);
+   recon.setAttribute('aria-label','Improve objective intelligence for '+view.title+' · '+cost+' intel');
    intelControls.append(recon);
   }
   const threatLevel=contractThreatIntel(c);
-  intelControls.append(node('p','campaign-note','THREAT INTEL · '+threatLevel.toUpperCase()));
+  if(isDispatchPilot(campaign)){
+   const threatFact=node('div','campaign-intel-fact');
+   threatFact.dataset.certainty=threatLevel==='high'?'confirmed':threatLevel==='medium'?'approximate':'unknown';
+   threatFact.append(node('span','','Threat intelligence'),node('strong','',threatLevel.toUpperCase()));
+   intelControls.append(threatFact);
+  }else intelControls.append(node('p','campaign-note','THREAT INTEL · '+threatLevel.toUpperCase()));
   if(threatLevel!=='high'&&c.status==='available'&&!campaign.activeContractId&&this.handlers.researchThreat){
    const cost=threatLevel==='low'?1:2;
    const research=button('RESEARCH + '+(threatLevel==='low'?'AFFILIATION':'EXPERIENCE & EQUIPMENT')+' · '+cost+' INTEL',
     ()=>{this.selectedCaseId=c.id;this.handlers.researchThreat?.(c.id);});
    research.disabled=campaignIntelBalance(campaign)<cost;
-   research.setAttribute('aria-label','Research threat intelligence for '+view.title);
+   research.setAttribute('aria-label','Research threat intelligence for '+view.title+' · '+cost+' intel');
    intelControls.append(research);
   }
   card.append(button(isDispatchPilot(campaign)?'REVIEW ASSIGNMENT':'REVIEW DEPLOYMENT',()=>{this.selectedCaseId=c.id;this.reviewContract(c,campaign);},
