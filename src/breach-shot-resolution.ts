@@ -342,7 +342,7 @@ export function createShotResolver(ports:ShotResolverPorts){
     notify(s,'UNSEEN GUNFIRE');
   }
   if(civilianHit){
-    const harm=applyCivilianBulletHit(civilianHit.actor,s.seconds);
+    const harm=applyCivilianBulletHit(civilianHit.actor,s.seconds,shotId);
     recordCivilianHarm(s.civilianHarmEvents,{
       id:shotId,shotId,at:s.seconds,victimId:civilianHit.actor.id,
       actorId:a.id,sourceSide:a.side,before:harm.before,
