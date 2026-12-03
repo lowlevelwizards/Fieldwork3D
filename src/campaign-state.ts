@@ -52,7 +52,7 @@ import {fieldQuantity,initialFieldInventory,readFieldInventory,fieldCarryReport,
 import {reconcileCampaignFieldInventory}
  from './equipment-mission-field-reconciliation.ts';
 import {quoteCampaignFieldStockChange,fieldRestockPreference,
- sanitizedFieldRestockPreference,FIELD_STOCK_PACKS,FIELD_STOCK_LIMIT}
+ sanitizedFieldRestockPreference,FIELD_STOCK_PACKS,FIELD_STOCK_LIMIT,replenishCampaignFieldPieces}
  from './equipment-campaign-field-stock.ts';
 import {readWeaponConfiguration,changeWeaponPlatform,
  setWeaponAttachment,
@@ -121,6 +121,8 @@ export type CampaignReport={
  objectiveSecured?:boolean;
  missingRecoveredId?:string;missingRecoveredBy?:string;
  extractedIds?:string[];leftBehindIds?:string[];
+ /** On-site Dispatch medical/support custody, distinct from physical extraction. */
+ handedOverIds?:string[];
  /** Actual optional evidence physically recovered, not merely discovered. */
  intelRecovered?:number;
  /** Physical evidence receipt, absent on old reports. No hostile truth or map coordinates. */
@@ -438,6 +440,7 @@ export function acceptContract(c:CampaignState,id:string):CampaignState{
  if(found.recoveryOperatorId&&!c.operators.some(o=>
    o.id===found.recoveryOperatorId&&o.status==='lost'&&
    !!o.missingSinceOperationId))return c;
+ c=restoreDispatchReadiness(c);
  return {...c,activeContractId:id,contracts:c.contracts.map(k=>
   k.id===id?{...k,status:'accepted' as const}:k)};
 }
@@ -454,7 +457,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
  const casualties=new Set(r.casualties);
  const stabilized=new Set(r.stabilizedIds??[]);
  const critical=new Set(r.criticalIds??[]);
- const evacuated=new Set(r.evacuatedIds??[]);
+ const evacuated=new Set([...(r.evacuatedIds??[]),...(c.rules?.template==='dispatch'&&r.outcome==='success'?r.handedOverIds??[]:[])]);
  const missing=new Set(r.leftBehindIds??[]);
  const gainedSkills:SkillGains[]=[];
  const careerEvents:CareerEvent[]=[];
@@ -677,7 +680,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   const actual=r.performance?.find(p=>p.id===owner.id)?.shots??0;
   return recordWeaponRounds(w,actual,c.day,r.id);
  });
- return {...c,day,
+ const settled:CampaignState={...c,day,
   // Primary mission rewards retain their established contract; additional
   // recovered evidence is awarded even after an organized withdrawal.
   // This settlement is protected by the existing appliedResults ID gate.
@@ -697,6 +700,30 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   appliedResults:[...c.appliedResults,r.id].slice(-500),
   contracts:refreshDispatchInvestigations(c,createContracts(c.seed,day,contracts,pressure,
     c.rules?.template==='dispatch'),day)};
+ return restoreDispatchReadiness(settled);
+}
+
+/** Department covers standard issue and workshop service; no changes to
+ * non-Dispatch campaigns, active deployments, gear selection or recovery time. */
+export function restoreDispatchReadiness(c:CampaignState):CampaignState{
+ if(c.rules?.template!=='dispatch'||c.activeContractId)return c;
+ const eligible=c.operators.filter(o=>o.status!=='lost'&&o.status!=='retired');
+ const needed=eligible.reduce((n,o)=>n+Math.max(0,liveMagazineCapacity(o.weapon,o.weaponConfiguration)-o.magazine)+
+  Math.max(0,standardReserveRounds(o.weapon,o.weaponConfiguration)-o.reserve),0);
+ let next:CampaignState={...c,supplies:{...c.supplies,
+  ammo:Math.max(c.supplies.ammo,needed),medical:Math.max(c.supplies.medical,eligible.length),
+  flash:Math.max(c.supplies.flash,32),wedges:Math.max(c.supplies.wedges,64)}};
+ for(const op of eligible){
+  next=resupplyOperator(next,op.id);
+  next=resupplyMedicalOperator(next,op.id);
+  next=replenishCampaignFieldPieces(next,op.id).result;
+ }
+ const ids=new Set(eligible.map(o=>o.id));
+ const issued=new Set(eligible.map(o=>o.weaponSerialId));
+ return {...next,operators:next.operators.map(o=>ids.has(o.id)?
+  {...o,armorCondition:initialArmorIntegrity(o.loadout)}:o),
+  inventory:{...next.inventory,serializedWeapons:next.inventory.serializedWeapons?.map(w=>
+   issued.has(w.id)&&w.condition<100?serviceSerializedWeapon(w,c.day,100-w.condition):w)}};
 }
 
 /** Supplies are counted in actual rounds; no infinite free resupply. */
