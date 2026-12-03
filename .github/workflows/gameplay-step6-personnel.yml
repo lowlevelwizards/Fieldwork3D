@@ -1,0 +1,24 @@
+name: Gameplay Step 6 personnel acceptance
+on:
+  pull_request:
+    paths:
+      - 'src/campaign-*.ts'
+      - 'src/breach-*.ts'
+      - 'src/dispatch-pilot-operator.ts'
+      - 'tests/gameplay-step6-personnel.test.mjs'
+      - '.github/workflows/gameplay-step6-personnel.yml'
+  push:
+    branches: [gameplay-step6-personnel]
+jobs:
+  personnel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run check
+      - run: node --experimental-strip-types --test tests/gameplay-step6-personnel.test.mjs tests/campaign-*.test.mjs tests/oc-mia-recovery.test.mjs tests/oc-operations-consequences.test.mjs tests/dispatch-d4-0-recruit.test.mjs tests/equipment-22-04-treatment.test.mjs tests/equipment-24-02-access-timing.test.mjs tests/mission-restart-snapshot.test.mjs
+      - run: npm run build
