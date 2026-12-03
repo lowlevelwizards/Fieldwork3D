@@ -170,7 +170,7 @@ export function createBreachReplayLibraryController(config:ReplayLibraryHooks){
       const createdAt=Date.now();
       const id=archiveId??('replay-'+createdAt.toString(36)+'-'+
         Math.random().toString(36).slice(2,9));
-      await saveReplayArchive(captureReplayArchive(recorder,id,createdAt));
+      await saveReplayArchive(captureReplayArchive(recorder,id,createdAt),!!archiveId);
       savedRecordingIds.set(recorder,id);
       if(config.isReplaying())activeSavedReplayId=id;
       const bookmarks=config.getBookmarks();
