@@ -65,7 +65,8 @@ test('Step 3: alternative insertion faces actual portal; formation edits are ato
   const before=team(s).map(a=>({...a.p}));
   assert.equal(selectDeployment(s,id,overlapping),false);
   assert.deepEqual(team(s).map(a=>a.p),before);
-  if(validDeploymentPlacements(s,id,placement)){
+  assert.equal(validDeploymentPlacements(s,id,placement),true);
+  {
    placement[0].heading+=Math.PI/4;placement[0].posture='crouch';
    assert.equal(selectDeployment(s,id,placement),true);
    assert.equal(team(s)[0].heading,placement[0].heading);
