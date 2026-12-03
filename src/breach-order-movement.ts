@@ -381,8 +381,9 @@ export function createMovementOrderHandler(port:OrderExecutionPort){
     // retain their existing independent physical authority.
     const escorted=!running&&n.kind==='move'&&
       !n.entryDoorId&&!n.stackDoorId?
-      s.civilians.filter(c=>c.following===a.id&&c.state==='escorted'&&c.health>0&&!c.carriedById)
-        .sort((x,y)=>escortWalkMultiplier(a,x)-escortWalkMultiplier(a,y))[0]??null:null;
+      s.civilians.reduce<import('./breach-civilian-types.ts').CivilianActor|null>((slow,c)=>
+        c.following===a.id&&c.state==='escorted'&&c.health>0&&!c.carriedById&&
+        (!slow||escortWalkMultiplier(a,c)<escortWalkMultiplier(a,slow))?c:slow,null):null;
     // Restrained suspects remain red TeamActors; only the owner of an
     // authored ESCORT walks gently enough to keep a real person behind.
     // Existing RUN and squad-entry ownership retain their original speeds.
