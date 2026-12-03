@@ -112,7 +112,19 @@ function partitionUsableSuites(site:Site):Site{
   walls.push(...extra,{a:partition.a,b:a},{a:b,b:partition.b});
   doors.push({id:'BATH-'+room.id,a,b,kind:'hinged',open:false,openedAt:-1});
   rooms.push(...sleep,bath);
-  const relocate=(p:Pt)=>inside(room,p)&&!sleep.some(r=>inside(r,p))?{x:sleep[0].x+sleep[0].w/2,y:sleep[0].y+sleep[0].h/2}:p;
+  // Provisional occupant/mission anchors belong in an accessible entry
+  // lane, not at the center of the only feasible bed footprint.
+  const entry=portals.find(p=>roomBoundarySegments(sleep[0]).some(edge=>!!overlappingBoundary(edge,p)));
+  const center={x:sleep[0].x+sleep[0].w/2,y:sleep[0].y+sleep[0].h/2};
+  let anchor=center;
+  if(entry){
+   const mid={x:(entry.a.x+entry.b.x)/2,y:(entry.a.y+entry.b.y)/2};
+   const len=Math.hypot(entry.b.x-entry.a.x,entry.b.y-entry.a.y)||1;
+   const nx=-(entry.b.y-entry.a.y)/len,ny=(entry.b.x-entry.a.x)/len;
+   const choices=[1,-1].map(sign=>({x:mid.x+nx*sign*34,y:mid.y+ny*sign*34}));
+   anchor=choices.find(p=>inside(sleep[0],p))??center;
+  }
+  const relocate=(p:Pt)=>inside(room,p)?{...anchor}:p;
   objective=relocate(objective);for(let i=0;i<enemies.length;i++)enemies[i]=relocate(enemies[i]);
   units.push({id:unitId,kind:'motel',roomIds:[...sleep.map(r=>r.id),bath.id]});
  }
