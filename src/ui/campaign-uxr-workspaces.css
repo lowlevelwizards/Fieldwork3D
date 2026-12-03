@@ -938,3 +938,13 @@
  .campaign-cx-screen .campaign-person-integrated .campaign-operator-equipment>p{font-size:10px;margin:3px 0}
  .campaign-cx-screen .campaign-personnel-workspace .campaign-uxr-slot-avatar{height:clamp(44px,8dvh,65px)}
 }
+
+.campaign-career-standing>p{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.campaign-standing-change[data-direction="up"]{color:var(--cx-action)}
+.campaign-standing-change[data-direction="down"]{color:var(--cx-danger)}
+.campaign-career-honors{display:flex;flex-wrap:wrap;gap:4px}
+.campaign-career-honors h3{flex-basis:100%;margin:4px 0;font-size:12px}
+.campaign-career-honors .campaign-distinction{font-size:11px;color:var(--cx-action);padding:4px 6px;background:var(--fw-panel);border-radius:4px}
+.campaign-briefing-site{font-size:12px;color:var(--cx-muted);margin:3px 0;text-transform:capitalize}
+.campaign-cx-screen .campaign-quick-kit-field .fw-select-trigger:not(:disabled){border-color:#71897c}
+.campaign-cx-screen .campaign-quick-kit-field .fw-select-trigger:disabled{opacity:.55}
