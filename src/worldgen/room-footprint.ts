@@ -16,6 +16,13 @@ export function polygonSignedArea(points:readonly Pt[]):number{
   const b=points[(i+1)%points.length];return sum+a.x*b.y-b.x*a.y;
  },0)/2;
 }
+/** For a convex polygon the vertex mean lies inside its actual floor. */
+export function roomFloorPoint(room:RoomFootprint):Pt{
+ const p=room.polygon;
+ if(!p?.length)return {x:room.x+room.w/2,y:room.y+room.h/2};
+ return {x:p.reduce((sum,v)=>sum+v.x,0)/p.length,
+  y:p.reduce((sum,v)=>sum+v.y,0)/p.length};
+}
 export function roomFloorArea(room:RoomFootprint):number{
  return room.polygon?Math.abs(polygonSignedArea(room.polygon)):room.w*room.h;
 }
