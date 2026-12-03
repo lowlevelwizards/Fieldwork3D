@@ -37,8 +37,8 @@ export function canConcludeWithdrawal(s:Pick<Session,
 }
 /** Dispatch never auto-finishes at the exit; an explicit withdrawal still works. */
 export function operationExitAuthorized(s:Pick<Session,
- 'manualCloseout'|'operators'|'scenario'|'withdrawalRequested'|'extractedOperators'>):boolean{
- return s.manualCloseout?canConcludeWithdrawal(s):
+ 'manualCloseout'|'operators'|'scenario'|'withdrawalRequested'|'extractedOperators'|'missingRecoveryTargetId'>):boolean{
+ return s.manualCloseout&&!s.missingRecoveryTargetId?canConcludeWithdrawal(s):
   (!s.withdrawalRequested||canConcludeWithdrawal(s));
 }
 export function requestWithdrawal(s:Pick<Session,
@@ -124,9 +124,9 @@ export function deriveOperationOutcome(s:Pick<Session,
  const active=s.operators.filter(a=>a.side==='blue');
  const archived=s.extractedOperators??[];
  const extracted=[...archived.filter(a=>a.health>0),
-  ...active.filter(a=>a.health>0&&inExtraction(s,a.p))];
+  ...active.filter(a=>!s.handoverCompleted&&a.health>0&&inExtraction(s,a.p))];
  const evacuated=[...archived.filter(a=>a.health<=0),
-  ...active.filter(a=>a.health<=0&&inExtraction(s,a.p))];
+  ...active.filter(a=>!s.handoverCompleted&&a.health<=0&&inExtraction(s,a.p))];
  const accounted=new Set([...extracted,...evacuated,...(s.handoverCompleted?active:[])].map(a=>a.id));
  const disposition:OperationDisposition=s.phase==='won'?'completed':
   s.withdrawalCompleted===true&&s.phase==='lost'?'withdrawn':
