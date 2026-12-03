@@ -5,10 +5,20 @@ import type {EquipmentLoadout} from './equipment-loadouts.ts';
 import type {WoundRegion} from './breach-wounds.ts';
 export type ArmorIntegrity={torso:number;head:number};
 export type ArmorImpact=ArmorIntegrity & {severity:number;covered:boolean;blocked:boolean};
+export const TORSO_PROTECTION=Object.freeze({
+ 'armor-none':{label:'Unarmored',integrity:0,coverage:'none'},
+ 'armor-soft':{label:'Soft armor',integrity:5,coverage:'broad'},
+ 'armor-carrier':{label:'Plate carrier',integrity:8,coverage:'front / rear'}
+} as const);
+export function armorGameplayProfile(kit?:EquipmentLoadout){
+ const id=kit?.slots.armor;
+ const torso=id==='armor-soft'||id==='armor-carrier'?TORSO_PROTECTION[id]:TORSO_PROTECTION['armor-none'];
+ const head=kit?.slots.head==='head-helmet';
+ return {torso,head:{label:head?'Protective helmet':'No ballistic helmet',integrity:head?5:0}};
+}
 export function initialArmorIntegrity(kit?:EquipmentLoadout):ArmorIntegrity{
- return {torso:kit?.slots.armor==='armor-carrier'?8:
-  kit?.slots.armor==='armor-soft'?5:0,
-  head:kit?.slots.head==='head-helmet'?5:0};
+ const p=armorGameplayProfile(kit);
+ return {torso:p.torso.integrity,head:p.head.integrity};
 }
 const clamp=(x:number,a:number,b:number)=>Math.min(b,Math.max(a,x));
 /** incomingYaw is the *travel direction* of the bullet toward the target.
