@@ -17,6 +17,7 @@ import {optionalIntelRecovered} from './breach-optional-intel.ts';
 export function operationBriefing(s:Session){
   const brief=operationBrief(s.missionType);
   return { ...brief,
+    ...(s.manualCloseout&&!s.missingRecoveryTargetId?{extraction:'Secure the scene and hand over to support.'}:{}),
     building:s.site?.archetype?.toUpperCase()??'UNSPECIFIED SITE',
     layout:s.intel.mode==='floor-plan'&&s.site?
       s.site.roomCount+' DOCUMENTED ROOMS':'INTERIOR NOT FULLY CHARTED',
@@ -123,6 +124,9 @@ export function debrief(s:Session){
     extracted:operationOutcome.extractedOperatorIds.length,
   },true);
   return {result:s.phase,operationOutcome,interventionCounts,
+    suspectCloseout:{deceased:allSuspects.filter(e=>captureVitalStatus(e)==='deceased').length,
+      unsecuredSurrenders:allSuspects.filter(e=>e.health>0&&e.surrendered&&!e.restrained).length,
+      critical:allSuspects.filter(e=>captureVitalStatus(e)==='critical').length},
     handoverCompleted:!!s.handoverCompleted,
     handedOverPersonnel:s.handoverCompleted?s.operators.filter(a=>a.side==='blue').length:0,
     missingPersonRecovery,
