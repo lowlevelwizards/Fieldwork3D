@@ -164,13 +164,15 @@ export function createMedicalOrderHandler(port:OrderExecutionPort){
     return true;
   }
   if(n.kind==='treat'){
-    const patient=s.operators.find(o=>o.id===n.patientId&&
-      (o.side===a.side||a.side==='blue'&&
-        o.side==='red'&&(o.health<=0||o.surrendered===true)));
-    const hostile=!!patient&&patient.side!==a.side;
-    const wound=patient?mostUrgentWound(patient.medical):undefined;
-    if(!patient||!wound||wound.stabilized||wound.bleeding<=0||
-      captureVitalStatus(patient)==='deceased'){
+    const armed=s.operators.find(o=>o.id===n.patientId&&
+      (o.side===a.side||a.side==='blue'&&o.side==='red'&&(o.health<=0||o.surrendered===true)));
+    const civil=a.side==='blue'?s.civilians.find(c=>c.id===n.patientId&&
+      (c.health<=0||['compliant','escorted','wounded'].includes(c.state))):undefined;
+    const patient=armed??civil;
+    const hostile=!!civil||!!armed&&armed.side!==a.side;
+    const wound=patient?.medical?mostUrgentWound(patient.medical):undefined;
+    if(!patient||!patient.medical||!wound||wound.stabilized||wound.bleeding<=0||
+      (armed&&captureVitalStatus(armed)==='deceased')){
       pop(a);return true;
     }
     if(hostile&&(!liveVisibility(s,patient.p)||
@@ -205,8 +207,9 @@ export function createMedicalOrderHandler(port:OrderExecutionPort){
     if(a.actionTimer>=duration){
       if(stabilizeWound(patient.medical,wound.id)){
         spendMedicalSupply(a.medicalSupplies,supply);
+        const name=armed?.name??(civil?.rescueTarget?'RESCUE PERSON':'CIVILIAN');
         const message=bleedingRate(patient.medical)>0?
-          patient.name+' — WOUND TREATED · STILL BLEEDING':patient.name+' — BLEEDING CONTROLLED';
+          name+' — WOUND TREATED · STILL BLEEDING':name+' — BLEEDING CONTROLLED';
         battleEvent(s,'interaction',a,patient.p,a.name+' TREATED '+message,{action:'medical-treatment',targetId:patient.id,contributorId:a.id});
         notify(s,message);
       }
