@@ -1,5 +1,5 @@
 /** Career attachment is an HQ projection, not a second simulation.
- * Stable personal descriptors are derived from the persisted appearance seed.
+ * Stable personal descriptors are derived from persisted career aptitudes, not editable appearance.
  * Shared operations are cumulative, based only on settled career IDs. */
 import type {CampaignOperator,CampaignReport,CampaignState} from './campaign-state.ts';
 import {SKILL_NAMES,type SkillName} from './campaign-skill-schema.ts';
@@ -7,7 +7,7 @@ import {SKILL_NAMES,type SkillName} from './campaign-skill-schema.ts';
 const mix=(n:number)=>{n=Math.imul(n^(n>>>16),0x7feb352d);n=Math.imul(n^(n>>>15),0x846ca68b);return (n^(n>>>16))>>>0;};
 const dispositions=['Methodical','Adaptable','Reserved','Steady','Observant','Outgoing','Determined','Patient'] as const;
 export function personnelProfile(o:CampaignOperator){
- const seed=o.appearanceSeed>>>0;
+ const seed=SKILL_NAMES.reduce((n,k)=>mix(n^Math.round(o.aptitudes[k]*1000000)),0x4f57);
  return {disposition:dispositions[mix(seed^0x4b612)%dispositions.length]!,
   experience:o.missions>=20?'Veteran':o.missions>=8?'Experienced':o.missions>=3?'Field-tested':'New to unit'};
 }
