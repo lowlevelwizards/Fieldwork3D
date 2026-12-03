@@ -398,7 +398,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
            maximumRange:voice?CIVILIAN_VOICE_RANGE:PERSON_CONTACT_REACH,
            unobstructed:clear
          }).allowed||
-         (!voice&&person.rescueTarget&&!canSecureRescuePerson(person,a,
+         (n.interaction==='secure-civilian'&&person.rescueTarget&&!canSecureRescuePerson(person,a,
            (from,to)=>sweptBodyClear(from,to,s.doors,5.5,sessionWorldGeometry(s))))){
         failCurrentOrder(s,a,n,voice?
           'CIVILIAN OUT OF VOICE RANGE OR OBSTRUCTED':
@@ -431,8 +431,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
       // Do not animate a hand touching someone 90 units away.
       if(!voice||range<=PERSON_CONTACT_REACH)a.lastCivilianContactAt=s.seconds;
       if(n.interaction==='stop-following-civilian'){
-        if(!person.rescueTarget||s.missionType!=='rescue'||
-           s.mission!=='extract'||!s.rescue||!knownEscort){
+        if(!knownEscort){
           failCurrentOrder(s,a,n,'PERSON IS NOT FOLLOWING');return true;
         }
         if(!setCivilianState(person,'compliant',s.seconds)){
@@ -440,21 +439,20 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
         }
         person.following=null;person.goal=null;person.nav=[];
         person.lastEscortRouteAt=-100;
-        s.rescue.following=null;s.rescue.p=clone(person.p);
+        if(person.rescueTarget&&s.rescue){s.rescue.following=null;s.rescue.p=clone(person.p);}
         if(range<=28){
           person.lastContactAt=s.seconds;person.lastContactPoint=clone(a.p);
         }
         notify(s,'PERSON HOLDING POSITION — FOLLOW TO RESUME');
       }else if(n.interaction==='follow-civilian'){
-        if(!person.rescueTarget||s.missionType!=='rescue'||
-           s.mission!=='extract'||!s.rescue){
+        if(!(person.state==='compliant'||person.state==='escorted')){
           failCurrentOrder(s,a,n,'ESCORT NOT AVAILABLE');return true;
         }
         if(!setCivilianState(person,'escorted',s.seconds)){
           failCurrentOrder(s,a,n,'PERSON CANNOT FOLLOW');return true;
         }
         person.following=a.id;
-        s.rescue.following=a.id;s.rescue.p=clone(person.p);
+        if(person.rescueTarget&&s.rescue){s.rescue.following=a.id;s.rescue.p=clone(person.p);}
         if(range<=28){
           person.lastContactAt=s.seconds;person.lastContactPoint=clone(a.p);
         }
