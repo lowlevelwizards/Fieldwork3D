@@ -337,7 +337,8 @@ async function assess(browser,{name,width,height,mobile}){
    if(tab==='personnel'){
     const row=page.locator('.campaign-person-expand').first();
     check(await row.count()===1,name+' missing operator disclosures');
-    check(await row.locator('.campaign-skill-glance .campaign-skill').count()===6,name+' all six operator skills not integrated');
+    check(await row.locator('.campaign-skill-glance .campaign-skill-metric').count()===6,name+' all six operator skills not integrated');
+    check(await page.locator('.campaign-assignment .campaign-uxr-slot-main[aria-pressed="true"]').count()===1,name+' selected operator not clearly identified');
     check(await row.locator('.campaign-person-profile').count()===0,name+' duplicate service dossier button remains');
     if(supportsGL){
      await page.locator('.campaign-selected-model:visible img').waitFor({state:'visible',timeout:30000});
@@ -374,8 +375,10 @@ async function assess(browser,{name,width,height,mobile}){
     await caseInfo.locator('summary').click();
     check(await caseInfo.getAttribute('open')!==null,name+' case intelligence did not expand');
     check(await caseInfo.locator('dialog').count()===0,name+' case details opened a redundant dialog');
-    check(await caseInfo.locator('.campaign-case-intel-actions').isVisible(),name+' inline intel actions missing');
+    await caseInfo.locator('.campaign-case-intel-actions').waitFor({state:'visible',timeout:5000});
+    check(await caseInfo.locator('.campaign-intel-fact').count()===2,name+' inline intel certainty missing');
     await cards.nth(1).locator('.campaign-inline-intel > summary').click();
+    await page.waitForFunction(()=>document.querySelectorAll('.campaign-inline-intel[open]').length===1);
     check(await caseInfo.getAttribute('open')===null,name+' multiple case details expanded');
     await cards.nth(1).locator('.campaign-inline-intel > summary').click();
     check(await page.evaluate(()=>localStorage.getItem('fieldwork3d.dispatch-campaign.v1'))===initialDispatchSave,
