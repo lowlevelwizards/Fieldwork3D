@@ -23,6 +23,7 @@ export type MissionStartSnapshot={
   entryId:string;
   squad:TeamActor[];
   dossier?:OperationDossierV1;
+  missingRecovery?:{operatorId:string;appearanceSeed?:number};
 };
 
 export function captureMissionStart(session:Session,
@@ -37,6 +38,8 @@ export function captureMissionStart(session:Session,
     sitePower:copySitePowerState(session.sitePower),
     scale:session.site?.scale??fallbackScale,
     entryId,
+    ...(session.missingRecoveryTargetId?{missingRecovery:{operatorId:session.missingRecoveryTargetId,
+      appearanceSeed:session.civilians.find(c=>c.rescueTarget)?.appearanceSeed}}:{}),
     dossier:session.operationDossier?structuredClone(session.operationDossier):undefined,
     // Capture real starting kit, health, stance, identities and insertion.
     // Planned orders are deliberately discarded during restoration.

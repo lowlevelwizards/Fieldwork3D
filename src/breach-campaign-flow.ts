@@ -14,6 +14,7 @@ import {CampaignScreen} from './campaign-ui.ts';
 import {team,debrief} from './breach-game.ts';
 import {requestWithdrawal,deployedTeam,requestIndividualExtraction} from './breach-operation-outcomes.ts';
 import {installMissingPersonRecovery} from './breach-missing-recovery.ts';
+import {personnelMedicalCompetency} from './campaign-personnel.ts';
 import type {OperationRecord} from './breach-operations.ts';
 import {loadOperationHistory,appendOperationHistory} from './breach-persistence.ts';
 import {careerEventsForOperation} from './campaign-history.ts';
@@ -507,7 +508,8 @@ function deployCampaignContract(){
  config.siteSize.textContent='MAP SIZE · '+model.scale.toUpperCase();
  config.resetContract(job);
  if(job.recoveryOperatorId&&
-    !installMissingPersonRecovery(config.getSession(),job.recoveryOperatorId)){
+    !installMissingPersonRecovery(config.getSession(),job.recoveryOperatorId,
+     model.campaign.operators.find(o=>o.id===job.recoveryOperatorId)?.appearanceSeed)){
   void showFieldworkNotice('Recovery mission unavailable',
    'Unable to establish a transportable casualty at this site.');
   showCampaignHome();return;
@@ -561,6 +563,7 @@ export function applyCampaignRosterToSession(session:Session,campaign:CampaignSt
   const m=tacticalSlotOperator(campaign,a.id);
   if(m){
    a.name=m.callsign;a.skills={...m.skills};a.weapon=m.weapon;
+   a.careerMedicalProficiency=personnelMedicalCompetency(m).proficiency;
    a.appearanceSeed=m.appearanceSeed;
    a.wardrobe=m.wardrobe;
    const snapshot=snapshots.get(a.id);

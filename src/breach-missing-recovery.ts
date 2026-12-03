@@ -11,7 +11,7 @@ export type MissingPersonRecovery={operatorId:string;carrierId:string};
 
 /** Install after scenario reset and before GO. A named campaign recovery
  * contract is the ONLY caller. The patient is an actual downed rescue body. */
-export function installMissingPersonRecovery(s:Session,id:string):boolean{
+export function installMissingPersonRecovery(s:Session,id:string,appearanceSeed?:number):boolean{
  if(s.started||s.phase!=='planning'||s.site?.training||
     s.missionType!=='rescue'||!id.trim()||s.missingRecoveryTargetId)return false;
  let person=s.civilians.find(c=>c.rescueTarget);
@@ -30,6 +30,7 @@ export function installMissingPersonRecovery(s:Session,id:string):boolean{
   if(s.site)person.refugePoints=civilianRefugePoints(s.site,person);
   s.civilians.push(person);
  }
+ if(appearanceSeed!==undefined)person.appearanceSeed=appearanceSeed>>>0;
  person.rescueTarget=true;
  person.health=0;person.injuryStage=3;
  person.state='incapacitated';person.stateSince=s.seconds;

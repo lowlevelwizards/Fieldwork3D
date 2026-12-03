@@ -25,7 +25,7 @@ export function issueDispatchPilotOperator(person:CampaignOperator,
  const wardrobe=readWardrobe({...appearance.wardrobe,
   skinTone:person.wardrobe?.skinTone,
   hairStyle:person.wardrobe?.hairStyle,hairTone:person.wardrobe?.hairTone});
- return {...person,background:'Tactical Police',weapon,weaponConfiguration,
+ return {...person,weapon,weaponConfiguration,
   weaponSerialId:null,...freshMagazineIssue(person.id,weapon,weaponConfiguration),
   wardrobe,loadout,armorCondition:initialArmorIntegrity(loadout),
   medicalSupplies:kitMedicalSupplies(loadout)};

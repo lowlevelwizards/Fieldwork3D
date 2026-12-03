@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {hireRecruit,newCampaign,acceptContract,resolveOperation} from '../src/campaign-state.ts';
+import {hireRecruit,newCampaign,acceptContract,resolveOperation,campaignRecruitCandidate} from '../src/campaign-state.ts';
 import {newDispatchPilotCampaign} from '../src/dispatch-campaign-starter.ts';
 import {issueDispatchPilotOperator} from '../src/dispatch-pilot-operator.ts';
 import {weaponOwnershipIssues} from '../src/equipment-weapon-ownership.ts';
@@ -16,7 +16,8 @@ test('D4.0 recruits get the same supported SWAT issue without losing personal ca
  const member=c.operators.at(-1),first=c.operators[0];
  assert.equal(member.status,'reserve');
  assert.equal(member.joinedDay,c.day);
- assert.equal(member.background,'Tactical Police');
+ assert.equal(member.background,campaignRecruitCandidate(original).background);
+ assert.ok(member.background.length>0);
  assert.equal(member.weapon,'carbine');
  assert.equal(member.weaponConfiguration.build?.family,'ar');
  assert.deepEqual(member.loadout.slots,first.loadout.slots);
@@ -36,6 +37,7 @@ test('D4.0 issue factory retains identity and never inherits another operator se
   weaponSerialId:'existing-serial'};
  const next=issueDispatchPilotOperator(custom);
  assert.equal(next.callsign,'CUSTOM');
+ assert.equal(next.background,custom.background);
  assert.equal(next.missions,12);
  assert.equal(next.successful,7);
  assert.equal(next.weaponSerialId,null);

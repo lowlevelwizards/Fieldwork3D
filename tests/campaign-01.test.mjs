@@ -23,7 +23,11 @@ test('mission settlement is idempotent and advances an actual contract',()=>{
  const done=resolveOperation(accepted,report);
  assert.equal(done.day,2);assert.equal(done.funds,first.funds+ct.reward);
  assert.equal(done.operators[0].missions,1);assert.equal(done.operators[2].missions,0);
- assert.equal(done.operators[1].recoveryDays,2);
+ // A historical report with no custody evidence uses conservative unresolved
+ // aftercare; it is not evidence of successful evacuation or death.
+ assert.equal(done.operators[1].recoveryDays,7);
+ assert.equal(done.operators[1].status,'available');
+ assert.equal(done.operators[1].missingSinceOperationId,undefined);
  assert.deepEqual(resolveOperation(done,report),done);
  assert.deepEqual(acceptContract(accepted,ct.id),accepted);
 });
