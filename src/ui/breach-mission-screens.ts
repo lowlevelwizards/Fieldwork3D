@@ -23,6 +23,7 @@ import {readStoredText,writeStoredText,saveIntelPreference}
 import type {SiteScale} from '../breach-site.ts';
 import type {LightingMode} from '../equipment-site-lighting.ts';
 import {setSessionLightingMode} from '../equipment-site-power.ts';
+import {initialEnvironmentLabel} from '../equipment-operation-environment.ts';
 import type {ViewMode} from '../breach-3d.ts';
 import {initialMiniatureFocusMode,MINIATURE_FOCUS_STORAGE_KEY,
  type MiniatureFocusMode} from '../rendering/miniature-focus-config.ts';
@@ -213,7 +214,8 @@ function syncBriefingCard():void{
  const model=createBriefingCardModel(state.missionType,brief,dossier);
  ui.briefingTitle.textContent=incident?.title??model.title;
  ui.briefingType.textContent=model.missionLabel.toUpperCase();
- ui.briefingLocation.textContent=model.siteLabel;
+ const environment=dossier?.claims.find(c=>c.id==='environment')?.text;
+ ui.briefingLocation.textContent=model.siteLabel+(environment?' · '+environment.split('.')[0]:'');
  ui.briefingPrimary.textContent=model.primary;
  ui.briefingSituationBlock.hidden=false;
  ui.briefingSituation.textContent=model.situation;
@@ -233,7 +235,7 @@ function syncBriefingCard():void{
  ui.briefingCondition.textContent=brief.condition;
  ui.briefingExtraction.textContent=brief.extraction;
  ui.briefingSite.textContent=model.siteLabel+' · '+model.layout+'\n'+
-  objectiveIntelDescription(state);
+  objectiveIntelDescription(state)+(environment?'\n'+environment:'');
  ui.briefingCaseContext.textContent=model.situation+
    (model.caseContext?'\n\n'+model.caseContext:'');
  const campaign=config.getCampaign();
@@ -431,6 +433,14 @@ ui.siteSettingsToggle.addEventListener('click',()=>{
   const campaignMission=config.getMode()==='mission';
   const quickPlay=config.getMode()==='quick';
   const training=config.getMode()==='training';
+  const live=config.getSession();
+  const environmentLabel=campaignMission||training||config.isReplaying()||live.started?
+    live.operationDossier?.claims.find(c=>c.id==='environment')?.text.split('.')[0]??
+      (live.lightingMode==='day'?'Daylight':live.lightingMode==='evening'?'Evening':'Night'):
+    initialEnvironmentLabel(live.lightingMode,live.sitePower);
+  ui.siteLighting.textContent='LIGHTING · '+environmentLabel.toUpperCase();
+  ui.siteLighting.disabled=campaignMission||training||config.isReplaying()||live.started||live.phase!=='planning';
+  ui.siteLighting.title=campaignMission?'Conditions are assigned by the active contract':'Choose starting conditions before GO';
   // Quick Play size and building selection live in the scenario creator.
   // Do not show a competing size control that its worker will not read.
   ui.siteSize.hidden=quickPlay||training;
@@ -550,19 +560,34 @@ ui.siteSettingsToggle.addEventListener('click',()=>{
  function bindSitePreferences():void{
 ui.siteLighting.textContent='LIGHTING · '+config.getLighting().toUpperCase();
 ui.siteLighting.addEventListener('click',()=>{
-  if(config.getMode()==='training'||config.isReplaying()||
+  if(config.getMode()==='mission'||config.getMode()==='training'||config.isReplaying()||
    config.getSession().started||config.getSession().phase!=='planning'){
     config.showHelp('CHOOSE LIGHTING BEFORE DEPLOYMENT');return;
   }
-  const current=config.lightingModes.indexOf(config.getLighting());
-  config.setLighting(config.lightingModes[(current+1)%config.lightingModes.length]);
-  setSessionLightingMode(config.getSession(),config.getLighting());
-  ui.siteLighting.textContent='LIGHTING · '+config.getLighting().toUpperCase();
-  const url=new URL(location.href);
-  if(config.getLighting()==='day')url.searchParams.delete('lighting');
-  else url.searchParams.set('lighting',config.getLighting());
-  history.replaceState(null,'',url.href);
-  config.refreshHud();
+  const labels:Record<LightingMode,{label:string;description:string}>={
+   day:{label:'DAYLIGHT',description:'Outdoor daylight · local interior lighting'},
+   evening:{label:'EVENING',description:'Fading exterior light · powered fixtures'},
+   night:{label:'POWERED NIGHT',description:'Dark exterior · mains supplied'},
+   blackout:{label:'BLACKOUT',description:'Dark exterior · no mains or emergency supply'},
+   emergency:{label:'EMERGENCY',description:'Dark exterior · backup fixtures only'}
+  };
+  openSiteChoices(ui.siteLighting,'STARTING CONDITIONS',config.lightingModes.map(value=>({value,...labels[value]})),
+   config.getSession().lightingMode,selected=>{
+    const mode=selected as LightingMode;
+    if(!config.lightingModes.includes(mode))return;
+    const state=config.getSession();
+    if(state.started||config.getMode()==='mission'||config.isReplaying())return;
+    config.setLighting(mode);
+    setSessionLightingMode(state,mode);
+    // Rebuild only pre-GO Quick Play report; no campaign or historical mutation.
+    state.operationDossier=buildBriefingDossier(state,undefined,config.briefingPreviewEnabled,config.getMode(),config.getCampaign());
+    ui.siteLighting.textContent='LIGHTING · '+initialEnvironmentLabel(mode,state.sitePower).toUpperCase();
+    const url=new URL(location.href);
+    if(mode==='day')url.searchParams.delete('lighting');
+    else url.searchParams.set('lighting',mode);
+    history.replaceState(null,'',url.href);
+    config.refreshHud();
+   });
 });
 ui.siteSize.textContent='MAP SIZE · '+config.getScale().toUpperCase();
 // Explicit, touch-friendly choices for next-site rules. This chooser only
