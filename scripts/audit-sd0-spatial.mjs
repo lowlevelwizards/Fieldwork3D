@@ -84,6 +84,10 @@ export function runCorpus(options){
    duplicateKitchenFixtureMaps:ok.filter(r=>r.metrics.observations.some(o=>o.code==='duplicate-kitchen-fixtures')).length,
    missingWorkflowMaps:ok.filter(r=>r.audit.missingWorkflowLinks.length).length,
    incompleteZoneMaps:ok.filter(r=>r.audit.incompleteZones.length).length,
+   legacyIncompleteZoneMaps:ok.filter(r=>(r.audit.legacyIncompleteZones??r.audit.incompleteZones).length).length,
+   legacyMissingWorkflowMaps:ok.filter(r=>(r.audit.legacyMissingWorkflowLinks??r.audit.missingWorkflowLinks).length).length,
+   mixedUseSpaceMaps:ok.filter(r=>r.audit.spatialDesign?.spaces.some(s=>new Set(r.audit.spatialDesign.zones.filter(z=>z.spaceId===s.id).map(z=>z.role)).size>1)).length,
+   sharedSpaceCounts:ok.reduce((n,r)=>n+(r.audit.spatialDesign?.spaces.length??0),0),
    mobilityIssueMaps:ok.filter(r=>r.audit.designQuality.mobilityIssues>0).length,
    generationMs:summarizeTimes(rows.map(r=>r.generationMs)),auditMs:summarizeTimes(ok.map(r=>r.auditMs)),
    worstWitness:worst.get(kind+'-'+scale)?.id??null};
