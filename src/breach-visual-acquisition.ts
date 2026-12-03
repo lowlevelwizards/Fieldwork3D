@@ -6,6 +6,7 @@ import {angleDifference,length,targetAngle} from './breach-plan.ts';
 import {visualGain,advanceSight,identificationRate} from './breach-visual-perception.ts';
 import {actorLightingLevels,observerLightVisibilityGain} from './equipment-sight-lighting.ts';
 import {nvgOperational} from './equipment-night-vision.ts';
+import {roomAwareLighting} from './equipment-room-daylight.ts';
 import {weaponLightEmitting} from './equipment-weapon-light-operations.ts';
 import {perceptualReadiness} from './breach-encounter-readiness.ts';
 import {addObservation,visibleObservation} from './breach-awareness.ts';
@@ -20,9 +21,10 @@ export function advanceActorSightProgress(s:Session,dt:number,geometricallyVisib
  // subject, rather than rebuilding lighting for a no-contact tick. The
  // same world state and one snapshot serve every subsequent pair.
  let lighting:ReturnType<typeof actorLightingLevels>|null=null;
+ const modernOptics=roomAwareLighting(s);
  for(const observer of s.operators){
   if(observer.health<=0)continue;
-  const optic=observer.nvgDeployed===true&&nvgOperational(observer);
+  const optic=modernOptics&&observer.nvgDeployed===true&&nvgOperational(observer);
   for(const subject of s.operators){
    if(subject.side===observer.side||subject.health<=0)continue;
    const visible=geometricallyVisible(observer,subject,s);
