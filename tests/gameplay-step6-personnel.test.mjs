@@ -81,3 +81,32 @@ test('actual field care earns bounded persistent proficiency once per operation'
  assert.ok(personnelMedicalCompetency(p).proficiency>personnelMedicalCompetency(before).proficiency);
  assert.equal(personnelMedicalCompetency({...p,medicalService:1000}).proficiency,1);
 });
+
+test('field-care qualification changes only bounded application duration',async()=>{
+ const {treatmentDuration}=await import('../src/breach-medical-treatment.ts');
+ for(const supply of ['tourniquet','field-dressing','trauma-dressing']){
+  const base=treatmentDuration(supply);
+  assert.equal(treatmentDuration(supply,-1),base);
+  assert.equal(treatmentDuration(supply,NaN),base);
+  assert.ok(treatmentDuration(supply,1)<base);
+  assert.ok(treatmentDuration(supply,1)>=base*.88);
+  assert.equal(treatmentDuration(supply,5),treatmentDuration(supply,1));
+ }
+});
+test('MIA start manifest retains identity seed and a fresh incapacitated recovery target',async()=>{
+ const {newSession}=await import('../src/breach-game.ts');
+ const {installMissingPersonRecovery}=await import('../src/breach-missing-recovery.ts');
+ const {captureMissionStart,siteForMissionRestart}=await import('../src/breach-mission-restart.ts');
+ const {activateSite}=await import('../src/breach-core.ts');
+ try{
+  const s=newSession(1,12,'exterior-known','small','rescue');
+  assert.equal(installMissingPersonRecovery(s,'ash',7654),true);
+  const start=captureMissionStart(s,'small');
+  assert.deepEqual(start.missingRecovery,{operatorId:'ash',appearanceSeed:7654});
+  const next=newSession(start.variant,start.seed,start.intelMode,start.scale,start.missionType,siteForMissionRestart(start));
+  assert.equal(installMissingPersonRecovery(next,start.missingRecovery.operatorId,start.missingRecovery.appearanceSeed),true);
+  const patient=next.civilians.find(c=>c.rescueTarget);
+  assert.equal(patient.health,0);assert.equal(patient.appearanceSeed,7654);
+  assert.equal(next.missingRecoveryTargetId,'ash');assert.equal(patient.carriedById,null);
+ }finally{activateSite(null);}
+});
