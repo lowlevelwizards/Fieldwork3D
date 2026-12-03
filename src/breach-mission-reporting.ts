@@ -27,7 +27,7 @@ export function missionText(s:Session){
  if(s.site?.training)return 'TRAINING · '+s.site.name+' · PRACTICE';
   if(s.phase==='won')return 'COMPLETE — OPERATION SUCCESS';
   if(s.phase==='lost')return s.withdrawalCompleted?'SQUAD WITHDRAWN':'MISSION FAILED';
-  if(s.withdrawalRequested)return 'WITHDRAWAL · '+
+  if(s.withdrawalRequested)return (s.manualCloseout&&s.mission==='extract'?'CLOSEOUT':'WITHDRAWAL')+' · '+
     (s.extractedOperators?.length??0)+' EXTRACTED • MOVE REMAINING SQUAD TO EXIT';
   if(s.missingRecoveryTargetId)return 'RECOVER MISSING OPERATOR · DRAG OR CARRY TO EXTRACTION';
   if(s.mission==='clear')return s.missionType==='capture'?
@@ -40,6 +40,11 @@ export function missionText(s:Session){
     s.missionType==='capture'?
       'SECURE TARGET · CHECK VITALS · TREAT IF BLEEDING':
     'SECURE OBJECTIVE';
+  if(s.manualCloseout&&s.mission==='extract')return s.missionType==='capture'?
+    'TARGET SECURED · EXTRACT LIVING CAPTIVE · CONCLUDE WHEN READY':
+    s.missionType==='rescue'?'PERSON FOUND · ESCORT OR TRANSPORT · CONCLUDE WHEN READY':
+    s.missionType==='intel'?'INTEL COLLECTED · EXTRACT COURIER · CONCLUDE WHEN READY':
+    'OBJECTIVE SECURED · CONTINUE OR CONCLUDE OPERATION';
   if(s.missionType==='capture')return 'EXTRACT LIVING CAPTIVE · TREAT IF BLEEDING · ESCORT/DRAG/CARRY';
   return s.missionType==='intel'?
     'RETURN TO EXTRACTION · INTEL CARRIER MUST EXIT':
