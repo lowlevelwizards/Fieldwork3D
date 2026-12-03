@@ -1,6 +1,6 @@
 /** SD2: repair the authored role program, not the resulting geometry. */
 import type {Blueprint} from './architectural-program.ts';
-import type {BuildingArchetype,Site} from '../breach-site.ts';
+import type {BuildingArchetype,Site,SiteScale} from '../breach-site.ts';
 import {missingCriticalRoomContacts,blueprintRelationshipCost} from './spatial-program-fit.ts';
 import {roomFloorArea} from './room-footprint.ts';
 import {describeSpatialDesign} from './spatial-design.ts';
@@ -58,15 +58,16 @@ const capacity:Record<BuildingArchetype,{roles:readonly string[];minimum:number}
  utility:{roles:['equipment','control','maintenance'],minimum:.36},
  clinic:{roles:['exam','treatment'],minimum:.28}
 };
-function principalCapacity(kind:BuildingArchetype,subtype:string){
+function principalCapacity(kind:BuildingArchetype,subtype:string,scale:SiteScale='medium'){
  const base=capacity[kind];
  const minimum=kind==='retail'&&subtype==='convenience-store'?.48:
   kind==='office'&&subtype==='open-workplace'?.44:
   kind==='restaurant'&&subtype==='cafe'?.39:
   kind==='warehouse'&&subtype==='bulk-storage'?.56:base.minimum;
- return {...base,minimum};
+ const commercial=['retail','office','warehouse','garage','restaurant','utility','clinic'].includes(kind);
+ return {...base,minimum:Math.max(.20,minimum+(commercial&&scale==='large'?.03:scale==='small'?-.025:0))};
 }
-function issuesFor(cells:Cell[],kind:BuildingArchetype,subtype:string):ProgramIssue[]{
+function issuesFor(cells:Cell[],kind:BuildingArchetype,subtype:string,scale:SiteScale):ProgramIssue[]{
  const rule=rules[kind],issues:ProgramIssue[]=[];
  for(const owner of new Set(cells.map(c=>c.owner))){
   const group=cells.filter(c=>c.owner===owner);
@@ -77,7 +78,7 @@ function issuesFor(cells:Cell[],kind:BuildingArchetype,subtype:string):ProgramIs
    const count=components(group.filter(c=>c.role===role)).length;
    if(count>1)issues.push({code:'fragmented-role',role,owner,count});
   }
-  const cap=principalCapacity(kind,subtype);
+  const cap=principalCapacity(kind,subtype,scale);
   const actualShare=sum(group.filter(c=>cap.roles.includes(c.role)))/Math.max(1,sum(group));
   if(actualShare+.025<cap.minimum)issues.push({code:'capacity-balance',role:cap.roles.join('|'),owner,actual:actualShare,target:cap.minimum});
   if(kind==='restaurant'){
@@ -88,30 +89,30 @@ function issuesFor(cells:Cell[],kind:BuildingArchetype,subtype:string):ProgramIs
  }
  return issues;
 }
-export const inspectBlueprintProgram=(b:Blueprint,subtype='')=>issuesFor(cellsOf(b),b.kind,subtype);
+export const inspectBlueprintProgram=(b:Blueprint,subtype='',scale:SiteScale='medium')=>issuesFor(cellsOf(b),b.kind,subtype,scale);
 const privateRoles=new Set(['bedroom','bathroom','half-bath','restroom','guest','exam','treatment','studio']);
 const spine=new Set(['hallway','aisle']);
 const publicRoles=new Set(['living','dining','foyer','vestibule','reception','waiting','lobby','sales','checkout']);
 const classOf=(r:string)=>privateRoles.has(r)?'private':publicRoles.has(r)?'public':'service';
 const weights=(issues:ProgramIssue[])=>issues.reduce((s,i)=>s+(i.code==='missing-core'?100:i.code==='fragmented-role'?(i.count!-1)*(i.role==='kitchen'?90:24):Math.round(Math.abs(i.actual!-i.target!)*180)),0);
-export function repairFunctionalProgram(plan:Blueprint,subtype=''):Blueprint{
+export function repairFunctionalProgram(plan:Blueprint,subtype='',scale:SiteScale='medium'):Blueprint{
  // Ownership and suite entry topology are already authored; diagnose rather
  // than relocating them in this release.
  if(plan.unitIds||plan.kind==='apartment'||plan.kind==='motel')return plan;
  const cells=plan.cells.map(row=>[...row]);
  const b:Blueprint={...plan,cells};
  const movable=cellsOf(b).filter(c=>!(c.r===b.front.row&&c.c===b.front.col)&&!spine.has(c.role)&&!privateRoles.has(c.role));
- const originalIssues=inspectBlueprintProgram(plan,subtype);
+ const originalIssues=inspectBlueprintProgram(plan,subtype,scale);
  if(!originalIssues.length&&!missingCriticalRoomContacts(plan).length)return plan;
  const missing=originalIssues.filter(i=>i.code==='missing-core').map(i=>i.role);
- const admissible=()=>inspectBlueprintProgram(b,subtype).filter(i=>i.code==='missing-core').every(i=>missing.includes(i.role));
- const cost=()=>weights(inspectBlueprintProgram(b,subtype))+missingCriticalRoomContacts(b).length*12+blueprintRelationshipCost(b)*.04;
+ const admissible=()=>inspectBlueprintProgram(b,subtype,scale).filter(i=>i.code==='missing-core').every(i=>missing.includes(i.role));
+ const cost=()=>weights(inspectBlueprintProgram(b,subtype,scale))+missingCriticalRoomContacts(b).length*12+blueprintRelationshipCost(b)*.04;
  let best=cost(),changed=false;
  // Restore a missing core activity only from surplus non-private rooms,
  // without sacrificing any existing required activity or entrance/spine.
  // Keep the original fallback if no safe substitution improves the program.
  for(let pass=0;pass<2;pass++){
-  const missingNow=inspectBlueprintProgram(b,subtype).filter(i=>i.code==='missing-core');
+  const missingNow=inspectBlueprintProgram(b,subtype,scale).filter(i=>i.code==='missing-core');
   let choice:{cell:Cell;role:string;score:number}|undefined;
   const all=cellsOf(b);
   for(const issue of missingNow)for(const cell of movable){
@@ -145,6 +146,30 @@ export function repairFunctionalProgram(plan:Blueprint,subtype=''):Blueprint{
   const {a,b:z,score}=choice;
   [cells[a.r][a.c],cells[z.r][z.c]]=[cells[z.r][z.c],cells[a.r][a.c]];
   best=score;changed=true;
+ }
+ // Scale the existing principal activity rather than stamping another room.
+ // Adjacent conversions use only surplus support cells, preserve ownership
+ // and core roles, and never increase a role's fragmentation.
+ const cap=principalCapacity(plan.kind,subtype,scale);
+ for(let pass=0;pass<2;pass++){
+  if(!inspectBlueprintProgram(b,subtype,scale).some(i=>i.code==='capacity-balance'&&i.role===cap.roles.join('|')))break;
+  const all=cellsOf(b);
+  const beforeFragments=weights(inspectBlueprintProgram(b,subtype,scale).filter(i=>i.code==='fragmented-role'));
+  let choice:{cell:Cell;role:string;score:number}|undefined;
+  for(const cell of movable){
+   const old=cells[cell.r][cell.c]!;
+   if(cap.roles.includes(old)||all.filter(c=>c.role===old).length<2)continue;
+   for(const role of cap.roles){
+    if(privateRoles.has(role)||classOf(old)!==classOf(role)||!all.some(c=>c.role===role&&near(c,cell)))continue;
+    cells[cell.r][cell.c]=role;
+    const score=cost();
+    const fragments=weights(inspectBlueprintProgram(b,subtype,scale).filter(i=>i.code==='fragmented-role'));
+    if(admissible()&&fragments<=beforeFragments&&score<best-.01&&(!choice||score<choice.score-.01))choice={cell,role,score};
+    cells[cell.r][cell.c]=old;
+   }
+  }
+  if(!choice)break;
+  cells[choice.cell.r][choice.cell.c]=choice.role;best=choice.score;changed=true;
  }
  // Restaurant expansion creates redundant complete kitchens. Re-purpose
  // detached islands to adjacent customer or support activities. Keep a real
@@ -183,7 +208,7 @@ export function repairFunctionalProgram(plan:Blueprint,subtype=''):Blueprint{
   // it improves balance without fragmenting that remaining kitchen.
   for(let pass=0;pass<3;pass++){
    const all=cellsOf(b),ks=all.filter(c=>c.role==='kitchen');
-   if(ks.length<=1||!inspectBlueprintProgram(b,subtype).some(i=>i.code==='capacity-balance'&&i.role==='kitchen'))break;
+   if(ks.length<=1||!inspectBlueprintProgram(b,subtype,scale).some(i=>i.code==='capacity-balance'&&i.role==='kitchen'))break;
    let choice:{cell:Cell;score:number}|undefined;
    for(const c of ks){
     if(c.r===b.front.row&&c.c===b.front.col||!all.some(o=>o.role==='dining'&&near(c,o)))continue;
@@ -221,7 +246,7 @@ export function inspectSiteProgram(site:Site):ProgramIssue[]{
   }
   const areaFor=(selected:readonly string[])=>site.rooms.filter(r=>zones.some(z=>selected.includes(z.role)&&z.roomIds.includes(r.id))).reduce((s,r)=>s+roomFloorArea(r),0);
   if(structure==='PRIMARY'&&kind!=='motel'&&!(kind==='apartment'&&unit==='SHARED')){
-   const cap=principalCapacity(kind,site.identity?.subtype??'');
+   const cap=principalCapacity(kind,site.identity?.subtype??'',site.scale);
    const actual=areaFor(cap.roles)/Math.max(1,areaFor([...roles]));
    if(actual+.025<cap.minimum)out.push({code:'capacity-balance',role:cap.roles.join('|'),owner,actual,target:cap.minimum});
   }
