@@ -39,10 +39,10 @@ export function recordActualDown(a:TeamActor,now:number,
  * this clock, but never resurrects a dead actor or heals a health point.
  * `advanceMedicalCondition` already clamps dt to the fixed-tick budget.
  */
-export function advanceDownedVitals(a:TeamActor,dt:number,now:number):boolean{
+export function advanceDownedVitals(a:TeamActor,dt:number,now:number,deteriorationScale=1):boolean{
  if(a.health>0||a.deathAt!=null||a.downedAt==null)return false;
  if(bleedingRate(a.medical)<=0)return false;
- advanceMedicalCondition(a.medical,dt);
+ advanceMedicalCondition(a.medical,dt,deteriorationScale);
  if(a.medical.bloodLoss<FATAL_BLOOD_LOSS)return false;
  a.deathAt=now;
  a.escortLeaderId=null;a.escortGoal=null;
