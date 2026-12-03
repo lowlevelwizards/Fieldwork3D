@@ -43,10 +43,11 @@ export function routineDoorClosureEligible(actor:Pt,door:Door,
  * of the hidden people beyond the leaf. The caller owns contact execution. */
 import type {HeardEvidence} from './breach-sound-evidence.ts';
 import type {NpcIdentity} from './breach-ai-identity.ts';
-import type {Temperament} from './breach-ai-pressure-policy.ts';
+import {npcAreaResponseProfile,type Temperament} from './breach-ai-pressure-policy.ts';
+import type {GroupRole} from './breach-ai-coordination.ts';
 export type ContestedDoorChoice='brace'|'withdraw'|'open-withdraw'|'area';
 export function contestedDoorChoice(actor:Pt,doors:readonly Door[],evidence:HeardEvidence,
- facts:{personality:Temperament;identity?:NpcIdentity;morale:number;
+ facts:{personality:Temperament;identity?:NpcIdentity;activeRole?:GroupRole|null;morale:number;
    suppression:number;ammunition:number;now:number;lastResponseAt:number}):
  {door:Door;choice:ContestedDoorChoice}|null{
  if(!['door','kick'].includes(evidence.kind)||evidence.intensity<.28||
@@ -65,15 +66,15 @@ export function contestedDoorChoice(actor:Pt,doors:readonly Door[],evidence:Hear
  }
  // Ambiguous reports must not magically identify a particular door.
  if(!selected||second-best<8)return null;
- const discipline=facts.identity?.discipline??.55;
- const composure=facts.identity?.composure??.6;
+ const profile=npcAreaResponseProfile(facts.personality,facts.identity,facts.activeRole);
+ if(!profile.available)return null;
  if(facts.personality==='cautious'||facts.morale<.48||facts.suppression>.55)
   return {door:selected,choice:'withdraw'};
- if(facts.personality==='guard'&&!selected.open&&!selected.latchBroken&&
+ if(profile.willingToBrace&&!selected.open&&!selected.latchBroken&&
     !selected.heldBy&&!selected.wedged&&!selected.jammed&&
-    (selected.openFraction??0)<.04&&composure>.4)
+    (selected.openFraction??0)<.04)
   return {door:selected,choice:'brace'};
- if(facts.ammunition>0&&facts.personality==='aggressor'&&discipline<.73)
+ if(facts.ammunition>0&&profile.prefersArea)
   return {door:selected,choice:'area'};
  return {door:selected,choice:'open-withdraw'};
 }
