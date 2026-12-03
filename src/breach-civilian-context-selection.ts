@@ -18,7 +18,7 @@ export const CIVILIAN_VOICE_RANGE=150;
 export function nearestContextCivilian<T extends Pick<CivilianActor,
  'p'|'health'|'state'|'rescueTarget'|'restrained'> &
  Partial<Pick<CivilianActor,'following'>>>(
-  civilians:readonly T[],from:Pt,action:'secure'|'follow'|'restrain'|'stop-following',_missionStage:string,
+  civilians:readonly T[],from:Pt,action:'secure'|'follow'|'restrain'|'stop-following',missionStage:string,
   disclosed:(p:Pt)=>boolean,
   physicalContact:(from:Pt,to:Pt)=>boolean
 ):T|null{
@@ -27,7 +27,7 @@ export function nearestContextCivilian<T extends Pick<CivilianActor,
   for(const person of civilians){
     if(person.health<=0||
       (action==='stop-following'?!person.following||person.state!=='escorted':
-       action==='follow'?!(person.state==='compliant'||person.state==='escorted'):
+       action==='follow'?!(person.state==='compliant'||person.state==='escorted'||person.rescueTarget&&missionStage==='extract'):
        action==='restrain'?person.state!=='compliant'||
          person.restrained===true||person.rescueTarget:
        person.state==='compliant'))
