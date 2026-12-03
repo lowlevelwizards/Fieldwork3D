@@ -781,7 +781,21 @@ export function purchaseFieldStock(c:CampaignState,key:'wedges'|'cuffs'):Campaig
  return {...c,funds:charge(c,pack.price),
   supplies:{...c.supplies,[key]:c.supplies[key]+pack.quantity}};
 }
+/** Explicit recovery day: calls can expire, no free success/reward or replay is fabricated. */
+export function standDownCampaignDay(c:CampaignState):CampaignState{
+ if(c.rules?.template!=='dispatch'||c.activeContractId||c.day>=1000000||
+  !c.operators.some(o=>o.recoveryDays>0&&o.status!=='lost'&&o.status!=='retired'))return c;
+ const day=c.day+1;
+ const operators=c.operators.map(o=>{
+  if(o.status==='lost'||o.status==='retired'||o.recoveryDays<=0)return o;
+  const recoveryDays=o.recoveryDays-1;
+  return {...o,recoveryDays,injuries:recoveryDays===0?0:o.injuries};
+ });
+ const contracts:Contract[]=c.contracts.map(k=>k.status==='available'&&k.deadline<day?{...k,status:'expired' as const}:k);
+ return {...c,day,operators,contracts:refreshDispatchInvestigations(c,createContracts(c.seed,day,contracts,c.regionalPressure,true),day)};
+}
 export function treatOperator(c:CampaignState,id:string):CampaignState{
+ if(c.rules?.template==='dispatch')return c;
  const o=c.operators.find(m=>m.id===id&&m.recoveryDays>0&&m.status!=='lost'&&m.status!=='retired');
  if(!o||c.supplies.medical<=0||c.activeContractId)return c;
  return {...c,supplies:{...c.supplies,medical:c.supplies.medical-1},
@@ -839,8 +853,12 @@ export function assignOperatorToSlot(c:CampaignState,slot:number,id:string):Camp
  return {...c,squadIds:squads};
 }
 const RECRUIT_NAMES=['KITE','PIPER','JUNO','EMBER','DOVE','LIN','BRAM','SABLE'];
+export function campaignRecruitCost(c:CampaignState):number{
+ return c.rules?.template==='dispatch'&&c.operators.filter(o=>o.status!=='lost'&&o.status!=='retired').length<4?0:450;
+}
 export function hireRecruit(c:CampaignState):CampaignState{
- if(!canSpend(c,450)||campaignCatalogStockAtCapacity(c)||c.operators.length>=32||
+ const cost=campaignRecruitCost(c);
+ if(!canSpend(c,cost)||campaignCatalogStockAtCapacity(c)||c.operators.length>=32||
   c.operators.filter(o=>o.status!=='lost'&&o.status!=='retired').length>=8||c.activeContractId)return c;
  const i=c.operators.length;
  const id='recruit-'+i;
@@ -856,7 +874,7 @@ export function hireRecruit(c:CampaignState):CampaignState{
  const event:CareerEvent={id:'join-'+id+'-'+c.day,day:c.day,operatorId:id,
   kind:'joined',detail:'Joined the unit'};
  const serial=newSerializedWeapon(nextCatalogWeaponSerial(c),member.weapon,c.day,member.weaponConfiguration.build);
- return projectCatalogInventory({...c,funds:charge(c,450),operators:[...c.operators,{...member,weaponSerialId:serial.id}],
+ return projectCatalogInventory({...c,funds:charge(c,cost),operators:[...c.operators,{...member,weaponSerialId:serial.id}],
   inventory:{...c.inventory,serializedWeapons:[...(c.inventory.serializedWeapons??[]),serial]},
   journal:[...c.journal,event].slice(-1000)});
 }
