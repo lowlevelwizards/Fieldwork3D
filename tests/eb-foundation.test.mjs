@@ -262,7 +262,7 @@ test('EB21 grouped peers preserve exact live morale counts including later surre
  for(const a of roster)assert.equal(countNearbyEnemyAllies(a,index.get(a.encounterGroupId)),countNearbyEnemyAllies(a,roster));
 });
 
-import {advanceNpcMorale,challengeCompliance,countNearbyEnemyAllies as perceivedAllies} from '../src/breach-ai-morale.ts';
+import {advanceNpcMorale,countNearbyEnemyAllies as perceivedAllies} from '../src/breach-ai-morale.ts';
 test('Step 4: resolve is bounded and existing composure affects responses without rerolls',()=>{
  const low={composure:0},high={composure:1};
  assert.equal(advanceNpcMorale(0,1,1,low),0);
