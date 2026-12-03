@@ -98,9 +98,10 @@ test('Step 5 NVG is a bounded observer-specific low-light gain, never a sight gr
  assert.ok(observerLightVisibilityGain(.025,true)>lightVisibilityGain(.025));
  assert.equal(observerLightVisibilityGain(.025,false),lightVisibilityGain(.025));
  try{
-  const s=basic();prepareMissionEnvironment(s,{mode:'blackout',power:'outage'});
+  const s=newSession(0,20,'floor-plan','small','capture');
+  prepareMissionEnvironment(s,{mode:'blackout',power:'outage'});
   const a=team(s)[0],b=enemies(s)[0];assert.ok(a&&b);
-  a.p={x:b.p.x-30,y:b.p.y};a.heading=0;a.weaponYaw=0;
+  a.p={x:b.p.x-30,y:b.p.y};a.heading=0;a.weaponYaw=0;b.weaponLightOn=false;
   a.equipment=setEquipmentChoice(initialEquipmentLoadout(),'utility','utility-nvg');
   a.wardrobe={...initialWardrobe(),styles:{headwear:'ach'},helmetField:{...HELMET_FIELD_DEFAULTS,shroud:true}};
   const visible=(o,t)=>o===a&&t===b;
