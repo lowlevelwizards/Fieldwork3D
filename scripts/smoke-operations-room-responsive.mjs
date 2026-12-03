@@ -216,6 +216,8 @@ async function assessActiveDeployment(page,name,expected){
  const disabled=await page.locator('.campaign-uxr-slot-change')
   .evaluateAll(els=>els.length===4&&els.every(el=>el.disabled));
  check(disabled,name+' squad slots editable during an active deployment');
+ const lockedKit=await page.locator('.campaign-person:visible .campaign-quick-kit button').evaluateAll(els=>els.length>=4&&els.every(el=>el.disabled));
+ check(lockedKit,name+' quick mission kit bypassed the active deployment lock');
  await page.locator('#campaign-tab-chronicle').click();
  check(await page.locator('.campaign-chronicle>.campaign-uxr-record-index .campaign-uxr-record-row')
   .count()===Math.min(8,expected.total),
@@ -513,9 +515,13 @@ async function assess(browser,{name,width,height,mobile}){
    await page.getByRole('button',{name:'Continue DISPATCH CAMPAIGN'}).click();
    await page.locator('#campaign-tab-overview').waitFor({timeout:30000});
   }
-  // Exercise a real quick-kit issue only after the read-only browsing and
-  // procurement reload witnesses. No Studio or separate equipment screen.
-  await page.locator('#campaign-tab-personnel').click();
+  // Exercise a real quick-kit issue while preparing the selected case, after
+  // read-only and cold-reload witnesses. No Studio or separate equipment screen.
+  await page.locator('#campaign-tab-contracts').click();
+  await page.locator('.campaign-incident-card:visible .campaign-contract-review').first().click();
+  const prepSheet=page.locator('.campaign-preflight[role="dialog"]');
+  const prepTitle=await prepSheet.locator('#campaign-preflight-title').textContent();
+  await prepSheet.locator('button.campaign-preflight-member').first().click();
   const quick=page.locator('.campaign-person:visible .campaign-quick-kit');
   const beforeQuick=await page.evaluate(()=>localStorage.getItem('fieldwork3d.dispatch-campaign.v1'));
   const operatorId=await page.locator('.campaign-person:visible').getAttribute('data-operator-id');
@@ -536,7 +542,11 @@ async function assess(browser,{name,width,height,mobile}){
    check(prior.loadout.slots[changedSlot]!==next.loadout.slots[changedSlot],name+' quick issue did not change saved equipment');
    check(JSON.stringify(prior.wardrobe)===JSON.stringify(next.wardrobe),name+' quick issue changed appearance');
    check(await page.locator('#campaign-tab-personnel[aria-selected="true"]').count()===1,name+' quick issue left Team');
+   check(await page.locator('.campaign-person:visible').getAttribute('data-operator-id')===operatorId,name+' quick issue lost selected operator');
   }
+  await page.locator('#campaign-panel-personnel .campaign-preparation-return button').click();
+  check(await prepSheet.locator('#campaign-preflight-title').textContent()===prepTitle,name+' quick issue lost pending assignment');
+  await prepSheet.getByRole('button',{name:'RETURN TO CONTRACTS',exact:true}).click();
   const established=await assessEstablishedCareer(page,name,mobile);
   await assessActiveDeployment(page,name,established);
   check(!errors.length,name+' runtime errors: '+errors.join('; '));
