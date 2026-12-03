@@ -1,7 +1,7 @@
 /** Neutral people are NOT TeamActor and carry no gun, ammo, targeting,
  * enemy orders or hostile affiliation. Their physical movement is separately
  * validated against the same tactical world. */
-import {newMedicalCondition,type MedicalCondition} from './breach-medical-wounds.ts';
+import type {MedicalCondition} from './breach-medical-wounds.ts';
 import type {Pt} from './breach-core.ts';
 import type {TransportMode} from './breach-casualty-transport.ts';
 import type {CivilianSpec} from './worldgen/encounter-types.ts';
@@ -46,7 +46,7 @@ export function createCivilian(spec:CivilianSpec):CivilianActor{
     id:spec.id,role:spec.role,persona:spec.persona,
     activity:spec.activity,p:{...spec.position},priorP:{...spec.position},
     heading:spec.heading,velocity:0,radius:10,
-    health:2,injuryStage:0,state:'routine',stateSince:0,fear:0,medical:newMedicalCondition(),
+    health:2,injuryStage:0,state:'routine',stateSince:0,fear:0,
     restrained:false,
     lastEvidenceAt:-1,lastFlinchAt:-100,lastEvidenceId:null,lastHitAt:-100,
     lastContactAt:-100,lastContactPoint:null,
