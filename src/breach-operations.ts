@@ -61,6 +61,7 @@ export type OperationAssessment={
   personsStabilized?:number;
   casualties:number;teamSize:number;shots:number;hits:number;
   objective:boolean;targetSurrendered?:boolean;extracted:number;
+  handover?:boolean;
   /** Retrospective actual captive condition, never inferred from zero HP. */
   captureOutcome?:string;
   /** Separate from operator casualties and hostile kill credit. */
@@ -98,7 +99,10 @@ export function assessOperation(data:OperationAssessment,explain=false){
  if(data.suspectsRestrained)award('SUSPECTS RESTRAINED ('+data.suspectsRestrained+')',Math.min(16,data.suspectsRestrained*4));
  if(data.suspectsExtracted)award('SUSPECTS EXTRACTED ('+data.suspectsExtracted+')',Math.min(20,data.suspectsExtracted*6));
  if(data.personsStabilized)award('PERSONS STABILIZED ('+data.personsStabilized+')',Math.min(12,data.personsStabilized*3));
- if(data.elapsed>180)
+ // Dispatch rewards efficient completion modestly without imposing a deadline.
+ if(data.handover&&data.outcome==='success')
+  award('RESPONSE EFFICIENCY',Math.max(0,4-Math.floor(data.elapsed/90)));
+ else if(data.elapsed>180)
   award('TIME MODIFIER',-Math.min(12,Math.floor((data.elapsed-180)/30)));
  if(data.kind==='capture'&&data.targetSurrendered)
   award('TARGET SURRENDERED',8);
@@ -106,7 +110,7 @@ export function assessOperation(data:OperationAssessment,explain=false){
   if(data.captureOutcome==='stabilized')award('CAPTIVE STABILIZED',5);
   else if(data.captureOutcome==='critical')award('CAPTIVE IN CRITICAL CONDITION',-8);
  }
- if(data.kind==='rescue'&&data.extracted===0)
+ if(data.kind==='rescue'&&data.extracted===0&&!data.handover)
   award('RESCUE EXTRACTION',-20);
  const civilianHarm=Math.max(0,
   data.civilianPlayerInjured??data.civilianInjured??0)*7+
