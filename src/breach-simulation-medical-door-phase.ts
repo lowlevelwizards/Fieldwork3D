@@ -123,6 +123,9 @@ export function advanceMedicalDoorPhase(s:Session,h:number,
   if(hasAutomatic)advanceAutomaticDoors(s.doors,
     [...s.operators.map(a=>a.p),...s.civilians.map(c=>c.p)],
     s.seconds,automaticDoorPowered(s));
+  // Only wide, actively requested swings need the additional stunned set.
+  // Reuse it across leaves in this same fixed step.
+  let stunnedActors:TeamActor[]|undefined;
   for(const door of s.doors){
     if(door.operatingMode==='automatic'&&!door.latchBroken&&
        (!automaticDoorPowered(s)||door.jammed))continue;
@@ -143,10 +146,11 @@ export function advanceMedicalDoorPhase(s:Session,h:number,
     const forcedYield=door.open&&(door.pushTarget??1)>1.01&&
        (door.openFraction??0)<Math.min(PUSHED_OPEN_LIMIT,door.pushTarget??1);
     if(normalYield||forcedYield){
-      for(const actor of s.operators){
+      const candidates=normalYield?s.operators:(stunnedActors??=s.operators.filter(actor=>
+        actor.flashUntil>s.seconds||(actor.doorStunUntil??0)>s.seconds));
+      for(const actor of candidates){
         if(actor.health<=0||actor.carryingId||actor.carriedById)continue;
-        const stunned=actor.flashUntil>s.seconds||(actor.doorStunUntil??0)>s.seconds;
-        if(!normalYield&&(!stunned||actor.traversal||actor.squeeze))continue;
+        if(forcedYield&&(actor.traversal||actor.squeeze))continue;
         const budget=openingYieldBudget(s,door,actor.id);
         if(budget<.03)continue;
         const candidate=initialOpeningYieldCandidate(door,actor.p,
