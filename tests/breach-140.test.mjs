@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newSession,team} from '../src/breach-game.ts';
+import {newSession,team,selectDeployment,availableDeployments} from '../src/breach-game.ts';
 import {generateSite} from '../src/breach-site.ts';
 import {activateSite,WALLS,COVER} from '../src/breach-core.ts';
 import {initialIntel,INTEL_MODES,observeIntel,doorKnown,wallKnown,
@@ -52,4 +52,19 @@ test('140: replay restores discoveries and selected intelligence rules',()=>{
  assert.equal(JSON.stringify(intelSnapshot(s.intel)),orig);
  assert.equal(s.intel.mode,'exterior-known');
  assert.ok(routeWithIntel(s.intel,a.p,a.p).length>0);
+});
+
+test('Step 3: changing insertion discards discovery from the previous staging position',()=>{
+ const s=newSession(0,81921,'floor-plan','small');
+ try{
+  const choice=availableDeployments(s).find(o=>o.id!=='FRONT');
+  s.seenGround.add('9999,9999');s.intel.cover.add(999999);
+  s.known.set('obsolete-contact',{p:{x:9999,y:9999}});
+  assert.equal(selectDeployment(s,choice?.id??'FRONT'),true);
+  assert.equal(s.intel.mode,'floor-plan');
+  assert.equal(s.intel.walls.size,s.site.walls.length);
+  assert.equal(s.seenGround.has('9999,9999'),false);
+  assert.equal(s.intel.cover.has(999999),false);
+  assert.equal(s.known.has('obsolete-contact'),false);
+ }finally{activateSite(null);}
 });
