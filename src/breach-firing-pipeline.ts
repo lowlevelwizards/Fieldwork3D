@@ -227,7 +227,10 @@ function requestClearFireStep(s:Session,a:TeamActor,target:TeamActor,
 /** Suppression is an authored area instruction: deliberate misses consume
  * real ammunition and can unsettle defenders, but never inflict an
  * omniscient hit on an unseen actor. */
-function fireSuppression(s:Session,a:TeamActor,dt:number,point=a.suppressPoint){
+function fireSuppression(s:Session,a:TeamActor,dt:number){
+  return fireAreaSuppression(s,a,dt,a.suppressPoint);
+}
+function fireAreaSuppression(s:Session,a:TeamActor,dt:number,point:Pt|null){
   if(!point||a.fireCd>0)return;
   const mods=weaponHandlingModifiers(a.weaponConfiguration);
   a.weaponYaw=approachAngle(a.weaponYaw,angle(a.p,point),dt*4.5*mods.turn);
@@ -625,7 +628,7 @@ function fire(s:Session,a:TeamActor,dt:number){
       exhaustedAt:a.suspicion?.searchExhaustedAt??-Infinity,personality:a.personality,
       identity:a.npcIdentity,morale:a.morale,suppression:a.suppression,
       ammunition:a.magazine,visible:false});
-    if(estimate){a.targetId=null;fireSuppression(s,a,dt,estimate);return;}
+    if(estimate){a.targetId=null;fireAreaSuppression(s,a,dt,estimate);return;}
   }
   // Legacy FOCUS saves use ordinary acquisition rather than an
   // inaccessible exclusive lock after FOCUS is removed from the interface.
