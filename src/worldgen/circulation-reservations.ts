@@ -5,14 +5,15 @@
  */
 import type {Site,Room} from '../breach-site.ts';
 import {geometryCirculationReservations} from './geometry-circulation.ts';
+import {openSpaceSeams} from './spatial-design.ts';
 import {functionalSpacePlan} from './functional-space.ts';
 import {pointToSegment,type Obstacle,type Pt} from '../breach-core.ts';
 export type CirculationReservation={
  roomId:string;kind:'door-approach'|'through-route';
- from:Pt;to:Pt;radius:number;
+ from:Pt;to:Pt;radius:number;sharedSpace?:true;
 };
 type SiteGeometry=Pick<Site,'rooms'|'doors'|'openings'> &
- Partial<Pick<Site,'archetype'|'walls'|'planFamily'>>;
+ Partial<Pick<Site,'archetype'|'walls'|'planFamily'|'spatialDesign'>>;
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n));
 const inBounds=(p:Pt,r:Room,margin=1)=>p.x>=r.x+margin&&
  p.x<=r.x+r.w-margin&&p.y>=r.y+margin&&p.y<=r.y+r.h-margin;
@@ -64,7 +65,10 @@ export function circulationReservations(site:SiteGeometry):CirculationReservatio
  const result:CirculationReservation[]=[];
  const realPortals=[...site.doors,...(site.openings??[])];
  const seams=openPlanSeams(site);
- const portals=[...realPortals,...seams];
+ const sharedSeams=site.spatialDesign&&site.walls?openSpaceSeams({...site,walls:site.walls})
+  .filter(s=>site.rooms.find(r=>r.id===s.roomA)?.purpose!==site.rooms.find(r=>r.id===s.roomB)?.purpose)
+  .map(s=>s.span):[];
+ const portals=[...realPortals,...seams,...sharedSeams];
  for(const room of site.rooms){
   if(room.kind==='hall')continue;
   const access:Pt[]=[];
@@ -81,8 +85,8 @@ export function circulationReservations(site:SiteGeometry):CirculationReservatio
    // Keep the opening usable even when a room has only one connection.
    // Unlike ordinary door-approach guidance, this reservation also applies
    // to mandatory desks/fixtures; it is actual continuous open floor.
-   if(seams.includes(portal))result.push({roomId:room.id,
-    kind:'through-route',from,to:inside,radius:17});
+   if(seams.includes(portal)||sharedSeams.includes(portal))result.push({roomId:room.id,
+    kind:'through-route',from,to:inside,radius:17,...(sharedSeams.includes(portal)?{sharedSpace:true as const}:{})});
   }
   // A primary public-through room should not become an accidental solid
   // storage maze. A narrow center spine is an advisory optional-prop budget.
