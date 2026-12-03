@@ -66,7 +66,7 @@ export function siteLightingTopology(site:Site):SiteLightTopology[]{
 function poweredSiteLighting(site:Site,mode:LightingMode,
  state:SitePowerState):SiteLightingProgram{
  const ambient=mode==='day'?.85:mode==='evening'?.44:
-  mode==='night'?.10:mode==='blackout'?.035:.055;
+  state.ambientModel==='room-aware'||mode==='night'?.10:mode==='blackout'?.035:.055;
  const fixtures:SiteLight[]=[];
  for(const f of siteLightingTopology(site)){
   if(state.switches[f.id]===false||(f.kind==='street'&&mode==='day'))continue;
