@@ -1103,7 +1103,11 @@ export class CampaignScreen{
    }
   };
   selectStock(this.selectedSupplyIndex);
-  supplyPanel.append(purchases,squadReplenish);
+  if(c.rules?.template==='dispatch'){
+   const routine=node('details','campaign-uxr-refill-breakdown');
+   routine.append(node('summary','','OPTIONAL STOCK MANAGEMENT'),purchases,squadReplenish);
+   supplyPanel.append(node('p','campaign-note','Department issue, routine repairs and medical supplies are restored automatically between deployments. Recovery time still applies.'),routine);
+  }else supplyPanel.append(purchases,squadReplenish);
   logisticsWorkspace.append(supplyPanel);
   const inventory=node('div','campaign-armory');
   inventory.append(node('h2','','FIELD ARMORY'));
