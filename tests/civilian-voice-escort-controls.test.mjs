@@ -109,3 +109,18 @@ test('MISSION: FOLLOW then STOP are actual reversible GO orders, never planning-
  toggling(s);stepSession(s,1/60);
  assert.equal(c.following,a.id);
 });
+
+test('Step 3: ordinary restrained civilian FOLLOW and STAY before objective completion',()=>{
+ const s=newSession(),a=team(s)[0];a.heading=0;a.weaponYaw=0;
+ const c=createCivilian({id:'civ:ordinary',role:'resident',persona:'steady',activity:'waiting',
+   position:{x:a.p.x+14,y:a.p.y},heading:0,roomId:'r',appearanceSeed:8});
+ c.state='compliant';c.restrained=true;s.civilians.push(c);
+ s.missionType='hold';s.mission='secure';s.scenario.objective={x:3000,y:3000};
+ assert.equal(planCivilianInteraction(s,a.id,c.id,'follow'),true);
+ assert.equal(c.following,null);
+ toggling(s);stepSession(s,1/60);
+ assert.equal(c.following,a.id);assert.equal(c.restrained,true);
+ toggling(s);assert.equal(planCivilianInteraction(s,a.id,c.id,'stop-following'),true);
+ toggling(s);stepSession(s,1/60);
+ assert.equal(c.following,null);assert.equal(c.state,'compliant');assert.equal(c.restrained,true);
+});
