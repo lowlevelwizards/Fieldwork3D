@@ -4,9 +4,14 @@ import type {Session} from './breach-game.ts';
 import type {IlluminationSource} from './equipment-light-field.ts';
 import {roomContainsPoint} from './worldgen/room-footprint.ts';
 import {normalizeWindowCovering} from './breach-window-coverings.ts';
+import type {LightingMode} from './equipment-site-lighting.ts';
 
 export const DAYLIGHT_SOURCE_CAP=12;
 export const roomAwareLighting=(s:Session)=>s.sitePower?.ambientModel==='room-aware';
+/** Restrained floor cue shared by the two tactical views. It is not fog. */
+export function roomShadeOpacity(mode:LightingMode):number{
+ return mode==='day'?.26:mode==='evening'?.18:0;
+}
 export function enclosedAmbient(ambient:number):number{
  return Math.min(ambient,Math.max(.025,ambient*.28));
 }
