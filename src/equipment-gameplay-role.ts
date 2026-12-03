@@ -15,12 +15,10 @@ import type {WeaponConfiguration} from './equipment-weapon-assemblies.ts';
 import {loadMovementScale,totalEquipmentMass,type EquipmentLoadout} from './equipment-loadouts.ts';
 import {armorGameplayProfile} from './equipment-armor.ts';
 import {SWITCH_SECONDS} from './secondary-switching.ts';
-import {skillMultiplier} from './breach-skills.ts';
+import {acquisitionSkillFactor,reloadSkillFactor} from './breach-skills.ts';
 /** Same abstract game clock as the simulation. Neutral stationary baseline,
  * not a guarantee of combat outcomes or a real-world measurement. */
-export function equipmentHandlingSkillFactor(handling=.5):number{
- return 2-skillMultiplier(Number.isFinite(handling)?handling:.5,.4);
-}
+export const equipmentHandlingSkillFactor=acquisitionSkillFactor;
 export function equipmentGameplaySummary(weapon:WeaponId,kit:EquipmentLoadout,
  config?:WeaponConfiguration,handling=.5){
  const w=WEAPONS[weapon],profile=BALLISTICS[weapon];
@@ -34,8 +32,17 @@ export function equipmentGameplaySummary(weapon:WeaponId,kit:EquipmentLoadout,
    skillFactor:equipmentHandlingSkillFactor(handling),enemy:false,
    range:90,attachmentFactor:sightAcquisitionScale(mods,90),cautious:false}),
   recovery:profile.recover*mods.recovery,
-  reloadManipulation:mods.manipulation,
+  reloadManipulation:mods.manipulation*reloadSkillFactor(handling),
   sight:mods.sightSystem,
   secondary:kit.secondary?.weapon?{switchSeconds:SWITCH_SECONDS}:null
  };
+}
+
+/** Short descriptors for candidate cards; no speculative configuration or condition. */
+export function equipmentRoleHint(weapon:WeaponId):string{
+ const r=GAMEPLAY_WEAPON_ROLES[weapon];return r.label+' · '+r.tradeoff;
+}
+export function equipmentKitHint(weapon:WeaponId,kit:EquipmentLoadout,config?:WeaponConfiguration,handling=.5):string{
+ const p=equipmentGameplaySummary(weapon,kit,config,handling);
+ return p.label+' · '+Math.round(p.mobility*100)+'% mobility · '+p.armor.torso.label;
 }

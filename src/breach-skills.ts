@@ -14,3 +14,7 @@ export const skillMultiplier=(skill:number,strength=.3)=>
 /** Equipment manipulation only, never physical storage/access time. */
 export const reloadSkillFactor=(handling:number)=>
  2-skillMultiplier(Number.isFinite(handling)?handling:.5,.16);
+
+/** Shared acquisition factor used by the simulation and equipment projection. */
+export const acquisitionSkillFactor=(handling:number)=>
+ 2-skillMultiplier(Number.isFinite(handling)?handling:.5,.4);

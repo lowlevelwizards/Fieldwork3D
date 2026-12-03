@@ -32,6 +32,7 @@ import {SKILL_NAMES,canAffordCampaignPurchase,campaignRecruitCost,campaignRecrui
  armorRepairCost,weaponServiceCost,canApplyCampaignKitPreset,campaignKitWeaponAvailable,campaignCatalogPresetIssueChoices}
  from './campaign-state.ts';
 import {initialArmorIntegrity} from './equipment-armor.ts';
+import {equipmentGameplaySummary,equipmentRoleHint} from './equipment-gameplay-role.ts';
 import {sharedService} from './campaign-history.ts';
 import {personnelProfile,personnelCompetencies,personnelStatus,personnelMedicalCompetency} from './campaign-personnel.ts';
 import {LOADOUT_SLOTS,itemsForSlot,itemDefinition} from './equipment-catalog.ts';
@@ -2054,8 +2055,9 @@ export class CampaignScreen{
    LOADOUT_SLOTS.filter(slot=>prior.slots[slot]!==person.loadout.slots[slot]):[];
   const changedWeapon=previouslyInArmory&&sameOperator&&prior?.operatorId===id&&
    prior.weapon!==person.weapon;
-  const currentMass=totalEquipmentMass(person.loadout,person.weaponConfiguration);
-  const currentMobility=Math.round(loadMovementScale(person.loadout,person.weaponConfiguration)*100);
+  const gameplay=equipmentGameplaySummary(person.weapon,person.loadout,person.weaponConfiguration,person.skills.handling);
+  const currentMass=gameplay.kg;
+  const currentMobility=Math.round(gameplay.mobility*100);
   const committedKitChange=changedSlots.length>0||!!changedWeapon;
   const slotSnapshot={} as Record<LoadoutSlot,string>;
   for(const slot of LOADOUT_SLOTS)slotSnapshot[slot]=person.loadout.slots[slot];
@@ -2674,12 +2676,13 @@ export class CampaignScreen{
      (person.weaponConfiguration.build?matchingFamilyPreset(person.weaponConfiguration.build)?.name:undefined)??'Current weapon';
     const equipped=node('option','',currentName+' · EQUIPPED');
     equipped.value=person.weaponSerialId??'current';equipped.dataset.catalogName=currentName;
+    equipped.dataset.catalogDetail=equipmentRoleHint(person.weapon);
     select.append(equipped);
     for(const choice of catalogWeaponIssueOptions(c,id)){
      const serial=choice.serialId.split(':').at(-1)??choice.serialId;
      const option=node('option','',choice.name+' · #'+serial+' · '+choice.condition+'%');
      option.value=choice.serialId;option.disabled=!choice.enabled;
-     option.dataset.catalogName=choice.name;option.dataset.catalogDetail='#'+serial+' · '+choice.condition+'%';
+     option.dataset.catalogName=choice.name;option.dataset.catalogDetail='#'+serial+' · '+choice.condition+'% · '+equipmentRoleHint(choice.platform);
      select.append(option);
     }
     const shownPresets=new Set([current?.catalogBody,...catalogWeaponIssueOptions(c,id).map(choice=>ownedById.get(choice.serialId)?.catalogBody)]
@@ -2723,7 +2726,7 @@ export class CampaignScreen{
    });
    row.append(title,select,picker);
    const selected=itemDefinition(person.loadout.slots[slot]);
-   const info=node('small','campaign-kit-description',selected?.description??'');
+   const info=node('small','campaign-kit-description',slot==='primary'?gameplay.label+' · '+gameplay.strength+' / '+gameplay.tradeoff:selected?.description??'');
    const wrap=node('div','campaign-kit-choice');
    wrap.append(row,info);
    wrap.dataset.benchSlot=slot;

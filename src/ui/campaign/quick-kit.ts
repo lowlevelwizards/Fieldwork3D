@@ -5,7 +5,8 @@ import {catalogWeaponIssueOptions,ownedCatalogWeaponName} from '../../campaign-w
 import {matchingFamilyPreset} from '../../equipment-weapon-families.ts';
 import {itemsForSlot,itemDefinition} from '../../equipment-catalog.ts';
 import {FIELD_ITEMS,initialFieldInventory,fieldQuantity,replaceFieldQuantity,type FieldInventory} from '../../equipment-field-inventory.ts';
-import type {LoadoutSlot} from '../../equipment-loadouts.ts';
+import {loadMovementScale,type LoadoutSlot} from '../../equipment-loadouts.ts';
+import {equipmentRoleHint,equipmentKitHint} from '../../equipment-gameplay-role.ts';
 import {fieldworkSelect} from '../fieldwork-select.ts';
 import {uiNode as node} from '../dom-elements.ts';
 
@@ -34,14 +35,14 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   row.append(node('small','',label),trigger);grid.append(row);
  };
  const weaponName=campaignQuickWeaponLabel(c,p);
- const equipped={value:p.weaponSerialId??'current',label:weaponName,hint:'Equipped'};
+ const equipped={value:p.weaponSerialId??'current',label:weaponName,hint:'Equipped · '+equipmentRoleHint(p.weapon)};
  field('WEAPON',fieldworkSelect({
   label:'Change weapon for '+p.callsign,value:equipped.value,
   choices:[equipped],controlledLabel:true,
   choicesOnOpen:()=>[equipped,...catalogWeaponIssueOptions(c,p.id)
    .filter(w=>w.serialId!==equipped.value)
    .map(w=>({value:w.serialId,label:w.name,
-    hint:'#'+(w.serialId.split(':').at(-1)??w.serialId)+' · '+w.condition+'% condition'+
+    hint:equipmentRoleHint(w.platform)+' · '+w.condition+'% condition'+
      (w.enabled?' · Refill ammunition after issue':' · Unavailable for issue'),disabled:!w.enabled}))],
   onChange:serialId=>actions.equipCatalogWeapon(p.id,serialId)
  }));
@@ -51,7 +52,8 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   const options=()=>itemsForSlot(slot).map(item=>({
    value:item.id,label:item.name,
    disabled:item.id!==current&&equipCampaignGear(c,p.id,slot,item.id,actions.carryMode)===c,
-   hint:item.id===current?'Equipped':item.massKg.toFixed(1)+' kg'
+   hint:slot==='armor'?Math.round(loadMovementScale({...p.loadout,slots:{...p.loadout.slots,armor:item.id}},p.weaponConfiguration)*100)+'% mobility · '+item.description:
+    item.id===current?'Equipped':item.massKg.toFixed(1)+' kg'
   })).sort((a,b)=>Number(a.disabled)-Number(b.disabled));
   field(label,fieldworkSelect({label:'Change '+label.toLowerCase()+' for '+p.callsign,
    value:current,choices:[currentChoice],controlledLabel:true,
@@ -76,7 +78,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
    onChange:value=>actions.equipFieldInventory(p.id,replaceFieldQuantity(inventory,kind,Number(value)))
   }));
  }
- root.append(grid);
+ root.append(grid,node('small','campaign-note',equipmentKitHint(p.weapon,p.loadout,p.weaponConfiguration,p.skills.handling)));
  if(locked)root.append(node('p','campaign-note','Equipment locked during active deployment.'));
  return root;
 }
