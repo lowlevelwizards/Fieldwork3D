@@ -1,7 +1,7 @@
 /** OC1/2/6: physical withdrawal and partial settlement must remain truthful. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {requestWithdrawal,canConcludeWithdrawal,deriveOperationOutcome}
+import {requestWithdrawal,canConcludeWithdrawal,operationExitAuthorized,deriveOperationOutcome}
  from '../src/breach-operation-outcomes.ts';
 import {assessOperation} from '../src/breach-operations.ts';
 import {newCampaign,acceptContract,resolveOperation,campaignIntelBalance,
@@ -114,4 +114,20 @@ test('OC6 withdrawn operations keep verified partial intel, but never double rew
   intelRecovered:0});
  assert.equal(withoutEvidence.contracts.some(k=>k.followUpOf===job.id),false,
   'failure with no recovered evidence must not invent a new lead');
+});
+
+test('OL1 campaign closeout requires deliberate request and all mobile operators at exit',()=>{
+ const s={...state(),manualCloseout:true,mission:'extract'};
+ assert.equal(operationExitAuthorized(s),false,'one operator at exit must not finish');
+ s.operators[0].p.x=100;
+ assert.equal(operationExitAuthorized(s),false,'even the full team cannot auto-finish');
+ s.operators[0].p.x=0;
+ assert.equal(requestWithdrawal(s),true);
+ assert.equal(operationExitAuthorized(s),false,'closeout intent is not physical extraction');
+ s.operators[0].p.x=100;
+ assert.equal(operationExitAuthorized(s),true);
+ s.withdrawalRequested=false;
+ assert.equal(operationExitAuthorized(s),false,'cancelled closeout keeps the mission open');
+ assert.equal(operationExitAuthorized({...s,manualCloseout:false}),true,'legacy Quick Play unchanged');
+ assert.equal(s.phase,'running','the gate itself never settles the mission');
 });
