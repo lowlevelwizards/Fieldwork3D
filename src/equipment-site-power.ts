@@ -15,6 +15,8 @@ export type SitePowerCircuit=typeof MAIN_LIGHT_CIRCUITS[number]|
 export type SitePowerState={
  /** Preset used to establish the initial physical supply; not a UI mode. */
  mode:LightingMode;
+ /** Optional modern deployment model. Old saves and authored trials retain legacy ambient. */
+ ambientModel?:'room-aware';
  revision:number;
  circuits:Record<SitePowerCircuit,boolean>;
  /** Includes dark fixtures; missing entries from old saves default ON. */
@@ -38,8 +40,13 @@ export function createSitePowerState(site:Site,
  */
 export function setSessionLightingMode(s:Session,mode:LightingMode):void{
  if(s.lightingMode===mode&&s.sitePower?.mode===mode)return;
+ const roomAware=s.sitePower?.ambientModel==='room-aware';
  s.lightingMode=mode;
  s.sitePower=s.site?createSitePowerState(s.site,mode):undefined;
+ if(roomAware&&s.sitePower){
+  s.sitePower.ambientModel='room-aware';
+  if(mode==='blackout')s.sitePower.circuits['backup:emergency']=false;
+ }
  s.illuminationRevision=(s.illuminationRevision??0)+1;
 }
 /** In a restored legacy film, missing power fields mean preset-only lighting.
@@ -48,6 +55,7 @@ export function setSessionLightingMode(s:Session,mode:LightingMode):void{
 export function copySitePowerState(state:SitePowerState|undefined){
  return state?{
   mode:state.mode,revision:state.revision,
+  ...(state.ambientModel?{ambientModel:state.ambientModel}:{}),
   circuits:{...state.circuits},switches:{...state.switches}
  }:undefined;
 }
