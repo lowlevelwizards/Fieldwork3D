@@ -1,5 +1,7 @@
 import type {Site,Room} from '../breach-site.ts';
 import type {Obstacle} from '../breach-core.ts';
+import {installationValidator} from './installation-geometry.ts';
+import {planSpecializedEssentials,planSpecializedCompanions,planSeamTables} from './specialized-installations.ts';
 import {describeSpatialDesign} from './spatial-design.ts';
 import {roomContainsPoint,roomFloorArea} from './room-footprint.ts';
 import {roomSolidFootprint,withinOptionalFurnitureBudget} from './furniture-density.ts';
@@ -85,11 +87,16 @@ export function planWholeZoneFurnishing(site:Site,existing:readonly Obstacle[],s
   return withinOptionalFurnitureBudget(r,all,o.w*o.h)&&rooms.reduce((n,q)=>n+roomSolidFootprint(q,all),0)+o.w*o.h<=rooms.reduce((n,q)=>n+roomFloorArea(q)*maxSolidOccupancy(q),0);
  };
  const common={score,legal,protect,countedSlots:true,alternativePenalty:site.industrialDesign===1?65:0};
- const essential=planPrimaryCompositions(site,existing,{...common,groups:zones.flatMap(z=>z.primary)});
+ const modern=site.specializedInstallations===1,valid=modern?installationValidator(site):undefined;
+ const installations=valid?planSpecializedEssentials(site,zones,existing,valid):[];
+ const essential=planPrimaryCompositions(site,[...existing,...installations],{...common,groups:zones.flatMap(z=>z.primary)});
+ const seamTables=valid?planSeamTables(site,zones,[...existing,...installations,...essential],valid):[];
+ const primary=[...installations,...essential,...seamTables];
+ const companions=valid?planSpecializedCompanions(site,zones,[...existing,...primary],valid):[];
  // Companion requests share the entire actual zone, and count existing
  // matching furniture only once. No generic cell-by-cell filler afterward.
- const optional=planPrimaryCompositions(site,[...existing,...essential],{...common,optionalSkipCost:48,budget,groups:zones.filter(z=>z.companions.length).map(z=>({rooms:z.rooms,recipe:z.companions,required:0}))});
- return [...essential,...optional];
+ const optional=planPrimaryCompositions(site,[...existing,...primary,...companions],{...common,optionalSkipCost:48,budget,groups:zones.filter(z=>z.companions.length).map(z=>({rooms:z.rooms,recipe:z.companions,required:0}))});
+ return [...primary,...companions,...optional];
 }
 /** Validate additional authored installations against the same space budget
  * and all real working faces. An invalid optional installation is omitted. */
