@@ -1,4 +1,5 @@
 import {serviceIdentity,persistentIdentityLook} from './campaign-operator-identity.ts';
+import {advanceServiceLinks,campaignServiceLinks,validServiceLinks,type ServiceLink} from './campaign-personnel.ts';
 import {issuedPackStyle} from './operator-backpack-catalog.ts';
 import {rearCarrierMount} from './operator-equipment-assembly.ts';
 import {resolvedWardrobe,setWardrobeStyle} from './operator-wardrobe-data.ts';
@@ -157,6 +158,8 @@ export type CampaignState={
  name?:string;
  operators:CampaignOperator[];squadIds:string[];contracts:Contract[];activeContractId:string|null;
  history:CampaignReport[];journal:CareerEvent[];appliedResults:string[];
+ /** Cumulative, symmetric career links survive the bounded report archive. */
+ serviceLinks?:ServiceLink[];
  supplies:{medical:number;ammo:number;flash:number;wedges:number;cuffs:number};regionalPressure:Record<string,number>;
  inventory:{attachments:Record<string,number>;serializedWeapons?:SerializedWeapon[];catalogVersion?:1};
  kitPresets:EquipmentPreset[];
@@ -273,7 +276,7 @@ export function newCampaign(seed:number,rules?:CampaignRules,name?:string):Campa
  if(rules!==undefined&&!parsedRules)throw Error('Unsupported campaign rules');
  const normalized=(seed>>>0)||1;
  const operators=['rook','moss','ash','vale'].map((id,i)=>startingOperator(id,i,normalized));
- if(parsedRules?.template==='dispatch'){
+ if(parsedRules){
   const used:string[]=[];
   for(const [i,op] of operators.entries()){
    const identity=serviceIdentity(normalized,i,used);used.push(identity.callsign);
@@ -286,7 +289,7 @@ export function newCampaign(seed:number,rules?:CampaignRules,name?:string):Campa
   operators,
   squadIds:['rook','moss','ash','vale'],
   contracts:createContracts(normalized,1,[],{},parsedRules?.template==='dispatch'),activeContractId:null,
-  history:[],journal:[],appliedResults:[],supplies:{medical:3,ammo:240,flash:4,wedges:8,cuffs:12},
+  history:[],journal:[],appliedResults:[],serviceLinks:[],supplies:{medical:3,ammo:240,flash:4,wedges:8,cuffs:12},
   regionalPressure:Object.fromEntries(REGIONS.map(r=>[r,0])),
   inventory:{attachments:readAttachmentStock(null)},kitPresets:[],
   ...(parsedRules?{rules:parsedRules}:{}),
@@ -341,7 +344,9 @@ export function readCampaign(raw:string|null):CampaignState|null{
     (o.confirmedDeathOperationId!==undefined&&(typeof o.confirmedDeathOperationId!=='string'||o.status!=='lost'||!!o.missingSinceOperationId||!Number.isInteger(o.confirmedDeathDay)))||
      !SKILL_NAMES.every(k=>Number.isFinite(o.skills?.[k])&&Number.isFinite(o.experience?.[k])&&Number.isFinite(o.aptitudes?.[k])))return null;
   }
-  if(c.dispatchSetup!==undefined&&
+  if(new Set(c.operators.map(o=>o.id)).size!==c.operators.length||
+    (c.serviceLinks!==undefined&&!validServiceLinks(c.serviceLinks,c.operators.map(o=>o.id))))return null;
+   if(c.dispatchSetup!==undefined&&
     (parsedRules?.template!=='dispatch'||!validDispatchSetup(c.dispatchSetup)))return null;
   if(c.dispatchDepartment!==undefined&&
     (parsedRules?.template!=='dispatch'||
@@ -515,7 +520,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
      'Missing after '+contract.title+'; fate unconfirmed':
      'Not recovered at extraction during '+contract.title});
  const operators=c.operators.map(o=>{
-  if(o.confirmedDeathOperationId)return o;
+  if(o.status==='lost'||o.status==='retired')return o;
   if(!participants.has(o.id)){
    const recoveryDays=Math.max(0,o.recoveryDays-1);
    return {...o,recoveryDays,injuries:recoveryDays===0?0:o.injuries};
@@ -724,6 +729,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   funds:c.funds+gained+(departmentCycle?.receipt.operatingSupport??0),
   ...(departmentCycle?{dispatchDepartment:departmentCycle.state}:{}),
   operators:settledOperators,regionalPressure:pressure,
+   serviceLinks:advanceServiceLinks(campaignServiceLinks(c),r,c.operators.map(o=>o.id),rescuedId),
   inventory:{...c.inventory,serializedWeapons:serials},
   supplies:{...c.supplies,flash:Math.max(0,(c.supplies.flash??4)-clampFlashUse(r.flashUsed))},
   activeContractId:null,
@@ -864,10 +870,10 @@ export function hireRecruit(c:CampaignState):CampaignState{
  const id='recruit-'+i;
  const base=startingOperator(id,i,hash(c.seed+i*733+Math.imul(c.day,31)));
  const available=RECRUIT_NAMES.filter(name=>!c.operators.some(o=>o.callsign===name));
- const identity=c.rules?.template==='dispatch'?serviceIdentity(c.seed,i,c.operators.map(o=>o.callsign)):
+ const identity=c.rules?serviceIdentity(c.seed,i,c.operators.map(o=>o.callsign)):
   {callsign:available[(hash(c.seed+i*59)>>>4)%available.length]??('RECRUIT '+i)};
  const fresh={...base,...identity,
-  ...(c.rules?.template==='dispatch'?{wardrobe:persistentIdentityLook(base.appearanceSeed,base.wardrobe??initialWardrobe())}:{}),
+  ...(c.rules?{wardrobe:persistentIdentityLook(base.appearanceSeed,base.wardrobe??initialWardrobe())}:{}),
   joinedDay:c.day,status:'reserve' as const};
  const member=isDispatchPilotCampaign(c)?issueDispatchPilotOperator(fresh,
   currentDispatchReference(c)):fresh;
