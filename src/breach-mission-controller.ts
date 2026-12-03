@@ -15,6 +15,7 @@ import type {IntelMode} from './breach-intel.ts';
 import type {LightingMode} from './equipment-site-lighting.ts';
 import type {OperationDossierV1} from './briefing/briefing-types.ts';
 import {MissionRecorder} from './breach-replay.ts';
+import {installMissingPersonRecovery} from './breach-missing-recovery.ts';
 import {applyReplayActorIdentity} from './breach-replay-manifest.ts';
 import {setSessionLightingMode,copySitePowerState} from './equipment-site-power.ts';
 import {campaignEnvironment,prepareMissionEnvironment,freshQuickPower} from './equipment-operation-environment.ts';
@@ -134,6 +135,9 @@ export class BreachMissionController{
     session.operationDossier=request.restartStart?.dossier?
       structuredClone(request.restartStart.dossier):
       this.hooks.buildDossier(session,request.risk);
+    const recovery=request.restartStart?.missingRecovery;
+    if(recovery&&!installMissingPersonRecovery(session,recovery.operatorId,recovery.appearanceSeed))
+      throw Error('Unable to restore named recovery objective');
     this.selectedInsertion='FRONT';
     this.currentStart=captureMissionStart(session,prefs.requestedSiteScale);
     this.deploymentSession=null;
