@@ -42,20 +42,28 @@ export function wholeZonePlan(site:Site,seed=site.seed):ZonePlan[]{
    companions.push(solid);
   };
   // Keep recipe relationships, plus role-appropriate expected furniture.
-  for(const g of candidates)for(const a of g.recipe.slice(g.required))add(a);
-  for(const id of contract.expected)add([id]);
+  for(const g of candidates)for(const a of g.recipe.slice(g.required)){
+   const repeated=a.every(id=>repeatable.has(id));
+   if(!repeated&&primary.some(p=>p.recipe.some(req=>overlapsGroup(req,a))))continue;
+   add(a,repeated);
+  }
+  for(const id of contract.expected)if(!primary.some(p=>p.recipe.some(req=>req.includes(id))))add([id]);
   if(['dining','meeting','waiting','cubicles','office'].includes(role)){
-   const n=Math.min(5,Math.max(1,Math.floor(area/12000)));
+   const n=Math.min(8,Math.max(primary.length,Math.floor(area/12000),1));
    const seat=role==='office'||role==='cubicles'?'office-chair':'chair';
-   for(let i=1;i<n;i++)add([seat],true);
+   const requested=companions.filter(a=>a.includes(seat)).length;
+   for(let i=requested;i<n;i++)add([seat],true);
   }
   if(['storage','stockroom','sales'].includes(role)&&area>=26000)add(role==='sales'?['gondola-shelf','display-rack']:['rack','shelf'],true);
   if(area>=20000)for(const id of contract.optional)add([id]);
   // Preserve subtype identity, but do not multiply optional props by
   // rectangular cell count. One representative request per zone.
   const representative=[...rooms].sort((a,b)=>roomFloorArea(b)-roomFloorArea(a)||a.id.localeCompare(b.id))[0];
-  for(const item of optionalOperationalFixtures(site.archetype,representative,site.identity?.subtype,seed))add([item.id]);
-  const max=Math.min(9,Math.max(2,Math.ceil(area/8500)));
+  for(const item of optionalOperationalFixtures(site.archetype,representative,site.identity?.subtype,seed)){
+   if(['bar-stool','diner-booth'].includes(item.id)||primary.some(p=>p.recipe.some(req=>req.includes(item.id))))continue;
+   add([item.id]);
+  }
+  const max=Math.min(12,Math.max(2,primary.length+2,Math.ceil(area/8500)));
   return [{id:z.id,spaceId:z.spaceId,rooms,role,primary,companions:companions.slice(0,max)}];
  });
 }
