@@ -14,6 +14,7 @@ import {buildingIdentity} from './worldgen/building-identity.ts';
 import {measureSiteCompleteness,shouldTryAnotherLayout,preferCompleteCandidate,preferNavigableCandidate} from './worldgen/site-completeness.ts';
 import {repairDoorwayClutter} from './worldgen/doorway-clutter-repair.ts';
 import {reconcileFurnishingFlow} from './worldgen/furnishing-flow-reconciliation.ts';
+import {unreachablePartitionRooms} from './worldgen/site-physical-integrity.ts';
 import {addAngledInteriorPartition} from './worldgen/angled-interior-partitions.ts';
 import {selectChamferPrototype,chamferPlacementValid} from './worldgen/prototype-chamfer-room.ts';
 import {addDetachedStructure,detachedStructuresReachable} from './worldgen/detached-structures.ts';
@@ -187,6 +188,12 @@ export function generateSite(seed:number,scale:SiteScale='standard',
    // fixture or change the rectangular floor/roof disclosure contract.
    const partitioned=allowDiversity&&(scale==='medium'||scale==='expanded')&&(seed>>>0)%17===7?
      addAngledInteriorPartition(accessible,seed):accessible;
+   // New independent partitions must preserve access to every room, not
+   // merely the current objective. Reject before encounter placement.
+   if(allowDiversity&&partitioned.planFamily?.includes('staggered partitions')){
+    const inaccessible=unreachablePartitionRooms(partitioned);
+    if(inaccessible.length)throw Error('AD10c unreachable partition rooms: '+inaccessible.join(','));
+   }
    const candidate=attachEncounterPlan(partitioned,contextWithIntent);
    if(geometry.rooms.some(r=>r.polygon)&&!chamferPlacementValid(candidate))
      throw Error('AD7e pilot rejected out-of-footprint placement');

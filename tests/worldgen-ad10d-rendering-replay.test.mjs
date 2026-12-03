@@ -5,6 +5,7 @@ import {newSession,team,observerPointVisible} from '../src/breach-game.ts';
 import {sessionWorldGeometry} from '../src/breach-world-context.ts';
 import {visionPolygon} from '../src/breach-vision-polygon.ts';
 import {sightRangeForSite} from '../src/breach-visibility-range-policy.ts';
+import {effectiveEyeHeight} from '../src/breach-cover-height.ts';
 import {windowCoveringSightSegments} from '../src/breach-window-covering-optics.ts';
 import {roomContainsPoint,roomFloorArea,roomBoundarySegments} from '../src/worldgen/room-footprint.ts';
 import {insideSiteFootprint,exteriorBriefedAt,accessibleExteriorWall} from '../src/breach-site-footprint.ts';
@@ -24,6 +25,9 @@ function inPoly(p,points){
 const witnesses=[
  ['house',11,{detachedStructures:true,connectedAnnexes:false}],
  ['office',12,{connectedAnnexes:true,detachedStructures:false}],
+ ...['house','office','warehouse'].flatMap(k=>[
+  [k,11,{vehiclePlacement:false,detachedStructures:true,connectedAnnexes:false}],
+  [k,12,{vehiclePlacement:false,connectedAnnexes:true,detachedStructures:false}]]),
  ['retail',24,{detachedStructures:false,connectedAnnexes:false}],
  ...['house','office','retail'].flatMap(k=>[6,13,24].map(seed=>[k,seed,{chamferPilot:true,vehiclePlacement:false}]))
 ];
@@ -76,7 +80,7 @@ test('AD10d generated geometry survives rendering, exterior briefing, restart an
    }
    const world=sessionWorldGeometry(s);
    for(const a of team(s).slice(0,2)){
-    const crouch=a.posture==='crouch';
+    const crouch=a.posture==='crouch'||effectiveEyeHeight(a)<25;
     const visible=visionPolygon(a.p,a.heading,sightRangeForSite(s.site),world.walls,s.doors,crouch,world.cover,windowCoveringSightSegments(s,crouch));
     const visited=new Set();
     for(const room of s.site.rooms){
@@ -94,7 +98,5 @@ test('AD10d generated geometry survives rendering, exterior briefing, restart an
   }finally{activateSite(null);}
  }
  console.log('AD10d rendering/replay coverage',JSON.stringify({polygons,properties,detached,connected,checked,leaks,examples}));
- assert.ok(detached>0&&connected>0,'must witness actual multi-building geometry');
- assert.ok(polygons>0,'must witness accepted polygon generation rather than only fallback');
- assert.equal(leaks,0,'fog discloses blocked indoor samples: '+JSON.stringify(examples));
+ assert.deepEqual({missingDetached:detached===0,missingConnected:connected===0,missingPolygon:polygons===0,leaks},{missingDetached:false,missingConnected:false,missingPolygon:false,leaks:0},'integrated geometry/visibility failures: '+JSON.stringify(examples));
 });

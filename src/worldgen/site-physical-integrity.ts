@@ -39,7 +39,7 @@ const portalBlocked=(s:{a:Pt;b:Pt},walls:readonly Segment[])=>[.3,.5,.7]
  * center (which may intentionally hold a sofa, lift, counter or bed).
  * A clear-looking point is insufficient: it must connect to the insertion.
  */
-function roomSamples(room:Site['rooms'][number]):Pt[]{
+export function roomSamples(room:Site['rooms'][number]):Pt[]{
  const first=[[.5,.5],[.27,.27],[.73,.27],[.27,.73],[.73,.73],
   [.5,.27],[.5,.73],[.27,.5],[.73,.5]];
  // A desk/bed can occupy every sparse diagnostic point while a real
@@ -173,4 +173,16 @@ export function auditSitePhysicalIntegrity(site:Site):PhysicalIntegrityReport{
  return {seed:site.seed,archetype:site.archetype??'untyped',
   checkedRooms,checkedDoors:mobility.checkedDoors,checkedPositions,
   blocking,warnings};
+}
+
+/** AD10c: bounded validation of a new partition candidate before acceptance.
+ * Only altered partition cohorts call this; no per-frame path cost. */
+export function unreachablePartitionRooms(site:Site):string[]{
+ return withTemporarySiteGeometry(site,()=>{
+  const origin=site.spawn[0];
+  if(!origin||!passable(origin))return ['insertion'];
+  return site.rooms.filter(r=>r.kind==='room').filter(r=>
+   !roomSamples(r).some(p=>passable(p)&&
+     (length(origin,p)<.1||route(origin,p).length>0))).map(r=>r.id);
+ });
 }

@@ -5,7 +5,8 @@
 import {AI_GROUP_PROFILES,AI_GROUP_KINDS,AI_COMPETENCE,type AiGroupKind,type AiCompetence} from './breach-ai-group-profiles.ts';
 import type {ThreatGroupFacts} from './briefing/threat-dossier.ts';
 import type {Site} from './breach-site.ts';
-import {pointToSegment,type Pt,type Obstacle} from './breach-core.ts';
+import {pointToSegment,withTemporarySiteGeometry,passable,route,type Pt,type Obstacle} from './breach-core.ts';
+import {roomContainsPoint,roomContainsRectangle} from './worldgen/room-footprint.ts';
 import {visibleSurfaceHeight} from './worldgen/decoration-anchors.ts';
 
 export type OptionalIntelKind='documents'|'communications'|'digital';
@@ -59,10 +60,11 @@ function generateEvidence(site:Site|undefined,primary=false,reservedRoomId?:stri
  if(!site||site.training)return [];
  const rooms=site.rooms.filter(r=>r.kind==='room'&&r.w>=35&&r.h>=35&&
    (primary?site.objective.x>=r.x&&site.objective.x<=r.x+r.w&&
-     site.objective.y>=r.y&&site.objective.y<=r.y+r.h:r.id!==reservedRoomId));
+     site.objective.y>=r.y&&site.objective.y<=r.y+r.h&&roomContainsPoint(r,site.objective):r.id!==reservedRoomId));
  const cover=site.cover??[];
  const inside=(p:Pt,r:typeof rooms[number],pad=9)=>p.x>=r.x+pad&&
-   p.x<=r.x+r.w-pad&&p.y>=r.y+pad&&p.y<=r.y+r.h-pad;
+   p.x<=r.x+r.w-pad&&p.y>=r.y+pad&&p.y<=r.y+r.h-pad&&
+   (!r.polygon||roomContainsRectangle(r,{...p,w:0,h:0},pad));
  const clear=(p:Pt)=>cover.every(o=>Math.abs(p.x-o.x)>o.w/2+8||
    Math.abs(p.y-o.y)>o.h/2+8)&&
    (site.walls??[]).every(w=>pointToSegment(p,w)>9);
@@ -126,10 +128,18 @@ export function generateOptionalIntel(site:Site|undefined,reservedRoomId?:string
 }
 export function generatePrimaryIntel(site:Site|undefined):OptionalIntelItem|undefined{
  if(!site||site.training)return undefined;
- const placed=generateEvidence(site,true)[0];
+ // Primary evidence must be a usable mission contact, not merely a
+ // locally empty point beside a surface. Retain the already validated
+ // architectural objective if a supported contact cannot be reached.
+ const placed=withTemporarySiteGeometry(site,()=>{
+  const start=site.spawn[0];
+  const candidate=generateEvidence(site,true)[0];
+  if(!candidate||!start||!passable(candidate.p))return undefined;
+  return Math.hypot(start.x-candidate.p.x,start.y-candidate.p.y)<.1||route(start,candidate.p).length?candidate:undefined;
+ });
  return placed??{id:'primary-intel:'+site.seed,kind:'documents',model:'folder',
    p:{...site.objective},roomId:site.rooms.find(r=>site.objective.x>=r.x&&
-    site.objective.x<=r.x+r.w&&site.objective.y>=r.y&&site.objective.y<=r.y+r.h)?.id??'',
+    site.objective.x<=r.x+r.w&&site.objective.y>=r.y&&site.objective.y<=r.y+r.h&&roomContainsPoint(r,site.objective))?.id??'',
    discovered:false,collectedBy:null,collectedAt:null};
 }
 /** Move the visual and reachable contact together with the same mutable fixture.
