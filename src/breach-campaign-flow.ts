@@ -14,6 +14,7 @@ import {CampaignScreen} from './campaign-ui.ts';
 import {team,debrief} from './breach-game.ts';
 import {requestWithdrawal,deployedTeam,requestIndividualExtraction} from './breach-operation-outcomes.ts';
 import {installMissingPersonRecovery} from './breach-missing-recovery.ts';
+import {personnelMedicalCompetency} from './campaign-personnel.ts';
 import type {OperationRecord} from './breach-operations.ts';
 import {loadOperationHistory,appendOperationHistory} from './breach-persistence.ts';
 import {careerEventsForOperation} from './campaign-history.ts';
