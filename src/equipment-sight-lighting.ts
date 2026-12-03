@@ -9,6 +9,7 @@ import {planSiteLighting,type LightingMode,
 import {buildIlluminationBlockers,illuminationAt}
  from './equipment-light-field.ts';
 import {activeWeaponLightSources} from './equipment-portable-light-sources.ts';
+import {ambientForPoint,daylightSources} from './equipment-room-daylight.ts';
 
 /** Always permits slow visual acquisition at close range in ambient darkness.
  * Midday brightness exactly preserves the pre-lighting sight timings.
@@ -16,6 +17,13 @@ import {activeWeaponLightSources} from './equipment-portable-light-sources.ts';
 export function lightVisibilityGain(illumination:number):number{
  const level=Number.isFinite(illumination)?Math.max(0,Math.min(1,illumination)):0;
  return .30+.70*Math.min(1,level/.67);
+}
+
+/** An issued and deployed optic improves existing dark-scene acquisition,
+ * not range, geometry, FOV, target identity or the shared light field. */
+export function observerLightVisibilityGain(level:number,activeNvg:boolean):number{
+ const base=lightVisibilityGain(level);
+ return activeNvg?Math.min(1,base+(1-base)*.66):base;
 }
 
 type Snapshot={bucket:number;revision:number;mode:LightingMode;
@@ -61,13 +69,13 @@ export function actorLightingLevels(session:Session):ReadonlyMap<string,number>{
  // Doors and movable tall cover block a light just as they block the beam.
  const blockers=buildIlluminationBlockers(site.walls,session.doors,
   session.coverState,windowCoveringSightSegments(session));
- const sources=[...program.sources,
+ const sources=[...program.sources,...daylightSources(session,program.ambient),
   ...activeWeaponLightSources(session.operators,session.doors,
    {cover:session.coverState,walls:site.walls})];
  const levels=new Map<string,number>();
  for(const actor of session.operators){
   if(actor.health<=0)continue;
-  levels.set(actor.id,illuminationAt(actor.p,sources,blockers,program.ambient));
+  levels.set(actor.id,illuminationAt(actor.p,sources,blockers,ambientForPoint(session,actor.p,program.ambient)));
  }
  snapshots.set(session,{site,bucket,revision:session.objectRevision,
   mode:session.lightingMode,powerRevision,illuminationRevision,levels});
