@@ -62,6 +62,8 @@ export type Site={
   functionalProgram?:1;
   /** SD3 transition policy. Old serialized sites remain authoritative. */
   architecturalTransitions?:1;
+  /** SD4 human circulation generation policy. */
+  circulationDesign?:1;
   /** Nonpersistent authored practice map; ordinary missions never set this. */
   training?:boolean;
   /** Distinguishes scored training from open-ended practice. */
@@ -123,7 +125,9 @@ export function generateSite(seed:number,scale:SiteScale='standard',
   /** False retains the SD1-only functional policy. */
   functionalProgram?:boolean;
   /** False retains SD2 boundary and furnishing policy. */
-  architecturalTransitions?:boolean}={}):Site{
+  architecturalTransitions?:boolean;
+  /** False retains SD3 circulation generation. */
+  circulationDesign?:boolean}={}):Site{
  const kind=generationOptions.archetype??
    (['house','townhouse','apartment','retail','office',
   'garage','warehouse','restaurant','motel','utility','clinic'] as const)
@@ -151,6 +155,7 @@ export function generateSite(seed:number,scale:SiteScale='standard',
  const spatialDesign=generationOptions.spatialDesign??(generationOptions.architecturalDiversity!==false);
  const functionalProgram=spatialDesign&&generationOptions.functionalProgram!==false;
  const architecturalTransitions=functionalProgram&&generationOptions.architecturalTransitions!==false;
+ const circulationDesign=architecturalTransitions&&generationOptions.circulationDesign!==false;
  // Select the same canonical architecture and encounter as the existing
  // generator, then retrofit its finished frontage. Parking may not change
  // mission selection, room programs, enemy/civilian positions or retries.
@@ -174,7 +179,7 @@ export function generateSite(seed:number,scale:SiteScale='standard',
    const layoutSeed=ordinaryFallback?firstLayoutSeed:seed+attempt*9973;
    const compiled=partitionMotelGuestUnits(
      compileArchitecturalSite(kind,layoutSeed,scale,subtype,
-       mission,generationOptions.expandedDoorFamilies??scale==='large',allowDiversity,spatialDesign,functionalProgram,architecturalTransitions));
+       mission,generationOptions.expandedDoorFamilies??scale==='large',allowDiversity,spatialDesign,functionalProgram,architecturalTransitions,circulationDesign));
    const pilot=allowDiversity&&(generationOptions.chamferPilot??((seed>>>0)%23===13))&&
      (scale==='medium'||scale==='expanded')&&attempt<5;
    const chamfered=pilot?(selectChamferPrototype(compiled,seed+attempt*9973)??compiled):compiled;
