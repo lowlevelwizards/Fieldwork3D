@@ -48,7 +48,7 @@ const primaries:Record<OperationKind,string>={
 };
 const claimGroup=(claim:IntelClaim):Exclude<BriefingTab,'contract'>=>{
  if(claim.id.startsWith('threat-')||['threat','prepared-resistance','civilian-presence'].includes(claim.id))return 'threat';
- if(['floor-plan','layout-unknown','vacant-record'].includes(claim.id))return 'site';
+ if(['floor-plan','layout-unknown','vacant-record','environment'].includes(claim.id))return 'site';
  return 'case';
 };
 export function createBriefingCardModel(
