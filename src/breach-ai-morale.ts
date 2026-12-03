@@ -8,7 +8,7 @@ import type {NpcIdentity} from './breach-ai-identity.ts';
  * No hidden roster inputs, random draws, weapon statistics or extra clocks. */
 export function advanceNpcMorale(morale:number,suppression:number,dt:number,
  identity?:Pick<NpcIdentity,'composure'>):number{
- const composure=identity?Math.max(0,Math.min(1,identity.composure)):.5;
+ const composure=identity&&Number.isFinite(identity.composure)?Math.max(0,Math.min(1,identity.composure)):.5;
  const recovery=.006*(.8+.4*composure);
  const pressure=suppression>.65?.075*(1.25-.5*composure):0;
  const elapsed=Math.max(0,dt);
@@ -92,7 +92,7 @@ export function motivationResolveOffset(motivation?:AiMotivation,supported=false
 }
 export function challengeCompliance(morale:number,suppression:number,injury:number,motivation?:AiMotivation,
  identity?:Pick<NpcIdentity,'composure'>):boolean{
- const individual=identity?(Math.max(0,Math.min(1,identity.composure))-.5)*.08:0;
+ const individual=identity&&Number.isFinite(identity.composure)?(Math.max(0,Math.min(1,identity.composure))-.5)*.08:0;
  const resolve=Math.max(0,Math.min(1,morale+motivationResolveOffset(motivation)+individual));
  const pressure=suppression+Math.min(2,injury)*.11;
  return resolve<=.34||resolve<=.62&&pressure>=.22;
