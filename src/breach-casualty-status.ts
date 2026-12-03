@@ -9,7 +9,7 @@ export function casualtyCondition(health:number,stage:number,
  if(health>0)return stage>=2?'heavy-wound':stage>=1?'injured':'fit';
  if(state.wounds.length===0)return 'incapacitated';
  const uncontrolled=state.wounds.some(w=>w.bleeding>0&&!w.stabilized);
- return uncontrolled?'critical':'stabilized';
+ return uncontrolled?'critical':state.wounds.some(w=>w.stabilized)?'stabilized':'incapacitated';
 }
 export function stabilizationSummary(operators:readonly {
  id:string;health:number;injuryStage:number;medical:MedicalCondition;deathAt?:number|null
