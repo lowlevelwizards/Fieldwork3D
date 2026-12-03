@@ -4,6 +4,7 @@ import {publicPrimaryGroups,publicFixtureLegal} from './public-furnishing.ts';
 import {roomContainsPoint} from './room-footprint.ts';
 import {fixtureServiceClear} from './fixture-service-clearance.ts';
 import {assessUnitContracts} from './unit-contracts.ts';
+import {inspectCirculationTopology} from './circulation-quality.ts';
 import {walkingNetwork,networkRoute} from './circulation-network.ts';
 import {isPublicArchitecture} from './public-program.ts';
 const inside=(r:Room,o:Obstacle)=>o.x>r.x&&o.x<r.x+r.w&&o.y>r.y&&o.y<r.y+r.h&&roomContainsPoint(r,o);
@@ -25,7 +26,6 @@ export function inspectPublicArchitecture(site:Site){
   const access=guest&&bath?networkRoute(network,guest.id,bath.id):null;
   return {...u,usable:!!access&&u.structuralComplete&&suiteGroups.every(g=>!g.missing.length&&!g.blocked.length)};
  });
- const privateRooms=site.rooms.filter(r=>['guest','exam','treatment','bathroom','restroom'].includes(r.purpose??''));
  const crossSuiteLinks=network.links.filter(l=>{
   const a=site.rooms.find(r=>r.id===l.a),b=site.rooms.find(r=>r.id===l.b);
   return !!a?.unitId&&!!b?.unitId&&a.unitId!==b.unitId;
@@ -34,10 +34,6 @@ export function inspectPublicArchitecture(site:Site){
   const a=site.rooms.find(r=>r.id===l.a),b=site.rooms.find(r=>r.id===l.b);
   return !!(a?.unitId&&a.purpose==='bathroom'&&a.unitId!==b?.unitId||b?.unitId&&b.purpose==='bathroom'&&b.unitId!==a?.unitId);
  }).map(l=>l.id);
- const privateThrough=privateRooms.filter(r=>{
-  const neighbors=network.links.filter(l=>l.a===r.id||l.b===r.id).map(l=>site.rooms.find(q=>q.id===(l.a===r.id?l.b:l.a)));
-  // Separate same-suite bath/sleep links from unrelated public circulation.
-  return new Set(neighbors.filter(n=>n&&(!r.unitId||n.unitId!==r.unitId)).map(n=>n!.id)).size>1;
- }).map(r=>r.id);
+ const privateThrough=inspectCirculationTopology(network).privateThroughRooms;
  return {groups,suites,crossSuiteLinks,bathPublicLinks,privateThrough};
 }
