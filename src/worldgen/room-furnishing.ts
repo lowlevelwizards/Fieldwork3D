@@ -14,7 +14,7 @@ import {activityClusterCandidates} from './activity-clusters.ts';
 import {withinOptionalFurnitureBudget} from './furniture-density.ts';
 import {optionalOperationalFixtures} from './archetype-operational-variants.ts';
 import {orientFurnishings} from './prop-orientation.ts';
-import {ROOM_CONTRACTS} from './room-contracts.ts';
+import {roomContractFor} from './room-contracts.ts';
 import {recoverRoomEssentials} from './room-essential-recovery.ts';
 import {retainsTacticalSightline,engagementRoomRelevant} from './room-sightline-audit.ts';
 import {tacticalFurnitureFamily} from './room-ballistic-furnishing.ts';
@@ -231,7 +231,7 @@ export function furnishRooms(site:Site,seed:number):Site{
  const openingCenters=(site.openings??[]).map(d=>({x:(d.a.x+d.b.x)/2,
    y:(d.a.y+d.b.y)/2}));
  const mandatoryThroughRoutes=reservedCirculation.filter(r=>
-   r.kind==='through-route'&&(['apartment','townhouse','motel','office'].includes(site.archetype??'')||
+   r.kind==='through-route'&&(r.sharedSpace||['apartment','townhouse','motel','office'].includes(site.archetype??'')||
     site.rooms.some(room=>room.id===r.roomId&&geometryCirculationRoom(site,room))));
  // Preserve architectural sills and outdoor fixtures while furnishing interiors.
  const output:Obstacle[]=[...site.cover];
@@ -310,7 +310,7 @@ export function furnishRooms(site:Site,seed:number):Site{
   zoneCounts.set(key,(zoneCounts.get(key)??0)+1);
  }
  for(const room of zoneAllocationOrder(site)){
-  if(room.kind==='hall')continue;
+  if(room.kind==='hall'||(site.spatialDesign===1&&room.purpose==='aisle'))continue;
   const zone=room.zoneId??room.id,index=zoneSeen.get(zone)??0;
   zoneSeen.set(zone,index+1);
   const ordinary=compositions[room.purpose??'']??[{id:'crate',anchor:'nw'}];
@@ -362,7 +362,7 @@ export function furnishRooms(site:Site,seed:number):Site{
   // Complete required functional groups in single-cell zones. Multi-cell
   // zones already receive complementary authored compositions.
   const required=((zoneCounts.get(zone)??0)===1?
-    (ROOM_CONTRACTS[room.purpose??'']?.required??[]):[]).filter(group=>
+    (roomContractFor(site,room.purpose??'')?.required??[]):[]).filter(group=>
       !group.some(id=>output.some(c=>c.fixture===id&&
         c.x>room.x&&c.x<room.x+room.w&&c.y>room.y&&c.y<room.y+room.h)));
   const essential:Item[]=required.map(group=>{
