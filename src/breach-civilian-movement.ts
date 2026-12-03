@@ -9,7 +9,7 @@ export function stepCivilianMovement(c:CivilianActor,now:number,dt:number,
   clear:(from:Pt,to:Pt)=>boolean,occupied:(p:Pt,id:string)=>boolean,
   routeTo?:(from:Pt,to:Pt)=>Pt[]):void{
  c.priorP={...c.p};
- if(c.health<=0||
+ if(c.health<=0||c.restrained&&c.state!=='escorted'||
     (civilianCondition(c)==='injured'&&c.state!=='escorted')||
     c.state==='frozen'||
     c.state==='compliant'||c.state==='wounded'||c.state==='attentive'||
