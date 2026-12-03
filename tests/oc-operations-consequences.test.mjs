@@ -1,7 +1,7 @@
 /** OC1/2/6: physical withdrawal and partial settlement must remain truthful. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {requestWithdrawal,canConcludeWithdrawal,operationExitAuthorized,canHandOverScene,deriveOperationOutcome}
+import {requestWithdrawal,canConcludeWithdrawal,operationExitAuthorized,canHandOverScene,deriveOperationOutcome,requestSceneHandover}
  from '../src/breach-operation-outcomes.ts';
 import {assessOperation} from '../src/breach-operations.ts';
 import {newCampaign,acceptContract,resolveOperation,campaignIntelBalance,
@@ -253,4 +253,24 @@ test('Step 2 stabilization stops critical bleeding even at high accumulated loss
  assert.deepEqual(debrief(s).criticalCasualties,[]);
  assert.equal(advanceDownedVitals(actor,1/60,3,3),false);
  assert.equal(actor.deathAt,2);
+});
+
+
+test('IR0 handover confirmation queues intent in either live or paused phase',()=>{
+ const base={...state(),manualCloseout:true,mission:'extract',missionType:'clear',civilians:[]};
+ for(const phase of ['planning','running']){
+  const s={...base,phase};
+  assert.equal(requestSceneHandover(s),true);
+  assert.equal(s.phase,phase,'confirmation never directly changes phase');
+  assert.equal(requestSceneHandover(s),false,'duplicate confirmation rejected');
+  assert.equal(canHandOverScene(s),phase==='running','fixed-tick authority remains intact');
+ }
+ for(const blocked of [{phase:'won'},{phase:'lost'},{started:false},{withdrawalRequested:true},{missingRecoveryTargetId:'missing'},{mission:'clear'},{manualCloseout:false},{site:{training:true}}]){
+  const s={...base,...blocked};
+  assert.equal(requestSceneHandover(s),false);
+  assert.notEqual(s.handoverRequested,true);
+ }
+ const contested={...base,operators:[...base.operators,{side:'red',health:4,surrendered:false}]};
+ assert.equal(requestSceneHandover(contested),true);
+ assert.equal(canHandOverScene(contested),false,'confirmation never bypasses scene security');
 });
