@@ -1,3 +1,4 @@
+import {fixtureServiceClear,requiresServiceApproach} from './fixture-service-clearance.ts';
 import {planResidentialFurnishing,householdZoneKey} from './residential-furnishing.ts';
 import {selectRoomComposition} from './room-composition-variants.ts';
 import {roomContainsRectangle,roomFloorArea} from './room-footprint.ts';
@@ -472,6 +473,7 @@ export function furnishRooms(site:Site,seed:number):Site{
     if(openingCenters.some(o=>(p.x-o.x)**2+(p.y-o.y)**2<openingLimit**2))continue;
     if(reserved.some(q=>Math.abs(q.x-p.x)<w/2+24&&Math.abs(q.y-p.y)<h/2+24))continue;
     if(occupied.some(o=>overlap(o,candidate)))continue;
+    if(site.residentialDesign===1&&zoneFixtures.some(o=>requiresServiceApproach(o.fixture)&&fixtureServiceClear(room,o,occupied)&&!fixtureServiceClear(room,o,[...occupied,candidate])))continue;
     // Additional tall clutter should create choices without completely
     // erasing sightlines at the REAL room doors. Essentials are exempt.
     if(isOptional&&!rankTactical&&!retainsTacticalSightline(
