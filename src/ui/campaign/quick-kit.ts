@@ -15,10 +15,17 @@ type QuickKitActions={
  equipGear:(id:string,slot:LoadoutSlot,item:string)=>void;
  equipFieldInventory:(id:string,inventory:FieldInventory)=>void;
 };
+export function campaignQuickWeaponLabel(c:CampaignState,p:CampaignOperator):string{
+ const serial=c.inventory.serializedWeapons?.find(w=>w.id===p.weaponSerialId);
+ return serial?ownedCatalogWeaponName(serial):
+  (p.weaponConfiguration.build?matchingFamilyPreset(p.weaponConfiguration.build)?.name:undefined)??p.weapon.toUpperCase();
+}
 export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,actions:QuickKitActions){
  const root=node('section','campaign-quick-kit');
  root.setAttribute('aria-label',p.callsign+' quick mission kit');
- root.append(node('h3','','MISSION KIT'));
+ const heading=node('div','campaign-quick-kit-heading');
+ heading.append(node('h3','','MISSION KIT'),node('small','','SELECT TO CHANGE'));
+ root.append(heading);
  const locked=!!c.activeContractId||p.status==='lost'||p.status==='retired';
  const grid=node('div','campaign-quick-kit-grid');
  const field=(label:string,trigger:HTMLButtonElement)=>{
@@ -26,9 +33,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   trigger.disabled=locked||trigger.disabled;
   row.append(node('small','',label),trigger);grid.append(row);
  };
- const serial=c.inventory.serializedWeapons?.find(w=>w.id===p.weaponSerialId);
- const weaponName=serial?ownedCatalogWeaponName(serial):
-  (p.weaponConfiguration.build?matchingFamilyPreset(p.weaponConfiguration.build)?.name:undefined)??p.weapon.toUpperCase();
+ const weaponName=campaignQuickWeaponLabel(c,p);
  const equipped={value:p.weaponSerialId??'current',label:weaponName,hint:'Equipped'};
  field('WEAPON',fieldworkSelect({
   label:'Change weapon for '+p.callsign,value:equipped.value,
