@@ -453,8 +453,10 @@ export type Session=Omit<TacticalState,'operators'> & {
   rescue:RescueEscort|null;
   captureTarget:string|null;captureSecured:boolean;
   intelCarrierId:string|null;
-  /** Campaign missions require explicit closeout and physical squad accountability. */
+  /** Dispatch permits an explicit on-site support handover after scene security. */
   manualCloseout?:boolean;
+  handoverRequested?:boolean;
+  handoverCompleted?:boolean;
   /** Player-requested organized withdrawal or post-objective closeout. */
   withdrawalRequested?:boolean;
   /** Set only after the actual GO-time physical extraction gate. */
@@ -2207,7 +2209,7 @@ function mission(s:Session,dt:number){
       s.missionType==='hold'?'POSITION HELD':
       s.missionType==='intel'?'DOCUMENTS RECOVERED':
       s.missionType==='capture'?'TARGET SECURED':'OBJECTIVE SECURED';
-    notify(s,verb+(s.manualCloseout?' — CONTINUE OR CONCLUDE OPERATION':' — EXTRACT'));
+    notify(s,verb+(s.manualCloseout&&!s.missingRecoveryTargetId?' — CONTINUE OR HAND OVER SCENE':' — EXTRACT'));
     battleEvent(s,'objective',null,s.scenario.objective,verb,
       {action:'objective-secure',objectId:s.missionType,
        contributorId:atObjective[0]?.id});
@@ -2217,6 +2219,27 @@ function mission(s:Session,dt:number){
   }else if((s.missionType==='hold'||s.missionType==='intel')&&
     s.mission==='secure'){
     s.holdTime=Math.max(0,s.holdTime-dt*.6);
+  }
+  // Dispatch support takes custody on site only after the authored objective
+  // and actual scene security. Special missing-person recovery still requires transport.
+  if(s.handoverRequested){
+    s.handoverRequested=false;
+    const ready=s.manualCloseout&&!s.missingRecoveryTargetId&&s.mission==='extract'&&
+      team(s).some(a=>a.health>0)&&enemies(s).every(a=>!activeCombatant(a))&&
+      (s.missionType!=='capture'||!!capturePerson&&s.captureSecured&&
+        livingCaptureStatus(captureVitalStatus(capturePerson))&&
+        (capturePerson.health<=0||capturePerson.restrained===true))&&
+      (s.missionType!=='rescue'||!!rescuePerson&&rescuePerson.health>0&&
+        (rescuePerson.state==='compliant'||rescuePerson.state==='escorted'||!!rescuePerson.carriedById)||
+        s.missionType==='rescue'&&!rescuePerson&&!!s.rescue);
+    if(ready){
+      s.handoverCompleted=true;s.mission='done';s.phase='won';
+      s.report=['OPERATION COMPLETE','SCENE HANDED OVER','SUPPORT ASSUMES RESPONSIBILITY'];
+      notify(s,'SCENE HANDED OVER — OPERATION COMPLETE');
+      battleEvent(s,'objective',null,s.scenario.objective,'SCENE HANDED OVER');
+      return;
+    }
+    notify(s,'HANDOVER UNAVAILABLE — CONTINUE OPERATION');
   }
   // Match each rescue person with the real owner of their current custody.
   const validRescueCustody=(a:TeamActor)=>!s.rescue||
