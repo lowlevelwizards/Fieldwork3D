@@ -270,14 +270,26 @@ export function generateSite(seed:number,scale:SiteScale='standard',
    if(grade.score===0&&!sampleDiversity)return finish(candidate);
    if(sampleDiversity&&firstSuccess>=0&&attempt===firstSuccess+1&&
       !(fallbackForHardFlow&&(bestGrade?.hardMobilityIssues??0)>0))
-     return finish(best!);
+     {if(!circulationDesign||!(bestGrade?.hardMobilityIssues??0))return finish(best!);break;}
   }catch(error){
    // Preserve useful failure evidence for offline diagnosis. Retry decisions
    // remain unchanged; do not silently hide why all variants failed.
    failures.push(error instanceof Error?error.message:String(error));
   }
  }
- if(best)return finish(best);
+ if(best){
+  const result=finish(best);
+  // A complete room-access check alone cannot prove every usable doorway
+  // remains clear. When modern candidates still have hard local failures,
+  // compare one real previous-policy site rather than ship a regression.
+  if(circulationDesign&&measureSiteCompleteness(result).hardMobilityIssues){
+   try{
+    const previous=generateSite(seed,scale,undefined,encounterContext,{...generationOptions,circulationDesign:false,residentialDesign:false});
+    if((measureSiteCompleteness(previous).hardMobilityIssues??0)<(measureSiteCompleteness(result).hardMobilityIssues??0))return previous;
+   }catch{/* retain the valid modern candidate if the previous policy cannot generate */}
+  }
+  return result;
+ }
  throw new Error('Cannot generate connected '+kind+' site for seed '+seed+
   (failures.length?' (last: '+failures.at(-1)+')':''));
 }
