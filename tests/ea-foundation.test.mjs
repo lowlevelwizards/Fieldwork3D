@@ -255,3 +255,32 @@ test('EA9 scene observation proposals require real connected game areas, not a w
  const reserved=groupObservationProposals(index,point(40,40),point(230,60),[point(250,50)],3);
  assert.ok(reserved.every(p=>Math.hypot(p.x-250,p.y-50)>50));
 });
+
+import {actionableSound} from '../src/breach-ai-investigation.ts';
+test('Step 4: weak sounds and repetitive local ambiguity do not restart established tasks',()=>{
+ const center=point(100,100);
+ assert.equal(actionableSound('ignore',center,30,null),false);
+ assert.equal(actionableSound('orient',center,30,null),false);
+ assert.equal(actionableSound('orient',point(200,200),30,center),false);
+ assert.equal(actionableSound('investigate',center,30,null),true);
+ assert.equal(actionableSound('investigate',point(120,110),30,center),false);
+ assert.equal(actionableSound('investigate',point(200,200),30,center),true);
+ assert.equal(actionableSound('alarm',center,30,center),true);
+});
+test('Step 4: expired observations remain in memory but no longer authorize a task',()=>{
+ const s=newSession(),a=enemies(s)[0];s.seconds=40;
+ a.awareness=newAwareness();a.lastNoiseAt=-1;a.alert='idle';a.intent=null;a.contacted=true;
+ addObservation(a.awareness,{id:'stale',observerId:a.id,subjectId:'observed',
+ source:'visual',kind:'contact',at:1,estimate:point(20,20),uncertainty:0});
+ reconcileEnemyIntent(s,a,0);
+ assert.equal(a.intent.kind,'watch');assert.equal(a.combatChoice,'hold');
+ assert.equal(a.contact,null);assert.ok(bestBelief(a.awareness));
+});
+test('Step 4: existing curiosity traits vary approach tempo within a modest deterministic range',()=>{
+ const identity=npcIdentity(12,'step4','occupants','occupant');
+ const low=investigationTempo('guard',40,{...identity,curiosity:0});
+ const high=investigationTempo('guard',40,{...identity,curiosity:1});
+ assert.ok(high.approachScale>low.approachScale);
+ assert.ok(high.approachScale/low.approachScale<1.15);
+ assert.deepEqual(low,investigationTempo('guard',40,{...identity,curiosity:0}));
+});
