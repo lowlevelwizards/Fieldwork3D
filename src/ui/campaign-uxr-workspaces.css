@@ -847,10 +847,33 @@
  .campaign-inline-intel[open]>:not(summary),.campaign-inline-briefing-intel[open]>:not(summary),.campaign-inline-service[open]>:not(summary){animation:cx-detail-in .17s ease-out}
  @keyframes cx-detail-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
 }
-@supports (interpolate-size:allow-keywords) and selector(details::details-content){
- @media(prefers-reduced-motion:no-preference){
-  .campaign-inline-intel,.campaign-inline-briefing-intel,.campaign-inline-service{interpolate-size:allow-keywords}
-  .campaign-inline-intel::details-content,.campaign-inline-briefing-intel::details-content,.campaign-inline-service::details-content{block-size:0;overflow:clip;transition:block-size .2s ease,content-visibility .2s allow-discrete}
-  .campaign-inline-intel[open]::details-content,.campaign-inline-briefing-intel[open]::details-content,.campaign-inline-service[open]::details-content{block-size:auto}
- }
+
+/* Keep native details sizing authoritative; a brief reveal animates the content
+ * without temporarily collapsing newly visible interactive controls. */
+.campaign-cx-screen .campaign-skill-glance{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:8px;row-gap:5px}
+.campaign-cx-screen .campaign-skill-glance h3{grid-column:1/-1}
+.campaign-skill-metric{min-width:0}
+.campaign-cx-screen .campaign-skill-glance .campaign-skill{font-size:10px;align-items:baseline}
+.campaign-skill-metric .campaign-skill span:first-child{overflow-wrap:normal}
+.campaign-skill-metric .campaign-skill span:last-child{font-weight:700;font-variant-numeric:tabular-nums;color:var(--cx-heading)}
+.campaign-cx-screen .campaign-person-integrated .campaign-person-identity>span{display:block;font-size:11px;color:var(--cx-muted)}
+.campaign-cx-screen .campaign-person-integrated .campaign-person-performance{flex-wrap:wrap}
+.campaign-cx-screen .campaign-person-integrated .campaign-person-performance span{white-space:normal;text-overflow:clip}
+.campaign-cx-screen .campaign-person-integrated .campaign-person-performance span:last-child{background:transparent;padding-left:0;color:var(--cx-action)}
+.campaign-intel-fact{display:flex;justify-content:space-between;gap:8px;align-items:baseline;font-size:12px;color:var(--cx-muted)}
+.campaign-intel-fact strong{font-size:11px;color:var(--cx-attention)}
+.campaign-intel-fact[data-certainty="confirmed"] strong{color:var(--cx-action)}
+.campaign-cx-screen .campaign-uxr-slot-main[data-readiness="unavailable"] .campaign-uxr-slot-top span:last-child{color:var(--cx-danger)}
+.campaign-cx-screen .campaign-uxr-slot-main[data-readiness="recovering"] .campaign-uxr-slot-top span:last-child{color:var(--cx-attention)}
+.campaign-cx-screen .campaign-uxr-slot-main[data-readiness="ready"] .campaign-uxr-slot-top span:last-child{color:var(--cx-action)}
+.campaign-cx-screen .campaign-overview button.campaign-uxr-slot-main{position:relative}
+.campaign-cx-screen .campaign-overview button.campaign-uxr-slot-main::after{content:'›';position:absolute;right:5px;top:3px;color:var(--cx-action);font-size:15px}
+.campaign-cx-screen .campaign-incident-card .campaign-contract-review{grid-row:4}
+.campaign-cx-screen .campaign-incident-card:has(.campaign-contract-related) .campaign-contract-review{grid-row:5}
+.campaign-cx-screen .campaign-incident-card:has(.campaign-inline-intel[open]) .campaign-contract-review{grid-column:1/-1;grid-row:6}
+.campaign-cx-screen .campaign-incident-card:has(.campaign-contract-related):has(.campaign-inline-intel[open]) .campaign-contract-review{grid-row:7}
+.campaign-cx-screen .campaign-incident-card .campaign-inline-intel[open]{grid-row:4}
+.campaign-cx-screen .campaign-incident-card:has(.campaign-contract-related) .campaign-inline-intel[open]{grid-row:5}
+@media(max-width:360px){
+ .campaign-cx-screen .campaign-skill-glance{grid-template-columns:1fr}
 }
