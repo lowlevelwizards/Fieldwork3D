@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newCampaign,acceptContract,resolveOperation,readCampaign,hireRecruit,campaignRecruitCandidate,campaignRecruitBlock} from '../src/campaign-state.ts';
 import {createCampaignRules} from '../src/campaign-rules.ts';
-import {personnelProfile,personnelCompetencies,advanceServiceLinks,campaignServiceLinks,validServiceLinks} from '../src/campaign-personnel.ts';
+import {personnelProfile,personnelCompetencies,advanceServiceLinks,campaignServiceLinks,validServiceLinks,personnelMedicalCompetency} from '../src/campaign-personnel.ts';
 import {sharedService} from '../src/campaign-history.ts';
 
 const settle=(c,id,overrides={})=>{
@@ -69,4 +69,15 @@ test('hire preview agrees with actual authorized recruit and cannot overwrite a 
  assert.equal(hired.background,candidate.background);assert.equal(hired.appearanceSeed,candidate.appearanceSeed);
  assert.deepEqual(next.operators.find(o=>o.id==='ash'),before);
  assert.ok(readCampaign(JSON.stringify(next)));
+});
+
+test('actual field care earns bounded persistent proficiency once per operation',()=>{
+ let c=newCampaign(42);
+ const event={id:'treatment-1',day:c.day,operatorId:'rook',operationId:'care',kind:'medical-treatment',detail:'Treated casualty'};
+ const before=c.operators.find(o=>o.id==='rook');
+ c=settle(c,'care',{events:[event,event,{...event,id:'another',kind:'medical-order'},{...event,id:'wrong',operationId:'other'}]});
+ const p=readCampaign(JSON.stringify(c)).operators.find(o=>o.id==='rook');
+ assert.equal(p.medicalService,(before.medicalService??0)+1);
+ assert.ok(personnelMedicalCompetency(p).proficiency>personnelMedicalCompetency(before).proficiency);
+ assert.equal(personnelMedicalCompetency({...p,medicalService:1000}).proficiency,1);
 });
