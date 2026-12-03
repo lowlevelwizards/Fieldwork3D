@@ -3,7 +3,7 @@ import type {Obstacle,Pt,Segment} from '../breach-core.ts';
 import {propDefinition} from './asset-catalog.ts';
 import {roomBoundarySegments,roomFloorArea,roomContainsPoint} from './room-footprint.ts';
 import {overlappingBoundary,boundaryLength} from './architectural-boundaries.ts';
-import {installationItem,installationValidator,directions,inside,ownedInstallationFootprint} from './installation-geometry.ts';
+import {installationItem,installationValidator,directions,inside,ownedInstallationFootprint,overlaps} from './installation-geometry.ts';
 import type {PrimaryComposition} from './residential-furnishing.ts';
 type Turn=0|1|2|3;
 type Valid=ReturnType<typeof installationValidator>;
@@ -42,6 +42,17 @@ function wallRuns(wall:Wall,ids:readonly string[]):Obstacle[][]{
   });
  }));
 }
+function connectedGroup(items:readonly Obstacle[],gap=32):boolean{
+ if(!items.length)return false;
+ const seen=new Set<Obstacle>([items[0]]),queue=[items[0]];
+ for(let i=0;i<queue.length;i++)for(const o of items){
+  if(seen.has(o))continue;
+  const a=queue[i],dx=Math.max(0,Math.abs(a.x-o.x)-(a.w+o.w)/2),dy=Math.max(0,Math.abs(a.y-o.y)-(a.h+o.h)/2);
+  if(Math.hypot(dx,dy)>gap)continue;
+  seen.add(o);queue.push(o);
+ }
+ return seen.size===items.length;
+}
 function complete(group:PrimaryComposition,items:readonly Obstacle[]):boolean{
  const consumed=new Set<Obstacle>();
  return group.recipe.slice(0,group.required).every(req=>{
@@ -68,7 +79,7 @@ export function planSpecializedEssentials(site:Site,zones:readonly Zone[],existi
     const walls=supportedWalls(site,r);
     for(const ids of sequences){
      for(const w of walls){
-      chosen=wallRuns(w,ids).find(items=>complete(g,items)&&valid(g.rooms,occupied,items));if(chosen)break;
+      chosen=wallRuns(w,ids).find(items=>complete(g,items)&&connectedGroup(items)&&valid(g.rooms,occupied,items));if(chosen)break;
      }
      if(chosen)break;
      // Return runs must be perpendicular, with a shared endpoint at a real
@@ -80,7 +91,7 @@ export function planSpecializedEssentials(site:Site,zones:readonly Zone[],existi
        for(let split=1;split<ids.length&&!chosen;split++){
         const left=wallRuns(a,ids.slice(0,split)).slice(0,6),right=wallRuns(b,ids.slice(split)).slice(0,6);
         for(const x of left){
-         chosen=right.map(y=>[...x,...y]).find(items=>complete(g,items)&&valid(g.rooms,occupied,items));if(chosen)break;
+         chosen=right.map(y=>[...x,...y]).find(items=>complete(g,items)&&connectedGroup(items)&&valid(g.rooms,occupied,items));if(chosen)break;
         }
        }
        if(chosen)break;
@@ -143,11 +154,18 @@ export function planSpecializedCompanions(_site:Site,zones:readonly Zone[],exist
     const front=anchor.orientation??0;
     const order:Turn[]=role==='living'?[front]:role==='bedroom'||role==='guest'||role==='studio'? [((front+1)%4) as Turn,((front+3)%4) as Turn]:seatRoles.has(role)&&!['dining','meeting','break'].includes(role)?[front,((front+2)%4) as Turn]:[...turns];
     for(const id of req){
-     const gaps=bankRoles.has(role)?[5,40,46]:role==='living'?[22,32,42]:[5,10,18,26];
+     const gaps=bankRoles.has(role)?[40,46,5]:role==='living'?[22,32,42]:[5,10,18,26];
      for(const t of order)for(const gap of gaps){
       if(chosen)break;
       const o=adjacent(anchor,id,t,gap,0,seatRoles.has(role));
       if(!o||!installationRelated(role,anchor,o))continue;
+      if(bankRoles.has(role)&&gap>=40){
+       // A parallel bank must have an operator-sized unobstructed strip
+       // between the two footprints, not just a visually parallel row.
+       const p={x:(anchor.x+o.x)/2,y:(anchor.y+o.y)/2};
+       const a={...p,w:t%2?18:Math.min(anchor.w,o.w),h:t%2?Math.min(anchor.h,o.h):18};
+       if(!z.rooms.some(r=>inside(r,p))||[...existing,...out].some(q=>q!==anchor&&overlaps(q,a)))continue;
+      }
       if(valid(z.rooms,[...existing,...out],[o],true))chosen=o;
      }
      if(chosen)break;
@@ -205,6 +223,6 @@ export function inspectSpecializedInstallations(site:Site,zones:readonly Zone[])
    return Math.abs(rear[cross]-span.a[cross])<=14&&rear[along]>=Math.min(span.a[along],span.b[along])&&rear[along]<=Math.max(span.a[along],span.b[along]);
   }))).length;
   const completePrimary=z.primary.every(g=>complete(g,local));
-  return {role:z.role,roomIds:z.rooms.map(r=>r.id),completePrimary,anchors:primary.length,related,fixtures:fixtures.length,wallSupported:supported,coordinatedWetOrKitchen:fixtures.length>=2&&completePrimary&&supported===fixtures.length&&fixtures.every(a=>fixtures.some(b=>a!==b&&distance(a,b)<=Math.hypot(a.w,a.h)/2+Math.hypot(b.w,b.h)/2+45))};
+  return {role:z.role,roomIds:z.rooms.map(r=>r.id),completePrimary,anchors:primary.length,related,fixtures:fixtures.length,wallSupported:supported,coordinatedWetOrKitchen:fixtures.length>=2&&completePrimary&&supported===fixtures.length&&connectedGroup(fixtures)};
  });
 }
