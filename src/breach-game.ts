@@ -323,6 +323,8 @@ export type TeamActor=Operator & {
   /** Snapshot only when correction is committed; never a live plan cache. */
   fireRetreatPlanPoint?:Pt|null;fireRetreatPlanKind?:PlanKind|null;
   fireMode:FiringMode;burstCount:number;skills:ShootingSkills;
+  /** Optional Campaign field-care proficiency; Quick Play and AI stay neutral. */
+  careerMedicalProficiency?:number;
   appearanceSeed:number;equipment?:EquipmentLoadout;
   wardrobe?:WardrobeOptions;
   weaponConfiguration?:WeaponConfiguration;
