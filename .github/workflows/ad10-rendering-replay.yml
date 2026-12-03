@@ -1,0 +1,35 @@
+name: AD10 geometry rendering and replay contracts
+on:
+  pull_request:
+    paths:
+      - 'src/breach-site.ts'
+      - 'src/worldgen/**'
+      - 'src/rendering/**'
+      - 'src/breach-site-footprint.ts'
+      - 'src/breach-replay.ts'
+      - 'src/breach-mission-restart.ts'
+      - 'src/breach-fog*.ts'
+      - 'tests/worldgen-ad10d*.test.mjs'
+      - 'scripts/verification/ad10-current-base-replay.mjs'
+      - '.github/workflows/ad10-rendering-replay.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  geometry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-audit --no-fund
+      - run: node --experimental-strip-types --test tests/worldgen-ad7*.test.mjs tests/worldgen-ad10d*.test.mjs tests/fog-generated-sight-parity.test.mjs tests/fog-exterior-facade-regression.test.mjs tests/mission-restart-snapshot.test.mjs tests/lw-replay-world.test.mjs
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha || 'main' }}
+          path: ad10-before
+      - run: npm install --prefix ad10-before --no-audit --no-fund
+      - run: node --experimental-strip-types scripts/verification/ad10-current-base-replay.mjs
+      - run: npm run build
