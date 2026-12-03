@@ -180,7 +180,7 @@ export function generateSite(seed:number,scale:SiteScale='standard',
  const residentialDesign=circulationDesign&&isResidential(kind)&&generationOptions.residentialDesign!==false;
  const publicDesign=circulationDesign&&isPublicArchitecture(kind)&&generationOptions.publicDesign!==false;
  const industrialDesign=circulationDesign&&isIndustrialArchitecture(kind)&&generationOptions.industrialDesign!==false;
- const wholeZoneFurnishing=circulationDesign&&generationOptions.wholeZoneFurnishing!==false;
+ const wholeZoneFurnishing=(residentialDesign||publicDesign||industrialDesign)&&generationOptions.wholeZoneFurnishing!==false;
  // Select the same canonical architecture and encounter as the existing
  // generator, then retrofit its finished frontage. Parking may not change
  // mission selection, room programs, enemy/civilian positions or retries.
