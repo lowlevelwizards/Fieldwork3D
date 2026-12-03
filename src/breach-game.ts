@@ -703,7 +703,7 @@ export function planCivilianInteraction(s:Session,id:string,
    unobstructed:range<=maximumRange&&sweptBodyClear(from,civil.p,s.doors,
      1.5,sessionWorldGeometry(s))
  }).allowed)return false;
- if(action==='follow'&&!(civil.state==='compliant'||civil.state==='escorted'))
+ if(action==='follow'&&!(civil.state==='compliant'||civil.state==='escorted'||civil.rescueTarget&&s.mission==='extract'))
    return false;
  if(action==='stop-following'&&!alreadyEscorted)return false;
  if(action==='restrain'&&
