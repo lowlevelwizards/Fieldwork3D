@@ -35,9 +35,8 @@ export function industrialFixtureLegal(site:Geometry,room:Room,item:Obstacle,all
 /** Reserve the throat of genuine wide loading/service openings, without
  * assuming a simulated vehicle can turn in the room. Every point lies on
  * actual room floor; serving hatches and windows are never access lanes. */
-export function industrialAccessReservations(site:Geometry):CirculationReservation[]{
- if(site.industrialDesign!==1)return [];
- const results:CirculationReservation[]=[];
+function industrialAccessCandidates(site:Geometry):{roomId:string;portalId:string;radius:number;from:Pt;to:Pt;available:boolean}[]{
+ const results:{roomId:string;portalId:string;radius:number;from:Pt;to:Pt;available:boolean}[]=[];
  const portals=[...site.doors.filter(d=>d.kind==='shutter'||d.id==='SERVICE'),...(site.openings??[]).filter(o=>o.kind==='wide')];
  for(const d of portals){
   const len=Math.hypot(d.b.x-d.a.x,d.b.y-d.a.y);if(len<30)continue;
@@ -50,22 +49,26 @@ export function industrialAccessReservations(site:Geometry):CirculationReservati
     if(!roomContainsPoint(room,point(12))||roomContainsPoint(room,point(-12)))continue;
     const from=point(radius+1);
     const to=[72,58,44,32].map(point).find(q=>roomContainsRectangle(room,{...q,w:0,h:0},radius));
-    if(!to||!roomContainsRectangle(room,{...from,w:0,h:0},radius))continue;
-    results.push({roomId:room.id,kind:'door-approach',from,to,radius,humanPrimary:true});
+    const available=!!to&&roomContainsRectangle(room,{...from,w:0,h:0},radius);
+    results.push({roomId:room.id,portalId:d.id,from,to:to??from,radius,available});
    }
   }
  }
  return results;
 }
+export function industrialAccessReservations(site:Geometry):CirculationReservation[]{
+ if(site.industrialDesign!==1)return [];
+ return industrialAccessCandidates(site).filter(l=>l.available).map(({roomId,from,to,radius})=>({roomId,from,to,radius,kind:'door-approach',humanPrimary:true}));
+}
 export function inspectIndustrialAccess(site:Geometry){
- const lanes=industrialAccessReservations({...site,industrialDesign:1});
+ const lanes=industrialAccessCandidates(site);
  return lanes.map(l=>{
   const room=site.rooms.find(r=>r.id===l.roomId)!;
   const n=Math.max(1,Math.ceil(Math.hypot(l.to.x-l.from.x,l.to.y-l.from.y)/4));
-  const blocked=Array.from({length:n+1},(_,i)=>({x:l.from.x+(l.to.x-l.from.x)*i/n,y:l.from.y+(l.to.y-l.from.y)*i/n})).some(p=>
+  const blocked=!l.available||Array.from({length:n+1},(_,i)=>({x:l.from.x+(l.to.x-l.from.x)*i/n,y:l.from.y+(l.to.y-l.from.y)*i/n})).some(p=>
    !roomContainsRectangle(room,{...p,w:0,h:0},l.radius)||
    (site.walls??[]).some(w=>pointToSegment(p,w)<l.radius)||
    (site.cover??[]).some(o=>overlapPoint(o,p,l.radius)));
-  return {roomId:l.roomId,width:l.radius*2,length:Math.hypot(l.to.x-l.from.x,l.to.y-l.from.y),blocked};
+  return {roomId:l.roomId,portalId:l.portalId,width:l.radius*2,length:Math.hypot(l.to.x-l.from.x,l.to.y-l.from.y),blocked};
  });
 }
