@@ -115,12 +115,13 @@ function recordCompletedOperation(){
     intelRecovered:stats.optionalIntel.recovered,
     recoveredEvidence:recoveredIntelReceipts(state.optionalIntel,stats.optionalIntel.itemIds),
     intelRecoveryBy:Object.fromEntries(members.flatMap(member=>{
-      const n=state.optionalIntel.filter(item=>item.collectedBy===member.id&&
+      const n=state.handoverCompleted?0:state.optionalIntel.filter(item=>item.collectedBy===member.id&&
         stats.optionalIntel.itemIds.includes(item.id)).length;
       return n?[[careerId(member.id),n]]:[];
     })),
     extractedIds:stats.operationOutcome.extractedOperatorIds.map(careerId),
     leftBehindIds:stats.operationOutcome.leftBehindOperatorIds.map(careerId),
+    ...(state.handoverCompleted?{handedOverIds:state.operators.filter(a=>a.side==='blue'&&a.deathAt==null).map(a=>careerId(a.id))}:{}),
     ...(isDispatchPilot(currentCampaign)?
       {dispatchForce:dispatchForceHistory(stats.forceReview)}:{}),
     participatingIds:members.map(a=>careerId(a.id)),
@@ -174,14 +175,26 @@ function recordCompletedOperation(){
    state.withdrawalRequested=false;
    if(state.pendingExtractionIds)state.pendingExtractionIds.length=0;
    showFieldworkActionFeedback('Withdrawal cancelled; already-extracted personnel remain evacuated');
-  }else if(state.manualCloseout&&state.mission==='extract'&&state.phase!=='planning'){
-   showFieldworkActionFeedback('PAUSE BEFORE CONCLUDING THE OPERATION');
   }else if(requestWithdrawal(state)){
-   showFieldworkActionFeedback(state.manualCloseout&&state.mission==='extract'?
-    'Closeout requested — account for personnel and evidence at extraction, then GO':
-    'Withdrawal ordered — move all mobile operators to extraction');
+   state.handoverRequested=false;
+   showFieldworkActionFeedback('Withdrawal ordered — move all mobile operators to extraction');
   }
   config.refreshHud();
+ });
+ const handover=document.createElement('button');
+ handover.type='button';handover.id='campaignHandoverButton';handover.hidden=true;
+ handover.textContent='HAND OVER SCENE';
+ config.siteSettings.append(handover);
+ handover.addEventListener('click',async()=>{
+  const state=config.getSession();
+  if(config.isReplaying()||config.getMode()!=='mission'||!state.manualCloseout||
+     state.missingRecoveryTargetId||state.mission!=='extract'||state.withdrawalRequested)return;
+  if(state.handoverRequested){state.handoverRequested=false;config.refreshHud();return;}
+  if(state.phase!=='planning'){showFieldworkActionFeedback('PAUSE BEFORE HANDOVER');return;}
+  if(!await confirmFieldworkAction({title:'Hand over scene?',message:
+   'Support will assume responsibility for the secured scene, identified evidence and casualties. Unresolved custody and injuries remain in the report. You may continue searching instead.',confirmLabel:'HAND OVER SCENE'}))return;
+  if(config.getSession()!==state||state.phase!=='planning'||state.mission!=='extract'||state.withdrawalRequested)return;
+  state.handoverRequested=true;showFieldworkActionFeedback('HANDOVER REQUESTED — PRESS GO');config.refreshHud();
  });
  const extractSelected=document.createElement('button');
  extractSelected.type='button';extractSelected.id='campaignExtractSelectedButton';
@@ -525,6 +538,7 @@ export function campaignCarryPreflight(campaign:CampaignState):string|null{
  return null;
 }
 export function applyCampaignRosterToSession(session:Session,campaign:CampaignState,carryMode?:'unified'):void{
+ session.manualCloseout=campaign.rules?.template==='dispatch'&&!session.site?.training;
  const snapshots=new Map<string,DeploymentInventorySnapshot>();
  if(carryMode==='unified')for(const a of team(session)){
   const m=tacticalSlotOperator(campaign,a.id);
