@@ -515,16 +515,53 @@ async function assess(browser,{name,width,height,mobile}){
    await page.getByRole('button',{name:'Continue DISPATCH CAMPAIGN'}).click();
    await page.locator('#campaign-tab-overview').waitFor({timeout:30000});
   }
-  // Exercise a real quick-kit issue while preparing the selected case, after
-  // read-only and cold-reload witnesses. No Studio or separate equipment screen.
+  // Explicit test fixture: obtain an eligible spare through the real procurement
+  // authority so weapon issue cannot silently skip on an empty starting armory.
+  const originalKitSave=await page.evaluate(async()=>{
+   const domain=await import('/src/campaign-state.ts');
+   const quotes=await import('/src/campaign-weapon-procurement.ts');
+   const key='fieldwork3d.dispatch-campaign.v1';
+   const raw=localStorage.getItem(key);
+   const c=domain.readCampaign(raw);
+   if(!c)throw Error('Missing quick-kit test save');
+   const id=c.squadIds[0];
+   let fixture=c;
+   if(!quotes.catalogWeaponIssueOptions(c,id).some(w=>w.enabled)){
+    for(const offer of quotes.catalogWeaponOfferings(c).filter(q=>q.canPurchase)){
+     const next=domain.buyCatalogWeapon(c,offer.presetId);
+     if(quotes.catalogWeaponIssueOptions(next,id).some(w=>w.enabled)){fixture=next;break;}
+    }
+   }
+   if(!quotes.catalogWeaponIssueOptions(fixture,id).some(w=>w.enabled))
+    throw Error('Could not prepare an eligible spare weapon for the quick-kit witness');
+   localStorage.setItem(key,JSON.stringify(fixture));
+   return raw;
+  });
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.getByRole('button',{name:'Continue DISPATCH CAMPAIGN'}).click();
+  await page.locator('#campaign-tab-overview').waitFor({timeout:30000});
+  // Exercise real quick-kit issues from the selected case, not Studio.
   await page.locator('#campaign-tab-contracts').click();
   await page.locator('.campaign-incident-card:visible .campaign-contract-review').first().click();
   const prepSheet=page.locator('.campaign-preflight[role="dialog"]');
   const prepTitle=await prepSheet.locator('#campaign-preflight-title').textContent();
   await prepSheet.locator('button.campaign-preflight-member').first().click();
   const quick=page.locator('.campaign-person:visible .campaign-quick-kit');
-  const beforeQuick=await page.evaluate(()=>localStorage.getItem('fieldwork3d.dispatch-campaign.v1'));
+  const beforeWeapon=JSON.parse(await page.evaluate(()=>localStorage.getItem('fieldwork3d.dispatch-campaign.v1')));
   const operatorId=await page.locator('.campaign-person:visible').getAttribute('data-operator-id');
+  await quick.getByRole('button',{name:/Change weapon for /}).click();
+  const spare=page.locator('.fw-select-menu [role="option"]:not(:disabled):not(.is-selected)').first();
+  check(await spare.count()===1,name+' eligible spare weapon not exposed in quick kit');
+  await spare.click();
+  const afterWeapon=JSON.parse(await page.evaluate(()=>localStorage.getItem('fieldwork3d.dispatch-campaign.v1')));
+  const oldOperator=beforeWeapon.operators.find(o=>o.id===operatorId);
+  const armedOperator=afterWeapon.operators.find(o=>o.id===operatorId);
+  check(oldOperator.weaponSerialId!==armedOperator.weaponSerialId,name+' quick weapon issue failed');
+  check(beforeWeapon.inventory.serializedWeapons.length===afterWeapon.inventory.serializedWeapons.length&&beforeWeapon.funds===afterWeapon.funds,name+' weapon exchange created stock or charged funds');
+  check(JSON.stringify(oldOperator.wardrobe)===JSON.stringify(armedOperator.wardrobe),name+' weapon exchange changed appearance');
+  check(await page.locator('.campaign-person:visible').getAttribute('data-operator-id')===operatorId,name+' weapon exchange lost selected operator');
+  check(await page.locator('.campaign-person:visible').getByRole('button',{name:/Resupply ammunition for /}).count()===1,name+' weapon exchange did not surface ammunition refill');
+  const beforeQuick=JSON.stringify(afterWeapon);
   let changedSlot=null;
   for(const [kind,slot] of [['armor','armor'],['tool','utility']]){
    await quick.getByRole('button',{name:new RegExp('Change '+kind+' for ')}).click();
@@ -547,6 +584,9 @@ async function assess(browser,{name,width,height,mobile}){
   await page.locator('#campaign-panel-personnel .campaign-preparation-return button').click();
   check(await prepSheet.locator('#campaign-preflight-title').textContent()===prepTitle,name+' quick issue lost pending assignment');
   await prepSheet.getByRole('button',{name:'RETURN TO CONTRACTS',exact:true}).click();
+  console.log(name+' verified serialized quick weapon exchange'+(changedSlot?' and '+changedSlot+' issue':' (no eligible armor/tool alternative)')+'; preserved assignment');
+  // Keep the separate established-career fixture independent of this spare purchase.
+  await page.evaluate(raw=>localStorage.setItem('fieldwork3d.dispatch-campaign.v1',raw),originalKitSave);
   const established=await assessEstablishedCareer(page,name,mobile);
   await assessActiveDeployment(page,name,established);
   check(!errors.length,name+' runtime errors: '+errors.join('; '));
