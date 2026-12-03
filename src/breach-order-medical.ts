@@ -175,10 +175,9 @@ export function createMedicalOrderHandler(port:OrderExecutionPort){
       (armed&&captureVitalStatus(armed)==='deceased')){
       pop(a);return true;
     }
-    if(hostile&&(!liveVisibility(s,patient.p)||
-       !sweptBodyClear(a.p,patient.p,s.doors,5.5,
-          sessionWorldGeometry(s)))){
-      failCurrentOrder(s,a,n,'CAPTIVE NOT IN PHYSICAL MEDICAL REACH');return true;
+    if((hostile&&!liveVisibility(s,patient.p))||
+       (patient!==a&&near(a.p,patient.p,27)&&!sweptBodyClear(a.p,patient.p,s.doors,5.5,sessionWorldGeometry(s)))){
+      failCurrentOrder(s,a,n,'PATIENT NOT IN PHYSICAL MEDICAL REACH');return true;
     }
     if(patient.carriedById){failCurrentOrder(s,a,n,'SET DOWN CASUALTY BEFORE TREATMENT');return true;}
     const supply=treatmentSupplyForWound(wound,a.medicalSupplies);
