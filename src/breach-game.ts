@@ -164,7 +164,8 @@ import {type FiringMode} from './breach-ballistics.ts';
 
 
 import {advanceRescueEscort,type RescueEscort} from './breach-rescue-escort.ts';
-import {verifiedDeploymentChoices,type DeploymentChoice} from './breach-deployment.ts';
+import {exteriorBriefedAt} from './breach-site-footprint.ts';
+import {verifiedDeploymentChoices,type DeploymentChoice,type DeploymentPlacement} from './breach-deployment.ts';
 import type {OperationKind} from './breach-operations.ts';
 
 import {initialIntel,bindIntelWorld,observeIntel,routeWithIntel,intelPassable,intelNudgeSegmentClear,doorKnown,type IntelMode,type IntelState} from './breach-intel.ts';
@@ -524,24 +525,45 @@ export function newSession(index=0,siteSeed?:number,
 export function availableDeployments(s:Session):DeploymentChoice[]{
  return s.site?verifiedDeploymentChoices(s.site,sessionWorldGeometry(s)):[];
 }
-export function selectDeployment(s:Session,id:string):boolean{
+export function deploymentPlacements(s:Session,id:string):DeploymentPlacement[]{
+ if(!s.site)return [];
+ const choice=id==='FRONT'?undefined:availableDeployments(s).find(c=>c.id===id);
+ if(id!=='FRONT'&&!choice)return [];
+ const portal=choice?.portal??s.site.entrance;
+ const spots=choice?.spots??s.site.spawn;
+ return team(s).map((a,i)=>({id:a.id,p:clone(spots[i]),heading:angle(spots[i],portal),posture:a.posture}));
+}
+/** Pre-GO formation edits are atomic, exterior-only, and bounded to the
+ * verified staging footprint. No movement through hidden geometry. */
+export function validDeploymentPlacements(s:Session,id:string,placements:readonly DeploymentPlacement[]):boolean{
+ if(!s.site||s.started||s.phase!=='planning'||team(s).some(a=>a.plan.length))return false;
+ const baseline=deploymentPlacements(s,id),world=sessionWorldGeometry(s);
+ if(!baseline.length||baseline.length!==placements.length)return false;
+ const valid=placements.every((p,i)=>p.id===baseline[i].id&&Number.isFinite(p.p.x)&&Number.isFinite(p.p.y)&&Number.isFinite(p.heading)&&
+  (p.posture==='stand'||p.posture==='crouch')&&d(p.p,baseline[i].p)<=32&&world.passable(p.p,8)&&exteriorBriefedAt(s.site,p.p)&&
+  sweptBodyClear(baseline[i].p,p.p,s.doors,8,world)&&placements.every((other,j)=>j===i||d(p.p,other.p)>=20));
+ return valid;
+}
+export function selectDeployment(s:Session,id:string,placements?:readonly DeploymentPlacement[]):boolean{
  if(!s.site||s.started||s.phase!=='planning'||team(s).some(a=>a.plan.length))
   return false;
  const choice=id==='FRONT'?null:availableDeployments(s).find(c=>c.id===id);
  if(id!=='FRONT'&&!choice)return false;
- const positions=choice?.spots??s.site.spawn;
+ const positions=placements?.map(p=>p.p)??choice?.spots??s.site.spawn;
+ if(placements&&!validDeploymentPlacements(s,id,placements))return false;
  if(positions.length<team(s).length||!team(s).every((_,i)=>sessionWorldGeometry(s).passable(positions[i],8)))
   return false;
  team(s).forEach((a,i)=>{
   a.p=clone(positions[i]);a.priorP=clone(positions[i]);
   a.plan=[];a.history=makeHistory();a.nav=[];a.path=[];
   const portal=choice?.portal??s.site!.entrance;
-  a.heading=angle(a.p,portal);
-  a.weaponYaw=a.heading;
+  a.heading=placements?.[i].heading??angle(a.p,portal);
+  a.weaponYaw=a.heading;a.squeezeYaw=a.heading;a.aimInstruction=null;a.watch=null;
+  a.posture=placements?.[i].posture??a.posture;a.turning=0;a.velocity=0;
  });
  s.intel=initialIntel(s.intel.mode,s.site,s.doors,sessionWorldGeometry(s));
  bindIntelWorld(s.intel,sessionWorldGeometry(s));
- s.seenGround.clear();s.seenGroundRevision++;s.known.clear();
+ s.seenGround.clear();s.seenGroundRevision++;s.known.clear();s.intelObservedAt=-100;
  s.squadEntryUndo=null;s.squadEntryRedo=null;
  observe(s);
  notify(s,'DEPLOYMENT SET — '+(choice?.id??'FRONT'));
