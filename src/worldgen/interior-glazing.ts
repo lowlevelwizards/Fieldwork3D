@@ -3,6 +3,7 @@
  */
 import type {Site,Room,BuildingArchetype,WindowOpening} from '../breach-site.ts';
 import type {Pt} from '../breach-core.ts';
+import {boundaryRooms,boundaryPolicy} from './architectural-boundaries.ts';
 import {cutWallAperture} from './architectural-assembly.ts';
 const limits:Record<BuildingArchetype,number>={
  house:1,townhouse:1,apartment:1,retail:2,office:3,garage:1,
@@ -32,19 +33,21 @@ export function addInteriorGlazing(site:Site,seed:number):Site{
   const length=Math.hypot(dx,dy),middle={x:(wall.a.x+wall.b.x)/2,y:(wall.a.y+wall.b.y)/2};
   if(length<104||Math.abs(dx)>1&&Math.abs(dy)>1)return null;
   const nx=-dy/length,ny=dx/length;
-  const left=at({x:middle.x+nx*13,y:middle.y+ny*13});
-  const right=at({x:middle.x-nx*13,y:middle.y-ny*13});
+  const sides=site.architecturalTransitions===1?boundaryRooms(site,wall):null;
+  const left=site.architecturalTransitions===1?sides?.[0]:at({x:middle.x+nx*13,y:middle.y+ny*13});
+  const right=site.architecturalTransitions===1?sides?.[1]:at({x:middle.x-nx*13,y:middle.y-ny*13});
   if(!left||!right||left.id===right.id||left.zoneId===right.zoneId||
    privateUses.has(left.purpose??'')||privateUses.has(right.purpose??''))return null;
   if(site.doors.some(d=>distance(middle,{x:(d.a.x+d.b.x)/2,y:(d.a.y+d.b.y)/2})<61))return null;
   if((site.windows??[]).some(w=>distance(middle,{x:w.x,y:w.y})<62))return null;
   const pair=paired(left.purpose??'',right.purpose??'');
-  if(!usefulPairs.has(pair))return null;
+  const policy=boundaryPolicy(kind,left,right);
+  if(site.architecturalTransitions===1?!policy.glazing:!usefulPairs.has(pair))return null;
   const publicSide=['lobby','reception','waiting','sales','checkout','hallway'];
   const score=Number(publicSide.includes(left.purpose??''))+
     Number(publicSide.includes(right.purpose??''))+
     Number(['office','clinic','retail'].includes(kind))*2;
-  return {wall,index,middle,length,score,pair};
+  return {wall,index,middle,length,score,pair,fullGlazing:policy.fullGlazing};
  }).filter((x):x is NonNullable<typeof x>=>x!==null)
   .sort((a,b)=>b.score-a.score||b.length-a.length||a.index-b.index);
  let walls=site.walls.slice(),windows:WindowOpening[]=[...(site.windows??[])];
@@ -52,7 +55,7 @@ export function addInteriorGlazing(site:Site,seed:number):Site{
  for(const candidate of possible){
   if(count>=limits[kind])break;
   const index=walls.indexOf(candidate.wall);if(index<0)continue;
-  const width=Math.min(64,candidate.length-44);
+  const width=Math.min(site.architecturalTransitions===1&&candidate.fullGlazing?88:64,candidate.length-44);
   const cut=cutWallAperture(walls,index,'IW'+count,width,.5,20);
   if(!cut)continue;
   // A full-height glazed partition is sensible in a public office or shop;
@@ -60,7 +63,7 @@ export function addInteriorGlazing(site:Site,seed:number):Site{
   const transparentPartition=['office','retail','clinic'].includes(kind)&&
     !candidate.pair.includes('control')&&!candidate.pair.includes('equipment')&&
     !candidate.pair.includes('kitchen')&&!candidate.pair.includes('service');
-  const sillHeight=transparentPartition&&count%2===0?0:
+  const sillHeight=(site.architecturalTransitions===1?candidate.fullGlazing:transparentPartition&&count%2===0)?0:
     ['office','retail','clinic'].includes(kind)?9:13;
   windows.push({id:cut.aperture.id,x:candidate.middle.x,y:candidate.middle.y,
    width,vertical:Math.abs(candidate.wall.a.x-candidate.wall.b.x)<1,

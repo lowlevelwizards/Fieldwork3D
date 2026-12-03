@@ -2,6 +2,7 @@
  * Placement searches several plausible periphery positions rather than assuming
  * every generated room has the same proportions.
  */
+import {addPartialBoundaries} from './partial-boundaries.ts';
 import type {Site} from '../breach-site.ts';
 import type {Obstacle,Pt} from '../breach-core.ts';
 import {circulationReservations,overlapsCirculationReservation}
@@ -10,6 +11,7 @@ const lowUses=new Set(['living','dining','sales','lobby','office','waiting','rec
 const columnUses=new Set(['bay','loading','storage','aisle','workshop','equipment','service']);
 const near=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
 export function addArchitecturalInteriors(site:Site,seed:number):Site{
+ if(site.architecturalTransitions===1)site=addPartialBoundaries(site,seed);
  const cover=site.cover.slice();
  // Architectural half-walls are solid, not decorative. Office cubicle
  // seams need a continuous through-lane; apartment rooms also need an actual
@@ -17,7 +19,7 @@ export function addArchitecturalInteriors(site:Site,seed:number):Site{
  // such a passage clear). Ordinary furnishings already honor these lanes.
  // Limit the tighter structural rule to the affected building programs so
  // unrelated seeded missions retain their established geometry.
- const protectedWalkLanes=['office','apartment'].includes(site.archetype??'')?
+ const protectedWalkLanes=site.architecturalTransitions===1?circulationReservations(site):['office','apartment'].includes(site.archetype??'')?
   circulationReservations(site).filter(l=>
     site.archetype==='apartment'||l.kind==='through-route'):[];
  const critical=[...site.spawn,...site.enemies,site.entrance,site.objective,site.extract];
@@ -27,10 +29,11 @@ export function addArchitecturalInteriors(site:Site,seed:number):Site{
   const role=room.purpose??'';
   // A restaurant dining floor needs booth and table lanes, not unrelated
   // masonry partitions occupying every useful corner first.
-  const isLow=lowUses.has(role)&&
+  const isLow=site.architecturalTransitions!==1&&lowUses.has(role)&&
     !(site.archetype==='restaurant'&&role==='dining')&&
     room.w>=105&&room.h>=82&&lowCount<2;
-  const isColumn=!isLow&&columnUses.has(role)&&room.w>=92&&room.h>=85&&columnCount<2;
+  const isColumn=!isLow&&columnUses.has(role)&&
+    !(site.architecturalTransitions===1&&role==='aisle')&&room.w>=92&&room.h>=85&&columnCount<2;
   if(!isLow&&!isColumn)continue;
   const w=isLow?56:12,h=isLow?9:12;
   const fractions:[[number,number],[number,number],[number,number],

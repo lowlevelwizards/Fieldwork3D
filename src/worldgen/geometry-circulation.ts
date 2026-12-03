@@ -7,7 +7,7 @@ import {pointToSegment,type Pt,type Segment} from '../breach-core.ts';
 import {roomContainsRectangle} from './room-footprint.ts';
 import {roomSideContacts} from './independent-partitions.ts';
 import type {CirculationReservation} from './circulation-reservations.ts';
-type Geometry=Pick<Site,'rooms'|'doors'|'openings'> & Partial<Pick<Site,'walls'|'planFamily'>>;
+type Geometry=Pick<Site,'rooms'|'doors'|'openings'> & Partial<Pick<Site,'walls'|'planFamily'|'architecturalTransitions'>>;
 const radius=12;
 export const geometryCirculationRoom=(site:Geometry,r:Room)=>!!r.polygon||!!r.structureId||
  !!site.planFamily?.includes('compound alcove')||!!site.planFamily?.includes('staggered partitions');
@@ -19,7 +19,7 @@ const midpoint=(s:Segment):Pt=>({x:(s.a.x+s.b.x)/2,y:(s.a.y+s.b.y)/2});
 export function geometrySeams(site:Geometry):{roomId:string;point:Pt;inward:Pt}[]{
  if(!site.walls)return [];
  const walls=site.walls,result:{roomId:string;point:Pt;inward:Pt}[]=[];
- const real=[...site.doors,...(site.openings??[])];
+ const real=[...site.doors,...(site.openings??[]).filter(o=>site.architecturalTransitions!==1||o.kind!=='serving')];
  for(const [i,r] of site.rooms.entries()){
   if(r.kind==='hall'||!r.zoneId||r.polygon||!geometryCirculationRoom(site,r))continue;
   for(const side of ['north','south','west','east'] as const){
@@ -55,7 +55,7 @@ export function geometryCirculationReservations(site:Geometry):CirculationReserv
   if(r.kind==='hall'||!geometryCirculationRoom(site,r))continue;
   const access:Pt[]=[];
   const approaches=[...seams.filter(s=>s.roomId===r.id).map(s=>({p:s.point,n:s.inward})),
-   ...[...site.doors,...(site.openings??[])].flatMap(d=>{
+   ...[...site.doors,...(site.openings??[]).filter(o=>site.architecturalTransitions!==1||o.kind!=='serving')].flatMap(d=>{
     const p=midpoint(d),dx=d.b.x-d.a.x,dy=d.b.y-d.a.y,len=Math.hypot(dx,dy);
     if(len<32)return [];
     return [-1,1].map(sign=>({p,n:{x:-dy/len*sign,y:dx/len*sign}}))

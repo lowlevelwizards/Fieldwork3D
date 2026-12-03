@@ -1,6 +1,7 @@
 /** Service and ordering windows are cuts in real shared walls, not decal openings. */
 import type {Site,Room} from '../breach-site.ts';
 import type {Pt} from '../breach-core.ts';
+import {boundaryRooms,boundaryPolicy} from './architectural-boundaries.ts';
 import {cutWallAperture} from './architectural-assembly.ts';
 import {SERVING_COUNTER_VISUAL_HEIGHT} from '../breach-opening-proportions.ts';
 const compatible=new Set(['dining|kitchen','kitchen|service','checkout|sales',
@@ -21,7 +22,10 @@ export function addServiceHatches(site:Site,seed:number):Site{
   const b=at({x:p.x+dy/length*13,y:p.y-dx/length*13});
   if(!a||!b||a.id===b.id)return null;
   const pair=[a.purpose??'',b.purpose??''].sort().join('|');
-  if(!compatible.has(pair))return null;
+  if(site.architecturalTransitions===1){
+   const sides=boundaryRooms(site,wall);
+   if(!sides||!boundaryPolicy(site.archetype,...sides).serving)return null;
+  }else if(!compatible.has(pair))return null;
   if(site.doors.some(d=>dist(p,{x:(d.a.x+d.b.x)/2,y:(d.a.y+d.b.y)/2})<64))return null;
   if((site.windows??[]).some(w=>dist(p,{x:w.x,y:w.y})<65))return null;
   if(openings.some(o=>dist(p,{x:(o.a.x+o.b.x)/2,y:(o.a.y+o.b.y)/2})<65))return null;
@@ -31,7 +35,7 @@ export function addServiceHatches(site:Site,seed:number):Site{
  for(const candidate of candidates){
   if(added>=2)break;
   const index=walls.indexOf(candidate.wall);if(index<0)continue;
-  const width=Math.min(58,candidate.length-44);
+  const width=Math.min(site.architecturalTransitions===1?72:58,candidate.length-44);
   const cut=cutWallAperture(walls,index,'SERVICE-HATCH-'+added,width,.5,20);
   if(!cut)continue;
   openings.push({id:cut.aperture.id,a:cut.aperture.a,b:cut.aperture.b,kind:'serving'});
@@ -59,7 +63,7 @@ export function enforceServiceHatchBarriers(site:Site):Site{
   const vertical=Math.abs(opening.a.x-opening.b.x)<1;
   const width=dist(opening.a,opening.b);
   cover.push({x:center.x,y:center.y,w:vertical?10:width,
-   h:vertical?width:10,low:true,fixture:'window-sill'});
+   h:vertical?width:10,low:true,fixture:'window-sill',...(site.architecturalTransitions===1?{topHeight:SERVING_COUNTER_VISUAL_HEIGHT}:{})});
  }
  return {...site,cover};
 }

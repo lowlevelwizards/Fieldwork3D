@@ -13,7 +13,7 @@ export type CirculationReservation={
  from:Pt;to:Pt;radius:number;sharedSpace?:true;
 };
 type SiteGeometry=Pick<Site,'rooms'|'doors'|'openings'> &
- Partial<Pick<Site,'archetype'|'walls'|'planFamily'|'spatialDesign'>>;
+ Partial<Pick<Site,'archetype'|'walls'|'planFamily'|'spatialDesign'|'architecturalTransitions'|'windows'>>;
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n));
 const inBounds=(p:Pt,r:Room,margin=1)=>p.x>=r.x+margin&&
  p.x<=r.x+r.w-margin&&p.y>=r.y+margin&&p.y<=r.y+r.h-margin;
@@ -63,7 +63,7 @@ function openPlanSeams(site:SiteGeometry):{a:Pt;b:Pt}[]{
 }
 export function circulationReservations(site:SiteGeometry):CirculationReservation[]{
  const result:CirculationReservation[]=[];
- const realPortals=[...site.doors,...(site.openings??[])];
+ const realPortals=[...site.doors,...(site.openings??[]).filter(o=>site.architecturalTransitions!==1||o.kind!=='serving')];
  const seams=openPlanSeams(site);
  const sharedSeams=site.spatialDesign&&site.walls?openSpaceSeams({...site,walls:site.walls})
   .filter(s=>site.rooms.find(r=>r.id===s.roomA)?.purpose!==site.rooms.find(r=>r.id===s.roomB)?.purpose)
