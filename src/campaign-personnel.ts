@@ -4,11 +4,13 @@
 import type {CampaignOperator,CampaignReport,CampaignState} from './campaign-state.ts';
 import {SKILL_NAMES,type SkillName} from './campaign-skill-schema.ts';
 
-const mix=(n:number)=>{n=Math.imul(n^(n>>>16),0x7feb352d);n=Math.imul(n^(n>>>15),0x846ca68b);return (n^(n>>>16))>>>0;};
-const dispositions=['Methodical','Adaptable','Reserved','Steady','Observant','Outgoing','Determined','Patient'] as const;
+const dispositions:Record<SkillName,string>={
+ pointShooting:'Adaptable',longRange:'Patient',precision:'Methodical',
+ recoilControl:'Steady',composure:'Calm',handling:'Practical'
+};
 export function personnelProfile(o:CampaignOperator){
- const seed=SKILL_NAMES.reduce((n,k)=>mix(n^Math.round(o.aptitudes[k]*1000000)),0x4f57);
- return {disposition:dispositions[mix(seed^0x4b612)%dispositions.length]!,
+ const strongest=SKILL_NAMES.reduce((best,key)=>o.aptitudes[key]>o.aptitudes[best]?key:best);
+ return {disposition:dispositions[strongest],
   experience:o.missions>=20?'Veteran':o.missions>=8?'Experienced':o.missions>=3?'Field-tested':'New to unit'};
 }
 const labels:Record<SkillName,string>={
@@ -68,4 +70,37 @@ export function personnelStatus(o:CampaignOperator):string{
  if(o.status==='retired')return 'Retired';
  if(o.recoveryDays>0)return 'Recovering · '+o.recoveryDays+' days';
  return 'Ready';
+}
+
+/** Prior work grants a modest head start in a skill that already affects
+ * the tactical simulation, rather than creating an unrelated RPG statistic. */
+const backgroundSkills:Readonly<Record<string,SkillName>>={
+ Patrol:'pointShooting',Reconnaissance:'longRange',Security:'composure',
+ 'Emergency Response':'composure',Investigations:'precision','Transit Policing':'composure',
+ 'Community Policing':'composure','Protective Services':'handling','Search and Rescue':'composure',
+ 'Rural Policing':'longRange',Infantry:'recoilControl','Field Medical Support':'composure',
+ Engineering:'handling',Signals:'precision','Military Police':'pointShooting',Logistics:'handling',
+ Transport:'handling',Maintenance:'handling','Civil Defence':'composure',
+ 'Emergency Medical Services':'composure'
+};
+export function personnelBackgroundSkills(o:CampaignOperator,background:string){
+ const key=backgroundSkills[background];
+ return key?{...o.skills,[key]:Math.min(.68,Math.max(.56,o.skills[key]+.04))}:{...o.skills};
+}
+export const MAX_MEDICAL_SERVICE=1000;
+export function medicalServiceCredit(o:CampaignOperator,r:CampaignReport):number{
+ // The report events are derived from successful tactical treatment,
+ // not orders issued or merely having medical gear.
+ const events=new Set(r.events.filter(e=>e.kind==='medical-treatment'&&
+  e.operatorId===o.id&&e.operationId===r.id).map(e=>e.id));
+ return Math.min(MAX_MEDICAL_SERVICE,(o.medicalService??0)+Math.min(2,events.size));
+}
+export function personnelMedicalCompetency(o:CampaignOperator){
+ const trained=['Field Medical Support','Emergency Medical Services'].includes(o.background);
+ const episodes=o.medicalService??0;
+ // Modest time advantage; equipment accessibility, resources, casualty
+ // condition, interruption and physical contact are unchanged.
+ const proficiency=Math.min(1,(trained?.4:0)+episodes*.06);
+ return {episodes,trained,proficiency,
+  level:proficiency>=.85?'Advanced field care':proficiency>=.4?'Field care trained':'Standard first aid'};
 }
