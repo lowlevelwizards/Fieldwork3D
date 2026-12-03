@@ -25,7 +25,7 @@ jobs:
         with:
           node-version: '24'
       - run: npm install --no-audit --no-fund
-      - run: node --experimental-strip-types --test tests/worldgen-ad7*.test.mjs tests/worldgen-ad10d*.test.mjs tests/fog-generated-sight-parity.test.mjs tests/fog-exterior-facade-regression.test.mjs tests/mission-restart-snapshot.test.mjs tests/lw-replay-world.test.mjs
+      - run: node --experimental-strip-types --test tests/worldgen-ad7*.test.mjs tests/worldgen-ad10d*.test.mjs tests/fog-generated-sight-parity.test.mjs tests/fog-exterior-facade-regression.test.mjs tests/visibility-11-fog-domain.test.mjs tests/release-a-fog-mesh-lifecycle.test.mjs tests/breach-fog-ray-broadphase-performance.test.mjs tests/mission-restart-snapshot.test.mjs tests/lw-replay-world.test.mjs
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.base.sha || 'main' }}
