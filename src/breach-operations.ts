@@ -61,7 +61,7 @@ export type OperationAssessment={
   personsStabilized?:number;
   casualties:number;teamSize:number;shots:number;hits:number;
   objective:boolean;targetSurrendered?:boolean;extracted:number;
-  handover?:boolean;
+  handover?:boolean;dispatch?:boolean;
   /** Retrospective actual captive condition, never inferred from zero HP. */
   captureOutcome?:string;
   /** Separate from operator casualties and hostile kill credit. */
@@ -100,9 +100,7 @@ export function assessOperation(data:OperationAssessment,explain=false){
  if(data.suspectsExtracted)award('SUSPECTS EXTRACTED ('+data.suspectsExtracted+')',Math.min(20,data.suspectsExtracted*6));
  if(data.personsStabilized)award('PERSONS STABILIZED ('+data.personsStabilized+')',Math.min(12,data.personsStabilized*3));
  // Dispatch rewards efficient completion modestly without imposing a deadline.
- if(data.handover&&data.outcome==='success')
-  award('RESPONSE EFFICIENCY',Math.max(0,4-Math.floor(data.elapsed/90)));
- else if(data.elapsed>180)
+ if(!data.dispatch&&data.elapsed>180)
   award('TIME MODIFIER',-Math.min(12,Math.floor((data.elapsed-180)/30)));
  if(data.kind==='capture'&&data.targetSurrendered)
   award('TARGET SURRENDERED',8);
@@ -119,6 +117,10 @@ export function assessOperation(data:OperationAssessment,explain=false){
  const raw=score;
  score=Math.max(0,Math.min(100,score));
  if(score!==raw)components.push({label:'SCORE LIMIT',amount:score-raw});
+ if(data.dispatch&&data.outcome==='success'){
+  // Apply after the score cap so efficiency is not erased by other awards.
+  award('RESPONSE EFFICIENCY',-Math.min(score,6,Math.max(0,Math.floor((data.elapsed-90)/90))));
+ }
  const grade=data.outcome==='failure'&&!withdrawn?'F':
   score>=90?'A':score>=78?'B':score>=62?'C':'D';
  const summary={grade,score,accuracy,survived};
