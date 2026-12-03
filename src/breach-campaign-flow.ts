@@ -65,6 +65,7 @@ export type CampaignFlowHooks={
  getScale:()=>SiteScale;setScale:(value:SiteScale)=>void;
  getSession:()=>Session;getSelected:()=>string;isReplaying:()=>boolean;
  siteSize:HTMLButtonElement;siteSettings:HTMLElement;briefingRoster:HTMLElement;
+ handoverAnchor?:HTMLButtonElement;
  refreshHud:()=>void;randomSeed:()=>number;
  resetContract:(job:CampaignState['contracts'][number])=>void;
  launchQuickPlay:()=>void|Promise<void>;
@@ -109,7 +110,7 @@ function recordCompletedOperation(){
     id:'operation-'+currentCampaign.activeContractId,contractId:currentCampaign.activeContractId,
     day:currentCampaign.day,outcome:state.phase==='won'?'success':'failure',
     grade:stats.grade,elapsed:stats.time,
-    ...(config.archiveCampaignReplay?{replayId:'career-'+currentCampaign.id+'-'+currentCampaign.activeContractId}:{}),
+    ...(config.archiveCampaignReplay?{replayId:'career-'+(currentCampaign.seed>>>0).toString(16)+'-'+currentCampaign.day}:{}),
     disposition:stats.operationOutcome.disposition,
     objectiveSecured:stats.operationOutcome.objectiveSecured,
     ...(stats.missingPersonRecovery?{
@@ -189,7 +190,8 @@ function recordCompletedOperation(){
  const handover=document.createElement('button');
  handover.type='button';handover.id='campaignHandoverButton';handover.hidden=true;
  handover.textContent='HAND OVER SCENE';
- config.siteSettings.append(handover);
+ if(config.handoverAnchor){handover.className='header-settings';config.handoverAnchor.before(handover);}
+ else config.siteSettings.append(handover);
  handover.addEventListener('click',async()=>{
   const state=config.getSession();
   if(config.isReplaying()||config.getMode()!=='mission'||!state.manualCloseout||
