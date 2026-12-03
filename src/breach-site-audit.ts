@@ -6,6 +6,8 @@ import {generateSite,type SiteScale,type Site} from './breach-site.ts';
 import {ordinaryDoorOpeningWidth} from './breach-door-proportions.ts';
 import {assessArchitecture} from './worldgen/architecture-quality.ts';
 import {auditRoomRelationships,type SpatialRelationshipDiagnostic} from './worldgen/room-relationships.ts';
+import {describeBoundaries,type ArchitecturalBoundary} from './worldgen/architectural-boundaries.ts';
+import {inspectCounterInterfaces,type CounterInterface} from './worldgen/service-counter-boundaries.ts';
 import {inspectSiteProgram,type ProgramIssue} from './worldgen/functional-program.ts';
 import {describeSpatialDesign,type SpatialDesign} from './worldgen/spatial-design.ts';
 import {missingPhysicalWorkflowLinks,type MissingWorkflowLink} from './worldgen/workflow-door-audit.ts';
@@ -36,6 +38,7 @@ export type SiteAudit={seed:number;archetype:string;layout:string;
   roomFill:{id:string;role:string;fixtures:number;areaM2:number}[];emptyRooms:string[];
   roomContracts:RoomContractResult[];incompleteZones:string[];
   functionalProgramIssues?:ProgramIssue[];
+  architecturalBoundaries?:ArchitecturalBoundary[];counterInterfaces?:CounterInterface[];
   spatialDesign?:SpatialDesign;legacyIncompleteZones?:string[];legacyMissingWorkflowLinks?:MissingWorkflowLink[];
   furnishingIssues:{roomId:string;fixture:string;reason:string}[];
   undesirableDoorways:SpatialRelationshipDiagnostic[];
@@ -163,6 +166,7 @@ export function auditSite(site:Site):SiteAudit{
     emptyRooms:roomFill.filter(r=>r.fixtures===0).map(r=>r.id),
     roomContracts,incompleteZones:roomContracts.filter(r=>!r.complete).map(r=>r.zoneId),
     ...(site.functionalProgram===1?{functionalProgramIssues:inspectSiteProgram(site)}:{}),
+    ...(site.architecturalTransitions===1?{architecturalBoundaries:describeBoundaries(site),counterInterfaces:inspectCounterInterfaces(site)}:{}),
     ...(site.spatialDesign===1?{spatialDesign:describeSpatialDesign(site),
       legacyIncompleteZones:assessRoomContracts({...site,spatialDesign:undefined}).filter(r=>!r.complete).map(r=>r.zoneId),
       legacyMissingWorkflowLinks:missingPhysicalWorkflowLinks({...site,spatialDesign:undefined})}:{}),
