@@ -11,6 +11,8 @@ import {compileArchitecturalSite} from './worldgen/architectural-compiler.ts';
 import {partitionMotelGuestUnits} from './worldgen/motel-suites.ts';
 import {orientArchitecturalSite,type EntrySide} from './worldgen/site-orientation.ts';
 import {buildingIdentity} from './worldgen/building-identity.ts';
+import {walkingNetwork} from './worldgen/circulation-network.ts';
+import {inspectCirculationTopology,inspectWalkingPassages} from './worldgen/circulation-quality.ts';
 import {inspectSiteProgram} from './worldgen/functional-program.ts';
 import {measureSiteCompleteness,shouldTryAnotherLayout,preferCompleteCandidate,preferNavigableCandidate} from './worldgen/site-completeness.ts';
 import {repairDoorwayClutter} from './worldgen/doorway-clutter-repair.ts';
@@ -203,7 +205,7 @@ export function generateSite(seed:number,scale:SiteScale='standard',
    // Only new architectural cohorts receive the bounded corrective pass.
    const newGeometry=tidied.rooms.some(r=>r.polygon||r.structureId)||
      /circulation |compound alcove|staggered partitions|outer wing|historic (addition|conversion)/.test(tidied.planFamily??'');
-   const accessible=newGeometry?reconcileFurnishingFlow(tidied).site:tidied;
+   const accessible=newGeometry||circulationDesign?reconcileFurnishingFlow(tidied).site:tidied;
    // AD7a: use actual furnished geometry, never insert a wall through a
    // fixture or change the rectangular floor/roof disclosure contract.
    const partitioned=allowDiversity&&(scale==='medium'||scale==='expanded')&&(seed>>>0)%17===7?
@@ -235,6 +237,12 @@ export function generateSite(seed:number,scale:SiteScale='standard',
     const issues=inspectSiteProgram(candidate);
     // Modest structural penalty; hard physical mobility remains authoritative.
     grade.score+=issues.reduce((n,i)=>n+(i.code==='missing-core'?3:i.code==='fragmented-role'?(i.role==='kitchen'?8:2):1),0);
+   }
+   if(circulationDesign){
+    const topology=inspectCirculationTopology(walkingNetwork(candidate));
+    const passages=inspectWalkingPassages(candidate,12);
+    const blocked=passages.issues.filter(i=>i.kind==='blocked-flow'||i.kind==='blocked-approach'||i.kind==='pinched-threshold').length;
+    grade.score+=topology.nonPrivateIslands.length*4+topology.privateThroughRooms.length*6+blocked*5;
    }
    const prioritizeFlow=functionalProgram||newGeometry||bestUsesNewGeometry;
    if(!bestGrade||(prioritizeFlow?preferNavigableCandidate(grade,bestGrade):preferCompleteCandidate(grade,bestGrade))||
