@@ -4,6 +4,7 @@
  */
 import type {Pt} from './breach-core.ts';
 import {team,liveVisibility,type Session,type TeamActor} from './breach-game.ts';
+import type {CivilianActor} from './breach-civilian-types.ts';
 import {mostUrgentWound,bleedingRate} from './breach-medical-wounds.ts';
 import {treatmentSupplyForWound} from './breach-medical-treatment.ts';
 import {captureVitalStatus} from './breach-capture-vitals.ts';
@@ -24,19 +25,21 @@ export function medicalTreatmentChoices(s:Session,actor:TeamActor,at:Pt):
  if(actor.side!=='blue'||actor.health<=0)return [];
  const world=sessionWorldGeometry(s);
  const choices:MedicalPatientChoice[]=[];
- const candidates:TeamActor[]=[...team(s)];
+ const candidates:(TeamActor|CivilianActor)[]=[...team(s)];
+ for(const person of s.civilians)if(person.medical?.wounds.length&&
+  (person.health<=0||['compliant','escorted','wounded'].includes(person.state))&&liveVisibility(s,person.p))candidates.push(person);
  for(const suspect of s.operators){
   if(suspect.side==='red'&&(suspect.health<=0||suspect.surrendered===true)&&
     captureVitalStatus(suspect)!=='deceased'&&suspect.medical.wounds.length>0&&
     liveVisibility(s,suspect.p))candidates.push(suspect);
  }
  for(const patient of candidates){
-  if(patient.health<=0&&captureVitalStatus(patient)==='deceased')continue;
+  if(!patient.medical||patient.carriedById||('side' in patient&&captureVitalStatus(patient)==='deceased'))continue;
   const self=patient.id===actor.id;
   const distance=Math.hypot(patient.p.x-at.x,patient.p.y-at.y);
   if(!self&&(distance>65||!liveVisibility(s,patient.p)||
     !sweptBodyClear(at,patient.p,s.doors,5.5,world)))continue;
-  const status=medicalPatientStatus(patient);
+  const status=medicalPatientStatus({medical:patient.medical});
   if(!self&&status==='UNINJURED')continue;
   const urgent=mostUrgentWound(patient.medical);
   const supply=urgent&&treatmentSupplyForWound(urgent,actor.medicalSupplies);
@@ -46,11 +49,11 @@ export function medicalTreatmentChoices(s:Session,actor:TeamActor,at:Pt):
     !canTreat?'Active bleeding; appropriate medical supplies unavailable':
     'Active bleeding; game bleed grade '+String(urgent!.bleeding)+
     ' · '+supply;
-  choices.push({id:patient.id,name:patient.name,status,canTreat,isSelf:self,
+  choices.push({id:patient.id,name:'name' in patient?patient.name:patient.rescueTarget?'RESCUE PERSON':'CIVILIAN',status,canTreat,isSelf:self,
     note,bleedingGrade:urgent?.bleeding??0});
  }
  if(!choices.some(c=>c.status!=='UNINJURED'))return [];
- const pointOf=(id:string)=>s.operators.find(p=>p.id===id)?.p??at;
+ const pointOf=(id:string)=>candidates.find(p=>p.id===id)?.p??at;
  return choices.sort((a,b)=>Number(b.isSelf)-Number(a.isSelf)||
    Math.hypot(pointOf(a.id).x-at.x,pointOf(a.id).y-at.y)-
    Math.hypot(pointOf(b.id).x-at.x,pointOf(b.id).y-at.y)).slice(0,6);
