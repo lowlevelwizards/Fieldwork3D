@@ -84,12 +84,14 @@ test('L1.0 view profiles keep the same mode contract across 2D and ISO',()=>{
  const iso=read('../src/breach-3d.ts');
  const flat=read('../src/breach-2d-world-renderer.ts');
  const sight=read('../src/breach-visual-acquisition.ts');
- assert.match(iso,/lightingPresentation\(s\.lightingMode\)/);
- assert.match(flat,/lightingPresentation\(state\.lightingMode\)/);
+ assert.match(iso,/exteriorLightingMode\(s\.lightingMode,roomAwareLighting\(s\)\)/);
+ assert.match(iso,/lightingPresentation\(exteriorMode\)/);
+ assert.match(flat,/lightingPresentation\(exteriorLightingMode\(state\.lightingMode,roomAwareLighting\(state\)\)\)/);
  assert.match(iso,/lightBeamFootprint/);
  assert.match(flat,/lightBeamFootprint/);
  assert.match(sight,/geometricallyVisible\(observer,subject,s\)/);
- assert.match(sight,/lightVisibilityGain/);
+ assert.match(sight,/observerLightVisibilityGain/);
+ assert.match(sight,/nvgOperational\(observer\)/);
 });
 test('L1.0 stage is non-mutating and does not create a second simulator',()=>{
  const site=l1BaselineSite(),copy=structuredClone(site);
