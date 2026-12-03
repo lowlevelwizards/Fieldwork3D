@@ -50,7 +50,7 @@ export function renderStructuredMissionDetails(input:{
    ['GRADE',stats.grade],['SCORE',String(stats.score)],
    ['TIME',timelineTime(stats.time)],
    ['OBJECTIVE',stats.objective?'SECURED':'NOT COMPLETED'],
-   ['SURVIVORS',String(stats.survived)+' / '+stats.squad.length],
+   ['MOBILE OPERATORS',String(stats.survived)+' / '+stats.squad.length],
    ['CASUALTIES',String(stats.casualties)],
    ['CONFIRMED DECEASED',String(stats.deceasedCasualties.length)],
    ...(stats.handoverCompleted?[['HANDED OVER ON SITE',String(stats.handedOverPersonnel)] as [string,string]]:[]),
