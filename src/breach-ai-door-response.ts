@@ -37,3 +37,43 @@ export function routineDoorClosureEligible(actor:Pt,door:Door,
    return false;
  return true;
 }
+
+
+/** IR5: a local door reaction is a fictional NPC commitment, never a query
+ * of the hidden people beyond the leaf. The caller owns contact execution. */
+import type {HeardEvidence} from './breach-sound-evidence.ts';
+import type {NpcIdentity} from './breach-ai-identity.ts';
+import type {Temperament} from './breach-ai-pressure-policy.ts';
+export type ContestedDoorChoice='brace'|'withdraw'|'open-withdraw'|'area';
+export function contestedDoorChoice(actor:Pt,doors:readonly Door[],evidence:HeardEvidence,
+ facts:{personality:Temperament;identity?:NpcIdentity;morale:number;
+   suppression:number;ammunition:number;now:number;lastResponseAt:number}):
+ {door:Door;choice:ContestedDoorChoice}|null{
+ if(!['door','kick'].includes(evidence.kind)||evidence.intensity<.28||
+    evidence.uncertainty>65||facts.now-evidence.at<0||facts.now-evidence.at>.5||
+    facts.now-facts.lastResponseAt<7)return null;
+ let selected:Door|null=null,best=Infinity,second=Infinity;
+ for(const door of doors){
+  if(door.kind==='shutter'||door.kind==='sliding'||door.pairedWith||
+     door.operatingMode==='automatic'||door.operatingMode==='coupled'||
+     !doorReachable(actor,door))continue;
+  const center={x:(door.a.x+door.b.x)/2,y:(door.a.y+door.b.y)/2};
+  const distance=Math.hypot(evidence.estimate.x-center.x,evidence.estimate.y-center.y);
+  if(distance>Math.min(40,evidence.uncertainty+12))continue;
+  if(distance<best){second=best;best=distance;selected=door;}
+  else second=Math.min(second,distance);
+ }
+ // Ambiguous reports must not magically identify a particular door.
+ if(!selected||second-best<8)return null;
+ const discipline=facts.identity?.discipline??.55;
+ const composure=facts.identity?.composure??.6;
+ if(facts.personality==='cautious'||facts.morale<.48||facts.suppression>.55)
+  return {door:selected,choice:'withdraw'};
+ if(facts.personality==='guard'&&!selected.open&&!selected.latchBroken&&
+    !selected.heldBy&&!selected.wedged&&!selected.jammed&&
+    (selected.openFraction??0)<.04&&composure>.4)
+  return {door:selected,choice:'brace'};
+ if(facts.ammunition>0&&facts.personality==='aggressor'&&discipline<.73)
+  return {door:selected,choice:'area'};
+ return {door:selected,choice:'open-withdraw'};
+}
