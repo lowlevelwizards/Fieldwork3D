@@ -3,6 +3,7 @@
  * segments, room-appropriate single-door apertures, and purposeful connected circulation.
  * One purpose can occupy an L-shaped union of several rectangular cells.
  */
+import {refineResidentialProgram} from './residential-program.ts';
 import {repairFunctionalProgram} from './functional-program.ts';
 import {permitsMixedUseSeam} from './spatial-design.ts';
 import {architecturalBlueprint,type Blueprint} from './architectural-program.ts';
@@ -99,7 +100,7 @@ function cutPaired(wall:Segment,id:string,walls:Segment[],doors:Door[],fraction=
 }
 export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
  scale:SiteScale='expanded',subtype='',mission?:OperationKind,
- expandedDoorFamilies=scale==='large',architecturalDiversity=true,spatialDesign=false,functionalProgram=false,architecturalTransitions=false,circulationDesign=false):Site{
+ expandedDoorFamilies=scale==='large',architecturalDiversity=true,spatialDesign=false,functionalProgram=false,architecturalTransitions=false,circulationDesign=false,residentialDesign=false):Site{
  const baseline=architecturalBlueprint(kind,seed);
  const selected:Blueprint=kind==='apartment'?apartmentUnitBlueprint(seed,scale,architecturalDiversity):
    scale==='small'||scale==='large'?sizedBlueprint(kind,seed,scale,baseline,architecturalDiversity):baseline;
@@ -124,7 +125,8 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
    evolveConstruction(massing,seed):massing;
  // Compact buildings use the identical architectural grammar, with smaller
  // habitable rooms while preserving the minimum operator aperture clearance.
- const coherent=functionalProgram?repairFunctionalProgram(authored,subtype,scale):authored;
+ const fitted=functionalProgram?repairFunctionalProgram(authored,subtype,scale):authored;
+ const coherent=residentialDesign?refineResidentialProgram(fitted,scale):fitted;
  const basePlan:Blueprint=scale!=='standard'?coherent:{
   ...coherent,
   family:coherent.family+' / compact',
@@ -471,6 +473,7 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
    ...(functionalProgram?{functionalProgram:1 as const}:{}),
    ...(architecturalTransitions?{architecturalTransitions:1 as const}:{}),
    ...(circulationDesign?{circulationDesign:1 as const}:{}),
+   ...(residentialDesign?{residentialDesign:1 as const}:{}),
    ...(expandedDoorFamilies?{expandedDoorFamilies:true as const}:{}),
    planFamily:family,programLocked:true,circulationStyle,
    rooms:cells.map(c=>c.room),walls,doors,openings,cover:[],units,
