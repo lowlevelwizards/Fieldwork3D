@@ -5,7 +5,7 @@ import {requestWithdrawal,canConcludeWithdrawal,operationExitAuthorized,canHandO
  from '../src/breach-operation-outcomes.ts';
 import {assessOperation} from '../src/breach-operations.ts';
 import {newCampaign,acceptContract,resolveOperation,campaignIntelBalance,
- campaignSquadPresent}
+ campaignSquadPresent,restoreDispatchReadiness}
  from '../src/campaign-state.ts';
 
 const person=(id,x,health=4)=>({id,side:'blue',health,p:{x,y:0}});
@@ -130,4 +130,52 @@ test('OL1 Dispatch physical withdrawal requires deliberate request and all mobil
  assert.equal(operationExitAuthorized(s),false,'cancelled closeout keeps the mission open');
  assert.equal(operationExitAuthorized({...s,manualCloseout:false}),true,'legacy Quick Play unchanged');
  assert.equal(s.phase,'running','the gate itself never settles the mission');
+});
+
+import {createCampaignRules} from '../src/campaign-rules.ts';
+import {optionalIntelRecovered} from '../src/breach-optional-intel.ts';
+
+test('Dispatch handover is deliberate, requires a secured scene, and does not require physical exit',()=>{
+ const s={...state(),manualCloseout:true,handoverRequested:true,mission:'extract',missionType:'clear',civilians:[]};
+ assert.equal(canHandOverScene(s),true);
+ assert.equal(canHandOverScene({...s,handoverRequested:false}),false);
+ assert.equal(canHandOverScene({...s,phase:'planning'}),false);
+ assert.equal(canHandOverScene({...s,mission:'secure'}),false);
+ assert.equal(canHandOverScene({...s,manualCloseout:false}),false);
+ assert.equal(canHandOverScene({...s,missingRecoveryTargetId:'missing'}),false);
+ assert.equal(canHandOverScene({...s,operators:[...s.operators,{side:'red',health:4,surrendered:false}]}),false);
+ assert.equal(canHandOverScene({...s,operators:[...s.operators,{side:'red',health:4,surrendered:true}]}),true);
+ const settled=deriveOperationOutcome({...s,phase:'won',mission:'done',handoverCompleted:true});
+ assert.deepEqual(settled.extractedOperatorIds,[],'no fictitious extraction even when someone is at exit');
+ assert.deepEqual(settled.leftBehindOperatorIds,[],'secured scene is not abandonment');
+ assert.deepEqual(settled.evacuatedCasualtyIds,[]);
+});
+
+test('Dispatch handover records discovered evidence but never hidden objects',()=>{
+ const s={...state(),optionalIntel:[{id:'seen',discovered:true,collectedBy:null},{id:'hidden',discovered:false,collectedBy:null}]};
+ assert.deepEqual(optionalIntelRecovered(s),[]);
+ assert.deepEqual(optionalIntelRecovered({...s,handoverCompleted:true}).map(i=>i.id),['seen']);
+});
+
+test('Dispatch readiness is department-funded and preserves loadout and recovery',()=>{
+ const base=newCampaign(42731,createCampaignRules('dispatch'));
+ const depleted={...base,supplies:{...base.supplies,ammo:0,medical:0,flash:0,wedges:0},operators:base.operators.map(o=>({...o,magazine:0,reserve:0,magazines:o.magazines.map(m=>({...m,rounds:0})),recoveryDays:3,armorCondition:{torso:0,head:0}}))};
+ const ready=restoreDispatchReadiness(depleted);
+ assert.equal(ready.funds,depleted.funds);
+ assert.ok(ready.operators.every(o=>o.magazine>0&&o.recoveryDays===3));
+ assert.ok(ready.supplies.flash>0);
+ assert.deepEqual(ready.operators.map(o=>o.weaponConfiguration),depleted.operators.map(o=>o.weaponConfiguration));
+ assert.equal(restoreDispatchReadiness({...depleted,activeContractId:'locked'}).activeContractId,'locked');
+ const other={...depleted,rules:createCampaignRules('wasteland')};
+ assert.equal(restoreDispatchReadiness(other),other);
+});
+
+test('Dispatch speed remains meaningful and bounded without extraction or cleanup bonus',()=>{
+ const data={outcome:'success',kind:'rescue',dispatch:true,handover:true,elapsed:60,casualties:0,teamSize:4,shots:0,hits:0,objective:true,extracted:0};
+ const fast=assessOperation(data,true);
+ const slow=assessOperation({...data,elapsed:1800},true);
+ assert.equal(fast.score,100);
+ assert.equal(slow.score,94);
+ assert.ok(slow.scoreComponents.some(c=>c.label==='RESPONSE EFFICIENCY'));
+ assert.ok(!fast.scoreComponents.some(c=>c.label==='RESCUE EXTRACTION'));
 });
