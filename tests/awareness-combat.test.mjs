@@ -34,3 +34,26 @@ test('IR6 anonymous sounds and old reports do not create a visual target',()=>{
  assert.equal(rememberedAreaResponse({awareness,now:5.6,exhaustedAt:0,
    personality:'aggressor',morale:1,suppression:0,ammunition:9,visible:false}),null);
 });
+
+import {npcAreaResponseProfile} from '../src/breach-ai-pressure-policy.ts';
+import {npcIdentity} from '../src/breach-ai-identity.ts';
+test('IR8–10 response profiles are seed-stable and do not override a committed group task',()=>{
+ const identity=npcIdentity(77,'red-7',undefined,undefined,undefined,undefined,'trained');
+ const first=npcAreaResponseProfile('aggressor',identity);
+ assert.deepEqual(first,npcAreaResponseProfile('aggressor',npcIdentity(77,'red-7',
+   undefined,undefined,undefined,undefined,'trained')));
+ const composed=npcAreaResponseProfile('guard',{...identity,composure:1});
+ const shaken=npcAreaResponseProfile('guard',{...identity,composure:0});
+ assert.ok(composed.braceDuration>shaken.braceDuration);
+ assert.ok(composed.delay<shaken.delay);
+ assert.equal(shaken.willingToBrace,false);
+ assert.equal(npcAreaResponseProfile('guard',identity,'support').available,false);
+ assert.equal(npcAreaResponseProfile('guard',identity,'investigate').available,false);
+ assert.equal(npcAreaResponseProfile('guard',identity,'watch').available,true);
+ const awareness=newAwareness();
+ addObservation(awareness,visibleObservation('red','blue',{x:100,y:40},5));
+ const facts={awareness,now:5.6,exhaustedAt:0,personality:'aggressor',
+   morale:.9,suppression:0,ammunition:9,visible:false};
+ assert.equal(rememberedAreaResponse({...facts,activeRole:'support'}),null);
+ assert.deepEqual(rememberedAreaResponse({...facts,activeRole:'watch'}),{x:100,y:40});
+});
