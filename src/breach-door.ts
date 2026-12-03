@@ -237,7 +237,7 @@ export function pushDoor(d:Door,force:number):boolean{
  // Body contact should request the full physically attainable opening,
  // not inch the desired stop upward 0.028 per frame while the operator
  // stands still. The motor still sweeps against walls, cover, and actors.
- if((d.openFraction??0)>=.08&&force>0)
+ if(((d.openFraction??0)>=.08||d.latchBroken&&d.open)&&force>0)
    d.pushTarget=PUSHED_OPEN_LIMIT;
  d.angularVelocity=Math.max(-5.5,Math.min(5.5,
    (d.angularVelocity??0)+force/Math.max(.35,d.resistance??1)));
@@ -449,6 +449,8 @@ export type BodyDoorPressurePolicy={
  canHandAssist?:(door:Door)=>boolean;
  /** Fixed-tick session policy: one body-generated hinge impulse per door. */
  claimContact?:(door:Door)=>boolean;
+ /** Extra impulse only for actual intentional run contact on an unsecured leaf. */
+ openingMomentum?:(door:Door)=>number;
 };
 export function pressDoorOnBodyAttempt(from:Pt,to:Pt,doors:Door[],
   dt:number,actors:readonly Pt[]|(()=>readonly Pt[]),
@@ -460,7 +462,7 @@ export function pressDoorOnBodyAttempt(from:Pt,to:Pt,doors:Door[],
   for(const door of doors){
     if(door.kind==='shutter'||door.kind==='sliding'||
        door.wedged||door.heldBy||
-       (door.openFraction??0)<.08)continue;
+       ((door.openFraction??0)<.08&&!(door.latchBroken&&door.open)))continue;
     const panel=doorLeafSegment(door);
     // A hinged door can only be pushed farther OPEN in the direction its
     // leaf is actually rotating. Opposite-side contact must not drive the
@@ -532,7 +534,10 @@ export function pressDoorOnBodyAttempt(from:Pt,to:Pt,doors:Door[],
     door.open=!!door.latchBroken;door.pushTarget=door.latchBroken?.09:1;
     if(!alreadyClosing)door.angularVelocity=Math.min(-.35,
       (door.angularVelocity??0)-(1.0+1.4*leverage));
-  }else if(!alreadyOpening)pushDoor(door,1.3+2.1*leverage);
+  }else if(!alreadyOpening){
+    const momentum=Math.max(1,Math.min(1.8,policy.openingMomentum?.(door)??1));
+    pushDoor(door,(1.3+2.1*leverage)*momentum);
+  }
   else door.pushTarget=PUSHED_OPEN_LIMIT;
   // Door motion gets a small share of this very simulation tick. The main
   // global motor subsequently handles normal animation and swept obstacles.
@@ -583,12 +588,13 @@ export function doorClear(d:Door,world?:SessionWorldGeometry):boolean{
  * A blocked sidestep leaves the door blocked as usual.
  */
 export function initialOpeningYieldCandidate(d:Door,actor:Pt,
-  maxStep=1.25):Pt|null{
+  maxStep=1.25,forceYield=false):Pt|null{
  const fraction=d.openFraction??0;
- if(!d.open||d.kind==='sliding'||d.kind==='shutter'||d.wedged||
-    fraction>=.96||(d.pushTarget??1)>1.01)return null;
+ const target=forceYield?Math.min(PUSHED_OPEN_LIMIT,d.pushTarget??1):1.03;
+ if(!d.open||d.kind==='sliding'||d.kind==='shutter'||d.wedged||d.heldBy||
+    (forceYield?fraction>=target-.005: fraction>=.96||(d.pushTarget??1)>1.01))return null;
  const leaf=doorLeafSegment(d);
- const future=doorLeafSegment({...d,openFraction:Math.min(1.03,fraction+.065)});
+ const future=doorLeafSegment({...d,openFraction:Math.min(target,fraction+.065)});
  const before=pointToSegment(actor,leaf),after=pointToSegment(actor,future);
  const clearance=OPERATOR_RADIUS+1;
  // Only a shoulder near the sweep's edge may yield. Never displace an

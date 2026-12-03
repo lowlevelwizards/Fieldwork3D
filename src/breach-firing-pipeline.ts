@@ -44,6 +44,7 @@ import {firstCivilianAlongRay,applyCivilianBulletHit} from './breach-civilian-ba
 import {knownCivilianInFireLane} from './breach-civilian-fire-safety.ts';
 import {recordCivilianHarm} from './breach-civilian-harm.ts';
 import {contactTactic} from './breach-ai-tactical-response.ts';
+import {rememberedAreaResponse} from './breach-ai-combat.ts';
 import {sweptBodyClear} from './breach-navigation.ts';
 import {weaponHandlingModifiers,sightAcquisitionScale,sightSpreadScale} from './equipment-weapon-handling.ts';
 import {skillMultiplier} from './breach-skills.ts';
@@ -227,7 +228,9 @@ function requestClearFireStep(s:Session,a:TeamActor,target:TeamActor,
  * real ammunition and can unsettle defenders, but never inflict an
  * omniscient hit on an unseen actor. */
 function fireSuppression(s:Session,a:TeamActor,dt:number){
-  const point=a.suppressPoint;
+  return fireAreaSuppression(s,a,dt,a.suppressPoint);
+}
+function fireAreaSuppression(s:Session,a:TeamActor,dt:number,point:Pt|null){
   if(!point||a.fireCd>0)return;
   const mods=weaponHandlingModifiers(a.weaponConfiguration);
   a.weaponYaw=approachAngle(a.weaponYaw,angle(a.p,point),dt*4.5*mods.turn);
@@ -251,7 +254,7 @@ function fireSuppression(s:Session,a:TeamActor,dt:number){
   const from={x:muzzle.x,y:muzzle.z};
   if(hardWindowCoveringsBlockRay(s,a.p,from,muzzle.y))return;
   const far=muzzleEndpoint(from,yaw,Math.max(40,d(from,point)));
-  const friends=team(s).filter(o=>o!==a&&o.health>0).map(safetyBodyFor);
+  const friends=(a.side==='blue'?team(s):enemies(s)).filter(o=>o!==a&&o.health>0).map(safetyBodyFor);
   if(observedCivilianFireLane(s,a,from,muzzle.y,far,14)){
     civilianShotWithheld(s,a);return;
   }
@@ -309,7 +312,7 @@ function fireSuppression(s:Session,a:TeamActor,dt:number){
   s.sparks.push({p:clone(a.p),side:a.side,age:0});
   hear(s,a.p,WEAPONS[a.weapon].noise*mods.noise,'gunshot');
   battleEvent(s,'shot',a,a.p,a.name+' SUPPRESSING AREA');
-  for(const e of enemies(s)){
+  for(const e of a.side==='blue'?enemies(s):team(s)){
     if(e.health<=0||d(e.p,impact.end)>50)continue;
     if(sessionWorldGeometry(s).walls.some(w=>segmentsCross({a:impact.end,b:e.p},w)))continue;
     e.suppression=Math.min(1,e.suppression+.16);
@@ -590,7 +593,12 @@ function fire(s:Session,a:TeamActor,dt:number){
   if(a.flashUntil>s.seconds){a.aim=0;return;}
   // R8B: tactical HOLD/WITHDRAW must actually cease shooting. These
   // decisions originate in direct observations, not remembered targets.
-  if(a.side==='red'&&contactTactic(a.combatChoice,false).holdFire){
+  const doorReaction=a.side==='red'&&a.alert!=='retreat'&&
+    (a.enemyDoorReaction?.until??0)>s.seconds?a.enemyDoorReaction:undefined;
+  if(doorReaction?.kind==='brace'){a.aim=0;return;}
+  const doorArea=doorReaction?.kind==='area'?doorReaction.point:null;
+  if(a.side==='red'&&contactTactic(a.combatChoice,false).holdFire&&
+     !(doorArea&&a.combatChoice==='hold')){
     a.aim=Math.max(0,a.aim-dt*.25);return;
   }
   if(a.side==='blue'){
@@ -611,6 +619,18 @@ function fire(s:Session,a:TeamActor,dt:number){
   const enemiesOf=a.side==='blue'?enemies(s):team(s);
   const visible:TeamActor[]=[];
   for(const enemy of enemiesOf)if(activeCombatant(enemy)&&inSight(a,enemy,s))visible.push(enemy);
+  // Use the same area-fire path for red; an actual visual contact always
+  // takes precedence. No hidden coordinates, new aim order or player policy.
+  if(a.side==='red'&&!sidearm&&!visible.length&&a.velocity<5&&
+     a.alert!=='retreat'&&!a.fireRetreatTarget&&
+     (a.doorStunUntil??0)<=s.seconds&&!a.traversalPending){
+    const estimate=doorArea??rememberedAreaResponse({awareness:a.awareness,now:s.seconds,
+      exhaustedAt:a.suspicion?.searchExhaustedAt??-Infinity,personality:a.personality,
+      identity:a.npcIdentity,morale:a.morale,suppression:a.suppression,
+      activeRole:a.coordinationUntil>s.seconds?a.coordinationRole:null,
+      ammunition:a.magazine,visible:false});
+    if(estimate){a.targetId=null;fireAreaSuppression(s,a,dt,estimate);return;}
+  }
   // Legacy FOCUS saves use ordinary acquisition rather than an
   // inaccessible exclusive lock after FOCUS is removed from the interface.
   // Acquisition tests the SAME actual muzzle origin, height and friendly

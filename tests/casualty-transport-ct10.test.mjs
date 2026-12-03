@@ -27,3 +27,20 @@ test('CT10 real rigs solve finite two-character contact without changing limb le
   assert.ok(patient.root.position.distanceTo(patientRootTransform(p).position)<1e-4);
  }finally{carrier.dispose();patient.dispose();}
 });
+
+
+import {loadedCarrierElbowPole} from '../src/breach-loaded-carrier-pose.ts';
+import {solveTwoBone} from '../src/breach-ik.ts';
+test('IR0 carry bend preferences are bilateral, downward and outward',()=>{
+ for(const sign of [-1,1]){
+  const pole=loadedCarrierElbowPole('carry',sign);
+  assert.ok(pole.y<0&&pole.z*sign>0);
+  assert.equal(pole.x,loadedCarrierElbowPole('carry',-sign).x);
+  const shoulder=new THREE.Vector3(0,0,sign*6),wrist=new THREE.Vector3(4,6,sign*9);
+  const arm=solveTwoBone(shoulder,wrist,10,10,new THREE.Vector3(pole.x,pole.y,pole.z));
+  assert.ok(arm.joint.y<wrist.y&&arm.joint.z*sign>shoulder.z*sign);
+  assert.ok(Math.abs(arm.joint.distanceTo(shoulder)-10)<1e-6);
+  assert.ok(arm.effector.distanceTo(wrist)<1e-6);
+ }
+ assert.deepEqual(loadedCarrierElbowPole('drag',-1),{x:1,y:-8,z:-5});
+});

@@ -117,6 +117,11 @@ export function sessionDoorPressurePolicy(
       frame.actorsOpening.has(actorKey(actor.id,door.id))||
       actor.plan.some(n=>n.kind==='move'&&n.entryDoorId===door.id));
   },
+  openingMomentum:door=>{
+   if(!door.latchBroken||actor.pace!=='run'||actor.carryingId||
+      actor.plan[0]?.kind!=='move')return 1;
+   return activeDoorCrossingIntent(actor,door,true)?1.65:1;
+  },
   claimContact:door=>{
    // The selected opener alone may inject incidental pressure while the
    // leaf is incomplete; a follower's real swept feet remain unaffected.

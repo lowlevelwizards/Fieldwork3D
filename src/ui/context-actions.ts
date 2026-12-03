@@ -6,6 +6,7 @@ export type ContextAction={id:string;label:string;group:'primary'|'advanced'|'st
 export type ContextOptions={door:boolean;node:boolean;flashRemaining:number;
   posture:'stand'|'crouch';pace:'walk'|'run';firePolicy:string;
   reserve:number;magazine:number;doorOpen?:boolean;doorPartial?:boolean;
+  doorLatchBroken?:boolean;doorKickable?:boolean;
   formationEditable?:boolean;stackFormation?:StackFormation;
   secondaryIssued?:boolean;secondaryHand?:'primary'|'secondary';
   secondaryReloadAvailable?:boolean;
@@ -43,9 +44,14 @@ export function contextActionChoices(o:ContextOptions):ContextAction[]{
  }
  // Stack layouts and recovery are automatic AI procedures, not menu actions.
  if(o.door){
+  const kick:ContextAction={id:'ctxKick',label:'KICK',group:'primary',title:'Force this hinged door wider'};
+  const flash:ContextAction={id:'ctxDoorFlash',label:'FLASH ×'+o.flashRemaining,group:'primary',
+    disabled:o.flashRemaining<=0,title:'Flash through this doorway'};
+  if(o.doorLatchBroken)return [...(!o.doorOpen&&o.doorKickable!==false?[kick]:[]),flash];
   const doorActions:ContextAction[]=o.doorPartial?[
      {id:'ctxOpen',label:'OPEN MORE',group:'primary',title:'Continue swinging this partially open door'},
      {id:'ctxClose',label:'CLOSE',group:'primary',title:'Swing this door toward its frame'},
+     ...(o.doorKickable!==false?[kick]:[]),
      {id:'ctxDoorFlash',label:'FLASH ×'+o.flashRemaining,group:'primary',
        disabled:o.flashRemaining<=0,title:'Flash through this doorway'},
    ]:o.doorOpen?[
@@ -54,7 +60,7 @@ export function contextActionChoices(o:ContextOptions):ContextAction[]{
       disabled:o.flashRemaining<=0,title:'Flash through the doorway'},
   ]:[
     {id:'ctxOpen',label:'OPEN',group:'primary',title:'Queue door opening'},
-    {id:'ctxKick',label:'KICK',group:'primary',title:'Force this door'},
+    ...(o.doorKickable!==false?[kick]:[]),
     {id:'ctxDoorFlash',label:'FLASH ×'+o.flashRemaining,group:'primary',
       disabled:o.flashRemaining<=0,title:'Flash through this door'},
     ...(o.availableTools??[]).map(method=>({id:'ctxTool-'+method,

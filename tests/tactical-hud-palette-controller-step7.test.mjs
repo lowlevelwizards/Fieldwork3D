@@ -104,3 +104,13 @@ test('stage 7 moves display and hint logic out of breach main, not order validat
    assert.doesNotMatch(controller,/planMove\(|planWatch\(|planDoorFlash\(|stepSession\(/);
  }
 });
+
+test('IR1: partial hinged doors expose kick, but broken latches lose handle actions',()=>{
+ const partial={...options,door:true,doorPartial:true};
+ const ids=o=>availablePaletteActions(false,o).map(x=>x.id);
+ assert.deepEqual(ids(partial),['ctxOpen','ctxClose','ctxKick','ctxDoorFlash']);
+ assert.deepEqual(ids({...partial,doorLatchBroken:true}),['ctxKick','ctxDoorFlash']);
+ assert.deepEqual(ids({...partial,doorLatchBroken:true,doorOpen:true,doorPartial:false}),['ctxDoorFlash']);
+ assert.deepEqual(ids({...partial,doorKickable:false}),['ctxOpen','ctxClose','ctxDoorFlash']);
+ assert.deepEqual(ids({...partial,doorLatchBroken:true,doorKickable:false}),['ctxDoorFlash']);
+});

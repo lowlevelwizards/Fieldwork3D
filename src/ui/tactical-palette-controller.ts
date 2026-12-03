@@ -10,6 +10,7 @@ import {medicalTreatmentChoices,medicalPatientStatus,
  * queues or executes tactical commands. Both layouts share one DOM dispatcher.
  */
 import {doorCenter,type Door,type Pt} from '../breach-core.ts';
+import {brokenDoorKnown} from '../breach-intel.ts';
 const paletteDistance=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
 import {canRelocateCover} from '../breach-movable-cover.ts';
 import {nearestBashableWindow} from '../breach-window-bash.ts';
@@ -560,6 +561,10 @@ export function createTacticalPaletteController(config:{
     secondaryReloadAvailable:!!secondaryKit?.weapon&&
       !!selectAccessibleSecondaryMagazine(secondaryKit),
     doorOpen:!!door&&(door.openFraction??(door.open?1:0))>=.98,
+    // Do not disclose damage on an unobserved distant door.
+    doorLatchBroken:!!door&&(brokenDoorKnown(state.intel,door)||
+      !!door.latchBroken&&liveVisibility(state,doorCenter(door))),
+    doorKickable:!!door&&door.kind!=='sliding'&&door.kind!=='shutter',
     doorPartial:!!door&&(door.openFraction??(door.open?1:0))>.08&&
       (door.openFraction??(door.open?1:0))<.98,
     availableTools:door?equippedEntryMethods(a.equipment)

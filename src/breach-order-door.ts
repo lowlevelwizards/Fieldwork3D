@@ -9,6 +9,7 @@ import {OPERATOR_RADIUS,doorCenter,doorLeafSegment,type Pt}
 import type {Session,TeamActor} from './breach-game.ts';
 import type {PlanNode} from './breach-plan.ts';
 import {doorInteraction} from './breach-interactions.ts';
+import {rememberBrokenDoor} from './breach-intel.ts';
 import {releasePrivacyLockOnOpen} from './breach-door-security.ts';
 import {doorClosingContested} from './breach-door-pressure-frame.ts';
 import {claimOpeningIntent} from './breach-door-opening-ownership.ts';
@@ -226,6 +227,7 @@ export function createDoorOrderHandler(port:OrderExecutionPort){
           {door.hardwareDetachedAt=s.seconds;
            door.hardwareDetachedFraction=impactStart;}
         if(outcome.opened){
+          if(a.side==='blue'&&door.latchBroken)rememberBrokenDoor(s.intel,door);
           door.openedAt=s.seconds;
           // One bounded, real-footprint shove of loose furniture touched
           // by the kick arc. Fixed cabinets, barricades and walls stay solid.

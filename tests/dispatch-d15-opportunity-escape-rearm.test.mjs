@@ -314,3 +314,36 @@ test('D15.6 rendered Floor Plan distinguishes unarmed flight and actual 9mm',asy
    import.meta.url),'utf8');
  assert.match(interaction,/suspect\.restrained=true;[\s\S]{0,400}suspect\.suspectEscapeMode=null/);
 });
+
+test('IR7 shared area fire spends real ammunition without acquiring an unseen actor',async()=>{
+ const {s,a}=scenario();
+ try{
+  const {newAwareness,addObservation,visibleObservation}=await import('../src/breach-awareness.ts');
+  const target=team(s)[0];target.p=pt(350,260);target.health=4;
+  s.civilians=[];s.phase='running';s.seconds=5.6;
+  Object.assign(a,{heading:0,weaponYaw:0,aim:.99,fireCd:0,stability:1,recoil:0,
+   pace:'walk',plan:[],velocity:0,alert:'investigating',combatChoice:'investigate',
+   personality:'aggressor',npcIdentity:undefined,morale:.95,suppression:0,
+   lastHitAt:-100,flashUntil:-100,encounterReactionUntil:0,
+   coordinationRole:null,coordinationUntil:0,reload:0,awareness:newAwareness()});
+  addObservation(a.awareness,visibleObservation(a.id,target.id,pt(350,260),5));
+  const primary=a.magazine;
+  assert.ok(primary>0);
+  const fire=createCombatFiringPipeline({
+   team,enemies,inSight:()=>false,isSeen:()=>false,liveVisibility:()=>false,
+   unobstructed:()=>true,beginReload(){},advanceReload(){},notify(){},hear(){},battleEvent(){}
+  });
+  for(let i=0;i<45;i++){
+   fire.fire(s,a,1/60);s.seconds+=1/60;
+   if(s.shots.some(x=>x.shooterId===a.id))break;
+  }
+  assert.ok(s.shots.some(x=>x.shooterId===a.id),'area response enters real firing pipeline');
+  assert.equal(a.magazine,primary-1);
+  assert.equal(target.health,4,'unseen combatant cannot be acquired by area fire');
+  assert.equal(a.targetId,null);
+  const count=s.shots.length;
+  s.seconds=9;a.fireCd=0;
+  fire.fire(s,a,1/60);
+  assert.equal(s.shots.length,count,'stale evidence stops area fire');
+ }finally{activateSite(null);}
+});

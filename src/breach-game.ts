@@ -314,6 +314,9 @@ export type TeamActor=Operator & {
   clearLookBearing?:number|null;lastClearLookProbeAt?:number;
   /** Brief physical interruption after a door leaf impact, not a wound. */
   doorStunUntil?:number;
+  /** IR5 fixed-step NPC-only door response. Expiry never changes player orders. */
+  lastEnemyDoorResponseAt?:number;
+  enemyDoorReaction?:{doorId:string;kind:'brace'|'area';until:number;point:Pt};
   lastLaneWarnAt:number;lastFireBlock:FireBlock;
   /** Transient, collision-checked gun-clearance recovery; not a PlanNode. */
   fireRetreatTarget:Pt|null;fireRetreatUntil:number;lastFireRetreatAt:number;
