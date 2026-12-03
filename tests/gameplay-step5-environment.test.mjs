@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {campaignEnvironment,environmentPower,freshQuickPower,prepareMissionEnvironment,initialEnvironmentLabel} from '../src/equipment-operation-environment.ts';
+import {campaignEnvironment,environmentPower,freshQuickPower,prepareMissionEnvironment,initialEnvironmentLabel,operationEnvironmentLabel} from '../src/equipment-operation-environment.ts';
 import {roomAwareLighting,daylightSources,ambientForPoint} from '../src/equipment-room-daylight.ts';
 import {roomContainsPoint,roomFloorPoint} from '../src/worldgen/room-footprint.ts';
 import {siteLightingTopology,planSiteLighting} from '../src/equipment-site-lighting.ts';
@@ -26,8 +26,8 @@ const basic=()=>newSession(0,undefined,'floor-plan','small','hold',l1BaselineSit
 const context=['civilian','military','survival'];
 test('Step 5 campaign condition distribution is seeded, varied and independent of global settings',()=>{
  for(const kind of context){
-  const records=Array.from({length:1000},(_,seed)=>campaignEnvironment(seed,'occupied',kind));
-  assert.deepEqual(records,Array.from({length:1000},(_,seed)=>campaignEnvironment(seed,'occupied',kind)));
+  const records=Array.from({length:1000},(_,seed)=>campaignEnvironment(seed,kind));
+  assert.deepEqual(records,Array.from({length:1000},(_,seed)=>campaignEnvironment(seed,kind)));
   for(const mode of ['day','evening','night','blackout','emergency'])
    assert.ok(records.some(x=>x.mode===mode),kind+' '+mode);
   for(const power of ['supplied','partial','outage','backup'])
@@ -124,12 +124,13 @@ test('Step 5 campaign launch owns conditions, restart and film preserve initial 
   buildDossier:s=>createOperationDossier(compileMissionFacts(s),{quality:'low'})
  });
  try{
-  const seed=Array.from({length:100},(_,i)=>i).find(i=>campaignEnvironment(i,'occupied','civilian').mode==='day');
+  const seed=Array.from({length:100},(_,i)=>i).find(i=>campaignEnvironment(i,'civilian').mode==='day');
   const site={...l1BaselineSite(),training:undefined,seed,condition:'occupied'};
   const controller=make('mission');
   const s=controller.create({variant:0,seed,missionOverride:'hold',prebuiltSite:site,forceContext:'civilian'});
   assert.equal(s.lightingMode,'day');assert.equal(roomAwareLighting(s),true);
   const initial=copySitePowerState(s.sitePower),dossier=s.operationDossier;
+  assert.equal(initialEnvironmentLabel(s.lightingMode,s.sitePower),operationEnvironmentLabel(campaignEnvironment(seed,'civilian')));
   assert.ok(dossier.claims.some(c=>c.id==='environment'&&c.disclosure==='general'));
   assert.ok(dossier.rendered.standard.includes('CONDITIONS'));
   const model=createBriefingCardModel(s.missionType,operationBriefing(s),dossier);
