@@ -134,8 +134,23 @@ jobs:
           C11_SPATIAL_CONTROL=1 node --experimental-strip-types scripts/audit-release-c11-missions.mjs c3-sd-control-missions.json
           node scripts/compare-veh-mission-parity.mjs c3-before-missions.json c3-sd-exact-base-missions.json c3-sd-control-missions.json c3-sd-parity.json
           node scripts/compare-ad-mission-release.mjs c3-sd-exact-base-missions.json c3-after-missions.json c3-sd-modern-delta.json
+      - name: Checkout exact SD2 production base for SD3 architectural authoring
+        if: ${{ github.head_ref == 'sd3-architectural-transitions' }}
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: c3-sd3-exact-base
+      - name: SD3 exact SD2 control and modern mission validation
+        if: ${{ github.head_ref == 'sd3-architectural-transitions' }}
+        run: |
+          ln -s "$PWD/node_modules" c3-sd3-exact-base/node_modules
+          cp scripts/audit-release-c11-missions.mjs c3-sd3-exact-base/scripts/audit-release-c11-missions.mjs
+          (cd c3-sd3-exact-base && node --experimental-strip-types scripts/audit-release-c11-missions.mjs ../c3-sd3-exact-base-missions.json)
+          C11_TRANSITION_CONTROL=1 node --experimental-strip-types scripts/audit-release-c11-missions.mjs c3-sd3-control-missions.json
+          node scripts/compare-veh-mission-parity.mjs c3-before-missions.json c3-sd3-exact-base-missions.json c3-sd3-control-missions.json c3-sd3-parity.json
+          node scripts/compare-ad-mission-release.mjs c3-sd3-exact-base-missions.json c3-after-missions.json c3-sd3-modern-delta.json
       - name: Reject exact historic mission world regression (non-authoring changes)
-        if: ${{ github.head_ref != 'feature/veh-vehicle-overhaul' && github.head_ref != 'feature/veh11-art-refinement' && github.head_ref != 'feature/veh12-identity-palette' && github.head_ref != 'feature/ad0-ad1-architectural-diversity' && github.head_ref != 'sd2-functional-programs' }}
+        if: ${{ github.head_ref != 'feature/veh-vehicle-overhaul' && github.head_ref != 'feature/veh11-art-refinement' && github.head_ref != 'feature/veh12-identity-palette' && github.head_ref != 'feature/ad0-ad1-architectural-diversity' && github.head_ref != 'sd2-functional-programs' && github.head_ref != 'sd3-architectural-transitions' }}
         run: node scripts/compare-release-c11-missions.mjs c3-before-missions.json c3-after-missions.json c3-mission-delta.json
       - name: TypeScript and production Vite build
         run: npm run build
@@ -163,3 +178,7 @@ jobs:
             c3-sd-control-missions.json
             c3-sd-parity.json
             c3-sd-modern-delta.json
+            c3-sd3-exact-base-missions.json
+            c3-sd3-control-missions.json
+            c3-sd3-parity.json
+            c3-sd3-modern-delta.json
