@@ -111,7 +111,7 @@ export class BreachMissionController{
     // Play preference. Historical restart, authored training and study stay exact.
     if(!request.restartStart&&!request.trainingLighting&&session.site&&!session.site.training){
       if(prefs.mode==='mission')prepareMissionEnvironment(session,campaignEnvironment(
-        session.site.seed,session.site.condition,request.forceContext));
+        session.site.seed,request.forceContext));
       else if(prefs.mode==='quick'&&!prefs.legacyStudy){
         session.sitePower=freshQuickPower(session.site,session.lightingMode);
         session.illuminationRevision=(session.illuminationRevision??0)+1;
