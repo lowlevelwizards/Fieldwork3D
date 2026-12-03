@@ -1502,7 +1502,7 @@ export function planMedicalTreatment(s:Session,id:string,patientId:string,
   civil=s.civilians.find(c=>c.id===patientId),patient=armed??civil;
  const captive=!!a&&!!armed&&a.side==='blue'&&armed.side==='red'&&
    (armed.health<=0||armed.surrendered===true)&&captureVitalStatus(armed)!=='deceased'&&liveVisibility(s,armed.p);
- if(!a||!patient||!patient.medical||patient.carriedById||!canEdit(s)||
+ if(!a||a.health<=0||!patient||!patient.medical||patient.carriedById||!canEdit(s)||
    (armed&&((!captive&&armed.side!==a.side)||captureVitalStatus(armed)==='deceased'))||
    (civil&&(a.side!=='blue'||!liveVisibility(s,civil.p)||!(civil.health<=0||civil.state==='compliant'||civil.state==='escorted'||civil.state==='wounded'))))return false;
  const wound=mostUrgentWound(patient.medical);
@@ -1512,6 +1512,7 @@ export function planMedicalTreatment(s:Session,id:string,patientId:string,
  if(afterNodeId!==undefined&&insertion<0)return false;
  const at=insertion>=0?a.plan[insertion].p:finalPoint(a);
  const distance=d(at,patient.p);
+ if(patient!==a&&distance<=26&&!sweptBodyClear(at,patient.p,s.doors,5.5,sessionWorldGeometry(s)))return false;
  let goal=at;
  if(distance>26){
   const theta=angle(patient.p,at);
