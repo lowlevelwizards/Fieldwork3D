@@ -29,6 +29,7 @@ type IntelMission={
  extractedOperators?:IntelCollector[];
  scenario:{extract:Pt};
  phase:string;seconds:number;
+ handoverCompleted?:boolean;
 };
 
 const near=(a:Pt,b:Pt,r:number)=>
@@ -253,6 +254,8 @@ export function optionalIntelRecovered(s:IntelMission):OptionalIntelItem[]{
      near(a.p,s.scenario.extract,37)),
    ...(s.extractedOperators??[]).filter(a=>a.side==='blue'&&a.health>0)
   ].map(a=>a.id));
+ // A secured Dispatch scene permits investigators to recover identified evidence.
+ if(s.handoverCompleted)return s.optionalIntel.filter(i=>i.discovered);
  return s.optionalIntel.filter(i=>i.collectedBy!==null&&holders.has(i.collectedBy));
 }
 
