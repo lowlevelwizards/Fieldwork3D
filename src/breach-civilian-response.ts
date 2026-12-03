@@ -13,7 +13,7 @@ import {chooseCivilianRefuge,civilianEscapeCrossesDanger} from './breach-civilia
 
 type ArmedPerson={id:string;p:Pt;heading:number;health:number;
  velocity:number;posture:'stand'|'crouch';side:'blue'|'red';
- lastShotAt?:number;aim?:number;};
+ lastShotAt?:number;aim?:number;weaponYaw?:number;};
 export type CivilianSensoryWorld={
  noise:readonly AcousticEvent[];
  people:readonly ArmedPerson[];
@@ -43,7 +43,7 @@ export function witnessedCivilianThreat(person:ArmedPerson,
  const shot=person.lastShotAt!==undefined&&person.lastShotAt>=0&&
    now>=person.lastShotAt&&now-person.lastShotAt<=1.2;
  const aimed=(person.aim??0)>.62&&range<155&&
-   Math.abs(offAxis(person.heading,
+   Math.abs(offAxis(person.weaponYaw??person.heading,
      Math.atan2(at.y-person.p.y,at.x-person.p.x)))<.75;
  if(shot||aimed||(person.side==='blue'&&range<55))return 'alarm';
  return person.side==='blue'?'caution':'none';
@@ -73,7 +73,7 @@ function addEvidence(c:CivilianActor,id:string,at:number,
  * does not skip movement, evidence, or a due observer update. The negated
  * less-than intentionally preserves legacy behavior for unusual timestamps. */
 export function civilianSenseDue(c:CivilianActor,now:number):boolean{
- return civilianCondition(c)==='healthy'&&!(now-c.lastSenseAt<.12);
+ return civilianCondition(c)!=='incapacitated'&&!(now-c.lastSenseAt<.12);
 }
 export function stepCivilianResponse(c:CivilianActor,now:number,dt:number,
   world:CivilianSensoryWorld):void{
@@ -148,7 +148,13 @@ export function stepCivilianResponse(c:CivilianActor,now:number,dt:number,
   }
  }
  c.lastVisualId=sighted?.key??null;
- if(c.state==='compliant'||c.state==='escorted')return;
+ // Injury is not blindness. Wounded people continue to perceive and
+ // react with fear, but do not silently acquire a new locomotion task.
+ if(c.state==='compliant'||c.state==='escorted'||c.restrained)return;
+ if(civilianCondition(c)==='injured'){
+  if(c.state!=='wounded')setState(c,'wounded',now);
+  return;
+ }
  if(c.state==='routine'&&c.fear>=profile.alert)
    setState(c,'attentive',now);
  if((c.state==='routine'||c.state==='attentive')&&
