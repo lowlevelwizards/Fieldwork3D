@@ -20,7 +20,7 @@ export function investigationTempo(personality:InvestigationPersonality,
  const experience=AI_EXPERIENCE[identity.competence];
  return {...base,orientSeconds:base.orientSeconds*(1.20-.40*identity.composure)*experience.orientation,
    inspectSeconds:base.inspectSeconds*(.80+.40*identity.patience)*experience.inspection,
-   approachScale:base.approachScale*(.94+.12*identity.curiosity)};
+   approachScale:base.approachScale*(.94+.12*(Number.isFinite(identity.curiosity)?clamp(identity.curiosity,0,1):.5))};
 }
 
 /** An orient-only sound never becomes a chase. A repeated ambiguous sound
