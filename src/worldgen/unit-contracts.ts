@@ -10,7 +10,7 @@ export type UnitContractResult={
  crossUnitDoorIds:string[];missingEntry:boolean;missingBathAccess:boolean;
  structuralComplete:boolean;complete:boolean;
 };
-export function assessUnitContracts(site:Pick<Site,'rooms'|'doors'|'cover'|'units'>):UnitContractResult[]{
+export function assessUnitContracts(site:Pick<Site,'rooms'|'doors'|'cover'|'units'|'spatialDesign'>):UnitContractResult[]{
  const contracts=assessRoomContracts(site);
  return (site.units??[]).map(unit=>{
   const unitRooms=site.rooms.filter(r=>r.unitId===unit.id);
