@@ -20,8 +20,8 @@ export function careerEventsForOperation(c:CampaignState,operationId:string,
  }
  return found.slice(0,18);
 }
-export function sharedService(c:CampaignState,id:string):{id:string;count:number;rescues:number}[]{
+export function sharedService(c:CampaignState,id:string):{id:string;count:number;rescues?:number}[]{
  return campaignServiceLinks(c).filter(l=>(l.a===id||l.b===id)&&(l.count>=2||l.rescues>0))
-  .map(l=>({id:l.a===id?l.b:l.a,count:l.count,rescues:l.rescues}))
-  .sort((a,b)=>b.rescues-a.rescues||b.count-a.count||a.id.localeCompare(b.id));
+  .map(l=>({id:l.a===id?l.b:l.a,count:l.count,...(l.rescues?{rescues:l.rescues}:{})}))
+  .sort((a,b)=>(b.rescues??0)-(a.rescues??0)||b.count-a.count||a.id.localeCompare(b.id));
 }
