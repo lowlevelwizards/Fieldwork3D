@@ -33,7 +33,7 @@ const snapshots=new WeakMap<Session,Snapshot>();
 const fixtures=new WeakMap<NonNullable<Session['site']>,
  Map<LightingMode,SiteLightingProgram>>();
 const poweredPrograms=new WeakMap<Session,{site:NonNullable<Session['site']>;
- mode:LightingMode;revision:number;program:SiteLightingProgram}>();
+ mode:LightingMode;revision:number;power:Session['sitePower'];program:SiteLightingProgram}>();
 const NO_LEVELS:ReadonlyMap<string,number>=new Map();
 /** Shares one eight-Hz field sample across every observer/subject pairing. */
 export function actorLightingLevels(session:Session):ReadonlyMap<string,number>{
@@ -53,11 +53,11 @@ export function actorLightingLevels(session:Session):ReadonlyMap<string,number>{
  if(power){
   const dynamic=poweredPrograms.get(session);
   if(dynamic&&dynamic.site===site&&dynamic.mode===session.lightingMode&&
-   dynamic.revision===powerRevision)program=dynamic.program;
+   dynamic.revision===powerRevision&&dynamic.power===power)program=dynamic.program;
   else{
    program=planSiteLighting(site,session.lightingMode,power);
    poweredPrograms.set(session,{site,mode:session.lightingMode,
-    revision:powerRevision,program});
+    revision:powerRevision,power,program});
   }
  }else{
   let modes=fixtures.get(site);
