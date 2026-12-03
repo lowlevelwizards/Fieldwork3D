@@ -231,8 +231,7 @@ function syncBriefingCard():void{
  // Full authority remains available under ORDERS, never re-authored by prose.
  ui.briefingBody.textContent=brief.objective;
  ui.briefingCondition.textContent=brief.condition;
- ui.briefingExtraction.textContent=state.manualCloseout&&!state.missingRecoveryTargetId?
-  'Secure the scene and hand over to support; emergency evacuation remains available.':brief.extraction;
+ ui.briefingExtraction.textContent=brief.extraction;
  ui.briefingSite.textContent=model.siteLabel+' · '+model.layout+'\n'+
   objectiveIntelDescription(state);
  ui.briefingCaseContext.textContent=model.situation+
