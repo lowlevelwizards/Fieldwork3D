@@ -260,9 +260,9 @@ export function generateSite(seed:number,scale:SiteScale='standard',
    if(firstSuccess<0){
     firstSuccess=attempt;
     firstLayoutSeed=layoutSeed;
-    fallbackForHardFlow=newGeometry&&(grade.hardMobilityIssues??0)>0;
+    fallbackForHardFlow=(newGeometry||circulationDesign)&&(grade.hardMobilityIssues??0)>0;
     if(!sampleDiversity&&!shouldTryAnotherLayout(grade,scale)&&
-      !(newGeometry&&(grade.hardMobilityIssues??0)>0))
+      !((newGeometry||circulationDesign)&&(grade.hardMobilityIssues??0)>0))
       return finish(candidate);
    }
    // Only the first eligible complete site earns ONE extra comparison.
