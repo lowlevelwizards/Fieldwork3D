@@ -95,9 +95,9 @@ export function assessOperation(data:OperationAssessment,explain=false){
    Math.min(12,Math.max(0,data.evacuatedCasualties)*4));
  if(data.recoveredIntel)award('OPTIONAL INTELLIGENCE RECOVERED',
    Math.min(20,Math.max(0,data.recoveredIntel)*5));
- if(data.weaponsSecured)award('WEAPONS SECURED ('+data.weaponsSecured+')',Math.min(12,data.weaponsSecured*2));
+ if(!data.dispatch&&data.weaponsSecured)award('WEAPONS SECURED ('+data.weaponsSecured+')',Math.min(12,data.weaponsSecured*2));
  if(data.suspectsRestrained)award('SUSPECTS RESTRAINED ('+data.suspectsRestrained+')',Math.min(16,data.suspectsRestrained*4));
- if(data.suspectsExtracted)award('SUSPECTS EXTRACTED ('+data.suspectsExtracted+')',Math.min(20,data.suspectsExtracted*6));
+ if(!data.dispatch&&data.suspectsExtracted)award('SUSPECTS EXTRACTED ('+data.suspectsExtracted+')',Math.min(20,data.suspectsExtracted*6));
  if(data.personsStabilized)award('PERSONS STABILIZED ('+data.personsStabilized+')',Math.min(12,data.personsStabilized*3));
  // Dispatch rewards efficient completion modestly without imposing a deadline.
  if(!data.dispatch&&data.elapsed>180)
