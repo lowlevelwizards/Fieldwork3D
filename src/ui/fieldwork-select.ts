@@ -7,6 +7,10 @@ export function fieldworkSelect(args:{
  label:string;value:string;choices:readonly FieldworkChoice[];
  onChange:(value:string)=>void;
  compact?:boolean;
+ /** Optional expensive choice projection, resolved only when opening. */
+ choicesOnOpen?:()=>readonly FieldworkChoice[];
+ /** A transaction-backed caller renders the committed label after success. */
+ controlledLabel?:boolean;
 }):HTMLButtonElement{
  const trigger=document.createElement('button');
  trigger.type='button';
@@ -72,7 +76,8 @@ export function fieldworkSelect(args:{
   menu.className='fw-select-menu';
   menu.setAttribute('role','listbox');
   menu.setAttribute('aria-label',args.label);
-  for(const entry of args.choices){
+  const choices=args.choicesOnOpen?.()??args.choices;
+  for(const entry of choices){
    const option=document.createElement('button');
    option.type='button';option.className='fw-select-choice';
    option.setAttribute('role','option');
@@ -93,7 +98,7 @@ export function fieldworkSelect(args:{
    if(entry.value===args.value)option.classList.add('is-selected');
    option.addEventListener('click',()=>{
     if(option.disabled)return;
-    trigger.textContent=entry.label;
+    if(!args.controlledLabel)trigger.textContent=entry.label;
     restoreFocus=true;cleanup();
     if(entry.value!==args.value)args.onChange(entry.value);
    });
@@ -107,8 +112,9 @@ export function fieldworkSelect(args:{
   window.addEventListener('resize',reposition);
   window.addEventListener('scroll',reposition,true);
   const current=menu.querySelector<HTMLButtonElement>('.is-selected:not(:disabled)');
-  (current??menu.querySelector<HTMLButtonElement>('button:not(:disabled)'))
-   ?.focus({preventScroll:true});
+  const target=current??menu.querySelector<HTMLButtonElement>('button:not(:disabled)');
+  target?.focus({preventScroll:true});
+  if(args.choicesOnOpen)target?.scrollIntoView({block:'nearest'});
  });
  return trigger;
 }
