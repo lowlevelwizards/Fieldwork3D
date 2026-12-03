@@ -1,5 +1,7 @@
 import {hardCoveringBlocksPaneContact} from '../breach-window-covering-physical.ts';
 import {nearestCoveringInteraction,coveringActorAvailable,COVERING_ACTION_LABELS} from '../breach-window-covering-interaction.ts';
+import {casualtyCondition} from '../breach-casualty-status.ts';
+import {bleedingRate} from '../breach-medical-wounds.ts';
 import {captureVitalStatus} from '../breach-capture-vitals.ts';
 import {medicalTreatmentChoices,medicalPatientStatus,
  type MedicalPatientChoice} from '../breach-medical-target-choices.ts';
@@ -226,7 +228,15 @@ export function createTacticalPaletteController(config:{
         'Orders for the selected operator';
       const condition=medicalPatientStatus(a);
       const suffix=condition==='UNINJURED'?'':' · '+condition;
-      const label=a.name.toUpperCase()+' · '+title+suffix;
+      const person=personFocusId?state.civilians.find(c=>c.id===personFocusId):undefined;
+      const subject=personFocusId?state.operators.find(o=>o.id===personFocusId):undefined;
+      const visiblePerson=person&&(liveVisibility(state,person.p)||liveBodyVisible(state,person.p)||!!person.following);
+      const visibleSubject=subject&&(subject.side==='blue'||liveVisibility(state,subject.p)||liveBodyVisible(state,subject.p));
+      const clinical=visibleSubject&&subject?casualtyCondition(subject.health,subject.injuryStage,subject.medical,subject.deathAt):null;
+      const custody=visiblePerson&&person?(person.carriedById?'IN TRANSPORT':person.following?'FOLLOWING':person.restrained?'RESTRAINED':person.state.toUpperCase()):visibleSubject&&subject?(subject.carriedById?'IN TRANSPORT':subject.escortLeaderId?'FOLLOWING':subject.restrained?'RESTRAINED':subject.surrendered?'SURRENDERED':''):'';
+      const medical=visiblePerson&&person?(person.medical&&bleedingRate(person.medical)>0?'BLEEDING':person.health<=0?'INCAPACITATED':person.injuryStage>0?'WOUNDED':''):
+       visibleSubject&&subject?(clinical==='fit'?'':clinical?.toUpperCase()??''):'';
+      const label=visiblePerson||visibleSubject?[(visiblePerson?(person?.rescueTarget?'RESCUE PERSON':'CIVILIAN'):subject?.side==='blue'?subject.name:'SUSPECT'),custody,medical].filter(Boolean).join(' · '):a.name.toUpperCase()+' · '+title+suffix;
       if(heading.textContent!==label)heading.textContent=label;
       heading.title=scope;
     }
@@ -436,7 +446,7 @@ export function createTacticalPaletteController(config:{
       if(powerActions.length>=4)break; // bounded touch palette
     }
   }
-  const treatmentCandidates=medicalTreatmentChoices(state,a,at);
+  const treatmentCandidates=medicalTreatmentChoices(state,a,at).filter(p=>!input.personFocusId||p.id===input.personFocusId);
   // WATCH remains active through later waypoints until LOOK or RELEASE.
   // Read the authored history, not merely this node's local modifier.
   let watchActive=a.aimInstruction?.mode==='track'&&a.pace!=='run';
@@ -506,7 +516,8 @@ export function createTacticalPaletteController(config:{
       sweptBodyClear(at,e.p,state.doors,5.5,sessionWorldGeometry(state)),34):null;
   const casualtyAtPlan=routeEndCivilianActions?
     nearestPaletteCandidate(focusedCivilians,at,c=>!a.carryingId&&!a.plan.some(n=>n.kind==='evacuate')&&
-      c.health<=0&&!c.carriedById&&liveBodyVisible(state,c.p)):null;
+      c.health<=0&&!c.carriedById&&liveBodyVisible(state,c.p)&&
+      sweptBodyClear(at,c.p,state.doors,5.5,sessionWorldGeometry(state)),34):null;
   const secondaryHand=plannedSecondaryHand(a.secondarySwitch,a.plan,node?.id);
   const secondaryKit=a.equipment?.secondary;
   const projectedTransport=projectedTransportPatient(a.carryingId,a.plan);
