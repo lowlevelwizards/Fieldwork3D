@@ -123,6 +123,8 @@ export type CampaignReport={
  extractedIds?:string[];leftBehindIds?:string[];
  /** On-site Dispatch medical/support custody, distinct from physical extraction. */
  handedOverIds?:string[];
+ /** Local replay archive reference; film is stored separately in IndexedDB. */
+ replayId?:string;
  /** Actual optional evidence physically recovered, not merely discovered. */
  intelRecovered?:number;
  /** Physical evidence receipt, absent on old reports. No hostile truth or map coordinates. */
@@ -336,6 +338,10 @@ export function readCampaign(raw:string|null):CampaignState|null{
    if(report.dispatchCareer!==undefined&&
      (parsedRules?.template!=='dispatch'||
       !validDispatchCareerReceipt(report.dispatchCareer)))return null;
+   if(report.replayId!==undefined&&(typeof report.replayId!=='string'||report.replayId.length>512))return null;
+   if(report.handedOverIds!==undefined&&(!Array.isArray(report.handedOverIds)||
+    parsedRules?.template!=='dispatch'||report.handedOverIds.length>4||
+    !report.handedOverIds.every(id=>typeof id==='string'&&report.participatingIds.includes(id))))return null;
    if(report.missingRecoveredId!==undefined&&
      typeof report.missingRecoveredId!=='string')return null;
    if(report?.dispatchForce!==undefined&&
@@ -514,7 +520,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   if(casualties.has(o.id)&&evacuated.has(o.id))careerEvents.push({
     id:r.id+'-'+o.id+'-aftercare',day:c.day,operatorId:o.id,
     operationId:r.id,kind:'casualty-aftercare',
-    detail:aftercareDescription(aftercare)});
+    detail:r.handedOverIds?.includes(o.id)?'Transferred to medical support on scene · '+aftercareDescription(aftercare):aftercareDescription(aftercare)});
   const base={...o,
    // Missing is not recovered, discharged or confirmed dead. Preserve the
    // veteran until a future verified recovery pathway exists.
