@@ -11,6 +11,7 @@ import {compileArchitecturalSite} from './worldgen/architectural-compiler.ts';
 import {partitionMotelGuestUnits} from './worldgen/motel-suites.ts';
 import {orientArchitecturalSite,type EntrySide} from './worldgen/site-orientation.ts';
 import {buildingIdentity} from './worldgen/building-identity.ts';
+import {inspectSiteProgram} from './worldgen/functional-program.ts';
 import {measureSiteCompleteness,shouldTryAnotherLayout,preferCompleteCandidate,preferNavigableCandidate} from './worldgen/site-completeness.ts';
 import {repairDoorwayClutter} from './worldgen/doorway-clutter-repair.ts';
 import {reconcileFurnishingFlow} from './worldgen/furnishing-flow-reconciliation.ts';
@@ -55,6 +56,10 @@ export type WindowOpening={
 export type WorldBounds={minX:number;minY:number;maxX:number;maxY:number};
 export type SiteScale='standard'|'expanded'|'small'|'medium'|'large';
 export type Site={
+  /** SD1 semantic and furnishing policy for newly generated sites only. */
+  spatialDesign?:1;
+  /** SD2 functional program policy, only for new sites. */
+  functionalProgram?:1;
   /** Nonpersistent authored practice map; ordinary missions never set this. */
   training?:boolean;
   /** Distinguishes scored training from open-ended practice. */
@@ -110,7 +115,11 @@ export function generateSite(seed:number,scale:SiteScale='standard',
   /** Explicit connected property pilot override. */
   connectedAnnexes?:boolean;
   /** Disable new AD architectural grammars, not a frozen historical engine. */
-  architecturalDiversity?:boolean}={}):Site{
+  architecturalDiversity?:boolean;
+  /** False retains the pre-SD1 generation and furnishing policy. */
+  spatialDesign?:boolean;
+  /** False retains the SD1-only functional policy. */
+  functionalProgram?:boolean}={}):Site{
  const kind=generationOptions.archetype??
    (['house','townhouse','apartment','retail','office',
   'garage','warehouse','restaurant','motel','utility','clinic'] as const)
@@ -135,6 +144,8 @@ export function generateSite(seed:number,scale:SiteScale='standard',
  let firstLayoutSeed=seed;
  let fallbackForHardFlow=false;
  const sampleDiversity=shouldSampleTopologyAlternative(seed,scale);
+ const spatialDesign=generationOptions.spatialDesign??(generationOptions.architecturalDiversity!==false);
+ const functionalProgram=spatialDesign&&generationOptions.functionalProgram!==false;
  // Select the same canonical architecture and encounter as the existing
  // generator, then retrofit its finished frontage. Parking may not change
  // mission selection, room programs, enemy/civilian positions or retries.
@@ -158,7 +169,7 @@ export function generateSite(seed:number,scale:SiteScale='standard',
    const layoutSeed=ordinaryFallback?firstLayoutSeed:seed+attempt*9973;
    const compiled=partitionMotelGuestUnits(
      compileArchitecturalSite(kind,layoutSeed,scale,subtype,
-       mission,generationOptions.expandedDoorFamilies??scale==='large',allowDiversity));
+       mission,generationOptions.expandedDoorFamilies??scale==='large',allowDiversity,spatialDesign,functionalProgram));
    const pilot=allowDiversity&&(generationOptions.chamferPilot??((seed>>>0)%23===13))&&
      (scale==='medium'||scale==='expanded')&&attempt<5;
    const chamfered=pilot?(selectChamferPrototype(compiled,seed+attempt*9973)??compiled):compiled;
@@ -210,7 +221,12 @@ export function generateSite(seed:number,scale:SiteScale='standard',
    }
    onProgress?.('scoring',attempt);
    const grade=measureSiteCompleteness(candidate);
-   const prioritizeFlow=newGeometry||bestUsesNewGeometry;
+   if(functionalProgram){
+    const issues=inspectSiteProgram(candidate);
+    // Modest structural penalty; hard physical mobility remains authoritative.
+    grade.score+=issues.reduce((n,i)=>n+(i.code==='missing-core'?3:i.code==='fragmented-role'?(i.role==='kitchen'?8:2):1),0);
+   }
+   const prioritizeFlow=functionalProgram||newGeometry||bestUsesNewGeometry;
    if(!bestGrade||(prioritizeFlow?preferNavigableCandidate(grade,bestGrade):preferCompleteCandidate(grade,bestGrade))||
      (sampleDiversity&&best&&grade.score===bestGrade.score&&
        (!prioritizeFlow||grade.hardMobilityIssues===bestGrade.hardMobilityIssues)&&

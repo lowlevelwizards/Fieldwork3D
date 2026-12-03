@@ -51,6 +51,7 @@ function reachable(site:Site):boolean{
   const key=site.seed+':'+site.planFamily+':'+
     site.rooms.map(r=>[r.id,r.x,r.y,r.w,r.h,r.purpose].join(',')).join('|')+':'+
     site.cover.map(o=>[o.x,o.y,o.w,o.h].join(',')).join('|')+':'+
+    (site.spatialDesign===1?JSON.stringify(site.walls)+':'+JSON.stringify(site.doors)+':'+JSON.stringify(site.openings??[])+':':'')+
     site.enemies.map(p=>p.x+','+p.y).join(';');
   const known=routeCheckCache.get(key);
   if(known!==undefined)return known;

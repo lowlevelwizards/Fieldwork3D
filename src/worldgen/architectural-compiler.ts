@@ -3,6 +3,8 @@
  * segments, room-appropriate single-door apertures, and purposeful connected circulation.
  * One purpose can occupy an L-shaped union of several rectangular cells.
  */
+import {repairFunctionalProgram} from './functional-program.ts';
+import {permitsMixedUseSeam} from './spatial-design.ts';
 import {architecturalBlueprint,type Blueprint} from './architectural-program.ts';
 import {sizedBlueprint} from './size-blueprints.ts';
 import {apartmentUnitBlueprint} from './apartment-units.ts';
@@ -97,7 +99,7 @@ function cutPaired(wall:Segment,id:string,walls:Segment[],doors:Door[],fraction=
 }
 export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
  scale:SiteScale='expanded',subtype='',mission?:OperationKind,
- expandedDoorFamilies=scale==='large',architecturalDiversity=true):Site{
+ expandedDoorFamilies=scale==='large',architecturalDiversity=true,spatialDesign=false,functionalProgram=false):Site{
  const baseline=architecturalBlueprint(kind,seed);
  const selected:Blueprint=kind==='apartment'?apartmentUnitBlueprint(seed,scale,architecturalDiversity):
    scale==='small'||scale==='large'?sizedBlueprint(kind,seed,scale,baseline,architecturalDiversity):baseline;
@@ -122,13 +124,14 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
    evolveConstruction(massing,seed):massing;
  // Compact buildings use the identical architectural grammar, with smaller
  // habitable rooms while preserving the minimum operator aperture clearance.
- const basePlan:Blueprint=scale!=='standard'?authored:{
-  ...authored,
-  family:authored.family+' / compact',
-  widths:authored.widths.map((w,col)=>Math.round(Math.max(
-   authored.cells.some(row=>row[col]==='hallway')?62:96,w*.79))),
-  depths:authored.depths.map((h,row)=>Math.round(Math.max(
-   authored.cells[row].every(role=>role==='hallway'||role===null)?63:86,h*.81)))
+ const coherent=functionalProgram?repairFunctionalProgram(authored,subtype,scale):authored;
+ const basePlan:Blueprint=scale!=='standard'?coherent:{
+  ...coherent,
+  family:coherent.family+' / compact',
+  widths:coherent.widths.map((w,col)=>Math.round(Math.max(
+   coherent.cells.some(row=>row[col]==='hallway')?62:96,w*.79))),
+  depths:coherent.depths.map((h,row)=>Math.round(Math.max(
+   coherent.cells[row].every(role=>role==='hallway'||role===null)?63:86,h*.81)))
  };
  // Guest units must reserve enough physical area for a real private wet room.
  // Never scale a compact motel into a bed-only cube without a bathroom.
@@ -184,7 +187,8 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
   internal.push({a,b:i,wall,length:span(wall),orientation,
    score:weight(c,neighbor,rng,circulationStyle,kind)-
     (hubRole&&c.role!==neighbor.role&&(c.role===hubRole||neighbor.role===hubRole)?32:0),
-   free:straight(c,neighbor)||salesCashier,selected:false});
+   free:straight(c,neighbor)||salesCashier||
+    (spatialDesign&&architecturalDiversity&&permitsMixedUseSeam(kind,c.room,neighbor.room,span(wall),seed)),selected:false});
  };
  const adj=(c:Cell,row:number,col:number,wall:Segment,orientation:Edge['orientation'])=>{
   const i=lookup.get(key(row,col));if(i===undefined)return false;
@@ -463,6 +467,8 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
   ({id,kind:'apartment',roomIds}));
  const west=xs[0],east=xs[xs.length-1],north=ys[0],south=ys[ys.length-1];
  return {seed,name:family.toUpperCase(),archetype:kind,scale,
+   ...(spatialDesign?{spatialDesign:1 as const}:{}),
+   ...(functionalProgram?{functionalProgram:1 as const}:{}),
    ...(expandedDoorFamilies?{expandedDoorFamilies:true as const}:{}),
    planFamily:family,programLocked:true,circulationStyle,
    rooms:cells.map(c=>c.room),walls,doors,openings,cover:[],units,

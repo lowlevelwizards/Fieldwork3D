@@ -3,6 +3,7 @@
  * warnings: constrained footprints may still be playable via indirect halls.
  */
 import type {Site,Room} from '../breach-site.ts';
+import {openSpaceSeams} from './spatial-design.ts';
 import {criticalContacts} from './spatial-program-fit.ts';
 
 export type MissingWorkflowLink={a:string;b:string};
@@ -14,7 +15,7 @@ const sharesDoorWall=(a:Room,b:Room)=>{
  return xTouch&&yOverlap>=48||yTouch&&xOverlap>=48;
 };
 export function missingPhysicalWorkflowLinks(
- site:Pick<Site,'archetype'|'rooms'|'doors'|'openings'>):MissingWorkflowLink[]{
+ site:Pick<Site,'archetype'|'rooms'|'doors'|'openings'|'spatialDesign'>&Partial<Pick<Site,'walls'>>):MissingWorkflowLink[]{
  if(!site.archetype)return [];
  const present=new Set(site.rooms.map(r=>r.purpose));
  const transitions=[...site.doors,...(site.openings??[])];
@@ -31,6 +32,10 @@ export function missingPhysicalWorkflowLinks(
    if(a.purpose&&b.purpose&&sharesDoorWall(a,b))
     links.add(pair(a.purpose,b.purpose));
   }
+ }
+ if(site.spatialDesign===1&&site.walls)for(const seam of openSpaceSeams({...site,walls:site.walls})){
+  const a=site.rooms.find(r=>r.id===seam.roomA),b=site.rooms.find(r=>r.id===seam.roomB);
+  if(a?.purpose&&b?.purpose)links.add(pair(a.purpose,b.purpose));
  }
  return (criticalContacts[site.archetype]??[])
   .filter(([a,b])=>present.has(a)&&present.has(b)&&!links.has(pair(a,b)))

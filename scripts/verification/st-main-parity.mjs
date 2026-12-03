@@ -24,8 +24,9 @@ for(const {seed,mission,scale} of cases){
  const context={mission,premise:'routine'};
  const old=oldGenerate(seed,scale,undefined,context);
  const oldLegacy=oldGenerate(seed,scale,undefined,context,{streetInfrastructure:false});
- const legacy=generateSite(seed,scale,undefined,context,{streetInfrastructure:false,architecturalDiversity:false});
- const historicalStreet=generateSite(seed,scale,undefined,context,{architecturalDiversity:false});
+ const basePolicy={spatialDesign:old.spatialDesign===1,functionalProgram:old.functionalProgram===1};
+ const legacy=generateSite(seed,scale,undefined,context,{streetInfrastructure:false,...basePolicy});
+ const historicalStreet=generateSite(seed,scale,undefined,context,basePolicy);
  const next=generateSite(seed,scale,undefined,context);
  const sameArchitecture=generateSite(seed,scale,undefined,context,{streetInfrastructure:false});
  assert.deepEqual(structuralSite(legacy),structuralSite(oldLegacy),'exact base legacy layout '+seed+':'+mission+':'+scale);

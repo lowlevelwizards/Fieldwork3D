@@ -7,7 +7,7 @@ import type {Site,SiteScale} from '../breach-site.ts';
 import {assessRoomContracts} from './room-contracts.ts';
 import {assessUnitContracts} from './unit-contracts.ts';
 import {auditFixtureService} from './fixture-service-clearance.ts';
-import {ROOM_CONTRACTS} from './room-contracts.ts';
+import {roomContractFor} from './room-contracts.ts';
 import {inspectCounterAccess} from './service-counter-access.ts';
 import {auditTacticalMobility,type MobilityAudit} from './tactical-mobility-audit.ts';
 const important=new Set(['kitchen','bathroom','restroom','guest','exam',
@@ -27,7 +27,7 @@ export function measureSiteCompleteness(site:Site,precomputedMobility?:MobilityA
  // to a reachable one when comparing alternative physical layouts.
  const blockedWorkingFaces=auditFixtureService(site).filter(issue=>{
   const room=site.rooms.find(r=>r.id===issue.roomId);
-  return (ROOM_CONTRACTS[room?.purpose??'']?.required??[])
+  return (roomContractFor(site,room?.purpose??'')?.required??[])
    .some(group=>group.includes(issue.fixture));
  }).length;
  // Counters are unlike wall-side fixtures: a clear customer face does not

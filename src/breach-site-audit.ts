@@ -6,6 +6,8 @@ import {generateSite,type SiteScale,type Site} from './breach-site.ts';
 import {ordinaryDoorOpeningWidth} from './breach-door-proportions.ts';
 import {assessArchitecture} from './worldgen/architecture-quality.ts';
 import {auditRoomRelationships,type SpatialRelationshipDiagnostic} from './worldgen/room-relationships.ts';
+import {inspectSiteProgram,type ProgramIssue} from './worldgen/functional-program.ts';
+import {describeSpatialDesign,type SpatialDesign} from './worldgen/spatial-design.ts';
 import {missingPhysicalWorkflowLinks,type MissingWorkflowLink} from './worldgen/workflow-door-audit.ts';
 import {assessRoomContracts,type RoomContractResult} from './worldgen/room-contracts.ts';
 import {assessUnitContracts,type UnitContractResult} from './worldgen/unit-contracts.ts';
@@ -33,6 +35,8 @@ export type SiteAudit={seed:number;archetype:string;layout:string;
   condition:string;typedProps:number;functionalRooms:number;
   roomFill:{id:string;role:string;fixtures:number;areaM2:number}[];emptyRooms:string[];
   roomContracts:RoomContractResult[];incompleteZones:string[];
+  functionalProgramIssues?:ProgramIssue[];
+  spatialDesign?:SpatialDesign;legacyIncompleteZones?:string[];legacyMissingWorkflowLinks?:MissingWorkflowLink[];
   furnishingIssues:{roomId:string;fixture:string;reason:string}[];
   undesirableDoorways:SpatialRelationshipDiagnostic[];
   missingWorkflowLinks:MissingWorkflowLink[];
@@ -158,6 +162,10 @@ export function auditSite(site:Site):SiteAudit{
     functionalRooms:roomFill.length,roomFill,
     emptyRooms:roomFill.filter(r=>r.fixtures===0).map(r=>r.id),
     roomContracts,incompleteZones:roomContracts.filter(r=>!r.complete).map(r=>r.zoneId),
+    ...(site.functionalProgram===1?{functionalProgramIssues:inspectSiteProgram(site)}:{}),
+    ...(site.spatialDesign===1?{spatialDesign:describeSpatialDesign(site),
+      legacyIncompleteZones:assessRoomContracts({...site,spatialDesign:undefined}).filter(r=>!r.complete).map(r=>r.zoneId),
+      legacyMissingWorkflowLinks:missingPhysicalWorkflowLinks({...site,spatialDesign:undefined})}:{}),
     furnishingIssues:site.furnishingIssues??[],
     undesirableDoorways:auditRoomRelationships(site),
     missingWorkflowLinks:missingPhysicalWorkflowLinks(site),

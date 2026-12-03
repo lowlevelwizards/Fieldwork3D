@@ -4,6 +4,7 @@ import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {performance} from 'node:perf_hooks';
 import {fileURLToPath} from 'node:url';
+import {inspectSiteProgram} from '../src/worldgen/functional-program.ts';
 import {generateSite} from '../src/breach-site.ts';
 import {auditSite} from '../src/breach-site-audit.ts';
 import {ARCHITECTURAL_FAMILIES} from '../src/worldgen/architectural-program.ts';
@@ -26,19 +27,21 @@ export function schematic(site){
 }
 const write=(path,value)=>writeFileSync(path,JSON.stringify(value,null,2)+'\n');
 function parse(args){
- const options={samples:3,out:'artifacts/sd0',kinds:ARCHITECTURAL_FAMILIES,scales};
+ const options={samples:3,out:'artifacts/sd0',kinds:ARCHITECTURAL_FAMILIES,scales,policy:'default'};
  for(let i=0;i<args.length;i+=2){
   const flag=args[i],value=args[i+1];if(!value)throw Error('missing value for '+flag);
   if(flag==='--samples')options.samples=Number(value);
   else if(flag==='--out')options.out=value;
   else if(flag==='--kind'&&ARCHITECTURAL_FAMILIES.includes(value))options.kinds=[value];
   else if(flag==='--scale'&&scales.includes(value))options.scales=[value];
+  else if(flag==='--policy'&&['default','sd1','legacy'].includes(value))options.policy=value;
   else throw Error('unknown option '+flag+' '+value);
  }
  return options;
 }
 export function runCorpus(options){
- const {samples,out,kinds,scales}=options;
+ const {samples,out,kinds,scales,policy='default'}=options;
+ const control=policy==='sd1'?{functionalProgram:false}:policy==='legacy'?{spatialDesign:false}:{};
  const cases=corpusCases(kinds,scales,samples);
  mkdirSync(join(out,'witnesses'),{recursive:true});
  const results=[],worst=new Map(),generation=[],inspection=[];
@@ -51,7 +54,7 @@ export function runCorpus(options){
   const id=c.kind+'-'+c.scale+'-'+c.seed,stratum=c.kind+'-'+c.scale;
   let site,started=performance.now(),generationMs;
   try{
-   site=generateSite(c.seed,c.scale,undefined,{}, {archetype:c.kind});
+   site=generateSite(c.seed,c.scale,undefined,{}, {archetype:c.kind,...control});
    generationMs=performance.now()-started;generation.push(generationMs);
   }catch(error){
    results.push({...c,id,status:'generation-error',generationMs:performance.now()-started,error:String(error?.stack??error)});continue;
@@ -60,9 +63,10 @@ export function runCorpus(options){
   let row;
   try{
    const metrics=spatialMetrics(site),audit=auditSite(site);
+   const programIssues=audit.functionalProgramIssues??inspectSiteProgram(site);
    const auditMs=performance.now()-started;inspection.push(auditMs);
    row={...c,id,status:'ok',fingerprint:fingerprint(site),family:site.planFamily??null,
-    generationMs,auditMs,metrics,audit};
+    generationMs,auditMs,metrics,audit,programIssues};
    const severity=audit.errors.length*1000+metrics.observations.length*10+
     audit.missingWorkflowLinks.length*10+audit.humanJourneys.issues.length*5+
     (100-audit.compositeQuality.score);
@@ -84,11 +88,18 @@ export function runCorpus(options){
    duplicateKitchenFixtureMaps:ok.filter(r=>r.metrics.observations.some(o=>o.code==='duplicate-kitchen-fixtures')).length,
    missingWorkflowMaps:ok.filter(r=>r.audit.missingWorkflowLinks.length).length,
    incompleteZoneMaps:ok.filter(r=>r.audit.incompleteZones.length).length,
+   legacyIncompleteZoneMaps:ok.filter(r=>(r.audit.legacyIncompleteZones??r.audit.incompleteZones).length).length,
+   legacyMissingWorkflowMaps:ok.filter(r=>(r.audit.legacyMissingWorkflowLinks??r.audit.missingWorkflowLinks).length).length,
+   mixedUseSpaceMaps:ok.filter(r=>r.audit.spatialDesign?.spaces.some(s=>new Set(r.audit.spatialDesign.zones.filter(z=>z.spaceId===s.id).map(z=>z.role)).size>1)).length,
+   programIssueMaps:ok.filter(r=>r.programIssues?.length).length,
+   programKitchenFragmentationMaps:ok.filter(r=>r.programIssues?.some(i=>i.code==='fragmented-role'&&i.role==='kitchen')).length,
+   programCapacityIssueMaps:ok.filter(r=>r.programIssues?.some(i=>i.code==='capacity-balance')).length,
+   sharedSpaceCounts:ok.reduce((n,r)=>n+(r.audit.spatialDesign?.spaces.length??0),0),
    mobilityIssueMaps:ok.filter(r=>r.audit.designQuality.mobilityIssues>0).length,
    generationMs:summarizeTimes(rows.map(r=>r.generationMs)),auditMs:summarizeTimes(ok.map(r=>r.auditMs)),
    worstWitness:worst.get(kind+'-'+scale)?.id??null};
  }));
- const report={schema:1,revision,node:process.version,platform:process.platform,options:{samples,kinds,scales,productionDefaults:true},attempted:cases.length,
+ const report={schema:1,revision,node:process.version,platform:process.platform,options:{samples,kinds,scales,policy,productionDefaults:policy==='default'},attempted:cases.length,
   generationMs:summarizeTimes(generation),auditMs:summarizeTimes(inspection),groups,results};
  write(join(out,'report.json'),report);
  write(join(out,'summary.json'),{...report,results:undefined});
