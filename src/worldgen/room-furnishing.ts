@@ -246,7 +246,7 @@ export function furnishRooms(site:Site,seed:number):Site{
  const reserved:Pt[]=[...site.spawn,...site.enemies,site.objective,site.extract];
  // Integrated kitchen equipment is reserved as a practical continuous work line.
  if(site.wholeZoneFurnishing===1){
-  const line=planKitchenWorklines(site,output);
+  const line=site.specializedInstallations===1?[]:planKitchenWorklines(site,output);
   // Commit complete specialist lines only after checking each owned room.
   for(const room of site.rooms.filter(r=>r.purpose==='kitchen')){
    const group=line.filter(o=>o.x>room.x&&o.x<room.x+room.w&&o.y>room.y&&o.y<room.y+room.h);
