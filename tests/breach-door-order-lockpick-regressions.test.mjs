@@ -81,12 +81,12 @@ test('Step 3: a stalled closing leaf retains its implicit reopen clock above 72 
  const s=newSession(),a=team(s)[0],messages=[];
  try{
   const door=fixture();door.locked=false;door.open=false;door.openFraction=.873;door.angularVelocity=0;
-  s.doors=[door];a.p={x:219,y:271};a.nav=[];a.actionTimer=0;
-  const move={id:90006,kind:'move',p:{x:219,y:230}};
+  s.doors=[door];a.p={x:206,y:280};a.nav=[];a.actionTimer=0;
+  const move={id:90006,kind:'move',p:{x:206,y:230}};
   a.plan=[move];
   for(let i=0;i<30&&!door.open;i++){
    s.seconds+=1/60;
-   handleMotorDoor(a,{x:219,y:251},{x:219,y:230},{x:219,y:250},1/60,s,hooks(messages));
+   handleMotorDoor(a,{x:206,y:277},{x:206,y:230},{x:206,y:275},1/60,s,hooks(messages));
   }
   assert.equal(door.open,true,'an unlocked stalled closing leaf reopens on real contact');
   assert.equal(door.openFraction,.873,'the motor never teleports the leaf');
