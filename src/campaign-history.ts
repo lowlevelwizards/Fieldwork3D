@@ -9,12 +9,13 @@ export function careerEventsForOperation(c:CampaignState,operationId:string,
  const found:CareerEvent[]=[];
  for(const event of events){
   const id=event.actor?slotToCareer[event.actor]??event.actor:undefined;
-  if(!id||!friendly.has(id)||!NOTE_KINDS.has(event.kind))continue;
+  const medical=event.meta?.action==='medical-treatment';
+  if(!id||!friendly.has(id)||(!NOTE_KINDS.has(event.kind)&&!medical))continue;
   const key=id+':'+event.kind,prior=counts.get(key)??0;
   if(prior>=2)continue;
   counts.set(key,prior+1);
   found.push({id:operationId+'-event-'+event.id,day:c.day,
-   operatorId:id,operationId,kind:event.kind,detail:event.text.slice(0,140)});
+   operatorId:id,operationId,kind:medical?'medical-treatment':event.kind,detail:event.text.slice(0,140)});
  }
  return found.slice(0,18);
 }

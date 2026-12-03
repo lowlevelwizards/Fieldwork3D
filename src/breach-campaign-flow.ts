@@ -21,7 +21,7 @@ import {resolveOperation,tacticalSlotOperator,campaignSquadPresent,type Campaign
   from './campaign-state.ts';
 import {newCampaign,acceptContract,purchaseAmmo,purchaseMedical,purchaseFlash,
  purchaseFieldStock,
-  resupplyOperator,resupplyMedicalOperator,treatOperator,hireRecruit,
+  resupplyOperator,resupplyMedicalOperator,treatOperator,standDownCampaignDay,hireRecruit,
   assignOperatorToSlot,buyCatalogWeapon,equipCampaignCatalogWeapon,repairCampaignArmor,
   serviceCampaignWeapon,equipCampaignGear,equipCampaignCarryGear,equipCampaignFieldInventory,equipCampaignPreGoFieldInventory,copyCampaignFieldInventory,equipCampaignOwnedPreset,
   equipCampaignWeaponFamilyPart,equipCampaignWeaponAttachment,
@@ -132,6 +132,7 @@ function recordCompletedOperation(){
     casualties:members.filter(a=>a.health<=0).map(a=>careerId(a.id)),
     stabilizedIds:stats.stabilizedCasualties.map(careerId),
     criticalIds:stats.criticalCasualties.map(careerId),
+    deceasedIds:stats.deceasedCasualties.map(careerId),
     evacuatedIds:stats.evacuatedCasualties.map(careerId),
     medicalRemaining:Object.fromEntries(members.map(a=>[
      careerId(a.id),{...a.medicalSupplies}])),
@@ -400,6 +401,10 @@ const campaignScreen=new CampaignScreen({
  resupplyField:(id)=>applyVisibleCampaignAction(
   c=>replenishCampaignFieldPieces(c,id).result,
   'Carried wedges and cuffs replenished from HQ'),
+ standDown:async()=>{
+  if(!await confirmFieldworkAction({title:'Stand down for one day?',message:'The team will recover for one day. Available calls may expire; no operation is completed or rewarded.',confirmLabel:'ADVANCE ONE DAY'}))return;
+  applyVisibleCampaignAction(standDownCampaignDay,'One day elapsed · recovery advanced');
+ },
  treat:(id)=>applyVisibleCampaignAction(c=>treatOperator(c,id),
   'Treatment completed · recovery time reduced'),
  recruit:()=>applyVisibleCampaignAction(hireRecruit,'New operator joined the roster'),

@@ -146,7 +146,7 @@ export function deriveOperationOutcome(s:Pick<Session,
  const extracted=[...archived.filter(a=>a.health>0),
   ...active.filter(a=>!s.handoverCompleted&&a.health>0&&inExtraction(s,a.p))];
  const evacuated=[...archived.filter(a=>a.health<=0),
-  ...active.filter(a=>!s.handoverCompleted&&a.health<=0&&inExtraction(s,a.p))];
+  ...active.filter(a=>!s.handoverCompleted&&a.health<=0&&a.deathAt==null&&inExtraction(s,a.p))];
  const accounted=new Set([...extracted,...evacuated,...(s.handoverCompleted?active:[])].map(a=>a.id));
  const disposition:OperationDisposition=s.phase==='won'?'completed':
   s.withdrawalCompleted===true&&s.phase==='lost'?'withdrawn':
@@ -154,5 +154,5 @@ export function deriveOperationOutcome(s:Pick<Session,
  return {disposition,objectiveSecured:s.mission==='extract'||s.mission==='done',
    extractedOperatorIds:extracted.map(a=>a.id),
    evacuatedCasualtyIds:evacuated.map(a=>a.id),
-   leftBehindOperatorIds:[...active,...archived].filter(a=>!accounted.has(a.id)).map(a=>a.id)};
+   leftBehindOperatorIds:[...active,...archived].filter(a=>a.deathAt==null&&!accounted.has(a.id)).map(a=>a.id)};
 }

@@ -5,7 +5,7 @@
 import type {Session} from './breach-game.ts';
 import {team,enemies} from './breach-session-selectors.ts';
 import {operationBrief,assessOperation,type OperationKind} from './breach-operations.ts';
-import {stabilizationSummary} from './breach-casualty-status.ts';
+import {casualtyCondition,stabilizationSummary} from './breach-casualty-status.ts';
 import {attributableCivilianHarm} from './breach-civilian-harm.ts';
 import {assessDispatchForce} from './dispatch-force-review.ts';
 import {captureVitalStatus} from './breach-capture-vitals.ts';
@@ -128,7 +128,7 @@ export function debrief(s:Session){
       unsecuredSurrenders:allSuspects.filter(e=>e.health>0&&e.surrendered&&!e.restrained).length,
       critical:allSuspects.filter(e=>captureVitalStatus(e)==='critical').length},
     handoverCompleted:!!s.handoverCompleted,
-    handedOverPersonnel:s.handoverCompleted?s.operators.filter(a=>a.side==='blue').length:0,
+    handedOverPersonnel:s.handoverCompleted?s.operators.filter(a=>a.side==='blue'&&a.deathAt==null).length:0,
     missingPersonRecovery,
     optionalIntel:{total:s.optionalIntel?.length??0,
       discovered:s.optionalIntel?.filter(i=>i.discovered).length??0,
@@ -138,6 +138,7 @@ export function debrief(s:Session){
     time:Math.floor(s.seconds),casualties,
     stabilizedCasualties:casualtyCare.stabilized,
     criticalCasualties:casualtyCare.critical,
+    deceasedCasualties:casualtyCare.deceased,
     evacuatedCasualties:evacuated,
     shots,hits,civilianInjured,civilianDown,rescueStatus,
     civilianContact,
@@ -153,6 +154,7 @@ export function debrief(s:Session){
     accuracy:assessment.accuracy,survived:assessment.survived,
     squad:own.map(a=>({id:a.id,name:a.name,
       survived:a.health>0,injury:a.injuryStage,
+      condition:casualtyCondition(a.health,a.injuryStage,a.medical,a.deathAt),
       fired:a.shots,hits:a.hits})),
     captureSecured:s.captureSecured,
     captureVitals,captureOutcome,

@@ -1480,7 +1480,7 @@ export function planMedicalTreatment(s:Session,id:string,patientId:string,
  afterNodeId?:number):boolean{
  const a=party(s,id),patient=s.operators.find(o=>o.id===patientId);
  const captive=!!a&&!!patient&&a.side==='blue'&&
-   patient.side==='red'&&patient.health<=0&&
+   patient.side==='red'&&(patient.health<=0||patient.surrendered===true)&&
    captureVitalStatus(patient)!=='deceased'&&
    liveVisibility(s,patient.p);
  if(!a||!patient||(!captive&&patient.side!==a.side)||

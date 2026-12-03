@@ -80,7 +80,7 @@ export function renderMissionDebrief(input:{
       const down=stats.squad.filter(op=>!op.survived).length;
       note.textContent=[
         stats.objective?'OBJECTIVE SECURED':'OBJECTIVE UNFINISHED',
-        stats.survived+' / '+stats.squad.length+' SURVIVED',
+        stats.survived+' / '+stats.squad.length+' MOBILE',
         wounded?String(wounded)+' WOUNDED'+(heavy?' · '+heavy+' HEAVY':''):
           'NO SURVIVOR WOUNDS',
         ...(down?[down+' INCAPACITATED']:[]),

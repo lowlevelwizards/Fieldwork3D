@@ -13,7 +13,8 @@ export function projectCareerReturn(c:CampaignState){
  const participants=new Set(report.participatingIds);
  const recovering=c.operators.filter(o=>participants.has(o.id)&&o.recoveryDays>0&&
   o.status!=='lost'&&o.status!=='retired');
- const missing=c.operators.filter(o=>participants.has(o.id)&&o.status==='lost');
+ const missing=c.operators.filter(o=>participants.has(o.id)&&o.status==='lost'&&!o.confirmedDeathOperationId);
+ const deceased=c.operators.filter(o=>participants.has(o.id)&&o.confirmedDeathOperationId===report.id);
  const linked=c.contracts.filter(k=>(k.followUpOf===report.contractId||k.graph?.sources.some(s=>s.contractId===report.contractId))&&
   k.status==='available'&&k.deadline>=c.day)
   .sort((a,b)=>a.deadline-b.deadline||a.id.localeCompare(b.id));
@@ -28,6 +29,7 @@ export function projectCareerReturn(c:CampaignState){
   evidence,discoveredLeads:graphRecoveredLeads(c,report),standingDelta:report.dispatchCareer?.standingDelta??null,
   recovering:recovering.map(o=>({id:o.id,name:o.callsign,days:o.recoveryDays})),
   missing:missing.map(o=>({id:o.id,name:o.callsign})),
+  deceased:deceased.map(o=>({id:o.id,name:o.serviceName??o.callsign})),
   linked:linked.map(k=>({id:k.id,title:caseTitle(k),deadline:k.deadline,
    recovery:!!k.recoveryOperatorId})),
   funding:report.dispatchCareer?.operatingSupport??null};

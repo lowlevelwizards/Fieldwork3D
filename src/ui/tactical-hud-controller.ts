@@ -28,6 +28,8 @@ import {nvgControlState,nvgOperational} from '../equipment-night-vision.ts';
 import type {ViewMode} from '../breach-3d.ts';
 import {doorCenter,type Door,type Pt} from '../breach-core.ts';
 import {dispatchTacticalContextCommand} from '../breach-tactical-context-command.ts';
+import {casualtyCondition} from '../breach-casualty-status.ts';
+import {bleedingRate} from '../breach-medical-wounds.ts';
 import {medicalTreatmentChoices} from '../breach-medical-target-choices.ts';
 import type {createBreachAudioController} from '../breach-audio-controller.ts';
 import type {DisplayRouteCache} from '../breach-route-cache.ts';
@@ -508,8 +510,10 @@ export function createTacticalHudController(
       (ammunition.hand==='secondary'?' · '+ammunition.spareMagazines+
         ' carried magazines':''):'');
     writeDomAttribute(button,'aria-pressed',String(id===selected));
-    writeDomText(hp,!a?'--':a.health<=0?'DOWN':
-      a.injuryStage===2?'HEAVY':a.injuryStage===1?'HURT':'OK');
+    const clinical=a?casualtyCondition(a.health,a.injuryStage,a.medical,a.deathAt):null;
+    writeDomText(hp,!a?'--':clinical==='deceased'?'DEAD':clinical==='critical'?'CRITICAL':
+      clinical==='stabilized'?'STABLE':a.health<=0?'DOWN':bleedingRate(a.medical)>0?'BLEEDING':
+      a.injuryStage>=2?'HEAVY':a.injuryStage===1?'HURT':'OK');
     const condition=!a?'missing':a.health<=0?'down':
       a.injuryStage===2?'heavy':a.injuryStage===1?'hurt':'healthy';
     const fill=condition==='down'?0:condition==='heavy'?34:

@@ -37,12 +37,12 @@ export function bleedingRate(state:MedicalCondition):number{
   [0,.0017,.004,.009][w.bleeding]),0);
 }
 /** Returns the number of irreversible injury-stage thresholds crossed. */
-export function advanceMedicalCondition(state:MedicalCondition,dt:number):number{
+export function advanceMedicalCondition(state:MedicalCondition,dt:number,deteriorationScale=1):number{
  const old=Math.floor(state.bloodLoss);
  // D15.7: health caps at the third injury stage, but an untreated downed
  // actor may continue to bleed to explicit terminal loss (stage four).
  state.bloodLoss=Math.max(0,Math.min(4,state.bloodLoss+
-  bleedingRate(state)*Math.max(0,Math.min(dt,1/30))));
+  bleedingRate(state)*Math.max(0,Math.min(dt,1/30))*Math.max(0,Math.min(4,deteriorationScale))));
  return Math.floor(state.bloodLoss)-old;
 }
 export function stabilizeWound(state:MedicalCondition,id:number):boolean{
