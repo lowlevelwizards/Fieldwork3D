@@ -12,7 +12,7 @@ import {kitMedicalSupplies,transferMedicalSupply,spendMedicalSupply}
  from './equipment-medical-supplies.ts';
 import {treatmentSupplyForWound,treatmentDuration}
  from './breach-medical-treatment.ts';
-import {bleedingRate,stabilizeWound} from './breach-medical-wounds.ts';
+import {bleedingRate,mostUrgentWound,stabilizeWound} from './breach-medical-wounds.ts';
 import {acquireTransport,releaseTransport} from './breach-transport-custody.ts';
 import {dropCivilianCustody,takeCivilianCustody}
  from './breach-civilian-transport.ts';
@@ -69,7 +69,7 @@ export function createMedicalOrderHandler(port:OrderExecutionPort){
     const civil=s.civilians.find(c=>c.id===n.patientId);
     const friendly=s.operators.find(o=>o.id===n.patientId&&
       (o.side===a.side||captureTargetTransportEligible(s,o,a)||
-       (n.transportPickup&&a.side==='blue'&&o.side==='red'&&o.health<=0)||
+       (a.side==='blue'&&o.side==='red'&&o.health<=0&&o.deathAt==null&&liveVisibility(s,o.p))||
        (a.carryingId===o.id&&o.carriedById===a.id)));
     const patient=friendly??civil;
     if(!patient||patient===a||patient.health>0||
@@ -168,7 +168,7 @@ export function createMedicalOrderHandler(port:OrderExecutionPort){
       (o.side===a.side||a.side==='blue'&&
         o.side==='red'&&(o.health<=0||o.surrendered===true)));
     const hostile=!!patient&&patient.side!==a.side;
-    const wound=patient?.medical.wounds.find(w=>w.id===n.woundId);
+    const wound=patient?mostUrgentWound(patient.medical):undefined;
     if(!patient||!wound||wound.stabilized||wound.bleeding<=0||
       captureVitalStatus(patient)==='deceased'){
       pop(a);return true;
@@ -210,6 +210,13 @@ export function createMedicalOrderHandler(port:OrderExecutionPort){
         battleEvent(s,'interaction',a,patient.p,a.name+' TREATED '+message,{action:'medical-treatment',targetId:patient.id,contributorId:a.id});
         notify(s,message);
       }
+      // One authored treatment episode controls all currently treatable bleeding.
+      // Keep consuming real supplies and time; no health restoration.
+      const remaining=mostUrgentWound(patient.medical);
+      if(remaining&&treatmentSupplyForWound(remaining,a.medicalSupplies)){
+        a.actionTimer=0;a.treatmentProgress=0;return true;
+      }
+      if(remaining)notify(s,'TREATMENT INCOMPLETE — SUPPLIES UNAVAILABLE');
       pop(a);
     }
     return true;
