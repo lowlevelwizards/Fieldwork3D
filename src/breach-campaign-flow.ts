@@ -12,7 +12,7 @@ import {undoCampaignCarryGear,copyCampaignCarryLayout} from './campaign-state.ts
 import type {CampaignMode} from './breach-app-mode.ts';
 import {CampaignScreen} from './campaign-ui.ts';
 import {team,debrief} from './breach-game.ts';
-import {requestWithdrawal,deployedTeam,requestIndividualExtraction} from './breach-operation-outcomes.ts';
+import {requestWithdrawal,deployedTeam,requestIndividualExtraction,requestSceneHandover} from './breach-operation-outcomes.ts';
 import {installMissingPersonRecovery} from './breach-missing-recovery.ts';
 import type {OperationRecord} from './breach-operations.ts';
 import {loadOperationHistory,appendOperationHistory} from './breach-persistence.ts';
@@ -198,13 +198,13 @@ function recordCompletedOperation(){
   if(config.isReplaying()||config.getMode()!=='mission'||!state.manualCloseout||
      state.missingRecoveryTargetId||state.mission!=='extract'||state.withdrawalRequested)return;
   if(state.handoverRequested){state.handoverRequested=false;config.refreshHud();return;}
-  if(state.phase!=='planning'){showFieldworkActionFeedback('PAUSE BEFORE HANDOVER');return;}
+  if(state.phase!=='planning'&&state.phase!=='running')return;
   if(!await confirmFieldworkAction({title:'Hand over scene?',message:
    'Support will assume responsibility for the secured scene, identified evidence and casualties. Unresolved custody and injuries remain in the report. You may continue searching instead.',confirmLabel:'HAND OVER SCENE'}))return;
-  if(config.getSession()!==state||state.phase!=='planning'||state.mission!=='extract'||state.withdrawalRequested){
+  if(config.getSession()!==state||config.isReplaying()||config.getMode()!=='mission'||!requestSceneHandover(state)){
    showFieldworkActionFeedback('HANDOVER NOT QUEUED — SCENE STATE CHANGED');return;
   }
-  state.handoverRequested=true;showFieldworkActionFeedback('HANDOVER REQUESTED — PRESS GO');config.refreshHud();
+  showFieldworkActionFeedback(state.phase==='planning'?'HANDOVER REQUESTED — PRESS GO':'HANDOVER REQUESTED');config.refreshHud();
  });
  const extractSelected=document.createElement('button');
  extractSelected.type='button';extractSelected.id='campaignExtractSelectedButton';
