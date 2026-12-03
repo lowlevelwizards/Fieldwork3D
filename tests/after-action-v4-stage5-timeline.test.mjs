@@ -148,7 +148,7 @@ test('V4-5 structured outcome is authoritative while pacing is observational and
   name:'Warehouse Block',stats:{
    grade:'B',score:81,time:95,objective:true,
    survived:3,shots:40,hits:19,accuracy:47.5,
-   casualties:1,pauses:5,rescueStatus:'none',
+   casualties:1,deceasedCasualties:[],pauses:5,rescueStatus:'none',
    // Modern mission closeout is authoritative, not guessed from replay text.
    operationOutcome:{disposition:'completed',
     extractedOperatorIds:[],evacuatedCasualtyIds:[],
@@ -164,7 +164,7 @@ test('V4-5 structured outcome is authoritative while pacing is observational and
  const result=text(summary);
  assert.match(result,/WAREHOUSE BLOCK/);
  assert.match(result,/SCORE 81/);
- assert.match(result,/SURVIVORS 3/);
+ assert.match(result,/MOBILE OPERATORS 3/);
  assert.match(result,/FIRST GUNFIRE/);
  assert.match(result,/QUICK PLAY/);
  assert.match(result,/REPLAY INCOMPLETE/);
