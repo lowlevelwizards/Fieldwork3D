@@ -13,6 +13,7 @@ export function treatmentSupplyForWound(wound:WoundRecord,
  if(wound.bleeding<=2&&inventory['field-dressing']>0)return 'field-dressing';
  return null;
 }
-export const treatmentDuration=(supply:MedicalSupplyId):number=>
- ({'tourniquet':1.7,'field-dressing':2.8,'trauma-dressing':3.6}[supply])+
+export const treatmentDuration=(supply:MedicalSupplyId,proficiency=0):number=>
+ ({'tourniquet':1.7,'field-dressing':2.8,'trauma-dressing':3.6}[supply])*
+ (1-.12*(Number.isFinite(proficiency)?Math.max(0,Math.min(1,proficiency)):0))+
  MEDICAL_SUPPLY_DEFINITIONS[supply].accessSeconds;
