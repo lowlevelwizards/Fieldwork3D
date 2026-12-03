@@ -9,6 +9,7 @@ import {roomContainsPoint,roomContainsRectangle} from './room-footprint.ts';
 import {walkingPassageProbes} from './circulation-quality.ts';
 import {boundaryRooms} from './architectural-boundaries.ts';
 import {ROOM_CONTRACTS,roomContractFor} from './room-contracts.ts';
+import {industrialFixtureLegal} from './industrial-clearance.ts';
 import {auditFixtureService} from './fixture-service-clearance.ts';
 import {circulationReservations,overlapsCirculationReservation} from './circulation-reservations.ts';
 const movable=new Set(['chair','office-chair','armchair','side-table','coffee-table','box','crate','storage-tote',
@@ -69,6 +70,7 @@ export function reconcileFurnishingFlow(site:Site):{site:Site;moved:number;remai
     const newMobility=allBlocked(next);
     if(newMobility.length>=oldMobility.size||newMobility.some(q=>!oldMobility.has(key(q))))continue;
     if(auditFixtureService(next).some(q=>!oldService.has(q.index+':'+q.reason)))continue;
+    if(site.industrialDesign===1&&current.cover.some((p,j)=>{const r=owner(current,p);return r&&industrialFixtureLegal(current,r,p,current.cover)&&!industrialFixtureLegal(next,r,next.cover[j],next.cover);}))continue;
     current=next;issues=newMobility;moved++;accepted=true;break;
    }
    if(accepted)break;
