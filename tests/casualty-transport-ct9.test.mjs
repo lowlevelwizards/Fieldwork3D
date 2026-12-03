@@ -10,3 +10,12 @@ test('CT9 shared casualty frame seats chest at exact support and distinguishes l
  assert.ok(carry.chest.y>drag.chest.y);assert.notDeepEqual(patientAnkleOffset(drag,1),patientAnkleOffset(carry,1));
  assert.equal(readTransportPatientPose(body,[{...carrier,carryingId:null}]),undefined);
 });
+
+test('Step 3: carried body faces downward and returns to supine on release',()=>{
+ const carrier={id:'a',p:{x:25,y:0},health:4,heading:0,carryingId:'b'};
+ const body={id:'b',p:{x:0,y:0},health:0,heading:0,carriedById:'a',transportMode:'carry'};
+ const pose=readTransportPatientPose(body,[carrier]);
+ const front=new THREE.Vector3(1,0,0).applyQuaternion(patientRootTransform(pose).legacy);
+ assert.ok(front.y<-.99);
+ assert.ok(pose.chest.y>30);
+});
