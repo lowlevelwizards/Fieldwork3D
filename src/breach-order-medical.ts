@@ -12,7 +12,7 @@ import {kitMedicalSupplies,transferMedicalSupply,spendMedicalSupply}
  from './equipment-medical-supplies.ts';
 import {treatmentSupplyForWound,treatmentDuration}
  from './breach-medical-treatment.ts';
-import {stabilizeWound} from './breach-medical-wounds.ts';
+import {bleedingRate,stabilizeWound} from './breach-medical-wounds.ts';
 import {acquireTransport,releaseTransport} from './breach-transport-custody.ts';
 import {dropCivilianCustody,takeCivilianCustody}
  from './breach-civilian-transport.ts';
@@ -166,7 +166,7 @@ export function createMedicalOrderHandler(port:OrderExecutionPort){
   if(n.kind==='treat'){
     const patient=s.operators.find(o=>o.id===n.patientId&&
       (o.side===a.side||a.side==='blue'&&
-        o.side==='red'&&o.health<=0));
+        o.side==='red'&&(o.health<=0||o.surrendered===true)));
     const hostile=!!patient&&patient.side!==a.side;
     const wound=patient?.medical.wounds.find(w=>w.id===n.woundId);
     if(!patient||!wound||wound.stabilized||wound.bleeding<=0||
@@ -205,9 +205,10 @@ export function createMedicalOrderHandler(port:OrderExecutionPort){
     if(a.actionTimer>=duration){
       if(stabilizeWound(patient.medical,wound.id)){
         spendMedicalSupply(a.medicalSupplies,supply);
-        battleEvent(s,'interaction',a,patient.p,
-          a.name+' STABILIZED '+patient.name);
-        notify(s,a.name+' STABILIZED '+patient.name);
+        const message=bleedingRate(patient.medical)>0?
+          patient.name+' — WOUND TREATED · STILL BLEEDING':patient.name+' — BLEEDING CONTROLLED';
+        battleEvent(s,'interaction',a,patient.p,message);
+        notify(s,message);
       }
       pop(a);
     }
