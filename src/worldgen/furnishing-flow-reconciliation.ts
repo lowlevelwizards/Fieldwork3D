@@ -8,7 +8,7 @@ import {auditTacticalMobility} from './tactical-mobility-audit.ts';
 import {roomContainsPoint,roomContainsRectangle} from './room-footprint.ts';
 import {walkingPassageProbes} from './circulation-quality.ts';
 import {boundaryRooms} from './architectural-boundaries.ts';
-import {roomContractFor} from './room-contracts.ts';
+import {ROOM_CONTRACTS,roomContractFor} from './room-contracts.ts';
 import {auditFixtureService} from './fixture-service-clearance.ts';
 import {circulationReservations,overlapsCirculationReservation} from './circulation-reservations.ts';
 const movable=new Set(['chair','office-chair','armchair','side-table','coffee-table','box','crate','storage-tote',
@@ -20,7 +20,7 @@ const overlap=(a:Obstacle,b:Obstacle)=>Math.abs(a.x-b.x)<(a.w+b.w)/2+6&&Math.abs
 const owner=(site:Site,o:Obstacle)=>site.rooms.find(r=>r.kind==='room'&&roomContainsPoint(r,o));
 const essential=(site:Site,o:Obstacle,r:Room)=>{
  const group=site.rooms.filter(cell=>(cell.zoneId??cell.id)===(r.zoneId??r.id));
- return (roomContractFor(site,r.purpose??'')?.required??[]).some(g=>g.includes(o.fixture??'')&&
+ return ((site.circulationDesign===1?roomContractFor(site,r.purpose??''):ROOM_CONTRACTS[r.purpose??''])?.required??[]).some(g=>g.includes(o.fixture??'')&&
   !site.cover.some(p=>p!==o&&g.includes(p.fixture??'')&&group.some(cell=>roomContainsPoint(cell,p))));
 };
 export function reconcileFurnishingFlow(site:Site):{site:Site;moved:number;remaining:number}{
