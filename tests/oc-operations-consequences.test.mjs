@@ -5,7 +5,7 @@ import {requestWithdrawal,canConcludeWithdrawal,operationExitAuthorized,canHandO
  from '../src/breach-operation-outcomes.ts';
 import {assessOperation} from '../src/breach-operations.ts';
 import {newCampaign,acceptContract,resolveOperation,campaignIntelBalance,
- campaignSquadPresent,restoreDispatchReadiness}
+ campaignSquadPresent,restoreDispatchReadiness,readCampaign,hireRecruit,campaignRecruitCost,assignOperatorToSlot,standDownCampaignDay,treatOperator}
  from '../src/campaign-state.ts';
 
 const person=(id,x,health=4)=>({id,side:'blue',health,p:{x,y:0}});
@@ -178,4 +178,79 @@ test('Dispatch speed remains meaningful and bounded without extraction or cleanu
  assert.equal(slow.score,94);
  assert.ok(slow.scoreComponents.some(c=>c.label==='RESPONSE EFFICIENCY'));
  assert.ok(!fast.scoreComponents.some(c=>c.label==='RESCUE EXTRACTION'));
+});
+
+import {casualtyCondition} from '../src/breach-casualty-status.ts';
+import {newMedicalCondition,registerWound,stabilizeWound} from '../src/breach-medical-wounds.ts';
+import {advanceDownedVitals} from '../src/breach-capture-vitals.ts';
+import {newSession,debrief,team} from '../src/breach-game.ts';
+import {projectCareerReturn} from '../src/ui/campaign/career-return-summary.ts';
+
+test('Step 2 persistent Dispatch identities are distinct and stable on round trip',()=>{
+ const a=newCampaign(77328,createCampaignRules('dispatch'));
+ const b=newCampaign(77328,createCampaignRules('dispatch'));
+ assert.equal(new Set(a.operators.map(o=>o.callsign)).size,4);
+ assert.equal(new Set(a.operators.map(o=>o.serviceName)).size,4);
+ assert.ok(a.operators.every(o=>o.wardrobe.skinTone&&o.wardrobe.hairStyle&&o.wardrobe.hairTone));
+ assert.deepEqual(a.operators.map(o=>[o.serviceName,o.callsign,o.wardrobe]),b.operators.map(o=>[o.serviceName,o.callsign,o.wardrobe]));
+ const restored=readCampaign(JSON.stringify(a));assert.ok(restored);
+ assert.deepEqual(restored.operators.map(o=>[o.serviceName,o.callsign,o.appearanceSeed]),a.operators.map(o=>[o.serviceName,o.callsign,o.appearanceSeed]));
+ const old={...a,operators:a.operators.map(o=>({...o,serviceName:undefined,callsign:o.id.toUpperCase()}))};
+ const migrated=readCampaign(JSON.stringify(old));assert.ok(migrated);
+ assert.deepEqual(migrated.operators.map(o=>o.callsign),old.operators.map(o=>o.callsign));
+});
+
+test('Step 2 confirmed deaths are permanent; unverified downed personnel remain recoverable',()=>{
+ const base=newCampaign(88119,createCampaignRules('dispatch'));
+ const job=base.contracts[0],active=acceptContract(base,job.id);
+ const report={id:'step2-death-'+job.id,contractId:job.id,day:active.day,outcome:'failure',grade:'F',elapsed:80,
+  participatingIds:['rook','moss','ash','vale'],casualties:['rook','moss','ash'],deceasedIds:['rook'],
+  leftBehindIds:['rook','moss'],stabilizedIds:['ash'],criticalIds:['moss'],evacuatedIds:['ash'],objective:false,events:[]};
+ const settled=resolveOperation(active,report),dead=settled.operators.find(o=>o.id==='rook');
+ assert.equal(dead.status,'lost');assert.equal(dead.confirmedDeathOperationId,report.id);
+ assert.equal(dead.missingSinceOperationId,undefined);
+ assert.equal(settled.operators.find(o=>o.id==='moss').missingSinceOperationId,report.id);
+ assert.ok(!settled.contracts.some(k=>k.recoveryOperatorId==='rook'));
+ assert.ok(settled.contracts.some(k=>k.recoveryOperatorId==='moss'));
+ assert.ok(settled.journal.some(e=>e.kind==='operator-deceased'&&e.operatorId==='rook'));
+ assert.equal(projectCareerReturn(settled).deceased[0].id,'rook');
+ assert.equal(projectCareerReturn(settled).missing[0].id,'moss');
+ assert.equal(treatOperator(settled,'rook'),settled);
+ assert.equal(assignOperatorToSlot(settled,0,'rook'),settled);
+ assert.equal(campaignSquadPresent(settled),false);
+ assert.equal(resolveOperation(settled,report),settled);
+ const roundtrip=readCampaign(JSON.stringify(settled));assert.ok(roundtrip);
+ assert.equal(roundtrip.operators.find(o=>o.id==='rook').confirmedDeathOperationId,report.id);
+ assert.deepEqual(roundtrip.squadIds,settled.squadIds);
+ assert.equal(campaignRecruitCost(settled),0);
+ const recruit=hireRecruit(settled);assert.equal(recruit.funds,settled.funds);
+ assert.equal(recruit.operators.length,settled.operators.length+1);
+});
+
+test('Step 2 a recovery day advances only living patients and real calendar time',()=>{
+ const base=newCampaign(3277,createCampaignRules('dispatch'));
+ const wounded={...base,operators:base.operators.map((o,i)=>i===0?{...o,recoveryDays:2,injuries:1}:o),contracts:base.contracts.map((k,i)=>i===0?{...k,deadline:base.day}:k)};
+ const next=standDownCampaignDay(wounded);assert.equal(next.day,base.day+1);
+ assert.equal(next.operators[0].recoveryDays,1);assert.equal(next.funds,wounded.funds);
+ assert.equal(next.history.length,wounded.history.length);
+ assert.equal(next.contracts.find(k=>k.id===wounded.contracts[0].id)?.status,'expired');
+ assert.equal(treatOperator(wounded,'rook'),wounded,'cannot purchase instant medical clearance in Dispatch');
+ assert.equal(standDownCampaignDay({...wounded,activeContractId:'locked'}).day,wounded.day);
+});
+
+test('Step 2 stabilization stops critical bleeding even at high accumulated loss; confirmed death never heals',()=>{
+ const s=newSession(),actor=team(s)[0];actor.health=0;actor.injuryStage=3;actor.downedAt=0;
+ registerWound(actor.medical,981,'leg',2,0);actor.medical.bloodLoss=3.2;
+ assert.equal(casualtyCondition(actor.health,actor.injuryStage,actor.medical),'critical');
+ stabilizeWound(actor.medical,981);
+ assert.equal(casualtyCondition(actor.health,actor.injuryStage,actor.medical),'stabilized');
+ assert.equal(advanceDownedVitals(actor,1/60,1,3),false);
+ assert.equal(actor.health,0);
+ const fatal=newMedicalCondition();registerWound(fatal,982,'leg',2,0);fatal.bloodLoss=3.99999;
+ actor.medical=fatal;assert.equal(advanceDownedVitals(actor,1/60,2,3),true);
+ assert.equal(casualtyCondition(actor.health,actor.injuryStage,actor.medical,actor.deathAt),'deceased');
+ assert.deepEqual(debrief(s).deceasedCasualties,[actor.id]);
+ assert.deepEqual(debrief(s).criticalCasualties,[]);
+ assert.equal(advanceDownedVitals(actor,1/60,3,3),false);
+ assert.equal(actor.deathAt,2);
 });
