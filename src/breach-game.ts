@@ -1476,13 +1476,13 @@ export function planCaptureTransportRelease(s:Session,id:string):boolean{
 }
 export function planMedicalTreatment(s:Session,id:string,patientId:string,
  afterNodeId?:number):boolean{
- const a=party(s,id),patient=s.operators.find(o=>o.id===patientId);
- const captive=!!a&&!!patient&&a.side==='blue'&&
-   patient.side==='red'&&(patient.health<=0||patient.surrendered===true)&&
-   captureVitalStatus(patient)!=='deceased'&&
-   liveVisibility(s,patient.p);
- if(!a||!patient||(!captive&&patient.side!==a.side)||
-   !canEdit(s)||captureVitalStatus(patient)==='deceased')return false;
+ const a=party(s,id),armed=s.operators.find(o=>o.id===patientId),
+  civil=s.civilians.find(c=>c.id===patientId),patient=armed??civil;
+ const captive=!!a&&!!armed&&a.side==='blue'&&armed.side==='red'&&
+   (armed.health<=0||armed.surrendered===true)&&captureVitalStatus(armed)!=='deceased'&&liveVisibility(s,armed.p);
+ if(!a||!patient||!patient.medical||patient.carriedById||!canEdit(s)||
+   (armed&&((!captive&&armed.side!==a.side)||captureVitalStatus(armed)==='deceased'))||
+   (civil&&(a.side!=='blue'||!liveVisibility(s,civil.p)||!(civil.health<=0||civil.state==='compliant'||civil.state==='escorted'||civil.state==='wounded'))))return false;
  const wound=mostUrgentWound(patient.medical);
  if(!wound||!treatmentSupplyForWound(wound,a.medicalSupplies))return false;
  const insertion=afterNodeId===undefined?-1:
