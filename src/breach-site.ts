@@ -212,9 +212,9 @@ export function generateSite(seed:number,scale:SiteScale='standard',
      addAngledInteriorPartition(accessible,seed):accessible;
    // New independent partitions must preserve access to every room, not
    // merely the current objective. Reject before encounter placement.
-   if(allowDiversity&&partitioned.planFamily?.includes('staggered partitions')){
+   if(circulationDesign||allowDiversity&&partitioned.planFamily?.includes('staggered partitions')){
     const inaccessible=unreachablePartitionRooms(partitioned);
-    if(inaccessible.length)throw Error('AD10c unreachable partition rooms: '+inaccessible.join(','));
+    if(inaccessible.length)throw Error('Physical room access failed: '+inaccessible.join(','));
    }
    const candidate=attachEncounterPlan(partitioned,contextWithIntent);
    if(geometry.rooms.some(r=>r.polygon)){
