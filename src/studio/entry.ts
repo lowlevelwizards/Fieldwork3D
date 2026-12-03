@@ -108,7 +108,8 @@ const arsenal=createStudioArsenal({
 const shell=mountStudioShell(root,{
  context:{mode:'standalone',operatorId:operator.id,returnTo:'menu'},entry,
  workspaces:{operators:equipment,arsenal},
- canLeave:(_from,to)=>to!==null||!draft.dirty||window.confirm('Discard this temporary Studio roster? Saved weapon builds are kept.'),
+ canLeave:()=>!leaving,
+ discardConfirmation:()=>draft.dirty?'Discard this temporary Studio roster? Saved weapon builds are kept.':null,
  onClose:()=>{leaving=true;location.href='./index.html';},
  onError:()=>{const status=document.getElementById('studioStatus');if(status)status.textContent='Studio workspace unavailable.';}
 });

@@ -488,3 +488,20 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 .fw-studio-reference-host .reference-operator-thumbnail img{width:100%;height:100%;object-fit:contain}
 .fw-studio-reference-host .reference-card:has(.reference-operator-thumbnail) .reference-pattern{height:12px}
 .fw-studio-reference-host .reference-card[aria-pressed=true]{border-color:#fff;background:var(--fw-panel-raised)}
+
+.fw-studio-reference-host .reference-compare-portraits{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.fw-studio-reference-host .reference-compare-portrait{margin:0;min-width:0;border:1px solid var(--fw-panel-border);padding:4px;background:var(--fw-panel-deep)}
+.fw-studio-reference-host .reference-compare-portrait .reference-operator-thumbnail{max-height:160px}
+.fw-studio-reference-host .reference-compare-portrait figcaption{font:600 11px var(--fw-font-menu);overflow-wrap:anywhere}
+
+/* SX12/SX25: use the available height in wide library/carry workspaces. */
+@media(min-width:900px) and (min-height:651px){
+ .fw-studio-equipment[data-reference-open=true]{grid-template-columns:minmax(0,44fr) minmax(0,56fr);grid-template-rows:auto minmax(0,1fr) auto}
+ .fw-studio-equipment[data-reference-open=true] .fw-studio-equipment-preview{grid-column:1;grid-row:2}
+ .fw-studio-equipment[data-reference-open=true] .fw-studio-view-controls{grid-column:1;grid-row:3}
+ .fw-studio-equipment[data-reference-open=true] .fw-studio-equipment-drawer{grid-column:2;grid-row:2/4;max-height:none}
+ .fw-studio-equipment[data-reference-open=true] .fw-studio-reference-host{min-width:0}
+}
+.fw-studio-equipment-drawer article[data-sidearm-reference] small{font-size:11px;color:var(--fw-text-muted);line-height:1.25}
+
+.fw-studio-appearance-picker .fw-studio-clear-compact{margin-left:auto;border-color:var(--fw-panel-border);font-size:11px;min-height:44px}

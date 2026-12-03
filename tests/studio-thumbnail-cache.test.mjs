@@ -23,3 +23,5 @@ test('standalone pistol thumbnail is keyed by model and visible finish, not wear
 });
 
 test('full operator snapshots are independent of the live selection but include the explicit outfit',()=>{const target={kind:'operator',appearanceSeed:1,weapon:'carbine',equipment:{slots:{head:'a'}},magazines:[]};assert.equal(studioThumbnailKey('live-a',target),studioThumbnailKey('live-b',target));assert.notEqual(studioThumbnailKey('live-a',target),studioThumbnailKey('live-a',{...target,equipment:{slots:{head:'b'}}}));});
+
+test('appearance-only sidearm family cards have distinct cache keys independent of the operator',()=>{const target={kind:'gear',slot:'primary',itemId:'primary-carbine',sidearmReference:'beretta-m9'};assert.equal(studioThumbnailKey('a',target),studioThumbnailKey('b',target));assert.notEqual(studioThumbnailKey('a',target),studioThumbnailKey('a',{...target,sidearmReference:'beretta-m9a3'}));});

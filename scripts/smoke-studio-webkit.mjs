@@ -24,8 +24,17 @@ try{
    const cards=gallery.locator('[data-item-id]');assert.ok(await cards.count()>0);await cards.first().scrollIntoViewIfNeeded();
    await page.getByRole('button',{name:'Search',exact:true}).tap();assert.ok(await page.getByRole('searchbox',{name:'Find weapon or family'}).isVisible());await page.getByRole('button',{name:'Search',exact:true}).tap();
    const first=gallery.locator('[data-thumbnail="rendered"]').first();await first.waitFor({state:'visible',timeout:30000});
+   // Verify the composited canvas, not just WebGL calls or visible DOM geometry.
+   // A uniform clear-color frame previously passed this smoke despite no visible operator.
+   const pixels=await canvas.screenshot();const painted=await page.evaluate(async data=>{
+    const img=new Image();img.src='data:image/png;base64,'+data;await img.decode();
+    const sample=document.createElement('canvas');sample.width=64;sample.height=64;const ctx=sample.getContext('2d');ctx.drawImage(img,0,0,64,64);
+    const bytes=ctx.getImageData(0,0,64,64).data,base=[bytes[0],bytes[1],bytes[2]];let distinct=0;
+    for(let i=0;i<bytes.length;i+=4)if(Math.max(...base.map((v,j)=>Math.abs(v-bytes[i+j])))>24)distinct++;
+    return distinct/4096;
+   },pixels.toString('base64'));assert.ok(painted>.025,'composited operator canvas blank: '+painted);
    await page.screenshot({path:output+'/webkit-'+view.name+'.png'});assert.deepEqual(errors,[]);
-   report.push({view:view.name,elapsedMs:Date.now()-start,bounds});
+   report.push({view:view.name,elapsedMs:Date.now()-start,bounds,painted});
   }catch(error){await page.screenshot({path:output+'/webkit-'+view.name+'-failure.png'}).catch(()=>{});throw Error(view.name+': '+String(error)+' · '+errors.join(' / '));}
   finally{await ctx.close();}
  }

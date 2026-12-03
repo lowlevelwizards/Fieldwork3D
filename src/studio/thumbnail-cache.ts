@@ -1,6 +1,7 @@
 /** Exact snapshot cache, except standalone pistol geometry is independent of wearer and carry state. */
 export function studioThumbnailKey(visualKey:string|null,target:unknown):string{
  if(target&&typeof target==='object'&&'kind' in target&&target.kind==='operator')return JSON.stringify(['operator-snapshot',target]);
+ if(target&&typeof target==='object'&&'sidearmReference' in target&&typeof target.sidearmReference==='string')return JSON.stringify(['sidearm-reference',target.sidearmReference]);
  if(target&&typeof target==='object'&&'secondaryPreview' in target){
   const recipe=target.secondaryPreview as {model?:unknown;customization?:unknown}|undefined;
   if(recipe&&typeof recipe.model==='string'&&recipe.customization)return JSON.stringify(['standalone-sidearm',recipe.model,recipe.customization]);

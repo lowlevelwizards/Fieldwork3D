@@ -1,3 +1,4 @@
+import {confirmStudioAction} from '../studio/confirmation.ts';
 /** SU2.5: mountable Arsenal gallery; no live inventory or loadout mutations. */
 import {ARSENAL_PLATFORMS,ARSENAL_REFERENCES,
  type ArsenalPlatformId,type ArsenalReference} from './catalog.ts';
@@ -227,12 +228,10 @@ duplicate.addEventListener('click',()=>{
 });
 remove.addEventListener('click',()=>{
  if(disposed)return;
- if(!selectedSaved||!window.confirm('Delete the saved build "'+selectedSaved.name+'"?'))return;
- const after=deleteSavedArsenalBuild(loadArsenalBuildLibrary(),selectedSaved.id);
- if(!persistArsenalBuildLibrary(after)){
-  savedFeedback.textContent='Storage unavailable; build not deleted';return;
- }
- refreshLibrary();
+ const saved=selectedSaved;if(!saved)return;
+ const erase=()=>{const after=deleteSavedArsenalBuild(loadArsenalBuildLibrary(),saved.id);if(!persistArsenalBuildLibrary(after)){savedFeedback.textContent='Storage unavailable; build not deleted';return;}refreshLibrary();};
+ if(options.embedded){confirmStudioAction(shell,{title:'Delete saved build',message:'Delete '+saved.name+' from the library? Equipped weapons are unchanged.',apply:erase,valid:()=>!disposed&&visible&&selectedSaved?.id===saved.id});}
+ else if(window.confirm('Delete the saved build "'+saved.name+'"?'))erase();
 });
 
 search.addEventListener('input',renderCards);
