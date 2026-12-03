@@ -3,6 +3,7 @@
  * segments, room-appropriate single-door apertures, and purposeful connected circulation.
  * One purpose can occupy an L-shaped union of several rectangular cells.
  */
+import {permitsMixedUseSeam} from './spatial-design.ts';
 import {architecturalBlueprint,type Blueprint} from './architectural-program.ts';
 import {sizedBlueprint} from './size-blueprints.ts';
 import {apartmentUnitBlueprint} from './apartment-units.ts';
@@ -97,7 +98,7 @@ function cutPaired(wall:Segment,id:string,walls:Segment[],doors:Door[],fraction=
 }
 export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
  scale:SiteScale='expanded',subtype='',mission?:OperationKind,
- expandedDoorFamilies=scale==='large',architecturalDiversity=true):Site{
+ expandedDoorFamilies=scale==='large',architecturalDiversity=true,spatialDesign=false):Site{
  const baseline=architecturalBlueprint(kind,seed);
  const selected:Blueprint=kind==='apartment'?apartmentUnitBlueprint(seed,scale,architecturalDiversity):
    scale==='small'||scale==='large'?sizedBlueprint(kind,seed,scale,baseline,architecturalDiversity):baseline;
@@ -184,7 +185,8 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
   internal.push({a,b:i,wall,length:span(wall),orientation,
    score:weight(c,neighbor,rng,circulationStyle,kind)-
     (hubRole&&c.role!==neighbor.role&&(c.role===hubRole||neighbor.role===hubRole)?32:0),
-   free:straight(c,neighbor)||salesCashier,selected:false});
+   free:straight(c,neighbor)||salesCashier||
+    (spatialDesign&&architecturalDiversity&&permitsMixedUseSeam(kind,c.room,neighbor.room,span(wall),seed)),selected:false});
  };
  const adj=(c:Cell,row:number,col:number,wall:Segment,orientation:Edge['orientation'])=>{
   const i=lookup.get(key(row,col));if(i===undefined)return false;
@@ -463,6 +465,7 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
   ({id,kind:'apartment',roomIds}));
  const west=xs[0],east=xs[xs.length-1],north=ys[0],south=ys[ys.length-1];
  return {seed,name:family.toUpperCase(),archetype:kind,scale,
+   ...(spatialDesign?{spatialDesign:1 as const}:{}),
    ...(expandedDoorFamilies?{expandedDoorFamilies:true as const}:{}),
    planFamily:family,programLocked:true,circulationStyle,
    rooms:cells.map(c=>c.room),walls,doors,openings,cover:[],units,
