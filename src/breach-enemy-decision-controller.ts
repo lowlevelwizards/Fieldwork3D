@@ -14,6 +14,7 @@ import {rotate} from './breach-order-lifecycle.ts';
 import type {BattleEvent} from './breach-combat.ts';
 import {encounterReactionDelay,encounterReactionPhase} from './breach-encounter-readiness.ts';
 import {doorWouldStrikeActors} from './breach-door.ts';
+import {releasePrivacyLockOnOpen} from './breach-door-security.ts';
 import {doorInteraction} from './breach-interactions.ts';
 import {weaponClearance} from './breach-weapon-clearance.ts';
 import {effectiveAimHeight,effectiveEyeHeight} from './breach-cover-height.ts';
@@ -36,7 +37,7 @@ import {actionableSound,investigationTempo,stalledInvestigationAction} from './b
 import {routineDwellSeconds,contextualRoutineDwell,ambientStationary} from './breach-ai-routine-dwell.ts';
 import {pressureAdvanceOpportunity} from './breach-ai-initiative.ts';
 import {captureTargetMayWithdraw,missionObjectiveResponse} from './breach-ai-mission-response.ts';
-import {retreatDoorClosureEligible,routineDoorClosureEligible} from './breach-ai-door-response.ts';
+import {retreatDoorClosureEligible,routineDoorClosureEligible,contestedDoorChoice} from './breach-ai-door-response.ts';
 import {AiWorkScheduler} from './breach-ai-work-scheduler.ts';
 import {localFixtureObservation} from './breach-ai-contextual-observation.ts';
 import {enemyPeersByGroup} from './breach-ai-morale.ts';
@@ -380,6 +381,64 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
   }
   if(a.flashUntil>s.seconds){
     a.velocity=0;a.aim=0;a.alert='cover';return;
+  }
+  // IR5: finite environmental action lease. Confirmed contact or a retreat
+  // preempts the lease; the actual hinge remains the only collision owner.
+  const reaction=a.enemyDoorReaction;
+  if(reaction){
+    const door=s.doors.find(d=>d.id===reaction.doorId);
+    const expired=visible.length>0||s.seconds>=reaction.until||
+      a.alert==='retreat'||!door||
+      reaction.kind==='brace'&&door.heldBy!==a.id;
+    if(expired){
+      if(door?.heldBy===a.id)door.heldBy=null;
+      a.enemyDoorReaction=undefined;
+    }else{
+      a.velocity=0;rotate(a,angle(a.p,reaction.point),dt,s);
+      if(reaction.kind==='brace')a.aim=0;
+      return;
+    }
+  }
+  if(strongest&&!visible.length&&a.alert!=='retreat'&&!a.retreatPoint&&
+     !a.traversal&&!a.traversalPending&&!a.squeeze&&!a.carryingId&&
+     (a.encounterReactionUntil??0)<=s.seconds){
+    const selected=contestedDoorChoice(a.p,s.doors,strongest,{
+      personality:a.personality,identity:a.npcIdentity,morale:a.morale,
+      suppression:a.suppression,ammunition:a.magazine,now:s.seconds,
+      lastResponseAt:a.lastEnemyDoorResponseAt??-100});
+    if(selected){
+      const {door,choice}=selected,point=doorCenter(door);
+      a.lastEnemyDoorResponseAt=s.seconds;
+      const allowed=(action:'hold'|'open')=>doorInteraction({
+        target:door,actorId:a.id,actorPosition:a.p,action}).allowed;
+      if(choice==='brace'&&allowed('hold')){
+        clearNpcSearch(a);clearNpcCoordination(a,true);a.nav=[];a.velocity=0;
+        door.heldBy=a.id;a.aim=0;a.lastDoorAt=s.seconds;
+        a.lastDoorId=door.id;a.lastDoorMethod='hold';
+        a.enemyDoorReaction={doorId:door.id,kind:'brace',until:s.seconds+2.4,point};
+        battleEvent(s,'door',a,point,a.name+' BRACED '+door.id);
+        return;
+      }
+      if(choice==='area'&&a.reload<=0&&a.pace!=='run'){
+        clearNpcSearch(a);clearNpcCoordination(a,true);a.nav=[];a.velocity=0;
+        a.enemyDoorReaction={doorId:door.id,kind:'area',until:s.seconds+1.8,point};
+        rotate(a,angle(a.p,point),dt,s);return;
+      }
+      if(electiveAiWork(s,a,'contested-door-withdrawal')){
+        const safe=defensivePosition(a,strongest.estimate,s,'shelter');
+        if(safe&&d(a.p,safe)>11){
+          if(choice==='open-withdraw'&&allowed('open')&&
+             !doorWouldStrikeActors(door,1,[a.p],OPERATOR_RADIUS)){
+            releasePrivacyLockOnOpen(door,a.p);door.open=true;door.openedAt=s.seconds;
+            door.pushTarget=Math.max(1,door.pushTarget??1);
+            a.lastDoorAt=s.seconds;a.lastDoorId=door.id;a.lastDoorMethod='open';
+            hear(s,point,90,'door');
+            battleEvent(s,'door',a,point,a.name+' OPENED '+door.id+' BEFORE WITHDRAWING');
+          }
+          commitNpcWithdrawal(a,safe,s.seconds);a.velocity=0;return;
+        }
+      }
+    }
   }
   // A short area response can hold the current position before ordinary
   // investigation resumes. The shared firing pipeline revalidates evidence,
