@@ -1,3 +1,4 @@
+import {deploymentPlacements,validDeploymentPlacements} from './breach-game.ts';
 import {campaignEnemyContext} from './campaign-rules.ts';
 import {graphEncounterPressure} from './dispatch-campaign-graph.ts';
 import {drawTacticalPersonStatus,visibleTacticalPerson} from './ui/tactical-person-status.ts';
@@ -1691,12 +1692,15 @@ function commitPointerRelease(e:PointerEvent,p:TacticalPointer,
 },e,p,cancelled,pointerCount);
 }
 entryMapPicker=createBreachEntryMapPicker({
+  getPlacements:id=>deploymentPlacements(state,id),
+  validatePlacements:(id,placements)=>validDeploymentPlacements(state,id,placements),
+  operatorName:id=>team(state).find(a=>a.id===id)?.name??id,
   getSite:()=>state.site??null,
   getChoices:()=>missionController.deploymentChoices(state,replaying),
   getSelected:()=>missionController.entryId,
   project:point=>worldToScreen(point,10),
-  select:id=>{
-    if(!missionController.selectDeploymentById(state,replaying,id))return false;
+  select:(id,placements)=>{
+    if(!missionController.selectDeploymentById(state,replaying,id,placements))return false;
     recorder=missionController.recordInitial(state);
     fog2D.invalidate();
     return true;
