@@ -105,7 +105,7 @@ export function debrief(s:Session){
   const assessment=assessOperation({
     outcome:s.phase==='won'?'success':'failure',
     disposition:operationOutcome.disposition,
-    handover:s.handoverCompleted,
+    handover:s.handoverCompleted,dispatch:s.manualCloseout,
     evacuatedCasualties:operationOutcome.evacuatedCasualtyIds.length,
     recoveredIntel:recoveredIntel.length,
     weaponsSecured:interventionCounts.weaponsSecured,
@@ -123,6 +123,8 @@ export function debrief(s:Session){
     extracted:operationOutcome.extractedOperatorIds.length,
   },true);
   return {result:s.phase,operationOutcome,interventionCounts,
+    handoverCompleted:!!s.handoverCompleted,
+    handedOverPersonnel:s.handoverCompleted?s.operators.filter(a=>a.side==='blue').length:0,
     missingPersonRecovery,
     optionalIntel:{total:s.optionalIntel?.length??0,
       discovered:s.optionalIntel?.filter(i=>i.discovered).length??0,
