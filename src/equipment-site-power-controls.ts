@@ -5,6 +5,7 @@
  */
 import type {Site} from './breach-site.ts';
 import type {Pt} from './breach-core.ts';
+import {roomContainsPoint,roomFloorPoint} from './worldgen/room-footprint.ts';
 import {siteLightingTopology} from './equipment-site-lighting.ts';
 import {MAIN_LIGHT_CIRCUITS,BACKUP_LIGHT_CIRCUIT,
  type SitePowerCircuit} from './equipment-site-power.ts';
@@ -18,9 +19,7 @@ export const POWER_CONTROL_REACH=43;
 export const POWER_ACTION_SECONDS=.65;
 const electrical=(kind:string)=>kind==='breaker-panel'||kind==='electrical-box';
 const wallSwitch=(kind:string)=>kind==='light-switch';
-const center=(r:Site['rooms'][number]):Pt=>({
- x:r.x+r.w/2,y:r.y+r.h/2
-});
+const center=roomFloorPoint;
 const memo=new WeakMap<Site,readonly SitePowerControl[]>();
 export function sitePowerControls(site:Site):readonly SitePowerControl[]{
  const saved=memo.get(site);
@@ -46,9 +45,9 @@ export function sitePowerControls(site:Site):readonly SitePowerControl[]{
  if(!details.length)for(const light of lights){
   const room=site.rooms.find(r=>r.id===light.roomId);
   if(!room)continue;
+  const corner={x:room.x+Math.min(16,room.w*.14),y:room.y+Math.min(16,room.h*.14)};
   controls.push({id:'switch:'+light.id,kind:'switch',
-   roomId:room.id,p:{x:room.x+Math.min(16,room.w*.14),
-    y:room.y+Math.min(16,room.h*.14)},fixtureId:light.id});
+   roomId:room.id,p:roomContainsPoint(room,corner)?corner:center(room),fixtureId:light.id});
  }
  // A real breaker panel is shared by multiple labeled circuits. The
  // click context chooses the specific circuit before authoring a command.
