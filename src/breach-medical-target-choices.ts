@@ -26,7 +26,7 @@ export function medicalTreatmentChoices(s:Session,actor:TeamActor,at:Pt):
  const choices:MedicalPatientChoice[]=[];
  const candidates:TeamActor[]=[...team(s)];
  for(const suspect of s.operators){
-  if(suspect.side==='red'&&suspect.health<=0&&
+  if(suspect.side==='red'&&(suspect.health<=0||suspect.surrendered===true)&&
     captureVitalStatus(suspect)!=='deceased'&&suspect.medical.wounds.length>0&&
     liveVisibility(s,suspect.p))candidates.push(suspect);
  }
