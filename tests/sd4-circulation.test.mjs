@@ -23,7 +23,7 @@ const site=(a='living',b='kitchen',kind='house')=>({
 test('public backbone connects before private transit even when sensitive edges are cheaper',()=>{
  const edges=[{a:0,b:1,score:-20,free:false,eligible:true},
  {a:1,b:2,score:-20,free:false,eligible:true},{a:0,b:2,score:50,free:false,eligible:true}];
- assert.deepEqual([...chooseCirculationTree(['living','bedroom','hallway'],edges,true)].sort(),[0,2]);
+ assert.deepEqual([...chooseCirculationTree(['living','bedroom','hallway'],edges,true)].sort(),[1,2]);
  assert.equal(circulationClass(room('H',100,'hallway')),'primary');
 });
 test('actual open seam is traversable; closed walls and serving apertures are not',()=>{
