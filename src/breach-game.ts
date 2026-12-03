@@ -10,7 +10,7 @@ import {projectedTransportPatient} from './breach-transport-controls.ts';
 import {planAim} from './breach-plan-aim-commands.ts';
 import {planWait,planSync} from './breach-plan-utility-commands.ts';
 import {assembleSession} from './breach-session-factory.ts';
-import {canConcludeWithdrawal,commitIndividualExtractions,commitTransportExtractions,deployedTeam} from './breach-operation-outcomes.ts';
+import {canConcludeWithdrawal,operationExitAuthorized,commitIndividualExtractions,commitTransportExtractions,deployedTeam} from './breach-operation-outcomes.ts';
 import {observeOptionalIntel,beginOptionalIntelGather,collectProximityOptionalIntel,advanceOptionalIntel,updateEvidenceSupport,
  type OptionalIntelItem,type OptionalIntelGather,eligibleOptionalIntel}
  from './breach-optional-intel.ts';
@@ -453,7 +453,9 @@ export type Session=Omit<TacticalState,'operators'> & {
   rescue:RescueEscort|null;
   captureTarget:string|null;captureSecured:boolean;
   intelCarrierId:string|null;
-  /** Player-requested organized withdrawal; never a primary-objective win. */
+  /** Campaign missions require explicit closeout and physical squad accountability. */
+  manualCloseout?:boolean;
+  /** Player-requested organized withdrawal or post-objective closeout. */
   withdrawalRequested?:boolean;
   /** Set only after the actual GO-time physical extraction gate. */
   withdrawalCompleted?:boolean;
@@ -2205,7 +2207,7 @@ function mission(s:Session,dt:number){
       s.missionType==='hold'?'POSITION HELD':
       s.missionType==='intel'?'DOCUMENTS RECOVERED':
       s.missionType==='capture'?'TARGET SECURED':'OBJECTIVE SECURED';
-    notify(s,verb+' — EXTRACT');
+    notify(s,verb+(s.manualCloseout?' — CONTINUE OR CONCLUDE OPERATION':' — EXTRACT'));
     battleEvent(s,'objective',null,s.scenario.objective,verb,
       {action:'objective-secure',objectId:s.missionType,
        contributorId:atObjective[0]?.id});
@@ -2271,7 +2273,7 @@ function mission(s:Session,dt:number){
     return;
   }
   if(s.mission==='extract'&&
-    (!s.withdrawalRequested||canConcludeWithdrawal(s))&&
+    operationExitAuthorized(s)&&
     team(s).some(a=>a.health>0&&
     near(a.p,s.scenario.extract,37)&&
     !(a.carryingId&&
