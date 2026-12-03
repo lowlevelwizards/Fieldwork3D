@@ -58,7 +58,7 @@ function score(role:string,o:Obstacle,r:Room,prior:readonly Obstacle[]):number{
 }
 export function planIndustrialFurnishing(site:Site,existing:readonly Obstacle[]):Obstacle[]{
  if(site.industrialDesign!==1||!isIndustrialArchitecture(site.archetype))return [];
- return planPrimaryCompositions(site,existing,{groups:industrialPrimaryGroups(site),score,legal:(r,o,all)=>industrialFixtureLegal(site,r,o,all)});
+ return planPrimaryCompositions(site,existing,{groups:industrialPrimaryGroups(site),alternativePenalty:65,score,legal:(r,o,all)=>industrialFixtureLegal(site,r,o,all)});
 }
 export function industrialSignaturePresent(site:Site,room:Room,id:string,objects:readonly Obstacle[]):boolean{
  if(site.industrialDesign!==1)return false;
