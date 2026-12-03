@@ -33,7 +33,7 @@ import {SKILL_NAMES,canAffordCampaignPurchase,campaignRecruitCost,campaignRecrui
  from './campaign-state.ts';
 import {initialArmorIntegrity} from './equipment-armor.ts';
 import {sharedService} from './campaign-history.ts';
-import {personnelProfile,personnelCompetencies,personnelStatus} from './campaign-personnel.ts';
+import {personnelProfile,personnelCompetencies,personnelStatus,personnelMedicalCompetency} from './campaign-personnel.ts';
 import {LOADOUT_SLOTS,itemsForSlot,itemDefinition} from './equipment-catalog.ts';
 import {totalEquipmentMass,loadMobilityDescription,loadMovementScale,
  type LoadoutSlot} from './equipment-loadouts.ts';
@@ -635,7 +635,7 @@ export class CampaignScreen{
      closeSlotPicker();
      this.handlers.assignSlot(slot,p.id);
     },'campaign-uxr-picker-choice');
-    choice.disabled=p.id===c.squadIds[slot]||p.recoveryDays>0;
+    choice.disabled=p.id===c.squadIds[slot];
     choice.setAttribute('aria-label','Assign '+p.callsign+' to slot '+(slot+1)+
      (p.recoveryDays>0?' · recovering':''));
     options.append(choice);
@@ -763,6 +763,8 @@ export class CampaignScreen{
    details.append(node('summary','','DOSSIER / SKILLS'));
    details.append(node('p','campaign-note','BACKGROUND · '+p.background),
     node('p','campaign-note',personalSummary),node('p','campaign-note','STRENGTH · '+qualification));
+   const medical=personnelMedicalCompetency(p);
+   details.append(node('p','campaign-note','FIELD CARE · '+medical.level+' · '+medical.episodes+' credited treatments'+(medical.proficiency?' · '+Math.round(medical.proficiency*12)+'% faster application':'')));
    details.append(node('p','campaign-note','SPECIAL APTITUDE · '+p.trait));
    for(const distinction of p.distinctions.slice(-4)){
     details.append(node('p','campaign-distinction','✦ '+distinction));
