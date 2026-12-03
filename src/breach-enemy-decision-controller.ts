@@ -32,7 +32,7 @@ import {missionGroupResponse} from './breach-ai-coordination.ts';
 import {stableCoordination,renewCoordinationUntil} from './breach-ai-team-commitment.ts';
 import {coverMoveDeadline,coverMoveCommitted,defensiveTravelState} from './breach-ai-position-commitment.ts';
 import {searchCandidates} from './breach-ai-search.ts';
-import {investigationTempo,stalledInvestigationAction} from './breach-ai-investigation.ts';
+import {actionableSound,investigationTempo,stalledInvestigationAction} from './breach-ai-investigation.ts';
 import {routineDwellSeconds,contextualRoutineDwell,ambientStationary} from './breach-ai-routine-dwell.ts';
 import {pressureAdvanceOpportunity} from './breach-ai-initiative.ts';
 import {captureTargetMayWithdraw,missionObjectiveResponse} from './breach-ai-mission-response.ts';
@@ -123,7 +123,8 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
   const strongest=scanEnemySoundEvidence(s,a);
   const noiseDisposition=strongest?
     npcSoundResponse(strongest.kind,strongest.intensity,a.npcIdentity):'ignore';
-  const freshAlarm=!!strongest&&(noiseDisposition==='investigate'||noiseDisposition==='alarm');
+  const activeSearch=a.alert==='investigating'?(a.searchOrigin??a.contact):null;
+  const freshAlarm=!!strongest&&actionableSound(noiseDisposition,strongest.estimate,strongest.uncertainty,activeSearch);
   // The same local clearance motor is available to red and blue, but
   // never outranks a defensive withdrawal or interrupts a timed traversal.
   if(a.fireRetreatTarget){
@@ -292,13 +293,13 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
     rotate(a,angle(a.p,a.heard),dt,s);
     return;
   }
-  if(strongest&&noiseDisposition!=='orient'&&
+  if(strongest&&freshAlarm&&(!a.encounterGroupId||noiseDisposition==='alarm')&&
      a.encounterReactionUntil===Number.POSITIVE_INFINITY){
     a.encounterReactionStartedAt=s.seconds;
     a.encounterReactionUntil=s.seconds+encounterReactionDelay(
       a.encounterReadiness??'attentive',a.id,0,a.encounterGroupId?a.npcIdentity?.competence:undefined);
   }
-  if(strongest&&!visible.length&&a.alert!=='retreat'&&
+  if(strongest&&freshAlarm&&!visible.length&&a.alert!=='retreat'&&
      (!(a.coordinationRole&&s.seconds<a.coordinationUntil)||noiseDisposition==='alarm')){
     if(a.coordinationRole)clearNpcCoordination(a,true);
     // Only genuinely heard alarms can produce an uncertain local warning.
@@ -623,7 +624,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
       }
       if(a.nav.length&&a.contact)approach(a,a.nav.at(-1)??a.contact,dt,s,
         investigationTempo(a.personality,
-          bestBelief(a.awareness)?.uncertainty??65).approachScale);
+          bestBelief(a.awareness)?.uncertainty??65,a.npcIdentity).approachScale);
     }
     if(a.alert==='investigating'&&a.contact&&d(a.p,a.contact)<35){
       const belief=bestBelief(a.awareness);
