@@ -16,7 +16,7 @@ const options={seed:27,mission:'rescue',premise:'routine'};
 const oldSite=oldGenerate(27,'small',undefined,options,{vehiclePlacement:false,streetInfrastructure:false});
 // The V18 witness is deliberately vehicle-free even after VEH becomes default.
 const historicalOptions={vehiclePlacement:false,streetInfrastructure:false,architecturalDiversity:false};
-const newSite=generateSite(27,'small',undefined,options,oldSite.architecturalTransitions===1?{vehiclePlacement:false,streetInfrastructure:false,spatialDesign:oldSite.spatialDesign===1,functionalProgram:oldSite.functionalProgram===1,architecturalTransitions:true,circulationDesign:oldSite.circulationDesign===1,residentialDesign:oldSite.residentialDesign===1,publicDesign:oldSite.publicDesign===1,industrialDesign:oldSite.industrialDesign===1,wholeZoneFurnishing:oldSite.wholeZoneFurnishing===1}:historicalOptions);
+const newSite=generateSite(27,'small',undefined,options,oldSite.architecturalTransitions===1?{vehiclePlacement:false,streetInfrastructure:false,spatialDesign:oldSite.spatialDesign===1,functionalProgram:oldSite.functionalProgram===1,architecturalTransitions:true,circulationDesign:oldSite.circulationDesign===1,residentialDesign:oldSite.residentialDesign===1,publicDesign:oldSite.publicDesign===1,industrialDesign:oldSite.industrialDesign===1,wholeZoneFurnishing:oldSite.wholeZoneFurnishing===1,specializedInstallations:false}:historicalOptions);
 const args={mission:'rescue',intel:'floor-plan',enableCivilians:true,ticks:120,sampleEvery:20,record:true};
 const oldResult=oldRun({...args,site:oldSite});
 const preserved=runStage1Scenario({...args,site:oldSite});
