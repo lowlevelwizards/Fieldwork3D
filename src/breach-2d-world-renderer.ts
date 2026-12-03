@@ -372,7 +372,8 @@ const beam2DBySession=new WeakMap<Session,Beam2DSessionCache>();
 function renderLightingMood2D(){
   const state=getState();
  const mood=lightingPresentation(exteriorLightingMode(state.lightingMode,roomAwareLighting(state)));
- const roomShade=roomAwareLighting(state)?roomShadeOpacity(state.lightingMode):0;
+ const personal=isReplaying()&&replayKnowledge.groundLensOn&&!!replayKnowledge.observerId;
+ const roomShade=roomAwareLighting(state)&&!personal?roomShadeOpacity(state.lightingMode):0;
  if(mood.floorTint<=0&&roomShade<=0)return;
  draw.save();
  draw.fillStyle='rgba(2,7,11,'+mood.floorTint+')';
