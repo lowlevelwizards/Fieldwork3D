@@ -70,5 +70,5 @@ export type BattleEvent={id:number;t:number;kind:'shot'|'wound'|'down'|'flash'|
     'suspect-escape'|'suspect-rearm-attempt'|'suspect-rearmed'|'suspect-armed-secondary'|
     'capture-vitals-checked'|'capture-target-deceased'|
     'optional-intel-recovered'|'withdrawal-complete'|
-    'individual-extraction'|'suspect-extracted';
+    'individual-extraction'|'suspect-extracted'|'medical-treatment';
     objectId?:string;targetId?:string;contributorId?:string};};
