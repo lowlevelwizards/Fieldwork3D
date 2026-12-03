@@ -42,7 +42,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
    .filter(w=>w.serialId!==equipped.value)
    .map(w=>({value:w.serialId,label:w.name,
     hint:'#'+(w.serialId.split(':').at(-1)??w.serialId)+' · '+w.condition+'% condition'+
-     (w.enabled?'':' · Unavailable for issue'),disabled:!w.enabled}))],
+     (w.enabled?' · Refill ammunition after issue':' · Unavailable for issue'),disabled:!w.enabled}))],
   onChange:serialId=>actions.equipCatalogWeapon(p.id,serialId)
  }));
  for(const [slot,label] of [['armor','ARMOR'],['utility','TOOL']] as const){
