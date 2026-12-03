@@ -53,7 +53,8 @@ export function advanceMedicalDoorPhase(s:Session,h:number,
     if(casualty.health<=0){
       casualty.transportContact=undefined;
       releaseDownedSuspectWeapons(s,casualty);
-      if(advanceDownedVitals(casualty,h,s.seconds)){
+      // Dispatch downed allies deteriorate at a more consequential gameplay pace.
+      if(advanceDownedVitals(casualty,h,s.seconds,s.manualCloseout&&casualty.side==='blue'?3:1)){
         // A living extraction is no longer possible. Release reciprocal
         // custody so a carrier cannot become stuck in transport mode.
         if(casualty.carriedById){
@@ -68,15 +69,17 @@ export function advanceMedicalDoorPhase(s:Session,h:number,
           if(responsible)responsible.kills++;
         }
         // Never reveal a red casualty death through global fog.
-        if(casualty.side==='blue')
+        if(casualty.side==='blue'){
           notify(s,casualty.name+' DECEASED — UNCONTROLLED BLOOD LOSS');
+          battleEvent(s,'down',casualty,casualty.p,casualty.name+' CONFIRMED DECEASED');
+        }
       }
       continue;
     }
     const loss=advanceMedicalCondition(casualty.medical,h);
     if(loss<=0)continue;
     casualty.injuryStage=Math.min(3,casualty.injuryStage+loss);
-    casualty.health=Math.max(0,4-casualty.injuryStage);
+    casualty.health=casualty.injuryStage>=3?0:Math.min(casualty.health,4-casualty.injuryStage);
     if(casualty.health<=0){
       if(casualty.carryingId){
         const civil=s.civilians.find(c=>c.id===casualty.carryingId);
