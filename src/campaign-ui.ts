@@ -419,6 +419,7 @@ export class CampaignScreen{
    const status=unavailable?(p?.status==='lost'?'MISSING':p?.status.toUpperCase()??'UNASSIGNED'):
     p.recoveryDays>0?p.recoveryDays+'D RECOVERY':'READY';
    if(onSelect)content.setAttribute('aria-label',p?'Review '+p.callsign:'Review empty squad slot');
+   content.dataset.readiness=unavailable?'unavailable':p?.recoveryDays?'recovering':'ready';
    const top=node('div','campaign-uxr-slot-top');
    top.append(node('span','','0'+(i+1)),
     node('span',unavailable||p?.recoveryDays?'campaign-uxr-slot-recovering':'',status));
@@ -459,14 +460,13 @@ export class CampaignScreen{
   }
   main.append(form);
   const actions=node('div','campaign-creator-actions');
-  actions.append(button('OPEN HEADQUARTERS',()=>this.home(c,'dispatch')),
-   button(lead?'REVIEW FIRST ASSIGNMENT':'REPORT FOR DUTY',()=>{
+  actions.append(button(lead?'REVIEW FIRST ASSIGNMENT':'REPORT FOR DUTY',()=>{
     this.home(c,'dispatch');
     if(lead){
      this.root.querySelector<HTMLButtonElement>('.campaign-overview-primary-action')?.focus({preventScroll:true});
      this.reviewContract(lead,c,'RETURN TO HQ');
     }
-   },'campaign-primary'));
+   },'campaign-primary'),button('OPEN HEADQUARTERS',()=>this.home(c,'dispatch')));
   main.classList.add('campaign-intro-compact');
   main.append(actions);
   this.root.append(main);
@@ -602,8 +602,11 @@ export class CampaignScreen{
      if(details)details.open=true;
     }
    }
-   for(const tile of slotList.querySelectorAll<HTMLElement>('.campaign-uxr-slot'))
-    tile.dataset.selected=String(tile.dataset.operatorId===id);
+   for(const tile of slotList.querySelectorAll<HTMLElement>('.campaign-uxr-slot')){
+    const selected=tile.dataset.operatorId===id;
+    tile.dataset.selected=String(selected);
+    tile.querySelector('button.campaign-uxr-slot-main')?.setAttribute('aria-pressed',String(selected));
+   }
    for(const tile of reserveRail.querySelectorAll<HTMLElement>('.campaign-uxr-reserve'))
     tile.dataset.selected=String(tile.dataset.operatorId===id);
    if(this.root.isConnected)this.portraits.paint(this.root,c);
@@ -637,6 +640,7 @@ export class CampaignScreen{
   };
   for(let slot=0;slot<4;slot++){
    const operator=validOperators.find(p=>p.id===c.squadIds[slot]);
+   const occupant=c.operators.find(p=>p.id===c.squadIds[slot]);
    const tile=node('div','campaign-uxr-slot');
    tile.dataset.operatorId=operator?.id??'';
    tile.dataset.selected=String(operator?.id===selectedId);
@@ -646,12 +650,16 @@ export class CampaignScreen{
    },'campaign-uxr-slot-main');
    inspect.setAttribute('aria-label',operator?
     'Inspect '+operator.callsign+' · squad slot '+(slot+1):
-    'Choose operator for empty squad slot '+(slot+1));
+    occupant?'Replace unavailable '+occupant.callsign+' in squad slot '+(slot+1):
+     'Choose operator for empty squad slot '+(slot+1));
    const top=node('div','campaign-uxr-slot-top');
+   const unavailable=occupant?.status==='lost'||occupant?.status==='retired';
+   const slotStatus=unavailable?(occupant!.status==='lost'?'MISSING':'RETIRED'):!operator?'EMPTY':
+    operator.recoveryDays?operator.recoveryDays+'D RECOVERY':'READY';
+   inspect.dataset.readiness=!operator||unavailable?'unavailable':operator.recoveryDays?'recovering':'ready';
+   inspect.setAttribute('aria-pressed',String(!!operator&&operator.id===selectedId));
    top.append(node('span','','0'+(slot+1)),
-    node('span',operator?.recoveryDays?'campaign-uxr-slot-recovering':'',
-     !operator?'EMPTY':operator.recoveryDays?
-      operator.recoveryDays+'D RECOVERY':'READY'));
+    node('span',unavailable||operator?.recoveryDays?'campaign-uxr-slot-recovering':'',slotStatus));
    // Same committed operator image as introduction and HQ.
    const avatar=node('div','campaign-uxr-slot-avatar');
    avatar.setAttribute('aria-hidden','true');
@@ -662,7 +670,7 @@ export class CampaignScreen{
     avatar.dataset.campaignPortrait=operator.id;
     avatar.textContent=operator.callsign.slice(0,2);
    }else avatar.textContent='+';
-   inspect.append(top,avatar,node('strong','',operator?.callsign??'UNASSIGNED'),
+   inspect.append(top,avatar,node('strong','',occupant?.callsign??'UNASSIGNED'),
     node('small','',operator?operator.weapon.toUpperCase():'SELECT OPERATOR'));
    const change=button('CHANGE',()=>showSlotPicker(slot),'campaign-uxr-slot-change');
    change.disabled=!!c.activeContractId;
@@ -930,16 +938,31 @@ export class CampaignScreen{
     const treatment=careActions.querySelector<HTMLButtonElement>('[aria-label="Treat '+p.callsign+'"]');
     if(treatment)equipment.append(treatment);
     care.querySelector('summary')!.textContent='WEAPON ISSUE & PERSONNEL';
-    tools.append(equipment,actions,profile,care);
-    profile.textContent='SERVICE RECORD';
+    tools.append(equipment,actions,care);
     const skillGlance=node('div','campaign-skill-glance');
-    for(const skill of ['handling','precision','composure'] as const){
+    skillGlance.setAttribute('aria-label','Operator skills');
+    skillGlance.append(node('h3','','SKILLS'));
+    for(const skill of SKILL_NAMES){
      const value=Math.round(p.skills[skill]*100);
-     const line=node('div','campaign-skill');line.append(node('span','',skill.toUpperCase()),node('span','',String(value)));
+     const metric=node('div','campaign-skill-metric');
+     const line=node('div','campaign-skill');line.append(node('span','',skill.replace(/([A-Z])/g,' $1').toUpperCase()),node('span','',String(value)));
      const bar=node('div','campaign-skill-track');const fill=node('div','campaign-skill-fill');fill.style.width=value+'%';bar.append(fill);
-     skillGlance.append(line,bar);
+     metric.append(line,bar);skillGlance.append(metric);
     }
     tools.insertBefore(skillGlance,equipment);
+    if(history.length||colleagues.length||p.distinctions.length){
+     const record=node('details','campaign-inline-service');
+     record.dataset.campaignDetail='operator-service:'+p.id;
+     record.append(node('summary','','SERVICE HISTORY'));
+     for(const distinction of p.distinctions.slice(-4))record.append(node('p','campaign-distinction','✦ '+distinction));
+     for(const e of history)record.append(node('p','campaign-note','DAY '+e.day+' · '+e.detail));
+     for(const friend of colleagues){
+      const person=c.operators.find(x=>x.id===friend.id);
+      record.append(node('p','campaign-note','Served with '+(person?.callsign??friend.id)+' on '+friend.count+' operations'));
+     }
+     tools.append(record);
+    }
+    tools.classList.add('campaign-person-integrated');
     resupply.hidden=!missingRounds;replenish.hidden=!missingMedical;
     const slot=c.squadIds.indexOf(p.id);
     if(slot>=0){
@@ -1278,7 +1301,7 @@ export class CampaignScreen{
        pager.append(back,node('span','',String(batch+1)+' / '+total),forward);
       }
      };
-     pages.forEach((page,i)=>{page.dataset.caseId=sorted[i].id;page.addEventListener('click',()=>{this.selectedCaseId=sorted[i].id;});});
+     pages.forEach((page,i)=>{page.dataset.caseId=sorted[i].id;});
      browser.append(node('p','campaign-contract-board-summary','INTEL '+campaignIntelBalance(c)),board,pager);draw();
     }else browser.append(node('p','campaign-contract-board-summary',
      'INTEL '+campaignIntelBalance(c)+' · EARLIEST DEADLINE FIRST'),browseHead,board,indexRail);
@@ -1887,8 +1910,16 @@ export class CampaignScreen{
    main.classList.add('campaign-cx2','campaign-cx-screen');
    top.classList.add('campaign-cx-status');
    // Career identity is passive metadata, not a separate navigation destination.
-   // Advanced information lives behind a dedicated secondary screen, not an expanded primary page.
-   for(const detail of jobs.querySelectorAll<HTMLDetailsElement>('.campaign-contract-intelligence'))focusCampaignDetail(detail,'CASE INFORMATION','sheet');
+   // Intentional local expansion: only one incident's intelligence at a time.
+   const caseDetails=Array.from(jobs.querySelectorAll<HTMLDetailsElement>('.campaign-contract-intelligence'));
+   for(const detail of caseDetails){
+    detail.classList.add('campaign-inline-intel');
+    detail.addEventListener('toggle',()=>{
+     if(!detail.open)return;
+     for(const other of caseDetails)if(other!==detail)other.open=false;
+     this.selectedCaseId=detail.closest<HTMLElement>('[data-case-id]')?.dataset.caseId??this.selectedCaseId;
+    });
+   }
   }
   this.root.append(main);
   this.portraits.paint(this.root,c);
@@ -3103,10 +3134,11 @@ export class CampaignScreen{
    dossier?.relatedLabel??'FOLLOW-UP OPERATION'));
   const intelligence=node('details','campaign-contract-intelligence');
   intelligence.dataset.campaignDetail='case:'+c.id;
-  const caseSummary=node('summary','','CASE INFORMATION');
+  const caseSummary=node('summary','',isDispatchPilot(campaign)?'INTELLIGENCE & DETAILS':'CASE INFORMATION');
   caseSummary.setAttribute('aria-label','Case information: '+view.title+' · '+c.region);
   intelligence.append(caseSummary);
   if(isDispatchPilot(campaign)){
+   if(dossier)intelligence.append(node('p','campaign-contract-reported-lead',dossier.lead));
    intelligence.append(node('small','campaign-contract-reference',view.reference));
    if(c.dispatchCase)intelligence.append(node('p','campaign-contract-emphasis',
     c.dispatchCase.archetype.replace(/-/g,' ').toUpperCase()));
@@ -3134,26 +3166,39 @@ export class CampaignScreen{
   deadline.append(node('small','','DEADLINE'),node('strong','','DAY '+c.deadline),due);
   terms.append(reward,deadline);card.append(terms);
   const objectiveLevel=contractObjectiveIntel(c);
-  const intelControls=isDispatchPilot(campaign)?intelligence:card;
-  intelControls.append(node('p','campaign-note',
+  const intelControls=isDispatchPilot(campaign)?node('div','campaign-case-intel-actions'):card;
+  if(isDispatchPilot(campaign))intelligence.append(intelControls);
+  if(isDispatchPilot(campaign)){
+   const objectiveFact=node('div','campaign-intel-fact');
+   objectiveFact.dataset.certainty=objectiveLevel;
+   objectiveFact.append(node('span','','Objective location'),node('strong','',objectiveLevel.toUpperCase()));
+   intelControls.append(objectiveFact);
+  }else intelControls.append(node('p','campaign-note',
    'OBJECTIVE INTEL · '+objectiveLevel.toUpperCase()+
    (c.followUpOf?' · LINKED CASE LEAD':'')));
   const cost=objectiveLevel==='unknown'?1:objectiveLevel==='approximate'?2:0;
   if(cost&&c.status==='available'&&!campaign.activeContractId){
    const recon=button('RECON + '+(objectiveLevel==='unknown'?
     'APPROXIMATE AREA':'CONFIRMED ROOM')+' · '+cost+' INTEL',
-    ()=>this.handlers.reconContract(c.id));
+    ()=>{this.selectedCaseId=c.id;this.handlers.reconContract(c.id);});
    recon.disabled=campaignIntelBalance(campaign)<cost;
    recon.title='AVAILABLE INTEL: '+campaignIntelBalance(campaign);
+   recon.setAttribute('aria-label','Improve objective intelligence for '+view.title+' · '+cost+' intel');
    intelControls.append(recon);
   }
   const threatLevel=contractThreatIntel(c);
-  intelControls.append(node('p','campaign-note','THREAT INTEL · '+threatLevel.toUpperCase()));
+  if(isDispatchPilot(campaign)){
+   const threatFact=node('div','campaign-intel-fact');
+   threatFact.dataset.certainty=threatLevel==='high'?'detailed':threatLevel==='medium'?'approximate':'unknown';
+   threatFact.append(node('span','','Threat intelligence'),node('strong','',threatLevel.toUpperCase()));
+   intelControls.append(threatFact);
+  }else intelControls.append(node('p','campaign-note','THREAT INTEL · '+threatLevel.toUpperCase()));
   if(threatLevel!=='high'&&c.status==='available'&&!campaign.activeContractId&&this.handlers.researchThreat){
    const cost=threatLevel==='low'?1:2;
    const research=button('RESEARCH + '+(threatLevel==='low'?'AFFILIATION':'EXPERIENCE & EQUIPMENT')+' · '+cost+' INTEL',
-    ()=>this.handlers.researchThreat?.(c.id));
+    ()=>{this.selectedCaseId=c.id;this.handlers.researchThreat?.(c.id);});
    research.disabled=campaignIntelBalance(campaign)<cost;
+   research.setAttribute('aria-label','Research threat intelligence for '+view.title+' · '+cost+' intel');
    intelControls.append(research);
   }
   card.append(button(isDispatchPilot(campaign)?'REVIEW ASSIGNMENT':'REVIEW DEPLOYMENT',()=>{this.selectedCaseId=c.id;this.reviewContract(c,campaign);},
@@ -3174,12 +3219,13 @@ export class CampaignScreen{
   panel.setAttribute('aria-labelledby',heading.id);
   const dispatch=isDispatchPilot(campaign);
   panel.append(node('div','campaign-eyebrow',dispatch?'DISPATCH / ASSIGNMENT BRIEFING':view.category+' / PREDEPLOYMENT REVIEW'),heading);
-  if(dispatch)panel.classList.add('campaign-preflight-compact');
+  if(dispatch)panel.classList.add('campaign-preflight-compact','campaign-hierarchy-briefing');
 
   const info=node('div','campaign-preflight-fields');
   const primaryInfo=node('div','campaign-preflight-primary');
   const add=(label:string,value:string,primary=false)=>{
    const section=node('div','campaign-preflight-field');
+   if(dispatch&&primary)section.dataset.briefingRole=label.startsWith('SITUATION')?'situation':label==='OBJECTIVE'?'objective':'intelligence';
    section.append(node('span','',label),node('p','',value));
    (primary?primaryInfo:info).append(section);
   };
@@ -3241,21 +3287,25 @@ export class CampaignScreen{
    ['DEADLINE','DAY '+contract.deadline]
   ] as const){
    const fact=node('div','campaign-preflight-keyfact');
+   if(dispatch){fact.dataset.fact=label.toLowerCase();
+    if(label==='RISK')fact.dataset.level=String(contract.risk);
+    if(label==='DEADLINE'&&contract.deadline-campaign.day<=1)fact.dataset.urgent='true';}
    fact.append(node('small','',label),node('strong','',value));
    caseFacts.append(fact);
   }
-  panel.append(primaryInfo,caseFacts);
+  if(dispatch)panel.append(caseFacts,primaryInfo);else panel.append(primaryInfo,caseFacts);
   const extra=node('details','campaign-preflight-extra');
   extra.append(node('summary','','CASE INTELLIGENCE & TERMS'),info);
   panel.append(extra);
-  if(dispatch)focusCampaignDetail(extra,'ASSIGNMENT INTELLIGENCE','sheet');
+  if(dispatch)extra.classList.add('campaign-inline-briefing-intel');
   const roster=node('div','campaign-preflight-roster');
   roster.append(node('h3','',dispatch?'RESPONSE TEAM':'ASSIGNED OPERATORS'));
   const assigned=campaign.squadIds.map(id=>campaign.operators.find(o=>o.id===id))
    .filter((o):o is NonNullable<typeof o>=>!!o);
   for(const member of assigned){
    const person=dispatch?button('',()=>fix('personnel',member.id),'campaign-preflight-member'):node('div','campaign-preflight-member');
-   if(dispatch)person.setAttribute('aria-label','Prepare '+member.callsign);
+   if(dispatch){person.setAttribute('aria-label','Prepare '+member.callsign);
+    person.dataset.readiness=member.status==='lost'||member.status==='retired'?'unavailable':member.recoveryDays>0?'recovering':'ready';}
    if(dispatch){const avatar=node('div','campaign-preflight-avatar',member.callsign.slice(0,2));avatar.dataset.campaignPortrait=member.id;person.append(avatar);}
    person.append(node('strong','',member.callsign),node('span','',
     member.weapon.toUpperCase()+' · '+(member.status==='lost'?

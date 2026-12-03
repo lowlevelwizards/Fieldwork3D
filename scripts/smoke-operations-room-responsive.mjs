@@ -119,6 +119,8 @@ async function assessEstablishedCareer(page,name,mobile){
     return !!warn&&!!roster&&!!(warn.compareDocumentPosition(roster)&Node.DOCUMENT_POSITION_FOLLOWING);
    });
    check(warnBeforeRoster,name+' preflight advisories buried after roster');
+   check(await sheet.locator('[data-briefing-role="objective"]').count()===1,name+' missing briefing objective hierarchy');
+   check(await sheet.locator('.campaign-inline-briefing-intel dialog').count()===0,name+' briefing intelligence still opens nested dialog');
    const summary=sheet.locator('.campaign-preflight-extra > summary');
    const deploy=sheet.getByRole('button',{name:'ACCEPT & DEPLOY'});
    check(await deploy.isDisabled(),name+' injured squad must not be deployable');
@@ -335,6 +337,9 @@ async function assess(browser,{name,width,height,mobile}){
    if(tab==='personnel'){
     const row=page.locator('.campaign-person-expand').first();
     check(await row.count()===1,name+' missing operator disclosures');
+    check(await row.locator('.campaign-skill-glance .campaign-skill-metric').count()===6,name+' all six operator skills not integrated');
+    check(await page.locator('.campaign-assignment .campaign-uxr-slot-main[aria-pressed="true"]').count()===1,name+' selected operator not clearly identified');
+    check(await row.locator('.campaign-person-profile').count()===0,name+' duplicate service dossier button remains');
     if(supportsGL){
      await page.locator('.campaign-selected-model:visible img').waitFor({state:'visible',timeout:30000});
      const shot=await page.locator('.campaign-selected-model:visible img').evaluate(img=>({w:img.naturalWidth,h:img.naturalHeight,fit:getComputedStyle(img).objectFit}));
@@ -369,9 +374,15 @@ async function assess(browser,{name,width,height,mobile}){
     check(await caseInfo.getAttribute('open')===null,name+' case starts expanded');
     await caseInfo.locator('summary').click();
     check(await caseInfo.getAttribute('open')!==null,name+' case intelligence did not expand');
-    const sheet=caseInfo.locator('dialog[open].campaign-compact-detail');
-    await sheet.waitFor({state:'visible'});
-    await sheet.locator('.campaign-detail-back').click();
+    check(await caseInfo.locator('dialog').count()===0,name+' case details opened a redundant dialog');
+    await caseInfo.locator('.campaign-case-intel-actions').waitFor({state:'visible',timeout:5000});
+    check(await caseInfo.locator('.campaign-intel-fact').count()===2,name+' inline intel certainty missing');
+    await cards.nth(1).locator('.campaign-inline-intel > summary').click();
+    await page.waitForFunction(()=>document.querySelectorAll('.campaign-inline-intel[open]').length===1);
+    check(await caseInfo.getAttribute('open')===null,name+' multiple case details expanded');
+    await cards.nth(1).locator('.campaign-inline-intel > summary').click();
+    check(await page.evaluate(()=>localStorage.getItem('fieldwork3d.dispatch-campaign.v1'))===initialDispatchSave,
+     name+' inline case browsing mutated the saved campaign');
    }
    if(tab==='logistics'){
     check(await page.locator('.campaign-supply-asset').count()===4,name+' supply model targets missing');
