@@ -103,7 +103,7 @@ export function generateSite(seed:number,scale:SiteScale='standard',
  onProgress?:(phase:'layout'|'furnishing'|'scoring',attempt:number)=>void,
  encounterContext:EncounterContext={},
  generationOptions:{archetype?:BuildingArchetype;vehiclePlacement?:boolean;streetInfrastructure?:boolean;expandedDoorFamilies?:boolean;
-  /** AD7e experimental generation witness; never implicit. */
+  /** AD7: default bounded polygon cohort; false disables it explicitly. */
   chamferPilot?:boolean;
   /** Explicit AD8 pilot override; default is a bounded seed cohort. */
   detachedStructures?:boolean;
@@ -159,8 +159,7 @@ export function generateSite(seed:number,scale:SiteScale='standard',
    const compiled=partitionMotelGuestUnits(
      compileArchitecturalSite(kind,layoutSeed,scale,subtype,
        mission,generationOptions.expandedDoorFamilies??scale==='large',allowDiversity));
-   const pilot=allowDiversity&&generationOptions.chamferPilot===true&&
-     generationOptions.vehiclePlacement===false&&!useStreet&&
+   const pilot=allowDiversity&&(generationOptions.chamferPilot??((seed>>>0)%23===13))&&
      (scale==='medium'||scale==='expanded')&&attempt<5;
    const chamfered=pilot?(selectChamferPrototype(compiled,seed+attempt*9973)??compiled):compiled;
    // Separate property grammar from polygon pilots and preserve a final
@@ -195,8 +194,12 @@ export function generateSite(seed:number,scale:SiteScale='standard',
     if(inaccessible.length)throw Error('AD10c unreachable partition rooms: '+inaccessible.join(','));
    }
    const candidate=attachEncounterPlan(partitioned,contextWithIntent);
-   if(geometry.rooms.some(r=>r.polygon)&&!chamferPlacementValid(candidate))
-     throw Error('AD7e pilot rejected out-of-footprint placement');
+   if(geometry.rooms.some(r=>r.polygon)){
+    if(!chamferPlacementValid(candidate))throw Error('AD7e polygon rejected out-of-footprint placement');
+    const finished=finish(candidate);
+    if(!chamferPlacementValid(finished))throw Error('AD7e final polygon geometry rejected');
+    prepared.set(candidate,finished);
+   }
    if(candidate.rooms.some(r=>r.structureId)){
     const finished=finish(candidate);
     if(!detachedStructuresReachable(finished))

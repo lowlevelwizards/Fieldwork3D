@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import {W,H} from '../breach-core.ts';
 import type {Site,WorldBounds} from '../breach-site.ts';
-import {exteriorKnownFogRects,fogUvAt} from '../breach-fog-domain.ts';
+import {exteriorKnownFogPaths,fogUvAt} from '../breach-fog-domain.ts';
 
 export function tacticalFogBounds(site:Site|null):WorldBounds{
   return site?.bounds??{minX:0,minY:0,maxX:W,maxY:H};
@@ -23,21 +23,14 @@ export function buildExteriorKnownFogGeometry(
 ):THREE.BufferGeometry{
   const positions:number[]=[],uvs:number[]=[],indices:number[]=[];
   if(site){
-    for(const rect of exteriorKnownFogRects(site)){
+    for(const corners of exteriorKnownFogPaths(site)){
       const offset=positions.length/3;
-      const corners=[
-        {x:rect.x,y:rect.y},
-        {x:rect.x,y:rect.y+rect.h},
-        {x:rect.x+rect.w,y:rect.y+rect.h},
-        {x:rect.x+rect.w,y:rect.y}
-      ];
       for(const p of corners){
         positions.push(p.x,1.05,p.y);
         const uv=fogUvAt(p,bounds);
         uvs.push(uv.u,uv.v);
       }
-      indices.push(offset,offset+1,offset+2,
-        offset,offset+2,offset+3);
+      for(let i=1;i<corners.length-1;i++)indices.push(offset,offset+i+1,offset+i);
     }
   }
   const geometry=new THREE.BufferGeometry();

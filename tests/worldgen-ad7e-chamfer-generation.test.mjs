@@ -45,9 +45,16 @@ test('explicit full-generation pilot accepts only validated polygon placements a
  console.log('AD7e pilot acceptance', {accepted,fallbacks});
  assert.equal(accepted+fallbacks,9);
 });
-test('default generation and explicitly disabled pilot retain identical geometry',()=>{
+test('default cohort enables polygon generation and explicit false preserves rectangular rooms',()=>{
  const opts={archetype:'house',vehiclePlacement:false};
- const a=generateSite(13,'medium',undefined,{},opts);
- const b=generateSite(13,'medium',undefined,{}, {...opts,chamferPilot:false});
- assert.deepEqual(a,b);assert.ok(a.rooms.every(r=>!r.polygon));
+ let accepted=0;
+ for(const archetype of ['house','office','retail']){
+  const options={...opts,archetype};
+  const a=generateSite(13,'medium',undefined,{},options);
+  const b=generateSite(13,'medium',undefined,{}, {...options,chamferPilot:false});
+  assert.ok(b.rooms.every(r=>!r.polygon));
+  assert.deepEqual(a,generateSite(13,'medium',undefined,{}, {...options,chamferPilot:true}));
+  if(a.rooms.some(r=>r.polygon))accepted++;
+ }
+ assert.ok(accepted>0,'default cohort must actually generate a polygon');
 });

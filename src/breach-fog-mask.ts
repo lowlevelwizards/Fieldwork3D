@@ -5,7 +5,7 @@ import {W,H,WALLS,COVER,type Pt} from './breach-core.ts';
 import {sessionWorldGeometry} from './breach-world-context.ts';
 import type {Site,Room,WorldBounds} from './breach-site.ts';
 import {team,type Session} from './breach-game.ts';
-import {exteriorKnownFogRects} from './breach-fog-domain.ts';
+import {exteriorKnownFogRects,exteriorKnownFogPaths} from './breach-fog-domain.ts';
 import {visionPolygon} from './breach-vision-polygon.ts';
 import {effectiveEyeHeight} from './breach-cover-height.ts';
 import {NEAR_FINE_SIGHT_RANGE,sightRangeForSite} from './breach-visibility-range-policy.ts';
@@ -62,7 +62,13 @@ export function paintFogMemory(ctx:CanvasRenderingContext2D,s:Session,
     // opaque adjoining rooms can leave a partially transparent seam.
     // A single path preserves exact geometry without extending outside it.
     ctx.beginPath();
-    for(const rect of exteriorKnownFogRects(s.site))
+    if(s.site.rooms.some(r=>r.polygon)){
+      for(const path of exteriorKnownFogPaths(s.site)){
+        ctx.moveTo(path[0].x,path[0].y);
+        for(const p of path.slice(1))ctx.lineTo(p.x,p.y);
+        ctx.closePath();
+      }
+    }else for(const rect of exteriorKnownFogRects(s.site))
       ctx.rect(rect.x,rect.y,rect.w,rect.h);
     ctx.fill();
   }else{

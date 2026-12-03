@@ -131,12 +131,13 @@ export function generatePrimaryIntel(site:Site|undefined):OptionalIntelItem|unde
  // Primary evidence must be a usable mission contact, not merely a
  // locally empty point beside a surface. Retain the already validated
  // architectural objective if a supported contact cannot be reached.
- const placed=withTemporarySiteGeometry(site,()=>{
-  const start=site.spawn[0];
-  const candidate=generateEvidence(site,true)[0];
-  if(!candidate||!start||!passable(candidate.p))return undefined;
-  return Math.hypot(start.x-candidate.p.x,start.y-candidate.p.y)<.1||route(start,candidate.p).length?candidate:undefined;
- });
+ const candidate=generateEvidence(site,true)[0];
+ // Isolated authored evidence fixtures have no insertion or collision world.
+ // Keep their local placement contract; real generated maps always have both.
+ const start=site.spawn?.[0];
+ const placed=!candidate||!start?candidate:withTemporarySiteGeometry(site,()=>
+  passable(candidate.p)&&(Math.hypot(start.x-candidate.p.x,start.y-candidate.p.y)<.1||
+   route(start,candidate.p).length)?candidate:undefined);
  return placed??{id:'primary-intel:'+site.seed,kind:'documents',model:'folder',
    p:{...site.objective},roomId:site.rooms.find(r=>site.objective.x>=r.x&&
     site.objective.x<=r.x+r.w&&site.objective.y>=r.y&&site.objective.y<=r.y+r.h&&roomContainsPoint(r,site.objective))?.id??'',
