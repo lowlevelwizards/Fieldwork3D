@@ -54,3 +54,15 @@ test('E5-B4: visual alarm requires line-of-sight and angular acquisition',()=>{
  stepCivilianResponse(behind,.25,.25,{...env,people:[rear]});
  assert.equal(behind.fear,0);
 });
+
+test('Step 4: wounded civilian observes danger but does not start an unauthored escape',()=>{
+ const c=make();c.health=1;c.injuryStage=1;c.state='wounded';
+ const sound={id:42,p:{x:95,y:70},radius:250,time:.1,kind:'gunshot'};
+ const before={...c.p};let routeRequests=0;
+ stepCivilianResponse(c,.2,.2,{...env,noise:[sound],routeTo:()=>{routeRequests++;return [];}});
+ assert.ok(c.fear>.7);assert.equal(c.state,'wounded');assert.equal(c.goal,null);
+ assert.deepEqual(c.p,before);assert.equal(routeRequests,0);
+ c.state='escorted';c.following='rook';c.restrained=true;
+ stepCivilianResponse(c,.4,.2,{...env,noise:[{...sound,id:43,time:.3}]});
+ assert.equal(c.state,'escorted');assert.equal(c.following,'rook');assert.equal(c.restrained,true);
+});
