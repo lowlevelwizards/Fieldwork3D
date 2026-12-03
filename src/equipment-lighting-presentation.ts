@@ -11,6 +11,10 @@ const PROFILES:Record<LightingMode,LightingPresentation>={
  blackout:{hemisphere:.16,sun:.06,floorTint:.70},
  emergency:{hemisphere:.21,sun:.09,floorTint:.62},
 };
+/** Modern electrical supply does not alter the sun or outdoor ambient. */
+export function exteriorLightingMode(mode:LightingMode,roomAware:boolean):LightingMode{
+ return roomAware&&(mode==='blackout'||mode==='emergency')?'night':mode;
+}
 export function lightingPresentation(mode:LightingMode):LightingPresentation{
  return PROFILES[mode]??PROFILES.day;
 }
