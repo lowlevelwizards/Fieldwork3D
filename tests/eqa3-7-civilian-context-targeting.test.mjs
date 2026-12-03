@@ -20,7 +20,7 @@ test('EQA3.7 FOLLOW chooses the real rescue person over a nearer visitor',()=>{
    ()=>true,()=>true);
  assert.equal(selected,target);
  assert.equal(nearestContextCivilian(civilians,from,'follow','secure',
-   ()=>true,()=>true),null,'FOLLOW is only available in extraction');
+   ()=>true,()=>true),null,'unsecured rescue target remains unavailable before objective contact');
  assert.equal(nearestContextCivilian([visitor],from,'follow','extract',
    ()=>true,()=>true),null);
  assert.equal(civilians[0],visitor,'selector must not mutate or sort actors');
