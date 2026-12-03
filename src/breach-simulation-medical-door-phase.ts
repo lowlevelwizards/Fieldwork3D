@@ -12,7 +12,7 @@ import {releaseTransport} from './breach-transport-custody.ts';
 import {setCivilianState} from './breach-civilian-types.ts';
 import {dropCivilianCustody} from './breach-civilian-transport.ts';
 import {wallSafeFall} from './breach-ground-geometry.ts';
-import {advanceDoor,doorReachable,initialOpeningYieldCandidate} from './breach-door.ts';
+import {advanceDoor,doorReachable,initialOpeningYieldCandidate,PUSHED_OPEN_LIMIT} from './breach-door.ts';
 import {maintainDoorHandContact} from './breach-door-hand-contact.ts';
 import {noteQueueMotion} from './breach-queue-trace.ts';
 import {openingYieldBudget,commitOpeningYield} from './breach-passage-yield.ts';
@@ -128,7 +128,9 @@ export function advanceMedicalDoorPhase(s:Session,h:number,
        (!automaticDoorPowered(s)||door.jammed))continue;
     if(door.heldBy){
       const holder=s.operators.find(a=>a.id===door.heldBy);
-      if(!holder||holder.health<=0||holder.plan.length>0||
+      if(!holder||holder.health<=0||holder.surrendered||
+         holder.flashUntil>s.seconds||(holder.doorStunUntil??0)>s.seconds||
+         holder.plan.length>0||
          holder.nav.length>0||!doorReachable(holder.p,door))
         door.heldBy=null;
     }
@@ -136,14 +138,19 @@ export function advanceMedicalDoorPhase(s:Session,h:number,
     // An operator just inside the initial sweep may yield a small REAL
     // step before the leaf advances. This is not an actor-collision bypass:
     // static geometry, other leaves and opposing bodies must all remain solid.
-    if(door.open&&(door.openFraction??0)<.96&&
-       (door.pushTarget??1)<=1.01){
+    const normalYield=door.open&&(door.openFraction??0)<.96&&
+       (door.pushTarget??1)<=1.01;
+    const forcedYield=door.open&&(door.pushTarget??1)>1.01&&
+       (door.openFraction??0)<Math.min(PUSHED_OPEN_LIMIT,door.pushTarget??1);
+    if(normalYield||forcedYield){
       for(const actor of s.operators){
-        if(actor.health<=0||actor.carryingId)continue;
+        if(actor.health<=0||actor.carryingId||actor.carriedById)continue;
+        const stunned=actor.flashUntil>s.seconds||(actor.doorStunUntil??0)>s.seconds;
+        if(!normalYield&&(!stunned||actor.traversal||actor.squeeze))continue;
         const budget=openingYieldBudget(s,door,actor.id);
         if(budget<.03)continue;
         const candidate=initialOpeningYieldCandidate(door,actor.p,
-          Math.min(1.25,budget));
+          Math.min(forcedYield?2.5:1.25,budget),forcedYield);
         // A finished generated entry may physically hold its sector when
         // the same opening leaf would otherwise push it out of arrival range.
         // Never move the leaf through the stationary body: ordinary hinge
