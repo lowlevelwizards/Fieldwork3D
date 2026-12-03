@@ -231,7 +231,8 @@ function syncBriefingCard():void{
  // Full authority remains available under ORDERS, never re-authored by prose.
  ui.briefingBody.textContent=brief.objective;
  ui.briefingCondition.textContent=brief.condition;
- ui.briefingExtraction.textContent=brief.extraction;
+ ui.briefingExtraction.textContent=state.manualCloseout&&!state.missingRecoveryTargetId?
+  'Secure the scene and hand over to support; emergency evacuation remains available.':brief.extraction;
  ui.briefingSite.textContent=model.siteLabel+' · '+model.layout+'\n'+
   objectiveIntelDescription(state);
  ui.briefingCaseContext.textContent=model.situation+
@@ -460,7 +461,8 @@ ui.siteSettingsToggle.addEventListener('click',()=>{
    handover.hidden=!campaignMission||config.isReplaying()||!live.manualCloseout||
     !!live.missingRecoveryTargetId||live.mission!=='extract'||!!live.withdrawalRequested||
     !['planning','running'].includes(live.phase);
-   handover.textContent=live.handoverRequested?'CANCEL HANDOVER':'HAND OVER SCENE';
+   handover.textContent=live.handoverRequested?'CANCEL':'HANDOVER';
+   handover.setAttribute('aria-label',live.handoverRequested?'Cancel scene handover':'Hand over scene');
    handover.title='Conclude a secured incident without returning the squad to extraction';
   }
   const individualExit=document.getElementById('campaignExtractSelectedButton') as HTMLButtonElement|null;
