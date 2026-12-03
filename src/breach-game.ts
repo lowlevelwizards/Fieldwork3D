@@ -10,7 +10,7 @@ import {projectedTransportPatient} from './breach-transport-controls.ts';
 import {planAim} from './breach-plan-aim-commands.ts';
 import {planWait,planSync} from './breach-plan-utility-commands.ts';
 import {assembleSession} from './breach-session-factory.ts';
-import {canConcludeWithdrawal,operationExitAuthorized,commitIndividualExtractions,commitTransportExtractions,deployedTeam} from './breach-operation-outcomes.ts';
+import {canConcludeWithdrawal,operationExitAuthorized,canHandOverScene,commitIndividualExtractions,commitTransportExtractions,deployedTeam} from './breach-operation-outcomes.ts';
 import {observeOptionalIntel,beginOptionalIntelGather,collectProximityOptionalIntel,advanceOptionalIntel,updateEvidenceSupport,
  type OptionalIntelItem,type OptionalIntelGather,eligibleOptionalIntel}
  from './breach-optional-intel.ts';
@@ -2223,15 +2223,8 @@ function mission(s:Session,dt:number){
   // Dispatch support takes custody on site only after the authored objective
   // and actual scene security. Special missing-person recovery still requires transport.
   if(s.handoverRequested){
+    const ready=canHandOverScene(s);
     s.handoverRequested=false;
-    const ready=s.manualCloseout&&!s.missingRecoveryTargetId&&s.mission==='extract'&&
-      team(s).some(a=>a.health>0)&&enemies(s).every(a=>!activeCombatant(a))&&
-      (s.missionType!=='capture'||!!capturePerson&&s.captureSecured&&
-        livingCaptureStatus(captureVitalStatus(capturePerson))&&
-        (capturePerson.health<=0||capturePerson.restrained===true))&&
-      (s.missionType!=='rescue'||!!rescuePerson&&rescuePerson.health>0&&
-        (rescuePerson.state==='compliant'||rescuePerson.state==='escorted'||!!rescuePerson.carriedById)||
-        s.missionType==='rescue'&&!rescuePerson&&!!s.rescue);
     if(ready){
       s.handoverCompleted=true;s.mission='done';s.phase='won';
       s.report=['OPERATION COMPLETE','SCENE HANDED OVER','SUPPORT ASSUMES RESPONSIBILITY'];
