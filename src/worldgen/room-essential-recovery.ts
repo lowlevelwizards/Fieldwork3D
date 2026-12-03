@@ -10,12 +10,13 @@ import type {Site,Room} from '../breach-site.ts';
 import type {Obstacle,Pt} from '../breach-core.ts';
 import {propDefinition} from './asset-catalog.ts';
 import {roomContractFor} from './room-contracts.ts';
+import {industrialFixtureLegal} from './industrial-clearance.ts';
 import {fixtureServiceClear,requiresServiceApproach} from './fixture-service-clearance.ts';
 import {geometryCirculationRoom} from './geometry-circulation.ts';
 import {circulationReservations,overlapsCirculationReservation}
  from './circulation-reservations.ts';
 type Input=Pick<Site,'rooms'|'doors'|'openings'|'spawn'|'enemies'|'objective'|'extract'> &
- Partial<Pick<Site,'archetype'|'walls'|'planFamily'|'spatialDesign'|'circulationDesign'|'architecturalTransitions'|'windows'|'cover'>>;
+ Partial<Pick<Site,'archetype'|'walls'|'planFamily'|'spatialDesign'|'circulationDesign'|'architecturalTransitions'|'industrialDesign'|'windows'|'cover'>>;
 export type RecoveryIssue={roomId:string;fixture:string;reason:string};
 const inside=(o:Obstacle,r:Room)=>o.x>r.x&&o.x<r.x+r.w&&o.y>r.y&&o.y<r.y+r.h&&
  (!r.polygon||roomContainsPoint(r,o));
@@ -132,7 +133,7 @@ function recoverPass(site:Input,initial:readonly Obstacle[],
        // Test all four working directions against the actual oriented shape.
        // Keep already-usable working faces usable when introducing a new prop.
        const retained=cover.filter(o=>!colliding.includes(o));
-       const turns:readonly (0|1|2|3)[]=requiresServiceApproach(fixture)?[0,1,2,3]:[0];
+       const turns:readonly (0|1|2|3)[]=requiresServiceApproach(fixture)||site.industrialDesign===1?[0,1,2,3]:[0];
        const turn=turns.find(orientation=>{
         const w=orientation%2===0?asset.width:asset.depth;
         const h=orientation%2===0?asset.depth:asset.width;
@@ -143,9 +144,10 @@ function recoverPass(site:Input,initial:readonly Obstacle[],
         if(retained.some(o=>collides(o,placed)))return false;
         if(overlapsCirculationReservation(placed,
           mandatoryCirculation,room.id))return false;
-        if(!fixtureServiceClear(room,placed,retained))return false;
+        if(!fixtureServiceClear(room,placed,retained)||!industrialFixtureLegal(site,room,placed,retained))return false;
         const withPlaced=[...retained,placed];
         return retained.every(existing=>{
+         if(inside(existing,room)&&industrialFixtureLegal(site,room,existing,retained)&&!industrialFixtureLegal(site,room,existing,withPlaced))return false;
          if(!requiresServiceApproach(existing.fixture)||!inside(existing,room)||
             !fixtureServiceClear(room,existing,retained))return true;
          return fixtureServiceClear(room,existing,withPlaced);
@@ -153,7 +155,7 @@ function recoverPass(site:Input,initial:readonly Obstacle[],
        });
        if(turn===undefined)continue;
        // Commit exactly the tested oriented physical footprint.
-       chosen=requiresServiceApproach(fixture)?
+       chosen=requiresServiceApproach(fixture)||site.industrialDesign===1?
          {...candidate,w:turn%2?asset.depth:asset.width,h:turn%2?asset.width:asset.depth,orientation:turn}:candidate;
        displaced=colliding;break;
       }
