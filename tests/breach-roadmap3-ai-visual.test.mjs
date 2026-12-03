@@ -23,3 +23,23 @@ test('confirmed sight raises one contact suspicion and starts reaction once',()=
   assert.equal(guard.lastVisualSuspicionId,null);
  }finally{activateSite(null);}
 });
+
+test('Step 4: only genuinely settled generated occupants reacquire surprise; dead actors do not register',()=>{
+ try{
+  const s=newSession(0,19,'full-view','small'),guard=enemies(s)[0],friendly=team(s)[0];
+  guard.encounterGroupId='step4';guard.encounterReactionUntil=2;
+  guard.suspicion.stage='unaware';guard.suspicion.lastEvidenceAt=1;
+  guard.contacted=false;guard.alert='idle';s.seconds=20;
+  const sight=(_observer,target)=>target===friendly;
+  scanEnemyVisualEvidence(s,guard,1/60,sight);
+  assert.equal(guard.encounterReactionStartedAt,20);
+  assert.ok(guard.encounterReactionUntil>20);
+  const until=guard.encounterReactionUntil;
+  s.seconds+=.2;scanEnemyVisualEvidence(s,guard,1/60,()=>false);
+  s.seconds+=.2;scanEnemyVisualEvidence(s,guard,1/60,sight);
+  assert.equal(guard.encounterReactionUntil,until,'brief occlusion never rerolls reaction');
+  friendly.health=0;
+  assert.deepEqual(scanEnemyVisualEvidence(s,guard,1/60,sight),[]);
+  assert.equal(guard.lastVisualSuspicionId,null);
+ }finally{activateSite(null);}
+});
