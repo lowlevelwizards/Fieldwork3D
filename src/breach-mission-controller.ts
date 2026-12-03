@@ -242,10 +242,9 @@ export class BreachMissionController{
     if(!controls)return;
     const editable=session.phase==='planning'&&!session.started&&
       !replaying&&team(session).every(actor=>actor.plan.length===0);
-    controls.button.hidden=!session.site||session.started||
-      this.deploymentOptions.length===0;
+    controls.button.hidden=!session.site||session.started;
     controls.button.disabled=!editable;
-    controls.button.textContent='CHANGE ENTRY · MAP';
+    controls.button.textContent='EDIT INSERTION · MAP';
     controls.label.textContent=this.selectedInsertion==='FRONT'?
       'FRONT ENTRANCE':this.selectedInsertion.toUpperCase().replaceAll('-', ' ');
     controls.button.title=editable?
