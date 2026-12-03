@@ -201,7 +201,9 @@ function recordCompletedOperation(){
   if(state.phase!=='planning'){showFieldworkActionFeedback('PAUSE BEFORE HANDOVER');return;}
   if(!await confirmFieldworkAction({title:'Hand over scene?',message:
    'Support will assume responsibility for the secured scene, identified evidence and casualties. Unresolved custody and injuries remain in the report. You may continue searching instead.',confirmLabel:'HAND OVER SCENE'}))return;
-  if(config.getSession()!==state||state.phase!=='planning'||state.mission!=='extract'||state.withdrawalRequested)return;
+  if(config.getSession()!==state||state.phase!=='planning'||state.mission!=='extract'||state.withdrawalRequested){
+   showFieldworkActionFeedback('HANDOVER NOT QUEUED — SCENE STATE CHANGED');return;
+  }
   state.handoverRequested=true;showFieldworkActionFeedback('HANDOVER REQUESTED — PRESS GO');config.refreshHud();
  });
  const extractSelected=document.createElement('button');
