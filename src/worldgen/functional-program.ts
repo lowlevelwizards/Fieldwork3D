@@ -42,6 +42,30 @@ export function kitchenCapacityTarget(subtype:string):number{
  // Target share of the combined kitchen+dining allocation, not total floor.
  return subtype==='cafe'?.34:subtype==='diner'?.40:.46;
 }
+/** Advisory lower share of occupied floor for the principal activity.
+ * Targets are game-planning defaults, not regulatory floor-area standards.
+ * More independent units/bays remain valid as capacity increases. */
+const capacity:Record<BuildingArchetype,{roles:readonly string[];minimum:number}>={
+ house:{roles:['living','dining','kitchen','studio'],minimum:.25},
+ townhouse:{roles:['living','dining','kitchen'],minimum:.25},
+ apartment:{roles:['living','dining','kitchen','studio'],minimum:.25},
+ retail:{roles:['sales','checkout'],minimum:.42},
+ office:{roles:['office','cubicles','meeting'],minimum:.36},
+ garage:{roles:['bay','workshop'],minimum:.38},
+ warehouse:{roles:['storage','stockroom','loading','packing'],minimum:.48},
+ restaurant:{roles:['dining'],minimum:.34},
+ motel:{roles:['guest'],minimum:.30},
+ utility:{roles:['equipment','control','maintenance'],minimum:.36},
+ clinic:{roles:['exam','treatment'],minimum:.28}
+};
+function principalCapacity(kind:BuildingArchetype,subtype:string){
+ const base=capacity[kind];
+ const minimum=kind==='retail'&&subtype==='convenience-store'?.48:
+  kind==='office'&&subtype==='open-workplace'?.44:
+  kind==='restaurant'&&subtype==='cafe'?.39:
+  kind==='warehouse'&&subtype==='bulk-storage'?.56:base.minimum;
+ return {...base,minimum};
+}
 function issuesFor(cells:Cell[],kind:BuildingArchetype,subtype:string):ProgramIssue[]{
  const rule=rules[kind],issues:ProgramIssue[]=[];
  for(const owner of new Set(cells.map(c=>c.owner))){
@@ -53,6 +77,9 @@ function issuesFor(cells:Cell[],kind:BuildingArchetype,subtype:string):ProgramIs
    const count=components(group.filter(c=>c.role===role)).length;
    if(count>1)issues.push({code:'fragmented-role',role,owner,count});
   }
+  const cap=principalCapacity(kind,subtype);
+  const actualShare=sum(group.filter(c=>cap.roles.includes(c.role)))/Math.max(1,sum(group));
+  if(actualShare+.025<cap.minimum)issues.push({code:'capacity-balance',role:cap.roles.join('|'),owner,actual:actualShare,target:cap.minimum});
   if(kind==='restaurant'){
    const kitchen=sum(group.filter(c=>c.role==='kitchen')),dining=sum(group.filter(c=>c.role==='dining'));
    const actual=kitchen/Math.max(1,kitchen+dining),target=kitchenCapacityTarget(subtype);
@@ -66,7 +93,7 @@ const privateRoles=new Set(['bedroom','bathroom','half-bath','restroom','guest',
 const spine=new Set(['hallway','aisle']);
 const publicRoles=new Set(['living','dining','foyer','vestibule','reception','waiting','lobby','sales','checkout']);
 const classOf=(r:string)=>privateRoles.has(r)?'private':publicRoles.has(r)?'public':'service';
-const weights=(issues:ProgramIssue[])=>issues.reduce((s,i)=>s+(i.code==='missing-core'?100:i.code==='fragmented-role'?(i.count!-1)*(i.role==='kitchen'?90:24):Math.round((i.actual!-i.target!)*180)),0);
+const weights=(issues:ProgramIssue[])=>issues.reduce((s,i)=>s+(i.code==='missing-core'?100:i.code==='fragmented-role'?(i.count!-1)*(i.role==='kitchen'?90:24):Math.round(Math.abs(i.actual!-i.target!)*180)),0);
 export function repairFunctionalProgram(plan:Blueprint,subtype=''):Blueprint{
  // Ownership and suite entry topology are already authored; diagnose rather
  // than relocating them in this release.
@@ -79,6 +106,28 @@ export function repairFunctionalProgram(plan:Blueprint,subtype=''):Blueprint{
  const admissible=()=>inspectBlueprintProgram(b,subtype).filter(i=>i.code==='missing-core').every(i=>missing.includes(i.role));
  const cost=()=>weights(inspectBlueprintProgram(b,subtype))+missingCriticalRoomContacts(b).length*12+blueprintRelationshipCost(b)*.04;
  let best=cost(),changed=false;
+ // Restore a missing core activity only from surplus non-private rooms,
+ // without sacrificing any existing required activity or entrance/spine.
+ // Keep the original fallback if no safe substitution improves the program.
+ for(let pass=0;pass<2;pass++){
+  const missingNow=inspectBlueprintProgram(b,subtype).filter(i=>i.code==='missing-core');
+  let choice:{cell:Cell;role:string;score:number}|undefined;
+  const all=cellsOf(b);
+  for(const issue of missingNow)for(const cell of movable){
+   const old=cells[cell.r][cell.c]!;
+   if(all.filter(c=>c.role===old).length<2||privateRoles.has(old))continue;
+   for(const role of issue.role.split('|')){
+    // No new private room or wet room in the generic program pass.
+    if(privateRoles.has(role)||spine.has(role)||classOf(old)!==classOf(role))continue;
+    cells[cell.r][cell.c]=role;
+    const score=cost();
+    if(admissible()&&score<best-.01&&(!choice||score<choice.score-.01))choice={cell,role,score};
+    cells[cell.r][cell.c]=old;
+   }
+  }
+  if(!choice)break;
+  cells[choice.cell.r][choice.cell.c]=choice.role;best=choice.score;changed=true;
+ }
  // A bounded swap pass: preserve inventory and don't move across privacy or
  // public/service boundaries. Real doors and circulation remain compiler-owned.
  for(let pass=0;pass<3;pass++){
@@ -133,7 +182,7 @@ export function repairFunctionalProgram(plan:Blueprint,subtype=''):Blueprint{
   // it improves balance without fragmenting that remaining kitchen.
   for(let pass=0;pass<3;pass++){
    const all=cellsOf(b),ks=all.filter(c=>c.role==='kitchen');
-   if(ks.length<=1||!inspectBlueprintProgram(b,subtype).some(i=>i.code==='capacity-balance'))break;
+   if(ks.length<=1||!inspectBlueprintProgram(b,subtype).some(i=>i.code==='capacity-balance'&&i.role==='kitchen'))break;
    let choice:{cell:Cell;score:number}|undefined;
    for(const c of ks){
     if(c.r===b.front.row&&c.c===b.front.col||!all.some(o=>o.role==='dining'&&near(c,o)))continue;
@@ -168,6 +217,12 @@ export function inspectSiteProgram(site:Site):ProgramIssue[]{
   for(const role of rule.continuous){
    const count=new Set(zones.filter(z=>z.role===role).map(z=>z.spaceId)).size;
    if(count>1)out.push({code:'fragmented-role',role,owner,count});
+  }
+  const areaFor=(selected:readonly string[])=>site.rooms.filter(r=>zones.some(z=>selected.includes(z.role)&&z.roomIds.includes(r.id))).reduce((s,r)=>s+roomFloorArea(r),0);
+  if(structure==='PRIMARY'&&!(kind==='apartment'&&unit==='SHARED')&&!(kind==='motel'&&unit!=='SHARED')){
+   const cap=principalCapacity(kind,site.identity?.subtype??'');
+   const actual=areaFor(cap.roles)/Math.max(1,areaFor([...roles]));
+   if(actual+.025<cap.minimum)out.push({code:'capacity-balance',role:cap.roles.join('|'),owner,actual,target:cap.minimum});
   }
   if(kind==='restaurant'){
    const area=(role:string)=>site.rooms.filter(r=>zones.some(z=>z.role===role&&z.roomIds.includes(r.id))).reduce((s,r)=>s+roomFloorArea(r),0);
