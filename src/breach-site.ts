@@ -296,6 +296,11 @@ export function generateSite(seed:number,scale:SiteScale='standard',
   }
   return result;
  }
+ if(publicDesign){
+  // No modern candidate passed physical access. Keep the exact prior
+  // policy available; the SD6 corpus counts these explicitly as fallbacks.
+  return generateSite(seed,scale,undefined,encounterContext,{...generationOptions,publicDesign:false});
+ }
  throw new Error('Cannot generate connected '+kind+' site for seed '+seed+
   (failures.length?' (last: '+failures.at(-1)+')':''));
 }
