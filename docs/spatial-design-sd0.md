@@ -15,8 +15,8 @@ geometry, rendering, encounter selection, saved-map migrations or balance change
 
 ## Corpus
 Use explicit archetype, seed and scale with otherwise normal generateSite defaults.
-All 11 archetypes, small/medium/large, seeds 0–99 (3,300 cases). PR smoke uses
-seeds 0–2 (99 maps); full benchmark can be sharded by archetype and scale.
+All 11 archetypes, small/medium/large, seeds 0–99 (3,300 cases). A local smoke uses seeds 0–2 (99 maps); the PR workflow runs the full
+benchmark in eleven archetype shards.
 First three cases per stratum form the stable visual witness set (99), with an
 additional worst diagnostic witness per stratum. Export raw site and SVG for
 inspection; SVG is a schematic not a gameplay screenshot. Keep exact raw
@@ -43,7 +43,7 @@ architecturally perfect; exceptions and gameplay errors are retained.
   Timing is machine-dependent; no performance threshold until measured.
 - Use same corpus and generator options in future SD releases. Keep historical
   snapshots and baseline artifacts immutable. Compare against archived reports,
-  not a regenerated baseline on new main. PR smoke is not the full corpus.
+  not a regenerated baseline on new main. A local smoke is not the full corpus.
 
 ## Commands
 ```sh
