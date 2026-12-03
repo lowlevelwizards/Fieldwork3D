@@ -12,6 +12,10 @@ on:
       - 'scripts/compare-sd3-boundaries.mjs'
       - 'scripts/compare-sd4-circulation.mjs'
       - 'scripts/compare-sd5-residential.mjs'
+      - 'scripts/compare-sd6-public.mjs'
+      - 'tests/sd6-public-architecture.test.mjs'
+      - 'src/worldgen/public-program.ts'
+      - 'src/worldgen/public-furnishing.ts'
       - 'tests/sd5-residential.test.mjs'
       - 'src/worldgen/residential-program.ts'
       - 'src/worldgen/residential-furnishing.ts'
@@ -40,7 +44,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-audit --no-fund
-      - run: node --experimental-strip-types --test tests/sd0-spatial-baseline.test.mjs tests/sd1-spatial-design.test.mjs tests/sd2-functional-program.test.mjs tests/sd3-architectural-transitions.test.mjs tests/sd4-circulation.test.mjs tests/sd5-residential.test.mjs
+      - run: node --experimental-strip-types --test tests/sd0-spatial-baseline.test.mjs tests/sd1-spatial-design.test.mjs tests/sd2-functional-program.test.mjs tests/sd3-architectural-transitions.test.mjs tests/sd4-circulation.test.mjs tests/sd5-residential.test.mjs tests/sd6-public-architecture.test.mjs
   corpus:
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -91,6 +95,14 @@ jobs:
         run: |
           node --experimental-strip-types scripts/audit-sd0-spatial.mjs --samples "$SD0_SAMPLES" --kind "$SD0_KIND" --policy sd4 --out "artifacts/sd4-$SD0_KIND"
           node scripts/compare-sd5-residential.mjs "artifacts/sd4-$SD0_KIND/report.json" "artifacts/sd0-$SD0_KIND/report.json" "artifacts/sd0-$SD0_KIND/sd5-comparison.json"
+      - name: Compare identical public building seeds with SD5 policy
+        if: ${{ github.head_ref == 'sd6-public-architecture' && contains(fromJSON('["motel","retail","office","restaurant","clinic"]'), matrix.kind) }}
+        env:
+          SD0_SAMPLES: ${{ inputs.samples || '100' }}
+          SD0_KIND: ${{ matrix.kind }}
+        run: |
+          node --experimental-strip-types scripts/audit-sd0-spatial.mjs --samples "$SD0_SAMPLES" --kind "$SD0_KIND" --policy sd5 --out "artifacts/sd5-$SD0_KIND"
+          node scripts/compare-sd6-public.mjs "artifacts/sd5-$SD0_KIND/report.json" "artifacts/sd0-$SD0_KIND/report.json" "artifacts/sd0-$SD0_KIND/sd6-comparison.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -101,5 +113,6 @@ jobs:
             artifacts/sd2-${{ matrix.kind }}/
             artifacts/sd3-${{ matrix.kind }}/
             artifacts/sd4-${{ matrix.kind }}/
+            artifacts/sd5-${{ matrix.kind }}/
           retention-days: 90
           if-no-files-found: error
