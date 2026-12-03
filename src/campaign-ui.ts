@@ -2676,13 +2676,13 @@ export class CampaignScreen{
      (person.weaponConfiguration.build?matchingFamilyPreset(person.weaponConfiguration.build)?.name:undefined)??'Current weapon';
     const equipped=node('option','',currentName+' · EQUIPPED');
     equipped.value=person.weaponSerialId??'current';equipped.dataset.catalogName=currentName;
-    equipped.dataset.catalogDetail=equipmentRoleHint(person.weapon);
+    equipped.dataset.catalogDetail=equipmentRoleHint(person.weapon);equipped.dataset.gameplayRole=equipmentRoleHint(person.weapon);
     select.append(equipped);
     for(const choice of catalogWeaponIssueOptions(c,id)){
      const serial=choice.serialId.split(':').at(-1)??choice.serialId;
      const option=node('option','',choice.name+' · #'+serial+' · '+choice.condition+'%');
      option.value=choice.serialId;option.disabled=!choice.enabled;
-     option.dataset.catalogName=choice.name;option.dataset.catalogDetail='#'+serial+' · '+choice.condition+'% · '+equipmentRoleHint(choice.platform);
+     option.dataset.catalogName=choice.name;option.dataset.catalogDetail='#'+serial+' · '+choice.condition+'%';option.dataset.gameplayRole=equipmentRoleHint(choice.platform);
      select.append(option);
     }
     const shownPresets=new Set([current?.catalogBody,...catalogWeaponIssueOptions(c,id).map(choice=>ownedById.get(choice.serialId)?.catalogBody)]
@@ -3059,7 +3059,7 @@ export class CampaignScreen{
    };
    openClothing=()=>{selectBenchSlot('top');};
    const gallery=this.equipmentWorkspace.mountGallery(id,{
-    host:galleryRoot,sources:gallerySources,kit:person.loadout,
+    host:galleryRoot,sources:gallerySources,kit:person.loadout,weaponConfiguration:person.weaponConfiguration,handling:person.skills.handling,
     magazines:person.magazines,locked,
     renderModel:(slot,itemId)=>this.preview?.renderModelThumbnailAsync(thumbnailTarget(slot,itemId))??null,
     onAutoPack:()=>{
