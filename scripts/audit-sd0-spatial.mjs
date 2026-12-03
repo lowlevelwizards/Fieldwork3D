@@ -9,6 +9,7 @@ import {straightWorkApproach} from '../src/worldgen/operational-route-audit.ts';
 import {inspectScopedJourneys} from '../src/worldgen/scoped-human-journeys.ts';
 import {walkingNetwork} from '../src/worldgen/circulation-network.ts';
 import {inspectCirculationTopology,inspectWalkingPassages} from '../src/worldgen/circulation-quality.ts';
+import {inspectResidential} from '../src/worldgen/residential-audit.ts';
 import {describeBoundaries} from '../src/worldgen/architectural-boundaries.ts';
 import {inspectCounterInterfaces} from '../src/worldgen/service-counter-boundaries.ts';
 import {inspectSiteProgram} from '../src/worldgen/functional-program.ts';
@@ -41,14 +42,14 @@ function parse(args){
   else if(flag==='--out')options.out=value;
   else if(flag==='--kind'&&ARCHITECTURAL_FAMILIES.includes(value))options.kinds=[value];
   else if(flag==='--scale'&&scales.includes(value))options.scales=[value];
-  else if(flag==='--policy'&&['default','sd3','sd2','sd1','legacy'].includes(value))options.policy=value;
+  else if(flag==='--policy'&&['default','sd4','sd3','sd2','sd1','legacy'].includes(value))options.policy=value;
   else throw Error('unknown option '+flag+' '+value);
  }
  return options;
 }
 export function runCorpus(options){
  const {samples,out,kinds,scales,policy='default'}=options;
- const control=policy==='sd3'?{circulationDesign:false}:policy==='sd2'?{architecturalTransitions:false}:policy==='sd1'?{functionalProgram:false}:policy==='legacy'?{spatialDesign:false}:{};
+ const control=policy==='sd4'?{residentialDesign:false}:policy==='sd3'?{circulationDesign:false}:policy==='sd2'?{architecturalTransitions:false}:policy==='sd1'?{functionalProgram:false}:policy==='legacy'?{spatialDesign:false}:{};
  const cases=corpusCases(kinds,scales,samples);
  mkdirSync(join(out,'witnesses'),{recursive:true});
  const results=[],worst=new Map(),generation=[],inspection=[];
@@ -77,11 +78,12 @@ export function runCorpus(options){
    const circulationTopology=audit.circulationTopology??inspectCirculationTopology(walkingNetwork(site));
    const walkingPassages=audit.walkingPassages??inspectWalkingPassages(site);
    const gateCount=site.doors.filter(d=>d.id==='PROPERTY-GATE').length;
+   const residentialQuality=audit.residentialQuality??inspectResidential(site);
    const boundaryCounts={};
    for(const b of boundaries)for(const piece of b.pieces)boundaryCounts[piece.kind]=(boundaryCounts[piece.kind]??0)+1;
    const auditMs=performance.now()-started;inspection.push(auditMs);
    row={...c,id,status:'ok',fingerprint:fingerprint(site),family:site.planFamily??null,
-    generationMs,auditMs,metrics,audit,programIssues,boundaryCounts,scopedJourneys,circulationTopology,walkingPassages,gateCount,
+    generationMs,auditMs,metrics,audit,programIssues,boundaryCounts,scopedJourneys,circulationTopology,walkingPassages,gateCount,residentialQuality,
     alignedCounters:counters.filter(c=>c.customerClear&&c.staffClear).length};
    const severity=audit.errors.length*1000+metrics.observations.length*10+
     audit.missingWorkflowLinks.length*10+audit.humanJourneys.issues.length*5+
