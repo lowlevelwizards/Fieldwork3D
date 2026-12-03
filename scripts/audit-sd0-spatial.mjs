@@ -4,6 +4,11 @@ import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {performance} from 'node:perf_hooks';
 import {fileURLToPath} from 'node:url';
+import {withTemporarySiteGeometry,passable,route} from '../src/breach-core.ts';
+import {straightWorkApproach} from '../src/worldgen/operational-route-audit.ts';
+import {inspectScopedJourneys} from '../src/worldgen/scoped-human-journeys.ts';
+import {walkingNetwork} from '../src/worldgen/circulation-network.ts';
+import {inspectCirculationTopology,inspectWalkingPassages} from '../src/worldgen/circulation-quality.ts';
 import {describeBoundaries} from '../src/worldgen/architectural-boundaries.ts';
 import {inspectCounterInterfaces} from '../src/worldgen/service-counter-boundaries.ts';
 import {inspectSiteProgram} from '../src/worldgen/functional-program.ts';
@@ -36,14 +41,14 @@ function parse(args){
   else if(flag==='--out')options.out=value;
   else if(flag==='--kind'&&ARCHITECTURAL_FAMILIES.includes(value))options.kinds=[value];
   else if(flag==='--scale'&&scales.includes(value))options.scales=[value];
-  else if(flag==='--policy'&&['default','sd2','sd1','legacy'].includes(value))options.policy=value;
+  else if(flag==='--policy'&&['default','sd3','sd2','sd1','legacy'].includes(value))options.policy=value;
   else throw Error('unknown option '+flag+' '+value);
  }
  return options;
 }
 export function runCorpus(options){
  const {samples,out,kinds,scales,policy='default'}=options;
- const control=policy==='sd2'?{architecturalTransitions:false}:policy==='sd1'?{functionalProgram:false}:policy==='legacy'?{spatialDesign:false}:{};
+ const control=policy==='sd3'?{circulationDesign:false}:policy==='sd2'?{architecturalTransitions:false}:policy==='sd1'?{functionalProgram:false}:policy==='legacy'?{spatialDesign:false}:{};
  const cases=corpusCases(kinds,scales,samples);
  mkdirSync(join(out,'witnesses'),{recursive:true});
  const results=[],worst=new Map(),generation=[],inspection=[];
@@ -68,11 +73,15 @@ export function runCorpus(options){
    const programIssues=audit.functionalProgramIssues??inspectSiteProgram(site);
    const boundaries=audit.architecturalBoundaries??describeBoundaries(site);
    const counters=audit.counterInterfaces??inspectCounterInterfaces(site);
+   const scopedJourneys=audit.scopedJourneys??withTemporarySiteGeometry(site,()=>inspectScopedJourneys(site,passable,(a,b)=>straightWorkApproach(a,b,passable)?[b]:route(a,b)));
+   const circulationTopology=audit.circulationTopology??inspectCirculationTopology(walkingNetwork(site));
+   const walkingPassages=audit.walkingPassages??inspectWalkingPassages(site);
+   const gateCount=site.doors.filter(d=>d.id==='PROPERTY-GATE').length;
    const boundaryCounts={};
    for(const b of boundaries)for(const piece of b.pieces)boundaryCounts[piece.kind]=(boundaryCounts[piece.kind]??0)+1;
    const auditMs=performance.now()-started;inspection.push(auditMs);
    row={...c,id,status:'ok',fingerprint:fingerprint(site),family:site.planFamily??null,
-    generationMs,auditMs,metrics,audit,programIssues,boundaryCounts,
+    generationMs,auditMs,metrics,audit,programIssues,boundaryCounts,scopedJourneys,circulationTopology,walkingPassages,gateCount,
     alignedCounters:counters.filter(c=>c.customerClear&&c.staffClear).length};
    const severity=audit.errors.length*1000+metrics.observations.length*10+
     audit.missingWorkflowLinks.length*10+audit.humanJourneys.issues.length*5+
@@ -103,6 +112,12 @@ export function runCorpus(options){
    programCapacityIssueMaps:ok.filter(r=>r.programIssues?.some(i=>i.code==='capacity-balance')).length,
    boundaryCounts:ok.reduce((total,r)=>{for(const [k,n] of Object.entries(r.boundaryCounts))total[k]=(total[k]??0)+n;return total;},{}),
    alignedCounters:ok.reduce((n,r)=>n+r.alignedCounters,0),
+   journeyLegs:ok.reduce((n,r)=>n+r.scopedJourneys.attempted,0),
+   completedJourneyLegs:ok.reduce((n,r)=>n+r.scopedJourneys.completed,0),
+   privateTransitMaps:ok.filter(r=>r.scopedJourneys.legs.some(l=>l.privateTransit?.length)).length,
+   privateThroughMaps:ok.filter(r=>r.circulationTopology.privateThroughRooms.length).length,
+   walkingPassageIssueMaps:ok.filter(r=>r.walkingPassages.issues.some(i=>['blocked-flow','blocked-approach','pinched-threshold'].includes(i.kind))).length,
+   propertyGates:ok.reduce((n,r)=>n+r.gateCount,0),
    sharedSpaceCounts:ok.reduce((n,r)=>n+(r.audit.spatialDesign?.spaces.length??0),0),
    mobilityIssueMaps:ok.filter(r=>r.audit.designQuality.mobilityIssues>0).length,
    generationMs:summarizeTimes(rows.map(r=>r.generationMs)),auditMs:summarizeTimes(ok.map(r=>r.auditMs)),
