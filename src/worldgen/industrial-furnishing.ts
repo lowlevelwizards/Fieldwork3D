@@ -51,7 +51,7 @@ function score(role:string,o:Obstacle,r:Room,prior:readonly Obstacle[]):number{
  const dist=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
  const target=prior.filter(p=>related[o.fixture??'']?.includes(p.fixture??'')).sort((a,b)=>dist(a,o)-dist(b,o))[0];
  if(target)return Math.abs(dist(target,o)-55)*.35+edge*.15;
- if(o.fixture==='vehicle-lift')return dist(center,o)*.25+(r.w>r.h?o.w<o.h:o.h<o.w?true:false)*6;
+ if(o.fixture==='vehicle-lift')return dist(center,o)*.25+Number(r.w>r.h?o.w<o.h:o.h<o.w)*6;
  // Storage faces the clear middle, repeated banks align parallel to it.
  if(['rack','shelf','tool-rack'].includes(o.fixture??''))return edge*.7-10*(f.x*(center.x-o.x)+f.y*(center.y-o.y))/Math.max(1,dist(center,o));
  return edge*.55;
