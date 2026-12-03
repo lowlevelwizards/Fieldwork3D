@@ -199,7 +199,7 @@ export function createMedicalOrderHandler(port:OrderExecutionPort){
     }
     const access=deployedEquipmentAccess(a,'medical');
     if(a.unifiedCarry&&!Number.isFinite(access)){failCurrentOrder(s,a,n,'MEDICAL STORAGE UNAVAILABLE');return true;}
-    const duration=treatmentDuration(supply)+(Number.isFinite(access)?access:0);
+    const duration=treatmentDuration(supply,a.careerMedicalProficiency)+(Number.isFinite(access)?access:0);
     a.actionTimer+=dt;
     a.treatmentActive=true;
     a.treatmentProgress=Math.min(1,a.actionTimer/duration);
