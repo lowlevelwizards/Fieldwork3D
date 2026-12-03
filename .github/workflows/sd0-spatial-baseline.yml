@@ -1,0 +1,53 @@
+name: SD0 spatial baseline
+on:
+  pull_request:
+    paths:
+      - 'scripts/audit-sd0-spatial.mjs'
+      - 'scripts/sd0-spatial-metrics.mjs'
+      - 'tests/sd0-spatial-baseline.test.mjs'
+      - '.github/workflows/sd0-spatial-baseline.yml'
+  workflow_dispatch:
+    inputs:
+      samples:
+        description: Samples per size and archetype (1–100)
+        required: true
+        default: '100'
+        type: string
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: node --experimental-strip-types --test tests/sd0-spatial-baseline.test.mjs
+  corpus:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [house, townhouse, apartment, retail, office, garage, warehouse, restaurant, motel, utility, clinic]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - name: Generate and inspect all three scales
+        env:
+          SD0_SAMPLES: ${{ inputs.samples || '100' }}
+          SD0_KIND: ${{ matrix.kind }}
+        run: node --experimental-strip-types scripts/audit-sd0-spatial.mjs --samples "$SD0_SAMPLES" --kind "$SD0_KIND" --out "artifacts/sd0-$SD0_KIND"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sd0-${{ matrix.kind }}
+          path: artifacts/sd0-${{ matrix.kind }}/
+          retention-days: 90
+          if-no-files-found: error
