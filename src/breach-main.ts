@@ -1693,6 +1693,7 @@ function commitPointerRelease(e:PointerEvent,p:TacticalPointer,
 }
 entryMapPicker=createBreachEntryMapPicker({
   getPlacements:id=>deploymentPlacements(state,id),
+  getCurrentPlacements:()=>team(state).map(a=>({id:a.id,p:{...a.p},heading:a.heading,posture:a.posture})),
   validatePlacements:(id,placements)=>validDeploymentPlacements(state,id,placements),
   operatorName:id=>team(state).find(a=>a.id===id)?.name??id,
   getSite:()=>state.site??null,
