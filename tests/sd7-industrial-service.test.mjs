@@ -6,7 +6,7 @@ import {industrialFixtureLegal,industrialAccessReservations,inspectIndustrialAcc
 import {inspectIndustrialArchitecture} from '../src/worldgen/industrial-architecture-audit.ts';
 import {generateSite} from '../src/breach-site.ts';
 import {auditSite} from '../src/breach-site-audit.ts';
-import {roomContainsRectangle} from '../src/worldgen/room-footprint.ts';
+import {roomContainsRectangle,roomContainsPoint} from '../src/worldgen/room-footprint.ts';
 import {circulationReservations,overlapsCirculationReservation} from '../src/worldgen/circulation-reservations.ts';
 const room=(id,purpose,x=100,y=100,w=240,h=220)=>({id,purpose,x,y,w,h,kind:'room',zoneId:id,tone:0});
 const sample=(kind,rooms)=>({seed:1,archetype:kind,industrialDesign:1,spatialDesign:1,functionalProgram:1,architecturalTransitions:1,circulationDesign:1,rooms,walls:[],doors:[],openings:[],windows:[],cover:[],spawn:[{x:20,y:20}],enemies:[],entrance:{x:20,y:20},objective:{x:20,y:20},extract:{x:20,y:20},bounds:{minX:0,minY:0,maxX:900,maxY:900}});
@@ -55,7 +55,13 @@ test('industrial generation remains deterministic and reports policy adoption',(
   const s=generateSite(seed,'medium',undefined,{},options);
   assert.deepEqual(auditSite(s).errors,[]);assert.deepEqual(s,generateSite(seed,'medium',undefined,{},options));
   const q=inspectIndustrialArchitecture(s);assert.ok(q.groups.length);
-  if(s.industrialDesign===1){modern++;assert.ok(auditSite(s).industrialQuality);}
+  if(s.industrialDesign===1){modern++;assert.ok(auditSite(s).industrialQuality);
+   for(const d of s.doors.filter(d=>d.id==='SHUTTER')){
+    const dx=d.b.x-d.a.x,dy=d.b.y-d.a.y,n=Math.hypot(dx,dy),p={x:(d.a.x+d.b.x)/2,y:(d.a.y+d.b.y)/2};
+    const sides=[-1,1].map(sign=>s.rooms.some(r=>roomContainsPoint(r,{x:p.x-dy/n*17*sign,y:p.y+dx/n*17*sign})));
+    assert.equal(sides.filter(Boolean).length,1,'loading shutter must be exterior');
+   }
+  }
   assert.equal(generateSite(seed,'medium',undefined,{}, {...options,industrialDesign:false}).industrialDesign,undefined);
  }
  assert.ok(modern>=2);
