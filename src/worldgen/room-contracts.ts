@@ -60,12 +60,20 @@ export const ROOM_CONTRACTS:Readonly<Record<string,RoomContract>>={
  supply:contract([['shelf','cabinet']],['cart'],[]),
  hallway:contract([],[],[])
 };
+/** New-generation contract overrides. Historical geometry is never upgraded. */
+export function roomContractFor(site:Pick<Site,'spatialDesign'>,role:string):RoomContract|undefined{
+ if(site.spatialDesign===1){
+  if(role==='aisle')return contract([],[],[]);
+  if(role==='foyer'||role==='vestibule')return contract([],[],['entry-bench','shoe-cubby','coat-rack']);
+ }
+ return ROOM_CONTRACTS[role];
+}
 export type RoomContractResult={
  zoneId:string;roomIds:string[];purpose:string;
  present:string[];missing:string[][];missingExpected:string[];
  complete:boolean;
 };
-export function assessRoomContracts(site:Pick<Site,'rooms'|'cover'>):RoomContractResult[]{
+export function assessRoomContracts(site:Pick<Site,'rooms'|'cover'|'spatialDesign'>):RoomContractResult[]{
  const zones=new Map<string,typeof site.rooms>();
  for(const r of site.rooms){
   if(r.kind==='hall')continue;
@@ -75,7 +83,7 @@ export function assessRoomContracts(site:Pick<Site,'rooms'|'cover'>):RoomContrac
  }
  return [...zones].map(([zoneId,rooms])=>{
   const purpose=rooms[0]?.purpose??'storage';
-  const contract=ROOM_CONTRACTS[purpose]??ROOM_CONTRACTS.storage;
+  const contract=roomContractFor(site,purpose)??ROOM_CONTRACTS.storage;
   const present=[...new Set(site.cover.filter(o=>o.fixture&&o.fixture!=='window-sill'&&o.fixture!=='glass-barrier'&&
     rooms.some(r=>o.x>r.x&&o.x<r.x+r.w&&o.y>r.y&&o.y<r.y+r.h&&(!r.polygon||roomContainsPoint(r,o))))
     .map(o=>o.fixture!))];
