@@ -4,6 +4,7 @@ import {operationBrief} from '../breach-operations.ts';
 import {resolvedMissionPopulation} from '../breach-mission-semantics.ts';
 import {threatGroupFacts} from './threat-dossier.ts';
 import type {MissionTruth} from './briefing-types.ts';
+import {environmentReport} from '../equipment-operation-environment.ts';
 
 export function compileMissionFacts(
   s:Session,opts:{entryId?:string;contractRisk?:1|2|3}={}
@@ -21,6 +22,8 @@ export function compileMissionFacts(
     encounterProfile:encounter?.profile??'unknown',
     risk,riskFromContract:opts.contractRisk!==undefined,
     intelMode:s.intel.mode,roomCount:site?.rooms.length??0,
+    ...(s.sitePower?.ambientModel==='room-aware'&&!s.started?
+      {environment:environmentReport(s.lightingMode,s.sitePower)}:{}),
     threatGroups:threatGroupFacts(s.operators),
     hostileCount:population.hostileCount,armedProfileCount:population.armedProfileCount,
     activeCivilianCount:population.activeCivilianCount,
