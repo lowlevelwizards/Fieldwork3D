@@ -11,7 +11,8 @@ export function advanceNpcMorale(morale:number,suppression:number,dt:number,
  const composure=identity?Math.max(0,Math.min(1,identity.composure)):.5;
  const recovery=.006*(.8+.4*composure);
  const pressure=suppression>.65?.075*(1.25-.5*composure):0;
- return Math.max(0,Math.min(1,morale+Math.max(0,dt)*(recovery-pressure)));
+ const elapsed=Math.max(0,dt);
+ return Math.max(0,Math.min(1,morale+elapsed*recovery-elapsed*pressure));
 }
 export type MoraleContext={nearbyAllies?:number;motivation?:AiMotivation;
  recentlySeenThreats?:number;retreatBlocked?:boolean};
