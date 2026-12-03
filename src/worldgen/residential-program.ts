@@ -57,7 +57,7 @@ export function refineResidentialProgram(plan:Blueprint,scale:SiteScale):Bluepri
  const minima:Record<string,[number,number]>={bedroom:[138,140],bathroom:[132,138],kitchen:[138,132],studio:[150,145],dining:[125,120]};
  const widths=plan.widths.map((w,x)=>{
   if(cells.some(row=>row[x]==='hallway'||row[x]==='aisle'))return w;
-  return Math.max(w,Math.min(w+24,...[Infinity]),Math.min(w+28,Math.max(w,...cells.map(row=>minima[row[x]??'']?.[0]??0))));
+  return Math.max(w,Math.min(w+28,Math.max(w,...cells.map(row=>minima[row[x]??'']?.[0]??0))));
  });
  // Do not expand an unrelated bay simply because it has a residential role.
  for(let x=0;x<widths.length;x++)if(!cells.some(row=>minima[row[x]??'']))widths[x]=plan.widths[x];
