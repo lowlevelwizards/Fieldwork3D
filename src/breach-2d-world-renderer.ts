@@ -16,7 +16,7 @@ import {previewKnownDoorSwing} from './breach-door-swing-preview.ts';
 import {spatialSurfaceKnown,spatialSurfaceState,windowPresentationKnown,windowCoveringPresentationKnown} from './breach-presentation.ts';
 import {windowApertureSegment} from './worldgen/window-geometry-contract.ts';
 import {doorKnown} from './breach-intel.ts';
-import {lightingPresentation} from './equipment-lighting-presentation.ts';
+import {lightingPresentation,exteriorLightingMode} from './equipment-lighting-presentation.ts';
 import {roomAwareLighting,roomShadeOpacity} from './equipment-room-daylight.ts';
 import {roomBoundary} from './worldgen/room-footprint.ts';
 import {fixtureLightingVisuals,fixtureVisualColor} from './equipment-lighting-visuals.ts';
@@ -371,7 +371,7 @@ type Beam2DSessionCache={
 const beam2DBySession=new WeakMap<Session,Beam2DSessionCache>();
 function renderLightingMood2D(){
   const state=getState();
- const mood=lightingPresentation(state.lightingMode);
+ const mood=lightingPresentation(exteriorLightingMode(state.lightingMode,roomAwareLighting(state)));
  const roomShade=roomAwareLighting(state)?roomShadeOpacity(state.lightingMode):0;
  if(mood.floorTint<=0&&roomShade<=0)return;
  draw.save();
