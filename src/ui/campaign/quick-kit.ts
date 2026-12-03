@@ -29,38 +29,45 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
  const serial=c.inventory.serializedWeapons?.find(w=>w.id===p.weaponSerialId);
  const weaponName=serial?ownedCatalogWeaponName(serial):
   (p.weaponConfiguration.build?matchingFamilyPreset(p.weaponConfiguration.build)?.name:undefined)??p.weapon.toUpperCase();
- const choices=catalogWeaponIssueOptions(c,p.id);
+ const equipped={value:p.weaponSerialId??'current',label:weaponName,hint:'Equipped'};
  field('WEAPON',fieldworkSelect({
-  label:'Change weapon for '+p.callsign,value:p.weaponSerialId??'current',
-  choices:[{value:p.weaponSerialId??'current',label:weaponName,hint:'Equipped'},
-   ...choices.map(w=>({value:w.serialId,label:w.name,hint:w.condition+'% condition',disabled:!w.enabled}))],
+  label:'Change weapon for '+p.callsign,value:equipped.value,
+  choices:[equipped],controlledLabel:true,
+  choicesOnOpen:()=>[equipped,...catalogWeaponIssueOptions(c,p.id)
+   .filter(w=>w.serialId!==equipped.value)
+   .map(w=>({value:w.serialId,label:w.name,
+    hint:'#'+(w.serialId.split(':').at(-1)??w.serialId)+' · '+w.condition+'% condition'+
+     (w.enabled?'':' · Unavailable for issue'),disabled:!w.enabled}))],
   onChange:serialId=>actions.equipCatalogWeapon(p.id,serialId)
  }));
  for(const [slot,label] of [['armor','ARMOR'],['utility','TOOL']] as const){
   const current=p.loadout.slots[slot];
-  const options=itemsForSlot(slot).map(item=>({
+  const currentChoice={value:current,label:itemDefinition(current)?.name??current,disabled:false,hint:'Equipped'};
+  const options=()=>itemsForSlot(slot).map(item=>({
    value:item.id,label:item.name,
    disabled:item.id!==current&&equipCampaignGear(c,p.id,slot,item.id,actions.carryMode)===c,
    hint:item.id===current?'Equipped':item.massKg.toFixed(1)+' kg'
-  }));
-  if(!options.some(o=>o.value===current))options.unshift({
-   value:current,label:itemDefinition(current)?.name??current,disabled:false,hint:'Equipped'
-  });
+  })).sort((a,b)=>Number(a.disabled)-Number(b.disabled));
   field(label,fieldworkSelect({label:'Change '+label.toLowerCase()+' for '+p.callsign,
-   value:current,choices:options,onChange:value=>actions.equipGear(p.id,slot,value)}));
+   value:current,choices:[currentChoice],controlledLabel:true,
+   choicesOnOpen:()=>{const rows=options();if(!rows.some(o=>o.value===current))rows.unshift(currentChoice);
+    return rows.map(o=>o.disabled?{...o,hint:o.hint+' · Not eligible or does not fit'}:o);},
+   onChange:value=>actions.equipGear(p.id,slot,value)}));
  }
  const inventory=p.loadout.fieldInventory??initialFieldInventory(p.loadout);
  for(const kind of ['flashbang','wedge'] as const){
   if(kind==='wedge'&&p.loadout.slots.utility!=='utility-wedge')continue;
   const current=fieldQuantity(inventory,kind);
   const max=Math.max(current,FIELD_ITEMS[kind].maxPerOperator);
-  const options=Array.from({length:max+1},(_,count)=>({
+  const options=()=>Array.from({length:max+1},(_,count)=>({
    value:String(count),label:String(count),hint:count===current?'Carried':undefined,
    disabled:count!==current&&equipCampaignFieldInventory(c,p.id,
     replaceFieldQuantity(inventory,kind,count),actions.carryMode)===c
   }));
   field(kind==='flashbang'?'FLASHBANGS':'WEDGES',fieldworkSelect({
-   label:'Change '+FIELD_ITEMS[kind].name+' quantity for '+p.callsign,value:String(current),choices:options,
+   label:'Change '+FIELD_ITEMS[kind].name+' quantity for '+p.callsign,value:String(current),
+   choices:[{value:String(current),label:String(current),hint:'Carried'}],controlledLabel:true,
+   choicesOnOpen:()=>options().map(o=>o.disabled?{...o,hint:'Stock or carry limit'}:o),
    onChange:value=>actions.equipFieldInventory(p.id,replaceFieldQuantity(inventory,kind,Number(value)))
   }));
  }
