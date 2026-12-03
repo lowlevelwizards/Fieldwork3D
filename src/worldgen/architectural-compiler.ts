@@ -385,8 +385,12 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
   if(length<(industrial?135:142))return null;
   const p={x:(wall.a.x+wall.b.x)/2,y:(wall.a.y+wall.b.y)/2};
   const vx=(wall.b.x-wall.a.x)/length,vy=(wall.b.y-wall.a.y)/length;
-  const inward=interior({x:p.x-vy*17,y:p.y+vx*17})??
-    interior({x:p.x+vy*17,y:p.y-vx*17});
+  const left=interior({x:p.x-vy*17,y:p.y+vx*17});
+  const right=interior({x:p.x+vy*17,y:p.y-vx*17});
+  // A new industrial shipping or vehicle threshold must connect the work
+  // area to exterior space; never turn an arbitrary internal wall into a dock.
+  if(industrialDesign&&!!left===!!right)return null;
+  const inward=left??right;
   const roleIndex=openPreferred.indexOf(inward?.role??'');
   if(roleIndex<0||Math.hypot(p.x-frontMid.x,p.y-frontMid.y)<
     (['garage','warehouse','utility'].includes(kind)?76:78))return null;
