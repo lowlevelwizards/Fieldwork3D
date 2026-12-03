@@ -13,6 +13,7 @@ import {relatedFurniturePositions} from './room-composition.ts';
 import {activityClusterCandidates} from './activity-clusters.ts';
 import {withinOptionalFurnitureBudget} from './furniture-density.ts';
 import {optionalOperationalFixtures} from './archetype-operational-variants.ts';
+import {alignServiceBoundaries} from './service-counter-boundaries.ts';
 import {orientFurnishings} from './prop-orientation.ts';
 import {roomContractFor} from './room-contracts.ts';
 import {recoverRoomEssentials} from './room-essential-recovery.ts';
@@ -484,6 +485,6 @@ export function furnishRooms(site:Site,seed:number):Site{
  }
  const completed=recoverRoomEssentials(site,output);
  return {...placeServiceQueues({...site,
-  cover:orientFurnishings(site,completed.cover)}),
+  cover:alignServiceBoundaries(site,orientFurnishings(site,completed.cover))}),
   furnishingIssues:[...furnishingIssues,...completed.issues]};
 }
