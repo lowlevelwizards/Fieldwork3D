@@ -83,6 +83,17 @@ test('property gates have physical clearance or omit an optional invalid install
  const blocked={...s,cover:[{x:620,y:550,w:260,h:120,fixture:'shed'}]};
  assert.equal(addSecurityPerimeter(blocked,0).doors.length,0);
 });
+test('shallow exterior approach can turn alongside a real fence, but still requires a swept lane',()=>{
+ const s=site();s.exteriorZones=[{id:'rear-property',x:620,y:48,w:260,h:74}];
+ const next=addSecurityPerimeter(s,0);
+ const gate=next.doors.find(d=>d.id==='PROPERTY-GATE');
+ assert.ok(gate,'a shallow exterior strip with lateral clearance must retain its gate');
+ const local={...next,doors:[gate]};
+ assert.equal(auditTacticalMobility(local).blockedFlow,0);
+ assert.ok(auditTacticalMobility({...local,circulationDesign:undefined}).blockedFlow>0,'legacy straight-depth measurement is not the same as a physically swept gate approach');
+ const obstruction={...local,cover:[...local.cover,{x:620,y:25,w:110,h:28,fixture:'shed'}]};
+ assert.ok(auditTacticalMobility(obstruction).blockedFlow+auditTacticalMobility(obstruction).blockedApproaches>0);
+});
 test('production defaults to SD4 and retains explicit SD3 policy',()=>{
  for(const [kind,seed] of [['house',0],['restaurant',6],['motel',43],['office',3]]){
   const options={archetype:kind};
