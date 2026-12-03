@@ -3,6 +3,7 @@
  * segments, room-appropriate single-door apertures, and purposeful connected circulation.
  * One purpose can occupy an L-shaped union of several rectangular cells.
  */
+import {refineIndustrialProgram,industrialContactPreference} from './industrial-program.ts';
 import {refinePublicProgram,publicContactPreference} from './public-program.ts';
 import {refineResidentialProgram} from './residential-program.ts';
 import {repairFunctionalProgram} from './functional-program.ts';
@@ -101,7 +102,7 @@ function cutPaired(wall:Segment,id:string,walls:Segment[],doors:Door[],fraction=
 }
 export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
  scale:SiteScale='expanded',subtype='',mission?:OperationKind,
- expandedDoorFamilies=scale==='large',architecturalDiversity=true,spatialDesign=false,functionalProgram=false,architecturalTransitions=false,circulationDesign=false,residentialDesign=false,publicDesign=false):Site{
+ expandedDoorFamilies=scale==='large',architecturalDiversity=true,spatialDesign=false,functionalProgram=false,architecturalTransitions=false,circulationDesign=false,residentialDesign=false,publicDesign=false,industrialDesign=false):Site{
  const baseline=architecturalBlueprint(kind,seed);
  const selected:Blueprint=kind==='apartment'?apartmentUnitBlueprint(seed,scale,architecturalDiversity):
    scale==='small'||scale==='large'?sizedBlueprint(kind,seed,scale,baseline,architecturalDiversity):baseline;
@@ -127,7 +128,7 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
  // Compact buildings use the identical architectural grammar, with smaller
  // habitable rooms while preserving the minimum operator aperture clearance.
  const fitted=functionalProgram?repairFunctionalProgram(authored,subtype,scale):authored;
- const coherent=residentialDesign?refineResidentialProgram(fitted,scale):publicDesign?refinePublicProgram(fitted,scale):fitted;
+ const coherent=residentialDesign?refineResidentialProgram(fitted,scale):publicDesign?refinePublicProgram(fitted,scale):industrialDesign?refineIndustrialProgram(fitted,scale):fitted;
  const basePlan:Blueprint=scale!=='standard'?coherent:{
   ...coherent,
   family:coherent.family+' / compact',
@@ -188,7 +189,7 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
   const salesCashier=openRetailCheckout&&
     [c.role,neighbor.role].sort().join('|')==='checkout|sales';
   internal.push({a,b:i,wall,length:span(wall),orientation,
-   score:weight(c,neighbor,rng,circulationStyle,kind)+(publicDesign?publicContactPreference(kind,c.role,neighbor.role):0)-
+   score:weight(c,neighbor,rng,circulationStyle,kind)+(publicDesign?publicContactPreference(kind,c.role,neighbor.role):industrialDesign?industrialContactPreference(kind,c.role,neighbor.role):0)-
     (hubRole&&c.role!==neighbor.role&&(c.role===hubRole||neighbor.role===hubRole)?32:0),
    free:straight(c,neighbor)||salesCashier||
     (spatialDesign&&architecturalDiversity&&permitsMixedUseSeam(kind,c.room,neighbor.room,span(wall),seed)),selected:false});
@@ -384,8 +385,12 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
   if(length<(industrial?135:142))return null;
   const p={x:(wall.a.x+wall.b.x)/2,y:(wall.a.y+wall.b.y)/2};
   const vx=(wall.b.x-wall.a.x)/length,vy=(wall.b.y-wall.a.y)/length;
-  const inward=interior({x:p.x-vy*17,y:p.y+vx*17})??
-    interior({x:p.x+vy*17,y:p.y-vx*17});
+  const left=interior({x:p.x-vy*17,y:p.y+vx*17});
+  const right=interior({x:p.x+vy*17,y:p.y-vx*17});
+  // A new industrial shipping or vehicle threshold must connect the work
+  // area to exterior space; never turn an arbitrary internal wall into a dock.
+  if(industrialDesign&&!!left===!!right)return null;
+  const inward=left??right;
   const roleIndex=openPreferred.indexOf(inward?.role??'');
   if(roleIndex<0||Math.hypot(p.x-frontMid.x,p.y-frontMid.y)<
     (['garage','warehouse','utility'].includes(kind)?76:78))return null;
@@ -478,6 +483,7 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
    ...(circulationDesign?{circulationDesign:1 as const}:{}),
    ...(residentialDesign?{residentialDesign:1 as const}:{}),
    ...(publicDesign?{publicDesign:1 as const}:{}),
+   ...(industrialDesign?{industrialDesign:1 as const}:{}),
    ...(expandedDoorFamilies?{expandedDoorFamilies:true as const}:{}),
    planFamily:family,programLocked:true,circulationStyle,
    rooms:cells.map(c=>c.room),walls,doors,openings,cover:[],units,

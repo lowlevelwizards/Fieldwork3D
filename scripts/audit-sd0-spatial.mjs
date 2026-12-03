@@ -9,6 +9,7 @@ import {straightWorkApproach} from '../src/worldgen/operational-route-audit.ts';
 import {inspectScopedJourneys} from '../src/worldgen/scoped-human-journeys.ts';
 import {walkingNetwork} from '../src/worldgen/circulation-network.ts';
 import {inspectCirculationTopology,inspectWalkingPassages} from '../src/worldgen/circulation-quality.ts';
+import {inspectIndustrialArchitecture} from '../src/worldgen/industrial-architecture-audit.ts';
 import {inspectPublicArchitecture} from '../src/worldgen/public-architecture-audit.ts';
 import {inspectResidential} from '../src/worldgen/residential-audit.ts';
 import {describeBoundaries} from '../src/worldgen/architectural-boundaries.ts';
@@ -43,14 +44,14 @@ function parse(args){
   else if(flag==='--out')options.out=value;
   else if(flag==='--kind'&&ARCHITECTURAL_FAMILIES.includes(value))options.kinds=[value];
   else if(flag==='--scale'&&scales.includes(value))options.scales=[value];
-  else if(flag==='--policy'&&['default','sd5','sd4','sd3','sd2','sd1','legacy'].includes(value))options.policy=value;
+  else if(flag==='--policy'&&['default','sd6','sd5','sd4','sd3','sd2','sd1','legacy'].includes(value))options.policy=value;
   else throw Error('unknown option '+flag+' '+value);
  }
  return options;
 }
 export function runCorpus(options){
  const {samples,out,kinds,scales,policy='default'}=options;
- const control=policy==='sd5'?{publicDesign:false}:policy==='sd4'?{residentialDesign:false,publicDesign:false}:policy==='sd3'?{circulationDesign:false}:policy==='sd2'?{architecturalTransitions:false}:policy==='sd1'?{functionalProgram:false}:policy==='legacy'?{spatialDesign:false}:{};
+ const control=policy==='sd6'?{industrialDesign:false}:policy==='sd5'?{publicDesign:false,industrialDesign:false}:policy==='sd4'?{residentialDesign:false,publicDesign:false,industrialDesign:false}:policy==='sd3'?{circulationDesign:false}:policy==='sd2'?{architecturalTransitions:false}:policy==='sd1'?{functionalProgram:false}:policy==='legacy'?{spatialDesign:false}:{};
  const cases=corpusCases(kinds,scales,samples);
  mkdirSync(join(out,'witnesses'),{recursive:true});
  const results=[],worst=new Map(),generation=[],inspection=[];
@@ -81,11 +82,12 @@ export function runCorpus(options){
    const gateCount=site.doors.filter(d=>d.id==='PROPERTY-GATE').length;
    const residentialQuality=audit.residentialQuality??inspectResidential(site);
    const publicQuality=audit.publicQuality??inspectPublicArchitecture(site);
+   const industrialQuality=audit.industrialQuality??inspectIndustrialArchitecture(site);
    const boundaryCounts={};
    for(const b of boundaries)for(const piece of b.pieces)boundaryCounts[piece.kind]=(boundaryCounts[piece.kind]??0)+1;
    const auditMs=performance.now()-started;inspection.push(auditMs);
    row={...c,id,status:'ok',fingerprint:fingerprint(site),family:site.planFamily??null,
-    generationMs,auditMs,metrics,audit,programIssues,boundaryCounts,scopedJourneys,circulationTopology,walkingPassages,gateCount,residentialQuality,publicQuality,publicPolicy:site.publicDesign===1,
+    generationMs,auditMs,metrics,audit,programIssues,boundaryCounts,scopedJourneys,circulationTopology,walkingPassages,gateCount,residentialQuality,publicQuality,publicPolicy:site.publicDesign===1,industrialQuality,industrialPolicy:site.industrialDesign===1,
     alignedCounters:counters.filter(c=>c.customerClear&&c.staffClear).length};
    const severity=audit.errors.length*1000+metrics.observations.length*10+
     audit.missingWorkflowLinks.length*10+audit.humanJourneys.issues.length*5+

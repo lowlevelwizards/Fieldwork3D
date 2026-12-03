@@ -51,7 +51,7 @@ function compositionScore(role:string,o:Obstacle,r:Room,prior:readonly Obstacle[
 }
 type State={items:Obstacle[];score:number;fulfilled:number};
 export type PrimaryComposition={rooms:Room[];recipe:readonly (readonly string[])[];required:number};
-export type CompositionPolicy={groups:PrimaryComposition[];score?:(role:string,o:Obstacle,r:Room,prior:readonly Obstacle[])=>number;legal?:(r:Room,o:Obstacle,all:readonly Obstacle[])=>boolean;};
+export type CompositionPolicy={groups:PrimaryComposition[];alternativePenalty?:number;score?:(role:string,o:Obstacle,r:Room,prior:readonly Obstacle[])=>number;legal?:(r:Room,o:Obstacle,all:readonly Obstacle[])=>boolean;};
 export function planResidentialFurnishing(site:Site,existing:readonly Obstacle[]):Obstacle[]{
  if(site.residentialDesign!==1||!isResidential(site.archetype))return [];
  return planPrimaryCompositions(site,existing,{groups:residentialZones(site).map(rooms=>({rooms,recipe:groups[rooms[0].purpose!],required:requiredCount[rooms[0].purpose!]}))});
@@ -111,7 +111,7 @@ export function planPrimaryCompositions(site:Site,existing:readonly Obstacle[],p
       const owner=rooms.find(q=>inside(q,p));
       return !owner||(!requiresServiceApproach(p.fixture)||!fixtureServiceClear(owner,p,[...occupied,...s.items])||fixtureServiceClear(owner,p,surrounding))&&(!policy.legal||!policy.legal(owner,p,[...occupied,...s.items])||policy.legal(owner,p,surrounding));
      });
-    }).map(({o,r})=>({o,score:(policy.score??compositionScore)(role,o,r,prior)})).sort((a,b)=>a.score-b.score).slice(0,8);
+    }).map(({o,r})=>({o,score:(policy.score??compositionScore)(role,o,r,prior)+(policy.alternativePenalty??0)*Math.max(0,alternatives.indexOf(o.fixture??''))})).sort((a,b)=>a.score-b.score).slice(0,8);
     for(const {o,score} of ranked)next.push({items:[...s.items,o],score:s.score+score,fulfilled:s.fulfilled+Number(index<required)});
    }
    states=next.sort((a,b)=>b.fulfilled-a.fulfilled||a.score-b.score||b.items.length-a.items.length).slice(0,8);
