@@ -50,9 +50,17 @@ jobs:
         run: |
           mkdir -p artifacts/step4
           ln -s "$PWD/node_modules" step4-base/node_modules
+          set +e
           (cd step4-base && EA_REVISION=d753c4ff30f54b995b59fd55bd07081cf180de42 EA_OUTPUT="$GITHUB_WORKSPACE/artifacts/step4/base.json" node --experimental-strip-types scripts/audit-ea0-enemy-baseline.mjs --quick)
+          base_status=$?
           EA_REVISION="$GITHUB_SHA" EA_OUTPUT=artifacts/step4/candidate.json node --experimental-strip-types scripts/audit-ea0-enemy-baseline.mjs --quick
+          candidate_status=$?
           EA_REVISION="$GITHUB_SHA" EA_OUTPUT=artifacts/step4/repeat.json node --experimental-strip-types scripts/audit-ea0-enemy-baseline.mjs --quick
+          repeat_status=$?
+          set -e
+          echo "Original physical harness exit: base=$base_status candidate=$candidate_status repeat=$repeat_status"
+          test "$candidate_status" -eq "$repeat_status"
+          if [ "$base_status" -eq 0 ]; then test "$candidate_status" -eq 0; fi
           node scripts/verify-step4-behavior-pair.mjs artifacts/step4/base.json artifacts/step4/candidate.json artifacts/step4/repeat.json artifacts/step4/pair.json
           node scripts/compare-ea-baseline.mjs artifacts/step4/base.json artifacts/step4/candidate.json artifacts/step4/metrics.json
       - uses: actions/upload-artifact@v4
