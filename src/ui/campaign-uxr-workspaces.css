@@ -820,7 +820,7 @@
 .campaign-hierarchy-briefing .campaign-preflight-primary .campaign-preflight-field>span{font-size:11px;letter-spacing:.055em;font-weight:800;color:var(--cx-muted)}
 .campaign-hierarchy-briefing [data-briefing-role="situation"] p{font-size:14px;color:var(--cx-heading)}
 .campaign-hierarchy-briefing .campaign-preflight-primary [data-briefing-role="objective"]{background:rgba(164,195,151,.08);border-left:3px solid var(--cx-action);padding:8px 10px}
-.campaign-hierarchy-briefing [data-briefing-role="objective"]>span{color:var(--cx-action)}
+.campaign-hierarchy-briefing .campaign-preflight-primary [data-briefing-role="objective"]>span{color:var(--cx-action)}
 .campaign-hierarchy-briefing [data-briefing-role="objective"] p{font-size:17px;font-weight:700;line-height:1.3;color:var(--cx-heading)}
 .campaign-hierarchy-briefing .campaign-preflight-primary [data-briefing-role="intelligence"]>span{color:var(--cx-attention)}
 .campaign-hierarchy-briefing [data-briefing-role="intelligence"] p{font-size:13px;color:var(--cx-muted)}
@@ -870,10 +870,15 @@
 .campaign-cx-screen .campaign-overview button.campaign-uxr-slot-main::after{content:'›';position:absolute;right:5px;top:3px;color:var(--cx-action);font-size:15px}
 .campaign-cx-screen .campaign-incident-card .campaign-contract-review{grid-row:4}
 .campaign-cx-screen .campaign-incident-card:has(.campaign-contract-related) .campaign-contract-review{grid-row:5}
-.campaign-cx-screen .campaign-incident-card:has(.campaign-inline-intel[open]) .campaign-contract-review{grid-column:1/-1;grid-row:6}
-.campaign-cx-screen .campaign-incident-card:has(.campaign-contract-related):has(.campaign-inline-intel[open]) .campaign-contract-review{grid-row:7}
+.campaign-cx-screen .campaign-incident-card:has(.campaign-inline-intel[open]) .campaign-contract-review{grid-column:1/-1;grid-row:5}
+.campaign-cx-screen .campaign-incident-card:has(.campaign-contract-related):has(.campaign-inline-intel[open]) .campaign-contract-review{grid-row:6}
 .campaign-cx-screen .campaign-incident-card .campaign-inline-intel[open]{grid-row:4}
 .campaign-cx-screen .campaign-incident-card:has(.campaign-contract-related) .campaign-inline-intel[open]{grid-row:5}
 @media(max-width:360px){
  .campaign-cx-screen .campaign-skill-glance{grid-template-columns:1fr}
 }
+
+.campaign-intel-fact[data-certainty="detailed"] strong{color:var(--cx-muted)}
+.campaign-hierarchy-briefing .campaign-preflight-keyfacts{margin:3px 0 7px}
+.campaign-cx-screen .campaign-uxr-stock-button.is-low strong{color:var(--cx-attention)}
+.campaign-cx-screen .campaign-tab[aria-selected="true"]{background:var(--cx-action);color:#14201b;font-weight:800}
