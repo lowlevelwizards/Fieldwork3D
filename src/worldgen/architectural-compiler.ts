@@ -124,7 +124,7 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
    evolveConstruction(massing,seed):massing;
  // Compact buildings use the identical architectural grammar, with smaller
  // habitable rooms while preserving the minimum operator aperture clearance.
- const coherent=functionalProgram?repairFunctionalProgram(authored,subtype):authored;
+ const coherent=functionalProgram?repairFunctionalProgram(authored,subtype,scale):authored;
  const basePlan:Blueprint=scale!=='standard'?coherent:{
   ...coherent,
   family:coherent.family+' / compact',
