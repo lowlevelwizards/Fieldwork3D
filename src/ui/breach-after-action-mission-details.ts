@@ -160,10 +160,11 @@ export function renderStructuredMissionDetails(input:{
      timelineTime(pace.firstShotAt)],
    ['OBSERVED OBJECTIVE',pace.objectiveAt===null?'—':
      timelineTime(pace.objectiveAt)],
-   ['RECORDED EXTRACTION',pace.extractionAt===null?'—':
-     timelineTime(pace.extractionAt)],
+   stats.handoverCompleted?['RECORDED HANDOVER',timelineTime(stats.time)]:
+    ['RECORDED EXTRACTION',pace.extractionAt===null?'—':timelineTime(pace.extractionAt)],
    ['CONTACT → OBJECTIVE',metric(pace.contactToObjective,'s')],
-   ['OBJECTIVE → EXIT',metric(pace.objectiveToExtraction,'s')]
+   stats.handoverCompleted?['OBJECTIVE → HANDOVER',metric(pace.objectiveAt===null?null:Math.max(0,stats.time-pace.objectiveAt),'s')]:
+    ['OBJECTIVE → EXIT',metric(pace.objectiveToExtraction,'s')]
  ]));
  // Final observed mission outcome is separate from the force/harm review.
  // SECURED WITHOUT RESTRAINT, physically restrained and actively escorted
