@@ -3,6 +3,7 @@
  * segments, room-appropriate single-door apertures, and purposeful connected circulation.
  * One purpose can occupy an L-shaped union of several rectangular cells.
  */
+import {refinePublicProgram,publicContactPreference} from './public-program.ts';
 import {refineResidentialProgram} from './residential-program.ts';
 import {repairFunctionalProgram} from './functional-program.ts';
 import {permitsMixedUseSeam} from './spatial-design.ts';
@@ -100,7 +101,7 @@ function cutPaired(wall:Segment,id:string,walls:Segment[],doors:Door[],fraction=
 }
 export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
  scale:SiteScale='expanded',subtype='',mission?:OperationKind,
- expandedDoorFamilies=scale==='large',architecturalDiversity=true,spatialDesign=false,functionalProgram=false,architecturalTransitions=false,circulationDesign=false,residentialDesign=false):Site{
+ expandedDoorFamilies=scale==='large',architecturalDiversity=true,spatialDesign=false,functionalProgram=false,architecturalTransitions=false,circulationDesign=false,residentialDesign=false,publicDesign=false):Site{
  const baseline=architecturalBlueprint(kind,seed);
  const selected:Blueprint=kind==='apartment'?apartmentUnitBlueprint(seed,scale,architecturalDiversity):
    scale==='small'||scale==='large'?sizedBlueprint(kind,seed,scale,baseline,architecturalDiversity):baseline;
@@ -126,7 +127,7 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
  // Compact buildings use the identical architectural grammar, with smaller
  // habitable rooms while preserving the minimum operator aperture clearance.
  const fitted=functionalProgram?repairFunctionalProgram(authored,subtype,scale):authored;
- const coherent=residentialDesign?refineResidentialProgram(fitted,scale):fitted;
+ const coherent=residentialDesign?refineResidentialProgram(fitted,scale):publicDesign?refinePublicProgram(fitted,scale):fitted;
  const basePlan:Blueprint=scale!=='standard'?coherent:{
   ...coherent,
   family:coherent.family+' / compact',
@@ -140,9 +141,9 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
  const b:Blueprint=fitFunctionalBaySizes(kind==='motel'?{
   ...basePlan,
   widths:basePlan.widths.map((w,col)=>basePlan.cells.some(row=>row[col]==='guest')?
-    Math.max(112,w):w),
+    Math.max(publicDesign?150:112,w):w),
   depths:basePlan.depths.map((d,row)=>basePlan.cells[row].some(role=>role==='guest')?
-    Math.max(145,d):d)
+    Math.max(publicDesign?225:145,d):d)
  }:basePlan);
  const rng=seeded(seed^0x2a33bedd);
  const frontage=choosePublicFrontage(b,seed);
@@ -187,7 +188,7 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
   const salesCashier=openRetailCheckout&&
     [c.role,neighbor.role].sort().join('|')==='checkout|sales';
   internal.push({a,b:i,wall,length:span(wall),orientation,
-   score:weight(c,neighbor,rng,circulationStyle,kind)-
+   score:weight(c,neighbor,rng,circulationStyle,kind)+(publicDesign?publicContactPreference(kind,c.role,neighbor.role):0)-
     (hubRole&&c.role!==neighbor.role&&(c.role===hubRole||neighbor.role===hubRole)?32:0),
    free:straight(c,neighbor)||salesCashier||
     (spatialDesign&&architecturalDiversity&&permitsMixedUseSeam(kind,c.room,neighbor.room,span(wall),seed)),selected:false});
@@ -245,7 +246,8 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
    // A continuous open room/hall edge needs no 48-unit hinged opening;
    // only actual cuts require the 68-unit wall-length allowance.
    eligible:(edge.free||edge.length>=68)&&
-     !forbiddenUnitConnection(cells[edge.a],cells[edge.b])})),circulationDesign);
+     !forbiddenUnitConnection(cells[edge.a],cells[edge.b])&&
+     !(publicDesign&&kind==='motel'&&cells[edge.a].role==='guest'&&cells[edge.b].role==='guest')})),circulationDesign);
  internal.forEach((edge,index)=>{
   if(circulation.has(index)){edge.selected=true;union(edge.a,edge.b);}
  });
@@ -282,6 +284,7 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
   const a=cells[edge.a],b=cells[edge.b];
   const optionalLoop=!edge.selected&&edge.length>=86&&
     !forbiddenUnitConnection(a,b)&&
+    !(publicDesign&&kind==='motel'&&a.role==='guest'&&b.role==='guest')&&
     allowSecondaryConnection(kind,a.role,b.role)&&
     rng()<loopChance(circulationStyle,a,b);
   if(edge.selected||optionalLoop){
@@ -474,6 +477,7 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
    ...(architecturalTransitions?{architecturalTransitions:1 as const}:{}),
    ...(circulationDesign?{circulationDesign:1 as const}:{}),
    ...(residentialDesign?{residentialDesign:1 as const}:{}),
+   ...(publicDesign?{publicDesign:1 as const}:{}),
    ...(expandedDoorFamilies?{expandedDoorFamilies:true as const}:{}),
    planFamily:family,programLocked:true,circulationStyle,
    rooms:cells.map(c=>c.room),walls,doors,openings,cover:[],units,
