@@ -1,3 +1,4 @@
+import {wholeZoneAdditionLegal} from './whole-zone-furnishing.ts';
 import {roomContainsRectangle} from './room-footprint.ts';
 /** Place sparse customer queue posts in front of real service counters.
  * Works on final oriented furniture, never on render-only coordinates.
@@ -45,6 +46,7 @@ export function placeServiceQueues(site:Site):Site{
     o.y-(w.a.y+w.b.y)/2)<38)))continue;
   if(posts.some(o=>protectedPoints.some(p=>Math.abs(p.x-o.x)<19&&Math.abs(p.y-o.y)<19)))continue;
   if(posts.some(o=>cover.some(c=>overlaps(o,c,6))))continue;
+  if(!wholeZoneAdditionLegal(site,room,cover,posts))continue;
   cover.push(...posts);
  }
  return {...site,cover};
