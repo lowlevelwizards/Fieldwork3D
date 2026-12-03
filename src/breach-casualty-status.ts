@@ -2,22 +2,23 @@
  * Status is derived from combat health and wound treatment; no instant revive.
  */
 import type {MedicalCondition} from './breach-medical-wounds.ts';
-export type CasualtyCondition='fit'|'injured'|'heavy-wound'|'incapacitated'|'stabilized'|'critical';
+export type CasualtyCondition='fit'|'injured'|'heavy-wound'|'incapacitated'|'stabilized'|'critical'|'deceased';
 export function casualtyCondition(health:number,stage:number,
- state:MedicalCondition):CasualtyCondition{
+ state:MedicalCondition,deathAt?:number|null):CasualtyCondition{
+ if(deathAt!=null&&Number.isFinite(deathAt))return 'deceased';
  if(health>0)return stage>=2?'heavy-wound':stage>=1?'injured':'fit';
  if(state.wounds.length===0)return 'incapacitated';
- if(state.bloodLoss>=2.8)return 'critical';
  const uncontrolled=state.wounds.some(w=>w.bleeding>0&&!w.stabilized);
  return uncontrolled?'critical':'stabilized';
 }
 export function stabilizationSummary(operators:readonly {
- id:string;health:number;injuryStage:number;medical:MedicalCondition
+ id:string;health:number;injuryStage:number;medical:MedicalCondition;deathAt?:number|null
 }[]){
  return {
   stabilized:operators.filter(o=>casualtyCondition(o.health,o.injuryStage,
-   o.medical)==='stabilized').map(o=>o.id),
+   o.medical,o.deathAt)==='stabilized').map(o=>o.id),
   critical:operators.filter(o=>casualtyCondition(o.health,o.injuryStage,
-   o.medical)==='critical').map(o=>o.id)
+   o.medical,o.deathAt)==='critical').map(o=>o.id),
+  deceased:operators.filter(o=>casualtyCondition(o.health,o.injuryStage,o.medical,o.deathAt)==='deceased').map(o=>o.id)
  };
 }
