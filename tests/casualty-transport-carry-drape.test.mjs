@@ -6,8 +6,9 @@ test('carry pelvis is seated on one shoulder and independent of physical converg
  const subject={id:'p',p:{x:80,y:50},health:0,heading:0,carriedById:'c',transportMode:'carry'};
  const a=readTransportPatientPose(subject,[carrier]),b=readTransportPatientPose({...subject,p:{x:100,y:52}},[carrier]);
  assert.deepEqual(a.chest,b.chest);assert.ok(a.chest.z>carrier.p.y+9);assert.ok(a.chest.x>carrier.p.x+2);
- assert.ok(patientChestTilt(a)>.7);assert.ok(patientHipOffset(a)>3);
- assert.ok(patientAnkleOffset(a,1).x<-12);
+ assert.ok(patientChestTilt(a)<-.7);assert.ok(patientHipOffset(a)<-3);
+ assert.ok(patientAnkleOffset(a,1).x>12);
+ assert.ok(a.roll<-1.5,'carried casualty faces downward');
 });
 test('carry pickup arcs into a supported pose before custody and release loses drape',()=>{
  const frames=buildTransportLabTrack('carry','idle');
