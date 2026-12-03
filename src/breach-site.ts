@@ -11,6 +11,7 @@ import {compileArchitecturalSite} from './worldgen/architectural-compiler.ts';
 import {partitionMotelGuestUnits} from './worldgen/motel-suites.ts';
 import {orientArchitecturalSite,type EntrySide} from './worldgen/site-orientation.ts';
 import {buildingIdentity} from './worldgen/building-identity.ts';
+import {isResidential} from './worldgen/residential-program.ts';
 import {walkingNetwork} from './worldgen/circulation-network.ts';
 import {inspectCirculationTopology,inspectWalkingPassages} from './worldgen/circulation-quality.ts';
 import {inspectSiteProgram} from './worldgen/functional-program.ts';
@@ -66,6 +67,8 @@ export type Site={
   architecturalTransitions?:1;
   /** SD4 human circulation generation policy. */
   circulationDesign?:1;
+  /** SD5 household planning and furnishing. */
+  residentialDesign?:1;
   /** Nonpersistent authored practice map; ordinary missions never set this. */
   training?:boolean;
   /** Distinguishes scored training from open-ended practice. */
@@ -129,7 +132,9 @@ export function generateSite(seed:number,scale:SiteScale='standard',
   /** False retains SD2 boundary and furnishing policy. */
   architecturalTransitions?:boolean;
   /** False retains SD3 circulation generation. */
-  circulationDesign?:boolean}={}):Site{
+  circulationDesign?:boolean;
+  /** False retains SD4 residential policy. */
+  residentialDesign?:boolean}={}):Site{
  const kind=generationOptions.archetype??
    (['house','townhouse','apartment','retail','office',
   'garage','warehouse','restaurant','motel','utility','clinic'] as const)
@@ -158,6 +163,7 @@ export function generateSite(seed:number,scale:SiteScale='standard',
  const functionalProgram=spatialDesign&&generationOptions.functionalProgram!==false;
  const architecturalTransitions=functionalProgram&&generationOptions.architecturalTransitions!==false;
  const circulationDesign=architecturalTransitions&&generationOptions.circulationDesign!==false;
+ const residentialDesign=circulationDesign&&isResidential(kind)&&generationOptions.residentialDesign!==false;
  // Select the same canonical architecture and encounter as the existing
  // generator, then retrofit its finished frontage. Parking may not change
  // mission selection, room programs, enemy/civilian positions or retries.
@@ -181,7 +187,7 @@ export function generateSite(seed:number,scale:SiteScale='standard',
    const layoutSeed=ordinaryFallback?firstLayoutSeed:seed+attempt*9973;
    const compiled=partitionMotelGuestUnits(
      compileArchitecturalSite(kind,layoutSeed,scale,subtype,
-       mission,generationOptions.expandedDoorFamilies??scale==='large',allowDiversity,spatialDesign,functionalProgram,architecturalTransitions,circulationDesign));
+       mission,generationOptions.expandedDoorFamilies??scale==='large',allowDiversity,spatialDesign,functionalProgram,architecturalTransitions,circulationDesign,residentialDesign));
    const pilot=allowDiversity&&(generationOptions.chamferPilot??((seed>>>0)%23===13))&&
      (scale==='medium'||scale==='expanded')&&attempt<5;
    const chamfered=pilot?(selectChamferPrototype(compiled,seed+attempt*9973)??compiled):compiled;
