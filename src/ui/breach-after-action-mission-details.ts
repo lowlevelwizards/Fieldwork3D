@@ -68,6 +68,11 @@ export function renderStructuredMissionDetails(input:{
    ['INTELLIGENCE RECOVERED',String(counts.intelligenceRecovered)]
   ]));
  }
+ if(stats.handoverCompleted)root.append(section('SUSPECT CONDITION AT HANDOVER',[
+   ['DECEASED',String(stats.suspectCloseout.deceased)],
+   ['SURRENDERED, NOT RESTRAINED',String(stats.suspectCloseout.unsecuredSurrenders)],
+   ['CRITICAL',String(stats.suspectCloseout.critical)]
+ ]));
  if(stats.optionalIntel.total>0)root.append(section('OPTIONAL INTELLIGENCE',[
    ['DISCOVERED',String(stats.optionalIntel.discovered)+' / '+stats.optionalIntel.total],
    ['COLLECTED · FINAL',String(stats.optionalIntel.collected)],
