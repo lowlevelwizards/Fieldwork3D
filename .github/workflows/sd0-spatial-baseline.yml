@@ -5,6 +5,10 @@ on:
       - 'scripts/audit-sd0-spatial.mjs'
       - 'scripts/sd0-spatial-metrics.mjs'
       - 'tests/sd0-spatial-baseline.test.mjs'
+      - 'tests/sd1-spatial-design.test.mjs'
+      - 'tests/sd2-functional-program.test.mjs'
+      - 'src/worldgen/functional-program.ts'
+      - 'scripts/compare-sd2-program.mjs'
       - '.github/workflows/sd0-spatial-baseline.yml'
   workflow_dispatch:
     inputs:
@@ -25,7 +29,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-audit --no-fund
-      - run: node --experimental-strip-types --test tests/sd0-spatial-baseline.test.mjs
+      - run: node --experimental-strip-types --test tests/sd0-spatial-baseline.test.mjs tests/sd1-spatial-design.test.mjs tests/sd2-functional-program.test.mjs
   corpus:
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -44,10 +48,20 @@ jobs:
           SD0_SAMPLES: ${{ inputs.samples || '100' }}
           SD0_KIND: ${{ matrix.kind }}
         run: node --experimental-strip-types scripts/audit-sd0-spatial.mjs --samples "$SD0_SAMPLES" --kind "$SD0_KIND" --out "artifacts/sd0-$SD0_KIND"
+      - name: Compare exact same seed corpus with SD1-only policy
+        if: ${{ github.head_ref == 'sd2-functional-programs' }}
+        env:
+          SD0_SAMPLES: ${{ inputs.samples || '100' }}
+          SD0_KIND: ${{ matrix.kind }}
+        run: |
+          node --experimental-strip-types scripts/audit-sd0-spatial.mjs --samples "$SD0_SAMPLES" --kind "$SD0_KIND" --policy sd1 --out "artifacts/sd1-$SD0_KIND"
+          node scripts/compare-sd2-program.mjs "artifacts/sd1-$SD0_KIND/report.json" "artifacts/sd0-$SD0_KIND/report.json" "artifacts/sd0-$SD0_KIND/sd2-comparison.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: sd0-${{ matrix.kind }}
-          path: artifacts/sd0-${{ matrix.kind }}/
+          path: |
+            artifacts/sd0-${{ matrix.kind }}/
+            artifacts/sd1-${{ matrix.kind }}/
           retention-days: 90
           if-no-files-found: error
