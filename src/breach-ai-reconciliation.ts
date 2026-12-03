@@ -14,7 +14,7 @@ export function reconcileEnemyIntent(s:Session,a:TeamActor,visibleCount:number):
  // An inspected area is still remembered, but exhausted evidence cannot
  // restart the same task. A newer observation can legitimately reopen it.
  const exhaustedAt=a.suspicion.searchExhaustedAt;
- const belief=bestBelief(a.awareness,exhaustedAt);
+ const belief=bestBelief(a.awareness,Math.max(exhaustedAt,s.seconds-24));
  const recentNoise=a.lastNoiseAt>exhaustedAt&&
    hasRecentSound(s.seconds,a.lastNoiseAt);
   if(visibleCount===0)a.combatChoice=chooseCombatAction({
