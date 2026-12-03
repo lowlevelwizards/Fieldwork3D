@@ -35,7 +35,7 @@ export function canConcludeWithdrawal(s:Pick<Session,
  if(!mobile.length)return s.extractedOperators?.some(a=>a.health>0)??false;
  return mobile.every(a=>inExtraction(s,a.p));
 }
-/** Campaign closeout is explicit; legacy Quick Play retains its exit trigger. */
+/** Dispatch never auto-finishes at the exit; an explicit withdrawal still works. */
 export function operationExitAuthorized(s:Pick<Session,
  'manualCloseout'|'operators'|'scenario'|'withdrawalRequested'|'extractedOperators'>):boolean{
  return s.manualCloseout?canConcludeWithdrawal(s):
@@ -120,14 +120,14 @@ export function commitIndividualExtractions(s:Session):TeamActor[]{
 
 export function deriveOperationOutcome(s:Pick<Session,
  'phase'|'mission'|'operators'|'scenario'|
- 'withdrawalCompleted'|'extractedOperators'>):OperationOutcome{
+ 'withdrawalCompleted'|'extractedOperators'|'handoverCompleted'>):OperationOutcome{
  const active=s.operators.filter(a=>a.side==='blue');
  const archived=s.extractedOperators??[];
  const extracted=[...archived.filter(a=>a.health>0),
   ...active.filter(a=>a.health>0&&inExtraction(s,a.p))];
  const evacuated=[...archived.filter(a=>a.health<=0),
   ...active.filter(a=>a.health<=0&&inExtraction(s,a.p))];
- const accounted=new Set([...extracted,...evacuated].map(a=>a.id));
+ const accounted=new Set([...extracted,...evacuated,...(s.handoverCompleted?active:[])].map(a=>a.id));
  const disposition:OperationDisposition=s.phase==='won'?'completed':
   s.withdrawalCompleted===true&&s.phase==='lost'?'withdrawn':
   [...active,...archived].every(a=>a.health<=0)?'overwhelmed':'failed';
