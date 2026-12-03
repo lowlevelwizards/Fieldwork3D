@@ -70,13 +70,13 @@ export class SiteFixtureLightingPresenter{
   this.shadeMesh=new THREE.Mesh(this.shadeGeometry,new THREE.MeshBasicMaterial({
    color:0x02070b,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide,toneMapped:false
   }));
-  this.shadeMesh.frustumCulled=false;this.shadeMesh.renderOrder=1;
+  this.shadeMesh.frustumCulled=false;this.shadeMesh.renderOrder=1;this.shadeMesh.visible=false;
   scene.add(this.mesh,this.head,this.shadeMesh);
  }
  reset():void{
   this.lastVisuals=null;this.lastSession=null;this.descriptors.length=0;
   this.lastSeenRevision=-1;this.lastEvidence=null;
-  this.geometry.setDrawRange(0,0);this.head.count=0;this.shadeGeometry.setDrawRange(0,0);
+  this.geometry.setDrawRange(0,0);this.head.count=0;this.shadeGeometry.setDrawRange(0,0);this.shadeMesh.visible=false;
  }
  /** Render-only. Historical personal footage uses recorded fine ground
   * evidence, never a newly calculated current-time LOS result.
@@ -114,6 +114,7 @@ export class SiteFixtureLightingPresenter{
   }
   this.shadeMesh.material.opacity=shade;
   this.shadeGeometry.setDrawRange(0,shadeVertex);
+  this.shadeMesh.visible=shadeVertex>0;
   if(shadeVertex)shadePositions.needsUpdate=true;
   for(let i=0;i<visuals.fixtures.length;i++){
    const f=visuals.fixtures[i],detail=this.descriptors[i];
