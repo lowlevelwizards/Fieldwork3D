@@ -562,6 +562,7 @@ export function applyCampaignRosterToSession(session:Session,campaign:CampaignSt
   const m=tacticalSlotOperator(campaign,a.id);
   if(m){
    a.name=m.callsign;a.skills={...m.skills};a.weapon=m.weapon;
+   a.careerMedicalProficiency=personnelMedicalCompetency(m).proficiency;
    a.appearanceSeed=m.appearanceSeed;
    a.wardrobe=m.wardrobe;
    const snapshot=snapshots.get(a.id);
