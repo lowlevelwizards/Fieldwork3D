@@ -15,10 +15,10 @@ const sharesDoorWall=(a:Room,b:Room)=>{
  return xTouch&&yOverlap>=48||yTouch&&xOverlap>=48;
 };
 export function missingPhysicalWorkflowLinks(
- site:Pick<Site,'archetype'|'rooms'|'doors'|'openings'|'spatialDesign'>&Partial<Pick<Site,'walls'>>):MissingWorkflowLink[]{
+ site:Pick<Site,'archetype'|'rooms'|'doors'|'openings'|'spatialDesign'>&Partial<Pick<Site,'walls'|'windows'|'architecturalTransitions'>>):MissingWorkflowLink[]{
  if(!site.archetype)return [];
  const present=new Set(site.rooms.map(r=>r.purpose));
- const transitions=[...site.doors,...(site.openings??[])];
+ const transitions=[...site.doors,...(site.openings??[]).filter(o=>!(site.spatialDesign===1&&site.architecturalTransitions===1&&o.kind==='serving'))];
  const links=new Set<string>();
  const pair=(a:string,b:string)=>[a,b].sort().join('|');
  for(const passage of transitions){
