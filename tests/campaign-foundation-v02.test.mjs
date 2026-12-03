@@ -117,7 +117,8 @@ test('C0.2 source boundaries keep Quick Play separate and Studio slot-aware',()=
  assert.match(main,/writeCampaignSlot\(campaign,campaignSlot\)/);
  assert.match(flow,/validateCampaignDraft\(draft\)/);
  assert.match(flow,/replaceCampaignSlot\(next,'sandbox'\)/);
- assert.match(ui,/CONTINUE SANDBOX|SANDBOX CAMPAIGN/);
+ // The current landing exposes the same sandbox slot as CLASSIC SANDBOX.
+ assert.match(ui,/option\('CLASSIC SANDBOX',[\s\S]*?this\.handlers\.newSandbox\)/);
  assert.match(studio,/activeCampaignStorageKey\(\)/);
  assert.doesNotMatch(studio,/getItem\(BREACH_STORAGE_KEYS\.campaign\)/);
  assert.doesNotMatch(quick,/activeCampaignSlot|campaignDeploymentSettings|CampaignCreationDraft/);

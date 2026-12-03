@@ -413,7 +413,16 @@ export function readCampaign(raw:string|null):CampaignState|null{
   const chosen=Array.isArray(c.squadIds)&&c.squadIds.length===4&&
    new Set(c.squadIds).size===4&&
    c.squadIds.every(id=>c.operators.some(o=>o.id===id))?
-   c.squadIds:fallback;
+   [...c.squadIds]:fallback;
+  // Repair impossible retired assignments in imported saves, but never silently
+  // replace a missing/deceased or recovering career. Keep an unavailable slot
+  // if there is no ready unassigned replacement.
+  for(let slot=0;slot<chosen.length;slot++){
+   if(c.operators.find(o=>o.id===chosen[slot])?.status!=='retired')continue;
+   const replacement=c.operators.find(o=>o.status!=='retired'&&o.status!=='lost'&&
+    o.recoveryDays===0&&!chosen.includes(o.id));
+   if(replacement)chosen[slot]=replacement.id;
+  }
   const legacyStock=(c.inventory as unknown as {weapons?:Record<string,unknown>}|undefined)?.weapons;
   const operators=c.operators.map((o,i)=>{
    const config=resolveCatalogConfiguration(readWeaponConfiguration(
