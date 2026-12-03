@@ -1,0 +1,70 @@
+/** Quick preparation is a projection of the existing campaign inventory.
+ * No alternate inventory, purchase path or appearance draft. */
+import {equipCampaignGear,equipCampaignFieldInventory,type CampaignState,type CampaignOperator} from '../../campaign-state.ts';
+import {catalogWeaponIssueOptions,ownedCatalogWeaponName} from '../../campaign-weapon-procurement.ts';
+import {matchingFamilyPreset} from '../../equipment-weapon-families.ts';
+import {itemsForSlot,itemDefinition} from '../../equipment-catalog.ts';
+import {FIELD_ITEMS,initialFieldInventory,fieldQuantity,replaceFieldQuantity,type FieldInventory} from '../../equipment-field-inventory.ts';
+import type {LoadoutSlot} from '../../equipment-loadouts.ts';
+import {fieldworkSelect} from '../fieldwork-select.ts';
+import {uiNode as node} from '../dom-elements.ts';
+
+type QuickKitActions={
+ carryMode?:'unified';
+ equipCatalogWeapon:(id:string,serial:string)=>void;
+ equipGear:(id:string,slot:LoadoutSlot,item:string)=>void;
+ equipFieldInventory:(id:string,inventory:FieldInventory)=>void;
+};
+export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,actions:QuickKitActions){
+ const root=node('section','campaign-quick-kit');
+ root.setAttribute('aria-label',p.callsign+' quick mission kit');
+ root.append(node('h3','','MISSION KIT'));
+ const locked=!!c.activeContractId||p.status==='lost'||p.status==='retired';
+ const grid=node('div','campaign-quick-kit-grid');
+ const field=(label:string,trigger:HTMLButtonElement)=>{
+  const row=node('div','campaign-quick-kit-field');
+  trigger.disabled=locked||trigger.disabled;
+  row.append(node('small','',label),trigger);grid.append(row);
+ };
+ const serial=c.inventory.serializedWeapons?.find(w=>w.id===p.weaponSerialId);
+ const weaponName=serial?ownedCatalogWeaponName(serial):
+  (p.weaponConfiguration.build?matchingFamilyPreset(p.weaponConfiguration.build)?.name:undefined)??p.weapon.toUpperCase();
+ const choices=catalogWeaponIssueOptions(c,p.id);
+ field('WEAPON',fieldworkSelect({
+  label:'Change weapon for '+p.callsign,value:p.weaponSerialId??'current',
+  choices:[{value:p.weaponSerialId??'current',label:weaponName,hint:'Equipped'},
+   ...choices.map(w=>({value:w.serialId,label:w.name,hint:w.condition+'% condition',disabled:!w.enabled}))],
+  onChange:serialId=>actions.equipCatalogWeapon(p.id,serialId)
+ }));
+ for(const [slot,label] of [['armor','ARMOR'],['utility','TOOL']] as const){
+  const current=p.loadout.slots[slot];
+  const options=itemsForSlot(slot).map(item=>({
+   value:item.id,label:item.name,
+   disabled:item.id!==current&&equipCampaignGear(c,p.id,slot,item.id,actions.carryMode)===c,
+   hint:item.id===current?'Equipped':item.massKg.toFixed(1)+' kg'
+  }));
+  if(!options.some(o=>o.value===current))options.unshift({
+   value:current,label:itemDefinition(current)?.name??current,disabled:false,hint:'Equipped'
+  });
+  field(label,fieldworkSelect({label:'Change '+label.toLowerCase()+' for '+p.callsign,
+   value:current,choices:options,onChange:value=>actions.equipGear(p.id,slot,value)}));
+ }
+ const inventory=p.loadout.fieldInventory??initialFieldInventory(p.loadout);
+ for(const kind of ['flashbang','wedge'] as const){
+  if(kind==='wedge'&&p.loadout.slots.utility!=='utility-wedge')continue;
+  const current=fieldQuantity(inventory,kind);
+  const max=Math.max(current,FIELD_ITEMS[kind].maxPerOperator);
+  const options=Array.from({length:max+1},(_,count)=>({
+   value:String(count),label:String(count),hint:count===current?'Carried':undefined,
+   disabled:count!==current&&equipCampaignFieldInventory(c,p.id,
+    replaceFieldQuantity(inventory,kind,count),actions.carryMode)===c
+  }));
+  field(kind==='flashbang'?'FLASHBANGS':'WEDGES',fieldworkSelect({
+   label:'Change '+FIELD_ITEMS[kind].name+' quantity for '+p.callsign,value:String(current),choices:options,
+   onChange:value=>actions.equipFieldInventory(p.id,replaceFieldQuantity(inventory,kind,Number(value)))
+  }));
+ }
+ root.append(grid);
+ if(locked)root.append(node('p','campaign-note','Equipment locked during active deployment.'));
+ return root;
+}
