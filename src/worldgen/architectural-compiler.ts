@@ -99,7 +99,7 @@ function cutPaired(wall:Segment,id:string,walls:Segment[],doors:Door[],fraction=
 }
 export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
  scale:SiteScale='expanded',subtype='',mission?:OperationKind,
- expandedDoorFamilies=scale==='large',architecturalDiversity=true,spatialDesign=false,functionalProgram=false,architecturalTransitions=false):Site{
+ expandedDoorFamilies=scale==='large',architecturalDiversity=true,spatialDesign=false,functionalProgram=false,architecturalTransitions=false,circulationDesign=false):Site{
  const baseline=architecturalBlueprint(kind,seed);
  const selected:Blueprint=kind==='apartment'?apartmentUnitBlueprint(seed,scale,architecturalDiversity):
    scale==='small'||scale==='large'?sizedBlueprint(kind,seed,scale,baseline,architecturalDiversity):baseline;
@@ -243,7 +243,7 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
    // A continuous open room/hall edge needs no 48-unit hinged opening;
    // only actual cuts require the 68-unit wall-length allowance.
    eligible:(edge.free||edge.length>=68)&&
-     !forbiddenUnitConnection(cells[edge.a],cells[edge.b])})));
+     !forbiddenUnitConnection(cells[edge.a],cells[edge.b])})),circulationDesign);
  internal.forEach((edge,index)=>{
   if(circulation.has(index)){edge.selected=true;union(edge.a,edge.b);}
  });
@@ -470,6 +470,7 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
    ...(spatialDesign?{spatialDesign:1 as const}:{}),
    ...(functionalProgram?{functionalProgram:1 as const}:{}),
    ...(architecturalTransitions?{architecturalTransitions:1 as const}:{}),
+   ...(circulationDesign?{circulationDesign:1 as const}:{}),
    ...(expandedDoorFamilies?{expandedDoorFamilies:true as const}:{}),
    planFamily:family,programLocked:true,circulationStyle,
    rooms:cells.map(c=>c.room),walls,doors,openings,cover:[],units,
