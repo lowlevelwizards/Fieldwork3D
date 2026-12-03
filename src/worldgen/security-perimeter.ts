@@ -45,6 +45,8 @@ export function addSecurityPerimeter(site:Site,seed:number):Site{
  // An optional security installation must have a useful opening on both
  // sides. Try a handful of placements within the real property zone.
  const offset=Math.min(44,Math.max(0,(span-2*width-48)/2-8));
+ const hard=(s:Site)=>auditTacticalMobility(s,s.doors.length).issues.filter(i=>i.kind==='blocked-flow'||i.kind==='blocked-approach'||i.kind==='pinched-threshold');
+ const existingIssues=new Set(hard(site).map(i=>JSON.stringify(i)));
  for(const shift of [0,offset,-offset,offset/2,-offset/2]){
   const candidate=build(zone.x+(horizontal?shift:0),zone.y+(horizontal?0:shift));
   if(!candidate)continue;
@@ -53,7 +55,9 @@ export function addSecurityPerimeter(site:Site,seed:number):Site{
    const door={...gate,swing};
    const audit=auditTacticalMobility({...candidate,doors:[door]});
    if(audit.blockedApproaches||audit.blockedFlow||audit.pinchedThresholds||audit.blockedSwings)continue;
-   return {...candidate,doors:[...site.doors,door]};
+   const installed={...candidate,doors:[...site.doors,door]};
+   if(hard(installed).some(i=>!existingIssues.has(JSON.stringify(i))))continue;
+   return installed;
   }
  }
  // No legitimate placement: leave the optional installation absent rather
