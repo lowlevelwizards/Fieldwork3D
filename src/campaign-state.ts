@@ -1,5 +1,5 @@
 import {serviceIdentity,persistentIdentityLook} from './campaign-operator-identity.ts';
-import {advanceServiceLinks,campaignServiceLinks,validServiceLinks,type ServiceLink} from './campaign-personnel.ts';
+import {advanceServiceLinks,campaignServiceLinks,validServiceLinks,personnelBackgroundSkills,medicalServiceCredit,MAX_MEDICAL_SERVICE,type ServiceLink} from './campaign-personnel.ts';
 import {issuedPackStyle} from './operator-backpack-catalog.ts';
 import {rearCarrierMount} from './operator-equipment-assembly.ts';
 import {resolvedWardrobe,setWardrobeStyle} from './operator-wardrobe-data.ts';
@@ -85,6 +85,8 @@ export type CampaignOperator={
  wardrobe?:WardrobeOptions;
  skills:ShootingSkills;experience:ShootingSkills;aptitudes:ShootingSkills;
  trait:string;distinctions:string[];
+ /** Completed field-care episodes credited at the exact-once settlement. */
+ medicalService?:number;
  missions:number;successful:number;injuries:number;recoveryDays:number;
  status:'available'|'reserve'|'lost'|'retired';
  /** Unrecovered casualty; unconfirmed fate, not a confirmed death. */
@@ -280,7 +282,8 @@ export function newCampaign(seed:number,rules?:CampaignRules,name?:string):Campa
   const used:string[]=[];
   for(const [i,op] of operators.entries()){
    const identity=serviceIdentity(normalized,i,used);used.push(identity.callsign);
-   operators[i]={...op,...identity,background:careerBackground(normalized,i,parsedRules.template),wardrobe:persistentIdentityLook(op.appearanceSeed,op.wardrobe??initialWardrobe())};
+   const background=careerBackground(normalized,i,parsedRules.template);
+   operators[i]={...op,...identity,background,skills:personnelBackgroundSkills(op,background),wardrobe:persistentIdentityLook(op.appearanceSeed,op.wardrobe??initialWardrobe())};
   }
  }
  return reconcileCampaignWeaponOwnership({version:1,id:'campaign-'+normalized.toString(16),seed:normalized,day:1,funds:1200,
@@ -340,7 +343,8 @@ export function readCampaign(raw:string|null):CampaignState|null{
      !Number.isFinite(c.supplies.medical))return null;
   for(const o of c.operators){
    if(!o||typeof o.id!=='string'||typeof o.callsign!=='string'||
-    (o.serviceName!==undefined&&(typeof o.serviceName!=='string'||!o.serviceName.trim()||o.serviceName.length>80))||
+    (o.medicalService!==undefined&&(!Number.isInteger(o.medicalService)||o.medicalService<0||o.medicalService>MAX_MEDICAL_SERVICE))||
+     (o.serviceName!==undefined&&(typeof o.serviceName!=='string'||!o.serviceName.trim()||o.serviceName.length>80))||
     (o.confirmedDeathOperationId!==undefined&&(typeof o.confirmedDeathOperationId!=='string'||o.status!=='lost'||!!o.missingSinceOperationId||!Number.isInteger(o.confirmedDeathDay)))||
      !SKILL_NAMES.every(k=>Number.isFinite(o.skills?.[k])&&Number.isFinite(o.experience?.[k])&&Number.isFinite(o.aptitudes?.[k])))return null;
   }
@@ -554,6 +558,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
     operationId:r.id,kind:'casualty-aftercare',
     detail:r.handedOverIds?.includes(o.id)?'Transferred to medical support on scene · '+aftercareDescription(aftercare).replace('physically evacuated','received into medical care'):aftercareDescription(aftercare)});
   const base={...o,
+   medicalService:medicalServiceCredit(o,r),
    // Missing is not recovered, discharged or confirmed dead. Preserve the
    // veteran until a future verified recovery pathway exists.
    ...(unrecoveredCasualty?{
@@ -860,7 +865,7 @@ export function assignOperatorToSlot(c:CampaignState,slot:number,id:string):Camp
 }
 const RECRUIT_NAMES=['KITE','PIPER','JUNO','EMBER','DOVE','LIN','BRAM','SABLE'];
 const CAREER_BACKGROUNDS:Record<CampaignRules['template'],readonly string[]>={
- dispatch:['Patrol','Emergency Response','Investigations','Transit Policing','Community Policing','Protective Services','Search and Rescue','Rural Policing'],
+ dispatch:['Patrol','Emergency Medical Services','Investigations','Transit Policing','Community Policing','Protective Services','Search and Rescue','Rural Policing'],
  operations:['Infantry','Reconnaissance','Field Medical Support','Engineering','Signals','Military Police','Logistics','Protective Services'],
  wasteland:['Security','Emergency Response','Field Medical Support','Search and Rescue','Transport','Maintenance','Reconnaissance','Civil Defence'],
  custom:['Patrol','Reconnaissance','Security','Emergency Response','Field Medical Support','Engineering','Signals','Search and Rescue']
@@ -888,8 +893,9 @@ export function campaignRecruitCandidate(c:CampaignState):CampaignOperator{
  const available=RECRUIT_NAMES.filter(name=>!c.operators.some(o=>o.callsign===name));
  const identity=c.rules?serviceIdentity(c.seed,i,c.operators.map(o=>o.callsign)):
   {callsign:available[(hash(c.seed+i*59)>>>4)%available.length]??('RECRUIT '+i)};
+ const background=c.rules?careerBackground(c.seed,i,c.rules.template):base.background;
  const fresh={...base,...identity,
-  ...(c.rules?{background:careerBackground(c.seed,i,c.rules.template),wardrobe:persistentIdentityLook(base.appearanceSeed,base.wardrobe??initialWardrobe())}:{}),
+  ...(c.rules?{background,skills:personnelBackgroundSkills(base,background),wardrobe:persistentIdentityLook(base.appearanceSeed,base.wardrobe??initialWardrobe())}:{}),
   joinedDay:c.day,status:'reserve' as const};
  return isDispatchPilotCampaign(c)?issueDispatchPilotOperator(fresh,currentDispatchReference(c)):fresh;
 }
