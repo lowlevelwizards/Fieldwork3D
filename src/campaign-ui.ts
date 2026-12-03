@@ -91,6 +91,7 @@ export type CampaignHandlers={
  exportDispatch:()=>void;
  exportSandbox:()=>void;showMenu:()=>void;
  openReplayLibrary:()=>void;openMenuStudio:()=>void;
+ openCampaignReplay?:(id:string)=>void;
  chooseContract:(id:string)=>void;resumeContract:()=>void;
  reconContract:(id:string)=>void;
  researchThreat?:(id:string)=>void;
@@ -1399,6 +1400,8 @@ export class CampaignScreen{
    facts.append(node('span','','GRADE '+report.grade),
     node('span','',report.participatingIds.length+' OPERATORS'));
    article.append(facts);
+   if(report.replayId&&this.handlers.openCampaignReplay)article.append(button('WATCH REPLAY',
+    ()=>this.handlers.openCampaignReplay?.(report.replayId!),'campaign-landing-link'));
    if(report.recoveredEvidence?.length)article.append(node('p','campaign-note',
     'RECOVERED EVIDENCE · '+recoveredEvidenceSummary(report.recoveredEvidence)));
    // Technical references and after-action evidence remain accessible
