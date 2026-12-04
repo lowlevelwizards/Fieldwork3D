@@ -27,7 +27,7 @@ export type UtilityOrderHooks={
  fail:(s:Session,a:TeamActor,n:PlanNode,reason:string)=>void;
  clearIssue:(a:TeamActor)=>void;
  rotate:(a:TeamActor,heading:number,dt:number)=>boolean;
- battleEvent:(s:Session,kind:'flash',a:TeamActor,p:Pt,text:string)=>void;
+ battleEvent:(s:Session,kind:'flash'|'interaction',a:TeamActor,p:Pt,text:string)=>void;
 };
 const clone=(p:Pt):Pt=>({x:p.x,y:p.y});
 export function executeTacticalUtilityOrder(s:Session,a:TeamActor,n:PlanNode,
@@ -169,7 +169,7 @@ export function executeTacticalUtilityOrder(s:Session,a:TeamActor,n:PlanNode,
       s.grenades.push({id:s.nextEffectId++,p:clone(release),
         from:clone(release),to:clone(n.aimPoint),age:0,fuse:1.15,
         path:trajectory,...(item==='flashbang'?{}:{utilityItem:item,ownerId:a.id,ownerSide:a.side})});
-      h.battleEvent(s,'flash',a,a.p,a.name+' '+label+' OUT');
+      h.battleEvent(s,item==='flashbang'?'flash':'interaction',a,a.p,a.name+' '+label+' OUT');
       h.notify(s,a.name+' '+label+' OUT');
       h.pop(a);
     }
