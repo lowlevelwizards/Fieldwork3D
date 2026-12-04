@@ -17,7 +17,7 @@ import {canConcludeWithdrawal,operationExitAuthorized,canHandOverScene,commitInd
 import {observeOptionalIntel,beginOptionalIntelGather,collectProximityOptionalIntel,advanceOptionalIntel,updateEvidenceSupport,
  type OptionalIntelItem,type OptionalIntelGather,eligibleOptionalIntel}
  from './breach-optional-intel.ts';
-import {evidenceReach,evidencePickupContact} from './breach-environment-contact.ts';
+import {evidenceReach,evidencePickupContact,powerContactStandpoint} from './breach-environment-contact.ts';
 import {coverTargetToken} from './worldgen/site-object-identity.ts';
 export {setStrafe,planPieAt,planPie,editPie,insertPlanNode,planWaitAt,planWait,planSync,planHoldClear,planReload,planReloadAt,planSwitchWeaponAt} from './breach-plan-utility-commands.ts';
 import {legalMoveRoute,knownTraversal,knownShoveCrossing} from './breach-known-route-authoring.ts';
@@ -694,7 +694,7 @@ export function planSitePowerControl(s:Session,id:string,
    a.plan.findIndex(n=>n.id===afterNodeId);
  if(afterNodeId!==undefined&&insertion<0)return false;
  const at=insertion>=0?a.plan[insertion].p:finalPoint(a);
- if(controlPosition(at,control.p)>POWER_CONTROL_REACH)return false;
+ if(controlPosition(at,control.p)>POWER_CONTROL_REACH||!powerContactStandpoint(s,a,at,control))return false;
  const now=control.kind==='breaker'?
   power.circuits[control.circuit!]:power.switches[control.fixtureId!];
  if(now===on)return false;
