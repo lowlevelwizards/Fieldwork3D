@@ -89,3 +89,33 @@ test('7.6 handling proficiency affects manipulation, not equipment or ammunition
  });
  assert.ok(durations[1]<durations[0]);
 });
+
+
+import {readFileSync} from 'node:fs';
+import {quoteCampaignOperatorRefill} from '../src/equipment-campaign-squad-refill.ts';
+import {resupplyOperator,resupplyMedicalOperator} from '../src/campaign-state.ts';
+
+test('1.1 quick kit uses one shared campaign preparation projection and stock authorities',()=>{
+ const kit=readFileSync(new URL('../src/ui/campaign/quick-kit.ts',import.meta.url),'utf8');
+ const campaign=readFileSync(new URL('../src/campaign-ui.ts',import.meta.url),'utf8');
+ for(const name of ['PRIMARY','SECONDARY','ARMOR','HEAD PROTECTION','UTILITY','MEDICAL KIT','AMMUNITION','FLASHBANGS','WEDGES'])assert.ok(kit.includes(name),name);
+ for(const authority of ['equipCampaignGear','equipCampaignFieldInventory','quoteCampaignOperatorRefill','catalogWeaponIssueOptions'])assert.ok(kit.includes(authority),authority);
+ assert.equal((campaign.match(/createCampaignQuickKit\(c,p,this.handlers\)/g)??[]).length,2);
+ assert.ok(kit.includes('Campaign sidearm issue unavailable'));
+});
+test('1.1 refill quotes and commits respect empty HQ and active contracts',()=>{
+ const base=newCampaign(42),id=base.squadIds[0];
+ const empty={...base,supplies:{...base.supplies,ammo:0,medical:0},
+  operators:base.operators.map(o=>o.id===id?{...o,magazine:0,reserve:0,
+   medicalSupplies:{'tourniquet':0,'field-dressing':0,'trauma-dressing':0}}:o)};
+ const quote=quoteCampaignOperatorRefill(empty,id);
+ assert.ok(quote.roundsWanted>0);
+ assert.equal(quote.roundsIssued,0);
+ assert.equal(quote.medicalIssued,0);
+ assert.equal(resupplyOperator(empty,id),empty);
+ assert.equal(resupplyMedicalOperator(empty,id),empty);
+ const locked={...base,activeContractId:'test-active'};
+ assert.equal(equipCampaignGear(locked,id,'armor','armor-none'),locked);
+ assert.equal(resupplyOperator(locked,id),locked);
+ assert.equal(resupplyMedicalOperator(locked,id),locked);
+});
