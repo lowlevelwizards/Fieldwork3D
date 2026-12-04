@@ -28,6 +28,7 @@ const pairs=(op:OperatorInventoryCloseout):[string,CloseoutQuantity,string][]=>[
  ['WEDGES',op.wedges,'WEDGES'],
  ...(op.utilities?.smoke?[['SMOKE',op.utilities.smoke,'SMOKE'] as [string,CloseoutQuantity,string]]:[]),
  ...(op.utilities?.frag?[['FRAG',op.utilities.frag,'FRAG'] as [string,CloseoutQuantity,string]]:[]),
+ ...(op.utilities?.['door-charge']?[['DOOR CHARGE',op.utilities['door-charge'],'DOOR CHARGE'] as [string,CloseoutQuantity,string]]:[]),
  ['MEDICAL',op.medical,'SUPPLIES']
 ];
 export function renderAfterActionCarrySummary(
