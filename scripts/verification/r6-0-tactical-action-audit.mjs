@@ -79,7 +79,7 @@ export const R60_CONTEXT_COMMANDS=Object.freeze([
 ]);
 export const R60_METHODS=Object.freeze({
  door:['open','close','kick','hold'],
- tool:['pick','pry','cut','wedge','unwedge','breach','prepare-charge','activate-charge']
+ tool:['pick','pry','cut','wedge','unwedge','breach','prepare-charge','activate-charge','inspect','mark-location']
 });
 export const R60_PALETTE_ONLY=Object.freeze(['ctxWatch']);
 
@@ -241,7 +241,7 @@ export function verifyR60(report){
   throw new Error('R6.0 audit failed: '+(report.problems.join('; ')||'not read-only'));
  if(report.orders.length!==15||report.interactions.length!==25||
     report.contextActions.length!==37||report.methods.door.length!==4||
-    report.methods.tool.length!==8)
+    report.methods.tool.length!==10)
   throw new Error('R6.0 incomplete action census');
  return true;
 }
