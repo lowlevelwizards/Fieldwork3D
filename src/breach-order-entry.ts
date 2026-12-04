@@ -42,6 +42,7 @@ export function createEntryOrderHandler(port:OrderExecutionPort){
       if(a.side!=='blue'||!field.available||(s.intel.information?.markers.length??0)>=MAX_INFORMATION_MARKERS){
         failCurrentOrder(s,a,n,'MARKER UNAVAILABLE');return true;
       }
+      if(Math.hypot(a.p.x-n.p.x,a.p.y-n.p.y)>12){failCurrentOrder(s,a,n,'MARKER LOCATION NOT REACHED');return true;}
       a.velocity=0;
       if(s.seconds-a.lastHitAt<.35){a.actionTimer=0;return true;}
       a.actionTimer+=dt;
