@@ -10,7 +10,10 @@ import type {OutfitterChoiceSource} from './outfitter-choice-sources.ts';
 import {physicalCarryBoard} from '../equipment-physical-board.ts';
 import {quoteCarryGearChange}
  from '../equipment-carry-gear-change.ts';
-import type {EquipmentLoadout,LoadoutSlot} from '../equipment-loadouts.ts';
+import {loadMovementScale,type EquipmentLoadout,type LoadoutSlot} from '../equipment-loadouts.ts';
+import type {WeaponConfiguration} from '../equipment-weapon-assemblies.ts';
+import {equipmentGameplaySummary,equipmentRoleHint} from '../equipment-gameplay-role.ts';
+import {armorGameplayProfile} from '../equipment-armor.ts';
 import type {MagazineItem} from '../breach-magazines.ts';
 
 const SLOT_LABEL:Partial<Record<LoadoutSlot,string>>={
@@ -24,6 +27,7 @@ export type OutfitterGalleryOptions={
  expandedCatalog?:boolean;
  sources:ReadonlyMap<LoadoutSlot,OutfitterChoiceSource>;
  kit:EquipmentLoadout;
+ weaponConfiguration?:WeaponConfiguration;handling?:number;
  magazines:readonly MagazineItem[];
  locked:boolean;
  renderModel:(slot:LoadoutSlot,itemId:string)=>string|null|Promise<string|null>;
@@ -39,7 +43,7 @@ export type OutfitterGalleryOptions={
  favorite?:{read:(id:string)=>boolean|undefined;toggle:(id:string)=>void};
 };
 type Choice={id:string;label:string;mass:string;kind:'gear';
- issued:boolean;equipped:boolean;reason?:string;};
+ issued:boolean;equipped:boolean;reason?:string;physicalId?:string;gameplayRole?:string;};
 export function createOutfitterGallery(options:OutfitterGalleryOptions){
  const root=el('section','fw-outfitter-gallery');
  root.setAttribute('aria-label','Selected equipment and options');
@@ -141,7 +145,7 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
    const current=id===source.value;
    if(slot==='primary'&&option.dataset?.catalogName){
     result.push({id,label:option.dataset.catalogName,mass:current?'EQUIPPED':option.dataset.catalogDetail??'OWNED',
-     kind:'gear',equipped:current,issued:current||(!options.locked&&!option.disabled),reason:option.dataset.catalogDetail??'NOT ISSUED / RESTRICTED'});
+     kind:'gear',gameplayRole:option.dataset.gameplayRole,equipped:current,issued:current||(!options.locked&&!option.disabled),reason:option.dataset.catalogDetail??'NOT ISSUED / RESTRICTED'});
     continue;
    }
    if(!item)continue;
@@ -154,7 +158,7 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
    const delta=item.massKg-(itemDefinition(options.kit.slots[slot])?.massKg??0);
    result.push({id,label:option.dataset?.catalogName??item.name,mass:current?'EQUIPPED':
     (delta>=0?'+':'')+delta.toFixed(2)+' KG',
-    kind:'gear',equipped:current,issued:!unavailable,
+    kind:'gear',physicalId,equipped:current,issued:!unavailable,
     reason:quote&&!quote.ok?quote.reason:options.locked?
      'LOCKED DURING DEPLOYMENT':'NOT ISSUED / RESTRICTED'});
   }
@@ -169,6 +173,25 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
  const showDetail=(choice:Choice)=>{
   context.replaceChildren();
   const title=detailSection(choice.label,studio&&choice.equipped?undefined:choice.mass);
+  if(active==='primary'){
+   const weapon=itemDefinition(options.kit.slots.primary)?.weapon;
+   if(choice.equipped&&weapon){
+    const profile=equipmentGameplaySummary(weapon,options.kit,options.weaponConfiguration,options.handling);
+    title.append(el('small','',equipmentRoleHint(weapon)+' · '+Math.round(profile.mobility*100)+'% mobility'));
+    // Bounded display pips derived from the actual neutral acquisition clock.
+    // This is a relative game readiness rating, not an overall power score.
+    const pips=Math.max(1,Math.min(5,Math.round(5-(profile.readySeconds-.20)*9)));
+    const meter=el('small','','Handling '+ '●'.repeat(pips)+'○'.repeat(5-pips));
+    meter.setAttribute('aria-label','Relative handling '+pips+' of 5; neutral stationary readiness estimate');title.append(meter);
+   }else if(choice.gameplayRole)title.append(el('small','',choice.gameplayRole));
+  }else if(active==='armor'||active==='head'){
+   const kit={...options.kit,slots:{...options.kit.slots,[active]:choice.physicalId??options.kit.slots[active]}};
+   const protection=armorGameplayProfile(kit);
+   const label=active==='armor'?protection.torso.label+' · '+protection.torso.coverage+' coverage':protection.head.label;
+   const projected=Math.round(loadMovementScale(kit,options.weaponConfiguration)*100);
+   const current=Math.round(loadMovementScale(options.kit,options.weaponConfiguration)*100);
+   title.append(el('small','',label+' · '+(choice.equipped?projected+'%':current+'% → '+projected+'%')+' mobility'));
+  }
   {
    if(!choice.issued&&!choice.equipped){
     title.append(el('small','fw-outfitter-disabled-note',choice.reason??'UNAVAILABLE'));

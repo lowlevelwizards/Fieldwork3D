@@ -1,0 +1,41 @@
+name: Gameplay Step 7 equipment acceptance
+on:
+  pull_request:
+    paths:
+      - 'src/equipment-*.ts'
+      - 'src/breach-*.ts'
+      - 'src/ui/campaign/**'
+      - 'src/ui/campaign-outfitter-gallery.ts'
+      - 'src/studio/operator-equipment.ts'
+      - 'tests/gameplay-step7-equipment.test.mjs'
+      - '.github/workflows/gameplay-step7-equipment.yml'
+  workflow_dispatch:
+concurrency:
+  group: gameplay-step7-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  equipment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm run check
+      - run: >-
+          node --experimental-strip-types --test
+          tests/gameplay-step7-equipment.test.mjs
+          tests/equipment-07-encumbrance.test.mjs
+          tests/equipment-08-quickplay.test.mjs
+          tests/equipment-09-armor.test.mjs
+          tests/equipment-14-magazine-access.test.mjs
+          tests/equipment-20-07-configured-handling.test.mjs
+          tests/arsenal-h1-platform-identity.test.mjs
+          tests/secondary-s5-switching.test.mjs
+          tests/secondary-s7-live-shot.test.mjs
+          tests/equipment-unified-reload.test.mjs
+          tests/tactical-integration-17-firefight-b1.test.mjs
+          tests/mission-restart-snapshot.test.mjs
+      - run: npm run build

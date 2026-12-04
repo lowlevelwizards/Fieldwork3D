@@ -680,7 +680,7 @@ function renderOperationsBoard(){
   galleryHost.append(clothing);
   const editable=config.getSession().phase==='planning'&&!config.isReplaying();
   const gallery=equipmentWorkspace.mountGallery(member.id,{
-   host:galleryHost,sources,kit:member.loadout,magazines:member.magazines,
+   host:galleryHost,sources,kit:member.loadout,weaponConfiguration:member.weaponConfiguration,magazines:member.magazines,
    locked:!editable,
    renderModel:(slot,itemId)=>equipmentWorkspace.preview?.renderModelThumbnailAsync(
     catalogOutfitterThumbnailTarget(member.loadout,member.weaponConfiguration,slot,itemId))??null,

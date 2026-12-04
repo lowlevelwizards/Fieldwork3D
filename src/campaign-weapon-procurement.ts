@@ -88,7 +88,7 @@ export function ownedCatalogWeaponName(w:SerializedWeapon):string{
 }
 export function catalogWeaponIssueOptions(c:CampaignState,operatorId:string){
  return catalogOwnedStock(c).map(w=>({
-  serialId:w.id,name:ownedCatalogWeaponName(w),condition:w.condition,
+  serialId:w.id,name:ownedCatalogWeaponName(w),condition:w.condition,platform:w.platform,
   enabled:canEquipCampaignCatalogWeapon(c,operatorId,w.id)
  })).sort((a,b)=>Number(b.enabled)-Number(a.enabled)||a.name.localeCompare(b.name)||a.serialId.localeCompare(b.serialId));
 }

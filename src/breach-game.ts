@@ -159,7 +159,7 @@ import {type TransportMode} from './breach-casualty-transport.ts';
 import {civilianTransportEligible} from './breach-civilian-transport.ts';
 import {changeWeaponPlatform,type WeaponConfiguration} from './equipment-weapon-assemblies.ts';
 
-import type {ShootingSkills} from './breach-skills.ts';
+import {reloadSkillFactor,type ShootingSkills} from './breach-skills.ts';
 import {type FiringMode} from './breach-ballistics.ts';
 
 
@@ -1568,7 +1568,7 @@ export function beginReload(s:Session,a:TeamActor):boolean{
   const source=selected>=0?a.spareMagazines[selected]:undefined;
   a.reloadDuration=reloadTiming(w.reload,injuryReload(a.injuryStage),
     mode,capacity-a.magazine)*
-    weaponHandlingModifiers(a.weaponConfiguration).manipulation+
+    weaponHandlingModifiers(a.weaponConfiguration).manipulation*reloadSkillFactor(a.skills.handling)+
     (a.unifiedCarry?(mode==='shells'?unifiedShellAccess(a):deployedCarryLocation(a,source!.id)!.accessSeconds):reloadMagazineDelay(source));
   a.reload=a.reloadDuration;a.reloadRemoved=false;
   a.reloadInserted=false;a.reloadFromRounds=a.magazine;

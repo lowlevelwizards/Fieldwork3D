@@ -56,11 +56,27 @@ test('D3.22A known tight projected point cannot bypass full-body landing constra
   {enableCivilians:false});
  try{
   const actor=team(s).find(a=>a.id==='rook');
-  const prior={x:593.6,y:564.5};
+  const historic={x:593.6,y:564.5};
+  const squeezeOnly=p=>intelPassable(p,s.intel,SQUEEZE_RADIUS)&&
+   !intelPassable(p,s.intel,OPERATOR_RADIUS);
+  // Spatial releases can move furnishings; preserve the real known-geometry
+  // precondition rather than assert that a fixed old coordinate stays narrow.
+  // Search the local Garage neighborhood in deterministic expanding rings.
+  let prior=squeezeOnly(historic)?historic:null;
+  for(let ring=1;ring<=80&&!prior;ring++){
+   for(let side=-ring;side<=ring&&!prior;side++){
+    for(const [dx,dy] of [[side,-ring],[side,ring],[-ring,side],[ring,side]]){
+     const p={x:historic.x+dx,y:historic.y+dy};
+     if(squeezeOnly(p)){prior=p;break;}
+    }
+   }
+  }
+  assert.ok(prior,'current Garage must contain a genuine known squeeze-only target near historical projection');
   assert.equal(intelPassable(prior,s.intel,SQUEEZE_RADIUS),true,
-   'this is the historically projected Garage narrow target');
+   'chosen target permits squeeze transit');
   assert.equal(intelPassable(prior,s.intel,OPERATOR_RADIUS),false,
-   'the historically projected point cannot hold a standing body');
+   'chosen target cannot hold a standing body');
+  console.log('D322A_KNOWN_TIGHT_TARGET',JSON.stringify({historic,prior}));
   const accepted=planMove(s,actor.id,prior);
   if(accepted){
    const p=actor.plan.at(-1).p;

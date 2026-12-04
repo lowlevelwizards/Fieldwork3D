@@ -106,7 +106,11 @@ export const loadoutItems=(loadout:EquipmentLoadout)=>
 export function loadMovementScale(loadout:EquipmentLoadout,
  config?:WeaponConfiguration):number{
  const kg=totalEquipmentMass(loadout,config);
- return Math.max(.72,Math.min(1,1-Math.max(0,kg-10)*.012));
+ // Only extra bulk beyond a standard kit contributes; keep the existing
+ // mobility floor and avoid a separate sprint/stamina or collision rule.
+ const bulk=loadoutItems(loadout).reduce((sum,item)=>sum+item.bulk,0);
+ const extraBulk=Math.max(0,bulk-16);
+ return Math.max(.72,Math.min(1,1-Math.max(0,kg-10)*.012-Math.min(.05,extraBulk*.005)));
 }
 export function loadMobilityDescription(loadout:EquipmentLoadout,
  config?:WeaponConfiguration):string{

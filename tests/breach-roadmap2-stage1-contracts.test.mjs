@@ -44,7 +44,10 @@ const GOLDENS=Object.freeze({
  // outcome, not the physical contract. Run 45841205007 independently
  // passed every semantic assertion before failing only the old digest.
  // Exact new digest remains mandatory; unchanged golden cases stay pinned.
- combat:'58cc9811aa9dff4345bffad189abae7787714fc442368745e943bd4a0bb46810',
+ // Step 7 intentional handling-clock change: reproduced in Ground Zero
+ // runs 47234372981 and 47254841668. All semantic checks above the
+ // fingerprint assertion remain mandatory, including repeatability.
+ combat:'2a91b044fc3bae64046326545be6ed559f3cd225e6ca66f95f2cba98d3abc3df',
  // V18 intentionally changes generated physical exterior cover, which
  // is included in every snapshot. The old generated site's exact hash
  // is separately verified on the archived input by V18 replay acceptance.

@@ -324,7 +324,7 @@ export function createQuickPlayConfigurator(options:{
   const chooseSlot=zones.select;
   galleryHost.append(zones.nav);
   const gallery=equipmentWorkspace.mountGallery(selected.id,{
-   host:galleryHost,sources,kit:selected.loadout,magazines:selected.magazines,
+   host:galleryHost,sources,kit:selected.loadout,weaponConfiguration:selected.weaponConfiguration,magazines:selected.magazines,
    locked:false,
    renderModel:(slot,itemId)=>equipmentWorkspace.preview?.renderModelThumbnailAsync(
     catalogOutfitterThumbnailTarget(selected.loadout,selected.weaponConfiguration,slot,itemId))??null,

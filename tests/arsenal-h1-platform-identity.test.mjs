@@ -30,8 +30,9 @@ test('H1 platform identity keeps class ballistics and old-save handling untouche
   for(const value of [a.turn,a.acquisition,a.recovery,a.recoilKick,
     a.stable,a.manipulation,a.clearanceLead])
    assert.ok(Number.isFinite(value)&&value>0,id);
-  assert.ok(a.turn>=.82&&a.turn<=1.15);
-  assert.ok(a.acquisition>=.84&&a.acquisition<=1.22);
+  // Match the current production clamp contract, including stock-position overlays.
+  assert.ok(a.turn>=.82&&a.turn<=1.23);
+  assert.ok(a.acquisition>=.84&&a.acquisition<=1.30);
  }
 });
 

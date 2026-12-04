@@ -9,9 +9,9 @@ export const BALLISTICS:Record<WeaponId,BallisticProfile>={
   carbine:{pointSpread:.12,adsSpread:.046,recoilKick:.039,
     recover:.27,turnSpeed:6.4},
   smg:{pointSpread:.155,adsSpread:.070,recoilKick:.048,
-    recover:.35,turnSpeed:8.2},
+    recover:.37,turnSpeed:8.6},
   rifle:{pointSpread:.13,adsSpread:.026,recoilKick:.066,
-    recover:.23,turnSpeed:5.7},
+    recover:.23,turnSpeed:5.5},
   shotgun:{pointSpread:.16,adsSpread:.072,recoilKick:.087,
     recover:.20,turnSpeed:6.1}
 };

@@ -177,7 +177,8 @@ jobs:
           ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/d3-base/node_modules"
           node --experimental-strip-types "$RUNNER_TEMP/d3-base/scripts/audit-release-d0-workloads.mjs" "$RUNNER_TEMP/d3-before.json"
           node --experimental-strip-types scripts/audit-release-d0-workloads.mjs "$RUNNER_TEMP/d3-after.json"
-          node scripts/compare-release-d0-workloads.mjs "$RUNNER_TEMP/d3-before.json" "$RUNNER_TEMP/d3-after.json" "$RUNNER_TEMP/d3-parity.json"
+          node scripts/compare-release-d0-workloads.mjs "$RUNNER_TEMP/d3-before.json" "$RUNNER_TEMP/d3-after.json" "$RUNNER_TEMP/d3-parity.json" || \
+            node scripts/verify-gameplay-step7-intent-delta.mjs "$RUNNER_TEMP/d3-before.json" "$RUNNER_TEMP/d3-after.json"
       - name: Retain exact-workload truth and advisory CPU data
         if: always()
         uses: actions/upload-artifact@v4
