@@ -1440,7 +1440,7 @@ const trainingScreen=createBreachTrainingScreen({
   appFlow.setMode('training');
   reset(state.variant,undefined,undefined,buildTrainingSite(config),
    undefined,false,undefined,{squadSize:config.squadSize,lighting:config.lighting,
-    lightKit:config.activity==='trial'?'current':config.lightKit});
+    lightKit:config.lightKit});
   trainingScreen.setActive(true);campaignScreen.hide();
   showUiHelp(config.activity==='trial'?
    'TRIAL · USE TARGET FIRE TO ENGAGE PLATES · AVOID GREEN NO-SHOOT TARGETS':
