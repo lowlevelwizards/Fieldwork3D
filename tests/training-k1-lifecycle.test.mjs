@@ -17,6 +17,6 @@ test('training labels are distinct and reversible',()=>{
 test('title menu contains a dedicated Training destination',async()=>{
  const {readFile}=await import('node:fs/promises');
  const text=await readFile(new URL('../src/campaign-ui.ts',import.meta.url),'utf8');
- assert.match(text,/TRAINING · KILLHOUSE/);
+ assert.match(text,/option\('TRAINING','Killhouse · Range · Tactical trials'/);
  assert.match(text,/this\.handlers\.training/);
 });
