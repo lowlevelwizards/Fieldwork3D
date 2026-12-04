@@ -13,7 +13,7 @@ const block=(g:THREE.Group,name:string,mat:THREE.Material,
 };
 export function buildMountedNvg(g:THREE.Group,shell:FieldHelmet,
  deployed:boolean,dark:THREE.Material,metal:THREE.Material,
- glass:THREE.Material):void{
+ glass:THREE.Material,dual=false):void{
  const profile=HELMET_MOUNT_PROFILES[shell];
  const a=new THREE.Group();
  a.name=deployed?'nvg-optic-deployed':'nvg-optic-raised';
@@ -30,10 +30,12 @@ export function buildMountedNvg(g:THREE.Group,shell:FieldHelmet,
   optical.position.set(0,.65,-1.2);
   optical.rotation.x=-1.03;
  }
- block(optical,'nvg-offset-bridge',metal,0,0,-1.1,1.45,.65,2.25);
- block(optical,'nvg-monocular-housing',dark,-.75,-.15,-2.15,1.55,1.65,2.65);
- block(optical,'nvg-focus-ring',metal,-.75,-.15,-3.47,1.70,1.72,.33);
- block(optical,'nvg-front-objective',glass,-.75,-.15,-3.68,1.17,1.13,.12);
- block(optical,'nvg-eyepiece',glass,-.75,-.15,-.78,1.05,1.05,.12);
+ block(optical,'nvg-offset-bridge',metal,0,0,-1.1,dual?3.85:1.45,.65,2.25);
+ for(const x of dual?[-1.25,1.25]:[-.75]){
+  block(optical,'nvg-optic-housing',dark,x,-.15,-2.15,1.55,1.65,2.65);
+  block(optical,'nvg-focus-ring',metal,x,-.15,-3.47,1.70,1.72,.33);
+  block(optical,'nvg-front-objective',glass,x,-.15,-3.68,1.17,1.13,.12);
+  block(optical,'nvg-eyepiece',glass,x,-.15,-.78,1.05,1.05,.12);
+ }
  a.userData.l15FunctionalNvg=true;
 }

@@ -3,7 +3,7 @@
  * An issued NVG utility device AND a compatible mounted shell are required.
  * Perception modifiers remain owned by L1.6.
  */
-import type {EquipmentLoadout} from './equipment-loadouts.ts';
+import {issuedNightVision,type EquipmentLoadout} from './equipment-loadouts.ts';
 import type {WardrobeOptions} from './operator-wardrobe-data.ts';
 import {resolveHelmetField,isFieldHelmet} from './operator-helmet-field-policy.ts';
 export type NvgCarrier={
@@ -11,7 +11,7 @@ export type NvgCarrier={
  nvgDeployed?:boolean;
 };
 export function nvgMounted(a:Pick<NvgCarrier,'equipment'|'wardrobe'>|undefined):boolean{
- if(a?.equipment?.slots.utility!=='utility-nvg'||a.equipment.slots.head!=='head-helmet')
+ if(!issuedNightVision(a?.equipment)||a?.equipment?.slots.head!=='head-helmet')
   return false;
  const shell=a.wardrobe?.styles?.headwear??'ach';
  if(!isFieldHelmet(shell))return false;
@@ -30,7 +30,7 @@ export function nvgEditable(a:NvgCarrier|undefined,phase:string,replaying=false)
  * mount it, rather than promising an action that will fail silently. */
 export function nvgControlState(a:(NvgCarrier&{name:string})|undefined,
  phase:string,replaying=false){
- const issued=a?.equipment?.slots.utility==='utility-nvg';
+ const issued=!!issuedNightVision(a?.equipment);
  const mounted=nvgMounted(a);
  const on=nvgOperational(a);
  const status=!issued?'NOT ISSUED':!mounted?'NO MOUNT':

@@ -20,9 +20,10 @@ export function assessTrainingTrial(s:Session,t:TrialDefinition):TrialAssessment
   Math.hypot(a.p.x-p.x,a.p.y-p.y)<37;
  const finish=s.site?.extract??{x:0,y:0};
  const room=s.site?.objective??finish;
- const goalMet=t.goal==='squad'?squad.length===t.squadSize&&squad.every(a=>
+ const movementGoal=t.goal==='squad'?squad.length===t.squadSize&&squad.every(a=>
   a.health>0&&near(a,finish)):
   t.goal==='room'?squad.some(a=>a.health>0&&near(a,room)):true;
+ const goalMet=movementGoal&&(!t.requirePower||!!s.sitePower?.circuits['mains:0']&&!!s.sitePower?.circuits['mains:1']);
  const complete=allTargets&&goalMet&&safe;
  const failed=!safe||s.seconds>t.maxSeconds||s.phase==='lost';
  const outcome=complete?'passed':failed?'failed':'incomplete';

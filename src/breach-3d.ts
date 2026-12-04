@@ -123,8 +123,8 @@ import {weaponClearance} from './breach-weapon-clearance.ts';
 import {handlingIntentForMovement,teammateAheadProjectedOffset}
   from './breach-handling-context.ts';
 import {resolveWeaponAssembly} from './equipment-weapon-assemblies.ts';
-import {weaponLightEmitting} from './equipment-weapon-light-operations.ts';
-import {lightBeamBlockers,lightBeamFootprint,weaponLightEmitter,LIGHT_BEAM_SAMPLES}
+import {operatorLightEmitting} from './equipment-weapon-light-operations.ts';
+import {lightBeamBlockers,lightBeamFootprint,operatorLightBeam,LIGHT_BEAM_SAMPLES}
  from './equipment-weapon-light-beam.ts';
 import {type Site,type Room,type WideOpening} from './breach-site.ts';
 import {packPrimaryMagazineMass} from './operator-backpack-motion.ts';
@@ -2845,7 +2845,7 @@ export class TacticalScene3D{
         threatRange,friendlyNear:friendlyAhead,
         friendlyAhead:actuallyAhead,handlingIntent
       },s.doors,s.coverState,sessionWorldGeometry(s).walls,nearbyAllies);
-      const lightOn=weaponLightEmitting(actor)&&object.root.visible;
+      const lightOn=operatorLightEmitting(actor)&&object.root.visible;
       object.beam.visible=lightOn;
       if(lightOn){
        const tick=Math.floor(s.seconds*8),siteSeed=s.site?.seed??-1;
@@ -2863,14 +2863,15 @@ export class TacticalScene3D{
         this.beamBlockerTick=tick;this.beamBlockerSite=siteSeed;
         this.beamBlockerRevision=s.objectRevision;
        }
-       const angle=clearance.muzzle.yaw;
-       const emitter=weaponLightEmitter(clearance.muzzle,actor.weaponConfiguration!);
+       const beam=operatorLightBeam(actor,clearance.muzzle);
+       const angle=beam.heading;
+       const emitter=beam.p;
        const bx=emitter.x,by=emitter.y;
        const prev=object.beamLast;
        if(!prev||Math.hypot(prev.x-bx,prev.y-by)>.7||
           Math.abs(Math.atan2(Math.sin(prev.yaw-angle),Math.cos(prev.yaw-angle)))>.025||
           prev.tick!==tick){
-        const polygon=lightBeamFootprint({x:bx,y:by},angle,this.beamBlockers);
+        const polygon=lightBeamFootprint({x:bx,y:by},angle,this.beamBlockers,beam.range,beam.halfAngle);
         const positions=object.beam.geometry.getAttribute('position') as THREE.BufferAttribute;
         const values=positions.array as Float32Array;
         for(let i=0;i<LIGHT_BEAM_SAMPLES-1;i++){

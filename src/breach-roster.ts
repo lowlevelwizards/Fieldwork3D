@@ -30,7 +30,9 @@ import {readWeaponConfiguration,changeWeaponPlatform,
  from './equipment-weapon-assemblies.ts';
 import {familyPreset,matchingFamilyPreset,type FamilyPartSlot} from './equipment-weapon-families.ts';
 import {issueStarterWeapon,starterWeaponPreset,resolveCatalogConfiguration} from './breach-weapon-issue.ts';
-import {initialEquipmentLoadout,readEquipmentLoadout,syncPrimaryWeapon,setEquipmentChoice,
+import {isFieldHelmet,readHelmetField} from './operator-helmet-field-policy.ts';
+import {nvgMounted} from './equipment-night-vision.ts';
+import {initialEquipmentLoadout,readEquipmentLoadout,syncPrimaryWeapon,setEquipmentChoice,setNightVision,type NightVisionModel,
  type EquipmentLoadout,type LoadoutSlot} from './equipment-loadouts.ts';
 export type RosterMember={
  id:string;callsign:string;squadColor?:string;missions:number;successful:number;
@@ -231,6 +233,21 @@ export function equipRosterGear(roster:RosterState,id:string,slot:LoadoutSlot,
  if(next===member.loadout)return roster;
  return {...roster,members:roster.members.map(m=>m.id===id?
   {...m,loadout:next,magazines:stageMagazines(m.magazines,next)}:m)};
+}
+export function equipRosterNightVision(roster:RosterState,id:string,model:NightVisionModel|null,carryMode?:'unified'):RosterState{
+ const member=roster.members.find(m=>m.id===id);if(!member)return roster;
+ let wardrobe=member.wardrobe??initialWardrobe();
+ if(model){
+  if(member.loadout.slots.head!=='head-helmet'||!isFieldHelmet(wardrobe.styles.headwear??'ach'))return roster;
+  wardrobe={...wardrobe,helmetField:{...readHelmetField(wardrobe.helmetField),shroud:true}};
+ }
+ const kit=setNightVision(member.loadout,model);
+ if(kit===member.loadout&&(!model||nvgMounted({equipment:kit,wardrobe:member.wardrobe})))return roster;
+ if(model&&!nvgMounted({equipment:kit,wardrobe}))return roster;
+ const q=carryMode==='unified'?quoteUnifiedPreparation({...member,loadout:kit,wardrobe},{kind:'refit'}):undefined;
+ if(q&&!q.ok)return roster;
+ return {...roster,members:roster.members.map(m=>m.id===id?{...m,wardrobe,
+  loadout:q?.ok?q.kit:kit,magazines:q?.ok?q.magazines:stageMagazines(m.magazines,kit)}:m)};
 }
 /** Explicit, single-commit carry gear swap used by live preparation UI.
  * The legacy generic gear selector remains for other equipment slots.

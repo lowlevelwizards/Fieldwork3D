@@ -5,9 +5,10 @@
 import {angleDifference,length,targetAngle} from './breach-plan.ts';
 import {visualGain,advanceSight,identificationRate} from './breach-visual-perception.ts';
 import {actorLightingLevels,observerLightVisibilityGain} from './equipment-sight-lighting.ts';
+import {issuedNightVision} from './equipment-loadouts.ts';
 import {nvgOperational} from './equipment-night-vision.ts';
 import {roomAwareLighting} from './equipment-room-daylight.ts';
-import {weaponLightEmitting} from './equipment-weapon-light-operations.ts';
+import {operatorLightEmitting} from './equipment-weapon-light-operations.ts';
 import {perceptualReadiness} from './breach-encounter-readiness.ts';
 import {addObservation,visibleObservation} from './breach-awareness.ts';
 import type {Session,TeamActor} from './breach-game.ts';
@@ -24,7 +25,7 @@ export function advanceActorSightProgress(s:Session,dt:number,geometricallyVisib
  const modernOptics=roomAwareLighting(s);
  for(const observer of s.operators){
   if(observer.health<=0)continue;
-  const optic=modernOptics&&observer.nvgDeployed===true&&nvgOperational(observer);
+  const optic=modernOptics&&nvgOperational(observer)?issuedNightVision(observer.equipment)??false:false;
   for(const subject of s.operators){
    if(subject.side===observer.side||subject.health<=0)continue;
    const visible=geometricallyVisible(observer,subject,s);
@@ -36,7 +37,7 @@ export function advanceActorSightProgress(s:Session,dt:number,geometricallyVisib
     subject.velocity>10,subject.posture==='crouch')*
     observerLightVisibilityGain((lighting??(lighting=actorLightingLevels(s)))
       .get(subject.id)??1,optic)*
-    (subject.weaponLightOn&&weaponLightEmitting(subject)?1.18:1)*
+    (subject.weaponLightOn&&operatorLightEmitting(subject)?1.18:1)*
     (observer.side==='red'?perceptualReadiness(
       observer.encounterReadiness??'attentive'):1):0;
    const old=observer.awareness.visualProgress[subject.id]??0;

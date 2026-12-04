@@ -12,7 +12,10 @@ import {resolveWeaponAssembly,WEAPON_PLATFORMS,
  type WeaponConfiguration} from './equipment-weapon-assemblies.ts';
 
 export type LoadoutSlot=Exclude<EquipmentSlot,'secondary'>;
-export type EquipmentLoadout={version:1;slots:Record<LoadoutSlot,string>;fieldInventory?:FieldInventory;
+export type NightVisionModel='monocular'|'dual-tube';
+export type EquipmentLoadout={version:1;
+ /** Independent mounted device. Legacy utility-NVG saves remain readable. */
+ nightVision?:NightVisionModel;slots:Record<LoadoutSlot,string>;fieldInventory?:FieldInventory;
  /** S2 independent sidearm preparation; not yet a simulated active firearm. */
  secondary?:SecondaryEquipment};
 /** Physical magazine-equivalent carrier spaces before primary magazine issue. */
@@ -44,6 +47,11 @@ export function readEquipmentLoadout(raw:unknown,weapon:WeaponId,owner='operator
   if(typeof value==='string'&&validEquipmentChoice(slot,value))
    result.slots[slot]=value;
  }
+ const nvg=(raw as {nightVision?:unknown}).nightVision;
+ if(nvg==='monocular'||nvg==='dual-tube'){
+  result.nightVision=nvg;
+  if(result.slots.utility==='utility-nvg')result.slots.utility='utility-none';
+ }
  result.fieldInventory=readFieldInventory((raw as {fieldInventory?:unknown}).fieldInventory,result);
  const secondary=readSecondaryEquipment((raw as {secondary?:unknown}).secondary,owner);
  result.secondary=carryMode==='unified'?secondary:placeSecondaryMagazines(secondary,secondaryCarrierSpace(result));
@@ -53,6 +61,7 @@ export function setEquipmentChoice(loadout:EquipmentLoadout,
  slot:LoadoutSlot,itemId:string):EquipmentLoadout{
  if(!validEquipmentChoice(slot,itemId))return loadout;
  if(loadout.slots[slot]===itemId)return loadout;
+ if(slot==='utility'&&itemId==='utility-nvg'&&loadout.nightVision)return loadout;
  // Never strand a physically issued pistol with no belt for its holster.
  if(slot==='belt'&&itemId==='belt-none'&&loadout.secondary?.weapon)
   return loadout;
@@ -77,6 +86,16 @@ export function setEquipmentChoice(loadout:EquipmentLoadout,
  }
  return next;
 }
+export const issuedNightVision=(kit:EquipmentLoadout|undefined):NightVisionModel|undefined=>
+ kit?.nightVision??(kit?.slots.utility==='utility-nvg'?'monocular':undefined);
+/** Explicit choice converts old utility-based issue without duplicating mass. */
+export function setNightVision(kit:EquipmentLoadout,model:NightVisionModel|null):EquipmentLoadout{
+ if(model!==null&&model!=='monocular'&&model!=='dual-tube')return kit;
+ if((issuedNightVision(kit)??null)===model&&kit.slots.utility!=='utility-nvg')return kit;
+ const next=kit.slots.utility==='utility-nvg'?setEquipmentChoice(kit,'utility','utility-none'):{...kit};
+ if(model)next.nightVision=model;else delete next.nightVision;
+ return next;
+}
 export function syncPrimaryWeapon(loadout:EquipmentLoadout,
  weapon:WeaponId):EquipmentLoadout{
  if(!EQUIPMENT_CATALOG[weaponItem(weapon)])return loadout;
@@ -92,7 +111,8 @@ export const totalEquipmentMass=(loadout:EquipmentLoadout,
   (loadout.slots.utility==='utility-wedge'?.28:0);
  const baseline=equipmentMass(LOADOUT_SLOTS.map(slot=>loadout.slots[slot]))-
   legacyIncluded+fieldInventoryMass(field)+
-  secondaryLoadMass(loadout.secondary??emptySecondaryEquipment());
+  secondaryLoadMass(loadout.secondary??emptySecondaryEquipment())+
+  (loadout.slots.utility==='utility-nvg'?0:loadout.nightVision==='dual-tube'?.82:loadout.nightVision==='monocular'?.64:0);
  if(!config||loadout.slots.primary!=='primary-'+config.weapon)return baseline;
  const assembled=resolveWeaponAssembly(config);
  return baseline+assembled.massKg-WEAPON_PLATFORMS[config.weapon].baseMassKg;
@@ -108,7 +128,7 @@ export function loadMovementScale(loadout:EquipmentLoadout,
  const kg=totalEquipmentMass(loadout,config);
  // Only extra bulk beyond a standard kit contributes; keep the existing
  // mobility floor and avoid a separate sprint/stamina or collision rule.
- const bulk=loadoutItems(loadout).reduce((sum,item)=>sum+item.bulk,0);
+ const bulk=loadoutItems(loadout).reduce((sum,item)=>sum+item.bulk,0)+(loadout.nightVision&&loadout.slots.utility!=='utility-nvg'?1:0);
  const extraBulk=Math.max(0,bulk-16);
  return Math.max(.72,Math.min(1,1-Math.max(0,kg-10)*.012-Math.min(.05,extraBulk*.005)));
 }

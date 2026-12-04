@@ -57,9 +57,9 @@ export function createBreachTrainingScreen(hooks:Hooks){
  const density=select('TARGETS',['none','sparse','standard','dense']);
  const doors=select('DOORS',['open','closed','mixed']);
  const lighting=select('LIGHTING',['day','evening','night','blackout','emergency']);
- const lightKit=select('WEAPON LIGHTS',['current','flashlight'],{
-  current:'KEEP CURRENT KIT',flashlight:'ISSUE COMPATIBLE LIGHTS (START OFF)'});
- lightKit.wrapper.title='Unscored practice only. Fits compatible weapons without changing your saved roster.';
+ const lightKit=select('ILLUMINATION KIT',['current','flashlight','portable','nvg','dual-nvg'],{
+  current:'KEEP CURRENT KIT',flashlight:'WEAPON LIGHTS',portable:'PORTABLE LIGHTS',nvg:'MONOCULAR NVG', 'dual-nvg':'DUAL-TUBE NVG'});
+ lightKit.wrapper.title='Practice equipment is issued locally; your saved roster is unchanged.';
  for(const field of [activity,trials,layout,squad,density,doors,lighting,lightKit])
   options.append(field.wrapper);
  const actions=document.createElement('div');actions.className='breach-training-actions';

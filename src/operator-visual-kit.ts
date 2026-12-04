@@ -306,7 +306,7 @@ export function applyOperatorVisualKit(v:OperatorVisualKit,
  slots:Slots|undefined,seed:number,magazineLocations:readonly CarryLocation[]=[],
  faceStyle:'blank'|'quiet'|'graphic'='blank',
  wardrobe?:WardrobeOptions,weaponConfiguration?:WeaponConfiguration,
- nvgPresent=false,nvgDeployed=false){
+ nvgPresent=false,nvgDeployed=false,nvgDual=false){
  const s=slots??DEFAULT;
  const magazinePart=weaponConfiguration?.build?.parts.magazine??null;
  if(magazinePart!==v.carriedMagazinePart){
@@ -341,7 +341,7 @@ export function applyOperatorVisualKit(v:OperatorVisualKit,
   effectiveFaceMode,wardrobe?.d2FaceSolid,wardrobe?.d2Accessories,
   wardrobe?.d2MaskColor,wardrobe?.beretDrape,wardrobe,
   String(seed>>>0),wardrobe?.headwearCamoRoll??0,
-  nvgPresent,nvgDeployed);
+  nvgPresent,nvgDeployed,nvgDual);
  // Rig pose color ledger owns final headwear tint (and reversible injury
  // desaturation). Setting it here was overwritten later in poseOperator.
 

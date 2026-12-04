@@ -6,8 +6,8 @@ import type {Door,Obstacle,Segment} from './breach-core.ts';
 import type {TeamActor} from './breach-game.ts';
 import type {IlluminationSource} from './equipment-light-field.ts';
 import {weaponClearance} from './breach-weapon-clearance.ts';
-import {weaponLightEmitting} from './equipment-weapon-light-operations.ts';
-import {weaponLightEmitter,LIGHT_BEAM_RANGE,LIGHT_BEAM_HALF_ANGLE}
+import {operatorLightEmitting} from './equipment-weapon-light-operations.ts';
+import {operatorLightBeam}
  from './equipment-weapon-light-beam.ts';
 /** Optional true world geometry keeps old callers compatible while the
  * Session acquisition path passes actual moved cover and site walls. */
@@ -15,7 +15,7 @@ export function activeWeaponLightSources(actors:readonly TeamActor[],
  doors:readonly Door[],geometry?:{cover:readonly Obstacle[];walls:readonly Segment[]}):IlluminationSource[]{
  const result:IlluminationSource[]=[];
  for(const a of actors){
-  if(!weaponLightEmitting(a))
+  if(!operatorLightEmitting(a))
    continue;
   const clearance=weaponClearance({x:a.p.x,z:a.p.y,
    heading:a.heading,weaponYaw:a.weaponYaw,
@@ -23,10 +23,8 @@ export function activeWeaponLightSources(actors:readonly TeamActor[],
    weaponConfiguration:a.weaponConfiguration,
    aim:a.aim,velocity:a.velocity,recoil:a.recoil,
    posture:a.posture},doors,geometry?.cover,geometry?.walls);
-  const emitter=weaponLightEmitter(clearance.muzzle,a.weaponConfiguration!);
-  result.push({id:'weapon:'+a.id,p:emitter,
-   heading:clearance.muzzle.yaw,halfAngle:LIGHT_BEAM_HALF_ANGLE,
-   intensity:.92,range:LIGHT_BEAM_RANGE,enabled:true});
+  const beam=operatorLightBeam(a,clearance.muzzle);
+  result.push({id:'weapon:'+a.id,...beam,enabled:true});
  }
  return result;
 }

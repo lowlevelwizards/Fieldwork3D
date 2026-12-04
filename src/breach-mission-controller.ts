@@ -19,7 +19,7 @@ import {installMissingPersonRecovery} from './breach-missing-recovery.ts';
 import {applyReplayActorIdentity} from './breach-replay-manifest.ts';
 import {setSessionLightingMode,copySitePowerState} from './equipment-site-power.ts';
 import {campaignEnvironment,prepareMissionEnvironment,freshQuickPower} from './equipment-operation-environment.ts';
-import {issuePracticeFlashlightKit} from './equipment-training-flashlight-kit.ts';
+import {issuePracticeNightKit,issuePracticeFlashlightKit} from './equipment-training-flashlight-kit.ts';
 import {
   captureMissionStart,siteForMissionRestart,restoreMissionStartingTeam,
   type MissionStartSnapshot
@@ -52,7 +52,7 @@ export type MissionCreation={
   initial?:boolean;
   trainingSquadSize?:1|2|3|4;
   trainingLighting?:LightingMode;
-  trainingLightKit?:'current'|'flashlight';
+  trainingLightKit?:import('./training/training-courses.ts').TrainingConfig['lightKit'];
 };
 export type MissionTransition={
   session:Session;
@@ -130,8 +130,10 @@ export class BreachMissionController{
     }
     // Non-scored practice kit is issued only to physically compatible guns.
     // Historical scored trials, Campaign loadouts and saved rosters are inert.
-    if(request.trainingLightKit==='flashlight'&&!request.restartStart)
-      issuePracticeFlashlightKit(session);
+    if(!request.restartStart&&request.trainingLightKit){
+      if(request.trainingLightKit==='flashlight'&&!session.site?.trainingTrial)issuePracticeFlashlightKit(session);
+      else issuePracticeNightKit(session,request.trainingLightKit);
+    }
     session.operationDossier=request.restartStart?.dossier?
       structuredClone(request.restartStart.dossier):
       this.hooks.buildDossier(session,request.risk);

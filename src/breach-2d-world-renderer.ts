@@ -22,9 +22,9 @@ import {roomBoundary} from './worldgen/room-footprint.ts';
 import {fixtureLightingVisuals,fixtureVisualColor} from './equipment-lighting-visuals.ts';
 import {sitePowerControls,currentControlState} from './equipment-site-power-controls.ts';
 import {weaponClearance} from './breach-weapon-clearance.ts';
-import {lightBeamBlockers,lightBeamFootprint,weaponLightEmitter} from './equipment-weapon-light-beam.ts';
+import {lightBeamBlockers,lightBeamFootprint,operatorLightBeam} from './equipment-weapon-light-beam.ts';
 import {sameWeaponConfiguration} from './equipment-weapon-assemblies.ts';
-import {weaponLightEmitting} from './equipment-weapon-light-operations.ts';
+import {operatorLightEmitting} from './equipment-weapon-light-operations.ts';
 import {confinedGroundRadius} from './breach-ground-geometry.ts';
 import {bloodMarkRadius} from './breach-blood-evidence.ts';
 import {impactFinishScale} from './rendering/breach-impact-finish-scale.ts';
@@ -458,7 +458,7 @@ function renderFixtureLighting2D(){
 }
 function renderWeaponLights2D(){
  const state=getState(),replaying=isReplaying();
- const active=state.operators.filter(a=>weaponLightEmitting(a));
+ const active=state.operators.filter(a=>operatorLightEmitting(a));
  if(!active.length)return;
  const world=sessionWorldGeometry(state);
  const tick=Math.floor(state.seconds*8),revision=world.revision;
@@ -502,11 +502,12 @@ function renderWeaponLights2D(){
     equipment:actor.equipment,aim:actor.aim,
     velocity:actor.velocity,recoil:actor.recoil,posture:actor.posture},
     state.doors,state.coverState,world.walls).muzzle;
-   const from=weaponLightEmitter(muzzle,actor.weaponConfiguration!);
+   const beam=operatorLightBeam(actor,muzzle);
+   const from=beam.p;
    cached.history.set(actor.id,{x:actor.p.x,y:actor.p.y,yaw,tick,
     shoulderOffset:actor.aimSideOffset??0,
     config:actor.weaponConfiguration,
-    footprint:lightBeamFootprint(from,muzzle.yaw,cached.blockers)});
+    footprint:lightBeamFootprint(from,beam.heading,cached.blockers,beam.range,beam.halfAngle)});
   }
   const polygon=cached.history.get(actor.id)!.footprint;
   draw.beginPath();draw.moveTo(polygon[0].x,polygon[0].y);

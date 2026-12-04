@@ -3,6 +3,7 @@ import {windowCoveringSightSegments} from './breach-window-covering-optics.ts';
  * Illumination can only scale acquisition once physical sight is already valid.
  * It NEVER creates a contact, shares enemy truth, or reveals fog by itself.
  */
+import type {NightVisionModel} from './equipment-loadouts.ts';
 import type {Session} from './breach-game.ts';
 import {planSiteLighting,type LightingMode,
  type SiteLightingProgram} from './equipment-site-lighting.ts';
@@ -21,9 +22,18 @@ export function lightVisibilityGain(illumination:number):number{
 
 /** An issued and deployed optic improves existing dark-scene acquisition,
  * not range, geometry, FOV, target identity or the shared light field. */
-export function observerLightVisibilityGain(level:number,activeNvg:boolean):number{
+export function observerLightVisibilityGain(level:number,activeNvg:boolean|NightVisionModel):number{
  const base=lightVisibilityGain(level);
- return activeNvg?Math.min(1,base+(1-base)*.66):base;
+ if(!activeNvg)return base;
+ // Retain legacy boolean callers; explicit issued models own optical tradeoffs.
+ if(activeNvg===true)return Math.min(1,base+(1-base)*.66);
+ const model=activeNvg==='dual-tube'?'dual-tube':'monocular';
+ // Pure game balance: stronger recognition in the dark, no extra
+ // geometric sight or range. Bright scenes retain a mild optical cost.
+ const darkGain=model==='dual-tube'?.78:.66;
+ const brightPenalty=model==='dual-tube'?.08:.14;
+ const bright=Number.isFinite(level)?Math.max(0,Math.min(1,(level-.67)/.33)):0;
+ return Math.max(.3,Math.min(1,base+(1-base)*darkGain-bright*brightPenalty));
 }
 
 type Snapshot={bucket:number;revision:number;mode:LightingMode;

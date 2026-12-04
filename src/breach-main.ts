@@ -110,7 +110,7 @@ import {doorReachable} from './breach-door.ts';
 import {doorKnown,type IntelMode} from './breach-intel.ts';
 import {DisplayRouteCache} from './breach-route-cache.ts';
 import {ProjectedRouteCache} from './breach-plan-projection-cache.ts';
-import {applyRosterIdentity,equipRosterCatalogPreset,equipRosterGear,equipRosterFieldInventory,equipRosterCarryGear,copyRosterCarryLayout,moveRosterMagazine} from './breach-roster.ts';
+import {applyRosterIdentity,equipRosterNightVision,configureRosterWeapon,equipRosterCatalogPreset,equipRosterGear,equipRosterFieldInventory,equipRosterCarryGear,copyRosterCarryLayout,moveRosterMagazine} from './breach-roster.ts';
 import {refreshQuickPlayPreparedRoster} from './breach-quickplay-kit-preferences.ts';
 import type {CampaignState} from './campaign-state.ts';
 import {loadActiveCampaign,loadCampaignSlot,writeCampaignSlot,
@@ -1368,6 +1368,16 @@ const quickPlayController=createBreachQuickPlayController({
    if(updated===persistentRoster)return false;
    persistentRoster=updated;saveRoster();return true;
   },
+  equipNightVision:(id,model)=>{
+   const updated=equipRosterNightVision(persistentRoster,id,model);
+   if(updated===persistentRoster)return false;
+   persistentRoster=updated;saveRoster();return true;
+  },
+  equipLight:(id,partId)=>{
+   const updated=configureRosterWeapon(persistentRoster,id,'light',partId);
+   if(updated===persistentRoster)return false;
+   persistentRoster=updated;saveRoster();return true;
+  },
   equipWeaponPreset:(id,presetId)=>{
    const updated=equipRosterCatalogPreset(persistentRoster,id,presetId);
    if(updated===persistentRoster)return false;
@@ -1430,7 +1440,7 @@ const trainingScreen=createBreachTrainingScreen({
   appFlow.setMode('training');
   reset(state.variant,undefined,undefined,buildTrainingSite(config),
    undefined,false,undefined,{squadSize:config.squadSize,lighting:config.lighting,
-    lightKit:config.activity==='trial'?'current':config.lightKit});
+    lightKit:config.lightKit});
   trainingScreen.setActive(true);campaignScreen.hide();
   showUiHelp(config.activity==='trial'?
    'TRIAL · USE TARGET FIRE TO ENGAGE PLATES · AVOID GREEN NO-SHOOT TARGETS':

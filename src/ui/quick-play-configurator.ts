@@ -11,7 +11,8 @@ import type {BuildingArchetype} from '../breach-site.ts';
 import type {RosterState} from '../breach-roster.ts';
 import {catalogOutfitterSources,catalogOutfitterThumbnailTarget,rosterCatalogName} from './outfitter-choice-sources.ts';
 import {createOutfitterZoneNav,previewFocusForOutfitterSlot} from './outfitter-zone-nav.ts';
-import type {LoadoutSlot} from '../equipment-loadouts.ts';
+import {equipRosterNightVision,configureRosterWeapon,equipRosterGear} from '../breach-roster.ts';
+import {issuedNightVision,type NightVisionModel,type LoadoutSlot} from '../equipment-loadouts.ts';
 import type {CarryGearSlot} from '../equipment-carry-gear-change.ts';
 import {createEquipmentWorkspace} from './equipment-workspace.ts';
 import './campaign-outfitter-gallery.css';
@@ -76,6 +77,8 @@ export function createQuickPlayConfigurator(options:{
  onMoveMagazine?:(id:string,magazineId:string,to:FieldCarryLocation)=>boolean;
  onEquipCarryGear?:(id:string,slot:CarryGearSlot,itemId:string)=>boolean;
  onEquipGear?:(id:string,slot:LoadoutSlot,itemId:string)=>boolean;
+ onEquipNightVision?:(id:string,model:NightVisionModel|null)=>boolean;
+ onEquipLight?:(id:string,partId:string)=>boolean;
  onEquipWeaponPreset?:(id:string,presetId:string)=>boolean;
  onCopyCarryLayout?:(sourceId:string,targetId:string)=>boolean;
 }){
@@ -213,6 +216,31 @@ export function createQuickPlayConfigurator(options:{
   const hint=node('p','fw-quick-config-intro',
    'Ready this squad before generating a mission. Changes apply to the next Quick Play operation.');
   squadContent.append(hint);
+  const illumination=node('section','fw-quick-config-grid');
+  const roster=options.getRoster();
+  const choice=(label:string,current:string,rows:readonly (readonly [string,string])[],can:(value:string)=>boolean,apply:(value:string)=>boolean)=>{
+   const group=node('label','fw-quick-config-field');
+   group.append(node('span','',label));
+   const select=node('select','');
+   for(const [value,name] of rows){const opt=node('option','',name);opt.value=value;
+    opt.disabled=value!==current&&!can(value);select.append(opt);}
+   select.value=current;
+   select.addEventListener('change',()=>{if(select.value!==current&&apply(select.value))renderSquadPrep();else select.value=current;});
+   group.append(select);illumination.append(group);
+  };
+  if(options.onEquipLight)choice('WEAPON LIGHT',selected.weaponConfiguration.slots.light,
+   [['light-none','None'],['light-compact','Compact flashlight']],
+   value=>configureRosterWeapon(roster,selected.id,'light',value)!==roster,
+   value=>options.onEquipLight?.(selected.id,value)??false);
+  if(options.onEquipGear)choice('PORTABLE LIGHT',selected.loadout.slots.utility==='utility-light'?'on':'off',
+   [['off','None'],['on','Portable flashlight (utility)']],
+   value=>equipRosterGear(roster,selected.id,'utility',value==='on'?'utility-light':'utility-none',options.carryMode)!==roster,
+   value=>options.onEquipGear?.(selected.id,'utility',value==='on'?'utility-light':'utility-none')??false);
+  if(options.onEquipNightVision)choice('NIGHT VISION',issuedNightVision(selected.loadout)??'none',
+   [['none','None'],['monocular','Monocular NVG'],['dual-tube','Dual-tube NVG']],
+   value=>equipRosterNightVision(roster,selected.id,value==='none'?null:value as NightVisionModel,options.carryMode)!==roster,
+   value=>options.onEquipNightVision?.(selected.id,value==='none'?null:value as NightVisionModel)??false);
+  squadContent.append(illumination);
   const previewHost=node('div','fw-prep-operator-viewer fw-quick-config-operator-preview');
   previewHost.setAttribute('aria-label','Rotatable 3D Quick Play operator equipment');
   squadContent.append(previewHost);

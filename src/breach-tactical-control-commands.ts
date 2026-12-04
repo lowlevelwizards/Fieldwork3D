@@ -2,7 +2,7 @@
  * fields through the existing atomic edit path. It never advances the motor. */
 import type {Session,Posture} from './breach-game.ts';
 import {edit} from './breach-plan-authoring.ts';
-import {party,canEdit} from './breach-session-selectors.ts';
+import {party,team,canEdit} from './breach-session-selectors.ts';
 import {weaponLightEditable} from './equipment-weapon-light-operations.ts';
 import {nvgEditable} from './equipment-night-vision.ts';
 
@@ -67,6 +67,17 @@ export function toggleWeaponLight(s:Session,id:string):boolean{
  return true;
 }
 
+/** Explicit squad state rather than flipping each member independently.
+ * Reuses validated individual commands; does not equip, reveal or affect enemies. */
+export function setSquadIllumination(s:Session,device:'light'|'nvg',on:boolean):number{
+ let count=0;
+ for(const a of team(s)){
+  const old=device==='light'?a.weaponLightOn:a.nvgDeployed===true;
+  if(old===on)continue;
+  if((device==='light'?toggleWeaponLight(s,a.id):toggleNvg(s,a.id)))count++;
+ }
+ return count;
+}
 export function toggleContactRule(s:Session,id:string){
   const a=party(s,id);if(!a||!canEdit(s))return false;
   return edit(s,a,()=>{a.haltOnContact=!a.haltOnContact;});
