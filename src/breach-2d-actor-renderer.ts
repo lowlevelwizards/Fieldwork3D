@@ -395,12 +395,12 @@ function contacts(){
     if(!effectVisible(g.p))continue;
     circle(g.p.x,g.p.y,3,'#a7b4a0');
   }
-  for(const marker of state.intel.information?.markers??[]){
+  for(const marker of state.intel?.information?.markers??[]){
     if(!informationVisible(marker,state.seconds,personal,replayKnowledge.observerId??undefined))continue;
     draw.save();draw.globalAlpha=.22;circle(marker.p.x,marker.p.y,7,'#b9e69c');
     draw.globalAlpha=.92;rect(marker.p.x-2,marker.p.y-4,4,8,'#c4efaa');draw.restore();
   }
-  for(const report of state.intel.information?.reports??[]){
+  for(const report of state.intel?.information?.reports??[]){
     if(!informationVisible(report,state.seconds,personal,replayKnowledge.observerId??undefined))continue;
     draw.save();draw.globalAlpha=.8;draw.strokeStyle='#a1c9da';draw.lineWidth=1.5;
     draw.strokeRect(report.p.x-4,report.p.y-4,8,8);draw.restore();
