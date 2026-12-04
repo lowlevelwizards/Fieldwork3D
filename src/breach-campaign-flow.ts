@@ -419,7 +419,7 @@ const campaignScreen=new CampaignScreen({
   'Squad inventory replenished from HQ stock'),
  resupplyField:(id)=>applyVisibleCampaignAction(
   c=>replenishCampaignFieldPieces(c,id).result,
-  'Carried wedges and cuffs replenished from HQ'),
+  'Carried field equipment replenished from HQ'),
  standDown:async()=>{
   if(!await confirmFieldworkAction({title:'Stand down for one day?',message:'The team will recover for one day. Available calls may expire; no operation is completed or rewarded.',confirmLabel:'ADVANCE ONE DAY'}))return;
   applyVisibleCampaignAction(standDownCampaignDay,'One day elapsed · recovery advanced');
