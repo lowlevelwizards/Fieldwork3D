@@ -36,6 +36,8 @@ try{
   await launch.click();
   const panel=page.getByRole('dialog',{name:'Campaign squad preparation'});
   await panel.waitFor({state:'visible'});
+  await panel.getByText('ISSUE / RETURN CONSUMABLES',{exact:true}).click();
+  await panel.getByText('AUTO PACK / UNDO / SQUAD TOOLS',{exact:true}).click();
   const row=panel.locator('.fw-field-inventory-item').filter({hasText:'Flashbang'});
   assert.match(await row.locator('.fw-field-inventory-quantity').innerText(),/×1/);
   const rigMeter=panel.getByRole('meter',{name:'RIG occupied carrying spaces'});
