@@ -11,7 +11,7 @@ import {quoteCampaignOperatorRefill} from '../../equipment-campaign-squad-refill
 import {GLOCK_APPEARANCE_REFERENCES,type GlockAppearanceId} from '../../weapons/geometry/glock-family-silhouettes.ts';
 import {SECONDARY_CAPACITY,secondaryRoundTotal,SECONDARY_MASS_KG} from '../../secondary-equipment.ts';
 import {equipCampaignSecondary,setCampaignPrimaryRounds,setCampaignSecondaryRounds,setCampaignMedicalQuantities,primaryAmmoTarget,secondaryAmmoTarget} from '../../equipment-campaign-quick-prep.ts';
-import {dispatchPilotUnclassifiedEditingEnabled} from '../../dispatch-campaign-eligibility.ts';
+import {mayChooseCampaignContent} from '../../dispatch-campaign-eligibility.ts';
 import {kitMedicalSupplies,medicalSupplyCount,MEDICAL_SUPPLY_DEFINITIONS,type FieldMedicalSupplies,type MedicalSupplyId} from '../../equipment-medical-supplies.ts';
 import {armorGameplayProfile} from '../../equipment-armor.ts';
 import {fieldworkSelect} from '../fieldwork-select.ts';
@@ -92,8 +92,8 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
    ...GLOCK_APPEARANCE_REFERENCES.map(model=>{
     const disabled=model.id!==sidearmId&&equipCampaignSecondary(c,p.id,model.id,actions.carryMode)===c;
     return {value:model.id,label:model.name,disabled,
-     hint:model.id===sidearmId?'Equipped':disabled?(!dispatchPilotUnclassifiedEditingEnabled(c)?'Not in current campaign catalog':'Requires compatible carry space'):
-      SECONDARY_MASS_KG[model.id].toFixed(2)+' kg · '+SECONDARY_CAPACITY[model.id]+' round capacity · issued empty'};
+     hint:model.id===sidearmId?'Equipped':disabled?(!mayChooseCampaignContent(c,'secondary-model',model.id)?'Not in current campaign catalog':'Requires compatible carry space'):
+      SECONDARY_MASS_KG[model.id].toFixed(2)+' kg · '+SECONDARY_CAPACITY[model.id]+' round capacity · '+Math.min(SECONDARY_CAPACITY[model.id],c.supplies.ammo+(secondary?secondaryRoundTotal(secondary):0))+' rounds issued'};
    })],
   onChange:value=>actions.equipSecondary?.(p.id,value==='none'?null:value as GlockAppearanceId)
  }));
