@@ -60,7 +60,7 @@ const count=(value:unknown,limit:number)=>typeof value==='number'&&Number.isInte
 const empty=():FieldInventory=>({version:1,stacks:[]});
 /** Migration from legacy one-tactical-item/one-utility-item loadouts.
  * A legacy wedge tool issued two wedges; never infer working smoke/frags
- * from visual/catalog selections that have no simulation implementation.
+ * from visual/catalog selections; only explicit physical issue grants new equipment.
  */
 export function initialFieldInventory(kit:EquipmentLoadout):FieldInventory{
  const stacks:FieldStack[]=[];
