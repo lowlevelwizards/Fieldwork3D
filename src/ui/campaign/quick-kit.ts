@@ -1,11 +1,11 @@
 /** Quick preparation is a projection of the existing campaign inventory.
  * No alternate inventory, purchase path or appearance draft. */
-import {equipCampaignGear,equipCampaignFieldInventory,type CampaignState,type CampaignOperator} from '../../campaign-state.ts';
+import {equipCampaignGear,equipCampaignFieldInventory,equipCampaignNightVision,equipCampaignWeaponAttachment,purchaseAndEquipWeaponAttachment,type CampaignState,type CampaignOperator} from '../../campaign-state.ts';
 import {catalogWeaponIssueOptions,ownedCatalogWeaponName} from '../../campaign-weapon-procurement.ts';
 import {matchingFamilyPreset} from '../../equipment-weapon-families.ts';
 import {itemsForSlot,itemDefinition} from '../../equipment-catalog.ts';
 import {FIELD_ITEMS,initialFieldInventory,fieldQuantity,replaceFieldQuantity,type FieldInventory} from '../../equipment-field-inventory.ts';
-import {loadMovementScale,totalEquipmentMass,type LoadoutSlot} from '../../equipment-loadouts.ts';
+import {issuedNightVision,loadMovementScale,totalEquipmentMass,type NightVisionModel,type LoadoutSlot} from '../../equipment-loadouts.ts';
 import {equipmentRoleHint,equipmentKitHint} from '../../equipment-gameplay-role.ts';
 import {quoteCampaignOperatorRefill} from '../../equipment-campaign-squad-refill.ts';
 import {GLOCK_APPEARANCE_REFERENCES,type GlockAppearanceId} from '../../weapons/geometry/glock-family-silhouettes.ts';
@@ -14,6 +14,8 @@ import {equipCampaignSecondary,setCampaignPrimaryRounds,setCampaignSecondaryRoun
 import {mayChooseCampaignContent} from '../../dispatch-campaign-eligibility.ts';
 import {kitMedicalSupplies,medicalSupplyCount,MEDICAL_SUPPLY_DEFINITIONS,type FieldMedicalSupplies,type MedicalSupplyId} from '../../equipment-medical-supplies.ts';
 import {armorGameplayProfile} from '../../equipment-armor.ts';
+import {fittedWeaponLight} from '../../equipment-weapon-light-operations.ts';
+import {nvgMounted} from '../../equipment-night-vision.ts';
 import {fieldworkSelect} from '../fieldwork-select.ts';
 import {uiNode as node} from '../dom-elements.ts';
 
@@ -22,6 +24,8 @@ type QuickKitActions={
  equipCatalogWeapon:(id:string,serial:string)=>void;
  equipGear:(id:string,slot:LoadoutSlot,item:string)=>void;
  equipFieldInventory:(id:string,inventory:FieldInventory)=>void;
+ equipNightVision?:(id:string,model:NightVisionModel|null)=>void;
+ equipAttachment?:(id:string,slot:'light',partId:string,acquire:boolean)=>void;
  equipSecondary?:(id:string,model:GlockAppearanceId|null)=>void;
  setPrimaryRounds?:(id:string,total:number)=>void;
  setSecondaryRounds?:(id:string,total:number)=>void;
@@ -81,7 +85,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
  for(const [slot,label] of [['armor','ARMOR'],['head','HEAD PROTECTION'],['utility','UTILITY'],['medical','MEDICAL KIT']] as const){
   const current=p.loadout.slots[slot];
   const currentChoice={value:current,label:itemDefinition(current)?.name??current,disabled:false,hint:'Equipped'};
-  const options=()=>itemsForSlot(slot).map(item=>{
+  const options=()=>itemsForSlot(slot).filter(item=>slot!=='utility'||item.id===current||!['utility-nvg','utility-light'].includes(item.id)).map(item=>{
    const candidate=item.id===current?c:equipCampaignGear(c,p.id,slot,item.id,actions.carryMode);
    const disabled=item.id!==current&&candidate===c;
    const kit=candidate.operators.find(o=>o.id===p.id)?.loadout??p.loadout;
@@ -97,6 +101,59 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
    choicesOnOpen:()=>{const rows=options();if(!rows.some(o=>o.value===current))rows.unshift(currentChoice);
     return rows.map(o=>o.disabled?{...o,hint:o.hint+' · Not eligible or does not fit'}:o);},
    onChange:value=>actions.equipGear(p.id,slot,value)}));
+ }
+ // Illumination belongs beside the common mission equipment, not in Arsenal.
+ if(actions.equipAttachment){
+  const fitted=fittedWeaponLight(p);
+  const current=p.weaponConfiguration.slots.light;
+  const owned=equipCampaignWeaponAttachment(c,p.id,'light','light-compact');
+  const purchased=owned!==c?owned:purchaseAndEquipWeaponAttachment(c,p.id,'light','light-compact');
+  const acquire=owned===c;
+  const price=Math.max(0,c.funds-purchased.funds);
+  field('WEAPON LIGHT',fieldworkSelect({
+   label:'Change weapon flashlight for '+p.callsign,value:current,
+   choices:[{value:current,label:fitted?'Fitted':current==='light-compact'?'Mount incompatible':'None'}],controlledLabel:true,
+   choicesOnOpen:()=>[
+    {value:'light-none',label:'None',hint:'Return attachment to HQ',disabled:current!=='light-none'&&equipCampaignWeaponAttachment(c,p.id,'light','light-none')===c},
+    {value:'light-compact',label:'Compact flashlight',hint:fitted?'Equipped':purchased===c?'Unavailable · mount, catalog, funds or stock limit':acquire?'Buy and fit · '+price+' CR':'Fit from HQ stock',
+     disabled:current!=='light-compact'&&purchased===c}
+   ],
+   onChange:value=>actions.equipAttachment?.(p.id,'light',value,value==='light-compact'&&acquire)
+  }));
+ }
+ {
+  const portable=p.loadout.slots.utility==='utility-light';
+  const candidate=equipCampaignGear(c,p.id,'utility',portable?'utility-none':'utility-light',actions.carryMode);
+  field('PORTABLE LIGHT',fieldworkSelect({
+   label:'Change portable flashlight for '+p.callsign,value:portable?'on':'off',
+   choices:[{value:portable?'on':'off',label:portable?'Carried':'None'}],controlledLabel:true,
+   choicesOnOpen:()=>[
+    {value:'off',label:'None',disabled:portable&&candidate===c},
+    {value:'on',label:'Portable flashlight',hint:portable?'Equipped':candidate===c?'Unavailable · catalog or carry limit':'Replaces utility tool',disabled:!portable&&candidate===c}
+   ],
+   onChange:value=>actions.equipGear(p.id,'utility',value==='on'?'utility-light':'utility-none')
+  }));
+ }
+ if(actions.equipNightVision){
+  const current=issuedNightVision(p.loadout)??'none';
+  const mounted=nvgMounted({equipment:p.loadout,wardrobe:p.wardrobe});
+  const labels={none:'None',monocular:'Monocular NVG','dual-tube':'Dual-tube NVG'};
+  field('NIGHT VISION',fieldworkSelect({
+   label:'Change night vision for '+p.callsign,value:current,
+   choices:[{value:current,label:labels[current]+(current!=='none'&&!mounted?' · no mount':'')}],controlledLabel:true,
+   choicesOnOpen:()=> (['none','monocular','dual-tube'] as const).map(model=>{
+    const changed=equipCampaignNightVision(c,p.id,model==='none'?null:model,actions.carryMode);
+    return {value:model,label:labels[model],disabled:model!==current&&changed===c,
+     hint:model===current&&mounted?'Equipped':model==='none'?'Remove device':changed===c?'Unavailable · compatible helmet or catalog required':'Fits compatible bracket automatically'};
+   }),
+   onChange:value=>actions.equipNightVision?.(p.id,value==='none'?null:value as NightVisionModel)
+  }));
+  if(current!=='none'&&!mounted){
+   const fix= node('button','campaign-quick-kit-refill','Fit NVG bracket');
+   fix.type='button';fix.disabled=locked||equipCampaignNightVision(c,p.id,current,actions.carryMode)===c;
+   fix.addEventListener('click',()=>actions.equipNightVision?.(p.id,current));
+   field('NVG MOUNT',fix);
+  }
  }
  const inventory=p.loadout.fieldInventory??initialFieldInventory(p.loadout);
  const otherFlash=c.operators.filter(o=>o.id!==p.id&&c.squadIds.includes(o.id)).reduce((n,o)=>n+fieldQuantity(o.loadout.fieldInventory??initialFieldInventory(o.loadout),'flashbang'),0);
