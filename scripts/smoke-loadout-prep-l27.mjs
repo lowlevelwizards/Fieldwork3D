@@ -95,8 +95,8 @@ try{
   const previewHasWebGL=await preview.locator('canvas').count()>0;
   await pickOne.click();
   if(previewHasWebGL)
-   assert.equal(await preview.getAttribute('data-carry-highlight'),'rig',
-    'selecting a stored item marks its real 3D rig location');
+   assert.equal(await preview.getAttribute('data-inspected-item'),'flashbang',
+    'selecting a stored item inspects the actual issued model');
   assert.equal(await pickOne.getAttribute('aria-pressed'),'true',
    'physical item selection is visible and keyboard accessible');
   const pocket=panel.getByRole('button',{name:'Move selected item to POCKET'});
