@@ -131,7 +131,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
     {value:'off',label:'None',disabled:portable&&candidate===c},
     {value:'on',label:'Portable flashlight',hint:portable?'Equipped':candidate===c?'Unavailable · catalog or carry limit':'Replaces utility tool',disabled:!portable&&candidate===c}
    ],
-   onChange:value=>actions.equipGear(p.id,'utility',value==='on'?'utility-light':'utility-none')
+   onChange:value=>{if((value==='on')!==portable)actions.equipGear(p.id,'utility',value==='on'?'utility-light':'utility-none');}
   }));
  }
  if(actions.equipNightVision){
