@@ -63,7 +63,7 @@ try{
   assert.match(await row.locator('.fw-field-inventory-quantity').innerText(),/×1/);
   assert.equal(Number(await rigMeter.getAttribute('aria-valuenow')),before,
    'undo restores physical capacity gauge');
-  for(const [item,name] of [['smoke','Smoke grenade'],['frag','Fragmentation grenade'],['door-charge','Door charge']]){
+  for(const [item,name] of [['smoke','Smoke grenade'],['frag','Fragmentation grenade'],['door-charge','Door charge'],['chem-light','Chem light']]){
    const utilityRow=panel.locator('.fw-field-inventory-item').filter({hasText:name});
    const add=utilityRow.getByRole('button',{name:'Add one '+name});
    const remove=utilityRow.getByRole('button',{name:'Remove one '+name});
