@@ -3161,7 +3161,7 @@ export class TacticalScene3D{
     this.transientLights?.confine(sessionWorldGeometry(s),s.doors,windowCoveringTransientSegments(s));
     this.combatEffects.update(s,omniscient,
       personalDisclosure,p=>this.presentationSight.query(
-        s,'effect',p.x+','+p.y,p));
+        s,'effect',p.x+','+p.y,p),replayDisclosurePolicy?.mode==='operator'?replayDisclosurePolicy.observerId:undefined);
     // 079: One persistent, ID-keyed effect per actual simulation shot.
     // Shared geometry and bounded per-shot materials avoid frame-by-frame GC.
     const active=this.frameShotIds;active.clear();
