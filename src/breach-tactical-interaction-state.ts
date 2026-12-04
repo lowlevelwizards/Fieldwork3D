@@ -60,7 +60,7 @@ export function createTacticalInteractionState(){
    * explicitly replaces the target and cannot inherit an old door.
    */
   toggleFlash():boolean{
-   if(mode.kind==='flash'){reset();return false;}
+   if(mode.kind==='flash'&&!mode.utilityItem){reset();return false;}
    mode=Object.freeze({kind:'flash',doorId:null});return true;
   },
   toggleThrowable(item:'smoke'|'frag'):boolean{
