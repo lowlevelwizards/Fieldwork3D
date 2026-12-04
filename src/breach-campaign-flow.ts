@@ -398,11 +398,11 @@ const campaignScreen=new CampaignScreen({
   '4 door wedges added to HQ supplies'),
  buyCuffs:()=>applyVisibleCampaignAction(c=>purchaseFieldStock(c,'cuffs'),
   '6 flex cuff pairs added to HQ supplies'),
- resupply:(id)=>applyVisibleCampaignAction(c=>resupplyOperator(c,id),
+ resupply:(id)=>applyVisibleCampaignAction(c=>resupplyOperator(c,id,config.carryMode),
   'Operator ammunition replenished'),
  resupplyMedical:(id)=>applyVisibleCampaignAction(c=>resupplyMedicalOperator(c,id),
   'Operator medical supplies replenished'),
- resupplySquad:()=>applyVisibleCampaignAction(refillCampaignSquad,
+ resupplySquad:()=>applyVisibleCampaignAction(c=>refillCampaignSquad(c,config.carryMode),
   'Squad inventory replenished from HQ stock'),
  resupplyField:(id)=>applyVisibleCampaignAction(
   c=>replenishCampaignFieldPieces(c,id).result,
