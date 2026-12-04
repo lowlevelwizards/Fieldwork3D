@@ -57,6 +57,16 @@ try{
   assert.match(await row.locator('.fw-field-inventory-quantity').innerText(),/×1/);
   assert.equal(Number(await rigMeter.getAttribute('aria-valuenow')),before,
    'undo restores physical capacity gauge');
+  for(const [item,name] of [['smoke','Smoke grenade'],['frag','Fragmentation grenade']]){
+   const utilityRow=panel.locator('.fw-field-inventory-item').filter({hasText:name});
+   const add=utilityRow.getByRole('button',{name:'Add one '+name});
+   const remove=utilityRow.getByRole('button',{name:'Remove one '+name});
+   assert.equal(await add.isEnabled(),true,'new item can be issued from HQ');
+   await add.click();
+   assert.deepEqual(await page.evaluate(item=>window.loadoutPrepSmoke.utility('rook',item),item),{stock:1,carried:1});
+   await remove.click();
+   assert.deepEqual(await page.evaluate(item=>window.loadoutPrepSmoke.utility('rook',item),item),{stock:2,carried:0});
+  }
   await panel.getByRole('button',{name:'AUTO PACK'}).click();
   assert.match(await panel.getByRole('status').innerText(),/ALREADY PACKED/);
   assert.equal(Number(await rigMeter.getAttribute('aria-valuenow')),before,
