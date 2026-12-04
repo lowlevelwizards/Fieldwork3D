@@ -17,5 +17,5 @@ test('23.01 specialized issued tools are mutually exclusive and contribute mass'
   assert.ok(totalEquipmentMass(kit)>totalEquipmentMass(setEquipmentChoice(base,'utility','utility-none')));
  }
  assert.deepEqual(equippedEntryMethods(setEquipmentChoice(base,'utility','utility-wedge')),
-  ['wedge','unwedge']);
+  ['pick','wedge','unwedge']);
 });
