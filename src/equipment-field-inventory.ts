@@ -37,8 +37,8 @@ export const FIELD_ITEMS:Readonly<Record<FieldItemId,FieldItemDefinition>>={
   maxPerOperator:3,locations:['rig','belt','backpack'],usable:true,
   description:'Abstract game injury effect; impacts mission casualty accounting.'},
  'door-charge':{id:'door-charge',name:'Door charge',massKg:1.1,spaces:2,
-  maxPerOperator:2,locations:['rig','backpack'],usable:false,
-  description:'Reserved for physical charge placement and detonation.'},
+  maxPerOperator:2,locations:['rig','backpack'],usable:true,
+  description:'Finite fictional door utility; uses an abstract game-state interaction.'},
  'chem-light':{id:'chem-light',name:'Chem light',massKg:.04,spaces:1,
   maxPerOperator:6,locations:['rig','belt','pocket','backpack'],usable:false,
   description:'Reserved for persistent scene marking.'}
