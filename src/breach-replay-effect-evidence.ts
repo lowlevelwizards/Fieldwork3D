@@ -66,7 +66,7 @@ export function captureEffectEvidence(s:Session,prior?:ReplayEffectEvidence,
    // Sample the visible near edge, not the obscured center or hidden occupants.
    const dx=actor.p.x-region.p.x,dy=actor.p.y-region.p.y,dist=Math.hypot(dx,dy);
    const edge=dist>radius?{x:region.p.x+dx/dist*(radius+.01),y:region.p.y+dy/dist*(radius+.01)}:actor.p;
-   if(radius>0&&visible(s,actor,edge))mask|=1<<index;
+   if(radius>0&&Number.isFinite(edge.x)&&Number.isFinite(edge.y)&&visible(s,actor,edge))mask|=1<<index;
   }
   observers.push([actor.id,mask]);
  }
