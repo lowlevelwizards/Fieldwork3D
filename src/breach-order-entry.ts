@@ -78,13 +78,13 @@ export function createEntryOrderHandler(port:OrderExecutionPort){
     }
     clearCurrentOrderIssue(a);a.velocity=0;rotate(a,angle(a.p,doorCenter(door)),dt);
     if(method!=='wedge'&&method!=='unwedge'&&!prepareHandsFree(a,dt,s))return true;
-    if(a.actionTimer===0){a.lastDoorAt=s.seconds;a.lastDoorId=door.id;
+    if(a.actionTimer===0&&method!=='inspect'){a.lastDoorAt=s.seconds;a.lastDoorId=door.id;
       a.lastDoorMethod='open';}
     // Tool retrieval from a backpack or inaccessible overflow is slower
     // than a belt mount. Wedge removal still uses the required tool.
     const access=field?field.accessSeconds:
       method==='pick'||method==='unwedge'||method==='activate-charge'?0:deployedEquipmentAccess(a,'utility');
-    if(a.unifiedCarry&&!Number.isFinite(access)){failCurrentOrder(s,a,n,'ENTRY TOOL STORAGE UNAVAILABLE');return true;}
+    if((a.unifiedCarry||method==='inspect')&&!Number.isFinite(access)){failCurrentOrder(s,a,n,'ENTRY TOOL STORAGE UNAVAILABLE');return true;}
     // A hit interrupts fine hand manipulation without consuming a tool.
     if((method==='pick'||method==='prepare-charge'||method==='activate-charge'||method==='inspect')&&s.seconds-a.lastHitAt<.35){
       a.actionTimer=0;return true;
