@@ -14,6 +14,7 @@ import {validateThrow} from './breach-flash.ts';
 import {sessionWorldGeometry} from './breach-world-context.ts';
 import {quoteDeployedFieldUse,spendDeployedFieldItem}
  from './equipment-deployed-field-use.ts';
+import {throwableItem,throwableLabel} from './breach-utility-kind.ts';
 import {targetAngle} from './breach-plan.ts';
 import {initialSecondarySwitch,requestSecondarySwitch,advanceSecondarySwitch,secondarySwitchSettled}
  from './secondary-switching.ts';
@@ -140,33 +141,36 @@ export function executeTacticalUtilityOrder(s:Session,a:TeamActor,n:PlanNode,
     return true;
   }
   if(n.kind==='flash'){
-    const field=quoteDeployedFieldUse(a,'flashbang');
-    if(!n.aimPoint){h.fail(s,a,n,'FLASH INVALID TARGET');return true;}
-    if(s.flashRemaining<=0){h.fail(s,a,n,'FLASH UNAVAILABLE · TEAM ALLOWANCE EXHAUSTED');return true;}
-    if(!field.available){h.fail(s,a,n,'FLASH UNAVAILABLE · CHECK OPERATOR EQUIPMENT');return true;}
+    const item=throwableItem(n.utilityItem);
+    if(!item){h.fail(s,a,n,'UTILITY UNAVAILABLE');return true;}
+    const label=throwableLabel(item),field=quoteDeployedFieldUse(a,item);
+    if(!n.aimPoint){h.fail(s,a,n,label+' INVALID TARGET');return true;}
+    if(item==='flashbang'&&s.flashRemaining<=0){h.fail(s,a,n,'FLASH UNAVAILABLE · TEAM ALLOWANCE EXHAUSTED');return true;}
+    if(!field.available){h.fail(s,a,n,label+' UNAVAILABLE · CHECK OPERATOR EQUIPMENT');return true;}
     // Real sessions provide the full world. Minimal isolated utility
     // harnesses still use the legacy activated core site for throw tests.
     const trajectory=validateThrow(a.p,n.aimPoint,s.doors,[],
       Array.isArray(s.coverState)&&Array.isArray(s.civilians)?
         sessionWorldGeometry(s):undefined);
     if(!trajectory.valid){
-      h.fail(s,a,n,'FLASH BLOCKED — '+
+      h.fail(s,a,n,label+' BLOCKED — '+
         (trajectory.reason??'CHECK TRAJECTORY'));return true;
     }
     h.clearIssue(a);a.velocity=0;h.rotate(a,targetAngle(a.p,n.aimPoint),dt);
     a.actionTimer+=dt;
     if(a.actionTimer>=.3+field.accessSeconds){
-      if(!spendDeployedFieldItem(a,'flashbang')){
-        h.fail(s,a,n,'FLASH UNAVAILABLE');return true;
+      if(!spendDeployedFieldItem(a,item)){
+        h.fail(s,a,n,label+' UNAVAILABLE');return true;
       }
-      s.flashRemaining--;a.lastThrowAt=s.seconds;
+      if(item==='flashbang')s.flashRemaining--;
+      a.lastThrowAt=s.seconds;
       const release=trajectory.mode==='doorway'&&trajectory.via?
         trajectory.via:a.p;
       s.grenades.push({id:s.nextEffectId++,p:clone(release),
         from:clone(release),to:clone(n.aimPoint),age:0,fuse:1.15,
-        path:trajectory});
-      h.battleEvent(s,'flash',a,a.p,a.name+' FLASH OUT');
-      h.notify(s,a.name+' FLASH OUT');
+        path:trajectory,...(item==='flashbang'?{}:{utilityItem:item,ownerId:a.id})});
+      h.battleEvent(s,'flash',a,a.p,a.name+' '+label+' OUT');
+      h.notify(s,a.name+' '+label+' OUT');
       h.pop(a);
     }
     return true;
