@@ -106,9 +106,9 @@ export function createEntryOrderHandler(port:OrderExecutionPort){
         markDoorLatchFailed(door);door.openedAt=s.seconds;
       }
     }
-    if(a.side==='blue')rememberDoorObservation(s.intel,door);
+    if(a.side==='blue'&&s.intel)rememberDoorObservation(s.intel,door);
     s.objectRevision++;
-    hear(s,doorCenter(door),verdict.noise,method);
+    if(verdict.noise>0)hear(s,doorCenter(door),verdict.noise,method);
     const label=method==='prepare-charge'?'UTILITY PREPARED':method==='activate-charge'?'UTILITY COMPLETE':method.toUpperCase()+(method==='pick'?' · UNLOCKED':
       door.open?' · FORCED OPEN':
       method==='wedge'?' · SECURED':method==='unwedge'?(recovered?' · RECOVERED':' · REMOVED / NO CARRY SPACE'):
