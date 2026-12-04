@@ -4,7 +4,8 @@
 import {doorCenter,type Pt} from './breach-core.ts';
 
 import {type Session,type TeamActor,team,enemies,isSeen,lastKnown,
- plannedWindowRoute,flashTrajectory} from './breach-game.ts';
+ plannedWindowRoute,flashTrajectory,liveVisibility} from './breach-game.ts';
+import {sitePowerControls,currentControlState,controlPosition,POWER_CONTROL_REACH} from './equipment-site-power-controls.ts';
 import type {TacticalScene3D} from './breach-3d.ts';
 import {plannedAimHandle} from './breach-plan.ts';
 import {activeWatchTarget} from './ui/active-watch-marker.ts';
@@ -54,6 +55,19 @@ export function createBreach2DProjectedOverlays(config:{
    displayRouteCache,projectedRouteCache,drawExecutionProblem,replayKnowledge,
    replayCamera,route2D,replay2D}=config;
  const {draftRouteNeighbors,drawActiveWatchMarker,replayPlanFor}=route2D;
+ // Cache the same live visibility gate used by the 2D power symbols. No
+ // hidden room controls are disclosed by the projected tactical overlay.
+ let switchCache:{session:Session;site:Session['site'];bucket:number;revision:number;ids:Set<string>}|null=null;
+ function visibleSwitchIds(state:Session):Set<string>{
+   const bucket=Math.floor(state.seconds*8);
+   if(switchCache?.session===state&&switchCache.site===state.site&&
+     switchCache.bucket===bucket&&switchCache.revision===state.objectRevision)return switchCache.ids;
+   const ids=new Set<string>();
+   if(state.site)for(const c of sitePowerControls(state.site))
+     if(c.kind==='switch'&&liveVisibility(state,c.p))ids.add(c.id);
+   switchCache={session:state,site:state.site,bucket,revision:state.objectRevision,ids};
+   return ids;
+ }
 function renderProjectedPlans(){
  const {state,replaying,selected,selectedNode,selectedActiveWatch,draggingNode,draggingWatchTarget,trace,replayPlanVersion,replayPlanScope,replayNameTags,replayContactMarkers,replayObjectiveMarkers,replayAnalysis,doorFocusId,stage,cssW,cssH,dpr}=getFrame();
   if(!stage)return;
@@ -267,7 +281,7 @@ function renderProjectedPlans(){
     if(!replaying&&(a.id===selected||a.injuryStage>0||replayCamera.follow&&
       replayCamera.followId===a.id))
       draw.fillText(a.name,pawn.x+labelSpread.x,pawn.y+labelSpread.y);
-    if(a.id===selected){
+    if(replaying&&a.id===selected){
       draw.strokeStyle='#e9d6b1';draw.lineWidth=2.1;
       draw.beginPath();draw.arc(ground.x,ground.y,14,0,Math.PI*2);draw.stroke();
     }
@@ -349,6 +363,24 @@ function renderProjectedPlans(){
     if(!physicallyReachable)draw.setLineDash([2,3]);
     draw.beginPath();draw.arc(p.x,p.y,chosen?10:6,0,Math.PI*2);draw.stroke();
     draw.restore();
+  }
+  // Match the physical switch height, not a floor-space guess. The icon
+  // is informational; the existing power command still owns interaction.
+  if(!replaying&&state.site&&state.sitePower){
+    const visible=visibleSwitchIds(state);
+    const at=selectedPlanNode()?.p??active?.plan.at(-1)?.p??active?.p;
+    for(const control of sitePowerControls(state.site)){
+      if(control.kind!=='switch'||!visible.has(control.id))continue;
+      const detail=state.site.wallDetails?.find(d=>d.id===control.sourceDetailId);
+      const p=worldToScreen(control.p,detail?.height??17);
+      const near=!!active&&active.health>0&&!!at&&controlPosition(at,control.p)<=POWER_CONTROL_REACH;
+      const on=currentControlState(control,state.sitePower.circuits,state.sitePower.switches);
+      draw.save();draw.globalAlpha=near?.85:.40;
+      draw.fillStyle='#182c2b';draw.strokeStyle=on?'#e9d6a9':'#9dbeb7';
+      draw.lineWidth=1.2;draw.beginPath();draw.arc(p.x,p.y,6,0,Math.PI*2);draw.fill();draw.stroke();
+      draw.beginPath();draw.arc(p.x,p.y,2.6,-Math.PI*.28,Math.PI*1.28);draw.stroke();
+      draw.beginPath();draw.moveTo(p.x,p.y-3.7);draw.lineTo(p.x,p.y-.6);draw.stroke();draw.restore();
+    }
   }
   const draft=draftRouteNeighbors();
   if(draft){
