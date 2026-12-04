@@ -7,6 +7,11 @@ on:
       - 'src/breach-utility-budget.ts'
       - 'src/breach-order-utility.ts'
       - 'tests/utility-b1-foundation.test.mjs'
+      - 'tests/utility-b1-integration.test.mjs'
+      - 'src/breach-utility-smoke.ts'
+      - 'src/breach-utility-kind.ts'
+      - 'src/equipment-deployed-field-use.ts'
+      - 'src/equipment-campaign-field-stock.ts'
       - 'tests/breach-roadmap3-order-utility.test.mjs'
       - 'src/ui/tactical-hud-controller.ts'
       - 'src/ui/tactical-palette-controller.ts'
@@ -37,6 +42,8 @@ jobs:
         run: |
           node --experimental-strip-types --test \
             tests/utility-b1-foundation.test.mjs \
+            tests/utility-b1-integration.test.mjs \
+            tests/equipment-mission-field-reconciliation.test.mjs \
             tests/breach-roadmap3-order-utility.test.mjs \
             tests/equipment-deployed-field-use.test.mjs \
             tests/utility-release-a.test.mjs \
