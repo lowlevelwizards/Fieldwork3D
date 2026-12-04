@@ -122,7 +122,7 @@ export function mountCampaignPreGoPrep(briefingRoster:HTMLElement,
    onInspectItem:item=>preview?.inspectCarryItem(item),
    onModelThumbnail:item=>preview?.renderModelThumbnail(item)??null,
    maxFlash:Math.max(0,campaign.supplies.flash-flashElsewhere),
-   maxWedges:campaign.supplies.wedges,maxSmoke:campaign.supplies.smoke??0,maxFrag:campaign.supplies.frag??0,
+   maxWedges:campaign.supplies.wedges,maxSmoke:campaign.supplies.smoke??0,maxFrag:campaign.supplies.frag??0,maxCharges:campaign.supplies['door-charge']??0,
    copyTargets:squad.filter(o=>o.id!==selected.id).map(o=>({
     id:o.id,name:o.callsign,loadout:o.loadout,magazines:o.magazines
    })),
