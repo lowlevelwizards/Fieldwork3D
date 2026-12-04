@@ -95,7 +95,7 @@ export const EQUIPMENT_CATALOG:Readonly<Record<string,EquipmentDefinition>>={
  'tactical-flash':{id:'tactical-flash',name:'Flashbang',category:'tactical',slot:'tactical',
   massKg:.38,bulk:1,capability:'flash',description:'Physical flash inventory is issued separately; this legacy selection does not set the remaining quantity.'},
  'tactical-smoke':{id:'tactical-smoke',name:'Smoke Device',category:'tactical',slot:'tactical',
-  massKg:.45,bulk:1,capability:'smoke',description:'Reserved smoke selection; live deployment is not available.'},
+  massKg:.45,bulk:1,capability:'smoke',description:'Legacy selection only; actual smoke issue uses physical field inventory.'},
  'utility-none':{id:'utility-none',name:'No Utility Tool',category:'utility',slot:'utility',
   massKg:0,bulk:0,description:'No dedicated utility tool.'},
  'utility-nvg':{id:'utility-nvg',name:'Helmet-Mounted Night Vision',
