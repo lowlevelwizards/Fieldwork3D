@@ -37,12 +37,12 @@ import {operationalFieldItems,futureFieldItems,fieldItemEligible,fieldIssueLimit
 import {recoveryAdviceFor} from '../src/ui/recovery-guidance.ts';
 import {classifyExecutionNotice} from '../src/ui/execution-feedback.ts';
 test('preparation distinguishes operational, reserved and archived inventory',()=>{
- assert.deepEqual(operationalFieldItems(),['flashbang','wedge']);
- assert.deepEqual(futureFieldItems(),['smoke','frag','door-charge','chem-light']);
+ assert.deepEqual(operationalFieldItems(),['flashbang','wedge','smoke','frag']);
+ assert.deepEqual(futureFieldItems(),['door-charge','chem-light']);
  assert.equal(fieldItemEligible('wedge','utility-none'),false);
  assert.equal(fieldItemEligible('wedge','utility-wedge'),true);
  assert.equal(fieldItemEligible('flashbang','utility-none'),true);
- assert.equal(fieldItemEligible('smoke','utility-none'),false);
+ assert.equal(fieldItemEligible('smoke','utility-none'),true);
 });
 test('both preparation editors use total flash reservations and unissued wedge stock',()=>{
  assert.equal(fieldIssueLimit('flashbang',2,{maxFlash:2}),2);
