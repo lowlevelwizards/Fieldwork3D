@@ -439,19 +439,19 @@ export function readCampaign(raw:string|null):CampaignState|null{
    return {...o,...(parsedRules?.template==='dispatch'&&!o.serviceName?{serviceName:serviceIdentity(c.seed,i).serviceName}:{}),...fitted,
     loadedMagazineId:readLoadedMagazineId(o.id,o.weapon,
      (o as {loadedMagazineId?:unknown}).loadedMagazineId,fitted.magazines),
-   loadout:readEquipmentLoadout((o as {loadout?:unknown}).loadout,o.weapon),
+   loadout:readEquipmentLoadout((o as {loadout?:unknown}).loadout,o.weapon,o.id),
    wardrobe:readWardrobe((o as {wardrobe?:unknown}).wardrobe),
    squadColor:readSquadColor((o as {squadColor?:unknown}).squadColor)??SQUAD_IDENTIFICATION_COLORS[
     Math.max(0,c.operators.indexOf(o))%SQUAD_IDENTIFICATION_COLORS.length],
    medicalSupplies:normalizedMedicalSupplies((o as {medicalSupplies?:unknown}).medicalSupplies,
-    kitMedicalSupplies(readEquipmentLoadout((o as {loadout?:unknown}).loadout,o.weapon))),
+    kitMedicalSupplies(readEquipmentLoadout((o as {loadout?:unknown}).loadout,o.weapon,o.id))),
     weaponConfiguration:config,
    armorCondition:normalizedArmorCondition((o as {armorCondition?:unknown}).armorCondition,
-    readEquipmentLoadout((o as {loadout?:unknown}).loadout,o.weapon)),
+    readEquipmentLoadout((o as {loadout?:unknown}).loadout,o.weapon,o.id)),
    ...((o as {fieldRestockLayout?:unknown}).fieldRestockLayout!==undefined?
     {fieldRestockLayout:sanitizedFieldRestockPreference(
       (o as {fieldRestockLayout?:unknown}).fieldRestockLayout,
-      readEquipmentLoadout((o as {loadout?:unknown}).loadout,o.weapon))}:{ }),
+      readEquipmentLoadout((o as {loadout?:unknown}).loadout,o.weapon,o.id))}:{ }),
    trait:typeof o.trait==='string'?o.trait:'Experienced Operator',
    distinctions:Array.isArray(o.distinctions)?
     o.distinctions.filter((x):x is string=>typeof x==='string').slice(0,32):[]
