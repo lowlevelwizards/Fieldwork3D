@@ -985,3 +985,14 @@
 .campaign-quick-kit-field>small,.campaign-quick-kit-medical>small{overflow-wrap:anywhere}
 .campaign-quick-kit-field>button:focus-visible,.campaign-quick-kit-amount:focus-visible,.campaign-quick-kit-quantities>summary:focus-visible{outline:2px solid var(--cx-action,currentColor);outline-offset:2px}
 @media(max-width:360px){.campaign-quick-kit-medical{grid-template-columns:minmax(0,1fr)}}
+
+/* Compact mission preparation: keep detailed service presentation optional. */
+.campaign-person-visual-detail>summary{font-size:11px;min-height:32px;display:flex;align-items:center;cursor:pointer}
+@media(max-width:640px){
+ .campaign-cx-screen .campaign-quick-kit-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+ .campaign-cx-screen .campaign-quick-kit-field>small{font-size:9px;line-height:1.1}
+ .campaign-cx-screen .campaign-quick-kit-heading>small{display:none}
+ .campaign-cx-screen .campaign-quick-kit-field .fw-select-trigger{padding:4px 15px 4px 5px;font-size:11px}
+ .campaign-cx-screen .campaign-quick-kit-field .campaign-quick-kit-refill{font-size:11px;padding:4px 5px}
+}
+@media(max-width:350px){.campaign-cx-screen .campaign-quick-kit-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
