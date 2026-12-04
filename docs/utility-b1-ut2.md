@@ -18,3 +18,13 @@ Stacked on Release A PR #2192 at 374667e. Do not merge this branch directly into
 - Keep reserved items unavailable until issue, execution, effects, replay and reset work end to end. No gameplay effect changes in this checkpoint.
 
 Verification is pending on the new head. Source changes alone are not runtime acceptance.
+
+## Remaining implementation sequence (B1 rolling batch)
+1. Typed utility order identity while preserving the legacy flash plan discriminant; per-item reservation and exact deployed stock authority. Unknown or disabled items fail closed.
+2. Fictional smoke lifecycle: bounded session-owned effect, deterministic aging, shared optical query, snapshot/restore, and disclosed presentation. Do not conflate smoke with physical collision.
+3. Campaign issue/settlement: new items require explicit supply authority, migration, preparation limits and after-action settlement; never grant stock by changing a catalog boolean.
+4. New utility targeting through the existing target-mode owner, action palette and plan lifecycle; clear labels and cancellation. Only enable fully integrated items.
+5. Abstract game-only fragmentation effect and existing casualty/report attribution; flash presentation parity; pooled rendering and replay disclosure.
+6. Acceptance: existing flash and wedge regression tests, new per-item stock and history tests, full production build, browser verification and safe integration after A.
+
+No new real-world equipment specifications or physical-effect calibration are required. The effects are deliberately fictional game mechanics.
