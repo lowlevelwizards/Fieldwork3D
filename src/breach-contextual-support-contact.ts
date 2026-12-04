@@ -300,6 +300,16 @@ export function advanceContextualSupportContacts(s:Session):void{
   // The real TOOL order and physical keyway have precedence over ordinary
   // idle bracing and teammate support. Never acquire two support contacts.
   const order=a.plan[0];
+  const power=order?.kind==='interact'&&(order.interaction==='power-on'||order.interaction==='power-off');
+  if(current?.intent==='environment'){
+   if(current.releasedAt===null&&(!power||order?.objectId!==current.anchor.id||a.actionTimer<=0||a.health<=0||a.surrendered))
+    a.physicalContact=releasePhysicalContact(current,s.seconds);
+   continue;
+  }
+  if(power){
+   if(current?.releasedAt===null)a.physicalContact=releasePhysicalContact(current,s.seconds);
+   continue;
+  }
   if(current?.intent==='covering'){
    if(current.releasedAt===null&&(!order||!isCoveringAction(order.interaction)||order.objectId!==current.anchor.id||a.actionTimer<=0||a.health<=0||a.surrendered))
     a.physicalContact=releasePhysicalContact(current,s.seconds);
