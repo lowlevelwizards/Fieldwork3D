@@ -128,7 +128,7 @@ import {acceptContract,resolveOperation} from '../src/campaign-state.ts';
 import {setEquipmentChoice as choosePrepGear} from '../src/equipment-loadouts.ts';
 import {mayChooseCampaignContent} from '../src/dispatch-campaign-eligibility.ts';
 import {newDispatchPilotCampaign} from '../src/dispatch-campaign-starter.ts';
-import {createDispatchSetup} from '../src/dispatch-campaign-setup.ts';
+import {dispatchPresetDraft} from '../src/dispatch-campaign-setup.ts';
 
 function quickPrepFixture(){
  const c=newCampaign(42),id=c.squadIds[0];
@@ -204,7 +204,7 @@ test('1.1 exact medical issue consumes one pack and reductions do not mint packs
  assert.equal(setCampaignPrimaryRounds(locked,id,5),locked);
 });
 test('1.1 authored modern Dispatch permits curated sidearms; unknown IDs fail closed',()=>{
- const c=newDispatchPilotCampaign(42,createDispatchSetup('career'));
+ const c=newDispatchPilotCampaign(42,dispatchPresetDraft('career'));
  assert.equal(mayChooseCampaignContent(c,'secondary-model','glock-g19-gen3'),true);
  assert.equal(mayChooseCampaignContent(c,'secondary-model','glock-g19x'),false);
  assert.equal(mayChooseCampaignContent(c,'secondary-model','not-a-model'),false);
