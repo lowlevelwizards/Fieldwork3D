@@ -410,8 +410,11 @@ async function assess(browser,{name,width,height,mobile}){
      name+' four selectable HQ resources missing');
     check(await page.locator('.campaign-supply-offer button').count()===4,
      name+' replenishment actions missing');
+    const stockManagement=page.locator('details[data-campaign-detail="stock-management"]');
+    if(await stockManagement.count()&&await stockManagement.getAttribute('open')===null)
+     await stockManagement.locator(':scope > summary').click();
     check(await page.locator('.campaign-supply-offer:visible').count()===1,
-     name+' more than one purchase option visible');
+     name+' exactly one selected purchase option should be visible');
     await page.locator('.campaign-uxr-procurement > summary').click();
     check(await page.locator('.campaign-procurement-choice').count()>0,name+' visual procurement choices missing');
     if(supportsGL){
@@ -432,7 +435,7 @@ async function assess(browser,{name,width,height,mobile}){
     check(await requirements.locator('.campaign-procurement-status').isVisible(),
      name+' purchase authorization explanation inaccessible');
     await page.locator('.campaign-uxr-procurement dialog[open] .campaign-detail-back').click();
-    const purchase=page.locator('.campaign-supply-offer button:enabled').first();
+    const purchase=page.locator('.campaign-supply-offer:visible button:enabled').first();
     if(await purchase.count()){
      const before=await page.evaluate(()=>
       localStorage.getItem('fieldwork3d.dispatch-campaign.v1'));
