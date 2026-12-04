@@ -82,7 +82,8 @@ export function createFieldGadgetEditor(options:FieldGadgetEditorOptions):HTMLEl
  moveChoices.className='fw-field-inventory-move-choices';
  const quickDestinations:{button:HTMLButtonElement;location:FieldCarryLocation}[]=[];
  const paperDestinations:{button:HTMLButtonElement;location:FieldCarryLocation}[]=[];
- moveTray.append(moveTitle,moveChoices);
+ const moveBlockers=text('small','fw-field-inventory-move-blockers','');
+ moveBlockers.setAttribute('role','note');moveTray.append(moveTitle,moveChoices,moveBlockers);
  const refreshSelection=()=>{
   for(const entry of selections)entry.button.setAttribute('aria-pressed',
    String(!!selected&&entry.choice.kind===selected.kind&&
@@ -128,6 +129,7 @@ export function createFieldGadgetEditor(options:FieldGadgetEditorOptions):HTMLEl
     valid?'Place selected item on '+entry.location:
     quote&&!quote.ok?quote.reason:'Already carrying here';
   }
+  const blockedDestinations:string[]=[];
   for(const entry of quickDestinations){
    const choice=selected;
    const active=!!choice&&choice.from!==entry.location;
@@ -142,7 +144,9 @@ export function createFieldGadgetEditor(options:FieldGadgetEditorOptions):HTMLEl
    entry.button.setAttribute('aria-label','Move selected item to '+entry.location.toUpperCase());
    entry.button.title=quote&&!quote.ok?quote.reason:
     valid?'Move one item to '+entry.location:active?'Not available':'Current location';
+   if(active&&quote&&!quote.ok)blockedDestinations.push(entry.location.toUpperCase()+' · '+quote.reason);
   }
+  moveBlockers.textContent=blockedDestinations.join(' · ');moveBlockers.hidden=!blockedDestinations.length;
  };
  const placeOne=(choice:PhysicalChoice,to:FieldCarryLocation)=>{
   if(options.locked)return;
