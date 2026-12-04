@@ -17,9 +17,10 @@ const residentialControl=process.env.C11_RESIDENTIAL_CONTROL==='1';
 const publicControl=process.env.C11_PUBLIC_CONTROL==='1';
 const industrialControl=process.env.C11_INDUSTRIAL_CONTROL==='1';
 const wholeZoneControl=process.env.C11_WHOLE_ZONE_CONTROL==='1';
+const installationControl=process.env.C11_INSTALLATION_CONTROL==='1';
 try{
  for(const mission of missions)for(const seed of seedList){
-  const site=generateSite(seed,'small',undefined,{mission},wholeZoneControl?{wholeZoneFurnishing:false}:industrialControl?{industrialDesign:false,wholeZoneFurnishing:false}:publicControl?{publicDesign:false,industrialDesign:false}:residentialControl?{residentialDesign:false}:circulationControl?{circulationDesign:false}:transitionControl?{architecturalTransitions:false}:spatialControl?{spatialDesign:false}:architectureControl?{architecturalDiversity:false}:{});
+  const site=generateSite(seed,'small',undefined,{mission},installationControl?{specializedInstallations:false}:wholeZoneControl?{wholeZoneFurnishing:false}:industrialControl?{industrialDesign:false,wholeZoneFurnishing:false}:publicControl?{publicDesign:false,industrialDesign:false}:residentialControl?{residentialDesign:false}:circulationControl?{circulationDesign:false}:transitionControl?{architecturalTransitions:false}:spatialControl?{spatialDesign:false}:architectureControl?{architecturalDiversity:false}:{});
   const audits=auditMissionScenario(site,{mission});
   const observed=auditSite(site);
   const plan=site.encounter;
