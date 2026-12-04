@@ -26,7 +26,7 @@ export function consumeUnifiedContent(actor:DeployedCarryActor,id:string):boolea
 /** Keep per-item field IDs stable through a mission. A field stack is a
  * legacy projection, not a different placement policy. */
 export function quoteUnifiedFieldContent(state:UnifiedDeployedCarry,id:FieldItemId,inventory:FieldInventory){
- const prefix='field:'+id+':',kind:CarryKind=id==='wedge'?'wedge':'flash';
+ const prefix='field:'+id+':',kind:CarryKind=id==='wedge'?'wedge':id==='door-charge'||id==='chem-light'?'misc':'flash';
  const preferred=CARRY_PRIORITY[kind];
  const candidates=state.manifest.placements.flatMap(p=>p.itemIds.filter(i=>i.startsWith(prefix)).map(i=>({
   id:i,carrier:p.carrier,location:legacyCarrier(p.carrier),slot:p.slotIds[0]
