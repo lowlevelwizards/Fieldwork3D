@@ -28,3 +28,12 @@ test('unseen replay never uses a future replay leaf fraction',()=>{
  const v=resolveDoorPresentation({...setup(),replaying:true,hasRenderFrame:true});
  assert.equal(v.fraction,.25);assert.equal(v.glassVisible,true);
 });
+
+test('game utility marker uses observed history, never unseen live changes',()=>{
+ const x={...setup(),door:{...door,chargePrepared:true}};
+ assert.equal(resolveDoorPresentation(x).chargeVisible,false);
+ assert.equal(resolveDoorPresentation({...x,directlyObserved:true}).chargeVisible,true);
+ assert.equal(resolveDoorPresentation({...x,rememberedCharge:true}).chargeVisible,true);
+ assert.equal(resolveDoorPresentation({...x,personal:true,rememberedCharge:true}).chargeVisible,false);
+ assert.equal(resolveDoorPresentation({...x,personal:true,observed:{openFraction:0,glassShattered:false,wedged:false,chargePrepared:true}}).chargeVisible,true);
+});
