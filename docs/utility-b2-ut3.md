@@ -11,3 +11,6 @@ Stacked on the integrated A+B1 release (#2193). Source integration, not release 
 - UT3.7: focused door, stock, replay and regression tests wired to the existing critical build gate. Browser/live physical acceptance remains required.
 
 Decisions: do not model physical explosive effects, introduce redundant weapon variants, or invent charge stock in legacy saves. B1 release and existing D3/AD10 failures must be reconciled before production. No production deployment from this branch.
+
+## Closeout
+The closeout adds a bounded abstract held prop, independently disclosed door markers, tactical glyphs, observed 3D/replay state, touch-friendly carry destination feedback, persistent preparation disclosures, and current-interface phone/desktop fixture coverage. R6.0 now resolves the imported entry discriminator and verifies all eight methods. Initial B2 focused suite: 103/103, production build passed. Latest intermediate environment interaction audit passed. Browser fixture progressed through finite stock issue/return before finding an outdated preview assertion (the actual model is inspected, not a generic carrier marker); revised assertion verifies the real selection. All enabled utilities use normal inventory gates, not URL flags. Full current-head acceptance and production verification are separate from implementation status.
