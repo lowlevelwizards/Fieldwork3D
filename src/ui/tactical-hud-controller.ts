@@ -58,6 +58,7 @@ import {magazineAlert} from '../arsenal/live-magazine-capacity.ts';
 import {liveExecutionStatus,liveExecutionNotice} from './live-execution-presentation.ts';
 import {compactExecutionStatus} from './tactical-hud-density.ts';
 import {tacticalUiActionAvailability,availableFlashOrders} from './tactical-command-affordances.ts';
+import {availableThrowableOrders} from '../breach-utility-budget.ts';
 import {ExecutionNoticeFeed,locateNoticeOrder} from './execution-feedback.ts';
 import {createTacticalInteractionState,
  type TacticalInteractionState} from '../breach-tactical-interaction-state.ts';
@@ -1151,6 +1152,19 @@ port.ui.contact.addEventListener('click',()=>{toggleContactRule(port.state,port.
           targeting.armSuppress();
           feedback.emit('armed',node?.p??a.p,'SUPPRESS READY');
           config.audio.uiClickTone('select');config.updateHud();return;
+        case 'ctxSmoke':
+        case 'ctxFrag':{
+          const item=action==='ctxSmoke'?'smoke':'frag',label=item.toUpperCase();
+          if(availableThrowableOrders(item,config.state.flashRemaining,team(config.state),a.id)<=0){
+            completeAction(node?.p??a.p,label+' UNAVAILABLE',label,
+              isFailure=>config.audio.uiClickTone(isFailure?'warning':'command'));
+          }else{
+            const armed=targeting.toggleThrowable(item);
+            feedback.emit(armed?'armed':'cancel',node?.p??a.p,armed?label+' TARGET':'CANCELLED');
+            config.audio.uiClickTone('select');
+          }
+          config.updateHud();return;
+        }
         case 'ctxFlash':
           if(availableFlashOrders(config.state.flashRemaining,team(config.state),a.id)<=0){
             completeAction(node?.p??a.p,'NO UNQUEUED FLASH ALLOWANCE','FLASH',
