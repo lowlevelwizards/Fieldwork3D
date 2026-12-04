@@ -75,3 +75,51 @@ test('Campaign issue is finite, independent and mission settlement cannot mint n
  assert.ok(settled);assert.equal(fieldQuantity(settled,'smoke'),0);
  assert.equal(reconcileCampaignFieldInventory(before,[],after.fieldInventory),null);
 });
+
+import {replenishCampaignFieldPieces} from '../src/equipment-campaign-field-stock.ts';
+import {quoteCampaignSquadRefill,refillCampaignSquad} from '../src/equipment-campaign-squad-refill.ts';
+import {captureEffectEvidence,effectSampleAllows,smokeEffectRow} from '../src/breach-replay-effect-evidence.ts';
+import {visibleThrowableCanisters} from '../src/equipment-field-visuals.ts';
+import {utilityVisualProfile} from '../src/breach-utility-kind.ts';
+import {liveAudioCuesForEvent} from '../src/breach-audio-event-cues.ts';
+
+test('refill restores only remembered utility stock, with a finite shortfall and no double issue',()=>{
+ const base=newCampaign(77),id=base.squadIds[0];
+ const target={version:1,stacks:[{itemId:'smoke',quantity:2,location:'rig'},{itemId:'frag',quantity:1,location:'rig'}]};
+ const c={...base,supplies:{...base.supplies,smoke:1,frag:1},operators:base.operators.map(o=>o.id===id?{...o,magazines:[],loadout:{...o.loadout,fieldInventory:{version:1,stacks:[]}},fieldRestockLayout:target}:o)};
+ const q=replenishCampaignFieldPieces(c,id);
+ assert.equal(q.utilities.smoke.wanted,2);
+ assert.equal(q.utilities.smoke.issued,1);
+ assert.equal(q.utilities.smoke.short,1);
+ assert.equal(q.utilities.frag.issued,1);
+ assert.equal(q.result.supplies.smoke,0);
+ assert.equal(q.result.supplies.frag,0);
+ assert.equal(replenishCampaignFieldPieces(q.result,id).result,q.result);
+ assert.equal(c.supplies.smoke,1);
+ const squad=quoteCampaignSquadRefill(c);
+ const result=refillCampaignSquad(c);
+ assert.equal(squad.utilities.smoke.issued,(c.supplies.smoke??0)-(result.supplies.smoke??0));
+ assert.equal(squad.utilities.frag.issued,(c.supplies.frag??0)-(result.supplies.frag??0));
+ assert.equal(squad.partial,true);
+});
+test('personal smoke evidence is sampled, observer-specific and fails closed for old frames',()=>{
+ const s=newSession(),blue=s.operators.filter(a=>a.side==='blue'&&a.health>0);
+ assert.ok(blue.length>1);
+ const region={id:99,p:{x:100,y:100},age:1,ownerSide:'blue'};
+ s.smokeRegions=[region];
+ const sample=captureEffectEvidence(s,undefined,(_s,a)=>a.id===blue[0].id);
+ const row=smokeEffectRow(region);
+ assert.equal(effectSampleAllows(sample,s.seconds,blue[0].id,row),true);
+ assert.equal(effectSampleAllows(sample,s.seconds,blue[1].id,row),false);
+ assert.equal(effectSampleAllows(undefined,s.seconds,blue[0].id,row),false);
+ assert.equal(effectSampleAllows(sample,s.seconds,blue[0].id,smokeEffectRow({...region,age:2})),false);
+});
+test('visible utility identity is derived from physical issue and the bounded legacy sockets',()=>{
+ const visible=visibleThrowableCanisters(kit(),1);
+ assert.deepEqual(visible.map(v=>v.item),['flashbang','smoke','frag']);
+ assert.equal(new Set(visible.map(v=>v.location+':'+v.index)).size,3);
+ assert.deepEqual(visibleThrowableCanisters(kit(),0).map(v=>v.item),['smoke','frag']);
+ assert.notDeepEqual(utilityVisualProfile('smoke'),utilityVisualProfile('frag'));
+ assert.ok(liveAudioCuesForEvent('ROOK SMOKE OUT').length);
+ assert.notEqual(liveAudioCuesForEvent('SMOKE ACTIVE')[0].id,liveAudioCuesForEvent('FRAG EFFECT COMPLETE')[0].id);
+});
