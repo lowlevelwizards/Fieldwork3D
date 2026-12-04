@@ -2219,7 +2219,7 @@ export class CampaignScreen{
    const medicalButton=button('REISSUE '+singleQuote.medicalIssued+' MEDICAL PACK',
     ()=>this.handlers.resupplyMedical(person.id));
    medicalButton.disabled=!!c.activeContractId||singleQuote.medicalIssued<=0;
-   const fieldButton=button('REISSUE '+(singleQuote.wedgesIssued+(singleQuote.utilities?.smoke.issued??0)+(singleQuote.utilities?.frag.issued??0))+' FIELD ITEMS',
+   const fieldButton=button(singleQuote.utilities?'REISSUE '+(singleQuote.wedgesIssued+singleQuote.utilities.smoke.issued+singleQuote.utilities.frag.issued)+' FIELD ITEMS':'REISSUE '+singleQuote.wedgesIssued+' WEDGES',
     ()=>this.handlers.resupplyField(person.id));
    fieldButton.disabled=!!c.activeContractId||
     singleQuote.wedgesIssued===0&&!(singleQuote.utilities?.smoke.issued||singleQuote.utilities?.frag.issued);
