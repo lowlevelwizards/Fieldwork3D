@@ -407,6 +407,8 @@ const campaignScreen=new CampaignScreen({
  buyFlash:()=>applyVisibleCampaignAction(purchaseFlash,'2 flashbangs added to supplies'),
  buyWedges:()=>applyVisibleCampaignAction(c=>purchaseFieldStock(c,'wedges'),
   '4 door wedges added to HQ supplies'),
+ buySmoke:()=>applyVisibleCampaignAction(c=>purchaseUtilityStock(c,'smoke'),'Smoke utility stock added'),
+ buyFrag:()=>applyVisibleCampaignAction(c=>purchaseUtilityStock(c,'frag'),'Frag utility stock added'),
  buyCuffs:()=>applyVisibleCampaignAction(c=>purchaseFieldStock(c,'cuffs'),
   '6 flex cuff pairs added to HQ supplies'),
  resupply:(id)=>applyVisibleCampaignAction(c=>resupplyOperator(c,id,config.carryMode),
