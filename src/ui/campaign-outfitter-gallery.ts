@@ -184,6 +184,9 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
     const meter=el('small','','Handling '+ '●'.repeat(pips)+'○'.repeat(5-pips));
     meter.setAttribute('aria-label','Relative handling '+pips+' of 5; neutral stationary readiness estimate');title.append(meter);
    }else if(choice.gameplayRole)title.append(el('small','',choice.gameplayRole));
+  }else if(active==='utility'||active==='tactical'||active==='medical'){
+   const definition=itemDefinition(choice.physicalId??choice.id);
+   if(definition)title.append(el('small','',definition.description));
   }else if(active==='armor'||active==='head'){
    const kit={...options.kit,slots:{...options.kit.slots,[active]:choice.physicalId??options.kit.slots[active]}};
    const protection=armorGameplayProfile(kit);
