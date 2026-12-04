@@ -32,6 +32,7 @@ export function entryToolVerdict(door:Door,tool:EntryTool,actorPosition?:Pt):Ent
   if(door.wedged)return deny('ALREADY WEDGED');
   return allow(WEDGE_PLACEMENT_SECONDS,25);
  }
+ if(door.latchBroken)return deny('LATCH ALREADY FAILED');
  if(open)return deny('ALREADY OPEN');
  if(door.wedged)return deny('WEDGE BLOCKS ENTRY');
  if(tool==='cut'){
