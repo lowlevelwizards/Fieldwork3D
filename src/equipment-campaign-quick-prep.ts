@@ -1,7 +1,7 @@
 /** Campaign quick preparation: pure, stock-aware transactions. The owner
  * commits and saves the returned campaign exactly once. No world mutation. */
 import type {CampaignState,CampaignOperator} from './campaign-state.ts';
-import {dispatchPilotUnclassifiedEditingEnabled} from './dispatch-campaign-eligibility.ts';
+import {mayChooseCampaignContent} from './dispatch-campaign-eligibility.ts';
 import {initialSecondaryEquipment,emptySecondaryEquipment,secondaryRoundTotal,SECONDARY_CAPACITY,placeSecondaryMagazines,type SecondaryEquipment} from './secondary-equipment.ts';
 import {isGlockAppearanceId,type GlockAppearanceId} from './weapons/geometry/glock-family-silhouettes.ts';
 import {secondaryCarrierSpace} from './equipment-loadouts.ts';
@@ -60,17 +60,19 @@ export function setCampaignPrimaryRounds(c:CampaignState,id:string,total:number,
  return candidate?commit(c,candidate,{...c.supplies,ammo:c.supplies.ammo-(total-previous)}):c;
 }
 /** Sidearms follow the existing nonserialized issued-gear model. Restricted
- * Dispatch catalogs have no authored secondary eligibility; do not bypass it.
- * Changing a model does not grant ammunition or new spare magazines for free. */
+ * Dispatch model choices use the authored secondary-model eligibility policy.
+ * Changing a model returns existing rounds and issues only stock-backed rounds. */
 export function equipCampaignSecondary(c:CampaignState,id:string,model:GlockAppearanceId|null,mode?:'unified'):CampaignState{
- const o=member(c,id);if(!o||model!==null&&(!isGlockAppearanceId(model)||!dispatchPilotUnclassifiedEditingEnabled(c)))return c;
+ const o=member(c,id);if(!o||model!==null&&(!isGlockAppearanceId(model)||!mayChooseCampaignContent(c,'secondary-model',model)))return c;
  const before=o.loadout.secondary??emptySecondaryEquipment();
  if(before.weapon===model)return c;
  if(model&&o.loadout.slots.belt==='belt-none')return c;
  const fresh=initialSecondaryEquipment(o.id,model,before.holster);
- const secondary:SecondaryEquipment={...fresh,loadedRounds:0,spareMagazines:[]};
+ const stock=c.supplies.ammo+secondaryRoundTotal(before);
+ const issued=model?Math.min(stock,SECONDARY_CAPACITY[model]):0;
+ const secondary:SecondaryEquipment={...fresh,loadedRounds:issued,spareMagazines:[]};
  const candidate=fit({...o,loadout:{...o.loadout,secondary}},mode);
- return candidate?commit(c,candidate,{...c.supplies,ammo:c.supplies.ammo+secondaryRoundTotal(before)}):c;
+ return candidate?commit(c,candidate,{...c.supplies,ammo:stock-issued}):c;
 }
 export function secondaryAmmoTarget(o:CampaignOperator):number{
  const weapon=o.loadout.secondary?.weapon;
