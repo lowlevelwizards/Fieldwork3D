@@ -575,7 +575,7 @@ export function createTacticalPaletteController(config:{
       (knownDoor.openFraction??(knownDoor.open?1:0))<.98,
     doorWedged:!!knownDoor?.wedged,
     wedgesRemaining:availableWedgeOrders(a),chargesRemaining:availableChargeOrders(a),
-    availableTools:knownDoor?equippedEntryMethods(a.equipment)
+    availableTools:knownDoor?[...equippedEntryMethods(a.equipment),...(knownDoor.chargePrepared?['activate-charge' as const]:[])]
       .filter(method=>entryToolVerdict(knownDoor,method).allowed&&!team(state).some(member=>member.plan.some(n=>n.kind==='tool'&&n.doorId===knownDoor.id&&n.toolMethod===method))):[],
     nodeKind:node?.kind,nodeMoveMode:node?.moveMode,aimLabel:node?.aimLabel,
     watchActive,nodeFirePolicy:node?.firePolicyState
