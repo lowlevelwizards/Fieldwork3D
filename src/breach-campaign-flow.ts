@@ -21,7 +21,7 @@ import {careerEventsForOperation} from './campaign-history.ts';
 import {resolveOperation,tacticalSlotOperator,campaignSquadPresent,type CampaignReport}
   from './campaign-state.ts';
 import {newCampaign,acceptContract,purchaseAmmo,purchaseMedical,purchaseFlash,
- purchaseFieldStock,
+ purchaseFieldStock,purchaseUtilityStock,
   resupplyOperator,resupplyMedicalOperator,treatOperator,standDownCampaignDay,hireRecruit,
   assignOperatorToSlot,buyCatalogWeapon,equipCampaignCatalogWeapon,repairCampaignArmor,
   serviceCampaignWeapon,equipCampaignNightVision,equipCampaignGear,equipCampaignCarryGear,equipCampaignFieldInventory,equipCampaignPreGoFieldInventory,copyCampaignFieldInventory,equipCampaignOwnedPreset,
