@@ -190,8 +190,8 @@ export function presentLiveUnifiedHandoff(r:OperatorRig,p:OperatorPose,allowed:b
   r.arms[0].hand.add(l.node);l.node.position.copy(r.arms[0].hand.worldToLocal(from.lerp(to,ease)));
   l.node.rotation.set(0,0,.15*ease);
  }else{
-  r.arms[0].hand.add(l.node);l.node.position.set(field?.item==='flashbang'?.35:0,field?.item==='flashbang'?-3.8:-3,0);
-  l.node.rotation.set(0,0,field?.item==='flashbang'?Math.PI*.30:.15);
+  r.arms[0].hand.add(l.node);l.node.position.set(field?.item==='flashbang'||field?.item==='smoke'||field?.item==='frag'?.35:0,field?.item==='flashbang'||field?.item==='smoke'||field?.item==='frag'?-3.8:-3,0);
+  l.node.rotation.set(0,0,field?.item==='flashbang'||field?.item==='smoke'||field?.item==='frag'?Math.PI*.30:.15);
  }
  l.node.visible=true;current.held=l;
 }
