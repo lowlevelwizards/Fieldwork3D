@@ -19,6 +19,8 @@ export function classifyExecutionNotice(message:string):Classified{
     return {label:'URGENT',severity:'danger',priority:5,duration:5200};
   if(/\b(CONTACT|SPOTTED|UNSEEN GUNFIRE)\b/.test(text))
     return {label:'CONTACT',severity:'contact',priority:4,duration:4100};
+  if(/NO UNQUEUED FLASH ALLOWANCE|FLASH UNAVAILABLE|NO FLASH GRENADES REMAINING/.test(text))
+    return {label:'UNAVAILABLE',severity:'warning',priority:3,duration:2400};
   if(/\b(BLOCKED|OBSTRUCT|NO SAFE ROUTE|CANNOT|INVALID|JAMMED|OUT OF RANGE|NO WALKABLE|LOCKED|RESISTED|INSUFFICIENT CLEARANCE|INVALIDATE A LATER WAYPOINT|NOT REACHABLE|NO KNOWN DOOR|NO PUSHABLE|NO OPERABLE|AIM POINT|TARGET UNAVAILABLE)\b/.test(text))
     return {label:'OBSTRUCTED',severity:'warning',priority:3,duration:2400};
   if(/\b(INJURED|WOUND|HIT|HURT|STABILIZED)\b/.test(text))
