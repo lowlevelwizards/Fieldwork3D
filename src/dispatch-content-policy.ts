@@ -6,6 +6,7 @@ import {factionReference} from './faction-reference-catalog.ts';
 import {dispatchStarterChoiceStatus} from './dispatch-starter-choices.ts';
 import {dispatchReferenceContext} from './dispatch-content-foundation.ts';
 import {itemDefinition} from './equipment-catalog.ts';
+import {isGlockAppearanceId} from './weapons/geometry/glock-family-silhouettes.ts';
 import {familyPreset} from './equipment-weapon-families.ts';
 import {WARDROBE_ITEMS} from './operator-wardrobe-data.ts';
 import {identityMarking} from './operator-identity-markings.ts';
@@ -13,7 +14,7 @@ import {isGarmentSolidId} from './operator-garment-color-policy.ts';
 import {isHeadwearCamoId} from './operator-headwear-camo.ts';
 
 export const DISPATCH_CONTENT_KINDS=[
- 'reference','equipment','weapon-preset','wardrobe-style',
+ 'reference','equipment','weapon-preset','secondary-model','wardrobe-style',
  'solid-color','camouflage','identity-marking'
 ] as const;
 export type DispatchContentKind=typeof DISPATCH_CONTENT_KINDS[number];
@@ -44,6 +45,7 @@ export function isKnownDispatchContent(kind:DispatchContentKind,id:string):boole
  case 'reference':return !!factionReference(id);
  case 'equipment':return !!itemDefinition(id);
  case 'weapon-preset':return !!familyPreset(id);
+ case 'secondary-model':return isGlockAppearanceId(id);
  case 'wardrobe-style':return WARDROBE_ITEMS.some(item=>item.id===id);
  case 'solid-color':return isGarmentSolidId(id);
  case 'camouflage':return isHeadwearCamoId(id);
