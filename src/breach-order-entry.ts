@@ -39,7 +39,7 @@ export function createEntryOrderHandler(port:OrderExecutionPort){
   if(n.kind==='tool'){
     if(n.toolMethod==='mark-location'){
       const field=quoteDeployedFieldUse(a,'chem-light');
-      if(a.side!=='blue'||!field.available||(s.intel.information?.markers.length??0)>=MAX_INFORMATION_MARKERS){
+      if(a.side!=='blue'||a.health<=0||!Number.isFinite(a.p.x)||!Number.isFinite(a.p.y)||!field.available||(s.intel.information?.markers.length??0)>=MAX_INFORMATION_MARKERS){
         failCurrentOrder(s,a,n,'MARKER UNAVAILABLE');return true;
       }
       if(Math.hypot(a.p.x-n.p.x,a.p.y-n.p.y)>12){failCurrentOrder(s,a,n,'MARKER LOCATION NOT REACHED');return true;}
