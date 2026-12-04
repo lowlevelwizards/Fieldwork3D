@@ -295,7 +295,7 @@ test('Operations preserves focused controls through purchase, treatment and assi
 test('Operator action labels are unique by callsign while retaining existing handlers',()=>{
  const ui=source('campaign-ui.ts');
  const personnel=ui.slice(ui.indexOf("const personnel=node('section','campaign-section')"),
-  ui.indexOf("const logistics=node('section','campaign-section')"));
+  ui.indexOf("const logistics=node('section','campaign-section')"))+source('ui/campaign/quick-kit.ts');
  for(const label of [
   "Open '+p.callsign+' loadout",
   "Resupply ammunition for '+p.callsign",
@@ -304,7 +304,7 @@ test('Operator action labels are unique by callsign while retaining existing han
   "Retire '+p.callsign"
  ])assert.ok(personnel.includes(label),'Missing operator-scoped control '+label);
  for(const handler of [
-  'this.handlers.resupply(p.id)','this.handlers.resupplyMedical(p.id)',
+  'actions.resupply(p.id)','actions.resupplyMedical(p.id)',
   'this.handlers.treat(p.id)','this.handlers.retire(p.id)',
   'this.handlers.assignSlot(slot,p.id)'
  ])assert.ok(personnel.includes(handler),'Existing action changed '+handler);
