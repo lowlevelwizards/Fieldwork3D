@@ -956,7 +956,7 @@ export class CampaignScreen{
   const supplyPanel=node('section','campaign-logistics-supply-panel');
   supplyPanel.append(node('h2','','RESERVE SUPPLIES'));
   // UXR-06: four current resource selectors; restraints are universal, not stock.
-  const squadQuote=quoteCampaignSquadRefill(c);
+  const squadQuote=quoteCampaignSquadRefill(c,this.handlers.carryMode);
   const stock=node('div','campaign-logistics-stats campaign-uxr-stock');
   const stockButtons:HTMLButtonElement[]=[];
   let selectStock:(index:number)=>void;
@@ -2187,7 +2187,7 @@ export class CampaignScreen{
   summary.append(stats);
   const readinessPanel=node('section','campaign-kit-readiness-panel');
   readinessPanel.setAttribute('aria-label','Readiness, resupply and maintenance');
-  const singleQuote=quoteCampaignOperatorRefill(c,person.id);
+  const singleQuote=quoteCampaignOperatorRefill(c,person.id,this.handlers.carryMode);
   if(singleQuote){
    const needs=node('section','campaign-kit-refill');
    needs.append(node('strong','','BEFORE NEXT DEPLOYMENT'),
