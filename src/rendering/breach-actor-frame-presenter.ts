@@ -12,6 +12,8 @@ export type FrameActorVisual={
  root:THREE.Group;status:THREE.Mesh;contactShadows:THREE.Mesh[];
  /** External flashlight cone: not a child of the actor root. */
  beam?:THREE.Mesh;
+ /** Independent ground cue, owned by the live tactical renderer. */
+ selectionRing?:THREE.Mesh|null;
  side?:string;
 };
 export type ActorSceneReconciliationHost<T extends FrameActorVisual>={
@@ -40,6 +42,7 @@ export function reconcileSceneActorLifetimes<T extends FrameActorVisual>(
    // Departed friendlies and hidden actors must not leave an orphaned
    // flashlight beam in the scene after their character rig disappears.
    if(object.beam)object.beam.visible=false;
+   if(object.selectionRing)object.selectionRing.visible=false;
    for(const shadow of object.contactShadows)shadow.visible=false;
  }
  const present=host.civilianIds;present.clear();
