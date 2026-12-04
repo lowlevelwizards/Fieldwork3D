@@ -1,3 +1,4 @@
+import {operationalFieldItems,futureFieldItems,fieldItemEligible,fieldIssueLimit} from './utility-preparation.ts';
 import {createAutomaticCarryEditor} from './automatic-carry-editor.ts';
 import type {UnifiedPreparationSource} from '../equipment-unified-preparation.ts';
 /** L2.2 — one touch-first physical field inventory editor for Quick Play
@@ -510,16 +511,12 @@ export function createFieldGadgetEditor(options:FieldGadgetEditorOptions):HTMLEl
  issue.append(issueLabel);root.append(issue);
  // Show actually usable items; inactive catalog futures live in one disclosure,
  // never compete for equal-size controls or create false inventory actions.
- for(const id of FIELD_ITEM_IDS.filter(id=>FIELD_ITEMS[id].usable)){
+ for(const id of operationalFieldItems()){
   const item=FIELD_ITEMS[id];
-  const enabled=item.usable&&(id!=='wedge'||loadout.slots.utility==='utility-wedge');
+  const enabled=fieldItemEligible(id,loadout.slots.utility);
   const disabled=!!options.locked||!enabled;
   const current=fieldQuantity(inventory,id);
-  const stockCap=id==='flashbang'?Math.max(0,options.maxFlash??item.maxPerOperator):
-   id==='wedge'?current+Math.max(0,options.maxWedges??item.maxPerOperator):
-   id==='zip-tie'?current+Math.max(0,options.maxCuffs??item.maxPerOperator):
-   item.maxPerOperator;
-  const max=Math.min(item.maxPerOperator,stockCap);
+  const max=fieldIssueLimit(id,current,options);
   const row=document.createElement('div');row.className='fw-field-inventory-item';
   if(!enabled)row.dataset.unavailable='true';
   const copy=document.createElement('div');copy.className='fw-field-inventory-copy';
@@ -586,8 +583,7 @@ export function createFieldGadgetEditor(options:FieldGadgetEditorOptions):HTMLEl
  advanced.append(advancedLabel);root.append(advanced);
  const future=document.createElement('details');
  future.className='fw-field-inventory-future';
- const futureItems=FIELD_ITEM_IDS.filter(id=>!FIELD_ITEMS[id].usable&&
-  id!=='zip-tie');
+ const futureItems=futureFieldItems();
  const futureHeading=document.createElement('summary');
  futureHeading.textContent='FUTURE EQUIPMENT · '+futureItems.length+' NOT YET AVAILABLE';
  future.append(futureHeading);
