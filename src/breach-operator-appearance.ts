@@ -43,6 +43,7 @@ import {fabricCamoCompatible,type FabricCamoChannel} from './operator-fabric-cam
 import {resolveWardrobeDisplayMount} from './operator-wardrobe-mounts.ts';
 import {applyPackDetailPalette} from './operator-backpack-preview.ts';
 import {applyOperatorVisualKit} from './operator-visual-kit.ts';
+import {issuedNightVision} from './equipment-loadouts.ts';
 import {nvgMounted} from './equipment-night-vision.ts';
 import {updateOperatorEquipmentDetails} from './operator-equipment-details.ts';
 const OPERATOR_CLOTH_PALETTE=[0x6f9185,0x80826b,0x8e846e,0x687c8d,
@@ -288,7 +289,7 @@ export function updateOperatorAppearance(r:OperatorRig,p:OperatorAppearanceInput
   const kitStart=traceAppearance?performance.now():0;
   applyOperatorVisualKit(r.visualKit,gear,identity,
     p.magazineCarryLocations,p.faceStyle,visualWardrobe,p.weaponConfiguration,
-    nvgMounted(p),p.nvgDeployed===true);
+    nvgMounted(p),p.nvgDeployed===true,issuedNightVision(p.equipment)==='dual-tube');
    const packState=r.visualKit.packPreview;
    const concealPackCargo=!!packState.active&&!r.root.userData.fieldworkInspectPackCargo;
    r.root.userData.fieldworkConcealPackCargo=concealPackCargo;
