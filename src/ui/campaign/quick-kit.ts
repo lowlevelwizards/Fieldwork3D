@@ -10,7 +10,7 @@ import {equipmentRoleHint,equipmentKitHint} from '../../equipment-gameplay-role.
 import {quoteCampaignOperatorRefill} from '../../equipment-campaign-squad-refill.ts';
 import {GLOCK_APPEARANCE_REFERENCES,type GlockAppearanceId} from '../../weapons/geometry/glock-family-silhouettes.ts';
 import {SECONDARY_CAPACITY,secondaryRoundTotal,SECONDARY_MASS_KG} from '../../secondary-equipment.ts';
-import {equipCampaignSecondary,setCampaignPrimaryRounds,setCampaignSecondaryRounds,setCampaignMedicalQuantities,primaryAmmoTarget,secondaryAmmoTarget} from '../../equipment-campaign-quick-prep.ts';
+import {equipCampaignSecondary,setCampaignPrimaryRounds,setCampaignSecondaryRounds,setCampaignMedicalQuantities,refillCampaignSecondaryRounds,primaryAmmoTarget,secondaryAmmoTarget} from '../../equipment-campaign-quick-prep.ts';
 import {mayChooseCampaignContent} from '../../dispatch-campaign-eligibility.ts';
 import {kitMedicalSupplies,medicalSupplyCount,MEDICAL_SUPPLY_DEFINITIONS,type FieldMedicalSupplies,type MedicalSupplyId} from '../../equipment-medical-supplies.ts';
 import {armorGameplayProfile} from '../../equipment-armor.ts';
@@ -117,7 +117,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
    onChange:value=>actions.equipFieldInventory(p.id,replaceFieldQuantity(inventory,kind,Number(value)))
   }));
  }
- const refill=quoteCampaignOperatorRefill(c,p.id);
+ const refill=quoteCampaignOperatorRefill(c,p.id,actions.carryMode);
  const issue=(label:string,detail:string,enabled:boolean,action:()=>void)=>{
   const row=node('div','campaign-quick-kit-field');
   const button=node('button','campaign-quick-kit-refill',detail);
@@ -175,9 +175,10 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   const carried=secondaryRoundTotal(secondary);
   amount('Secondary rounds',carried,Math.max(carried,secondaryAmmoTarget(p)),
    n=>setCampaignSecondaryRounds(c,p.id,n,actions.carryMode)!==c,n=>actions.setSecondaryRounds?.(p.id,n));
-  const target=Math.max(carried,Math.min(secondaryAmmoTarget(p),carried+c.supplies.ammo));
-  issue('SECONDARY AMMUNITION',carried+' carried · '+(target>carried?'Refill '+(target-carried):'Ready / no stock'),
-   target>carried&&setCampaignSecondaryRounds(c,p.id,target,actions.carryMode)!==c,()=>actions.setSecondaryRounds?.(p.id,target));
+  const quoted=refillCampaignSecondaryRounds(c,p.id,actions.carryMode);
+  const target=carried+c.supplies.ammo-quoted.supplies.ammo;
+  issue('SECONDARY AMMUNITION',carried+' carried · '+(target>carried?'Refill '+(target-carried):carried>=secondaryAmmoTarget(p)?'Ready':c.supplies.ammo===0?'No HQ stock':'Carry limit'),
+   target>carried,()=>actions.setSecondaryRounds?.(p.id,target));
  }
  if(capacity&&actions.setMedicalQuantities){
   const limits=kitMedicalSupplies(p.loadout);
