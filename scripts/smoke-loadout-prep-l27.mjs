@@ -41,7 +41,11 @@ try{
   const row=panel.locator('.fw-field-inventory-item').filter({hasText:'Flashbang'});
   assert.match(await row.locator('.fw-field-inventory-quantity').innerText(),/×1/);
   const rigMeter=panel.getByRole('meter',{name:'RIG occupied carrying spaces'});
-  assert.equal(await panel.getByRole('meter').count(),4,'all four physical carriers have gauges');
+  assert.equal(await panel.locator('.fw-field-inventory-gauge').count(),4,'all physical carrier gauges exist');
+  for(const location of ['belt','pocket','backpack','rig']){
+   await panel.locator('.fw-field-inventory-zone-jump[data-location="'+location+'"]').click();
+   assert.ok(await panel.getByRole('meter',{name:location.toUpperCase()+' occupied carrying spaces'}).isVisible(),'selected carrier gauge is readable');
+  }
   const rigItems=panel.locator('.fw-field-inventory-slot[data-location="rig"]')
    .locator('.fw-field-inventory-carry-tile');
   assert.ok(await rigItems.count()>0,'rig lists actual carried items');
@@ -59,7 +63,7 @@ try{
   assert.match(await row.locator('.fw-field-inventory-quantity').innerText(),/×1/);
   assert.equal(Number(await rigMeter.getAttribute('aria-valuenow')),before,
    'undo restores physical capacity gauge');
-  for(const [item,name] of [['smoke','Smoke grenade'],['frag','Fragmentation grenade']]){
+  for(const [item,name] of [['smoke','Smoke grenade'],['frag','Fragmentation grenade'],['door-charge','Door charge']]){
    const utilityRow=panel.locator('.fw-field-inventory-item').filter({hasText:name});
    const add=utilityRow.getByRole('button',{name:'Add one '+name});
    const remove=utilityRow.getByRole('button',{name:'Remove one '+name});
@@ -95,13 +99,13 @@ try{
     'selecting a stored item marks its real 3D rig location');
   assert.equal(await pickOne.getAttribute('aria-pressed'),'true',
    'physical item selection is visible and keyboard accessible');
-  const pocket=panel.locator('.fw-field-inventory-slot[data-location="pocket"]');
-  assert.equal(await pocket.locator('.fw-field-inventory-place').isDisabled(),true,
+  const pocket=panel.getByRole('button',{name:'Move selected item to POCKET'});
+  assert.equal(await pocket.isDisabled(),true,
    'illegal pocket destination stays disabled');
-  assert.match(await pocket.locator('.fw-field-inventory-blocker').innerText(),
+  assert.match(await pocket.getAttribute('title'),
    /INVALID CARRY LOCATION FOR FLASHBANG/,
    'the reason for a blocked placement is legible on phone without hover');
-  const placeOne=panel.getByRole('button',{name:'Place selected item in BACKPACK'});
+  const placeOne=panel.getByRole('button',{name:'Move selected item to BACKPACK'});
   assert.equal(await placeOne.isEnabled(),true,'real inventory fit is verified before placement');
   await placeOne.click();
   assert.equal(await panel.getByRole('button',{name:'Select one Flashbang from BACKPACK'}).evaluate(el=>el===document.activeElement),true,
@@ -141,6 +145,7 @@ try{
    assert.equal(await panel.getByRole('button',{name:'Select one Flashbang from RIG'}).count(),1,
     'pointer drag transaction can be undone');
   }
+  await panel.getByText('SQUAD COPY · GADGETS & CARRY LAYOUT',{exact:true}).click();
   await panel.getByLabel('Operator to copy gadgets to').selectOption('moss');
   await panel.getByRole('button',{name:'Copy carried gadgets to selected operator'}).click();
   assert.match(await panel.locator('.fw-pre-go-note').innerText(),/copied/i);
@@ -168,7 +173,7 @@ try{
   const originalLabel=await magTile.locator('.fw-field-inventory-item-name').innerText();
   assert.ok(magId&&originalLabel.includes('rounds'),'magazine ID and rounds are visible');
   await magazineDemo.getByRole('button',{name:'Select magazine '+magId+' from RIG'}).click();
-  const backpackPlace=magazineDemo.getByRole('button',{name:'Place selected item in BACKPACK'});
+  const backpackPlace=magazineDemo.getByRole('button',{name:'Move selected item to BACKPACK'});
   assert.equal(await backpackPlace.isEnabled(),true);
   await backpackPlace.click();
   const moved=magazineDemo.locator(
