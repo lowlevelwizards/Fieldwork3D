@@ -46,23 +46,23 @@ export function contextActionChoices(o:ContextOptions):ContextAction[]{
  if(o.door){
   const kick:ContextAction={id:'ctxKick',label:'KICK',group:'primary',title:'Force this hinged door wider'};
   const flash:ContextAction={id:'ctxDoorFlash',label:'FLASH ×'+o.flashRemaining,group:'primary',
-    disabled:o.flashRemaining<=0,title:'Flash through this doorway'};
+    disabled:o.flashRemaining<=0,title:o.flashRemaining>0?'Flash through this doorway':'No unqueued flash allowance for selected operator'};
   if(o.doorLatchBroken)return [...(!o.doorOpen&&o.doorKickable!==false?[kick]:[]),flash];
   const doorActions:ContextAction[]=o.doorPartial?[
      {id:'ctxOpen',label:'OPEN MORE',group:'primary',title:'Continue swinging this partially open door'},
      {id:'ctxClose',label:'CLOSE',group:'primary',title:'Swing this door toward its frame'},
      ...(o.doorKickable!==false?[kick]:[]),
      {id:'ctxDoorFlash',label:'FLASH ×'+o.flashRemaining,group:'primary',
-       disabled:o.flashRemaining<=0,title:'Flash through this doorway'},
+       disabled:o.flashRemaining<=0,title:o.flashRemaining>0?'Flash through this doorway':'No unqueued flash allowance for selected operator'},
    ]:o.doorOpen?[
     {id:'ctxClose',label:'CLOSE',group:'primary',title:'Pull the open door shut'},
     {id:'ctxDoorFlash',label:'FLASH ×'+o.flashRemaining,group:'primary',
-      disabled:o.flashRemaining<=0,title:'Flash through the doorway'},
+      disabled:o.flashRemaining<=0,title:o.flashRemaining>0?'Flash through the doorway':'No unqueued flash allowance for selected operator'},
   ]:[
     {id:'ctxOpen',label:'OPEN',group:'primary',title:'Queue door opening'},
     ...(o.doorKickable!==false?[kick]:[]),
     {id:'ctxDoorFlash',label:'FLASH ×'+o.flashRemaining,group:'primary',
-      disabled:o.flashRemaining<=0,title:'Flash through this door'},
+      disabled:o.flashRemaining<=0,title:o.flashRemaining>0?'Flash through this door':'No unqueued flash allowance for selected operator'},
     ...(o.availableTools??[]).map(method=>({id:'ctxTool-'+method,
      label:method==='pick'?'PICK LOCK':
        method==='unwedge'?'REMOVE WEDGE':
@@ -143,7 +143,7 @@ export function contextActionChoices(o:ContextOptions):ContextAction[]{
         'Plan return to primary at this waypoint':
         'Plan drawing the actual issued pistol at this waypoint'}]:[]),
     {id:'ctxFlash',label:'FLASH ×'+o.flashRemaining,group:'advanced',
-      disabled:o.flashRemaining<=0,title:o.flashRemaining>0?'Choose a flash target':'No flash grenades remaining'},
+      disabled:o.flashRemaining<=0,title:o.flashRemaining>0?'Choose a flash target':'No unqueued flash allowance for selected operator'},
     {id:'ctxSuppress',label:'SUPPRESS',group:'advanced',
       pressed:o.nodeFirePolicy==='suppress',title:'Suppress an area'},
     {id:'ctxFire',label:o.firePolicy==='hold'?'HOLD FIRE':
