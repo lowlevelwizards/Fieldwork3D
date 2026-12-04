@@ -3,6 +3,11 @@ on:
   pull_request:
     paths:
       - 'src/breach-main.ts'
+      - 'src/breach-game.ts'
+      - 'src/breach-utility-budget.ts'
+      - 'src/breach-order-utility.ts'
+      - 'tests/utility-b1-foundation.test.mjs'
+      - 'tests/breach-roadmap3-order-utility.test.mjs'
       - 'src/ui/tactical-hud-controller.ts'
       - 'src/ui/tactical-palette-controller.ts'
       - 'src/ui/utility-preparation.ts'
@@ -31,6 +36,9 @@ jobs:
       - name: Context commands, placement, feedback and gesture regressions
         run: |
           node --experimental-strip-types --test \
+            tests/utility-b1-foundation.test.mjs \
+            tests/breach-roadmap3-order-utility.test.mjs \
+            tests/equipment-deployed-field-use.test.mjs \
             tests/utility-release-a.test.mjs \
             tests/tactical-hud-palette-controller-step7.test.mjs \
             tests/breach-canvas-gestures.test.mjs \
