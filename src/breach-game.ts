@@ -1,5 +1,5 @@
 import {throwableItem,throwableLabel,type ThrowableItem} from './breach-utility-kind.ts';
-import {availableFlashOrders,availableThrowableOrders} from './breach-utility-budget.ts';
+import {availableFlashOrders,availableThrowableOrders,availableWedgeOrders} from './breach-utility-budget.ts';
 import {advanceSmokeRegions,smokeObscures,type SmokeRegion} from './breach-utility-smoke.ts';
 import {deployedCarryLocation,unifiedPrimaryReloadIndex,exchangeUnifiedMagazine,consumeUnifiedShells,unifiedShellAccess,unifiedSecondaryAccess} from './equipment-unified-deployed.ts';
 import {operatingLeaves} from './breach-door-operating-modes.ts';
@@ -173,7 +173,7 @@ import {exteriorBriefedAt} from './breach-site-footprint.ts';
 import {verifiedDeploymentChoices,type DeploymentChoice,type DeploymentPlacement} from './breach-deployment.ts';
 import type {OperationKind} from './breach-operations.ts';
 
-import {initialIntel,bindIntelWorld,observeIntel,routeWithIntel,intelPassable,intelNudgeSegmentClear,doorKnown,type IntelMode,type IntelState} from './breach-intel.ts';
+import {initialIntel,bindIntelWorld,observeIntel,routeWithIntel,intelPassable,intelNudgeSegmentClear,doorKnown,knownEntryDoor,type IntelMode,type IntelState} from './breach-intel.ts';
 import {discoverObjective,holdObjectiveBounds,inHoldObjectiveBounds,type ObjectiveKnowledge} from './breach-objective-intel.ts';
 
 import {stageMagazines,chooseReloadMagazine,reloadMagazineDelay} from './equipment-magazine-placement.ts';
@@ -1187,8 +1187,9 @@ export function planEntryTool(s:Session,id:string,doorId:string,
  const a=party(s,id),door=s.doors.find(d=>d.id===doorId);
  if(!a||!door||!canEdit(s)||!doorKnown(s.intel,doorId)||
   !canUseEntryTool(a.equipment,method)||
-  !entryToolVerdict(door,method).allowed||
-  (method==='wedge'&&a.wedgeRemaining<1))return false;
+  !entryToolVerdict(knownEntryDoor(s.intel,door,liveVisibility(s,doorCenter(door))),method).allowed||
+  (method==='wedge'&&availableWedgeOrders(a)<1)||
+  team(s).some(member=>member.plan.some(n=>n.kind==='tool'&&n.doorId===doorId&&n.toolMethod===method)))return false;
  if(nodeId!==undefined){
   const index=a.plan.findIndex(n=>n.id===nodeId);
   if(index<0||!doorReachable(a.plan[index].p,door))return false;
