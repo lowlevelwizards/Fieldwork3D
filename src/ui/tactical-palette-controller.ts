@@ -37,7 +37,7 @@ import {selectedDoorStackFormation}
 import {selectAccessibleSecondaryMagazine} from '../secondary-timed-reload.ts';
 import {projectedTransportPatient} from '../breach-transport-controls.ts';
 import {availableFlashOrders} from './tactical-command-affordances.ts';
-import {availableThrowableOrders,availableWedgeOrders} from '../breach-utility-budget.ts';
+import {availableThrowableOrders,availableWedgeOrders,availableChargeOrders} from '../breach-utility-budget.ts';
 import {contextActionChoices,type ContextAction,type ContextOptions}
   from './context-actions.ts';
 import {installPalettePointerGuard} from './palette-pointer-guard.ts';
@@ -574,7 +574,7 @@ export function createTacticalPaletteController(config:{
     doorPartial:!!knownDoor&&(knownDoor.openFraction??(knownDoor.open?1:0))>.08&&
       (knownDoor.openFraction??(knownDoor.open?1:0))<.98,
     doorWedged:!!knownDoor?.wedged,
-    wedgesRemaining:availableWedgeOrders(a),
+    wedgesRemaining:availableWedgeOrders(a),chargesRemaining:availableChargeOrders(a),
     availableTools:knownDoor?equippedEntryMethods(a.equipment)
       .filter(method=>entryToolVerdict(knownDoor,method).allowed&&!team(state).some(member=>member.plan.some(n=>n.kind==='tool'&&n.doorId===knownDoor.id&&n.toolMethod===method))):[],
     nodeKind:node?.kind,nodeMoveMode:node?.moveMode,aimLabel:node?.aimLabel,
