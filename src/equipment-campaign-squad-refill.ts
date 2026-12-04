@@ -63,7 +63,7 @@ function plan(c:CampaignState,ids:readonly string[],carryMode?:'unified'):Refill
    next=carryMode==='unified'?resupplyOperator(next,id,carryMode):resupplyOperator(next,id);
    next=resupplyMedicalOperator(next,id);
   }
-  const field=locked?null:replenishCampaignFieldPieces(next,id);
+  const field=locked?null:replenishCampaignFieldPieces(next,id,carryMode);
   if(field)next=field.result;
   const roundsIssued=beforeAmmo-next.supplies.ammo;
   const medicalIssued=beforeMedical-next.supplies.medical;
