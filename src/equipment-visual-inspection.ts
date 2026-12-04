@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import type {OperatorRig} from './breach-operator-rig.ts';
 import type {EquipmentLoadout} from './equipment-loadouts.ts';
 import type {FieldCarryLocation,FieldItemId} from './equipment-field-inventory.ts';
-import {visibleDoorWedges,visibleFlashCanisters,visibleFlexCuffs}
+import {visibleDoorWedges,visibleThrowableCanisters,visibleFlexCuffs}
  from './equipment-field-visuals.ts';
 
 export type EquipmentInspectionTarget={
@@ -27,10 +27,10 @@ export function inspectEquipmentMesh(rig:OperatorRig,
  const index=target.index??0,loc=target.location;
  if(target.kind==='field'){
   const id=target.id as FieldItemId;
-  if(id==='flashbang'){
-   const records=visibleFlashCanisters(kit);
+  if(id==='flashbang'||id==='smoke'||id==='frag'){
+   const records=visibleThrowableCanisters(kit);
    return first(rig.flashCanisters.filter((_mesh,i)=>
-    (!loc||records[i]?.location===loc)&&!!records[i]),index);
+    (!loc||records[i]?.location===loc)&&records[i]?.item===id),index);
   }
   if(id==='wedge'){
    const records=visibleDoorWedges(kit);
