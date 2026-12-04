@@ -194,18 +194,29 @@ function recordCompletedOperation(){
  handover.textContent='HAND OVER SCENE';
  if(config.handoverAnchor){handover.className='header-settings';config.handoverAnchor.before(handover);}
  else config.siteSettings.append(handover);
+ let confirmingHandover=false;
  handover.addEventListener('click',async()=>{
   const state=config.getSession();
+  if(confirmingHandover)return;
   if(config.isReplaying()||config.getMode()!=='mission'||!state.manualCloseout||
      state.missingRecoveryTargetId||state.mission!=='extract'||state.withdrawalRequested)return;
   if(state.handoverRequested){state.handoverRequested=false;config.refreshHud();return;}
   if(state.phase!=='planning'&&state.phase!=='running')return;
-  if(!await confirmFieldworkAction({title:'Hand over scene?',message:
-   'Support will assume responsibility for the secured scene, identified evidence and casualties. Unresolved custody and injuries remain in the report. You may continue searching instead.',confirmLabel:'HAND OVER SCENE'}))return;
-  if(config.getSession()!==state||config.isReplaying()||config.getMode()!=='mission'||!requestSceneHandover(state)){
-   showFieldworkActionFeedback('HANDOVER UNAVAILABLE — SCENE STATE CHANGED');return;
-  }
-  showFieldworkActionFeedback(state.phase==='planning'?'HANDOVER REQUESTED — PRESS GO':'HANDOVER REQUESTED');config.refreshHud();
+  confirmingHandover=true;
+  try{
+   if(!await confirmFieldworkAction({title:'Hand over scene?',message:
+    'Support will assume responsibility for the secured scene, identified evidence and casualties. Unresolved custody and injuries remain in the report. You may continue searching instead.',confirmLabel:'HAND OVER SCENE'}))return;
+   if(config.getSession()!==state||config.isReplaying()||config.getMode()!=='mission'||!requestSceneHandover(state)){
+    showFieldworkActionFeedback('HANDOVER UNAVAILABLE — SCENE STATE CHANGED');return;
+   }
+   if(!completeSceneHandover(state,true)){
+    showFieldworkActionFeedback('HANDOVER UNAVAILABLE — SCENE OR OBJECTIVE NOT SECURE');
+    config.refreshHud();return;
+   }
+   // Capture terminal evidence before lifecycle settlement archives the replay.
+   config.captureTerminalHandover(state);
+   config.refreshHud();
+  }finally{confirmingHandover=false;}
  });
  const extractSelected=document.createElement('button');
  extractSelected.type='button';extractSelected.id='campaignExtractSelectedButton';
