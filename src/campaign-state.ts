@@ -54,7 +54,7 @@ import {initialArmorIntegrity,type ArmorIntegrity} from './equipment-armor.ts';
 import {clampFlashUse} from './equipment-supply.ts';
 import {fieldQuantity,initialFieldInventory,readFieldInventory,fieldCarryReport,
  quoteFieldInventoryCopy,type FieldInventory} from './equipment-field-inventory.ts';
-import {reconcileCampaignFieldInventory}
+import {reconcileCampaignFieldInventory,reconcileSquadFieldTransfers}
  from './equipment-mission-field-reconciliation.ts';
 import {quoteCampaignFieldStockChange,fieldRestockPreference,
  sanitizedFieldRestockPreference,FIELD_STOCK_PACKS,FIELD_STOCK_LIMIT,replenishCampaignFieldPieces}
@@ -616,6 +616,8 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   return performance?{...withKit,armorCondition:missionArmorCondition(
    o.armorCondition,performance,initialArmorIntegrity(o.loadout))}:withKit;
  });
+ const survivors=operators.filter(o=>participants.has(o.id)&&o.status!=='lost'&&o.status!=='retired');
+ const transferBatch=reconcileSquadFieldTransfers(survivors.map(o=>({id:o.id,saved:c.operators.find(old=>old.id===o.id)!.loadout,magazines:o.magazines,raw:r.fieldRemaining?.[o.id]})));
  const milestones=[
   {key:'5-operations',label:'Five Operations',test:(o:CampaignOperator)=>o.missions>=5},
   {key:'10-operations',label:'Ten Operations',test:(o:CampaignOperator)=>o.missions>=10},
@@ -636,6 +638,8 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
    detail:'Physically evacuated during '+contract.title+'; critical care required'});
  const developed=operators.map(o=>{
   if(!participants.has(o.id))return o;
+  const transferred=transferBatch?.get(o.id);
+  if(transferred)o={...o,fieldRestockLayout:o.fieldRestockLayout??fieldRestockPreference(c.operators.find(old=>old.id===o.id)!.loadout),loadout:{...o.loadout,fieldInventory:transferred}};
   const distinctions=[...o.distinctions];
   for(const milestone of milestones){
    if(!milestone.test(o)||distinctions.includes(milestone.label))continue;
