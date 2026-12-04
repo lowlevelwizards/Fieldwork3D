@@ -71,6 +71,7 @@ import {quoteAttachmentTransfer}
  from './equipment-weapon-transactions.ts';
 import {MAX_OWNED_WEAPONS,recordWeaponRounds,serviceSerializedWeapon,newSerializedWeapon,type SerializedWeapon} from './equipment-weapon-identity.ts';
 import {reconcileCampaignWeaponOwnership,synchronizeIssuedCatalogBodies,catalogOwnedStock,nextCatalogWeaponSerial,projectCatalogInventory} from './equipment-weapon-ownership.ts';
+import {readSecondaryEquipment,secondaryRoundTotal,type SecondaryEquipment} from './secondary-equipment.ts';
 import {kitMedicalSupplies,normalizedMedicalSupplies,medicalSupplyCount,
  type FieldMedicalSupplies} from './equipment-medical-supplies.ts';
 
@@ -148,6 +149,7 @@ export type CampaignReport={
  dispatchCareer?:DispatchCareerReceiptV1;
  stabilizedIds?:string[];criticalIds?:string[];evacuatedIds?:string[];
  medicalRemaining?:Record<string,FieldMedicalSupplies>;
+ secondaryRemaining?:Record<string,SecondaryEquipment>;
  /** F3: actual remaining physical non-HQ consumables, by career operator ID.
   * Absent on legacy reports; ignored on duplicate applied operation IDs. */
  fieldRemaining?:Record<string,FieldInventory>;
@@ -594,10 +596,18 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   const settled=r.fieldRemaining?.[o.id]===undefined?null:
    reconcileCampaignFieldInventory(current.loadout,current.magazines,
     r.fieldRemaining[o.id]);
-  const withKit=settled?{...current,
+  const withField=settled?{...current,
    fieldRestockLayout:current.fieldRestockLayout??
     fieldRestockPreference(o.loadout),
    loadout:{...current.loadout,fieldInventory:settled}}:current;
+  const before=o.loadout.secondary;
+  const raw=r.secondaryRemaining?.[o.id];
+  const secondary=raw&&before?.weapon?readSecondaryEquipment(raw,o.id):undefined;
+  const issuedIds=new Set([before?.loadedMagazineId,...(before?.spareMagazines??[]).map(m=>m.id)]);
+  const validSecondary=!!secondary&&!!before&&secondary.weapon===before.weapon&&
+   secondaryRoundTotal(secondary)<=secondaryRoundTotal(before)&&
+   issuedIds.has(secondary.loadedMagazineId)&&secondary.spareMagazines.every(m=>issuedIds.has(m.id));
+  const withKit=validSecondary?{...withField,loadout:{...withField.loadout,secondary}}:withField;
   return performance?{...withKit,armorCondition:missionArmorCondition(
    o.armorCondition,performance,initialArmorIntegrity(o.loadout))}:withKit;
  });
@@ -1144,6 +1154,10 @@ export function equipCampaignGear(c:CampaignState,id:string,slot:LoadoutSlot,
  if(fit&&!fit.ok)return c;
  const next=fit?.ok?fit.kit:setEquipmentChoice(o.loadout,slot,itemId);
  if(next===o.loadout)return c;
+ const flashBefore=fieldQuantity(o.loadout.fieldInventory??initialFieldInventory(o.loadout),'flashbang');
+ const flashAfter=fieldQuantity(next.fieldInventory??initialFieldInventory(next),'flashbang');
+ if(flashAfter>flashBefore&&c.squadIds.includes(id)&&c.operators.filter(m=>m.id!==id&&c.squadIds.includes(m.id))
+  .reduce((n,m)=>n+fieldQuantity(m.loadout.fieldInventory??initialFieldInventory(m.loadout),'flashbang'),flashAfter)>c.supplies.flash)return c;
  const stock=quoteCampaignFieldStockChange(c,o.loadout,next);
  if(!stock.ok||(!fit&&!fieldCarryReport(next,stageMagazines(o.magazines,next),
   next.fieldInventory??initialFieldInventory(next)).valid))return c;
@@ -1352,7 +1366,7 @@ export function applyCampaignKitRecipe(c:CampaignState,id:string,preset:Equipmen
  const spare=matching?undefined:matchingKitSpare(c,id,desired);
  const swapped=matching?c:spare?equipCampaignCatalogWeapon(c,id,spare.id):c;
  if(swapped===c&&!matching)return c;
- let targetKit=readEquipmentLoadout(preset.kit,preset.weapon,member.id,carryMode);
+ let targetKit={...readEquipmentLoadout(preset.kit,preset.weapon,member.id,carryMode),secondary:member.loadout.secondary};
  let unifiedMagazines:MagazineItem[]|undefined;
  if(carryMode==='unified'){
   const o=swapped.operators.find(x=>x.id===id);if(!o)return c;
