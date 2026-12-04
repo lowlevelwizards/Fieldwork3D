@@ -38,6 +38,8 @@ export const DISPATCH_STARTER_CHOICES:
    'medical-basic','medical-none','medical-trauma','tactical-none',
    'utility-none','utility-light','rig-none','belt-light'],
   'weapon-preset':['ar-m4a1'],
+  // Game-catalog choices for the generic modern reference, not historical issue claims.
+  'secondary-model':['glock-g19-gen3','glock-g26'],
   'wardrobe-style':['mich-2001','bdu-shirt','bdu-trousers',
    'soft-vest','micro-rig','duty-belt','battle-belt','combat-boots','no-pack','gloves-field','gloves-none'],
   'solid-color':['black','navy','charcoal'],
@@ -52,6 +54,7 @@ export const DISPATCH_STARTER_CHOICES:
  'us-police-polo-2020':policy({
   equipment:['head-cap','armor-soft','rig-none','belt-standard',
    'backpack-none','utility-radio','medical-basic','feet-hiking-shoes'],
+  'secondary-model':['glock-g19-gen3','glock-g26','glock-g19x','glock-g19-gen5-mos'],
   'wardrobe-style':['patrol-cap','polo-shirt','acu-trousers',
    'soft-vest','no-rig','duty-belt','hiking-shoes','no-pack','gloves-none'],
   'solid-color':['navy','black'],

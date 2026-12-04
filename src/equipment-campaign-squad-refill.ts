@@ -44,7 +44,7 @@ const wantedRounds=(op:CampaignOperator)=>
 const wantedMedical=(op:CampaignOperator)=>
  medicalSupplyCount(op.medicalSupplies)<medicalSupplyCount(kitMedicalSupplies(op.loadout))?1:0;
 type RefillPlan={quote:CampaignSquadRefillQuote;result:CampaignState};
-function plan(c:CampaignState,ids:readonly string[]):RefillPlan{
+function plan(c:CampaignState,ids:readonly string[],carryMode?:'unified'):RefillPlan{
  const locked=!!c.activeContractId;
  // One member can only be replenished once, even with an invalid duplicate
  // squad assignment or an unexpected duplicate requested ID.
@@ -58,7 +58,7 @@ function plan(c:CampaignState,ids:readonly string[]):RefillPlan{
   const medicalWanted=wantedMedical(op);
   const beforeAmmo=next.supplies.ammo,beforeMedical=next.supplies.medical;
   if(!locked){
-   next=resupplyOperator(next,id);
+   next=carryMode==='unified'?resupplyOperator(next,id,carryMode):resupplyOperator(next,id);
    next=resupplyMedicalOperator(next,id);
   }
   const field=locked?null:replenishCampaignFieldPieces(next,id);
@@ -72,7 +72,7 @@ function plan(c:CampaignState,ids:readonly string[]):RefillPlan{
    wedgesShort:field?.wedgesShort??0,
    cuffsWanted:field?.cuffsWanted??0,cuffsIssued:field?.cuffsIssued??0,
    cuffsShort:field?.cuffsShort??0,
-   blockedByCarry:field?.blockedByCarry??false});
+   blockedByCarry:(field?.blockedByCarry??false)||(!locked&&roundsIssued<Math.min(beforeAmmo,roundsWanted))});
  }
  const roundsWanted=lines.reduce((n,l)=>n+l.roundsWanted,0);
  const roundsIssued=lines.reduce((n,l)=>n+l.roundsIssued,0);
@@ -102,12 +102,12 @@ function plan(c:CampaignState,ids:readonly string[]):RefillPlan{
 /** The displayed quote and commit share the identical pure plan.
  * The action re-quotes the current Campaign state before committing.
  */
-export function quoteCampaignSquadRefill(c:CampaignState):CampaignSquadRefillQuote{
- return plan(c,c.squadIds).quote;
+export function quoteCampaignSquadRefill(c:CampaignState,carryMode?:'unified'):CampaignSquadRefillQuote{
+ return plan(c,c.squadIds,carryMode).quote;
 }
-export function refillCampaignSquad(c:CampaignState):CampaignState{
- return plan(c,c.squadIds).result;
+export function refillCampaignSquad(c:CampaignState,carryMode?:'unified'):CampaignState{
+ return plan(c,c.squadIds,carryMode).result;
 }
-export function quoteCampaignOperatorRefill(c:CampaignState,id:string):CampaignRefillLine|null{
- return plan(c,[id]).quote.lines[0]??null;
+export function quoteCampaignOperatorRefill(c:CampaignState,id:string,carryMode?:'unified'):CampaignRefillLine|null{
+ return plan(c,[id],carryMode).quote.lines[0]??null;
 }

@@ -3,6 +3,7 @@ import {advanceServiceLinks,campaignServiceLinks,validServiceLinks,personnelBack
 import {issuedPackStyle} from './operator-backpack-catalog.ts';
 import {rearCarrierMount} from './operator-equipment-assembly.ts';
 import {resolvedWardrobe,setWardrobeStyle} from './operator-wardrobe-data.ts';
+import {refillCampaignPrimaryRounds} from './equipment-campaign-quick-prep.ts';
 import {quoteUnifiedPreparation,quoteUnifiedFieldCopy} from './equipment-unified-preparation.ts';
 /** Campaign domain. Nothing here advances in the render/simulation loop. */
 import type {ReportQuality} from './briefing/briefing-types.ts';
@@ -71,6 +72,7 @@ import {quoteAttachmentTransfer}
  from './equipment-weapon-transactions.ts';
 import {MAX_OWNED_WEAPONS,recordWeaponRounds,serviceSerializedWeapon,newSerializedWeapon,type SerializedWeapon} from './equipment-weapon-identity.ts';
 import {reconcileCampaignWeaponOwnership,synchronizeIssuedCatalogBodies,catalogOwnedStock,nextCatalogWeaponSerial,projectCatalogInventory} from './equipment-weapon-ownership.ts';
+import {readSecondaryEquipment,secondaryRoundTotal,type SecondaryEquipment} from './secondary-equipment.ts';
 import {kitMedicalSupplies,normalizedMedicalSupplies,medicalSupplyCount,
  type FieldMedicalSupplies} from './equipment-medical-supplies.ts';
 
@@ -148,6 +150,7 @@ export type CampaignReport={
  dispatchCareer?:DispatchCareerReceiptV1;
  stabilizedIds?:string[];criticalIds?:string[];evacuatedIds?:string[];
  medicalRemaining?:Record<string,FieldMedicalSupplies>;
+ secondaryRemaining?:Record<string,SecondaryEquipment>;
  /** F3: actual remaining physical non-HQ consumables, by career operator ID.
   * Absent on legacy reports; ignored on duplicate applied operation IDs. */
  fieldRemaining?:Record<string,FieldInventory>;
@@ -436,19 +439,19 @@ export function readCampaign(raw:string|null):CampaignState|null{
    return {...o,...(parsedRules?.template==='dispatch'&&!o.serviceName?{serviceName:serviceIdentity(c.seed,i).serviceName}:{}),...fitted,
     loadedMagazineId:readLoadedMagazineId(o.id,o.weapon,
      (o as {loadedMagazineId?:unknown}).loadedMagazineId,fitted.magazines),
-   loadout:readEquipmentLoadout((o as {loadout?:unknown}).loadout,o.weapon),
+   loadout:readEquipmentLoadout((o as {loadout?:unknown}).loadout,o.weapon,o.id),
    wardrobe:readWardrobe((o as {wardrobe?:unknown}).wardrobe),
    squadColor:readSquadColor((o as {squadColor?:unknown}).squadColor)??SQUAD_IDENTIFICATION_COLORS[
     Math.max(0,c.operators.indexOf(o))%SQUAD_IDENTIFICATION_COLORS.length],
    medicalSupplies:normalizedMedicalSupplies((o as {medicalSupplies?:unknown}).medicalSupplies,
-    kitMedicalSupplies(readEquipmentLoadout((o as {loadout?:unknown}).loadout,o.weapon))),
+    kitMedicalSupplies(readEquipmentLoadout((o as {loadout?:unknown}).loadout,o.weapon,o.id))),
     weaponConfiguration:config,
    armorCondition:normalizedArmorCondition((o as {armorCondition?:unknown}).armorCondition,
-    readEquipmentLoadout((o as {loadout?:unknown}).loadout,o.weapon)),
+    readEquipmentLoadout((o as {loadout?:unknown}).loadout,o.weapon,o.id)),
    ...((o as {fieldRestockLayout?:unknown}).fieldRestockLayout!==undefined?
     {fieldRestockLayout:sanitizedFieldRestockPreference(
       (o as {fieldRestockLayout?:unknown}).fieldRestockLayout,
-      readEquipmentLoadout((o as {loadout?:unknown}).loadout,o.weapon))}:{ }),
+      readEquipmentLoadout((o as {loadout?:unknown}).loadout,o.weapon,o.id))}:{ }),
    trait:typeof o.trait==='string'?o.trait:'Experienced Operator',
    distinctions:Array.isArray(o.distinctions)?
     o.distinctions.filter((x):x is string=>typeof x==='string').slice(0,32):[]
@@ -594,10 +597,18 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   const settled=r.fieldRemaining?.[o.id]===undefined?null:
    reconcileCampaignFieldInventory(current.loadout,current.magazines,
     r.fieldRemaining[o.id]);
-  const withKit=settled?{...current,
+  const withField=settled?{...current,
    fieldRestockLayout:current.fieldRestockLayout??
     fieldRestockPreference(o.loadout),
    loadout:{...current.loadout,fieldInventory:settled}}:current;
+  const before=o.loadout.secondary;
+  const raw=r.secondaryRemaining?.[o.id];
+  const secondary=raw&&before?.weapon?readSecondaryEquipment(raw,o.id):undefined;
+  const issuedIds=new Set([before?.loadedMagazineId,...(before?.spareMagazines??[]).map(m=>m.id)]);
+  const validSecondary=!!secondary&&!!before&&secondary.weapon===before.weapon&&
+   secondaryRoundTotal(secondary)<=secondaryRoundTotal(before)&&
+   issuedIds.has(secondary.loadedMagazineId)&&secondary.spareMagazines.every(m=>issuedIds.has(m.id));
+  const withKit=validSecondary?{...withField,loadout:{...withField.loadout,secondary}}:withField;
   return performance?{...withKit,armorCondition:missionArmorCondition(
    o.armorCondition,performance,initialArmorIntegrity(o.loadout))}:withKit;
  });
@@ -836,7 +847,8 @@ export function resupplyMedicalOperator(c:CampaignState,id:string):CampaignState
  return {...c,supplies:{...c.supplies,medical:c.supplies.medical-1},
   operators:c.operators.map(m=>m.id===id?{...m,medicalSupplies:capacity}:m)};
 }
-export function resupplyOperator(c:CampaignState,id:string):CampaignState{
+export function resupplyOperator(c:CampaignState,id:string,carryMode?:'unified'):CampaignState{
+ if(carryMode==='unified')return refillCampaignPrimaryRounds(c,id,carryMode);
  if(c.activeContractId)return c;
  const o=c.operators.find(m=>m.id===id&&m.status!=='lost'&&m.status!=='retired');
  if(!o)return c;
@@ -1144,6 +1156,10 @@ export function equipCampaignGear(c:CampaignState,id:string,slot:LoadoutSlot,
  if(fit&&!fit.ok)return c;
  const next=fit?.ok?fit.kit:setEquipmentChoice(o.loadout,slot,itemId);
  if(next===o.loadout)return c;
+ const flashBefore=fieldQuantity(o.loadout.fieldInventory??initialFieldInventory(o.loadout),'flashbang');
+ const flashAfter=fieldQuantity(next.fieldInventory??initialFieldInventory(next),'flashbang');
+ if(flashAfter>flashBefore&&c.squadIds.includes(id)&&c.operators.filter(m=>m.id!==id&&c.squadIds.includes(m.id))
+  .reduce((n,m)=>n+fieldQuantity(m.loadout.fieldInventory??initialFieldInventory(m.loadout),'flashbang'),flashAfter)>c.supplies.flash)return c;
  const stock=quoteCampaignFieldStockChange(c,o.loadout,next);
  if(!stock.ok||(!fit&&!fieldCarryReport(next,stageMagazines(o.magazines,next),
   next.fieldInventory??initialFieldInventory(next)).valid))return c;
@@ -1352,7 +1368,7 @@ export function applyCampaignKitRecipe(c:CampaignState,id:string,preset:Equipmen
  const spare=matching?undefined:matchingKitSpare(c,id,desired);
  const swapped=matching?c:spare?equipCampaignCatalogWeapon(c,id,spare.id):c;
  if(swapped===c&&!matching)return c;
- let targetKit=readEquipmentLoadout(preset.kit,preset.weapon,member.id,carryMode);
+ let targetKit:EquipmentLoadout={...readEquipmentLoadout(preset.kit,preset.weapon,member.id,carryMode),secondary:member.loadout.secondary};
  let unifiedMagazines:MagazineItem[]|undefined;
  if(carryMode==='unified'){
   const o=swapped.operators.find(x=>x.id===id);if(!o)return c;

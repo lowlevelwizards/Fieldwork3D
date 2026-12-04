@@ -107,6 +107,10 @@ export type CampaignHandlers={
  recruit:()=>void;assignSlot:(slot:number,id:string)=>void;
  buyCatalogWeapon:(presetId:string)=>void;
  equipCatalogWeapon:(id:string,serialId:string)=>void;
+ equipSecondary?:(id:string,model:import('./weapons/geometry/glock-family-silhouettes.ts').GlockAppearanceId|null)=>void;
+ setPrimaryRounds?:(id:string,total:number)=>void;
+ setSecondaryRounds?:(id:string,total:number)=>void;
+ setMedicalQuantities?:(id:string,desired:import('./equipment-medical-supplies.ts').FieldMedicalSupplies)=>void;
  equipGear:(id:string,slot:LoadoutSlot,itemId:string)=>void;
  equipCarryGear:(id:string,slot:CarryGearSlot,itemId:string)=>void;
  undoCarryGear:(id:string,expected:CarryUndoSnapshot,before:CarryUndoSnapshot)=>void;
@@ -853,69 +857,19 @@ export class CampaignScreen{
     if(care.open)this.expandedOperatorCare.add(p.id);
     else this.expandedOperatorCare.delete(p.id);
    });
-   care.append(node('summary','','EQUIPMENT & CARE'));
+   care.append(node('summary','','PERSONNEL ACTIONS'));
    const careActions=node('div','campaign-person-care-actions');
-   const weaponPick=node('select','campaign-select');
-   weaponPick.setAttribute('aria-label','Select weapon for '+p.callsign);
-   const currentSerial=c.inventory.serializedWeapons?.find(w=>w.id===p.weaponSerialId);
-   const currentOption=node('option','',(currentSerial?ownedCatalogWeaponName(currentSerial):
-    (p.weaponConfiguration.build?matchingFamilyPreset(p.weaponConfiguration.build)?.name:undefined)??'Current weapon')+' · EQUIPPED');
-   currentOption.value=p.weaponSerialId??'';weaponPick.append(currentOption);
-   weaponPick.value=currentOption.value;
-   weaponPick.disabled=!!c.activeContractId;
-   // Only resolve the physical issue options when this operator's care panel opens.
-   let issueOptionsLoaded=false;
-   const loadIssueOptions=()=>{
-    if(issueOptionsLoaded||!care.open)return;
-    issueOptionsLoaded=true;
-    for(const choice of catalogWeaponIssueOptions(c,p.id)){
-     const serial=choice.serialId.split(':').at(-1)??choice.serialId;
-     const opt=node('option','',choice.name+' · #'+serial+' · '+choice.condition+'%'+
-      (choice.enabled?'':' · UNAVAILABLE'));
-     opt.value=choice.serialId;opt.disabled=!choice.enabled;weaponPick.append(opt);
-    }
-   };
-   care.addEventListener('toggle',loadIssueOptions);loadIssueOptions();
-   weaponPick.addEventListener('change',()=>{
-    if(weaponPick.value!==currentOption.value)
-     this.handlers.equipCatalogWeapon(p.id,weaponPick.value);
-   });
-   const loadoutButton=button(isDispatchPilot(c)?'EDIT IN OPERATOR STUDIO ›':'LOADOUT',()=>{
+   const loadoutButton=button(isDispatchPilot(c)?'EDIT IN OPERATOR STUDIO ›':'EDIT FULL LOADOUT ›',()=>{
     const legacy=()=>{this.armoryOperatorId=p.id;this.home(c);};
     if(!this.handlers.tryStudioEquipment?.(p.id,legacy))legacy();
    },'campaign-primary');
    loadoutButton.setAttribute('aria-label','Open '+p.callsign+' loadout');
+   loadoutButton.disabled=!!c.activeContractId;
    actions.append(loadoutButton);
    const look=button('APPEARANCE',()=>this.handlers.openStudio(p.id));
    look.disabled=!!c.activeContractId;
    look.setAttribute('aria-label','Edit '+p.callsign+' appearance in Operator Studio');
    if(!isDispatchPilot(c))actions.append(look);
-   careActions.append(weaponPick);
-   const refill=quoteCampaignOperatorRefill(c,p.id);
-   const resupply=button('REFILL '+(refill?.roundsIssued??0)+' ROUNDS · '+
-     (refill?.roundsWanted??0)+' NEEDED',()=>this.handlers.resupply(p.id));
-   resupply.setAttribute('aria-label','Resupply ammunition for '+p.callsign);
-   resupply.disabled=!!c.activeContractId||!refill?.roundsIssued;
-   if(resupply.disabled)resupply.title=c.activeContractId?
-    'Finish the current deployment before resupplying':
-    refill?.roundsWanted===0?'Ammunition already full':
-    'Insufficient ammunition in Logistics';
-   careActions.append(resupply);
-   const med=kitMedicalSupplies(p.loadout);
-   const replenish=button('MEDICAL '+medicalSupplyCount(p.medicalSupplies)+
-    '/'+medicalSupplyCount(med)+' · '+(refill?.medicalIssued??0)+
-    ' HQ PACK',
-    ()=>this.handlers.resupplyMedical(p.id));
-   replenish.setAttribute('aria-label','Reissue medical supplies for '+p.callsign);
-   replenish.disabled=!!c.activeContractId||c.supplies.medical<1||
-    medicalSupplyCount(p.medicalSupplies)>=medicalSupplyCount(med)||
-    medicalSupplyCount(med)===0;
-   if(replenish.disabled)replenish.title=c.activeContractId?
-    'Finish the current deployment before reissuing supplies':
-    c.supplies.medical<1?'No medical kits available in Logistics':
-    medicalSupplyCount(med)===0?'This loadout has no medical supplies to replenish':
-    'Medical supplies already full';
-   careActions.append(replenish);
    if(p.recoveryDays>0&&c.rules?.template!=='dispatch'){
     const treat=button(
      'TREAT · '+p.recoveryDays+' → '+Math.max(0,p.recoveryDays-2)+' DAYS',
@@ -938,19 +892,8 @@ export class CampaignScreen{
    if(isDispatchPilot(c)){
     const equipment=node('div','campaign-operator-equipment');
     equipment.append(createCampaignQuickKit(c,p,this.handlers));
-    const missingRounds=(refill?.roundsWanted??0)>0;
-    const missingMedical=medicalSupplyCount(p.medicalSupplies)<medicalSupplyCount(med);
-    equipment.append(node('p','campaign-note',[
-     missingRounds?(refill?.roundsWanted??0)+' rounds needed':'Ammunition ready',
-     missingMedical?'Medical supplies needed':'Medical supplies ready'
-    ].join(' · ')));
-    for(const control of [resupply,replenish]){
-     if(control===resupply?missingRounds:missingMedical)equipment.append(control);
-     else control.remove();
-    }
     const treatment=careActions.querySelector<HTMLButtonElement>('[aria-label="Treat '+p.callsign+'"]');
     if(treatment)equipment.append(treatment);
-    weaponPick.remove();
     care.querySelector('summary')!.textContent='PERSONNEL ACTIONS';
     tools.append(equipment,actions);
     if(careActions.querySelector('button'))tools.append(care);
@@ -967,7 +910,11 @@ export class CampaignScreen{
     const glance=node('div','campaign-person-visual-summary');
     const model=card.querySelector<HTMLElement>('.campaign-selected-model');
     if(model)glance.append(model);
-    glance.append(skillGlance);tools.insertBefore(glance,equipment);
+    glance.append(skillGlance);
+    const visualDetails=node('details','campaign-person-visual-detail');
+    visualDetails.dataset.campaignDetail='operator-visual:'+p.id;
+    visualDetails.append(node('summary','','OPERATOR MODEL & SKILLS'),glance);
+    tools.append(visualDetails);
     {
      const record=node('details','campaign-inline-service');
      record.dataset.campaignDetail='operator-service:'+p.id;
@@ -991,13 +938,17 @@ export class CampaignScreen{
     }
     tools.classList.add('campaign-person-integrated');
     summary.setAttribute('aria-label','Manage '+p.callsign+' operator record and equipment');
-    resupply.hidden=!missingRounds;replenish.hidden=!missingMedical;
     const slot=c.squadIds.indexOf(p.id);
     if(slot>=0){
      const change=button('REASSIGN SLOT',()=>showSlotPicker(slot));
      change.disabled=!!c.activeContractId;actions.append(change);
     }
-   }else tools.append(profile,actions,care);
+   }else{
+    // The same preparation projection is useful outside Dispatch, too.
+    care.querySelector('summary')!.textContent='PERSONNEL ACTIONS';
+    tools.append(createCampaignQuickKit(c,p,this.handlers),actions,profile);
+    if(careActions.querySelector('button'))tools.append(care);
+   }
    roster.append(card);
   }
   rosterPanel.append(roster);
@@ -1009,7 +960,7 @@ export class CampaignScreen{
   const supplyPanel=node('section','campaign-logistics-supply-panel');
   supplyPanel.append(node('h2','','RESERVE SUPPLIES'));
   // UXR-06: four current resource selectors; restraints are universal, not stock.
-  const squadQuote=quoteCampaignSquadRefill(c);
+  const squadQuote=quoteCampaignSquadRefill(c,this.handlers.carryMode);
   const stock=node('div','campaign-logistics-stats campaign-uxr-stock');
   const stockButtons:HTMLButtonElement[]=[];
   let selectStock:(index:number)=>void;
@@ -1125,6 +1076,7 @@ export class CampaignScreen{
   selectStock(this.selectedSupplyIndex);
   if(c.rules?.template==='dispatch'){
    const routine=node('details','campaign-uxr-refill-breakdown');
+   routine.dataset.campaignDetail='stock-management';
    routine.append(node('summary','','OPTIONAL STOCK MANAGEMENT'),purchases,squadReplenish);
    supplyPanel.append(node('p','campaign-note','Department issue, routine repairs and medical supplies are restored automatically between deployments. Recovery time still applies.'),routine);
   }else supplyPanel.append(purchases,squadReplenish);
@@ -2240,7 +2192,7 @@ export class CampaignScreen{
   summary.append(stats);
   const readinessPanel=node('section','campaign-kit-readiness-panel');
   readinessPanel.setAttribute('aria-label','Readiness, resupply and maintenance');
-  const singleQuote=quoteCampaignOperatorRefill(c,person.id);
+  const singleQuote=quoteCampaignOperatorRefill(c,person.id,this.handlers.carryMode);
   if(singleQuote){
    const needs=node('section','campaign-kit-refill');
    needs.append(node('strong','','BEFORE NEXT DEPLOYMENT'),
@@ -3383,12 +3335,12 @@ export class CampaignScreen{
   const assigned=campaign.squadIds.map(id=>campaign.operators.find(o=>o.id===id))
    .filter((o):o is NonNullable<typeof o>=>!!o);
   for(const member of assigned){
-   const person=dispatch?button('',()=>fix('personnel',member.id),'campaign-preflight-member'):node('div','campaign-preflight-member');
-   if(dispatch){person.setAttribute('aria-label','Prepare '+member.callsign);
-    person.dataset.readiness=member.status==='lost'||member.status==='retired'?'unavailable':member.recoveryDays>0?'recovering':'ready';}
+   const person=button('',()=>fix('personnel',member.id),'campaign-preflight-member');
+   person.setAttribute('aria-label','Prepare '+member.callsign);
+   person.dataset.readiness=member.status==='lost'||member.status==='retired'?'unavailable':member.recoveryDays>0?'recovering':'ready';
    if(dispatch){const avatar=node('div','campaign-preflight-avatar',member.callsign.slice(0,2));avatar.dataset.campaignPortrait=member.id;person.append(avatar);}
    person.append(node('strong','',member.callsign),node('span','',
-    (dispatch?campaignQuickWeaponLabel(campaign,member):member.weapon.toUpperCase())+' · '+(member.status==='lost'?
+    campaignQuickWeaponLabel(campaign,member)+' · '+(member.status==='lost'?
      (member.confirmedDeathOperationId?'DECEASED':'MISSING · FATE UNCONFIRMED'):member.status==='retired'?
      'RETIRED':member.recoveryDays>0?
      'RECOVERING '+member.recoveryDays+' DAYS':'READY')));

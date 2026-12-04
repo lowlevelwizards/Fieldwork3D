@@ -4,6 +4,9 @@ on:
     paths:
       - 'src/campaign-ui.ts'
       - 'src/campaign-style.css'
+      - 'src/ui/campaign/quick-kit.ts'
+      - 'src/ui/campaign-uxr-workspaces.css'
+      - 'src/equipment-campaign-quick-prep.ts'
       - 'scripts/smoke-operations-room-responsive.mjs'
       - '.github/workflows/operations-room-browser-acceptance.yml'
   workflow_dispatch:
@@ -14,7 +17,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   responsive-browser:
-    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'ui/operations-room-') || startsWith(github.head_ref, 'ui/campaign-') || startsWith(github.head_ref, 'feature/uxr-') }}
+    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'ui/operations-room-') || startsWith(github.head_ref, 'ui/campaign-') || startsWith(github.head_ref, 'feature/uxr-') || startsWith(github.head_ref, 'feat/priority-1-1-') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

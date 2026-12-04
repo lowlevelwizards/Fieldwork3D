@@ -958,3 +958,41 @@
 .campaign-intel-group button{min-height:44px;font-size:11px;margin:0}
 .campaign-hierarchy-briefing .campaign-preflight-member>span{min-width:0;overflow-wrap:anywhere;line-height:1.2}
 .campaign-hierarchy-briefing .campaign-preflight-member[data-readiness="ready"]>span{color:var(--cx-action)}
+
+/* 1.1: inline issue actions share the same compact touch targets as kit choices. */
+.campaign-quick-kit-field .campaign-quick-kit-refill,
+.campaign-quick-kit-readonly{
+ box-sizing:border-box;display:flex;align-items:center;width:100%;min-width:0;
+ min-height:44px;margin:0;padding:6px 8px;white-space:normal;overflow-wrap:anywhere;
+ font-size:12px;line-height:1.25;text-align:left
+}
+.campaign-quick-kit-readonly{border:1px solid var(--fw-panel-border);border-radius:4px}
+.campaign-quick-kit-refill:disabled{opacity:.65}
+.campaign-quick-kit-heading{flex-wrap:wrap}
+@media(max-width:360px){.campaign-quick-kit-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* 1.1 exact quantities: opt-in, inline and responsive. No extra workspace. */
+.campaign-quick-kit{min-width:0}
+.campaign-quick-kit-quantities{margin:6px 0;border-top:1px solid var(--fw-panel-border)}
+.campaign-quick-kit-quantities>summary{padding:9px 3px;font-size:11px;font-weight:700;cursor:pointer}
+.campaign-quick-kit-quantities>.campaign-quick-kit-grid{padding:2px 0 7px}
+.campaign-quick-kit-quantities label{display:grid;gap:4px;font-size:11px;min-width:0}
+.campaign-quick-kit-amount{box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:6px 8px;
+ color:inherit;background:var(--fw-panel);border:1px solid var(--fw-panel-border);border-radius:4px;font-size:16px}
+.campaign-quick-kit-medical{display:grid;gap:6px;min-width:0;grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr))}
+.campaign-quick-kit-medical>button,.campaign-quick-kit-medical>small{grid-column:1/-1}
+.campaign-quick-kit-medical>button{min-height:44px;white-space:normal}
+.campaign-quick-kit-field>small,.campaign-quick-kit-medical>small{overflow-wrap:anywhere}
+.campaign-quick-kit-field>button:focus-visible,.campaign-quick-kit-amount:focus-visible,.campaign-quick-kit-quantities>summary:focus-visible{outline:2px solid var(--cx-action,currentColor);outline-offset:2px}
+@media(max-width:360px){.campaign-quick-kit-medical{grid-template-columns:minmax(0,1fr)}}
+
+/* Compact mission preparation: keep detailed service presentation optional. */
+.campaign-person-visual-detail>summary{font-size:11px;min-height:32px;display:flex;align-items:center;cursor:pointer}
+@media(max-width:640px){
+ .campaign-cx-screen .campaign-quick-kit-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+ .campaign-cx-screen .campaign-quick-kit-field>small{font-size:9px;line-height:1.1}
+ .campaign-cx-screen .campaign-quick-kit-heading>small{display:none}
+ .campaign-cx-screen .campaign-quick-kit-field .fw-select-trigger{padding:4px 15px 4px 5px;font-size:11px}
+ .campaign-cx-screen .campaign-quick-kit-field .campaign-quick-kit-refill{font-size:11px;padding:4px 5px}
+}
+@media(max-width:350px){.campaign-cx-screen .campaign-quick-kit-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

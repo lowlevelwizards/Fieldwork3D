@@ -342,11 +342,15 @@ async function assess(browser,{name,width,height,mobile}){
     check(await row.locator('.campaign-skill-glance .campaign-skill-metric').count()===6,name+' all six operator skills not integrated');
     check(await page.locator('.campaign-assignment .campaign-uxr-slot-main[aria-pressed="true"]').count()===1,name+' selected operator not clearly identified');
     check(await row.locator('.campaign-person-profile').count()===0,name+' duplicate service dossier button remains');
+    const visual=row.locator('.campaign-person-visual-detail');
+    check(await visual.count()===1,name+' model and skills disclosure missing');
+    await visual.locator(':scope > summary').click();
     if(supportsGL){
      await page.locator('.campaign-selected-model:visible img').waitFor({state:'visible',timeout:30000});
      const shot=await page.locator('.campaign-selected-model:visible img').evaluate(img=>({w:img.naturalWidth,h:img.naturalHeight,fit:getComputedStyle(img).objectFit}));
      check(shot.w===480&&shot.h===672&&shot.fit==='contain',name+' full body image is cropped or low resolution');
     }
+    await visual.locator(':scope > summary').click();
     check(await row.getAttribute('open')!==null,name+' selected operator inspector starts closed');
     await row.locator(':scope > summary').click();
     check(await row.getAttribute('open')===null,name+' operator inspector did not close');
@@ -358,7 +362,7 @@ async function assess(browser,{name,width,height,mobile}){
     check(await kit.isVisible(),name+' quick mission kit missing');
     const kitControls=kit.locator('button.fw-select-trigger');
     check(await kitControls.count()>=4,name+' common mission kit controls missing');
-    for(const kind of ['weapon','armor','tool']){
+    for(const kind of ['weapon','secondary','armor','tool','medical kit']){
      const pick=kit.getByRole('button',{name:new RegExp('Change '+kind+' for ')});
      await pick.click();
      const menu=page.locator('.fw-select-menu[role="listbox"]');
@@ -371,7 +375,7 @@ async function assess(browser,{name,width,height,mobile}){
      name+' inspecting quick gear mutated campaign');
     check(await row.locator('.campaign-person-actions button').first().textContent()==='EDIT IN OPERATOR STUDIO ›',name+' Studio editing destination unclear');
     // Leave the selected operator expanded for the actual visual witness.
-    if(supportsGL)await page.locator('.campaign-selected-model:visible img').waitFor({state:'visible',timeout:30000});
+    check(await kit.isVisible(),name+' mission kit should remain visible after closing model details');
    }
    if(tab==='contracts'){
     check(await page.locator('.verdigris-map,.campaign-graph-board').count()===0,
@@ -410,8 +414,11 @@ async function assess(browser,{name,width,height,mobile}){
      name+' four selectable HQ resources missing');
     check(await page.locator('.campaign-supply-offer button').count()===4,
      name+' replenishment actions missing');
+    const stockManagement=page.locator('details[data-campaign-detail="stock-management"]');
+    if(await stockManagement.count()&&await stockManagement.getAttribute('open')===null)
+     await stockManagement.locator(':scope > summary').click();
     check(await page.locator('.campaign-supply-offer:visible').count()===1,
-     name+' more than one purchase option visible');
+     name+' exactly one selected purchase option should be visible');
     await page.locator('.campaign-uxr-procurement > summary').click();
     check(await page.locator('.campaign-procurement-choice').count()>0,name+' visual procurement choices missing');
     if(supportsGL){
@@ -432,7 +439,7 @@ async function assess(browser,{name,width,height,mobile}){
     check(await requirements.locator('.campaign-procurement-status').isVisible(),
      name+' purchase authorization explanation inaccessible');
     await page.locator('.campaign-uxr-procurement dialog[open] .campaign-detail-back').click();
-    const purchase=page.locator('.campaign-supply-offer button:enabled').first();
+    const purchase=page.locator('.campaign-supply-offer:visible button:enabled').first();
     if(await purchase.count()){
      const before=await page.evaluate(()=>
       localStorage.getItem('fieldwork3d.dispatch-campaign.v1'));
@@ -561,7 +568,24 @@ async function assess(browser,{name,width,height,mobile}){
   check(JSON.stringify(oldOperator.wardrobe)===JSON.stringify(armedOperator.wardrobe),name+' weapon exchange changed appearance');
   check(await page.locator('.campaign-person:visible').getAttribute('data-operator-id')===operatorId,name+' weapon exchange lost selected operator');
   check(await page.locator('.campaign-person:visible').getByRole('button',{name:/Resupply ammunition for /}).count()===1,name+' weapon exchange did not surface ammunition refill');
-  const beforeQuick=JSON.stringify(afterWeapon);
+  // Exact quantity controls commit through the same saved campaign path.
+  await quick.locator('.campaign-quick-kit-quantities > summary').click();
+  const exact=quick.getByRole('spinbutton',{name:/Primary rounds for /});
+  check(await exact.isVisible(),name+' exact ammunition control missing');
+  const initialRounds=armedOperator.magazine+armedOperator.reserve;
+  const desired=initialRounds>0?initialRounds-1:1;
+  await exact.fill(String(desired));
+  const apply=quick.getByRole('button',{name:/Apply primary rounds for /});
+  if(await apply.isEnabled()){
+   await apply.click();
+   const afterExact=JSON.parse(await page.evaluate(()=>localStorage.getItem('fieldwork3d.dispatch-campaign.v1')));
+   const issued=afterExact.operators.find(o=>o.id===operatorId);
+   check(issued.magazine+issued.reserve===desired,name+' exact issue did not persist');
+   check(afterExact.supplies.ammo+desired===afterWeapon.supplies.ammo+initialRounds,name+' exact issue did not conserve HQ rounds');
+   check(await quick.locator('.campaign-quick-kit-quantities').getAttribute('open')!==null,name+' quantity panel lost context');
+  }
+  await quick.locator('.campaign-quick-kit-quantities > summary').click();
+  const beforeQuick=await page.evaluate(()=>localStorage.getItem('fieldwork3d.dispatch-campaign.v1'));
   let changedSlot=null;
   for(const [kind,slot] of [['armor','armor'],['tool','utility']]){
    await quick.getByRole('button',{name:new RegExp('Change '+kind+' for ')}).click();

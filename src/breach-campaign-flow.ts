@@ -30,6 +30,7 @@ import {newCampaign,acceptContract,purchaseAmmo,purchaseMedical,purchaseFlash,
   applyCampaignKitPreset,deleteCampaignKitPreset,renameCampaignOperator,
   setCampaignOperatorColor,cycleCampaignAppearance,setCampaignWardrobe,retireOperator,
   reconContract,researchContractThreat,contractObjectiveIntel,type CampaignState} from './campaign-state.ts';
+import {equipCampaignSecondary,setCampaignPrimaryRounds,setCampaignSecondaryRounds,setCampaignMedicalQuantities} from './equipment-campaign-quick-prep.ts';
 import {exportCampaign,importCampaign} from './campaign-persistence.ts';
 import {familyPreset} from './equipment-weapon-families.ts';
 import {campaignDeploymentSettings} from './campaign-rules.ts';
@@ -135,6 +136,8 @@ function recordCompletedOperation(){
     criticalIds:stats.criticalCasualties.map(careerId),
     deceasedIds:stats.deceasedCasualties.map(careerId),
     evacuatedIds:stats.evacuatedCasualties.map(careerId),
+    secondaryRemaining:Object.fromEntries(members.flatMap(a=>a.equipment?.secondary?.weapon?
+     [[careerId(a.id),structuredClone(a.equipment.secondary)]]:[])),
     medicalRemaining:Object.fromEntries(members.map(a=>[
      careerId(a.id),{...a.medicalSupplies}])),
     // Report the actual detached live carriers, keyed by authoritative career
@@ -406,11 +409,11 @@ const campaignScreen=new CampaignScreen({
   '4 door wedges added to HQ supplies'),
  buyCuffs:()=>applyVisibleCampaignAction(c=>purchaseFieldStock(c,'cuffs'),
   '6 flex cuff pairs added to HQ supplies'),
- resupply:(id)=>applyVisibleCampaignAction(c=>resupplyOperator(c,id),
+ resupply:(id)=>applyVisibleCampaignAction(c=>resupplyOperator(c,id,config.carryMode),
   'Operator ammunition replenished'),
  resupplyMedical:(id)=>applyVisibleCampaignAction(c=>resupplyMedicalOperator(c,id),
   'Operator medical supplies replenished'),
- resupplySquad:()=>applyVisibleCampaignAction(refillCampaignSquad,
+ resupplySquad:()=>applyVisibleCampaignAction(c=>refillCampaignSquad(c,config.carryMode),
   'Squad inventory replenished from HQ stock'),
  resupplyField:(id)=>applyVisibleCampaignAction(
   c=>replenishCampaignFieldPieces(c,id).result,
@@ -438,6 +441,10 @@ const campaignScreen=new CampaignScreen({
   c=>copyCampaignFieldInventory(c,sourceId,targetId,config.carryMode),'Carried gadgets copied'),
  copyCarryLayout:(sourceId,targetId)=>applyVisibleCampaignAction(
   c=>copyCampaignCarryLayout(c,sourceId,targetId,config.carryMode),'Carry layout copied · positions only'),
+ equipSecondary:(id,model)=>applyVisibleCampaignAction(c=>equipCampaignSecondary(c,id,model,config.carryMode),'Sidearm issue updated'),
+ setPrimaryRounds:(id,total)=>applyVisibleCampaignAction(c=>setCampaignPrimaryRounds(c,id,total,config.carryMode),'Primary ammunition updated'),
+ setSecondaryRounds:(id,total)=>applyVisibleCampaignAction(c=>setCampaignSecondaryRounds(c,id,total,config.carryMode),'Secondary ammunition updated'),
+ setMedicalQuantities:(id,desired)=>applyVisibleCampaignAction(c=>setCampaignMedicalQuantities(c,id,desired),'Medical supplies updated'),
  equipGear:(id,slot,itemId)=>applyVisibleCampaignAction(
   c=>equipCampaignGear(c,id,slot,itemId,config.carryMode),'Operator equipment updated'),
  equipCarryGear:(id,slot,itemId)=>applyVisibleCampaignAction(
