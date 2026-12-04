@@ -115,6 +115,21 @@ export function createBreachTacticalFrameFeedbackController(config:{
     }
     tacticalFeedback.draw(feedbackDraw,p=>worldToScreen(p,7),
       performance.now(),preview,reducedMotion);
+    // Door badges use only player-known state. Personal replay has a separate
+    // historical renderer and must never receive this live HUD annotation.
+    if(!replaying)for(const door of state.doors){
+      if(!state.intel.doors.has(door.id))continue;
+      const known=state.intel.mode==='full-view'?door:state.intel.doorToolMemory?.get(door.id);
+      const label=known?.wedged?'WEDGED':known?.chargePrepared?'UTILITY READY':null;
+      if(!label)continue;
+      const at=worldToScreen({x:(door.a.x+door.b.x)/2,y:(door.a.y+door.b.y)/2},18);
+      if(at.x<0||at.y<0||at.x>cssW||at.y>cssH)continue;
+      feedbackDraw.save();feedbackDraw.font='600 10px sans-serif';feedbackDraw.textAlign='center';
+      const width=feedbackDraw.measureText(label).width+12;
+      feedbackDraw.fillStyle='rgba(27,30,30,.88)';feedbackDraw.fillRect(at.x-width/2,at.y-21,width,16);
+      feedbackDraw.fillStyle='#e8c38d';feedbackDraw.fillText(label,at.x,at.y-9);
+      feedbackDraw.restore();
+    }
     // The flash itself is known (our own thrown device), even when a room
     // is fogged or a wall is between the camera and the detonation. The
     // over-fog ring reveals no enemies, occupants or hidden architecture.
