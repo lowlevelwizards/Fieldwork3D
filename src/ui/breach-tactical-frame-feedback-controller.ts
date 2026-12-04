@@ -124,7 +124,7 @@ export function createBreachTacticalFrameFeedbackController(config:{
       const at=worldToScreen(burst.p,17);
       feedbackDraw.save();
       feedbackDraw.globalAlpha=.84*strength;
-      feedbackDraw.strokeStyle='#fff5c7';
+      feedbackDraw.strokeStyle=burst.utilityItem==='frag'?'#d39b70':'#fff5c7';
       feedbackDraw.fillStyle='#fff9e6';
       feedbackDraw.lineWidth=3+strength*2;
       feedbackDraw.beginPath();
