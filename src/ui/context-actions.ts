@@ -25,7 +25,7 @@ export type ContextOptions={door:boolean;node:boolean;flashRemaining:number;
   nearCivilianCasualty?:boolean;nearDownedCaptureTarget?:boolean;
   carryingCivilian?:boolean;carryingCaptureTarget?:boolean;
   transportQueued?:boolean;
-  availableTools?:readonly string[];doorWedged?:boolean;
+  availableTools?:readonly string[];doorWedged?:boolean;wedgesRemaining?:number;
   /** A prior witnessed interruption exists; not a query of current hidden lock state. */
   resumeAvailable?:boolean;
   resumeSquadAvailable?:boolean;
@@ -65,7 +65,9 @@ export function contextActionChoices(o:ContextOptions):ContextAction[]{
        method==='cut'?'CUT FASTENER':
        method==='pry'?'PRY DOOR':method.toUpperCase(),
      group:'primary' as const,
-     title:'Use equipped '+method+' tool at door'})),
+     disabled:method==='wedge'&&o.wedgesRemaining!==undefined&&o.wedgesRemaining<=0,
+     title:method==='wedge'&&o.wedgesRemaining!==undefined&&o.wedgesRemaining<=0?
+       'No wedges remaining for selected operator':'Use equipped '+method+' tool at door'})),
   ];
   return doorActions;
  }
