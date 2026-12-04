@@ -253,11 +253,8 @@ function architecture(){
       }
       draw.stroke();draw.setLineDash([]);draw.restore();
     }
-    if(replaying&&replayKnowledge.observerId?
-      !!personalDoor?.wedged:door.wedged){
-      circle(center.x,center.y,4.5,'#e8b36d');
-      line({x:center.x-5,y:center.y+6},{x:center.x+5,y:center.y+6},'#33271b',2);
-    }
+    const utilityState=replaying&&replayKnowledge.observerId?personalDoor:
+      (replaying&&replayKnowledge.omniscient)||liveVisibility(state,center)?door:state.intel.doorToolMemory?.get(door.id);
     if(visuallyOpen<.14){
       line(a,b,'#1c2727',15);
       line(a,b,'#b5a17a',8);
@@ -271,6 +268,8 @@ function architecture(){
       line(leaf.a,leaf.b,'#c2b08a',7);
       circle(leaf.a.x,leaf.a.y,3,'#f0d8a9');
     }
+    if(utilityState?.wedged){circle(center.x,center.y,5,'#e8b36d');line({x:center.x-5,y:center.y+6},{x:center.x+5,y:center.y+6},'#33271b',2);}
+    if(utilityState?.chargePrepared){draw.save();draw.fillStyle='#dcc49c';draw.fillRect(center.x-4,center.y-4,8,8);draw.restore();}
   }
   const selectedDoor=state.doors.find(d=>
     d.id===doorFocusId&&doorKnown(state.intel,d.id));
