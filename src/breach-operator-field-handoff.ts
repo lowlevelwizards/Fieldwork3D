@@ -7,7 +7,7 @@ import type {OperatorRig} from './breach-operator-rig.ts';
 import type {OperatorPose} from './breach-operator-animation-contract.ts';
 import {sampleEquipmentGesture}
  from './breach-equipment-interaction-pose.ts';
-import {visibleFlashCanisters,flashCanisterSocket,
+import {visibleThrowableCanisters,flashCanisterSocket,
  visibleDoorWedges,wedgeSocket,visibleFlexCuffs,flexCuffSocket}
  from './equipment-field-visuals.ts';
 
@@ -25,13 +25,13 @@ const heldIndex=(r:OperatorRig):number|null=>{
  */
 export function presentFlashHandoff(r:OperatorRig,p:OperatorPose,
  allowed:boolean):void{
- const action=allowed&&p.equipmentInteraction?.item==='flashbang'?
+ const action=allowed&&p.equipmentInteraction&&['flashbang','smoke','frag'].includes(p.equipmentInteraction.item)?
   p.equipmentInteraction:null;
  const inHand=!!action&&sampleEquipmentGesture(action).inHand;
  const old=heldIndex(r);
  if(!inHand&&old===null)return; // Idle frames incur no inventory walk.
- const items=visibleFlashCanisters(p.equipment,p.flashCharges);
- const target=inHand&&action?items.findIndex(item=>item.location===action.location):-1;
+ const items=visibleThrowableCanisters(p.equipment,p.flashCharges);
+ const target=inHand&&action?items.findIndex(item=>item.item===action.item&&item.location===action.location):-1;
  const selected=target>=0?target:null;
  if(old!==null&&old!==selected){
   const mesh=r.flashCanisters[old];
