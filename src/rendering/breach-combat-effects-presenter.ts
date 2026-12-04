@@ -1,3 +1,4 @@
+import {informationVisible,MAX_INFORMATION_MARKERS,MAX_INSPECTION_REPORTS} from '../breach-information.ts';
 /** Scene-owned transient combat-effects presentation.
  * Keeps authoritative projectile physics, impact evidence and observer
  * knowledge external. Pooled material/geometry lifetimes match the scene.
@@ -29,6 +30,9 @@ export class BreachCombatEffectsPresenter{
   private grenadeMaterial:THREE.MeshStandardMaterial|null=null;
   private utilityMaterials=new Map<string,THREE.MeshStandardMaterial>();
   private flashGeometry:THREE.BufferGeometry|null=null;
+  private informationMarkers:THREE.InstancedMesh|null=null;
+  private inspectionMarkers:THREE.InstancedMesh|null=null;
+  private readonly informationMatrix=new THREE.Matrix4();
   private smokeGeometry:THREE.IcosahedronGeometry|null=null;
   private smokeMaterial:THREE.MeshBasicMaterial|null=null;
   private readonly smokeMeshes=new Map<number,THREE.Mesh>();
@@ -74,6 +78,8 @@ export class BreachCombatEffectsPresenter{
   }
   /** Mission reset retains bounded, scene-owned resources, never visible evidence. */
   reset():void{
+    if(this.informationMarkers)this.informationMarkers.count=0;
+    if(this.inspectionMarkers)this.inspectionMarkers.count=0;
     if(this.casingMesh)this.casingMesh.count=0;
     this.casingIds.length=0;this.casingSettled.length=0;this.lastCasingTime=-Infinity;
     if(this.magazineMesh){
@@ -134,6 +140,27 @@ export class BreachCombatEffectsPresenter{
     }
     this.meshCreates++;
     return new THREE.Mesh(this.grenadeGeometry,this.grenadeMaterial);
+  }
+  private updateInformation(s:Session,personal:boolean,observerId?:string):void{
+    const markers=s.intel.information?.markers??[],reports=s.intel.information?.reports??[];
+    const update=(records:readonly {at:number;authorId:string;p:Pt}[],mesh:THREE.InstancedMesh|null,limit:number,report:boolean)=>{
+      if(!mesh&&records.length){
+        const material=new THREE.MeshBasicMaterial({color:report?0xa1c9da:0xc4efaa});
+        this.mats.push(material);this.materialCreates++;this.geometryCreates++;
+        mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(report?5:2,report?1:2,report?5:7),material,limit);
+        mesh.frustumCulled=false;mesh.count=0;this.effects.add(mesh);
+      }
+      if(!mesh)return null;
+      let count=0;
+      for(const m of records){
+        if(count>=limit||!informationVisible(m,s.seconds,personal,observerId))continue;
+        mesh.setMatrixAt(count++,this.informationMatrix.makeTranslation(m.p.x,report?2:1.5,m.p.y));
+      }
+      mesh.count=count;mesh.instanceMatrix.needsUpdate=true;
+      return mesh;
+    };
+    this.informationMarkers=update(markers,this.informationMarkers,MAX_INFORMATION_MARKERS,false);
+    this.inspectionMarkers=update(reports,this.inspectionMarkers,MAX_INSPECTION_REPORTS,true);
   }
   private createSmoke():THREE.Mesh{
     if(!this.smokeGeometry){this.smokeGeometry=new THREE.IcosahedronGeometry(1,1);this.geometryCreates++;}
@@ -203,6 +230,7 @@ export class BreachCombatEffectsPresenter{
       if(casingDraw.instanceColor)casingDraw.instanceColor.needsUpdate=true;}
     this.lastCasingTime=s.seconds;
     this.updateMagazines(s,omniscient,personal,visibleAt);
+    this.updateInformation(s,personal,observerId);
     const liveGrenades=this.frameGrenadeIds;liveGrenades.clear();
     for(const grenade of s.grenades)liveGrenades.add(grenade.id);
     this.retire(this.thrown,liveGrenades,'grenade');
