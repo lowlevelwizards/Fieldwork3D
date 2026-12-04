@@ -107,6 +107,7 @@ export type CampaignHandlers={
  recruit:()=>void;assignSlot:(slot:number,id:string)=>void;
  buyCatalogWeapon:(presetId:string)=>void;
  equipCatalogWeapon:(id:string,serialId:string)=>void;
+ equipNightVision?:(id:string,model:import('./equipment-loadouts.ts').NightVisionModel|null)=>void;
  equipSecondary?:(id:string,model:import('./weapons/geometry/glock-family-silhouettes.ts').GlockAppearanceId|null)=>void;
  setPrimaryRounds?:(id:string,total:number)=>void;
  setSecondaryRounds?:(id:string,total:number)=>void;
