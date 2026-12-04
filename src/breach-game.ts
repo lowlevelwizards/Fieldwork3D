@@ -1,3 +1,4 @@
+import {availableFlashOrders} from './breach-utility-budget.ts';
 import {deployedCarryLocation,unifiedPrimaryReloadIndex,exchangeUnifiedMagazine,consumeUnifiedShells,unifiedShellAccess,unifiedSecondaryAccess} from './equipment-unified-deployed.ts';
 import {operatingLeaves} from './breach-door-operating-modes.ts';
 import {hardCoveringBlocksPaneContact} from './breach-window-covering-physical.ts';
@@ -1689,10 +1690,8 @@ function snapFlashTarget(s:Session,from:Pt,target:Pt,doors:Door[],
 export function planFlash(s:Session,id:string,target:Pt):boolean{
   const a=party(s,id);
   if(!a||!canEdit(s))return false;
-  const queued=team(s).reduce((n,x)=>n+
-    x.plan.filter(node=>node.kind==='flash').length,0);
+  if(availableFlashOrders(s.flashRemaining,team(s),id)<=0)return false;
   const start=finalPoint(a);
-  if(queued>=s.flashRemaining||a.plan.filter(n=>n.kind==='flash').length>=a.flashCharges)return false;
   const plannedOpen=a.plan.filter(n=>n.kind==='door'&&(n.method==='open'||n.method==='kick'))
     .map(n=>n.doorId??'');
   const landing=snapFlashTarget(s,start,target,s.doors,plannedOpen);
@@ -1707,12 +1706,10 @@ export function planDoorFlash(s:Session,id:string,doorId:string,target:Pt,
   const a=party(s,id),door=s.doors.find(d=>d.id===doorId);
   if(!a||!door||!canEdit(s)||
     !doorKnown(s.intel,doorId))return false;
-  const queued=team(s).reduce((sum,x)=>sum+
-    x.plan.filter(n=>n.kind==='flash').length,0);
-  if(queued>=s.flashRemaining||a.plan.filter(n=>n.kind==='flash').length>=a.flashCharges)return false;
+  if(availableFlashOrders(s.flashRemaining,team(s),id)<=0)return false;
   const index=afterNodeId===undefined?a.plan.length:
     a.plan.findIndex(n=>n.id===afterNodeId)+1;
-  if(index<0)return false;
+  if(afterNodeId!==undefined&&index<=0)return false;
   const start=index>0?a.plan[index-1].p:a.p;
   const approached=doorReachable(start,door)?clone(start):knownDoorApproach(s,start,door);
   if(!approached||!intelPassable(approached,s.intel,SQUEEZE_RADIUS)||
