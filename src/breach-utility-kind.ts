@@ -8,3 +8,10 @@ export function throwableItem(value:unknown):ThrowableItem|null{
 export function throwableLabel(item:ThrowableItem):string{
  return item==='flashbang'?'FLASH':item==='smoke'?'SMOKE':'FRAG';
 }
+
+/** Stylized visual identity, independent of simulation and stock. */
+export function utilityVisualProfile(item:ThrowableItem){
+ return item==='smoke'?{x:.94,y:1.12,z:.94,color:0x9ba9a8}:
+  item==='frag'?{x:1.10,y:.65,z:1.10,color:0x687b55}:
+  {x:1,y:1,z:1,color:0x879184};
+}
