@@ -68,7 +68,7 @@ import {quoteCarryLayoutCopy} from './equipment-carry-layout-copy.ts';
 import type {CarryGearSlot} from './equipment-carry-gear-change.ts';
 import {createFieldGadgetEditor} from './ui/field-gadget-editor.ts';
 import {createLoadoutSquadRail} from './ui/loadout-squad-rail.ts';
-import {fieldQuantity,initialFieldInventory,type FieldInventory} from './equipment-field-inventory.ts';
+import {FIELD_ITEMS,fieldQuantity,initialFieldInventory,type FieldInventory} from './equipment-field-inventory.ts';
 import {quoteCampaignSquadRefill,quoteCampaignOperatorRefill}
  from './equipment-campaign-squad-refill.ts';
 import {FIELD_STOCK_PACKS,FIELD_STOCK_LIMIT}
@@ -102,7 +102,7 @@ export type CampaignHandlers={
  reconContract:(id:string)=>void;
  researchThreat?:(id:string)=>void;
  buyAmmo:()=>void;buyMedical:()=>void;buyFlash:()=>void;
- buyWedges:()=>void;buyCuffs:()=>void;
+ buyWedges:()=>void;buyCuffs:()=>void;buySmoke?:()=>void;buyFrag?:()=>void;
  resupply:(id:string)=>void;resupplyMedical:(id:string)=>void;
  resupplySquad:()=>void;resupplyField:(id:string)=>void;
  treat:(id:string)=>void;standDown?:()=>void;
@@ -971,7 +971,9 @@ export class CampaignScreen{
    [c.supplies.ammo,'ROUNDS'],
    [c.supplies.medical,'MEDICAL KITS'],
    [c.supplies.flash,'FLASHBANGS'],
-   [c.supplies.wedges,'DOOR WEDGES']
+   [c.supplies.wedges,'DOOR WEDGES'],
+   ...(FIELD_ITEMS.smoke.usable?[[c.supplies.smoke??0,'SMOKE GRENADES'] as const]:[]),
+   ...(FIELD_ITEMS.frag.usable?[[c.supplies.frag??0,'FRAG GRENADES'] as const]:[])
   ] as const;
   for(let i=0;i<supplyFacts.length;i++){
    const [count,label]=supplyFacts[i];
@@ -983,7 +985,7 @@ export class CampaignScreen{
    fact.setAttribute('aria-label','Select '+label+' · '+count+' in HQ stock');
    if(isDispatchPilot(c)){
     const asset=node('span','campaign-supply-asset');
-    asset.dataset.campaignAsset=['ammo','medical','flash','wedges'][i];
+    asset.dataset.campaignAsset=['ammo','medical','flash','wedges','flash','flash'][i];
     asset.setAttribute('aria-hidden','true');fact.append(asset);
    }
    fact.append(node('strong','',String(count)),node('span','',label));
@@ -1039,7 +1041,9 @@ export class CampaignScreen{
    ['60 ROUNDS',120,this.handlers.buyAmmo],
    ['MEDICAL KIT',170,this.handlers.buyMedical],
    ['2 FLASHBANGS',150,this.handlers.buyFlash],
-   [FIELD_STOCK_PACKS.wedges.name,FIELD_STOCK_PACKS.wedges.price,this.handlers.buyWedges]
+   [FIELD_STOCK_PACKS.wedges.name,FIELD_STOCK_PACKS.wedges.price,this.handlers.buyWedges],
+   ...(FIELD_ITEMS.smoke.usable?[["2 SMOKE GRENADES",150,this.handlers.buySmoke??(()=>{})] as const]:[]),
+   ...(FIELD_ITEMS.frag.usable?[["2 FRAG GRENADES",150,this.handlers.buyFrag??(()=>{})] as const]:[])
   ] as const){
    const price=isDispatchPilot(c)&&effectiveDispatchSetup(c).economy==='unlimited'?
     'NO CHARGE':cost+' CR';
@@ -1049,6 +1053,8 @@ export class CampaignScreen{
    const buy=button('BUY',action);
    buy.setAttribute('aria-label','Buy '+label+' for '+price);
    buy.disabled=!canAffordCampaignPurchase(c,cost)||
+    (label==='2 SMOKE GRENADES'&&(!this.handlers.buySmoke||!!c.activeContractId||(c.supplies.smoke??0)>998))||
+    (label==='2 FRAG GRENADES'&&(!this.handlers.buyFrag||!!c.activeContractId||(c.supplies.frag??0)>998))||
     (label==='2 FLASHBANGS'&&(!!c.activeContractId||c.supplies.flash>998))||
     (label===FIELD_STOCK_PACKS.wedges.name&&
      (!!c.activeContractId||c.supplies.wedges>
