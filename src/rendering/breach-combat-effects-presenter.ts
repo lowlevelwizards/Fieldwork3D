@@ -9,6 +9,7 @@ import {casingAt,CASING_LIMIT} from '../breach-effects.ts';
 import {createCasingGeometry,casingVisualProfile,applyCasingBaseFinish} from './breach-casing-art.ts';
 import {recordedEffectAllows,smokeEffectRow} from '../breach-replay-effect-evidence.ts';
 import {smokeRegionRadius} from '../breach-utility-smoke.ts';
+import {utilityVisualProfile} from '../breach-utility-kind.ts';
 import {sampleThrow} from '../breach-flash.ts';
 import {enableWorldGraphicMaterial} from '../breach-graphic-world-lighting.ts';
 import {ShotVisualPool} from './breach-shot-visual-pool.ts';
@@ -26,6 +27,7 @@ export class BreachCombatEffectsPresenter{
   private readonly magazineSlots:MagazineSlot[]=[];
   private grenadeGeometry:THREE.IcosahedronGeometry|null=null;
   private grenadeMaterial:THREE.MeshStandardMaterial|null=null;
+  private utilityMaterials=new Map<string,THREE.MeshStandardMaterial>();
   private flashGeometry:THREE.BufferGeometry|null=null;
   private smokeGeometry:THREE.IcosahedronGeometry|null=null;
   private smokeMaterial:THREE.MeshBasicMaterial|null=null;
@@ -214,6 +216,13 @@ export class BreachCombatEffectsPresenter{
       }
       mesh.visible=visible;
       if(!visible)continue;
+      const item=grenade.utilityItem??'flashbang',profile=utilityVisualProfile(item);
+      if(item==='flashbang'){mesh.material=this.grenadeMaterial!;mesh.scale.set(1,1,1);}
+      else{
+        let material=this.utilityMaterials.get(item);
+        if(!material){material=new THREE.MeshStandardMaterial({color:profile.color,roughness:.75});this.utilityMaterials.set(item,material);this.mats.push(material);this.materialCreates++;}
+        mesh.material=material;mesh.scale.set(profile.x,profile.y*1.5,profile.z);
+      }
       const t=Math.min(1,grenade.age/.55);
       const path=grenade.path?sampleThrow(grenade.path,t):null;
       mesh.position.set(grenade.p.x,path?.height??(1+20*4*t*(1-t)),
