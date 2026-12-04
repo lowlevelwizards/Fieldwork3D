@@ -21,6 +21,7 @@ export type OperatorInventoryCloseout={
  id:string;name:string;careerId:string|null;
  rounds:CloseoutQuantity;flash:CloseoutQuantity;
  wedges:CloseoutQuantity;cuffs:CloseoutQuantity;medical:CloseoutQuantity;
+ utilities?:Partial<Record<'smoke'|'frag',CloseoutQuantity>>;
  shots:number;spareMagazines:number;magazineIds:string[];
  condition:'active'|'injured'|'incapacitated';
  carryLocations:Record<'flash'|'wedges'|'cuffs',readonly string[]>;
@@ -80,6 +81,12 @@ export function buildAfterActionInventoryCloseout(input:{
   const flash=stocked('flashbang',actor.flashCharges);
   const wedges=stocked('wedge',actor.wedgeRemaining);
   const cuffs=stocked('zip-tie',actor.restraintRemaining);
+  const utilities:Partial<Record<'smoke'|'frag',CloseoutQuantity>>={};
+  for(const item of ['smoke','frag'] as const){
+   const initialQuantity=initial?.fieldInventory?count(initial.fieldInventory,item):null;
+   const remaining=count(currentField,item);
+   if(initialQuantity||remaining)utilities[item]=qty(initialQuantity,remaining);
+  }
   const supplies=qty(hasStart&&initial?.medicalSupplies?
    medical(initial.medicalSupplies):null,
    medical(actor.medicalSupplies));
@@ -106,12 +113,14 @@ export function buildAfterActionInventoryCloseout(input:{
    if(medical(career.medicalSupplies)<medical(capacity))
     needs.push('MEDICAL');
    if(wedges.netUsed!==null&&wedges.netUsed>0)needs.push('WEDGES');
+   for(const item of ['smoke','frag'] as const)if((utilities[item]?.netUsed??0)>0)needs.push(item.toUpperCase());
    if(readiness!=='recovering')
     readiness=needs.length?'replenish':'ready';
   }
   return {
    id:actor.id,name:actor.name,careerId:career?.id??null,
    rounds,flash,wedges,cuffs,medical:supplies,carryLocations,
+   ...(Object.keys(utilities).length?{utilities}:{}),
    manifestMismatch,
    shots:usable(actor.shots),
    spareMagazines:actor.spareMagazines.length,
