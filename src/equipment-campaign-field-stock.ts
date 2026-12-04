@@ -9,6 +9,7 @@
  * every newly equipped physical piece debits exactly one HQ unit.
  */
 import type {CampaignState,CampaignOperator} from './campaign-state.ts';
+import {quoteUnifiedPreparation} from './equipment-unified-preparation.ts';
 import type {EquipmentLoadout} from './equipment-loadouts.ts';
 import {FIELD_ITEMS,FIELD_CARRY_LOCATIONS,fieldQuantity,initialFieldInventory,
  fieldCarryReport,readFieldInventory,type FieldInventory,type FieldItemId,
@@ -100,24 +101,32 @@ function desiredLocations(target:FieldInventory,
 }
 function addOne(kit:EquipmentLoadout,
  magazines:CampaignOperator['magazines'],existing:FieldInventory,
- id:FieldItemId,where:FieldCarryLocation):FieldInventory|null{
+ id:FieldItemId,where:FieldCarryLocation,unified=false):FieldInventory|null{
  const candidate:FieldInventory={version:1,stacks:existing.stacks.map(s=>({...s}))};
  const row=candidate.stacks.find(s=>s.itemId===id&&s.location===where);
  if(row)row.quantity++;
  else candidate.stacks.push({itemId:id,quantity:1,location:where});
- return fieldCarryReport(kit,magazines,candidate).valid?candidate:null;
+ return unified||fieldCarryReport(kit,magazines,candidate).valid?candidate:null;
 }
 /** Only restores an explicitly remembered/issued layout. Old saves without a
  * prior issued preference are not assigned speculative restraints or wedges.
  */
-export function replenishCampaignFieldPieces(c:CampaignState,id:string):FieldRefillQuote{
+export function replenishCampaignFieldPieces(c:CampaignState,id:string,carryMode?:'unified'):FieldRefillQuote{
  const member=c.operators.find(o=>o.id===id&&
   o.status!=='lost'&&o.status!=='retired');
  const noChange=()=>({result:c,wedgesWanted:0,wedgesIssued:0,wedgesShort:0,
   cuffsWanted:0,cuffsIssued:0,cuffsShort:0,blockedByCarry:false});
  if(!member||c.activeContractId)return noChange();
  const target=member.fieldRestockLayout??fieldRestockPreference(member.loadout);
- let next=inventory(member.loadout);
+ let next=inventory(member.loadout),nextKit=member.loadout,nextMagazines=member.magazines;
+ const tryPlace=(kind:FieldItemId,where:FieldCarryLocation):FieldInventory|null=>{
+  const candidate=addOne(nextKit,nextMagazines,next,kind,where,carryMode==='unified');
+  if(!candidate)return null;
+  if(carryMode!=='unified')return candidate;
+  const fit=quoteUnifiedPreparation({...member,loadout:nextKit,magazines:nextMagazines},{kind:'field',inventory:candidate});
+  if(!fit.ok||!fit.kit.fieldInventory)return null;
+  nextKit=fit.kit;nextMagazines=fit.magazines;return fit.kit.fieldInventory;
+ };
  let stock={...c.supplies};
  let wedgesWanted=0,cuffsWanted=0,wedgesIssued=0,cuffsIssued=0;
  let blockedByCarry=false;
@@ -132,7 +141,7 @@ export function replenishCampaignFieldPieces(c:CampaignState,id:string):FieldRef
     arr.indexOf(loc)===j&&FIELD_ITEMS[kind].locations.includes(loc));
    let placed:FieldInventory|null=null;
    for(const location of choices){
-    placed=addOne(member.loadout,member.magazines,next,kind,location);
+    placed=tryPlace(kind,location);
     if(placed)break;
    }
    if(!placed){blockedByCarry=true;break;}
@@ -148,7 +157,7 @@ export function replenishCampaignFieldPieces(c:CampaignState,id:string):FieldRef
   for(let i=0;i<q.wanted&&(stock[item]??0)>0;i++){
    const choices=[locations[current+i],...FIELD_CARRY_LOCATIONS].filter((loc,j,arr)=>arr.indexOf(loc)===j&&FIELD_ITEMS[item].locations.includes(loc));
    let placed:FieldInventory|null=null;
-   for(const location of choices){placed=addOne(member.loadout,member.magazines,next,item,location);if(placed)break;}
+   for(const location of choices){placed=tryPlace(item,location);if(placed)break;}
    if(!placed){blockedByCarry=true;break;}
    next=placed;stock={...stock,[item]:(stock[item]??0)-1};q.issued++;
   }
@@ -160,7 +169,7 @@ export function replenishCampaignFieldPieces(c:CampaignState,id:string):FieldRef
    cuffsWanted,cuffsIssued,cuffsShort:cuffsWanted,blockedByCarry,...utilityQuote};
  const updated:CampaignState={...c,supplies:stock,
   operators:c.operators.map(o=>o.id===id?{...o,loadout:{
-   ...o.loadout,fieldInventory:next}}:o)};
+   ...nextKit,fieldInventory:next},...(carryMode==='unified'?{magazines:nextMagazines}:{})}:o)};
  return {result:updated,wedgesWanted,wedgesIssued,
   wedgesShort:wedgesWanted-wedgesIssued,
   cuffsWanted,cuffsIssued,cuffsShort:cuffsWanted-cuffsIssued,
