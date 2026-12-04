@@ -235,6 +235,8 @@ const aliases:Record<string,string>={
   "ctxReleaseWatch": "releaseWatch",
   "ctxWait": "wait",
   "ctxFlash": "flash",
+  "ctxSmoke": "flash",
+  "ctxFrag": "flash",
   "ctxSuppress": "suppress",
   "ctxFire": "engage",
   "ctxFireHold": "holdFire",
