@@ -279,7 +279,8 @@ const aliases:Record<string,string>={
 
 const entryMethodGlyphs:Readonly<Record<string,string>>={
   pick:'pickLock',pry:'pryTool',cut:'cutTool',wedge:'wedgeTool',
-  unwedge:'removeWedge',breach:'breachTool',ram:'breachTool'
+  unwedge:'removeWedge',breach:'breachTool',ram:'breachTool',
+  'prepare-charge':'breachTool','activate-charge':'power'
 };
 /** Null represents a missing glyph contract: tests reject unidentified actions. */
 export function resolveTacticalIconId(key:string):string|null{
