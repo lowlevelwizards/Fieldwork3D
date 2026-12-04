@@ -4447,3 +4447,13 @@ body.nvg-selected-view #breach3dCanvas{
  .fw-v4-squad:not(.fw-v4-has-selection) .fw-v4-rank-number{font-size:10px}
  .fw-v4-squad:not(.fw-v4-has-selection) .fw-v4-rank-points strong{font-size:16px}
 }
+
+/* NO5/6: selected optic grading stays over the already fogged world, never HUD. */
+body.nvg-selected-view.nvg-dark-view #breachCanvas,
+body.nvg-selected-view.nvg-dark-view #breach3dCanvas{filter:grayscale(.84) sepia(.5) hue-rotate(59deg) saturate(1.12) brightness(1.28) contrast(1.04)}
+body.nvg-selected-view.nvg-dark-view.nvg-dual-view #breachCanvas,
+body.nvg-selected-view.nvg-dark-view.nvg-dual-view #breach3dCanvas{filter:grayscale(.96) sepia(.14) hue-rotate(134deg) saturate(.76) brightness(1.34) contrast(1.03)}
+.field-squad-illumination{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;border:1px solid currentColor;padding:8px;margin:8px 0;min-width:0}
+.field-squad-illumination legend{font-size:10px;letter-spacing:.04em}
+.field-squad-illumination button{min-height:44px;white-space:normal}
+@media(prefers-contrast:more){body.nvg-selected-view #breachCanvas,body.nvg-selected-view #breach3dCanvas{filter:none!important}}
