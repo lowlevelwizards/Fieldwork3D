@@ -31,3 +31,13 @@ Source-level audit, not a browser/runtime acceptance report. Retain the existing
 ## Verification
 
 Regression tests should cover empty inventory, positive shared allowance with empty selected operator, exhausted shared allowance, missing selection, and unchanged legacy callers. Browser checks should cover changing operator, planning/resuming, existing tool actions, mobile context palette and loadout editing. No runtime validation is claimed by this document.
+
+## UT1 implementation closeout
+
+- Tactical HUD and palette use the selected actor's unqueued flash allowance; target rejection distinguishes depletion from invalid targets.
+- Existing door-tool actions retain IDs and authority; clearer labels and depleted wedge placement state do not affect retrieval.
+- Automatic and legacy carry editors share operational/future classifications and quantity caps. Unissued HQ wedge stock is additive to existing carried pieces, unlike the total flash reservation.
+- Campaign quick kit uses direct quantity steppers with existing campaign transaction quotes, and preserves dedicated illumination and night-vision controls.
+- Equipment gallery details show actual catalog roles. Reserved items remain in a collapsed disclosure, and archived cuffs are excluded.
+- Focused tests are wired into the existing HUD critical workflow, including a production build.
+- No changes to gameplay effect simulation, equipment IDs, issuance transactions, save schemas or restraint policy. Browser/mobile and live gameplay checks are release gates, not claimed as completed by source inspection.
