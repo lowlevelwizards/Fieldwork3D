@@ -102,7 +102,7 @@ export const EQUIPMENT_CATALOG:Readonly<Record<string,EquipmentDefinition>>={
   category:'utility',slot:'utility',massKg:.64,bulk:1,capability:'observation',
   description:'Improves low-light recognition when deployed; requires a protective helmet and fitted shroud. Legacy utility issue; use dedicated night vision selection where available. No daylight bonus.'},
  'utility-light':{id:'utility-light',name:'Flashlight',category:'utility',slot:'utility',
-  massKg:.22,bulk:0,capability:'light',description:'Portable light; combat implementation pending.'},
+  massKg:.22,bulk:0,capability:'light',description:'Portable body-directed light; independent of weapon compatibility.'},
  'utility-radio':{id:'utility-radio',name:'Team Radio',category:'utility',slot:'utility',
   massKg:.48,bulk:1,capability:'radio',description:'Radio equipment; gameplay integration pending.'},
  'utility-breach':{id:'utility-breach',name:'Breaching Ram',category:'utility',slot:'utility',
