@@ -32,3 +32,10 @@ No new real-world equipment specifications or physical-effect calibration are re
 ## B1 implementation pass
 
 The feature branch now connects typed throwable orders, item-specific stock and reservations, smoke observation effects, abstract game injury events, campaign purchasing and settlement, contextual selection, presentation, and replay state. Legacy flash orders retain their original default identity and shared allowance. The critical workflow includes new integration tests. This is a first-pass integration, not release acceptance: automatic squad refills, distinct carried/held models, final audiovisual polish, and personal-replay smoke disclosure remain outstanding. Browser acceptance and current-head CI must be reviewed before release. This PR remains stacked on Release A; no production merge is implied.
+
+## B1 closeout pass
+- Finite per-item operator and squad refill (including unified placement validation) restores only remembered layouts and exposes partial stock shortfalls.
+- Stylized carried and in-flight props distinguish the three types; legacy exterior still has four fitted sockets and does not fabricate additional visible mounts.
+- Personal replay smoke uses bounded captured observer evidence. Old or unsupported frames fail closed. Smoke graphics and semantic cues remain non-authoritative.
+- Regression coverage includes stock exhaustion, refill quote/commit agreement, item identity, personal replay and mobile/desktop preparation browser fixtures.
+- Previous revision `8eff63b` passed the utility HUD, equipment, renderer and V19 disclosure gates. Geometry baseline drift and D3 movement failures remain outside B1; final head must pass its targeted acceptance before release.
