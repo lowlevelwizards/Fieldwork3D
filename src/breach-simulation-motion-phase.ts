@@ -13,6 +13,7 @@ import {reconcileCivilianTransportFrame}
  from './breach-civilian-transport.ts';
 import {civilianSenseDue,stepCivilianResponse} from './breach-civilian-response.ts';
 import {stepCivilianMovement} from './breach-civilian-movement.ts';
+import {civilianYieldStep} from './breach-personnel-yield.ts';
 import {escortUsesFriendlySoftTraffic} from './breach-civilian-mission.ts';
 import {buildMotionFrameProposals} from './breach-motion-frame-input.ts';
 import {resolveMovementFrame} from './breach-movement-authority.ts';
@@ -130,6 +131,8 @@ export function advanceSimulationMotion(s:Session,h:number,
       canSee:(from:Pt,to:Pt)=>port.canSee(from,to,s,false),
       canReach:clear,routeTo
     };
+    const approachingBlue=s.operators.filter(a=>a.side==='blue'&&a.health>0&&
+      !a.surrendered&&!a.traversal&&d(a.p,a.priorP)>.025);
     let responseTime=0,movementTime=0;
     for(const civil of s.civilians){
       const responseStart=cpuMark();
@@ -154,7 +157,16 @@ export function advanceSimulationMotion(s:Session,h:number,
       }
       const civilianStepStart=cpuMark();
       escortSoftBlueTraffic=escortUsesFriendlySoftTraffic(civil);
-      stepCivilianMovement(civil,s.seconds,h,clear,occupied,routeTo);
+      const canYield=civil.health>0&&civil.injuryStage<3&&!civil.carriedById&&
+        !civil.restrained&&(civil.state==='compliant'||civil.state==='escorted');
+      const yieldStep=canYield&&approachingBlue.length?civilianYieldStep(civil.p,
+        approachingBlue,h,clear,(from,to)=>nearby.some(other=>other.id!==civil.id&&
+          d(other.p,to)<16&&d(other.p,to)<d(other.p,from)-.01)):null;
+      if(yieldStep){
+        civil.priorP=clone(civil.p);civil.p=yieldStep;
+        civil.velocity=d(civil.p,civil.priorP)/Math.max(h,.0001);
+        civil.blockedTime=0;
+      }else stepCivilianMovement(civil,s.seconds,h,clear,occupied,routeTo);
       // An escorted civilian looks toward their actual leader rather than
       // retaining the last path-leg bearing after coming to a stop.
       if(civil.state==='escorted'&&civil.following){

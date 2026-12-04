@@ -45,3 +45,15 @@ test('multiple downed people across a corridor are not movement obstacles',()=>{
  const decisions=frame([blue,...bodies],[civil('three',15,{health:0})],()=>{blue.p=p(20)});
  assert.equal(decisions[0].blocked,null);
 });
+
+import {civilianYieldStep} from '../src/breach-personnel-yield.ts';
+test('cooperative civilian yielding is bounded and never required for passage',()=>{
+ const at=p(12,2),people=[{id:'operator',p:p(1),priorP:p(0)}];
+ const next=civilianYieldStep(at,people,1/60,()=>true,()=>false);
+ assert.ok(next);
+ assert.ok(Math.hypot(next.x-at.x,next.y-at.y)<=.65);
+ assert.ok(Math.hypot(next.x-1,next.y)>Math.hypot(at.x-1,at.y));
+ assert.equal(civilianYieldStep(at,people,1/60,()=>false,()=>false),null);
+ assert.equal(civilianYieldStep(at,people,1/60,()=>true,()=>true),null);
+ assert.equal(civilianYieldStep(at,[{id:'idle',p:p(1),priorP:p(1)}],1/60,()=>true,()=>false),null);
+});

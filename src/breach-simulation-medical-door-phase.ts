@@ -164,7 +164,7 @@ export function advanceMedicalDoorPhase(s:Session,h:number,
         if(!candidate||!allowOpeningYieldAtCompletedEntry(actor,door.id,candidate)||
            !sweptBodyClear(actor.p,candidate,s.doors,OPERATOR_RADIUS,sessionWorldGeometry(s))||
            s.operators.some(other=>{
-             if(other===actor||other.health<=0)return false;
+             if(other===actor||other.health<=0||other.surrendered||other.restrained)return false;
              const before=d(other.p,actor.p),after=d(other.p,candidate);
              // Friendly passage allows shoulder contact, but auto-yield
              // must never deepen an existing shared-body overlap.
@@ -178,6 +178,25 @@ export function advanceMedicalDoorPhase(s:Session,h:number,
         actor.p=candidate;
         yielded=true;
       }
+    }
+    // Cooperative civilians may clear the actual swinging leaf, just as
+    // operators do. Preserve their custody, follow goal and world collision.
+    if(normalYield)for(const person of s.civilians){
+      if(person.health<=0||person.injuryStage>=3||person.carriedById||
+         person.restrained)continue;
+      const budget=openingYieldBudget(s,door,person.id);
+      if(budget<.03)continue;
+      const candidate=initialOpeningYieldCandidate(door,person.p,
+        Math.min(.65,h*28,budget),false);
+      if(!candidate||!sweptBodyClear(person.p,candidate,s.doors,OPERATOR_RADIUS,
+         sessionWorldGeometry(s))||s.operators.some(other=>other.health>0&&
+           d(other.p,candidate)<13&&d(other.p,candidate)<d(other.p,person.p)-.01)||
+         s.civilians.some(other=>other!==person&&other.health>0&&
+           d(other.p,candidate)<16&&d(other.p,candidate)<d(other.p,person.p)-.01))continue;
+      commitOpeningYield(s,door,person.id,person.p,candidate);
+      person.priorP=clone(person.p);person.p=candidate;
+      person.velocity=d(person.p,person.priorP)/Math.max(h,.0001);
+      yielded=true;
     }
     if(yielded)doorOccupants=liveDoorOccupants(s);
     advanceDoor(door,h,doorOccupants,sessionWorldGeometry(s));
