@@ -4,7 +4,7 @@ import {throwSupportGesture} from './breach-animation-choreography.ts';
 import {sampleEquipmentGesture} from './breach-equipment-interaction-pose.ts';
 import {flashCanisterSocket,wedgeSocket,flexCuffSocket}
  from './equipment-field-visuals.ts';
-import {presentFlashHandoff,presentWedgeHandoff,presentFlexCuffHandoff}
+import {presentFlashHandoff,presentWedgeHandoff,presentFlexCuffHandoff,presentChargeUtilityHandoff}
  from './breach-operator-field-handoff.ts';
 import {beginOperatorAnimationFrame,sampleOperatorTurnAngles,sampleOperatorPelvisSide} from './breach-operator-animation-frame.ts';
 import {beginOperatorFramePose,workingOperatorRig,finishOperatorFramePose}
@@ -2115,6 +2115,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
    presentFlashHandoff(r,p,equipmentActive);
    presentWedgeHandoff(r,p,equipmentActive);
    presentFlexCuffHandoff(r,p,equipmentActive);
+   presentChargeUtilityHandoff(r,p,equipmentActive);
   }
   if(profilePose){
    const total=performance.now()-poseStart;
