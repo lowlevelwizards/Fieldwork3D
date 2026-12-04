@@ -43,7 +43,9 @@ import {captureCarryUndo,quoteCarryUndo,type CarryUndoSnapshot} from './equipmen
 import {quoteCarryLayoutCopy} from './equipment-carry-layout-copy.ts';
 import {stageMagazines,magazineSpace,type MagazineLocation}
  from './equipment-magazine-placement.ts';
-import {initialEquipmentLoadout,readEquipmentLoadout,setEquipmentChoice,syncPrimaryWeapon,
+import {isFieldHelmet,readHelmetField} from './operator-helmet-field-policy.ts';
+import {nvgMounted} from './equipment-night-vision.ts';
+import {initialEquipmentLoadout,readEquipmentLoadout,setEquipmentChoice,syncPrimaryWeapon,setNightVision,type NightVisionModel,
  type EquipmentLoadout,type LoadoutSlot} from './equipment-loadouts.ts';
 import {progressOperator,type OperatorPerformance,type SkillGains} from './campaign-progression.ts';
 import {assessCampaignAftercare,aftercareDescription} from './campaign-casualty-aftercare.ts';
@@ -988,10 +990,37 @@ export function buyWeaponAttachment(c:CampaignState,partId:string):CampaignState
  */
 const hasValidPhysicalLayout=(c:WeaponConfiguration):boolean=>
  !c.build||resolveMountedAccessoryLayout(c).unresolved.length===0;
+/** Only the explicitly authorized illumination category bypasses the general
+ * restricted-catalog attachment editing lock. Physical fit and stock still apply. */
+function campaignAttachmentAllowed(c:CampaignState,slot:WeaponAttachmentSlot,partId:string){
+ return dispatchPilotUnclassifiedEditingEnabled(c)||(slot==='light'&&
+  (partId==='light-none'||partId==='light-compact'&&mayChooseCampaignContent(c,'equipment','utility-light','utility')));
+}
+/** Explicit independent head-mounted issue. Existing wardrobe is preserved
+ * except for the required functional bracket on a compatible shell. */
+export function equipCampaignNightVision(c:CampaignState,id:string,model:NightVisionModel|null,carryMode?:'unified'):CampaignState{
+ if(c.activeContractId)return c;
+ const o=c.operators.find(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired');
+ if(!o||model!==null&&model!=='monocular'&&model!=='dual-tube')return c;
+ if(model&&!mayChooseCampaignContent(c,'equipment','utility-nvg','utility'))return c;
+ if(model==='dual-tube'&&!dispatchPilotUnclassifiedEditingEnabled(c))return c;
+ let wardrobe=o.wardrobe??initialWardrobe();
+ if(model){
+  if(o.loadout.slots.head!=='head-helmet'||!isFieldHelmet(wardrobe.styles.headwear??'ach'))return c;
+  wardrobe={...wardrobe,helmetField:{...readHelmetField(wardrobe.helmetField),shroud:true}};
+ }
+ const kit=setNightVision(o.loadout,model);
+ if(kit===o.loadout&&(!model||nvgMounted({equipment:kit,wardrobe:o.wardrobe})))return c;
+ if(model&&!nvgMounted({equipment:kit,wardrobe}))return c;
+ const q=carryMode==='unified'?quoteUnifiedPreparation({...o,loadout:kit,wardrobe},{kind:'refit'}):undefined;
+ if(q&&!q.ok)return c;
+ return {...c,operators:c.operators.map(m=>m.id===id?{...m,wardrobe,
+  loadout:q?.ok?q.kit:kit,magazines:q?.ok?q.magazines:stageMagazines(m.magazines,kit)}:m)};
+}
 /** Single-slot atomic stock transfer; no duplicate equipped copies. */
 export function equipCampaignWeaponAttachment(c:CampaignState,id:string,
  slot:WeaponAttachmentSlot,partId:string):CampaignState{
- if(c.activeContractId||!dispatchPilotUnclassifiedEditingEnabled(c))return c;
+ if(c.activeContractId||!campaignAttachmentAllowed(c,slot,partId))return c;
  const o=c.operators.find(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired');
  if(!o)return c;
  const next=setWeaponAttachment(o.weaponConfiguration,slot,partId);
@@ -1038,7 +1067,7 @@ export function equipCampaignWeaponFamilyPart(c:CampaignState,id:string,
 /** Player-authorized buy-and-equip is all-or-nothing. */
 export function purchaseAndEquipWeaponAttachment(c:CampaignState,id:string,
  slot:WeaponAttachmentSlot,partId:string):CampaignState{
- if(c.activeContractId||!dispatchPilotUnclassifiedEditingEnabled(c))return c;
+ if(c.activeContractId||!campaignAttachmentAllowed(c,slot,partId))return c;
  const o=c.operators.find(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired');
  if(!o)return c;
  const next=setWeaponAttachment(o.weaponConfiguration,slot,partId);
