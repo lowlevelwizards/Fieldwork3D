@@ -3,7 +3,7 @@ import {transportContextAllowed} from '../breach-transport-controls.ts';
 import type {StackFormation} from '../breach-entry-coordination.ts';
 export type ContextAction={id:string;label:string;group:'primary'|'advanced'|'state'|'destructive';
   pressed?:boolean;disabled?:boolean;title?:string};
-export type ContextOptions={door:boolean;node:boolean;flashRemaining:number;
+export type ContextOptions={door:boolean;node:boolean;flashRemaining:number;smokeRemaining?:number;fragRemaining?:number;
   posture:'stand'|'crouch';pace:'walk'|'run';firePolicy:string;
   reserve:number;magazine:number;doorOpen?:boolean;doorPartial?:boolean;
   doorLatchBroken?:boolean;doorKickable?:boolean;
@@ -142,6 +142,8 @@ export function contextActionChoices(o:ContextOptions):ContextAction[]{
         'Plan drawing the actual issued pistol at this waypoint'}]:[]),
     {id:'ctxFlash',label:'FLASH ×'+o.flashRemaining,group:'advanced',
       disabled:o.flashRemaining<=0,title:o.flashRemaining>0?'Choose a flash target':'No unqueued flash allowance for selected operator'},
+    ...(o.smokeRemaining!==undefined?[{id:'ctxSmoke',label:'SMOKE ×'+o.smokeRemaining,group:'advanced' as const,disabled:o.smokeRemaining<=0,title:'Choose a smoke target'}]:[]),
+    ...(o.fragRemaining!==undefined?[{id:'ctxFrag',label:'FRAG ×'+o.fragRemaining,group:'advanced' as const,disabled:o.fragRemaining<=0,title:'Choose a game utility target'}]:[]),
     {id:'ctxSuppress',label:'SUPPRESS',group:'advanced',
       pressed:o.nodeFirePolicy==='suppress',title:'Suppress an area'},
     {id:'ctxFire',label:o.firePolicy==='hold'?'HOLD FIRE':
