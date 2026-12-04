@@ -100,11 +100,11 @@ test('F5: UI points only to HQ-authorized action; no duplicate ledger or free ga
  const flow=src('src/breach-campaign-flow.ts');
  const ui=src('src/campaign-ui.ts');
  const model=src('src/equipment-campaign-squad-refill.ts');
- assert.match(flow,/resupplySquad:\(\)=>applyVisibleCampaignAction\(refillCampaignSquad/);
- assert.match(ui,/quoteCampaignSquadRefill\(c\)/);
+ assert.match(flow,/resupplySquad:\(\)=>applyVisibleCampaignAction\(c=>refillCampaignSquad/);
+ assert.match(ui,/quoteCampaignSquadRefill\(c,this\.handlers\.carryMode\)/);
  assert.match(ui,/this\.handlers\.resupplySquad/);
- assert.match(ui,/quoteCampaignOperatorRefill\(c,person\.id\)/);
- assert.match(model,/next=resupplyOperator\(next,id\)/);
+ assert.match(ui,/quoteCampaignOperatorRefill\(c,person\.id,this\.handlers\.carryMode\)/);
+ assert.match(model,/resupplyOperator\(next,id,carryMode\)/);
  assert.match(model,/next=resupplyMedicalOperator\(next,id\)/);
  assert.doesNotMatch(model,/replaceFieldQuantity|purchaseAmmo|purchaseMedical/);
 });
