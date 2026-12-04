@@ -2,7 +2,7 @@
  * action/contact evidence. No simulation, door, traversal or anchor writes. */
 import type {ContactSelection} from './breach-physical-contact-anchor.ts';
 import type {ContactOwners} from './breach-pose-contacts.ts';
-export type InteractionStyle='none'|'door'|'tool'|'brace'|'teammate'|'covering'|'equipment'|'traversal'|'impact';
+export type InteractionStyle='none'|'door'|'tool'|'brace'|'teammate'|'covering'|'environment'|'equipment'|'traversal'|'impact';
 export type InteractionEvidence=Readonly<{
  owners:ContactOwners;contact?:ContactSelection|null;doorWeight?:number;
  doorActive?:boolean;lockpick?:boolean;lockpickProgress?:number;
@@ -26,6 +26,7 @@ const profiles={
  brace:[.24,.20,.012,.65,.30],
  teammate:[.08,.10,.009,.35,.20],
  covering:[.13,.12,.012,.40,.24],
+ environment:[.16,.13,.045,.50,.24],
  equipment:[.12,.09,.035,.24,.16],
  traversal:[0,0,.045,0,0],
  impact:[0,0,.028,0,0]
