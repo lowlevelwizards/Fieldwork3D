@@ -101,3 +101,81 @@ test('L1.5 selected optical treatment has no fog/perception/AI writes',()=>{
  assert.match(read('breach-3d.ts'),/nvgDeployed:actor\.nvgDeployed===true/);
  assert.match(read('breach-tactical-control-commands.ts'),/if\(!a\|\|!nvgEditable\(a,s\.phase\)\)return false/);
 });
+
+
+import {setNightVision,issuedNightVision,totalEquipmentMass} from '../src/equipment-loadouts.ts';
+import {observerLightVisibilityGain} from '../src/equipment-sight-lighting.ts';
+import {equipRosterNightVision,initialRoster} from '../src/breach-roster.ts';
+import {equipCampaignNightVision,newCampaign} from '../src/campaign-state.ts';
+import {setSquadIllumination} from '../src/breach-tactical-control-commands.ts';
+import {operatorLightEmitting} from '../src/equipment-weapon-light-operations.ts';
+import {operatorLightBeam,lightBeamFootprint} from '../src/equipment-weapon-light-beam.ts';
+import {issuePracticeNightKit} from '../src/equipment-training-flashlight-kit.ts';
+import {buildTrainingSite} from '../src/training/training-site-builder.ts';
+import {TRIALS,trialConfig} from '../src/training/training-trials.ts';
+import {trainingRecordKey} from '../src/training/training-records.ts';
+
+test('NO1/3 independent NVG issue preserves utility and survives save normalization',()=>{
+ const base=initialEquipmentLoadout(),dual=setNightVision(base,'dual-tube');
+ assert.equal(dual.slots.utility,base.slots.utility);
+ assert.equal(issuedNightVision(readEquipmentLoadout(dual,'carbine')),'dual-tube');
+ assert.ok(Math.abs(totalEquipmentMass(dual)-totalEquipmentMass(base)-.82)<1e-8);
+ const old=kit(),migrated=setNightVision(old,'monocular');
+ assert.equal(migrated.slots.utility,'utility-none');
+ assert.equal(issuedNightVision(migrated),'monocular');
+ assert.ok(Math.abs(totalEquipmentMass(old)-totalEquipmentMass(migrated))<1e-8);
+ assert.equal(issuedNightVision(setNightVision(migrated,null)),undefined);
+});
+test('NO1 quick issue auto-fits bracket and respects phase, headgear and roster ownership',()=>{
+ const c=newCampaign(44),id=c.squadIds[0],op=c.operators.find(o=>o.id===id);
+ const base={...c,operators:c.operators.map(o=>o.id===id?{...o,loadout:setEquipmentChoice(o.loadout,'head','head-helmet'),wardrobe:look()}:o)};
+ const next=equipCampaignNightVision(base,id,'monocular');
+ assert.notEqual(next,base);
+ const fitted=next.operators.find(o=>o.id===id);
+ assert.equal(fitted.loadout.slots.utility,op.loadout.slots.utility);
+ assert.ok(nvgMounted({equipment:fitted.loadout,wardrobe:fitted.wardrobe}));
+ assert.equal(equipCampaignNightVision({...base,activeContractId:'test'},id,'monocular').operators,base.operators);
+ const roster=initialRoster(),member=roster.members[0];
+ const ready={...roster,members:roster.members.map(m=>m.id===member.id?{...m,wardrobe:look(),loadout:setEquipmentChoice(m.loadout,'head','head-helmet')}:m)};
+ const issued=equipRosterNightVision(ready,member.id,'dual-tube');
+ assert.equal(issued.members[0].loadout.nightVision,'dual-tube');
+ assert.equal(ready.members[0].loadout.nightVision,undefined);
+});
+test('NO2/6 portable light and explicit squad state reuse guarded simulation commands',()=>{
+ const s=newSession(),a=s.operators.find(a=>a.id==='rook'),b=s.operators.find(a=>a.id==='moss');
+ a.equipment=setEquipmentChoice(initialEquipmentLoadout(),'utility','utility-light');
+ a.weaponLightOn=false;b.health=0;
+ assert.equal(operatorLightEmitting(a),false);
+ assert.ok(setSquadIllumination(s,'light',true)>0);
+ assert.equal(operatorLightEmitting(a),true);
+ const beam=operatorLightBeam(a,{x:a.p.x,z:a.p.y,yaw:a.heading});
+ const p=lightBeamFootprint(beam.p,beam.heading,[],beam.range,beam.halfAngle);
+ assert.ok(p.length>2);
+ assert.ok(setSquadIllumination(s,'light',false)>0);
+ assert.equal(operatorLightEmitting(a),false);
+ assert.equal(setSquadIllumination(s,'light',false),0);
+ s.phase='won';assert.equal(setSquadIllumination(s,'light',true),0);
+});
+test('NO4 recognition has distinct device balance, bounded in all light conditions',()=>{
+ assert.ok(observerLightVisibilityGain(0,'dual-tube')>observerLightVisibilityGain(0,'monocular'));
+ assert.ok(observerLightVisibilityGain(0,'monocular')>observerLightVisibilityGain(0,false));
+ assert.ok(observerLightVisibilityGain(1,'monocular')<observerLightVisibilityGain(1,false));
+ for(const x of [NaN,-1,0,.5,1,2])for(const model of [false,'monocular','dual-tube']){
+  const value=observerLightVisibilityGain(x,model);assert.ok(value>=.3&&value<=1);
+ }
+});
+test('NO9 new courses have independent records and local issued equipment',()=>{
+ const legacy=trainingRecordKey(TRIALS.blackout);
+ for(const id of ['flashlight-night','nvg-night','power-outage']){
+  const cfg={...trialConfig(id),activity:'trial',trial:id};
+  assert.notEqual(trainingRecordKey(TRIALS[id]),legacy);
+  const s=newSession(0,undefined,'full-view','small','hold',buildTrainingSite(cfg));
+  s.lightingMode=cfg.lighting;
+  assert.ok(issuePracticeNightKit(s,cfg.lightKit)>0);
+  assert.equal(s.sitePower.ambientModel,'room-aware');
+  const blue=s.operators.filter(a=>a.side==='blue');
+  if(id==='nvg-night')assert.ok(blue.every(a=>nvgMounted(a)&&!a.nvgDeployed));
+  else assert.ok(blue.every(a=>!a.weaponLightOn));
+ }
+ assert.equal(TRIALS.blackout.lightKit,undefined);
+});
