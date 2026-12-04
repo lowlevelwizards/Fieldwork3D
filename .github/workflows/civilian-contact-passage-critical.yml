@@ -39,6 +39,7 @@ jobs:
           tests/breach-closeout-stage2-simulation-phases.test.mjs
           tests/civilian-contact-flow-regression.test.mjs
           tests/passive-personnel-passage.test.mjs
+          tests/civilian-b5a-shared-movement.test.mjs
           tests/dispatch-d15-suspect-escort-real-motor.test.mjs
           tests/civilian-r3-anatomy-proportions.test.mjs
           tests/civilian-c1a-animation-reset.test.mjs

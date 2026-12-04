@@ -67,3 +67,39 @@ test('passage shoulder cue is bounded, mirrored and fades at separation',()=>{
  assert.equal(left.turn,-right.turn);
  assert.deepEqual(personnelPassPose(p(0),0,[p(50)]),{weight:0,turn:0});
 });
+
+import {newSession,planMove,team,enemies,toggling,stepSession} from '../src/breach-game.ts';
+import {createCivilian} from '../src/breach-civilian-types.ts';
+import {activateSite} from '../src/breach-core.ts';
+test('real fixed-step GO leaves a surrendered-suspect and following-civilian sandwich',()=>{
+ const site={
+  seed:2197,name:'Passive traffic regression',layout:'corridor',
+  rooms:[{id:'hall',x:90,y:140,w:440,h:150,kind:'room',purpose:'hall',tone:1}],
+  roomCount:1,walls:[],cover:[],doors:[],windows:[],enemies:[p(145,200)],
+  spawn:[p(140,200),p(140,250),p(120,230),p(120,270)],
+  entrance:p(140,200),objective:p(145,200),extract:p(575,200),
+  bounds:{minX:0,minY:0,maxX:640,maxY:740}
+ };
+ const s=newSession(0,2197,'floor-plan','small','capture',site,{enableCivilians:true});
+ try{
+  const leader=team(s)[0],suspect=enemies(s)[0];
+  assert.ok(leader&&suspect);
+  for(const a of team(s))if(a!==leader)a.health=0;
+  leader.p=p(140,200);leader.priorP={...leader.p};leader.heading=0;leader.weaponYaw=0;
+  suspect.p=p(145,200);suspect.priorP={...suspect.p};suspect.surrendered=true;
+  suspect.restrained=true;suspect.health=3;suspect.injuryStage=0;suspect.nav=[];
+  const follower=createCivilian({id:'civ:passive:escort',role:'visitor',persona:'steady',
+   activity:'idle',heading:0,position:p(135,200),roomId:'hall',appearanceSeed:2197});
+  follower.state='escorted';follower.following=leader.id;
+  s.civilians.push(follower);
+  s.mission='extract';s.captureSecured=true;
+  assert.equal(planMove(s,leader.id,p(300,200)),true);
+  toggling(s);
+  for(let i=0;i<180&&s.phase==='running';i++)stepSession(s,1/60);
+  assert.ok(leader.p.x>190,'actual motor escapes the overlapping people');
+  assert.equal(suspect.restrained,true);
+  assert.equal(suspect.surrendered,true);
+  assert.equal(follower.following,leader.id);
+  assert.equal(follower.state,'escorted');
+ }finally{activateSite(null);}
+});

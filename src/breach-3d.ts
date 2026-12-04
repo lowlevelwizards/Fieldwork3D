@@ -2964,7 +2964,9 @@ export class TacticalScene3D{
       const passagePose=actor.side==='blue'&&actor.health>0&&
         !actor.squeeze&&!actor.surrendered&&actor.velocity>5&&
         actor.aim<.15&&!firing&&!actor.targetId&&!actor.aimInstruction&&
-        !actor.reload&&!actor.secondaryReload&&!actor.secondarySwitch?.active?.includes('secondary')&&
+        !actor.reload&&!actor.secondaryReload&&
+        (!actor.secondarySwitch||actor.secondarySwitch.active==='primary'&&
+          actor.secondarySwitch.desired==='primary'&&actor.secondarySwitch.fraction===0)&&
         !actor.treatmentActive&&!loadedTransport&&!carrierTransport&&!contactActive&&
         !gripActive&&!previewPreOpen&&!actor.traversal&&
         handlingIntent==='move'&&!clearance.obstruction?

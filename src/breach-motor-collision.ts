@@ -112,7 +112,8 @@ export function resolveMotorCollision(
   if(needsFriendlySteering){
     const friendlyPositions:Pt[]=[];
     for(const b of s.operators)
-      if(b!==a&&b.health>0&&(b.side===a.side||b.surrendered||b.restrained))
+      if(b!==a&&b.health>0&&(b.side===a.side||b.surrendered||b.restrained||
+        a.surrendered||a.restrained))
         friendlyPositions.push(b.p);
     if(a.side==='blue')for(const c of s.civilians)
       if(c.health>0&&!c.carriedById)friendlyPositions.push(c.p);

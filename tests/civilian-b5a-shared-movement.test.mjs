@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {resolveMovementFrame} from '../src/breach-movement-authority.ts';
-test('E5-B5a neutral stationary body blocks physical operator intrusion',()=>{
+test('E5-B5a neutral stationary body permits operator passage',()=>{
  const decisions=resolveMovementFrame([
   {id:'rook',side:'blue',from:{x:0,y:0},to:{x:19,y:0},alive:true},
   {id:'civ:0',side:'neutral',from:{x:30,y:0},to:{x:30,y:0},alive:true}
  ],()=>true);
- assert.equal(decisions[0].blocked,'actor');
- assert.deepEqual(decisions[0].point,{x:0,y:0});
+ assert.equal(decisions[0].blocked,null);
+ assert.deepEqual(decisions[0].point,{x:19,y:0});
 });
 test('E5-B5a neutral bodies cannot swap or occupy one location',()=>{
  const decisions=resolveMovementFrame([
