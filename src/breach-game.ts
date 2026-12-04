@@ -2360,6 +2360,7 @@ function stepFlashbangs(s:Session,h:number){
     const item=throwableItem(g.utilityItem);
     if(item==='smoke'){
       (s.smokeRegions??=[]).push({id:g.id,p:clone(g.to),age:0,ownerSide:g.ownerSide});
+      battleEvent(s,'interaction',null,g.to,'SMOKE ACTIVE');
       notify(s,throwableLabel(item)+' ACTIVE');
       continue;
     }
