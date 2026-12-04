@@ -403,8 +403,8 @@ export type DroppedMagazine={id:number;p:Pt;side:Side;age:number;
    * does not imply that a rifle/SMG magazine was spent. */
   secondaryWeapon?:import('./weapons/geometry/glock-family-silhouettes.ts').GlockAppearanceId;};
 export type FlashGrenade={id:number;p:Pt;from:Pt;to:Pt;age:number;
-  fuse:number;path?:ThrowPath;utilityItem?:ThrowableItem;ownerId?:string};
-export type FlashBurst={id:number;p:Pt;age:number};
+  fuse:number;path?:ThrowPath;utilityItem?:ThrowableItem;ownerId?:string;ownerSide?:'blue'|'red'};
+export type FlashBurst={id:number;p:Pt;age:number;utilityItem?:'frag'};
 export type KnownContact={p:Pt;at:number;status:'seen'|'heard'};
 export type MissionStage='clear'|'secure'|'extract'|'done';
 export type Scenario={index:number;name:string;objective:Pt;extract:Pt};
@@ -2357,7 +2357,7 @@ function stepFlashbangs(s:Session,h:number){
     if(g.age<g.fuse){active.push(g);continue;}
     const item=throwableItem(g.utilityItem);
     if(item==='smoke'){
-      (s.smokeRegions??=[]).push({id:g.id,p:clone(g.to),age:0});
+      (s.smokeRegions??=[]).push({id:g.id,p:clone(g.to),age:0,ownerSide:g.ownerSide});
       notify(s,throwableLabel(item)+' ACTIVE');
       continue;
     }
