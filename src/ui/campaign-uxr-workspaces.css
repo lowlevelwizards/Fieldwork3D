@@ -970,3 +970,18 @@
 .campaign-quick-kit-refill:disabled{opacity:.65}
 .campaign-quick-kit-heading{flex-wrap:wrap}
 @media(max-width:360px){.campaign-quick-kit-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* 1.1 exact quantities: opt-in, inline and responsive. No extra workspace. */
+.campaign-quick-kit{min-width:0}
+.campaign-quick-kit-quantities{margin:6px 0;border-top:1px solid var(--fw-panel-border)}
+.campaign-quick-kit-quantities>summary{padding:9px 3px;font-size:11px;font-weight:700;cursor:pointer}
+.campaign-quick-kit-quantities>.campaign-quick-kit-grid{padding:2px 0 7px}
+.campaign-quick-kit-quantities label{display:grid;gap:4px;font-size:11px;min-width:0}
+.campaign-quick-kit-amount{box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:6px 8px;
+ color:inherit;background:var(--fw-panel);border:1px solid var(--fw-panel-border);border-radius:4px;font-size:16px}
+.campaign-quick-kit-medical{display:grid;gap:6px;min-width:0;grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr))}
+.campaign-quick-kit-medical>button,.campaign-quick-kit-medical>small{grid-column:1/-1}
+.campaign-quick-kit-medical>button{min-height:44px;white-space:normal}
+.campaign-quick-kit-field>small,.campaign-quick-kit-medical>small{overflow-wrap:anywhere}
+.campaign-quick-kit-field>button:focus-visible,.campaign-quick-kit-amount:focus-visible,.campaign-quick-kit-quantities>summary:focus-visible{outline:2px solid var(--cx-action,currentColor);outline-offset:2px}
+@media(max-width:360px){.campaign-quick-kit-medical{grid-template-columns:minmax(0,1fr)}}
