@@ -48,11 +48,31 @@ export function ownedInstallationFootprint(site:Site,rooms:readonly Room[],o:Obs
  }
  return ![...site.walls,...site.doors,...(site.openings??[])].some(s=>segmentHitsRect(s,rect));
 }
+/** Human access to shelf fronts, seats and beds is evaluated on the
+ * same solid geometry as other work faces. This is an offline local
+ * clearance predicate, not a claim of a complete live route. */
+export function installationAccessClear(site:Site,room:Room,item:Obstacle,all:readonly Obstacle[]):boolean{
+ if(site.specializedInstallations!==1)return true;
+ const id=item.fixture??'',t=item.orientation??0,f=directions[t],side={x:-f.y,y:f.x};
+ const depth=t%2?item.w/2:item.h/2,width=t%2?item.h/2:item.w/2;
+ const point=(forward:number,lateral:number)=>({x:item.x+f.x*forward+side.x*lateral,y:item.y+f.y*forward+side.y*lateral});
+ const free=(p:Pt)=>roomContainsRectangle(room,{...p,w:0,h:0},8)&&
+  !site.walls.some(w=>pointToSegment(p,w)<9)&&
+  !all.some(o=>o!==item&&Math.abs(o.x-p.x)<o.w/2+8&&Math.abs(o.y-p.y)<o.h/2+8);
+ if(['rack','shelf','wall-shelf','display-rack','gondola-shelf','bookcase'].includes(id)){
+  const front=[-.6,0,.6].map(k=>point(depth+16,Math.max(0,width-8)*k));
+  return front.every(free);
+ }
+ if(['chair','office-chair','armchair','sofa','bar-stool'].includes(id))
+  return [point(-depth-16,0),point(0,width+16),point(0,-width-16)].some(free);
+ if(id==='bed')return [point(depth+16,0),point(0,width+16),point(0,-width-16)].some(free);
+ return true;
+}
 export function installationValidator(site:Site){
  const lanes=circulationReservations(site),model=describeSpatialDesign(site);
  const anchors=[...site.spawn,...site.enemies,site.entrance,site.objective,site.extract];
  const portals=[...site.doors,...(site.openings??[])];
- const legal=(r:Room,o:Obstacle,all:readonly Obstacle[])=>fixtureServiceClear(r,o,all)&&publicFixtureLegal(site,r,o,all)&&industrialFixtureLegal(site,r,o,all);
+ const legal=(r:Room,o:Obstacle,all:readonly Obstacle[])=>fixtureServiceClear(r,o,all)&&publicFixtureLegal(site,r,o,all)&&industrialFixtureLegal(site,r,o,all)&&installationAccessClear(site,r,o,all);
  return (rooms:readonly Room[],existing:readonly Obstacle[],added:readonly Obstacle[],optional=false):boolean=>{
   if(!added.length)return false;
   const all=[...existing,...added];
