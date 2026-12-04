@@ -162,7 +162,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
  for(const kind of operationalFieldItems()){
   if(!fieldItemEligible(kind,p.loadout.slots.utility))continue;
   const current=fieldQuantity(inventory,kind);
-  const label=kind==='flashbang'?'FLASHBANGS · '+(c.squadIds.includes(p.id)?flashAvailable+' AVAILABLE':'SQUAD RESERVATION'):'WEDGES · HQ '+c.supplies.wedges;
+  const label=kind==='flashbang'?'FLASHBANGS · '+(c.squadIds.includes(p.id)?flashAvailable+' AVAILABLE':'SQUAD RESERVATION'):kind==='wedge'?'WEDGES · HQ '+c.supplies.wedges:FIELD_ITEMS[kind].name.toUpperCase()+' · HQ '+(kind==='smoke'?c.supplies.smoke??0:kind==='frag'?c.supplies.frag??0:0);
   const row=node('div','campaign-quick-kit-field campaign-quick-kit-utility-count');
   row.append(node('small','',label));
   const controls=node('div','campaign-quick-kit-utility-controls');
