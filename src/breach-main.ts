@@ -1,3 +1,4 @@
+import {operatorAccent as colorFor} from './breach-operator-accent.ts';
 import {deploymentPlacements,validDeploymentPlacements} from './breach-game.ts';
 import {campaignEnemyContext} from './campaign-rules.ts';
 import {graphEncounterPressure} from './dispatch-campaign-graph.ts';
@@ -493,10 +494,7 @@ let trace:Pt[]|null=null;
 // the input controller. The read-only pointer map is used for HUD previews.
 const tacticalGestures=createBreachCanvasGestureController(canvas);
 const activePointers=tacticalGestures.activePointers;
-const colors:Record<string,string>={
-  rook:'#a2d4ca',moss:'#b9c6a0',ash:'#dfb992',vale:'#b7b1d9',
-};
-const colorFor=(id:string)=>colors[id]??'#d9c5a3';
+
 // One palette shared by world routes and the operator's on-screen controls.
 // Skip redundant style writes in the frequently refreshed tactical HUD.
 function paintOperatorAccent(element:HTMLElement,id:string){
