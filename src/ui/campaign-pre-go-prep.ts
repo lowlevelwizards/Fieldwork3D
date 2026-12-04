@@ -114,6 +114,7 @@ export function mountCampaignPreGoPrep(briefingRoster:HTMLElement,
     refocus?.focus({preventScroll:true});
    }
   };
+  const openDisclosures=new Set(Array.from(editorHost.querySelectorAll<HTMLDetailsElement>('details[open]')).map(detail=>detail.className));
   editorHost.replaceChildren(createFieldGadgetEditor({
    loadout:selected.loadout,magazines:selected.magazines,
    automatic:hooks.carryMode==='unified'?selected:undefined,
@@ -148,6 +149,7 @@ export function mountCampaignPreGoPrep(briefingRoster:HTMLElement,
    },
    onCommit:(inventory,focusLabel)=>onChange(inventory,false,focusLabel)
   }));
+  for(const detail of editorHost.querySelectorAll<HTMLDetailsElement>('details'))if(openDisclosures.has(detail.className))detail.open=true;
  };
  launch.addEventListener('click',()=>{
   if(!canPrepare())return;
