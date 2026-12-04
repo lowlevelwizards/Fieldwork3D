@@ -7,6 +7,7 @@ import type {Session} from '../breach-game.ts';
 import type {Pt} from '../breach-core.ts';
 import {casingAt,CASING_LIMIT} from '../breach-effects.ts';
 import {createCasingGeometry,casingVisualProfile,applyCasingBaseFinish} from './breach-casing-art.ts';
+import {recordedEffectAllows,smokeEffectRow} from '../breach-replay-effect-evidence.ts';
 import {smokeRegionRadius} from '../breach-utility-smoke.ts';
 import {sampleThrow} from '../breach-flash.ts';
 import {enableWorldGraphicMaterial} from '../breach-graphic-world-lighting.ts';
@@ -148,7 +149,7 @@ export class BreachCombatEffectsPresenter{
         opacity:.8,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true,toneMapped:false}));
   }
   update(s:Session,omniscient:boolean,personal:boolean,
-    visibleAt:(p:Pt)=>boolean):void{
+    visibleAt:(p:Pt)=>boolean,observerId?:string):void{
     const replayDisclosurePolicy=personal?{mode:'operator'}:null;
     const liveVisibility=(_session:Session,p:Pt)=>visibleAt(p);
     if(!this.casingMesh){
@@ -222,7 +223,7 @@ export class BreachCombatEffectsPresenter{
     for(const region of s.smokeRegions??[])smokeIds.add(region.id);
     this.retire(this.smokeMeshes,smokeIds,'smoke');
     for(const region of s.smokeRegions??[]){
-      const visible=!personal&&(omniscient||region.ownerSide==='blue'||visibleAt(region.p));
+      const visible=personal?!!observerId&&recordedEffectAllows(s,observerId,smokeEffectRow(region)):(omniscient||region.ownerSide==='blue'||visibleAt(region.p));
       let mesh=this.smokeMeshes.get(region.id);
       if(!visible&&!mesh)continue;
       if(!mesh){mesh=this.pool.acquire('smoke',()=>this.createSmoke());this.smokeMeshes.set(region.id,mesh);this.effects.add(mesh);}
