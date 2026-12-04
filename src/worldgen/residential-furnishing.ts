@@ -31,7 +31,7 @@ export function residentialZones(site:Pick<Site,'rooms'>):Room[][]{
  return [...zones.values()];
 }
 const face=[{x:0,y:1},{x:1,y:0},{x:0,y:-1},{x:-1,y:0}] as const;
-function compositionScore(role:string,o:Obstacle,r:Room,prior:readonly Obstacle[]){
+export function residentialCompositionScore(role:string,o:Obstacle,r:Room,prior:readonly Obstacle[]){
  const edge=Math.min(o.x-o.w/2-r.x,r.x+r.w-o.x-o.w/2,o.y-o.h/2-r.y,r.y+r.h-o.y-o.h/2);
  const front=face[o.orientation??0];
  const relation=(target:Obstacle,ideal:number,aim=false)=>{
@@ -51,10 +51,11 @@ function compositionScore(role:string,o:Obstacle,r:Room,prior:readonly Obstacle[
 }
 type State={items:Obstacle[];score:number;fulfilled:number};
 export type PrimaryComposition={rooms:Room[];recipe:readonly (readonly string[])[];required:number};
-export type CompositionPolicy={groups:PrimaryComposition[];alternativePenalty?:number;score?:(role:string,o:Obstacle,r:Room,prior:readonly Obstacle[])=>number;legal?:(r:Room,o:Obstacle,all:readonly Obstacle[])=>boolean;};
+export type CompositionPolicy={groups:PrimaryComposition[];countedSlots?:boolean;optionalSkipCost?:number;budget?:(r:Room,o:Obstacle,all:readonly Obstacle[])=>boolean;protect?:(r:Room,o:Obstacle,before:readonly Obstacle[],after:readonly Obstacle[])=>boolean;alternativePenalty?:number;score?:(role:string,o:Obstacle,r:Room,prior:readonly Obstacle[])=>number;legal?:(r:Room,o:Obstacle,all:readonly Obstacle[])=>boolean;};
+export function residentialPrimaryGroups(site:Pick<Site,'rooms'>):PrimaryComposition[]{return residentialZones(site).map(rooms=>({rooms,recipe:groups[rooms[0].purpose!],required:requiredCount[rooms[0].purpose!]}));}
 export function planResidentialFurnishing(site:Site,existing:readonly Obstacle[]):Obstacle[]{
  if(site.residentialDesign!==1||!isResidential(site.archetype))return [];
- return planPrimaryCompositions(site,existing,{groups:residentialZones(site).map(rooms=>({rooms,recipe:groups[rooms[0].purpose!],required:requiredCount[rooms[0].purpose!]}))});
+ return planPrimaryCompositions(site,existing,{groups:residentialPrimaryGroups(site)});
 }
 export function planPrimaryCompositions(site:Site,existing:readonly Obstacle[],policy:CompositionPolicy):Obstacle[]{
  const output:Obstacle[]=[],lanes=circulationReservations(site);
@@ -65,8 +66,10 @@ export function planPrimaryCompositions(site:Site,existing:readonly Obstacle[],p
   const role=rooms[0].purpose!,occupied=[...existing,...output];
   const present=occupied.filter(o=>rooms.some(r=>inside(r,o)));
   let states:State[]=[{items:[],score:0,fulfilled:0}];
+  const consumed=new Set<Obstacle>();
   for(const [index,alternatives] of recipe.entries()){
-   if(present.some(o=>alternatives.includes(o.fixture??'')))continue;
+   const match=present.find(o=>alternatives.includes(o.fixture??'')&&(!policy.countedSlots||!consumed.has(o)));
+   if(match){consumed.add(match);continue;}
    const choices:{o:Obstacle;r:Room}[]=[];
    for(const id of alternatives){
     const asset=propDefinition(id);if(!asset?.solid)continue;
@@ -101,17 +104,19 @@ export function planPrimaryCompositions(site:Site,existing:readonly Obstacle[],p
    }
    const next:State[]=[];
    for(const s of states){
-    next.push({...s,score:s.score+(index<required?180:20)});
+    next.push({...s,score:s.score+(index<required?180:policy.optionalSkipCost??20)});
     const prior=[...present,...s.items];
     const ranked=choices.filter(({o,r})=>{
      if(s.items.some(p=>overlap(p,o)))return false;
-     const surrounding=[...occupied,...s.items,o];
+     const before=[...occupied,...s.items],surrounding=[...before,o];
+     if(index>=required&&policy.budget&&!policy.budget(r,o,before))return false;
+     if(policy.protect&&!policy.protect(r,o,before,surrounding))return false;
      if(!fixtureServiceClear(r,o,surrounding)||policy.legal&&!policy.legal(r,o,surrounding))return false;
      return prior.every(p=>{
       const owner=rooms.find(q=>inside(q,p));
       return !owner||(!requiresServiceApproach(p.fixture)||!fixtureServiceClear(owner,p,[...occupied,...s.items])||fixtureServiceClear(owner,p,surrounding))&&(!policy.legal||!policy.legal(owner,p,[...occupied,...s.items])||policy.legal(owner,p,surrounding));
      });
-    }).map(({o,r})=>({o,score:(policy.score??compositionScore)(role,o,r,prior)+(policy.alternativePenalty??0)*Math.max(0,alternatives.indexOf(o.fixture??''))})).sort((a,b)=>a.score-b.score).slice(0,8);
+    }).map(({o,r})=>({o,score:(policy.score??residentialCompositionScore)(role,o,r,prior)+(policy.alternativePenalty??0)*Math.max(0,alternatives.indexOf(o.fixture??''))})).sort((a,b)=>a.score-b.score).slice(0,8);
     for(const {o,score} of ranked)next.push({items:[...s.items,o],score:s.score+score,fulfilled:s.fulfilled+Number(index<required)});
    }
    states=next.sort((a,b)=>b.fulfilled-a.fulfilled||a.score-b.score||b.items.length-a.items.length).slice(0,8);

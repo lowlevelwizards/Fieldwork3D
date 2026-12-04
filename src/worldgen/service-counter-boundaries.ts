@@ -5,6 +5,8 @@ import type {Site,Room} from '../breach-site.ts';
 import {pointToSegment,type Obstacle,type Pt} from '../breach-core.ts';
 import {openSpaceSeams} from './spatial-design.ts';
 import {boundaryLength,boundaryPair} from './architectural-boundaries.ts';
+import {industrialFixtureLegal} from './industrial-clearance.ts';
+import {publicFixtureLegal} from './public-furnishing.ts';
 import {roomContainsPoint,roomContainsRectangle} from './room-footprint.ts';
 import {counterApproachFor,SERVICE_COUNTERS} from './service-counter-access.ts';
 import {fixtureServiceClear,requiresServiceApproach} from './fixture-service-clearance.ts';
@@ -71,6 +73,12 @@ export function alignServiceBoundaries(site:Site,items:readonly Obstacle[]):Obst
    const access=counterApproachFor(staff,candidate,next,site);
    if(!access.customerClear||!access.staffClear||!fixtureServiceClear(staff,candidate,next))continue;
    if(baseline.some(o=>!fixtureServiceClear(staff,o,next)))continue;
+   if(site.wholeZoneFurnishing===1&&cover.some((o,j)=>{
+    if(j===i)return false;const r=site.rooms.find(q=>inside(q,o));
+    if(!r)return false;
+    const usable=(items:readonly Obstacle[])=>fixtureServiceClear(r,o,items)&&publicFixtureLegal(site,r,o,items)&&industrialFixtureLegal(site,r,o,items);
+    return usable(cover)&&!usable(next);
+   }))continue;
    cover[i]=candidate;used.add(i);moved++;break;
   }
  }

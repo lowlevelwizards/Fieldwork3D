@@ -49,7 +49,7 @@ export function publicFixtureLegal(site:Site,r:Room,o:Obstacle,all:readonly Obst
  const access=counterApproachFor(r,o,all,site);
  return access.customerClear&&access.staffClear&&roomContainsPoint(r,access.customer)&&roomContainsPoint(r,access.staff);
 }
-function score(role:string,o:Obstacle,r:Room,prior:readonly Obstacle[]):number{
+export function publicCompositionScore(role:string,o:Obstacle,r:Room,prior:readonly Obstacle[]):number{
  const edge=Math.min(o.x-o.w/2-r.x,r.x+r.w-o.x-o.w/2,o.y-o.h/2-r.y,r.y+r.h-o.y-o.h/2);
  const target=prior.filter(p=>related[o.fixture??'']?.includes(p.fixture??'')).sort((a,b)=>Math.hypot(a.x-o.x,a.y-o.y)-Math.hypot(b.x-o.x,b.y-o.y))[0];
  if(target){
@@ -63,7 +63,7 @@ function score(role:string,o:Obstacle,r:Room,prior:readonly Obstacle[]):number{
 }
 export function planPublicFurnishing(site:Site,existing:readonly Obstacle[]):Obstacle[]{
  if(site.publicDesign!==1||!isPublicArchitecture(site.archetype))return [];
- return planPrimaryCompositions(site,existing,{groups:publicPrimaryGroups(site),score,legal:(r,o,all)=>publicFixtureLegal(site,r,o,all)});
+ return planPrimaryCompositions(site,existing,{groups:publicPrimaryGroups(site),score:publicCompositionScore,legal:(r,o,all)=>publicFixtureLegal(site,r,o,all)});
 }
 /** Don't duplicate one signature installation in the same actual planned
  * room/zone; repeated tables, seating and display banks remain legitimate. */

@@ -68,3 +68,5 @@ export function industrialSignaturePresent(site:Site,room:Room,id:string,objects
  const rooms=config.perCell?[room]:site.rooms.filter(r=>r.kind==='room'&&r.purpose===room.purpose&&r.zoneId===room.zoneId&&r.unitId===room.unitId&&r.structureId===room.structureId);
  return objects.some(o=>group.includes(o.fixture??'')&&rooms.some(r=>inside(r,o)));
 }
+
+export {score as industrialCompositionScore};

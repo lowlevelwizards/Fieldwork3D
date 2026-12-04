@@ -75,6 +75,8 @@ export type Site={
   publicDesign?:1;
   /** SD7 industrial and service architectural policy. */
   industrialDesign?:1;
+  /** SD8 unified whole-zone furnishing policy. */
+  wholeZoneFurnishing?:1;
   /** Nonpersistent authored practice map; ordinary missions never set this. */
   training?:boolean;
   /** Distinguishes scored training from open-ended practice. */
@@ -144,7 +146,9 @@ export function generateSite(seed:number,scale:SiteScale='standard',
   /** False retains SD5 public-building policy. */
   publicDesign?:boolean;
   /** False retains SD6 industrial policy. */
-  industrialDesign?:boolean}={}):Site{
+  industrialDesign?:boolean;
+  /** False retains SD7 furnishing. */
+  wholeZoneFurnishing?:boolean}={}):Site{
  const kind=generationOptions.archetype??
    (['house','townhouse','apartment','retail','office',
   'garage','warehouse','restaurant','motel','utility','clinic'] as const)
@@ -176,6 +180,7 @@ export function generateSite(seed:number,scale:SiteScale='standard',
  const residentialDesign=circulationDesign&&isResidential(kind)&&generationOptions.residentialDesign!==false;
  const publicDesign=circulationDesign&&isPublicArchitecture(kind)&&generationOptions.publicDesign!==false;
  const industrialDesign=circulationDesign&&isIndustrialArchitecture(kind)&&generationOptions.industrialDesign!==false;
+ const wholeZoneFurnishing=(residentialDesign||publicDesign||industrialDesign)&&generationOptions.wholeZoneFurnishing!==false;
  // Select the same canonical architecture and encounter as the existing
  // generator, then retrofit its finished frontage. Parking may not change
  // mission selection, room programs, enemy/civilian positions or retries.
@@ -199,7 +204,7 @@ export function generateSite(seed:number,scale:SiteScale='standard',
    const layoutSeed=ordinaryFallback?firstLayoutSeed:seed+attempt*9973;
    const compiled=partitionMotelGuestUnits(
      compileArchitecturalSite(kind,layoutSeed,scale,subtype,
-       mission,generationOptions.expandedDoorFamilies??scale==='large',allowDiversity,spatialDesign,functionalProgram,architecturalTransitions,circulationDesign,residentialDesign,publicDesign,industrialDesign));
+       mission,generationOptions.expandedDoorFamilies??scale==='large',allowDiversity,spatialDesign,functionalProgram,architecturalTransitions,circulationDesign,residentialDesign,publicDesign,industrialDesign,wholeZoneFurnishing));
    const pilot=allowDiversity&&(generationOptions.chamferPilot??((seed>>>0)%23===13))&&
      (scale==='medium'||scale==='expanded')&&attempt<5;
    const chamfered=pilot?(selectChamferPrototype(compiled,seed+attempt*9973)??compiled):compiled;
@@ -296,13 +301,14 @@ export function generateSite(seed:number,scale:SiteScale='standard',
   // compare one real previous-policy site rather than ship a regression.
   if(circulationDesign&&measureSiteCompleteness(result).hardMobilityIssues){
    try{
-    const previous=generateSite(seed,scale,undefined,encounterContext,industrialDesign?{...generationOptions,industrialDesign:false}:publicDesign?{...generationOptions,publicDesign:false}:{...generationOptions,circulationDesign:false,residentialDesign:false,publicDesign:false});
+    const previous=generateSite(seed,scale,undefined,encounterContext,wholeZoneFurnishing?{...generationOptions,wholeZoneFurnishing:false}:industrialDesign?{...generationOptions,industrialDesign:false}:publicDesign?{...generationOptions,publicDesign:false}:{...generationOptions,circulationDesign:false,residentialDesign:false,publicDesign:false});
     if((measureSiteCompleteness(previous).hardMobilityIssues??0)<(measureSiteCompleteness(result).hardMobilityIssues??0))return previous;
    }catch{/* retain the valid modern candidate if the previous policy cannot generate */}
   }
   return result;
  }
- if(industrialDesign)return generateSite(seed,scale,undefined,encounterContext,{...generationOptions,industrialDesign:false});
+ if(wholeZoneFurnishing)return generateSite(seed,scale,undefined,encounterContext,{...generationOptions,wholeZoneFurnishing:false});
+ if(industrialDesign)return generateSite(seed,scale,undefined,encounterContext,{...generationOptions,industrialDesign:false,wholeZoneFurnishing:false});
  if(publicDesign){
   // No modern candidate passed physical access. Keep the exact prior
   // policy available; the SD6 corpus counts these explicitly as fallbacks.
