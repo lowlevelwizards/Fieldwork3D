@@ -1,0 +1,3 @@
+# B3 / UT4 — Information, observation and marking
+Build on the deployed B2 architecture. Stage A: timestamped information provenance; B: finite chemlight markers; C: reusable abstract inspection equipment; D: disclosure, lighting and radio audit; E: equipment and campaign integration; F: regression and browser acceptance.
+Annotations and limited authored game-space clues do not change LOS, navigation, objectives or recovered evidence. No real-world camera or optical procedure is modeled. One marker variant, bounded mission records, personal replay fails closed for records not authored by the selected observer. No stock is silently issued to old campaigns. Existing radio remains cosmetic and save-compatible. 
