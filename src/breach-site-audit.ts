@@ -19,6 +19,7 @@ import {measureSiteCompleteness,type CompletenessScore} from './worldgen/site-co
 import {assessSpaceQuality,type SpaceQuality} from './worldgen/space-quality.ts';
 import {auditTacticalMobility,type MobilityAudit} from './worldgen/tactical-mobility-audit.ts';
 import {assessAccessibilityClearance,type AccessibilityQuality} from './worldgen/accessibility-clearance.ts';
+import {inspectWholeZoneFurnishing} from './worldgen/whole-zone-furnishing.ts';
 import {inspectIndustrialArchitecture} from './worldgen/industrial-architecture-audit.ts';
 import {inspectPublicArchitecture} from './worldgen/public-architecture-audit.ts';
 import {inspectResidential} from './worldgen/residential-audit.ts';
@@ -57,6 +58,7 @@ export type SiteAudit={seed:number;archetype:string;layout:string;
   residentialQuality?:ReturnType<typeof inspectResidential>;
   publicQuality?:ReturnType<typeof inspectPublicArchitecture>;
   industrialQuality?:ReturnType<typeof inspectIndustrialArchitecture>;
+  wholeZoneQuality?:ReturnType<typeof inspectWholeZoneFurnishing>;
   scopedJourneys?:ScopedJourneyAudit;walkingNetwork?:WalkingNetwork;circulationTopology?:CirculationTopology;
   walkingPassages?:ReturnType<typeof inspectWalkingPassages>;
   routeFriction:RouteFriction;encounterAudit:EncounterSpatialAudit;
@@ -193,6 +195,7 @@ export function auditSite(site:Site):SiteAudit{
     ...(site.residentialDesign===1?{residentialQuality:inspectResidential(site)}:{}),
     ...(site.publicDesign===1?{publicQuality:inspectPublicArchitecture(site)}:{}),
     ...(site.industrialDesign===1?{industrialQuality:inspectIndustrialArchitecture(site)}:{}),
+    ...(site.wholeZoneFurnishing===1?{wholeZoneQuality:inspectWholeZoneFurnishing(site)}:{}),
     ...(site.circulationDesign===1?{scopedJourneys:inspectScopedJourneys(site,passable,(a,b)=>straightWorkApproach(a,b,passable)?[b]:route(a,b)),
       walkingNetwork:walkingNetwork(site),circulationTopology:inspectCirculationTopology(walkingNetwork(site)),walkingPassages:inspectWalkingPassages(site)}:{}),
     routeFriction,encounterAudit:auditEncounter(site),
