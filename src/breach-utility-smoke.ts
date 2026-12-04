@@ -1,7 +1,7 @@
 /** Fictional game-only obscuration state. No physical aerosol simulation.
  * Session owns the active regions; rendering and awareness only read them. */
 import type {Pt} from './breach-plan.ts';
-export type SmokeRegion={id:number;p:Pt;age:number};
+export type SmokeRegion={id:number;p:Pt;age:number;ownerSide?:'blue'|'red'};
 export const SMOKE_GAME_DURATION=8;
 export const SMOKE_GAME_RADIUS=30;
 export function advanceSmokeRegions(regions:readonly SmokeRegion[],dt:number):SmokeRegion[]{
