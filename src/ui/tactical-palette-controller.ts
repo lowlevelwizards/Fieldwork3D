@@ -38,7 +38,7 @@ import {selectedDoorStackFormation}
 import {selectAccessibleSecondaryMagazine} from '../secondary-timed-reload.ts';
 import {projectedTransportPatient} from '../breach-transport-controls.ts';
 import {availableFlashOrders} from './tactical-command-affordances.ts';
-import {availableThrowableOrders,availableWedgeOrders,availableChargeOrders} from '../breach-utility-budget.ts';
+import {availableThrowableOrders,availableWedgeOrders,availableChargeOrders,availableMarkerOrders} from '../breach-utility-budget.ts';
 import {contextActionChoices,type ContextAction,type ContextOptions}
   from './context-actions.ts';
 import {installPalettePointerGuard} from './palette-pointer-guard.ts';
@@ -537,6 +537,7 @@ export function createTacticalPaletteController(config:{
     resumeReason:a.interruptedDoorPlan?.reason,
     door:!!door,node:!!node,flashRemaining:availableFlashOrders(state.flashRemaining,team(state),a.id),
     smokeRemaining:smoke>0?smoke:undefined,fragRemaining:frag>0?frag:undefined,
+    markersRemaining:availableMarkerOrders(a)||undefined,
     formationEditable:!!door&&canEdit(state),
     stackFormation:door?selectedDoorStackFormation(state,door.id):'auto',
     nearMovable,nearBreakableGlass:!!nearestBashableWindow(state,at,p=>liveVisibility(state,p)),
