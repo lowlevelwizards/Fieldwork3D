@@ -236,16 +236,17 @@ function paths(){
         const path=flashTrajectory(state,a,n);
         const landing=selectedNow&&draggingNode?draggingNode:n.aimPoint;
         const points=path?.points??[n.p,landing];
-        draw.strokeStyle='#f3c67e';draw.lineWidth=2.5;
+        const utilityColor=n.utilityItem==='smoke'?'#a6bdc5':n.utilityItem==='frag'?'#d49b83':'#f3c67e';
+        draw.strokeStyle=utilityColor;draw.lineWidth=2.5;
         draw.setLineDash([5,5]);draw.beginPath();
         draw.moveTo(points[0].x,points[0].y);
         for(const p of points.slice(1))draw.lineTo(p.x,p.y);
         draw.stroke();draw.setLineDash([]);
-        draw.strokeStyle='#f0af55';draw.lineWidth=2;
+        draw.strokeStyle=utilityColor;draw.lineWidth=2;
         draw.beginPath();draw.arc(landing.x,landing.y,26,0,Math.PI*2);draw.stroke();
-        circle(landing.x,landing.y,selectedNow?11:9,'#dca053');
+        circle(landing.x,landing.y,selectedNow?11:9,utilityColor);
         draw.fillStyle='#1d2624';draw.font='600 12px "Work Sans",sans-serif';
-        draw.textAlign='center';draw.fillText('F',landing.x,landing.y+4);
+        draw.textAlign='center';draw.fillText(n.utilityItem==='smoke'?'S':n.utilityItem==='frag'?'G':'F',landing.x,landing.y+4);
       }
       // Per-node state persists into subsequent legs, not the leg arriving
       // at this node. This matches the shared orderVisualScopes contract.
