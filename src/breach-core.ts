@@ -41,7 +41,9 @@ export type Door={id:string;a:Pt;b:Pt;open:boolean;openedAt:number;
   glassIntegrity?:number;glassShatteredAt?:number;
   // Scalar fracture pose at the committed break; remains fixed when the leaf moves.
   glassBreakX?:number;glassBreakY?:number;glassBreakWidth?:number;glassBreakYaw?:number;
-  wedged?:boolean;wedgeOwnerId?:string;}
+  wedged?:boolean;wedgeOwnerId?:string;
+  /** Fictional game utility token attached to this object. */
+  chargePrepared?:boolean;}
 export type Obstacle={x:number;y:number;w:number;h:number;low?:boolean;
   /** Stable seed-authored identity; old replay/site records may omit it. */
   id?:string;
