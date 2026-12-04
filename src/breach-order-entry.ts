@@ -6,8 +6,9 @@ import {sessionWorldGeometry} from './breach-world-context.ts';
 import type {Session,TeamActor} from './breach-game.ts';
 import type {PlanNode} from './breach-plan.ts';
 import {doorCenter,type Pt} from './breach-core.ts';
-import {doorReachable,doorApproach,lockpickReachable,lockpickApproach}
+import {doorReachable,doorApproach,lockpickReachable,lockpickApproach,markDoorLatchFailed}
  from './breach-door.ts';
+import {rememberDoorObservation} from './breach-intel.ts';
 import {entryToolVerdict} from './breach-entry-tools.ts';
 import {canUseEntryTool} from './equipment-entry-tools.ts';
 import {quoteDeployedFieldUse,spendDeployedFieldItem,restoreDeployedWedge}
@@ -75,6 +76,7 @@ export function createEntryOrderHandler(port:OrderExecutionPort){
     }
     a.actionTimer+=dt;
     if(a.actionTimer<verdict.seconds+(Number.isFinite(access)?access:0))return true;
+    let recovered=false;
     if(method==='wedge'){
       if(!spendDeployedFieldItem(a,'wedge')){
         failCurrentOrder(s,a,n,'ENTRY TOOL UNAVAILABLE');return true;
@@ -85,7 +87,7 @@ export function createEntryOrderHandler(port:OrderExecutionPort){
       // The person actually retrieving the wedge may keep it, only when
       // their carried wedge tool and physical pouch still have room.
       // Never teleport an item back to a distant original owner.
-      restoreDeployedWedge(a);
+      recovered=restoreDeployedWedge(a);
       door.wedgeOwnerId=undefined;
     }
     else if(method==='pick'){
@@ -95,16 +97,16 @@ export function createEntryOrderHandler(port:OrderExecutionPort){
     }else{
       door.latchIntegrity=Math.max(-1,(door.latchIntegrity??1)-verdict.damage);
       if((door.latchIntegrity??0)<=0){
-        door.locked=false;door.jammed=false;door.heldBy=null;
-        door.forced=true;door.open=true;door.openedAt=s.seconds;
+        markDoorLatchFailed(door);door.openedAt=s.seconds;
       }
     }
+    if(a.side==='blue')rememberDoorObservation(s.intel,door);
     s.objectRevision++;
     hear(s,doorCenter(door),verdict.noise,method);
     const label=method.toUpperCase()+(method==='pick'?' · UNLOCKED':
       door.open?' · FORCED OPEN':
-      method==='wedge'?' · SECURED':method==='unwedge'?' · REMOVED':
-      ' · FRAME DAMAGED');
+      method==='wedge'?' · SECURED':method==='unwedge'?(recovered?' · RECOVERED':' · REMOVED / NO CARRY SPACE'):
+      ' · LATCH DAMAGED');
     notify(s,door.id+' '+label);battleEvent(s,'door',a,doorCenter(door),door.id+' '+label);
     pop(a);return true;
   }
