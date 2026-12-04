@@ -12,7 +12,7 @@ export type TrainingConfig={
  targetDensity:TrainingTargetDensity;doors:TrainingDoorPreset;
  lighting:LightingMode;
  /** Unscored practice only: issue rail lights without changing saved gear. */
- lightKit?:'current'|'flashlight';
+ lightKit?:'current'|'flashlight'|'portable'|'nvg'|'dual-nvg';
 };
 export const DEFAULT_TRAINING_CONFIG:Readonly<TrainingConfig>=Object.freeze({
  activity:'killhouse',layout:'hall',squadSize:4,
@@ -34,7 +34,7 @@ export function normalizeTrainingConfig(config:Partial<TrainingConfig>):Training
   doors:['open','closed','mixed'].includes(config.doors??'')?config.doors!:'closed',
   lighting:['day','evening','night','blackout','emergency'].includes(config.lighting??'')?
    config.lighting!:'day',
-  ...(config.lightKit?{lightKit:config.lightKit==='flashlight'?'flashlight' as const:
+  ...(config.lightKit?{lightKit:['flashlight','portable','nvg','dual-nvg'].includes(config.lightKit)?config.lightKit:
    'current' as const}:{})
  };
 }
