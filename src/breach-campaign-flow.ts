@@ -11,7 +11,7 @@ import {replenishCampaignFieldPieces}
 import {undoCampaignCarryGear,copyCampaignCarryLayout} from './campaign-state.ts';
 import type {CampaignMode} from './breach-app-mode.ts';
 import {CampaignScreen} from './campaign-ui.ts';
-import {team,debrief} from './breach-game.ts';
+import {team,debrief,completeSceneHandover} from './breach-game.ts';
 import {requestWithdrawal,deployedTeam,requestIndividualExtraction,requestSceneHandover} from './breach-operation-outcomes.ts';
 import {installMissingPersonRecovery} from './breach-missing-recovery.ts';
 import {personnelMedicalCompetency} from './campaign-personnel.ts';
@@ -67,7 +67,7 @@ export type CampaignFlowHooks={
  getSession:()=>Session;getSelected:()=>string;isReplaying:()=>boolean;
  siteSize:HTMLButtonElement;siteSettings:HTMLElement;briefingRoster:HTMLElement;
  handoverAnchor?:HTMLButtonElement;
- refreshHud:()=>void;randomSeed:()=>number;
+ refreshHud:()=>void;captureTerminalHandover:(session:Session)=>void;randomSeed:()=>number;
  resetContract:(job:CampaignState['contracts'][number])=>void;
  launchQuickPlay:()=>void|Promise<void>;
  launchTraining:()=>void;
@@ -203,7 +203,7 @@ function recordCompletedOperation(){
   if(!await confirmFieldworkAction({title:'Hand over scene?',message:
    'Support will assume responsibility for the secured scene, identified evidence and casualties. Unresolved custody and injuries remain in the report. You may continue searching instead.',confirmLabel:'HAND OVER SCENE'}))return;
   if(config.getSession()!==state||config.isReplaying()||config.getMode()!=='mission'||!requestSceneHandover(state)){
-   showFieldworkActionFeedback('HANDOVER NOT QUEUED — SCENE STATE CHANGED');return;
+   showFieldworkActionFeedback('HANDOVER UNAVAILABLE — SCENE STATE CHANGED');return;
   }
   showFieldworkActionFeedback(state.phase==='planning'?'HANDOVER REQUESTED — PRESS GO':'HANDOVER REQUESTED');config.refreshHud();
  });
