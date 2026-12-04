@@ -30,7 +30,7 @@ export function observerLightVisibilityGain(level:number,activeNvg:boolean|Night
  // geometric sight or range. Bright scenes retain a mild optical cost.
  const darkGain=model==='dual-tube'?.78:.66;
  const brightPenalty=model==='dual-tube'?.08:.14;
- const bright=Math.max(0,Math.min(1,(level-.67)/.33));
+ const bright=Number.isFinite(level)?Math.max(0,Math.min(1,(level-.67)/.33)):0;
  return Math.max(.3,Math.min(1,base+(1-base)*darkGain-bright*brightPenalty));
 }
 
