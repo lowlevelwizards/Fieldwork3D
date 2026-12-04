@@ -45,7 +45,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   browser:
-    if: ${{ github.event_name != 'pull_request' || startsWith(github.head_ref, 'feature/loadout-prep-') || github.head_ref == 'utility-b1-ut2' }}
+    if: ${{ github.event_name != 'pull_request' || startsWith(github.head_ref, 'feature/loadout-prep-') || github.head_ref == 'utility-b1-ut2' || github.head_ref == 'utility-b2-ut3' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
