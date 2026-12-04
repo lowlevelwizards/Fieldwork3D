@@ -141,7 +141,7 @@ export function presentFlexCuffHandoff(r:OperatorRig,p:OperatorPose,
 
 /** Abstract game utility prop; lazy, rig-owned and never grants inventory. */
 export function presentChargeUtilityHandoff(r:OperatorRig,p:OperatorPose,allowed:boolean):void{
- const action=allowed&&p.equipmentInteraction?.item==='door-charge'?p.equipmentInteraction:null;
+ const action=allowed&&(p.equipmentInteraction?.item==='door-charge'||p.equipmentInteraction?.item==='chem-light')?p.equipmentInteraction:null;
  const show=!!action&&sampleEquipmentGesture(action).inHand;
  let marker=r.root.userData.fieldworkChargeUtility as THREE.Mesh|undefined;
  if(show&&!marker){
@@ -149,5 +149,5 @@ export function presentChargeUtilityHandoff(r:OperatorRig,p:OperatorPose,allowed
   marker.name='fieldwork-held-utility';r.arms[0].hand.add(marker);
   marker.position.set(0,-3,0);r.root.userData.fieldworkChargeUtility=marker;
  }
- if(marker)marker.visible=show;
+ if(marker){marker.visible=show;marker.scale.set(action?.item==='chem-light'?.45:1,action?.item==='chem-light'?.45:1,action?.item==='chem-light'?2:1);}
 }
