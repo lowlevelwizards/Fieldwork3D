@@ -30,7 +30,7 @@ export function liveAudioCuesForEvent(event:string):LiveAudioCue[]{
   if(event==='FRAG EFFECT COMPLETE')cues.push({id:'utility.frag_effect',scale:.65,fallback:[110,.2,true]});
   if(event.includes('RELOADED'))
     cues.push({id:'equipment.reload',scale:1,fallback:[280,.09]});
-  if(/(?:FLASH|SMOKE|FRAG) OUT$/.test(event))
+  if(event.includes('FLASH OUT')||/(?:SMOKE|FRAG) OUT$/.test(event))
     cues.push({id:'equipment.flash_throw',scale:1,fallback:[420,.07]});
   if(event.includes('SURRENDERED'))
     cues.push({id:'people.surrender',scale:1,fallback:[210,.22]});
