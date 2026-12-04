@@ -151,6 +151,7 @@ import {preOpenDoorCandidate} from './breach-preopen-contact.ts';
 import {validateThrow} from './breach-flash.ts';
 import {footAnchorReachable} from './breach-navigation.ts';
 import {createOperatorRig,poseOperator,type OperatorRig} from './breach-operator-rig.ts';
+import {operatorAccent} from './breach-operator-accent.ts';
 import {armedPrecontactStyle} from './breach-idle-life.ts';
 import {hostilePhysicalityAt} from './breach-hostile-physicality.ts';
 import {WEAPONS} from './breach-combat.ts';
@@ -812,6 +813,7 @@ export class TacticalScene3D{
     beam:THREE.Mesh;beamLast:{x:number;y:number;yaw:number;tick:number}|null;
     pack:THREE.Mesh;
     weapon:THREE.Group;status:THREE.Mesh;physical:OperatorRig;
+    selectionRing:THREE.Mesh<THREE.RingGeometry,THREE.MeshBasicMaterial>|null;
     contactShadows:THREE.Mesh[]}>();
   private beamBlockerTick=-1;private beamBlockerSite=-1;
   private beamBlockerRevision=-1;private beamBlockerSignature='';
@@ -1327,6 +1329,10 @@ export class TacticalScene3D{
     const actor=this.actors.get(id);
     if(!actor||actor.side==='blue')return;
     this.scene.remove(actor.root,actor.status,actor.beam);
+    if(actor.selectionRing){
+      this.scene.remove(actor.selectionRing);
+      actor.selectionRing.geometry.dispose();actor.selectionRing.material.dispose();
+    }
     this.contactShadowBatch.unregister(id);
     // The flash is scene-owned, not part of the retired rig's resource tree.
     actor.flash.removeFromParent();
@@ -1384,6 +1390,7 @@ export class TacticalScene3D{
     this.beamBlockers=[];
     for(const actor of this.actors.values()){
       actor.beam.visible=false;actor.beamLast=null;
+      if(actor.selectionRing){actor.selectionRing.visible=false;actor.selectionRing.material.opacity=.13;}
     }
     this.grassPreview?.dispose();this.grassPreview=null;
     this.bushPreview?.dispose();this.bushPreview=null;
@@ -1989,11 +1996,21 @@ export class TacticalScene3D{
     root.userData.fieldworkRenderCategory='operator';
     status.rotation.x=-Math.PI/2;status.visible=false;
     this.scene.add(root,status);
+    // A thin, depth-tested squad accent follows the ground, not the screen.
+    const selectionRing=a.side==='blue'?new THREE.Mesh(
+      new THREE.RingGeometry(12,13.4,40),new THREE.MeshBasicMaterial({
+        color:operatorAccent(a.id),transparent:true,opacity:.13,
+        depthWrite:false,side:THREE.DoubleSide,toneMapped:false})):null;
+    if(selectionRing){
+      selectionRing.rotation.x=-Math.PI/2;selectionRing.visible=false;
+      selectionRing.userData.fieldworkRenderCategory='operator-effects';
+      this.scene.add(selectionRing);
+    }
     // Subtle cheap foot-contact shadows complement the real shadow map on
     // small mobile screens, where the filtered shadow can otherwise vanish.
     const contactShadows=this.contactShadowBatch.register(a.id);
     this.actors.set(a.id,{side:a.side,root,flash,pack,weapon,status,
-      beam,beamLast:null,physical,contactShadows});
+      beam,beamLast:null,physical,contactShadows,selectionRing});
   }
   /** Draw exactly the prepared scene without re-running poses, fog or AI. */
   drawPreparedColdFrame():boolean{
@@ -2628,6 +2645,13 @@ export class TacticalScene3D{
       object.root.visible=visible;
       const hitTime=s.seconds-actor.lastHitAt;
       const down=actor.health<=0;
+      if(object.selectionRing){
+        object.selectionRing.visible=visible&&!down&&!this.photoClean&&
+          !replay&&!replayDisclosurePolicy&&!bodycamAudition&&!physicalDirector;
+        const opacity=actor.id===selected?.31:.13;
+        object.selectionRing.material.opacity+=
+          (opacity-object.selectionRing.material.opacity)*(1-Math.exp(-12*Math.max(0,dt)));
+      }
       object.status.visible=!this.photoClean&&object.root.visible&&
         !down&&(hitTime>=0&&hitTime<.28);
       if(object.status.visible){
@@ -2648,6 +2672,7 @@ export class TacticalScene3D{
       // Presentation samples do not alter authoritative collision or shot state.
       const posePrepStart=this.profileSceneUpdate?performance.now():0;
       const drawActor=interpolatedActor(actor,renderFrame);
+      if(object.selectionRing) object.selectionRing.position.set(drawActor.x,.95,drawActor.z);
       // Only an actual reciprocal GO-time carrier may lift or reorient a
       // downed body. Live and replay use their sampled actor roster.
       const transport=downedTransportPresentation(actor,s.operators);
