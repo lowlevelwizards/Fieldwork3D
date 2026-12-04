@@ -8,7 +8,11 @@ import {FIELD_ITEMS,initialFieldInventory,fieldQuantity,replaceFieldQuantity,typ
 import {loadMovementScale,totalEquipmentMass,type LoadoutSlot} from '../../equipment-loadouts.ts';
 import {equipmentRoleHint,equipmentKitHint} from '../../equipment-gameplay-role.ts';
 import {quoteCampaignOperatorRefill} from '../../equipment-campaign-squad-refill.ts';
-import {kitMedicalSupplies,medicalSupplyCount} from '../../equipment-medical-supplies.ts';
+import {GLOCK_APPEARANCE_REFERENCES,type GlockAppearanceId} from '../../weapons/geometry/glock-family-silhouettes.ts';
+import {SECONDARY_CAPACITY,secondaryRoundTotal,SECONDARY_MASS_KG} from '../../secondary-equipment.ts';
+import {equipCampaignSecondary,setCampaignPrimaryRounds,setCampaignSecondaryRounds,setCampaignMedicalQuantities,primaryAmmoTarget,secondaryAmmoTarget} from '../../equipment-campaign-quick-prep.ts';
+import {dispatchPilotUnclassifiedEditingEnabled} from '../../dispatch-campaign-eligibility.ts';
+import {kitMedicalSupplies,medicalSupplyCount,MEDICAL_SUPPLY_DEFINITIONS,type FieldMedicalSupplies,type MedicalSupplyId} from '../../equipment-medical-supplies.ts';
 import {armorGameplayProfile} from '../../equipment-armor.ts';
 import {fieldworkSelect} from '../fieldwork-select.ts';
 import {uiNode as node} from '../dom-elements.ts';
@@ -18,6 +22,10 @@ type QuickKitActions={
  equipCatalogWeapon:(id:string,serial:string)=>void;
  equipGear:(id:string,slot:LoadoutSlot,item:string)=>void;
  equipFieldInventory:(id:string,inventory:FieldInventory)=>void;
+ equipSecondary?:(id:string,model:GlockAppearanceId|null)=>void;
+ setPrimaryRounds?:(id:string,total:number)=>void;
+ setSecondaryRounds?:(id:string,total:number)=>void;
+ setMedicalQuantities?:(id:string,desired:FieldMedicalSupplies)=>void;
  resupply:(id:string)=>void;
  resupplyMedical:(id:string)=>void;
  resupplyField:(id:string)=>void;
@@ -72,14 +80,24 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
     return rows.map(o=>o.disabled?{...o,hint:o.hint+' · Not eligible or does not fit'}:o);},
    onChange:value=>actions.equipGear(p.id,slot,value)}));
  }
- // Campaign secondary ownership is not a standalone Studio issue path.
- // Display saved equipment without minting a new weapon or ammunition.
  const secondary=p.loadout.secondary;
- const sidearm=node('div','campaign-quick-kit-field');
- sidearm.append(node('small','','SECONDARY'),node('span','campaign-quick-kit-readonly',
-  secondary?.weapon?secondary.weapon.replace(/^glock-/,'Glock ').replace(/-/g,' '):'Not issued'),
-  node('small','','Campaign sidearm issue unavailable'));
- grid.append(sidearm);
+ const sidearmId=secondary?.weapon??'none';
+ const sidearmLabel=GLOCK_APPEARANCE_REFERENCES.find(m=>m.id===sidearmId)?.name??'Not issued';
+ field('SECONDARY',fieldworkSelect({
+  label:'Change secondary for '+p.callsign,value:sidearmId,
+  choices:[{value:sidearmId,label:sidearmLabel}],controlledLabel:true,
+  choicesOnOpen:()=>[
+   {value:'none',label:'None',hint:'Return issued sidearm rounds to HQ',
+    disabled:sidearmId!=='none'&&equipCampaignSecondary(c,p.id,null,actions.carryMode)===c},
+   ...GLOCK_APPEARANCE_REFERENCES.map(model=>{
+    const disabled=model.id!==sidearmId&&equipCampaignSecondary(c,p.id,model.id,actions.carryMode)===c;
+    return {value:model.id,label:model.name,disabled,
+     hint:model.id===sidearmId?'Equipped':disabled?(!dispatchPilotUnclassifiedEditingEnabled(c)?'Not in current campaign catalog':'Requires compatible carry space'):
+      SECONDARY_MASS_KG[model.id].toFixed(2)+' kg · '+SECONDARY_CAPACITY[model.id]+' round capacity · issued empty'};
+   })],
+  onChange:value=>actions.equipSecondary?.(p.id,value==='none'?null:value as GlockAppearanceId)
+ }));
+ if(!actions.equipSecondary)grid.lastElementChild?.querySelector('button')?.setAttribute('disabled','');
  const inventory=p.loadout.fieldInventory??initialFieldInventory(p.loadout);
  for(const kind of ['flashbang','wedge'] as const){
   if(kind==='wedge'&&p.loadout.slots.utility!=='utility-wedge')continue;
@@ -118,7 +136,74 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   !!refill?.medicalIssued,()=>actions.resupplyMedical(p.id));
  if(refill?.wedgesWanted)issue('UTILITY REFILL','Restore '+refill.wedgesIssued+' / '+refill.wedgesWanted+' wedges',
   refill.wedgesIssued>0,()=>actions.resupplyField(p.id));
- root.append(grid,node('small','campaign-note',totalEquipmentMass(p.loadout,p.weaponConfiguration).toFixed(1)+' kg · '+equipmentKitHint(p.weapon,p.loadout,p.weaponConfiguration,p.skills.handling)));
+ // Common actions stay visible; exact quantities are an optional inline panel.
+ const quantities=node('details','campaign-quick-kit-quantities');
+ quantities.append(node('summary','','ADJUST QUANTITIES'));
+ const quantityGrid=node('div','campaign-quick-kit-grid');
+ const amount=(label:string,current:number,max:number,quote:(n:number)=>boolean,apply:(n:number)=>void)=>{
+  const row=node('div','campaign-quick-kit-field');
+  const title=node('label','',label);
+  const input=node('input','campaign-quick-kit-amount');
+  input.type='number';input.inputMode='numeric';input.min='0';input.max=String(max);
+  input.step='1';input.value=String(current);input.disabled=locked;
+  input.setAttribute('aria-label',label+' for '+p.callsign);title.append(input);
+  const applyButton=node('button','campaign-quick-kit-refill','Apply');
+  applyButton.type='button';applyButton.disabled=true;
+  const status=node('small','','');
+  const update=()=>{
+   const count=input.valueAsNumber;
+   const valid=Number.isSafeInteger(count)&&count>=0&&count<=max;
+   const changed=valid&&count!==current;
+   const ok=changed&&quote(count);
+   applyButton.disabled=locked||!ok;
+   status.textContent=!valid?'Enter a valid quantity':!changed?'Current issue':!ok?'Stock or carry limit':
+    count>current?'Issue '+(count-current)+' from HQ':'Return '+(current-count)+' to HQ';
+  };
+  input.addEventListener('input',update);applyButton.addEventListener('click',()=>{
+   if(!applyButton.disabled&&quote(input.valueAsNumber))apply(input.valueAsNumber);
+  });
+  row.append(title,applyButton,status);quantityGrid.append(row);
+ };
+ if(actions.setPrimaryRounds)amount('Primary rounds',p.magazine+p.reserve,
+  Math.max(p.magazine+p.reserve,primaryAmmoTarget(p)),
+  n=>setCampaignPrimaryRounds(c,p.id,n,actions.carryMode)!==c,n=>actions.setPrimaryRounds?.(p.id,n));
+ if(secondary?.weapon&&actions.setSecondaryRounds){
+  const carried=secondaryRoundTotal(secondary);
+  amount('Secondary rounds',carried,Math.max(carried,secondaryAmmoTarget(p)),
+   n=>setCampaignSecondaryRounds(c,p.id,n,actions.carryMode)!==c,n=>actions.setSecondaryRounds?.(p.id,n));
+  const target=Math.max(carried,Math.min(secondaryAmmoTarget(p),carried+c.supplies.ammo));
+  issue('SECONDARY AMMUNITION',carried+' carried · '+(target>carried?'Refill '+(target-carried):'Ready / no stock'),
+   target>carried&&setCampaignSecondaryRounds(c,p.id,target,actions.carryMode)!==c,()=>actions.setSecondaryRounds?.(p.id,target));
+ }
+ if(capacity&&actions.setMedicalQuantities){
+  const limits=kitMedicalSupplies(p.loadout);
+  const draft:FieldMedicalSupplies={...p.medicalSupplies};
+  const medPanel=node('div','campaign-quick-kit-medical');
+  const kinds=(Object.keys(limits) as MedicalSupplyId[]).filter(k=>limits[k]>0);
+  const apply=node('button','campaign-quick-kit-refill','Apply medical quantities');
+  apply.type='button';apply.disabled=true;
+  const status=node('small','','Increasing supplies uses one HQ pack.');
+  const update=()=>{
+   const changed=kinds.some(k=>draft[k]!==p.medicalSupplies[k]);
+   const cost=kinds.some(k=>draft[k]>p.medicalSupplies[k]);
+   const ok=setCampaignMedicalQuantities(c,p.id,draft)!==c;
+   apply.disabled=locked||!ok;
+   status.textContent=!changed?'Current issue':!ok?'Stock or kit limit':
+    cost?'Issue from one HQ pack · unused supplies not credited':'Remove supplies · no HQ pack refund';
+  };
+  for(const kind of kinds){
+   const label=node('label','',MEDICAL_SUPPLY_DEFINITIONS[kind].name);
+   const input=node('input','campaign-quick-kit-amount');
+   input.type='number';input.inputMode='numeric';input.min='0';input.max=String(limits[kind]);
+   input.step='1';input.value=String(draft[kind]);input.disabled=locked;
+   input.addEventListener('input',()=>{draft[kind]=input.valueAsNumber;update();});
+   label.append(input);medPanel.append(label);
+  }
+  apply.addEventListener('click',()=>{if(!apply.disabled)actions.setMedicalQuantities?.(p.id,{...draft});});
+  medPanel.append(apply,status);quantityGrid.append(medPanel);
+ }
+ quantities.append(quantityGrid);
+ root.append(grid,quantities,node('small','campaign-note',totalEquipmentMass(p.loadout,p.weaponConfiguration).toFixed(1)+' kg · '+equipmentKitHint(p.weapon,p.loadout,p.weaponConfiguration,p.skills.handling)));
  if(locked)root.append(node('p','campaign-note','Equipment locked during active deployment.'));
  return root;
 }
