@@ -38,9 +38,9 @@ export function createEntryOrderHandler(port:OrderExecutionPort){
   if(n.kind==='tool'){
     const door=s.doors.find(door=>door.id===n.doorId);
     const method=n.toolMethod;
-    const wedge=method==='wedge'?quoteDeployedFieldUse(a,'wedge'):null;
+    const field=method==='wedge'?quoteDeployedFieldUse(a,'wedge'):method==='prepare-charge'?quoteDeployedFieldUse(a,'door-charge'):null;
     if(!door||!method||!canUseEntryTool(a.equipment,method)||
-       (wedge&&!wedge.available)){
+       (field&&!field.available)){
       failCurrentOrder(s,a,n,'ENTRY TOOL UNAVAILABLE');return true;
     }
     // Pick the actual handle from a reachable stance; a position near
@@ -67,8 +67,8 @@ export function createEntryOrderHandler(port:OrderExecutionPort){
       a.lastDoorMethod='open';}
     // Tool retrieval from a backpack or inaccessible overflow is slower
     // than a belt mount. Wedge removal still uses the required tool.
-    const access=wedge?wedge.accessSeconds:
-      method==='pick'||method==='unwedge'?0:deployedEquipmentAccess(a,'utility');
+    const access=field?field.accessSeconds:
+      method==='pick'||method==='unwedge'||method==='activate-charge'?0:deployedEquipmentAccess(a,'utility');
     if(a.unifiedCarry&&!Number.isFinite(access)){failCurrentOrder(s,a,n,'ENTRY TOOL STORAGE UNAVAILABLE');return true;}
     // A hit interrupts fine hand manipulation without consuming a tool.
     if(method==='pick'&&s.seconds-a.lastHitAt<.35){
@@ -77,7 +77,13 @@ export function createEntryOrderHandler(port:OrderExecutionPort){
     a.actionTimer+=dt;
     if(a.actionTimer<verdict.seconds+(Number.isFinite(access)?access:0))return true;
     let recovered=false;
-    if(method==='wedge'){
+    if(method==='prepare-charge'){
+      if(!spendDeployedFieldItem(a,'door-charge')){failCurrentOrder(s,a,n,'UTILITY UNAVAILABLE');return true;}
+      door.chargePrepared=true;
+    }else if(method==='activate-charge'){
+      // Abstract game-state transition only. No explosive physics or injury model.
+      markDoorLatchFailed(door);door.openedAt=s.seconds;
+    }else if(method==='wedge'){
       if(!spendDeployedFieldItem(a,'wedge')){
         failCurrentOrder(s,a,n,'ENTRY TOOL UNAVAILABLE');return true;
       }
@@ -103,7 +109,7 @@ export function createEntryOrderHandler(port:OrderExecutionPort){
     if(a.side==='blue')rememberDoorObservation(s.intel,door);
     s.objectRevision++;
     hear(s,doorCenter(door),verdict.noise,method);
-    const label=method.toUpperCase()+(method==='pick'?' · UNLOCKED':
+    const label=method==='prepare-charge'?'UTILITY PREPARED':method==='activate-charge'?'UTILITY COMPLETE':method.toUpperCase()+(method==='pick'?' · UNLOCKED':
       door.open?' · FORCED OPEN':
       method==='wedge'?' · SECURED':method==='unwedge'?(recovered?' · RECOVERED':' · REMOVED / NO CARRY SPACE'):
       ' · LATCH DAMAGED');
