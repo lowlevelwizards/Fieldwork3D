@@ -98,7 +98,7 @@ export function advanceSimulationMotion(s:Session,h:number,
     // One ordered live-body collection for all civilian occupancy queries.
     // No chained filter/spread arrays per authoritative 60Hz tick. Read
     // positions live, so earlier civilians moving this tick still matter.
-    const nearby:Array<{id:string;p:Pt;side?:string}>=[];
+    const nearby:Array<{id:string;p:Pt;side?:string;surrendered?:boolean;restrained?:boolean;state?:string}>=[];
     for(const a of s.operators)if(a.health>0)nearby.push(a);
     for(const c of s.civilians)if(c.health>0)nearby.push(c);
     // These callbacks do not capture an individual civilian and can be
@@ -121,7 +121,8 @@ export function advanceSimulationMotion(s:Session,h:number,
     // bodies remain hard obstructions for a rescued follower.
     let escortSoftBlueTraffic=false;
     const occupied=(p:Pt,id:string)=>nearby.some(a=>
-      a.id!==id&&!(escortSoftBlueTraffic&&a.side==='blue')&&
+      a.id!==id&&!a.surrendered&&!a.restrained&&
+      !(escortSoftBlueTraffic&&(a.side==='blue'||a.side===undefined))&&
       withinSquared(a.p,p,400));
     const sensoryCommon={
       noise:s.noise,people:s.operators,doors:s.doors,walls:currentWorld.walls,

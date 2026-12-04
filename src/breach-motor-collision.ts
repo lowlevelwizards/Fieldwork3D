@@ -99,19 +99,23 @@ export function resolveMotorCollision(
     if(b===a||b.health<=0)continue;
     const dx=b.p.x-move.x,dy=b.p.y-move.y;
     const gapSq=dx*dx+dy*dy;
-    if(b.side!==a.side){
+    if(b.side!==a.side&&!b.surrendered&&!b.restrained&&!a.surrendered&&!a.restrained){
       if(!blocking&&gapSq<121)blocking=b;
     }else if(!narrowApproach&&gapSq<steerRadiusSq)
       needsFriendlySteering=true;
   }
   // Teammates remain soft traffic. Passage reservations own narrow doors,
   // so a cosmetic sidestep must not steer the queue into the moving leaf.
+  if(a.side==='blue'&&!narrowApproach&&s.civilians.some(c=>c.health>0&&
+    d(c.p,move)<steerRadius))needsFriendlySteering=true;
   let desiredMove=move;
   if(needsFriendlySteering){
     const friendlyPositions:Pt[]=[];
     for(const b of s.operators)
-      if(b!==a&&b.health>0&&b.side===a.side)
+      if(b!==a&&b.health>0&&(b.side===a.side||b.surrendered||b.restrained))
         friendlyPositions.push(b.p);
+    if(a.side==='blue')for(const c of s.civilians)
+      if(c.health>0&&!c.carriedById)friendlyPositions.push(c.p);
     desiredMove=friendlyPassingStep(a.p,move,next,friendlyPositions,
       (from,to)=>a.squeeze?sweptProfileClear(from,to,s.doors,
         a.squeezeYaw,'squeeze',world):sweptBodyClear(from,to,s.doors,OPERATOR_RADIUS,world));
@@ -559,7 +563,7 @@ export function resolveMotorCollision(
     recoveryAction(blocking?'actor':a.lastBlocker,a.blockedTime,
       s.seconds-a.lastNavRepairAt,a.recoveryAttempts)==='detour'){
     const candidate=localDetour(a.p,next,s.doors,s.operators
-      .filter(o=>o!==a&&o.health>0).map(o=>o.p),8,world);
+      .filter(o=>o!==a&&o.health>0&&!o.surrendered&&!o.restrained).map(o=>o.p),8,world);
     // C1: only adopt a furniture detour with a valid next leg.
     // Motel 31149 was cycling between grid 280 and a blocked 312 waypoint;
     // these two microsteps made no goalward progress but reset blockedTime.
@@ -606,7 +610,7 @@ export function resolveMotorCollision(
     a.lastNavRepairAt=s.seconds;
     const opponents:Pt[]=[];
     for(const peer of s.operators)
-      if(peer!==a&&peer.health>0&&peer.side!==a.side)
+      if(peer!==a&&peer.health>0&&peer.side!==a.side&&!peer.surrendered&&!peer.restrained)
         opponents.push(peer.p);
     const candidate=localDetour(a.p,next,s.doors,opponents,
       OPERATOR_RADIUS,world);
@@ -653,7 +657,7 @@ export function resolveMotorCollision(
     a.blockedTime+=dt;
     a.lastBlocker=blockedStepCause(
       diagnoseMovement(a.p,desiredMove,s.doors,
-        s.operators.filter(b=>b!==a&&b.side!==a.side&&b.health>0)
+        s.operators.filter(b=>b!==a&&b.side!==a.side&&b.health>0&&!b.surrendered&&!b.restrained)
         .map(b=>b.p),8,world).blocker,!!blocking,closed);
     // D3.15B4: the world A* may give a coarse-swept straight leg whose
     // FIRST 0.3-unit real motor step catches a furniture corner. Do not

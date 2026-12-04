@@ -43,7 +43,7 @@ export function negotiateMotorPassage(
      !a.traversal&&!a.traversalPending){
     const retreatKey=(a.plan[0]?.id??'motor')+':'+a.routeGoalKey;
     if(a.passageRetreatKey!==retreatKey){
-     const traffic:PassageActor[]=s.operators.map(unit=>{
+     const traffic:PassageActor[]=s.operators.filter(unit=>unit===a||(!unit.surrendered&&!unit.restrained)).map(unit=>{
       const order=unit.plan[0];
       const traveling=!!order&&
         (order.kind==='move'||order.kind==='pie')&&

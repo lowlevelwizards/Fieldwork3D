@@ -11,6 +11,8 @@ export type MotionProposal={
  id:string;side:Side|'neutral';from:Pt;to:Pt;alive:boolean;
  /** An incapacitated carried actor is positioned by the carrier. */
  carried?:boolean;
+ /** Submitted or cooperative people are soft traffic, not combatants. */
+ passive?:true;
 };
 export type MotionDecision={id:string;point:Pt;blocked:'geometry'|'actor'|null};
 const dist=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -68,6 +70,8 @@ export function resolveMovementFrame(
  for(let i=0;i<ordered.length;i++)for(let j=i+1;j<ordered.length;j++){
   const a=ordered[i],b=ordered[j];
   if(a.side===b.side&&a.side!=='neutral')continue;
+  if((a.passive&&(b.side==='blue'||b.passive||b.side==='neutral'))||
+     (b.passive&&(a.side==='blue'||a.passive||a.side==='neutral')))continue;
   // An unarmed, ambulatory civilian is soft traffic to the friendly squad.
   // Normal civilian navigation still avoids occupied space, and armed
   // opponents plus neutral-vs-neutral encounters retain hard collision.

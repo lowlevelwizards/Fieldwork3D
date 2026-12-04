@@ -27,11 +27,14 @@ export function buildMotionFrameProposals(
  const proposals:MotionProposal[]=[];
  for(const a of operators)proposals.push({
    id:a.id,side:a.side,from:origins.get(a.id)??a.p,
-   to:a.p,alive:a.health>0,carried:!!a.carriedById
+   to:a.p,alive:a.health>0,carried:!!a.carriedById,
+   ...(a.surrendered||a.restrained?{passive:true as const}:{})
  });
  for(const c of civilians)proposals.push({
    id:c.id,side:'neutral',from:origins.get(c.id)??c.p,
-   to:c.p,alive:c.health>0||!!c.carriedById,carried:!!c.carriedById
+   to:c.p,alive:c.health>0||!!c.carriedById,carried:!!c.carriedById,
+   ...(c.restrained||c.state==='compliant'||c.state==='escorted'||
+      c.state==='incapacitated'?{passive:true as const}:{})
  });
  return proposals;
 }
