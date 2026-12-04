@@ -23,6 +23,8 @@ import type {ReplayActorIdentity} from '../breach-replay-manifest.ts';
 import type * as THREE from 'three';
 import type {MissionRecorder} from '../breach-replay.ts';
 import {activeRangeDiagnostic,rangeDiagnosticLabel,rangeTrialLabel,type RangeTrial} from '../equipment-training-diagnostics.ts';
+import {setSquadIllumination} from '../breach-tactical-control-commands.ts';
+import {issuedNightVision} from '../equipment-loadouts.ts';
 import {lightControlState} from '../equipment-weapon-light-ui.ts';
 import {nvgControlState,nvgOperational} from '../equipment-night-vision.ts';
 import type {ViewMode} from '../breach-3d.ts';
@@ -649,6 +651,17 @@ export function createTacticalHudController(
   // The green treatment never generates sight/fog evidence.
   document.body.classList.toggle('nvg-selected-view',
    !replaying&&nvgOperational(friendly.find(a=>a.id===selected)));
+  const opticActor=friendly.find(a=>a.id===selected);
+  document.body.classList.toggle('nvg-dual-view',!replaying&&nvgOperational(opticActor)&&issuedNightVision(opticActor?.equipment)==='dual-tube');
+  document.body.classList.toggle('nvg-dark-view',!replaying&&nvgOperational(opticActor)&&['night','blackout','emergency'].includes(state.lightingMode));
+  for(const b of ui.siteSettings.querySelectorAll<HTMLButtonElement>('[data-squad-illumination]')){
+   const device=b.dataset.squadIllumination;
+   const on=b.dataset.on==='true';
+   b.disabled=replaying||!friendly.some(a=>{
+    const control=device==='light'?lightControlState(a,state.phase,replaying):nvgControlState(a,state.phase,replaying);
+    return !control.disabled&&control.pressed!==on;
+   });
+  }
   const brief=operationBriefing(state);
   renderPhase({
     phase:state.phase,started:state.started,replaying,seconds:state.seconds,
@@ -962,6 +975,17 @@ nvgButton.addEventListener('click',()=>{
 });
 if(actionCluster)actionCluster.before(nvgButton);
 else tacticalBar?.append(nvgButton);
+const illuminationControls=document.createElement('fieldset');
+illuminationControls.className='field-squad-illumination';
+const illuminationLegend=document.createElement('legend');illuminationLegend.textContent='SQUAD ILLUMINATION';illuminationControls.append(illuminationLegend);
+for(const [device,on,label] of [['light',true,'All lights on'],['light',false,'All lights off'],['nvg',true,'All NVGs down'],['nvg',false,'All NVGs up']] as const){
+ const b=document.createElement('button');b.type='button';b.textContent=label;
+ b.dataset.squadIllumination=device;b.dataset.on=String(on);
+ b.addEventListener('click',()=>{if(port.replaying)return;
+  if(setSquadIllumination(port.state,device,on))port.audio.playOrderCue('equipment.flashlight_click');
+  port.updateHud();});illuminationControls.append(b);
+}
+port.ui.siteSettings.append(illuminationControls);
 const leaveRangeButton=document.createElement('button');
 leaveRangeButton.type='button';leaveRangeButton.textContent='LEAVE TEST RANGE';
 leaveRangeButton.dataset.equipmentRangeExit='';
