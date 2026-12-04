@@ -5,6 +5,11 @@ on:
       - 'src/breach-main.ts'
       - 'src/ui/tactical-hud-controller.ts'
       - 'src/ui/tactical-palette-controller.ts'
+      - 'src/ui/utility-preparation.ts'
+      - 'src/ui/automatic-carry-editor.ts'
+      - 'src/ui/field-gadget-editor.ts'
+      - 'src/ui/tactical-command-affordances.ts'
+      - 'tests/utility-release-a.test.mjs'
       - 'tests/tactical-hud-palette-controller-step7.test.mjs'
       - '.github/workflows/breach-tactical-hud-step7-critical.yml'
   workflow_dispatch:
@@ -26,6 +31,7 @@ jobs:
       - name: Context commands, placement, feedback and gesture regressions
         run: |
           node --experimental-strip-types --test \
+            tests/utility-release-a.test.mjs \
             tests/tactical-hud-palette-controller-step7.test.mjs \
             tests/breach-canvas-gestures.test.mjs \
             tests/breach-context-placement.test.mjs \
