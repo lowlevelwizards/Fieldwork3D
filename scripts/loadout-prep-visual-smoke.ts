@@ -10,7 +10,7 @@ import {setEquipmentChoice} from '../src/equipment-loadouts.ts';
 import {createFieldGadgetEditor} from '../src/ui/field-gadget-editor.ts';
 let campaign=newCampaign(73);
 // Explicit fixture reserves; never grant stock to a shipping campaign.
-campaign={...campaign,supplies:{...campaign.supplies,smoke:2,frag:2}};
+campaign={...campaign,supplies:{...campaign.supplies,smoke:2,frag:2,'door-charge':2}};
 campaign=acceptContract(campaign,campaign.contracts[0].id);
 campaign={...campaign,operators:campaign.operators.map(o=>({...o,magazines:[]}))};
 let preparing=true;
@@ -28,7 +28,7 @@ Object.assign(window,{loadoutPrepSmoke:{
  stop:()=>{preparing=false;},
  start:()=>{preparing=true;},
  close:mount.close,
- utility:(id:string,item:'smoke'|'frag')=>({stock:campaign.supplies[item]??0,
+ utility:(id:string,item:'smoke'|'frag'|'door-charge')=>({stock:campaign.supplies[item]??0,
   carried:campaign.operators.find(o=>o.id===id)?.loadout.fieldInventory?.stacks.filter(s=>s.itemId===item).reduce((n,s)=>n+s.quantity,0)??0}),
  flash:(id:string)=>campaign.operators.find(o=>o.id===id)
   ?.loadout.fieldInventory?.stacks.filter(s=>s.itemId==='flashbang')
