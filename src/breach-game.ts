@@ -1817,6 +1817,22 @@ export function toggling(s:Session){
     s.phase='running';s.started=true;
   }else if(s.phase==='running'){s.phase='planning';s.timesPaused++;}
 }
+/** Commit confirmed on-site custody without advancing the simulation clock.
+ * The fixed tick and explicit paused/live confirmation share one authority. */
+export function completeSceneHandover(s:Session,allowPaused=false):boolean{
+  if(!s.handoverRequested)return false;
+  const ready=canHandOverScene(s,allowPaused);
+  s.handoverRequested=false;
+  if(!ready){
+    notify(s,'HANDOVER UNAVAILABLE — CONTINUE OPERATION');
+    return false;
+  }
+  s.handoverCompleted=true;s.mission='done';s.phase='won';
+  s.report=['OPERATION COMPLETE','SCENE HANDED OVER','SUPPORT ASSUMES RESPONSIBILITY'];
+  notify(s,'SCENE HANDED OVER — OPERATION COMPLETE');
+  battleEvent(s,'objective',null,s.scenario.objective,'SCENE HANDED OVER');
+  return true;
+}
 export function notify(s:Session,event:string){
   // Each emission is a distinct sound opportunity, even when the display
   // text is identical to the preceding narrative entry. Keep memory bounded.
@@ -2240,18 +2256,7 @@ function mission(s:Session,dt:number){
   }
   // Dispatch support takes custody on site only after the authored objective
   // and actual scene security. Special missing-person recovery still requires transport.
-  if(s.handoverRequested){
-    const ready=canHandOverScene(s);
-    s.handoverRequested=false;
-    if(ready){
-      s.handoverCompleted=true;s.mission='done';s.phase='won';
-      s.report=['OPERATION COMPLETE','SCENE HANDED OVER','SUPPORT ASSUMES RESPONSIBILITY'];
-      notify(s,'SCENE HANDED OVER — OPERATION COMPLETE');
-      battleEvent(s,'objective',null,s.scenario.objective,'SCENE HANDED OVER');
-      return;
-    }
-    notify(s,'HANDOVER UNAVAILABLE — CONTINUE OPERATION');
-  }
+  if(s.handoverRequested&&completeSceneHandover(s))return;
   // Match each rescue person with the real owner of their current custody.
   const validRescueCustody=(a:TeamActor)=>!s.rescue||
     (rescuePerson?
