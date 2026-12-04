@@ -26,6 +26,8 @@ export function liveAudioCuesForEvent(event:string):LiveAudioCue[]{
     cues.push({id:'doors.kick',scale:1,fallback:[90,.25,true]});
   if(event.includes('FLASH DETONATED'))
     cues.push({id:'combat.flash',scale:1,fallback:[1350,.65,true]});
+  if(event.endsWith('LOCATION MARKED'))cues.push({id:'equipment.location_marked',scale:.45,fallback:[380,.08]});
+  if(event.includes(' INSPECTION · '))cues.push({id:'equipment.inspection_recorded',scale:.45,fallback:[520,.1]});
   if(event.endsWith('UTILITY PREPARED'))cues.push({id:'equipment.utility_ready',scale:.5,fallback:[380,.08]});
   if(event.endsWith('UTILITY COMPLETE'))cues.push({id:'equipment.utility_complete',scale:.65,fallback:[160,.16]});
   if(event==='SMOKE ACTIVE')cues.push({id:'utility.smoke_active',scale:.5,fallback:[500,.32,true]});
