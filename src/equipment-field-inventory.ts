@@ -98,6 +98,16 @@ export function readFieldInventory(raw:unknown,kit:EquipmentLoadout):FieldInvent
 }
 export const fieldQuantity=(kit:FieldInventory,id:FieldItemId):number=>
  kit.stacks.reduce((n,s)=>n+(s.itemId===id?s.quantity:0),0);
+/** Exact deployed-item decrement. No issuance, auto-packing or fallback location.
+ * The caller owns access and transaction authorization. */
+export function consumeFieldStackUnit(inventory:FieldInventory,id:FieldItemId,
+ location:FieldCarryLocation):FieldInventory|null{
+ const index=inventory.stacks.findIndex(row=>row.itemId===id&&
+  row.location===location&&Number.isInteger(row.quantity)&&row.quantity>0);
+ if(index<0)return null;
+ return {version:1,stacks:inventory.stacks.flatMap((row,i)=>
+  i!==index?[{...row}]:row.quantity>1?[{...row,quantity:row.quantity-1}]:[])};
+}
 export function replaceFieldQuantity(
  inventory:FieldInventory,id:FieldItemId,quantity:number,
  location:FieldCarryLocation='rig'):FieldInventory{
