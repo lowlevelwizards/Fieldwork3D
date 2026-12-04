@@ -100,7 +100,7 @@ export const EQUIPMENT_CATALOG:Readonly<Record<string,EquipmentDefinition>>={
   massKg:0,bulk:0,description:'No dedicated utility tool.'},
  'utility-nvg':{id:'utility-nvg',name:'Helmet-Mounted Night Vision',
   category:'utility',slot:'utility',massKg:.64,bulk:1,capability:'observation',
-  description:'Improves low-light recognition when deployed; requires a protective helmet and fitted shroud. Occupies the utility slot; no daylight bonus.'},
+  description:'Improves low-light recognition when deployed; requires a protective helmet and fitted shroud. Legacy utility issue; use dedicated night vision selection where available. No daylight bonus.'},
  'utility-light':{id:'utility-light',name:'Flashlight',category:'utility',slot:'utility',
   massKg:.22,bulk:0,capability:'light',description:'Portable light; combat implementation pending.'},
  'utility-radio':{id:'utility-radio',name:'Team Radio',category:'utility',slot:'utility',
