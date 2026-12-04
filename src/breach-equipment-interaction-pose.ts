@@ -9,7 +9,7 @@ import {throwableItem} from './breach-utility-kind.ts';
 import {quoteDeployedFieldUse,type LiveFieldItem}
  from './equipment-deployed-field-use.ts';
 import {FIELD_ITEMS,type FieldCarryLocation} from './equipment-field-inventory.ts';
-import {WEDGE_PLACEMENT_SECONDS} from './breach-entry-tools.ts';
+import {WEDGE_PLACEMENT_SECONDS,CHARGE_UI_SECONDS} from './breach-entry-tools.ts';
 import {RESTRAINT_CONTACT_SECONDS} from './equipment-interaction-timings.ts';
 
 export type EquipmentInteractionPose={
@@ -45,14 +45,14 @@ export function readEquipmentInteraction(
  }
  const item=order?.kind==='flash'&&order.aimPoint?throwableItem(order.utilityItem):
   order?.kind==='tool'&&order.toolMethod==='wedge'&&order.doorId?
-   'wedge':null;
+   'wedge':order?.kind==='tool'&&order.toolMethod==='prepare-charge'&&order.doorId?'door-charge':null;
  if(!item)return null;
  const quote=quoteDeployedFieldUse(actor,item);
  if(!quote.available||!quote.location||
   !FIELD_ITEMS[item].locations.includes(quote.location)||
   !Number.isFinite(quote.accessSeconds))
   return null;
- const duration=(item==='wedge'?WEDGE_PLACEMENT_SECONDS:.3)+quote.accessSeconds;
+ const duration=(item==='wedge'?WEDGE_PLACEMENT_SECONDS:item==='door-charge'?CHARGE_UI_SECONDS:.3)+quote.accessSeconds;
  return {item,location:quote.location,contentId:quote.contentId,elapsed:actor.actionTimer,
   duration,progress:Math.max(0,Math.min(1,actor.actionTimer/duration))};
 }
