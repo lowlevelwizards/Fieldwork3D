@@ -244,6 +244,12 @@ export function pushDoor(d:Door,force:number):boolean{
  d.open=true;
  return true;
 }
+/** Shared simulation outcome, not a motor position update. */
+export function markDoorLatchFailed(d:Door){
+ d.latchIntegrity=Math.min(0,d.latchIntegrity??0);
+ d.heldBy=null;d.locked=false;d.jammed=false;d.latchBroken=true;
+ d.forced=true;d.open=true;d.pushTarget=PUSHED_OPEN_LIMIT;
+}
 export function kickDoor(d:Door,from?:Pt):{opened:boolean;pushSide:boolean}{
  // Industrial shutters are lifted via their controls. A kick cannot
  // unrealistically throw a heavy, vertically guided steel panel open.
@@ -280,9 +286,7 @@ export function kickDoor(d:Door,from?:Pt):{opened:boolean;pushSide:boolean}{
  d.latchIntegrity=Math.max(-1,(d.latchIntegrity??1.05)-1.2+brace);
  const opened=(d.latchIntegrity??1)<=0;
  if(opened){
-   d.heldBy=null;d.locked=false;d.jammed=false;
-   d.latchBroken=true; // Hardware is gone, not just temporarily unlocked.
-   d.forced=true;d.open=true;d.pushTarget=PUSHED_OPEN_LIMIT;
+   markDoorLatchFailed(d);
    d.kickImpulse=1;
    d.angularVelocity=Math.max(9,d.angularVelocity??0);
  }
