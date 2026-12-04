@@ -24,7 +24,9 @@ export function recoveryAdviceFor(message:string):RecoveryAdvice|null{
     return {title:'NO ROOM TO STAND',next:'Choose a nearby clear floor position.',marker:'CLEARANCE'};
   if(/NO UNQUEUED FLASH ALLOWANCE|FLASH UNAVAILABLE|NO FLASH GRENADES REMAINING/.test(s))
     return {title:'FLASH UNAVAILABLE',next:'Check the selected operator and queued orders, or select another operator with available stock.',marker:'FLASH'};
-  if(/FLASH/.test(s)&&/BLOCK|OUT OF RANGE|INVALID|TRAJECTORY|CANNOT REACH/.test(s))
+  if(/SMOKE UNAVAILABLE|FRAG UNAVAILABLE/.test(s))
+    return {title:'UTILITY UNAVAILABLE',next:'Check the selected operator’s carried equipment and queued orders.',marker:'UTILITY'};
+  if(/FLASH|SMOKE|FRAG/.test(s)&&/BLOCK|OUT OF RANGE|INVALID|TRAJECTORY|CANNOT REACH/.test(s))
     return {title:'THROW NOT POSSIBLE',next:'Pick a closer, reachable throw point with a clear known path.',marker:'THROW'};
   if(/FIRE BLOCKED/.test(s))
     return {title:'SHOT BLOCKED',next:'Adjust your angle or move to a clearer firing position.',marker:'SHOT'};
