@@ -6,6 +6,7 @@ import type {EquipmentExterior} from './operator-equipment-exterior.ts';
 import type {EquipmentLoadout} from './equipment-loadouts.ts';
 import {FIELD_ITEMS,initialFieldInventory,type FieldCarryLocation} from './equipment-field-inventory.ts';
 
+import type {ThrowableItem} from './breach-utility-kind.ts';
 export type VisibleFlashLocation=Exclude<FieldCarryLocation,'pocket'>;
 export type VisibleFlash={location:VisibleFlashLocation;index:number};
 const displayOrder:readonly VisibleFlashLocation[]=['rig','belt','backpack'];
@@ -24,6 +25,18 @@ export function visibleFlashCanisters(
    n+(row.itemId==='flashbang'&&row.location===location?row.quantity:0),0);
   for(let i=0;i<total&&result.length<limit;i++)
    result.push({location,index:i});
+ }
+ return result;
+}
+/** Legacy exterior has four fitted sockets; other issued pieces remain concealed.
+ * Keep original flash-only API for older inventory consumers. */
+export function visibleThrowableCanisters(kit:EquipmentLoadout|undefined,remaining?:number):(VisibleFlash&{item:ThrowableItem})[]{
+ if(!kit)return [];
+ const result=visibleFlashCanisters(kit,remaining).map(row=>({...row,item:'flashbang' as ThrowableItem}));
+ const inventory=kit.fieldInventory??initialFieldInventory(kit);
+ for(const item of ['smoke','frag'] as const)for(const location of displayOrder){
+  const count=inventory.stacks.reduce((n,row)=>n+(row.itemId===item&&row.location===location?row.quantity:0),0);
+  for(let i=0;i<count&&result.length<maximum;i++)result.push({item,location,index:result.filter(row=>row.location===location).length});
  }
  return result;
 }
