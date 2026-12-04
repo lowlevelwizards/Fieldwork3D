@@ -880,11 +880,12 @@ export class CampaignScreen{
     if(weaponPick.value!==currentOption.value)
      this.handlers.equipCatalogWeapon(p.id,weaponPick.value);
    });
-   const loadoutButton=button(isDispatchPilot(c)?'EDIT IN OPERATOR STUDIO ›':'LOADOUT',()=>{
+   const loadoutButton=button(isDispatchPilot(c)?'EDIT IN OPERATOR STUDIO ›':'EDIT FULL LOADOUT ›',()=>{
     const legacy=()=>{this.armoryOperatorId=p.id;this.home(c);};
     if(!this.handlers.tryStudioEquipment?.(p.id,legacy))legacy();
    },'campaign-primary');
    loadoutButton.setAttribute('aria-label','Open '+p.callsign+' loadout');
+   loadoutButton.disabled=!!c.activeContractId;
    actions.append(loadoutButton);
    const look=button('APPEARANCE',()=>this.handlers.openStudio(p.id));
    look.disabled=!!c.activeContractId;
@@ -938,16 +939,8 @@ export class CampaignScreen{
    if(isDispatchPilot(c)){
     const equipment=node('div','campaign-operator-equipment');
     equipment.append(createCampaignQuickKit(c,p,this.handlers));
-    const missingRounds=(refill?.roundsWanted??0)>0;
-    const missingMedical=medicalSupplyCount(p.medicalSupplies)<medicalSupplyCount(med);
-    equipment.append(node('p','campaign-note',[
-     missingRounds?(refill?.roundsWanted??0)+' rounds needed':'Ammunition ready',
-     missingMedical?'Medical supplies needed':'Medical supplies ready'
-    ].join(' · ')));
-    for(const control of [resupply,replenish]){
-     if(control===resupply?missingRounds:missingMedical)equipment.append(control);
-     else control.remove();
-    }
+    // Quick kit owns the stock-backed refill controls; don't duplicate them.
+    resupply.remove();replenish.remove();
     const treatment=careActions.querySelector<HTMLButtonElement>('[aria-label="Treat '+p.callsign+'"]');
     if(treatment)equipment.append(treatment);
     weaponPick.remove();
@@ -991,13 +984,18 @@ export class CampaignScreen{
     }
     tools.classList.add('campaign-person-integrated');
     summary.setAttribute('aria-label','Manage '+p.callsign+' operator record and equipment');
-    resupply.hidden=!missingRounds;replenish.hidden=!missingMedical;
     const slot=c.squadIds.indexOf(p.id);
     if(slot>=0){
      const change=button('REASSIGN SLOT',()=>showSlotPicker(slot));
      change.disabled=!!c.activeContractId;actions.append(change);
     }
-   }else tools.append(profile,actions,care);
+   }else{
+    // The same preparation projection is useful outside Dispatch, too.
+    weaponPick.remove();resupply.remove();replenish.remove();
+    care.querySelector('summary')!.textContent='PERSONNEL ACTIONS';
+    tools.append(profile,createCampaignQuickKit(c,p,this.handlers),actions);
+    if(careActions.querySelector('button'))tools.append(care);
+   }
    roster.append(card);
   }
   rosterPanel.append(roster);
