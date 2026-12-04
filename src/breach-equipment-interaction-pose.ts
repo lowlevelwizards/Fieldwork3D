@@ -5,6 +5,7 @@
  * needs no cuff item. No animation timer or alternate inventory is introduced.
  */
 import type {TeamActor} from './breach-game.ts';
+import {throwableItem} from './breach-utility-kind.ts';
 import {quoteDeployedFieldUse,type LiveFieldItem}
  from './equipment-deployed-field-use.ts';
 import {FIELD_ITEMS,type FieldCarryLocation} from './equipment-field-inventory.ts';
@@ -42,7 +43,7 @@ export function readEquipmentInteraction(
   return {item:'zip-tie',location:'belt',elapsed:actor.actionTimer,
     duration,progress:Math.max(0,Math.min(1,actor.actionTimer/duration))};
  }
- const item=order?.kind==='flash'&&order.aimPoint?'flashbang':
+ const item=order?.kind==='flash'&&order.aimPoint?throwableItem(order.utilityItem):
   order?.kind==='tool'&&order.toolMethod==='wedge'&&order.doorId?
    'wedge':null;
  if(!item)return null;
