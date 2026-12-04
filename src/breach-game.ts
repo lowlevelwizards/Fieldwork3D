@@ -1,4 +1,5 @@
 import {availableFlashOrders} from './breach-utility-budget.ts';
+import {advanceSmokeRegions,smokeObscures,type SmokeRegion} from './breach-utility-smoke.ts';
 import {deployedCarryLocation,unifiedPrimaryReloadIndex,exchangeUnifiedMagazine,consumeUnifiedShells,unifiedShellAccess,unifiedSecondaryAccess} from './equipment-unified-deployed.ts';
 import {operatingLeaves} from './breach-door-operating-modes.ts';
 import {hardCoveringBlocksPaneContact} from './breach-window-covering-physical.ts';
@@ -448,6 +449,7 @@ export type Session=Omit<TacticalState,'operators'> & {
   droppedFirearms:import('./breach-suspect-weapons.ts').DroppedFirearm[];
   grenades:FlashGrenade[];flashBursts:FlashBurst[];flashRemaining:number;
   atmosphere?:import('./breach-atmosphere-evidence.ts').AtmosphereCue[];
+  smokeRegions?:SmokeRegion[];
   nextEffectId:number;impactMarks:ImpactMark[];
   battleEvents:BattleEvent[];nextBattleId:number;
   executionEvents:ExecutionEvent[];nextExecutionId:number;
@@ -1862,6 +1864,7 @@ export function geometricallyVisible(a:TeamActor,b:TeamActor,s:Session){
   if(a.health<=0||b.health<=0||d(a.p,b.p)>sightRangeForSite(s.site))return false;
   const delta=angleDifference(a.heading,angle(a.p,b.p));
   if(Math.abs(delta)>.94)return false;
+  if(smokeObscures(s.smokeRegions,a.p,b.p))return false;
   let cache=perceptionBySession.get(s);
   if(!cache){cache=new PerceptionPairCache();perceptionBySession.set(s,cache);}
   // This remains exact through mid-tick door interactions, actor movement,
@@ -1935,7 +1938,7 @@ function observe(s:Session){
       // Preserve the exact historical ordering of fine and micro samples,
       // and keep occlusion / memory mutation in authoritative simulation.
       forEachGroundSightCandidate(sight,bounds,20,(col,row,p)=>{
-        if(!unobstructed(blue.p,p,s,blue.posture==='crouch'||effectiveEyeHeight(blue)<25))return;
+        if(smokeObscures(s.smokeRegions,blue.p,p)||!unobstructed(blue.p,p,s,blue.posture==='crouch'||effectiveEyeHeight(blue)<25))return;
         const fine='fine:'+col+','+row;
         s.seenGround.add(fine);
         notePersonalGround(s,blue.id,s.seconds,fine);
@@ -1944,7 +1947,7 @@ function observe(s:Session){
         notePersonalGround(s,blue.id,s.seconds,coarse);
       });
       forEachGroundSightCandidate(sight,bounds,10,(col,row,p)=>{
-        if(!unobstructed(blue.p,p,s,blue.posture==='crouch'||effectiveEyeHeight(blue)<25))return;
+        if(smokeObscures(s.smokeRegions,blue.p,p)||!unobstructed(blue.p,p,s,blue.posture==='crouch'||effectiveEyeHeight(blue)<25))return;
         const micro=microKeyAt(col,row);
         s.seenGround.add(micro);
         notePersonalGround(s,blue.id,s.seconds,micro);
@@ -1967,7 +1970,7 @@ function observe(s:Session){
           if(dx*dx+dy*dy<=NEAR_FINE_SIGHT_RANGE**2)return;
           const fine='fine:'+col+','+row;
           if(viewed.has(fine))return;
-          if(!unobstructed(blue.p,p,s,blue.posture==='crouch'||effectiveEyeHeight(blue)<25))return;
+          if(smokeObscures(s.smokeRegions,blue.p,p)||!unobstructed(blue.p,p,s,blue.posture==='crouch'||effectiveEyeHeight(blue)<25))return;
           viewed.add(fine);s.seenGround.add(fine);
           notePersonalGround(s,blue.id,s.seconds,fine);
           const coarse=Math.floor(p.x/40)+','+Math.floor(p.y/40);
@@ -2337,6 +2340,7 @@ function mission(s:Session,dt:number){
   }
 }
 function stepFlashbangs(s:Session,h:number){
+  if(s.smokeRegions?.length)s.smokeRegions=advanceSmokeRegions(s.smokeRegions,h);
   const active:FlashGrenade[]=[];
   for(const g of s.grenades){
     g.age+=h;
@@ -2487,7 +2491,7 @@ export function observerPointVisible(
   if(sightDiagnosticsEnabled)sightDiagnosticCounts.personalQueries++;
   if(!friendlyGroundSightCandidate(s,observer,p))return false;
   if(sightDiagnosticsEnabled)sightDiagnosticCounts.personalOcclusionProbes++;
-  return unobstructed(observer.p,p,s,observer.posture==='crouch'||
+  return !smokeObscures(s.smokeRegions,observer.p,p)&&unobstructed(observer.p,p,s,observer.posture==='crouch'||
     effectiveEyeHeight(observer)<25);
 }
 /** Body-only close awareness: the center of a prone casualty can lie
@@ -2499,7 +2503,7 @@ export function observerBodyVisible(s:Session,observer:TeamActor,p:Pt):boolean{
   if(observer.side!=='blue'||observer.health<=0)return false;
   const dx=observer.p.x-p.x,dy=observer.p.y-p.y;
   if(dx*dx+dy*dy<=CASUALTY_CLOSE_AWARENESS_RADIUS**2)
-    return unobstructed(observer.p,p,s,observer.posture==='crouch'||effectiveEyeHeight(observer)<25);
+    return !smokeObscures(s.smokeRegions,observer.p,p)&&unobstructed(observer.p,p,s,observer.posture==='crouch'||effectiveEyeHeight(observer)<25);
   return observerPointVisible(s,observer,p);
 }
 export function liveBodyVisible(s:Session,p:Pt):boolean{
@@ -2517,7 +2521,7 @@ export function liveVisibility(s:Session,p:Pt){
   for(const a of s.operators){
     if(!friendlyGroundSightCandidate(s,a,p))continue;
     if(sightDiagnosticsEnabled)sightDiagnosticCounts.liveOcclusionProbes++;
-    if(unobstructed(a.p,p,s,a.posture==='crouch'||
+    if(!smokeObscures(s.smokeRegions,a.p,p)&&unobstructed(a.p,p,s,a.posture==='crouch'||
       effectiveEyeHeight(a)<25)){
       if(sightDiagnosticsEnabled)sightDiagnosticCounts.liveHits++;
       return true;
