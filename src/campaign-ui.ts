@@ -1072,6 +1072,7 @@ export class CampaignScreen{
   selectStock(this.selectedSupplyIndex);
   if(c.rules?.template==='dispatch'){
    const routine=node('details','campaign-uxr-refill-breakdown');
+   routine.dataset.campaignDetail='stock-management';
    routine.append(node('summary','','OPTIONAL STOCK MANAGEMENT'),purchases,squadReplenish);
    supplyPanel.append(node('p','campaign-note','Department issue, routine repairs and medical supplies are restored automatically between deployments. Recovery time still applies.'),routine);
   }else supplyPanel.append(purchases,squadReplenish);
