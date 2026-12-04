@@ -124,7 +124,9 @@ import {captureVitalStatus,livingCaptureStatus,CAPTURE_VITAL_CHECK_SECONDS,
  recordActualDown} from './breach-capture-vitals.ts';
 
 
-import type {CivilianHarmEvent} from './breach-civilian-harm.ts';
+import {recordCivilianHarm,type CivilianHarmEvent} from './breach-civilian-harm.ts';
+import {applyCivilianGameInjury} from './breach-civilian-ballistics.ts';
+import {registerWound} from './breach-medical-wounds.ts';
 
 import {type CombatAction} from './breach-ai-combat.ts';
 
@@ -2360,6 +2362,38 @@ function stepFlashbangs(s:Session,h:number){
       (s.smokeRegions??=[]).push({id:g.id,p:clone(g.to),age:0,ownerSide:g.ownerSide});
       notify(s,throwableLabel(item)+' ACTIVE');
       continue;
+    }
+    if(item==='frag'){
+      // Deliberately abstract game-only injury token. No fragmentation or
+      // real-world explosive physics model. The existing mission injury
+      // and attribution rules remain authoritative.
+      if(!g.ownerId||!g.ownerSide)continue;
+      s.flashBursts.push({id:g.id,p:clone(g.to),age:0,utilityItem:'frag'});
+      battleEvent(s,'impact',null,g.to,'FRAG EFFECT');
+      const affected=(p:Pt)=>d(p,g.to)<=30&&unobstructed(g.to,p,s,false);
+      for(const a of s.operators){
+        if(a.health<=0||!affected(a.p))continue;
+        const eventId=s.nextShotId++;
+        a.injuryStage=Math.min(3,a.injuryStage+1);
+        a.health=s.site?(a.injuryStage>=3?0:4-a.injuryStage):Math.max(0,a.health-1);
+        registerWound(a.medical,eventId,'torso',1,s.seconds);
+        a.lastHitAt=s.seconds;a.lastHitSeverity=1;a.aim=0;
+        if(a.health<=0){
+          recordActualDown(a,s.seconds,g.ownerId);a.lastDownAt=s.seconds;
+          a.plan=[];a.path=[];a.nav=[];a.velocity=0;
+        }
+        battleEvent(s,a.health<=0?'down':'wound',a,a.p,'UTILITY INJURY');
+        if(a.side==='blue'||isSeen(s,a))notify(s,a.name+(a.health<=0?' DOWN':' INJURED'));
+      }
+      for(const c of s.civilians){
+        if(c.health<=0||!affected(c.p))continue;
+        const eventId=s.nextShotId++,harm=applyCivilianGameInjury(c,s.seconds,eventId);
+        recordCivilianHarm(s.civilianHarmEvents,{id:eventId,shotId:eventId,at:s.seconds,
+          victimId:c.id,actorId:g.ownerId,sourceSide:g.ownerSide,before:harm.before,after:harm.after,
+          severity:harm.down?'incapacitated':'injured',p:clone(c.p),source:'utility'});
+        if(liveVisibility(s,c.p))notify(s,'CIVILIAN INJURED');
+      }
+      notify(s,'FRAG EFFECT COMPLETE');continue;
     }
     if(item!=='flashbang')continue;
     s.flashBursts.push({id:g.id,p:clone(g.to),age:0});
