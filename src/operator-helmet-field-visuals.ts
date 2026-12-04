@@ -148,6 +148,8 @@ export function createHelmetFieldLayers(parent:THREE.Group,id:string):HelmetFiel
  }else addAchMichThreeHoleShroud(id,shroud,metal,dark,reflect);
  buildMountedNvg(addGroup('nvg-stowed'),id,false,dark,metal,glass);
  buildMountedNvg(addGroup('nvg-deployed'),id,true,dark,metal,glass);
+ buildMountedNvg(addGroup('nvg-dual-stowed'),id,false,dark,metal,glass,true);
+ buildMountedNvg(addGroup('nvg-dual-deployed'),id,true,dark,metal,glass,true);
  const rails=addGroup('rails');
  if(id==='pasgt')addPasgtRetrofitRails(rails,metal,dark,reflect);
  else addAchMichArcRails(id,rails,metal,dark,reflect);
@@ -197,7 +199,7 @@ export function createHelmetFieldLayers(parent:THREE.Group,id:string):HelmetFiel
 }
 export function updateHelmetFieldLayers(v:HelmetFieldLayers,raw:unknown,
  shellHex:number,covered:boolean,headEyewear='eyes-none',
- alreadyResolved=false,nvgPresent=false,nvgDeployed=false):void{
+ alreadyResolved=false,nvgPresent=false,nvgDeployed=false,nvgDual=false):void{
  const s=alreadyResolved?raw as HelmetFieldOptions:
   resolveHelmetField(v.shell,raw,{covered}),m=v.modules;
  // Swap between cached, pre-authored cloth and shell ring profiles only
@@ -232,8 +234,10 @@ export function updateHelmetFieldLayers(v:HelmetFieldLayers,raw:unknown,
  const webHex=resolveHelmetFieldColor(s.webbingColor,shellHex,v.shell==='pasgt');
  v.bandMaterial.color.setHex(bandHex);v.webbingMaterial.color.setHex(webHex);
  // Only an issued functional device can occupy the shroud.
- m['nvg-stowed'].visible=nvgPresent&&s.shroud&&!nvgDeployed;
- m['nvg-deployed'].visible=nvgPresent&&s.shroud&&nvgDeployed;
+ m['nvg-stowed'].visible=nvgPresent&&s.shroud&&!nvgDeployed&&!nvgDual;
+ m['nvg-deployed'].visible=nvgPresent&&s.shroud&&nvgDeployed&&!nvgDual;
+ m['nvg-dual-stowed'].visible=nvgPresent&&s.shroud&&!nvgDeployed&&nvgDual;
+ m['nvg-dual-deployed'].visible=nvgPresent&&s.shroud&&nvgDeployed&&nvgDual;
  // The net cannot be tied off if its retaining elastic is absent.
  m.band.visible=(s.band||s.concealment==='net')&&v.shell!=='pasgt';
  m.loops.visible=covered&&v.shell!=='pasgt'&&
