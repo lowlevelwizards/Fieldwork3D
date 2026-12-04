@@ -10,7 +10,7 @@ import {medicalTreatmentChoices,medicalPatientStatus,
  * queues or executes tactical commands. Both layouts share one DOM dispatcher.
  */
 import {doorCenter,type Door,type Pt} from '../breach-core.ts';
-import {brokenDoorKnown} from '../breach-intel.ts';
+import {brokenDoorKnown,knownEntryDoor} from '../breach-intel.ts';
 const paletteDistance=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
 import {canRelocateCover} from '../breach-movable-cover.ts';
 import {nearestBashableWindow} from '../breach-window-bash.ts';
@@ -37,7 +37,7 @@ import {selectedDoorStackFormation}
 import {selectAccessibleSecondaryMagazine} from '../secondary-timed-reload.ts';
 import {projectedTransportPatient} from '../breach-transport-controls.ts';
 import {availableFlashOrders} from './tactical-command-affordances.ts';
-import {availableThrowableOrders} from '../breach-utility-budget.ts';
+import {availableThrowableOrders,availableWedgeOrders} from '../breach-utility-budget.ts';
 import {contextActionChoices,type ContextAction,type ContextOptions}
   from './context-actions.ts';
 import {installPalettePointerGuard} from './palette-pointer-guard.ts';
@@ -526,6 +526,7 @@ export function createTacticalPaletteController(config:{
   const projectedTransport=projectedTransportPatient(a.carryingId,a.plan);
   const smoke=availableThrowableOrders('smoke',state.flashRemaining,team(state),a.id);
   const frag=availableThrowableOrders('frag',state.flashRemaining,team(state),a.id);
+  const knownDoor=door?knownEntryDoor(state.intel,door,liveVisibility(state,doorCenter(door))):null;
   const choices=availableActions(!!selectedWatch,{
     // An interrupted destination is known from a real failed order. Show
     // the OPTION regardless of any unseen subsequent lock state; only the
@@ -565,16 +566,17 @@ export function createTacticalPaletteController(config:{
     secondaryIssued:!!secondaryKit?.weapon,secondaryHand,
     secondaryReloadAvailable:!!secondaryKit?.weapon&&
       !!selectAccessibleSecondaryMagazine(secondaryKit),
-    doorOpen:!!door&&(door.openFraction??(door.open?1:0))>=.98,
+    doorOpen:!!knownDoor&&(knownDoor.openFraction??(knownDoor.open?1:0))>=.98,
     // Do not disclose damage on an unobserved distant door.
     doorLatchBroken:!!door&&(brokenDoorKnown(state.intel,door)||
       !!door.latchBroken&&liveVisibility(state,doorCenter(door))),
     doorKickable:!!door&&door.kind!=='sliding'&&door.kind!=='shutter',
-    doorPartial:!!door&&(door.openFraction??(door.open?1:0))>.08&&
-      (door.openFraction??(door.open?1:0))<.98,
-    wedgesRemaining:a.wedgeRemaining,
-    availableTools:door?equippedEntryMethods(a.equipment)
-      .filter(method=>entryToolVerdict(door,method).allowed):[],
+    doorPartial:!!knownDoor&&(knownDoor.openFraction??(knownDoor.open?1:0))>.08&&
+      (knownDoor.openFraction??(knownDoor.open?1:0))<.98,
+    doorWedged:!!knownDoor?.wedged,
+    wedgesRemaining:availableWedgeOrders(a),
+    availableTools:knownDoor?equippedEntryMethods(a.equipment)
+      .filter(method=>entryToolVerdict(knownDoor,method).allowed&&!team(state).some(member=>member.plan.some(n=>n.kind==='tool'&&n.doorId===knownDoor.id&&n.toolMethod===method))):[],
     nodeKind:node?.kind,nodeMoveMode:node?.moveMode,aimLabel:node?.aimLabel,
     watchActive,nodeFirePolicy:node?.firePolicyState
   });
