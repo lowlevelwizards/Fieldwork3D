@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {emptyInformation,copyInformation,informationVisible,markLocation,recordInspection,inspectionClue,MAX_INFORMATION_MARKERS,MARK_SECONDS} from '../src/breach-information.ts';
+import {emptyInformation,copyInformation,informationVisible,markLocation,recordInspection,inspectionClue,MAX_INFORMATION_MARKERS,MAX_INSPECTION_REPORTS,MARK_SECONDS} from '../src/breach-information.ts';
 import {initialIntel,intelSnapshot,intelRestore,rememberDoorObservation} from '../src/breach-intel.ts';
 import {initialEquipmentLoadout,setEquipmentChoice} from '../src/equipment-loadouts.ts';
 import {availableMarkerOrders} from '../src/breach-utility-budget.ts';
@@ -78,4 +78,33 @@ test('actual marker order consumes only once and records the actual reached posi
  assert.equal(s.intel.information.markers.length,1);
  assert.deepEqual(s.intel.information.markers[0].p,p);
  assert.equal(a.plan.length,0);
+});
+
+test('invalid and out-of-order information cannot replace newer valid observations',()=>{
+ const info=emptyInformation();
+ const valid={doorId:'door',authorId:'rook',at:8,p,clue:'INTERIOR SPACE'};
+ recordInspection(info,valid);
+ for(const invalid of [{...valid,at:7},{...valid,at:NaN},{...valid,p:{x:Infinity,y:0}},{...valid,authorId:''}]){
+  recordInspection(info,invalid);
+  assert.deepEqual(info.reports,[valid]);
+ }
+ assert.equal(markLocation(info,{id:1,authorId:'rook',at:-1,p}),false);
+ assert.equal(markLocation(info,{id:1,authorId:'',at:1,p}),false);
+ assert.equal(informationVisible({authorId:'rook',at:-1},8),false);
+ assert.equal(informationVisible(valid,7),false);
+ assert.equal(informationVisible(valid,8,true),false);
+ assert.equal(informationVisible(valid,8,true,'rook'),true);
+ recordInspection(info,{...valid,at:9,clue:'UNCLASSIFIED'});
+ assert.equal(info.reports.length,1);
+ assert.equal(info.reports[0].at,9);
+});
+test('inspection report retention is bounded and author-specific',()=>{
+ const info=emptyInformation();
+ for(let i=0;i<MAX_INSPECTION_REPORTS+2;i++)
+  recordInspection(info,{doorId:'d'+i,authorId:'rook',at:i,p,clue:'UNCLASSIFIED'});
+ assert.equal(info.reports.length,MAX_INSPECTION_REPORTS);
+ assert.equal(info.reports[0].doorId,'d2');
+ recordInspection(info,{...info.reports.at(-1),authorId:'moss',at:1000});
+ assert.equal(info.reports.length,MAX_INSPECTION_REPORTS);
+ assert.equal(info.reports.filter(r=>informationVisible(r,1000,true,'moss')).length,1);
 });
