@@ -3,6 +3,7 @@ import {advanceServiceLinks,campaignServiceLinks,validServiceLinks,personnelBack
 import {issuedPackStyle} from './operator-backpack-catalog.ts';
 import {rearCarrierMount} from './operator-equipment-assembly.ts';
 import {resolvedWardrobe,setWardrobeStyle} from './operator-wardrobe-data.ts';
+import {refillCampaignPrimaryRounds} from './equipment-campaign-quick-prep.ts';
 import {quoteUnifiedPreparation,quoteUnifiedFieldCopy} from './equipment-unified-preparation.ts';
 /** Campaign domain. Nothing here advances in the render/simulation loop. */
 import type {ReportQuality} from './briefing/briefing-types.ts';
@@ -846,7 +847,8 @@ export function resupplyMedicalOperator(c:CampaignState,id:string):CampaignState
  return {...c,supplies:{...c.supplies,medical:c.supplies.medical-1},
   operators:c.operators.map(m=>m.id===id?{...m,medicalSupplies:capacity}:m)};
 }
-export function resupplyOperator(c:CampaignState,id:string):CampaignState{
+export function resupplyOperator(c:CampaignState,id:string,carryMode?:'unified'):CampaignState{
+ if(carryMode==='unified')return refillCampaignPrimaryRounds(c,id,carryMode);
  if(c.activeContractId)return c;
  const o=c.operators.find(m=>m.id===id&&m.status!=='lost'&&m.status!=='retired');
  if(!o)return c;
