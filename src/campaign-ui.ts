@@ -913,7 +913,11 @@ export class CampaignScreen{
     const glance=node('div','campaign-person-visual-summary');
     const model=card.querySelector<HTMLElement>('.campaign-selected-model');
     if(model)glance.append(model);
-    glance.append(skillGlance);tools.append(glance);
+    glance.append(skillGlance);
+    const visualDetails=node('details','campaign-person-visual-detail');
+    visualDetails.dataset.campaignDetail='operator-visual:'+p.id;
+    visualDetails.append(node('summary','','OPERATOR MODEL & SKILLS'),glance);
+    tools.append(visualDetails);
     {
      const record=node('details','campaign-inline-service');
      record.dataset.campaignDetail='operator-service:'+p.id;
