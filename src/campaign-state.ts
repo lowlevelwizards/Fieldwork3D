@@ -1366,7 +1366,7 @@ export function applyCampaignKitRecipe(c:CampaignState,id:string,preset:Equipmen
  const spare=matching?undefined:matchingKitSpare(c,id,desired);
  const swapped=matching?c:spare?equipCampaignCatalogWeapon(c,id,spare.id):c;
  if(swapped===c&&!matching)return c;
- let targetKit={...readEquipmentLoadout(preset.kit,preset.weapon,member.id,carryMode),secondary:member.loadout.secondary};
+ let targetKit:EquipmentLoadout={...readEquipmentLoadout(preset.kit,preset.weapon,member.id,carryMode),secondary:member.loadout.secondary};
  let unifiedMagazines:MagazineItem[]|undefined;
  if(carryMode==='unified'){
   const o=swapped.operators.find(x=>x.id===id);if(!o)return c;
