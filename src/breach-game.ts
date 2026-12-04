@@ -1,4 +1,5 @@
-import {availableFlashOrders} from './breach-utility-budget.ts';
+import {throwableItem,throwableLabel,type ThrowableItem} from './breach-utility-kind.ts';
+import {availableFlashOrders,availableThrowableOrders} from './breach-utility-budget.ts';
 import {advanceSmokeRegions,smokeObscures,type SmokeRegion} from './breach-utility-smoke.ts';
 import {deployedCarryLocation,unifiedPrimaryReloadIndex,exchangeUnifiedMagazine,consumeUnifiedShells,unifiedShellAccess,unifiedSecondaryAccess} from './equipment-unified-deployed.ts';
 import {operatingLeaves} from './breach-door-operating-modes.ts';
@@ -402,7 +403,7 @@ export type DroppedMagazine={id:number;p:Pt;side:Side;age:number;
    * does not imply that a rifle/SMG magazine was spent. */
   secondaryWeapon?:import('./weapons/geometry/glock-family-silhouettes.ts').GlockAppearanceId;};
 export type FlashGrenade={id:number;p:Pt;from:Pt;to:Pt;age:number;
-  fuse:number;path?:ThrowPath};
+  fuse:number;path?:ThrowPath;utilityItem?:ThrowableItem;ownerId?:string};
 export type FlashBurst={id:number;p:Pt;age:number};
 export type KnownContact={p:Pt;at:number;status:'seen'|'heard'};
 export type MissionStage='clear'|'secure'|'extract'|'done';
@@ -1690,15 +1691,18 @@ function snapFlashTarget(s:Session,from:Pt,target:Pt,doors:Door[],
 }
 /** Two team-wide flashbangs per mission. Throwing is an authored timed order. */
 export function planFlash(s:Session,id:string,target:Pt):boolean{
+  return planThrowable(s,id,target,'flashbang');
+}
+export function planThrowable(s:Session,id:string,target:Pt,item:ThrowableItem):boolean{
   const a=party(s,id);
   if(!a||!canEdit(s))return false;
-  if(availableFlashOrders(s.flashRemaining,team(s),id)<=0)return false;
+  if(availableThrowableOrders(item,s.flashRemaining,team(s),id)<=0)return false;
   const start=finalPoint(a);
   const plannedOpen=a.plan.filter(n=>n.kind==='door'&&(n.method==='open'||n.method==='kick'))
     .map(n=>n.doorId??'');
   const landing=snapFlashTarget(s,start,target,s.doors,plannedOpen);
   if(!landing)return false;
-  return addNode(s,id,'flash',start,{aimPoint:clone(landing)});
+  return addNode(s,id,'flash',start,{aimPoint:clone(landing),...(item==='flashbang'?{}:{utilityItem:item})});
 }
 /** Door-context FLASH: one undoable sequence. OPEN is inserted ahead of
  * the throw; never auto-enters. Target validation treats only this door
@@ -2351,6 +2355,13 @@ function stepFlashbangs(s:Session,h:number){
       y:g.from.y+(g.to.y-g.from.y)*t};
     void arc; // The renderer supplies the vertical ballistic arc.
     if(g.age<g.fuse){active.push(g);continue;}
+    const item=throwableItem(g.utilityItem);
+    if(item==='smoke'){
+      (s.smokeRegions??=[]).push({id:g.id,p:clone(g.to),age:0});
+      notify(s,throwableLabel(item)+' ACTIVE');
+      continue;
+    }
+    if(item!=='flashbang')continue;
     s.flashBursts.push({id:g.id,p:clone(g.to),age:0});
     battleEvent(s,'flash',null,g.to,'FLASH DETONATED');
     hear(s,g.to,420,'flashbang');
