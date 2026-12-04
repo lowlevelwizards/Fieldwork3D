@@ -56,30 +56,10 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   choicesOnOpen:()=>[equipped,...catalogWeaponIssueOptions(c,p.id)
    .filter(w=>w.serialId!==equipped.value)
    .map(w=>({value:w.serialId,label:w.name,
-    hint:equipmentRoleHint(w.platform)+' · '+w.condition+'% condition'+
+    hint:equipmentRoleHint(w.platform)+' · #'+(w.serialId.split(':').at(-1)??w.serialId)+' · '+w.condition+'% condition'+
      (w.enabled?' · Refill ammunition after issue':' · Unavailable for issue'),disabled:!w.enabled}))],
   onChange:serialId=>actions.equipCatalogWeapon(p.id,serialId)
  }));
- for(const [slot,label] of [['armor','ARMOR'],['head','HEAD PROTECTION'],['utility','UTILITY'],['medical','MEDICAL KIT']] as const){
-  const current=p.loadout.slots[slot];
-  const currentChoice={value:current,label:itemDefinition(current)?.name??current,disabled:false,hint:'Equipped'};
-  const options=()=>itemsForSlot(slot).map(item=>{
-   const candidate=item.id===current?c:equipCampaignGear(c,p.id,slot,item.id,actions.carryMode);
-   const disabled=item.id!==current&&candidate===c;
-   const kit=candidate.operators.find(o=>o.id===p.id)?.loadout??p.loadout;
-   const profile=armorGameplayProfile(kit);
-   const comparison=disabled?'':slot==='armor'||slot==='head'?
-    (slot==='armor'?profile.torso.label:profile.head.label)+' · '+Math.round(loadMovementScale(kit,p.weaponConfiguration)*100)+'% mobility · ':
-    slot==='medical'?medicalSupplyCount(kitMedicalSupplies(kit))+' supply capacity · ':'';
-   return {value:item.id,label:item.name,disabled,
-    hint:(item.id===current?'Equipped · ':'')+comparison+item.massKg.toFixed(1)+' kg · '+item.description};
-  }).sort((a,b)=>Number(a.disabled)-Number(b.disabled));
-  field(label,fieldworkSelect({label:'Change '+(slot==='utility'?'tool':label.toLowerCase())+' for '+p.callsign,
-   value:current,choices:[currentChoice],controlledLabel:true,
-   choicesOnOpen:()=>{const rows=options();if(!rows.some(o=>o.value===current))rows.unshift(currentChoice);
-    return rows.map(o=>o.disabled?{...o,hint:o.hint+' · Not eligible or does not fit'}:o);},
-   onChange:value=>actions.equipGear(p.id,slot,value)}));
- }
  const secondary=p.loadout.secondary;
  const sidearmId=secondary?.weapon??'none';
  const sidearmLabel=GLOCK_APPEARANCE_REFERENCES.find(m=>m.id===sidearmId)?.name??'Not issued';
@@ -98,7 +78,29 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   onChange:value=>actions.equipSecondary?.(p.id,value==='none'?null:value as GlockAppearanceId)
  }));
  if(!actions.equipSecondary)grid.lastElementChild?.querySelector('button')?.setAttribute('disabled','');
+ for(const [slot,label] of [['armor','ARMOR'],['head','HEAD PROTECTION'],['utility','UTILITY'],['medical','MEDICAL KIT']] as const){
+  const current=p.loadout.slots[slot];
+  const currentChoice={value:current,label:itemDefinition(current)?.name??current,disabled:false,hint:'Equipped'};
+  const options=()=>itemsForSlot(slot).map(item=>{
+   const candidate=item.id===current?c:equipCampaignGear(c,p.id,slot,item.id,actions.carryMode);
+   const disabled=item.id!==current&&candidate===c;
+   const kit=candidate.operators.find(o=>o.id===p.id)?.loadout??p.loadout;
+   const profile=armorGameplayProfile(kit);
+   const comparison=disabled?'':slot==='armor'||slot==='head'?
+    (slot==='armor'?profile.torso.label:profile.head.label)+' · '+Math.round(loadMovementScale(kit,p.weaponConfiguration)*100)+'% mobility · ':
+    slot==='medical'?medicalSupplyCount(kitMedicalSupplies(kit))+' supply capacity · ':'';
+   return {value:item.id,label:item.name,disabled,
+    hint:(item.id===current?'Equipped · ':'')+comparison+item.massKg.toFixed(1)+' kg · '+(slot==='medical'?'Select supplies below':item.description)};
+  }).sort((a,b)=>Number(a.disabled)-Number(b.disabled));
+  field(label,fieldworkSelect({label:'Change '+(slot==='utility'?'tool':label.toLowerCase())+' for '+p.callsign,
+   value:current,choices:[currentChoice],controlledLabel:true,
+   choicesOnOpen:()=>{const rows=options();if(!rows.some(o=>o.value===current))rows.unshift(currentChoice);
+    return rows.map(o=>o.disabled?{...o,hint:o.hint+' · Not eligible or does not fit'}:o);},
+   onChange:value=>actions.equipGear(p.id,slot,value)}));
+ }
  const inventory=p.loadout.fieldInventory??initialFieldInventory(p.loadout);
+ const otherFlash=c.operators.filter(o=>o.id!==p.id&&c.squadIds.includes(o.id)).reduce((n,o)=>n+fieldQuantity(o.loadout.fieldInventory??initialFieldInventory(o.loadout),'flashbang'),0);
+ const flashAvailable=Math.max(0,c.supplies.flash-otherFlash);
  for(const kind of ['flashbang','wedge'] as const){
   if(kind==='wedge'&&p.loadout.slots.utility!=='utility-wedge')continue;
   const current=fieldQuantity(inventory,kind);
@@ -108,7 +110,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
    disabled:count!==current&&equipCampaignFieldInventory(c,p.id,
     replaceFieldQuantity(inventory,kind,count),actions.carryMode)===c
   }));
-  field(kind==='flashbang'?'FLASHBANGS · HQ '+c.supplies.flash:'WEDGES · HQ '+c.supplies.wedges,fieldworkSelect({
+  field(kind==='flashbang'?'FLASHBANGS · '+(c.squadIds.includes(p.id)?flashAvailable+' AVAILABLE':'SQUAD RESERVATION'):'WEDGES · HQ '+c.supplies.wedges,fieldworkSelect({
    label:'Change '+FIELD_ITEMS[kind].name+' quantity for '+p.callsign,value:String(current),
    choices:[{value:String(current),label:String(current),hint:'Carried'}],controlledLabel:true,
    choicesOnOpen:()=>options().map(o=>o.disabled?{...o,hint:'Stock or carry limit'}:o),
@@ -138,6 +140,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   refill.wedgesIssued>0,()=>actions.resupplyField(p.id));
  // Common actions stay visible; exact quantities are an optional inline panel.
  const quantities=node('details','campaign-quick-kit-quantities');
+ quantities.dataset.campaignDetail='kit-quantities:'+p.id;
  quantities.append(node('summary','','ADJUST QUANTITIES'));
  const quantityGrid=node('div','campaign-quick-kit-grid');
  const amount=(label:string,current:number,max:number,quote:(n:number)=>boolean,apply:(n:number)=>void)=>{
@@ -149,6 +152,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   input.setAttribute('aria-label',label+' for '+p.callsign);title.append(input);
   const applyButton=node('button','campaign-quick-kit-refill','Apply');
   applyButton.type='button';applyButton.disabled=true;
+  applyButton.setAttribute('aria-label','Apply '+label.toLowerCase()+' for '+p.callsign);
   const status=node('small','','');
   const update=()=>{
    const count=input.valueAsNumber;
@@ -182,6 +186,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   const kinds=(Object.keys(limits) as MedicalSupplyId[]).filter(k=>limits[k]>0);
   const apply=node('button','campaign-quick-kit-refill','Apply medical quantities');
   apply.type='button';apply.disabled=true;
+  apply.setAttribute('aria-label','Apply medical quantities for '+p.callsign);
   const status=node('small','','Increasing supplies uses one HQ pack.');
   const update=()=>{
    const changed=kinds.some(k=>draft[k]!==p.medicalSupplies[k]);
@@ -196,6 +201,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
    const input=node('input','campaign-quick-kit-amount');
    input.type='number';input.inputMode='numeric';input.min='0';input.max=String(limits[kind]);
    input.step='1';input.value=String(draft[kind]);input.disabled=locked;
+   input.setAttribute('aria-label',MEDICAL_SUPPLY_DEFINITIONS[kind].name+' quantity for '+p.callsign);
    input.addEventListener('input',()=>{draft[kind]=input.valueAsNumber;update();});
    label.append(input);medPanel.append(label);
   }
@@ -203,7 +209,9 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   medPanel.append(apply,status);quantityGrid.append(medPanel);
  }
  quantities.append(quantityGrid);
- root.append(grid,quantities,node('small','campaign-note',totalEquipmentMass(p.loadout,p.weaponConfiguration).toFixed(1)+' kg · '+equipmentKitHint(p.weapon,p.loadout,p.weaponConfiguration,p.skills.handling)));
+ root.append(grid);
+ if(quantityGrid.childElementCount)root.append(quantities);
+ root.append(node('small','campaign-note',totalEquipmentMass(p.loadout,p.weaponConfiguration).toFixed(1)+' kg · '+equipmentKitHint(p.weapon,p.loadout,p.weaponConfiguration,p.skills.handling)));
  if(locked)root.append(node('p','campaign-note','Equipment locked during active deployment.'));
  return root;
 }
