@@ -4,6 +4,7 @@ import {equipCampaignGear,equipCampaignFieldInventory,equipCampaignNightVision,e
 import {catalogWeaponIssueOptions,ownedCatalogWeaponName} from '../../campaign-weapon-procurement.ts';
 import {matchingFamilyPreset} from '../../equipment-weapon-families.ts';
 import {itemsForSlot,itemDefinition} from '../../equipment-catalog.ts';
+import {operationalFieldItems,fieldItemEligible} from '../utility-preparation.ts';
 import {FIELD_ITEMS,initialFieldInventory,fieldQuantity,replaceFieldQuantity,type FieldInventory} from '../../equipment-field-inventory.ts';
 import {issuedNightVision,loadMovementScale,totalEquipmentMass,type NightVisionModel,type LoadoutSlot} from '../../equipment-loadouts.ts';
 import {equipmentRoleHint,equipmentKitHint} from '../../equipment-gameplay-role.ts';
@@ -158,8 +159,8 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
  const inventory=p.loadout.fieldInventory??initialFieldInventory(p.loadout);
  const otherFlash=c.operators.filter(o=>o.id!==p.id&&c.squadIds.includes(o.id)).reduce((n,o)=>n+fieldQuantity(o.loadout.fieldInventory??initialFieldInventory(o.loadout),'flashbang'),0);
  const flashAvailable=Math.max(0,c.supplies.flash-otherFlash);
- for(const kind of ['flashbang','wedge'] as const){
-  if(kind==='wedge'&&p.loadout.slots.utility!=='utility-wedge')continue;
+ for(const kind of operationalFieldItems()){
+  if(!fieldItemEligible(kind,p.loadout.slots.utility))continue;
   const current=fieldQuantity(inventory,kind);
   const max=Math.max(current,FIELD_ITEMS[kind].maxPerOperator);
   const options=()=>Array.from({length:max+1},(_,count)=>({
