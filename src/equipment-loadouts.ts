@@ -87,7 +87,7 @@ export const issuedNightVision=(kit:EquipmentLoadout|undefined):NightVisionModel
 /** Explicit choice converts old utility-based issue without duplicating mass. */
 export function setNightVision(kit:EquipmentLoadout,model:NightVisionModel|null):EquipmentLoadout{
  if(model!==null&&model!=='monocular'&&model!=='dual-tube')return kit;
- if(issuedNightVision(kit)===model&&kit.slots.utility!=='utility-nvg')return kit;
+ if((issuedNightVision(kit)??null)===model&&kit.slots.utility!=='utility-nvg')return kit;
  const next=kit.slots.utility==='utility-nvg'?setEquipmentChoice(kit,'utility','utility-none'):{...kit};
  if(model)next.nightVision=model;else delete next.nightVision;
  return next;
