@@ -23,7 +23,7 @@ export type PlanNode={
   postureState?:'stand'|'crouch';paceState?:'walk'|'run';
   moveMode?:MoveMode;pivot?:Pt;pieSide?:PieSide;pieDegrees?:number;arc?:Pt[];
   aimMode?:AimMode;aimPoint?:Pt;lookDistance?:number;aimLabel?:'look'|'watch'|'strafe'|'pie';
-  toolMethod?:'pick'|'pry'|'cut'|'wedge'|'unwedge'|'breach';
+  toolMethod?:import('./breach-entry-tools.ts').EntryTool;
   weaponHand?:'primary'|'secondary';
   patientId?:string;woundId?:number;
   transportMode?:'drag'|'carry';
