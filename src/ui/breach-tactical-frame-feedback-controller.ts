@@ -1,3 +1,4 @@
+import {informationAge} from '../breach-information.ts';
 /** Roadmap 2 Stage 4: tactical command feedback and preview presentation.
  * The live simulation owns blocking, order feasibility and all mutations.
  */
@@ -115,6 +116,16 @@ export function createBreachTacticalFrameFeedbackController(config:{
     }
     tacticalFeedback.draw(feedbackDraw,p=>worldToScreen(p,7),
       performance.now(),preview,reducedMotion);
+    // Annotation text is squad knowledge only, never personal replay.
+    if(!replaying)for(const report of state.intel.information?.reports??[]){
+      const at=worldToScreen(report.p,24);
+      if(at.x<0||at.y<0||at.x>cssW||at.y>cssH)continue;
+      const label='INSPECTED · '+report.clue+' · '+informationAge(report.at,state.seconds);
+      feedbackDraw.save();feedbackDraw.font='600 10px sans-serif';feedbackDraw.textAlign='center';
+      const width=feedbackDraw.measureText(label).width+12;
+      feedbackDraw.fillStyle='rgba(27,30,30,.82)';feedbackDraw.fillRect(at.x-width/2,at.y-21,width,16);
+      feedbackDraw.fillStyle='#a1c9da';feedbackDraw.fillText(label,at.x,at.y-9);feedbackDraw.restore();
+    }
     // Door badges use only player-known state. Personal replay has a separate
     // historical renderer and must never receive this live HUD annotation.
     if(!replaying)for(const door of state.doors){
