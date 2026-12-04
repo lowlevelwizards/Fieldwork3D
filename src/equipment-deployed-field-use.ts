@@ -10,21 +10,22 @@ import {FIELD_ITEMS,fieldQuantity,consumeFieldStackUnit,
  fieldCarryReport,initialFieldInventory,type FieldCarryLocation,
  type FieldInventory} from './equipment-field-inventory.ts';
 
-export type LiveFieldItem='flashbang'|'wedge'|'zip-tie';
+export type LiveFieldItem='flashbang'|'wedge'|'zip-tie'|'smoke'|'frag';
 type LiveFieldActor=Pick<TeamActor,
  'equipment'|'spareMagazines'|'flashCharges'|'wedgeRemaining'|'restraintRemaining'|'unifiedCarry'>;
 export type FieldUseQuote={
  available:boolean;accessSeconds:number;location:FieldCarryLocation|null;
  contentId?:string;
 };
-const counters:Readonly<Record<LiveFieldItem,
- 'flashCharges'|'wedgeRemaining'|'restraintRemaining'>>={
+const counters:Readonly<Partial<Record<LiveFieldItem,
+ 'flashCharges'|'wedgeRemaining'|'restraintRemaining'>>>={
  flashbang:'flashCharges',wedge:'wedgeRemaining','zip-tie':'restraintRemaining'
 };
 const preference:Readonly<Record<LiveFieldItem,readonly FieldCarryLocation[]>>={
  flashbang:['rig','belt','backpack','pocket'],
  wedge:['belt','rig','pocket','backpack'],
- 'zip-tie':['belt','rig','pocket','backpack']
+ 'zip-tie':['belt','rig','pocket','backpack'],
+ smoke:['rig','belt','backpack'],frag:['rig','belt','backpack']
 };
 const inventoryOf=(actor:LiveFieldActor):FieldInventory|null=>
  actor.equipment?(actor.equipment.fieldInventory??
@@ -34,11 +35,12 @@ const inventoryOf=(actor:LiveFieldActor):FieldInventory|null=>
  */
 export function quoteDeployedFieldUse(
  actor:LiveFieldActor,item:LiveFieldItem):FieldUseQuote{
- if(actor[counters[item]]<=0)return {available:false,accessSeconds:Infinity,location:null};
+ const key=counters[item];
+ if(key?actor[key]<=0:!FIELD_ITEMS[item].usable)return {available:false,accessSeconds:Infinity,location:null};
  const inventory=inventoryOf(actor);
  // Historical/synthetic actors without a deployed loadout keep the earlier
  // counter-only contract; this does not issue stock or bypass equipped gear.
- if(!inventory)return {available:true,accessSeconds:0,location:null};
+ if(!inventory)return {available:!!key,accessSeconds:key?0:Infinity,location:null};
  if(actor.unifiedCarry){
   const q=quoteUnifiedFieldContent(actor.unifiedCarry,item,inventory);
   return q?{available:true,accessSeconds:q.accessSeconds,location:q.location,contentId:q.id}:
@@ -62,6 +64,7 @@ export function spendDeployedFieldItem(
  if(!quote.available)return false;
  const key=counters[item];
  if(!actor.equipment||!quote.location){
+  if(!key)return false;
   actor[key]--;return true;
  }
  const inventory=inventoryOf(actor)!;
@@ -69,7 +72,7 @@ export function spendDeployedFieldItem(
  if(!next)return false;
  if(actor.unifiedCarry&&(!quote.contentId||!consumeUnifiedContent(actor,quote.contentId)))return false;
  actor.equipment={...actor.equipment,fieldInventory:next};
- actor[key]--;
+ if(key)actor[key]--;
  return true;
 }
 /** An UNWEDGE physically returns one of the placed wedges to its owner.
