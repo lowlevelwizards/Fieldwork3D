@@ -35,6 +35,7 @@ export function nativeMagazineDimensions(part:string):Dimensions|null{
 }
 const defaultPart=(primary:string)=>primary==='primary-smg'?'hk9-mag30':primary==='primary-rifle'?'fal-mag20':'ar-mag30';
 const utility:Readonly<Record<string,{kind:CarryKind;size:Dimensions;units?:number}>>={
+ 'utility-camera':{kind:'tool',size:dim(2.5,4,2),units:1},
  'utility-radio':{kind:'radio',size:dim(2.0,4.4,1.55)},
  'utility-light':{kind:'light',size:dim(1.25,6.2,1.25)},
  'utility-breach':{kind:'tool',size:dim(3.2,10,3.2),units:3},
