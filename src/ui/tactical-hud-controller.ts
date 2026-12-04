@@ -57,7 +57,7 @@ import {injuryOf,WEAPONS} from '../breach-combat.ts';
 import {magazineAlert} from '../arsenal/live-magazine-capacity.ts';
 import {liveExecutionStatus,liveExecutionNotice} from './live-execution-presentation.ts';
 import {compactExecutionStatus} from './tactical-hud-density.ts';
-import {tacticalUiActionAvailability} from './tactical-command-affordances.ts';
+import {tacticalUiActionAvailability,availableFlashOrders} from './tactical-command-affordances.ts';
 import {ExecutionNoticeFeed,locateNoticeOrder} from './execution-feedback.ts';
 import {createTacticalInteractionState,
  type TacticalInteractionState} from '../breach-tactical-interaction-state.ts';
@@ -720,7 +720,9 @@ export function createTacticalHudController(
       document.createTextNode(stanceLabel));
   writeDomAttribute(ui.stance,'aria-pressed',String(active?.posture==='crouch'));
   writeDomAttribute(ui.contact,'aria-pressed',String(active?.haltOnContact));
-  const flashLabel='FLASH ×'+state.flashRemaining;
+  const flashBudget=availableFlashOrders(state.flashRemaining,team(state),active?.id);
+  const flashLabel='FLASH ×'+flashBudget;
+  ui.flash.title=flashBudget>0?'Available for selected operator · unqueued stock':'No unqueued flash allowance for selected operator';
   if(ui.flash.textContent!==flashLabel)
     ui.flash.replaceChildren(tacticalIcon('flash'),document.createTextNode(flashLabel));
   renderTargetMode({
@@ -736,7 +738,7 @@ export function createTacticalHudController(
     planCount:active?.plan.length??0,
     undoCount:active?.history.undo.length??0,
     redoCount:active?.history.redo.length??0,
-    flashRemaining:state.flashRemaining,
+    flashRemaining:flashBudget,
     targetingArmed:targeting.isArmed,activeWatchSelected:selectedActiveWatch
   });
   ui.flash.disabled=!availability.flash;
@@ -850,7 +852,7 @@ function bindWeaponChooser(port:TacticalWeaponChooserPorts){
        planCount:actor?.plan.length??0,
        undoCount:actor?.history.undo.length??0,
        redoCount:actor?.history.redo.length??0,
-       flashRemaining:port.state.flashRemaining,
+       flashRemaining:availableFlashOrders(port.state.flashRemaining,team(port.state),actor?.id),
        targetingArmed:targeting.isArmed,
        activeWatchSelected:port.selectedActiveWatch
      });
@@ -1150,8 +1152,8 @@ port.ui.contact.addEventListener('click',()=>{toggleContactRule(port.state,port.
           feedback.emit('armed',node?.p??a.p,'SUPPRESS READY');
           config.audio.uiClickTone('select');config.updateHud();return;
         case 'ctxFlash':
-          if(config.state.flashRemaining<=0){
-            completeAction(node?.p??a.p,'NO FLASH GRENADES REMAINING','FLASH',
+          if(availableFlashOrders(config.state.flashRemaining,team(config.state),a.id)<=0){
+            completeAction(node?.p??a.p,'NO UNQUEUED FLASH ALLOWANCE','FLASH',
               isFailure=>config.audio.uiClickTone(isFailure?'warning':'command'));
           }else{
             const armed=targeting.toggleFlash();
@@ -1187,7 +1189,10 @@ port.ui.contact.addEventListener('click',()=>{toggleContactRule(port.state,port.
           config.showUiHelp('TAP OR DRAG AWAY FROM THE OBJECT TO CHOOSE PUSH DIRECTION',3600);
           config.audio.uiClickTone('select');config.updateHud();return;
         case 'ctxDoorFlash':
-          if(!door){
+          if(availableFlashOrders(config.state.flashRemaining,team(config.state),a.id)<=0){
+            completeAction(node?.p??a.p,'NO UNQUEUED FLASH ALLOWANCE','FLASH',
+              isFailure=>config.audio.uiClickTone(isFailure?'warning':'command'));
+          }else if(!door){
             config.state.events.push('SELECT A DOOR FIRST');
             completeAction(a.p,'SELECT A DOOR FIRST','FLASH',
               isFailure=>config.audio.uiClickTone(isFailure?'warning':'command'));
