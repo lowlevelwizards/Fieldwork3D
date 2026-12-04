@@ -19,7 +19,7 @@ const SETTLED_ITEMS:readonly FieldItemId[]=['wedge','smoke','frag','door-charge'
  */
 export function reconcileCampaignFieldInventory(
  saved:EquipmentLoadout,magazines:readonly MagazineItem[],
- raw:unknown):FieldInventory|null{
+ raw:unknown,allowTransferredWedges=false):FieldInventory|null{
  if(!raw||typeof raw!=='object'||Array.isArray(raw))return null;
  const claim=raw as Partial<FieldInventory>;
  if(claim.version!==1||!Array.isArray(claim.stacks)||
@@ -38,7 +38,7 @@ export function reconcileCampaignFieldInventory(
    return null;
  const previous=saved.fieldInventory??initialFieldInventory(saved);
  for(const id of SETTLED_ITEMS)
-  if(fieldQuantity(normalized,id)>fieldQuantity(previous,id))return null;
+  if(!(id==='wedge'&&allowTransferredWedges)&&fieldQuantity(normalized,id)>fieldQuantity(previous,id))return null;
  // The requested HQ flash issue remains unchanged, irrespective of how
  // many were thrown or allocated in this particular mission.
  const stacks=normalized.stacks.filter(row=>row.itemId!=='flashbang')
@@ -56,4 +56,22 @@ export function captureMissionFieldInventory(
  if(!equipment)return undefined;
  const inventory=equipment.fieldInventory??initialFieldInventory(equipment);
  return {version:1,stacks:inventory.stacks.map(row=>({...row}))};
+}
+
+/** A cross-operator recovery may be accepted only as one conserved batch.
+ * Missing/invalid reports fall back to the original per-operator settlement. */
+export function reconcileSquadFieldTransfers(rows:readonly {
+ id:string;saved:EquipmentLoadout;magazines:readonly MagazineItem[];raw:unknown
+}[]):Map<string,FieldInventory>|null{
+ const result=new Map<string,FieldInventory>();
+ let before=0,after=0;
+ for(const row of rows){
+  if(result.has(row.id))return null;
+  const settled=reconcileCampaignFieldInventory(row.saved,row.magazines,row.raw,true);
+  if(!settled)return null;
+  before+=fieldQuantity(row.saved.fieldInventory??initialFieldInventory(row.saved),'wedge');
+  after+=fieldQuantity(settled,'wedge');
+  result.set(row.id,settled);
+ }
+ return after<=before?result:null;
 }
