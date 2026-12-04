@@ -568,6 +568,7 @@ export function createTacticalPaletteController(config:{
     doorKickable:!!door&&door.kind!=='sliding'&&door.kind!=='shutter',
     doorPartial:!!door&&(door.openFraction??(door.open?1:0))>.08&&
       (door.openFraction??(door.open?1:0))<.98,
+    wedgesRemaining:a.wedgeRemaining,
     availableTools:door?equippedEntryMethods(a.equipment)
       .filter(method=>entryToolVerdict(door,method).allowed):[],
     nodeKind:node?.kind,nodeMoveMode:node?.moveMode,aimLabel:node?.aimLabel,
