@@ -14,6 +14,8 @@ export type PieSide='cw'|'ccw';
 export type DoorMethod='open'|'close'|'kick'|'hold';
 export type PlanNode={
   id:number;kind:PlanKind;p:Pt;facing?:number;doorId?:string;
+  /** Optional discriminator on legacy FLASH-kind utility orders. */
+  utilityItem?:import('./breach-utility-kind.ts').ThrowableItem;
   objectId?:string;pushDirection?:Pt;interaction?:'push'|'open-window'|'close-window'|'break-window'|
     'secure-civilian'|'follow-civilian'|'stop-following-civilian'|'restrain-civilian'|'release-civilian'|'release-capture-target'|'challenge-suspect'|'restrain-suspect'|'search-suspect'|'secure-firearm'|'escort-suspect'|'stop-escorting-suspect'|
     'power-on'|'power-off'|'open-covering'|'close-covering'|'half-covering'|'tilt-covering'|'untilt-covering'|'lock-covering'|'unlock-covering';
@@ -21,7 +23,7 @@ export type PlanNode={
   postureState?:'stand'|'crouch';paceState?:'walk'|'run';
   moveMode?:MoveMode;pivot?:Pt;pieSide?:PieSide;pieDegrees?:number;arc?:Pt[];
   aimMode?:AimMode;aimPoint?:Pt;lookDistance?:number;aimLabel?:'look'|'watch'|'strafe'|'pie';
-  toolMethod?:'pick'|'pry'|'cut'|'wedge'|'unwedge'|'breach';
+  toolMethod?:import('./breach-entry-tools.ts').EntryTool;
   weaponHand?:'primary'|'secondary';
   patientId?:string;woundId?:number;
   transportMode?:'drag'|'carry';

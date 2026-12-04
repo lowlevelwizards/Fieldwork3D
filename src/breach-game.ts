@@ -1,3 +1,6 @@
+import {throwableItem,throwableLabel,type ThrowableItem} from './breach-utility-kind.ts';
+import {availableFlashOrders,availableThrowableOrders,availableWedgeOrders,availableChargeOrders} from './breach-utility-budget.ts';
+import {advanceSmokeRegions,smokeObscures,type SmokeRegion} from './breach-utility-smoke.ts';
 import {deployedCarryLocation,unifiedPrimaryReloadIndex,exchangeUnifiedMagazine,consumeUnifiedShells,unifiedShellAccess,unifiedSecondaryAccess} from './equipment-unified-deployed.ts';
 import {operatingLeaves} from './breach-door-operating-modes.ts';
 import {hardCoveringBlocksPaneContact} from './breach-window-covering-physical.ts';
@@ -121,7 +124,9 @@ import {captureVitalStatus,livingCaptureStatus,CAPTURE_VITAL_CHECK_SECONDS,
  recordActualDown} from './breach-capture-vitals.ts';
 
 
-import type {CivilianHarmEvent} from './breach-civilian-harm.ts';
+import {recordCivilianHarm,type CivilianHarmEvent} from './breach-civilian-harm.ts';
+import {applyCivilianGameInjury} from './breach-civilian-ballistics.ts';
+import {registerWound} from './breach-medical-wounds.ts';
 
 import {type CombatAction} from './breach-ai-combat.ts';
 
@@ -168,7 +173,7 @@ import {exteriorBriefedAt} from './breach-site-footprint.ts';
 import {verifiedDeploymentChoices,type DeploymentChoice,type DeploymentPlacement} from './breach-deployment.ts';
 import type {OperationKind} from './breach-operations.ts';
 
-import {initialIntel,bindIntelWorld,observeIntel,routeWithIntel,intelPassable,intelNudgeSegmentClear,doorKnown,type IntelMode,type IntelState} from './breach-intel.ts';
+import {initialIntel,bindIntelWorld,observeIntel,routeWithIntel,intelPassable,intelNudgeSegmentClear,doorKnown,knownEntryDoor,type IntelMode,type IntelState} from './breach-intel.ts';
 import {discoverObjective,holdObjectiveBounds,inHoldObjectiveBounds,type ObjectiveKnowledge} from './breach-objective-intel.ts';
 
 import {stageMagazines,chooseReloadMagazine,reloadMagazineDelay} from './equipment-magazine-placement.ts';
@@ -400,8 +405,8 @@ export type DroppedMagazine={id:number;p:Pt;side:Side;age:number;
    * does not imply that a rifle/SMG magazine was spent. */
   secondaryWeapon?:import('./weapons/geometry/glock-family-silhouettes.ts').GlockAppearanceId;};
 export type FlashGrenade={id:number;p:Pt;from:Pt;to:Pt;age:number;
-  fuse:number;path?:ThrowPath};
-export type FlashBurst={id:number;p:Pt;age:number};
+  fuse:number;path?:ThrowPath;utilityItem?:ThrowableItem;ownerId?:string;ownerSide?:'blue'|'red'};
+export type FlashBurst={id:number;p:Pt;age:number;utilityItem?:'frag'};
 export type KnownContact={p:Pt;at:number;status:'seen'|'heard'};
 export type MissionStage='clear'|'secure'|'extract'|'done';
 export type Scenario={index:number;name:string;objective:Pt;extract:Pt};
@@ -447,6 +452,7 @@ export type Session=Omit<TacticalState,'operators'> & {
   droppedFirearms:import('./breach-suspect-weapons.ts').DroppedFirearm[];
   grenades:FlashGrenade[];flashBursts:FlashBurst[];flashRemaining:number;
   atmosphere?:import('./breach-atmosphere-evidence.ts').AtmosphereCue[];
+  smokeRegions?:SmokeRegion[];
   nextEffectId:number;impactMarks:ImpactMark[];
   battleEvents:BattleEvent[];nextBattleId:number;
   executionEvents:ExecutionEvent[];nextExecutionId:number;
@@ -1181,8 +1187,10 @@ export function planEntryTool(s:Session,id:string,doorId:string,
  const a=party(s,id),door=s.doors.find(d=>d.id===doorId);
  if(!a||!door||!canEdit(s)||!doorKnown(s.intel,doorId)||
   !canUseEntryTool(a.equipment,method)||
-  !entryToolVerdict(door,method).allowed||
-  (method==='wedge'&&a.wedgeRemaining<1))return false;
+  !entryToolVerdict(knownEntryDoor(s.intel,door,liveVisibility(s,doorCenter(door))),method).allowed||
+  (method==='wedge'&&availableWedgeOrders(a)<1)||
+  (method==='prepare-charge'&&availableChargeOrders(a)<1)||
+  team(s).some(member=>member.plan.some(n=>n.kind==='tool'&&n.doorId===doorId&&n.toolMethod===method)))return false;
  if(nodeId!==undefined){
   const index=a.plan.findIndex(n=>n.id===nodeId);
   if(index<0||!doorReachable(a.plan[index].p,door))return false;
@@ -1687,17 +1695,18 @@ function snapFlashTarget(s:Session,from:Pt,target:Pt,doors:Door[],
 }
 /** Two team-wide flashbangs per mission. Throwing is an authored timed order. */
 export function planFlash(s:Session,id:string,target:Pt):boolean{
+  return planThrowable(s,id,target,'flashbang');
+}
+export function planThrowable(s:Session,id:string,target:Pt,item:ThrowableItem):boolean{
   const a=party(s,id);
   if(!a||!canEdit(s))return false;
-  const queued=team(s).reduce((n,x)=>n+
-    x.plan.filter(node=>node.kind==='flash').length,0);
+  if(availableThrowableOrders(item,s.flashRemaining,team(s),id)<=0)return false;
   const start=finalPoint(a);
-  if(queued>=s.flashRemaining||a.plan.filter(n=>n.kind==='flash').length>=a.flashCharges)return false;
   const plannedOpen=a.plan.filter(n=>n.kind==='door'&&(n.method==='open'||n.method==='kick'))
     .map(n=>n.doorId??'');
   const landing=snapFlashTarget(s,start,target,s.doors,plannedOpen);
   if(!landing)return false;
-  return addNode(s,id,'flash',start,{aimPoint:clone(landing)});
+  return addNode(s,id,'flash',start,{aimPoint:clone(landing),...(item==='flashbang'?{}:{utilityItem:item})});
 }
 /** Door-context FLASH: one undoable sequence. OPEN is inserted ahead of
  * the throw; never auto-enters. Target validation treats only this door
@@ -1707,12 +1716,10 @@ export function planDoorFlash(s:Session,id:string,doorId:string,target:Pt,
   const a=party(s,id),door=s.doors.find(d=>d.id===doorId);
   if(!a||!door||!canEdit(s)||
     !doorKnown(s.intel,doorId))return false;
-  const queued=team(s).reduce((sum,x)=>sum+
-    x.plan.filter(n=>n.kind==='flash').length,0);
-  if(queued>=s.flashRemaining||a.plan.filter(n=>n.kind==='flash').length>=a.flashCharges)return false;
+  if(availableFlashOrders(s.flashRemaining,team(s),id)<=0)return false;
   const index=afterNodeId===undefined?a.plan.length:
     a.plan.findIndex(n=>n.id===afterNodeId)+1;
-  if(index<0)return false;
+  if(afterNodeId!==undefined&&index<=0)return false;
   const start=index>0?a.plan[index-1].p:a.p;
   const approached=doorReachable(start,door)?clone(start):knownDoorApproach(s,start,door);
   if(!approached||!intelPassable(approached,s.intel,SQUEEZE_RADIUS)||
@@ -1865,6 +1872,7 @@ export function geometricallyVisible(a:TeamActor,b:TeamActor,s:Session){
   if(a.health<=0||b.health<=0||d(a.p,b.p)>sightRangeForSite(s.site))return false;
   const delta=angleDifference(a.heading,angle(a.p,b.p));
   if(Math.abs(delta)>.94)return false;
+  if(smokeObscures(s.smokeRegions,a.p,b.p))return false;
   let cache=perceptionBySession.get(s);
   if(!cache){cache=new PerceptionPairCache();perceptionBySession.set(s,cache);}
   // This remains exact through mid-tick door interactions, actor movement,
@@ -1938,7 +1946,7 @@ function observe(s:Session){
       // Preserve the exact historical ordering of fine and micro samples,
       // and keep occlusion / memory mutation in authoritative simulation.
       forEachGroundSightCandidate(sight,bounds,20,(col,row,p)=>{
-        if(!unobstructed(blue.p,p,s,blue.posture==='crouch'||effectiveEyeHeight(blue)<25))return;
+        if(smokeObscures(s.smokeRegions,blue.p,p)||!unobstructed(blue.p,p,s,blue.posture==='crouch'||effectiveEyeHeight(blue)<25))return;
         const fine='fine:'+col+','+row;
         s.seenGround.add(fine);
         notePersonalGround(s,blue.id,s.seconds,fine);
@@ -1947,7 +1955,7 @@ function observe(s:Session){
         notePersonalGround(s,blue.id,s.seconds,coarse);
       });
       forEachGroundSightCandidate(sight,bounds,10,(col,row,p)=>{
-        if(!unobstructed(blue.p,p,s,blue.posture==='crouch'||effectiveEyeHeight(blue)<25))return;
+        if(smokeObscures(s.smokeRegions,blue.p,p)||!unobstructed(blue.p,p,s,blue.posture==='crouch'||effectiveEyeHeight(blue)<25))return;
         const micro=microKeyAt(col,row);
         s.seenGround.add(micro);
         notePersonalGround(s,blue.id,s.seconds,micro);
@@ -1970,7 +1978,7 @@ function observe(s:Session){
           if(dx*dx+dy*dy<=NEAR_FINE_SIGHT_RANGE**2)return;
           const fine='fine:'+col+','+row;
           if(viewed.has(fine))return;
-          if(!unobstructed(blue.p,p,s,blue.posture==='crouch'||effectiveEyeHeight(blue)<25))return;
+          if(smokeObscures(s.smokeRegions,blue.p,p)||!unobstructed(blue.p,p,s,blue.posture==='crouch'||effectiveEyeHeight(blue)<25))return;
           viewed.add(fine);s.seenGround.add(fine);
           notePersonalGround(s,blue.id,s.seconds,fine);
           const coarse=Math.floor(p.x/40)+','+Math.floor(p.y/40);
@@ -2340,6 +2348,7 @@ function mission(s:Session,dt:number){
   }
 }
 function stepFlashbangs(s:Session,h:number){
+  if(s.smokeRegions?.length)s.smokeRegions=advanceSmokeRegions(s.smokeRegions,h);
   const active:FlashGrenade[]=[];
   for(const g of s.grenades){
     g.age+=h;
@@ -2350,6 +2359,46 @@ function stepFlashbangs(s:Session,h:number){
       y:g.from.y+(g.to.y-g.from.y)*t};
     void arc; // The renderer supplies the vertical ballistic arc.
     if(g.age<g.fuse){active.push(g);continue;}
+    const item=throwableItem(g.utilityItem);
+    if(item==='smoke'){
+      (s.smokeRegions??=[]).push({id:g.id,p:clone(g.to),age:0,ownerSide:g.ownerSide});
+      battleEvent(s,'interaction',null,g.to,'SMOKE ACTIVE');
+      notify(s,throwableLabel(item)+' ACTIVE');
+      continue;
+    }
+    if(item==='frag'){
+      // Deliberately abstract game-only injury token. No fragmentation or
+      // real-world explosive physics model. The existing mission injury
+      // and attribution rules remain authoritative.
+      if(!g.ownerId||!g.ownerSide)continue;
+      s.flashBursts.push({id:g.id,p:clone(g.to),age:0,utilityItem:'frag'});
+      battleEvent(s,'impact',null,g.to,'FRAG EFFECT');
+      const affected=(p:Pt)=>d(p,g.to)<=30&&unobstructed(g.to,p,s,false);
+      for(const a of s.operators){
+        if(a.health<=0||!affected(a.p))continue;
+        const eventId=s.nextShotId++;
+        a.injuryStage=Math.min(3,a.injuryStage+1);
+        a.health=s.site?(a.injuryStage>=3?0:4-a.injuryStage):Math.max(0,a.health-1);
+        registerWound(a.medical,eventId,'torso',1,s.seconds);
+        a.lastHitAt=s.seconds;a.lastHitSeverity=1;a.aim=0;
+        if(a.health<=0){
+          recordActualDown(a,s.seconds,g.ownerId);a.lastDownAt=s.seconds;
+          a.plan=[];a.path=[];a.nav=[];a.velocity=0;
+        }
+        battleEvent(s,a.health<=0?'down':'wound',a,a.p,'UTILITY INJURY');
+        if(a.side==='blue'||isSeen(s,a))notify(s,a.name+(a.health<=0?' DOWN':' INJURED'));
+      }
+      for(const c of s.civilians){
+        if(c.health<=0||!affected(c.p))continue;
+        const eventId=s.nextShotId++,harm=applyCivilianGameInjury(c,s.seconds,eventId);
+        recordCivilianHarm(s.civilianHarmEvents,{id:eventId,shotId:eventId,at:s.seconds,
+          victimId:c.id,actorId:g.ownerId,sourceSide:g.ownerSide,before:harm.before,after:harm.after,
+          severity:harm.down?'incapacitated':'injured',p:clone(c.p),source:'utility'});
+        if(liveVisibility(s,c.p))notify(s,'CIVILIAN INJURED');
+      }
+      notify(s,'FRAG EFFECT COMPLETE');continue;
+    }
+    if(item!=='flashbang')continue;
     s.flashBursts.push({id:g.id,p:clone(g.to),age:0});
     battleEvent(s,'flash',null,g.to,'FLASH DETONATED');
     hear(s,g.to,420,'flashbang');
@@ -2490,7 +2539,7 @@ export function observerPointVisible(
   if(sightDiagnosticsEnabled)sightDiagnosticCounts.personalQueries++;
   if(!friendlyGroundSightCandidate(s,observer,p))return false;
   if(sightDiagnosticsEnabled)sightDiagnosticCounts.personalOcclusionProbes++;
-  return unobstructed(observer.p,p,s,observer.posture==='crouch'||
+  return !smokeObscures(s.smokeRegions,observer.p,p)&&unobstructed(observer.p,p,s,observer.posture==='crouch'||
     effectiveEyeHeight(observer)<25);
 }
 /** Body-only close awareness: the center of a prone casualty can lie
@@ -2502,7 +2551,7 @@ export function observerBodyVisible(s:Session,observer:TeamActor,p:Pt):boolean{
   if(observer.side!=='blue'||observer.health<=0)return false;
   const dx=observer.p.x-p.x,dy=observer.p.y-p.y;
   if(dx*dx+dy*dy<=CASUALTY_CLOSE_AWARENESS_RADIUS**2)
-    return unobstructed(observer.p,p,s,observer.posture==='crouch'||effectiveEyeHeight(observer)<25);
+    return !smokeObscures(s.smokeRegions,observer.p,p)&&unobstructed(observer.p,p,s,observer.posture==='crouch'||effectiveEyeHeight(observer)<25);
   return observerPointVisible(s,observer,p);
 }
 export function liveBodyVisible(s:Session,p:Pt):boolean{
@@ -2520,7 +2569,7 @@ export function liveVisibility(s:Session,p:Pt){
   for(const a of s.operators){
     if(!friendlyGroundSightCandidate(s,a,p))continue;
     if(sightDiagnosticsEnabled)sightDiagnosticCounts.liveOcclusionProbes++;
-    if(unobstructed(a.p,p,s,a.posture==='crouch'||
+    if(!smokeObscures(s.smokeRegions,a.p,p)&&unobstructed(a.p,p,s,a.posture==='crouch'||
       effectiveEyeHeight(a)<25)){
       if(sightDiagnosticsEnabled)sightDiagnosticCounts.liveHits++;
       return true;

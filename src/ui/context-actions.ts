@@ -3,7 +3,7 @@ import {transportContextAllowed} from '../breach-transport-controls.ts';
 import type {StackFormation} from '../breach-entry-coordination.ts';
 export type ContextAction={id:string;label:string;group:'primary'|'advanced'|'state'|'destructive';
   pressed?:boolean;disabled?:boolean;title?:string};
-export type ContextOptions={door:boolean;node:boolean;flashRemaining:number;
+export type ContextOptions={door:boolean;node:boolean;flashRemaining:number;smokeRemaining?:number;fragRemaining?:number;
   posture:'stand'|'crouch';pace:'walk'|'run';firePolicy:string;
   reserve:number;magazine:number;doorOpen?:boolean;doorPartial?:boolean;
   doorLatchBroken?:boolean;doorKickable?:boolean;
@@ -25,7 +25,7 @@ export type ContextOptions={door:boolean;node:boolean;flashRemaining:number;
   nearCivilianCasualty?:boolean;nearDownedCaptureTarget?:boolean;
   carryingCivilian?:boolean;carryingCaptureTarget?:boolean;
   transportQueued?:boolean;
-  availableTools?:readonly string[];doorWedged?:boolean;
+  availableTools?:readonly string[];doorWedged?:boolean;wedgesRemaining?:number;chargesRemaining?:number;
   /** A prior witnessed interruption exists; not a query of current hidden lock state. */
   resumeAvailable?:boolean;
   resumeSquadAvailable?:boolean;
@@ -46,30 +46,31 @@ export function contextActionChoices(o:ContextOptions):ContextAction[]{
  if(o.door){
   const kick:ContextAction={id:'ctxKick',label:'KICK',group:'primary',title:'Force this hinged door wider'};
   const flash:ContextAction={id:'ctxDoorFlash',label:'FLASH ×'+o.flashRemaining,group:'primary',
-    disabled:o.flashRemaining<=0,title:'Flash through this doorway'};
+    disabled:o.flashRemaining<=0,title:o.flashRemaining>0?'Flash through this doorway':'No unqueued flash allowance for selected operator'};
+  if(o.doorWedged)return [...(o.availableTools?.includes('unwedge')?[{id:'ctxTool-unwedge',label:'REMOVE WEDGE',group:'primary' as const,title:'Remove the placed wedge',disabled:false}]:[]),flash];
   if(o.doorLatchBroken)return [...(!o.doorOpen&&o.doorKickable!==false?[kick]:[]),flash];
   const doorActions:ContextAction[]=o.doorPartial?[
      {id:'ctxOpen',label:'OPEN MORE',group:'primary',title:'Continue swinging this partially open door'},
      {id:'ctxClose',label:'CLOSE',group:'primary',title:'Swing this door toward its frame'},
-     ...(o.doorKickable!==false?[kick]:[]),
-     {id:'ctxDoorFlash',label:'FLASH ×'+o.flashRemaining,group:'primary',
-       disabled:o.flashRemaining<=0,title:'Flash through this doorway'},
+     ...(o.doorKickable!==false?[kick]:[]),flash
    ]:o.doorOpen?[
-    {id:'ctxClose',label:'CLOSE',group:'primary',title:'Pull the open door shut'},
-    {id:'ctxDoorFlash',label:'FLASH ×'+o.flashRemaining,group:'primary',
-      disabled:o.flashRemaining<=0,title:'Flash through the doorway'},
-  ]:[
+    {id:'ctxClose',label:'CLOSE',group:'primary',title:'Pull the open door shut'},flash
+   ]:[
     {id:'ctxOpen',label:'OPEN',group:'primary',title:'Queue door opening'},
-    ...(o.doorKickable!==false?[kick]:[]),
-    {id:'ctxDoorFlash',label:'FLASH ×'+o.flashRemaining,group:'primary',
-      disabled:o.flashRemaining<=0,title:'Flash through this door'},
+    ...(o.doorKickable!==false?[kick]:[]),flash,
     ...(o.availableTools??[]).map(method=>({id:'ctxTool-'+method,
      label:method==='pick'?'PICK LOCK':
        method==='unwedge'?'REMOVE WEDGE':
-       method==='breach'?'BREACH DOOR':
-       method==='ram'?'RAM DOOR':method.toUpperCase(),
+       method==='breach'||method==='ram'?'RAM DOOR':
+       method==='wedge'?'PLACE WEDGE'+(o.wedgesRemaining===undefined?'':' ×'+o.wedgesRemaining):
+       method==='prepare-charge'?'PREPARE CHARGE ×'+(o.chargesRemaining??0):
+       method==='activate-charge'?'ACTIVATE UTILITY':
+       method==='cut'?'CUT FASTENER':
+       method==='pry'?'PRY DOOR':method.toUpperCase(),
      group:'primary' as const,
-     title:'Use equipped '+method+' tool at door'})), 
+     disabled:method==='prepare-charge'?(o.chargesRemaining??0)<=0:method==='wedge'&&o.wedgesRemaining!==undefined&&o.wedgesRemaining<=0,
+     title:method==='wedge'&&o.wedgesRemaining!==undefined&&o.wedgesRemaining<=0?
+       'No wedges remaining for selected operator':'Use equipped '+method+' tool at door'})),
   ];
   return doorActions;
  }
@@ -143,7 +144,9 @@ export function contextActionChoices(o:ContextOptions):ContextAction[]{
         'Plan return to primary at this waypoint':
         'Plan drawing the actual issued pistol at this waypoint'}]:[]),
     {id:'ctxFlash',label:'FLASH ×'+o.flashRemaining,group:'advanced',
-      disabled:o.flashRemaining<=0,title:o.flashRemaining>0?'Choose a flash target':'No flash grenades remaining'},
+      disabled:o.flashRemaining<=0,title:o.flashRemaining>0?'Choose a flash target':'No unqueued flash allowance for selected operator'},
+    ...(o.smokeRemaining!==undefined?[{id:'ctxSmoke',label:'SMOKE ×'+o.smokeRemaining,group:'advanced' as const,disabled:o.smokeRemaining<=0,title:'Choose a smoke target'}]:[]),
+    ...(o.fragRemaining!==undefined?[{id:'ctxFrag',label:'FRAG ×'+o.fragRemaining,group:'advanced' as const,disabled:o.fragRemaining<=0,title:'Choose a game utility target'}]:[]),
     {id:'ctxSuppress',label:'SUPPRESS',group:'advanced',
       pressed:o.nodeFirePolicy==='suppress',title:'Suppress an area'},
     {id:'ctxFire',label:o.firePolicy==='hold'?'HOLD FIRE':

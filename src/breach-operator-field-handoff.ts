@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import {restoreBeltFlashRest} from './operator-belt-flash-pouches.ts';
 /** F6.2 — one reusable, physically issued flash canister handoff.
  * No cloned mesh, geometry allocation, projectile, sound or inventory write.
@@ -7,7 +8,7 @@ import type {OperatorRig} from './breach-operator-rig.ts';
 import type {OperatorPose} from './breach-operator-animation-contract.ts';
 import {sampleEquipmentGesture}
  from './breach-equipment-interaction-pose.ts';
-import {visibleFlashCanisters,flashCanisterSocket,
+import {visibleThrowableCanisters,flashCanisterSocket,
  visibleDoorWedges,wedgeSocket,visibleFlexCuffs,flexCuffSocket}
  from './equipment-field-visuals.ts';
 
@@ -25,13 +26,13 @@ const heldIndex=(r:OperatorRig):number|null=>{
  */
 export function presentFlashHandoff(r:OperatorRig,p:OperatorPose,
  allowed:boolean):void{
- const action=allowed&&p.equipmentInteraction?.item==='flashbang'?
+ const action=allowed&&p.equipmentInteraction&&['flashbang','smoke','frag'].includes(p.equipmentInteraction.item)?
   p.equipmentInteraction:null;
  const inHand=!!action&&sampleEquipmentGesture(action).inHand;
  const old=heldIndex(r);
  if(!inHand&&old===null)return; // Idle frames incur no inventory walk.
- const items=visibleFlashCanisters(p.equipment,p.flashCharges);
- const target=inHand&&action?items.findIndex(item=>item.location===action.location):-1;
+ const items=visibleThrowableCanisters(p.equipment,p.flashCharges);
+ const target=inHand&&action?items.findIndex(item=>item.item===action.item&&item.location===action.location):-1;
  const selected=target>=0?target:null;
  if(old!==null&&old!==selected){
   const mesh=r.flashCanisters[old];
@@ -136,4 +137,17 @@ export function presentFlexCuffHandoff(r:OperatorRig,p:OperatorPose,
  mesh.position.set(.6,-2.6,0);
  mesh.rotation.set(Math.PI*.5,0,0);
  mesh.visible=true;
+}
+
+/** Abstract game utility prop; lazy, rig-owned and never grants inventory. */
+export function presentChargeUtilityHandoff(r:OperatorRig,p:OperatorPose,allowed:boolean):void{
+ const action=allowed&&p.equipmentInteraction?.item==='door-charge'?p.equipmentInteraction:null;
+ const show=!!action&&sampleEquipmentGesture(action).inHand;
+ let marker=r.root.userData.fieldworkChargeUtility as THREE.Mesh|undefined;
+ if(show&&!marker){
+  marker=new THREE.Mesh(new THREE.BoxGeometry(2,2,2),r.gearMaterial);
+  marker.name='fieldwork-held-utility';r.arms[0].hand.add(marker);
+  marker.position.set(0,-3,0);r.root.userData.fieldworkChargeUtility=marker;
+ }
+ if(marker)marker.visible=show;
 }

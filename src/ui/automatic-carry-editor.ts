@@ -2,12 +2,13 @@
  * No drag targets, manual moves, or numeric legacy carrier budget.
  * The host still owns stock authorization and commits a new snapshot. */
 import {quoteUnifiedPreparation,unifiedPreparationSummary,type UnifiedPreparationSource} from '../equipment-unified-preparation.ts';
-import {FIELD_ITEMS,FIELD_ITEM_IDS,fieldQuantity,readFieldInventory,replaceFieldQuantity,type FieldInventory,type FieldItemId,type FieldCarryLocation} from '../equipment-field-inventory.ts';
+import {operationalFieldItems,futureFieldItems,fieldItemEligible,fieldIssueLimit} from './utility-preparation.ts';
+import {FIELD_ITEMS,fieldQuantity,readFieldInventory,replaceFieldQuantity,type FieldInventory,type FieldItemId,type FieldCarryLocation} from '../equipment-field-inventory.ts';
 import {quoteUnifiedLoadout} from '../equipment-unified-loadout.ts';
 import {itemDefinition} from '../equipment-catalog.ts';
 import type {Carrier} from '../equipment-fixed-carrier-slots.ts';
 import {CARRIER_LABELS,carryContentSummary,carryItemLabel} from './carry-presentation.ts';
-type Options={presentation?:'studio';locked?:boolean;maxFlash?:number;maxWedges?:number;
+type Options={presentation?:'studio';locked?:boolean;maxFlash?:number;maxWedges?:number;maxSmoke?:number;maxFrag?:number;maxCharges?:number;
  onCommit:(inventory:FieldInventory,focusLabel?:string)=>void;
  onInspectLocation?:(location:FieldCarryLocation)=>void;
  onInspectCarrier?:(carrier:Carrier)=>void;
@@ -57,23 +58,30 @@ export function createAutomaticCarryEditor(source:UnifiedPreparationSource,optio
   if(!q.ok){status.textContent='Cannot fit this quantity. Choose compatible storage or reduce carried equipment.';return;}
   options.onCommit(q.kit.fieldInventory??next,FIELD_ITEMS[id].name+' quantity '+quantity);
  };
- for(const id of FIELD_ITEM_IDS){
-  if(!FIELD_ITEMS[id].usable||id==='wedge'&&source.loadout.slots.utility!=='utility-wedge')continue;
-  const current=fieldQuantity(inventory,id),limit=Math.min(FIELD_ITEMS[id].maxPerOperator,id==='flashbang'?options.maxFlash??Infinity:id==='wedge'?options.maxWedges??Infinity:Infinity);
+ for(const id of operationalFieldItems()){
+  const eligible=fieldItemEligible(id,source.loadout.slots.utility);
+  const current=fieldQuantity(inventory,id),limit=fieldIssueLimit(id,current,options);
   const row=el('div','fw-field-inventory-automatic-row');
   row.append(el('strong','',FIELD_ITEMS[id].name),el('span','',String(current)));
+  row.title=eligible?FIELD_ITEMS[id].description:'Equip Door Wedges in Utility to carry wedges';
+  if(!eligible){row.append(el('small','','Requires Door Wedges tool'));rows.append(row);continue;}
   for(const delta of [-1,1]){
    const b=document.createElement('button');b.type='button';b.textContent=delta<0?'−':'+';
    b.setAttribute('aria-label',(delta<0?'Remove one ':'Add one ')+FIELD_ITEMS[id].name);
    const count=current+delta,allowed=count>=0&&(delta<0||count<=limit);
    const next=allowed?quoteUnifiedPreparation(source,{kind:'field',inventory:replaceFieldQuantity(inventory,id,count)}):null;
    b.disabled=!!options.locked||!allowed||!next?.ok;
-   if(next&&!next.ok)b.title='Not enough compatible storage';
+   b.title=options.locked?'Equipment locked during deployment':!allowed?(delta<0?'None carried':'Issue limit reached'):next&&!next.ok?'Not enough compatible storage':delta<0?'Return one item':'Issue one item';
    b.addEventListener('click',()=>change(id,count));row.append(b);
   }
   rows.append(row);
  }
  root.append(rows);
+ const future=el('details','fw-field-inventory-future');
+ const futureItems=futureFieldItems();
+ future.append(el('summary','','Not yet available · '+futureItems.length));
+ for(const id of futureItems)future.append(el('p','',FIELD_ITEMS[id].name+' · '+FIELD_ITEMS[id].description));
+ if(futureItems.length)root.append(future);
  const contents=el('details','fw-field-inventory-automatic-details');
  const summary=el('summary','',studio?'View complete fitted inventory':'VIEW FITTED EQUIPMENT');contents.append(summary);
  for(const group of contentsByCarrier){

@@ -544,3 +544,6 @@
 .fw-field-inventory-automatic-row{display:grid;grid-template-columns:minmax(0,1fr) 2ch 44px 44px;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #ffffff20}
 .fw-field-inventory-automatic-row button{min-height:44px;font-size:18px}
 .fw-field-inventory-automatic-details{margin-top:8px;overflow-wrap:anywhere}
+
+.fw-field-inventory-move-blockers{display:block;color:#e3bda6;font-size:11px;line-height:1.35;overflow-wrap:anywhere}
+.fw-field-inventory-move-blockers[hidden]{display:none}

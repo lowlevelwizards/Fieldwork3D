@@ -996,3 +996,9 @@
  .campaign-cx-screen .campaign-quick-kit-field .campaign-quick-kit-refill{font-size:11px;padding:4px 5px}
 }
 @media(max-width:350px){.campaign-cx-screen .campaign-quick-kit-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* UT1: direct utility quantity changes, full-width to preserve mobile touch targets. */
+.campaign-quick-kit-utility-count{grid-column:1/-1}
+.campaign-quick-kit-utility-controls{display:grid;grid-template-columns:minmax(44px,1fr) auto minmax(44px,1fr);gap:6px;align-items:center}
+.campaign-quick-kit-utility-controls>button{min-height:44px;min-width:44px}
+.campaign-quick-kit-utility-controls>span{min-width:2.5ch;text-align:center;font-variant-numeric:tabular-nums;font-weight:700}
+.campaign-quick-kit-utility-controls>button:focus-visible{outline:2px solid var(--cx-action,currentColor);outline-offset:2px}

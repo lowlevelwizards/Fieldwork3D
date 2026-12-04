@@ -22,11 +22,11 @@ test('invalid future devices and duplicate unbounded rows cannot enter stock',()
  const incoming={version:1,stacks:[
   {itemId:'flashbang',quantity:9,location:'rig'},
   {itemId:'flashbang',quantity:4,location:'rig'},
-  {itemId:'door-charge',quantity:2,location:'backpack'},
+  {itemId:'chem-light',quantity:2,location:'backpack'},
   {itemId:'flashbang',quantity:2,location:'moon'}]};
  const loaded=readFieldInventory(incoming,standard);
  assert.equal(fieldQuantity(loaded,'flashbang'),4);
- assert.equal(fieldQuantity(loaded,'door-charge'),0);
+ assert.equal(fieldQuantity(loaded,'chem-light'),0);
  assert.equal(loaded.stacks.length,1);
 });
 test('no phantom inventory or silent overflow from quantity changes',()=>{

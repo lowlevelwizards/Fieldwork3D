@@ -8,7 +8,7 @@ export type CasualtyTransport='drag'|'carry';
 export type TacticalTargetMode=
  | Readonly<{kind:'none'}>
  | Readonly<{kind:FacingTargetMode;origin:'here'|'end'}>
- | Readonly<{kind:'flash';doorId:string|null}>
+ | Readonly<{kind:'flash';doorId:string|null;utilityItem?:'smoke'|'frag'}>
  | Readonly<{kind:'push'}>
  | Readonly<{kind:'suppress'}>
  | Readonly<{kind:'evac';patientId:string;transport:CasualtyTransport}>;
@@ -30,6 +30,7 @@ export function createTacticalInteractionState(){
   get isFacing(){return mode.kind==='look'||mode.kind==='watch';},
   get flashMode(){return mode.kind==='flash';},
   get flashDoorId(){return mode.kind==='flash'?mode.doorId:null;},
+  get throwableItem(){return mode.kind==='flash'?mode.utilityItem??'flashbang':'flashbang';},
   get pushMode(){return mode.kind==='push';},
   get firePlacement(): 'suppress'|null{
    return mode.kind==='suppress'?'suppress':null;
@@ -59,8 +60,12 @@ export function createTacticalInteractionState(){
    * explicitly replaces the target and cannot inherit an old door.
    */
   toggleFlash():boolean{
-   if(mode.kind==='flash'){reset();return false;}
+   if(mode.kind==='flash'&&!mode.utilityItem){reset();return false;}
    mode=Object.freeze({kind:'flash',doorId:null});return true;
+  },
+  toggleThrowable(item:'smoke'|'frag'):boolean{
+   if(mode.kind==='flash'&&mode.utilityItem===item){reset();return false;}
+   mode=Object.freeze({kind:'flash',doorId:null,utilityItem:item});return true;
   },
   armDoorFlash(doorId:string):void{
    mode=Object.freeze({kind:'flash',doorId});
@@ -82,7 +87,7 @@ export function createTacticalInteractionState(){
     case 'none':return '';
     case 'look':return 'LOOK';
     case 'watch':return 'WATCH';
-    case 'flash':return 'FLASH';
+    case 'flash':return mode.utilityItem==='smoke'?'SMOKE':mode.utilityItem==='frag'?'FRAG':'FLASH';
     case 'push':return 'PUSH';
     case 'suppress':return 'SUPPRESS';
     case 'evac':return mode.transport==='drag'?'DRAG':'CARRY';

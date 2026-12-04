@@ -23,6 +23,7 @@ export type CampaignRefillLine={
  wedgesWanted:number;wedgesIssued:number;wedgesShort:number;
  cuffsWanted:number;cuffsIssued:number;cuffsShort:number;
  blockedByCarry:boolean;
+ utilities?:import('./equipment-campaign-field-stock.ts').FieldRefillQuote['utilities'];
 };
 export type CampaignSquadRefillQuote={
  available:boolean;reason:string|null;
@@ -32,6 +33,7 @@ export type CampaignSquadRefillQuote={
  wedgesWanted:number;wedgesIssued:number;wedgesShort:number;
  cuffsWanted:number;cuffsIssued:number;cuffsShort:number;
  blockedByCarry:boolean;
+ utilities?:import('./equipment-campaign-field-stock.ts').FieldRefillQuote['utilities'];
  /** Exact finite HQ quantity deducted, not credits. */
  cost:{ammo:number;medical:number;wedges:number;cuffs:number};
  partial:boolean;changed:boolean;
@@ -61,7 +63,7 @@ function plan(c:CampaignState,ids:readonly string[],carryMode?:'unified'):Refill
    next=carryMode==='unified'?resupplyOperator(next,id,carryMode):resupplyOperator(next,id);
    next=resupplyMedicalOperator(next,id);
   }
-  const field=locked?null:replenishCampaignFieldPieces(next,id);
+  const field=locked?null:replenishCampaignFieldPieces(next,id,carryMode);
   if(field)next=field.result;
   const roundsIssued=beforeAmmo-next.supplies.ammo;
   const medicalIssued=beforeMedical-next.supplies.medical;
@@ -72,6 +74,7 @@ function plan(c:CampaignState,ids:readonly string[],carryMode?:'unified'):Refill
    wedgesShort:field?.wedgesShort??0,
    cuffsWanted:field?.cuffsWanted??0,cuffsIssued:field?.cuffsIssued??0,
    cuffsShort:field?.cuffsShort??0,
+   ...(field?.utilities?{utilities:field.utilities}:{}),
    blockedByCarry:(field?.blockedByCarry??false)||(!locked&&roundsIssued<Math.min(beforeAmmo,roundsWanted))});
  }
  const roundsWanted=lines.reduce((n,l)=>n+l.roundsWanted,0);
@@ -85,7 +88,9 @@ function plan(c:CampaignState,ids:readonly string[],carryMode?:'unified'):Refill
  const cuffsIssued=lines.reduce((n,l)=>n+l.cuffsIssued,0);
  const wedgesShort=wedgesWanted-wedgesIssued,cuffsShort=cuffsWanted-cuffsIssued;
  const blockedByCarry=lines.some(l=>l.blockedByCarry);
- const partial=roundsShort>0||medicalIssued<medicalWanted||
+ const utilities={smoke:{wanted:0,issued:0,short:0},frag:{wanted:0,issued:0,short:0},'door-charge':{wanted:0,issued:0,short:0}};
+ for(const l of lines)for(const item of ['smoke','frag','door-charge'] as const){const q=l.utilities?.[item];if(q){utilities[item].wanted+=q.wanted;utilities[item].issued+=q.issued;utilities[item].short+=q.short;}}
+ const partial=utilities.smoke.short>0||utilities.frag.short>0||utilities['door-charge'].short>0||roundsShort>0||medicalIssued<medicalWanted||
   wedgesShort>0||cuffsShort>0;
  return {result:next,quote:{
   available:!locked&&lines.length>0,
@@ -96,6 +101,7 @@ function plan(c:CampaignState,ids:readonly string[],carryMode?:'unified'):Refill
   cuffsWanted,cuffsIssued,cuffsShort,blockedByCarry,
   cost:{ammo:roundsIssued,medical:medicalIssued,
    wedges:wedgesIssued,cuffs:cuffsIssued},
+  ...(utilities.smoke.wanted||utilities.frag.wanted||utilities['door-charge'].wanted?{utilities}:{}),
   partial,changed:next!==c
  }};
 }

@@ -16,7 +16,8 @@ import {syncGearMarkedMaterials} from './operator-gear-pixel-art.ts';
 import {ensureRigFlashCanisters,ensureRigWedgeMeshes,
  ensureRigFlexCuffMeshes,type OperatorRig} from './breach-operator-rig.ts';
 import type {OperatorPose} from './breach-operator-animation-contract.ts';
-import {visibleFlashCanisters,fittedFlashCanisterSocket,visibleDoorWedges,wedgeSocket,
+import {utilityVisualProfile} from './breach-utility-kind.ts';
+import {visibleThrowableCanisters,fittedFlashCanisterSocket,visibleDoorWedges,wedgeSocket,
  visibleFlexCuffs,flexCuffSocket} from './equipment-field-visuals.ts';
 import * as THREE from 'three';
 import {operatorPixelTextures} from './rendering/pixel-materials.ts';
@@ -222,7 +223,7 @@ export function updateOperatorAppearance(r:OperatorRig,p:OperatorAppearanceInput
   // Flashbangs are physical stacks, not a single tactical-slot prop.
   // Use the simulation's remaining charges during play and the authored
   // inventory in previews. No new render geometry is allocated per pose.
-  const visibleFlashes=visibleFlashCanisters(p.equipment,p.flashCharges);
+  const visibleFlashes=visibleThrowableCanisters(p.equipment,p.flashCharges);
   ensureRigFlashCanisters(r,visibleFlashes.length);
   const legacySmoke=gear?.tactical==='tactical-smoke'&&
     visibleFlashes.length===0&&p.equipment?.fieldInventory===undefined;
@@ -239,6 +240,9 @@ export function updateOperatorAppearance(r:OperatorRig,p:OperatorAppearanceInput
   if(beltFlashes.size)r.beltPouch.visible=false;
   r.flashCanisters.forEach((canister,i)=>{
     const placed=visibleFlashes[i];
+    const profile=utilityVisualProfile(placed?.item??(legacySmoke?'smoke':'flashbang'));
+    canister.scale.set(profile.x,profile.y,profile.z);
+    canister.material=placed?.item==='frag'?r.weaponDark:r.weaponSteel;
     const issued=!!placed||(i===0&&legacySmoke);
     if(beltFlashes.has(i)){canister.visible=restoreBeltFlashRest(r,canister);return;}
     if(beltFlashIndices.includes(i)){canister.visible=false;return;}

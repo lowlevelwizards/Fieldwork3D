@@ -165,8 +165,8 @@ export function executionStatus(a:ExecutionActor,ctx:ExecutionContext={}):Execut
     n.kind==='flash'||n.kind==='reload'||n.kind==='treat'||
     n.kind==='recover-medical'||n.kind==='evacuate')
    return result('working',n.kind==='tool'?'TOOL':
-      n.kind==='recover-medical'?'RECOVERING KIT':n.kind.toUpperCase(),
-      n.kind==='tool'?(n.toolMethod??'USE TOOL').toUpperCase():
+      n.kind==='recover-medical'?'RECOVERING KIT':n.kind==='flash'?(n.utilityItem==='smoke'?'SMOKE':n.utilityItem==='frag'?'FRAG':'FLASH'):n.kind.toUpperCase(),
+      n.kind==='tool'?(n.toolMethod==='prepare-charge'?'PREPARE UTILITY':n.toolMethod==='activate-charge'?'ACTIVATE UTILITY':(n.toolMethod??'USE TOOL').toUpperCase()):
       'IN PROGRESS',id,n.kind);
  return result('working','EXECUTING',n.kind.toUpperCase(),id,n.kind);
 }

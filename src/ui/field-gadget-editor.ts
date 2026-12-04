@@ -1,3 +1,4 @@
+import {operationalFieldItems,futureFieldItems,fieldItemEligible,fieldIssueLimit} from './utility-preparation.ts';
 import {createAutomaticCarryEditor} from './automatic-carry-editor.ts';
 import type {UnifiedPreparationSource} from '../equipment-unified-preparation.ts';
 /** L2.2 — one touch-first physical field inventory editor for Quick Play
@@ -32,7 +33,7 @@ export type FieldGadgetEditorOptions={
  maxFlash?:number;
  /** HQ reserves constrain the number of newly carried items. The already
   * carried pieces are not debited again merely for moving/inspecting them. */
- maxWedges?:number;maxCuffs?:number;
+ maxWedges?:number;maxCuffs?:number;maxSmoke?:number;maxFrag?:number;maxCharges?:number;
  copyTargets?:readonly {id:string;name:string;loadout:EquipmentLoadout;
   magazines:readonly MagazineItem[]}[];
  onCopy?: (targetId:string,inventory:FieldInventory)=>void;
@@ -81,7 +82,8 @@ export function createFieldGadgetEditor(options:FieldGadgetEditorOptions):HTMLEl
  moveChoices.className='fw-field-inventory-move-choices';
  const quickDestinations:{button:HTMLButtonElement;location:FieldCarryLocation}[]=[];
  const paperDestinations:{button:HTMLButtonElement;location:FieldCarryLocation}[]=[];
- moveTray.append(moveTitle,moveChoices);
+ const moveBlockers=text('small','fw-field-inventory-move-blockers','');
+ moveBlockers.setAttribute('role','note');moveTray.append(moveTitle,moveChoices,moveBlockers);
  const refreshSelection=()=>{
   for(const entry of selections)entry.button.setAttribute('aria-pressed',
    String(!!selected&&entry.choice.kind===selected.kind&&
@@ -127,6 +129,7 @@ export function createFieldGadgetEditor(options:FieldGadgetEditorOptions):HTMLEl
     valid?'Place selected item on '+entry.location:
     quote&&!quote.ok?quote.reason:'Already carrying here';
   }
+  const blockedDestinations:string[]=[];
   for(const entry of quickDestinations){
    const choice=selected;
    const active=!!choice&&choice.from!==entry.location;
@@ -138,9 +141,12 @@ export function createFieldGadgetEditor(options:FieldGadgetEditorOptions):HTMLEl
    entry.button.disabled=!!options.locked||!valid;
    entry.button.dataset.fit=valid?'yes':'no';
    entry.button.textContent=entry.location.toUpperCase();
+   entry.button.setAttribute('aria-label','Move selected item to '+entry.location.toUpperCase());
    entry.button.title=quote&&!quote.ok?quote.reason:
     valid?'Move one item to '+entry.location:active?'Not available':'Current location';
+   if(active&&quote&&!quote.ok)blockedDestinations.push(entry.location.toUpperCase()+' · '+quote.reason);
   }
+  moveBlockers.textContent=blockedDestinations.join(' · ');moveBlockers.hidden=!blockedDestinations.length;
  };
  const placeOne=(choice:PhysicalChoice,to:FieldCarryLocation)=>{
   if(options.locked)return;
@@ -510,16 +516,12 @@ export function createFieldGadgetEditor(options:FieldGadgetEditorOptions):HTMLEl
  issue.append(issueLabel);root.append(issue);
  // Show actually usable items; inactive catalog futures live in one disclosure,
  // never compete for equal-size controls or create false inventory actions.
- for(const id of FIELD_ITEM_IDS.filter(id=>FIELD_ITEMS[id].usable)){
+ for(const id of operationalFieldItems()){
   const item=FIELD_ITEMS[id];
-  const enabled=item.usable&&(id!=='wedge'||loadout.slots.utility==='utility-wedge');
+  const enabled=fieldItemEligible(id,loadout.slots.utility);
   const disabled=!!options.locked||!enabled;
   const current=fieldQuantity(inventory,id);
-  const stockCap=id==='flashbang'?Math.max(0,options.maxFlash??item.maxPerOperator):
-   id==='wedge'?current+Math.max(0,options.maxWedges??item.maxPerOperator):
-   id==='zip-tie'?current+Math.max(0,options.maxCuffs??item.maxPerOperator):
-   item.maxPerOperator;
-  const max=Math.min(item.maxPerOperator,stockCap);
+  const max=fieldIssueLimit(id,current,options);
   const row=document.createElement('div');row.className='fw-field-inventory-item';
   if(!enabled)row.dataset.unavailable='true';
   const copy=document.createElement('div');copy.className='fw-field-inventory-copy';
@@ -586,8 +588,7 @@ export function createFieldGadgetEditor(options:FieldGadgetEditorOptions):HTMLEl
  advanced.append(advancedLabel);root.append(advanced);
  const future=document.createElement('details');
  future.className='fw-field-inventory-future';
- const futureItems=FIELD_ITEM_IDS.filter(id=>!FIELD_ITEMS[id].usable&&
-  id!=='zip-tie');
+ const futureItems=futureFieldItems();
  const futureHeading=document.createElement('summary');
  futureHeading.textContent='FUTURE EQUIPMENT · '+futureItems.length+' NOT YET AVAILABLE';
  future.append(futureHeading);

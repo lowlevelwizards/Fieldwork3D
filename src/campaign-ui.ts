@@ -68,7 +68,7 @@ import {quoteCarryLayoutCopy} from './equipment-carry-layout-copy.ts';
 import type {CarryGearSlot} from './equipment-carry-gear-change.ts';
 import {createFieldGadgetEditor} from './ui/field-gadget-editor.ts';
 import {createLoadoutSquadRail} from './ui/loadout-squad-rail.ts';
-import {fieldQuantity,initialFieldInventory,type FieldInventory} from './equipment-field-inventory.ts';
+import {FIELD_ITEMS,fieldQuantity,initialFieldInventory,type FieldInventory} from './equipment-field-inventory.ts';
 import {quoteCampaignSquadRefill,quoteCampaignOperatorRefill}
  from './equipment-campaign-squad-refill.ts';
 import {FIELD_STOCK_PACKS,FIELD_STOCK_LIMIT}
@@ -87,6 +87,7 @@ import './campaign-style.css';
 import './ui/campaign-uxr-workspaces.css';
 import {buildQuickLoadoutGroups,loadoutGroupForSlot,QUICK_LOADOUT_GROUPS,
  type QuickLoadoutGroup} from './ui/quick-loadout-groups.ts';
+const utilityRefillText=(q:{utilities?:Partial<Record<'smoke'|'frag'|'door-charge',{wanted:number;issued:number}>>})=>['smoke','frag','door-charge'].map(item=>{const n=q.utilities?.[item as 'smoke'|'frag'|'door-charge'];return n?.wanted?' · '+n.issued+' / '+n.wanted+' '+item.toUpperCase():'';}).join('');
 export type CampaignHandlers={
  carryMode?:'unified';
  newCampaign:()=>void;continueCampaign:()=>void;quickPlay:()=>void;training:()=>void;
@@ -102,7 +103,7 @@ export type CampaignHandlers={
  reconContract:(id:string)=>void;
  researchThreat?:(id:string)=>void;
  buyAmmo:()=>void;buyMedical:()=>void;buyFlash:()=>void;
- buyWedges:()=>void;buyCuffs:()=>void;
+ buyWedges:()=>void;buyCuffs:()=>void;buySmoke?:()=>void;buyFrag?:()=>void;buyCharge?:()=>void;
  resupply:(id:string)=>void;resupplyMedical:(id:string)=>void;
  resupplySquad:()=>void;resupplyField:(id:string)=>void;
  treat:(id:string)=>void;standDown?:()=>void;
@@ -971,19 +972,22 @@ export class CampaignScreen{
    [c.supplies.ammo,'ROUNDS'],
    [c.supplies.medical,'MEDICAL KITS'],
    [c.supplies.flash,'FLASHBANGS'],
-   [c.supplies.wedges,'DOOR WEDGES']
+   [c.supplies.wedges,'DOOR WEDGES'],
+   ...(FIELD_ITEMS.smoke.usable?[[c.supplies.smoke??0,'SMOKE GRENADES'] as const]:[]),
+   ...(FIELD_ITEMS.frag.usable?[[c.supplies.frag??0,'FRAG GRENADES'] as const]:[]),
+   ...(FIELD_ITEMS['door-charge'].usable?[[c.supplies['door-charge']??0,'DOOR CHARGES'] as const]:[])
   ] as const;
   for(let i=0;i<supplyFacts.length;i++){
    const [count,label]=supplyFacts[i];
    const fact=button('',()=>selectStock(i),'campaign-logistics-stat campaign-uxr-stock-button');
    const needed=label==='ROUNDS'?squadQuote.roundsWanted:
     label==='MEDICAL KITS'?squadQuote.medicalWanted:
-    label==='DOOR WEDGES'?squadQuote.wedgesWanted:0;
+    label==='DOOR WEDGES'?squadQuote.wedgesWanted:label==='SMOKE GRENADES'?squadQuote.utilities?.smoke.wanted??0:label==='FRAG GRENADES'?squadQuote.utilities?.frag.wanted??0:label==='DOOR CHARGES'?squadQuote.utilities?.['door-charge'].wanted??0:0;
    if(needed>count)fact.classList.add('is-low');
    fact.setAttribute('aria-label','Select '+label+' · '+count+' in HQ stock');
    if(isDispatchPilot(c)){
     const asset=node('span','campaign-supply-asset');
-    asset.dataset.campaignAsset=['ammo','medical','flash','wedges'][i];
+    asset.dataset.campaignAsset=['ammo','medical','flash','wedges','flash','flash','flash'][i];
     asset.setAttribute('aria-hidden','true');fact.append(asset);
    }
    fact.append(node('strong','',String(count)),node('span','',label));
@@ -995,9 +999,9 @@ export class CampaignScreen{
   const refillSummary=node('p','campaign-squad-refill-summary',
    squadQuote.roundsIssued+' / '+squadQuote.roundsWanted+' ROUNDS · '+
    squadQuote.medicalIssued+' / '+squadQuote.medicalWanted+' MEDICAL PACKS · '+
-   squadQuote.wedgesIssued+' / '+squadQuote.wedgesWanted+' WEDGES'+
+   squadQuote.wedgesIssued+' / '+squadQuote.wedgesWanted+' WEDGES'+utilityRefillText(squadQuote)+
    (squadQuote.partial?' · PARTIAL / CARRY LIMITED':''));
-  if(!squadQuote.roundsWanted&&!squadQuote.medicalWanted&&!squadQuote.wedgesWanted){
+  if(!squadQuote.roundsWanted&&!squadQuote.medicalWanted&&!squadQuote.wedgesWanted&&!squadQuote.utilities?.smoke.wanted&&!squadQuote.utilities?.frag.wanted&&!squadQuote.utilities?.['door-charge'].wanted){
    squadReplenish.classList.add('campaign-refill-satisfied');
    refillSummary.textContent='Squad supplied · no refill needed';
   }
@@ -1009,7 +1013,7 @@ export class CampaignScreen{
     node('span','',
      line.roundsIssued+' / '+line.roundsWanted+' RDS · '+
      line.medicalIssued+' / '+line.medicalWanted+' MED PACKS · '+
-     line.wedgesIssued+' / '+line.wedgesWanted+' WEDGES'+
+     line.wedgesIssued+' / '+line.wedgesWanted+' WEDGES'+utilityRefillText(line)+
      (line.roundsShort?' · '+line.roundsShort+' RDS SHORT':'')+
      (line.blockedByCarry?' · NOT ENOUGH CARRY SPACE':'')));
    rows.append(chip);
@@ -1039,7 +1043,10 @@ export class CampaignScreen{
    ['60 ROUNDS',120,this.handlers.buyAmmo],
    ['MEDICAL KIT',170,this.handlers.buyMedical],
    ['2 FLASHBANGS',150,this.handlers.buyFlash],
-   [FIELD_STOCK_PACKS.wedges.name,FIELD_STOCK_PACKS.wedges.price,this.handlers.buyWedges]
+   [FIELD_STOCK_PACKS.wedges.name,FIELD_STOCK_PACKS.wedges.price,this.handlers.buyWedges],
+   ...(FIELD_ITEMS.smoke.usable?[["2 SMOKE GRENADES",150,this.handlers.buySmoke??(()=>{})] as const]:[]),
+   ...(FIELD_ITEMS.frag.usable?[["2 FRAG GRENADES",150,this.handlers.buyFrag??(()=>{})] as const]:[]),
+   ...(FIELD_ITEMS['door-charge'].usable?[["2 DOOR CHARGES",150,this.handlers.buyCharge??(()=>{})] as const]:[])
   ] as const){
    const price=isDispatchPilot(c)&&effectiveDispatchSetup(c).economy==='unlimited'?
     'NO CHARGE':cost+' CR';
@@ -1049,6 +1056,9 @@ export class CampaignScreen{
    const buy=button('BUY',action);
    buy.setAttribute('aria-label','Buy '+label+' for '+price);
    buy.disabled=!canAffordCampaignPurchase(c,cost)||
+    (label==='2 SMOKE GRENADES'&&(!this.handlers.buySmoke||!!c.activeContractId||(c.supplies.smoke??0)>998))||
+    (label==='2 DOOR CHARGES'&&(!this.handlers.buyCharge||!!c.activeContractId||(c.supplies['door-charge']??0)>998))||
+    (label==='2 FRAG GRENADES'&&(!this.handlers.buyFrag||!!c.activeContractId||(c.supplies.frag??0)>998))||
     (label==='2 FLASHBANGS'&&(!!c.activeContractId||c.supplies.flash>998))||
     (label===FIELD_STOCK_PACKS.wedges.name&&
      (!!c.activeContractId||c.supplies.wedges>
@@ -2202,7 +2212,7 @@ export class CampaignScreen{
     node('p','',
      singleQuote.roundsIssued+' / '+singleQuote.roundsWanted+' ROUNDS FROM HQ · '+
      singleQuote.medicalIssued+' / '+singleQuote.medicalWanted+' MEDICAL PACKS · '+
-     singleQuote.wedgesIssued+' / '+singleQuote.wedgesWanted+' WEDGES'+
+     singleQuote.wedgesIssued+' / '+singleQuote.wedgesWanted+' WEDGES'+utilityRefillText(singleQuote)+
      (singleQuote.roundsShort?' · '+singleQuote.roundsShort+' ROUNDS SHORT':'')+
      (singleQuote.blockedByCarry?' · CARRY SPACE LIMITED':'')));
    const actions=node('div','campaign-kit-refill-actions');
@@ -2212,10 +2222,10 @@ export class CampaignScreen{
    const medicalButton=button('REISSUE '+singleQuote.medicalIssued+' MEDICAL PACK',
     ()=>this.handlers.resupplyMedical(person.id));
    medicalButton.disabled=!!c.activeContractId||singleQuote.medicalIssued<=0;
-   const fieldButton=button('REISSUE '+singleQuote.wedgesIssued+' WEDGES',
+   const fieldButton=button(singleQuote.utilities?'REISSUE '+(singleQuote.wedgesIssued+singleQuote.utilities.smoke.issued+singleQuote.utilities.frag.issued+singleQuote.utilities['door-charge'].issued)+' FIELD ITEMS':'REISSUE '+singleQuote.wedgesIssued+' WEDGES',
     ()=>this.handlers.resupplyField(person.id));
    fieldButton.disabled=!!c.activeContractId||
-    singleQuote.wedgesIssued===0;
+    singleQuote.wedgesIssued===0&&!(singleQuote.utilities?.smoke.issued||singleQuote.utilities?.frag.issued||singleQuote.utilities?.['door-charge'].issued);
    actions.append(ammoButton,medicalButton,fieldButton);
    needs.append(actions);
    readinessPanel.append(needs);
@@ -2751,7 +2761,7 @@ export class CampaignScreen{
    },
    maxFlash:c.squadIds.includes(id)?
     Math.max(0,c.supplies.flash-squadFlashReserved):4,
-   maxWedges:c.supplies.wedges,
+   maxWedges:c.supplies.wedges,maxSmoke:c.supplies.smoke??0,maxFrag:c.supplies.frag??0,maxCharges:c.supplies['door-charge']??0,
    copyTargets:c.operators.filter(o=>o.id!==id&&
     o.status!=='lost'&&o.status!=='retired').map(o=>({
      id:o.id,name:o.callsign,loadout:o.loadout,magazines:o.magazines

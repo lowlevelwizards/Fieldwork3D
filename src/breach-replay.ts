@@ -151,6 +151,7 @@ export type ReplayFrame={
   droppedFirearms?:DroppedFirearm[];
   flashBursts:FlashBurst[];flashRemaining:number;
   atmosphere?:Session['atmosphere'];
+  smokeRegions?:Session['smokeRegions'];
   missionType:Session['missionType'];holdTime:number;
   rescue:{p:Pt;following:string|null}|null;objective:Pt;
   seenGround:string[];intel:ReturnType<typeof intelSnapshot>;
@@ -365,6 +366,8 @@ export function snapshot(s:Session,seenGround?:string[],
       ()=>s.flashBursts.map(b=>({...b,p:position(b.p)}))),
     ...(s.atmosphere?.length?{atmosphere:reuseFrozenReplayValue(s.atmosphere,priorEffects?.atmosphere,
       ()=>s.atmosphere!.map(c=>({...c,p:position(c.p)})))}:{}),
+    ...(s.smokeRegions?.length?{smokeRegions:reuseFrozenReplayValue(s.smokeRegions,priorEffects?.smokeRegions,
+      ()=>s.smokeRegions!.map(region=>({...region,p:position(region.p)})))}:{}),
     flashRemaining:s.flashRemaining,
     missionType:s.missionType,holdTime:s.holdTime,
     rescue:s.rescue?{p:position(s.rescue.p),following:s.rescue.following}:null,
@@ -749,6 +752,7 @@ export function applyReplayFrame(s:Session,f:ReplayFrame):void{
     from:position(g.from),to:position(g.to)}));
   s.flashBursts=f.flashBursts.map(b=>({...b,p:position(b.p)}));
   s.atmosphere=f.atmosphere?.map(c=>({...c,p:position(c.p)}));
+  s.smokeRegions=f.smokeRegions?.map(region=>({...region,p:position(region.p)}));
   s.flashRemaining=f.flashRemaining;
   s.missionType=f.missionType;s.holdTime=f.holdTime;
   s.rescue=f.rescue?{p:position(f.rescue.p),

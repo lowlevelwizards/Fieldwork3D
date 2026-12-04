@@ -106,6 +106,10 @@ export function mountCampaignPreGoPrep(briefingRoster:HTMLElement,
    }
    render();
    panel.scrollTop=scroll;
+   if(preferredFocus?.includes(' from ')){
+    const destination=preferredFocus.split(' from ').at(-1)?.toLowerCase();
+    editorHost.querySelector<HTMLButtonElement>('.fw-field-inventory-zone-jump[data-location="'+destination+'"]')?.click();
+   }
    if(focusedLabel){
     const refocus=Array.from(editorHost.querySelectorAll<HTMLElement>(
      'button[aria-label],select[aria-label]')).find(el=>
@@ -114,6 +118,8 @@ export function mountCampaignPreGoPrep(briefingRoster:HTMLElement,
     refocus?.focus({preventScroll:true});
    }
   };
+  const oldLocation=editorHost.querySelector<HTMLElement>('.fw-field-inventory')?.dataset.activeLocation;
+  const openDisclosures=new Set(Array.from(editorHost.querySelectorAll<HTMLDetailsElement>('details[open]')).map(detail=>detail.className));
   editorHost.replaceChildren(createFieldGadgetEditor({
    loadout:selected.loadout,magazines:selected.magazines,
    automatic:hooks.carryMode==='unified'?selected:undefined,
@@ -121,6 +127,7 @@ export function mountCampaignPreGoPrep(briefingRoster:HTMLElement,
    onInspectItem:item=>preview?.inspectCarryItem(item),
    onModelThumbnail:item=>preview?.renderModelThumbnail(item)??null,
    maxFlash:Math.max(0,campaign.supplies.flash-flashElsewhere),
+   maxWedges:campaign.supplies.wedges,maxSmoke:campaign.supplies.smoke??0,maxFrag:campaign.supplies.frag??0,maxCharges:campaign.supplies['door-charge']??0,
    copyTargets:squad.filter(o=>o.id!==selected.id).map(o=>({
     id:o.id,name:o.callsign,loadout:o.loadout,magazines:o.magazines
    })),
@@ -147,6 +154,8 @@ export function mountCampaignPreGoPrep(briefingRoster:HTMLElement,
    },
    onCommit:(inventory,focusLabel)=>onChange(inventory,false,focusLabel)
   }));
+  if(oldLocation){const jump=editorHost.querySelector<HTMLButtonElement>('.fw-field-inventory-zone-jump[data-location="'+oldLocation+'"]');jump?.click();}
+  for(const detail of editorHost.querySelectorAll<HTMLDetailsElement>('details'))if(openDisclosures.has(detail.className))detail.open=true;
  };
  launch.addEventListener('click',()=>{
   if(!canPrepare())return;

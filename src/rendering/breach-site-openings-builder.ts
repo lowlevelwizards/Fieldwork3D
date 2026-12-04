@@ -35,7 +35,7 @@ export type SiteOpeningsHost={
  visualTemplates?:StaticVisualTemplateLibrary;
  registerVisualLease?:(lease:StaticVisualLease)=>void;
  registerDoor:(id:string,visual:{root:THREE.Group;leaf:THREE.Group;
-  frame:THREE.Group;halo:THREE.Group;threshold:THREE.Mesh;wedge:THREE.Mesh;
+  frame:THREE.Group;halo:THREE.Group;threshold:THREE.Mesh;wedge:THREE.Mesh;chargeMarker?:THREE.Mesh;
   glassPane?:THREE.Mesh}&BrokenDoorHardwareVisual)=>void;
  recordDoorGlass:(id:string,value:boolean)=>void;
  recordDoorOpen:(id:string,value:number)=>void;
@@ -317,6 +317,8 @@ export function buildSiteDoors(site:Site,host:SiteOpeningsHost,
       host.root.add(root);
       const wedge=host.box(frame,0,1.9,6,6,2.7,6,metal,false);
       wedge.visible=false;
+      const chargeMarker=host.box(frame,0,17,0,4,4,4,metal,false);
+      chargeMarker.visible=false;
       if(accessibleExteriorWall(site,door)){
         // Public doors are façade elements, including jambs, closed leaf
         // and hardware. Their stored/observed state is STILL authoritative.
@@ -326,7 +328,7 @@ export function buildSiteDoors(site:Site,host:SiteOpeningsHost,
       }
       if(!hardware)hardware=buildDoorHardwareVisual(root,leaf,length,
         door.hinge,profile.leafThickness,metal,host.box);
-      host.registerDoor(door.id,{root,leaf,frame,halo,threshold,wedge,
+      host.registerDoor(door.id,{root,leaf,frame,halo,threshold,wedge,chargeMarker,
         glassPane,...hardware});
       host.recordDoorGlass(door.id,!!door.glassShattered);
       host.recordDoorOpen(door.id,door.openFraction??0);

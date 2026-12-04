@@ -19,11 +19,13 @@ export function classifyExecutionNotice(message:string):Classified{
     return {label:'URGENT',severity:'danger',priority:5,duration:5200};
   if(/\b(CONTACT|SPOTTED|UNSEEN GUNFIRE)\b/.test(text))
     return {label:'CONTACT',severity:'contact',priority:4,duration:4100};
+  if(/NO UNQUEUED FLASH ALLOWANCE|FLASH UNAVAILABLE|NO FLASH GRENADES REMAINING|SMOKE UNAVAILABLE|FRAG UNAVAILABLE/.test(text))
+    return {label:'UNAVAILABLE',severity:'warning',priority:3,duration:2400};
   if(/\b(BLOCKED|OBSTRUCT|NO SAFE ROUTE|CANNOT|INVALID|JAMMED|OUT OF RANGE|NO WALKABLE|LOCKED|RESISTED|INSUFFICIENT CLEARANCE|INVALIDATE A LATER WAYPOINT|NOT REACHABLE|NO KNOWN DOOR|NO PUSHABLE|NO OPERABLE|AIM POINT|TARGET UNAVAILABLE)\b/.test(text))
     return {label:'OBSTRUCTED',severity:'warning',priority:3,duration:2400};
   if(/\b(INJURED|WOUND|HIT|HURT|STABILIZED)\b/.test(text))
     return {label:'MEDICAL',severity:'danger',priority:4,duration:4500};
-  if(/\b(RELOAD(?:ED|ING)?|MAGAZINE|FLASH|DOOR|OPENED|CLOSING|FORCED|EXTRACT|RECOVERED|SECURED)\b/.test(text))
+  if(/\b(RELOAD(?:ED|ING)?|MAGAZINE|FLASH|SMOKE|FRAG|DOOR|OPENED|CLOSING|FORCED|EXTRACT|RECOVERED|SECURED)\b/.test(text))
     return {label:'ACTION',severity:'progress',priority:2,duration:2300};
   return {label:'UPDATE',severity:'routine',priority:1,duration:1750};
 }

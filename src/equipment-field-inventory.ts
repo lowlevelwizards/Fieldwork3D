@@ -31,14 +31,14 @@ export const FIELD_ITEMS:Readonly<Record<FieldItemId,FieldItemDefinition>>={
   maxPerOperator:6,locations:['rig','belt','pocket','backpack'],usable:false,
   description:'Legacy save identifier only. Restraining is an operator ability, not a consumable.'},
  smoke:{id:'smoke',name:'Smoke grenade',massKg:.45,spaces:1,
-  maxPerOperator:3,locations:['rig','belt','backpack'],usable:false,
-  description:'Reserved for the future gameplay smoke effect; not yet available to equip.'},
+  maxPerOperator:3,locations:['rig','belt','backpack'],usable:true,
+  description:'Temporary fictional obscuration effect; issued as physical field equipment.'},
  frag:{id:'frag',name:'Fragmentation grenade',massKg:.4,spaces:1,
-  maxPerOperator:3,locations:['rig','belt','backpack'],usable:false,
-  description:'Reserved for the future fragmentation simulation; not yet available to equip.'},
+  maxPerOperator:3,locations:['rig','belt','backpack'],usable:true,
+  description:'Abstract game injury effect; impacts mission casualty accounting.'},
  'door-charge':{id:'door-charge',name:'Door charge',massKg:1.1,spaces:2,
-  maxPerOperator:2,locations:['rig','backpack'],usable:false,
-  description:'Reserved for physical charge placement and detonation.'},
+  maxPerOperator:2,locations:['rig','backpack'],usable:true,
+  description:'Finite fictional door utility; uses an abstract game-state interaction.'},
  'chem-light':{id:'chem-light',name:'Chem light',massKg:.04,spaces:1,
   maxPerOperator:6,locations:['rig','belt','pocket','backpack'],usable:false,
   description:'Reserved for persistent scene marking.'}
@@ -60,7 +60,7 @@ const count=(value:unknown,limit:number)=>typeof value==='number'&&Number.isInte
 const empty=():FieldInventory=>({version:1,stacks:[]});
 /** Migration from legacy one-tactical-item/one-utility-item loadouts.
  * A legacy wedge tool issued two wedges; never infer working smoke/frags
- * from visual/catalog selections that have no simulation implementation.
+ * from visual/catalog selections; only explicit physical issue grants new equipment.
  */
 export function initialFieldInventory(kit:EquipmentLoadout):FieldInventory{
  const stacks:FieldStack[]=[];
@@ -98,6 +98,16 @@ export function readFieldInventory(raw:unknown,kit:EquipmentLoadout):FieldInvent
 }
 export const fieldQuantity=(kit:FieldInventory,id:FieldItemId):number=>
  kit.stacks.reduce((n,s)=>n+(s.itemId===id?s.quantity:0),0);
+/** Exact deployed-item decrement. No issuance, auto-packing or fallback location.
+ * The caller owns access and transaction authorization. */
+export function consumeFieldStackUnit(inventory:FieldInventory,id:FieldItemId,
+ location:FieldCarryLocation):FieldInventory|null{
+ const index=inventory.stacks.findIndex(row=>row.itemId===id&&
+  row.location===location&&Number.isInteger(row.quantity)&&row.quantity>0);
+ if(index<0)return null;
+ return {version:1,stacks:inventory.stacks.flatMap((row,i)=>
+  i!==index?[{...row}]:row.quantity>1?[{...row,quantity:row.quantity-1}]:[])};
+}
 export function replaceFieldQuantity(
  inventory:FieldInventory,id:FieldItemId,quantity:number,
  location:FieldCarryLocation='rig'):FieldInventory{

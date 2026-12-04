@@ -21,7 +21,7 @@ import {careerEventsForOperation} from './campaign-history.ts';
 import {resolveOperation,tacticalSlotOperator,campaignSquadPresent,type CampaignReport}
   from './campaign-state.ts';
 import {newCampaign,acceptContract,purchaseAmmo,purchaseMedical,purchaseFlash,
- purchaseFieldStock,
+ purchaseFieldStock,purchaseUtilityStock,
   resupplyOperator,resupplyMedicalOperator,treatOperator,standDownCampaignDay,hireRecruit,
   assignOperatorToSlot,buyCatalogWeapon,equipCampaignCatalogWeapon,repairCampaignArmor,
   serviceCampaignWeapon,equipCampaignNightVision,equipCampaignGear,equipCampaignCarryGear,equipCampaignFieldInventory,equipCampaignPreGoFieldInventory,copyCampaignFieldInventory,equipCampaignOwnedPreset,
@@ -407,6 +407,9 @@ const campaignScreen=new CampaignScreen({
  buyFlash:()=>applyVisibleCampaignAction(purchaseFlash,'2 flashbangs added to supplies'),
  buyWedges:()=>applyVisibleCampaignAction(c=>purchaseFieldStock(c,'wedges'),
   '4 door wedges added to HQ supplies'),
+ buySmoke:()=>applyVisibleCampaignAction(c=>purchaseUtilityStock(c,'smoke'),'Smoke utility stock added'),
+ buyFrag:()=>applyVisibleCampaignAction(c=>purchaseUtilityStock(c,'frag'),'Frag utility stock added'),
+ buyCharge:()=>applyVisibleCampaignAction(c=>purchaseUtilityStock(c,'door-charge'),'Door utility stock added'),
  buyCuffs:()=>applyVisibleCampaignAction(c=>purchaseFieldStock(c,'cuffs'),
   '6 flex cuff pairs added to HQ supplies'),
  resupply:(id)=>applyVisibleCampaignAction(c=>resupplyOperator(c,id,config.carryMode),
@@ -416,8 +419,8 @@ const campaignScreen=new CampaignScreen({
  resupplySquad:()=>applyVisibleCampaignAction(c=>refillCampaignSquad(c,config.carryMode),
   'Squad inventory replenished from HQ stock'),
  resupplyField:(id)=>applyVisibleCampaignAction(
-  c=>replenishCampaignFieldPieces(c,id).result,
-  'Carried wedges and cuffs replenished from HQ'),
+  c=>config.carryMode==='unified'?replenishCampaignFieldPieces(c,id,'unified').result:replenishCampaignFieldPieces(c,id).result,
+  'Carried field equipment replenished from HQ'),
  standDown:async()=>{
   if(!await confirmFieldworkAction({title:'Stand down for one day?',message:'The team will recover for one day. Available calls may expire; no operation is completed or rewarded.',confirmLabel:'ADVANCE ONE DAY'}))return;
   applyVisibleCampaignAction(standDownCampaignDay,'One day elapsed · recovery advanced');

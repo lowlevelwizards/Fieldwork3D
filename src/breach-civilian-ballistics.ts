@@ -51,7 +51,7 @@ export function firstCivilianAlongRay(from:Pt,yaw:number,maxRange:number,
  }
  return nearest;
 }
-export function applyCivilianBulletHit(actor:CivilianActor,now:number,shotId=Math.floor(now*1000)):{ 
+export function applyCivilianGameInjury(actor:CivilianActor,now:number,shotId=Math.floor(now*1000)):{ 
  before:number;after:number;down:boolean}{
  const before=actor.health;
  if(before<=0)return {before,after:before,down:true};
@@ -68,3 +68,6 @@ export function applyCivilianBulletHit(actor:CivilianActor,now:number,shotId=Mat
  actor.lastHitAt=now;
  return {before,after:actor.health,down:actor.health<=0};
 }
+
+/** Compatibility name for the existing projectile pipeline. */
+export const applyCivilianBulletHit=applyCivilianGameInjury;

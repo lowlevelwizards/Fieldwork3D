@@ -28,3 +28,6 @@ export function tacticalUiActionAvailability(
     sync:canAuthor
   };
 }
+
+// Preserve the public UI import while using the domain reservation authority.
+export {availableFlashOrders} from '../breach-utility-budget.ts';

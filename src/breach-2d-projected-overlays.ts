@@ -204,7 +204,8 @@ function renderProjectedPlans(){
         const path=flashTrajectory(state,a,n);
         const landing=selectedNow&&draggingNode?draggingNode:n.aimPoint;
         const points=path?.points??[n.p,landing];
-        draw.strokeStyle='#f0bd77';draw.lineWidth=2.2;
+        const utilityColor=n.utilityItem==='smoke'?'#a6bdc5':n.utilityItem==='frag'?'#d49b83':'#f0bd77';
+        draw.strokeStyle=utilityColor;draw.lineWidth=2.2;
         draw.setLineDash([4,5]);draw.beginPath();
         const start=worldToScreen(points[0],7);draw.moveTo(start.x,start.y);
         for(const q of points.slice(1)){
@@ -212,11 +213,11 @@ function renderProjectedPlans(){
         }
         draw.stroke();draw.setLineDash([]);
         const screen=worldToScreen(landing,7);
-        draw.strokeStyle='#f1c17e';draw.beginPath();
+        draw.strokeStyle=utilityColor;draw.beginPath();
         draw.arc(screen.x,screen.y,16,0,Math.PI*2);draw.stroke();
-        circle(screen.x,screen.y,selectedNow?11:9,'#c88d4e');
+        circle(screen.x,screen.y,selectedNow?11:9,utilityColor);
         draw.fillStyle='#182b2c';draw.textAlign='center';
-        draw.font='700 12px "Saira Condensed",sans-serif';draw.fillText('F',screen.x,screen.y+3);
+        draw.font='700 12px "Saira Condensed",sans-serif';draw.fillText(n.utilityItem==='smoke'?'S':n.utilityItem==='frag'?'G':'F',screen.x,screen.y+3);
       }
       if(n.kind==='door'){
         draw.fillStyle='#e2ca9f';draw.textAlign='left';

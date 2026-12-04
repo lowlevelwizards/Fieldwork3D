@@ -65,8 +65,9 @@ export function presentDecor(s:Session,detail:{
 }
 export type DoorPresentationInput={
  door:Door;personal:boolean;omniscient:boolean;directlyObserved:boolean;
- observed:{openFraction:number;glassShattered:boolean;wedged:boolean}|null;
+ observed:{openFraction:number;glassShattered:boolean;wedged:boolean;chargePrepared?:boolean}|null;
  rememberedOpen:number;rememberedGlass:boolean|undefined;
+ rememberedWedge?:boolean;rememberedCharge?:boolean;
  replayFraction:number|undefined;previousFraction:number|undefined;
  renderAlpha:number|undefined;replaying:boolean;hasRenderFrame:boolean;
 };
@@ -83,8 +84,9 @@ export function resolveDoorPresentation(x:DoorPresentationInput){
   x.replaying||x.hasRenderFrame?!(direct?!!x.door.glassShattered:false):
   !(direct?!!x.door.glassShattered:(x.rememberedGlass??false));
  const wedgeVisible=x.personal?!!x.observed?.wedged:
-  x.door.wedged===true&&direct;
- return {fraction:draw,glassVisible,wedgeVisible,remember:direct};
+  direct?!!x.door.wedged:!!x.rememberedWedge;
+ const chargeVisible=x.personal?!!x.observed?.chargePrepared:direct?!!x.door.chargePrepared:!!x.rememberedCharge;
+ return {fraction:draw,glassVisible,wedgeVisible,chargeVisible,remember:direct};
 }
 
 /** Historical personal disclosure applies to all camera lenses. Known public

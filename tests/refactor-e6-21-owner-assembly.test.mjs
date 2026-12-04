@@ -72,7 +72,8 @@ test('E6.21 source keeps dynamic and independently controlled boundaries',()=>{
  assert.match(s,/for\(const opening of host\.architecturalOpenings\)/);
  assert.match(s,/owner\.userData\.fogFacade===true/);
  assert.match(s,/exclude:new Set\(\[glass\]\)/);
- assert.match(s,/exclude:new Set\(\[door\.threshold,door\.wedge\]\)/);
+ assert.match(s,/exclude:new Set\(\[door\.threshold,door\.wedge,\.\.\.\(door\.chargeMarker\?\[door\.chargeMarker\]:\[\]\)\]\)/,
+  'all independently disclosed door props stay outside rigid batches');
  assert.match(s,/mode:exterior\?'opaque-facade':'opaque'/);
  assert.match(s,/exclude:new Set\(\[door\.intactHardware,\s*\.\.\.\(door\.glassPane\?\[door\.glassPane\]:\[\]\)\]\)/,
   'door glass and intact hardware must remain independently hidden/broken outside the rigid leaf bake');
