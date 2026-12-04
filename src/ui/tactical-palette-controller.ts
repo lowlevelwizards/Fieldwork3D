@@ -37,6 +37,7 @@ import {selectedDoorStackFormation}
 import {selectAccessibleSecondaryMagazine} from '../secondary-timed-reload.ts';
 import {projectedTransportPatient} from '../breach-transport-controls.ts';
 import {availableFlashOrders} from './tactical-command-affordances.ts';
+import {availableThrowableOrders} from '../breach-utility-budget.ts';
 import {contextActionChoices,type ContextAction,type ContextOptions}
   from './context-actions.ts';
 import {installPalettePointerGuard} from './palette-pointer-guard.ts';
@@ -523,6 +524,8 @@ export function createTacticalPaletteController(config:{
   const secondaryHand=plannedSecondaryHand(a.secondarySwitch,a.plan,node?.id);
   const secondaryKit=a.equipment?.secondary;
   const projectedTransport=projectedTransportPatient(a.carryingId,a.plan);
+  const smoke=availableThrowableOrders('smoke',state.flashRemaining,team(state),a.id);
+  const frag=availableThrowableOrders('frag',state.flashRemaining,team(state),a.id);
   const choices=availableActions(!!selectedWatch,{
     // An interrupted destination is known from a real failed order. Show
     // the OPTION regardless of any unseen subsequent lock state; only the
@@ -531,6 +534,7 @@ export function createTacticalPaletteController(config:{
     resumeSquadAvailable:hasInterruptedSquadEntry(state,a.id),
     resumeReason:a.interruptedDoorPlan?.reason,
     door:!!door,node:!!node,flashRemaining:availableFlashOrders(state.flashRemaining,team(state),a.id),
+    smokeRemaining:smoke>0?smoke:undefined,fragRemaining:frag>0?frag:undefined,
     formationEditable:!!door&&canEdit(state),
     stackFormation:door?selectedDoorStackFormation(state,door.id):'auto',
     nearMovable,nearBreakableGlass:!!nearestBashableWindow(state,at,p=>liveVisibility(state,p)),
