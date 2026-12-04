@@ -24,3 +24,9 @@ No new gun models, item tiers, save schema, micromanagement, or real-world balli
 - 7.6: shared acquisition skill factor and modest manipulation-only reload skill factor. Physical access remains unchanged.
 - 7.7: role/trade-off hints in quick kit and current gear; shared gallery adds relative handling pips for equipped weapon, mobility comparisons for armor/head choices, and role descriptions where candidate class is known.
 - 7.8: dedicated acceptance workflow; typecheck, selected regression suite, build. Browser/device playtest and release verification still required.
+
+
+## SD9 integration evidence
+- Exact deployed base `d766f46`; D2.6 run 47254841369, artifact 15803812726: eight workloads byte-exact. Two pinned deltas: four-operator movement has one hostile pose shift under one world unit, one object revision and one-tick event changes; scripted contact has two hostile pose shifts under one unit, heading changes up to 0.1, one visible ground cell and two fewer motion steps. Both preserve identities, health, orders, mission status, shot/event counts, fixed ticks and complete replay. New strict `verify-gameplay-step7-intent-delta.mjs` checks these exact observed deltas and rejects everything else.
+- Stage 1 handcrafted contact fingerprint changed consistently on both SD8 and SD9 branch heads; existing deterministic and semantic assertions passed before the final golden mismatch. Update that one golden, not other fixture expectations.
+- Historical comparisons remain advisory as before; D3 movement gates unchanged. Re-run all affected acceptance after reconciliation.

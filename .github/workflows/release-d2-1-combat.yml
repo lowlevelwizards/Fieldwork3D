@@ -84,7 +84,8 @@ jobs:
       - name: Reject unreviewed current-main gameplay changes
         run: |
           node scripts/compare-release-d0-workloads.mjs d2-1-current-base.json d2-1-after.json d2-1-current-parity.json || \
-            node scripts/verify-d15-8-surrender-attention-delta.mjs d2-1-current-base.json d2-1-after.json
+            node scripts/verify-d15-8-surrender-attention-delta.mjs d2-1-current-base.json d2-1-after.json || \
+            node scripts/verify-gameplay-step7-intent-delta.mjs d2-1-current-base.json d2-1-after.json
       # Original D1 baseline stays pinned for historical signal, but the
       # forward safety gate must use current production and explicit deltas.
       - name: Historical D1 and H1 comparisons (advisory)
