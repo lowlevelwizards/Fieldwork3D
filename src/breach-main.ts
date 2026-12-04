@@ -1469,6 +1469,7 @@ const campaignFlow=createBreachCampaignFlow({
   getSession:()=>state,getSelected:()=>selected,isReplaying:()=>replaying,
   siteSize:ui.siteSize,siteSettings:ui.siteSettings,handoverAnchor:ui.siteSettingsToggle,
   briefingRoster:ui.briefingRoster,refreshHud:refreshTacticalUi,
+  captureTerminalHandover:session=>{recorder.capture(session,true);},
   randomSeed:randomSiteSeed,
   resetContract:job=>reset(0,job.seed,job.kind,undefined,job.risk,
     false,undefined,undefined,job.dispatchCase),

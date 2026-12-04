@@ -44,7 +44,7 @@ export function operationExitAuthorized(s:Pick<Session,
   (!s.withdrawalRequested||canConcludeWithdrawal(s));
 }
 /** Explicit confirmed intent. A running scene consumes it on its next fixed
- * tick; a paused scene waits for GO. Neither path grants objective success. */
+ * tick; explicit UI confirmation may commit immediately without GO. Neither path grants objective success. */
 export function requestSceneHandover(s:Pick<Session,
  'phase'|'started'|'site'|'manualCloseout'|'handoverRequested'|
  'withdrawalRequested'|'missingRecoveryTargetId'|'mission'>):boolean{
@@ -55,8 +55,8 @@ export function requestSceneHandover(s:Pick<Session,
  return true;
 }
 /** Fixed-tick on-site closeout. Intent never bypasses actual objective/custody facts. */
-export function canHandOverScene(s:Session):boolean{
- if(s.phase!=='running'||!s.started||s.site?.training||!s.manualCloseout||
+export function canHandOverScene(s:Session,allowPaused=false):boolean{
+ if((s.phase!=='running'&&!(allowPaused&&s.phase==='planning'))||!s.started||s.site?.training||!s.manualCloseout||
    !s.handoverRequested||s.withdrawalRequested||s.missingRecoveryTargetId||s.mission!=='extract')return false;
  if(!s.operators.some(a=>a.side==='blue'&&a.health>0)||
    s.operators.some(a=>a.side==='red'&&activeCombatant(a)))return false;
