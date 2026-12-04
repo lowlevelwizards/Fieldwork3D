@@ -114,3 +114,26 @@ export function setCampaignMedicalQuantities(c:CampaignState,id:string,desired:F
  for(const k of kinds)medicalSupplies[k]=desired[k];
  return commit(c,{...o,medicalSupplies},{...c.supplies,medical:c.supplies.medical-cost});
 }
+
+/** Best achievable stock-backed refill. Increasing counts never requires
+ * fewer physical carriers; binary search avoids a per-round fit loop. */
+function bestRefill(c:CampaignState,current:number,target:number,quote:(n:number)=>CampaignState):CampaignState{
+ const top=Math.min(target,current+c.supplies.ammo);
+ if(top<=current)return c;
+ const full=quote(top);if(full!==c)return full;
+ let low=current,high=top-1,result=c;
+ while(low<high){
+  const mid=Math.ceil((low+high)/2),candidate=quote(mid);
+  if(candidate===c)high=mid-1;
+  else {low=mid;result=candidate;}
+ }
+ return result;
+}
+export function refillCampaignPrimaryRounds(c:CampaignState,id:string,mode?:'unified'):CampaignState{
+ const o=member(c,id);if(!o)return c;
+ return bestRefill(c,o.magazine+o.reserve,primaryAmmoTarget(o),n=>setCampaignPrimaryRounds(c,id,n,mode));
+}
+export function refillCampaignSecondaryRounds(c:CampaignState,id:string,mode?:'unified'):CampaignState{
+ const o=member(c,id);if(!o?.loadout.secondary?.weapon)return c;
+ return bestRefill(c,secondaryRoundTotal(o.loadout.secondary),secondaryAmmoTarget(o),n=>setCampaignSecondaryRounds(c,id,n,mode));
+}
