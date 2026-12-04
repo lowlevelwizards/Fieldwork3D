@@ -32,3 +32,29 @@ test('toolbar and context palette agree on unavailable utility allowance',()=>{
   assert.match(action?.title??'',/selected operator/i);
  }
 });
+
+import {operationalFieldItems,futureFieldItems,fieldItemEligible,fieldIssueLimit} from '../src/ui/utility-preparation.ts';
+import {recoveryAdviceFor} from '../src/ui/recovery-guidance.ts';
+import {classifyExecutionNotice} from '../src/ui/execution-feedback.ts';
+test('preparation distinguishes operational, reserved and archived inventory',()=>{
+ assert.deepEqual(operationalFieldItems(),['flashbang','wedge']);
+ assert.deepEqual(futureFieldItems(),['smoke','frag','door-charge','chem-light']);
+ assert.equal(fieldItemEligible('wedge','utility-none'),false);
+ assert.equal(fieldItemEligible('wedge','utility-wedge'),true);
+ assert.equal(fieldItemEligible('flashbang','utility-none'),true);
+ assert.equal(fieldItemEligible('smoke','utility-none'),false);
+});
+test('both preparation editors use total flash reservations and unissued wedge stock',()=>{
+ assert.equal(fieldIssueLimit('flashbang',2,{maxFlash:2}),2);
+ assert.equal(fieldIssueLimit('flashbang',2,{maxFlash:0}),0);
+ assert.equal(fieldIssueLimit('wedge',2,{maxWedges:1}),3);
+ assert.equal(fieldIssueLimit('wedge',2,{maxWedges:0}),2);
+ assert.equal(fieldIssueLimit('wedge',3,{maxWedges:9}),4);
+});
+test('unavailable utility feedback is distinct from target rejection',()=>{
+ for(const message of ['FLASH UNAVAILABLE','NO UNQUEUED FLASH ALLOWANCE','NO FLASH GRENADES REMAINING']){
+  assert.equal(classifyExecutionNotice(message).severity,'warning');
+  assert.equal(recoveryAdviceFor(message)?.title,'FLASH UNAVAILABLE');
+ }
+ assert.equal(recoveryAdviceFor('FLASH TARGET BLOCKED / OUT OF RANGE')?.title,'THROW NOT POSSIBLE');
+});
