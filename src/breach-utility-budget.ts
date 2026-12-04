@@ -38,3 +38,8 @@ export function availableThrowableOrders(
   fieldQuantity(actor.equipment.fieldInventory??initialFieldInventory(actor.equipment),item):0,
   undefined,node=>throwableItem(node.utilityItem)===item);
 }
+
+/** Pure authored wedge reservation. Removal never creates speculative credit. */
+export function availableWedgeOrders(actor:{wedgeRemaining:number;plan:readonly {kind:string;toolMethod?:string}[]}):number{
+ return Math.max(0,actor.wedgeRemaining-actor.plan.filter(n=>n.kind==='tool'&&n.toolMethod==='wedge').length);
+}
