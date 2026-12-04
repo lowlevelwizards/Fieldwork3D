@@ -9,8 +9,11 @@ test('older quick-play saves migrate to equipment-enabled version 1',()=>{
  const legacy=JSON.parse(JSON.stringify(initial));
  for(const m of legacy.members){delete m.loadout;delete m.appearanceSeed;}
  const migrated=readRoster(JSON.stringify(legacy));
- assert.equal(migrated.members[0].loadout.slots.primary,'primary-carbine');
- assert.equal(migrated.members[1].loadout.slots.primary,'primary-smg');
+ for(const member of migrated.members){
+  const source=legacy.members.find(m=>m.id===member.id);
+  assert.equal(member.weapon,source.weapon);
+  assert.equal(member.loadout.slots.primary,'primary-'+source.weapon);
+ }
  assert.deepEqual(readRoster(JSON.stringify(migrated)),migrated);
 });
 test('quick-play kit selection is soldier-specific and combat deployment sees it',()=>{

@@ -1,3 +1,4 @@
+import {equipmentKitHint} from './equipment-gameplay-role.ts';
 import {pairedUniformFor} from './operator-uniform-pairing.ts';
 import {beltSolidChoices} from './operator-belt-profile.ts';
 import {setWardrobeBeltSolid} from './operator-wardrobe-data.ts';
@@ -1319,7 +1320,7 @@ function renderMaterials(){
  const p=member();
  const nextKey=p?JSON.stringify([
   selected,activeCategory,identityMode,readOnly,comparingSaved,saveInFlight,
-  current(),p.loadout,p.appearanceSeed,reviewingPacks()?packReview:null
+  current(),p.loadout,p.weapon,p.weaponConfiguration,p.appearanceSeed,reviewingPacks()?packReview:null
  ]):null;
  if(nextKey!==null&&nextKey===materialRenderKey){
   applyStudioStep();return;
@@ -1501,7 +1502,7 @@ function renderMaterials(){
   const category=activeCategory==='armorStyle'?'ARMOR SHELL':'LOAD-BEARING RIG';
   row(category+' · APPEARANCE',
    activeCategory==='armorStyle'?
-    'Visible armor shapes do not alter protection. Equip soft or plated armor in the loadout to unlock that family.':
+    'Visible armor shapes do not alter protection. '+equipmentKitHint(p.weapon??p.weaponConfiguration?.weapon??'carbine',p.loadout,p.weaponConfiguration)+'. Equip soft or plated armor in the loadout to change protection.':
     'Rig variants only change silhouette and where carried magazines appear. Actual capacity stays in the equipment loadout.');
   const labLink=document.createElement('a');
   labLink.href='./operator-armor-rig-lab.html';

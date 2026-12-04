@@ -11,8 +11,9 @@ import type {WeaponConfiguration} from '../equipment-weapon-assemblies.ts';
 import type {EquipmentThumbnailTarget} from '../equipment-preview.ts';
 import {FAMILY_PRESETS,FAMILY_PARTS,matchingFamilyPreset,familyPreset} from '../equipment-weapon-families.ts';
 import {issueWeaponPreset} from '../breach-weapon-issue.ts';
+import {equipmentRoleHint} from '../equipment-gameplay-role.ts';
 
-export type OutfitterChoiceOption=Readonly<{value:string;disabled:boolean;dataset?:{catalogName?:string;catalogDetail?:string;physicalId?:string}}>;
+export type OutfitterChoiceOption=Readonly<{value:string;disabled:boolean;dataset?:{catalogName?:string;catalogDetail?:string;physicalId?:string;gameplayRole?:string}}>;
 export type OutfitterChoiceSource=Readonly<{
  value:string;
  options:Iterable<OutfitterChoiceOption>;
@@ -40,7 +41,7 @@ export function catalogOutfitterSources(
   if(slot==='primary'){
    const value=currentCatalogId(config);
    const options:OutfitterChoiceOption[]=FAMILY_PRESETS.map(p=>({value:p.id,disabled:false,
-    dataset:{catalogName:p.name,catalogDetail:'AVAILABLE'}}));
+    dataset:{catalogName:p.name,catalogDetail:'AVAILABLE',gameplayRole:equipmentRoleHint(p.weapon)}}));
    if(value==='catalog-current')options.unshift({value,disabled:false,dataset:{catalogName:rosterCatalogName(config)}});
    sources.set(slot,{value,options});continue;
   }

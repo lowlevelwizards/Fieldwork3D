@@ -47,7 +47,7 @@ import {contactTactic} from './breach-ai-tactical-response.ts';
 import {rememberedAreaResponse} from './breach-ai-combat.ts';
 import {sweptBodyClear} from './breach-navigation.ts';
 import {weaponHandlingModifiers,sightAcquisitionScale,sightSpreadScale} from './equipment-weapon-handling.ts';
-import {skillMultiplier} from './breach-skills.ts';
+import {acquisitionSkillFactor} from './breach-skills.ts';
 import {BALLISTICS,approachAngle,readyMode,dispersion,shotYaw,muzzleEndpoint,recoverWeapon} from './breach-ballistics.ts';
 
 import {weaponClearance} from './breach-weapon-clearance.ts';
@@ -825,7 +825,7 @@ function fire(s:Session,a:TeamActor,dt:number){
   const range=d(a.p,target.p);
   const acquisition=acquisitionSeconds({
     base:weapon.acquisition,moving,
-    skillFactor:2-skillMultiplier(a.skills.handling,.4),
+    skillFactor:acquisitionSkillFactor(a.skills.handling),
     enemy:a.side==='red',range,attachmentFactor:sightAcquisitionScale(mods,range),
     cautious:a.personality==='cautious'
   });

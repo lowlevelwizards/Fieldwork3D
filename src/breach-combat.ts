@@ -11,9 +11,9 @@ export const WEAPONS:Record<WeaponId,Weapon>={
   carbine:{id:'carbine',label:'CARBINE',capacity:12,reserve:36,reload:1.8,
     interval:.33,acquisition:.30,accuracy:.78,optimalRange:165,damage:1,penetration:.25,noise:400},
   smg:{id:'smg',label:'SMG',capacity:18,reserve:54,reload:1.55,
-    interval:.24,acquisition:.24,accuracy:.73,optimalRange:95,damage:1,penetration:.08,noise:320},
+    interval:.24,acquisition:.22,accuracy:.73,optimalRange:95,damage:1,penetration:.08,noise:320},
   rifle:{id:'rifle',label:'RIFLE',capacity:10,reserve:30,reload:2.10,
-    interval:.47,acquisition:.48,accuracy:.87,optimalRange:260,damage:1,penetration:.60,noise:465},
+    interval:.47,acquisition:.51,accuracy:.87,optimalRange:260,damage:1,penetration:.60,noise:465},
   shotgun:{id:'shotgun',label:'SHOTGUN',capacity:6,reserve:24,reload:2.45,
     interval:.70,acquisition:.46,accuracy:.84,optimalRange:60,damage:2,penetration:.16,noise:475},
 };
