@@ -71,7 +71,7 @@ export function createEntryOrderHandler(port:OrderExecutionPort){
       method==='pick'||method==='unwedge'||method==='activate-charge'?0:deployedEquipmentAccess(a,'utility');
     if(a.unifiedCarry&&!Number.isFinite(access)){failCurrentOrder(s,a,n,'ENTRY TOOL STORAGE UNAVAILABLE');return true;}
     // A hit interrupts fine hand manipulation without consuming a tool.
-    if(method==='pick'&&s.seconds-a.lastHitAt<.35){
+    if((method==='pick'||method==='prepare-charge'||method==='activate-charge')&&s.seconds-a.lastHitAt<.35){
       a.actionTimer=0;return true;
     }
     a.actionTimer+=dt;
