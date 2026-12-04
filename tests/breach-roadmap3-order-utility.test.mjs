@@ -46,3 +46,18 @@ test('FLASH spends exactly one charge and emits one projectile after .3 seconds'
   assert.deepEqual(x.done,['rook']);
  }finally{activateSite(null);}
 });
+test('utility validation failures do not spend equipment or create effects',()=>{
+ const cases=[
+  {order:{kind:'flash',p},shared:2,charges:1,reason:'FLASH INVALID TARGET'},
+  {order:{kind:'flash',p,aimPoint:p},shared:0,charges:1,reason:'FLASH UNAVAILABLE · TEAM ALLOWANCE EXHAUSTED'},
+  {order:{kind:'flash',p,aimPoint:p},shared:2,charges:0,reason:'FLASH UNAVAILABLE · CHECK OPERATOR EQUIPMENT'}
+ ];
+ for(const item of cases){
+  const a=actor('rook',item.order),x=harness([a]);
+  a.flashCharges=item.charges;x.s.flashRemaining=item.shared;
+  assert.equal(executeTacticalUtilityOrder(x.s,a,item.order,1/60,x.h),true);
+  assert.deepEqual(x.events,[item.reason]);assert.equal(x.s.grenades.length,0);
+  assert.equal(x.s.flashRemaining,item.shared);assert.equal(a.flashCharges,item.charges);
+  assert.equal(x.done.length,0);assert.equal(x.s.nextEffectId,100);
+ }
+});
