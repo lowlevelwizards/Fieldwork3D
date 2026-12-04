@@ -101,7 +101,9 @@ test('1.1 quick kit uses one shared campaign preparation projection and stock au
  for(const name of ['PRIMARY','SECONDARY','ARMOR','HEAD PROTECTION','UTILITY','MEDICAL KIT','AMMUNITION','FLASHBANGS','WEDGES'])assert.ok(kit.includes(name),name);
  for(const authority of ['equipCampaignGear','equipCampaignFieldInventory','quoteCampaignOperatorRefill','catalogWeaponIssueOptions'])assert.ok(kit.includes(authority),authority);
  assert.equal((campaign.match(/createCampaignQuickKit\(c,p,this.handlers\)/g)??[]).length,2);
- assert.ok(kit.includes('Campaign sidearm issue unavailable'));
+ assert.ok(kit.includes('equipCampaignSecondary'));
+ assert.ok(kit.includes('ADJUST QUANTITIES'));
+ assert.ok(!campaign.includes("const weaponPick=node('select','campaign-select')"));
 });
 test('1.1 refill quotes and commits respect empty HQ and active contracts',()=>{
  const base=newCampaign(42),id=base.squadIds[0];
@@ -118,4 +120,99 @@ test('1.1 refill quotes and commits respect empty HQ and active contracts',()=>{
  assert.equal(equipCampaignGear(locked,id,'armor','armor-none'),locked);
  assert.equal(resupplyOperator(locked,id),locked);
  assert.equal(resupplyMedicalOperator(locked,id),locked);
+});
+
+import {equipCampaignSecondary,setCampaignPrimaryRounds,setCampaignSecondaryRounds,setCampaignMedicalQuantities,refillCampaignPrimaryRounds} from '../src/equipment-campaign-quick-prep.ts';
+import {secondaryRoundTotal} from '../src/secondary-equipment.ts';
+import {acceptContract,resolveOperation} from '../src/campaign-state.ts';
+import {setEquipmentChoice as choosePrepGear} from '../src/equipment-loadouts.ts';
+import {mayChooseCampaignContent} from '../src/dispatch-campaign-eligibility.ts';
+import {newDispatchPilotCampaign} from '../src/dispatch-campaign-starter.ts';
+import {createDispatchSetup} from '../src/dispatch-campaign-setup.ts';
+
+function quickPrepFixture(){
+ const c=newCampaign(42),id=c.squadIds[0];
+ return {...c,operators:c.operators.map(o=>{
+  if(o.id!==id)return o;
+  let loadout=o.loadout;
+  for(const [slot,item] of [['belt','belt-padded'],['rig','rig-full'],['backpack','backpack-day'],['utility','utility-none']])loadout=choosePrepGear(loadout,slot,item);
+  return {...o,loadout:{...loadout,fieldInventory:{version:1,stacks:[]}},magazine:0,reserve:0,magazines:[]};
+ })};
+}
+test('1.1 exact primary issue and return conserve total rounds and physical IDs',()=>{
+ let c=quickPrepFixture(),id=c.squadIds[0],before=structuredClone(c);
+ const stock=c.supplies.ammo;
+ c=setCampaignPrimaryRounds(c,id,35);
+ const op=c.operators.find(o=>o.id===id);
+ assert.equal(op.magazine+op.reserve,35);
+ assert.equal(op.magazines.reduce((n,m)=>n+m.rounds,0),op.reserve);
+ assert.equal(c.supplies.ammo,stock-35);
+ assert.ok(op.magazines.every(m=>m.id!==op.loadedMagazineId));
+ assert.equal(setCampaignPrimaryRounds(c,id,35),c);
+ c=setCampaignPrimaryRounds(c,id,7);
+ assert.equal(c.supplies.ammo,stock-7);
+ assert.equal(c.operators.find(o=>o.id===id).magazine,7);
+ assert.equal(setCampaignPrimaryRounds(c,id,-1),c);
+ assert.equal(setCampaignPrimaryRounds(c,id,999),c);
+ assert.equal(setCampaignPrimaryRounds({...before,supplies:{...before.supplies,ammo:0}},id,0).supplies.ammo,0);
+ assert.equal(before.operators[0].magazine,0);
+});
+test('1.1 sidearm selection, stock issue, repeat choice, and return are conservative',()=>{
+ let c=quickPrepFixture(),id=c.squadIds[0],stock=c.supplies.ammo;
+ c=equipCampaignSecondary(c,id,'glock-g19-gen3');
+ let side=c.operators[0].loadout.secondary;
+ assert.equal(side.weapon,'glock-g19-gen3');
+ assert.equal(secondaryRoundTotal(side),15);
+ assert.equal(c.supplies.ammo,stock-15);
+ assert.equal(equipCampaignSecondary(c,id,'glock-g19-gen3'),c);
+ c=setCampaignSecondaryRounds(c,id,25);
+ side=c.operators[0].loadout.secondary;
+ assert.equal(secondaryRoundTotal(side),25);
+ assert.equal(c.supplies.ammo,stock-25);
+ assert.equal(readCampaign(JSON.stringify(c)).operators[0].loadout.secondary.weapon,side.weapon);
+ c=equipCampaignSecondary(c,id,null);
+ assert.equal(c.operators[0].loadout.secondary.weapon,null);
+ assert.equal(c.supplies.ammo,stock);
+});
+test('1.1 secondary mission closeout retains spent rounds, does not reissue on save',()=>{
+ let c=quickPrepFixture(),id=c.squadIds[0];
+ c=equipCampaignSecondary(c,id,'glock-g19-gen3');
+ const issued=c.operators[0].loadout.secondary,contract=c.contracts[0].id;
+ c=acceptContract(c,contract);
+ assert.equal(c.activeContractId,contract);
+ const report={id:'quick-prep-sidearm',contractId:contract,day:c.day,outcome:'success',grade:'A',elapsed:30,
+  participatingIds:[id],casualties:[],objective:true,events:[],
+  secondaryRemaining:{[id]:{...issued,loadedRounds:4}}};
+ const settled=resolveOperation(c,report);
+ assert.equal(settled.operators[0].loadout.secondary.loadedRounds,4);
+ assert.equal(readCampaign(JSON.stringify(settled)).operators[0].loadout.secondary.loadedRounds,4);
+ assert.equal(resolveOperation(settled,report),settled);
+});
+test('1.1 exact medical issue consumes one pack and reductions do not mint packs',()=>{
+ let c=quickPrepFixture(),id=c.squadIds[0],stock=c.supplies.medical;
+ const empty={'tourniquet':0,'field-dressing':0,'trauma-dressing':0};
+ c=setCampaignMedicalQuantities(c,id,empty);
+ assert.equal(c.supplies.medical,stock);
+ const desired={...empty,'tourniquet':1,'field-dressing':1};
+ c=setCampaignMedicalQuantities(c,id,desired);
+ assert.deepEqual(c.operators[0].medicalSupplies,desired);
+ assert.equal(c.supplies.medical,stock-1);
+ assert.equal(setCampaignMedicalQuantities(c,id,{...desired,'tourniquet':99}),c);
+ const locked={...c,activeContractId:'locked'};
+ assert.equal(setCampaignMedicalQuantities(locked,id,empty),locked);
+ assert.equal(equipCampaignSecondary(locked,id,'glock-g19-gen3'),locked);
+ assert.equal(setCampaignPrimaryRounds(locked,id,5),locked);
+});
+test('1.1 authored modern Dispatch permits curated sidearms; unknown IDs fail closed',()=>{
+ const c=newDispatchPilotCampaign(42,createDispatchSetup('career'));
+ assert.equal(mayChooseCampaignContent(c,'secondary-model','glock-g19-gen3'),true);
+ assert.equal(mayChooseCampaignContent(c,'secondary-model','glock-g19x'),false);
+ assert.equal(mayChooseCampaignContent(c,'secondary-model','not-a-model'),false);
+});
+test('1.1 capacity-aware refill cannot exceed HQ stock or configured target',()=>{
+ const c=quickPrepFixture(),id=c.squadIds[0],limited={...c,supplies:{...c.supplies,ammo:8}};
+ const next=refillCampaignPrimaryRounds(limited,id);
+ assert.equal(next.supplies.ammo,0);
+ assert.equal(next.operators[0].magazine+next.operators[0].reserve,8);
+ assert.equal(refillCampaignPrimaryRounds(next,id),next);
 });
