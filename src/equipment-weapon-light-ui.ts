@@ -1,22 +1,24 @@
 /** Equipment 21.07: selected operator light state, independent of DOM/canvas. */
 import type {WeaponConfiguration} from './equipment-weapon-assemblies.ts';
-import {fittedWeaponLight,weaponLightEditable,weaponLightEmitting}
+import type {EquipmentLoadout} from './equipment-loadouts.ts';
+import {fittedWeaponLight,operatorLightFitted,weaponLightEditable,operatorLightEmitting}
  from './equipment-weapon-light-operations.ts';
 export type LightControlOperator={
  name:string;health:number;weaponLightOn:boolean;
- weaponConfiguration?:WeaponConfiguration;
+ weaponConfiguration?:WeaponConfiguration;equipment?:EquipmentLoadout;
 };
 export function lightControlState(actor:LightControlOperator|undefined,
  phase:string,replaying=false){
- const mounted=fittedWeaponLight(actor);
- const on=weaponLightEmitting(actor);
+ const mounted=operatorLightFitted(actor);
+ const label=fittedWeaponLight(actor)?'Weapon light':'Portable light';
+ const on=operatorLightEmitting(actor);
  const name=actor?.name.toUpperCase()??'NO OPERATOR';
  const status=!mounted?'NOT FITTED':on?'ON':'OFF';
  return {
   text:'LIGHT · '+name+' · '+status,
   shortText:mounted?'LIGHT '+(on?'ON':'OFF'):'NO LIGHT',
   fitted:mounted,
-  aria:'Weapon light for '+name+': '+status,
+  aria:label+' for '+name+': '+status,
   pressed:on,
   disabled:!weaponLightEditable(actor,phase,replaying)
  };
