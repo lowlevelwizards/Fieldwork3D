@@ -58,3 +58,9 @@ test('unavailable utility feedback is distinct from target rejection',()=>{
  }
  assert.equal(recoveryAdviceFor('FLASH TARGET BLOCKED / OUT OF RANGE')?.title,'THROW NOT POSSIBLE');
 });
+test('empty wedge stock disables placement without hiding removal',()=>{
+ const base={door:true,node:false,flashRemaining:0,posture:'stand',pace:'walk',
+  firePolicy:'engage',reserve:1,magazine:1,wedgesRemaining:0};
+ assert.equal(contextActionChoices({...base,availableTools:['wedge']}).find(a=>a.id==='ctxTool-wedge')?.disabled,true);
+ assert.equal(contextActionChoices({...base,availableTools:['unwedge']}).find(a=>a.id==='ctxTool-unwedge')?.disabled,false);
+});
