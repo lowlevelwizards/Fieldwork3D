@@ -1,0 +1,25 @@
+/** Shared authored-order reservation calculation.
+ * Pure projection: no inventory mutation, physical access or effect authority.
+ * Existing flash orders and save records remain unchanged. Other item types
+ * can opt into the same contract only after their deployment path is enabled.
+ */
+export type UtilityBudgetActor={id:string;plan:readonly {kind:string}[]};
+export function availableUtilityOrders<A extends UtilityBudgetActor>(
+ actors:readonly A[],selectedId:string|null|undefined,
+ orderKind:string,issued:(actor:A)=>number,sharedRemaining?:number
+):number{
+ const selected=actors.find(actor=>actor.id===selectedId);
+ if(!selected)return 0;
+ const queued=(actor:A)=>actor.plan.reduce((total,node)=>total+(node.kind===orderKind?1:0),0);
+ const local=issued(selected)-queued(selected);
+ const shared=sharedRemaining===undefined?Infinity:
+  sharedRemaining-actors.reduce((sum,actor)=>sum+queued(actor),0);
+ return Math.max(0,Math.min(local,shared));
+}
+type FlashBudgetActor=UtilityBudgetActor&{flashCharges:number};
+export function availableFlashOrders(
+ sharedRemaining:number,actors:readonly FlashBudgetActor[],
+ selectedId:string|null|undefined
+):number{
+ return availableUtilityOrders(actors,selectedId,'flash',actor=>actor.flashCharges,sharedRemaining);
+}
