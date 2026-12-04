@@ -56,6 +56,12 @@ export function quoteCampaignFieldStockChange(c:CampaignState,
    cuffsIssued=Math.max(0,delta);cuffsReturned=Math.max(0,-delta);
   }
  }
+ for(const key of ['smoke','frag'] as const){
+  const delta=count(after,key)-count(before,key),current=stock[key]??0;
+  if(!integer(current)||current>FIELD_STOCK_LIMIT||delta>current||current-delta>FIELD_STOCK_LIMIT)
+   return {ok:false,reason:'INSUFFICIENT OR INVALID HQ '+key.toUpperCase()+' STOCK'};
+  if(delta!==0){if(!FIELD_ITEMS[key].usable)return {ok:false,reason:'UTILITY UNAVAILABLE'};stock[key]=current-delta;}
+ }
  return {ok:true,stock,wedgesIssued,cuffsIssued,
   wedgesReturned,cuffsReturned};
 }
