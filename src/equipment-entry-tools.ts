@@ -12,7 +12,6 @@ export const ENTRY_TOOL_EQUIPMENT:Readonly<Record<string,EntryTool[]>>={
 };
 export function equippedEntryMethods(kit?:EquipmentLoadout):readonly EntryTool[]{
  return ['pick',...(ENTRY_TOOL_EQUIPMENT[kit?.slots.utility??'']??[]),
-  ...(FIELD_ITEMS['door-charge'].usable?['activate-charge' as const]:[]),
   ...(kit&&FIELD_ITEMS['door-charge'].usable&&fieldQuantity(kit.fieldInventory??initialFieldInventory(kit),'door-charge')>0?['prepare-charge' as const]:[])];
 }
 /** A wedge carrier starts with two physical wedges per issued kit. */
@@ -20,4 +19,4 @@ export const issuedWedges=(kit?:EquipmentLoadout)=>
  kit?.slots.utility==='utility-wedge'?
  fieldQuantity(kit.fieldInventory??initialFieldInventory(kit),'wedge'):0;
 export const canUseEntryTool=(kit:EquipmentLoadout|undefined,tool:EntryTool):boolean=>
- tool==='pick'||equippedEntryMethods(kit).includes(tool);
+ tool==='pick'||tool==='activate-charge'&&FIELD_ITEMS['door-charge'].usable||equippedEntryMethods(kit).includes(tool);
