@@ -425,7 +425,7 @@ export function createTacticalPaletteController(config:{
   const nearWindow=nearestWindow&&
     liveVisibility(state,{x:nearestWindow.x,y:nearestWindow.y})?
     nearestWindow:undefined;
-  const nearCovering=coveringActorAvailable(a,state)?nearestCoveringInteraction(state,at,p=>liveVisibility(state,p),current.posture==='crouch'):undefined;
+  const nearCovering=coveringActorAvailable(a,state)?nearestCoveringInteraction(state,at,p=>liveVisibility(state,p),current.posture==='crouch',a):undefined;
   const coveringActions:ContextAction[]=nearCovering?nearCovering.actions.map(method=>({
     id:'ctxCovering:'+method+':'+nearCovering.window.id,
     label:COVERING_ACTION_LABELS[method]+' '+(nearCovering.covering.family.includes('blind')?'BLINDS':nearCovering.covering.family==='curtain'?'CURTAINS':nearCovering.covering.family.includes('shutter')?'SHUTTER':'SHADE'),

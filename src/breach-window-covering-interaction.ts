@@ -2,7 +2,9 @@ import {hardWindowCovering,coveringControlSide} from './breach-window-covering-p
 /** WC4: explicit SET orders, shared planning and execution contact rules. */
 import type {Session,TeamActor} from './breach-game.ts';
 import type {WindowState} from './breach-windows.ts';
-import {doorBlocksRay,type Pt} from './breach-core.ts';
+import {doorBlocksRay,OPERATOR_RADIUS,type Pt} from './breach-core.ts';
+import {sweptBodyClear} from './breach-navigation.ts';
+import {ENVIRONMENT_STEP_LIMIT} from './breach-environment-contact.ts';
 import {sessionWorldGeometry} from './breach-world-context.ts';
 import {windowBarrierMatches} from './worldgen/window-geometry-contract.ts';
 import {segmentHitsBox} from './breach-ray.ts';
@@ -49,11 +51,29 @@ export function coveringContactClear(s:Session,w:WindowState,c:WindowCovering,fr
  if(world.staticWallBlocksRay(ray)||doorBlocksRay(s.doors,ray))return false;
  return !world.someCoverAlongRay(from,p,o=>!o.destroyed&&!windowBarrierMatches(w,o)&&segmentHitsBox(from,p,o));
 }
-export function nearestCoveringInteraction(s:Session,from:Pt,visible:(p:Pt)=>boolean,crouched=false){
+/** Same-side, bounded adjustment; no automatic crossing to the other face. */
+export function coveringContactStandpoint(s:Session,a:TeamActor,w:WindowState,c:WindowCovering,from:Pt,crouched=false):Pt|null{
+ if(coveringContactClear(s,w,c,from,crouched))return {...from};
+ const {p,normal}=coveringContactPoint(w,c,from,crouched);
+ if((from.x-w.x)*normal.x+(from.y-w.y)*normal.y<9)return null;
+ const world=sessionWorldGeometry(s);
+ let best:Pt|null=null,range=Infinity;
+ for(const gap of [13,17,20])for(const side of [0,6,-6,12,-12]){
+  const goal={x:p.x+normal.x*gap-normal.y*side,y:p.y+normal.y*gap+normal.x*side};
+  const d=Math.hypot(goal.x-from.x,goal.y-from.y);
+  if(d>ENVIRONMENT_STEP_LIMIT||d>=range||!coveringContactClear(s,w,c,goal,crouched)||
+    !sweptBodyClear(from,goal,s.doors,OPERATOR_RADIUS,world)||
+    s.operators.some(o=>o!==a&&o.health>0&&Math.hypot(o.p.x-goal.x,o.p.y-goal.y)<OPERATOR_RADIUS*2)||
+    s.civilians.some(o=>o.health>0&&Math.hypot(o.p.x-goal.x,o.p.y-goal.y)<OPERATOR_RADIUS*2))continue;
+  range=d;best=goal;
+ }
+ return best;
+}
+export function nearestCoveringInteraction(s:Session,from:Pt,visible:(p:Pt)=>boolean,crouched=false,actor?:TeamActor){
  let best:{window:WindowState;covering:WindowCovering;actions:CoveringAction[]}|undefined,bestDistance=Infinity;
  for(const w of s.windows){
-  if(Math.abs(w.x-from.x)>w.width/2+32||Math.abs(w.y-from.y)>w.width/2+32)continue;
-  const c=normalizeWindowCovering(w);if(!c||!coveringContactClear(s,w,c,from,crouched))continue;
+  if(Math.abs(w.x-from.x)>w.width/2+58||Math.abs(w.y-from.y)>w.width/2+58)continue;
+  const c=normalizeWindowCovering(w);if(!c||!(actor?coveringContactStandpoint(s,actor,w,c,from,crouched):coveringContactClear(s,w,c,from,crouched)))continue;
   if(!visible({x:w.x,y:w.y}))continue;
   const actions=COVERING_ACTIONS.filter(action=>{const next=desiredCovering(c,action);return !!next&&!sameCovering(c,next);});
   if(!actions.length)continue;

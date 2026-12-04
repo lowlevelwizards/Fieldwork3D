@@ -699,7 +699,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       const forward=P(p.doorPoint.x-p.x,0,p.doorPoint.y-p.z).applyAxisAngle(P(0,1,0),-r.legacyYaw-frame.chest.rotation.y).x-frame.hip.position.x;
       frame.chest.rotation.z+=doorLeanAngle(forward,reach);
     }
-    if(physicalContact?.contact.intent==='environment'&&!reloadActive&&!p.firing&&!p.aiming){
+    if((physicalContact?.contact.intent==='environment'||physicalContact?.contact.intent==='covering')&&!reloadActive&&!p.firing&&!p.aiming){
       const target=physicalContact.contact.anchor.point;
       const forward=(target.x-p.x)*Math.cos(p.heading)+(target.z-p.z)*Math.sin(p.heading);
       // A bounded hinge rotation, never a chest translation off the pelvis.

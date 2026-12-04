@@ -1,21 +1,12 @@
-# Interaction and operator readability
-
-## R1: implemented, pending validation
-- Live tactical world-space depth-tested friendly foot rings: existing squad accent, 0.13 unselected / 0.31 selected, exponential fade, interpolated actor position. Do not leave rings for extracted actors, or show rings in clean photo, replay or bodycam.
-- Projected light-switch marker at the authored wall detail height, gated by live disclosure. Dim at distance, brighter when within existing command range; icon distinguishes current power state. It is informational, not a new hit target or simulation authority.
-- Remove the redundant projected selected circle in live 3D. Keep existing replay and flat-plan selection presentation until parity is validated.
-
-## R2: environmental contact (not implemented here)
-- Distinguish valid feet, movement clearance and hand lane. Support multiple reachable sides of furniture for primary and optional evidence; require correct-side wall fixtures and no through-wall/closed-door manipulation.
-- Reuse fixed-step physical-contact episodes and the existing approach motor for small bounded steps. Do not teleport or modify the authored downstream route; cancel safely if clearance or contact is lost.
-- Add a dedicated environment interaction intent to the existing physical contact/pose arbitration and replay contract. Reach with support hand; keep the firing hand on the weapon. Lean using torso rotation, not torso translation away from pelvis. Ease in/out; use IK reach constraints, foot planting, and existing action conflict arbitration. Apply to switches, breakers, evidence, coverings and props where applicable; preserve existing door handle/swing behavior.
-- Use one availability check for palette, authoring, execution and marker state, with distance, obstruction, busy and unavailable distinguished. Add generated evidence reachability validation and witnesses for a folder atop furniture and a switch behind a nearby fixture.
-
-## R3: silhouette readability (not implemented here)
-- Full selected actor silhouette, thin and low opacity. Occluded friendly silhouette when a wall, door, furniture or other actor obscures it. All disclosed actors receive a subtle outline in low illumination; do not expose undetected hostile actors or unknown geometry.
-- Use a real projected rig silhouette/depth mask, not a bounding box, duplicate limb edges or inflated geometry. One non-additive outline policy, with selected higher opacity; combine conditions without stacking.
-- Reuse local illumination levels and render disclosure, smoothly fade strength with selection/light/occlusion. Disable in clean photo, bodycam and cinematic replay. Bound mobile GPU overhead; no additional shadow maps.
-- Verify actual selected silhouette, partial/complete occlusion, local dark room with power toggled, disclosure regression, mobile performance, cold-frame and replay/clean-photo isolation.
-
-## Validation
-No local checkout or runtime available in this session (GitHub DNS resolution failed); R1 requires typecheck, automated CI and an actual mobile/browser render review before release. No production deployment or merge was requested/attempted.
+# Environmental interaction and operator readability
+## Implementation
+- Grounded friendly rings use the existing squad accents and smoothly ease between 13% and 31% opacity. Live flat plan uses matching subdued rings; replay keeps its previous controls.
+- Disclosed light switches have a projected wall-height power marker. Marker state, palette and authoring share a bounded reachable stance check; GO checks actual contact and preserves explicit SET behavior.
+- Power controls use separate hand-lane and body clearance, same-side wall normals, real local motor steps and timed recorded support-hand contact. Reaching over a low fixture is permitted; walls, closed doors and intervening solid cover still block. Interrupted contact cancels.
+- Evidence uses its visual surface and own supporting furniture, permitting contact from alternative sides. Both primary and optional surface generation verify an approach from the insertion point. Pickup retains immediate custody; an eligible stationary collector gets the recorded support-hand reach. Downed courier handling remains unchanged.
+- Power and evidence contacts use the existing IK hand ownership; a bounded chest hinge lean is applied before weapon/arm fitting. Window coverings reuse their existing contact owner with a bounded reachable same-side step and the same chest lean.
+- The outline pass renders only currently disclosed posed models into an isolated resolution-capped mask. It draws a thin contour with max(selected .48, obstructed .32, darkness up to .25), eased over time. Camera obstruction is estimated from visible wall/door/cover geometry and disclosed actor bodies. This is not a pixel-perfect scene-depth comparison; overlapping rigs may occlude part of another contour. No outline reveals an undisclosed hostile. Clean photo, bodycam and cinematic/replay views omit live aids.
+- Additional rendering is attributed to operator effects and preserves non-shadow draw counters; the mask and composite run with shadow maps disabled. Real mobile performance still needs validation.
+## Test and release gates
+- Focused physical contact, reach, outline policy and existing power/covering/evidence tests are wired into the environment critical workflow. Full TypeScript/build and rendered mobile acceptance remain required.
+- Local checkout failed DNS; only connector-based code changes and GitHub Actions evidence are available. Do not mark production validated until Pages reports the exact deployed build.

@@ -524,6 +524,11 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
     if(isCoveringAction(n.interaction)){
       const w=n.objectId.startsWith('covering:')?s.windows.find(w=>w.id===n.objectId!.slice(9)):undefined;
       const c=w?normalizeWindowCovering(w):undefined,next=c?desiredCovering(c,n.interaction):null;
+      if(w&&c&&next&&coveringActorAvailable(a,s)&&a.actionTimer<=0&&
+        !coveringContactClear(s,w,c,a.p,a.posture==='crouch')&&d(a.p,n.p)>1.5&&
+        coveringContactClear(s,w,c,n.p,a.posture==='crouch')){
+        approach(a,n.p,dt,s,.65);return true;
+      }
       if(!w||!c||!next||!coveringActorAvailable(a,s)||!coveringContactClear(s,w,c,a.p,a.posture==='crouch')){
         failCurrentOrder(s,a,n,'COVERING LOCKED OR OUT OF REACH');return true;
       }

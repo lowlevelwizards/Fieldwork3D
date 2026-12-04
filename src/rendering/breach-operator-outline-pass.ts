@@ -71,7 +71,10 @@ export class OperatorOutlinePass{
  private readonly oldClear=new THREE.Color();
  constructor(){
   const quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),this.shader);
-  quad.frustumCulled=false;this.composite.add(quad);
+  quad.frustumCulled=false;quad.name='operator-outline-composite';
+  quad.userData.fieldworkRenderCategory='operator-effects';
+  quad.userData.fieldworkTransparencyRole='operator-silhouette';
+  this.composite.add(quad);
  }
  render(renderer:THREE.WebGLRenderer,camera:THREE.Camera,actors:readonly OutlineActor[]){
   if(!actors.length)return;
@@ -96,7 +99,10 @@ export class OperatorOutlinePass{
    actor.root.traverseVisible(node=>{
     if(!(node instanceof THREE.Mesh)||node===actor.omit||!node.geometry||node instanceof THREE.InstancedMesh)return;
     let mesh=this.proxyByMesh.get(node);
-    if(!mesh){mesh=new THREE.Mesh(node.geometry,material);mesh.matrixAutoUpdate=false;this.proxyByMesh.set(node,mesh);}
+    if(!mesh){mesh=new THREE.Mesh(node.geometry,material);mesh.matrixAutoUpdate=false;
+     mesh.name='operator-silhouette-mask';mesh.userData.fieldworkRenderCategory='operator-effects';
+     mesh.userData.fieldworkTransparencyRole='operator-silhouette-mask';
+     this.proxyByMesh.set(node,mesh);}
     mesh.geometry=node.geometry;mesh.material=material;
     mesh.matrix.copy(node.matrixWorld);mesh.matrixWorldNeedsUpdate=true;
     this.scene.add(mesh);
@@ -108,13 +114,19 @@ export class OperatorOutlinePass{
   if(!this.scene.children.length)return;
   const previous=renderer.getRenderTarget(),autoClear=renderer.autoClear,alpha=renderer.getClearAlpha();
   renderer.getClearColor(this.oldClear);
+  const reset=renderer.info.autoReset,shadows=renderer.shadowMap.enabled;
   try{
+   // The main scene has already reset its non-shadow submission counters.
+   // Preserve them through both additional passes so performance profiling
+   // still reconciles the real total, and never run an extra shadow map.
+   renderer.info.autoReset=false;renderer.shadowMap.enabled=false;
    renderer.setRenderTarget(this.target);renderer.setClearColor(0,0);renderer.autoClear=true;
    renderer.render(this.scene,camera);
    renderer.setRenderTarget(previous);renderer.autoClear=false;
    renderer.render(this.composite,this.camera);
   }finally{
    renderer.setRenderTarget(previous);renderer.setClearColor(this.oldClear,alpha);renderer.autoClear=autoClear;
+   renderer.info.autoReset=reset;renderer.shadowMap.enabled=shadows;
    this.scene.clear();
   }
  }
