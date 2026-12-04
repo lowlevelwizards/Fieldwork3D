@@ -76,6 +76,8 @@ import {FIELD_STOCK_PACKS,FIELD_STOCK_LIMIT}
 import {FieldInventoryUndoHistory} from './equipment-field-undo.ts';
 import {recoveredEvidenceSummary} from './breach-optional-intel.ts';
 import {campaignIntelBalance,contractObjectiveIntel,contractThreatIntel,campaignSquadPresent} from './campaign-state.ts';
+import {operatorLightFitted} from './equipment-weapon-light-operations.ts';
+import {nvgMounted} from './equipment-night-vision.ts';
 import {campaignEnvironment,operationEnvironmentLabel} from './equipment-operation-environment.ts';
 import {campaignEnemyContext} from './campaign-rules.ts';
 import {projectOperationsSummary} from './ui/campaign/operations-summary.ts';
@@ -3345,6 +3347,14 @@ export class CampaignScreen{
    roster.append(person);
   }
   if(!assigned.length)roster.append(node('p','campaign-note','NO SQUAD ASSIGNED'));
+  const nightConditions=campaignEnvironment(contract.seed,campaignEnemyContext('mission',campaign));
+  if(nightConditions.mode!=='day'||nightConditions.power!=='supplied'){
+   const ready=assigned.filter(a=>a.status!=='lost'&&a.status!=='retired'&&a.recoveryDays===0);
+   const lamps=ready.filter(a=>operatorLightFitted({health:1,weaponLightOn:false,weaponConfiguration:a.weaponConfiguration,equipment:a.loadout})).length;
+   const optics=ready.filter(a=>nvgMounted({equipment:a.loadout,wardrobe:a.wardrobe})).length;
+   const summary=node('p','campaign-note','ILLUMINATION READY · '+lamps+'/'+ready.length+' lights · '+optics+'/'+ready.length+' mounted NVGs');
+   roster.append(summary);
+  }
   panel.append(roster);
   if(dispatch)panel.append(node('p','campaign-note campaign-preflight-commit-note',
    'Accept to open on-site planning. Execution starts only when you press GO.'));
