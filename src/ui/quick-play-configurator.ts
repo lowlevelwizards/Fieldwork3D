@@ -225,7 +225,7 @@ export function createQuickPlayConfigurator(options:{
    for(const [value,name] of rows){const opt=node('option','',name);opt.value=value;
     opt.disabled=value!==current&&!can(value);select.append(opt);}
    select.value=current;
-   select.addEventListener('change',()=>{if(apply(select.value))renderSquadPrep();else select.value=current;});
+   select.addEventListener('change',()=>{if(select.value!==current&&apply(select.value))renderSquadPrep();else select.value=current;});
    group.append(select);illumination.append(group);
   };
   if(options.onEquipLight)choice('WEAPON LIGHT',selected.weaponConfiguration.slots.light,
