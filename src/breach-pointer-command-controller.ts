@@ -2,6 +2,7 @@
  * No authoritative planning or camera sight runs from a pointer preview.
  */
 import {team,planWatch,retargetActiveWatch,movePlanNode,moveFlashTarget,planMoveStroke,finalPoint,planNearbyInteraction,planCasualtyTransport,setFirePolicy,planDoorFlash,planFlash,planAim,planMove,type Session,type TeamActor} from './breach-game.ts';
+import {availableFlashOrders} from './ui/tactical-command-affordances.ts';
 import {aimNodeForOrigin} from './breach-plan-aim-commands.ts';
 import {doorCenter,type Pt} from './breach-core.ts';
 
@@ -313,7 +314,8 @@ export function commitTacticalGroundCommand(port:GroundCommandPort,pt:Pt,
     const accepted=doorId?
       planDoorFlash(port.state,port.selected,doorId,pt):
       planFlash(port.state,port.selected,pt);
-    if(!accepted)port.rejectAt(pt,'FLASH TARGET BLOCKED / OUT OF RANGE');
+    if(!accepted)port.rejectAt(pt,availableFlashOrders(port.state.flashRemaining,team(port.state),port.selected)<=0?
+      'NO UNQUEUED FLASH ALLOWANCE':'FLASH TARGET BLOCKED / OUT OF RANGE');
     else{
       port.tacticalFeedback.emit('command',pt,'FLASH');
       port.audio.uiClickTone('command');
