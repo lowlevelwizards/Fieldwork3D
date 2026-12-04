@@ -88,9 +88,9 @@ function plan(c:CampaignState,ids:readonly string[],carryMode?:'unified'):Refill
  const cuffsIssued=lines.reduce((n,l)=>n+l.cuffsIssued,0);
  const wedgesShort=wedgesWanted-wedgesIssued,cuffsShort=cuffsWanted-cuffsIssued;
  const blockedByCarry=lines.some(l=>l.blockedByCarry);
- const utilities={smoke:{wanted:0,issued:0,short:0},frag:{wanted:0,issued:0,short:0}};
- for(const l of lines)for(const item of ['smoke','frag'] as const){const q=l.utilities?.[item];if(q){utilities[item].wanted+=q.wanted;utilities[item].issued+=q.issued;utilities[item].short+=q.short;}}
- const partial=utilities.smoke.short>0||utilities.frag.short>0||roundsShort>0||medicalIssued<medicalWanted||
+ const utilities={smoke:{wanted:0,issued:0,short:0},frag:{wanted:0,issued:0,short:0},'door-charge':{wanted:0,issued:0,short:0}};
+ for(const l of lines)for(const item of ['smoke','frag','door-charge'] as const){const q=l.utilities?.[item];if(q){utilities[item].wanted+=q.wanted;utilities[item].issued+=q.issued;utilities[item].short+=q.short;}}
+ const partial=utilities.smoke.short>0||utilities.frag.short>0||utilities['door-charge'].short>0||roundsShort>0||medicalIssued<medicalWanted||
   wedgesShort>0||cuffsShort>0;
  return {result:next,quote:{
   available:!locked&&lines.length>0,
@@ -101,7 +101,7 @@ function plan(c:CampaignState,ids:readonly string[],carryMode?:'unified'):Refill
   cuffsWanted,cuffsIssued,cuffsShort,blockedByCarry,
   cost:{ammo:roundsIssued,medical:medicalIssued,
    wedges:wedgesIssued,cuffs:cuffsIssued},
-  ...(utilities.smoke.wanted||utilities.frag.wanted?{utilities}:{}),
+  ...(utilities.smoke.wanted||utilities.frag.wanted||utilities['door-charge'].wanted?{utilities}:{}),
   partial,changed:next!==c
  }};
 }
