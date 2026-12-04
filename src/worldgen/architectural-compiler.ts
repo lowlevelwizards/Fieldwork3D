@@ -102,7 +102,7 @@ function cutPaired(wall:Segment,id:string,walls:Segment[],doors:Door[],fraction=
 }
 export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
  scale:SiteScale='expanded',subtype='',mission?:OperationKind,
- expandedDoorFamilies=scale==='large',architecturalDiversity=true,spatialDesign=false,functionalProgram=false,architecturalTransitions=false,circulationDesign=false,residentialDesign=false,publicDesign=false,industrialDesign=false,wholeZoneFurnishing=false):Site{
+ expandedDoorFamilies=scale==='large',architecturalDiversity=true,spatialDesign=false,functionalProgram=false,architecturalTransitions=false,circulationDesign=false,residentialDesign=false,publicDesign=false,industrialDesign=false,wholeZoneFurnishing=false,specializedInstallations=false):Site{
  const baseline=architecturalBlueprint(kind,seed);
  const selected:Blueprint=kind==='apartment'?apartmentUnitBlueprint(seed,scale,architecturalDiversity):
    scale==='small'||scale==='large'?sizedBlueprint(kind,seed,scale,baseline,architecturalDiversity):baseline;
@@ -485,6 +485,7 @@ export function compileArchitecturalSite(kind:BuildingArchetype,seed:number,
    ...(publicDesign?{publicDesign:1 as const}:{}),
    ...(industrialDesign?{industrialDesign:1 as const}:{}),
    ...(wholeZoneFurnishing?{wholeZoneFurnishing:1 as const}:{}),
+   ...(specializedInstallations?{specializedInstallations:1 as const}:{}),
    ...(expandedDoorFamilies?{expandedDoorFamilies:true as const}:{}),
    planFamily:family,programLocked:true,circulationStyle,
    rooms:cells.map(c=>c.room),walls,doors,openings,cover:[],units,
