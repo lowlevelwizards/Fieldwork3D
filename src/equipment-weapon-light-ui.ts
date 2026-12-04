@@ -10,7 +10,7 @@ export type LightControlOperator={
 export function lightControlState(actor:LightControlOperator|undefined,
  phase:string,replaying=false){
  const mounted=operatorLightFitted(actor);
- const label=fittedWeaponLight(actor)?'Weapon light':'Portable light';
+ const label=fittedWeaponLight(actor)||!mounted?'Weapon light':'Portable light';
  const on=operatorLightEmitting(actor);
  const name=actor?.name.toUpperCase()??'NO OPERATOR';
  const status=!mounted?'NOT FITTED':on?'ON':'OFF';
