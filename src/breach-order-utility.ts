@@ -141,9 +141,9 @@ export function executeTacticalUtilityOrder(s:Session,a:TeamActor,n:PlanNode,
   }
   if(n.kind==='flash'){
     const field=quoteDeployedFieldUse(a,'flashbang');
-    if(!n.aimPoint||s.flashRemaining<=0||!field.available){
-      h.fail(s,a,n,'FLASH UNAVAILABLE');return true;
-    }
+    if(!n.aimPoint){h.fail(s,a,n,'FLASH INVALID TARGET');return true;}
+    if(s.flashRemaining<=0){h.fail(s,a,n,'FLASH UNAVAILABLE · TEAM ALLOWANCE EXHAUSTED');return true;}
+    if(!field.available){h.fail(s,a,n,'FLASH UNAVAILABLE · CHECK OPERATOR EQUIPMENT');return true;}
     // Real sessions provide the full world. Minimal isolated utility
     // harnesses still use the legacy activated core site for throw tests.
     const trajectory=validateThrow(a.p,n.aimPoint,s.doors,[],
