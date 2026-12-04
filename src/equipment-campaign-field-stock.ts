@@ -87,6 +87,7 @@ export type FieldRefillQuote={
  cuffsWanted:number;cuffsIssued:number;cuffsShort:number;
  /** Insufficient pouch capacity can block an issue even with HQ stock. */
  blockedByCarry:boolean;
+ utilities?:Record<'smoke'|'frag',{wanted:number;issued:number;short:number}>;
 };
 function desiredLocations(target:FieldInventory,
  id:FieldItemId):FieldCarryLocation[]{
@@ -140,14 +141,28 @@ export function replenishCampaignFieldPieces(c:CampaignState,id:string):FieldRef
    if(key==='wedges')wedgesIssued++;else cuffsIssued++;
   }
  }
- if(wedgesIssued===0&&cuffsIssued===0)
+ const utilities={smoke:{wanted:0,issued:0,short:0},frag:{wanted:0,issued:0,short:0}};
+ for(const item of ['smoke','frag'] as const){
+  const q=utilities[item],current=fieldQuantity(next,item),locations=desiredLocations(target,item);
+  q.wanted=Math.max(0,locations.length-current);
+  for(let i=0;i<q.wanted&&(stock[item]??0)>0;i++){
+   const choices=[locations[current+i],...FIELD_CARRY_LOCATIONS].filter((loc,j,arr)=>arr.indexOf(loc)===j&&FIELD_ITEMS[item].locations.includes(loc));
+   let placed:FieldInventory|null=null;
+   for(const location of choices){placed=addOne(member.loadout,member.magazines,next,item,location);if(placed)break;}
+   if(!placed){blockedByCarry=true;break;}
+   next=placed;stock={...stock,[item]:(stock[item]??0)-1};q.issued++;
+  }
+  q.short=q.wanted-q.issued;
+ }
+ const utilityQuote=utilities.smoke.wanted||utilities.frag.wanted?{utilities}:{};
+ if(wedgesIssued===0&&cuffsIssued===0&&!utilities.smoke.issued&&!utilities.frag.issued)
   return {result:c,wedgesWanted,wedgesIssued,wedgesShort:wedgesWanted,
-   cuffsWanted,cuffsIssued,cuffsShort:cuffsWanted,blockedByCarry};
+   cuffsWanted,cuffsIssued,cuffsShort:cuffsWanted,blockedByCarry,...utilityQuote};
  const updated:CampaignState={...c,supplies:stock,
   operators:c.operators.map(o=>o.id===id?{...o,loadout:{
    ...o.loadout,fieldInventory:next}}:o)};
  return {result:updated,wedgesWanted,wedgesIssued,
   wedgesShort:wedgesWanted-wedgesIssued,
   cuffsWanted,cuffsIssued,cuffsShort:cuffsWanted-cuffsIssued,
-  blockedByCarry};
+  blockedByCarry,...utilityQuote};
 }
