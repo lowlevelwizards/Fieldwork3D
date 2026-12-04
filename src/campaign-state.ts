@@ -167,7 +167,7 @@ export type CampaignState={
  history:CampaignReport[];journal:CareerEvent[];appliedResults:string[];
  /** Cumulative, symmetric career links survive the bounded report archive. */
  serviceLinks?:ServiceLink[];
- supplies:{medical:number;ammo:number;flash:number;wedges:number;cuffs:number};regionalPressure:Record<string,number>;
+ supplies:{medical:number;ammo:number;flash:number;wedges:number;cuffs:number;smoke?:number;frag?:number};regionalPressure:Record<string,number>;
  inventory:{attachments:Record<string,number>;serializedWeapons?:SerializedWeapon[];catalogVersion?:1};
  kitPresets:EquipmentPreset[];
  /** Optional v0.1 rules; absent on legacy saves, preserving their semantics. */
@@ -460,17 +460,19 @@ export function readCampaign(raw:string|null):CampaignState|null{
   };});
   // Legacy saves have no separate HQ field stock; don't invent reserves.
   const rawStock=c.supplies as CampaignState['supplies']&
-   {wedges?:unknown;cuffs?:unknown};
+   {wedges?:unknown;cuffs?:unknown;smoke?:unknown;frag?:unknown};
   const validStock=(x:unknown):number|null=>
    x===undefined?0:typeof x==='number'&&Number.isInteger(x)&&
    x>=0&&x<=FIELD_STOCK_LIMIT?x:null;
   const wedges=validStock(rawStock.wedges),cuffs=validStock(rawStock.cuffs);
-  if(wedges===null||cuffs===null)return null;
+  const smoke=validStock(rawStock.smoke),frag=validStock(rawStock.frag);
+  if(wedges===null||cuffs===null||smoke===null||frag===null)return null;
   return reconcileCampaignWeaponOwnership({...c,squadIds:chosen,operators,inventory:{
       serializedWeapons:(c.inventory as {serializedWeapons?:unknown})?.serializedWeapons as SerializedWeapon[]|undefined,
        ...(c.inventory?.catalogVersion===1?{catalogVersion:1 as const}:{}),
      attachments:readAttachmentStock((c.inventory as {attachments?:unknown})?.attachments)},
     supplies:{...c.supplies,wedges,cuffs,
+     ...(rawStock.smoke!==undefined?{smoke}:{}),...(rawStock.frag!==undefined?{frag}:{}),
      flash:Number.isFinite(c.supplies.flash)?
      Math.max(0,Math.min(1000,Math.floor(c.supplies.flash))):4},
     kitPresets:readKitPresets((c as {kitPresets?:unknown}).kitPresets),
@@ -804,6 +806,11 @@ export function purchaseMedical(c:CampaignState):CampaignState{
  return {...c,funds:charge(c,cost),supplies:{...c.supplies,medical:c.supplies.medical+1}};
 }
 /** Paid finite HQ reserves. No issue/refill occurs until a separate action. */
+export function purchaseUtilityStock(c:CampaignState,key:'smoke'|'frag'):CampaignState{
+ const cost=150,quantity=2,current=c.supplies[key]??0;
+ if(c.activeContractId||!canSpend(c,cost)||!Number.isInteger(current)||current<0||current>FIELD_STOCK_LIMIT-quantity)return c;
+ return {...c,funds:charge(c,cost),supplies:{...c.supplies,[key]:current+quantity}};
+}
 export function purchaseFieldStock(c:CampaignState,key:'wedges'|'cuffs'):CampaignState{
  // Saved HQ cuff reserves survive migration, but are no longer sellable
  // or issued: physical restraint is an unconditional operator capability.
@@ -1273,7 +1280,7 @@ function issueCampaignFieldInventory(c:CampaignState,id:string,
  if(!member)return c;
  const next=readFieldInventory(inventory,member.loadout);
  // A malformed issue must not be normalized into free, hidden equipment.
- for(const item of ['flashbang','wedge','zip-tie'] as const)
+ for(const item of ['flashbang','wedge','zip-tie','smoke','frag','door-charge','chem-light'] as const)
   if(fieldQuantity(next,item)!==fieldQuantity(inventory,item))return c;
  const fit=carryMode==='unified'?quoteUnifiedPreparation(member,{kind:'field',inventory:next}):undefined;
  if(fit?!fit.ok:!fieldCarryReport(member.loadout,member.magazines,next).valid)return c;
