@@ -17,6 +17,7 @@ import {canConcludeWithdrawal,operationExitAuthorized,canHandOverScene,commitInd
 import {observeOptionalIntel,beginOptionalIntelGather,collectProximityOptionalIntel,advanceOptionalIntel,updateEvidenceSupport,
  type OptionalIntelItem,type OptionalIntelGather,eligibleOptionalIntel}
  from './breach-optional-intel.ts';
+import {evidenceReach,evidencePickupContact} from './breach-environment-contact.ts';
 import {coverTargetToken} from './worldgen/site-object-identity.ts';
 export {setStrafe,planPieAt,planPie,editPie,insertPlanNode,planWaitAt,planWait,planSync,planHoldClear,planReload,planReloadAt,planSwitchWeaponAt} from './breach-plan-utility-commands.ts';
 import {legalMoveRoute,knownTraversal,knownShoveCrossing} from './breach-known-route-authoring.ts';
@@ -2059,13 +2060,14 @@ function mission(s:Session,dt:number){
     // Legacy timed interactions still advance for replay/save compatibility.
     // Ordinary scattered evidence is collected instantly as an operator
     // passes, even if they never stop for a 1.2-second hidden progress bar.
-    const timed=advanceOptionalIntel(s,dt,(from,to)=>
-      unobstructed(from,to,s,false));
-    const instant=collectProximityOptionalIntel(s,(from,to)=>
-      unobstructed(from,to,s,false));
+    const timed=advanceOptionalIntel(s,dt,(from,_to,item,reach)=>
+      evidenceReach(s,from,item,reach));
+    const instant=collectProximityOptionalIntel(s,(from,_to,item,reach)=>
+      evidenceReach(s,from,item,reach));
     for(const gathered of [timed,instant])if(gathered){
       const finder=team(s).find(a=>a.id===gathered.collectedBy);
       if(finder){
+        evidencePickupContact(s,finder,gathered);
         notify(s,'INTEL RECOVERED · '+finder.name);
         battleEvent(s,'intel',finder,gathered.p,'OPTIONAL INTELLIGENCE COLLECTED',
           {action:'optional-intel-recovered',objectId:gathered.id,
@@ -2179,6 +2181,7 @@ function mission(s:Session,dt:number){
   const holdBounds=s.missionType==='hold'?holdObjectiveBounds(s.site,objectivePoint):null;
   const atObjective=team(s).filter(a=>a.health>0&&
     (holdBounds?inHoldObjectiveBounds(a.p,holdBounds):
+      s.missionType==='intel'&&s.primaryIntel?evidenceReach(s,a.p,s.primaryIntel,36):
       near(a.p,objectivePoint,36)&&
       sweptBodyClear(a.p,objectivePoint,s.doors,4,sessionWorldGeometry(s))));
   const objectiveReached=atObjective.length>0;
@@ -2204,6 +2207,7 @@ function mission(s:Session,dt:number){
       if(!collector)return;
       s.intelCarrierId=collector.id;
       if(s.primaryIntel){
+        evidencePickupContact(s,collector,s.primaryIntel);
         s.primaryIntel.collectedBy=collector.id;s.primaryIntel.collectedAt=s.seconds;
       }
     }
@@ -2592,10 +2596,10 @@ export function nearestDoor(s:Session,p:Pt):Door|null{
 
 /** UI queries only genuinely discovered, physically accessible evidence. */
 export function nearbyOptionalIntel(s:Session,operatorId:string):OptionalIntelItem|null{
- return eligibleOptionalIntel(s,operatorId,(from,to)=>unobstructed(from,to,s,false));
+ return eligibleOptionalIntel(s,operatorId,(from,_to,item,reach)=>evidenceReach(s,from,item,reach));
 }
 /** Queues a timed GO-time pickup, never claims an instant collection. */
 export function planOptionalIntelGather(s:Session,operatorId:string):boolean{
  if(s.site?.training||!s.started)return false;
- return beginOptionalIntelGather(s,operatorId,(from,to)=>unobstructed(from,to,s,false));
+ return beginOptionalIntelGather(s,operatorId,(from,_to,item,reach)=>evidenceReach(s,from,item,reach));
 }
