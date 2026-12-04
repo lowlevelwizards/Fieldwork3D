@@ -139,6 +139,7 @@ export function createFieldGadgetEditor(options:FieldGadgetEditorOptions):HTMLEl
    entry.button.disabled=!!options.locked||!valid;
    entry.button.dataset.fit=valid?'yes':'no';
    entry.button.textContent=entry.location.toUpperCase();
+   entry.button.setAttribute('aria-label','Move selected item to '+entry.location.toUpperCase());
    entry.button.title=quote&&!quote.ok?quote.reason:
     valid?'Move one item to '+entry.location:active?'Not available':'Current location';
   }
