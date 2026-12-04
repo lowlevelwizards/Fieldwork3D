@@ -53,6 +53,8 @@ function concealedProp(r:OperatorRig,p:Placement,parent:THREE.Group,primaryPart:
   root.add(m);
  }else if(p.kind==='wedge'){
   const m=new THREE.Mesh(new THREE.BoxGeometry(3.9,1.45,1.5),r.gearMaterial);root.add(m);
+ }else if(p.kind==='misc'&&p.itemIds.some(id=>id.startsWith('field:door-charge:'))){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(2,2,2),r.gearMaterial);root.add(m);
  }else if(p.kind==='secondary-mag'){
   if(secondaryWeapon)root.add(nativeSecondaryMagazine(secondaryWeapon,r.weaponDark,r.weaponSteel));
   else root.add(new THREE.Mesh(new THREE.BoxGeometry(1.35,2.5,1.2),r.weaponDark));
