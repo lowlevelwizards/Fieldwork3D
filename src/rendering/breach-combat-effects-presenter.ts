@@ -142,7 +142,7 @@ export class BreachCombatEffectsPresenter{
     return new THREE.Mesh(this.grenadeGeometry,this.grenadeMaterial);
   }
   private updateInformation(s:Session,personal:boolean,observerId?:string):void{
-    const markers=s.intel.information?.markers??[],reports=s.intel.information?.reports??[];
+    const markers=s.intel?.information?.markers??[],reports=s.intel?.information?.reports??[];
     const update=(records:readonly {at:number;authorId:string;p:Pt}[],mesh:THREE.InstancedMesh|null,limit:number,report:boolean)=>{
       if(!mesh&&records.length){
         const material=new THREE.MeshBasicMaterial({color:report?0xa1c9da:0xc4efaa});
