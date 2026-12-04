@@ -25,7 +25,7 @@ export type ContextOptions={door:boolean;node:boolean;flashRemaining:number;smok
   nearCivilianCasualty?:boolean;nearDownedCaptureTarget?:boolean;
   carryingCivilian?:boolean;carryingCaptureTarget?:boolean;
   transportQueued?:boolean;
-  availableTools?:readonly string[];doorWedged?:boolean;wedgesRemaining?:number;
+  availableTools?:readonly string[];doorWedged?:boolean;wedgesRemaining?:number;chargesRemaining?:number;
   /** A prior witnessed interruption exists; not a query of current hidden lock state. */
   resumeAvailable?:boolean;
   resumeSquadAvailable?:boolean;
@@ -47,6 +47,7 @@ export function contextActionChoices(o:ContextOptions):ContextAction[]{
   const kick:ContextAction={id:'ctxKick',label:'KICK',group:'primary',title:'Force this hinged door wider'};
   const flash:ContextAction={id:'ctxDoorFlash',label:'FLASH ×'+o.flashRemaining,group:'primary',
     disabled:o.flashRemaining<=0,title:o.flashRemaining>0?'Flash through this doorway':'No unqueued flash allowance for selected operator'};
+  if(o.doorWedged)return [...(o.availableTools?.includes('unwedge')?[{id:'ctxTool-unwedge',label:'REMOVE WEDGE',group:'primary' as const,title:'Remove the placed wedge',disabled:false}]:[]),flash];
   if(o.doorLatchBroken)return [...(!o.doorOpen&&o.doorKickable!==false?[kick]:[]),flash];
   const doorActions:ContextAction[]=o.doorPartial?[
      {id:'ctxOpen',label:'OPEN MORE',group:'primary',title:'Continue swinging this partially open door'},
@@ -61,11 +62,13 @@ export function contextActionChoices(o:ContextOptions):ContextAction[]{
      label:method==='pick'?'PICK LOCK':
        method==='unwedge'?'REMOVE WEDGE':
        method==='breach'||method==='ram'?'RAM DOOR':
-       method==='wedge'?'PLACE WEDGE':
+       method==='wedge'?'PLACE WEDGE'+(o.wedgesRemaining===undefined?'':' ×'+o.wedgesRemaining):
+       method==='prepare-charge'?'PREPARE CHARGE ×'+(o.chargesRemaining??0):
+       method==='activate-charge'?'ACTIVATE UTILITY':
        method==='cut'?'CUT FASTENER':
        method==='pry'?'PRY DOOR':method.toUpperCase(),
      group:'primary' as const,
-     disabled:method==='wedge'&&o.wedgesRemaining!==undefined&&o.wedgesRemaining<=0,
+     disabled:method==='prepare-charge'?(o.chargesRemaining??0)<=0:method==='wedge'&&o.wedgesRemaining!==undefined&&o.wedgesRemaining<=0,
      title:method==='wedge'&&o.wedgesRemaining!==undefined&&o.wedgesRemaining<=0?
        'No wedges remaining for selected operator':'Use equipped '+method+' tool at door'})),
   ];
