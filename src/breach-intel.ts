@@ -136,7 +136,7 @@ export function discoverContactCover(intel:IntelState,at:Pt,reach=12,
 export const wallKnown=(intel:IntelState,i:number)=>intel.walls.has(i);
 export const doorKnown=(intel:IntelState,id:string)=>intel.doors.has(id);
 export function rememberDoorObservation(intel:IntelState,door:Door,at?:number){
- if(at!==undefined&&Number.isFinite(at)) (intel.information??=emptyInformation()).doorObservedAt[door.id]=at;
+ if(at!==undefined&&Number.isFinite(at)) (intel.information??=emptyInformation()).doorObservedAt[door.id]=Math.floor(at);
  intel.doors.add(door.id);
  intel.doorMemory.set(door.id,door.openFraction??(door.open?1:0));
  const memory=intel.doorToolMemory??=new Map();
