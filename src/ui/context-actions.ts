@@ -51,25 +51,21 @@ export function contextActionChoices(o:ContextOptions):ContextAction[]{
   const doorActions:ContextAction[]=o.doorPartial?[
      {id:'ctxOpen',label:'OPEN MORE',group:'primary',title:'Continue swinging this partially open door'},
      {id:'ctxClose',label:'CLOSE',group:'primary',title:'Swing this door toward its frame'},
-     ...(o.doorKickable!==false?[kick]:[]),
-     {id:'ctxDoorFlash',label:'FLASH ×'+o.flashRemaining,group:'primary',
-       disabled:o.flashRemaining<=0,title:o.flashRemaining>0?'Flash through this doorway':'No unqueued flash allowance for selected operator'},
+     ...(o.doorKickable!==false?[kick]:[]),flash
    ]:o.doorOpen?[
-    {id:'ctxClose',label:'CLOSE',group:'primary',title:'Pull the open door shut'},
-    {id:'ctxDoorFlash',label:'FLASH ×'+o.flashRemaining,group:'primary',
-      disabled:o.flashRemaining<=0,title:o.flashRemaining>0?'Flash through the doorway':'No unqueued flash allowance for selected operator'},
-  ]:[
+    {id:'ctxClose',label:'CLOSE',group:'primary',title:'Pull the open door shut'},flash
+   ]:[
     {id:'ctxOpen',label:'OPEN',group:'primary',title:'Queue door opening'},
-    ...(o.doorKickable!==false?[kick]:[]),
-    {id:'ctxDoorFlash',label:'FLASH ×'+o.flashRemaining,group:'primary',
-      disabled:o.flashRemaining<=0,title:o.flashRemaining>0?'Flash through this door':'No unqueued flash allowance for selected operator'},
+    ...(o.doorKickable!==false?[kick]:[]),flash,
     ...(o.availableTools??[]).map(method=>({id:'ctxTool-'+method,
      label:method==='pick'?'PICK LOCK':
        method==='unwedge'?'REMOVE WEDGE':
-       method==='breach'?'BREACH DOOR':
-       method==='ram'?'RAM DOOR':method.toUpperCase(),
+       method==='breach'||method==='ram'?'RAM DOOR':
+       method==='wedge'?'PLACE WEDGE':
+       method==='cut'?'CUT FASTENER':
+       method==='pry'?'PRY DOOR':method.toUpperCase(),
      group:'primary' as const,
-     title:'Use equipped '+method+' tool at door'})), 
+     title:'Use equipped '+method+' tool at door'})),
   ];
   return doorActions;
  }
