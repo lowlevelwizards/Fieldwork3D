@@ -43,3 +43,9 @@ export function availableThrowableOrders(
 export function availableWedgeOrders(actor:{wedgeRemaining:number;plan:readonly {kind:string;toolMethod?:string}[]}):number{
  return Math.max(0,actor.wedgeRemaining-actor.plan.filter(n=>n.kind==='tool'&&n.toolMethod==='wedge').length);
 }
+
+export function availableChargeOrders(actor:{equipment?:EquipmentLoadout;plan:readonly {kind:string;toolMethod?:string}[]}):number{
+ if(!actor.equipment||!FIELD_ITEMS['door-charge'].usable)return 0;
+ return Math.max(0,fieldQuantity(actor.equipment.fieldInventory??initialFieldInventory(actor.equipment),'door-charge')-
+  actor.plan.filter(n=>n.kind==='tool'&&n.toolMethod==='prepare-charge').length);
+}
