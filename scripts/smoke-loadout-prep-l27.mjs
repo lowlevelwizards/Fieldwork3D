@@ -102,7 +102,7 @@ try{
   const pocket=panel.getByRole('button',{name:'Move selected item to POCKET'});
   assert.equal(await pocket.isDisabled(),true,
    'illegal pocket destination stays disabled');
-  assert.match(await pocket.getAttribute('title'),
+  assert.match(await panel.locator('.fw-field-inventory-move-blockers').innerText(),
    /INVALID CARRY LOCATION FOR FLASHBANG/,
    'the reason for a blocked placement is legible on phone without hover');
   const placeOne=panel.getByRole('button',{name:'Move selected item to BACKPACK'});
@@ -121,6 +121,7 @@ try{
   assert.equal(await panel.getByRole('button',{name:'Select one Flashbang from BACKPACK'}).count(),1,
    'the exact issued flash reaches the destination carrier');
   await panel.getByRole('button',{name:'Undo last gadget change'}).click();
+  await panel.locator('.fw-field-inventory-zone-jump[data-location="rig"]').click();
   assert.equal(await panel.getByRole('button',{name:'Select one Flashbang from RIG'}).count(),1,
    'undo restores the original carrying position');
   await panel.getByRole('button',{name:'Select one Flashbang from RIG'}).click();
