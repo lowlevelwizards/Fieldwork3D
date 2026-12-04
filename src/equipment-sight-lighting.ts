@@ -25,6 +25,8 @@ export function lightVisibilityGain(illumination:number):number{
 export function observerLightVisibilityGain(level:number,activeNvg:boolean|NightVisionModel):number{
  const base=lightVisibilityGain(level);
  if(!activeNvg)return base;
+ // Retain legacy boolean callers; explicit issued models own optical tradeoffs.
+ if(activeNvg===true)return Math.min(1,base+(1-base)*.66);
  const model=activeNvg==='dual-tube'?'dual-tube':'monocular';
  // Pure game balance: stronger recognition in the dark, no extra
  // geometric sight or range. Bright scenes retain a mild optical cost.
