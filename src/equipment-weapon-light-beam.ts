@@ -5,6 +5,7 @@
 import {type Door,type Segment,type Pt,type Obstacle}
  from './breach-core.ts';
 import {opticalBlockerSegments} from './breach-optical-occlusion.ts';
+import {fittedWeaponLight,type WeaponLightOwner} from './equipment-weapon-light-operations.ts';
 import {resolveWeaponAssembly,type WeaponConfiguration}
  from './equipment-weapon-assemblies.ts';
 import {mountedAccessorySeat} from './weapons/geometry/mounted-accessory-layout.ts';
@@ -26,6 +27,15 @@ export function weaponLightEmitter(muzzle:{x:number;z:number;yaw:number},
  const cs=Math.cos(muzzle.yaw),sn=Math.sin(muzzle.yaw);
  return {x:muzzle.x-cs*offset-sn*side,
   y:muzzle.z-sn*offset+cs*side};
+}
+/** Game-space portable lamp uses the actor's body heading and a compact
+ * body-relative emitter. Both renderers and gameplay consume this descriptor. */
+export function operatorLightBeam(actor:WeaponLightOwner&{p:Pt;heading:number},
+ muzzle:{x:number;z:number;yaw:number}){
+ if(fittedWeaponLight(actor)&&actor.weaponConfiguration)return {
+  p:weaponLightEmitter(muzzle,actor.weaponConfiguration),heading:muzzle.yaw,range:LIGHT_BEAM_RANGE,halfAngle:LIGHT_BEAM_HALF_ANGLE,intensity:.92
+ };
+ return {p:{...actor.p},heading:actor.heading,range:105,halfAngle:.46,intensity:.68};
 }
 export function lightRayDistance(from:Pt,angle:number,maximum:number,
  blockers:readonly Segment[]):number{
@@ -49,11 +59,11 @@ export function lightBeamBlockers(walls:readonly Segment[],doors:readonly Door[]
 }
 /** Constant sample count enables reuse of a single BufferGeometry per light. */
 export function lightBeamFootprint(from:Pt,yaw:number,
- blockers:readonly Segment[],range=LIGHT_BEAM_RANGE):Pt[]{
+ blockers:readonly Segment[],range=LIGHT_BEAM_RANGE,halfAngle=LIGHT_BEAM_HALF_ANGLE):Pt[]{
  const out:Pt[]=[{x:from.x,y:from.y}];
  for(let i=0;i<LIGHT_BEAM_SAMPLES;i++){
-  const angle=yaw-LIGHT_BEAM_HALF_ANGLE+
-   i*2*LIGHT_BEAM_HALF_ANGLE/(LIGHT_BEAM_SAMPLES-1);
+  const angle=yaw-halfAngle+
+   i*2*halfAngle/(LIGHT_BEAM_SAMPLES-1);
   const distance=lightRayDistance(from,angle,range,blockers);
   out.push({x:from.x+Math.cos(angle)*distance,
    y:from.y+Math.sin(angle)*distance});
