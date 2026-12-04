@@ -36,7 +36,7 @@ export const DISPATCH_STARTER_CHOICES:
    'belt-standard','belt-battle','backpack-none','utility-radio','tactical-flash',
    'top-uniform','legs-field','hands-gloves','hands-none','feet-boots',
    'medical-basic','medical-none','medical-trauma','tactical-none',
-   'utility-none','utility-light','rig-none','belt-light'],
+   'utility-none','utility-light','utility-nvg','rig-none','belt-light'],
   'weapon-preset':['ar-m4a1'],
   // Game-catalog choices for the generic modern reference, not historical issue claims.
   'secondary-model':['glock-g19-gen3','glock-g26'],
