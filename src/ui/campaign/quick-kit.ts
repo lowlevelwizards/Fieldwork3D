@@ -66,7 +66,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
    return {value:item.id,label:item.name,disabled,
     hint:(item.id===current?'Equipped · ':'')+comparison+item.massKg.toFixed(1)+' kg · '+item.description};
   }).sort((a,b)=>Number(a.disabled)-Number(b.disabled));
-  field(label,fieldworkSelect({label:'Change '+label.toLowerCase()+' for '+p.callsign,
+  field(label,fieldworkSelect({label:'Change '+(slot==='utility'?'tool':label.toLowerCase())+' for '+p.callsign,
    value:current,choices:[currentChoice],controlledLabel:true,
    choicesOnOpen:()=>{const rows=options();if(!rows.some(o=>o.value===current))rows.unshift(currentChoice);
     return rows.map(o=>o.disabled?{...o,hint:o.hint+' · Not eligible or does not fit'}:o);},
@@ -102,7 +102,8 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   const row=node('div','campaign-quick-kit-field');
   const button=node('button','campaign-quick-kit-refill',detail);
   button.type='button';button.disabled=locked||!enabled;
-  button.setAttribute('aria-label',label+' for '+p.callsign);
+  button.setAttribute('aria-label',label.startsWith('AMMUNITION')?'Resupply ammunition for '+p.callsign:
+   label.startsWith('MEDICAL')?'Reissue medical supplies for '+p.callsign:label+' for '+p.callsign);
   button.addEventListener('click',action);
   row.append(node('small','',label),button);grid.append(row);
  };
