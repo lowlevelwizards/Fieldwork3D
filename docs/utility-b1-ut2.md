@@ -28,3 +28,7 @@ Verification is pending on the new head. Source changes alone are not runtime ac
 6. Acceptance: existing flash and wedge regression tests, new per-item stock and history tests, full production build, browser verification and safe integration after A.
 
 No new real-world equipment specifications or physical-effect calibration are required. The effects are deliberately fictional game mechanics.
+
+## B1 implementation pass
+
+The feature branch now connects typed throwable orders, item-specific stock and reservations, smoke observation effects, abstract game injury events, campaign purchasing and settlement, contextual selection, presentation, and replay state. Legacy flash orders retain their original default identity and shared allowance. The critical workflow includes new integration tests. This is a first-pass integration, not release acceptance: automatic squad refills, distinct carried/held models, final audiovisual polish, and personal-replay smoke disclosure remain outstanding. Browser acceptance and current-head CI must be reviewed before release. This PR remains stacked on Release A; no production merge is implied.
