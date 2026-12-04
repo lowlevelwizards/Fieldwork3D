@@ -162,18 +162,26 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
  for(const kind of operationalFieldItems()){
   if(!fieldItemEligible(kind,p.loadout.slots.utility))continue;
   const current=fieldQuantity(inventory,kind);
-  const max=Math.max(current,FIELD_ITEMS[kind].maxPerOperator);
-  const options=()=>Array.from({length:max+1},(_,count)=>({
-   value:String(count),label:String(count),hint:count===current?'Carried':undefined,
-   disabled:count!==current&&equipCampaignFieldInventory(c,p.id,
-    replaceFieldQuantity(inventory,kind,count),actions.carryMode)===c
-  }));
-  field(kind==='flashbang'?'FLASHBANGS · '+(c.squadIds.includes(p.id)?flashAvailable+' AVAILABLE':'SQUAD RESERVATION'):'WEDGES · HQ '+c.supplies.wedges,fieldworkSelect({
-   label:'Change '+FIELD_ITEMS[kind].name+' quantity for '+p.callsign,value:String(current),
-   choices:[{value:String(current),label:String(current),hint:'Carried'}],controlledLabel:true,
-   choicesOnOpen:()=>options().map(o=>o.disabled?{...o,hint:'Stock or carry limit'}:o),
-   onChange:value=>actions.equipFieldInventory(p.id,replaceFieldQuantity(inventory,kind,Number(value)))
-  }));
+  const label=kind==='flashbang'?'FLASHBANGS · '+(c.squadIds.includes(p.id)?flashAvailable+' AVAILABLE':'SQUAD RESERVATION'):'WEDGES · HQ '+c.supplies.wedges;
+  const row=node('div','campaign-quick-kit-field campaign-quick-kit-utility-count');
+  row.append(node('small','',label));
+  const controls=node('div','campaign-quick-kit-utility-controls');
+  const count=node('span','',String(current));
+  count.setAttribute('aria-label',current+' '+FIELD_ITEMS[kind].name+' carried');
+  for(const delta of [-1,1]){
+   const amount=current+delta;
+   const button=node('button','campaign-quick-kit-refill',delta<0?'−':'+');
+   button.type='button';
+   button.setAttribute('aria-label',(delta<0?'Return one ':'Issue one ')+FIELD_ITEMS[kind].name+' for '+p.callsign);
+   const next=replaceFieldQuantity(inventory,kind,amount);
+   button.disabled=locked||amount<0||amount>FIELD_ITEMS[kind].maxPerOperator||
+    equipCampaignFieldInventory(c,p.id,next,actions.carryMode)===c;
+   button.title=locked?'Equipment locked':amount<0?'None carried':button.disabled?'Stock or carry limit':button.getAttribute('aria-label')??'';
+   button.addEventListener('click',()=>actions.equipFieldInventory(p.id,next));
+   controls.append(button);
+   if(delta<0)controls.append(count);
+  }
+  row.append(controls);grid.append(row);
  }
  const refill=quoteCampaignOperatorRefill(c,p.id,actions.carryMode);
  const issue=(label:string,detail:string,enabled:boolean,action:()=>void)=>{
