@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {availableUtilityOrders,availableFlashOrders} from '../src/breach-utility-budget.ts';
 import {availableFlashOrders as hudBudget} from '../src/ui/tactical-command-affordances.ts';
-import {FIELD_ITEMS} from '../src/equipment-field-inventory.ts';
+import {FIELD_ITEMS,consumeFieldStackUnit} from '../src/equipment-field-inventory.ts';
 
 const actor=(id,flashCharges,orders=[])=>({id,flashCharges,plan:orders.map(kind=>({kind}))});
 test('HUD and domain use the identical reservation function',()=>{
@@ -27,4 +27,21 @@ test('generic order budgets do not debit unrelated orders or mutate actor state'
 test('foundation never enables incomplete equipment',()=>{
  for(const id of ['smoke','frag','door-charge','chem-light'])assert.equal(FIELD_ITEMS[id].usable,false);
  assert.equal(FIELD_ITEMS.flashbang.usable,true);
+});
+
+test('exact-location consumption cannot silently use another carrier or mutate the original',()=>{
+ const inventory={version:1,stacks:[
+  {itemId:'flashbang',location:'rig',quantity:2},
+  {itemId:'flashbang',location:'backpack',quantity:1},
+  {itemId:'wedge',location:'belt',quantity:1}
+ ]};
+ const original=structuredClone(inventory);
+ assert.equal(consumeFieldStackUnit(inventory,'flashbang','belt'),null);
+ const once=consumeFieldStackUnit(inventory,'flashbang','rig');
+ assert.equal(once.stacks[0].quantity,1);
+ assert.equal(once.stacks[1].quantity,1);
+ const twice=consumeFieldStackUnit(once,'flashbang','rig');
+ assert.equal(twice.stacks.some(x=>x.location==='rig'),false);
+ assert.equal(consumeFieldStackUnit(twice,'flashbang','rig'),null);
+ assert.deepEqual(inventory,original);
 });
