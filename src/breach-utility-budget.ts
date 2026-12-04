@@ -3,6 +3,8 @@
  * Existing flash orders and save records remain unchanged. Other item types
  * can opt into the same contract only after their deployment path is enabled.
  */
+import {FIELD_ITEMS,fieldQuantity,initialFieldInventory} from './equipment-field-inventory.ts';
+import type {EquipmentLoadout} from './equipment-loadouts.ts';
 import {throwableItem,type ThrowableItem} from './breach-utility-kind.ts';
 export type UtilityBudgetActor={id:string;plan:readonly {kind:string;utilityItem?:ThrowableItem}[]};
 export function availableUtilityOrders<A extends UtilityBudgetActor>(
@@ -24,4 +26,15 @@ export function availableFlashOrders(
  selectedId:string|null|undefined
 ):number{
  return availableUtilityOrders(actors,selectedId,'flash',actor=>actor.flashCharges,sharedRemaining,node=>throwableItem(node.utilityItem)==='flashbang');
+}
+
+type ThrowableBudgetActor=FlashBudgetActor&{equipment?:EquipmentLoadout};
+export function availableThrowableOrders(
+ item:ThrowableItem,sharedRemaining:number,actors:readonly ThrowableBudgetActor[],selectedId:string|null|undefined
+):number{
+ if(!FIELD_ITEMS[item].usable)return 0;
+ if(item==='flashbang')return availableFlashOrders(sharedRemaining,actors,selectedId);
+ return availableUtilityOrders(actors,selectedId,'flash',actor=>actor.equipment?
+  fieldQuantity(actor.equipment.fieldInventory??initialFieldInventory(actor.equipment),item):0,
+  undefined,node=>throwableItem(node.utilityItem)===item);
 }
