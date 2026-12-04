@@ -98,7 +98,7 @@ try{
     'Actual scene roster was not created');
    const samples={width,height};
    for(const mode of ['drag','carry','broken']){
-    const observation=await page.evaluate(mode=>{
+    const observation=await page.evaluate(async mode=>{
      const {s,blue,red,scene,renderer,ctx,canvas}=window.__d15;
      red.carriedById=mode==='broken'?null:blue.id;
      red.transportMode=mode==='carry'?'carry':'drag';
@@ -111,6 +111,14 @@ try{
      // elevation or move a disconnected body up by proximity.
      const position={x:rig.root.position.x,y:rig.root.position.y,
       z:rig.root.position.z,visible:rig.root.visible};
+     // CT9 owns the authored chest anchor; the actual rig must reach that
+     // anchor exactly once, independently of its mode-dependent root roll.
+     const {readTransportPatientPose,TRANSPORT_PATIENT_CHEST_Y}=await import('/src/breach-transport-patient-pose.ts');
+     const pose=readTransportPatientPose(red,[blue]);
+     const renderedChest=rig.root.position.clone().set(0,TRANSPORT_PATIENT_CHEST_Y,0)
+      .multiply(rig.root.scale).applyQuaternion(rig.root.quaternion).add(rig.root.position);
+     const anchorError=pose?Math.hypot(renderedChest.x-pose.chest.x,renderedChest.y-pose.chest.y,renderedChest.z-pose.chest.z):null;
+     const rootError=Math.hypot(position.x-red.p.x,position.z-red.p.y);
      ctx.setTransform(1,0,0,1,0,0);
      ctx.fillStyle='#142521';ctx.fillRect(0,0,canvas.width,canvas.height);
      renderer.sprite(blue);renderer.sprite(red);
@@ -119,7 +127,8 @@ try{
      for(let i=0;i<pixels.length;i+=4)
        if(Math.abs(pixels[i]-20)+Math.abs(pixels[i+1]-37)+
           Math.abs(pixels[i+2]-33)>35)painted++;
-     return {position,mode,drawn2d:painted>35,painted};
+     return {position,mode,drawn2d:painted>35,painted,anchorError,rootError,
+      poseMode:pose?.mode??null,anchorY:pose?.chest.y??null};
     },mode);
     assert.ok(observation.position.visible,'real captive 3D rig missing');
     assert.ok(Number.isFinite(observation.position.y),
@@ -130,20 +139,24 @@ try{
     const frame=await page.evaluate(()=>window.__d15.canvas.toDataURL(
       'image/png').split(',')[1]);
     await writeFile(base+'-floor.png',Buffer.from(frame,'base64'));
-    samples[mode]=observation.position;
+    samples[mode]={...observation.position,anchorError:observation.anchorError,
+     rootError:observation.rootError,poseMode:observation.poseMode,anchorY:observation.anchorY};
    }
-   // The rig has its own local fall offset. Compare each actually
-   // rendered height against the same disconnected pose, not world zero:
-   // a correctly applied drag lift is +2 and shoulder carry lift +18.
+   // CT9 replaced the old vertical-only +2/+18 root offsets with a
+   // rolled, translated anatomical chest anchor. Test actual rendered
+   // placement against that anchor, plus independent mode/ownership facts.
    const drag=samples.drag,carry=samples.carry,broken=samples.broken;
-   assert.ok(Math.abs(drag.y-broken.y-2)<.08,
-      'Dragged model should lift 2 once, relative to fall pose: '+
-       JSON.stringify(samples));
-   assert.ok(Math.abs(carry.y-broken.y-18)<.08,
-      'Carried model should lift 18 once, relative to fall pose: '+
-       JSON.stringify(samples));
-   assert.ok(Math.abs(carry.y-drag.y-16)<.08,
-      'Only recorded mode can control body elevation');
+   assert.equal(drag.poseMode,'drag');assert.equal(carry.poseMode,'carry');
+   assert.ok(drag.anchorError!==null&&drag.anchorError<.08,
+      'Dragged chest must reach its authored anchor once: '+JSON.stringify(samples));
+   assert.ok(carry.anchorError!==null&&carry.anchorError<.08,
+      'Carried chest must reach its authored anchor once: '+JSON.stringify(samples));
+   assert.ok(Math.abs(drag.anchorY-10.2)<.08&&carry.anchorY>=32.8&&carry.anchorY<=35.5,
+      'Drag and shoulder carry must retain distinct authored elevations');
+   assert.ok(carry.y-drag.y>20,'Shoulder carry must elevate the actual rendered body');
+   assert.equal(broken.poseMode,null,'Disconnected ownership must not supply a transport pose');
+   assert.ok(broken.rootError<.08&&broken.y>=0&&broken.y<6,
+      'Disconnected body must remain on its own ground position: '+JSON.stringify(samples));
    // Count actual painted pixels between the 3D visual screenshots;
    // a black screen is never a successful pose acceptance.
    const seen=await page.locator('#breach3dCanvas').evaluate(canvas=>{

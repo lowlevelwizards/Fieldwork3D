@@ -24,7 +24,7 @@ import {readSlingKind} from './breach-weapon-retention.ts';
 import {sampleSecondaryRetention} from './breach-secondary-retention.ts';
 import {patientTransportContacts,patientRootTransform,patientWrist,patientChestTilt,patientHipOffset,patientDrape,TRANSPORT_PATIENT_CHEST_Y,TRANSPORT_PATIENT_HIP_Y} from './breach-transport-patient-pose.ts';
 import {carrierExpression,patientExpression} from './breach-authored-transport.ts';
-import {sampleLoadedCarrier} from './breach-loaded-carrier-pose.ts';
+import {sampleLoadedCarrier,loadedCarrierElbowPole} from './breach-loaded-carrier-pose.ts';
 import {sampleTransportContact,transportContactHands} from './breach-transport-contact.ts';
 import {oneHandRetentionWeight,retainedActionHands} from './breach-weapon-retention-actions.ts';
 import {sampleRetentionTransition,retentionHandRelease} from './breach-weapon-retention-transition.ts';
@@ -1630,8 +1630,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       // Convert the paired world anchor through the exact current chest
       // matrix (including loaded lean and pelvis yaw), not just yaw math.
       const requested=pairContacts?frame.chest.worldToLocal(pairContacts[i].clone()):P(target.x,target.y,target.z);
-      const pole=p.loadedTransport?.mode==='carry'?
-        (i===0?P(5,-6,-4):P(-5,-5,7)):P(1,-8,sign*5);
+      const bend=loadedCarrierElbowPole(p.loadedTransport?.mode??'drag',sign);
+      const pole=P(bend.x,bend.y,bend.z);
       if(carrierAccent){pole.y-=carrierAccent.elbowDrop;pole.z+=sign*carrierAccent.elbowOutward;}
       const solved=solveTwoBone(shoulder,requested,10,10,pole,ARM_LIMITS);
       if(diagnosticsEnabled&&pairContacts)r.root.userData.transportContactErrors.push(solved.effector.distanceTo(requested));

@@ -13,6 +13,8 @@ export type IntelState={
  mode:IntelMode;
  walls:Set<number>;doors:Set<string>;cover:Set<number>;
  rooms:Set<string>;doorMemory:Map<string,number>;
+ /** Irreversible latch damage is remembered only when physically observed. */
+ brokenDoorMemory?:Set<string>;
 };
 /** Each live intel snapshot reads only its owning world. Weak binding
  * stays out of serialized fog/replay schemas and permits old sessions to GC.
@@ -92,6 +94,7 @@ export function observeIntel(intel:IntelState,site:Site|undefined,
    if(observesSegment(d)){
      intel.doors.add(d.id);
      intel.doorMemory.set(d.id,d.openFraction??(d.open?1:0));
+     if(d.latchBroken)(intel.brokenDoorMemory??=new Set()).add(d.id);
    }
  });
  cover.forEach((o,i)=>{
@@ -129,6 +132,11 @@ export function discoverContactCover(intel:IntelState,at:Pt,reach=12,
 }
 export const wallKnown=(intel:IntelState,i:number)=>intel.walls.has(i);
 export const doorKnown=(intel:IntelState,id:string)=>intel.doors.has(id);
+export function rememberBrokenDoor(intel:IntelState,door:Door){
+ if(door.latchBroken){intel.doors.add(door.id);(intel.brokenDoorMemory??=new Set()).add(door.id);}
+}
+export const brokenDoorKnown=(intel:IntelState,door:Door)=>
+ intel.brokenDoorMemory?.has(door.id)===true||intel.mode==='full-view'&&door.latchBroken===true;
 export const coverKnown=(intel:IntelState,i:number)=>intel.cover.has(i);
 export const roomKnown=(intel:IntelState,id:string)=>intel.rooms.has(id);
 export function intelPassable(p:Pt,intel:IntelState,clearance=8,

@@ -19,3 +19,10 @@ export function sampleLoadedCarrier(p:LoadedTransportPose,speed:number,stride:nu
   wristLeft:drag?{x:12,y:-9,z:-4.8}:{x:7,y:3,z:5},
   wristRight:drag?{x:12,y:-9,z:4.8}:{x:-3,y:5,z:9}};
 }
+
+/** Carry wrist contacts are above/beside the chest. The two elbows must
+ * fold down and outboard, not use opposing fore/aft bend preferences.
+ * Drag retains its existing lower, forward grip plane. Chest-local vector. */
+export function loadedCarrierElbowPole(mode:TransportMode,side:-1|1){
+ return mode==='carry'?{x:-1,y:-8,z:side*6}:{x:1,y:-8,z:side*5};
+}

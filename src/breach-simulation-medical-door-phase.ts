@@ -12,7 +12,7 @@ import {releaseTransport} from './breach-transport-custody.ts';
 import {setCivilianState} from './breach-civilian-types.ts';
 import {dropCivilianCustody} from './breach-civilian-transport.ts';
 import {wallSafeFall} from './breach-ground-geometry.ts';
-import {advanceDoor,doorReachable,initialOpeningYieldCandidate} from './breach-door.ts';
+import {advanceDoor,doorReachable,initialOpeningYieldCandidate,PUSHED_OPEN_LIMIT} from './breach-door.ts';
 import {maintainDoorHandContact} from './breach-door-hand-contact.ts';
 import {noteQueueMotion} from './breach-queue-trace.ts';
 import {openingYieldBudget,commitOpeningYield} from './breach-passage-yield.ts';
@@ -123,12 +123,19 @@ export function advanceMedicalDoorPhase(s:Session,h:number,
   if(hasAutomatic)advanceAutomaticDoors(s.doors,
     [...s.operators.map(a=>a.p),...s.civilians.map(c=>c.p)],
     s.seconds,automaticDoorPowered(s));
+  // Only wide, actively requested swings need the additional stunned set.
+  // Reuse it across leaves in this same fixed step.
+  let stunnedActors:TeamActor[]|undefined;
   for(const door of s.doors){
     if(door.operatingMode==='automatic'&&!door.latchBroken&&
        (!automaticDoorPowered(s)||door.jammed))continue;
     if(door.heldBy){
       const holder=s.operators.find(a=>a.id===door.heldBy);
-      if(!holder||holder.health<=0||holder.plan.length>0||
+      if(!holder||holder.health<=0||holder.surrendered||
+         holder.flashUntil>s.seconds||(holder.doorStunUntil??0)>s.seconds||
+         holder.enemyDoorReaction?.kind==='brace'&&
+           holder.enemyDoorReaction.until<=s.seconds||
+         holder.plan.length>0||
          holder.nav.length>0||!doorReachable(holder.p,door))
         door.heldBy=null;
     }
@@ -136,14 +143,20 @@ export function advanceMedicalDoorPhase(s:Session,h:number,
     // An operator just inside the initial sweep may yield a small REAL
     // step before the leaf advances. This is not an actor-collision bypass:
     // static geometry, other leaves and opposing bodies must all remain solid.
-    if(door.open&&(door.openFraction??0)<.96&&
-       (door.pushTarget??1)<=1.01){
-      for(const actor of s.operators){
-        if(actor.health<=0||actor.carryingId)continue;
+    const normalYield=door.open&&(door.openFraction??0)<.96&&
+       (door.pushTarget??1)<=1.01;
+    const forcedYield=door.open&&(door.pushTarget??1)>1.01&&
+       (door.openFraction??0)<Math.min(PUSHED_OPEN_LIMIT,door.pushTarget??1);
+    if(normalYield||forcedYield){
+      const candidates=normalYield?s.operators:(stunnedActors??=s.operators.filter(actor=>
+        actor.flashUntil>s.seconds||(actor.doorStunUntil??0)>s.seconds));
+      for(const actor of candidates){
+        if(actor.health<=0||actor.carryingId||actor.carriedById)continue;
+        if(forcedYield&&(actor.traversal||actor.squeeze))continue;
         const budget=openingYieldBudget(s,door,actor.id);
         if(budget<.03)continue;
         const candidate=initialOpeningYieldCandidate(door,actor.p,
-          Math.min(1.25,budget));
+          Math.min(forcedYield?2.5:1.25,budget),forcedYield);
         // A finished generated entry may physically hold its sector when
         // the same opening leaf would otherwise push it out of arrival range.
         // Never move the leaf through the stationary body: ordinary hinge
