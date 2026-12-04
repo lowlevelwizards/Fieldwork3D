@@ -1,3 +1,4 @@
+import {utilityVisualProfile} from './breach-utility-kind.ts';
 import {OBB} from 'three/addons/math/OBB.js';
 /** BT4.8 staged manifest renderer. Physical holder identities are slot IDs,
  * not contents. Reconcile only when the immutable mission manifest changes.
@@ -16,13 +17,13 @@ import {sampleEquipmentGesture} from './breach-equipment-interaction-pose.ts';
 import {v4AuthoredPouchAnchor} from './breach-reload-v4-magazine-handoff.ts';
 import type {GlockAppearanceId} from './weapons/geometry/glock-family-silhouettes.ts';
 import {syncGearMarkedMaterials} from './operator-gear-pixel-art.ts';
-type Lane={node:THREE.Object3D;parent:THREE.Object3D;position:THREE.Vector3;rotation:THREE.Quaternion;id:string|null;visible:boolean};
+type Lane={baseScale:THREE.Vector3;node:THREE.Object3D;parent:THREE.Object3D;position:THREE.Vector3;rotation:THREE.Quaternion;id:string|null;visible:boolean};
 type Holder={root:THREE.Group;lanes:Lane[];concealed:boolean};
 type Live={manifest:UnifiedDeployedCarry['manifest'];key:string;holders:Map<string,Holder>;items:Map<string,Lane>;unrendered:string[];accent:THREE.MeshStandardMaterial;held:Lane|null};
 const cache=new WeakMap<OperatorRig,Live>();
 const keyOf=(p:Placement)=>p.slotIds.join('|');
 function lane(node:THREE.Object3D,visible:boolean):Lane{
- return {node,parent:node.parent!,position:node.position.clone(),rotation:node.quaternion.clone(),id:null,visible};
+ return {baseScale:node.scale.clone(),node,parent:node.parent!,position:node.position.clone(),rotation:node.quaternion.clone(),id:null,visible};
 }
 function restore(l:Lane){if(l.node.parent!==l.parent)l.parent.add(l.node);l.node.position.copy(l.position);l.node.quaternion.copy(l.rotation);l.node.visible=l.visible&&!!l.id&&!l.id.startsWith('cosmetic:');}
 function destroy(h:Holder){
@@ -136,7 +137,13 @@ export function syncLiveUnifiedCarry(r:OperatorRig,p:Pick<OperatorPose,'unifiedC
   h.root.userData.bt4ContentIds=[...contents];
   h.root.visible=true;
   for(let i=0;i<h.lanes.length;i++){
-   const l=h.lanes[i];l.id=contents[i]??null;restore(l);
+   const l=h.lanes[i];l.id=contents[i]??null;
+   l.node.scale.copy(l.baseScale);
+   if(l.id?.startsWith('field:smoke:')||l.id?.startsWith('field:frag:')){
+    const profile=utilityVisualProfile(l.id.startsWith('field:smoke:')?'smoke':'frag');
+    l.node.scale.set(l.baseScale.x*profile.x,l.baseScale.y*profile.y,l.baseScale.z*profile.z);
+   }
+   restore(l);
    if(l.id)current.items.set(l.id,l);
   }
   // Closed utility holders have no visible contents by design. A hidden
