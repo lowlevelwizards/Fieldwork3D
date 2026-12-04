@@ -248,7 +248,7 @@ export function pushDoor(d:Door,force:number):boolean{
 export function markDoorLatchFailed(d:Door){
  d.latchIntegrity=Math.min(0,d.latchIntegrity??0);
  d.heldBy=null;d.locked=false;d.jammed=false;d.latchBroken=true;
- d.forced=true;d.open=true;d.pushTarget=PUSHED_OPEN_LIMIT;d.chargePrepared=false;
+ d.forced=true;d.open=true;d.pushTarget=PUSHED_OPEN_LIMIT;delete d.chargePrepared;
 }
 export function kickDoor(d:Door,from?:Pt):{opened:boolean;pushSide:boolean}{
  // Industrial shutters are lifted via their controls. A kick cannot
