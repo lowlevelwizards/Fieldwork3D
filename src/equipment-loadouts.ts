@@ -48,7 +48,10 @@ export function readEquipmentLoadout(raw:unknown,weapon:WeaponId,owner='operator
    result.slots[slot]=value;
  }
  const nvg=(raw as {nightVision?:unknown}).nightVision;
- if(nvg==='monocular'||nvg==='dual-tube')result.nightVision=nvg;
+ if(nvg==='monocular'||nvg==='dual-tube'){
+  result.nightVision=nvg;
+  if(result.slots.utility==='utility-nvg')result.slots.utility='utility-none';
+ }
  result.fieldInventory=readFieldInventory((raw as {fieldInventory?:unknown}).fieldInventory,result);
  const secondary=readSecondaryEquipment((raw as {secondary?:unknown}).secondary,owner);
  result.secondary=carryMode==='unified'?secondary:placeSecondaryMagazines(secondary,secondaryCarrierSpace(result));
@@ -58,6 +61,7 @@ export function setEquipmentChoice(loadout:EquipmentLoadout,
  slot:LoadoutSlot,itemId:string):EquipmentLoadout{
  if(!validEquipmentChoice(slot,itemId))return loadout;
  if(loadout.slots[slot]===itemId)return loadout;
+ if(slot==='utility'&&itemId==='utility-nvg'&&loadout.nightVision)return loadout;
  // Never strand a physically issued pistol with no belt for its holster.
  if(slot==='belt'&&itemId==='belt-none'&&loadout.secondary?.weapon)
   return loadout;
@@ -124,7 +128,7 @@ export function loadMovementScale(loadout:EquipmentLoadout,
  const kg=totalEquipmentMass(loadout,config);
  // Only extra bulk beyond a standard kit contributes; keep the existing
  // mobility floor and avoid a separate sprint/stamina or collision rule.
- const bulk=loadoutItems(loadout).reduce((sum,item)=>sum+item.bulk,0);
+ const bulk=loadoutItems(loadout).reduce((sum,item)=>sum+item.bulk,0)+(loadout.nightVision&&loadout.slots.utility!=='utility-nvg'?1:0);
  const extraBulk=Math.max(0,bulk-16);
  return Math.max(.72,Math.min(1,1-Math.max(0,kg-10)*.012-Math.min(.05,extraBulk*.005)));
 }
