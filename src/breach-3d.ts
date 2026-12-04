@@ -3688,7 +3688,7 @@ export class TacticalScene3D{
         w.pieces.some(m=>m.visible&&(!m.parent||m.parent.visible))).map(w=>w.segment);
       for(const door of s.doors){
         const visual=this.doors.get(door.id);
-        if(visual?.root.visible&&visual.leaf.visible&&!door.destroyed)walls.push(doorLeafSegment(door));
+        if(visual?.root.visible&&visual.leaf.visible)walls.push(doorLeafSegment(door));
       }
       const cover=s.coverState.filter((_o,i)=>this.coverGroups.get(i)?.visible);
       const disclosed=s.operators.filter(a=>a.health>0&&this.actors.get(a.id)?.root.visible);
