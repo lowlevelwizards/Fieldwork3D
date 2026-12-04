@@ -1,6 +1,7 @@
 /** Floor Plan operators, civilians, execution warnings and effects.
  * Uses the supplied observation/selection state; never updates game truth.
  */
+import {smokeRegionRadius} from './breach-utility-smoke.ts';
 import {W,H,type Pt} from './breach-core.ts';
 import {type Session,type TeamActor,enemies,lastKnown,isSeen,liveVisibility} from './breach-game.ts';
 import type {ViewMode} from './breach-3d.ts';
@@ -390,10 +391,15 @@ function contacts(){
     if(!effectVisible(g.p))continue;
     circle(g.p.x,g.p.y,3,'#a7b4a0');
   }
+  for(const region of state.smokeRegions??[]){
+    if(personal||(!omni&&region.ownerSide!=='blue'&&!effectVisible(region.p)))continue;
+    const radius=smokeRegionRadius(region);if(radius<=0)continue;
+    draw.save();draw.globalAlpha=.48;circle(region.p.x,region.p.y,radius,'#a4aba5');draw.restore();
+  }
   for(const b of state.flashBursts){
     if(!effectVisible(b.p))continue;
     draw.globalAlpha=Math.max(0,1-b.age/.7)*.85;
-    circle(b.p.x,b.p.y,13+48*b.age,'#f6edcc');
+    circle(b.p.x,b.p.y,13+48*b.age,b.utilityItem==='frag'?'#d39b70':'#f6edcc');
     draw.globalAlpha=1;
   }
   for(const shot of state.shots){
