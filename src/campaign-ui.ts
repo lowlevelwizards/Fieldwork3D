@@ -2757,7 +2757,7 @@ export class CampaignScreen{
    },
    maxFlash:c.squadIds.includes(id)?
     Math.max(0,c.supplies.flash-squadFlashReserved):4,
-   maxWedges:c.supplies.wedges,
+   maxWedges:c.supplies.wedges,maxSmoke:c.supplies.smoke??0,maxFrag:c.supplies.frag??0,
    copyTargets:c.operators.filter(o=>o.id!==id&&
     o.status!=='lost'&&o.status!=='retired').map(o=>({
      id:o.id,name:o.callsign,loadout:o.loadout,magazines:o.magazines
