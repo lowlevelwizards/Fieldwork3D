@@ -105,6 +105,8 @@ export const EQUIPMENT_CATALOG:Readonly<Record<string,EquipmentDefinition>>={
   massKg:.22,bulk:0,capability:'light',description:'Portable body-directed light; independent of weapon compatibility.'},
  'utility-radio':{id:'utility-radio',name:'Team Radio',category:'utility',slot:'utility',
   massKg:.48,bulk:1,capability:'radio',description:'Equipment representation only; no distinct radio gameplay capability is established.'},
+ 'utility-camera':{id:'utility-camera',name:'Inspection Camera',category:'utility',slot:'utility',
+  massKg:.5,bulk:1,capability:'observation',description:'Reusable game inspection tool; records a limited authored space clue, not live sight.'},
  'utility-breach':{id:'utility-breach',name:'Breaching Ram',category:'utility',slot:'utility',
   massKg:2.2,bulk:3,capability:'breach',description:'Heavy mechanical interaction with compatible game doors; leaves persistent latch damage.'},
  'utility-pry':{id:'utility-pry',name:'Pry Bar',category:'utility',slot:'utility',
