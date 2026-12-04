@@ -16,7 +16,7 @@ const options={seed:27,mission:'rescue',premise:'routine'};
 const oldSite=oldGenerate(27,'small',undefined,options,{vehiclePlacement:false,streetInfrastructure:false});
 // The V18 witness is deliberately vehicle-free even after VEH becomes default.
 const historicalOptions={vehiclePlacement:false,streetInfrastructure:false,architecturalDiversity:false};
-const newSite=generateSite(27,'small',undefined,options,oldSite.architecturalTransitions===1?{vehiclePlacement:false,streetInfrastructure:false,spatialDesign:oldSite.spatialDesign===1,functionalProgram:oldSite.functionalProgram===1,architecturalTransitions:true,circulationDesign:oldSite.circulationDesign===1,residentialDesign:oldSite.residentialDesign===1,publicDesign:oldSite.publicDesign===1,industrialDesign:oldSite.industrialDesign===1,wholeZoneFurnishing:oldSite.wholeZoneFurnishing===1}:historicalOptions);
+const newSite=generateSite(27,'small',undefined,options,oldSite.architecturalTransitions===1?{vehiclePlacement:false,streetInfrastructure:false,spatialDesign:oldSite.spatialDesign===1,functionalProgram:oldSite.functionalProgram===1,architecturalTransitions:true,circulationDesign:oldSite.circulationDesign===1,residentialDesign:oldSite.residentialDesign===1,publicDesign:oldSite.publicDesign===1,industrialDesign:oldSite.industrialDesign===1,wholeZoneFurnishing:oldSite.wholeZoneFurnishing===1,specializedInstallations:false}:historicalOptions);
 const args={mission:'rescue',intel:'floor-plan',enableCivilians:true,ticks:120,sampleEvery:20,record:true};
 const oldResult=oldRun({...args,site:oldSite});
 const preserved=runStage1Scenario({...args,site:oldSite});
@@ -31,7 +31,11 @@ const currentProduction='da37f5d9e892b59b7d636273459faf9c0f4fe7a824fe81545fefd30
 const sd3Production='d5a4ed06cd8ad747520206649905eaaa84f402d83428e398bd37198d9843d3d9';
 // SD7 production witness independently observed on exact base d5b7da4; saved-site fingerprint and checkpoint comparisons below remain mandatory.
 const sd7Production='82fbd1273f31444cfc3d0ec74ecf99070f0265aaed32eb0eed852ff94ea1d939';
-assert.ok([preV18,releasedV18,currentProduction,sd3Production,sd7Production].includes(oldResult.fingerprint),'base must match a verified release checkpoint');
+// SD8 deployed main 3ef2db1: exact-base V18 run 47232694306 reported
+// identical old, preserved and regenerated fingerprints, 33 cover objects each.
+// Keep all subsequent checkpoint, cover, replay and restart assertions strict.
+const sd8Production='9392bf3ee7afac7e839f61accd9cfa3bcb3cce025808f29778e0c80538c2fc47';
+assert.ok([preV18,releasedV18,currentProduction,sd3Production,sd7Production,sd8Production].includes(oldResult.fingerprint),'base must match a verified release checkpoint');
 assert.equal(preserved.fingerprint,oldResult.fingerprint,'saved site simulation changed');
 assert.deepEqual(preserved.checkpoints,oldResult.checkpoints,'saved physical and actor snapshots changed');
 assert.equal(revised.fingerprint,oldResult.fingerprint===preV18?releasedV18:oldResult.fingerprint);
