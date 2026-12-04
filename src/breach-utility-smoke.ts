@@ -1,5 +1,6 @@
 /** Fictional game-only obscuration state. No physical aerosol simulation.
- * Session owns the active regions; rendering and awareness only read them. */
+ * Session owns the active regions; rendering and awareness only read them.
+ * The visual radius and age are arbitrary game-space values, not physical units. */
 import type {Pt} from './breach-plan.ts';
 export type SmokeRegion={id:number;p:Pt;age:number;ownerSide?:'blue'|'red'};
 export const SMOKE_GAME_DURATION=8;
