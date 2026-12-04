@@ -342,11 +342,15 @@ async function assess(browser,{name,width,height,mobile}){
     check(await row.locator('.campaign-skill-glance .campaign-skill-metric').count()===6,name+' all six operator skills not integrated');
     check(await page.locator('.campaign-assignment .campaign-uxr-slot-main[aria-pressed="true"]').count()===1,name+' selected operator not clearly identified');
     check(await row.locator('.campaign-person-profile').count()===0,name+' duplicate service dossier button remains');
+    const visual=row.locator('.campaign-person-visual-detail');
+    check(await visual.count()===1,name+' model and skills disclosure missing');
+    await visual.locator(':scope > summary').click();
     if(supportsGL){
      await page.locator('.campaign-selected-model:visible img').waitFor({state:'visible',timeout:30000});
      const shot=await page.locator('.campaign-selected-model:visible img').evaluate(img=>({w:img.naturalWidth,h:img.naturalHeight,fit:getComputedStyle(img).objectFit}));
      check(shot.w===480&&shot.h===672&&shot.fit==='contain',name+' full body image is cropped or low resolution');
     }
+    await visual.locator(':scope > summary').click();
     check(await row.getAttribute('open')!==null,name+' selected operator inspector starts closed');
     await row.locator(':scope > summary').click();
     check(await row.getAttribute('open')===null,name+' operator inspector did not close');
@@ -371,7 +375,7 @@ async function assess(browser,{name,width,height,mobile}){
      name+' inspecting quick gear mutated campaign');
     check(await row.locator('.campaign-person-actions button').first().textContent()==='EDIT IN OPERATOR STUDIO ›',name+' Studio editing destination unclear');
     // Leave the selected operator expanded for the actual visual witness.
-    if(supportsGL)await page.locator('.campaign-selected-model:visible img').waitFor({state:'visible',timeout:30000});
+    check(await kit.isVisible(),name+' mission kit should remain visible after closing model details');
    }
    if(tab==='contracts'){
     check(await page.locator('.verdigris-map,.campaign-graph-board').count()===0,
