@@ -168,7 +168,7 @@ export function executeTacticalUtilityOrder(s:Session,a:TeamActor,n:PlanNode,
         trajectory.via:a.p;
       s.grenades.push({id:s.nextEffectId++,p:clone(release),
         from:clone(release),to:clone(n.aimPoint),age:0,fuse:1.15,
-        path:trajectory,...(item==='flashbang'?{}:{utilityItem:item,ownerId:a.id})});
+        path:trajectory,...(item==='flashbang'?{}:{utilityItem:item,ownerId:a.id,ownerSide:a.side})});
       h.battleEvent(s,'flash',a,a.p,a.name+' '+label+' OUT');
       h.notify(s,a.name+' '+label+' OUT');
       h.pop(a);
