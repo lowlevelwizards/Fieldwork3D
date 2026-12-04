@@ -818,7 +818,7 @@ export class TacticalScene3D{
   private beamBlockers:Segment[]=[];
   private doors=new Map<string,{root:THREE.Group;leaf:THREE.Group;
     frame:THREE.Group;halo:THREE.Group;threshold:THREE.Mesh;
-    wedge:THREE.Mesh;glassPane?:THREE.Mesh}&BrokenDoorHardwareVisual>();
+    wedge:THREE.Mesh;chargeMarker?:THREE.Mesh;glassPane?:THREE.Mesh}&BrokenDoorHardwareVisual>();
   private observedDoorGlass=new Map<string,boolean>();
   private observedDoorBroken=new Map<string,boolean>();
   private observedDoorOpen=new Map<string,number>();
@@ -2445,6 +2445,8 @@ export class TacticalScene3D{
         door,personal,observed,omniscient,directlyObserved,
         rememberedOpen:s.intel.doorMemory.get(door.id)??0,
         rememberedGlass:this.observedDoorGlass.get(door.id),
+        rememberedWedge:s.intel.doorToolMemory?.get(door.id)?.wedged,
+        rememberedCharge:s.intel.doorToolMemory?.get(door.id)?.chargePrepared,
         replayFraction:replay?.doors[door.id],
         previousFraction:renderFrame?.previousDoors?.[door.id],
         renderAlpha:renderFrame?.alpha,
@@ -2475,6 +2477,7 @@ export class TacticalScene3D{
       }
       if(object.glassPane)object.glassPane.visible=visual.glassVisible;
       object.wedge.visible=visual.wedgeVisible;
+      if(object.chargeMarker)object.chargeMarker.visible=visual.chargeVisible;
       const drawFraction=visual.fraction;
       if(door.kind==='shutter'){
         object.leaf.rotation.y=0;
