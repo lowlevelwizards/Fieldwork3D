@@ -3698,7 +3698,7 @@ export class TacticalScene3D{
         const p={x:object.root.position.x,y:object.root.position.z};
         const ray=camera instanceof THREE.OrthographicCamera?this.outlineDirection:
           {x:camera.position.x-p.x,y:camera.position.y-15,z:camera.position.z-p.y};
-        const obstructed=actor.side==='blue'&&operatorObstructed(p,actor.posture==='crouch'?26:38,
+        const obstructed=operatorObstructed(p,actor.posture==='crouch'?26:38,
           ray,walls,cover,disclosed.filter(a=>a!==actor).map(a=>a.p),WALL_VISUAL_HEIGHT);
         const target=outlineStrength(actor.id===selected,obstructed,levels.get(actor.id)??1);
         const previous=this.outlineOpacity.get(actor.id)??0;

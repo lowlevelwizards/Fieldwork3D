@@ -3,7 +3,7 @@
  * be touched. The motor still owns every step and all body clearance.
  */
 import {OPERATOR_RADIUS,doorBlocksRay,type Pt} from './breach-core.ts';
-import {segmentHitsBox} from './breach-ray.ts';
+import {coverImpactFraction} from './breach-cover-height.ts';
 import {sweptBodyClear} from './breach-navigation.ts';
 import {sessionWorldGeometry} from './breach-world-context.ts';
 import type {Session,TeamActor} from './breach-game.ts';
@@ -13,11 +13,11 @@ import type {PhysicalContact} from './breach-physical-contact-anchor.ts';
 export const ENVIRONMENT_HAND_REACH=25;
 export const ENVIRONMENT_STEP_LIMIT=26;
 const distance=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
-export function environmentHandLane(s:Session,from:Pt,to:Pt,ownSupport?:number):boolean{
+export function environmentHandLane(s:Session,from:Pt,to:Pt,ownSupport?:number,height=2,shoulder=22):boolean{
  const world=sessionWorldGeometry(s),ray={a:from,b:to};
  if(world.staticWallBlocksRay(ray)||doorBlocksRay(s.doors,ray))return false;
  return !world.someCoverAlongRay(from,to,(o,i)=>i!==ownSupport&&!o.destroyed&&
-  segmentHitsBox(from,to,o));
+  coverImpactFraction(from,to,shoulder,height,o)!==null);
 }
 export function evidenceReach(s:Session,from:Pt,item:OptionalIntelItem,range=31):boolean{
  const surface=item.surface;
@@ -28,7 +28,7 @@ export function evidenceReach(s:Session,from:Pt,item:OptionalIntelItem,range=31)
   support.fixture===surface.fixture?index:undefined;
  // Only the known supporting fixture may be reached over; never a second
  // unrelated solid, wall or closed door. Use the actual visual position.
- return distance(from,surface.p)<=range&&environmentHandLane(s,from,surface.p,ownSupport);
+ return distance(from,surface.p)<=Math.min(range,31)&&environmentHandLane(s,from,surface.p,ownSupport,surface.height);
 }
 export function powerHandPoint(s:Session,c:SitePowerControl):{p:Pt;height:number;normal:Pt|null}{
  const detail=s.site?.wallDetails?.find(d=>d.id===c.sourceDetailId);
@@ -37,9 +37,9 @@ export function powerHandPoint(s:Session,c:SitePowerControl):{p:Pt;height:number
   {p:c.p,height:17,normal:null};
 }
 export function powerContactReach(s:Session,from:Pt,c:SitePowerControl):boolean{
- const {p,normal}=powerHandPoint(s,c);
+ const {p,normal,height}=powerHandPoint(s,c);
  if(normal&&(from.x-p.x)*normal.x+(from.y-p.y)*normal.y<1)return false;
- return distance(from,p)<=ENVIRONMENT_HAND_REACH&&environmentHandLane(s,from,p);
+ return distance(from,p)<=ENVIRONMENT_HAND_REACH&&environmentHandLane(s,from,p,undefined,height);
 }
 /** Deterministic short stance adjustment from the actual actor or authored
  * point. No automatic long route, no crossing blocked lanes or people. */

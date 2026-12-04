@@ -6,6 +6,7 @@ import {doorCenter,type Pt} from './breach-core.ts';
 import {type Session,type TeamActor,team,enemies,isSeen,lastKnown,
  plannedWindowRoute,flashTrajectory,liveVisibility} from './breach-game.ts';
 import {sitePowerControls,currentControlState,controlPosition,POWER_CONTROL_REACH} from './equipment-site-power-controls.ts';
+import {powerContactStandpoint} from './breach-environment-contact.ts';
 import type {TacticalScene3D} from './breach-3d.ts';
 import {plannedAimHandle} from './breach-plan.ts';
 import {activeWatchTarget} from './ui/active-watch-marker.ts';
@@ -373,7 +374,7 @@ function renderProjectedPlans(){
       if(control.kind!=='switch'||!visible.has(control.id))continue;
       const detail=state.site.wallDetails?.find(d=>d.id===control.sourceDetailId);
       const p=worldToScreen(control.p,detail?.height??17);
-      const near=!!active&&active.health>0&&!!at&&controlPosition(at,control.p)<=POWER_CONTROL_REACH;
+      const near=!!active&&active.health>0&&!!at&&controlPosition(at,control.p)<=POWER_CONTROL_REACH&&!!powerContactStandpoint(state,active,at,control);
       const on=currentControlState(control,state.sitePower.circuits,state.sitePower.switches);
       draw.save();draw.globalAlpha=near?.85:.40;
       draw.fillStyle='#182c2b';draw.strokeStyle=on?'#e9d6a9':'#9dbeb7';

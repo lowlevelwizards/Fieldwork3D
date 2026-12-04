@@ -485,6 +485,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
         approach(a,n.p,dt,s,.65);return true;
       }
       if(!powerContactReach(s,a.p,control)){
+        if(goal&&d(a.p,goal)>ENVIRONMENT_STEP_LIMIT+7){failCurrentOrder(s,a,n,'POWER CONTROL CONTACT LOST');return true;}
         if(a.actionTimer>0){failCurrentOrder(s,a,n,'POWER CONTROL CONTACT LOST');return true;}
         if(!goal)goal=powerContactStandpoint(s,a,a.p,control)??undefined;
         if(!goal||d(goal,n.p)>ENVIRONMENT_STEP_LIMIT+7||d(a.p,goal)<1.5){
@@ -493,6 +494,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
         powerGoals.set(n,goal);approach(a,goal,dt,s,.65);return true;
       }
       const hand=powerHandPoint(s,control);
+      if(!goal)powerGoals.set(n,clone(a.p));
       a.velocity=0;
       if(!rotate(a,Math.atan2(hand.p.y-a.p.y,hand.p.x-a.p.x),dt,s))return true;
       a.aim=0;a.fireCd=Math.max(a.fireCd,.25);

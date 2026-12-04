@@ -69,6 +69,9 @@ function generateEvidence(site:Site|undefined,primary=false,reservedRoomId?:stri
  const clear=(p:Pt)=>cover.every(o=>Math.abs(p.x-o.x)>o.w/2+8||
    Math.abs(p.y-o.y)>o.h/2+8)&&
    (site.walls??[]).every(w=>pointToSegment(p,w)>9);
+ const start=site.spawn?.[0];
+ const reachable=(p:Pt)=>!start||withTemporarySiteGeometry(site,()=>
+  passable(p)&&(near(start,p,.1)||route(start,p).length>0));
  const sorted=rooms.map((room,i)=>({room,
    rank:mix((site.seed>>>0)^Math.imul(i+17,0x9e3779b9))}))
   .sort((a,b)=>Number(preferredRooms.has(b.room.purpose??''))-
@@ -88,7 +91,7 @@ function generateEvidence(site:Site|undefined,primary=false,reservedRoomId?:stri
     {x:o.x,y:o.y+o.h/2+10,dx:0,dy:1},
     {x:o.x,y:o.y-o.h/2-10,dx:0,dy:-1}
    ];
-   const spot=candidates.find(v=>inside(v,room)&&clear(v)&&
+   const spot=candidates.find(v=>inside(v,room)&&clear(v)&&reachable(v)&&
      (primary||Math.hypot(v.x-site.objective.x,v.y-site.objective.y)>22));
    if(!spot)continue;
    const fixture=o.fixture!;
@@ -115,7 +118,7 @@ function generateEvidence(site:Site|undefined,primary=false,reservedRoomId?:stri
  if(!primary&&!cover.length)for(const {room,rank} of sorted){
   if(output.length>=wanted)break;
   const p={x:room.x+room.w*.5,y:room.y+room.h*.5};
-  if(Math.hypot(p.x-site.objective.x,p.y-site.objective.y)<=22||!clear(p))continue;
+  if(Math.hypot(p.x-site.objective.x,p.y-site.objective.y)<=22||!clear(p)||!reachable(p))continue;
   const model:OptionalIntelModel=(['folder','phone','flash-drive'] as const)[rank%3];
   output.push({id:'side-intel:'+site.seed+':'+room.id,kind:modelKind(model),
     model,p,roomId:room.id,discovered:false,collectedBy:null,collectedAt:null});

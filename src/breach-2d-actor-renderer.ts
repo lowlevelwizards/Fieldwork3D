@@ -254,11 +254,14 @@ function sprite(a:TeamActor){
     }
     return;
   }
-  if(friendly&&(a.id===selected)&&
-     (!replaying||replayPlanScope!=='none')){
+  if(friendly&&!replaying){
+    draw.save();draw.strokeStyle=c;draw.lineWidth=1.4;
+    draw.globalAlpha=a.id===selected?.31:.13;
+    draw.beginPath();draw.arc(a.p.x,a.p.y,13,0,2*Math.PI);draw.stroke();draw.restore();
+    if(a.id===selected)conical(a);
+  }else if(friendly&&a.id===selected&&replayPlanScope!=='none'){
     draw.strokeStyle='#e8d6b1';draw.lineWidth=1.6;
-    draw.beginPath();draw.arc(a.p.x,a.p.y,16,0,2*Math.PI);draw.stroke();
-    conical(a);
+    draw.beginPath();draw.arc(a.p.x,a.p.y,16,0,2*Math.PI);draw.stroke();conical(a);
   }
   const impactAge=state.seconds-a.lastHitAt;
   const flinch=impactAge>=0&&impactAge<.28?1-impactAge/.28:0;

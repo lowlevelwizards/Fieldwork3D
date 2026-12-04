@@ -41,12 +41,13 @@ uniform vec2 pixel;
 varying vec2 vUv;
 void main(){
  vec4 center=texture2D(mask,vUv);
- if(center.a>.001)discard;
  vec4 edge=vec4(0.);
  for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){
    if(x==0&&y==0)continue;
    vec4 sampleColor=texture2D(mask,vUv+vec2(float(x),float(y))*pixel);
-   if(sampleColor.a>edge.a)edge=sampleColor;
+   bool outside=center.a<=.001;
+   bool different=distance(sampleColor.rgb,center.rgb)>.055&&sampleColor.a>center.a+.05;
+   if((outside||different)&&sampleColor.a>edge.a)edge=sampleColor;
  }
  if(edge.a<=.001)discard;
  gl_FragColor=edge;
