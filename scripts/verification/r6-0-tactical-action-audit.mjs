@@ -79,7 +79,7 @@ export const R60_CONTEXT_COMMANDS=Object.freeze([
 ]);
 export const R60_METHODS=Object.freeze({
  door:['open','close','kick','hold'],
- tool:['pick','pry','cut','wedge','unwedge','breach']
+ tool:['pick','pry','cut','wedge','unwedge','breach','prepare-charge','activate-charge']
 });
 export const R60_PALETTE_ONLY=Object.freeze(['ctxWatch']);
 
@@ -144,11 +144,14 @@ export function declaredActionTypes(planSource){
  if(!kinds||!interactions)throw new Error('R6.0 missing PlanNode discriminants');
  return {kinds:words(kinds[1]),interactions:words(interactions[1])};
 }
-export function declaredMethodTypes(planSource){
+export function declaredMethodTypes(planSource,entrySource=''){
  const door=planSource.match(/export\s+type\s+DoorMethod\s*=\s*([^;]+);/);
  const tool=planSource.match(/\btoolMethod\?\s*:\s*([^;]+);/);
  if(!door||!tool)throw new Error('R6.0 missing door/tool method discriminants');
- return {door:words(door[1]),tool:words(tool[1])};
+ const imported=tool[1].includes('EntryTool');
+ const entry=imported?entrySource.match(/export\s+type\s+EntryTool\s*=\s*([^;]+);/):null;
+ if(imported&&!entry)throw new Error('R6.0 missing imported EntryTool discriminant');
+ return {door:words(door[1]),tool:words(entry?.[1]??tool[1])};
 }
 export function observedContextActions(commandSource){
  return [...new Set([...commandSource.matchAll(/\bctx[A-Z][A-Za-z]+/g)]
@@ -177,7 +180,7 @@ export function inspectR60(root=ROOT){
  if(!sameValues(declared.interactions,Object.keys(R60_INTERACTIONS)))
   problems.push('PlanNode.interaction drift: classify new subtype explicitly');
  let methods={door:[],tool:[]};
- try{methods=declaredMethodTypes(schema??'');}
+ try{methods=declaredMethodTypes(schema??'',source('src/breach-entry-tools.ts')??'');}
  catch(e){problems.push(String(e.message));}
  if(!sameValues(methods.door,R60_METHODS.door)||
     !sameValues(methods.tool,R60_METHODS.tool))
@@ -238,7 +241,7 @@ export function verifyR60(report){
   throw new Error('R6.0 audit failed: '+(report.problems.join('; ')||'not read-only'));
  if(report.orders.length!==15||report.interactions.length!==25||
     report.contextActions.length!==37||report.methods.door.length!==4||
-    report.methods.tool.length!==6)
+    report.methods.tool.length!==8)
   throw new Error('R6.0 incomplete action census');
  return true;
 }
