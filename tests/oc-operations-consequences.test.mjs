@@ -183,7 +183,7 @@ test('Dispatch speed remains meaningful and bounded without extraction or cleanu
 import {casualtyCondition} from '../src/breach-casualty-status.ts';
 import {newMedicalCondition,registerWound,stabilizeWound} from '../src/breach-medical-wounds.ts';
 import {advanceDownedVitals} from '../src/breach-capture-vitals.ts';
-import {newSession,debrief,team} from '../src/breach-game.ts';
+import {newSession,debrief,team,completeSceneHandover} from '../src/breach-game.ts';
 import {projectCareerReturn} from '../src/ui/campaign/career-return-summary.ts';
 
 test('Step 2 persistent Dispatch identities are distinct and stable on round trip',()=>{
@@ -273,4 +273,35 @@ test('IR0 handover confirmation queues intent in either live or paused phase',()
  const contested={...base,operators:[...base.operators,{side:'red',health:4,surrendered:false}]};
  assert.equal(requestSceneHandover(contested),true);
  assert.equal(canHandOverScene(contested),false,'confirmation never bypasses scene security');
+});
+
+test('Confirmed Dispatch handover completes immediately in planning or running without a GO tick',()=>{
+ for(const phase of ['planning','running']){
+  const s={...state(),phase,manualCloseout:true,mission:'extract',missionType:'clear',civilians:[],
+   scenario:{extract:{x:100,y:0},objective:{x:20,y:0}},seconds:25,events:[],battleEvents:[],
+   nextBattleId:1,semanticAudioEvents:[],nextSemanticAudioId:1};
+  assert.equal(requestSceneHandover(s),true);
+  assert.equal(completeSceneHandover(s,true),true);
+  assert.equal(s.phase,'won');
+  assert.equal(s.mission,'done');
+  assert.equal(s.seconds,25);
+  assert.equal(s.handoverRequested,false);
+  assert.equal(s.handoverCompleted,true);
+  assert.equal(s.battleEvents.length,1);
+  assert.equal(completeSceneHandover(s,true),false);
+  assert.equal(s.battleEvents.length,1);
+  assert.deepEqual(deriveOperationOutcome(s).leftBehindOperatorIds,[]);
+ }
+});
+test('Immediate confirmed handover cannot bypass scene safety',()=>{
+ const s={...state(),phase:'planning',manualCloseout:true,mission:'extract',missionType:'clear',
+  civilians:[],operators:[...state().operators,{id:'suspect',side:'red',health:4,surrendered:false}],
+  seconds:10,events:[],battleEvents:[],nextBattleId:1,semanticAudioEvents:[],nextSemanticAudioId:1};
+ assert.equal(requestSceneHandover(s),true);
+ assert.equal(completeSceneHandover(s,true),false);
+ assert.equal(s.phase,'planning');
+ assert.equal(s.mission,'extract');
+ assert.equal(s.handoverRequested,false);
+ assert.notEqual(s.handoverCompleted,true);
+ assert.equal(s.battleEvents.length,0);
 });
