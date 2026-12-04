@@ -185,6 +185,8 @@ try{
   assert.equal(await magazineDemo.locator(
    '.fw-field-inventory-slot[data-location="rig"] [data-magazine-id="'+magId+'"]').count(),0);
 
+  await magazineDemo.locator('.fw-field-inventory-zone-jump[data-location="backpack"]').click();
+
   const magSelect=magazineDemo.getByRole('button',{
    name:'Select magazine '+magId+' from BACKPACK'});
   const magazineGrip=magSelect.locator('.fw-field-inventory-drag-grip');
@@ -199,6 +201,7 @@ try{
    assert.deepEqual(swipe,{tile:'pan-y',grip:'none'},
     'magazine can scroll normally except on the deliberate drag grip');
   }else{
+   await magSelect.scrollIntoViewIfNeeded();
    const srcRect=await magSelect.boundingBox();
    const dstRect=await magazineDemo.locator(
     '.fw-field-inventory-slot[data-location="rig"]').boundingBox();
