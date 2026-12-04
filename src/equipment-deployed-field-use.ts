@@ -6,7 +6,7 @@ import {quoteUnifiedFieldContent,quoteUnifiedWedgeReturn,consumeUnifiedContent} 
  */
 import type {TeamActor} from './breach-game.ts';
 import {CARRY_ACCESS_SECONDS} from './equipment-carry-placement.ts';
-import {FIELD_ITEMS,fieldQuantity,
+import {FIELD_ITEMS,fieldQuantity,consumeFieldStackUnit,
  fieldCarryReport,initialFieldInventory,type FieldCarryLocation,
  type FieldInventory} from './equipment-field-inventory.ts';
 
@@ -65,16 +65,10 @@ export function spendDeployedFieldItem(
   actor[key]--;return true;
  }
  const inventory=inventoryOf(actor)!;
- const index=inventory.stacks.findIndex(row=>
-  row.itemId===item&&row.location===quote.location&&row.quantity>0);
- if(index<0)return false;
+ const next=consumeFieldStackUnit(inventory,item,quote.location);
+ if(!next)return false;
  if(actor.unifiedCarry&&(!quote.contentId||!consumeUnifiedContent(actor,quote.contentId)))return false;
- const stacks=inventory.stacks.flatMap((row,i)=>{
-  if(i!==index)return [{...row}];
-  return row.quantity>1?[{...row,quantity:row.quantity-1}]:[];
- });
- actor.equipment={...actor.equipment,
-  fieldInventory:{version:1,stacks}};
+ actor.equipment={...actor.equipment,fieldInventory:next};
  actor[key]--;
  return true;
 }
