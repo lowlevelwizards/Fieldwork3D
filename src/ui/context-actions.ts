@@ -25,7 +25,7 @@ export type ContextOptions={door:boolean;node:boolean;flashRemaining:number;smok
   nearCivilianCasualty?:boolean;nearDownedCaptureTarget?:boolean;
   carryingCivilian?:boolean;carryingCaptureTarget?:boolean;
   transportQueued?:boolean;
-  availableTools?:readonly string[];doorWedged?:boolean;wedgesRemaining?:number;chargesRemaining?:number;
+  availableTools?:readonly string[];doorWedged?:boolean;wedgesRemaining?:number;chargesRemaining?:number;markersRemaining?:number;
   /** A prior witnessed interruption exists; not a query of current hidden lock state. */
   resumeAvailable?:boolean;
   resumeSquadAvailable?:boolean;
@@ -47,8 +47,9 @@ export function contextActionChoices(o:ContextOptions):ContextAction[]{
   const kick:ContextAction={id:'ctxKick',label:'KICK',group:'primary',title:'Force this hinged door wider'};
   const flash:ContextAction={id:'ctxDoorFlash',label:'FLASH ×'+o.flashRemaining,group:'primary',
     disabled:o.flashRemaining<=0,title:o.flashRemaining>0?'Flash through this doorway':'No unqueued flash allowance for selected operator'};
-  if(o.doorWedged)return [...(o.availableTools?.includes('unwedge')?[{id:'ctxTool-unwedge',label:'REMOVE WEDGE',group:'primary' as const,title:'Remove the placed wedge',disabled:false}]:[]),flash];
-  if(o.doorLatchBroken)return [...(!o.doorOpen&&o.doorKickable!==false?[kick]:[]),flash];
+  const inspect:ContextAction[] = o.availableTools?.includes('inspect')?[{id:'ctxTool-inspect',label:'INSPECT',group:'primary',title:'Record a limited game-space clue'}]:[];
+  if(o.doorWedged)return [...inspect,...(o.availableTools?.includes('unwedge')?[{id:'ctxTool-unwedge',label:'REMOVE WEDGE',group:'primary' as const,title:'Remove the placed wedge',disabled:false}]:[]),flash];
+  if(o.doorLatchBroken)return [...inspect,...(!o.doorOpen&&o.doorKickable!==false?[kick]:[]),flash];
   const doorActions:ContextAction[]=o.doorPartial?[
      {id:'ctxOpen',label:'OPEN MORE',group:'primary',title:'Continue swinging this partially open door'},
      {id:'ctxClose',label:'CLOSE',group:'primary',title:'Swing this door toward its frame'},
@@ -65,6 +66,7 @@ export function contextActionChoices(o:ContextOptions):ContextAction[]{
        method==='wedge'?'PLACE WEDGE'+(o.wedgesRemaining===undefined?'':' ×'+o.wedgesRemaining):
        method==='prepare-charge'?'PREPARE CHARGE ×'+(o.chargesRemaining??0):
        method==='activate-charge'?'ACTIVATE UTILITY':
+       method==='inspect'?'INSPECT':
        method==='cut'?'CUT FASTENER':
        method==='pry'?'PRY DOOR':method.toUpperCase(),
      group:'primary' as const,
@@ -72,7 +74,7 @@ export function contextActionChoices(o:ContextOptions):ContextAction[]{
      title:method==='wedge'&&o.wedgesRemaining!==undefined&&o.wedgesRemaining<=0?
        'No wedges remaining for selected operator':'Use equipped '+method+' tool at door'})),
   ];
-  return doorActions;
+  return doorActions.some(a=>a.id==='ctxTool-inspect')?doorActions:[...doorActions,...inspect];
  }
   return [
     {id:'ctxLook',label:'LOOK',group:'primary',pressed:o.aimLabel==='look',
@@ -147,6 +149,7 @@ export function contextActionChoices(o:ContextOptions):ContextAction[]{
       disabled:o.flashRemaining<=0,title:o.flashRemaining>0?'Choose a flash target':'No unqueued flash allowance for selected operator'},
     ...(o.smokeRemaining!==undefined?[{id:'ctxSmoke',label:'SMOKE ×'+o.smokeRemaining,group:'advanced' as const,disabled:o.smokeRemaining<=0,title:'Choose a smoke target'}]:[]),
     ...(o.fragRemaining!==undefined?[{id:'ctxFrag',label:'FRAG ×'+o.fragRemaining,group:'advanced' as const,disabled:o.fragRemaining<=0,title:'Choose a game utility target'}]:[]),
+    ...(o.markersRemaining!==undefined?[{id:'ctxTool-mark-location',label:'MARK LOCATION ×'+o.markersRemaining,group:'advanced' as const,disabled:o.markersRemaining<=0,title:'Place a finite annotation at this waypoint'}]:[]),
     {id:'ctxSuppress',label:'SUPPRESS',group:'advanced',
       pressed:o.nodeFirePolicy==='suppress',title:'Suppress an area'},
     {id:'ctxFire',label:o.firePolicy==='hold'?'HOLD FIRE':
