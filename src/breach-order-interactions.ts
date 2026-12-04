@@ -35,6 +35,7 @@ import {windowCanBash,windowBashPoint,windowBashLaneClear,windowBashHeight,WINDO
 import {powerControlAt,controlPosition,POWER_CONTROL_REACH,
  POWER_ACTION_SECONDS} from './equipment-site-power-controls.ts';
 import {setSiteCircuitPower,setSiteFixtureSwitch} from './equipment-site-power.ts';
+import {environmentContact,powerContactReach,powerContactStandpoint,powerHandPoint,ENVIRONMENT_STEP_LIMIT} from './breach-environment-contact.ts';
 import {completeOrder,clearCurrentOrderIssue,rotate,
  failCurrentOrder as failOrder} from './breach-order-lifecycle.ts';
 import type {OrderExecutionPort} from './breach-order-execution-port.ts';
@@ -46,9 +47,11 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
  // Per-order resolution, not a global actor/prop lookup every frame. Weak
  // references evaporate when a plan is edited, completed or replayed.
  const pushTargets=new WeakMap<PlanNode,{token:string;index:number}>();
+ const powerGoals=new WeakMap<PlanNode,Pt>();
  const {approach,notify,battleEvent,liveVisibility,movePhysicalProp,hear}=port;
  const failCurrentOrder=(s:Session,a:TeamActor,n:PlanNode,reason:string)=>{
-  if(a.plan[0]?.id===n.id&&isCoveringAction(n.interaction)&&a.physicalContact?.intent==='covering')
+  if(a.plan[0]?.id===n.id&&((isCoveringAction(n.interaction)&&a.physicalContact?.intent==='covering')||
+    ((n.interaction==='power-on'||n.interaction==='power-off')&&a.physicalContact?.intent==='environment')))
    a.physicalContact=releasePhysicalContact(a.physicalContact,s.seconds);
   failOrder(s,a,n,reason,port.notify);
  };
@@ -85,7 +88,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
     if(!n.objectId||!n.interaction){
       failCurrentOrder(s,a,n,'INTERACTION TARGET UNAVAILABLE');return true;
     }
-    const contactCommand=(n.objectId.startsWith('civ:')&&
+    const contactCommand=n.interaction==='power-on'||n.interaction==='power-off'||(n.objectId.startsWith('civ:')&&
       (n.interaction==='secure-civilian'||
        n.interaction==='follow-civilian'||
        n.interaction==='stop-following-civilian'||
@@ -474,14 +477,29 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
          s.sitePower.mode!==s.lightingMode){
         failCurrentOrder(s,a,n,'POWER CONTROL UNAVAILABLE');return true;
       }
-      // Wall fixtures are ~5 units in front of the real wall surface.
-      // A narrow optical/contact sweep prevents through-wall use without
-      // claiming the actor's full collision radius must enter the wall.
-      if(controlPosition(a.p,control.p)>POWER_CONTROL_REACH||
-         !sweptBodyClear(a.p,control.p,s.doors,1.5,sessionWorldGeometry(s))){
-        failCurrentOrder(s,a,n,'POWER CONTROL OUT OF REACH');return true;
+      if(a.surrendered||a.reload>0||a.treatmentActive||a.carryingId||a.traversal||a.flashUntil>s.seconds){
+        failCurrentOrder(s,a,n,'OPERATOR BUSY');return true;
       }
-      a.velocity=0;a.actionTimer+=dt;
+      let goal=powerGoals.get(n);
+      if(!goal&&a.actionTimer<=0&&!near(a.p,n.p,7)){
+        approach(a,n.p,dt,s,.65);return true;
+      }
+      if(!powerContactReach(s,a.p,control)){
+        if(goal&&d(a.p,goal)>ENVIRONMENT_STEP_LIMIT+7){failCurrentOrder(s,a,n,'POWER CONTROL CONTACT LOST');return true;}
+        if(a.actionTimer>0){failCurrentOrder(s,a,n,'POWER CONTROL CONTACT LOST');return true;}
+        if(!goal)goal=powerContactStandpoint(s,a,a.p,control)??undefined;
+        if(!goal||d(goal,n.p)>ENVIRONMENT_STEP_LIMIT+7||d(a.p,goal)<1.5){
+          failCurrentOrder(s,a,n,controlPosition(a.p,control.p)>POWER_CONTROL_REACH?'POWER CONTROL OUT OF REACH':'POWER CONTROL OBSTRUCTED');return true;
+        }
+        powerGoals.set(n,goal);approach(a,goal,dt,s,.65);return true;
+      }
+      const hand=powerHandPoint(s,control);
+      if(!goal)powerGoals.set(n,clone(a.p));
+      a.velocity=0;
+      if(!rotate(a,Math.atan2(hand.p.y-a.p.y,hand.p.x-a.p.x),dt,s))return true;
+      a.aim=0;a.fireCd=Math.max(a.fireCd,.25);
+      a.physicalContact=environmentContact(a,control.id,hand.p,hand.height,s.seconds);
+      a.actionTimer+=dt;
       if(a.actionTimer<POWER_ACTION_SECONDS)return true;
       const desired=n.interaction==='power-on';
       const prior=control.kind==='breaker'?
@@ -500,11 +518,17 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
         (control.kind==='breaker'?control.circuit!:control.roomId+' LIGHT'));
       battleEvent(s,'interaction',a,a.p,
         a.name+' '+(desired?'RESTORED':'CUT')+' POWER');
+      if(a.physicalContact?.intent==='environment')a.physicalContact=releasePhysicalContact(a.physicalContact,s.seconds);
       clearCurrentOrderIssue(a);pop(a);return true;
     }
     if(isCoveringAction(n.interaction)){
       const w=n.objectId.startsWith('covering:')?s.windows.find(w=>w.id===n.objectId!.slice(9)):undefined;
       const c=w?normalizeWindowCovering(w):undefined,next=c?desiredCovering(c,n.interaction):null;
+      if(w&&c&&next&&coveringActorAvailable(a,s)&&a.actionTimer<=0&&
+        !coveringContactClear(s,w,c,a.p,a.posture==='crouch')&&d(a.p,n.p)>1.5&&
+        coveringContactClear(s,w,c,n.p,a.posture==='crouch')){
+        approach(a,n.p,dt,s,.65);return true;
+      }
       if(!w||!c||!next||!coveringActorAvailable(a,s)||!coveringContactClear(s,w,c,a.p,a.posture==='crouch')){
         failCurrentOrder(s,a,n,'COVERING LOCKED OR OUT OF REACH');return true;
       }

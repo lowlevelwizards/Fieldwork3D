@@ -151,6 +151,9 @@ import {preOpenDoorCandidate} from './breach-preopen-contact.ts';
 import {validateThrow} from './breach-flash.ts';
 import {footAnchorReachable} from './breach-navigation.ts';
 import {createOperatorRig,poseOperator,type OperatorRig} from './breach-operator-rig.ts';
+import {operatorAccent} from './breach-operator-accent.ts';
+import {actorLightingLevels} from './equipment-sight-lighting.ts';
+import {OperatorOutlinePass,outlineStrength,operatorObstructed,type OutlineActor} from './rendering/breach-operator-outline-pass.ts';
 import {armedPrecontactStyle} from './breach-idle-life.ts';
 import {hostilePhysicalityAt} from './breach-hostile-physicality.ts';
 import {WEAPONS} from './breach-combat.ts';
@@ -656,10 +659,19 @@ export class TacticalScene3D{
       this.view.zoom/overviewZoom,
       this.miniatureFrameRoomCoverage(camera,s));
   }
+  private outlinePass:OperatorOutlinePass|null=null;
+  private readonly outlineActors:OutlineActor[]=[];
+  private readonly outlineOpacity=new Map<string,number>();
+  private readonly outlineDirection=new THREE.Vector3();
+  private drawOperatorOutlines(camera:THREE.Camera):void{
+    if(!this.outlineActors.length||camera===this.bodycamCamera||this.photoClean)return;
+    if(!this.outlinePass)this.outlinePass=new OperatorOutlinePass();
+    this.outlinePass.render(this.renderer,camera,this.outlineActors);
+  }
   private renderMiniatureFocus(camera:THREE.Camera):void{
     // Native renderer: no blur target, framebuffer copy or attention upload.
     if(this.miniFocusMode==='off'){
-      this.renderer.render(this.scene,camera);return;
+      this.renderer.render(this.scene,camera);this.drawOperatorOutlines(camera);return;
     }
     const director=this.miniFocusIsReplay&&this.physicalDirectorActive;
     const view:MiniatureFocusView=
@@ -673,7 +685,7 @@ export class TacticalScene3D{
       gesturesActive:false,capable:true,
     });
     if(!decision.active&&!this.miniFocusDebug){
-      this.renderer.render(this.scene,camera);return;
+      this.renderer.render(this.scene,camera);this.drawOperatorOutlines(camera);return;
     }
     // Static .56 focus in gameplay. Replay director may slowly bias the
     // horizontal band toward featured subjects without moving the camera.
@@ -697,6 +709,7 @@ export class TacticalScene3D{
       this.width,this.height,anchors,this.miniFocusDebug,
       this.miniFocusAttention?.texture??null,
       this.miniFocusZoomStrength);
+    this.drawOperatorOutlines(camera);
   }
   inspectMiniatureFocus(){
     return {mode:this.miniFocusMode,debug:this.miniFocusDebug,
@@ -812,6 +825,7 @@ export class TacticalScene3D{
     beam:THREE.Mesh;beamLast:{x:number;y:number;yaw:number;tick:number}|null;
     pack:THREE.Mesh;
     weapon:THREE.Group;status:THREE.Mesh;physical:OperatorRig;
+    selectionRing:THREE.Mesh<THREE.RingGeometry,THREE.MeshBasicMaterial>|null;
     contactShadows:THREE.Mesh[]}>();
   private beamBlockerTick=-1;private beamBlockerSite=-1;
   private beamBlockerRevision=-1;private beamBlockerSignature='';
@@ -1327,6 +1341,10 @@ export class TacticalScene3D{
     const actor=this.actors.get(id);
     if(!actor||actor.side==='blue')return;
     this.scene.remove(actor.root,actor.status,actor.beam);
+    if(actor.selectionRing){
+      this.scene.remove(actor.selectionRing);
+      actor.selectionRing.geometry.dispose();actor.selectionRing.material.dispose();
+    }
     this.contactShadowBatch.unregister(id);
     // The flash is scene-owned, not part of the retired rig's resource tree.
     actor.flash.removeFromParent();
@@ -1345,6 +1363,7 @@ export class TacticalScene3D{
   applySite(site:Site|null){
     // A new site cannot reuse the previous scene/camera preparation.
     this.preparedColdFrame=null;
+    this.outlineActors.length=0;this.outlineOpacity.clear();
     // Scene persists across missions; retire read-only indices of the old
     // encounter immediately instead of keeping previous shot/actor objects
     // alive until a later scene update.
@@ -1384,6 +1403,7 @@ export class TacticalScene3D{
     this.beamBlockers=[];
     for(const actor of this.actors.values()){
       actor.beam.visible=false;actor.beamLast=null;
+      if(actor.selectionRing){actor.selectionRing.visible=false;actor.selectionRing.material.opacity=.13;}
     }
     this.grassPreview?.dispose();this.grassPreview=null;
     this.bushPreview?.dispose();this.bushPreview=null;
@@ -1989,11 +2009,21 @@ export class TacticalScene3D{
     root.userData.fieldworkRenderCategory='operator';
     status.rotation.x=-Math.PI/2;status.visible=false;
     this.scene.add(root,status);
+    // A thin, depth-tested squad accent follows the ground, not the screen.
+    const selectionRing=a.side==='blue'?new THREE.Mesh(
+      new THREE.RingGeometry(12,13.4,40),new THREE.MeshBasicMaterial({
+        color:operatorAccent(a.id),transparent:true,opacity:.13,
+        depthWrite:false,side:THREE.DoubleSide,toneMapped:false})):null;
+    if(selectionRing){
+      selectionRing.rotation.x=-Math.PI/2;selectionRing.visible=false;
+      selectionRing.userData.fieldworkRenderCategory='operator-effects';
+      this.scene.add(selectionRing);
+    }
     // Subtle cheap foot-contact shadows complement the real shadow map on
     // small mobile screens, where the filtered shadow can otherwise vanish.
     const contactShadows=this.contactShadowBatch.register(a.id);
     this.actors.set(a.id,{side:a.side,root,flash,pack,weapon,status,
-      beam,beamLast:null,physical,contactShadows});
+      beam,beamLast:null,physical,contactShadows,selectionRing});
   }
   /** Draw exactly the prepared scene without re-running poses, fog or AI. */
   drawPreparedColdFrame():boolean{
@@ -2026,6 +2056,7 @@ export class TacticalScene3D{
     replayWindowHistory:ReplayWindowKnowledgeHistory|null=null,
     deferFirstDraw=false){
     this.preparedColdFrame=null;
+    this.outlineActors.length=0;
     if(this.view.mode==='plan2d')return;
     if(this.profileSceneUpdate){
       this.scenePhaseStart=performance.now();
@@ -2628,6 +2659,13 @@ export class TacticalScene3D{
       object.root.visible=visible;
       const hitTime=s.seconds-actor.lastHitAt;
       const down=actor.health<=0;
+      if(object.selectionRing){
+        object.selectionRing.visible=visible&&!down&&!this.photoClean&&
+          !replay&&!replayDisclosurePolicy&&!bodycamAudition&&!physicalDirector;
+        const opacity=actor.id===selected?.31:.13;
+        object.selectionRing.material.opacity+=
+          (opacity-object.selectionRing.material.opacity)*(1-Math.exp(-12*Math.max(0,dt)));
+      }
       object.status.visible=!this.photoClean&&object.root.visible&&
         !down&&(hitTime>=0&&hitTime<.28);
       if(object.status.visible){
@@ -2648,6 +2686,7 @@ export class TacticalScene3D{
       // Presentation samples do not alter authoritative collision or shot state.
       const posePrepStart=this.profileSceneUpdate?performance.now():0;
       const drawActor=interpolatedActor(actor,renderFrame);
+      if(object.selectionRing) object.selectionRing.position.set(drawActor.x,.95,drawActor.z);
       // Only an actual reciprocal GO-time carrier may lift or reorient a
       // downed body. Live and replay use their sampled actor roster.
       const transport=downedTransportPresentation(actor,s.operators);
@@ -3639,6 +3678,37 @@ export class TacticalScene3D{
       for(const child of cameraOwner.chest.children)hide(child);
       cameraOwner.head.traverse(hide);
     }
+    // Outlines are drawn only for the exact currently disclosed rig roster.
+    // World obstruction is sampled against presented architecture, not hidden
+    // enemies or undiscovered props. No extra scene depth or shadow pass.
+    if(!this.photoClean&&!replay&&!replayDisclosurePolicy&&!bodycamAudition&&!physicalDirector){
+      const levels=actorLightingLevels(s);
+      camera.getWorldDirection(this.outlineDirection).negate();
+      const walls:Segment[]=this.wallOwners.filter(w=>w.opacity>.45&&
+        w.pieces.some(m=>m.visible&&(!m.parent||m.parent.visible))).map(w=>w.segment);
+      for(const door of s.doors){
+        const visual=this.doors.get(door.id);
+        if(visual?.root.visible&&visual.leaf.visible)walls.push(doorLeafSegment(door));
+      }
+      const cover=s.coverState.filter((_o,i)=>this.coverGroups.get(i)?.visible);
+      const disclosed=s.operators.filter(a=>a.health>0&&this.actors.get(a.id)?.root.visible);
+      const present=new Set<string>();
+      for(const actor of disclosed){
+        const object=this.actors.get(actor.id)!;
+        const p={x:object.root.position.x,y:object.root.position.z};
+        const ray=camera instanceof THREE.OrthographicCamera?this.outlineDirection:
+          {x:camera.position.x-p.x,y:camera.position.y-15,z:camera.position.z-p.y};
+        const obstructed=operatorObstructed(p,actor.posture==='crouch'?26:38,
+          ray,walls,cover,disclosed.filter(a=>a!==actor).map(a=>a.p),WALL_VISUAL_HEIGHT);
+        const target=outlineStrength(actor.id===selected,obstructed,levels.get(actor.id)??1);
+        const previous=this.outlineOpacity.get(actor.id)??0;
+        const opacity=previous+(target-previous)*(1-Math.exp(-12*Math.max(0,dt)));
+        present.add(actor.id);this.outlineOpacity.set(actor.id,opacity);
+        if(opacity>.015)this.outlineActors.push({root:object.root,omit:object.flash,
+          color:actor.side==='blue'?operatorAccent(actor.id):'#c9c0af',opacity});
+      }
+      for(const id of this.outlineOpacity.keys())if(!present.has(id))this.outlineOpacity.delete(id);
+    }else this.outlineOpacity.clear();
     this.markScenePhase('postCamera');
     // Quick Play cold prewarm only: all visibility, fog, lights, camera and
     // shadow-update flags are now live before compileAsync. Keep the first

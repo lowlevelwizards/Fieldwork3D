@@ -1,0 +1,12 @@
+# Environmental interaction and operator readability
+## Implementation
+- Grounded friendly rings use the existing squad accents and smoothly ease between 13% and 31% opacity. Live flat plan uses matching subdued rings; replay keeps its previous controls.
+- Disclosed light switches have a projected wall-height power marker. Marker state, palette and authoring share a bounded reachable stance check; GO checks actual contact and preserves explicit SET behavior.
+- Power controls use separate hand-lane and body clearance, same-side wall normals, real local motor steps and timed recorded support-hand contact. Reaching over a low fixture is permitted; walls, closed doors and intervening solid cover still block. Interrupted contact cancels.
+- Evidence uses its visual surface and own supporting furniture, permitting contact from alternative sides. Both primary and optional surface generation verify an approach from the insertion point. Pickup retains immediate custody; an eligible stationary collector gets the recorded support-hand reach. Downed courier handling remains unchanged.
+- Power and evidence contacts use the existing IK hand ownership; a bounded chest hinge lean is applied before weapon/arm fitting. Window coverings reuse their existing contact owner with a bounded reachable same-side step and the same chest lean.
+- The outline pass renders only currently disclosed posed models into an isolated resolution-capped mask. It draws a thin contour with max(selected .48, obstructed .32, darkness up to .25), eased over time. Camera obstruction is estimated from visible wall/door/cover geometry and disclosed actor bodies. This is not a pixel-perfect scene-depth comparison; overlapping rigs may occlude part of another contour. No outline reveals an undisclosed hostile. Clean photo, bodycam and cinematic/replay views omit live aids.
+- Additional rendering is attributed to operator effects and preserves non-shadow draw counters; the mask and composite run with shadow maps disabled. Real mobile performance still needs validation.
+## Test and release gates
+- Focused physical contact, reach, outline policy and existing power/covering/evidence tests are wired into the environment critical workflow. Full TypeScript/build and rendered mobile acceptance remain required.
+- Local checkout failed DNS; only connector-based code changes and GitHub Actions evidence are available. Do not mark production validated until Pages reports the exact deployed build.

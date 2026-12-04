@@ -69,6 +69,9 @@ function generateEvidence(site:Site|undefined,primary=false,reservedRoomId?:stri
  const clear=(p:Pt)=>cover.every(o=>Math.abs(p.x-o.x)>o.w/2+8||
    Math.abs(p.y-o.y)>o.h/2+8)&&
    (site.walls??[]).every(w=>pointToSegment(p,w)>9);
+ const start=site.spawn?.[0];
+ const reachable=(p:Pt)=>!start||withTemporarySiteGeometry(site,()=>
+  passable(p)&&(near(start,p,.1)||route(start,p).length>0));
  const sorted=rooms.map((room,i)=>({room,
    rank:mix((site.seed>>>0)^Math.imul(i+17,0x9e3779b9))}))
   .sort((a,b)=>Number(preferredRooms.has(b.room.purpose??''))-
@@ -88,7 +91,7 @@ function generateEvidence(site:Site|undefined,primary=false,reservedRoomId?:stri
     {x:o.x,y:o.y+o.h/2+10,dx:0,dy:1},
     {x:o.x,y:o.y-o.h/2-10,dx:0,dy:-1}
    ];
-   const spot=candidates.find(v=>inside(v,room)&&clear(v)&&
+   const spot=candidates.find(v=>inside(v,room)&&clear(v)&&reachable(v)&&
      (primary||Math.hypot(v.x-site.objective.x,v.y-site.objective.y)>22));
    if(!spot)continue;
    const fixture=o.fixture!;
@@ -115,7 +118,7 @@ function generateEvidence(site:Site|undefined,primary=false,reservedRoomId?:stri
  if(!primary&&!cover.length)for(const {room,rank} of sorted){
   if(output.length>=wanted)break;
   const p={x:room.x+room.w*.5,y:room.y+room.h*.5};
-  if(Math.hypot(p.x-site.objective.x,p.y-site.objective.y)<=22||!clear(p))continue;
+  if(Math.hypot(p.x-site.objective.x,p.y-site.objective.y)<=22||!clear(p)||!reachable(p))continue;
   const model:OptionalIntelModel=(['folder','phone','flash-drive'] as const)[rank%3];
   output.push({id:'side-intel:'+site.seed+':'+room.id,kind:modelKind(model),
     model,p,roomId:room.id,discovered:false,collectedBy:null,collectedAt:null});
@@ -171,16 +174,16 @@ export function observeOptionalIntel(items:OptionalIntelItem[],
  return gained;
 }
 export function eligibleOptionalIntel(s:IntelMission,
- operatorId:string,clear:(from:Pt,to:Pt)=>boolean):OptionalIntelItem|null{
+ operatorId:string,clear:(from:Pt,to:Pt,item:OptionalIntelItem,reach:number)=>boolean):OptionalIntelItem|null{
  const actor=s.operators.find(a=>a.id===operatorId&&a.side==='blue'&&a.health>0);
  if(!actor)return null;
  return s.optionalIntel.find(item=>item.discovered&&
-   item.collectedBy===null&&near(actor.p,item.p,23)&&
-   clear(actor.p,item.p))??null;
+   item.collectedBy===null&&(near(actor.p,item.p,23)||near(actor.p,item.surface?.p??item.p,23))&&
+   clear(actor.p,item.p,item,23))??null;
 }
 /** Plan or live command. Interaction is completed only by the fixed tick. */
 export function beginOptionalIntelGather(s:IntelMission,operatorId:string,
- clear:(from:Pt,to:Pt)=>boolean):boolean{
+ clear:(from:Pt,to:Pt,item:OptionalIntelItem,reach:number)=>boolean):boolean{
  if(s.phase!=='running'&&s.phase!=='planning')return false;
  if(s.intelGather)return false;
  const item=eligibleOptionalIntel(s,operatorId,clear);
@@ -191,7 +194,7 @@ export function beginOptionalIntelGather(s:IntelMission,operatorId:string,
 /** Timed pickup starts automatically on observed, physically reachable
  * evidence. Courier ownership and interruption still belong to the tick. */
 export function autoBeginOptionalIntelGather(s:IntelMission,
- clear:(from:Pt,to:Pt)=>boolean):boolean{
+ clear:(from:Pt,to:Pt,item:OptionalIntelItem,reach:number)=>boolean):boolean{
  if(s.intelGather||s.phase!=='running')return false;
  for(const actor of s.operators)
   if(actor.side==='blue'&&actor.health>0&&
@@ -204,13 +207,13 @@ export function autoBeginOptionalIntelGather(s:IntelMission,
  * keeps event ordering deterministic and avoids duplicate collectors.
  */
 export function collectProximityOptionalIntel(s:IntelMission,
- clear:(from:Pt,to:Pt)=>boolean):OptionalIntelItem|null{
+ clear:(from:Pt,to:Pt,item:OptionalIntelItem,reach:number)=>boolean):OptionalIntelItem|null{
  if(s.phase!=='running')return null;
  for(const actor of s.operators){
   if(actor.side!=='blue'||actor.health<=0)continue;
   for(const item of s.optionalIntel){
    if(!item.discovered||item.collectedBy!==null||
-      !near(actor.p,item.p,31)||!clear(actor.p,item.p))continue;
+      !(near(actor.p,item.p,31)||near(actor.p,item.surface?.p??item.p,31))||!clear(actor.p,item.p,item,31))continue;
    item.collectedBy=actor.id;
    item.collectedAt=s.seconds;
    if(s.intelGather?.itemId===item.id)s.intelGather=null;
@@ -220,7 +223,7 @@ export function collectProximityOptionalIntel(s:IntelMission,
  return null;
 }
 export function advanceOptionalIntel(s:IntelMission,dt:number,
- clear:(from:Pt,to:Pt)=>boolean):OptionalIntelItem|null{
+ clear:(from:Pt,to:Pt,item:OptionalIntelItem,reach:number)=>boolean):OptionalIntelItem|null{
  // Lost couriers leave a tangible, observed object for another real pickup.
  for(const item of s.optionalIntel){
   if(item.collectedBy===null)continue;
@@ -237,7 +240,7 @@ export function advanceOptionalIntel(s:IntelMission,dt:number,
  const item=s.optionalIntel.find(i=>i.id===action.itemId);
  const actor=s.operators.find(a=>a.id===action.operatorId&&a.side==='blue');
  if(!item||!actor||actor.health<=0||item.collectedBy!==null||
-    !near(actor.p,item.p,23)||!clear(actor.p,item.p)){
+    !(near(actor.p,item.p,23)||near(actor.p,item.surface?.p??item.p,23))||!clear(actor.p,item.p,item,23)){
   s.intelGather=null;return null;
  }
  action.elapsed+=Math.max(0,dt);

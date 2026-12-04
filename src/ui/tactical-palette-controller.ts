@@ -16,6 +16,7 @@ import {canRelocateCover} from '../breach-movable-cover.ts';
 import {nearestBashableWindow} from '../breach-window-bash.ts';
 import {sitePowerControls,controlPosition,POWER_CONTROL_REACH,
  currentControlState} from '../equipment-site-power-controls.ts';
+import {powerContactStandpoint} from '../breach-environment-contact.ts';
 import {interruptsWatch} from '../breach-plan.ts';
 import {equippedEntryMethods} from '../equipment-entry-tools.ts';
 import {entryToolVerdict} from '../breach-entry-tools.ts';
@@ -424,7 +425,7 @@ export function createTacticalPaletteController(config:{
   const nearWindow=nearestWindow&&
     liveVisibility(state,{x:nearestWindow.x,y:nearestWindow.y})?
     nearestWindow:undefined;
-  const nearCovering=coveringActorAvailable(a,state)?nearestCoveringInteraction(state,at,p=>liveVisibility(state,p),current.posture==='crouch'):undefined;
+  const nearCovering=coveringActorAvailable(a,state)?nearestCoveringInteraction(state,at,p=>liveVisibility(state,p),current.posture==='crouch',a):undefined;
   const coveringActions:ContextAction[]=nearCovering?nearCovering.actions.map(method=>({
     id:'ctxCovering:'+method+':'+nearCovering.window.id,
     label:COVERING_ACTION_LABELS[method]+' '+(nearCovering.covering.family.includes('blind')?'BLINDS':nearCovering.covering.family==='curtain'?'CURTAINS':nearCovering.covering.family.includes('shutter')?'SHUTTER':'SHADE'),
@@ -437,7 +438,7 @@ export function createTacticalPaletteController(config:{
     // palette. Do not offer hidden switches via the floor plan.
     for(const control of sitePowerControls(state.site)){
       if(controlPosition(at,control.p)>POWER_CONTROL_REACH||
-         !liveVisibility(state,control.p))continue;
+         !liveVisibility(state,control.p)||!powerContactStandpoint(state,a,at,control))continue;
       const on=currentControlState(control,power.circuits,power.switches);
       const name=control.kind==='switch'?'ROOM LIGHT':
         control.circuit==='mains:0'?'MAINS A':

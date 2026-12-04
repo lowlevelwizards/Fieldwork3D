@@ -14,7 +14,7 @@ import {dispatchTacticalContextCommand}
 
 const make=()=>newSession(0,undefined,'full-view','small','hold',l1BaselineSite());
 const near=(s,control)=>{const a=team(s)[0];a.p={x:control.p.x+8,y:control.p.y};
- a.priorP={...a.p};a.heading=0;a.weaponYaw=0;return a;};
+ a.priorP={...a.p};a.heading=Math.PI;a.weaponYaw=Math.PI;return a;};
 const run=(s,count=100)=>{
  s.phase='running';
  for(let i=0;i<count;i++)stepSession(s,1/60);
@@ -139,6 +139,10 @@ test('L1.2 control artwork and reach checks share the same site hardware',()=>{
  assert.match(p,/sitePowerControls\(site\)/);
  assert.match(p,/sourceDetailId/);
  assert.match(flat,/sitePowerControls\(state\.site\)/);
- assert.match(motor,/sweptBodyClear\(a\.p,control\.p,s\.doors,1\.5,sessionWorldGeometry\(s\)\)/);
+ assert.match(motor,/powerContactReach\(s,a\.p,control\)/);
+ assert.match(motor,/powerContactStandpoint\(s,a,a\.p,control\)/);
+ const reach=readFileSync(new URL('../src/breach-environment-contact.ts',import.meta.url),'utf8');
+ assert.match(reach,/staticWallBlocksRay\(ray\)/);
+ assert.match(reach,/doorBlocksRay\(s\.doors,ray\)/);
  assert.match(motor,/POWER_ACTION_SECONDS/);
 });
