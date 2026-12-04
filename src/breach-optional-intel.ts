@@ -171,16 +171,16 @@ export function observeOptionalIntel(items:OptionalIntelItem[],
  return gained;
 }
 export function eligibleOptionalIntel(s:IntelMission,
- operatorId:string,clear:(from:Pt,to:Pt)=>boolean):OptionalIntelItem|null{
+ operatorId:string,clear:(from:Pt,to:Pt,item:OptionalIntelItem,reach:number)=>boolean):OptionalIntelItem|null{
  const actor=s.operators.find(a=>a.id===operatorId&&a.side==='blue'&&a.health>0);
  if(!actor)return null;
  return s.optionalIntel.find(item=>item.discovered&&
-   item.collectedBy===null&&near(actor.p,item.p,23)&&
-   clear(actor.p,item.p))??null;
+   item.collectedBy===null&&(near(actor.p,item.p,23)||near(actor.p,item.surface?.p??item.p,23))&&
+   clear(actor.p,item.p,item,23))??null;
 }
 /** Plan or live command. Interaction is completed only by the fixed tick. */
 export function beginOptionalIntelGather(s:IntelMission,operatorId:string,
- clear:(from:Pt,to:Pt)=>boolean):boolean{
+ clear:(from:Pt,to:Pt,item:OptionalIntelItem,reach:number)=>boolean):boolean{
  if(s.phase!=='running'&&s.phase!=='planning')return false;
  if(s.intelGather)return false;
  const item=eligibleOptionalIntel(s,operatorId,clear);
@@ -191,7 +191,7 @@ export function beginOptionalIntelGather(s:IntelMission,operatorId:string,
 /** Timed pickup starts automatically on observed, physically reachable
  * evidence. Courier ownership and interruption still belong to the tick. */
 export function autoBeginOptionalIntelGather(s:IntelMission,
- clear:(from:Pt,to:Pt)=>boolean):boolean{
+ clear:(from:Pt,to:Pt,item:OptionalIntelItem,reach:number)=>boolean):boolean{
  if(s.intelGather||s.phase!=='running')return false;
  for(const actor of s.operators)
   if(actor.side==='blue'&&actor.health>0&&
@@ -204,13 +204,13 @@ export function autoBeginOptionalIntelGather(s:IntelMission,
  * keeps event ordering deterministic and avoids duplicate collectors.
  */
 export function collectProximityOptionalIntel(s:IntelMission,
- clear:(from:Pt,to:Pt)=>boolean):OptionalIntelItem|null{
+ clear:(from:Pt,to:Pt,item:OptionalIntelItem,reach:number)=>boolean):OptionalIntelItem|null{
  if(s.phase!=='running')return null;
  for(const actor of s.operators){
   if(actor.side!=='blue'||actor.health<=0)continue;
   for(const item of s.optionalIntel){
    if(!item.discovered||item.collectedBy!==null||
-      !near(actor.p,item.p,31)||!clear(actor.p,item.p))continue;
+      !(near(actor.p,item.p,31)||near(actor.p,item.surface?.p??item.p,31))||!clear(actor.p,item.p,item,31))continue;
    item.collectedBy=actor.id;
    item.collectedAt=s.seconds;
    if(s.intelGather?.itemId===item.id)s.intelGather=null;
@@ -220,7 +220,7 @@ export function collectProximityOptionalIntel(s:IntelMission,
  return null;
 }
 export function advanceOptionalIntel(s:IntelMission,dt:number,
- clear:(from:Pt,to:Pt)=>boolean):OptionalIntelItem|null{
+ clear:(from:Pt,to:Pt,item:OptionalIntelItem,reach:number)=>boolean):OptionalIntelItem|null{
  // Lost couriers leave a tangible, observed object for another real pickup.
  for(const item of s.optionalIntel){
   if(item.collectedBy===null)continue;
@@ -237,7 +237,7 @@ export function advanceOptionalIntel(s:IntelMission,dt:number,
  const item=s.optionalIntel.find(i=>i.id===action.itemId);
  const actor=s.operators.find(a=>a.id===action.operatorId&&a.side==='blue');
  if(!item||!actor||actor.health<=0||item.collectedBy!==null||
-    !near(actor.p,item.p,23)||!clear(actor.p,item.p)){
+    !(near(actor.p,item.p,23)||near(actor.p,item.surface?.p??item.p,23))||!clear(actor.p,item.p,item,23)){
   s.intelGather=null;return null;
  }
  action.elapsed+=Math.max(0,dt);
