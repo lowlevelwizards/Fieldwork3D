@@ -28,3 +28,18 @@ export function civilianYieldStep(at:Pt,people:readonly MovingPerson[],dt:number
  }
  return best;
 }
+
+/** Read-only crowd passage cue. Callers supply only disclosed people.
+ * The cue must never supply world clearance or change physical aim. */
+export function personnelPassPose(at:Pt,heading:number,people:readonly Pt[]){
+ let weight=0,turn=0;
+ for(const person of people){
+  const dx=person.x-at.x,dy=person.y-at.y,gap=Math.hypot(dx,dy);
+  if(gap>=26)continue;
+  const t=Math.min(1,(26-gap)/14),w=t*t*(3-2*t);
+  const lateral=-dx*Math.sin(heading)+dy*Math.cos(heading);
+  const side=Math.max(-1,Math.min(1,lateral/8));
+  if(w>weight){weight=w;turn=-side*w*.22;}
+ }
+ return {weight,turn};
+}

@@ -120,6 +120,8 @@ export type OperatorPose={
   /** Lab preview only: choose an exact stock/weapon readiness posture. */
   handlingOverride?:Handling;
   handlingIntent?:HandlingIntent;threatRange?:number|null;
+  /** Presentation-only shoulder turn while passing disclosed passive people. */
+  personnelPassTurn?:number;
   /** A3.2 fixed-step physical stock/grip/muzzle lateral accommodation. */
   shoulderOffset?:number;
   /** Result of true weapon-clearance pullback, not cosmetic interpolation. */

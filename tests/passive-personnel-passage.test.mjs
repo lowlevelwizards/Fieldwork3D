@@ -57,3 +57,13 @@ test('cooperative civilian yielding is bounded and never required for passage',(
  assert.equal(civilianYieldStep(at,people,1/60,()=>true,()=>true),null);
  assert.equal(civilianYieldStep(at,[{id:'idle',p:p(1),priorP:p(1)}],1/60,()=>true,()=>false),null);
 });
+
+import {personnelPassPose} from '../src/breach-personnel-yield.ts';
+test('passage shoulder cue is bounded, mirrored and fades at separation',()=>{
+ const left=personnelPassPose(p(0),0,[p(10,8)]);
+ const right=personnelPassPose(p(0),0,[p(10,-8)]);
+ assert.ok(left.weight>0&&left.weight<=1);
+ assert.ok(Math.abs(left.turn)<=.22);
+ assert.equal(left.turn,-right.turn);
+ assert.deepEqual(personnelPassPose(p(0),0,[p(50)]),{weight:0,turn:0});
+});
