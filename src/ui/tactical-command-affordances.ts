@@ -28,3 +28,19 @@ export function tacticalUiActionAvailability(
     sync:canAuthor
   };
 }
+
+/** Read-only budget for authoring another utility order. Both limits are
+ * live counts; already authored orders reserve capacity until removed.
+ * Match planFlash/planDoorFlash without mutating either inventory. */
+type UtilityBudgetActor={id:string;flashCharges:number;plan:readonly {kind:string}[]};
+export function availableFlashOrders(
+ sharedRemaining:number,actors:readonly UtilityBudgetActor[],
+ selectedId:string|null|undefined
+):number{
+ const actor=actors.find(a=>a.id===selectedId);
+ if(!actor)return 0;
+ const queued=(a:UtilityBudgetActor)=>a.plan.filter(n=>n.kind==='flash').length;
+ return Math.max(0,Math.min(
+   actor.flashCharges-queued(actor),
+   sharedRemaining-actors.reduce((sum,a)=>sum+queued(a),0)));
+}
