@@ -1,9 +1,9 @@
 import type {Site,Room} from '../breach-site.ts';
 import type {Obstacle,Pt,Segment} from '../breach-core.ts';
 import {propDefinition} from './asset-catalog.ts';
-import {roomBoundarySegments,roomFloorArea,roomContainsPoint} from './room-footprint.ts';
+import {roomBoundarySegments,roomFloorArea,roomContainsPoint,roomContainsRectangle} from './room-footprint.ts';
 import {overlappingBoundary,boundaryLength} from './architectural-boundaries.ts';
-import {installationItem,installationValidator,directions,inside,ownedInstallationFootprint,overlaps} from './installation-geometry.ts';
+import {installationItem,installationValidator,directions,inside,ownedInstallationFootprint,overlaps,installationAccessClear,itemRect} from './installation-geometry.ts';
 import type {PrimaryComposition} from './residential-furnishing.ts';
 type Turn=0|1|2|3;
 type Valid=ReturnType<typeof installationValidator>;
@@ -223,6 +223,8 @@ export function inspectSpecializedInstallations(site:Site,zones:readonly Zone[])
    return Math.abs(rear[cross]-span.a[cross])<=14&&rear[along]>=Math.min(span.a[along],span.b[along])&&rear[along]<=Math.max(span.a[along],span.b[along]);
   }))).length;
   const completePrimary=z.primary.every(g=>complete(g,local));
-  return {role:z.role,roomIds:z.rooms.map(r=>r.id),completePrimary,anchors:primary.length,related,fixtures:fixtures.length,wallSupported:supported,coordinatedWetOrKitchen:fixtures.length>=2&&completePrimary&&supported===fixtures.length&&connectedGroup(fixtures)};
+  const blockedAccess=local.filter(o=>{const r=z.rooms.find(r=>inside(r,o))!;return !installationAccessClear({...site,specializedInstallations:1},r,o,site.cover);}).length;
+  const seamSpanning=local.filter(o=>!z.rooms.some(r=>roomContainsRectangle(r,itemRect(o)))&&ownedInstallationFootprint(site,z.rooms,o,0)).length;
+  return {role:z.role,roomIds:z.rooms.map(r=>r.id),completePrimary,blockedAccess,seamSpanning,anchors:primary.length,related,fixtures:fixtures.length,wallSupported:supported,coordinatedWetOrKitchen:['kitchen','bathroom','restroom','half-bath'].includes(z.role)&&fixtures.length>=2&&completePrimary&&supported===fixtures.length&&connectedGroup(fixtures)};
  });
 }
