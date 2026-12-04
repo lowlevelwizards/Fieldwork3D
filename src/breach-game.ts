@@ -1,5 +1,5 @@
 import {throwableItem,throwableLabel,type ThrowableItem} from './breach-utility-kind.ts';
-import {availableFlashOrders,availableThrowableOrders,availableWedgeOrders} from './breach-utility-budget.ts';
+import {availableFlashOrders,availableThrowableOrders,availableWedgeOrders,availableChargeOrders} from './breach-utility-budget.ts';
 import {advanceSmokeRegions,smokeObscures,type SmokeRegion} from './breach-utility-smoke.ts';
 import {deployedCarryLocation,unifiedPrimaryReloadIndex,exchangeUnifiedMagazine,consumeUnifiedShells,unifiedShellAccess,unifiedSecondaryAccess} from './equipment-unified-deployed.ts';
 import {operatingLeaves} from './breach-door-operating-modes.ts';
@@ -1189,6 +1189,7 @@ export function planEntryTool(s:Session,id:string,doorId:string,
   !canUseEntryTool(a.equipment,method)||
   !entryToolVerdict(knownEntryDoor(s.intel,door,liveVisibility(s,doorCenter(door))),method).allowed||
   (method==='wedge'&&availableWedgeOrders(a)<1)||
+  (method==='prepare-charge'&&availableChargeOrders(a)<1)||
   team(s).some(member=>member.plan.some(n=>n.kind==='tool'&&n.doorId===doorId&&n.toolMethod===method)))return false;
  if(nodeId!==undefined){
   const index=a.plan.findIndex(n=>n.id===nodeId);
