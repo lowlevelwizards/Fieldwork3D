@@ -410,6 +410,7 @@ const campaignScreen=new CampaignScreen({
  buySmoke:()=>applyVisibleCampaignAction(c=>purchaseUtilityStock(c,'smoke'),'Smoke utility stock added'),
  buyFrag:()=>applyVisibleCampaignAction(c=>purchaseUtilityStock(c,'frag'),'Frag utility stock added'),
  buyCharge:()=>applyVisibleCampaignAction(c=>purchaseUtilityStock(c,'door-charge'),'Door utility stock added'),
+ buyMarker:()=>applyVisibleCampaignAction(c=>purchaseUtilityStock(c,'chem-light'),'Chemlight stock added'),
  buyCuffs:()=>applyVisibleCampaignAction(c=>purchaseFieldStock(c,'cuffs'),
   '6 flex cuff pairs added to HQ supplies'),
  resupply:(id)=>applyVisibleCampaignAction(c=>resupplyOperator(c,id,config.carryMode),
