@@ -10,11 +10,13 @@ import {quoteDeployedFieldUse,type LiveFieldItem}
  from './equipment-deployed-field-use.ts';
 import {FIELD_ITEMS,type FieldCarryLocation} from './equipment-field-inventory.ts';
 import {WEDGE_PLACEMENT_SECONDS,CHARGE_UI_SECONDS} from './breach-entry-tools.ts';
-import {MARK_SECONDS} from './breach-information.ts';
+import {deployedCarryLocation} from './equipment-unified-deployed.ts';
+import {carriedItemPlacement} from './equipment-carry-placement.ts';
+import {MARK_SECONDS,INSPECTION_SECONDS} from './breach-information.ts';
 import {RESTRAINT_CONTACT_SECONDS} from './equipment-interaction-timings.ts';
 
 export type EquipmentInteractionPose={
- readonly item:LiveFieldItem;
+ readonly item:LiveFieldItem|'inspection-camera';
  readonly location:FieldCarryLocation;
  readonly contentId?:string;
  /** Actual elapsed fixed-step order time; recorded in the film, not animated. */
@@ -43,6 +45,13 @@ export function readEquipmentInteraction(
   const duration=RESTRAINT_CONTACT_SECONDS;
   return {item:'zip-tie',location:'belt',elapsed:actor.actionTimer,
     duration,progress:Math.max(0,Math.min(1,actor.actionTimer/duration))};
+ }
+ if(order?.kind==='tool'&&order.toolMethod==='inspect'&&actor.equipment?.slots.utility==='utility-camera'){
+  const placement=actor.unifiedCarry?deployedCarryLocation(actor,'kit:utility'):carriedItemPlacement(actor.equipment,actor.spareMagazines,'utility');
+  if(!placement||placement.location==='overflow'||!Number.isFinite(placement.accessSeconds))return null;
+  const duration=INSPECTION_SECONDS+placement.accessSeconds;
+  return {item:'inspection-camera',location:placement.location,contentId:actor.unifiedCarry?'kit:utility':undefined,
+    elapsed:actor.actionTimer,duration,progress:Math.max(0,Math.min(1,actor.actionTimer/duration))};
  }
  const item=order?.kind==='flash'&&order.aimPoint?throwableItem(order.utilityItem):
   order?.kind==='tool'&&order.toolMethod==='wedge'&&order.doorId?
