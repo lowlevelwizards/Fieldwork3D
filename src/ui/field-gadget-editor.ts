@@ -33,7 +33,7 @@ export type FieldGadgetEditorOptions={
  maxFlash?:number;
  /** HQ reserves constrain the number of newly carried items. The already
   * carried pieces are not debited again merely for moving/inspecting them. */
- maxWedges?:number;maxCuffs?:number;maxSmoke?:number;maxFrag?:number;
+ maxWedges?:number;maxCuffs?:number;maxSmoke?:number;maxFrag?:number;maxCharges?:number;
  copyTargets?:readonly {id:string;name:string;loadout:EquipmentLoadout;
   magazines:readonly MagazineItem[]}[];
  onCopy?: (targetId:string,inventory:FieldInventory)=>void;
