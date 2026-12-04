@@ -51,7 +51,7 @@ test('snapshot and personal replay disclosure have independent historical inform
  assert.equal(informationVisible(c.markers[0],3,true,'a'),true);
  s.intel.information.markers=[];applyReplayFrame(s,frame);
  assert.equal(s.intel.information.markers.length,1);
- const old=newSession();applyReplayFrame(s,snapshot(old));
+ const old=snapshot(newSession());delete old.intel.information;applyReplayFrame(s,old);
  assert.equal(s.intel.information,undefined);
 });
 test('marker reservation and HQ authorization are finite and independent',()=>{
