@@ -10,6 +10,11 @@ on:
       - 'tests/utility-b1-integration.test.mjs'
       - 'src/breach-utility-smoke.ts'
       - 'src/breach-utility-kind.ts'
+      - 'src/breach-replay-effect-evidence.ts'
+      - 'src/equipment-campaign-squad-refill.ts'
+      - 'src/equipment-field-visuals.ts'
+      - 'src/operator-unified-carry-live.ts'
+      - 'src/rendering/breach-combat-effects-presenter.ts'
       - 'src/equipment-deployed-field-use.ts'
       - 'src/equipment-campaign-field-stock.ts'
       - 'tests/breach-roadmap3-order-utility.test.mjs'
@@ -44,6 +49,8 @@ jobs:
             tests/utility-b1-foundation.test.mjs \
             tests/utility-b1-integration.test.mjs \
             tests/equipment-mission-field-reconciliation.test.mjs \
+            tests/loadout-f52-field-consumable-stock.test.mjs \
+            tests/equipment-field-visuals.test.mjs \
             tests/breach-roadmap3-order-utility.test.mjs \
             tests/equipment-deployed-field-use.test.mjs \
             tests/utility-release-a.test.mjs \
