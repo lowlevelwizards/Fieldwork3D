@@ -81,7 +81,7 @@ export type SiteSceneBuildPort={
  mats:THREE.Material[];
  walls:Array<{mesh:THREE.Mesh;mid:Pt;segment:Segment;index:number;exterior:boolean}>;
  doors:Map<string,{root:THREE.Group;leaf:THREE.Group;frame:THREE.Group;
-   halo:THREE.Group;threshold:THREE.Mesh;wedge:THREE.Mesh;
+   halo:THREE.Group;threshold:THREE.Mesh;wedge:THREE.Mesh;chargeMarker?:THREE.Mesh;
    glassPane?:THREE.Mesh}&BrokenDoorHardwareVisual>;
  observedDoorOpen:Map<string,number>;
  observedDoorGlass:Map<string,boolean>;
@@ -122,7 +122,7 @@ export function finalizeStaticSiteBatches(host:SiteSceneBuildPort):void {
         host.sharedBoxGeometries);
     for(const door of host.doors.values())
       host.staticBatches.collect(door.root,door.frame,
-        host.sharedBoxGeometries,new Set([door.threshold,door.wedge]));
+        host.sharedBoxGeometries,new Set([door.threshold,door.wedge,...(door.chargeMarker?[door.chargeMarker]:[])]));
     host.staticBatches.flush(host.root);
     // E6.18: preserve the existing cross-owner instancing first, then
     // merge ONLY residual rigid geometry under the same disclosure owner.
@@ -148,7 +148,7 @@ export function finalizeStaticSiteBatches(host:SiteSceneBuildPort):void {
       }
       for(const door of host.doors.values()){
         const result=compileRigidVisualOwner(door.frame,{
-          mode:'opaque-facade',exclude:new Set([door.threshold,door.wedge])});
+          mode:'opaque-facade',exclude:new Set([door.threshold,door.wedge,...(door.chargeMarker?[door.chargeMarker]:[])])});
         if(result.avoidedDraws>0){
           frames++;source+=result.sourceMeshes;compiled+=result.compiledMeshes;
         }
@@ -188,7 +188,7 @@ export function finalizeStaticSiteBatches(host:SiteSceneBuildPort):void {
         const exterior=door.frame.children.some(child=>
           child.userData.fogFacade===true);
         if(!exterior)record(compileRigidVisualOwner(door.frame,{
-          mode:'opaque',exclude:new Set([door.threshold,door.wedge])}),'frame');
+          mode:'opaque',exclude:new Set([door.threshold,door.wedge,...(door.chargeMarker?[door.chargeMarker]:[])])}),'frame');
         // Parts of an open/closed door travel together WITH the leaf pivot.
         // The glass pane retains its independent shattered/hidden state.
         record(compileRigidVisualOwner(door.leaf,{
@@ -990,8 +990,10 @@ export function buildSiteWorld(site:Site|null,host:SiteSceneBuildPort):void {
       host.root.add(group);
       const wedge=host.box(frame,0,1.9,6,6,2.7,6,thresholdMat,false);
       wedge.visible=false;
+      const chargeMarker=host.box(frame,0,17,0,4,4,4,thresholdMat,false);
+      chargeMarker.visible=false;
       host.doors.set(door.id,{root:group,leaf:hinge,frame,halo,
-        threshold,wedge,...hardware});
+        threshold,wedge,chargeMarker,...hardware});
       host.observedDoorOpen.set(door.id,0);
     }
     // Furniture height matches cover classification: low crates vs high cabinets.
