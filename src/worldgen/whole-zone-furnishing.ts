@@ -1,6 +1,6 @@
 import type {Site,Room} from '../breach-site.ts';
 import type {Obstacle} from '../breach-core.ts';
-import {installationValidator} from './installation-geometry.ts';
+import {installationValidator,installationAccessClear} from './installation-geometry.ts';
 import {planSpecializedEssentials,planSpecializedCompanions,planSeamTables} from './specialized-installations.ts';
 import {describeSpatialDesign} from './spatial-design.ts';
 import {roomContainsPoint,roomFloorArea} from './room-footprint.ts';
@@ -73,7 +73,7 @@ export function planWholeZoneFurnishing(site:Site,existing:readonly Obstacle[],s
  const zones=wholeZonePlan(site,seed),byRoom=new Map(zones.flatMap(z=>z.rooms.map(r=>[r.id,z] as const)));
  const spaces=new Map<string,Room[]>();
  for(const z of zones)spaces.set(z.spaceId,[...(spaces.get(z.spaceId)??[]),...z.rooms]);
- const legal=(r:Room,o:Obstacle,all:readonly Obstacle[])=>fixtureServiceClear(r,o,all)&&publicFixtureLegal(site,r,o,all)&&industrialFixtureLegal(site,r,o,all);
+ const legal=(r:Room,o:Obstacle,all:readonly Obstacle[])=>fixtureServiceClear(r,o,all)&&publicFixtureLegal(site,r,o,all)&&industrialFixtureLegal(site,r,o,all)&&installationAccessClear(site,r,o,all);
  const protect=(r:Room,o:Obstacle,before:readonly Obstacle[],after:readonly Obstacle[])=>{
   const rooms=spaces.get(byRoom.get(r.id)?.spaceId??'')??[r];
   return before.every(p=>{
@@ -105,7 +105,7 @@ export function wholeZoneAdditionLegal(site:Site,room:Room,existing:readonly Obs
  const lanes=circulationReservations(site),all=[...existing,...added];
  if(added.some(o=>overlapsCirculationReservation(o,lanes,room.id)))return false;
  if(!withinOptionalFurnitureBudget(room,existing,added.reduce((n,o)=>n+o.w*o.h,0)))return false;
- const legal=(r:Room,o:Obstacle,items:readonly Obstacle[])=>fixtureServiceClear(r,o,items)&&publicFixtureLegal(site,r,o,items)&&industrialFixtureLegal(site,r,o,items);
+ const legal=(r:Room,o:Obstacle,items:readonly Obstacle[])=>fixtureServiceClear(r,o,items)&&publicFixtureLegal(site,r,o,items)&&industrialFixtureLegal(site,r,o,items)&&installationAccessClear(site,r,o,items);
  return added.every(o=>legal(room,o,all))&&existing.every(o=>{
   const r=site.rooms.find(r=>inside(r,o));return !r||!legal(r,o,existing)||legal(r,o,all);
  });
