@@ -8,7 +8,7 @@ import {quoteUnifiedLoadout} from '../equipment-unified-loadout.ts';
 import {itemDefinition} from '../equipment-catalog.ts';
 import type {Carrier} from '../equipment-fixed-carrier-slots.ts';
 import {CARRIER_LABELS,carryContentSummary,carryItemLabel} from './carry-presentation.ts';
-type Options={presentation?:'studio';locked?:boolean;maxFlash?:number;maxWedges?:number;
+type Options={presentation?:'studio';locked?:boolean;maxFlash?:number;maxWedges?:number;maxSmoke?:number;maxFrag?:number;
  onCommit:(inventory:FieldInventory,focusLabel?:string)=>void;
  onInspectLocation?:(location:FieldCarryLocation)=>void;
  onInspectCarrier?:(carrier:Carrier)=>void;
