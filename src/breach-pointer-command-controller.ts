@@ -1,8 +1,9 @@
 /** Stage 4: release semantics; gesture lifecycle remains in gesture controller.
  * No authoritative planning or camera sight runs from a pointer preview.
  */
-import {team,planWatch,retargetActiveWatch,movePlanNode,moveFlashTarget,planMoveStroke,finalPoint,planNearbyInteraction,planCasualtyTransport,setFirePolicy,planDoorFlash,planFlash,planAim,planMove,type Session,type TeamActor} from './breach-game.ts';
-import {availableFlashOrders} from './ui/tactical-command-affordances.ts';
+import {team,planWatch,retargetActiveWatch,movePlanNode,moveFlashTarget,planMoveStroke,finalPoint,planNearbyInteraction,planCasualtyTransport,setFirePolicy,planDoorFlash,planFlash,planThrowable,planAim,planMove,type Session,type TeamActor} from './breach-game.ts';
+import {availableThrowableOrders} from './breach-utility-budget.ts';
+import {throwableLabel} from './breach-utility-kind.ts';
 import {aimNodeForOrigin} from './breach-plan-aim-commands.ts';
 import {doorCenter,type Pt} from './breach-core.ts';
 
@@ -311,13 +312,14 @@ export function commitTacticalGroundCommand(port:GroundCommandPort,pt:Pt,
   }
   if(port.targeting.flashMode){
     const id=port.state.nextId,doorId=port.targeting.flashDoorId;
-    const accepted=doorId?
+    const item=port.targeting.throwableItem,label=throwableLabel(item);
+    const accepted=item==='flashbang'?(doorId?
       planDoorFlash(port.state,port.selected,doorId,pt):
-      planFlash(port.state,port.selected,pt);
-    if(!accepted)port.rejectAt(pt,availableFlashOrders(port.state.flashRemaining,team(port.state),port.selected)<=0?
-      'NO UNQUEUED FLASH ALLOWANCE':'FLASH TARGET BLOCKED / OUT OF RANGE');
+      planFlash(port.state,port.selected,pt)):planThrowable(port.state,port.selected,pt,item);
+    if(!accepted)port.rejectAt(pt,availableThrowableOrders(item,port.state.flashRemaining,team(port.state),port.selected)<=0?
+      (item==='flashbang'?'NO UNQUEUED FLASH ALLOWANCE':label+' UNAVAILABLE'):label+' TARGET BLOCKED / OUT OF RANGE');
     else{
-      port.tacticalFeedback.emit('command',pt,'FLASH');
+      port.tacticalFeedback.emit('command',pt,label);
       port.audio.uiClickTone('command');
       port.selectedNode=doorId?port.state.nextId-1:id;
       port.targeting.reset();
