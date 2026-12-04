@@ -10,7 +10,7 @@ import {stageMagazines,secondaryCarryClaim} from './equipment-magazine-placement
 import {fieldCarryReport,initialFieldInventory} from './equipment-field-inventory.ts';
 import {liveMagazineCapacity,standardReserveRounds} from './arsenal/live-magazine-capacity.ts';
 import {addReserveRounds} from './equipment-magazine-persistence.ts';
-import {kitMedicalSupplies,medicalSupplyCount,type MedicalSupplyId} from './equipment-medical-supplies.ts';
+import {kitMedicalSupplies,medicalSupplyCount,type FieldMedicalSupplies,type MedicalSupplyId} from './equipment-medical-supplies.ts';
 
 type Mode='unified'|undefined;
 const member=(c:CampaignState,id:string)=>c.activeContractId?undefined:
@@ -101,13 +101,14 @@ export function setCampaignSecondaryRounds(c:CampaignState,id:string,total:numbe
 /** HQ medical stock is whole packs, not an invented loose-supply currency.
  * Increasing one or more counts consumes one pack; decreasing never refunds
  * a pack. Exact counts remain within the selected kit's existing capacity. */
-export function setCampaignMedicalQuantity(c:CampaignState,id:string,kind:MedicalSupplyId,count:number):CampaignState{
- const o=member(c,id);if(!o||!Number.isSafeInteger(count)||count<0)return c;
- const capacity=kitMedicalSupplies(o.loadout);
- if(!Object.hasOwn(capacity,kind)||count>capacity[kind]||count===o.medicalSupplies[kind])return c;
- const cost=count>o.medicalSupplies[kind]?1:0;
- if(cost>c.supplies.medical)return c;
- const medicalSupplies={...o.medicalSupplies,[kind]:count};
- if(medicalSupplyCount(medicalSupplies)>medicalSupplyCount(capacity))return c;
+export function setCampaignMedicalQuantities(c:CampaignState,id:string,desired:FieldMedicalSupplies):CampaignState{
+ const o=member(c,id);if(!o||!desired)return c;
+ const capacity=kitMedicalSupplies(o.loadout),kinds=Object.keys(capacity) as MedicalSupplyId[];
+ if(kinds.some(k=>!Number.isSafeInteger(desired[k])||desired[k]<0||desired[k]>capacity[k]))return c;
+ if(kinds.every(k=>desired[k]===o.medicalSupplies[k]))return c;
+ const cost=kinds.some(k=>desired[k]>o.medicalSupplies[k])?1:0;
+ if(cost>c.supplies.medical||medicalSupplyCount(desired)>medicalSupplyCount(capacity))return c;
+ const medicalSupplies={...o.medicalSupplies};
+ for(const k of kinds)medicalSupplies[k]=desired[k];
  return commit(c,{...o,medicalSupplies},{...c.supplies,medical:c.supplies.medical-cost});
 }
