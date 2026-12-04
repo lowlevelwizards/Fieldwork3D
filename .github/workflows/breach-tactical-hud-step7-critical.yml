@@ -4,6 +4,11 @@ on:
     paths:
       - 'src/breach-main.ts'
       - 'src/breach-game.ts'
+      - 'src/breach-entry-tools.ts'
+      - 'src/breach-order-entry.ts'
+      - 'src/breach-door.ts'
+      - 'src/breach-intel.ts'
+      - 'tests/utility-b2-entry.test.mjs'
       - 'src/breach-utility-budget.ts'
       - 'src/breach-order-utility.ts'
       - 'tests/utility-b1-foundation.test.mjs'
@@ -46,6 +51,12 @@ jobs:
       - name: Context commands, placement, feedback and gesture regressions
         run: |
           node --experimental-strip-types --test \
+            tests/utility-b2-entry.test.mjs \
+            tests/equipment-23-00-tool-matrix.test.mjs \
+            tests/equipment-23-01-entry-kit.test.mjs \
+            tests/equipment-23-02-entry-actions.test.mjs \
+            tests/equipment-23-03-wedge-physics.test.mjs \
+            tests/f6-wedge-handoff.test.mjs \
             tests/utility-b1-foundation.test.mjs \
             tests/utility-b1-integration.test.mjs \
             tests/equipment-mission-field-reconciliation.test.mjs \
