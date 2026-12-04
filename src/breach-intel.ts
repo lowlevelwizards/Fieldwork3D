@@ -9,12 +9,15 @@ import {isFootstepObstacle} from './breach-traversal-surfaces.ts';
 import {insideSiteFootprint,accessibleExteriorWall} from './breach-site-footprint.ts';
 import {groundKnowledgeAt,groundFogLevel} from './breach-ground-knowledge.ts';
 export type IntelMode='true-blind'|'exterior-known'|'floor-plan'|'full-view';
+export type DoorToolObservation=Pick<Door,'open'|'openFraction'|'locked'|'jammed'|'wedged'|'latchBroken'|'lockSide'>;
 export type IntelState={
  mode:IntelMode;
  walls:Set<number>;doors:Set<string>;cover:Set<number>;
  rooms:Set<string>;doorMemory:Map<string,number>;
  /** Irreversible latch damage is remembered only when physically observed. */
  brokenDoorMemory?:Set<string>;
+ /** Optional observed dynamic state; older frames remain valid. */
+ doorToolMemory?:Map<string,DoorToolObservation>;
 };
 /** Each live intel snapshot reads only its owning world. Weak binding
  * stays out of serialized fog/replay schemas and permits old sessions to GC.
@@ -92,9 +95,7 @@ export function observeIntel(intel:IntelState,site:Site|undefined,
  });
  doors.forEach(d=>{
    if(observesSegment(d)){
-     intel.doors.add(d.id);
-     intel.doorMemory.set(d.id,d.openFraction??(d.open?1:0));
-     if(d.latchBroken)(intel.brokenDoorMemory??=new Set()).add(d.id);
+     rememberDoorObservation(intel,d);
    }
  });
  cover.forEach((o,i)=>{
@@ -132,6 +133,21 @@ export function discoverContactCover(intel:IntelState,at:Pt,reach=12,
 }
 export const wallKnown=(intel:IntelState,i:number)=>intel.walls.has(i);
 export const doorKnown=(intel:IntelState,id:string)=>intel.doors.has(id);
+export function rememberDoorObservation(intel:IntelState,door:Door){
+ intel.doors.add(door.id);
+ intel.doorMemory.set(door.id,door.openFraction??(door.open?1:0));
+ const memory=intel.doorToolMemory??=new Map();
+ const next={open:door.open,openFraction:door.openFraction,locked:door.locked,jammed:door.jammed,wedged:door.wedged,latchBroken:door.latchBroken,lockSide:door.lockSide};
+ memory.set(door.id,next);
+ if(door.latchBroken)(intel.brokenDoorMemory??=new Set()).add(door.id);
+}
+/** Unknown dynamic state remains neutral, never copied from world truth. */
+export function knownEntryDoor(intel:IntelState,door:Door,visible:boolean):Door{
+ if(visible||intel.mode==='full-view')return door;
+ const remembered=intel.doorToolMemory?.get(door.id);
+ const fraction=intel.doorMemory.get(door.id)??0;
+ return {...door,open:fraction>=.98,openFraction:fraction,locked:false,jammed:false,wedged:false,latchBroken:brokenDoorKnown(intel,door),lockSide:undefined,...remembered};
+}
 export function rememberBrokenDoor(intel:IntelState,door:Door){
  if(door.latchBroken){intel.doors.add(door.id);(intel.brokenDoorMemory??=new Set()).add(door.id);}
 }
@@ -230,10 +246,14 @@ export function intelFogLevel(intel:IntelState,site:Site|undefined,
 export const intelSnapshot=(intel:IntelState)=>({
  mode:intel.mode,walls:[...intel.walls],doors:[...intel.doors],
  cover:[...intel.cover],rooms:[...intel.rooms],
- doorMemory:[...intel.doorMemory] as [string,number][]
+ doorMemory:[...intel.doorMemory] as [string,number][],
+ ...(intel.brokenDoorMemory?.size?{brokenDoorMemory:[...intel.brokenDoorMemory]}:{}),
+ ...(intel.doorToolMemory?.size?{doorToolMemory:[...intel.doorToolMemory].map(([id,v])=>[id,{...v}] as [string,DoorToolObservation])}:{})
 });
 export function intelRestore(f:ReturnType<typeof intelSnapshot>):IntelState{
  return {mode:f.mode,walls:new Set(f.walls),doors:new Set(f.doors),
  cover:new Set(f.cover),rooms:new Set(f.rooms),
- doorMemory:new Map(f.doorMemory)};
+ doorMemory:new Map(f.doorMemory),
+ ...(f.brokenDoorMemory?{brokenDoorMemory:new Set(f.brokenDoorMemory)}:{}),
+ ...(f.doorToolMemory?{doorToolMemory:new Map(f.doorToolMemory.map(([id,v])=>[id,{...v}]))}:{})};
 }
