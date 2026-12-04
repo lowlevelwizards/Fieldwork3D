@@ -199,7 +199,7 @@ export function createTacticalHudController(
     if(input.replaying)return 'MISSION FILM · ORBIT, PAN, ZOOM AND SCRUB FREELY';
     if(input.phase==='planning'){
       switch(targeting.mode.kind){
-        case 'flash':return 'FLASH: tap a target, or CANCEL to back out.';
+        case 'flash':return targeting.label+': tap a target, or CANCEL to back out.';
         case 'push':return 'PUSH: tap or drag a direction away from the selected object (±80°). CANCEL to exit.';
         case 'suppress':return 'SUPPRESS ARMED · TAP A POINT TO PLACE FIRE POLICY · CANCEL/BACK TO EXIT.';
         case 'evac':return targeting.mode.transport==='drag'?
