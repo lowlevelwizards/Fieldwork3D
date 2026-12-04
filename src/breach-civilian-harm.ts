@@ -4,7 +4,7 @@ import type {Pt} from './breach-core.ts';
 export type CivilianHarmEvent={
  id:number;shotId:number;at:number;victimId:string;actorId:string;
  sourceSide:'blue'|'red';before:number;after:number;
- severity:'injured'|'incapacitated';p:Pt;
+ severity:'injured'|'incapacitated';p:Pt;source?:'utility';
 };
 export function recordCivilianHarm(events:CivilianHarmEvent[],
  candidate:CivilianHarmEvent):boolean{
