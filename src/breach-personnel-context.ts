@@ -3,6 +3,7 @@
  */
 import type {Pt} from './breach-core.ts';
 import type {TeamActor} from './breach-game.ts';
+import {assessTacticalAction} from './breach-action-assessment.ts';
 import {PHYSICAL_CONTACT_PROFILES} from './breach-physical-contact-episode.ts';
 import {SUSPECT_CHALLENGE_RANGE,SUSPECT_ESCORT_VOICE_RANGE} from './breach-suspect-compliance.ts';
 export type SuspectCommand='challenge'|'restrain'|'search'|'escort'|'stop';
@@ -15,6 +16,8 @@ export function nearestSuspectContext<T extends Suspect>(
  const voice=action==='challenge'||action==='escort'||action==='stop';
  const max=action==='challenge'?SUSPECT_CHALLENGE_RANGE:voice?SUSPECT_ESCORT_VOICE_RANGE:
   PHYSICAL_CONTACT_PROFILES[action==='restrain'?'restrain-suspect':'search-suspect'].approachLimit;
+ const interaction=action==='challenge'?'challenge-suspect':action==='restrain'?'restrain-suspect':
+  action==='search'?'search-suspect':action==='escort'?'escort-suspect':'stop-escorting-suspect';
  const select=(from:Pt)=>{
   let candidate:T|null=null,best=Infinity;
   for(const person of people){
@@ -23,10 +26,13 @@ export function nearestSuspectContext<T extends Suspect>(
     !!person.surrendered&&(action==='restrain'?!person.restrained:
     action==='search'?person.restrained===true&&!person.suspectSearched:
     action==='escort'?person.escortLeaderId!==actor.id:!!person.escortLeaderId);
-   if(!eligible||action!=='stop'&&!observed(person))continue;
+   if(!eligible)continue;
    const distance=Math.hypot(from.x-person.p.x,from.y-person.p.y);
-   if(!Number.isFinite(distance)||distance>max||distance>=best||
-     !lane(from,person.p,action==='search'?5.5:1.5))continue;
+   if(distance>max||distance>=best||!assessTacticalAction({
+    action:interaction,phase:'selection',actorAvailable:true,targetAvailable:true,domainEligible:eligible,
+    requireObserved:action!=='stop',observed:action==='stop'||observed(person),distance,maximumRange:max,
+    unobstructed:lane(from,person.p,action==='search'?5.5:1.5)
+   }).allowed)continue;
    best=distance;candidate=person;
   }
   return candidate;
