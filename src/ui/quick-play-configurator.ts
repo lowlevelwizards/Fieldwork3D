@@ -246,6 +246,7 @@ export function createQuickPlayConfigurator(options:{
   squadContent.append(illumination);
   if(options.onEquipShield)squadContent.append(createShieldEquipmentChoices(selected.loadout.shield,{
     canChoose:model=>equipRosterShield(roster,selected.id,model,options.carryMode)!==roster,
+    renderModel:(model,isCurrent)=>equipmentWorkspace.preview?.renderModelThumbnailAsync({kind:'gear',slot:'armor',itemId:selected.loadout.slots.armor,shieldPreview:model},isCurrent)??Promise.resolve(null),
     choose:model=>{if(options.onEquipShield?.(selected.id,model))renderSquadPrep();}
   }));
   const previewHost=node('div','fw-prep-operator-viewer fw-quick-config-operator-preview');
