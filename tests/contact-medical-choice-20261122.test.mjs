@@ -92,19 +92,19 @@ test('a compliant suspect at comfortable hand reach is restrained without steppi
  }finally{activateSite(null);}
 });
 
-test('restraint offer and execution all share the same farther contact reach',()=>{
+test('restraint authoring uses bounded approach, GO retains actual hand reach',()=>{
  const game=source('src/breach-game.ts');
  const selection=source('src/breach-civilian-context-selection.ts');
  const palette=source('src/ui/tactical-palette-controller.ts');
  const dispatch=source('src/breach-tactical-context-command.ts');
- assert.match(game,/maximumRange:PERSON_CONTACT_REACH/);
- assert.match(source('src/breach-physical-contact-episode.ts'),
-   /handReach:PERSON_CONTACT_REACH/);
- assert.match(game,/voice\?CIVILIAN_VOICE_RANGE:PERSON_CONTACT_REACH/);
- assert.match(selection,/best=spoken\?CIVILIAN_VOICE_RANGE:PERSON_CONTACT_REACH/);
- assert.match(palette,/e\.surrendered&&!e\.restrained&&[\s\S]*?PERSON_CONTACT_REACH\):null/);
- assert.match(dispatch,/action:'restrain-suspect',phase:'selection'/);
- assert.match(dispatch,/maximumRange:PERSON_CONTACT_REACH/);
+ const suspect=source('src/breach-personnel-context.ts');
+ assert.match(game,/maximumRange:PHYSICAL_CONTACT_PROFILES\['restrain-suspect'\]\.approachLimit/);
+ assert.match(source('src/breach-physical-contact-episode.ts'),/handReach:PERSON_CONTACT_REACH/);
+ assert.match(game,/civilianCommandRange\(action\)/);
+ assert.match(selection,/PHYSICAL_CONTACT_PROFILES/);
+ assert.match(palette,/nearestSuspectContext\(/);
+ assert.match(dispatch,/nearestSuspectContext\(/);
+ assert.match(suspect,/PHYSICAL_CONTACT_PROFILES/);
 });
 
 test('medical choices identify self, bleeding, stability, and insufficient supplies',()=>{
