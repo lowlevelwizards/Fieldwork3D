@@ -4,7 +4,7 @@ import type {Pt} from './breach-core.ts';
 export type ShieldState=Readonly<{
  issue:ShieldIssue; mode:'ready'|'lowered'|'grounded'|'disabled';
  ground:Pt|null;
- transition:null|Readonly<{to:'ready'|'lowered'|'grounded';elapsed:number;duration:number}>;
+ transition:null|Readonly<{to:'ready'|'lowered'|'grounded';elapsed:number;duration:number;orderId?:number}>;
 }>;
 export function initialShieldState(issue:ShieldIssue|undefined):ShieldState|undefined{
  const valid=readShieldIssue(issue);
@@ -72,4 +72,23 @@ export function shieldAllowsTask(state:ShieldState|undefined,task:ShieldHandTask
 
 export function readShieldCommand(value:unknown):ShieldCommand|null{
  return value==='raise'||value==='lower'||value==='set-down'||value==='retrieve'?value:null;
+}
+
+/** Planning-only projection; never modifies live issue/condition or grants
+ * protection. Keeps the command menu coherent across authored actions. */
+export function projectedShieldState(state:ShieldState|undefined,orders:readonly {
+ interaction?:string;objectId?:string;p:Pt
+}[]):ShieldState|undefined{
+ if(!state)return undefined;
+ let result=cancelShieldTransition(state);
+ for(const order of orders){
+  if(order.interaction!=='shield-control')continue;
+  const command=readShieldCommand(order.objectId?.startsWith('shield:')?order.objectId.slice(7):null);
+  if(!command)continue;
+  const groundReachable=!!result.ground&&Math.hypot(order.p.x-result.ground.x,order.p.y-result.ground.y)<=28;
+  const facts={available:true,handsCompatible:true,groundReachable,placementClear:true};
+  const next=requestShieldState(result,command,facts);
+  if(next.transition)result=advanceShieldState(next,next.transition.duration,facts,order.p);
+ }
+ return result;
 }
