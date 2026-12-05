@@ -1480,7 +1480,7 @@ const campaignFlow=createBreachCampaignFlow({
   getIntel:()=>selectedIntelMode,setIntel:value=>{selectedIntelMode=value;},
   getScale:()=>requestedSiteScale,setScale:value=>{requestedSiteScale=value;},
   getSession:()=>state,getSelected:()=>selected,isReplaying:()=>replaying,
-  siteSize:ui.siteSize,siteSettings:ui.siteSettings,handoverAnchor:ui.siteSettingsToggle,
+  siteSize:ui.siteSize,siteSettings:ui.siteSettings,handoverAnchor:ui.quickStates,
   briefingRoster:ui.briefingRoster,refreshHud:refreshTacticalUi,
   captureTerminalHandover:session=>{recorder.capture(session,true);},
   randomSeed:randomSiteSeed,

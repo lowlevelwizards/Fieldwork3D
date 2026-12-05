@@ -32,6 +32,33 @@ const metrics=page=>page.evaluate(()=>({
 async function capture(page,name){
  await page.screenshot({path:root+'/'+name+'.png'});
 }
+// Isolate the real tactical dock CSS from mission progression. The simulation
+// owns visibility; this fixture verifies layout and physical input, not eligibility.
+async function acceptHandoverHitTarget(name,context){
+ const page=await browser.newPage(context);
+ try{
+  await page.setContent('<link rel="stylesheet" href="'+origin+'/src/breach-style.css">'+
+   '<div id="tacticalHud" class="tactical-hud">'+
+   '<button id="campaignHandoverButton" class="tactical-handover" type="button">HANDOVER</button>'+
+   '<section id="quickStates" class="quick-states"><button>STANCE</button></section>'+
+   '<nav class="bar"><div class="units"><button class="unit">ROOK</button></div>'+
+   '<div class="actions"><button id="play">GO</button></div></nav></div>');
+  const button=page.locator('#campaignHandoverButton');
+  await page.waitForFunction(()=>getComputedStyle(document.querySelector('#tacticalHud')).position==='fixed');
+  const rect=await button.boundingBox(),dock=await page.locator('#tacticalHud').boundingBox();
+  const bar=await page.locator('.bar').boundingBox(),quick=await page.locator('#quickStates').boundingBox();
+  check(rect&&dock&&bar&&quick,'Missing tactical control bounds: '+name);
+  check(Math.abs(rect.x+rect.width/2-(dock.x+dock.width/2))<=2,'Handover not centered: '+name);
+  check(rect.y+rect.height<=quick.y&&rect.y+rect.height<=bar.y,'Handover overlaps controls: '+name);
+  check(rect.height>=46&&rect.width>=180,'Handover target too small: '+name);
+  await button.evaluate(el=>el.addEventListener('click',()=>el.dataset.pressed='yes'));
+  if(context.hasTouch)await button.tap();else await button.click();
+  check(await button.getAttribute('data-pressed')==='yes','Handover did not receive input: '+name);
+  await button.evaluate(el=>el.hidden=true);
+  check(await button.isHidden(),'Unavailable handover visible: '+name);
+  console.log('Handover dock layout and input PASS '+name);
+ }finally{await page.close();}
+}
 async function accept(name,context){
  const page=await browser.newPage(context);
  const errors=[],shaderErrors=[];
@@ -187,6 +214,9 @@ try{
   ...(process.env.FIELDWORK_CI_CHROME==='1'?{channel:'chrome'}:{}),args:[
   '--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'
  ]});
+ await acceptHandoverHitTarget('desktop',{viewport:{width:1440,height:900}});
+ await acceptHandoverHitTarget('phone-portrait',{viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+ await acceptHandoverHitTarget('phone-landscape',{viewport:{width:844,height:390},isMobile:true,hasTouch:true});
  const results=[];
  results.push(await accept('iphone-portrait',{
   viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true
