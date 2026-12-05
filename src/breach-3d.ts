@@ -2714,7 +2714,8 @@ export class TacticalScene3D{
       if(object.selectionRing){
         object.selectionRing.visible=visible&&!down&&!this.photoClean&&
           !replay&&!replayDisclosurePolicy&&!bodycamAudition&&!physicalDirector;
-        const opacity=actor.id===selected?.31:.13;
+        const recoveryCue=this.optionalEffectsFailed;
+        const opacity=actor.id===selected?(recoveryCue?.48:.31):(recoveryCue?.23:.13);
         object.selectionRing.material.opacity+=
           (opacity-object.selectionRing.material.opacity)*(1-Math.exp(-12*Math.max(0,dt)));
       }
