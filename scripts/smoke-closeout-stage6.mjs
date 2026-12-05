@@ -32,25 +32,31 @@ const metrics=page=>page.evaluate(()=>({
 async function capture(page,name){
  await page.screenshot({path:root+'/'+name+'.png'});
 }
-// Isolate the real tactical header CSS from mission progression. The simulation
-// owns visibility; this fixture verifies physical hit testing, not eligibility.
+// Isolate the real tactical dock CSS from mission progression. The simulation
+// owns visibility; this fixture verifies layout and physical input, not eligibility.
 async function acceptHandoverHitTarget(name,context){
  const page=await browser.newPage(context);
  try{
   await page.setContent('<link rel="stylesheet" href="'+origin+'/src/breach-style.css">'+
-   '<header class="top"><div class="ident"><strong>FIELDWORK</strong></div>'+
-   '<div class="top-controls"><div class="mode">PAUSED</div>'+
-   '<button id="campaignHandoverButton" class="header-settings" type="button">HANDOVER</button>'+
-   '<button id="siteSettingsToggle" class="header-settings" type="button">SETTINGS</button>'+
-   '</div></header>');
+   '<div id="tacticalHud" class="tactical-hud">'+
+   '<button id="campaignHandoverButton" class="tactical-handover" type="button">HANDOVER</button>'+
+   '<section id="quickStates" class="quick-states"><button>STANCE</button></section>'+
+   '<nav class="bar"><div class="units"><button class="unit">ROOK</button></div>'+
+   '<div class="actions"><button id="play">GO</button></div></nav></div>');
   const button=page.locator('#campaignHandoverButton');
-  await page.waitForFunction(()=>getComputedStyle(document.querySelector('.top')).pointerEvents==='none');
+  await page.waitForFunction(()=>getComputedStyle(document.querySelector('#tacticalHud')).position==='fixed');
+  const rect=await button.boundingBox(),dock=await page.locator('#tacticalHud').boundingBox();
+  const bar=await page.locator('.bar').boundingBox(),quick=await page.locator('#quickStates').boundingBox();
+  check(rect&&dock&&bar&&quick,'Missing tactical control bounds: '+name);
+  check(Math.abs(rect.x+rect.width/2-(dock.x+dock.width/2))<=2,'Handover not centered: '+name);
+  check(rect.y+rect.height<=quick.y&&rect.y+rect.height<=bar.y,'Handover overlaps controls: '+name);
+  check(rect.height>=46&&rect.width>=180,'Handover target too small: '+name);
   await button.evaluate(el=>el.addEventListener('click',()=>el.dataset.pressed='yes'));
   if(context.hasTouch)await button.tap();else await button.click();
   check(await button.getAttribute('data-pressed')==='yes','Handover did not receive input: '+name);
   await button.evaluate(el=>el.hidden=true);
   check(await button.isHidden(),'Unavailable handover visible: '+name);
-  console.log('Handover header input PASS '+name);
+  console.log('Handover dock layout and input PASS '+name);
  }finally{await page.close();}
 }
 async function accept(name,context){
