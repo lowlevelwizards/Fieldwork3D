@@ -1,4 +1,4 @@
-import {readShieldStock,quoteShieldExchange,settledShieldIssue,SHIELD_STOCK_LIMIT,type ShieldIssue,type ShieldModel} from './equipment-shields.ts';
+import {readShieldStock,quoteShieldExchange,settledShieldIssue,SHIELD_STOCK_LIMIT,shieldServiceCost,newShieldIssue,type ShieldIssue,type ShieldModel} from './equipment-shields.ts';
 import {serviceIdentity,persistentIdentityLook} from './campaign-operator-identity.ts';
 import {advanceServiceLinks,campaignServiceLinks,validServiceLinks,personnelBackgroundSkills,medicalServiceCredit,MAX_MEDICAL_SERVICE,type ServiceLink} from './campaign-personnel.ts';
 import {issuedPackStyle} from './operator-backpack-catalog.ts';
@@ -1041,6 +1041,15 @@ export function equipCampaignShield(c:CampaignState,id:string,model:ShieldModel|
  return {...c,funds:charge(c,exchange.cost),inventory:{...c.inventory,shields:exchange.stock},
   operators:c.operators.map(m=>m.id===id?{...m,loadout:q?.ok?q.kit:kit,
    magazines:q?.ok?q.magazines:stageMagazines(m.magazines,kit)}:m)};
+}
+/** Explicit service of the currently issued object; no new stock or free exchange. */
+export function serviceCampaignShield(c:CampaignState,id:string):CampaignState{
+ if(c.activeContractId)return c;
+ const member=c.operators.find(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired');
+ const issue=member?.loadout.shield,cost=shieldServiceCost(issue);
+ if(!issue||!cost||!canSpend(c,cost))return c;
+ return {...c,funds:charge(c,cost),operators:c.operators.map(o=>o.id===id?
+  {...o,loadout:{...o.loadout,shield:newShieldIssue(issue.model)}}:o)};
 }
 export function equipCampaignNightVision(c:CampaignState,id:string,model:NightVisionModel|null,carryMode?:'unified'):CampaignState{
  if(c.activeContractId)return c;
