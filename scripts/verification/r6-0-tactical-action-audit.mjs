@@ -51,6 +51,7 @@ export const R60_INTERACTIONS=Object.freeze({
  'restrain-suspect':{class:'person-contact',planner:'planSuspectRestraint'},
  'search-suspect':{class:'person-contact',planner:'planSearchSuspect'},
  'secure-firearm':{class:'object-contact',planner:'planSecureDroppedFirearm'},
+ 'shield-control':{class:'object-contact',planner:'planShieldControl'},
  'escort-suspect':{class:'voice',planner:'planSuspectEscort'},
  'stop-escorting-suspect':{class:'voice',planner:'planSuspectEscort'},
  'power-on':{class:'object-contact',planner:'planSitePowerControl'},
@@ -239,7 +240,7 @@ export function inspectR60(root=ROOT){
 export function verifyR60(report){
  if(!report.readOnly||report.problems.length)
   throw new Error('R6.0 audit failed: '+(report.problems.join('; ')||'not read-only'));
- if(report.orders.length!==15||report.interactions.length!==25||
+ if(report.orders.length!==15||report.interactions.length!==26||
     report.contextActions.length!==37||report.methods.door.length!==4||
     report.methods.tool.length!==10)
   throw new Error('R6.0 incomplete action census');
