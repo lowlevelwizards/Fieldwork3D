@@ -539,8 +539,15 @@ function fitZoom(next:number,x=cssW/2,y=cssH/2){
   updateContext();
 }
 function cameraMode(mode:ViewMode){
+  if(mode!=='plan2d'&&stage?.isContextLost()){
+    showUiHelp('3D UNAVAILABLE · FLOOR PLAN REMAINS PLAYABLE',5000);mode='plan2d';
+  }
   cancel2DCameraGlide();
   if(replaying&&replayBodycam.active&&mode!=='iso')stopReplayBodycam();
+  if(mode!=='plan2d'&&stage&&document.documentElement.dataset.fieldworkRenderRecovery){
+    try{stage.applySite(state.site??null);delete document.documentElement.dataset.fieldworkRenderRecovery;}
+    catch(error){fallbackToTacticalPlan(error);return;}
+  }
   viewMode=stage?mode:'plan2d';
   if(replaying){
     if(viewMode!=='plan2d')replayKnowledge.groundLensOn=false;
@@ -556,6 +563,16 @@ function cameraMode(mode:ViewMode){
     button.setAttribute('aria-pressed',String(m===viewMode));
   }
   paletteController.invalidate();refreshTacticalUi();
+}
+/** Presentation recovery never regenerates or mutates the live operation. */
+function fallbackToTacticalPlan(error:unknown):void{
+  console.warn('[Tactical rendering] Switching to playable floor plan',error);
+  document.documentElement.dataset.fieldworkRenderRecovery='floor-plan';
+  zoom=1;panX=panY=0;
+  cameraMode('plan2d');
+  ({viewScale,ox,oy}=fitBreach2DView({cssW,cssH,zoom,panX,panY,bounds:state.site?.bounds}));
+  fog2D.invalidate();
+  showUiHelp('3D RECOVERY · FLOOR PLAN ACTIVE · RETRY ISO IN VIEW SETTINGS',6500);
 }
 function turnCamera(shift:number){
   if(stage&&viewMode!=='plan2d'){
@@ -1294,7 +1311,10 @@ function mountMissionSession(transition:MissionTransition):void{
   state=transition.session;
   appFlow.missionMounted();
   targeting.reset();
-  if(!transition.deferScene)stage?.applySite(state.site??null);
+  if(!transition.deferScene){
+    try{stage?.applySite(state.site??null);}
+    catch(error){fallbackToTacticalPlan(error);}
+  }
   selected='rook';
   selectedNode=null;selectedActiveWatch=false;
   doorFocusId=null;personFocusId=null;draggingNode=null;draggingWatchTarget=false;
@@ -1396,7 +1416,7 @@ const quickPlayController=createBreachQuickPlayController({
   getSession:()=>state,
   startSession:(seed,site,mission)=>reset(state.variant,seed,mission,site,undefined,true),
   getStage:()=>stage,getViewMode:()=>viewMode,
-  layout,refreshHud:refreshTacticalUi,
+  layout,refreshHud:refreshTacticalUi,onSceneFailure:fallbackToTacticalPlan,
   prepareFirstFrame:()=>{
     if(stage&&viewMode!=='plan2d')
       stage.update(state,selected,0,doorFocusId,false,null,null,
@@ -1404,9 +1424,11 @@ const quickPlayController=createBreachQuickPlayController({
         null,null,null,null,true);
   },
   renderFirstFrame:()=>{
-    if(stage&&viewMode!=='plan2d'&&!stage.drawPreparedColdFrame())
-      stage.update(state,selected,0,doorFocusId,false,null,null,
-        recorder.motion.presentation(0,state.operators.map(a=>a.id)));
+    try{
+      if(stage&&viewMode!=='plan2d'&&!stage.drawPreparedColdFrame())
+        stage.update(state,selected,0,doorFocusId,false,null,null,
+          recorder.motion.presentation(0,state.operators.map(a=>a.id)));
+    }catch(error){fallbackToTacticalPlan(error);}
     render();
   },
   hideMenu:()=>campaignScreen.hide(),showBriefing:showMissionBriefing,
@@ -1770,7 +1792,7 @@ const runtimeLoop=createBreachRuntimeLoop({
  setReplayPresentation:value=>{replayPresentation=value;},
  invalidateFog:()=>fog2D.invalidate(),advanceReplayCamera,
  updateHud,observeSessionLifecycle,updateReplayHud,updateContext,advanceContextPalette,
- renderFrame:render,drawTacticalFrameFeedback,
+ renderFrame:render,drawTacticalFrameFeedback,onSceneFailure:fallbackToTacticalPlan,
  isPhotoModeActive:()=>photoMode?.active??false,
  photoNeedsFrame:()=>photoMode?.needsFrame??false,
  photoFrame:(scene,overlay)=>{void photoMode?.onFrame(scene,overlay);},
@@ -1819,6 +1841,13 @@ liveProfilerButton.addEventListener('click',event=>{
 ui.tacticalHud.append(liveProfilerButton);
 syncLiveProfilerControl(runtimeLoop.isProfilerVisible(),
  runtimeLoop.isProfilerRecording());
+stage?.canvas.addEventListener('webglcontextlost',()=>{
+  if(viewMode!=='plan2d')fallbackToTacticalPlan(Error('WebGL context lost'));
+});
+stage?.canvas.addEventListener('webglcontextrestored',()=>{
+  if(document.documentElement.dataset.fieldworkRenderRecovery)
+    showUiHelp('3D RESTORED · SELECT ISO IN VIEW SETTINGS TO RETRY',5000);
+});
 layout();cameraMode(viewMode);refreshTacticalUi();
 if(appFlow.mode==='menu')campaignScreen.entry(!!campaignInSlot('legacy'),!!campaignInSlot('sandbox'),
      campaignSlot,!!campaignInSlot('dispatch'));

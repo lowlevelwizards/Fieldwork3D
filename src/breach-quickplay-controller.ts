@@ -48,6 +48,7 @@ export type QuickPlayControllerHooks={
   layout:()=>void;
   refreshHud:()=>void;
   prepareFirstFrame:()=>void;
+  onSceneFailure?:(error:unknown)=>void;
   renderFirstFrame:()=>void;
   hideMenu:()=>void;
   showBriefing:()=>void;
@@ -248,11 +249,12 @@ async function launchQuickPlay(settings:QuickPlaySettings=configurator.getSettin
     quickPlayCheckpoint(86,'Building 3D environment',
       'Generating room meshes, fixtures, materials and static batches');
     await allowQuickPlayPaint();
-    const stage=config.getStage();
+    let stage=config.getStage();
     const coldTrace=stage?.coldRendererTrace&&!stage.coldRendererTrace.closed?
       stage.coldRendererTrace:null;
     const sceneStart=performance.now();
-    stage?.applySite(config.getSession().site??null);
+    try{stage?.applySite(config.getSession().site??null);}
+    catch(error){if(!config.onSceneFailure)throw error;config.onSceneFailure(error);stage=null;}
     const sceneMs=Math.round(performance.now()-sceneStart);
     // First rendered scene would otherwise construct every friendly rig at
     // once. Spread that expensive, reusable model allocation over paint turns.
@@ -265,7 +267,8 @@ async function launchQuickPlay(settings:QuickPlaySettings=configurator.getSettin
       await allowQuickPlayPaint();
       if(id!==quickPlayRun)return;
       const modelStart=performance.now();
-      stage?.prepareOperatorModel(initialTeam[i]);
+      try{stage?.prepareOperatorModel(initialTeam[i]);}
+      catch(error){if(!config.onSceneFailure)throw error;config.onSceneFailure(error);stage=null;}
       const modelMs=Math.round(performance.now()-modelStart);
       operatorStageMs.push(modelMs);
       quickPlayDetailText.textContent=initialTeam[i].name+' ready in '+
