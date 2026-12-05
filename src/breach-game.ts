@@ -1,3 +1,4 @@
+import {refreshCarriedBurden} from './equipment-carried-burden.ts';
 import {projectedShieldState,requestShieldState,readShieldCommand} from './breach-shield-state.ts';
 import {throwableItem,throwableLabel,type ThrowableItem} from './breach-utility-kind.ts';
 import {availableFlashOrders,availableThrowableOrders,availableWedgeOrders,availableChargeOrders,availableMarkerOrders} from './breach-utility-budget.ts';
@@ -1618,6 +1619,7 @@ export function beginReload(s:Session,a:TeamActor):boolean{
 export function advanceReload(s:Session,a:TeamActor,dt:number){
  if(a.reload<=0||!a.reloadMode)return;
  const mode=a.reloadMode,old=a.reload;
+ const previousMagazine=a.magazine,previousReserve=a.reserve,previousId=a.insertedMagazineId;
  a.reload=Math.max(0,a.reload-dt);
  const t=a.reloadDuration>0?1-a.reload/a.reloadDuration:1;
  if(mode==='shells'){
@@ -1695,6 +1697,7 @@ export function advanceReload(s:Session,a:TeamActor,dt:number){
    a.reloadInserted=true;
    notify(s,a.name+' RELOADED');
  }
+ if(a.side==='blue'&&(previousMagazine!==a.magazine||previousReserve!==a.reserve||previousId!==a.insertedMagazineId))refreshCarriedBurden(a);
 }
 /** A tap near a jamb is aiming intent, not a demand for subpixel precision.
  * Snap only to a small, genuinely walkable/throw-reachable nearby patch. */
