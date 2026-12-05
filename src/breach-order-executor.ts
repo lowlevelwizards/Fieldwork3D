@@ -49,7 +49,7 @@ export function createOrderExecutor(port:OrderExecutionPort){
   // actor who requested movement, never a stationary friend or held stack.
   beginRetentionTick(a,dt);
   const n=a.plan[0];
-  if(a.shieldState?.transition&&(n?.interaction!=='shield-control'||a.health<=0||a.surrendered))
+  if(a.shieldState?.transition&&(n?.interaction!=='shield-control'||a.shieldState.transition.orderId!==n?.id||a.health<=0||a.surrendered))
     a.shieldState=cancelShieldTransition(a.shieldState);
   if(a.transportContact&&(a.transportContact.order!==n?.id||a.health<=0||a.surrendered))
     a.transportContact=undefined;
