@@ -130,8 +130,9 @@ test('F5.2 UI wiring hides obsolete cuff purchase/refill, retains wedge stock ow
  const state=src('src/campaign-state.ts');
  assert.match(ui,/maxWedges:c\.supplies\.wedges/);
  assert.doesNotMatch(ui,/maxCuffs:c\.supplies\.cuffs/);
- assert.match(ui,/FIELD_STOCK_PACKS\.wedges\.name/);
- assert.doesNotMatch(ui,/\[FIELD_STOCK_PACKS\.cuffs\.name,/);
+ assert.match(ui,/\['wedges',this\.handlers\.buyWedges\]/);
+ assert.match(src('src/equipment-supply-offers.ts'),/wedges:\{\.\.\.FIELD_STOCK_PACKS\.wedges/);
+ assert.doesNotMatch(ui,/\['cuffs',this\.handlers/);
  assert.match(ui,/this\.handlers\.resupplyField/);
  assert.match(flow,/purchaseFieldStock\(c,'wedges'\)/);
  assert.match(flow,/replenishCampaignFieldPieces\(c,id\)\.result/);
