@@ -1,7 +1,8 @@
 /** SU18/19: authorized command projection for actual mode states.
  * Campaign is never converted to a roster for mutation. */
-import {equipRosterGear,equipRosterCarryGear,equipRosterCatalogPreset,equipRosterFieldInventory,setRosterWardrobe,renameRosterMember,setRosterOperatorColor,cycleRosterAppearance,type RosterState,type RosterMember} from '../breach-roster.ts';
-import {equipCampaignGear,equipCampaignCarryGear,equipCampaignOwnedPreset,equipCampaignFieldInventory,setCampaignWardrobe,renameCampaignOperator,setCampaignOperatorColor,type CampaignState} from '../campaign-state.ts';
+import type {ShieldModel} from '../equipment-shields.ts';
+import {equipRosterShield,equipRosterGear,equipRosterCarryGear,equipRosterCatalogPreset,equipRosterFieldInventory,setRosterWardrobe,renameRosterMember,setRosterOperatorColor,cycleRosterAppearance,type RosterState,type RosterMember} from '../breach-roster.ts';
+import {equipCampaignShield,equipCampaignGear,equipCampaignCarryGear,equipCampaignOwnedPreset,equipCampaignFieldInventory,setCampaignWardrobe,renameCampaignOperator,setCampaignOperatorColor,type CampaignState} from '../campaign-state.ts';
 import {initialWardrobe,resolvedWardrobe,setWardrobeStyle,type WardrobeOptions} from '../operator-wardrobe-data.ts';
 import {quoteUnifiedPreparation} from '../equipment-unified-preparation.ts';
 import {quoteQuickPlayArsenalEdit,applyQuickPlayArsenalEdit} from '../arsenal/quickplay-adapter.ts';
@@ -19,7 +20,7 @@ import type {GlockRecipe} from '../arsenal/glock-saved-builds.ts';
 export type StudioModeState={mode:'quick';roster:RosterState}|{mode:'campaign';campaign:CampaignState};
 export type StudioCommand=
  {kind:'clear-optional';slots?:readonly LoadoutSlot[]}|
- {kind:'equip';slot:LoadoutSlot;itemId:string}|{kind:'appearance';slot:LoadoutSlot;group:string;choice:string}|
+ {kind:'shield';model:ShieldModel|null}|{kind:'equip';slot:LoadoutSlot;itemId:string}|{kind:'appearance';slot:LoadoutSlot;group:string;choice:string}|
  {kind:'wardrobe';wardrobe:WardrobeOptions}|{kind:'field';inventory:FieldInventory}|{kind:'refit'}|
  {kind:'primary';recipe:ArsenalRecipeV2}|{kind:'secondary';recipe:GlockRecipe|null}|{kind:'rename';name:string}|{kind:'color';color:string}|{kind:'reroll'};
 export function studioModeMembers(state:StudioModeState):RosterMember[]{
@@ -38,6 +39,7 @@ function quickCommand(roster:RosterState,id:string,c:StudioCommand):RosterState|
  const m=roster.members.find(x=>x.id===id);if(!m)return null;
  switch(c.kind){
   case 'clear-optional':return null; // composed atomically at mode boundary
+  case 'shield':return equipRosterShield(roster,id,c.model,'unified');
   case 'equip':return c.itemId.startsWith('look:')?equipStudioDetailedGear(roster,id,c.slot,c.itemId):
    c.slot==='primary'?equipRosterCatalogPreset(roster,id,c.itemId):
    c.slot==='rig'||c.slot==='belt'||c.slot==='backpack'?equipRosterCarryGear(roster,id,c.slot,c.itemId,'unified'):equipRosterGear(roster,id,c.slot,c.itemId,'unified');
@@ -78,6 +80,7 @@ function campaignCommand(c:CampaignState,id:string,cmd:StudioCommand):CampaignSt
  if(c.activeContractId||!m)return null;
  switch(cmd.kind){
   case 'clear-optional':return null; // composed atomically at mode boundary
+  case 'shield':return equipCampaignShield(c,id,cmd.model,'unified');
   case 'equip':return campaignEquip(c,id,cmd.slot,cmd.itemId);
   case 'appearance':{
    if(cmd.group==='uniform-set'){
