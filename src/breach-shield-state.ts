@@ -13,7 +13,9 @@ export function initialShieldState(issue:ShieldIssue|undefined):ShieldState|unde
 export type ShieldCommand='raise'|'lower'|'set-down'|'retrieve';
 export type ShieldCommandFacts={available:boolean;handsCompatible:boolean;groundReachable:boolean;placementClear:boolean};
 export function requestShieldState(state:ShieldState,command:ShieldCommand,facts:ShieldCommandFacts):ShieldState{
- if(!facts.available||state.transition||state.mode==='disabled')return state;
+ if(!facts.available||state.transition)return state;
+ if(state.mode==='disabled'&&command!=='set-down')return state;
+ if(command==='raise'&&state.issue.condition<=0)return state;
  if(command==='retrieve'){
   if(state.mode!=='grounded'||!facts.groundReachable||!facts.handsCompatible)return state;
  }else if(state.mode==='grounded')return state;
@@ -36,11 +38,34 @@ export function advanceShieldState(state:ShieldState,dt:number,facts:ShieldComma
   return cancelShieldTransition(state);
  const elapsed=t.elapsed+dt;
  if(elapsed+1e-9<t.duration)return {...state,transition:{...t,elapsed}};
- return {...state,mode:t.to,ground:t.to==='grounded'?{...position}:null,transition:null};
+ return {...state,mode:t.to==='grounded'?'grounded':state.issue.condition<=0?'disabled':t.to,
+  ground:t.to==='grounded'?{...position}:null,transition:null};
 }
 export function shieldIsHeld(state:ShieldState|undefined):boolean{
  return !!state&&state.mode!=='grounded';
 }
 export function shieldIsReady(state:ShieldState|undefined):boolean{
  return !!state&&state.mode==='ready'&&!state.transition&&state.issue.condition>0;
+}
+
+/** A downed carrier releases the same object, not another equipment issue.
+ * The motor supplies a validated drop location; the state has no nav access. */
+export function releaseShield(state:ShieldState,point:Pt):ShieldState{
+ if(state.mode==='grounded'||!Number.isFinite(point.x)||!Number.isFinite(point.y))return state;
+ return {...state,mode:'grounded',ground:{...point},transition:null};
+}
+/** Apply already-resolved abstract game wear exactly once. This function
+ * cannot determine if a shot struck a shield or authorize damage itself. */
+export function applyShieldWear(state:ShieldState,wear:number):ShieldState{
+ if(!shieldIsReady(state)||!Number.isFinite(wear)||wear<=0)return state;
+ const condition=Math.max(0,state.issue.condition-Math.ceil(wear));
+ return {...state,issue:{...state.issue,condition},mode:condition===0?'disabled':state.mode,
+  transition:null};
+}
+export type ShieldHandTask='move'|'voice'|'sidearm'|'primary'|'reload'|'two-hand'|'transport';
+/** Shared, non-ballistic compatibility contract. Actual action dispatch and
+ * pose ownership must consume this before any shield is selectable in play. */
+export function shieldAllowsTask(state:ShieldState|undefined,task:ShieldHandTask):boolean{
+ if(!shieldIsHeld(state))return true;
+ return !state?.transition&&(task==='move'||task==='voice'||task==='sidearm');
 }
