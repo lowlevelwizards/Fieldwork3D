@@ -1,3 +1,4 @@
+import {readShieldCommand,requestShieldState,advanceShieldState,cancelShieldTransition} from './breach-shield-state.ts';
 import {retrieveGroundedPrimary} from './breach-grounded-primary.ts';
 import {prepareHandsFree} from './breach-weapon-retention-live.ts';
 import {hardCoveringBlocksPaneContact} from './breach-window-covering-physical.ts';
@@ -85,6 +86,38 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
  };
  return function executeInteractionOrder(s:Session,a:TeamActor,n:PlanNode,dt:number):boolean{
   if(n.kind==='interact'){
+    if(n.interaction==='shield-control'){
+      const command=readShieldCommand(n.objectId?.startsWith('shield:')?n.objectId.slice(7):null);
+      const current=a.shieldState;
+      if(!command||!current||a.health<=0||a.surrendered||a.carryingId){
+        if(current)a.shieldState=cancelShieldTransition(current);
+        failCurrentOrder(s,a,n,'SHIELD UNAVAILABLE');return true;
+      }
+      const world=sessionWorldGeometry(s);
+      const facts={
+        available:true,
+        handsCompatible:!a.carryingId&&!a.reload&&!a.secondaryReload&&!a.traversal,
+        groundReachable:!!current.ground&&d(a.p,current.ground)<=28&&
+          sweptBodyClear(a.p,current.ground,s.doors,1.5,world),
+        placementClear:world.passable(a.p,2)
+      };
+      a.velocity=0;a.aim=0;
+      const started=current.transition?current:requestShieldState(current,command,facts);
+      if(!started.transition){
+        failCurrentOrder(s,a,n,'SHIELD ACTION NOT AVAILABLE');return true;
+      }
+      const next=advanceShieldState(started,dt,facts,a.p);
+      a.shieldState=next;
+      if(!next.transition){
+        if(next.mode===started.transition.to||
+          command==='retrieve'&&next.mode==='disabled'){
+          notify(s,a.name+' SHIELD '+next.mode.toUpperCase());
+          battleEvent(s,'interaction',a,a.p,a.name+' SHIELD '+next.mode.toUpperCase());
+          clearCurrentOrderIssue(a);pop(a);
+        }else failCurrentOrder(s,a,n,'SHIELD CONTACT INTERRUPTED');
+      }
+      return true;
+    }
     if(!n.objectId||!n.interaction){
       failCurrentOrder(s,a,n,'INTERACTION TARGET UNAVAILABLE');return true;
     }
