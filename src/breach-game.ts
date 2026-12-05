@@ -342,6 +342,8 @@ export type TeamActor=Operator & {
   nvgDeployed?:boolean;
   loadMovementScale?:number;
   armorIntegrity:number;helmetIntegrity:number;
+  /** Optional mission-local shield state. Absent on all legacy actors. */
+  shieldState?:import('./breach-shield-state.ts').ShieldState;
   flashCharges:number;
   firePolicy:FirePolicy;suppressPoint:Pt|null;focusTargetId:string|null;
   defense:Pt|null;watch:Pt|null;defenseUntil:number;surrendered:boolean;
