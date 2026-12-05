@@ -1,3 +1,5 @@
+import {loadMovementScale} from './equipment-loadouts.ts';
+import {prepareGroundedPrimary,usesUnslungPlacement,hasGroundedPrimary} from './breach-grounded-primary.ts';
 import {readShieldCommand,requestShieldState,advanceShieldState,cancelShieldTransition} from './breach-shield-state.ts';
 import {retrieveGroundedPrimary} from './breach-grounded-primary.ts';
 import {prepareHandsFree} from './breach-weapon-retention-live.ts';
@@ -93,6 +95,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
         if(current)a.shieldState=cancelShieldTransition(current);
         failCurrentOrder(s,a,n,'SHIELD UNAVAILABLE');return true;
       }
+      if((command==='retrieve'||command==='raise')&&usesUnslungPlacement(s,a)&&!hasGroundedPrimary(a)&&!prepareGroundedPrimary(s,a,dt))return true;
       const world=sessionWorldGeometry(s);
       const facts={
         available:!a.reload&&!a.secondaryReload&&!a.traversal,
@@ -112,6 +115,10 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
       const next=advanceShieldState(started,dt,facts,a.p);
       a.shieldState=next;
       if(!next.transition){
+        if(a.equipment&&next.mode!==current.mode){
+          const kit={...a.equipment};if(next.mode==='grounded')delete kit.shield;
+          a.loadMovementScale=loadMovementScale(kit,a.weaponConfiguration);
+        }
         if(next.mode===started.transition.to||
           command==='retrieve'&&next.mode==='disabled'){
           notify(s,a.name+' SHIELD '+next.mode.toUpperCase());
