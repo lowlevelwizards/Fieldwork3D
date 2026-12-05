@@ -45,7 +45,8 @@ try{
   await page.getByRole('button',{name:'MISSION OPTIONS',exact:true}).click();
   await page.locator('#siteSettings:visible').waitFor();
   assert(await page.locator('#restart').isVisible(),'Recovery must expose existing mission restart');
-  await page.locator('#siteSettingsToggle').click();
+  await page.locator('#closeSiteSettings').click();
+  await page.locator('#siteSettings').waitFor({state:'hidden'});
   await page.locator('#play').click();
   await page.waitForFunction(()=>document.querySelector('#phase')?.textContent==='EXECUTING'&&
    document.querySelector('#clock')?.textContent!=='00:00',null,{timeout:30000});

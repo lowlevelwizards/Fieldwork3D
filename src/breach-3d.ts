@@ -2684,9 +2684,9 @@ export class TacticalScene3D{
       projectedOperatorHeightPx(this.camera,this.height),this.quality.mode);
     // E6.1: budget cold unseen-hostile kit/rig work across planning RAFs.
     // A newly visible actor always bypasses this and poses immediately.
-    let coldPrewarmBuilt=0;
     const tacticalLighting=!this.photoClean&&!replay&&!replayDisclosurePolicy&&
       !bodycamAudition&&!physicalDirector?actorLightingLevels(s):null;
+    let coldPrewarmBuilt=0;
     for(const actor of s.operators){
       const visible=presentActor(s,actor,omniscient,replayDisclosurePolicy);
       // Hostile first-contact should not trigger a full rig, costume/lightmap,
