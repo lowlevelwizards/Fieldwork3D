@@ -102,7 +102,8 @@ test('C4 palette only offers endpoint-authorized civilian actions',()=>{
  assert.match(palette,/const civilianAtPlan=civilianContact\('secure'\)/);
  assert.match(palette,/const rescueAtPlan=civilianContact\('follow'\)/);
  assert.match(palette,/const followingAtPlan=civilianContact\('stop-following'\)/);
- assert.match(palette,/sweptBodyClear\(from,to,state\.doors,\s*1\.5,/);
+ assert.match(palette,/sweptBodyClear\(from,to,state\.doors,\s*mode==='secure'&&person\.rescueTarget\?5\.5:1\.5,/);
+ assert.match(palette,/sessionWorldGeometry\(state\)\),a\.id,a\.p\)/);
  assert.match(palette,/const casualtyAtPlan=routeEndCivilianActions\?/);
  assert.match(palette,/const focusedCivilians=state\.civilians\.filter\(c=>!input\.personFocusId\|\|c\.id===input\.personFocusId\)/);
  assert.match(palette,/nearestPaletteCandidate\(focusedCivilians,at/);
@@ -116,7 +117,8 @@ test('C4 actual palette preserves location-specific nearest-target ordering',()=
  assert.match(palette,/const civilianAtPlan=civilianContact\('secure'\)/);
  assert.match(palette,/const rescueAtPlan=civilianContact\('follow'\)/);
  assert.match(palette,/const followingAtPlan=civilianContact\('stop-following'\)/);
- assert.match(palette,/sweptBodyClear\(from,to,state\.doors,\s*1\.5,/);
+ assert.match(palette,/sweptBodyClear\(from,to,state\.doors,\s*mode==='secure'&&person\.rescueTarget\?5\.5:1\.5,/);
+ assert.match(palette,/sessionWorldGeometry\(state\)\),a\.id,a\.p\)/);
  assert.match(palette,/const casualtyAtPlan=routeEndCivilianActions\?/);
  assert.match(palette,/const focusedCivilians=state\.civilians\.filter\(c=>!input\.personFocusId\|\|c\.id===input\.personFocusId\)/);
  assert.match(palette,/nearestPaletteCandidate\(focusedCivilians,at/);

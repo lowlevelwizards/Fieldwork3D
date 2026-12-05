@@ -117,8 +117,8 @@ import {PerceptionPairCache} from './breach-perception-cache.ts';
 import {setCivilianState,type CivilianActor} from './breach-civilian-types.ts';
 import {rescueEscortSeparated,rescueFollowGoal} from './breach-civilian-mission.ts';
 import {assessTacticalAction} from './breach-action-assessment.ts';
-import {CIVILIAN_VOICE_RANGE} from './breach-civilian-context-selection.ts';
-import {PERSON_CONTACT_REACH} from './breach-person-contact-standpoint.ts';
+import {CIVILIAN_VOICE_RANGE,civilianCommandEligible,civilianCommandRange} from './breach-civilian-context-selection.ts';
+import {PHYSICAL_CONTACT_PROFILES} from './breach-physical-contact-episode.ts';
 import {SUSPECT_CHALLENGE_RANGE,SUSPECT_ESCORT_VOICE_RANGE}
  from './breach-suspect-compliance.ts';
 import {activeCombatant,captureTargetResolved} from './breach-suspect-operational-state.ts';
@@ -717,7 +717,7 @@ export function planSitePowerControl(s:Session,id:string,
 export function planCivilianInteraction(s:Session,id:string,
  civilianId:string,action:'secure'|'follow'|'restrain'|'stop-following'):boolean{
  const a=party(s,id),civil=s.civilians.find(c=>c.id===civilianId);
- if(!a||!civil||!canEdit(s)||civil.health<=0)return false;
+ if(!a||a.health<=0||!civil||!canEdit(s)||!civilianCommandEligible(civil,action,s.mission,a.id))return false;
  // A spoken order can be given immediately from the operator's REAL
  // position, even when another MOVE sits at the end of the authored plan.
  // Never walk to that waypoint (or the person's occupied center) just to
@@ -733,7 +733,7 @@ export function planCivilianInteraction(s:Session,id:string,
  const interaction=action==='secure'?'secure-civilian':
    action==='follow'?'follow-civilian':
    action==='stop-following'?'stop-following-civilian':'restrain-civilian';
- const maximumRange=voice?CIVILIAN_VOICE_RANGE:PERSON_CONTACT_REACH;
+ const maximumRange=civilianCommandRange(action);
  const requireObserved=range>28&&action!=='stop-following'&&
    !(action==='follow'&&alreadyEscorted);
  if(!assessTacticalAction({
@@ -742,14 +742,8 @@ export function planCivilianInteraction(s:Session,id:string,
    requireObserved,observed:!requireObserved||liveVisibility(s,civil.p),
    distance:range,maximumRange,
    unobstructed:range<=maximumRange&&sweptBodyClear(from,civil.p,s.doors,
-     1.5,sessionWorldGeometry(s))
+     action==='secure'&&civil.rescueTarget?5.5:1.5,sessionWorldGeometry(s))
  }).allowed)return false;
- if(action==='follow'&&!(civil.state==='compliant'||civil.state==='escorted'||civil.rescueTarget&&s.mission==='extract'))
-   return false;
- if(action==='stop-following'&&!alreadyEscorted)return false;
- if(action==='restrain'&&
-    (civil.state!=='compliant'||civil.restrained===true||
-     civil.rescueTarget))return false;
  const queued=speakNow?
    edit(s,a,()=>{a.plan.unshift({
      id:s.nextId++,kind:'interact',p:clone(from),
@@ -769,7 +763,9 @@ export function planSuspectChallenge(s:Session,id:string,targetId:string):boolea
  if(!a||!suspect||!canEdit(s)||a.health<=0||suspect.health<=0||
     suspect.surrendered||!team(s).some(observer=>inSight(observer,suspect,s)))
    return false;
- const from=finalPoint(a);
+ const speakNow=d(a.p,suspect.p)<=SUSPECT_CHALLENGE_RANGE&&
+   sweptBodyClear(a.p,suspect.p,s.doors,1.5,sessionWorldGeometry(s));
+ const from=speakNow?a.p:finalPoint(a);
  const range=d(from,suspect.p);
  if(!assessTacticalAction({
    action:'challenge-suspect',phase:'authoring',actorAvailable:true,
@@ -778,7 +774,10 @@ export function planSuspectChallenge(s:Session,id:string,targetId:string):boolea
    unobstructed:range<=SUSPECT_CHALLENGE_RANGE&&
      sweptBodyClear(from,suspect.p,s.doors,1.5,sessionWorldGeometry(s))
  }).allowed)return false;
- const queued=addNode(s,id,'interact',from,{
+ const queued=speakNow?edit(s,a,()=>{a.plan.unshift({
+   id:s.nextId++,kind:'interact',p:clone(from),objectId:'suspect:'+suspect.id,
+   interaction:'challenge-suspect'
+ });}):addNode(s,id,'interact',from,{
    objectId:'suspect:'+suspect.id,interaction:'challenge-suspect'
  });
  if(queued)notify(s,'CHALLENGE QUEUED — EXECUTES ON GO');
@@ -795,11 +794,11 @@ export function planSuspectRestraint(s:Session,id:string,targetId:string):boolea
    action:'restrain-suspect',phase:'authoring',actorAvailable:true,
    targetAvailable:true,domainEligible:true,
    requireObserved:true,
-   observed:range<=PERSON_CONTACT_REACH&&
+   observed:range<=PHYSICAL_CONTACT_PROFILES['restrain-suspect'].approachLimit&&
      (team(s).some(observer=>inSight(observer,target,s))||
       liveVisibility(s,target.p)),
-   distance:range,maximumRange:PERSON_CONTACT_REACH,
-   unobstructed:range<=PERSON_CONTACT_REACH&&
+   distance:range,maximumRange:PHYSICAL_CONTACT_PROFILES['restrain-suspect'].approachLimit,
+   unobstructed:range<=PHYSICAL_CONTACT_PROFILES['restrain-suspect'].approachLimit&&
      sweptBodyClear(from,target.p,s.doors,1.5,sessionWorldGeometry(s))
  }).allowed)return false;
  const queued=addNode(s,id,'interact',from,{
@@ -857,8 +856,8 @@ export function planSearchSuspect(s:Session,id:string,targetId:string):boolean{
    action:'search-suspect',phase:'authoring',actorAvailable:true,
    targetAvailable:true,domainEligible:true,
    requireObserved,observed:!requireObserved||liveVisibility(s,target.p),
-   distance:range,maximumRange:34,
-   unobstructed:range<=34&&
+   distance:range,maximumRange:PHYSICAL_CONTACT_PROFILES['search-suspect'].approachLimit,
+   unobstructed:range<=PHYSICAL_CONTACT_PROFILES['search-suspect'].approachLimit&&
      sweptBodyClear(from,target.p,s.doors,5.5,sessionWorldGeometry(s))
  }).allowed)return false;
  const queued=addNode(s,id,'interact',from,{

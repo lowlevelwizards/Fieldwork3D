@@ -111,15 +111,22 @@ export const R60_BOUNDARIES=Object.freeze([
  ['replay','src/breach-replay.ts','class MissionRecorder']
 ]);
 export const R60_REPEATED_POLICY=Object.freeze([
+ // UT5 separates real hand reach from the existing bounded staging limit.
  {id:'physical-person-reach',symbol:'PERSON_CONTACT_REACH',
-  files:['src/breach-game.ts','src/breach-order-interactions.ts',
-   'src/breach-tactical-context-command.ts','src/breach-civilian-context-selection.ts']},
+  files:['src/breach-person-contact-standpoint.ts','src/breach-order-interactions.ts',
+   'src/breach-physical-contact-episode.ts']},
+ {id:'physical-contact-approach',symbol:'PHYSICAL_CONTACT_PROFILES',
+  files:['src/breach-game.ts','src/breach-physical-contact-episode.ts',
+   'src/breach-personnel-context.ts','src/breach-civilian-context-selection.ts']},
+ {id:'suspect-context-selection',symbol:'nearestSuspectContext',
+  files:['src/breach-personnel-context.ts','src/breach-tactical-context-command.ts',
+   'src/ui/tactical-palette-controller.ts']},
  {id:'civilian-voice-reach',symbol:'CIVILIAN_VOICE_RANGE',
   files:['src/breach-game.ts','src/breach-order-interactions.ts',
    'src/breach-civilian-context-selection.ts']},
  {id:'suspect-voice-reach',symbol:'SUSPECT_ESCORT_VOICE_RANGE',
   files:['src/breach-game.ts','src/breach-order-interactions.ts',
-   'src/breach-tactical-context-command.ts']},
+   'src/breach-personnel-context.ts']},
  {id:'contact-standpoint',symbol:'contactStandpointAtRadius',
   files:['src/breach-person-contact-standpoint.ts',
    'src/breach-physical-contact-episode.ts']},

@@ -69,6 +69,16 @@ export function renderStructuredMissionDetails(input:{
    ['INTELLIGENCE RECOVERED',String(counts.intelligenceRecovered)]
   ]));
  }
+ if(stats.personnelCustody&&Object.values(stats.personnelCustody).some(n=>n>0)){
+  const custody=stats.personnelCustody;
+  root.append(section('PERSONNEL CUSTODY · FINAL STATE',[
+   ['SUSPECTS FOLLOWING',String(custody.suspectEscorted)],
+   ['FOLLOWING · UNRESTRAINED',String(custody.suspectEscortedUnrestrained)],
+   ['SUSPECTS SEARCHED',String(custody.suspectSearched)],
+   ['CIVILIANS FOLLOWING · RESTRAINED',String(custody.civilianEscortedRestrained)],
+   ['CIVILIANS IN PHYSICAL TRANSPORT',String(custody.civilianTransported)]
+  ]));
+ }
  if(stats.shieldProtection?.length)root.append(section('SHIELD CONDITION · CLOSEOUT',stats.shieldProtection.map(a=>[a.name.toUpperCase(),a.model.toUpperCase()+' · '+a.condition+' CONDITION · '+a.mode.toUpperCase()])));
  if(stats.handoverCompleted)root.append(section('SUSPECT CONDITION AT HANDOVER',[
    ['DECEASED',String(stats.suspectCloseout.deceased)],
@@ -187,8 +197,9 @@ export function renderStructuredMissionDetails(input:{
      timelineTime(stats.captureDeathAt):'NO CONFIRMED FATALITY']
  ]));
  const rescue=stats.rescueStatus;
- if(rescue!=='none')root.append(section('CIVILIAN RESCUE',[
-   ['RESULT',rescue.replaceAll('-',' ').toUpperCase()]
+ if(rescue!=='none'||(stats.rescueDisposition&&stats.rescueDisposition!=='none'))root.append(section('CIVILIAN RESCUE',[
+   ...(stats.rescueDisposition&&stats.rescueDisposition!=='none'?[['DISPOSITION',stats.rescueDisposition.replaceAll('-',' ').toUpperCase()] as [string,string]]:[]),
+   [stats.rescueDisposition&&rescue!=='not-extracted'?'CONDITION':'RESULT',rescue==='none'?'UNRECORDED':rescue.replaceAll('-',' ').toUpperCase()]
  ]));
  root.append(section('OPERATOR OUTCOMES',
    stats.squad.map(a=>[a.name.toUpperCase(),
