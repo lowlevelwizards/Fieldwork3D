@@ -1,3 +1,5 @@
+import {roleRecipe,type EquipmentRoleRecipe} from './equipment-role-recipes.ts';
+import {carriedEquipmentSummary} from './equipment-carried-burden.ts';
 import {supplyOfferQuote,type SupplyOfferKey} from './equipment-supply-offers.ts';
 import {readShieldStock,quoteShieldExchange,settledShieldIssue,SHIELD_STOCK_LIMIT,shieldServiceCost,newShieldIssue,type ShieldIssue,type ShieldModel} from './equipment-shields.ts';
 import {serviceIdentity,persistentIdentityLook} from './campaign-operator-identity.ts';
@@ -1477,6 +1479,26 @@ export function applyCampaignKitRecipe(c:CampaignState,id:string,preset:Equipmen
    magazines:unifiedMagazines??stageMagazines(fitMagazineInventory(o.id,o.weapon,desired,
     o.magazine,o.reserve,o.magazines).magazines,preset.kit),
    armorCondition:clampArmorToKit(o.armorCondition,preset.kit)}:o)});
+}
+/** Preview the same actual recipe transaction that commit uses, including
+ * recipient ownership, packing, condition, stock and paid equipment changes. */
+export function quoteCampaignKitApplication(c:CampaignState,id:string,preset:EquipmentPreset,carryMode?:'unified'){
+ const old=c.operators.find(o=>o.id===id);
+ if(!old||c.activeContractId)return {ok:false as const,reason:'Equipment locked or operator unavailable'};
+ const next=applyCampaignKitRecipe(c,id,preset,carryMode);
+ if(next===c)return {ok:false as const,reason:'Unavailable equipment, stock, or physical carrying capacity'};
+ const member=next.operators.find(o=>o.id===id)!;
+ const burden=carriedEquipmentSummary(member.loadout,member.weaponConfiguration,{magazine:member.magazine,reserve:member.reserve,insertedMagazineId:member.loadedMagazineId,spareMagazines:member.magazines,medicalSupplies:member.medicalSupplies});
+ const stockDelta=Object.fromEntries((['wedges','flash','smoke','frag','door-charge','chem-light'] as const).map(k=>[k,(c.supplies[k]??0)-(next.supplies[k]??0)]).filter(([,n])=>n!==0));
+ return {ok:true as const,credits:c.funds-next.funds,stockDelta,burden,member,result:next};
+}
+export function quoteCampaignRoleRecipe(c:CampaignState,id:string,role:EquipmentRoleRecipe,carryMode?:'unified'){
+ const member=c.operators.find(o=>o.id===id);
+ const recipe=member?roleRecipe(member,role):null;
+ return recipe?quoteCampaignKitApplication(c,id,recipe,carryMode):{ok:false as const,reason:'Recipe unavailable'};
+}
+export function applyCampaignRoleRecipe(c:CampaignState,id:string,role:EquipmentRoleRecipe,carryMode?:'unified'):CampaignState{
+ const q=quoteCampaignRoleRecipe(c,id,role,carryMode);return q.ok?q.result:c;
 }
 export function deleteCampaignKitPreset(c:CampaignState,presetId:string):CampaignState{
  if(c.activeContractId||!c.kitPresets.some(p=>p.id===presetId))return c;
