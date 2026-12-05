@@ -25,8 +25,8 @@ test('generic order budgets do not debit unrelated orders or mutate actor state'
  assert.deepEqual([a,b],before);
 });
 test('foundation never enables incomplete equipment',()=>{
- for(const id of ['chem-light'])assert.equal(FIELD_ITEMS[id].usable,false);
- for(const id of ['flashbang','smoke','frag','door-charge'])assert.equal(FIELD_ITEMS[id].usable,true);
+ assert.equal(FIELD_ITEMS['zip-tie'].usable,false);
+ for(const id of ['flashbang','smoke','frag','door-charge','chem-light'])assert.equal(FIELD_ITEMS[id].usable,true);
 });
 
 test('exact-location consumption cannot silently use another carrier or mutate the original',()=>{

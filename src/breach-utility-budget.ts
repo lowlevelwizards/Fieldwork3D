@@ -49,3 +49,9 @@ export function availableChargeOrders(actor:{equipment?:EquipmentLoadout;plan:re
  return Math.max(0,fieldQuantity(actor.equipment.fieldInventory??initialFieldInventory(actor.equipment),'door-charge')-
   actor.plan.filter(n=>n.kind==='tool'&&n.toolMethod==='prepare-charge').length);
 }
+
+export function availableMarkerOrders(actor:{equipment?:EquipmentLoadout;plan:readonly {kind:string;toolMethod?:string}[]}):number{
+ if(!actor.equipment||!FIELD_ITEMS['chem-light'].usable)return 0;
+ return Math.max(0,fieldQuantity(actor.equipment.fieldInventory??initialFieldInventory(actor.equipment),'chem-light')-
+  actor.plan.filter(n=>n.kind==='tool'&&n.toolMethod==='mark-location').length);
+}

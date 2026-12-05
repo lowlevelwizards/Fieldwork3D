@@ -1,5 +1,5 @@
 import {throwableItem,throwableLabel,type ThrowableItem} from './breach-utility-kind.ts';
-import {availableFlashOrders,availableThrowableOrders,availableWedgeOrders,availableChargeOrders} from './breach-utility-budget.ts';
+import {availableFlashOrders,availableThrowableOrders,availableWedgeOrders,availableChargeOrders,availableMarkerOrders} from './breach-utility-budget.ts';
 import {advanceSmokeRegions,smokeObscures,type SmokeRegion} from './breach-utility-smoke.ts';
 import {deployedCarryLocation,unifiedPrimaryReloadIndex,exchangeUnifiedMagazine,consumeUnifiedShells,unifiedShellAccess,unifiedSecondaryAccess} from './equipment-unified-deployed.ts';
 import {operatingLeaves} from './breach-door-operating-modes.ts';
@@ -1185,10 +1185,17 @@ function pairedLeaves(s:Session,door:Door):Door[]{
  return operatingLeaves(s.doors,door);
 }
 /** Specialized entry equipment uses the existing door reach/plan system. */
+export function planInformationMarker(s:Session,id:string,nodeId?:number):boolean{
+ const a=party(s,id);if(!a||!canEdit(s)||availableMarkerOrders(a)<1)return false;
+ const index=nodeId===undefined?a.plan.length-1:a.plan.findIndex(n=>n.id===nodeId);
+ if(nodeId!==undefined&&index<0)return false;
+ const p=index>=0?a.plan[index].p:a.p;
+ return edit(s,a,()=>{a.plan.splice(index+1,0,{id:s.nextId++,kind:'tool',p:clone(p),toolMethod:'mark-location'});});
+}
 export function planEntryTool(s:Session,id:string,doorId:string,
  method:EntryTool,nodeId?:number):boolean{
  const a=party(s,id),door=s.doors.find(d=>d.id===doorId);
- if(!a||!door||!canEdit(s)||!doorKnown(s.intel,doorId)||
+ if(method==='mark-location'||!a||!door||!canEdit(s)||!doorKnown(s.intel,doorId)||
   !canUseEntryTool(a.equipment,method)||
   !entryToolVerdict(knownEntryDoor(s.intel,door,liveVisibility(s,doorCenter(door))),method).allowed||
   (method==='wedge'&&availableWedgeOrders(a)<1)||
@@ -1910,7 +1917,7 @@ function observe(s:Session){
     s.seconds-s.intelObservedAt>=.14;
   if(updateGround){
     observeIntel(s.intel,s.site,s.doors,p=>liveVisibility(s,p),
-      sessionWorldGeometry(s));
+      sessionWorldGeometry(s),s.seconds);
     s.intelObservedAt=s.seconds;
     // For an actual rescue person, distinguish the ORIGINAL briefing spot
     // from their last genuinely observed location. A fleeing subject can

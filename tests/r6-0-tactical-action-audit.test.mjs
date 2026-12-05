@@ -52,7 +52,7 @@ test('R6.0 inventories every authored kind and subtype exactly once',()=>{
  assert.deepEqual(report.contextActions,[...R60_CONTEXT_COMMANDS].sort());
  assert.deepEqual(report.methods,R60_METHODS);
  assert.deepEqual(report.methods.door,['open','close','kick','hold']);
- assert.equal(report.methods.tool.length,8);
+ assert.equal(report.methods.tool.length,10);
  assert.deepEqual(R60_PALETTE_ONLY,['ctxWatch']);
  assert.equal(new Set(report.declared.kinds).size,15);
  assert.equal(new Set(report.declared.interactions).size,25);

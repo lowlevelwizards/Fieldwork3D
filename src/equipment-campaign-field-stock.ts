@@ -57,7 +57,7 @@ export function quoteCampaignFieldStockChange(c:CampaignState,
    cuffsIssued=Math.max(0,delta);cuffsReturned=Math.max(0,-delta);
   }
  }
- for(const key of ['smoke','frag','door-charge'] as const){
+ for(const key of ['smoke','frag','door-charge','chem-light'] as const){
   const delta=count(after,key)-count(before,key),current=stock[key]??0;
   if(!integer(current)||current>FIELD_STOCK_LIMIT||delta>current||current-delta>FIELD_STOCK_LIMIT)
    return {ok:false,reason:'INSUFFICIENT OR INVALID HQ '+key.toUpperCase()+' STOCK'};
@@ -88,7 +88,7 @@ export type FieldRefillQuote={
  cuffsWanted:number;cuffsIssued:number;cuffsShort:number;
  /** Insufficient pouch capacity can block an issue even with HQ stock. */
  blockedByCarry:boolean;
- utilities?:Record<'smoke'|'frag'|'door-charge',{wanted:number;issued:number;short:number}>;
+ utilities?:Record<'smoke'|'frag'|'door-charge'|'chem-light',{wanted:number;issued:number;short:number}>;
 };
 function desiredLocations(target:FieldInventory,
  id:FieldItemId):FieldCarryLocation[]{
@@ -150,8 +150,8 @@ export function replenishCampaignFieldPieces(c:CampaignState,id:string,carryMode
    if(key==='wedges')wedgesIssued++;else cuffsIssued++;
   }
  }
- const utilities={smoke:{wanted:0,issued:0,short:0},frag:{wanted:0,issued:0,short:0},'door-charge':{wanted:0,issued:0,short:0}};
- for(const item of ['smoke','frag','door-charge'] as const){
+ const utilities={smoke:{wanted:0,issued:0,short:0},frag:{wanted:0,issued:0,short:0},'door-charge':{wanted:0,issued:0,short:0},'chem-light':{wanted:0,issued:0,short:0}};
+ for(const item of ['smoke','frag','door-charge','chem-light'] as const){
   const q=utilities[item],current=fieldQuantity(next,item),locations=desiredLocations(target,item);
   q.wanted=Math.max(0,locations.length-current);
   for(let i=0;i<q.wanted&&(stock[item]??0)>0;i++){
@@ -163,8 +163,8 @@ export function replenishCampaignFieldPieces(c:CampaignState,id:string,carryMode
   }
   q.short=q.wanted-q.issued;
  }
- const utilityQuote=utilities.smoke.wanted||utilities.frag.wanted||utilities['door-charge'].wanted?{utilities}:{};
- if(wedgesIssued===0&&cuffsIssued===0&&!utilities.smoke.issued&&!utilities.frag.issued&&!utilities['door-charge'].issued)
+ const utilityQuote=utilities.smoke.wanted||utilities.frag.wanted||utilities['door-charge'].wanted||utilities['chem-light'].wanted?{utilities}:{};
+ if(wedgesIssued===0&&cuffsIssued===0&&!utilities.smoke.issued&&!utilities.frag.issued&&!utilities['door-charge'].issued&&!utilities['chem-light'].issued)
   return {result:c,wedgesWanted,wedgesIssued,wedgesShort:wedgesWanted,
    cuffsWanted,cuffsIssued,cuffsShort:cuffsWanted,blockedByCarry,...utilityQuote};
  const updated:CampaignState={...c,supplies:stock,

@@ -1,3 +1,4 @@
+import {informationAge,informationVisible} from '../breach-information.ts';
 /** Roadmap 2 Stage 4: tactical command feedback and preview presentation.
  * The live simulation owns blocking, order feasibility and all mutations.
  */
@@ -115,6 +116,29 @@ export function createBreachTacticalFrameFeedbackController(config:{
     }
     tacticalFeedback.draw(feedbackDraw,p=>worldToScreen(p,7),
       performance.now(),preview,reducedMotion);
+    // Keep world markers intact; text is a bounded, non-overlapping live HUD layer.
+    // Newest visible report per door wins, never replay or future knowledge.
+    if(!replaying){
+      const labels:{x:number;y:number;w:number;h:number}[]=[];
+      const seenDoors=new Set<string>();
+      const reports=state.intel.information?.reports??[];
+      feedbackDraw.save();feedbackDraw.font='600 10px sans-serif';feedbackDraw.textAlign='center';
+      for(let i=reports.length-1;i>=0&&labels.length<8;i--){
+        const report=reports[i];
+        if(!informationVisible(report,state.seconds)||seenDoors.has(report.doorId))continue;
+        seenDoors.add(report.doorId);
+        const at=worldToScreen(report.p,24);
+        const label=report.clue+' · '+informationAge(report.at,state.seconds);
+        const w=feedbackDraw.measureText(label).width+12;
+        const box={x:at.x-w/2,y:at.y-21,w,h:16};
+        if(box.x<4||box.y<4||box.x+w>cssW-4||box.y+box.h>cssH-4)continue;
+        if(labels.some(b=>box.x<b.x+b.w+4&&box.x+box.w+4>b.x&&box.y<b.y+b.h+4&&box.y+box.h+4>b.y))continue;
+        labels.push(box);
+        feedbackDraw.fillStyle='rgba(27,30,30,.82)';feedbackDraw.fillRect(box.x,box.y,w,box.h);
+        feedbackDraw.fillStyle='#a1c9da';feedbackDraw.fillText(label,at.x,at.y-9);
+      }
+      feedbackDraw.restore();
+    }
     // Door badges use only player-known state. Personal replay has a separate
     // historical renderer and must never receive this live HUD annotation.
     if(!replaying)for(const door of state.doors){

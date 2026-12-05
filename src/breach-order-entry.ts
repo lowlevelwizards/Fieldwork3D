@@ -8,6 +8,7 @@ import type {PlanNode} from './breach-plan.ts';
 import {doorCenter,type Pt} from './breach-core.ts';
 import {doorReachable,doorApproach,lockpickReachable,lockpickApproach,markDoorLatchFailed}
  from './breach-door.ts';
+import {emptyInformation,markLocation,recordInspection,inspectionClue,MARK_SECONDS,MAX_INFORMATION_MARKERS} from './breach-information.ts';
 import {rememberDoorObservation} from './breach-intel.ts';
 import {entryToolVerdict} from './breach-entry-tools.ts';
 import {canUseEntryTool} from './equipment-entry-tools.ts';
@@ -36,6 +37,20 @@ export function createEntryOrderHandler(port:OrderExecutionPort){
   failOrder(s,a,n,reason,port.notify);
  return function executeEntryOrder(s:Session,a:TeamActor,n:PlanNode,dt:number):boolean{
   if(n.kind==='tool'){
+    if(n.toolMethod==='mark-location'){
+      const field=quoteDeployedFieldUse(a,'chem-light');
+      if(a.side!=='blue'||a.health<=0||!Number.isFinite(a.p.x)||!Number.isFinite(a.p.y)||!field.available||(s.intel.information?.markers.length??0)>=MAX_INFORMATION_MARKERS){
+        failCurrentOrder(s,a,n,'MARKER UNAVAILABLE');return true;
+      }
+      if(Math.hypot(a.p.x-n.p.x,a.p.y-n.p.y)>12){failCurrentOrder(s,a,n,'MARKER LOCATION NOT REACHED');return true;}
+      a.velocity=0;
+      if(s.seconds-a.lastHitAt<.35){a.actionTimer=0;return true;}
+      a.actionTimer+=dt;
+      if(a.actionTimer<MARK_SECONDS+field.accessSeconds)return true;
+      if(!spendDeployedFieldItem(a,'chem-light')){failCurrentOrder(s,a,n,'MARKER UNAVAILABLE');return true;}
+      markLocation(s.intel.information??=emptyInformation(),{id:s.nextEffectId++,authorId:a.id,at:s.seconds,p:a.p});
+      notify(s,a.name+' LOCATION MARKED');battleEvent(s,'interaction',a,a.p,'LOCATION MARKED');pop(a);return true;
+    }
     const door=s.doors.find(door=>door.id===n.doorId);
     const method=n.toolMethod;
     const field=method==='wedge'?quoteDeployedFieldUse(a,'wedge'):method==='prepare-charge'?quoteDeployedFieldUse(a,'door-charge'):null;
@@ -63,21 +78,27 @@ export function createEntryOrderHandler(port:OrderExecutionPort){
     }
     clearCurrentOrderIssue(a);a.velocity=0;rotate(a,angle(a.p,doorCenter(door)),dt);
     if(method!=='wedge'&&method!=='unwedge'&&!prepareHandsFree(a,dt,s))return true;
-    if(a.actionTimer===0){a.lastDoorAt=s.seconds;a.lastDoorId=door.id;
+    if(a.actionTimer===0&&method!=='inspect'){a.lastDoorAt=s.seconds;a.lastDoorId=door.id;
       a.lastDoorMethod='open';}
     // Tool retrieval from a backpack or inaccessible overflow is slower
     // than a belt mount. Wedge removal still uses the required tool.
     const access=field?field.accessSeconds:
       method==='pick'||method==='unwedge'||method==='activate-charge'?0:deployedEquipmentAccess(a,'utility');
-    if(a.unifiedCarry&&!Number.isFinite(access)){failCurrentOrder(s,a,n,'ENTRY TOOL STORAGE UNAVAILABLE');return true;}
+    if((a.unifiedCarry||method==='inspect')&&!Number.isFinite(access)){failCurrentOrder(s,a,n,'ENTRY TOOL STORAGE UNAVAILABLE');return true;}
     // A hit interrupts fine hand manipulation without consuming a tool.
-    if((method==='pick'||method==='prepare-charge'||method==='activate-charge')&&s.seconds-a.lastHitAt<.35){
+    if((method==='pick'||method==='prepare-charge'||method==='activate-charge'||method==='inspect')&&s.seconds-a.lastHitAt<.35){
       a.actionTimer=0;return true;
     }
     a.actionTimer+=dt;
     if(a.actionTimer<verdict.seconds+(Number.isFinite(access)?access:0))return true;
     let recovered=false;
-    if(method==='prepare-charge'){
+    if(method==='inspect'){
+      if(a.side!=='blue'){failCurrentOrder(s,a,n,'INSPECTION UNAVAILABLE');return true;}
+      const clue=inspectionClue(s.site,door);
+      recordInspection(s.intel.information??=emptyInformation(),{doorId:door.id,authorId:a.id,at:s.seconds,p:doorCenter(door),clue});
+      notify(s,a.name+' INSPECTION · '+clue);battleEvent(s,'interaction',a,doorCenter(door),'INSPECTION · '+clue);
+      pop(a);return true;
+    }else if(method==='prepare-charge'){
       if(!spendDeployedFieldItem(a,'door-charge')){failCurrentOrder(s,a,n,'UTILITY UNAVAILABLE');return true;}
       door.chargePrepared=true;
     }else if(method==='activate-charge'){
@@ -106,7 +127,7 @@ export function createEntryOrderHandler(port:OrderExecutionPort){
         markDoorLatchFailed(door);door.openedAt=s.seconds;
       }
     }
-    if(a.side==='blue'&&s.intel)rememberDoorObservation(s.intel,door);
+    if(a.side==='blue'&&s.intel)rememberDoorObservation(s.intel,door,s.seconds);
     s.objectRevision++;
     if(verdict.noise>0)hear(s,doorCenter(door),verdict.noise,method);
     const label=method==='prepare-charge'?'UTILITY PREPARED':method==='activate-charge'?'UTILITY COMPLETE':method.toUpperCase()+(method==='pick'?' · UNLOCKED':

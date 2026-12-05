@@ -1,3 +1,4 @@
+import {copyInformation,emptyInformation,type InformationState} from './breach-information.ts';
 import type {SessionWorldGeometry} from './breach-world-context.ts';
 /** 140: Player intelligence is not the same as physical world truth.
  * Architecture may be prebriefed; cover and moving objects are only known
@@ -18,6 +19,7 @@ export type IntelState={
  brokenDoorMemory?:Set<string>;
  /** Optional observed dynamic state; older frames remain valid. */
  doorToolMemory?:Map<string,DoorToolObservation>;
+ information?:InformationState;
 };
 /** Each live intel snapshot reads only its owning world. Weak binding
  * stays out of serialized fog/replay schemas and permits old sessions to GC.
@@ -74,7 +76,7 @@ export function initialIntel(mode:IntelMode,site:Site|undefined,
 /** Precomputed immutable sample order: no temporary numeric array per wall. */
 const SEGMENT_SAMPLES=[.25,.5,.75] as const;
 export function observeIntel(intel:IntelState,site:Site|undefined,
-  doors:Door[],visible:(p:Pt)=>boolean,world?:SessionWorldGeometry){
+  doors:Door[],visible:(p:Pt)=>boolean,world?:SessionWorldGeometry,at?:number){
  const walls=world?.walls??WALLS,cover=world?.cover??COVER;
  const observesSegment=(seg:Segment)=>{
    const dx=seg.b.x-seg.a.x,dy=seg.b.y-seg.a.y;
@@ -95,7 +97,7 @@ export function observeIntel(intel:IntelState,site:Site|undefined,
  });
  doors.forEach(d=>{
    if(observesSegment(d)){
-     rememberDoorObservation(intel,d);
+     rememberDoorObservation(intel,d,at);
    }
  });
  cover.forEach((o,i)=>{
@@ -133,7 +135,8 @@ export function discoverContactCover(intel:IntelState,at:Pt,reach=12,
 }
 export const wallKnown=(intel:IntelState,i:number)=>intel.walls.has(i);
 export const doorKnown=(intel:IntelState,id:string)=>intel.doors.has(id);
-export function rememberDoorObservation(intel:IntelState,door:Door){
+export function rememberDoorObservation(intel:IntelState,door:Door,at?:number){
+ if(at!==undefined&&Number.isFinite(at)) (intel.information??=emptyInformation()).doorObservedAt[door.id]=Math.floor(at);
  intel.doors.add(door.id);
  intel.doorMemory.set(door.id,door.openFraction??(door.open?1:0));
  const memory=intel.doorToolMemory??=new Map();
@@ -248,6 +251,7 @@ export const intelSnapshot=(intel:IntelState)=>({
  cover:[...intel.cover],rooms:[...intel.rooms],
  doorMemory:[...intel.doorMemory] as [string,number][],
  ...(intel.brokenDoorMemory?.size?{brokenDoorMemory:[...intel.brokenDoorMemory]}:{}),
+ ...(intel.information?{information:copyInformation(intel.information)}:{}),
  ...(intel.doorToolMemory?.size?{doorToolMemory:[...intel.doorToolMemory].map(([id,v])=>[id,{...v}] as [string,DoorToolObservation])}:{})
 });
 export function intelRestore(f:ReturnType<typeof intelSnapshot>):IntelState{
@@ -255,5 +259,6 @@ export function intelRestore(f:ReturnType<typeof intelSnapshot>):IntelState{
  cover:new Set(f.cover),rooms:new Set(f.rooms),
  doorMemory:new Map(f.doorMemory),
  ...(f.brokenDoorMemory?{brokenDoorMemory:new Set(f.brokenDoorMemory)}:{}),
+ ...(f.information?{information:copyInformation(f.information)}:{}),
  ...(f.doorToolMemory?{doorToolMemory:new Map(f.doorToolMemory.map(([id,v])=>[id,{...v}]))}:{})};
 }

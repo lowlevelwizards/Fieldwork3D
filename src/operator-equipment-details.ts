@@ -6,7 +6,7 @@ import {mapBoxPixelUV} from './rendering/pixel-materials.ts';
 import {consolidateVisualGroup} from './operator-visual-mesh-merge.ts';
 import {bakeGearGeometryAO} from './operator-baked-gear-ao.ts';
 
-type ToolType='utility-light'|'utility-breach'|'utility-pry'|'utility-cutter'|'utility-wedge';
+type ToolType='utility-camera'|'utility-light'|'utility-breach'|'utility-pry'|'utility-cutter'|'utility-wedge';
 export type OperatorEquipmentDetails={
  tools:Record<ToolType,THREE.Group>;
  medicalMark:THREE.Group;traumaHardware:THREE.Group;
@@ -72,9 +72,13 @@ export function createOperatorEquipmentDetails(medical:THREE.Mesh,
   'utility-light':group(tool),
   'utility-breach':group(tool),
   'utility-pry':group(tool),
+  'utility-camera':group(tool),
   'utility-cutter':group(tool),
   'utility-wedge':group(tool)
  } satisfies Record<ToolType,THREE.Group>;
+ // Chunky fictional inspection device; the visual does not implement optics.
+ box(tools['utility-camera'],dark,0,0,0,2.4,3.6,1.8);
+ box(tools['utility-camera'],fabric,0,1.4,.95,1.9,1.1,.5);
  // A short flashlight with a readable lens.
  const light=cylinder(tools['utility-light'],dark,0,0,0,1.1,6.2);
  light.rotation.z=Math.PI/2;

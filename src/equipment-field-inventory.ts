@@ -40,8 +40,8 @@ export const FIELD_ITEMS:Readonly<Record<FieldItemId,FieldItemDefinition>>={
   maxPerOperator:2,locations:['rig','backpack'],usable:true,
   description:'Finite fictional door utility; uses an abstract game-state interaction.'},
  'chem-light':{id:'chem-light',name:'Chem light',massKg:.04,spaces:1,
-  maxPerOperator:6,locations:['rig','belt','pocket','backpack'],usable:false,
-  description:'Reserved for persistent scene marking.'}
+  maxPerOperator:6,locations:['rig','belt','pocket','backpack'],usable:true,
+  description:'Finite persistent game annotation; does not confirm room safety or reveal contacts.'}
 };
 export type FieldStack={itemId:FieldItemId;quantity:number;location:FieldCarryLocation};
 export type FieldInventory={version:1;stacks:FieldStack[]};

@@ -167,7 +167,7 @@ export type CampaignState={
  history:CampaignReport[];journal:CareerEvent[];appliedResults:string[];
  /** Cumulative, symmetric career links survive the bounded report archive. */
  serviceLinks?:ServiceLink[];
- supplies:{medical:number;ammo:number;flash:number;wedges:number;cuffs:number;smoke?:number;frag?:number;'door-charge'?:number};regionalPressure:Record<string,number>;
+ supplies:{medical:number;ammo:number;flash:number;wedges:number;cuffs:number;smoke?:number;frag?:number;'door-charge'?:number;'chem-light'?:number};regionalPressure:Record<string,number>;
  inventory:{attachments:Record<string,number>;serializedWeapons?:SerializedWeapon[];catalogVersion?:1};
  kitPresets:EquipmentPreset[];
  /** Optional v0.1 rules; absent on legacy saves, preserving their semantics. */
@@ -460,19 +460,19 @@ export function readCampaign(raw:string|null):CampaignState|null{
   };});
   // Legacy saves have no separate HQ field stock; don't invent reserves.
   const rawStock=c.supplies as CampaignState['supplies']&
-   {wedges?:unknown;cuffs?:unknown;smoke?:unknown;frag?:unknown;'door-charge'?:unknown};
+   {wedges?:unknown;cuffs?:unknown;smoke?:unknown;frag?:unknown;'door-charge'?:unknown;'chem-light'?:unknown};
   const validStock=(x:unknown):number|null=>
    x===undefined?0:typeof x==='number'&&Number.isInteger(x)&&
    x>=0&&x<=FIELD_STOCK_LIMIT?x:null;
   const wedges=validStock(rawStock.wedges),cuffs=validStock(rawStock.cuffs);
-  const smoke=validStock(rawStock.smoke),frag=validStock(rawStock.frag),chargeStock=validStock(rawStock['door-charge']);
-  if(wedges===null||cuffs===null||smoke===null||frag===null||chargeStock===null)return null;
+  const smoke=validStock(rawStock.smoke),frag=validStock(rawStock.frag),chargeStock=validStock(rawStock['door-charge']),markerStock=validStock(rawStock['chem-light']);
+  if(wedges===null||cuffs===null||smoke===null||frag===null||chargeStock===null||markerStock===null)return null;
   return reconcileCampaignWeaponOwnership({...c,squadIds:chosen,operators,inventory:{
       serializedWeapons:(c.inventory as {serializedWeapons?:unknown})?.serializedWeapons as SerializedWeapon[]|undefined,
        ...(c.inventory?.catalogVersion===1?{catalogVersion:1 as const}:{}),
      attachments:readAttachmentStock((c.inventory as {attachments?:unknown})?.attachments)},
     supplies:{...c.supplies,wedges,cuffs,
-     ...(rawStock.smoke!==undefined?{smoke}:{}),...(rawStock.frag!==undefined?{frag}:{}),...(rawStock['door-charge']!==undefined?{'door-charge':chargeStock}:{}),
+     ...(rawStock.smoke!==undefined?{smoke}:{}),...(rawStock.frag!==undefined?{frag}:{}),...(rawStock['door-charge']!==undefined?{'door-charge':chargeStock}:{}),...(rawStock['chem-light']!==undefined?{'chem-light':markerStock}:{}),
      flash:Number.isFinite(c.supplies.flash)?
      Math.max(0,Math.min(1000,Math.floor(c.supplies.flash))):4},
     kitPresets:readKitPresets((c as {kitPresets?:unknown}).kitPresets),
@@ -810,8 +810,8 @@ export function purchaseMedical(c:CampaignState):CampaignState{
  return {...c,funds:charge(c,cost),supplies:{...c.supplies,medical:c.supplies.medical+1}};
 }
 /** Paid finite HQ reserves. No issue/refill occurs until a separate action. */
-export function purchaseUtilityStock(c:CampaignState,key:'smoke'|'frag'|'door-charge'):CampaignState{
- const cost=150,quantity=2,current=c.supplies[key]??0;
+export function purchaseUtilityStock(c:CampaignState,key:'smoke'|'frag'|'door-charge'|'chem-light'):CampaignState{
+ const cost=key==='chem-light'?50:150,quantity=2,current=c.supplies[key]??0;
  if(c.activeContractId||!canSpend(c,cost)||!Number.isInteger(current)||current<0||current>FIELD_STOCK_LIMIT-quantity)return c;
  return {...c,funds:charge(c,cost),supplies:{...c.supplies,[key]:current+quantity}};
 }
