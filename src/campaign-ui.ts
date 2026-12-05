@@ -33,7 +33,7 @@ import {factionReference} from './faction-reference-catalog.ts';
 import {dispatchDepartmentView} from './dispatch-department-view.ts';
 import {catalogWeaponOfferings,catalogWeaponIssueOptions,ownedCatalogWeaponName}
  from './campaign-weapon-procurement.ts';
-import {SKILL_NAMES,canAffordCampaignPurchase,campaignRecruitCost,campaignRecruitBlock,campaignRecruitCandidate,
+import {SKILL_NAMES,campaignRecruitCost,campaignRecruitBlock,campaignRecruitCandidate,
  armorRepairCost,weaponServiceCost,campaignKitWeaponAvailable,campaignCatalogPresetIssueChoices}
  from './campaign-state.ts';
 import {initialArmorIntegrity} from './equipment-armor.ts';
