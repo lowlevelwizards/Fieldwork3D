@@ -69,3 +69,7 @@ export function shieldAllowsTask(state:ShieldState|undefined,task:ShieldHandTask
  if(!shieldIsHeld(state))return true;
  return !state?.transition&&(task==='move'||task==='voice'||task==='sidearm');
 }
+
+export function readShieldCommand(value:unknown):ShieldCommand|null{
+ return value==='raise'||value==='lower'||value==='set-down'||value==='retrieve'?value:null;
+}
