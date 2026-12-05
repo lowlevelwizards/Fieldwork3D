@@ -59,3 +59,15 @@ test('new Mission tabs explicitly separate future-site changes from camera setti
  assert.match(audit,/locator\('\[data-site-tab="environment"\]'\)\.click\(\)/);
  assert.match(audit,/locator\('\[data-site-tab="preferences"\]'\)\.click\(\)/);
 });
+
+test('visible Handover opts back into header hit testing without exposing hidden actions',()=>{
+ const flow=readFileSync(new URL('../src/breach-campaign-flow.ts',import.meta.url),'utf8');
+ assert.match(flow,/handover\.id='campaignHandoverButton'/);
+ assert.match(flow,/config\.handoverAnchor\.before\(handover\)/);
+ assert.match(css,/\.top\{[^}]*pointer-events:none/);
+ const rule=css.match(/\.top #campaignHandoverButton:not\(\[hidden\]\),\s*\.top #siteSettingsToggle\{([^}]+)\}/)?.[1]??'';
+ assert.match(rule,/pointer-events:auto/);
+ assert.match(rule,/min-height:42px/);
+ assert.match(rule,/min-width:42px/);
+ assert.match(css,/\.top #campaignHandoverButton\[hidden\]\{display:none!important\}/);
+});
