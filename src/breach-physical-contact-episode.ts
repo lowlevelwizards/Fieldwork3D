@@ -47,6 +47,8 @@ export type PhysicalContactEpisodeFacts=Readonly<{
  authoredAt:Pt;
  targetVisible:boolean;
  handLaneClear:boolean;
+ /** Optional narrower domain-specific reach; never enlarges the profile. */
+ contactReach?:number;
  /** The existing GO owner checks actual Session geometry and body occupancy.
   * This callback may not execute movement or commit an interaction.
   */
@@ -70,9 +72,11 @@ export function resolvePhysicalContactEpisode(f:PhysicalContactEpisodeFacts):
   return {kind:'blocked',distance:Infinity,reason:'invalid-geometry'};
  const profile=PHYSICAL_CONTACT_PROFILES[f.action];
  const range=distance(f.from,f.target);
+ const handReach=f.contactReach===undefined?profile.handReach:Math.min(profile.handReach,f.contactReach);
+ if(!Number.isFinite(handReach)||handReach<=3)return {kind:'blocked',distance:range,reason:'invalid-geometry'};
  if(!f.handLaneClear)
   return {kind:'blocked',distance:range,reason:'contact-obstructed'};
- if(range<=profile.handReach)return {kind:'ready',distance:range};
+ if(range<=handReach)return {kind:'ready',distance:range};
  if(range>profile.approachLimit)
   return {kind:'blocked',distance:range,reason:'out-of-approach'};
  if(profile.anchorLimit!==null&&
@@ -80,7 +84,7 @@ export function resolvePhysicalContactEpisode(f:PhysicalContactEpisodeFacts):
   return {kind:'blocked',distance:range,reason:'stale-target'};
  if(!f.targetVisible)
   return {kind:'blocked',distance:range,reason:'unobserved'};
- const goal=contactStandpointAtRadius(f.from,f.target,profile.standOff,
+ const goal=contactStandpointAtRadius(f.from,f.target,Math.min(profile.standOff,handReach-3),
   profile.offsets,f.canStand);
  if(goal)return {kind:'approach',distance:range,goal};
  return {kind:'blocked',distance:range,reason:'no-standpoint'};
