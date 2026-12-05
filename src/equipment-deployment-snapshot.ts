@@ -17,6 +17,7 @@ import {readEquipmentLoadout,equippedFlashCharges,equippedRestraintCharges,
 import {kitMedicalSupplies,normalizedMedicalSupplies,
  type FieldMedicalSupplies} from './equipment-medical-supplies.ts';
 import {issuedWedges} from './equipment-entry-tools.ts';
+import {initialShieldState} from './breach-shield-state.ts';
 import type {WeaponConfiguration} from './equipment-weapon-assemblies.ts';
 import {resolveCatalogConfiguration,starterWeaponPreset} from './breach-weapon-issue.ts';
 
@@ -93,6 +94,8 @@ export function applyDeploymentInventory(
 export function applyCapturedDeploymentInventory(actor:TeamActor,snapshot:DeploymentInventorySnapshot):void{
  actor.weapon=snapshot.weapon;
  actor.equipment=snapshot.equipment;
+ const shield=initialShieldState(snapshot.equipment.shield);
+ if(shield)actor.shieldState=shield;else delete actor.shieldState;
  actor.unifiedCarry=snapshot.unifiedCarry;
  actor.weaponConfiguration=snapshot.weaponConfiguration;
  actor.magazine=snapshot.magazine;
