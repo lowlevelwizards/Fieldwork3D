@@ -1,4 +1,4 @@
-import {initialShieldState,shieldIsHeld} from './breach-shield-state.ts';
+import {initialShieldState,shieldIsHeld,shieldImpactAccent} from './breach-shield-state.ts';
 import {presentOperatorShield} from './operator-shield-presentation.ts';
 import {liveUnifiedContent,liveUnifiedContentIsExposed,liveUnifiedAnchor,presentLiveUnifiedHandoff} from './operator-unified-carry-live.ts';
 import {sampleOperatorFootContacts,applyOperatorLegIK} from './breach-operator-lower-body.ts';
@@ -1640,7 +1640,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       const transition=shield!.transition;
       const phase=transition?clamp(transition.elapsed/transition.duration,0,1):0;
       const raised=transition?ready+(Number(transition.to==='ready')-ready)*phase:ready;
-      const requested=i===0?P(9,-8+raised*6,-3):P(3,-8,8);
+      const bump=shieldImpactAccent(shield,p.seconds);
+      const requested=i===0?P(9-bump*1.2,-8+raised*6-bump*.6,-3):P(3,-8,8);
       const solved=solveTwoBone(shoulder,requested,10,10,P(2,-8,sign*4),ARM_LIMITS);
       arm.bend.copy(solved.bendPlane);arm.outOfReach=!solved.reached;
       r.elbowSpread[i]=Math.max(0,sign*(solved.joint.z-shoulder.z));
@@ -2129,7 +2130,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     finalEquipment.attachmentOutputs);
   // Exactly one commit of the six validated, rig-local output stages.
   commitOperatorPoseOutput(r,p);
-  presentOperatorShield(r,shield,shieldHeld);
+  presentOperatorShield(r,shield,shieldHeld,p.seconds);
   commitOperatorSlingRibbon(r,p);
   // S6.1: one 3D Glock follows the finished firing wrist, not uncommitted IK.
   // The fixed-step fraction also gives deterministic replay and reversal.
