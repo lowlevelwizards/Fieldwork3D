@@ -1,6 +1,6 @@
 import {EQUIPMENT_ROLE_RECIPES,type EquipmentRoleRecipe} from '../../equipment-role-recipes.ts';
 import {quoteCampaignRoleRecipe} from '../../campaign-state.ts';
-import {fieldEquipmentPolicy,equipmentUtilityPolicy} from '../../equipment-utility-policy.ts';
+import {equipmentUtilityPolicy} from '../../equipment-utility-policy.ts';
 import {shieldServiceCost,shieldStockSummary,quoteShieldExchange} from '../../equipment-shields.ts';
 import {serviceCampaignShield,canAffordCampaignPurchase} from '../../campaign-state.ts';
 import {carriedEquipmentSummary} from '../../equipment-carried-burden.ts';
