@@ -1931,7 +1931,7 @@ export class TacticalScene3D{
           pelvisYaw:undefined,shotHeading:-Math.PI/2,
           velocity:0,stride:0,posture:'stand',injury:0,
           weapon:actor.weapon,weaponConfiguration:actor.weaponConfiguration,
-          equipment:actor.equipment,wardrobe:actor.wardrobe,
+          equipment:actor.equipment,wardrobe:actor.wardrobe,shieldState:actor.shieldState??null,
           appearanceSeed:actor.appearanceSeed,
           down:false,surrender:false,worldWeaponReleased:false,
           aiming:false,firing:false,aimBlend:0,recoil:0,
@@ -2994,7 +2994,7 @@ export class TacticalScene3D{
         traversalProgress:actor.traversal?
           actor.traversalElapsed/Math.max(.001,actor.traversal.duration):0,
         appearanceSeed:actor.appearanceSeed,
-        equipment:actor.equipment,wardrobe:actor.wardrobe,
+        equipment:actor.equipment,wardrobe:actor.wardrobe,shieldState:actor.shieldState??null,
         retentionTransition:actor.retentionTransition,
         transportCarrier:carrierTransport,transportedMode:transport?.mode,
          primaryGrounded:actor.groundedPrimaryId!=null,
