@@ -61,7 +61,7 @@ export function createMedicalOrderHandler(port:OrderExecutionPort){
         refreshCarriedBurden(a);refreshCarriedBurden(patient);
         notify(s,a.name+' RECOVERED '+transferred.toUpperCase());
         battleEvent(s,'interaction',a,patient.p,
-          a.name+' RECOVERED '+transferred.toUpperCase());
+          a.name+' RECOVERED '+transferred.toUpperCase(),{equipmentReceipt:{id:transferred,kind:'transferred'}});
       }
       pop(a);
     }
@@ -211,7 +211,7 @@ export function createMedicalOrderHandler(port:OrderExecutionPort){
         const name=armed?.name??(civil?.rescueTarget?'RESCUE PERSON':'CIVILIAN');
         const message=bleedingRate(patient.medical)>0?
           name+' — WOUND TREATED · STILL BLEEDING':name+' — BLEEDING CONTROLLED';
-        battleEvent(s,'interaction',a,patient.p,a.name+' TREATED '+message,{action:'medical-treatment',targetId:patient.id,contributorId:a.id});
+        battleEvent(s,'interaction',a,patient.p,a.name+' TREATED '+message,{action:'medical-treatment',targetId:patient.id,contributorId:a.id,equipmentReceipt:{id:supply,kind:'spent'}});
         notify(s,message);
       }
       // One authored treatment episode controls all currently treatable bleeding.
