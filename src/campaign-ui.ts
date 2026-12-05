@@ -1,3 +1,4 @@
+import {memberCarriedPayload} from './equipment-carried-burden.ts';
 import {quoteCampaignKitApplication} from './campaign-state.ts';
 import {carriedEquipmentSummary} from './equipment-carried-burden.ts';
 import {quoteCampaignSupplyPurchase} from './campaign-state.ts';
@@ -41,7 +42,7 @@ import {equipmentGameplaySummary,equipmentRoleHint} from './equipment-gameplay-r
 import {sharedService} from './campaign-history.ts';
 import {personnelProfile,personnelCompetencies,personnelStatus,personnelMedicalCompetency} from './campaign-personnel.ts';
 import {LOADOUT_SLOTS,itemsForSlot,itemDefinition} from './equipment-catalog.ts';
-import {totalEquipmentMass,loadMobilityDescription,loadMovementScale,
+import {totalEquipmentMass,
  type LoadoutSlot} from './equipment-loadouts.ts';
 import type {EquipmentPreviewFocus,EquipmentThumbnailTarget} from './equipment-preview.ts';
 import type {WardrobeOptions} from './operator-wardrobe-data.ts';
@@ -1000,7 +1001,8 @@ export class CampaignScreen{
    fact.append(node('strong','',String(count)),node('span','',label));
    stockButtons.push(fact);stock.append(fact);
   }
-  supplyPanel.append(createEquipmentReadinessPanel(c.squadIds.flatMap(id=>{const member=c.operators.find(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired');return member?[member]:[];}),{light:'unknown'},c.supplies.flash),stock);
+  supplyPanel.append(stock);
+   supplyPanel.append(createEquipmentReadinessPanel(c.squadIds.flatMap(id=>{const member=c.operators.find(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired');return member?[member]:[];}),{light:'unknown'},c.supplies.flash));
   const squadReplenish=node('section','campaign-squad-refill');
   squadReplenish.append(node('h3','','SQUAD REFILL · LIVE HQ STOCK'));
   const refillSummary=node('p','campaign-squad-refill-summary',
@@ -2006,7 +2008,7 @@ export class CampaignScreen{
    LOADOUT_SLOTS.filter(slot=>prior.slots[slot]!==person.loadout.slots[slot]):[];
   const changedWeapon=previouslyInArmory&&sameOperator&&prior?.operatorId===id&&
    prior.weapon!==person.weapon;
-  const gameplay=equipmentGameplaySummary(person.weapon,person.loadout,person.weaponConfiguration,person.skills.handling);
+  const gameplay=equipmentGameplaySummary(person.weapon,person.loadout,person.weaponConfiguration,person.skills.handling,memberCarriedPayload(person));
   const currentMass=gameplay.kg;
   const currentMobility=Math.round(gameplay.mobility*100);
   const committedKitChange=changedSlots.length>0||!!changedWeapon;
@@ -2721,7 +2723,7 @@ export class CampaignScreen{
   // Real physical stacks, magazines, and placement controls belong together.
   // Keep this existing validated authority outside the mobile presentation.
   const physicalEditor=createFieldGadgetEditor({
-   loadout:person.loadout,magazines:person.magazines,locked,
+   loadout:person.loadout,magazines:person.magazines,payload:memberCarriedPayload(person),locked,
    automatic:this.handlers.carryMode==='unified'?person:undefined,
    onInspectLocation:location=>this.preview?.highlightCarryLocation(location),
    onInspectItem:item=>{
