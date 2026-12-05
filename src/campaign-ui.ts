@@ -2293,8 +2293,7 @@ export class CampaignScreen{
   readiness.append(node('p','campaign-note',
    person.background+' · '+person.trait+' · '+person.missions+' OPERATIONS'));
   readiness.append(node('p','campaign-kit-metrics','MOBILITY · '+
-   loadMobilityDescription(person.loadout,person.weaponConfiguration)+' · '+
-   Math.round(loadMovementScale(person.loadout,person.weaponConfiguration)*100)+'% MOVEMENT SPEED'));
+   (currentMobility>=96?'LIGHT':currentMobility>=87?'STANDARD':currentMobility>=78?'HEAVY':'OVERLOADED')+' · '+currentMobility+'% MOVEMENT SPEED'));
   readiness.append(node('div','campaign-kit-metrics',
    'PRIMARY · '+person.weapon.toUpperCase()+
    '    /    MAGAZINE · '+person.magazine+
@@ -2723,7 +2722,7 @@ export class CampaignScreen{
   // Real physical stacks, magazines, and placement controls belong together.
   // Keep this existing validated authority outside the mobile presentation.
   const physicalEditor=createFieldGadgetEditor({
-   loadout:person.loadout,magazines:person.magazines,payload:memberCarriedPayload(person),locked,
+   loadout:person.loadout,magazines:person.magazines,locked,
    automatic:this.handlers.carryMode==='unified'?person:undefined,
    onInspectLocation:location=>this.preview?.highlightCarryLocation(location),
    onInspectItem:item=>{
@@ -3015,7 +3014,7 @@ export class CampaignScreen{
    openClothing=()=>{selectBenchSlot('top');};
    const gallery=this.equipmentWorkspace.mountGallery(id,{
     host:galleryRoot,sources:gallerySources,kit:person.loadout,weaponConfiguration:person.weaponConfiguration,handling:person.skills.handling,
-    magazines:person.magazines,locked,
+    magazines:person.magazines,payload:memberCarriedPayload(person),locked,
     renderModel:(slot,itemId)=>this.preview?.renderModelThumbnailAsync(thumbnailTarget(slot,itemId))??null,
     onAutoPack:()=>{
      const button=[...physicalEditor.querySelectorAll<HTMLButtonElement>('button')]
