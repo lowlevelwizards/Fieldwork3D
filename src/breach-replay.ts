@@ -65,6 +65,8 @@ export type ReplayActorFrame=ActorFrame & {
  secondarySwitch?:SecondarySwitchState;
  retentionTransition?:TeamActor['retentionTransition'];
  shieldState?:TeamActor['shieldState'];
+ /** Exact committed mobility; old films omit it. */
+ loadMovementScale?:number;
  transportContact?:TeamActor['transportContact'];
  groundedPrimaryId?:number|null;
  primaryPlacement?:TeamActor['primaryPlacement'];
@@ -217,6 +219,7 @@ export function snapshot(s:Session,seenGround?:string[],
       lastNoiseAt:a.lastNoiseAt,
       lastReportAt:a.side==='red'?a.lastReportAt:undefined,
       magazine:a.magazine,reserve:a.reserve,reload:a.reload,
+      ...(a.side==='blue'&&a.equipment?{loadMovementScale:a.loadMovementScale}:{}),
       groundedPrimaryId:a.groundedPrimaryId??null,
        primaryPlacement:a.primaryPlacement?{...a.primaryPlacement}:undefined,
        retentionTransition:a.retentionTransition?{...a.retentionTransition}:undefined,
@@ -628,6 +631,7 @@ export function applyReplayFrame(s:Session,f:ReplayFrame):void{
        primaryPlacement:copy.primaryPlacement?{...copy.primaryPlacement}:undefined,
        retentionTransition:copy.retentionTransition?{...copy.retentionTransition}:undefined,
        shieldState:readShieldState(copy.shieldState),
+       ...(typeof copy.loadMovementScale==='number'&&Number.isFinite(copy.loadMovementScale)?{loadMovementScale:Math.max(.72,Math.min(1,copy.loadMovementScale))}:{}),
        secondarySwitch:copy.secondarySwitch?{...copy.secondarySwitch}:initialSecondarySwitch(),
       unifiedCarry:copy.unifiedCarry?structuredClone(copy.unifiedCarry):undefined,
       secondaryReload:copy.secondaryReload?{...copy.secondaryReload}:null,
