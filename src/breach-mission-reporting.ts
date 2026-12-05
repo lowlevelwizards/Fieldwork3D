@@ -2,6 +2,7 @@
  * Reads authoritative Session evidence; does not mutate the simulation or
  * replay. Isolated from frame/render state to keep reporting truthful.
  */
+import {equipmentUseReceipts} from './equipment-use-receipts.ts';
 import type {Session} from './breach-game.ts';
 import {team,enemies} from './breach-session-selectors.ts';
 import {operationBrief,assessOperation,type OperationKind} from './breach-operations.ts';
@@ -52,6 +53,7 @@ export function missionText(s:Session){
 }
 export function debrief(s:Session){
   const own=deployedTeam(s);
+  const equipmentUse=equipmentUseReceipts(s.battleEvents,new Set(own.map(a=>a.id)));
   const operationOutcome=deriveOperationOutcome(s);
   const missingPersonRecovery=verifiedMissingPersonRecovery(s);
   const recoveredIntel=optionalIntelRecovered(s);
@@ -129,6 +131,7 @@ export function debrief(s:Session){
     extracted:operationOutcome.extractedOperatorIds.length,
   },true);
   return {result:s.phase,operationOutcome,interventionCounts,
+    ...(equipmentUse.length?{equipmentUse}:{}),
     ...(own.some(a=>a.shieldState)?{shieldProtection:own.flatMap(a=>a.shieldState?[{id:a.id,name:a.name,model:a.shieldState.issue.model,condition:a.shieldState.issue.condition,mode:a.shieldState.mode}]:[])}:{}),
     suspectCloseout:{deceased:allSuspects.filter(e=>captureVitalStatus(e)==='deceased').length,
       unsecuredSurrenders:allSuspects.filter(e=>e.health>0&&e.surrendered&&!e.restrained).length,
