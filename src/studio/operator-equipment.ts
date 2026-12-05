@@ -1,3 +1,5 @@
+import {createShieldEquipmentChoices} from '../ui/shield-equipment-choices.ts';
+import type {ShieldModel} from '../equipment-shields.ts';
 import {scheduleStudioThumbnails} from './thumbnail-scheduler.ts';
 import {confirmStudioAction} from './confirmation.ts';
 import {createEquipmentWorkspace} from '../ui/equipment-workspace.ts';
@@ -45,6 +47,7 @@ export type StudioEquipmentPorts=Readonly<{
  readOriginal?:(id:string)=>Member|null;
  resetAppearance?:(id:string)=>boolean;
  equip:(id:string,slot:LoadoutSlot,itemId:string)=>boolean;
+ shield?:Readonly<{quote:(id:string,model:ShieldModel|null)=>boolean;choose:(id:string,model:ShieldModel|null)=>boolean}>;
  clearOptional?:(id:string,slots?:readonly LoadoutSlot[])=>boolean;
  inspection?:boolean;
  identity?:Readonly<{rename:(id:string,name:string)=>boolean;color?:(id:string,color:string)=>boolean;reroll?:(id:string)=>boolean}>;
@@ -71,7 +74,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
  const expandedWeaponCatalog=new Set<string>();
  const secondaryBrowseMemory=new Map<string,{query:string;favoritesOnly:boolean;expanded:boolean}>();
  const secondaryScroll=new Map<string,number>();
- let secondaryOpen=false;
+ let secondaryOpen=false,shieldOpen=false;
  let secondaryTab:'models'|'finish'|'optic'|'light'='models';
  let mounted=false,held=true,identityFace=false,clothesOverride:boolean|null=null,inspectionPoseId:InspectionPoseId='low',inspectionAnimation=true;
  return (host,initial,actions:StudioWorkspaceActions)=>{
@@ -382,20 +385,31 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
     };
     const slots=group.slots.filter(s=>current.sources.has(s));
     const hasSecondary=group.id==='weapons'&&!!ports.secondary;
+    const hasShield=group.id==='armor'&&!!ports.shield;
     const hasCarry=(group.id==='weapons'||group.id==='equipment'||group.id==='gear')&&!!ports.carry;
-    subnav.hidden=slots.length<2&&!hasSecondary&&!hasCarry;
+    subnav.hidden=slots.length<2&&!hasSecondary&&!hasCarry&&!hasShield;
     if(!subnav.hidden)for(const s of slots){
-     const button=addSub(SLOT_NAMES[s]??s,()=>{if(s==='primary'&&secondaryOpen){secondaryOpen=false;workspace.retireGallery();gallery=null;showCategory();}else actions.selectCategory(s);},s);
-     if(s==='primary'&&secondaryOpen)button.setAttribute('aria-pressed','false');
+     const button=addSub(SLOT_NAMES[s]??s,()=>{if(s==='primary'&&secondaryOpen){secondaryOpen=false;workspace.retireGallery();gallery=null;showCategory();}else if(s==='armor'&&shieldOpen){shieldOpen=false;workspace.retireGallery();gallery=null;showCategory();}else actions.selectCategory(s);},s);
+     if(s==='primary'&&secondaryOpen||s==='armor'&&shieldOpen)button.setAttribute('aria-pressed','false');
     }
     if(hasSecondary&&ports.secondary){
      const choose=addSub('Secondary',()=>{if(!secondaryOpen){secondaryOpen=true;secondaryTab='models';workspace.retireGallery();gallery=null;showCategory();}});
      choose.dataset.secondaryTab='true';choose.setAttribute('aria-pressed',String(secondaryOpen));
     }
+    if(hasShield){const choose=addSub('Shields',()=>{if(!shieldOpen){shieldOpen=true;workspace.retireGallery();gallery=null;showCategory();}});choose.dataset.shieldTab='true';choose.setAttribute('aria-pressed',String(shieldOpen));}
     if(hasCarry)addSub('Carry',()=>openReference('carry'));
     if(ports.clearOptional&&!current.locked&&(group.id!=='weapons'||hasSecondary)){
      subnav.hidden=false;const clear=addSub('Clear category',()=>{confirmStudio('Clear '+group.label,'Required equipment and supplies are protected.',()=>{const ok=ports.clearOptional?.(id,slots);refresh();if(!ok)setNote('No removable items or incompatible remaining storage.');},()=>!referenceActive&&!comparing&&token===panelGeneration&&snapshot?.member.id===id&&!snapshot.locked);});clear.dataset.studioClearCategory=group.id;
     }
+   }
+   if(selected==='armor'&&shieldOpen&&ports.shield){
+    identityFace=false;syncClothes();preview?.focusOn('full');
+    if(tabs)tabs.hidden=true;if(itemPicker)itemPicker.hidden=true;if(appearanceHost)appearanceHost.hidden=true;
+    if(gallery){workspace.retireGallery();gallery=null;}
+    itemHost.hidden=false;itemHost.replaceChildren(createShieldEquipmentChoices(current.member.loadout.shield,{
+     locked:current.locked,canChoose:model=>!!ports.shield?.quote(id,model),
+     choose:model=>{if(disposed||current.locked||token!==panelGeneration)return;const ok=ports.shield?.choose(id,model);refresh();if(!ok)setNote('Shield issue unavailable.');}
+    }));return;
    }
    if(selected==='primary'&&secondaryOpen&&ports.secondary){
     identityFace=false;syncClothes();focusComponent(selected,'secondary');
@@ -627,6 +641,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   }
   function backFromEquipment():boolean{
    if(identityOpen){identityOpen=false;clothesOverride=null;drawerOverride=null;showCategory();return true;}
+   if(shieldOpen&&selected==='armor'){shieldOpen=false;workspace.retireGallery();gallery=null;showCategory();return true;}
    if(secondaryOpen&&selected==='primary'){secondaryOpen=false;workspace.retireGallery();gallery=null;showCategory();return true;}
    const c=activeAppearanceContext;
    if(c&&c.tab!=='items'){
@@ -639,7 +654,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   try{refresh();}catch(error){dispose();throw error;}
   return {update(next:StudioRoute){
    if(disposed)return;if(next.workspace!=='operators')throw new Error('Operator route required');
-   const changed=next.operatorId!==route.operatorId;if(changed)closeReference(undefined,false);if(changed||next.category!==route.category){identityOpen=false;setPopup(null);secondaryOpen=false;clothesOverride=null;identityFace=false;drawerOverride=null;}route=next;
+   const changed=next.operatorId!==route.operatorId;if(changed)closeReference(undefined,false);if(changed||next.category!==route.category){identityOpen=false;setPopup(null);secondaryOpen=false;shieldOpen=false;clothesOverride=null;identityFace=false;drawerOverride=null;}route=next;
    if(changed||comparing)refresh();else showCategory();
   },back(){const dialog=root.querySelector<HTMLDialogElement>('dialog[open]');if(dialog){dialog.close();return true;}if(popup){setPopup(null);return true;}if(referenceActive){closeReference();return true;}if(comparing){refresh();return true;}return backFromEquipment();},dispose};
  };
