@@ -498,10 +498,10 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 .fw-studio-equipment[data-panel-kind]:not([data-panel-kind=carry]) .fw-studio-reference-host{padding:4px 6px;display:grid;gap:6px;min-width:0}
 .fw-studio-equipment[data-panel-kind]:not([data-panel-kind=carry]) .fw-studio-equipment-preview{position:absolute;left:0;top:0;width:100%;height:100%;visibility:hidden;pointer-events:none}
 .fw-studio-equipment[data-panel-kind]:not([data-panel-kind=carry]) .fw-studio-view-controls{display:none}
-.fw-studio-equipment:has([data-library-view=inspect]){grid-template-rows:minmax(0,1fr) auto minmax(0,46%);gap:4px}
-.fw-studio-equipment:has([data-library-view=inspect]) .fw-studio-equipment-preview{position:relative;grid-column:1;grid-row:1;width:100%;height:100%;min-height:0;visibility:visible;pointer-events:auto}
-.fw-studio-equipment:has([data-library-view=inspect]) .fw-studio-view-controls{display:flex;grid-column:1;grid-row:2}
-.fw-studio-equipment:has([data-library-view=inspect]) .fw-studio-equipment-drawer{grid-column:1;grid-row:3}
+.fw-studio-equipment[data-panel-kind]:not([data-panel-kind=carry]):has([data-library-view=inspect]){grid-template-rows:minmax(0,1fr) auto minmax(0,46%);gap:4px}
+.fw-studio-equipment[data-panel-kind]:not([data-panel-kind=carry]):has([data-library-view=inspect]) .fw-studio-equipment-preview{position:relative;grid-column:1;grid-row:1;width:100%;height:100%;min-height:0;visibility:visible;pointer-events:auto}
+.fw-studio-equipment[data-panel-kind]:not([data-panel-kind=carry]):has([data-library-view=inspect]) .fw-studio-view-controls{display:flex;grid-column:1;grid-row:2}
+.fw-studio-equipment[data-panel-kind]:not([data-panel-kind=carry]):has([data-library-view=inspect]) .fw-studio-equipment-drawer{grid-column:1;grid-row:3}
 .fw-library-header{display:flex;align-items:center;gap:10px;min-height:44px;font:700 20px var(--fw-font-menu)}
 .fw-library-header button,.fw-library-tools button{width:44px;min-width:44px;min-height:44px;font-size:24px;line-height:1}
 .fw-library-tools{display:flex;gap:6px;justify-content:flex-end}
@@ -532,6 +532,21 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
 .fw-studio-library-content input[hidden]{display:none!important}
 .fw-studio-library-content h2,.fw-studio-library-content p{margin:0}
 @media(orientation:landscape) and (max-height:650px){
- .fw-studio-equipment:has([data-library-view=inspect]){grid-template-columns:minmax(0,1fr) minmax(0,46%);grid-template-rows:minmax(0,1fr) auto}
- .fw-studio-equipment:has([data-library-view=inspect]) .fw-studio-equipment-drawer{grid-column:2;grid-row:1/3}
+ .fw-studio-equipment[data-panel-kind]:not([data-panel-kind=carry]):has([data-library-view=inspect]){grid-template-columns:minmax(0,1fr) minmax(0,46%);grid-template-rows:minmax(0,1fr) auto}
+ .fw-studio-equipment[data-panel-kind]:not([data-panel-kind=carry]):has([data-library-view=inspect]) .fw-studio-equipment-drawer{grid-column:2;grid-row:1/3}
+}
+
+/* Keep the Library navigation visible independently of its scrolling contents. */
+.fw-studio-equipment[data-panel-kind]:not([data-panel-kind=carry]){grid-template-rows:auto minmax(0,1fr)}
+.fw-studio-equipment[data-panel-kind]:not([data-panel-kind=carry])>.fw-library-header{grid-column:1/-1;grid-row:1;padding:0 6px;border-bottom:1px solid var(--fw-panel-border)}
+.fw-studio-equipment[data-panel-kind]:not([data-panel-kind=carry])>.fw-studio-equipment-drawer{grid-row:2}
+.fw-library-header button{color:var(--fw-text);background:transparent;border:0}
+.fw-studio-equipment[data-panel-kind]:not([data-panel-kind=carry]):has([data-library-view=inspect]){grid-template-rows:auto minmax(0,1fr) auto minmax(0,39%)}
+.fw-studio-equipment[data-panel-kind]:not([data-panel-kind=carry]):has([data-library-view=inspect])>.fw-studio-equipment-preview{grid-row:2}
+.fw-studio-equipment[data-panel-kind]:not([data-panel-kind=carry]):has([data-library-view=inspect])>.fw-studio-view-controls{grid-row:3}
+.fw-studio-equipment[data-panel-kind]:not([data-panel-kind=carry]):has([data-library-view=inspect])>.fw-studio-equipment-drawer{grid-row:4}
+.fw-studio-equipment:has([data-library-view=inspect]) .fw-studio-library-tabs{display:none}
+@media(orientation:landscape) and (max-height:650px){
+ .fw-studio-equipment[data-panel-kind]:not([data-panel-kind=carry]):has([data-library-view=inspect]){grid-template-rows:auto minmax(0,1fr) auto}
+ .fw-studio-equipment[data-panel-kind]:not([data-panel-kind=carry]):has([data-library-view=inspect])>.fw-studio-equipment-drawer{grid-column:2;grid-row:2/4}
 }
