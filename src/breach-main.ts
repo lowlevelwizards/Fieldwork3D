@@ -572,7 +572,7 @@ function fallbackToTacticalPlan(error:unknown):void{
   cameraMode('plan2d');
   ({viewScale,ox,oy}=fitBreach2DView({cssW,cssH,zoom,panX,panY,bounds:state.site?.bounds}));
   fog2D.invalidate();
-  showUiHelp('3D RECOVERY · FLOOR PLAN ACTIVE · RETRY ISO IN VIEW SETTINGS',6500);
+  showUiHelp('3D RECOVERY · FLOOR PLAN ACTIVE · RETRY 3D OR OPEN MISSION OPTIONS',6500);
 }
 function turnCamera(shift:number){
   if(stage&&viewMode!=='plan2d'){
@@ -1839,6 +1839,22 @@ liveProfilerButton.addEventListener('click',event=>{
  syncLiveProfilerControl(open,runtimeLoop.isProfilerRecording());
 });
 ui.tacticalHud.append(liveProfilerButton);
+// Only present during an actual render failure. The existing settings flow
+// owns confirmed restart/new-site actions, so recovery never silently discards orders.
+const recoveryControls=document.createElement('div');
+recoveryControls.id='tacticalRenderRecovery';
+recoveryControls.setAttribute('role','group');
+recoveryControls.setAttribute('aria-label','Tactical rendering recovery');
+for(const [label,action] of [
+  ['RETRY 3D',()=>cameraMode('iso')],
+  ['MISSION OPTIONS',()=>{if(ui.siteSettings.hidden)ui.siteSettingsToggle.click();}]
+] as const){
+  const button=document.createElement('button');button.type='button';button.textContent=label;
+  button.addEventListener('pointerdown',event=>event.stopPropagation());
+  button.addEventListener('click',event=>{event.stopPropagation();action();});
+  recoveryControls.append(button);
+}
+ui.tacticalHud.append(recoveryControls);
 syncLiveProfilerControl(runtimeLoop.isProfilerVisible(),
  runtimeLoop.isProfilerRecording());
 stage?.canvas.addEventListener('webglcontextlost',()=>{

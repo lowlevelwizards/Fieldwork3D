@@ -2685,6 +2685,8 @@ export class TacticalScene3D{
     // E6.1: budget cold unseen-hostile kit/rig work across planning RAFs.
     // A newly visible actor always bypasses this and poses immediately.
     let coldPrewarmBuilt=0;
+    const tacticalLighting=!this.photoClean&&!replay&&!replayDisclosurePolicy&&
+      !bodycamAudition&&!physicalDirector?actorLightingLevels(s):null;
     for(const actor of s.operators){
       const visible=presentActor(s,actor,omniscient,replayDisclosurePolicy);
       // Hostile first-contact should not trigger a full rig, costume/lightmap,
@@ -2714,9 +2716,12 @@ export class TacticalScene3D{
       if(object.selectionRing){
         object.selectionRing.visible=visible&&!down&&!this.photoClean&&
           !replay&&!replayDisclosurePolicy&&!bodycamAudition&&!physicalDirector;
-        const recoveryCue=this.optionalEffectsFailed;
+        // A lighting-independent friendly cue survives both low light and
+        // optional compositor failure without revealing unknown geometry.
+        const recoveryCue=this.optionalEffectsFailed||(tacticalLighting?.get(actor.id)??1)<.40;
         const opacity=actor.id===selected?(recoveryCue?.48:.31):(recoveryCue?.23:.13);
-        object.selectionRing.material.opacity+=
+        if(this.firstFramePending)object.selectionRing.material.opacity=opacity;
+        else object.selectionRing.material.opacity+=
           (opacity-object.selectionRing.material.opacity)*(1-Math.exp(-12*Math.max(0,dt)));
       }
       object.status.visible=!this.photoClean&&object.root.visible&&
@@ -3756,8 +3761,8 @@ export class TacticalScene3D{
     // Outlines are drawn only for the exact currently disclosed rig roster.
     // World obstruction is sampled against presented architecture, not hidden
     // enemies or undiscovered props. No extra scene depth or shadow pass.
-    if(!this.photoClean&&!replay&&!replayDisclosurePolicy&&!bodycamAudition&&!physicalDirector){
-      const levels=actorLightingLevels(s);
+    if(tacticalLighting&&!this.optionalEffectsFailed){
+      const levels=tacticalLighting;
       camera.getWorldDirection(this.outlineDirection).negate();
       const walls:Segment[]=this.wallOwners.filter(w=>w.opacity>.45&&
         w.pieces.some(m=>m.visible&&(!m.parent||m.parent.visible))).map(w=>w.segment);
@@ -3776,7 +3781,7 @@ export class TacticalScene3D{
         const obstructed=operatorObstructed(p,actor.posture==='crouch'?26:38,
           ray,walls,cover,disclosed.filter(a=>a!==actor).map(a=>a.p),WALL_VISUAL_HEIGHT);
         const target=outlineStrength(actor.id===selected,obstructed,levels.get(actor.id)??1);
-        const previous=this.outlineOpacity.get(actor.id)??0;
+        const previous=this.outlineOpacity.get(actor.id)??target;
         const opacity=previous+(target-previous)*(1-Math.exp(-12*Math.max(0,dt)));
         present.add(actor.id);this.outlineOpacity.set(actor.id,opacity);
         if(opacity>.015)this.outlineActors.push({root:object.root,omit:object.flash,

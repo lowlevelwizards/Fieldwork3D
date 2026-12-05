@@ -47,7 +47,8 @@ test('heavy worldgen stays in a dedicated worker and final map is reused',()=>{
  assert.match(messages,/kind:'done'/);
  assert.match(worker,/generationMs:Math\.round\(performance\.now\(\)-started\)/);
  assert.match(loader,/stage\?\.applySite\(config\.getSession\(\)\.site\?\?null\)/);
- assert.match(main,/if\(!transition\.deferScene\)stage\?\.applySite/);
+ assert.match(main,/if\(!transition\.deferScene\)\{\s*try\{stage\?\.applySite\(state\.site\?\?null\);\}\s*catch\(error\)\{fallbackToTacticalPlan\(error\);\}/);
+ assert.match(loader,/try\{stage\?\.applySite\(config\.getSession\(\)\.site\?\?null\);\}\s*catch\(error\)\{[^}]*config\.onSceneFailure\(error\);stage=null;/);
 });
 
 test('worker cancellation, errors and startup timings are surfaced',()=>{

@@ -7,7 +7,7 @@ let browser;
 try{
  for(let i=0;i<120;i++){try{if((await fetch(origin)).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
  browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
- for(const blank of [false,true]){
+ for(const {blank,lighting} of [{blank:false,lighting:'day'},{blank:false,lighting:'night'},{blank:true,lighting:'blackout'}]){
   const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
   if(blank)await page.addInitScript(()=>{
    const original=WebGL2RenderingContext.prototype.readPixels;
@@ -16,7 +16,7 @@ try{
      return original.apply(this,args);
    };
   });
-  await page.goto(origin+'/?quick=1&seed=23',{waitUntil:'domcontentloaded'});
+  await page.goto(origin+'/?quick=1&seed=23&lighting='+lighting,{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>document.querySelector('#phase')?.textContent==='PLANNING'&&
    (document.querySelector('#breach3dCanvas')?.dataset.frameHealth==='readable'||
     document.documentElement.dataset.fieldworkRenderRecovery==='floor-plan'),null,{timeout:90000});
@@ -41,10 +41,15 @@ try{
    return colors.size>4;
   },null,{timeout:30000});
   if(await page.locator('#briefingPanel').isVisible())await page.locator('#briefingClose').click();
+  await page.locator('#tacticalRenderRecovery').waitFor({state:'visible',timeout:15000});
+  await page.getByRole('button',{name:'MISSION OPTIONS',exact:true}).click();
+  await page.locator('#siteSettings:visible').waitFor();
+  assert(await page.locator('#restart').isVisible(),'Recovery must expose existing mission restart');
+  await page.locator('#siteSettingsToggle').click();
   await page.locator('#play').click();
   await page.waitForFunction(()=>document.querySelector('#phase')?.textContent==='EXECUTING'&&
    document.querySelector('#clock')?.textContent!=='00:00',null,{timeout:30000});
-  console.log('Playable floor plan recovery PASS '+(blank?'blank framebuffer':'context loss'));
+  console.log('Playable floor plan recovery PASS '+lighting+' '+(blank?'blank framebuffer':'context loss'));
   await page.close();
  }
 }finally{await browser?.close();server.kill();}
