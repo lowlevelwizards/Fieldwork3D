@@ -1,3 +1,4 @@
+import {refreshCarriedBurden} from './equipment-carried-burden.ts';
 import {quoteUnifiedFieldContent,quoteUnifiedWedgeReturn,consumeUnifiedContent} from './equipment-unified-deployed.ts';
 /** L2.12F2: tactical use of a physically issued field consumable.
  * A TeamActor's existing live charge is the simulation authority. Its
@@ -12,7 +13,10 @@ import {FIELD_ITEMS,fieldQuantity,consumeFieldStackUnit,
 
 export type LiveFieldItem='flashbang'|'wedge'|'zip-tie'|'smoke'|'frag'|'door-charge'|'chem-light';
 type LiveFieldActor=Pick<TeamActor,
- 'equipment'|'spareMagazines'|'flashCharges'|'wedgeRemaining'|'restraintRemaining'|'unifiedCarry'>;
+ 'equipment'|'spareMagazines'|'flashCharges'|'wedgeRemaining'|'restraintRemaining'|'unifiedCarry'>&Partial<Pick<TeamActor,'weaponConfiguration'|'magazine'|'reserve'|'medicalSupplies'|'groundedPrimaryId'|'shieldState'|'loadMovementScale'>>;
+function refresh(actor:LiveFieldActor){
+ if(typeof actor.magazine==='number'&&typeof actor.reserve==='number'&&typeof actor.loadMovementScale==='number')refreshCarriedBurden(actor as TeamActor);
+}
 export type FieldUseQuote={
  available:boolean;accessSeconds:number;location:FieldCarryLocation|null;
  contentId?:string;
@@ -73,7 +77,7 @@ export function spendDeployedFieldItem(
  if(actor.unifiedCarry&&(!quote.contentId||!consumeUnifiedContent(actor,quote.contentId)))return false;
  actor.equipment={...actor.equipment,fieldInventory:next};
  if(key)actor[key]--;
- return true;
+ refresh(actor);return true;
 }
 /** An UNWEDGE physically returns one of the placed wedges to its owner.
  * No fresh supply is created: there must already be a real wedged door,
@@ -94,7 +98,7 @@ export function restoreDeployedWedge(actor:LiveFieldActor):boolean{
   if(row)row.quantity++;else stacks.push({itemId:'wedge',location:q.location,quantity:1});
   actor.equipment={...kit,fieldInventory:{version:1,stacks}};
   actor.unifiedCarry={...actor.unifiedCarry,manifest:q.manifest};
-  actor.wedgeRemaining++;return true;
+  actor.wedgeRemaining++;refresh(actor);return true;
  }
  const locations:readonly FieldCarryLocation[]=['belt','rig','pocket','backpack'];
  for(const location of locations){
@@ -106,7 +110,7 @@ export function restoreDeployedWedge(actor:LiveFieldActor):boolean{
   if(!fieldCarryReport(kit,actor.spareMagazines,candidate).valid)continue;
   actor.equipment={...kit,fieldInventory:candidate};
   actor.wedgeRemaining++;
-  return true;
+  refresh(actor);return true;
  }
  return false;
 }
