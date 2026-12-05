@@ -277,7 +277,7 @@ export function createShotResolver(ports:ShotResolverPorts){
   const shield=resolveShieldGameImpact(target.shieldState,{hit,
     facingContact:Math.cos(yaw-target.heading)<0,region,
     busy:!!target.carryingId||!!target.treatmentActive||target.reload>0||!!target.secondaryReload||!!target.traversal});
-  if(shield.stopped)target.shieldState=shield.state;
+  if(shield.stopped&&shield.state)target.shieldState={...shield.state,lastImpactAt:s.seconds};
   const protection=resolveArmorImpact({kit:target.equipment,region,
     incomingYaw:yaw,targetHeading:target.heading,
     penetration:weapon.penetration,severity:rawSeverity,
