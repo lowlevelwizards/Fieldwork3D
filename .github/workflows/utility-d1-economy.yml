@@ -1,0 +1,33 @@
+name: UT7 utility economy
+on:
+  pull_request:
+    paths:
+      - 'src/equipment-*.ts'
+      - 'src/campaign-state.ts'
+      - 'src/campaign-ui.ts'
+      - 'src/breach-*.ts'
+      - 'src/ui/campaign/**'
+      - 'src/ui/*readiness*.ts'
+      - 'src/ui/quick-play-configurator.ts'
+      - 'src/ui/shield-equipment-choices.ts'
+      - 'src/ui/campaign-pre-go-prep.ts'
+      - 'src/secondary-reload-commit.ts'
+      - 'tests/utility-d1-economy.test.mjs'
+      - '.github/workflows/utility-d1-economy.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ut7-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  economy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: node --experimental-strip-types --test tests/utility-d1-economy.test.mjs tests/utility-c2-shield-foundation.test.mjs tests/equipment-12-flash-supply.test.mjs tests/equipment-07-encumbrance.test.mjs tests/equipment-20-13-assembly-mass.test.mjs tests/equipment-mission-field-reconciliation.test.mjs tests/loadout-f5-campaign-squad-refill.test.mjs
+      - run: npm run build
