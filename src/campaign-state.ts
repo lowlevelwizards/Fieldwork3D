@@ -1,3 +1,4 @@
+import {reconcileMedicalReceipts} from './equipment-medical-supplies.ts';
 import {roleRecipe,type EquipmentRoleRecipe} from './equipment-role-recipes.ts';
 import {carriedEquipmentSummary} from './equipment-carried-burden.ts';
 import {supplyOfferQuote,type SupplyOfferKey} from './equipment-supply-offers.ts';
@@ -545,6 +546,8 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
    detail:casualties.has(id)?
      'Missing after '+contract.title+'; fate unconfirmed':
      'Not recovered at extraction during '+contract.title});
+ const issuedParticipants=c.operators.filter(o=>participants.has(o.id)&&o.status!=='lost'&&o.status!=='retired');
+ const medicalReceipts=reconcileMedicalReceipts(issuedParticipants.map(o=>({id:o.id,before:o.medicalSupplies,capacity:kitMedicalSupplies(o.loadout),raw:r.medicalRemaining?.[o.id]})));
  let recoveredShields:ShieldIssue[]|undefined;
  const operators=c.operators.map(o=>{
   if(o.status==='lost'||o.status==='retired')return o;
@@ -574,7 +577,9 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
      loadout={...o.loadout};delete loadout.shield;
     }
    }
-   return {...o,loadout,status:'lost' as const,missingSinceOperationId:undefined,
+   const field=reconcileCampaignFieldInventory(loadout,o.magazines,r.fieldRemaining?.[o.id]);
+   if(field)loadout={...loadout,fieldInventory:field};
+   return {...o,loadout,medicalSupplies:medicalReceipts.get(o.id)??o.medicalSupplies,status:'lost' as const,missingSinceOperationId:undefined,
     confirmedDeathOperationId:r.id,confirmedDeathDay:c.day,recoveryDays:0,injuries:3,
     missions:o.missions+1,successful:o.successful+(r.outcome==='success'?1:0)};
   }
@@ -596,9 +601,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
    // veteran until a future verified recovery pathway exists.
    ...(unrecoveredCasualty?{
       status:'lost' as const,missingSinceOperationId:r.id}:{}),
-   medicalSupplies:r.medicalRemaining?.[o.id]?
-   normalizedMedicalSupplies(r.medicalRemaining[o.id],kitMedicalSupplies(o.loadout)):
-   o.medicalSupplies,missions:o.missions+1,
+   medicalSupplies:medicalReceipts.get(o.id)??o.medicalSupplies,missions:o.missions+1,
    successful:o.successful+(r.outcome==='success'?1:0),
    // Exactly one day passes at settlement; severity comes from physical
    // custody and real end-state triage, never narrative-only reports.
@@ -638,8 +641,8 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   return performance?{...withKit,armorCondition:missionArmorCondition(
    o.armorCondition,performance,initialArmorIntegrity(o.loadout))}:withKit;
  });
- const survivors=operators.filter(o=>participants.has(o.id)&&o.status!=='lost'&&o.status!=='retired');
- const transferBatch=reconcileSquadFieldTransfers(survivors.map(o=>({id:o.id,saved:c.operators.find(old=>old.id===o.id)!.loadout,magazines:o.magazines,raw:r.fieldRemaining?.[o.id]})));
+ const settledParticipants=operators.filter(o=>issuedParticipants.some(before=>before.id===o.id));
+ const transferBatch=reconcileSquadFieldTransfers(settledParticipants.map(o=>({id:o.id,saved:c.operators.find(old=>old.id===o.id)!.loadout,magazines:o.magazines,raw:r.fieldRemaining?.[o.id]})));
  const milestones=[
   {key:'5-operations',label:'Five Operations',test:(o:CampaignOperator)=>o.missions>=5},
   {key:'10-operations',label:'Ten Operations',test:(o:CampaignOperator)=>o.missions>=10},
