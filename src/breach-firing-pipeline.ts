@@ -512,7 +512,7 @@ function fire(s:Session,a:TeamActor,dt:number){
     a.secondarySwitch.fraction>=1?
     a.equipment?.secondary:undefined;
   const sidearm=!!sidearmKit?.weapon;
-  if(!shieldAllowsTask(a.shieldState,sidearm?'sidearm':'primary')){a.aim=0;a.aimSideTarget=0;return;}
+  if(a.plan[0]?.interaction==='shield-control'||!shieldAllowsTask(a.shieldState,sidearm?'sidearm':'primary')){a.aim=0;a.aimSideTarget=0;return;}
   if(hasGroundedPrimary(a)&&!sidearm){a.aim=0;a.aimSideTarget=0;return;}
   // During any incomplete transfer, never fire an invisible rifle or an
   // unheld pistol. A completed draw now follows the SAME firing pipeline.
