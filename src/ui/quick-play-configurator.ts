@@ -220,7 +220,9 @@ export function createQuickPlayConfigurator(options:{
   })),selected.id,id=>{selectedSquadMember=id;renderSquadPrep();}));
   const hint=node('p','fw-quick-config-intro',
    'Ready this squad before generating a mission. Changes apply to the next Quick Play operation.');
-  squadContent.append(hint);
+  squadContent.append(hint,createEquipmentReadinessPanel(members));
+  const load=carriedEquipmentSummary(selected.loadout,selected.weaponConfiguration,{magazine:selected.magazine,reserve:selected.reserve,insertedMagazineId:selected.loadedMagazineId,spareMagazines:selected.magazines});
+  squadContent.append(node('small','campaign-note',load.kg.toFixed(1)+' kg issued · '+Math.round(load.mobility*100)+'% mobility'));
   const illumination=node('section','fw-quick-config-grid');
   const roster=options.getRoster();
   const choice=(label:string,current:string,rows:readonly (readonly [string,string])[],can:(value:string)=>boolean,apply:(value:string)=>boolean)=>{
