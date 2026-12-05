@@ -261,6 +261,7 @@ try{
    'Quick Play keeps its new selection and editor in sync');
   await page.evaluate(()=>window.quickPlayCarrySmoke.close());
   const copy=page.locator('#carryLayoutCopySmoke');
+  await copy.getByText('SQUAD COPY · GADGETS & CARRY LAYOUT',{exact:true}).click();
   const oldMags=await page.evaluate(()=>window.layoutCopySmoke.target());
   await copy.getByLabel('Operator to copy gadgets to').selectOption('moss');
   await copy.getByRole('button',{name:'Preview carrying layout copy to selected operator'}).click();
