@@ -1,3 +1,4 @@
+import {refreshCarriedBurden} from './equipment-carried-burden.ts';
 import {resolveShieldGameImpact} from './breach-shield-impact.ts';
 import {hardWindowCoveringsBlockRay} from './breach-window-covering-optics.ts';
 import {metalImpactNormal} from './breach-impact-surface.ts';
@@ -217,6 +218,7 @@ export function createShotResolver(ports:ShotResolverPorts){
     a.equipment={...a.equipment!,secondary:{...pistol!,
       loadedRounds:pistol!.loadedRounds-1}};
   }else a.magazine--;
+  if(a.side==='blue')refreshCarriedBurden(a);
   a.shots++;a.burstCount=proposedBurst;
    if(mode==='point')a.pointShots++;else a.aimedShots++;
   a.lastShotAt=s.seconds;
