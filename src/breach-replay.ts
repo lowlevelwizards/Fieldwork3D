@@ -1,3 +1,4 @@
+import {readShieldState} from './breach-shield-state.ts';
 import {normalizeWindowCovering} from './breach-window-coverings.ts';
 import {sessionWorldGeometry,invalidateSessionWorldGeometry,publishSessionCoverToActiveSite} from './breach-world-context.ts';
 /** Build 090–091: deterministic mission film, independent of the live motor.
@@ -626,7 +627,7 @@ export function applyReplayFrame(s:Session,f:ReplayFrame):void{
       groundedPrimaryId:copy.groundedPrimaryId??null,
        primaryPlacement:copy.primaryPlacement?{...copy.primaryPlacement}:undefined,
        retentionTransition:copy.retentionTransition?{...copy.retentionTransition}:undefined,
-       shieldState:copy.shieldState?structuredClone(copy.shieldState):undefined,
+       shieldState:readShieldState(copy.shieldState),
        secondarySwitch:copy.secondarySwitch?{...copy.secondarySwitch}:initialSecondarySwitch(),
       unifiedCarry:copy.unifiedCarry?structuredClone(copy.unifiedCarry):undefined,
       secondaryReload:copy.secondaryReload?{...copy.secondaryReload}:null,
