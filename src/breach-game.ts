@@ -390,6 +390,8 @@ export type ShotEvent={
   impactFixture?:string;
   impactNX?:number;impactNY?:number;impactNZ?:number;
   hitRegion?:WoundRegion;
+  /** Explicit resolved game shield outcome; absent in old recordings. */
+  shieldStopped?:true;
   /** Optional, non-authoritative V4 forensic shadow; never drives damage. */
   hitAnatomy?:import('./breach-hit-anatomy.ts').HitAnatomyV1;
   downPose?:FallPose;
