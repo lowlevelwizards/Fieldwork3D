@@ -11,8 +11,8 @@ import {matchingFamilyPreset} from '../../equipment-weapon-families.ts';
 import {itemsForSlot,itemDefinition} from '../../equipment-catalog.ts';
 import {operationalFieldItems,fieldItemEligible} from '../utility-preparation.ts';
 import {FIELD_ITEMS,initialFieldInventory,fieldQuantity,replaceFieldQuantity,type FieldInventory} from '../../equipment-field-inventory.ts';
-import {issuedNightVision,loadMovementScale,totalEquipmentMass,type NightVisionModel,type LoadoutSlot} from '../../equipment-loadouts.ts';
-import {equipmentRoleHint,equipmentKitHint} from '../../equipment-gameplay-role.ts';
+import {issuedNightVision,loadMovementScale,type NightVisionModel,type LoadoutSlot} from '../../equipment-loadouts.ts';
+import {equipmentRoleHint} from '../../equipment-gameplay-role.ts';
 import {quoteCampaignOperatorRefill} from '../../equipment-campaign-squad-refill.ts';
 import {GLOCK_APPEARANCE_REFERENCES,type GlockAppearanceId} from '../../weapons/geometry/glock-family-silhouettes.ts';
 import {SECONDARY_CAPACITY,secondaryRoundTotal,SECONDARY_MASS_KG} from '../../secondary-equipment.ts';
@@ -289,7 +289,8 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
  quantities.append(quantityGrid);
  root.append(grid);
  if(quantityGrid.childElementCount)root.append(quantities);
- root.append(node('small','campaign-note',totalEquipmentMass(p.loadout,p.weaponConfiguration).toFixed(1)+' kg · '+equipmentKitHint(p.weapon,p.loadout,p.weaponConfiguration,p.skills.handling)));
+ const burden=carriedEquipmentSummary(p.loadout,p.weaponConfiguration,{magazine:p.magazine,reserve:p.reserve,spareMagazines:p.magazines,medicalSupplies:p.medicalSupplies});
+ root.append(node('small','campaign-note',burden.kg.toFixed(1)+' kg issued · '+Math.round(burden.mobility*100)+'% mobility · '+equipmentRoleHint(p.weapon)));
  if(locked)root.append(node('p','campaign-note','Equipment locked during active deployment.'));
  return root;
 }
