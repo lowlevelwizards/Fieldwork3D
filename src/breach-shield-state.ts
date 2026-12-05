@@ -66,8 +66,9 @@ export type ShieldHandTask='move'|'voice'|'sidearm'|'primary'|'reload'|'two-hand
 /** Shared, non-ballistic compatibility contract. Actual action dispatch and
  * pose ownership must consume this before any shield is selectable in play. */
 export function shieldAllowsTask(state:ShieldState|undefined,task:ShieldHandTask):boolean{
+ if(state?.transition)return false;
  if(!shieldIsHeld(state))return true;
- return !state?.transition&&(task==='move'||task==='voice'||task==='sidearm');
+ return (task==='move'||task==='voice'||task==='sidearm');
 }
 
 export function readShieldCommand(value:unknown):ShieldCommand|null{
