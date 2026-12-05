@@ -136,8 +136,8 @@ function recordCompletedOperation(){
     criticalIds:stats.criticalCasualties.map(careerId),
     deceasedIds:stats.deceasedCasualties.map(careerId),
     evacuatedIds:stats.evacuatedCasualties.map(careerId),
-    shieldRemaining:Object.fromEntries(members.flatMap(a=>a.shieldState?
-     [[careerId(a.id),a.shieldState.mode==='grounded'&&!state.handoverCompleted?null:{...a.shieldState.issue}]]:[])),
+    ...(members.some(a=>a.shieldState)?{shieldRemaining:Object.fromEntries(members.flatMap(a=>a.shieldState?
+     [[careerId(a.id),a.shieldState.mode==='grounded'&&!state.handoverCompleted?null:{...a.shieldState.issue}]]:[]))}:{}),
     secondaryRemaining:Object.fromEntries(members.flatMap(a=>a.equipment?.secondary?.weapon?
      [[careerId(a.id),structuredClone(a.equipment.secondary)]]:[])),
     medicalRemaining:Object.fromEntries(members.map(a=>[
