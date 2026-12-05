@@ -130,6 +130,7 @@ export function replayArchiveAnatomyIsValid(shots:unknown):boolean{
  for(const raw of shots){
    if(!raw||typeof raw!=='object')return false;
    const shot=raw as Partial<RecordedShot>;
+   if(shot.shieldStopped!==undefined&&(shot.shieldStopped!==true||!shot.hit||shot.surface!=='metal'||!Number.isFinite(shot.healthBefore)||shot.healthBefore!==shot.healthAfter||shot.hitAnatomy!==undefined||shot.hitRegion!==undefined))return false;
    if(shot.hitAnatomy===undefined)continue;
    if(!shot.hit||!validHitAnatomy(shot.hitAnatomy,shot.hitRegion))
      return false;
