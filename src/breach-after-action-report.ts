@@ -52,8 +52,8 @@ export const canonicalDistanceMeters=(worldUnits:number):number|null=>
 export function shotOutcome(s:Pick<RecordedShot,
   'hit'|'healthBefore'|'healthAfter'|'surface'|'shieldStopped'>):ShotOutcome{
   if(!s.hit)return 'miss';
-  if(s.shieldStopped&&s.healthBefore===s.healthAfter)return 'shield-stopped';
   if(!finite(s.healthBefore)||!finite(s.healthAfter))return 'hit-unknown';
+  if(s.shieldStopped===true&&s.surface==='metal'&&s.healthBefore===s.healthAfter)return 'shield-stopped';
   if(s.healthAfter<s.healthBefore)return 'damaging';
   // A zero-health-change result alone does not prove armor protection.
   return s.surface==='metal'?'armor-stopped':'non-damaging';
