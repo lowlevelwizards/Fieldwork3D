@@ -472,8 +472,8 @@ export function createTacticalPaletteController(config:{
     routeEndCivilianActions?nearestContextCivilian(
       focusedCivilians,at,mode,state.mission,
       p=>liveVisibility(state,p),
-      (from,to)=>sweptBodyClear(from,to,state.doors,
-        1.5,
+      (from,to,person)=>sweptBodyClear(from,to,state.doors,
+        mode==='secure'&&person.rescueTarget?5.5:1.5,
         sessionWorldGeometry(state)),a.id,a.p):null;
   const civilianAtPlan=civilianContact('secure');
   const rescueAtPlan=civilianContact('follow');
