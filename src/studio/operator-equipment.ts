@@ -408,6 +408,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
     if(gallery){workspace.retireGallery();gallery=null;}
     itemHost.hidden=false;itemHost.replaceChildren(createShieldEquipmentChoices(current.member.loadout.shield,{
      locked:current.locked,canChoose:model=>!!ports.shield?.quote(id,model),
+     renderModel:(model,isCurrent)=>workspace.preview?.renderModelThumbnailAsync({kind:'gear',slot:'armor',itemId:current.member.loadout.slots.armor,shieldPreview:model},()=>isCurrent()&&!disposed&&token===panelGeneration)??Promise.resolve(null),
      choose:model=>{if(disposed||current.locked||token!==panelGeneration)return;const ok=ports.shield?.choose(id,model);refresh();if(!ok)setNote('Shield issue unavailable.');}
     }));return;
    }
