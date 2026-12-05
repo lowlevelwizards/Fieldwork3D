@@ -14,7 +14,7 @@ import {matchingFamilyPreset} from '../../equipment-weapon-families.ts';
 import {itemsForSlot,itemDefinition} from '../../equipment-catalog.ts';
 import {operationalFieldItems,fieldItemEligible} from '../utility-preparation.ts';
 import {FIELD_ITEMS,initialFieldInventory,fieldQuantity,replaceFieldQuantity,type FieldInventory} from '../../equipment-field-inventory.ts';
-import {issuedNightVision,loadMovementScale,type NightVisionModel,type LoadoutSlot} from '../../equipment-loadouts.ts';
+import {issuedNightVision,type NightVisionModel,type LoadoutSlot} from '../../equipment-loadouts.ts';
 import {equipmentRoleHint} from '../../equipment-gameplay-role.ts';
 import {quoteCampaignOperatorRefill} from '../../equipment-campaign-squad-refill.ts';
 import {GLOCK_APPEARANCE_REFERENCES,type GlockAppearanceId} from '../../weapons/geometry/glock-family-silhouettes.ts';
@@ -103,7 +103,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
    const kit=candidate.operators.find(o=>o.id===p.id)?.loadout??p.loadout;
    const profile=armorGameplayProfile(kit);
    const comparison=disabled?'':slot==='armor'||slot==='head'?
-    (slot==='armor'?profile.torso.label:profile.head.label)+' · '+Math.round(loadMovementScale(kit,p.weaponConfiguration)*100)+'% mobility · ':
+    (slot==='armor'?profile.torso.label:profile.head.label)+' · '+Math.round(carriedEquipmentSummary(kit,p.weaponConfiguration,{magazine:p.magazine,reserve:p.reserve,insertedMagazineId:p.loadedMagazineId,spareMagazines:p.magazines,medicalSupplies:p.medicalSupplies}).mobility*100)+'% mobility · ':
     slot==='medical'?medicalSupplyCount(kitMedicalSupplies(kit))+' supply capacity · ':'';
    return {value:item.id,label:item.name,disabled,
     hint:(item.id===current?'Equipped · ':'')+comparison+item.massKg.toFixed(1)+' kg · '+(slot==='medical'?'Select supplies below':item.description)};
