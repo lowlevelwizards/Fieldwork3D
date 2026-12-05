@@ -6,7 +6,8 @@ export function createEquipmentReadinessPanel(members:readonly ReadinessMember[]
  root.setAttribute('aria-label','Squad equipment readiness');root.dataset.utilityReadiness='true';
  root.append(node('h3','','EQUIPMENT READINESS'));
  root.append(node('p','campaign-note',q.illumination+' / '+q.count+' with illumination · '+q.medical+' / '+q.count+' with medical supplies'));
- root.append(node('p','campaign-note',q.rows.filter(m=>m.shield).length+' serviceable shields · '+q.flashRequested+' flash items requested'));
+ const shields=q.rows.filter(m=>m.shield).length;
+ if(shields||q.flashRequested)root.append(node('p','campaign-note',[shields?shields+' serviceable shields':'',q.flashRequested?q.flashRequested+' flash items requested':''].filter(Boolean).join(' · ')));
  for(const message of q.notes)root.append(node('small','campaign-note',message));
  return root;
 }
