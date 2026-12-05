@@ -292,7 +292,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
  quantities.append(quantityGrid);
  root.append(grid);
  if(quantityGrid.childElementCount)root.append(quantities);
- const burden=carriedEquipmentSummary(p.loadout,p.weaponConfiguration,{magazine:p.magazine,reserve:p.reserve,spareMagazines:p.magazines,medicalSupplies:p.medicalSupplies});
+ const burden=carriedEquipmentSummary(p.loadout,p.weaponConfiguration,{magazine:p.magazine,reserve:p.reserve,insertedMagazineId:p.loadedMagazineId,spareMagazines:p.magazines,medicalSupplies:p.medicalSupplies});
  root.append(node('small','campaign-note',burden.kg.toFixed(1)+' kg issued · '+Math.round(burden.mobility*100)+'% mobility · '+equipmentRoleHint(p.weapon)));
  if(locked)root.append(node('p','campaign-note','Equipment locked during active deployment.'));
  return root;
