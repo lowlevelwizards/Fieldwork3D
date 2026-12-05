@@ -1,3 +1,6 @@
+import {shieldServiceCost,shieldStockSummary,quoteShieldExchange} from '../../equipment-shields.ts';
+import {serviceCampaignShield,canAffordCampaignPurchase} from '../../campaign-state.ts';
+import {carriedEquipmentSummary} from '../../equipment-carried-burden.ts';
 import {createShieldEquipmentChoices} from '../shield-equipment-choices.ts';
 import type {ShieldModel} from '../../equipment-shields.ts';
 /** Quick preparation is a projection of the existing campaign inventory.
@@ -27,6 +30,7 @@ type QuickKitActions={
  equipCatalogWeapon:(id:string,serial:string)=>void;
  equipGear:(id:string,slot:LoadoutSlot,item:string)=>void;
  equipFieldInventory:(id:string,inventory:FieldInventory)=>void;
+ serviceShield?:(id:string)=>void;
  equipShield?:(id:string,model:ShieldModel|null)=>void;
  equipNightVision?:(id:string,model:NightVisionModel|null)=>void;
  equipAttachment?:(id:string,slot:'light',partId:string,acquire:boolean)=>void;
