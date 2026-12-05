@@ -1,3 +1,5 @@
+import {createShieldEquipmentChoices} from './shield-equipment-choices.ts';
+import type {ShieldModel} from '../equipment-shields.ts';
 import {uiNode as node,uiButton as command} from './dom-elements.ts';
 /** Primary Quick Play entry and reusable in-mission scenario creator.
  * Opening the overlay never replaces the live tactical session.
@@ -11,7 +13,7 @@ import type {BuildingArchetype} from '../breach-site.ts';
 import type {RosterState} from '../breach-roster.ts';
 import {catalogOutfitterSources,catalogOutfitterThumbnailTarget,rosterCatalogName} from './outfitter-choice-sources.ts';
 import {createOutfitterZoneNav,previewFocusForOutfitterSlot} from './outfitter-zone-nav.ts';
-import {equipRosterNightVision,configureRosterWeapon,equipRosterGear} from '../breach-roster.ts';
+import {equipRosterShield,equipRosterNightVision,configureRosterWeapon,equipRosterGear} from '../breach-roster.ts';
 import {issuedNightVision,type NightVisionModel,type LoadoutSlot} from '../equipment-loadouts.ts';
 import type {CarryGearSlot} from '../equipment-carry-gear-change.ts';
 import {createEquipmentWorkspace} from './equipment-workspace.ts';
@@ -77,6 +79,7 @@ export function createQuickPlayConfigurator(options:{
  onMoveMagazine?:(id:string,magazineId:string,to:FieldCarryLocation)=>boolean;
  onEquipCarryGear?:(id:string,slot:CarryGearSlot,itemId:string)=>boolean;
  onEquipGear?:(id:string,slot:LoadoutSlot,itemId:string)=>boolean;
+ onEquipShield?:(id:string,model:ShieldModel|null)=>boolean;
  onEquipNightVision?:(id:string,model:NightVisionModel|null)=>boolean;
  onEquipLight?:(id:string,partId:string)=>boolean;
  onEquipWeaponPreset?:(id:string,presetId:string)=>boolean;
@@ -241,6 +244,11 @@ export function createQuickPlayConfigurator(options:{
    value=>equipRosterNightVision(roster,selected.id,value==='none'?null:value as NightVisionModel,options.carryMode)!==roster,
    value=>options.onEquipNightVision?.(selected.id,value==='none'?null:value as NightVisionModel)??false);
   squadContent.append(illumination);
+  if(options.onEquipShield)squadContent.append(createShieldEquipmentChoices(selected.loadout.shield,{
+    canChoose:model=>equipRosterShield(roster,selected.id,model,options.carryMode)!==roster,
+    renderModel:(model,isCurrent)=>equipmentWorkspace.preview?.renderModelThumbnailAsync({kind:'gear',slot:'armor',itemId:selected.loadout.slots.armor,shieldPreview:model},isCurrent)??Promise.resolve(null),
+    choose:model=>{if(options.onEquipShield?.(selected.id,model))renderSquadPrep();}
+  }));
   const previewHost=node('div','fw-prep-operator-viewer fw-quick-config-operator-preview');
   previewHost.setAttribute('aria-label','Rotatable 3D Quick Play operator equipment');
   squadContent.append(previewHost);

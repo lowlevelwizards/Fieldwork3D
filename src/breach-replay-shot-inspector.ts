@@ -9,7 +9,7 @@ export type ReplayShotView={
   id:number;time:number;shooterId:string;targetId:string|null;
   weapon:string;hit:boolean;down:boolean;surface:string|null;
   start:Pt;end:Pt;healthBefore:number|null;healthAfter:number|null;
-  hitRegion:string|null;
+  hitRegion:string|null;shieldStopped?:true;
 };
 const clone=(p:Pt):Pt=>({x:p.x,y:p.y});
 /** Target/hit details are redacted when only the shooter was disclosed. */
@@ -29,6 +29,7 @@ export function inspectRecordedShot(shot:RecordedShot,
     start:clone(shot.start),end:clone(shot.end),
     healthBefore:targetKnown?shot.healthBefore:null,
     healthAfter:targetKnown?shot.healthAfter:null,
+    ...(targetKnown&&shot.shieldStopped?{shieldStopped:true as const}:{}),
     hitRegion:targetKnown?shot.hitRegion??null:null
   };
 }

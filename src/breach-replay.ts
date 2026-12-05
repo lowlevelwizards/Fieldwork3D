@@ -1,3 +1,4 @@
+import {readShieldState} from './breach-shield-state.ts';
 import {normalizeWindowCovering} from './breach-window-coverings.ts';
 import {sessionWorldGeometry,invalidateSessionWorldGeometry,publishSessionCoverToActiveSite} from './breach-world-context.ts';
 /** Build 090–091: deterministic mission film, independent of the live motor.
@@ -63,6 +64,7 @@ export type ReplayActorFrame=ActorFrame & {
  /** S5.2: recorded explicit weapon hand, optional for all legacy films. */
  secondarySwitch?:SecondarySwitchState;
  retentionTransition?:TeamActor['retentionTransition'];
+ shieldState?:TeamActor['shieldState'];
  transportContact?:TeamActor['transportContact'];
  groundedPrimaryId?:number|null;
  primaryPlacement?:TeamActor['primaryPlacement'];
@@ -218,6 +220,7 @@ export function snapshot(s:Session,seenGround?:string[],
       groundedPrimaryId:a.groundedPrimaryId??null,
        primaryPlacement:a.primaryPlacement?{...a.primaryPlacement}:undefined,
        retentionTransition:a.retentionTransition?{...a.retentionTransition}:undefined,
+       ...(a.shieldState?{shieldState:reuseFrozenReplayValue(a.shieldState,prior?.shieldState,()=>structuredClone(a.shieldState!))}:{}),
        secondarySwitch:a.secondarySwitch?{...a.secondarySwitch}:initialSecondarySwitch(),
       secondaryEquipment:a.equipment?.secondary?
         reuseFrozenReplayValue(a.equipment.secondary,prior?.secondaryEquipment,
@@ -624,6 +627,7 @@ export function applyReplayFrame(s:Session,f:ReplayFrame):void{
       groundedPrimaryId:copy.groundedPrimaryId??null,
        primaryPlacement:copy.primaryPlacement?{...copy.primaryPlacement}:undefined,
        retentionTransition:copy.retentionTransition?{...copy.retentionTransition}:undefined,
+       shieldState:readShieldState(copy.shieldState),
        secondarySwitch:copy.secondarySwitch?{...copy.secondarySwitch}:initialSecondarySwitch(),
       unifiedCarry:copy.unifiedCarry?structuredClone(copy.unifiedCarry):undefined,
       secondaryReload:copy.secondaryReload?{...copy.secondaryReload}:null,

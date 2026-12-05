@@ -5,6 +5,7 @@ import {DEFAULT_EQUIPMENT,LOADOUT_SLOTS,EQUIPMENT_CATALOG,
 import type {FieldInventory} from './equipment-field-inventory.ts';
 import {initialFieldInventory,readFieldInventory,fieldQuantity,fieldInventoryMass} from './equipment-field-inventory.ts';
 import type {WeaponId} from './breach-combat.ts';
+import {readShieldIssue,newShieldIssue,validShieldModel,shieldMass,shieldBulk,type ShieldIssue,type ShieldModel} from './equipment-shields.ts';
 import {emptySecondaryEquipment,readSecondaryEquipment,secondaryLoadMass,
  placeSecondaryMagazines,type SecondaryCarrierSpace,
  type SecondaryEquipment} from './secondary-equipment.ts';
@@ -17,7 +18,9 @@ export type EquipmentLoadout={version:1;
  /** Independent mounted device. Legacy utility-NVG saves remain readable. */
  nightVision?:NightVisionModel;slots:Record<LoadoutSlot,string>;fieldInventory?:FieldInventory;
  /** S2 independent sidearm preparation; not yet a simulated active firearm. */
- secondary?:SecondaryEquipment};
+ secondary?:SecondaryEquipment;
+ /** Independent reusable protective issue; absent on legacy kits. */
+ shield?:ShieldIssue};
 /** Physical magazine-equivalent carrier spaces before primary magazine issue. */
 export function secondaryCarrierSpace(loadout:EquipmentLoadout):SecondaryCarrierSpace{
  const capacity=(id:string)=>Math.max(0,EQUIPMENT_CATALOG[id]?.capacity??0);
@@ -52,6 +55,8 @@ export function readEquipmentLoadout(raw:unknown,weapon:WeaponId,owner='operator
   result.nightVision=nvg;
   if(result.slots.utility==='utility-nvg')result.slots.utility='utility-none';
  }
+ const shield=readShieldIssue((raw as {shield?:unknown}).shield);
+ if(shield)result.shield=shield;
  result.fieldInventory=readFieldInventory((raw as {fieldInventory?:unknown}).fieldInventory,result);
  const secondary=readSecondaryEquipment((raw as {secondary?:unknown}).secondary,owner);
  result.secondary=carryMode==='unified'?secondary:placeSecondaryMagazines(secondary,secondaryCarrierSpace(result));
@@ -96,6 +101,14 @@ export function setNightVision(kit:EquipmentLoadout,model:NightVisionModel|null)
  if(model)next.nightVision=model;else delete next.nightVision;
  return next;
 }
+/** Preparation-only selection; never repairs an already selected shield. */
+export function setShieldIssue(kit:EquipmentLoadout,model:ShieldModel|null):EquipmentLoadout{
+ if(model!==null&&!validShieldModel(model))return kit;
+ if((kit.shield?.model??null)===model)return kit;
+ const next={...kit};
+ if(model)next.shield=newShieldIssue(model);else delete next.shield;
+ return next;
+}
 export function syncPrimaryWeapon(loadout:EquipmentLoadout,
  weapon:WeaponId):EquipmentLoadout{
  if(!EQUIPMENT_CATALOG[weaponItem(weapon)])return loadout;
@@ -111,7 +124,7 @@ export const totalEquipmentMass=(loadout:EquipmentLoadout,
   (loadout.slots.utility==='utility-wedge'?.28:0);
  const baseline=equipmentMass(LOADOUT_SLOTS.map(slot=>loadout.slots[slot]))-
   legacyIncluded+fieldInventoryMass(field)+
-  secondaryLoadMass(loadout.secondary??emptySecondaryEquipment())+
+  secondaryLoadMass(loadout.secondary??emptySecondaryEquipment())+shieldMass(loadout.shield)+
   (loadout.slots.utility==='utility-nvg'?0:loadout.nightVision==='dual-tube'?.82:loadout.nightVision==='monocular'?.64:0);
  if(!config||loadout.slots.primary!=='primary-'+config.weapon)return baseline;
  const assembled=resolveWeaponAssembly(config);
@@ -128,7 +141,7 @@ export function loadMovementScale(loadout:EquipmentLoadout,
  const kg=totalEquipmentMass(loadout,config);
  // Only extra bulk beyond a standard kit contributes; keep the existing
  // mobility floor and avoid a separate sprint/stamina or collision rule.
- const bulk=loadoutItems(loadout).reduce((sum,item)=>sum+item.bulk,0)+(loadout.nightVision&&loadout.slots.utility!=='utility-nvg'?1:0);
+ const bulk=loadoutItems(loadout).reduce((sum,item)=>sum+item.bulk,0)+shieldBulk(loadout.shield)+(loadout.nightVision&&loadout.slots.utility!=='utility-nvg'?1:0);
  const extraBulk=Math.max(0,bulk-16);
  return Math.max(.72,Math.min(1,1-Math.max(0,kg-10)*.012-Math.min(.05,extraBulk*.005)));
 }

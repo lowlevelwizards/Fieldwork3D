@@ -114,6 +114,7 @@ export function buildAfterActionTimeline(
    if(!clean(shot.recordedAt,duration))continue;
    const outcome=shotOutcome(shot);
    const text=outcome==='miss'?'SHOT MISSED':
+     outcome==='shield-stopped'?'SHIELD STOPPED SHOT':
      outcome==='armor-stopped'?'ARMOR STOPPED SHOT':
      outcome==='damaging'?'DAMAGING HIT':
      outcome==='non-damaging'?'HIT · NO DAMAGE':'SHOT · DAMAGE UNKNOWN';

@@ -155,6 +155,8 @@ export type OperatorPose={
   labPistolSlideRack?:Readonly<{weight:number;pull:number}>|null;
   unifiedCarry?:import('./equipment-unified-deployed.ts').UnifiedDeployedCarry;
   equipment?:EquipmentLoadout;flashCharges?:number;wedgeRemaining?:number;
+  /** Null means live/replay explicitly has no shield; undefined permits equipment preview. */
+  shieldState?:import('./breach-shield-state.ts').ShieldState|null;
   restraintRemaining?:number;
   medicalCarryLocation?:CarryLocation;utilityCarryLocation?:CarryLocation;
   magazineCarryLocations?:readonly CarryLocation[];

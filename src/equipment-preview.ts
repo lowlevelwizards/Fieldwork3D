@@ -1,3 +1,5 @@
+import {createOperatorShield} from './operator-shield-visuals.ts';
+import type {ShieldModel} from './equipment-shields.ts';
 /** Shared equipment inspection. Studio uses a detached, lazy catalog pose
  * with the same authored operator rig and a single WebGL renderer. */
 import * as THREE from 'three';
@@ -39,7 +41,7 @@ import type {HandlingTransition} from './breach-handling-transition.ts';
 /** Optional explicit authored configuration is for isolated thumbnail capture only. */
 export type OperatorThumbnailTarget={kind:'operator';weapon:WeaponId;appearanceSeed:number;equipment:EquipmentLoadout;weaponConfiguration?:WeaponConfiguration;wardrobe?:WardrobeOptions;magazines:readonly MagazineItem[];portrait?:true;campaignFull?:true};
 export type EquipmentThumbnailTarget=EquipmentInspectionTarget|OperatorThumbnailTarget|
- {kind:'gear';slot:LoadoutSlot;itemId:string;weaponConfiguration?:WeaponConfiguration;appearance?:{slot:WardrobeSlot;id:string};detailPreview?:{group:string;wardrobe:WardrobeOptions};secondaryPreview?:GlockRecipe};
+ {kind:'gear';slot:LoadoutSlot;itemId:string;weaponConfiguration?:WeaponConfiguration;appearance?:{slot:WardrobeSlot;id:string};detailPreview?:{group:string;wardrobe:WardrobeOptions};secondaryPreview?:GlockRecipe;shieldPreview?:ShieldModel};
 export type StudioCameraMemory=Readonly<{azimuth:number;zoom:number;pitch:number|null;distance:number|null;aspect:number}>;
 export type EquipmentPreviewFocus='full'|'head'|'torso'|'weapon'|'carry'|'back'|'belt'|'legs';
 const PREVIEW_FOCUS_TARGETS:Record<EquipmentPreviewFocus,readonly [number,number,number]>={
@@ -416,9 +418,9 @@ export class CampaignKitPreview{
   const fingerprint=()=>JSON.stringify([live.root,live.hip,live.chest,live.head,live.weapon].map(node=>[
    ...node.position.toArray(),...node.quaternion.toArray(),...node.scale.toArray()]));
   const before=witness?fingerprint():null,baseline=this.idleBase;
-  let sidearm:THREE.Group|null=null;
+  let sidearm:THREE.Group|null=null,shieldModel:THREE.Group|null=null;
   try{
-   const standaloneSidearm=target.kind==='gear'&&!!target.secondaryPreview;
+   const standaloneSidearm=target.kind==='gear'&&!!(target.secondaryPreview||target.shieldPreview);
    const captureRig=studio&&!standaloneSidearm?(this.thumbnailRig??=createOperatorRig(this.operatorId,'blue',true)):live;
    // An explicitly chosen cosmetic helmet does not override the catalog
    // preview for a DIFFERENT head item. Remove only that cosmetic override
@@ -441,6 +443,7 @@ export class CampaignKitPreview{
     previewKit=projected.equipment;previewWardrobe=projected.wardrobe;
    }
    if(target.kind==='operator')this.poseForThumb(target.weapon,target.appearanceSeed,target.equipment,target.weaponConfiguration,target.magazines,target.wardrobe,true,true,captureRig);
+   else if(target.kind==='gear'&&target.shieldPreview){shieldModel=createOperatorShield(target.shieldPreview,live.weaponDark,live.weaponSteel,live.weaponLensMaterial);}
    else if(target.kind==='gear'&&target.secondaryPreview){sidearm=buildGlockAppearance(target.secondaryPreview.model,{customization:target.secondaryPreview.customization});}
    else if(target.kind==='gear'||studio){
     const weapon=target.kind==='gear'&&target.slot==='primary'&&target.itemId.startsWith('primary-')?
@@ -450,14 +453,14 @@ export class CampaignKitPreview{
       weapon===original.weapon?original.weaponConfiguration:undefined,
      studio&&garment?[]:original.magazines,previewWardrobe,target.kind==='gear'&&target.slot==='primary',true,captureRig);
    }
-   let selected=sidearm??(target.kind==='operator'?captureRig.root:target.kind==='gear'?
+   let selected=shieldModel??sidearm??(target.kind==='operator'?captureRig.root:target.kind==='gear'?
     target.appearance&&isCosmeticThumbnailSlot(target.appearance.slot)?wardrobeAccessoryThumbnail(captureRig,target.appearance.slot,target.appearance.id):
     target.detailPreview&&target.slot==='head'&&/^(face-wear|mask-construction|goggle-position|frame-shape|identity-hair)$/.test(target.detailPreview.group)?captureRig.head:
     garment?wardrobeGarmentThumbnail(captureRig,target.slot,resolvedWardrobe(previewWardrobe,previewKit),target.detailPreview?.group==='hem',studio):
     this.catalogPreviewMesh(target.slot,target.itemId,previewKit,previewWardrobe,captureRig):
     inspectEquipmentMesh(captureRig,original.equipment,target));
    if(!selected)return null;
-   if(studio&&target.kind==='gear'&&!garment&&!target.secondaryPreview&&['head','armor','rig','belt','backpack'].includes(target.slot)&&selected!==captureRig.head){
+   if(studio&&target.kind==='gear'&&!garment&&!target.secondaryPreview&&!target.shieldPreview&&['head','armor','rig','belt','backpack'].includes(target.slot)&&selected!==captureRig.head){
     // The pose belongs to thumbnailRig, never the live operator. A head
     // accessory uses the same crop as a helmet with the chosen part visible.
     selected=wardrobeGearMannequin(captureRig,target.slot,selected)??selected;
@@ -586,6 +589,7 @@ export class CampaignKitPreview{
   }catch{return null;}
   finally{
    if(sidearm)clearGlockAppearance(sidearm);
+   if(shieldModel)shieldModel.traverse(n=>{if(n instanceof THREE.Mesh)n.geometry.dispose();});
    if(!studio){
     this.poseForThumb(original.weapon,original.appearanceSeed,
      original.equipment,original.weaponConfiguration,

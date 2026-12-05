@@ -1,3 +1,4 @@
+import {shieldIsHeld} from './breach-shield-state.ts';
 /** Unified, time-sampled action windows and hand ownership.
  * The gameplay state determines whether an action exists. This reader is
  * presentation-only: it never consumes inventory or changes simulation.
@@ -13,7 +14,7 @@ export type PoseActionSource=Pick<OperatorPose,
  'seconds'|'lastThrowAt'|'lastDoorAt'|'doorPoint'|'doorMethod'|'doorGrip'|'physicalContact'|
  'reload'|'reloadDuration'|'reloadMode'|'weapon'|'treatmentActive'|
  'down'|'surrender'|'injury'|'hitRegion'|'aiming'|'firing'|'hitAge'|
- 'lockpickActive'|'equipmentInteraction'>;
+ 'lockpickActive'|'equipmentInteraction'|'shieldState'|'secondarySwitch'>;
 export function resolveOperatorActionState(
  p:PoseActionSource,downProgress:number,pushActive:boolean
 ){
@@ -56,10 +57,12 @@ export function resolveOperatorActionState(
    p.physicalContact,originalOwners,p.seconds);
  // Existing authored/medical/weapon actions outrank new surface contacts.
  // Only a valid, action-free support contact can borrow the support hand.
- const handOwners=physicalContact&&originalOwners.action==='hold'&&
+ const contactOwners=physicalContact&&originalOwners.action==='hold'&&
    physicalContact.contact.limb==='support-hand'?
    {...originalOwners,left:physicalContact.contact.intent==='brace'?
      'brace' as const:'teammate' as const}:originalOwners;
+ const handOwners=shieldIsHeld(p.shieldState??undefined)&&!p.down&&!p.surrender?
+   {...contactOwners,left:'shield' as const,right:(p.secondarySwitch?.fraction??0)>.08?'weapon' as const:'free' as const}:contactOwners;
  return {treatmentActive,reloadActive,reloadProgress,reloadMode,
    throwAge,throwActive,doorAge,doorActive,gripWeight,woundedGuard,
    equipmentActive,

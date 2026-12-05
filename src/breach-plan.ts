@@ -18,7 +18,7 @@ export type PlanNode={
   utilityItem?:import('./breach-utility-kind.ts').ThrowableItem;
   objectId?:string;pushDirection?:Pt;interaction?:'push'|'open-window'|'close-window'|'break-window'|
     'secure-civilian'|'follow-civilian'|'stop-following-civilian'|'restrain-civilian'|'release-civilian'|'release-capture-target'|'challenge-suspect'|'restrain-suspect'|'search-suspect'|'secure-firearm'|'escort-suspect'|'stop-escorting-suspect'|
-    'power-on'|'power-off'|'open-covering'|'close-covering'|'half-covering'|'tilt-covering'|'untilt-covering'|'lock-covering'|'unlock-covering';
+    'shield-control'|'power-on'|'power-off'|'open-covering'|'close-covering'|'half-covering'|'tilt-covering'|'untilt-covering'|'lock-covering'|'unlock-covering';
   method?:DoorMethod;duration?:number;syncCode?:string;holdOnContact?:boolean;
   postureState?:'stand'|'crouch';paceState?:'walk'|'run';
   moveMode?:MoveMode;pivot?:Pt;pieSide?:PieSide;pieDegrees?:number;arc?:Pt[];

@@ -8,7 +8,7 @@ import {recordedHitAnatomy,type HitAnatomyV1} from './breach-hit-anatomy.ts';
 
 export type ForensicPrecision='physical-hitbox'|'proxy'|'region-only'|'unknown';
 export type ContactResolution='incapacitated'|'surrendered'|'unresolved';
-export type ShotOutcome='miss'|'armor-stopped'|'non-damaging'|'damaging'|'hit-unknown';
+export type ShotOutcome='miss'|'armor-stopped'|'shield-stopped'|'non-damaging'|'damaging'|'hit-unknown';
 export type ReportShot={
   id:number;at:number;shooterId:string;targetId:string|null;
   outcome:ShotOutcome;down:boolean;region:string|null;
@@ -25,7 +25,7 @@ export type ContributionEvidence={
 export type OperatorAfterAction={
   id:string;name:string;rank:number;contribution:number;
   status:'active'|'wounded'|'heavy'|'incapacitated'|'unknown';
-  shots:number;hits:number;damagingHits:number;armorStops:number;
+  shots:number;hits:number;damagingHits:number;armorStops:number;shieldStops?:number;
   incapacitations:number;contactReports:number;
   doorsOpened:number|null;doorsForced:number|null;windowsTraversed:number|null;
   categories:{combat:number;recon:number;support:number;objective:number};
@@ -50,9 +50,10 @@ export const canonicalDistanceMeters=(worldUnits:number):number|null=>
  * Legacy report-only exports may lack a reliable distance metric; show —.
  */
 export function shotOutcome(s:Pick<RecordedShot,
-  'hit'|'healthBefore'|'healthAfter'|'surface'>):ShotOutcome{
+  'hit'|'healthBefore'|'healthAfter'|'surface'|'shieldStopped'>):ShotOutcome{
   if(!s.hit)return 'miss';
   if(!finite(s.healthBefore)||!finite(s.healthAfter))return 'hit-unknown';
+  if(s.shieldStopped===true&&s.surface==='metal'&&s.healthBefore===s.healthAfter)return 'shield-stopped';
   if(s.healthAfter<s.healthBefore)return 'damaging';
   // A zero-health-change result alone does not prove armor protection.
   return s.surface==='metal'?'armor-stopped':'non-damaging';
@@ -135,7 +136,8 @@ export function buildAfterActionReport(rec:MissionRecorder):AfterActionReport{
       const intel=targets.size+notices.filter(e=>!e.meta?.targetId).length;
       const damaging=fired.filter(s=>s.outcome==='damaging').length;
       const armor=fired.filter(s=>s.outcome==='armor-stopped').length;
-      const combat=downed.length*12+damaging*2+armor;
+      const shield=fired.filter(s=>s.outcome==='shield-stopped').length;
+      const combat=downed.length*12+damaging*2+armor+shield;
       const recon=intel*2;
       // Do not infer successful interactions from prose-only legacy door events.
       const actions=rec.events.filter(e=>e.meta?.action&&
@@ -160,8 +162,8 @@ export function buildAfterActionReport(rec:MissionRecorder):AfterActionReport{
       for(const shot of fired){
         if(shot.outcome==='damaging')
           award('combat','shot:'+shot.id,shot.at,2,'DAMAGING HIT');
-        if(shot.outcome==='armor-stopped')
-          award('combat','shot:'+shot.id,shot.at,1,'ARMOR STOP');
+        if(shot.outcome==='armor-stopped'||shot.outcome==='shield-stopped')
+          award('combat','shot:'+shot.id,shot.at,1,shot.outcome==='shield-stopped'?'SHIELD STOP':'ARMOR STOP');
       }
       const seen=new Set<string>();
       for(const event of notices){
@@ -191,9 +193,9 @@ export function buildAfterActionReport(rec:MissionRecorder):AfterActionReport{
         status:!status?'unknown':status.health<=0?'incapacitated':
           injury===2?'heavy':injury===1?'wounded':'active',
         shots:fired.length,hits:fired.filter(s=>
-          s.outcome==='damaging'||s.outcome==='armor-stopped'||
+          s.outcome==='damaging'||s.outcome==='armor-stopped'||s.outcome==='shield-stopped'||
           s.outcome==='non-damaging').length,
-        damagingHits:damaging,armorStops:armor,incapacitations:downed.length,
+        damagingHits:damaging,armorStops:armor,...(shield?{shieldStops:shield}:{}),incapacitations:downed.length,
         contactReports:intel,doorsOpened:rec.events.some(e=>!!e.meta)?doorsOpened:null,
         doorsForced:rec.events.some(e=>!!e.meta)?doorsForced:null,
         windowsTraversed:rec.events.some(e=>!!e.meta)?windowsTraversed:null,

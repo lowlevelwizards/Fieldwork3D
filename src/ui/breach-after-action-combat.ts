@@ -29,6 +29,7 @@ const stamp=(at:number)=>Math.floor(at/60)+':'+
 const status=(c:ContactAfterAction)=>c.resolution==='surrendered'?'SURRENDERED':
  c.resolution==='incapacitated'?'INCAPACITATED':'UNRESOLVED';
 const outcome=(s:ReportShot)=>s.down&&s.outcome==='damaging'?'INCAPACITATING HIT':
+ s.outcome==='shield-stopped'?'SHIELD STOP':
  s.outcome==='armor-stopped'?'ARMOR STOP':
  s.outcome==='non-damaging'?'NO DAMAGE':
  s.outcome==='damaging'?'WOUND':

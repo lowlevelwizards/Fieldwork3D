@@ -1,3 +1,4 @@
+import {readShieldStock,quoteShieldExchange,settledShieldIssue,SHIELD_STOCK_LIMIT,type ShieldIssue,type ShieldModel} from './equipment-shields.ts';
 import {serviceIdentity,persistentIdentityLook} from './campaign-operator-identity.ts';
 import {advanceServiceLinks,campaignServiceLinks,validServiceLinks,personnelBackgroundSkills,medicalServiceCredit,MAX_MEDICAL_SERVICE,type ServiceLink} from './campaign-personnel.ts';
 import {issuedPackStyle} from './operator-backpack-catalog.ts';
@@ -153,6 +154,7 @@ export type CampaignReport={
  stabilizedIds?:string[];criticalIds?:string[];evacuatedIds?:string[];
  medicalRemaining?:Record<string,FieldMedicalSupplies>;
  secondaryRemaining?:Record<string,SecondaryEquipment>;
+ shieldRemaining?:Record<string,ShieldIssue|null>;
  /** F3: actual remaining physical non-HQ consumables, by career operator ID.
   * Absent on legacy reports; ignored on duplicate applied operation IDs. */
  fieldRemaining?:Record<string,FieldInventory>;
@@ -168,7 +170,7 @@ export type CampaignState={
  /** Cumulative, symmetric career links survive the bounded report archive. */
  serviceLinks?:ServiceLink[];
  supplies:{medical:number;ammo:number;flash:number;wedges:number;cuffs:number;smoke?:number;frag?:number;'door-charge'?:number;'chem-light'?:number};regionalPressure:Record<string,number>;
- inventory:{attachments:Record<string,number>;serializedWeapons?:SerializedWeapon[];catalogVersion?:1};
+ inventory:{attachments:Record<string,number>;serializedWeapons?:SerializedWeapon[];catalogVersion?:1;shields?:ShieldIssue[]};
  kitPresets:EquipmentPreset[];
  /** Optional v0.1 rules; absent on legacy saves, preserving their semantics. */
  rules?:CampaignRules;
@@ -470,6 +472,7 @@ export function readCampaign(raw:string|null):CampaignState|null{
   return reconcileCampaignWeaponOwnership({...c,squadIds:chosen,operators,inventory:{
       serializedWeapons:(c.inventory as {serializedWeapons?:unknown})?.serializedWeapons as SerializedWeapon[]|undefined,
        ...(c.inventory?.catalogVersion===1?{catalogVersion:1 as const}:{}),
+     ...(c.inventory?.shields!==undefined?{shields:readShieldStock(c.inventory.shields)}:{}),
      attachments:readAttachmentStock((c.inventory as {attachments?:unknown})?.attachments)},
     supplies:{...c.supplies,wedges,cuffs,
      ...(rawStock.smoke!==undefined?{smoke}:{}),...(rawStock.frag!==undefined?{frag}:{}),...(rawStock['door-charge']!==undefined?{'door-charge':chargeStock}:{}),...(rawStock['chem-light']!==undefined?{'chem-light':markerStock}:{}),
@@ -539,6 +542,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
    detail:casualties.has(id)?
      'Missing after '+contract.title+'; fate unconfirmed':
      'Not recovered at extraction during '+contract.title});
+ let recoveredShields:ShieldIssue[]|undefined;
  const operators=c.operators.map(o=>{
   if(o.status==='lost'||o.status==='retired')return o;
   if(!participants.has(o.id)){
@@ -557,7 +561,17 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   if(deceased.has(o.id)){
    careerEvents.push({id:r.id+'-'+o.id+'-death',day:c.day,operatorId:o.id,operationId:r.id,
     kind:'operator-deceased',detail:'Confirmed deceased during '+contract.title});
-   return {...o,status:'lost' as const,missingSinceOperationId:undefined,
+   let loadout=o.loadout;
+   // Explicit settlement can recover an issued object from a deceased member;
+   // a legacy report never invents a recovered item. Keep bounded stock.
+   if(o.loadout.shield&&r.shieldRemaining&&Object.prototype.hasOwnProperty.call(r.shieldRemaining,o.id)){
+    const remaining=settledShieldIssue(o.loadout.shield,r.shieldRemaining[o.id]);
+    if(!remaining||(recoveredShields??c.inventory.shields??[]).length<SHIELD_STOCK_LIMIT){
+     if(remaining){recoveredShields??=readShieldStock(c.inventory.shields);recoveredShields.push(remaining);}
+     loadout={...o.loadout};delete loadout.shield;
+    }
+   }
+   return {...o,loadout,status:'lost' as const,missingSinceOperationId:undefined,
     confirmedDeathOperationId:r.id,confirmedDeathDay:c.day,recoveryDays:0,injuries:3,
     missions:o.missions+1,successful:o.successful+(r.outcome==='success'?1:0)};
   }
@@ -612,7 +626,12 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   const validSecondary=!!secondary&&!!before&&secondary.weapon===before.weapon&&
    secondaryRoundTotal(secondary)<=secondaryRoundTotal(before)&&
    issuedIds.has(secondary.loadedMagazineId)&&secondary.spareMagazines.every(m=>issuedIds.has(m.id));
-  const withKit=validSecondary?{...withField,loadout:{...withField.loadout,secondary}}:withField;
+  let withKit=validSecondary?{...withField,loadout:{...withField.loadout,secondary}}:withField;
+  if(o.loadout.shield&&r.shieldRemaining&&Object.prototype.hasOwnProperty.call(r.shieldRemaining,o.id)){
+   const shield=settledShieldIssue(o.loadout.shield,r.shieldRemaining[o.id]);
+   const loadout={...withKit.loadout};if(shield)loadout.shield=shield;else delete loadout.shield;
+   withKit={...withKit,loadout};
+  }
   return performance?{...withKit,armorCondition:missionArmorCondition(
    o.armorCondition,performance,initialArmorIntegrity(o.loadout))}:withKit;
  });
@@ -763,7 +782,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   ...(departmentCycle?{dispatchDepartment:departmentCycle.state}:{}),
   operators:settledOperators,regionalPressure:pressure,
    serviceLinks:advanceServiceLinks(campaignServiceLinks(c),r,c.operators.map(o=>o.id),rescuedId),
-  inventory:{...c.inventory,serializedWeapons:serials},
+  inventory:{...c.inventory,serializedWeapons:serials,...(recoveredShields?{shields:recoveredShields}:{})},
   supplies:{...c.supplies,flash:Math.max(0,(c.supplies.flash??4)-clampFlashUse(r.flashUsed))},
   activeContractId:null,
   history:[...c.history,{...r,gains:gainedSkills,
@@ -1009,6 +1028,20 @@ function campaignAttachmentAllowed(c:CampaignState,slot:WeaponAttachmentSlot,par
 }
 /** Explicit independent head-mounted issue. Existing wardrobe is preserved
  * except for the required functional bracket on a compatible shell. */
+/** Reusable issue uses existing Campaign funds and stock authority. */
+export function equipCampaignShield(c:CampaignState,id:string,model:ShieldModel|null,carryMode?:'unified'):CampaignState{
+ if(c.activeContractId)return c;
+ const o=c.operators.find(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired');
+ if(!o||(o.loadout.shield?.model??null)===model)return c;
+ const exchange=quoteShieldExchange(o.loadout.shield,model,c.inventory.shields??[]);
+ if(!exchange||!canSpend(c,exchange.cost))return c;
+ const kit={...o.loadout};if(exchange.issue)kit.shield=exchange.issue;else delete kit.shield;
+ const q=carryMode==='unified'?quoteUnifiedPreparation({...o,loadout:kit},{kind:'refit'}):undefined;
+ if(q&&!q.ok)return c;
+ return {...c,funds:charge(c,exchange.cost),inventory:{...c.inventory,shields:exchange.stock},
+  operators:c.operators.map(m=>m.id===id?{...m,loadout:q?.ok?q.kit:kit,
+   magazines:q?.ok?q.magazines:stageMagazines(m.magazines,kit)}:m)};
+}
 export function equipCampaignNightVision(c:CampaignState,id:string,model:NightVisionModel|null,carryMode?:'unified'):CampaignState{
  if(c.activeContractId)return c;
  const o=c.operators.find(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired');
@@ -1173,12 +1206,15 @@ export function retireOperator(c:CampaignState,id:string):CampaignState{
  const o=available.find(m=>m.id===id);
  if(!o)return c;
  const normalized=synchronizeIssuedCatalogBodies(c);
+ const returned=o.loadout.shield?quoteShieldExchange(o.loadout.shield,null,normalized.inventory.shields??[]):null;
+ if(o.loadout.shield&&!returned)return c;
+ const retiredKit={...o.loadout};delete retiredKit.shield;
  const event:CareerEvent={id:'retired-'+id+'-'+c.day,day:c.day,operatorId:id,
   kind:'retirement',detail:'Retired from active field service'};
  return projectCatalogInventory({...normalized,inventory:{...normalized.inventory,
-  attachments:returnAttachments(c.inventory.attachments,o.weaponConfiguration)},
+  attachments:returnAttachments(c.inventory.attachments,o.weaponConfiguration),...(returned?{shields:returned.stock}:{})},
   operators:normalized.operators.map(m=>
-  m.id===id?{...m,status:'retired' as const,weaponSerialId:null}:m),
+  m.id===id?{...m,loadout:o.loadout.shield?retiredKit:m.loadout,status:'retired' as const,weaponSerialId:null}:m),
   journal:[...c.journal,event].slice(-1000)});
 }
 
@@ -1368,6 +1404,10 @@ export function canApplyCampaignKitRecipe(c:CampaignState,id:string,preset:Equip
  const member=c.operators.find(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired');
  if(!member||!(sameKitBody(member.weaponConfiguration,preset.weaponConfiguration)||matchingKitSpare(c,id,preset.weaponConfiguration)))return false;
  const proposed=readEquipmentLoadout(preset.kit,preset.weapon,member.id,carryMode);
+ if(preset.kit.shield!==undefined){
+  const exchange=quoteShieldExchange(member.loadout.shield,proposed.shield?.model??null,c.inventory.shields??[]);
+  if(!exchange||!canSpend(c,exchange.cost))return false;
+ }
  const incoming=proposed.fieldInventory??initialFieldInventory(proposed);
  // Unified fit is evaluated after the candidate weapon transfer below.
  if(carryMode!=='unified'&&!fieldCarryReport(proposed,member.magazines,incoming).valid)return false;
@@ -1408,7 +1448,11 @@ export function applyCampaignKitRecipe(c:CampaignState,id:string,preset:Equipmen
  const spare=matching?undefined:matchingKitSpare(c,id,desired);
  const swapped=matching?c:spare?equipCampaignCatalogWeapon(c,id,spare.id):c;
  if(swapped===c&&!matching)return c;
+ const issueModel=preset.kit.shield?.model??member.loadout.shield?.model??null;
+ const exchange=quoteShieldExchange(member.loadout.shield,issueModel,swapped.inventory.shields??[]);
+ if(!exchange||!canSpend(swapped,exchange.cost))return c;
  let targetKit:EquipmentLoadout={...readEquipmentLoadout(preset.kit,preset.weapon,member.id,carryMode),secondary:member.loadout.secondary};
+ if(exchange.issue)targetKit.shield=exchange.issue;else delete targetKit.shield;
  let unifiedMagazines:MagazineItem[]|undefined;
  if(carryMode==='unified'){
   const o=swapped.operators.find(x=>x.id===id);if(!o)return c;
@@ -1423,7 +1467,8 @@ export function applyCampaignKitRecipe(c:CampaignState,id:string,preset:Equipmen
  const fieldStock=quoteCampaignFieldStockChange(swapped,member.loadout,targetKit);
  if(!fieldStock.ok)return c;
  return synchronizeIssuedCatalogBodies({...swapped,supplies:fieldStock.stock,
-  inventory:{...swapped.inventory,attachments},
+  funds:charge(swapped,exchange.cost),
+  inventory:{...swapped.inventory,attachments,...(exchange.issue||member.loadout.shield||swapped.inventory.shields?{shields:exchange.stock}:{})},
   operators:swapped.operators.map(o=>o.id===id?{
    ...o,weaponConfiguration:desired,
    ...fitMagazineInventory(o.id,o.weapon,desired,o.magazine,o.reserve,o.magazines),

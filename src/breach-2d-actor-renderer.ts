@@ -1,3 +1,4 @@
+import {shieldIsHeld} from './breach-shield-state.ts';
 import {informationVisible} from './breach-information.ts';
 /** Floor Plan operators, civilians, execution warnings and effects.
  * Uses the supplied observation/selection state; never updates game truth.
@@ -222,6 +223,13 @@ function sprite(a:TeamActor){
     }
   }
   const friendly=a.side==='blue';
+  const shield=a.shieldState;
+  if(shield?.ground&&(!replaying||!replayKnowledge.observerId||friendly)&&
+     (friendly||liveVisibility(state,shield.ground))){
+    const p=shield.ground;draw.save();draw.translate(p.x,p.y);
+    draw.fillStyle='#293435';draw.strokeStyle='#9fa8a0';draw.lineWidth=1.2;
+    draw.fillRect(-7,-5,14,10);draw.strokeRect(-7,-5,14,10);draw.restore();
+  }
   const unidentified=!replaying&&!friendly&&!isSeen(state,a);
   const c=friendly?colorFor(a.id):unidentified?'#8b9088':'#d3917b';
   if(a.health<=0){
@@ -297,6 +305,12 @@ function sprite(a:TeamActor){
     // Hands-up silhouette remains distinct from a physical downed body.
     rect(-3,-15,5,12,'#d0a58a');rect(-3,4,5,12,'#d0a58a');
     circle(-5,-14,3,'#d0a58a');circle(-5,15,3,'#d0a58a');
+  }else if(shieldIsHeld(shield)){
+    rect(5,-8,5,5,'#c7bda6');
+    rect(10,-9,4,18,shield?.mode==='ready'?'#a4b6af':'#687975');
+    rect(11,-6,2,12,'#344342');
+    if(a.secondarySwitch?.active==='secondary'&&a.secondarySwitch.fraction>=1)
+      rect(4,6,12,3,'#1a2527');
   }else{
     const pistol=a.suspectRearmedSecondary===true&&
       a.secondarySwitch?.active==='secondary'&&
@@ -335,6 +349,8 @@ function sprite(a:TeamActor){
       draw.fillStyle='#eac69d';draw.font='700 11px "Saira Condensed",sans-serif';
       draw.fillText('SUPP',a.p.x,a.p.y-43);
     }
+    if(shield&&a.id===selected){draw.fillStyle='#b8d0c5';draw.font='700 10px "Saira Condensed",sans-serif';
+      draw.fillText('SHIELD · '+shield.mode.toUpperCase()+' · '+shield.issue.condition,a.p.x,a.p.y+25);}
     if(a.health===1){draw.fillStyle='#e7a886';
       draw.fillRect(a.p.x-8,a.p.y+13,16,2);}
   }else{

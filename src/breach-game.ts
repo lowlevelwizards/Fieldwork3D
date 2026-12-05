@@ -1,3 +1,4 @@
+import {projectedShieldState,requestShieldState,readShieldCommand} from './breach-shield-state.ts';
 import {throwableItem,throwableLabel,type ThrowableItem} from './breach-utility-kind.ts';
 import {availableFlashOrders,availableThrowableOrders,availableWedgeOrders,availableChargeOrders,availableMarkerOrders} from './breach-utility-budget.ts';
 import {advanceSmokeRegions,smokeObscures,type SmokeRegion} from './breach-utility-smoke.ts';
@@ -342,6 +343,8 @@ export type TeamActor=Operator & {
   nvgDeployed?:boolean;
   loadMovementScale?:number;
   armorIntegrity:number;helmetIntegrity:number;
+  /** Optional mission-local shield state. Absent on all legacy actors. */
+  shieldState?:import('./breach-shield-state.ts').ShieldState;
   flashCharges:number;
   firePolicy:FirePolicy;suppressPoint:Pt|null;focusTargetId:string|null;
   defense:Pt|null;watch:Pt|null;defenseUntil:number;surrendered:boolean;
@@ -388,6 +391,8 @@ export type ShotEvent={
   impactFixture?:string;
   impactNX?:number;impactNY?:number;impactNZ?:number;
   hitRegion?:WoundRegion;
+  /** Explicit resolved game shield outcome; absent in old recordings. */
+  shieldStopped?:true;
   /** Optional, non-authoritative V4 forensic shadow; never drives damage. */
   hitAnatomy?:import('./breach-hit-anatomy.ts').HitAnatomyV1;
   downPose?:FallPose;
@@ -1184,6 +1189,17 @@ function pairedLeaves(s:Session,door:Door):Door[]{
  return operatingLeaves(s.doors,door);
 }
 /** Specialized entry equipment uses the existing door reach/plan system. */
+/** Shield actions are authored through the normal plan/history owner.
+ * GO revalidates possession, placement and contact before committing. */
+export function planShieldControl(s:Session,id:string,command:import('./breach-shield-state.ts').ShieldCommand):boolean{
+ const a=party(s,id);
+ if(!a||!a.shieldState||a.health<=0||a.surrendered||a.carryingId||!canEdit(s))return false;
+ if(!readShieldCommand(command))return false;
+ const from=finalPoint(a),projected=projectedShieldState(a.shieldState,a.plan)!;
+ const facts={available:true,handsCompatible:true,groundReachable:!!projected.ground&&d(from,projected.ground)<=28,placementClear:true};
+ if(requestShieldState(projected,command,facts)===projected)return false;
+ return addNode(s,id,'interact',from,{objectId:'shield:'+command,interaction:'shield-control'});
+}
 export function planInformationMarker(s:Session,id:string,nodeId?:number):boolean{
  const a=party(s,id);if(!a||!canEdit(s)||availableMarkerOrders(a)<1)return false;
  const index=nodeId===undefined?a.plan.length-1:a.plan.findIndex(n=>n.id===nodeId);

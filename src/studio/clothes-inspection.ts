@@ -6,6 +6,7 @@ export function clothesInspection(equipment:EquipmentLoadout,wardrobe?:WardrobeO
  const kit:EquipmentLoadout={...equipment,secondary:undefined,fieldInventory:{version:1,stacks:[]},
   slots:{...equipment.slots,head:'head-none',armor:'armor-none',rig:'rig-none',belt:'belt-none',
    backpack:'backpack-none',medical:'medical-none',tactical:'tactical-none',utility:'utility-none'}};
+ delete kit.shield;
  const look:WardrobeOptions={...w,styles:{...w.styles,headwear:'bare',armorStyle:'armor-bare',
   rigStyle:'no-rig',beltStyle:'no-belt',packStyle:'no-pack',...(visibleFace?{facewear:'face-none',eyewear:'eyes-none',headset:'comms-none'}:{})}};
  return {equipment:kit,wardrobe:look};

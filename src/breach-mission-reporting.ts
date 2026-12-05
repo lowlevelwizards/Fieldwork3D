@@ -129,6 +129,7 @@ export function debrief(s:Session){
     extracted:operationOutcome.extractedOperatorIds.length,
   },true);
   return {result:s.phase,operationOutcome,interventionCounts,
+    ...(own.some(a=>a.shieldState)?{shieldProtection:own.flatMap(a=>a.shieldState?[{id:a.id,name:a.name,model:a.shieldState.issue.model,condition:a.shieldState.issue.condition,mode:a.shieldState.mode}]:[])}:{}),
     suspectCloseout:{deceased:allSuspects.filter(e=>captureVitalStatus(e)==='deceased').length,
       unsecuredSurrenders:allSuspects.filter(e=>e.health>0&&e.surrendered&&!e.restrained).length,
       critical:allSuspects.filter(e=>captureVitalStatus(e)==='critical').length},

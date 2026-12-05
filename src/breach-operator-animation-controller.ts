@@ -1,3 +1,5 @@
+import {initialShieldState,shieldIsHeld,shieldImpactAccent} from './breach-shield-state.ts';
+import {presentOperatorShield} from './operator-shield-presentation.ts';
 import {liveUnifiedContent,liveUnifiedContentIsExposed,liveUnifiedAnchor,presentLiveUnifiedHandoff} from './operator-unified-carry-live.ts';
 import {sampleOperatorFootContacts,applyOperatorLegIK} from './breach-operator-lower-body.ts';
 import {throwSupportGesture} from './breach-animation-choreography.ts';
@@ -120,6 +122,9 @@ function approach(v:number,target:number,rate:number,dt:number){
 const P=(x:number,y:number,z:number)=>new THREE.Vector3(x,y,z);
 const EQUIPMENT_LOCAL_Z=new THREE.Vector3(0,0,1);
 export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
+  const shield=p.shieldState===undefined?initialShieldState(p.equipment?.shield):p.shieldState??undefined;
+  const shieldHeld=shieldIsHeld(shield)&&!p.down&&!p.surrender&&!p.loadedTransport;
+  if(shield&&p.shieldState===undefined)p={...p,shieldState:shield};
   if(p.loadedTransport&&!p.down&&!p.surrender){
     p={...p,aiming:false,aimBlend:0,firing:false,shotHeading:p.heading,
       handlingOverride:'ready',poseV3Preview:false};
@@ -1545,14 +1550,15 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     retainedActionHands(p,preparedDecision.action):null;
   const transportStow=!!(p.transportCarrier||loaded||transportContact)&&hasSuspension&&!p.down&&!p.surrender&&
     !p.primaryGrounded&&!p.worldWeaponReleased;
-  const retentionMode=transportStow?'front-slung':switchingSlung?'front-slung':liveOneHand?'held-one':p.retentionTransition?
+  const shieldStow=shieldHeld&&hasSuspension&&!p.primaryGrounded;
+  const retentionMode=shieldStow?'front-slung':transportStow?'front-slung':switchingSlung?'front-slung':liveOneHand?'held-one':p.retentionTransition?
     p.retentionTransition.mode:p.retentionPreview;
-  const retentionWeight=transportStow?1:switchingSlung?switchPose.retention:liveOneHand?oneHandWeight:p.retentionTransition?.weight??1;
+  const retentionWeight=shieldStow?1:transportStow?1:switchingSlung?switchPose.retention:liveOneHand?oneHandWeight:p.retentionTransition?.weight??1;
   const retentionAssembly=retentionMode&&config?resolveWeaponAssembly(config):null;
   const retentionPack=hasSuspension?
     retentionPackBounds(r,clothing.packStyle,attachments[EAI.pack]):undefined;
   const retention=!p.primaryGrounded&&retentionMode&&retentionWeight>0&&!p.down&&!p.surrender&&!p.unarmedPreview&&
-    (transportStow||switchingSlung||!p.firing&&!reloadActive&&(liveOneHand||liveHandsFree||!p.aiming&&!doorActive&&!throwActive&&!treatmentActive&&!equipmentActive)&&
+    (shieldStow||transportStow||switchingSlung||!p.firing&&!reloadActive&&(liveOneHand||liveHandsFree||!p.aiming&&!doorActive&&!throwActive&&!treatmentActive&&!equipmentActive)&&
     (p.secondarySwitch?.fraction??0)===0)?
     sampleRetentionTransition({mode:retentionMode,
       sling:readSlingKind(config?.slots.sling),scale:heldWeapon.scale,
@@ -1577,10 +1583,11 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
         turning:p.turning,massKg:retentionAssembly?.massKg??3,
         inertia:retentionAssembly?.rotationalInertia??100}},retentionWeight):null;
   if(retention){
-    if(transportStow)heldWeapon.visible=true;
+    if(transportStow||shieldStow)heldWeapon.visible=true;
     heldWeapon.position.copy(retention.position);
     heldWeapon.quaternion.copy(retention.quaternion);
   }
+  if(shieldHeld&&!retention)heldWeapon.visible=false;
   if(p.transportPatient&&p.down){
     frame.chest.position.set(0,TRANSPORT_PATIENT_CHEST_Y,0);frame.chest.rotation.set(0,0,patientChestTilt(p.transportPatient));
   }
@@ -1627,6 +1634,20 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const authoredWarnings:string[]=[];
   for(let i=0;i<2;i++){
     const sign=i===0?-1:1,arm=r.arms[i];
+    if(shieldHeld&&(i===0||!secondaryTarget)){
+      const shoulder=shoulderFor(i);
+      const ready=shield!.mode==='ready'?1:0;
+      const transition=shield!.transition;
+      const phase=transition?clamp(transition.elapsed/transition.duration,0,1):0;
+      const raised=transition?ready+(Number(transition.to==='ready')-ready)*phase:ready;
+      const bump=shieldImpactAccent(shield,p.seconds);
+      const requested=i===0?P(9-bump*1.2,-8+raised*6-bump*.6,-3):P(3,-8,8);
+      const solved=solveTwoBone(shoulder,requested,10,10,P(2,-8,sign*4),ARM_LIMITS);
+      arm.bend.copy(solved.bendPlane);arm.outOfReach=!solved.reached;
+      r.elbowSpread[i]=Math.max(0,sign*(solved.joint.z-shoulder.z));
+      setOperatorArmSegments(scratch,i as 0|1,shoulder,solved.joint,solved.effector,scratch.sides[i]);
+      setOperatorHandPose(scratch,i as 0|1,solved.effector,0);continue;
+    }
     if(p.transportPatient&&p.down){
       const base=i===0?ANATOMY.shoulderLeft:ANATOMY.shoulderRight;
       const shoulder=P(base.x,base.y,base.z),wrist=patientWrist(p.transportPatient,sign);
@@ -2109,6 +2130,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     finalEquipment.attachmentOutputs);
   // Exactly one commit of the six validated, rig-local output stages.
   commitOperatorPoseOutput(r,p);
+  presentOperatorShield(r,shield,shieldHeld,p.seconds);
   commitOperatorSlingRibbon(r,p);
   // S6.1: one 3D Glock follows the finished firing wrist, not uncommitted IK.
   // The fixed-step fraction also gives deterministic replay and reversal.

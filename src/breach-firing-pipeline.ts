@@ -1,3 +1,4 @@
+import {shieldAllowsTask} from './breach-shield-state.ts';
 import {unifiedSecondaryAccess} from './equipment-unified-deployed.ts';
 import {hasGroundedPrimary} from './breach-grounded-primary.ts';
 import {retentionBusy} from './breach-weapon-retention-live.ts';
@@ -511,6 +512,7 @@ function fire(s:Session,a:TeamActor,dt:number){
     a.secondarySwitch.fraction>=1?
     a.equipment?.secondary:undefined;
   const sidearm=!!sidearmKit?.weapon;
+  if(a.plan[0]?.interaction==='shield-control'||!shieldAllowsTask(a.shieldState,sidearm?'sidearm':'primary')){a.aim=0;a.aimSideTarget=0;return;}
   if(hasGroundedPrimary(a)&&!sidearm){a.aim=0;a.aimSideTarget=0;return;}
   // During any incomplete transfer, never fire an invisible rifle or an
   // unheld pistol. A completed draw now follows the SAME firing pipeline.
@@ -524,7 +526,7 @@ function fire(s:Session,a:TeamActor,dt:number){
     if(!sidearmKit?.loadedRounds){
       // Emergency auto-reload uses only real accessible issued spares.
       // A separately authored RELOAD still owns its own fixed-step timer.
-      if(a.plan[0]?.kind!=='reload'&&a.health>0&&!a.surrendered&&
+      if(shieldAllowsTask(a.shieldState,'reload')&&a.plan[0]?.kind!=='reload'&&a.health>0&&!a.surrendered&&
          !a.traversal&&!a.squeeze&&!a.carryingId&&!a.treatmentActive&&
          a.pace!=='run'){
         const started=beginTimedSecondaryReload(sidearmKit,0,unifiedSecondaryAccess(a));

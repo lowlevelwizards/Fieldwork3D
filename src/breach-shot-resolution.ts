@@ -1,3 +1,4 @@
+import {resolveShieldGameImpact} from './breach-shield-impact.ts';
 import {hardWindowCoveringsBlockRay} from './breach-window-covering-optics.ts';
 import {metalImpactNormal} from './breach-impact-surface.ts';
 import {safetyBodyFor} from './breach-friendly-safety-volume.ts';
@@ -273,17 +274,21 @@ export function createShotResolver(ports:ShotResolverPorts){
   const healthBefore=civilianHit?civilianHit.actor.health:target.health;
   const rawSeverity=hit&&s.site?woundSeverity(weapon,range,
     nearCover(target.p,a.p),random(s)):1;
+  const shield=resolveShieldGameImpact(target.shieldState,{hit,
+    facingContact:Math.cos(yaw-target.heading)<0,region,
+    busy:!!target.carryingId||!!target.treatmentActive||target.reload>0||!!target.secondaryReload||!!target.traversal});
+  if(shield.stopped&&shield.state)target.shieldState={...shield.state,lastImpactAt:s.seconds};
   const protection=resolveArmorImpact({kit:target.equipment,region,
     incomingYaw:yaw,targetHeading:target.heading,
     penetration:weapon.penetration,severity:rawSeverity,
     shotId,torso:target.armorIntegrity,head:target.helmetIntegrity});
-  const severity=protection.severity;
+  const severity=shield.stopped?0:protection.severity;
   const nextStage=Math.min(3,target.injuryStage+(hit?severity:0));
   const healthAfter=civilianHit?Math.max(0,healthBefore-1):
-    hit?(s.site?nextStage>=3?0:4-nextStage:Math.max(0,healthBefore-1)):
+    shield.stopped?healthBefore:hit?(s.site?nextStage>=3?0:4-nextStage:Math.max(0,healthBefore-1)):
     healthBefore;
   const impact=civilianHit?{end,surface:'blood' as const}:
-    hit?{end,surface:protection.blocked&&severity===0?
+    hit?{end,surface:(shield.stopped||protection.blocked)&&severity===0?
       'metal' as const:'blood' as const}:strike;
   s.sparks.push({p:clone(a.p),side:a.side,age:0});
   // Immutable shot identity lets 2D/3D attach recoil and damage effects to
@@ -315,14 +320,15 @@ export function createShotResolver(ports:ShotResolverPorts){
     start:muzzlePoint,end,age:0,hit:hit||!!civilianHit,side:a.side,
     shotYaw:yaw,mode,spread:cone,
     muzzleHeight:muzzle.y,firedAt:s.seconds,impactHeight,
-    hitRegion:civilianHit?'torso':hit?region:undefined,
+    hitRegion:civilianHit?'torso':hit&&!shield.stopped?region:undefined,
     // Evidence-only shadow observation of the ALREADY resolved hit.
     // Does not affect RNG, armor, collision, wound severity or damage.
-    hitAnatomy:hit?shadowHitAnatomy({muzzle:muzzlePoint,
+    hitAnatomy:hit&&!shield.stopped?shadowHitAnatomy({muzzle:muzzlePoint,
       target:target.p,targetHeading:target.heading,shotYaw:yaw,
       hitRadius,region}):undefined,
     downPose:hit&&healthAfter<=0?fall.pose:undefined,
     healthBefore,healthAfter,
+    ...(shield.stopped?{shieldStopped:true as const}:{}),
     down:(hit||!!civilianHit)&&healthAfter<=0,
     surface:impact.surface,
     ...metalImpactNormal(impact.surface,!hit&&!civilianHit?strike.stoppedHit?.surfaceRef:undefined),
@@ -368,6 +374,12 @@ export function createShotResolver(ports:ShotResolverPorts){
   target.suppression=Math.min(1,target.suppression+
     shotPressureAmount(exposure));
   if(target.side==='red')target.morale=Math.max(0,target.morale-.035);
+  if(shield.stopped){
+    a.hits++;
+    battleEvent(s,'impact',target,target.p,target.name+' SHIELD STOPPED HIT');
+    if(target.side==='blue')notify(s,target.name+' SHIELD · '+(target.shieldState?.issue.condition??0));
+    return;
+  }
   if(hit){
     target.armorIntegrity=protection.torso;
     target.helmetIntegrity=protection.head;

@@ -1,6 +1,8 @@
+import {createShieldEquipmentChoices} from '../shield-equipment-choices.ts';
+import type {ShieldModel} from '../../equipment-shields.ts';
 /** Quick preparation is a projection of the existing campaign inventory.
  * No alternate inventory, purchase path or appearance draft. */
-import {equipCampaignGear,equipCampaignFieldInventory,equipCampaignNightVision,equipCampaignWeaponAttachment,purchaseAndEquipWeaponAttachment,type CampaignState,type CampaignOperator} from '../../campaign-state.ts';
+import {equipCampaignGear,equipCampaignFieldInventory,equipCampaignShield,equipCampaignNightVision,equipCampaignWeaponAttachment,purchaseAndEquipWeaponAttachment,type CampaignState,type CampaignOperator} from '../../campaign-state.ts';
 import {catalogWeaponIssueOptions,ownedCatalogWeaponName} from '../../campaign-weapon-procurement.ts';
 import {matchingFamilyPreset} from '../../equipment-weapon-families.ts';
 import {itemsForSlot,itemDefinition} from '../../equipment-catalog.ts';
@@ -25,6 +27,7 @@ type QuickKitActions={
  equipCatalogWeapon:(id:string,serial:string)=>void;
  equipGear:(id:string,slot:LoadoutSlot,item:string)=>void;
  equipFieldInventory:(id:string,inventory:FieldInventory)=>void;
+ equipShield?:(id:string,model:ShieldModel|null)=>void;
  equipNightVision?:(id:string,model:NightVisionModel|null)=>void;
  equipAttachment?:(id:string,slot:'light',partId:string,acquire:boolean)=>void;
  equipSecondary?:(id:string,model:GlockAppearanceId|null)=>void;
@@ -156,6 +159,10 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
    field('NVG MOUNT',fix);
   }
  }
+ if(actions.equipShield)root.append(createShieldEquipmentChoices(p.loadout.shield,{
+  locked,canChoose:model=>equipCampaignShield(c,p.id,model,actions.carryMode)!==c,
+  choose:model=>actions.equipShield?.(p.id,model)
+ }));
  const inventory=p.loadout.fieldInventory??initialFieldInventory(p.loadout);
  const otherFlash=c.operators.filter(o=>o.id!==p.id&&c.squadIds.includes(o.id)).reduce((n,o)=>n+fieldQuantity(o.loadout.fieldInventory??initialFieldInventory(o.loadout),'flashbang'),0);
  const flashAvailable=Math.max(0,c.supplies.flash-otherFlash);

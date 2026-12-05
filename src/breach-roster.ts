@@ -32,7 +32,8 @@ import {familyPreset,matchingFamilyPreset,type FamilyPartSlot} from './equipment
 import {issueStarterWeapon,starterWeaponPreset,resolveCatalogConfiguration} from './breach-weapon-issue.ts';
 import {isFieldHelmet,readHelmetField} from './operator-helmet-field-policy.ts';
 import {nvgMounted} from './equipment-night-vision.ts';
-import {initialEquipmentLoadout,readEquipmentLoadout,syncPrimaryWeapon,setEquipmentChoice,setNightVision,type NightVisionModel,
+import type {ShieldModel} from './equipment-shields.ts';
+import {initialEquipmentLoadout,readEquipmentLoadout,syncPrimaryWeapon,setEquipmentChoice,setNightVision,setShieldIssue,type NightVisionModel,
  type EquipmentLoadout,type LoadoutSlot} from './equipment-loadouts.ts';
 export type RosterMember={
  id:string;callsign:string;squadColor?:string;missions:number;successful:number;
@@ -233,6 +234,15 @@ export function equipRosterGear(roster:RosterState,id:string,slot:LoadoutSlot,
  if(next===member.loadout)return roster;
  return {...roster,members:roster.members.map(m=>m.id===id?
   {...m,loadout:next,magazines:stageMagazines(m.magazines,next)}:m)};
+}
+/** Quick Play/Studio preparation transaction. No campaign stock is inferred. */
+export function equipRosterShield(roster:RosterState,id:string,model:ShieldModel|null,carryMode?:'unified'):RosterState{
+ const member=roster.members.find(m=>m.id===id);if(!member)return roster;
+ const kit=setShieldIssue(member.loadout,model);if(kit===member.loadout)return roster;
+ const q=carryMode==='unified'?quoteUnifiedPreparation({...member,loadout:kit},{kind:'refit'}):undefined;
+ if(q&&!q.ok)return roster;
+ return {...roster,members:roster.members.map(m=>m.id===id?
+  {...m,loadout:q?.ok?q.kit:kit,magazines:q?.ok?q.magazines:stageMagazines(m.magazines,kit)}:m)};
 }
 export function equipRosterNightVision(roster:RosterState,id:string,model:NightVisionModel|null,carryMode?:'unified'):RosterState{
  const member=roster.members.find(m=>m.id===id);if(!member)return roster;
