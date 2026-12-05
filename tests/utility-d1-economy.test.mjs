@@ -95,3 +95,34 @@ test('UT7 settlement cannot improve condition and duplicate reports cannot consu
  assert.equal(settled.operators[0].loadout.shield.condition,2);
  assert.equal(resolveOperation(settled,report),settled);
 });
+
+test('UT7 closed medical receipts permit conserved transfer, reject minted contents',async()=>{
+ const {reconcileMedicalReceipts}=await import('../src/equipment-medical-supplies.ts');
+ const capacity=kitMedicalSupplies(initialEquipmentLoadout());
+ const full={...capacity},empty={'tourniquet':0,'field-dressing':0,'trauma-dressing':0};
+ const rows=[{id:'a',before:full,capacity,raw:{...full,'field-dressing':1}},
+  {id:'b',before:empty,capacity,raw:{...empty,'field-dressing':1}}];
+ assert.equal(reconcileMedicalReceipts(rows).get('b')['field-dressing'],1);
+ assert.equal(reconcileMedicalReceipts([rows[1]]).get('b')['field-dressing'],0);
+ assert.equal(reconcileMedicalReceipts([{...rows[0],raw:{...full}},rows[1]]).get('b')['field-dressing'],0);
+});
+test('UT7 equipment report counts unique committed friendly events, not text guesses',async()=>{
+ const {equipmentUseReceipts}=await import('../src/equipment-use-receipts.ts');
+ const event={id:1,t:0,kind:'interaction',actor:'rook',text:'anything',meta:{equipmentReceipt:{id:'wedge',kind:'spent'}}};
+ assert.deepEqual(equipmentUseReceipts([event,event,{...event,id:2,actor:'enemy'},{...event,id:3,meta:undefined}],new Set(['rook'])),[{id:'wedge',kind:'spent',quantity:1}]);
+});
+test('UT7 supply purchase quote matches committed stock and credit change',async()=>{
+ const {quoteCampaignSupplyPurchase,purchaseAmmo}=await import('../src/campaign-state.ts');
+ const c=newCampaign(11),q=quoteCampaignSupplyPurchase(c,'ammo'),next=purchaseAmmo(c);
+ assert.equal(q.ok,true);assert.equal(next.supplies.ammo-c.supplies.ammo,q.quantity);
+ assert.equal(c.funds-next.funds,q.cost);
+ const locked={...c,activeContractId:'locked'};
+ assert.equal(quoteCampaignSupplyPurchase(locked,'ammo').ok,false);
+ assert.equal(purchaseAmmo(locked),locked);
+});
+test('UT7 disabled returned shield retains zero condition until explicitly serviced',async()=>{
+ const {quoteShieldExchange}=await import('../src/equipment-shields.ts');
+ const q=quoteShieldExchange(undefined,'compact',[{model:'compact',condition:0}]);
+ assert.equal(q.cost,0);assert.equal(q.issue.condition,0);assert.equal(q.stock.length,0);
+ assert.ok(shieldServiceCost(q.issue)>0);
+});
