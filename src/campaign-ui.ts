@@ -1,3 +1,5 @@
+import {quoteCampaignSupplyPurchase} from './campaign-state.ts';
+import type {SupplyOfferKey} from './equipment-supply-offers.ts';
 import {createEquipmentReadinessPanel} from './ui/equipment-readiness-panel.ts';
 import {rearCarrierMount} from './operator-equipment-assembly.ts';
 import {resolvedWardrobe} from './operator-wardrobe-data.ts';
@@ -72,8 +74,6 @@ import {createLoadoutSquadRail} from './ui/loadout-squad-rail.ts';
 import {FIELD_ITEMS,fieldQuantity,initialFieldInventory,type FieldInventory} from './equipment-field-inventory.ts';
 import {quoteCampaignSquadRefill,quoteCampaignOperatorRefill}
  from './equipment-campaign-squad-refill.ts';
-import {FIELD_STOCK_PACKS,FIELD_STOCK_LIMIT}
- from './equipment-campaign-field-stock.ts';
 import {FieldInventoryUndoHistory} from './equipment-field-undo.ts';
 import {recoveredEvidenceSummary} from './breach-optional-intel.ts';
 import {campaignIntelBalance,contractObjectiveIntel,contractThreatIntel,campaignSquadPresent} from './campaign-state.ts';
@@ -1043,45 +1043,22 @@ export class CampaignScreen{
    'REPLENISH RESERVES'));
   const purchases=node('div','campaign-purchases campaign-uxr-purchase-panel');
   const purchaseItems:HTMLElement[]=[];
-  for(const [label,cost,action] of [
-   ['60 ROUNDS',120,this.handlers.buyAmmo],
-   ['MEDICAL KIT',170,this.handlers.buyMedical],
-   ['2 FLASHBANGS',150,this.handlers.buyFlash],
-   [FIELD_STOCK_PACKS.wedges.name,FIELD_STOCK_PACKS.wedges.price,this.handlers.buyWedges],
-   ...(FIELD_ITEMS.smoke.usable?[["2 SMOKE GRENADES",150,this.handlers.buySmoke??(()=>{})] as const]:[]),
-   ...(FIELD_ITEMS.frag.usable?[["2 FRAG GRENADES",150,this.handlers.buyFrag??(()=>{})] as const]:[]),
-   ...(FIELD_ITEMS['door-charge'].usable?[["2 DOOR CHARGES",150,this.handlers.buyCharge??(()=>{})] as const]:[]),
-   ...(FIELD_ITEMS['chem-light'].usable?[["2 CHEMLIGHTS",50,this.handlers.buyMarker??(()=>{})] as const]:[])
-  ] as const){
-   const price=isDispatchPilot(c)&&effectiveDispatchSetup(c).economy==='unlimited'?
-    'NO CHARGE':cost+' CR';
+  const offers:[SupplyOfferKey,(()=>void)|undefined][]=[
+   ['ammo',this.handlers.buyAmmo],['medical',this.handlers.buyMedical],['flash',this.handlers.buyFlash],['wedges',this.handlers.buyWedges],
+   ...(FIELD_ITEMS.smoke.usable?[['smoke',this.handlers.buySmoke] as [SupplyOfferKey,(()=>void)|undefined]]:[]),
+   ...(FIELD_ITEMS.frag.usable?[['frag',this.handlers.buyFrag] as [SupplyOfferKey,(()=>void)|undefined]]:[]),
+   ...(FIELD_ITEMS['door-charge'].usable?[['door-charge',this.handlers.buyCharge] as [SupplyOfferKey,(()=>void)|undefined]]:[]),
+   ...(FIELD_ITEMS['chem-light'].usable?[['chem-light',this.handlers.buyMarker] as [SupplyOfferKey,(()=>void)|undefined]]:[])
+  ];
+  for(const [key,action] of offers){
+   const q=quoteCampaignSupplyPurchase(c,key),price=q.cost===0?'NO CHARGE':q.cost+' CR';
    const item=node('div','campaign-supply-offer');
    const desc=node('div','campaign-supply-offer-title');
-   desc.append(node('strong','',label),node('span','',price));
-   const buy=button('BUY',action);
-   buy.setAttribute('aria-label','Buy '+label+' for '+price);
-   buy.disabled=!canAffordCampaignPurchase(c,cost)||
-    (label==='2 SMOKE GRENADES'&&(!this.handlers.buySmoke||!!c.activeContractId||(c.supplies.smoke??0)>998))||
-    (label==='2 CHEMLIGHTS'&&(!this.handlers.buyMarker||!!c.activeContractId||(c.supplies['chem-light']??0)>998))||
-    (label==='2 DOOR CHARGES'&&(!this.handlers.buyCharge||!!c.activeContractId||(c.supplies['door-charge']??0)>998))||
-    (label==='2 FRAG GRENADES'&&(!this.handlers.buyFrag||!!c.activeContractId||(c.supplies.frag??0)>998))||
-    (label==='2 FLASHBANGS'&&(!!c.activeContractId||c.supplies.flash>998))||
-    (label===FIELD_STOCK_PACKS.wedges.name&&
-     (!!c.activeContractId||c.supplies.wedges>
-      FIELD_STOCK_LIMIT-FIELD_STOCK_PACKS.wedges.quantity));
-   if(buy.disabled){
-    const why=label==='2 FLASHBANGS'&&!!c.activeContractId?
-     'Unavailable during an active deployment':
-     label==='2 FLASHBANGS'&&c.supplies.flash>998?
-      'Flashbang reserve at capacity':
-     label===FIELD_STOCK_PACKS.wedges.name&&!!c.activeContractId?
-      'Finish the active deployment before acquiring field supplies':
-     label===FIELD_STOCK_PACKS.wedges.name&&
-      c.supplies.wedges>FIELD_STOCK_LIMIT-FIELD_STOCK_PACKS.wedges.quantity?
-      'Door wedge stock full':'Insufficient campaign funds';
-    buy.title=why;
-    buy.setAttribute('aria-description',why);
-   }
+   desc.append(node('strong','',q.name),node('span','',price));
+   const buy=button('BUY',action??(()=>{}));
+   buy.setAttribute('aria-label','Buy '+q.name+' for '+price);
+   buy.disabled=!action||!q.ok;
+   if(buy.disabled){const why=q.reason??'Purchase unavailable';buy.title=why;buy.setAttribute('aria-description',why);}
    item.append(desc,buy);purchases.append(item);purchaseItems.push(item);
   }
   selectStock=(index:number)=>{
