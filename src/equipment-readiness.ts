@@ -6,7 +6,7 @@ import {fittedWeaponLight} from './equipment-weapon-light-operations.ts';
 import type {WeaponConfiguration} from './equipment-weapon-assemblies.ts';
 import type {WardrobeOptions} from './operator-wardrobe-data.ts';
 import {carriedEquipmentSummary} from './equipment-carried-burden.ts';
-export type ReadinessMember={id:string;loadout:EquipmentLoadout;weaponConfiguration?:WeaponConfiguration;wardrobe?:WardrobeOptions;magazine:number;reserve:number;magazines:readonly {rounds:number}[];medicalSupplies?:FieldMedicalSupplies};
+export type ReadinessMember={id:string;loadout:EquipmentLoadout;weaponConfiguration?:WeaponConfiguration;wardrobe?:WardrobeOptions;magazine:number;reserve:number;loadedMagazineId?:string;magazines:readonly {rounds:number}[];medicalSupplies?:FieldMedicalSupplies};
 /** Only explicitly disclosed facts may affect advice. No session/site access. */
 export type ReadinessBrief={light:'reported-low'|'reported-normal'|'unknown'};
 export function equipmentReadiness(members:readonly ReadinessMember[],brief:ReadinessBrief={light:'unknown'},flashStock?:number){
@@ -17,7 +17,7 @@ export function equipmentReadiness(members:readonly ReadinessMember[],brief:Read
   const nvg=!!issuedNightVision(m.loadout)&&nvgMounted({equipment:m.loadout,wardrobe:m.wardrobe});
   const light=m.loadout.slots.utility==='utility-light'||!!fittedWeaponLight({weaponConfiguration:m.weaponConfiguration});
   return {id:m.id,light,nvg,medical:medicalSupplyCount(medical),fields,
-   burden:carriedEquipmentSummary(m.loadout,m.weaponConfiguration,{magazine:m.magazine,reserve:m.reserve,spareMagazines:m.magazines,medicalSupplies:medical}),
+   burden:carriedEquipmentSummary(m.loadout,m.weaponConfiguration,{magazine:m.magazine,reserve:m.reserve,insertedMagazineId:m.loadedMagazineId,spareMagazines:m.magazines,medicalSupplies:medical}),
    shield:!!m.loadout.shield&&m.loadout.shield.condition>0};
  });
  const count=rows.length,illumination=rows.filter(m=>m.light||m.nvg).length,medical=rows.filter(m=>m.medical>0).length;
