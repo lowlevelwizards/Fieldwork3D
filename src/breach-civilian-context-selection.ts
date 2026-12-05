@@ -34,7 +34,7 @@ export function civilianCommandRange(action:CivilianCommand):number{
 export function nearestContextCivilian<T extends CommandPerson>(
   civilians:readonly T[],from:Pt,action:CivilianCommand,missionStage:string,
   disclosed:(p:Pt)=>boolean,
-  physicalContact:(from:Pt,to:Pt)=>boolean,actorId?:string,liveFrom?:Pt
+  physicalContact:(from:Pt,to:Pt,person:T)=>boolean,actorId?:string,liveFrom?:Pt
 ):T|null{
   if(liveFrom&&(action==='follow'||action==='stop-following')){
     const immediate=nearestContextCivilian(civilians,liveFrom,action,missionStage,disclosed,physicalContact,actorId);
@@ -57,7 +57,7 @@ export function nearestContextCivilian<T extends CommandPerson>(
       actorAvailable:true,targetAvailable:true,domainEligible:true,
       requireObserved,observed:!requireObserved||disclosed(person.p),
       distance,maximumRange,
-      unobstructed:physicalContact(from,person.p)
+      unobstructed:physicalContact(from,person.p,person)
     }).allowed)continue;
     nearest=person;best=distance;
   }
