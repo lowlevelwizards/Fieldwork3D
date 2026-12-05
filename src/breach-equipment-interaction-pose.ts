@@ -10,10 +10,13 @@ import {quoteDeployedFieldUse,type LiveFieldItem}
  from './equipment-deployed-field-use.ts';
 import {FIELD_ITEMS,type FieldCarryLocation} from './equipment-field-inventory.ts';
 import {WEDGE_PLACEMENT_SECONDS,CHARGE_UI_SECONDS} from './breach-entry-tools.ts';
+import {deployedCarryLocation} from './equipment-unified-deployed.ts';
+import {carriedItemPlacement} from './equipment-carry-placement.ts';
+import {MARK_SECONDS,INSPECTION_SECONDS} from './breach-information.ts';
 import {RESTRAINT_CONTACT_SECONDS} from './equipment-interaction-timings.ts';
 
 export type EquipmentInteractionPose={
- readonly item:LiveFieldItem;
+ readonly item:LiveFieldItem|'inspection-camera';
  readonly location:FieldCarryLocation;
  readonly contentId?:string;
  /** Actual elapsed fixed-step order time; recorded in the film, not animated. */
@@ -43,16 +46,23 @@ export function readEquipmentInteraction(
   return {item:'zip-tie',location:'belt',elapsed:actor.actionTimer,
     duration,progress:Math.max(0,Math.min(1,actor.actionTimer/duration))};
  }
+ if(order?.kind==='tool'&&order.toolMethod==='inspect'&&actor.equipment?.slots.utility==='utility-camera'){
+  const placement=actor.unifiedCarry?deployedCarryLocation(actor,'kit:utility'):carriedItemPlacement(actor.equipment,actor.spareMagazines,'utility');
+  if(!placement||placement.location==='overflow'||!Number.isFinite(placement.accessSeconds))return null;
+  const duration=INSPECTION_SECONDS+placement.accessSeconds;
+  return {item:'inspection-camera',location:placement.location,contentId:actor.unifiedCarry?'kit:utility':undefined,
+    elapsed:actor.actionTimer,duration,progress:Math.max(0,Math.min(1,actor.actionTimer/duration))};
+ }
  const item=order?.kind==='flash'&&order.aimPoint?throwableItem(order.utilityItem):
   order?.kind==='tool'&&order.toolMethod==='wedge'&&order.doorId?
-   'wedge':order?.kind==='tool'&&order.toolMethod==='prepare-charge'&&order.doorId?'door-charge':null;
+   'wedge':order?.kind==='tool'&&order.toolMethod==='prepare-charge'&&order.doorId?'door-charge':order?.kind==='tool'&&order.toolMethod==='mark-location'?'chem-light':null;
  if(!item)return null;
  const quote=quoteDeployedFieldUse(actor,item);
  if(!quote.available||!quote.location||
   !FIELD_ITEMS[item].locations.includes(quote.location)||
   !Number.isFinite(quote.accessSeconds))
   return null;
- const duration=(item==='wedge'?WEDGE_PLACEMENT_SECONDS:item==='door-charge'?CHARGE_UI_SECONDS:.3)+quote.accessSeconds;
+ const duration=(item==='wedge'?WEDGE_PLACEMENT_SECONDS:item==='door-charge'?CHARGE_UI_SECONDS:item==='chem-light'?MARK_SECONDS:.3)+quote.accessSeconds;
  return {item,location:quote.location,contentId:quote.contentId,elapsed:actor.actionTimer,
   duration,progress:Math.max(0,Math.min(1,actor.actionTimer/duration))};
 }

@@ -1353,7 +1353,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       pouch.x+=r.pack.position.x;pouch.y+=r.pack.position.y;
       pouch.z+=r.pack.position.z;
     }
-    const ready=flash.item==='door-charge'?P(12,-4,-6):flash.item==='wedge'?P(12,-13,-6):
+    const ready=flash.item==='inspection-camera'?P(12,-4,-6):flash.item==='chem-light'?P(12,-13,-6):flash.item==='door-charge'?P(12,-4,-6):flash.item==='wedge'?P(12,-13,-6):
       flash.item==='zip-tie'?P(12,-4,-6):P(12,3,-6);
     leftGrip.copy(fit.support).lerp(pouch,gesture.reach);
     leftGrip.lerp(ready,gesture.lift);

@@ -14,7 +14,7 @@ import {type Session,type TeamActor,plannedControl,finalPoint,
  planCasualtyPickup,planCaptureTransportRelease,planWaitAt,setWaitDuration,setNodeControl,
  posture,setStartPace,planReloadAt,planSwitchWeaponAt,planMedicalTreatment,
  planNearbyInteraction,planSitePowerControl,removeActiveWatch,deletePlanNode,
- doorAtNode,planEntryTool,planStackTeam,planSquadEntry,canEdit,
+ doorAtNode,planEntryTool,planInformationMarker,planStackTeam,planSquadEntry,canEdit,
  liveVisibility,resumeInterruptedDoorPlan,
  resumeInterruptedSquadEntry} from './breach-game.ts';
 import type {EntryTool} from './breach-entry-tools.ts';
@@ -89,6 +89,8 @@ export function dispatchTacticalContextCommand(input:{
     {clearDoorFocus:true,dismissDoorId:door.id});
  }
  switch(action){
+  case 'ctxTool-mark-location':
+   return finish(planInformationMarker(state,selected,node?.id),'NO UNQUEUED CHEMLIGHTS');
   case 'ctxFormationCycle':
    return finish(!!door&&canEdit(state)&&
      !!cycleDoorStackFormation(state,door.id),

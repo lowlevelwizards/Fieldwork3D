@@ -3,7 +3,8 @@
  */
 import type {Door,Pt} from './breach-core.ts';
 import {doorSecuredFrom} from './breach-door-security.ts';
-export type EntryTool='pick'|'pry'|'cut'|'wedge'|'unwedge'|'breach'|'prepare-charge'|'activate-charge';
+import {INSPECTION_SECONDS} from './breach-information.ts';
+export type EntryTool='pick'|'pry'|'cut'|'wedge'|'unwedge'|'breach'|'prepare-charge'|'activate-charge'|'inspect'|'mark-location';
 /** One shared GO-time wedge contact duration; render sampling only reads it. */
 export const WEDGE_PLACEMENT_SECONDS=1.1;
 /** Arbitrary game interaction duration, not a physical device model. */
@@ -20,6 +21,8 @@ export function entryToolVerdict(door:Door,tool:EntryTool,actorPosition?:Pt):Ent
  const gated=style==='mesh-gate'||style==='screen';
  const reinforced=style==='steel'||style==='reinforced'||style==='fire';
  const open=!!door.open;
+ if(tool==='inspect')return kind==='hinged'?allow(INSPECTION_SECONDS,0):deny('INSPECTION NOT AVAILABLE');
+ if(tool==='mark-location')return deny('SELECT A LOCATION');
  if(tool==='prepare-charge'||tool==='activate-charge'){
   if(kind!=='hinged'||door.open||door.latchBroken||door.wedged)return deny('UTILITY NOT COMPATIBLE');
   if(tool==='prepare-charge')return door.chargePrepared?deny('UTILITY ALREADY PREPARED'):allow(CHARGE_UI_SECONDS,0);

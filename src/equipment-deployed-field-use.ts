@@ -10,7 +10,7 @@ import {FIELD_ITEMS,fieldQuantity,consumeFieldStackUnit,
  fieldCarryReport,initialFieldInventory,type FieldCarryLocation,
  type FieldInventory} from './equipment-field-inventory.ts';
 
-export type LiveFieldItem='flashbang'|'wedge'|'zip-tie'|'smoke'|'frag'|'door-charge';
+export type LiveFieldItem='flashbang'|'wedge'|'zip-tie'|'smoke'|'frag'|'door-charge'|'chem-light';
 type LiveFieldActor=Pick<TeamActor,
  'equipment'|'spareMagazines'|'flashCharges'|'wedgeRemaining'|'restraintRemaining'|'unifiedCarry'>;
 export type FieldUseQuote={
@@ -25,7 +25,7 @@ const preference:Readonly<Record<LiveFieldItem,readonly FieldCarryLocation[]>>={
  flashbang:['rig','belt','backpack','pocket'],
  wedge:['belt','rig','pocket','backpack'],
  'zip-tie':['belt','rig','pocket','backpack'],
- smoke:['rig','belt','backpack'],frag:['rig','belt','backpack'],'door-charge':['rig','backpack']
+ smoke:['rig','belt','backpack'],frag:['rig','belt','backpack'],'door-charge':['rig','backpack'],'chem-light':['rig','belt','pocket','backpack']
 };
 const inventoryOf=(actor:LiveFieldActor):FieldInventory|null=>
  actor.equipment?(actor.equipment.fieldInventory??

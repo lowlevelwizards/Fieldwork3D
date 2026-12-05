@@ -37,8 +37,8 @@ import {operationalFieldItems,futureFieldItems,fieldItemEligible,fieldIssueLimit
 import {recoveryAdviceFor} from '../src/ui/recovery-guidance.ts';
 import {classifyExecutionNotice} from '../src/ui/execution-feedback.ts';
 test('preparation distinguishes operational, reserved and archived inventory',()=>{
- assert.deepEqual(operationalFieldItems(),['flashbang','wedge','smoke','frag','door-charge']);
- assert.deepEqual(futureFieldItems(),['chem-light']);
+ assert.deepEqual(operationalFieldItems(),['flashbang','wedge','smoke','frag','door-charge','chem-light']);
+ assert.deepEqual(futureFieldItems(),[]);
  assert.equal(fieldItemEligible('wedge','utility-none'),false);
  assert.equal(fieldItemEligible('wedge','utility-wedge'),true);
  assert.equal(fieldItemEligible('flashbang','utility-none'),true);

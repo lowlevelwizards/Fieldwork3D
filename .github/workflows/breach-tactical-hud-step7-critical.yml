@@ -9,6 +9,8 @@ on:
       - 'src/breach-door.ts'
       - 'src/breach-intel.ts'
       - 'tests/utility-b2-entry.test.mjs'
+      - 'tests/utility-b3-information.test.mjs'
+      - 'src/breach-information.ts'
       - 'src/breach-utility-budget.ts'
       - 'src/breach-order-utility.ts'
       - 'tests/utility-b1-foundation.test.mjs'
@@ -51,6 +53,7 @@ jobs:
       - name: Context commands, placement, feedback and gesture regressions
         run: |
           node --experimental-strip-types --test \
+            tests/utility-b3-information.test.mjs \
             tests/utility-b2-entry.test.mjs \
             tests/equipment-23-00-tool-matrix.test.mjs \
             tests/equipment-23-01-entry-kit.test.mjs \

@@ -63,7 +63,7 @@ try{
   assert.match(await row.locator('.fw-field-inventory-quantity').innerText(),/×1/);
   assert.equal(Number(await rigMeter.getAttribute('aria-valuenow')),before,
    'undo restores physical capacity gauge');
-  for(const [item,name] of [['smoke','Smoke grenade'],['frag','Fragmentation grenade'],['door-charge','Door charge']]){
+  for(const [item,name] of [['smoke','Smoke grenade'],['frag','Fragmentation grenade'],['door-charge','Door charge'],['chem-light','Chem light']]){
    const utilityRow=panel.locator('.fw-field-inventory-item').filter({hasText:name});
    const add=utilityRow.getByRole('button',{name:'Add one '+name});
    const remove=utilityRow.getByRole('button',{name:'Remove one '+name});
@@ -246,21 +246,22 @@ try{
   await page.evaluate(()=>window.quickPlayCarrySmoke.open());
   const creator=page.getByRole('dialog',{name:'Quick Play mission setup'});
   await creator.locator('.fw-quick-config-squad-prep > summary').click();
-  const rig=creator.getByRole('combobox',{name:'Select rig for rook'});
-  await rig.waitFor({state:'visible'});
+  await creator.getByRole('button',{name:'CHEST',exact:true}).click();
+  const gallery=creator.getByRole('region',{name:'Selected equipment and options'});
+  const currentRig=gallery.locator('button[data-item-id="rig-light"]');
+  const emptyRig=gallery.locator('button[data-item-id="rig-none"]');
+  await currentRig.waitFor({state:'visible'});
   assert.equal(await page.evaluate(()=>window.quickPlayCarrySmoke.rig()),'rig-light');
-  await rig.selectOption('rig-none');
-  assert.equal(await page.evaluate(()=>window.quickPlayCarrySmoke.rig()),'rig-light',
-   'Quick Play mission setup previews without changing roster');
-  const creatorForecast=creator.getByRole('region',{name:'Carry gear change preview'}).first();
-  assert.equal(await creatorForecast.isVisible(),true);
-  await creatorForecast.getByRole('button',{name:'APPLY GEAR CHANGE'}).click();
+  assert.equal(await currentRig.getAttribute('data-equipped'),'true');
+  assert.equal(await emptyRig.isEnabled(),true,'compatible empty rig choice is available');
+  await emptyRig.click();
   assert.equal(await page.evaluate(()=>window.quickPlayCarrySmoke.rig()),'rig-none',
-   'mission creator commits through persistent Quick Play roster authority');
-  assert.equal(await creator.getByRole('combobox',{name:'Select rig for rook'}).inputValue(),
-   'rig-none','Quick Play keeps its new selection and editor in sync');
+   'mission creator gallery commits through persistent Quick Play roster authority');
+  assert.equal(await emptyRig.getAttribute('data-equipped'),'true',
+   'Quick Play keeps its new selection and editor in sync');
   await page.evaluate(()=>window.quickPlayCarrySmoke.close());
   const copy=page.locator('#carryLayoutCopySmoke');
+  await copy.getByText('SQUAD COPY · GADGETS & CARRY LAYOUT',{exact:true}).click();
   const oldMags=await page.evaluate(()=>window.layoutCopySmoke.target());
   await copy.getByLabel('Operator to copy gadgets to').selectOption('moss');
   await copy.getByRole('button',{name:'Preview carrying layout copy to selected operator'}).click();

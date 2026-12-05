@@ -6,6 +6,7 @@ import type {EntryTool} from './breach-entry-tools.ts';
 import {FIELD_ITEMS,fieldQuantity,initialFieldInventory} from './equipment-field-inventory.ts';
 export const ENTRY_TOOL_EQUIPMENT:Readonly<Record<string,EntryTool[]>>={
  'utility-breach':['breach'],
+ 'utility-camera':['inspect'],
  'utility-pry':['pry'],
  'utility-cutter':['cut'],
  'utility-wedge':['wedge','unwedge']
