@@ -43,3 +43,9 @@ export function refreshCarriedBurden(actor:Pick<TeamActor,'equipment'|'weaponCon
   shieldGrounded:actor.shieldState?.mode==='grounded'
  }).mobility;
 }
+
+/** Shared roster/career projection, with optional payload for legacy preview fixtures. */
+export function memberCarriedPayload(member:{magazine?:number;reserve?:number;loadedMagazineId?:string;magazines?:readonly {rounds:number}[];medicalSupplies?:FieldMedicalSupplies}):CarriedPayload|undefined{
+ if(typeof member.magazine!=='number'||typeof member.reserve!=='number')return undefined;
+ return {magazine:member.magazine,reserve:member.reserve,insertedMagazineId:member.loadedMagazineId,spareMagazines:member.magazines??[],medicalSupplies:member.medicalSupplies};
+}
