@@ -1931,7 +1931,7 @@ export class TacticalScene3D{
           pelvisYaw:undefined,shotHeading:-Math.PI/2,
           velocity:0,stride:0,posture:'stand',injury:0,
           weapon:actor.weapon,weaponConfiguration:actor.weaponConfiguration,
-          equipment:actor.equipment,wardrobe:actor.wardrobe,shieldState:actor.shieldState??null,
+          equipment:actor.equipment,wardrobe:actor.wardrobe,shieldState:null,
           appearanceSeed:actor.appearanceSeed,
           down:false,surrender:false,worldWeaponReleased:false,
           aiming:false,firing:false,aimBlend:0,recoil:0,
