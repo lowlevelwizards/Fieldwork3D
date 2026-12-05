@@ -166,7 +166,9 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
  }
  if(actions.equipShield)root.append(createShieldEquipmentChoices(p.loadout.shield,{
   locked,canChoose:model=>equipCampaignShield(c,p.id,model,actions.carryMode)!==c,
-  choose:model=>actions.equipShield?.(p.id,model)
+  choose:model=>actions.equipShield?.(p.id,model),
+  choiceDetail:model=>{if(!model)return 'Return to HQ';if(p.loadout.shield?.model===model)return 'Issued · '+p.loadout.shield.condition+' condition';const stock=shieldStockSummary(c.inventory.shields??[],model);const q=quoteShieldExchange(p.loadout.shield,model,c.inventory.shields??[]);return stock.ready?stock.ready+' in HQ · next condition '+stock.nextCondition:q?'Purchase · '+q.cost+' CR':'Stock unavailable';},
+  ...(actions.serviceShield&&shieldServiceCost(p.loadout.shield)>0?{service:{label:'Service shield · '+shieldServiceCost(p.loadout.shield)+' CR',enabled:canAffordCampaignPurchase(c,shieldServiceCost(p.loadout.shield))&&serviceCampaignShield(c,p.id)!==c,commit:()=>actions.serviceShield?.(p.id)}}:{})
  }));
  const utilityPolicy=equipmentUtilityPolicy(p.loadout.slots.utility);
  root.append(node('small','campaign-note',utilityPolicy.description));
@@ -216,8 +218,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   medicalSupplyCount(p.medicalSupplies)+' / '+capacity+' carried'+
    (refill?.medicalWanted?' · Reissue '+(refill.medicalIssued?'1 pack':'unavailable'):''),
   !!refill?.medicalIssued,()=>actions.resupplyMedical(p.id));
- if(refill?.wedgesWanted)issue('UTILITY REFILL','Restore '+refill.wedgesIssued+' / '+refill.wedgesWanted+' wedges',
-  refill.wedgesIssued>0,()=>actions.resupplyField(p.id));
+ if(refill){const entries=Object.entries(refill.utilities??{}).filter(([,q])=>q.wanted>0);const parts=[...(refill.wedgesWanted?[refill.wedgesIssued+' / '+refill.wedgesWanted+' wedges']:[]),...entries.map(([id,q])=>q.issued+' / '+q.wanted+' '+id)];if(parts.length)issue('UTILITY REFILL','Restore '+parts.join(' · '),refill.wedgesIssued>0||entries.some(([,q])=>q.issued>0),()=>actions.resupplyField(p.id));}
  // Common actions stay visible; exact quantities are an optional inline panel.
  const quantities=node('details','campaign-quick-kit-quantities');
  quantities.dataset.campaignDetail='kit-quantities:'+p.id;
