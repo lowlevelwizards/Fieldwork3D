@@ -1,3 +1,4 @@
+import {projectedShieldState,requestShieldState,readShieldCommand} from './breach-shield-state.ts';
 import {throwableItem,throwableLabel,type ThrowableItem} from './breach-utility-kind.ts';
 import {availableFlashOrders,availableThrowableOrders,availableWedgeOrders,availableChargeOrders,availableMarkerOrders} from './breach-utility-budget.ts';
 import {advanceSmokeRegions,smokeObscures,type SmokeRegion} from './breach-utility-smoke.ts';
@@ -1194,8 +1195,10 @@ function pairedLeaves(s:Session,door:Door):Door[]{
 export function planShieldControl(s:Session,id:string,command:import('./breach-shield-state.ts').ShieldCommand):boolean{
  const a=party(s,id);
  if(!a||!a.shieldState||a.health<=0||a.surrendered||a.carryingId||!canEdit(s))return false;
- if(!['raise','lower','set-down','retrieve'].includes(command))return false;
- const from=finalPoint(a);
+ if(!readShieldCommand(command))return false;
+ const from=finalPoint(a),projected=projectedShieldState(a.shieldState,a.plan)!;
+ const facts={available:true,handsCompatible:true,groundReachable:!!projected.ground&&d(from,projected.ground)<=28,placementClear:true};
+ if(requestShieldState(projected,command,facts)===projected)return false;
  return addNode(s,id,'interact',from,{objectId:'shield:'+command,interaction:'shield-control'});
 }
 export function planInformationMarker(s:Session,id:string,nodeId?:number):boolean{
