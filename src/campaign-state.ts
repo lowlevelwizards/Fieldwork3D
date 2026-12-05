@@ -1,4 +1,4 @@
-import {readShieldStock,quoteShieldExchange,settledShieldIssue,type ShieldIssue,type ShieldModel} from './equipment-shields.ts';
+import {readShieldStock,quoteShieldExchange,settledShieldIssue,SHIELD_STOCK_LIMIT,type ShieldIssue,type ShieldModel} from './equipment-shields.ts';
 import {serviceIdentity,persistentIdentityLook} from './campaign-operator-identity.ts';
 import {advanceServiceLinks,campaignServiceLinks,validServiceLinks,personnelBackgroundSkills,medicalServiceCredit,MAX_MEDICAL_SERVICE,type ServiceLink} from './campaign-personnel.ts';
 import {issuedPackStyle} from './operator-backpack-catalog.ts';
@@ -542,6 +542,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
    detail:casualties.has(id)?
      'Missing after '+contract.title+'; fate unconfirmed':
      'Not recovered at extraction during '+contract.title});
+ let recoveredShields:ShieldIssue[]|undefined;
  const operators=c.operators.map(o=>{
   if(o.status==='lost'||o.status==='retired')return o;
   if(!participants.has(o.id)){
@@ -560,7 +561,17 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   if(deceased.has(o.id)){
    careerEvents.push({id:r.id+'-'+o.id+'-death',day:c.day,operatorId:o.id,operationId:r.id,
     kind:'operator-deceased',detail:'Confirmed deceased during '+contract.title});
-   return {...o,status:'lost' as const,missingSinceOperationId:undefined,
+   let loadout=o.loadout;
+   // Explicit settlement can recover an issued object from a deceased member;
+   // a legacy report never invents a recovered item. Keep bounded stock.
+   if(o.loadout.shield&&r.shieldRemaining&&Object.prototype.hasOwnProperty.call(r.shieldRemaining,o.id)){
+    const remaining=settledShieldIssue(o.loadout.shield,r.shieldRemaining[o.id]);
+    if(!remaining||(recoveredShields??c.inventory.shields??[]).length<SHIELD_STOCK_LIMIT){
+     if(remaining){recoveredShields??=readShieldStock(c.inventory.shields);recoveredShields.push(remaining);}
+     loadout={...o.loadout};delete loadout.shield;
+    }
+   }
+   return {...o,loadout,status:'lost' as const,missingSinceOperationId:undefined,
     confirmedDeathOperationId:r.id,confirmedDeathDay:c.day,recoveryDays:0,injuries:3,
     missions:o.missions+1,successful:o.successful+(r.outcome==='success'?1:0)};
   }
@@ -771,7 +782,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   ...(departmentCycle?{dispatchDepartment:departmentCycle.state}:{}),
   operators:settledOperators,regionalPressure:pressure,
    serviceLinks:advanceServiceLinks(campaignServiceLinks(c),r,c.operators.map(o=>o.id),rescuedId),
-  inventory:{...c.inventory,serializedWeapons:serials},
+  inventory:{...c.inventory,serializedWeapons:serials,...(recoveredShields?{shields:recoveredShields}:{})},
   supplies:{...c.supplies,flash:Math.max(0,(c.supplies.flash??4)-clampFlashUse(r.flashUsed))},
   activeContractId:null,
   history:[...c.history,{...r,gains:gainedSkills,
@@ -1195,12 +1206,15 @@ export function retireOperator(c:CampaignState,id:string):CampaignState{
  const o=available.find(m=>m.id===id);
  if(!o)return c;
  const normalized=synchronizeIssuedCatalogBodies(c);
+ const returned=o.loadout.shield?quoteShieldExchange(o.loadout.shield,null,normalized.inventory.shields??[]):null;
+ if(o.loadout.shield&&!returned)return c;
+ const retiredKit={...o.loadout};delete retiredKit.shield;
  const event:CareerEvent={id:'retired-'+id+'-'+c.day,day:c.day,operatorId:id,
   kind:'retirement',detail:'Retired from active field service'};
  return projectCatalogInventory({...normalized,inventory:{...normalized.inventory,
-  attachments:returnAttachments(c.inventory.attachments,o.weaponConfiguration)},
+  attachments:returnAttachments(c.inventory.attachments,o.weaponConfiguration),...(returned?{shields:returned.stock}:{})},
   operators:normalized.operators.map(m=>
-  m.id===id?{...m,status:'retired' as const,weaponSerialId:null}:m),
+  m.id===id?{...m,loadout:o.loadout.shield?retiredKit:m.loadout,status:'retired' as const,weaponSerialId:null}:m),
   journal:[...c.journal,event].slice(-1000)});
 }
 
