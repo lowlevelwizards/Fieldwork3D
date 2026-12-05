@@ -151,3 +151,58 @@ test('UT6 campaign stock exchange and settlement preserve worn equipment',async(
  assert.equal(settledShieldIssue(undefined,worn),undefined);
  assert.deepEqual(readShieldStock([worn,{model:'invalid',condition:5}]),[worn]);
 });
+
+test('UT6 grounded primary cannot be recovered while a shield owns the hand',async()=>{
+ const {advanceGroundRecovery}=await import('../src/breach-grounded-primary.ts');
+ const s=newSession(0,4),a=team(s)[0];
+ try{
+  a.shieldState=base();a.groundedPrimaryId=123;
+  s.droppedFirearms.push({id:123,ownerId:a.id,p:{...a.p},heading:a.heading,at:0,weapon:a.weapon,loadedRounds:3,reserveRounds:0,magazineId:a.insertedMagazineId,status:'loose',temporaryPlacement:true});
+  assert.equal(advanceGroundRecovery(s,a,1),false);
+  assert.equal(a.groundedPrimaryId,123);
+  assert.equal(s.droppedFirearms.at(-1).status,'loose');
+  a.shieldState=releaseShield(a.shieldState,a.p);
+  assert.equal(advanceGroundRecovery(s,a,1),true);
+  assert.equal(a.groundedPrimaryId,null);
+  assert.equal(s.droppedFirearms.at(-1).status,'retrieved');
+ }finally{activateSite(null)}
+});
+test('UT6 shield impact presentation stays reversible and does not invent wound evidence',async()=>{
+ const {shieldImpactAccent,readShieldState}=await import('../src/breach-shield-state.ts');
+ const {replayArchiveAnatomyIsValid}=await import('../src/breach-replay-archive.ts');
+ const {shotOutcome}=await import('../src/breach-after-action-report.ts');
+ const worn={...base(),issue:{model:'compact',condition:2},lastImpactAt:4};
+ assert.equal(shieldImpactAccent(worn,3.99),0);
+ assert.ok(shieldImpactAccent(worn,4.08)>0);
+ assert.equal(shieldImpactAccent(worn,4.25),0);
+ assert.deepEqual(readShieldState(worn),worn);
+ assert.equal(readShieldState({...worn,lastImpactAt:NaN}),undefined);
+ const stop={hit:true,surface:'metal',healthBefore:4,healthAfter:4,shieldStopped:true};
+ assert.equal(shotOutcome(stop),'shield-stopped');
+ assert.equal(replayArchiveAnatomyIsValid([stop]),true);
+ assert.equal(replayArchiveAnatomyIsValid([{...stop,hitRegion:'torso'}]),false);
+ assert.equal(replayArchiveAnatomyIsValid([{...stop,healthAfter:3}]),false);
+});
+test('UT6 shared shield mesh retains grip through reaction and ground/held rewind',async()=>{
+ const {presentOperatorShield}=await import('../src/operator-shield-presentation.ts');
+ const root=new THREE.Group(),chest=new THREE.Group(),hand=new THREE.Group();
+ root.add(chest);chest.add(hand);hand.position.set(8,-4,-3);
+ const m=new THREE.MeshBasicMaterial();
+ const rig={root,chest,arms:[{hand}],weaponDark:m,weaponSteel:m,weaponLensMaterial:m};
+ try{
+  const worn={...base(),issue:{model:'compact',condition:2},lastImpactAt:4};
+  presentOperatorShield(rig,worn,true,4.08);
+  const mesh=root.getObjectByName('fieldwork-shield-compact');
+  assert.ok(mesh?.visible);assert.equal(mesh.parent,chest);
+  const grip=new THREE.Vector3(...mesh.userData.supportGrip);
+  assert.ok(grip.applyQuaternion(mesh.quaternion).add(mesh.position).distanceTo(hand.position)<1e-8);
+  assert.equal(mesh.getObjectByName('condition-mark-0').visible,true);
+  presentOperatorShield(rig,releaseShield(worn,p),false,5);
+  assert.equal(mesh.parent,root);
+  assert.ok(mesh.getWorldPosition(new THREE.Vector3()).distanceTo(new THREE.Vector3(p.x,1,p.y))<1e-8);
+  presentOperatorShield(rig,base(),true,0);
+  assert.equal(mesh.parent,chest);assert.equal(mesh.getObjectByName('condition-mark-0').visible,false);
+  presentOperatorShield(rig,undefined,false,0);
+  assert.equal(mesh.visible,false);
+ }finally{root.traverse(n=>{if(n.isMesh)n.geometry.dispose()});m.dispose()}
+});
