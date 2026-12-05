@@ -5,7 +5,7 @@ import {initialEquipmentLoadout,readEquipmentLoadout,setShieldIssue,totalEquipme
 import {SHIELD_PROFILES,readShieldIssue} from '../src/equipment-shields.ts';
 import {initialShieldState,requestShieldState,advanceShieldState,shieldIsReady,shieldIsHeld,releaseShield,applyShieldWear,shieldAllowsTask} from '../src/breach-shield-state.ts';
 import {createOperatorShield,SHIELD_VISUAL_SIZE} from '../src/operator-shield-visuals.ts';
-import {newSession,team} from '../src/breach-game.ts';
+import {newSession,team,planShieldControl,toggling,stepSession} from '../src/breach-game.ts';
 import {snapshot,applyReplayFrame} from '../src/breach-replay.ts';
 import {activateSite} from '../src/breach-core.ts';
 
@@ -99,5 +99,22 @@ test('UT6 snapshot detaches shield state and old frames restore absence',()=>{
   assert.equal(team(s)[0].shieldState?.mode,'ready');
   applyReplayFrame(s,legacy);
   assert.equal(team(s)[0].shieldState,undefined);
+ }finally{activateSite(null)}
+});
+
+test('UT6 real authored GO commands lower, set down and retrieve the same shield',()=>{
+ const s=newSession(0,4),a=team(s)[0];
+ try{
+  a.shieldState=base();
+  assert.equal(planShieldControl(s,a.id,'lower'),true);
+  assert.equal(planShieldControl(s,a.id,'set-down'),true);
+  assert.equal(planShieldControl(s,a.id,'retrieve'),true);
+  assert.equal(a.shieldState.mode,'ready');
+  toggling(s);
+  for(let i=0;i<180&&s.phase==='running'&&a.plan.length;i++)stepSession(s,1/60);
+  assert.equal(a.plan.length,0);
+  assert.equal(a.shieldState.mode,'lowered');
+  assert.equal(a.shieldState.ground,null);
+  assert.equal(a.shieldState.issue.condition,6);
  }finally{activateSite(null)}
 });
