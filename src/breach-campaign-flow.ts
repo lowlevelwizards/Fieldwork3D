@@ -1,3 +1,4 @@
+import {readinessFromDisclosedEnvironment} from './equipment-readiness.ts';
 /** Stage 10b: Campaign screen and transitions; authoritative state stays in host.
  * All Campaign actions continue using campaign-state and campaign-persistence.
  */
@@ -309,6 +310,7 @@ function issuePreGoFieldKit(operatorId:string,inventory:FieldInventory):boolean{
 const preGoPrep=mountCampaignPreGoPrep(config.briefingRoster,{
  carryMode:config.carryMode,
  getCampaign:()=>model.campaign,
+ getReadinessBrief:()=>readinessFromDisclosedEnvironment(config.getSession().operationDossier?.claims.find(c=>c.id==='environment')?.text),
  canPrepare:()=>{
   const s=config.getSession();
   return model.mode==='mission'&&!config.isReplaying()&&
