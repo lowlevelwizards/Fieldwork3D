@@ -12,6 +12,11 @@ on:
       - 'src/ui/shield-equipment-choices.ts'
       - 'src/ui/campaign-pre-go-prep.ts'
       - 'src/secondary-reload-commit.ts'
+      - 'src/studio/**'
+      - 'src/ui/equipment-workspace.ts'
+      - 'src/ui/campaign-outfitter-gallery.ts'
+      - 'scripts/*ut7*.mjs'
+      - 'scripts/loadout-prep-visual-smoke.ts'
       - 'tests/utility-d1-economy.test.mjs'
       - '.github/workflows/utility-d1-economy.yml'
   workflow_dispatch:
@@ -25,9 +30,46 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - run: npm install --no-audit --no-fund
       - run: node --experimental-strip-types --test tests/utility-d1-economy.test.mjs tests/utility-c2-shield-foundation.test.mjs tests/equipment-12-flash-supply.test.mjs tests/equipment-07-encumbrance.test.mjs tests/equipment-20-13-assembly-mass.test.mjs tests/equipment-mission-field-reconciliation.test.mjs tests/loadout-f5-campaign-squad-refill.test.mjs
       - run: npm run build
+      - name: Paired fixed-clock balance and host timing evidence
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          mkdir -p reports
+          node --experimental-strip-types scripts/audit-ut7-loadout-balance.mjs > reports/ut7-candidate.json
+          if [ -n "$BASE_SHA" ]; then
+            git worktree add --detach "$RUNNER_TEMP/ut7-base" "$BASE_SHA"
+            cp scripts/audit-ut7-loadout-balance.mjs "$RUNNER_TEMP/ut7-base/scripts/"
+            ln -s "$PWD/node_modules" "$RUNNER_TEMP/ut7-base/node_modules"
+            (cd "$RUNNER_TEMP/ut7-base" && node --experimental-strip-types scripts/audit-ut7-loadout-balance.mjs) > reports/ut7-baseline.json
+          fi
+          cat reports/ut7-*.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ut7-paired-loadout-audit
+          path: reports/ut7-*.json
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-audit --no-fund
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/smoke-ut7-preparation.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ut7-preparation-browser
+          path: reports/ut7-*
