@@ -447,6 +447,7 @@ const campaignScreen=new CampaignScreen({
   c=>copyCampaignFieldInventory(c,sourceId,targetId,config.carryMode),'Carried gadgets copied'),
  copyCarryLayout:(sourceId,targetId)=>applyVisibleCampaignAction(
   c=>copyCampaignCarryLayout(c,sourceId,targetId,config.carryMode),'Carry layout copied · positions only'),
+ serviceShield:id=>applyVisibleCampaignAction(c=>serviceCampaignShield(c,id),'Shield serviced'),
  equipShield:(id,model)=>applyVisibleCampaignAction(c=>equipCampaignShield(c,id,model,config.carryMode),'Shield issue updated'),
  equipNightVision:(id,model)=>applyVisibleCampaignAction(c=>equipCampaignNightVision(c,id,model,config.carryMode),'Night vision updated'),
  equipSecondary:(id,model)=>applyVisibleCampaignAction(c=>equipCampaignSecondary(c,id,model,config.carryMode),'Sidearm issue updated'),
