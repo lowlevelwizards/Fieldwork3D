@@ -1,3 +1,4 @@
+import {readShieldCommand} from './breach-shield-state.ts';
 import {hardCoveringBlocksPaneContact} from './breach-window-covering-physical.ts';
 import {isCoveringAction} from './breach-window-covering-interaction.ts';
 import {planWindowCovering} from './breach-game.ts';
@@ -14,7 +15,7 @@ import {type Session,type TeamActor,plannedControl,finalPoint,
  planCasualtyPickup,planCaptureTransportRelease,planWaitAt,setWaitDuration,setNodeControl,
  posture,setStartPace,planReloadAt,planSwitchWeaponAt,planMedicalTreatment,
  planNearbyInteraction,planSitePowerControl,removeActiveWatch,deletePlanNode,
- doorAtNode,planEntryTool,planInformationMarker,planStackTeam,planSquadEntry,canEdit,
+ doorAtNode,planEntryTool,planInformationMarker,planShieldControl,planStackTeam,planSquadEntry,canEdit,
  liveVisibility,resumeInterruptedDoorPlan,
  resumeInterruptedSquadEntry} from './breach-game.ts';
 import type {EntryTool} from './breach-entry-tools.ts';
@@ -58,6 +59,10 @@ export function dispatchTacticalContextCommand(input:{
  };
  if(projectedTransportPatient(a.carryingId,a.plan)&&!transportContextAllowed(action))
    return finish(false,'HANDS OCCUPIED · SET DOWN CASUALTY FIRST');
+ if(action.startsWith('ctxShield:')){
+  const command=readShieldCommand(action.slice('ctxShield:'.length));
+  return finish(!!command&&planShieldControl(state,selected,command),'SHIELD COMMAND UNAVAILABLE · CHECK POSITION AND HANDS');
+ }
  if(action.startsWith('ctxTreat:')){
   const patientId=action.slice('ctxTreat:'.length);
   const at=node?.p??finalPoint(a);
