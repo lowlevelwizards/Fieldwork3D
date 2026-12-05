@@ -126,3 +126,39 @@ test('UT7 disabled returned shield retains zero condition until explicitly servi
  assert.equal(q.cost,0);assert.equal(q.issue.condition,0);assert.equal(q.stock.length,0);
  assert.ok(shieldServiceCost(q.issue)>0);
 });
+
+test('UT7 published environment is the only source of lighting preparation advice',async()=>{
+ const {readinessFromDisclosedEnvironment}=await import('../src/equipment-readiness.ts');
+ assert.deepEqual(readinessFromDisclosedEnvironment(),{light:'unknown'});
+ assert.deepEqual(readinessFromDisclosedEnvironment('Daylight · Power available. Local conditions may vary.'),{light:'reported-normal'});
+ assert.deepEqual(readinessFromDisclosedEnvironment('Night · Power outage. Local conditions may vary.'),{light:'reported-low'});
+ assert.deepEqual(readinessFromDisclosedEnvironment('Daylight · Partial power.'),{light:'reported-low'});
+ assert.deepEqual(readinessFromDisclosedEnvironment('Unverified report'),{light:'unknown'});
+});
+test('UT7 Studio career projection preserves actual issued medical contents and ammunition',async()=>{
+ const {studioModeMembers}=await import('../src/studio/mode-commands.ts');
+ const {memberCarriedPayload}=await import('../src/equipment-carried-burden.ts');
+ const {equipmentGameplaySummary}=await import('../src/equipment-gameplay-role.ts');
+ let campaign=newCampaign(11);
+ campaign={...campaign,operators:campaign.operators.map(o=>o.id==='rook'?{...o,medicalSupplies:{'tourniquet':0,'field-dressing':0,'trauma-dressing':0}}:o)};
+ const op=campaign.operators[0],m=studioModeMembers({mode:'campaign',campaign})[0];
+ const payload=memberCarriedPayload(m);
+ assert.deepEqual(payload,memberCarriedPayload(op));
+ const projection=equipmentGameplaySummary(m.weapon,m.loadout,m.weaponConfiguration,.5,payload);
+ assert.equal(projection.mobility,carriedEquipmentSummary(op.loadout,op.weaponConfiguration,payload).mobility);
+ assert.deepEqual(m.medicalSupplies,op.medicalSupplies);
+});
+test('UT7 representative equipment choices have distinct burden and protection tradeoffs',async()=>{
+ const {armorGameplayProfile}=await import('../src/equipment-armor.ts');
+ const kit=initialEquipmentLoadout();
+ const variants=['armor-none','armor-soft','armor-carrier'].map(id=>setEquipmentChoice(kit,'armor',id));
+ const profiles=variants.map(kit=>({burden:carriedEquipmentSummary(kit,undefined,payload),armor:armorGameplayProfile(kit)}));
+ for(let i=1;i<profiles.length;i++){
+  assert.ok(profiles[i].burden.kg>profiles[i-1].burden.kg);
+  assert.ok(profiles[i].burden.mobility<=profiles[i-1].burden.mobility);
+  assert.ok(profiles[i].armor.torso.integrity>profiles[i-1].armor.torso.integrity);
+ }
+ const shields=['compact','heavy'].map(id=>carriedEquipmentSummary(setShieldIssue(kit,id),undefined,payload));
+ assert.ok(shields[1].kg>shields[0].kg);
+ assert.ok(shields[1].mobility<shields[0].mobility);
+});
