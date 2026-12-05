@@ -3,6 +3,13 @@ on:
   pull_request:
     paths:
       - 'src/breach-civilian-*.ts'
+      - 'src/breach-personnel-context.ts'
+      - 'src/breach-physical-contact-episode.ts'
+      - 'src/breach-mission-reporting.ts'
+      - 'src/breach-tactical-context-command.ts'
+      - 'src/ui/tactical-palette-controller.ts'
+      - 'src/ui/breach-after-action-mission-details.ts'
+      - 'tests/utility-c1-personnel.test.mjs'
       - 'src/breach-movement-authority.ts'
       - 'src/breach-order-interactions.ts'
       - 'src/breach-motor-passage.ts'
@@ -35,6 +42,18 @@ jobs:
       - name: Civilian physics, interaction and pose regressions
         run: >
           node --experimental-strip-types --test
+          tests/utility-c1-personnel.test.mjs
+          tests/eqa3-10-restrain.test.mjs
+          tests/eqa3-9-auto-secure.test.mjs
+          tests/eqa3-7-civilian-context-targeting.test.mjs
+          tests/eqa3-11-civilian-debrief.test.mjs
+          tests/civilian-voice-escort-controls.test.mjs
+          tests/r6-1-action-go-acceptance.test.mjs
+          tests/r6-2-physical-contact-policy.test.mjs
+          tests/dispatch-d15-suspect-restraint.test.mjs
+          tests/dispatch-d9-contact.test.mjs
+          tests/oc-operations-consequences.test.mjs
+          tests/oc-individual-extraction.test.mjs
           tests/performance-p2-7-live-routing.test.mjs
           tests/breach-closeout-stage2-simulation-phases.test.mjs
           tests/civilian-contact-flow-regression.test.mjs
