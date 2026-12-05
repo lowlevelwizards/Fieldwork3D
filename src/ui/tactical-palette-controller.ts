@@ -1,3 +1,4 @@
+import {projectedShieldState,shieldIsHeld,requestShieldState,type ShieldCommand} from '../breach-shield-state.ts';
 import {hardCoveringBlocksPaneContact} from '../breach-window-covering-physical.ts';
 import {nearestCoveringInteraction,coveringActorAvailable,COVERING_ACTION_LABELS} from '../breach-window-covering-interaction.ts';
 import {casualtyCondition} from '../breach-casualty-status.ts';
@@ -582,6 +583,17 @@ export function createTacticalPaletteController(config:{
     nodeKind:node?.kind,nodeMoveMode:node?.moveMode,aimLabel:node?.aimLabel,
     watchActive,nodeFirePolicy:node?.firePolicyState
   });
+  if(a.shieldState&&!selectedWatch&&!projectedTransport&&routeEndCivilianActions){
+    const shield=projectedShieldState(a.shieldState,a.plan)!;
+    const facts={available:true,handsCompatible:true,groundReachable:!!shield.ground&&paletteDistance(at,shield.ground)<=28,placementClear:true};
+    const commands:[ShieldCommand,string][]=[['raise','RAISE SHIELD'],['lower','LOWER SHIELD'],['set-down','SET DOWN SHIELD'],['retrieve','RETRIEVE SHIELD']];
+    if(shieldIsHeld(shield))for(const choice of choices){
+      const permitted=['ctxLook','ctxWatch','ctxWait','ctxFire','ctxStance','ctxPace','ctxDelete','ctxChallengeSuspect','ctxEscortSuspect','ctxStopEscortSuspect','ctxFollowCivilian','ctxStopFollowingCivilian'].includes(choice.id)||choice.id==='ctxSwitchWeapon'&&secondaryHand!=='secondary';
+      if(!permitted){choice.disabled=true;choice.title='Shield occupies a hand · set down first';}
+    }
+    for(const [command,label] of commands)if(requestShieldState(shield,command,facts)!==shield)
+      choices.push({id:'ctxShield:'+command,label,group:'primary',title:'Shield '+shield.issue.condition+' condition · executes on GO'});
+  }
   show({
     state,actor:a,selected,node,selectedWatch,door,personFocusId:input.personFocusId,actions:choices,
     medicalChoices:treatmentCandidates,
