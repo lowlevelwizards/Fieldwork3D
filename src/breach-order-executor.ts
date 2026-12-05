@@ -1,3 +1,4 @@
+import {cancelShieldTransition,shieldAllowsTask} from './breach-shield-state.ts';
 import {isTransportRelease,transportOrderAllowed} from './breach-transport-gameplay.ts';
 import {advanceGroundRecovery} from './breach-grounded-primary.ts';
 import {beginRetentionTick} from './breach-weapon-retention-live.ts';
@@ -48,6 +49,8 @@ export function createOrderExecutor(port:OrderExecutionPort){
   // actor who requested movement, never a stationary friend or held stack.
   beginRetentionTick(a,dt);
   const n=a.plan[0];
+  if(a.shieldState?.transition&&(n?.interaction!=='shield-control'||a.health<=0||a.surrendered))
+    a.shieldState=cancelShieldTransition(a.shieldState);
   if(a.transportContact&&(a.transportContact.order!==n?.id||a.health<=0||a.surrendered))
     a.transportContact=undefined;
   if(advanceGroundRecovery(s,a,dt))return;
@@ -129,6 +132,15 @@ export function createOrderExecutor(port:OrderExecutionPort){
     return;
   }
   beginOrder(a,n,s.doors);
+  if(a.shieldState&&n.interaction!=='shield-control'){
+    const voice=n.kind==='interact'&&['challenge-suspect','escort-suspect','stop-escorting-suspect','follow-civilian','stop-following-civilian'].includes(n.interaction??'');
+    const task=n.kind==='switch-weapon'?(n.weaponHand==='secondary'?'sidearm':'primary'):
+      n.kind==='reload'?'reload':n.kind==='evacuate'?'transport':
+      voice?'voice':['tool','flash','interact','door','treat','recover-medical'].includes(n.kind)?'two-hand':'move';
+    if(!shieldAllowsTask(a.shieldState,task)){
+      failCurrentOrder(s,a,n,'SHIELD OCCUPIES HAND · SET DOWN FIRST',port.notify);return;
+    }
+  }
   if(a.carryingId&&!transportOrderAllowed(n,a.carryingId,s.doors)){
     failCurrentOrder(s,a,n,'HANDS OCCUPIED · SET DOWN CASUALTY FIRST',port.notify);return;
   }
