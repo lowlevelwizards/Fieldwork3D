@@ -4474,3 +4474,11 @@ body.nvg-selected-view.nvg-dark-view.nvg-dual-view #breach3dCanvas{filter:graysc
 .field-squad-illumination legend{font-size:10px;letter-spacing:.04em}
 .field-squad-illumination button{min-height:44px;white-space:normal}
 @media(prefers-contrast:more){body.nvg-selected-view #breachCanvas,body.nvg-selected-view #breach3dCanvas{filter:none!important}}
+
+/* Emergency-only, existing mission options own destructive restart/regenerate. */
+#tacticalRenderRecovery{display:none;position:absolute;left:2px;top:-41px;
+ z-index:15;gap:4px;max-width:calc(100% - 74px);pointer-events:auto}
+html[data-fieldwork-render-recovery="floor-plan"] #tacticalRenderRecovery{display:flex}
+#tacticalRenderRecovery button{min-height:36px;padding:5px 8px;
+ background:#17322f;color:#d2e1c5;border:1px solid #6e918a;border-radius:6px;
+ font:700 11px/1.1 Saira Condensed,monospace;touch-action:manipulation;pointer-events:auto}

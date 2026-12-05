@@ -156,6 +156,7 @@ import {createOperatorRig,poseOperator,type OperatorRig} from './breach-operator
 import {operatorAccent} from './breach-operator-accent.ts';
 import {actorLightingLevels} from './equipment-sight-lighting.ts';
 import {OperatorOutlinePass,outlineStrength,operatorObstructed,type OutlineActor} from './rendering/breach-operator-outline-pass.ts';
+import {tacticalFramebufferReadable} from './rendering/breach-frame-health.ts';
 import {armedPrecontactStyle} from './breach-idle-life.ts';
 import {hostilePhysicalityAt} from './breach-hostile-physicality.ts';
 import {WEAPONS} from './breach-combat.ts';
@@ -662,6 +663,43 @@ export class TacticalScene3D{
       this.miniatureFrameRoomCoverage(camera,s));
   }
   private outlinePass:OperatorOutlinePass|null=null;
+  private firstFramePending=true;
+  private optionalEffectsFailed=false;
+  isContextLost():boolean{return this.renderer.getContext().isContextLost();}
+  /** Optional compositing must never own the only playable world image. */
+  private renderHealthyFrame(camera:THREE.Camera):void{
+    if(this.isContextLost())throw Error('Tactical WebGL context lost');
+    const validate=this.firstFramePending&&camera===this.camera&&!this.photoPerspective;
+    const native=()=>{
+      this.renderer.resetState();
+      this.renderer.setRenderTarget(null);
+      this.renderer.setViewport(0,0,this.width,this.height);
+      this.renderer.setScissorTest(false);this.renderer.autoClear=true;
+      this.renderer.shadowMap.needsUpdate=true;
+      this.renderer.render(this.scene,camera);
+    };
+    const readable=()=>!this.isContextLost()&&this.renderer.getRenderTarget()===null&&
+      tacticalFramebufferReadable(this.renderer.getContext());
+    try{
+      if(this.optionalEffectsFailed)this.renderer.render(this.scene,camera);
+      else this.renderMiniatureFocus(camera);
+      if(this.isContextLost())throw Error('Tactical WebGL context lost');
+      if(validate&&!readable())throw Error('Blank tactical framebuffer');
+    }catch(error){
+      if(this.isContextLost())throw error;
+      this.optionalEffectsFailed=true;
+      console.warn('[Tactical rendering] Native recovery',error);
+      native();
+      if(this.isContextLost()||(validate&&!readable())){
+        // A bad initial framing gets one bounded, same-site retry.
+        if(this.isContextLost())throw Error('Tactical WebGL context lost');
+        this.resetCamera();native();
+        if(!readable())throw Error('Tactical scene remains blank after native recovery');
+      }
+      this.canvas.dataset.renderEffects='native-recovery';
+    }
+    if(validate){this.firstFramePending=false;this.canvas.dataset.frameHealth='readable';}
+  }
   private readonly outlineActors:OutlineActor[]=[];
   private readonly outlineOpacity=new Map<string,number>();
   private readonly outlineDirection=new THREE.Vector3();
@@ -1047,6 +1085,14 @@ export class TacticalScene3D{
     const rendererStarted=coldTraceEnabled?performance.now():0;
     this.renderer=new THREE.WebGLRenderer({canvas,antialias:true,
       alpha:false,powerPreference:'high-performance'});
+    canvas.addEventListener('webglcontextlost',event=>{
+      event.preventDefault();this.firstFramePending=true;
+      delete canvas.dataset.frameHealth;this.preparedColdFrame=null;
+    });
+    canvas.addEventListener('webglcontextrestored',()=>{
+      this.firstFramePending=true;this.optionalEffectsFailed=true;
+      this.fogRefresh.invalidate();this.shadowUpdates.invalidate();
+    });
     // The GL hook starts *after* renderer construction; this independent
     // constructor timer includes context creation, without GPU-time claims.
     this.coldRendererTrace=coldTraceEnabled?new ColdRendererTrace(
@@ -1365,6 +1411,7 @@ export class TacticalScene3D{
   applySite(site:Site|null){
     // A new site cannot reuse the previous scene/camera preparation.
     this.preparedColdFrame=null;
+    this.firstFramePending=true;delete this.canvas.dataset.frameHealth;
     this.outlineActors.length=0;this.outlineOpacity.clear();
     // Scene persists across missions; retire read-only indices of the old
     // encounter immediately instead of keeping previous shot/actor objects
@@ -1633,6 +1680,9 @@ export class TacticalScene3D{
     };
   }
   setMode(mode:ViewMode){
+    if(mode!=='plan2d'&&this.view.mode!==mode){
+      this.firstFramePending=true;delete this.canvas.dataset.frameHealth;
+    }
     this.cancelFocusGlide();
     if(mode==='plan2d'){
       this.replayBodycam=null;
@@ -2034,10 +2084,10 @@ export class TacticalScene3D{
     this.preparedColdFrame=null;
     try{
       if(this.liveMainPassProfiler)this.liveMainPassProfiler.capture(()=>
-       this.liveShadowSubmitProfiler!.capture(()=>this.renderMiniatureFocus(prepared.camera)));
+       this.liveShadowSubmitProfiler!.capture(()=>this.renderHealthyFrame(prepared.camera)));
       else if(this.liveShadowSubmitProfiler)this.liveShadowSubmitProfiler.capture(
-       ()=>this.renderMiniatureFocus(prepared.camera));
-      else this.renderMiniatureFocus(prepared.camera);
+       ()=>this.renderHealthyFrame(prepared.camera));
+      else this.renderHealthyFrame(prepared.camera);
      }
     finally{
       // Mirrors the ordinary default tactical first-draw bookkeeping.
@@ -2635,6 +2685,8 @@ export class TacticalScene3D{
     // E6.1: budget cold unseen-hostile kit/rig work across planning RAFs.
     // A newly visible actor always bypasses this and poses immediately.
     let coldPrewarmBuilt=0;
+    const tacticalLighting=!this.photoClean&&!replay&&!replayDisclosurePolicy&&
+      !bodycamAudition&&!physicalDirector?actorLightingLevels(s):null;
     for(const actor of s.operators){
       const visible=presentActor(s,actor,omniscient,replayDisclosurePolicy);
       // Hostile first-contact should not trigger a full rig, costume/lightmap,
@@ -2664,8 +2716,12 @@ export class TacticalScene3D{
       if(object.selectionRing){
         object.selectionRing.visible=visible&&!down&&!this.photoClean&&
           !replay&&!replayDisclosurePolicy&&!bodycamAudition&&!physicalDirector;
-        const opacity=actor.id===selected?.31:.13;
-        object.selectionRing.material.opacity+=
+        // A lighting-independent friendly cue survives both low light and
+        // optional compositor failure without revealing unknown geometry.
+        const recoveryCue=this.optionalEffectsFailed||(tacticalLighting?.get(actor.id)??1)<.40;
+        const opacity=actor.id===selected?(recoveryCue?.48:.31):(recoveryCue?.23:.13);
+        if(this.firstFramePending)object.selectionRing.material.opacity=opacity;
+        else object.selectionRing.material.opacity+=
           (opacity-object.selectionRing.material.opacity)*(1-Math.exp(-12*Math.max(0,dt)));
       }
       object.status.visible=!this.photoClean&&object.root.visible&&
@@ -3705,8 +3761,8 @@ export class TacticalScene3D{
     // Outlines are drawn only for the exact currently disclosed rig roster.
     // World obstruction is sampled against presented architecture, not hidden
     // enemies or undiscovered props. No extra scene depth or shadow pass.
-    if(!this.photoClean&&!replay&&!replayDisclosurePolicy&&!bodycamAudition&&!physicalDirector){
-      const levels=actorLightingLevels(s);
+    if(tacticalLighting&&!this.optionalEffectsFailed){
+      const levels=tacticalLighting;
       camera.getWorldDirection(this.outlineDirection).negate();
       const walls:Segment[]=this.wallOwners.filter(w=>w.opacity>.45&&
         w.pieces.some(m=>m.visible&&(!m.parent||m.parent.visible))).map(w=>w.segment);
@@ -3725,7 +3781,7 @@ export class TacticalScene3D{
         const obstructed=operatorObstructed(p,actor.posture==='crouch'?26:38,
           ray,walls,cover,disclosed.filter(a=>a!==actor).map(a=>a.p),WALL_VISUAL_HEIGHT);
         const target=outlineStrength(actor.id===selected,obstructed,levels.get(actor.id)??1);
-        const previous=this.outlineOpacity.get(actor.id)??0;
+        const previous=this.outlineOpacity.get(actor.id)??target;
         const opacity=previous+(target-previous)*(1-Math.exp(-12*Math.max(0,dt)));
         present.add(actor.id);this.outlineOpacity.set(actor.id,opacity);
         if(opacity>.015)this.outlineActors.push({root:object.root,omit:object.flash,
@@ -3743,10 +3799,10 @@ export class TacticalScene3D{
     }
     try{
       if(this.liveMainPassProfiler)this.liveMainPassProfiler.capture(()=>
-       this.liveShadowSubmitProfiler!.capture(()=>this.renderMiniatureFocus(camera)));
+       this.liveShadowSubmitProfiler!.capture(()=>this.renderHealthyFrame(camera)));
       else if(this.liveShadowSubmitProfiler)this.liveShadowSubmitProfiler.capture(
-       ()=>this.renderMiniatureFocus(camera));
-      else this.renderMiniatureFocus(camera);
+       ()=>this.renderHealthyFrame(camera));
+      else this.renderHealthyFrame(camera);
      }
     finally{
       for(const [mesh,visible] of masked)mesh.visible=visible;
