@@ -1,3 +1,4 @@
+import {supplyOfferQuote,type SupplyOfferKey} from './equipment-supply-offers.ts';
 import {readShieldStock,quoteShieldExchange,settledShieldIssue,SHIELD_STOCK_LIMIT,shieldServiceCost,newShieldIssue,type ShieldIssue,type ShieldModel} from './equipment-shields.ts';
 import {serviceIdentity,persistentIdentityLook} from './campaign-operator-identity.ts';
 import {advanceServiceLinks,campaignServiceLinks,validServiceLinks,personnelBackgroundSkills,medicalServiceCredit,MAX_MEDICAL_SERVICE,type ServiceLink} from './campaign-personnel.ts';
@@ -58,7 +59,7 @@ import {fieldQuantity,initialFieldInventory,readFieldInventory,fieldCarryReport,
 import {reconcileCampaignFieldInventory,reconcileSquadFieldTransfers}
  from './equipment-mission-field-reconciliation.ts';
 import {quoteCampaignFieldStockChange,fieldRestockPreference,
- sanitizedFieldRestockPreference,FIELD_STOCK_PACKS,FIELD_STOCK_LIMIT,replenishCampaignFieldPieces}
+ sanitizedFieldRestockPreference,FIELD_STOCK_LIMIT,replenishCampaignFieldPieces}
  from './equipment-campaign-field-stock.ts';
 import {readWeaponConfiguration,changeWeaponPlatform,
  setWeaponAttachment,
@@ -818,31 +819,19 @@ export function restoreDispatchReadiness(c:CampaignState):CampaignState{
 }
 
 /** Supplies are counted in actual rounds; no infinite free resupply. */
-export function purchaseAmmo(c:CampaignState):CampaignState{
- const cost=120,rounds=60;
- if(!canSpend(c,cost))return c;
- return {...c,funds:charge(c,cost),supplies:{...c.supplies,ammo:c.supplies.ammo+rounds}};
+export function quoteCampaignSupplyPurchase(c:CampaignState,key:SupplyOfferKey){
+ return supplyOfferQuote(c,key,unlimitedDispatch(c));
 }
-export function purchaseMedical(c:CampaignState):CampaignState{
- const cost=170;
- if(!canSpend(c,cost))return c;
- return {...c,funds:charge(c,cost),supplies:{...c.supplies,medical:c.supplies.medical+1}};
+function purchaseSupply(c:CampaignState,key:SupplyOfferKey):CampaignState{
+ const q=quoteCampaignSupplyPurchase(c,key);
+ if(!q.ok)return c;
+ return {...c,funds:c.funds-q.cost,supplies:{...c.supplies,[key]:q.current+q.quantity}};
 }
-/** Paid finite HQ reserves. No issue/refill occurs until a separate action. */
-export function purchaseUtilityStock(c:CampaignState,key:'smoke'|'frag'|'door-charge'|'chem-light'):CampaignState{
- const cost=key==='chem-light'?50:150,quantity=2,current=c.supplies[key]??0;
- if(c.activeContractId||!canSpend(c,cost)||!Number.isInteger(current)||current<0||current>FIELD_STOCK_LIMIT-quantity)return c;
- return {...c,funds:charge(c,cost),supplies:{...c.supplies,[key]:current+quantity}};
-}
+export function purchaseAmmo(c:CampaignState):CampaignState{return purchaseSupply(c,'ammo');}
+export function purchaseMedical(c:CampaignState):CampaignState{return purchaseSupply(c,'medical');}
+export function purchaseUtilityStock(c:CampaignState,key:'smoke'|'frag'|'door-charge'|'chem-light'):CampaignState{return purchaseSupply(c,key);}
 export function purchaseFieldStock(c:CampaignState,key:'wedges'|'cuffs'):CampaignState{
- // Saved HQ cuff reserves survive migration, but are no longer sellable
- // or issued: physical restraint is an unconditional operator capability.
- if(key==='cuffs')return c;
- const pack=FIELD_STOCK_PACKS[key];
- if(c.activeContractId||!canSpend(c,pack.price)||
-  c.supplies[key]>FIELD_STOCK_LIMIT-pack.quantity)return c;
- return {...c,funds:charge(c,pack.price),
-  supplies:{...c.supplies,[key]:c.supplies[key]+pack.quantity}};
+ return key==='wedges'?purchaseSupply(c,key):c;
 }
 /** Explicit recovery day: calls can expire, no free success/reward or replay is fabricated. */
 export function standDownCampaignDay(c:CampaignState):CampaignState{
@@ -1573,8 +1562,7 @@ export function repairCampaignArmor(c:CampaignState,id:string):CampaignState{
 
 /** Flashbang resupply is a paid transaction, never hidden kit duplication. */
 export function purchaseFlash(c:CampaignState):CampaignState{
- if(c.activeContractId||!canSpend(c,150)||c.supplies.flash>998)return c;
- return {...c,funds:charge(c,150),supplies:{...c.supplies,flash:c.supplies.flash+2}};
+ return purchaseSupply(c,'flash');
 }
 
 /** Manual pouch assignment changes one owned instance, not ammunition.
