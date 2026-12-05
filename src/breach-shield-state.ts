@@ -4,6 +4,8 @@ import type {Pt} from './breach-core.ts';
 export type ShieldState=Readonly<{
  issue:ShieldIssue; mode:'ready'|'lowered'|'grounded'|'disabled';
  ground:Pt|null;
+ /** Optional committed impact time, used solely by presentation. */
+ lastImpactAt?:number;
  transition:null|Readonly<{to:'ready'|'lowered'|'grounded';elapsed:number;duration:number;orderId?:number}>;
 }>;
 export function initialShieldState(issue:ShieldIssue|undefined):ShieldState|undefined{
@@ -103,5 +105,12 @@ export function readShieldState(raw:unknown):ShieldState|undefined{
  if(s.mode==='ready'&&issue.condition===0||s.mode==='disabled'&&issue.condition!==0)return undefined;
  const t=s.transition;
  if(t!==null&&(!t||!['ready','lowered','grounded'].includes(t.to)||!Number.isFinite(t.elapsed)||!Number.isFinite(t.duration)||t.elapsed<0||t.duration<=0||t.elapsed>=t.duration||t.orderId!==undefined&&!Number.isSafeInteger(t.orderId)))return undefined;
- return {issue,mode:s.mode,ground:s.ground?{...s.ground}:null,transition:t?{...t}:null};
+ if(s.lastImpactAt!==undefined&&(!Number.isFinite(s.lastImpactAt)||s.lastImpactAt<0))return undefined;
+ return {issue,mode:s.mode,ground:s.ground?{...s.ground}:null,transition:t?{...t}:null,...(s.lastImpactAt!==undefined?{lastImpactAt:s.lastImpactAt}:{})};
+}
+
+/** Reversible cosmetic recoil, sampled from the fixed clock (including replay). */
+export function shieldImpactAccent(state:ShieldState|undefined,seconds:number):number{
+ const age=seconds-(state?.lastImpactAt??-100);
+ return age>=0&&age<.24?Math.sin(Math.PI*age/.24)*(1-age/.24):0;
 }
