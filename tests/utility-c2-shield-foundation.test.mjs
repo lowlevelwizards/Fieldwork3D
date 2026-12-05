@@ -206,3 +206,29 @@ test('UT6 shared shield mesh retains grip through reaction and ground/held rewin
   assert.equal(mesh.visible,false);
  }finally{root.traverse(n=>{if(n.isMesh)n.geometry.dispose()});m.dispose()}
 });
+
+test('UT6 campaign authority charges once, reissues worn stock and settles actual condition',async()=>{
+ const {newCampaign,readCampaign,equipCampaignShield,acceptContract,resolveOperation}=await import('../src/campaign-state.ts');
+ const {SHIELD_GAME_PRICE}=await import('../src/equipment-shields.ts');
+ let c=newCampaign(11);const funds=c.funds;
+ c=equipCampaignShield(c,'rook','compact');
+ assert.equal(c.funds,funds-SHIELD_GAME_PRICE.compact);
+ assert.equal(c.operators.find(o=>o.id==='rook').loadout.shield.condition,6);
+ assert.equal(equipCampaignShield(c,'rook','compact'),c);
+ const job=c.contracts[0];
+ c=acceptContract(c,job.id);
+ assert.equal(equipCampaignShield(c,'rook',null),c);
+ const report={id:'ut6-wear',contractId:job.id,day:c.day,outcome:'failure',grade:'C',elapsed:15,objective:false,
+  participatingIds:['rook'],casualties:[],events:[],shieldRemaining:{rook:{model:'compact',condition:2}}};
+ c=resolveOperation(c,report);
+ assert.equal(c.operators.find(o=>o.id==='rook').loadout.shield.condition,2);
+ assert.equal(resolveOperation(c,report),c);
+ c=equipCampaignShield(c,'rook',null);
+ assert.deepEqual(c.inventory.shields,[{model:'compact',condition:2}]);
+ const restored=readCampaign(JSON.stringify(c));
+ assert.deepEqual(restored.inventory.shields,c.inventory.shields);
+ const reissued=equipCampaignShield(restored,'rook','compact');
+ assert.equal(reissued.funds,restored.funds);
+ assert.equal(reissued.operators.find(o=>o.id==='rook').loadout.shield.condition,2);
+ assert.deepEqual(reissued.inventory.shields,[]);
+});
