@@ -1,3 +1,5 @@
+import {quoteCampaignKitApplication} from './campaign-state.ts';
+import {carriedEquipmentSummary} from './equipment-carried-burden.ts';
 import {quoteCampaignSupplyPurchase} from './campaign-state.ts';
 import type {SupplyOfferKey} from './equipment-supply-offers.ts';
 import {createEquipmentReadinessPanel} from './ui/equipment-readiness-panel.ts';
@@ -32,7 +34,7 @@ import {dispatchDepartmentView} from './dispatch-department-view.ts';
 import {catalogWeaponOfferings,catalogWeaponIssueOptions,ownedCatalogWeaponName}
  from './campaign-weapon-procurement.ts';
 import {SKILL_NAMES,canAffordCampaignPurchase,campaignRecruitCost,campaignRecruitBlock,campaignRecruitCandidate,
- armorRepairCost,weaponServiceCost,canApplyCampaignKitPreset,campaignKitWeaponAvailable,campaignCatalogPresetIssueChoices}
+ armorRepairCost,weaponServiceCost,campaignKitWeaponAvailable,campaignCatalogPresetIssueChoices}
  from './campaign-state.ts';
 import {initialArmorIntegrity} from './equipment-armor.ts';
 import {equipmentGameplaySummary,equipmentRoleHint} from './equipment-gameplay-role.ts';
@@ -134,6 +136,7 @@ export type CampaignHandlers={
  moveMagazine:(id:string,magazineId:string,location:MagazineLocation)=>void;
  repairArmor:(id:string)=>void;serviceWeapon:(id:string)=>void;
  saveKitPreset:(id:string,name:string)=>void;
+ applyRoleRecipe?:(id:string,role:import('./equipment-role-recipes.ts').EquipmentRoleRecipe)=>void;
  applyKitPreset:(id:string,presetId:string)=>void;
  deleteKitPreset:(presetId:string)=>void;
  renameOperator:(id:string,callsign:string)=>void;
@@ -2174,10 +2177,11 @@ export class CampaignScreen{
   const repairCost=armorRepairCost(person);
   const firearm=c.inventory.serializedWeapons?.find(w=>w.id===person.weaponSerialId);
   const serviceCost=firearm?weaponServiceCost(firearm):0;
+  const burden=carriedEquipmentSummary(person.loadout,person.weaponConfiguration,{magazine:person.magazine,reserve:person.reserve,insertedMagazineId:person.loadedMagazineId,spareMagazines:person.magazines,medicalSupplies:person.medicalSupplies});
   const stats=node('div','campaign-kit-at-a-glance');
   for(const [name,value] of [
-   ['LOAD',totalEquipmentMass(person.loadout,person.weaponConfiguration).toFixed(2)+' KG'],
-   ['MOBILITY',Math.round(loadMovementScale(person.loadout,person.weaponConfiguration)*100)+'%'],
+   ['LOAD',burden.kg.toFixed(2)+' KG'],
+   ['MOBILITY',Math.round(burden.mobility*100)+'%'],
    ['LOADED',person.magazine+' RDS'],
    ['RESERVE',person.reserve+' RDS'],
    ['MEDICAL',String(medicalSupplyCount(person.medicalSupplies))]
@@ -2362,7 +2366,8 @@ export class CampaignScreen{
     'No saved kits. Save this operator’s current equipment to reuse it later.'));
   }
   for(const preset of c.kitPresets){
-   const allowed=canApplyCampaignKitPreset(c,id,preset.id);
+   const quoted=quoteCampaignKitApplication(c,id,preset,this.handlers.carryMode);
+   const allowed=quoted.ok;
    const available=campaignKitWeaponAvailable(c,id,preset.id);
    const card=node('article','campaign-kit-preset-card');
    const heading=node('div','campaign-kit-preset-heading');
@@ -2377,7 +2382,7 @@ export class CampaignScreen{
     locked?'LOCKED DURING DEPLOYMENT':
     !allowed?'RESTRICTED BY CAMPAIGN EQUIPMENT RULES':
     !available?'PRIMARY WEAPON NOT AVAILABLE':
-    'READY TO APPLY · USES OWNED EQUIPMENT');
+    quoted.ok?'READY · '+quoted.credits+' CR · '+quoted.burden.kg.toFixed(1)+' KG · '+Math.round(quoted.burden.mobility*100)+'% MOBILITY'+Object.entries(quoted.stockDelta).map(([key,n])=>' · '+(Number(n)>0?'ISSUE ':'RETURN ')+Math.abs(Number(n))+' '+key).join(''):'UNAVAILABLE');
    if(!eligible)card.dataset.unavailable='true';
    const actions=node('div','campaign-kit-preset-actions');
    const apply=button('EQUIP KIT',()=>this.handlers.applyKitPreset(id,preset.id),
