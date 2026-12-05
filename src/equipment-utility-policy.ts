@@ -25,7 +25,7 @@ export function equipmentUtilityPolicy(id:string):EquipmentPolicy{
  if(id==='utility-radio'||id==='tactical-smoke')return policy('cosmetic','configuration');
  if(id==='tactical-flash'||id==='utility-wedge')return policy('legacy','configuration');
  if(item.slot==='medical')return policy('reusable','pack');
- if(item.slot==='armor'||item.slot==='head'&&item.category==='protection')return policy('condition','configuration');
+ if(item.slot==='armor'||item.slot==='head'&&!!item.coverage?.length)return policy('condition','configuration');
  if(['rig','belt','backpack'].includes(item.slot))return policy(item.capacity?'storage':'cosmetic','configuration');
  if(item.slot==='utility')return policy('reusable','configuration');
  if(item.slot==='primary'||item.slot==='secondary')return policy('reusable','owned');
