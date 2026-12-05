@@ -164,8 +164,8 @@ export function dispatchTacticalContextCommand(input:{
      action==='ctxStopFollowingCivilian'?'stop-following':'restrain';
    const civ=nearestContextCivilian(focusedCivilians,finalPoint(a),
      mode,state.mission,p=>liveVisibility(state,p),
-     (from,to)=>sweptBodyClear(from,to,state.doors,
-       1.5,sessionWorldGeometry(state)),a.id,a.p);
+     (from,to,person)=>sweptBodyClear(from,to,state.doors,
+       mode==='secure'&&person.rescueTarget?5.5:1.5,sessionWorldGeometry(state)),a.id,a.p);
    return finish(!!civ&&planCivilianInteraction(state,selected,civ.id,mode),
      'CIVILIAN INTERACTION NOT REACHABLE');
   }
