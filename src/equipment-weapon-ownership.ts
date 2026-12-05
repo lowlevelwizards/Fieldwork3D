@@ -65,7 +65,7 @@ export function reconcileCampaignWeaponOwnership(c:CampaignState,legacyStock?:Re
   const count=Math.min(stockCount(legacyStock?.[platform]),remaining);
   for(let i=0;i<count;i++)take(platform);
  }
- return projectCatalogInventory({...c,operators,inventory:{attachments:c.inventory.attachments,serializedWeapons:kept}});
+ return projectCatalogInventory({...c,operators,inventory:{...c.inventory,serializedWeapons:kept}});
 }
 /** Check the invariants without editing a Campaign. */
 export function weaponOwnershipIssues(c:CampaignState):string[]{
@@ -126,6 +126,6 @@ export function projectCatalogInventory(c:CampaignState):CampaignState{
  });
  const assigned=new Set(issued.map(w=>w.id));
  const rest=all.filter(w=>!assigned.has(w.id));
- return {...c,inventory:{attachments:c.inventory.attachments,catalogVersion:1,
+ return {...c,inventory:{...c.inventory,catalogVersion:1,
   serializedWeapons:[...issued,...PLATFORMS.flatMap(p=>rest.filter(w=>w.platform===p))]}};
 }
