@@ -1376,7 +1376,7 @@ export function saveCampaignKitPreset(c:CampaignState,id:string,name:string):Cam
  if(!presetId)return c;
  return {...c,kitPresets:[...c.kitPresets,{
    id:presetId,name:name.trim().slice(0,32),weapon:member.weapon,
-   kit:readEquipmentLoadout(member.loadout,member.weapon),
+   kit:readEquipmentLoadout(member.loadout,member.weapon),shieldIntent:member.loadout.shield?.model??null,
    weaponConfiguration:readWeaponConfiguration(member.weaponConfiguration,member.weapon)}]};
 }
 /** D4.1 validates a complete saved kit before any Campaign mutation.
@@ -1413,8 +1413,8 @@ export function canApplyCampaignKitRecipe(c:CampaignState,id:string,preset:Equip
  const member=c.operators.find(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired');
  if(!member||!(sameKitBody(member.weaponConfiguration,preset.weaponConfiguration)||matchingKitSpare(c,id,preset.weaponConfiguration)))return false;
  const proposed=readEquipmentLoadout(preset.kit,preset.weapon,member.id,carryMode);
- if(preset.kit.shield!==undefined){
-  const exchange=quoteShieldExchange(member.loadout.shield,proposed.shield?.model??null,c.inventory.shields??[]);
+ if(preset.shieldIntent!==undefined||preset.kit.shield!==undefined){
+  const exchange=quoteShieldExchange(member.loadout.shield,preset.shieldIntent!==undefined?preset.shieldIntent:proposed.shield?.model??null,c.inventory.shields??[]);
   if(!exchange||!canSpend(c,exchange.cost))return false;
  }
  const incoming=proposed.fieldInventory??initialFieldInventory(proposed);
@@ -1457,7 +1457,7 @@ export function applyCampaignKitRecipe(c:CampaignState,id:string,preset:Equipmen
  const spare=matching?undefined:matchingKitSpare(c,id,desired);
  const swapped=matching?c:spare?equipCampaignCatalogWeapon(c,id,spare.id):c;
  if(swapped===c&&!matching)return c;
- const issueModel=preset.kit.shield?.model??member.loadout.shield?.model??null;
+ const issueModel=preset.shieldIntent!==undefined?preset.shieldIntent:preset.kit.shield?.model??member.loadout.shield?.model??null;
  const exchange=quoteShieldExchange(member.loadout.shield,issueModel,swapped.inventory.shields??[]);
  if(!exchange||!canSpend(swapped,exchange.cost))return c;
  let targetKit:EquipmentLoadout={...readEquipmentLoadout(preset.kit,preset.weapon,member.id,carryMode),secondary:member.loadout.secondary};
