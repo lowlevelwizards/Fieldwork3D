@@ -1187,6 +1187,15 @@ function pairedLeaves(s:Session,door:Door):Door[]{
  return operatingLeaves(s.doors,door);
 }
 /** Specialized entry equipment uses the existing door reach/plan system. */
+/** Shield actions are authored through the normal plan/history owner.
+ * GO revalidates possession, placement and contact before committing. */
+export function planShieldControl(s:Session,id:string,command:import('./breach-shield-state.ts').ShieldCommand):boolean{
+ const a=party(s,id);
+ if(!a||!a.shieldState||a.health<=0||a.surrendered||a.carryingId||!canEdit(s))return false;
+ if(!['raise','lower','set-down','retrieve'].includes(command))return false;
+ const from=finalPoint(a);
+ return addNode(s,id,'interact',from,{objectId:'shield:'+command,interaction:'shield-control'});
+}
 export function planInformationMarker(s:Session,id:string,nodeId?:number):boolean{
  const a=party(s,id);if(!a||!canEdit(s)||availableMarkerOrders(a)<1)return false;
  const index=nodeId===undefined?a.plan.length-1:a.plan.findIndex(n=>n.id===nodeId);
