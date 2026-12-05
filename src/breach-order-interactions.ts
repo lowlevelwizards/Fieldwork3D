@@ -111,7 +111,12 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
         a.shieldState=started;
         failCurrentOrder(s,a,n,'SHIELD ACTION NOT AVAILABLE');return true;
       }
-      if((command==='retrieve'||command==='raise')&&usesUnslungPlacement(s,a)&&!hasGroundedPrimary(a)&&!prepareGroundedPrimary(s,a,dt))return true;
+      if((command==='retrieve'||command==='raise')&&usesUnslungPlacement(s,a)&&!hasGroundedPrimary(a)&&!prepareGroundedPrimary(s,a,dt)){
+        // Bound the existing primary-placement attempt; never strand GO on
+        // an obstructed drop point. No shield transition has committed yet.
+        if((a.primaryPlacement?.elapsed??0)>1.4){a.primaryPlacement=undefined;failCurrentOrder(s,a,n,'NO CLEAR PRIMARY PLACEMENT');}
+        return true;
+      }
       const next=advanceShieldState(started,dt,facts,a.p);
       a.shieldState=next;
       if(!next.transition){
