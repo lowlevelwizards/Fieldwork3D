@@ -120,7 +120,7 @@ export const totalEquipmentMass=(loadout:EquipmentLoadout,
  config?:WeaponConfiguration)=>{
  const field=loadout.fieldInventory??initialFieldInventory(loadout);
  // The old flash/wedge slot mass was the same physical issue, not extras.
- const legacyIncluded=(loadout.slots.tactical==='tactical-flash'?.38:0)+
+ const legacyIncluded=(loadout.slots.tactical==='tactical-flash'?.38:loadout.slots.tactical==='tactical-smoke'?.45:0)+
   (loadout.slots.utility==='utility-wedge'?.28:0);
  const baseline=equipmentMass(LOADOUT_SLOTS.map(slot=>loadout.slots[slot]))-
   legacyIncluded+fieldInventoryMass(field)+
@@ -141,7 +141,7 @@ export function loadMovementScale(loadout:EquipmentLoadout,
  const kg=totalEquipmentMass(loadout,config);
  // Only extra bulk beyond a standard kit contributes; keep the existing
  // mobility floor and avoid a separate sprint/stamina or collision rule.
- const bulk=loadoutItems(loadout).reduce((sum,item)=>sum+item.bulk,0)+shieldBulk(loadout.shield)+(loadout.nightVision&&loadout.slots.utility!=='utility-nvg'?1:0);
+ const bulk=loadoutItems(loadout).reduce((sum,item)=>sum+item.bulk,0)-(loadout.slots.tactical==='tactical-smoke'?1:0)+shieldBulk(loadout.shield)+(loadout.nightVision&&loadout.slots.utility!=='utility-nvg'?1:0);
  const extraBulk=Math.max(0,bulk-16);
  return Math.max(.72,Math.min(1,1-Math.max(0,kg-10)*.012-Math.min(.05,extraBulk*.005)));
 }

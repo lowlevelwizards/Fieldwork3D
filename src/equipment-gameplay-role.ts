@@ -1,3 +1,4 @@
+import {carriedEquipmentSummary,type CarriedPayload} from './equipment-carried-burden.ts';
 /** Gameplay descriptions for existing fictional simulation classes. No new weapon or inventory authority. */
 import type {WeaponId} from './breach-combat.ts';
 export const GAMEPLAY_WEAPON_ROLES:Readonly<Record<WeaponId,{label:string;strength:string;tradeoff:string}>>=Object.freeze({
@@ -20,13 +21,14 @@ import {acquisitionSkillFactor,reloadSkillFactor} from './breach-skills.ts';
  * not a guarantee of combat outcomes or a real-world measurement. */
 export const equipmentHandlingSkillFactor=acquisitionSkillFactor;
 export function equipmentGameplaySummary(weapon:WeaponId,kit:EquipmentLoadout,
- config?:WeaponConfiguration,handling=.5){
+ config?:WeaponConfiguration,handling=.5,payload?:CarriedPayload){
  const w=WEAPONS[weapon],profile=BALLISTICS[weapon];
  const mods=weaponHandlingModifiers(config);
  const role=GAMEPLAY_WEAPON_ROLES[weapon];
  const armor=armorGameplayProfile(kit);
+ const issued=payload?carriedEquipmentSummary(kit,config,payload):null;
  return {
-  ...role,armor,kg:totalEquipmentMass(kit,config),mobility:loadMovementScale(kit,config),
+  ...role,armor,kg:issued?.kg??totalEquipmentMass(kit,config),mobility:issued?.mobility??loadMovementScale(kit,config),
   turn:profile.turnSpeed*mods.turn,
   readySeconds:acquisitionSeconds({base:w.acquisition,moving:false,
    skillFactor:equipmentHandlingSkillFactor(handling),enemy:false,

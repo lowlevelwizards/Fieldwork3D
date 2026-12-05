@@ -1,3 +1,5 @@
+import type {ReadinessBrief} from '../equipment-readiness.ts';
+import {createEquipmentReadinessPanel} from './equipment-readiness-panel.ts';
 /** L2.7A — Campaign pre-GO field kit editor.
  * Same physical inventory UI as Operations Room and Quick Play; no separate
  * stock authority, no tactical simulation mutation, and no persistent timer.
@@ -14,6 +16,7 @@ import './campaign-pre-go-prep.css';
 export type CampaignPreGoPrepHooks={
  carryMode?:'unified';
  getCampaign:()=>CampaignState|null;
+ getReadinessBrief?:()=>ReadinessBrief;
  canPrepare:()=>boolean;
  issue:(operatorId:string,inventory:FieldInventory)=>boolean;
 };
@@ -69,7 +72,7 @@ export function mountCampaignPreGoPrep(briefingRoster:HTMLElement,
   squadHost.replaceChildren(createLoadoutSquadRail(squad.map(o=>({
    id:o.id,name:o.callsign.toUpperCase(),detail:o.weapon.toUpperCase(),
    status:o.recoveryDays>0?'RECOVERING':'ASSIGNED'
-  })),selected.id,id=>{selectedId=id;render();}));
+  })),selected.id,id=>{selectedId=id;render();}),createEquipmentReadinessPanel(squad,hooks.getReadinessBrief?.(),campaign.supplies.flash));
   // Keep one renderer/canvas alive throughout squad preparation. Operator
   // changes re-pose the existing rig rather than destroying WebGL context.
   if(!preview||!preview.isReady()){

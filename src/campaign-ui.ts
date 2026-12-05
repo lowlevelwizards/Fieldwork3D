@@ -1,3 +1,9 @@
+import {memberCarriedPayload} from './equipment-carried-burden.ts';
+import {quoteCampaignKitApplication} from './campaign-state.ts';
+import {carriedEquipmentSummary} from './equipment-carried-burden.ts';
+import {quoteCampaignSupplyPurchase} from './campaign-state.ts';
+import type {SupplyOfferKey} from './equipment-supply-offers.ts';
+import {createEquipmentReadinessPanel} from './ui/equipment-readiness-panel.ts';
 import {rearCarrierMount} from './operator-equipment-assembly.ts';
 import {resolvedWardrobe} from './operator-wardrobe-data.ts';
 import {quoteUnifiedPreparation} from './equipment-unified-preparation.ts';
@@ -28,15 +34,15 @@ import {factionReference} from './faction-reference-catalog.ts';
 import {dispatchDepartmentView} from './dispatch-department-view.ts';
 import {catalogWeaponOfferings,catalogWeaponIssueOptions,ownedCatalogWeaponName}
  from './campaign-weapon-procurement.ts';
-import {SKILL_NAMES,canAffordCampaignPurchase,campaignRecruitCost,campaignRecruitBlock,campaignRecruitCandidate,
- armorRepairCost,weaponServiceCost,canApplyCampaignKitPreset,campaignKitWeaponAvailable,campaignCatalogPresetIssueChoices}
+import {SKILL_NAMES,campaignRecruitCost,campaignRecruitBlock,campaignRecruitCandidate,
+ armorRepairCost,weaponServiceCost,campaignKitWeaponAvailable,campaignCatalogPresetIssueChoices}
  from './campaign-state.ts';
 import {initialArmorIntegrity} from './equipment-armor.ts';
 import {equipmentGameplaySummary,equipmentRoleHint} from './equipment-gameplay-role.ts';
 import {sharedService} from './campaign-history.ts';
 import {personnelProfile,personnelCompetencies,personnelStatus,personnelMedicalCompetency} from './campaign-personnel.ts';
 import {LOADOUT_SLOTS,itemsForSlot,itemDefinition} from './equipment-catalog.ts';
-import {totalEquipmentMass,loadMobilityDescription,loadMovementScale,
+import {totalEquipmentMass,
  type LoadoutSlot} from './equipment-loadouts.ts';
 import type {EquipmentPreviewFocus,EquipmentThumbnailTarget} from './equipment-preview.ts';
 import type {WardrobeOptions} from './operator-wardrobe-data.ts';
@@ -71,8 +77,6 @@ import {createLoadoutSquadRail} from './ui/loadout-squad-rail.ts';
 import {FIELD_ITEMS,fieldQuantity,initialFieldInventory,type FieldInventory} from './equipment-field-inventory.ts';
 import {quoteCampaignSquadRefill,quoteCampaignOperatorRefill}
  from './equipment-campaign-squad-refill.ts';
-import {FIELD_STOCK_PACKS,FIELD_STOCK_LIMIT}
- from './equipment-campaign-field-stock.ts';
 import {FieldInventoryUndoHistory} from './equipment-field-undo.ts';
 import {recoveredEvidenceSummary} from './breach-optional-intel.ts';
 import {campaignIntelBalance,contractObjectiveIntel,contractThreatIntel,campaignSquadPresent} from './campaign-state.ts';
@@ -87,7 +91,7 @@ import './campaign-style.css';
 import './ui/campaign-uxr-workspaces.css';
 import {buildQuickLoadoutGroups,loadoutGroupForSlot,QUICK_LOADOUT_GROUPS,
  type QuickLoadoutGroup} from './ui/quick-loadout-groups.ts';
-const utilityRefillText=(q:{utilities?:Partial<Record<'smoke'|'frag'|'door-charge'|'chem-light',{wanted:number;issued:number}>>})=>['smoke','frag','door-charge','chem-light'].map(item=>{const n=q.utilities?.[item as 'smoke'|'frag'|'door-charge'|'chem-light'];return n?.wanted?' · '+n.issued+' / '+n.wanted+' '+item.toUpperCase():'';}).join('');
+const utilityRefillText=(q:{secondary?:{wanted:number;issued:number};utilities?:Partial<Record<'smoke'|'frag'|'door-charge'|'chem-light',{wanted:number;issued:number}>>})=>['smoke','frag','door-charge','chem-light'].map(item=>{const n=q.utilities?.[item as 'smoke'|'frag'|'door-charge'|'chem-light'];return n?.wanted?' · '+n.issued+' / '+n.wanted+' '+item.toUpperCase():'';}).join('')+(q.secondary?.wanted?' · '+q.secondary.issued+' / '+q.secondary.wanted+' SIDEARM RDS':'');
 export type CampaignHandlers={
  carryMode?:'unified';
  newCampaign:()=>void;continueCampaign:()=>void;quickPlay:()=>void;training:()=>void;
@@ -110,6 +114,7 @@ export type CampaignHandlers={
  recruit:()=>void;assignSlot:(slot:number,id:string)=>void;
  buyCatalogWeapon:(presetId:string)=>void;
  equipCatalogWeapon:(id:string,serialId:string)=>void;
+ serviceShield?:(id:string)=>void;
  equipShield?:(id:string,model:import('./equipment-shields.ts').ShieldModel|null)=>void;
  equipNightVision?:(id:string,model:import('./equipment-loadouts.ts').NightVisionModel|null)=>void;
  equipSecondary?:(id:string,model:import('./weapons/geometry/glock-family-silhouettes.ts').GlockAppearanceId|null)=>void;
@@ -132,6 +137,7 @@ export type CampaignHandlers={
  moveMagazine:(id:string,magazineId:string,location:MagazineLocation)=>void;
  repairArmor:(id:string)=>void;serviceWeapon:(id:string)=>void;
  saveKitPreset:(id:string,name:string)=>void;
+ applyRoleRecipe?:(id:string,role:import('./equipment-role-recipes.ts').EquipmentRoleRecipe)=>void;
  applyKitPreset:(id:string,presetId:string)=>void;
  deleteKitPreset:(presetId:string)=>void;
  renameOperator:(id:string,callsign:string)=>void;
@@ -982,7 +988,7 @@ export class CampaignScreen{
   for(let i=0;i<supplyFacts.length;i++){
    const [count,label]=supplyFacts[i];
    const fact=button('',()=>selectStock(i),'campaign-logistics-stat campaign-uxr-stock-button');
-   const needed=label==='ROUNDS'?squadQuote.roundsWanted:
+   const needed=label==='ROUNDS'?squadQuote.roundsWanted+(squadQuote.secondary?.wanted??0):
     label==='MEDICAL KITS'?squadQuote.medicalWanted:
     label==='DOOR WEDGES'?squadQuote.wedgesWanted:label==='SMOKE GRENADES'?squadQuote.utilities?.smoke.wanted??0:label==='FRAG GRENADES'?squadQuote.utilities?.frag.wanted??0:label==='DOOR CHARGES'?squadQuote.utilities?.['door-charge'].wanted??0:label==='CHEMLIGHTS'?squadQuote.utilities?.['chem-light'].wanted??0:0;
    if(needed>count)fact.classList.add('is-low');
@@ -996,6 +1002,7 @@ export class CampaignScreen{
    stockButtons.push(fact);stock.append(fact);
   }
   supplyPanel.append(stock);
+   supplyPanel.append(createEquipmentReadinessPanel(c.squadIds.flatMap(id=>{const member=c.operators.find(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired');return member?[member]:[];}),{light:'unknown'},c.supplies.flash));
   const squadReplenish=node('section','campaign-squad-refill');
   squadReplenish.append(node('h3','','SQUAD REFILL · LIVE HQ STOCK'));
   const refillSummary=node('p','campaign-squad-refill-summary',
@@ -1003,7 +1010,7 @@ export class CampaignScreen{
    squadQuote.medicalIssued+' / '+squadQuote.medicalWanted+' MEDICAL PACKS · '+
    squadQuote.wedgesIssued+' / '+squadQuote.wedgesWanted+' WEDGES'+utilityRefillText(squadQuote)+
    (squadQuote.partial?' · PARTIAL / CARRY LIMITED':''));
-  if(!squadQuote.roundsWanted&&!squadQuote.medicalWanted&&!squadQuote.wedgesWanted&&!squadQuote.utilities?.smoke.wanted&&!squadQuote.utilities?.frag.wanted&&!squadQuote.utilities?.['door-charge'].wanted&&!squadQuote.utilities?.['chem-light'].wanted){
+  if(!squadQuote.roundsWanted&&!squadQuote.secondary?.wanted&&!squadQuote.medicalWanted&&!squadQuote.wedgesWanted&&!squadQuote.utilities?.smoke.wanted&&!squadQuote.utilities?.frag.wanted&&!squadQuote.utilities?.['door-charge'].wanted&&!squadQuote.utilities?.['chem-light'].wanted){
    squadReplenish.classList.add('campaign-refill-satisfied');
    refillSummary.textContent='Squad supplied · no refill needed';
   }
@@ -1041,45 +1048,22 @@ export class CampaignScreen{
    'REPLENISH RESERVES'));
   const purchases=node('div','campaign-purchases campaign-uxr-purchase-panel');
   const purchaseItems:HTMLElement[]=[];
-  for(const [label,cost,action] of [
-   ['60 ROUNDS',120,this.handlers.buyAmmo],
-   ['MEDICAL KIT',170,this.handlers.buyMedical],
-   ['2 FLASHBANGS',150,this.handlers.buyFlash],
-   [FIELD_STOCK_PACKS.wedges.name,FIELD_STOCK_PACKS.wedges.price,this.handlers.buyWedges],
-   ...(FIELD_ITEMS.smoke.usable?[["2 SMOKE GRENADES",150,this.handlers.buySmoke??(()=>{})] as const]:[]),
-   ...(FIELD_ITEMS.frag.usable?[["2 FRAG GRENADES",150,this.handlers.buyFrag??(()=>{})] as const]:[]),
-   ...(FIELD_ITEMS['door-charge'].usable?[["2 DOOR CHARGES",150,this.handlers.buyCharge??(()=>{})] as const]:[]),
-   ...(FIELD_ITEMS['chem-light'].usable?[["2 CHEMLIGHTS",50,this.handlers.buyMarker??(()=>{})] as const]:[])
-  ] as const){
-   const price=isDispatchPilot(c)&&effectiveDispatchSetup(c).economy==='unlimited'?
-    'NO CHARGE':cost+' CR';
+  const offers:[SupplyOfferKey,(()=>void)|undefined][]=[
+   ['ammo',this.handlers.buyAmmo],['medical',this.handlers.buyMedical],['flash',this.handlers.buyFlash],['wedges',this.handlers.buyWedges],
+   ...(FIELD_ITEMS.smoke.usable?[['smoke',this.handlers.buySmoke] as [SupplyOfferKey,(()=>void)|undefined]]:[]),
+   ...(FIELD_ITEMS.frag.usable?[['frag',this.handlers.buyFrag] as [SupplyOfferKey,(()=>void)|undefined]]:[]),
+   ...(FIELD_ITEMS['door-charge'].usable?[['door-charge',this.handlers.buyCharge] as [SupplyOfferKey,(()=>void)|undefined]]:[]),
+   ...(FIELD_ITEMS['chem-light'].usable?[['chem-light',this.handlers.buyMarker] as [SupplyOfferKey,(()=>void)|undefined]]:[])
+  ];
+  for(const [key,action] of offers){
+   const q=quoteCampaignSupplyPurchase(c,key),price=q.cost===0?'NO CHARGE':q.cost+' CR';
    const item=node('div','campaign-supply-offer');
    const desc=node('div','campaign-supply-offer-title');
-   desc.append(node('strong','',label),node('span','',price));
-   const buy=button('BUY',action);
-   buy.setAttribute('aria-label','Buy '+label+' for '+price);
-   buy.disabled=!canAffordCampaignPurchase(c,cost)||
-    (label==='2 SMOKE GRENADES'&&(!this.handlers.buySmoke||!!c.activeContractId||(c.supplies.smoke??0)>998))||
-    (label==='2 CHEMLIGHTS'&&(!this.handlers.buyMarker||!!c.activeContractId||(c.supplies['chem-light']??0)>998))||
-    (label==='2 DOOR CHARGES'&&(!this.handlers.buyCharge||!!c.activeContractId||(c.supplies['door-charge']??0)>998))||
-    (label==='2 FRAG GRENADES'&&(!this.handlers.buyFrag||!!c.activeContractId||(c.supplies.frag??0)>998))||
-    (label==='2 FLASHBANGS'&&(!!c.activeContractId||c.supplies.flash>998))||
-    (label===FIELD_STOCK_PACKS.wedges.name&&
-     (!!c.activeContractId||c.supplies.wedges>
-      FIELD_STOCK_LIMIT-FIELD_STOCK_PACKS.wedges.quantity));
-   if(buy.disabled){
-    const why=label==='2 FLASHBANGS'&&!!c.activeContractId?
-     'Unavailable during an active deployment':
-     label==='2 FLASHBANGS'&&c.supplies.flash>998?
-      'Flashbang reserve at capacity':
-     label===FIELD_STOCK_PACKS.wedges.name&&!!c.activeContractId?
-      'Finish the active deployment before acquiring field supplies':
-     label===FIELD_STOCK_PACKS.wedges.name&&
-      c.supplies.wedges>FIELD_STOCK_LIMIT-FIELD_STOCK_PACKS.wedges.quantity?
-      'Door wedge stock full':'Insufficient campaign funds';
-    buy.title=why;
-    buy.setAttribute('aria-description',why);
-   }
+   desc.append(node('strong','',q.name),node('span','',price));
+   const buy=button('BUY',action??(()=>{}));
+   buy.setAttribute('aria-label','Buy '+q.name+' for '+price);
+   buy.disabled=!action||!q.ok;
+   if(buy.disabled){const why=q.reason??'Purchase unavailable';buy.title=why;buy.setAttribute('aria-description',why);}
    item.append(desc,buy);purchases.append(item);purchaseItems.push(item);
   }
   selectStock=(index:number)=>{
@@ -2024,7 +2008,7 @@ export class CampaignScreen{
    LOADOUT_SLOTS.filter(slot=>prior.slots[slot]!==person.loadout.slots[slot]):[];
   const changedWeapon=previouslyInArmory&&sameOperator&&prior?.operatorId===id&&
    prior.weapon!==person.weapon;
-  const gameplay=equipmentGameplaySummary(person.weapon,person.loadout,person.weaponConfiguration,person.skills.handling);
+  const gameplay=equipmentGameplaySummary(person.weapon,person.loadout,person.weaponConfiguration,person.skills.handling,memberCarriedPayload(person));
   const currentMass=gameplay.kg;
   const currentMobility=Math.round(gameplay.mobility*100);
   const committedKitChange=changedSlots.length>0||!!changedWeapon;
@@ -2195,10 +2179,11 @@ export class CampaignScreen{
   const repairCost=armorRepairCost(person);
   const firearm=c.inventory.serializedWeapons?.find(w=>w.id===person.weaponSerialId);
   const serviceCost=firearm?weaponServiceCost(firearm):0;
+  const burden=carriedEquipmentSummary(person.loadout,person.weaponConfiguration,{magazine:person.magazine,reserve:person.reserve,insertedMagazineId:person.loadedMagazineId,spareMagazines:person.magazines,medicalSupplies:person.medicalSupplies});
   const stats=node('div','campaign-kit-at-a-glance');
   for(const [name,value] of [
-   ['LOAD',totalEquipmentMass(person.loadout,person.weaponConfiguration).toFixed(2)+' KG'],
-   ['MOBILITY',Math.round(loadMovementScale(person.loadout,person.weaponConfiguration)*100)+'%'],
+   ['LOAD',burden.kg.toFixed(2)+' KG'],
+   ['MOBILITY',Math.round(burden.mobility*100)+'%'],
    ['LOADED',person.magazine+' RDS'],
    ['RESERVE',person.reserve+' RDS'],
    ['MEDICAL',String(medicalSupplyCount(person.medicalSupplies))]
@@ -2308,8 +2293,7 @@ export class CampaignScreen{
   readiness.append(node('p','campaign-note',
    person.background+' · '+person.trait+' · '+person.missions+' OPERATIONS'));
   readiness.append(node('p','campaign-kit-metrics','MOBILITY · '+
-   loadMobilityDescription(person.loadout,person.weaponConfiguration)+' · '+
-   Math.round(loadMovementScale(person.loadout,person.weaponConfiguration)*100)+'% MOVEMENT SPEED'));
+   (currentMobility>=96?'LIGHT':currentMobility>=87?'STANDARD':currentMobility>=78?'HEAVY':'OVERLOADED')+' · '+currentMobility+'% MOVEMENT SPEED'));
   readiness.append(node('div','campaign-kit-metrics',
    'PRIMARY · '+person.weapon.toUpperCase()+
    '    /    MAGAZINE · '+person.magazine+
@@ -2383,7 +2367,8 @@ export class CampaignScreen{
     'No saved kits. Save this operator’s current equipment to reuse it later.'));
   }
   for(const preset of c.kitPresets){
-   const allowed=canApplyCampaignKitPreset(c,id,preset.id);
+   const quoted=quoteCampaignKitApplication(c,id,preset,this.handlers.carryMode);
+   const allowed=quoted.ok;
    const available=campaignKitWeaponAvailable(c,id,preset.id);
    const card=node('article','campaign-kit-preset-card');
    const heading=node('div','campaign-kit-preset-heading');
@@ -2398,7 +2383,7 @@ export class CampaignScreen{
     locked?'LOCKED DURING DEPLOYMENT':
     !allowed?'RESTRICTED BY CAMPAIGN EQUIPMENT RULES':
     !available?'PRIMARY WEAPON NOT AVAILABLE':
-    'READY TO APPLY · USES OWNED EQUIPMENT');
+    quoted.ok?'READY · '+quoted.credits+' CR · '+quoted.burden.kg.toFixed(1)+' KG · '+Math.round(quoted.burden.mobility*100)+'% MOBILITY'+Object.entries(quoted.stockDelta).map(([key,n])=>' · '+(Number(n)>0?'ISSUE ':'RETURN ')+Math.abs(Number(n))+' '+key).join(''):'UNAVAILABLE');
    if(!eligible)card.dataset.unavailable='true';
    const actions=node('div','campaign-kit-preset-actions');
    const apply=button('EQUIP KIT',()=>this.handlers.applyKitPreset(id,preset.id),
@@ -3029,7 +3014,7 @@ export class CampaignScreen{
    openClothing=()=>{selectBenchSlot('top');};
    const gallery=this.equipmentWorkspace.mountGallery(id,{
     host:galleryRoot,sources:gallerySources,kit:person.loadout,weaponConfiguration:person.weaponConfiguration,handling:person.skills.handling,
-    magazines:person.magazines,locked,
+    magazines:person.magazines,payload:memberCarriedPayload(person),locked,
     renderModel:(slot,itemId)=>this.preview?.renderModelThumbnailAsync(thumbnailTarget(slot,itemId))??null,
     onAutoPack:()=>{
      const button=[...physicalEditor.querySelectorAll<HTMLButtonElement>('button')]

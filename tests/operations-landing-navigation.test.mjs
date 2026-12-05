@@ -335,7 +335,8 @@ test('C5 Logistics preserves purchases, shows truthful low stock and discloses w
   ui.indexOf("const recruit=button('RECRUIT OPERATOR"));
  assert.match(logistics,/if\(needed>count\)fact\.classList\.add\('is-low'\)/);
  assert.match(logistics,/fact\.classList\.add\('is-low'\)/);
- assert.match(logistics,/buy\.disabled=!canAffordCampaignPurchase\(c,cost\)/);
+ assert.match(logistics,/quoteCampaignSupplyPurchase\(c,key\)/);
+ assert.match(logistics,/buy\.disabled=!action\|\|!q\.ok/);
  assert.match(logistics,/buy\.setAttribute\('aria-description',why\)/);
  assert.match(logistics,/const eligibility=node\('details','campaign-procurement-eligibility'\)/);
  assert.match(logistics,/quote\.canPurchase\?'PURCHASE ELIGIBILITY':'UNAVAILABLE · VIEW REQUIREMENTS'/);

@@ -1,3 +1,4 @@
+import {memberCarriedPayload} from '../equipment-carried-burden.ts';
 import {createShieldEquipmentChoices} from '../ui/shield-equipment-choices.ts';
 import type {ShieldModel} from '../equipment-shields.ts';
 import {scheduleStudioThumbnails} from './thumbnail-scheduler.ts';
@@ -588,7 +589,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
     }
    }
    gallery??=workspace.mountGallery(id,{
-    host:itemHost,presentation:'studio',sources:gallerySources,kit:current.member.loadout,weaponConfiguration:current.member.weaponConfiguration,magazines:current.member.magazines??[],locked:current.locked,
+    host:itemHost,presentation:'studio',sources:gallerySources,kit:current.member.loadout,weaponConfiguration:current.member.weaponConfiguration,magazines:current.member.magazines??[],payload:memberCarriedPayload(current.member),locked:current.locked,
     arsenalDisabled:current.arsenalDisabled||current.locked,
     expandedCatalog:selected==='primary'&&expandedWeaponCatalog.has(id),
     favorite:selected==='primary'?{read:itemId=>familyPreset(itemId)?weaponFavorites.has(itemId):undefined,toggle:itemId=>{if(disposed||token!==panelGeneration||!familyPreset(itemId))return;if(weaponFavorites.has(itemId))weaponFavorites.delete(itemId);else weaponFavorites.add(itemId);writeStudioWeaponFavorites(storage,weaponFavorites);if(weaponBrowseMemory.get(id)?.mode==='favorites'){workspace.retireGallery();gallery=null;showCategory();}}}:undefined,

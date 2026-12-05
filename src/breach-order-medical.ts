@@ -1,3 +1,4 @@
+import {refreshCarriedBurden} from './equipment-carried-burden.ts';
 import {makeTransportContact,transportContactDuration} from './breach-transport-contact.ts';
 import {prepareHandsFree} from './breach-weapon-retention-live.ts';
 import {sessionWorldGeometry} from './breach-world-context.ts';
@@ -57,9 +58,10 @@ export function createMedicalOrderHandler(port:OrderExecutionPort){
       const transferred=transferMedicalSupply(patient.medicalSupplies,
         a.medicalSupplies,kitMedicalSupplies(a.equipment));
       if(transferred){
+        refreshCarriedBurden(a);refreshCarriedBurden(patient);
         notify(s,a.name+' RECOVERED '+transferred.toUpperCase());
         battleEvent(s,'interaction',a,patient.p,
-          a.name+' RECOVERED '+transferred.toUpperCase());
+          a.name+' RECOVERED '+transferred.toUpperCase(),{equipmentReceipt:{id:transferred,kind:'transferred'}});
       }
       pop(a);
     }
@@ -205,11 +207,11 @@ export function createMedicalOrderHandler(port:OrderExecutionPort){
     a.treatmentProgress=Math.min(1,a.actionTimer/duration);
     if(a.actionTimer>=duration){
       if(stabilizeWound(patient.medical,wound.id)){
-        spendMedicalSupply(a.medicalSupplies,supply);
+        spendMedicalSupply(a.medicalSupplies,supply);refreshCarriedBurden(a);
         const name=armed?.name??(civil?.rescueTarget?'RESCUE PERSON':'CIVILIAN');
         const message=bleedingRate(patient.medical)>0?
           name+' — WOUND TREATED · STILL BLEEDING':name+' — BLEEDING CONTROLLED';
-        battleEvent(s,'interaction',a,patient.p,a.name+' TREATED '+message,{action:'medical-treatment',targetId:patient.id,contributorId:a.id});
+        battleEvent(s,'interaction',a,patient.p,a.name+' TREATED '+message,{action:'medical-treatment',targetId:patient.id,contributorId:a.id,equipmentReceipt:{id:supply,kind:'spent'}});
         notify(s,message);
       }
       // One authored treatment episode controls all currently treatable bleeding.

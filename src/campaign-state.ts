@@ -1,4 +1,8 @@
-import {readShieldStock,quoteShieldExchange,settledShieldIssue,SHIELD_STOCK_LIMIT,type ShieldIssue,type ShieldModel} from './equipment-shields.ts';
+import {reconcileMedicalReceipts} from './equipment-medical-supplies.ts';
+import {roleRecipe,type EquipmentRoleRecipe} from './equipment-role-recipes.ts';
+import {carriedEquipmentSummary} from './equipment-carried-burden.ts';
+import {supplyOfferQuote,type SupplyOfferKey} from './equipment-supply-offers.ts';
+import {readShieldStock,quoteShieldExchange,settledShieldIssue,SHIELD_STOCK_LIMIT,shieldServiceCost,newShieldIssue,type ShieldIssue,type ShieldModel} from './equipment-shields.ts';
 import {serviceIdentity,persistentIdentityLook} from './campaign-operator-identity.ts';
 import {advanceServiceLinks,campaignServiceLinks,validServiceLinks,personnelBackgroundSkills,medicalServiceCredit,MAX_MEDICAL_SERVICE,type ServiceLink} from './campaign-personnel.ts';
 import {issuedPackStyle} from './operator-backpack-catalog.ts';
@@ -58,7 +62,7 @@ import {fieldQuantity,initialFieldInventory,readFieldInventory,fieldCarryReport,
 import {reconcileCampaignFieldInventory,reconcileSquadFieldTransfers}
  from './equipment-mission-field-reconciliation.ts';
 import {quoteCampaignFieldStockChange,fieldRestockPreference,
- sanitizedFieldRestockPreference,FIELD_STOCK_PACKS,FIELD_STOCK_LIMIT,replenishCampaignFieldPieces}
+ sanitizedFieldRestockPreference,FIELD_STOCK_LIMIT,replenishCampaignFieldPieces}
  from './equipment-campaign-field-stock.ts';
 import {readWeaponConfiguration,changeWeaponPlatform,
  setWeaponAttachment,
@@ -542,6 +546,8 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
    detail:casualties.has(id)?
      'Missing after '+contract.title+'; fate unconfirmed':
      'Not recovered at extraction during '+contract.title});
+ const issuedParticipants=c.operators.filter(o=>participants.has(o.id)&&o.status!=='lost'&&o.status!=='retired');
+ const medicalReceipts=reconcileMedicalReceipts(issuedParticipants.map(o=>({id:o.id,before:o.medicalSupplies,capacity:kitMedicalSupplies(o.loadout),raw:r.medicalRemaining?.[o.id]})));
  let recoveredShields:ShieldIssue[]|undefined;
  const operators=c.operators.map(o=>{
   if(o.status==='lost'||o.status==='retired')return o;
@@ -571,7 +577,9 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
      loadout={...o.loadout};delete loadout.shield;
     }
    }
-   return {...o,loadout,status:'lost' as const,missingSinceOperationId:undefined,
+   const field=reconcileCampaignFieldInventory(loadout,o.magazines,r.fieldRemaining?.[o.id]);
+   if(field)loadout={...loadout,fieldInventory:field};
+   return {...o,loadout,medicalSupplies:medicalReceipts.get(o.id)??o.medicalSupplies,status:'lost' as const,missingSinceOperationId:undefined,
     confirmedDeathOperationId:r.id,confirmedDeathDay:c.day,recoveryDays:0,injuries:3,
     missions:o.missions+1,successful:o.successful+(r.outcome==='success'?1:0)};
   }
@@ -593,9 +601,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
    // veteran until a future verified recovery pathway exists.
    ...(unrecoveredCasualty?{
       status:'lost' as const,missingSinceOperationId:r.id}:{}),
-   medicalSupplies:r.medicalRemaining?.[o.id]?
-   normalizedMedicalSupplies(r.medicalRemaining[o.id],kitMedicalSupplies(o.loadout)):
-   o.medicalSupplies,missions:o.missions+1,
+   medicalSupplies:medicalReceipts.get(o.id)??o.medicalSupplies,missions:o.missions+1,
    successful:o.successful+(r.outcome==='success'?1:0),
    // Exactly one day passes at settlement; severity comes from physical
    // custody and real end-state triage, never narrative-only reports.
@@ -635,8 +641,8 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   return performance?{...withKit,armorCondition:missionArmorCondition(
    o.armorCondition,performance,initialArmorIntegrity(o.loadout))}:withKit;
  });
- const survivors=operators.filter(o=>participants.has(o.id)&&o.status!=='lost'&&o.status!=='retired');
- const transferBatch=reconcileSquadFieldTransfers(survivors.map(o=>({id:o.id,saved:c.operators.find(old=>old.id===o.id)!.loadout,magazines:o.magazines,raw:r.fieldRemaining?.[o.id]})));
+ const settledParticipants=operators.filter(o=>issuedParticipants.some(before=>before.id===o.id));
+ const transferBatch=reconcileSquadFieldTransfers(settledParticipants.map(o=>({id:o.id,saved:c.operators.find(old=>old.id===o.id)!.loadout,magazines:o.magazines,raw:r.fieldRemaining?.[o.id]})));
  const milestones=[
   {key:'5-operations',label:'Five Operations',test:(o:CampaignOperator)=>o.missions>=5},
   {key:'10-operations',label:'Ten Operations',test:(o:CampaignOperator)=>o.missions>=10},
@@ -818,31 +824,19 @@ export function restoreDispatchReadiness(c:CampaignState):CampaignState{
 }
 
 /** Supplies are counted in actual rounds; no infinite free resupply. */
-export function purchaseAmmo(c:CampaignState):CampaignState{
- const cost=120,rounds=60;
- if(!canSpend(c,cost))return c;
- return {...c,funds:charge(c,cost),supplies:{...c.supplies,ammo:c.supplies.ammo+rounds}};
+export function quoteCampaignSupplyPurchase(c:CampaignState,key:SupplyOfferKey){
+ return supplyOfferQuote(c,key,unlimitedDispatch(c));
 }
-export function purchaseMedical(c:CampaignState):CampaignState{
- const cost=170;
- if(!canSpend(c,cost))return c;
- return {...c,funds:charge(c,cost),supplies:{...c.supplies,medical:c.supplies.medical+1}};
+function purchaseSupply(c:CampaignState,key:SupplyOfferKey):CampaignState{
+ const q=quoteCampaignSupplyPurchase(c,key);
+ if(!q.ok)return c;
+ return {...c,funds:c.funds-q.cost,supplies:{...c.supplies,[key]:q.current+q.quantity}};
 }
-/** Paid finite HQ reserves. No issue/refill occurs until a separate action. */
-export function purchaseUtilityStock(c:CampaignState,key:'smoke'|'frag'|'door-charge'|'chem-light'):CampaignState{
- const cost=key==='chem-light'?50:150,quantity=2,current=c.supplies[key]??0;
- if(c.activeContractId||!canSpend(c,cost)||!Number.isInteger(current)||current<0||current>FIELD_STOCK_LIMIT-quantity)return c;
- return {...c,funds:charge(c,cost),supplies:{...c.supplies,[key]:current+quantity}};
-}
+export function purchaseAmmo(c:CampaignState):CampaignState{return purchaseSupply(c,'ammo');}
+export function purchaseMedical(c:CampaignState):CampaignState{return purchaseSupply(c,'medical');}
+export function purchaseUtilityStock(c:CampaignState,key:'smoke'|'frag'|'door-charge'|'chem-light'):CampaignState{return purchaseSupply(c,key);}
 export function purchaseFieldStock(c:CampaignState,key:'wedges'|'cuffs'):CampaignState{
- // Saved HQ cuff reserves survive migration, but are no longer sellable
- // or issued: physical restraint is an unconditional operator capability.
- if(key==='cuffs')return c;
- const pack=FIELD_STOCK_PACKS[key];
- if(c.activeContractId||!canSpend(c,pack.price)||
-  c.supplies[key]>FIELD_STOCK_LIMIT-pack.quantity)return c;
- return {...c,funds:charge(c,pack.price),
-  supplies:{...c.supplies,[key]:c.supplies[key]+pack.quantity}};
+ return key==='wedges'?purchaseSupply(c,key):c;
 }
 /** Explicit recovery day: calls can expire, no free success/reward or replay is fabricated. */
 export function standDownCampaignDay(c:CampaignState):CampaignState{
@@ -1041,6 +1035,15 @@ export function equipCampaignShield(c:CampaignState,id:string,model:ShieldModel|
  return {...c,funds:charge(c,exchange.cost),inventory:{...c.inventory,shields:exchange.stock},
   operators:c.operators.map(m=>m.id===id?{...m,loadout:q?.ok?q.kit:kit,
    magazines:q?.ok?q.magazines:stageMagazines(m.magazines,kit)}:m)};
+}
+/** Explicit service of the currently issued object; no new stock or free exchange. */
+export function serviceCampaignShield(c:CampaignState,id:string):CampaignState{
+ if(c.activeContractId)return c;
+ const member=c.operators.find(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired');
+ const issue=member?.loadout.shield,cost=shieldServiceCost(issue);
+ if(!issue||!cost||!canSpend(c,cost))return c;
+ return {...c,funds:charge(c,cost),operators:c.operators.map(o=>o.id===id?
+  {...o,loadout:{...o.loadout,shield:newShieldIssue(issue.model)}}:o)};
 }
 export function equipCampaignNightVision(c:CampaignState,id:string,model:NightVisionModel|null,carryMode?:'unified'):CampaignState{
  if(c.activeContractId)return c;
@@ -1367,7 +1370,7 @@ export function saveCampaignKitPreset(c:CampaignState,id:string,name:string):Cam
  if(!presetId)return c;
  return {...c,kitPresets:[...c.kitPresets,{
    id:presetId,name:name.trim().slice(0,32),weapon:member.weapon,
-   kit:readEquipmentLoadout(member.loadout,member.weapon),
+   kit:readEquipmentLoadout(member.loadout,member.weapon),shieldIntent:member.loadout.shield?.model??null,
    weaponConfiguration:readWeaponConfiguration(member.weaponConfiguration,member.weapon)}]};
 }
 /** D4.1 validates a complete saved kit before any Campaign mutation.
@@ -1404,8 +1407,8 @@ export function canApplyCampaignKitRecipe(c:CampaignState,id:string,preset:Equip
  const member=c.operators.find(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired');
  if(!member||!(sameKitBody(member.weaponConfiguration,preset.weaponConfiguration)||matchingKitSpare(c,id,preset.weaponConfiguration)))return false;
  const proposed=readEquipmentLoadout(preset.kit,preset.weapon,member.id,carryMode);
- if(preset.kit.shield!==undefined){
-  const exchange=quoteShieldExchange(member.loadout.shield,proposed.shield?.model??null,c.inventory.shields??[]);
+ if(preset.shieldIntent!==undefined||preset.kit.shield!==undefined){
+  const exchange=quoteShieldExchange(member.loadout.shield,preset.shieldIntent!==undefined?preset.shieldIntent:proposed.shield?.model??null,c.inventory.shields??[]);
   if(!exchange||!canSpend(c,exchange.cost))return false;
  }
  const incoming=proposed.fieldInventory??initialFieldInventory(proposed);
@@ -1448,7 +1451,7 @@ export function applyCampaignKitRecipe(c:CampaignState,id:string,preset:Equipmen
  const spare=matching?undefined:matchingKitSpare(c,id,desired);
  const swapped=matching?c:spare?equipCampaignCatalogWeapon(c,id,spare.id):c;
  if(swapped===c&&!matching)return c;
- const issueModel=preset.kit.shield?.model??member.loadout.shield?.model??null;
+ const issueModel=preset.shieldIntent!==undefined?preset.shieldIntent:preset.kit.shield?.model??member.loadout.shield?.model??null;
  const exchange=quoteShieldExchange(member.loadout.shield,issueModel,swapped.inventory.shields??[]);
  if(!exchange||!canSpend(swapped,exchange.cost))return c;
  let targetKit:EquipmentLoadout={...readEquipmentLoadout(preset.kit,preset.weapon,member.id,carryMode),secondary:member.loadout.secondary};
@@ -1479,6 +1482,26 @@ export function applyCampaignKitRecipe(c:CampaignState,id:string,preset:Equipmen
    magazines:unifiedMagazines??stageMagazines(fitMagazineInventory(o.id,o.weapon,desired,
     o.magazine,o.reserve,o.magazines).magazines,preset.kit),
    armorCondition:clampArmorToKit(o.armorCondition,preset.kit)}:o)});
+}
+/** Preview the same actual recipe transaction that commit uses, including
+ * recipient ownership, packing, condition, stock and paid equipment changes. */
+export function quoteCampaignKitApplication(c:CampaignState,id:string,preset:EquipmentPreset,carryMode?:'unified'){
+ const old=c.operators.find(o=>o.id===id);
+ if(!old||c.activeContractId)return {ok:false as const,reason:'Equipment locked or operator unavailable'};
+ const next=applyCampaignKitRecipe(c,id,preset,carryMode);
+ if(next===c)return {ok:false as const,reason:'Unavailable equipment, stock, or physical carrying capacity'};
+ const member=next.operators.find(o=>o.id===id)!;
+ const burden=carriedEquipmentSummary(member.loadout,member.weaponConfiguration,{magazine:member.magazine,reserve:member.reserve,insertedMagazineId:member.loadedMagazineId,spareMagazines:member.magazines,medicalSupplies:member.medicalSupplies});
+ const stockDelta=Object.fromEntries((['wedges','flash','smoke','frag','door-charge','chem-light'] as const).map(k=>[k,(c.supplies[k]??0)-(next.supplies[k]??0)]).filter(([,n])=>n!==0));
+ return {ok:true as const,credits:c.funds-next.funds,stockDelta,burden,member,result:next};
+}
+export function quoteCampaignRoleRecipe(c:CampaignState,id:string,role:EquipmentRoleRecipe,carryMode?:'unified'){
+ const member=c.operators.find(o=>o.id===id);
+ const recipe=member?roleRecipe(member,role):null;
+ return recipe?quoteCampaignKitApplication(c,id,recipe,carryMode):{ok:false as const,reason:'Recipe unavailable'};
+}
+export function applyCampaignRoleRecipe(c:CampaignState,id:string,role:EquipmentRoleRecipe,carryMode?:'unified'):CampaignState{
+ const q=quoteCampaignRoleRecipe(c,id,role,carryMode);return q.ok?q.result:c;
 }
 export function deleteCampaignKitPreset(c:CampaignState,presetId:string):CampaignState{
  if(c.activeContractId||!c.kitPresets.some(p=>p.id===presetId))return c;
@@ -1564,8 +1587,7 @@ export function repairCampaignArmor(c:CampaignState,id:string):CampaignState{
 
 /** Flashbang resupply is a paid transaction, never hidden kit duplication. */
 export function purchaseFlash(c:CampaignState):CampaignState{
- if(c.activeContractId||!canSpend(c,150)||c.supplies.flash>998)return c;
- return {...c,funds:charge(c,150),supplies:{...c.supplies,flash:c.supplies.flash+2}};
+ return purchaseSupply(c,'flash');
 }
 
 /** Manual pouch assignment changes one owned instance, not ammunition.

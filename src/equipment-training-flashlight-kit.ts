@@ -1,8 +1,9 @@
+import {refreshCarriedBurden} from './equipment-carried-burden.ts';
 /** L1.4 unscored practice kit. Does not mutate Campaign roster,
  * purchase attachments, change firearms, or alter historical K1 trial IDs.
  * Training setup is the only caller; retry reissues the same deterministic kit.
  */
-import {initialEquipmentLoadout,setEquipmentChoice,setNightVision,loadMovementScale} from './equipment-loadouts.ts';
+import {initialEquipmentLoadout,setEquipmentChoice,setNightVision} from './equipment-loadouts.ts';
 import {initialWardrobe} from './operator-wardrobe-data.ts';
 import {isFieldHelmet,readHelmetField} from './operator-helmet-field-policy.ts';
 import {freshQuickPower} from './equipment-operation-environment.ts';
@@ -66,7 +67,7 @@ export function issuePracticeNightKit(session:Session,requested:TrainingConfig['
   }
   a.equipment=equipment;
   a.weaponLightOn=false;
-  a.loadMovementScale=loadMovementScale(equipment,a.weaponConfiguration);
+  refreshCarriedBurden(a);
   issued++;
  }
  session.illuminationRevision=(session.illuminationRevision??0)+1;

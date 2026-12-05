@@ -1,3 +1,4 @@
+import {refreshCarriedBurden} from './equipment-carried-burden.ts';
 import {shieldAllowsTask} from './breach-shield-state.ts';
 import {unifiedSecondaryAccess} from './equipment-unified-deployed.ts';
 import {hasGroundedPrimary} from './breach-grounded-primary.ts';
@@ -281,6 +282,7 @@ function fireAreaSuppression(s:Session,a:TeamActor,dt:number,point:Pt|null){
   const materialImpacts=emitMaterialEvents(s,from,far,impact.materialHits,fraction);
   a.fireCd=WEAPONS[a.weapon].interval*1.6;
   a.magazine--;a.shots++;a.lastShotAt=s.seconds;
+  if(a.side==='blue')refreshCarriedBurden(a);
   a.recoil=Math.min(.9,a.recoil+BALLISTICS[a.weapon].recoilKick*mods.recoilKick);
   a.stability=Math.max(0,a.stability-.13);
   const shotId=s.nextShotId++;

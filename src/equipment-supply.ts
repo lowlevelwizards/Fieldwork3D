@@ -1,12 +1,13 @@
+import {FIELD_ITEMS} from './equipment-field-inventory.ts';
 /** Equipment 12: bounded, deterministic issue of finite flash inventory.
- * Every mission selects a maximum of two carried flashes from the unit stock.
+ * The default legacy mission limit is two; explicit physical issue may set a larger bounded mission limit.
  * Unthrown inventory stays in the campaign; only executed throws cost stock.
  */
 export function allocateFlashSupply(need:readonly number[],stock:number,limit=2):number[]{
  let remaining=Math.max(0,Math.min(Math.floor(Number.isFinite(stock)?stock:0),
   Math.floor(Number.isFinite(limit)?Math.max(0,limit):0)));
  return need.map(value=>{
-  const wanted=Math.max(0,Math.min(2,Math.floor(Number.isFinite(value)?value:0)));
+  const wanted=Math.max(0,Math.min(FIELD_ITEMS.flashbang.maxPerOperator,Math.floor(Number.isFinite(value)?value:0)));
   const assigned=Math.min(wanted,remaining);
   remaining-=assigned;
   return assigned;

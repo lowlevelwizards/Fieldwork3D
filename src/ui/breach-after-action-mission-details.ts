@@ -79,6 +79,7 @@ export function renderStructuredMissionDetails(input:{
    ['CIVILIANS IN PHYSICAL TRANSPORT',String(custody.civilianTransported)]
   ]));
  }
+ if(stats.equipmentUse?.length)root.append(section('EQUIPMENT USE · RECORDED',stats.equipmentUse.map(a=>[a.id.toUpperCase(),a.kind.toUpperCase()+' · '+a.quantity])));
  if(stats.shieldProtection?.length)root.append(section('SHIELD CONDITION · CLOSEOUT',stats.shieldProtection.map(a=>[a.name.toUpperCase(),a.model.toUpperCase()+' · '+a.condition+' CONDITION · '+a.mode.toUpperCase()])));
  if(stats.handoverCompleted)root.append(section('SUSPECT CONDITION AT HANDOVER',[
    ['DECEASED',String(stats.suspectCloseout.deceased)],

@@ -1,3 +1,4 @@
+import {carriedEquipmentSummary} from '../src/equipment-carried-burden.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {initialEquipmentLoadout,setEquipmentChoice,totalEquipmentMass,
@@ -36,7 +37,7 @@ test('20.13 deployed operators use configured load and no unmounted mass',()=>{
  const actor=s.operators.find(a=>a.id==='rook');
  assert.ok(actor);
  assert.equal(actor.loadMovementScale,
-  loadMovementScale(roster.members[0].loadout,roster.members[0].weaponConfiguration));
+  carriedEquipmentSummary(actor.equipment,actor.weaponConfiguration,{magazine:actor.magazine,reserve:actor.reserve,insertedMagazineId:actor.insertedMagazineId,spareMagazines:actor.spareMagazines,medicalSupplies:actor.medicalSupplies}).mobility);
  assert.equal(loadMovementScale(roster.members[0].loadout),
   loadMovementScale(roster.members[0].loadout));
 });

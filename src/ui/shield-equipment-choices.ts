@@ -3,6 +3,8 @@ import {SHIELD_PROFILES,type ShieldModel,type ShieldIssue} from '../equipment-sh
  * The live preview uses the actual 3D model; these cards are schematic. */
 export function createShieldEquipmentChoices(issue:ShieldIssue|undefined,options:{
  canChoose:(model:ShieldModel|null)=>boolean;choose:(model:ShieldModel|null)=>void;locked?:boolean;
+ choiceDetail?:(model:ShieldModel|null)=>string;
+ service?:{label:string;enabled:boolean;commit:()=>void};
  renderModel?:(model:ShieldModel,isCurrent:()=>boolean)=>Promise<string|null>
 }):HTMLElement{
  const root=document.createElement('section');root.className='fw-outfitter-gallery';
@@ -41,8 +43,11 @@ export function createShieldEquipmentChoices(issue:ShieldIssue|undefined,options
   const copy=document.createElement('div');copy.className='fw-outfitter-option-copy';
   const name=document.createElement('strong');name.textContent=model?SHIELD_PROFILES[model].label:'None';
   const hint=document.createElement('small');hint.textContent=model?(model==='compact'?'Lighter':'Heavier')+' · '+SHIELD_PROFILES[model].massKg+' kg':'Hands free';
-  copy.append(name,hint);b.append(preview,copy);
+  copy.append(name,hint);
+  const detail=options.choiceDetail?.(model);if(detail){const line=document.createElement('small');line.textContent=detail;copy.append(line);}b.append(preview,copy);
   b.addEventListener('click',()=>{if(!selected&&!b.disabled)options.choose(model);});row.append(b);
  }
- root.append(row);return root;
+ root.append(row);
+ if(options.service){const b=document.createElement('button');b.type='button';b.className='campaign-quick-kit-refill';b.textContent=options.service.label;b.disabled=!!options.locked||!options.service.enabled;b.addEventListener('click',()=>options.service?.commit());root.append(b);}
+ return root;
 }

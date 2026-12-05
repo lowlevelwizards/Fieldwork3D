@@ -1,3 +1,4 @@
+import {carriedEquipmentSummary,refreshCarriedBurden} from './equipment-carried-burden.ts';
 import {quoteUnifiedCarryTransaction} from './equipment-unified-loadout.ts';
 import {reconcileUnifiedFieldLimit,type UnifiedDeployedCarry} from './equipment-unified-deployed.ts';
 import type {WardrobeOptions} from './operator-wardrobe-data.ts';
@@ -13,7 +14,7 @@ import {fitMagazineInventory} from './arsenal/live-magazine-capacity.ts';
 import {readLoadedMagazineId} from './equipment-magazine-persistence.ts';
 import {stageMagazines,type LocatedMagazine} from './equipment-magazine-placement.ts';
 import {readEquipmentLoadout,equippedFlashCharges,equippedRestraintCharges,
- loadMovementScale,type EquipmentLoadout} from './equipment-loadouts.ts';
+ type EquipmentLoadout} from './equipment-loadouts.ts';
 import {kitMedicalSupplies,normalizedMedicalSupplies,
  type FieldMedicalSupplies} from './equipment-medical-supplies.ts';
 import {issuedWedges} from './equipment-entry-tools.ts';
@@ -80,7 +81,7 @@ export function captureDeploymentInventory(
   wedgeRemaining:issuedWedges(equipment),
   restraintRemaining:equippedRestraintCharges(equipment),
   weaponLightOn:config.slots.light==='light-compact',
-  loadMovementScale:loadMovementScale(equipment,config)
+  loadMovementScale:carriedEquipmentSummary(equipment,config,{magazine:fitted.magazine,reserve:fitted.reserve,spareMagazines,medicalSupplies}).mobility
  };
 }
 /** Apply the immutable-in-intent handoff to the simulator's existing, single
@@ -111,7 +112,7 @@ export function applyCapturedDeploymentInventory(actor:TeamActor,snapshot:Deploy
  actor.weaponLightOn=snapshot.weaponLightOn;
  actor.nvgDeployed=false;
  actor.loadMovementScale=snapshot.loadMovementScale;
- if(actor.shieldState?.mode==='grounded'){const kit={...actor.equipment};delete kit.shield;actor.loadMovementScale=loadMovementScale(kit,actor.weaponConfiguration);}
+ refreshCarriedBurden(actor);
  actor.reload=0;actor.reloadMode=null;
 }
 /** The existing Campaign flash allocator may issue fewer charges than the
@@ -134,4 +135,5 @@ export function limitDeployedFlashIssue(actor:TeamActor,issued:number):void{
  actor.equipment={...actor.equipment,
   fieldInventory:{version:1,stacks}};
  if(actor.unifiedCarry)actor.unifiedCarry=reconcileUnifiedFieldLimit(actor.unifiedCarry,'flashbang',actor.equipment.fieldInventory!);
+ refreshCarriedBurden(actor);
 }

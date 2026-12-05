@@ -39,7 +39,8 @@ export function quoteShieldExchange(previous:ShieldIssue|undefined,requested:Shi
  const available=readShieldStock(stock);
  let issue:ShieldIssue|undefined,cost=0;
  if(requested){
-  const index=available.findIndex(x=>x.model===requested&&x.condition>0);
+  const ready=available.findIndex(x=>x.model===requested&&x.condition>0);
+  const index=ready>=0?ready:available.findIndex(x=>x.model===requested);
   if(index>=0)issue=available.splice(index,1)[0];
   else {issue=newShieldIssue(requested);cost=SHIELD_GAME_PRICE[requested];}
  }
@@ -57,4 +58,16 @@ export function settledShieldIssue(previous:ShieldIssue|undefined,raw:unknown):S
  if(raw===null)return undefined;
  const next=readShieldIssue(raw);
  return next?.model===previous.model?{model:previous.model,condition:Math.min(previous.condition,next.condition)}:previous;
+}
+
+/** Fictional workshop credit quote. No repair on equip or save normalization. */
+export function shieldServiceCost(issue:ShieldIssue|undefined):number{
+ if(!issue)return 0;
+ const missing=SHIELD_PROFILES[issue.model].integrity-issue.condition;
+ return missing>0?Math.min(SHIELD_GAME_PRICE[issue.model],missing*25):0;
+}
+export function shieldStockSummary(stock:readonly ShieldIssue[],model:ShieldModel){
+ const items=readShieldStock(stock).filter(x=>x.model===model);
+ return {ready:items.filter(x=>x.condition>0).length,disabled:items.filter(x=>x.condition===0).length,
+  nextCondition:items.find(x=>x.condition>0)?.condition??null};
 }

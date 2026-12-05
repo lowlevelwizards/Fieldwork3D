@@ -1,3 +1,4 @@
+import {refreshCarriedBurden} from './equipment-carried-burden.ts';
 import {shieldIsHeld} from './breach-shield-state.ts';
 /** WR10: world ownership for a temporarily grounded primary. Uses the
  * existing Session firearm registry; no duplicate inventory or evidence. */
@@ -28,6 +29,7 @@ export function retrieveGroundedPrimary(s:Session,a:TeamActor):boolean{
  // Weapon identity and stored ammunition stay exactly as placed.
  a.magazine=item.loadedRounds;a.reserve=item.reserveRounds;a.insertedMagazineId=item.magazineId;
  item.status='retrieved';a.groundedPrimaryId=null;a.primaryPlacement=undefined;
+ refreshCarriedBurden(a);
  return true;
 }
 export function prepareGroundedPrimary(s:Session,a:TeamActor,dt:number):boolean{
@@ -48,6 +50,7 @@ export function prepareGroundedPrimary(s:Session,a:TeamActor,dt:number):boolean{
   loadedRounds:a.magazine,reserveRounds:a.reserve,magazineId:a.insertedMagazineId,
   status:'loose',temporaryPlacement:true};
  s.droppedFirearms.push(item);a.groundedPrimaryId=item.id;
+ refreshCarriedBurden(a);
  a.primaryPlacement={order,kind:'placed',elapsed:0};
  return true;
 }

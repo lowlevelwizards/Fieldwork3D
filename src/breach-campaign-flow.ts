@@ -1,3 +1,4 @@
+import {readinessFromDisclosedEnvironment} from './equipment-readiness.ts';
 /** Stage 10b: Campaign screen and transitions; authoritative state stays in host.
  * All Campaign actions continue using campaign-state and campaign-persistence.
  */
@@ -24,10 +25,10 @@ import {newCampaign,acceptContract,purchaseAmmo,purchaseMedical,purchaseFlash,
  purchaseFieldStock,purchaseUtilityStock,
   resupplyOperator,resupplyMedicalOperator,treatOperator,standDownCampaignDay,hireRecruit,
   assignOperatorToSlot,buyCatalogWeapon,equipCampaignCatalogWeapon,repairCampaignArmor,
-  serviceCampaignWeapon,equipCampaignShield,equipCampaignNightVision,equipCampaignGear,equipCampaignCarryGear,equipCampaignFieldInventory,equipCampaignPreGoFieldInventory,copyCampaignFieldInventory,equipCampaignOwnedPreset,
+  serviceCampaignWeapon,serviceCampaignShield,equipCampaignShield,equipCampaignNightVision,equipCampaignGear,equipCampaignCarryGear,equipCampaignFieldInventory,equipCampaignPreGoFieldInventory,copyCampaignFieldInventory,equipCampaignOwnedPreset,
   equipCampaignWeaponFamilyPart,equipCampaignWeaponAttachment,
   purchaseAndEquipWeaponAttachment,moveCampaignMagazine,saveCampaignKitPreset,
-  applyCampaignKitPreset,deleteCampaignKitPreset,renameCampaignOperator,
+  applyCampaignRoleRecipe,applyCampaignKitPreset,deleteCampaignKitPreset,renameCampaignOperator,
   setCampaignOperatorColor,cycleCampaignAppearance,setCampaignWardrobe,retireOperator,
   reconContract,researchContractThreat,contractObjectiveIntel,type CampaignState} from './campaign-state.ts';
 import {equipCampaignSecondary,setCampaignPrimaryRounds,setCampaignSecondaryRounds,setCampaignMedicalQuantities} from './equipment-campaign-quick-prep.ts';
@@ -309,6 +310,7 @@ function issuePreGoFieldKit(operatorId:string,inventory:FieldInventory):boolean{
 const preGoPrep=mountCampaignPreGoPrep(config.briefingRoster,{
  carryMode:config.carryMode,
  getCampaign:()=>model.campaign,
+ getReadinessBrief:()=>readinessFromDisclosedEnvironment(config.getSession().operationDossier?.claims.find(c=>c.id==='environment')?.text),
  canPrepare:()=>{
   const s=config.getSession();
   return model.mode==='mission'&&!config.isReplaying()&&
@@ -447,6 +449,7 @@ const campaignScreen=new CampaignScreen({
   c=>copyCampaignFieldInventory(c,sourceId,targetId,config.carryMode),'Carried gadgets copied'),
  copyCarryLayout:(sourceId,targetId)=>applyVisibleCampaignAction(
   c=>copyCampaignCarryLayout(c,sourceId,targetId,config.carryMode),'Carry layout copied · positions only'),
+ serviceShield:id=>applyVisibleCampaignAction(c=>serviceCampaignShield(c,id),'Shield serviced'),
  equipShield:(id,model)=>applyVisibleCampaignAction(c=>equipCampaignShield(c,id,model,config.carryMode),'Shield issue updated'),
  equipNightVision:(id,model)=>applyVisibleCampaignAction(c=>equipCampaignNightVision(c,id,model,config.carryMode),'Night vision updated'),
  equipSecondary:(id,model)=>applyVisibleCampaignAction(c=>equipCampaignSecondary(c,id,model,config.carryMode),'Sidearm issue updated'),
@@ -471,6 +474,7 @@ const campaignScreen=new CampaignScreen({
   c=>config.carryMode==='unified'?c:moveCampaignMagazine(c,id,magazineId,location),'Magazine placement updated'),
  saveKitPreset:(id,name)=>applyVisibleCampaignAction(
   c=>saveCampaignKitPreset(c,id,name),'Operator kit preset saved'),
+ applyRoleRecipe:(id,role)=>applyVisibleCampaignAction(c=>applyCampaignRoleRecipe(c,id,role,config.carryMode),'Equipment recipe applied'),
  applyKitPreset:(id,presetId)=>applyVisibleCampaignAction(
   c=>applyCampaignKitPreset(c,id,presetId,config.carryMode),'Operator kit preset applied'),
  deleteKitPreset:(presetId)=>applyVisibleCampaignAction(
