@@ -109,6 +109,7 @@ export function clearStudioOptionalGear(state:StudioModeState,id:string,slots?:r
  if(state.mode==='campaign'&&state.campaign.activeContractId)return null;
  const includes=(slot:LoadoutSlot)=>!slots||slots.includes(slot);
  let current=state;
+ if(includes('armor')&&original.loadout.shield){const next=applyStudioModeCommand(current,id,{kind:'shield',model:null});if(!next||studioModeMembers(next).find(o=>o.id===id)?.loadout.shield)return null;current=next;}
  if(includes('primary')&&state.mode==='quick'&&original.loadout.secondary?.weapon){
   const next=applyStudioModeCommand(current,id,{kind:'secondary',recipe:null});
   if(!next||studioModeMembers(next).find(o=>o.id===id)?.loadout.secondary?.weapon)return null;current=next;
