@@ -27,7 +27,7 @@ import {newCampaign,acceptContract,purchaseAmmo,purchaseMedical,purchaseFlash,
   serviceCampaignWeapon,serviceCampaignShield,equipCampaignShield,equipCampaignNightVision,equipCampaignGear,equipCampaignCarryGear,equipCampaignFieldInventory,equipCampaignPreGoFieldInventory,copyCampaignFieldInventory,equipCampaignOwnedPreset,
   equipCampaignWeaponFamilyPart,equipCampaignWeaponAttachment,
   purchaseAndEquipWeaponAttachment,moveCampaignMagazine,saveCampaignKitPreset,
-  applyCampaignKitPreset,deleteCampaignKitPreset,renameCampaignOperator,
+  applyCampaignRoleRecipe,applyCampaignKitPreset,deleteCampaignKitPreset,renameCampaignOperator,
   setCampaignOperatorColor,cycleCampaignAppearance,setCampaignWardrobe,retireOperator,
   reconContract,researchContractThreat,contractObjectiveIntel,type CampaignState} from './campaign-state.ts';
 import {equipCampaignSecondary,setCampaignPrimaryRounds,setCampaignSecondaryRounds,setCampaignMedicalQuantities} from './equipment-campaign-quick-prep.ts';
@@ -472,6 +472,7 @@ const campaignScreen=new CampaignScreen({
   c=>config.carryMode==='unified'?c:moveCampaignMagazine(c,id,magazineId,location),'Magazine placement updated'),
  saveKitPreset:(id,name)=>applyVisibleCampaignAction(
   c=>saveCampaignKitPreset(c,id,name),'Operator kit preset saved'),
+ applyRoleRecipe:(id,role)=>applyVisibleCampaignAction(c=>applyCampaignRoleRecipe(c,id,role,config.carryMode),'Equipment recipe applied'),
  applyKitPreset:(id,presetId)=>applyVisibleCampaignAction(
   c=>applyCampaignKitPreset(c,id,presetId,config.carryMode),'Operator kit preset applied'),
  deleteKitPreset:(presetId)=>applyVisibleCampaignAction(
