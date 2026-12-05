@@ -18,12 +18,10 @@ import {type Session,type TeamActor,plannedControl,finalPoint,
  liveVisibility,resumeInterruptedDoorPlan,
  resumeInterruptedSquadEntry} from './breach-game.ts';
 import type {EntryTool} from './breach-entry-tools.ts';
-import {SUSPECT_CHALLENGE_RANGE,SUSPECT_ESCORT_VOICE_RANGE}
- from './breach-suspect-compliance.ts';
 import {sweptBodyClear} from './breach-navigation.ts';
 import {sessionWorldGeometry} from './breach-world-context.ts';
 import {nearestContextCivilian} from './breach-civilian-context-selection.ts';
-import {PERSON_CONTACT_REACH} from './breach-person-contact-standpoint.ts';
+import {nearestSuspectContext,type SuspectCommand} from './breach-personnel-context.ts';
 import {medicalTreatmentChoices} from './breach-medical-target-choices.ts';
 import {plannedSecondaryHand} from './secondary-switching.ts';
 import {selectedDoorStackFormation,cycleDoorStackFormation}
@@ -116,51 +114,19 @@ export function dispatchTacticalContextCommand(input:{
    return finish(setFirePolicy(state,selected,policy,node?.id),
      'FIRE POLICY NOT AVAILABLE');
   }
-  case 'ctxChallengeSuspect':{
-   const from=finalPoint(a);
-   const target=focusedEnemies.filter(e=>e.health>0&&
-      !e.surrendered&&distance(from,e.p)<SUSPECT_CHALLENGE_RANGE&&
-      assessTacticalAction({
-        action:'challenge-suspect',phase:'selection',
-        actorAvailable:true,targetAvailable:true,domainEligible:true,
-        requireObserved:true,
-        observed:team(state).some(observer=>inSight(observer,e,state)),
-        distance:distance(from,e.p),maximumRange:SUSPECT_CHALLENGE_RANGE,
-        unobstructed:sweptBodyClear(from,e.p,state.doors,1.5,
-          sessionWorldGeometry(state))
-      }).allowed)
-     .sort((x,y)=>distance(from,x.p)-distance(from,y.p))[0];
-   return finish(!!target&&planSuspectChallenge(state,selected,target.id),
-     'SUSPECT CHALLENGE NOT AVAILABLE');
-  }
-  case 'ctxRestrainSuspect':{
-   const at=finalPoint(a);
-   const target=focusedEnemies.filter(e=>e.health>0&&e.surrendered&&
-     !e.restrained&&assessTacticalAction({
-       action:'restrain-suspect',phase:'selection',
-       actorAvailable:true,targetAvailable:true,domainEligible:true,
-       requireObserved:true,observed:liveVisibility(state,e.p),
-       distance:distance(at,e.p),maximumRange:PERSON_CONTACT_REACH,
-       unobstructed:sweptBodyClear(at,e.p,state.doors,1.5,
-         sessionWorldGeometry(state))
-     }).allowed)
-     .sort((x,y)=>distance(at,x.p)-distance(at,y.p))[0];
-   return finish(!!target&&planSuspectRestraint(state,selected,target.id),
-     'COMPLIANT SUSPECT NOT IN PHYSICAL REACH');
-  }
+  case 'ctxChallengeSuspect':
+  case 'ctxRestrainSuspect':
   case 'ctxSearchSuspect':{
-   const at=finalPoint(a);
-   const target=focusedEnemies.filter(e=>e.health>0&&e.surrendered&&
-     e.restrained===true&&!e.suspectSearched&&
-     assessTacticalAction({
-       action:'search-suspect',phase:'selection',
-       actorAvailable:true,targetAvailable:true,domainEligible:true,
-       requireObserved:true,observed:liveVisibility(state,e.p),
-       distance:distance(at,e.p),maximumRange:34,
-       unobstructed:sweptBodyClear(at,e.p,state.doors,1.5,
-         sessionWorldGeometry(state))
-     }).allowed)
-     .sort((x,y)=>distance(at,x.p)-distance(at,y.p))[0];
+   const mode:SuspectCommand=action==='ctxChallengeSuspect'?'challenge':
+     action==='ctxRestrainSuspect'?'restrain':'search';
+   const target=nearestSuspectContext(focusedEnemies,a,finalPoint(a),mode,
+     e=>mode==='challenge'?team(state).some(observer=>inSight(observer,e,state)):
+       liveVisibility(state,e.p),
+     (from,to,radius)=>sweptBodyClear(from,to,state.doors,radius,sessionWorldGeometry(state)));
+   if(mode==='challenge')return finish(!!target&&planSuspectChallenge(state,selected,target.id),
+     'SUSPECT CHALLENGE NOT AVAILABLE');
+   if(mode==='restrain')return finish(!!target&&planSuspectRestraint(state,selected,target.id),
+     'COMPLIANT SUSPECT NOT IN PHYSICAL REACH');
    return finish(!!target&&planSearchSuspect(state,selected,target.id),
      'RESTRAINED SUSPECT NOT REACHABLE');
   }
@@ -181,21 +147,10 @@ export function dispatchTacticalContextCommand(input:{
   }
   case 'ctxEscortSuspect':
   case 'ctxStopEscortSuspect':{
-   const at=finalPoint(a),stopping=action==='ctxStopEscortSuspect';
-   const candidate=focusedEnemies.filter(e=>e.health>0&&
-     e.surrendered&&
-     (stopping?!!e.escortLeaderId:e.escortLeaderId!==a.id)&&
-     assessTacticalAction({
-       action:stopping?'stop-escorting-suspect':'escort-suspect',
-       phase:'selection',
-       actorAvailable:true,targetAvailable:true,domainEligible:true,
-       requireObserved:!stopping,
-       observed:stopping||liveVisibility(state,e.p),
-       distance:distance(at,e.p),maximumRange:SUSPECT_ESCORT_VOICE_RANGE,
-       unobstructed:sweptBodyClear(at,e.p,state.doors,1.5,
-         sessionWorldGeometry(state))
-     }).allowed)
-     .sort((x,y)=>distance(at,x.p)-distance(at,y.p))[0];
+   const stopping=action==='ctxStopEscortSuspect';
+   const candidate=nearestSuspectContext(focusedEnemies,a,finalPoint(a),
+     stopping?'stop':'escort',e=>liveVisibility(state,e.p),
+     (from,to,radius)=>sweptBodyClear(from,to,state.doors,radius,sessionWorldGeometry(state)));
    return finish(!!candidate&&planSuspectEscort(state,selected,
      candidate.id,stopping?'stop':'escort'),
      'SURRENDERED SUSPECT OUT OF SPEAKING RANGE');
@@ -210,8 +165,7 @@ export function dispatchTacticalContextCommand(input:{
    const civ=nearestContextCivilian(focusedCivilians,finalPoint(a),
      mode,state.mission,p=>liveVisibility(state,p),
      (from,to)=>sweptBodyClear(from,to,state.doors,
-       mode==='follow'||mode==='stop-following'?1.5:5.5,
-       sessionWorldGeometry(state)));
+       1.5,sessionWorldGeometry(state)),a.id,a.p);
    return finish(!!civ&&planCivilianInteraction(state,selected,civ.id,mode),
      'CIVILIAN INTERACTION NOT REACHABLE');
   }
