@@ -118,3 +118,36 @@ test('UT6 real authored GO commands lower, set down and retrieve the same shield
   assert.equal(a.shieldState.issue.condition,6);
  }finally{activateSite(null)}
 });
+
+test('UT6 shield impact and archive state are deterministic game outcomes',async()=>{
+ const {resolveShieldGameImpact}=await import('../src/breach-shield-impact.ts');
+ const {readShieldState}=await import('../src/breach-shield-state.ts');
+ const state=base();
+ const hit={hit:true,facingContact:true,region:'torso',busy:false};
+ const resolved=resolveShieldGameImpact(state,hit);
+ assert.equal(resolved.stopped,true);
+ assert.equal(resolved.state.issue.condition,state.issue.condition-1);
+ assert.equal(state.issue.condition,6);
+ assert.equal(resolveShieldGameImpact(state,{...hit,hit:false}).state,state);
+ assert.equal(resolveShieldGameImpact(state,{...hit,busy:true}).state,state);
+ assert.deepEqual(readShieldState(state),state);
+ assert.equal(readShieldState({...state,ground:p}),undefined);
+ assert.equal(readShieldState({...state,issue:{model:'unknown',condition:5}}),undefined);
+ assert.deepEqual(readShieldState(releaseShield(state,p)),releaseShield(state,p));
+});
+test('UT6 campaign stock exchange and settlement preserve worn equipment',async()=>{
+ const {quoteShieldExchange,settledShieldIssue,readShieldStock}=await import('../src/equipment-shields.ts');
+ const worn={model:'compact',condition:2};
+ const returned=quoteShieldExchange(worn,null,[]);
+ assert.deepEqual(returned.stock,[worn]);
+ assert.equal(returned.cost,0);
+ const reissued=quoteShieldExchange(undefined,'compact',returned.stock);
+ assert.deepEqual(reissued.issue,worn);
+ assert.deepEqual(reissued.stock,[]);
+ assert.equal(reissued.cost,0);
+ assert.deepEqual(settledShieldIssue(worn,{model:'compact',condition:6}),worn);
+ assert.deepEqual(settledShieldIssue(worn,{model:'compact',condition:1}),{model:'compact',condition:1});
+ assert.equal(settledShieldIssue(worn,null),undefined);
+ assert.equal(settledShieldIssue(undefined,worn),undefined);
+ assert.deepEqual(readShieldStock([worn,{model:'invalid',condition:5}]),[worn]);
+});
