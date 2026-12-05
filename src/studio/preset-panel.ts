@@ -23,7 +23,7 @@ export function mountStudioPresets(host:HTMLElement,ports:{
  catch{storageAvailable=false;}
  function confirmPreset(title:string,message:string,apply:()=>void){confirmStudioAction(host,{title,message,apply,valid:()=>active()&&!ports.locked()});}
  function render(message=''){
-  if(!active())return;retire();host.replaceChildren();host.dataset.libraryView=selected?'inspect':'browse';
+  if(!active())return;retire();host.replaceChildren();host.dataset.libraryView=selected||creating?'inspect':'browse';
   const head=doc.createElement('div');head.className='fw-studio-panel-actions';
   function button(label:string,run:()=>void,disabled=false){
    const b=doc.createElement('button');b.type='button';b.textContent=label;b.disabled=disabled;
@@ -38,8 +38,8 @@ export function mountStudioPresets(host:HTMLElement,ports:{
   const rows=scope==='appearance'?appearance:kits;
   const list=doc.createElement('div');list.className='fw-library-preset-list';
   if(!selected&&!creating){
-   const paint=()=>{retire();list.replaceChildren();const term=query.trim().toLowerCase();retire=mountLibraryGrid(list,[...rows].sort((a,b)=>a.name.localeCompare(b.name)).filter(row=>(!term||row.name.toLowerCase().includes(term))&&(favoriteOnly==='all'||favorites.has(key(row.name)))).map(row=>({id:key(row.name),title:row.name,subtitle:scope==='appearance'?'Appearance':'Full kit',preview:()=>scope==='appearance'?ports.previewAppearance?.(row as StudioPreset)??null:ports.previewKit?.(row as StudioKitPreset)??null})),{open:id=>{selected=id.slice(scope.length+1);render();},thumbnail:ports.thumbnail,current:active,favorites,empty:'No matching presets.'});};
-   host.append(head);const input=libraryBrowseControls(host,{query,searchOpen,filterOpen,search:v=>{query=v;paint();},toggleSearch:()=>{searchOpen=!searchOpen;render();if(searchOpen)host.querySelector<HTMLInputElement>('input[type=search]')?.focus();},toggleFilters:()=>{filterOpen=!filterOpen;render();}});
+   const paint=()=>{retire();list.replaceChildren();const term=query.trim().toLowerCase();retire=mountLibraryGrid(list,[...rows].sort((a,b)=>a.name.localeCompare(b.name)).filter(row=>(!term||row.name.toLowerCase().includes(term))&&(favoriteOnly==='all'||favorites.has(key(row.name)))).map(row=>({id:key(row.name),title:row.name,subtitle:scope==='appearance'?'Appearance':'Full kit',preview:()=>scope==='appearance'?ports.previewAppearance?.(row as StudioPreset)??null:ports.previewKit?.(row as StudioKitPreset)??null})),{open:id=>{selected=id.slice(scope.length+1);render();},thumbnail:ports.thumbnail,current:active,favorites,onFavorite:()=>{if(favoriteOnly!=='all')paint();},empty:'No matching presets.'});};
+   host.append(head);libraryBrowseControls(host,{query,searchOpen,filterOpen,search:v=>{query=v;paint();},toggleSearch:()=>{searchOpen=!searchOpen;render();if(searchOpen)host.querySelector<HTMLInputElement>('input[type=search]')?.focus();},toggleFilters:()=>{filterOpen=!filterOpen;render();}});
    if(filterOpen){const filters=doc.createElement('div');filters.className='fw-library-filters';filters.append(libraryFilter(doc,'Favorites',favoriteOnly,[['all','All presets'],['yes','Favorites only']],v=>{favoriteOnly=v;render();}));host.append(filters);}
    if(favoriteOnly!=='all'){const chips=doc.createElement('div');chips.className='fw-library-chips';chips.append(button('Favorites ×',()=>{favoriteOnly='all';render();}));host.append(chips);}
    host.append(button('+ Save current',()=>{creating=true;render();},!storageAvailable||ports.locked()),list,status);paint();return;
@@ -93,7 +93,7 @@ export function mountStudioPresets(host:HTMLElement,ports:{
   else{host.append(title,help,name,saveButton,status);name.focus();}
   if(scope==='kit'&&row&&(row as StudioKitPreset).source){
    const source=(row as StudioKitPreset).source!,p=doc.createElement('p');
-   p.textContent='Historical derivative · '+(source.referenceId??source.timelineId??'research proposal')+(source.year?' · '+source.year:'')+' · not a verified complete historical kit.';host.append(p);
+   p.textContent='Historical derivative · '+(source.referenceId??source.timelineId??'research proposal')+(source.year?' · '+source.year:'')+' · not a verified complete historical kit.';details.append(p);
   }
  }
  render();return {back(){if(!selected&&!creating)return false;selected='';creating=false;render();return true;},dispose(){if(disposed)return;disposed=true;retire();host.replaceChildren();delete host.dataset.libraryView;}};
