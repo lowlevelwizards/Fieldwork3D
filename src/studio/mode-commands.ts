@@ -23,13 +23,13 @@ export type StudioCommand=
  {kind:'shield';model:ShieldModel|null}|{kind:'equip';slot:LoadoutSlot;itemId:string}|{kind:'appearance';slot:LoadoutSlot;group:string;choice:string}|
  {kind:'wardrobe';wardrobe:WardrobeOptions}|{kind:'field';inventory:FieldInventory}|{kind:'refit'}|
  {kind:'primary';recipe:ArsenalRecipeV2}|{kind:'secondary';recipe:GlockRecipe|null}|{kind:'rename';name:string}|{kind:'color';color:string}|{kind:'reroll'};
-export function studioModeMembers(state:StudioModeState):RosterMember[]{
+export function studioModeMembers(state:StudioModeState):(RosterMember&{medicalSupplies?:import('../equipment-medical-supplies.ts').FieldMedicalSupplies})[]{
  if(state.mode==='quick')return state.roster.members;
  // Read-only projection for the existing viewport; never committed as a roster.
  return state.campaign.operators.filter(o=>o.status!=='lost'&&o.status!=='retired').map(o=>({
   id:o.id,callsign:o.callsign,squadColor:o.squadColor,missions:o.missions,successful:o.successful,injuries:o.injuries,recovery:o.recoveryDays,
   weapon:o.weapon,magazine:o.magazine,reserve:o.reserve,fired:o.shotsFired,appearanceSeed:o.appearanceSeed,loadout:o.loadout,
-  wardrobe:o.wardrobe??initialWardrobe(),magazines:o.magazines,loadedMagazineId:o.loadedMagazineId,weaponConfiguration:o.weaponConfiguration}));
+  wardrobe:o.wardrobe??initialWardrobe(),magazines:o.magazines,loadedMagazineId:o.loadedMagazineId,weaponConfiguration:o.weaponConfiguration,medicalSupplies:o.medicalSupplies}));
 }
 export function quoteStudioModePrimary(state:StudioModeState,id:string,recipe:ArsenalRecipeV2){
  if(state.mode==='campaign')return quoteCampaignArsenalEdit(state.campaign,id,recipe);
