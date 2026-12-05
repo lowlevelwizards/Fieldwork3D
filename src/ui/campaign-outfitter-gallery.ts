@@ -1,3 +1,4 @@
+import {carriedEquipmentSummary,type CarriedPayload} from '../equipment-carried-burden.ts';
 import {uiNode as el,uiButton as action} from './dom-elements.ts';
 /** Outfitter R4 — one horizontal gallery + one contextual detail area.
  * Read-only presentation: all equipment/stock/magazine changes still go
@@ -29,6 +30,7 @@ export type OutfitterGalleryOptions={
  kit:EquipmentLoadout;
  weaponConfiguration?:WeaponConfiguration;handling?:number;
  magazines:readonly MagazineItem[];
+ payload?:CarriedPayload;
  locked:boolean;
  renderModel:(slot:LoadoutSlot,itemId:string)=>string|null|Promise<string|null>;
  onEquip:(slot:LoadoutSlot,itemId:string)=>void;
@@ -176,7 +178,7 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
   if(active==='primary'){
    const weapon=itemDefinition(options.kit.slots.primary)?.weapon;
    if(choice.equipped&&weapon){
-    const profile=equipmentGameplaySummary(weapon,options.kit,options.weaponConfiguration,options.handling);
+    const profile=equipmentGameplaySummary(weapon,options.kit,options.weaponConfiguration,options.handling,options.payload);
     title.append(el('small','',equipmentRoleHint(weapon)+' · '+Math.round(profile.mobility*100)+'% mobility'));
     // Bounded display pips derived from the actual neutral acquisition clock.
     // This is a relative game readiness rating, not an overall power score.
@@ -191,8 +193,8 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
    const kit={...options.kit,slots:{...options.kit.slots,[active]:choice.physicalId??options.kit.slots[active]}};
    const protection=armorGameplayProfile(kit);
    const label=active==='armor'?protection.torso.label+' · '+protection.torso.coverage+' coverage':protection.head.label;
-   const projected=Math.round(loadMovementScale(kit,options.weaponConfiguration)*100);
-   const current=Math.round(loadMovementScale(options.kit,options.weaponConfiguration)*100);
+   const projected=Math.round((options.payload?carriedEquipmentSummary(kit,options.weaponConfiguration,options.payload).mobility:loadMovementScale(kit,options.weaponConfiguration))*100);
+   const current=Math.round((options.payload?carriedEquipmentSummary(options.kit,options.weaponConfiguration,options.payload).mobility:loadMovementScale(options.kit,options.weaponConfiguration))*100);
    title.append(el('small','',label+' · '+(choice.equipped?projected+'%':current+'% → '+projected+'%')+' mobility'));
   }
   {
