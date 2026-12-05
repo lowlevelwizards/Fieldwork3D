@@ -16,6 +16,7 @@ campaign={...campaign,operators:campaign.operators.map(o=>({...o,magazines:[]}))
 let preparing=true;
 const mount=mountCampaignPreGoPrep(document.getElementById('briefingRoster')!,{
  getCampaign:()=>campaign,
+ getReadinessBrief:()=>({light:'reported-low'}),
  canPrepare:()=>preparing,
  issue:(id:string,kit:FieldInventory)=>{
   const next=equipCampaignPreGoFieldInventory(campaign,id,kit);
