@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import type {OperatorRig} from './breach-operator-rig.ts';
 import {shieldImpactAccent,type ShieldState} from './breach-shield-state.ts';
 import {SHIELD_PROFILES} from './equipment-shields.ts';
-import {SHIELD_VISUAL_SIZE,createOperatorShield} from './operator-shield-visuals.ts';
+import {createOperatorShield} from './operator-shield-visuals.ts';
 import type {ShieldModel} from './equipment-shields.ts';
 const models=new WeakMap<OperatorRig,Partial<Record<ShieldModel,THREE.Group>>>();
+const gripOffset=new THREE.Vector3();
 /** No per-frame mesh allocation, simulation writes or separate arm solver. */
 export function presentOperatorShield(r:OperatorRig,state:ShieldState|undefined,held:boolean,seconds=0){
  let cache=models.get(r);
@@ -26,7 +27,7 @@ export function presentOperatorShield(r:OperatorRig,state:ShieldState|undefined,
   const wrist=r.arms[0].hand.position;
   mesh.rotation.set(0,0,-shieldImpactAccent(state,seconds)*.08);
   // Rotate the exact authored grip around the finished palm, not around the panel center.
-  mesh.position.copy(wrist).sub(new THREE.Vector3(...(mesh.userData.supportGrip as [number,number,number])).applyQuaternion(mesh.quaternion));
+  mesh.position.copy(wrist).sub(gripOffset.fromArray(mesh.userData.supportGrip as number[]).applyQuaternion(mesh.quaternion));
  }else if(state.ground){
   if(mesh.parent!==r.root)r.root.add(mesh);
   r.root.updateWorldMatrix(true,false);
