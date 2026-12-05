@@ -41,7 +41,7 @@ export type StudioEquipmentSnapshot=Readonly<{
  member:Member;sources:Sources;locked:boolean;arsenalDisabled?:boolean;
  thumbnailTarget:(slot:LoadoutSlot,id:string)=>EquipmentThumbnailTarget;
 }>;
-type PanelMount=(host:HTMLElement,id:string,view:{current:()=>boolean;preview:(member:Member)=>void;thumbnail:(member:Member,valid:()=>boolean)=>Promise<string|null>;inspect:(location:PreviewCarryLocation)=>void;close:(message?:string)=>void})=>{dispose:()=>void};
+type PanelMount=(host:HTMLElement,id:string,view:{current:()=>boolean;preview:(member:Member)=>void;thumbnail:(member:Member,valid:()=>boolean)=>Promise<string|null>;inspect:(location:PreviewCarryLocation)=>void;close:(message?:string)=>void})=>{dispose:()=>void;back?:()=>boolean};
 export type StudioEquipmentPorts=Readonly<{
  readOperator:(id:string)=>StudioEquipmentSnapshot|null;
  readOriginal?:(id:string)=>Member|null;
@@ -129,7 +129,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   const clearSecondaryThumbs=()=>{retireSecondaryThumbs?.();retireSecondaryThumbs=null;};
   const referenceHost=ports.references||ports.carry||ports.presets?doc.createElement('div'):null;
   if(referenceHost){referenceHost.className='fw-studio-reference-host';referenceHost.hidden=true;drawerBody.append(referenceHost);}
-  let referenceActive=false,referenceSession:{dispose:()=>void}|null=null,referenceGeneration=0;
+  let referenceActive=false,referenceSession:{dispose:()=>void;back?:()=>boolean}|null=null,referenceGeneration=0;
   const note=doc.createElement('p');note.setAttribute('role','status');note.hidden=true;
   const identity=doc.createElement('div');identity.className='fw-studio-equipment-identity';
   let identityOpen=false;
@@ -339,8 +339,8 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    const current=()=>!disposed&&referenceActive&&token===referenceGeneration&&route.operatorId===id;
    const content=doc.createElement('div');content.className='fw-studio-library-content';
    if(kind!=='carry'){
-    const nav=doc.createElement('nav');nav.className='fw-studio-library-tabs';nav.setAttribute('aria-label','Studio library');
-    for(const section of ['presets','references'] as const){if(!ports[section])continue;const b=doc.createElement('button');b.type='button';b.textContent=section==='presets'?'Saved presets':'Historical references';b.setAttribute('aria-pressed',String(section===kind));
+    const libraryHeader=doc.createElement('header');libraryHeader.className='fw-library-header';const back=doc.createElement('button');back.type='button';back.textContent='‹';back.setAttribute('aria-label','Back to customize');back.addEventListener('click',()=>{if(current()&&!referenceSession?.back?.())closeReference();});const title=doc.createElement('strong');title.textContent='Library';libraryHeader.append(back,title);referenceHost.append(libraryHeader);const nav=doc.createElement('nav');nav.className='fw-studio-library-tabs';nav.setAttribute('aria-label','Studio library');
+    for(const section of ['presets','references'] as const){if(!ports[section])continue;const b=doc.createElement('button');b.type='button';b.textContent=section==='presets'?'My Presets':'References';b.setAttribute('aria-pressed',String(section===kind));
      b.addEventListener('click',()=>{if(current()&&section!==kind){closeReference(undefined,false);if(snapshot){const p=workspace.mountPreview(previewHost,snapshot.member,'full',azimuths.get(id),'studio');p.clearTransientSelection();applyInspection(p);}openReference(section);}});nav.append(b);}
     referenceHost.append(nav);
    }
@@ -657,6 +657,6 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
    if(disposed)return;if(next.workspace!=='operators')throw new Error('Operator route required');
    const changed=next.operatorId!==route.operatorId;if(changed)closeReference(undefined,false);if(changed||next.category!==route.category){identityOpen=false;setPopup(null);secondaryOpen=false;shieldOpen=false;clothesOverride=null;identityFace=false;drawerOverride=null;}route=next;
    if(changed||comparing)refresh();else showCategory();
-  },back(){const dialog=root.querySelector<HTMLDialogElement>('dialog[open]');if(dialog){dialog.close();return true;}if(popup){setPopup(null);return true;}if(referenceActive){closeReference();return true;}if(comparing){refresh();return true;}return backFromEquipment();},dispose};
+  },back(){const dialog=root.querySelector<HTMLDialogElement>('dialog[open]');if(dialog){dialog.close();return true;}if(popup){setPopup(null);return true;}if(referenceActive){if(!referenceSession?.back?.())closeReference();return true;}if(comparing){refresh();return true;}return backFromEquipment();},dispose};
  };
 }
