@@ -74,7 +74,7 @@ export const R60_CONTEXT_COMMANDS=Object.freeze([
  'ctxPace','ctxPower','ctxReleaseCapture','ctxReleaseCivilian',
  'ctxReload','ctxRestrainCivilian','ctxRestrainSuspect','ctxResumeEntry',
  'ctxResumeSquad','ctxSearchSuspect','ctxSecureCivilian',
- 'ctxSecureFirearm','ctxSquadEntry','ctxStackTeam','ctxStance',
+ 'ctxSecureFirearm','ctxShield','ctxSquadEntry','ctxStackTeam','ctxStance',
  'ctxStopEscortSuspect','ctxStopFollowingCivilian','ctxSwitchWeapon',
  'ctxTool','ctxTreat','ctxWait','ctxWindow'
 ]);
@@ -241,7 +241,7 @@ export function verifyR60(report){
  if(!report.readOnly||report.problems.length)
   throw new Error('R6.0 audit failed: '+(report.problems.join('; ')||'not read-only'));
  if(report.orders.length!==15||report.interactions.length!==26||
-    report.contextActions.length!==37||report.methods.door.length!==4||
+    report.contextActions.length!==38||report.methods.door.length!==4||
     report.methods.tool.length!==10)
   throw new Error('R6.0 incomplete action census');
  return true;
