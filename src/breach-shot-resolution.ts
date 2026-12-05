@@ -320,10 +320,10 @@ export function createShotResolver(ports:ShotResolverPorts){
     start:muzzlePoint,end,age:0,hit:hit||!!civilianHit,side:a.side,
     shotYaw:yaw,mode,spread:cone,
     muzzleHeight:muzzle.y,firedAt:s.seconds,impactHeight,
-    hitRegion:civilianHit?'torso':hit?region:undefined,
+    hitRegion:civilianHit?'torso':hit&&!shield.stopped?region:undefined,
     // Evidence-only shadow observation of the ALREADY resolved hit.
     // Does not affect RNG, armor, collision, wound severity or damage.
-    hitAnatomy:hit?shadowHitAnatomy({muzzle:muzzlePoint,
+    hitAnatomy:hit&&!shield.stopped?shadowHitAnatomy({muzzle:muzzlePoint,
       target:target.p,targetHeading:target.heading,shotYaw:yaw,
       hitRadius,region}):undefined,
     downPose:hit&&healthAfter<=0?fall.pose:undefined,
@@ -375,6 +375,7 @@ export function createShotResolver(ports:ShotResolverPorts){
     shotPressureAmount(exposure));
   if(target.side==='red')target.morale=Math.max(0,target.morale-.035);
   if(shield.stopped){
+    a.hits++;
     battleEvent(s,'impact',target,target.p,target.name+' SHIELD STOPPED HIT');
     if(target.side==='blue')notify(s,target.name+' SHIELD · '+(target.shieldState?.issue.condition??0));
     return;
