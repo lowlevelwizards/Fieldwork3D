@@ -1,3 +1,5 @@
+import {createEquipmentReadinessPanel} from './equipment-readiness-panel.ts';
+import {carriedEquipmentSummary} from '../equipment-carried-burden.ts';
 import {createShieldEquipmentChoices} from './shield-equipment-choices.ts';
 import type {ShieldModel} from '../equipment-shields.ts';
 import {uiNode as node,uiButton as command} from './dom-elements.ts';
