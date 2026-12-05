@@ -1,3 +1,4 @@
+import {releaseShield,shieldIsHeld} from './breach-shield-state.ts';
 /** Fixed-tick actor intent phase, between belief aging and shared motion.
  * This is not a scheduler, an independent clock or a presentation animator.
  * Enemy policy and player orders still arrive through the typed game port.
@@ -47,6 +48,8 @@ export function advanceSimulationActors(s:Session,h:number,
  const noFallen:readonly TeamActor[]=[];
  let groupPeers:ReturnType<typeof enemyPeersByGroup<TeamActor>>|undefined;
  for(const a of s.operators){
+    if(a.shieldState&&shieldIsHeld(a.shieldState)&&(a.health<=0||a.surrendered))
+      a.shieldState=releaseShield(a.shieldState,a.p);
     if(a.health<=0&&a.reload>0){a.reload=0;a.reloadMode=null;}
     a.fireCd=Math.max(0,a.fireCd-h);
     if(a.side==='red'&&activeCombatant(a)){
