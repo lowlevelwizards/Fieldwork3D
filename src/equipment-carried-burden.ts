@@ -1,3 +1,4 @@
+import {secondaryRoundTotal} from './secondary-equipment.ts';
 import {totalEquipmentMass,loadoutItems,type EquipmentLoadout} from './equipment-loadouts.ts';
 import {kitMedicalSupplies,MEDICAL_SUPPLY_DEFINITIONS,type FieldMedicalSupplies,type MedicalSupplyId} from './equipment-medical-supplies.ts';
 import {shieldBulk} from './equipment-shields.ts';
@@ -8,7 +9,7 @@ import type {TeamActor} from './breach-game.ts';
  * measurements or a second inventory. Existing counters remain authoritative. */
 const ROUND_GAME_MASS=.008;
 const CONTAINER_GAME_MASS=.12;
-export type CarriedPayload={magazine:number;reserve:number;spareMagazines:readonly {rounds:number}[];medicalSupplies?:FieldMedicalSupplies;primaryGrounded?:boolean;shieldGrounded?:boolean};
+export type CarriedPayload={magazine:number;reserve:number;spareMagazines:readonly {rounds:number}[];medicalSupplies?:FieldMedicalSupplies;insertedMagazineId?:string;primaryGrounded?:boolean;shieldGrounded?:boolean};
 const count=(n:number)=>Number.isFinite(n)?Math.max(0,n):0;
 export function carriedEquipmentSummary(kit:EquipmentLoadout,config:WeaponConfiguration|undefined,payload:CarriedPayload){
  const effective={...kit};
@@ -27,15 +28,17 @@ export function carriedEquipmentSummary(kit:EquipmentLoadout,config:WeaponConfig
   kg-=(primary?.massKg??0)+assembled;bulk-=primary?.bulk??0;
  }
  const primaryRounds=count(payload.reserve)+(payload.primaryGrounded?0:count(payload.magazine));
- kg+=primaryRounds*ROUND_GAME_MASS+payload.spareMagazines.length*CONTAINER_GAME_MASS;
+ const loadedContainer=effective.slots.primary!=='primary-shotgun'&&!payload.primaryGrounded&&payload.insertedMagazineId!==''?1:0;
+ const containers=effective.slots.primary==='primary-shotgun'?0:payload.spareMagazines.length+loadedContainer;
+ kg+=(primaryRounds+(effective.secondary?secondaryRoundTotal(effective.secondary):0))*ROUND_GAME_MASS+containers*CONTAINER_GAME_MASS;
  const mobility=Math.max(.72,Math.min(1,1-Math.max(0,kg-10)*.012-Math.min(.05,Math.max(0,bulk-16)*.005)));
  return {kg:Math.max(0,kg),mobility,primaryRounds,bulk:Math.max(0,bulk)};
 }
 /** Commit only on issue, expenditure, recovery or handoff; no per-frame polling. */
-export function refreshCarriedBurden(actor:Pick<TeamActor,'equipment'|'weaponConfiguration'|'magazine'|'reserve'|'spareMagazines'|'medicalSupplies'|'groundedPrimaryId'|'shieldState'|'loadMovementScale'>){
+export function refreshCarriedBurden(actor:Pick<TeamActor,'equipment'|'weaponConfiguration'|'magazine'|'reserve'|'insertedMagazineId'|'spareMagazines'|'medicalSupplies'|'groundedPrimaryId'|'shieldState'|'loadMovementScale'>){
  if(!actor.equipment)return;
  actor.loadMovementScale=carriedEquipmentSummary(actor.equipment,actor.weaponConfiguration,{
-  magazine:actor.magazine,reserve:actor.reserve,spareMagazines:actor.spareMagazines,
+  magazine:actor.magazine,reserve:actor.reserve,insertedMagazineId:actor.insertedMagazineId,spareMagazines:actor.spareMagazines??[],
   medicalSupplies:actor.medicalSupplies,primaryGrounded:actor.groundedPrimaryId!=null,
   shieldGrounded:actor.shieldState?.mode==='grounded'
  }).mobility;
