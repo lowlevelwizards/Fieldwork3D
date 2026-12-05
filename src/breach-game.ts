@@ -737,7 +737,7 @@ export function planCivilianInteraction(s:Session,id:string,
    requireObserved,observed:!requireObserved||liveVisibility(s,civil.p),
    distance:range,maximumRange,
    unobstructed:range<=maximumRange&&sweptBodyClear(from,civil.p,s.doors,
-     1.5,sessionWorldGeometry(s))
+     action==='secure'&&civil.rescueTarget?5.5:1.5,sessionWorldGeometry(s))
  }).allowed)return false;
  const queued=speakNow?
    edit(s,a,()=>{a.plan.unshift({
