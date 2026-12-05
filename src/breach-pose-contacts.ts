@@ -1,7 +1,7 @@
 /** Canonical operator contact ownership. Presentation-only, deterministic. */
 import {reloadPhase,type ReloadMode} from './breach-magazines.ts';
 export type HandOwner='weapon'|'magazine'|'ammunition'|'door'|'brace'|'teammate'|
- 'throw'|'medical'|'guard'|'free';
+ 'throw'|'medical'|'guard'|'shield'|'free';
 export type ContactAction='hold'|'surrender'|'down'|'treatment'|
  'reload'|'throw'|'push'|'injury'|'door';
 /** One non-authoritative injury-guard window for the fixed contact
