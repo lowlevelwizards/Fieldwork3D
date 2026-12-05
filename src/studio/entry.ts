@@ -41,7 +41,7 @@ const equipment=createStudioOperatorEquipment({
  resetAppearance:id=>{const original=draft.readBaseline().members.find(m=>m.id===id);return !!original&&draft.change(id,roster=>setRosterWardrobe(roster,id,original.wardrobe??initialWardrobe()))==='changed';},
  identity:{rename:(id,name)=>draft.change(id,r=>renameRosterMember(r,id,name))==='changed',color:(id,color)=>draft.change(id,r=>setRosterOperatorColor(r,id,color))==='changed',reroll:id=>draft.change(id,r=>cycleRosterAppearance(r,id))==='changed'},
  listOperators:()=>draft.read().members,
- shield:{quote:(id,model)=>equipRosterShield(draft.read(),id,model,'unified')!==draft.read(),choose:(id,model)=>draft.change(id,roster=>equipRosterShield(roster,id,model,'unified'))==='changed'},
+ shield:{quote:(id,model)=>{const current=draft.read();return equipRosterShield(current,id,model,'unified')!==current;},choose:(id,model)=>draft.change(id,roster=>equipRosterShield(roster,id,model,'unified'))==='changed'},
  secondary:{quote:(id,recipe)=>quoteStudioSecondary(draft.read(),id,recipe),choose:(id,recipe)=>draft.change(id,roster=>applyStudioSecondary(roster,id,recipe))==='changed'},
  presets:(host,id,view)=>mountStudioPresets(host,{...view,read:()=>draft.read().members.find(m=>m.id===id)??null,
   locked:()=>leaving,storage:()=>window.localStorage,
