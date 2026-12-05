@@ -1,0 +1,103 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import {initialEquipmentLoadout,readEquipmentLoadout,setShieldIssue,totalEquipmentMass,loadMovementScale} from '../src/equipment-loadouts.ts';
+import {SHIELD_PROFILES,readShieldIssue} from '../src/equipment-shields.ts';
+import {initialShieldState,requestShieldState,advanceShieldState,shieldIsReady,shieldIsHeld,releaseShield,applyShieldWear,shieldAllowsTask} from '../src/breach-shield-state.ts';
+import {createOperatorShield,SHIELD_VISUAL_SIZE} from '../src/operator-shield-visuals.ts';
+import {newSession,team} from '../src/breach-game.ts';
+import {snapshot,applyReplayFrame} from '../src/breach-replay.ts';
+import {activateSite} from '../src/breach-core.ts';
+
+const facts={available:true,handsCompatible:true,groundReachable:true,placementClear:true};
+const p={x:100,y:100};
+const base=()=>initialShieldState({model:'compact',condition:6});
+test('UT6 shield is independent of armor, utility, NVG, medical and sidearm issue',()=>{
+ const kit=initialEquipmentLoadout();
+ const compact=setShieldIssue(kit,'compact'),heavy=setShieldIssue(kit,'heavy');
+ assert.deepEqual(compact.slots,kit.slots);
+ assert.equal(compact.secondary,kit.secondary);
+ assert.equal(compact.fieldInventory,kit.fieldInventory);
+ assert.equal(kit.shield,undefined);
+ assert.equal(totalEquipmentMass(compact)-totalEquipmentMass(kit),SHIELD_PROFILES.compact.massKg);
+ assert.ok(loadMovementScale(heavy)<=loadMovementScale(compact));
+ assert.deepEqual(readEquipmentLoadout(JSON.parse(JSON.stringify(heavy)),'carbine').shield,heavy.shield);
+ assert.deepEqual(setShieldIssue(compact,null),kit);
+ assert.equal(readEquipmentLoadout(kit,'carbine').shield,undefined);
+});
+test('UT6 malformed shield saves fail closed and existing condition cannot be refreshed by same choice',()=>{
+ assert.equal(readShieldIssue({model:'unknown',condition:5}),undefined);
+ assert.equal(readShieldIssue({model:'compact',condition:Infinity}),undefined);
+ assert.equal(readShieldIssue({model:'heavy',condition:999}).condition,SHIELD_PROFILES.heavy.integrity);
+ assert.equal(readShieldIssue({model:'compact',condition:-1}).condition,0);
+ const worn={...initialEquipmentLoadout(),shield:{model:'compact',condition:1}};
+ assert.equal(setShieldIssue(worn,'compact'),worn);
+});
+test('UT6 lifecycle commits on fixed ticks, not when commands are requested',()=>{
+ let s=base();
+ const requested=requestShieldState(s,'lower',facts);
+ assert.equal(s.mode,'ready');assert.equal(requested.mode,'ready');
+ assert.equal(shieldIsReady(requested),false);
+ s=advanceShieldState(requested,.35,facts,p);
+ assert.equal(s.mode,'lowered');assert.equal(shieldIsHeld(s),true);
+ const down=requestShieldState(s,'set-down',facts);
+ assert.equal(down.ground,null);
+ s=advanceShieldState(down,.65,facts,p);
+ assert.equal(s.mode,'grounded');assert.deepEqual(s.ground,p);
+ assert.equal(shieldIsHeld(s),false);
+ assert.equal(requestShieldState(s,'retrieve',{...facts,groundReachable:false}),s);
+ const retrieval=requestShieldState(s,'retrieve',facts);
+ assert.equal(retrieval.mode,'grounded');
+ s=advanceShieldState(retrieval,.65,facts,p);
+ assert.equal(s.mode,'lowered');assert.equal(s.ground,null);
+ s=advanceShieldState(requestShieldState(s,'raise',facts),.35,facts,p);
+ assert.equal(shieldIsReady(s),true);
+});
+test('UT6 invalid and interrupted transitions retain one owned object',()=>{
+ let s=base();
+ assert.equal(requestShieldState(s,'set-down',{...facts,placementClear:false}),s);
+ s=requestShieldState(s,'set-down',facts);
+ assert.equal(advanceShieldState(s,NaN,facts,p),s);
+ s=advanceShieldState(s,.65,{...facts,placementClear:false},p);
+ assert.equal(s.mode,'ready');assert.equal(s.transition,null);
+ const dropped=releaseShield(s,p);
+ assert.equal(dropped.mode,'grounded');assert.equal(releaseShield(dropped,{x:0,y:0}),dropped);
+ assert.equal(dropped.issue,s.issue);
+});
+test('UT6 abstract wear and hand compatibility are independent of rendering',()=>{
+ const s=base();
+ assert.equal(shieldAllowsTask(undefined,'two-hand'),true);
+ assert.equal(shieldAllowsTask(s,'voice'),true);
+ assert.equal(shieldAllowsTask(s,'two-hand'),false);
+ const broken=applyShieldWear(s,6);
+ assert.equal(broken.mode,'disabled');assert.equal(shieldIsReady(broken),false);
+ assert.equal(applyShieldWear(broken,1),broken);
+ assert.equal(shieldAllowsTask(releaseShield(broken,p),'transport'),true);
+});
+test('UT6 both visual silhouettes share a single explicit grip and finite geometry',()=>{
+ const material=new THREE.MeshBasicMaterial();
+ try{
+  for(const model of ['compact','heavy']){
+   const mesh=createOperatorShield(model,material,material,material);
+   assert.ok(mesh.getObjectByName('rear-grip'));
+   assert.ok(mesh.getObjectByName('viewport'));
+   assert.equal(mesh.userData.supportGrip.length,3);
+   const bounds=new THREE.Box3().setFromObject(mesh),size=bounds.getSize(new THREE.Vector3());
+   assert.ok(size.y>=SHIELD_VISUAL_SIZE[model].height);
+   assert.ok(size.z>=SHIELD_VISUAL_SIZE[model].width);
+   mesh.traverse(n=>{if(n.isMesh)n.geometry.dispose()});
+  }
+ }finally{material.dispose()}
+});
+test('UT6 snapshot detaches shield state and old frames restore absence',()=>{
+ const s=newSession(0,4),a=team(s)[0];
+ try{
+  const legacy=snapshot(s);a.shieldState=base();
+  const frame=snapshot(s);
+  a.shieldState=releaseShield(a.shieldState,p);
+  applyReplayFrame(s,frame);
+  assert.equal(team(s)[0].shieldState?.mode,'ready');
+  applyReplayFrame(s,legacy);
+  assert.equal(team(s)[0].shieldState,undefined);
+ }finally{activateSite(null)}
+});
