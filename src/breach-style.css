@@ -713,6 +713,23 @@ body.replaying #tacticalFeedback{display:none}
   padding:4px;border-radius:9px;background:color-mix(in srgb, var(--fw-panel-deep) 91%, transparent);
   border:1px solid #5d776aa6;box-shadow:0 4px 14px #06131070}
 .quick-states[hidden]{display:none!important}
+/* Dispatch closeout is a deliberate action above the center of the tactical dock.
+ * Keep it in the dock's measured flow so contextual controls cannot overlap it. */
+.tactical-hud > #campaignHandoverButton:not([hidden]){
+ order:-1;align-self:center;flex:none;pointer-events:auto;touch-action:manipulation;
+ display:flex;align-items:center;justify-content:center;
+ width:min(260px,calc(100% - 24px));min-height:52px;padding:10px 18px;
+ border:1px solid #b4d2b4;border-radius:8px;background:#b5cdb3;color:#172b23;
+ font:700 16px/1.15 var(--fw-font-action);letter-spacing:.045em;
+ box-shadow:0 4px 14px #07171080;
+}
+.tactical-hud > #campaignHandoverButton:not([hidden]):active{background:#d3e3c8}
+#campaignHandoverButton[hidden]{display:none!important}
+@media(max-height:470px){
+ .tactical-hud > #campaignHandoverButton:not([hidden]){
+  min-height:46px;width:min(240px,calc(100% - 24px));padding:8px 16px;
+ }
+}
 .quick-states button{min-width:0;min-height:42px;display:flex;
   justify-content:center;align-items:center;gap:5px;border-radius:6px;
   background:var(--fw-control-bg);border:1px solid #567264;color:#d9dfcf;
@@ -2561,9 +2578,6 @@ body.replaying #replayTopHud *{-webkit-tap-highlight-color:transparent}
 #advancedOrders[hidden]{display:none!important}
 .top .top-controls{display:flex;align-items:flex-start;justify-content:flex-end;
   gap:10px;min-width:0}
-/* The header itself ignores input so the world remains interactive. Both visible
- * header actions must explicitly opt back into hit testing. */
-.top #campaignHandoverButton:not([hidden]),
 .top #siteSettingsToggle{pointer-events:auto;display:inline-flex;
   align-items:center;justify-content:center;gap:7px;flex:none;
   min-height:42px;min-width:42px;padding:7px 11px;
@@ -2574,9 +2588,7 @@ body.replaying #replayTopHud *{-webkit-tap-highlight-color:transparent}
 .top #siteSettingsToggle .ui-icon{width:20px;height:20px}
 .top #siteSettingsToggle[aria-expanded="true"]{background:#73664d;
   border-color:#e2ce9f;color:#fff4d7}
-.top #campaignHandoverButton:not([hidden]):active,
 .top #siteSettingsToggle:active{transform:scale(.96)}
-.top #campaignHandoverButton[hidden]{display:none!important}
 .bar .actions #redo{grid-column:1;grid-row:2;min-width:0;min-height:0;
   display:flex;align-items:center;justify-content:center;
   background:#263d37;border-color:var(--fw-control-active)}
