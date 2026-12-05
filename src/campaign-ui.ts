@@ -1,3 +1,4 @@
+import {createEquipmentReadinessPanel} from './ui/equipment-readiness-panel.ts';
 import {rearCarrierMount} from './operator-equipment-assembly.ts';
 import {resolvedWardrobe} from './operator-wardrobe-data.ts';
 import {quoteUnifiedPreparation} from './equipment-unified-preparation.ts';
@@ -996,7 +997,7 @@ export class CampaignScreen{
    fact.append(node('strong','',String(count)),node('span','',label));
    stockButtons.push(fact);stock.append(fact);
   }
-  supplyPanel.append(stock);
+  supplyPanel.append(createEquipmentReadinessPanel(c.squadIds.flatMap(id=>{const member=c.operators.find(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired');return member?[member]:[];}),{light:'unknown'},c.supplies.flash),stock);
   const squadReplenish=node('section','campaign-squad-refill');
   squadReplenish.append(node('h3','','SQUAD REFILL · LIVE HQ STOCK'));
   const refillSummary=node('p','campaign-squad-refill-summary',
