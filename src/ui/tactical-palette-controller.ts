@@ -22,12 +22,10 @@ import {equippedEntryMethods} from '../equipment-entry-tools.ts';
 import {entryToolVerdict} from '../breach-entry-tools.ts';
 import {team,enemies,isSeen,inSight,plannedControl,liveVisibility,liveBodyVisible,
  hasInterruptedSquadEntry,canEdit,type Session,type TeamActor} from '../breach-game.ts';
-import {SUSPECT_CHALLENGE_RANGE,SUSPECT_ESCORT_VOICE_RANGE}
- from '../breach-suspect-compliance.ts';
 import {sweptBodyClear} from '../breach-navigation.ts';
 import {sessionWorldGeometry} from '../breach-world-context.ts';
 import {nearestContextCivilian} from '../breach-civilian-context-selection.ts';
-import {PERSON_CONTACT_REACH} from '../breach-person-contact-standpoint.ts';
+import {nearestSuspectContext,type SuspectCommand} from '../breach-personnel-context.ts';
 import {finalPoint} from '../breach-game.ts';
 import {placeContextMenu,type AvoidRect,type ScreenPath,type MenuSide}
   from '../breach-context-placement.ts';
@@ -476,41 +474,25 @@ export function createTacticalPaletteController(config:{
       p=>liveVisibility(state,p),
       (from,to)=>sweptBodyClear(from,to,state.doors,
         1.5,
-        sessionWorldGeometry(state))):null;
+        sessionWorldGeometry(state)),a.id,a.p):null;
   const civilianAtPlan=civilianContact('secure');
   const rescueAtPlan=civilianContact('follow');
   const followingAtPlan=civilianContact('stop-following');
   const restraintAtPlan=civilianContact('restrain');
-  const suspectAtPlan=routeEndCivilianActions?
-    nearestPaletteCandidate(focusedEnemies,at,e=>e.health>0&&
-      !e.surrendered&&team(state).some(observer=>inSight(observer,e,state))&&
-      sweptBodyClear(at,e.p,state.doors,1.5,sessionWorldGeometry(state)),
-      SUSPECT_CHALLENGE_RANGE):null;
-  const restrainedSuspectAtPlan=routeEndCivilianActions?
-    nearestPaletteCandidate(focusedEnemies,at,e=>e.health>0&&
-      e.surrendered&&!e.restrained&&
-      liveVisibility(state,e.p)&&
-      sweptBodyClear(at,e.p,state.doors,5.5,sessionWorldGeometry(state)),PERSON_CONTACT_REACH):null;
-  const searchableAtPlan=routeEndCivilianActions?
-    nearestPaletteCandidate(focusedEnemies,at,e=>e.health>0&&
-      e.surrendered&&e.restrained===true&&!e.suspectSearched&&
-      liveVisibility(state,e.p)&&
-      sweptBodyClear(at,e.p,state.doors,5.5,sessionWorldGeometry(state)),34):null;
+  const suspectContact=(mode:SuspectCommand)=>routeEndCivilianActions?
+    nearestSuspectContext(focusedEnemies,a,at,mode,
+      e=>mode==='challenge'?team(state).some(observer=>inSight(observer,e,state)):
+        liveVisibility(state,e.p),
+      (from,to,radius)=>sweptBodyClear(from,to,state.doors,radius,sessionWorldGeometry(state))):null;
+  const suspectAtPlan=suspectContact('challenge');
+  const restrainedSuspectAtPlan=suspectContact('restrain');
+  const searchableAtPlan=suspectContact('search');
   const looseFirearmAtPlan=routeEndCivilianActions?
     nearestPaletteCandidate(state.droppedFirearms,at,w=>w.status==='loose'&&
       liveVisibility(state,w.p)&&
       sweptBodyClear(at,w.p,state.doors,1.5,sessionWorldGeometry(state)),58):null;
-  const escortableSuspectAtPlan=routeEndCivilianActions?
-    nearestPaletteCandidate(focusedEnemies,at,e=>e.health>0&&e.surrendered&&
-      e.escortLeaderId!==a.id&&
-      liveVisibility(state,e.p)&&
-      sweptBodyClear(at,e.p,state.doors,1.5,sessionWorldGeometry(state)),
-      SUSPECT_ESCORT_VOICE_RANGE):null;
-  const followingSuspectAtPlan=routeEndCivilianActions?
-    nearestPaletteCandidate(focusedEnemies,at,e=>e.health>0&&e.surrendered&&
-      !!e.escortLeaderId&&
-      sweptBodyClear(at,e.p,state.doors,1.5,sessionWorldGeometry(state)),
-      SUSPECT_ESCORT_VOICE_RANGE):null;
+  const escortableSuspectAtPlan=suspectContact('escort');
+  const followingSuspectAtPlan=suspectContact('stop');
   const downedCaptureAtPlan=routeEndCivilianActions&&!a.carryingId&&
     !a.plan.some(n=>n.kind==='evacuate')?
     nearestPaletteCandidate(state.operators.filter(e=>e!==a&&
