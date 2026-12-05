@@ -95,15 +95,18 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
       }
       const world=sessionWorldGeometry(s);
       const facts={
-        available:true,
+        available:!a.reload&&!a.secondaryReload&&!a.traversal,
         handsCompatible:!a.carryingId&&!a.reload&&!a.secondaryReload&&!a.traversal,
         groundReachable:!!current.ground&&d(a.p,current.ground)<=28&&
           sweptBodyClear(a.p,current.ground,s.doors,1.5,world),
         placementClear:world.passable(a.p,2)
       };
       a.velocity=0;a.aim=0;
-      const started=current.transition?current:requestShieldState(current,command,facts);
+      const prior=current.transition&&current.transition.orderId!==n.id?cancelShieldTransition(current):current;
+      const requested=prior.transition?prior:requestShieldState(prior,command,facts);
+      const started=requested.transition?{...requested,transition:{...requested.transition,orderId:n.id}}:requested;
       if(!started.transition){
+        a.shieldState=started;
         failCurrentOrder(s,a,n,'SHIELD ACTION NOT AVAILABLE');return true;
       }
       const next=advanceShieldState(started,dt,facts,a.p);
