@@ -16,7 +16,7 @@ export function carriedEquipmentSummary(kit:EquipmentLoadout,config:WeaponConfig
  let kg=totalEquipmentMass(effective,config);
  let bulk=loadoutItems(effective).reduce((n,item)=>n+item.bulk,0)+shieldBulk(effective.shield)+(effective.nightVision&&effective.slots.utility!=='utility-nvg'?1:0);
  // Legacy selector mass is not an actual smoke issue; physical stacks own it.
- if(effective.slots.tactical==='tactical-smoke'){kg-=.45;bulk-=1;}
+ if(effective.slots.tactical==='tactical-smoke')bulk-=1;
  const permitted=kitMedicalSupplies(effective);
  if(payload.medicalSupplies)for(const id of Object.keys(permitted) as MedicalSupplyId[]){
   kg-=Math.max(0,permitted[id]-count(payload.medicalSupplies[id]))*MEDICAL_SUPPLY_DEFINITIONS[id].massKg;
