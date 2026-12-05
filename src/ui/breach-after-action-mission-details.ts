@@ -69,6 +69,7 @@ export function renderStructuredMissionDetails(input:{
    ['INTELLIGENCE RECOVERED',String(counts.intelligenceRecovered)]
   ]));
  }
+ if(stats.shieldProtection?.length)root.append(section('SHIELD CONDITION · CLOSEOUT',stats.shieldProtection.map(a=>[a.name.toUpperCase(),a.model.toUpperCase()+' · '+a.condition+' CONDITION · '+a.mode.toUpperCase()])));
  if(stats.handoverCompleted)root.append(section('SUSPECT CONDITION AT HANDOVER',[
    ['DECEASED',String(stats.suspectCloseout.deceased)],
    ['SURRENDERED, NOT RESTRAINED',String(stats.suspectCloseout.unsecuredSurrenders)],
