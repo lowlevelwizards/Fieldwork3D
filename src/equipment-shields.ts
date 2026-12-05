@@ -39,7 +39,8 @@ export function quoteShieldExchange(previous:ShieldIssue|undefined,requested:Shi
  const available=readShieldStock(stock);
  let issue:ShieldIssue|undefined,cost=0;
  if(requested){
-  const index=available.findIndex(x=>x.model===requested&&x.condition>0);
+  const ready=available.findIndex(x=>x.model===requested&&x.condition>0);
+  const index=ready>=0?ready:available.findIndex(x=>x.model===requested);
   if(index>=0)issue=available.splice(index,1)[0];
   else {issue=newShieldIssue(requested);cost=SHIELD_GAME_PRICE[requested];}
  }
