@@ -24,7 +24,7 @@ import {newCampaign,acceptContract,purchaseAmmo,purchaseMedical,purchaseFlash,
  purchaseFieldStock,purchaseUtilityStock,
   resupplyOperator,resupplyMedicalOperator,treatOperator,standDownCampaignDay,hireRecruit,
   assignOperatorToSlot,buyCatalogWeapon,equipCampaignCatalogWeapon,repairCampaignArmor,
-  serviceCampaignWeapon,equipCampaignNightVision,equipCampaignGear,equipCampaignCarryGear,equipCampaignFieldInventory,equipCampaignPreGoFieldInventory,copyCampaignFieldInventory,equipCampaignOwnedPreset,
+  serviceCampaignWeapon,equipCampaignShield,equipCampaignNightVision,equipCampaignGear,equipCampaignCarryGear,equipCampaignFieldInventory,equipCampaignPreGoFieldInventory,copyCampaignFieldInventory,equipCampaignOwnedPreset,
   equipCampaignWeaponFamilyPart,equipCampaignWeaponAttachment,
   purchaseAndEquipWeaponAttachment,moveCampaignMagazine,saveCampaignKitPreset,
   applyCampaignKitPreset,deleteCampaignKitPreset,renameCampaignOperator,
@@ -136,6 +136,8 @@ function recordCompletedOperation(){
     criticalIds:stats.criticalCasualties.map(careerId),
     deceasedIds:stats.deceasedCasualties.map(careerId),
     evacuatedIds:stats.evacuatedCasualties.map(careerId),
+    shieldRemaining:Object.fromEntries(members.flatMap(a=>a.shieldState?
+     [[careerId(a.id),a.shieldState.mode==='grounded'&&!state.handoverCompleted?null:{...a.shieldState.issue}]]:[])),
     secondaryRemaining:Object.fromEntries(members.flatMap(a=>a.equipment?.secondary?.weapon?
      [[careerId(a.id),structuredClone(a.equipment.secondary)]]:[])),
     medicalRemaining:Object.fromEntries(members.map(a=>[
@@ -445,6 +447,7 @@ const campaignScreen=new CampaignScreen({
   c=>copyCampaignFieldInventory(c,sourceId,targetId,config.carryMode),'Carried gadgets copied'),
  copyCarryLayout:(sourceId,targetId)=>applyVisibleCampaignAction(
   c=>copyCampaignCarryLayout(c,sourceId,targetId,config.carryMode),'Carry layout copied · positions only'),
+ equipShield:(id,model)=>applyVisibleCampaignAction(c=>equipCampaignShield(c,id,model,config.carryMode),'Shield issue updated'),
  equipNightVision:(id,model)=>applyVisibleCampaignAction(c=>equipCampaignNightVision(c,id,model,config.carryMode),'Night vision updated'),
  equipSecondary:(id,model)=>applyVisibleCampaignAction(c=>equipCampaignSecondary(c,id,model,config.carryMode),'Sidearm issue updated'),
  setPrimaryRounds:(id,total)=>applyVisibleCampaignAction(c=>setCampaignPrimaryRounds(c,id,total,config.carryMode),'Primary ammunition updated'),
