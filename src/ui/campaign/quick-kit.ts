@@ -1,3 +1,5 @@
+import {EQUIPMENT_ROLE_RECIPES,type EquipmentRoleRecipe} from '../../equipment-role-recipes.ts';
+import {quoteCampaignRoleRecipe} from '../../campaign-state.ts';
 import {fieldEquipmentPolicy,equipmentUtilityPolicy} from '../../equipment-utility-policy.ts';
 import {shieldServiceCost,shieldStockSummary,quoteShieldExchange} from '../../equipment-shields.ts';
 import {serviceCampaignShield,canAffordCampaignPurchase} from '../../campaign-state.ts';
@@ -31,6 +33,7 @@ type QuickKitActions={
  equipCatalogWeapon:(id:string,serial:string)=>void;
  equipGear:(id:string,slot:LoadoutSlot,item:string)=>void;
  equipFieldInventory:(id:string,inventory:FieldInventory)=>void;
+ applyRoleRecipe?:(id:string,role:EquipmentRoleRecipe)=>void;
  serviceShield?:(id:string)=>void;
  equipShield?:(id:string,model:ShieldModel|null)=>void;
  equipNightVision?:(id:string,model:NightVisionModel|null)=>void;
@@ -291,6 +294,16 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   medPanel.append(apply,status);quantityGrid.append(medPanel);
  }
  quantities.append(quantityGrid);
+ if(actions.applyRoleRecipe){
+  const recipes=node('details','campaign-quick-kit-quantities');recipes.append(node('summary','','OPTIONAL EQUIPMENT RECIPES'));
+  for(const role of Object.keys(EQUIPMENT_ROLE_RECIPES) as EquipmentRoleRecipe[]){
+   const spec=EQUIPMENT_ROLE_RECIPES[role],q=quoteCampaignRoleRecipe(c,p.id,role,actions.carryMode);
+   const row=node('div','campaign-quick-kit-field');const b=node('button','campaign-quick-kit-refill',spec.name);b.type='button';b.disabled=locked||!q.ok;b.title=q.ok?spec.description:q.reason;
+   b.addEventListener('click',()=>actions.applyRoleRecipe?.(p.id,role));
+   row.append(b,node('small','',q.ok?q.credits+' CR · '+q.burden.kg.toFixed(1)+' KG · '+Math.round(q.burden.mobility*100)+'% mobility'+Object.entries(q.stockDelta).map(([key,n])=>' · '+(Number(n)>0?'issue ':'return ')+Math.abs(Number(n))+' '+key).join(''):q.reason));recipes.append(row);
+  }
+  root.append(recipes);
+ }
  root.append(grid);
  if(quantityGrid.childElementCount)root.append(quantities);
  const burden=carriedEquipmentSummary(p.loadout,p.weaponConfiguration,{magazine:p.magazine,reserve:p.reserve,insertedMagazineId:p.loadedMagazineId,spareMagazines:p.magazines,medicalSupplies:p.medicalSupplies});
