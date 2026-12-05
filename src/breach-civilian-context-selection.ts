@@ -6,38 +6,43 @@ import {assessTacticalAction} from './breach-action-assessment.ts';
 import type {Pt} from './breach-core.ts';
 import type {CivilianActor} from './breach-civilian-types.ts';
 
-import {PERSON_CONTACT_REACH} from './breach-person-contact-standpoint.ts';
+import {PHYSICAL_CONTACT_PROFILES} from './breach-physical-contact-episode.ts';
 export const CIVILIAN_VOICE_RANGE=150;
-
-/** Select a *reachable* civilian of the correct kind. The old
- * dispatcher chose the nearest civilian of ANY kind, even when the UI
- * offered FOLLOW because a farther rescue person was actually eligible.
- * SECURE/RESTRAIN use physical hand reach; spoken FOLLOW/STOP use
- * 150-unit unobstructed communication reach. Stable ties keep actor order.
- */
-export function nearestContextCivilian<T extends Pick<CivilianActor,
- 'p'|'health'|'state'|'rescueTarget'|'restrained'> &
- Partial<Pick<CivilianActor,'following'>>>(
-  civilians:readonly T[],from:Pt,action:'secure'|'follow'|'restrain'|'stop-following',missionStage:string,
+export type CivilianCommand='secure'|'follow'|'restrain'|'stop-following';
+type CommandPerson=Pick<CivilianActor,'p'|'health'|'state'|'rescueTarget'|'restrained'>&
+ Partial<Pick<CivilianActor,'following'|'carriedById'|'injuryStage'>>;
+/** Shared domain eligibility at selection, authoring and GO. No geometry,
+ * disclosure, or completion authority lives here. */
+export function civilianCommandEligible(person:CommandPerson,action:CivilianCommand,
+ missionStage:string,actorId?:string):boolean{
+ if(!(person.health>0)||person.state==='incapacitated'||(person.injuryStage??0)>=3||person.carriedById)return false;
+ const following=!!person.following&&person.state==='escorted';
+ switch(action){
+ case 'stop-following':return following;
+ case 'follow':return (!actorId||!following||person.following!==actorId)&&
+  (person.state==='compliant'||person.state==='escorted'||person.rescueTarget&&missionStage==='extract');
+ case 'restrain':return person.state==='compliant'&&!person.restrained&&!person.rescueTarget;
+ case 'secure':return person.state!=='compliant'&&person.state!=='escorted';
+ }
+}
+export function civilianCommandRange(action:CivilianCommand):number{
+ return action==='follow'||action==='stop-following'?CIVILIAN_VOICE_RANGE:
+ PHYSICAL_CONTACT_PROFILES[action==='restrain'?'restrain-civilian':'secure-civilian'].approachLimit;
+}
+/** A stable, eligible candidate. Immediate voice commands may select from
+ * the live position before considering the authored route endpoint. */
+export function nearestContextCivilian<T extends CommandPerson>(
+  civilians:readonly T[],from:Pt,action:CivilianCommand,missionStage:string,
   disclosed:(p:Pt)=>boolean,
-  physicalContact:(from:Pt,to:Pt)=>boolean
+  physicalContact:(from:Pt,to:Pt)=>boolean,actorId?:string
 ):T|null{
-  const spoken=action==='follow'||action==='stop-following';
-  let nearest:T|null=null,best=spoken?CIVILIAN_VOICE_RANGE:PERSON_CONTACT_REACH;
+  const maximumRange=civilianCommandRange(action);
+  let nearest:T|null=null,best=Infinity;
   for(const person of civilians){
-    if(person.health<=0||
-      (action==='stop-following'?!person.following||person.state!=='escorted':
-       action==='follow'?!(person.state==='compliant'||person.state==='escorted'||person.rescueTarget&&missionStage==='extract'):
-       action==='restrain'?person.state!=='compliant'||
-         person.restrained===true||person.rescueTarget:
-       person.state==='compliant'))
-      continue;
+    if(!civilianCommandEligible(person,action,missionStage,actorId))continue;
     const distance=Math.hypot(from.x-person.p.x,from.y-person.p.y);
-    // A currently escorted person is already known even outside the
-    // present sight cone; a NEW FOLLOW requires disclosure. All spoken
-    // commands still need an unobstructed route for the actual voice.
     const knownEscort=!!person.following&&person.state==='escorted';
-    if(distance>=best)continue; // Preserve nearest-first strict tie behavior.
+    if(distance>=best||distance>maximumRange)continue;
     const requireObserved=distance>28&&action!=='stop-following'&&
       !(action==='follow'&&knownEscort);
     const interaction=action==='secure'?'secure-civilian':
@@ -47,7 +52,7 @@ export function nearestContextCivilian<T extends Pick<CivilianActor,
       action:interaction,phase:'selection',
       actorAvailable:true,targetAvailable:true,domainEligible:true,
       requireObserved,observed:!requireObserved||disclosed(person.p),
-      distance,maximumRange:spoken?CIVILIAN_VOICE_RANGE:PERSON_CONTACT_REACH,
+      distance,maximumRange,
       unobstructed:physicalContact(from,person.p)
     }).allowed)continue;
     nearest=person;best=distance;
