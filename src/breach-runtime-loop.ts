@@ -69,6 +69,7 @@ export type BreachRuntimeLoopHooks={
  updateContext:()=>void;
  advanceContextPalette:(dt:number)=>void;
  renderFrame:(dt:number)=>void;
+ onSceneFailure?:(error:unknown)=>void;
  drawTacticalFrameFeedback:(studioOccludesTactical:boolean)=>void;
  /** Optional post-round one-frame capture; no live-game GPU work. */
  captureHighlightFrame?:(scene:HTMLCanvasElement|null,
@@ -226,7 +227,8 @@ function tick(now:number){
   const state=config.getSession(),recorder=config.getRecorder(),
     replaying=config.isReplaying(),selected=config.getSelected();
   const campaignMode=config.getMode(),stage=config.getStage(),
-    viewMode=config.getViewMode(),doorFocusId=config.getDoorFocusId();
+    doorFocusId=config.getDoorFocusId();
+  let viewMode=config.getViewMode();
   const replayPlayback=config.playback,replayCamera=config.camera,
     replayDirector=replayCamera.director,replayKnowledge=config.knowledge,
     replayBodycam=config.bodycam,replayQuickVideo=config.video,
@@ -406,6 +408,7 @@ function tick(now:number){
    Number.isFinite(last3dUpdateAt)?
     Math.min(.08,Math.max(0,(now-last3dUpdateAt)/1000)):dt;
   if(updated3d&&stage){
+    try{
     stage.setMiniatureFocusContext(replaying,sceneDt);
     stage.update(state,selected,sceneDt,doorFocusId,
       replaying&&replayKnowledge.omniscient&&
@@ -432,6 +435,11 @@ function tick(now:number){
         null,
       replaying?replayKnowledge.windowHistory:null);
     last3dUpdateAt=now;last3dSession=state;last3dMode=frameMode;
+    }catch(error){
+      if(!config.onSceneFailure)throw error;
+      config.onSceneFailure(error);viewMode=config.getViewMode();
+      last3dUpdateAt=-Infinity;last3dSession=null;
+    }
   }
   const overlayBegin=perfOverlay?performance.now():0;
   const sceneUpdateEnd=performance.now();

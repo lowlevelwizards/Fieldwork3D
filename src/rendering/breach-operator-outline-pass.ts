@@ -113,6 +113,9 @@ export class OperatorOutlinePass{
   }
   if(!this.scene.children.length)return;
   const previous=renderer.getRenderTarget(),autoClear=renderer.autoClear,alpha=renderer.getClearAlpha();
+  const face=renderer.getActiveCubeFace(),mip=renderer.getActiveMipmapLevel();
+  const viewport=renderer.getViewport(new THREE.Vector4());
+  const scissor=renderer.getScissor(new THREE.Vector4()),scissorTest=renderer.getScissorTest();
   renderer.getClearColor(this.oldClear);
   const reset=renderer.info.autoReset,shadows=renderer.shadowMap.enabled;
   try{
@@ -122,10 +125,12 @@ export class OperatorOutlinePass{
    renderer.info.autoReset=false;renderer.shadowMap.enabled=false;
    renderer.setRenderTarget(this.target);renderer.setClearColor(0,0);renderer.autoClear=true;
    renderer.render(this.scene,camera);
-   renderer.setRenderTarget(previous);renderer.autoClear=false;
+   renderer.setRenderTarget(previous,face,mip);renderer.autoClear=false;
    renderer.render(this.composite,this.camera);
   }finally{
-   renderer.setRenderTarget(previous);renderer.setClearColor(this.oldClear,alpha);renderer.autoClear=autoClear;
+   renderer.setRenderTarget(previous,face,mip);
+   renderer.setViewport(viewport);renderer.setScissor(scissor);renderer.setScissorTest(scissorTest);
+   renderer.setClearColor(this.oldClear,alpha);renderer.autoClear=autoClear;
    renderer.info.autoReset=reset;renderer.shadowMap.enabled=shadows;
    this.scene.clear();
   }
