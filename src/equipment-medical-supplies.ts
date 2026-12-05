@@ -52,3 +52,31 @@ export function transferMedicalSupply(from:FieldMedicalSupplies,
 }
 export const medicalSupplyCount=(s:FieldMedicalSupplies)=>
  s['tourniquet']+s['field-dressing']+s['trauma-dressing'];
+
+/** Validate a closed squad receipt without treating a malformed/partial row
+ * as a refill. Cross-person transfer is accepted only if every issued row
+ * is present and each medical item is conserved across the batch. */
+export function reconcileMedicalReceipts(rows:readonly {id:string;before:FieldMedicalSupplies;capacity:FieldMedicalSupplies;raw:unknown}[]){
+ const ids=Object.keys(MEDICAL_SUPPLY_DEFINITIONS) as MedicalSupplyId[];
+ const result=new Map<string,FieldMedicalSupplies>();
+ let complete=true;
+ const before=empty(),after=empty();
+ for(const row of rows){
+  const raw=row.raw;
+  if(result.has(row.id))return new Map<string,FieldMedicalSupplies>();
+  const valid=!!raw&&typeof raw==='object'&&!Array.isArray(raw)&&ids.every(id=>{
+   const n=(raw as FieldMedicalSupplies)[id];return Number.isSafeInteger(n)&&n>=0&&n<=row.capacity[id];
+  });
+  const candidate=valid?normalizedMedicalSupplies(raw,row.capacity):{...row.before};
+  complete&&=valid;
+  result.set(row.id,candidate);
+  for(const id of ids){before[id]+=row.before[id];after[id]+=candidate[id];}
+ }
+ if(complete&&ids.every(id=>after[id]<=before[id]))return result;
+ // A partial old report may prove consumption, but cannot prove transfers.
+ for(const row of rows){
+  const value=result.get(row.id)!;
+  for(const id of ids)value[id]=Math.min(value[id],row.before[id]);
+ }
+ return result;
+}
