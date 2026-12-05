@@ -1,3 +1,4 @@
+import {fieldEquipmentPolicy,equipmentUtilityPolicy} from '../../equipment-utility-policy.ts';
 import {shieldServiceCost,shieldStockSummary,quoteShieldExchange} from '../../equipment-shields.ts';
 import {serviceCampaignShield,canAffordCampaignPurchase} from '../../campaign-state.ts';
 import {carriedEquipmentSummary} from '../../equipment-carried-burden.ts';
@@ -167,6 +168,8 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   locked,canChoose:model=>equipCampaignShield(c,p.id,model,actions.carryMode)!==c,
   choose:model=>actions.equipShield?.(p.id,model)
  }));
+ const utilityPolicy=equipmentUtilityPolicy(p.loadout.slots.utility);
+ root.append(node('small','campaign-note',utilityPolicy.description));
  const inventory=p.loadout.fieldInventory??initialFieldInventory(p.loadout);
  const otherFlash=c.operators.filter(o=>o.id!==p.id&&c.squadIds.includes(o.id)).reduce((n,o)=>n+fieldQuantity(o.loadout.fieldInventory??initialFieldInventory(o.loadout),'flashbang'),0);
  const flashAvailable=Math.max(0,c.supplies.flash-otherFlash);
