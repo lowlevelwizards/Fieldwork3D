@@ -1,6 +1,7 @@
 /** SU9: reusable configuration intent, never an operator inventory snapshot. */
 import {LOADOUT_SLOTS,validEquipmentChoice} from '../equipment-catalog.ts';
-import {setEquipmentChoice,type EquipmentLoadout} from '../equipment-loadouts.ts';
+import {validShieldModel,type ShieldModel} from '../equipment-shields.ts';
+import {setEquipmentChoice,setShieldIssue,type EquipmentLoadout} from '../equipment-loadouts.ts';
 import {readFieldInventory,initialFieldInventory,FIELD_ITEM_IDS,fieldQuantity,type FieldInventory} from '../equipment-field-inventory.ts';
 import {readWardrobe,type WardrobeOptions} from '../operator-wardrobe-data.ts';
 import {normalizeStudioPresetName,outfitPresetForKit} from '../operator-studio-presets.ts';
@@ -16,7 +17,7 @@ export const KIT_PRESET_KEY='fieldwork3d.studio-kit-presets.v1';
 export const KIT_PRESET_LIMIT=24;
 export type StudioKitPreset=Readonly<{
  name:string;wardrobe:WardrobeOptions;appearanceSeed:number;slots:EquipmentLoadout['slots'];
- primary:ArsenalRecipeV2;field:FieldInventory;secondary?:GlockRecipe|null;source?:StudioReferenceSource;
+ primary:ArsenalRecipeV2;field:FieldInventory;secondary?:GlockRecipe|null;shield?:ShieldModel|null;source?:StudioReferenceSource;
 }>;
 const object=(raw:unknown):raw is Record<string,unknown>=>!!raw&&typeof raw==='object'&&!Array.isArray(raw);
 const strings=(raw:unknown)=>Array.isArray(raw)?raw.filter((x):x is string=>typeof x==='string').slice(0,64).map(x=>x.slice(0,256)):[];
@@ -48,11 +49,13 @@ export function readKitPreset(raw:unknown):StudioKitPreset|null{
  if(FIELD_ITEM_IDS.some(id=>desired.filter(s=>s.itemId===id).reduce((n,s)=>n+s.quantity,0)!==fieldQuantity(field,id)))return null;
  const secondary=raw.secondary===undefined?undefined:raw.secondary===null?null:readGlockRecipe(raw.secondary);
  if(raw.secondary!==undefined&&raw.secondary!==null&&!secondary)return null;
- return {name,secondary,wardrobe:readWardrobe(raw.wardrobe),appearanceSeed:raw.appearanceSeed,slots,primary,field,source:readSource(raw.source)};
+ if(raw.shield!==undefined&&raw.shield!==null&&!validShieldModel(raw.shield))return null;
+ const shield=validShieldModel(raw.shield)?raw.shield:raw.shield===null?null:undefined;
+ return {name,secondary,...(shield!==undefined?{shield}:{}),wardrobe:readWardrobe(raw.wardrobe),appearanceSeed:raw.appearanceSeed,slots,primary,field,source:readSource(raw.source)};
 }
 export function captureKitPreset(member:StudioRosterMember,name:string):StudioKitPreset|null{
  return readKitPreset({name,wardrobe:member.wardrobe,appearanceSeed:member.appearanceSeed,slots:member.loadout.slots,
-  primary:arsenalRecipeFromLegacy(member.weaponConfiguration),secondary:captureStudioSecondary(member),field:member.loadout.fieldInventory??initialFieldInventory(member.loadout),source:member.studioReference});
+  primary:arsenalRecipeFromLegacy(member.weaponConfiguration),secondary:captureStudioSecondary(member),shield:member.loadout.shield?.model??null,field:member.loadout.fieldInventory??initialFieldInventory(member.loadout),source:member.studioReference});
 }
 export function readKitPresets(raw:unknown):StudioKitPreset[]{
  if(typeof raw==='string'){try{raw=JSON.parse(raw);}catch{return [];}}
@@ -82,6 +85,7 @@ export function applyStudioKitPreset(roster:StudioRoster,id:string,raw:StudioKit
  const armed=applyQuickPlayArsenalEdit(roster,id,preset.primary);
  const m=armed.members.find(x=>x.id===id);if(!m)return roster;
  let kit=m.loadout;
+ if(preset.shield!==undefined)kit=setShieldIssue(kit,preset.shield);
  if(preset.secondary!==undefined){const secondary=proposeStudioSecondary(m,preset.secondary);if(!secondary)return roster;kit={...kit,secondary};}
  // Remove a direct-mounted pack before evaluating a new carrier.
  if(kit.slots.backpack==='backpack-panel'&&preset.slots.armor!=='armor-carrier')
