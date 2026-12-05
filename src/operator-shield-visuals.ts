@@ -25,6 +25,11 @@ export function createOperatorShield(model:ShieldModel,body:THREE.Material,
  part('rear-grip-post-a',[1.8,1,1],[-depth/2-.9,1,2],trim);
  part('rear-grip-post-b',[1.8,1,1],[-depth/2-.9,1,-2],trim);
  part('rear-grip',[1,1,5],[-depth/2-1.8,1,0],trim);
+ // Bold, abstract condition marks, toggled by the presentation owner.
+ for(let i=0;i<3;i++){
+  const mark=part('condition-mark-'+i,[.22,.65,2.3],[depth/2+.15,-height/2+3+i*1.5,-width/2+2],trim);
+  mark.rotation.x=(i%2===0?.20:-.18);mark.visible=false;
+ }
  root.userData.supportGrip=[-depth/2-1.8,1,0];
  return root;
 }
