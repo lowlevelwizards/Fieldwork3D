@@ -90,7 +90,7 @@ import './campaign-style.css';
 import './ui/campaign-uxr-workspaces.css';
 import {buildQuickLoadoutGroups,loadoutGroupForSlot,QUICK_LOADOUT_GROUPS,
  type QuickLoadoutGroup} from './ui/quick-loadout-groups.ts';
-const utilityRefillText=(q:{utilities?:Partial<Record<'smoke'|'frag'|'door-charge'|'chem-light',{wanted:number;issued:number}>>})=>['smoke','frag','door-charge','chem-light'].map(item=>{const n=q.utilities?.[item as 'smoke'|'frag'|'door-charge'|'chem-light'];return n?.wanted?' · '+n.issued+' / '+n.wanted+' '+item.toUpperCase():'';}).join('');
+const utilityRefillText=(q:{secondary?:{wanted:number;issued:number};utilities?:Partial<Record<'smoke'|'frag'|'door-charge'|'chem-light',{wanted:number;issued:number}>>})=>['smoke','frag','door-charge','chem-light'].map(item=>{const n=q.utilities?.[item as 'smoke'|'frag'|'door-charge'|'chem-light'];return n?.wanted?' · '+n.issued+' / '+n.wanted+' '+item.toUpperCase():'';}).join('')+(q.secondary?.wanted?' · '+q.secondary.issued+' / '+q.secondary.wanted+' SIDEARM RDS':'');
 export type CampaignHandlers={
  carryMode?:'unified';
  newCampaign:()=>void;continueCampaign:()=>void;quickPlay:()=>void;training:()=>void;
@@ -987,7 +987,7 @@ export class CampaignScreen{
   for(let i=0;i<supplyFacts.length;i++){
    const [count,label]=supplyFacts[i];
    const fact=button('',()=>selectStock(i),'campaign-logistics-stat campaign-uxr-stock-button');
-   const needed=label==='ROUNDS'?squadQuote.roundsWanted:
+   const needed=label==='ROUNDS'?squadQuote.roundsWanted+(squadQuote.secondary?.wanted??0):
     label==='MEDICAL KITS'?squadQuote.medicalWanted:
     label==='DOOR WEDGES'?squadQuote.wedgesWanted:label==='SMOKE GRENADES'?squadQuote.utilities?.smoke.wanted??0:label==='FRAG GRENADES'?squadQuote.utilities?.frag.wanted??0:label==='DOOR CHARGES'?squadQuote.utilities?.['door-charge'].wanted??0:label==='CHEMLIGHTS'?squadQuote.utilities?.['chem-light'].wanted??0:0;
    if(needed>count)fact.classList.add('is-low');
@@ -1008,7 +1008,7 @@ export class CampaignScreen{
    squadQuote.medicalIssued+' / '+squadQuote.medicalWanted+' MEDICAL PACKS · '+
    squadQuote.wedgesIssued+' / '+squadQuote.wedgesWanted+' WEDGES'+utilityRefillText(squadQuote)+
    (squadQuote.partial?' · PARTIAL / CARRY LIMITED':''));
-  if(!squadQuote.roundsWanted&&!squadQuote.medicalWanted&&!squadQuote.wedgesWanted&&!squadQuote.utilities?.smoke.wanted&&!squadQuote.utilities?.frag.wanted&&!squadQuote.utilities?.['door-charge'].wanted&&!squadQuote.utilities?.['chem-light'].wanted){
+  if(!squadQuote.roundsWanted&&!squadQuote.secondary?.wanted&&!squadQuote.medicalWanted&&!squadQuote.wedgesWanted&&!squadQuote.utilities?.smoke.wanted&&!squadQuote.utilities?.frag.wanted&&!squadQuote.utilities?.['door-charge'].wanted&&!squadQuote.utilities?.['chem-light'].wanted){
    squadReplenish.classList.add('campaign-refill-satisfied');
    refillSummary.textContent='Squad supplied · no refill needed';
   }
