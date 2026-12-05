@@ -1,3 +1,4 @@
+import type {FieldMedicalSupplies} from '../equipment-medical-supplies.ts';
 /** R7.3 — shared *presentation* lifecycle, one instance per equipment view.
  * Committed equipment and callbacks are supplied by the mode owner. This
  * module has no authority to buy, issue, save or mutate kit/roster state.
@@ -10,6 +11,7 @@ type PreviewMember={
  id:PreviewArgs[1];weapon:PreviewArgs[2];appearanceSeed:PreviewArgs[3];
  loadout:PreviewArgs[4];weaponConfiguration?:PreviewArgs[5];
  magazines?:PreviewArgs[6];wardrobe?:PreviewArgs[7];
+ magazine?:number;reserve?:number;loadedMagazineId?:string;medicalSupplies?:FieldMedicalSupplies;
 };
 type Gallery=ReturnType<typeof createOutfitterGallery>;
 type GalleryMemory={selectedItems:Map<string,string>;scrollPositions:Map<string,number>};
