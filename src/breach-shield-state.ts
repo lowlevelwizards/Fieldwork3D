@@ -93,3 +93,15 @@ export function projectedShieldState(state:ShieldState|undefined,orders:readonly
  }
  return result;
 }
+
+/** Archive boundary: reject malformed states rather than inventing an issue. */
+export function readShieldState(raw:unknown):ShieldState|undefined{
+ if(!raw||typeof raw!=='object')return undefined;
+ const s=raw as ShieldState,issue=readShieldIssue(s.issue);
+ if(!issue||issue.condition!==s.issue.condition||!['ready','lowered','grounded','disabled'].includes(s.mode))return undefined;
+ if(s.mode==='grounded'?(!s.ground||!Number.isFinite(s.ground.x)||!Number.isFinite(s.ground.y)):s.ground!==null)return undefined;
+ if(s.mode==='ready'&&issue.condition===0||s.mode==='disabled'&&issue.condition!==0)return undefined;
+ const t=s.transition;
+ if(t!==null&&(!t||!['ready','lowered','grounded'].includes(t.to)||!Number.isFinite(t.elapsed)||!Number.isFinite(t.duration)||t.elapsed<0||t.duration<=0||t.elapsed>=t.duration||t.orderId!==undefined&&!Number.isSafeInteger(t.orderId)))return undefined;
+ return {issue,mode:s.mode,ground:s.ground?{...s.ground}:null,transition:t?{...t}:null};
+}
