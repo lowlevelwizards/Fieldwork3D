@@ -95,7 +95,6 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
         if(current)a.shieldState=cancelShieldTransition(current);
         failCurrentOrder(s,a,n,'SHIELD UNAVAILABLE');return true;
       }
-      if((command==='retrieve'||command==='raise')&&usesUnslungPlacement(s,a)&&!hasGroundedPrimary(a)&&!prepareGroundedPrimary(s,a,dt))return true;
       const world=sessionWorldGeometry(s);
       const facts={
         available:!a.reload&&!a.secondaryReload&&!a.traversal,
@@ -112,6 +111,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
         a.shieldState=started;
         failCurrentOrder(s,a,n,'SHIELD ACTION NOT AVAILABLE');return true;
       }
+      if((command==='retrieve'||command==='raise')&&usesUnslungPlacement(s,a)&&!hasGroundedPrimary(a)&&!prepareGroundedPrimary(s,a,dt))return true;
       const next=advanceShieldState(started,dt,facts,a.p);
       a.shieldState=next;
       if(!next.transition){
