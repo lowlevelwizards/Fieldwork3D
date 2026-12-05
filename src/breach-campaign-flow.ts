@@ -67,7 +67,7 @@ export type CampaignFlowHooks={
  getScale:()=>SiteScale;setScale:(value:SiteScale)=>void;
  getSession:()=>Session;getSelected:()=>string;isReplaying:()=>boolean;
  siteSize:HTMLButtonElement;siteSettings:HTMLElement;briefingRoster:HTMLElement;
- handoverAnchor?:HTMLButtonElement;
+ handoverAnchor?:HTMLElement;
  refreshHud:()=>void;captureTerminalHandover:(session:Session)=>void;randomSeed:()=>number;
  resetContract:(job:CampaignState['contracts'][number])=>void;
  launchQuickPlay:()=>void|Promise<void>;
@@ -197,7 +197,7 @@ function recordCompletedOperation(){
  const handover=document.createElement('button');
  handover.type='button';handover.id='campaignHandoverButton';handover.hidden=true;
  handover.textContent='HAND OVER SCENE';
- if(config.handoverAnchor){handover.className='header-settings';config.handoverAnchor.before(handover);}
+ if(config.handoverAnchor){handover.className='tactical-handover';config.handoverAnchor.before(handover);}
  else config.siteSettings.append(handover);
  let confirmingHandover=false;
  handover.addEventListener('click',async()=>{
