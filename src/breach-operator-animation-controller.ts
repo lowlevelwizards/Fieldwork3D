@@ -522,6 +522,11 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   frame.chest.rotation.y+=torso.yaw+
     poseWeight*profile.torsoTurn+
     relaxedLowReady*(familyLow?.torsoTurn??0);
+  // Passive-personnel passage is a small torso rotation before grip IK.
+  // It never changes a planted foot, actual heading, or shot authorization.
+  if(!p.down&&!p.surrender&&!p.aiming&&!p.firing&&!reloadActive&&
+     !doorActive&&!treatmentActive&&!throwActive&&!equipmentActive&&!loaded)
+    frame.chest.rotation.y+=clamp(p.personnelPassTurn??0,-.22,.22);
   // Ready->ADS lean is rotation, not a second translation of the chest.
   // The additional lean is compensated at the weapon transform below so
   // the aimed bore does not follow the torso into the floor.

@@ -1,3 +1,5 @@
+import {personnelPassPose} from './breach-personnel-yield.ts';
+import {presentCivilian} from './rendering/breach-3d-disclosure-presenter.ts';
 import {syncWindowCoveringVisual,windowCoveringVisualForParent} from './rendering/window-covering-visual.ts';
 import {coveringMotion,isCoveringAction} from './breach-window-covering-interaction.ts';
 import {normalizeWindowCovering} from './breach-window-coverings.ts';
@@ -2957,6 +2959,26 @@ export class TacticalScene3D{
           sessionWorldGeometry(s)):null;
       const flashHookPoint=hook?.valid&&hook.mode==='doorway'?
         hook.via:undefined;
+      // Disclosed passive traffic only: the cue cannot reveal a hidden person.
+      // Retain all aim, reload, door, traversal and casualty transport poses.
+      const passagePose=actor.side==='blue'&&actor.health>0&&
+        !actor.squeeze&&!actor.surrendered&&actor.velocity>5&&
+        actor.aim<.15&&!firing&&!actor.targetId&&!actor.aimInstruction&&
+        !actor.reload&&!actor.secondaryReload&&
+        (!actor.secondarySwitch||actor.secondarySwitch.active==='primary'&&
+          actor.secondarySwitch.desired==='primary'&&actor.secondarySwitch.fraction===0)&&
+        !actor.treatmentActive&&!loadedTransport&&!carrierTransport&&!contactActive&&
+        !gripActive&&!previewPreOpen&&!actor.traversal&&
+        handlingIntent==='move'&&!clearance.obstruction?
+        personnelPassPose({x:drawActor.x,y:drawActor.z},drawActor.heading,[
+          ...s.operators.filter(peer=>peer!==actor&&peer.health>0&&
+            (peer.surrendered||peer.restrained)&&
+            Math.hypot(peer.p.x-drawActor.x,peer.p.y-drawActor.z)<26&&
+            presentActor(s,peer,omniscient,replayDisclosurePolicy)).map(peer=>peer.p),
+          ...s.civilians.filter(person=>person.health>0&&!person.carriedById&&
+            Math.hypot(person.p.x-drawActor.x,person.p.y-drawActor.z)<26&&
+            presentCivilian(s,person,omniscient,replayDisclosurePolicy)).map(person=>person.p)
+        ]):null;
       const poseStart=this.profileSceneUpdate?performance.now():0;
       if(this.profileSceneUpdate)
         this.actorPhaseCosts.posePrepMs+=poseStart-posePrepStart;
@@ -3092,7 +3114,8 @@ export class TacticalScene3D{
         shoulderOffset:actor.aimSideOffset??0,
         shoulderPullback:clearance.shoulderPullback,
         hitAge,hitFade,downProgress,
-        handlingIntent,
+        handlingIntent:passagePose&&passagePose.weight>.35?'squeeze':handlingIntent,
+        personnelPassTurn:passagePose?.turn,
         threatRange,
         obstruction:clearance.obstruction,
         clearanceCarry:clearance.carryOverride,
@@ -3100,7 +3123,8 @@ export class TacticalScene3D{
         clearanceBlend:clearance.carryBlend,
         clearanceRetraction:clearance.retraction,
         shortCompression:handlingIntent==='squeeze'?1:
-          clearance.obstruction?clearance.compression:undefined,
+          clearance.obstruction?clearance.compression:
+          passagePose&&passagePose.weight>.35?passagePose.weight:undefined,
         clearanceBlocked:clearance.blocked,
         hitRegion:actor.lastHitRegion,hitYaw:actor.lastHitYaw,
         hitSeverity:actor.lastHitSeverity,downPose:actor.downPose,

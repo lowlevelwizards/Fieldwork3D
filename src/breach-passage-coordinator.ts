@@ -267,7 +267,7 @@ export function coordinatePassage(s:Session,a:TeamActor,
     Math.abs(door.angularVelocity??0)<.16){
   let blockedByBody=transportThroatOccupiedByOther(s,a,door);
   for(const peer of s.operators){
-   if(peer===a||peer.health<=0||finishedFriendly(a,peer))continue;
+   if(peer===a||peer.health<=0||peer.surrendered||peer.restrained||finishedFriendly(a,peer))continue;
    const now=dist(a.p,peer.p);
    const proposed=dist(move,peer.p);
    if(proposed<QUEUE_CENTER_GAP-.25&&
@@ -306,7 +306,7 @@ export function coordinatePassage(s:Session,a:TeamActor,
    transportThroatOccupiedByOther(s,a,door);
  if(forward>.025&&normalDepth(a.p,door)*slot.fromSide>=0)
   for(const other of s.operators){
-   if(other===a||other.health<=0||
+   if(other===a||other.health<=0||other.surrendered||other.restrained||
       // Clinic 19178827: a completed STACK awaiting SYNC does not
       // attempt an opposing crossing. The motor still tests EVERY
       // real body and door; only the stale queue claim is released.

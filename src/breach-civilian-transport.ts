@@ -84,7 +84,8 @@ export function reconcileCivilianTransportFrame(
   }
   for(const other of proposals){
     if(other.id===carrierId||other.id===bodyId||
-       (!other.alive&&!other.carried))continue;
+       (!other.alive&&!other.carried)||
+       (other.passive&&!other.carried))continue;
     const movement=resolved.get(other.id);
     if(!movement||!sweptPairMayTouch(bodyStart.from,body.point,
       other.from,movement.point,20))continue;
