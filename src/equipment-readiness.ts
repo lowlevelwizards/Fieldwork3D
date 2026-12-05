@@ -14,8 +14,8 @@ export function equipmentReadiness(members:readonly ReadinessMember[],brief:Read
   const inventory=m.loadout.fieldInventory??initialFieldInventory(m.loadout);
   const medical=m.medicalSupplies??kitMedicalSupplies(m.loadout);
   const fields=Object.fromEntries(FIELD_ITEM_IDS.filter(id=>FIELD_ITEMS[id].usable).map(id=>[id,fieldQuantity(inventory,id)]));
-  const nvg=!!issuedNightVision(m.loadout)&&nvgMounted(m.loadout,m.wardrobe);
-  const light=m.loadout.slots.utility==='utility-light'||!!fittedWeaponLight(m.weaponConfiguration);
+  const nvg=!!issuedNightVision(m.loadout)&&nvgMounted({equipment:m.loadout,wardrobe:m.wardrobe});
+  const light=m.loadout.slots.utility==='utility-light'||!!fittedWeaponLight({weaponConfiguration:m.weaponConfiguration});
   return {id:m.id,light,nvg,medical:medicalSupplyCount(medical),fields,
    burden:carriedEquipmentSummary(m.loadout,m.weaponConfiguration,{magazine:m.magazine,reserve:m.reserve,spareMagazines:m.magazines,medicalSupplies:medical}),
    shield:!!m.loadout.shield&&m.loadout.shield.condition>0};
