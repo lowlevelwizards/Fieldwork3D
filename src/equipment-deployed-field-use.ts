@@ -13,7 +13,7 @@ import {FIELD_ITEMS,fieldQuantity,consumeFieldStackUnit,
 
 export type LiveFieldItem='flashbang'|'wedge'|'zip-tie'|'smoke'|'frag'|'door-charge'|'chem-light';
 type LiveFieldActor=Pick<TeamActor,
- 'equipment'|'spareMagazines'|'flashCharges'|'wedgeRemaining'|'restraintRemaining'|'unifiedCarry'>&Partial<Pick<TeamActor,'weaponConfiguration'|'magazine'|'reserve'|'medicalSupplies'|'groundedPrimaryId'|'shieldState'|'loadMovementScale'>>;
+ 'equipment'|'spareMagazines'|'flashCharges'|'wedgeRemaining'|'restraintRemaining'|'unifiedCarry'>&Partial<Pick<TeamActor,'weaponConfiguration'|'magazine'|'reserve'|'insertedMagazineId'|'medicalSupplies'|'groundedPrimaryId'|'shieldState'|'loadMovementScale'>>;
 function refresh(actor:LiveFieldActor){
  if(typeof actor.magazine==='number'&&typeof actor.reserve==='number'&&typeof actor.loadMovementScale==='number')refreshCarriedBurden(actor as TeamActor);
 }
