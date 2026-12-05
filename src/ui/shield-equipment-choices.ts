@@ -2,7 +2,8 @@ import {SHIELD_PROFILES,type ShieldModel,type ShieldIssue} from '../equipment-sh
 /** Compact preparation surface reused by Studio, Campaign and Quick Play.
  * The live preview uses the actual 3D model; these cards are schematic. */
 export function createShieldEquipmentChoices(issue:ShieldIssue|undefined,options:{
- canChoose:(model:ShieldModel|null)=>boolean;choose:(model:ShieldModel|null)=>void;locked?:boolean
+ canChoose:(model:ShieldModel|null)=>boolean;choose:(model:ShieldModel|null)=>void;locked?:boolean;
+ renderModel?:(model:ShieldModel,isCurrent:()=>boolean)=>Promise<string|null>
 }):HTMLElement{
  const root=document.createElement('section');root.className='fw-outfitter-gallery';
  root.setAttribute('aria-label','Protective equipment · shields');
@@ -24,6 +25,18 @@ export function createShieldEquipmentChoices(issue:ShieldIssue|undefined,options
    const panel=document.createElement('span');panel.setAttribute('aria-hidden','true');
    Object.assign(panel.style,{width:model==='compact'?'34%':'42%',height:model==='compact'?'62%':'84%',minHeight:'40px',maxWidth:'54px',background:'#424b4c',border:'2px solid #a2aca8',borderRadius:'3px',position:'relative',display:'block',boxSizing:'border-box'});
    const pane=document.createElement('span');Object.assign(pane.style,{position:'absolute',top:'14%',left:'21%',width:'58%',height:'15%',background:'#b0c3c5',border:'2px solid #242c2d',boxSizing:'border-box'});panel.append(pane);preview.append(panel);
+   if(options.renderModel){
+    preview.dataset.thumbnail='pending';
+    const current=()=>root.isConnected&&b.isConnected;
+    // Let the caller mount the panel before the shared renderer checks its lifetime.
+    queueMicrotask(()=>{if(!current())return;void options.renderModel!(model,current).then(src=>{
+     if(!current())return;
+     if(!src){preview.dataset.thumbnail='fallback';return;}
+     const image=document.createElement('img');image.alt='';image.src=src;
+     Object.assign(image.style,{width:'100%',height:'100%',objectFit:'contain'});
+     preview.replaceChildren(image);preview.dataset.thumbnail='ready';
+    }).catch(()=>{if(current())preview.dataset.thumbnail='fallback';});});
+   }
   }else preview.textContent='—';
   const copy=document.createElement('div');copy.className='fw-outfitter-option-copy';
   const name=document.createElement('strong');name.textContent=model?SHIELD_PROFILES[model].label:'None';
