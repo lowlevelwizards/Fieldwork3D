@@ -3,7 +3,7 @@ import type {EquipmentLoadout} from '../equipment-loadouts.ts';
 import {initialWardrobe,type WardrobeOptions} from '../operator-wardrobe-data.ts';
 export function clothesInspection(equipment:EquipmentLoadout,wardrobe?:WardrobeOptions,visibleFace=false){
  const w=wardrobe??initialWardrobe();
- const kit:EquipmentLoadout={...equipment,secondary:undefined,fieldInventory:{version:1,stacks:[]},
+ const kit:EquipmentLoadout={...equipment,shield:undefined,secondary:undefined,fieldInventory:{version:1,stacks:[]},
   slots:{...equipment.slots,head:'head-none',armor:'armor-none',rig:'rig-none',belt:'belt-none',
    backpack:'backpack-none',medical:'medical-none',tactical:'tactical-none',utility:'utility-none'}};
  const look:WardrobeOptions={...w,styles:{...w.styles,headwear:'bare',armorStyle:'armor-bare',
