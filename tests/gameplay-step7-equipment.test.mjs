@@ -1,3 +1,4 @@
+import {memberCarriedPayload} from '../src/equipment-carried-burden.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {WEAPONS} from '../src/breach-combat.ts';
@@ -64,7 +65,7 @@ test('7.4 projected mobility equals deployment mobility in both campaign and Qui
  const roster=initialRoster(),op=roster.members[0],s=newSession();
  applyRosterIdentity(s,roster);
  const a=s.operators.find(a=>a.id===op.id);
- assert.equal(a.loadMovementScale,loadMovementScale(op.loadout,op.weaponConfiguration));
+ assert.equal(a.loadMovementScale,equipmentGameplaySummary(op.weapon,op.loadout,op.weaponConfiguration,.5,memberCarriedPayload(op)).mobility);
  const campaign=equipCampaignGear(newCampaign(42),'rook','armor','armor-carrier');
  const saved=readCampaign(JSON.stringify(campaign));
  assert.ok(saved);
@@ -72,7 +73,7 @@ test('7.4 projected mobility equals deployment mobility in both campaign and Qui
  assert.equal(person.loadout.slots.armor,'armor-carrier');
  const session=newSession(),actor=session.operators.find(a=>a.id==='rook');
  applyDeploymentInventory(actor,person);
- assert.equal(actor.loadMovementScale,equipmentGameplaySummary(person.weapon,person.loadout,person.weaponConfiguration,person.skills.handling).mobility);
+ assert.equal(actor.loadMovementScale,equipmentGameplaySummary(person.weapon,person.loadout,person.weaponConfiguration,person.skills.handling,memberCarriedPayload(person)).mobility);
  assert.ok(actor.loadMovementScale>=.72&&actor.loadMovementScale<=1);
 });
 test('7.6 handling proficiency affects manipulation, not equipment or ammunition ownership',()=>{
