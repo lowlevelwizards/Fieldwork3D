@@ -49,7 +49,7 @@ export function createEntryOrderHandler(port:OrderExecutionPort){
       if(a.actionTimer<MARK_SECONDS+field.accessSeconds)return true;
       if(!spendDeployedFieldItem(a,'chem-light')){failCurrentOrder(s,a,n,'MARKER UNAVAILABLE');return true;}
       markLocation(s.intel.information??=emptyInformation(),{id:s.nextEffectId++,authorId:a.id,at:s.seconds,p:a.p});
-      notify(s,a.name+' LOCATION MARKED');battleEvent(s,'interaction',a,a.p,'LOCATION MARKED');pop(a);return true;
+      notify(s,a.name+' LOCATION MARKED');battleEvent(s,'interaction',a,a.p,'LOCATION MARKED',{equipmentReceipt:{id:'chem-light',kind:'spent'}});pop(a);return true;
     }
     const door=s.doors.find(door=>door.id===n.doorId);
     const method=n.toolMethod;
@@ -134,7 +134,7 @@ export function createEntryOrderHandler(port:OrderExecutionPort){
       door.open?' · FORCED OPEN':
       method==='wedge'?' · SECURED':method==='unwedge'?(recovered?' · RECOVERED':' · REMOVED / NO CARRY SPACE'):
       ' · LATCH DAMAGED');
-    notify(s,door.id+' '+label);battleEvent(s,'door',a,doorCenter(door),door.id+' '+label);
+    notify(s,door.id+' '+label);battleEvent(s,'door',a,doorCenter(door),door.id+' '+label,method==='prepare-charge'?{equipmentReceipt:{id:'door-charge',kind:'spent'}}:method==='wedge'?{equipmentReceipt:{id:'wedge',kind:'spent'}}:method==='unwedge'&&recovered?{equipmentReceipt:{id:'wedge',kind:'recovered'}}:undefined);
     pop(a);return true;
   }
 
