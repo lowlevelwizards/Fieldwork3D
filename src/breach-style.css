@@ -4590,3 +4590,27 @@ html[data-fieldwork-render-recovery="floor-plan"] #tacticalRenderRecovery{displa
 @media(max-height:470px){
  .context-tools[data-layout="dock"] .context-more{max-height:86px}
 }
+
+/* UI1.2 review: history should not inflate desktop or operator cards.
+ * Scope is now a real grid row rather than a label hidden behind context. */
+.tactical-hud > #quickStates .quick-scope{
+ position:static;grid-column:1/-1;justify-self:end;max-width:100%;
+ padding:1px 4px;font-size:10px;line-height:1.1;overflow-wrap:anywhere
+}
+@media(min-width:760px){
+ .tactical-hud .bar .actions{
+  grid-template-columns:repeat(3,44px) 74px;grid-template-rows:minmax(44px,1fr)
+ }
+ .tactical-hud .bar .actions #back{grid-column:1;grid-row:1}
+ .tactical-hud .bar .actions #undo{grid-column:2;grid-row:1}
+ .tactical-hud .bar .actions #redo{grid-column:3;grid-row:1}
+ .tactical-hud .bar .actions #play{grid-column:4;grid-row:1}
+}
+@media(max-width:650px){
+ .tactical-hud .bar .unit{
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:14px 3px 11px 9px;
+  gap:2px;padding:3px 5px;min-height:49px;
+ }
+ .tactical-hud .bar .unit .unit-execution{grid-column:1;grid-row:4}
+}
