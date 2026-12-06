@@ -4,6 +4,10 @@ on:
     paths:
       - 'scripts/audit-ut8-gameplay.mjs'
       - 'scripts/smoke-ut8-player-journey.mjs'
+      - 'scripts/smoke-ut8-preparation.mjs'
+      - 'src/ui/quick-play-configurator.ts'
+      - 'src/ui/campaign-pre-go-prep.ts'
+      - 'src/ui/equipment-readiness-panel.ts'
       - 'index.html'
       - 'src/breach-style.css'
       - 'scripts/verification/ut8-*.mjs'
@@ -60,8 +64,13 @@ jobs:
           node -e "const r=require('./reports/ut8-presentation/census.json'); console.log(JSON.stringify({controls:r.staticControls.length,contexts:r.contexts.map(x=>({id:x.id,count:x.count,counts:x.counts,disabled:x.disabled})),sourceWitnesses:r.sourceWitnesses}));"
       - name: Record browser interactions
         run: node scripts/smoke-ut8-player-journey.mjs
+      - name: Record preparation experience
+        if: ${{ !cancelled() }}
+        run: node scripts/smoke-ut8-preparation.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ut8-presentation-evidence
-          path: reports/ut8-presentation/
+          path: |
+            reports/ut8-presentation/
+            reports/ut8-preparation/
