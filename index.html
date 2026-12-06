@@ -25,7 +25,6 @@
 <div class="guidance" id="hint" role="status" aria-live="polite" hidden>Tap the floor to move · Select a waypoint for LOOK or WATCH</div>
 <!-- Legacy command hooks remain for internal shortcuts; this drawer is intentionally retired. -->
 <section id="advancedOrders" hidden aria-hidden="true">
-  <button id="undo" type="button" title="Undo the last planning edit">UNDO</button>
   <button id="wait" type="button">WAIT</button>
   <button id="reload" type="button">RELOAD</button>
   <button id="loadout" type="button" title="Cycle selected operator weapon">WEAPON</button>
@@ -229,8 +228,9 @@
     </button>
   </div>
   <div class="actions">
-    <button id="back" type="button" aria-label="Remove last pending order" title="Remove last pending order"></button>
-    <button id="redo" type="button" aria-label="Redo last planning edit" title="Redo last planning edit"></button>
+    <button id="back" type="button" aria-label="Remove last pending order" title="Remove last pending order"><span class="history-label">REMOVE</span></button>
+    <button id="undo" type="button" aria-label="Undo last planning edit" title="Undo last planning edit"><span class="history-label">UNDO</span></button>
+    <button id="redo" type="button" aria-label="Redo last planning edit" title="Redo last planning edit"><span class="history-label">REDO</span></button>
     <button id="play" type="button" class="play" aria-label="Execute plan">GO</button>
   </div>
 </nav>
