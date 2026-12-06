@@ -3,10 +3,10 @@
  * No live gameplay instrumentation, hidden-state disclosure or new authority. */
 import {performance} from 'node:perf_hooks';
 import {pathToFileURL} from 'node:url';
-import {newSession,team,planMove,toggling,stepSession,debrief,completeSceneHandover,planCivilianInteraction} from '../src/breach-game.ts';
+import {newSession,team,enemies,planMove,toggling,stepSession,debrief,completeSceneHandover,planCivilianInteraction,planSuspectRestraint,planSuspectEscort,planInformationMarker} from '../src/breach-game.ts';
 import {activateSite} from '../src/breach-core.ts';
 import {generateSite} from '../src/breach-site.ts';
-import {deployedTeam,requestSceneHandover,requestWithdrawal} from '../src/breach-operation-outcomes.ts';
+import {deployedTeam,requestSceneHandover,requestWithdrawal,deriveOperationOutcome} from '../src/breach-operation-outcomes.ts';
 import {executionStatus} from '../src/breach-execution-state.ts';
 import {initialRoster,applyRosterIdentity,recordRosterMission} from '../src/breach-roster.ts';
 import {newCampaign,acceptContract,resolveOperation,readCampaign,tacticalSlotOperator} from '../src/campaign-state.ts';
@@ -32,17 +32,19 @@ const equipment=a=>({id:a.id,field:field(a),medical:a.medicalSupplies?{...a.medi
 function runner(s){
  const evidence=newEvidence(),recorder=new MissionRecorder();
  const issued=deployedTeam(s).map(equipment);
+ let ticks=0;
+ evidence.stage(s.seconds,s.mission,s.phase);
  recorder.capture(s,true);
- const attempt=(label,actor,fn)=>{const accepted=fn();evidence.attempt(label,actor,accepted);return accepted;};
+ const attempt=(label,actor,fn)=>{const accepted=fn();evidence.attempt(label,actor,accepted,s.seconds,s.mission);return accepted;};
  const move=(a,p,label='move')=>attempt(label,a.id,()=>planMove(s,a.id,p));
- const go=()=>{if(s.phase==='planning'){toggling(s);evidence.attempt('GO','squad',s.phase==='running');}};
- const pause=()=>{if(s.phase==='running'){toggling(s);evidence.attempt('PAUSE','squad',s.phase==='planning');}};
+ const go=()=>{if(s.phase==='planning'){toggling(s);evidence.attempt('GO','squad',s.phase==='running',s.seconds,s.mission);evidence.stage(s.seconds,s.mission,s.phase);}};
+ const pause=()=>{if(s.phase==='running'){toggling(s);evidence.attempt('PAUSE','squad',s.phase==='planning',s.seconds,s.mission);evidence.stage(s.seconds,s.mission,s.phase);}};
  const run=(maxTicks,stop=()=>false)=>{
   go();
   for(let i=0;i<maxTicks&&s.phase==='running'&&!stop();i++){
    const before=deployedTeam(s).map(actorWitness);
    const statuses=team(s).map(a=>executionStatus(a,{phase:s.phase,doors:s.doors,peers:team(s)}));
-   const start=performance.now();stepSession(s,TICK);const ms=performance.now()-start;
+   const start=performance.now();stepSession(s,TICK);ticks++;const ms=performance.now()-start;
    evidence.sample({before,after:deployedTeam(s).map(actorWitness),statuses,ms,at:s.seconds,mission:s.mission,phase:s.phase});
    recorder.capture(s);
   }
@@ -50,15 +52,18 @@ function runner(s){
  const finish=()=>{
   recorder.capture(s,true);
   const own=deployedTeam(s),stats=terminal(s)?debrief(s):null;
+  evidence.stage(s.seconds,s.mission,s.phase);
+  const outcome=stats?.operationOutcome;
+  const accountability=outcome?{extracted:outcome.extractedOperatorIds,evacuated:outcome.evacuatedCasualtyIds,leftBehind:outcome.leftBehindOperatorIds,livingLeftBehind:own.filter(a=>a.health>0&&outcome.leftBehindOperatorIds.includes(a.id)).map(a=>a.id),handedOver:stats.handoverCompleted?own.filter(a=>a.deathAt==null).map(a=>a.id):[],deceased:own.filter(a=>a.deathAt!=null).map(a=>a.id)}:null;
   return {...evidence.finish(),phase:s.phase,mission:s.mission,terminal:terminal(s),
-   pending:own.map(a=>({id:a.id,orders:a.plan.map(n=>({id:n.id,kind:n.kind})),health:a.health})),
+   accountability,pending:own.map(a=>({id:a.id,orders:a.plan.map(n=>({id:n.id,kind:n.kind})),health:a.health})),
    issued,remaining:own.map(equipment),receipts:equipmentUseReceipts(s.battleEvents,new Set(own.map(a=>a.id))),
    replay:{frames:recorder.frames.length,events:recorder.events.length},
    missionResult:stats?{outcome:stats.operationOutcome,grade:stats.grade,casualties:stats.casualties,
     civilianInjured:stats.civilianInjured,civilianDown:stats.civilianDown,interventions:stats.interventionCounts,
     handover:stats.handoverCompleted}:null};
  };
- return {move,attempt,go,pause,run,finish};
+ return {move,attempt,go,pause,run,finish,get ticks(){return ticks;}};
 }
 // Explicit empty fixture. Does not pretend to reproduce contested operations.
 const quietSite=(withdraw=false)=>({seed:8101,name:'UT8 clear journey fixture',layout:'corridor',
@@ -137,7 +142,8 @@ export function controlledJourney(mode='quick',withdraw=false){
      flashUsed:report.receipts.filter(x=>x.id==='flashbang'&&x.kind==='spent').reduce((n,x)=>n+x.quantity,0)});
     continuation={kind:'campaign-domain-probe',template:mode,contractAccepted:true,activeBefore:campaign.activeContractId,
      activeAfter:next.activeContractId??null,dayBefore:campaign.day,dayAfter:next.day,
-     saveReadable:!!readCampaign(JSON.stringify(next)),fundsBefore:campaign.funds,fundsAfter:next.funds};
+     saveReadable:!!readCampaign(JSON.stringify(next)),fundsBefore:campaign.funds,fundsAfter:next.funds,
+     careerDisposition:pairs.map(([a,id])=>{const op=next.operators.find(o=>o.id===id);return {slot:a.id,id,status:op?.status??null,missing:!!op?.missingSinceOperationId,confirmedDeath:!!op?.confirmedDeathOperationId};})};
    }
   }
   return {stratum:'controlled-empty',mode,withdraw,seed:8101,report,continuation,
@@ -165,6 +171,64 @@ export function personnelProbe(){
    limitations:['Authored compliant civilian fixture; no live discovery or contested encounter.']};
  }finally{activateSite(null);}
 }
+// Controlled mission journeys have authored initial conditions, but all
+// action, objective and extraction transitions must be earned through GO.
+export function objectiveJourney(kind){
+ const site=quietSite(false);
+ if(kind==='capture')site.enemies=[pt(315,200)];
+ if(kind==='hold')site.objective=pt(420,200);
+ const s=newSession(0,8101,'full-view','small',kind,site,{enableCivilians:kind==='rescue'});
+ try{
+  applyRosterIdentity(s,initialRoster());
+  for(const a of team(s))a.firePolicy='hold';
+  const a=team(s)[0];
+  let subject=null;
+  if(kind==='rescue'){
+   subject=createCivilian({id:'civ:ut8:rescue',role:'visitor',persona:'steady',activity:'idle',
+    position:pt(315,200),heading:0,roomId:'r',appearanceSeed:8,isRescueTarget:true});
+   subject.state='routine';s.civilians=[subject];s.rescue={p:{...subject.p},following:null,trail:[]};
+  }
+  if(kind==='capture'){
+   subject=enemies(s).find(x=>x.id===s.captureTarget)??enemies(s)[0];
+   if(!subject)throw Error('capture fixture missing subject');
+   subject.surrendered=true;subject.restrained=false;subject.nav=[];
+   s.captureTarget=subject.id;
+  }
+  const r=runner(s);
+  if(kind==='hold')r.move(a,site.objective,'hold-position');
+  if(kind==='rescue')r.attempt('secure-rescue',a.id,()=>planCivilianInteraction(s,a.id,subject.id,'secure'));
+  if(kind==='capture')r.attempt('restrain-capture',a.id,()=>planSuspectRestraint(s,a.id,subject.id));
+  r.run(1200,()=>s.mission==='extract');
+  if(s.mission==='extract'&&!terminal(s)){
+   r.pause();
+   if(kind==='rescue')r.attempt('escort-rescue',a.id,()=>planCivilianInteraction(s,a.id,subject.id,'follow'));
+   if(kind==='capture')r.attempt('escort-capture',a.id,()=>planSuspectEscort(s,a.id,subject.id,'escort'));
+   r.move(a,s.scenario.extract,'exit');
+   r.run(1800);
+  }
+  return {stratum:'controlled-objective',kind,seed:8101,report:r.finish(),
+   observed:{subject:subject?.id??null,restrained:subject?.restrained??null,following:subject?.following??subject?.escortLeaderId??null,
+    holdTime:s.holdTime,events:s.battleEvents.filter(e=>e.meta?.action).map(e=>({action:e.meta.action,t:e.t,targetId:e.meta.targetId}))},
+   limitations:['Authored compliant/surrendered initial subjects; no contested discovery or surrender outcome.']};
+ }finally{activateSite(null);}
+}
+export function markerProbe(){
+ const s=newSession(0,8101,'full-view','small','hold',quietSite(true),{enableCivilians:false});
+ try{
+  let roster=initialRoster();
+  roster={...roster,members:roster.members.map((op,i)=>i?op:{...op,loadout:{...op.loadout,fieldInventory:{version:1,stacks:[{itemId:'chem-light',quantity:1,location:'rig'}]}}})};
+  applyRosterIdentity(s,roster);
+  const a=team(s)[0],r=runner(s);
+  const initial=field(a)['chem-light'];
+  r.attempt('mark-location',a.id,()=>planInformationMarker(s,a.id));
+  r.run(240,()=>a.plan.length===0);
+  r.pause();
+  const remaining=field(a)['chem-light'];
+  r.attempt('depleted-marker',a.id,()=>planInformationMarker(s,a.id));
+  return {stratum:'controlled-utility',kind:'chem-light',seed:8101,report:r.finish(),
+   observed:{initial,remaining,markers:s.intel.information?.markers?.length??0},limitations:['One controlled opportunity; no evidence of comparative player benefit.']};
+ }finally{activateSite(null);}
+}
 export const MATRIX=[
  {seed:11,mission:'clear',archetype:'house'},
  {seed:12,mission:'intel',archetype:'retail'},
@@ -187,15 +251,25 @@ export function generatedProbe(spec,profile='standard'){
   })};
   applyRosterIdentity(s,roster);
   const a=team(s)[0],r=runner(s);
-  // Explicit omniscient offline waypoint probe. This is NOT a player-visible
-  // hint or a solved mission; record refusals and unresolved outcomes honestly.
-  r.move(a,s.scenario.objective,'objective-probe');
-  r.run(900,()=>s.mission==='extract'||a.plan.length===0);
-  if(!terminal(s)){
-   r.pause();
-   if(s.mission==='extract')r.move(a,s.scenario.extract,'exit-probe');
-   else if(a.health>0&&a.plan.length===0)r.move(a,s.scenario.objective,'retry-probe');
-   r.run(900);
+  // Offline full-view waypoint probe. React to actual mission stage changes
+  // throughout one bounded budget; never force objective/custody or terminal state.
+  const decisions=new Set();
+  const budget=3600;
+  while(!terminal(s)&&r.ticks<budget&&a.health>0){
+   const stage=s.mission;
+   if(s.phase==='planning'||!a.plan.length){
+    r.pause();
+    const label=stage==='extract'?'exit-probe':'objective-probe';
+    const key=stage+':'+a.id;
+    if(!decisions.has(key)&&(!a.plan.length||stage==='extract')){
+     decisions.add(key);
+     r.move(a,stage==='extract'?s.scenario.extract:s.scenario.objective,label);
+    }
+   }
+   // A new mission stage triggers another planning opportunity even if
+   // the previous MOVE has finished or the hold timer completed late.
+   r.run(Math.min(180,budget-r.ticks),()=>s.mission!==stage||a.health<=0);
+   if(!terminal(s)&&s.mission!==stage)r.pause();
   }
   return {stratum:'generated-bounded-route',...spec,actualArchetype:site.archetype,profile,report:r.finish(),
    limitations:['Full-view offline objective waypoint, not representative human play.','Bounded route probe; no forced mission completion, no scripted combat or personnel solution.']};
@@ -206,8 +280,8 @@ export function audit({quick=false}={}){
  const withdrawal=controlledJourney('quick',true);
  const generated=(quick?MATRIX.slice(0,1):MATRIX).flatMap(spec=>
   (quick?['standard']:['light','standard','loaded','shield']).map(profile=>generatedProbe(spec,profile)));
- return {schema:1,label:'UT8 source census and bounded fixed-clock evidence',census:featureCensus(),
-  controlled:[...controlled,withdrawal],personnel:personnelProbe(),generated,
+ return {schema:2,label:'UT8 source census and bounded fixed-clock evidence',census:featureCensus(),
+  controlled:[...controlled,withdrawal],personnel:personnelProbe(),objectives:['hold','rescue','capture'].map(objectiveJourney),utilities:[markerProbe()],generated,
   coverage:{browser:'not run',physicalDevice:'not run',renderPerformance:'not measured',fullContestedJourneys:'not established',
    utilityOpportunityDenominators:'not established',campaignAdapterParity:'not established'}};
 }
