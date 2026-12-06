@@ -30,5 +30,7 @@ export function presentationCensus(){
   advancedCollapsed:palette.includes("choice.group==='advanced'?'primary':choice.group"),
   dockPrimary:palette.includes('buckets.primary;'),
   genericFlashPreview:frame.includes("flashMode?'flash'")&&preview.includes('FLASH · TARGET'),
+  typedThrowablePreview:frame.includes("throwableItem==='flashbang'?'flash':throwableItem")&&preview.includes('SMOKE · TARGET')&&preview.includes('FRAG · TARGET'),
+  contextualDisclosure:palette.includes('partitionContextActions(actions,')&&palette.includes('context-more-toggle'),
  },limitations:['Static markup excludes generated controls.','Option projections exercise actual pure action-choice function but do not establish live eligibility, reachability, or visible layout.']};
 }
