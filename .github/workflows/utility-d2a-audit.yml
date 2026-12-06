@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'scripts/audit-ut8-gameplay.mjs'
+      - 'scripts/smoke-ut8-player-journey.mjs'
+      - 'index.html'
+      - 'src/breach-style.css'
       - 'scripts/verification/ut8-*.mjs'
       - 'tests/utility-ut8-*.test.mjs'
       - '.github/workflows/utility-d2a-audit.yml'
@@ -25,7 +28,7 @@ jobs:
           node-version: '22'
       - id: install
         run: npm install --no-audit --no-fund
-      - run: node --experimental-strip-types --test tests/utility-ut8-audit-contract.test.mjs tests/utility-ut8-journey.test.mjs tests/utility-c1-personnel.test.mjs tests/utility-d1-economy.test.mjs tests/ei-reach-readability.test.mjs tests/passive-personnel-passage.test.mjs tests/utility-b3-information.test.mjs tests/utility-b2-entry.test.mjs tests/utility-c2-shield-foundation.test.mjs tests/equipment-22-04-treatment.test.mjs tests/utility-ut8-lighting.test.mjs tests/l1-2-physical-power-controls.test.mjs tests/l1-4-flashlight-usability.test.mjs tests/l1-5-night-vision.test.mjs tests/utility-b1-foundation.test.mjs tests/utility-b1-integration.test.mjs
+      - run: node --experimental-strip-types --test tests/utility-ut8-audit-contract.test.mjs tests/utility-ut8-journey.test.mjs tests/utility-c1-personnel.test.mjs tests/utility-d1-economy.test.mjs tests/ei-reach-readability.test.mjs tests/passive-personnel-passage.test.mjs tests/utility-b3-information.test.mjs tests/utility-b2-entry.test.mjs tests/utility-c2-shield-foundation.test.mjs tests/equipment-22-04-treatment.test.mjs tests/utility-ut8-lighting.test.mjs tests/l1-2-physical-power-controls.test.mjs tests/l1-4-flashlight-usability.test.mjs tests/l1-5-night-vision.test.mjs tests/utility-b1-foundation.test.mjs tests/utility-b1-integration.test.mjs tests/utility-ut8-presentation.test.mjs
       - run: npm run build
       - name: Record offline operation evidence
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
@@ -38,3 +41,27 @@ jobs:
         with:
           name: ut8-gameplay-evidence
           path: reports/ut8-gameplay.json
+
+  presentation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - name: Record source presentation census
+        run: |
+          mkdir -p reports/ut8-presentation
+          node --experimental-strip-types --input-type=module -e "import {presentationCensus} from './scripts/verification/ut8-presentation-census.mjs'; console.log(JSON.stringify(presentationCensus(),null,2))" > reports/ut8-presentation/census.json
+          node -e "const r=require('./reports/ut8-presentation/census.json'); console.log(JSON.stringify({controls:r.staticControls.length,contexts:r.contexts.map(x=>({id:x.id,count:x.count,counts:x.counts,disabled:x.disabled})),sourceWitnesses:r.sourceWitnesses}));"
+      - name: Record browser interactions
+        run: node scripts/smoke-ut8-player-journey.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ut8-presentation-evidence
+          path: reports/ut8-presentation/
