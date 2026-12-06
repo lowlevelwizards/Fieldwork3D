@@ -31,3 +31,14 @@ No automatic utility rating from receipt count, action duration, or static comma
 - Palette currently collapses advanced choices into primary in floating and dock modes; zero quantities for several optional actions are suppressed upstream, while flash remains disabled and visible. Treat these as source findings pending browser verification.
 - Readiness uses per-member facts but aggregate text presentation. Prioritize compact capability presentation and distinct unavailable/reserved/depleted states.
 - No new production behavior, balance, equipment effects or visibility authority in this audit pass.
+
+## Final automated checkpoint: 47676681227 (df54e67)
+173/173 focused tests, production build, all four UT8 jobs and primary workflows passed. 46 offline cases (42 capability/journey probes + 4 paired arms), 67/68 tactical observations, 33/33 prep checks. Legacy door fixture unresolved; V3 narrow rank-fold recorded original exit 1, independently required V5 passed. Standalone Campaign preparation, contextual Studio, replay continuity and isolated handover hit targets passed. Physical device and genuine full live terminal campaign journey remain unverified.
+| Family | Final additional evidence | Remaining |
+| --- | --- | --- |
+| Medical | Matched 600 ticks per arm; 0.0900 vs 0.0258 bloodLoss, stabilization only treated, health unchanged, one spent receipt | Contested use and treatment UI usability |
+| Inspection | Matched 240 ticks per arm; 0 vs 1 reports, door unchanged | Decision usefulness beyond report count |
+| Portable light / monocular | Actual prepare, generate, activate, deactivate across three viewports | Real dark-scene perception and physical devices |
+| Armor/shield | 5 matched seed/mission groups, 4 profiles, burden/mobility/route outcomes | Protective value and balance, not established |
+| Others | Prior capability/contract results preserved | Broader matched contributions, player judgment and actual opportunity denominators |
+Expanded economy contracts pass. No recommendation to change balance based solely on route counts. Automated audit deliverable closed; residual gates and implementation priorities in utility-d2a-final-assessment.md and utility-d2b-refinement-backlog.md. All changes are audit/verification/docs only.
