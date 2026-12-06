@@ -4614,3 +4614,34 @@ html[data-fieldwork-render-recovery="floor-plan"] #tacticalRenderRecovery{displa
  }
  .tactical-hud .bar .unit .unit-execution{grid-column:1;grid-row:4}
 }
+
+/* UI1.5 portrait: squad identification stays on one full-width row.
+ * History, execution and fitted devices share one separate touch row.
+ * No loss of health/ammo/status, no hidden or duplicated command buttons. */
+@media(max-width:650px) and (orientation:portrait){
+ .tactical-hud .bar{display:flex;flex-wrap:wrap;gap:4px;align-items:stretch}
+ .tactical-hud .bar .units{
+  flex:0 0 100%;width:100%;min-width:0;display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;
+ }
+ .tactical-hud .bar .unit{
+  grid-template-columns:minmax(0,1fr);grid-template-rows:14px 3px 11px 9px;
+  gap:2px;padding:3px 4px;min-height:49px;box-sizing:border-box
+ }
+ .tactical-hud .bar .unit .unit-execution{grid-column:1;grid-row:4}
+ .tactical-hud .bar .actions{
+  flex:1 1 0;min-width:0;grid-template-columns:repeat(3,minmax(44px,1fr)) minmax(54px,1.3fr);
+  grid-template-rows:minmax(44px,1fr);gap:3px
+ }
+ .tactical-hud .bar .actions #back{grid-column:1;grid-row:1}
+ .tactical-hud .bar .actions #undo{grid-column:2;grid-row:1}
+ .tactical-hud .bar .actions #redo{grid-column:3;grid-row:1}
+ .tactical-hud .bar .actions #play{grid-column:4;grid-row:1;min-height:44px!important;flex-direction:row;gap:3px}
+ .tactical-hud .bar .actions #play .ui-icon{width:19px;height:19px}
+ .tactical-hud .bar .actions :is(#back,#undo,#redo){min-height:44px!important}
+ .tactical-hud .bar :is(.field-light-control,.field-nvg-control){
+  flex:0 0 44px;min-width:44px;max-width:44px;min-height:44px!important;
+  box-sizing:border-box;
+ }
+ .tactical-hud .quick-states{box-sizing:border-box;padding:3px;gap:3px}
+}
