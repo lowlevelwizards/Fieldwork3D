@@ -24,13 +24,13 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-audit --no-fund
-      - run: node --experimental-strip-types --test tests/utility-ut8-audit-contract.test.mjs tests/utility-ut8-journey.test.mjs tests/utility-c1-personnel.test.mjs tests/utility-d1-economy.test.mjs
+      - run: node --experimental-strip-types --test tests/utility-ut8-audit-contract.test.mjs tests/utility-ut8-journey.test.mjs tests/utility-c1-personnel.test.mjs tests/utility-d1-economy.test.mjs tests/ei-reach-readability.test.mjs tests/passive-personnel-passage.test.mjs tests/utility-b3-information.test.mjs
       - run: npm run build
       - name: Record offline operation evidence
         run: |
           mkdir -p reports
           node --experimental-strip-types scripts/audit-ut8-gameplay.mjs > reports/ut8-gameplay.json
-          node -e "const r=require('./reports/ut8-gameplay.json'); for(const x of [...r.controlled,r.personnel,...r.generated]) console.log(JSON.stringify({stratum:x.stratum,mode:x.mode,seed:x.seed,profile:x.profile,phase:x.report.phase,mission:x.report.mission,ticks:x.report.ticks,outcomes:x.report.outcomeCounts,issues:x.report.issues.length,continuation:x.continuation}));"
+          node -e "const r=require('./reports/ut8-gameplay.json'); for(const x of [...r.controlled,r.personnel,...r.objectives,...r.utilities,...r.generated]) console.log(JSON.stringify({stratum:x.stratum,mode:x.mode,kind:x.kind,seed:x.seed,profile:x.profile,phase:x.report.phase,mission:x.report.mission,ticks:x.report.ticks,outcomes:x.report.outcomeCounts,issues:x.report.issues.length,accountability:x.report.accountability,receipts:x.report.receipts,observed:x.observed,continuation:x.continuation}));"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
