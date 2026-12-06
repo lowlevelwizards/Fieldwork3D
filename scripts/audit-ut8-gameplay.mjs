@@ -6,7 +6,7 @@ import {pathToFileURL} from 'node:url';
 import {newSession,team,enemies,planMove,toggling,stepSession,debrief,completeSceneHandover,planCivilianInteraction,planSuspectRestraint,planSuspectEscort,planInformationMarker} from '../src/breach-game.ts';
 import {activateSite} from '../src/breach-core.ts';
 import {generateSite} from '../src/breach-site.ts';
-import {deployedTeam,requestSceneHandover,requestWithdrawal,deriveOperationOutcome} from '../src/breach-operation-outcomes.ts';
+import {deployedTeam,requestSceneHandover,requestWithdrawal} from '../src/breach-operation-outcomes.ts';
 import {executionStatus} from '../src/breach-execution-state.ts';
 import {initialRoster,applyRosterIdentity,recordRosterMission} from '../src/breach-roster.ts';
 import {newCampaign,acceptContract,resolveOperation,readCampaign,tacticalSlotOperator} from '../src/campaign-state.ts';
@@ -257,14 +257,11 @@ export function generatedProbe(spec,profile='standard'){
   const budget=3600;
   while(!terminal(s)&&r.ticks<budget&&a.health>0){
    const stage=s.mission;
-   if(s.phase==='planning'||!a.plan.length){
-    r.pause();
-    const label=stage==='extract'?'exit-probe':'objective-probe';
-    const key=stage+':'+a.id;
-    if(!decisions.has(key)&&(!a.plan.length||stage==='extract')){
-     decisions.add(key);
-     r.move(a,stage==='extract'?s.scenario.extract:s.scenario.objective,label);
-    }
+   const label=stage==='extract'?'exit-probe':'objective-probe';
+   const key=stage+':'+a.id;
+   if(!decisions.has(key)&&(!a.plan.length||stage==='extract')){
+    r.pause();decisions.add(key);
+    r.move(a,stage==='extract'?s.scenario.extract:s.scenario.objective,label);
    }
    // A new mission stage triggers another planning opportunity even if
    // the previous MOVE has finished or the hold timer completed late.
