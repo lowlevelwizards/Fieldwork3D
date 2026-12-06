@@ -1,0 +1,155 @@
+name: UT8 D2A gameplay audit
+on:
+  pull_request:
+    paths:
+      - 'scripts/audit-ut8-gameplay.mjs'
+      - 'scripts/smoke-ut8-player-journey.mjs'
+      - 'scripts/smoke-ut8-preparation.mjs'
+      - 'scripts/smoke-loadout-prep-l27.mjs'
+      - 'scripts/smoke-studio-unification.mjs'
+      - 'scripts/smoke-closeout-stage6.mjs'
+      - 'scripts/smoke-after-action-v3.mjs'
+      - 'scripts/verification/ut8-after-action-legacy.mjs'
+      - 'scripts/smoke-after-action-v5.mjs'
+      - 'src/breach-audio-event-cues.ts'
+      - 'src/breach-animation-quality.ts'
+      - 'scripts/audit-animation-a0.mjs'
+      - 'scripts/audit-animation-a2.mjs'
+      - 'scripts/smoke-d15-final-visual.mjs'
+      - 'scripts/verification/fow1-projection-browser.mjs'
+      - 'src/ui/quick-play-configurator.ts'
+      - 'src/ui/campaign-pre-go-prep.ts'
+      - 'src/ui/equipment-readiness-panel.ts'
+      - 'index.html'
+      - 'src/breach-style.css'
+      - 'scripts/verification/ut8-*.mjs'
+      - 'tests/utility-ut8-*.test.mjs'
+      - '.github/workflows/utility-d2a-audit.yml'
+      - 'src/breach-*.ts'
+      - 'src/equipment-*.ts'
+      - 'src/campaign-*.ts'
+      - 'src/ui/context-actions.ts'
+      - 'src/ui/tactical-*.ts'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - id: install
+        run: npm install --no-audit --no-fund
+      - run: node --experimental-strip-types --test tests/utility-ut8-audit-contract.test.mjs tests/utility-ut8-journey.test.mjs tests/utility-c1-personnel.test.mjs tests/utility-d1-economy.test.mjs tests/equipment-12-flash-supply.test.mjs tests/equipment-07-encumbrance.test.mjs tests/equipment-20-13-assembly-mass.test.mjs tests/equipment-mission-field-reconciliation.test.mjs tests/loadout-f5-campaign-squad-refill.test.mjs tests/ei-reach-readability.test.mjs tests/passive-personnel-passage.test.mjs tests/utility-b3-information.test.mjs tests/utility-b2-entry.test.mjs tests/utility-c2-shield-foundation.test.mjs tests/equipment-22-04-treatment.test.mjs tests/utility-ut8-lighting.test.mjs tests/l1-2-physical-power-controls.test.mjs tests/l1-4-flashlight-usability.test.mjs tests/l1-5-night-vision.test.mjs tests/utility-b1-foundation.test.mjs tests/utility-b1-integration.test.mjs tests/utility-ut8-presentation.test.mjs tests/utility-ut8-loadout-comparisons.test.mjs tests/utility-ut8-paired-utility.test.mjs tests/breach-audio-controller-step6.test.mjs tests/animation-ha9-interaction.test.mjs tests/animation-ha12-transport.test.mjs tests/ux2-order-previews.test.mjs tests/fog-generated-sight-parity.test.mjs tests/fog-interior-occlusion-regression.test.mjs
+      - run: npm run build
+      - name: Record offline operation evidence
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          mkdir -p reports
+          node --experimental-strip-types scripts/audit-ut8-gameplay.mjs > reports/ut8-gameplay.json
+          node -e "const r=require('./reports/ut8-gameplay.json'); for(const x of [...r.controlled,r.personnel,...r.objectives,...r.utilities,...r.generated]) console.log(JSON.stringify({stratum:x.stratum,mode:x.mode,kind:x.kind,seed:x.seed,profile:x.profile,phase:x.report.phase,mission:x.report.mission,ticks:x.report.ticks,outcomes:x.report.outcomeCounts,issues:x.report.issues.length,accountability:x.report.accountability,receipts:x.report.receipts,observed:x.observed,opportunities:x.opportunities,continuation:x.continuation})); for(const x of r.lighting) console.log(JSON.stringify({stratum:x.stratum,kind:x.kind,observed:x.observed}));"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ut8-gameplay-evidence
+          path: reports/ut8-gameplay.json
+
+  presentation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - name: Record source presentation census
+        run: |
+          mkdir -p reports/ut8-presentation
+          node --experimental-strip-types --input-type=module -e "import {presentationCensus} from './scripts/verification/ut8-presentation-census.mjs'; console.log(JSON.stringify(presentationCensus(),null,2))" > reports/ut8-presentation/census.json
+          node -e "const r=require('./reports/ut8-presentation/census.json'); console.log(JSON.stringify({controls:r.staticControls.length,contexts:r.contexts.map(x=>({id:x.id,count:x.count,counts:x.counts,disabled:x.disabled})),sourceWitnesses:r.sourceWitnesses}));"
+      - name: Record browser interactions
+        run: node scripts/smoke-ut8-player-journey.mjs
+      - name: Record preparation experience
+        if: ${{ !cancelled() }}
+        run: node scripts/smoke-ut8-preparation.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ut8-presentation-evidence
+          path: |
+            reports/ut8-presentation/
+            reports/ut8-preparation/
+
+  experience:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - name: Deterministic rig and temporal continuity witnesses
+        run: |
+          node --experimental-strip-types scripts/audit-animation-a0.mjs --out reports/ut8-experience/animation-a0.json > /tmp/ut8-animation-a0.log
+          node --experimental-strip-types scripts/audit-animation-a2.mjs --out reports/ut8-experience/animation-a2.json
+          node -e "const r=require('./reports/ut8-experience/animation-a0.json'); console.log(JSON.stringify({summary:r.summary,scenarios:r.scenarios.map(x=>({name:x.name,gripError:x.gripError,stockError:x.stockError,ankleGap:x.ankleGap,unreachableLegs:x.unreachableLegs,continuity:x.continuity}))}));"
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - name: Real custody and transport scene screenshots
+        run: node scripts/smoke-d15-final-visual.mjs
+      - name: Real fog projection and map disclosure witnesses
+        if: ${{ !cancelled() }}
+        run: node scripts/verification/fow1-projection-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ut8-experience-evidence
+          path: |
+            reports/ut8-experience/
+            artifacts/d15-final-visual/
+            artifacts/fow1/
+
+  continuity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - name: Campaign preparation component and physical carry
+        run: node scripts/smoke-loadout-prep-l27.mjs
+      - name: Studio integrated contextual draft and persistence
+        if: ${{ !cancelled() }}
+        run: node scripts/smoke-studio-unification.mjs
+      - name: Tactical replay, restart and handover hit-target fixture
+        if: ${{ !cancelled() }}
+        run: node scripts/smoke-closeout-stage6.mjs
+      - name: After Action legacy strict result and known narrow-layout finding
+        if: ${{ !cancelled() }}
+        run: node scripts/verification/ut8-after-action-legacy.mjs
+      - name: Current After Action compact presentation and replay summary
+        if: ${{ !cancelled() }}
+        run: node scripts/smoke-after-action-v5.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ut8-continuity-evidence
+          path: |
+            reports/loadout-prep-*
+            studio-unification-captures/
+            artifacts/closeout-stage6/
+            artifacts/after-action-v3/
+            artifacts/after-action-v5/
+            reports/ut8-continuity/

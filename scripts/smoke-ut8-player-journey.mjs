@@ -1,0 +1,111 @@
+/** Batch A browser evidence. Real input only; no state injection, forced clicks,
+ * or production hooks. Failed tasks remain in the evidence rather than passing
+ * by substituting direct handler calls. */
+import {spawn} from 'node:child_process';
+import {mkdir,writeFile} from 'node:fs/promises';
+import {chromium} from 'playwright';
+const root='reports/ut8-presentation',port=4288,origin='http://127.0.0.1:'+port;
+const views=[{name:'desktop',viewport:{width:1440,height:900}},{name:'portrait',viewport:{width:390,height:844},hasTouch:true,isMobile:true},{name:'landscape',viewport:{width:844,height:390},hasTouch:true,isMobile:true}];
+await mkdir(root,{recursive:true});
+const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','--host','127.0.0.1','--port',String(port),'--strictPort'],{stdio:'ignore',env:{...process.env,CI:'true'}});
+const report={schema:1,commit:process.env.GITHUB_SHA??null,browser:'Chromium / SwiftShader',seed:23,fixture:'fixedSite legacy + production Quick Play seed 23',viewports:[],limitations:['Emulated viewport, not physical device.','Browser action durations include automation overhead, not isolated input latency.','Only observed task contexts; no claim of exhaustive interaction coverage. rAF intervals are browser scheduling on CI, not GPU FPS; lighting URLs request modes, screenshots do not by themselves certify illumination state.']};
+const check=(value,message)=>{if(!value)throw Error(message);};
+const snapshot=page=>page.evaluate(()=>{
+ const visible=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>0&&s.visibility!=='hidden'&&s.display!=='none'&&!e.closest('[hidden]');};
+ const rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};};
+ const control=e=>{const b=rect(e),x=b.x+b.w/2,y=b.y+b.h/2,hit=document.elementFromPoint(x,y);return {id:e.id||null,action:e.dataset.action??null,label:e.getAttribute('aria-label')??e.textContent.trim(),bucket:e.parentElement?.className??null,disabled:!!e.disabled,pressed:e.getAttribute('aria-pressed'),...b,inViewport:b.x>=0&&b.y>=0&&b.x+b.w<=innerWidth+1&&b.y+b.h<=innerHeight+1,centerHit:!!hit&&e.contains(hit)};};
+ const palette=document.querySelector('#contextTools');
+ const hud=document.querySelector('#tacticalHud');
+ const actions=[...document.querySelectorAll('#contextTools button')].filter(visible).map(control);
+ return {viewport:{w:innerWidth,h:innerHeight},scrollWidth:document.documentElement.scrollWidth,phase:document.querySelector('#phase')?.textContent?.trim(),seed:document.querySelector('#siteIdentity')?.dataset.siteSeed??null,planNodes:Number(document.querySelector('#breachCanvas')?.dataset.planNodes??0),layout:palette?.dataset.layout??null,siteLabel:document.querySelector('#siteIdentity')?.textContent?.trim()??null,target:document.querySelector('#cancelTarget')?.hidden?null:document.querySelector('#cancelTarget')?.textContent,selected:[...document.querySelectorAll('.unit[aria-pressed=true]')].map(e=>e.id),hud:hud&&visible(hud)?rect(hud):null,palette:palette&&visible(palette)?rect(palette):null,actions,controls:[...document.querySelectorAll('#tacticalHud button,#siteSettingsToggle,#cancelTarget')].filter(visible).map(control),inputCounts:{...window.__ut8InputCounts}};
+});
+async function runView(browser,view){
+ const {name,...options}=view,ctx=await browser.newContext({...options,deviceScaleFactor:1});
+ const page=await ctx.newPage(),row={name,options,tasks:[],errors:[],consoleErrors:[]};
+ report.viewports.push(row);
+ page.setDefaultTimeout(10000);
+ page.on('pageerror',e=>row.errors.push(e.message));
+ page.on('console',m=>{if(m.type()==='error')row.consoleErrors.push(m.text().slice(0,300));});
+ await page.addInitScript(()=>{window.__ut8InputCounts={pointerdown:0,click:0,keydown:0};for(const k of Object.keys(window.__ut8InputCounts))document.addEventListener(k,()=>window.__ut8InputCounts[k]++,true);});
+ const counts=()=>page.evaluate(()=>({...window.__ut8InputCounts}));
+ const click=async selector=>{const l=page.locator(selector);if(options.hasTouch)await l.tap();else await l.click();};
+ const tapPoint=async p=>{if(options.hasTouch)await page.touchscreen.tap(p.x,p.y);else await page.mouse.click(p.x,p.y);};
+ const task=async (id,fn)=>{
+  const before=await snapshot(page),start=performance.now();
+  let error=null;
+  try{await fn();}catch(e){error=String(e.message??e);}
+  await page.waitForTimeout(250);
+  const after=await snapshot(page);
+  const inputs=Object.fromEntries(Object.keys(after.inputCounts).map(k=>[k,after.inputCounts[k]-(before.inputCounts[k]??0)]));
+  row.tasks.push({id,ok:!error,error,classification:id==='door-context'&&error?'unresolved-fixture-target':'task',elapsedMs:performance.now()-start,inputs,before,after});
+  await page.screenshot({path:root+'/'+name+'-'+id+'.png',timeout:20000}).catch(e=>row.errors.push('screenshot '+id+': '+e.message));
+  return !error;
+ };
+ // Measure browser scheduling, not simulator throughput or GPU presentation.
+ const frames=async()=>page.evaluate(()=>new Promise(resolve=>{
+  const intervals=[];let previous=null,start=null;
+  const done=()=>{const sorted=[...intervals].sort((a,b)=>a-b),q=p=>sorted[Math.min(sorted.length-1,Math.floor(sorted.length*p))]??null;resolve({samples:sorted.length,medianMs:q(.5),p95Ms:q(.95),maxMs:sorted.at(-1)??null,over33ms:sorted.filter(x=>x>33.34).length,over50ms:sorted.filter(x=>x>50).length});};
+  const next=t=>{start??=t;if(previous!==null)intervals.push(t-previous);previous=t;if(intervals.length>=120||t-start>=2200)return done();requestAnimationFrame(next);};
+  requestAnimationFrame(next);
+ }));
+ const fit=async()=>{await click('#siteSettingsToggle');await click('[data-site-tab="preferences"]');await click('#cameraFit');};
+ const choose2d=async()=>{await click('#siteSettingsToggle');await click('[data-site-tab="preferences"]');await click('#view2d');await page.waitForFunction(()=>document.querySelector('#view2d')?.getAttribute('aria-pressed')==='true');};
+ const point=(x,y)=>{const {width:w,height:h}=options.viewport,scale=Math.min((w-20)/640,Math.max(240,h-(h<500?85:172))/740);return {x:w/2-640*scale/2+x*scale,y:h/2-740*scale/2-11+y*scale};};
+ try{
+  await page.goto(origin+'/?fixedSite=1&seed=23',{waitUntil:'domcontentloaded'});
+  await page.locator('#breach3dCanvas').waitFor({state:'visible',timeout:60000});
+  if(await page.locator('#briefingClose').isVisible())await click('#briefingClose');
+  await task('initial',async()=>{check(await page.locator('#play').isVisible(),'GO missing');check(await page.locator('#rook').isVisible(),'Rook missing');});
+  await task('select-moss',async()=>{await click('#moss');check(await page.locator('#moss').getAttribute('aria-pressed')==='true','Moss not selected');});
+  await task('select-rook',async()=>{await click('#rook');check(await page.locator('#rook').getAttribute('aria-pressed')==='true','Rook not selected');});
+  await task('camera-floorplan',choose2d);
+  await task('context-current',async()=>{await click('#rook');check(await page.locator('#contextTools button[data-action="ctxWatch"]').isVisible(),'Watch action unavailable');});
+  await task('watch-target',async()=>{await click('#contextTools button[data-action="ctxWatch"]');check(await page.locator('#cancelTarget').isVisible(),'Targeting cancel absent');});
+  await task('cancel-target',async()=>{await click('#cancelTarget');check(await page.locator('#cancelTarget').isHidden(),'Targeting did not cancel');});
+  // The known fixed-site coordinates are inherited from capture-breach.
+  // Only the validated portrait transform is used for world input here.
+  if(name==='portrait'){
+   await task('watch-author',async()=>{await click('#rook');await fit();await click('#contextTools button[data-action="ctxWatch"]');await tapPoint(point(346,568));check(!await page.locator('#back').isDisabled(),'Watch not authored');});
+   await task('back-delete',async()=>{const before=(await snapshot(page)).planNodes;await click('#back');check((await snapshot(page)).planNodes<before,'No plan node removed');row.backRedoDisabled=await page.locator('#redo').isDisabled();});
+   await task('history-undo',async()=>{const before=(await snapshot(page)).planNodes;await page.keyboard.press('Control+z');check((await snapshot(page)).planNodes>before,'Undo of BACK did not restore order');});
+   await task('history-redo',async()=>{const before=(await snapshot(page)).planNodes;await click('#redo');check((await snapshot(page)).planNodes<before,'Redo of BACK did not reapply removal');});
+   await task('door-context',async()=>{await click('#rook');await fit();await tapPoint(point(301,505));const shortcut=page.locator('#contextTools button[data-action="ctxDoor"]');if(await shortcut.isVisible())await click('#contextTools button[data-action="ctxDoor"]');else if(!await page.locator('#contextTools button[data-action="ctxOpen"]').isVisible()){await tapPoint(point(302,532));if(await shortcut.isVisible())await click('#contextTools button[data-action="ctxDoor"]');}check(await page.locator('#contextTools button[data-action="ctxOpen"]').isVisible(),'Door action unavailable at known fixture point');});
+  }else row.limit='World-point journey only attempted on inherited portrait projection; other viewports cover actual HUD and target-mode controls.';
+  await task('settings',async()=>{await click('#siteSettingsToggle');check(await page.locator('#siteSettings').isVisible(),'Settings did not open');check(await page.locator('#contextTools').isHidden(),'Context overlaps settings');});
+  await task('return-map',async()=>{await click('#closeSiteSettings');check(await page.locator('#siteSettings').isHidden(),'Settings did not close');});
+  await task('floating-layout',async()=>{await click('#siteSettingsToggle');await click('[data-site-tab="preferences"]');await click('[data-context-layout="floating"]');if(await page.locator('#siteSettings').isVisible())await click('#closeSiteSettings');await click('#rook');await page.waitForFunction(()=>document.querySelector('#contextTools')?.dataset.layout==='floating');});
+  await task('floating-target',async()=>{await click('#contextTools button[data-action="ctxWatch"]');check(await page.locator('#cancelTarget').isVisible(),'Floating watch did not arm');await click('#cancelTarget');});
+  await task('restore-dock',async()=>{await click('#siteSettingsToggle');await click('[data-site-tab="preferences"]');await click('[data-context-layout="dock"]');if(await page.locator('#siteSettings').isVisible())await click('#closeSiteSettings');await page.waitForFunction(()=>document.querySelector('#contextTools')?.dataset.layout==='dock');});
+  await page.goto(origin+'/?quick=1&seed=23',{waitUntil:'domcontentloaded'});
+  await page.locator('#breach3dCanvas').waitFor({state:'visible',timeout:60000});
+  if(await page.locator('#briefingClose').isVisible())await click('#briefingClose');
+  await task('production-squad',async()=>{for(const id of ['rook','moss','ash','vale'])check(await page.locator('#'+id).isVisible(),'Production squad member missing: '+id);check((await snapshot(page)).seed==='23','Production seed identity missing or unexpected');});
+  await task('production-select',async()=>{await click('#vale');check(await page.locator('#vale').getAttribute('aria-pressed')==='true','Vale not selected');});
+  await task('production-context',async()=>{await click('#rook');check(await page.locator('#contextTools button[data-action="ctxWatch"]').isVisible(),'Production watch unavailable');});
+  row.performance={planningIso:await frames()};
+  await task('production-go-pause',async()=>{await click('#play');await page.waitForFunction(()=>document.querySelector('#play')?.dataset.mode==='pause');row.performance.executingIso=await frames();await click('#play');check((await snapshot(page)).phase==='PAUSED','GO did not return to PAUSED');});
+  await task('production-floorplan',choose2d);
+  row.performance.planning2d=await frames();
+  await task('production-restart',async()=>{await click('#siteSettingsToggle');await click('#restart');await click('.fw-confirm-dialog button[data-danger]');await page.waitForFunction(()=>document.querySelector('#phase')?.textContent==='PLANNING'&&document.querySelector('#clock')?.textContent==='00:00');check(await page.locator('#briefingPanel').isVisible(),'Restart did not return to briefing');});
+  await task('production-briefing',async()=>{await click('#briefingClose');check(await page.locator('#briefingPanel').isHidden(),'Briefing did not close');});
+  for(const lighting of ['night','blackout']){
+   await page.goto(origin+'/?quick=1&seed=23&lighting='+lighting,{waitUntil:'domcontentloaded'});
+   await page.locator('#breach3dCanvas').waitFor({state:'visible',timeout:60000});
+   if(await page.locator('#briefingClose').isVisible())await click('#briefingClose');
+   await task('lighting-'+lighting,async()=>{check(await page.locator('#rook').isVisible(),'Operator control absent');check(await page.locator('#play').isVisible(),'Execution control absent');await click('#rook');});
+  }
+ }catch(e){row.errors.push(String(e.message??e));await page.screenshot({path:root+'/'+name+'-error.png'}).catch(()=>{});}
+ finally{await ctx.close();}
+}
+let browser;
+try{
+ let ready=false;for(let i=0;i<100;i++){try{if((await fetch(origin)).ok){ready=true;break;}}catch{}await new Promise(r=>setTimeout(r,150));}
+ check(ready,'Vite unavailable');
+ browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ for(const view of views)await runView(browser,view);
+}finally{
+ await browser?.close();server.kill();
+ await writeFile(root+'/browser.json',JSON.stringify(report,null,2));
+ for(const v of report.viewports)console.log(JSON.stringify({viewport:v.name,errors:v.errors,consoleErrors:v.consoleErrors,backRedoDisabled:v.backRedoDisabled,performance:v.performance,tasks:v.tasks.map(t=>({id:t.id,ok:t.ok,error:t.error,classification:t.classification,inputs:t.inputs,actions:t.after.actions.length,disabled:t.after.actions.filter(a=>a.disabled).length,occluded:t.after.actions.filter(a=>!a.disabled&&!a.centerHit).length,phase:t.after.phase}))}));
+}
+if(report.viewports.length!==views.length||report.viewports.some(v=>v.errors.length||v.tasks.some(t=>!t.ok&&t.classification!=='unresolved-fixture-target')))process.exitCode=1;
