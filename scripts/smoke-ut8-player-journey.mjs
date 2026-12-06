@@ -75,7 +75,7 @@ async function runView(browser,view){
   await task('production-squad',async()=>{for(const id of ['rook','moss','ash','vale'])check(await page.locator('#'+id).isVisible(),'Production squad member missing: '+id);check((await snapshot(page)).seed==='23','Production seed identity missing or unexpected');});
   await task('production-select',async()=>{await click('#vale');check(await page.locator('#vale').getAttribute('aria-pressed')==='true','Vale not selected');});
   await task('production-context',async()=>{await click('#rook');check(await page.locator('#contextTools button[data-action="ctxWatch"]').isVisible(),'Production watch unavailable');});
-  await task('production-go-pause',async()=>{await click('#play');await page.waitForFunction(()=>document.querySelector('#phase')?.textContent?.trim()==='RUNNING'||document.querySelector('#clock')?.textContent?.trim()!=='00:00');if((await snapshot(page)).phase==='RUNNING')await click('#play');check((await snapshot(page)).phase==='PAUSED','GO did not return to PAUSED');});
+  await task('production-go-pause',async()=>{await click('#play');await page.waitForFunction(()=>document.querySelector('#play')?.dataset.mode==='pause');await click('#play');check((await snapshot(page)).phase==='PAUSED','GO did not return to PAUSED');});
  }catch(e){row.errors.push(String(e.message??e));await page.screenshot({path:root+'/'+name+'-error.png'}).catch(()=>{});}
  finally{await ctx.close();}
 }
