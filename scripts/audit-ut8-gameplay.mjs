@@ -23,6 +23,7 @@ import {createCivilian} from '../src/breach-civilian-types.ts';
 import {MissionRecorder} from '../src/breach-replay.ts';
 import {lightingFixtures} from './verification/ut8-lighting-fixtures.mjs';
 import {utilityFixtures} from './verification/ut8-utility-fixtures.mjs';
+import {compareLoadoutProbes} from './verification/ut8-loadout-comparisons.mjs';
 import {featureCensus} from './verification/ut8-feature-census.mjs';
 import {actorWitness,newEvidence,TICK} from './verification/ut8-audit-evidence.mjs';
 const pt=(x,y)=>({x,y});
@@ -293,7 +294,7 @@ export function audit({quick=false}={}){
  const generated=(quick?MATRIX.slice(0,1):MATRIX).flatMap(spec=>
   (quick?['standard']:['light','standard','loaded','shield']).map(profile=>generatedProbe(spec,profile)));
  return {schema:4,label:'UT8 source census and bounded fixed-clock evidence',census:featureCensus(),
-  controlled:[...controlled,withdrawal],personnel:personnelProbe(),objectives:['hold','rescue','capture'].map(objectiveJourney),utilities:[markerProbe(),...utilityFixtures(runner)],lighting:lightingFixtures(runner),generated,
+  controlled:[...controlled,withdrawal],personnel:personnelProbe(),objectives:['hold','rescue','capture'].map(objectiveJourney),utilities:[markerProbe(),...utilityFixtures(runner)],lighting:lightingFixtures(runner),generated,loadoutComparisons:compareLoadoutProbes(generated),
   coverage:{browser:'not run',physicalDevice:'not run',renderPerformance:'not measured',fullContestedJourneys:'not established',
    utilityOpportunityDenominators:'controlled fixture opportunities only; operational rates not established',campaignAdapterParity:'not established'}};
 }
