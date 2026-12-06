@@ -201,7 +201,7 @@ export function createTacticalPaletteController(config:{
         group:'primary' as const,disabled:!patient.canTreat,
         title:patient.note
       })):[];
-    const partition=partitionContextActions(actions);
+    const partition=partitionContextActions(actions,cssW<=360?4:cssW<700?5:6);
     const paletteChoices=[...partition.primary,...partition.more,...patientActions];
     const overflowIds=new Set(partition.more.map(choice=>choice.id));
     if(!partition.more.length)moreExpanded=false;
