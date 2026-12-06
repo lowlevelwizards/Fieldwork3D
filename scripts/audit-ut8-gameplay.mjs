@@ -1,3 +1,4 @@
+import {liveAudioCuesForEvent} from '../src/breach-audio-event-cues.ts';
 /** UT8.0 offline operation journeys. Controlled fixtures and generated route
  * probes are separate strata. Neither is a human playtest or browser journey.
  * No live gameplay instrumentation, hidden-state disclosure or new authority. */
@@ -61,6 +62,7 @@ export function runner(s){
    accountability,pending:own.map(a=>({id:a.id,orders:a.plan.map(n=>({id:n.id,kind:n.kind})),health:a.health})),
    issued,remaining:own.map(equipment),receipts:equipmentUseReceipts(s.battleEvents,new Set(own.map(a=>a.id))),
    replay:{frames:recorder.frames.length,events:recorder.events.length},
+   audioEvidence:{scope:'retained semantic event buffer; cue mapping only, not playback or audibility',events:s.semanticAudioEvents.map(e=>({id:e.id,text:e.text,cues:liveAudioCuesForEvent(e.text).map(c=>c.id)}))},
    missionResult:stats?{outcome:stats.operationOutcome,grade:stats.grade,casualties:stats.casualties,
     civilianInjured:stats.civilianInjured,civilianDown:stats.civilianDown,interventions:stats.interventionCounts,
     handover:stats.handoverCompleted}:null};
