@@ -32,3 +32,13 @@ test('direct watch release and door rescue actions stay direct in small contexts
  assert.ok(mixed.primary.some(a=>a.id==='ctxTreat'));
  assert.ok(mixed.more.length>0);
 });
+
+test('narrow and portrait budgets preserve all actions and their exact state',()=>{
+ for(const slots of [4,5,6])for(const {id,actions} of rows){
+  const {primary,more}=partitionContextActions(actions,slots);
+  assert.ok(primary.length+(more.length?1:0)<=slots,id+' '+slots);
+  const all=[...primary,...more];
+  assert.deepEqual(all.map(a=>a.id).sort(),actions.filter(a=>a.group!=='state').map(a=>a.id).sort());
+  assert.ok(all.every(a=>actions.includes(a)));
+ }
+});
