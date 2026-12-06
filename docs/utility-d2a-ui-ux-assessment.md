@@ -1,0 +1,18 @@
+# D2A.3 Batch A — initial browser evidence
+Source baseline 599e821edeb1d7670d391933a83bea55af172525; initial evidence run 47602145103, artifact 15967755775. Offline audit passed; presentation job failed two task assertions. Three other acceptance workflows passed at baseline. No production behavior changed.
+
+## Measured findings
+- Static index.html census: 168 buttons/selects/inputs, including hidden controls, not 168 simultaneously visible. 15 pure context projections: ordinary 9, waypoint 10, depleted 12 (4 disabled), optional-issued 13, closed door 3, open door 2, wedged door 2, inspection door 4, civilian 10, compliant civilian 11, suspect 11, casualty 12, transport 2, fixture 12, mixed stress 20. Stress projection is not a live context.
+- 29/31 browser tasks passed, no page or console errors. All three viewports passed selection, view change, watch arming/cancel, settings open/close. No enabled contextual center hit failures in sampled states.
+- Initial fixture is legacy Cutwoods (two operators, no generated seed identity), not current four-person Quick Play. Distinguish legacy and production samples.
+- Dock HUD initial bounds: desktop 1426x196.55 (21.8% screen height); portrait 376x198 (23.5%); landscape 830x196.55 (50.4%). After portrait watch authoring: 376x257.84 (30.6%). Bounding extent is not opaque-pixel coverage. Screenshot review confirms dock covers tactical space and added DELETE wraps to a second row. Landscape screenshot shows dock and quick state strip layered over play area.
+- Actual ordinary palette: LOOK, WATCH, WAIT, FLASH, SUPPRESS all primary; quick state controls rendered separately. Pure selector's 9 choices are not 9 visible palette buttons.
+- Measured event counts: one gesture each for selecting, arming and canceling; camera switch via settings takes 3 clicks; watch authoring in prior fixture took 3 taps including selection. Do not sum pointerdown + click as separate gestures. No true input latency measurement.
+- BACK deletion removed watch, but REDO remained disabled. Source: backOne delegates edit, which records prior history and clears redo. This is consistent with deletion as a new edit, not equivalent to undo; keyboard Ctrl+Z calls undoPlan, Ctrl+Shift+Z redoPlan. The mobile recovery affordance and BACK/REDO pairing are confusing. Preserve prior failure, test semantic difference explicitly.
+- Door-context failed after selecting/recentering an operator and reusing coordinates from old capture script. Projection is not established unless fit is reset; do not call this a production door regression. Re-test after camera fit, with recorded fallback.
+- Source preview identity: frame maps flashMode to generic flash, caption is FLASH · TARGET; initial census detector checked incorrect punctuation; corrected in subsequent commit. Source mismatch still requires live issued smoke/frag test.
+
+## D2B candidates (not approved implementation)
+P1: compact landscape layout and stable world-view budget; avoid destructive control wrap; relevant primary/secondary grouping; explicit touch-accessible history recovery and consistent icon/label semantics.
+P2: shorten view-switch interaction; ensure transient animation and guidance do not obscure active controls; improve source vs actual availability vocabulary.
+Keep real UI input as acceptance; no forced clicks or direct state injections. New run adds actual four-person procedural seed, both palette layouts, explicit history undo/redo, camera fit before known fixture point. Full world-coordinate parity, production contextual cases, mobile Safari, subjective feel remain open.
