@@ -36,3 +36,26 @@ test('UT8 source census covers catalog and declared field items, no missing orde
  assert.equal(c.fields.find(x=>x.id==='zip-tie').usable,false);
  assert.ok(c.commands.includes('ctxFlash'));assert.ok(c.commands.includes('ctxShield'));
 });
+
+test('UT8 casualty-associated retirement is distinct from completion, explicit failure and unexplained loss',()=>{
+ const before=actorWitness(actor());
+ const down=actorWitness(actor({health:0,plan:[]}));
+ const delta=compareOrderWitness(before,down);
+ assert.equal(delta.events[0].outcome,'casualty-associated-removal');
+ assert.equal(delta.unattributed,false);
+ assert.equal(delta.completed,0);
+ assert.equal(delta.failed,0);
+ const alreadyDown=compareOrderWitness({...before,health:0},down);
+ assert.equal(alreadyDown.events[0].outcome,'unattributed-removal');
+});
+test('UT8 separates live idle from downed actor time and records terminal stage even without a tick',()=>{
+ const e=newEvidence(),a=actorWitness(actor());
+ e.sample({before:[a],after:[a],statuses:[{kind:'idle',reason:'down'},{kind:'idle',reason:'idle'}],ms:20,at:1/60,mission:'secure',phase:'running'});
+ e.stage(1/60,'done','won');
+ const out=e.finish();
+ assert.equal(out.downActorSeconds,1/60);
+ assert.equal(out.liveActorSeconds,1/60);
+ assert.equal(out.actorSecondsByState.idle,1/60);
+ assert.equal(out.stageTransitions.at(-1).phase,'won');
+ assert.equal(out.slowSteps.length,1);
+});
