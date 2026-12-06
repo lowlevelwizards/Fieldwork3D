@@ -29,6 +29,6 @@ export function presentationCensus(){
  return {schema:1,staticControls:controls,contexts,sourceWitnesses:{
   advancedCollapsed:palette.includes("choice.group==='advanced'?'primary':choice.group"),
   dockPrimary:palette.includes('buckets.primary;'),
-  genericFlashPreview:frame.includes("flashMode?'flash'")&&preview.includes('FLASH TARGET'),
+  genericFlashPreview:frame.includes("flashMode?'flash'")&&preview.includes('FLASH · TARGET'),
  },limitations:['Static markup excludes generated controls.','Option projections exercise actual pure action-choice function but do not establish live eligibility, reachability, or visible layout.']};
 }
