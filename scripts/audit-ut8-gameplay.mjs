@@ -182,7 +182,7 @@ export function objectiveJourney(kind){
   applyRosterIdentity(s,initialRoster());
   for(const a of team(s))a.firePolicy='hold';
   const a=team(s)[0];
-  let subject=null;
+  let subject=null,firstExitWitness=null;
   if(kind==='rescue'){
    subject=createCivilian({id:'civ:ut8:rescue',role:'visitor',persona:'steady',activity:'idle',
     position:pt(315,200),heading:0,roomId:'r',appearanceSeed:8,isRescueTarget:true});
@@ -204,11 +204,22 @@ export function objectiveJourney(kind){
    if(kind==='rescue')r.attempt('escort-rescue',a.id,()=>planCivilianInteraction(s,a.id,subject.id,'follow'));
    if(kind==='capture')r.attempt('escort-capture',a.id,()=>planSuspectEscort(s,a.id,subject.id,'escort'));
    r.move(a,s.scenario.extract,'exit');
-   r.run(1800);
+   r.run(900);
+   const exitWitness=()=>({phase:s.phase,leader:{...a.p},subject:subject?{...subject.p}:null,
+    leaderDistance:Math.hypot(a.p.x-s.scenario.extract.x,a.p.y-s.scenario.extract.y),
+    subjectDistance:subject?Math.hypot(subject.p.x-s.scenario.extract.x,subject.p.y-s.scenario.extract.y):null});
+   firstExitWitness=exitWitness();
+   // A follower may settle just outside the exit zone after its leader
+   // reaches the center. Exercise one explicit corrective movement inside
+   // the fixture's exit area, never snap the follower or alter the gate.
+   if(kind==='capture'&&!terminal(s)&&a.health>0&&subject?.escortLeaderId===a.id&&!a.plan.length){
+    r.pause();r.move(a,pt(s.scenario.extract.x+24,s.scenario.extract.y),'escort-exit-adjustment');
+    r.run(900);
+   }else if(!terminal(s))r.run(900);
   }
   return {stratum:'controlled-objective',kind,seed:8101,report:r.finish(),
    observed:{subject:subject?.id??null,restrained:subject?.restrained??null,following:subject?.following??subject?.escortLeaderId??null,
-    holdTime:s.holdTime,events:s.battleEvents.filter(e=>e.meta?.action).map(e=>({action:e.meta.action,t:e.t,targetId:e.meta.targetId}))},
+    holdTime:s.holdTime,firstExitWitness,finalLeader:{...a.p},finalSubject:subject?{...subject.p}:null,exit:{...s.scenario.extract},events:s.battleEvents.filter(e=>e.meta?.action).map(e=>({action:e.meta.action,t:e.t,targetId:e.meta.targetId}))},
    limitations:['Authored compliant/surrendered initial subjects; no contested discovery or surrender outcome.']};
  }finally{activateSite(null);}
 }
