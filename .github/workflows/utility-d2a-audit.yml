@@ -9,6 +9,7 @@ on:
       - 'scripts/smoke-studio-unification.mjs'
       - 'scripts/smoke-closeout-stage6.mjs'
       - 'scripts/smoke-after-action-v3.mjs'
+      - 'scripts/verification/ut8-after-action-legacy.mjs'
       - 'scripts/smoke-after-action-v5.mjs'
       - 'src/breach-audio-event-cues.ts'
       - 'src/breach-animation-quality.ts'
@@ -135,9 +136,9 @@ jobs:
       - name: Tactical replay, restart and handover hit-target fixture
         if: ${{ !cancelled() }}
         run: node scripts/smoke-closeout-stage6.mjs
-      - name: After Action presentation and restoration fixture
+      - name: After Action legacy strict result and known narrow-layout finding
         if: ${{ !cancelled() }}
-        run: node scripts/smoke-after-action-v3.mjs
+        run: node scripts/verification/ut8-after-action-legacy.mjs
       - name: Current After Action compact presentation and replay summary
         if: ${{ !cancelled() }}
         run: node scripts/smoke-after-action-v5.mjs
@@ -151,3 +152,4 @@ jobs:
             artifacts/closeout-stage6/
             artifacts/after-action-v3/
             artifacts/after-action-v5/
+            reports/ut8-continuity/
