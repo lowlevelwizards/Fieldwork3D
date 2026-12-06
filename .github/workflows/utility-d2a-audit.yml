@@ -5,6 +5,11 @@ on:
       - 'scripts/audit-ut8-gameplay.mjs'
       - 'scripts/smoke-ut8-player-journey.mjs'
       - 'scripts/smoke-ut8-preparation.mjs'
+      - 'scripts/smoke-loadout-prep-l27.mjs'
+      - 'scripts/smoke-studio-unification.mjs'
+      - 'scripts/smoke-closeout-stage6.mjs'
+      - 'scripts/smoke-after-action-v3.mjs'
+      - 'scripts/smoke-after-action-v5.mjs'
       - 'src/breach-audio-event-cues.ts'
       - 'src/breach-animation-quality.ts'
       - 'scripts/audit-animation-a0.mjs'
@@ -133,6 +138,9 @@ jobs:
       - name: After Action presentation and restoration fixture
         if: ${{ !cancelled() }}
         run: node scripts/smoke-after-action-v3.mjs
+      - name: Current After Action compact presentation and replay summary
+        if: ${{ !cancelled() }}
+        run: node scripts/smoke-after-action-v5.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -142,3 +150,4 @@ jobs:
             studio-unification-captures/
             artifacts/closeout-stage6/
             artifacts/after-action-v3/
+            artifacts/after-action-v5/
