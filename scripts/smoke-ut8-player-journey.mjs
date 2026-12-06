@@ -8,7 +8,7 @@ const root='reports/ut8-presentation',port=4288,origin='http://127.0.0.1:'+port;
 const views=[{name:'desktop',viewport:{width:1440,height:900}},{name:'portrait',viewport:{width:390,height:844},hasTouch:true,isMobile:true},{name:'landscape',viewport:{width:844,height:390},hasTouch:true,isMobile:true}];
 await mkdir(root,{recursive:true});
 const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','--host','127.0.0.1','--port',String(port),'--strictPort'],{stdio:'ignore',env:{...process.env,CI:'true'}});
-const report={schema:1,commit:process.env.GITHUB_SHA??null,browser:'Chromium / SwiftShader',seed:23,fixture:'fixedSite',viewports:[],limitations:['Emulated viewport, not physical device.','Browser action durations include automation overhead, not isolated input latency.','Only observed task contexts; no claim of exhaustive interaction coverage.']};
+const report={schema:1,commit:process.env.GITHUB_SHA??null,browser:'Chromium / SwiftShader',seed:23,fixture:'fixedSite legacy + production Quick Play seed 23',viewports:[],limitations:['Emulated viewport, not physical device.','Browser action durations include automation overhead, not isolated input latency.','Only observed task contexts; no claim of exhaustive interaction coverage.']};
 const check=(value,message)=>{if(!value)throw Error(message);};
 const snapshot=page=>page.evaluate(()=>{
  const visible=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>0&&s.visibility!=='hidden'&&s.display!=='none'&&!e.closest('[hidden]');};
@@ -17,7 +17,7 @@ const snapshot=page=>page.evaluate(()=>{
  const palette=document.querySelector('#contextTools');
  const hud=document.querySelector('#tacticalHud');
  const actions=[...document.querySelectorAll('#contextTools button')].filter(visible).map(control);
- return {viewport:{w:innerWidth,h:innerHeight},scrollWidth:document.documentElement.scrollWidth,phase:document.querySelector('#phase')?.textContent?.trim(),seed:document.querySelector('#siteIdentity')?.dataset.siteSeed??null,planNodes:Number(document.querySelector('#breachCanvas')?.dataset.planNodes??0),target:document.querySelector('#cancelTarget')?.hidden?null:document.querySelector('#cancelTarget')?.textContent,selected:[...document.querySelectorAll('.unit[aria-pressed=true]')].map(e=>e.id),hud:hud&&visible(hud)?rect(hud):null,palette:palette&&visible(palette)?rect(palette):null,actions,controls:[...document.querySelectorAll('#tacticalHud button,#siteSettingsToggle,#cancelTarget')].filter(visible).map(control),inputCounts:{...window.__ut8InputCounts}};
+ return {viewport:{w:innerWidth,h:innerHeight},scrollWidth:document.documentElement.scrollWidth,phase:document.querySelector('#phase')?.textContent?.trim(),seed:document.querySelector('#siteIdentity')?.dataset.siteSeed??null,planNodes:Number(document.querySelector('#breachCanvas')?.dataset.planNodes??0),layout:palette?.dataset.layout??null,siteLabel:document.querySelector('#siteIdentity')?.textContent?.trim()??null,target:document.querySelector('#cancelTarget')?.hidden?null:document.querySelector('#cancelTarget')?.textContent,selected:[...document.querySelectorAll('.unit[aria-pressed=true]')].map(e=>e.id),hud:hud&&visible(hud)?rect(hud):null,palette:palette&&visible(palette)?rect(palette):null,actions,controls:[...document.querySelectorAll('#tacticalHud button,#siteSettingsToggle,#cancelTarget')].filter(visible).map(control),inputCounts:{...window.__ut8InputCounts}};
 });
 async function runView(browser,view){
  const {name,...options}=view,ctx=await browser.newContext({...options,deviceScaleFactor:1});
@@ -34,14 +34,16 @@ async function runView(browser,view){
   const before=await snapshot(page),start=performance.now();
   let error=null;
   try{await fn();}catch(e){error=String(e.message??e);}
+  await page.waitForTimeout(250);
   const after=await snapshot(page);
   const inputs=Object.fromEntries(Object.keys(after.inputCounts).map(k=>[k,after.inputCounts[k]-(before.inputCounts[k]??0)]));
   row.tasks.push({id,ok:!error,error,elapsedMs:performance.now()-start,inputs,before,after});
   await page.screenshot({path:root+'/'+name+'-'+id+'.png',timeout:20000}).catch(e=>row.errors.push('screenshot '+id+': '+e.message));
   return !error;
  };
+ const fit=async()=>{await click('#siteSettingsToggle');await click('[data-site-tab="preferences"]');await click('#cameraFit');};
  const choose2d=async()=>{await click('#siteSettingsToggle');await click('[data-site-tab="preferences"]');await click('#view2d');await page.waitForFunction(()=>document.querySelector('#view2d')?.getAttribute('aria-pressed')==='true');};
- const point=(x,y)=>{const {width:w,height:h}=options.viewport,scale=Math.min((w-20)/640,(h-172)/740);return {x:w/2-640*scale/2+x*scale,y:h/2-740*scale/2-11+y*scale};};
+ const point=(x,y)=>{const {width:w,height:h}=options.viewport,scale=Math.min((w-20)/640,Math.max(240,h-(h<500?85:172))/740);return {x:w/2-640*scale/2+x*scale,y:h/2-740*scale/2-11+y*scale};};
  try{
   await page.goto(origin+'/?fixedSite=1&seed=23',{waitUntil:'domcontentloaded'});
   await page.locator('#breach3dCanvas').waitFor({state:'visible',timeout:60000});
@@ -56,13 +58,22 @@ async function runView(browser,view){
   // The known fixed-site coordinates are inherited from capture-breach.
   // Only the validated portrait transform is used for world input here.
   if(name==='portrait'){
-   await task('watch-author',async()=>{await click('#rook');await click('#contextTools button[data-action="ctxWatch"]');await tapPoint(point(346,568));check(!await page.locator('#back').isDisabled(),'Watch not authored');});
+   await task('watch-author',async()=>{await click('#rook');await fit();await click('#contextTools button[data-action="ctxWatch"]');await tapPoint(point(346,568));check(!await page.locator('#back').isDisabled(),'Watch not authored');});
    await task('undo',async()=>{const before=(await snapshot(page)).planNodes;await click('#back');check((await snapshot(page)).planNodes<before,'No plan node removed');});
-   await task('redo',async()=>{const before=(await snapshot(page)).planNodes;await click('#redo');check((await snapshot(page)).planNodes>before,'No plan node restored');});
-   await task('door-context',async()=>{await tapPoint(point(301,505));const shortcut=page.locator('#contextTools button[data-action="ctxDoor"]');if(await shortcut.isVisible())await click('#contextTools button[data-action="ctxDoor"]');check(await page.locator('#contextTools button[data-action="ctxOpen"]').isVisible(),'Door action unavailable at known fixture point');});
+   await task('redo',async()=>{const before=(await snapshot(page)).planNodes;check(!await page.locator('#redo').isDisabled(),'BACK removed the watch but REDO is disabled');await click('#redo');check((await snapshot(page)).planNodes>before,'No plan node restored');});
+   await task('door-context',async()=>{await click('#rook');await fit();await tapPoint(point(301,505));const shortcut=page.locator('#contextTools button[data-action="ctxDoor"]');if(await shortcut.isVisible())await click('#contextTools button[data-action="ctxDoor"]');else if(!await page.locator('#contextTools button[data-action="ctxOpen"]').isVisible()){await tapPoint(point(302,532));if(await shortcut.isVisible())await click('#contextTools button[data-action="ctxDoor"]');}check(await page.locator('#contextTools button[data-action="ctxOpen"]').isVisible(),'Door action unavailable at known fixture point');});
   }else row.limit='World-point journey only attempted on inherited portrait projection; other viewports cover actual HUD and target-mode controls.';
   await task('settings',async()=>{await click('#siteSettingsToggle');check(await page.locator('#siteSettings').isVisible(),'Settings did not open');check(await page.locator('#contextTools').isHidden(),'Context overlaps settings');});
   await task('return-map',async()=>{await click('#closeSiteSettings');check(await page.locator('#siteSettings').isHidden(),'Settings did not close');});
+  await task('floating-layout',async()=>{await click('#siteSettingsToggle');await click('[data-site-tab="preferences"]');await click('[data-context-layout="floating"]');if(await page.locator('#siteSettings').isVisible())await click('#closeSiteSettings');await click('#rook');await page.waitForFunction(()=>document.querySelector('#contextTools')?.dataset.layout==='floating');});
+  await task('floating-target',async()=>{await click('#contextTools button[data-action="ctxWatch"]');check(await page.locator('#cancelTarget').isVisible(),'Floating watch did not arm');await click('#cancelTarget');});
+  await task('restore-dock',async()=>{await click('#siteSettingsToggle');await click('[data-site-tab="preferences"]');await click('[data-context-layout="dock"]');if(await page.locator('#siteSettings').isVisible())await click('#closeSiteSettings');await page.waitForFunction(()=>document.querySelector('#contextTools')?.dataset.layout==='dock');});
+  await page.goto(origin+'/?quick=1&seed=23',{waitUntil:'domcontentloaded'});
+  await page.locator('#breach3dCanvas').waitFor({state:'visible',timeout:60000});
+  if(await page.locator('#briefingClose').isVisible())await click('#briefingClose');
+  await task('production-squad',async()=>{for(const id of ['rook','moss','ash','vale'])check(await page.locator('#'+id).isVisible(),'Production squad member missing: '+id);check((await snapshot(page)).seed==='23','Production seed identity missing or unexpected');});
+  await task('production-select',async()=>{await click('#vale');check(await page.locator('#vale').getAttribute('aria-pressed')==='true','Vale not selected');});
+  await task('production-context',async()=>{await click('#rook');check(await page.locator('#contextTools button[data-action="ctxWatch"]').isVisible(),'Production watch unavailable');});
  }catch(e){row.errors.push(String(e.message??e));await page.screenshot({path:root+'/'+name+'-error.png'}).catch(()=>{});}
  finally{await ctx.close();}
 }
