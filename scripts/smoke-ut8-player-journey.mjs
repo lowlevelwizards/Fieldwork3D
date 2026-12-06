@@ -82,6 +82,16 @@ async function runView(browser,view){
   await task('production-squad',async()=>{for(const id of ['rook','moss','ash','vale'])check(await page.locator('#'+id).isVisible(),'Production squad member missing: '+id);check((await snapshot(page)).seed==='23','Production seed identity missing or unexpected');});
   await task('production-select',async()=>{await click('#vale');check(await page.locator('#vale').getAttribute('aria-pressed')==='true','Vale not selected');});
   await task('production-context',async()=>{await click('#rook');check(await page.locator('#contextTools button[data-action="ctxWatch"]').isVisible(),'Production watch unavailable');});
+  if(name==='landscape')await task('compact-dock',async()=>{
+   const s=await snapshot(page);
+   check(s.hud&&s.hud.h<=160,'Compact landscape HUD exceeds 160px: '+JSON.stringify(s.hud));
+   check(s.scrollWidth<=s.viewport.w+1,'Document horizontal overflow');
+   const commands=s.actions.filter(x=>!x.disabled);
+   check(commands.length>=5&&commands.every(x=>x.inViewport&&x.centerHit),'Common context actions not reachable: '+JSON.stringify(commands));
+   const quick=s.controls.filter(x=>['ctxFire','ctxStance','ctxPace','ctxReload'].includes(x.action));
+   check(quick.length===4&&quick.every(x=>x.inViewport&&x.centerHit&&x.h>=44),'State controls must remain reachable with 44px height: '+JSON.stringify(quick));
+   check(s.controls.some(x=>x.id==='play'&&x.centerHit),'GO is occluded');
+  });
   row.performance={planningIso:await frames()};
   await task('production-go-pause',async()=>{await click('#play');await page.waitForFunction(()=>document.querySelector('#play')?.dataset.mode==='pause');row.performance.executingIso=await frames();await click('#play');check((await snapshot(page)).phase==='PAUSED','GO did not return to PAUSED');});
   await task('production-floorplan',choose2d);
