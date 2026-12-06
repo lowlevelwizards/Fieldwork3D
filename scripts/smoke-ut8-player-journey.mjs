@@ -102,6 +102,17 @@ async function runView(browser,view){
   await task('production-squad',async()=>{for(const id of ['rook','moss','ash','vale'])check(await page.locator('#'+id).isVisible(),'Production squad member missing: '+id);check((await snapshot(page)).seed==='23','Production seed identity missing or unexpected');});
   await task('production-select',async()=>{await click('#vale');check(await page.locator('#vale').getAttribute('aria-pressed')==='true','Vale not selected');});
   await task('production-context',async()=>{await click('#rook');check(await page.locator('#contextTools button[data-action="ctxWatch"]').isVisible(),'Production watch unavailable');});
+  if(name==='portrait')await task('compact-portrait-dock',async()=>{
+   // Wait for the existing palette entry animation before measuring hits.
+   await page.waitForTimeout(250);
+   const s=await snapshot(page);
+   check(s.hud&&s.hud.h<=235,'Portrait common HUD exceeds 235px: '+JSON.stringify(s.hud));
+   check(s.scrollWidth<=s.viewport.w+1,'Portrait horizontal overflow');
+   const controls=s.controls.filter(x=>['rook','moss','ash','vale','back','undo','redo','play'].includes(x.id));
+   check(controls.length===8&&controls.every(x=>x.inViewport&&x.h>=44&&x.w>=44&&(x.disabled||x.centerHit)),'Portrait controls not reachable: '+JSON.stringify(controls));
+   const squad=controls.filter(x=>['rook','moss','ash','vale'].includes(x.id));
+   check(squad.every(x=>Math.abs(x.y-squad[0].y)<1),'Squad wraps into another row');
+  });
   if(name==='landscape')await task('compact-dock',async()=>{
    const s=await snapshot(page);
    check(s.hud&&s.hud.h<=160,'Compact landscape HUD exceeds 160px: '+JSON.stringify(s.hud));
