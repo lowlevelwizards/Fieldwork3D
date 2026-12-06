@@ -26,3 +26,10 @@ Each batch has focused contract and real browser acceptance; retain a documented
 
 ## Open audit gates
 Expanded closeout/performance run, real complete campaign mission closure/debrief and continuation, complete world-coordinate interaction parity, actual fitted NVG and light visual/activation journeys, physical iOS/device performance, subjective listening/animation assessment. Unverified features stay unscored. Utility paired comparisons and equipment economy remain D2A.4/5 and final D2A.6 work, not automatically completed by D2A.3.
+
+## Closeout evidence addendum (47666410719)
+- B04/B05/B09: actual portable light + monocular issue→generate→activate/deactivate passed 3/3 viewports, readiness updated 0/4 to 1/4. Keep existing behavior while simplifying UI. Dark URLs captured; subjective low-light quality still open.
+- B12: initial CI rAF medians ISO planning 117–317 ms, executing 133–417 ms, floor plan 50–100 ms, tiny n=3–48; not physical-device FPS. Prioritize consistent host measurements and tracing before optimization.
+- B14 P1 investigation: isolated landscape handover fixture failed >=46px height and >=180px width gate; desktop and portrait passed. Retest with mobile viewport meta and measured bounds; actual eligibility and command click remain required. Do not assume regression yet.
+- B15 P2: cloned After Action 320x568 rank list extends 34px past visible body, no horizontal overflow. Preserve accessible scroll and rank visibility; test current compact layout and real debrief before redesign. 
+- Two older browser runners had confirmed stale UI navigation (carry-copy parent disclosure; unified Dispatch Studio entry). Corrected tests, no production changes. 
