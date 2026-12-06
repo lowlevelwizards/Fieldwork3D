@@ -20,6 +20,7 @@ import {allocateFlashSupply} from '../src/equipment-supply.ts';
 import {captureMissionFieldInventory} from '../src/equipment-mission-field-reconciliation.ts';
 import {createCivilian} from '../src/breach-civilian-types.ts';
 import {MissionRecorder} from '../src/breach-replay.ts';
+import {utilityFixtures} from './verification/ut8-utility-fixtures.mjs';
 import {featureCensus} from './verification/ut8-feature-census.mjs';
 import {actorWitness,newEvidence,TICK} from './verification/ut8-audit-evidence.mjs';
 const pt=(x,y)=>({x,y});
@@ -29,7 +30,7 @@ const equipment=a=>({id:a.id,field:field(a),medical:a.medicalSupplies?{...a.medi
  mobility:a.loadMovementScale,burden:a.equipment?carriedEquipmentSummary(a.equipment,a.weaponConfiguration,{
  magazine:a.magazine,reserve:a.reserve,insertedMagazineId:a.insertedMagazineId,spareMagazines:a.spareMagazines??[],
  medicalSupplies:a.medicalSupplies,primaryGrounded:a.groundedPrimaryId!=null,shieldGrounded:a.shieldState?.mode==='grounded'}):null});
-function runner(s){
+export function runner(s){
  const evidence=newEvidence(),recorder=new MissionRecorder();
  const issued=deployedTeam(s).map(equipment);
  let ticks=0;
@@ -288,10 +289,10 @@ export function audit({quick=false}={}){
  const withdrawal=controlledJourney('quick',true);
  const generated=(quick?MATRIX.slice(0,1):MATRIX).flatMap(spec=>
   (quick?['standard']:['light','standard','loaded','shield']).map(profile=>generatedProbe(spec,profile)));
- return {schema:2,label:'UT8 source census and bounded fixed-clock evidence',census:featureCensus(),
-  controlled:[...controlled,withdrawal],personnel:personnelProbe(),objectives:['hold','rescue','capture'].map(objectiveJourney),utilities:[markerProbe()],generated,
+ return {schema:3,label:'UT8 source census and bounded fixed-clock evidence',census:featureCensus(),
+  controlled:[...controlled,withdrawal],personnel:personnelProbe(),objectives:['hold','rescue','capture'].map(objectiveJourney),utilities:[markerProbe(),...utilityFixtures(runner)],generated,
   coverage:{browser:'not run',physicalDevice:'not run',renderPerformance:'not measured',fullContestedJourneys:'not established',
-   utilityOpportunityDenominators:'not established',campaignAdapterParity:'not established'}};
+   utilityOpportunityDenominators:'controlled fixture opportunities only; operational rates not established',campaignAdapterParity:'not established'}};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)
  console.log(JSON.stringify(audit({quick:process.argv.includes('--quick')}),null,2));
