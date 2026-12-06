@@ -50,11 +50,40 @@ try{
     await task(id,async()=>{const choice=field(label);await choice.waitFor({state:'visible'});const option=choice.locator('option[value="'+value+'"]');check(await option.count()===1,'Option not offered');if(await option.isDisabled()){row[id+'Unavailable']=true;return;}const initial=await choice.inputValue();await choice.selectOption(value);check(await field(label).inputValue()===value,'Issue not reflected');if(initial!==value)await field(label).selectOption(initial);});
    }
    await task('readiness',async()=>{check(await prep.locator('.fw-equipment-readiness').isVisible(),'Readiness missing');check((await snapshot()).canvases===1,'Expected one preview canvas');});
+   const issued=await task('issue-illumination',async()=>{
+    await field('PORTABLE LIGHT').selectOption('on');
+    await field('NIGHT VISION').selectOption('monocular');
+    check(await field('PORTABLE LIGHT').inputValue()==='on','Portable light issue lost');
+    check(await field('NIGHT VISION').inputValue()==='monocular','NVG issue lost');
+    row.issuedReadiness=(await snapshot()).readiness;
+    check(row.issuedReadiness?.includes('1 / 4 with illumination'),'Readiness did not reflect equipped operator');
+   });
+   if(issued){
+    await task('deploy-issued-kit',async()=>{
+     await tap(setup.getByRole('button',{name:'GENERATE MISSION',exact:true}));
+     await setup.waitFor({state:'hidden',timeout:60000});
+     await page.locator('#briefingClose').waitFor({state:'visible',timeout:60000});
+     await tap(page.locator('#briefingClose'));
+     await tap(page.locator('#rook'));
+     await page.locator('.field-light-control').waitFor({state:'visible',timeout:30000});
+     await page.locator('.field-nvg-control').waitFor({state:'visible',timeout:30000});
+    });
+    for(const [id,selector] of [['light-toggle','.field-light-control'],['nvg-toggle','.field-nvg-control']]){
+     await task(id,async()=>{
+      const control=page.locator(selector);check(await control.isEnabled(),'Issued device disabled');
+      const start=await control.getAttribute('aria-pressed');
+      await tap(control);check(await control.getAttribute('aria-pressed')!==start,'Activation state did not change');
+      if(id==='nvg-toggle')check(await page.locator('body').evaluate(el=>el.classList.contains('nvg-selected-view')),'NVG view treatment absent');
+      await page.screenshot({path:root+'/'+name+'-'+id+'-active.png',timeout:20000});
+      await tap(control);check(await control.getAttribute('aria-pressed')===start,'Device did not return to prior state');
+     });
+    }
+   }
   }catch(e){row.errors.push(String(e.message??e));}
   finally{await ctx.close();}
  }
 }finally{
  await browser?.close();server.kill();await writeFile(root+'/preparation.json',JSON.stringify(report,null,2));
- for(const v of report.views)console.log(JSON.stringify({view:v.name,errors:v.errors,unavailable:{portable:v['portable-lightUnavailable'],nvg:v['night-visionUnavailable']},tasks:v.tasks.map(t=>({id:t.id,ok:t.ok,error:t.error,inputs:t.inputs,controls:t.after.controls.length,selects:t.after.selects,preview:t.after.preview,canvases:t.after.canvases,readiness:t.after.readiness}))}));
+ for(const v of report.views)console.log(JSON.stringify({view:v.name,errors:v.errors,issuedReadiness:v.issuedReadiness,unavailable:{portable:v['portable-lightUnavailable'],nvg:v['night-visionUnavailable']},tasks:v.tasks.map(t=>({id:t.id,ok:t.ok,error:t.error,inputs:t.inputs,controls:t.after.controls.length,selects:t.after.selects,preview:t.after.preview,canvases:t.after.canvases,readiness:t.after.readiness}))}));
 }
 if(report.views.length!==3||report.views.some(v=>v.errors.length||v.tasks.some(t=>!t.ok)))process.exitCode=1;
