@@ -91,7 +91,8 @@ export function edit(s:Session,a:TeamActor,fn:()=>void):boolean{
  }
  const planChanged=!same(before,a.plan);
  const controlChanged=!same(controls,capturePlanControls(a));
- const interruptionChanged=!same(beforeInterruption,a.interruptedDoorPlan);
+ // Unset and null both mean no interrupted route. Compare normalized snapshots.
+ const interruptionChanged=!same(beforeInterruption,copyInterruption(a.interruptedDoorPlan));
  if(!planChanged&&!controlChanged&&!interruptionChanged){
   s.nextId=nextId;s.syncCode=syncCode;
   return false;
