@@ -23,10 +23,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-audit --no-fund
+      - id: install
+        run: npm install --no-audit --no-fund
       - run: node --experimental-strip-types --test tests/utility-ut8-audit-contract.test.mjs tests/utility-ut8-journey.test.mjs tests/utility-c1-personnel.test.mjs tests/utility-d1-economy.test.mjs tests/ei-reach-readability.test.mjs tests/passive-personnel-passage.test.mjs tests/utility-b3-information.test.mjs
       - run: npm run build
       - name: Record offline operation evidence
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
           mkdir -p reports
           node --experimental-strip-types scripts/audit-ut8-gameplay.mjs > reports/ut8-gameplay.json
