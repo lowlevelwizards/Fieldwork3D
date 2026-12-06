@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {partitionContextActions} from '../src/ui/context-action-presentation.ts';
+import {presentationCensus} from '../scripts/verification/ut8-presentation-census.mjs';
+import {availablePaletteActions} from '../src/ui/tactical-palette-controller.ts';
+const rows=presentationCensus().contexts;
+test('every context preserves descriptors exactly, excludes state strip, bounds direct slots',()=>{
+ for(const {id,actions} of rows){
+  const before=JSON.stringify(actions),{primary,more}=partitionContextActions(actions);
+  assert.equal(JSON.stringify(actions),before,id);
+  assert.deepEqual([...primary,...more].map(x=>x.id).sort(),actions.filter(x=>x.group!=='state').map(x=>x.id).sort(),id);
+  assert.ok(primary.length+(more.length?1:0)<=6,id);
+  for(const action of [...primary,...more])assert.ok(actions.includes(action),id);
+ }
+});
+test('ordinary shortcuts stay direct; optional equipment goes under More',()=>{
+ const ordinary=partitionContextActions(rows.find(r=>r.id==='ordinary').actions);
+ assert.deepEqual(ordinary.primary.map(a=>a.id),['ctxLook','ctxWatch','ctxWait','ctxFlash','ctxSuppress']);
+ assert.equal(ordinary.more.length,0);
+ const optional=partitionContextActions(rows.find(r=>r.id==='issued-optional').actions);
+ assert.ok(optional.primary.some(a=>a.id==='ctxWatch'));
+ assert.ok(optional.more.some(a=>a.id==='ctxSmoke'));
+ assert.ok(optional.more.some(a=>a.id==='ctxSwitchWeapon'));
+});
+test('direct watch release and door rescue actions stay direct in small contexts',()=>{
+ const watch=partitionContextActions(availablePaletteActions(true,{}));
+ assert.deepEqual(watch.primary.map(a=>a.id),['ctxWatch','ctxDelete']);
+ const wedge=partitionContextActions(rows.find(r=>r.id==='door-wedged').actions);
+ assert.ok(wedge.primary.some(a=>a.id==='ctxTool-unwedge'));
+ assert.equal(wedge.more.length,0);
+ const mixed=partitionContextActions(rows.find(r=>r.id==='mixed-context-stress').actions);
+ assert.ok(mixed.primary.some(a=>a.id==='ctxTreat'));
+ assert.ok(mixed.more.length>0);
+});
