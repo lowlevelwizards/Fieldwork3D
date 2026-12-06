@@ -3,7 +3,7 @@
 export type FeedbackPoint={x:number;y:number};
 export type FeedbackKind='select'|'node'|'route'|'armed'|'command'|'error'|'cancel';
 /** A prospective command, never confirmed until its game rule validates on release. */
-export type TacticalPreviewMode='look'|'watch'|'flash'|'suppress'|'drag'|'carry';
+export type TacticalPreviewMode='look'|'watch'|'flash'|'smoke'|'frag'|'suppress'|'drag'|'carry';
 export type TacticalOrderPreview={origin:FeedbackPoint;direction:FeedbackPoint;mode:TacticalPreviewMode};
 type Effect={kind:FeedbackKind;point:FeedbackPoint;from?:FeedbackPoint;
   text?:string;born:number;duration:number};
@@ -63,12 +63,12 @@ export class TacticalFeedback{
       const separation=Math.hypot(q.x-p.x,q.y-p.y);
       const radius=Math.min(68,Math.max(22,separation));
       const isAim=preview.mode==='look'||preview.mode==='watch';
-      const isArea=preview.mode==='flash'||preview.mode==='suppress';
+      const isArea=['flash','smoke','frag','suppress'].includes(preview.mode);
       const lineColor=preview.mode==='flash'?'#ebc17c':
-        preview.mode==='suppress'?'#dfaa87':'#d7d5aa';
+        preview.mode==='smoke'?'#b6cfcb':preview.mode==='frag'?'#df9e84':preview.mode==='suppress'?'#dfaa87':'#d7d5aa';
       const captions:Record<TacticalPreviewMode,string>={
         look:'LOOK · BRIEF',watch:'WATCH · PERSISTENT',
-        flash:'FLASH · TARGET',
+        flash:'FLASH · TARGET',smoke:'SMOKE · TARGET',frag:'FRAG · TARGET',
         suppress:'SUPPRESS · AREA',drag:'DRAG · DESTINATION',
         carry:'CARRY · DESTINATION'
       };
@@ -94,7 +94,7 @@ export class TacticalFeedback{
         }
       }else{
         // A prospective destination, not a guarantee that a throw or shot is valid.
-        const areaRadius=preview.mode==='flash'?26:preview.mode==='suppress'?22:11;
+        const areaRadius=preview.mode==='flash'||preview.mode==='smoke'||preview.mode==='frag'?26:preview.mode==='suppress'?22:11;
         g.globalAlpha=.67;g.beginPath();
         g.arc(q.x,q.y,areaRadius,0,Math.PI*2);g.stroke();
         if(isArea){
