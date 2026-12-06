@@ -5,6 +5,12 @@ on:
       - 'scripts/audit-ut8-gameplay.mjs'
       - 'scripts/smoke-ut8-player-journey.mjs'
       - 'scripts/smoke-ut8-preparation.mjs'
+      - 'src/breach-audio-event-cues.ts'
+      - 'src/breach-animation-quality.ts'
+      - 'scripts/audit-animation-a0.mjs'
+      - 'scripts/audit-animation-a2.mjs'
+      - 'scripts/smoke-d15-final-visual.mjs'
+      - 'scripts/verification/fow1-projection-browser.mjs'
       - 'src/ui/quick-play-configurator.ts'
       - 'src/ui/campaign-pre-go-prep.ts'
       - 'src/ui/equipment-readiness-panel.ts'
@@ -32,7 +38,7 @@ jobs:
           node-version: '22'
       - id: install
         run: npm install --no-audit --no-fund
-      - run: node --experimental-strip-types --test tests/utility-ut8-audit-contract.test.mjs tests/utility-ut8-journey.test.mjs tests/utility-c1-personnel.test.mjs tests/utility-d1-economy.test.mjs tests/ei-reach-readability.test.mjs tests/passive-personnel-passage.test.mjs tests/utility-b3-information.test.mjs tests/utility-b2-entry.test.mjs tests/utility-c2-shield-foundation.test.mjs tests/equipment-22-04-treatment.test.mjs tests/utility-ut8-lighting.test.mjs tests/l1-2-physical-power-controls.test.mjs tests/l1-4-flashlight-usability.test.mjs tests/l1-5-night-vision.test.mjs tests/utility-b1-foundation.test.mjs tests/utility-b1-integration.test.mjs tests/utility-ut8-presentation.test.mjs
+      - run: node --experimental-strip-types --test tests/utility-ut8-audit-contract.test.mjs tests/utility-ut8-journey.test.mjs tests/utility-c1-personnel.test.mjs tests/utility-d1-economy.test.mjs tests/ei-reach-readability.test.mjs tests/passive-personnel-passage.test.mjs tests/utility-b3-information.test.mjs tests/utility-b2-entry.test.mjs tests/utility-c2-shield-foundation.test.mjs tests/equipment-22-04-treatment.test.mjs tests/utility-ut8-lighting.test.mjs tests/l1-2-physical-power-controls.test.mjs tests/l1-4-flashlight-usability.test.mjs tests/l1-5-night-vision.test.mjs tests/utility-b1-foundation.test.mjs tests/utility-b1-integration.test.mjs tests/utility-ut8-presentation.test.mjs tests/breach-audio-controller-step6.test.mjs tests/animation-ha9-interaction.test.mjs tests/animation-ha12-transport.test.mjs tests/ux2-order-previews.test.mjs tests/fog-generated-sight-parity.test.mjs tests/fog-interior-occlusion-regression.test.mjs
       - run: npm run build
       - name: Record offline operation evidence
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
@@ -74,3 +80,33 @@ jobs:
           path: |
             reports/ut8-presentation/
             reports/ut8-preparation/
+
+  experience:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - name: Deterministic rig and temporal continuity witnesses
+        run: |
+          node --experimental-strip-types scripts/audit-animation-a0.mjs --out reports/ut8-experience/animation-a0.json > /tmp/ut8-animation-a0.log
+          node --experimental-strip-types scripts/audit-animation-a2.mjs --out reports/ut8-experience/animation-a2.json
+          node -e "const r=require('./reports/ut8-experience/animation-a0.json'); console.log(JSON.stringify({summary:r.summary,scenarios:r.scenarios.map(x=>({name:x.name,gripError:x.gripError,stockError:x.stockError,ankleGap:x.ankleGap,unreachableLegs:x.unreachableLegs,continuity:x.continuity}))}));"
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - name: Real custody and transport scene screenshots
+        run: node scripts/smoke-d15-final-visual.mjs
+      - name: Real fog projection and map disclosure witnesses
+        if: ${{ !cancelled() }}
+        run: node scripts/verification/fow1-projection-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ut8-experience-evidence
+          path: |
+            reports/ut8-experience/
+            artifacts/d15-final-visual/
+            artifacts/fow1/
