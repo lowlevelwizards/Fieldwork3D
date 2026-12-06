@@ -4559,3 +4559,34 @@ html[data-fieldwork-render-recovery="floor-plan"] #tacticalRenderRecovery{displa
  .tactical-hud .bar .actions #redo{grid-column:3;grid-row:1}
  .tactical-hud .bar .actions #play{grid-column:4;grid-row:1}
 }
+
+/* UI1.3 — bounded disclosure, not a second command surface. */
+.context-tools .context-more-toggle[hidden],.context-tools .context-more[hidden]{display:none!important}
+.context-tools .context-more-toggle{
+ border-style:dashed;background:#263d35;color:#e6d5aa;
+ font:700 11px/1.1 var(--fw-font-action);white-space:normal;
+}
+.context-tools .context-more-toggle[aria-expanded="true"]{border-style:solid;border-color:#d0ba87}
+.context-tools .context-more{
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+ gap:4px;margin-top:5px;padding:5px 1px 2px;
+ border-top:1px solid #657a68;max-height:min(24dvh,180px);
+ overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;
+}
+.context-tools .context-more button{
+ width:100%;min-width:0;min-height:44px;padding:4px 2px;
+ gap:3px;white-space:normal;line-height:1.1;text-align:center;
+ font:600 11px/1.1 var(--fw-font-action);background:#304e45;
+}
+.context-tools .context-more button .command-label{max-width:100%;overflow-wrap:anywhere}
+.context-tools .context-more button.danger{background:#49312f;border-color:#a16c62}
+.context-tools .context-more button .ui-icon{width:18px;height:18px}
+@media(min-width:700px){
+ .context-tools[data-layout="dock"] .context-more{grid-template-columns:repeat(5,minmax(0,1fr))}
+}
+@media(max-width:600px){
+ .context-tools[data-layout="floating"] .context-more{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-height:470px){
+ .context-tools[data-layout="dock"] .context-more{max-height:86px}
+}
