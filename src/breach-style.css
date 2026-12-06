@@ -4645,3 +4645,24 @@ html[data-fieldwork-render-recovery="floor-plan"] #tacticalRenderRecovery{displa
  }
  .tactical-hud .quick-states{box-sizing:border-box;padding:3px;gap:3px}
 }
+
+/* UI1.5 measured portrait follow-up: remove surplus card/panel padding,
+ * never shrink interactive surfaces below 44px. Keep all status rows. */
+@media(max-width:650px) and (orientation:portrait){
+ .tactical-hud{gap:3px}
+ .tactical-hud > #contextTools[data-layout="dock"]{padding:3px!important}
+ .tactical-hud > #contextTools[data-layout="dock"] .context-primary button{
+  min-height:44px!important;padding:3px 2px!important
+ }
+ .tactical-hud > #quickStates{padding:3px;gap:2px}
+ .tactical-hud > #quickStates button{min-height:44px;padding:2px;gap:2px}
+ .tactical-hud > #quickStates button .ui-icon{width:20px;height:20px}
+ .tactical-hud > #quickStates .command-label{line-height:1.05}
+ .tactical-hud .bar .unit{
+  height:52px;min-height:52px;grid-template-rows:14px 3px 12px 10px;
+  gap:1px;padding:2px 4px;align-content:center
+ }
+ .tactical-hud .bar .unit strong{line-height:14px}
+ .tactical-hud .bar .unit em{line-height:12px}
+ .tactical-hud .bar .unit .unit-execution{line-height:10px}
+}
