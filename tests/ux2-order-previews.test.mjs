@@ -20,7 +20,7 @@ function previewCalls(mode){
 test('all precommit intents render a legible label',()=>{
  for(const [mode,label] of Object.entries({
   look:'LOOK · BRIEF',watch:'WATCH · PERSISTENT',
-  flash:'FLASH · TARGET',
+  flash:'FLASH · TARGET',smoke:'SMOKE · TARGET',frag:'FRAG · TARGET',
   suppress:'SUPPRESS · AREA',drag:'DRAG · DESTINATION',
   carry:'CARRY · DESTINATION'
  })){
@@ -67,7 +67,7 @@ test('previews obey the owning Session bounds, not the legacy 640 × 740 board',
  const session=newSession(0,17,'full-view','small',undefined,site);
  const bounds=sessionWorldGeometry(session).bounds;
  assert.deepEqual(bounds,site.bounds);
- for(const mode of ['look','watch','flash','suppress','drag','carry']){
+ for(const mode of ['look','watch','flash','smoke','frag','suppress','drag','carry']){
   for(const point of [{x:1000,y:900},{x:-240,y:-120},{x:1100,y:920},{x:-250,y:-140}]){
    assert.equal(insideTacticalBounds(point,bounds),true,mode+' '+JSON.stringify(point));
   }
