@@ -83,3 +83,25 @@ export function wedgeProbe(makeRunner){
  },{door:true});
 }
 export const utilityFixtures=makeRunner=>[shieldProbe(makeRunner,'compact'),shieldProbe(makeRunner,'heavy'),medicalProbe(makeRunner),inspectionProbe(makeRunner),wedgeProbe(makeRunner)];
+
+/** Paired capability contribution on identical fictional fixtures, same
+ * simulated horizon. No inference of live player or real-world efficacy. */
+export function pairedMedicalProbe(makeRunner){
+ const rows=[false,true].map(treat=>fixture(makeRunner,op=>({...op,medicalSupplies:{'tourniquet':1,'field-dressing':0,'trauma-dressing':0}}),(s,a,r)=>{
+  const before={bloodLoss:a.medical.bloodLoss,health:a.health};
+  const accepted=treat?r.attempt('medical-treatment',a.id,()=>planMedicalTreatment(s,a.id,a.id)):null;
+  r.run(600);r.pause();
+  return {treat,accepted,before,after:{bloodLoss:a.medical.bloodLoss,health:a.health,stabilized:a.medical.wounds.every(w=>w.stabilized),remaining:a.medicalSupplies.tourniquet},report:r.finish()};
+ },{prepare:(_s,a)=>registerWound(a.medical,8102,'leg',2,0)}));
+ return {kind:'medical-treatment',horizonTicks:600,rows,limitations:['Identical authored injury and issued kit; treatment vs no order. Measures fictional condition change only, not combat, survival or player judgment.']};
+}
+export function pairedInspectionProbe(makeRunner){
+ const rows=[false,true].map(inspect=>fixture(makeRunner,op=>({...op,loadout:setEquipmentChoice(op.loadout,'utility','utility-camera')}),(s,a,r)=>{
+  const door=s.doors[0],reports=()=>s.intel.information?.reports?.filter(x=>x.doorId===door.id&&x.authorId===a.id)??[];
+  const before=reports().length,accepted=inspect?r.attempt('inspect',a.id,()=>planEntryTool(s,a.id,door.id,'inspect')):null;
+  r.run(240);r.pause();
+  return {inspect,accepted,before,after:reports().length,doorOpen:door.open,report:r.finish()};
+ },{door:true}));
+ return {kind:'inspection-camera',horizonTicks:240,rows,limitations:['Identical known fixture and equipment; inspection vs no order. Counts bounded reports, not their usefulness, information accuracy or time saved.']};
+}
+export const pairedUtilityFixtures=makeRunner=>[pairedMedicalProbe(makeRunner),pairedInspectionProbe(makeRunner)];
