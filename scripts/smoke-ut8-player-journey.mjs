@@ -8,7 +8,7 @@ const root='reports/ut8-presentation',port=4288,origin='http://127.0.0.1:'+port;
 const views=[{name:'desktop',viewport:{width:1440,height:900}},{name:'portrait',viewport:{width:390,height:844},hasTouch:true,isMobile:true},{name:'landscape',viewport:{width:844,height:390},hasTouch:true,isMobile:true}];
 await mkdir(root,{recursive:true});
 const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','--host','127.0.0.1','--port',String(port),'--strictPort'],{stdio:'ignore',env:{...process.env,CI:'true'}});
-const report={schema:1,commit:process.env.GITHUB_SHA??null,browser:'Chromium / SwiftShader',seed:23,fixture:'fixedSite legacy + production Quick Play seed 23',viewports:[],limitations:['Emulated viewport, not physical device.','Browser action durations include automation overhead, not isolated input latency.','Only observed task contexts; no claim of exhaustive interaction coverage.']};
+const report={schema:1,commit:process.env.GITHUB_SHA??null,browser:'Chromium / SwiftShader',seed:23,fixture:'fixedSite legacy + production Quick Play seed 23',viewports:[],limitations:['Emulated viewport, not physical device.','Browser action durations include automation overhead, not isolated input latency.','Only observed task contexts; no claim of exhaustive interaction coverage. rAF intervals are browser scheduling on CI, not GPU FPS; lighting URLs request modes, screenshots do not by themselves certify illumination state.']};
 const check=(value,message)=>{if(!value)throw Error(message);};
 const snapshot=page=>page.evaluate(()=>{
  const visible=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>0&&s.visibility!=='hidden'&&s.display!=='none'&&!e.closest('[hidden]');};
@@ -41,6 +41,13 @@ async function runView(browser,view){
   await page.screenshot({path:root+'/'+name+'-'+id+'.png',timeout:20000}).catch(e=>row.errors.push('screenshot '+id+': '+e.message));
   return !error;
  };
+ // Measure browser scheduling, not simulator throughput or GPU presentation.
+ const frames=async()=>page.evaluate(()=>new Promise(resolve=>{
+  const intervals=[];let previous=null,start=null;
+  const done=()=>{const sorted=[...intervals].sort((a,b)=>a-b),q=p=>sorted[Math.min(sorted.length-1,Math.floor(sorted.length*p))]??null;resolve({samples:sorted.length,medianMs:q(.5),p95Ms:q(.95),maxMs:sorted.at(-1)??null,over33ms:sorted.filter(x=>x>33.34).length,over50ms:sorted.filter(x=>x>50).length});};
+  const next=t=>{start??=t;if(previous!==null)intervals.push(t-previous);previous=t;if(intervals.length>=120||t-start>=2200)return done();requestAnimationFrame(next);};
+  requestAnimationFrame(next);
+ }));
  const fit=async()=>{await click('#siteSettingsToggle');await click('[data-site-tab="preferences"]');await click('#cameraFit');};
  const choose2d=async()=>{await click('#siteSettingsToggle');await click('[data-site-tab="preferences"]');await click('#view2d');await page.waitForFunction(()=>document.querySelector('#view2d')?.getAttribute('aria-pressed')==='true');};
  const point=(x,y)=>{const {width:w,height:h}=options.viewport,scale=Math.min((w-20)/640,Math.max(240,h-(h<500?85:172))/740);return {x:w/2-640*scale/2+x*scale,y:h/2-740*scale/2-11+y*scale};};
@@ -75,7 +82,18 @@ async function runView(browser,view){
   await task('production-squad',async()=>{for(const id of ['rook','moss','ash','vale'])check(await page.locator('#'+id).isVisible(),'Production squad member missing: '+id);check((await snapshot(page)).seed==='23','Production seed identity missing or unexpected');});
   await task('production-select',async()=>{await click('#vale');check(await page.locator('#vale').getAttribute('aria-pressed')==='true','Vale not selected');});
   await task('production-context',async()=>{await click('#rook');check(await page.locator('#contextTools button[data-action="ctxWatch"]').isVisible(),'Production watch unavailable');});
-  await task('production-go-pause',async()=>{await click('#play');await page.waitForFunction(()=>document.querySelector('#play')?.dataset.mode==='pause');await click('#play');check((await snapshot(page)).phase==='PAUSED','GO did not return to PAUSED');});
+  row.performance={planningIso:await frames()};
+  await task('production-go-pause',async()=>{await click('#play');await page.waitForFunction(()=>document.querySelector('#play')?.dataset.mode==='pause');row.performance.executingIso=await frames();await click('#play');check((await snapshot(page)).phase==='PAUSED','GO did not return to PAUSED');});
+  await task('production-floorplan',choose2d);
+  row.performance.planning2d=await frames();
+  await task('production-restart',async()=>{await click('#siteSettingsToggle');await click('#restart');await click('.fw-confirm-dialog button[data-danger]');await page.waitForFunction(()=>document.querySelector('#phase')?.textContent==='PLANNING'&&document.querySelector('#clock')?.textContent==='00:00');check(await page.locator('#briefingPanel').isVisible(),'Restart did not return to briefing');});
+  await task('production-briefing',async()=>{await click('#briefingClose');check(await page.locator('#briefingPanel').isHidden(),'Briefing did not close');});
+  for(const lighting of ['night','blackout']){
+   await page.goto(origin+'/?quick=1&seed=23&lighting='+lighting,{waitUntil:'domcontentloaded'});
+   await page.locator('#breach3dCanvas').waitFor({state:'visible',timeout:60000});
+   if(await page.locator('#briefingClose').isVisible())await click('#briefingClose');
+   await task('lighting-'+lighting,async()=>{check(await page.locator('#rook').isVisible(),'Operator control absent');check(await page.locator('#play').isVisible(),'Execution control absent');await click('#rook');});
+  }
  }catch(e){row.errors.push(String(e.message??e));await page.screenshot({path:root+'/'+name+'-error.png'}).catch(()=>{});}
  finally{await ctx.close();}
 }
@@ -88,6 +106,6 @@ try{
 }finally{
  await browser?.close();server.kill();
  await writeFile(root+'/browser.json',JSON.stringify(report,null,2));
- for(const v of report.viewports)console.log(JSON.stringify({viewport:v.name,errors:v.errors,consoleErrors:v.consoleErrors,backRedoDisabled:v.backRedoDisabled,tasks:v.tasks.map(t=>({id:t.id,ok:t.ok,error:t.error,classification:t.classification,inputs:t.inputs,actions:t.after.actions.length,disabled:t.after.actions.filter(a=>a.disabled).length,occluded:t.after.actions.filter(a=>!a.disabled&&!a.centerHit).length,phase:t.after.phase}))}));
+ for(const v of report.viewports)console.log(JSON.stringify({viewport:v.name,errors:v.errors,consoleErrors:v.consoleErrors,backRedoDisabled:v.backRedoDisabled,performance:v.performance,tasks:v.tasks.map(t=>({id:t.id,ok:t.ok,error:t.error,classification:t.classification,inputs:t.inputs,actions:t.after.actions.length,disabled:t.after.actions.filter(a=>a.disabled).length,occluded:t.after.actions.filter(a=>!a.disabled&&!a.centerHit).length,phase:t.after.phase}))}));
 }
 if(report.viewports.length!==views.length||report.viewports.some(v=>v.errors.length||v.tasks.some(t=>!t.ok&&t.classification!=='unresolved-fixture-target')))process.exitCode=1;
