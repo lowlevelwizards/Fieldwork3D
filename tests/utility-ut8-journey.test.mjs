@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {controlledJourney,personnelProbe,objectiveJourney,markerProbe} from '../scripts/audit-ut8-gameplay.mjs';
+import {controlledJourney,personnelProbe,objectiveJourney,markerProbe,runner} from '../scripts/audit-ut8-gameplay.mjs';
 test('UT8 controlled Quick Play objective and exit use actual fixed-step session',()=>{
  const row=controlledJourney();
  assert.equal(row.report.phase,'won',JSON.stringify({attempts:row.report.attempts,orders:row.report.orders,pending:row.report.pending}));
@@ -46,4 +46,42 @@ test('UT8 actual marker opportunity consumes exactly one issued item, records re
  assert.equal(row.observed.markers,1);
  assert.ok(row.report.receipts.some(x=>x.id==='chem-light'&&x.kind==='spent'&&x.quantity===1));
  assert.equal(row.report.attempts.find(x=>x.label==='depleted-marker').accepted,false);
+});
+
+import {shieldProbe,medicalProbe,inspectionProbe,wedgeProbe} from '../scripts/verification/ut8-utility-fixtures.mjs';
+test('UT8 both issued shield models preserve one object and condition over actual lifecycle',()=>{
+ for(const model of ['compact','heavy']){
+  const row=shieldProbe(runner,model),o=row.observed;
+  assert.ok(o.initial>0,JSON.stringify(o));
+  assert.equal(o.initial,o.remaining);
+  assert.deepEqual(o.transitions.map(t=>t.accepted),[false,true,true,true,true],JSON.stringify(o));
+  assert.deepEqual(o.transitions.map(t=>t.after),['ready','lowered','grounded','lowered','ready'],JSON.stringify(o));
+  assert.deepEqual(o.transitions.map(t=>t.ground),[false,false,true,false,false]);
+  assert.ok(o.transitions.every(t=>t.remainingOrders===0));
+ }
+});
+test('UT8 medical treatment consumes one actual item and does not invent healing or repeat expenditure',()=>{
+ const row=medicalProbe(runner),o=row.observed;
+ assert.equal(o.initial,1);assert.equal(o.accepted,true,JSON.stringify(o));
+ assert.equal(o.stabilized,true);assert.equal(o.remaining,0);assert.equal(o.duplicate,false);
+ assert.ok(o.healthAfter<=o.healthBefore);
+ assert.ok(row.report.receipts.some(x=>x.id==='tourniquet'&&x.kind==='spent'&&x.quantity===1));
+});
+test('UT8 inspection emits a bounded author-owned clue without spending a field item or opening the fixture',()=>{
+ const row=inspectionProbe(runner),o=row.observed;
+ assert.equal(o.accepted,true,JSON.stringify(o));
+ assert.ok(o.report,JSON.stringify(row.report.orders));
+ assert.equal(o.report.authorId,'rook');
+ assert.equal(o.doorChanged,false);
+ assert.ok(['INTERIOR SPACE','CIRCULATION SPACE','UNCLASSIFIED'].includes(o.report.clue));
+ assert.deepEqual(row.report.receipts,[]);
+});
+test('UT8 wedge placement and recovery conserve the original issued object',()=>{
+ const row=wedgeProbe(runner),o=row.observed;
+ assert.equal(o.initial,1);
+ assert.equal(o.placed,true,JSON.stringify(o));
+ assert.equal(o.afterPlacement,0,JSON.stringify(o));assert.equal(o.wedged,true);
+ assert.equal(o.recovered,true);assert.equal(o.remaining,1);assert.equal(o.stillWedged,false);
+ assert.ok(row.report.receipts.some(x=>x.id==='wedge'&&x.kind==='spent'&&x.quantity===1));
+ assert.ok(row.report.receipts.some(x=>x.id==='wedge'&&x.kind==='recovered'&&x.quantity===1));
 });
