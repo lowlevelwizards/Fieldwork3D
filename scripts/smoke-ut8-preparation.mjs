@@ -1,0 +1,60 @@
+/** Production Quick Play preparation UX witness. No save/DOM mutation. */
+import {spawn} from 'node:child_process';
+import {mkdir,writeFile} from 'node:fs/promises';
+import {chromium} from 'playwright';
+const root='reports/ut8-preparation',port=4289,origin='http://127.0.0.1:'+port;
+const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','--host','127.0.0.1','--port',String(port),'--strictPort'],{stdio:'ignore'});
+const report={schema:1,commit:process.env.GITHUB_SHA??null,views:[],limitations:['Emulated Chromium, not physical Safari.','Native select choices are Playwright selections, not measured human taps.','Task wall time includes browser automation and readiness waits.']};
+const check=(x,msg)=>{if(!x)throw Error(msg);};
+await mkdir(root,{recursive:true});
+let browser;
+try{
+ let ready=false;for(let i=0;i<100;i++){try{if((await fetch(origin)).ok){ready=true;break;}}catch{}await new Promise(r=>setTimeout(r,150));}
+ check(ready,'Vite unavailable');
+ browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ for(const [name,width,height] of [['desktop',1440,900],['portrait',390,844],['landscape',844,390]]){
+  const ctx=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,hasTouch:name!=='desktop',isMobile:name!=='desktop'});
+  const page=await ctx.newPage(),row={name,width,height,tasks:[],errors:[]};report.views.push(row);
+  page.setDefaultTimeout(15000);page.on('pageerror',e=>row.errors.push(e.message));
+  await page.addInitScript(()=>{window.__ut8Prep={pointerdown:0,click:0,change:0};for(const k of Object.keys(window.__ut8Prep))document.addEventListener(k,()=>window.__ut8Prep[k]++,true);});
+  const snapshot=()=>page.evaluate(()=>{
+   const visible=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>0&&s.visibility!=='hidden'&&s.display!=='none'&&!e.closest('[hidden]');};
+   const rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};};
+   const prep=document.querySelector('.fw-quick-config-squad-prep'),ready=document.querySelector('.fw-quick-config-squad-prep .fw-equipment-readiness');
+   const controls=prep?[...prep.querySelectorAll('button,select,summary')].filter(visible).map(e=>({tag:e.tagName,label:e.getAttribute('aria-label')??e.textContent.trim().slice(0,120),disabled:!!e.disabled,...rect(e)})):[];
+   const viewer=prep?.querySelector('.fw-quick-config-operator-preview');
+   return {inputs:{...window.__ut8Prep},open:prep?.open??false,readiness:ready?.innerText??null,selected:prep?.querySelector('.fw-prep-squad-tab[aria-current=true]')?.getAttribute('aria-label')??null,controls,selects:controls.filter(c=>c.tag==='SELECT').length,preview:viewer?rect(viewer):null,canvases:viewer?.querySelectorAll('canvas').length??0,documentOverflow:document.documentElement.scrollWidth>innerWidth+2,scrollContainers:prep?[...prep.querySelectorAll('*')].filter(e=>visible(e)&&e.scrollHeight>e.clientHeight+3&&['auto','scroll'].includes(getComputedStyle(e).overflowY)).length:0};
+  });
+  const tap=async l=>name==='desktop'?l.click():l.tap();
+  const task=async(id,fn)=>{
+   const before=await snapshot(),start=performance.now();let error=null;
+   try{await fn();}catch(e){error=String(e.message??e);}
+   const after=await snapshot();row.tasks.push({id,ok:!error,error,before,after,elapsedMs:performance.now()-start,inputs:Object.fromEntries(Object.keys(after.inputs).map(k=>[k,after.inputs[k]-before.inputs[k]]))});
+   await page.screenshot({path:root+'/'+name+'-'+id+'.png',timeout:20000}).catch(e=>row.errors.push(e.message));
+   return !error;
+  };
+  try{
+   await page.goto(origin+'/?quick=1&seed=23',{waitUntil:'domcontentloaded'});
+   await page.locator('#breach3dCanvas').waitFor({state:'visible',timeout:60000});
+   if(await page.locator('#briefingClose').isVisible())await tap(page.locator('#briefingClose'));
+   const setup=page.getByRole('dialog',{name:'Quick Play mission setup'});
+   const prep=setup.locator('.fw-quick-config-squad-prep');
+   const opened=await task('open-setup',async()=>{await tap(page.locator('#siteSettingsToggle'));await tap(page.locator('#quickPlaySetup'));await setup.waitFor({state:'visible'});});
+   if(!opened)continue;
+   const prepared=await task('open-squad',async()=>{await tap(prep.locator('summary').first());await prep.locator('.fw-prep-squad-rail').waitFor({state:'visible'});check(await prep.locator('.fw-prep-squad-tab').count()===4,'Expected four squad choices');await prep.locator('.fw-quick-config-operator-preview canvas').waitFor({state:'visible',timeout:30000});});
+   if(!prepared)continue;
+   await task('select-second',async()=>{await tap(prep.locator('.fw-prep-squad-tab').nth(1));check(await prep.locator('.fw-prep-squad-tab').nth(1).getAttribute('aria-current')==='true','Second operator not selected');});
+   await task('select-first',async()=>{await tap(prep.locator('.fw-prep-squad-tab').first());check(await prep.locator('.fw-prep-squad-tab').first().getAttribute('aria-current')==='true','First operator not selected');});
+   const field=label=>prep.locator('label.fw-quick-config-field').filter({hasText:label}).locator('select');
+   for(const [id,label,value] of [['portable-light','PORTABLE LIGHT','on'],['night-vision','NIGHT VISION','monocular']]){
+    await task(id,async()=>{const choice=field(label);await choice.waitFor({state:'visible'});const option=choice.locator('option[value="'+value+'"]');check(await option.count()===1,'Option not offered');if(await option.isDisabled()){row[id+'Unavailable']=true;return;}const initial=await choice.inputValue();await choice.selectOption(value);check(await field(label).inputValue()===value,'Issue not reflected');if(initial!==value)await field(label).selectOption(initial);});
+   }
+   await task('readiness',async()=>{check(await prep.locator('.fw-equipment-readiness').isVisible(),'Readiness missing');check((await snapshot()).canvases===1,'Expected one preview canvas');});
+  }catch(e){row.errors.push(String(e.message??e));}
+  finally{await ctx.close();}
+ }
+}finally{
+ await browser?.close();server.kill();await writeFile(root+'/preparation.json',JSON.stringify(report,null,2));
+ for(const v of report.views)console.log(JSON.stringify({view:v.name,errors:v.errors,unavailable:{portable:v['portable-lightUnavailable'],nvg:v['night-visionUnavailable']},tasks:v.tasks.map(t=>({id:t.id,ok:t.ok,error:t.error,inputs:t.inputs,controls:t.after.controls.length,selects:t.after.selects,preview:t.after.preview,canvases:t.after.canvases,readiness:t.after.readiness}))}));
+}
+if(report.views.length!==3||report.views.some(v=>v.errors.length||v.tasks.some(t=>!t.ok)))process.exitCode=1;
