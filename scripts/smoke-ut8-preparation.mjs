@@ -62,13 +62,18 @@ try{
     await task('issue-optional-context',async()=>{
      await tap(prep.getByRole('button',{name:'ARRANGE MAGAZINES & TOOLS',exact:true}));
      const carry=prep.locator('.fw-quick-outfitter-carry');
-     await tap(carry.getByText('ISSUE / RETURN CONSUMABLES',{exact:true}));
+     const issue=carry.locator('.fw-field-inventory-issue');
+     const openIssue=async()=>{if(!await issue.evaluate(el=>el.open))await tap(issue.locator(':scope > summary'));};
+     await openIssue();
      const smoke=carry.locator('.fw-field-inventory-item').filter({hasText:'Smoke grenade'});
      const quantity=smoke.locator('.fw-field-inventory-quantity');
      if((await quantity.innerText())==='×0'){
       await tap(smoke.getByRole('button',{name:'Add one Smoke grenade',exact:true}));
+      // The editor is rebuilt after a successful change; its disclosure closes.
+      // Reopen the actual player-facing control before checking committed state.
+      await openIssue();
       const committed=await quantity.innerText();
-      check(await smoke.getByRole('button',{name:'Remove one Smoke grenade',exact:true}).isEnabled(),'Optional smoke issue did not commit: '+JSON.stringify({quantity:committed,feedback:await carry.locator('.fw-field-inventory-feedback').allTextContents()}));
+      check(committed.trim()==='×1'&&await smoke.getByRole('button',{name:'Remove one Smoke grenade',exact:true}).isEnabled(),'Optional smoke issue did not commit: '+JSON.stringify({quantity:committed,feedback:await carry.locator('.fw-field-inventory-feedback').allTextContents()}));
      }
     });
     await task('deploy-issued-kit',async()=>{
