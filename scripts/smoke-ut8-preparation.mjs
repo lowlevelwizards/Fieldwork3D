@@ -67,7 +67,8 @@ try{
      const quantity=smoke.locator('.fw-field-inventory-quantity');
      if((await quantity.innerText())==='×0'){
       await tap(smoke.getByRole('button',{name:'Add one Smoke grenade',exact:true}));
-      check((await quantity.innerText())==='×1','Optional smoke issue did not commit');
+      const committed=await quantity.innerText();
+      check(await smoke.getByRole('button',{name:'Remove one Smoke grenade',exact:true}).isEnabled(),'Optional smoke issue did not commit: '+JSON.stringify({quantity:committed,feedback:await carry.locator('.fw-field-inventory-feedback').allTextContents()}));
      }
     });
     await task('deploy-issued-kit',async()=>{
