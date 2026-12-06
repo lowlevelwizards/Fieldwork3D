@@ -79,6 +79,10 @@ try{
      await tap(page.locator('#rook'));
      await page.locator('.field-light-control').waitFor({state:'visible',timeout:30000});
      await page.locator('.field-nvg-control').waitFor({state:'visible',timeout:30000});
+     if(name==='portrait'){
+      const bounds=await page.evaluate(()=>[...document.querySelectorAll('#tacticalHud .bar button:not([hidden])')].filter(e=>e.getClientRects().length).map(e=>{const r=e.getBoundingClientRect();const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {id:e.id||e.className,w:r.width,h:r.height,inside:r.left>=0&&r.right<=innerWidth+1&&r.top>=0&&r.bottom<=innerHeight+1,hit:e.disabled||e.contains(hit)};}));
+      check(bounds.every(e=>e.w>=44&&e.h>=44&&e.inside&&e.hit),'Equipped portrait controls overlap or undersized: '+JSON.stringify(bounds));
+     }
     });
     await task('optional-context-disclosure',async()=>{
      const palette=page.locator('#contextTools'),toggle=palette.locator('.context-more-toggle'),smoke=palette.locator('button[data-action="ctxSmoke"]');
