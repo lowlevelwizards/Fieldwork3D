@@ -59,6 +59,17 @@ try{
     check(row.issuedReadiness?.includes('1 / 4 with illumination'),'Readiness did not reflect equipped operator');
    });
    if(issued){
+    await task('issue-optional-context',async()=>{
+     await tap(prep.getByRole('button',{name:'ARRANGE MAGAZINES & TOOLS',exact:true}));
+     const carry=prep.locator('.fw-quick-outfitter-carry');
+     await tap(carry.getByText('ISSUE / RETURN CONSUMABLES',{exact:true}));
+     const smoke=carry.locator('.fw-field-inventory-item').filter({hasText:'Smoke grenade'});
+     const quantity=smoke.locator('.fw-field-inventory-quantity');
+     if((await quantity.innerText())==='×0'){
+      await tap(smoke.getByRole('button',{name:'Add one Smoke grenade',exact:true}));
+      check((await quantity.innerText())==='×1','Optional smoke issue did not commit');
+     }
+    });
     await task('deploy-issued-kit',async()=>{
      await tap(setup.getByRole('button',{name:'GENERATE MISSION',exact:true}));
      await setup.waitFor({state:'hidden',timeout:60000});
@@ -67,6 +78,19 @@ try{
      await tap(page.locator('#rook'));
      await page.locator('.field-light-control').waitFor({state:'visible',timeout:30000});
      await page.locator('.field-nvg-control').waitFor({state:'visible',timeout:30000});
+    });
+    await task('optional-context-disclosure',async()=>{
+     const palette=page.locator('#contextTools'),toggle=palette.locator('.context-more-toggle'),smoke=palette.locator('button[data-action="ctxSmoke"]');
+     check(await toggle.isVisible(),'Additional actions control missing');
+     check(await smoke.isHidden(),'Optional smoke is not collapsed initially');
+     await tap(toggle);check(await toggle.getAttribute('aria-expanded')==='true','Disclosure did not open');
+     check(await smoke.isVisible(),'Issued smoke unavailable in disclosure');
+     await tap(toggle);check(await smoke.isHidden(),'Disclosure did not collapse');
+     await tap(toggle);await tap(page.locator('#moss'));await tap(page.locator('#rook'));
+     check(await smoke.isHidden(),'Disclosure did not reset on actor scope change');
+     await tap(toggle);await tap(smoke);
+     check(await page.locator('#cancelTarget').isVisible(),'Existing target authoring did not arm');
+     await tap(page.locator('#cancelTarget'));check(await smoke.isHidden(),'Disclosure did not reset after cancellation');
     });
     for(const [id,selector] of [['light-toggle','.field-light-control'],['nvg-toggle','.field-nvg-control']]){
      await task(id,async()=>{
