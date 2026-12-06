@@ -71,7 +71,25 @@ async function runView(browser,view){
    await task('history-redo',async()=>{const before=(await snapshot(page)).planNodes;await click('#redo');check((await snapshot(page)).planNodes<before,'Redo of BACK did not reapply removal');});
    await task('history-keyboard-parity',async()=>{const before=(await snapshot(page)).planNodes;await page.keyboard.press('Control+z');check((await snapshot(page)).planNodes>before,'Keyboard undo did not restore order');await page.keyboard.press('Control+Shift+z');check((await snapshot(page)).planNodes===before,'Keyboard redo did not reapply edit');});
    await task('history-back-cancel',async()=>{await click('#undo');const before=(await snapshot(page)).planNodes;await click('#contextTools button[data-action="ctxWatch"]');check(await page.locator('#back').getAttribute('aria-label')==='Cancel target selection','BACK did not advertise cancellation');await click('#back');check(await page.locator('#cancelTarget').isHidden(),'BACK did not cancel targeting');check((await snapshot(page)).planNodes===before,'Cancelling deleted an existing order');await click('#back');check((await snapshot(page)).planNodes<before,'Subsequent REMOVE did not remove order');});
-   await task('door-context',async()=>{await click('#rook');await fit();await tapPoint(point(301,505));const shortcut=page.locator('#contextTools button[data-action="ctxDoor"]');if(await shortcut.isVisible())await click('#contextTools button[data-action="ctxDoor"]');else if(!await page.locator('#contextTools button[data-action="ctxOpen"]').isVisible()){await tapPoint(point(302,532));if(await shortcut.isVisible())await click('#contextTools button[data-action="ctxDoor"]');}check(await page.locator('#contextTools button[data-action="ctxOpen"]').isVisible(),'Door action unavailable at known fixture point');});
+   await task('door-context',async()=>{await click('#rook');await fit();
+    // FRONT is the legacy public fixture span (282,532)-(324,532).
+    // First author an approach outside the threshold, then use the actual
+    // reachable-door affordance or tap the frame. Never inject door focus.
+    const approach=point(303,568),frame=point(303,532);
+    const before=(await snapshot(page)).planNodes;
+    await tapPoint(approach);
+    const after=await snapshot(page);
+    const shortcut=page.locator('#contextTools button[data-action="ctxDoor"]');
+    const open=page.locator('#contextTools button[data-action="ctxOpen"]');
+    if(await shortcut.isVisible())await click('#contextTools button[data-action="ctxDoor"]');
+    else if(!await open.isVisible())await tapPoint(frame);
+    const selected=await snapshot(page);
+    row.doorWitness={approach,frame,before,after:after.planNodes,selected:selected.actions.map(a=>a.action),scope:await page.locator('#contextTools').getAttribute('data-scope-key')};
+    check(await open.isVisible(),'Door action unavailable after legacy fixture approach: '+JSON.stringify(row.doorWitness));
+    check(row.doorWitness.scope?.startsWith('door:'),'Door scope not selected');
+    const count=(await snapshot(page)).planNodes;
+    await click('#contextTools button[data-action="ctxOpen"]');
+    check((await snapshot(page)).planNodes>count,'OPEN did not queue an order');});
   }else row.limit='World-point journey only attempted on inherited portrait projection; other viewports cover actual HUD and target-mode controls.';
   await task('settings',async()=>{await click('#siteSettingsToggle');check(await page.locator('#siteSettings').isVisible(),'Settings did not open');check(await page.locator('#contextTools').isHidden(),'Context overlaps settings');});
   await task('return-map',async()=>{await click('#closeSiteSettings');check(await page.locator('#siteSettings').isHidden(),'Settings did not close');});
