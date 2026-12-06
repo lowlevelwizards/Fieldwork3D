@@ -59,8 +59,9 @@ async function runView(browser,view){
   // Only the validated portrait transform is used for world input here.
   if(name==='portrait'){
    await task('watch-author',async()=>{await click('#rook');await fit();await click('#contextTools button[data-action="ctxWatch"]');await tapPoint(point(346,568));check(!await page.locator('#back').isDisabled(),'Watch not authored');});
-   await task('undo',async()=>{const before=(await snapshot(page)).planNodes;await click('#back');check((await snapshot(page)).planNodes<before,'No plan node removed');});
-   await task('redo',async()=>{const before=(await snapshot(page)).planNodes;check(!await page.locator('#redo').isDisabled(),'BACK removed the watch but REDO is disabled');await click('#redo');check((await snapshot(page)).planNodes>before,'No plan node restored');});
+   await task('back-delete',async()=>{const before=(await snapshot(page)).planNodes;await click('#back');check((await snapshot(page)).planNodes<before,'No plan node removed');row.backRedoDisabled=await page.locator('#redo').isDisabled();});
+   await task('history-undo',async()=>{const before=(await snapshot(page)).planNodes;await page.keyboard.press('Control+z');check((await snapshot(page)).planNodes>before,'Undo of BACK did not restore order');});
+   await task('history-redo',async()=>{const before=(await snapshot(page)).planNodes;await click('#redo');check((await snapshot(page)).planNodes<before,'Redo of BACK did not reapply removal');});
    await task('door-context',async()=>{await click('#rook');await fit();await tapPoint(point(301,505));const shortcut=page.locator('#contextTools button[data-action="ctxDoor"]');if(await shortcut.isVisible())await click('#contextTools button[data-action="ctxDoor"]');else if(!await page.locator('#contextTools button[data-action="ctxOpen"]').isVisible()){await tapPoint(point(302,532));if(await shortcut.isVisible())await click('#contextTools button[data-action="ctxDoor"]');}check(await page.locator('#contextTools button[data-action="ctxOpen"]').isVisible(),'Door action unavailable at known fixture point');});
   }else row.limit='World-point journey only attempted on inherited portrait projection; other viewports cover actual HUD and target-mode controls.';
   await task('settings',async()=>{await click('#siteSettingsToggle');check(await page.locator('#siteSettings').isVisible(),'Settings did not open');check(await page.locator('#contextTools').isHidden(),'Context overlaps settings');});
@@ -86,6 +87,6 @@ try{
 }finally{
  await browser?.close();server.kill();
  await writeFile(root+'/browser.json',JSON.stringify(report,null,2));
- for(const v of report.viewports)console.log(JSON.stringify({viewport:v.name,errors:v.errors,consoleErrors:v.consoleErrors,tasks:v.tasks.map(t=>({id:t.id,ok:t.ok,error:t.error,inputs:t.inputs,actions:t.after.actions.length,disabled:t.after.actions.filter(a=>a.disabled).length,occluded:t.after.actions.filter(a=>!a.disabled&&!a.centerHit).length,phase:t.after.phase}))}));
+ for(const v of report.viewports)console.log(JSON.stringify({viewport:v.name,errors:v.errors,consoleErrors:v.consoleErrors,backRedoDisabled:v.backRedoDisabled,tasks:v.tasks.map(t=>({id:t.id,ok:t.ok,error:t.error,inputs:t.inputs,actions:t.after.actions.length,disabled:t.after.actions.filter(a=>a.disabled).length,occluded:t.after.actions.filter(a=>!a.disabled&&!a.centerHit).length,phase:t.after.phase}))}));
 }
 if(report.viewports.length!==views.length||report.viewports.some(v=>v.errors.length||v.tasks.some(t=>!t.ok)))process.exitCode=1;
