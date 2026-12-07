@@ -547,3 +547,18 @@
 
 .fw-field-inventory-move-blockers{display:block;color:#e3bda6;font-size:11px;line-height:1.35;overflow-wrap:anywhere}
 .fw-field-inventory-move-blockers[hidden]{display:none}
+
+/* UI2 scrollable equipment drawers: keep existing location destinations
+ * reachable during a physical drag; the quote/commit path is unchanged. */
+@media(min-width:921px){
+ :is(.fw-pre-go-drawer,.fw-quick-prep-drawer) .fw-field-inventory-zones{
+  position:sticky;top:0;z-index:66;background:#1b3029;
+  padding:4px 2px;margin:3px 0;border-radius:6px
+ }
+ :is(.fw-pre-go-drawer,.fw-quick-prep-drawer) .fw-field-inventory-move-tray:not([hidden]){
+  top:60px
+ }
+}
+.fw-field-inventory-zone-jump[data-drag-target="true"]{
+ outline:2px solid #b9dba7;outline-offset:-2px;background:#44634a!important
+}

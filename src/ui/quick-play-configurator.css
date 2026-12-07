@@ -234,3 +234,128 @@
   flex-basis:105px;width:105px;min-width:105px;max-width:105px;
  }
 }
+
+/* UI2.2 — preparation is a focused workspace rather than a long setup page.
+ * Close the existing squad disclosure to return to scenario choices. Only
+ * the equipment drawer scrolls; the operator and squad stay in view. */
+.fw-quick-config-dialog.fw-quick-config-preparing{width:min(1040px,100%);height:min(820px,calc(100dvh - 24px))}
+.fw-quick-config-preparing>.fw-quick-config-intro{display:none}
+.fw-quick-config-preparing>.fw-quick-config-content{flex:1;min-height:0;overflow:hidden;gap:5px}
+.fw-quick-config-preparing>.fw-quick-config-content>:not(.fw-quick-config-squad-prep):not(.fw-quick-config-error){display:none}
+.fw-quick-config-preparing .fw-quick-config-squad-prep[open]{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;border-bottom:0}
+.fw-quick-config-preparing .fw-quick-config-squad-prep>summary{flex:none;min-height:44px;justify-content:space-between}
+.fw-quick-config-preparing .fw-quick-config-squad-prep>summary::after{content:'BACK TO MISSION SETUP';font-size:10px;color:#b8cbbb}
+.fw-quick-config-preparing .fw-quick-config-squad-prep>.fw-quick-config-advanced-content{
+ flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);
+ gap:10px;padding:0;
+}
+.fw-quick-prep-stage{display:flex;flex-direction:column;gap:5px;min-width:0;min-height:0}
+.fw-quick-prep-stage>.campaign-note{margin:0;font-size:11px;line-height:1.3}
+.fw-quick-prep-stage .fw-prep-squad-rail{flex:none;min-width:0;gap:4px}
+.fw-quick-config-preparing .fw-quick-prep-stage .fw-prep-squad-tab{
+ flex:1 0 0;min-width:0;max-width:none;padding:5px 3px;min-height:44px;gap:2px
+}
+.fw-quick-config-preparing .fw-quick-prep-stage .fw-quick-config-operator-preview{
+ flex:1 1 auto;height:auto!important;max-height:none!important;min-height:0!important;
+ overflow:hidden;border:1px solid #61746a;border-radius:8px;position:relative
+}
+.fw-quick-prep-drawer{min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;display:flex;flex-direction:column;gap:8px;padding:0 3px 5px}
+.fw-quick-prep-drawer>*{flex:none;min-width:0}
+.fw-quick-prep-drawer>.fw-quick-config-intro{padding:2px 0;font-size:11px}
+.fw-quick-prep-drawer .fw-quick-config-grid{gap:7px}
+@media(max-width:650px) and (orientation:portrait){
+ .fw-quick-config-dialog.fw-quick-config-preparing{height:100dvh;max-height:100dvh}
+ .fw-quick-config-preparing .fw-quick-config-squad-prep>.fw-quick-config-advanced-content{
+  grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(150px,40%) minmax(0,1fr);gap:7px
+ }
+}
+@media(max-height:470px) and (orientation:landscape){
+ .fw-quick-config-dialog.fw-quick-config-preparing{height:calc(100dvh - 16px);max-height:calc(100dvh - 16px)}
+ .fw-quick-config-preparing .fw-quick-config-heading,.fw-quick-config-preparing .fw-quick-config-footer{padding:4px 10px}
+ .fw-quick-config-preparing .fw-quick-config-heading h2{font-size:18px}
+ .fw-quick-config-preparing .fw-quick-config-squad-prep>summary{min-height:38px}
+ .fw-quick-config-preparing>.fw-quick-config-content{padding:0 8px 4px}
+ .fw-quick-prep-stage{gap:3px}
+}
+
+/* UI2.3: direct equipment choices, no dropdowns. The stage shows the
+ * actual committed operator; choice glyphs are deliberately schematic. */
+.fw-quick-illumination-grid{display:grid;gap:7px;min-width:0}
+.fw-illumination-choices{display:grid;gap:4px;min-width:0}
+.fw-illumination-heading{font:700 10px/1.3 var(--fw-font-menu);letter-spacing:.06em;color:#d6d1b9}
+.fw-illumination-options{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px}
+.fw-quick-config-dialog .fw-illumination-option{
+ display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;min-height:48px;
+ padding:4px 6px;background:#263d35;border:1px solid #708d7c;border-radius:7px;
+ font:700 11px/1.15 var(--fw-font-menu);text-align:left;overflow-wrap:anywhere;
+}
+.fw-illumination-option svg{display:block;width:34px;height:24px;flex:none;color:#c1cfb9}
+.fw-quick-config-dialog .fw-illumination-option[aria-pressed="true"]{background:#385449;border-color:#dce6c7;box-shadow:inset 0 0 0 1px #dce6c7;color:#f1f5de}
+.fw-quick-config-dialog .fw-illumination-option:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:650px) and (orientation:portrait){
+ .fw-quick-config-dialog .fw-illumination-option{flex-direction:column;gap:2px;min-height:56px;text-align:center;padding:3px}
+}
+
+/* UI2.2 containment: details has an anonymous content wrapper; its
+ * children cannot rely on flex:1 against the details element itself.
+ * Establish a definite block size for the workspace and bound both tracks. */
+.fw-quick-config-preparing>.fw-quick-config-heading,
+.fw-quick-config-preparing>.fw-quick-config-footer{flex:0 0 auto}
+.fw-quick-config-preparing>.fw-quick-config-content{position:relative;overflow:clip}
+.fw-quick-config-preparing .fw-quick-config-squad-prep[open]{
+ position:relative;flex:1 1 0;overflow:clip;
+}
+.fw-quick-config-preparing .fw-quick-config-squad-prep>.fw-quick-config-advanced-content{
+ position:absolute;inset:44px 0 0;grid-template-rows:minmax(0,1fr);
+ overflow:clip;box-sizing:border-box;
+}
+.fw-quick-config-preparing .fw-quick-prep-stage{overflow:hidden}
+.fw-quick-config-preparing .fw-quick-prep-stage .fw-quick-config-operator-preview{flex:1 1 0}
+.fw-quick-config-preparing .fw-quick-prep-drawer{height:100%;box-sizing:border-box}
+@media(max-width:650px) and (orientation:portrait){
+ .fw-quick-config-preparing .fw-quick-config-squad-prep>.fw-quick-config-advanced-content{
+  grid-template-rows:minmax(150px,40%) minmax(0,1fr)
+ }
+}
+@media(max-height:470px) and (orientation:landscape){
+ .fw-quick-config-preparing .fw-quick-config-squad-prep>.fw-quick-config-advanced-content{top:38px}
+ .fw-quick-config-preparing .fw-quick-prep-stage .fw-prep-squad-tab{min-height:44px}
+}
+
+/* Keep the character stage useful on short screens. Remove redundant
+ * slot numbering and rail margins, not names or equipment identity. */
+.fw-quick-prep-stage .fw-prep-squad-rail{margin:0;padding:2px 1px 3px}
+.fw-quick-prep-stage .fw-prep-squad-number{display:none}
+.fw-quick-config-preparing .fw-quick-prep-stage .fw-prep-squad-tab{
+ grid-template-rows:auto auto;align-content:center;min-height:44px;padding:4px 3px
+}
+@media(max-width:650px) and (orientation:portrait){
+ .fw-quick-config-preparing .fw-quick-config-squad-prep>.fw-quick-config-advanced-content{
+  grid-template-rows:minmax(190px,44%) minmax(0,1fr)
+ }
+}
+@media(max-height:470px) and (orientation:landscape){
+ .fw-quick-config-preparing .fw-quick-config-squad-prep>summary{min-height:32px}
+ .fw-quick-config-preparing .fw-quick-config-squad-prep>.fw-quick-config-advanced-content{top:32px}
+ .fw-quick-prep-drawer>.fw-quick-config-intro{display:none}
+}
+
+/* Shield choices use the shared gallery component but are directly inside
+ * the preparation drawer, not the weapon/gear gallery scroller. */
+.fw-quick-prep-drawer>.fw-outfitter-gallery[aria-label="Protective equipment · shields"]{
+ display:grid;grid-template-rows:auto auto;gap:5px;min-width:0;
+ padding:5px;border:1px solid #647d6c;border-radius:8px;background:#203a30
+}
+.fw-quick-prep-drawer>.fw-outfitter-gallery[aria-label="Protective equipment · shields"]>.fw-outfitter-context{
+ display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap
+}
+.fw-quick-prep-drawer>.fw-outfitter-gallery[aria-label="Protective equipment · shields"]>.fw-outfitter-options{
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;
+ width:100%;height:auto;min-width:0
+}
+.fw-quick-config-dialog .fw-quick-prep-drawer>.fw-outfitter-gallery[aria-label="Protective equipment · shields"] .fw-outfitter-option{
+ width:100%;max-width:none;min-width:0;height:108px;min-height:44px;
+}
+.fw-quick-prep-drawer>.fw-outfitter-gallery[aria-label="Protective equipment · shields"] .fw-outfitter-option-copy{
+ display:grid;gap:2px;white-space:normal
+}

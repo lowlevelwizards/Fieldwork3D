@@ -36,6 +36,12 @@ try{
   await launch.click();
   const panel=page.getByRole('dialog',{name:'Campaign squad preparation'});
   await panel.waitFor({state:'visible'});
+  const assertStage=async()=>{
+   const stage=await panel.locator('.fw-pre-go-preview').boundingBox();
+   assert.ok(stage&&stage.width>=140&&stage.height>=120&&stage.x>=0&&stage.y>=0&&stage.x+stage.width<=width+1&&stage.y+stage.height<=height+1,'Campaign preview stays fully visible: '+JSON.stringify(stage));
+   assert.equal(await panel.locator('.fw-pre-go-preview canvas').count(),1,'One live Campaign preview');
+  };
+  await assertStage();
   await panel.getByText('ISSUE / RETURN CONSUMABLES',{exact:true}).click();
   await panel.getByText('AUTO PACK / UNDO / SQUAD TOOLS',{exact:true}).click();
   const row=panel.locator('.fw-field-inventory-item').filter({hasText:'Flashbang'});
@@ -131,11 +137,13 @@ try{
   assert.equal(await panel.getByRole('button',{name:'Select one Flashbang from RIG'}).getAttribute('aria-pressed'),'false',
    'cancel clears the selection without inventory changes');
   if(device==='desktop'){
-   const source=await panel.getByRole('button',{name:'Select one Flashbang from RIG'})
-    .boundingBox();
-   const target=await panel.locator('.fw-field-inventory-slot[data-location="backpack"]')
-    .boundingBox();
-   assert.ok(source&&target,'pointer target zones are visible');
+   const sourceControl=panel.getByRole('button',{name:'Select one Flashbang from RIG'});
+   await sourceControl.scrollIntoViewIfNeeded();
+   const source=await sourceControl.boundingBox();
+   const targetControl=panel.locator('.fw-field-inventory-zone-jump[data-location="backpack"]');
+   const target=await targetControl.boundingBox();
+   const hit=el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));};
+   assert.ok(source&&target&&await sourceControl.evaluate(hit)&&await targetControl.evaluate(hit),'Physical source and sticky destination must be simultaneously hit-testable');
    await page.mouse.move(source.x+source.width/2,source.y+source.height/2);
    await page.mouse.down();
    await page.mouse.move(target.x+target.width/2,target.y+target.height/2,{steps:6});
@@ -150,6 +158,7 @@ try{
   await panel.getByLabel('Operator to copy gadgets to').selectOption('moss');
   await panel.getByRole('button',{name:'Copy carried gadgets to selected operator'}).click();
   assert.match(await panel.locator('.fw-pre-go-note').innerText(),/copied/i);
+  await assertStage();
   const dimensions=await page.evaluate(()=>{
    const panel=document.querySelector('.fw-pre-go-panel');
    const editor=document.querySelector('.fw-field-inventory');

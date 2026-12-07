@@ -1,6 +1,7 @@
 import {memberCarriedPayload} from '../equipment-carried-burden.ts';
 import {createEquipmentReadinessPanel} from './equipment-readiness-panel.ts';
 import {carriedEquipmentSummary} from '../equipment-carried-burden.ts';
+import {createIlluminationChoices} from './illumination-equipment-choices.ts';
 import {createShieldEquipmentChoices} from './shield-equipment-choices.ts';
 import type {ShieldModel} from '../equipment-shields.ts';
 import {uiNode as node,uiButton as command} from './dom-elements.ts';
@@ -208,33 +209,51 @@ export function createQuickPlayConfigurator(options:{
  const fieldUndo=new FieldInventoryUndoHistory();
  const equipmentWorkspace=createEquipmentWorkspace();
  const disposeSquadPreview=()=>equipmentWorkspace.dispose();
+ let drawerScroll=0;
  const renderSquadPrep=()=>{
   if(!options.getRoster||!options.onEquipField)return;
   const members=options.getRoster().members;
+  drawerScroll=squadContent.querySelector<HTMLElement>('.fw-quick-prep-drawer')?.scrollTop??drawerScroll;
   equipmentWorkspace.beginRender();
   squadContent.replaceChildren();
   const selected=members.find(m=>m.id===selectedSquadMember)??members[0];
   if(!selected){equipmentWorkspace.dispose();return;}
   selectedSquadMember=selected.id;
-  squadContent.append(createLoadoutSquadRail(members.map(m=>({
+  const stage=node('section','fw-quick-prep-stage');
+  const drawer=node('section','fw-quick-prep-drawer');
+  drawer.setAttribute('aria-label','Equipment choices');
+  squadContent.append(stage,drawer);
+  stage.append(createLoadoutSquadRail(members.map(m=>({
    id:m.id,name:m.callsign.toUpperCase(),detail:rosterCatalogName(m.weaponConfiguration)
   })),selected.id,id=>{selectedSquadMember=id;renderSquadPrep();}));
   const hint=node('p','fw-quick-config-intro',
    'Ready this squad before generating a mission. Changes apply to the next Quick Play operation.');
-  squadContent.append(hint,createEquipmentReadinessPanel(members));
+  let readinessPanel=createEquipmentReadinessPanel(members);
+  drawer.append(hint);
   const load=carriedEquipmentSummary(selected.loadout,selected.weaponConfiguration,{magazine:selected.magazine,reserve:selected.reserve,insertedMagazineId:selected.loadedMagazineId,spareMagazines:selected.magazines});
-  squadContent.append(node('small','campaign-note',load.kg.toFixed(1)+' kg issued · '+Math.round(load.mobility*100)+'% mobility'));
-  const illumination=node('section','fw-quick-config-grid');
+  const burdenNote=node('small','campaign-note',load.kg.toFixed(1)+' kg issued · '+Math.round(load.mobility*100)+'% mobility');
+  stage.append(burdenNote);
+  const previewHost=node('div','fw-prep-operator-viewer fw-quick-config-operator-preview');
+  previewHost.setAttribute('aria-label','Rotatable 3D Quick Play operator equipment');
+  stage.append(previewHost);
+  equipmentWorkspace.mountPreview(previewHost,selected,'carry');
+  const refreshReadiness=()=>{
+   const latest=options.getRoster?.().members??members;
+   const next=createEquipmentReadinessPanel(latest);
+   readinessPanel.replaceWith(next);readinessPanel=next;
+   const member=latest.find(m=>m.id===selected.id);
+   if(member){const burden=carriedEquipmentSummary(member.loadout,member.weaponConfiguration,{magazine:member.magazine,reserve:member.reserve,insertedMagazineId:member.loadedMagazineId,spareMagazines:member.magazines});
+    burdenNote.textContent=burden.kg.toFixed(1)+' kg issued · '+Math.round(burden.mobility*100)+'% mobility';}
+  };
+  const illumination=node('section','fw-quick-illumination-grid');
   const roster=options.getRoster();
   const choice=(label:string,current:string,rows:readonly (readonly [string,string])[],can:(value:string)=>boolean,apply:(value:string)=>boolean)=>{
-   const group=node('label','fw-quick-config-field');
-   group.append(node('span','',label));
-   const select=node('select','');
-   for(const [value,name] of rows){const opt=node('option','',name);opt.value=value;
-    opt.disabled=value!==current&&!can(value);select.append(opt);}
-   select.value=current;
-   select.addEventListener('change',()=>{if(select.value!==current&&apply(select.value))renderSquadPrep();else select.value=current;});
-   group.append(select);illumination.append(group);
+   illumination.append(createIlluminationChoices(label,current,rows,can,value=>{
+    if(!apply(value))return;
+    renderSquadPrep();
+    Array.from(squadContent.querySelectorAll<HTMLButtonElement>('.fw-illumination-option'))
+     .find(b=>b.closest<HTMLElement>('.fw-illumination-choices')?.dataset.choiceGroup===label&&b.dataset.choiceValue===value)?.focus({preventScroll:true});
+   }));
   };
   if(options.onEquipLight)choice('WEAPON LIGHT',selected.weaponConfiguration.slots.light,
    [['light-none','None'],['light-compact','Compact flashlight']],
@@ -248,16 +267,12 @@ export function createQuickPlayConfigurator(options:{
    [['none','None'],['monocular','Monocular NVG'],['dual-tube','Dual-tube NVG']],
    value=>equipRosterNightVision(roster,selected.id,value==='none'?null:value as NightVisionModel,options.carryMode)!==roster,
    value=>options.onEquipNightVision?.(selected.id,value==='none'?null:value as NightVisionModel)??false);
-  squadContent.append(illumination);
-  if(options.onEquipShield)squadContent.append(createShieldEquipmentChoices(selected.loadout.shield,{
+  drawer.append(illumination,readinessPanel);
+  if(options.onEquipShield)drawer.append(createShieldEquipmentChoices(selected.loadout.shield,{
     canChoose:model=>equipRosterShield(roster,selected.id,model,options.carryMode)!==roster,
     renderModel:(model,isCurrent)=>equipmentWorkspace.preview?.renderModelThumbnailAsync({kind:'gear',slot:'armor',itemId:selected.loadout.slots.armor,shieldPreview:model},isCurrent)??Promise.resolve(null),
     choose:model=>{if(options.onEquipShield?.(selected.id,model))renderSquadPrep();}
   }));
-  const previewHost=node('div','fw-prep-operator-viewer fw-quick-config-operator-preview');
-  previewHost.setAttribute('aria-label','Rotatable 3D Quick Play operator equipment');
-  squadContent.append(previewHost);
-  equipmentWorkspace.mountPreview(previewHost,selected,'carry');
   // Share the Campaign Armory gallery; physical item editing retains the
   // existing validated field inventory controls, opened only on demand.
   const galleryHost=node('div','fw-quick-outfitter-main');
@@ -267,7 +282,7 @@ export function createQuickPlayConfigurator(options:{
   carryPanel.append(command('‹ BACK TO EQUIPMENT',()=>{
    carryPanel.hidden=true;galleryHost.hidden=false;
   },'fw-quick-outfitter-back'),gadgetHost);
-  squadContent.append(galleryHost,carryPanel);
+  drawer.append(galleryHost,carryPanel);
   const renderGadgets=(operator:typeof selected)=>{
    const applyChange=(targetId:string,inventory:FieldInventory,undo=false)=>{
     const before=options.getRoster?.().members.find(m=>m.id===targetId);
@@ -281,6 +296,8 @@ export function createQuickPlayConfigurator(options:{
     }
     return true;
    };
+   const openDisclosures=new Set(Array.from(gadgetHost.querySelectorAll<HTMLDetailsElement>('details[open]')).map(detail=>detail.className));
+   const oldLocation=gadgetHost.querySelector<HTMLElement>('.fw-field-inventory')?.dataset.activeLocation;
    gadgetHost.replaceChildren(createFieldGadgetEditor({
     loadout:operator.loadout,magazines:operator.magazines,
     automatic:options.carryMode==='unified'?operator:undefined,
@@ -288,11 +305,11 @@ export function createQuickPlayConfigurator(options:{
    onInspectItem:item=>equipmentWorkspace.preview?.inspectCarryItem(item),
    onModelThumbnail:item=>equipmentWorkspace.preview?.renderModelThumbnail(item)??null,
     onMoveMagazine:options.onMoveMagazine?(magazineId,to,focusLabel)=>{
-     const scroll=content.scrollTop;
+     const scroll=drawer.scrollTop;
      if(!options.onMoveMagazine?.(operator.id,magazineId,to))return;
      const changed=options.getRoster?.().members.find(m=>m.id===operator.id);
      if(!changed)return;
-     renderGadgets(changed);content.scrollTop=scroll;
+     renderGadgets(changed);drawer.scrollTop=scroll;
      equipmentWorkspace.preview?.updateEquipment(changed.weapon,changed.appearanceSeed,
       changed.loadout,changed.weaponConfiguration,changed.magazines,changed.wardrobe);
      if(focusLabel){
@@ -304,9 +321,9 @@ export function createQuickPlayConfigurator(options:{
     copyTargets:(options.getRoster?.().members??[]).filter(m=>m.id!==operator.id)
      .map(m=>({id:m.id,name:m.callsign,loadout:m.loadout,magazines:m.magazines})),
     onCopyLayout:options.onCopyCarryLayout?(targetId)=>{
-     const scroll=content.scrollTop;
+     const scroll=drawer.scrollTop;
      if(!options.onCopyCarryLayout?.(operator.id,targetId))return;
-     renderSquadPrep();content.scrollTop=scroll;
+     renderSquadPrep();drawer.scrollTop=scroll;
     }:undefined,
     onCopy:(targetId,inventory)=>{
      if(applyChange(targetId,inventory))renderSquadPrep();
@@ -329,12 +346,12 @@ export function createQuickPlayConfigurator(options:{
     onCommit:(inventory,preferredFocus)=>{
      const prior=preferredFocus??(document.activeElement instanceof HTMLElement?
       document.activeElement.getAttribute('aria-label'):null);
-     const scroll=content.scrollTop;
+     const scroll=drawer.scrollTop;
      if(!applyChange(operator.id,inventory))return;
      const changed=options.getRoster?.().members.find(m=>m.id===operator.id);
      if(!changed)return;
      renderGadgets(changed);
-     content.scrollTop=scroll;
+     drawer.scrollTop=scroll;
      equipmentWorkspace.preview?.updateEquipment(changed.weapon,changed.appearanceSeed,
        changed.loadout,changed.weaponConfiguration,changed.magazines,
        changed.wardrobe);
@@ -347,6 +364,9 @@ export function createQuickPlayConfigurator(options:{
      }
     }
    }));
+   if(oldLocation)gadgetHost.querySelector<HTMLButtonElement>('.fw-field-inventory-zone-jump[data-location="'+oldLocation+'"]')?.click();
+   for(const detail of gadgetHost.querySelectorAll<HTMLDetailsElement>('details'))if(openDisclosures.has(detail.className))detail.open=true;
+   refreshReadiness();
   };
   // The gallery reads the catalog directly; there are no throwaway selects.
   const sources=catalogOutfitterSources(selected.loadout,selected.weaponConfiguration);
@@ -376,7 +396,7 @@ export function createQuickPlayConfigurator(options:{
     else if(slot==='rig'||slot==='belt'||slot==='backpack')
      changed=options.onEquipCarryGear?.(selected.id,slot,itemId)??false;
     else changed=options.onEquipGear?.(selected.id,slot,itemId)??false;
-    if(changed){const scroll=content.scrollTop;renderSquadPrep();content.scrollTop=scroll;}
+    if(changed){const scroll=drawer.scrollTop;renderSquadPrep();drawer.scrollTop=scroll;}
    },
    onAutoPack:()=>{
     const pack=[...gadgetHost.querySelectorAll<HTMLButtonElement>('button')]
@@ -395,11 +415,13 @@ export function createQuickPlayConfigurator(options:{
   showGallery=gallery.show;
   equipmentWorkspace.preview?.setOnTapSlot(slot=>chooseSlot(slot));
   chooseSlot(selectedSquadSlot);
+  drawer.scrollTop=drawerScroll;
  };
  squadPrep.append(squadLabel,squadContent);
  squadPrep.addEventListener('toggle',()=>{
-  if(squadPrep.open&&!backdrop.hidden)renderSquadPrep();
-   else disposeSquadPreview();
+  dialog.classList.toggle('fw-quick-config-preparing',squadPrep.open);
+  if(squadPrep.open&&!backdrop.hidden){content.scrollTop=0;renderSquadPrep();}
+   else {drawerScroll=0;disposeSquadPreview();}
  });
  const summary=node('p','fw-quick-config-summary');
  const error=node('p','fw-quick-config-error');error.setAttribute('role','status');
@@ -422,7 +444,7 @@ export function createQuickPlayConfigurator(options:{
   // Keep keyboard navigation inside the modal.
   if(e.key==='Tab'){
    const items=[...dialog.querySelectorAll<HTMLElement>(
-    'button:not(:disabled),input:not(:disabled),select:not(:disabled)')];
+    'button:not(:disabled),input:not(:disabled),select:not(:disabled),summary')].filter(el=>el.getClientRects().length>0&&!el.closest('[hidden]'));
    const first=items[0],last=items.at(-1);
    if(e.shiftKey&&document.activeElement===first){
     e.preventDefault();last?.focus();
@@ -488,6 +510,7 @@ export function createQuickPlayConfigurator(options:{
  return {
   open(){previouslyFocused=document.activeElement instanceof HTMLElement?
      document.activeElement:null;backdrop.hidden=false;
+     dialog.classList.toggle('fw-quick-config-preparing',squadPrep.open);
      if(squadPrep.open)renderSquadPrep();
      options.onVisibilityChange?.(true);close.focus();},
   close:hide,

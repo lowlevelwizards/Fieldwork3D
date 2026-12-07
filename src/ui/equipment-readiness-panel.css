@@ -2,3 +2,11 @@
 .fw-equipment-readiness{box-sizing:border-box;display:grid;gap:4px;min-width:0;padding:9px 10px;margin:6px 0;border:1px solid #64766b80;border-radius:7px;background:#22332d70;color:inherit;font:12px/1.35 system-ui,sans-serif}
 .fw-equipment-readiness h3{font:700 10px/1.3 system-ui,sans-serif;letter-spacing:.07em;margin:0}
 .fw-equipment-readiness p,.fw-equipment-readiness small{margin:0;min-width:0;overflow-wrap:anywhere;font-size:11px;line-height:1.4}
+
+.fw-readiness-matrix{display:grid;gap:3px;margin:3px 0;min-width:0}
+.fw-readiness-member{display:grid;grid-template-columns:minmax(40px,1.2fr) repeat(4,minmax(0,1fr));gap:3px;align-items:center;min-width:0}
+.fw-readiness-name{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fw-readiness-fact{display:flex;align-items:center;justify-content:center;gap:2px;min-width:0;background:#152920;border-radius:4px;padding:3px 1px;color:#a3b1a5;font:600 9px/1.2 system-ui,sans-serif}
+.fw-readiness-dot{font-size:9px;color:#8fa497}
+.fw-readiness-fact[data-present="true"]{color:#d9ead3;background:#344e3d}
+.fw-readiness-fact[data-present="true"] .fw-readiness-dot{color:#b5d9a8}
