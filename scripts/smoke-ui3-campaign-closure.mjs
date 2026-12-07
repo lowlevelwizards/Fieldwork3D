@@ -37,6 +37,8 @@ try{
    check(await page.locator('#campaignHandoverButton').isHidden(),'Handover available before physical objective');
    const secured=await page.evaluate(()=>window.ui3Closure.runObjective());result.secured=secured;
    check(secured.phase==='planning'&&secured.mission==='extract'&&secured.seconds>0,'Physical objective never secured: '+JSON.stringify(secured));
+   const manual=await page.evaluate(()=>window.ui3Closure.saveManualBeforeHandover());result.manual=manual;
+   check(manual.phase!=='won'&&manual.frames>1,'Manual preterminal snapshot must not be terminal');
    const handover=page.locator('#campaignHandoverButton');
    await tap(handover);
    const confirm=page.getByRole('alertdialog');
@@ -54,6 +56,8 @@ try{
    const archive=await page.evaluate(()=>window.ui3Closure.verifyArchive());result.archive=archive;
    check(archive.id===terminal.report.replayId&&archive.phase==='won'&&archive.mission==='done'&&archive.frames===terminal.frames&&archive.complete,'Archived replay did not preserve terminal film: '+JSON.stringify(archive));
    check((await snapshot()).history===1,'Replay rehydration changed career history');
+   const playback=await page.evaluate(()=>window.ui3Closure.verifyControllerReplay());result.playback=playback;
+   check(playback.opened&&playback.originalRestored&&playback.historyUnchanged&&playback.secondsUnchanged,'Replay controller failed to restore original recording: '+JSON.stringify(playback));
    const repeated=await page.evaluate(()=>window.ui3Closure.repeatSettlement());result.repeated=repeated;
    check(repeated.history===1&&repeated.saves===terminal.saves&&repeated.archives===1,'Repeated settlement duplicated career result');
    check(await page.locator('#debrief').isVisible(),'Authoritative debrief did not render');
