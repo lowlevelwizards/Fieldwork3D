@@ -339,3 +339,23 @@
  .fw-quick-config-preparing .fw-quick-config-squad-prep>.fw-quick-config-advanced-content{top:32px}
  .fw-quick-prep-drawer>.fw-quick-config-intro{display:none}
 }
+
+/* Shield choices use the shared gallery component but are directly inside
+ * the preparation drawer, not the weapon/gear gallery scroller. */
+.fw-quick-prep-drawer>.fw-outfitter-gallery[aria-label="Protective equipment · shields"]{
+ display:grid;grid-template-rows:auto auto;gap:5px;min-width:0;
+ padding:5px;border:1px solid #647d6c;border-radius:8px;background:#203a30
+}
+.fw-quick-prep-drawer>.fw-outfitter-gallery[aria-label="Protective equipment · shields"]>.fw-outfitter-context{
+ display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap
+}
+.fw-quick-prep-drawer>.fw-outfitter-gallery[aria-label="Protective equipment · shields"]>.fw-outfitter-options{
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;
+ width:100%;height:auto;min-width:0
+}
+.fw-quick-config-dialog .fw-quick-prep-drawer>.fw-outfitter-gallery[aria-label="Protective equipment · shields"] .fw-outfitter-option{
+ width:100%;max-width:none;min-width:0;height:108px;min-height:44px;
+}
+.fw-quick-prep-drawer>.fw-outfitter-gallery[aria-label="Protective equipment · shields"] .fw-outfitter-option-copy{
+ display:grid;gap:2px;white-space:normal
+}
