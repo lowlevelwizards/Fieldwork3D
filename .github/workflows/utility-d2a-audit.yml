@@ -8,6 +8,7 @@ on:
       - 'scripts/smoke-loadout-prep-l27.mjs'
       - 'scripts/smoke-studio-unification.mjs'
       - 'scripts/smoke-closeout-stage6.mjs'
+      - 'scripts/smoke-ui3-campaign-closure.mjs'
       - 'scripts/smoke-after-action-v3.mjs'
       - 'scripts/verification/ut8-after-action-legacy.mjs'
       - 'scripts/smoke-after-action-v5.mjs'
@@ -143,6 +144,9 @@ jobs:
       - name: Tactical replay, restart and handover hit-target fixture
         if: ${{ !cancelled() }}
         run: node scripts/smoke-closeout-stage6.mjs
+      - name: Controlled Campaign adapter terminal settlement and HQ return
+        if: ${{ !cancelled() }}
+        run: node scripts/smoke-ui3-campaign-closure.mjs
       - name: After Action legacy strict result and known narrow-layout finding
         if: ${{ !cancelled() }}
         run: node scripts/verification/ut8-after-action-legacy.mjs
