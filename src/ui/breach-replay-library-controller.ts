@@ -158,7 +158,36 @@ export function createBreachReplayLibraryController(config:ReplayLibraryHooks){
     ui.replaySaveArchive.disabled=view.busy||saved;
     ui.replaySaveArchive.textContent=saved?'SAVED TO LIBRARY':'SAVE REPLAY';
   }
+  // Campaign settlement owns a deterministic replay ID. An earlier manual
+  // snapshot or a busy library must not silently skip that terminal film.
+  // Capture synchronously before awaiting storage or a mission replacement.
+  const careerWrites=new WeakMap<MissionRecorder,Map<string,Promise<void>>>();
+  async function saveCampaignReplay(id:string):Promise<void>{
+    const recorder=config.getRecorder();
+    if(recorder.frames.length<2){
+      config.showUiHelp('CAREER REPLAY UNAVAILABLE — RECORDING INCOMPLETE',3500);return;
+    }
+    let writes=careerWrites.get(recorder);
+    if(!writes){writes=new Map();careerWrites.set(recorder,writes);}
+    const existing=writes.get(id);
+    if(existing)return existing;
+    const bookmarks=structuredClone(config.getBookmarks());
+    const write=(async()=>{
+      try{
+        const archive=captureReplayArchive(recorder,id,Date.now());
+        await saveReplayArchive(archive,true);
+        savedRecordingIds.set(recorder,id);
+        if(bookmarks.length)await saveReplayBookmarks(id,bookmarks);
+        config.showUiHelp('CAREER REPLAY SAVED TO DEVICE LIBRARY',3400);
+        if(!ui.replayLibraryDialog.hidden&&!view.busy)await view.render();
+      }catch(error){writes?.delete(id);failure(error);}
+      finally{syncSavedButtons();config.refreshHud();}
+    })();
+    writes.set(id,write);
+    return write;
+  }
   async function saveCurrentReplay(archiveId?:string):Promise<void>{
+    if(archiveId)return saveCampaignReplay(archiveId);
     const recorder=config.getRecorder();
     if(view.busy||recorder.frames.length<2)return;
     if(activeSavedReplayId||savedRecordingIds.has(recorder)){
@@ -168,9 +197,9 @@ export function createBreachReplayLibraryController(config:ReplayLibraryHooks){
     view.busy=true;syncSavedButtons();
     try{
       const createdAt=Date.now();
-      const id=archiveId??('replay-'+createdAt.toString(36)+'-'+
-        Math.random().toString(36).slice(2,9));
-      await saveReplayArchive(captureReplayArchive(recorder,id,createdAt),!!archiveId);
+      const id='replay-'+createdAt.toString(36)+'-'+
+        Math.random().toString(36).slice(2,9);
+      await saveReplayArchive(captureReplayArchive(recorder,id,createdAt));
       savedRecordingIds.set(recorder,id);
       if(config.isReplaying())activeSavedReplayId=id;
       const bookmarks=config.getBookmarks();
