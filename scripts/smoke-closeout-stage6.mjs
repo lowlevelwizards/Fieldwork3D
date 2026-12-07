@@ -37,7 +37,7 @@ async function capture(page,name){
 async function acceptHandoverHitTarget(name,context){
  const page=await browser.newPage(context);
  try{
-  await page.setContent('<link rel="stylesheet" href="'+origin+'/src/breach-style.css">'+
+  await page.setContent('<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><link rel="stylesheet" href="'+origin+'/src/breach-style.css">'+
    '<div id="tacticalHud" class="tactical-hud">'+
    '<button id="campaignHandoverButton" class="tactical-handover" type="button">HANDOVER</button>'+
    '<section id="quickStates" class="quick-states"><button>STANCE</button></section>'+
@@ -50,7 +50,7 @@ async function acceptHandoverHitTarget(name,context){
   check(rect&&dock&&bar&&quick,'Missing tactical control bounds: '+name);
   check(Math.abs(rect.x+rect.width/2-(dock.x+dock.width/2))<=2,'Handover not centered: '+name);
   check(rect.y+rect.height<=quick.y&&rect.y+rect.height<=bar.y,'Handover overlaps controls: '+name);
-  check(rect.height>=46&&rect.width>=180,'Handover target too small: '+name);
+  check(rect.height>=46&&rect.width>=180,'Handover target too small: '+name+' '+JSON.stringify({rect,dock,viewport:await page.evaluate(()=>({width:innerWidth,height:innerHeight,scale:visualViewport?.scale}))}));
   await button.evaluate(el=>el.addEventListener('click',()=>el.dataset.pressed='yes'));
   if(context.hasTouch)await button.tap();else await button.click();
   check(await button.getAttribute('data-pressed')==='yes','Handover did not receive input: '+name);

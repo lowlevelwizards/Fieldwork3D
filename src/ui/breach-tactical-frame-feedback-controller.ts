@@ -19,7 +19,7 @@ export type FrameFeedbackState={
  activePointers:ReadonlyMap<number,TacticalPointer>;
  cursor:Pt|null;previewHover:boolean;
  hudController:ReturnType<typeof createTacticalHudController>;
- flashMode:boolean;firePlacement:'suppress'|null;
+ flashMode:boolean;throwableItem:'flashbang'|'smoke'|'frag';firePlacement:'suppress'|null;
  evacMode:{patientId:string;mode:'drag'|'carry'}|null;pushMode:boolean;
  uid:(id:string)=>TeamActor|undefined;
  selectedPlanNode:()=>TeamActor['plan'][number]|undefined;
@@ -41,7 +41,7 @@ export function createBreachTacticalFrameFeedbackController(config:{
  }
  function draw(studioOccludesTactical:boolean):void{
  const {state,replaying,selected,feedbackDraw,dpr,cssW,cssH,
-   activePointers,cursor,previewHover,hudController,flashMode,firePlacement,
+   activePointers,cursor,previewHover,hudController,flashMode,throwableItem,firePlacement,
    evacMode,pushMode,uid,selectedPlanNode,tacticalFeedback,worldToScreen,
    reducedMotion}=config.snapshot();
   // One local, intelligible pulse per distinct blocked episode.
@@ -67,7 +67,7 @@ export function createBreachTacticalFrameFeedbackController(config:{
       (!authoringPointer||!['cameraMulti','cameraOrbit','cameraPan'].includes(
         authoringPointer.mode))&&
       insideTacticalBounds(cursor,sessionWorldGeometry(state).bounds);
-    const orderMode=hudController.facing.looking?hudController.facing.lookMode:flashMode?'flash':
+    const orderMode=hudController.facing.looking?hudController.facing.lookMode:flashMode?(throwableItem==='flashbang'?'flash':throwableItem):
       firePlacement??evacMode?.mode;
     const origin=hudController.facing.looking?
       (selectedPlanNode()?.p??(hudController.facing.armedOrigin==='here'?actor?.p:

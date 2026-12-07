@@ -744,6 +744,16 @@ export function createTacticalHudController(
   });
   ui.flash.disabled=!availability.flash;
   ui.back.disabled=!availability.back;
+  const backMode=targeting.isArmed?'cancel':selectedActiveWatch?'deselect':'remove';
+  if(ui.back.dataset.backMode!==backMode){
+   ui.back.dataset.backMode=backMode;
+   const label=backMode==='cancel'?'Cancel target selection':backMode==='deselect'?'Deselect watch target':'Remove last pending order';
+   const icon=backMode==='cancel'?'cancelTarget':backMode==='deselect'?'releaseWatch':'deletePoint';
+   const caption=document.createElement('span');caption.className='history-label';
+   caption.textContent=backMode==='cancel'?'CANCEL':backMode==='deselect'?'BACK':'REMOVE';
+   ui.back.replaceChildren(tacticalIcon(icon),caption);
+   ui.back.setAttribute('aria-label',label);ui.back.title=label;
+  }
   ui.clear.disabled=!availability.clear;
   ui.clear.title='Clear this operator\'s route (Undo restores it)';
   ui.undo.disabled=!availability.undo;

@@ -427,10 +427,11 @@ try{
     await rook.locator('.fw-squad-actions button').filter({hasText:'APPEARANCE'}).click();
    }else{
     await page.locator('#campaign-tab-personnel').click();
-    const person=page.locator('.campaign-person').first();
-    // Personnel exposes an accessible appearance action, distinct from the
-    // Armory-only APPEARANCE · OPEN STUDIO button.
-    await person.getByRole('button',{name:/^Edit .* appearance in Operator Studio$/}).click();
+    const person=page.locator('.campaign-person:visible').first();
+    const tools=person.locator('.campaign-person-expand');
+    if(!await tools.evaluate(el=>el.open))await tools.locator(':scope > summary').click();
+    // Dispatch pilot has a unified equipment/appearance Studio entry.
+    await person.getByRole('button',{name:/^Open .* loadout$/}).click();
    }
    await overlay.locator('canvas').first().waitFor({state:'visible',timeout:45000});
   };

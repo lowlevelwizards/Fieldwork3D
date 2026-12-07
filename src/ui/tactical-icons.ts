@@ -274,7 +274,7 @@ const aliases:Record<string,string>={
   "siteSettingsToggle": "settings",
   "reset": "restart",
   "cancelTarget": "cancelTarget",
-  "back": "undo"
+  "back": "deletePoint"
 };
 
 const entryMethodGlyphs:Readonly<Record<string,string>>={

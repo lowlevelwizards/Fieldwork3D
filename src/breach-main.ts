@@ -762,7 +762,7 @@ const frameFeedbackController=createBreachTacticalFrameFeedbackController({
  snapshot:()=>({
    state,replaying,selected,feedbackDraw,dpr,cssW,cssH,activePointers,
    cursor,previewHover,hudController,
-   flashMode:targeting.flashMode,firePlacement:targeting.firePlacement,
+   flashMode:targeting.flashMode,throwableItem:targeting.throwableItem,firePlacement:targeting.firePlacement,
    evacMode:targeting.evacMode,pushMode:targeting.pushMode,
    uid,selectedPlanNode,tacticalFeedback,worldToScreen,
    reducedMotion:reducedMotionMedia.matches
