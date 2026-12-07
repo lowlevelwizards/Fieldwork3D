@@ -37,7 +37,7 @@ import {selectedDoorStackFormation}
 import {selectAccessibleSecondaryMagazine} from '../secondary-timed-reload.ts';
 import {projectedTransportPatient} from '../breach-transport-controls.ts';
 import {availableFlashOrders} from './tactical-command-affordances.ts';
-import {fieldQuantity,initialFieldInventory} from '../equipment-field-inventory.ts';
+import {optionalUtilityAllowance} from './optional-utility-presentation.ts';
 import {availableThrowableOrders,availableWedgeOrders,availableChargeOrders,availableMarkerOrders} from '../breach-utility-budget.ts';
 import {contextActionChoices,type ContextAction,type ContextOptions}
   from './context-actions.ts';
@@ -533,14 +533,6 @@ export function createTacticalPaletteController(config:{
   const projectedTransport=projectedTransportPatient(a.carryingId,a.plan);
   const smoke=availableThrowableOrders('smoke',state.flashRemaining,team(state),a.id);
   const frag=availableThrowableOrders('frag',state.flashRemaining,team(state),a.id);
-  // An issued or spent optional item remains intelligible when no unqueued
-  // allowance remains. Never clutter a fresh operator with unissued items.
-  const fieldInventory=a.equipment?(a.equipment.fieldInventory??initialFieldInventory(a.equipment)):null;
-  const optionalAllowance=(item:'smoke'|'frag'|'chem-light',available:number)=>{
-    if(available>0||fieldInventory&&fieldQuantity(fieldInventory,item)>0||
-      state.battleEvents.some(e=>e.actor===a.id&&e.meta?.equipmentReceipt?.id===item&&e.meta.equipmentReceipt.kind==='spent'))return available;
-    return undefined;
-  };
   const knownDoor=door?knownEntryDoor(state.intel,door,liveVisibility(state,doorCenter(door))):null;
   const choices=availableActions(!!selectedWatch,{
     // An interrupted destination is known from a real failed order. Show
@@ -550,8 +542,8 @@ export function createTacticalPaletteController(config:{
     resumeSquadAvailable:hasInterruptedSquadEntry(state,a.id),
     resumeReason:a.interruptedDoorPlan?.reason,
     door:!!door,node:!!node,flashRemaining:availableFlashOrders(state.flashRemaining,team(state),a.id),
-    smokeRemaining:optionalAllowance('smoke',smoke),fragRemaining:optionalAllowance('frag',frag),
-    markersRemaining:optionalAllowance('chem-light',availableMarkerOrders(a)),
+    smokeRemaining:optionalUtilityAllowance(a,state.battleEvents,'smoke',smoke),fragRemaining:optionalUtilityAllowance(a,state.battleEvents,'frag',frag),
+    markersRemaining:optionalUtilityAllowance(a,state.battleEvents,'chem-light',availableMarkerOrders(a)),
     formationEditable:!!door&&canEdit(state),
     stackFormation:door?selectedDoorStackFormation(state,door.id):'auto',
     nearMovable,nearBreakableGlass:!!nearestBashableWindow(state,at,p=>liveVisibility(state,p)),
