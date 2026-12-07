@@ -92,7 +92,8 @@ try{
       refresh();return snapshot();
      },
      repeatSettlement(){flow.recordCompletedOperation();flow.recordCompletedOperation();return snapshot();},
-     returnHome(){debriefRoot.hidden=true;return flow.returnAfterMission();}
+     returnHome(){debriefRoot.hidden=true;return flow.returnAfterMission();},
+     reloadSavedCareer(){const persisted=domain.readCampaign(localStorage.getItem(key));if(!persisted)throw Error('Persisted campaign cannot be read');campaign=persisted;flow.showHome();return snapshot();}
     };
     debriefRoot.querySelector('#next').addEventListener('click',()=>window.ui3Closure.returnHome());
     save();flow.showHome();
@@ -133,6 +134,13 @@ try{
    const home=await snapshot();result.home=home;
    check(home.mode==='home'&&home.history===1&&home.available>0,'Career did not return to available assignments');
    await page.screenshot({path:root+'/'+name+'-returned-hq.png'});
+   const restored=await page.evaluate(()=>window.ui3Closure.reloadSavedCareer());result.restored=restored;
+   check(restored.history===1&&restored.report?.id===terminal.report.id&&restored.active==null,'Persisted career lost settlement on reload');
+   await tap(page.locator('#campaign-tab-contracts'));
+   check(await page.locator('.campaign-contract-review').count()>0,'Next assignment not reviewable');
+   await tap(page.locator('.campaign-contract-review').first());
+   check(await page.locator('.campaign-preflight[role="dialog"]').isVisible(),'Next assignment briefing unavailable');
+   check((await snapshot()).history===1,'Reviewing next assignment changed career history');
    check(!errors.length,'Browser errors: '+errors.join(' | '));
    result.ok=true;
   }catch(e){result.ok=false;result.error=String(e.message??e);await page.screenshot({path:root+'/'+name+'-FAILED.png'}).catch(()=>{});}
