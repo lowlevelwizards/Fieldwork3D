@@ -51,6 +51,9 @@ try{
    check(terminal.active==null&&terminal.saved===1&&terminal.day>start.day,'Career settlement not persisted');
    check(terminal.archives===1&&terminal.terminalCaptures===1&&terminal.frames>1,'Replay terminal capture/archive callback mismatch');
    check(terminal.report?.id==='operation-'+accepted.active,'Wrong career operation identity');
+   const archive=await page.evaluate(()=>window.ui3Closure.verifyArchive());result.archive=archive;
+   check(archive.id===terminal.report.replayId&&archive.phase==='won'&&archive.mission==='done'&&archive.frames===terminal.frames&&archive.complete,'Archived replay did not preserve terminal film: '+JSON.stringify(archive));
+   check((await snapshot()).history===1,'Replay rehydration changed career history');
    const repeated=await page.evaluate(()=>window.ui3Closure.repeatSettlement());result.repeated=repeated;
    check(repeated.history===1&&repeated.saves===terminal.saves&&repeated.archives===1,'Repeated settlement duplicated career result');
    check(await page.locator('#debrief').isVisible(),'Authoritative debrief did not render');
