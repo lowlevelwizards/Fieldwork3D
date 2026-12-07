@@ -69,9 +69,7 @@ try{
      const quantity=smoke.locator('.fw-field-inventory-quantity');
      if((await quantity.innerText())==='×0'){
       await tap(smoke.getByRole('button',{name:'Add one Smoke grenade',exact:true}));
-      // The editor is rebuilt after a successful change; its disclosure closes.
-      // Reopen the actual player-facing control before checking committed state.
-      await openIssue();
+      check(await issue.evaluate(el=>el.open),'Consumables disclosure closed after successful edit');
       const committed=await quantity.innerText();
       check(committed.trim()==='×1'&&await smoke.getByRole('button',{name:'Remove one Smoke grenade',exact:true}).isEnabled(),'Optional smoke issue did not commit: '+JSON.stringify({quantity:committed,feedback:await carry.locator('.fw-field-inventory-feedback').allTextContents()}));
      }
