@@ -74,6 +74,11 @@ try{
     check(await current('NIGHT VISION')==='monocular','NVG issue lost');
     row.issuedReadiness=(await snapshot()).readiness;
     check(row.issuedReadiness?.includes('1 / 4 with illumination'),'Readiness did not reflect equipped operator');
+    const members=prep.locator('.fw-readiness-member');
+    check(await members.count()===4,'Individual readiness missing');
+    const rook=members.first();
+    for(const capability of ['light','nvg','med'])check(await rook.locator('[data-capability="'+capability+'"]').getAttribute('data-present')==='true','Rook readiness missing '+capability);
+    check(await members.nth(1).locator('[data-capability="nvg"]').getAttribute('data-present')==='false','Unequipped member incorrectly marked as fitted');
     await previewVisible();
    });
    if(issued){
