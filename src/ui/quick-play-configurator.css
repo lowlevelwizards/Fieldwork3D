@@ -277,3 +277,21 @@
  .fw-quick-config-preparing>.fw-quick-config-content{padding:0 8px 4px}
  .fw-quick-prep-stage{gap:3px}
 }
+
+/* UI2.3: direct equipment choices, no dropdowns. The stage shows the
+ * actual committed operator; choice glyphs are deliberately schematic. */
+.fw-quick-illumination-grid{display:grid;gap:7px;min-width:0}
+.fw-illumination-choices{display:grid;gap:4px;min-width:0}
+.fw-illumination-heading{font:700 10px/1.3 var(--fw-font-menu);letter-spacing:.06em;color:#d6d1b9}
+.fw-illumination-options{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px}
+.fw-quick-config-dialog .fw-illumination-option{
+ display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;min-height:48px;
+ padding:4px 6px;background:#263d35;border:1px solid #708d7c;border-radius:7px;
+ font:700 11px/1.15 var(--fw-font-menu);text-align:left;overflow-wrap:anywhere;
+}
+.fw-illumination-option svg{display:block;width:34px;height:24px;flex:none;color:#c1cfb9}
+.fw-quick-config-dialog .fw-illumination-option[aria-pressed="true"]{background:#385449;border-color:#dce6c7;box-shadow:inset 0 0 0 1px #dce6c7;color:#f1f5de}
+.fw-quick-config-dialog .fw-illumination-option:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:650px) and (orientation:portrait){
+ .fw-quick-config-dialog .fw-illumination-option{flex-direction:column;gap:2px;min-height:56px;text-align:center;padding:3px}
+}
