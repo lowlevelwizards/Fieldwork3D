@@ -25,10 +25,16 @@ try{
    await page.route(origin+'/ui3-closure-fixture',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><link rel="stylesheet" href="/src/breach-style.css"></head><body><section id="settings"></section><section id="roster"></section><div id="tacticalHud" class="tactical-hud"><div id="anchor"></div></div></body></html>'}));
    await page.goto(origin+'/ui3-closure-fixture');
    await page.evaluate(async()=>{
-    const [{createBreachCampaignFlow,applyCampaignRosterToSession},game,domain,starter,replay]=await Promise.all([
-     import('/src/breach-campaign-flow.ts'),import('/src/breach-game.ts'),import('/src/campaign-state.ts'),import('/src/dispatch-campaign-starter.ts'),import('/src/breach-replay.ts')
+    const [{createBreachCampaignFlow,applyCampaignRosterToSession},game,domain,starter,replay,{renderMissionDebrief}]=await Promise.all([
+     import('/src/breach-campaign-flow.ts'),import('/src/breach-game.ts'),import('/src/campaign-state.ts'),import('/src/dispatch-campaign-starter.ts'),import('/src/breach-replay.ts'),import('/src/ui/breach-mission-debrief.ts')
     ]);
     let campaign=starter.prepareDispatchOpening(starter.newDispatchPilotCampaign(8101));
+    const fixtureContract=campaign.contracts.find(c=>c.kind==='clear'&&c.status==='available');
+    if(!fixtureContract)throw Error('Seed has no clear opening contract');
+    const markup=new DOMParser().parseFromString(await (await fetch('/index.html')).text(),'text/html');
+    const debriefRoot=document.importNode(markup.querySelector('#debrief'),true);document.body.append(debriefRoot);
+    const keys=['debriefIntelBlock','debriefIntelText','debriefTitle','debriefGrade','debriefSurvivors','debriefAccuracy','debriefObjective','debriefStats'];
+    const ui=Object.fromEntries(keys.map(k=>[k,debriefRoot.querySelector('#'+k)]));
     let state=null,recorder=null,mode='home',intel='full-view',scale='small',saves=0,archives=0,terminalCaptures=0;
     const key='ui3-closure-fixture-save';
     const save=()=>{localStorage.setItem(key,JSON.stringify(campaign));saves++;return true;};
@@ -40,12 +46,17 @@ try{
     const refresh=()=>{
      const button=document.querySelector('#campaignHandoverButton');
      if(button)button.hidden=!(mode==='mission'&&state?.manualCloseout&&state.started&&state.mission==='extract'&&['planning','running'].includes(state.phase)&&!state.withdrawalRequested);
-     if(state&&['won','lost'].includes(state.phase))flow.recordCompletedOperation();
+     if(state&&['won','lost'].includes(state.phase)){
+      flow.recordCompletedOperation();
+      debriefRoot.hidden=false;
+      renderMissionDebrief({ui,state,brief:{name:fixtureContract.title??'Controlled clear objective'},recorder,campaign,campaignMode:mode,operationsLogged:campaign.history.length});
+     }
     };
     const reset=job=>{
      // Scope: a real clear objective in an explicitly empty site. The selected
      // career contract still goes through the genuine accept/deploy adapter.
-     state=game.newSession(0,8101,'full-view','small','clear',site,{enableCivilians:false});
+     if(job.kind!=='clear')throw Error('Fixture requires actual clear contract');
+     state=game.newSession(0,8101,'full-view','small',job.kind,site,{enableCivilians:false});
      state.manualCloseout=true;
      applyCampaignRosterToSession(state,campaign);
      recorder=new replay.MissionRecorder();recorder.capture(state,true);
@@ -62,7 +73,7 @@ try{
      archiveCampaignReplay:id=>{archives++;archiveIds.push(id);}
     });
     const snapshot=()=>({
-     active:campaign.activeContractId,day:campaign.day,history:campaign.history.length,report:campaign.history.at(-1)??null,
+     fixtureContract:fixtureContract.id,active:campaign.activeContractId,day:campaign.day,history:campaign.history.length,report:campaign.history.at(-1)??null,
      saved:domain.readCampaign(localStorage.getItem(key))?.history.length??null,
      saves,archives,archiveIds:[...archiveIds],terminalCaptures,mode,
      phase:state?.phase??null,mission:state?.mission??null,seconds:state?.seconds??0,
@@ -81,15 +92,16 @@ try{
       refresh();return snapshot();
      },
      repeatSettlement(){flow.recordCompletedOperation();flow.recordCompletedOperation();return snapshot();},
-     returnHome(){return flow.returnAfterMission();}
+     returnHome(){debriefRoot.hidden=true;return flow.returnAfterMission();}
     };
+    debriefRoot.querySelector('#next').addEventListener('click',()=>window.ui3Closure.returnHome());
     save();flow.showHome();
    });
    const snapshot=()=>page.evaluate(()=>window.ui3Closure.snapshot());
    const start=await snapshot();result.start=start;
    check(start.history===0&&start.available>0,'Fresh campaign fixture unavailable');
    await tap(page.locator('#campaign-tab-contracts'));
-   await tap(page.locator('.campaign-contract-review').first());
+   await tap(page.locator('.campaign-contract').filter({has:page.locator('[data-campaign-detail="case:'+start.fixtureContract+'"]')}).locator('.campaign-contract-review'));
    await tap(page.getByRole('button',{name:'ACCEPT & DEPLOY',exact:true}));
    const accepted=await snapshot();result.accepted=accepted;
    check(accepted.active&&accepted.mode==='mission'&&accepted.history===0,'Real contract deployment failed');
@@ -112,7 +124,11 @@ try{
    check(terminal.report?.id==='operation-'+accepted.active,'Wrong career operation identity');
    const repeated=await page.evaluate(()=>window.ui3Closure.repeatSettlement());result.repeated=repeated;
    check(repeated.history===1&&repeated.saves===terminal.saves&&repeated.archives===1,'Repeated settlement duplicated career result');
-   await tap(page.locator('#campaignReturnButton'));
+   check(await page.locator('#debrief').isVisible(),'Authoritative debrief did not render');
+   check((await page.locator('#debriefObjective').textContent())==='OBJECTIVE SECURED','Debrief objective disagrees with settlement');
+   check((await page.locator('#afterActionOutcome').textContent())==='MISSION COMPLETE','Debrief result disagrees with terminal state');
+   await page.screenshot({path:root+'/'+name+'-debrief.png'});
+   await tap(page.locator('#debrief #next'));
    await page.locator('#campaign-tab-overview').waitFor({state:'visible'});
    const home=await snapshot();result.home=home;
    check(home.mode==='home'&&home.history===1&&home.available>0,'Career did not return to available assignments');
