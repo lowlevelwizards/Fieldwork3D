@@ -295,3 +295,29 @@
 @media(max-width:650px) and (orientation:portrait){
  .fw-quick-config-dialog .fw-illumination-option{flex-direction:column;gap:2px;min-height:56px;text-align:center;padding:3px}
 }
+
+/* UI2.2 containment: details has an anonymous content wrapper; its
+ * children cannot rely on flex:1 against the details element itself.
+ * Establish a definite block size for the workspace and bound both tracks. */
+.fw-quick-config-preparing>.fw-quick-config-heading,
+.fw-quick-config-preparing>.fw-quick-config-footer{flex:0 0 auto}
+.fw-quick-config-preparing>.fw-quick-config-content{position:relative;overflow:clip}
+.fw-quick-config-preparing .fw-quick-config-squad-prep[open]{
+ position:relative;flex:1 1 0;overflow:clip;
+}
+.fw-quick-config-preparing .fw-quick-config-squad-prep>.fw-quick-config-advanced-content{
+ position:absolute;inset:44px 0 0;grid-template-rows:minmax(0,1fr);
+ overflow:clip;box-sizing:border-box;
+}
+.fw-quick-config-preparing .fw-quick-prep-stage{overflow:hidden}
+.fw-quick-config-preparing .fw-quick-prep-stage .fw-quick-config-operator-preview{flex:1 1 0}
+.fw-quick-config-preparing .fw-quick-prep-drawer{height:100%;box-sizing:border-box}
+@media(max-width:650px) and (orientation:portrait){
+ .fw-quick-config-preparing .fw-quick-config-squad-prep>.fw-quick-config-advanced-content{
+  grid-template-rows:minmax(150px,40%) minmax(0,1fr)
+ }
+}
+@media(max-height:470px) and (orientation:landscape){
+ .fw-quick-config-preparing .fw-quick-config-squad-prep>.fw-quick-config-advanced-content{top:38px}
+ .fw-quick-config-preparing .fw-quick-prep-stage .fw-prep-squad-tab{min-height:44px}
+}
