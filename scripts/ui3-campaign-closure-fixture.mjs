@@ -4,6 +4,8 @@ import * as game from '../src/breach-game.ts';
 import * as domain from '../src/campaign-state.ts';
 import * as starter from '../src/dispatch-campaign-starter.ts';
 import * as replay from '../src/breach-replay.ts';
+import {captureReplayArchive,restoreReplayArchive} from '../src/breach-replay-archive.ts';
+import {saveReplayArchive,loadSavedReplay} from '../src/breach-replay-library.ts';
 import {renderMissionDebrief} from '../src/ui/breach-mission-debrief.ts';
 import '../src/campaign-style.css';
 async function mount(){
@@ -18,6 +20,7 @@ async function mount(){
     const key='ui3-closure-fixture-save';
     const save=()=>{localStorage.setItem(key,JSON.stringify(campaign));saves++;return true;};
     const archiveIds=[];
+    let archiveWrite=null;
     const noop=()=>{};
     const pt=(x,y)=>({x,y});
     const site={seed:8101,name:'UI3 uncontested closure fixture',layout:'corridor',rooms:[{id:'r',x:80,y:100,w:460,h:250,kind:'room',purpose:'floor',tone:1}],roomCount:1,walls:[],cover:[],doors:[],windows:[],enemies:[],spawn:[pt(300,200),pt(300,235),pt(300,270),pt(300,305)],entrance:pt(290,200),objective:pt(330,200),extract:pt(530,200),bounds:{minX:0,minY:0,maxX:640,maxY:740}};
@@ -49,7 +52,7 @@ async function mount(){
      siteSize:document.createElement('button'),siteSettings:document.querySelector('#settings'),briefingRoster:document.querySelector('#roster'),handoverAnchor:document.querySelector('#anchor'),
      refreshHud:refresh,captureTerminalHandover:s=>{terminalCaptures++;recorder.capture(s,true);},
      randomSeed:()=>8101,resetContract:reset,launchQuickPlay:noop,launchTraining:noop,openReplayLibrary:noop,openMenuStudio:noop,openStudio:noop,openArsenal:noop,showBriefing:noop,
-     archiveCampaignReplay:id=>{archives++;archiveIds.push(id);}
+     archiveCampaignReplay:id=>{archives++;archiveIds.push(id);archiveWrite=saveReplayArchive(captureReplayArchive(recorder,id,Date.now()),true).then(()=>({ok:true}),e=>({ok:false,error:String(e)}));}
     });
     const snapshot=()=>({
      fixtureContract:fixtureContract.id,active:campaign.activeContractId,day:campaign.day,history:campaign.history.length,report:campaign.history.at(-1)??null,
@@ -69,6 +72,13 @@ async function mount(){
       for(let i=0;i<600&&state.phase==='running'&&state.mission!=='extract';i++){game.stepSession(state,1/60);recorder.capture(state);}
       if(state.phase==='running')game.toggling(state);
       refresh();return snapshot();
+     },
+     async verifyArchive(){
+      if(!archiveWrite)throw Error('Archive callback never called');
+      const write=await archiveWrite;if(!write.ok)throw Error(write.error);
+      const restored=restoreReplayArchive(await loadSavedReplay(archiveIds[0]));
+      const last=restored.frames.at(-1);
+      return {id:archiveIds[0],frames:restored.frames.length,phase:last?.phase,mission:last?.mission,time:last?.t,duration:restored.duration,events:restored.events.length,complete:restored.completeness.complete};
      },
      repeatSettlement(){flow.recordCompletedOperation();flow.recordCompletedOperation();return snapshot();},
      returnHome(){debriefRoot.hidden=true;return flow.returnAfterMission();},
