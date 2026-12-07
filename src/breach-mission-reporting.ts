@@ -55,10 +55,10 @@ function extractionProgress(s:Session):string|null{
   const owner=person&&live.find(a=>
    (person.carriedById===a.id&&a.carryingId===person.id)||
    (person.escortLeaderId===a.id&&person.restrained===true));
-  if(!person||!owner)return 'TARGET SECURED · ARRANGE CUSTODY AND EXTRACTION';
+  if(!person||!owner)return 'TARGET SECURED · TREAT IF BLEEDING · ESCORT/DRAG/CARRY';
   if(atExit(owner.p)&&!atExit(person.p))return 'ESCORT AT EXIT · CAPTIVE STILL OUTSIDE EXIT';
   if(atExit(owner.p)&&atExit(person.p))return 'CAPTIVE AND ESCORT AT EXIT · VERIFY EXTRACTION';
-  return 'CAPTIVE IN CUSTODY · REACH EXIT TOGETHER';
+  return 'CAPTIVE IN CUSTODY · TREAT IF BLEEDING · REACH EXIT TOGETHER';
  }
  return null;
 }
