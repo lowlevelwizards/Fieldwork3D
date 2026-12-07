@@ -209,6 +209,12 @@ try{
     }else check(metrics.contentBottom<=metrics.bodyBottom+3,
       'Content clips '+screen+name+' '+JSON.stringify(metrics));
    };
+   if(width<=360&&height<=620){
+    const toggle=root.locator('#afterActionSummaryToggle');
+    check(await toggle.getAttribute('aria-expanded')==='false','Narrow result should start compact');
+    await toggle.click();check(await toggle.getAttribute('aria-expanded')==='true','Full result expansion unavailable');
+    await toggle.click();check(await toggle.getAttribute('aria-expanded')==='false','Compact result not restored');
+   }
    await fits('squad');
    // Rank/name/points sit directly above the retained four-model stage.
    const stage=await root.evaluate(node=>{
