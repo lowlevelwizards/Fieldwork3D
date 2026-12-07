@@ -56,3 +56,28 @@ test('depleted optional utilities remain disabled with specific allowance explan
  const ordinary=rows.find(r=>r.id==='ordinary').actions;
  assert.ok(!ordinary.some(a=>['ctxSmoke','ctxFrag','ctxTool-mark-location'].includes(a.id)));
 });
+
+import {optionalUtilityAllowance} from '../src/ui/optional-utility-presentation.ts';
+import {initialEquipmentLoadout} from '../src/equipment-loadouts.ts';
+import {availableThrowableOrders,availableMarkerOrders} from '../src/breach-utility-budget.ts';
+import {spendDeployedFieldItem} from '../src/equipment-deployed-field-use.ts';
+test('optional presentation follows actual reservation, release and expenditure without granting stock',()=>{
+ for(const item of ['smoke','frag','chem-light']){
+  const a={id:'rook',equipment:{...initialEquipmentLoadout(),fieldInventory:{version:1,stacks:[{itemId:item,quantity:1,location:'rig'}]}},flashCharges:0,wedgeRemaining:0,restraintRemaining:0,spareMagazines:[],plan:[]};
+  const allowance=()=>item==='chem-light'?availableMarkerOrders(a):availableThrowableOrders(item,0,[a],a.id);
+  const label=events=>optionalUtilityAllowance(a,events,item,allowance());
+  assert.equal(label([]),1);
+  a.plan.push(item==='chem-light'?{kind:'tool',toolMethod:'mark-location'}:{kind:'flash',utilityItem:item});
+  assert.equal(label([]),0,'reserved item remains visible but disabled');
+  a.plan.pop();
+  assert.equal(label([]),1,'released reservation restores existing credit');
+  assert.equal(spendDeployedFieldItem(a,item),true);
+  assert.equal(allowance(),0);
+  assert.equal(label([]),undefined,'absence of retained receipt is not invented evidence');
+  const receipt={id:1,t:1,kind:'interaction',actor:'rook',text:'fixture receipt',meta:{equipmentReceipt:{id:item,kind:'spent'}}};
+  assert.equal(label([receipt]),0,'spent receipt preserves zero allowance');
+  assert.equal(label([{...receipt,actor:'moss'}]),undefined,'another actor cannot reveal or grant allowance');
+  assert.equal(label([{...receipt,meta:{equipmentReceipt:{id:item,kind:'recovered'}}}]),undefined,'non-spend receipt is not proof of consumption');
+  assert.equal(allowance(),0,'projection cannot mutate authority');
+ }
+});
