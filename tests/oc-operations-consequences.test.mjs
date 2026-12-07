@@ -309,7 +309,7 @@ test('Immediate confirmed handover cannot bypass scene safety',()=>{
 import {missionText} from '../src/breach-mission-reporting.ts';
 test('UI3 mission status separates handover, withdrawal objective and actual friendly extraction',()=>{
  const s={...state(),withdrawalRequested:true,extractedOperators:[person('vale',100),person('evacuated',100,0)]};
- assert.equal(missionText(s),'WITHDRAWAL · 1/2 MOBILE AT EXIT · 1 EXTRACTED · 1 CASUALTIES EVACUATED');
+ assert.equal(missionText(s),'WITHDRAWAL · 1/2 MOBILE AT EXIT · 1 EXTRACTED · 1 CASUALTY EVACUATED');
  assert.equal(missionText({...s,phase:'lost',withdrawalCompleted:true,mission:'clear'}),'SQUAD WITHDRAWN · OBJECTIVE INCOMPLETE');
  assert.equal(missionText({...s,phase:'lost',withdrawalCompleted:true,mission:'extract'}),'SQUAD WITHDRAWN · OBJECTIVE SECURED');
  assert.equal(missionText({...s,phase:'won',handoverCompleted:true}),'COMPLETE — SCENE HANDED OVER');
