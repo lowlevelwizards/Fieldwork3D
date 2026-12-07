@@ -36,7 +36,7 @@ async function mount(){
      getRecorder:()=>recorder,setRecorder:v=>recorder=v,getBookmarks:()=>[],applyLoadedBookmarks:noop,
      enterReplay:()=>{replaying=true;},exitReplay:()=>{replaying=false;},refreshHud:noop,getFavoriteDraft:()=>null,playFavorite:noop,canPlayFavorite:()=>false,hideCampaignScreen:noop,returnToCampaignMenu:noop});
     const pt=(x,y)=>({x,y});
-    const site={seed:8101,name:'UI3 uncontested closure fixture',layout:'corridor',rooms:[{id:'r',x:80,y:100,w:460,h:250,kind:'room',purpose:'floor',tone:1}],roomCount:1,walls:[],cover:[],doors:[],windows:[],enemies:[],spawn:[pt(300,200),pt(300,235),pt(300,270),pt(300,305)],entrance:pt(290,200),objective:pt(330,200),extract:pt(530,200),bounds:{minX:0,minY:0,maxX:640,maxY:740}};
+    const site={seed:8101,name:'UI3 uncontested closure fixture',layout:'corridor',rooms:[{id:'r',x:80,y:100,w:460,h:250,kind:'room',purpose:'floor',tone:1}],roomCount:1,walls:[],cover:[],doors:[],windows:[],enemies:[],spawn:[pt(300,200),pt(300,235),pt(300,270),pt(300,305)],entrance:pt(290,200),objective:pt(410,200),extract:pt(530,200),bounds:{minX:0,minY:0,maxX:640,maxY:740}};
     let flow;
     const refresh=()=>{
      const button=document.querySelector('#campaignHandoverButton');
@@ -80,7 +80,7 @@ async function mount(){
      // Authored plans and fixed simulation steps are deliberately driven by
      // fixture methods. Handover and continuation use actual rendered UI.
      runObjective(){
-      const a=game.team(state)[0];if(!game.planMove(state,a.id,pt(330,200)))throw Error('Objective movement refused');
+      const a=game.team(state)[0];if(!game.planMove(state,a.id,pt(410,200)))throw Error('Objective movement refused');
       game.toggling(state);
       for(let i=0;i<600&&state.phase==='running'&&state.mission!=='extract';i++){game.stepSession(state,1/60);recorder.capture(state);}
       if(state.phase==='running')game.toggling(state);
