@@ -444,7 +444,7 @@ export function createQuickPlayConfigurator(options:{
   // Keep keyboard navigation inside the modal.
   if(e.key==='Tab'){
    const items=[...dialog.querySelectorAll<HTMLElement>(
-    'button:not(:disabled),input:not(:disabled),select:not(:disabled)')];
+    'button:not(:disabled),input:not(:disabled),select:not(:disabled),summary')].filter(el=>el.getClientRects().length>0&&!el.closest('[hidden]'));
    const first=items[0],last=items.at(-1);
    if(e.shiftKey&&document.activeElement===first){
     e.preventDefault();last?.focus();
