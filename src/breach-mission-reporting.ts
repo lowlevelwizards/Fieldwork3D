@@ -38,7 +38,7 @@ export function missionText(s:Session){
     const exited=archived.filter(a=>a.health>0).length;
     const evacuated=archived.filter(a=>a.health<=0&&a.deathAt==null).length;
     return 'WITHDRAWAL · '+atExit+'/'+mobile.length+' MOBILE AT EXIT'+
-      (exited?' · '+exited+' EXTRACTED':'')+(evacuated?' · '+evacuated+' CASUALTIES EVACUATED':'');
+      (exited?' · '+exited+' EXTRACTED':'')+(evacuated?' · '+evacuated+(evacuated===1?' CASUALTY EVACUATED':' CASUALTIES EVACUATED'):'');
   }
   if(s.missingRecoveryTargetId)return 'RECOVER MISSING OPERATOR · DRAG OR CARRY TO EXTRACTION';
   if(s.mission==='clear')return s.missionType==='capture'?
