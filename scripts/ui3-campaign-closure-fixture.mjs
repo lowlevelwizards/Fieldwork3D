@@ -4,8 +4,9 @@ import * as game from '../src/breach-game.ts';
 import * as domain from '../src/campaign-state.ts';
 import * as starter from '../src/dispatch-campaign-starter.ts';
 import * as replay from '../src/breach-replay.ts';
-import {captureReplayArchive,restoreReplayArchive} from '../src/breach-replay-archive.ts';
-import {saveReplayArchive,loadSavedReplay} from '../src/breach-replay-library.ts';
+import {restoreReplayArchive} from '../src/breach-replay-archive.ts';
+import {listSavedReplays,loadSavedReplay} from '../src/breach-replay-library.ts';
+import {createBreachReplayLibraryController} from '../src/ui/breach-replay-library-controller.ts';
 import {renderMissionDebrief} from '../src/ui/breach-mission-debrief.ts';
 import '../src/campaign-style.css';
 async function mount(){
@@ -22,6 +23,18 @@ async function mount(){
     const archiveIds=[];
     let archiveWrite=null;
     const noop=()=>{};
+    const replayUi={};
+    for(const id of ['replayLibraryBackdrop','replayLibraryDialog','openReplayLibrary','replaySaveArchive','favoriteMissionsList','replayExportJson']){
+     const el=document.importNode(markup.querySelector('#'+id),true);document.body.append(el);
+    }
+    for(const id of ['replayLibraryDialog','replayLibraryStatus','replayLibraryList','replayLibraryBackdrop','replayImportButton','replayImportInput','openReplayLibrary','closeReplayLibrary','saveReplayDebrief','replaySaveArchive','favoriteMission','favoriteMissionsList','replayExportJson']){
+     replayUi[id]=document.getElementById(id);if(!replayUi[id])throw Error('Missing replay UI '+id);
+    }
+    let replaying=false;
+    const replayMessages=[];
+    const library=createBreachReplayLibraryController({ui:replayUi,showUiHelp:message=>replayMessages.push(message),closeMissionSettings:noop,isReplaying:()=>replaying,
+     getRecorder:()=>recorder,setRecorder:v=>recorder=v,getBookmarks:()=>[],applyLoadedBookmarks:noop,
+     enterReplay:()=>{replaying=true;},exitReplay:()=>{replaying=false;},refreshHud:noop,getFavoriteDraft:()=>null,playFavorite:noop,canPlayFavorite:()=>false,hideCampaignScreen:noop,returnToCampaignMenu:noop});
     const pt=(x,y)=>({x,y});
     const site={seed:8101,name:'UI3 uncontested closure fixture',layout:'corridor',rooms:[{id:'r',x:80,y:100,w:460,h:250,kind:'room',purpose:'floor',tone:1}],roomCount:1,walls:[],cover:[],doors:[],windows:[],enemies:[],spawn:[pt(300,200),pt(300,235),pt(300,270),pt(300,305)],entrance:pt(290,200),objective:pt(330,200),extract:pt(530,200),bounds:{minX:0,minY:0,maxX:640,maxY:740}};
     let flow;
@@ -52,7 +65,7 @@ async function mount(){
      siteSize:document.createElement('button'),siteSettings:document.querySelector('#settings'),briefingRoster:document.querySelector('#roster'),handoverAnchor:document.querySelector('#anchor'),
      refreshHud:refresh,captureTerminalHandover:s=>{terminalCaptures++;recorder.capture(s,true);},
      randomSeed:()=>8101,resetContract:reset,launchQuickPlay:noop,launchTraining:noop,openReplayLibrary:noop,openMenuStudio:noop,openStudio:noop,openArsenal:noop,showBriefing:noop,
-     archiveCampaignReplay:id=>{archives++;archiveIds.push(id);archiveWrite=saveReplayArchive(captureReplayArchive(recorder,id,Date.now()),true).then(()=>({ok:true}),e=>({ok:false,error:String(e)}));}
+     archiveCampaignReplay:id=>{archives++;archiveIds.push(id);archiveWrite=library.saveCurrentReplay(id);}
     });
     const snapshot=()=>({
      fixtureContract:fixtureContract.id,active:campaign.activeContractId,day:campaign.day,history:campaign.history.length,report:campaign.history.at(-1)??null,
@@ -73,12 +86,29 @@ async function mount(){
       if(state.phase==='running')game.toggling(state);
       refresh();return snapshot();
      },
+     async saveManualBeforeHandover(){
+      await library.saveCurrentReplay();
+      const rows=await listSavedReplays();
+      const manual=rows.find(r=>r.id.startsWith('replay-'));
+      if(!manual||!library.isRecorderSaved(recorder))throw Error('Manual preterminal snapshot not saved: '+replayMessages.join(' | '));
+      const film=restoreReplayArchive(await loadSavedReplay(manual.id));
+      return {id:manual.id,phase:film.frames.at(-1)?.phase,frames:film.frames.length};
+     },
      async verifyArchive(){
       if(!archiveWrite)throw Error('Archive callback never called');
-      const write=await archiveWrite;if(!write.ok)throw Error(write.error);
+      await archiveWrite;
       const restored=restoreReplayArchive(await loadSavedReplay(archiveIds[0]));
       const last=restored.frames.at(-1);
       return {id:archiveIds[0],frames:restored.frames.length,phase:last?.phase,mission:last?.mission,time:last?.t,duration:restored.duration,events:restored.events.length,complete:restored.completeness.complete};
+     },
+     async verifyControllerReplay(){
+      const original=recorder;
+      const before=snapshot();
+      await library.playSavedReplay(archiveIds[0]);
+      const opened=replaying&&recorder!==original&&recorder.frames.at(-1)?.phase==='won';
+      replaying=false;library.afterReplayExit();
+      const after=snapshot();
+      return {opened,originalRestored:recorder===original,historyUnchanged:before.history===after.history,secondsUnchanged:before.seconds===after.seconds,messages:[...replayMessages]};
      },
      repeatSettlement(){flow.recordCompletedOperation();flow.recordCompletedOperation();return snapshot();},
      returnHome(){debriefRoot.hidden=true;return flow.returnAfterMission();},
