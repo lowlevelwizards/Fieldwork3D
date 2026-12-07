@@ -61,7 +61,7 @@ async function mount(){
      getCampaign:()=>campaign,setCampaign:v=>campaign=v,saveCampaign:save,
      getCampaignSlot:()=> 'dispatch',getCampaignInSlot:slot=>slot==='dispatch'?campaign:null,switchCampaignSlot:()=>true,replaceCampaignSlot:()=>false,
      getMode:()=>mode,setMode:v=>mode=v,getIntel:()=>intel,setIntel:v=>intel=v,getScale:()=>scale,setScale:v=>scale=v,
-     getSession:()=>state,getSelected:()=> 'rook',isReplaying:()=>false,
+     getSession:()=>state,getSelected:()=> 'rook',isReplaying:()=>replaying,
      siteSize:document.createElement('button'),siteSettings:document.querySelector('#settings'),briefingRoster:document.querySelector('#roster'),handoverAnchor:document.querySelector('#anchor'),
      refreshHud:refresh,captureTerminalHandover:s=>{terminalCaptures++;recorder.capture(s,true);},
      randomSeed:()=>8101,resetContract:reset,launchQuickPlay:noop,launchTraining:noop,openReplayLibrary:noop,openMenuStudio:noop,openStudio:noop,openArsenal:noop,showBriefing:noop,
@@ -106,7 +106,7 @@ async function mount(){
       const before=snapshot();
       await library.playSavedReplay(archiveIds[0]);
       const opened=replaying&&recorder!==original&&recorder.frames.at(-1)?.phase==='won';
-      replaying=false;library.afterReplayExit();
+      replaying=false;library.afterReplayExit();library.hide(false);
       const after=snapshot();
       return {opened,originalRestored:recorder===original,historyUnchanged:before.history===after.history,secondsUnchanged:before.seconds===after.seconds,messages:[...replayMessages]};
      },
