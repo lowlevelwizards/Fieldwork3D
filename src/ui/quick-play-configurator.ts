@@ -229,7 +229,7 @@ export function createQuickPlayConfigurator(options:{
   const hint=node('p','fw-quick-config-intro',
    'Ready this squad before generating a mission. Changes apply to the next Quick Play operation.');
   let readinessPanel=createEquipmentReadinessPanel(members);
-  drawer.append(hint,readinessPanel);
+  drawer.append(hint);
   const load=carriedEquipmentSummary(selected.loadout,selected.weaponConfiguration,{magazine:selected.magazine,reserve:selected.reserve,insertedMagazineId:selected.loadedMagazineId,spareMagazines:selected.magazines});
   const burdenNote=node('small','campaign-note',load.kg.toFixed(1)+' kg issued · '+Math.round(load.mobility*100)+'% mobility');
   stage.append(burdenNote);
@@ -267,7 +267,7 @@ export function createQuickPlayConfigurator(options:{
    [['none','None'],['monocular','Monocular NVG'],['dual-tube','Dual-tube NVG']],
    value=>equipRosterNightVision(roster,selected.id,value==='none'?null:value as NightVisionModel,options.carryMode)!==roster,
    value=>options.onEquipNightVision?.(selected.id,value==='none'?null:value as NightVisionModel)??false);
-  drawer.append(illumination);
+  drawer.append(illumination,readinessPanel);
   if(options.onEquipShield)drawer.append(createShieldEquipmentChoices(selected.loadout.shield,{
     canChoose:model=>equipRosterShield(roster,selected.id,model,options.carryMode)!==roster,
     renderModel:(model,isCurrent)=>equipmentWorkspace.preview?.renderModelThumbnailAsync({kind:'gear',slot:'armor',itemId:selected.loadout.slots.armor,shieldPreview:model},isCurrent)??Promise.resolve(null),
