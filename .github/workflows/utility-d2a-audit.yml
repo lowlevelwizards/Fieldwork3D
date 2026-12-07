@@ -9,6 +9,8 @@ on:
       - 'scripts/smoke-studio-unification.mjs'
       - 'scripts/smoke-closeout-stage6.mjs'
       - 'scripts/smoke-ui3-campaign-closure.mjs'
+      - 'scripts/ui3-campaign-closure-fixture.mjs'
+      - 'ui3-campaign-closure-smoke.html'
       - 'scripts/smoke-after-action-v3.mjs'
       - 'scripts/verification/ut8-after-action-legacy.mjs'
       - 'scripts/smoke-after-action-v5.mjs'
@@ -38,6 +40,8 @@ on:
       - 'src/ui/context-actions.ts'
       - 'src/ui/context-action-presentation.ts'
       - 'src/ui/tactical-*.ts'
+      - 'src/ui/breach-after-action-controller.ts'
+      - 'tests/dispatch-d15-8-transport-route.test.mjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -52,7 +56,7 @@ jobs:
           node-version: '22'
       - id: install
         run: npm install --no-audit --no-fund
-      - run: node --experimental-strip-types --test tests/utility-ut8-audit-contract.test.mjs tests/utility-ut8-journey.test.mjs tests/oc-operations-consequences.test.mjs tests/tactical-integration-13-execution-status.test.mjs tests/utility-c1-personnel.test.mjs tests/utility-d1-economy.test.mjs tests/equipment-12-flash-supply.test.mjs tests/equipment-07-encumbrance.test.mjs tests/equipment-20-13-assembly-mass.test.mjs tests/equipment-mission-field-reconciliation.test.mjs tests/loadout-f5-campaign-squad-refill.test.mjs tests/ei-reach-readability.test.mjs tests/passive-personnel-passage.test.mjs tests/utility-b3-information.test.mjs tests/utility-b2-entry.test.mjs tests/utility-c2-shield-foundation.test.mjs tests/equipment-22-04-treatment.test.mjs tests/utility-ut8-lighting.test.mjs tests/l1-2-physical-power-controls.test.mjs tests/l1-4-flashlight-usability.test.mjs tests/l1-5-night-vision.test.mjs tests/utility-b1-foundation.test.mjs tests/utility-b1-integration.test.mjs tests/utility-ut8-presentation.test.mjs tests/utility-ut8-context-presentation.test.mjs tests/breach-063.test.mjs tests/breach-closeout-stage1-plan-authoring.test.mjs tests/package-c4-tactical-ui-consolidation.test.mjs tests/ux2-mobile-settings-camera.test.mjs tests/consolidation-e1-hud-height.test.mjs tests/utility-ut8-loadout-comparisons.test.mjs tests/utility-ut8-paired-utility.test.mjs tests/breach-audio-controller-step6.test.mjs tests/animation-ha9-interaction.test.mjs tests/animation-ha12-transport.test.mjs tests/ux2-order-previews.test.mjs tests/fog-generated-sight-parity.test.mjs tests/fog-interior-occlusion-regression.test.mjs
+      - run: node --experimental-strip-types --test tests/utility-ut8-audit-contract.test.mjs tests/utility-ut8-journey.test.mjs tests/oc-operations-consequences.test.mjs tests/dispatch-d15-8-transport-route.test.mjs tests/tactical-integration-13-execution-status.test.mjs tests/utility-c1-personnel.test.mjs tests/utility-d1-economy.test.mjs tests/equipment-12-flash-supply.test.mjs tests/equipment-07-encumbrance.test.mjs tests/equipment-20-13-assembly-mass.test.mjs tests/equipment-mission-field-reconciliation.test.mjs tests/loadout-f5-campaign-squad-refill.test.mjs tests/ei-reach-readability.test.mjs tests/passive-personnel-passage.test.mjs tests/utility-b3-information.test.mjs tests/utility-b2-entry.test.mjs tests/utility-c2-shield-foundation.test.mjs tests/equipment-22-04-treatment.test.mjs tests/utility-ut8-lighting.test.mjs tests/l1-2-physical-power-controls.test.mjs tests/l1-4-flashlight-usability.test.mjs tests/l1-5-night-vision.test.mjs tests/utility-b1-foundation.test.mjs tests/utility-b1-integration.test.mjs tests/utility-ut8-presentation.test.mjs tests/utility-ut8-context-presentation.test.mjs tests/breach-063.test.mjs tests/breach-closeout-stage1-plan-authoring.test.mjs tests/package-c4-tactical-ui-consolidation.test.mjs tests/ux2-mobile-settings-camera.test.mjs tests/consolidation-e1-hud-height.test.mjs tests/utility-ut8-loadout-comparisons.test.mjs tests/utility-ut8-paired-utility.test.mjs tests/breach-audio-controller-step6.test.mjs tests/animation-ha9-interaction.test.mjs tests/animation-ha12-transport.test.mjs tests/ux2-order-previews.test.mjs tests/fog-generated-sight-parity.test.mjs tests/fog-interior-occlusion-regression.test.mjs
       - run: npm run build
       - name: Record offline operation evidence
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
