@@ -11,7 +11,9 @@ test('Quick Play shares a lazy operator preview and disposes on close',()=>{
  assert.match(file,/equipmentWorkspace\.preview\?\.updateEquipment\(/);
  assert.match(file,/onInspectLocation:location=>equipmentWorkspace\.preview\?\.highlightCarryLocation\(location\)/);
  assert.match(file,/disposeSquadPreview=\(\)=>equipmentWorkspace\.dispose\(\)/);
- assert.match(file,/if\(squadPrep\.open&&!backdrop\.hidden\)renderSquadPrep\(\)/);
+ assert.match(file,/if\(squadPrep\.open&&!backdrop\.hidden\)\{content\.scrollTop=0;renderSquadPrep\(\);\}/);
+ assert.match(file,/else \{drawerScroll=0;disposeSquadPreview\(\);\}/);
+ assert.match(file,/stage\.append\(previewHost\)/);
  assert.match(file,/function hide\(returnFocus=true\)\{\s*disposeSquadPreview\(\)/);
  assert.match(file,/if\(squadPrep\.open\)renderSquadPrep\(\)/);
 });
