@@ -4,7 +4,7 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {chromium} from 'playwright';
 const root='reports/ut8-preparation',port=4289,origin='http://127.0.0.1:'+port;
 const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','--host','127.0.0.1','--port',String(port),'--strictPort'],{stdio:'ignore'});
-const report={schema:1,commit:process.env.GITHUB_SHA??null,views:[],limitations:['Emulated Chromium, not physical Safari.','Native select choices are Playwright selections, not measured human taps.','Task wall time includes browser automation and readiness waits.']};
+const report={schema:1,commit:process.env.GITHUB_SHA??null,views:[],limitations:['Emulated Chromium, not physical Safari.','Visual equipment choices use actual browser clicks/taps; native scenario selects are not physical-device picker measurements.','Task wall time includes browser automation and readiness waits.']};
 const check=(x,msg)=>{if(!x)throw Error(msg);};
 await mkdir(root,{recursive:true});
 let browser;
@@ -45,23 +45,42 @@ try{
    if(!prepared)continue;
    await task('select-second',async()=>{await tap(prep.locator('.fw-prep-squad-tab').nth(1));check(await prep.locator('.fw-prep-squad-tab').nth(1).getAttribute('aria-current')==='true','Second operator not selected');});
    await task('select-first',async()=>{await tap(prep.locator('.fw-prep-squad-tab').first());check(await prep.locator('.fw-prep-squad-tab').first().getAttribute('aria-current')==='true','First operator not selected');});
-   const field=label=>prep.locator('label.fw-quick-config-field').filter({hasText:label}).locator('select');
-   for(const [id,label,value] of [['portable-light','PORTABLE LIGHT','on'],['night-vision','NIGHT VISION','monocular']]){
-    await task(id,async()=>{const choice=field(label);await choice.waitFor({state:'visible'});const option=choice.locator('option[value="'+value+'"]');check(await option.count()===1,'Option not offered');if(await option.isDisabled()){row[id+'Unavailable']=true;return;}const initial=await choice.inputValue();await choice.selectOption(value);check(await field(label).inputValue()===value,'Issue not reflected');if(initial!==value)await field(label).selectOption(initial);});
+   const previewVisible=async()=>{
+    const s=await snapshot(),p=s.preview;
+    check(p&&p.h>=120&&p.w>=140&&p.x>=0&&p.y>=0&&p.x+p.w<=width+1&&p.y+p.h<=height+1,'Operator stage not entirely in view: '+JSON.stringify(p));
+    check(s.canvases===1&&!s.documentOverflow,'Preview canvas count or document overflow invalid');
+    check(await page.evaluate(()=>{const e=document.querySelector('.fw-quick-config-operator-preview canvas');if(!e)return false;const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),'Operator preview is occluded');
+   };
+   await task('visible-operator-stage',previewVisible);
+   const field=label=>prep.locator('.fw-illumination-choices[data-choice-group="'+label+'"]');
+   const choice=(label,value)=>field(label).locator('button[data-choice-value="'+value+'"]');
+   const current=label=>field(label).locator('button[aria-pressed="true"]').getAttribute('data-choice-value');
+   for(const [id,label,value] of [['weapon-light','WEAPON LIGHT','light-compact'],['portable-light','PORTABLE LIGHT','on'],['night-vision','NIGHT VISION','monocular']]){
+    await task(id,async()=>{
+     check(await choice(label,value).count()===1,'Option not offered');
+     if(await choice(label,value).isDisabled()){row[id+'Unavailable']=true;return;}
+     const initial=await current(label);
+     if(initial!==value)await tap(choice(label,value));
+     check(await current(label)===value,'Issue not reflected');await previewVisible();
+     if(initial!==value)await tap(choice(label,initial));
+     check(await current(label)===initial,'Return not reflected');
+    });
    }
-   await task('readiness',async()=>{check(await prep.locator('.fw-equipment-readiness').isVisible(),'Readiness missing');check((await snapshot()).canvases===1,'Expected one preview canvas');});
+   await task('readiness',async()=>{check(await prep.locator('.fw-equipment-readiness').isVisible(),'Readiness missing');await previewVisible();});
    const issued=await task('issue-illumination',async()=>{
-    await field('PORTABLE LIGHT').selectOption('on');
-    await field('NIGHT VISION').selectOption('monocular');
-    check(await field('PORTABLE LIGHT').inputValue()==='on','Portable light issue lost');
-    check(await field('NIGHT VISION').inputValue()==='monocular','NVG issue lost');
+    await tap(choice('PORTABLE LIGHT','on'));
+    await tap(choice('NIGHT VISION','monocular'));
+    check(await current('PORTABLE LIGHT')==='on','Portable light issue lost');
+    check(await current('NIGHT VISION')==='monocular','NVG issue lost');
     row.issuedReadiness=(await snapshot()).readiness;
     check(row.issuedReadiness?.includes('1 / 4 with illumination'),'Readiness did not reflect equipped operator');
+    await previewVisible();
    });
    if(issued){
     await task('issue-optional-context',async()=>{
      await tap(prep.getByRole('button',{name:'ARRANGE MAGAZINES & TOOLS',exact:true}));
      const carry=prep.locator('.fw-quick-outfitter-carry');
+     await previewVisible();
      const issue=carry.locator('.fw-field-inventory-issue');
      const openIssue=async()=>{if(!await issue.evaluate(el=>el.open))await tap(issue.locator(':scope > summary'));};
      await openIssue();
@@ -73,6 +92,7 @@ try{
       const committed=await quantity.innerText();
       check(committed.trim()==='×1'&&await smoke.getByRole('button',{name:'Remove one Smoke grenade',exact:true}).isEnabled(),'Optional smoke issue did not commit: '+JSON.stringify({quantity:committed,feedback:await carry.locator('.fw-field-inventory-feedback').allTextContents()}));
      }
+     await previewVisible();
     });
     await task('deploy-issued-kit',async()=>{
      await tap(setup.getByRole('button',{name:'GENERATE MISSION',exact:true}));
