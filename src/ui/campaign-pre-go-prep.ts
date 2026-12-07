@@ -41,12 +41,17 @@ export function mountCampaignPreGoPrep(briefingRoster:HTMLElement,
  const closeButton=document.createElement('button');closeButton.type='button';
  closeButton.className='fw-pre-go-close';closeButton.textContent='BACK TO BRIEFING';
  heading.append(title,closeButton);
+ const stage=document.createElement('section');stage.className='fw-pre-go-stage';
+ const drawer=document.createElement('section');drawer.className='fw-pre-go-drawer';drawer.setAttribute('aria-label','Campaign equipment choices');
  const squadHost=document.createElement('div');
+ const readinessHost=document.createElement('div');
  const viewerHost=document.createElement('div');viewerHost.className='fw-pre-go-preview';
  const editorHost=document.createElement('div');editorHost.className='fw-pre-go-editor';
  const note=document.createElement('p');note.className='fw-pre-go-note';
  note.textContent='Equipment issued here updates the current mission before GO. No mission restart or resupply after execution.';
- panel.append(heading,note,squadHost,viewerHost,editorHost);backdrop.append(panel);
+ stage.append(squadHost,viewerHost);drawer.append(note,readinessHost,editorHost);
+ const workspace=document.createElement('div');workspace.className='fw-pre-go-workspace';workspace.append(stage,drawer);
+ panel.append(heading,workspace);backdrop.append(panel);
  document.body.append(backdrop);
  const undo=new FieldInventoryUndoHistory();
  let selectedId:string|null=null;
@@ -72,7 +77,8 @@ export function mountCampaignPreGoPrep(briefingRoster:HTMLElement,
   squadHost.replaceChildren(createLoadoutSquadRail(squad.map(o=>({
    id:o.id,name:o.callsign.toUpperCase(),detail:o.weapon.toUpperCase(),
    status:o.recoveryDays>0?'RECOVERING':'ASSIGNED'
-  })),selected.id,id=>{selectedId=id;render();}),createEquipmentReadinessPanel(squad,hooks.getReadinessBrief?.(),campaign.supplies.flash));
+  })),selected.id,id=>{selectedId=id;render();}));
+  readinessHost.replaceChildren(createEquipmentReadinessPanel(squad,hooks.getReadinessBrief?.(),campaign.supplies.flash));
   // Keep one renderer/canvas alive throughout squad preparation. Operator
   // changes re-pose the existing rig rather than destroying WebGL context.
   if(!preview||!preview.isReady()){
@@ -97,7 +103,7 @@ export function mountCampaignPreGoPrep(briefingRoster:HTMLElement,
    // position stable. A quantity tap must not jump the mission sheet.
    const focusedLabel=preferredFocus??(document.activeElement instanceof HTMLElement?
     document.activeElement.getAttribute('aria-label'):null);
-   const scroll=panel.scrollTop;
+   const scroll=drawer.scrollTop;
    const before=hooks.getCampaign()?.operators.find(o=>o.id===selected.id);
    if(!before||!hooks.issue(selected.id,inventory))return;
    const after=hooks.getCampaign()?.operators.find(o=>o.id===selected.id);
@@ -108,7 +114,7 @@ export function mountCampaignPreGoPrep(briefingRoster:HTMLElement,
      initialFieldInventory(after.loadout));
    }
    render();
-   panel.scrollTop=scroll;
+   drawer.scrollTop=scroll;
    if(preferredFocus?.includes(' from ')){
     const destination=preferredFocus.split(' from ').at(-1)?.toLowerCase();
     editorHost.querySelector<HTMLButtonElement>('.fw-field-inventory-zone-jump[data-location="'+destination+'"]')?.click();
@@ -171,7 +177,7 @@ export function mountCampaignPreGoPrep(briefingRoster:HTMLElement,
   if(event.key==='Escape'){event.preventDefault();close();return;}
   if(event.key!=='Tab')return;
   const items=Array.from(panel.querySelectorAll<HTMLButtonElement|HTMLSelectElement>(
-   'button:not(:disabled),select:not(:disabled)'));
+   'button:not(:disabled),select:not(:disabled),summary')).filter(el=>el.getClientRects().length>0&&!el.closest('[hidden]'));
   const first=items[0],last=items[items.length-1];
   if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}
   if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}
