@@ -206,8 +206,27 @@ try{
       check(rankBottom<=metrics.bodyBottom+3,
         'Four ranked operators not visible without scrolling '+
          name+' '+JSON.stringify({rankBottom,...metrics}));
-    }else check(metrics.contentBottom<=metrics.bodyBottom+3,
-      'Content clips '+screen+name+' '+JSON.stringify(metrics));
+    }else{
+     // V6 intentionally uses one scrolling investigation document. Check
+     // genuine reachability rather than requiring the whole forensic report
+     // to fit within a 320px phone's first fold. The squad rank gate above
+     // remains strictly no-scroll.
+     const body=root.locator('#afterActionBody');
+     const reach=await body.evaluate(el=>{
+      const bounds=el.getBoundingClientRect(),start=el.scrollTop;
+      const overflow=getComputedStyle(el).overflowY;
+      const last=el.firstElementChild?.lastElementChild;
+      const extent=el.scrollHeight-el.clientHeight;
+      el.scrollTop=el.scrollHeight;
+      const end=el.scrollTop, bottom=last?.getBoundingClientRect().bottom??Infinity;
+      el.scrollTop=start;
+      return {overflow,extent,end,bottom,viewportBottom:bounds.bottom};
+     });
+     check(reach.bottom<=reach.viewportBottom+3&&
+      (reach.extent<=3||(['auto','scroll'].includes(reach.overflow)&&reach.end>=reach.extent-3)),
+      'Unreachable content '+screen+name+' '+JSON.stringify(reach));
+     console.log('V3 SCROLL REACH '+screen+' '+name+' '+JSON.stringify(reach));
+    }
    };
    if(width<=360&&height<=620){
     const toggle=root.locator('#afterActionSummaryToggle');
