@@ -344,7 +344,7 @@ test('UI3 captured person position only reported while friendly custody is linke
  const unlinked=missionText(s);
  target.p.x=1000;
  assert.equal(missionText(s),unlinked);
- assert.equal(unlinked,'TARGET SECURED · ARRANGE CUSTODY AND EXTRACTION');
+ assert.equal(unlinked,'TARGET SECURED · TREAT IF BLEEDING · ESCORT/DRAG/CARRY');
  assert.equal(s.phase,'running');
 });
 test('UI3 distinguishes courier at exit from physically archived intel courier',()=>{
