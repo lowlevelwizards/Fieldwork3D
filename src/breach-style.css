@@ -4225,7 +4225,7 @@ body.nvg-selected-view #breach3dCanvas{
 @media(max-width:360px) and (min-height:481px) and (max-height:620px){
  .fw-v5-workspace .fw-v4-squad:not(.fw-v4-has-selection)
  .fw-v4-squad-focus .fw-v4-squad-model{
-  height:200px;min-height:170px
+  height:var(--fw-v7-lineup-height,225px);min-height:var(--fw-v7-lineup-height,225px)
  }
 }
 
