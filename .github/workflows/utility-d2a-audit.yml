@@ -40,6 +40,7 @@ on:
       - 'src/ui/context-actions.ts'
       - 'src/ui/context-action-presentation.ts'
       - 'src/ui/tactical-*.ts'
+      - 'src/ui/optional-utility-presentation.ts'
       - 'src/ui/breach-after-action-controller.ts'
       - 'src/ui/breach-replay-library-controller.ts'
       - 'tests/replay-library-ui-extraction-20261109.test.mjs'
