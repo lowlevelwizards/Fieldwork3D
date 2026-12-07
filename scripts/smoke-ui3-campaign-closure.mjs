@@ -20,84 +20,12 @@ try{
   page.on('pageerror',e=>errors.push(e.message));
   const tap=async locator=>name==='portrait'?locator.tap():locator.click();
   try{
-   // Serve an isolated fixture at same origin; load the actual production CSS
-   // and modules, without mounting a second application or exposing live state.
-   await page.route(origin+'/ui3-closure-fixture',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><link rel="stylesheet" href="/src/breach-style.css"></head><body><section id="settings"></section><section id="roster"></section><div id="tacticalHud" class="tactical-hud"><div id="anchor"></div></div></body></html>'}));
-   await page.goto(origin+'/ui3-closure-fixture');
-   await page.evaluate(async()=>{
-    const [{createBreachCampaignFlow,applyCampaignRosterToSession},game,domain,starter,replay,{renderMissionDebrief}]=await Promise.all([
-     import('/src/breach-campaign-flow.ts'),import('/src/breach-game.ts'),import('/src/campaign-state.ts'),import('/src/dispatch-campaign-starter.ts'),import('/src/breach-replay.ts'),import('/src/ui/breach-mission-debrief.ts')
-    ]);
-    let campaign=starter.prepareDispatchOpening(starter.newDispatchPilotCampaign(8101));
-    const fixtureContract=campaign.contracts.find(c=>c.kind==='clear'&&c.status==='available');
-    if(!fixtureContract)throw Error('Seed has no clear opening contract');
-    const markup=new DOMParser().parseFromString(await (await fetch('/index.html')).text(),'text/html');
-    const debriefRoot=document.importNode(markup.querySelector('#debrief'),true);document.body.append(debriefRoot);
-    const keys=['debriefIntelBlock','debriefIntelText','debriefTitle','debriefGrade','debriefSurvivors','debriefAccuracy','debriefObjective','debriefStats'];
-    const ui=Object.fromEntries(keys.map(k=>[k,debriefRoot.querySelector('#'+k)]));
-    let state=null,recorder=null,mode='home',intel='full-view',scale='small',saves=0,archives=0,terminalCaptures=0;
-    const key='ui3-closure-fixture-save';
-    const save=()=>{localStorage.setItem(key,JSON.stringify(campaign));saves++;return true;};
-    const archiveIds=[];
-    const noop=()=>{};
-    const pt=(x,y)=>({x,y});
-    const site={seed:8101,name:'UI3 uncontested closure fixture',layout:'corridor',rooms:[{id:'r',x:80,y:100,w:460,h:250,kind:'room',purpose:'floor',tone:1}],roomCount:1,walls:[],cover:[],doors:[],windows:[],enemies:[],spawn:[pt(300,200),pt(300,235),pt(300,270),pt(300,305)],entrance:pt(290,200),objective:pt(330,200),extract:pt(530,200),bounds:{minX:0,minY:0,maxX:640,maxY:740}};
-    let flow;
-    const refresh=()=>{
-     const button=document.querySelector('#campaignHandoverButton');
-     if(button)button.hidden=!(mode==='mission'&&state?.manualCloseout&&state.started&&state.mission==='extract'&&['planning','running'].includes(state.phase)&&!state.withdrawalRequested);
-     if(state&&['won','lost'].includes(state.phase)){
-      flow.recordCompletedOperation();
-      debriefRoot.hidden=false;
-      renderMissionDebrief({ui,state,brief:{name:fixtureContract.title??'Controlled clear objective'},recorder,campaign,campaignMode:mode,operationsLogged:campaign.history.length});
-     }
-    };
-    const reset=job=>{
-     // Scope: a real clear objective in an explicitly empty site. The selected
-     // career contract still goes through the genuine accept/deploy adapter.
-     if(job.kind!=='clear')throw Error('Fixture requires actual clear contract');
-     state=game.newSession(0,8101,'full-view','small',job.kind,site,{enableCivilians:false});
-     state.manualCloseout=true;
-     applyCampaignRosterToSession(state,campaign);
-     recorder=new replay.MissionRecorder();recorder.capture(state,true);
-     refresh();
-    };
-    flow=createBreachCampaignFlow({
-     getCampaign:()=>campaign,setCampaign:v=>campaign=v,saveCampaign:save,
-     getCampaignSlot:()=> 'dispatch',getCampaignInSlot:slot=>slot==='dispatch'?campaign:null,switchCampaignSlot:()=>true,replaceCampaignSlot:()=>false,
-     getMode:()=>mode,setMode:v=>mode=v,getIntel:()=>intel,setIntel:v=>intel=v,getScale:()=>scale,setScale:v=>scale=v,
-     getSession:()=>state,getSelected:()=> 'rook',isReplaying:()=>false,
-     siteSize:document.createElement('button'),siteSettings:document.querySelector('#settings'),briefingRoster:document.querySelector('#roster'),handoverAnchor:document.querySelector('#anchor'),
-     refreshHud:refresh,captureTerminalHandover:s=>{terminalCaptures++;recorder.capture(s,true);},
-     randomSeed:()=>8101,resetContract:reset,launchQuickPlay:noop,launchTraining:noop,openReplayLibrary:noop,openMenuStudio:noop,openStudio:noop,openArsenal:noop,showBriefing:noop,
-     archiveCampaignReplay:id=>{archives++;archiveIds.push(id);}
-    });
-    const snapshot=()=>({
-     fixtureContract:fixtureContract.id,active:campaign.activeContractId,day:campaign.day,history:campaign.history.length,report:campaign.history.at(-1)??null,
-     saved:domain.readCampaign(localStorage.getItem(key))?.history.length??null,
-     saves,archives,archiveIds:[...archiveIds],terminalCaptures,mode,
-     phase:state?.phase??null,mission:state?.mission??null,seconds:state?.seconds??0,
-     events:state?.battleEvents.map(e=>e.text)??[],frames:recorder?.frames.length??0,
-     stats:state?game.debrief(state).operationOutcome:null,
-     available:campaign.contracts.filter(c=>c.status==='available'&&c.deadline>=campaign.day).length
-    });
-    window.ui3Closure={snapshot,
-     // Authored plans and fixed simulation steps are deliberately driven by
-     // fixture methods. Handover and continuation use actual rendered UI.
-     runObjective(){
-      const a=game.team(state)[0];if(!game.planMove(state,a.id,pt(330,200)))throw Error('Objective movement refused');
-      game.toggling(state);
-      for(let i=0;i<600&&state.phase==='running'&&state.mission!=='extract';i++){game.stepSession(state,1/60);recorder.capture(state);}
-      if(state.phase==='running')game.toggling(state);
-      refresh();return snapshot();
-     },
-     repeatSettlement(){flow.recordCompletedOperation();flow.recordCompletedOperation();return snapshot();},
-     returnHome(){debriefRoot.hidden=true;return flow.returnAfterMission();},
-     reloadSavedCareer(){const persisted=domain.readCampaign(localStorage.getItem(key));if(!persisted)throw Error('Persisted campaign cannot be read');campaign=persisted;flow.showHome();return snapshot();}
-    };
-    debriefRoot.querySelector('#next').addEventListener('click',()=>window.ui3Closure.returnHome());
-    save();flow.showHome();
-   });
+   // Static entry allows Vite dependency discovery before interaction; wait
+   // for readiness across development-server dependency reloads.
+   await page.goto(origin+'/ui3-campaign-closure-smoke.html',{waitUntil:'domcontentloaded'});
+   await page.waitForFunction(()=>document.documentElement.dataset.ui3ClosureReady==='1'||!!document.documentElement.dataset.ui3ClosureError,null,{timeout:60000});
+   const mountError=await page.locator('html').getAttribute('data-ui3-closure-error');
+   check(!mountError,'Fixture mount failed: '+mountError);
    const snapshot=()=>page.evaluate(()=>window.ui3Closure.snapshot());
    const start=await snapshot();result.start=start;
    check(start.history===0&&start.available>0,'Fresh campaign fixture unavailable');
