@@ -321,3 +321,21 @@
  .fw-quick-config-preparing .fw-quick-config-squad-prep>.fw-quick-config-advanced-content{top:38px}
  .fw-quick-config-preparing .fw-quick-prep-stage .fw-prep-squad-tab{min-height:44px}
 }
+
+/* Keep the character stage useful on short screens. Remove redundant
+ * slot numbering and rail margins, not names or equipment identity. */
+.fw-quick-prep-stage .fw-prep-squad-rail{margin:0;padding:2px 1px 3px}
+.fw-quick-prep-stage .fw-prep-squad-number{display:none}
+.fw-quick-config-preparing .fw-quick-prep-stage .fw-prep-squad-tab{
+ grid-template-rows:auto auto;align-content:center;min-height:44px;padding:4px 3px
+}
+@media(max-width:650px) and (orientation:portrait){
+ .fw-quick-config-preparing .fw-quick-config-squad-prep>.fw-quick-config-advanced-content{
+  grid-template-rows:minmax(190px,44%) minmax(0,1fr)
+ }
+}
+@media(max-height:470px) and (orientation:landscape){
+ .fw-quick-config-preparing .fw-quick-config-squad-prep>summary{min-height:32px}
+ .fw-quick-config-preparing .fw-quick-config-squad-prep>.fw-quick-config-advanced-content{top:32px}
+ .fw-quick-prep-drawer>.fw-quick-config-intro{display:none}
+}
