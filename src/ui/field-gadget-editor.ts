@@ -218,14 +218,14 @@ export function createFieldGadgetEditor(options:FieldGadgetEditorOptions):HTMLEl
    root.querySelectorAll<HTMLElement>('[data-drag-target]').forEach(
     node=>delete node.dataset.dragTarget);
    const hit=document.elementFromPoint(event.clientX,event.clientY);
-   const zone=hit?.closest<HTMLElement>('.fw-field-inventory-slot[data-location], .fw-carry-bodymap-zone[data-location]');
+   const zone=hit?.closest<HTMLElement>('.fw-field-inventory-slot[data-location], .fw-carry-bodymap-zone[data-location], .fw-field-inventory-zone-jump[data-location]');
    if(zone&&zone.dataset.location!==choice.from)zone.dataset.dragTarget='true';
   });
   select.addEventListener('pointerup',event=>{
    if(!start||event.pointerId!==start.pointer)return;
    const wasDragging=dragged;
    const hit=wasDragging?document.elementFromPoint(event.clientX,event.clientY):null;
-   const destination=hit?.closest<HTMLElement>('.fw-field-inventory-slot[data-location], .fw-carry-bodymap-zone[data-location]')
+   const destination=hit?.closest<HTMLElement>('.fw-field-inventory-slot[data-location], .fw-carry-bodymap-zone[data-location], .fw-field-inventory-zone-jump[data-location]')
     ?.dataset.location as FieldCarryLocation|undefined;
    cleanup();
    if(!wasDragging)return;
