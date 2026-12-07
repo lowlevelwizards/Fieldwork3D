@@ -221,9 +221,19 @@ export function createQuickPlayConfigurator(options:{
   })),selected.id,id=>{selectedSquadMember=id;renderSquadPrep();}));
   const hint=node('p','fw-quick-config-intro',
    'Ready this squad before generating a mission. Changes apply to the next Quick Play operation.');
-  squadContent.append(hint,createEquipmentReadinessPanel(members));
+  let readinessPanel=createEquipmentReadinessPanel(members);
+  squadContent.append(hint,readinessPanel);
   const load=carriedEquipmentSummary(selected.loadout,selected.weaponConfiguration,{magazine:selected.magazine,reserve:selected.reserve,insertedMagazineId:selected.loadedMagazineId,spareMagazines:selected.magazines});
-  squadContent.append(node('small','campaign-note',load.kg.toFixed(1)+' kg issued · '+Math.round(load.mobility*100)+'% mobility'));
+  const burdenNote=node('small','campaign-note',load.kg.toFixed(1)+' kg issued · '+Math.round(load.mobility*100)+'% mobility');
+  squadContent.append(burdenNote);
+  const refreshReadiness=()=>{
+   const latest=options.getRoster?.().members??members;
+   const next=createEquipmentReadinessPanel(latest);
+   readinessPanel.replaceWith(next);readinessPanel=next;
+   const member=latest.find(m=>m.id===selected.id);
+   if(member){const burden=carriedEquipmentSummary(member.loadout,member.weaponConfiguration,{magazine:member.magazine,reserve:member.reserve,insertedMagazineId:member.loadedMagazineId,spareMagazines:member.magazines});
+    burdenNote.textContent=burden.kg.toFixed(1)+' kg issued · '+Math.round(burden.mobility*100)+'% mobility';}
+  };
   const illumination=node('section','fw-quick-config-grid');
   const roster=options.getRoster();
   const choice=(label:string,current:string,rows:readonly (readonly [string,string])[],can:(value:string)=>boolean,apply:(value:string)=>boolean)=>{
@@ -281,6 +291,8 @@ export function createQuickPlayConfigurator(options:{
     }
     return true;
    };
+   const openDisclosures=new Set(Array.from(gadgetHost.querySelectorAll<HTMLDetailsElement>('details[open]')).map(detail=>detail.className));
+   const oldLocation=gadgetHost.querySelector<HTMLElement>('.fw-field-inventory')?.dataset.activeLocation;
    gadgetHost.replaceChildren(createFieldGadgetEditor({
     loadout:operator.loadout,magazines:operator.magazines,
     automatic:options.carryMode==='unified'?operator:undefined,
@@ -347,6 +359,9 @@ export function createQuickPlayConfigurator(options:{
      }
     }
    }));
+   if(oldLocation)gadgetHost.querySelector<HTMLButtonElement>('.fw-field-inventory-zone-jump[data-location="'+oldLocation+'"]')?.click();
+   for(const detail of gadgetHost.querySelectorAll<HTMLDetailsElement>('details'))if(openDisclosures.has(detail.className))detail.open=true;
+   refreshReadiness();
   };
   // The gallery reads the catalog directly; there are no throwaway selects.
   const sources=catalogOutfitterSources(selected.loadout,selected.weaponConfiguration);
