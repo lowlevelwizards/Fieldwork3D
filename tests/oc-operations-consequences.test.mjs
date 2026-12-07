@@ -316,3 +316,43 @@ test('UI3 mission status separates handover, withdrawal objective and actual fri
  assert.equal(missionText({...s,phase:'planning',handoverRequested:true}),'HANDOVER REQUESTED · AWAITING CONFIRMATION');
  assert.equal(missionText({...s,operators:[...s.operators,{id:'hidden',side:'red',health:4,p:{x:0,y:0}}]}),missionText(s),'status must not disclose undiscovered hostile state');
 });
+
+test('UI3 linked custody reports lagging objective person without awarding extraction',()=>{
+ const s={...state(),mission:'extract',missionType:'rescue',civilians:[{id:'person',rescueTarget:true,following:'rook',p:{x:54,y:0}}],rescue:{following:'rook',p:{x:54,y:0}}};
+ s.operators[0].p.x=100;
+ const before=JSON.stringify(s);
+ assert.equal(missionText(s),'ESCORT AT EXIT · PERSON STILL OUTSIDE EXIT');
+ assert.equal(JSON.stringify(s),before,'projection must be read only');
+ s.civilians[0].p.x=64;
+ assert.equal(missionText(s),'PERSON AND ESCORT AT EXIT · COMPLETE EXTRACTION');
+ s.civilians[0].following=null;
+ const unlinked=missionText(s);
+ assert.equal(unlinked,'PERSON FOUND · ASSIGN ESCORT OR TRANSPORT');
+ s.civilians[0].p.x=1000;
+ assert.equal(missionText(s),unlinked,'unlinked position is not a live intel feed');
+ assert.equal(s.phase,'running');
+});
+test('UI3 captured person position only reported while friendly custody is linked',()=>{
+ const s={...state(),mission:'extract',missionType:'capture',captureTarget:'target'};
+ s.operators[0].p.x=100;
+ const target={id:'target',side:'red',health:4,restrained:true,escortLeaderId:'rook',p:{x:54,y:0}};
+ s.operators.push(target);
+ assert.equal(missionText(s),'ESCORT AT EXIT · CAPTIVE STILL OUTSIDE EXIT');
+ target.p.x=64;
+ assert.equal(missionText(s),'CAPTIVE AND ESCORT AT EXIT · VERIFY EXTRACTION');
+ target.escortLeaderId=null;
+ const unlinked=missionText(s);
+ target.p.x=1000;
+ assert.equal(missionText(s),unlinked);
+ assert.equal(unlinked,'TARGET SECURED · ARRANGE CUSTODY AND EXTRACTION');
+ assert.equal(s.phase,'running');
+});
+test('UI3 distinguishes courier at exit from physically archived intel courier',()=>{
+ const s={...state(),mission:'extract',missionType:'intel',intelCarrierId:'rook'};
+ assert.equal(missionText(s),'INTEL RECOVERED · CARRIER MUST REACH EXIT');
+ s.operators[0].p.x=100;
+ assert.equal(missionText(s),'INTEL CARRIER AT EXIT · COMPLETE EXTRACTION');
+ s.extractedOperators=[s.operators.shift()];
+ assert.equal(missionText(s),'INTEL EXTRACTED · ACCOUNT FOR REMAINING SQUAD');
+ assert.equal(s.phase,'running');
+});
