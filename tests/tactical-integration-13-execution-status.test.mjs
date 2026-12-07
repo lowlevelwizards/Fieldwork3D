@@ -83,3 +83,13 @@ test('operator cards expose a compact status and accessible reason, without new 
  assert.match(hud,/\.unit-execution/);
  assert.match(css,/unit-execution\[data-kind="blocked"\]/);
 });
+
+test('UI3 planned and executing utility labels agree with authored identity, including legacy orders',()=>{
+ for(const [item,label] of [[undefined,'FLASH'],['smoke','SMOKE'],['frag','FRAG'],['unknown','UTILITY UNAVAILABLE']]){
+  const a=actor([{id:81,kind:'flash',p:{x:155,y:135},utilityItem:item}]);
+  assert.equal(executionStatus(a,{phase:'planning'}).detail,label);
+  assert.equal(executionStatus(a,{phase:'running'}).label,label);
+  assert.equal(executionStatus(a,{phase:'running'}).orderId,81);
+  assert.equal(a.completedOrders,0,'reporting does not commit usage');
+ }
+});
