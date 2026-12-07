@@ -10,7 +10,7 @@ import {casualtyCondition,stabilizationSummary} from './breach-casualty-status.t
 import {attributableCivilianHarm} from './breach-civilian-harm.ts';
 import {assessDispatchForce} from './dispatch-force-review.ts';
 import {captureVitalStatus} from './breach-capture-vitals.ts';
-import {deriveOperationOutcome,deployedTeam} from './breach-operation-outcomes.ts';
+import {deriveOperationOutcome,deployedTeam,EXTRACTION_RADIUS} from './breach-operation-outcomes.ts';
 import {verifiedMissingPersonRecovery} from './breach-missing-recovery.ts';
 import {optionalIntelRecovered} from './breach-optional-intel.ts';
 
@@ -27,11 +27,19 @@ export function operationBriefing(s:Session){
 }
 export function missionText(s:Session){
  if(s.site?.training)return 'TRAINING · '+s.site.name+' · PRACTICE';
-  if(s.phase==='won')return 'COMPLETE — OPERATION SUCCESS';
-  if(s.phase==='lost')return s.withdrawalCompleted?'SQUAD WITHDRAWN':'MISSION FAILED';
-  if(s.handoverRequested)return 'HANDOVER REQUESTED · GO TO CONFIRM';
-  if(s.withdrawalRequested)return 'WITHDRAWAL · '+
-    (s.extractedOperators?.length??0)+' EXTRACTED • MOVE REMAINING SQUAD TO EXIT';
+  if(s.phase==='won')return s.handoverCompleted?'COMPLETE — SCENE HANDED OVER':'COMPLETE — OPERATION SUCCESS';
+  if(s.phase==='lost')return s.withdrawalCompleted?
+    (s.mission==='extract'||s.mission==='done'?'SQUAD WITHDRAWN · OBJECTIVE SECURED':'SQUAD WITHDRAWN · OBJECTIVE INCOMPLETE'):'MISSION FAILED';
+  if(s.handoverRequested)return 'HANDOVER REQUESTED · AWAITING CONFIRMATION';
+  if(s.withdrawalRequested){
+    const mobile=s.operators.filter(a=>a.side==='blue'&&a.health>0);
+    const atExit=mobile.filter(a=>Math.hypot(a.p.x-s.scenario.extract.x,a.p.y-s.scenario.extract.y)<=EXTRACTION_RADIUS).length;
+    const archived=s.extractedOperators??[];
+    const exited=archived.filter(a=>a.health>0).length;
+    const evacuated=archived.filter(a=>a.health<=0&&a.deathAt==null).length;
+    return 'WITHDRAWAL · '+atExit+'/'+mobile.length+' MOBILE AT EXIT'+
+      (exited?' · '+exited+' EXTRACTED':'')+(evacuated?' · '+evacuated+' CASUALTIES EVACUATED':'');
+  }
   if(s.missingRecoveryTargetId)return 'RECOVER MISSING OPERATOR · DRAG OR CARRY TO EXTRACTION';
   if(s.mission==='clear')return s.missionType==='capture'?
     'TAKE TARGET ALIVE · RESTRAIN OR TREAT IF DOWN':
