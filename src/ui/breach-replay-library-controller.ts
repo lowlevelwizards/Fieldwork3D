@@ -171,10 +171,14 @@ export function createBreachReplayLibraryController(config:ReplayLibraryHooks){
     if(!writes){writes=new Map();careerWrites.set(recorder,writes);}
     const existing=writes.get(id);
     if(existing)return existing;
-    const bookmarks=structuredClone(config.getBookmarks());
+    let archive:ReturnType<typeof captureReplayArchive>;
+    let bookmarks:ReplayBookmark[];
+    try{
+      archive=captureReplayArchive(recorder,id,Date.now());
+      bookmarks=structuredClone(config.getBookmarks());
+    }catch(error){failure(error);return;}
     const write=(async()=>{
       try{
-        const archive=captureReplayArchive(recorder,id,Date.now());
         await saveReplayArchive(archive,true);
         savedRecordingIds.set(recorder,id);
         if(bookmarks.length)await saveReplayBookmarks(id,bookmarks);
