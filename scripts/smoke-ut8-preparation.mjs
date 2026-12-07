@@ -52,6 +52,12 @@ try{
     check(await page.evaluate(()=>{const e=document.querySelector('.fw-quick-config-operator-preview canvas');if(!e)return false;const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),'Operator preview is occluded');
    };
    await task('visible-operator-stage',previewVisible);
+   await task('shield-choice-layout',async()=>{
+    const cards=prep.locator('[aria-label="Protective equipment · shields"] button[data-shield-model]');
+    check(await cards.count()===3,'Shield choices missing');
+    const bounds=await cards.evaluateAll(es=>es.map(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}}));
+    check(bounds.every(r=>r.w>=44&&r.h>=44&&Math.abs(r.y-bounds[0].y)<2),'Shield choices must share a touchable row: '+JSON.stringify(bounds));
+   });
    const field=label=>prep.locator('.fw-illumination-choices[data-choice-group="'+label+'"]');
    const choice=(label,value)=>field(label).locator('button[data-choice-value="'+value+'"]');
    const current=label=>field(label).locator('button[aria-pressed="true"]').getAttribute('data-choice-value');
