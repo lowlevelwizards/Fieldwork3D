@@ -25,6 +25,43 @@ export function operationBriefing(s:Session){
     squad:team(s).length,
   };
 }
+// This is reporting, not an exit authorization. Only show moving-person
+// position when it is tied to a current friendly custody owner.
+function extractionProgress(s:Session):string|null{
+ const atExit=(p:{x:number;y:number})=>Math.hypot(p.x-s.scenario.extract.x,p.y-s.scenario.extract.y)<=EXTRACTION_RADIUS;
+ const live=team(s).filter(a=>a.health>0);
+ if(s.missionType==='intel'){
+  const courier=live.find(a=>a.id===s.intelCarrierId);
+  if(courier)return atExit(courier.p)?'INTEL CARRIER AT EXIT · COMPLETE EXTRACTION':'INTEL RECOVERED · CARRIER MUST REACH EXIT';
+  if(s.extractedOperators?.some(a=>a.id===s.intelCarrierId&&a.health>0))return 'INTEL EXTRACTED · ACCOUNT FOR REMAINING SQUAD';
+  return 'INTEL CARRIER UNAVAILABLE · CHECK SQUAD';
+ }
+ if(s.missionType==='rescue'){
+  const person=s.civilians.find(c=>c.rescueTarget);
+  const owner=live.find(a=>person?
+   (person.following===a.id&&s.rescue?.following===a.id)||
+   (person.carriedById===a.id&&a.carryingId===person.id):
+   s.rescue?.following===a.id);
+  const position=person?.p??s.rescue?.p;
+  if(!owner||!position)return 'PERSON FOUND · ASSIGN ESCORT OR TRANSPORT';
+  if(atExit(owner.p)&&!atExit(position))return 'ESCORT AT EXIT · PERSON STILL OUTSIDE EXIT';
+  if(atExit(owner.p)&&atExit(position))return 'PERSON AND ESCORT AT EXIT · COMPLETE EXTRACTION';
+  return 'PERSON IN CUSTODY · REACH EXIT TOGETHER';
+ }
+ if(s.missionType==='capture'){
+  const person=s.operators.find(a=>a.side==='red'&&a.id===s.captureTarget);
+  // Without linked friendly custody, do not publish a target's live location
+  // or clinical status. A nearby actor can still satisfy the actual exit gate.
+  const owner=person&&live.find(a=>
+   (person.carriedById===a.id&&a.carryingId===person.id)||
+   (person.escortLeaderId===a.id&&person.restrained===true));
+  if(!person||!owner)return 'TARGET SECURED · ARRANGE CUSTODY AND EXTRACTION';
+  if(atExit(owner.p)&&!atExit(person.p))return 'ESCORT AT EXIT · CAPTIVE STILL OUTSIDE EXIT';
+  if(atExit(owner.p)&&atExit(person.p))return 'CAPTIVE AND ESCORT AT EXIT · VERIFY EXTRACTION';
+  return 'CAPTIVE IN CUSTODY · REACH EXIT TOGETHER';
+ }
+ return null;
+}
 export function missionText(s:Session){
  if(s.site?.training)return 'TRAINING · '+s.site.name+' · PRACTICE';
   if(s.phase==='won')return s.handoverCompleted?'COMPLETE — SCENE HANDED OVER':'COMPLETE — OPERATION SUCCESS';
@@ -52,12 +89,7 @@ export function missionText(s:Session){
       'SECURE TARGET · CHECK VITALS · TREAT IF BLEEDING':
     'SECURE OBJECTIVE';
   if(s.manualCloseout&&s.mission==='extract'&&!s.missingRecoveryTargetId)return 'OBJECTIVE SECURED · CONTINUE OR HAND OVER SCENE';
-  if(s.missionType==='capture')return 'EXTRACT LIVING CAPTIVE · TREAT IF BLEEDING · ESCORT/DRAG/CARRY';
-  return s.missionType==='intel'?
-    'RETURN TO EXTRACTION · INTEL CARRIER MUST EXIT':
-    s.missionType==='rescue'?
-    'ESCORT OR TRANSPORT PERSON TO EXTRACTION':
-    'RETURN TO EXTRACTION OUTSIDE';
+  return extractionProgress(s)??'RETURN TO EXTRACTION OUTSIDE';
 }
 export function debrief(s:Session){
   const own=deployedTeam(s);
