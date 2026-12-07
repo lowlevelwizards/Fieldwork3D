@@ -36,6 +36,12 @@ try{
   await launch.click();
   const panel=page.getByRole('dialog',{name:'Campaign squad preparation'});
   await panel.waitFor({state:'visible'});
+  const assertStage=async()=>{
+   const stage=await panel.locator('.fw-pre-go-preview').boundingBox();
+   assert.ok(stage&&stage.width>=140&&stage.height>=120&&stage.x>=0&&stage.y>=0&&stage.x+stage.width<=width+1&&stage.y+stage.height<=height+1,'Campaign preview stays fully visible: '+JSON.stringify(stage));
+   assert.equal(await panel.locator('.fw-pre-go-preview canvas').count(),1,'One live Campaign preview');
+  };
+  await assertStage();
   await panel.getByText('ISSUE / RETURN CONSUMABLES',{exact:true}).click();
   await panel.getByText('AUTO PACK / UNDO / SQUAD TOOLS',{exact:true}).click();
   const row=panel.locator('.fw-field-inventory-item').filter({hasText:'Flashbang'});
@@ -150,6 +156,7 @@ try{
   await panel.getByLabel('Operator to copy gadgets to').selectOption('moss');
   await panel.getByRole('button',{name:'Copy carried gadgets to selected operator'}).click();
   assert.match(await panel.locator('.fw-pre-go-note').innerText(),/copied/i);
+  await assertStage();
   const dimensions=await page.evaluate(()=>{
    const panel=document.querySelector('.fw-pre-go-panel');
    const editor=document.querySelector('.fw-field-inventory');
