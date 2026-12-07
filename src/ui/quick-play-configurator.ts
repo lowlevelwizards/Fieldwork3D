@@ -1,6 +1,7 @@
 import {memberCarriedPayload} from '../equipment-carried-burden.ts';
 import {createEquipmentReadinessPanel} from './equipment-readiness-panel.ts';
 import {carriedEquipmentSummary} from '../equipment-carried-burden.ts';
+import {createIlluminationChoices} from './illumination-equipment-choices.ts';
 import {createShieldEquipmentChoices} from './shield-equipment-choices.ts';
 import type {ShieldModel} from '../equipment-shields.ts';
 import {uiNode as node,uiButton as command} from './dom-elements.ts';
@@ -244,17 +245,15 @@ export function createQuickPlayConfigurator(options:{
    if(member){const burden=carriedEquipmentSummary(member.loadout,member.weaponConfiguration,{magazine:member.magazine,reserve:member.reserve,insertedMagazineId:member.loadedMagazineId,spareMagazines:member.magazines});
     burdenNote.textContent=burden.kg.toFixed(1)+' kg issued · '+Math.round(burden.mobility*100)+'% mobility';}
   };
-  const illumination=node('section','fw-quick-config-grid');
+  const illumination=node('section','fw-quick-illumination-grid');
   const roster=options.getRoster();
   const choice=(label:string,current:string,rows:readonly (readonly [string,string])[],can:(value:string)=>boolean,apply:(value:string)=>boolean)=>{
-   const group=node('label','fw-quick-config-field');
-   group.append(node('span','',label));
-   const select=node('select','');
-   for(const [value,name] of rows){const opt=node('option','',name);opt.value=value;
-    opt.disabled=value!==current&&!can(value);select.append(opt);}
-   select.value=current;
-   select.addEventListener('change',()=>{if(select.value!==current&&apply(select.value))renderSquadPrep();else select.value=current;});
-   group.append(select);illumination.append(group);
+   illumination.append(createIlluminationChoices(label,current,rows,can,value=>{
+    if(!apply(value))return;
+    renderSquadPrep();
+    Array.from(squadContent.querySelectorAll<HTMLButtonElement>('.fw-illumination-option'))
+     .find(b=>b.closest<HTMLElement>('.fw-illumination-choices')?.dataset.choiceGroup===label&&b.dataset.choiceValue===value)?.focus({preventScroll:true});
+   }));
   };
   if(options.onEquipLight)choice('WEAPON LIGHT',selected.weaponConfiguration.slots.light,
    [['light-none','None'],['light-compact','Compact flashlight']],
