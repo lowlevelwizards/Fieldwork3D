@@ -42,3 +42,17 @@ test('narrow and portrait budgets preserve all actions and their exact state',()
   assert.ok(all.every(a=>actions.includes(a)));
  }
 });
+
+test('depleted optional utilities remain disabled with specific allowance explanations',()=>{
+ const depleted=rows.find(r=>r.id==='depleted').actions;
+ for(const [id,name] of [['ctxSmoke','smoke'],['ctxFrag','frag'],['ctxTool-mark-location','markers']]){
+  const a=depleted.find(a=>a.id===id);
+  assert.ok(a&&a.disabled,id);
+  assert.match(a.label,/×0$/);
+  assert.match(a.title,new RegExp('No unqueued '+name));
+  const {primary,more}=partitionContextActions(depleted,5);
+  assert.ok([...primary,...more].includes(a),'disabled action identity retained');
+ }
+ const ordinary=rows.find(r=>r.id==='ordinary').actions;
+ assert.ok(!ordinary.some(a=>['ctxSmoke','ctxFrag','ctxTool-mark-location'].includes(a.id)));
+});
