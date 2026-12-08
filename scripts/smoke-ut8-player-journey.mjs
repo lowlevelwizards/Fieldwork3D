@@ -17,7 +17,7 @@ const snapshot=page=>page.evaluate(()=>{
  const palette=document.querySelector('#contextTools');
  const hud=document.querySelector('#tacticalHud');
  const actions=[...document.querySelectorAll('#contextTools button')].filter(visible).map(control);
- return {viewport:{w:innerWidth,h:innerHeight},scrollWidth:document.documentElement.scrollWidth,phase:document.querySelector('#phase')?.textContent?.trim(),seed:document.querySelector('#siteIdentity')?.dataset.siteSeed??null,planNodes:Number(document.querySelector('#breachCanvas')?.dataset.planNodes??0),layout:palette?.dataset.layout??null,siteLabel:document.querySelector('#siteIdentity')?.textContent?.trim()??null,target:document.querySelector('#cancelTarget')?.hidden?null:document.querySelector('#cancelTarget')?.textContent,selected:[...document.querySelectorAll('.unit[aria-pressed=true]')].map(e=>e.id),hud:hud&&visible(hud)?rect(hud):null,palette:palette&&visible(palette)?rect(palette):null,actions,controls:[...document.querySelectorAll('#tacticalHud button,#siteSettingsToggle,#cancelTarget')].filter(visible).map(control),inputCounts:{...window.__ut8InputCounts}};
+ return {viewport:{w:innerWidth,h:innerHeight},scrollWidth:document.documentElement.scrollWidth,phase:document.querySelector('#phase')?.textContent?.trim(),seed:document.querySelector('#siteIdentity')?.dataset.siteSeed??null,planNodes:Number(document.querySelector('#breachCanvas')?.dataset.planNodes??0),layout:palette?.dataset.layout??null,siteLabel:document.querySelector('#siteIdentity')?.textContent?.trim()??null,target:document.querySelector('#cancelTarget')?.hidden?null:document.querySelector('#cancelTarget')?.textContent,selected:[...document.querySelectorAll('.unit[aria-pressed=true]')].map(e=>e.id),hud:hud&&visible(hud)?rect(hud):null,palette:palette&&visible(palette)?rect(palette):null,actions,controls:[...document.querySelectorAll('#tacticalHud button,#siteSettingsToggle,#cameraFitQuick,#cancelTarget')].filter(visible).map(control),inputCounts:{...window.__ut8InputCounts}};
 });
 async function runView(browser,view){
  const {name,...options}=view,ctx=await browser.newContext({...options,deviceScaleFactor:1});
@@ -122,6 +122,14 @@ async function runView(browser,view){
   await task('production-squad',async()=>{for(const id of ['rook','moss','ash','vale'])check(await page.locator('#'+id).isVisible(),'Production squad member missing: '+id);check((await snapshot(page)).seed==='23','Production seed identity missing or unexpected');});
   await task('production-select',async()=>{await click('#vale');check(await page.locator('#vale').getAttribute('aria-pressed')==='true','Vale not selected');});
   await task('production-context',async()=>{await click('#rook');check(await page.locator('#contextTools button[data-action="ctxWatch"]').isVisible(),'Production watch unavailable');});
+  await task('one-tap-camera-fit',async()=>{
+   const before=await snapshot(page),fit=before.controls.find(c=>c.id==='cameraFitQuick');
+   check(fit&&fit.centerHit&&fit.inViewport&&fit.w>=44&&fit.h>=44,'Fit shortcut inaccessible or undersized');
+   await click('#cameraFitQuick');
+   const after=await snapshot(page);
+   check(JSON.stringify(after.selected)===JSON.stringify(before.selected)&&after.planNodes===before.planNodes&&after.phase===before.phase,'Fit changed command or selection state');
+   check(await page.locator('#siteSettings').isHidden(),'Fit opened settings');
+  });
   if(name==='portrait')await task('compact-portrait-dock',async()=>{
    // Wait for the existing palette entry animation before measuring hits.
    await page.waitForTimeout(250);
