@@ -115,6 +115,7 @@ const ui={
   viewTop:el<HTMLButtonElement>('viewTop'),
   view2d:el<HTMLButtonElement>('view2d'),
   cameraFit:el<HTMLButtonElement>('cameraFit'),
+  cameraFitQuick:el<HTMLButtonElement>('cameraFitQuick'),
   intelMode:el<HTMLButtonElement>('intelMode'),
   ash:el<HTMLButtonElement>('ash'),vale:el<HTMLButtonElement>('vale'),
   ashHp:el<HTMLElement>('ashHp'),valeHp:el<HTMLElement>('valeHp'),
@@ -222,7 +223,7 @@ for(const key of ['back','undo','redo','siteSettingsToggle','cancelTarget'] as c
 for(const [key,glyph] of [
   ['wait','wait'],['reload','reload'],['flash','flash'],
   ['stance','crouch'],['briefingToggle','briefing'],
-  ['cameraFit','fitView'],['restart','restart'],
+  ['cameraFit','fitView'],['cameraFitQuick','fitView'],['restart','restart'],
   ['watchReplay','watchReplay'],['clear','clearPlan'],
   ['replayMore','inspect']
 ] as const)decorateIconButton(ui[key],glyph);

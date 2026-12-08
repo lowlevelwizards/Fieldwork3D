@@ -20,11 +20,13 @@ const report={schema:1,stage:'A2.0–A2.1',ticks:'fixed 60Hz recorded hybrid fee
  samples:TIMES,tracks:[],summary:{failureCount:0,scenarioCount:TRACKS.length},
  caveats:['Node CPU pose timings are observational, not phone frame rates',
  'Motion gallery WebGL screenshots require separate visual approval',
- 'Raw hidden attachment transforms do not count as visible pose drift']};
+ 'Raw hidden attachment transforms do not count as visible pose drift',
+ 'Intersample changes are sampled local-space diagnostics, not per-frame velocity or world-space foot slide']};
 for(const track of TRACKS){
  const cache=new LabDistanceMotionCache(track);
  const rig=createOperatorRig('a2-motion-'+track,'blue',true);
  const records=[];
+ let prior=null;
  try{
   for(const time of TIMES){
    const {motion:m,feet}=cache.sample(time);
@@ -35,7 +37,7 @@ for(const track of TRACKS){
     lastThrowAt:m.throwAt,lastDoorAt:m.doorAt,
     down:m.down,surrender:false,aiming:m.aim>.3,firing:false,
     aimBlend:m.aim,turning:m.turning,deterministic:true,
-    poseDiagnostics:false,poseV3Preview:true,poseV4ReloadPreview:true,
+    poseDiagnostics:false,poseContactAudit:true,poseV3Preview:true,poseV4ReloadPreview:true,
     replayFeet:feet,gait:track==='run'?'run':
      track==='pie'?'pie':'walk'};
    const body=bodyFromContacts({velocity:m.speed,heading:m.heading,
@@ -46,6 +48,9 @@ for(const track of TRACKS){
    poseOperator(rig,args,0);
    const elapsed=performance.now()-start;
    const first=captureAnimationQuality(rig,time);
+   const temporal=prior?compareAnimationFrames(prior,first):null;
+   const sampleInterval=prior?time-prior.time:null;
+   prior=first;
    // Same instant cannot accumulate pose history. Changed invisible
    // detached-magazine transforms are still retained in the diagnostics.
    poseOperator(rig,args,0);
@@ -60,9 +65,13 @@ for(const track of TRACKS){
     torsoSide:round(body.torsoSide),
     headCounter:round(body.headCounter),
     planted:feet.filter(f=>f.contact).length,
-    gripError:round(first.gripError),
+    gripError:round(first.gripError),gripWitness:first.gripWitness,
     stockError:round(first.stockError),
+    ankleGap:round(first.ankleGap),unreachableArms:first.unreachableArms,
     unreachableLegs:first.unreachableLegs,
+    sampleInterval:sampleInterval===null?null:round(sampleInterval),
+    visibleTranslation:temporal?round(temporal.maxVisibleTranslation):null,
+    visibleRotationRadians:temporal?round(temporal.maxVisibleRotationRadians):null,
     slotCount:first.slotCount,
     visibleDrift:repeat.frozenDrift,
     poseCpuMs:round(elapsed)});

@@ -12,18 +12,23 @@ const oldRun=(await load('tests/fixtures/breach-stage1-contract-runner.mjs')).ru
 const rows=[];
 for(const [seed,mission,scale] of [[27,'rescue','small'],[16,'clear','small'],[21,'intel','small'],[4,'rescue','large']]){
  const context={mission,premise:'routine'},options={vehiclePlacement:false,streetInfrastructure:false};
- const oldSite=oldGenerate(seed,scale,undefined,context,options);
- const control=generateSite(seed,scale,undefined,context,{...options,
-  spatialDesign:oldSite.spatialDesign===1,functionalProgram:oldSite.functionalProgram===1,architecturalTransitions:oldSite.architecturalTransitions===1,circulationDesign:oldSite.circulationDesign===1,residentialDesign:oldSite.residentialDesign===1,publicDesign:oldSite.publicDesign===1,industrialDesign:oldSite.industrialDesign===1,wholeZoneFurnishing:oldSite.wholeZoneFurnishing===1,specializedInstallations:false});
- assert.deepEqual(control,oldSite,'exact base site generation drift '+seed);
- const args={mission,intel:'floor-plan',enableCivilians:true,ticks:120,sampleEvery:20,record:true};
- const old=oldRun({...args,site:structuredClone(oldSite)});
- const preserved=runStage1Scenario({...args,site:structuredClone(oldSite)});
- const revised=runStage1Scenario({...args,site:structuredClone(control)});
- assert.equal(preserved.fingerprint,old.fingerprint,'saved-site replay drift '+seed);
- assert.deepEqual(preserved.checkpoints,old.checkpoints);
- assert.equal(revised.fingerprint,old.fingerprint,'architecture-control replay drift '+seed);
- assert.deepEqual(revised.checkpoints,old.checkpoints);
- rows.push({seed,mission,scale,fingerprint:old.fingerprint});
+ // Compare identical input policies. The base already ships SD9, so
+ // disabling specialized installations only on the candidate manufactured
+ // a different garage layout even with byte-identical generator sources.
+ // Retain a separate legacy-policy comparison on BOTH revisions.
+ for(const [policy,flags] of [['production',options],['pre-SD9',{...options,specializedInstallations:false}]]){
+  const oldSite=oldGenerate(seed,scale,undefined,context,flags);
+  const control=generateSite(seed,scale,undefined,context,flags);
+  assert.deepEqual(control,oldSite,'exact base site generation drift '+seed+' '+policy);
+  const args={mission,intel:'floor-plan',enableCivilians:true,ticks:120,sampleEvery:20,record:true};
+  const old=oldRun({...args,site:structuredClone(oldSite)});
+  const preserved=runStage1Scenario({...args,site:structuredClone(oldSite)});
+  const revised=runStage1Scenario({...args,site:structuredClone(control)});
+  assert.equal(preserved.fingerprint,old.fingerprint,'saved-site replay drift '+seed+' '+policy);
+  assert.deepEqual(preserved.checkpoints,old.checkpoints);
+  assert.equal(revised.fingerprint,old.fingerprint,'architecture-control replay drift '+seed+' '+policy);
+  assert.deepEqual(revised.checkpoints,old.checkpoints);
+  rows.push({seed,mission,scale,policy,fingerprint:old.fingerprint});
+ }
 }
 console.log('AD10d exact current-base replay',JSON.stringify(rows));

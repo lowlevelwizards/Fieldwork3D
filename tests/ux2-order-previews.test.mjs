@@ -76,3 +76,54 @@ test('previews obey the owning Session bounds, not the legacy 640 × 740 board',
   assert.equal(insideTacticalBounds(point,bounds),false);
  }
 });
+test('acknowledgment survives one slow frame, then expires and never resurrects stale cues',()=>{
+ let clock=1000;const feedback=new TacticalFeedback(()=>clock),calls=[];
+ const canvas=new Proxy({},{
+  get:(_target,key)=>key==='measureText'?text=>({width:text.length*6}):
+    (...args)=>calls.push({method:key,args}),
+  set:()=>true
+ });
+ feedback.emit('command',screen(),'LOOK QUEUED');
+ clock=1550;feedback.draw(canvas,x=>x,clock);
+ assert.ok(calls.some(c=>c.method==='fillText'&&c.args[0]==='LOOK QUEUED'));
+ assert.ok(calls.some(c=>c.method==='fillRect'),'label has contrast backing');
+ calls.length=0;clock=1911;feedback.draw(canvas,x=>x,clock);
+ assert.equal(calls.length,0,'visible lifetime is bounded');
+ feedback.emit('error',screen(),'BLOCKED');
+ clock+=1801;feedback.draw(canvas,x=>x,clock);
+ assert.equal(calls.length,0,'suspended stale pulse is discarded');
+ feedback.emit('select',screen());
+ feedback.clear();feedback.draw(canvas,x=>x,clock);
+ assert.equal(calls.length,0,'clear discards transient feedback');
+});
+test('reduced motion keeps route, ring and warning brackets spatially static',()=>{
+ let clock=1000;const feedback=new TacticalFeedback(()=>clock),calls=[];
+ const canvas=new Proxy({},{
+  get:(_target,key)=>key==='measureText'?text=>({width:text.length*6}):
+    (...args)=>calls.push({method:key,args}),
+  set:()=>true
+ });
+ feedback.emit('route',screen(300,220),undefined,screen());
+ feedback.emit('error',screen(),'BLOCKED');
+ feedback.draw(canvas,x=>x,clock,undefined,true);
+ const shapes=calls.filter(c=>['arc','moveTo','lineTo','fillText'].includes(c.method));
+ calls.length=0;clock+=100;feedback.draw(canvas,x=>x,clock,undefined,true);
+ assert.deepEqual(calls.filter(c=>['arc','moveTo','lineTo','fillText'].includes(c.method)),shapes);
+});
+test('labels stay within narrow viewport and invalid projections do not consume first visible frame',()=>{
+ let clock=1000;const feedback=new TacticalFeedback(()=>clock),calls=[];
+ const canvas=new Proxy({},{
+  get:(_target,key)=>key==='measureText'?text=>({width:text.length*6}):
+    (...args)=>calls.push({method:key,args}),
+  set:()=>true
+ });
+ feedback.emit('command',screen(2,3),'QUEUED');
+ feedback.draw(canvas,()=>({x:NaN,y:NaN}),clock,undefined,false,{width:320,height:568});
+ assert.equal(calls.length,0);
+ clock=1500;feedback.draw(canvas,x=>x,clock,undefined,false,{width:320,height:568});
+ const rect=calls.find(c=>c.method==='fillRect').args;
+ assert.ok(rect[0]>=4&&rect[1]>=4&&rect[0]+rect[2]<=316&&rect[1]+rect[3]<=564);
+ assert.ok(calls.some(c=>c.method==='fillText'&&c.args[0]==='QUEUED'));
+});
+
+

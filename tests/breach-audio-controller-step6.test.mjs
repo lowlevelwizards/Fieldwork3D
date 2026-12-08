@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createBreachAudioController,LIVE_MIX_PREF,ROOM_AUDIO_PREF,
   UI_SOUND_PREF} from '../src/breach-audio-controller.ts';
-import {liveAudioCuesForEvent,unheardLiveAudioEvents}
+import {liveAudioCuesForEvent,unheardLiveAudioEvents,missionMilestoneForEvents}
   from '../src/breach-audio-event-cues.ts';
 import {newSession,notify} from '../src/breach-game.ts';
 import {MissionRecorder} from '../src/breach-replay.ts';
@@ -164,3 +164,39 @@ test('semantic event buffer is bounded and a fresh Session owns its cursor',()=>
  assert.match(controller,/audio\?\.state==='running'/);
  assert.doesNotMatch(controller,/event!==lastEventAudio/);
 });
+test('UI milestone audio is exact, non-spatial and chooses terminal over concurrent evidence',()=>{
+ const cue=(...texts)=>missionMilestoneForEvents(texts.map(text=>({text})));
+ assert.equal(cue('INTEL RECOVERED · ROOK'),'evidence');
+ for(const verb of ['OBJECTIVE SECURED','PERSON FOUND','POSITION HELD','DOCUMENTS RECOVERED','TARGET SECURED']){
+  assert.equal(cue(verb+' — EXTRACT'),'objective');
+  assert.equal(cue(verb+' — CONTINUE OR HAND OVER SCENE'),'objective');
+ }
+ for(const terminal of ['MISSION COMPLETE','SQUAD EXTRACTION COMPLETE',
+  'SCENE HANDED OVER — OPERATION COMPLETE','INTELLIGENCE SECURED — EXTRACTION COMPLETE'])
+  assert.equal(cue('INTEL RECOVERED · ROOK','OBJECTIVE SECURED — EXTRACT',terminal),'closed');
+ assert.equal(cue('SQUAD WITHDRAWN — OPERATION CLOSED'),'withdrawn');
+ assert.equal(cue('CLEAR — SECURE OBJECTIVE','OBJECTIVE NEARBY','NOISE HEARD','TARGET SECURED?'),undefined);
+ assert.equal(cue(),undefined);
+ assert.deepEqual(liveAudioCuesForEvent('MISSION COMPLETE'),[],'no duplicate spatial cue');
+});
+test('suspended WebAudio consumes shot and event IDs without scheduling a delayed burst',()=>{
+ const h=createHarness(),rec=new MissionRecorder();
+ let scheduled=0;
+ const fake={state:'suspended',resume:()=>Promise.resolve(),
+  createOscillator(){scheduled++;throw Error('No suspended oscillator');},
+  createBuffer(){scheduled++;throw Error('No suspended buffer');}};
+ const audio=createBreachAudioController({getContext:()=>({state:h.state,selected:h.selected,
+  bodycamActive:false,observerId:null}),showUiHelp:()=>{},createContext:()=>fake,
+  storage:{getItem:()=>null,setItem:()=>{}}});
+ audio.unlock();
+ const p=h.state.operators.find(a=>a.id===h.selected).p;
+ h.state.shots.push({id:1,shooterId:h.selected,weapon:'carbine',start:{...p},end:{...p},hit:false});
+ notify(h.state,'MISSION COMPLETE');
+ audio.consumeLiveFrame(h.state,rec,h.selected);
+ assert.equal(scheduled,0);
+ fake.state='running';
+ audio.consumeLiveFrame(h.state,rec,h.selected);
+ assert.equal(scheduled,0,'resume must not replay previously consumed cues');
+});
+
+

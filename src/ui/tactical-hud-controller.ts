@@ -26,7 +26,8 @@ import {activeRangeDiagnostic,rangeDiagnosticLabel,rangeTrialLabel,type RangeTri
 import {setSquadIllumination} from '../breach-tactical-control-commands.ts';
 import {issuedNightVision} from '../equipment-loadouts.ts';
 import {lightControlState} from '../equipment-weapon-light-ui.ts';
-import {nvgControlState,nvgOperational} from '../equipment-night-vision.ts';
+import {nvgControlState,nvgOperational,nvgDarkPresentation} from '../equipment-night-vision.ts';
+import {actorLightingLevels} from '../equipment-sight-lighting.ts';
 import type {ViewMode} from '../breach-3d.ts';
 import {doorCenter,type Door,type Pt} from '../breach-core.ts';
 import {dispatchTacticalContextCommand} from '../breach-tactical-context-command.ts';
@@ -654,7 +655,8 @@ export function createTacticalHudController(
    !replaying&&nvgOperational(friendly.find(a=>a.id===selected)));
   const opticActor=friendly.find(a=>a.id===selected);
   document.body.classList.toggle('nvg-dual-view',!replaying&&nvgOperational(opticActor)&&issuedNightVision(opticActor?.equipment)==='dual-tube');
-  document.body.classList.toggle('nvg-dark-view',!replaying&&nvgOperational(opticActor)&&['night','blackout','emergency'].includes(state.lightingMode));
+  document.body.classList.toggle('nvg-dark-view',!replaying&&!!opticActor&&nvgOperational(opticActor)&&
+    nvgDarkPresentation(actorLightingLevels(state).get(opticActor.id),state.lightingMode));
   for(const b of ui.siteSettings.querySelectorAll<HTMLButtonElement>('[data-squad-illumination]')){
    const device=b.dataset.squadIllumination;
    const on=b.dataset.on==='true';

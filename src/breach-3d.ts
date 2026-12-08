@@ -687,7 +687,7 @@ export class TacticalScene3D{
       if(validate&&!readable())throw Error('Blank tactical framebuffer');
     }catch(error){
       if(this.isContextLost())throw error;
-      this.optionalEffectsFailed=true;
+      this.optionalEffectsFailed=true;this.outlinePass?.clear();
       console.warn('[Tactical rendering] Native recovery',error);
       native();
       if(this.isContextLost()||(validate&&!readable())){
@@ -704,7 +704,7 @@ export class TacticalScene3D{
   private readonly outlineOpacity=new Map<string,number>();
   private readonly outlineDirection=new THREE.Vector3();
   private drawOperatorOutlines(camera:THREE.Camera):void{
-    if(!this.outlineActors.length||camera===this.bodycamCamera||this.photoClean)return;
+    if(!this.outlineActors.length||camera===this.bodycamCamera||this.photoClean){this.outlinePass?.clear();return;}
     if(!this.outlinePass)this.outlinePass=new OperatorOutlinePass();
     this.outlinePass.render(this.renderer,camera,this.outlineActors);
   }
@@ -1412,7 +1412,7 @@ export class TacticalScene3D{
     // A new site cannot reuse the previous scene/camera preparation.
     this.preparedColdFrame=null;
     this.firstFramePending=true;delete this.canvas.dataset.frameHealth;
-    this.outlineActors.length=0;this.outlineOpacity.clear();
+    this.outlineActors.length=0;this.outlineOpacity.clear();this.outlinePass?.clear();
     // Scene persists across missions; retire read-only indices of the old
     // encounter immediately instead of keeping previous shot/actor objects
     // alive until a later scene update.
@@ -3772,20 +3772,28 @@ export class TacticalScene3D{
       }
       const cover=s.coverState.filter((_o,i)=>this.coverGroups.get(i)?.visible);
       const disclosed=s.operators.filter(a=>a.health>0&&this.actors.get(a.id)?.root.visible);
+      // Use the interpolated, actually presented roots for peer occlusion.
+      // Visible non-friendly bodies may obstruct a teammate, but do not
+      // receive the player-only silhouette assistance themselves.
+      const peerPoints=disclosed.map(a=>{
+        const root=this.actors.get(a.id)!.root;
+        return {x:root.position.x,y:root.position.z};
+      });
       const present=new Set<string>();
       for(const actor of disclosed){
+        if(actor.side!=='blue')continue;
         const object=this.actors.get(actor.id)!;
         const p={x:object.root.position.x,y:object.root.position.z};
         const ray=camera instanceof THREE.OrthographicCamera?this.outlineDirection:
           {x:camera.position.x-p.x,y:camera.position.y-15,z:camera.position.z-p.y};
         const obstructed=operatorObstructed(p,actor.posture==='crouch'?26:38,
-          ray,walls,cover,disclosed.filter(a=>a!==actor).map(a=>a.p),WALL_VISUAL_HEIGHT);
+          ray,walls,cover,peerPoints,WALL_VISUAL_HEIGHT);
         const target=outlineStrength(actor.id===selected,obstructed,levels.get(actor.id)??1);
         const previous=this.outlineOpacity.get(actor.id)??target;
         const opacity=previous+(target-previous)*(1-Math.exp(-12*Math.max(0,dt)));
         present.add(actor.id);this.outlineOpacity.set(actor.id,opacity);
         if(opacity>.015)this.outlineActors.push({root:object.root,omit:object.flash,
-          color:actor.side==='blue'?operatorAccent(actor.id):'#c9c0af',opacity});
+          color:operatorAccent(actor.id),opacity});
       }
       for(const id of this.outlineOpacity.keys())if(!present.has(id))this.outlineOpacity.delete(id);
     }else this.outlineOpacity.clear();

@@ -18,7 +18,7 @@ import {withFieldworkLiveMix} from './breach-live-sound-pack.ts';
 import {acousticResponseForCue} from './breach-audio-environment.ts';
 import {ReplaySoundTimeline,replayDoorSoundId}
   from './breach-replay-audio.ts';
-import {liveAudioCuesForEvent,unheardLiveAudioEvents,hostileWarningCue} from './breach-audio-event-cues.ts';
+import {liveAudioCuesForEvent,unheardLiveAudioEvents,hostileWarningCue,missionMilestoneForEvents,type LiveAudioCue} from './breach-audio-event-cues.ts';
 import {replayAudioListener,replayBodycamPan}
   from './breach-replay-bodycam-controls.ts';
 
@@ -81,7 +81,7 @@ export function createBreachAudioController(config:{
   let replaySoundTimeline:ReplaySoundTimeline|null=null;
   let lastSoundShotId=0,lastEventAudioId=0,lastFootstepSoundTime=0;
   let lastAudioSession:Session|null=null;
-  let variationCounter=0,lastUiCue=0;
+  let variationCounter=0,lastUiCue=-Infinity;
 
   function unlock():void{
     try{
@@ -179,17 +179,19 @@ export function createBreachAudioController(config:{
     const actor=state.operators.find(a=>event.startsWith(a.name+' '));
     return actor?.p??selectedActor(state,selected)?.p;
   }
-  function playLiveEventCue(id:string,source?:Pt,scale=1):boolean{
+  function playLiveEventCue(cue:LiveAudioCue,source?:Pt):void{
+    const {id,scale,fallback}=cue;
     const {state,selected}=config.getContext();
     const listener=selectedActor(state,selected)?.p;
-    if(id.startsWith('people.enemy_')&&(!source||!listener))return true;
-    if(!source||!listener)return playApprovedCue(id,scale,0,false,1,source);
+    if(id.startsWith('people.enemy_')&&(!source||!listener))return;
     const radius=id==='combat.flash'?420:
       id.startsWith('doors.')?265:id.startsWith('equipment.')?145:190;
-    const level=heardIntensity(source,listener,radius,state.doors,WALLS);
-    if(level<.025)return true;
-    return playApprovedCue(id,Math.max(.02,level*scale),
-      clamp((source.x-listener.x)/210,-1,1),false,1,source);
+    const heard=source&&listener?heardIntensity(source,listener,radius,state.doors,WALLS):1;
+    if(heard<.025)return;
+    const level=Math.max(.02,heard*scale);
+    const pan=source&&listener?clamp((source.x-listener.x)/210,-1,1):0;
+    if(!playApprovedCue(id,level,pan,false,1,source)&&fallback)
+      playTone(fallback[0],fallback[1],fallback[2]??false,level,pan);
   }
   function playOrderCue(id:string):void{
     if(!uiSoundEnabled)return;
@@ -221,6 +223,9 @@ export function createBreachAudioController(config:{
   /** Live outcomes are consumed after the simulation; this never drives it. */
   function consumeLiveFrame(state:Session,recorder:MissionRecorder,
     selected:string,replaying=false):void{
+    // Replay has a separate historical audio timeline. Do not let its
+    // temporary Session/shot history reset or consume the live cursor.
+    if(replaying)return;
     if(lastAudioSession!==state){
       lastAudioSession=state;
       lastSoundShotId=0;lastEventAudioId=0;lastFootstepSoundTime=0;
@@ -230,12 +235,12 @@ export function createBreachAudioController(config:{
     for(const shot of state.shots){
       if(shot.id<=lastSoundShotId)continue;
       if(shot.id>newestShotId)newestShotId=shot.id;
-      if(audio&&!replaying){
+      if(audio?.state==='running'){
         if(freshShots.length===3)freshShots.shift();
         freshShots.push(shot);
       }
     }
-    if(audio&&!replaying)for(const shot of freshShots){
+    if(audio?.state==='running')for(const shot of freshShots){
       const firingActor=state.operators.find(a=>a.id===shot.shooterId);
       // Audio identity belongs to the fired shot, not the actor's now
       // holstered primary. Glock 9mm reuses the existing compact 9mm cue.
@@ -286,16 +291,26 @@ export function createBreachAudioController(config:{
       }
     }
     lastFootstepSoundTime=state.seconds;
-    // Always advance the cursor, including on locked/disabled audio and replay;
+    // Always advance the live cursor, including on locked/disabled audio;
     // nothing stale is played in a burst after a user-gesture unlock or seek.
     const events=unheardLiveAudioEvents(state.semanticAudioEvents,lastEventAudioId);
     if(events.length)lastEventAudioId=events[events.length-1].id;
-    if(!replaying&&audio?.state==='running')for(const event of events){
-      const source=liveEventAudioPosition(event.text,state,selected);
-      for(const cue of liveAudioCuesForEvent(event.text)){
-        if(!playLiveEventCue(cue.id,source,cue.scale)&&cue.fallback)
-          playTone(cue.fallback[0],cue.fallback[1],
-            cue.fallback[2]??false);
+    if(!replaying&&audio?.state==='running'){
+      for(const event of events){
+        const cues=liveAudioCuesForEvent(event.text);
+        if(!cues.length)continue;
+        const source=liveEventAudioPosition(event.text,state,selected);
+        for(const cue of cues)playLiveEventCue(cue,source);
+      }
+      const milestone=uiSoundEnabled?missionMilestoneForEvents(events):undefined;
+      if(milestone){
+        // Same UI sound owner/preference, not a spatial clue. Never unlock
+        // from an automatic outcome; locked audio has already advanced cursor.
+        const level=milestone==='closed'?.38:milestone==='objective'?.30:.22;
+        const id=milestone==='withdrawn'?'ui.pause':milestone==='evidence'?'ui.select':milestone==='closed'?'ui.go':'ui.confirm';
+        if(!playApprovedCue(id,level))
+          playTone(milestone==='withdrawn'?255:milestone==='closed'?660:480,
+            milestone==='closed'?.14:.085,false,level*.35);
       }
     }
   }

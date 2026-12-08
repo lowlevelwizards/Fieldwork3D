@@ -67,6 +67,7 @@ export type MissionScreensElements={
  briefingClose:HTMLButtonElement;
  briefingQuickPlaySetup:HTMLButtonElement;
  cameraFit:HTMLButtonElement;
+ cameraFitQuick:HTMLButtonElement;
  view2d:HTMLButtonElement;
  viewTop:HTMLButtonElement;
  viewIso:HTMLButtonElement;
@@ -344,6 +345,13 @@ ui.view2d.addEventListener('click',()=>chooseCameraView('plan2d'));
 ui.cameraFit.addEventListener('click',()=>{
   config.fitCamera();
   closeMissionSettings();
+  config.updateContext();
+});
+ui.cameraFitQuick.addEventListener('click',()=>{
+  // A header shortcut is presentation-only, never an order or modal escape.
+  if(config.isReplaying()||!ui.siteSettings.hidden||
+     !ui.briefingPanel.hidden||!config.operationsBoard.hidden)return;
+  config.fitCamera();
   config.updateContext();
 });
 

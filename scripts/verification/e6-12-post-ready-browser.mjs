@@ -60,8 +60,11 @@ try{
       window.__fieldworkE611?.postReadyFrames?.frames===90&&
       window.__fieldworkE611?.postReadyRuntime?.frames===90,
       null,{timeout:60000});
-    const button=page.getByRole('button',
-      {name:'Export cold start benchmark JSON'});
+    // Samples are already complete; export through the real mission sheet.
+    if(await page.locator('#briefingClose').isVisible())await page.locator('#briefingClose').click({timeout:30000});
+    await page.locator('#siteSettingsToggle').click({timeout:30000});
+    await page.locator('[data-site-tab="preferences"]').click({timeout:30000});
+    const button=page.getByRole('button',{name:'Export cold start benchmark JSON'});
     await button.waitFor({state:'visible',timeout:15000});
     const [download]=await Promise.all([page.waitForEvent('download'),
       button.click()]);

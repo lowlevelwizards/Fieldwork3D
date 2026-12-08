@@ -22,6 +22,12 @@ export function nvgMounted(a:Pick<NvgCarrier,'equipment'|'wardrobe'>|undefined):
 export function nvgOperational(a:NvgCarrier|undefined):boolean{
  return !!a&&a.health>0&&a.nvgDeployed===true&&nvgMounted(a);
 }
+/** Presentation only: use the selected operator's shared light-field sample.
+ * Older/no-site fixtures fall back to their authored environment preset. */
+export function nvgDarkPresentation(illumination:number|undefined,mode:string):boolean{
+ return illumination!==undefined&&Number.isFinite(illumination)?
+  illumination<.40:['night','blackout','emergency'].includes(mode);
+}
 export function nvgEditable(a:NvgCarrier|undefined,phase:string,replaying=false):boolean{
  return !!a&&a.health>0&&!replaying&&
   (phase==='planning'||phase==='running')&&nvgMounted(a);

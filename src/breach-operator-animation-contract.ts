@@ -84,6 +84,8 @@ export type OperatorPose={
   idleLifeSeconds?:number;
   /** Render-only, static armed pre-contact nuance. Never changes handling. */
   precontact?:PrecontactStyle;
+  /** QA only: sample actual committed wrist-to-resolved socket gaps. */
+  poseContactAudit?:boolean;
   /** Render-only reconstructed feet and pose: no accumulated render state. */
   replayFeet?:ReplayFeet;deterministic?:boolean;pelvisYaw?:number;
   /** NPC-only visual state key. On an ordinary advancing render clock the

@@ -68,3 +68,29 @@ test('UOP carry bridge is timestamp repeatable and clears on replay seeks',()=>{
  assert.equal(replay.active,false);
  assert.strictEqual(replay.fit,a);
 });
+test('paused carry bridge advances on visual time and never resumes stale replay history',()=>{
+ const r=rig(),a=fit(0),b=fit(3);
+ sampleCarryTransition(r,pose(1,{idleLifeSeconds:5}),a,false);
+ assert.equal(sampleCarryTransition(r,pose(1,{idleLifeSeconds:5.01}),b,true).alpha,0);
+ const halfway=sampleCarryTransition(r,pose(1,{idleLifeSeconds:5.18}),b,true);
+ assert.ok(halfway.alpha>0&&halfway.alpha<1);
+ assert.equal(sampleCarryTransition(r,pose(1,{idleLifeSeconds:5.4}),b,true).active,false);
+ sampleCarryTransition(r,pose(1,{idleLifeSeconds:5.5}),a,false);
+ sampleCarryTransition(r,pose(1,{deterministic:true}),b,true);
+ assert.equal(sampleCarryTransition(r,pose(1,{idleLifeSeconds:5.6}),b,true).active,false);
+ sampleCarryTransition(r,pose(1,{idleLifeSeconds:5.7}),a,false);
+ sampleCarryTransition(r,pose(1,{down:true}),b,true);
+ assert.equal(sampleCarryTransition(r,pose(1,{idleLifeSeconds:5.8}),b,true).active,false);
+});
+test('carry history cannot cross reload, firing, authored blend or changed same-class configuration',()=>{
+ const r=rig(),a=fit(0),b=fit(3),first={},second={};
+ sampleCarryTransition(r,pose(1,{weaponConfiguration:first}),a,false);
+ assert.equal(sampleCarryTransition(r,pose(1.01,{weaponConfiguration:second}),b,true).active,false);
+ for(const exclusive of [{reload:.8},{firing:true},{handlingTransition:{from:'low',to:'ads',alpha:.3}}]){
+  sampleCarryTransition(r,pose(2),a,false);
+  assert.equal(sampleCarryTransition(r,pose(2.01),b,true).active,true);
+  assert.equal(sampleCarryTransition(r,pose(2.02,exclusive),b,true).active,false);
+  assert.equal(sampleCarryTransition(r,pose(2.03),b,true).active,false);
+ }
+});
+

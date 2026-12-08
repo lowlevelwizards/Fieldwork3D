@@ -47,3 +47,23 @@ test('HA20 actual rig keeps shoe anchors and deterministic seeks across a full 1
   }
  }finally{a.dispose();b.dispose();}
 });
+test('passive fallback without recorded feet bounds pivot yaw and preserves shot/foot authority',()=>{
+ const a=createOperatorRig('ui4-fallback-a','blue',true),b=createOperatorRig('ui4-fallback-b','blue',true);
+ const config=initialWeaponConfiguration('carbine');
+ const core={x:0,z:0,heading:Math.PI/2,travelYaw:0,pelvisYaw:0,velocity:0,seconds:12,stride:0,
+  posture:'stand',injury:0,weapon:'carbine',weaponConfiguration:config,reload:0,reloadDuration:1.8,
+  lastDoorAt:-100,lastThrowAt:-100,down:false,surrender:false,aiming:false,firing:false,turning:1.6,
+  aimBlend:0,poseV3Preview:true,poseV4ReloadPreview:true,poseDiagnostics:false,poseContactAudit:true,deterministic:true};
+ try{
+  poseOperator(a,{...core,naturalCarryMotion:false},0);poseOperator(b,core,0);
+  const old=captureAnimationQuality(a,12),next=captureAnimationQuality(b,12);
+  assert.equal(next.invalidSlots,0);
+  assert.ok(next.gripWitness&&old.gripWitness);
+  assert.ok(next.gripWitness.supportGap<=old.gripWitness.supportGap+1e-6,'passive pivot support gap must not grow');
+  for(const id of ['leg-0-shoe','leg-1-shoe'])assert.deepEqual(next.slots[id],old.slots[id]);
+  const shot={...core,aiming:true,firing:true,aimBlend:1,handlingIntent:'engage'};
+  poseOperator(a,{...shot,naturalCarryMotion:false},0);poseOperator(b,shot,0);
+  assert.equal(compareAnimationFrames(captureAnimationQuality(a,12),captureAnimationQuality(b,12)).frozenDrift,false);
+ }finally{a.dispose();b.dispose();}
+});
+

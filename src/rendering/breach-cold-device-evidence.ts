@@ -140,7 +140,7 @@ export function createColdDeviceEvidence(input:{
  };
 }
 
-/** One floating diagnostics export; created only by explicit ?coldBench=1.
+/** One diagnostics export in mission Preferences; only for ?coldBench=1.
  * Generates local download from a user click, never automatic transfer.
  */
 export function mountColdDeviceExport(evidence:ColdDeviceEvidence,
@@ -151,10 +151,14 @@ export function mountColdDeviceExport(evidence:ColdDeviceEvidence,
  button.type='button';
  button.setAttribute('aria-label','Export cold start benchmark JSON');
  button.textContent='SAVE COLD BENCH';
- button.style.cssText='position:fixed;right:8px;bottom:12px;'+
-  'z-index:2147483646;padding:9px 12px;background:#14282b;'+
+ // The bottom-right floating version intercepted the real GO button in
+ // desktop and phone performance runs. Put the diagnostic behind the
+ // existing Settings > Preferences sheet, never over the tactical map.
+ const panel=root.getElementById('siteSettings')?.querySelector('[data-site-panel="preferences"]');
+ button.style.cssText='min-height:44px;padding:9px 12px;background:#14282b;'+
   'color:#f2f4ea;border:1px solid #98a9a0;border-radius:7px;'+
-  'font:600 12px system-ui;max-width:45vw;touch-action:manipulation';
+  'font:600 12px system-ui;touch-action:manipulation';
+ if(!panel)button.style.cssText+=';position:fixed;left:8px;top:calc(env(safe-area-inset-top) + 76px);z-index:4;max-width:45vw';
  button.addEventListener('click',()=>{
   const json=JSON.stringify(evidence,null,2)+'\n';
   const url=URL.createObjectURL(new Blob([json],{type:'application/json'}));
@@ -166,5 +170,5 @@ export function mountColdDeviceExport(evidence:ColdDeviceEvidence,
   anchor.click();anchor.remove();
   setTimeout(()=>URL.revokeObjectURL(url),3000);
  });
- root.body.appendChild(button);
+ (panel??root.body).appendChild(button);
 }

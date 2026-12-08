@@ -40,6 +40,14 @@ on:
       - 'src/ui/context-actions.ts'
       - 'src/ui/context-action-presentation.ts'
       - 'src/ui/tactical-*.ts'
+      - 'src/ui/known-route-preview.ts'
+      - 'src/ui/breach-tactical-frame-feedback-controller.ts'
+      - 'src/rendering/breach-operator-outline-pass.ts'
+      - 'src/rendering/breach-cold-device-evidence.ts'
+      - 'tests/refactor-e6-11-device-cold-evidence.test.mjs'
+      - 'tests/release4-planning-preview.test.mjs'
+      - 'tests/breach-roadmap2-stage4-pointer-feedback.test.mjs'
+      - 'tests/breach-pose-transition-director.test.mjs'
       - 'src/ui/optional-utility-presentation.ts'
       - 'src/ui/breach-after-action-controller.ts'
       - 'src/ui/breach-replay-library-controller.ts'
@@ -59,7 +67,7 @@ jobs:
           node-version: '22'
       - id: install
         run: npm install --no-audit --no-fund
-      - run: node --experimental-strip-types --test tests/utility-ut8-audit-contract.test.mjs tests/utility-ut8-journey.test.mjs tests/oc-operations-consequences.test.mjs tests/dispatch-d15-8-transport-route.test.mjs tests/tactical-integration-13-execution-status.test.mjs tests/replay-library-ui-extraction-20261109.test.mjs tests/utility-c1-personnel.test.mjs tests/utility-d1-economy.test.mjs tests/equipment-12-flash-supply.test.mjs tests/equipment-07-encumbrance.test.mjs tests/equipment-20-13-assembly-mass.test.mjs tests/equipment-mission-field-reconciliation.test.mjs tests/loadout-f5-campaign-squad-refill.test.mjs tests/ei-reach-readability.test.mjs tests/passive-personnel-passage.test.mjs tests/utility-b3-information.test.mjs tests/utility-b2-entry.test.mjs tests/utility-c2-shield-foundation.test.mjs tests/equipment-22-04-treatment.test.mjs tests/utility-ut8-lighting.test.mjs tests/l1-2-physical-power-controls.test.mjs tests/l1-4-flashlight-usability.test.mjs tests/l1-5-night-vision.test.mjs tests/utility-b1-foundation.test.mjs tests/utility-b1-integration.test.mjs tests/utility-ut8-presentation.test.mjs tests/utility-ut8-context-presentation.test.mjs tests/breach-063.test.mjs tests/breach-closeout-stage1-plan-authoring.test.mjs tests/package-c4-tactical-ui-consolidation.test.mjs tests/ux2-mobile-settings-camera.test.mjs tests/consolidation-e1-hud-height.test.mjs tests/utility-ut8-loadout-comparisons.test.mjs tests/utility-ut8-paired-utility.test.mjs tests/breach-audio-controller-step6.test.mjs tests/animation-ha9-interaction.test.mjs tests/animation-ha12-transport.test.mjs tests/ux2-order-previews.test.mjs tests/fog-generated-sight-parity.test.mjs tests/fog-interior-occlusion-regression.test.mjs
+      - run: node --experimental-strip-types --test tests/utility-ut8-audit-contract.test.mjs tests/utility-ut8-journey.test.mjs tests/oc-operations-consequences.test.mjs tests/dispatch-d15-8-transport-route.test.mjs tests/tactical-integration-13-execution-status.test.mjs tests/replay-library-ui-extraction-20261109.test.mjs tests/utility-c1-personnel.test.mjs tests/utility-d1-economy.test.mjs tests/equipment-12-flash-supply.test.mjs tests/equipment-07-encumbrance.test.mjs tests/equipment-20-13-assembly-mass.test.mjs tests/equipment-mission-field-reconciliation.test.mjs tests/loadout-f5-campaign-squad-refill.test.mjs tests/ei-reach-readability.test.mjs tests/passive-personnel-passage.test.mjs tests/utility-b3-information.test.mjs tests/utility-b2-entry.test.mjs tests/utility-c2-shield-foundation.test.mjs tests/equipment-22-04-treatment.test.mjs tests/utility-ut8-lighting.test.mjs tests/l1-2-physical-power-controls.test.mjs tests/l1-4-flashlight-usability.test.mjs tests/l1-5-night-vision.test.mjs tests/utility-b1-foundation.test.mjs tests/utility-b1-integration.test.mjs tests/utility-ut8-presentation.test.mjs tests/utility-ut8-context-presentation.test.mjs tests/breach-063.test.mjs tests/breach-closeout-stage1-plan-authoring.test.mjs tests/package-c4-tactical-ui-consolidation.test.mjs tests/ux2-mobile-settings-camera.test.mjs tests/consolidation-e1-hud-height.test.mjs tests/utility-ut8-loadout-comparisons.test.mjs tests/utility-ut8-paired-utility.test.mjs tests/breach-audio-controller-step6.test.mjs tests/animation-ha9-interaction.test.mjs tests/animation-ha12-transport.test.mjs tests/ux2-order-previews.test.mjs tests/release4-planning-preview.test.mjs tests/breach-roadmap2-stage4-pointer-feedback.test.mjs tests/breach-pose-transition-director.test.mjs tests/refactor-e6-11-device-cold-evidence.test.mjs tests/fog-generated-sight-parity.test.mjs tests/fog-interior-occlusion-regression.test.mjs
       - run: npm run build
       - name: Record offline operation evidence
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
@@ -115,7 +123,7 @@ jobs:
         run: |
           node --experimental-strip-types scripts/audit-animation-a0.mjs --out reports/ut8-experience/animation-a0.json > /tmp/ut8-animation-a0.log
           node --experimental-strip-types scripts/audit-animation-a2.mjs --out reports/ut8-experience/animation-a2.json
-          node -e "const r=require('./reports/ut8-experience/animation-a0.json'); console.log(JSON.stringify({summary:r.summary,scenarios:r.scenarios.map(x=>({name:x.name,gripError:x.gripError,stockError:x.stockError,ankleGap:x.ankleGap,unreachableLegs:x.unreachableLegs,continuity:x.continuity}))}));"
+          node -e "const r=require('./reports/ut8-experience/animation-a0.json'); console.log(JSON.stringify({summary:r.summary,scenarios:r.scenarios.map(x=>({name:x.name,gripError:x.gripError,gripWitness:x.gripWitness,stockError:x.stockError,ankleGap:x.ankleGap,unreachableLegs:x.unreachableLegs,continuity:x.continuity}))}));"
       - run: npm install --no-save --package-lock=false playwright@1.56.1
       - run: npx playwright install --with-deps chromium
       - name: Real custody and transport scene screenshots

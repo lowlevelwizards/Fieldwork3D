@@ -2586,6 +2586,19 @@ body.replaying #replayTopHud *{-webkit-tap-highlight-color:transparent}
   font:600 12px/1 "Saira Condensed",sans-serif;
   letter-spacing:.05em;box-shadow:0 2px 9px #081b1599}
 .top #siteSettingsToggle .ui-icon{width:20px;height:20px}
+.top #cameraFitQuick{pointer-events:auto;display:inline-flex;flex:none;
+  align-items:center;justify-content:center;width:44px;height:44px;
+  min-width:44px;min-height:44px;padding:8px;border-radius:8px;
+  background:#29433adf;border:1px solid #729084;color:#eee8d7;
+  touch-action:manipulation}
+.top #cameraFitQuick .ui-icon{width:21px;height:21px}
+.top .ident{flex:1;min-width:0}
+.top .top-controls{flex:none}
+body.replaying .top #cameraFitQuick{pointer-events:none}
+@media(max-width:360px){
+ .top .top-controls{gap:4px}
+ .top .ident strong{font-size:13px;letter-spacing:0}
+}
 .top #siteSettingsToggle[aria-expanded="true"]{background:#73664d;
   border-color:#e2ce9f;color:#fff4d7}
 .top #siteSettingsToggle:active{transform:scale(.96)}

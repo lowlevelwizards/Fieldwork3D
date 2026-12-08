@@ -69,6 +69,9 @@ export class OperatorOutlinePass{
  private readonly materials=new Map<THREE.Group,THREE.MeshBasicMaterial>();
  private readonly size=new THREE.Vector2();
  private readonly oldClear=new THREE.Color();
+ private readonly viewport=new THREE.Vector4();
+ private readonly scissor=new THREE.Vector4();
+ private readonly active=new Set<THREE.Group>();
  constructor(){
   const quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),this.shader);
   quad.frustumCulled=false;quad.name='operator-outline-composite';
@@ -76,8 +79,14 @@ export class OperatorOutlinePass{
   quad.userData.fieldworkTransparencyRole='operator-silhouette';
   this.composite.add(quad);
  }
+ /** Release only presentation-owned materials, never borrowed rig geometry. */
+ clear():void{
+  this.scene.clear();this.active.clear();
+  for(const material of this.materials.values())material.dispose();
+  this.materials.clear();
+ }
  render(renderer:THREE.WebGLRenderer,camera:THREE.Camera,actors:readonly OutlineActor[]){
-  if(!actors.length)return;
+  if(!actors.length){this.clear();return;}
   // Cap mobile bandwidth while keeping the contour thin at common DPR.
   renderer.getDrawingBufferSize(this.size);
   const factor=Math.min(1,1280/Math.max(this.size.x,this.size.y));
@@ -85,7 +94,7 @@ export class OperatorOutlinePass{
   if(this.target.width!==width||this.target.height!==height)this.target.setSize(width,height);
   (this.shader.uniforms.pixel.value as THREE.Vector2).set(1/width,1/height);
   this.scene.clear();
-  const active=new Set<THREE.Group>();
+  const active=this.active;active.clear();
   for(const actor of actors){
    if(actor.opacity<.015||!actor.root.visible)continue;
    active.add(actor.root);
@@ -111,11 +120,12 @@ export class OperatorOutlinePass{
   for(const [root,material] of this.materials)if(!active.has(root)){
    material.dispose();this.materials.delete(root);
   }
+  active.clear();
   if(!this.scene.children.length)return;
   const previous=renderer.getRenderTarget(),autoClear=renderer.autoClear,alpha=renderer.getClearAlpha();
   const face=renderer.getActiveCubeFace(),mip=renderer.getActiveMipmapLevel();
-  const viewport=renderer.getViewport(new THREE.Vector4());
-  const scissor=renderer.getScissor(new THREE.Vector4()),scissorTest=renderer.getScissorTest();
+  const viewport=renderer.getViewport(this.viewport);
+  const scissor=renderer.getScissor(this.scissor),scissorTest=renderer.getScissorTest();
   renderer.getClearColor(this.oldClear);
   const reset=renderer.info.autoReset,shadows=renderer.shadowMap.enabled;
   try{

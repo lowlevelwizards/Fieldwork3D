@@ -6,7 +6,7 @@ import {initialEquipmentLoadout,setEquipmentChoice,readEquipmentLoadout}
  from '../src/equipment-loadouts.ts';
 import {initialWardrobe,readWardrobe} from '../src/operator-wardrobe-data.ts';
 import {HELMET_FIELD_DEFAULTS} from '../src/operator-helmet-field-policy.ts';
-import {nvgMounted,nvgOperational,nvgEditable,nvgControlState}
+import {nvgMounted,nvgOperational,nvgEditable,nvgControlState,nvgDarkPresentation}
  from '../src/equipment-night-vision.ts';
 import {snapshot,applyReplayFrame} from '../src/breach-replay.ts';
 import {createHelmetFieldLayers,updateHelmetFieldLayers}
@@ -179,3 +179,11 @@ test('NO9 new courses have independent records and local issued equipment',()=>{
  }
  assert.equal(TRIALS.blackout.lightKit,undefined);
 });
+test('optic grade follows local lighting rather than a stale global night preset',()=>{
+ assert.equal(nvgDarkPresentation(.08,'day'),true);
+ assert.equal(nvgDarkPresentation(.85,'blackout'),false);
+ assert.equal(nvgDarkPresentation(.40,'night'),false);
+ assert.equal(nvgDarkPresentation(undefined,'blackout'),true);
+ assert.equal(nvgDarkPresentation(NaN,'day'),false);
+});
+

@@ -34,6 +34,9 @@ export function createBreachTacticalFrameFeedbackController(config:{
 }){
  const blockedEpisode=new Map<string,string>();
  const routePreview=new KnownRoutePreviewSampler();
+ let feedbackSession:Session|null=null;
+ let previousSelection:string|null=null;
+ let wasReplaying=false;
  function rejectAt(pt:Pt,reason:string):void{
   const {state,hudController}=config.snapshot();
   state.events.push(reason);
@@ -44,15 +47,22 @@ export function createBreachTacticalFrameFeedbackController(config:{
    activePointers,cursor,previewHover,hudController,flashMode,throwableItem,firePlacement,
    evacMode,pushMode,uid,selectedPlanNode,tacticalFeedback,worldToScreen,
    reducedMotion}=config.snapshot();
+  if(feedbackSession!==state||wasReplaying!==replaying){
+    if(feedbackSession!==null)tacticalFeedback.clear?.();
+    blockedEpisode.clear();routePreview.reset();
+    feedbackSession=state;wasReplaying=replaying;
+  }
+  if(previousSelection!==selected){routePreview.reset();previousSelection=selected;}
+  // Replay frames must not consume live blocked-episode identity.
   // One local, intelligible pulse per distinct blocked episode.
-  for(const actor of team(state)){
+  if(!replaying)for(const actor of team(state)){
     const old=blockedEpisode.get(actor.id);
     if(actor.blockedTime<.3||actor.lastBlocker==='clear'){
       blockedEpisode.delete(actor.id);continue;
     }
     if(actor.blockedTime>=.95&&(old!==actor.lastBlocker)){
       blockedEpisode.set(actor.id,actor.lastBlocker);
-      if(!replaying)tacticalFeedback.emit('error',actor.p,
+      tacticalFeedback.emit('error',actor.p,
         actor.lastBlocker==='furniture'?'OBSTRUCTED':actor.lastBlocker);
     }
   }
@@ -83,6 +93,15 @@ export function createBreachTacticalFrameFeedbackController(config:{
     const proposal=showingMove?
       routePreview.sample(finalPoint(actor),cursor!,state.intel,
         performance.now(),state.objectRevision):null;
+    if(showingMove&&!proposal&&cursor){
+      const target=worldToScreen(cursor,7);
+      if(Number.isFinite(target.x+target.y)){
+        feedbackDraw.save();feedbackDraw.strokeStyle='#d7d5aa';feedbackDraw.globalAlpha=.6;
+        feedbackDraw.setLineDash([3,4]);feedbackDraw.lineWidth=1.5;
+        feedbackDraw.beginPath();feedbackDraw.arc(target.x,target.y,8,0,Math.PI*2);feedbackDraw.stroke();
+        feedbackDraw.restore();
+      }
+    }
     if(proposal){
       const target=worldToScreen(proposal.to,7);
       feedbackDraw.save();
@@ -114,8 +133,8 @@ export function createBreachTacticalFrameFeedbackController(config:{
         target.x,target.y-19);
       feedbackDraw.restore();
     }
-    tacticalFeedback.draw(feedbackDraw,p=>worldToScreen(p,7),
-      performance.now(),preview,reducedMotion);
+    if(!replaying)tacticalFeedback.draw(feedbackDraw,p=>worldToScreen(p,7),
+      performance.now(),preview,reducedMotion,{width:cssW,height:cssH});
     // Keep world markers intact; text is a bounded, non-overlapping live HUD layer.
     // Newest visible report per door wins, never replay or future knowledge.
     if(!replaying){
@@ -161,17 +180,18 @@ export function createBreachTacticalFrameFeedbackController(config:{
       const strength=Math.max(0,1-burst.age/.7);
       if(strength<=0)continue;
       const at=worldToScreen(burst.p,17);
+      if(!Number.isFinite(at.x+at.y))continue;
       feedbackDraw.save();
       feedbackDraw.globalAlpha=.84*strength;
       feedbackDraw.strokeStyle=burst.utilityItem==='frag'?'#d39b70':'#fff5c7';
       feedbackDraw.fillStyle='#fff9e6';
       feedbackDraw.lineWidth=3+strength*2;
       feedbackDraw.beginPath();
-      feedbackDraw.arc(at.x,at.y,10+(1-strength)*57,0,Math.PI*2);
+      feedbackDraw.arc(at.x,at.y,reducedMotion?30:10+(1-strength)*57,0,Math.PI*2);
       feedbackDraw.stroke();
       feedbackDraw.globalAlpha=.78*strength*strength;
       feedbackDraw.beginPath();
-      feedbackDraw.arc(at.x,at.y,8+strength*14,0,Math.PI*2);
+      feedbackDraw.arc(at.x,at.y,reducedMotion?12:8+strength*14,0,Math.PI*2);
       feedbackDraw.fill();
       feedbackDraw.restore();
     }
@@ -232,5 +252,5 @@ export function createBreachTacticalFrameFeedbackController(config:{
 
 
 
- return {draw,rejectAt,reset:()=>{blockedEpisode.clear();routePreview.reset();}};
+ return {draw,rejectAt,reset:()=>{blockedEpisode.clear();routePreview.reset();feedbackSession=null;previousSelection=null;wasReplaying=false;}};
 }
