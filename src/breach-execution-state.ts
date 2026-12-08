@@ -3,6 +3,7 @@ import {isCoveringAction,COVERING_ACTION_SECONDS,COVERING_ACTION_LABELS} from '.
  * This module NEVER mutates plans, chooses tactics, or reads enemy/world intel.
  * Keep mobile HUD, path markers and future replay on this same vocabulary.
  */
+import {throwableItem,throwableLabel} from './breach-utility-kind.ts';
 import type {PlanNode} from './breach-plan.ts';
 import type {Blocker} from './breach-nav-diagnostics.ts';
 
@@ -43,6 +44,11 @@ const result=(kind:ExecutionKind,label:string,detail:string,
  kind,label,detail,orderId,reason,
  ...(progress===undefined?{}:{progress:Math.max(0,Math.min(1,progress))})
 });
+function authoredOrderLabel(n:PlanNode):string{
+ if(n.kind!=='flash')return n.kind.toUpperCase();
+ const item=throwableItem(n.utilityItem);
+ return item?throwableLabel(item):'UTILITY UNAVAILABLE';
+}
 export function executionStatus(a:ExecutionActor,ctx:ExecutionContext={}):ExecutionStatus{
  const n=a.plan[0],id=n?.id??null;
  if(a.health<=0)return result('idle','DOWN','INCAPACITATED',null,'down');
@@ -55,7 +61,7 @@ export function executionStatus(a:ExecutionActor,ctx:ExecutionContext={}):Execut
        'FAILED ENTRY · REPLAN WHEN CLEAR',
      id,'entry-interrupted');
  if(ctx.phase==='planning'&&n)
-   return result('planned','PLANNED',n.kind.toUpperCase(),id,'planned');
+   return result('planned','PLANNED',authoredOrderLabel(n),id,'planned');
  if(a.traversalRetreating)
    return result('recovering','RECOVERING','TRAVERSAL RETREAT',id,'traversal');
  if(a.traversal)
@@ -165,7 +171,7 @@ export function executionStatus(a:ExecutionActor,ctx:ExecutionContext={}):Execut
     n.kind==='flash'||n.kind==='reload'||n.kind==='treat'||
     n.kind==='recover-medical'||n.kind==='evacuate')
    return result('working',n.kind==='tool'?'TOOL':
-      n.kind==='recover-medical'?'RECOVERING KIT':n.kind==='flash'?(n.utilityItem==='smoke'?'SMOKE':n.utilityItem==='frag'?'FRAG':'FLASH'):n.kind.toUpperCase(),
+      n.kind==='recover-medical'?'RECOVERING KIT':authoredOrderLabel(n),
       n.kind==='tool'?(n.toolMethod==='prepare-charge'?'PREPARE UTILITY':n.toolMethod==='activate-charge'?'ACTIVATE UTILITY':n.toolMethod==='inspect'?'INSPECT':n.toolMethod==='mark-location'?'MARK LOCATION':(n.toolMethod??'USE TOOL').toUpperCase()):
       'IN PROGRESS',id,n.kind);
  return result('working','EXECUTING',n.kind.toUpperCase(),id,n.kind);

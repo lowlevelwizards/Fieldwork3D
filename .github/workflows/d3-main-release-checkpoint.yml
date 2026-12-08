@@ -66,6 +66,24 @@ jobs:
           node scripts/verification/ci-d3-physical-truth.mjs \
             "$RUNNER_TEMP/release45.json" "$RUNNER_TEMP/frozen22.json" \
             "$RUNNER_TEMP/court.json" "$RUNNER_TEMP/retail.json"
+      - name: Diagnose failed physical gate against unchanged PR base
+        if: ${{ failure() && github.event_name == 'pull_request' }}
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # Diagnostic only. The failed candidate gate remains failed.
+          if [ ! -s "$RUNNER_TEMP/release45.json" ]; then exit 0; fi
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          git worktree add --detach "$RUNNER_TEMP/d3-base" "$BASE_SHA"
+          cd "$RUNNER_TEMP/d3-base"
+          npm install --no-audit --no-fund
+          node --experimental-strip-types scripts/audit-r7-squad-execution.mjs 11 2700 --d329-cancellation-door-witness --progress --route-quality > "$RUNNER_TEMP/base-release45.json"
+          set +e
+          node scripts/verify-d3-30-mainline.mjs "$RUNNER_TEMP/base-release45.json"
+          BASE_EXIT=$?
+          set -e
+          printf '{"baseSha":"%s","baseGateExit":%s}\n' "$BASE_SHA" "$BASE_EXIT" > "$RUNNER_TEMP/base-release45-status.json"
+          cat "$RUNNER_TEMP/base-release45-status.json"
       - name: Retain full physical acceptance evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -73,6 +91,8 @@ jobs:
           name: d3-main-release-45s
           path: |
             ${{ runner.temp }}/release45.json
+            ${{ runner.temp }}/base-release45.json
+            ${{ runner.temp }}/base-release45-status.json
             ${{ runner.temp }}/frozen22.json
             ${{ runner.temp }}/court.json
             ${{ runner.temp }}/retail.json

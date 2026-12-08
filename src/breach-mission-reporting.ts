@@ -10,7 +10,7 @@ import {casualtyCondition,stabilizationSummary} from './breach-casualty-status.t
 import {attributableCivilianHarm} from './breach-civilian-harm.ts';
 import {assessDispatchForce} from './dispatch-force-review.ts';
 import {captureVitalStatus} from './breach-capture-vitals.ts';
-import {deriveOperationOutcome,deployedTeam} from './breach-operation-outcomes.ts';
+import {deriveOperationOutcome,deployedTeam,EXTRACTION_RADIUS} from './breach-operation-outcomes.ts';
 import {verifiedMissingPersonRecovery} from './breach-missing-recovery.ts';
 import {optionalIntelRecovered} from './breach-optional-intel.ts';
 
@@ -25,13 +25,58 @@ export function operationBriefing(s:Session){
     squad:team(s).length,
   };
 }
+// This is reporting, not an exit authorization. Only show moving-person
+// position when it is tied to a current friendly custody owner.
+function extractionProgress(s:Session):string|null{
+ const atExit=(p:{x:number;y:number})=>Math.hypot(p.x-s.scenario.extract.x,p.y-s.scenario.extract.y)<=EXTRACTION_RADIUS;
+ const live=team(s).filter(a=>a.health>0);
+ if(s.missionType==='intel'){
+  const courier=live.find(a=>a.id===s.intelCarrierId);
+  if(courier)return atExit(courier.p)?'INTEL CARRIER AT EXIT · COMPLETE EXTRACTION':'INTEL RECOVERED · CARRIER MUST REACH EXIT';
+  if(s.extractedOperators?.some(a=>a.id===s.intelCarrierId&&a.health>0))return 'INTEL EXTRACTED · ACCOUNT FOR REMAINING SQUAD';
+  return 'INTEL CARRIER UNAVAILABLE · CHECK SQUAD';
+ }
+ if(s.missionType==='rescue'){
+  const person=s.civilians.find(c=>c.rescueTarget);
+  const owner=live.find(a=>person?
+   (person.following===a.id&&s.rescue?.following===a.id)||
+   (person.carriedById===a.id&&a.carryingId===person.id):
+   s.rescue?.following===a.id);
+  const position=person?.p??s.rescue?.p;
+  if(!owner||!position)return 'PERSON FOUND · ASSIGN ESCORT OR TRANSPORT';
+  if(atExit(owner.p)&&!atExit(position))return 'ESCORT AT EXIT · PERSON STILL OUTSIDE EXIT';
+  if(atExit(owner.p)&&atExit(position))return 'PERSON AND ESCORT AT EXIT · COMPLETE EXTRACTION';
+  return 'PERSON IN CUSTODY · REACH EXIT TOGETHER';
+ }
+ if(s.missionType==='capture'){
+  const person=s.operators.find(a=>a.side==='red'&&a.id===s.captureTarget);
+  // Without linked friendly custody, do not publish a target's live location
+  // or clinical status. A nearby actor can still satisfy the actual exit gate.
+  const owner=person&&live.find(a=>
+   (person.carriedById===a.id&&a.carryingId===person.id)||
+   (person.escortLeaderId===a.id&&person.restrained===true));
+  if(!person||!owner)return 'TARGET SECURED · TREAT IF BLEEDING · ESCORT/DRAG/CARRY';
+  if(atExit(owner.p)&&!atExit(person.p))return 'ESCORT AT EXIT · CAPTIVE STILL OUTSIDE EXIT';
+  if(atExit(owner.p)&&atExit(person.p))return 'CAPTIVE AND ESCORT AT EXIT · VERIFY EXTRACTION';
+  return 'CAPTIVE IN CUSTODY · TREAT IF BLEEDING · REACH EXIT TOGETHER';
+ }
+ return null;
+}
 export function missionText(s:Session){
  if(s.site?.training)return 'TRAINING · '+s.site.name+' · PRACTICE';
-  if(s.phase==='won')return 'COMPLETE — OPERATION SUCCESS';
-  if(s.phase==='lost')return s.withdrawalCompleted?'SQUAD WITHDRAWN':'MISSION FAILED';
-  if(s.handoverRequested)return 'HANDOVER REQUESTED · GO TO CONFIRM';
-  if(s.withdrawalRequested)return 'WITHDRAWAL · '+
-    (s.extractedOperators?.length??0)+' EXTRACTED • MOVE REMAINING SQUAD TO EXIT';
+  if(s.phase==='won')return s.handoverCompleted?'COMPLETE — SCENE HANDED OVER':'COMPLETE — OPERATION SUCCESS';
+  if(s.phase==='lost')return s.withdrawalCompleted?
+    (s.mission==='extract'||s.mission==='done'?'SQUAD WITHDRAWN · OBJECTIVE SECURED':'SQUAD WITHDRAWN · OBJECTIVE INCOMPLETE'):'MISSION FAILED';
+  if(s.handoverRequested)return 'HANDOVER REQUESTED · AWAITING CONFIRMATION';
+  if(s.withdrawalRequested){
+    const mobile=s.operators.filter(a=>a.side==='blue'&&a.health>0);
+    const atExit=mobile.filter(a=>Math.hypot(a.p.x-s.scenario.extract.x,a.p.y-s.scenario.extract.y)<=EXTRACTION_RADIUS).length;
+    const archived=s.extractedOperators??[];
+    const exited=archived.filter(a=>a.health>0).length;
+    const evacuated=archived.filter(a=>a.health<=0&&a.deathAt==null).length;
+    return 'WITHDRAWAL · '+atExit+'/'+mobile.length+' MOBILE AT EXIT'+
+      (exited?' · '+exited+' EXTRACTED':'')+(evacuated?' · '+evacuated+(evacuated===1?' CASUALTY EVACUATED':' CASUALTIES EVACUATED'):'');
+  }
   if(s.missingRecoveryTargetId)return 'RECOVER MISSING OPERATOR · DRAG OR CARRY TO EXTRACTION';
   if(s.mission==='clear')return s.missionType==='capture'?
     'TAKE TARGET ALIVE · RESTRAIN OR TREAT IF DOWN':
@@ -44,12 +89,7 @@ export function missionText(s:Session){
       'SECURE TARGET · CHECK VITALS · TREAT IF BLEEDING':
     'SECURE OBJECTIVE';
   if(s.manualCloseout&&s.mission==='extract'&&!s.missingRecoveryTargetId)return 'OBJECTIVE SECURED · CONTINUE OR HAND OVER SCENE';
-  if(s.missionType==='capture')return 'EXTRACT LIVING CAPTIVE · TREAT IF BLEEDING · ESCORT/DRAG/CARRY';
-  return s.missionType==='intel'?
-    'RETURN TO EXTRACTION · INTEL CARRIER MUST EXIT':
-    s.missionType==='rescue'?
-    'ESCORT OR TRANSPORT PERSON TO EXTRACTION':
-    'RETURN TO EXTRACTION OUTSIDE';
+  return extractionProgress(s)??'RETURN TO EXTRACTION OUTSIDE';
 }
 export function debrief(s:Session){
   const own=deployedTeam(s);

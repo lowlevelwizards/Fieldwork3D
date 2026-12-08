@@ -68,9 +68,31 @@ try{
    const root=page.locator('#v5-qa');
    check(await root.locator('.fw-v4-rank-row').count()===4,
     'Squad roster missing '+name);
-   await root.locator('#afterActionSummaryToggle').click();
-   check(await root.evaluate(e=>e.classList.contains('fw-v5-summary-compact')),
+   const summary=root.locator('#afterActionSummaryToggle');
+   const isCompact=()=>root.evaluate(e=>e.classList.contains('fw-v5-summary-compact'));
+   const startsCompact=width>700&&height<=480;
+   check(await isCompact()===startsCompact,
+    'Incorrect initial result presentation '+name);
+   check(await summary.getAttribute('aria-expanded')===String(!startsCompact),
+    'Incorrect initial result accessibility state '+name);
+   // Short landscape deliberately starts compact; verify both directions
+   // instead of assuming that the first click must always collapse.
+   if(startsCompact){
+    await summary.click();
+    check(!(await isCompact())&&await summary.getAttribute('aria-expanded')==='true',
+     'Result cannot expand '+name);
+   }
+   await summary.click();
+   check(await isCompact()&&await summary.getAttribute('aria-expanded')==='false',
     'Result cannot collapse '+name);
+   if(!startsCompact){
+    await summary.click();
+    check(!(await isCompact())&&await summary.getAttribute('aria-expanded')==='true',
+     'Result cannot expand '+name);
+    await summary.click();
+    check(await isCompact()&&await summary.getAttribute('aria-expanded')==='false',
+     'Result cannot collapse again '+name);
+   }
    await root.screenshot({path:'artifacts/after-action-v5/'+name+'-squad.png'});
    // Where WebGL is available, model selection must keep the original canvas.
    if(await root.locator('[data-after-squad-model] canvas').count()){

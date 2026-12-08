@@ -147,9 +147,9 @@ export function contextActionChoices(o:ContextOptions):ContextAction[]{
         'Plan drawing the actual issued pistol at this waypoint'}]:[]),
     {id:'ctxFlash',label:'FLASH ×'+o.flashRemaining,group:'advanced',
       disabled:o.flashRemaining<=0,title:o.flashRemaining>0?'Choose a flash target':'No unqueued flash allowance for selected operator'},
-    ...(o.smokeRemaining!==undefined?[{id:'ctxSmoke',label:'SMOKE ×'+o.smokeRemaining,group:'advanced' as const,disabled:o.smokeRemaining<=0,title:'Choose a smoke target'}]:[]),
-    ...(o.fragRemaining!==undefined?[{id:'ctxFrag',label:'FRAG ×'+o.fragRemaining,group:'advanced' as const,disabled:o.fragRemaining<=0,title:'Choose a game utility target'}]:[]),
-    ...(o.markersRemaining!==undefined?[{id:'ctxTool-mark-location',label:'MARK LOCATION ×'+o.markersRemaining,group:'advanced' as const,disabled:o.markersRemaining<=0,title:'Place a finite annotation at this waypoint'}]:[]),
+    ...(o.smokeRemaining!==undefined?[{id:'ctxSmoke',label:'SMOKE ×'+o.smokeRemaining,group:'advanced' as const,disabled:o.smokeRemaining<=0,title:o.smokeRemaining>0?'Choose a smoke target':'No unqueued smoke remaining for selected operator'}]:[]),
+    ...(o.fragRemaining!==undefined?[{id:'ctxFrag',label:'FRAG ×'+o.fragRemaining,group:'advanced' as const,disabled:o.fragRemaining<=0,title:o.fragRemaining>0?'Choose a game utility target':'No unqueued frag remaining for selected operator'}]:[]),
+    ...(o.markersRemaining!==undefined?[{id:'ctxTool-mark-location',label:'MARK LOCATION ×'+o.markersRemaining,group:'advanced' as const,disabled:o.markersRemaining<=0,title:o.markersRemaining>0?'Place a finite annotation at this waypoint':'No unqueued markers remaining for selected operator'}]:[]),
     {id:'ctxSuppress',label:'SUPPRESS',group:'advanced',
       pressed:o.nodeFirePolicy==='suppress',title:'Suppress an area'},
     {id:'ctxFire',label:o.firePolicy==='hold'?'HOLD FIRE':
