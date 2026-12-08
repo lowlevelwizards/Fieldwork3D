@@ -145,6 +145,19 @@ async function runView(browser,view){
    check(JSON.stringify(after.selected)===JSON.stringify(before.selected)&&after.planNodes===before.planNodes&&after.phase===before.phase,'Fit changed command or selection state');
    check(await page.locator('#siteSettings').isHidden(),'Fit opened settings');
   });
+  if(name==='portrait')await task('narrow-phone-fit',async()=>{
+   try{
+    await page.setViewportSize({width:320,height:568});
+    await page.waitForFunction(()=>innerWidth===320&&innerHeight===568);
+    const before=await snapshot(page);
+    const fit=before.controls.find(c=>c.id==='cameraFitQuick');
+    check(fit&&fit.inViewport&&fit.centerHit&&fit.w>=44&&fit.h>=44,'Narrow phone camera fit unreachable');
+    await click('#cameraFitQuick');
+    const after=await snapshot(page);
+    check(after.planNodes===before.planNodes&&JSON.stringify(after.selected)===JSON.stringify(before.selected),'Narrow fit changed live plan or operator');
+    check(after.scrollWidth<=320+1,'Narrow phone document overflow');
+   }finally{await page.setViewportSize(options.viewport);}
+  });
   if(name==='portrait')await task('compact-portrait-dock',async()=>{
    // Wait for the existing palette entry animation before measuring hits.
    await page.waitForTimeout(250);
