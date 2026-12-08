@@ -67,7 +67,7 @@ type CarryBlendState={
  lastExplicitHandling:Handling|null;
  from:WeaponFit|null;fromBends:[THREE.Vector3,THREE.Vector3]|null;
  fromHands:[THREE.Vector3,THREE.Vector3]|null;
- started:number;duration:number;lastSeconds:number;
+ started:number;duration:number;lastSeconds:number;lastVisualSeconds:number;
 };
 const carryStates=new WeakMap<OperatorRig,CarryBlendState>();
 export type CarryTransitionSample={
@@ -80,17 +80,24 @@ export function sampleCarryTransition(r:OperatorRig,p:OperatorPose,
  let active=false,alpha=1;
  let bends:[THREE.Vector3,THREE.Vector3]|null=null;
  let hands:[THREE.Vector3,THREE.Vector3]|null=null;
- if(!p.deterministic&&!p.down&&!p.surrender){
+ if(p.deterministic||p.down||p.surrender){
+   // A deterministic seek or exclusive pose cannot resume a pre-replay or
+   // pre-trauma bridge. Re-enter live carry with the current resolved fit.
+   carryStates.delete(r);
+   return {fit,active,alpha,bends,hands};
+ }
+ const visualSeconds=p.idleLifeSeconds??p.seconds;
+ {
    let bridge=carryStates.get(r);
    if(!bridge){
      bridge={lastCoupled:coupled,lastFit:null,lastWeapon:null,
        lastExplicitHandling:p.handlingOverride??null,
        from:null,fromBends:null,fromHands:null,
-       started:p.seconds,duration:.25,lastSeconds:p.seconds};
+       started:visualSeconds,duration:.25,lastSeconds:p.seconds,lastVisualSeconds:visualSeconds};
      carryStates.set(r,bridge);
    }
    if(p.seconds<bridge.lastSeconds-.01||
-      p.seconds-bridge.lastSeconds>1.2||
+      p.seconds-bridge.lastSeconds>1.2||visualSeconds<bridge.lastVisualSeconds-.01||
       bridge.lastWeapon!==null&&bridge.lastWeapon!==p.weapon){
      bridge.from=null;bridge.fromBends=null;bridge.fromHands=null;
      bridge.lastFit=null;bridge.lastCoupled=coupled;
@@ -107,15 +114,15 @@ export function sampleCarryTransition(r:OperatorRig,p:OperatorPose,
      bridge.fromBends=[r.arms[0].bend.clone(),r.arms[1].bend.clone()];
      bridge.fromHands=[r.arms[0].hand.position.clone(),
        r.arms[1].hand.position.clone()];
-     bridge.started=p.seconds;
+     bridge.started=visualSeconds;
      bridge.duration=coupled?.34:.24;
    }
    bridge.lastCoupled=coupled;
    bridge.lastExplicitHandling=p.handlingOverride??null;
    bridge.lastWeapon=p.weapon;
-   bridge.lastSeconds=p.seconds;
+   bridge.lastSeconds=p.seconds;bridge.lastVisualSeconds=visualSeconds;
    if(bridge.from){
-     const t=(p.seconds-bridge.started)/bridge.duration;
+     const t=(visualSeconds-bridge.started)/bridge.duration;
      if(t>=1){
        bridge.from=null;bridge.fromBends=null;bridge.fromHands=null;
      }else{
