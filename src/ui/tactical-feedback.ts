@@ -18,7 +18,18 @@ export class TacticalFeedback{
   }
   clear(){this.events.length=0}
   draw(g:CanvasRenderingContext2D,project:(p:FeedbackPoint)=>FeedbackPoint,
-    now:number,preview?:TacticalOrderPreview,reducedMotion=false){
+    now:number,preview?:TacticalOrderPreview,reducedMotion=false,
+    viewport?:Readonly<{width:number;height:number}>){
+    const labelAt=(label:string,x:number,y:number,color:string,padding:number)=>{
+      const half=g.measureText(label).width/2+padding;
+      if(viewport){
+        if(half*2+8>viewport.width||viewport.height<26)return;
+        x=Math.max(half+4,Math.min(viewport.width-half-4,x));
+        y=Math.max(13,Math.min(viewport.height-13,y));
+      }
+      g.fillStyle='#1c2d29';g.fillRect(x-half,y-9,half*2,18);
+      g.fillStyle=color;g.fillText(label,x,y);
+    };
     // Start the visible pulse on its first render, but discard stale events
     // after suspension. Compact in place instead of allocating a new array
     // on every frame, including idle frames.
@@ -28,11 +39,11 @@ export class TacticalFeedback{
       const first=e.firstDraw??now;
       if(now-first>=e.duration)continue;
       this.events[retained++]=e;
-      e.firstDraw=first;
       const t=Math.min(1,Math.max(0,(now-first)/e.duration));
       const motionT=reducedMotion?0.45:t;
       const p=project(e.point);
       if(!Number.isFinite(p.x+p.y))continue;
+      e.firstDraw=first;
       const fade=reducedMotion?Math.min(1,(1-t)*2):Math.pow(1-t,1.4);
       g.save();g.globalAlpha=fade;
       const color=e.kind==='error'?'#d79380':
@@ -40,12 +51,14 @@ export class TacticalFeedback{
       g.strokeStyle=color;g.fillStyle=color;
       g.lineWidth=e.kind==='select'?2.3:1.8;
       if(e.kind==='route'&&e.from){
-        const a=project(e.from),q=project(e.point);
+        const a=project(e.from),q=p;
+        if(Number.isFinite(a.x+a.y)){
         g.setLineDash([5,5]);g.lineDashOffset=reducedMotion?0:-45*t;
         g.beginPath();g.moveTo(a.x,a.y);
         const reveal=reducedMotion?1:Math.min(1,.3+t*2.4);
         g.lineTo(a.x+(q.x-a.x)*reveal,
           a.y+(q.y-a.y)*reveal);g.stroke();
+        }
       }
       g.setLineDash([]);
       g.beginPath();
@@ -65,9 +78,7 @@ export class TacticalFeedback{
         g.font='600 11px "Work Sans",sans-serif';
         g.textAlign='center';g.textBaseline='middle';
         const label=e.text.toUpperCase(),y=p.y-26-(reducedMotion?0:6*t);
-        const half=g.measureText(label).width/2+6;
-        g.fillStyle='#1c2d29';g.fillRect(p.x-half,y-9,half*2,18);
-        g.fillStyle=color;g.fillText(label,p.x,y);
+        labelAt(label,p.x,y,color,6);
       }
       g.restore();
     }
@@ -128,9 +139,7 @@ export class TacticalFeedback{
       g.textAlign='center';g.textBaseline='middle';
       const labelX=isAim?p.x+Math.cos(angle)*radius:q.x;
       const labelY=(isAim?p.y+Math.sin(angle)*radius:q.y)-34;
-      const half=g.measureText(label).width/2+7;
-      g.fillStyle='#1c2d29';g.fillRect(labelX-half,labelY-9,half*2,19);
-      g.fillStyle=lineColor;g.fillText(label,labelX,labelY);
+      labelAt(label,labelX,labelY,lineColor,7);
       g.restore();
     }
   }
