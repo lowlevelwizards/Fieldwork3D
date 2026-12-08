@@ -31,3 +31,18 @@ test('R4.1 draws only planning-intel preview with no physical world route',()=>{
  assert.match(source,/NARROW PASSAGE/);
  assert.match(source,/routePreview\.reset\(\)/);
 });
+test('new origin, knowledge object or geometry revision cannot reuse a stale route',()=>{
+ let queries=0;
+ const preview=new KnownRoutePreviewSampler((_intel,from,to)=>{queries++;return [from,to]},()=>[],()=> 'same-fingerprint');
+ const from=p(5,5),target=p(120,64),intelA={},intelB={};
+ preview.sample(from,target,intelA,1000,0);
+ assert.equal(preview.sample(from,target,intelA,1001,0).from.x,5);
+ assert.equal(queries,1);
+ assert.equal(preview.sample(p(8,5),target,intelA,1002,0).from.x,8);
+ assert.equal(queries,2);
+ preview.sample(p(8,5),target,intelB,1003,0);
+ assert.equal(queries,3);
+ preview.sample(p(8,5),target,intelB,1004,1);
+ assert.equal(queries,4);
+});
+
