@@ -223,6 +223,9 @@ export function createBreachAudioController(config:{
   /** Live outcomes are consumed after the simulation; this never drives it. */
   function consumeLiveFrame(state:Session,recorder:MissionRecorder,
     selected:string,replaying=false):void{
+    // Replay has a separate historical audio timeline. Do not let its
+    // temporary Session/shot history reset or consume the live cursor.
+    if(replaying)return;
     if(lastAudioSession!==state){
       lastAudioSession=state;
       lastSoundShotId=0;lastEventAudioId=0;lastFootstepSoundTime=0;
@@ -232,12 +235,12 @@ export function createBreachAudioController(config:{
     for(const shot of state.shots){
       if(shot.id<=lastSoundShotId)continue;
       if(shot.id>newestShotId)newestShotId=shot.id;
-      if(audio&&!replaying){
+      if(audio?.state==='running'){
         if(freshShots.length===3)freshShots.shift();
         freshShots.push(shot);
       }
     }
-    if(audio&&!replaying)for(const shot of freshShots){
+    if(audio?.state==='running')for(const shot of freshShots){
       const firingActor=state.operators.find(a=>a.id===shot.shooterId);
       // Audio identity belongs to the fired shot, not the actor's now
       // holstered primary. Glock 9mm reuses the existing compact 9mm cue.
@@ -288,7 +291,7 @@ export function createBreachAudioController(config:{
       }
     }
     lastFootstepSoundTime=state.seconds;
-    // Always advance the cursor, including on locked/disabled audio and replay;
+    // Always advance the live cursor, including on locked/disabled audio;
     // nothing stale is played in a burst after a user-gesture unlock or seek.
     const events=unheardLiveAudioEvents(state.semanticAudioEvents,lastEventAudioId);
     if(events.length)lastEventAudioId=events[events.length-1].id;
@@ -304,7 +307,7 @@ export function createBreachAudioController(config:{
         // Same UI sound owner/preference, not a spatial clue. Never unlock
         // from an automatic outcome; locked audio has already advanced cursor.
         const level=milestone==='closed'?.38:milestone==='objective'?.30:.22;
-        const id=milestone==='withdrawn'?'ui.pause':'ui.confirm';
+        const id=milestone==='withdrawn'?'ui.pause':milestone==='evidence'?'ui.select':milestone==='closed'?'ui.go':'ui.confirm';
         if(!playApprovedCue(id,level))
           playTone(milestone==='withdrawn'?255:milestone==='closed'?660:480,
             milestone==='closed'?.14:.085,false,level*.35);
