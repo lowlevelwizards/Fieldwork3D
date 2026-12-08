@@ -3154,11 +3154,13 @@ export class CampaignScreen{
   risk.dataset.level=String(c.risk);
   head.append(identity,risk);card.append(head);
   const address=graphLocationLabel(c)?.split(' · ')[0];
-  const location=node('div','campaign-contract-location',address?
-   address+(c.dispatchCase?' · '+c.dispatchCase.archetype.replace(/-/g,' '):''):c.region);
-  card.append(location);
+  // One grid item owns both metadata lines so explicit card rows cannot overlap.
+  const location=node('div','campaign-contract-location');
+  location.append(node('div','campaign-contract-address',address?
+   address+(c.dispatchCase?' · '+c.dispatchCase.archetype.replace(/-/g,' '):''):c.region));
   const conditions=campaignEnvironment(c.seed,campaignEnemyContext('mission',campaign));
-  card.append(node('small','campaign-contract-location',operationEnvironmentLabel(conditions)));
+  location.append(node('div','campaign-contract-environment',operationEnvironmentLabel(conditions)));
+  card.append(location);
   // Keep contract choice concise. The actionable comparison facts remain
   // visible; technical reference, incident text and prior-response specifics
   // are available without committing to a briefing.
