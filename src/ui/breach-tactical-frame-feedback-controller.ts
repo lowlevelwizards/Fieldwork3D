@@ -34,6 +34,9 @@ export function createBreachTacticalFrameFeedbackController(config:{
 }){
  const blockedEpisode=new Map<string,string>();
  const routePreview=new KnownRoutePreviewSampler();
+ let feedbackSession:Session|null=null;
+ let previousSelection:string|null=null;
+ let wasReplaying=false;
  function rejectAt(pt:Pt,reason:string):void{
   const {state,hudController}=config.snapshot();
   state.events.push(reason);
@@ -44,15 +47,22 @@ export function createBreachTacticalFrameFeedbackController(config:{
    activePointers,cursor,previewHover,hudController,flashMode,throwableItem,firePlacement,
    evacMode,pushMode,uid,selectedPlanNode,tacticalFeedback,worldToScreen,
    reducedMotion}=config.snapshot();
+  if(feedbackSession!==state||wasReplaying!==replaying){
+    if(feedbackSession!==null)tacticalFeedback.clear?.();
+    blockedEpisode.clear();routePreview.reset();
+    feedbackSession=state;wasReplaying=replaying;
+  }
+  if(previousSelection!==selected){routePreview.reset();previousSelection=selected;}
+  // Replay frames must not consume live blocked-episode identity.
   // One local, intelligible pulse per distinct blocked episode.
-  for(const actor of team(state)){
+  if(!replaying)for(const actor of team(state)){
     const old=blockedEpisode.get(actor.id);
     if(actor.blockedTime<.3||actor.lastBlocker==='clear'){
       blockedEpisode.delete(actor.id);continue;
     }
     if(actor.blockedTime>=.95&&(old!==actor.lastBlocker)){
       blockedEpisode.set(actor.id,actor.lastBlocker);
-      if(!replaying)tacticalFeedback.emit('error',actor.p,
+      tacticalFeedback.emit('error',actor.p,
         actor.lastBlocker==='furniture'?'OBSTRUCTED':actor.lastBlocker);
     }
   }
@@ -114,7 +124,7 @@ export function createBreachTacticalFrameFeedbackController(config:{
         target.x,target.y-19);
       feedbackDraw.restore();
     }
-    tacticalFeedback.draw(feedbackDraw,p=>worldToScreen(p,7),
+    if(!replaying)tacticalFeedback.draw(feedbackDraw,p=>worldToScreen(p,7),
       performance.now(),preview,reducedMotion);
     // Keep world markers intact; text is a bounded, non-overlapping live HUD layer.
     // Newest visible report per door wins, never replay or future knowledge.
@@ -232,5 +242,5 @@ export function createBreachTacticalFrameFeedbackController(config:{
 
 
 
- return {draw,rejectAt,reset:()=>{blockedEpisode.clear();routePreview.reset();}};
+ return {draw,rejectAt,reset:()=>{blockedEpisode.clear();routePreview.reset();feedbackSession=null;previousSelection=null;wasReplaying=false;}};
 }
