@@ -382,6 +382,24 @@ async function assess(browser,{name,width,height,mobile}){
      name+' redundant case map or investigation browser still mounted');
     const cards=page.locator('.campaign-incident-card:visible');
     check(await cards.count()===initialCases.length,name+' incident comparisons missing');
+    const checkCaseMetadata=async()=>{
+     const failures=await cards.evaluateAll(items=>items.flatMap(card=>{
+      const title=card.querySelector('.campaign-contract-identity strong')?.textContent??'unknown';
+      const selectors=['.campaign-contract-head','.campaign-contract-address','.campaign-contract-environment','.campaign-contract-terms'];
+      const elements=selectors.map(selector=>card.querySelector(selector));
+      if(elements.some(el=>!el||!el.textContent.trim()))return [title+': missing card metadata'];
+      const rects=elements.map(el=>el.getBoundingClientRect());
+      const bounds=card.getBoundingClientRect();
+      if(rects.some(r=>r.height<=0||r.width<=0||r.left<bounds.left-1||r.right>bounds.right+1))
+       return [title+': metadata is clipped or outside card'];
+      for(let i=1;i<rects.length;i++){
+       if(rects[i].top<rects[i-1].bottom-1)return [title+': overlapping '+selectors[i-1]+' and '+selectors[i]];
+      }
+      return [];
+     }));
+     check(failures.length===0,name+' case metadata geometry: '+failures.join('; '));
+    };
+    await checkCaseMetadata();
     check(await page.locator('.campaign-uxr-case-index').count()===0,name+' duplicate case selector remains');
     const selectedTitle=await cards.nth(1).locator('.campaign-contract-identity strong').textContent();
     await cards.nth(1).locator('.campaign-contract-review').click();
@@ -396,6 +414,7 @@ async function assess(browser,{name,width,height,mobile}){
     check(await caseInfo.getAttribute('open')===null,name+' case starts expanded');
     await caseInfo.locator('summary').click();
     check(await caseInfo.getAttribute('open')!==null,name+' case intelligence did not expand');
+    await checkCaseMetadata();
     check(await caseInfo.locator('dialog').count()===0,name+' case details opened a redundant dialog');
     await caseInfo.locator('.campaign-case-intel-actions').waitFor({state:'visible',timeout:5000});
     check(await caseInfo.locator('.campaign-intel-fact').count()===2,name+' inline intel certainty missing');
