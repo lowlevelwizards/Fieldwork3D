@@ -221,9 +221,9 @@ export function renderAfterActionWorkspace(root:HTMLElement,rec:MissionRecorder,
      contactSide:'red',paperBack:false,inspectionMode:'3d',
      forensicScope:'cumulative',
      selectedHighlight:null,operatorRecordOpen:false,
-     // On short narrow phones, prioritize the four accessible squad ranks.
+     // On short phone layouts, prioritize the four accessible squad ranks.
      // The existing RESULT toggle restores the complete summary on demand.
-     summaryCompact:window.matchMedia('(max-width: 360px) and (max-height: 620px)').matches,
+     summaryCompact:window.matchMedia('(max-width: 360px) and (max-height: 620px), (min-width: 701px) and (max-height: 480px)').matches,
      scroll:{},lineupScroll:0,recordScroll:0,
      showIntel:options.showIntel,
      inventory:options.inventory??null,
