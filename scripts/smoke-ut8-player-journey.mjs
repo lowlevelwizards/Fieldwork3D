@@ -105,14 +105,15 @@ async function runView(browser,view){
      const door=initialDoors(null).find(d=>d.id==='FRONT');
      if(!door)throw Error('Fixed-site FRONT missing');
      const center=doorCenter(door),handle=handlePoint(door);
-     const p={x:handle.x,y:handle.y+30};
-     return {doorId:door.id,center,approach:p,reachable:doorReachable(p,door)};
+     const p={x:center.x,y:center.y+36};
+     return {doorId:door.id,center,handle,approach:p,reachable:doorReachable(p,door)};
     });
     check(fixture.reachable,'Fixture approach does not satisfy actual reach rule');
     const approach=await point(fixture.approach.x,fixture.approach.y),frame=await point(fixture.center.x,fixture.center.y);
     const before=(await snapshot(page)).planNodes;
     await tapPoint(approach);
     const after=await snapshot(page);
+    check(after.planNodes===before+1,'Door approach must author one waypoint');
     const shortcut=page.locator('#contextTools button[data-action="ctxDoor"]');
     const open=page.locator('#contextTools button[data-action="ctxOpen"]');
     if(await shortcut.isVisible())await click('#contextTools button[data-action="ctxDoor"]');
@@ -123,7 +124,7 @@ async function runView(browser,view){
     check(row.doorWitness.scope?.includes(fixture.doorId)&&row.doorWitness.scope?.startsWith('door:'),'Wrong door scope: '+row.doorWitness.scope);
     const count=(await snapshot(page)).planNodes;
     await click('#contextTools button[data-action="ctxOpen"]');
-    check((await snapshot(page)).planNodes>count,'OPEN did not queue an order');});
+    check((await snapshot(page)).planNodes===count+1,'OPEN must queue exactly one order');});
   }else row.limit='World-point journey only attempted on inherited portrait projection; other viewports cover actual HUD and target-mode controls.';
   await task('settings',async()=>{await click('#siteSettingsToggle');check(await page.locator('#siteSettings').isVisible(),'Settings did not open');check(await page.locator('#contextTools').isHidden(),'Context overlaps settings');});
   await task('return-map',async()=>{await click('#closeSiteSettings');check(await page.locator('#siteSettings').isHidden(),'Settings did not close');});
