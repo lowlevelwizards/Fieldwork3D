@@ -93,6 +93,15 @@ export function createBreachTacticalFrameFeedbackController(config:{
     const proposal=showingMove?
       routePreview.sample(finalPoint(actor),cursor!,state.intel,
         performance.now(),state.objectRevision):null;
+    if(showingMove&&!proposal&&cursor){
+      const target=worldToScreen(cursor,7);
+      if(Number.isFinite(target.x+target.y)){
+        feedbackDraw.save();feedbackDraw.strokeStyle='#d7d5aa';feedbackDraw.globalAlpha=.6;
+        feedbackDraw.setLineDash([3,4]);feedbackDraw.lineWidth=1.5;
+        feedbackDraw.beginPath();feedbackDraw.arc(target.x,target.y,8,0,Math.PI*2);feedbackDraw.stroke();
+        feedbackDraw.restore();
+      }
+    }
     if(proposal){
       const target=worldToScreen(proposal.to,7);
       feedbackDraw.save();
