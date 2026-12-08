@@ -253,7 +253,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   // HA18: the body already transmits ground impacts. Do not amplify the
   // same foot impulse a second time in an independently rattling rifle.
   // This changes only free carry; aim, shots and authored inspection stay exact.
-  const steadyCarryMotion=p.steadyUpperBody!==false&&!!p.replayFeet&&
+  const steadyCarryEligible=p.steadyUpperBody!==false&&
     !p.handlingOverride&&!p.unarmedPreview&&!p.aiming&&!p.firing&&
     (handling==='low'||handling==='high'||handling==='ready')&&
     !p.down&&!p.surrender&&!reloadActive&&!treatmentActive&&!throwActive&&
@@ -261,13 +261,21 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     !p.secondaryReload&&!p.lockpickActive&&!p.obstruction&&!p.clearanceBlocked;
   // Protect every active contact/weapon owner and explicit inspection.
   // Ordinary carry has one chest and one set of gun-relative hands.
-  const cohesive=p.cohesiveUpperBody!==false&&steadyCarryMotion&&
+  const steadyCarryMotion=steadyCarryEligible&&!!p.replayFeet;
+  const cohesiveEligible=p.cohesiveUpperBody!==false&&steadyCarryEligible&&
     !p.poseV3StrictContact&&!p.primaryGrounded&&!p.flashActive&&!kick&&!bash.active&&
     !p.studioGesture&&!p.civilianGesture&&!p.transportPatient&&
     !(p.traversalProgress??0)&&!(p.interactionCrouch??0)&&
     (p.hitAge??100)>=.4&&
     (!p.secondarySwitch||p.secondarySwitch.fraction===0&&p.secondarySwitch.active==='primary'&&p.secondarySwitch.desired==='primary')&&
     (!p.retentionTransition||p.retentionTransition.weight===0&&p.retentionTransition.mode===null&&p.retentionTransition.desired===null);
+  const cohesive=cohesiveEligible&&!!p.replayFeet;
+  // Older or isolated presentation samples can lack recorded feet. Preserve
+  // their existing locomotion and only use bounded passive weapon yaw/contact.
+  const passiveFallback=cohesiveEligible&&!p.replayFeet&&p.naturalCarryMotion!==false&&
+    p.consolidatedCarry!==false&&aimLevel<.01&&p.clearanceBlend===undefined&&
+    handOwners.left==='weapon'&&handOwners.right==='weapon'&&!p.handlingTransition&&
+    !activeTransition;
   const cohesion=cohesive?1-smooth(aimLevel/.20):0;
   const cohesiveGrip=cohesive&&aimLevel<.01&&(handling==='low'||handling==='high')&&
     p.clearanceBlend===undefined;
@@ -788,7 +796,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const recoil=p.recoil??(p.firing?1.5:0);
   const rawRelativeYaw=-(p.shotHeading??p.heading)-r.legacyYaw-
     frame.chest.rotation.y+(cohesiveGrip?torso.yaw:0);
-  const relativeYaw=consolidated?0:natural?passiveCarryTurn(rawRelativeYaw):rawRelativeYaw;
+  const relativeYaw=consolidated?0:natural||passiveFallback?passiveCarryTurn(rawRelativeYaw):rawRelativeYaw;
   const shoulderFor=(i:number)=>{
     const sign=i===0?-1:1;
     const base=i===0?ANATOMY.shoulderLeft:ANATOMY.shoulderRight;
@@ -1095,7 +1103,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   // The low/high carry must not rotate an independently authored wrist
   // around the buttstock while the actual gun uses a different transform.
   // Only passive, two-handed carry may choose a reachable furniture point.
-  const contacts=!runtimeContacts&&(consolidated||cohesiveGrip)?cohesiveCarryContacts(p.weapon,config):null;
+  const contacts=!runtimeContacts&&(consolidated||cohesiveGrip||
+    passiveFallback&&!coupled&&!coordinatedDynamic)?cohesiveCarryContacts(p.weapon,config):null;
   if(contacts)fit=cohesiveSupportFit(fit,contacts,shoulderFor(0));
   if(authoredAimLean!==0){
     const inverse=new THREE.Quaternion().setFromAxisAngle(P(0,0,1),-authoredAimLean);
