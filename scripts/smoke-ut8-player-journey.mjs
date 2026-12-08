@@ -8,7 +8,7 @@ const root='reports/ut8-presentation',port=4288,origin='http://127.0.0.1:'+port;
 const views=[{name:'desktop',viewport:{width:1440,height:900}},{name:'portrait',viewport:{width:390,height:844},hasTouch:true,isMobile:true},{name:'landscape',viewport:{width:844,height:390},hasTouch:true,isMobile:true}];
 await mkdir(root,{recursive:true});
 const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','--host','127.0.0.1','--port',String(port),'--strictPort'],{stdio:'ignore',env:{...process.env,CI:'true'}});
-const report={schema:1,commit:process.env.GITHUB_SHA??null,browser:'Chromium / SwiftShader',seed:23,fixture:'fixedSite legacy + production Quick Play seed 23',viewports:[],limitations:['Emulated viewport, not physical device.','Browser action durations include automation overhead, not isolated input latency.','Only observed task contexts; no claim of exhaustive interaction coverage. rAF intervals are browser scheduling on CI, not GPU FPS; lighting URLs request modes, screenshots do not by themselves certify illumination state.']};
+const report={schema:2,commit:process.env.GITHUB_SHA??null,browser:'Chromium / SwiftShader',seed:23,fixture:'fixedSite legacy + production Quick Play seed 23',viewports:[],limitations:['Emulated viewport, not physical device.','Browser action durations include automation overhead; trusted release/click/key to next rAF samples are scheduling proxies, not physical display or simulation acceptance latency.','Only observed task contexts; no claim of exhaustive interaction coverage. rAF intervals are browser scheduling on CI, not GPU FPS; lighting URLs request modes, screenshots do not by themselves certify illumination state.']};
 const check=(value,message)=>{if(!value)throw Error(message);};
 const snapshot=page=>page.evaluate(()=>{
  const visible=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>0&&s.visibility!=='hidden'&&s.display!=='none'&&!e.closest('[hidden]');};
@@ -26,28 +26,48 @@ async function runView(browser,view){
  page.setDefaultTimeout(10000);
  page.on('pageerror',e=>row.errors.push(e.message));
  page.on('console',m=>{if(m.type()==='error')row.consoleErrors.push(m.text().slice(0,300));});
- await page.addInitScript(()=>{window.__ut8InputCounts={pointerdown:0,click:0,keydown:0};for(const k of Object.keys(window.__ut8InputCounts))document.addEventListener(k,()=>window.__ut8InputCounts[k]++,true);});
- const counts=()=>page.evaluate(()=>({...window.__ut8InputCounts}));
+ await page.addInitScript(()=>{
+  window.__ut8InputCounts={pointerdown:0,click:0,keydown:0};
+  window.__ui4InputTrace=[];
+  for(const k of Object.keys(window.__ut8InputCounts))document.addEventListener(k,()=>window.__ut8InputCounts[k]++,true);
+  const read=()=>({phase:document.querySelector('#phase')?.textContent?.trim()??null,
+    planNodes:document.querySelector('#breachCanvas')?.dataset.planNodes??null,
+    selection:[...document.querySelectorAll('.unit[aria-pressed=true]')].map(e=>e.id),
+    targeting:document.querySelector('#cancelTarget')?.hidden===false});
+  let serial=0;
+  for(const type of ['pointerup','click','keydown'])document.addEventListener(type,event=>{
+    if(!event.isTrusted||document.visibilityState!=='visible')return;
+    const target=event.target instanceof Element?event.target.closest('button,[data-action],canvas'):null;
+    const start=performance.now(),before=read();
+    const sample={id:++serial,type,target:target?.id||target?.getAttribute('data-action')||null,
+      dispatchAt:start,eventTimestamp:event.timeStamp,before};
+    window.__ui4InputTrace.push(sample);
+    if(window.__ui4InputTrace.length>256)window.__ui4InputTrace.shift();
+    requestAnimationFrame(()=>{sample.nextRafMs=performance.now()-start;sample.nextRafState=read();});
+  },true);
+ });
+ const trace=()=>page.evaluate(()=>window.__ui4InputTrace.slice());
  const click=async selector=>{const l=page.locator(selector);if(options.hasTouch)await l.tap();else await l.click();};
  const tapPoint=async p=>{if(options.hasTouch)await page.touchscreen.tap(p.x,p.y);else await page.mouse.click(p.x,p.y);};
  const task=async (id,fn)=>{
-  const before=await snapshot(page),start=performance.now();
+  const before=await snapshot(page),traceBefore=(await trace()).at(-1)?.id??0,start=performance.now();
   let error=null;
   try{await fn();}catch(e){error=String(e.message??e);}
   await page.waitForTimeout(250);
   const after=await snapshot(page);
   const inputs=Object.fromEntries(Object.keys(after.inputCounts).map(k=>[k,after.inputCounts[k]-(before.inputCounts[k]??0)]));
-  row.tasks.push({id,ok:!error,error,classification:id==='door-context'&&error?.startsWith('Door action unavailable after legacy fixture approach:')?'unresolved-fixture-target':'task',elapsedMs:performance.now()-start,inputs,before,after});
+  const inputTrace=(await trace()).filter(e=>e.id>traceBefore);
+  row.tasks.push({id,ok:!error,error,inputTrace,classification:id==='door-context'&&error?.startsWith('Door action unavailable after legacy fixture approach:')?'unresolved-fixture-target':'task',elapsedMs:performance.now()-start,inputs,before,after});
   await page.screenshot({path:root+'/'+name+'-'+id+'.png',timeout:20000}).catch(e=>row.errors.push('screenshot '+id+': '+e.message));
   return !error;
  };
  // Measure browser scheduling, not simulator throughput or GPU presentation.
- const frames=async()=>page.evaluate(()=>new Promise(resolve=>{
+ const frames=async(maxMs=2200)=>page.evaluate(maxMs=>new Promise(resolve=>{
   const intervals=[];let previous=null,start=null;
   const done=()=>{const sorted=[...intervals].sort((a,b)=>a-b),q=p=>sorted[Math.min(sorted.length-1,Math.floor(sorted.length*p))]??null;resolve({samples:sorted.length,medianMs:q(.5),p95Ms:q(.95),maxMs:sorted.at(-1)??null,over33ms:sorted.filter(x=>x>33.34).length,over50ms:sorted.filter(x=>x>50).length});};
-  const next=t=>{start??=t;if(previous!==null)intervals.push(t-previous);previous=t;if(intervals.length>=120||t-start>=2200)return done();requestAnimationFrame(next);};
+  const next=t=>{start??=t;if(previous!==null)intervals.push(t-previous);previous=t;if(intervals.length>=120||t-start>=maxMs)return done();requestAnimationFrame(next);};
   requestAnimationFrame(next);
- }));
+ }),maxMs);
  const fit=async()=>{await click('#siteSettingsToggle');await click('[data-site-tab="preferences"]');await click('#cameraFit');};
  const choose2d=async()=>{await click('#siteSettingsToggle');await click('[data-site-tab="preferences"]');await click('#view2d');await page.waitForFunction(()=>document.querySelector('#view2d')?.getAttribute('aria-pressed')==='true');};
  const point=(x,y)=>{const {width:w,height:h}=options.viewport,scale=Math.min((w-20)/640,Math.max(240,h-(h<500?85:172))/740);return {x:w/2-640*scale/2+x*scale,y:h/2-740*scale/2-11+y*scale};};
@@ -123,10 +143,11 @@ async function runView(browser,view){
    check(quick.length===4&&quick.every(x=>x.inViewport&&x.centerHit&&x.h>=44),'State controls must remain reachable with 44px height: '+JSON.stringify(quick));
    check(s.controls.some(x=>x.id==='play'&&x.centerHit),'GO is occluded');
   });
-  row.performance={planningIso:await frames()};
+  row.performance={planningIso:await frames(),planningIsoExtended:await frames(8000)};
   await task('production-go-pause',async()=>{await click('#play');await page.waitForFunction(()=>document.querySelector('#play')?.dataset.mode==='pause');row.performance.executingIso=await frames();await click('#play');check((await snapshot(page)).phase==='PAUSED','GO did not return to PAUSED');});
   await task('production-floorplan',choose2d);
   row.performance.planning2d=await frames();
+  row.performance.paused2dExtended=await frames(8000);
   await task('production-restart',async()=>{await click('#siteSettingsToggle');await click('#restart');await click('.fw-confirm-dialog button[data-danger]');await page.waitForFunction(()=>document.querySelector('#phase')?.textContent==='PLANNING'&&document.querySelector('#clock')?.textContent==='00:00');check(await page.locator('#briefingPanel').isVisible(),'Restart did not return to briefing');});
   await task('production-briefing',async()=>{await click('#briefingClose');check(await page.locator('#briefingPanel').isHidden(),'Briefing did not close');});
   for(const lighting of ['night','blackout']){
