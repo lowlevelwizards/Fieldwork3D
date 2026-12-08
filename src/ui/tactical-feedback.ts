@@ -6,23 +6,33 @@ export type FeedbackKind='select'|'node'|'route'|'armed'|'command'|'error'|'canc
 export type TacticalPreviewMode='look'|'watch'|'flash'|'smoke'|'frag'|'suppress'|'drag'|'carry';
 export type TacticalOrderPreview={origin:FeedbackPoint;direction:FeedbackPoint;mode:TacticalPreviewMode};
 type Effect={kind:FeedbackKind;point:FeedbackPoint;from?:FeedbackPoint;
-  text?:string;born:number;duration:number};
+  text?:string;born:number;duration:number;firstDraw?:number};
 export class TacticalFeedback{
   private events:Effect[]=[];
+  constructor(private readonly clock:()=>number=()=>performance.now()){}
   emit(kind:FeedbackKind,point:FeedbackPoint,text?:string,from?:FeedbackPoint){
     this.events.push({kind,point:{...point},from:from?{...from}:undefined,
-      text,born:performance.now(),duration:kind==='route'?490:
+      text,born:this.clock(),duration:kind==='route'?490:
         kind==='error'?830:kind==='armed'?460:kind==='cancel'?240:360});
     if(this.events.length>20)this.events.splice(0,this.events.length-20);
   }
   clear(){this.events.length=0}
   draw(g:CanvasRenderingContext2D,project:(p:FeedbackPoint)=>FeedbackPoint,
     now:number,preview?:TacticalOrderPreview,reducedMotion=false){
-    this.events=this.events.filter(e=>now-e.born<e.duration);
+    // Start the visible pulse on its first render, but discard stale events
+    // after suspension. Compact in place instead of allocating a new array
+    // on every frame, including idle frames.
+    let retained=0;
     for(const e of this.events){
-      const t=Math.min(1,Math.max(0,(now-e.born)/e.duration));
+      if(now-e.born>=1800)continue;
+      const first=e.firstDraw??now;
+      if(now-first>=e.duration)continue;
+      this.events[retained++]=e;
+      e.firstDraw=first;
+      const t=Math.min(1,Math.max(0,(now-first)/e.duration));
       const motionT=reducedMotion?0.45:t;
       const p=project(e.point);
+      if(!Number.isFinite(p.x+p.y))continue;
       const fade=reducedMotion?Math.min(1,(1-t)*2):Math.pow(1-t,1.4);
       g.save();g.globalAlpha=fade;
       const color=e.kind==='error'?'#d79380':
@@ -31,19 +41,20 @@ export class TacticalFeedback{
       g.lineWidth=e.kind==='select'?2.3:1.8;
       if(e.kind==='route'&&e.from){
         const a=project(e.from),q=project(e.point);
-        g.setLineDash([5,5]);g.lineDashOffset=-45*t;
+        g.setLineDash([5,5]);g.lineDashOffset=reducedMotion?0:-45*t;
         g.beginPath();g.moveTo(a.x,a.y);
-        g.lineTo(a.x+(q.x-a.x)*Math.min(1,t*2.4),
-          a.y+(q.y-a.y)*Math.min(1,t*2.4));g.stroke();
+        const reveal=reducedMotion?1:Math.min(1,.3+t*2.4);
+        g.lineTo(a.x+(q.x-a.x)*reveal,
+          a.y+(q.y-a.y)*reveal);g.stroke();
       }
       g.setLineDash([]);
       g.beginPath();
       g.arc(p.x,p.y,(e.kind==='armed'?12:8)+(reducedMotion?0:24*motionT),
         0,Math.PI*2);g.stroke();
-      g.beginPath();g.arc(p.x,p.y,3+3*(1-motionT),0,Math.PI*2);g.fill();
+      g.beginPath();g.arc(p.x,p.y,reducedMotion?4:3+3*(1-motionT),0,Math.PI*2);g.fill();
       if(e.kind==='error'){
         // Only the attempted position is known. Never infer unseen blockers.
-        const r=12+5*t;g.lineWidth=2.2;g.beginPath();
+        const r=12+(reducedMotion?0:5*t);g.lineWidth=2.2;g.beginPath();
         g.moveTo(p.x-r,p.y-r+6);g.lineTo(p.x-r,p.y-r);g.lineTo(p.x-r+6,p.y-r);
         g.moveTo(p.x+r-6,p.y-r);g.lineTo(p.x+r,p.y-r);g.lineTo(p.x+r,p.y-r+6);
         g.moveTo(p.x-r,p.y+r-6);g.lineTo(p.x-r,p.y+r);g.lineTo(p.x-r+6,p.y+r);
@@ -52,10 +63,15 @@ export class TacticalFeedback{
       }
       if(e.text&&t<.72){
         g.font='600 11px "Work Sans",sans-serif';
-        g.textAlign='center';g.fillText(e.text.toUpperCase(),p.x,p.y-26-6*t);
+        g.textAlign='center';g.textBaseline='middle';
+        const label=e.text.toUpperCase(),y=p.y-26-(reducedMotion?0:6*t);
+        const half=g.measureText(label).width/2+6;
+        g.fillStyle='#1c2d29';g.fillRect(p.x-half,y-9,half*2,18);
+        g.fillStyle=color;g.fillText(label,p.x,y);
       }
       g.restore();
     }
+    this.events.length=retained;
     if(preview){
       const p=project(preview.origin),q=project(preview.direction);
       if(!Number.isFinite(p.x+p.y+q.x+q.y))return;
