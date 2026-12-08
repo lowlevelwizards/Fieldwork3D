@@ -37,7 +37,7 @@ export class KnownRoutePreviewSampler{
   const sameOrigin=this.previous!==null&&
     this.previous.from.x===from.x&&this.previous.from.y===from.y;
   if(sameOwner&&sameOrigin&&now>=this.lastTime&&
-     now-this.lastTime<180)return this.previous;
+     now-this.lastTime<180)return this.previous&&distance(this.previous.to,to)<=16?this.previous:null;
   const key=[Math.round(from.x/8),Math.round(from.y/8),
    Math.round(to.x/8),Math.round(to.y/8),revision,
    this.fingerprint(intel)].join(':');
