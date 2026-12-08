@@ -228,9 +228,9 @@ try{
      console.log('V3 SCROLL REACH '+screen+' '+name+' '+JSON.stringify(reach));
     }
    };
-   if(width<=360&&height<=620){
+   if((width<=360&&height<=620)||(width>=701&&height<=480)){
     const toggle=root.locator('#afterActionSummaryToggle');
-    check(await toggle.getAttribute('aria-expanded')==='false','Narrow result should start compact');
+    check(await toggle.getAttribute('aria-expanded')==='false','Short viewport result should start compact');
     await toggle.click();check(await toggle.getAttribute('aria-expanded')==='true','Full result expansion unavailable');
     await toggle.click();check(await toggle.getAttribute('aria-expanded')==='false','Compact result not restored');
    }
