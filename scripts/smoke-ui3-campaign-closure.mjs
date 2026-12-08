@@ -68,9 +68,18 @@ try{
    await page.locator('#campaign-tab-overview').waitFor({state:'visible'});
    const home=await snapshot();result.home=home;
    check(home.mode==='home'&&home.history===1&&home.available>0,'Career did not return to available assignments');
+   // The intended first return opens a native modal containing the career
+   // consequences. Dismiss through the actual BACK control before continuing.
+   const developments=page.getByRole('dialog',{name:'CAREER DEVELOPMENTS',exact:true});
+   await developments.waitFor({state:'visible'});
+   await page.screenshot({path:root+'/'+name+'-career-developments.png'});
+   await tap(developments.getByRole('button',{name:'BACK',exact:true}));
+   await developments.waitFor({state:'hidden'});
+   check((await snapshot()).history===1,'Dismissing career developments changed settlement');
    await page.screenshot({path:root+'/'+name+'-returned-hq.png'});
    const restored=await page.evaluate(()=>window.ui3Closure.reloadSavedCareer());result.restored=restored;
    check(restored.history===1&&restored.report?.id===terminal.report.id&&restored.active==null,'Persisted career lost settlement on reload');
+   check(await developments.isHidden(),'Career developments reopened during saved career rehydration');
    await tap(page.locator('#campaign-tab-contracts'));
    check(await page.locator('.campaign-contract-review').count()>0,'Next assignment not reviewable');
    await tap(page.locator('.campaign-contract-review').first());
