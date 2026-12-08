@@ -179,4 +179,24 @@ test('UI milestone audio is exact, non-spatial and chooses terminal over concurr
  assert.equal(cue(),undefined);
  assert.deepEqual(liveAudioCuesForEvent('MISSION COMPLETE'),[],'no duplicate spatial cue');
 });
+test('suspended WebAudio consumes shot and event IDs without scheduling a delayed burst',()=>{
+ const h=createHarness(),rec=new MissionRecorder();
+ let scheduled=0;
+ const fake={state:'suspended',resume:()=>Promise.resolve(),
+  createOscillator(){scheduled++;throw Error('No suspended oscillator');},
+  createBuffer(){scheduled++;throw Error('No suspended buffer');}};
+ const audio=createBreachAudioController({getContext:()=>({state:h.state,selected:h.selected,
+  bodycamActive:false,observerId:null}),showUiHelp:()=>{},createContext:()=>fake,
+  storage:{getItem:()=>null,setItem:()=>{}}});
+ audio.unlock();
+ const p=h.state.operators.find(a=>a.id===h.selected).p;
+ h.state.shots.push({id:1,shooterId:h.selected,weapon:'carbine',start:{...p},end:{...p},hit:false});
+ notify(h.state,'MISSION COMPLETE');
+ audio.consumeLiveFrame(h.state,rec,h.selected);
+ assert.equal(scheduled,0);
+ fake.state='running';
+ audio.consumeLiveFrame(h.state,rec,h.selected);
+ assert.equal(scheduled,0,'resume must not replay previously consumed cues');
+});
+
 
