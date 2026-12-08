@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {parseBreachBootConfig} from '../src/breach-boot-config.ts';
 import {
  summarizeColdGlCalls,summarizeColdFrameIntervals,
- captureColdReadyFrameIntervals,createColdDeviceEvidence
+ captureColdReadyFrameIntervals,createColdDeviceEvidence,mountColdDeviceExport
 } from '../src/rendering/breach-cold-device-evidence.ts';
 
 const src=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
@@ -96,4 +96,19 @@ test('E6.11 payload includes opt-in hardware metadata without automatic transpor
  assert.match(module,/button\.addEventListener\('click'/);
  assert.match(module,/URL\.createObjectURL/);
  assert.doesNotMatch(module,/fetch\(|sendBeacon\(|localStorage|sessionStorage/);
+});
+test('cold benchmark export is mounted inside the existing Preferences sheet',()=>{
+ const mounted=[],body=[],button={style:{},setAttribute(){},addEventListener(){}};
+ let removed=0;
+ const panel={appendChild(node){mounted.push(node)}};
+ const root={createElement:()=>button,body:{appendChild(node){body.push(node)}},
+  getElementById:id=>id==='siteSettings'?{querySelector:selector=>{
+   assert.equal(selector,'[data-site-panel="preferences"]');return panel;
+  }}:id==='fieldworkColdBenchExport'?{remove(){removed++}}:null};
+ mountColdDeviceExport({},root);
+ assert.equal(removed,1);
+ assert.deepEqual(mounted,[button]);
+ assert.equal(body.length,0);
+ assert.match(button.style.cssText,/min-height:44px/);
+ assert.doesNotMatch(button.style.cssText,/position:fixed|bottom:/);
 });
