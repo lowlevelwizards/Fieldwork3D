@@ -6,6 +6,7 @@ export type AnimationQualityFrame={
   time:number;slotCount:number;invalidSlots:number;
   gripError:number;stockError:number;eyeError:number;
   ankleGap:number;unreachableArms:number;unreachableLegs:number;
+  gripWitness?:Readonly<{fitResidual:number;supportGap:number|null;firingGap:number|null}>;
   /** Local-space registered output, not a gameplay/ballistic transform. */
   slots:Readonly<Record<string,readonly number[]>>;
 };
@@ -22,6 +23,7 @@ export function captureAnimationQuality(r:OperatorRig,time:number):
  }
  return {time,slotCount:output.slotCount,invalidSlots,slots,
   gripError:r.gripError,stockError:r.stockError,eyeError:r.eyeError,
+  gripWitness:r.root.userData.fieldworkGripWitness,
   ankleGap:Math.max(...r.legGap),
   unreachableArms:r.arms.filter(a=>a.outOfReach).length,
   unreachableLegs:r.feet.filter(f=>f.outOfReach).length};
