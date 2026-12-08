@@ -65,6 +65,7 @@ export function sampleHandlingTransition(
 type CarryBlendState={
  lastCoupled:boolean;lastFit:WeaponFit|null;lastWeapon:string|null;
  lastExplicitHandling:Handling|null;
+ lastConfiguration:OperatorPose['weaponConfiguration'];
  from:WeaponFit|null;fromBends:[THREE.Vector3,THREE.Vector3]|null;
  fromHands:[THREE.Vector3,THREE.Vector3]|null;
  started:number;duration:number;lastSeconds:number;lastVisualSeconds:number;
@@ -80,7 +81,9 @@ export function sampleCarryTransition(r:OperatorRig,p:OperatorPose,
  let active=false,alpha=1;
  let bends:[THREE.Vector3,THREE.Vector3]|null=null;
  let hands:[THREE.Vector3,THREE.Vector3]|null=null;
- if(p.deterministic||p.down||p.surrender){
+ if(p.deterministic||p.down||p.surrender||p.firing||p.reload>0||p.handlingTransition||
+    p.primaryGrounded||p.unarmedPreview||p.secondaryReload||
+    (p.secondarySwitch?.fraction??0)>0||p.transportContact||p.loadedTransport){
    // A deterministic seek or exclusive pose cannot resume a pre-replay or
    // pre-trauma bridge. Re-enter live carry with the current resolved fit.
    carryStates.delete(r);
@@ -91,14 +94,14 @@ export function sampleCarryTransition(r:OperatorRig,p:OperatorPose,
    let bridge=carryStates.get(r);
    if(!bridge){
      bridge={lastCoupled:coupled,lastFit:null,lastWeapon:null,
-       lastExplicitHandling:p.handlingOverride??null,
+       lastExplicitHandling:p.handlingOverride??null,lastConfiguration:p.weaponConfiguration,
        from:null,fromBends:null,fromHands:null,
        started:visualSeconds,duration:.25,lastSeconds:p.seconds,lastVisualSeconds:visualSeconds};
      carryStates.set(r,bridge);
    }
    if(p.seconds<bridge.lastSeconds-.01||
       p.seconds-bridge.lastSeconds>1.2||visualSeconds<bridge.lastVisualSeconds-.01||
-      bridge.lastWeapon!==null&&bridge.lastWeapon!==p.weapon){
+      bridge.lastWeapon!==null&&bridge.lastWeapon!==p.weapon||bridge.lastConfiguration!==p.weaponConfiguration){
      bridge.from=null;bridge.fromBends=null;bridge.fromHands=null;
      bridge.lastFit=null;bridge.lastCoupled=coupled;
      bridge.lastExplicitHandling=p.handlingOverride??null;
@@ -119,7 +122,7 @@ export function sampleCarryTransition(r:OperatorRig,p:OperatorPose,
    }
    bridge.lastCoupled=coupled;
    bridge.lastExplicitHandling=p.handlingOverride??null;
-   bridge.lastWeapon=p.weapon;
+   bridge.lastWeapon=p.weapon;bridge.lastConfiguration=p.weaponConfiguration;
    bridge.lastSeconds=p.seconds;bridge.lastVisualSeconds=visualSeconds;
    if(bridge.from){
      const t=(visualSeconds-bridge.started)/bridge.duration;
