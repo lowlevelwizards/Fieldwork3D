@@ -19,7 +19,7 @@ const core={x:0,z:0,heading:0,travelYaw:0,pelvisYaw:0,
  reloadDuration:1.8,lastDoorAt:-100,lastThrowAt:-100,
  down:false,surrender:false,aiming:false,firing:false,turning:0,
  aimBlend:0,poseV3Preview:true,poseV4ReloadPreview:true,
- poseDiagnostics:false,deterministic:true};
+ poseDiagnostics:false,poseContactAudit:true,deterministic:true};
 const overrides={
  idle:{},walk:{velocity:48,gait:'walk',travelYaw:0},
  run:{velocity:75,gait:'run',handlingIntent:'run'},
@@ -58,7 +58,7 @@ for(const [i,name] of ANIMATION_QA_SCENARIOS.entries()){
     second.invalidSlots>0||continuity.frozenDrift;
   if(invalid)output.summary.failures.push(name);
   output.scenarios.push({name,elapsedMs,slotCount:first.slotCount,
-   gripError:first.gripError,stockError:first.stockError,
+   gripError:first.gripError,gripWitness:first.gripWitness,stockError:first.stockError,
    eyeError:first.eyeError,ankleGap:first.ankleGap,
    unreachableArms:first.unreachableArms,
    unreachableLegs:first.unreachableLegs,continuity,
