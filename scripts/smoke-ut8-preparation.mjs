@@ -136,9 +136,18 @@ try{
       const control=page.locator(selector);check(await control.isEnabled(),'Issued device disabled');
       const start=await control.getAttribute('aria-pressed');
       await tap(control);check(await control.getAttribute('aria-pressed')!==start,'Activation state did not change');
-      if(id==='nvg-toggle')check(await page.locator('body').evaluate(el=>el.classList.contains('nvg-selected-view')),'NVG view treatment absent');
+      if(id==='nvg-toggle'){
+        const optic=()=>page.evaluate(()=>({active:document.body.classList.contains('nvg-selected-view'),filters:[...document.querySelectorAll('#breachCanvas,#breach3dCanvas')].map(e=>getComputedStyle(e).filter)}));
+        const on=await optic();
+        check(on.active&&on.filters.some(f=>f!=='none'),'NVG optical filter absent');
+        await tap(page.locator('#moss'));
+        check(!(await optic()).active,'NVG grading leaked to unequipped operator');
+        await tap(page.locator('#rook'));
+        check((await optic()).active,'Selected NVG grading did not return');
+       }
       await page.screenshot({path:root+'/'+name+'-'+id+'-active.png',timeout:20000});
       await tap(control);check(await control.getAttribute('aria-pressed')===start,'Device did not return to prior state');
+       if(id==='nvg-toggle')check(!(await page.locator('body').evaluate(el=>el.classList.contains('nvg-selected-view'))),'NVG treatment retained after deactivation');
      });
     }
    }
