@@ -37,7 +37,7 @@ for(const track of TRACKS){
     lastThrowAt:m.throwAt,lastDoorAt:m.doorAt,
     down:m.down,surrender:false,aiming:m.aim>.3,firing:false,
     aimBlend:m.aim,turning:m.turning,deterministic:true,
-    poseDiagnostics:false,poseV3Preview:true,poseV4ReloadPreview:true,
+    poseDiagnostics:false,poseContactAudit:true,poseV3Preview:true,poseV4ReloadPreview:true,
     replayFeet:feet,gait:track==='run'?'run':
      track==='pie'?'pie':'walk'};
    const body=bodyFromContacts({velocity:m.speed,heading:m.heading,
@@ -65,7 +65,7 @@ for(const track of TRACKS){
     torsoSide:round(body.torsoSide),
     headCounter:round(body.headCounter),
     planted:feet.filter(f=>f.contact).length,
-    gripError:round(first.gripError),
+    gripError:round(first.gripError),gripWitness:first.gripWitness,
     stockError:round(first.stockError),
     ankleGap:round(first.ankleGap),unreachableArms:first.unreachableArms,
     unreachableLegs:first.unreachableLegs,
