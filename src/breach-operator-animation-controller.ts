@@ -2130,6 +2130,20 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     finalEquipment.attachmentOutputs);
   // Exactly one commit of the six validated, rig-local output stages.
   commitOperatorPoseOutput(r,p);
+  // The historical gripError also includes authored-fit residuals. An
+  // opt-in QA witness records the visible wrist relative to the resolved
+  // contact only when that hand truly owns the primary weapon. Exclude
+  // released, slung, shield, sidearm, trauma and unarmed action frames.
+  if(p.poseContactAudit){
+    const valid=r.weapon.visible&&!retention&&!secondaryTarget&&!shieldHeld&&
+      !p.down&&!p.surrender&&!p.unarmedPreview&&!p.primaryGrounded&&
+      !transportContact&&!loaded&&!reaching&&!traumaExclusive&&!p.studioGesture&&!p.civilianGesture;
+    r.root.userData.fieldworkGripWitness={
+      fitResidual:fit.contactError,
+      supportGap:valid&&!releaseLeft?r.arms[0].hand.position.distanceTo(fit.support):null,
+      firingGap:valid&&!releaseRight?r.arms[1].hand.position.distanceTo(fit.primary):null
+    };
+  }else if(r.root.userData.fieldworkGripWitness!==undefined)delete r.root.userData.fieldworkGripWitness;
   presentOperatorShield(r,shield,shieldHeld,p.seconds);
   commitOperatorSlingRibbon(r,p);
   // S6.1: one 3D Glock follows the finished firing wrist, not uncommitted IK.
