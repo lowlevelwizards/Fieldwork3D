@@ -41,6 +41,26 @@ export function liveAudioCuesForEvent(event:string):LiveAudioCue[]{
   return cues;
 }
 
+/** Non-spatial UI acknowledgments for already-notified operation outcomes.
+ * Pick one highest-priority milestone per consumed frame; these are not
+ * world sounds, never AI hearing and never inferred from hidden actors. */
+export type MissionMilestone='evidence'|'objective'|'closed'|'withdrawn';
+export function missionMilestoneForEvents(events:readonly {text:string}[]):MissionMilestone|undefined{
+ let best:MissionMilestone|undefined;
+ const rank:Record<MissionMilestone,number>={evidence:1,objective:2,closed:3,withdrawn:3};
+ for(const {text} of events){
+  let next:MissionMilestone|undefined;
+  if(text==='MISSION COMPLETE'||text==='SQUAD EXTRACTION COMPLETE'||
+    text==='SCENE HANDED OVER — OPERATION COMPLETE'||
+    text==='INTELLIGENCE SECURED — EXTRACTION COMPLETE')next='closed';
+  else if(text==='SQUAD WITHDRAWN — OPERATION CLOSED')next='withdrawn';
+  else if(/^(OBJECTIVE SECURED|PERSON FOUND|POSITION HELD|DOCUMENTS RECOVERED|TARGET SECURED) — (EXTRACT|CONTINUE OR HAND OVER SCENE)$/.test(text))next='objective';
+  else if(text.startsWith('INTEL RECOVERED · '))next='evidence';
+  if(next&&(!best||rank[next]>=rank[best]))best=next;
+ }
+ return best;
+}
+
 /** Ordered, identity-based live delivery. Message equality is not identity. */
 export function unheardLiveAudioEvents<T extends {id:number;text:string}>(
  events:readonly T[],lastId:number):T[]{
