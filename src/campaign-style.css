@@ -649,6 +649,7 @@ details.campaign-department-identity[open]>*:not(summary){margin:10px 13px 0}
 .campaign-contract-risk[data-level="3"]{border-color:var(--fw-brass);color:#e5c696}
 .campaign-contract-location,.campaign-contract-emphasis,.campaign-contract-prior{
  font:500 12px/1.4 var(--fw-font-narrative);color:var(--fw-text-muted)}
+.campaign-contract-location{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;min-width:0;overflow-wrap:anywhere}
 .campaign-contract-related{font:700 12px/1.3 var(--fw-font-menu);color:var(--fw-brass)}
 .campaign-contract-description{font:500 13px/1.5 var(--fw-font-narrative);margin:3px 0;color:var(--fw-text)}
 .campaign-contract-terms{display:flex;justify-content:space-between;gap:10px;
