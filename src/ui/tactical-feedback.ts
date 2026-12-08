@@ -9,7 +9,8 @@ type Effect={kind:FeedbackKind;point:FeedbackPoint;from?:FeedbackPoint;
   text?:string;born:number;duration:number;firstDraw?:number};
 export class TacticalFeedback{
   private events:Effect[]=[];
-  constructor(private readonly clock:()=>number=()=>performance.now()){}
+  private readonly clock:()=>number;
+  constructor(clock:()=>number=()=>performance.now()){this.clock=clock;}
   emit(kind:FeedbackKind,point:FeedbackPoint,text?:string,from?:FeedbackPoint){
     this.events.push({kind,point:{...point},from:from?{...from}:undefined,
       text,born:this.clock(),duration:kind==='route'?490:
