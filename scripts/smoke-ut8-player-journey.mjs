@@ -70,7 +70,11 @@ async function runView(browser,view){
  }),maxMs);
  const fit=async()=>{await click('#siteSettingsToggle');await click('[data-site-tab="preferences"]');await click('#cameraFit');};
  const choose2d=async()=>{await click('#siteSettingsToggle');await click('[data-site-tab="preferences"]');await click('#view2d');await page.waitForFunction(()=>document.querySelector('#view2d')?.getAttribute('aria-pressed')==='true');};
- const point=(x,y)=>{const {width:w,height:h}=options.viewport,scale=Math.min((w-20)/640,Math.max(240,h-(h<500?85:172))/740);return {x:w/2-640*scale/2+x*scale,y:h/2-740*scale/2-11+y*scale};};
+ const point=async(x,y)=>page.evaluate(async({x,y})=>{
+  const {fitBreach2DView}=await import('/src/breach-2d-world-renderer.ts');
+  const {ox,oy,viewScale}=fitBreach2DView({cssW:innerWidth,cssH:innerHeight,zoom:1,panX:0,panY:0});
+  return {x:ox+x*viewScale,y:oy+y*viewScale};
+ },{x,y});
  try{
   await page.goto(origin+'/?fixedSite=1&seed=23',{waitUntil:'domcontentloaded'});
   await page.locator('#breach3dCanvas').waitFor({state:'visible',timeout:60000});
@@ -85,7 +89,7 @@ async function runView(browser,view){
   // The known fixed-site coordinates are inherited from capture-breach.
   // Only the validated portrait transform is used for world input here.
   if(name==='portrait'){
-   await task('watch-author',async()=>{await click('#rook');await fit();await click('#contextTools button[data-action="ctxWatch"]');await tapPoint(point(346,568));check(!await page.locator('#back').isDisabled(),'Watch not authored');});
+   await task('watch-author',async()=>{await click('#rook');await fit();await click('#contextTools button[data-action="ctxWatch"]');await tapPoint(await point(346,568));check(!await page.locator('#back').isDisabled(),'Watch not authored');});
    await task('back-delete',async()=>{const before=(await snapshot(page)).planNodes;await click('#back');check((await snapshot(page)).planNodes<before,'No plan node removed');row.backRedoDisabled=await page.locator('#redo').isDisabled();});
    await task('history-undo',async()=>{const before=(await snapshot(page)).planNodes;await click('#undo');check((await snapshot(page)).planNodes>before,'Touch undo of REMOVE did not restore order');});
    await task('history-redo',async()=>{const before=(await snapshot(page)).planNodes;await click('#redo');check((await snapshot(page)).planNodes<before,'Redo of BACK did not reapply removal');});
@@ -95,7 +99,17 @@ async function runView(browser,view){
     // FRONT is the legacy public fixture span (282,532)-(324,532).
     // First author an approach outside the threshold, then use the actual
     // reachable-door affordance or tap the frame. Never inject door focus.
-    const approach=point(303,568),frame=point(303,532);
+    const fixture=await page.evaluate(async()=>{
+     const {initialDoors,doorCenter}=await import('/src/breach-core.ts');
+     const {doorReachable,handlePoint}=await import('/src/breach-door.ts');
+     const door=initialDoors(null).find(d=>d.id==='FRONT');
+     if(!door)throw Error('Fixed-site FRONT missing');
+     const center=doorCenter(door),handle=handlePoint(door);
+     const p={x:handle.x,y:handle.y+30};
+     return {doorId:door.id,center,approach:p,reachable:doorReachable(p,door)};
+    });
+    check(fixture.reachable,'Fixture approach does not satisfy actual reach rule');
+    const approach=await point(fixture.approach.x,fixture.approach.y),frame=await point(fixture.center.x,fixture.center.y);
     const before=(await snapshot(page)).planNodes;
     await tapPoint(approach);
     const after=await snapshot(page);
@@ -104,9 +118,9 @@ async function runView(browser,view){
     if(await shortcut.isVisible())await click('#contextTools button[data-action="ctxDoor"]');
     else if(!await open.isVisible())await tapPoint(frame);
     const selected=await snapshot(page);
-    row.doorWitness={approach,frame,before,after:after.planNodes,selected:selected.actions.map(a=>a.action),scope:await page.locator('#contextTools').getAttribute('data-scope-key')};
+    row.doorWitness={fixture,approach,frame,before,after:after.planNodes,selected:selected.actions.map(a=>a.action),scope:await page.locator('#contextTools').getAttribute('data-scope-key')};
     check(await open.isVisible(),'Door action unavailable after legacy fixture approach: '+JSON.stringify(row.doorWitness));
-    check(row.doorWitness.scope?.startsWith('door:'),'Door scope not selected');
+    check(row.doorWitness.scope?.includes(fixture.doorId)&&row.doorWitness.scope?.startsWith('door:'),'Wrong door scope: '+row.doorWitness.scope);
     const count=(await snapshot(page)).planNodes;
     await click('#contextTools button[data-action="ctxOpen"]');
     check((await snapshot(page)).planNodes>count,'OPEN did not queue an order');});
