@@ -125,7 +125,7 @@ export function createBreachTacticalFrameFeedbackController(config:{
       feedbackDraw.restore();
     }
     if(!replaying)tacticalFeedback.draw(feedbackDraw,p=>worldToScreen(p,7),
-      performance.now(),preview,reducedMotion);
+      performance.now(),preview,reducedMotion,{width:cssW,height:cssH});
     // Keep world markers intact; text is a bounded, non-overlapping live HUD layer.
     // Newest visible report per door wins, never replay or future knowledge.
     if(!replaying){
@@ -171,17 +171,18 @@ export function createBreachTacticalFrameFeedbackController(config:{
       const strength=Math.max(0,1-burst.age/.7);
       if(strength<=0)continue;
       const at=worldToScreen(burst.p,17);
+      if(!Number.isFinite(at.x+at.y))continue;
       feedbackDraw.save();
       feedbackDraw.globalAlpha=.84*strength;
       feedbackDraw.strokeStyle=burst.utilityItem==='frag'?'#d39b70':'#fff5c7';
       feedbackDraw.fillStyle='#fff9e6';
       feedbackDraw.lineWidth=3+strength*2;
       feedbackDraw.beginPath();
-      feedbackDraw.arc(at.x,at.y,10+(1-strength)*57,0,Math.PI*2);
+      feedbackDraw.arc(at.x,at.y,reducedMotion?30:10+(1-strength)*57,0,Math.PI*2);
       feedbackDraw.stroke();
       feedbackDraw.globalAlpha=.78*strength*strength;
       feedbackDraw.beginPath();
-      feedbackDraw.arc(at.x,at.y,8+strength*14,0,Math.PI*2);
+      feedbackDraw.arc(at.x,at.y,reducedMotion?12:8+strength*14,0,Math.PI*2);
       feedbackDraw.fill();
       feedbackDraw.restore();
     }
