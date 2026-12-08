@@ -68,3 +68,17 @@ test('UOP carry bridge is timestamp repeatable and clears on replay seeks',()=>{
  assert.equal(replay.active,false);
  assert.strictEqual(replay.fit,a);
 });
+test('paused carry bridge advances on visual time and never resumes stale replay history',()=>{
+ const r=rig(),a=fit(0),b=fit(3);
+ sampleCarryTransition(r,pose(1,{idleLifeSeconds:5}),a,false);
+ assert.equal(sampleCarryTransition(r,pose(1,{idleLifeSeconds:5.01}),b,true).alpha,0);
+ const halfway=sampleCarryTransition(r,pose(1,{idleLifeSeconds:5.18}),b,true);
+ assert.ok(halfway.alpha>0&&halfway.alpha<1);
+ assert.equal(sampleCarryTransition(r,pose(1,{idleLifeSeconds:5.4}),b,true).active,false);
+ sampleCarryTransition(r,pose(1,{idleLifeSeconds:5.5}),a,false);
+ sampleCarryTransition(r,pose(1,{deterministic:true}),b,true);
+ assert.equal(sampleCarryTransition(r,pose(1,{idleLifeSeconds:5.6}),b,true).active,false);
+ sampleCarryTransition(r,pose(1,{idleLifeSeconds:5.7}),a,false);
+ sampleCarryTransition(r,pose(1,{down:true}),b,true);
+ assert.equal(sampleCarryTransition(r,pose(1,{idleLifeSeconds:5.8}),b,true).active,false);
+});
