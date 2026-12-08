@@ -45,4 +45,15 @@ test('new origin, knowledge object or geometry revision cannot reuse a stale rou
  preview.sample(p(8,5),target,intelB,1004,1);
  assert.equal(queries,4);
 });
+test('large target motion hides stale preview without exceeding search cadence',()=>{
+ let count=0;
+ const preview=new KnownRoutePreviewSampler((_intel,_from,to)=>{count++;return [to]},()=>[],()=> 'known');
+ const intel={},from=p(0,0);
+ assert.equal(preview.sample(from,p(50,50),intel,0).kind,'normal');
+ assert.equal(preview.sample(from,p(90,50),intel,20),null);
+ assert.equal(count,1);
+ assert.deepEqual(preview.sample(from,p(90,50),intel,180).to,p(90,50));
+ assert.equal(count,2);
+});
+
 
