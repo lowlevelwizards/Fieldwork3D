@@ -92,7 +92,7 @@ export function missionText(s:Session){
   if(s.manualCloseout&&s.mission==='extract'&&!s.missingRecoveryTargetId){
     const blocker=sceneHandoverBlocker(s,true);
     if(blocker)return 'OBJECTIVE SECURED · '+blocker;
-    return 'OBJECTIVE SECURED · '+(sceneSecurityAssessment(s).surveyed?'SCENE SURVEYED':'SECURITY UNCONFIRMED')+' · HANDOVER AVAILABLE';
+    return 'OBJECTIVE SECURED · '+(sceneSecurityAssessment(s).surveyed?'KNOWN AREAS SURVEYED':'SECURITY UNCONFIRMED')+' · HANDOVER AVAILABLE';
   }
   return extractionProgress(s)??'RETURN TO EXTRACTION OUTSIDE';
 }
@@ -176,6 +176,7 @@ export function debrief(s:Session){
     civilianPlayerInjured:attributable.injured,
     civilianPlayerDown:attributable.down,
     civilianNearMisses:forceReview.blueCivilianNearMisses,
+    handoverUnresolvedThreats:s.handoverUnresolvedThreats,
     untreatedHandoverDeaths:s.handoverCare?.filter(r=>r.outcome==='died-before-care').length??0,
     extracted:operationOutcome.extractedOperatorIds.length,
   },true);
@@ -187,6 +188,7 @@ export function debrief(s:Session){
       critical:allSuspects.filter(e=>captureVitalStatus(e)==='critical').length},
     handoverCare:s.handoverCare??[],
     handoverCompleted:!!s.handoverCompleted,
+    handoverUnresolvedThreats:s.handoverUnresolvedThreats??0,
     handedOverPersonnel:s.handoverCompleted?s.operators.filter(a=>a.side==='blue'&&a.deathAt==null).length:0,
     missingPersonRecovery,
     optionalIntel:{total:s.optionalIntel?.length??0,
