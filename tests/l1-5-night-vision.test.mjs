@@ -6,7 +6,7 @@ import {initialEquipmentLoadout,setEquipmentChoice,readEquipmentLoadout}
  from '../src/equipment-loadouts.ts';
 import {initialWardrobe,readWardrobe} from '../src/operator-wardrobe-data.ts';
 import {HELMET_FIELD_DEFAULTS} from '../src/operator-helmet-field-policy.ts';
-import {nvgMounted,nvgOperational,nvgEditable,nvgControlState,nvgDarkPresentation}
+import {nvgMounted,nvgOperational,nvgEditable,nvgControlState,nvgDarkPresentation,nvgPresentationGain}
  from '../src/equipment-night-vision.ts';
 import {snapshot,applyReplayFrame} from '../src/breach-replay.ts';
 import {createHelmetFieldLayers,updateHelmetFieldLayers}
@@ -187,3 +187,23 @@ test('optic grade follows local lighting rather than a stale global night preset
  assert.equal(nvgDarkPresentation(NaN,'day'),false);
 });
 
+
+test('NV3 gain retains an unmistakable optical floor in bright and mixed scenes',()=>{
+ for(const mode of ['night','blackout','day'])for(const level of [0,.15,.4,.7,1,undefined,NaN]){
+  const mono=nvgPresentationGain(level,mode),dual=nvgPresentationGain(level,mode,true);
+  assert.ok(mono.brightness>=1.20&&mono.brightness<=1.58);
+  assert.ok(dual.brightness>=mono.brightness&&dual.brightness<=1.65);
+  assert.ok(mono.contrast>=.93&&mono.contrast<=1.02);
+  assert.ok(mono.noise>=.10&&mono.noise<=.19);
+ }
+});
+test('NV3 mobile baseline uses native filters, not an SVG URL; overlays cannot intercept the HUD',()=>{
+ const css=readFileSync(new URL('../src/breach-style.css',import.meta.url),'utf8');
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ assert.match(css,/--nvg-phosphor:grayscale\(1\) sepia\(\.96\)/);
+ assert.match(css,/nvg-dual-view\{\s*--nvg-phosphor:grayscale\(1\)/);
+ assert.match(css,/-webkit-filter:var\(--nvg-phosphor\)/);
+ assert.doesNotMatch(css,/fieldwork-nvg-mobile-bloom/);
+ assert.match(css,/#nvgOptics\{display:none;position:fixed;inset:0;z-index:2;pointer-events:none/);
+ assert.match(html,/id="nvgOptics" aria-hidden="true"/);
+});

@@ -56,5 +56,6 @@ export function nvgPresentationGain(illumination:number|undefined,mode:string,du
  const level=illumination!==undefined&&Number.isFinite(illumination)?Math.max(0,Math.min(1,illumination)):
   nvgDarkPresentation(undefined,mode)?.13:.72;
  const darkness=1-Math.min(1,level/.7);
- return {brightness:1.04+darkness*(dual?.50:.43),contrast:1.04-darkness*.11,noise:.055+darkness*.15};
+ // Preserve a visible gain floor even when the selected operator is near a lamp.
+ return {brightness:1.20+darkness*(dual?.44:.37),contrast:1.02-darkness*.08,noise:.105+darkness*.08};
 }

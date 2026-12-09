@@ -5,6 +5,9 @@ on:
   pull_request:
     paths:
       - 'src/equipment-night-vision.ts'
+      - 'src/breach-style.css'
+      - 'index.html'
+      - 'scripts/smoke-nvg-mobile-phosphor.mjs'
       - 'src/operator-mounted-nvg.ts'
       - 'src/operator-helmet-field-visuals.ts'
       - 'src/operator-wardrobe-head-visuals.ts'
@@ -45,3 +48,8 @@ jobs:
             tests/equipment-26-03-sight-lighting.test.mjs
       - name: TypeScript and release build
         run: npm run build
+      - name: Install browser acceptance dependencies
+        run: npm install --no-save --no-audit --no-fund playwright pngjs
+      - run: npx playwright install --with-deps webkit chromium
+      - name: Mobile optical grade pixel witness
+        run: node scripts/smoke-nvg-mobile-phosphor.mjs
