@@ -29,7 +29,7 @@ import {canSecureRescuePerson} from './breach-civilian-mission.ts';
 import {CIVILIAN_VOICE_RANGE,civilianCommandEligible} from './breach-civilian-context-selection.ts';
 import {SUSPECT_CHALLENGE_RANGE,SUSPECT_CHALLENGE_SECONDS,
  SUSPECT_ESCORT_VOICE_RANGE,
- challengeSuspectDecision,commitSuspectSurrender} from './breach-suspect-compliance.ts';
+ challengeSuspectDecision,commitSuspectSurrender,suspectMoraleContext} from './breach-suspect-compliance.ts';
 import {canRelocateCover,coverPushDistance} from './breach-movable-cover.ts';
 import {coverTargetIndex} from './worldgen/site-object-identity.ts';
 import {sweptBodyClear} from './breach-navigation.ts';
@@ -159,7 +159,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
       if(!suspect||!assessTacticalAction({
         action:'challenge-suspect',phase:'go',
         actorAvailable:a.health>0,targetAvailable:suspect.health>0,
-        domainEligible:true,distance:range,
+        domainEligible:!suspect.surrendered,distance:range,
         maximumRange:SUSPECT_CHALLENGE_RANGE,
         unobstructed:range<=SUSPECT_CHALLENGE_RANGE&&
           sweptBodyClear(a.p,suspect.p,s.doors,1.5,sessionWorldGeometry(s))
@@ -175,7 +175,9 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
         suspect.p.x-a.p.x),dt,s))return true;
       a.actionTimer+=dt;
       if(a.actionTimer<SUSPECT_CHALLENGE_SECONDS)return true;
-      const decision=challengeSuspectDecision(suspect,s.seconds);
+      const decision=challengeSuspectDecision(suspect,s.seconds,
+        suspectMoraleContext(s,suspect,(from,to)=>
+          sweptBodyClear(from,to,s.doors,1.5,sessionWorldGeometry(s)),s.operators,a));
       if(decision==='cooldown'){
         failCurrentOrder(s,a,n,'SUSPECT WAS RECENTLY CHALLENGED');return true;
       }
