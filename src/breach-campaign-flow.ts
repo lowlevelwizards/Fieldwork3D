@@ -164,6 +164,7 @@ function recordCompletedOperation(){
     performance:members.map(a=>({
      id:careerId(a.id),shots:a.shots,hits:a.hits,pointShots:a.pointShots,
      aimedShots:a.aimedShots,longHits:a.longHits,injuryStage:a.injuryStage,
+     newInjuryStage:a.medical.wounds.length?a.injuryStage:0,
      survived:a.health>0,magazine:a.magazine,reserve:a.reserve,
      armorIntegrity:a.armorIntegrity,helmetIntegrity:a.helmetIntegrity,
      spareMagazines:a.spareMagazines.map(m=>({...m})),
@@ -405,7 +406,7 @@ const campaignScreen=new CampaignScreen({
   const previous=model.campaign;
   if(!previous)return;
   if(!campaignSquadPresent(previous)){
-   void showFieldworkNotice('Squad incomplete','Assign ready personnel or remove unavailable members before accepting an assignment.');return;
+   void showFieldworkNotice('Squad incomplete','Assign fit or restricted-duty personnel, or remove unavailable members before accepting an assignment.');return;
   }
   const next=acceptContract(previous,id);
   if(next===previous)return;
@@ -551,7 +552,7 @@ function deployCampaignContract(){
  if(!model.campaign?.activeContractId)return;
  if(!campaignSquadPresent(model.campaign)){
   void showFieldworkNotice('Squad incomplete',
-   'Missing, retired, or recovering personnel cannot deploy. Assign ready personnel or reduce the deployment team.');
+   'Unavailable personnel cannot deploy. Assign fit or medically cleared restricted-duty personnel, or reduce the deployment team.');
   showCampaignHome();return;
  }
  if(config.carryMode==='unified'){

@@ -1,3 +1,4 @@
+import {canDeployPersonnel,validPersonnelAftercare,updatedAftercare,advancePersonnelRecovery,dutyTransitionEvents,followUpAvailable,rosterCapacity,type PersonnelAftercare} from './campaign-personnel-readiness.ts';
 import {settleGearExchange,validGearEconomy,type CampaignGearEconomy} from './campaign-gear-economy.ts';
 import {DEPLOYMENT_SLOTS,MAX_DEPLOYMENT_SIZE} from './breach-deployment-slots.ts';
 import {reconcileMedicalReceipts} from './equipment-medical-supplies.ts';
@@ -99,6 +100,7 @@ export type CampaignOperator={
  /** Completed field-care episodes credited at the exact-once settlement. */
  medicalService?:number;
  missions:number;successful:number;injuries:number;recoveryDays:number;
+ aftercare?:PersonnelAftercare;
  status:'available'|'reserve'|'lost'|'retired';
  /** Unrecovered casualty; unconfirmed fate, not a confirmed death. */
  missingSinceOperationId?:string;
@@ -244,7 +246,7 @@ export function campaignSquadPresent(c:Pick<CampaignState,'operators'|'squadIds'
  return (c.rules?.template==='dispatch'?size>=1&&size<=MAX_DEPLOYMENT_SIZE:size===4)&&new Set(c.squadIds).size===size&&
   c.squadIds.every(id=>{
    const o=c.operators.find(member=>member.id===id);
-   return !!o&&o.status!=='lost'&&o.status!=='retired'&&o.recoveryDays===0;
+   return !!o&&canDeployPersonnel(o,c.rules?.template==='dispatch');
   });
 }
 export function reconContract(c:CampaignState,id:string):CampaignState{
@@ -405,6 +407,7 @@ export function readCampaign(raw:string|null):CampaignState|null{
      !Number.isFinite(c.supplies.medical))return null;
   for(const o of c.operators){
    if(!o||typeof o.id!=='string'||typeof o.callsign!=='string'||
+    (o.aftercare!==undefined&&!validPersonnelAftercare(o.aftercare))||
     (o.medicalService!==undefined&&(!Number.isInteger(o.medicalService)||o.medicalService<0||o.medicalService>MAX_MEDICAL_SERVICE))||
      (o.serviceName!==undefined&&(typeof o.serviceName!=='string'||!o.serviceName.trim()||o.serviceName.length>80))||
     (o.confirmedDeathOperationId!==undefined&&(typeof o.confirmedDeathOperationId!=='string'||o.status!=='lost'||!!o.missingSinceOperationId||!Number.isInteger(o.confirmedDeathDay)))||
@@ -491,7 +494,7 @@ export function readCampaign(raw:string|null):CampaignState|null{
   for(let slot=0;slot<chosen.length;slot++){
    if(c.operators.find(o=>o.id===chosen[slot])?.status!=='retired')continue;
    const replacement=c.operators.find(o=>o.status!=='retired'&&o.status!=='lost'&&
-    o.recoveryDays===0&&!chosen.includes(o.id));
+    canDeployPersonnel(o,parsedRules?.template==='dispatch')&&!chosen.includes(o.id));
    if(replacement)chosen[slot]=replacement.id;
   }
   const legacyStock=(c.inventory as unknown as {weapons?:Record<string,unknown>}|undefined)?.weapons;
@@ -612,8 +615,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
  const operators=c.operators.map(o=>{
   if(o.status==='lost'||o.status==='retired')return o;
   if(!participants.has(o.id)){
-   const recoveryDays=Math.max(0,o.recoveryDays-1);
-   return {...o,recoveryDays,injuries:recoveryDays===0?0:o.injuries};
+   return advancePersonnelRecovery(o);
   }
   if(o.missions===0)careerEvents.push({id:r.id+'-'+o.id+'-first',day:c.day,operatorId:o.id,
    operationId:r.id,kind:'first-deployment',detail:'First field operation'});
@@ -621,7 +623,8 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
    id:r.id+'-'+o.id+'-success',day:c.day,operatorId:o.id,operationId:r.id,
    kind:'first-success',detail:'First successful operation'});
   const performance=r.performance?.find(p=>p.id===o.id);
-  if(performance?.injuryStage)careerEvents.push({id:r.id+'-'+o.id+'-wound',
+  const newInjury=performance?.newInjuryStage??performance?.injuryStage??0;
+  if(newInjury)careerEvents.push({id:r.id+'-'+o.id+'-wound',
    day:c.day,operatorId:o.id,operationId:r.id,kind:'wounded',
    detail:'Wounded during '+contract.title});
   if(deceased.has(o.id)){
@@ -649,13 +652,16 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
    leftBehind:unrecoveredCasualty,stabilized:stabilized.has(o.id),
    critical:critical.has(o.id),
    structured:r.stabilizedIds!==undefined||r.criticalIds!==undefined,
-   injuryStage:performance?.injuryStage??0
+   injuryStage:newInjury
   });
   if(casualties.has(o.id)&&evacuated.has(o.id))careerEvents.push({
     id:r.id+'-'+o.id+'-aftercare',day:c.day,operatorId:o.id,
     operationId:r.id,kind:'casualty-aftercare',
     detail:r.handedOverIds?.includes(o.id)?'Transferred to medical support on scene · '+aftercareDescription(aftercare).replace('physically evacuated','received into medical care'):aftercareDescription(aftercare)});
+  const aftercareRecord=c.rules?.template==='dispatch'?updatedAftercare(o.aftercare,aftercare,r.id,
+   (newInjury>=3||critical.has(o.id))&&evacuated.has(o.id)&&!unrecoveredCasualty&&r.criticalIds!==undefined):undefined;
   const base={...o,
+   ...(aftercareRecord?{aftercare:aftercareRecord}:{}),
    medicalService:medicalServiceCredit(o,r),
    // Missing is not recovered, discharged or confirmed dead. Preserve the
    // veteran until a future verified recovery pathway exists.
@@ -671,10 +677,8 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   if(progressed)gainedSkills.push(progressed.gains);
   // Progression owns skills/ammo; verified aftercare is the only recovery
   // authority at settlement. Do not reapply its legacy stage-times-two fallback.
-  const current=progressed?{
-    ...progressed.operator,
-    recoveryDays:base.recoveryDays
-  }:base;
+  const current={...(progressed?.operator??base),recoveryDays:base.recoveryDays,
+   injuries:base.recoveryDays===0?0:Math.max(o.injuries,newInjury,casualties.has(o.id)?2:0)};
   // The reporter's actual surviving magazines are already restored above,
   // before physical carrier validation. Legacy reports leave the kit alone.
   const settled=r.fieldRemaining?.[o.id]===undefined?null:
@@ -750,8 +754,10 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
  });
  const settledOperators=rescuedId?developed.map(o=>o.id===rescuedId?
    {...o,status:'reserve' as const,missingSinceOperationId:undefined,
-    recoveryDays:Math.max(o.recoveryDays,6),injuries:Math.max(o.injuries,2)}:o):developed;
+    recoveryDays:Math.max(o.recoveryDays,6),injuries:Math.max(o.injuries,2),
+    ...(c.rules?.template==='dispatch'?{aftercare:updatedAftercare(o.aftercare,{category:'unverified-evacuation',recoveryDays:6},r.id,false)}:{})}:o):developed;
  const day=c.day+1;
+ careerEvents.push(...dutyTransitionEvents(c,settledOperators,day,r.id));
  let contracts:Contract[]=c.contracts.map(k=>k.id===r.contractId?
   {...k,status:r.outcome==='success'?'completed' as const:'failed' as const}:
   k.status==='available'&&k.deadline<day?{...k,status:'expired' as const}:k);
@@ -902,16 +908,19 @@ export function standDownCampaignDay(c:CampaignState):CampaignState{
  if(c.rules?.template!=='dispatch'||c.activeContractId||c.day>=1000000||
   !c.operators.some(o=>o.recoveryDays>0&&o.status!=='lost'&&o.status!=='retired'))return c;
  const day=c.day+1;
- const operators=c.operators.map(o=>{
-  if(o.status==='lost'||o.status==='retired'||o.recoveryDays<=0)return o;
-  const recoveryDays=o.recoveryDays-1;
-  return {...o,recoveryDays,injuries:recoveryDays===0?0:o.injuries};
- });
+ const operators=c.operators.map(advancePersonnelRecovery);
  const contracts:Contract[]=c.contracts.map(k=>k.status==='available'&&k.deadline<day?{...k,status:'expired' as const}:k);
- return {...c,day,operators,contracts:refreshDispatchInvestigations(c,createContracts(c.seed,day,contracts,c.regionalPressure,true),day)};
+ return {...c,day,operators,journal:[...c.journal,...dutyTransitionEvents(c,operators,day,'recovery-day-'+day)].slice(-1000),contracts:refreshDispatchInvestigations(c,createContracts(c.seed,day,contracts,c.regionalPressure,true),day)};
 }
 export function treatOperator(c:CampaignState,id:string):CampaignState{
- if(c.rules?.template==='dispatch')return c;
+ if(c.rules?.template==='dispatch'){
+  const o=c.operators.find(m=>m.id===id);
+  if(!o||!followUpAvailable(o)||c.activeContractId||!canSpend(c,90))return c;
+  const recoveryDays=Math.max(1,o.recoveryDays-1);
+  const operators=c.operators.map(m=>m.id===id?{...m,recoveryDays,aftercare:{...m.aftercare!,followUpUsed:true}}:m);
+  const event:CareerEvent={id:o.aftercare!.operationId+'-'+id+'-followup',day:c.day,operatorId:id,kind:'medical-follow-up',detail:'Follow-up rehabilitation · one recovery day reduced'};
+  return {...c,funds:charge(c,90),operators,journal:[...c.journal,event,...dutyTransitionEvents(c,operators,c.day,event.id)].slice(-1000)};
+ }
  const o=c.operators.find(m=>m.id===id&&m.recoveryDays>0&&m.status!=='lost'&&m.status!=='retired');
  if(!o||c.supplies.medical<=0||c.activeContractId)return c;
  return {...c,supplies:{...c.supplies,medical:c.supplies.medical-1},
@@ -957,7 +966,7 @@ export function tacticalSlotOperator(c:CampaignState,slotId:string):CampaignOper
 export function assignOperatorToSlot(c:CampaignState,slot:number,id:string):CampaignState{
  const variable=c.rules?.template==='dispatch';
  if(c.activeContractId||!Number.isInteger(slot)||slot<0||slot>c.squadIds.length||slot>=(variable?MAX_DEPLOYMENT_SIZE:4)||!variable&&slot>=c.squadIds.length)return c;
- if(!c.operators.some(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired'&&(!variable||o.recoveryDays===0)))return c;
+ if(!c.operators.some(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired'&&(!variable||canDeployPersonnel(o))))return c;
  const squads=[...c.squadIds],oldIndex=squads.indexOf(id);
  if(oldIndex===slot||slot===squads.length&&oldIndex>=0)return c;
  if(oldIndex>=0)squads[oldIndex]=squads[slot];
@@ -996,7 +1005,7 @@ export function campaignRecruitCost(c:CampaignState):number{
 export function campaignRecruitBlock(c:CampaignState):string|null{
  if(c.activeContractId)return 'Deployment committed';
  if(c.operators.length>=32)return 'Career archive capacity reached';
- if(c.operators.filter(o=>o.status!=='lost'&&o.status!=='retired').length>=8)return 'Active roster full';
+ if(c.operators.filter(o=>o.status!=='lost'&&o.status!=='retired').length>=rosterCapacity(c))return 'Active roster full';
  if(campaignCatalogStockAtCapacity(c))return 'Weapon inventory at capacity';
  if(!canSpend(c,campaignRecruitCost(c)))return 'Insufficient funds';
  return null;
@@ -1281,7 +1290,7 @@ export function equipCampaignOwnedPreset(c:CampaignState,id:string,presetId:stri
 export function retireOperator(c:CampaignState,id:string):CampaignState{
  if(c.activeContractId||c.squadIds.includes(id))return c;
  const available=c.operators.filter(o=>o.status==='available'||o.status==='reserve');
- if(available.length<=4)return c;
+ if(available.length<=(c.rules?.template==='dispatch'?1:4))return c;
  const o=available.find(m=>m.id===id);
  if(!o)return c;
  const normalized=synchronizeIssuedCatalogBodies(c);
