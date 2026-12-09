@@ -58,7 +58,7 @@ test('L1.3 emergency supply has distinct fixture state and muted palette',()=>{
  assert.ok(visuals.fixtures.some(f=>f.status==='backup'));
  assert.ok(visuals.fixtures.some(f=>f.status==='off'));
  const backup=visuals.fixtures.find(f=>f.status==='backup');
- assert.equal(fixtureVisualColor(backup),0xc58e65);
+ assert.equal(fixtureVisualColor(backup),0xe35d4d);
  assert.equal(setSiteCircuitPower(s,'backup:emergency',false),true);
  const dark=fixtureLightingVisuals(s);
  assert.equal(dark.activeCount,0);

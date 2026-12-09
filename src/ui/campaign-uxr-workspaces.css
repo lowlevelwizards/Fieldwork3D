@@ -1045,3 +1045,22 @@
 .campaign-ce-return .campaign-return-person{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:7px;min-height:44px}
 .campaign-return-person small{color:#e0b47c;font-size:11px}
 .campaign-return-person strong{overflow-wrap:anywhere}
+
+/* OD closeout: keep frequently edited slots on the first screen; use
+ * progressive disclosure for bulkier choices and inventory quantities. */
+.campaign-quick-kit .campaign-kit-section{border-top:1px solid var(--fw-panel-border);margin:3px 0}
+.campaign-quick-kit .campaign-kit-section>summary{min-height:32px;display:flex;align-items:center;cursor:pointer;font-size:11px;font-weight:700;overflow-wrap:anywhere}
+.campaign-quick-kit .campaign-kit-section>summary::before{content:'›';margin-right:6px}
+.campaign-quick-kit .campaign-kit-section[open]>summary::before{content:'⌄'}
+@media(max-width:600px){
+ .campaign-cx-screen .campaign-quick-kit .campaign-kit-slot-grid{gap:3px}
+ .campaign-cx-screen .campaign-quick-kit .campaign-kit-slot-grid .campaign-kit-slot{min-height:44px;flex-direction:row;gap:3px;padding:3px;justify-content:flex-start;text-align:left}
+ .campaign-cx-screen .campaign-quick-kit .campaign-kit-icon{width:19px;height:19px}
+ .campaign-cx-screen .campaign-quick-kit .campaign-kit-slot-name{font-size:10px;line-height:1.1}
+ .campaign-cx-screen .campaign-quick-kit .campaign-kit-recommendation{margin:4px 0;padding:3px 5px}
+ .campaign-cx-screen .campaign-quick-kit .campaign-kit-recommendation small{display:none}
+ .campaign-cx-screen .campaign-quick-kit .campaign-kit-recommendation strong{font-size:11px}
+ .campaign-cx-screen .campaign-quick-kit .campaign-kit-recommendation>button{min-height:44px;font-size:10px;padding:3px 6px}
+ .campaign-cx-screen .campaign-quick-kit .campaign-quick-kit-quantities{margin:2px 0}
+ .campaign-cx-screen .campaign-quick-kit .campaign-quick-kit-quantities>summary{padding:5px 3px}
+}

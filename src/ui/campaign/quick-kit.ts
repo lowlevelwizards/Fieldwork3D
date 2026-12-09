@@ -157,7 +157,11 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
     {value:'light-compact',label:'Compact flashlight',hint:fitted?'Equipped':purchased===c?'Unavailable · mount, catalog, funds or stock limit':acquire?'Buy and fit · '+price+' CR':'Fit from HQ stock',
      disabled:current!=='light-compact'&&purchased===c}
    ],
-   onChange:value=>actions.equipAttachment?.(p.id,'light',value,value==='light-compact'&&acquire)
+   onChange:value=>{
+    const buying=value==='light-compact'&&acquire;
+    if(buying&&!window.confirm('Buy and fit compact flashlight for '+price+' CR?'))return;
+    actions.equipAttachment?.(p.id,'light',value,buying);
+   }
   }));
  }
  {
@@ -206,17 +210,25 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
    const action=node('button','campaign-quick-kit-refill',buy?'BUY & FIT · '+Math.max(0,c.funds-next.funds)+' CR':'FIT FROM HQ');
    action.type='button';action.disabled=locked;
    action.setAttribute('aria-label',(buy?'Buy and fit':'Fit')+' compact flashlight for '+p.callsign+(buy?' · '+Math.max(0,c.funds-next.funds)+' CR':''));
-   action.addEventListener('click',()=>actions.equipAttachment?.(p.id,'light','light-compact',buy));
+   action.addEventListener('click',()=>{
+    if(buy&&!window.confirm('Buy and fit compact flashlight for '+Math.max(0,c.funds-next.funds)+' CR?'))return;
+    actions.equipAttachment?.(p.id,'light','light-compact',buy);
+   });
    recommendation.append(copy,action);root.append(recommendation);
   }
  }
- if(actions.equipShield)root.append(createShieldEquipmentChoices(p.loadout.shield,{
+ if(actions.equipShield){
+  const protection=node('details','campaign-kit-section');
+  protection.dataset.campaignDetail='kit-protection:'+p.id;
+  protection.append(node('summary','','HANDHELD PROTECTION · '+(p.loadout.shield?.model??'None')));
+  protection.append(createShieldEquipmentChoices(p.loadout.shield,{
   locked,canChoose:model=>equipCampaignShield(c,p.id,model,actions.carryMode)!==c,
   choose:model=>actions.equipShield?.(p.id,model),
   choiceDetail:model=>{if(!model)return 'Return to HQ';if(p.loadout.shield?.model===model)return 'Issued · '+p.loadout.shield.condition+' condition';const stock=shieldStockSummary(c.inventory.shields??[],model);const q=quoteShieldExchange(p.loadout.shield,model,c.inventory.shields??[]);return stock.ready?stock.ready+' in HQ · next condition '+stock.nextCondition:stock.disabled?stock.disabled+' disabled in HQ · service required':q?'Purchase · '+q.cost+' CR':'Stock unavailable';},
   ...(actions.serviceShield&&shieldServiceCost(p.loadout.shield)>0?{service:{label:'Service shield · '+shieldServiceCost(p.loadout.shield)+' CR',enabled:canAffordCampaignPurchase(c,shieldServiceCost(p.loadout.shield))&&serviceCampaignShield(c,p.id)!==c,commit:()=>actions.serviceShield?.(p.id)}}:{})
  }));
- root.append(node('h3','campaign-kit-supply-heading','CARRIED SUPPLIES'));
+  root.append(protection);
+ }
  const inventory=p.loadout.fieldInventory??initialFieldInventory(p.loadout);
  const otherFlash=c.operators.filter(o=>o.id!==p.id&&c.squadIds.includes(o.id)).reduce((n,o)=>n+fieldQuantity(o.loadout.fieldInventory??initialFieldInventory(o.loadout),'flashbang'),0);
  const flashAvailable=Math.max(0,c.supplies.flash-otherFlash);
@@ -336,7 +348,10 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   medPanel.append(apply,status);quantityGrid.append(medPanel);
  }
  quantities.append(quantityGrid);
- root.append(supplies);
+ const supplyDetails=node('details','campaign-kit-section');
+ supplyDetails.dataset.campaignDetail='kit-supplies:'+p.id;
+ supplyDetails.append(node('summary','','CARRIED SUPPLIES · '+(p.magazine+p.reserve)+' RDS · '+fieldQuantity(inventory,'flashbang')+' FLASH'),supplies);
+ root.append(supplyDetails);
  if(actions.applyRoleRecipe){
   const recipes=node('details','campaign-quick-kit-quantities');recipes.append(node('summary','','OPTIONAL EQUIPMENT RECIPES'));
   for(const role of Object.keys(EQUIPMENT_ROLE_RECIPES) as EquipmentRoleRecipe[]){

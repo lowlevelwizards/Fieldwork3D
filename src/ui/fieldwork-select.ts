@@ -71,7 +71,7 @@ export function fieldworkSelect(args:{
   const current=entries.indexOf(document.activeElement as HTMLButtonElement);
   if(event.key==='ArrowDown'||event.key==='ArrowUp'){
    event.preventDefault();
-   entries[(current+(event.key==='ArrowDown'?1:-1)+entries.length)%entries.length]
+   entries[(current+(event.key==='ArrowDown'?(menu.classList.contains('fw-select-kit-drawer')?2:1):-(menu.classList.contains('fw-select-kit-drawer')?2:1))+entries.length)%entries.length]
     .focus({preventScroll:true});
   }
   if(event.key==='Home'||event.key==='End'){
