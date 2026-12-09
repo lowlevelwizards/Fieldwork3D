@@ -84,14 +84,19 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
  const locked=!!c.activeContractId||p.status==='lost'||p.status==='retired';
  const grid=node('div','campaign-quick-kit-grid campaign-kit-slot-grid');
  const supplies=node('div','campaign-quick-kit-grid campaign-kit-supply-grid');
- const field=(label:string,trigger:HTMLButtonElement)=>{
+ const lighting=node('details','campaign-kit-section');
+ lighting.dataset.campaignDetail='kit-lighting:'+p.id;
+ lighting.append(node('summary','','MORE LIGHTING OPTIONS'));
+ const lightGrid=node('div','campaign-quick-kit-grid campaign-kit-slot-grid');
+ lighting.append(lightGrid);
+ const field=(label:string,trigger:HTMLButtonElement,destination=grid)=>{
   const row=node('div','campaign-quick-kit-field');
   trigger.disabled=locked||trigger.disabled;
   trigger.classList.add('campaign-kit-slot');
   trigger.dataset.presentation='kit-tiles';
   const name=node('span','campaign-kit-slot-name',trigger.textContent??'');
   trigger.replaceChildren(kitSlotIcon(label),name);
-  row.append(node('small','',label),trigger);grid.append(row);
+  row.append(node('small','',label),trigger);destination.append(row);
  };
  const weaponName=campaignQuickWeaponLabel(c,p);
  const equipped={value:p.weaponSerialId??'current',label:weaponName,hint:'Equipped · '+equipmentRoleHint(p.weapon)};
@@ -182,7 +187,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
     {value:'on',label:'Portable flashlight',hint:portable?'Equipped':candidate===c?'Unavailable · catalog or carry limit':'Replaces utility tool',disabled:!portable&&candidate===c}
    ],
    onChange:value=>{if((value==='on')!==portable)actions.equipGear(p.id,'utility',value==='on'?'utility-light':'utility-none');}
-  }));
+  }),lightGrid);
  }
  if(actions.equipNightVision){
   const current=issuedNightVision(p.loadout)??'none';
@@ -202,7 +207,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
    const fix= node('button','campaign-quick-kit-refill','Fit NVG bracket');
    fix.type='button';fix.disabled=locked||equipCampaignNightVision(c,p.id,current,actions.carryMode)===c;
    fix.addEventListener('click',()=>actions.equipNightVision?.(p.id,current));
-   field('NVG MOUNT',fix);
+   field('NVG MOUNT',fix,lightGrid);
   }
  }
  root.append(grid);
@@ -221,9 +226,10 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
     if(buy&&!await confirmFieldworkAction({title:'Buy compact flashlight?',message:Math.max(0,c.funds-next.funds)+' CR · Fit to current weapon.',confirmLabel:'BUY & FIT'}))return;
     actions.equipAttachment?.(p.id,'light','light-compact',buy);
    });
-   recommendation.append(copy,action);root.append(recommendation);
+   recommendation.append(copy,action);lighting.append(recommendation);
   }
  }
+ root.append(lighting);
  if(actions.equipShield){
   const protection=node('details','campaign-kit-section');
   protection.dataset.campaignDetail='kit-protection:'+p.id;

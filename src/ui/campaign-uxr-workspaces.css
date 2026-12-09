@@ -1075,3 +1075,15 @@
 /* Reinforcements reuse the four-column portrait rail and wrap only when needed. */
 .campaign-cx-screen .campaign-assignment-slots:has(>.campaign-uxr-slot:nth-child(5)){display:flex;overflow-x:auto;gap:5px;scroll-snap-type:x proximity}
 .campaign-cx-screen .campaign-assignment-slots:has(>.campaign-uxr-slot:nth-child(5))>.campaign-uxr-slot{flex:0 0 calc((100% - 15px)/4);min-width:0;scroll-snap-align:start}
+
+/* Common eight slots occupy two rows on standard phone widths; deeper
+ * lighting compatibility, portable lights and purchase guidance remain accessible. */
+@media(min-width:375px) and (max-width:600px){
+ .campaign-cx-screen .campaign-quick-kit>.campaign-kit-slot-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+ .campaign-cx-screen .campaign-quick-kit>.campaign-kit-slot-grid .campaign-kit-slot{flex-direction:column;justify-content:center;text-align:center;gap:1px;padding:2px;min-height:44px}
+ .campaign-cx-screen .campaign-quick-kit>.campaign-kit-slot-grid .campaign-kit-icon{height:15px;width:15px}
+ .campaign-cx-screen .campaign-quick-kit>.campaign-kit-slot-grid .campaign-quick-kit-field>small{font-size:8px;letter-spacing:0;white-space:normal}
+ .campaign-cx-screen .campaign-quick-kit>.campaign-kit-slot-grid .campaign-kit-slot-name{font-size:10px;line-height:1.05}
+ .campaign-cx-screen .campaign-quick-kit>.campaign-kit-section>summary{min-height:32px}
+ .campaign-cx-screen .campaign-person-integrated .campaign-operator-equipment{margin:0;padding:0}
+}
