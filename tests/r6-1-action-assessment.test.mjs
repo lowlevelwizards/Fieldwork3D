@@ -19,7 +19,7 @@ test('R6.1 registry exhaustively classifies current interaction subtypes includi
  assert.deepEqual(Object.keys(TACTICAL_ACTION_MODALITY).sort(),interactions.sort());
  const categories=Object.values(TACTICAL_ACTION_MODALITY);
  assert.equal(categories.filter(x=>x==='voice').length,10);
- assert.equal(categories.filter(x=>x==='person-contact').length,5);
+ assert.equal(categories.filter(x=>x==='person-contact').length,6);
  const objectActions=['push','open-window','close-window','break-window',
   'secure-firearm','shield-control','power-on','power-off','open-covering','close-covering',
   'half-covering','tilt-covering','untilt-covering','lock-covering','unlock-covering'];
@@ -36,7 +36,7 @@ test('R6.1 registry exhaustively classifies current interaction subtypes includi
   assert.equal(assessTacticalAction(base(action)).needsContact,false);
  }
  for(const action of ['restrain-civilian','restrain-suspect',
-   'secure-civilian','search-suspect'])
+   'secure-civilian','search-suspect','push-suspect'])
   assert.equal(assessTacticalAction(base(action)).needsContact,true);
 });
 test('R6.1 verdict preserves exact boundary and rejects missing or invalid reach',()=>{
