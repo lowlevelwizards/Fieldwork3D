@@ -632,7 +632,7 @@ export function createTacticalPaletteController(config:{
   }
   const toggleTreatment=()=>{
     if(context.hidden)return;
-    treatmentExpanded=!treatmentExpanded;actionSignature='';
+    treatmentExpanded=!treatmentExpanded;if(treatmentExpanded)personExpanded=true;actionSignature='';
   };
   const closeTreatment=()=>{
     treatmentExpanded=false;actionSignature='';
