@@ -1,3 +1,4 @@
+import {groupMembers,planGroupOrder,type TacticalGroup,type GroupOrder} from '../breach-group-orders.ts';
 /** Tactical HUD presentation, guidance, LOOK/WATCH arming and feedback.
  * Takes authored orders and player-visible data as input; game modules remain
  * the only authority for command feasibility and execution.
@@ -789,6 +790,16 @@ export function createTacticalHudController(
     });
   }
   for(const card of ui.reinforcements)renderOperatorCard({state,replaying,selected,id:card.id,actor:friendly.find(a=>a.id===card.id),peers:friendly,button:card.button,hp:card.hp,ammo:card.ammo,paintAccent:paintOperatorAccent});
+  const groupPanel=ui.tacticalHud.querySelector<HTMLElement>('.field-group-orders');
+  if(groupPanel){
+   groupPanel.hidden=replaying||friendly.length<2;
+   for(const button of groupPanel.querySelectorAll<HTMLButtonElement>('[data-group-scope]')){
+    const group=button.dataset.groupScope as TacticalGroup;
+    button.disabled=groupMembers(state,group).length===0;
+   }
+   const scope=(groupPanel.dataset.scope??'all') as TacticalGroup;
+   for(const button of groupPanel.querySelectorAll<HTMLButtonElement>('[data-group-order]'))button.disabled=state.phase!=='planning'||groupMembers(state,scope).length<(button.dataset.groupOrder==='sync'?2:1);
+  }
   // Show the site as a place, not as a raw procedural generation dump.
   siteHeader=mounted('.ident strong',siteHeader);
   siteSubheading=mounted('.ident small',siteSubheading);
@@ -984,6 +995,20 @@ fieldLightButton.addEventListener('click',()=>{
 // and on touch without opening the unrelated mission settings dialog.
 const tacticalBar=port.ui.tacticalHud.querySelector<HTMLElement>('.bar');
 const actionCluster=tacticalBar?.querySelector('.actions');
+const groupPanel=document.createElement('details');groupPanel.className='field-group-orders';groupPanel.hidden=true;groupPanel.dataset.scope='all';
+const groupSummary=document.createElement('summary');groupSummary.textContent='GROUP';groupPanel.append(groupSummary);
+const groupMenu=document.createElement('div');groupMenu.className='field-group-menu';groupPanel.append(groupMenu);
+for(const [scope,label] of [['all','ALL'],['alpha','ALPHA · 1–4'],['bravo','BRAVO · 5–8']] as const){
+ const button=document.createElement('button');button.type='button';button.textContent=label;button.dataset.groupScope=scope;button.setAttribute('aria-pressed',String(scope==='all'));
+ button.addEventListener('click',()=>{if(port.replaying)return;groupPanel.dataset.scope=scope;
+  groupSummary.textContent=scope.toUpperCase();for(const b of groupMenu.querySelectorAll<HTMLButtonElement>('[data-group-scope]'))b.setAttribute('aria-pressed',String(b===button));port.updateHud();});groupMenu.append(button);
+}
+for(const [order,label] of [['wait','WAIT 1s'],['reload','RELOAD'],['sync','SYNC']] as const){
+ const button=document.createElement('button');button.type='button';button.textContent=label;button.dataset.groupOrder=order;
+ button.addEventListener('click',()=>{if(port.replaying)return;const scope=groupPanel.dataset.scope as TacticalGroup;
+  if(planGroupOrder(port.state,scope,order as GroupOrder)){port.showUiHelp(scope.toUpperCase()+' · '+label+' QUEUED',2200);groupPanel.open=false;}port.updateHud();});groupMenu.append(button);
+}
+if(actionCluster)actionCluster.before(groupPanel);else tacticalBar?.append(groupPanel);
 if(actionCluster)actionCluster.before(fieldLightButton);
 else tacticalBar?.append(fieldLightButton);
 nvgButton=document.createElement('button');
@@ -1294,6 +1319,10 @@ port.ui.contact.addEventListener('click',()=>{toggleContactRule(port.state,port.
      if(e.code==='Digit2')config.selectUnit('moss');
      if(e.code==='Digit3')config.selectUnit('ash');
      if(e.code==='Digit4')config.selectUnit('vale');
+     if(e.code==='Digit5')config.selectUnit('kite');
+     if(e.code==='Digit6')config.selectUnit('piper');
+     if(e.code==='Digit7')config.selectUnit('juno');
+     if(e.code==='Digit8')config.selectUnit('ember');
      if(e.code==='KeyN'&&!e.repeat&&!e.ctrlKey&&!e.metaKey){
        const nvg=config.ui.tacticalHud.querySelector<HTMLButtonElement>(
          '.field-nvg-control');

@@ -1087,3 +1087,7 @@
  .campaign-cx-screen .campaign-quick-kit>.campaign-kit-section>summary{min-height:32px}
  .campaign-cx-screen .campaign-person-integrated .campaign-operator-equipment{margin:0;padding:0}
 }
+
+/* Roster actions belong in personnel disclosure rather than expanding the
+ * primary preparation sheet. The main studio/reassign row stays compact. */
+@media(max-width:640px){.campaign-cx-screen .campaign-person-integrated .campaign-person-actions{flex-wrap:nowrap}.campaign-cx-screen .campaign-person-integrated .campaign-person-actions>button.campaign-primary{flex:2}.campaign-cx-screen .campaign-person-integrated .campaign-person-actions>button{font-size:10px;min-height:44px}.campaign-cx-screen .campaign-person-integrated .campaign-person-care{margin:0}}

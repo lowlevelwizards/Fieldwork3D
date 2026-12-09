@@ -961,7 +961,10 @@ export function assignOperatorToSlot(c:CampaignState,slot:number,id:string):Camp
   return sum+(member?fieldQuantity(member.loadout.fieldInventory??
    initialFieldInventory(member.loadout),'flashbang'):0);
  },0);
- if(reserved>c.supplies.flash)return c;
+ // Dispatch allocates actual consumables at launch; a stock shortage must
+ // never prevent assigning a ready person. Legacy campaigns retain their
+ // fixed-squad reservation policy.
+ if(!variable&&reserved>c.supplies.flash)return c;
  return {...c,squadIds:squads};
 }
 /** A smaller deployment leaves the operator and all issued equipment in HQ. */

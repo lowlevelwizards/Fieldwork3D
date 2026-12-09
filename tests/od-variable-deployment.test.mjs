@@ -13,3 +13,25 @@ test('OD9 generated deployment has actual distinct slots, safe staging and recor
   assert.equal(captureReplayManifest(s).actors.filter(a=>a.side==='blue').length,n);
  }
 });
+
+import {planGroupOrder,groupMembers} from '../src/breach-group-orders.ts';
+import {recommendedDeploymentStrength,deploymentFlashReservation} from '../src/campaign-deployment-readiness.ts';
+import {newDispatchPilotCampaign} from '../src/dispatch-campaign-starter.ts';
+test('OD-A group authoring scopes are explicit and preserve other plans',()=>{
+ const s=newSession(0,undefined,'floor-plan','small','hold',l1BaselineSite(),{},8);
+ assert.equal(groupMembers(s,'alpha').length,4);assert.equal(groupMembers(s,'bravo').length,4);
+ assert.equal(planGroupOrder(s,'bravo','wait'),true);
+ assert.ok(groupMembers(s,'alpha').every(a=>a.plan.length===0));
+ assert.ok(groupMembers(s,'bravo').every(a=>a.plan.at(-1).kind==='wait'));
+ assert.equal(planGroupOrder(s,'alpha','sync'),true);
+ const codes=groupMembers(s,'alpha').map(a=>a.plan.at(-1).syncCode);
+ assert.equal(new Set(codes).size,1);assert.ok(groupMembers(s,'bravo').every(a=>a.plan.length===1));
+ s.phase='running';assert.equal(planGroupOrder(s,'all','reload'),false);
+});
+test('OD-A disclosed strength recommendation is advisory and stock shortfall is explicit',()=>{
+ assert.equal(recommendedDeploymentStrength({scale:'small',risk:1,kind:'clear'}),2);
+ assert.equal(recommendedDeploymentStrength({scale:'expanded',risk:3,kind:'rescue'}),7);
+ const c=newDispatchPilotCampaign(503);
+ const q=deploymentFlashReservation({...c,supplies:{...c.supplies,flash:0}});
+ assert.equal(q.shortfall,q.requested);assert.equal(q.available,0);
+});

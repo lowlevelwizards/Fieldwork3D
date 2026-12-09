@@ -397,6 +397,9 @@ const campaignScreen=new CampaignScreen({
  chooseContract:(id)=>{
   const previous=model.campaign;
   if(!previous)return;
+  if(!campaignSquadPresent(previous)){
+   void showFieldworkNotice('Squad incomplete','Assign ready personnel or remove unavailable members before accepting an assignment.');return;
+  }
   const next=acceptContract(previous,id);
   if(next===previous)return;
   if(config.carryMode==='unified'){

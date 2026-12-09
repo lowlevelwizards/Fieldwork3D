@@ -1,3 +1,4 @@
+import {recommendedDeploymentStrength,deploymentFlashReservation} from './campaign-deployment-readiness.ts';
 import {memberCarriedPayload} from './equipment-carried-burden.ts';
 import {quoteCampaignKitApplication} from './campaign-state.ts';
 import {carriedEquipmentSummary} from './equipment-carried-burden.ts';
@@ -654,7 +655,7 @@ export class CampaignScreen{
      closeSlotPicker();
      this.handlers.assignSlot(slot,p.id);
     },'campaign-uxr-picker-choice');
-    choice.disabled=p.id===c.squadIds[slot]||slot===c.squadIds.length&&c.squadIds.includes(p.id);
+    choice.disabled=p.id===c.squadIds[slot]||slot===c.squadIds.length&&c.squadIds.includes(p.id)||p.recoveryDays>0;
     choice.setAttribute('aria-label','Assign '+p.callsign+' to slot '+(slot+1)+
      (p.recoveryDays>0?' · recovering':''));
     options.append(choice);
@@ -957,11 +958,12 @@ export class CampaignScreen{
      const change=button('REASSIGN SLOT',()=>showSlotPicker(slot));
      change.disabled=!!c.activeContractId;actions.append(change);
      if(this.handlers.removeDeploymentMember&&c.squadIds.length>1){
-      const remove=button('REMOVE FROM TEAM',()=>this.handlers.removeDeploymentMember?.(p.id));remove.disabled=!!c.activeContractId;actions.append(remove);
+      const remove=button('REMOVE FROM TEAM',()=>this.handlers.removeDeploymentMember?.(p.id));remove.disabled=!!c.activeContractId;careActions.append(remove);
+      if(!care.isConnected&&!tools.contains(care))tools.append(care);
      }
     }
-    if(this.handlers.removeDeploymentMember&&c.squadIds.length<8&&validOperators.some(o=>!c.squadIds.includes(o.id))){
-     const add=button('ADD TO TEAM',()=>showSlotPicker(c.squadIds.length));add.disabled=!!c.activeContractId;actions.append(add);
+    if(this.handlers.removeDeploymentMember&&c.squadIds.length<8&&slot<0&&p.recoveryDays===0){
+     const add=button('ADD TO TEAM',()=>this.handlers.assignSlot(c.squadIds.length,p.id));add.disabled=!!c.activeContractId;actions.append(add);
     }
    }else{
     // The same preparation projection is useful outside Dispatch, too.
@@ -3392,6 +3394,13 @@ export class CampaignScreen{
    if(prep.childElementCount)panel.append(prep);
   }
   const cautions:string[]=[];
+  if(dispatch){
+   const recommended=recommendedDeploymentStrength(contract);
+   roster.insertBefore(node('p','campaign-note','RECOMMENDED · '+recommended+' OPERATORS · '+assigned.length+' ASSIGNED'),roster.children[1]??null);
+   if(assigned.length<recommended)cautions.push('Below recommended team strength ('+recommended+'). Deployment is your choice.');
+   const flash=deploymentFlashReservation(campaign);
+   if(flash.shortfall)cautions.push('Requested flashbangs exceed current HQ stock by '+flash.shortfall+'. Actual issue is capped by available stock at deployment.');
+  }
   if(!dispatch&&assigned.length<4)cautions.push('Only '+assigned.length+' of 4 squad slots filled');
   if(assigned.some(p=>p.recoveryDays>0))cautions.push('Assigned operator still recovering');
   if(!campaignSquadPresent(campaign))cautions.push(
