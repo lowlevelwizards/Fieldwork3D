@@ -25,7 +25,7 @@ const kindRank:Record<TacticalPickKind,number>={
 /** Selection priority only breaks genuinely close geometric ties.
  * Selection history, hidden actors and world-unit proximity play no role. */
 export function resolveTacticalPick(
-  candidates:readonly TacticalPick[],selectedOwner:string,
+  candidates:readonly TacticalPick[],selectedOwner:string,focusedPerson?:string|null,
 ):TacticalPick|null{
   const direct=candidates.filter(c=>Number.isFinite(c.distancePx)&&
     c.distancePx<=c.corePx);
@@ -33,7 +33,7 @@ export function resolveTacticalPick(
     c.haloPx!==undefined&&Number.isFinite(c.distancePx)&&
     c.distancePx<=c.haloPx);
   if(!eligible.length)return null;
-  return [...eligible].sort((a,b)=>{
+  const ordered=[...eligible].sort((a,b)=>{
     // At an actual route crossing, the currently selected route retains
     // insertion rights. Tapping another route away from a crossing switches
     // selection only; it does not mutate the foreign plan.
@@ -60,7 +60,17 @@ export function resolveTacticalPick(
     const first=(a.owner??'')+':'+(a.nodeId??'')+':'+(a.doorId??'')+':'+(a.personId??'');
     const second=(b.owner??'')+':'+(b.nodeId??'')+':'+(b.doorId??'')+':'+(b.personId??'');
     return first.localeCompare(second);
-  })[0];
+  });
+  const first=ordered[0];
+  // Cycle only equally direct visible person hits; never steal an operator,
+  // door or order handle, and never jump to a more distant person.
+  if(first.kind==='person'&&focusedPerson){
+    const cluster=ordered.filter(c=>c.kind==='person'&&c.distancePx<=c.corePx&&
+      Math.abs(c.distancePx-first.distancePx)<=TIE_PX);
+    const index=cluster.findIndex(c=>c.personId===focusedPerson);
+    if(index>=0&&cluster.length>1)return cluster[(index+1)%cluster.length];
+  }
+  return first;
 }
 /** Distance to the actual projected visible door leaf, not a cluster of
  * broad circles that can swallow floor taps around a doorway. */
