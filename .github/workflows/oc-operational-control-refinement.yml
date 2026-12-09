@@ -13,11 +13,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
+      - run: npm install --no-audit --no-fund
       - run: >-
           node --experimental-strip-types --test
           tests/oc-operational-control-refinement.test.mjs
+          tests/oc-operations-consequences.test.mjs
           tests/oc-individual-extraction.test.mjs
           tests/cc-civilian-resolution.test.mjs
           tests/utility-ut8-context-presentation.test.mjs
