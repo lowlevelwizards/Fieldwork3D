@@ -191,9 +191,9 @@ export function createTacticalPaletteController(config:{
     const identity=(door?'door:'+door.id:node?'node:'+node.id:
       selectedWatch?'active-watch':'here')+'/'+selected+(personFocusId?'/person:'+personFocusId:'');
     if(treatmentScope!==identity){
-      treatmentScope=identity;treatmentExpanded=false;moreExpanded=false;personExpanded=!!personFocusId;
+      treatmentScope=identity;treatmentExpanded=!!personFocusId;moreExpanded=false;personExpanded=!!personFocusId;
     }
-    const patientActions:ContextAction[]=(treatmentExpanded||!!personFocusId&&personExpanded)&&
+    const patientActions:ContextAction[]=treatmentExpanded&&personExpanded&&
       actions.some(choice=>choice.id==='ctxTreat')?
       medicalChoices.map(patient=>({
         id:'ctxTreat:'+patient.id,
