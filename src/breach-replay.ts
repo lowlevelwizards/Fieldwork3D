@@ -90,7 +90,7 @@ export type ReplayActorFrame=ActorFrame & {
  suspectSearched?:boolean;
  escortLeaderId?:string|null;lastEscortRouteAt?:number;
  lastEscortCommandAt?:number;
- escortGoal?:Pt|null;
+ escortGoal?:Pt|null;escortApproachPoint?:Pt|null;
  /** F6: optional fixed-step clock of the authored active interaction.
   * Missing in older films means no credible mid-action hand retrieval. */
  actionTimer?:number;
@@ -129,6 +129,7 @@ export type CivilianFrame=Pick<CivilianActor,
     transportMode?:CivilianActor['transportMode'];
     /** Added in EQA3.9: old films omit them and use completed posture. */
     stateSince?:number;restrained?:boolean;medical?:CivilianActor['medical'];
+    downedAt?:number|null;deathAt?:number|null;orderedDown?:boolean;
     /** Civilian's own witnessed sensory direction, NEVER full enemy truth. */
     lastEvidenceAt?:number;threatEstimate?:Pt|null;
     /** Newer films preserve witnessed gunshot flinch timing. */
@@ -311,6 +312,7 @@ export function snapshot(s:Session,seenGround?:string[],
       suspectSearched:a.suspectSearched===true,
       escortLeaderId:a.escortLeaderId??null,
       escortGoal:a.escortGoal?position(a.escortGoal):null,
+       escortApproachPoint:a.escortApproachPoint?position(a.escortApproachPoint):null,
       lastEscortRouteAt:a.lastEscortRouteAt,
       lastEscortCommandAt:a.lastEscortCommandAt,
       defense:a.defense?position(a.defense):null,
@@ -326,6 +328,7 @@ export function snapshot(s:Session,seenGround?:string[],
       id:c.id,p:position(c.p),heading:c.heading,health:c.health,
       injuryStage:c.injuryStage,state:c.state,stateSince:c.stateSince,
       restrained:c.restrained===true,velocity:c.velocity,
+       downedAt:c.downedAt??null,deathAt:c.deathAt??null,orderedDown:c.orderedDown===true,
       ...(c.medical&&(c.medical.wounds.length||c.medical.bloodLoss)?{medical:copyMedicalCondition(c.medical)}:{}),
       lastEvidenceAt:c.lastEvidenceAt,lastFlinchAt:c.lastFlinchAt??-100,
       lastEvidenceId:c.lastEvidenceId,
@@ -663,11 +666,12 @@ export function applyReplayFrame(s:Session,f:ReplayFrame):void{
       suspectEscapeCooldownUntil:copy.suspectEscapeCooldownUntil??0,
       suspectEscapeGoal:copy.suspectEscapeGoal?position(copy.suspectEscapeGoal):null,
       suspectRearmedSecondary:copy.suspectRearmedSecondary===true,
-      restrained:copy.restrained===true,
+      restrained:copy.restrained===true,downedAt:copy.downedAt??null,deathAt:copy.deathAt??null,orderedDown:copy.orderedDown===true,directedMovement:undefined,
       lastCustodyAt:copy.lastCustodyAt,
       suspectSearched:copy.suspectSearched===true,
       escortLeaderId:copy.escortLeaderId??null,
       escortGoal:copy.escortGoal?position(copy.escortGoal):null,
+       escortApproachPoint:copy.escortApproachPoint?position(copy.escortApproachPoint):null,
       lastEscortRouteAt:copy.lastEscortRouteAt??-100,
       lastEscortCommandAt:copy.lastEscortCommandAt,
       actionTimer:copy.actionTimer??0,

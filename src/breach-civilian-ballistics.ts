@@ -64,7 +64,7 @@ export function applyCivilianGameInjury(actor:CivilianActor,now:number,shotId=Ma
  const stillFollowing=actor.health>0&&actor.following!==null;
  setCivilianState(actor,actor.health<=0?'incapacitated':
    stillFollowing?'escorted':'wounded',now);
- if(actor.health<=0)actor.following=null;
+ if(actor.health<=0){actor.following=null;actor.downedAt??=now;}
  actor.lastHitAt=now;
  return {before,after:actor.health,down:actor.health<=0};
 }

@@ -26,7 +26,7 @@ export function medicalTreatmentChoices(s:Session,actor:TeamActor,at:Pt):
  const world=sessionWorldGeometry(s);
  const choices:MedicalPatientChoice[]=[];
  const candidates:(TeamActor|CivilianActor)[]=[...team(s)];
- for(const person of s.civilians)if(person.medical?.wounds.length&&
+ for(const person of s.civilians)if(person.deathAt==null&&person.medical?.wounds.length&&
   (person.health<=0||['compliant','escorted','wounded'].includes(person.state))&&liveVisibility(s,person.p))candidates.push(person);
  for(const suspect of s.operators){
   if(suspect.side==='red'&&(suspect.health<=0||suspect.surrendered===true)&&

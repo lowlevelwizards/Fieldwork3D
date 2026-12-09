@@ -145,7 +145,7 @@ async function assessEstablishedCareer(page,name,mobile){
   if(tab==='logistics'){
    const stock=await page.locator('.campaign-logistics-stat strong')
     .allTextContents();
-   check(stock.length===4&&stock.slice(0,3).every(count=>count.trim()==='0'),
+   check(stock.length>=4&&stock.slice(0,3).every(count=>count.trim()==='0'),
     name+' exhausted reserves were not restored');
    check(await page.locator('.campaign-uxr-stock-button[aria-pressed="true"]').count()===1,
     name+' selected HQ resource is not identifiable');
@@ -428,10 +428,11 @@ async function assess(browser,{name,width,height,mobile}){
      name+' inline case browsing mutated the saved campaign');
    }
    if(tab==='logistics'){
-    check(await page.locator('.campaign-supply-asset').count()===4,name+' supply model targets missing');
-    check(await page.locator('.campaign-uxr-stock-button').count()===4,
+    const expectedStock=await page.evaluate(async()=>{const {FIELD_ITEMS}=await import('/src/equipment-field-inventory.ts');return 4+['smoke','frag','door-charge','chem-light'].filter(id=>FIELD_ITEMS[id].usable).length;});
+     check(await page.locator('.campaign-supply-asset').count()===expectedStock,name+' supply model targets missing');
+    check(await page.locator('.campaign-uxr-stock-button').count()===expectedStock,
      name+' four selectable HQ resources missing');
-    check(await page.locator('.campaign-supply-offer button').count()===4,
+    check(await page.locator('.campaign-supply-offer button').count()===expectedStock,
      name+' replenishment actions missing');
     const stockManagement=page.locator('details[data-campaign-detail="stock-management"]');
     if(await stockManagement.count()&&await stockManagement.getAttribute('open')===null)

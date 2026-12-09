@@ -71,6 +71,7 @@ export function sceneHandoverBlocker(s:Session,allowPaused=false):string|null{
    if(s.extractedCivilians?.some(c=>c.rescueTarget))return null;
    const person=s.civilians.find(c=>c.rescueTarget);
    if(person){
+     if(person.deathAt!=null)return 'RESCUE PERSON DECEASED';
      const transported=person.carriedById&&s.operators.some(a=>a.id===person.carriedById&&a.side==='blue'&&a.health>0&&a.carryingId===person.id);
      if(!transported&&!(person.health>0&&(person.state==='compliant'||person.state==='escorted')))return 'RESCUE PERSON NEEDS CUSTODY OR ASSISTANCE';
    }else if(!s.rescue)return 'RESCUE OBJECTIVE NOT SECURED';
@@ -88,13 +89,13 @@ export function commitCivilianExtractions(s:Session):CivilianActor[]{
  const departed:CivilianActor[]=[];
  for(const person of s.civilians){
    if(person.rescueTarget&&(s.missingRecoveryTargetId||s.mission!=='extract'))continue;
-   if(!inExtraction(s,person.p))continue;
+   if(person.deathAt!=null||!inExtraction(s,person.p))continue;
    const carrier=person.carriedById?s.operators.find(a=>a.id===person.carriedById&&a.side==='blue'&&a.health>0&&a.carryingId===person.id):undefined;
    if(person.carriedById){
      if(!carrier||!pairInExtraction(carrier.p,person.p,s.scenario.extract,EXTRACTION_RADIUS))continue;
      if(!releaseTransport(carrier,person))continue;
    }else if(person.health<=0||!(person.state==='escorted'||person.state==='compliant'))continue;
-   person.following=null;person.nav=[];person.goal=null;person.velocity=0;
+   person.following=null;person.directedMovement=undefined;person.nav=[];person.goal=null;person.velocity=0;
    if(person.rescueTarget&&s.rescue){s.rescue.following=null;s.rescue.p={...person.p};}
    departed.push(person);
  }

@@ -14,6 +14,7 @@ export type CivilianActor={
   heading:number;velocity:number;radius:number;
   health:number;injuryStage:number;state:CivilianState;
   medical?:MedicalCondition;
+  downedAt?:number|null;deathAt?:number|null;
   stateSince:number;fear:number;lastEvidenceAt:number;
   /** Timestamp of last actually witnessed immediate danger; render-only flinch. */
   lastFlinchAt?:number;

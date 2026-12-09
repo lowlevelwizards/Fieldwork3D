@@ -74,7 +74,7 @@ export function createMedicalOrderHandler(port:OrderExecutionPort){
        (a.side==='blue'&&o.side==='red'&&o.health<=0&&o.deathAt==null&&liveVisibility(s,o.p))||
        (a.carryingId===o.id&&o.carriedById===a.id)));
     const patient=friendly??civil;
-    if(!patient||patient===a||patient.health>0||
+    if(!patient||patient===a||patient.health>0||patient.deathAt!=null||
        (friendly&&captureVitalStatus(friendly)==='deceased')||
        (friendly&&friendly.side===a.side&&friendly.surrendered)){
       if(civil&&civil.carriedById===a.id)dropCivilianCustody(civil,a);
@@ -168,8 +168,8 @@ export function createMedicalOrderHandler(port:OrderExecutionPort){
   if(n.kind==='treat'){
     const armed=s.operators.find(o=>o.id===n.patientId&&
       (o.side===a.side||a.side==='blue'&&o.side==='red'&&(o.health<=0||o.surrendered===true)));
-    const civil=a.side==='blue'?s.civilians.find(c=>c.id===n.patientId&&
-      (c.health<=0||['compliant','escorted','wounded'].includes(c.state))):undefined;
+    const civil=a.side==='blue'?s.civilians.find(c=>c.id===n.patientId&&c.deathAt==null&&
+       (c.health<=0||['compliant','escorted','wounded'].includes(c.state))):undefined;
     const patient=armed??civil;
     const hostile=!!civil||!!armed&&armed.side!==a.side;
     const wound=patient?.medical?mostUrgentWound(patient.medical):undefined;

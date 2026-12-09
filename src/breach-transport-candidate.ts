@@ -27,7 +27,7 @@ export function nearestTransportCandidate(s:QueryState,
     id:friend.id,name:friend.name,kind:'squad'}});
  }
  for(const person of s.civilians){
-  if(person.health>0||!visible(person.p)||
+  if(person.health>0||person.deathAt!=null||!visible(person.p)||
      (person.carriedById&&person.carriedById!==operator.id))continue;
   const label=person.rescueTarget&&s.missingRecoveryTargetId?
     'MISSING OPERATOR':person.rescueTarget?'RESCUE PATIENT':'CIVILIAN CASUALTY';

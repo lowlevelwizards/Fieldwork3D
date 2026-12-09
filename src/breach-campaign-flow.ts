@@ -13,7 +13,7 @@ import {undoCampaignCarryGear,copyCampaignCarryLayout} from './campaign-state.ts
 import type {CampaignMode} from './breach-app-mode.ts';
 import {CampaignScreen} from './campaign-ui.ts';
 import {team,debrief,completeSceneHandover} from './breach-game.ts';
-import {handoverCareWarning} from './dispatch-handover-care.ts';
+import {handoverCareWarning,civilianHandoverCare} from './dispatch-handover-care.ts';
 import {requestWithdrawal,deployedTeam,requestIndividualExtraction,requestSceneHandover,sceneHandoverBlocker} from './breach-operation-outcomes.ts';
 import {installMissingPersonRecovery} from './breach-missing-recovery.ts';
 import {personnelMedicalCompetency} from './campaign-personnel.ts';
@@ -220,7 +220,7 @@ function recordCompletedOperation(){
   confirmingHandover=true;
   try{
    if(!await confirmFieldworkAction({title:'Hand over scene?',message:
-    'Support will assume responsibility for the secured scene and casualties. Unresolved custody and injuries remain in the report. You may continue searching instead.'+handoverCareWarning(state.operators),confirmLabel:'HAND OVER SCENE'}))return;
+    'Support will assume responsibility for the secured scene and casualties. Unresolved custody and injuries remain in the report. You may continue searching instead.'+handoverCareWarning(state.operators)+(civilianHandoverCare(state.civilians).some(r=>r.condition==='critical'||r.condition==='bleeding')?' Bleeding or critical civilians also need urgent medical attention.':''),confirmLabel:'HAND OVER SCENE'}))return;
    if(config.getSession()!==state||config.isReplaying()||config.getMode()!=='mission'||!requestSceneHandover(state)){
     showFieldworkActionFeedback('HANDOVER UNAVAILABLE — SCENE STATE CHANGED');return;
    }

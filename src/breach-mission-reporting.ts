@@ -197,6 +197,7 @@ export function debrief(s:Session){
     evacuatedCasualties:evacuated,
     shots,hits,civilianInjured,civilianDown,rescueStatus,
     civilianContact,rescueDisposition,
+    civilianDeceased:allCivilians.filter(c=>c.deathAt!=null).length,
     civilianExtracted:s.extractedCivilians?.length??0,
     personnelCustody:{
       suspectEscorted:allSuspects.filter(e=>e.health>0&&e.surrendered&&!!e.escortLeaderId&&!extractedSuspectIds.has(e.id)).length,

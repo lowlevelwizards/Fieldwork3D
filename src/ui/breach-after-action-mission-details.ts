@@ -86,8 +86,8 @@ export function renderStructuredMissionDetails(input:{
    ['SURRENDERED, NOT RESTRAINED',String(stats.suspectCloseout.unsecuredSurrenders)],
    ['CRITICAL',String(stats.suspectCloseout.critical)],
     ...(stats.handoverCare?.length?[
-      ['MEDICAL RESPONSE',String(stats.handoverCare.filter(r=>r.outcome==='medical-care'||r.outcome==='emergency-care').length)],
-      ['DIED BEFORE SUPPORT CARE',String(stats.handoverCare.filter(r=>r.outcome==='died-before-care').length)]
+      ['MEDICAL RESPONSE',String(stats.handoverCare.filter(r=>r.custody!=='civilian'&&(r.outcome==='medical-care'||r.outcome==='emergency-care')).length)],
+      ['DIED BEFORE SUPPORT CARE',String(stats.handoverCare.filter(r=>r.custody!=='civilian'&&r.outcome==='died-before-care').length)]
     ] as [string,string][]:[])
  ]));
  if(stats.optionalIntel.total>0)root.append(section('OPTIONAL INTELLIGENCE',[
@@ -194,7 +194,9 @@ export function renderStructuredMissionDetails(input:{
    ['SECURED · UNRESTRAINED',String(civilianContact.secured)],
    ['RESTRAINED WITH FLEX CUFFS',String(civilianContact.restrained)],
    ['ESCORTED',String(civilianContact.escorted)],
-    ['EXTRACTED',String(stats.civilianExtracted??0)]
+    ['EXTRACTED',String(stats.civilianExtracted??0)],
+    ['CONFIRMED DECEASED',String(stats.civilianDeceased)],
+    ['DIED BEFORE SUPPORT CARE',String(stats.handoverCare.filter(r=>r.custody==='civilian'&&r.outcome==='died-before-care').length)]
   ]));
  if(stats.type==='capture')root.append(section('CAPTURE TARGET · MEDICAL OUTCOME',[
    ['VITAL STATUS',stats.captureVitals.replaceAll('-',' ').toUpperCase()],
