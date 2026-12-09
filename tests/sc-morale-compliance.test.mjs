@@ -3,8 +3,12 @@ import assert from 'node:assert/strict';
 import {moraleResponse,challengeCompliance} from '../src/breach-ai-morale.ts';
 import {suspectMoraleContext,challengeSuspectDecision,commitSuspectSurrender} from '../src/breach-suspect-compliance.ts';
 import {newAwareness} from '../src/breach-awareness.ts';
-import {newSession,enemies} from '../src/breach-game.ts';
+import {newSession,enemies,team} from '../src/breach-game.ts';
 import {activateSite} from '../src/breach-core.ts';
+import {applyCloseContact,SUSPECT_PUSH_RANGE} from '../src/breach-close-contact.ts';
+import {nearestSuspectContext} from '../src/breach-personnel-context.ts';
+import {contextActionChoices} from '../src/ui/context-actions.ts';
+import {liveAudioCuesForEvent} from '../src/breach-audio-event-cues.ts';
 
 test('SC: healthy suspects may submit without changing their underlying morale',()=>{
  const ctx={perceivedPressure:.82,surprised:true,recentlySeenThreats:1};
@@ -61,5 +65,26 @@ test('SC: contextual decision reuses living surrender and existing event owner',
   assert.equal(a.surrendered,true);assert.ok(a.releasedWeaponId!=null);
   assert.equal(commitSuspectSurrender(s,a,()=>{},()=>{}),false);
   assert.deepEqual(events,['surrender']);
+ }finally{activateSite(null);}
+});
+
+test('SC-D: Push is contextual, range-limited, and cannot select a surrendered or concealed suspect',()=>{
+ const a=actor('b','blue',0,0),b=actor('r','red',SUSPECT_PUSH_RANGE-1,0);
+ const choice=(observed=true,clear=true)=>nearestSuspectContext([b],a,a.p,'push',()=>observed,()=>clear);
+ assert.equal(choice(),b);assert.equal(choice(false),null);assert.equal(choice(true,false),null);
+ b.p.x=SUSPECT_PUSH_RANGE+1;assert.equal(choice(),null);
+ b.p.x=10;b.surrendered=true;assert.equal(choice(),null);
+ const actions=contextActionChoices({door:false,node:false,flashRemaining:0,posture:'stand',pace:'walk',firePolicy:'hold',reserve:0,magazine:0,nearPushableSuspect:true});
+ assert.ok(actions.some(x=>x.id==='ctxPushSuspect'));
+});
+test('SC-E: existing semantic audio pipeline recognizes command, refusal and push',()=>{
+ assert.ok(liveAudioCuesForEvent('ROOK CHALLENGED GUARD').some(x=>x.id==='people.operator_contact'));
+ assert.ok(liveAudioCuesForEvent('GUARD REFUSED CHALLENGE').some(x=>x.id==='people.enemy_callout'));
+ assert.ok(liveAudioCuesForEvent('ROOK PUSHED GUARD').some(x=>x.id==='combat.melee'));
+});
+test('SC-D: contact action cannot push an incapacitated or surrendered target',()=>{
+ const s=newSession(0,4),a=team(s)[0],b=enemies(s)[0];
+ try{b.surrendered=true;const before={...b.p};assert.equal(applyCloseContact(s,a,b,()=>{}),false);assert.deepEqual(b.p,before);
+ b.surrendered=false;b.health=0;assert.equal(applyCloseContact(s,a,b,()=>{}),false);
  }finally{activateSite(null);}
 });
