@@ -15,7 +15,10 @@ export const SUPPLY_OFFERS={
 export type SupplyOfferKey=keyof typeof SUPPLY_OFFERS;
 export function supplyOfferQuote(c:CampaignState,key:SupplyOfferKey,unlimited:boolean){
  const offer=SUPPLY_OFFERS[key],current=c.supplies[key]??0;
- const cost=unlimited?0:offer.price;
+ // Provisional credit balance for the finite-reserve economy. Legacy offers
+ // remain unchanged. Replenishment should compete with equipment upgrades.
+ const modernPrices:Partial<Record<SupplyOfferKey,number>>={ammo:55,medical:85,flash:80,smoke:80,frag:95,'door-charge':95,'chem-light':35};
+ const cost=unlimited?0:c.equipmentEconomy?modernPrices[key]??offer.price:offer.price;
  const reason=c.activeContractId?'Unavailable during an active deployment':
   key in FIELD_ITEMS&&!FIELD_ITEMS[key as keyof typeof FIELD_ITEMS].usable?'Equipment not available':
   !Number.isSafeInteger(current)||current<0?'Invalid HQ stock':

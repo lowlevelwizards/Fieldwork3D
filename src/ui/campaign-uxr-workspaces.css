@@ -1100,3 +1100,9 @@
  .campaign-cx-screen .campaign-personnel-workspace .campaign-uxr-slot-avatar{height:clamp(44px,7dvh,62px)}
  .campaign-cx-screen .campaign-person-integrated .campaign-person-performance{margin:0}
 }
+
+.campaign-gear-budget{display:grid;gap:4px;padding:8px;border:1px solid var(--fw-panel-border);border-radius:5px;margin:6px 0}.campaign-gear-budget small{font-size:11px;color:var(--cx-muted)}.campaign-gear-search{min-height:44px;width:100%;box-sizing:border-box}.campaign-gear-stock-list{display:grid;gap:4px;max-height:360px;overflow-y:auto}.campaign-kit-preview{width:34px;height:24px;flex:none;display:grid;place-items:center}.campaign-kit-preview img{width:100%;height:100%;object-fit:contain}.campaign-kit-preview[data-portrait-state=ready] .campaign-kit-icon{display:none}
+
+.campaign-kit-performance{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:5px 0}.campaign-kit-performance-stat{display:grid;gap:3px;padding:5px;background:var(--fw-panel);border:1px solid var(--fw-panel-border);border-radius:4px}.campaign-kit-performance-stat small{font-size:10px;color:var(--cx-muted)}.campaign-kit-preview .campaign-asset-image{max-height:24px}.campaign-kit-preview{max-width:100%}
+
+.campaign-gear-stock-offer{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px;border-bottom:1px solid var(--fw-panel-border)}.campaign-gear-stock-offer button{min-height:44px;flex:none}
