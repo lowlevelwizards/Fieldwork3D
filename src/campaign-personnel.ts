@@ -1,3 +1,4 @@
+import {personnelReadiness} from './campaign-personnel-readiness.ts';
 /** Career attachment is an HQ projection, not a second simulation.
  * Stable personal descriptors are derived from persisted career aptitudes, not editable appearance.
  * Shared operations are cumulative, based only on settled career IDs. */
@@ -68,6 +69,7 @@ export function personnelStatus(o:CampaignOperator):string{
  if(o.confirmedDeathOperationId)return 'Deceased';
  if(o.status==='lost')return 'Missing · fate unconfirmed';
  if(o.status==='retired')return 'Retired';
+ if(personnelReadiness(o)==='restricted')return o.recoveryDays?'Restricted duty · '+o.recoveryDays+' days':'Restricted duty · lasting injury';
  if(o.recoveryDays>0)return 'Recovering · '+o.recoveryDays+' days';
  return 'Ready';
 }

@@ -1,3 +1,4 @@
+import {restrictedInjuryStage} from './campaign-personnel-readiness.ts';
 /** Pure campaign-to-session bridge. No screen, DOM, persistence or renderer imports. */
 import {initialArmorIntegrity} from './equipment-armor.ts';
 import {applyDeploymentInventory,limitDeployedFlashIssue,captureDeploymentInventory,applyCapturedDeploymentInventory,type DeploymentInventorySnapshot} from './equipment-deployment-snapshot.ts';
@@ -25,7 +26,11 @@ export function applyCampaignRosterToSession(session:Session,campaign:CampaignSt
    const protection=initialArmorIntegrity(m.loadout);
    a.armorIntegrity=Math.min(protection.torso,m.armorCondition.torso);
    a.helmetIntegrity=Math.min(protection.head,m.armorCondition.head);
-   if(m.recoveryDays>0&&m.injuries>0){
+   if(campaign.rules?.template==='dispatch'){
+    const stage=restrictedInjuryStage(m);
+    if(stage){a.injuryStage=Math.max(a.injuryStage,stage);a.health=Math.min(a.health,4-stage);}
+    if(m.aftercare?.lasting)a.skills={...a.skills,handling:Math.max(.2,a.skills.handling*.92)};
+   }else if(m.recoveryDays>0&&m.injuries>0){
     a.injuryStage=Math.max(a.injuryStage,Math.min(2,m.injuries));
     a.health=Math.min(a.health,4-a.injuryStage);
    }

@@ -164,6 +164,7 @@ function recordCompletedOperation(){
     performance:members.map(a=>({
      id:careerId(a.id),shots:a.shots,hits:a.hits,pointShots:a.pointShots,
      aimedShots:a.aimedShots,longHits:a.longHits,injuryStage:a.injuryStage,
+     newInjuryStage:a.medical.wounds.length?a.injuryStage:0,
      survived:a.health>0,magazine:a.magazine,reserve:a.reserve,
      armorIntegrity:a.armorIntegrity,helmetIntegrity:a.helmetIntegrity,
      spareMagazines:a.spareMagazines.map(m=>({...m})),
@@ -405,7 +406,7 @@ const campaignScreen=new CampaignScreen({
   const previous=model.campaign;
   if(!previous)return;
   if(!campaignSquadPresent(previous)){
-   void showFieldworkNotice('Squad incomplete','Assign ready personnel or remove unavailable members before accepting an assignment.');return;
+   void showFieldworkNotice('Squad incomplete','Assign fit or restricted-duty personnel, or remove unavailable members before accepting an assignment.');return;
   }
   const next=acceptContract(previous,id);
   if(next===previous)return;
@@ -454,8 +455,12 @@ const campaignScreen=new CampaignScreen({
   if(!await confirmFieldworkAction({title:'Stand down for one day?',message:'The team will recover for one day. '+(emergency?emergency+' emergency response'+(emergency===1?'':'s')+' will expire. ':expiring.length?expiring.length+' assignment(s) will expire. ':'')+'No operation is completed or rewarded.',confirmLabel:'ADVANCE ONE DAY'}))return;
   applyVisibleCampaignAction(standDownCampaignDay,'One day elapsed · recovery advanced');
  },
- treat:(id)=>applyVisibleCampaignAction(c=>treatOperator(c,id),
-  'Treatment completed · recovery time reduced'),
+ treat:async(id)=>{
+  const before=model.campaign;if(!before)return;
+  if(before.rules?.template==='dispatch'&&!await confirmFieldworkAction({title:'Arrange follow-up care?',message:'90 CR in standard economy · reduces recovery by one day, once per injury episode. Does not erase lasting limitations.',confirmLabel:'ARRANGE CARE'}))return;
+  if(model.campaign!==before)return;
+  applyVisibleCampaignAction(c=>treatOperator(c,id),'Treatment completed · recovery time reduced');
+ },
  recruit:()=>applyVisibleCampaignAction(hireRecruit,'New operator joined the roster'),
  assignSlot:(slot,id)=>applyVisibleCampaignAction(
   c=>assignOperatorToSlot(c,slot,id),'Deployment squad updated'),
@@ -551,7 +556,7 @@ function deployCampaignContract(){
  if(!model.campaign?.activeContractId)return;
  if(!campaignSquadPresent(model.campaign)){
   void showFieldworkNotice('Squad incomplete',
-   'Missing, retired, or recovering personnel cannot deploy. Assign ready personnel or reduce the deployment team.');
+   'Unavailable personnel cannot deploy. Assign fit or medically cleared restricted-duty personnel, or reduce the deployment team.');
   showCampaignHome();return;
  }
  if(config.carryMode==='unified'){

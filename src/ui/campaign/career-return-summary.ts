@@ -1,3 +1,4 @@
+import {readinessLabel} from '../../campaign-personnel-readiness.ts';
 /** CE8: read-only career return summary; never settle or award a result. */
 import type {CampaignState,Contract} from '../../campaign-state.ts';
 import {campaignIncidentView} from '../../dispatch-incident-view.ts';
@@ -27,7 +28,8 @@ export function projectCareerReturn(c:CampaignState){
    k.id.startsWith('cg-root-'+(report.day+1)+'-')&&k.status==='available'&&k.deadline>=c.day)
    .map(k=>({id:k.id,title:caseTitle(k)})),
   evidence,discoveredLeads:graphRecoveredLeads(c,report),standingDelta:report.dispatchCareer?.standingDelta??null,
-  recovering:recovering.map(o=>({id:o.id,name:o.callsign,days:o.recoveryDays})),
+  recovering:recovering.map(o=>({id:o.id,name:o.callsign,days:o.recoveryDays,label:readinessLabel(o,c.rules?.template==='dispatch')})),
+  dutyEvents:c.journal.filter(e=>e.day>=report.day&&['return-to-duty','restricted-duty','medical-unavailable','lasting-injury'].includes(e.kind)).slice(-8).map(e=>({name:c.operators.find(o=>o.id===e.operatorId)?.callsign??e.operatorId,detail:e.detail})),
   missing:missing.map(o=>({id:o.id,name:o.callsign})),
   deceased:deceased.map(o=>({id:o.id,name:o.serviceName??o.callsign})),
   linked:linked.map(k=>({id:k.id,title:caseTitle(k),deadline:k.deadline,

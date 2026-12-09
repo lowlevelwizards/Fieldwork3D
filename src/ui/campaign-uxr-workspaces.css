@@ -1106,3 +1106,6 @@
 .campaign-kit-performance{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:5px 0}.campaign-kit-performance-stat{display:grid;gap:3px;padding:5px;background:var(--fw-panel);border:1px solid var(--fw-panel-border);border-radius:4px}.campaign-kit-performance-stat small{font-size:10px;color:var(--cx-muted)}.campaign-kit-preview .campaign-asset-image{max-height:24px}.campaign-kit-preview{max-width:100%}
 
 .campaign-gear-stock-offer{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px;border-bottom:1px solid var(--fw-panel-border)}.campaign-gear-stock-offer button{min-height:44px;flex:none}
+
+/* OD-D: distinguish medically cleared restricted duty from unavailable recovery. */
+[data-readiness=restricted]{--campaign-readiness-color:#ceb779;border-color:#a88c54!important}[data-readiness=restricted] .campaign-uxr-slot-recovering,[data-readiness=restricted] .campaign-uxr-slot-top span:last-child{color:#ceb779}.campaign-person-care-actions>.campaign-note{grid-column:1/-1}

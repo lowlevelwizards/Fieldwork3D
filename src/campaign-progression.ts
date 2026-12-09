@@ -8,6 +8,8 @@ import {fitMagazineInventory} from './arsenal/live-magazine-capacity.ts';
 export type OperatorPerformance={
  id:string;shots:number;hits:number;pointShots:number;aimedShots:number;
  longHits:number;injuryStage:number;survived:boolean;
+ /** Actual new field wounds, excluding a pre-existing restricted-duty stage. */
+ newInjuryStage?:number;
  magazine:number;reserve:number;
  spareMagazines?:MagazineItem[];loadedMagazineId?:string;
  armorIntegrity?:number;helmetIntegrity?:number;
