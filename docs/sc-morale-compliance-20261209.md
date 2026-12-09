@@ -11,5 +11,10 @@ Base: 53140699. Extend the existing morale, command, reaction, weapon handling, 
 - Existing NPC challenge label becomes COMMAND. Existing surrender, weapon release, escape, rearm, restraint, escort and scoring authorities remain unchanged.
 - Debug disclosure and deterministic regression tests.
 
-## Remaining acceptance and scope
-CI typecheck, full test suite, build, paired-seed behavior/performance, and real mobile playtest must be reviewed before merge. Validate close-contact target selection and push feel; no explicit player-authored melee action is added in this branch. Existing reaction and surrender animations are reused, not expanded; dedicated gesture/voice assets and NPC action folder polish remain follow-ups. No claim of device performance or deployment without evidence.
+## Closeout additions
+- Authored PUSH uses the same physical-contact owner as automatic separation, existing PERSON folder, target selection, plan, execution and action registry. Reuses existing contact animation and replay pose facts.
+- Commands, refusals and contact use existing semantic audio cues; these are not new recorded voice assets.
+- Additional context, contact, audio and registry regressions; focused suite routed through existing Step 4 CI.
+
+## Release gate evidence
+At bfc0b61, production build, Step 4 human behavior, custody, door and several other targeted suites passed. Operational control run 48430800046 failed phone Personnel height (774/692); D2.6 run 48430799975 failed exact parity across all ten workloads, including quiet workloads. Do not approve that broad delta without field-level evidence or weaken existing gates. New head requires revalidation. Dedicated hesitation/command animation and new voice assets remain unimplemented; real mobile gameplay, paired performance and production deployment are not verified.
