@@ -11,7 +11,7 @@ import {replenishCampaignFieldPieces}
 import {undoCampaignCarryGear,copyCampaignCarryLayout} from './campaign-state.ts';
 import type {CampaignMode} from './breach-app-mode.ts';
 import {CampaignScreen} from './campaign-ui.ts';
-import {team,debrief,completeSceneHandover} from './breach-game.ts';
+import {debrief,completeSceneHandover} from './breach-game.ts';
 import {handoverCareWarning,civilianHandoverCare} from './dispatch-handover-care.ts';
 import {requestWithdrawal,deployedTeam,requestIndividualExtraction,requestSceneHandover,sceneHandoverBlocker,sceneSecurityAssessment} from './breach-operation-outcomes.ts';
 import {presentActor,presentCivilian} from './rendering/breach-3d-disclosure-presenter.ts';
