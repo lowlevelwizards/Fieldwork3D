@@ -17,7 +17,7 @@ export type ContextOptions={door:boolean;node:boolean;flashRemaining:number;smok
   coveringActions?:readonly ContextAction[];
   treatTargetName?:string;treatCaptureTarget?:boolean;
   nearCivilian?:boolean;escortableCivilian?:boolean;
-  stopFollowingCivilian?:boolean;evacuateCivilian?:boolean;approachCivilian?:boolean;downCivilian?:boolean;
+  stopFollowingCivilian?:boolean;evacuateCivilian?:boolean;approachCivilian?:boolean;downCivilian?:boolean;reassureCivilian?:boolean;unrestrainCivilian?:boolean;
   nearRestrainableCivilian?:boolean;restraintsRemaining?:number;
   nearSuspect?:boolean;nearRestrainableSuspect?:boolean;
   nearSearchableSuspect?:boolean;nearDroppedFirearm?:boolean;
@@ -108,10 +108,12 @@ export function contextActionChoices(o:ContextOptions):ContextAction[]{
     ...(o.nearApproachableSuspect?[{id:'ctxApproachSuspect',label:'COME HERE',group:'primary' as const,title:'Tell surrendered person to approach and then hold'}]:[]),
      ...(o.nearFollowingSuspect?[{id:'ctxStopEscortSuspect',label:o.stopFollowingCivilian?'SUSPECT STAY':'STAY HERE',
       group:'primary' as const,title:'Tell a following suspect to stop and hold their actual position'}]:[]),
-    ...(o.nearCivilian?[{id:'ctxSecureCivilian',label:'REASSURE',
+    ...(o.nearCivilian?[{id:'ctxSecureCivilian',label:'SECURE PERSON',
       group:'primary' as const,
       title:'Reassure the person and ask them to stay; this does not restrain or start an escort'}]:[]),
-    ...(o.nearRestrainableCivilian?
+    ...(o.reassureCivilian?[{id:'ctxReassureCivilian',label:'REASSURE',group:'primary' as const,title:'Reduce fear without changing existing orders'}]:[]),
+     ...(o.unrestrainCivilian?[{id:'ctxUnrestrainCivilian',label:'REMOVE CUFFS',group:'primary' as const,title:'Physically release civilian restraints'}]:[]),
+     ...(o.nearRestrainableCivilian?
       [{id:'ctxRestrainCivilian',label:'RESTRAIN',
         group:'primary' as const,
         title:'Physically restrain this compliant person; no consumable required'}]:[]),

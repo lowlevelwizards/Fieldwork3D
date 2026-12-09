@@ -21,7 +21,7 @@ export const TACTICAL_ACTION_MODALITY:Readonly<Record<TacticalInteraction,Action
  'secure-civilian':'person-contact',
  'follow-civilian':'voice',
  'stop-following-civilian':'voice',
- 'evacuate-civilian':'voice','approach-civilian':'voice','down-civilian':'voice',
+ 'evacuate-civilian':'voice','approach-civilian':'voice','down-civilian':'voice','reassure-civilian':'voice','unrestrain-civilian':'person-contact',
  'restrain-civilian':'person-contact',
  'release-civilian':'release',
  'release-capture-target':'release',

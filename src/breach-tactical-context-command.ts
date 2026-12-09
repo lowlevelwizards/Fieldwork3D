@@ -167,11 +167,13 @@ export function dispatchTacticalContextCommand(input:{
   case 'ctxEvacuateCivilian':
    case 'ctxApproachCivilian':
    case 'ctxDownCivilian':
+   case 'ctxReassureCivilian':
+   case 'ctxUnrestrainCivilian':
    case 'ctxStopFollowingCivilian':
   case 'ctxRestrainCivilian':{
    const mode=action==='ctxSecureCivilian'?'secure':
      action==='ctxFollowCivilian'?'follow':
-     action==='ctxStopFollowingCivilian'?'stop-following':action==='ctxEvacuateCivilian'?'evacuate':action==='ctxApproachCivilian'?'approach':action==='ctxDownCivilian'?'down':'restrain';
+     action==='ctxStopFollowingCivilian'?'stop-following':action==='ctxEvacuateCivilian'?'evacuate':action==='ctxApproachCivilian'?'approach':action==='ctxDownCivilian'?'down':action==='ctxReassureCivilian'?'reassure':action==='ctxUnrestrainCivilian'?'unrestrain':'restrain';
    const civ=nearestContextCivilian(focusedCivilians,finalPoint(a),
      mode,state.mission,p=>liveVisibility(state,p),
      (from,to,person)=>sweptBodyClear(from,to,state.doors,

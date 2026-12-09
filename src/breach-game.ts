@@ -1498,7 +1498,7 @@ export function planCasualtyPickup(s:Session,id:string,patientId:string,
  const a=party(s,id),subject=s.operators.find(o=>o.id===patientId),
   civil=s.civilians.find(c=>c.id===patientId),patient=subject??civil;
  if(!a||!patient||patient===a||!canEdit(s)||a.health<=0||a.carryingId||
-    a.plan.some(n=>n.kind==='evacuate')||patient.health>0||patient.carriedById||
+    a.plan.some(n=>n.kind==='evacuate')||patient.health>0||patient.deathAt!=null||patient.carriedById||
     subject&&captureVitalStatus(subject)==='deceased'||
     subject&&subject.side!==a.side&&!liveVisibility(s,subject.p)||
     civil&&!liveVisibility(s,civil.p))return false;
@@ -1544,7 +1544,7 @@ export function planMedicalTreatment(s:Session,id:string,patientId:string,
   civil=s.civilians.find(c=>c.id===patientId),patient=armed??civil;
  const captive=!!a&&!!armed&&a.side==='blue'&&armed.side==='red'&&
    (armed.health<=0||armed.surrendered===true)&&captureVitalStatus(armed)!=='deceased'&&liveVisibility(s,armed.p);
- if(!a||a.health<=0||!patient||!patient.medical||patient.carriedById||!canEdit(s)||
+ if(!a||a.health<=0||!patient||!patient.medical||patient.deathAt!=null||patient.carriedById||!canEdit(s)||
    (armed&&((!captive&&armed.side!==a.side)||captureVitalStatus(armed)==='deceased'))||
    (civil&&(a.side!=='blue'||!liveVisibility(s,civil.p)||!(civil.health<=0||civil.state==='compliant'||civil.state==='escorted'||civil.state==='wounded'))))return false;
  const wound=mostUrgentWound(patient.medical);
@@ -2250,7 +2250,7 @@ function mission(s:Session,dt:number){
   const objectiveReached=atObjective.length>0;
   if(s.mission==='secure'&&objectiveReached&&
      (s.missionType!=='rescue'||!rescuePerson||
-      (rescuePerson.state==='compliant'||rescuePerson.state==='escorted'||!!rescuePerson.carriedById))){
+      (rescuePerson.state==='compliant'||rescuePerson.state==='escorted'||!!rescuePerson.carriedById||rescuePerson.orderedDown===true))){
     if(s.missionType==='hold'){
       // A contested position is not secured merely by standing on its
       // marker. Nearby active defenders arrest the actual hold clock.
@@ -2334,7 +2334,7 @@ function mission(s:Session,dt:number){
   // Match each rescue person with the real owner of their current custody.
   const validRescueCustody=(a:TeamActor)=>!s.rescue||s.extractedCivilians?.some(c=>c.rescueTarget)||
     (rescuePerson?
-      (((rescuePerson.following===a.id&&s.rescue.following===a.id)||
+      (rescuePerson.deathAt==null&&((rescuePerson.following===a.id&&s.rescue.following===a.id)||
         (rescuePerson.carriedById===a.id&&a.carryingId===rescuePerson.id))&&
         near(rescuePerson.p,s.scenario.extract,37)):
       s.rescue.following===a.id&&near(s.rescue.p,s.scenario.extract,37));

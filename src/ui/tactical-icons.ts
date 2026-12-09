@@ -264,7 +264,7 @@ const aliases:Record<string,string>={
   "ctxRestrainCivilian": "restrain",
   "ctxFollowCivilian": "follow",
   "ctxStopFollowingCivilian": "stay",
-  "ctxEvacuateCivilian": "follow", "ctxApproachCivilian": "follow", "ctxDownCivilian": "stay",
+  "ctxEvacuateCivilian": "follow", "ctxApproachCivilian": "follow", "ctxDownCivilian": "stay", "ctxReassureCivilian": "reassure", "ctxUnrestrainCivilian": "restrain",
   "ctxReleaseCivilian": "setDown",
   "ctxReleaseCapture": "setDown",
   "ctxDragCapture": "dragPerson",

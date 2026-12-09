@@ -344,12 +344,12 @@ test('UI3 captured person position only reported while friendly custody is linke
  const unlinked=missionText(s);
  target.p.x=1000;
  assert.equal(missionText(s),unlinked);
- assert.equal(unlinked,'TARGET SECURED · TREAT IF BLEEDING · ESCORT/DRAG/CARRY');
+ assert.equal(unlinked,'LIVING CAPTIVE REQUIRED · TREAT IF BLEEDING · ESCORT/DRAG/CARRY');
  assert.equal(s.phase,'running');
 });
 test('UI3 distinguishes courier at exit from physically archived intel courier',()=>{
  const s={...state(),mission:'extract',missionType:'intel',intelCarrierId:'rook'};
- assert.equal(missionText(s),'INTEL RECOVERED · CARRIER MUST REACH EXIT');
+ assert.equal(missionText(s),'INTEL CARRIER MUST REACH EXIT · DOCUMENTS RECOVERED');
  s.operators[0].p.x=100;
  assert.equal(missionText(s),'INTEL CARRIER AT EXIT · COMPLETE EXTRACTION');
  s.extractedOperators=[s.operators.shift()];
