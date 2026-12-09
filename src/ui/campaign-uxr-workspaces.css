@@ -1071,3 +1071,7 @@
  .campaign-cx-screen .campaign-quick-kit>details:not([open]){min-width:0}
  .campaign-cx-screen .campaign-quick-kit>details>summary{font-size:10px;line-height:1.15;min-height:28px}
 }
+
+/* Reinforcements reuse the four-column portrait rail and wrap only when needed. */
+.campaign-cx-screen .campaign-assignment-slots:has(>.campaign-uxr-slot:nth-child(5)){display:flex;overflow-x:auto;gap:5px;scroll-snap-type:x proximity}
+.campaign-cx-screen .campaign-assignment-slots:has(>.campaign-uxr-slot:nth-child(5))>.campaign-uxr-slot{flex:0 0 calc((100% - 15px)/4);min-width:0;scroll-snap-align:start}

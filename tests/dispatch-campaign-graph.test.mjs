@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newDispatchPilotCampaign,prepareDispatchOpening} from '../src/dispatch-campaign-starter.ts';
-import {acceptContract,resolveOperation,readCampaign} from '../src/campaign-state.ts';
+import {acceptContract,resolveOperation,readCampaign,assignOperatorToSlot,removeDeploymentMember,campaignSquadPresent,hireRecruit,tacticalSlotOperator} from '../src/campaign-state.ts';
 import {dispatchArrivalTiming,graphCaseCause,graphOpeningOffers,graphLocationLabel,graphRecoveredLeads} from '../src/dispatch-campaign-graph.ts';
 const fresh=()=>graphOpeningOffers(newDispatchPilotCampaign(503),true);
 const receipt=(kind,id)=>({kind,id});
@@ -133,4 +133,16 @@ test('OD11 deterministic new incident timing supports immediate, urgent and plan
  const immediate={...campaign,contracts:campaign.contracts.map(k=>k===root?{...k,responseTiming:'immediate',deadline:campaign.day}:k)};
  assert.equal(readCampaign(JSON.stringify(immediate)).contracts[0].responseTiming,'immediate');
  assert.equal(acceptContract({...immediate,day:campaign.day+1},root.id).activeContractId,null);
+});
+
+test('OD9 variable Dispatch roster preserves actual careers and round-trips saves',()=>{
+ let c=fresh();
+ c=removeDeploymentMember(c,c.squadIds[3]);c=removeDeploymentMember(c,c.squadIds[2]);c=removeDeploymentMember(c,c.squadIds[1]);
+ assert.equal(c.squadIds.length,1);assert.equal(campaignSquadPresent(c),true);
+ assert.equal(removeDeploymentMember(c,c.squadIds[0]),c);
+ for(let i=0;i<4;i++)c=hireRecruit(c);
+ for(const o of c.operators.filter(o=>!c.squadIds.includes(o.id)))c=assignOperatorToSlot(c,c.squadIds.length,o.id);
+ assert.equal(c.squadIds.length,8);assert.equal(campaignSquadPresent(c),true);
+ assert.equal(tacticalSlotOperator(c,'ember').id,c.squadIds[7]);
+ assert.deepEqual(readCampaign(JSON.stringify(c)).squadIds,c.squadIds);
 });

@@ -13,7 +13,7 @@ import {windowClimbAvailability,probeWindowCrossing} from './breach-mantle.ts';
 export type DeploymentPlacement={id:string;p:Pt;heading:number;posture:'stand'|'crouch'};
 export type DeploymentChoice={
  id:string;kind:'primary'|'secondary'|'shutter'|'window';
- status:'door'|'open-first'|'break-first';approach:Pt;portal?:Pt;spots:[Pt,Pt,Pt,Pt];
+ status:'door'|'open-first'|'break-first';approach:Pt;portal?:Pt;spots:Pt[];
 };
 const distance=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
 function verify(site:Site,id:string,kind:DeploymentChoice['kind'],

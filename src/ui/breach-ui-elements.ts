@@ -11,6 +11,7 @@ export const requiredBreachElement=<T extends HTMLElement>(id:string)=>{
 export function createBreachUiElements(){
  const el=requiredBreachElement;
 const ui={
+  reinforcements:['rook','moss','ash','vale','kite','piper','juno','ember'].slice(4).map(id=>({id,button:el<HTMLButtonElement>(id),hp:el<HTMLElement>(id+'Hp'),ammo:el<HTMLElement>(id+'Ammo')})),
   rook:el<HTMLButtonElement>('rook'),
   moss:el<HTMLButtonElement>('moss'),
   rookHp:el<HTMLElement>('rookHp'),mossHp:el<HTMLElement>('mossHp'),

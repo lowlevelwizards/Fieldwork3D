@@ -225,7 +225,8 @@ const missionController=new BreachMissionController({
   preferences:()=>({
     legacyStudy,civilianPreview,requestedCondition,
     selectedIntelMode,requestedSiteScale,selectedLightingMode,
-    mode:appFlow.mode
+    mode:appFlow.mode,
+    deploymentSize:appFlow.mode==='mission'?campaign?.squadIds.length:undefined
   }),
   randomSeed:randomSiteSeed,
   refreshQuickRoster:()=>{

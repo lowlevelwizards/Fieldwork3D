@@ -33,6 +33,7 @@ export type MissionPreferences={
   requestedSiteScale:SiteScale;
   selectedLightingMode:LightingMode;
   mode:CampaignMode;
+  deploymentSize?:number;
 };
 export type MissionCreation={
   variant:number;
@@ -103,7 +104,7 @@ export class BreachMissionController{
       {risk:request.risk,enableCivilians:prefs.civilianPreview,
        enableIncidentIntent:true,incidentId:request.incidentId,
        archetype:request.archetype,forceContext:request.forceContext,strictIncident:!!request.incidentId,
-       campaignPressure:request.campaignPressure});
+       campaignPressure:request.campaignPressure},request.restartStart?.squad.length??(prefs.mode==='mission'?prefs.deploymentSize:undefined));
     setSessionLightingMode(session,request.trainingLighting??
       request.restartStart?.lightingMode??prefs.selectedLightingMode);
     if(request.restartStart?.sitePower)
@@ -228,7 +229,7 @@ export class BreachMissionController{
       manifest?.intelMode??live.intel.mode,
       site?.scale??live.site?.scale??'standard',
       manifest?.missionType,
-      site?structuredClone(site):undefined);
+      site?structuredClone(site):undefined,{},site&&manifest?manifest.actors.filter(a=>a.side==='blue').length:undefined);
     setSessionLightingMode(session,manifest?.lightingMode??live.lightingMode);
     if(manifest?.sitePower)session.sitePower=copySitePowerState(manifest.sitePower);
     session.operationDossier=manifest?.dossier?
