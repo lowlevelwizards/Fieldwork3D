@@ -5,7 +5,7 @@ import {windowCoveringSightSegments} from './breach-window-covering-optics.ts';
  */
 import type {Pt} from './breach-core.ts';
 import type {Session} from './breach-game.ts';
-import {planSiteLighting,siteLightingTopology,
+import {planSiteLighting,siteLightingTopology,emergencyLightPhase,
  type SiteLightTopology} from './equipment-site-lighting.ts';
 import {buildIlluminationBlockers} from './equipment-light-field.ts';
 import {lightRayDistance} from './equipment-weapon-light-beam.ts';
@@ -29,7 +29,7 @@ type Cache={
  site:NonNullable<Session['site']>;mode:Session['lightingMode'];
  powerIdentity:Session['sitePower'];
  powerRevision:number;objectRevision:number;
- doorSignature:string;visuals:FixtureLightingVisuals;
+ doorSignature:string;phase:number;visuals:FixtureLightingVisuals;
 };
 const snapshots=new WeakMap<Session,Cache>();
 /** Cosmetic tint is a shared choice; light power and reach come from Session. */
@@ -47,6 +47,7 @@ export function fixtureLightingVisuals(s:Session):FixtureLightingVisuals{
  if(!site)return {fixtures:[],activeCount:0,revision:-1};
  const power=s.sitePower?.mode===s.lightingMode?s.sitePower:undefined;
  const powerRevision=power?.revision??-1;
+ const phase=emergencyLightPhase(power,s.seconds);
  // Static fixtures do not depend on the simulation clock. A paused site
  // stays cached until power, physical blockers or authored mode changes.
  const objectRevision=s.objectRevision;
@@ -58,8 +59,8 @@ export function fixtureLightingVisuals(s:Session):FixtureLightingVisuals{
  const old=snapshots.get(s);
  if(old&&old.site===site&&old.mode===s.lightingMode&&
    old.powerIdentity===power&&old.powerRevision===powerRevision&&old.objectRevision===objectRevision&&
-   old.doorSignature===doorSignature)return old.visuals;
- const program=planSiteLighting(site,s.lightingMode,power);
+   old.phase===phase&&old.doorSignature===doorSignature)return old.visuals;
+ const program=planSiteLighting(site,s.lightingMode,power,s.seconds);
  const active=new Map(program.fixtures.map(f=>[f.id,f]));
  // Same opaque walls, door leaves and tall cover as sight/weapon lights.
  const blockers=buildIlluminationBlockers(site.walls,s.doors,s.coverState,windowCoveringSightSegments(s));
@@ -99,6 +100,6 @@ export function fixtureLightingVisuals(s:Session):FixtureLightingVisuals{
  const visuals={fixtures,activeCount,revision:powerRevision};
  snapshots.set(s,{site,mode:s.lightingMode,powerIdentity:power,
   powerRevision,objectRevision,
-  doorSignature,visuals});
+  doorSignature,phase,visuals});
  return visuals;
 }

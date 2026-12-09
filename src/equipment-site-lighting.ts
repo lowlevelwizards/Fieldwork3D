@@ -63,8 +63,12 @@ export function siteLightingTopology(site:Site):SiteLightTopology[]{
  }
  return result;
 }
+/** Slow, deterministic emergency pulse. No wall-clock or per-frame flicker. */
+export function emergencyLightPhase(state:SitePowerState|undefined,seconds:number):number{
+ return state?.emergencyPattern==='intermittent'&&state.circuits['backup:emergency']?Math.floor(Math.max(0,seconds)/1.5)%2:0;
+}
 function poweredSiteLighting(site:Site,mode:LightingMode,
- state:SitePowerState):SiteLightingProgram{
+ state:SitePowerState,seconds:number):SiteLightingProgram{
  const ambient=mode==='day'?.85:mode==='evening'?.44:
   state.ambientModel==='room-aware'||mode==='night'?.10:mode==='blackout'?.035:.055;
  const fixtures:SiteLight[]=[];
@@ -78,7 +82,7 @@ function poweredSiteLighting(site:Site,mode:LightingMode,
    id:f.id,roomId:f.roomId,p:f.p,
    kind:backup?'emergency':f.kind,
    power:backup?'backup':'mains',
-   intensity:backup?.35:f.intensity,range:f.range
+   intensity:backup?(emergencyLightPhase(state,seconds)===1?.045:.35):f.intensity,range:f.range
   });
  }
  return {mode,ambient,fixtures,
@@ -87,8 +91,8 @@ function poweredSiteLighting(site:Site,mode:LightingMode,
 }
 /** No power override means strictly historical preset-only behavior. */
 export function planSiteLighting(site:Site,mode:LightingMode='day',
- power?:SitePowerState):SiteLightingProgram{
- if(power&&power.mode===mode)return poweredSiteLighting(site,mode,power);
+ power?:SitePowerState,seconds=0):SiteLightingProgram{
+ if(power&&power.mode===mode)return poweredSiteLighting(site,mode,power,seconds);
  const ambient=mode==='day'?.85:mode==='evening'?.44:
   mode==='night'?.10:mode==='blackout'?.035:.055;
  const fixtureCount=Math.min(LIGHT_CAP,site.rooms.length);

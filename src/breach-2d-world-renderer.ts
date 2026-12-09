@@ -431,9 +431,10 @@ function renderFixtureLighting2D(){
    if(!gradient){
     gradient=draw.createRadialGradient(f.p.x,f.p.y,0,
      f.p.x,f.p.y,f.range);
-    const weight=f.intensity*(f.status==='backup'?.27:.35);
+    const weight=Math.min(.92,f.intensity*(f.status==='backup'?.65:.82));
     gradient.addColorStop(0,'rgba('+rgb+','+weight.toFixed(3)+')');
-    gradient.addColorStop(.42,'rgba('+rgb+','+(weight*.32).toFixed(3)+')');
+    gradient.addColorStop(.13,'rgba('+rgb+','+(weight*.78).toFixed(3)+')');
+    gradient.addColorStop(.42,'rgba('+rgb+','+(weight*.34).toFixed(3)+')');
     gradient.addColorStop(1,'rgba('+rgb+',0)');
     fixtureGradientCache!.gradients.set(f.id,gradient);
    }

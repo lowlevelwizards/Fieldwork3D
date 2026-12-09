@@ -49,7 +49,7 @@ export class SiteFixtureLightingPresenter{
     .setUsage(THREE.DynamicDrawUsage));
   this.geometry.setDrawRange(0,0);
   const poolMaterial=new THREE.MeshBasicMaterial({
-   vertexColors:true,transparent:true,opacity:.36,depthWrite:false,
+   vertexColors:true,transparent:true,opacity:.52,depthWrite:false,
    depthTest:true,blending:THREE.AdditiveBlending,
    side:THREE.DoubleSide,toneMapped:false
   });
@@ -148,9 +148,9 @@ export class SiteFixtureLightingPresenter{
      y:center.y+(a.y-center.y)*.38};
     const nearB={x:center.x+(b.x-center.x)*.38,
      y:center.y+(b.y-center.y)*.38};
-    write(center,.92);write(nearA,.38);write(nearB,.38);
-    write(nearA,.38);write(a,0);write(b,0);
-    write(nearA,.38);write(b,0);write(nearB,.38);
+    write(center,1.35);write(nearA,.44);write(nearB,.44);
+    write(nearA,.44);write(a,0);write(b,0);
+    write(nearA,.44);write(b,0);write(nearB,.44);
    }
   }
   this.head.count=headIndex;

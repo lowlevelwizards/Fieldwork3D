@@ -10,10 +10,10 @@ export const DAYLIGHT_SOURCE_CAP=12;
 export const roomAwareLighting=(s:Session)=>s.sitePower?.ambientModel==='room-aware';
 /** Restrained floor cue shared by the two tactical views. It is not fog. */
 export function roomShadeOpacity(mode:LightingMode):number{
- return mode==='day'?.48:mode==='evening'?.36:.12;
+ return mode==='day'?.78:mode==='evening'?.66:.48;
 }
 export function enclosedAmbient(ambient:number):number{
- return Math.min(ambient,.008+ambient*.035);
+ return Math.min(ambient,.0015+ambient*.003);
 }
 export function ambientForPoint(s:Session,p:Pt,ambient:number):number{
  if(!roomAwareLighting(s)||!s.site)return ambient;
