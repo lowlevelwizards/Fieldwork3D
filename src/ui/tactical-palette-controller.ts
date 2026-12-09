@@ -492,7 +492,7 @@ export function createTacticalPaletteController(config:{
   // path. A closer unrelated visitor must never steal FOLLOW from a rescue
   // target; a civilian visible across an opaque wall must not advertise a
   // contact order the motor/game authority will reject.
-  const civilianContact=(mode:'secure'|'follow'|'restrain'|'stop-following')=>
+  const civilianContact=(mode:import('../breach-civilian-context-selection.ts').CivilianCommand)=>
     routeEndCivilianActions?nearestContextCivilian(
       focusedCivilians,at,mode,state.mission,
       p=>liveVisibility(state,p),
@@ -563,6 +563,7 @@ export function createTacticalPaletteController(config:{
     nearFollowingSuspect:!!followingSuspectAtPlan,
     escortableCivilian:!!rescueAtPlan&&rescueAtPlan.following!==a.id,
     stopFollowingCivilian:!!followingAtPlan,
+     evacuateCivilian:!!civilianContact('evacuate'),approachCivilian:!!civilianContact('approach'),downCivilian:!!civilianContact('down'),
     nearCivilianCasualty:!!casualtyAtPlan,
     nearDownedCaptureTarget:!!downedCaptureAtPlan,
     transportQueued:!a.carryingId&&!!projectedTransport,

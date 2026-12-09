@@ -32,7 +32,7 @@ function extractionProgress(s:Session):string|null{
  const live=team(s).filter(a=>a.health>0);
  if(s.missionType==='intel'){
   const courier=live.find(a=>a.id===s.intelCarrierId);
-  if(courier)return atExit(courier.p)?'INTEL CARRIER AT EXIT · COMPLETE EXTRACTION':'INTEL RECOVERED · CARRIER MUST REACH EXIT';
+  if(courier)return atExit(courier.p)?'INTEL CARRIER AT EXIT · COMPLETE EXTRACTION':'INTEL CARRIER MUST REACH EXIT · DOCUMENTS RECOVERED';
   if(s.extractedOperators?.some(a=>a.id===s.intelCarrierId&&a.health>0))return 'INTEL EXTRACTED · ACCOUNT FOR REMAINING SQUAD';
   return 'INTEL CARRIER UNAVAILABLE · CHECK SQUAD';
  }
@@ -56,7 +56,7 @@ function extractionProgress(s:Session):string|null{
   const owner=person&&live.find(a=>
    (person.carriedById===a.id&&a.carryingId===person.id)||
    (person.escortLeaderId===a.id&&person.restrained===true));
-  if(!person||!owner)return 'TARGET SECURED · TREAT IF BLEEDING · ESCORT/DRAG/CARRY';
+  if(!person||!owner)return 'LIVING CAPTIVE REQUIRED · TREAT IF BLEEDING · ESCORT/DRAG/CARRY';
   if(atExit(owner.p)&&!atExit(person.p))return 'ESCORT AT EXIT · CAPTIVE STILL OUTSIDE EXIT';
   if(atExit(owner.p)&&atExit(person.p))return 'CAPTIVE AND ESCORT AT EXIT · VERIFY EXTRACTION';
   return 'CAPTIVE IN CUSTODY · TREAT IF BLEEDING · REACH EXIT TOGETHER';

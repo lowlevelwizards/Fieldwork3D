@@ -8,9 +8,13 @@ import type {CivilianActor} from './breach-civilian-types.ts';
 
 import {PHYSICAL_CONTACT_PROFILES} from './breach-physical-contact-episode.ts';
 export const CIVILIAN_VOICE_RANGE=150;
-export type CivilianCommand='secure'|'follow'|'restrain'|'stop-following';
+export type CivilianCommand='secure'|'follow'|'restrain'|'stop-following'|'evacuate'|'approach'|'down';
+export const civilianVoiceCommand=(action:CivilianCommand)=>action!=='secure'&&action!=='restrain';
+export function civilianInteraction(action:CivilianCommand):import('./breach-action-assessment.ts').TacticalInteraction{
+ return ({secure:'secure-civilian',follow:'follow-civilian',restrain:'restrain-civilian','stop-following':'stop-following-civilian',evacuate:'evacuate-civilian',approach:'approach-civilian',down:'down-civilian'} as const)[action];
+}
 type CommandPerson=Pick<CivilianActor,'p'|'health'|'state'|'rescueTarget'|'restrained'>&
- Partial<Pick<CivilianActor,'following'|'carriedById'|'injuryStage'>>;
+ Partial<Pick<CivilianActor,'following'|'carriedById'|'injuryStage'|'directedMovement'|'orderedDown'>>;
 /** Shared domain eligibility at selection, authoring and GO. No geometry,
  * disclosure, or completion authority lives here. */
 export function civilianCommandEligible(person:CommandPerson,action:CivilianCommand,
@@ -18,7 +22,10 @@ export function civilianCommandEligible(person:CommandPerson,action:CivilianComm
  if(!(person.health>0)||person.state==='incapacitated'||(person.injuryStage??0)>=3||person.carriedById)return false;
  const following=!!person.following&&person.state==='escorted';
  switch(action){
- case 'stop-following':return following;
+ case 'stop-following':return following||!!person.directedMovement;
+ case 'evacuate':return !person.restrained&&!person.directedMovement&&(person.state==='compliant'||person.state==='escorted')&&(!person.rescueTarget||missionStage==='extract');
+ case 'approach':return !person.directedMovement&&(person.state==='compliant'||person.state==='escorted');
+ case 'down':return !person.orderedDown&&!person.restrained;
  case 'follow':return (!actorId||!following||person.following!==actorId)&&
   (person.state==='compliant'||person.state==='escorted'||person.rescueTarget&&missionStage==='extract');
  case 'restrain':return person.state==='compliant'&&!person.restrained&&!person.rescueTarget;
@@ -26,7 +33,7 @@ export function civilianCommandEligible(person:CommandPerson,action:CivilianComm
  }
 }
 export function civilianCommandRange(action:CivilianCommand):number{
- return action==='follow'||action==='stop-following'?CIVILIAN_VOICE_RANGE:
+ return civilianVoiceCommand(action)?CIVILIAN_VOICE_RANGE:
  PHYSICAL_CONTACT_PROFILES[action==='restrain'?'restrain-civilian':'secure-civilian'].approachLimit;
 }
 /** A stable, eligible candidate. Immediate voice commands may select from
@@ -36,7 +43,7 @@ export function nearestContextCivilian<T extends CommandPerson>(
   disclosed:(p:Pt)=>boolean,
   physicalContact:(from:Pt,to:Pt,person:T)=>boolean,actorId?:string,liveFrom?:Pt
 ):T|null{
-  if(liveFrom&&(action==='follow'||action==='stop-following')){
+  if(liveFrom&&civilianVoiceCommand(action)){
     const immediate=nearestContextCivilian(civilians,liveFrom,action,missionStage,disclosed,physicalContact,actorId);
     if(immediate)return immediate;
   }
@@ -49,9 +56,7 @@ export function nearestContextCivilian<T extends CommandPerson>(
     if(distance>=best||distance>maximumRange)continue;
     const requireObserved=distance>28&&action!=='stop-following'&&
       !(action==='follow'&&knownEscort);
-    const interaction=action==='secure'?'secure-civilian':
-      action==='follow'?'follow-civilian':
-      action==='stop-following'?'stop-following-civilian':'restrain-civilian';
+    const interaction=civilianInteraction(action);
     if(!assessTacticalAction({
       action:interaction,phase:'selection',
       actorAvailable:true,targetAvailable:true,domainEligible:true,

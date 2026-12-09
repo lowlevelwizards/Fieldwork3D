@@ -17,7 +17,7 @@ export type ContextOptions={door:boolean;node:boolean;flashRemaining:number;smok
   coveringActions?:readonly ContextAction[];
   treatTargetName?:string;treatCaptureTarget?:boolean;
   nearCivilian?:boolean;escortableCivilian?:boolean;
-  stopFollowingCivilian?:boolean;
+  stopFollowingCivilian?:boolean;evacuateCivilian?:boolean;approachCivilian?:boolean;downCivilian?:boolean;
   nearRestrainableCivilian?:boolean;restraintsRemaining?:number;
   nearSuspect?:boolean;nearRestrainableSuspect?:boolean;
   nearSearchableSuspect?:boolean;nearDroppedFirearm?:boolean;
@@ -117,7 +117,10 @@ export function contextActionChoices(o:ContextOptions):ContextAction[]{
     ...(o.escortableCivilian?[{id:'ctxFollowCivilian',label:o.nearEscortableSuspect?'FOLLOW CIVILIAN':'FOLLOW ME',
       group:'primary' as const,
       title:'Ask an eligible civilian to follow or transfer their existing escort'}]:[]),
-    ...(o.stopFollowingCivilian?[{id:'ctxStopFollowingCivilian',
+    ...(o.evacuateCivilian?[{id:'ctxEvacuateCivilian',label:'EVACUATE',group:'primary' as const,title:'Direct person toward extraction along known clear ground'}]:[]),
+     ...(o.approachCivilian?[{id:'ctxApproachCivilian',label:'COME HERE',group:'primary' as const,title:'Approach the current position and hold'}]:[]),
+     ...(o.downCivilian?[{id:'ctxDownCivilian',label:'GET DOWN',group:'primary' as const,title:'Tell civilian to take a low stationary posture'}]:[]),
+     ...(o.stopFollowingCivilian?[{id:'ctxStopFollowingCivilian',
       label:o.nearFollowingSuspect?'CIVILIAN STAY':'STAY HERE',group:'primary' as const,
       title:'Tell the escorted person to hold position until told to follow again'}]:[]),
     ...(o.carryingCivilian?[

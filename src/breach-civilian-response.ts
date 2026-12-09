@@ -150,7 +150,7 @@ export function stepCivilianResponse(c:CivilianActor,now:number,dt:number,
  c.lastVisualId=sighted?.key??null;
  // Injury is not blindness. Wounded people continue to perceive and
  // react with fear, but do not silently acquire a new locomotion task.
- if(c.state==='compliant'||c.state==='escorted'||c.restrained)return;
+ if(c.state==='compliant'||c.state==='escorted'||c.restrained||c.orderedDown)return;
  if(civilianCondition(c)==='injured'){
   if(c.state!=='wounded')setState(c,'wounded',now);
   return;

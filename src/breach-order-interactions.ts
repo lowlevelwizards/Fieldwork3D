@@ -137,7 +137,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
     const contactCommand=n.interaction==='power-on'||n.interaction==='power-off'||(n.objectId.startsWith('civ:')&&
       (n.interaction==='secure-civilian'||
        n.interaction==='follow-civilian'||
-       n.interaction==='stop-following-civilian'||
+       n.interaction==='stop-following-civilian'||n.interaction==='evacuate-civilian'||n.interaction==='approach-civilian'||n.interaction==='down-civilian'||
        n.interaction==='restrain-civilian'))||
       (n.objectId.startsWith('suspect:')&&
         (n.interaction==='challenge-suspect'||n.interaction==='restrain-suspect'||n.interaction==='search-suspect'||
@@ -419,18 +419,17 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
     if(n.objectId.startsWith('civ:')&&
        (n.interaction==='secure-civilian'||
         n.interaction==='follow-civilian'||
-        n.interaction==='stop-following-civilian'||
+        n.interaction==='stop-following-civilian'||n.interaction==='evacuate-civilian'||n.interaction==='approach-civilian'||n.interaction==='down-civilian'||
         n.interaction==='restrain-civilian')){
       const person=s.civilians.find(c=>c.id===n.objectId);
       const command=n.interaction==='follow-civilian'?'follow':n.interaction==='stop-following-civilian'?'stop-following':
-        n.interaction==='restrain-civilian'?'restrain':'secure';
+        n.interaction==='restrain-civilian'?'restrain':n.interaction==='evacuate-civilian'?'evacuate':n.interaction==='approach-civilian'?'approach':n.interaction==='down-civilian'?'down':'secure';
       if(!person||a.health<=0||!civilianCommandEligible(person,command,s.mission,a.id)){
         failCurrentOrder(s,a,n,'PERSON NO LONGER AVAILABLE FOR THIS COMMAND');return true;
       }
       // Spoken FOLLOW/STOP use actual voice reach and obstruction checks.
       // SECURE/RESTRAIN alone approach for physical hand contact.
-      const voice=n.interaction==='follow-civilian'||
-        n.interaction==='stop-following-civilian';
+      const voice=command!=='secure'&&command!=='restrain';
       const range=person?d(a.p,person.p):Infinity;
       const rescueContact=command==='secure'&&person.rescueTarget;
       const clear=sweptBodyClear(a.p,person.p,s.doors,
@@ -443,7 +442,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
         a.actionTimer=0;approach(a,contact.goal,dt,s,.65);return true;
       }
       const knownEscort=!!person?.following&&person.state==='escorted';
-      const requireObserved=n.interaction==='follow-civilian'&&
+      const requireObserved=voice&&command!=='stop-following'&&
         range>28&&!knownEscort;
       if(!person||person.health<=0||
          (!voice&&contact?.kind!=='ready')||
@@ -491,8 +490,20 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
       // already-aligned contacts keep their prior one-tick responsiveness.
       // Do not animate a hand touching someone 90 units away.
       if(!voice||range<=PERSON_CONTACT_REACH)a.lastCivilianContactAt=s.seconds;
-      if(n.interaction==='stop-following-civilian'){
-        if(!knownEscort){
+      if(command==='evacuate'||command==='approach'||command==='down'){
+        person.following=null;person.directedMovement=undefined;
+        if(command==='down'){
+          setCivilianState(person,'hiding',s.seconds);person.orderedDown=true;person.goal=null;person.nav=[];
+        }else{
+          setCivilianState(person,'escorted',s.seconds);
+          const gap=Math.max(1,d(a.p,person.p));
+          person.directedMovement={kind:command,destination:command==='evacuate'?clone(s.scenario.extract):{x:a.p.x+(person.p.x-a.p.x)*24/gap,y:a.p.y+(person.p.y-a.p.y)*24/gap}};
+        }
+        if(person.rescueTarget&&s.rescue)s.rescue.following=null;
+        notify(s,command==='evacuate'?'PERSON DIRECTED TO EXIT':command==='approach'?'PERSON APPROACHING':'PERSON DOWN — HOLDING');
+        battleEvent(s,'interaction',a,person.p,'CIVILIAN '+command.toUpperCase(),{targetId:person.id,contributorId:a.id});
+      }else if(n.interaction==='stop-following-civilian'){
+        if(!knownEscort&&!person.directedMovement){
           failCurrentOrder(s,a,n,'PERSON IS NOT FOLLOWING');return true;
         }
         if(!setCivilianState(person,'compliant',s.seconds)){
@@ -515,7 +526,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
           failCurrentOrder(s,a,n,'PERSON CANNOT FOLLOW');return true;
         }
         const previousLeader=person.following;
-        person.following=a.id;
+        person.directedMovement=undefined;person.following=a.id;
         if(person.rescueTarget&&s.rescue){s.rescue.following=a.id;s.rescue.p=clone(person.p);}
         if(range<=28){
           person.lastContactAt=s.seconds;person.lastContactPoint=clone(a.p);

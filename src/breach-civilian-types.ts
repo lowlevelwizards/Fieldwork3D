@@ -38,6 +38,8 @@ export type CivilianActor={
   /** Recorded rendering hint; the evacuation order remains authoritative. */
   transportMode:TransportMode|null;
   lastEscortRouteAt:number;
+  directedMovement?:{kind:'evacuate'|'approach';destination:Pt};
+  orderedDown?:boolean;
   /** Set only when applying historical film; never queried by live AI. */
   replayVisible?:boolean;
 };
@@ -81,6 +83,8 @@ export function setCivilianState(c:CivilianActor,
  // operator. Re-entering that state must clear the old escort route too.
  if(c.state===state&&state!=='escorted')return true;
  c.state=state;c.stateSince=now;c.velocity=0;
+ if(state!=='escorted')c.directedMovement=undefined;
+ if(state!=='hiding')c.orderedDown=false;
  if(state==='incapacitated'||state==='compliant'||state==='wounded'||
     state==='escorted'){
   // An explicitly secured or followed person cannot keep a former
