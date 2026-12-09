@@ -100,7 +100,7 @@ export function createTacticalPaletteController(config:{
   tether.hidden=true;
   document.body.append(tether);
   let contextSignature='',actionSignature='',lastPlacementKey='';
-  let treatmentExpanded=false,treatmentScope='',moreExpanded=false;
+  let treatmentExpanded=false,treatmentScope='',moreExpanded=false,personExpanded=false;
   let lastSide:MenuSide|null=null;
   let paletteWidth=0,paletteHeight=0,tetherBrightUntil=0;
   let exiting:Animation|null=null;
@@ -135,7 +135,7 @@ export function createTacticalPaletteController(config:{
     contextSignature='';actionSignature='';lastPlacementKey='';
   }
   function hide(){
-    treatmentExpanded=false;treatmentScope='';moreExpanded=false;actionSignature='';
+    treatmentExpanded=false;treatmentScope='';moreExpanded=false;personExpanded=false;actionSignature='';
     lastPlacementKey='';
     // An exiting floating palette must not accept late clicks.
     context.dataset.owner='';
@@ -191,7 +191,7 @@ export function createTacticalPaletteController(config:{
     const identity=(door?'door:'+door.id:node?'node:'+node.id:
       selectedWatch?'active-watch':'here')+'/'+selected+(personFocusId?'/person:'+personFocusId:'');
     if(treatmentScope!==identity){
-      treatmentScope=identity;treatmentExpanded=false;moreExpanded=false;
+      treatmentScope=identity;treatmentExpanded=false;moreExpanded=false;personExpanded=!!personFocusId;
     }
     const patientActions:ContextAction[]=treatmentExpanded&&
       actions.some(choice=>choice.id==='ctxTreat')?
@@ -202,8 +202,11 @@ export function createTacticalPaletteController(config:{
         group:'primary' as const,disabled:!patient.canTreat,
         title:patient.note
       })):[];
-    const partition=partitionContextActions(actions,cssW<=360?4:cssW<700?5:6);
-    const paletteChoices=[...partition.primary,...partition.more,...patientActions];
+    const isPerson=(choice:ContextAction)=>/Civilian|Suspect|Capture/.test(choice.id)||choice.id==='ctxTreat'||choice.id==='ctxSecureFirearm';
+    const personActions=door?[]:actions.filter(isPerson);
+    const personIds=new Set(personActions.map(choice=>choice.id));
+    const partition=partitionContextActions(actions.filter(choice=>!personIds.has(choice.id)),cssW<=360?4:cssW<700?5:6);
+    const paletteChoices=[...partition.primary,...partition.more,...personActions,...patientActions];
     const overflowIds=new Set(partition.more.map(choice=>choice.id));
     if(!partition.more.length)moreExpanded=false;
     context.dataset.scopeKey=identity;
@@ -233,8 +236,15 @@ export function createTacticalPaletteController(config:{
         actionSignature='';paletteWidth=0;paletteHeight=0;lastPlacementKey='';
         config.onLayoutChange?.();
       });
-      primary.append(toggle);
-      context.append(primary,medical,more,secondary,destructive);
+      const personToggle=document.createElement('button');personToggle.type='button';personToggle.className='context-person-toggle context-more-toggle';
+      const personGroup=document.createElement('div');personGroup.className='context-person context-more';personGroup.id='contextPersonActions';personGroup.hidden=true;
+      personGroup.setAttribute('role','group');personGroup.setAttribute('aria-label','Person interactions');
+      personToggle.setAttribute('aria-controls',personGroup.id);
+      personToggle.addEventListener('click',()=>{if(context.hidden||context.dataset.scopeKey!==identity)return;
+        personExpanded=!personExpanded;if(!personExpanded)treatmentExpanded=false;
+        actionSignature='';paletteWidth=0;paletteHeight=0;lastPlacementKey='';config.onLayoutChange?.();});
+      primary.append(personToggle,toggle);
+      context.append(primary,personGroup,medical,more,secondary,destructive);
     }
     const heading=context.querySelector<HTMLElement>('.fw-context-heading');
     if(heading){
@@ -260,7 +270,7 @@ export function createTacticalPaletteController(config:{
       if(heading.textContent!==label)heading.textContent=label;
       heading.title=scope;
     }
-    const signature=placement+'/'+identity+'/'+moreExpanded+'/'+[...overflowIds].join(',')+'/'+paletteChoices.map(c=>
+    const signature=placement+'/'+identity+'/'+moreExpanded+'/'+personExpanded+'/'+[...overflowIds].join(',')+'/'+paletteChoices.map(c=>
       c.id+':'+c.label+':'+c.group+':'+!!c.disabled+':'+!!c.pressed+
         ':'+(c.title??'')).join('|');
     const actionsChanged=actionSignature!==signature;
@@ -269,6 +279,7 @@ export function createTacticalPaletteController(config:{
       const buckets:Record<string,HTMLElement>={
         primary:context.querySelector<HTMLElement>('.context-primary')!,
         medical:context.querySelector<HTMLElement>('.context-medical')!,
+        person:context.querySelector<HTMLElement>('.context-person')!,
         more:context.querySelector<HTMLElement>('.context-more')!,
         state:context.querySelector<HTMLElement>('.context-state')!,
         destructive:context.querySelector<HTMLElement>('.context-danger')!
@@ -305,19 +316,24 @@ export function createTacticalPaletteController(config:{
         else button.setAttribute('aria-pressed',String(choice.pressed));
         button.classList.toggle('danger',choice.group==='destructive');
         const destination=choice.id.startsWith('ctxTreat:')?buckets.medical:
-          overflowIds.has(choice.id)?buckets.more:buckets.primary;
+          personIds.has(choice.id)?buckets.person:overflowIds.has(choice.id)?buckets.more:buckets.primary;
         destination.append(button);
       }
       for(const button of context.querySelectorAll<HTMLButtonElement>(
         'button[data-action]')){
         if(!wanted.has(button.dataset.action??''))button.remove();
       }
-      const toggle=buckets.primary.querySelector<HTMLButtonElement>('.context-more-toggle')!;
+      const toggle=buckets.primary.querySelector<HTMLButtonElement>('.context-more-toggle:not(.context-person-toggle)')!;
       toggle.hidden=!partition.more.length;
       toggle.setAttribute('aria-expanded',String(moreExpanded));
       toggle.setAttribute('aria-label',(moreExpanded?'Hide':'Show')+' '+partition.more.length+' additional actions');
       toggle.textContent=(moreExpanded?'LESS':'MORE')+' · '+partition.more.length;
-      buckets.primary.append(toggle);
+      const personToggle=buckets.primary.querySelector<HTMLButtonElement>('.context-person-toggle')!;
+      personToggle.hidden=!personActions.length;
+      personToggle.textContent=personExpanded?'PERSON · CLOSE':'PERSON ACTIONS';
+      personToggle.setAttribute('aria-expanded',String(personExpanded));
+      buckets.person.hidden=!personExpanded||!personActions.length;
+      buckets.primary.append(personToggle,toggle);
       buckets.more.hidden=!moreExpanded||!partition.more.length;
       buckets.medical.hidden=!patientActions.length;
       buckets.state.hidden=!buckets.state.childElementCount;
