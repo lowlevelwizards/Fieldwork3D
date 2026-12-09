@@ -60,14 +60,14 @@ export function requestSceneHandover(s:Pick<Session,
  * the count of undiscovered rooms or unseen active opponents. Survey is
  * advisory: a player may explicitly transfer an imperfectly surveyed site. */
 export function sceneSecurityAssessment(s:Session){
- const contact=s.operators.some(a=>a.side==='red'&&activeCombatant(a)&&isDetected(s,a));
+ const contact=s.operators.some(a=>a.side==='red'&&activeCombatant(a)&&(!s.intel||isDetected(s,a)));
  const recent=[...(s.known??new Map()).entries()].some(([id,m])=>{
-   if(s.seconds-m.at>8)return false;
+   if(!Number.isFinite(m.at)||s.seconds-m.at>8)return false;
    const a=s.operators.find(a=>a.id===id&&a.side==='red');
    // A directly observed resolved subject clears its recent contact.
-   return !(a&&!activeCombatant(a)&&(a.health>0?isDetected(s,a):liveBodyVisible(s,a.p)));
+   return !(a&&!activeCombatant(a)&&s.intel&&(a.health>0?isDetected(s,a):liveBodyVisible(s,a.p)));
  });
- const knownRooms=(s.site?.rooms??[]).filter(r=>s.intel?.rooms.has(r.id));
+ const knownRooms=(s.site?.rooms??[]).filter(r=>s.intel?.rooms?.has(r.id));
  const surveyed=knownRooms.length>0&&knownRooms.every(r=>
    [.25,.5,.75].every(x=>[.25,.5,.75].every(y=>
      preciseGroundEvidenceAt(s.seenGround,{x:r.x+r.w*x,y:r.y+r.h*y}))));
