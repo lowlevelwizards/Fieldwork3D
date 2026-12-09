@@ -4761,3 +4761,11 @@ body.nvg-selected-view #nvgOptics{
  body.nvg-selected-view #breachCanvas,body.nvg-selected-view #breach3dCanvas{filter:none!important;-webkit-filter:none!important}
  body.nvg-selected-view #nvgOptics{display:none}
 }
+
+/* OC: compact, predictable person disclosure shared by dock and floating. */
+.context-tools .context-person-toggle[hidden],.context-tools .context-person[hidden]{display:none!important}
+.context-tools .context-person-toggle{border-style:dashed;background:#263d35;color:#c4d6c8;white-space:normal!important;line-height:1.1!important;text-align:center}
+.context-tools .context-person-toggle[aria-expanded=true]{background:#435c50;border-color:#b5c9b6;color:#f3f6ef}
+.context-tools[data-layout="dock"][data-person-focused="true"] .fw-context-heading{display:block!important;white-space:normal;overflow-wrap:anywhere;line-height:1.15;padding:3px 2px;color:#d4e0d3;font-size:11px}
+.context-tools .context-person{max-height:min(28dvh,190px);overflow:auto;overscroll-behavior:contain}
+.context-tools .context-person button{white-space:normal;min-width:0}
