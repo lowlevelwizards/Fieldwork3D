@@ -6,7 +6,7 @@ import {roomContainsPoint,roomFloorPoint} from '../src/worldgen/room-footprint.t
 import {siteLightingTopology,planSiteLighting} from '../src/equipment-site-lighting.ts';
 import {copySitePowerState,setSiteCircuitPower,setSessionLightingMode} from '../src/equipment-site-power.ts';
 import {sitePowerControls} from '../src/equipment-site-power-controls.ts';
-import {actorLightingLevels,lightVisibilityGain,observerLightVisibilityGain} from '../src/equipment-sight-lighting.ts';
+import {actorLightingLevels,lightVisibilityGain,observerLightVisibilityGain,roomAwarePerception} from '../src/equipment-sight-lighting.ts';
 import {exteriorLightingMode} from '../src/equipment-lighting-presentation.ts';
 import {fixtureLightingVisuals,LIGHT_VISUAL_CAP} from '../src/equipment-lighting-visuals.ts';
 import {illuminationAt} from '../src/equipment-light-field.ts';
@@ -173,4 +173,14 @@ test('OD2 sealed interiors are nearly dark even in daytime, exterior apertures r
  const day=daylightSources(s,.85)[0];s.lightingMode='night';
  const night=daylightSources(s,.10)[0];
  assert.ok(day.intensity>night.intensity&&night.intensity>0);
+});
+
+
+test('OD3 room-aware recognition distinguishes dark range, passive optics and zero available light',()=>{
+ const close=roomAwarePerception(.04,false,40),far=roomAwarePerception(.04,false,240);
+ const assisted=roomAwarePerception(.04,'monocular',40);
+ assert.ok(close.gain>far.gain);
+ assert.ok(assisted.gain>close.gain&&assisted.recognition>close.recognition);
+ assert.deepEqual(roomAwarePerception(0,false,40),roomAwarePerception(0,'monocular',40));
+ assert.deepEqual(roomAwarePerception(.85,false,240),{gain:1,recognition:1});
 });

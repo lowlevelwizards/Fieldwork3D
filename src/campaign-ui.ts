@@ -1759,17 +1759,23 @@ export class CampaignScreen{
     update.append(node('div','campaign-next-action-eyebrow','LATEST RESPONSE · DAY '+returned.day),
      node('h2','',returned.headline.toUpperCase()),node('h3','',returned.title),
      node('p','campaign-note',returned.objective));
-    if(returned.evidence!==null)update.append(node('p','campaign-note',
-     returned.evidence+' VERIFIED INTELLIGENCE ITEMS RECOVERED'));
+    const metrics=node('div','campaign-return-metrics');
+    const metric=(label:string,value:string)=>{
+     const cell=node('div','campaign-return-metric');
+     cell.append(node('strong','',value),node('small','',label));metrics.append(cell);
+    };
+    if(returned.evidence!==null)metric('VERIFIED INTEL',String(returned.evidence));
+    if(returned.standingDelta!==null)metric('DEPARTMENT STANDING',(returned.standingDelta>0?'+':'')+returned.standingDelta);
+    if(returned.funding)metric('OPERATING SUPPORT','+'+returned.funding+' CR');
+    if(metrics.childElementCount)update.append(metrics);
     for(const lead of returned.discoveredLeads)update.append(node('p','campaign-note',lead.description));
-    if(returned.standingDelta!==null)update.append(node('p','campaign-note',
-     'DEPARTMENT STANDING '+(returned.standingDelta>0?'+':'')+returned.standingDelta));
-    if(returned.funding)update.append(node('p','campaign-note',
-     'OPERATING SUPPORT +'+returned.funding+' CR'));
-    for(const person of returned.recovering)
-     update.append(button(person.name+' · RECOVERING '+person.days+'D',()=>{
-      closeReturn();activateTab('personnel');selectOperator(person.id);
-     }));
+    if(returned.recovering.length)update.append(node('h3','','PERSONNEL RECOVERY'));
+    for(const person of returned.recovering){
+     const row=button('',()=>{closeReturn();activateTab('personnel');selectOperator(person.id);},'campaign-return-person');
+     row.setAttribute('aria-label',person.name+' · RECOVERING '+person.days+'D');
+     row.append(node('strong','',person.name),node('small','',person.days+'D RECOVERY ›'));
+     update.append(row);
+    }
     for(const person of returned.deceased)update.append(node('p','campaign-note',person.name+' · CONFIRMED DECEASED — SERVICE RECORD RETAINED'));
     for(const person of returned.missing)
      update.append(node('p','campaign-note',person.name+' · MISSING / FATE UNCONFIRMED'));
@@ -1788,7 +1794,7 @@ export class CampaignScreen{
     if(returned.newInvestigations.length){
      const arrivals=node('div','campaign-ce-connected-leads');
      arrivals.append(node('h3','','NEW INDEPENDENT INVESTIGATION'),
-      node('p','campaign-note','A separate incident has been reported. It is not a discovered connection to the previous response.'));
+      node('p','campaign-note','New incident · unrelated to the previous response.'));
      for(const item of returned.newInvestigations){
       const job=availableContracts.find(k=>k.id===item.id);
       if(job)arrivals.append(button(item.title,()=>{closeReturn();this.reviewContract(job,c,'RETURN TO HQ');}));
