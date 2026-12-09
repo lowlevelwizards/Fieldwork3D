@@ -1287,20 +1287,9 @@ export class CampaignScreen{
      board.classList.add('campaign-incident-cards');
      // The incident cards themselves are the selector. Keep the existing
      // contract intel and review callbacks, not a second copy of each case.
-     let batch=Math.floor(current/3);
-     const pager=node('div','campaign-incident-pager');
-     const draw=()=>{
-      for(let i=0;i<pages.length;i++)pages[i].hidden=Math.floor(i/3)!==batch;
-      pager.replaceChildren();
-      const total=Math.ceil(pages.length/3);
-      if(total>1){
-       const back=button('‹',()=>{batch--;draw();});back.disabled=batch===0;back.setAttribute('aria-label','Previous assignments');
-       const forward=button('›',()=>{batch++;draw();});forward.disabled=batch===total-1;forward.setAttribute('aria-label','Next assignments');
-       pager.append(back,node('span','',String(batch+1)+' / '+total),forward);
-      }
-     };
-     pages.forEach((page,i)=>{page.dataset.caseId=sorted[i].id;});
-     browser.append(node('p','campaign-contract-board-summary','INTEL '+campaignIntelBalance(c)),board,pager);draw();
+     pages.forEach((page,i)=>{page.dataset.caseId=sorted[i].id;page.hidden=false;});
+     browser.append(node('p','campaign-contract-board-summary',
+      sorted.length+' OPEN · INTEL '+campaignIntelBalance(c)),board);
     }else browser.append(node('p','campaign-contract-board-summary',
      (isDispatchPilot(c)?'UNANALYZED EVIDENCE ':'INTEL ')+campaignIntelBalance(c)+' · EARLIEST DEADLINE FIRST'),browseHead,board,indexRail);
     jobs.append(browser);
