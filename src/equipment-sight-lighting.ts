@@ -36,6 +36,21 @@ export function observerLightVisibilityGain(level:number,activeNvg:boolean|Night
  return Math.max(.3,Math.min(1,base+(1-base)*darkGain-bright*brightPenalty));
 }
 
+/** Modern room-aware gameplay. Zero photons offer no passive NVG bonus;
+ * a small residual signal can still aid close-range recognition. All values
+ * are fictional balancing scalars, independent of geometrical sight. */
+export function roomAwarePerception(illumination:number,optic:boolean|NightVisionModel,distance:number){
+ const level=Number.isFinite(illumination)?Math.max(0,Math.min(1,illumination)):0;
+ const low=Math.min(1,level/.67);
+ const available=Math.min(1,level/.08);
+ const assisted=optic?(optic==='dual-tube'?.78:.64)*available:0;
+ const quality=low+(1-low)*assisted;
+ const gain=(.12+.88*quality)/(1+Math.max(0,distance)/340*(1-quality)*2.5);
+ const recognition=.40+.60*quality;
+ const bright=optic?Math.min(1,Math.max(0,(level-.67)/.33))*(optic==='dual-tube'?.08:.14):0;
+ return {gain:gain*(1-bright),recognition};
+}
+
 type Snapshot={bucket:number;revision:number;mode:LightingMode;
  site:NonNullable<Session['site']>;powerRevision:number;illuminationRevision:number;
  levels:ReadonlyMap<string,number>};

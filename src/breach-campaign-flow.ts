@@ -26,7 +26,7 @@ import {resolveOperation,tacticalSlotOperator,campaignSquadPresent,type Campaign
 import {newCampaign,acceptContract,purchaseAmmo,purchaseMedical,purchaseFlash,
  purchaseFieldStock,purchaseUtilityStock,
   resupplyOperator,resupplyMedicalOperator,treatOperator,standDownCampaignDay,hireRecruit,
-  assignOperatorToSlot,buyCatalogWeapon,equipCampaignCatalogWeapon,repairCampaignArmor,
+  assignOperatorToSlot,removeDeploymentMember,buyCatalogWeapon,equipCampaignCatalogWeapon,purchaseAndEquipCatalogWeapon,repairCampaignArmor,
   serviceCampaignWeapon,serviceCampaignShield,equipCampaignShield,equipCampaignNightVision,equipCampaignGear,equipCampaignCarryGear,equipCampaignFieldInventory,equipCampaignPreGoFieldInventory,copyCampaignFieldInventory,equipCampaignOwnedPreset,
   equipCampaignWeaponFamilyPart,equipCampaignWeaponAttachment,
   purchaseAndEquipWeaponAttachment,moveCampaignMagazine,saveCampaignKitPreset,
@@ -438,7 +438,10 @@ const campaignScreen=new CampaignScreen({
   c=>config.carryMode==='unified'?replenishCampaignFieldPieces(c,id,'unified').result:replenishCampaignFieldPieces(c,id).result,
   'Carried field equipment replenished from HQ'),
  standDown:async()=>{
-  if(!await confirmFieldworkAction({title:'Stand down for one day?',message:'The team will recover for one day. Available calls may expire; no operation is completed or rewarded.',confirmLabel:'ADVANCE ONE DAY'}))return;
+  const campaign=model.campaign;
+  const expiring=campaign?.contracts.filter(k=>k.status==='available'&&k.deadline<=campaign.day)??[];
+  const emergency=expiring.filter(k=>k.responseTiming==='immediate').length;
+  if(!await confirmFieldworkAction({title:'Stand down for one day?',message:'The team will recover for one day. '+(emergency?emergency+' emergency response'+(emergency===1?'':'s')+' will expire. ':expiring.length?expiring.length+' assignment(s) will expire. ':'')+'No operation is completed or rewarded.',confirmLabel:'ADVANCE ONE DAY'}))return;
   applyVisibleCampaignAction(standDownCampaignDay,'One day elapsed · recovery advanced');
  },
  treat:(id)=>applyVisibleCampaignAction(c=>treatOperator(c,id),
@@ -446,8 +449,10 @@ const campaignScreen=new CampaignScreen({
  recruit:()=>applyVisibleCampaignAction(hireRecruit,'New operator joined the roster'),
  assignSlot:(slot,id)=>applyVisibleCampaignAction(
   c=>assignOperatorToSlot(c,slot,id),'Deployment squad updated'),
+ removeDeploymentMember:id=>applyVisibleCampaignAction(c=>removeDeploymentMember(c,id),'Operator returned to reserve'),
  buyCatalogWeapon:(presetId)=>applyVisibleCampaignAction(
   c=>buyCatalogWeapon(c,presetId),(familyPreset(presetId)?.name??'Weapon')+' added to armory'),
+ purchaseEquipCatalogWeapon:(id,presetId)=>applyVisibleCampaignAction(c=>purchaseAndEquipCatalogWeapon(c,id,presetId),'Weapon purchased and issued · refill ammunition'),
  equipCatalogWeapon:(id,serialId)=>applyVisibleCampaignAction(
   c=>equipCampaignCatalogWeapon(c,id,serialId),'Owned weapon issued'),
  repairArmor:(id)=>applyVisibleCampaignAction(
@@ -534,7 +539,7 @@ function deployCampaignContract(){
  if(!model.campaign?.activeContractId)return;
  if(!campaignSquadPresent(model.campaign)){
   void showFieldworkNotice('Squad incomplete',
-   'Missing, retired, or recovering personnel cannot deploy. Assign a ready replacement in Personnel.');
+   'Missing, retired, or recovering personnel cannot deploy. Assign ready personnel or reduce the deployment team.');
   showCampaignHome();return;
  }
  if(config.carryMode==='unified'){

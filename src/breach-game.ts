@@ -1,3 +1,5 @@
+import {DEPLOYMENT_SLOTS,MAX_DEPLOYMENT_SIZE} from './breach-deployment-slots.ts';
+import {withActions} from './breach-actor-initial-state.ts';
 import {refreshCarriedBurden} from './equipment-carried-burden.ts';
 import {projectedShieldState,requestShieldState,readShieldCommand} from './breach-shield-state.ts';
 import {throwableItem,throwableLabel,type ThrowableItem} from './breach-utility-kind.ts';
@@ -538,24 +540,66 @@ const angle=(a:Pt,b:Pt)=>targetAngle(a,b);
 export function newSession(index=0,siteSeed?:number,
   intelMode:IntelMode='floor-plan',scale:SiteScale='standard',
   missionOverride?:OperationKind,prebuiltSite?:Site,
-  encounterContext:EncounterContext={}):Session{
+  encounterContext:EncounterContext={},deploymentSize?:number):Session{
   const state=assembleSession(index,siteSeed,intelMode,scale,
     missionOverride,prebuiltSite,encounterContext);
+  if(state.site&&deploymentSize!==undefined&&!configureDeploymentStrength(state,deploymentSize))throw Error('No safe staging space for requested deployment strength');
   observe(state);
   return state;
 }
 /** Changes starting position only before gameplay and before authored routes.
  * Reset remembered fog: the default front must not remain pre-revealed.
  */
+/** Extend authored staging only through verified exterior, clear positions.
+ * No additional work for legacy four-member deployments. */
+export function expandedDeploymentSpots(s:Session,base:readonly Pt[],count:number):Pt[]{
+ const spots=base.slice(0,count).map(clone);
+ if(!s.site||!spots.length||spots.length>=count)return spots;
+ const world=sessionWorldGeometry(s);
+ const anchors=spots.slice();
+ for(let radius=24;radius<=144&&spots.length<count;radius+=24){
+  for(const anchor of anchors)for(let i=0;i<16&&spots.length<count;i++){
+   const theta=i*Math.PI/8;
+   const p={x:anchor.x+Math.cos(theta)*radius,y:anchor.y+Math.sin(theta)*radius};
+   if(!exteriorBriefedAt(s.site,p)||!world.passable(p,8)||spots.some(o=>d(o,p)<20)||
+    !sweptBodyClear(anchor,p,s.doors,8,world))continue;
+   spots.push(p);
+  }
+ }
+ return spots;
+}
+export function configureDeploymentStrength(s:Session,count:number):boolean{
+ if(!s.site||s.started||s.phase!=='planning'||!Number.isInteger(count)||count<1||count>MAX_DEPLOYMENT_SIZE)return false;
+ const current=team(s);
+ if(current.length===count)return true;
+ const spots=expandedDeploymentSpots(s,s.site.spawn,count);
+ if(spots.length!==count||!current.length)return false;
+ if(count<current.length){
+  const remove=new Set(current.slice(count).map(a=>a.id));
+  s.operators=s.operators.filter(a=>!remove.has(a.id));
+ }else for(let i=current.length;i<count;i++){
+  const id=DEPLOYMENT_SLOTS[i],point=spots[i],heading=angle(point,s.site.entrance);
+  s.operators.push(withActions({...current[0],id,name:id.toUpperCase(),p:clone(point),
+   heading,health:4,path:[],lastSpotted:null,shots:0,fireCd:0}));
+ }
+ return true;
+}
 export function availableDeployments(s:Session):DeploymentChoice[]{
- return s.site?verifiedDeploymentChoices(s.site,sessionWorldGeometry(s)):[];
+ if(!s.site)return [];
+ const choices=verifiedDeploymentChoices(s.site,sessionWorldGeometry(s));
+ if(team(s).length<=4)return choices;
+ return choices.flatMap(c=>{
+  const spots=expandedDeploymentSpots(s,c.spots,team(s).length);
+  return spots.length===team(s).length?[{...c,spots}]:[];
+ });
 }
 export function deploymentPlacements(s:Session,id:string):DeploymentPlacement[]{
  if(!s.site)return [];
  const choice=id==='FRONT'?undefined:availableDeployments(s).find(c=>c.id===id);
  if(id!=='FRONT'&&!choice)return [];
  const portal=choice?.portal??s.site.entrance;
- const spots=choice?.spots??s.site.spawn;
+ const spots=expandedDeploymentSpots(s,choice?.spots??s.site.spawn,team(s).length);
+ if(spots.length<team(s).length)return [];
  return team(s).map((a,i)=>({id:a.id,p:clone(spots[i]),heading:angle(spots[i],portal),posture:a.posture}));
 }
 /** Pre-GO formation edits are atomic, exterior-only, and bounded to the
@@ -574,7 +618,7 @@ export function selectDeployment(s:Session,id:string,placements?:readonly Deploy
   return false;
  const choice=id==='FRONT'?null:availableDeployments(s).find(c=>c.id===id);
  if(id!=='FRONT'&&!choice)return false;
- const positions=placements?.map(p=>p.p)??choice?.spots??s.site.spawn;
+ const positions=placements?.map(p=>p.p)??expandedDeploymentSpots(s,choice?.spots??s.site.spawn,team(s).length);
  if(placements&&!validDeploymentPlacements(s,id,placements))return false;
  if(positions.length<team(s).length||!team(s).every((_,i)=>sessionWorldGeometry(s).passable(positions[i],8)))
   return false;

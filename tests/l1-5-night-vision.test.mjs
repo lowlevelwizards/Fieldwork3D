@@ -194,7 +194,7 @@ test('NV3 gain retains an unmistakable optical floor in bright and mixed scenes'
   assert.ok(mono.brightness>=1.20&&mono.brightness<=1.58);
   assert.ok(dual.brightness>=mono.brightness&&dual.brightness<=1.65);
   assert.ok(mono.contrast>=.93&&mono.contrast<=1.02);
-  assert.ok(mono.noise>=.10&&mono.noise<=.19);
+  assert.ok(mono.noise>=.02&&mono.noise<=.04);
  }
 });
 test('NV3 mobile baseline uses native filters, not an SVG URL; overlays cannot intercept the HUD',()=>{
@@ -206,4 +206,14 @@ test('NV3 mobile baseline uses native filters, not an SVG URL; overlays cannot i
  assert.doesNotMatch(css,/fieldwork-nvg-mobile-bloom/);
  assert.match(css,/#nvgOptics\{display:none;position:fixed;inset:0;z-index:2;pointer-events:none/);
  assert.match(html,/id="nvgOptics" aria-hidden="true"/);
+});
+
+
+test('OD1 optics use a stationary non-repeating noise layer',()=>{
+ const css=readFileSync(new URL('../src/breach-style.css',import.meta.url),'utf8');
+ const grain=css.slice(css.indexOf('#nvgOptics::before{'),css.indexOf('#nvgOptics::after{'));
+ assert.match(grain,/background-repeat:no-repeat/);
+ assert.match(grain,/background-size:cover/);
+ assert.doesNotMatch(grain,/animation:/);
+ assert.doesNotMatch(css,/@keyframes fieldwork-nvg-grain/);
 });

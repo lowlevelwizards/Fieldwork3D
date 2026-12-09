@@ -1,3 +1,4 @@
+import {DEPLOYMENT_SLOTS,MAX_DEPLOYMENT_SIZE} from './breach-deployment-slots.ts';
 import {reconcileMedicalReceipts} from './equipment-medical-supplies.ts';
 import {roleRecipe,type EquipmentRoleRecipe} from './equipment-role-recipes.ts';
 import {carriedEquipmentSummary} from './equipment-carried-burden.ts';
@@ -118,6 +119,8 @@ export type Contract={
  region:string;title:string;description:string;risk:1|2|3;
  intel:'floor-plan'|'unknown'|'scouted';reward:number;deadline:number;
  status:'available'|'accepted'|'completed'|'failed'|'expired';followUpOf?:string;
+ /** Optional scheduling classification for new Dispatch arrivals only. */
+ responseTiming?:'immediate'|'urgent'|'planned';
  /** Explicit mission to physically recover a named missing veteran. */
  recoveryOperatorId?:string;
  /** Optional recon outcome, independent of floor-plan intelligence. */
@@ -234,8 +237,9 @@ function retainInvestigationEvidence(c:CampaignState,job:Contract,r:CampaignRepo
  return retained;
 }
 /** MIA personnel are not secretly deployable after medical recovery time passes. */
-export function campaignSquadPresent(c:Pick<CampaignState,'operators'|'squadIds'>):boolean{
- return c.squadIds.length===4&&new Set(c.squadIds).size===4&&
+export function campaignSquadPresent(c:Pick<CampaignState,'operators'|'squadIds'>&Partial<Pick<CampaignState,'rules'>>):boolean{
+ const size=c.squadIds.length;
+ return (c.rules?.template==='dispatch'?size>=1&&size<=MAX_DEPLOYMENT_SIZE:size===4)&&new Set(c.squadIds).size===size&&
   c.squadIds.every(id=>{
    const o=c.operators.find(member=>member.id===id);
    return !!o&&o.status!=='lost'&&o.status!=='retired'&&o.recoveryDays===0;
@@ -440,6 +444,7 @@ export function readCampaign(raw:string|null):CampaignState|null{
    if(!contract||typeof contract.id!=='string'||!Number.isInteger(contract.seed)||
      !CONTRACTS.some(k=>k.kind===contract.kind)||
      !['standard','expanded','small'].includes(contract.scale)||
+     (contract.responseTiming!==undefined&&(parsedRules?.template!=='dispatch'||!['immediate','urgent','planned'].includes(contract.responseTiming)))||
      (contract.recoveryOperatorId!==undefined&&
        (typeof contract.recoveryOperatorId!=='string'||
         !c.operators.some(o=>o.id===contract.recoveryOperatorId)))||
@@ -470,8 +475,8 @@ export function readCampaign(raw:string|null):CampaignState|null{
       });
     }))return null;
   const fallback=c.operators.slice(0,4).map(o=>o.id);
-  const chosen=Array.isArray(c.squadIds)&&c.squadIds.length===4&&
-   new Set(c.squadIds).size===4&&
+  const chosen=Array.isArray(c.squadIds)&&(parsedRules?.template==='dispatch'?c.squadIds.length>=1&&c.squadIds.length<=MAX_DEPLOYMENT_SIZE:c.squadIds.length===4)&&
+   new Set(c.squadIds).size===c.squadIds.length&&
    c.squadIds.every(id=>c.operators.some(o=>o.id===id))?
    [...c.squadIds]:fallback;
   // Repair impossible retired assignments in imported saves, but never silently
@@ -658,12 +663,11 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   const progressed=performance?
    progressOperator(base,performance,r.outcome==='success'):null;
   if(progressed)gainedSkills.push(progressed.gains);
-  // Progression is the owner of skills/ammo. Its historical fallback
-  // subtracts another day from recovery; preserve this operation's already
-  // settled one-day passage and stronger verified medical prognosis.
+  // Progression owns skills/ammo; verified aftercare is the only recovery
+  // authority at settlement. Do not reapply its legacy stage-times-two fallback.
   const current=progressed?{
     ...progressed.operator,
-    recoveryDays:Math.max(base.recoveryDays,progressed.operator.recoveryDays)
+    recoveryDays:base.recoveryDays
   }:base;
   // The reporter's actual surviving magazines are already restored above,
   // before physical carrier validation. Legacy reports leave the kit alone.
@@ -939,16 +943,17 @@ export function resupplyOperator(c:CampaignState,id:string,carryMode?:'unified')
     magazines:addReserveRounds(m.id,m.weapon,m.magazines,rounds-toMag,capacity)}:m)};
 }
 
-export const TACTICAL_SLOTS=['rook','moss','ash','vale'] as const;
+export const TACTICAL_SLOTS=DEPLOYMENT_SLOTS;
 export function tacticalSlotOperator(c:CampaignState,slotId:string):CampaignOperator|undefined{
  const index=TACTICAL_SLOTS.indexOf(slotId as typeof TACTICAL_SLOTS[number]);
  return index<0?undefined:c.operators.find(o=>o.id===c.squadIds[index]);
 }
 export function assignOperatorToSlot(c:CampaignState,slot:number,id:string):CampaignState{
- if(c.activeContractId||slot<0||slot>=4)return c;
+ const variable=c.rules?.template==='dispatch';
+ if(c.activeContractId||!Number.isInteger(slot)||slot<0||slot>c.squadIds.length||slot>=(variable?MAX_DEPLOYMENT_SIZE:4)||!variable&&slot>=c.squadIds.length)return c;
  if(!c.operators.some(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired'))return c;
  const squads=[...c.squadIds],oldIndex=squads.indexOf(id);
- if(oldIndex===slot)return c;
+ if(oldIndex===slot||slot===squads.length&&oldIndex>=0)return c;
  if(oldIndex>=0)squads[oldIndex]=squads[slot];
  squads[slot]=id;
  const reserved=squads.reduce((sum,memberId)=>{
@@ -958,6 +963,11 @@ export function assignOperatorToSlot(c:CampaignState,slot:number,id:string):Camp
  },0);
  if(reserved>c.supplies.flash)return c;
  return {...c,squadIds:squads};
+}
+/** A smaller deployment leaves the operator and all issued equipment in HQ. */
+export function removeDeploymentMember(c:CampaignState,id:string):CampaignState{
+ if(c.rules?.template!=='dispatch'||c.activeContractId||c.squadIds.length<=1||!c.squadIds.includes(id))return c;
+ return {...c,squadIds:c.squadIds.filter(member=>member!==id)};
 }
 const RECRUIT_NAMES=['KITE','PIPER','JUNO','EMBER','DOVE','LIN','BRAM','SABLE'];
 const CAREER_BACKGROUNDS:Record<CampaignRules['template'],readonly string[]>={
@@ -1216,6 +1226,14 @@ export function canEquipCampaignCatalogWeapon(c:CampaignState,id:string,serialId
 }
 export function equipCampaignCatalogWeapon(c:CampaignState,id:string,serialId:string):CampaignState{
  return commitCatalogIssue(c,id,serialId);
+}
+/** Purchase and issue a single serialized body atomically. An incompatible issue never charges funds. */
+export function purchaseAndEquipCatalogWeapon(c:CampaignState,id:string,presetId:string):CampaignState{
+ const serialId=nextCatalogWeaponSerial(c);
+ const purchased=buyCatalogWeapon(c,presetId);
+ if(purchased===c)return c;
+ const equipped=equipCampaignCatalogWeapon(purchased,id,serialId);
+ return equipped===purchased?c:equipped;
 }
 function commitCatalogIssue(c:CampaignState,id:string,serialId:string,legacyClassPolicy=false):CampaignState{
  const plan=preflightCatalogIssue(c,id,serialId,legacyClassPolicy);

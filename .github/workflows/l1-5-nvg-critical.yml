@@ -28,7 +28,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   nvg:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
@@ -50,6 +50,7 @@ jobs:
         run: npm run build
       - name: Install browser acceptance dependencies
         run: npm install --no-save --no-audit --no-fund playwright pngjs
+      - run: sudo apt-get update -o Acquire::Retries=3
       - run: npx playwright install --with-deps webkit chromium
       - name: Mobile optical grade pixel witness
         run: node scripts/smoke-nvg-mobile-phosphor.mjs

@@ -38,6 +38,15 @@ export function fieldworkSelect(args:{
   if(!trigger.isConnected){cleanup();return;}
   const r=trigger.getBoundingClientRect(),gap=5;
   const vw=window.innerWidth,vh=window.innerHeight;
+  if(trigger.dataset.presentation==='kit-tiles'){
+   const width=Math.min(520,vw-16);
+   menu.style.width=width+'px';
+   menu.style.left=Math.max(8,(vw-width)/2)+'px';
+   menu.style.top='auto';
+   menu.style.bottom='calc(8px + env(safe-area-inset-bottom))';
+   menu.style.maxHeight=Math.max(120,Math.min(460,vh*.62))+'px';
+   return;
+  }
   const width=Math.min(270,Math.max(172,r.width));
   menu.style.width=width+'px';
   menu.style.left=Math.min(vw-width-6,Math.max(6,r.right-width))+'px';
@@ -74,6 +83,7 @@ export function fieldworkSelect(args:{
   if(menu){cleanup();return;}
   menu=document.createElement('div');
   menu.className='fw-select-menu';
+  if(trigger.dataset.presentation==='kit-tiles')menu.classList.add('fw-select-kit-drawer');
   menu.setAttribute('role','listbox');
   menu.setAttribute('aria-label',args.label);
   const choices=args.choicesOnOpen?.()??args.choices;
@@ -87,6 +97,10 @@ export function fieldworkSelect(args:{
     chip.className='fw-select-color-chip';
     chip.style.backgroundColor=entry.swatch;
     option.append(chip);
+   }
+   if(trigger.dataset.presentation==='kit-tiles'){
+    const icon=trigger.querySelector('.campaign-kit-icon');
+    if(icon)option.append(icon.cloneNode(true));
    }
    const title=document.createElement('strong');title.textContent=entry.label;
    option.append(title);

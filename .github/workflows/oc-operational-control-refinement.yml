@@ -24,6 +24,8 @@ jobs:
           tests/utility-ut8-context-presentation.test.mjs
           tests/context-dock.test.mjs
           tests/utility-c1-personnel.test.mjs
+          tests/od-variable-deployment.test.mjs
+          tests/dispatch-campaign-graph.test.mjs
       - run: npm run build
       - run: npm install --no-save --no-audit --no-fund playwright
       - run: npx playwright install --with-deps chromium

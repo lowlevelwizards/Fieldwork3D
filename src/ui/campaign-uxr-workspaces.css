@@ -1009,3 +1009,81 @@
 .campaign-cx-screen .campaign-incident-card .campaign-contract-review{min-width:0;white-space:normal;line-height:1.1;padding:5px 8px}
 .campaign-cx-screen .campaign-incident-card .campaign-contract-intelligence{min-width:0}
 .campaign-procurement-pager>span{white-space:nowrap;flex:none}
+
+
+/* OD5: quick kit is a visual slot grid, not a form. Only the selected
+ * category opens the shared transaction-backed choice drawer. */
+.campaign-quick-kit .campaign-kit-slot-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.campaign-quick-kit .campaign-kit-slot-grid .campaign-kit-slot{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:70px;min-width:0;width:100%;padding:6px 4px;text-align:center;white-space:normal;overflow-wrap:anywhere;margin:0}
+.campaign-quick-kit .campaign-kit-slot::after{display:none}
+.campaign-kit-icon{display:block;width:29px;height:29px;flex:none;color:#b0c3b5}
+.campaign-kit-slot-name{font-size:12px;line-height:1.2;max-width:100%;overflow-wrap:anywhere}
+.campaign-quick-kit .campaign-kit-slot-grid .campaign-quick-kit-field>small{text-align:center;letter-spacing:.025em}
+.fw-select-kit-drawer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:8px;box-sizing:border-box;overscroll-behavior:contain}
+.fw-select-kit-drawer .fw-select-choice{min-height:78px;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px;white-space:normal;overflow-wrap:anywhere}
+.fw-select-kit-drawer .fw-select-choice.is-selected{border:2px solid #c1d5c4}
+.fw-select-kit-drawer .campaign-kit-icon{width:26px;height:26px}
+.campaign-kit-recommendation{display:flex;align-items:center;gap:8px;margin:8px 0;padding:8px;border:1px solid #748e7c;border-radius:6px}
+.campaign-kit-recommendation>div{min-width:0;flex:1;display:grid;gap:3px}
+.campaign-kit-recommendation small{font-size:11px;line-height:1.25;color:var(--cx-muted)}
+.campaign-kit-recommendation>button{max-width:48%;white-space:normal;min-height:44px}
+.campaign-quick-kit .fw-outfitter-context{flex-wrap:wrap;gap:3px}
+.campaign-quick-kit .fw-outfitter-gallery{margin-top:10px}
+.campaign-quick-kit .fw-outfitter-gallery-image{height:62px;min-height:0;aspect-ratio:auto}
+.campaign-quick-kit .campaign-kit-supply-heading{margin-top:12px}
+.campaign-quick-kit .campaign-kit-supply-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.campaign-quick-kit .campaign-kit-supply-grid .campaign-quick-kit-utility-count{grid-column:auto}
+.campaign-quick-kit .campaign-quick-kit-utility-controls{grid-template-columns:44px minmax(18px,1fr) 44px;gap:2px}
+.campaign-quick-kit .campaign-quick-kit-utility-controls>button{width:44px;margin:0;padding:0;min-height:44px}
+.campaign-quick-kit .campaign-kit-supply-grid .campaign-quick-kit-refill{white-space:normal}
+@media(max-width:350px){.campaign-quick-kit .campaign-kit-slot-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:300px){.campaign-quick-kit .campaign-kit-supply-grid{grid-template-columns:minmax(0,1fr)}}
+.campaign-return-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:5px 0}
+.campaign-return-metric{display:grid;gap:3px;padding:8px 5px;border:1px solid var(--fw-panel-border);border-radius:6px;min-width:0}
+.campaign-return-metric>strong{font-size:20px;font-variant-numeric:tabular-nums;color:var(--cx-heading)}
+.campaign-return-metric>small{font-size:10px;line-height:1.15;color:var(--cx-muted);overflow-wrap:anywhere}
+.campaign-ce-return .campaign-return-person{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:7px;min-height:44px}
+.campaign-return-person small{color:#e0b47c;font-size:11px}
+.campaign-return-person strong{overflow-wrap:anywhere}
+
+/* OD closeout: keep frequently edited slots on the first screen; use
+ * progressive disclosure for bulkier choices and inventory quantities. */
+.campaign-quick-kit .campaign-kit-section{border-top:1px solid var(--fw-panel-border);margin:3px 0}
+.campaign-quick-kit .campaign-kit-section>summary{min-height:32px;display:flex;align-items:center;cursor:pointer;font-size:11px;font-weight:700;overflow-wrap:anywhere}
+.campaign-quick-kit .campaign-kit-section>summary::before{content:'›';margin-right:6px}
+.campaign-quick-kit .campaign-kit-section[open]>summary::before{content:'⌄'}
+@media(max-width:600px){
+ .campaign-cx-screen .campaign-quick-kit .campaign-kit-slot-grid{gap:3px}
+ .campaign-cx-screen .campaign-quick-kit .campaign-kit-slot-grid .campaign-kit-slot{min-height:44px;flex-direction:row;gap:3px;padding:3px;justify-content:flex-start;text-align:left}
+ .campaign-cx-screen .campaign-quick-kit .campaign-kit-icon{width:19px;height:19px}
+ .campaign-cx-screen .campaign-quick-kit .campaign-kit-slot-name{font-size:10px;line-height:1.1}
+ .campaign-cx-screen .campaign-quick-kit .campaign-kit-recommendation{margin:4px 0;padding:3px 5px}
+ .campaign-cx-screen .campaign-quick-kit .campaign-kit-recommendation small{display:none}
+ .campaign-cx-screen .campaign-quick-kit .campaign-kit-recommendation strong{font-size:11px}
+ .campaign-cx-screen .campaign-quick-kit .campaign-kit-recommendation>button{min-height:44px;font-size:10px;padding:3px 6px}
+ .campaign-cx-screen .campaign-quick-kit .campaign-quick-kit-quantities{margin:2px 0}
+ .campaign-cx-screen .campaign-quick-kit .campaign-quick-kit-quantities>summary{padding:5px 3px}
+}
+
+@media(max-width:600px){
+ .campaign-cx-screen .campaign-quick-kit{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:6px;row-gap:2px}
+ .campaign-cx-screen .campaign-quick-kit>:not(details),.campaign-cx-screen .campaign-quick-kit>details[open]{grid-column:1/-1;min-width:0}
+ .campaign-cx-screen .campaign-quick-kit>details:not([open]){min-width:0}
+ .campaign-cx-screen .campaign-quick-kit>details>summary{font-size:10px;line-height:1.15;min-height:28px}
+}
+
+/* Reinforcements reuse the four-column portrait rail and wrap only when needed. */
+.campaign-cx-screen .campaign-assignment-slots:has(>.campaign-uxr-slot:nth-child(5)){display:flex;overflow-x:auto;gap:5px;scroll-snap-type:x proximity}
+.campaign-cx-screen .campaign-assignment-slots:has(>.campaign-uxr-slot:nth-child(5))>.campaign-uxr-slot{flex:0 0 calc((100% - 15px)/4);min-width:0;scroll-snap-align:start}
+
+/* Common eight slots occupy two rows on standard phone widths; deeper
+ * lighting compatibility, portable lights and purchase guidance remain accessible. */
+@media(min-width:375px) and (max-width:600px){
+ .campaign-cx-screen .campaign-quick-kit>.campaign-kit-slot-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+ .campaign-cx-screen .campaign-quick-kit>.campaign-kit-slot-grid .campaign-kit-slot{flex-direction:column;justify-content:center;text-align:center;gap:1px;padding:2px;min-height:44px}
+ .campaign-cx-screen .campaign-quick-kit>.campaign-kit-slot-grid .campaign-kit-icon{height:15px;width:15px}
+ .campaign-cx-screen .campaign-quick-kit>.campaign-kit-slot-grid .campaign-quick-kit-field>small{font-size:8px;letter-spacing:0;white-space:normal}
+ .campaign-cx-screen .campaign-quick-kit>.campaign-kit-slot-grid .campaign-kit-slot-name{font-size:10px;line-height:1.05}
+ .campaign-cx-screen .campaign-quick-kit>.campaign-kit-section>summary{min-height:32px}
+ .campaign-cx-screen .campaign-person-integrated .campaign-operator-equipment{margin:0;padding:0}
+}

@@ -26,13 +26,13 @@ export function assessCampaignAftercare(e:AftercareEvidence):AftercareAssessment
  const injury=Number.isFinite(e.injuryStage)?
   Math.max(0,Math.min(3,Math.floor(e.injuryStage))):0;
  if(!e.downed)return injury>=2?
-  {category:'heavy-wound',recoveryDays:injury*2}:
-  injury===1?{category:'injured',recoveryDays:2}:
+  {category:'heavy-wound',recoveryDays:injury===3?(e.stabilized?5:6):(e.stabilized?3:4)}:
+  injury===1?{category:'injured',recoveryDays:1}:
   {category:'fit',recoveryDays:0};
  if(e.leftBehind)return {category:'missing',recoveryDays:7};
  if(e.evacuated){
   if(!e.structured)return {category:'unverified-evacuation',recoveryDays:2};
-  if(e.critical)return {category:'critical-evacuation',recoveryDays:8};
+  if(e.critical)return {category:'critical-evacuation',recoveryDays:e.stabilized?6:8};
   if(e.stabilized)return {category:'stable-evacuation',recoveryDays:4};
   return {category:'unverified-evacuation',recoveryDays:6};
  }

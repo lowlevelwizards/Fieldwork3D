@@ -2,7 +2,7 @@
  * Uses a separate seeded channel; never consumes encounter or combat RNG. */
 import type {Site} from './breach-site.ts';
 import type {Session} from './breach-game.ts';
-import type {LightingMode} from './equipment-site-lighting.ts';
+import {siteLightingTopology,type LightingMode} from './equipment-site-lighting.ts';
 import {createSitePowerState,type SitePowerState} from './equipment-site-power.ts';
 import {encounterRng} from './worldgen/encounter-rng.ts';
 
@@ -48,9 +48,35 @@ export function initialEnvironmentLabel(mode:LightingMode,power?:SitePowerState)
 export function environmentReport(mode:LightingMode,power?:SitePowerState):string{
  return initialEnvironmentLabel(mode,power)+'. Local lighting and switch conditions may vary.';
 }
+/** Seeded fixture use, independent of supply and encounter RNG. Switches are
+ * initial physical state, not permanent failures; the player can toggle them.
+ * Leave outage/backup switch positions alone so restoring mains is meaningful. */
+export function campaignFixtureSwitches(site:Site,environment:OperationEnvironment):Record<string,boolean>{
+ const profile=encounterRng(site.seed,1053)();
+ const random=encounterRng(site.seed,1054);
+ const fixtures=siteLightingTopology(site);
+ const vacant=site.condition==='vacant'||site.condition==='neglected';
+ const night=environment.mode!=='day';
+ const allOn=!vacant&&profile<.16;
+ const allOff=profile>(vacant?.70:night?.87:.96);
+ const rooms=new Map(site.rooms.map(r=>[r.id,r]));
+ return Object.fromEntries(fixtures.map(f=>{
+  if(environment.power==='outage'||environment.power==='backup'||f.kind==='street')return [f.id,true];
+  if(allOn)return [f.id,true];
+  if(allOff)return [f.id,false];
+  const room=rooms.get(f.roomId);
+  const purpose=(room?.purpose??'').toLowerCase();
+  const circulation=f.backupEligible;
+  const occasional=/bath|toilet|restroom|closet|storage|utility|janitor/.test(purpose);
+  const probability=vacant?(circulation?.45:.18):occasional?(night?.24:.43):
+   circulation?(night?.80:.93):night?.48:.86;
+  return [f.id,random()<probability];
+ }));
+}
 export function prepareMissionEnvironment(s:Session,environment:OperationEnvironment):void{
  if(!s.site)return;
  s.lightingMode=environment.mode;
  s.sitePower=environmentPower(s.site,environment);
+ s.sitePower.switches=campaignFixtureSwitches(s.site,environment);
  s.illuminationRevision=(s.illuminationRevision??0)+1;
 }

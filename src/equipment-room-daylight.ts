@@ -10,10 +10,10 @@ export const DAYLIGHT_SOURCE_CAP=12;
 export const roomAwareLighting=(s:Session)=>s.sitePower?.ambientModel==='room-aware';
 /** Restrained floor cue shared by the two tactical views. It is not fog. */
 export function roomShadeOpacity(mode:LightingMode):number{
- return mode==='day'?.26:mode==='evening'?.18:0;
+ return mode==='day'?.48:mode==='evening'?.36:.12;
 }
 export function enclosedAmbient(ambient:number):number{
- return Math.min(ambient,Math.max(.025,ambient*.28));
+ return Math.min(ambient,.008+ambient*.035);
 }
 export function ambientForPoint(s:Session,p:Pt,ambient:number):number{
  if(!roomAwareLighting(s)||!s.site)return ambient;
@@ -21,7 +21,8 @@ export function ambientForPoint(s:Session,p:Pt,ambient:number):number{
 }
 export type DaylightSource=IlluminationSource&{roomId:string};
 export function daylightSources(s:Session,ambient:number):DaylightSource[]{
- if(!roomAwareLighting(s)||!s.site||s.lightingMode==='night'||s.lightingMode==='blackout'||s.lightingMode==='emergency')return [];
+ if(!roomAwareLighting(s)||!s.site)return [];
+ const night=s.lightingMode==='night'||s.lightingMode==='blackout'||s.lightingMode==='emergency';
  const result:DaylightSource[]=[];
  for(const w of s.windows??[]){
   if(result.length>=DAYLIGHT_SOURCE_CAP)break;
@@ -41,7 +42,7 @@ export function daylightSources(s:Session,ambient:number):DaylightSource[]{
   result.push({id:'daylight:'+w.id,roomId:room.id,p:inward,
    heading:Math.atan2(inward.y-w.y,inward.x-w.x),halfAngle:Math.PI*.49,
    range:Math.max(65,Math.min(165,w.width*2.2)),
-   intensity:ambient*.88*transmission,enabled:true});
+   intensity:ambient*(night?.42:.88)*transmission,enabled:true});
  }
  return result;
 }

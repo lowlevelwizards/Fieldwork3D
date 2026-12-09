@@ -37,7 +37,7 @@ export function fixtureVisualColor(f:FixtureVisual):number{
  if(f.kind==='daylight')return 0xf1e3bd;
  if(f.status==='failed')return 0x65534b;
  if(f.status==='off')return 0x4a5552;
- if(f.status==='backup')return 0xc58e65;
+ if(f.status==='backup')return 0xe35d4d;
  if(f.kind==='fluorescent')return 0xe1e7d4;
  if(f.kind==='worklight'||f.kind==='street')return 0xe7c48e;
  return 0xe4d5b5;

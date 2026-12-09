@@ -62,3 +62,12 @@ test('OC11 progression does not subtract medical time twice',()=>{
  assert.equal(next.operators.find(a=>a.id==='rook').recoveryDays,4,
   'one campaign day should pass, even with advancement enabled');
 });
+
+
+test('OD8 light injury and stabilization shorten verified recovery without changing custody',()=>{
+ assert.equal(prognosis({downed:false,injuryStage:1}).recoveryDays,1);
+ assert.equal(prognosis({downed:false,injuryStage:2,stabilized:true}).recoveryDays,3);
+ assert.equal(prognosis({downed:false,injuryStage:3,stabilized:true}).recoveryDays,5);
+ assert.equal(prognosis({critical:true,stabilized:true}).recoveryDays,6);
+ assert.equal(prognosis({leftBehind:true,stabilized:true}).category,'missing');
+});

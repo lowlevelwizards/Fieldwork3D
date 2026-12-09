@@ -27,8 +27,8 @@ export function projectOperationsSummary(c:CampaignState):OperationsSummary {
  const freeReady=c.operators.filter(p=>(p.status==='available'||p.status==='reserve')&&
   p.recoveryDays===0).length;
  const attention:OperationsAttention[]=[];
- if(roster.length<4)attention.push({
-  id:'squad',label:'SQUAD INCOMPLETE · '+roster.length+'/4',destination:'personnel'});
+ if(roster.length<(c.rules?.template==='dispatch'?c.squadIds.length:4))attention.push({
+  id:'squad',label:'SQUAD INCOMPLETE · '+roster.length+'/'+(c.rules?.template==='dispatch'?c.squadIds.length:4),destination:'personnel'});
  if(recovering)attention.push({
   id:'recovery',label:recovering+' DEPLOYING OPERATOR'+
   (recovering===1?'':'S')+' RECOVERING',destination:'personnel'});

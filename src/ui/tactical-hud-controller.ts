@@ -788,6 +788,7 @@ export function createTacticalHudController(
       paintAccent:paintOperatorAccent
     });
   }
+  for(const card of ui.reinforcements)renderOperatorCard({state,replaying,selected,id:card.id,actor:friendly.find(a=>a.id===card.id),peers:friendly,button:card.button,hp:card.hp,ammo:card.ammo,paintAccent:paintOperatorAccent});
   // Show the site as a place, not as a raw procedural generation dump.
   siteHeader=mounted('.ident strong',siteHeader);
   siteSubheading=mounted('.ident small',siteSubheading);
@@ -929,6 +930,7 @@ port.ui.back.addEventListener('click',()=>{
 port.ui.moss.addEventListener('click',()=>port.selectUnit('moss'));
 port.ui.ash.addEventListener('click',()=>port.selectUnit('ash'));
 port.ui.vale.addEventListener('click',()=>port.selectUnit('vale'));
+for(const card of port.ui.reinforcements)card.button.addEventListener('click',()=>port.selectUnit(card.id));
 port.ui.clear.addEventListener('click',async()=>{
  if(!available().clear)return;
  const session=port.state,targetId=port.selected;

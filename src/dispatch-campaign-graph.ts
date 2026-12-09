@@ -242,6 +242,15 @@ function rootDay(k:Contract):number{
  const day=Number(parts[0]==='cg'?parts[2]:parts[1]);
  return Number.isInteger(day)&&day>0?day:1;
 }
+/** New incidents receive immutable simulated-calendar response windows.
+ * Existing investigations and authored introductory pacing stay unchanged. */
+export function dispatchArrivalTiming(template:TemplateId,seed:number):{kind:'immediate'|'urgent'|'planned';days:number}{
+ const roll=hash(seed^0x3bb21577)%100;
+ const person=templateFor(template).opening.kind==='rescue';
+ if(person&&roll<70||!person&&roll<15)return {kind:'immediate',days:0};
+ if(roll<60||person)return {kind:'urgent',days:1};
+ return {kind:'planned',days:GRAPH_PACING.arrivalWindow};
+}
 export function refreshDispatchInvestigations(c:CampaignState,contracts:Contract[],day:number):Contract[]{
  if(c.rules?.template!=='dispatch'||c.dispatchSetup?.preset!=='career'||day<=1||
   !contracts.some(k=>k.graph))return contracts;
@@ -278,9 +287,10 @@ export function refreshDispatchInvestigations(c:CampaignState,contracts:Contract
  const used=new Set(out.filter(k=>k.graph?.nodeId==='opening'&&activeRoots.has(k.id)).map(k=>k.graph!.templateId));
  const offset=hash(seed^0x78a45b19)%ids.length;
  const template=Array.from({length:ids.length},(_,i)=>ids[(offset+i)%ids.length]).find(id=>!used.has(id))??ids[offset];
+ const timing=dispatchArrivalTiming(template,seed);
  const base:Contract={id:rootId,seed,kind:'clear',scale:'small',region:'Verdigris City',
   title:'New investigation',description:'',risk:1,intel:'scouted',objectiveIntel:'approximate',
-  reward:470,deadline:day+GRAPH_PACING.arrivalWindow,status:'available'};
+  reward:470,deadline:day+timing.days,status:'available',responseTiming:timing.kind};
  return [...out,materialize(base,template,rootId,'opening',[])];
 }
 
