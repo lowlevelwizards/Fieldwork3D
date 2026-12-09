@@ -116,9 +116,10 @@ export function debrief(s:Session){
     s.mission!=='done'?'not-extracted':
     rescuePerson.health<=0?'incapacitated':
     rescuePerson.injuryStage>0?'injured':'healthy';
-  const rescueDisposition=!s.rescue&&!rescuePerson?'none':
+  const rescueDisposition=s.extractedCivilians?.some(c=>c.rescueTarget)?'extracted':
+    !s.rescue&&!rescuePerson?'none':
     s.phase!=='won'||s.mission!=='done'?'not-extracted':
-    s.extractedCivilians?.some(c=>c.rescueTarget)?'extracted':s.handoverCompleted?'handed-over':'extracted';
+    s.handoverCompleted?'handed-over':'extracted';
   const civilianInjured=allCivilians.filter(c=>c.health>0&&
     c.injuryStage>0).length;
   const civilianDown=allCivilians.filter(c=>c.health<=0).length;

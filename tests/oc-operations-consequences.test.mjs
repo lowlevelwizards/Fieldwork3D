@@ -151,10 +151,10 @@ test('Dispatch handover is deliberate, requires a secured scene, and does not re
  assert.deepEqual(settled.evacuatedCasualtyIds,[]);
 });
 
-test('Dispatch handover records discovered evidence but never hidden objects',()=>{
- const s={...state(),optionalIntel:[{id:'seen',discovered:true,collectedBy:null},{id:'hidden',discovered:false,collectedBy:null}]};
+test('Dispatch handover credits collected evidence, never merely discovered objects',()=>{
+ const s={...state(),optionalIntel:[{id:'seen',discovered:true,collectedBy:null},{id:'hidden',discovered:false,collectedBy:null},{id:'collected',discovered:true,collectedBy:'rook',collectedAt:1}]};
  assert.deepEqual(optionalIntelRecovered(s),[]);
- assert.deepEqual(optionalIntelRecovered({...s,handoverCompleted:true}).map(i=>i.id),['seen']);
+ assert.deepEqual(optionalIntelRecovered({...s,handoverCompleted:true}).map(i=>i.id),['collected']);
 });
 
 test('Dispatch readiness is department-funded and preserves loadout and recovery',()=>{
