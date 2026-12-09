@@ -605,7 +605,7 @@ export class CampaignScreen{
    return o&&canDeployPersonnel(o,c.rules?.template==='dispatch');
   }).length;
   const readinessCount=node('span','campaign-assignment-count',
-   readyAssigned+' / '+c.squadIds.length+' DEPLOYABLE');
+   readyAssigned+' / '+c.squadIds.length+' READY'+(c.squadIds.some(id=>{const p=c.operators.find(o=>o.id===id);return p&&personnelReadiness(p,c.rules?.template==='dispatch')==='restricted';})?' · RESTRICTED INCLUDED':''));
   deploymentHeading.append(headingCopy,readinessCount);
   deployment.append(deploymentHeading);
   const slotList=node('div','campaign-assignment-slots campaign-uxr-squad-grid');
@@ -881,7 +881,7 @@ export class CampaignScreen{
    if(c.rules?.template==='dispatch'&&p.aftercare){
     const summary=node('p','campaign-note',readinessLabel(p)+' · '+p.aftercare.category.replaceAll('-',' ').toUpperCase()+(p.recoveryDays?' · '+p.recoveryDays+'/'+p.aftercare.initialDays+' DAYS REMAINING':''));
     careActions.append(summary);
-    if(personnelReadiness(p)==='restricted'&&p.recoveryDays)careActions.append(node('p','campaign-note','Temporary field limitation: reduced movement, health and handling. Further injury may extend recovery.'));
+    if(personnelReadiness(p)==='restricted'&&p.recoveryDays)careActions.append(node('p','campaign-note','Temporary field limitation: reduced movement, aim and health, with slower reloads. Further injury may extend recovery.'));
     if(p.aftercare.lasting)careActions.append(node('p','campaign-note','Lasting injury · 8% handling skill reduction in the field.'));
     if(followUpAvailable(p)){
      const rehab=button('FOLLOW-UP CARE · 90 CR · −1 DAY',()=>this.handlers.treat(p.id));rehab.disabled=!!c.activeContractId||c.funds<90&&effectiveDispatchSetup(c).economy!=='unlimited';careActions.append(rehab);
@@ -1604,7 +1604,8 @@ export class CampaignScreen{
   }
   const highlights=c.journal.filter(e=>
    ['wounded','first-deployment','first-success','objective','intel','down','distinction',
-    'operator-missing','operator-recovered','casualty-evacuated','operator-deceased']
+    'operator-missing','operator-recovered','casualty-evacuated','operator-deceased',
+    'return-to-duty','restricted-duty','medical-unavailable','lasting-injury','medical-follow-up']
     .includes(e.kind)).slice(-6).reverse();
   if(highlights.length){
    const timeline=node('details','campaign-career-timeline');

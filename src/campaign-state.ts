@@ -658,8 +658,9 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
     id:r.id+'-'+o.id+'-aftercare',day:c.day,operatorId:o.id,
     operationId:r.id,kind:'casualty-aftercare',
     detail:r.handedOverIds?.includes(o.id)?'Transferred to medical support on scene · '+aftercareDescription(aftercare).replace('physically evacuated','received into medical care'):aftercareDescription(aftercare)});
-  const aftercareRecord=c.rules?.template==='dispatch'?updatedAftercare(o.aftercare,aftercare,r.id,
-   (newInjury>=3||critical.has(o.id))&&evacuated.has(o.id)&&!unrecoveredCasualty&&r.criticalIds!==undefined):undefined;
+  const aftercareRecord=c.rules?.template==='dispatch'?
+   (aftercare.recoveryDays<Math.max(0,o.recoveryDays-1)?o.aftercare:updatedAftercare(o.aftercare,aftercare,r.id,
+   (newInjury>=3||critical.has(o.id))&&evacuated.has(o.id)&&!unrecoveredCasualty&&r.criticalIds!==undefined)):undefined;
   const base={...o,
    ...(aftercareRecord?{aftercare:aftercareRecord}:{}),
    medicalService:medicalServiceCredit(o,r),
