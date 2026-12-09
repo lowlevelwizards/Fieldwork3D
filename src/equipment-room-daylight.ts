@@ -45,7 +45,7 @@ export function daylightSources(s:Session,ambient:number):DaylightSource[]{
    intensity:ambient*(night?.42:.88)*transmission,enabled:true});
  }
  // A genuinely open exterior aperture admits the same bounded daylight.
- for(const door of s.doors){
+ for(const door of s.doors??[]){
   if(result.length>=DAYLIGHT_SOURCE_CAP)break;
   const opening=door.openFraction??(door.open?1:0);
   if(opening<.2)continue;

@@ -126,8 +126,9 @@ test('L1.4 keyboard/touch command shares the guarded, visible toolbar switch',()
 test('L1.4 both renderers honor fitted light and invalidation/physical blockers',()=>{
  const code=path=>readFileSync(new URL('../src/'+path,import.meta.url),'utf8');
  const flat=code('breach-2d-world-renderer.ts'),iso=code('breach-3d.ts');
- assert.match(flat,/state\.operators\.filter\(a=>operatorLightEmitting\(a\)\)/);
- assert.match(iso,/const lightOn=operatorLightEmitting\(actor\)/);
+ assert.match(flat,/state\.operators\.filter\(a=>visibleLightEmitting\(a\)\|\|opticView&&infraredLightEmitting\(a\)\)/);
+ assert.match(flat,/opticView=!replaying&&nvgOperational/);
+ assert.match(iso,/const lightOn=\(visibleLightEmitting\(actor\)\|\|!replay&&!replayDisclosurePolicy&&nvgOperational\(selectedActor\)&&infraredLightEmitting\(actor\)\)&&object\.root\.visible/);
  assert.match(flat,/previous\.shoulderOffset/);
  assert.match(iso,/this\.beamBlockerSignature!==signature/);
  assert.match(iso,/for\(const visible of this\.actors\.values\(\)\)visible\.beamLast=null/);

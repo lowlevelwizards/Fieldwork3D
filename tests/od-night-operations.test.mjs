@@ -8,7 +8,7 @@ import {copySitePowerState} from '../src/equipment-site-power.ts';
 import {fixtureLightingVisuals} from '../src/equipment-lighting-visuals.ts';
 import {lowLightDispersion,roomAwarePerception,nightVisionLightingLevel,actorLightingLevels} from '../src/equipment-sight-lighting.ts';
 import {activeInfraredSources,activeWeaponLightSources} from '../src/equipment-portable-light-sources.ts';
-import {setEquipmentChoice} from '../src/equipment-loadouts.ts';
+import {setEquipmentChoice,initialEquipmentLoadout} from '../src/equipment-loadouts.ts';
 import {infraredLightEmitting,visibleLightEmitting} from '../src/equipment-weapon-light-operations.ts';
 test('OD-B slow emergency phase is deterministic and copied into restart/replay state',()=>{
  const site=l1BaselineSite();const power=environmentPower(site,{mode:'emergency',power:'backup',emergencyPattern:'intermittent'});
@@ -34,7 +34,7 @@ test('OD-B darkness widens simulated dispersion without changing geometry or RNG
 test('OD-B IR is an explicit separate channel and never produces visible light',()=>{
  const s=newSession(0,undefined,'floor-plan','small','hold',l1BaselineSite());
  s.lightingMode='blackout';s.sitePower=environmentPower(s.site,{mode:'blackout',power:'outage'});
- const a=team(s)[0];a.equipment=setEquipmentChoice(a.equipment,'utility','utility-ir');a.weaponLightOn=true;
+ const a=team(s)[0];a.equipment=setEquipmentChoice(a.equipment??initialEquipmentLoadout(a.weapon),'utility','utility-ir');a.weaponLightOn=true;
  assert.equal(infraredLightEmitting(a),true);assert.equal(visibleLightEmitting(a),false);
  assert.equal(activeWeaponLightSources([a],s.doors).length,0);assert.equal(activeInfraredSources([a]).length,1);
  assert.equal(nightVisionLightingLevel(s,a.id,false),actorLightingLevels(s).get(a.id));
