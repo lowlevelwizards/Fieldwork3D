@@ -672,6 +672,7 @@ const installTouchCommandHelp=(button:HTMLButtonElement)=>
   bindTouchCommandHelp(button,showUiHelp,refreshTacticalUi);
 function armFacing(mode:'look'|'watch'):void{
   if(state.phase!=='planning'||replaying)return;
+  doorFocusId=null;personFocusId=null;
   targeting.toggleFacing(mode,selectedNode);
   refreshTacticalUi();
 }
