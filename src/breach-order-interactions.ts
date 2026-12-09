@@ -141,7 +141,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
        n.interaction==='restrain-civilian'))||
       (n.objectId.startsWith('suspect:')&&
         (n.interaction==='challenge-suspect'||n.interaction==='restrain-suspect'||n.interaction==='search-suspect'||
-         n.interaction==='escort-suspect'||n.interaction==='stop-escorting-suspect'))||
+         n.interaction==='escort-suspect'||n.interaction==='approach-suspect'||n.interaction==='stop-escorting-suspect'))||
       (n.objectId.startsWith('weapon:')&&n.interaction==='secure-firearm');
     if(!contactCommand&&!near(a.p,n.p,7)){
       // Once an electrical action has begun, losing the contact position
@@ -242,7 +242,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
         action:'suspect-restrained',targetId:suspect.id,contributorId:a.id});
       clearCurrentOrderIssue(a);pop(a);return true;
     }
-    if(n.interaction==='escort-suspect'||
+    if(n.interaction==='escort-suspect'||n.interaction==='approach-suspect'||
        n.interaction==='stop-escorting-suspect'){
       const suspect=s.operators.find(e=>e.side==='red'&&
         n.objectId==='suspect:'+e.id);
@@ -269,11 +269,13 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
       if(!rotate(a,bearing,dt,s))return true;
       a.actionTimer+=dt;
       if(a.actionTimer<.35)return true;
-      const start=n.interaction==='escort-suspect';
+      const approaching=n.interaction==='approach-suspect';
+      const start=n.interaction==='escort-suspect'||approaching;
       const previousLeader=suspect.escortLeaderId;
       // A GO-time custody change belongs to the targeted original actor.
       // No civilian puppet, allegiance mutation, or implicit follow on arrest.
       suspect.escortLeaderId=start?a.id:null;
+      suspect.escortApproachPoint=approaching?{x:a.p.x+(suspect.p.x-a.p.x)*Math.min(1,27/Math.max(1,range)),y:a.p.y+(suspect.p.y-a.p.y)*Math.min(1,27/Math.max(1,range))}:null;
       suspect.lastEscortCommandAt=s.seconds;
       // A spoken command can interrupt an unrestrained escape preparation.
       // Once following, a poorly supervised suspect can still break away.
@@ -288,7 +290,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
       suspect.lastEscortRouteAt=-100;
       suspect.nav=[];suspect.velocity=0;
       suspect.routeGoalKey='';
-      const message=a.name+(start?(previousLeader&&previousLeader!==a.id?' TOOK OVER ESCORT OF ':' ESCORTING '):' STOPPED ESCORT OF ')+suspect.name+
+      const message=approaching?a.name+' CALLED '+suspect.name+' OVER':a.name+(start?(previousLeader&&previousLeader!==a.id?' TOOK OVER ESCORT OF ':' ESCORTING '):' STOPPED ESCORT OF ')+suspect.name+
         (start&&!suspect.restrained?' · UNRESTRAINED':'');
       notify(s,message);
       battleEvent(s,'interaction',a,a.p,message,{

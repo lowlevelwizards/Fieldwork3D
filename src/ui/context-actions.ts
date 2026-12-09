@@ -21,7 +21,7 @@ export type ContextOptions={door:boolean;node:boolean;flashRemaining:number;smok
   nearRestrainableCivilian?:boolean;restraintsRemaining?:number;
   nearSuspect?:boolean;nearRestrainableSuspect?:boolean;
   nearSearchableSuspect?:boolean;nearDroppedFirearm?:boolean;
-  nearEscortableSuspect?:boolean;nearFollowingSuspect?:boolean;
+  nearEscortableSuspect?:boolean;nearApproachableSuspect?:boolean;nearFollowingSuspect?:boolean;
   nearCivilianCasualty?:boolean;nearDownedCaptureTarget?:boolean;
   carryingCivilian?:boolean;carryingCaptureTarget?:boolean;
   transportQueued?:boolean;
@@ -105,7 +105,8 @@ export function contextActionChoices(o:ContextOptions):ContextAction[]{
       title:'Secure an actual visible dropped firearm through physical contact'}]:[]),
     ...(o.nearEscortableSuspect?[{id:'ctxEscortSuspect',label:o.escortableCivilian?'FOLLOW SUSPECT':'FOLLOW ME',
       group:'primary' as const,title:'Ask a surrendered suspect to follow or transfer escort; unrestrained does not mean secured'}]:[]),
-    ...(o.nearFollowingSuspect?[{id:'ctxStopEscortSuspect',label:o.stopFollowingCivilian?'SUSPECT STAY':'STAY HERE',
+    ...(o.nearApproachableSuspect?[{id:'ctxApproachSuspect',label:'COME HERE',group:'primary' as const,title:'Tell surrendered person to approach and then hold'}]:[]),
+     ...(o.nearFollowingSuspect?[{id:'ctxStopEscortSuspect',label:o.stopFollowingCivilian?'SUSPECT STAY':'STAY HERE',
       group:'primary' as const,title:'Tell a following suspect to stop and hold their actual position'}]:[]),
     ...(o.nearCivilian?[{id:'ctxSecureCivilian',label:'REASSURE',
       group:'primary' as const,

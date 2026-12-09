@@ -559,7 +559,7 @@ export function createTacticalPaletteController(config:{
     nearRestrainableSuspect:!!restrainedSuspectAtPlan,
     nearSearchableSuspect:!!searchableAtPlan,
     nearDroppedFirearm:!!looseFirearmAtPlan,
-    nearEscortableSuspect:!!escortableSuspectAtPlan,
+    nearEscortableSuspect:!!escortableSuspectAtPlan,nearApproachableSuspect:!!suspectContact('approach'),
     nearFollowingSuspect:!!followingSuspectAtPlan,
     escortableCivilian:!!rescueAtPlan&&rescueAtPlan.following!==a.id,
     stopFollowingCivilian:!!followingAtPlan,

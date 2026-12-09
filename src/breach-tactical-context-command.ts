@@ -151,13 +151,15 @@ export function dispatchTacticalContextCommand(input:{
      'LOOSE FIREARM NOT REACHABLE');
   }
   case 'ctxEscortSuspect':
-  case 'ctxStopEscortSuspect':{
+  case 'ctxApproachSuspect':
+   case 'ctxStopEscortSuspect':{
    const stopping=action==='ctxStopEscortSuspect';
+    const mode=stopping?'stop':action==='ctxApproachSuspect'?'approach':'escort';
    const candidate=nearestSuspectContext(focusedEnemies,a,finalPoint(a),
-     stopping?'stop':'escort',e=>liveVisibility(state,e.p),
+     mode,e=>liveVisibility(state,e.p),
      (from,to,radius)=>sweptBodyClear(from,to,state.doors,radius,sessionWorldGeometry(state)));
    return finish(!!candidate&&planSuspectEscort(state,selected,
-     candidate.id,stopping?'stop':'escort'),
+     candidate.id,mode),
      'SURRENDERED SUSPECT OUT OF SPEAKING RANGE');
   }
   case 'ctxSecureCivilian':

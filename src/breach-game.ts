@@ -368,6 +368,7 @@ export type TeamActor=Operator & {
   /** D15.5: one actual squad custody relationship; no alternate actor. */
   escortLeaderId?:string|null;
   escortGoal?:Pt|null;
+  escortApproachPoint?:Pt|null;
   lastEscortRouteAt?:number;
   /** GO-time voice handoff, replayed only for visual standing/kneeling blend. */
   lastEscortCommandAt?:number;
@@ -813,7 +814,7 @@ export function planSuspectRestraint(s:Session,id:string,targetId:string):boolea
  * Actual heard voice distance and restraints are verified again on GO.
  */
 export function planSuspectEscort(s:Session,id:string,targetId:string,
- mode:'escort'|'stop'):boolean{
+ mode:'escort'|'stop'|'approach'):boolean{
  const a=party(s,id),suspect=enemies(s).find(x=>x.id===targetId);
  if(!a||!suspect||!canEdit(s)||a.health<=0||suspect.health<=0||
     !suspect.surrendered)return false;
@@ -828,22 +829,22 @@ export function planSuspectEscort(s:Session,id:string,targetId:string,
  const from=speakNow?a.p:finalPoint(a);
  const range=d(from,suspect.p);
  if(!assessTacticalAction({
-   action:mode==='escort'?'escort-suspect':'stop-escorting-suspect',
+   action:mode==='escort'?'escort-suspect':mode==='approach'?'approach-suspect':'stop-escorting-suspect',
    phase:'authoring',actorAvailable:true,targetAvailable:true,
-   domainEligible:true,requireObserved:mode==='escort',
+   domainEligible:true,requireObserved:mode!=='stop',
    observed:mode==='stop'||liveVisibility(s,suspect.p),
    distance:range,maximumRange:SUSPECT_ESCORT_VOICE_RANGE,
    unobstructed:range<=SUSPECT_ESCORT_VOICE_RANGE&&
      sweptBodyClear(from,suspect.p,s.doors,1.5,sessionWorldGeometry(s))
  }).allowed)return false;
- const interaction=mode==='escort'?'escort-suspect':'stop-escorting-suspect';
+ const interaction=mode==='escort'?'escort-suspect':mode==='approach'?'approach-suspect':'stop-escorting-suspect';
  const objectId='suspect:'+suspect.id;
  const queued=speakNow?
    edit(s,a,()=>{a.plan.unshift({
      id:s.nextId++,kind:'interact',p:clone(from),objectId,interaction
    });}):
    addNode(s,id,'interact',from,{objectId,interaction});
- if(queued)notify(s,(mode==='escort'?'ESCORT':'STOP ESCORT')+
+ if(queued)notify(s,(mode==='escort'?'ESCORT':mode==='approach'?'COME HERE':'STOP ESCORT')+
    ' QUEUED — EXECUTES ON GO');
  return queued;
 }

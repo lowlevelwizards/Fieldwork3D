@@ -30,7 +30,7 @@ export const TACTICAL_ACTION_MODALITY:Readonly<Record<TacticalInteraction,Action
  'search-suspect':'person-contact',
  'secure-firearm':'object-contact',
  'shield-control':'object-contact',
- 'escort-suspect':'voice',
+ 'escort-suspect':'voice','approach-suspect':'voice',
  'stop-escorting-suspect':'voice',
  'power-on':'object-contact',
  'open-covering':'object-contact','close-covering':'object-contact','half-covering':'object-contact',

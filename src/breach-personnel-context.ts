@@ -6,18 +6,18 @@ import type {TeamActor} from './breach-game.ts';
 import {assessTacticalAction} from './breach-action-assessment.ts';
 import {PHYSICAL_CONTACT_PROFILES} from './breach-physical-contact-episode.ts';
 import {SUSPECT_CHALLENGE_RANGE,SUSPECT_ESCORT_VOICE_RANGE} from './breach-suspect-compliance.ts';
-export type SuspectCommand='challenge'|'restrain'|'search'|'escort'|'stop';
+export type SuspectCommand='challenge'|'restrain'|'search'|'escort'|'stop'|'approach';
 type Suspect=Pick<TeamActor,'id'|'health'|'p'|'surrendered'|'restrained'|'suspectSearched'|'escortLeaderId'>;
 type Lane=(from:Pt,to:Pt,radius:number)=>boolean;
 export function nearestSuspectContext<T extends Suspect>(
  people:readonly T[],actor:{id:string;p:Pt},end:Pt,action:SuspectCommand,
  observed:(p:T)=>boolean,lane:Lane
 ):T|null{
- const voice=action==='challenge'||action==='escort'||action==='stop';
+ const voice=action==='challenge'||action==='escort'||action==='stop'||action==='approach';
  const max=action==='challenge'?SUSPECT_CHALLENGE_RANGE:voice?SUSPECT_ESCORT_VOICE_RANGE:
   PHYSICAL_CONTACT_PROFILES[action==='restrain'?'restrain-suspect':'search-suspect'].approachLimit;
  const interaction=action==='challenge'?'challenge-suspect':action==='restrain'?'restrain-suspect':
-  action==='search'?'search-suspect':action==='escort'?'escort-suspect':'stop-escorting-suspect';
+  action==='search'?'search-suspect':action==='escort'?'escort-suspect':action==='approach'?'approach-suspect':'stop-escorting-suspect';
  const select=(from:Pt)=>{
   let candidate:T|null=null,best=Infinity;
   for(const person of people){
@@ -25,7 +25,7 @@ export function nearestSuspectContext<T extends Suspect>(
    const eligible=action==='challenge'?!person.surrendered:
     !!person.surrendered&&(action==='restrain'?!person.restrained:
     action==='search'?person.restrained===true&&!person.suspectSearched:
-    action==='escort'?person.escortLeaderId!==actor.id:!!person.escortLeaderId);
+    action==='escort'?person.escortLeaderId!==actor.id:action==='approach'?Math.hypot(from.x-person.p.x,from.y-person.p.y)>30:!!person.escortLeaderId);
    if(!eligible)continue;
    const distance=Math.hypot(from.x-person.p.x,from.y-person.p.y);
    if(distance>max||distance>=best||!assessTacticalAction({
