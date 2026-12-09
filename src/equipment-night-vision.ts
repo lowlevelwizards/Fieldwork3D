@@ -49,3 +49,12 @@ export function nvgControlState(a:(NvgCarrier&{name:string})|undefined,
   disabled:!nvgEditable(a,phase,replaying)
  };
 }
+
+/** Continuous presentation gain from the existing light-field sample.
+ * No perception, fog, actor or simulation writes. */
+export function nvgPresentationGain(illumination:number|undefined,mode:string,dual=false){
+ const level=illumination!==undefined&&Number.isFinite(illumination)?Math.max(0,Math.min(1,illumination)):
+  nvgDarkPresentation(undefined,mode)?.13:.72;
+ const darkness=1-Math.min(1,level/.7);
+ return {brightness:1.04+darkness*(dual?.50:.43),contrast:1.04-darkness*.11,noise:.055+darkness*.15};
+}

@@ -18,6 +18,12 @@
   <feComponentTransfer in="halo" result="glow"><feFuncA type="linear" slope=".38"/></feComponentTransfer>
   <feBlend in="SourceGraphic" in2="glow" mode="screen"/>
  </filter>
+ <filter id="fieldwork-nvg-mobile-bloom" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+  <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  2 2 2 0 -4.5" result="highlights"/>
+  <feGaussianBlur in="highlights" stdDeviation="2" result="halo"/>
+  <feComponentTransfer in="halo" result="glow"><feFuncA type="linear" slope=".22"/></feComponentTransfer>
+  <feBlend in="SourceGraphic" in2="glow" mode="screen"/>
+ </filter>
 </defs></svg>
 <canvas id="breachCanvas" aria-label="Top-down tactical encounter. Choose an operator, plan waypoints and execute." role="img"></canvas>
 <header class="top">

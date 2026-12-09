@@ -589,7 +589,7 @@ async function assess(browser,{name,width,height,mobile}){
   check(await page.locator('.campaign-person:visible').getAttribute('data-operator-id')===operatorId,name+' weapon exchange lost selected operator');
   check(await page.locator('.campaign-person:visible').getByRole('button',{name:/Resupply ammunition for /}).count()===1,name+' weapon exchange did not surface ammunition refill');
   // Exact quantity controls commit through the same saved campaign path.
-  await quick.locator('.campaign-quick-kit-quantities > summary').click();
+  await quick.locator('[data-campaign-detail^="kit-quantities:"] > summary').click();
   const exact=quick.getByRole('spinbutton',{name:/Primary rounds for /});
   check(await exact.isVisible(),name+' exact ammunition control missing');
   const initialRounds=armedOperator.magazine+armedOperator.reserve;
@@ -602,9 +602,9 @@ async function assess(browser,{name,width,height,mobile}){
    const issued=afterExact.operators.find(o=>o.id===operatorId);
    check(issued.magazine+issued.reserve===desired,name+' exact issue did not persist');
    check(afterExact.supplies.ammo+desired===afterWeapon.supplies.ammo+initialRounds,name+' exact issue did not conserve HQ rounds');
-   check(await quick.locator('.campaign-quick-kit-quantities').getAttribute('open')!==null,name+' quantity panel lost context');
+   check(await quick.locator('[data-campaign-detail^="kit-quantities:"]').getAttribute('open')!==null,name+' quantity panel lost context');
   }
-  await quick.locator('.campaign-quick-kit-quantities > summary').click();
+  await quick.locator('[data-campaign-detail^="kit-quantities:"] > summary').click();
   const beforeQuick=await page.evaluate(()=>localStorage.getItem('fieldwork3d.dispatch-campaign.v1'));
   let changedSlot=null;
   for(const [kind,slot] of [['armor','armor'],['tool','utility']]){

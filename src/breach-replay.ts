@@ -666,7 +666,7 @@ export function applyReplayFrame(s:Session,f:ReplayFrame):void{
       suspectEscapeCooldownUntil:copy.suspectEscapeCooldownUntil??0,
       suspectEscapeGoal:copy.suspectEscapeGoal?position(copy.suspectEscapeGoal):null,
       suspectRearmedSecondary:copy.suspectRearmedSecondary===true,
-      restrained:copy.restrained===true,downedAt:copy.downedAt??null,deathAt:copy.deathAt??null,orderedDown:copy.orderedDown===true,directedMovement:undefined,
+      restrained:copy.restrained===true,
       lastCustodyAt:copy.lastCustodyAt,
       suspectSearched:copy.suspectSearched===true,
       escortLeaderId:copy.escortLeaderId??null,
@@ -720,7 +720,7 @@ export function applyReplayFrame(s:Session,f:ReplayFrame):void{
     return {...actor,...copy,p:position(copy.p),
       stateSince:copy.stateSince??(copy.state==='compliant'?f.t-2:f.t),
       medical:copy.medical?copyMedicalCondition(copy.medical):newMedicalCondition(),
-      restrained:copy.restrained===true,
+      restrained:copy.restrained===true,downedAt:copy.downedAt??null,deathAt:copy.deathAt??null,orderedDown:copy.orderedDown===true,directedMovement:undefined,
       // Never retain a present-day/omniscient gaze target on film rewind.
       lastEvidenceAt:copy.lastEvidenceAt??-1,
       lastFlinchAt:copy.lastFlinchAt??-100,

@@ -57,3 +57,41 @@ test('CC5 Dispatch evidence is scoped and analysis preserves receipts',()=>{
  assert.equal(next.investigationEvidence[0].receipt.id,'phone');
  assert.equal(campaignIntelBalance(next),0);
 });
+
+import {civilianCommandEligible,civilianInteraction} from '../src/breach-civilian-context-selection.ts';
+import {civilianNearMiss} from '../src/breach-civilian-fire-safety.ts';
+import {civilianHandoverCare} from '../src/dispatch-handover-care.ts';
+import {nvgPresentationGain} from '../src/equipment-night-vision.ts';
+test('CC2 directed commands are distinct, state-gated and stoppable',()=>{
+ const c=person('civ:orders',80);
+ assert.equal(civilianCommandEligible(c,'evacuate','extract'),true);
+ c.restrained=true;assert.equal(civilianCommandEligible(c,'evacuate','extract'),false);
+ assert.equal(civilianCommandEligible(c,'unrestrain','extract'),true);
+ c.restrained=false;c.following=null;c.directedMovement={kind:'evacuate',destination:p(100)};
+ assert.equal(civilianCommandEligible(c,'stop-following','extract'),true);
+ assert.equal(civilianCommandEligible(c,'evacuate','extract'),false);
+ assert.equal(civilianInteraction('approach'),'approach-civilian');
+ c.fear=.6;assert.equal(civilianCommandEligible(c,'reassure','extract'),true);
+});
+test('CC4 actual near misses exclude blocked paths, actual hit and remote civilians',()=>{
+ const c=person('civ:near-miss',50,16);
+ assert.equal(civilianNearMiss(p(0),p(100),26,26,[c]),true);
+ assert.equal(civilianNearMiss(p(0),p(100),26,26,[c],c.id),false);
+ assert.equal(civilianNearMiss(p(0),p(100),26,26,[c],undefined,()=>false),false);
+ assert.equal(civilianNearMiss(p(0),p(30),26,26,[c]),false);
+});
+test('CC1 neutral support care retains clinical facts and never creates arrest',()=>{
+ const c=person('civ:medical',80);
+ assert.equal(civilianHandoverCare([c])[0].outcome,'released-to-support');
+ c.health=0;c.downedAt=1;c.medical={bloodLoss:3.8,wounds:[{bleeding:3,stabilized:false}]};
+ assert.equal(civilianHandoverCare([c])[0].outcome,'died-before-care');
+ c.medical.wounds[0].stabilized=true;
+ assert.equal(civilianHandoverCare([c])[0].outcome,'emergency-care');
+});
+test('NV2 optic gain increases in darkness and remains bounded',()=>{
+ const dark=nvgPresentationGain(0,'night'),lit=nvgPresentationGain(1,'night');
+ assert.ok(dark.brightness>lit.brightness);
+ assert.ok(dark.noise>lit.noise);
+ assert.ok(nvgPresentationGain(0,'night',true).brightness>dark.brightness);
+ assert.ok(Number.isFinite(nvgPresentationGain(undefined,'night').brightness));
+});
