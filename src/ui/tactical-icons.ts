@@ -255,6 +255,7 @@ const aliases:Record<string,string>={
   "ctxTreat": "medical",
   "replayMore": "inspect",
   "ctxChallengeSuspect": "verbal",
+  "ctxPushSuspect": "push",
   "ctxRestrainSuspect": "restrain",
   "ctxSearchSuspect": "searchPerson",
   "ctxSecureFirearm": "secureWeapon",
