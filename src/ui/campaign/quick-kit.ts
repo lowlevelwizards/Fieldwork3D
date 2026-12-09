@@ -15,7 +15,7 @@ import {itemsForSlot,itemDefinition} from '../../equipment-catalog.ts';
 import {operationalFieldItems,fieldItemEligible} from '../utility-preparation.ts';
 import {FIELD_ITEMS,initialFieldInventory,fieldQuantity,replaceFieldQuantity,type FieldInventory} from '../../equipment-field-inventory.ts';
 import {issuedNightVision,type NightVisionModel,type LoadoutSlot} from '../../equipment-loadouts.ts';
-import {equipmentRoleHint} from '../../equipment-gameplay-role.ts';
+import {equipmentRoleHint,equipmentGameplaySummary} from '../../equipment-gameplay-role.ts';
 import {quoteCampaignOperatorRefill} from '../../equipment-campaign-squad-refill.ts';
 import {GLOCK_APPEARANCE_REFERENCES,type GlockAppearanceId} from '../../weapons/geometry/glock-family-silhouettes.ts';
 import {SECONDARY_CAPACITY,secondaryRoundTotal,SECONDARY_MASS_KG} from '../../secondary-equipment.ts';
@@ -96,10 +96,15 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   trigger.classList.add('campaign-kit-slot');
   trigger.dataset.presentation='kit-tiles';
   const name=node('span','campaign-kit-slot-name',trigger.textContent??'');
-  trigger.replaceChildren(kitSlotIcon(label),name);
+  const icon=kitSlotIcon(label);
+  const asset=label==='PRIMARY'?'issued-primary':label==='ARMOR'?'gear:'+p.loadout.slots.armor:label==='HEAD PROTECTION'?'gear:'+p.loadout.slots.head:label==='UTILITY'?'gear:'+p.loadout.slots.utility:label==='MEDICAL KIT'?'gear:'+p.loadout.slots.medical:null;
+  if(asset&&c.equipmentEconomy&&!asset.endsWith('-none')){
+   const preview=node('span','campaign-kit-preview');preview.dataset.campaignAsset=asset;preview.dataset.campaignPortrait=p.id;preview.setAttribute('aria-hidden','true');preview.append(icon);trigger.replaceChildren(preview,name);
+  }else trigger.replaceChildren(icon,name);
   row.append(node('small','',label),trigger);destination.append(row);
  };
  const weaponName=campaignQuickWeaponLabel(c,p);
+ const game=equipmentGameplaySummary(p.weapon,p.loadout,p.weaponConfiguration,p.skills.handling,{magazine:p.magazine,reserve:p.reserve,insertedMagazineId:p.loadedMagazineId,spareMagazines:p.magazines,medicalSupplies:p.medicalSupplies});
  const equipped={value:p.weaponSerialId??'current',label:weaponName,hint:'Equipped · '+equipmentRoleHint(p.weapon)};
  field('PRIMARY',fieldworkSelect({
   label:'Change weapon for '+p.callsign,value:equipped.value,
@@ -384,6 +389,15 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
  if(quantityGrid.childElementCount)root.append(quantities);
  const burden=carriedEquipmentSummary(p.loadout,p.weaponConfiguration,{magazine:p.magazine,reserve:p.reserve,insertedMagazineId:p.loadedMagazineId,spareMagazines:p.magazines,medicalSupplies:p.medicalSupplies});
  root.append(node('small','campaign-note',burden.kg.toFixed(1)+' kg issued · '+Math.round(burden.mobility*100)+'% mobility · '+equipmentRoleHint(p.weapon)));
+ if(c.equipmentEconomy){
+  const compare=node('details','campaign-kit-section');compare.dataset.campaignDetail='kit-performance:'+p.id;
+  compare.append(node('summary','','HANDLING & PROTECTION'));
+  const stats=node('div','campaign-kit-performance');
+  for(const [label,value] of [['HANDLING',game.readySeconds.toFixed(2)+'s ready'],['MOBILITY',Math.round(game.mobility*100)+'%'],['PROTECTION',p.armorCondition.torso+'/'+game.armor.torso.integrity],['HELMET',p.armorCondition.head+'/'+game.armor.head.integrity]]){
+   const entry=node('div','campaign-kit-performance-stat');entry.append(node('small','',label),node('strong','',value));stats.append(entry);
+  }
+  compare.append(stats,node('small','campaign-note',game.strength+' · '+game.tradeoff+' · '+game.armor.torso.coverage+' torso coverage'));root.append(compare);
+ }
  if(locked)root.append(node('p','campaign-note','Equipment locked during active deployment.'));
  return root;
 }

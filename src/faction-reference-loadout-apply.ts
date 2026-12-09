@@ -150,5 +150,8 @@ export function applyHistoricalCampaignProposal(campaign:CampaignState,id:string
  if(!updated||JSON.stringify(updated.loadout.slots)!==JSON.stringify(draft.kit.slots)||
     JSON.stringify(updated.weaponConfiguration.build)!==JSON.stringify(draft.weaponConfiguration.build))
   return null;
+ // Historical reference application is an issue-only route: do not
+ // silently purchase gear from a reference/appearance action.
+ if(state.funds<campaign.funds)return null;
  return state;
 }
