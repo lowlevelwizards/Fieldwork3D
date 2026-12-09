@@ -945,7 +945,7 @@ function render(dt=0):void{
  });
  if(!replaying&&!photoMode?.active&&!photoMode?.replayClean){
   if(personFocusId&&!visibleTacticalPerson(state,personFocusId))personFocusId=null;
-  drawTacticalPersonStatus(draw,state,worldToScreen,viewMode==='plan2d',dpr,personFocusId);
+  drawTacticalPersonStatus(draw,state,worldToScreen,viewMode==='plan2d',dpr,personFocusId,selected);
  }
  // A successful actual frame confirms more than the presence of the HUD.
  document.documentElement.dataset.fieldworkFirstSceneFrame='1';
