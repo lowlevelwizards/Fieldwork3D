@@ -22,9 +22,9 @@ const report=(c,id,stage,extra={})=>{
 test('OD-D verified minor wound allows restricted deployment without resetting recovery clock',()=>{
  let c=report(fresh(),'minor',1);
  const op=c.operators[0];assert.equal(op.recoveryDays,1);assert.equal(personnelReadiness(op),'restricted');assert.equal(campaignSquadPresent(c),true);
- const s=newSession();applyCampaignRosterToSession(s,c);
+ const s=newSession(0,78220);applyCampaignRosterToSession(s,c);
  assert.equal(team(s)[0].injuryStage,1);assert.equal(team(s)[0].health,3);
- const start=captureMissionStart(s,'standard');const again=newSession();restoreMissionStartingTeam(again,start);
+ const start=captureMissionStart(s,'standard');const again=newSession(0,78220);restoreMissionStartingTeam(again,start);
  assert.equal(team(again)[0].injuryStage,1);
  const p={id:'rook',shots:0,hits:0,pointShots:0,aimedShots:0,longHits:0,injuryStage:1,newInjuryStage:0,survived:true,magazine:op.magazine,reserve:op.reserve};
  c=report(c,'no-new-injury',1,{performance:[p]});
@@ -54,7 +54,7 @@ test('OD-D repeated verified severe episodes preserve lasting limitation without
  assert.equal(b.lasting,true);assert.ok(validPersonnelAftercare(b));
  const c=fresh(),op={...c.operators[0],aftercare:b,recoveryDays:0,injuries:0};
  assert.equal(personnelReadiness(op),'restricted');assert.equal(restrictedInjuryStage(op),0);
- const s=newSession();applyCampaignRosterToSession(s,{...c,operators:[op,...c.operators.slice(1)]});
+ const s=newSession(0,78220);applyCampaignRosterToSession(s,{...c,operators:[op,...c.operators.slice(1)]});
  assert.equal(team(s)[0].health,4);assert.equal(team(s)[0].skills.handling,Math.max(.2,op.skills.handling*.92));
  const restored=readCampaign(JSON.stringify({...c,operators:[op,...c.operators.slice(1)]}));
  assert.deepEqual(restored.operators[0].aftercare,b);
