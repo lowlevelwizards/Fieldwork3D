@@ -122,6 +122,7 @@ function recordCompletedOperation(){
       missingRecoveredId:stats.missingPersonRecovery.operatorId,
       missingRecoveredBy:careerId(stats.missingPersonRecovery.carrierId)}:{}),
     ...(state.handoverCare?{handoverCare:state.handoverCare}:{}),
+    ...(state.handoverCompleted?{handoverUnresolvedThreats:state.handoverUnresolvedThreats??0}:{}),
     intelRecovered:stats.optionalIntel.recovered,
     recoveredEvidence:[
        ...recoveredIntelReceipts(state.optionalIntel,stats.optionalIntel.itemIds),
@@ -221,7 +222,7 @@ function recordCompletedOperation(){
   confirmingHandover=true;
   try{
    if(!await confirmFieldworkAction({title:'Hand over scene?',message:
-    'Support will assume responsibility for the scene and casualties. Unresolved custody and injuries remain in the report. You may continue searching instead.'+(!sceneSecurityAssessment(state).surveyed?' Scene security is unconfirmed; missed threats may be recorded at closeout.':'')+handoverCareWarning(state.operators.filter(a=>presentActor(state,a,false,null)))+(civilianHandoverCare(state.civilians.filter(c=>presentCivilian(state,c,false,null))).some(r=>r.condition==='critical'||r.condition==='bleeding')?' Bleeding or critical civilians also need urgent medical attention.':''),confirmLabel:'HAND OVER SCENE'}))return;
+    'Support will assume responsibility for the scene and casualties. Unresolved custody and injuries remain in the report. You may continue searching instead.'+(!sceneSecurityAssessment(state).surveyed?' Scene security is unconfirmed; missed threats may be recorded at closeout.':' Known areas have been surveyed; undiscovered threats remain possible.')+handoverCareWarning(state.operators.filter(a=>presentActor(state,a,false,null)))+(civilianHandoverCare(state.civilians.filter(c=>presentCivilian(state,c,false,null))).some(r=>r.condition==='critical'||r.condition==='bleeding')?' Bleeding or critical civilians also need urgent medical attention.':''),confirmLabel:'HAND OVER SCENE'}))return;
    if(config.getSession()!==state||config.isReplaying()||config.getMode()!=='mission'||sceneHandoverBlocker(state,true)!==null||!requestSceneHandover(state)){
     showFieldworkActionFeedback('HANDOVER UNAVAILABLE — SCENE STATE CHANGED');return;
    }
