@@ -264,7 +264,8 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   button.setAttribute('aria-label',label.startsWith('AMMUNITION')?'Resupply ammunition for '+p.callsign:
    label.startsWith('MEDICAL')?'Reissue medical supplies for '+p.callsign:label+' for '+p.callsign);
   button.addEventListener('click',action);
-  row.append(node('small','',label),button);supplies.append(row);
+  row.append(node('small','',label),button);
+  if(label.startsWith('AMMUNITION')&&(refill?.roundsWanted??0)>0){row.classList.add('campaign-kit-urgent-refill');root.append(row);}else supplies.append(row);
  };
  const capacity=medicalSupplyCount(kitMedicalSupplies(p.loadout));
  issue('AMMUNITION · HQ '+c.supplies.ammo,
