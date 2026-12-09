@@ -24,7 +24,7 @@ export function validResponseSchedule(k:Contract,dispatch:boolean):boolean{
  (k.rescheduled===undefined||k.rescheduled===true);
 }
 export function validResponseCalendar(raw:unknown,day:number):raw is ResponseCalendarEvent[]{
- return Array.isArray(raw)&&raw.length<=200&&raw.every(e=>e&&typeof e.caseId==='string'&&e.caseId.length>0&&e.caseId.length<=256&&typeof e.title==='string'&&e.title.length<=200&&validDay(e.day)&&e.day<=day&&['deferred','recalled','transferred','missed','reopened'].includes(e.kind)&&['immediate','urgent','planned'].includes(e.timing)&&Number.isInteger(e.standingDelta)&&e.standingDelta>=-4&&e.standingDelta<=0&&(e.reason===undefined||['capacity','priority'].includes(e.reason)));
+ return Number.isInteger(day)&&Array.isArray(raw)&&raw.length<=200&&raw.every(e=>e&&typeof e.caseId==='string'&&e.caseId.length>0&&e.caseId.length<=256&&typeof e.title==='string'&&e.title.length<=200&&validDay(e.day)&&e.day<=day&&['deferred','recalled','transferred','missed','reopened'].includes(e.kind)&&['immediate','urgent','planned'].includes(e.timing)&&Number.isInteger(e.standingDelta)&&e.standingDelta>=-4&&e.standingDelta<=0&&(e.reason===undefined||['capacity','priority'].includes(e.reason)));
 }
 export function classifyIndependentResponse(kind:Contract['kind'],seed:number):{responseTiming:ResponseTiming;days:number}{
  const roll=(seed>>>8)%100;

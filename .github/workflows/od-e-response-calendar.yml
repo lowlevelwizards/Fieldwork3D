@@ -1,0 +1,27 @@
+name: OD-E response calendar
+on:
+  pull_request:
+    paths:
+      - 'src/dispatch-response-calendar.ts'
+      - 'src/campaign-state.ts'
+      - 'src/dispatch-campaign-graph.ts'
+      - 'src/breach-campaign-flow.ts'
+      - 'src/campaign-ui.ts'
+      - 'src/ui/campaign/**'
+      - 'tests/od-e-response-calendar.test.mjs'
+      - '.github/workflows/od-e-response-calendar.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  calendar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: node --experimental-strip-types --test tests/od-e-response-calendar.test.mjs tests/dispatch-campaign-graph.test.mjs tests/dispatch-first-shift.test.mjs tests/campaign-experience-return.test.mjs tests/od-d-personnel-readiness.test.mjs tests/oc-operations-consequences.test.mjs
+      - run: npm run build

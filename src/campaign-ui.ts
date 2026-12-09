@@ -3460,6 +3460,8 @@ export class CampaignScreen{
    if(responseTiming(contract)==='immediate')cautions.push('Emergency response · must be accepted today or transferred. Missing the window reduces department standing.');
    else if(contract.deadline===campaign.day)cautions.push('Final response day · another operation or a calendar advance closes this window.');
    if(contract.rescheduled)cautions.push('Reopened follow-up · previously recovered evidence remains valid; no new field outcome is presumed.');
+   const competing=calendarProjection(campaign).expiring.filter(k=>k.id!==contract.id);
+   if(competing.length)cautions.push('Completing this operation advances the day. '+competing.length+' other response window(s) will close'+(competing.some(k=>responseTiming(k)!=='planned')?' · department standing may decrease.':'.'));
    const recommended=recommendedDeploymentStrength(contract);
    roster.insertBefore(node('p','campaign-note','RECOMMENDED · '+recommended+' OPERATORS · '+assigned.length+' ASSIGNED'),roster.children[1]??null);
    if(assigned.length<recommended)cautions.push('Below recommended team strength ('+recommended+'). Deployment is your choice.');
@@ -3498,7 +3500,7 @@ export class CampaignScreen{
    this.handlers.chooseContract(contract.id);
   },'campaign-primary');
   deploy.disabled=!campaignSquadPresent(campaign)||!responseIsActionable(contract,campaign.day);
-  if(deploy.disabled)deploy.title=dispatch?'Assign ready operators; remove or replace unavailable members':'Assign four ready operators; missing, retired, and recovering personnel cannot deploy';
+  if(deploy.disabled)deploy.title=responseIsDeferred(contract,campaign.day)?'Recall this scheduled response before deploying today':dispatch?'Assign deployable operators; remove or replace unavailable members':'Assign four ready operators; missing, retired, and recovering personnel cannot deploy';
   const dismiss=()=>{
    overlay.remove();
    if(dispatch)this.portraits.paint(this.root,campaign);

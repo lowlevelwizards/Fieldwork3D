@@ -116,7 +116,8 @@ export function graphOpeningOffers(c:CampaignState,legacy=false):CampaignState{
   const template=pool[(offset+i)%pool.length];
   return [k.id,materialize({...k,region:'Verdigris City',intel:'floor-plan',
    objectiveIntel:'confirmed',reward:470,
-   deadline:c.day+GRAPH_PACING.openingWindow+(legacy?0:i*GRAPH_PACING.openingStagger)},template,k.id,'opening',[])];
+   deadline:c.day+GRAPH_PACING.openingWindow+(legacy?0:i*GRAPH_PACING.openingStagger),
+   ...(!legacy?{responseTiming:'planned' as const,offeredDay:c.day}:{})},template,k.id,'opening',[])];
  }));
  return {...c,contracts:c.contracts.map(k=>replacements.get(k.id)??k)};
 }

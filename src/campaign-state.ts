@@ -568,7 +568,7 @@ export function acceptContract(c:CampaignState,id:string):CampaignState{
    !!o.missingSinceOperationId))return c;
  c=restoreDispatchReadiness(c);
  return {...c,activeContractId:id,contracts:c.contracts.map(k=>
-  k.id===id?{...k,deferredUntil:undefined,status:'accepted' as const,...(c.rules?.template==='dispatch'?{acceptedDay:c.day}:{})}:k)};
+  k.id===id?{...k,status:'accepted' as const,...(c.rules?.template==='dispatch'?{acceptedDay:c.day,deferredUntil:undefined}:{})}:k)};
 }
 export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState{
  if(c.appliedResults.includes(r.id)||c.activeContractId!==r.contractId)return c;
@@ -798,7 +798,8 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
    risk:Math.min(3,contract.risk+1) as 1|2|3,
    intel:'scouted',objectiveIntel:'approximate',
    ...(leadRecovered?{threatIntel:'medium' as const}:{}),
-   reward:contract.reward+180,deadline:day+3,status:'available'};
+   reward:contract.reward+180,deadline:day+3,status:'available',
+   ...(c.rules?.template==='dispatch'?{responseTiming:'planned' as const,offeredDay:day}:{})};
   contracts.push(c.rules?.template==='dispatch'?assignDispatchCase(followup,
    contracts.map(k=>k.dispatchCase?.incidentId).filter((id):id is string=>!!id)):followup);
  }
