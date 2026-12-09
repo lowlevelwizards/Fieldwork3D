@@ -1,3 +1,4 @@
+import {canDeployPersonnel} from './campaign-personnel-readiness.ts';
 /** CG1/2: authored narrative topology, procedural contract seed, revealed-only metadata.
  * No runtime simulation authority. Settlement owns the only transition call. */
 import type {CampaignState,CampaignReport,Contract} from './campaign-state.ts';
@@ -223,7 +224,7 @@ export function advanceDispatchGraph(contracts:Contract[],parent:Contract,r:Camp
    title:'Related inquiry',description:'',risk:2,intel:'scouted',objectiveIntel:'approximate',
    reward:target.id==='conclusion'?930:700,
    deadline:day+(target.id==='conclusion'?GRAPH_PACING.conclusionWindow:
-    r.outcome==='failure'?GRAPH_PACING.unresolvedWindow:GRAPH_PACING.branchWindow),status:'available'};
+    r.outcome==='failure'?GRAPH_PACING.unresolvedWindow:GRAPH_PACING.branchWindow),status:'available',responseTiming:'planned',offeredDay:day};
   out.push(materialize(base,g.templateId,g.rootId,target.id,[source]));
  }
  return out;
@@ -259,7 +260,9 @@ export function refreshDispatchInvestigations(c:CampaignState,contracts:Contract
  if(activeRoots.size>=MAX_ACTIVE_INVESTIGATIONS)return contracts;
  // Periodic fresh incident; do not leave a career with no open investigations.
  // Settlement calls this once per day. A stable ID also makes retry harmless.
- if(activeRoots.size>0&&(day-1)%GRAPH_PACING.arrivalCadence!==0)return contracts;
+ const ready=c.operators.filter(o=>canDeployPersonnel(o)).length;
+ const cadence=ready===0?GRAPH_PACING.arrivalCadence+2:ready<3?GRAPH_PACING.arrivalCadence+1:GRAPH_PACING.arrivalCadence;
+ if(activeRoots.size>0&&(day-1)%cadence!==0)return contracts;
  const seed=hash(c.seed^hash(day)^0x61e4b7ad)||1;
  const rootId='cg-root-'+day+'-'+seed.toString(16);
  if(contracts.some(k=>k.id===rootId))return contracts;
@@ -290,7 +293,7 @@ export function refreshDispatchInvestigations(c:CampaignState,contracts:Contract
  const timing=dispatchArrivalTiming(template,seed);
  const base:Contract={id:rootId,seed,kind:'clear',scale:'small',region:'Verdigris City',
   title:'New investigation',description:'',risk:1,intel:'scouted',objectiveIntel:'approximate',
-  reward:470,deadline:day+timing.days,status:'available',responseTiming:timing.kind};
+  reward:470,deadline:day+timing.days,status:'available',responseTiming:timing.kind,offeredDay:day};
  return [...out,materialize(base,template,rootId,'opening',[])];
 }
 

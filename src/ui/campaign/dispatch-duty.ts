@@ -1,3 +1,4 @@
+import {responseIsDeferred,responseTiming} from '../../dispatch-response-calendar.ts';
 /** Presentation only: campaign truth is owned by the existing save and settlement. */
 import type {CampaignState,Contract} from '../../campaign-state.ts';
 import {projectOperationsSummary} from './operations-summary.ts';
@@ -5,8 +6,9 @@ export function projectDispatchDuty(c:CampaignState){
  const ops=projectOperationsSummary(c);
  const active=c.contracts.find(k=>k.id===c.activeContractId&&k.status==='accepted');
  const report=c.history.at(-1);
- const actionable=ops.cases.filter(k=>k.followUpOf||k.graph?.sources.length);
- const urgent=ops.cases.find(k=>k.deadline<=c.day+1);
+ const readyCases=ops.cases.filter(k=>!responseIsDeferred(k,c.day));
+ const actionable=readyCases.filter(k=>k.followUpOf||k.graph?.sources.length);
+ const urgent=readyCases.find(k=>responseTiming(k)==='immediate'||k.deadline<=c.day+1);
  const lead:Contract|null=urgent??actionable[0]??ops.leadCase;
  if(active)return {stage:'committed',title:'RESPONSE IN PROGRESS',detail:'Resume your committed assignment. Review the briefing and plan before execution.',lead:active};
  if(ops.ready<(c.rules?.template==='dispatch'?c.squadIds.length:4))return {stage:'readiness',title:'RESTORE TEAM READINESS',detail:'Review available personnel before committing your team to another response.',lead};

@@ -1,3 +1,5 @@
+import {responseIsDeferred,responsePriority} from '../../dispatch-response-calendar.ts';
+import {canDeployPersonnel,personnelReadiness} from '../../campaign-personnel-readiness.ts';
 /** UXR-02: presentation-only Operations Room projection.
  * Authority stays in CampaignState and CampaignHandlers; no mutations, no
  * inferred tactical intelligence and no changes to save serialization. */
@@ -18,14 +20,13 @@ export interface OperationsSummary {
 }
 export function projectOperationsSummary(c:CampaignState):OperationsSummary {
  const cases=c.contracts.filter(k=>k.status==='available'&&k.deadline>=c.day)
-  .sort((a,b)=>a.deadline-b.deadline||a.id.localeCompare(b.id));
+  .sort((a,b)=>c.rules?.template==='dispatch'?responsePriority(a,b,c.day):a.deadline-b.deadline||a.id.localeCompare(b.id));
  const roster=c.squadIds.map(id=>c.operators.find(p=>p.id===id))
   .filter((p):p is CampaignState['operators'][number]=>!!p);
- const ready=roster.filter(p=>p.recoveryDays===0&&
-  p.status!=='retired'&&p.status!=='lost').length;
- const recovering=roster.filter(p=>p.recoveryDays>0).length;
- const freeReady=c.operators.filter(p=>(p.status==='available'||p.status==='reserve')&&
-  p.recoveryDays===0).length;
+ const dispatch=c.rules?.template==='dispatch';
+ const ready=roster.filter(p=>canDeployPersonnel(p,dispatch)).length;
+ const recovering=roster.filter(p=>personnelReadiness(p,dispatch)!=='fit'&&p.status!=='lost'&&p.status!=='retired').length;
+ const freeReady=c.operators.filter(p=>canDeployPersonnel(p,dispatch)).length;
  const attention:OperationsAttention[]=[];
  if(roster.length<(c.rules?.template==='dispatch'?c.squadIds.length:4))attention.push({
   id:'squad',label:'SQUAD INCOMPLETE · '+roster.length+'/'+(c.rules?.template==='dispatch'?c.squadIds.length:4),destination:'personnel'});
@@ -36,5 +37,5 @@ export function projectOperationsSummary(c:CampaignState):OperationsSummary {
   id:'ammo',label:'LOW HQ AMMO · '+c.supplies.ammo+' ROUNDS',destination:'logistics'});
  if(c.supplies.medical===0)attention.push({
   id:'medical',label:'NO HQ MEDICAL RESERVE',destination:'logistics'});
- return {cases,leadCase:cases[0]??null,assigned:roster.length,ready,freeReady,attention};
+ return {cases,leadCase:cases.find(k=>!responseIsDeferred(k,c.day))??null,assigned:roster.length,ready,freeReady,attention};
 }
