@@ -258,7 +258,7 @@ export function optionalIntelRecovered(s:IntelMission):OptionalIntelItem[]{
    ...(s.extractedOperators??[]).filter(a=>a.side==='blue'&&a.health>0)
   ].map(a=>a.id));
  // A secured Dispatch scene permits investigators to recover identified evidence.
- if(s.handoverCompleted)return s.optionalIntel.filter(i=>i.discovered);
+ if(s.handoverCompleted)return s.optionalIntel.filter(i=>i.collectedBy!==null&&i.collectedAt!==null);
  return s.optionalIntel.filter(i=>i.collectedBy!==null&&holders.has(i.collectedBy));
 }
 

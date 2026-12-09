@@ -1302,7 +1302,7 @@ export class CampaignScreen{
      pages.forEach((page,i)=>{page.dataset.caseId=sorted[i].id;});
      browser.append(node('p','campaign-contract-board-summary','INTEL '+campaignIntelBalance(c)),board,pager);draw();
     }else browser.append(node('p','campaign-contract-board-summary',
-     'INTEL '+campaignIntelBalance(c)+' · EARLIEST DEADLINE FIRST'),browseHead,board,indexRail);
+     (isDispatchPilot(c)?'UNANALYZED EVIDENCE ':'INTEL ')+campaignIntelBalance(c)+' · EARLIEST DEADLINE FIRST'),browseHead,board,indexRail);
     jobs.append(browser);
    }
   }
@@ -3204,6 +3204,7 @@ export class CampaignScreen{
   const objectiveControls=isDispatchPilot(campaign)?node('section','campaign-intel-group'):intelControls;
   const threatControls=isDispatchPilot(campaign)?node('section','campaign-intel-group'):intelControls;
   if(isDispatchPilot(campaign)){
+   intelligence.append(node('p','campaign-note',campaignIntelBalance(campaign,c.id)+' RELATED EVIDENCE AVAILABLE FOR ANALYSIS'));
    intelligence.append(intelControls);intelControls.append(objectiveControls,threatControls);
   }
   if(isDispatchPilot(campaign)){
@@ -3219,8 +3220,8 @@ export class CampaignScreen{
    const recon=button((isDispatchPilot(campaign)?(objectiveLevel==='unknown'?'NARROW SEARCH AREA':'CONFIRM OBJECTIVE ROOM'):'RECON + '+(objectiveLevel==='unknown'?
     'APPROXIMATE AREA':'CONFIRMED ROOM'))+' · '+cost+' INTEL',
     ()=>{this.selectedCaseId=c.id;this.handlers.reconContract(c.id);});
-   recon.disabled=campaignIntelBalance(campaign)<cost;
-   recon.title='AVAILABLE INTEL: '+campaignIntelBalance(campaign);
+   recon.disabled=campaignIntelBalance(campaign,c.id)<cost;
+   recon.title='RELATED EVIDENCE: '+campaignIntelBalance(campaign,c.id);
    recon.setAttribute('aria-label','Improve objective intelligence for '+view.title+' · '+cost+' intel');
    objectiveControls.append(recon);
   }
@@ -3235,7 +3236,7 @@ export class CampaignScreen{
    const cost=threatLevel==='low'?1:2;
    const research=button((isDispatchPilot(campaign)?'RESEARCH '+(threatLevel==='low'?'AFFILIATION':'EXPERIENCE & EQUIPMENT'):'RESEARCH + '+(threatLevel==='low'?'AFFILIATION':'EXPERIENCE & EQUIPMENT'))+' · '+cost+' INTEL',
     ()=>{this.selectedCaseId=c.id;this.handlers.researchThreat?.(c.id);});
-   research.disabled=campaignIntelBalance(campaign)<cost;
+   research.disabled=campaignIntelBalance(campaign,c.id)<cost;
    research.setAttribute('aria-label','Research threat intelligence for '+view.title+' · '+cost+' intel');
    threatControls.append(research);
   }

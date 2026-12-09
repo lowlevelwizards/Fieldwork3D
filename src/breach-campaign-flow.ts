@@ -120,7 +120,12 @@ function recordCompletedOperation(){
       missingRecoveredId:stats.missingPersonRecovery.operatorId,
       missingRecoveredBy:careerId(stats.missingPersonRecovery.carrierId)}:{}),
     intelRecovered:stats.optionalIntel.recovered,
-    recoveredEvidence:recoveredIntelReceipts(state.optionalIntel,stats.optionalIntel.itemIds),
+    recoveredEvidence:[
+       ...recoveredIntelReceipts(state.optionalIntel,stats.optionalIntel.itemIds),
+       ...(state.primaryIntel&&stats.operationOutcome.objectiveSecured&&state.primaryIntel.collectedBy&&
+         (state.handoverCompleted||stats.operationOutcome.extractedOperatorIds.includes(state.primaryIntel.collectedBy))?
+         recoveredIntelReceipts([state.primaryIntel],[state.primaryIntel.id]):[])
+     ],
     intelRecoveryBy:Object.fromEntries(members.flatMap(member=>{
       const n=state.handoverCompleted?0:state.optionalIntel.filter(item=>item.collectedBy===member.id&&
         stats.optionalIntel.itemIds.includes(item.id)).length;
