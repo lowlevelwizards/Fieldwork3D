@@ -790,7 +790,7 @@ export function createTacticalHudController(
     });
   }
   for(const card of ui.reinforcements)renderOperatorCard({state,replaying,selected,id:card.id,actor:friendly.find(a=>a.id===card.id),peers:friendly,button:card.button,hp:card.hp,ammo:card.ammo,paintAccent:paintOperatorAccent});
-  const groupPanel=ui.tacticalHud.querySelector<HTMLElement>('.field-group-orders');
+  const groupPanel=ui.tacticalHud.querySelector<HTMLDetailsElement>('.field-group-orders');
   if(groupPanel){
    if(groupPanel.hidden&&(replaying||friendly.length<2))groupPanel.open=false;
    groupPanel.hidden=replaying||friendly.length<2;
