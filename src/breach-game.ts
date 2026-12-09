@@ -1,3 +1,4 @@
+import {applyCloseContact,closeContactAvailable,SUSPECT_PUSH_RANGE} from './breach-close-contact.ts';
 import {DEPLOYMENT_SLOTS,MAX_DEPLOYMENT_SIZE} from './breach-deployment-slots.ts';
 import {withActions} from './breach-actor-initial-state.ts';
 import {refreshCarriedBurden} from './equipment-carried-burden.ts';
@@ -833,6 +834,19 @@ export function planSuspectChallenge(s:Session,id:string,targetId:string):boolea
  });
  if(queued)notify(s,'CHALLENGE QUEUED — EXECUTES ON GO');
  return queued;
+}
+/** Explicit push shares the automatic contact action; no remote movement. */
+export function planSuspectPush(s:Session,id:string,targetId:string):boolean{
+ const a=party(s,id),suspect=enemies(s).find(e=>e.id===targetId);
+ if(!a||!suspect||!canEdit(s)||!activeCombatant(a)||!activeCombatant(suspect)||
+    !team(s).some(observer=>inSight(observer,suspect,s)))return false;
+ const from=d(a.p,suspect.p)<=SUSPECT_PUSH_RANGE?a.p:finalPoint(a);
+ if(!assessTacticalAction({action:'push-suspect',phase:'authoring',actorAvailable:true,
+   targetAvailable:true,domainEligible:true,distance:d(from,suspect.p),
+   maximumRange:SUSPECT_PUSH_RANGE,unobstructed:sweptBodyClear(from,suspect.p,s.doors,1.5,sessionWorldGeometry(s))}).allowed)return false;
+ return from===a.p?edit(s,a,()=>{a.plan.unshift({id:s.nextId++,kind:'interact',
+   p:clone(from),objectId:'suspect:'+suspect.id,interaction:'push-suspect'});}):
+   addNode(s,id,'interact',from,{objectId:'suspect:'+suspect.id,interaction:'push-suspect'});
 }
 /** D15.3 plan only: actual restraint requires a physically completed GO action. */
 export function planSuspectRestraint(s:Session,id:string,targetId:string):boolean{
@@ -2539,48 +2553,10 @@ function stepFlashbangs(s:Session,h:number){
  * point-blank range. This does not author a new order or grant a free kill.
  * A short bash interrupts the opponent's firearm and tries legal knockback. */
 function resolveCloseContact(s:Session){
-  for(let i=0;i<s.operators.length;i++){
-    const a=s.operators[i];
-    if(!activeCombatant(a)||s.seconds-a.lastBashAt<2.2||
-       (a.doorStunUntil??0)>s.seconds||a.reload>0||a.traversal||a.treatmentActive||a.carryingId)continue;
-    for(let j=0;j<s.operators.length;j++){
-      const b=s.operators[j];
-      if(b===a||b.side===a.side||!activeCombatant(b)||
-        s.seconds-b.lastBashAt<.9)continue;
-      const gap=d(a.p,b.p);
-      // The full 8-unit body capsules usually stop before the old 17-unit
-      // trigger, making close contact unreliable. Allow a short reach beyond
-      // body contact, but never through intervening solid geometry.
-      if(gap>=OPERATOR_RADIUS*2+6||gap<.01)continue;
-      if(!sweptBodyClear(a.p,b.p,s.doors,1.5,sessionWorldGeometry(s)))continue;
-      const toward=angle(a.p,b.p);
-      if(gap>10&&Math.abs(angleDifference(a.heading,toward))>1.45)
-        continue;
-      const ux=(b.p.x-a.p.x)/gap,uy=(b.p.y-a.p.y)/gap;
-      for(const shift of [20,14,8,4]){
-        const pushed={x:b.p.x+ux*shift,y:b.p.y+uy*shift};
-        if(!sweptBodyClear(b.p,pushed,s.doors,OPERATOR_RADIUS,sessionWorldGeometry(s)))continue;
-        if(s.operators.some(o=>o!==a&&o!==b&&o.health>0&&
-          d(o.p,pushed)<OPERATOR_RADIUS*2)||
-          s.civilians.some(c=>c.health>0&&d(c.p,pushed)<OPERATOR_RADIUS*2))continue;
-        b.priorP=clone(b.p);b.p=pushed;break;
-      }
-      a.lastBashAt=s.seconds;a.lastBashRole='push';
-      b.lastBashAt=s.seconds;b.lastBashRole='receive';
-      b.fireCd=Math.max(b.fireCd,.62);b.aim=Math.max(0,b.aim-.65);
-      // Reuse the existing physical-contact interruption so AI cannot
-      // immediately erase the displacement by walking back into contact.
-      b.doorStunUntil=Math.max(b.doorStunUntil??0,s.seconds+.48);
-      b.stability=Math.max(0,b.stability-.3);
-      b.suppression=Math.min(1,b.suppression+.6);
-      // Physical interruption informs existing morale, never health.
-      if(b.side==='red')b.morale=Math.max(0,b.morale-.12);
-      b.velocity=0;b.nav=[];
-      a.velocity=0;a.recoil=Math.min(.9,a.recoil+.12);
-      notify(s,a.name+' PUSHED '+b.name);
-      break;
-    }
-  }
+ for(const a of s.operators){
+  if(!closeContactAvailable(s,a)||a.plan[0]?.interaction==='push-suspect')continue;
+  for(const b of s.operators)if(applyCloseContact(s,a,b,notify))break;
+ }
 }
 /** Shared gameplay action; physical object selection is based on its ID. */
 export function movePhysicalProp(s:Session,index:number,to:Pt):boolean{
