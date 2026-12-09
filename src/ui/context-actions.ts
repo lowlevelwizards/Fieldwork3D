@@ -19,7 +19,7 @@ export type ContextOptions={door:boolean;node:boolean;flashRemaining:number;smok
   nearCivilian?:boolean;escortableCivilian?:boolean;
   stopFollowingCivilian?:boolean;evacuateCivilian?:boolean;approachCivilian?:boolean;downCivilian?:boolean;reassureCivilian?:boolean;unrestrainCivilian?:boolean;
   nearRestrainableCivilian?:boolean;restraintsRemaining?:number;
-  nearSuspect?:boolean;nearRestrainableSuspect?:boolean;
+  nearSuspect?:boolean;nearPushableSuspect?:boolean;nearRestrainableSuspect?:boolean;
   nearSearchableSuspect?:boolean;nearDroppedFirearm?:boolean;
   nearEscortableSuspect?:boolean;nearApproachableSuspect?:boolean;nearFollowingSuspect?:boolean;
   nearCivilianCasualty?:boolean;nearDownedCaptureTarget?:boolean;
@@ -90,9 +90,10 @@ export function contextActionChoices(o:ContextOptions):ContextAction[]{
     ...(o.nearDoor?[{id:'ctxDoor',label:'DOOR ACTIONS',group:'primary' as const,
       title:'Show actions for a reachable door'}]:[]),
     ...(o.powerActions??[]),
-    ...(o.nearSuspect?[{id:'ctxChallengeSuspect',label:'CHALLENGE',
+    ...(o.nearSuspect?[{id:'ctxChallengeSuspect',label:'COMMAND',
       group:'primary' as const,
-      title:'Issue a timed verbal challenge to a visibly identified suspect; compliance is not guaranteed'}]:[]),
+      title:'Issue a command to an identified suspect; response depends on their perceived situation and resolve'}]:[]),
+    ...(o.nearPushableSuspect?[{id:'ctxPushSuspect',label:'PUSH',group:'primary' as const,title:'Queue a close-contact push; no automatic custody'}]:[]),
     ...(o.nearRestrainableSuspect?
       [{id:'ctxRestrainSuspect',label:'RESTRAIN SUSPECT',
         group:'primary' as const,

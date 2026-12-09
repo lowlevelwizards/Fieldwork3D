@@ -1,3 +1,4 @@
+import {applyCloseContact,closeContactAvailable,SUSPECT_PUSH_RANGE} from './breach-close-contact.ts';
 import {refreshCarriedBurden} from './equipment-carried-burden.ts';
 import {prepareGroundedPrimary,usesUnslungPlacement,hasGroundedPrimary} from './breach-grounded-primary.ts';
 import {readShieldCommand,requestShieldState,advanceShieldState,cancelShieldTransition} from './breach-shield-state.ts';
@@ -29,7 +30,7 @@ import {canSecureRescuePerson} from './breach-civilian-mission.ts';
 import {CIVILIAN_VOICE_RANGE,civilianCommandEligible} from './breach-civilian-context-selection.ts';
 import {SUSPECT_CHALLENGE_RANGE,SUSPECT_CHALLENGE_SECONDS,
  SUSPECT_ESCORT_VOICE_RANGE,
- challengeSuspectDecision,commitSuspectSurrender} from './breach-suspect-compliance.ts';
+ challengeSuspectDecision,commitSuspectSurrender,suspectMoraleContext} from './breach-suspect-compliance.ts';
 import {canRelocateCover,coverPushDistance} from './breach-movable-cover.ts';
 import {coverTargetIndex} from './worldgen/site-object-identity.ts';
 import {sweptBodyClear} from './breach-navigation.ts';
@@ -140,7 +141,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
        n.interaction==='stop-following-civilian'||n.interaction==='evacuate-civilian'||n.interaction==='approach-civilian'||n.interaction==='down-civilian'||n.interaction==='reassure-civilian'||n.interaction==='unrestrain-civilian'||
        n.interaction==='restrain-civilian'))||
       (n.objectId.startsWith('suspect:')&&
-        (n.interaction==='challenge-suspect'||n.interaction==='restrain-suspect'||n.interaction==='search-suspect'||
+        (n.interaction==='challenge-suspect'||n.interaction==='push-suspect'||n.interaction==='restrain-suspect'||n.interaction==='search-suspect'||
          n.interaction==='escort-suspect'||n.interaction==='approach-suspect'||n.interaction==='stop-escorting-suspect'))||
       (n.objectId.startsWith('weapon:')&&n.interaction==='secure-firearm');
     if(!contactCommand&&!near(a.p,n.p,7)){
@@ -152,6 +153,19 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
       }
       approach(a,n.p,dt,s,.65);return true;
     }
+    if(n.interaction==='push-suspect'){
+      const suspect=s.operators.find(e=>e.side==='red'&&n.objectId==='suspect:'+e.id);
+      if(!suspect||suspect.health<=0||suspect.surrendered||
+        d(a.p,suspect.p)>=SUSPECT_PUSH_RANGE||
+        !sweptBodyClear(a.p,suspect.p,s.doors,1.5,sessionWorldGeometry(s))){
+        failCurrentOrder(s,a,n,'SUSPECT OUT OF CONTACT REACH');return true;
+      }
+      a.velocity=0;
+      if(!rotate(a,Math.atan2(suspect.p.y-a.p.y,suspect.p.x-a.p.x),dt,s))return true;
+      if(!closeContactAvailable(s,a,true)){failCurrentOrder(s,a,n,'PUSH NOT READY');return true;}
+      if(!applyCloseContact(s,a,suspect,notify,true)){failCurrentOrder(s,a,n,'PUSH BLOCKED');return true;}
+      clearCurrentOrderIssue(a);pop(a);return true;
+    }
     if(n.interaction==='challenge-suspect'){
       const suspect=s.operators.find(e=>e.side==='red'&&
         n.objectId==='suspect:'+e.id);
@@ -159,7 +173,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
       if(!suspect||!assessTacticalAction({
         action:'challenge-suspect',phase:'go',
         actorAvailable:a.health>0,targetAvailable:suspect.health>0,
-        domainEligible:true,distance:range,
+        domainEligible:!suspect.surrendered,distance:range,
         maximumRange:SUSPECT_CHALLENGE_RANGE,
         unobstructed:range<=SUSPECT_CHALLENGE_RANGE&&
           sweptBodyClear(a.p,suspect.p,s.doors,1.5,sessionWorldGeometry(s))
@@ -175,7 +189,9 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
         suspect.p.x-a.p.x),dt,s))return true;
       a.actionTimer+=dt;
       if(a.actionTimer<SUSPECT_CHALLENGE_SECONDS)return true;
-      const decision=challengeSuspectDecision(suspect,s.seconds);
+      const decision=challengeSuspectDecision(suspect,s.seconds,
+        suspectMoraleContext(s,suspect,(from,to)=>
+          sweptBodyClear(from,to,s.doors,1.5,sessionWorldGeometry(s)),s.operators,a));
       if(decision==='cooldown'){
         failCurrentOrder(s,a,n,'SUSPECT WAS RECENTLY CHALLENGED');return true;
       }
@@ -184,6 +200,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
       }
       suspect.lastChallengeAt=s.seconds;
       hear(s,a.p,100,'warning');
+      notify(s,a.name+' CHALLENGED '+suspect.name);
       battleEvent(s,'interaction',a,a.p,a.name+' CHALLENGED '+suspect.name,
         {action:'suspect-challenge',targetId:suspect.id,contributorId:a.id});
       if(decision==='surrender')

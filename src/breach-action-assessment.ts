@@ -26,6 +26,7 @@ export const TACTICAL_ACTION_MODALITY:Readonly<Record<TacticalInteraction,Action
  'release-civilian':'release',
  'release-capture-target':'release',
  'challenge-suspect':'voice',
+ 'push-suspect':'person-contact',
  'restrain-suspect':'person-contact',
  'search-suspect':'person-contact',
  'secure-firearm':'object-contact',

@@ -15,6 +15,9 @@ export function awarenessDebugLine(actor:TeamActor):string{
    ' · ROLE '+(actor.coordinationRole??'none')+
    (actor.coordinationReportId!==undefined?' · REPORT '+actor.coordinationReportId:''),
   'ALERT '+actor.alert+' · MORALE '+actor.morale.toFixed(2),
+  'COMPLIANCE '+(actor.restrained?'restrained':actor.surrendered?'surrendered':'active')+
+   ' · VISUAL '+Object.values(actor.awareness.visualProgress).filter(v=>v>=.999).length+
+   ' · LAST COMMAND '+(actor.lastChallengeAt?.toFixed(2)??'none'),
   'SUSPICION '+actor.suspicion.stage.toUpperCase()+
    ' '+Math.round(actor.suspicion.pressure*100)+'%'+
    (actor.suspicion.lastCause?' · '+actor.suspicion.lastCause:''),

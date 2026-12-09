@@ -5,18 +5,51 @@
 import type {Session,TeamActor} from './breach-game.ts';
 import type {BattleEvent} from './breach-combat.ts';
 import {releaseSuspectHeldFirearm} from './breach-suspect-weapons.ts';
-import {challengeCompliance} from './breach-ai-morale.ts';
+import {challengeCompliance,countNearbyEnemyAllies,countRecentlySeenThreats,type MoraleContext} from './breach-ai-morale.ts';
+import {confirmedSight} from './breach-visual-perception.ts';
+import {activeCombatant} from './breach-suspect-operational-state.ts';
+import {angleDifference,targetAngle} from './breach-plan.ts';
 import {clearNpcTasks} from './breach-ai-task-state.ts';
 
-export const SUSPECT_CHALLENGE_RANGE=100;
+export const SUSPECT_CHALLENGE_RANGE=150;
 /** Spoken FOLLOW ME / STOP commands need not approach hand-contact range. */
 export const SUSPECT_ESCORT_VOICE_RANGE=150;
 export const SUSPECT_CHALLENGE_SECONDS=.48;
 export const SUSPECT_CHALLENGE_COOLDOWN=6;
 
+/** Read-only encounter context; only confirmed perception or the actual
+ * validated speaker contributes. Never writes awareness or aim. */
+export function suspectMoraleContext(s:Session,target:TeamActor,
+ clear:(from:TeamActor['p'],to:TeamActor['p'])=>boolean,
+ peers:readonly TeamActor[]=s.operators, speaker?:TeamActor):MoraleContext{
+ let visible=0,ready=0,closeEncounter=false;
+ for(const other of s.operators){
+   if(other.side!=='blue'||!activeCombatant(other))continue;
+   const perceived=confirmedSight(target.awareness.visualProgress[other.id]??0);
+   if(!perceived&&other!==speaker)continue;
+   if(!clear(target.p,other.p))continue;
+   visible++;
+   closeEncounter ||= Math.hypot(other.p.x-target.p.x,other.p.y-target.p.y)<SUSPECT_CHALLENGE_RANGE/3;
+   const aligned=Math.abs(angleDifference(other.weaponYaw,targetAngle(other.p,target.p)))<.65;
+   if(aligned&&(other.aim>.20||other.aimInstruction)&&
+     !(other.reload>0||other.traversal||other.treatmentActive||other.pace==='run'||other.carryingId))ready++;
+ }
+ const nearbyAllies=countNearbyEnemyAllies(target,peers,peer=>clear(target.p,peer.p));
+ const recentlySeenThreats=Math.max(visible,countRecentlySeenThreats(target.awareness.contacts,s.seconds));
+ const surprised=visible>0&&(target.encounterReactionUntil===Infinity||
+   (target.encounterReactionUntil??0)>s.seconds)&&
+   (target.encounterReadiness==='unaware'||target.encounterReadiness==='relaxed'||target.encounterReadiness==='attentive');
+ const disadvantage=Math.max(0,visible-nearbyAllies-1);
+ const perceivedPressure=visible?Math.min(1,.25+Math.min(3,ready)*.18+
+   Math.min(3,disadvantage)*.13+(closeEncounter?.25:0)+
+   (target.lastBashRole==='receive'&&s.seconds-target.lastBashAt<1?.18:0)):0;
+ return {nearbyAllies,recentlySeenThreats,perceivedPressure,surprised,
+   identity:target.npcIdentity,motivation:target.npcIdentity?.motivation,
+   retreatBlocked:target.alert==='retreat'&&target.blockedTime>=2.5};
+}
 export function challengeSuspectDecision(target:Pick<TeamActor,
  'health'|'surrendered'|'morale'|'suppression'|'injuryStage'|
- 'lastChallengeAt'>&Partial<Pick<TeamActor,'npcIdentity'|'encounterGroupId'>>,now:number):'ineligible'|'cooldown'|'surrender'|'refuse'{
+ 'lastChallengeAt'>&Partial<Pick<TeamActor,'npcIdentity'|'encounterGroupId'|'personality'>>,now:number,context:MoraleContext={}):'ineligible'|'cooldown'|'surrender'|'refuse'{
  if(target.health<=0||target.surrendered)return 'ineligible';
  if(target.lastChallengeAt!==undefined&&
     now-target.lastChallengeAt<SUSPECT_CHALLENGE_COOLDOWN)return 'cooldown';
@@ -26,7 +59,7 @@ export function challengeSuspectDecision(target:Pick<TeamActor,
  // use only the existing morale/pressure state, never a per-tick reroll.
  return challengeCompliance(target.morale,target.suppression,target.injuryStage,
    target.encounterGroupId?target.npcIdentity?.motivation:undefined,
-   target.encounterGroupId?target.npcIdentity:undefined)?'surrender':'refuse';
+   target.encounterGroupId?target.npcIdentity:undefined,context,target.personality??'guard')?'surrender':'refuse';
 }
 export function commitSuspectSurrender(
  s:Session,target:TeamActor,

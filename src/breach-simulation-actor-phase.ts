@@ -7,7 +7,8 @@ import {releaseShield,shieldIsHeld} from './breach-shield-state.ts';
 import {type Pt,OPERATOR_RADIUS} from './breach-core.ts';
 import {length,targetAngle,angleDifference} from './breach-plan.ts';
 import {advanceNpcMorale,witnessShock,countNearbyEnemyAllies,countRecentlySeenThreats,moraleResponse,fallenAlliesByGroup,enemyPeersByGroup} from './breach-ai-morale.ts';
-import {commitSuspectSurrender} from './breach-suspect-compliance.ts';
+import {commitSuspectSurrender,suspectMoraleContext} from './breach-suspect-compliance.ts';
+import {confirmedSight} from './breach-visual-perception.ts';
 import {activeCombatant} from './breach-suspect-operational-state.ts';
 import {attemptNpcWithdrawal} from './breach-ai-task-state.ts';
 import {advanceSurrenderOpportunity,canAttemptSuspectEscape,
@@ -74,16 +75,23 @@ export function advanceSimulationActors(s:Session,h:number,
         }
       }
       // Nearby members of the same encounter group can steady resolve.
-      // Do not pay an extra ally scan every tick for calm defenders.
-      const peerSupport=(a.suppression>.25||a.morale<.65)?
+      // Dispatch contextual submission is opt-in through the existing mode
+      // flag. Other modes retain the established combat/withdrawal policy;
+      // the explicit command remains available in every supported mode.
+      let perceived=false;
+      if(s.manualCloseout)for(const id in a.awareness.visualProgress)
+        if(confirmedSight(a.awareness.visualProgress[id])){perceived=true;break;}
+      const peerSupport=!perceived&&(a.suppression>.25||a.morale<.65)?
         countNearbyEnemyAllies(a,(groupPeers??=enemyPeersByGroup(s.operators)).get(a.encounterGroupId)??noFallen,
           a.encounterGroupId?peer=>unobstructed(a.p,peer.p,s,false):undefined):0;
       const threatened=a.suppression>.25||a.morale<.65||
         (a.alert==='retreat'&&a.blockedTime>=2.5);
       const recentThreats=threatened?
         countRecentlySeenThreats(a.awareness.contacts,s.seconds):0;
+      const encounter=perceived?suspectMoraleContext(s,a,(from,to)=>unobstructed(from,to,s,false),
+        (groupPeers??=enemyPeersByGroup(s.operators)).get(a.encounterGroupId)??noFallen):null;
       const resolve=moraleResponse(a.morale,a.suppression,
-        a.injuryStage,a.personality,{nearbyAllies:peerSupport,
+        a.injuryStage,a.personality,encounter??{nearbyAllies:peerSupport,
           recentlySeenThreats:recentThreats,
           motivation:a.encounterGroupId?a.npcIdentity?.motivation:undefined,
           retreatBlocked:a.alert==='retreat'&&a.blockedTime>=2.5});

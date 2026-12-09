@@ -10,7 +10,7 @@ import {captureVitalStatus} from './breach-capture-vitals.ts';
  */
 import {doorCenter,type Door,type Pt} from './breach-core.ts';
 import {type Session,type TeamActor,plannedControl,finalPoint,
- setFirePolicy,planCivilianInteraction,planCivilianRelease,planSuspectChallenge,planSuspectRestraint,planSearchSuspect,planSecureDroppedFirearm,planSuspectEscort,
+ setFirePolicy,planCivilianInteraction,planCivilianRelease,planSuspectChallenge,planSuspectPush,planSuspectRestraint,planSearchSuspect,planSecureDroppedFirearm,planSuspectEscort,
  inSight,team,enemies,
  planCasualtyPickup,planCaptureTransportRelease,planWaitAt,setWaitDuration,setNodeControl,
  posture,setStartPace,planReloadAt,planSwitchWeaponAt,planMedicalTreatment,
@@ -119,15 +119,17 @@ export function dispatchTacticalContextCommand(input:{
    return finish(setFirePolicy(state,selected,policy,node?.id),
      'FIRE POLICY NOT AVAILABLE');
   }
+  case 'ctxPushSuspect':
   case 'ctxChallengeSuspect':
   case 'ctxRestrainSuspect':
   case 'ctxSearchSuspect':{
-   const mode:SuspectCommand=action==='ctxChallengeSuspect'?'challenge':
+   const mode:SuspectCommand=action==='ctxPushSuspect'?'push':action==='ctxChallengeSuspect'?'challenge':
      action==='ctxRestrainSuspect'?'restrain':'search';
    const target=nearestSuspectContext(focusedEnemies,a,finalPoint(a),mode,
-     e=>mode==='challenge'?team(state).some(observer=>inSight(observer,e,state)):
+     e=>mode==='challenge'||mode==='push'?team(state).some(observer=>inSight(observer,e,state)):
        liveVisibility(state,e.p),
      (from,to,radius)=>sweptBodyClear(from,to,state.doors,radius,sessionWorldGeometry(state)));
+   if(mode==='push')return finish(!!target&&planSuspectPush(state,selected,target.id),'SUSPECT NOT IN CONTACT REACH');
    if(mode==='challenge')return finish(!!target&&planSuspectChallenge(state,selected,target.id),
      'SUSPECT CHALLENGE NOT AVAILABLE');
    if(mode==='restrain')return finish(!!target&&planSuspectRestraint(state,selected,target.id),
