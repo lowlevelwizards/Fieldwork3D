@@ -249,8 +249,8 @@ export function inspectR60(root=ROOT){
 export function verifyR60(report){
  if(!report.readOnly||report.problems.length)
   throw new Error('R6.0 audit failed: '+(report.problems.join('; ')||'not read-only'));
- if(report.orders.length!==15||report.interactions.length!==32||
-    report.contextActions.length!==44||report.methods.door.length!==4||
+ if(report.orders.length!==15||report.interactions.length!==33||
+    report.contextActions.length!==45||report.methods.door.length!==4||
     report.methods.tool.length!==10)
   throw new Error('R6.0 incomplete action census');
  return true;
