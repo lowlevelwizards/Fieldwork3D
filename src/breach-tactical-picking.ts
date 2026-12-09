@@ -35,7 +35,7 @@ export function pickTacticalTarget(input:TacticalPickInput):TacticalPick|null{
   const touch=pointerKind==='touch',pen=pointerKind==='pen';
   const people:TacticalPick[]=[];
   for(const a of state.operators){
-    if(a.side!=='red'||!presentActor(state,a,false,null))continue;
+    if((a.side!=='red'&&a.health>0)||!presentActor(state,a,false,null))continue;
     people.push({kind:'person',personId:a.id,distancePx:distance(worldToScreen(a.p,viewMode==='plan2d'?0:a.health>0?24:4),screen),corePx:touch?20:pen?17:14});
   }
   for(const c of state.civilians){
