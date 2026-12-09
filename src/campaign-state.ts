@@ -118,6 +118,8 @@ export type Contract={
  region:string;title:string;description:string;risk:1|2|3;
  intel:'floor-plan'|'unknown'|'scouted';reward:number;deadline:number;
  status:'available'|'accepted'|'completed'|'failed'|'expired';followUpOf?:string;
+ /** Optional scheduling classification for new Dispatch arrivals only. */
+ responseTiming?:'immediate'|'urgent'|'planned';
  /** Explicit mission to physically recover a named missing veteran. */
  recoveryOperatorId?:string;
  /** Optional recon outcome, independent of floor-plan intelligence. */
@@ -440,6 +442,7 @@ export function readCampaign(raw:string|null):CampaignState|null{
    if(!contract||typeof contract.id!=='string'||!Number.isInteger(contract.seed)||
      !CONTRACTS.some(k=>k.kind===contract.kind)||
      !['standard','expanded','small'].includes(contract.scale)||
+     (contract.responseTiming!==undefined&&(parsedRules?.template!=='dispatch'||!['immediate','urgent','planned'].includes(contract.responseTiming)))||
      (contract.recoveryOperatorId!==undefined&&
        (typeof contract.recoveryOperatorId!=='string'||
         !c.operators.some(o=>o.id===contract.recoveryOperatorId)))||

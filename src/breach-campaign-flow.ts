@@ -438,7 +438,10 @@ const campaignScreen=new CampaignScreen({
   c=>config.carryMode==='unified'?replenishCampaignFieldPieces(c,id,'unified').result:replenishCampaignFieldPieces(c,id).result,
   'Carried field equipment replenished from HQ'),
  standDown:async()=>{
-  if(!await confirmFieldworkAction({title:'Stand down for one day?',message:'The team will recover for one day. Available calls may expire; no operation is completed or rewarded.',confirmLabel:'ADVANCE ONE DAY'}))return;
+  const campaign=model.campaign;
+  const expiring=campaign?.contracts.filter(k=>k.status==='available'&&k.deadline<=campaign.day)??[];
+  const emergency=expiring.filter(k=>k.responseTiming==='immediate').length;
+  if(!await confirmFieldworkAction({title:'Stand down for one day?',message:'The team will recover for one day. '+(emergency?emergency+' emergency response'+(emergency===1?'':'s')+' will expire. ':expiring.length?expiring.length+' assignment(s) will expire. ':'')+'No operation is completed or rewarded.',confirmLabel:'ADVANCE ONE DAY'}))return;
   applyVisibleCampaignAction(standDownCampaignDay,'One day elapsed · recovery advanced');
  },
  treat:(id)=>applyVisibleCampaignAction(c=>treatOperator(c,id),

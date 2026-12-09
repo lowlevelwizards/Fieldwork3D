@@ -1643,7 +1643,7 @@ export class CampaignScreen{
    nextCard.append(node('h3','',
     leadCase?campaignIncidentView(c,leadCase).title:dispatchHQ?'NO OPEN ASSIGNMENTS':'NO OPEN CONTRACTS'),
     node('p','campaign-note',leadCase?
-     leadCase.region+' · '+leadCase.reward+' CR · DUE DAY '+leadCase.deadline:
+     leadCase.region+' · '+leadCase.reward+' CR · '+(leadCase.responseTiming==='immediate'?'RESPOND NOW':'DUE DAY '+leadCase.deadline):
      'No current assignments to accept. Review records or prepare the team.'));
   }
   if(dispatchHQ&&leadCase&&!accepted){
@@ -3192,11 +3192,11 @@ export class CampaignScreen{
   reward.append(node('small','','REWARD'),node('strong','',c.reward+' CR'));
   const deadline=node('div','campaign-contract-term');
   const daysLeft=Math.max(0,c.deadline-campaign.day);
-  const dueLabel=daysLeft===0?'DUE TODAY':
+  const dueLabel=c.responseTiming==='immediate'?'RESPOND NOW':daysLeft===0?'DUE TODAY':
    daysLeft===1?'1 DAY LEFT':daysLeft+' DAYS LEFT';
   const due=node('small','campaign-contract-due'+
    (daysLeft<=1?' is-urgent':''),dueLabel);
-  deadline.append(node('small','','DEADLINE'),node('strong','','DAY '+c.deadline),due);
+  deadline.append(node('small','',c.responseTiming==='immediate'?'EMERGENCY':c.responseTiming==='urgent'?'URGENT':c.responseTiming==='planned'?'PLANNED':'DEADLINE'),node('strong','','DAY '+c.deadline),due);
   terms.append(reward,deadline);card.append(terms);
   const objectiveLevel=contractObjectiveIntel(c);
   const intelControls=isDispatchPilot(campaign)?node('div','campaign-case-intel-actions'):card;

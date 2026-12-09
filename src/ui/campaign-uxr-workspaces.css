@@ -1064,3 +1064,10 @@
  .campaign-cx-screen .campaign-quick-kit .campaign-quick-kit-quantities{margin:2px 0}
  .campaign-cx-screen .campaign-quick-kit .campaign-quick-kit-quantities>summary{padding:5px 3px}
 }
+
+@media(max-width:600px){
+ .campaign-cx-screen .campaign-quick-kit{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:6px;row-gap:2px}
+ .campaign-cx-screen .campaign-quick-kit>:not(details),.campaign-cx-screen .campaign-quick-kit>details[open]{grid-column:1/-1;min-width:0}
+ .campaign-cx-screen .campaign-quick-kit>details:not([open]){min-width:0}
+ .campaign-cx-screen .campaign-quick-kit>details>summary{font-size:10px;line-height:1.15;min-height:28px}
+}
