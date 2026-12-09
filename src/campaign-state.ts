@@ -567,8 +567,11 @@ export function acceptContract(c:CampaignState,id:string):CampaignState{
    o.id===found.recoveryOperatorId&&o.status==='lost'&&!o.confirmedDeathOperationId&&
    !!o.missingSinceOperationId))return c;
  c=restoreDispatchReadiness(c);
- return {...c,activeContractId:id,contracts:c.contracts.map(k=>
-  k.id===id?{...k,status:'accepted' as const,...(c.rules?.template==='dispatch'?{acceptedDay:c.day,deferredUntil:undefined}:{})}:k)};
+ return {...c,activeContractId:id,contracts:c.contracts.map(k=>{
+  if(k.id!==id)return k;
+  const {deferredUntil:_,...rest}=k;
+  return {...rest,status:'accepted' as const,...(c.rules?.template==='dispatch'?{acceptedDay:c.day}:{})};
+ })};
 }
 export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState{
  if(c.appliedResults.includes(r.id)||c.activeContractId!==r.contractId)return c;

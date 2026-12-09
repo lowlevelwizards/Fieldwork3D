@@ -28,7 +28,10 @@ test('OD-E scheduling retains deadlines and requires an explicit recall for same
  assert.ok(readCampaign(JSON.stringify(scheduled)));
  const recalled=recallResponse(scheduled,id);
  assert.equal(caseFor(recalled,id).deferredUntil,undefined);
- assert.equal(acceptContract(recalled,id).activeContractId,id);
+ const accepted=acceptContract(recalled,id);
+ assert.equal(accepted.activeContractId,id);
+ assert.equal(Object.hasOwn(caseFor(accepted,id),'deferredUntil'),false);
+ assert.deepEqual(readCampaign(JSON.stringify(accepted)).contracts,accepted.contracts);
  const tomorrow=standDownCampaignDay(scheduled);
  assert.equal(tomorrow.day,c.day+1);
  assert.equal(caseFor(tomorrow,id).deferredUntil,undefined);

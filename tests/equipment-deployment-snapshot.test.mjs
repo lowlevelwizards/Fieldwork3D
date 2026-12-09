@@ -107,7 +107,9 @@ test('F1 shotgun deployment remains shell-backed without invented magazines',()=
 
 test('F1 both deployment adapters use shared handoff, not saved kit references',()=>{
  const roster=readFileSync(new URL('../src/breach-roster.ts',import.meta.url),'utf8');
- const campaign=readFileSync(new URL('../src/breach-campaign-flow.ts',import.meta.url),'utf8');
+ const flow=readFileSync(new URL('../src/breach-campaign-flow.ts',import.meta.url),'utf8');
+ const campaign=readFileSync(new URL('../src/breach-campaign-deployment.ts',import.meta.url),'utf8');
+ assert.match(flow,/import \{applyCampaignRosterToSession\} from '\.\/breach-campaign-deployment\.ts'/);
  assert.match(roster,/applyDeploymentInventory\(a,member\)/);
  assert.match(campaign,/applyDeploymentInventory\(a,m\)/);
  assert.match(campaign,/limitDeployedFlashIssue\(a,issued\[i\]\)/);
