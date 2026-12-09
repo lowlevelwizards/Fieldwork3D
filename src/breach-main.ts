@@ -919,7 +919,7 @@ const fog2D=createBreach2DVisibilityRenderer({
 // or leak into an unrevealed room.
 /** Shared 3D/2D light footprint, shaded beneath architecture and fog. */
 const world2D=createBreach2DWorldRenderer({
- draw,rect,line,circle,getState:()=>state,isReplaying:()=>replaying,
+ draw,rect,line,circle,getState:()=>state,getSelected:()=>selected,isReplaying:()=>replaying,
  getDoorFocusId:()=>doorFocusId,replayKnowledge,replayPlayback
 });
 const replay2D=createBreach2DReplayOverlays({

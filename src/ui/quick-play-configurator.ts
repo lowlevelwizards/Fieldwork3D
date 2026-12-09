@@ -259,10 +259,10 @@ export function createQuickPlayConfigurator(options:{
    [['light-none','None'],['light-compact','Compact flashlight']],
    value=>configureRosterWeapon(roster,selected.id,'light',value)!==roster,
    value=>options.onEquipLight?.(selected.id,value)??false);
-  if(options.onEquipGear)choice('PORTABLE LIGHT',selected.loadout.slots.utility==='utility-light'?'on':'off',
-   [['off','None'],['on','Portable flashlight (utility)']],
-   value=>equipRosterGear(roster,selected.id,'utility',value==='on'?'utility-light':'utility-none',options.carryMode)!==roster,
-   value=>options.onEquipGear?.(selected.id,'utility',value==='on'?'utility-light':'utility-none')??false);
+  if(options.onEquipGear)choice('PORTABLE LIGHT',selected.loadout.slots.utility==='utility-ir'?'ir':selected.loadout.slots.utility==='utility-light'?'on':'off',
+   [['off','None'],['on','Portable flashlight (utility)'],['ir','IR illuminator (NVG only)']],
+   value=>equipRosterGear(roster,selected.id,'utility',value==='ir'?'utility-ir':value==='on'?'utility-light':'utility-none',options.carryMode)!==roster,
+   value=>options.onEquipGear?.(selected.id,'utility',value==='ir'?'utility-ir':value==='on'?'utility-light':'utility-none')??false);
   if(options.onEquipNightVision)choice('NIGHT VISION',issuedNightVision(selected.loadout)??'none',
    [['none','None'],['monocular','Monocular NVG'],['dual-tube','Dual-tube NVG']],
    value=>equipRosterNightVision(roster,selected.id,value==='none'?null:value as NightVisionModel,options.carryMode)!==roster,

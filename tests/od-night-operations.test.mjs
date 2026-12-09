@@ -41,3 +41,14 @@ test('OD-B IR is an explicit separate channel and never produces visible light',
  assert.ok(nightVisionLightingLevel(s,a.id,true)>nightVisionLightingLevel(s,a.id,false));
  a.weaponLightOn=false;assert.equal(activeInfraredSources([a]).length,0);
 });
+
+import {readFileSync} from 'node:fs';
+test('OD-B mobile optical work remains bounded and stationary',()=>{
+ const css=readFileSync(new URL('../src/breach-style.css',import.meta.url),'utf8');
+ const grain=css.slice(css.indexOf('#nvgOptics::before{'),css.indexOf('#nvgOptics::after{'));
+ assert.ok(grain.length<40000,'bounded static texture payload');
+ assert.match(grain,/background-repeat:no-repeat/);
+ const presenter=readFileSync(new URL('../src/rendering/breach-site-light-presenter.ts',import.meta.url),'utf8');
+ assert.match(presenter,/FIXTURE_POOL_RAYS\*12/);
+ assert.doesNotMatch(presenter,/new THREE\.(SpotLight|PointLight|WebGLRenderTarget)/);
+});

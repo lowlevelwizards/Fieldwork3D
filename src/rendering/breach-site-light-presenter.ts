@@ -13,7 +13,7 @@ import {roomAwareLighting,roomShadeOpacity} from '../equipment-room-daylight.ts'
 import {roomFloorTriangles} from '../worldgen/room-footprint.ts';
 import {spatialSurfaceState} from '../breach-presentation.ts';
 
-const VERTICES_PER_FIXTURE=FIXTURE_POOL_RAYS*9; // three triangles per sector
+const VERTICES_PER_FIXTURE=FIXTURE_POOL_RAYS*12; // floor falloff and one local lamp halo triangle per sector
 const MAX_VERTICES=LIGHT_VISUAL_CAP*VERTICES_PER_FIXTURE;
 const MAX_SHADE_VERTICES=128*18;
 type DisplayHead={position:{x:number;y:number};microKey:string;fineKey:string};
@@ -137,8 +137,8 @@ export class SiteFixtureLightingPresenter{
    const r=this.tint.setHex(fixtureVisualColor(f));
    const color=[r.r*f.intensity,r.g*f.intensity,r.b*f.intensity];
    const center=f.p;
-   const write=(p:{x:number;y:number},gain:number)=>{
-    positions.setXYZ(vertex,p.x,.19,p.y);
+   const write=(p:{x:number;y:number},gain:number,height=.19)=>{
+    positions.setXYZ(vertex,p.x,height,p.y);
     colors.setXYZ(vertex,color[0]*gain,color[1]*gain,color[2]*gain);
     vertex++;
    };
@@ -151,6 +151,16 @@ export class SiteFixtureLightingPresenter{
     write(center,1.35);write(nearA,.44);write(nearB,.44);
     write(nearA,.44);write(a,0);write(b,0);
     write(nearA,.44);write(b,0);write(nearB,.44);
+    // Small source-centered glow in the existing additive draw, not an
+    // image-wide blur or an extra per-light render pass. Respect head disclosure.
+    if(f.kind!=='daylight'){
+     const height=(f.height??WALL_VISUAL_HEIGHT-5)-1.5;
+     const radius=Math.min(13,f.range*.10);
+     const t=j*Math.PI*2/FIXTURE_POOL_RAYS,u=(j+1)*Math.PI*2/FIXTURE_POOL_RAYS;
+     write(center,1.65,height);
+     write({x:center.x+Math.cos(t)*radius,y:center.y+Math.sin(t)*radius},0,height);
+     write({x:center.x+Math.cos(u)*radius,y:center.y+Math.sin(u)*radius},0,height);
+    }
    }
   }
   this.head.count=headIndex;

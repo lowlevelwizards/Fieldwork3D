@@ -7,7 +7,7 @@ import type {TeamActor} from './breach-game.ts';
 import type {IlluminationSource} from './equipment-light-field.ts';
 import {weaponClearance} from './breach-weapon-clearance.ts';
 import {visibleLightEmitting,infraredLightEmitting} from './equipment-weapon-light-operations.ts';
-import {operatorLightBeam}
+import {operatorLightBeam,infraredLightBeam}
  from './equipment-weapon-light-beam.ts';
 /** Optional true world geometry keeps old callers compatible while the
  * Session acquisition path passes actual moved cover and site walls. */
@@ -31,5 +31,5 @@ export function activeWeaponLightSources(actors:readonly TeamActor[],
 
 /** Separate invisible channel; no normal-renderer emitter and no sight permit. */
 export function activeInfraredSources(actors:readonly TeamActor[]):IlluminationSource[]{
- return actors.filter(infraredLightEmitting).map(a=>({id:'ir:'+a.id,p:{...a.p},heading:a.heading,range:120,halfAngle:.48,intensity:.72,enabled:true}));
+ return actors.filter(infraredLightEmitting).map(a=>({id:'ir:'+a.id,...infraredLightBeam(a),enabled:true}));
 }

@@ -5,7 +5,7 @@
 import {type Door,type Segment,type Pt,type Obstacle}
  from './breach-core.ts';
 import {opticalBlockerSegments} from './breach-optical-occlusion.ts';
-import {fittedWeaponLight,type WeaponLightOwner} from './equipment-weapon-light-operations.ts';
+import {fittedWeaponLight,infraredLightFitted,type WeaponLightOwner} from './equipment-weapon-light-operations.ts';
 import {resolveWeaponAssembly,type WeaponConfiguration}
  from './equipment-weapon-assemblies.ts';
 import {mountedAccessorySeat} from './weapons/geometry/mounted-accessory-layout.ts';
@@ -30,8 +30,12 @@ export function weaponLightEmitter(muzzle:{x:number;z:number;yaw:number},
 }
 /** Game-space portable lamp uses the actor's body heading and a compact
  * body-relative emitter. Both renderers and gameplay consume this descriptor. */
+export function infraredLightBeam(actor:{p:Pt;heading:number}){
+ return {p:{...actor.p},heading:actor.heading,range:120,halfAngle:.48,intensity:.72};
+}
 export function operatorLightBeam(actor:WeaponLightOwner&{p:Pt;heading:number},
  muzzle:{x:number;z:number;yaw:number}){
+ if(infraredLightFitted(actor))return infraredLightBeam(actor);
  if(fittedWeaponLight(actor)&&actor.weaponConfiguration)return {
   p:weaponLightEmitter(muzzle,actor.weaponConfiguration),heading:muzzle.yaw,range:LIGHT_BEAM_RANGE,halfAngle:LIGHT_BEAM_HALF_ANGLE,intensity:.92
  };
