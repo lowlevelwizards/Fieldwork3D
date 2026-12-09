@@ -792,12 +792,17 @@ export function createTacticalHudController(
   for(const card of ui.reinforcements)renderOperatorCard({state,replaying,selected,id:card.id,actor:friendly.find(a=>a.id===card.id),peers:friendly,button:card.button,hp:card.hp,ammo:card.ammo,paintAccent:paintOperatorAccent});
   const groupPanel=ui.tacticalHud.querySelector<HTMLElement>('.field-group-orders');
   if(groupPanel){
+   if(groupPanel.hidden&&(replaying||friendly.length<2))groupPanel.open=false;
    groupPanel.hidden=replaying||friendly.length<2;
    for(const button of groupPanel.querySelectorAll<HTMLButtonElement>('[data-group-scope]')){
     const group=button.dataset.groupScope as TacticalGroup;
     button.disabled=groupMembers(state,group).length===0;
    }
-   const scope=(groupPanel.dataset.scope??'all') as TacticalGroup;
+   let scope=(groupPanel.dataset.scope??'all') as TacticalGroup;
+   if(!groupMembers(state,scope).length){scope='all';groupPanel.dataset.scope=scope;
+    const label=groupPanel.querySelector('summary');if(label)writeDomText(label,'GROUP');
+    for(const button of groupPanel.querySelectorAll<HTMLButtonElement>('[data-group-scope]'))writeDomAttribute(button,'aria-pressed',String(button.dataset.groupScope===scope));
+   }
    for(const button of groupPanel.querySelectorAll<HTMLButtonElement>('[data-group-order]'))button.disabled=state.phase!=='planning'||groupMembers(state,scope).length<(button.dataset.groupOrder==='sync'?2:1);
   }
   // Show the site as a place, not as a raw procedural generation dump.
