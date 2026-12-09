@@ -529,6 +529,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
           failCurrentOrder(s,a,n,'PERSON NEEDS ASSISTANCE');return true;
         }
         person.following=null;
+        person.fear=Math.max(0,person.fear-.4);
         if(person.rescueTarget&&s.rescue)s.rescue.following=null;
         person.lastContactAt=s.seconds;person.lastContactPoint=clone(a.p);
         notify(s,a.name+' SECURED CIVILIAN');

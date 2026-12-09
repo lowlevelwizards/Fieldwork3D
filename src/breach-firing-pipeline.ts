@@ -119,7 +119,7 @@ function observedCivilianFireLane(s:Session,a:TeamActor,from:Pt,
    d(a.p,c.p)<260&&
    Math.abs(angleDifference(a.heading,angle(a.p,c.p)))<1.2&&
    liveVisibility(s,c.p)&&unobstructed(a.p,c.p,s,false))observed.push(c);
- return knownCivilianInFireLane(from,muzzleHeight,to,targetHeight,observed);
+ return knownCivilianInFireLane(from,muzzleHeight,to,targetHeight,observed,s.manualCloseout===true);
 }
 function civilianShotWithheld(s:Session,a:TeamActor):void{
  a.lastFireBlock='friendly';

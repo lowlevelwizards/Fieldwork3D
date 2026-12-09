@@ -4717,3 +4717,41 @@ html[data-fieldwork-render-recovery="floor-plan"] #tacticalRenderRecovery{displa
   height:var(--fw-v7-lineup-height);min-height:var(--fw-v7-lineup-height)
  }
 }
+
+/* NV1: presentation only, after existing world fog. HUD is above this layer. */
+body.nvg-selected-view::after{
+ content:'';position:fixed;inset:0;pointer-events:none;z-index:2;
+ background:radial-gradient(ellipse at center,transparent 48%,rgba(2,10,5,.17) 76%,rgba(1,7,3,.42) 100%),
+ url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='64' height='64' filter='url(%23n)' opacity='.17'/%3E%3C/svg%3E");
+ background-size:100% 100%,64px 64px;animation:fieldwork-nvg-grain .35s steps(4,end) infinite;
+}
+body.nvg-selected-view #breachCanvas,body.nvg-selected-view #breach3dCanvas{transition:filter .18s ease-out}
+body.nvg-selected-view.nvg-dark-view #breachCanvas,
+body.nvg-selected-view.nvg-dark-view #breach3dCanvas{
+ filter:grayscale(.84) sepia(.5) hue-rotate(59deg) saturate(1.12) brightness(1.44) contrast(.94);
+}
+body.nvg-selected-view.nvg-dark-view.nvg-dual-view #breachCanvas,
+body.nvg-selected-view.nvg-dark-view.nvg-dual-view #breach3dCanvas{
+ filter:grayscale(.96) sepia(.14) hue-rotate(134deg) saturate(.76) brightness(1.48) contrast(.93);
+}
+/* Desktop luminance bloom; constrained devices retain grading/grain. */
+@media(min-width:900px) and (pointer:fine){
+ body.nvg-selected-view.nvg-dark-view #breach3dCanvas{
+  filter:grayscale(.84) sepia(.5) hue-rotate(59deg) saturate(1.12) brightness(1.44) contrast(.94) url(#fieldwork-nvg-bloom);
+ }
+ body.nvg-selected-view.nvg-dark-view.nvg-dual-view #breach3dCanvas{
+  filter:grayscale(.96) sepia(.14) hue-rotate(134deg) saturate(.76) brightness(1.48) contrast(.93) url(#fieldwork-nvg-bloom);
+ }
+}
+body.nvg-selected-view::before{
+ content:'';position:fixed;inset:0;z-index:2;pointer-events:none;
+ background:#b7d6a5;opacity:0;animation:fieldwork-nvg-gain .65s ease-out both;
+}
+@keyframes fieldwork-nvg-gain{0%{opacity:.18}100%{opacity:0}}
+@keyframes fieldwork-nvg-grain{0%{background-position:0 0,0 0}100%{background-position:0 0,37px 51px}}
+@media(prefers-reduced-motion:reduce),(prefers-contrast:more){
+ body.nvg-selected-view::before,body.nvg-selected-view::after{animation:none}
+ body.nvg-selected-view::before{display:none}
+ body.nvg-selected-view #breachCanvas,body.nvg-selected-view #breach3dCanvas{transition:none}
+}
+@media(prefers-contrast:more){body.nvg-selected-view::after{display:none}}
