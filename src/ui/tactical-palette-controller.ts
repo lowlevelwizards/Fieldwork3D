@@ -205,11 +205,13 @@ export function createTacticalPaletteController(config:{
     const isPerson=(choice:ContextAction)=>/Civilian|Suspect|Capture/.test(choice.id)||choice.id==='ctxTreat'||choice.id==='ctxSecureFirearm';
     const personActions=door?[]:actions.filter(isPerson);
     const personIds=new Set(personActions.map(choice=>choice.id));
-    const partition=partitionContextActions(actions.filter(choice=>!personIds.has(choice.id)),cssW<=360?4:cssW<700?5:6);
+    const nonPersonActions=actions.filter(choice=>!personIds.has(choice.id));
+    const partition=partitionContextActions(nonPersonActions,cssW<=360?4:cssW<700?(personActions.length?4:5):(personActions.length?5:6));
     const paletteChoices=[...partition.primary,...partition.more,...personActions,...patientActions];
     const overflowIds=new Set(partition.more.map(choice=>choice.id));
     if(!partition.more.length)moreExpanded=false;
     context.dataset.scopeKey=identity;
+    context.dataset.personFocused=personFocusId?'true':'false';
     const changed=contextSignature!==identity;
     if(changed){
       actionSignature='';contextSignature=identity;
@@ -236,7 +238,7 @@ export function createTacticalPaletteController(config:{
         actionSignature='';paletteWidth=0;paletteHeight=0;lastPlacementKey='';
         config.onLayoutChange?.();
       });
-      const personToggle=document.createElement('button');personToggle.type='button';personToggle.className='context-person-toggle context-more-toggle';
+      const personToggle=document.createElement('button');personToggle.type='button';personToggle.className='context-person-toggle';
       const personGroup=document.createElement('div');personGroup.className='context-person context-more';personGroup.id='contextPersonActions';personGroup.hidden=true;
       personGroup.setAttribute('role','group');personGroup.setAttribute('aria-label','Person interactions');
       personToggle.setAttribute('aria-controls',personGroup.id);
@@ -280,7 +282,7 @@ export function createTacticalPaletteController(config:{
         primary:context.querySelector<HTMLElement>('.context-primary')!,
         medical:context.querySelector<HTMLElement>('.context-medical')!,
         person:context.querySelector<HTMLElement>('.context-person')!,
-        more:context.querySelector<HTMLElement>('.context-more')!,
+        more:context.querySelector<HTMLElement>('#contextMoreActions')!,
         state:context.querySelector<HTMLElement>('.context-state')!,
         destructive:context.querySelector<HTMLElement>('.context-danger')!
       };
@@ -323,14 +325,15 @@ export function createTacticalPaletteController(config:{
         'button[data-action]')){
         if(!wanted.has(button.dataset.action??''))button.remove();
       }
-      const toggle=buckets.primary.querySelector<HTMLButtonElement>('.context-more-toggle:not(.context-person-toggle)')!;
+      const toggle=buckets.primary.querySelector<HTMLButtonElement>('.context-more-toggle')!;
       toggle.hidden=!partition.more.length;
       toggle.setAttribute('aria-expanded',String(moreExpanded));
       toggle.setAttribute('aria-label',(moreExpanded?'Hide':'Show')+' '+partition.more.length+' additional actions');
       toggle.textContent=(moreExpanded?'LESS':'MORE')+' · '+partition.more.length;
       const personToggle=buckets.primary.querySelector<HTMLButtonElement>('.context-person-toggle')!;
       personToggle.hidden=!personActions.length;
-      personToggle.textContent=personExpanded?'PERSON · CLOSE':'PERSON ACTIONS';
+      personToggle.textContent=personExpanded?'PERSON · CLOSE':'PERSON';
+      personToggle.setAttribute('aria-label',personExpanded?'Close person actions':'Person actions');
       personToggle.setAttribute('aria-expanded',String(personExpanded));
       buckets.person.hidden=!personExpanded||!personActions.length;
       buckets.primary.append(personToggle,toggle);
