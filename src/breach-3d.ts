@@ -2879,7 +2879,7 @@ export class TacticalScene3D{
       const lockpickDoor=lockpickActive&&actor.plan[0]?.doorId!==undefined?
         this.frameDoorsById.get(actor.plan[0].doorId):undefined;
       const lockpickProgress=lockpickActive?
-        Math.max(0,Math.min(1,(s.seconds-physicalContact.startedAt)/
+        Math.max(0,Math.min(.99,actor.actionTimer/
           Math.max(.1,lockpickDoor?
             entryToolVerdict(lockpickDoor,'pick').seconds:1.5))):0;
       const threat=actor.targetId?
