@@ -57,7 +57,10 @@ test('OC10 downed/carrying actors cannot be individually extracted',()=>{
  rook.carryingId=null;
  assert.equal(requestIndividualExtraction(s,'ash'),false,'incapacitated body not mobile');
  s.withdrawalRequested=false;
- assert.equal(requestIndividualExtraction(s,'rook'),false,'not in extraction mode');
+ assert.equal(requestIndividualExtraction(s,'rook'),true,'individual extraction does not require squad withdrawal');
+ s.phase='running';assert.equal(commitIndividualExtractions(s).length,1);
+ assert.equal(s.withdrawalRequested,false,'remaining mobile team stays deployed');
+ s.phase='planning';
  s.withdrawalRequested=true;
  s.started=false;
  assert.equal(requestIndividualExtraction(s,'rook'),false,'before deployment');
