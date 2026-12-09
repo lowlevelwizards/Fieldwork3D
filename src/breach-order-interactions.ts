@@ -200,6 +200,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
       }
       suspect.lastChallengeAt=s.seconds;
       hear(s,a.p,100,'warning');
+      notify(s,a.name+' CHALLENGED '+suspect.name);
       battleEvent(s,'interaction',a,a.p,a.name+' CHALLENGED '+suspect.name,
         {action:'suspect-challenge',targetId:suspect.id,contributorId:a.id});
       if(decision==='surrender')
