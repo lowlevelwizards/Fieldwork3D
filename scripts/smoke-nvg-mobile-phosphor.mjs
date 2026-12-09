@@ -40,6 +40,31 @@ for(const engine of [webkit,chromium]){
   assert.deepEqual(rgb(mono,60,50),rgb(off,60,50),'HUD swatch unchanged');
   await page.evaluate(()=>document.body.className='');
   assert.equal(await page.locator('#breach3dCanvas').evaluate(el=>getComputedStyle(el).filter),'none');
-  console.log(engine.name(),kind,{off:a,mono:b,dual:d,hudUnchanged:true});
+  // Synthetic compositor witness, not a real-device gameplay FPS claim.
+  // Exercise changing canvas frames at the same viewport and compare the
+  // ordinary, mono and dual optical layers. No GPU readback in the loop.
+  const timings=await page.evaluate(async()=>{
+   const c=document.getElementById('breach3dCanvas');
+   const gl=c.getContext('webgl',{preserveDrawingBuffer:true});
+   const ctx=gl?null:c.getContext('2d');
+   const measure=async mode=>{
+    document.body.className=mode==='off'?'':'nvg-selected-view nvg-dark-view'+(mode==='dual'?' nvg-dual-view':'');
+    const intervals=[];let prior=0;
+    for(let i=0;i<60;i++)await new Promise(resolve=>requestAnimationFrame(now=>{
+     if(i>=10&&prior)intervals.push(now-prior);prior=now;
+     const value=.22+.035*Math.sin(i*.23);
+     if(gl){gl.clearColor(value,.22,.17,1);gl.clear(gl.COLOR_BUFFER_BIT);}
+     else{ctx.fillStyle='rgb('+Math.round(value*255)+',56,43)';ctx.fillRect(0,0,c.width,c.height);}
+     resolve();
+    }));
+    intervals.sort((a,b)=>a-b);
+    return {medianMs:intervals[Math.floor(intervals.length*.5)],p95Ms:intervals[Math.floor(intervals.length*.95)],samples:intervals.length};
+   };
+   const off=await measure('off'),mono=await measure('mono'),dual=await measure('dual');
+   document.body.className='';
+   return {off,mono,dual};
+  });
+  assert.ok(Object.values(timings).every(t=>t.samples>=45&&Number.isFinite(t.p95Ms)));
+  console.log(engine.name(),kind,{off:a,mono:b,dual:d,hudUnchanged:true,syntheticCompositorTimings:timings});
  }finally{await browser.close();}
 }

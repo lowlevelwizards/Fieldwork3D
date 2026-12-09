@@ -161,11 +161,12 @@ export function createShotResolver(ports:ShotResolverPorts){
   const priorBurst=s.seconds-a.lastShotAt<.48;
   const proposedBurst=priorBurst?a.burstCount+1:1;
   // Roll ordering is authoritative. The pure ignition policy never calls RNG.
+  const optic=roomAwareLighting(s)&&nvgOperational(a)?issuedNightVision(a.equipment)??false:false;
   const cone=shotDispersionCone(a,mode,range,moving,mods,
     weapon.optimalRange,secondaryWeapon?profile:undefined)*
     (sightClearance.carryOverride==='short'?
       1.30+Math.max(0,sightClearance.compression)*.38:1)*
-    (roomAwareLighting(s)?lowLightDispersion(nightVisionLightingLevel(s,target.id,nvgOperational(a)?issuedNightVision(a.equipment)??false:false),nvgOperational(a)?issuedNightVision(a.equipment)??false:false,range):1);
+    (roomAwareLighting(s)?lowLightDispersion(nightVisionLightingLevel(s,target.id,optic),optic,range):1);
   const proposedYaw=shotYaw(a.weaponYaw,cone,random(s),random(s));
   const shotClearance=weaponClearance({x:a.p.x,z:a.p.y,heading:a.heading,
     weaponYaw:proposedYaw,shoulderOffset:a.aimSideOffset??0,sampleEjection:true,

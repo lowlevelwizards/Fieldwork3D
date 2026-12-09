@@ -16,7 +16,7 @@ export function lightControlState(actor:LightControlOperator|undefined,
  const name=actor?.name.toUpperCase()??'NO OPERATOR';
  const status=!mounted?'NOT FITTED':on?'ON':'OFF';
  return {
-  text:'LIGHT · '+name+' · '+status,
+  text:(ir?'IR':'LIGHT')+' · '+name+' · '+status,
   shortText:mounted?(ir?'IR ':'LIGHT ')+(on?'ON':'OFF'):'NO LIGHT',
   fitted:mounted,
   aria:label+' for '+name+': '+status,

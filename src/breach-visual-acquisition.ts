@@ -33,7 +33,7 @@ export function advanceActorSightProgress(s:Session,dt:number,geometricallyVisib
    // Never add a ray just to decide if this is detectable vs identified.
    const range=visible?d(observer.p,subject.p):0;
    const level=visible?(lighting??(lighting=actorLightingLevels(s))).get(subject.id)??1:1;
-   const perception=visible&&modernOptics?roomAwarePerception(optic?nightVisionLightingLevel(s,subject.id,optic):level,optic,range):null;
+   const perception=visible&&modernOptics?roomAwarePerception(optic?nightVisionLightingLevel(s,subject.id,optic,level):level,optic,range):null;
    const signal=visible?visualGain(range,
     angleDifference(observer.heading,angle(observer.p,subject.p)),
     subject.velocity>10,subject.posture==='crouch')*

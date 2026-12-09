@@ -22,8 +22,8 @@ export function fittedWeaponLight(actor:Pick<WeaponLightOwner,'weaponConfigurati
 export function weaponLightEmitting(actor:WeaponLightOwner|undefined):boolean{
  return !!actor&&actor.health>0&&actor.weaponLightOn&&fittedWeaponLight(actor);
 }
-/** One explicit active light per operator. Mounted light wins when both
- * are carried; the portable light is the fallback for unsupported weapons. */
+/** One explicit active light per operator. IR utility takes priority;
+ * otherwise mounted white light wins over portable white light. */
 export const portableLightFitted=(a:Pick<WeaponLightOwner,'equipment'>|undefined)=>
  a?.equipment?.slots.utility==='utility-light';
 export const infraredLightFitted=(a:Pick<WeaponLightOwner,'equipment'>|undefined)=>a?.equipment?.slots.utility==='utility-ir';

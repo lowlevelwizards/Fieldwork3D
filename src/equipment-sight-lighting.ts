@@ -120,7 +120,7 @@ export function lowLightDispersion(level:number,optic:boolean|NightVisionModel,d
 }
 
 /** IR contributes only when a caller already validated a deployed optic. */
-export function nightVisionLightingLevel(s:Session,id:string,optic:boolean|NightVisionModel):number{
- const visible=actorLightingLevels(s).get(id)??1;
+export function nightVisionLightingLevel(s:Session,id:string,optic:boolean|NightVisionModel,visibleSample?:number):number{
+ const visible=visibleSample??actorLightingLevels(s).get(id)??1;
  return optic?Math.min(1,visible+(snapshots.get(s)?.infrared.get(id)??0)):visible;
 }
