@@ -15,7 +15,7 @@ import type {DisplayRouteCache} from './breach-route-cache.ts';
 const distance=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
 export type TacticalPickInput={
  screen:Pt;pointerKind:string;state:Session;replaying:boolean;
- selected:string;selectedNode:number|null;doorFocusId:string|null;
+ selected:string;selectedNode:number|null;doorFocusId:string|null;personFocusId?:string|null;
  viewMode:'iso'|'top'|'plan2d';
  worldToScreen:(point:Pt,height:number)=>Pt;
  executionProblemStatus:(actor:TeamActor)=>{orderId:number|null}|null;
@@ -49,7 +49,7 @@ export function pickTacticalTarget(input:TacticalPickInput):TacticalPick|null{
       kind:'operator' as const,owner:a.id,
       distancePx:distance(worldToScreen(a.p,viewMode==='plan2d'?0:24),screen),
       corePx:touch?24:pen?18:14,haloPx:touch?34:pen?26:21
-    }))],selected);
+    }))],selected,input.personFocusId);
   }
   const hits:TacticalPick[]=[...people];
   const actor=uid(selected);
@@ -120,7 +120,7 @@ export function pickTacticalTarget(input:TacticalPickInput):TacticalPick|null{
     hits.push({kind:'door',doorId:door.id,distancePx:gap,
       corePx:touch?(door.id===doorFocusId?15:12):pen?11:9});
   }
-  return resolveTacticalPick(hits,selected);
+  return resolveTacticalPick(hits,selected,input.personFocusId);
 }
 
 /** Authoritative plan insertion, without HUD or pointer event side effects. */
