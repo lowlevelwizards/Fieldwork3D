@@ -15,7 +15,9 @@ export function advanceNpcMorale(morale:number,suppression:number,dt:number,
  return Math.max(0,Math.min(1,morale+elapsed*recovery-elapsed*pressure));
 }
 export type MoraleContext={nearbyAllies?:number;motivation?:AiMotivation;
- recentlySeenThreats?:number;retreatBlocked?:boolean};
+ recentlySeenThreats?:number;retreatBlocked?:boolean;
+ perceivedPressure?:number;surprised?:boolean;commanded?:boolean;
+ identity?:Pick<NpcIdentity,'composure'|'loyalty'>};
 export function moraleResponse(morale:number,suppression:number,
  injury:number,personality:Temperament,
  context:MoraleContext={}):Resolve{
@@ -36,6 +38,17 @@ export function moraleResponse(morale:number,suppression:number,
    morale+support-outnumbered*.045+commitment));
  const endangered=suppression+Math.min(2,injury)*.12+
    outnumbered*.035+(context.retreatBlocked?.08:0);
+ // Transient encounter pressure does not deplete persistent morale.
+ const pressure=Math.max(0,Math.min(1,context.perceivedPressure??0));
+ if(pressure>0){
+   const composure=context.identity?.composure??.5;
+   const loyalty=context.identity?.loyalty??.5;
+   const social=support*(.5+loyalty);
+   const readiness=context.surprised?.20*(1.25-composure*.5):0;
+   const command=context.commanded?.23:0;
+   const threshold=.62+effectiveMorale*.25+courage+social;
+   if(pressure+readiness+command>=threshold)return 'surrender';
+ }
  if(endangered>.64&&effectiveMorale<.19+courage*-1)return 'surrender';
  if(endangered>.37&&effectiveMorale<.54-courage)return 'withdraw';
  return 'hold';
@@ -91,11 +104,12 @@ export function motivationResolveOffset(motivation?:AiMotivation,supported=false
   motivation==='avoid-capture'?-.045:0;
 }
 export function challengeCompliance(morale:number,suppression:number,injury:number,motivation?:AiMotivation,
- identity?:Pick<NpcIdentity,'composure'>):boolean{
+ identity?:Pick<NpcIdentity,'composure'>,context:MoraleContext={},personality:Temperament='guard'):boolean{
  const individual=identity&&Number.isFinite(identity.composure)?(Math.max(0,Math.min(1,identity.composure))-.5)*.08:0;
  const resolve=Math.max(0,Math.min(1,morale+motivationResolveOffset(motivation)+individual));
  const pressure=suppression+Math.min(2,injury)*.11;
- return resolve<=.34||resolve<=.62&&pressure>=.22;
+ return moraleResponse(morale,suppression,injury,personality,{...context,motivation,commanded:true})==='surrender'||
+   resolve<=.34||resolve<=.62&&pressure>=.22;
 }
 /** Cheap group-scoped candidate index. It retains iteration order and
  * references to live actors rather than caching changing health or positions. */
