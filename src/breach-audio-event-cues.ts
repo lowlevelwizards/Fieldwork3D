@@ -36,6 +36,12 @@ export function liveAudioCuesForEvent(event:string):LiveAudioCue[]{
     cues.push({id:'equipment.reload',scale:1,fallback:[280,.09]});
   if(event.includes('FLASH OUT')||/(?:SMOKE|FRAG) OUT$/.test(event))
     cues.push({id:'equipment.flash_throw',scale:1,fallback:[420,.07]});
+  if(event.includes(' CHALLENGED '))
+    cues.push({id:'people.operator_contact',scale:.75,fallback:[320,.14]});
+  if(event.includes(' REFUSED CHALLENGE'))
+    cues.push({id:'people.enemy_callout',scale:.55,fallback:[190,.12]});
+  if(event.includes(' PUSHED '))
+    cues.push({id:'combat.melee',scale:.75,fallback:[105,.12,true]});
   if(event.includes('SURRENDERED'))
     cues.push({id:'people.surrender',scale:1,fallback:[210,.22]});
   return cues;
