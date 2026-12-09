@@ -1,3 +1,4 @@
+import {DEPLOYMENT_SLOTS,MAX_DEPLOYMENT_SIZE} from './breach-deployment-slots.ts';
 /** Replay R3: portable mission-start favorites, not live-state snapshots.
  * Practice rematches restore the resolved world and pre-GO squad via the
  * existing restart path. They must never resume completed campaign outcomes.
@@ -19,7 +20,8 @@ const validStart=(s:unknown):s is MissionStartSnapshot=>{
     typeof v.scale==='string'&&typeof v.entryId==='string'&&
     !!v.site&&typeof v.site==='object'&&Array.isArray(v.site.rooms)&&
     Array.isArray(v.site.spawn)&&Array.isArray(v.squad)&&
-    v.squad.length>0&&v.squad.every(a=>a&&typeof a.id==='string');
+    v.squad.length>0&&v.squad.length<=MAX_DEPLOYMENT_SIZE&&
+    v.squad.every((a,i)=>a&&a.id===DEPLOYMENT_SLOTS[i]);
 };
 export function readFavoriteMissions(raw:string|null):FavoriteMission[]{
   if(!raw||raw.length>2_000_000)return [];

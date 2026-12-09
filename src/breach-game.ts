@@ -557,7 +557,7 @@ export function expandedDeploymentSpots(s:Session,base:readonly Pt[],count:numbe
  if(!s.site||!spots.length||spots.length>=count)return spots;
  const world=sessionWorldGeometry(s);
  const anchors=spots.slice();
- for(let radius=24;radius<=144&&spots.length<count;radius+=24){
+ for(let radius=24;radius<=240&&spots.length<count;radius+=24){
   for(const anchor of anchors)for(let i=0;i<16&&spots.length<count;i++){
    const theta=i*Math.PI/8;
    const p={x:anchor.x+Math.cos(theta)*radius,y:anchor.y+Math.sin(theta)*radius};
@@ -620,7 +620,8 @@ export function selectDeployment(s:Session,id:string,placements?:readonly Deploy
  if(id!=='FRONT'&&!choice)return false;
  const positions=placements?.map(p=>p.p)??expandedDeploymentSpots(s,choice?.spots??s.site.spawn,team(s).length);
  if(placements&&!validDeploymentPlacements(s,id,placements))return false;
- if(positions.length<team(s).length||!team(s).every((_,i)=>sessionWorldGeometry(s).passable(positions[i],8)))
+ if(positions.length<team(s).length||!team(s).every((_,i)=>sessionWorldGeometry(s).passable(positions[i],8)&&
+  exteriorBriefedAt(s.site,positions[i])&&positions.slice(0,i).every(p=>d(p,positions[i])>=20)))
   return false;
  team(s).forEach((a,i)=>{
   a.p=clone(positions[i]);a.priorP=clone(positions[i]);

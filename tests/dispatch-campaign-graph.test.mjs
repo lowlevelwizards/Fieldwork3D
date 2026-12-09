@@ -136,11 +136,14 @@ test('OD11 deterministic new incident timing supports immediate, urgent and plan
 });
 
 test('OD9 variable Dispatch roster preserves actual careers and round-trips saves',()=>{
- let c=fresh();
+ let c={...fresh(),funds:2000,supplies:{...fresh().supplies,flash:0}};
+ const startingFunds=c.funds;
  c=removeDeploymentMember(c,c.squadIds[3]);c=removeDeploymentMember(c,c.squadIds[2]);c=removeDeploymentMember(c,c.squadIds[1]);
  assert.equal(c.squadIds.length,1);assert.equal(campaignSquadPresent(c),true);
  assert.equal(removeDeploymentMember(c,c.squadIds[0]),c);
- for(let i=0;i<4;i++)c=hireRecruit(c);
+ for(let i=0;i<4;i++){const hired=hireRecruit(c);assert.notEqual(hired,c,'paid recruit '+i+' must be hired');c=hired;}
+ assert.equal(c.funds,startingFunds-1800);
+ assert.equal(c.operators.length,8);
  for(const o of c.operators.filter(o=>!c.squadIds.includes(o.id)))c=assignOperatorToSlot(c,c.squadIds.length,o.id);
  assert.equal(c.squadIds.length,8);assert.equal(campaignSquadPresent(c),true);
  assert.equal(tacticalSlotOperator(c,'ember').id,c.squadIds[7]);

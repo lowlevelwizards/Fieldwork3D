@@ -1,0 +1,42 @@
+/** Pure campaign-to-session bridge. No screen, DOM, persistence or renderer imports. */
+import {initialArmorIntegrity} from './equipment-armor.ts';
+import {applyDeploymentInventory,limitDeployedFlashIssue,captureDeploymentInventory,applyCapturedDeploymentInventory,type DeploymentInventorySnapshot} from './equipment-deployment-snapshot.ts';
+import {allocateFlashSupply} from './equipment-supply.ts';
+import {personnelMedicalCompetency} from './campaign-personnel.ts';
+import {tacticalSlotOperator,type CampaignState} from './campaign-state.ts';
+import {team} from './breach-session-selectors.ts';
+import type {Session} from './breach-game.ts';
+export function applyCampaignRosterToSession(session:Session,campaign:CampaignState,carryMode?:'unified'):void{
+ session.manualCloseout=campaign.rules?.template==='dispatch'&&!session.site?.training;
+ const snapshots=new Map<string,DeploymentInventorySnapshot>();
+ if(carryMode==='unified')for(const a of team(session)){
+  const m=tacticalSlotOperator(campaign,a.id);
+  if(m)snapshots.set(a.id,captureDeploymentInventory({...m,carryMode}));
+ }
+ for(const a of team(session)){
+  const m=tacticalSlotOperator(campaign,a.id);
+  if(m){
+   a.name=m.callsign;a.skills={...m.skills};a.weapon=m.weapon;
+   a.careerMedicalProficiency=personnelMedicalCompetency(m).proficiency;
+   a.appearanceSeed=m.appearanceSeed;
+   a.wardrobe=m.wardrobe;
+   const snapshot=snapshots.get(a.id);
+   if(snapshot)applyCapturedDeploymentInventory(a,snapshot);else applyDeploymentInventory(a,m);
+   const protection=initialArmorIntegrity(m.loadout);
+   a.armorIntegrity=Math.min(protection.torso,m.armorCondition.torso);
+   a.helmetIntegrity=Math.min(protection.head,m.armorCondition.head);
+   if(m.recoveryDays>0&&m.injuries>0){
+    a.injuryStage=Math.max(a.injuryStage,Math.min(2,m.injuries));
+    a.health=Math.min(a.health,4-a.injuryStage);
+   }
+  }
+ }
+ if(!session.started){
+  const squad=team(session);
+  const requested=squad.map(a=>a.flashCharges);
+  const issued=allocateFlashSupply(requested,campaign.supplies.flash,
+   requested.reduce((n,qty)=>n+qty,0));
+  squad.forEach((a,i)=>{limitDeployedFlashIssue(a,issued[i]);});
+  session.flashRemaining=issued.reduce((n,qty)=>n+qty,0);
+ }
+}

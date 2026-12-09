@@ -421,17 +421,20 @@ export function readCampaign(raw:string|null):CampaignState|null{
     new Set(c.investigationEvidence.map(e=>e.sourceCaseId+'|'+e.receipt.id)).size!==c.investigationEvidence.length))return null;
   for(const report of c.history){
    if(!report||typeof report!=='object')return null;
+   const teamLimit=parsedRules?.template==='dispatch'?MAX_DEPLOYMENT_SIZE:4;
    if(report.recoveredEvidence!==undefined&&(!Array.isArray(report.recoveredEvidence)||
     report.recoveredEvidence.length>7||!report.recoveredEvidence.every(validRecoveredIntelReceipt)||
     new Set(report.recoveredEvidence.map(i=>i.id)).size!==report.recoveredEvidence.length))return null;
    if(report.dispatchCareer!==undefined&&
      (parsedRules?.template!=='dispatch'||
       !validDispatchCareerReceipt(report.dispatchCareer)))return null;
-   if(report.deceasedIds!==undefined&&(!Array.isArray(report.deceasedIds)||report.deceasedIds.length>4||
+   if(report.deceasedIds!==undefined&&(!Array.isArray(report.deceasedIds)||report.deceasedIds.length>teamLimit||
+    new Set(report.deceasedIds).size!==report.deceasedIds.length||
     !report.deceasedIds.every(id=>typeof id==='string'&&report.participatingIds.includes(id)&&report.casualties.includes(id))))return null;
    if(report.replayId!==undefined&&(typeof report.replayId!=='string'||report.replayId.length>512))return null;
    if(report.handedOverIds!==undefined&&(!Array.isArray(report.handedOverIds)||
-    parsedRules?.template!=='dispatch'||report.handedOverIds.length>4||
+    parsedRules?.template!=='dispatch'||report.handedOverIds.length>teamLimit||
+    new Set(report.handedOverIds).size!==report.handedOverIds.length||
     !report.handedOverIds.every(id=>typeof id==='string'&&report.participatingIds.includes(id))))return null;
    if(report.missingRecoveredId!==undefined&&
      typeof report.missingRecoveredId!=='string')return null;
@@ -951,7 +954,7 @@ export function tacticalSlotOperator(c:CampaignState,slotId:string):CampaignOper
 export function assignOperatorToSlot(c:CampaignState,slot:number,id:string):CampaignState{
  const variable=c.rules?.template==='dispatch';
  if(c.activeContractId||!Number.isInteger(slot)||slot<0||slot>c.squadIds.length||slot>=(variable?MAX_DEPLOYMENT_SIZE:4)||!variable&&slot>=c.squadIds.length)return c;
- if(!c.operators.some(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired'))return c;
+ if(!c.operators.some(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired'&&(!variable||o.recoveryDays===0)))return c;
  const squads=[...c.squadIds],oldIndex=squads.indexOf(id);
  if(oldIndex===slot||slot===squads.length&&oldIndex>=0)return c;
  if(oldIndex>=0)squads[oldIndex]=squads[slot];
@@ -961,7 +964,10 @@ export function assignOperatorToSlot(c:CampaignState,slot:number,id:string):Camp
   return sum+(member?fieldQuantity(member.loadout.fieldInventory??
    initialFieldInventory(member.loadout),'flashbang'):0);
  },0);
- if(reserved>c.supplies.flash)return c;
+ // Dispatch allocates actual consumables at launch; a stock shortage must
+ // never prevent assigning a ready person. Legacy campaigns retain their
+ // fixed-squad reservation policy.
+ if(!variable&&reserved>c.supplies.flash)return c;
  return {...c,squadIds:squads};
 }
 /** A smaller deployment leaves the operator and all issued equipment in HQ. */

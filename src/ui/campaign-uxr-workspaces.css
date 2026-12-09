@@ -1087,3 +1087,16 @@
  .campaign-cx-screen .campaign-quick-kit>.campaign-kit-section>summary{min-height:32px}
  .campaign-cx-screen .campaign-person-integrated .campaign-operator-equipment{margin:0;padding:0}
 }
+
+/* Roster actions belong in personnel disclosure rather than expanding the
+ * primary preparation sheet. The main studio/reassign row stays compact. */
+@media(max-width:640px){.campaign-cx-screen .campaign-person-integrated .campaign-person-actions{flex-wrap:nowrap}.campaign-cx-screen .campaign-person-integrated .campaign-person-actions>button.campaign-primary{flex:2}.campaign-cx-screen .campaign-person-integrated .campaign-person-actions>button{font-size:10px;min-height:44px}.campaign-cx-screen .campaign-person-integrated .campaign-person-care{margin:0}}
+
+/* Keep the tested compact Team layout. Secondary records remain in the
+ * disclosure stack; don't convert the native operator details to a grid. */
+@media(max-width:640px){
+ .campaign-cx-screen .campaign-person-integrated .campaign-person-actions{grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:4px}
+ .campaign-cx-screen .campaign-person-integrated .campaign-person-actions>button{margin:0;min-width:0;white-space:normal}
+ .campaign-cx-screen .campaign-personnel-workspace .campaign-uxr-slot-avatar{height:clamp(44px,7dvh,62px)}
+ .campaign-cx-screen .campaign-person-integrated .campaign-person-performance{margin:0}
+}
