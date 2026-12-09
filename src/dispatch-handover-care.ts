@@ -25,7 +25,7 @@ export function suspectHandoverCare(subjects:readonly TeamActor[]):HandoverCareR
 export function handoverCareWarning(subjects:readonly TeamActor[]):string{
  const records=suspectHandoverCare(subjects);
  const unstable=records.filter(r=>r.condition==='bleeding'||r.condition==='critical').length;
- const unsecured=records.filter(r=>r.custody==='unsecured'&&r.condition!=='deceased').length;
+ const unsecured=records.filter(r=>r.custody==='unsecured'&&['healthy','wounded','bleeding'].includes(r.condition)).length;
  return (unstable?' '+unstable+' bleeding/critical suspect(s) need urgent care. Untreated wounds may be fatal.':'')+
   (unsecured?' '+unsecured+' suspect(s) are not restrained.':'');
 }
