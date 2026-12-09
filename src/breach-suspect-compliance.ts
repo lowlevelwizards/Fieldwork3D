@@ -31,7 +31,8 @@ export function suspectMoraleContext(s:Session,target:TeamActor,
    visible++;
    closeEncounter ||= Math.hypot(other.p.x-target.p.x,other.p.y-target.p.y)<SUSPECT_CHALLENGE_RANGE/3;
    const aligned=Math.abs(angleDifference(other.weaponYaw,targetAngle(other.p,target.p)))<.65;
-   if((aligned&&(other.aim>.20||other.aimInstruction))||other===speaker)ready++;
+   if(aligned&&(other.aim>.20||other.aimInstruction)&&
+     !(other.reload>0||other.traversal||other.treatmentActive||other.pace==='run'||other.carryingId))ready++;
  }
  const nearbyAllies=countNearbyEnemyAllies(target,peers,peer=>clear(target.p,peer.p));
  const recentlySeenThreats=Math.max(visible,countRecentlySeenThreats(target.awareness.contacts,s.seconds));
