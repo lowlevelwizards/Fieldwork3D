@@ -22,15 +22,16 @@ export const SUSPECT_CHALLENGE_COOLDOWN=6;
 export function suspectMoraleContext(s:Session,target:TeamActor,
  clear:(from:TeamActor['p'],to:TeamActor['p'])=>boolean,
  peers:readonly TeamActor[]=s.operators, speaker?:TeamActor):MoraleContext{
- let visible=0,ready=0;
+ let visible=0,ready=0,closeEncounter=false;
  for(const other of s.operators){
    if(other.side!=='blue'||!activeCombatant(other))continue;
    const perceived=confirmedSight(target.awareness.visualProgress[other.id]??0);
    if(!perceived&&other!==speaker)continue;
    if(!clear(target.p,other.p))continue;
    visible++;
+   closeEncounter ||= Math.hypot(other.p.x-target.p.x,other.p.y-target.p.y)<SUSPECT_CHALLENGE_RANGE/3;
    const aligned=Math.abs(angleDifference(other.weaponYaw,targetAngle(other.p,target.p)))<.65;
-   if(aligned&&(other.aim>.20||other.aimInstruction||other===speaker))ready++;
+   if((aligned&&(other.aim>.20||other.aimInstruction))||other===speaker)ready++;
  }
  const nearbyAllies=countNearbyEnemyAllies(target,peers,peer=>clear(target.p,peer.p));
  const recentlySeenThreats=Math.max(visible,countRecentlySeenThreats(target.awareness.contacts,s.seconds));
@@ -39,7 +40,8 @@ export function suspectMoraleContext(s:Session,target:TeamActor,
    (target.encounterReadiness==='unaware'||target.encounterReadiness==='relaxed'||target.encounterReadiness==='attentive');
  const disadvantage=Math.max(0,visible-nearbyAllies-1);
  const perceivedPressure=visible?Math.min(1,.25+Math.min(3,ready)*.18+
-   Math.min(3,disadvantage)*.13):0;
+   Math.min(3,disadvantage)*.13+(closeEncounter?.25:0)+
+   (target.lastBashRole==='receive'&&s.seconds-target.lastBashAt<1?.18:0)):0;
  return {nearbyAllies,recentlySeenThreats,perceivedPressure,surprised,
    identity:target.npcIdentity,motivation:target.npcIdentity?.motivation,
    retreatBlocked:target.alert==='retreat'&&target.blockedTime>=2.5};
