@@ -2231,7 +2231,7 @@ function mission(s:Session,dt:number){
     return;
   }
   if(s.mission==='clear'&&
-    (captured||(s.missionType!=='capture'&&enemies(s).every(a=>!activeCombatant(a))))){
+    (captured||(s.missionType!=='capture'&&(s.manualCloseout&&s.missionType!=='clear'&&!s.missingRecoveryTargetId||enemies(s).every(a=>!activeCombatant(a)))))){
     s.mission='secure';
     if(captured){
       const target=enemies(s).find(a=>a.id===s.captureTarget);
