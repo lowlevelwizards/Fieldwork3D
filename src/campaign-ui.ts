@@ -1104,10 +1104,17 @@ export class CampaignScreen{
    const enable=button('ENABLE EQUIPMENT ECONOMY',()=>this.handlers.enableGearEconomy?.());enable.disabled=!!c.activeContractId||!this.handlers.enableGearEconomy;gear.append(enable);
   }else{
    gear.append(node('p','campaign-note',c.funds+' CR AVAILABLE · '+c.equipmentEconomy.spent+' CR REUSABLE GEAR PURCHASES'));
+   const budget=node('div','campaign-gear-budget');
+   const available=c.contracts.filter(k=>k.status==='available').map(k=>k.reward);
+   const ammoCost=quoteCampaignSupplyPurchase(c,'ammo').cost,medicalCost=quoteCampaignSupplyPurchase(c,'medical').cost;
+   const rounds=squadQuote.roundsWanted+(squadQuote.secondary?.wanted??0);
+   const reserveCost=Math.ceil(Math.max(0,rounds-c.supplies.ammo)/60)*ammoCost+Math.max(0,squadQuote.medicalWanted-c.supplies.medical)*medicalCost;
+   budget.append(node('strong','',reserveCost+' CR estimated ammo & medical shortfall'),node('small','',available.length?'Available assignments · '+Math.min(...available)+'–'+Math.max(...available)+' CR reward on success':'No available assignment reward'),node('small','','Equipment acquisitions are optional; keep a reserve for upkeep.'));
+   gear.append(budget);
    const search=node('input','campaign-gear-search');search.type='search';search.placeholder='Search equipment';search.setAttribute('aria-label','Search reusable equipment');
    const rows=node('div','campaign-gear-stock-list');const offers=gearOfferings(c);
    const draw=()=>{rows.replaceChildren();for(const q of offers.filter(q=>q.eligible&&q.name.toLowerCase().includes(search.value.toLowerCase())).slice(0,50)){
-    const row=node('div','campaign-supply-offer');const label=node('div','campaign-supply-offer-title');label.append(node('strong','',q.name),node('small','',q.stock+' HQ · '+q.issued+' ISSUED · '+q.price+' CR'));
+    const row=node('div','campaign-supply-offer');const label=node('div','campaign-supply-offer-title');label.append(node('strong','',q.name),node('small','',q.stock+' HQ · '+q.issued+' ISSUED · '+q.price+' CR'+(q.condition!==undefined?' · BEST CONDITION '+q.condition:'')));
     const buy=button('BUY',()=>this.handlers.buyGearStock?.(q.id));buy.disabled=!!c.activeContractId||!this.handlers.buyGearStock||q.stock>=64||q.price>c.funds;buy.setAttribute('aria-label','Buy '+q.name+' for '+q.price+' CR');row.append(label,buy);rows.append(row);
    }};search.addEventListener('input',draw);draw();gear.append(search,rows);
   }

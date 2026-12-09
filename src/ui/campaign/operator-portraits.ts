@@ -1,5 +1,6 @@
 import type {CampaignState,CampaignOperator} from '../../campaign-state.ts';
 import {CampaignKitPreview,type OperatorThumbnailTarget,type EquipmentThumbnailTarget} from '../../equipment-preview.ts';
+import {itemDefinition} from '../../equipment-catalog.ts';
 import {familyPreset} from '../../equipment-weapon-families.ts';
 import {initialWeaponConfiguration,readWeaponConfiguration} from '../../equipment-weapon-assemblies.ts';
 import {studioThumbnailKey,readStudioThumbnail,rememberStudioThumbnail} from '../../studio/thumbnail-cache.ts';
@@ -22,14 +23,19 @@ export function createCampaignPortraits(){
   for(const host of root.querySelectorAll<HTMLElement>('[data-campaign-portrait],[data-campaign-asset]')){
    if(host.closest('[hidden]')||!host.getClientRects().length)continue;
    const asset=host.dataset.campaignAsset;
-   const person=asset?base:c.operators.find(p=>p.id===host.dataset.campaignPortrait);
+   const person=c.operators.find(p=>p.id===host.dataset.campaignPortrait)??(asset?base:undefined);
    if(!person)continue;
    let target:EquipmentThumbnailTarget;
    if(asset==='ammo')target={kind:'magazine'};
    else if(asset==='medical')target={kind:'medical'};
    else if(asset==='flash')target={kind:'field',id:'flashbang'};
    else if(asset==='wedges')target={kind:'gear',slot:'utility',itemId:'utility-wedge'};
-   else if(asset?.startsWith('weapon:')){
+   else if(asset?.startsWith('gear:')){
+    const item=itemDefinition(asset.slice(5));if(!item||item.slot==='secondary')continue;
+    target={kind:'gear',slot:item.slot,itemId:item.id};
+   }else if(asset==='issued-primary'){
+    target={kind:'gear',slot:'primary',itemId:'primary-'+person.weapon,weaponConfiguration:person.weaponConfiguration};
+   }else if(asset?.startsWith('weapon:')){
     const preset=familyPreset(asset.slice(7));if(!preset)continue;
     target={kind:'gear',slot:'primary',itemId:'primary-'+preset.weapon,
      weaponConfiguration:readWeaponConfiguration({...initialWeaponConfiguration(preset.weapon),

@@ -2,12 +2,13 @@
  * consumables retain their existing owners. Cosmetic choices are free.
  * An absent ledger is a historical save; migration never charges for issued gear. */
 import type {CampaignState} from './campaign-state.ts';
+import {initialArmorIntegrity} from './equipment-armor.ts';
 import {EQUIPMENT_CATALOG} from './equipment-catalog.ts';
 import {issuedNightVision,type EquipmentLoadout} from './equipment-loadouts.ts';
 import {isGlockAppearanceId,GLOCK_APPEARANCE_REFERENCES} from './weapons/geometry/glock-family-silhouettes.ts';
 import {effectiveDispatchSetup} from './dispatch-campaign-setup.ts';
 import {mayChooseCampaignContent} from './dispatch-campaign-eligibility.ts';
-export type CampaignGearEconomy={version:1;stock:Record<string,number>;spent:number};
+export type CampaignGearEconomy={version:1;stock:Record<string,number>;spent:number;protection:Record<string,number[]>};
 export const GEAR_STOCK_CAP=64;
 const prices:Readonly<Record<string,number>>={
  'head-bump':40,'head-helmet':100,'armor-soft':125,'armor-carrier':240,
@@ -27,15 +28,19 @@ export function gearName(id:string):string{
  if(id.startsWith('sidearm:'))return GLOCK_APPEARANCE_REFERENCES.find(m=>m.id===id.slice(8))?.name??'Sidearm';
  return EQUIPMENT_CATALOG[id]?.name??id;
 }
+const protectionLimit=(id:string)=>id==='armor-soft'||id==='head-helmet'?5:id==='armor-carrier'?8:0;
 export function validGearEconomy(raw:unknown):raw is CampaignGearEconomy{
  if(!raw||typeof raw!=='object')return false;
  const e=raw as CampaignGearEconomy;
  return e.version===1&&Number.isSafeInteger(e.spent)&&e.spent>=0&&!!e.stock&&typeof e.stock==='object'&&!Array.isArray(e.stock)&&
- Object.keys(e.stock).length<=256&&Object.entries(e.stock).every(([id,count])=>gearPrice(id)>0&&Number.isSafeInteger(count)&&count>0&&count<=GEAR_STOCK_CAP);
+ Object.keys(e.stock).length<=256&&Object.entries(e.stock).every(([id,count])=>gearPrice(id)>0&&Number.isSafeInteger(count)&&count>0&&count<=GEAR_STOCK_CAP)&&
+ !!e.protection&&typeof e.protection==='object'&&!Array.isArray(e.protection)&&
+ Object.entries(e.protection).every(([id,values])=>protectionLimit(id)>0&&Array.isArray(values)&&values.length===(e.stock[id]??0)&&values.every(v=>Number.isInteger(v)&&v>=0&&v<=protectionLimit(id)))&&
+ Object.entries(e.stock).every(([id,count])=>!protectionLimit(id)||e.protection[id]?.length===count);
 }
 export const unlimitedGear=(c:CampaignState)=>c.rules?.template==='dispatch'&&effectiveDispatchSetup(c).economy==='unlimited';
 export function enableCampaignGearEconomy(c:CampaignState):CampaignState{
- return c.equipmentEconomy||c.activeContractId?c:{...c,equipmentEconomy:{version:1,stock:{},spent:0}};
+ return c.equipmentEconomy||c.activeContractId?c:{...c,equipmentEconomy:{version:1,stock:{},spent:0,protection:{}}};
 }
 export function issuedGearKeys(kit:EquipmentLoadout):string[]{
  const keys=Object.values(kit.slots).filter(id=>gearPrice(id)>0);
@@ -53,12 +58,15 @@ export function gearOfferings(c:CampaignState){
  const keys=[...new Set([...Object.keys(prices),...Object.keys(EQUIPMENT_CATALOG).filter(id=>gearPrice(id)>0),...GLOCK_APPEARANCE_REFERENCES.map(m=>'sidearm:'+m.id)])];
  return keys.map(id=>({id,name:gearName(id),price:unlimitedGear(c)?0:gearPrice(id),stock:c.equipmentEconomy?.stock[id]??0,
  issued:c.operators.filter(o=>o.status!=='lost'&&o.status!=='retired'&&issuedGearKeys(o.loadout).includes(id)).length,
+ condition:c.equipmentEconomy?.protection[id]?.length?Math.max(...c.equipmentEconomy.protection[id]):undefined,
  eligible:gearEligible(c,id)})).sort((a,b)=>Number(b.eligible)-Number(a.eligible)||a.name.localeCompare(b.name));
 }
 export function buyCampaignGearStock(c:CampaignState,id:string):CampaignState{
  const e=c.equipmentEconomy,price=unlimitedGear(c)?0:gearPrice(id);
  if(!e||c.activeContractId||!gearEligible(c,id)||c.funds<price||(e.stock[id]??0)>=GEAR_STOCK_CAP)return c;
- return {...c,funds:c.funds-price,equipmentEconomy:{...e,spent:e.spent+price,stock:{...e.stock,[id]:(e.stock[id]??0)+1}}};
+ const max=protectionLimit(id);
+ const protection=max?{...e.protection,[id]:[...(e.protection[id]??[]),max]}:e.protection;
+ return {...c,funds:c.funds-price,equipmentEconomy:{...e,spent:e.spent+price,stock:{...e.stock,[id]:(e.stock[id]??0)+1},protection}};
 }
 /** Quote/commit a validated kit mutation, after carry/stock checks.
  * Removed items return to HQ; no cash refund or condition reset. */
@@ -68,16 +76,26 @@ export function settleGearExchange(before:CampaignState,after:CampaignState,oper
  const old=before.operators.find(o=>o.id===operatorId),next=after.operators.find(o=>o.id===operatorId);
  if(!old||!next)return before;
  const a=issuedGearKeys(old.loadout),b=next.status==='retired'?[]:issuedGearKeys(next.loadout);
- const stock={...ledger.stock};let cost=0;
- for(const id of a)if(!b.includes(id)){if((stock[id]??0)>=GEAR_STOCK_CAP)return before;stock[id]=(stock[id]??0)+1;}
+ const stock={...ledger.stock};const protection=Object.fromEntries(Object.entries(ledger.protection).map(([id,values])=>[id,[...values]]));let cost=0;
+ const condition={...next.armorCondition};
+ const region=(id:string)=>id==='head-helmet'?'head' as const:'torso' as const;
+ for(const id of a)if(!b.includes(id)){
+  if((stock[id]??0)>=GEAR_STOCK_CAP)return before;stock[id]=(stock[id]??0)+1;
+  if(protectionLimit(id))(protection[id]??=[]).push(Math.max(0,Math.min(protectionLimit(id),old.armorCondition[region(id)])));
+ }
  for(const id of b)if(!a.includes(id)){
   if(!gearEligible(before,id))return before;
-  if(stock[id]){if(--stock[id]===0)delete stock[id];}
-  else cost+=gearPrice(id);
+  let durability=protectionLimit(id);
+  if(stock[id]){
+   if(durability){const values=protection[id];if(!values?.length)return before;values.sort((a,b)=>b-a);durability=values.shift()!;if(!values.length)delete protection[id];}
+   if(--stock[id]===0)delete stock[id];
+  }else cost+=gearPrice(id);
+  if(protectionLimit(id))condition[region(id)]=durability;
  }
+ const max=initialArmorIntegrity(next.loadout);condition.torso=Math.min(condition.torso,max.torso);condition.head=Math.min(condition.head,max.head);
  if(unlimitedGear(before))cost=0;
  if(after.funds<cost)return before;
- return {...after,funds:after.funds-cost,equipmentEconomy:{...ledger,stock,spent:ledger.spent+cost}};
+ return {...after,funds:after.funds-cost,operators:after.operators.map(o=>o.id===operatorId?{...o,armorCondition:condition}:o),equipmentEconomy:{...ledger,stock,protection,spent:ledger.spent+cost}};
 }
 export function gearChangeHint(c:CampaignState,next:CampaignState):string{
  if(!c.equipmentEconomy||c===next)return '';
