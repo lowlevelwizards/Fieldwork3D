@@ -202,12 +202,14 @@ export function createTacticalPaletteController(config:{
         group:'primary' as const,disabled:!patient.canTreat,
         title:patient.note
       })):[];
-    const isPerson=(choice:ContextAction)=>/Civilian|Suspect|Capture/.test(choice.id)||choice.id==='ctxTreat'||choice.id==='ctxSecureFirearm';
+    const isPerson=(choice:ContextAction)=>!choice.id.startsWith('ctxRelease')&&(/Civilian|Suspect|Capture/.test(choice.id)||choice.id==='ctxTreat'||choice.id==='ctxSecureFirearm');
     const personActions=door?[]:actions.filter(isPerson);
     const personIds=new Set(personActions.map(choice=>choice.id));
     const nonPersonActions=actions.filter(choice=>!personIds.has(choice.id));
+    const routine:ContextAction[]=selectedWatch?[]:(['ctxLook','ctxWatch','ctxWait'] as const).filter(id=>!actions.some(a=>a.id===id)).map(id=>({id,label:id.slice(3).toUpperCase(),group:'primary',title:'Operator orientation or wait order'}));
     const partition=partitionContextActions(nonPersonActions,cssW<=360?4:cssW<700?(personActions.length?4:5):(personActions.length?5:6));
-    const paletteChoices=[...partition.primary,...partition.more,...personActions,...patientActions];
+    const paletteChoices=[...partition.primary,...partition.more,...personActions,...patientActions,...routine];
+    const routineIds=new Set(routine.map(a=>a.id));
     const overflowIds=new Set(partition.more.map(choice=>choice.id));
     if(!partition.more.length)moreExpanded=false;
     context.dataset.scopeKey=identity;
@@ -246,7 +248,8 @@ export function createTacticalPaletteController(config:{
         personExpanded=!personExpanded;if(!personExpanded)treatmentExpanded=false;
         actionSignature='';paletteWidth=0;paletteHeight=0;lastPlacementKey='';config.onLayoutChange?.();});
       primary.append(personToggle,toggle);
-      context.append(primary,personGroup,medical,more,secondary,destructive);
+      const routineGroup=document.createElement('div');routineGroup.className='context-routine context-more';routineGroup.setAttribute('role','group');routineGroup.setAttribute('aria-label','Routine orders');
+      context.append(primary,personGroup,medical,more,routineGroup,secondary,destructive);
     }
     const heading=context.querySelector<HTMLElement>('.fw-context-heading');
     if(heading){
@@ -282,6 +285,7 @@ export function createTacticalPaletteController(config:{
         primary:context.querySelector<HTMLElement>('.context-primary')!,
         medical:context.querySelector<HTMLElement>('.context-medical')!,
         person:context.querySelector<HTMLElement>('.context-person')!,
+        routine:context.querySelector<HTMLElement>('.context-routine')!,
         more:context.querySelector<HTMLElement>('#contextMoreActions')!,
         state:context.querySelector<HTMLElement>('.context-state')!,
         destructive:context.querySelector<HTMLElement>('.context-danger')!
@@ -318,7 +322,7 @@ export function createTacticalPaletteController(config:{
         else button.setAttribute('aria-pressed',String(choice.pressed));
         button.classList.toggle('danger',choice.group==='destructive');
         const destination=choice.id.startsWith('ctxTreat:')?buckets.medical:
-          personIds.has(choice.id)?buckets.person:overflowIds.has(choice.id)?buckets.more:buckets.primary;
+          personIds.has(choice.id)?buckets.person:routineIds.has(choice.id)?buckets.routine:overflowIds.has(choice.id)?buckets.more:buckets.primary;
         destination.append(button);
       }
       for(const button of context.querySelectorAll<HTMLButtonElement>(
@@ -336,6 +340,7 @@ export function createTacticalPaletteController(config:{
       personToggle.setAttribute('aria-label',personExpanded?'Close person actions':'Person actions');
       personToggle.setAttribute('aria-expanded',String(personExpanded));
       buckets.person.hidden=!personExpanded||!personActions.length;
+      buckets.routine.hidden=!routine.length;
       buckets.primary.append(personToggle,toggle);
       buckets.more.hidden=!moreExpanded||!partition.more.length;
       buckets.medical.hidden=!patientActions.length;
