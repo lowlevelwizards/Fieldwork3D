@@ -1,3 +1,4 @@
+import {applyCloseContact,closeContactAvailable,SUSPECT_PUSH_RANGE} from './breach-close-contact.ts';
 import {refreshCarriedBurden} from './equipment-carried-burden.ts';
 import {prepareGroundedPrimary,usesUnslungPlacement,hasGroundedPrimary} from './breach-grounded-primary.ts';
 import {readShieldCommand,requestShieldState,advanceShieldState,cancelShieldTransition} from './breach-shield-state.ts';
@@ -140,7 +141,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
        n.interaction==='stop-following-civilian'||n.interaction==='evacuate-civilian'||n.interaction==='approach-civilian'||n.interaction==='down-civilian'||n.interaction==='reassure-civilian'||n.interaction==='unrestrain-civilian'||
        n.interaction==='restrain-civilian'))||
       (n.objectId.startsWith('suspect:')&&
-        (n.interaction==='challenge-suspect'||n.interaction==='restrain-suspect'||n.interaction==='search-suspect'||
+        (n.interaction==='challenge-suspect'||n.interaction==='push-suspect'||n.interaction==='restrain-suspect'||n.interaction==='search-suspect'||
          n.interaction==='escort-suspect'||n.interaction==='approach-suspect'||n.interaction==='stop-escorting-suspect'))||
       (n.objectId.startsWith('weapon:')&&n.interaction==='secure-firearm');
     if(!contactCommand&&!near(a.p,n.p,7)){
@@ -151,6 +152,19 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
         failCurrentOrder(s,a,n,isCoveringAction(n.interaction)?'COVERING CONTACT LOST':'POWER CONTROL CONTACT LOST');return true;
       }
       approach(a,n.p,dt,s,.65);return true;
+    }
+    if(n.interaction==='push-suspect'){
+      const suspect=s.operators.find(e=>e.side==='red'&&n.objectId==='suspect:'+e.id);
+      if(!suspect||suspect.health<=0||suspect.surrendered||
+        d(a.p,suspect.p)>SUSPECT_PUSH_RANGE||
+        !sweptBodyClear(a.p,suspect.p,s.doors,1.5,sessionWorldGeometry(s))){
+        failCurrentOrder(s,a,n,'SUSPECT OUT OF CONTACT REACH');return true;
+      }
+      a.velocity=0;
+      if(!rotate(a,Math.atan2(suspect.p.y-a.p.y,suspect.p.x-a.p.x),dt,s))return true;
+      if(!closeContactAvailable(s,a)){failCurrentOrder(s,a,n,'PUSH NOT READY');return true;}
+      if(!applyCloseContact(s,a,suspect,notify)){failCurrentOrder(s,a,n,'PUSH BLOCKED');return true;}
+      clearCurrentOrderIssue(a);pop(a);return true;
     }
     if(n.interaction==='challenge-suspect'){
       const suspect=s.operators.find(e=>e.side==='red'&&
