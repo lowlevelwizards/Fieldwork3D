@@ -156,6 +156,7 @@ export class CampaignScreen{
  private homeTab:'overview'|'personnel'|'contracts'|'logistics'|'chronicle'='overview';
  private selectedSquadOperatorId:string|null=null;
  private selectedCaseId:string|null=null;
+ private caseScroll={root:0,grid:0};
  private readonly portraits=createCampaignPortraits();
  private displayedCampaignId:string|null=null;
  private selectedSupplyIndex=0;
@@ -502,7 +503,7 @@ export class CampaignScreen{
  }
  home(c:CampaignState,slot?:CampaignSlot){
   if(this.displayedCampaignId!==c.id||(slot&&slot!==this.currentSlot)){
-   this.displayedCampaignId=c.id;this.homeTab='overview';
+   this.displayedCampaignId=c.id;this.homeTab='overview';this.caseScroll={root:0,grid:0};
    this.selectedSquadOperatorId=null;this.selectedCaseId=null;
    this.selectedSupplyIndex=0;this.selectedRecordId=null;this.selectedProcurementPreset='';
    this.armoryOperatorId=null;
@@ -516,6 +517,7 @@ export class CampaignScreen{
   const wasInOperations=!this.root.hidden&&
    !!this.root.querySelector('.campaign-tabs');
   const restoreScroll=wasInOperations?this.root.scrollTop:0;
+   if(wasInOperations&&this.homeTab==='contracts')this.caseScroll={root:restoreScroll,grid:this.root.querySelector<HTMLElement>('.campaign-grid')?.scrollTop??0};
   // Capture open, keyed disclosures before the DOM is replaced. This is UI
   // state only: supply, squad and treatment actions never mutate the save.
   const previousWorkspaceDetails=wasInOperations?
@@ -1871,7 +1873,7 @@ export class CampaignScreen{
     trigger.setAttribute('aria-selected',String(selected));
     trigger.tabIndex=selected?0:-1;
    }
-   this.root.scrollTop=0;grid.scrollTop=0;
+   this.root.scrollTop=tab==='contracts'?this.caseScroll.root:0;grid.scrollTop=tab==='contracts'?this.caseScroll.grid:0;
    this.portraits.paint(this.root,c);
   };
   nav.addEventListener('keydown',event=>{
@@ -1949,7 +1951,8 @@ export class CampaignScreen{
     detail.open=visibleRoute&&openWorkspaceDetails.has(detail.dataset.campaignDetail??'');
    }
   }
-  if(restoreScroll>0)this.root.scrollTop=restoreScroll;
+  if(this.homeTab==='contracts'){this.root.scrollTop=this.caseScroll.root;grid.scrollTop=this.caseScroll.grid;}
+   else if(restoreScroll>0)this.root.scrollTop=restoreScroll;
   // Purchases, treatment and assignments rebuild this view. Return keyboard
   // focus to the same named control without jumping the saved scroll position.
   if(focusedLabel){
