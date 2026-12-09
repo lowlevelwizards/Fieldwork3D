@@ -193,7 +193,7 @@ export function createTacticalPaletteController(config:{
     if(treatmentScope!==identity){
       treatmentScope=identity;treatmentExpanded=false;moreExpanded=false;personExpanded=!!personFocusId;
     }
-    const patientActions:ContextAction[]=treatmentExpanded&&
+    const patientActions:ContextAction[]=(treatmentExpanded||!!personFocusId&&personExpanded)&&
       actions.some(choice=>choice.id==='ctxTreat')?
       medicalChoices.map(patient=>({
         id:'ctxTreat:'+patient.id,
