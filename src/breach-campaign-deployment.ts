@@ -15,6 +15,9 @@ export function applyCampaignRosterToSession(session:Session,campaign:CampaignSt
   if(m)snapshots.set(a.id,captureDeploymentInventory({...m,carryMode}));
  }
  for(const a of team(session)){
+  // Dispatch begins with the existing defensive policy. Authored controls
+  // remain authoritative after GO; military and training defaults are unchanged.
+  if(session.manualCloseout&&!session.started&&a.firePolicy==='engage')a.firePolicy='return';
   const m=tacticalSlotOperator(campaign,a.id);
   if(m){
    a.name=m.callsign;a.skills={...m.skills};a.weapon=m.weapon;
