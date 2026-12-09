@@ -90,9 +90,9 @@ export function contextActionChoices(o:ContextOptions):ContextAction[]{
     ...(o.nearDoor?[{id:'ctxDoor',label:'DOOR ACTIONS',group:'primary' as const,
       title:'Show actions for a reachable door'}]:[]),
     ...(o.powerActions??[]),
-    ...(o.nearSuspect?[{id:'ctxChallengeSuspect',label:'CHALLENGE',
+    ...(o.nearSuspect?[{id:'ctxChallengeSuspect',label:'COMMAND',
       group:'primary' as const,
-      title:'Issue a timed verbal challenge to a visibly identified suspect; compliance is not guaranteed'}]:[]),
+      title:'Issue a command to an identified suspect; response depends on their perceived situation and resolve'}]:[]),
     ...(o.nearRestrainableSuspect?
       [{id:'ctxRestrainSuspect',label:'RESTRAIN SUSPECT',
         group:'primary' as const,
