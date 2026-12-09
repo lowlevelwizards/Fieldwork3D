@@ -476,6 +476,8 @@ export type Session=Omit<TacticalState,'operators'> & {
   manualCloseout?:boolean;
   handoverRequested?:boolean;
   handoverCompleted?:boolean;
+  /** Terminal-only evidence: threats missed by the declared closeout. */
+  handoverUnresolvedThreats?:number;
   handoverCare?:import('./dispatch-handover-care.ts').HandoverCareReceipt[];
   /** Player-requested organized withdrawal or post-objective closeout. */
   withdrawalRequested?:boolean;
@@ -1866,9 +1868,11 @@ export function completeSceneHandover(s:Session,allowPaused=false):boolean{
     notify(s,'HANDOVER UNAVAILABLE — '+(blocker??'CONTINUE OPERATION'));
     return false;
   }
-  s.handoverCare=[...suspectHandoverCare(s.operators),...civilianHandoverCare(s.civilians)];
+  s.handoverUnresolvedThreats=s.operators.filter(a=>a.side==='red'&&a.health>0&&!a.surrendered).length;
+  s.handoverCare=[...suspectHandoverCare(s.operators.filter(a=>a.side!=='red'||a.health<=0||a.surrendered)),...civilianHandoverCare(s.civilians)];
   s.handoverCompleted=true;s.mission='done';s.phase='won';
-  s.report=['OPERATION COMPLETE','SCENE HANDED OVER','SUPPORT ASSUMES RESPONSIBILITY'];
+  s.report=['OPERATION COMPLETE','SCENE HANDED OVER','SUPPORT ASSUMES RESPONSIBILITY',
+    ...(s.handoverUnresolvedThreats?['INCOMPLETE SCENE SECURITY · '+s.handoverUnresolvedThreats+' UNRESOLVED THREAT(S)']:[])];
   notify(s,'SCENE HANDED OVER — OPERATION COMPLETE');
   battleEvent(s,'objective',null,s.scenario.objective,'SCENE HANDED OVER');
   return true;
@@ -2080,7 +2084,7 @@ function mission(s:Session,dt:number){
     notify(s,'CIVILIAN EXTRACTED — SUPPORT RECEIVED');
     battleEvent(s,'objective',null,person.p,'CIVILIAN EXTRACTED',{targetId:person.id});
   }
-  if(s.withdrawalRequested){
+  if(s.pendingExtractionIds?.length){
     const departed=commitIndividualExtractions(s);
     for(const member of departed){
       notify(s,member.name+' EXTRACTED FROM THE OPERATION');
@@ -2227,7 +2231,7 @@ function mission(s:Session,dt:number){
     return;
   }
   if(s.mission==='clear'&&
-    (captured||(s.missionType!=='capture'&&enemies(s).every(a=>!activeCombatant(a))))){
+    (captured||(s.missionType!=='capture'&&(s.manualCloseout&&s.missionType!=='clear'&&!s.missingRecoveryTargetId||enemies(s).every(a=>!activeCombatant(a)))))){
     s.mission='secure';
     if(captured){
       const target=enemies(s).find(a=>a.id===s.captureTarget);

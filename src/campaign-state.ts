@@ -141,6 +141,7 @@ export type CampaignReport={
  /** On-site Dispatch medical/support custody, distinct from physical extraction. */
  handedOverIds?:string[];
  handoverCare?:import('./dispatch-handover-care.ts').HandoverCareReceipt[];
+ handoverUnresolvedThreats?:number;
  deceasedIds?:string[];
  /** Local replay archive reference; film is stored separately in IndexedDB. */
  replayId?:string;
@@ -746,7 +747,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   k.status==='available'&&k.deadline<day?{...k,status:'expired' as const}:k);
  const pressure={...c.regionalPressure};
  pressure[contract.region]=Math.max(-3,Math.min(3,
-  (pressure[contract.region]??0)+(r.outcome==='success'?-1:1)));
+  (pressure[contract.region]??0)+(c.rules?.template==='dispatch'&&(r.handoverUnresolvedThreats??0)>0?1:r.outcome==='success'?-1:1)));
  const followupKind:Partial<Record<OperationKind,OperationKind>>={
   intel:'capture',capture:'hold',clear:'rescue',rescue:'hold'};
  // Actionable evidence can expose a response opportunity despite a failed

@@ -29,7 +29,7 @@ test('direct watch release and door rescue actions stay direct in small contexts
  assert.ok(wedge.primary.some(a=>a.id==='ctxTool-unwedge'));
  assert.equal(wedge.more.length,0);
  const mixed=partitionContextActions(rows.find(r=>r.id==='mixed-context-stress').actions);
- assert.ok(mixed.primary.some(a=>a.id==='ctxTreat'));
+ assert.deepEqual(mixed.primary.slice(0,3).map(a=>a.id),['ctxLook','ctxWatch','ctxWait']);
  assert.ok(mixed.more.length>0);
 });
 

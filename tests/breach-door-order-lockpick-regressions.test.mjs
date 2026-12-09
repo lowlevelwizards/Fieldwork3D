@@ -76,3 +76,20 @@ test('successful picking unlocks but never opens or moves the door',()=>{
   assert.match(messages[0],/UNLOCKED/);
  }finally{activateSite(null);}
 });
+
+test('continuous interruption cancels only the pick order and never unlocks the door',()=>{
+ const s=newSession(),a=team(s)[0],messages=[];
+ try{
+  const door=fixture();s.doors=[door];a.p={x:231,y:272};
+  const pick={id:90006,kind:'tool',p:{...a.p},doorId:door.id,toolMethod:'pick'};
+  const next={id:90007,kind:'wait',p:{...a.p},duration:.5};
+  a.plan=[pick,next];a.actionTimer=0;a.equipment=undefined;a.weaponConfiguration=undefined;
+  const handle=createEntryOrderHandler(hooks(messages));
+  for(let i=0;i<910&&a.plan[0]===pick;i++){
+    s.seconds+=1/60;a.lastHitAt=s.seconds;handle(s,a,pick,1/60);
+  }
+  assert.equal(door.locked,true);assert.equal(door.open,false);
+  assert.equal(a.plan[0],next);
+  assert.match(messages.at(-1),/LOCKPICK INTERRUPTED.*ORDER CANCELLED/);
+ }finally{activateSite(null);}
+});

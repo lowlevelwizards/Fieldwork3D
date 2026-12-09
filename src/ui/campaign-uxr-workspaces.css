@@ -1002,3 +1002,10 @@
 .campaign-quick-kit-utility-controls>button{min-height:44px;min-width:44px}
 .campaign-quick-kit-utility-controls>span{min-width:2.5ch;text-align:center;font-variant-numeric:tabular-nums;font-weight:700}
 .campaign-quick-kit-utility-controls>button:focus-visible{outline:2px solid var(--cx-action,currentColor);outline-offset:2px}
+
+/* OC1: a single scrollable live assignment list; keep full touch targets. */
+.campaign-cx-screen .campaign-incident-list .campaign-incident-cards{grid-auto-rows:max-content;align-content:start;min-width:0}
+.campaign-cx-screen .campaign-incident-list .campaign-incident-card:not([hidden]){min-height:0;gap:3px 6px;padding:8px}
+.campaign-cx-screen .campaign-incident-card .campaign-contract-review{min-width:0;white-space:normal;line-height:1.1;padding:5px 8px}
+.campaign-cx-screen .campaign-incident-card .campaign-contract-intelligence{min-width:0}
+.campaign-procurement-pager>span{white-space:nowrap;flex:none}

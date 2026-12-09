@@ -672,6 +672,7 @@ const installTouchCommandHelp=(button:HTMLButtonElement)=>
   bindTouchCommandHelp(button,showUiHelp,refreshTacticalUi);
 function armFacing(mode:'look'|'watch'):void{
   if(state.phase!=='planning'||replaying)return;
+  doorFocusId=null;personFocusId=null;
   targeting.toggleFacing(mode,selectedNode);
   refreshTacticalUi();
 }
@@ -945,7 +946,7 @@ function render(dt=0):void{
  });
  if(!replaying&&!photoMode?.active&&!photoMode?.replayClean){
   if(personFocusId&&!visibleTacticalPerson(state,personFocusId))personFocusId=null;
-  drawTacticalPersonStatus(draw,state,worldToScreen,viewMode==='plan2d',dpr,personFocusId);
+  drawTacticalPersonStatus(draw,state,worldToScreen,viewMode==='plan2d',dpr,personFocusId,selected);
  }
  // A successful actual frame confirms more than the presence of the HUD.
  document.documentElement.dataset.fieldworkFirstSceneFrame='1';
@@ -1589,7 +1590,7 @@ function pointerAimWorld(e:PointerEvent,height=24):Pt{
 /** Read-only semantic picking; gesture controller owns pointer mechanics. */
 function tacticalPickAt(screen:Pt,pointerKind:string):TacticalPick|null{
  return pickTacticalTarget({
-  screen,pointerKind,state,replaying,selected,selectedNode,doorFocusId,
+  screen,pointerKind,state,replaying,selected,selectedNode,doorFocusId,personFocusId,
   viewMode,worldToScreen,executionProblemStatus,executionMarkerPoint,
   displayRouteCache
  });

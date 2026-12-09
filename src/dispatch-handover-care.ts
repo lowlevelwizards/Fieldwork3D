@@ -6,7 +6,7 @@ import {newMedicalCondition} from './breach-medical-wounds.ts';
 import {bleedingRate} from './breach-medical-wounds.ts';
 import {captureVitalStatus,FATAL_BLOOD_LOSS} from './breach-capture-vitals.ts';
 export const SUPPORT_RESPONSE_SECONDS=90;
-export type HandoverCareReceipt={id:string;custody:'restrained'|'unsecured'|'civilian';condition:'healthy'|'wounded'|'bleeding'|'critical'|'stabilized'|'incapacitated'|'deceased'|'unverified';outcome:'routine-arrest'|'released-to-support'|'medical-care'|'emergency-care'|'died-before-care'|'deceased'|'unverified'};
+export type HandoverCareReceipt={id:string;custody:'restrained'|'unsecured'|'civilian'|'medical'|'body-recovery'|'unverified';condition:'healthy'|'wounded'|'bleeding'|'critical'|'stabilized'|'incapacitated'|'deceased'|'unverified';outcome:'routine-arrest'|'released-to-support'|'medical-care'|'emergency-care'|'died-before-care'|'deceased'|'unverified'};
 export function suspectHandoverCare(subjects:readonly TeamActor[]):HandoverCareReceipt[]{
  return subjects.filter(a=>a.side==='red').map(a=>{
    const vital=captureVitalStatus(a);
@@ -19,13 +19,13 @@ export function suspectHandoverCare(subjects:readonly TeamActor[]):HandoverCareR
     condition==='unverified'?'unverified':dies?'died-before-care':
     condition==='critical'||condition==='stabilized'||condition==='incapacitated'||condition==='bleeding'?'emergency-care':
     condition==='wounded'?'medical-care':'routine-arrest';
-   return {id:a.id,custody:a.restrained?'restrained':'unsecured',condition,outcome};
+   return {id:a.id,custody:a.restrained?'restrained':condition==='deceased'?'body-recovery':condition==='unverified'?'unverified':a.health<=0?'medical':'unsecured',condition,outcome};
  });
 }
 export function handoverCareWarning(subjects:readonly TeamActor[]):string{
  const records=suspectHandoverCare(subjects);
  const unstable=records.filter(r=>r.condition==='bleeding'||r.condition==='critical').length;
- const unsecured=records.filter(r=>r.custody==='unsecured'&&r.condition!=='deceased').length;
+ const unsecured=records.filter(r=>r.custody==='unsecured'&&['healthy','wounded','bleeding'].includes(r.condition)).length;
  return (unstable?' '+unstable+' bleeding/critical suspect(s) need urgent care. Untreated wounds may be fatal.':'')+
   (unsecured?' '+unsecured+' suspect(s) are not restrained.':'');
 }

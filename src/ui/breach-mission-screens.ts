@@ -9,6 +9,7 @@ import type {createBreachAudioController} from '../breach-audio-controller.ts';
 import {confirmFieldworkAction} from './fieldwork-controls.ts';
 import {disposeAfterActionPresentation} from './breach-after-action-controller.ts';
 import {team,operationBriefing,type Session} from '../breach-game.ts';
+import {sceneHandoverBlocker} from '../breach-operation-outcomes.ts';
 import {contractThreatIntel,type CampaignState} from '../campaign-state.ts';
 import {graphCaseCause,graphLocationLabel,graphSituation} from '../dispatch-campaign-graph.ts';
 import type {DispatchIncidentContext} from '../dispatch-incident-context.ts';
@@ -477,7 +478,7 @@ ui.siteSettingsToggle.addEventListener('click',()=>{
    const live=config.getSession();
    handover.hidden=!campaignMission||config.isReplaying()||!live.manualCloseout||
     !!live.missingRecoveryTargetId||live.mission!=='extract'||!!live.withdrawalRequested||
-    !['planning','running'].includes(live.phase);
+    !['planning','running'].includes(live.phase)||(!live.handoverRequested&&sceneHandoverBlocker(live,true)!==null);
    handover.textContent=live.handoverRequested?'CANCEL':'HANDOVER';
    handover.setAttribute('aria-label',live.handoverRequested?'Cancel scene handover':'Hand over scene');
    handover.title='Conclude a secured incident without returning the squad to extraction';
@@ -486,7 +487,7 @@ ui.siteSettingsToggle.addEventListener('click',()=>{
   if(individualExit){
    const s=config.getSession();
    individualExit.hidden=!(campaignMission||quickPlay)||config.isReplaying()||
-     !s.started||s.phase!=='planning'||!s.withdrawalRequested;
+     !s.started||s.phase!=='planning'||!!s.site?.training;
    individualExit.textContent='EXTRACT SELECTED'+
      ((s.pendingExtractionIds?.length??0)?' · '+s.pendingExtractionIds!.length+' QUEUED':'');
   }

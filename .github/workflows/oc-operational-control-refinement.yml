@@ -1,0 +1,30 @@
+name: Operational control refinement
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - '.github/workflows/oc-operational-control-refinement.yml'
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: >-
+          node --experimental-strip-types --test
+          tests/oc-operational-control-refinement.test.mjs
+          tests/breach-door-order-lockpick-regressions.test.mjs
+          tests/oc-operations-consequences.test.mjs
+          tests/oc-individual-extraction.test.mjs
+          tests/cc-civilian-resolution.test.mjs
+          tests/utility-ut8-context-presentation.test.mjs
+          tests/context-dock.test.mjs
+          tests/utility-c1-personnel.test.mjs
+      - run: npm run build
+      - run: npm install --no-save --no-audit --no-fund playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/smoke-operations-room-responsive.mjs

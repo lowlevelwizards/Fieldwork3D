@@ -67,7 +67,7 @@ export type OperationAssessment={
   /** Separate from operator casualties and hostile kill credit. */
   civilianInjured?:number;civilianDown?:number;
   civilianPlayerInjured?:number;civilianPlayerDown?:number;
-  untreatedHandoverDeaths?:number;civilianNearMisses?:number;
+  untreatedHandoverDeaths?:number;civilianNearMisses?:number;handoverUnresolvedThreats?:number;
 };
 export type OperationScoreComponent={label:string;amount:number};
 type OperationScoreSummary={grade:string;score:number;accuracy:number;survived:number};
@@ -125,6 +125,7 @@ export function assessOperation(data:OperationAssessment,explain=false){
  if(data.dispatch&&data.outcome==='success'){
   // Apply after the score cap so efficiency is not erased by other awards.
   award('RESPONSE EFFICIENCY',-Math.min(score,6,Math.max(0,Math.floor((data.elapsed-90)/90))));
+   award('INCOMPLETE SCENE SECURITY',-Math.min(score,30,Math.max(0,data.handoverUnresolvedThreats??0)*10));
  }
  const grade=data.outcome==='failure'&&!withdrawn?'F':
   score>=90?'A':score>=78?'B':score>=62?'C':'D';

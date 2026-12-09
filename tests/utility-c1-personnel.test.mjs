@@ -105,8 +105,8 @@ test('UT5 real GO records successful civilian interaction and replay retains res
 test('UT5 manual closeout message is defined and rescue handover is not extraction',()=>{
  const {s,c}=session();
  try{
-  s.manualCloseout=true;s.mission='extract';s.phase='planning';
-  assert.equal(missionText(s),'OBJECTIVE SECURED · CONTINUE OR HAND OVER SCENE');
+  s.manualCloseout=true;s.mission='extract';s.phase='planning';s.started=true;
+  assert.match(missionText(s),/^OBJECTIVE SECURED · (KNOWN AREAS SURVEYED|SECURITY UNCONFIRMED) · HANDOVER AVAILABLE$/);
   c.rescueTarget=true;s.missionType='rescue';s.rescue={p:{...c.p},following:null,trail:[]};
   s.phase='won';s.mission='done';s.handoverCompleted=true;
   const handover=debrief(s);

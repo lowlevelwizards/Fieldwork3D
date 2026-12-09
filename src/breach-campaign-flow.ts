@@ -14,7 +14,8 @@ import type {CampaignMode} from './breach-app-mode.ts';
 import {CampaignScreen} from './campaign-ui.ts';
 import {team,debrief,completeSceneHandover} from './breach-game.ts';
 import {handoverCareWarning,civilianHandoverCare} from './dispatch-handover-care.ts';
-import {requestWithdrawal,deployedTeam,requestIndividualExtraction,requestSceneHandover,sceneHandoverBlocker} from './breach-operation-outcomes.ts';
+import {requestWithdrawal,deployedTeam,requestIndividualExtraction,requestSceneHandover,sceneHandoverBlocker,sceneSecurityAssessment} from './breach-operation-outcomes.ts';
+import {presentActor,presentCivilian} from './rendering/breach-3d-disclosure-presenter.ts';
 import {installMissingPersonRecovery} from './breach-missing-recovery.ts';
 import {personnelMedicalCompetency} from './campaign-personnel.ts';
 import type {OperationRecord} from './breach-operations.ts';
@@ -121,6 +122,7 @@ function recordCompletedOperation(){
       missingRecoveredId:stats.missingPersonRecovery.operatorId,
       missingRecoveredBy:careerId(stats.missingPersonRecovery.carrierId)}:{}),
     ...(state.handoverCare?{handoverCare:state.handoverCare}:{}),
+    ...(state.handoverCompleted?{handoverUnresolvedThreats:state.handoverUnresolvedThreats??0}:{}),
     intelRecovered:stats.optionalIntel.recovered,
     recoveredEvidence:[
        ...recoveredIntelReceipts(state.optionalIntel,stats.optionalIntel.itemIds),
@@ -220,8 +222,8 @@ function recordCompletedOperation(){
   confirmingHandover=true;
   try{
    if(!await confirmFieldworkAction({title:'Hand over scene?',message:
-    'Support will assume responsibility for the secured scene and casualties. Unresolved custody and injuries remain in the report. You may continue searching instead.'+handoverCareWarning(state.operators)+(civilianHandoverCare(state.civilians).some(r=>r.condition==='critical'||r.condition==='bleeding')?' Bleeding or critical civilians also need urgent medical attention.':''),confirmLabel:'HAND OVER SCENE'}))return;
-   if(config.getSession()!==state||config.isReplaying()||config.getMode()!=='mission'||!requestSceneHandover(state)){
+    'Support will assume responsibility for the scene and casualties. Unresolved custody and injuries remain in the report. You may continue searching instead.'+(!sceneSecurityAssessment(state).surveyed?' Scene security is unconfirmed; missed threats may be recorded at closeout.':' Known areas have been surveyed; undiscovered threats remain possible.')+handoverCareWarning(state.operators.filter(a=>presentActor(state,a,false,null)))+(civilianHandoverCare(state.civilians.filter(c=>presentCivilian(state,c,false,null))).some(r=>r.condition==='critical'||r.condition==='bleeding')?' Bleeding or critical civilians also need urgent medical attention.':''),confirmLabel:'HAND OVER SCENE'}))return;
+   if(config.getSession()!==state||config.isReplaying()||config.getMode()!=='mission'||sceneHandoverBlocker(state,true)!==null||!requestSceneHandover(state)){
     showFieldworkActionFeedback('HANDOVER UNAVAILABLE — SCENE STATE CHANGED');return;
    }
    if(!completeSceneHandover(state,true)){

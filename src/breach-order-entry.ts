@@ -33,10 +33,19 @@ export function entryCorrectionEligible(
 }
 export function createEntryOrderHandler(port:OrderExecutionPort){
  const {approach,notify,hear,battleEvent}=port;
+ // Fixed-time, actor/order-scoped guard. Preparation or correction can
+ // fail without consuming subsequent orders or falsely unlocking the door.
+ const pickDeadline=new WeakMap<TeamActor,{id:number;elapsed:number}>();
  const failCurrentOrder=(s:Session,a:TeamActor,n:PlanNode,reason:string)=>
   failOrder(s,a,n,reason,port.notify);
  return function executeEntryOrder(s:Session,a:TeamActor,n:PlanNode,dt:number):boolean{
   if(n.kind==='tool'){
+    if(n.toolMethod==='pick'){
+      let attempt=pickDeadline.get(a);
+      if(!attempt||attempt.id!==n.id){attempt={id:n.id,elapsed:0};pickDeadline.set(a,attempt);}
+      attempt.elapsed+=dt;
+      if(attempt.elapsed>15){pickDeadline.delete(a);failCurrentOrder(s,a,n,'LOCKPICK INTERRUPTED — RETRY');return true;}
+    }else pickDeadline.delete(a);
     if(n.toolMethod==='mark-location'){
       const field=quoteDeployedFieldUse(a,'chem-light');
       if(a.side!=='blue'||a.health<=0||!Number.isFinite(a.p.x)||!Number.isFinite(a.p.y)||!field.available||(s.intel.information?.markers.length??0)>=MAX_INFORMATION_MARKERS){
@@ -120,7 +129,7 @@ export function createEntryOrderHandler(port:OrderExecutionPort){
     else if(method==='pick'){
       // Picking releases only the mechanical lock. OPEN is a separate
       // deliberate action; never animate the leaf or bypass its sweep.
-      door.locked=false;
+      door.locked=false;pickDeadline.delete(a);
     }else{
       door.latchIntegrity=Math.max(-1,(door.latchIntegrity??1)-verdict.damage);
       if((door.latchIntegrity??0)<=0){
