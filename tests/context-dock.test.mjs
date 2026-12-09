@@ -33,7 +33,7 @@ test('classic Floating uses original spring and route-aware placement, not Smart
 
 test('both layouts share the real contextual command dispatcher',()=>{
   assert.match(palette,/const partition=partitionContextActions\(nonPersonActions,/);
-  assert.match(palette,/const paletteChoices=\[\.\.\.partition\.primary,\.\.\.partition\.more,\.\.\.personActions,\.\.\.patientActions\]/);
+  assert.match(palette,/const paletteChoices=\[\.\.\.partition\.primary,\.\.\.partition\.more,\.\.\.personActions,\.\.\.patientActions,\.\.\.routine\]/);
   assert.match(palette,/personIds\.has\(choice\.id\)\?buckets\.person/);
   assert.match(palette,/const destination=choice\.id\.startsWith\('ctxTreat:'\)\?/);
   assert.match(palette,/overflowIds\.has\(choice\.id\)\?buckets\.more:buckets\.primary/);
