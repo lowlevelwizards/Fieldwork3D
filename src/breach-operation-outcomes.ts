@@ -5,7 +5,8 @@
 import {pairInExtraction} from './breach-transport-gameplay.ts';
 import {releaseTransport} from './breach-transport-custody.ts';
 import type {CivilianActor} from './breach-civilian-types.ts';
-import type {Session,TeamActor} from './breach-game.ts';
+import {isDetected,liveBodyVisible,type Session,type TeamActor} from './breach-game.ts';
+import {preciseGroundEvidenceAt} from './breach-ground-knowledge.ts';
 import {activeCombatant} from './breach-suspect-operational-state.ts';
 import {captureVitalStatus,livingCaptureStatus} from './breach-capture-vitals.ts';
 
@@ -55,13 +56,30 @@ export function requestSceneHandover(s:Pick<Session,
  s.handoverRequested=true;
  return true;
 }
+/** Live assessment uses disclosed contacts and actually observed ground, never
+ * the count of undiscovered rooms or unseen active opponents. Survey is
+ * advisory: a player may explicitly transfer an imperfectly surveyed site. */
+export function sceneSecurityAssessment(s:Session){
+ const contact=s.operators.some(a=>a.side==='red'&&activeCombatant(a)&&isDetected(s,a));
+ const recent=[...(s.known??new Map()).entries()].some(([id,m])=>{
+   if(s.seconds-m.at>8)return false;
+   const a=s.operators.find(a=>a.id===id&&a.side==='red');
+   // A directly observed resolved subject clears its recent contact.
+   return !(a&&!activeCombatant(a)&&(a.health>0?isDetected(s,a):liveBodyVisible(s,a.p)));
+ });
+ const knownRooms=(s.site?.rooms??[]).filter(r=>s.intel?.rooms.has(r.id));
+ const surveyed=knownRooms.length>0&&knownRooms.every(r=>
+   [.25,.5,.75].every(x=>[.25,.5,.75].every(y=>
+     preciseGroundEvidenceAt(s.seenGround,{x:r.x+r.w*x,y:r.y+r.h*y}))));
+ return {knownThreat:contact||recent,surveyed};
+}
 /** Fixed-tick on-site closeout. Intent never bypasses actual objective/custody facts. */
 export function sceneHandoverBlocker(s:Session,allowPaused=false):string|null{
  if((s.phase!=='running'&&!(allowPaused&&s.phase==='planning'))||!s.started||s.site?.training||!s.manualCloseout||
     s.withdrawalRequested||s.missingRecoveryTargetId)return 'HANDOVER NOT AVAILABLE';
  if(s.mission!=='extract')return 'PRIMARY OBJECTIVE NOT SECURED';
  if(!s.operators.some(a=>a.side==='blue'&&a.health>0))return 'NO MOBILE OPERATOR';
- if(s.operators.some(a=>a.side==='red'&&activeCombatant(a)))return 'SCENE NOT SECURE';
+ if(sceneSecurityAssessment(s).knownThreat)return 'KNOWN THREAT UNRESOLVED';
  if(s.missionType==='capture'){
    const target=s.operators.find(a=>a.side==='red'&&a.id===s.captureTarget);
    if(!target||!s.captureSecured||!livingCaptureStatus(captureVitalStatus(target)))return 'CAPTURE OBJECTIVE NOT SECURED';
@@ -149,7 +167,7 @@ export function commitTransportExtractions(s:Session):{patient:TeamActor;carrier
 export function requestIndividualExtraction(s:Pick<Session,
  'phase'|'started'|'withdrawalRequested'|'operators'|
  'scenario'|'pendingExtractionIds'>,actorId:string):boolean{
- if(!s.started||s.phase!=='planning'||!s.withdrawalRequested)return false;
+ if(!s.started||s.phase!=='planning')return false;
  const actor=s.operators.find(a=>a.id===actorId&&a.side==='blue'&&a.health>0);
  if(!actor||!inExtraction(s,actor.p)||actor.carryingId)return false;
  const pending=s.pendingExtractionIds??(s.pendingExtractionIds=[]);
@@ -164,8 +182,7 @@ export function requestIndividualExtraction(s:Pick<Session,
 export function commitIndividualExtractions(s:Session):TeamActor[]{
  // Never retire a live actor from planning, replay, or terminal presentation.
  // The mission phase owner calls this only after GO on the fixed step.
- if(s.phase!=='running'||!s.withdrawalRequested||
-   !s.pendingExtractionIds?.length)return [];
+ if(s.phase!=='running'||s.site?.training||!s.pendingExtractionIds?.length)return [];
  const queue=[...s.pendingExtractionIds];
  s.pendingExtractionIds.length=0;
  const archive=s.extractedOperators??(s.extractedOperators=[]);
@@ -180,6 +197,9 @@ export function commitIndividualExtractions(s:Session):TeamActor[]{
   if(s.passageLeases)delete s.passageLeases[actor.id];
   archive.push(actor);moved.push(actor);
  }
+ // The final voluntary departure concludes as withdrawal; a partial team
+ // extraction does not change the remaining team's mission or orders.
+ if(moved.length&&!s.operators.some(a=>a.side==='blue'&&a.health>0))s.withdrawalRequested=true;
  return moved;
 }
 
