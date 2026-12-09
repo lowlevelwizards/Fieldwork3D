@@ -1,0 +1,106 @@
+/** Simulated campaign dates only. No real-time ticking, fabricated results or
+ * hidden incident facts. Calendar receipts remain distinct from field reports. */
+import type {CampaignState,Contract} from './campaign-state.ts';
+import {initialDispatchDepartment} from './dispatch-department.ts';
+import {canDeployPersonnel} from './campaign-personnel-readiness.ts';
+export type ResponseTiming=NonNullable<Contract['responseTiming']>;
+export type ResponseCalendarEvent={caseId:string;title:string;day:number;kind:'deferred'|'recalled'|'transferred'|'missed'|'reopened';timing:ResponseTiming;standingDelta:number;reason?:'capacity'|'priority'};
+export const responseTiming=(job:Contract):ResponseTiming=>job.responseTiming??'planned';
+export const responseIsDeferred=(job:Contract,day:number)=>job.status==='available'&&(job.deferredUntil??0)>day;
+export const responseIsActionable=(job:Contract,day:number)=>job.status==='available'&&job.deadline>=day&&!responseIsDeferred(job,day);
+export function responsePriority(a:Contract,b:Contract,day:number){
+ const rank=(k:Contract)=>responseIsDeferred(k,day)?3:responseTiming(k)==='immediate'?0:responseTiming(k)==='urgent'?1:2;
+ return rank(a)-rank(b)||a.deadline-b.deadline||a.id.localeCompare(b.id);
+}
+const validDay=(n:unknown)=>typeof n==='number'&&Number.isInteger(n)&&n>=1&&n<=1000006;
+export function validResponseSchedule(k:Contract,dispatch:boolean):boolean{
+ const has=k.offeredDay!==undefined||k.deferredUntil!==undefined||k.acceptedDay!==undefined||k.responseClosure!==undefined||k.rescheduled!==undefined;
+ if(!has)return true;
+ if(!dispatch)return false;
+ return (k.offeredDay===undefined||validDay(k.offeredDay)&&k.offeredDay<=k.deadline)&&
+ (k.deferredUntil===undefined||validDay(k.deferredUntil)&&k.deferredUntil<=k.deadline&&k.status==='available'&&responseTiming(k)!=='immediate')&&
+ (k.acceptedDay===undefined||validDay(k.acceptedDay)&&k.acceptedDay<=k.deadline&&(k.offeredDay===undefined||k.acceptedDay>=k.offeredDay)&&['accepted','completed','failed'].includes(k.status))&&
+ (k.responseClosure===undefined||['transferred','missed'].includes(k.responseClosure)&&k.status==='expired')&&
+ (k.rescheduled===undefined||k.rescheduled===true);
+}
+export function validResponseCalendar(raw:unknown,day:number):raw is ResponseCalendarEvent[]{
+ return Number.isInteger(day)&&Array.isArray(raw)&&raw.length<=200&&raw.every(e=>e&&typeof e.caseId==='string'&&e.caseId.length>0&&e.caseId.length<=256&&typeof e.title==='string'&&e.title.length<=200&&validDay(e.day)&&e.day<=day&&['deferred','recalled','transferred','missed','reopened'].includes(e.kind)&&['immediate','urgent','planned'].includes(e.timing)&&Number.isInteger(e.standingDelta)&&e.standingDelta>=-4&&e.standingDelta<=0&&(e.reason===undefined||['capacity','priority'].includes(e.reason)));
+}
+export function classifyIndependentResponse(kind:Contract['kind'],seed:number):{responseTiming:ResponseTiming;days:number}{
+ const roll=(seed>>>8)%100;
+ if(kind==='rescue')return roll<60?{responseTiming:'immediate',days:0}:{responseTiming:'urgent',days:1};
+ if(kind==='hold'||kind==='clear')return roll<25?{responseTiming:'immediate',days:0}:roll<60?{responseTiming:'urgent',days:1}:{responseTiming:'planned',days:3};
+ return {responseTiming:'planned',days:4};
+}
+export function calendarProjection(c:CampaignState){
+ const open=c.contracts.filter(k=>k.status==='available'&&k.deadline>=c.day).sort((a,b)=>responsePriority(a,b,c.day));
+ const actionable=open.filter(k=>responseIsActionable(k,c.day));
+ const ready=c.operators.filter(o=>canDeployPersonnel(o,true)).length;
+ const assigned=c.operators.filter(o=>c.squadIds.includes(o.id)&&canDeployPersonnel(o,true)).length;
+ return {open,actionable,deferred:open.filter(k=>responseIsDeferred(k,c.day)),expiring:open.filter(k=>k.deadline===c.day),emergency:actionable.filter(k=>responseTiming(k)==='immediate'),ready,assigned,history:(c.responseCalendar??[]).slice(-8).reverse()};
+}
+export function responseScheduleLabel(k:Contract,day:number){
+ if(k.responseClosure==='transferred')return 'TRANSFERRED';
+ if(k.responseClosure==='missed')return 'WINDOW MISSED';
+ if(responseIsDeferred(k,day))return 'SCHEDULED DAY '+k.deferredUntil;
+ if(responseTiming(k)==='immediate')return 'EMERGENCY · TODAY';
+ if(responseTiming(k)==='urgent')return 'URGENT · DUE DAY '+k.deadline;
+ return 'PLANNED · DUE DAY '+k.deadline;
+}
+function record(c:CampaignState,k:Contract,kind:ResponseCalendarEvent['kind'],day:number,penalty=0,reason?:ResponseCalendarEvent['reason']):CampaignState{
+ const department=c.dispatchDepartment??initialDispatchDepartment();
+ const actual=Math.max(-department.standing,penalty);
+ const event:ResponseCalendarEvent={caseId:k.id,title:k.title.slice(0,200),day,kind,timing:responseTiming(k),standingDelta:actual,...(reason?{reason}:{})};
+ return {...c,responseCalendar:[...(c.responseCalendar??[]),event].slice(-200),...(actual?{dispatchDepartment:{...department,standing:department.standing+actual}}:{})};
+}
+const unlocked=(c:CampaignState)=>c.rules?.template==='dispatch'&&!c.activeContractId;
+function replaceCase(c:CampaignState,k:Contract):CampaignState{return {...c,contracts:c.contracts.map(j=>j.id===k.id?k:j)};}
+export function deferResponse(c:CampaignState,id:string):CampaignState{
+ const k=c.contracts.find(j=>j.id===id);
+ if(!unlocked(c)||!k||!responseIsActionable(k,c.day)||responseTiming(k)==='immediate'||k.deadline<=c.day)return c;
+ return record(replaceCase(c,{...k,deferredUntil:c.day+1}),k,'deferred',c.day);
+}
+export function recallResponse(c:CampaignState,id:string):CampaignState{
+ const k=c.contracts.find(j=>j.id===id);
+ if(!unlocked(c)||!k||!responseIsDeferred(k,c.day)||k.deadline<c.day)return c;
+ const {deferredUntil:_,...rest}=k;
+ return record(replaceCase(c,rest),k,'recalled',c.day);
+}
+export function transferResponse(c:CampaignState,id:string):CampaignState{
+ const k=c.contracts.find(j=>j.id===id);
+ if(!unlocked(c)||!k||k.status!=='available'||k.deadline<c.day||k.recoveryOperatorId)return c;
+ const ready=calendarProjection(c).ready;
+ const {deferredUntil:_,...rest}=k;
+ // Responsible transfer with no deployable personnel is not abandonment.
+ const reason=ready===0?'capacity':'priority';
+ const penalty=ready>0&&responseTiming(k)==='immediate'?-1:0;
+ return record(replaceCase(c,{...rest,status:'expired',responseClosure:'transferred'}),k,'transferred',c.day,penalty,reason);
+}
+/** Only a revealed, missed planned follow-up is eligible, once. No new evidence,
+ * no duplicate field result and no claim about what happened off-screen. */
+export function canReopenResponse(c:CampaignState,k:Contract){
+ return unlocked(c)&&c.day<1000000&&k.status==='expired'&&k.responseClosure==='missed'&&!k.rescheduled&&responseTiming(k)==='planned'&&!!k.followUpOf&&!k.recoveryOperatorId&&!c.history.some(r=>r.contractId===k.id)&&
+ c.contracts.some(parent=>parent.id===k.followUpOf&&['completed','failed'].includes(parent.status));
+}
+export function reopenResponse(c:CampaignState,id:string):CampaignState{
+ const k=c.contracts.find(j=>j.id===id);if(!k||!canReopenResponse(c,k))return c;
+ const {responseClosure:_,...rest}=k;
+ return record(replaceCase(c,{...rest,status:'available',deadline:c.day+2,offeredDay:c.day,rescheduled:true}),k,'reopened',c.day);
+}
+/** Called only when the campaign's explicit day advances. Never creates a
+ * report, success, casualty, reward, evidence or completed response. */
+export function expireDispatchResponses(c:CampaignState,day:number):CampaignState{
+ if(c.rules?.template!=='dispatch')return c;
+ let next=c;
+ for(const k of c.contracts){
+  if(k.status!=='available'||k.deadline>=day)continue;
+  const {deferredUntil:_,...rest}=k;
+  const penalty=responseTiming(k)==='immediate'?-4:responseTiming(k)==='urgent'?-2:0;
+  next=record(replaceCase(next,{...rest,status:'expired',responseClosure:'missed'}),k,'missed',day,penalty);
+ }
+ // Scheduled cases become actionable without changing their original deadline.
+ return {...next,contracts:next.contracts.map(k=>{
+  if(k.deferredUntil===undefined||k.deferredUntil>day)return k;
+  const {deferredUntil:_,...rest}=k;return rest;
+ })};
+}

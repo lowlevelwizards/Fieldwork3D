@@ -1,3 +1,4 @@
+import {classifyIndependentResponse,validResponseSchedule,validResponseCalendar,responseIsActionable,expireDispatchResponses,type ResponseCalendarEvent} from './dispatch-response-calendar.ts';
 import {canDeployPersonnel,validPersonnelAftercare,updatedAftercare,advancePersonnelRecovery,dutyTransitionEvents,followUpAvailable,rosterCapacity,type PersonnelAftercare} from './campaign-personnel-readiness.ts';
 import {settleGearExchange,validGearEconomy,type CampaignGearEconomy} from './campaign-gear-economy.ts';
 import {DEPLOYMENT_SLOTS,MAX_DEPLOYMENT_SIZE} from './breach-deployment-slots.ts';
@@ -124,6 +125,8 @@ export type Contract={
  status:'available'|'accepted'|'completed'|'failed'|'expired';followUpOf?:string;
  /** Optional scheduling classification for new Dispatch arrivals only. */
  responseTiming?:'immediate'|'urgent'|'planned';
+ offeredDay?:number;deferredUntil?:number;acceptedDay?:number;
+ responseClosure?:'transferred'|'missed';rescheduled?:true;
  /** Explicit mission to physically recover a named missing veteran. */
  recoveryOperatorId?:string;
  /** Optional recon outcome, independent of floor-plan intelligence. */
@@ -187,6 +190,7 @@ export type CampaignState={
  inventory:{attachments:Record<string,number>;serializedWeapons?:SerializedWeapon[];catalogVersion?:1;shields?:ShieldIssue[]};
  kitPresets:EquipmentPreset[];
  equipmentEconomy?:CampaignGearEconomy;
+ responseCalendar?:ResponseCalendarEvent[];
  /** Optional v0.1 rules; absent on legacy saves, preserving their semantics. */
  rules?:CampaignRules;
  /** D11: optional standing ledger; missing on pre-D11 Dispatch saves. */
@@ -329,6 +333,7 @@ export function createContracts(seed:number,day:number,existing:readonly Contrac
    region,title:kind.title,
    description:kind.description,risk,intel:s%3===0?'unknown':'floor-plan',
    reward:240+risk*230,deadline:day+2+(s%3),status:'available'};
+  if(dispatch&&day>1){const timing=classifyIndependentResponse(offer.kind,s);offer.responseTiming=timing.responseTiming;offer.offeredDay=day;offer.deadline=day+timing.days;}
   offers.push(dispatch?assignDispatchCase(offer,
    [...archive,...offers].map(k=>k.dispatchCase?.incidentId).filter((id):id is string=>!!id)):offer);
  }
@@ -395,6 +400,7 @@ export function readCampaign(raw:string|null):CampaignState|null{
   const savedRules=(c as {rules?:unknown}).rules;
   const parsedRules=savedRules===undefined?undefined:readCampaignRules(savedRules);
   if(savedRules!==undefined&&!parsedRules)return null;
+  if(c.responseCalendar!==undefined&&(parsedRules?.template!=='dispatch'||!validResponseCalendar(c.responseCalendar,c.day)))return null;
   if(c.name!==undefined&&(typeof c.name!=='string'||!c.name.trim()||
    c.name.length>40||/[\x00-\x1f\x7f]/.test(c.name)))return null;
   if(c.intelligence!==undefined&&(!Number.isInteger(c.intelligence)||
@@ -453,6 +459,7 @@ export function readCampaign(raw:string|null):CampaignState|null{
    if(!contract||typeof contract.id!=='string'||!Number.isInteger(contract.seed)||
      !CONTRACTS.some(k=>k.kind===contract.kind)||
      !['standard','expanded','small'].includes(contract.scale)||
+     !validResponseSchedule(contract,parsedRules?.template==='dispatch')||
      (contract.responseTiming!==undefined&&(parsedRules?.template!=='dispatch'||!['immediate','urgent','planned'].includes(contract.responseTiming)))||
      (contract.recoveryOperatorId!==undefined&&
        (typeof contract.recoveryOperatorId!=='string'||
@@ -554,14 +561,17 @@ export function readCampaign(raw:string|null):CampaignState|null{
 }
 export function acceptContract(c:CampaignState,id:string):CampaignState{
  if(c.activeContractId)return c;
- const found=c.contracts.find(k=>k.id===id&&k.status==='available'&&k.deadline>=c.day);
+ const found=c.contracts.find(k=>k.id===id&&responseIsActionable(k,c.day));
  if(!found)return c;
  if(found.recoveryOperatorId&&!c.operators.some(o=>
    o.id===found.recoveryOperatorId&&o.status==='lost'&&!o.confirmedDeathOperationId&&
    !!o.missingSinceOperationId))return c;
  c=restoreDispatchReadiness(c);
- return {...c,activeContractId:id,contracts:c.contracts.map(k=>
-  k.id===id?{...k,status:'accepted' as const}:k)};
+ return {...c,activeContractId:id,contracts:c.contracts.map(k=>{
+  if(k.id!==id)return k;
+  const {deferredUntil:_,...rest}=k;
+  return {...rest,status:'accepted' as const,...(c.rules?.template==='dispatch'?{acceptedDay:c.day}:{})};
+ })};
 }
 export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState{
  if(c.appliedResults.includes(r.id)||c.activeContractId!==r.contractId)return c;
@@ -759,7 +769,8 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
     ...(c.rules?.template==='dispatch'?{aftercare:updatedAftercare(o.aftercare,{category:'unverified-evacuation',recoveryDays:6},r.id,false)}:{})}:o):developed;
  const day=c.day+1;
  careerEvents.push(...dutyTransitionEvents(c,settledOperators,day,r.id));
- let contracts:Contract[]=c.contracts.map(k=>k.id===r.contractId?
+ const calendar=expireDispatchResponses({...c,...(departmentCycle?{dispatchDepartment:departmentCycle.state}:{})},day);
+ let contracts:Contract[]=calendar.contracts.map(k=>k.id===r.contractId?
   {...k,status:r.outcome==='success'?'completed' as const:'failed' as const}:
   k.status==='available'&&k.deadline<day?{...k,status:'expired' as const}:k);
  const pressure={...c.regionalPressure};
@@ -790,7 +801,8 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
    risk:Math.min(3,contract.risk+1) as 1|2|3,
    intel:'scouted',objectiveIntel:'approximate',
    ...(leadRecovered?{threatIntel:'medium' as const}:{}),
-   reward:contract.reward+180,deadline:day+3,status:'available'};
+   reward:contract.reward+180,deadline:day+3,status:'available',
+   ...(c.rules?.template==='dispatch'?{responseTiming:'planned' as const,offeredDay:day}:{})};
   contracts.push(c.rules?.template==='dispatch'?assignDispatchCase(followup,
    contracts.map(k=>k.dispatchCase?.incidentId).filter((id):id is string=>!!id)):followup);
  }
@@ -842,7 +854,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   const actual=r.performance?.find(p=>p.id===owner.id)?.shots??0;
   return recordWeaponRounds(w,actual,c.day,r.id);
  });
- const settled:CampaignState={...c,day,
+ const settled:CampaignState={...calendar,day,
   // Primary mission rewards retain their established contract; additional
   // recovered evidence is awarded even after an organized withdrawal.
   // This settlement is protected by the existing appliedResults ID gate.
@@ -851,7 +863,6 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
    (typeof r.intelRecovered==='number'&&Number.isFinite(r.intelRecovered)?Math.max(0,Math.min(6,
      Math.floor(r.intelRecovered??0))):0))}),
   funds:c.funds+gained+(departmentCycle?.receipt.operatingSupport??0),
-  ...(departmentCycle?{dispatchDepartment:departmentCycle.state}:{}),
   operators:settledOperators,regionalPressure:pressure,
    serviceLinks:advanceServiceLinks(campaignServiceLinks(c),r,c.operators.map(o=>o.id),rescuedId),
   inventory:{...c.inventory,serializedWeapons:serials,...(recoveredShields?{shields:recoveredShields}:{})},
@@ -861,7 +872,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
    ...(departmentCycle?{dispatchCareer:departmentCycle.receipt}:{})}].slice(-200),
   journal:[...c.journal,...r.events,...careerEvents].slice(-1000),
   appliedResults:[...c.appliedResults,r.id].slice(-500),
-  contracts:refreshDispatchInvestigations(c,createContracts(c.seed,day,contracts,pressure,
+  contracts:refreshDispatchInvestigations({...calendar,operators:settledOperators},createContracts(c.seed,day,contracts,pressure,
     c.rules?.template==='dispatch'),day)};
  return restoreDispatchReadiness(settled);
 }
@@ -906,12 +917,11 @@ export function purchaseFieldStock(c:CampaignState,key:'wedges'|'cuffs'):Campaig
 }
 /** Explicit recovery day: calls can expire, no free success/reward or replay is fabricated. */
 export function standDownCampaignDay(c:CampaignState):CampaignState{
- if(c.rules?.template!=='dispatch'||c.activeContractId||c.day>=1000000||
-  !c.operators.some(o=>o.recoveryDays>0&&o.status!=='lost'&&o.status!=='retired'))return c;
+ if(c.rules?.template!=='dispatch'||c.activeContractId||c.day>=1000000)return c;
  const day=c.day+1;
  const operators=c.operators.map(advancePersonnelRecovery);
- const contracts:Contract[]=c.contracts.map(k=>k.status==='available'&&k.deadline<day?{...k,status:'expired' as const}:k);
- return {...c,day,operators,journal:[...c.journal,...dutyTransitionEvents(c,operators,day,'recovery-day-'+day)].slice(-1000),contracts:refreshDispatchInvestigations(c,createContracts(c.seed,day,contracts,c.regionalPressure,true),day)};
+ const calendar=expireDispatchResponses(c,day);
+ return {...calendar,day,operators,journal:[...c.journal,...dutyTransitionEvents(c,operators,day,'recovery-day-'+day)].slice(-1000),contracts:refreshDispatchInvestigations({...calendar,operators},createContracts(c.seed,day,calendar.contracts,c.regionalPressure,true),day)};
 }
 export function treatOperator(c:CampaignState,id:string):CampaignState{
  if(c.rules?.template==='dispatch'){
