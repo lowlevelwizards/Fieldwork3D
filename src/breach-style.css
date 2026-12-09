@@ -4736,10 +4736,12 @@ body.nvg-selected-view.nvg-dark-view.nvg-dual-view #breach3dCanvas{
 }
 /* Desktop luminance bloom; constrained devices retain grading/grain. */
 @media(min-width:900px) and (pointer:fine){
- body.nvg-selected-view #breach3dCanvas{
+ body.nvg-selected-view #breach3dCanvas,
+ body.nvg-selected-view.nvg-dark-view #breach3dCanvas{
   filter:grayscale(.84) sepia(.5) hue-rotate(59deg) saturate(1.12) brightness(var(--nvg-gain,1.44)) contrast(var(--nvg-contrast,.94)) url(#fieldwork-nvg-bloom);
  }
- body.nvg-selected-view.nvg-dual-view #breach3dCanvas{
+ body.nvg-selected-view.nvg-dual-view #breach3dCanvas,
+ body.nvg-selected-view.nvg-dark-view.nvg-dual-view #breach3dCanvas{
   filter:grayscale(.96) sepia(.14) hue-rotate(134deg) saturate(.76) brightness(var(--nvg-gain,1.48)) contrast(var(--nvg-contrast,.93)) url(#fieldwork-nvg-bloom);
  }
 }
@@ -4752,27 +4754,35 @@ body.nvg-selected-view::before{
 @media(prefers-reduced-motion:reduce),(prefers-contrast:more){
  body.nvg-selected-view::before,body.nvg-selected-view::after{animation:none}
  body.nvg-selected-view::before{display:none}
- body.nvg-selected-view #breachCanvas,body.nvg-selected-view #breach3dCanvas{transition:none}
+ body.nvg-selected-view #breachCanvas,body.nvg-selected-view #breach3dCanvas,
+ body.nvg-selected-view.nvg-dark-view #breach3dCanvas{transition:none}
 }
 @media(prefers-contrast:more){body.nvg-selected-view::after{display:none}}
 
 /* NV2: adaptive light-field gain; localized glow on mobile and desktop. */
-body.nvg-selected-view #breachCanvas{
+body.nvg-selected-view #breachCanvas,
+ body.nvg-selected-view.nvg-dark-view #breachCanvas{
  filter:grayscale(.84) sepia(.5) hue-rotate(59deg) saturate(1.12) brightness(var(--nvg-gain,1.28)) contrast(var(--nvg-contrast,1.02));
 }
-body.nvg-selected-view.nvg-dual-view #breachCanvas{
+body.nvg-selected-view.nvg-dual-view #breachCanvas,
+ body.nvg-selected-view.nvg-dark-view.nvg-dual-view #breachCanvas{
  filter:grayscale(.96) sepia(.14) hue-rotate(134deg) saturate(.76) brightness(var(--nvg-gain,1.34)) contrast(var(--nvg-contrast,1.02));
 }
 @media(max-width:899px),(pointer:coarse){
- body.nvg-selected-view #breach3dCanvas{
+ body.nvg-selected-view #breach3dCanvas,
+ body.nvg-selected-view.nvg-dark-view #breach3dCanvas{
   filter:grayscale(.84) sepia(.5) hue-rotate(59deg) saturate(1.12) brightness(var(--nvg-gain,1.28)) contrast(var(--nvg-contrast,1.02)) url(#fieldwork-nvg-mobile-bloom);
  }
- body.nvg-selected-view.nvg-dual-view #breach3dCanvas{
+ body.nvg-selected-view.nvg-dual-view #breach3dCanvas,
+ body.nvg-selected-view.nvg-dark-view.nvg-dual-view #breach3dCanvas{
   filter:grayscale(.96) sepia(.14) hue-rotate(134deg) saturate(.76) brightness(var(--nvg-gain,1.34)) contrast(var(--nvg-contrast,1.02)) url(#fieldwork-nvg-mobile-bloom);
  }
 }
 @media(prefers-reduced-motion:reduce),(prefers-contrast:more){
- body.nvg-selected-view #breach3dCanvas{filter:grayscale(.84) sepia(.5) hue-rotate(59deg) brightness(var(--nvg-gain,1.28)) contrast(var(--nvg-contrast,1.02))}
- body.nvg-selected-view.nvg-dual-view #breach3dCanvas{filter:grayscale(.96) sepia(.14) hue-rotate(134deg) brightness(var(--nvg-gain,1.34)) contrast(var(--nvg-contrast,1.02))}
+ body.nvg-selected-view #breach3dCanvas,
+ body.nvg-selected-view.nvg-dark-view #breach3dCanvas{filter:grayscale(.84) sepia(.5) hue-rotate(59deg) brightness(var(--nvg-gain,1.28)) contrast(var(--nvg-contrast,1.02))}
+ body.nvg-selected-view.nvg-dual-view #breach3dCanvas,
+ body.nvg-selected-view.nvg-dark-view.nvg-dual-view #breach3dCanvas{filter:grayscale(.96) sepia(.14) hue-rotate(134deg) brightness(var(--nvg-gain,1.34)) contrast(var(--nvg-contrast,1.02))}
 }
-@media(prefers-contrast:more){body.nvg-selected-view #breachCanvas,body.nvg-selected-view #breach3dCanvas{filter:none!important}}
+@media(prefers-contrast:more){body.nvg-selected-view #breachCanvas,body.nvg-selected-view #breach3dCanvas,
+ body.nvg-selected-view.nvg-dark-view #breach3dCanvas{filter:none!important}}
