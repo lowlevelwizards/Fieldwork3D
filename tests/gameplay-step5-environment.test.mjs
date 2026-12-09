@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {campaignEnvironment,environmentPower,freshQuickPower,prepareMissionEnvironment,initialEnvironmentLabel,operationEnvironmentLabel} from '../src/equipment-operation-environment.ts';
+import {campaignFixtureSwitches,campaignEnvironment,environmentPower,freshQuickPower,prepareMissionEnvironment,initialEnvironmentLabel,operationEnvironmentLabel} from '../src/equipment-operation-environment.ts';
 import {roomAwareLighting,daylightSources,ambientForPoint} from '../src/equipment-room-daylight.ts';
 import {roomContainsPoint,roomFloorPoint} from '../src/worldgen/room-footprint.ts';
 import {siteLightingTopology,planSiteLighting} from '../src/equipment-site-lighting.ts';
@@ -148,4 +148,29 @@ test('Step 5 campaign launch owns conditions, restart and film preserve initial 
   assert.equal(quick.sitePower.circuits['backup:emergency'],false);
   assert.equal(initialEnvironmentLabel(quick.lightingMode,quick.sitePower),'Night · Power outage');
  }finally{activateSite(null);}
+});
+
+
+test('OD2 campaign fixture profiles include full, mixed and dark sites without changing authored supply',()=>{
+ const template={...l1BaselineSite(),condition:'occupied'};
+ const env={mode:'night',power:'supplied'};
+ const records=Array.from({length:200},(_,seed)=>{
+  const site={...template,seed};const switches=campaignFixtureSwitches(site,env);
+  assert.deepEqual(switches,campaignFixtureSwitches(site,env));
+  return Object.entries(switches).filter(([id])=>id.startsWith('light:')).map(([,on])=>on);
+ });
+ assert.ok(records.some(r=>r.length&&r.every(Boolean)));
+ assert.ok(records.some(r=>r.some(Boolean)&&r.some(x=>!x)));
+ assert.ok(records.some(r=>r.length&&r.every(x=>!x)));
+ assert.ok(Object.values(campaignFixtureSwitches(template,{mode:'blackout',power:'outage'})).every(Boolean));
+});
+test('OD2 sealed interiors are nearly dark even in daytime, exterior apertures retain time-sensitive light',()=>{
+ const room={id:'r',kind:'room',tone:0,x:0,y:0,w:200,h:200};
+ const s={site:{rooms:[room]},sitePower:{ambientModel:'room-aware'},lightingMode:'day',windows:[]};
+ assert.ok(ambientForPoint(s,{x:100,y:100},.85)<.05);
+ assert.equal(daylightSources(s,.85).length,0);
+ s.windows=[{id:'w',x:0,y:100,width:60,vertical:true}];
+ const day=daylightSources(s,.85)[0];s.lightingMode='night';
+ const night=daylightSources(s,.10)[0];
+ assert.ok(day.intensity>night.intensity&&night.intensity>0);
 });

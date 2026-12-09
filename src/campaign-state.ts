@@ -658,12 +658,11 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   const progressed=performance?
    progressOperator(base,performance,r.outcome==='success'):null;
   if(progressed)gainedSkills.push(progressed.gains);
-  // Progression is the owner of skills/ammo. Its historical fallback
-  // subtracts another day from recovery; preserve this operation's already
-  // settled one-day passage and stronger verified medical prognosis.
+  // Progression owns skills/ammo; verified aftercare is the only recovery
+  // authority at settlement. Do not reapply its legacy stage-times-two fallback.
   const current=progressed?{
     ...progressed.operator,
-    recoveryDays:Math.max(base.recoveryDays,progressed.operator.recoveryDays)
+    recoveryDays:base.recoveryDays
   }:base;
   // The reporter's actual surviving magazines are already restored above,
   // before physical carrier validation. Legacy reports leave the kit alone.
