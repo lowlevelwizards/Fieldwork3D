@@ -140,6 +140,7 @@ export type CampaignReport={
  extractedIds?:string[];leftBehindIds?:string[];
  /** On-site Dispatch medical/support custody, distinct from physical extraction. */
  handedOverIds?:string[];
+ handoverCare?:import('./dispatch-handover-care.ts').HandoverCareReceipt[];
  deceasedIds?:string[];
  /** Local replay archive reference; film is stored separately in IndexedDB. */
  replayId?:string;

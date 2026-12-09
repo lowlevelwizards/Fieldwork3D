@@ -13,6 +13,7 @@ import {undoCampaignCarryGear,copyCampaignCarryLayout} from './campaign-state.ts
 import type {CampaignMode} from './breach-app-mode.ts';
 import {CampaignScreen} from './campaign-ui.ts';
 import {team,debrief,completeSceneHandover} from './breach-game.ts';
+import {handoverCareWarning} from './dispatch-handover-care.ts';
 import {requestWithdrawal,deployedTeam,requestIndividualExtraction,requestSceneHandover,sceneHandoverBlocker} from './breach-operation-outcomes.ts';
 import {installMissingPersonRecovery} from './breach-missing-recovery.ts';
 import {personnelMedicalCompetency} from './campaign-personnel.ts';
@@ -119,6 +120,7 @@ function recordCompletedOperation(){
     ...(stats.missingPersonRecovery?{
       missingRecoveredId:stats.missingPersonRecovery.operatorId,
       missingRecoveredBy:careerId(stats.missingPersonRecovery.carrierId)}:{}),
+    ...(state.handoverCare?{handoverCare:state.handoverCare}:{}),
     intelRecovered:stats.optionalIntel.recovered,
     recoveredEvidence:[
        ...recoveredIntelReceipts(state.optionalIntel,stats.optionalIntel.itemIds),
@@ -218,7 +220,7 @@ function recordCompletedOperation(){
   confirmingHandover=true;
   try{
    if(!await confirmFieldworkAction({title:'Hand over scene?',message:
-    'Support will assume responsibility for the secured scene, identified evidence and casualties. Unresolved custody and injuries remain in the report. You may continue searching instead.',confirmLabel:'HAND OVER SCENE'}))return;
+    'Support will assume responsibility for the secured scene and casualties. Unresolved custody and injuries remain in the report. You may continue searching instead.'+handoverCareWarning(state.operators),confirmLabel:'HAND OVER SCENE'}))return;
    if(config.getSession()!==state||config.isReplaying()||config.getMode()!=='mission'||!requestSceneHandover(state)){
     showFieldworkActionFeedback('HANDOVER UNAVAILABLE — SCENE STATE CHANGED');return;
    }

@@ -15,6 +15,7 @@ import {projectedTransportPatient} from './breach-transport-controls.ts';
 import {planAim} from './breach-plan-aim-commands.ts';
 import {planWait,planSync} from './breach-plan-utility-commands.ts';
 import {assembleSession} from './breach-session-factory.ts';
+import {suspectHandoverCare} from './dispatch-handover-care.ts';
 import {canConcludeWithdrawal,operationExitAuthorized,canHandOverScene,commitIndividualExtractions,commitTransportExtractions,commitCivilianExtractions,sceneHandoverBlocker,deployedTeam} from './breach-operation-outcomes.ts';
 import {observeOptionalIntel,beginOptionalIntelGather,collectProximityOptionalIntel,advanceOptionalIntel,updateEvidenceSupport,
  type OptionalIntelItem,type OptionalIntelGather,eligibleOptionalIntel}
@@ -474,6 +475,7 @@ export type Session=Omit<TacticalState,'operators'> & {
   manualCloseout?:boolean;
   handoverRequested?:boolean;
   handoverCompleted?:boolean;
+  handoverCare?:import('./dispatch-handover-care.ts').HandoverCareReceipt[];
   /** Player-requested organized withdrawal or post-objective closeout. */
   withdrawalRequested?:boolean;
   /** Set only after the actual GO-time physical extraction gate. */
@@ -1864,6 +1866,7 @@ export function completeSceneHandover(s:Session,allowPaused=false):boolean{
     notify(s,'HANDOVER UNAVAILABLE — '+(blocker??'CONTINUE OPERATION'));
     return false;
   }
+  s.handoverCare=suspectHandoverCare(s.operators);
   s.handoverCompleted=true;s.mission='done';s.phase='won';
   s.report=['OPERATION COMPLETE','SCENE HANDED OVER','SUPPORT ASSUMES RESPONSIBILITY'];
   notify(s,'SCENE HANDED OVER — OPERATION COMPLETE');

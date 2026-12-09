@@ -170,6 +170,7 @@ export function debrief(s:Session){
     civilianInjured,civilianDown,
     civilianPlayerInjured:attributable.injured,
     civilianPlayerDown:attributable.down,
+    untreatedHandoverDeaths:s.handoverCare?.filter(r=>r.outcome==='died-before-care').length??0,
     extracted:operationOutcome.extractedOperatorIds.length,
   },true);
   return {result:s.phase,operationOutcome,interventionCounts,
@@ -178,6 +179,7 @@ export function debrief(s:Session){
     suspectCloseout:{deceased:allSuspects.filter(e=>captureVitalStatus(e)==='deceased').length,
       unsecuredSurrenders:allSuspects.filter(e=>e.health>0&&e.surrendered&&!e.restrained).length,
       critical:allSuspects.filter(e=>captureVitalStatus(e)==='critical').length},
+    handoverCare:s.handoverCare??[],
     handoverCompleted:!!s.handoverCompleted,
     handedOverPersonnel:s.handoverCompleted?s.operators.filter(a=>a.side==='blue'&&a.deathAt==null).length:0,
     missingPersonRecovery,
