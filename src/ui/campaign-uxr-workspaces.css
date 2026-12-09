@@ -1092,17 +1092,11 @@
  * primary preparation sheet. The main studio/reassign row stays compact. */
 @media(max-width:640px){.campaign-cx-screen .campaign-person-integrated .campaign-person-actions{flex-wrap:nowrap}.campaign-cx-screen .campaign-person-integrated .campaign-person-actions>button.campaign-primary{flex:2}.campaign-cx-screen .campaign-person-integrated .campaign-person-actions>button{font-size:10px;min-height:44px}.campaign-cx-screen .campaign-person-integrated .campaign-person-care{margin:0}}
 
-/* OD-A: closed supporting disclosures form one compact touch-accessible
- * rail. Expanding a disclosure retains its entire content at full width. */
+/* Keep the tested compact Team layout. Secondary records remain in the
+ * disclosure stack; don't convert the native operator details to a grid. */
 @media(max-width:640px){
- .campaign-cx-screen .campaign-person-integrated[open]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:5px;row-gap:3px}
- .campaign-cx-screen .campaign-person-integrated[open]>:not(details),.campaign-cx-screen .campaign-person-integrated[open]>details[open]{grid-column:1/-1;min-width:0}
- .campaign-cx-screen .campaign-person-integrated[open]>details:not([open]){width:auto;min-width:0;margin:0}
- .campaign-cx-screen .campaign-person-integrated[open]>details>summary{min-height:44px;font-size:10px;line-height:1.15;white-space:normal;overflow-wrap:anywhere;padding:3px}
- .campaign-cx-screen .campaign-person-integrated[open]>details>summary::after{font-size:13px}
- .campaign-cx-screen .campaign-quick-kit{grid-template-columns:repeat(3,minmax(0,1fr))}
- .campaign-cx-screen .campaign-quick-kit>details>summary{min-height:44px;line-height:1.15;font-size:10px;overflow-wrap:anywhere}
- .campaign-cx-screen .campaign-quick-kit>details:not([open]){margin:0}
- .campaign-cx-screen .campaign-quick-kit-heading h3{margin:0 0 2px}
- .campaign-cx-screen .campaign-person-integrated .campaign-operator-equipment{margin:0;padding:0}
+ .campaign-cx-screen .campaign-person-integrated .campaign-person-actions{grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:4px}
+ .campaign-cx-screen .campaign-person-integrated .campaign-person-actions>button{margin:0;min-width:0;white-space:normal}
+ .campaign-cx-screen .campaign-personnel-workspace .campaign-uxr-slot-avatar{height:clamp(44px,7dvh,62px)}
+ .campaign-cx-screen .campaign-person-integrated .campaign-person-performance{margin:0}
 }
