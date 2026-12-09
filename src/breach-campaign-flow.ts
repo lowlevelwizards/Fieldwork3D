@@ -455,8 +455,12 @@ const campaignScreen=new CampaignScreen({
   if(!await confirmFieldworkAction({title:'Stand down for one day?',message:'The team will recover for one day. '+(emergency?emergency+' emergency response'+(emergency===1?'':'s')+' will expire. ':expiring.length?expiring.length+' assignment(s) will expire. ':'')+'No operation is completed or rewarded.',confirmLabel:'ADVANCE ONE DAY'}))return;
   applyVisibleCampaignAction(standDownCampaignDay,'One day elapsed · recovery advanced');
  },
- treat:(id)=>applyVisibleCampaignAction(c=>treatOperator(c,id),
-  'Treatment completed · recovery time reduced'),
+ treat:async(id)=>{
+  const before=model.campaign;if(!before)return;
+  if(before.rules?.template==='dispatch'&&!await confirmFieldworkAction({title:'Arrange follow-up care?',message:'90 CR in standard economy · reduces recovery by one day, once per injury episode. Does not erase lasting limitations.',confirmLabel:'ARRANGE CARE'}))return;
+  if(model.campaign!==before)return;
+  applyVisibleCampaignAction(c=>treatOperator(c,id),'Treatment completed · recovery time reduced');
+ },
  recruit:()=>applyVisibleCampaignAction(hireRecruit,'New operator joined the roster'),
  assignSlot:(slot,id)=>applyVisibleCampaignAction(
   c=>assignOperatorToSlot(c,slot,id),'Deployment squad updated'),
