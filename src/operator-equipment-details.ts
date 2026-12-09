@@ -116,7 +116,7 @@ export function createOperatorEquipmentDetails(medical:THREE.Mesh,
 export function updateOperatorEquipmentDetails(
  d:OperatorEquipmentDetails,slots:EquipmentLoadout['slots']|undefined,
  showFlashes?:boolean,showSmoke?:boolean){
- const chosen=slots?.utility??'utility-radio';
+ const chosen=slots?.utility==='utility-ir'?'utility-light':slots?.utility??'utility-radio';
  for(const [id,obj] of Object.entries(d.tools))obj.visible=chosen===id;
  d.medicalMark.visible=slots?.medical==='medical-basic'||
   slots?.medical==='medical-trauma'||!slots;

@@ -28,7 +28,7 @@ import {setSquadIllumination} from '../breach-tactical-control-commands.ts';
 import {issuedNightVision} from '../equipment-loadouts.ts';
 import {lightControlState} from '../equipment-weapon-light-ui.ts';
 import {nvgControlState,nvgOperational,nvgDarkPresentation,nvgPresentationGain} from '../equipment-night-vision.ts';
-import {actorLightingLevels} from '../equipment-sight-lighting.ts';
+import {actorLightingLevels,nightVisionLightingLevel} from '../equipment-sight-lighting.ts';
 import type {ViewMode} from '../breach-3d.ts';
 import {doorCenter,type Door,type Pt} from '../breach-core.ts';
 import {dispatchTacticalContextCommand} from '../breach-tactical-context-command.ts';
@@ -659,7 +659,7 @@ export function createTacticalHudController(
   document.body.classList.toggle('nvg-dark-view',!replaying&&!!opticActor&&nvgOperational(opticActor)&&
     nvgDarkPresentation(actorLightingLevels(state).get(opticActor.id),state.lightingMode));
   if(!replaying&&opticActor&&nvgOperational(opticActor)){
-    const gain=nvgPresentationGain(actorLightingLevels(state).get(opticActor.id),state.lightingMode,issuedNightVision(opticActor.equipment)==='dual-tube');
+    const gain=nvgPresentationGain(nightVisionLightingLevel(state,opticActor.id,true),state.lightingMode,issuedNightVision(opticActor.equipment)==='dual-tube');
     const style=document.body.style;
     const values={'--nvg-gain':gain.brightness.toFixed(2),'--nvg-contrast':gain.contrast.toFixed(2),'--nvg-noise':gain.noise.toFixed(2)};
     for(const [key,value] of Object.entries(values))if(style.getPropertyValue(key)!==value)style.setProperty(key,value);

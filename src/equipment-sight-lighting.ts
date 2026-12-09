@@ -9,7 +9,7 @@ import {planSiteLighting,emergencyLightPhase,type LightingMode,
  type SiteLightingProgram} from './equipment-site-lighting.ts';
 import {buildIlluminationBlockers,illuminationAt}
  from './equipment-light-field.ts';
-import {activeWeaponLightSources} from './equipment-portable-light-sources.ts';
+import {activeWeaponLightSources,activeInfraredSources} from './equipment-portable-light-sources.ts';
 import {ambientForPoint,daylightSources} from './equipment-room-daylight.ts';
 
 /** Always permits slow visual acquisition at close range in ambient darkness.
@@ -53,7 +53,7 @@ export function roomAwarePerception(illumination:number,optic:boolean|NightVisio
 
 type Snapshot={bucket:number;revision:number;mode:LightingMode;
  site:NonNullable<Session['site']>;powerRevision:number;illuminationRevision:number;
- levels:ReadonlyMap<string,number>};
+ levels:ReadonlyMap<string,number>;infrared:ReadonlyMap<string,number>};
 const snapshots=new WeakMap<Session,Snapshot>();
 const fixtures=new WeakMap<NonNullable<Session['site']>,
  Map<LightingMode,SiteLightingProgram>>();
@@ -99,12 +99,16 @@ export function actorLightingLevels(session:Session):ReadonlyMap<string,number>{
   ...activeWeaponLightSources(session.operators,session.doors,
    {cover:session.coverState,walls:site.walls})];
  const levels=new Map<string,number>();
+ const infrared=new Map<string,number>();
+ const irSources=power?.ambientModel==='room-aware'?activeInfraredSources(session.operators):[];
  for(const actor of session.operators){
   if(actor.health<=0)continue;
-  levels.set(actor.id,illuminationAt(actor.p,sources,blockers,ambientForPoint(session,actor.p,program.ambient)));
+  const visible=illuminationAt(actor.p,sources,blockers,ambientForPoint(session,actor.p,program.ambient));
+  levels.set(actor.id,visible);
+  if(irSources.length)infrared.set(actor.id,illuminationAt(actor.p,irSources,blockers,0));
  }
  snapshots.set(session,{site,bucket,revision:session.objectRevision,
-  mode:session.lightingMode,powerRevision,illuminationRevision,levels});
+  mode:session.lightingMode,powerRevision,illuminationRevision,levels,infrared});
  return levels;
 }
 
@@ -113,4 +117,10 @@ export function lowLightDispersion(level:number,optic:boolean|NightVisionModel,d
  const {gain}=roomAwarePerception(level,optic,distance);
  const range=Math.min(1,Math.max(0,distance)/280);
  return 1+(1-Math.min(1,gain))*(.18+range*.82);
+}
+
+/** IR contributes only when a caller already validated a deployed optic. */
+export function nightVisionLightingLevel(s:Session,id:string,optic:boolean|NightVisionModel):number{
+ const visible=actorLightingLevels(s).get(id)??1;
+ return optic?Math.min(1,visible+(snapshots.get(s)?.infrared.get(id)??0)):visible;
 }

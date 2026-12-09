@@ -24,7 +24,7 @@ import {sitePowerControls,currentControlState} from './equipment-site-power-cont
 import {weaponClearance} from './breach-weapon-clearance.ts';
 import {lightBeamBlockers,lightBeamFootprint,operatorLightBeam} from './equipment-weapon-light-beam.ts';
 import {sameWeaponConfiguration} from './equipment-weapon-assemblies.ts';
-import {operatorLightEmitting} from './equipment-weapon-light-operations.ts';
+import {visibleLightEmitting} from './equipment-weapon-light-operations.ts';
 import {confinedGroundRadius} from './breach-ground-geometry.ts';
 import {bloodMarkRadius} from './breach-blood-evidence.ts';
 import {impactFinishScale} from './rendering/breach-impact-finish-scale.ts';
@@ -458,7 +458,7 @@ function renderFixtureLighting2D(){
 }
 function renderWeaponLights2D(){
  const state=getState(),replaying=isReplaying();
- const active=state.operators.filter(a=>operatorLightEmitting(a));
+ const active=state.operators.filter(a=>visibleLightEmitting(a));
  if(!active.length)return;
  const world=sessionWorldGeometry(state);
  const tick=Math.floor(state.seconds*8),revision=world.revision;

@@ -1,5 +1,5 @@
 import {roomAwareLighting} from './equipment-room-daylight.ts';
-import {actorLightingLevels,lowLightDispersion} from './equipment-sight-lighting.ts';
+import {nightVisionLightingLevel,lowLightDispersion} from './equipment-sight-lighting.ts';
 import {nvgOperational} from './equipment-night-vision.ts';
 import {issuedNightVision} from './equipment-loadouts.ts';
 import {refreshCarriedBurden} from './equipment-carried-burden.ts';
@@ -165,7 +165,7 @@ export function createShotResolver(ports:ShotResolverPorts){
     weapon.optimalRange,secondaryWeapon?profile:undefined)*
     (sightClearance.carryOverride==='short'?
       1.30+Math.max(0,sightClearance.compression)*.38:1)*
-    (roomAwareLighting(s)?lowLightDispersion(actorLightingLevels(s).get(target.id)??1,nvgOperational(a)?issuedNightVision(a.equipment)??false:false,range):1);
+    (roomAwareLighting(s)?lowLightDispersion(nightVisionLightingLevel(s,target.id,nvgOperational(a)?issuedNightVision(a.equipment)??false:false),nvgOperational(a)?issuedNightVision(a.equipment)??false:false,range):1);
   const proposedYaw=shotYaw(a.weaponYaw,cone,random(s),random(s));
   const shotClearance=weaponClearance({x:a.p.x,z:a.p.y,heading:a.heading,
     weaponYaw:proposedYaw,shoulderOffset:a.aimSideOffset??0,sampleEjection:true,

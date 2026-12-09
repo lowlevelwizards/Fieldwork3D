@@ -103,6 +103,7 @@ export const EQUIPMENT_CATALOG:Readonly<Record<string,EquipmentDefinition>>={
   description:'Improves low-light recognition when deployed; requires a protective helmet and fitted shroud. Legacy utility issue; use dedicated night vision selection where available. No daylight bonus.'},
  'utility-light':{id:'utility-light',name:'Flashlight',category:'utility',slot:'utility',
   massKg:.22,bulk:0,capability:'light',description:'Portable body-directed light; independent of weapon compatibility.'},
+ 'utility-ir':{id:'utility-ir',name:'IR Illuminator',category:'utility',slot:'utility',massKg:.28,bulk:1,capability:'light',description:'Game-only infrared illumination: improves compatible active night vision; no visible light for unaided observers. Occupies the utility slot.'},
  'utility-radio':{id:'utility-radio',name:'Team Radio',category:'utility',slot:'utility',
   massKg:.48,bulk:1,capability:'radio',description:'Equipment representation only; no distinct radio gameplay capability is established.'},
  'utility-camera':{id:'utility-camera',name:'Inspection Camera',category:'utility',slot:'utility',
