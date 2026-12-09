@@ -10,7 +10,7 @@ import {casualtyCondition,stabilizationSummary} from './breach-casualty-status.t
 import {attributableCivilianHarm} from './breach-civilian-harm.ts';
 import {assessDispatchForce} from './dispatch-force-review.ts';
 import {captureVitalStatus} from './breach-capture-vitals.ts';
-import {deriveOperationOutcome,deployedTeam,EXTRACTION_RADIUS} from './breach-operation-outcomes.ts';
+import {deriveOperationOutcome,deployedTeam,EXTRACTION_RADIUS,sceneHandoverBlocker,sceneSecurityAssessment} from './breach-operation-outcomes.ts';
 import {verifiedMissingPersonRecovery} from './breach-missing-recovery.ts';
 import {optionalIntelRecovered} from './breach-optional-intel.ts';
 
@@ -65,7 +65,7 @@ function extractionProgress(s:Session):string|null{
 }
 export function missionText(s:Session){
  if(s.site?.training)return 'TRAINING · '+s.site.name+' · PRACTICE';
-  if(s.phase==='won')return s.handoverCompleted?'COMPLETE — SCENE HANDED OVER':'COMPLETE — OPERATION SUCCESS';
+  if(s.phase==='won')return s.handoverCompleted?(s.handoverUnresolvedThreats?'COMPLETE — INCOMPLETE SCENE SECURITY':'COMPLETE — SCENE HANDED OVER'):'COMPLETE — OPERATION SUCCESS';
   if(s.phase==='lost')return s.withdrawalCompleted?
     (s.mission==='extract'||s.mission==='done'?'SQUAD WITHDRAWN · OBJECTIVE SECURED':'SQUAD WITHDRAWN · OBJECTIVE INCOMPLETE'):'MISSION FAILED';
   if(s.handoverRequested)return 'HANDOVER REQUESTED · AWAITING CONFIRMATION';
@@ -89,7 +89,11 @@ export function missionText(s:Session){
     s.missionType==='capture'?
       'SECURE TARGET · CHECK VITALS · TREAT IF BLEEDING':
     'SECURE OBJECTIVE';
-  if(s.manualCloseout&&s.mission==='extract'&&!s.missingRecoveryTargetId)return 'OBJECTIVE SECURED · CONTINUE OR HAND OVER SCENE';
+  if(s.manualCloseout&&s.mission==='extract'&&!s.missingRecoveryTargetId){
+    const blocker=sceneHandoverBlocker(s,true);
+    if(blocker)return 'OBJECTIVE SECURED · '+blocker;
+    return 'OBJECTIVE SECURED · '+(sceneSecurityAssessment(s).surveyed?'SCENE SURVEYED':'SECURITY UNCONFIRMED')+' · HANDOVER AVAILABLE';
+  }
   return extractionProgress(s)??'RETURN TO EXTRACTION OUTSIDE';
 }
 export function debrief(s:Session){
