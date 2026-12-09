@@ -41,7 +41,7 @@ import {captureMissionStart,restoreMissionStartingTeam,siteForMissionRestart} fr
 import {BreachMissionController} from '../src/breach-mission-controller.ts';
 import {MissionRecorder} from '../src/breach-replay.ts';
 import {deployedTeam,requestIndividualExtraction,commitIndividualExtractions,deriveOperationOutcome} from '../src/breach-operation-outcomes.ts';
-import {applyCampaignRosterToSession} from '../src/breach-campaign-flow.ts';
+import {applyCampaignRosterToSession} from '../src/breach-campaign-deployment.ts';
 import {DEPLOYMENT_SLOTS} from '../src/breach-deployment-slots.ts';
 test('OD-A 1–8 deployment, restart, replay, extraction, settlement and saved career parity',()=>{
  let full={...newDispatchPilotCampaign(503),funds:4000};

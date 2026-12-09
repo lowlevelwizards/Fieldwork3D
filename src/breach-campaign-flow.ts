@@ -2,10 +2,9 @@ import {readinessFromDisclosedEnvironment} from './equipment-readiness.ts';
 /** Stage 10b: Campaign screen and transitions; authoritative state stays in host.
  * All Campaign actions continue using campaign-state and campaign-persistence.
  */
-import {initialArmorIntegrity} from './equipment-armor.ts';
-import {applyDeploymentInventory,limitDeployedFlashIssue,captureDeploymentInventory,applyCapturedDeploymentInventory,type DeploymentInventorySnapshot}
- from './equipment-deployment-snapshot.ts';
-import {allocateFlashSupply} from './equipment-supply.ts';
+import {captureDeploymentInventory} from './equipment-deployment-snapshot.ts';
+import {applyCampaignRosterToSession} from './breach-campaign-deployment.ts';
+export {applyCampaignRosterToSession} from './breach-campaign-deployment.ts';
 import {refillCampaignSquad} from './equipment-campaign-squad-refill.ts';
 import {replenishCampaignFieldPieces}
  from './equipment-campaign-field-stock.ts';
@@ -17,7 +16,6 @@ import {handoverCareWarning,civilianHandoverCare} from './dispatch-handover-care
 import {requestWithdrawal,deployedTeam,requestIndividualExtraction,requestSceneHandover,sceneHandoverBlocker,sceneSecurityAssessment} from './breach-operation-outcomes.ts';
 import {presentActor,presentCivilian} from './rendering/breach-3d-disclosure-presenter.ts';
 import {installMissingPersonRecovery} from './breach-missing-recovery.ts';
-import {personnelMedicalCompetency} from './campaign-personnel.ts';
 import type {OperationRecord} from './breach-operations.ts';
 import {loadOperationHistory,appendOperationHistory} from './breach-persistence.ts';
 import {careerEventsForOperation} from './campaign-history.ts';
@@ -606,38 +604,4 @@ export function campaignCarryPreflight(campaign:CampaignState):string|null{
   catch(error){return m.callsign+' · '+(error instanceof Error?error.message:String(error));}
  }
  return null;
-}
-export function applyCampaignRosterToSession(session:Session,campaign:CampaignState,carryMode?:'unified'):void{
- session.manualCloseout=campaign.rules?.template==='dispatch'&&!session.site?.training;
- const snapshots=new Map<string,DeploymentInventorySnapshot>();
- if(carryMode==='unified')for(const a of team(session)){
-  const m=tacticalSlotOperator(campaign,a.id);
-  if(m)snapshots.set(a.id,captureDeploymentInventory({...m,carryMode}));
- }
- for(const a of team(session)){
-  const m=tacticalSlotOperator(campaign,a.id);
-  if(m){
-   a.name=m.callsign;a.skills={...m.skills};a.weapon=m.weapon;
-   a.careerMedicalProficiency=personnelMedicalCompetency(m).proficiency;
-   a.appearanceSeed=m.appearanceSeed;
-   a.wardrobe=m.wardrobe;
-   const snapshot=snapshots.get(a.id);
-   if(snapshot)applyCapturedDeploymentInventory(a,snapshot);else applyDeploymentInventory(a,m);
-   const protection=initialArmorIntegrity(m.loadout);
-   a.armorIntegrity=Math.min(protection.torso,m.armorCondition.torso);
-   a.helmetIntegrity=Math.min(protection.head,m.armorCondition.head);
-   if(m.recoveryDays>0&&m.injuries>0){
-    a.injuryStage=Math.max(a.injuryStage,Math.min(2,m.injuries));
-    a.health=Math.min(a.health,4-a.injuryStage);
-   }
-  }
- }
- if(!session.started){
-  const squad=team(session);
-  const requested=squad.map(a=>a.flashCharges);
-  const issued=allocateFlashSupply(requested,campaign.supplies.flash,
-   requested.reduce((n,qty)=>n+qty,0));
-  squad.forEach((a,i)=>{limitDeployedFlashIssue(a,issued[i]);});
-  session.flashRemaining=issued.reduce((n,qty)=>n+qty,0);
- }
 }

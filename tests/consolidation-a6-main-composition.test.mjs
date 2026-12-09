@@ -137,12 +137,14 @@ test('A6 the existing world renderer owns ordered 2D layers and Bodycam isolatio
 });
 
 test('A6 Campaign roster hydration belongs to existing Campaign flow',()=>{
- const campaign=readFileSync(new URL('../src/breach-campaign-flow.ts',import.meta.url),'utf8');
+ const campaign=readFileSync(new URL('../src/breach-campaign-deployment.ts',import.meta.url),'utf8');
+ const bridge=readFileSync(new URL('../src/breach-campaign-flow.ts',import.meta.url),'utf8');
+ assert.match(bridge,/export \{applyCampaignRosterToSession\} from '\.\/breach-campaign-deployment\.ts'/);
  assert.match(source,/applyCampaignRosterToSession\(session,campaign\)/);
  assert.doesNotMatch(source,/const fitted=fitMagazineInventory/);
  assert.match(campaign,/export function applyCampaignRosterToSession\(/);
  assert.match(campaign,/allocateFlashSupply\(/);
- assert.match(campaign,/stageMagazines\(/);
+ assert.match(campaign,/applyDeploymentInventory\(/);
 });
 
 test('A6 briefing dossier construction is owned by mission-screens view',()=>{
