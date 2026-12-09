@@ -2541,10 +2541,11 @@ function stepFlashbangs(s:Session,h:number){
 function resolveCloseContact(s:Session){
   for(let i=0;i<s.operators.length;i++){
     const a=s.operators[i];
-    if(a.health<=0||a.surrendered||s.seconds-a.lastBashAt<2.2)continue;
+    if(!activeCombatant(a)||s.seconds-a.lastBashAt<2.2||
+       (a.doorStunUntil??0)>s.seconds||a.reload>0||a.traversal||a.treatmentActive||a.carryingId)continue;
     for(let j=0;j<s.operators.length;j++){
       const b=s.operators[j];
-      if(b===a||b.side===a.side||b.health<=0||b.surrendered||
+      if(b===a||b.side===a.side||!activeCombatant(b)||
         s.seconds-b.lastBashAt<.9)continue;
       const gap=d(a.p,b.p);
       // The full 8-unit body capsules usually stop before the old 17-unit
@@ -2572,6 +2573,8 @@ function resolveCloseContact(s:Session){
       b.doorStunUntil=Math.max(b.doorStunUntil??0,s.seconds+.48);
       b.stability=Math.max(0,b.stability-.3);
       b.suppression=Math.min(1,b.suppression+.6);
+      // Physical interruption informs existing morale, never health.
+      if(b.side==='red')b.morale=Math.max(0,b.morale-.12);
       b.velocity=0;b.nav=[];
       a.velocity=0;a.recoil=Math.min(.9,a.recoil+.12);
       notify(s,a.name+' PUSHED '+b.name);
