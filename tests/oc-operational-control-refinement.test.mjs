@@ -48,3 +48,13 @@ test('OC unresolved threats reduce Dispatch grade after score cap',()=>{
  assert.equal(good.score-bad.score,20);
  assert.ok(bad.scoreComponents.some(c=>c.label==='INCOMPLETE SCENE SECURITY'&&c.amount===-20));
 });
+
+import {resolveTacticalPick} from '../src/ui/tactical-target-resolver.ts';
+test('OC repeated taps cycle only overlapping directly visible people',()=>{
+ const a={kind:'person',personId:'a',distancePx:2,corePx:20};
+ const b={kind:'person',personId:'b',distancePx:3,corePx:20};
+ const remote={kind:'person',personId:'remote',distancePx:16,corePx:20};
+ assert.equal(resolveTacticalPick([a,b,remote],'rook').personId,'a');
+ assert.equal(resolveTacticalPick([a,b,remote],'rook','a').personId,'b');
+ assert.equal(resolveTacticalPick([a,b,remote],'rook','b').personId,'a');
+});
