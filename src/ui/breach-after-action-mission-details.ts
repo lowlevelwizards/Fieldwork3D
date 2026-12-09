@@ -85,6 +85,7 @@ export function renderStructuredMissionDetails(input:{
    ['DECEASED',String(stats.suspectCloseout.deceased)],
    ['SURRENDERED, NOT RESTRAINED',String(stats.suspectCloseout.unsecuredSurrenders)],
    ['CRITICAL',String(stats.suspectCloseout.critical)],
+   ['UNRESOLVED THREATS AT HANDOVER',String(stats.handoverUnresolvedThreats??0)],
     ...(stats.handoverCare?.length?[
       ['MEDICAL RESPONSE',String(stats.handoverCare.filter(r=>r.custody!=='civilian'&&(r.outcome==='medical-care'||r.outcome==='emergency-care')).length)],
       ['DIED BEFORE SUPPORT CARE',String(stats.handoverCare.filter(r=>r.custody!=='civilian'&&r.outcome==='died-before-care').length)]
