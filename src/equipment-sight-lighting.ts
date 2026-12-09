@@ -5,11 +5,11 @@ import {windowCoveringSightSegments} from './breach-window-covering-optics.ts';
  */
 import type {NightVisionModel} from './equipment-loadouts.ts';
 import type {Session} from './breach-game.ts';
-import {planSiteLighting,type LightingMode,
+import {planSiteLighting,emergencyLightPhase,type LightingMode,
  type SiteLightingProgram} from './equipment-site-lighting.ts';
 import {buildIlluminationBlockers,illuminationAt}
  from './equipment-light-field.ts';
-import {activeWeaponLightSources} from './equipment-portable-light-sources.ts';
+import {activeWeaponLightSources,activeInfraredSources} from './equipment-portable-light-sources.ts';
 import {ambientForPoint,daylightSources} from './equipment-room-daylight.ts';
 
 /** Always permits slow visual acquisition at close range in ambient darkness.
@@ -53,12 +53,12 @@ export function roomAwarePerception(illumination:number,optic:boolean|NightVisio
 
 type Snapshot={bucket:number;revision:number;mode:LightingMode;
  site:NonNullable<Session['site']>;powerRevision:number;illuminationRevision:number;
- levels:ReadonlyMap<string,number>};
+ levels:ReadonlyMap<string,number>;infrared:ReadonlyMap<string,number>};
 const snapshots=new WeakMap<Session,Snapshot>();
 const fixtures=new WeakMap<NonNullable<Session['site']>,
  Map<LightingMode,SiteLightingProgram>>();
 const poweredPrograms=new WeakMap<Session,{site:NonNullable<Session['site']>;
- mode:LightingMode;revision:number;power:Session['sitePower'];program:SiteLightingProgram}>();
+ mode:LightingMode;revision:number;phase:number;power:Session['sitePower'];program:SiteLightingProgram}>();
 const NO_LEVELS:ReadonlyMap<string,number>=new Map();
 /** Shares one eight-Hz field sample across every observer/subject pairing. */
 export function actorLightingLevels(session:Session):ReadonlyMap<string,number>{
@@ -77,12 +77,13 @@ export function actorLightingLevels(session:Session):ReadonlyMap<string,number>{
  let program:SiteLightingProgram;
  if(power){
   const dynamic=poweredPrograms.get(session);
+  const phase=emergencyLightPhase(power,session.seconds);
   if(dynamic&&dynamic.site===site&&dynamic.mode===session.lightingMode&&
-   dynamic.revision===powerRevision&&dynamic.power===power)program=dynamic.program;
+   dynamic.revision===powerRevision&&dynamic.phase===phase&&dynamic.power===power)program=dynamic.program;
   else{
-   program=planSiteLighting(site,session.lightingMode,power);
+   program=planSiteLighting(site,session.lightingMode,power,session.seconds);
    poweredPrograms.set(session,{site,mode:session.lightingMode,
-    revision:powerRevision,power,program});
+    revision:powerRevision,phase,power,program});
   }
  }else{
   let modes=fixtures.get(site);
@@ -98,11 +99,28 @@ export function actorLightingLevels(session:Session):ReadonlyMap<string,number>{
   ...activeWeaponLightSources(session.operators,session.doors,
    {cover:session.coverState,walls:site.walls})];
  const levels=new Map<string,number>();
+ const infrared=new Map<string,number>();
+ const irSources=power?.ambientModel==='room-aware'?activeInfraredSources(session.operators):[];
  for(const actor of session.operators){
   if(actor.health<=0)continue;
-  levels.set(actor.id,illuminationAt(actor.p,sources,blockers,ambientForPoint(session,actor.p,program.ambient)));
+  const visible=illuminationAt(actor.p,sources,blockers,ambientForPoint(session,actor.p,program.ambient));
+  levels.set(actor.id,visible);
+  if(irSources.length)infrared.set(actor.id,illuminationAt(actor.p,irSources,blockers,0));
  }
  snapshots.set(session,{site,bucket,revision:session.objectRevision,
-  mode:session.lightingMode,powerRevision,illuminationRevision,levels});
+  mode:session.lightingMode,powerRevision,illuminationRevision,levels,infrared});
  return levels;
+}
+
+/** Fictional game dispersion scaling; no extra random draws or sight permission. */
+export function lowLightDispersion(level:number,optic:boolean|NightVisionModel,distance:number):number{
+ const {gain}=roomAwarePerception(level,optic,distance);
+ const range=Math.min(1,Math.max(0,distance)/280);
+ return 1+(1-Math.min(1,gain))*(.18+range*.82);
+}
+
+/** IR contributes only when a caller already validated a deployed optic. */
+export function nightVisionLightingLevel(s:Session,id:string,optic:boolean|NightVisionModel,visibleSample?:number):number{
+ const visible=visibleSample??actorLightingLevels(s).get(id)??1;
+ return optic?Math.min(1,visible+(snapshots.get(s)?.infrared.get(id)??0)):visible;
 }

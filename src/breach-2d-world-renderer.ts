@@ -1,3 +1,4 @@
+import {nvgOperational} from './equipment-night-vision.ts';
 import {windowCoveringSightSegments,windowCoveringOpticalStrips,sessionCoveringOptics} from './breach-window-covering-optics.ts';
 /** Owns floor, architecture, physical light and decal drawing.
  * Only reads live or historically disclosed presentation state.
@@ -24,7 +25,7 @@ import {sitePowerControls,currentControlState} from './equipment-site-power-cont
 import {weaponClearance} from './breach-weapon-clearance.ts';
 import {lightBeamBlockers,lightBeamFootprint,operatorLightBeam} from './equipment-weapon-light-beam.ts';
 import {sameWeaponConfiguration} from './equipment-weapon-assemblies.ts';
-import {operatorLightEmitting} from './equipment-weapon-light-operations.ts';
+import {visibleLightEmitting,infraredLightEmitting} from './equipment-weapon-light-operations.ts';
 import {confinedGroundRadius} from './breach-ground-geometry.ts';
 import {bloodMarkRadius} from './breach-blood-evidence.ts';
 import {impactFinishScale} from './rendering/breach-impact-finish-scale.ts';
@@ -41,13 +42,14 @@ export type World2DDrawing={
  line:(a:Pt,b:Pt,color:string,width:number)=>void;
  circle:(x:number,y:number,r:number,color:string)=>void;
  getState:()=>Session;
+ getSelected?:()=>string;
  isReplaying:()=>boolean;
  getDoorFocusId:()=>string|null;
  replayKnowledge:ReplayKnowledgeController;
  replayPlayback:ReplayPlaybackController;
 };
 export function createBreach2DWorldRenderer({
- draw,rect,line,circle,getState,isReplaying,getDoorFocusId,
+ draw,rect,line,circle,getState,getSelected,isReplaying,getDoorFocusId,
  replayKnowledge,replayPlayback
 }:World2DDrawing){
 const controlDiscoveryCache=new WeakMap<Session,{site:NonNullable<Session['site']>;
@@ -431,9 +433,10 @@ function renderFixtureLighting2D(){
    if(!gradient){
     gradient=draw.createRadialGradient(f.p.x,f.p.y,0,
      f.p.x,f.p.y,f.range);
-    const weight=f.intensity*(f.status==='backup'?.27:.35);
+    const weight=Math.min(.92,f.intensity*(f.status==='backup'?.65:.82));
     gradient.addColorStop(0,'rgba('+rgb+','+weight.toFixed(3)+')');
-    gradient.addColorStop(.42,'rgba('+rgb+','+(weight*.32).toFixed(3)+')');
+    gradient.addColorStop(.13,'rgba('+rgb+','+(weight*.78).toFixed(3)+')');
+    gradient.addColorStop(.42,'rgba('+rgb+','+(weight*.34).toFixed(3)+')');
     gradient.addColorStop(1,'rgba('+rgb+',0)');
     fixtureGradientCache!.gradients.set(f.id,gradient);
    }
@@ -457,7 +460,8 @@ function renderFixtureLighting2D(){
 }
 function renderWeaponLights2D(){
  const state=getState(),replaying=isReplaying();
- const active=state.operators.filter(a=>operatorLightEmitting(a));
+ const opticView=!replaying&&nvgOperational(state.operators.find(a=>a.id===getSelected?.()&&a.side==='blue'));
+ const active=state.operators.filter(a=>visibleLightEmitting(a)||opticView&&infraredLightEmitting(a));
  if(!active.length)return;
  const world=sessionWorldGeometry(state);
  const tick=Math.floor(state.seconds*8),revision=world.revision;

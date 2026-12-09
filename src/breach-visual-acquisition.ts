@@ -4,11 +4,11 @@
  */
 import {angleDifference,length,targetAngle} from './breach-plan.ts';
 import {visualGain,advanceSight,identificationRate} from './breach-visual-perception.ts';
-import {actorLightingLevels,observerLightVisibilityGain,roomAwarePerception} from './equipment-sight-lighting.ts';
+import {actorLightingLevels,observerLightVisibilityGain,roomAwarePerception,nightVisionLightingLevel} from './equipment-sight-lighting.ts';
 import {issuedNightVision} from './equipment-loadouts.ts';
 import {nvgOperational} from './equipment-night-vision.ts';
 import {roomAwareLighting} from './equipment-room-daylight.ts';
-import {operatorLightEmitting} from './equipment-weapon-light-operations.ts';
+import {visibleLightEmitting} from './equipment-weapon-light-operations.ts';
 import {perceptualReadiness} from './breach-encounter-readiness.ts';
 import {addObservation,visibleObservation} from './breach-awareness.ts';
 import type {Session,TeamActor} from './breach-game.ts';
@@ -33,12 +33,12 @@ export function advanceActorSightProgress(s:Session,dt:number,geometricallyVisib
    // Never add a ray just to decide if this is detectable vs identified.
    const range=visible?d(observer.p,subject.p):0;
    const level=visible?(lighting??(lighting=actorLightingLevels(s))).get(subject.id)??1:1;
-   const perception=visible&&modernOptics?roomAwarePerception(level,optic,range):null;
+   const perception=visible&&modernOptics?roomAwarePerception(optic?nightVisionLightingLevel(s,subject.id,optic,level):level,optic,range):null;
    const signal=visible?visualGain(range,
     angleDifference(observer.heading,angle(observer.p,subject.p)),
     subject.velocity>10,subject.posture==='crouch')*
     (perception?.gain??observerLightVisibilityGain(level,optic))*
-    (subject.weaponLightOn&&operatorLightEmitting(subject)?1.18:1)*
+    (subject.weaponLightOn&&visibleLightEmitting(subject)?1.18:1)*
     (observer.side==='red'?perceptualReadiness(
       observer.encounterReadiness??'attentive'):1):0;
    const old=observer.awareness.visualProgress[subject.id]??0;

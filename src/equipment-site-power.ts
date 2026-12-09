@@ -17,6 +17,8 @@ export type SitePowerState={
  mode:LightingMode;
  /** Optional modern deployment model. Old saves and authored trials retain legacy ambient. */
  ambientModel?:'room-aware';
+ /** Authored alarm mode; absent on historical sessions. */
+ emergencyPattern?:'steady'|'intermittent';
  revision:number;
  circuits:Record<SitePowerCircuit,boolean>;
  /** Includes dark fixtures; missing entries from old saves default ON. */
@@ -56,6 +58,7 @@ export function copySitePowerState(state:SitePowerState|undefined){
  return state?{
   mode:state.mode,revision:state.revision,
   ...(state.ambientModel?{ambientModel:state.ambientModel}:{}),
+  ...(state.emergencyPattern?{emergencyPattern:state.emergencyPattern}:{}),
   circuits:{...state.circuits},switches:{...state.switches}
  }:undefined;
 }

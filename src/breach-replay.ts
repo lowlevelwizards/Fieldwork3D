@@ -347,7 +347,8 @@ export function snapshot(s:Session,seenGround?:string[],
     objectRevision:s.objectRevision,
     sitePower:unchangedWorld?.sitePower?.revision===s.sitePower?.revision&&
       unchangedWorld?.sitePower?.mode===s.sitePower?.mode&&
-      unchangedWorld?.sitePower?.ambientModel===s.sitePower?.ambientModel?
+      unchangedWorld?.sitePower?.ambientModel===s.sitePower?.ambientModel&&
+      unchangedWorld?.sitePower?.emergencyPattern===s.sitePower?.emergencyPattern?
       unchangedWorld?.sitePower:copySitePowerState(s.sitePower),
     // Replay already shares these immutable samples until objectRevision moves.
     // Avoid allocating copies just to throw them away in capture().

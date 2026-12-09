@@ -1,3 +1,4 @@
+import {nvgOperational} from './equipment-night-vision.ts';
 import {personnelPassPose} from './breach-personnel-yield.ts';
 import {presentCivilian} from './rendering/breach-3d-disclosure-presenter.ts';
 import {syncWindowCoveringVisual,windowCoveringVisualForParent} from './rendering/window-covering-visual.ts';
@@ -125,7 +126,7 @@ import {weaponClearance} from './breach-weapon-clearance.ts';
 import {handlingIntentForMovement,teammateAheadProjectedOffset}
   from './breach-handling-context.ts';
 import {resolveWeaponAssembly} from './equipment-weapon-assemblies.ts';
-import {operatorLightEmitting} from './equipment-weapon-light-operations.ts';
+import {visibleLightEmitting,infraredLightEmitting} from './equipment-weapon-light-operations.ts';
 import {lightBeamBlockers,lightBeamFootprint,operatorLightBeam,LIGHT_BEAM_SAMPLES}
  from './equipment-weapon-light-beam.ts';
 import {type Site,type Room,type WideOpening} from './breach-site.ts';
@@ -2945,7 +2946,7 @@ export class TacticalScene3D{
         threatRange,friendlyNear:friendlyAhead,
         friendlyAhead:actuallyAhead,handlingIntent
       },s.doors,s.coverState,sessionWorldGeometry(s).walls,nearbyAllies);
-      const lightOn=operatorLightEmitting(actor)&&object.root.visible;
+      const lightOn=(visibleLightEmitting(actor)||!replay&&!replayDisclosurePolicy&&nvgOperational(selectedActor)&&infraredLightEmitting(actor))&&object.root.visible;
       object.beam.visible=lightOn;
       if(lightOn){
        const tick=Math.floor(s.seconds*8),siteSeed=s.site?.seed??-1;

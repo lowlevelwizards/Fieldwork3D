@@ -6,22 +6,24 @@ import {siteLightingTopology,type LightingMode} from './equipment-site-lighting.
 import {createSitePowerState,type SitePowerState} from './equipment-site-power.ts';
 import {encounterRng} from './worldgen/encounter-rng.ts';
 
-export type OperationEnvironment={mode:LightingMode;power:'supplied'|'partial'|'outage'|'backup'};
+export type OperationEnvironment={mode:LightingMode;power:'supplied'|'partial'|'outage'|'backup';blackoutIntent?:'defender';emergencyPattern?:'steady'|'intermittent'};
 export function campaignEnvironment(seed:number,
  context?:'military'|'survival'|'civilian'):OperationEnvironment{
  const time=encounterRng(seed,1051)(),supply=encounterRng(seed,1052)();
  const night=context==='survival'?.48:context==='military'?.43:.31;
  const mode:LightingMode=time<night?'night':time<night+.21?'evening':'day';
  const failure=context==='survival'?.32:context==='military'?.23:.17;
- if(supply>=failure)return {mode,power:'supplied'};
+ const deliberate=encounterRng(seed,1055)()<(context==='military'?.18:context==='survival'?.08:.07);
+ if(supply>=failure)return {mode,power:'supplied',...(deliberate?{blackoutIntent:'defender' as const}:{})};
  if(supply>=failure*.55)return {mode,power:'partial'};
  const backup=supply>=failure*.24;
  return {mode:mode==='night'?(backup?'emergency':'blackout'):mode,
-  power:backup?'backup':'outage'};
+  power:backup?'backup':'outage',...(backup?{emergencyPattern:encounterRng(seed,1056)()<.35?'intermittent' as const:'steady' as const}:{})};
 }
 export function environmentPower(site:Site,environment:OperationEnvironment):SitePowerState{
  const state=createSitePowerState(site,environment.mode);
  state.ambientModel='room-aware';
+ if(environment.emergencyPattern)state.emergencyPattern=environment.emergencyPattern;
  const {power}=environment;
  state.circuits={
   'mains:0':power==='supplied'||power==='partial'&&site.seed%2===0,
@@ -62,6 +64,7 @@ export function campaignFixtureSwitches(site:Site,environment:OperationEnvironme
  const rooms=new Map(site.rooms.map(r=>[r.id,r]));
  return Object.fromEntries(fixtures.map(f=>{
   if(environment.power==='outage'||environment.power==='backup'||f.kind==='street')return [f.id,true];
+  if(environment.blackoutIntent==='defender')return [f.id,false];
   if(allOn)return [f.id,true];
   if(allOff)return [f.id,false];
   const room=rooms.get(f.roomId);

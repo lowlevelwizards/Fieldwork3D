@@ -10,10 +10,10 @@ export const DAYLIGHT_SOURCE_CAP=12;
 export const roomAwareLighting=(s:Session)=>s.sitePower?.ambientModel==='room-aware';
 /** Restrained floor cue shared by the two tactical views. It is not fog. */
 export function roomShadeOpacity(mode:LightingMode):number{
- return mode==='day'?.48:mode==='evening'?.36:.12;
+ return mode==='day'?.78:mode==='evening'?.66:.48;
 }
 export function enclosedAmbient(ambient:number):number{
- return Math.min(ambient,.008+ambient*.035);
+ return Math.min(ambient,.0015+ambient*.003);
 }
 export function ambientForPoint(s:Session,p:Pt,ambient:number):number{
  if(!roomAwareLighting(s)||!s.site)return ambient;
@@ -43,6 +43,20 @@ export function daylightSources(s:Session,ambient:number):DaylightSource[]{
    heading:Math.atan2(inward.y-w.y,inward.x-w.x),halfAngle:Math.PI*.49,
    range:Math.max(65,Math.min(165,w.width*2.2)),
    intensity:ambient*(night?.42:.88)*transmission,enabled:true});
+ }
+ // A genuinely open exterior aperture admits the same bounded daylight.
+ for(const door of s.doors??[]){
+  if(result.length>=DAYLIGHT_SOURCE_CAP)break;
+  const opening=door.openFraction??(door.open?1:0);
+  if(opening<.2)continue;
+  const mid={x:(door.a.x+door.b.x)/2,y:(door.a.y+door.b.y)/2};
+  const length=Math.hypot(door.b.x-door.a.x,door.b.y-door.a.y);if(length<1)continue;
+  const dx=-(door.b.y-door.a.y)*5/length,dy=(door.b.x-door.a.x)*5/length;
+  const a={x:mid.x+dx,y:mid.y+dy},b={x:mid.x-dx,y:mid.y-dy};
+  const ra=s.site.rooms.find(room=>roomContainsPoint(room,a)),rb=s.site.rooms.find(room=>roomContainsPoint(room,b));
+  if(!!ra===!!rb)continue;
+  const inward=ra?a:b,room=(ra??rb)!;
+  result.push({id:'daylight:door:'+door.id,roomId:room.id,p:inward,heading:Math.atan2(inward.y-mid.y,inward.x-mid.x),halfAngle:Math.PI*.40,range:Math.max(50,Math.min(145,length*2.4)),intensity:ambient*(night?.30:.70)*opening,enabled:true});
  }
  return result;
 }
