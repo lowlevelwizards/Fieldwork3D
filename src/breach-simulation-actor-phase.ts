@@ -75,9 +75,11 @@ export function advanceSimulationActors(s:Session,h:number,
         }
       }
       // Nearby members of the same encounter group can steady resolve.
-      // Do not pay an extra ally scan every tick for calm defenders.
+      // Dispatch contextual submission is opt-in through the existing mode
+      // flag. Other modes retain the established combat/withdrawal policy;
+      // the explicit command remains available in every supported mode.
       let perceived=false;
-      for(const id in a.awareness.visualProgress)
+      if(s.manualCloseout)for(const id in a.awareness.visualProgress)
         if(confirmedSight(a.awareness.visualProgress[id])){perceived=true;break;}
       const peerSupport=!perceived&&(a.suppression>.25||a.morale<.65)?
         countNearbyEnemyAllies(a,(groupPeers??=enemyPeersByGroup(s.operators)).get(a.encounterGroupId)??noFallen,
