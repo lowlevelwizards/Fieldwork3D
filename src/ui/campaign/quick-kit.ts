@@ -7,8 +7,8 @@ import {createShieldEquipmentChoices} from '../shield-equipment-choices.ts';
 import type {ShieldModel} from '../../equipment-shields.ts';
 /** Quick preparation is a projection of the existing campaign inventory.
  * No alternate inventory, purchase path or appearance draft. */
-import {equipCampaignGear,equipCampaignFieldInventory,equipCampaignShield,equipCampaignNightVision,equipCampaignWeaponAttachment,purchaseAndEquipWeaponAttachment,type CampaignState,type CampaignOperator} from '../../campaign-state.ts';
-import {catalogWeaponIssueOptions,ownedCatalogWeaponName} from '../../campaign-weapon-procurement.ts';
+import {equipCampaignGear,equipCampaignFieldInventory,equipCampaignShield,equipCampaignNightVision,equipCampaignWeaponAttachment,purchaseAndEquipWeaponAttachment,purchaseAndEquipCatalogWeapon,type CampaignState,type CampaignOperator} from '../../campaign-state.ts';
+import {catalogWeaponIssueOptions,catalogWeaponOfferings,ownedCatalogWeaponName} from '../../campaign-weapon-procurement.ts';
 import {matchingFamilyPreset} from '../../equipment-weapon-families.ts';
 import {itemsForSlot,itemDefinition} from '../../equipment-catalog.ts';
 import {operationalFieldItems,fieldItemEligible} from '../utility-preparation.ts';
@@ -24,12 +24,14 @@ import {kitMedicalSupplies,medicalSupplyCount,MEDICAL_SUPPLY_DEFINITIONS,type Fi
 import {armorGameplayProfile} from '../../equipment-armor.ts';
 import {fittedWeaponLight} from '../../equipment-weapon-light-operations.ts';
 import {nvgMounted} from '../../equipment-night-vision.ts';
+import {confirmFieldworkAction} from '../fieldwork-controls.ts';
 import {fieldworkSelect} from '../fieldwork-select.ts';
 import {uiNode as node} from '../dom-elements.ts';
 
 type QuickKitActions={
  carryMode?:'unified';
  equipCatalogWeapon:(id:string,serial:string)=>void;
+ purchaseEquipCatalogWeapon?:(id:string,presetId:string)=>void;
  equipGear:(id:string,slot:LoadoutSlot,item:string)=>void;
  equipFieldInventory:(id:string,inventory:FieldInventory)=>void;
  applyRoleRecipe?:(id:string,role:EquipmentRoleRecipe)=>void;
@@ -100,8 +102,13 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
    .filter(w=>w.serialId!==equipped.value)
    .map(w=>({value:w.serialId,label:w.name,
     hint:equipmentRoleHint(w.platform)+' · #'+(w.serialId.split(':').at(-1)??w.serialId)+' · '+w.condition+'% condition'+
-     (w.enabled?' · Refill ammunition after issue':' · Unavailable for issue'),disabled:!w.enabled}))],
-  onChange:serialId=>actions.equipCatalogWeapon(p.id,serialId)
+     (w.enabled?' · Refill ammunition after issue':' · Unavailable for issue'),disabled:!w.enabled})),...(actions.purchaseEquipCatalogWeapon?catalogWeaponOfferings(c).filter(q=>q.canPurchase&&q.stock===0&&purchaseAndEquipCatalogWeapon(c,p.id,q.presetId)!==c).map(q=>({value:'purchase:'+q.presetId,label:q.name+' · '+q.priceLabel,hint:'Buy & equip · '+equipmentRoleHint(q.weapon)+' · ammunition issued separately'})):[])],
+  onChange:async serialId=>{
+   if(!serialId.startsWith('purchase:')){actions.equipCatalogWeapon(p.id,serialId);return;}
+   const presetId=serialId.slice('purchase:'.length);const quote=catalogWeaponOfferings(c).find(q=>q.presetId===presetId);
+   if(!quote||!actions.purchaseEquipCatalogWeapon)return;
+   if(await confirmFieldworkAction({title:'Buy and equip '+quote.name+'?',message:quote.priceLabel+' · Replaces the currently issued weapon; refill ammunition separately.',confirmLabel:'BUY & EQUIP'}))actions.purchaseEquipCatalogWeapon(p.id,presetId);
+  }
  }));
  const secondary=p.loadout.secondary;
  const sidearmId=secondary?.weapon??'none';
@@ -157,9 +164,9 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
     {value:'light-compact',label:'Compact flashlight',hint:fitted?'Equipped':purchased===c?'Unavailable · mount, catalog, funds or stock limit':acquire?'Buy and fit · '+price+' CR':'Fit from HQ stock',
      disabled:current!=='light-compact'&&purchased===c}
    ],
-   onChange:value=>{
+   onChange:async value=>{
     const buying=value==='light-compact'&&acquire;
-    if(buying&&!window.confirm('Buy and fit compact flashlight for '+price+' CR?'))return;
+    if(buying&&!await confirmFieldworkAction({title:'Buy compact flashlight?',message:price+' CR · Fit to current weapon.',confirmLabel:'BUY & FIT'}))return;
     actions.equipAttachment?.(p.id,'light',value,buying);
    }
   }));
@@ -210,8 +217,8 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
    const action=node('button','campaign-quick-kit-refill',buy?'BUY & FIT · '+Math.max(0,c.funds-next.funds)+' CR':'FIT FROM HQ');
    action.type='button';action.disabled=locked;
    action.setAttribute('aria-label',(buy?'Buy and fit':'Fit')+' compact flashlight for '+p.callsign+(buy?' · '+Math.max(0,c.funds-next.funds)+' CR':''));
-   action.addEventListener('click',()=>{
-    if(buy&&!window.confirm('Buy and fit compact flashlight for '+Math.max(0,c.funds-next.funds)+' CR?'))return;
+   action.addEventListener('click',async()=>{
+    if(buy&&!await confirmFieldworkAction({title:'Buy compact flashlight?',message:Math.max(0,c.funds-next.funds)+' CR · Fit to current weapon.',confirmLabel:'BUY & FIT'}))return;
     actions.equipAttachment?.(p.id,'light','light-compact',buy);
    });
    recommendation.append(copy,action);root.append(recommendation);

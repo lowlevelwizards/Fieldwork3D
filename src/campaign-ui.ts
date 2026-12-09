@@ -114,6 +114,7 @@ export type CampaignHandlers={
  recruit:()=>void;assignSlot:(slot:number,id:string)=>void;removeDeploymentMember?:(id:string)=>void;
  buyCatalogWeapon:(presetId:string)=>void;
  equipCatalogWeapon:(id:string,serialId:string)=>void;
+ purchaseEquipCatalogWeapon?:(id:string,presetId:string)=>void;
  serviceShield?:(id:string)=>void;
  equipShield?:(id:string,model:import('./equipment-shields.ts').ShieldModel|null)=>void;
  equipNightVision?:(id:string,model:import('./equipment-loadouts.ts').NightVisionModel|null)=>void;

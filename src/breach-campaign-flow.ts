@@ -26,7 +26,7 @@ import {resolveOperation,tacticalSlotOperator,campaignSquadPresent,type Campaign
 import {newCampaign,acceptContract,purchaseAmmo,purchaseMedical,purchaseFlash,
  purchaseFieldStock,purchaseUtilityStock,
   resupplyOperator,resupplyMedicalOperator,treatOperator,standDownCampaignDay,hireRecruit,
-  assignOperatorToSlot,removeDeploymentMember,buyCatalogWeapon,equipCampaignCatalogWeapon,repairCampaignArmor,
+  assignOperatorToSlot,removeDeploymentMember,buyCatalogWeapon,equipCampaignCatalogWeapon,purchaseAndEquipCatalogWeapon,repairCampaignArmor,
   serviceCampaignWeapon,serviceCampaignShield,equipCampaignShield,equipCampaignNightVision,equipCampaignGear,equipCampaignCarryGear,equipCampaignFieldInventory,equipCampaignPreGoFieldInventory,copyCampaignFieldInventory,equipCampaignOwnedPreset,
   equipCampaignWeaponFamilyPart,equipCampaignWeaponAttachment,
   purchaseAndEquipWeaponAttachment,moveCampaignMagazine,saveCampaignKitPreset,
@@ -452,6 +452,7 @@ const campaignScreen=new CampaignScreen({
  removeDeploymentMember:id=>applyVisibleCampaignAction(c=>removeDeploymentMember(c,id),'Operator returned to reserve'),
  buyCatalogWeapon:(presetId)=>applyVisibleCampaignAction(
   c=>buyCatalogWeapon(c,presetId),(familyPreset(presetId)?.name??'Weapon')+' added to armory'),
+ purchaseEquipCatalogWeapon:(id,presetId)=>applyVisibleCampaignAction(c=>purchaseAndEquipCatalogWeapon(c,id,presetId),'Weapon purchased and issued · refill ammunition'),
  equipCatalogWeapon:(id,serialId)=>applyVisibleCampaignAction(
   c=>equipCampaignCatalogWeapon(c,id,serialId),'Owned weapon issued'),
  repairArmor:(id)=>applyVisibleCampaignAction(

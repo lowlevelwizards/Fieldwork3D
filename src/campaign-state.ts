@@ -1227,6 +1227,14 @@ export function canEquipCampaignCatalogWeapon(c:CampaignState,id:string,serialId
 export function equipCampaignCatalogWeapon(c:CampaignState,id:string,serialId:string):CampaignState{
  return commitCatalogIssue(c,id,serialId);
 }
+/** Purchase and issue a single serialized body atomically. An incompatible issue never charges funds. */
+export function purchaseAndEquipCatalogWeapon(c:CampaignState,id:string,presetId:string):CampaignState{
+ const serialId=nextCatalogWeaponSerial(c);
+ const purchased=buyCatalogWeapon(c,presetId);
+ if(purchased===c)return c;
+ const equipped=equipCampaignCatalogWeapon(purchased,id,serialId);
+ return equipped===purchased?c:equipped;
+}
 function commitCatalogIssue(c:CampaignState,id:string,serialId:string,legacyClassPolicy=false):CampaignState{
  const plan=preflightCatalogIssue(c,id,serialId,legacyClassPolicy);
  if(!plan)return c;
