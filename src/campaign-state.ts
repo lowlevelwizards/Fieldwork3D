@@ -1,3 +1,4 @@
+import {settleGearExchange,validGearEconomy,type CampaignGearEconomy} from './campaign-gear-economy.ts';
 import {DEPLOYMENT_SLOTS,MAX_DEPLOYMENT_SIZE} from './breach-deployment-slots.ts';
 import {reconcileMedicalReceipts} from './equipment-medical-supplies.ts';
 import {roleRecipe,type EquipmentRoleRecipe} from './equipment-role-recipes.ts';
@@ -183,6 +184,7 @@ export type CampaignState={
  supplies:{medical:number;ammo:number;flash:number;wedges:number;cuffs:number;smoke?:number;frag?:number;'door-charge'?:number;'chem-light'?:number};regionalPressure:Record<string,number>;
  inventory:{attachments:Record<string,number>;serializedWeapons?:SerializedWeapon[];catalogVersion?:1;shields?:ShieldIssue[]};
  kitPresets:EquipmentPreset[];
+ equipmentEconomy?:CampaignGearEconomy;
  /** Optional v0.1 rules; absent on legacy saves, preserving their semantics. */
  rules?:CampaignRules;
  /** D11: optional standing ledger; missing on pre-D11 Dispatch saves. */
@@ -387,6 +389,7 @@ export function readCampaign(raw:string|null):CampaignState|null{
   const x:unknown=JSON.parse(raw);
   if(!x||typeof x!=='object')return null;
   const c=x as CampaignState;
+  if(c.equipmentEconomy!==undefined&&!validGearEconomy(c.equipmentEconomy))return null;
   const savedRules=(c as {rules?:unknown}).rules;
   const parsedRules=savedRules===undefined?undefined:readCampaignRules(savedRules);
   if(savedRules!==undefined&&!parsedRules)return null;
@@ -859,7 +862,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
 /** Department covers standard issue and workshop service; no changes to
  * non-Dispatch campaigns, active deployments, gear selection or recovery time. */
 export function restoreDispatchReadiness(c:CampaignState):CampaignState{
- if(c.rules?.template!=='dispatch'||c.activeContractId)return c;
+ if(c.rules?.template!=='dispatch'||c.activeContractId||c.equipmentEconomy&&!unlimitedDispatch(c))return c;
  const eligible=c.operators.filter(o=>o.status!=='lost'&&o.status!=='retired');
  const needed=eligible.reduce((n,o)=>n+Math.max(0,liveMagazineCapacity(o.weapon,o.weaponConfiguration)-o.magazine)+
   Math.max(0,standardReserveRounds(o.weapon,o.weaponConfiguration)-o.reserve),0);
@@ -1126,8 +1129,8 @@ export function equipCampaignNightVision(c:CampaignState,id:string,model:NightVi
  if(model&&!nvgMounted({equipment:kit,wardrobe}))return c;
  const q=carryMode==='unified'?quoteUnifiedPreparation({...o,loadout:kit,wardrobe},{kind:'refit'}):undefined;
  if(q&&!q.ok)return c;
- return {...c,operators:c.operators.map(m=>m.id===id?{...m,wardrobe,
-  loadout:q?.ok?q.kit:kit,magazines:q?.ok?q.magazines:stageMagazines(m.magazines,kit)}:m)};
+ return settleGearExchange(c,{...c,operators:c.operators.map(m=>m.id===id?{...m,wardrobe,
+  loadout:q?.ok?q.kit:kit,magazines:q?.ok?q.magazines:stageMagazines(m.magazines,kit)}:m)},id);
 }
 /** Single-slot atomic stock transfer; no duplicate equipped copies. */
 export function equipCampaignWeaponAttachment(c:CampaignState,id:string,
@@ -1287,11 +1290,11 @@ export function retireOperator(c:CampaignState,id:string):CampaignState{
  const retiredKit={...o.loadout};delete retiredKit.shield;
  const event:CareerEvent={id:'retired-'+id+'-'+c.day,day:c.day,operatorId:id,
   kind:'retirement',detail:'Retired from active field service'};
- return projectCatalogInventory({...normalized,inventory:{...normalized.inventory,
+ return settleGearExchange(c,projectCatalogInventory({...normalized,inventory:{...normalized.inventory,
   attachments:returnAttachments(c.inventory.attachments,o.weaponConfiguration),...(returned?{shields:returned.stock}:{})},
   operators:normalized.operators.map(m=>
   m.id===id?{...m,loadout:o.loadout.shield?retiredKit:m.loadout,status:'retired' as const,weaponSerialId:null}:m),
-  journal:[...c.journal,event].slice(-1000)});
+  journal:[...c.journal,event].slice(-1000)}),id);
 }
 
 /** Non-weapon issued kit customization. Weapon swaps must go through the
@@ -1315,11 +1318,11 @@ export function equipCampaignGear(c:CampaignState,id:string,slot:LoadoutSlot,
  const stock=quoteCampaignFieldStockChange(c,o.loadout,next);
  if(!stock.ok||(!fit&&!fieldCarryReport(next,stageMagazines(o.magazines,next),
   next.fieldInventory??initialFieldInventory(next)).valid))return c;
- return {...c,supplies:stock.stock,operators:c.operators.map(m=>m.id===id?{...m,loadout:next,
+ return settleGearExchange(c,{...c,supplies:stock.stock,operators:c.operators.map(m=>m.id===id?{...m,loadout:next,
   fieldRestockLayout:fieldRestockPreference(next),
   medicalSupplies:normalizedMedicalSupplies(m.medicalSupplies,kitMedicalSupplies(next)),
   magazines:fit?.ok?fit.magazines:stageMagazines(m.magazines,next),
-  armorCondition:clampArmorToKit(m.armorCondition,next)}:m)};
+  armorCondition:clampArmorToKit(m.armorCondition,next)}:m)},id);
 }
 
 /** Campaign carry gear change is a single validated kit + magazine update.
@@ -1333,8 +1336,8 @@ export function equipCampaignCarryGear(c:CampaignState,id:string,
  if(slot==='backpack'&&itemId==='backpack-panel'&&!rearCarrierMount(resolvedWardrobe(member.wardrobe,member.loadout).armorStyle))return c;
  const quote=carryMode==='unified'?quoteUnifiedPreparation(member,{kind:'gear',slot,id:itemId}):quoteCarryGearChange(member.loadout,member.magazines,slot,itemId);
  if(!quote.ok)return c;
- return {...c,operators:c.operators.map(o=>o.id===id?
-  {...o,loadout:quote.kit,magazines:quote.magazines,wardrobe:slot==='backpack'?setWardrobeStyle(o.wardrobe??initialWardrobe(),'packStyle',issuedPackStyle(itemId)):o.wardrobe}:o)};
+ return settleGearExchange(c,{...c,operators:c.operators.map(o=>o.id===id?
+  {...o,loadout:quote.kit,magazines:quote.magazines,wardrobe:slot==='backpack'?setWardrobeStyle(o.wardrobe??initialWardrobe(),'packStyle',issuedPackStyle(itemId)):o.wardrobe}:o)},id);
 }
 /** Reapply a previous physical carry snapshot, atomically, only if this
  * Campaign's current operator kit still matches the recorded transaction.
@@ -1354,8 +1357,8 @@ export function undoCampaignCarryGear(c:CampaignState,id:string,
   if(!mayChooseCampaignContent(c,'equipment',quote.restore.loadout.slots[slot],slot))
    return c;
  }
- return {...c,operators:c.operators.map(o=>o.id===id?
-  {...o,loadout:quote.restore.loadout,magazines:quote.restore.magazines}:o)};
+ return settleGearExchange(c,{...c,operators:c.operators.map(o=>o.id===id?
+  {...o,loadout:quote.restore.loadout,magazines:quote.restore.magazines}:o)},id);
 }
 /** A placement-only Campaign copy: cannot mint magazines, gadgets or stock.
  * The owning Campaign state enforces operator status and contract phase.
@@ -1542,7 +1545,7 @@ export function applyCampaignKitRecipe(c:CampaignState,id:string,preset:Equipmen
  }
  const fieldStock=quoteCampaignFieldStockChange(swapped,member.loadout,targetKit);
  if(!fieldStock.ok)return c;
- return synchronizeIssuedCatalogBodies({...swapped,supplies:fieldStock.stock,
+ return settleGearExchange(c,synchronizeIssuedCatalogBodies({...swapped,supplies:fieldStock.stock,
   funds:charge(swapped,exchange.cost),
   inventory:{...swapped.inventory,attachments,...(exchange.issue||member.loadout.shield||swapped.inventory.shields?{shields:exchange.stock}:{})},
   operators:swapped.operators.map(o=>o.id===id?{
@@ -1554,7 +1557,7 @@ export function applyCampaignKitRecipe(c:CampaignState,id:string,preset:Equipmen
     kitMedicalSupplies(readEquipmentLoadout(preset.kit,preset.weapon))),
    magazines:unifiedMagazines??stageMagazines(fitMagazineInventory(o.id,o.weapon,desired,
     o.magazine,o.reserve,o.magazines).magazines,preset.kit),
-   armorCondition:clampArmorToKit(o.armorCondition,preset.kit)}:o)});
+   armorCondition:clampArmorToKit(o.armorCondition,preset.kit)}:o)}),id);
 }
 /** Preview the same actual recipe transaction that commit uses, including
  * recipient ownership, packing, condition, stock and paid equipment changes. */

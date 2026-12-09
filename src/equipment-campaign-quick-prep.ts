@@ -1,3 +1,4 @@
+import {settleGearExchange} from './campaign-gear-economy.ts';
 /** Campaign quick preparation: pure, stock-aware transactions. The owner
  * commits and saves the returned campaign exactly once. No world mutation. */
 import type {CampaignState,CampaignOperator} from './campaign-state.ts';
@@ -72,7 +73,7 @@ export function equipCampaignSecondary(c:CampaignState,id:string,model:GlockAppe
  const issued=model?Math.min(stock,SECONDARY_CAPACITY[model]):0;
  const secondary:SecondaryEquipment={...fresh,loadedRounds:issued,spareMagazines:[]};
  const candidate=fit({...o,loadout:{...o.loadout,secondary}},mode);
- return candidate?commit(c,candidate,{...c.supplies,ammo:stock-issued}):c;
+ return candidate?settleGearExchange(c,commit(c,candidate,{...c.supplies,ammo:stock-issued}),id):c;
 }
 export function secondaryAmmoTarget(o:CampaignOperator):number{
  const weapon=o.loadout.secondary?.weapon;

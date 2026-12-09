@@ -1,3 +1,4 @@
+import {enableCampaignGearEconomy,buyCampaignGearStock} from './campaign-gear-economy.ts';
 import {readinessFromDisclosedEnvironment} from './equipment-readiness.ts';
 /** Stage 10b: Campaign screen and transitions; authoritative state stays in host.
  * All Campaign actions continue using campaign-state and campaign-persistence.
@@ -277,6 +278,14 @@ function resumeSlot(slot:CampaignSlot){
   'Could not open the selected campaign. Existing saves were not changed.');
 }
 /** Only acknowledge a campaign action when authoritative state actually changed. */
+async function applyPaidGearAction(change:(current:CampaignState)=>CampaignState,message:string){
+ const before=model.campaign;if(!before)return;
+ const next=change(before);if(next===before)return;
+ const cost=Math.max(0,before.funds-next.funds);
+ if(cost&&before.equipmentEconomy&&!await confirmFieldworkAction({title:'Confirm equipment acquisition',message:cost+' CR · Owned equipment will be retained in HQ when returned.',confirmLabel:'BUY & EQUIP'}))return;
+ if(model.campaign!==before)return;
+ applyVisibleCampaignAction(()=>next,message+(cost?' · '+cost+' CR':''));
+}
 function applyVisibleCampaignAction(change:(current:CampaignState)=>CampaignState,message:string){
  const before=model.campaign;
  if(!before)return;
@@ -359,7 +368,7 @@ const campaignScreen=new CampaignScreen({
    message:'This replaces only the Dispatch save. Export it to keep the existing team and operation history.',
    confirmLabel:'REPLACE DISPATCH',danger:true
   }))return null;
-  const next=prepareDispatchOpening(newDispatchPilotCampaign(config.randomSeed(),draft));
+  const next=enableCampaignGearEconomy(prepareDispatchOpening(newDispatchPilotCampaign(config.randomSeed(),draft)));
   if(!config.replaceCampaignSlot(next,'dispatch')){
    void showFieldworkNotice('Save unavailable',
     'Dispatch campaign could not be saved. Other campaign saves were preserved.');
@@ -379,7 +388,7 @@ const campaignScreen=new CampaignScreen({
    message:'This replaces the saved Sandbox Campaign. Export it first to keep your operators, equipment and history.',
    confirmLabel:'REPLACE SANDBOX',danger:true
   }))return null;
-  const next=newCampaign(valid.seed??config.randomSeed(),valid.rules,valid.name);
+  const next=enableCampaignGearEconomy(newCampaign(valid.seed??config.randomSeed(),valid.rules,valid.name));
   if(!config.replaceCampaignSlot(next,'sandbox')){
    void showFieldworkNotice('Save unavailable',
     'Sandbox Campaign could not be saved. Existing saves were preserved.');
@@ -451,6 +460,8 @@ const campaignScreen=new CampaignScreen({
  assignSlot:(slot,id)=>applyVisibleCampaignAction(
   c=>assignOperatorToSlot(c,slot,id),'Deployment squad updated'),
  removeDeploymentMember:id=>applyVisibleCampaignAction(c=>removeDeploymentMember(c,id),'Operator returned to reserve'),
+ enableGearEconomy:()=>applyVisibleCampaignAction(enableCampaignGearEconomy,'Equipment ownership enabled · current issue retained'),
+ buyGearStock:id=>applyPaidGearAction(c=>buyCampaignGearStock(c,id),'Equipment added to HQ stock'),
  buyCatalogWeapon:(presetId)=>applyVisibleCampaignAction(
   c=>buyCatalogWeapon(c,presetId),(familyPreset(presetId)?.name??'Weapon')+' added to armory'),
  purchaseEquipCatalogWeapon:(id,presetId)=>applyVisibleCampaignAction(c=>purchaseAndEquipCatalogWeapon(c,id,presetId),'Weapon purchased and issued · refill ammunition'),
@@ -468,16 +479,16 @@ const campaignScreen=new CampaignScreen({
   c=>copyCampaignCarryLayout(c,sourceId,targetId,config.carryMode),'Carry layout copied · positions only'),
  serviceShield:id=>applyVisibleCampaignAction(c=>serviceCampaignShield(c,id),'Shield serviced'),
  equipShield:(id,model)=>applyVisibleCampaignAction(c=>equipCampaignShield(c,id,model,config.carryMode),'Shield issue updated'),
- equipNightVision:(id,model)=>applyVisibleCampaignAction(c=>equipCampaignNightVision(c,id,model,config.carryMode),'Night vision updated'),
- equipSecondary:(id,model)=>applyVisibleCampaignAction(c=>equipCampaignSecondary(c,id,model,config.carryMode),'Sidearm issue updated'),
+ equipNightVision:(id,model)=>applyPaidGearAction(c=>equipCampaignNightVision(c,id,model,config.carryMode),'Night vision updated'),
+ equipSecondary:(id,model)=>applyPaidGearAction(c=>equipCampaignSecondary(c,id,model,config.carryMode),'Sidearm issue updated'),
  setPrimaryRounds:(id,total)=>applyVisibleCampaignAction(c=>setCampaignPrimaryRounds(c,id,total,config.carryMode),'Primary ammunition updated'),
  setSecondaryRounds:(id,total)=>applyVisibleCampaignAction(c=>setCampaignSecondaryRounds(c,id,total,config.carryMode),'Secondary ammunition updated'),
  setMedicalQuantities:(id,desired)=>applyVisibleCampaignAction(c=>setCampaignMedicalQuantities(c,id,desired),'Medical supplies updated'),
- equipGear:(id,slot,itemId)=>applyVisibleCampaignAction(
+ equipGear:(id,slot,itemId)=>applyPaidGearAction(
   c=>equipCampaignGear(c,id,slot,itemId,config.carryMode),'Operator equipment updated'),
- equipCarryGear:(id,slot,itemId)=>applyVisibleCampaignAction(
+ equipCarryGear:(id,slot,itemId)=>applyPaidGearAction(
   c=>equipCampaignCarryGear(c,id,slot,itemId,config.carryMode),'Carrying equipment updated'),
- undoCarryGear:(id,expected,before)=>applyVisibleCampaignAction(
+ undoCarryGear:(id,expected,before)=>applyPaidGearAction(
   c=>undoCampaignCarryGear(c,id,expected,before,config.carryMode),'Physical carry change undone'),
  equipWeaponPreset:(id,presetId)=>applyVisibleCampaignAction(
   c=>equipCampaignOwnedPreset(c,id,presetId),'Owned weapon model issued'),
@@ -491,8 +502,8 @@ const campaignScreen=new CampaignScreen({
   c=>config.carryMode==='unified'?c:moveCampaignMagazine(c,id,magazineId,location),'Magazine placement updated'),
  saveKitPreset:(id,name)=>applyVisibleCampaignAction(
   c=>saveCampaignKitPreset(c,id,name),'Operator kit preset saved'),
- applyRoleRecipe:(id,role)=>applyVisibleCampaignAction(c=>applyCampaignRoleRecipe(c,id,role,config.carryMode),'Equipment recipe applied'),
- applyKitPreset:(id,presetId)=>applyVisibleCampaignAction(
+ applyRoleRecipe:(id,role)=>applyPaidGearAction(c=>applyCampaignRoleRecipe(c,id,role,config.carryMode),'Equipment recipe applied'),
+ applyKitPreset:(id,presetId)=>applyPaidGearAction(
   c=>applyCampaignKitPreset(c,id,presetId,config.carryMode),'Operator kit preset applied'),
  deleteKitPreset:(presetId)=>applyVisibleCampaignAction(
   c=>deleteCampaignKitPreset(c,presetId),'Operator kit preset deleted'),
