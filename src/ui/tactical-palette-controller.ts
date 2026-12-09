@@ -253,8 +253,8 @@ export function createTacticalPaletteController(config:{
       const visiblePerson=person&&(liveVisibility(state,person.p)||liveBodyVisible(state,person.p)||!!person.following);
       const visibleSubject=subject&&(subject.side==='blue'||liveVisibility(state,subject.p)||liveBodyVisible(state,subject.p));
       const clinical=visibleSubject&&subject?casualtyCondition(subject.health,subject.injuryStage,subject.medical,subject.deathAt):null;
-      const custody=visiblePerson&&person?[person.restrained?'RESTRAINED':'',person.carriedById?'IN TRANSPORT':person.following?'FOLLOWING':person.restrained?'':person.state.toUpperCase()].filter(Boolean).join(' · '):visibleSubject&&subject?[subject.restrained?'RESTRAINED':subject.surrendered?'SURRENDERED':'',subject.carriedById?'IN TRANSPORT':subject.escortLeaderId?'FOLLOWING':''].filter(Boolean).join(' · '):'';
-      const medical=visiblePerson&&person?(person.medical&&bleedingRate(person.medical)>0?'BLEEDING':person.health<=0?'INCAPACITATED':person.injuryStage>0?'WOUNDED':''):
+      const custody=visiblePerson&&person?[person.restrained?'RESTRAINED':'',person.carriedById?'IN TRANSPORT':person.following?'FOLLOWING':person.directedMovement?(person.directedMovement.kind==='evacuate'?'EVACUATING':'APPROACHING'):person.orderedDown?'DOWN / HOLDING':person.restrained?'':person.state.toUpperCase()].filter(Boolean).join(' · '):visibleSubject&&subject?[subject.restrained?'RESTRAINED':subject.surrendered?'SURRENDERED':'',subject.carriedById?'IN TRANSPORT':subject.escortLeaderId?'FOLLOWING':''].filter(Boolean).join(' · '):'';
+      const medical=visiblePerson&&person?(person.deathAt!=null?'DECEASED':person.health<=0&&person.medical&&bleedingRate(person.medical)>0?'CRITICAL':person.medical&&bleedingRate(person.medical)>0?'BLEEDING':person.health<=0?'INCAPACITATED':person.injuryStage>0?'WOUNDED':''):
        visibleSubject&&subject?(clinical==='fit'?'':clinical?.toUpperCase()??''):'';
       const label=visiblePerson||visibleSubject?[(visiblePerson?(person?.rescueTarget?'RESCUE PERSON':'CIVILIAN'):subject?.side==='blue'?subject.name:'SUSPECT'),custody,medical].filter(Boolean).join(' · '):a.name.toUpperCase()+' · '+title+suffix;
       if(heading.textContent!==label)heading.textContent=label;
@@ -492,7 +492,7 @@ export function createTacticalPaletteController(config:{
   // path. A closer unrelated visitor must never steal FOLLOW from a rescue
   // target; a civilian visible across an opaque wall must not advertise a
   // contact order the motor/game authority will reject.
-  const civilianContact=(mode:'secure'|'follow'|'restrain'|'stop-following')=>
+  const civilianContact=(mode:import('../breach-civilian-context-selection.ts').CivilianCommand)=>
     routeEndCivilianActions?nearestContextCivilian(
       focusedCivilians,at,mode,state.mission,
       p=>liveVisibility(state,p),
@@ -559,10 +559,11 @@ export function createTacticalPaletteController(config:{
     nearRestrainableSuspect:!!restrainedSuspectAtPlan,
     nearSearchableSuspect:!!searchableAtPlan,
     nearDroppedFirearm:!!looseFirearmAtPlan,
-    nearEscortableSuspect:!!escortableSuspectAtPlan,
+    nearEscortableSuspect:!!escortableSuspectAtPlan,nearApproachableSuspect:!!suspectContact('approach'),
     nearFollowingSuspect:!!followingSuspectAtPlan,
     escortableCivilian:!!rescueAtPlan&&rescueAtPlan.following!==a.id,
     stopFollowingCivilian:!!followingAtPlan,
+     evacuateCivilian:!!civilianContact('evacuate'),approachCivilian:!!civilianContact('approach'),downCivilian:!!civilianContact('down'),reassureCivilian:!!civilianContact('reassure'),unrestrainCivilian:!!civilianContact('unrestrain'),
     nearCivilianCasualty:!!casualtyAtPlan,
     nearDownedCaptureTarget:!!downedCaptureAtPlan,
     transportQueued:!a.carryingId&&!!projectedTransport,

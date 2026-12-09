@@ -151,22 +151,29 @@ export function dispatchTacticalContextCommand(input:{
      'LOOSE FIREARM NOT REACHABLE');
   }
   case 'ctxEscortSuspect':
-  case 'ctxStopEscortSuspect':{
+  case 'ctxApproachSuspect':
+   case 'ctxStopEscortSuspect':{
    const stopping=action==='ctxStopEscortSuspect';
+    const mode=stopping?'stop':action==='ctxApproachSuspect'?'approach':'escort';
    const candidate=nearestSuspectContext(focusedEnemies,a,finalPoint(a),
-     stopping?'stop':'escort',e=>liveVisibility(state,e.p),
+     mode,e=>liveVisibility(state,e.p),
      (from,to,radius)=>sweptBodyClear(from,to,state.doors,radius,sessionWorldGeometry(state)));
    return finish(!!candidate&&planSuspectEscort(state,selected,
-     candidate.id,stopping?'stop':'escort'),
+     candidate.id,mode),
      'SURRENDERED SUSPECT OUT OF SPEAKING RANGE');
   }
   case 'ctxSecureCivilian':
   case 'ctxFollowCivilian':
-  case 'ctxStopFollowingCivilian':
+  case 'ctxEvacuateCivilian':
+   case 'ctxApproachCivilian':
+   case 'ctxDownCivilian':
+   case 'ctxReassureCivilian':
+   case 'ctxUnrestrainCivilian':
+   case 'ctxStopFollowingCivilian':
   case 'ctxRestrainCivilian':{
    const mode=action==='ctxSecureCivilian'?'secure':
      action==='ctxFollowCivilian'?'follow':
-     action==='ctxStopFollowingCivilian'?'stop-following':'restrain';
+     action==='ctxStopFollowingCivilian'?'stop-following':action==='ctxEvacuateCivilian'?'evacuate':action==='ctxApproachCivilian'?'approach':action==='ctxDownCivilian'?'down':action==='ctxReassureCivilian'?'reassure':action==='ctxUnrestrainCivilian'?'unrestrain':'restrain';
    const civ=nearestContextCivilian(focusedCivilians,finalPoint(a),
      mode,state.mission,p=>liveVisibility(state,p),
      (from,to,person)=>sweptBodyClear(from,to,state.doors,

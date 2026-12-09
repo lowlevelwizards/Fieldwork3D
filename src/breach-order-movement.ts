@@ -389,8 +389,8 @@ export function createMovementOrderHandler(port:OrderExecutionPort){
     // Existing RUN and squad-entry ownership retain their original speeds.
     const escortedSuspect=!running&&n.kind==='move'&&
       !n.entryDoorId&&!n.stackDoorId?
-      s.operators.find(e=>e.side==='red'&&e.health>0&&
-        e.surrendered&&e.escortLeaderId===a.id)??null:null;
+      s.operators.reduce<TeamActor|null>((slow,e)=>e.side==='red'&&e.health>0&&
+         e.surrendered&&!e.escortApproachPoint&&e.escortLeaderId===a.id&&(!slow||physicalEscortWalkMultiplier(a,e)<physicalEscortWalkMultiplier(a,slow))?e:slow,null):null;
     const escortScale=escortWalkMultiplier(a,escorted);
     const prisonerScale=physicalEscortWalkMultiplier(a,escortedSuspect);
     move(a,generatedSyncPoint??n.p,dt,s,(running?1.40:distantTemplateStack?1:

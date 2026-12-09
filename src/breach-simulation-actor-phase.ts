@@ -108,7 +108,7 @@ export function advanceSimulationActors(s:Session,h:number,
       if(a.escortLeaderId&&!a.restrained&&
          canAttemptSuspectEscape(a,s.seconds,
            suspectIsSupervised(s,a,unobstructed))){
-        a.escortLeaderId=null;a.escortGoal=null;
+        a.escortLeaderId=null;a.escortGoal=null;a.escortApproachPoint=null;
         a.nav=[];a.velocity=0;a.lastEscortRouteAt=-100;
         const message=a.name+' BROKE AWAY FROM UNRESTRAINED FOLLOW';
         notify(s,message);
@@ -119,18 +119,21 @@ export function advanceSimulationActors(s:Session,h:number,
         const leader=s.operators.find(b=>b.side==='blue'&&
           b.id===a.escortLeaderId&&b.health>0)??null;
         if(physicalFollowerSeparated(a,leader)){
-          a.escortLeaderId=null;a.escortGoal=null;
+          a.escortLeaderId=null;a.escortGoal=null;a.escortApproachPoint=null;
           a.nav=[];a.velocity=0;a.lastEscortRouteAt=-100;
           notify(s,a.name+' ESCORT SEPARATED — PERSON HOLDING');
         }else if(leader){
           // Bound follower goal updates; don't run route search per 60 Hz tick.
           if(s.seconds-(a.lastEscortRouteAt??-100)>=.55){
-            a.escortGoal=physicalFollowGoal(leader,a);
+            a.escortGoal=a.escortApproachPoint??physicalFollowGoal(leader,a);
             a.lastEscortRouteAt=s.seconds;
           }
           if(a.escortGoal&&d(a.p,a.escortGoal)>19)
             port.runCustody(s,a,a.escortGoal,h);
-          else a.velocity=0;
+          else {
+            a.velocity=0;
+            if(a.escortApproachPoint){a.escortApproachPoint=null;a.escortGoal=null;a.escortLeaderId=null;a.nav=[];notify(s,a.name+' ARRIVED — HOLDING');}
+          }
           // The target faces the person they're following, including when
           // waiting close behind. This is actual fixed-step heading, so
           // the 2D/3D silhouettes and replay remain in agreement.

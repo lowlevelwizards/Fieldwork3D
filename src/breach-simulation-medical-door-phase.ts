@@ -7,7 +7,7 @@ import {type Pt,OPERATOR_RADIUS} from './breach-core.ts';
 import {advanceMedicalCondition} from './breach-medical-wounds.ts';
 import {sampleBleedingEvidence} from './breach-blood-evidence.ts';
 import {releaseDownedSuspectWeapons} from './breach-suspect-weapons.ts';
-import {advanceDownedVitals,recordActualDown} from './breach-capture-vitals.ts';
+import {advanceDownedVitals,recordActualDown,FATAL_BLOOD_LOSS} from './breach-capture-vitals.ts';
 import {releaseTransport} from './breach-transport-custody.ts';
 import {setCivilianState} from './breach-civilian-types.ts';
 import {dropCivilianCustody} from './breach-civilian-transport.ts';
@@ -100,11 +100,23 @@ export function advanceMedicalDoorPhase(s:Session,h:number,
       casualty.name+' WOUND DETERIORATING');
   }
   for(const person of s.civilians){
-    if(!person.medical||person.health<=0)continue;
+    if(!person.medical||person.deathAt!=null)continue;
+    if(person.health<=0){
+      if(person.downedAt!=null){
+        advanceMedicalCondition(person.medical,h);
+        if(person.medical.bloodLoss>=FATAL_BLOOD_LOSS){
+          person.deathAt=s.seconds;
+          const carrier=s.operators.find(a=>a.id===person.carriedById);
+          if(carrier)dropCivilianCustody(person,carrier);
+          person.following=null;person.directedMovement=undefined;person.goal=null;person.nav=[];
+        }
+      }
+      continue;
+    }
     if(advanceMedicalCondition(person.medical,h)<=0)continue;
     person.health=Math.max(0,person.health-1);
     person.injuryStage=person.health<=0?3:1;
-    if(person.health<=0){person.following=null;setCivilianState(person,'incapacitated',s.seconds);}
+    if(person.health<=0){person.following=null;person.downedAt??=s.seconds;setCivilianState(person,'incapacitated',s.seconds);}
     else if(person.state!=='escorted'&&person.state!=='compliant')setCivilianState(person,'wounded',s.seconds);
   }
   sampleBleedingEvidence(s,h);

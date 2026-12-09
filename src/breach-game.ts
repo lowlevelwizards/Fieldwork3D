@@ -15,7 +15,8 @@ import {projectedTransportPatient} from './breach-transport-controls.ts';
 import {planAim} from './breach-plan-aim-commands.ts';
 import {planWait,planSync} from './breach-plan-utility-commands.ts';
 import {assembleSession} from './breach-session-factory.ts';
-import {canConcludeWithdrawal,operationExitAuthorized,canHandOverScene,commitIndividualExtractions,commitTransportExtractions,deployedTeam} from './breach-operation-outcomes.ts';
+import {suspectHandoverCare,civilianHandoverCare} from './dispatch-handover-care.ts';
+import {canConcludeWithdrawal,operationExitAuthorized,canHandOverScene,commitIndividualExtractions,commitTransportExtractions,commitCivilianExtractions,sceneHandoverBlocker,deployedTeam} from './breach-operation-outcomes.ts';
 import {observeOptionalIntel,beginOptionalIntelGather,collectProximityOptionalIntel,advanceOptionalIntel,updateEvidenceSupport,
  type OptionalIntelItem,type OptionalIntelGather,eligibleOptionalIntel}
  from './breach-optional-intel.ts';
@@ -118,7 +119,7 @@ import {PerceptionPairCache} from './breach-perception-cache.ts';
 import {setCivilianState,type CivilianActor} from './breach-civilian-types.ts';
 import {rescueEscortSeparated,rescueFollowGoal} from './breach-civilian-mission.ts';
 import {assessTacticalAction} from './breach-action-assessment.ts';
-import {CIVILIAN_VOICE_RANGE,civilianCommandEligible,civilianCommandRange} from './breach-civilian-context-selection.ts';
+import {CIVILIAN_VOICE_RANGE,civilianCommandEligible,civilianCommandRange,civilianVoiceCommand,civilianInteraction,type CivilianCommand} from './breach-civilian-context-selection.ts';
 import {PHYSICAL_CONTACT_PROFILES} from './breach-physical-contact-episode.ts';
 import {SUSPECT_CHALLENGE_RANGE,SUSPECT_ESCORT_VOICE_RANGE}
  from './breach-suspect-compliance.ts';
@@ -367,6 +368,7 @@ export type TeamActor=Operator & {
   /** D15.5: one actual squad custody relationship; no alternate actor. */
   escortLeaderId?:string|null;
   escortGoal?:Pt|null;
+  escortApproachPoint?:Pt|null;
   lastEscortRouteAt?:number;
   /** GO-time voice handoff, replayed only for visual standing/kneeling blend. */
   lastEscortCommandAt?:number;
@@ -474,6 +476,7 @@ export type Session=Omit<TacticalState,'operators'> & {
   manualCloseout?:boolean;
   handoverRequested?:boolean;
   handoverCompleted?:boolean;
+  handoverCare?:import('./dispatch-handover-care.ts').HandoverCareReceipt[];
   /** Player-requested organized withdrawal or post-objective closeout. */
   withdrawalRequested?:boolean;
   /** Set only after the actual GO-time physical extraction gate. */
@@ -481,6 +484,8 @@ export type Session=Omit<TacticalState,'operators'> & {
   /** Archived by the 60 Hz mission tick; excluded from all live AI/motor. */
   extractedOperators?:TeamActor[];
   extractedSuspects?:TeamActor[];
+  extractedCivilians?:CivilianActor[];
+  civilianNearMissShotIds?:number[];
   /** Selected individual physical exit commands await the next GO tick. */
   pendingExtractionIds?:string[];
   /** A named MIA casualty-recovery mission, not a second objective authority. */
@@ -716,7 +721,7 @@ export function planSitePowerControl(s:Session,id:string,
 /** Authored contact or spoken civilian interaction; neither is applied
  * until GO. Long-distance voice still requires actual unobstructed space. */
 export function planCivilianInteraction(s:Session,id:string,
- civilianId:string,action:'secure'|'follow'|'restrain'|'stop-following'):boolean{
+ civilianId:string,action:CivilianCommand):boolean{
  const a=party(s,id),civil=s.civilians.find(c=>c.id===civilianId);
  if(!a||a.health<=0||!civil||!canEdit(s)||!civilianCommandEligible(civil,action,s.mission,a.id))return false;
  // A spoken order can be given immediately from the operator's REAL
@@ -724,16 +729,14 @@ export function planCivilianInteraction(s:Session,id:string,
  // Never walk to that waypoint (or the person's occupied center) just to
  // say FOLLOW / STOP. Retain delayed speech after a genuinely necessary
  // preplanned approach when the subject is not yet in earshot.
- const voice=action==='follow'||action==='stop-following';
+ const voice=civilianVoiceCommand(action);
  const alreadyEscorted=civil.following!==null&&civil.state==='escorted';
  const speakNow=voice&&d(a.p,civil.p)<=CIVILIAN_VOICE_RANGE&&
    (d(a.p,civil.p)<=28||action==='stop-following'||alreadyEscorted||
      liveVisibility(s,civil.p))&&
    sweptBodyClear(a.p,civil.p,s.doors,1.5,sessionWorldGeometry(s));
  const from=speakNow?a.p:finalPoint(a),range=d(from,civil.p);
- const interaction=action==='secure'?'secure-civilian':
-   action==='follow'?'follow-civilian':
-   action==='stop-following'?'stop-following-civilian':'restrain-civilian';
+ const interaction=civilianInteraction(action);
  const maximumRange=civilianCommandRange(action);
  const requireObserved=range>28&&action!=='stop-following'&&
    !(action==='follow'&&alreadyEscorted);
@@ -753,7 +756,7 @@ export function planCivilianInteraction(s:Session,id:string,
    addNode(s,id,'interact',from,{objectId:civil.id,interaction});
  if(queued)notify(s,(action==='secure'?'SECURE':
    action==='follow'?'FOLLOW':action==='stop-following'?
-   'STOP FOLLOWING':'RESTRAIN')+
+   'STOP FOLLOWING':action.toUpperCase())+
    ' QUEUED — EXECUTES ON GO');
  return queued;
 }
@@ -812,7 +815,7 @@ export function planSuspectRestraint(s:Session,id:string,targetId:string):boolea
  * Actual heard voice distance and restraints are verified again on GO.
  */
 export function planSuspectEscort(s:Session,id:string,targetId:string,
- mode:'escort'|'stop'):boolean{
+ mode:'escort'|'stop'|'approach'):boolean{
  const a=party(s,id),suspect=enemies(s).find(x=>x.id===targetId);
  if(!a||!suspect||!canEdit(s)||a.health<=0||suspect.health<=0||
     !suspect.surrendered)return false;
@@ -827,22 +830,22 @@ export function planSuspectEscort(s:Session,id:string,targetId:string,
  const from=speakNow?a.p:finalPoint(a);
  const range=d(from,suspect.p);
  if(!assessTacticalAction({
-   action:mode==='escort'?'escort-suspect':'stop-escorting-suspect',
+   action:mode==='escort'?'escort-suspect':mode==='approach'?'approach-suspect':'stop-escorting-suspect',
    phase:'authoring',actorAvailable:true,targetAvailable:true,
-   domainEligible:true,requireObserved:mode==='escort',
+   domainEligible:true,requireObserved:mode!=='stop',
    observed:mode==='stop'||liveVisibility(s,suspect.p),
    distance:range,maximumRange:SUSPECT_ESCORT_VOICE_RANGE,
    unobstructed:range<=SUSPECT_ESCORT_VOICE_RANGE&&
      sweptBodyClear(from,suspect.p,s.doors,1.5,sessionWorldGeometry(s))
  }).allowed)return false;
- const interaction=mode==='escort'?'escort-suspect':'stop-escorting-suspect';
+ const interaction=mode==='escort'?'escort-suspect':mode==='approach'?'approach-suspect':'stop-escorting-suspect';
  const objectId='suspect:'+suspect.id;
  const queued=speakNow?
    edit(s,a,()=>{a.plan.unshift({
      id:s.nextId++,kind:'interact',p:clone(from),objectId,interaction
    });}):
    addNode(s,id,'interact',from,{objectId,interaction});
- if(queued)notify(s,(mode==='escort'?'ESCORT':'STOP ESCORT')+
+ if(queued)notify(s,(mode==='escort'?'ESCORT':mode==='approach'?'COME HERE':'STOP ESCORT')+
    ' QUEUED — EXECUTES ON GO');
  return queued;
 }
@@ -1495,7 +1498,7 @@ export function planCasualtyPickup(s:Session,id:string,patientId:string,
  const a=party(s,id),subject=s.operators.find(o=>o.id===patientId),
   civil=s.civilians.find(c=>c.id===patientId),patient=subject??civil;
  if(!a||!patient||patient===a||!canEdit(s)||a.health<=0||a.carryingId||
-    a.plan.some(n=>n.kind==='evacuate')||patient.health>0||patient.carriedById||
+    a.plan.some(n=>n.kind==='evacuate')||patient.health>0||patient.deathAt!=null||patient.carriedById||
     subject&&captureVitalStatus(subject)==='deceased'||
     subject&&subject.side!==a.side&&!liveVisibility(s,subject.p)||
     civil&&!liveVisibility(s,civil.p))return false;
@@ -1541,7 +1544,7 @@ export function planMedicalTreatment(s:Session,id:string,patientId:string,
   civil=s.civilians.find(c=>c.id===patientId),patient=armed??civil;
  const captive=!!a&&!!armed&&a.side==='blue'&&armed.side==='red'&&
    (armed.health<=0||armed.surrendered===true)&&captureVitalStatus(armed)!=='deceased'&&liveVisibility(s,armed.p);
- if(!a||a.health<=0||!patient||!patient.medical||patient.carriedById||!canEdit(s)||
+ if(!a||a.health<=0||!patient||!patient.medical||patient.deathAt!=null||patient.carriedById||!canEdit(s)||
    (armed&&((!captive&&armed.side!==a.side)||captureVitalStatus(armed)==='deceased'))||
    (civil&&(a.side!=='blue'||!liveVisibility(s,civil.p)||!(civil.health<=0||civil.state==='compliant'||civil.state==='escorted'||civil.state==='wounded'))))return false;
  const wound=mostUrgentWound(patient.medical);
@@ -1857,11 +1860,13 @@ export function toggling(s:Session){
 export function completeSceneHandover(s:Session,allowPaused=false):boolean{
   if(!s.handoverRequested)return false;
   const ready=canHandOverScene(s,allowPaused);
+  const blocker=ready?null:sceneHandoverBlocker(s,allowPaused);
   s.handoverRequested=false;
   if(!ready){
-    notify(s,'HANDOVER UNAVAILABLE — CONTINUE OPERATION');
+    notify(s,'HANDOVER UNAVAILABLE — '+(blocker??'CONTINUE OPERATION'));
     return false;
   }
+  s.handoverCare=[...suspectHandoverCare(s.operators),...civilianHandoverCare(s.civilians)];
   s.handoverCompleted=true;s.mission='done';s.phase='won';
   s.report=['OPERATION COMPLETE','SCENE HANDED OVER','SUPPORT ASSUMES RESPONSIBILITY'];
   notify(s,'SCENE HANDED OVER — OPERATION COMPLETE');
@@ -2071,6 +2076,10 @@ function mission(s:Session,dt:number){
       action:patient.side==='blue'?'individual-extraction':'suspect-extracted',
       targetId:patient.id,contributorId:carrier.id});
   }
+  for(const person of commitCivilianExtractions(s)){
+    notify(s,'CIVILIAN EXTRACTED — SUPPORT RECEIVED');
+    battleEvent(s,'objective',null,person.p,'CIVILIAN EXTRACTED',{targetId:person.id});
+  }
   if(s.withdrawalRequested){
     const departed=commitIndividualExtractions(s);
     for(const member of departed){
@@ -2126,6 +2135,33 @@ function mission(s:Session,dt:number){
   }
   // Every explicitly assigned civilian escort uses the same physical motor.
   for(const person of s.civilians){
+    if(person.directedMovement&&person.state==='escorted'&&person.health>0&&!person.carriedById){
+      const command=person.directedMovement;
+      if(d(person.p,command.destination)<=12){
+        person.directedMovement=undefined;setCivilianState(person,'compliant',s.seconds);
+        notify(s,command.kind==='approach'?'PERSON ARRIVED — HOLDING':'PERSON AT EXIT');
+      }else if(s.seconds-person.lastEscortRouteAt>=.55){
+        const path=cachedEnemyRoute(s,person.p,command.destination,true);
+        // Only proceed across physically clear, previously observed ground.
+        const known=(p:Pt)=>s.seenGround.has(microKeyAt(Math.floor(p.x/10),Math.floor(p.y/10)))||
+          s.seenGround.has('fine:'+Math.floor(p.x/20)+','+Math.floor(p.y/20))||
+          liveVisibility(s,p)||near(p,s.scenario.extract,37);
+        let from=person.p;const valid=path.length>0&&near(path.at(-1)!,command.destination,20)&&path.every(to=>{
+          const length=d(from,to),steps=Math.max(1,Math.ceil(length/8));
+          const allowed=sweptBodyClear(from,to,s.doors,OPERATOR_RADIUS,sessionWorldGeometry(s))&&
+            Array.from({length:steps},(_,i)=>({x:from.x+(to.x-from.x)*(i+1)/steps,y:from.y+(to.y-from.y)*(i+1)/steps})).every(known);
+          from=to;return allowed;
+        });
+        if(!valid||(command.kind==='evacuate'&&person.fear>.85)){
+          person.directedMovement=undefined;setCivilianState(person,'compliant',s.seconds);
+          notify(s,'PERSON HOLDING — SAFE ROUTE UNAVAILABLE');
+        }else{
+          person.nav=path.filter(point=>d(point,person.p)>5).map(clone);
+          person.goal=clone(command.destination);person.lastEscortRouteAt=s.seconds;
+        }
+      }
+      continue;
+    }
     if(!person.following||person.state!=='escorted'||person.health<=0||person.carriedById)continue;
     const escort=team(s).find(a=>a.id===person.following&&a.health>0)??null;
     if(rescueEscortSeparated(person,escort)){
@@ -2142,7 +2178,7 @@ function mission(s:Session,dt:number){
     }
   }
   if(s.rescue&&rescuePerson){s.rescue.following=rescuePerson.following;s.rescue.p=clone(rescuePerson.p);}
-  if(s.rescue&&s.mission==='extract'&&!rescuePerson){
+  if(s.rescue&&s.mission==='extract'&&!rescuePerson&&!s.extractedCivilians?.some(c=>c.rescueTarget)){
     // Legacy rescue compatibility: no duplicate real civilian exists.
     const prior=s.rescue.following;
     const escort=team(s).find(a=>a.id===prior&&a.health>0);
@@ -2214,7 +2250,7 @@ function mission(s:Session,dt:number){
   const objectiveReached=atObjective.length>0;
   if(s.mission==='secure'&&objectiveReached&&
      (s.missionType!=='rescue'||!rescuePerson||
-      (rescuePerson.state==='compliant'||!!rescuePerson.carriedById))){
+      (rescuePerson.state==='compliant'||rescuePerson.state==='escorted'||!!rescuePerson.carriedById||rescuePerson.orderedDown===true))){
     if(s.missionType==='hold'){
       // A contested position is not secured merely by standing on its
       // marker. Nearby active defenders arrest the actual hold clock.
@@ -2269,8 +2305,7 @@ function mission(s:Session,dt:number){
         // SECURE reveals a real person; only a queued FOLLOW command
         // grants their cooperation for the extraction.
         s.rescue={...s.rescue,p:clone(rescuePerson.p),
-          following:null,trail:[]};
-        rescuePerson.following=null;
+          following:rescuePerson.following,trail:[]};
       }else{
         const escort=atObjective.sort((a,b)=>
           d(a.p,s.rescue!.p)-d(b.p,s.rescue!.p))[0];
@@ -2297,9 +2332,9 @@ function mission(s:Session,dt:number){
   // and actual scene security. Special missing-person recovery still requires transport.
   if(s.handoverRequested&&completeSceneHandover(s))return;
   // Match each rescue person with the real owner of their current custody.
-  const validRescueCustody=(a:TeamActor)=>!s.rescue||
+  const validRescueCustody=(a:TeamActor)=>!s.rescue||s.extractedCivilians?.some(c=>c.rescueTarget)||
     (rescuePerson?
-      (((rescuePerson.following===a.id&&s.rescue.following===a.id)||
+      (rescuePerson.deathAt==null&&((rescuePerson.following===a.id&&s.rescue.following===a.id)||
         (rescuePerson.carriedById===a.id&&a.carryingId===rescuePerson.id))&&
         near(rescuePerson.p,s.scenario.extract,37)):
       s.rescue.following===a.id&&near(s.rescue.p,s.scenario.extract,37));
@@ -2340,7 +2375,8 @@ function mission(s:Session,dt:number){
   // hold objectives have genuinely secured their exit without leaving an
   // actor behind to touch the zone a second time.
   if(s.mission==='extract'&&
-    (s.missionType==='clear'||s.missionType==='hold')&&
+    (s.missionType==='clear'||s.missionType==='hold'||
+      s.missionType==='rescue'&&s.extractedCivilians?.some(c=>c.rescueTarget))&&
     !team(s).some(a=>a.health>0)&&
     (s.extractedOperators?.length??0)>0&&canConcludeWithdrawal(s)){
     s.mission='done';s.phase='won';

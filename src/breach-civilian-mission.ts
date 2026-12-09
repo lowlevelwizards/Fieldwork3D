@@ -38,9 +38,9 @@ export function escortWalkMultiplier(
  * cautious crowd avoidance and every hostile/neutral/wall/door collision.
  */
 export function escortUsesFriendlySoftTraffic(
- person:Pick<CivilianActor,'state'|'following'|'health'>
+ person:Pick<CivilianActor,'state'|'following'|'health'|'directedMovement'>
 ):boolean{
- return person.health>0&&person.state==='escorted'&&!!person.following;
+ return person.health>0&&person.state==='escorted'&&(!!person.following||!!person.directedMovement);
 }
 
 export function rescueFollowGoal(

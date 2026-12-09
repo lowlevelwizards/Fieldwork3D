@@ -13,7 +13,8 @@ import {undoCampaignCarryGear,copyCampaignCarryLayout} from './campaign-state.ts
 import type {CampaignMode} from './breach-app-mode.ts';
 import {CampaignScreen} from './campaign-ui.ts';
 import {team,debrief,completeSceneHandover} from './breach-game.ts';
-import {requestWithdrawal,deployedTeam,requestIndividualExtraction,requestSceneHandover} from './breach-operation-outcomes.ts';
+import {handoverCareWarning,civilianHandoverCare} from './dispatch-handover-care.ts';
+import {requestWithdrawal,deployedTeam,requestIndividualExtraction,requestSceneHandover,sceneHandoverBlocker} from './breach-operation-outcomes.ts';
 import {installMissingPersonRecovery} from './breach-missing-recovery.ts';
 import {personnelMedicalCompetency} from './campaign-personnel.ts';
 import type {OperationRecord} from './breach-operations.ts';
@@ -119,8 +120,14 @@ function recordCompletedOperation(){
     ...(stats.missingPersonRecovery?{
       missingRecoveredId:stats.missingPersonRecovery.operatorId,
       missingRecoveredBy:careerId(stats.missingPersonRecovery.carrierId)}:{}),
+    ...(state.handoverCare?{handoverCare:state.handoverCare}:{}),
     intelRecovered:stats.optionalIntel.recovered,
-    recoveredEvidence:recoveredIntelReceipts(state.optionalIntel,stats.optionalIntel.itemIds),
+    recoveredEvidence:[
+       ...recoveredIntelReceipts(state.optionalIntel,stats.optionalIntel.itemIds),
+       ...(state.primaryIntel&&stats.operationOutcome.objectiveSecured&&state.primaryIntel.collectedBy&&
+         (state.handoverCompleted||stats.operationOutcome.extractedOperatorIds.includes(state.primaryIntel.collectedBy))?
+         recoveredIntelReceipts([state.primaryIntel],[state.primaryIntel.id]):[])
+     ],
     intelRecoveryBy:Object.fromEntries(members.flatMap(member=>{
       const n=state.handoverCompleted?0:state.optionalIntel.filter(item=>item.collectedBy===member.id&&
         stats.optionalIntel.itemIds.includes(item.id)).length;
@@ -208,15 +215,17 @@ function recordCompletedOperation(){
      state.missingRecoveryTargetId||state.mission!=='extract'||state.withdrawalRequested)return;
   if(state.handoverRequested){state.handoverRequested=false;config.refreshHud();return;}
   if(state.phase!=='planning'&&state.phase!=='running')return;
+  const blocker=sceneHandoverBlocker(state,true);
+  if(blocker){showFieldworkActionFeedback('HANDOVER UNAVAILABLE — '+blocker);return;}
   confirmingHandover=true;
   try{
    if(!await confirmFieldworkAction({title:'Hand over scene?',message:
-    'Support will assume responsibility for the secured scene, identified evidence and casualties. Unresolved custody and injuries remain in the report. You may continue searching instead.',confirmLabel:'HAND OVER SCENE'}))return;
+    'Support will assume responsibility for the secured scene and casualties. Unresolved custody and injuries remain in the report. You may continue searching instead.'+handoverCareWarning(state.operators)+(civilianHandoverCare(state.civilians).some(r=>r.condition==='critical'||r.condition==='bleeding')?' Bleeding or critical civilians also need urgent medical attention.':''),confirmLabel:'HAND OVER SCENE'}))return;
    if(config.getSession()!==state||config.isReplaying()||config.getMode()!=='mission'||!requestSceneHandover(state)){
     showFieldworkActionFeedback('HANDOVER UNAVAILABLE — SCENE STATE CHANGED');return;
    }
    if(!completeSceneHandover(state,true)){
-    showFieldworkActionFeedback('HANDOVER UNAVAILABLE — SCENE OR OBJECTIVE NOT SECURE');
+    showFieldworkActionFeedback('HANDOVER UNAVAILABLE — '+(sceneHandoverBlocker(state,true)??'SCENE STATE CHANGED'));
     config.refreshHud();return;
    }
    // Capture terminal evidence before lifecycle settlement archives the replay.

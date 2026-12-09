@@ -44,6 +44,7 @@ export const R60_INTERACTIONS=Object.freeze({
  'secure-civilian':{class:'person-contact',planner:'planCivilianInteraction'},
  'follow-civilian':{class:'voice',planner:'planCivilianInteraction'},
  'stop-following-civilian':{class:'voice',planner:'planCivilianInteraction'},
+ 'evacuate-civilian':{class:'voice',planner:'planCivilianInteraction'},'approach-civilian':{class:'voice',planner:'planCivilianInteraction'},'down-civilian':{class:'voice',planner:'planCivilianInteraction'},'reassure-civilian':{class:'voice',planner:'planCivilianInteraction'},'unrestrain-civilian':{class:'person-contact',planner:'planCivilianInteraction'},
  'restrain-civilian':{class:'person-contact',planner:'planCivilianInteraction'},
  'release-civilian':{class:'release',planner:'planCivilianRelease'},
  'release-capture-target':{class:'release',planner:'planCaptureTransportRelease'},
@@ -52,7 +53,7 @@ export const R60_INTERACTIONS=Object.freeze({
  'search-suspect':{class:'person-contact',planner:'planSearchSuspect'},
  'secure-firearm':{class:'object-contact',planner:'planSecureDroppedFirearm'},
  'shield-control':{class:'object-contact',planner:'planShieldControl'},
- 'escort-suspect':{class:'voice',planner:'planSuspectEscort'},
+ 'escort-suspect':{class:'voice',planner:'planSuspectEscort'},'approach-suspect':{class:'voice',planner:'planSuspectEscort'},
  'stop-escorting-suspect':{class:'voice',planner:'planSuspectEscort'},
  'power-on':{class:'object-contact',planner:'planSitePowerControl'},
  'power-off':{class:'object-contact',planner:'planSitePowerControl'},
@@ -75,7 +76,7 @@ export const R60_CONTEXT_COMMANDS=Object.freeze([
  'ctxReload','ctxRestrainCivilian','ctxRestrainSuspect','ctxResumeEntry',
  'ctxResumeSquad','ctxSearchSuspect','ctxSecureCivilian',
  'ctxSecureFirearm','ctxShield','ctxSquadEntry','ctxStackTeam','ctxStance',
- 'ctxStopEscortSuspect','ctxStopFollowingCivilian','ctxSwitchWeapon',
+ 'ctxStopEscortSuspect','ctxStopFollowingCivilian','ctxEvacuateCivilian','ctxApproachCivilian','ctxDownCivilian','ctxApproachSuspect','ctxReassureCivilian','ctxUnrestrainCivilian','ctxSwitchWeapon',
  'ctxTool','ctxTreat','ctxWait','ctxWindow'
 ]);
 export const R60_METHODS=Object.freeze({
@@ -247,8 +248,8 @@ export function inspectR60(root=ROOT){
 export function verifyR60(report){
  if(!report.readOnly||report.problems.length)
   throw new Error('R6.0 audit failed: '+(report.problems.join('; ')||'not read-only'));
- if(report.orders.length!==15||report.interactions.length!==26||
-    report.contextActions.length!==38||report.methods.door.length!==4||
+ if(report.orders.length!==15||report.interactions.length!==32||
+    report.contextActions.length!==44||report.methods.door.length!==4||
     report.methods.tool.length!==10)
   throw new Error('R6.0 incomplete action census');
  return true;

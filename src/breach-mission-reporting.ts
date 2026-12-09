@@ -32,11 +32,12 @@ function extractionProgress(s:Session):string|null{
  const live=team(s).filter(a=>a.health>0);
  if(s.missionType==='intel'){
   const courier=live.find(a=>a.id===s.intelCarrierId);
-  if(courier)return atExit(courier.p)?'INTEL CARRIER AT EXIT · COMPLETE EXTRACTION':'INTEL RECOVERED · CARRIER MUST REACH EXIT';
+  if(courier)return atExit(courier.p)?'INTEL CARRIER AT EXIT · COMPLETE EXTRACTION':'INTEL CARRIER MUST REACH EXIT · DOCUMENTS RECOVERED';
   if(s.extractedOperators?.some(a=>a.id===s.intelCarrierId&&a.health>0))return 'INTEL EXTRACTED · ACCOUNT FOR REMAINING SQUAD';
   return 'INTEL CARRIER UNAVAILABLE · CHECK SQUAD';
  }
  if(s.missionType==='rescue'){
+  if(s.extractedCivilians?.some(c=>c.rescueTarget))return 'RESCUE PERSON EXTRACTED · ACCOUNT FOR SQUAD';
   const person=s.civilians.find(c=>c.rescueTarget);
   const owner=live.find(a=>person?
    (person.following===a.id&&s.rescue?.following===a.id)||
@@ -55,7 +56,7 @@ function extractionProgress(s:Session):string|null{
   const owner=person&&live.find(a=>
    (person.carriedById===a.id&&a.carryingId===person.id)||
    (person.escortLeaderId===a.id&&person.restrained===true));
-  if(!person||!owner)return 'TARGET SECURED · TREAT IF BLEEDING · ESCORT/DRAG/CARRY';
+  if(!person||!owner)return 'LIVING CAPTIVE REQUIRED · TREAT IF BLEEDING · ESCORT/DRAG/CARRY';
   if(atExit(owner.p)&&!atExit(person.p))return 'ESCORT AT EXIT · CAPTIVE STILL OUTSIDE EXIT';
   if(atExit(owner.p)&&atExit(person.p))return 'CAPTIVE AND ESCORT AT EXIT · VERIFY EXTRACTION';
   return 'CAPTIVE IN CUSTODY · TREAT IF BLEEDING · REACH EXIT TOGETHER';
@@ -109,32 +110,34 @@ export function debrief(s:Session){
     s.phase==='won'&&s.captureSecured?captureVitals:
     s.captureSecured?'secured-not-extracted':
     captureVitals==='unverified'?'unverified':'not-secured';
-  const rescuePerson=s.civilians.find(c=>c.rescueTarget);
+  const allCivilians=[...s.civilians,...(s.extractedCivilians??[])];
+  const rescuePerson=allCivilians.find(c=>c.rescueTarget);
   const rescueStatus=!rescuePerson?'none':
     s.mission!=='done'?'not-extracted':
     rescuePerson.health<=0?'incapacitated':
     rescuePerson.injuryStage>0?'injured':'healthy';
-  const rescueDisposition=!s.rescue&&!rescuePerson?'none':
+  const rescueDisposition=s.extractedCivilians?.some(c=>c.rescueTarget)?'extracted':
+    !s.rescue&&!rescuePerson?'none':
     s.phase!=='won'||s.mission!=='done'?'not-extracted':
     s.handoverCompleted?'handed-over':'extracted';
-  const civilianInjured=s.civilians.filter(c=>c.health>0&&
+  const civilianInjured=allCivilians.filter(c=>c.health>0&&
     c.injuryStage>0).length;
-  const civilianDown=s.civilians.filter(c=>c.health<=0).length;
+  const civilianDown=allCivilians.filter(c=>c.health<=0).length;
   // Retrospective outcome categories reflect final AUTHORITATIVE civilian
   // states. SECURE is not RESTRAIN, and escorting remains a separate action.
   // Counts do not change score/mission completion or live fog disclosure.
   const civilianContact={
-    frightened:s.civilians.filter(c=>c.health>0&&
+    frightened:allCivilians.filter(c=>c.health>0&&
       ['attentive','startled','frozen','fleeing','hiding'].includes(c.state)).length,
-    secured:s.civilians.filter(c=>c.health>0&&
+    secured:allCivilians.filter(c=>c.health>0&&
       c.state==='compliant'&&c.restrained!==true).length,
-    restrained:s.civilians.filter(c=>c.health>0&&
+    restrained:allCivilians.filter(c=>c.health>0&&
       c.state==='compliant'&&c.restrained===true).length,
-    escorted:s.civilians.filter(c=>c.health>0&&c.state==='escorted').length
+    escorted:allCivilians.filter(c=>c.health>0&&c.state==='escorted').length
   };
   const attributable=attributableCivilianHarm(s.civilianHarmEvents);
   // Retrospective only: the reviewer never feeds AI, fog, or score rules.
-  const forceReview=assessDispatchForce(s.civilianHarmEvents,s.battleEvents);
+  const forceReview=assessDispatchForce(s.civilianHarmEvents,s.battleEvents,s.civilianNearMissShotIds);
   // Count distinct physical evidence and current custody, not UI commands.
   const allSuspects=[...new Map([...enemies(s),...(s.extractedSuspects??[])].map(e=>[e.id,e])).values()];
   const extractedSuspectIds=new Set((s.extractedSuspects??[]).map(e=>e.id));
@@ -168,6 +171,8 @@ export function debrief(s:Session){
     civilianInjured,civilianDown,
     civilianPlayerInjured:attributable.injured,
     civilianPlayerDown:attributable.down,
+    civilianNearMisses:forceReview.blueCivilianNearMisses,
+    untreatedHandoverDeaths:s.handoverCare?.filter(r=>r.outcome==='died-before-care').length??0,
     extracted:operationOutcome.extractedOperatorIds.length,
   },true);
   return {result:s.phase,operationOutcome,interventionCounts,
@@ -176,6 +181,7 @@ export function debrief(s:Session){
     suspectCloseout:{deceased:allSuspects.filter(e=>captureVitalStatus(e)==='deceased').length,
       unsecuredSurrenders:allSuspects.filter(e=>e.health>0&&e.surrendered&&!e.restrained).length,
       critical:allSuspects.filter(e=>captureVitalStatus(e)==='critical').length},
+    handoverCare:s.handoverCare??[],
     handoverCompleted:!!s.handoverCompleted,
     handedOverPersonnel:s.handoverCompleted?s.operators.filter(a=>a.side==='blue'&&a.deathAt==null).length:0,
     missingPersonRecovery,
@@ -191,12 +197,14 @@ export function debrief(s:Session){
     evacuatedCasualties:evacuated,
     shots,hits,civilianInjured,civilianDown,rescueStatus,
     civilianContact,rescueDisposition,
+    civilianDeceased:allCivilians.filter(c=>c.deathAt!=null).length,
+    civilianExtracted:s.extractedCivilians?.length??0,
     personnelCustody:{
       suspectEscorted:allSuspects.filter(e=>e.health>0&&e.surrendered&&!!e.escortLeaderId&&!extractedSuspectIds.has(e.id)).length,
       suspectEscortedUnrestrained:allSuspects.filter(e=>e.health>0&&e.surrendered&&!!e.escortLeaderId&&!e.restrained&&!extractedSuspectIds.has(e.id)).length,
       suspectSearched:allSuspects.filter(e=>e.suspectSearched).length,
-      civilianEscortedRestrained:s.civilians.filter(c=>c.health>0&&c.state==='escorted'&&c.restrained).length,
-      civilianTransported:s.civilians.filter(c=>!!c.carriedById).length
+      civilianEscortedRestrained:allCivilians.filter(c=>c.health>0&&c.state==='escorted'&&c.restrained).length,
+      civilianTransported:allCivilians.filter(c=>!!c.carriedById).length
     },
     civilianPlayerInjured:attributable.injured,
     civilianPlayerDown:attributable.down,
@@ -216,6 +224,6 @@ export function debrief(s:Session){
     captureVitals,captureOutcome,
     captureDeathAt:target?.deathAt??null,
     captureDownedAt:target?.downedAt??null,
-    rescueExtracted:!!s.rescue&&s.phase==='won'&&!s.handoverCompleted,
+    rescueExtracted:rescueDisposition==='extracted',
     intelCarrier:s.intelCarrierId};
 }

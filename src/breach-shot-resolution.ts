@@ -26,6 +26,8 @@ import {assessFireLane,assessFriendlyLane,fireLaneReachable} from './breach-fire
 import {windowPaneSegment} from './breach-windows.ts';
 import {firstCivilianAlongRay,applyCivilianBulletHit} from './breach-civilian-ballistics.ts';
 import {recordCivilianHarm} from './breach-civilian-harm.ts';
+import {civilianNearMiss} from './breach-civilian-fire-safety.ts';
+import {sweptBodyClear} from './breach-navigation.ts';
 import {skillMultiplier} from './breach-skills.ts';
 import {shotYaw,rayHitsActor,muzzleEndpoint} from './breach-ballistics.ts';
 import {shotDispersionCone} from './breach-shot-ignition.ts';
@@ -337,6 +339,9 @@ export function createShotResolver(ports:ShotResolverPorts){
     ...(!hit&&!civilianHit&&strike.stoppedHit?.surfaceRef?.kind==='cover'?{impactFixture:s.coverState[strike.stoppedHit.surfaceRef.index]?.fixture}:{}),
     ...(materialImpacts?.length?{materialImpacts}:{}),
   });
+  if(s.manualCloseout&&a.side==='blue'&&civilianNearMiss(muzzlePoint,end,muzzle.y,impactHeight,s.civilians,civilianHit?.actor.id,
+    (from,to)=>sweptBodyClear(from,to,s.doors,1,sessionWorldGeometry(s))))
+    (s.civilianNearMissShotIds??(s.civilianNearMissShotIds=[])).push(shotId);
   emitSpentCasing(s,a,shotId,muzzle,secondaryWeapon);
   hear(s,a.p,weapon.noise*mods.noise,'gunshot');
   battleEvent(s,'shot',a,a.p,a.name+' FIRED '+weapon.label);

@@ -17,11 +17,11 @@ export type ContextOptions={door:boolean;node:boolean;flashRemaining:number;smok
   coveringActions?:readonly ContextAction[];
   treatTargetName?:string;treatCaptureTarget?:boolean;
   nearCivilian?:boolean;escortableCivilian?:boolean;
-  stopFollowingCivilian?:boolean;
+  stopFollowingCivilian?:boolean;evacuateCivilian?:boolean;approachCivilian?:boolean;downCivilian?:boolean;reassureCivilian?:boolean;unrestrainCivilian?:boolean;
   nearRestrainableCivilian?:boolean;restraintsRemaining?:number;
   nearSuspect?:boolean;nearRestrainableSuspect?:boolean;
   nearSearchableSuspect?:boolean;nearDroppedFirearm?:boolean;
-  nearEscortableSuspect?:boolean;nearFollowingSuspect?:boolean;
+  nearEscortableSuspect?:boolean;nearApproachableSuspect?:boolean;nearFollowingSuspect?:boolean;
   nearCivilianCasualty?:boolean;nearDownedCaptureTarget?:boolean;
   carryingCivilian?:boolean;carryingCaptureTarget?:boolean;
   transportQueued?:boolean;
@@ -105,19 +105,25 @@ export function contextActionChoices(o:ContextOptions):ContextAction[]{
       title:'Secure an actual visible dropped firearm through physical contact'}]:[]),
     ...(o.nearEscortableSuspect?[{id:'ctxEscortSuspect',label:o.escortableCivilian?'FOLLOW SUSPECT':'FOLLOW ME',
       group:'primary' as const,title:'Ask a surrendered suspect to follow or transfer escort; unrestrained does not mean secured'}]:[]),
-    ...(o.nearFollowingSuspect?[{id:'ctxStopEscortSuspect',label:o.stopFollowingCivilian?'SUSPECT STAY':'STAY HERE',
+    ...(o.nearApproachableSuspect?[{id:'ctxApproachSuspect',label:'COME HERE',group:'primary' as const,title:'Tell surrendered person to approach and then hold'}]:[]),
+     ...(o.nearFollowingSuspect?[{id:'ctxStopEscortSuspect',label:o.stopFollowingCivilian?'SUSPECT STAY':'STAY HERE',
       group:'primary' as const,title:'Tell a following suspect to stop and hold their actual position'}]:[]),
-    ...(o.nearCivilian?[{id:'ctxSecureCivilian',label:'REASSURE',
+    ...(o.nearCivilian?[{id:'ctxSecureCivilian',label:'SECURE PERSON',
       group:'primary' as const,
       title:'Reassure the person and ask them to stay; this does not restrain or start an escort'}]:[]),
-    ...(o.nearRestrainableCivilian?
+    ...(o.reassureCivilian?[{id:'ctxReassureCivilian',label:'REASSURE',group:'primary' as const,title:'Reduce fear without changing existing orders'}]:[]),
+     ...(o.unrestrainCivilian?[{id:'ctxUnrestrainCivilian',label:'REMOVE CUFFS',group:'primary' as const,title:'Physically release civilian restraints'}]:[]),
+     ...(o.nearRestrainableCivilian?
       [{id:'ctxRestrainCivilian',label:'RESTRAIN',
         group:'primary' as const,
         title:'Physically restrain this compliant person; no consumable required'}]:[]),
     ...(o.escortableCivilian?[{id:'ctxFollowCivilian',label:o.nearEscortableSuspect?'FOLLOW CIVILIAN':'FOLLOW ME',
       group:'primary' as const,
       title:'Ask an eligible civilian to follow or transfer their existing escort'}]:[]),
-    ...(o.stopFollowingCivilian?[{id:'ctxStopFollowingCivilian',
+    ...(o.evacuateCivilian?[{id:'ctxEvacuateCivilian',label:'EVACUATE',group:'primary' as const,title:'Direct person toward extraction along known clear ground'}]:[]),
+     ...(o.approachCivilian?[{id:'ctxApproachCivilian',label:'COME HERE',group:'primary' as const,title:'Approach the current position and hold'}]:[]),
+     ...(o.downCivilian?[{id:'ctxDownCivilian',label:'GET DOWN',group:'primary' as const,title:'Tell civilian to take a low stationary posture'}]:[]),
+     ...(o.stopFollowingCivilian?[{id:'ctxStopFollowingCivilian',
       label:o.nearFollowingSuspect?'CIVILIAN STAY':'STAY HERE',group:'primary' as const,
       title:'Tell the escorted person to hold position until told to follow again'}]:[]),
     ...(o.carryingCivilian?[

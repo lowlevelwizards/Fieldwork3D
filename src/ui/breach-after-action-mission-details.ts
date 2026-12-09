@@ -84,14 +84,18 @@ export function renderStructuredMissionDetails(input:{
  if(stats.handoverCompleted)root.append(section('SUSPECT CONDITION AT HANDOVER',[
    ['DECEASED',String(stats.suspectCloseout.deceased)],
    ['SURRENDERED, NOT RESTRAINED',String(stats.suspectCloseout.unsecuredSurrenders)],
-   ['CRITICAL',String(stats.suspectCloseout.critical)]
+   ['CRITICAL',String(stats.suspectCloseout.critical)],
+    ...(stats.handoverCare?.length?[
+      ['MEDICAL RESPONSE',String(stats.handoverCare.filter(r=>r.custody!=='civilian'&&(r.outcome==='medical-care'||r.outcome==='emergency-care')).length)],
+      ['DIED BEFORE SUPPORT CARE',String(stats.handoverCare.filter(r=>r.custody!=='civilian'&&r.outcome==='died-before-care').length)]
+    ] as [string,string][]:[])
  ]));
  if(stats.optionalIntel.total>0)root.append(section('OPTIONAL INTELLIGENCE',[
    ['DISCOVERED',String(stats.optionalIntel.discovered)+' / '+stats.optionalIntel.total],
    ['COLLECTED · FINAL',String(stats.optionalIntel.collected)],
    [stats.handoverCompleted?'RECOVERED BY SUPPORT / TEAM':'PHYSICALLY RECOVERED',String(stats.optionalIntel.recovered)],
    ['CAMPAIGN CREDIT',campaignMode==='mission'?
-     String(stats.optionalIntel.recovered)+' INTEL BEFORE RESOURCE CAP':
+     String(stats.optionalIntel.recovered)+' RECOVERED EVIDENCE ITEMS':
      'QUICK PLAY · SCORE ONLY']
  ]));
  if(stats.missingPersonRecovery)root.append(section('MISSING OPERATOR RECOVERY',[
@@ -130,6 +134,7 @@ export function renderStructuredMissionDetails(input:{
      'NO BLUE-ATTRIBUTED CIVILIAN HARM IN RETAINED EVIDENCE'],
    ['CIVILIANS INJURED BY SQUAD',String(review.blueCivilianInjured)],
    ['CIVILIANS INCAPACITATED BY SQUAD',String(review.blueCivilianDown)],
+    ['SQUAD ROUNDS NEAR CIVILIANS',String(review.blueCivilianNearMisses??0)],
    ['OTHER-SIDE CIVILIAN INJURIES',String(review.redCivilianInjured)],
    ['OTHER-SIDE CIVILIAN INCAPACITATIONS',String(review.redCivilianDown)],
    ['SUSPECT CHALLENGES',String(review.challenges)],
@@ -183,12 +188,15 @@ export function renderStructuredMissionDetails(input:{
  // SECURED WITHOUT RESTRAINT, physically restrained and actively escorted
  // must not collapse into one generic "safe" count.
  const civilianContact=stats.civilianContact;
- if(Object.values(civilianContact).some(n=>n>0))
+ if(Object.values(civilianContact).some(n=>n>0)||stats.civilianExtracted)
   root.append(section('CIVILIAN ENCOUNTERS · CLOSEOUT',[
    ['FRIGHTENED / HIDING',String(civilianContact.frightened)],
    ['SECURED · UNRESTRAINED',String(civilianContact.secured)],
    ['RESTRAINED WITH FLEX CUFFS',String(civilianContact.restrained)],
-   ['ESCORTED',String(civilianContact.escorted)]
+   ['ESCORTED',String(civilianContact.escorted)],
+    ['EXTRACTED',String(stats.civilianExtracted??0)],
+    ['CONFIRMED DECEASED',String(stats.civilianDeceased)],
+    ['DIED BEFORE SUPPORT CARE',String(stats.handoverCare.filter(r=>r.custody==='civilian'&&r.outcome==='died-before-care').length)]
   ]));
  if(stats.type==='capture')root.append(section('CAPTURE TARGET · MEDICAL OUTCOME',[
    ['VITAL STATUS',stats.captureVitals.replaceAll('-',' ').toUpperCase()],

@@ -1,0 +1,23 @@
+name: Civilian custody and incident resolution
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - '.github/workflows/cc-civilian-resolution.yml'
+  workflow_dispatch:
+concurrency:
+  group: cc-resolution-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  critical:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm run check
+      - run: node --experimental-strip-types --test tests/cc-civilian-resolution.test.mjs tests/oc-operations-consequences.test.mjs tests/utility-c1-personnel.test.mjs tests/civilian-d2-fire-safety.test.mjs tests/r6-0-tactical-action-audit.test.mjs tests/r6-1-action-assessment.test.mjs tests/civilian-voice-escort-controls.test.mjs tests/l1-5-night-vision.test.mjs

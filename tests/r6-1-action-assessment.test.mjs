@@ -18,8 +18,8 @@ test('R6.1 registry exhaustively classifies current interaction subtypes includi
  const {interactions}=declaredActionTypes(schema);
  assert.deepEqual(Object.keys(TACTICAL_ACTION_MODALITY).sort(),interactions.sort());
  const categories=Object.values(TACTICAL_ACTION_MODALITY);
- assert.equal(categories.filter(x=>x==='voice').length,5);
- assert.equal(categories.filter(x=>x==='person-contact').length,4);
+ assert.equal(categories.filter(x=>x==='voice').length,10);
+ assert.equal(categories.filter(x=>x==='person-contact').length,5);
  const objectActions=['push','open-window','close-window','break-window',
   'secure-firearm','shield-control','power-on','power-off','open-covering','close-covering',
   'half-covering','tilt-covering','untilt-covering','lock-covering','unlock-covering'];

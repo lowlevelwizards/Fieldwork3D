@@ -2644,7 +2644,7 @@ export class TacticalScene3D{
       npcHistory:!replay,
       retireMissingHostile:id=>this.retireHostileActor(id)
     },omniscient,replayDisclosurePolicy);
-    if(s.rescue&&!s.civilians.some(c=>c.rescueTarget)){
+    if(s.rescue&&!s.civilians.some(c=>c.rescueTarget)&&!s.extractedCivilians?.some(c=>c.rescueTarget)){
       if(!this.rescueFigure){
         this.rescueFigure=new THREE.Group();
         this.rescueFigure.userData.fieldworkRenderCategory='civilian';

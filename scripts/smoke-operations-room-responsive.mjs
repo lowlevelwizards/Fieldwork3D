@@ -145,7 +145,7 @@ async function assessEstablishedCareer(page,name,mobile){
   if(tab==='logistics'){
    const stock=await page.locator('.campaign-logistics-stat strong')
     .allTextContents();
-   check(stock.length===4&&stock.slice(0,3).every(count=>count.trim()==='0'),
+   check(stock.length>=4&&stock.slice(0,3).every(count=>count.trim()==='0'),
     name+' exhausted reserves were not restored');
    check(await page.locator('.campaign-uxr-stock-button[aria-pressed="true"]').count()===1,
     name+' selected HQ resource is not identifiable');
@@ -428,10 +428,11 @@ async function assess(browser,{name,width,height,mobile}){
      name+' inline case browsing mutated the saved campaign');
    }
    if(tab==='logistics'){
-    check(await page.locator('.campaign-supply-asset').count()===4,name+' supply model targets missing');
-    check(await page.locator('.campaign-uxr-stock-button').count()===4,
+    const expectedStock=await page.evaluate(async()=>{const {FIELD_ITEMS}=await import('/src/equipment-field-inventory.ts');return 4+['smoke','frag','door-charge','chem-light'].filter(id=>FIELD_ITEMS[id].usable).length;});
+     check(await page.locator('.campaign-supply-asset').count()===expectedStock,name+' supply model targets missing');
+    check(await page.locator('.campaign-uxr-stock-button').count()===expectedStock,
      name+' four selectable HQ resources missing');
-    check(await page.locator('.campaign-supply-offer button').count()===4,
+    check(await page.locator('.campaign-supply-offer button').count()===expectedStock,
      name+' replenishment actions missing');
     const stockManagement=page.locator('details[data-campaign-detail="stock-management"]');
     if(await stockManagement.count()&&await stockManagement.getAttribute('open')===null)
@@ -588,7 +589,7 @@ async function assess(browser,{name,width,height,mobile}){
   check(await page.locator('.campaign-person:visible').getAttribute('data-operator-id')===operatorId,name+' weapon exchange lost selected operator');
   check(await page.locator('.campaign-person:visible').getByRole('button',{name:/Resupply ammunition for /}).count()===1,name+' weapon exchange did not surface ammunition refill');
   // Exact quantity controls commit through the same saved campaign path.
-  await quick.locator('.campaign-quick-kit-quantities > summary').click();
+  await quick.locator('[data-campaign-detail^="kit-quantities:"] > summary').click();
   const exact=quick.getByRole('spinbutton',{name:/Primary rounds for /});
   check(await exact.isVisible(),name+' exact ammunition control missing');
   const initialRounds=armedOperator.magazine+armedOperator.reserve;
@@ -601,9 +602,9 @@ async function assess(browser,{name,width,height,mobile}){
    const issued=afterExact.operators.find(o=>o.id===operatorId);
    check(issued.magazine+issued.reserve===desired,name+' exact issue did not persist');
    check(afterExact.supplies.ammo+desired===afterWeapon.supplies.ammo+initialRounds,name+' exact issue did not conserve HQ rounds');
-   check(await quick.locator('.campaign-quick-kit-quantities').getAttribute('open')!==null,name+' quantity panel lost context');
+   check(await quick.locator('[data-campaign-detail^="kit-quantities:"]').getAttribute('open')!==null,name+' quantity panel lost context');
   }
-  await quick.locator('.campaign-quick-kit-quantities > summary').click();
+  await quick.locator('[data-campaign-detail^="kit-quantities:"] > summary').click();
   const beforeQuick=await page.evaluate(()=>localStorage.getItem('fieldwork3d.dispatch-campaign.v1'));
   let changedSlot=null;
   for(const [kind,slot] of [['armor','armor'],['tool','utility']]){

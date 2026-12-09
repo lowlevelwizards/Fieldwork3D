@@ -43,7 +43,7 @@ import {acquisitionSeconds} from './breach-firing-cadence.ts';
 import {windowPaneSegment} from './breach-windows.ts';
 import {type CivilianActor} from './breach-civilian-types.ts';
 import {firstCivilianAlongRay,applyCivilianBulletHit} from './breach-civilian-ballistics.ts';
-import {knownCivilianInFireLane} from './breach-civilian-fire-safety.ts';
+import {knownCivilianInFireLane,civilianNearMiss} from './breach-civilian-fire-safety.ts';
 import {recordCivilianHarm} from './breach-civilian-harm.ts';
 import {contactTactic} from './breach-ai-tactical-response.ts';
 import {rememberedAreaResponse} from './breach-ai-combat.ts';
@@ -119,7 +119,7 @@ function observedCivilianFireLane(s:Session,a:TeamActor,from:Pt,
    d(a.p,c.p)<260&&
    Math.abs(angleDifference(a.heading,angle(a.p,c.p)))<1.2&&
    liveVisibility(s,c.p)&&unobstructed(a.p,c.p,s,false))observed.push(c);
- return knownCivilianInFireLane(from,muzzleHeight,to,targetHeight,observed);
+ return knownCivilianInFireLane(from,muzzleHeight,to,targetHeight,observed,s.manualCloseout===true);
 }
 function civilianShotWithheld(s:Session,a:TeamActor):void{
  a.lastFireBlock='friendly';
@@ -311,6 +311,9 @@ function fireAreaSuppression(s:Session,a:TeamActor,dt:number,point:Pt|null){
     });
   }
 
+  if(s.manualCloseout&&a.side==='blue'&&civilianNearMiss(from,end,muzzle.y,height,s.civilians,victim?.actor.id,
+    (from,to)=>sweptBodyClear(from,to,s.doors,1,sessionWorldGeometry(s))))
+    (s.civilianNearMissShotIds??(s.civilianNearMissShotIds=[])).push(shotId);
   emitSpentCasing(s,a,shotId,muzzle);
   s.sparks.push({p:clone(a.p),side:a.side,age:0});
   hear(s,a.p,WEAPONS[a.weapon].noise*mods.noise,'gunshot');

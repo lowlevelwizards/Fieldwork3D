@@ -137,11 +137,11 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
     const contactCommand=n.interaction==='power-on'||n.interaction==='power-off'||(n.objectId.startsWith('civ:')&&
       (n.interaction==='secure-civilian'||
        n.interaction==='follow-civilian'||
-       n.interaction==='stop-following-civilian'||
+       n.interaction==='stop-following-civilian'||n.interaction==='evacuate-civilian'||n.interaction==='approach-civilian'||n.interaction==='down-civilian'||n.interaction==='reassure-civilian'||n.interaction==='unrestrain-civilian'||
        n.interaction==='restrain-civilian'))||
       (n.objectId.startsWith('suspect:')&&
         (n.interaction==='challenge-suspect'||n.interaction==='restrain-suspect'||n.interaction==='search-suspect'||
-         n.interaction==='escort-suspect'||n.interaction==='stop-escorting-suspect'))||
+         n.interaction==='escort-suspect'||n.interaction==='approach-suspect'||n.interaction==='stop-escorting-suspect'))||
       (n.objectId.startsWith('weapon:')&&n.interaction==='secure-firearm');
     if(!contactCommand&&!near(a.p,n.p,7)){
       // Once an electrical action has begun, losing the contact position
@@ -242,7 +242,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
         action:'suspect-restrained',targetId:suspect.id,contributorId:a.id});
       clearCurrentOrderIssue(a);pop(a);return true;
     }
-    if(n.interaction==='escort-suspect'||
+    if(n.interaction==='escort-suspect'||n.interaction==='approach-suspect'||
        n.interaction==='stop-escorting-suspect'){
       const suspect=s.operators.find(e=>e.side==='red'&&
         n.objectId==='suspect:'+e.id);
@@ -269,11 +269,13 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
       if(!rotate(a,bearing,dt,s))return true;
       a.actionTimer+=dt;
       if(a.actionTimer<.35)return true;
-      const start=n.interaction==='escort-suspect';
+      const approaching=n.interaction==='approach-suspect';
+      const start=n.interaction==='escort-suspect'||approaching;
       const previousLeader=suspect.escortLeaderId;
       // A GO-time custody change belongs to the targeted original actor.
       // No civilian puppet, allegiance mutation, or implicit follow on arrest.
       suspect.escortLeaderId=start?a.id:null;
+      suspect.escortApproachPoint=approaching?{x:a.p.x+(suspect.p.x-a.p.x)*Math.min(1,27/Math.max(1,range)),y:a.p.y+(suspect.p.y-a.p.y)*Math.min(1,27/Math.max(1,range))}:null;
       suspect.lastEscortCommandAt=s.seconds;
       // A spoken command can interrupt an unrestrained escape preparation.
       // Once following, a poorly supervised suspect can still break away.
@@ -288,7 +290,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
       suspect.lastEscortRouteAt=-100;
       suspect.nav=[];suspect.velocity=0;
       suspect.routeGoalKey='';
-      const message=a.name+(start?(previousLeader&&previousLeader!==a.id?' TOOK OVER ESCORT OF ':' ESCORTING '):' STOPPED ESCORT OF ')+suspect.name+
+      const message=approaching?a.name+' CALLED '+suspect.name+' OVER':a.name+(start?(previousLeader&&previousLeader!==a.id?' TOOK OVER ESCORT OF ':' ESCORTING '):' STOPPED ESCORT OF ')+suspect.name+
         (start&&!suspect.restrained?' · UNRESTRAINED':'');
       notify(s,message);
       battleEvent(s,'interaction',a,a.p,message,{
@@ -419,31 +421,29 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
     if(n.objectId.startsWith('civ:')&&
        (n.interaction==='secure-civilian'||
         n.interaction==='follow-civilian'||
-        n.interaction==='stop-following-civilian'||
+        n.interaction==='stop-following-civilian'||n.interaction==='evacuate-civilian'||n.interaction==='approach-civilian'||n.interaction==='down-civilian'||n.interaction==='reassure-civilian'||n.interaction==='unrestrain-civilian'||
         n.interaction==='restrain-civilian')){
       const person=s.civilians.find(c=>c.id===n.objectId);
       const command=n.interaction==='follow-civilian'?'follow':n.interaction==='stop-following-civilian'?'stop-following':
-        n.interaction==='restrain-civilian'?'restrain':'secure';
+        n.interaction==='restrain-civilian'?'restrain':n.interaction==='evacuate-civilian'?'evacuate':n.interaction==='approach-civilian'?'approach':n.interaction==='down-civilian'?'down':n.interaction==='reassure-civilian'?'reassure':n.interaction==='unrestrain-civilian'?'unrestrain':'secure';
       if(!person||a.health<=0||!civilianCommandEligible(person,command,s.mission,a.id)){
         failCurrentOrder(s,a,n,'PERSON NO LONGER AVAILABLE FOR THIS COMMAND');return true;
       }
       // Spoken FOLLOW/STOP use actual voice reach and obstruction checks.
       // SECURE/RESTRAIN alone approach for physical hand contact.
-      const voice=n.interaction==='follow-civilian'||
-        n.interaction==='stop-following-civilian';
+      const voice=command!=='secure'&&command!=='restrain'&&command!=='unrestrain';
       const range=person?d(a.p,person.p):Infinity;
       const rescueContact=command==='secure'&&person.rescueTarget;
       const clear=sweptBodyClear(a.p,person.p,s.doors,
         rescueContact?5.5:1.5,sessionWorldGeometry(s));
       const contact=!voice&&person&&person.health>0?
         contactEpisode(s,a,n,person.p,
-          n.interaction==='restrain-civilian'?
-          'restrain-civilian':'secure-civilian',clear,person.id,rescueContact?28:undefined):null;
+          (command==='restrain'||command==='unrestrain')?'restrain-civilian':'secure-civilian',clear,person.id,rescueContact?28:undefined):null;
       if(contact?.kind==='approach'){
         a.actionTimer=0;approach(a,contact.goal,dt,s,.65);return true;
       }
       const knownEscort=!!person?.following&&person.state==='escorted';
-      const requireObserved=n.interaction==='follow-civilian'&&
+      const requireObserved=voice&&command!=='stop-following'&&
         range>28&&!knownEscort;
       if(!person||person.health<=0||
          (!voice&&contact?.kind!=='ready')||
@@ -470,6 +470,14 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
       if(!rotate(a,bearing,dt,s)){a.actionTimer=0;return true;}
       // RESTRAIN is a universal operator ability. It remains a timed,
       // physically reached GO action, without optional loadout stock.
+      if(command==='unrestrain'){
+        if(!prepareHandsFree(a,dt,s)){a.actionTimer=0;return true;}
+        if(!continueContact(s,a,dt,RESTRAINT_CONTACT_SECONDS))return true;
+        person.restrained=false;person.lastContactAt=s.seconds;person.lastContactPoint=clone(a.p);
+        notify(s,'CIVILIAN RESTRAINTS REMOVED');
+        battleEvent(s,'interaction',a,person.p,'CIVILIAN RESTRAINTS REMOVED',{targetId:person.id,contributorId:a.id});
+        clearCurrentOrderIssue(a);pop(a);return true;
+      }
       if(n.interaction==='restrain-civilian'){
         if(person.state!=='compliant'||person.restrained===true||
            person.rescueTarget){
@@ -491,8 +499,25 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
       // already-aligned contacts keep their prior one-tick responsiveness.
       // Do not animate a hand touching someone 90 units away.
       if(!voice||range<=PERSON_CONTACT_REACH)a.lastCivilianContactAt=s.seconds;
-      if(n.interaction==='stop-following-civilian'){
-        if(!knownEscort){
+      if(command==='reassure'){
+        person.fear=Math.max(0,person.fear-.45);
+        if(!person.following&&!person.directedMovement&&!person.orderedDown&&!person.restrained&&person.fear<.45)setCivilianState(person,'compliant',s.seconds);
+        notify(s,'CIVILIAN REASSURED');
+        battleEvent(s,'interaction',a,person.p,'CIVILIAN REASSURED',{targetId:person.id,contributorId:a.id});
+      }else if(command==='evacuate'||command==='approach'||command==='down'){
+        person.following=null;person.directedMovement=undefined;
+        if(command==='down'){
+          setCivilianState(person,'hiding',s.seconds);person.orderedDown=true;person.goal=null;person.nav=[];
+        }else{
+          setCivilianState(person,'escorted',s.seconds);
+          const gap=Math.max(24,d(a.p,person.p));
+          person.directedMovement={kind:command,destination:command==='evacuate'?clone(s.scenario.extract):{x:a.p.x+(person.p.x-a.p.x)*24/gap,y:a.p.y+(person.p.y-a.p.y)*24/gap}};
+        }
+        if(person.rescueTarget&&s.rescue)s.rescue.following=null;
+        notify(s,command==='evacuate'?'PERSON DIRECTED TO EXIT':command==='approach'?'PERSON APPROACHING':'PERSON DOWN — HOLDING');
+        battleEvent(s,'interaction',a,person.p,'CIVILIAN '+command.toUpperCase(),{targetId:person.id,contributorId:a.id});
+      }else if(n.interaction==='stop-following-civilian'){
+        if(!knownEscort&&!person.directedMovement){
           failCurrentOrder(s,a,n,'PERSON IS NOT FOLLOWING');return true;
         }
         if(!setCivilianState(person,'compliant',s.seconds)){
@@ -515,7 +540,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
           failCurrentOrder(s,a,n,'PERSON CANNOT FOLLOW');return true;
         }
         const previousLeader=person.following;
-        person.following=a.id;
+        person.directedMovement=undefined;person.following=a.id;
         if(person.rescueTarget&&s.rescue){s.rescue.following=a.id;s.rescue.p=clone(person.p);}
         if(range<=28){
           person.lastContactAt=s.seconds;person.lastContactPoint=clone(a.p);
@@ -529,6 +554,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
           failCurrentOrder(s,a,n,'PERSON NEEDS ASSISTANCE');return true;
         }
         person.following=null;
+        person.fear=Math.max(0,person.fear-.4);
         if(person.rescueTarget&&s.rescue)s.rescue.following=null;
         person.lastContactAt=s.seconds;person.lastContactPoint=clone(a.p);
         notify(s,a.name+' SECURED CIVILIAN');

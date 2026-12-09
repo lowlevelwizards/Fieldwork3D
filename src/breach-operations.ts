@@ -67,6 +67,7 @@ export type OperationAssessment={
   /** Separate from operator casualties and hostile kill credit. */
   civilianInjured?:number;civilianDown?:number;
   civilianPlayerInjured?:number;civilianPlayerDown?:number;
+  untreatedHandoverDeaths?:number;civilianNearMisses?:number;
 };
 export type OperationScoreComponent={label:string;amount:number};
 type OperationScoreSummary={grade:string;score:number;accuracy:number;survived:number};
@@ -114,6 +115,10 @@ export function assessOperation(data:OperationAssessment,explain=false){
   data.civilianPlayerInjured??data.civilianInjured??0)*7+
   Math.max(0,data.civilianPlayerDown??data.civilianDown??0)*18;
  award('ATTRIBUTABLE CIVILIAN HARM',-civilianHarm);
+ if(data.dispatch){
+  award('UNTREATED HANDOVER FATALITIES',-Math.min(24,Math.max(0,data.untreatedHandoverDeaths??0)*12));
+  award('CIVILIAN EXPOSURE TO GUNFIRE',-Math.min(12,Math.max(0,data.civilianNearMisses??0)*2));
+ }
  const raw=score;
  score=Math.max(0,Math.min(100,score));
  if(score!==raw)components.push({label:'SCORE LIMIT',amount:score-raw});

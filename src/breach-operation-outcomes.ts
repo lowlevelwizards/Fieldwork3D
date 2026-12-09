@@ -4,6 +4,7 @@
  */
 import {pairInExtraction} from './breach-transport-gameplay.ts';
 import {releaseTransport} from './breach-transport-custody.ts';
+import type {CivilianActor} from './breach-civilian-types.ts';
 import type {Session,TeamActor} from './breach-game.ts';
 import {activeCombatant} from './breach-suspect-operational-state.ts';
 import {captureVitalStatus,livingCaptureStatus} from './breach-capture-vitals.ts';
@@ -55,22 +56,55 @@ export function requestSceneHandover(s:Pick<Session,
  return true;
 }
 /** Fixed-tick on-site closeout. Intent never bypasses actual objective/custody facts. */
-export function canHandOverScene(s:Session,allowPaused=false):boolean{
+export function sceneHandoverBlocker(s:Session,allowPaused=false):string|null{
  if((s.phase!=='running'&&!(allowPaused&&s.phase==='planning'))||!s.started||s.site?.training||!s.manualCloseout||
-   !s.handoverRequested||s.withdrawalRequested||s.missingRecoveryTargetId||s.mission!=='extract')return false;
- if(!s.operators.some(a=>a.side==='blue'&&a.health>0)||
-   s.operators.some(a=>a.side==='red'&&activeCombatant(a)))return false;
+    s.withdrawalRequested||s.missingRecoveryTargetId)return 'HANDOVER NOT AVAILABLE';
+ if(s.mission!=='extract')return 'PRIMARY OBJECTIVE NOT SECURED';
+ if(!s.operators.some(a=>a.side==='blue'&&a.health>0))return 'NO MOBILE OPERATOR';
+ if(s.operators.some(a=>a.side==='red'&&activeCombatant(a)))return 'SCENE NOT SECURE';
  if(s.missionType==='capture'){
    const target=s.operators.find(a=>a.side==='red'&&a.id===s.captureTarget);
-   return !!target&&s.captureSecured&&livingCaptureStatus(captureVitalStatus(target))&&
-    (target.health<=0||target.restrained===true);
+   if(!target||!s.captureSecured||!livingCaptureStatus(captureVitalStatus(target)))return 'CAPTURE OBJECTIVE NOT SECURED';
+   if(target.health>0&&!target.restrained)return 'CAPTURE TARGET NEEDS RESTRAINT';
  }
  if(s.missionType==='rescue'){
+   if(s.extractedCivilians?.some(c=>c.rescueTarget))return null;
    const person=s.civilians.find(c=>c.rescueTarget);
-   return person?person.health>0&&(person.state==='compliant'||person.state==='escorted'||!!person.carriedById):!!s.rescue;
+   if(person){
+     if(person.deathAt!=null)return 'RESCUE PERSON DECEASED';
+     const transported=person.carriedById&&s.operators.some(a=>a.id===person.carriedById&&a.side==='blue'&&a.health>0&&a.carryingId===person.id);
+     if(!transported&&!(person.health>0&&(person.state==='compliant'||person.state==='escorted'||person.orderedDown===true)))return 'RESCUE PERSON NEEDS CUSTODY OR ASSISTANCE';
+   }else if(!s.rescue)return 'RESCUE OBJECTIVE NOT SECURED';
  }
- if(s.missionType==='intel')return deployedTeam(s).some(a=>a.id===s.intelCarrierId&&a.health>0);
- return true;
+ if(s.missionType==='intel'&&!deployedTeam(s).some(a=>a.id===s.intelCarrierId&&a.health>0))return 'INTEL CARRIER UNAVAILABLE';
+ return null;
+}
+export function canHandOverScene(s:Session,allowPaused=false):boolean{
+ return s.handoverRequested===true&&sceneHandoverBlocker(s,allowPaused)===null;
+}
+/** A cooperative person actually at the exit may leave without retiring their
+ * escort. Preserve primary/missing-person objective gates and reciprocal transport. */
+export function commitCivilianExtractions(s:Session):CivilianActor[]{
+ if(s.phase!=='running'||s.site?.training)return [];
+ const departed:CivilianActor[]=[];
+ for(const person of s.civilians){
+   if(person.rescueTarget&&(s.missingRecoveryTargetId||s.mission!=='extract'))continue;
+   if(person.deathAt!=null||!inExtraction(s,person.p))continue;
+   const carrier=person.carriedById?s.operators.find(a=>a.id===person.carriedById&&a.side==='blue'&&a.health>0&&a.carryingId===person.id):undefined;
+   if(person.carriedById){
+     if(!carrier||!pairInExtraction(carrier.p,person.p,s.scenario.extract,EXTRACTION_RADIUS))continue;
+     if(!releaseTransport(carrier,person))continue;
+   }else if(person.health<=0||!(person.state==='escorted'||person.state==='compliant'))continue;
+   person.following=null;person.directedMovement=undefined;person.nav=[];person.goal=null;person.velocity=0;
+   if(person.rescueTarget&&s.rescue){s.rescue.following=null;s.rescue.p={...person.p};}
+   departed.push(person);
+ }
+ if(departed.length){
+   const ids=new Set(departed.map(c=>c.id));
+   (s.extractedCivilians??(s.extractedCivilians=[])).push(...departed);
+   s.civilians=s.civilians.filter(c=>!ids.has(c.id));
+ }
+ return departed;
 }
 export function requestWithdrawal(s:Pick<Session,
  'phase'|'site'|'started'|'withdrawalRequested'>):boolean{
