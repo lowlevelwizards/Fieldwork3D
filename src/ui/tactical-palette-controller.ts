@@ -529,7 +529,7 @@ export function createTacticalPaletteController(config:{
   const restraintAtPlan=civilianContact('restrain');
   const suspectContact=(mode:SuspectCommand)=>routeEndCivilianActions?
     nearestSuspectContext(focusedEnemies,a,at,mode,
-      e=>mode==='challenge'?team(state).some(observer=>inSight(observer,e,state)):
+      e=>mode==='challenge'||mode==='push'?team(state).some(observer=>inSight(observer,e,state)):
         liveVisibility(state,e.p),
       (from,to,radius)=>sweptBodyClear(from,to,state.doors,radius,sessionWorldGeometry(state))):null;
   const suspectAtPlan=suspectContact('challenge');
@@ -579,7 +579,7 @@ export function createTacticalPaletteController(config:{
     nearCivilian:!!civilianAtPlan,
     nearRestrainableCivilian:!!restraintAtPlan,
     restraintsRemaining:a.restraintRemaining,
-    nearSuspect:!!suspectAtPlan,
+    nearSuspect:!!suspectAtPlan,nearPushableSuspect:!!suspectContact('push'),
     nearRestrainableSuspect:!!restrainedSuspectAtPlan,
     nearSearchableSuspect:!!searchableAtPlan,
     nearDroppedFirearm:!!looseFirearmAtPlan,
