@@ -34,5 +34,6 @@ export function projectCareerReturn(c:CampaignState){
   deceased:deceased.map(o=>({id:o.id,name:o.serviceName??o.callsign})),
   linked:linked.map(k=>({id:k.id,title:caseTitle(k),deadline:k.deadline,
    recovery:!!k.recoveryOperatorId})),
+  calendarEvents:(c.responseCalendar??[]).filter(e=>e.day===report.day+1&&e.kind==='missed'),
   funding:report.dispatchCareer?.operatingSupport??null};
 }

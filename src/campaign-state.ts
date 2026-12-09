@@ -568,7 +568,7 @@ export function acceptContract(c:CampaignState,id:string):CampaignState{
    !!o.missingSinceOperationId))return c;
  c=restoreDispatchReadiness(c);
  return {...c,activeContractId:id,contracts:c.contracts.map(k=>
-  k.id===id?{...k,status:'accepted' as const,...(c.rules?.template==='dispatch'?{acceptedDay:c.day}:{})}:k)};
+  k.id===id?{...k,deferredUntil:undefined,status:'accepted' as const,...(c.rules?.template==='dispatch'?{acceptedDay:c.day}:{})}:k)};
 }
 export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState{
  if(c.appliedResults.includes(r.id)||c.activeContractId!==r.contractId)return c;

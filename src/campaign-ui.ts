@@ -1,3 +1,4 @@
+import {calendarProjection,responseScheduleLabel,responsePriority,responseTiming,responseIsDeferred,responseIsActionable,canReopenResponse} from './dispatch-response-calendar.ts';
 import {personnelReadiness,canDeployPersonnel,readinessLabel,followUpAvailable,rosterCapacity} from './campaign-personnel-readiness.ts';
 import {gearOfferings} from './campaign-gear-economy.ts';
 import {recommendedDeploymentStrength,deploymentFlashReservation} from './campaign-deployment-readiness.ts';
@@ -114,6 +115,7 @@ export type CampaignHandlers={
  resupply:(id:string)=>void;resupplyMedical:(id:string)=>void;
  resupplySquad:()=>void;resupplyField:(id:string)=>void;
  treat:(id:string)=>void;standDown?:()=>void;
+ deferResponse?:(id:string)=>void;recallResponse?:(id:string)=>void;transferResponse?:(id:string)=>void;reopenResponse?:(id:string)=>void;
  recruit:()=>void;assignSlot:(slot:number,id:string)=>void;removeDeploymentMember?:(id:string)=>void;
  enableGearEconomy?:()=>void;buyGearStock?:(id:string)=>void;
  buyCatalogWeapon:(presetId:string)=>void;
@@ -1271,7 +1273,7 @@ export class CampaignScreen{
      button('CHECK SUPPLIES',()=>activateTab('logistics')));
     empty.append(links);jobs.append(empty);
    }else{
-    const sorted=[...openContracts].sort((a,b)=>
+    const sorted=[...openContracts].sort((a,b)=>isDispatchPilot(c)?responsePriority(a,b,c.day):
      a.deadline-b.deadline||a.id.localeCompare(b.id));
     // UXR-05: one active case, explicit navigation and a direct case index.
     // All cards stay mounted to preserve intel disclosures; only one is visible.
@@ -1531,7 +1533,7 @@ export class CampaignScreen{
      (cases.length>1?' · '+cases.length+' REVEALED RESPONSES':'')));
     for(const k of cases){
      const row=node('article','campaign-investigation-entry');
-     const status=k.status==='available'&&k.deadline<c.day?'EXPIRED':k.status.toUpperCase();
+     const status=k.responseClosure||responseIsDeferred(k,c.day)?responseScheduleLabel(k,c.day):k.status==='available'&&k.deadline<c.day?'EXPIRED':k.status.toUpperCase();
      row.append(node('strong','',campaignIncidentView(c,k).title),
       node('p','campaign-note',status+' · '+(graphLocationLabel(k)?.split(' · ')[0]??k.region)));
      for(const source of k.graph?.sources??[]){
@@ -1539,6 +1541,7 @@ export class CampaignScreen{
       row.append(node('p','campaign-note',(parent?campaignIncidentView(c,parent).title:'Earlier response')+
        ' — '+graphSourceNarrative(k,source,c.history.find(r=>r.contractId===source.contractId))));
      }
+     if(this.handlers.reopenResponse&&canReopenResponse(c,k))row.append(button('REOPEN PLANNED FOLLOW-UP · 2 DAY WINDOW',()=>this.handlers.reopenResponse?.(k.id)));
      group.append(row);
     }
     investigation.append(group);
@@ -1689,8 +1692,8 @@ export class CampaignScreen{
    nextCard.append(node('h3','',
     leadCase?campaignIncidentView(c,leadCase).title:dispatchHQ?'NO OPEN ASSIGNMENTS':'NO OPEN CONTRACTS'),
     node('p','campaign-note',leadCase?
-     leadCase.region+' · '+leadCase.reward+' CR · '+(leadCase.responseTiming==='immediate'?'RESPOND NOW':'DUE DAY '+leadCase.deadline):
-     'No current assignments to accept. Review records or prepare the team.'));
+     leadCase.region+' · '+leadCase.reward+' CR · '+(dispatchHQ?responseScheduleLabel(leadCase,c.day):'DUE DAY '+leadCase.deadline):
+     dispatchHQ&&availableContracts.length?'Assignments scheduled for a later day. Review the duty calendar to recall or advance.':'No current assignments to accept. Review records or prepare the team.'));
   }
   if(dispatchHQ&&leadCase&&!accepted){
    const dossier=dispatchCaseDossier(c,leadCase);
@@ -1715,6 +1718,25 @@ export class CampaignScreen{
   nextAction.classList.add('campaign-overview-primary-action');
   nextCard.append(nextAction);
   overview.append(nextCard);
+  if(dispatchHQ){
+   const calendar=calendarProjection(c);
+   const time=node('details','campaign-response-calendar');time.dataset.campaignDetail='response-calendar';
+   time.append(node('summary','','DUTY CALENDAR · DAY '+c.day+' · '+calendar.emergency.length+' EMERGENCY'));
+   const metrics=node('div','campaign-calendar-metrics');
+   for(const [label,value] of [['DUE TODAY',calendar.expiring.length],['SCHEDULED',calendar.deferred.length],['DEPLOYABLE',calendar.ready]]){
+    const item=node('div','campaign-return-metric');item.append(node('strong','',String(value)),node('small','',String(label)));metrics.append(item);
+   }time.append(metrics);
+   for(const k of calendar.open){const row=button('',()=>{this.selectedCaseId=k.id;this.reviewContract(k,c,'RETURN TO HQ');},'campaign-calendar-case');row.append(node('strong','',campaignIncidentView(c,k).title),node('small','',responseScheduleLabel(k,c.day)));row.dataset.timing=responseTiming(k);time.append(row);}
+   if(this.handlers.standDown){
+    const advance=button('ADVANCE ONE DAY',this.handlers.standDown,'campaign-primary');advance.disabled=!!c.activeContractId;time.append(advance);
+    time.append(node('p','campaign-note','Preparation is free in campaign time. Deploying or advancing the calendar uses one day. Expiring emergency and urgent cases reduce standing.'));
+   }
+   if(calendar.history.length){const records=node('details','campaign-calendar-records');records.append(node('summary','','RECENT SCHEDULING DECISIONS'));
+    for(const event of calendar.history)records.append(node('p','campaign-note','DAY '+event.day+' · '+event.kind.toUpperCase()+' · '+event.title+(event.standingDelta?' · '+event.standingDelta+' STANDING':'')));
+    time.append(records);
+   }
+   overview.append(time);
+  }
   if(isDispatchPilot(c)){
    const identity=dispatchDepartmentView(c);
    const department=node('details','campaign-department-identity');
@@ -1823,6 +1845,7 @@ export class CampaignScreen{
      update.append(row);
     }
     for(const event of returned.dutyEvents)update.append(node('p','campaign-note',event.name+' · '+event.detail));
+    for(const event of returned.calendarEvents)update.append(node('p','campaign-note','MISSED RESPONSE · '+event.title+(event.standingDelta?' · '+event.standingDelta+' STANDING':'')));
     for(const person of returned.deceased)update.append(node('p','campaign-note',person.name+' · CONFIRMED DECEASED — SERVICE RECORD RETAINED'));
     for(const person of returned.missing)
      update.append(node('p','campaign-note',person.name+' · MISSING / FATE UNCONFIRMED'));
@@ -3239,12 +3262,13 @@ export class CampaignScreen{
   reward.append(node('small','','REWARD'),node('strong','',c.reward+' CR'));
   const deadline=node('div','campaign-contract-term');
   const daysLeft=Math.max(0,c.deadline-campaign.day);
-  const dueLabel=c.responseTiming==='immediate'?'RESPOND NOW':daysLeft===0?'DUE TODAY':
+  const dueLabel=responseIsDeferred(c,campaign.day)?'SCHEDULED DAY '+c.deferredUntil:c.responseTiming==='immediate'?'RESPOND NOW':daysLeft===0?'DUE TODAY':
    daysLeft===1?'1 DAY LEFT':daysLeft+' DAYS LEFT';
   const due=node('small','campaign-contract-due'+
    (daysLeft<=1?' is-urgent':''),dueLabel);
   deadline.append(node('small','',c.responseTiming==='immediate'?'EMERGENCY':c.responseTiming==='urgent'?'URGENT':c.responseTiming==='planned'?'PLANNED':'DEADLINE'),node('strong','','DAY '+c.deadline),due);
   terms.append(reward,deadline);card.append(terms);
+  if(isDispatchPilot(campaign)&&responseIsDeferred(c,campaign.day))card.append(node('p','campaign-note','Deferred · original deadline retained. Recall from the briefing to respond sooner.'));
   const objectiveLevel=contractObjectiveIntel(c);
   const intelControls=isDispatchPilot(campaign)?node('div','campaign-case-intel-actions'):card;
   const objectiveControls=isDispatchPilot(campaign)?node('section','campaign-intel-group'):intelControls;
@@ -3432,6 +3456,10 @@ export class CampaignScreen{
   }
   const cautions:string[]=[];
   if(dispatch){
+   if(responseIsDeferred(contract,campaign.day))cautions.push('Scheduled for day '+contract.deferredUntil+'. Recall before deploying today.');
+   if(responseTiming(contract)==='immediate')cautions.push('Emergency response · must be accepted today or transferred. Missing the window reduces department standing.');
+   else if(contract.deadline===campaign.day)cautions.push('Final response day · another operation or a calendar advance closes this window.');
+   if(contract.rescheduled)cautions.push('Reopened follow-up · previously recovered evidence remains valid; no new field outcome is presumed.');
    const recommended=recommendedDeploymentStrength(contract);
    roster.insertBefore(node('p','campaign-note','RECOMMENDED · '+recommended+' OPERATORS · '+assigned.length+' ASSIGNED'),roster.children[1]??null);
    if(assigned.length<recommended)cautions.push('Below recommended team strength ('+recommended+'). Deployment is your choice.');
@@ -3469,7 +3497,7 @@ export class CampaignScreen{
    this.homeTab='overview';
    this.handlers.chooseContract(contract.id);
   },'campaign-primary');
-  deploy.disabled=!campaignSquadPresent(campaign);
+  deploy.disabled=!campaignSquadPresent(campaign)||!responseIsActionable(contract,campaign.day);
   if(deploy.disabled)deploy.title=dispatch?'Assign ready operators; remove or replace unavailable members':'Assign four ready operators; missing, retired, and recovering personnel cannot deploy';
   const dismiss=()=>{
    overlay.remove();
@@ -3499,6 +3527,14 @@ export class CampaignScreen{
    }
   });
   actions.append(cancel,deploy);
+  if(dispatch&&!campaign.activeContractId&&contract.status==='available'){
+   const schedule=node('details','campaign-response-actions');schedule.append(node('summary','','RESPONSE OPTIONS'));
+   const controls=node('div','campaign-preflight-fix-actions');
+   if(responseIsDeferred(contract,campaign.day)&&this.handlers.recallResponse)controls.append(button('RECALL FOR TODAY',()=>{dismiss();this.handlers.recallResponse?.(contract.id);}));
+   else if(this.handlers.deferResponse&&responseTiming(contract)!=='immediate'&&contract.deadline>campaign.day)controls.append(button('DEFER TO TOMORROW',()=>{dismiss();this.handlers.deferResponse?.(contract.id);}));
+   if(this.handlers.transferResponse&&!contract.recoveryOperatorId)controls.append(button('TRANSFER TO ANOTHER UNIT',()=>{dismiss();this.handlers.transferResponse?.(contract.id);}));
+   if(controls.childElementCount){schedule.append(controls,node('p','campaign-note','Deferring never extends the deadline. Transfer closes your assignment without reward or a field outcome.'));panel.append(schedule);}
+  }
   if(dispatch){
    const header=node('header','campaign-preflight-header');
    header.append(panel.firstElementChild!,heading);

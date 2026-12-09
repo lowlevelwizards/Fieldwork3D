@@ -1,3 +1,4 @@
+import {calendarProjection,deferResponse,recallResponse,transferResponse,reopenResponse,responseTiming} from './dispatch-response-calendar.ts';
 import {enableCampaignGearEconomy,buyCampaignGearStock} from './campaign-gear-economy.ts';
 import {readinessFromDisclosedEnvironment} from './equipment-readiness.ts';
 /** Stage 10b: Campaign screen and transitions; authoritative state stays in host.
@@ -449,12 +450,22 @@ const campaignScreen=new CampaignScreen({
   c=>config.carryMode==='unified'?replenishCampaignFieldPieces(c,id,'unified').result:replenishCampaignFieldPieces(c,id).result,
   'Carried field equipment replenished from HQ'),
  standDown:async()=>{
-  const campaign=model.campaign;
-  const expiring=campaign?.contracts.filter(k=>k.status==='available'&&k.deadline<=campaign.day)??[];
-  const emergency=expiring.filter(k=>k.responseTiming==='immediate').length;
-  if(!await confirmFieldworkAction({title:'Stand down for one day?',message:'The team will recover for one day. '+(emergency?emergency+' emergency response'+(emergency===1?'':'s')+' will expire. ':expiring.length?expiring.length+' assignment(s) will expire. ':'')+'No operation is completed or rewarded.',confirmLabel:'ADVANCE ONE DAY'}))return;
-  applyVisibleCampaignAction(standDownCampaignDay,'One day elapsed · recovery advanced');
+  const campaign=model.campaign;if(!campaign||campaign.activeContractId)return;
+  const calendar=calendarProjection(campaign);
+  const penalty=calendar.expiring.reduce((n,k)=>n+(responseTiming(k)==='immediate'?4:responseTiming(k)==='urgent'?2:0),0);
+  if(!await confirmFieldworkAction({title:'Advance one duty day?',message:'Recovery advances and scheduled responses become available. '+(calendar.expiring.length?calendar.expiring.length+' assignment(s) will expire. ':'')+(penalty?'Up to '+penalty+' department standing lost. ':'')+'No operation is completed or rewarded.',confirmLabel:'ADVANCE ONE DAY'}))return;
+  if(model.campaign!==campaign)return;
+  applyVisibleCampaignAction(standDownCampaignDay,'One day elapsed · calendar and recovery updated');
  },
+ deferResponse:id=>applyVisibleCampaignAction(c=>deferResponse(c,id),'Response scheduled for tomorrow · original deadline retained'),
+ recallResponse:id=>applyVisibleCampaignAction(c=>recallResponse(c,id),'Response recalled for today'),
+ transferResponse:async id=>{
+  const before=model.campaign;const job=before?.contracts.find(k=>k.id===id);if(!before||!job)return;
+  if(!await confirmFieldworkAction({title:'Transfer assignment?',message:'Another unit receives this assignment. No reward, intelligence, or field outcome is credited to your team. '+(responseTiming(job)==='immediate'&&calendarProjection(before).ready?'Emergency transfer costs 1 department standing.':''),confirmLabel:'TRANSFER ASSIGNMENT'}))return;
+  if(model.campaign!==before)return;
+  applyVisibleCampaignAction(c=>transferResponse(c,id),'Assignment transferred · service record retained');
+ },
+ reopenResponse:id=>applyVisibleCampaignAction(c=>reopenResponse(c,id),'Reopened planned follow-up · two-day response window'),
  treat:async(id)=>{
   const before=model.campaign;if(!before)return;
   if(before.rules?.template==='dispatch'&&!await confirmFieldworkAction({title:'Arrange follow-up care?',message:'90 CR in standard economy · reduces recovery by one day, once per injury episode. Does not erase lasting limitations.',confirmLabel:'ARRANGE CARE'}))return;
