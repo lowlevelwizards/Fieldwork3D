@@ -35,3 +35,51 @@ test('OD-A disclosed strength recommendation is advisory and stock shortfall is 
  const q=deploymentFlashReservation({...c,supplies:{...c.supplies,flash:0}});
  assert.equal(q.shortfall,q.requested);assert.equal(q.available,0);
 });
+
+import {acceptContract,assignOperatorToSlot,hireRecruit,removeDeploymentMember,resolveOperation,readCampaign,tacticalSlotOperator,campaignSquadPresent} from '../src/campaign-state.ts';
+import {captureMissionStart,restoreMissionStartingTeam,siteForMissionRestart} from '../src/breach-mission-restart.ts';
+import {BreachMissionController} from '../src/breach-mission-controller.ts';
+import {MissionRecorder} from '../src/breach-replay.ts';
+import {deployedTeam,requestIndividualExtraction,commitIndividualExtractions,deriveOperationOutcome} from '../src/breach-operation-outcomes.ts';
+import {applyCampaignRosterToSession} from '../src/breach-campaign-flow.ts';
+import {DEPLOYMENT_SLOTS} from '../src/breach-deployment-slots.ts';
+test('OD-A 1–8 deployment, restart, replay, extraction, settlement and saved career parity',()=>{
+ let full={...newDispatchPilotCampaign(503),funds:4000};
+ for(let i=0;i<4;i++)full=hireRecruit(full);
+ for(const o of full.operators.filter(o=>!full.squadIds.includes(o.id)))full=assignOperatorToSlot(full,full.squadIds.length,o.id);
+ assert.equal(full.squadIds.length,8);
+ for(let n=1;n<=8;n++){
+  let c=structuredClone(full);
+  while(c.squadIds.length>n)c=removeDeploymentMember(c,c.squadIds.at(-1));
+  assert.ok(campaignSquadPresent(c));
+  const job=c.contracts.find(k=>k.status==='available');
+  c=acceptContract(c,job.id);
+  const s=newSession(0,78220,'floor-plan','standard','clear',undefined,{},n);
+  applyCampaignRosterToSession(s,c);
+  assert.deepEqual(team(s).map(a=>a.id),DEPLOYMENT_SLOTS.slice(0,n));
+  assert.deepEqual(team(s).map(a=>a.name),c.squadIds.map(id=>c.operators.find(o=>o.id===id).callsign));
+  const start=captureMissionStart(s,'standard');
+  const again=newSession(start.variant,start.seed,start.intelMode,start.scale,start.missionType,siteForMissionRestart(start),{},n);
+  restoreMissionStartingTeam(again,start);
+  assert.deepEqual(team(again).map(a=>[a.id,a.name,a.p]),team(s).map(a=>[a.id,a.name,a.p]));
+  const recorder=new MissionRecorder();recorder.capture(s,true);
+  const controller=new BreachMissionController({preferences:()=>({legacyStudy:false,civilianPreview:false,requestedCondition:null,selectedIntelMode:'floor-plan',requestedSiteScale:'standard',selectedLightingMode:'day',mode:'mission'}),randomSeed:()=>78220,refreshQuickRoster:()=>{},applyRoster:()=>{},applyCampaign:()=>{},buildDossier:()=>undefined});
+  const replay=controller.createReplaySession(recorder,s);
+  assert.deepEqual(team(replay).map(a=>[a.id,a.name]),team(s).map(a=>[a.id,a.name]));
+  const departed=team(s).at(-1);departed.p={...s.scenario.extract};departed.plan=[];departed.path=[];
+  s.started=true;s.phase='planning';assert.equal(requestIndividualExtraction(s,departed.id),true);
+  s.phase='running';assert.equal(commitIndividualExtractions(s).length,1);
+  assert.equal(team(s).length,n-1);assert.equal(deployedTeam(s).length,n);
+  assert.equal(captureReplayManifest(s).actors.filter(a=>a.side==='blue').length,n);
+  const ids=deployedTeam(s).map(a=>tacticalSlotOperator(c,a.id).id);
+  const report={id:'od-a-'+n,contractId:job.id,day:c.day,outcome:'success',grade:'B',elapsed:80,participatingIds:ids,casualties:[],objective:true,events:[],extractedIds:[ids.at(-1)],handedOverIds:ids.slice(0,-1)};
+  const settled=resolveOperation(c,report);
+  assert.deepEqual(settled.history.at(-1).participatingIds,ids);
+  assert.ok(readCampaign(JSON.stringify(settled)),'save must accept '+n+' operator settlement');
+  assert.equal(resolveOperation(settled,report),settled);
+  const allHandover={...report,id:'od-a-all-'+n,extractedIds:[],handedOverIds:ids};
+  assert.ok(readCampaign(JSON.stringify(resolveOperation(c,allHandover))));
+  const allDeceased={...report,id:'od-a-dead-'+n,outcome:'failure',objective:false,casualties:ids,deceasedIds:ids,handedOverIds:[],extractedIds:[]};
+  assert.ok(readCampaign(JSON.stringify(resolveOperation(c,allDeceased))));
+ }
+});

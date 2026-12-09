@@ -1,3 +1,4 @@
+import {DEPLOYMENT_SLOTS} from './breach-deployment-slots.ts';
 /** OC1–OC10: objective completion and individual physical extraction
  * are separate authorities. The live squad remains the only AI/motor input.
  * A removed operator is archived for replay/debrief, never teleported.
@@ -27,7 +28,7 @@ const inExtraction=(s:Pick<Session,'scenario'>,p:{x:number;y:number})=>
 export function deployedTeam(s:Pick<Session,'operators'|'extractedOperators'>):TeamActor[]{
  const squad=[...s.operators.filter(a=>a.side==='blue'),
   ...(s.extractedOperators??[])];
- const slots=['rook','moss','ash','vale','kite','piper','juno','ember'];
+ const slots:readonly string[]=DEPLOYMENT_SLOTS;
  const order=(id:string)=>{const n=slots.indexOf(id);return n<0?99:n;};
  return squad.sort((a,b)=>order(a.id)-order(b.id)||a.id.localeCompare(b.id));
 }

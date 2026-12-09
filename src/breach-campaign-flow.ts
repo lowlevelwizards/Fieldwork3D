@@ -557,7 +557,11 @@ function deployCampaignContract(){
  model.intel=deployment.intel;
  model.scale=deployment.scale;
  config.siteSize.textContent='MAP SIZE · '+model.scale.toUpperCase();
- config.resetContract(job);
+ try{config.resetContract(job);}catch(error){
+  console.error('[Campaign] Unable to create deployment',error);
+  void showFieldworkNotice('Deployment unavailable','Unable to establish safe staging for this assignment. The committed assignment is retained; no operation has been recorded.');
+  showCampaignHome();return;
+ }
  if(job.recoveryOperatorId&&
     !installMissingPersonRecovery(config.getSession(),job.recoveryOperatorId,
      model.campaign.operators.find(o=>o.id===job.recoveryOperatorId)?.appearanceSeed)){
