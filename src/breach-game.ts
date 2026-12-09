@@ -15,7 +15,7 @@ import {projectedTransportPatient} from './breach-transport-controls.ts';
 import {planAim} from './breach-plan-aim-commands.ts';
 import {planWait,planSync} from './breach-plan-utility-commands.ts';
 import {assembleSession} from './breach-session-factory.ts';
-import {canConcludeWithdrawal,operationExitAuthorized,canHandOverScene,commitIndividualExtractions,commitTransportExtractions,deployedTeam} from './breach-operation-outcomes.ts';
+import {canConcludeWithdrawal,operationExitAuthorized,canHandOverScene,commitIndividualExtractions,commitTransportExtractions,commitCivilianExtractions,sceneHandoverBlocker,deployedTeam} from './breach-operation-outcomes.ts';
 import {observeOptionalIntel,beginOptionalIntelGather,collectProximityOptionalIntel,advanceOptionalIntel,updateEvidenceSupport,
  type OptionalIntelItem,type OptionalIntelGather,eligibleOptionalIntel}
  from './breach-optional-intel.ts';
@@ -481,6 +481,7 @@ export type Session=Omit<TacticalState,'operators'> & {
   /** Archived by the 60 Hz mission tick; excluded from all live AI/motor. */
   extractedOperators?:TeamActor[];
   extractedSuspects?:TeamActor[];
+  extractedCivilians?:CivilianActor[];
   /** Selected individual physical exit commands await the next GO tick. */
   pendingExtractionIds?:string[];
   /** A named MIA casualty-recovery mission, not a second objective authority. */
@@ -1857,9 +1858,10 @@ export function toggling(s:Session){
 export function completeSceneHandover(s:Session,allowPaused=false):boolean{
   if(!s.handoverRequested)return false;
   const ready=canHandOverScene(s,allowPaused);
+  const blocker=ready?null:sceneHandoverBlocker(s,allowPaused);
   s.handoverRequested=false;
   if(!ready){
-    notify(s,'HANDOVER UNAVAILABLE — CONTINUE OPERATION');
+    notify(s,'HANDOVER UNAVAILABLE — '+(blocker??'CONTINUE OPERATION'));
     return false;
   }
   s.handoverCompleted=true;s.mission='done';s.phase='won';
@@ -2071,6 +2073,10 @@ function mission(s:Session,dt:number){
       action:patient.side==='blue'?'individual-extraction':'suspect-extracted',
       targetId:patient.id,contributorId:carrier.id});
   }
+  for(const person of commitCivilianExtractions(s)){
+    notify(s,'CIVILIAN EXTRACTED — SUPPORT RECEIVED');
+    battleEvent(s,'objective',null,person.p,'CIVILIAN EXTRACTED',{targetId:person.id});
+  }
   if(s.withdrawalRequested){
     const departed=commitIndividualExtractions(s);
     for(const member of departed){
@@ -2142,7 +2148,7 @@ function mission(s:Session,dt:number){
     }
   }
   if(s.rescue&&rescuePerson){s.rescue.following=rescuePerson.following;s.rescue.p=clone(rescuePerson.p);}
-  if(s.rescue&&s.mission==='extract'&&!rescuePerson){
+  if(s.rescue&&s.mission==='extract'&&!rescuePerson&&!s.extractedCivilians?.some(c=>c.rescueTarget)){
     // Legacy rescue compatibility: no duplicate real civilian exists.
     const prior=s.rescue.following;
     const escort=team(s).find(a=>a.id===prior&&a.health>0);
@@ -2214,7 +2220,7 @@ function mission(s:Session,dt:number){
   const objectiveReached=atObjective.length>0;
   if(s.mission==='secure'&&objectiveReached&&
      (s.missionType!=='rescue'||!rescuePerson||
-      (rescuePerson.state==='compliant'||!!rescuePerson.carriedById))){
+      (rescuePerson.state==='compliant'||rescuePerson.state==='escorted'||!!rescuePerson.carriedById))){
     if(s.missionType==='hold'){
       // A contested position is not secured merely by standing on its
       // marker. Nearby active defenders arrest the actual hold clock.
@@ -2269,8 +2275,7 @@ function mission(s:Session,dt:number){
         // SECURE reveals a real person; only a queued FOLLOW command
         // grants their cooperation for the extraction.
         s.rescue={...s.rescue,p:clone(rescuePerson.p),
-          following:null,trail:[]};
-        rescuePerson.following=null;
+          following:rescuePerson.following,trail:[]};
       }else{
         const escort=atObjective.sort((a,b)=>
           d(a.p,s.rescue!.p)-d(b.p,s.rescue!.p))[0];
@@ -2297,7 +2302,7 @@ function mission(s:Session,dt:number){
   // and actual scene security. Special missing-person recovery still requires transport.
   if(s.handoverRequested&&completeSceneHandover(s))return;
   // Match each rescue person with the real owner of their current custody.
-  const validRescueCustody=(a:TeamActor)=>!s.rescue||
+  const validRescueCustody=(a:TeamActor)=>!s.rescue||s.extractedCivilians?.some(c=>c.rescueTarget)||
     (rescuePerson?
       (((rescuePerson.following===a.id&&s.rescue.following===a.id)||
         (rescuePerson.carriedById===a.id&&a.carryingId===rescuePerson.id))&&
@@ -2340,7 +2345,8 @@ function mission(s:Session,dt:number){
   // hold objectives have genuinely secured their exit without leaving an
   // actor behind to touch the zone a second time.
   if(s.mission==='extract'&&
-    (s.missionType==='clear'||s.missionType==='hold')&&
+    (s.missionType==='clear'||s.missionType==='hold'||
+      s.missionType==='rescue'&&s.extractedCivilians?.some(c=>c.rescueTarget))&&
     !team(s).some(a=>a.health>0)&&
     (s.extractedOperators?.length??0)>0&&canConcludeWithdrawal(s)){
     s.mission='done';s.phase='won';

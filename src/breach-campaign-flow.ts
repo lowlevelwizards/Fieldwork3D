@@ -13,7 +13,7 @@ import {undoCampaignCarryGear,copyCampaignCarryLayout} from './campaign-state.ts
 import type {CampaignMode} from './breach-app-mode.ts';
 import {CampaignScreen} from './campaign-ui.ts';
 import {team,debrief,completeSceneHandover} from './breach-game.ts';
-import {requestWithdrawal,deployedTeam,requestIndividualExtraction,requestSceneHandover} from './breach-operation-outcomes.ts';
+import {requestWithdrawal,deployedTeam,requestIndividualExtraction,requestSceneHandover,sceneHandoverBlocker} from './breach-operation-outcomes.ts';
 import {installMissingPersonRecovery} from './breach-missing-recovery.ts';
 import {personnelMedicalCompetency} from './campaign-personnel.ts';
 import type {OperationRecord} from './breach-operations.ts';
@@ -208,6 +208,8 @@ function recordCompletedOperation(){
      state.missingRecoveryTargetId||state.mission!=='extract'||state.withdrawalRequested)return;
   if(state.handoverRequested){state.handoverRequested=false;config.refreshHud();return;}
   if(state.phase!=='planning'&&state.phase!=='running')return;
+  const blocker=sceneHandoverBlocker(state,true);
+  if(blocker){showFieldworkActionFeedback('HANDOVER UNAVAILABLE — '+blocker);return;}
   confirmingHandover=true;
   try{
    if(!await confirmFieldworkAction({title:'Hand over scene?',message:
@@ -216,7 +218,7 @@ function recordCompletedOperation(){
     showFieldworkActionFeedback('HANDOVER UNAVAILABLE — SCENE STATE CHANGED');return;
    }
    if(!completeSceneHandover(state,true)){
-    showFieldworkActionFeedback('HANDOVER UNAVAILABLE — SCENE OR OBJECTIVE NOT SECURE');
+    showFieldworkActionFeedback('HANDOVER UNAVAILABLE — '+(sceneHandoverBlocker(state,true)??'SCENE STATE CHANGED'));
     config.refreshHud();return;
    }
    // Capture terminal evidence before lifecycle settlement archives the replay.
