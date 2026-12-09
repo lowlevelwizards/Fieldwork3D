@@ -980,6 +980,12 @@ export class CampaignScreen{
     if(this.handlers.removeDeploymentMember&&c.squadIds.length<8&&slot<0&&canDeployPersonnel(p)){
      const add=button('ADD TO TEAM',()=>this.handlers.assignSlot(c.squadIds.length,p.id));add.disabled=!!c.activeContractId;actions.append(add);
     }
+    // Compact supplementary information into one accessible row on phones.
+    // Open details retain the full available width and native disclosure.
+    const detailRail=node('div','campaign-person-detail-rail');
+    for(const detail of Array.from(tools.children))
+     if(detail instanceof HTMLDetailsElement&&detail!==tools)detailRail.append(detail);
+    if(detailRail.childElementCount)tools.append(detailRail);
    }else{
     // The same preparation projection is useful outside Dispatch, too.
     care.querySelector('summary')!.textContent='PERSONNEL ACTIONS';
