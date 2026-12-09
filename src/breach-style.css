@@ -4144,10 +4144,7 @@ body:has(.fw-entry-map:not([hidden])) .top{visibility:hidden}
 .bar .field-nvg-control[aria-pressed="true"]{background:#315140;
  border-color:#b7df9f;color:#e1f7d7}
 .bar .field-nvg-control[hidden]{display:none!important}
-body.nvg-selected-view #breachCanvas,
-body.nvg-selected-view #breach3dCanvas{
- filter:grayscale(.72) sepia(.56) hue-rotate(61deg) saturate(1.25)
-  brightness(1.10) contrast(1.06)}
+/* NVG optical treatment is owned by the final NV3 presentation block. */
 @media(max-width:680px){.bar .field-nvg-control{min-width:40px;
  max-width:42px;font-size:9px;padding:3px 2px}}
 
@@ -4478,15 +4475,10 @@ body.nvg-selected-view #breach3dCanvas{
  .fw-v4-squad:not(.fw-v4-has-selection) .fw-v4-rank-points strong{font-size:16px}
 }
 
-/* NO5/6: selected optic grading stays over the already fogged world, never HUD. */
-body.nvg-selected-view.nvg-dark-view #breachCanvas,
-body.nvg-selected-view.nvg-dark-view #breach3dCanvas{filter:grayscale(.84) sepia(.5) hue-rotate(59deg) saturate(1.12) brightness(1.28) contrast(1.04)}
-body.nvg-selected-view.nvg-dark-view.nvg-dual-view #breachCanvas,
-body.nvg-selected-view.nvg-dark-view.nvg-dual-view #breach3dCanvas{filter:grayscale(.96) sepia(.14) hue-rotate(134deg) saturate(.76) brightness(1.34) contrast(1.03)}
 .field-squad-illumination{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;border:1px solid currentColor;padding:8px;margin:8px 0;min-width:0}
 .field-squad-illumination legend{font-size:10px;letter-spacing:.04em}
 .field-squad-illumination button{min-height:44px;white-space:normal}
-@media(prefers-contrast:more){body.nvg-selected-view #breachCanvas,body.nvg-selected-view #breach3dCanvas{filter:none!important}}
+
 
 /* Emergency-only, existing mission options own destructive restart/regenerate. */
 #tacticalRenderRecovery{display:none;position:absolute;left:2px;top:-41px;
@@ -4718,71 +4710,54 @@ html[data-fieldwork-render-recovery="floor-plan"] #tacticalRenderRecovery{displa
  }
 }
 
-/* NV1: presentation only, after existing world fog. HUD is above this layer. */
-body.nvg-selected-view::after{
- content:'';position:fixed;inset:0;pointer-events:none;z-index:2;
- background:radial-gradient(ellipse at center,transparent 48%,rgba(2,10,5,.17) 76%,rgba(1,7,3,.42) 100%),
- url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='64' height='64' filter='url(%23n)' opacity='.17'/%3E%3C/svg%3E");
- background-size:100% 100%,64px 64px;animation:fieldwork-nvg-grain .35s steps(4,end) infinite;
+/* NV3: a visible phosphor grade at EVERY gain level. Standard CSS filters
+ * are the mobile baseline: SVG URL filters on a WebGL canvas may be dropped
+ * or composited incorrectly in iOS Safari. Fog remains baked into the world. */
+body.nvg-selected-view{
+ --nvg-phosphor:grayscale(1) sepia(.96) hue-rotate(65deg) saturate(1.75);
+ --nvg-flash-color:#c4f4a9;
 }
-body.nvg-selected-view #breachCanvas,body.nvg-selected-view #breach3dCanvas{transition:filter .18s ease-out}
-body.nvg-selected-view.nvg-dark-view #breachCanvas,
-body.nvg-selected-view.nvg-dark-view #breach3dCanvas{
- filter:grayscale(.84) sepia(.5) hue-rotate(59deg) saturate(1.12) brightness(var(--nvg-gain,1.44)) contrast(var(--nvg-contrast,.94));
+body.nvg-selected-view.nvg-dual-view{
+ --nvg-phosphor:grayscale(1) sepia(.72) hue-rotate(132deg) saturate(1.45);
+ --nvg-flash-color:#d1f3ff;
 }
-body.nvg-selected-view.nvg-dark-view.nvg-dual-view #breachCanvas,
-body.nvg-selected-view.nvg-dark-view.nvg-dual-view #breach3dCanvas{
- filter:grayscale(.96) sepia(.14) hue-rotate(134deg) saturate(.76) brightness(var(--nvg-gain,1.48)) contrast(var(--nvg-contrast,.93));
-}
-/* Desktop luminance bloom; constrained devices retain grading/grain. */
-@media(min-width:900px) and (pointer:fine){
- body.nvg-selected-view #breach3dCanvas,
- body.nvg-selected-view.nvg-dark-view #breach3dCanvas{
-  filter:grayscale(.84) sepia(.5) hue-rotate(59deg) saturate(1.12) brightness(var(--nvg-gain,1.44)) contrast(var(--nvg-contrast,.94)) url(#fieldwork-nvg-bloom);
- }
- body.nvg-selected-view.nvg-dual-view #breach3dCanvas,
- body.nvg-selected-view.nvg-dark-view.nvg-dual-view #breach3dCanvas{
-  filter:grayscale(.96) sepia(.14) hue-rotate(134deg) saturate(.76) brightness(var(--nvg-gain,1.48)) contrast(var(--nvg-contrast,.93)) url(#fieldwork-nvg-bloom);
- }
-}
-body.nvg-selected-view::before{
- content:'';position:fixed;inset:0;z-index:2;pointer-events:none;
- background:#b7d6a5;opacity:0;animation:fieldwork-nvg-gain .65s ease-out both;
-}
-@keyframes fieldwork-nvg-gain{0%{opacity:.18}100%{opacity:0}}
-@keyframes fieldwork-nvg-grain{0%{background-position:0 0,0 0}100%{background-position:0 0,37px 51px}}
-@media(prefers-reduced-motion:reduce),(prefers-contrast:more){
- body.nvg-selected-view::before,body.nvg-selected-view::after{animation:none}
- body.nvg-selected-view::before{display:none}
- body.nvg-selected-view #breachCanvas,body.nvg-selected-view #breach3dCanvas,
- body.nvg-selected-view.nvg-dark-view #breach3dCanvas{transition:none}
-}
-@media(prefers-contrast:more){body.nvg-selected-view::after{display:none}}
-
-/* NV2: adaptive light-field gain; localized glow on mobile and desktop. */
 body.nvg-selected-view #breachCanvas,
- body.nvg-selected-view.nvg-dark-view #breachCanvas{
- filter:grayscale(.84) sepia(.5) hue-rotate(59deg) saturate(1.12) brightness(var(--nvg-gain,1.28)) contrast(var(--nvg-contrast,1.02));
+body.nvg-selected-view #breach3dCanvas{
+ -webkit-filter:var(--nvg-phosphor) brightness(var(--nvg-gain,1.38)) contrast(var(--nvg-contrast,.98));
+ filter:var(--nvg-phosphor) brightness(var(--nvg-gain,1.38)) contrast(var(--nvg-contrast,.98));
+ transition:filter .24s ease-out;
 }
-body.nvg-selected-view.nvg-dual-view #breachCanvas,
- body.nvg-selected-view.nvg-dark-view.nvg-dual-view #breachCanvas{
- filter:grayscale(.96) sepia(.14) hue-rotate(134deg) saturate(.76) brightness(var(--nvg-gain,1.34)) contrast(var(--nvg-contrast,1.02));
-}
-@media(max-width:899px),(pointer:coarse){
- body.nvg-selected-view #breach3dCanvas,
- body.nvg-selected-view.nvg-dark-view #breach3dCanvas{
-  filter:grayscale(.84) sepia(.5) hue-rotate(59deg) saturate(1.12) brightness(var(--nvg-gain,1.28)) contrast(var(--nvg-contrast,1.02)) url(#fieldwork-nvg-mobile-bloom);
- }
- body.nvg-selected-view.nvg-dual-view #breach3dCanvas,
- body.nvg-selected-view.nvg-dark-view.nvg-dual-view #breach3dCanvas{
-  filter:grayscale(.96) sepia(.14) hue-rotate(134deg) saturate(.76) brightness(var(--nvg-gain,1.34)) contrast(var(--nvg-contrast,1.02)) url(#fieldwork-nvg-mobile-bloom);
+@media(min-width:900px) and (pointer:fine) and (prefers-reduced-motion:no-preference) and (prefers-contrast:no-preference){
+ body.nvg-selected-view #breach3dCanvas{
+  filter:var(--nvg-phosphor) brightness(var(--nvg-gain,1.38)) contrast(var(--nvg-contrast,.98)) url(#fieldwork-nvg-bloom);
  }
 }
-@media(prefers-reduced-motion:reduce),(prefers-contrast:more){
- body.nvg-selected-view #breach3dCanvas,
- body.nvg-selected-view.nvg-dark-view #breach3dCanvas{filter:grayscale(.84) sepia(.5) hue-rotate(59deg) brightness(var(--nvg-gain,1.28)) contrast(var(--nvg-contrast,1.02))}
- body.nvg-selected-view.nvg-dual-view #breach3dCanvas,
- body.nvg-selected-view.nvg-dark-view.nvg-dual-view #breach3dCanvas{filter:grayscale(.96) sepia(.14) hue-rotate(134deg) brightness(var(--nvg-gain,1.34)) contrast(var(--nvg-contrast,1.02))}
+/* A separate inexpensive optics layer is above world canvases and below HUD.
+ * No backdrop filter, no WebGL readback, no whole-page grading. */
+#nvgOptics{display:none;position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}
+body.nvg-selected-view #nvgOptics{
+ display:block;
+ background:radial-gradient(ellipse at 50% 46%,transparent 43%,rgba(0,9,5,.13) 72%,rgba(0,9,5,.43) 100%);
 }
-@media(prefers-contrast:more){body.nvg-selected-view #breachCanvas,body.nvg-selected-view #breach3dCanvas,
- body.nvg-selected-view.nvg-dark-view #breach3dCanvas{filter:none!important}}
+#nvgOptics::before{
+ content:'';position:absolute;inset:0;
+ background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20shape-rendering%3D%22crispEdges%22%3E%3Cpath%20fill%3D%22white%22%20fill-opacity%3D%22.62%22%20d%3D%22M0%200h1v1h-1zM2%200h1v1h-1zM11%200h1v1h-1zM12%200h1v1h-1zM16%200h1v1h-1zM22%200h1v1h-1zM2%201h1v1h-1zM4%201h1v1h-1zM5%201h1v1h-1zM6%201h1v1h-1zM9%201h1v1h-1zM12%201h1v1h-1zM13%201h1v1h-1zM14%201h1v1h-1zM15%201h1v1h-1zM17%201h1v1h-1zM21%201h1v1h-1zM0%202h1v1h-1zM3%202h1v1h-1zM5%202h1v1h-1zM14%202h1v1h-1zM15%202h1v1h-1zM16%202h1v1h-1zM18%202h1v1h-1zM0%203h1v1h-1zM16%203h1v1h-1zM20%203h1v1h-1zM22%203h1v1h-1zM2%204h1v1h-1zM5%204h1v1h-1zM7%204h1v1h-1zM11%204h1v1h-1zM17%204h1v1h-1zM18%204h1v1h-1zM2%205h1v1h-1zM11%205h1v1h-1zM13%205h1v1h-1zM22%205h1v1h-1zM23%205h1v1h-1zM0%206h1v1h-1zM1%206h1v1h-1zM2%206h1v1h-1zM3%206h1v1h-1zM7%206h1v1h-1zM16%206h1v1h-1zM19%206h1v1h-1zM22%206h1v1h-1zM23%206h1v1h-1zM0%207h1v1h-1zM5%207h1v1h-1zM9%207h1v1h-1zM10%207h1v1h-1zM18%207h1v1h-1zM21%207h1v1h-1zM22%207h1v1h-1zM7%208h1v1h-1zM8%208h1v1h-1zM15%208h1v1h-1zM21%208h1v1h-1zM1%209h1v1h-1zM5%209h1v1h-1zM7%209h1v1h-1zM14%209h1v1h-1zM18%209h1v1h-1zM19%209h1v1h-1zM20%209h1v1h-1zM0%2010h1v1h-1zM5%2010h1v1h-1zM15%2010h1v1h-1zM18%2010h1v1h-1zM19%2010h1v1h-1zM22%2010h1v1h-1zM0%2011h1v1h-1zM3%2011h1v1h-1zM7%2011h1v1h-1zM12%2011h1v1h-1zM14%2011h1v1h-1zM18%2011h1v1h-1zM19%2011h1v1h-1zM20%2011h1v1h-1zM1%2012h1v1h-1zM3%2012h1v1h-1zM4%2012h1v1h-1zM5%2012h1v1h-1zM6%2012h1v1h-1zM10%2012h1v1h-1zM13%2012h1v1h-1zM15%2012h1v1h-1zM21%2012h1v1h-1zM1%2013h1v1h-1zM3%2013h1v1h-1zM5%2013h1v1h-1zM7%2013h1v1h-1zM8%2013h1v1h-1zM17%2013h1v1h-1zM22%2013h1v1h-1zM9%2014h1v1h-1zM10%2014h1v1h-1zM12%2014h1v1h-1zM18%2014h1v1h-1zM19%2014h1v1h-1zM23%2014h1v1h-1zM0%2015h1v1h-1zM4%2015h1v1h-1zM5%2015h1v1h-1zM7%2015h1v1h-1zM14%2015h1v1h-1zM15%2015h1v1h-1zM19%2015h1v1h-1zM0%2016h1v1h-1zM1%2016h1v1h-1zM7%2016h1v1h-1zM15%2016h1v1h-1zM16%2016h1v1h-1zM1%2017h1v1h-1zM12%2017h1v1h-1zM17%2017h1v1h-1zM20%2017h1v1h-1zM21%2017h1v1h-1zM22%2017h1v1h-1zM9%2018h1v1h-1zM12%2018h1v1h-1zM13%2018h1v1h-1zM17%2018h1v1h-1zM22%2018h1v1h-1zM3%2019h1v1h-1zM8%2019h1v1h-1zM9%2019h1v1h-1zM10%2019h1v1h-1zM15%2019h1v1h-1zM16%2019h1v1h-1zM21%2019h1v1h-1zM0%2020h1v1h-1zM1%2020h1v1h-1zM4%2020h1v1h-1zM18%2020h1v1h-1zM21%2020h1v1h-1zM22%2020h1v1h-1zM0%2021h1v1h-1zM3%2021h1v1h-1zM10%2021h1v1h-1zM12%2021h1v1h-1zM15%2021h1v1h-1zM16%2021h1v1h-1zM18%2021h1v1h-1zM19%2021h1v1h-1zM22%2021h1v1h-1zM23%2021h1v1h-1zM2%2022h1v1h-1zM6%2022h1v1h-1zM7%2022h1v1h-1zM20%2022h1v1h-1zM23%2022h1v1h-1zM12%2023h1v1h-1zM14%2023h1v1h-1zM17%2023h1v1h-1zM19%2023h1v1h-1z%22%2F%3E%3Cpath%20fill%3D%22black%22%20fill-opacity%3D%22.74%22%20d%3D%22M1%200h1v1h-1zM8%200h1v1h-1zM9%200h1v1h-1zM13%200h1v1h-1zM17%200h1v1h-1zM21%200h1v1h-1zM23%200h1v1h-1zM23%201h1v1h-1zM6%202h1v1h-1zM9%202h1v1h-1zM10%202h1v1h-1zM20%202h1v1h-1zM21%202h1v1h-1zM22%202h1v1h-1zM23%202h1v1h-1zM2%203h1v1h-1zM4%203h1v1h-1zM5%203h1v1h-1zM6%203h1v1h-1zM9%203h1v1h-1zM10%203h1v1h-1zM11%203h1v1h-1zM12%203h1v1h-1zM17%203h1v1h-1zM21%203h1v1h-1zM1%204h1v1h-1zM4%204h1v1h-1zM12%204h1v1h-1zM14%204h1v1h-1zM15%204h1v1h-1zM19%204h1v1h-1zM20%204h1v1h-1zM22%204h1v1h-1zM0%205h1v1h-1zM7%205h1v1h-1zM18%205h1v1h-1zM4%206h1v1h-1zM6%206h1v1h-1zM9%206h1v1h-1zM10%206h1v1h-1zM13%206h1v1h-1zM15%206h1v1h-1zM17%206h1v1h-1zM18%206h1v1h-1zM20%206h1v1h-1zM1%207h1v1h-1zM3%207h1v1h-1zM4%207h1v1h-1zM12%207h1v1h-1zM15%207h1v1h-1zM16%207h1v1h-1zM19%207h1v1h-1zM0%208h1v1h-1zM4%208h1v1h-1zM10%208h1v1h-1zM11%208h1v1h-1zM13%208h1v1h-1zM16%208h1v1h-1zM18%208h1v1h-1zM2%209h1v1h-1zM4%209h1v1h-1zM6%209h1v1h-1zM12%209h1v1h-1zM22%209h1v1h-1zM23%209h1v1h-1zM4%2010h1v1h-1zM6%2010h1v1h-1zM10%2010h1v1h-1zM12%2010h1v1h-1zM20%2010h1v1h-1zM1%2011h1v1h-1zM2%2011h1v1h-1zM8%2011h1v1h-1zM10%2011h1v1h-1zM11%2011h1v1h-1zM15%2011h1v1h-1zM0%2012h1v1h-1zM2%2012h1v1h-1zM7%2012h1v1h-1zM8%2012h1v1h-1zM12%2012h1v1h-1zM14%2012h1v1h-1zM18%2012h1v1h-1zM19%2012h1v1h-1zM0%2013h1v1h-1zM4%2013h1v1h-1zM13%2013h1v1h-1zM16%2013h1v1h-1zM19%2013h1v1h-1zM20%2013h1v1h-1zM0%2014h1v1h-1zM3%2014h1v1h-1zM5%2014h1v1h-1zM6%2014h1v1h-1zM7%2014h1v1h-1zM8%2014h1v1h-1zM14%2014h1v1h-1zM15%2014h1v1h-1zM1%2015h1v1h-1zM8%2015h1v1h-1zM9%2015h1v1h-1zM11%2015h1v1h-1zM13%2015h1v1h-1zM16%2015h1v1h-1zM18%2015h1v1h-1zM20%2015h1v1h-1zM21%2015h1v1h-1zM22%2015h1v1h-1zM3%2016h1v1h-1zM5%2016h1v1h-1zM6%2016h1v1h-1zM9%2016h1v1h-1zM10%2016h1v1h-1zM12%2016h1v1h-1zM13%2016h1v1h-1zM14%2016h1v1h-1zM17%2016h1v1h-1zM19%2016h1v1h-1zM3%2017h1v1h-1zM6%2017h1v1h-1zM7%2017h1v1h-1zM8%2017h1v1h-1zM13%2017h1v1h-1zM14%2017h1v1h-1zM16%2017h1v1h-1zM19%2017h1v1h-1zM23%2017h1v1h-1zM8%2018h1v1h-1zM11%2018h1v1h-1zM15%2018h1v1h-1zM16%2018h1v1h-1zM18%2018h1v1h-1zM19%2018h1v1h-1zM1%2019h1v1h-1zM2%2019h1v1h-1zM4%2019h1v1h-1zM5%2019h1v1h-1zM7%2019h1v1h-1zM12%2019h1v1h-1zM13%2019h1v1h-1zM14%2019h1v1h-1zM18%2019h1v1h-1zM19%2019h1v1h-1zM2%2020h1v1h-1zM6%2020h1v1h-1zM9%2020h1v1h-1zM10%2020h1v1h-1zM13%2020h1v1h-1zM20%2020h1v1h-1zM1%2021h1v1h-1zM4%2021h1v1h-1zM5%2021h1v1h-1zM17%2021h1v1h-1zM20%2021h1v1h-1zM21%2021h1v1h-1zM1%2022h1v1h-1zM3%2022h1v1h-1zM8%2022h1v1h-1zM13%2022h1v1h-1zM14%2022h1v1h-1zM16%2022h1v1h-1zM21%2022h1v1h-1zM22%2022h1v1h-1zM1%2023h1v1h-1zM2%2023h1v1h-1zM3%2023h1v1h-1zM4%2023h1v1h-1zM5%2023h1v1h-1zM6%2023h1v1h-1zM10%2023h1v1h-1zM16%2023h1v1h-1zM20%2023h1v1h-1zM21%2023h1v1h-1z%22%2F%3E%3C%2Fsvg%3E");
+ background-size:24px 24px;
+ opacity:var(--nvg-noise,.13);
+ animation:fieldwork-nvg-grain .4s steps(5,end) infinite;
+}
+#nvgOptics::after{
+ content:'';position:absolute;inset:0;background:var(--nvg-flash-color,#c4f4a9);
+ opacity:0;animation:fieldwork-nvg-gain .72s ease-out both;
+}
+@keyframes fieldwork-nvg-gain{0%{opacity:.25}100%{opacity:0}}
+@keyframes fieldwork-nvg-grain{0%{background-position:0 0}100%{background-position:13px 19px}}
+@media(prefers-reduced-motion:reduce){
+ body.nvg-selected-view #breachCanvas,body.nvg-selected-view #breach3dCanvas{transition:none}
+ #nvgOptics::before{animation:none}
+ #nvgOptics::after{display:none}
+}
+@media(prefers-contrast:more){
+ body.nvg-selected-view #breachCanvas,body.nvg-selected-view #breach3dCanvas{filter:none!important;-webkit-filter:none!important}
+ body.nvg-selected-view #nvgOptics{display:none}
+}
