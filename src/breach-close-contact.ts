@@ -1,21 +1,21 @@
 /** Shared game contact action, used by automatic separation and authored Push. */
 import {OPERATOR_RADIUS} from './breach-core.ts';
-import {angleDifference,targetAngle} from './breach-plan.ts';
+import {angleDifference,targetAngle,length} from './breach-plan.ts';
 import {sweptBodyClear} from './breach-navigation.ts';
 import {sessionWorldGeometry} from './breach-world-context.ts';
 import {activeCombatant} from './breach-suspect-operational-state.ts';
 import type {Session,TeamActor} from './breach-game.ts';
 export const SUSPECT_PUSH_RANGE=OPERATOR_RADIUS*2+6;
-const d=(a:TeamActor['p'],b:TeamActor['p'])=>Math.hypot(a.x-b.x,a.y-b.y);
+const d=length;
 const clone=(p:TeamActor['p'])=>({...p});
-export function closeContactAvailable(s:Session,a:TeamActor):boolean{
- return activeCombatant(a)&&s.seconds-a.lastBashAt>=2.2&&
-  (a.doorStunUntil??0)<=s.seconds&&a.reload<=0&&!a.traversal&&!a.treatmentActive&&!a.carryingId;
+export function closeContactAvailable(s:Session,a:TeamActor,explicit=false):boolean{
+ if(!activeCombatant(a)||s.seconds-a.lastBashAt<2.2)return false;
+ return (!explicit&&!s.manualCloseout)||((a.doorStunUntil??0)<=s.seconds&&a.reload<=0&&!a.traversal&&!a.treatmentActive&&!a.carryingId);
 }
-export function applyCloseContact(s:Session,a:TeamActor,b:TeamActor,notify:(s:Session,message:string)=>void):boolean{
- if(!closeContactAvailable(s,a)||b===a||b.side===a.side||!activeCombatant(b)||s.seconds-b.lastBashAt<.9)return false;
+export function applyCloseContact(s:Session,a:TeamActor,b:TeamActor,notify:(s:Session,message:string)=>void,explicit=false):boolean{
+ if(!closeContactAvailable(s,a,explicit)||b===a||b.side===a.side||!activeCombatant(b)||s.seconds-b.lastBashAt<.9)return false;
  const gap=d(a.p,b.p);
- if(gap>SUSPECT_PUSH_RANGE||gap<.01)return false;
+ if(gap>=SUSPECT_PUSH_RANGE||gap<.01)return false;
  if(!sweptBodyClear(a.p,b.p,s.doors,1.5,sessionWorldGeometry(s)))return false;
  const toward=targetAngle(a.p,b.p);
  if(gap>10&&Math.abs(angleDifference(a.heading,toward))>1.45)return false;
@@ -37,7 +37,7 @@ export function applyCloseContact(s:Session,a:TeamActor,b:TeamActor,notify:(s:Se
  b.stability=Math.max(0,b.stability-.3);
  b.suppression=Math.min(1,b.suppression+.6);
  // Physical interruption informs existing morale, never health.
- if(b.side==='red')b.morale=Math.max(0,b.morale-.12);
+ if((explicit||s.manualCloseout)&&b.side==='red')b.morale=Math.max(0,b.morale-.12);
  b.velocity=0;b.nav=[];
  a.velocity=0;a.recoil=Math.min(.9,a.recoil+.12);
  notify(s,a.name+' PUSHED '+b.name);
