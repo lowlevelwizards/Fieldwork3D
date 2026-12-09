@@ -156,14 +156,14 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
     if(n.interaction==='push-suspect'){
       const suspect=s.operators.find(e=>e.side==='red'&&n.objectId==='suspect:'+e.id);
       if(!suspect||suspect.health<=0||suspect.surrendered||
-        d(a.p,suspect.p)>SUSPECT_PUSH_RANGE||
+        d(a.p,suspect.p)>=SUSPECT_PUSH_RANGE||
         !sweptBodyClear(a.p,suspect.p,s.doors,1.5,sessionWorldGeometry(s))){
         failCurrentOrder(s,a,n,'SUSPECT OUT OF CONTACT REACH');return true;
       }
       a.velocity=0;
       if(!rotate(a,Math.atan2(suspect.p.y-a.p.y,suspect.p.x-a.p.x),dt,s))return true;
-      if(!closeContactAvailable(s,a)){failCurrentOrder(s,a,n,'PUSH NOT READY');return true;}
-      if(!applyCloseContact(s,a,suspect,notify)){failCurrentOrder(s,a,n,'PUSH BLOCKED');return true;}
+      if(!closeContactAvailable(s,a,true)){failCurrentOrder(s,a,n,'PUSH NOT READY');return true;}
+      if(!applyCloseContact(s,a,suspect,notify,true)){failCurrentOrder(s,a,n,'PUSH BLOCKED');return true;}
       clearCurrentOrderIssue(a);pop(a);return true;
     }
     if(n.interaction==='challenge-suspect'){
