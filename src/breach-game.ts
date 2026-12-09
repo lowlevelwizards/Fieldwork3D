@@ -840,7 +840,7 @@ export function planSuspectPush(s:Session,id:string,targetId:string):boolean{
  const a=party(s,id),suspect=enemies(s).find(e=>e.id===targetId);
  if(!a||!suspect||!canEdit(s)||!activeCombatant(a)||!activeCombatant(suspect)||
     !team(s).some(observer=>inSight(observer,suspect,s)))return false;
- const from=d(a.p,suspect.p)<=SUSPECT_PUSH_RANGE?a.p:finalPoint(a);
+ const from=d(a.p,suspect.p)<SUSPECT_PUSH_RANGE?a.p:finalPoint(a);
  if(!assessTacticalAction({action:'push-suspect',phase:'authoring',actorAvailable:true,
    targetAvailable:true,domainEligible:true,distance:d(from,suspect.p),
    maximumRange:SUSPECT_PUSH_RANGE,unobstructed:sweptBodyClear(from,suspect.p,s.doors,1.5,sessionWorldGeometry(s))}).allowed)return false;
