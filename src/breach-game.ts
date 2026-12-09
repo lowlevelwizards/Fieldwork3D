@@ -485,6 +485,7 @@ export type Session=Omit<TacticalState,'operators'> & {
   extractedOperators?:TeamActor[];
   extractedSuspects?:TeamActor[];
   extractedCivilians?:CivilianActor[];
+  civilianNearMissShotIds?:number[];
   /** Selected individual physical exit commands await the next GO tick. */
   pendingExtractionIds?:string[];
   /** A named MIA casualty-recovery mission, not a second objective authority. */

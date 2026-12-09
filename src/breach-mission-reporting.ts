@@ -137,7 +137,7 @@ export function debrief(s:Session){
   };
   const attributable=attributableCivilianHarm(s.civilianHarmEvents);
   // Retrospective only: the reviewer never feeds AI, fog, or score rules.
-  const forceReview=assessDispatchForce(s.civilianHarmEvents,s.battleEvents);
+  const forceReview=assessDispatchForce(s.civilianHarmEvents,s.battleEvents,s.civilianNearMissShotIds);
   // Count distinct physical evidence and current custody, not UI commands.
   const allSuspects=[...new Map([...enemies(s),...(s.extractedSuspects??[])].map(e=>[e.id,e])).values()];
   const extractedSuspectIds=new Set((s.extractedSuspects??[]).map(e=>e.id));
@@ -171,6 +171,7 @@ export function debrief(s:Session){
     civilianInjured,civilianDown,
     civilianPlayerInjured:attributable.injured,
     civilianPlayerDown:attributable.down,
+    civilianNearMisses:forceReview.blueCivilianNearMisses,
     untreatedHandoverDeaths:s.handoverCare?.filter(r=>r.outcome==='died-before-care').length??0,
     extracted:operationOutcome.extractedOperatorIds.length,
   },true);

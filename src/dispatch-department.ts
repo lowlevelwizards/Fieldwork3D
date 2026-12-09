@@ -76,6 +76,7 @@ export function advanceDispatchDepartment(
  const harm=report.dispatchForce;
  const documentedInjuries=harm?.blueCivilianInjured??0;
  const documentedDown=harm?.blueCivilianDown??0;
+ const nearMisses=harm?.blueCivilianNearMisses??0;
  const hadHarm=reviewed&&(documentedInjuries>0||documentedDown>0);
  // Performance grades already account for actual civilian harm and
  // casualties in the mission score. This separate standing is descriptive,
@@ -84,8 +85,8 @@ export function advanceDispatchDepartment(
   report.grade==='A'?2:report.grade==='B'?1:0:0;
  const requestedDelta=(success?5:-4)+(report.objective?1:0)+gradeBonus-
   Math.min(3,new Set(report.casualties).size)*2-
-  Math.min(22,documentedInjuries*5+documentedDown*11)+
-  (success&&report.objective&&reviewed&&!hadHarm?1:0);
+  Math.min(22,documentedInjuries*7+documentedDown*15+nearMisses*2)+
+  (success&&report.objective&&reviewed&&!hadHarm&&!nearMisses?1:0);
  const standing=bounded(before.standing+requestedDelta,0,100);
  // Existing contract reward remains unchanged; these are modest,
  // fully bounded post-operation *operating support* credits.

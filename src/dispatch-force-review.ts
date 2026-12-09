@@ -18,7 +18,7 @@ export type DispatchForceReview=Readonly<{
  version:1;
  status:'civilian-harm-documented'|'no-blue-harm-in-retained-evidence';
  /** Victim counts use the same exact blue-only attribution as mission scoring. */
- blueCivilianInjured:number;blueCivilianDown:number;
+ blueCivilianInjured:number;blueCivilianDown:number;blueCivilianNearMisses?:number;
  redCivilianInjured:number;redCivilianDown:number;
  challenges:number;refusals:number;surrenders:number;
  harm:readonly DispatchHarmEvidence[];
@@ -26,7 +26,7 @@ export type DispatchForceReview=Readonly<{
  limitations:readonly string[];
 }>;
 export type DispatchForceHistoryV1=Readonly<{
- version:1;blueCivilianInjured:number;blueCivilianDown:number;
+ version:1;blueCivilianInjured:number;blueCivilianDown:number;blueCivilianNearMisses?:number;
  challenges:number;refusals:number;surrenders:number;
 }>;
 
@@ -42,7 +42,8 @@ export function validDispatchForceHistory(value:unknown):
  const v=value as Record<string,unknown>;
  const keys=['version','blueCivilianInjured','blueCivilianDown',
   'challenges','refusals','surrenders'];
- return Object.keys(v).length===keys.length&&
+ return Object.keys(v).every(k=>keys.includes(k)||k==='blueCivilianNearMisses')&&
+  (v.blueCivilianNearMisses===undefined||isSafeCount(v.blueCivilianNearMisses))&&
   keys.every(k=>Object.hasOwn(v,k))&&v.version===1&&
   keys.slice(1).every(k=>isSafeCount(v[k]));
 }
@@ -50,10 +51,11 @@ export function dispatchForceHistory(review:DispatchForceReview):
  DispatchForceHistoryV1{
  return {version:1,blueCivilianInjured:review.blueCivilianInjured,
   blueCivilianDown:review.blueCivilianDown,challenges:review.challenges,
-  refusals:review.refusals,surrenders:review.surrenders};
+  refusals:review.refusals,surrenders:review.surrenders,
+   ...(review.blueCivilianNearMisses?{blueCivilianNearMisses:review.blueCivilianNearMisses}:{})};
 }
 export function assessDispatchForce(
- harms:readonly CivilianHarmEvent[],events:readonly BattleEvent[]
+ harms:readonly CivilianHarmEvent[],events:readonly BattleEvent[],nearMissIds:readonly number[]=[]
 ):DispatchForceReview{
  // The same shot is one physical impact. Any duplicate imported data cannot
  // generate a second finding or double-count an individual's injury.
@@ -103,6 +105,7 @@ export function assessDispatchForce(
   blueCivilianInjured:blue.injured,blueCivilianDown:blue.down,
   redCivilianInjured:red.injured,redCivilianDown:red.down,
   challenges,refusals,surrenders,harm,contacts,
+  ...(nearMissIds.length?{blueCivilianNearMisses:new Set(nearMissIds).size}:{}),
   limitations:[
    'Civilian harm attribution is confirmed by physical shot evidence; the review does not establish legal liability.',
    'The absence of recorded civilian harm is not a general finding that all uses of force were justified.',

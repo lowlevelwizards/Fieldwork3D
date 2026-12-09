@@ -134,6 +134,7 @@ export function renderStructuredMissionDetails(input:{
      'NO BLUE-ATTRIBUTED CIVILIAN HARM IN RETAINED EVIDENCE'],
    ['CIVILIANS INJURED BY SQUAD',String(review.blueCivilianInjured)],
    ['CIVILIANS INCAPACITATED BY SQUAD',String(review.blueCivilianDown)],
+    ['SQUAD ROUNDS NEAR CIVILIANS',String(review.blueCivilianNearMisses??0)],
    ['OTHER-SIDE CIVILIAN INJURIES',String(review.redCivilianInjured)],
    ['OTHER-SIDE CIVILIAN INCAPACITATIONS',String(review.redCivilianDown)],
    ['SUSPECT CHALLENGES',String(review.challenges)],

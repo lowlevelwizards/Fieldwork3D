@@ -1414,7 +1414,8 @@ export class CampaignScreen{
     if(report.dispatchForce)detail.append(node('p','campaign-note',
      (report.dispatchForce.blueCivilianInjured+report.dispatchForce.blueCivilianDown>0?
       'CIVILIAN HARM RECORDED':'NO SQUAD CIVILIAN HARM RECORDED')+
-      ' · '+report.dispatchForce.surrenders+' SURRENDERS'));
+      ' · '+report.dispatchForce.surrenders+' SURRENDERS'+
+       (report.dispatchForce.blueCivilianNearMisses?' · '+report.dispatchForce.blueCivilianNearMisses+' NEAR MISSES':'')));
     if(report.dispatchCareer)detail.append(node('p','campaign-note',
      'STANDING '+(report.dispatchCareer.standingDelta>0?'+':'')+
      report.dispatchCareer.standingDelta+' → '+report.dispatchCareer.standingAfter+
