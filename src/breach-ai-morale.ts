@@ -17,7 +17,7 @@ export function advanceNpcMorale(morale:number,suppression:number,dt:number,
 export type MoraleContext={nearbyAllies?:number;motivation?:AiMotivation;
  recentlySeenThreats?:number;retreatBlocked?:boolean;
  perceivedPressure?:number;surprised?:boolean;commanded?:boolean;
- identity?:Pick<NpcIdentity,'composure'|'loyalty'>};
+ identity?:Partial<Pick<NpcIdentity,'composure'|'loyalty'>>};
 export function moraleResponse(morale:number,suppression:number,
  injury:number,personality:Temperament,
  context:MoraleContext={}):Resolve{
@@ -49,6 +49,17 @@ export function moraleResponse(morale:number,suppression:number,
    const threshold=.62+effectiveMorale*.25+courage+social;
    if(pressure+readiness+command>=threshold)return 'surrender';
  }
+ // Preserve the established spoken-command response for already shaken
+ // characters, but evaluate it here, not in a separate surrender authority.
+ if(context.commanded){
+   const raw=context.identity?.composure;
+   const individual=typeof raw==='number'&&Number.isFinite(raw)?
+     (Math.max(0,Math.min(1,raw))-.5)*.08:0;
+   const resolve=Math.max(0,Math.min(1,morale+commitment+individual+
+     support-outnumbered*.045));
+   if(resolve<=.34||resolve<=.62&&suppression+Math.min(2,injury)*.11>=.22)
+     return 'surrender';
+ }
  if(endangered>.64&&effectiveMorale<.19+courage*-1)return 'surrender';
  if(endangered>.37&&effectiveMorale<.54-courage)return 'withdraw';
  return 'hold';
@@ -59,8 +70,7 @@ export function witnessShock(distance:number,unobstructed:boolean):number{
 }
 
 /** Nearby allies from the same encounter group steady an active enemy.
- * This is intentionally separate from AI choice: callers keep the old
- * "only when suppressed or shaken" gate and its exact <130 threshold.
+ * Reuse the same group support in contextual and suppression-based decisions.
  * Iterate the roster directly; no per-enemy filtered array at 60 Hz.
  */
 export type MoralePeer={
@@ -83,7 +93,7 @@ export function countNearbyEnemyAllies(
 
 /** Count only independently confirmed and RECENT visually observed subjects,
  * never all actual opponents or an unverified reported/guessed contact.
- * This helper runs only while a defender is under meaningful pressure. */
+ * Reuse it when contact or meaningful pressure warrants assessment. */
 export function countRecentlySeenThreats(
  contacts:Readonly<Record<string,{lastSeenAt:number|null}>>,
  now:number,horizon=2):number{
@@ -105,11 +115,9 @@ export function motivationResolveOffset(motivation?:AiMotivation,supported=false
 }
 export function challengeCompliance(morale:number,suppression:number,injury:number,motivation?:AiMotivation,
  identity?:Pick<NpcIdentity,'composure'>,context:MoraleContext={},personality:Temperament='guard'):boolean{
- const individual=identity&&Number.isFinite(identity.composure)?(Math.max(0,Math.min(1,identity.composure))-.5)*.08:0;
- const resolve=Math.max(0,Math.min(1,morale+motivationResolveOffset(motivation)+individual));
- const pressure=suppression+Math.min(2,injury)*.11;
- return moraleResponse(morale,suppression,injury,personality,{...context,motivation,commanded:true})==='surrender'||
-   resolve<=.34||resolve<=.62&&pressure>=.22;
+ return moraleResponse(morale,suppression,injury,personality,{...context,
+   motivation:motivation??context.motivation,identity:context.identity??identity,
+   commanded:true})==='surrender';
 }
 /** Cheap group-scoped candidate index. It retains iteration order and
  * references to live actors rather than caching changing health or positions. */
