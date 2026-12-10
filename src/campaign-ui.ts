@@ -35,7 +35,7 @@ import {isDispatchPilot,mayChooseCampaignContent}
 import {campaignIncidentView} from './dispatch-incident-view.ts';
 import {dispatchCaseDossier} from './dispatch-case-dossier.ts';
 import {graphLocationLabel} from './dispatch-campaign-graph.ts';
-import {focusCampaignDetail} from './ui/campaign/focused-detail.ts';
+import {focusCampaignDetail,closeCampaignDetails} from './ui/campaign/focused-detail.ts';
 import {createCampaignPortraits} from './ui/campaign/operator-portraits.ts';
 import {createCampaignQuickKit,campaignQuickWeaponLabel} from './ui/campaign/quick-kit.ts';
 import {renderCampaignCreator} from './ui/campaign-creator.ts';
@@ -191,7 +191,7 @@ export class CampaignScreen{
   this.root.hidden=true;
   document.body.append(this.root);
  }
- hide(){this.disposeGallery();this.closeCareerBriefing?.();this.disposePreview();this.root.hidden=true;this.armoryOperatorId=null;}
+ hide(){this.disposeGallery();this.closeCareerBriefing?.();closeCampaignDetails(this.root);this.disposePreview();this.root.hidden=true;this.armoryOperatorId=null;}
  entry(hasSave:boolean,sandboxHasSave=false,active:CampaignSlot='legacy',dispatchHasSave=false,
   initialPane:'main'|'new'='main',
   savedCampaigns:Partial<Record<CampaignSlot,CampaignState|null>>={}){
