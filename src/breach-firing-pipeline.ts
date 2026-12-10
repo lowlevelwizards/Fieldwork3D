@@ -675,14 +675,16 @@ function fire(s:Session,a:TeamActor,dt:number){
    for(const enemy of enemiesOf){
     if(!activeCombatant(enemy))continue;
     const sectorAllowed=attention===null||Math.abs(angleDifference(attention,angle(a.p,enemy.p)))<.65;
-    if(!sectorAllowed&&!defensive&&!challenging){
-       if(inSight(a,enemy,s))sectorWithheld=true;
-       continue;
-     }
+    const progress=a.awareness.visualProgress[enemy.id]??0;
+    if(!sectorAllowed&&!defensive&&!challenging&&
+       !(s.manualCloseout&&a.side==='blue'&&a.firePolicy==='engage'&&confirmedPermission(enemy))){
+      if(a.side==='blue'&&confirmedSight(progress)&&inSight(a,enemy,s))sectorWithheld=true;
+      continue;
+    }
     if(!inSight(a,enemy,s)){
-       if(a.side==='blue'&&personDetected?.(a,enemy,s))identifying=true;
-       continue;
-     }
+      if(a.side==='blue'&&detectedSight(progress)&&personDetected?.(a,enemy,s))identifying=true;
+      continue;
+    }
     // ENGAGE explicitly opts into ordinary simulated contact engagement.
     // Only defensive policy (or legacy non-ENGAGE challenge) needs incident evidence.
     if((defensive||challenging&&a.firePolicy!=='engage')&&!confirmedPermission(enemy)){policyWithheld=true;continue;}
