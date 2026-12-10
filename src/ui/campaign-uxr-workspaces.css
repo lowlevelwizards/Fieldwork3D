@@ -1241,10 +1241,6 @@
 .campaign-release-c .campaign-supply-offer-title{min-width:0;overflow-wrap:anywhere}
 .campaign-release-c .campaign-supply-offer>button{min-height:44px;min-width:76px;width:auto}
 .campaign-release-c .campaign-squad-refill-summary,.campaign-release-c .campaign-note{overflow-wrap:anywhere}
-.campaign-release-c .campaign-incident-list .campaign-incident-card:not([hidden]){display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:12px;min-width:0}
-.campaign-release-c .campaign-incident-card .campaign-contract-review{width:100%;min-height:44px;margin:0}
-.campaign-release-c .campaign-incident-card .campaign-contract-location{font:400 13px/1.4 var(--fw-font-action)}
-.campaign-release-c .campaign-incident-card .campaign-contract-terms{display:flex;gap:8px;justify-content:space-between}
 .campaign-release-c .campaign-contract-term{min-width:0;flex:1}
 .campaign-release-c .campaign-career-records-pane .campaign-career-rail.campaign-uxr-record-index{display:grid;grid-template-columns:minmax(0,1fr);max-height:320px;overflow:auto;scroll-snap-type:none}
 .campaign-career-timeline-full{display:grid;gap:12px;min-width:0}
