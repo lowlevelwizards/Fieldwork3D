@@ -2901,7 +2901,7 @@ export class TacticalScene3D{
       // Tactical weapon readiness is presentation-only. Derive intent from
       // existing authored orders rather than mutating the movement plan.
       // Replays use the same pure rule on their recorded actor state.
-      const handlingIntent=handlingIntentForMovement({
+      let handlingIntent=handlingIntentForMovement({
         order:actor.plan[0],running:actor.pace==='run',
         squeezing:actor.squeeze,traversing:!!actor.traversal,
         reloading:actor.reload>0,treating:!!actor.treatmentActive,
@@ -2916,7 +2916,8 @@ export class TacticalScene3D{
       // Keep fixed-tick offsets and the exact shared directional predicate;
       // the independent shot-time fire-lane rule is not changed.
       const allyStart=this.profileSceneUpdate?performance.now():0;
-      let actuallyAhead=false;
+      let actuallyAhead=false,rearStack=false;
+      const stackDoor=actor.plan[0]?.stackDoorId;
       const facingX=fx,facingY=fy;
       const nearbyAllies=this.nearbyAllyScratch;
       nearbyAllies.length=0;
@@ -2929,8 +2930,11 @@ export class TacticalScene3D{
         // safety still uses the interpolated presentation position.
         const stackX=peer.p.x-actor.p.x;
         const stackY=peer.p.y-actor.p.y;
-        if(!actuallyAhead&&teammateAheadProjectedOffset(
-          stackX,stackY,facingX,facingY))actuallyAhead=true;
+        if(teammateAheadProjectedOffset(stackX,stackY,facingX,facingY)){
+          actuallyAhead=true;
+          const peerOrder=peer.plan[0];
+          if(stackDoor&&(peerOrder?.stackDoorId===stackDoor||peerOrder?.doorId===stackDoor))rearStack=true;
+        }
         const safetyX=peer.p.x-drawActor.x;
         const safetyY=peer.p.y-drawActor.z;
         if(safetyX*safetyX+safetyY*safetyY<90*90)
@@ -2947,6 +2951,7 @@ export class TacticalScene3D{
           if(presentCivilian(s,person,omniscient,replayDisclosurePolicy)){actuallyAhead=true;break;}
         }
       }
+      if(handlingIntent==='stack'&&actuallyAhead&&!rearStack)handlingIntent='door';
       const friendlyAhead=actuallyAhead;
       // Physical contact is queried from the actual interpolated barrel,
       // never from a long ray projected along the feet/body heading.
@@ -2954,6 +2959,7 @@ export class TacticalScene3D{
         x:drawActor.x,z:drawActor.z,heading:drawActor.heading,
         weaponYaw:drawActor.weaponYaw,shoulderOffset:actor.aimSideOffset??0,
         weapon:actor.weapon,
+         secondaryWeapon:drawnPistol?actor.equipment?.secondary?.weapon??undefined:undefined,
          weaponConfiguration:actor.weaponConfiguration,
         equipment:actor.equipment,aim:presentationAim,velocity:actor.velocity,recoil:actor.recoil,
         posture:actor.posture,coverStanceDrop:actor.coverStanceDrop??0,

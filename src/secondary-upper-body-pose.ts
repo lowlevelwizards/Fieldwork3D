@@ -51,12 +51,16 @@ const pitched=(pt:Anchor3,pitch:number):Anchor3=>{
  * a surface. Reload reaches from an existing left support hand to the
  * carried magazine's approximate belt/rig/pocket corridor and magwell.
  */
+export const secondaryCarryPitch=(stance?:'low'|'high'|'ready'|'retention')=>
+ stance==='low'?-.30:stance==='high'?.40:0;
 export function secondaryUpperBodyTargets(input:Readonly<{
  fraction:number;aim:number;moving:boolean;obstructed:boolean;
  reloadProgress?:number|null;
  authoredManipulation?:boolean;
  /** Optional Lab-only distinction; normal tactical ready/ADS is unchanged. */
  stance?:'high'|'low'|'ready'|'retention';
+ /** Live passive posture from the shared carry decision, not a Lab override. */
+ liveStance?:'high'|'low'|'ready'|'retention';
  /** Lab-only transition toward the requested ready posture. */
  stanceBlend?:number;
  /** Lab-only model-specific G19/G26/M9 contacts. */
@@ -71,11 +75,12 @@ export function secondaryUpperBodyTargets(input:Readonly<{
  // Live readiness and ADS use the shared shot-authoritative hand targets.
  // Keep the wrists forward and elevated without exceeding the arm budget.
  const laboratory=input.stance!==undefined;
+ const stance=input.stance??input.liveStance;
  const baseReady:Anchor3=laboratory?
   {x:10.0,y:.65,z:3.2}:{x:10.8,y:.1,z:3.3};
- const stanceReady:Anchor3=input.stance==='high'?
+ const stanceReady:Anchor3=stance==='high'?
   // High ready stays elevated but clear of the chin and face.
-  {x:11.8,y:3.65,z:3.1}:input.stance==='low'?
+  {x:11.8,y:3.65,z:3.1}:stance==='low'?
   // Low ready stays in front of the belt, not near the thigh.
   {x:10.0,y:-4.05,z:3.3}:baseReady;
  const ready=blend(baseReady,stanceReady,
@@ -84,23 +89,23 @@ export function secondaryUpperBodyTargets(input:Readonly<{
   {x:17.4,y:6.1,z:2.55}:{x:16.0,y:3.2,z:2.55};
  const retention:Anchor3=laboratory?
   LAB_CLOSE_RETENTION.firing:{x:5.7,y:-5.7,z:4.9};
- const firing=input.obstructed||input.stance==='retention'?retention:
+ const firing=input.obstructed||stance==='retention'?retention:
   blend(ready,extended,ads);
  const supportBase:Anchor3=laboratory?
   {x:9.4,y:.15,z:1.1}:{x:9.7,y:-.5,z:1.0};
- const supportStance:Anchor3=input.stance==='high'?
-  {x:10.7,y:3.25,z:1.15}:input.stance==='low'?
+ const supportStance:Anchor3=stance==='high'?
+  {x:10.7,y:3.25,z:1.15}:stance==='low'?
   {x:9.4,y:-4.3,z:1.1}:supportBase;
  const supportReady=blend(supportBase,supportStance,
   clamp(input.stanceBlend??1));
  const supportAim:Anchor3=laboratory?
   {x:16.9,y:5.7,z:.85}:{x:14.9,y:2.6,z:.85};
- let support=input.obstructed||input.stance==='retention'?
+ let support=input.obstructed||stance==='retention'?
   // Support palm retracts independently to guard the chest, not over the
   // firing hand in a cramped pseudo-rifle short-stock hold.
   (laboratory?LAB_CLOSE_RETENTION.support:{x:5.3,y:-5.8,z:1.5}):
   blend(supportReady,supportAim,ads);
- if(input.labContacts&&input.stance!=='retention'&&!input.obstructed)
+ if(input.labContacts&&stance!=='retention'&&!input.obstructed)
   support=add(firing,pitched(input.labContacts.supportOffset,input.labPitch??0));
  if(input.reloadProgress!==undefined&&input.reloadProgress!==null){
   const p=clamp(input.reloadProgress);
@@ -118,7 +123,7 @@ export function secondaryUpperBodyTargets(input:Readonly<{
   if(input.labContacts&&p>=.72)
    support=add(firing,pitched(input.labContacts.supportOffset,input.labPitch??0));
  }
- if(input.labContacts&&input.labSlideRack&&input.stance!=='retention'){
+ if(input.labContacts&&input.labSlideRack&&stance!=='retention'){
   // Rise to the real rear-slide point, pull rearward, release and regrip.
   const top=add(firing,pitched(input.labContacts.slideOffset,input.labPitch??0));
   top.x-=1.45*clamp(input.labSlideRack.pull);
