@@ -11,7 +11,7 @@ import {carryPlacementLedger} from './equipment-carry-placement.ts';
 import {previewCarryFocus,type PreviewCarryLocation} from './equipment-preview-carry-focus.ts';
 import {inspectEquipmentMesh,measureEquipmentMesh,
  type EquipmentInspectionTarget} from './equipment-visual-inspection.ts';
-import {equippedFlashCharges} from './equipment-loadouts.ts';
+import {equippedFlashCharges,hasIssuedPrimary} from './equipment-loadouts.ts';
 import type {WeaponConfiguration} from './equipment-weapon-assemblies.ts';
 import {createOperatorRig,poseOperator,type OperatorRig} from './breach-operator-rig.ts';
 import {releaseOperatorPreviewRig} from './operator-preview-rig-lifecycle.ts';
@@ -442,7 +442,7 @@ export class CampaignKitPreview{
     const projected=clothesInspection(previewKit,previewWardrobe);
     previewKit=projected.equipment;previewWardrobe=projected.wardrobe;
    }
-   if(target.kind==='operator')this.poseForThumb(target.weapon,target.appearanceSeed,target.equipment,target.weaponConfiguration,target.magazines,target.wardrobe,true,true,captureRig);
+   if(target.kind==='operator')this.poseForThumb(target.weapon,target.appearanceSeed,target.equipment,target.weaponConfiguration,target.magazines,target.wardrobe,!(target.portrait||target.campaignFull)||hasIssuedPrimary(target.equipment),true,captureRig);
    else if(target.kind==='gear'&&target.shieldPreview){shieldModel=createOperatorShield(target.shieldPreview,live.weaponDark,live.weaponSteel,live.weaponLensMaterial);}
    else if(target.kind==='gear'&&target.secondaryPreview){sidearm=buildGlockAppearance(target.secondaryPreview.model,{customization:target.secondaryPreview.customization});}
    else if(target.kind==='gear'||studio){
@@ -501,7 +501,9 @@ export class CampaignKitPreview{
     {...studioShot,width:320,height:320,halfWidth:studioShot.halfHeight}:
     target.kind==='operator'&&target.campaignFull?
      {...baseShot,width:480,height:672}:baseShot;
-   const camera=studioShot?new THREE.OrthographicCamera(-(target.kind==='operator'&&target.portrait?studioShot.halfHeight:studioShot.halfWidth),target.kind==='operator'&&target.portrait?studioShot.halfHeight:studioShot.halfWidth,studioShot.halfHeight,-studioShot.halfHeight,.1,1200):new THREE.PerspectiveCamera(34,shot.width/shot.height,.1,1200);
+   const halfHeight=studioShot?Math.max(studioShot.halfHeight,target.kind==='operator'&&target.campaignFull?studioShot.halfWidth*shot.height/shot.width:0):0;
+   const halfWidth=studioShot?(target.kind==='operator'&&(target.portrait||target.campaignFull)?halfHeight*shot.width/shot.height:studioShot.halfWidth):0;
+   const camera=studioShot?new THREE.OrthographicCamera(-halfWidth,halfWidth,halfHeight,-halfHeight,.1,1200):new THREE.PerspectiveCamera(34,shot.width/shot.height,.1,1200);
    camera.position.copy(shot.position);
    camera.lookAt(shot.center);
    if(studio){
