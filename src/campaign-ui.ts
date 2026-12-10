@@ -195,6 +195,7 @@ export class CampaignScreen{
  private preparationCampaignId:string|null=null;
  private preparationReturnLabel='RETURN TO CONTRACTS';
  private refreshBriefing:{campaignId:string;contractId:string;returnLabel:string}|null=null;
+ private closeCareerBriefing:(()=>void)|null=null;
  private readonly equipmentWorkspace=createEquipmentWorkspace();
  private get preview(){return this.equipmentWorkspace.preview;}
  private workbench:WeaponWorkbenchPreview|null=null;
@@ -253,7 +254,7 @@ export class CampaignScreen{
   this.root.hidden=true;
   document.body.append(this.root);
  }
- hide(){this.disposeGallery();this.disposePreview();this.root.hidden=true;this.armoryOperatorId=null;}
+ hide(){this.closeCareerBriefing?.();this.disposeGallery();this.disposePreview();this.root.hidden=true;this.armoryOperatorId=null;}
  entry(hasSave:boolean,sandboxHasSave=false,active:CampaignSlot='legacy',dispatchHasSave=false,
   initialPane:'main'|'new'='main',
   savedCampaigns:Partial<Record<CampaignSlot,CampaignState|null>>={}){
@@ -534,6 +535,7 @@ export class CampaignScreen{
   if(latest){this.lastPresentedReturn=key;latest.open=true;}
  }
  home(c:CampaignState,slot?:CampaignSlot){
+  this.closeCareerBriefing?.();
   const renderStarted=performance.now();
   const sameCampaign=this.displayedCampaignId===c.id&&(!slot||slot===this.currentSlot);
   if(!sameCampaign){
@@ -2008,7 +2010,7 @@ export class CampaignScreen{
   const pending=this.preparationContractId?c.contracts.find(k=>k.id===this.preparationContractId&&k.status==='available'&&k.deadline>=c.day):undefined;
   if(!pending){this.preparationContractId=null;this.preparationCampaignId=null;}
   const registry=createCampaignWorkspaceRegistry(grid,{overview:buildOverview,personnel:buildPersonnel,contracts:buildCases,logistics:buildLogistics,chronicle:buildCareer},(section,id)=>{
-   if(pending&&(id==='personnel'||id==='logistics'||c.dispatchCareerProfile&&id==='contracts')){
+   if(pending&&this.preparationContractId===pending.id&&(id==='personnel'||id==='logistics'||c.dispatchCareerProfile&&id==='contracts')){
      const returnBanner=node('div','campaign-preparation-return');
      const returnButton=button(
       'RETURN TO CASE · '+campaignIncidentView(c,pending).title,
@@ -3427,6 +3429,7 @@ export class CampaignScreen{
  private reviewContract(contract:Contract,campaign:CampaignState,returnLabel='RETURN TO CONTRACTS'){
   const career=!!campaign.dispatchCareerProfile;
   if(career&&campaign.activeContractId)return;
+  if(career)this.closeCareerBriefing?.();
   if(career&&this.preparationContractId){this.preparationContractId=null;this.preparationCampaignId=null;for(const banner of this.root.querySelectorAll('.campaign-preparation-return'))banner.remove();}
   const view=campaignIncidentView(campaign,contract);
   const dossier=dispatchCaseDossier(campaign,contract);
@@ -3626,6 +3629,7 @@ export class CampaignScreen{
   if(deploy.disabled)deploy.title=responseIsDeferred(contract,campaign.day)?'Recall this scheduled response before deploying today':dispatch?'Assign deployable operators; remove or replace unavailable members':'Assign four ready operators; missing, retired, and recovering personnel cannot deploy';
   const dismiss=()=>{
    overlay.remove();
+   if(career){this.closeCareerBriefing=null;this.root.inert=false;}
    if(dispatch)this.portraits.paint(this.root,campaign);
    prior?.focus({preventScroll:true});
   };
@@ -3676,6 +3680,7 @@ export class CampaignScreen{
   }else panel.append(actions);
   overlay.append(panel);
   document.body.append(overlay);
+  if(career){this.closeCareerBriefing=dismiss;this.root.inert=true;}
   if(dispatch)this.portraits.paint(overlay,campaign);
   cancel.focus({preventScroll:true});
  }
