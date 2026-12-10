@@ -1,5 +1,6 @@
 import type {CampaignState} from '../campaign-state.ts';
 import {createAttachmentBrowser} from '../ui/campaign/attachment-browser.ts';
+import {sidearmVariants} from '../ui/campaign/attachment-choice.ts';
 import {hasIssuedPrimary} from '../equipment-loadouts.ts';
 import type {WeaponAttachmentSlot} from '../equipment-weapon-assemblies.ts';
 import {memberCarriedPayload} from '../equipment-carried-burden.ts';
@@ -468,8 +469,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
     }
     const scrollKey=id+':'+secondaryTab;
     viewport.addEventListener('scroll',()=>{if(panel.isConnected)secondaryScroll.set(scrollKey,viewport.scrollLeft);},{passive:true});
-    const variants=secondaryTab==='finish'?[['factory','Factory'],['black','Black'],['coyote','Coyote']] as const:secondaryTab==='optic'?[['none','Iron sights'],['micro','Micro red dot']] as const:[['none','No light'],['compact','Compact light']] as const;
-    const entries=secondaryTab==='models'||!equipped?studioSecondaryOptions(models,browse.query,browse.favoritesOnly,secondaryFavorites):variants.map(([id,name])=>({id,name,recipe:{...equipped,customization:{...equipped.customization,[secondaryTab]:id}}}));
+    const entries=secondaryTab==='models'||!equipped?studioSecondaryOptions(models,browse.query,browse.favoritesOnly,secondaryFavorites):sidearmVariants(equipped,secondaryTab);
     const chooseRecipe=(recipe:GlockRecipe|null)=>{if(disposed||token!==panelGeneration||current.locked)return;const quote=ports.secondary?.quote(id,recipe);if(!quote?.ok){setNote(quote?.reason??'Secondary change unavailable.');return;}const apply=()=>{const ok=ports.secondary?.choose(id,recipe);refresh();if(!ok)setNote('Secondary change unavailable.');else {if(quote.autoBelt)setNote('Duty Belt and holster fitted automatically.');workspace.preview?.playStudioEquipFeedback('primary',false);pulseEquippedCard(itemHost,'[data-secondary-gallery] [data-equipped="true"]');}};if(quote.autoBelt)confirmStudio('Fit Duty Belt','Existing carried equipment will be retained if it fits.',apply,()=>!referenceActive&&!comparing&&token===panelGeneration&&snapshot?.member.id===id&&!snapshot.locked);else apply();};
     const thumbJobs=new Map<HTMLElement,{frame:HTMLElement;target:EquipmentThumbnailTarget}>();
     for(const entry of entries){
