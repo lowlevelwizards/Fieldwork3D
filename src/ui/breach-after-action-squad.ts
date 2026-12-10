@@ -223,13 +223,16 @@ export function renderSquadView(report:AfterActionReport,
  colors?:ReadonlyMap<string,string>):HTMLElement{
  const section=el('section','fw-v3-squad fw-v4-squad');
  const operators=report.operators;
+ section.dataset.squadCount=String(operators.length);
+ section.setAttribute('style','--fw-debrief-squad-count:'+Math.max(1,operators.length));
+ if(operators.length>4)section.classList.add('fw-v7-large-squad');
  if(!operators.length){
    section.append(el('p','fw-after-empty','NO RECORDED SQUAD AVAILABLE'));
    return section;
  }
  const intro=el('header','fw-v4-squad-heading');
  intro.append(el('h2','','SQUAD CONTRIBUTION'),
-   el('p','','RANKED BY RECORDED WEIGHTED POINTS'));
+   el('p','','Recorded contributions · '+operators.length+' operators'));
  const condition=el('p','fw-v6-squad-condition',squadCondition(operators));
  condition.setAttribute('aria-label','Recorded squad condition');
  section.append(intro,condition);
