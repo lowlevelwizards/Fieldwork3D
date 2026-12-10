@@ -59,5 +59,50 @@ hardware-dependent single timing threshold.
 4. Consolidate legacy button defaults, career token aliases and segment sizing.
 5. Add browser witnesses and comparative audit, including legacy compatibility.
 
-CXR2–7 are explicitly not part of this foundation: redesign HQ, Team, Cases,
-Supply, Career, then finalize preview optimization and stylesheet retirement.
+CXR2–7 are subsequent rolling implementation stages.
+
+## CXR0–1 measured comparison
+The completed run 48599915848 paired all 16 fixtures. Initial DOM: start
+1466→188 (-87.2%), injured 1614→245 (-84.8%), established 3629→278
+(-92.3%). Standard phone entry timings including Playwright overhead were
+745→1183 ms (start), 667→1645 ms (injured), 760→894 ms (established).
+DOM reduction is measured; improved latency is not established. The CXR1
+responsive smoke failed after a successful purchase because the restored
+Armory modal correctly blocked background navigation. CXR2 updates the test
+to close the restored modal first. UT8 presentation also failed; no claim
+that the failure is newly introduced or resolved.
+
+## CXR2 — HQ decision and operation return
+- Compose canonical duty, operations, continuity, calendar, return and chapter
+  projections in headquarters-summary.ts. Reuse operations in duty projection.
+- Career HQ uses headquarters.ts directly; legacy HQ remains in CampaignScreen.
+  No old priority/support cards constructed for the new patrol career.
+- One primary decision: accepted deployment → prepare unavailable/empty team →
+  actionable recommended assignment → calendar for deferred cases → standby.
+  Restricted-duty members are deployable, not treated as blocking recovery.
+- Show actionable recovery alternatives once; direct Team/operator/recruitment
+  and confirmed recovery-break routes. Supplies are advisory, not an invented
+  deployment blocker. No implicit team changes.
+- One compact return row combines outcome, verified evidence and authorization
+  summary. Open a lazy receipt with actual personnel consequences, recovery,
+  evidence, linked cases, independent leads, standing and grant receipts.
+  Existing createCareerReward is reused, not a second inventory/reward system.
+  Auto-open on a real return once per report in this screen instance; cold
+  resume does not auto-open. Direct latest-report selection in Career.
+- Shared headquarters-details.ts extracts calendar/receipt from the old
+  controller; legacy content remains eager and career routes mount on open.
+  Calendar case review closes its modal first. Advance day uses the original
+  confirmed calendar handler.
+- Chapter bar reflects progress between actual chapter thresholds, with a
+  matching lifetime count and next minor unlock; full roadmap stays in Career.
+- Management/saves remain accessible in a lazy focused route. No schema changes.
+- Shared semantic tokens, one surface plus quiet rows; use two columns on wide
+  screens. Remove obsolete career-only HQ card rules and receipt banners.
+- Tests: one decision precedence, restricted duty, recovery/recruitment, deferred
+  cases, real settlement receipt and chapter progress. Browser witnesses check
+  initial primary visibility, absence of old panels, focused calendar/return,
+  recovery cancel, no save mutation during browsing, and preserved purchase
+  modal. Re-run paired audit and acceptance on final head before deployment.
+
+CXR2 scope deliberately does not redesign Team, Cases, Supply or Career
+workspaces yet. Their existing actions and focused routes remain authoritative.
