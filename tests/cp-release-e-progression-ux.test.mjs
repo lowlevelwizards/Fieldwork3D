@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newDispatchPatrolCareer,newDispatchPilotCampaign} from '../src/dispatch-campaign-starter.ts';
-import {acceptContract,resolveOperation,readCampaign,equipCampaignCatalogWeapon,equipCampaignWeaponAttachment,purchaseAndEquipWeaponAttachment} from '../src/campaign-state.ts';
+import {acceptContract,resolveOperation,readCampaign,standDownCampaignDay,quoteCareerRecoveryBreak,equipCampaignCatalogWeapon,equipCampaignWeaponAttachment,purchaseAndEquipWeaponAttachment} from '../src/campaign-state.ts';
+import {projectCareerContinuity} from '../src/ui/campaign/operations-summary.ts';
+import {filterCampaignCatalog} from '../src/ui/campaign/visual-catalog.ts';
 import {projectCareerProgression,careerUnlockTiles} from '../src/ui/campaign/career-progression.ts';
 import {projectAttachmentChoices} from '../src/ui/campaign/attachment-browser.ts';
 import {quoteCampaignSecondaryRecipe,applyCampaignSecondaryRecipe,equipCampaignSecondary} from '../src/equipment-campaign-quick-prep.ts';
@@ -55,4 +57,36 @@ test('CP6 pistol accessories use the existing stock and preserve same-model ammo
  const fitted=applyCampaignSecondaryRecipe(removed,id,light);assert.equal(fitted.funds,removed.funds);assert.equal(fitted.inventory.attachments['light-compact'],0);
  const swapped=equipCampaignSecondary(fitted,id,'glock-g26');assert.equal(swapped.inventory.attachments['light-compact'],1);
  assert.ok(readCampaign(JSON.stringify(next)));
+});
+
+test('Release E recovery break uses the original day transitions and stops at first deployable operator',()=>{
+ const base=at(0);
+ const c={...base,operators:base.operators.map((o,i)=>({...o,recoveryDays:i?8:3,injuries:1,aftercare:undefined}))};
+ const original=JSON.stringify(c),projection=projectCareerContinuity(c),q=quoteCareerRecoveryBreak(c);
+ assert.equal(projection.canRecoveryBreak,true);
+ assert.equal(projection.nextReturn.days,3);
+ assert.equal(q.days,3);assert.equal(q.ready,true);
+ let expected=c;for(let i=0;i<3;i++)expected=standDownCampaignDay(expected);
+ assert.deepEqual(q.result,expected);
+ assert.equal(q.result.dispatchDepartment.successful,c.dispatchDepartment.successful);
+ assert.equal(q.result.history.length,c.history.length);assert.equal(q.result.funds,c.funds);
+ assert.equal(JSON.stringify(c),original);
+ assert.equal(quoteCareerRecoveryBreak(q.result).days,0);
+ assert.equal(quoteCareerRecoveryBreak({...c,activeContractId:'committed'}).days,0);
+ assert.equal(quoteCareerRecoveryBreak(c,2).days,2);
+});
+test('Release E one ready operator can continue while the other remains on the roster',()=>{
+ const base=at(0),c={...base,operators:base.operators.map((o,i)=>i?{...o,recoveryDays:8,injuries:1,aftercare:undefined}:o)};
+ const p=projectCareerContinuity(c),career=projectCareerProgression(c);
+ assert.equal(p.assignedReady,1);assert.equal(p.canReduceTeam,true);
+ assert.equal(p.canRecoveryBreak,false);assert.equal(p.capacity,3);
+ assert.equal(career.capacity,p.capacity);assert.equal(career.ready,1);
+ assert.equal(quoteCareerRecoveryBreak(c).days,0);
+});
+test('Release E shared catalog keeps impossible unlocks out of upcoming and includes real issued stock in owned',()=>{
+ const entries=[{id:'issued',name:'Issued equipment',category:'Equipment',authorized:true,unlock:0,stock:0,issued:1},{id:'later',name:'Later equipment',category:'Equipment',authorized:false,unlock:4,stock:0,issued:0},{id:'never',name:'Never',category:'Equipment',authorized:false,unlock:null,stock:0,issued:0}];
+ assert.deepEqual(filterCampaignCatalog(entries,'available').map(x=>x.id),['issued']);
+ assert.deepEqual(filterCampaignCatalog(entries,'upcoming').map(x=>x.id),['later']);
+ assert.deepEqual(filterCampaignCatalog(entries,'owned').map(x=>x.id),['issued']);
+ assert.deepEqual(filterCampaignCatalog(entries,'available','later'),[]);
 });

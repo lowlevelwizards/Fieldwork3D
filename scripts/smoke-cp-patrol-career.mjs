@@ -80,6 +80,14 @@ try{
    await catalog.getByRole('searchbox',{name:'Search armory'}).fill('');
    await catalog.getByRole('button',{name:'Owned',exact:true}).click();
    assert.ok(await catalog.locator('.campaign-catalog-select').count()>0);
+   // Selection updates only the detail and pressed state, not the model grid.
+   const cards=catalog.locator('.campaign-catalog-select');
+   if(await cards.count()>1){
+    await cards.first().evaluate(el=>el.setAttribute('data-selection-witness','retained'));
+    await cards.nth(1).click();
+    assert.equal(await cards.first().getAttribute('data-selection-witness'),'retained');
+    assert.equal(await cards.nth(1).getAttribute('aria-pressed'),'true');
+   }
    const armoryFit=await armory.evaluate(el=>({scroll:el.scrollWidth,width:el.clientWidth}));
    assert.ok(armoryFit.scroll<=armoryFit.width+3,name+' armory overflow');
    await page.screenshot({path:out+'/cp-patrol-armory-'+name+'.png',animations:'disabled'});
@@ -99,6 +107,28 @@ try{
    assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('fieldwork3d.dispatch-campaign.v1'))),saved);
    const fit=await page.locator('.campaign-screen').evaluate(el=>({scroll:el.scrollWidth,width:el.clientWidth}));
    assert.ok(fit.scroll<=fit.width+3,name+' horizontal overflow');
+   // A real authorized catalog purchase must remain possible inside its focused dialog.
+   await page.locator('#campaign-tab-logistics').click();
+   await page.locator('details[data-campaign-detail="weapon-procurement"] > summary').click();
+   await armory.waitFor({state:'visible'});
+   await catalog.getByRole('button',{name:'Available',exact:true}).click();
+   await catalog.getByRole('searchbox',{name:'Search armory'}).fill('Glock 19');
+   await catalog.getByRole('button',{name:'Inspect Glock 19 · Gen 3',exact:true}).click();
+   const purchase=catalog.getByRole('button',{name:/Purchase Glock 19/});
+   assert.equal(await purchase.isEnabled(),true);
+   await purchase.click();
+   const confirm=armory.getByRole('alertdialog');
+   await confirm.waitFor({state:'visible'});
+   await confirm.getByRole('button',{name:'CANCEL',exact:true}).click();
+   assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('fieldwork3d.dispatch-campaign.v1'))),saved);
+   await purchase.click();
+   await confirm.getByRole('button',{name:'PURCHASE',exact:true}).click();
+   await page.waitForFunction(before=>JSON.parse(localStorage.getItem('fieldwork3d.dispatch-campaign.v1')).funds<before,saved.funds);
+   const bought=await page.evaluate(()=>JSON.parse(localStorage.getItem('fieldwork3d.dispatch-campaign.v1')));
+   assert.equal(bought.funds,saved.funds-120);
+   assert.equal(bought.equipmentEconomy.stock['sidearm:glock-g19-gen3'],(saved.equipmentEconomy.stock['sidearm:glock-g19-gen3']??0)+1);
+   assert.deepEqual(bought.operators,saved.operators);
+   assert.equal(bought.day,saved.day);assert.equal(bought.history.length,saved.history.length);
   }finally{await page.close();}
  }
 }finally{await browser?.close();server.kill();}

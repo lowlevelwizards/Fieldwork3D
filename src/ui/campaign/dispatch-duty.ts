@@ -11,7 +11,7 @@ export function projectDispatchDuty(c:CampaignState){
  const urgent=readyCases.find(k=>responseTiming(k)==='immediate'||k.deadline<=c.day+1);
  const lead:Contract|null=urgent??actionable[0]??ops.leadCase;
  if(active)return {stage:'committed',title:'RESPONSE IN PROGRESS',detail:'Resume your committed assignment. Review the briefing and plan before execution.',lead:active};
- if(ops.ready<(c.rules?.template==='dispatch'?c.squadIds.length:4))return {stage:'readiness',title:'RESTORE TEAM READINESS',detail:'Review available personnel before committing your team to another response.',lead};
+ if(ops.ready<(c.rules?.template==='dispatch'?Math.max(1,c.squadIds.length):4))return {stage:'readiness',title:'RESTORE TEAM READINESS',detail:c.dispatchCareerProfile?(ops.freeReady?'Review available personnel. A smaller ready team or a reserve assignment can keep your career moving.':'No deployable personnel. Review recruitment, treatment or a recovery break before taking another assignment.'):'Review available personnel before committing your team to another response.',lead};
  if(!report)return {stage:'first',title:'FIRST SHIFT',detail:'Review a reported incident. Your team is ready; equipment preparation is optional. Bring your people home.',lead};
  if(urgent)return {stage:'urgent',title:'RESPONSE WINDOW CLOSING',detail:'An assignment is approaching its deadline. Review the situation before choosing your next response.',lead};
  if(actionable.length)return {stage:'investigation',title:'FOLLOW THE LEAD',detail:'Recovered material or prior responses have opened related assignments. Review their connections before choosing your next response.',lead};

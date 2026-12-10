@@ -9,6 +9,8 @@ import {WEAPON_ATTACHMENTS} from '../../equipment-weapon-assemblies.ts';
 import {GLOCK_APPEARANCE_REFERENCES} from '../../weapons/geometry/glock-family-silhouettes.ts';
 import {FIELD_ITEMS,type FieldItemId} from '../../equipment-field-inventory.ts';
 import {gearName} from '../../campaign-gear-economy.ts';
+import {rosterCapacity,canDeployPersonnel} from '../../campaign-personnel-readiness.ts';
+import {createCatalogCard} from './visual-catalog.ts';
 import {campaignRecruitBlock,campaignRecruitCost} from '../../campaign-state.ts';
 import {uiNode as node} from '../dom-elements.ts';
 import {focusCampaignDetail} from './focused-detail.ts';
@@ -35,14 +37,14 @@ export function projectCareerProgression(c:CampaignState){
  return {...p,milestones,nextMilestone:milestones.find(m=>!m.earned)??null,
   latest:milestones.filter(m=>last?.dispatchProgression?.milestones.includes(m.id)),
   delivered:last?.dispatchGrants??null,active:c.operators.filter(o=>o.status!=='lost'&&o.status!=='retired').length,
+  capacity:rosterCapacity(c),ready:c.operators.filter(o=>canDeployPersonnel(o,true)).length,
   recruitBlock:campaignRecruitBlock(c),recruitCost:campaignRecruitCost(c)};
 }
 function tiles(items:readonly UnlockTile[],visual:boolean){
  const list=node('div','campaign-cp-unlocks');
  for(const item of items){
-  const tile=node('div','campaign-cp-unlock');
-  if(visual&&item.asset){const image=node('span','campaign-cp-asset');image.dataset.campaignAsset=item.asset;image.setAttribute('aria-hidden','true');tile.append(image);}
-  tile.append(node('strong','',item.label),node('small','',item.category));list.append(tile);
+  if(visual&&item.asset){const {tile,preview}=createCatalogCard({name:item.label,asset:item.asset,status:item.category});tile.classList.add('campaign-cp-unlock');preview.classList.add('campaign-cp-asset');list.append(tile);}
+  else{const tile=node('div','campaign-cp-unlock');tile.append(node('strong','',item.label),node('small','',item.category));list.append(tile);}
  }
  return list;
 }
@@ -52,13 +54,15 @@ export function createCareerProgression(c:CampaignState,actions:{supply:()=>void
  const root=node('section','campaign-cp-progress');root.setAttribute('aria-label',presentation==='hq'?'Department career progression':'Career roadmap');
  const header=node('div','campaign-cp-header');header.append(node('small','','DEPARTMENT CAREER'),node('h2','',p.chapter.label),node('span','campaign-note',p.successful+' successful operations'));root.append(header);
  const capacity=node('div','campaign-cp-capacity');
- for(const [label,value] of [['ROSTER',p.active+' / '+p.chapter.roster],['FIELD TEAM',c.squadIds.length+' / '+p.chapter.deployment],['FUNDS',c.funds+' CR']]){
+ for(const [label,value] of [['ROSTER',p.active+' / '+p.capacity],['FIELD TEAM',c.squadIds.length+' / '+p.chapter.deployment],['FUNDS',c.funds+' CR']]){
   const cell=node('div','');cell.append(node('strong','',value),node('small','',label));capacity.append(cell);
  }
+ if(p.capacity>p.chapter.roster)capacity.append(node('small','campaign-note','Temporary roster capacity while personnel recover: +'+(p.capacity-p.chapter.roster)));
  const more=node('details','campaign-cp-more');more.dataset.campaignDetail=presentation+'-career-more';more.append(node('summary','','View career roadmap & unlocks'),capacity);
  if(p.nextMilestone){
   const m=p.nextMilestone,remaining=m.successful-p.successful;
-  const bar=node('progress','campaign-cp-meter');bar.max=m.successful;bar.value=p.successful;bar.setAttribute('aria-label','Successful operations until '+m.label);
+  const previous=p.milestones.filter(x=>x.earned).at(-1)?.successful??0;
+  const bar=node('progress','campaign-cp-meter');bar.max=m.successful-previous;bar.value=p.successful-previous;bar.setAttribute('aria-label','Successful operations until '+m.label);
   root.append(node('small','campaign-cp-eyebrow','NEXT UNLOCK · '+remaining+' '+(remaining===1?'SUCCESS':'SUCCESSES')),node('h3','',m.label),bar);
   const preview=node('details','campaign-cp-next-preview');preview.dataset.campaignDetail=presentation+'-career-next-preview';preview.append(node('summary','','PREVIEW UPCOMING EQUIPMENT'),tiles(m.tiles.slice(0,4),true));preview.addEventListener('toggle',()=>{if(preview.open)actions.paint?.();});more.append(preview);
   if(m.tiles.length>4)preview.append(node('p','campaign-note','+'+(m.tiles.length-4)+' more choices in roadmap'));
@@ -75,8 +79,8 @@ export function createCareerProgression(c:CampaignState,actions:{supply:()=>void
  links.append(action('SUPPLY',navigate(actions.supply)),action(p.recruitBlock?'TEAM':'RECRUIT · '+(p.recruitCost?p.recruitCost+' CR':'NO CHARGE'),navigate(actions.personnel)),action('CASES',navigate(actions.cases)));more.append(links);
  const road=node('details','campaign-cp-roadmap');road.dataset.campaignDetail=presentation+'-career-roadmap';road.append(node('summary','','CAREER ROADMAP'));
  let built=false;const buildRoad=()=>{if(built)return;built=true;for(const m of p.milestones){
-  const row=node('div','campaign-cp-stage');row.dataset.earned=String(m.earned);
-  row.append(node('strong','',(m.earned?'✓ ':'')+m.successful+' OPS · '+m.label));
+  const row=node('div','campaign-cp-stage');row.dataset.earned=String(m.earned);row.dataset.stage=m.earned?'earned':m.id===p.nextMilestone?.id?'next':'locked';
+  row.append(node('strong','',(m.earned?'✓ ':'')+m.successful+' OPS · '+m.label),node('small','campaign-milestone-status',m.earned?'Earned':m.id===p.nextMilestone?.id?'Next milestone':'Upcoming'));
   const chapter=DISPATCH_CAREER_CHAPTERS.find(x=>x.successful===m.successful);
   if(chapter)row.append(node('small','',chapter.roster+' roster / '+chapter.deployment+' field'));
   row.append(tiles(m.tiles,false));
@@ -97,8 +101,8 @@ export function createCareerProgression(c:CampaignState,actions:{supply:()=>void
 }
 export function createCareerReward(c:CampaignState,openSupply:()=>void){
  const p=projectCareerProgression(c);if(!p?.latest.length)return null;
- const root=node('section','campaign-cp-reward');root.append(node('h3','','NEW AUTHORIZATIONS'));
- for(const m of p.latest)root.append(node('strong','',m.label),tiles(m.tiles,false));
+ const root=node('section','campaign-cp-reward');root.append(node('h3','','NEW AUTHORIZATIONS'),node('p','campaign-note','Unlocked for purchase or issue; delivered stock is listed separately.'));
+ for(const m of p.latest)root.append(node('strong','',m.label),tiles(m.tiles,true));
  if(p.delivered===null)root.append(node('p','campaign-note','Historical receipt: stock delivery not recorded.'));
  else if(p.delivered.length)root.append(node('strong','','ADDED TO HQ'),node('p','campaign-note',p.delivered.map(g=>g.quantity+' × '+careerGrantLabel(g)).join(' · ')));
  else root.append(node('p','campaign-note','No physical stock delivered for this milestone.'));

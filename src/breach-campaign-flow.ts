@@ -25,7 +25,7 @@ import {resolveOperation,tacticalSlotOperator,campaignSquadPresent,type Campaign
   from './campaign-state.ts';
 import {newCampaign,acceptContract,purchaseAmmo,purchaseMedical,purchaseFlash,
  purchaseFieldStock,purchaseUtilityStock,
-  resupplyOperator,resupplyMedicalOperator,treatOperator,standDownCampaignDay,hireRecruit,recruitAndAssignDeploymentMember,
+  resupplyOperator,resupplyMedicalOperator,treatOperator,standDownCampaignDay,quoteCareerRecoveryBreak,hireRecruit,recruitAndAssignDeploymentMember,
   assignOperatorToSlot,removeDeploymentMember,buyCatalogWeapon,equipCampaignCatalogWeapon,purchaseAndEquipCatalogWeapon,repairCampaignArmor,
   serviceCampaignWeapon,serviceCampaignShield,equipCampaignShield,equipCampaignNightVision,equipCampaignGear,equipCampaignCarryGear,equipCampaignFieldInventory,equipCampaignPreGoFieldInventory,copyCampaignFieldInventory,equipCampaignOwnedPreset,
   equipCampaignWeaponFamilyPart,equipCampaignWeaponAttachment,
@@ -280,11 +280,11 @@ function resumeSlot(slot:CampaignSlot){
   'Could not open the selected campaign. Existing saves were not changed.');
 }
 /** Only acknowledge a campaign action when authoritative state actually changed. */
-async function applyPaidGearAction(change:(current:CampaignState)=>CampaignState,message:string){
+async function applyPaidGearAction(change:(current:CampaignState)=>CampaignState,message:string,stockPurchase=false){
  const before=model.campaign;if(!before)return;
  const next=change(before);if(next===before)return;
  const cost=Math.max(0,before.funds-next.funds);
- if(cost&&before.equipmentEconomy&&!await confirmFieldworkAction({title:'Confirm equipment acquisition',message:cost+' CR · Owned equipment will be retained in HQ when returned.',confirmLabel:'BUY & EQUIP'}))return;
+ if(cost&&before.equipmentEconomy&&!await confirmFieldworkAction({title:stockPurchase?'Confirm stock purchase':'Confirm equipment acquisition',message:cost+(stockPurchase?' CR · Added to HQ inventory.':' CR · Owned equipment will be retained in HQ when returned.'),confirmLabel:stockPurchase?'PURCHASE':'BUY & EQUIP'}))return;
  if(model.campaign!==before)return;
  applyVisibleCampaignAction(()=>next,message+(cost?' · '+cost+' CR':''));
 }
@@ -457,6 +457,14 @@ const campaignScreen=new CampaignScreen({
   if(model.campaign!==campaign)return;
   applyVisibleCampaignAction(standDownCampaignDay,'One day elapsed · calendar and recovery updated');
  },
+ recoveryBreak:async()=>{
+  const before=model.campaign;if(!before)return;
+  const q=quoteCareerRecoveryBreak(before);if(!q.days)return;
+  const dayLabel=q.days===1?'1 duty day':q.days+' duty days';
+  if(!await confirmFieldworkAction({title:'Advance '+dayLabel+' for recovery?',message:'Advance to day '+q.result.day+'. '+(q.ready?'At least one operator becomes deployable. ':'No operator cleared yet; review recovery again. ')+q.missed+' assignment(s) expire during this period, including new offers. Standing change: -'+q.standingLost+'. No operation, reward or evidence is credited.',confirmLabel:'ADVANCE '+q.days+' DAY'+(q.days===1?'':'S')}))return;
+  if(model.campaign!==before)return;
+  applyVisibleCampaignAction(c=>c===before?q.result:c,dayLabel+' elapsed · calendar and recovery updated');
+ },
  deferResponse:id=>applyVisibleCampaignAction(c=>deferResponse(c,id),'Response scheduled for tomorrow · original deadline retained'),
  recallResponse:id=>applyVisibleCampaignAction(c=>recallResponse(c,id),'Response recalled for today'),
  transferResponse:async id=>{
@@ -478,7 +486,7 @@ const campaignScreen=new CampaignScreen({
   c=>assignOperatorToSlot(c,slot,id),'Deployment squad updated'),
  removeDeploymentMember:id=>applyVisibleCampaignAction(c=>removeDeploymentMember(c,id),'Operator returned to reserve'),
  enableGearEconomy:()=>applyVisibleCampaignAction(enableCampaignGearEconomy,'Equipment ownership enabled · current issue retained'),
- buyGearStock:id=>applyPaidGearAction(c=>buyCampaignGearStock(c,id),'Equipment added to HQ stock'),
+ buyGearStock:id=>applyPaidGearAction(c=>buyCampaignGearStock(c,id),'Equipment added to HQ stock',true),
  buyCatalogWeapon:(presetId)=>applyVisibleCampaignAction(
   c=>buyCatalogWeapon(c,presetId),(familyPreset(presetId)?.name??'Weapon')+' added to armory'),
  purchaseEquipCatalogWeapon:(id,presetId)=>applyVisibleCampaignAction(c=>purchaseAndEquipCatalogWeapon(c,id,presetId),'Weapon purchased and issued · refill ammunition'),

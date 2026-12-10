@@ -5,7 +5,7 @@ export type CatalogFilter='available'|'upcoming'|'owned';
 export type CampaignCatalogItem={
  id:string;name:string;category:string;asset?:string;stock:number;issued:number;
  authorized:boolean;unlock:number|null;price:string;reason:string;enabled:boolean;
- purchase:()=>void;
+ purchase:()=>void;confirmInHandler?:boolean;
 };
 export function filterCampaignCatalog(items:readonly CampaignCatalogItem[],filter:CatalogFilter,query='',category='all'){
  const term=query.trim().toLowerCase();
@@ -47,7 +47,8 @@ export function createCampaignVisualCatalog(items:readonly CampaignCatalogItem[]
   detail.append(heading,node('p','campaign-note',item.stock+' in HQ · '+item.issued+' issued'),node('p','campaign-note',item.reason));
   if(item.authorized){const buy=button('Purchase · '+item.price,async()=>{
    if(!item.enabled)return;
-   if(await confirmFieldworkAction({title:'Purchase '+item.name+'?',message:item.price+' · Added to HQ inventory.',confirmLabel:'PURCHASE'}))item.purchase();
+   if(!item.confirmInHandler&&!await confirmFieldworkAction({title:'Purchase '+item.name+'?',message:item.price+' · Added to HQ inventory.',confirmLabel:'PURCHASE'}))return;
+   if(root.isConnected&&state.selected===item.id)item.purchase();
   },'campaign-primary');buy.disabled=!item.enabled;buy.setAttribute('aria-label','Purchase '+item.name+' · '+item.price);detail.append(buy);}
  }
  function draw(){
@@ -66,8 +67,14 @@ export function createCampaignVisualCatalog(items:readonly CampaignCatalogItem[]
   const pageItems=visible.slice(state.page*pageSize,(state.page+1)*pageSize);
   if(!pageItems.some(item=>item.id===state.selected))state.selected=pageItems[0]?.id??'';
   for(const item of pageItems){
-   const {tile}=createCatalogCard({name:item.name,asset:item.asset,status:item.authorized?item.stock+' HQ · '+item.issued+' issued':'Unlock at '+item.unlock+' successes'});
-   const choose=button('',()=>{state.selected=item.id;draw();},'campaign-catalog-select');
+   const {tile}=createCatalogCard({name:item.name,asset:item.asset,status:item.authorized?item.stock+' HQ · '+item.issued+' issued':item.unlock===null?'Outside department catalog':'Unlock at '+item.unlock+' successes'});
+   const choose=button('',()=>{
+    if(state.selected===item.id)return;
+    state.selected=item.id;
+    for(const b of cards.querySelectorAll<HTMLButtonElement>('.campaign-catalog-select'))b.setAttribute('aria-pressed',String(b.dataset.catalogId===item.id));
+    selectDetail(item);
+   },'campaign-catalog-select');
+   choose.dataset.catalogId=item.id;
    choose.append(...Array.from(tile.children),node('span','campaign-catalog-price',item.price));
    choose.setAttribute('aria-pressed',String(item.id===state.selected));choose.setAttribute('aria-label','Inspect '+item.name);
    tile.append(choose);cards.append(tile);

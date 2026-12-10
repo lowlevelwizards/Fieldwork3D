@@ -95,7 +95,7 @@ import {operatorLightFitted} from './equipment-weapon-light-operations.ts';
 import {nvgMounted} from './equipment-night-vision.ts';
 import {campaignEnvironment,operationEnvironmentLabel} from './equipment-operation-environment.ts';
 import {campaignEnemyContext} from './campaign-rules.ts';
-import {projectOperationsSummary} from './ui/campaign/operations-summary.ts';
+import {projectOperationsSummary,projectCareerContinuity} from './ui/campaign/operations-summary.ts';
 import {projectDispatchDuty} from './ui/campaign/dispatch-duty.ts';
 import {projectCareerReturn} from './ui/campaign/career-return-summary.ts';
 import './campaign-style.css';
@@ -121,7 +121,7 @@ export type CampaignHandlers={
  buyWedges:()=>void;buyCuffs:()=>void;buySmoke?:()=>void;buyFrag?:()=>void;buyCharge?:()=>void;buyMarker?:()=>void;
  resupply:(id:string)=>void;resupplyMedical:(id:string)=>void;
  resupplySquad:()=>void;resupplyField:(id:string)=>void;
- treat:(id:string)=>void;standDown?:()=>void;
+ treat:(id:string)=>void;standDown?:()=>void;recoveryBreak?:()=>void;
  deferResponse?:(id:string)=>void;recallResponse?:(id:string)=>void;transferResponse?:(id:string)=>void;reopenResponse?:(id:string)=>void;
  recruit:(choice?:number)=>void;recruitAndAssign?:(choice?:number)=>void;assignSlot:(slot:number,id:string)=>void;removeDeploymentMember?:(id:string)=>void;
  enableGearEconomy?:()=>void;buyGearStock?:(id:string)=>void;
@@ -1191,7 +1191,7 @@ export class CampaignScreen{
   if(c.dispatchCareerProfile){
    const catalog:CampaignCatalogItem[]=[
     ...catalogWeaponOfferings(c).map(q=>{const a=careerEquipmentAuthorization(c,'weapon-preset',q.presetId);return {id:'weapon:'+q.presetId,name:q.name,category:'Long guns',asset:'weapon:'+q.presetId,stock:q.stock,issued:q.issued,authorized:a?.allowed??false,unlock:a?.required??null,price:q.priceLabel,reason:q.authorization,enabled:q.canPurchase,purchase:()=>this.handlers.buyCatalogWeapon(q.presetId)};}),
-    ...gearOfferings(c).map(q=>{const a=gearCareerAuthorization(c,q.id);return {id:q.id,name:q.name,category:q.id.startsWith('sidearm:')?'Sidearms':q.id.startsWith('nvg:')?'Night vision':q.id.startsWith('armor-')||q.id.startsWith('head-')?'Protection':'Equipment',asset:q.id.startsWith('sidearm:')?q.id:q.id.startsWith('nvg:')?undefined:'gear:'+q.id,stock:q.stock,issued:q.issued,authorized:a?.allowed??false,unlock:a?.required??null,price:q.price+' CR',reason:q.authorization??(q.eligible?'Authorized':'Unavailable'),enabled:!!c.equipmentEconomy&&q.eligible&&!c.activeContractId&&!!this.handlers.buyGearStock&&q.stock<64&&q.price<=c.funds,purchase:()=>this.handlers.buyGearStock?.(q.id)};})
+    ...gearOfferings(c).map(q=>{const a=gearCareerAuthorization(c,q.id);return {id:q.id,name:q.name,category:q.id.startsWith('sidearm:')?'Sidearms':q.id.startsWith('nvg:')?'Night vision':q.id.startsWith('armor-')||q.id.startsWith('head-')?'Protection':'Equipment',asset:q.id.startsWith('sidearm:')?q.id:q.id.startsWith('nvg:')?undefined:'gear:'+q.id,stock:q.stock,issued:q.issued,authorized:a?.allowed??false,unlock:a?.required??null,price:q.price+' CR',reason:q.authorization??(q.eligible?'Authorized':'Unavailable'),enabled:!!c.equipmentEconomy&&q.eligible&&!c.activeContractId&&!!this.handlers.buyGearStock&&q.stock<64&&q.price<=c.funds,confirmInHandler:true,purchase:()=>this.handlers.buyGearStock?.(q.id)};})
    ];
    inventory.append(createCampaignVisualCatalog(catalog,{state:this.armoryCatalogState,funds:c.funds+' CR available',paint:()=>this.portraits.paint(this.root,c)}));
   }else{
@@ -1340,7 +1340,14 @@ export class CampaignScreen{
    personnel.append(personnelDetail);
    if(activeOperators.some(o=>o.recoveryDays>0)&&this.handlers.standDown){
     const recover=button('STAND DOWN · ADVANCE ONE DAY',this.handlers.standDown,'campaign-primary');
-    recover.disabled=!!c.activeContractId;personnel.append(recover);
+    recover.disabled=!!c.activeContractId;
+    if(c.dispatchCareerProfile){
+     const care=projectCareerContinuity(c);const panel=node('section','campaign-continuity');panel.append(node('h3','','Recovery & duty continuity'));
+     if(care?.nextReturn)panel.append(node('p','campaign-note',care.nextReturn.name+' eligible in '+care.nextReturn.days+' day'+(care.nextReturn.days===1?'':'s')));
+     if(care?.canReduceTeam)panel.append(node('p','campaign-note','A smaller field team can continue. Remove unavailable members from the deployment roster without retiring them.'));
+     if(care?.canRecoveryBreak&&this.handlers.recoveryBreak)panel.append(button('Review recovery break',this.handlers.recoveryBreak,'campaign-primary'));
+     panel.append(recover);personnel.append(panel);
+    }else personnel.append(recover);
    }
   }else personnel.append(recruitment);
   const notice=node('p','campaign-note',c.history.length?
@@ -1783,6 +1790,7 @@ export class CampaignScreen{
   if(!dispatchHQ)overview.append(node('h2','','OPERATIONS DASHBOARD'));
   // The first viewport describes a decision instead of showing a lone button.
   const operations=projectOperationsSummary(c);
+  const continuity=projectCareerContinuity(c);
   const availableContracts=operations.cases;
   const duty=dispatchHQ?projectDispatchDuty(c):null;
   const leadCase=duty?.lead??operations.leadCase;
@@ -1824,6 +1832,15 @@ export class CampaignScreen{
      ()=>activateTab('personnel'),'campaign-primary');
   nextAction.classList.add('campaign-overview-primary-action');
   nextCard.append(nextAction);
+  if(continuity&&!accepted&&duty?.stage==='readiness'){
+   const options=node('div','campaign-continuity');
+   if(continuity.nextReturn)options.append(node('p','campaign-note',continuity.nextReturn.name+' eligible for duty in '+continuity.nextReturn.days+' day'+(continuity.nextReturn.days===1?'':'s')+' without treatment.'));
+   if(continuity.canReduceTeam)options.append(node('p','campaign-note','You can continue with '+continuity.assignedReady+' ready operator'+(continuity.assignedReady===1?'':'s')+'. Remove unavailable personnel from the deployment team; they remain on the roster.'));
+   if(continuity.reserves)options.append(node('p','campaign-note',continuity.reserves+' deployable reserve'+(continuity.reserves===1?'':'s')+' available for assignment.'));
+   if(!continuity.recruitBlock)options.append(button('Review recruits · '+(continuity.recruitCost?continuity.recruitCost+' CR':'No charge'),()=>{activateTab('personnel');this.root.querySelector<HTMLElement>('[data-campaign-detail="recruitment"] > summary')?.click();}));
+   if(continuity.canRecoveryBreak&&this.handlers.recoveryBreak)options.append(button('Review recovery break',this.handlers.recoveryBreak));
+   nextCard.append(options);
+  }
   overview.append(nextCard);
   if(dispatchHQ){
    const calendar=calendarProjection(c);
@@ -1992,7 +2009,14 @@ export class CampaignScreen{
     detail.dataset.campaignDetail='latest-response-'+returned.reportId;
     detail.append(node('summary','',returned.headline+' · '+returned.title+(returned.evidence? ' · '+returned.evidence+' EVIDENCE':'')),update);
     focusCampaignDetail(detail,'CAREER DEVELOPMENTS');
-    if(c.dispatchCareerProfile)priority.append(nextCard,team,detail,readiness);
+    if(c.dispatchCareerProfile){
+     if(returned.newMilestones?.length){
+      const milestone=node('section','campaign-milestone-receipt');milestone.setAttribute('aria-label','Latest earned career milestone');
+      milestone.append(node('span','campaign-next-action-eyebrow','CAREER ADVANCEMENT'),node('h3','',returned.newMilestones.map(m=>m.label).join(' · ')));
+      if(returned.deliveredGrants?.length)milestone.append(node('p','campaign-note',returned.deliveredGrants.reduce((n,g)=>n+g.quantity,0)+' equipment items added to HQ'));
+      milestone.append(button('Review unlocks',()=>detail.querySelector<HTMLElement>('summary')?.click(),'campaign-primary'));priority.append(nextCard,milestone,team,detail,readiness);
+     }else priority.append(nextCard,team,detail,readiness);
+    }
     else priority.append(team,nextCard,detail,readiness);
    }else if(c.dispatchCareerProfile)priority.append(nextCard,team,readiness);
    else priority.append(team,nextCard,readiness);
