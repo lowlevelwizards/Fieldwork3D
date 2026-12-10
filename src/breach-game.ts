@@ -827,6 +827,9 @@ export function planSuspectChallenge(s:Session,id:string,targetId:string):boolea
    unobstructed:range<=SUSPECT_CHALLENGE_RANGE&&
      sweptBodyClear(from,suspect.p,s.doors,1.5,sessionWorldGeometry(s))
  }).allowed)return false;
+ if(a.plan.some(n=>n.interaction==='challenge-suspect'&&n.objectId==='suspect:'+suspect.id)){
+   notify(s,'CHALLENGE ALREADY QUEUED');return true;
+ }
  const queued=speakNow?edit(s,a,()=>{a.plan.unshift({
    id:s.nextId++,kind:'interact',p:clone(from),objectId:'suspect:'+suspect.id,
    interaction:'challenge-suspect'
