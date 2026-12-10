@@ -10,6 +10,8 @@ on:
       - 'src/breach-suspect-compliance.ts'
       - 'src/breach-close-contact.ts'
       - 'tests/sc-morale-compliance.test.mjs'
+      - 'tests/err-voice-readiness.test.mjs'
+      - 'tests/cp-patrol-runtime.test.mjs'
       - 'src/worldgen/encounter-activities.ts'
       - 'scripts/verify-step4-behavior-pair.mjs'
       - '.github/workflows/gameplay-step4-critical.yml'
@@ -32,7 +34,7 @@ jobs:
       - name: Typecheck and focused human behavior regressions
         run: |
           npm run check
-          node --experimental-strip-types --test tests/ea-foundation.test.mjs tests/eb-foundation.test.mjs tests/breach-roadmap3-ai-visual.test.mjs tests/breach-roadmap2-acoustic-perception.test.mjs tests/breach-roadmap4-ai-reconciliation.test.mjs tests/tactical-integration-06-investigation.test.mjs tests/performance-r3-r4-combat-morale.test.mjs tests/civilian-b4-response.test.mjs tests/civilian-r2-behavior.test.mjs tests/release5-civilian-danger.test.mjs tests/performance-p2-11-civilian-cadence.test.mjs tests/civilian-voice-escort-controls.test.mjs tests/worldgen-encounter-activities.test.mjs tests/worldgen-encounter-sparse-e5a.test.mjs tests/worldgen-encounter-integration.test.mjs tests/dispatch-d15-suspect-restraint.test.mjs tests/dispatch-d15-opportunity-escape-rearm.test.mjs tests/dispatch-d9-contact.test.mjs tests/sc-morale-compliance.test.mjs tests/r6-0-tactical-action-audit.test.mjs tests/r6-1-action-assessment.test.mjs
+          node --experimental-strip-types --test tests/ea-foundation.test.mjs tests/eb-foundation.test.mjs tests/breach-roadmap3-ai-visual.test.mjs tests/breach-roadmap2-acoustic-perception.test.mjs tests/breach-roadmap4-ai-reconciliation.test.mjs tests/tactical-integration-06-investigation.test.mjs tests/performance-r3-r4-combat-morale.test.mjs tests/civilian-b4-response.test.mjs tests/civilian-r2-behavior.test.mjs tests/release5-civilian-danger.test.mjs tests/performance-p2-11-civilian-cadence.test.mjs tests/civilian-voice-escort-controls.test.mjs tests/worldgen-encounter-activities.test.mjs tests/worldgen-encounter-sparse-e5a.test.mjs tests/worldgen-encounter-integration.test.mjs tests/dispatch-d15-suspect-restraint.test.mjs tests/dispatch-d15-opportunity-escape-rearm.test.mjs tests/dispatch-d9-contact.test.mjs tests/sc-morale-compliance.test.mjs tests/err-voice-readiness.test.mjs tests/cp-patrol-runtime.test.mjs tests/r6-0-tactical-action-audit.test.mjs tests/r6-1-action-assessment.test.mjs
       - name: Production build
         run: npm run build
   paired:

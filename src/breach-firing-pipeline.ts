@@ -7,7 +7,7 @@ import {retentionBusy} from './breach-weapon-retention-live.ts';
 import {hardWindowCoveringsBlockRay} from './breach-window-covering-optics.ts';
 import {metalImpactNormal} from './breach-impact-surface.ts';
 import {safetyBodyFor} from './breach-friendly-safety-volume.ts';
-import {advanceInterruptedSecondarySwitch} from './secondary-switching.ts';
+import {advanceInterruptedSecondarySwitch,requestSecondarySwitch,advanceSecondarySwitch} from './secondary-switching.ts';
 import {GLOCK_9MM_WEAPON,GLOCK_9MM_BALLISTICS} from './secondary-ballistics.ts';
 import {beginTimedSecondaryReload,advanceTimedSecondaryReload} from './secondary-timed-reload.ts';
 import {commitSecondaryReloadStep} from './secondary-reload-commit.ts';
@@ -514,10 +514,30 @@ function fire(s:Session,a:TeamActor,dt:number){
   if(retentionBusy(a)&&a.reload<=0){a.aim=0;a.aimSideTarget=0;return;}
   // An undone/canceled order does not leave the operator permanently
   // half-drawn or lock the primary once a pistol is unissued.
-  if(a.secondarySwitch&&a.plan[0]?.kind!=='switch-weapon'&&
-     a.suspectEscapeMode!=='secondary')
-    a.secondarySwitch=advanceInterruptedSecondarySwitch(a.secondarySwitch,dt,
-      a.equipment?.secondary,a.health>0&&!a.surrendered,hasIssuedPrimary(a.equipment));
+  const switchOrder=a.plan[0];
+  const primaryAvailable=hasIssuedPrimary(a.equipment);
+  if(a.secondarySwitch&&switchOrder?.kind!=='switch-weapon'&&
+     a.suspectEscapeMode!=='secondary'){
+    // For simulated patrol incidents only: known active danger can request
+    // the same timed draw used by the explicit UI. No authored plan injection,
+    // blind target acquisition or bypass of firing/physical safety gates.
+    const canDraw=s.manualCloseout&&a.side==='blue'&&!primaryAvailable&&
+      a.secondarySwitch.active==='holstered'&&!!a.equipment?.secondary?.weapon&&
+      (a.firePolicy==='return'||a.firePolicy==='engage')&&activeCombatant(a)&&
+      !a.traversal&&!a.traversalPending&&!a.squeeze&&!a.treatmentActive&&a.reload<=0&&
+      !a.secondaryReload&&a.pace!=='run'&&a.flashUntil<=s.seconds&&
+      (a.doorStunUntil??0)<=s.seconds&&shieldAllowsTask(a.shieldState,'sidearm')&&
+      (!switchOrder||['move','look','wait','sync'].includes(switchOrder.kind)||switchOrder.interaction==='challenge-suspect');
+    const incident=canDraw&&enemies(s).some(e=>activeCombatant(e)&&
+      defensiveContactEvidence(s.seconds,a,e)&&inSight(a,e,s));
+    if(incident){
+      const request=requestSecondarySwitch(a.secondarySwitch,'secondary',a.equipment?.secondary,true,false);
+      if(request.accepted)a.secondarySwitch=advanceSecondarySwitch(request.state,dt,a.equipment?.secondary,true,false);
+      a.aim=0;a.targetId=null;
+      if(a.secondarySwitch.active==='secondary')notify(s,a.name+' DREW SIDEARM');
+    }else a.secondarySwitch=advanceInterruptedSecondarySwitch(a.secondarySwitch,dt,
+      a.equipment?.secondary,a.health>0&&!a.surrendered,primaryAvailable);
+  }
   const sidearmKit=(a.side==='blue'||
     (a.side==='red'&&a.suspectRearmedSecondary===true))&&
     a.secondarySwitch?.active==='secondary'&&

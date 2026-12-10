@@ -45,3 +45,18 @@ test('ERR patrol pistol can be holstered and drawn with existing switch motor an
  assert.equal(contextActionChoices({...base,secondaryHand:'secondary'}).find(x=>x.id==='ctxSwitchWeapon')?.label,'HOLSTER SIDEARM');
  assert.equal(contextActionChoices({...base,secondaryHand:'holstered'}).find(x=>x.id==='ctxSwitchWeapon')?.label,'DRAW SIDEARM');
 });
+
+import {patrolStartsHolstered} from '../src/breach-campaign-deployment.ts';
+test('ERR routine patrol starting state is explicit, not applied to legacy/high-risk/training saves',()=>{
+ const campaign={rules:{template:'dispatch'},dispatchCareerProfile:{},activeContractId:'call',contracts:[{id:'call',risk:1}]};
+ const session={started:false,site:null};
+ assert.equal(patrolStartsHolstered(campaign,session),true);
+ assert.equal(patrolStartsHolstered({...campaign,dispatchCareerProfile:undefined},session),false);
+ assert.equal(patrolStartsHolstered({...campaign,contracts:[{id:'call',risk:2}]},session),false);
+ assert.equal(patrolStartsHolstered(campaign,{...session,started:true}),false);
+ assert.equal(patrolStartsHolstered(campaign,{...session,site:{training:true}}),false);
+ const s=newSession(),a=team(s)[0],kit=prepareDispatchPatrolKit(a.id);
+ applyPatrolDeploymentInventory(a,{id:a.id,...kit,startHolstered:true});
+ assert.deepEqual(a.secondarySwitch,initialSecondarySwitch(false,true));
+ assert.equal(a.magazine,0);assert.ok(a.equipment.secondary.weapon);
+});

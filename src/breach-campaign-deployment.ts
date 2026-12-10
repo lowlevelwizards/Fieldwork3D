@@ -8,8 +8,15 @@ import {personnelMedicalCompetency} from './campaign-personnel.ts';
 import {tacticalSlotOperator,type CampaignState} from './campaign-state.ts';
 import {team} from './breach-session-selectors.ts';
 import type {Session} from './breach-game.ts';
+/** Start routine, low-risk calls in the explicit patrol career holstered;
+ * legacy careers, training and higher-risk deployments are unchanged. */
+export function patrolStartsHolstered(campaign:CampaignState,session:Pick<Session,'started'|'site'>):boolean{
+ return !session.started&&!session.site?.training&&campaign.rules?.template==='dispatch'&&
+  !!campaign.dispatchCareerProfile&&campaign.contracts.some(c=>c.id===campaign.activeContractId&&c.risk===1);
+}
 export function applyCampaignRosterToSession(session:Session,campaign:CampaignState,carryMode?:'unified'):void{
  session.manualCloseout=campaign.rules?.template==='dispatch'&&!session.site?.training;
+ const startHolstered=patrolStartsHolstered(campaign,session);
  const snapshots=new Map<string,DeploymentInventorySnapshot>();
  if(carryMode==='unified')for(const a of team(session)){
   const m=tacticalSlotOperator(campaign,a.id);
@@ -26,7 +33,7 @@ export function applyCampaignRosterToSession(session:Session,campaign:CampaignSt
    a.appearanceSeed=m.appearanceSeed;
    a.wardrobe=m.wardrobe;
    const snapshot=snapshots.get(a.id);
-   if(!hasIssuedPrimary(m.loadout))applyPatrolDeploymentInventory(a,{...m,carryMode});
+   if(!hasIssuedPrimary(m.loadout))applyPatrolDeploymentInventory(a,{...m,carryMode,startHolstered});
    else if(snapshot)applyCapturedDeploymentInventory(a,snapshot);else applyDeploymentInventory(a,m);
    const protection=initialArmorIntegrity(m.loadout);
    a.armorIntegrity=Math.min(protection.torso,m.armorCondition.torso);

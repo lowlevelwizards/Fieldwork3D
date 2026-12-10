@@ -137,7 +137,7 @@ export function createOrderExecutor(port:OrderExecutionPort){
   beginOrder(a,n,s.doors);
   if(a.shieldState&&n.interaction!=='shield-control'){
     const voice=n.kind==='interact'&&['challenge-suspect','escort-suspect','approach-suspect','stop-escorting-suspect','follow-civilian','stop-following-civilian','evacuate-civilian','approach-civilian','down-civilian','reassure-civilian'].includes(n.interaction??'');
-    const task=n.kind==='switch-weapon'?(n.weaponHand==='secondary'?'sidearm':'primary'):
+    const task=n.kind==='switch-weapon'?(n.weaponHand==='primary'?'primary':'sidearm'):
       n.kind==='reload'?'reload':n.kind==='evacuate'?'transport':
       voice?'voice':['tool','flash','interact','door','treat','recover-medical'].includes(n.kind)?'two-hand':'move';
     if(!shieldAllowsTask(a.shieldState,task)){

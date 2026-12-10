@@ -505,12 +505,12 @@ export function createTacticalHudController(
     writeDomClass(button,'loading',reloading);
     writeDomStyle(button,'--reload-progress',
       Math.round((ammunition?.reloadProgress??0)*100)+'%');
-    const alert=a?magazineAlert(shownLoaded,capacity):'normal';
+    const alert=a&&ammunition?.hand!=='holstered'?magazineAlert(shownLoaded,capacity):'normal';
     if(ammo.dataset.ammo!==alert)ammo.dataset.ammo=alert;
-    writeDomText(ammo,a?(ammunition?.hand==='secondary'?'9MM ':'')+
+    writeDomText(ammo,a?(ammunition?.hand==='holstered'?'HOLSTERED':(ammunition?.hand==='secondary'?'9MM ':'')+
       String(shownLoaded).padStart(2,'0')+' / '+shownSpare+
-      (reloading?' ↻':''):'--');
-    writeDomTitle(ammo,ammunition?(ammunition.hand==='secondary'?
+      (reloading?' ↻':'')):'--');
+    writeDomTitle(ammo,ammunition?.hand==='holstered'?'Sidearm holstered · draw to use':ammunition?(ammunition.hand==='secondary'?
       'SECONDARY · ':'PRIMARY · ')+shownLoaded+' / '+capacity+
       ' loaded · '+shownSpare+' reserve rounds'+
       (ammunition.hand==='secondary'?' · '+ammunition.spareMagazines+
@@ -564,9 +564,9 @@ export function createTacticalHudController(
     }
     writeDomAttribute(button,'aria-label',a?
       a.name+', '+condition+', '+
-      (ammunition?.hand==='secondary'?'Glock 9 millimeter':'primary')+
+      (ammunition?.hand==='holstered'?'Sidearm holstered':(ammunition?.hand==='secondary'?'Glock 9 millimeter':'primary')+
       ', '+shownLoaded+' of '+capacity+
-      ' rounds loaded, '+shownSpare+' reserve'+(reloading?', reloading':'')+
+      ' rounds loaded, '+shownSpare+' reserve'+(reloading?', reloading':''))+
       '. '+queued+' queued '+(queued===1?'order':'orders')+
       '. '+(execution?.label??'IDLE')+'. '+(execution?.detail??''):
       id+', unavailable');

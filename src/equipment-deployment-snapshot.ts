@@ -143,7 +143,7 @@ export function limitDeployedFlashIssue(actor:TeamActor,issued:number):void{
 /** Detached pistol-only issue; the legacy class discriminator is not an
  * owned or configured weapon. Not yet a campaign save adapter. */
 export function applyPatrolDeploymentInventory(actor:TeamActor,source:{
- id:string;loadout:EquipmentLoadout;wardrobe?:WardrobeOptions;medicalSupplies?:FieldMedicalSupplies;carryMode?:'unified'
+ id:string;loadout:EquipmentLoadout;wardrobe?:WardrobeOptions;medicalSupplies?:FieldMedicalSupplies;carryMode?:'unified';startHolstered?:boolean
 }):void{
  if(hasIssuedPrimary(source.loadout)||!source.loadout.secondary?.weapon)throw Error('Patrol deployment requires a pistol and explicit primary absence');
  let equipment=readEquipmentLoadout(source.loadout,null,source.id,source.carryMode);
@@ -157,7 +157,7 @@ export function applyPatrolDeploymentInventory(actor:TeamActor,source:{
  actor.equipment=equipment;actor.unifiedCarry=unifiedCarry;
  actor.weaponConfiguration=undefined;actor.magazine=0;actor.reserve=0;
  actor.insertedMagazineId='';actor.spareMagazines=[];
- actor.secondarySwitch=initialSecondarySwitch(false);actor.secondaryReload=null;
+ actor.secondarySwitch=initialSecondarySwitch(false,source.startHolstered===true);actor.secondaryReload=null;
  actor.reload=0;actor.reloadMode=null;actor.retentionTransition=undefined;
  actor.groundedPrimaryId=null;actor.primaryPlacement=undefined;
  actor.retentionHolstering=false;delete actor.shieldState;
