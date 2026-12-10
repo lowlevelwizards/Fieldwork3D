@@ -4387,7 +4387,7 @@ body:has(.fw-entry-map:not([hidden])) .top{visibility:hidden}
  width:100%;height:calc(100% - var(--fw-v7-heading-height) - var(--fw-v7-dot-height) - var(--fw-v7-card-inset) - var(--fw-v7-card-inset))!important;
  max-width:100%;z-index:1}
 .fw-debrief-v3 .fw-v4-squad:not(.fw-v4-has-selection) .fw-v4-rank-list{
- display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+ display:grid;grid-template-columns:repeat(var(--fw-v7-roster-count,4),minmax(0,1fr));
  position:absolute;top:0;left:0;right:0;z-index:2;
  box-sizing:border-box;width:100%;height:var(--fw-v7-lineup-height);
  padding:var(--fw-v7-card-inset);gap:4px;align-content:stretch;pointer-events:none}
