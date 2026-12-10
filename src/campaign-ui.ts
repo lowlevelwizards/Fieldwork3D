@@ -251,7 +251,7 @@ export class CampaignScreen{
   initialPane:'main'|'new'='main',
   savedCampaigns:Partial<Record<CampaignSlot,CampaignState|null>>={}){
   this.lastEntry={legacy:hasSave,sandbox:sandboxHasSave,dispatch:dispatchHasSave,active};
-  this.armoryOperatorId=null;this.disposeGallery();this.disposePreview();
+  this.armoryOperatorId=null;this.homeNavigate=null;this.disposeGallery();this.disposePreview();
   this.root.hidden=false;this.root.replaceChildren();
   const slots:[
    CampaignSlot,string,boolean,()=>void
@@ -659,6 +659,8 @@ export class CampaignScreen{
    ??validOperators[0]?.id??'';
   this.selectedSquadOperatorId=selectedId||null;
   selectOperator=(id:string)=>{
+   if(!validOperators.some(p=>p.id===id))return;
+   const changed=this.selectedSquadOperatorId!==id;
    this.selectedSquadOperatorId=id;
    if(c.dispatchCareerProfile)mountInspector(id);
    for(const card of roster.querySelectorAll<HTMLElement>('.campaign-person')){
@@ -676,6 +678,11 @@ export class CampaignScreen{
    }
    for(const tile of reserveRail.querySelectorAll<HTMLElement>('.campaign-uxr-reserve'))
     tile.dataset.selected=String(tile.dataset.operatorId===id);
+   if(changed&&c.dispatchCareerProfile){
+    // New character, new inspector context; never leave the user halfway down a different record.
+    const card=roster.querySelector<HTMLElement>('.campaign-person');
+    if(card&&grid.scrollTop>card.offsetTop)card.scrollIntoView({block:'start',behavior:'instant'});
+   }
    if(this.root.isConnected)this.portraits.paint(this.root,c);
   };
   const showSlotPicker=(slot:number)=>{
@@ -1825,15 +1832,17 @@ export class CampaignScreen{
    }
    if(archiveRoute.childElementCount>1){chronicle.append(archiveRoute);focusCampaignDetail(archiveRoute,'SERVICE HISTORY',c.history.length?'page':'sheet');}
    if(c.dispatchCareerProfile){
-    const progression=node('div','campaign-career-progression-pane');
+    const progression=()=>{
+     const pane=node('div','campaign-career-progression-pane');
+     const p=createCareerProgression(c,{supply:()=>openDepartmentRoute('logistics','weapon-procurement'),personnel:()=>activateTab('personnel'),cases:()=>activateTab('contracts'),paint:()=>this.portraits.paint(this.root,c)},'career-page');
+     if(p)pane.append(p);return pane;
+    };
     const records=node('div','campaign-career-records-pane');
     const departmentPane=node('div','campaign-career-department-pane');
     for(const child of Array.from(chronicle.children)){
      const target=child.matches('.campaign-career-standing,.campaign-service-glance,.campaign-career-honors,.campaign-career-archive-route')?departmentPane:records;
      target.append(child);
     }
-    const p=createCareerProgression(c,{supply:()=>{activateTab('logistics');this.root.querySelector<HTMLElement>('details[data-campaign-detail="weapon-procurement"] > summary')?.click();},personnel:()=>activateTab('personnel'),cases:()=>activateTab('contracts'),paint:()=>this.portraits.paint(this.root,c)},'career-page');
-    if(p)progression.append(p);
     chronicle.append(createCampaignSectionSwitcher('career-workspace',[{id:'progression',label:'Progression',content:progression},{id:'records',label:'Operations',content:records},{id:'department',label:'Department',content:departmentPane}],this.careerWorkspace,id=>{this.careerWorkspace=id;this.portraits.paint(this.root,c);}));
    }
   }
@@ -1904,7 +1913,7 @@ export class CampaignScreen{
    if(continuity.nextReturn)options.append(node('p','campaign-note',continuity.nextReturn.name+' eligible for duty in '+continuity.nextReturn.days+' day'+(continuity.nextReturn.days===1?'':'s')+' without treatment.'));
    if(continuity.canReduceTeam)options.append(node('p','campaign-note','You can continue with '+continuity.assignedReady+' ready operator'+(continuity.assignedReady===1?'':'s')+'. Remove unavailable personnel from the deployment team; they remain on the roster.'));
    if(continuity.reserves)options.append(node('p','campaign-note',continuity.reserves+' deployable reserve'+(continuity.reserves===1?'':'s')+' available for assignment.'));
-   if(!continuity.recruitBlock)options.append(button('Review recruits · '+(continuity.recruitCost?continuity.recruitCost+' CR':'No charge'),()=>{activateTab('personnel');this.root.querySelector<HTMLElement>('[data-campaign-detail="recruitment"] > summary')?.click();}));
+   if(!continuity.recruitBlock)options.append(button('Review recruits · '+(continuity.recruitCost?continuity.recruitCost+' CR':'No charge'),()=>openDepartmentRoute('personnel','recruitment')));
    if(continuity.canRecoveryBreak&&this.handlers.recoveryBreak)options.append(button('Review recovery break',this.handlers.recoveryBreak));
    nextCard.append(options);
   }
@@ -2007,10 +2016,6 @@ export class CampaignScreen{
     node('h2','',duty!.title),node('p','campaign-note',duty!.detail));
    // Next assignment owns the first actionable position; duty context is secondary.
    if(c.dispatchCareerProfile)support.append(shift);else priority.append(shift);
-   const openDepartmentRoute=(tab:'logistics'|'personnel',route:string)=>{
-    activateTab(tab);const entry=this.root.querySelector<HTMLDetailsElement>('details[data-campaign-detail="'+route+'"]');
-    if(entry&&!entry.open)entry.querySelector<HTMLElement>('summary')?.click();
-   };
    const progressionPanel=createCareerProgression(c,{supply:()=>openDepartmentRoute('logistics','weapon-procurement'),personnel:()=>openDepartmentRoute('personnel','recruitment'),cases:()=>activateTab('contracts'),paint:()=>this.portraits.paint(this.root,c)});
    
    const team=node('section','campaign-readiness campaign-uxr-readiness');
@@ -2150,6 +2155,13 @@ export class CampaignScreen{
    this.portraits.paint(this.root,c);
    recordCampaignMeasure('navigate:'+tab,performance.now()-started);
   };
+  // All cross-workspace detail routes first mount their destination.
+  function openDepartmentRoute(tab:CampaignWorkspaceId,route:string){
+   activateTab(tab);
+   const panel=registry.panels.get(tab);
+   const entry=Array.from(panel?.querySelectorAll<HTMLDetailsElement>('details[data-campaign-detail]')??[]).find(el=>el.dataset.campaignDetail===route);
+   if(entry&&!entry.open)entry.querySelector<HTMLElement>('summary')?.click();
+  }
   this.homeNavigate=activateTab;
   if(!priorNav)nav.addEventListener('keydown',event=>{
    if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
@@ -2231,6 +2243,7 @@ export class CampaignScreen{
   if(campaignPerfEnabled())recordCampaignMeasure('home',performance.now()-renderStarted,main.querySelectorAll('*').length);
  }
  private armory(c:CampaignState,id:string){
+  this.homeNavigate=null;
  const issued=c.operators.find(o=>o.id===id);
  if(issued&&!hasIssuedPrimary(issued.loadout))this.weaponView=false;
   const sameOperator=this.lastArmoryRenderedId===id;
