@@ -45,10 +45,10 @@ export function advanceActorSightProgress(s:Session,dt:number,geometricallyVisib
    const rate=visible?identificationRate(range)*(perception?.recognition??1):1;
    const belief=observer.awareness.contacts[subject.id];
    const knownRecently=visible&&belief?.lastSeenAt!=null&&
-    s.seconds-belief.lastSeenAt<=2&&belief.confidence>.5;
+    belief.lastSeenAt<=s.seconds&&s.seconds-belief.lastSeenAt<=2&&belief.confidence>.5;
    // A shot in current direct view is a game visual cue. Never use a
    // hidden shooter's coordinates or a teammate's recognition.
-   const witnessedShot=visible&&subject.lastShotAt>=0&&
+   const witnessedShot=visible&&subject.lastShotAt>=0&&subject.lastShotAt<=s.seconds&&
     s.seconds-subject.lastShotAt<=.24;
    observer.awareness.visualProgress[subject.id]=s.manualCloseout?
     dispatchRecognition(old,dt,signal,visible,rate,knownRecently,witnessedShot):
