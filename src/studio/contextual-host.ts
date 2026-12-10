@@ -9,8 +9,12 @@ import {createStudioOperatorEquipment} from './operator-equipment.ts';
 import {createStudioArsenal} from './arsenal.ts';
 import {equippedStudioBuild} from './equipped-build.ts';
 import {mountStudioShell} from './shell.ts';
-import {studioDetailedSources,studioDetailedThumbnail} from './detailed-gear.ts';
-import {studioAppearanceGroups} from './appearance-model.ts';
+import {campaignCatalogDisposition} from '../dispatch-campaign-selection.ts';
+import {careerWardrobeStyleOffered} from '../dispatch-pilot-appearance.ts';
+import {gearPrice} from '../campaign-gear-economy.ts';
+import {familyPreset} from '../equipment-weapon-families.ts';
+import {studioDetailedSources,studioDetailedThumbnail,decodeStudioDetailedGear} from './detailed-gear.ts';
+import {studioAppearanceGroups,projectStudioAppearance} from './appearance-model.ts';
 import {mountStudioCarry} from './carry-panel.ts';
 import {mountStudioPresets} from './preset-panel.ts';
 import {mountStudioReferences} from './reference-browser.ts';
@@ -99,16 +103,33 @@ export function mountContextualStudio(host:HTMLElement,config:OperatorStudioBrid
    // The detached snapshot is immutable for this gallery lifetime. Quote only
    // options in the opened category, once; never run Quick Play proposals in Campaign.
    const sources=studioDetailedSources(projected,m,state.mode==='campaign'?(slot,itemId)=>{
-    if(readOnly)return false;
+    if(readOnly)return {ok:false,reason:'Equipment locked'};
     const result=applyStudioModeCommand(state,id,{kind:'equip',slot,itemId});
-    return result!==null&&result!==state;
+    if(result?.mode==='campaign'&&result!==state)return {ok:true,cost:Math.max(0,state.campaign.funds-result.campaign.funds)};
+    const physical=decodeStudioDetailedGear(slot,itemId)?.physicalId??itemId;
+    const price=gearPrice(physical);
+    return {ok:false,reason:price>state.campaign.funds&&!(state.campaign.equipmentEconomy?.stock[physical]>0)?'Insufficient funds · '+price+' CR':'Stock or physical fit unavailable'};
+   }:undefined,state.mode==='campaign'&&restricted()?(slot,itemId,current)=>{
+    const detail=decodeStudioDetailedGear(slot,itemId);
+    if(current)return {state:'available',reason:'Current issue'};
+    if(detail&&(state.campaign.dispatchCareerProfile?!careerWardrobeStyleOffered(detail.itemId):detail.style!=='gloves'))return {state:'excluded',reason:'Outside curated appearance'};
+    const preset=slot==='primary'?familyPreset(itemId):null;
+    return campaignCatalogDisposition(state.campaign,preset?'weapon-preset':'equipment',detail?.physicalId??itemId,preset?undefined:slot);
    }:undefined);
    return {member:m,sources,locked:readOnly,arsenalDisabled:restricted(),thumbnailTarget:(slot,itemId)=>studioDetailedThumbnail(m,slot,itemId)};
   },
   equip:(id,slot,itemId)=>stage(id,{kind:'equip',slot,itemId}),
   shield:{quote:(id,model)=>{const state=tx.read();const next=applyStudioModeCommand(state,id,{kind:'shield',model});return !!next&&next!==state;},choose:(id,model)=>stage(id,{kind:'shield',model})},
   clearOptional:(id,slots)=>stage(id,{kind:'clear-optional',slots}),
-  appearance:{groups:(m,slot)=>studioAppearanceGroups(m.loadout,m.wardrobe??initialWardrobe(),slot,m.appearanceSeed),
+  appearance:{groups:(m,slot)=>{
+   const groups=studioAppearanceGroups(m.loadout,m.wardrobe??initialWardrobe(),slot,m.appearanceSeed),state=tx.read();
+   return state.mode==='campaign'&&restricted()?projectStudioAppearance(groups,(group,choice)=>{
+    const result=applyStudioModeCommand(state,m.id,{kind:'appearance',slot,group,choice});
+    if(!result||result===state)return false;
+    const changed=studioModeMembers(result).find(o=>o.id===m.id);
+    return !!changed&&(JSON.stringify(changed.wardrobe)!==JSON.stringify(m.wardrobe)||JSON.stringify(changed.loadout)!==JSON.stringify(m.loadout));
+   }):groups;
+  },
    choose:(id,slot,group,choice)=>stage(id,{kind:'appearance',slot,group,choice})},
   onAutoPack:id=>stage(id,{kind:'refit'}),
   carry:(h,id,view)=>mountStudioCarry(h,{...view,read:()=>member(id),locked,commit:inventory=>view.current()&&stage(id,{kind:'field',inventory}),refit:()=>view.current()&&stage(id,{kind:'refit'}),secondary:mode==='quick'?{quote:recipe=>{const state=tx.read();return state.mode==='quick'?quoteStudioSecondary(state.roster,id,recipe):{ok:false,reason:'Unavailable'};},choose:recipe=>view.current()&&stage(id,{kind:'secondary',recipe})}:undefined}),

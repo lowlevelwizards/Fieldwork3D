@@ -13,7 +13,7 @@ import {FAMILY_PRESETS,FAMILY_PARTS,matchingFamilyPreset,familyPreset} from '../
 import {issueWeaponPreset} from '../breach-weapon-issue.ts';
 import {equipmentRoleHint} from '../equipment-gameplay-role.ts';
 
-export type OutfitterChoiceOption=Readonly<{value:string;disabled:boolean;dataset?:{catalogName?:string;catalogDetail?:string;physicalId?:string;gameplayRole?:string}}>;
+export type OutfitterChoiceOption=Readonly<{value:string;disabled:boolean;dataset?:{catalogName?:string;catalogDetail?:string;physicalId?:string;gameplayRole?:string;availability?:string}}>;
 export type OutfitterChoiceSource=Readonly<{
  value:string;
  options:Iterable<OutfitterChoiceOption>;

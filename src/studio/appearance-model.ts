@@ -102,3 +102,13 @@ export function editStudioAppearance(kit:EquipmentLoadout,w:WardrobeOptions,slot
  const choice=studioAppearanceGroups(kit,w,slot,appearanceSeed).find(g=>g.id===groupId)?.choices.find(c=>c.id===choiceId);
  return !choice||choice.disabled||(choice.selected&&!choice.toggle)?w:choice.change(w);
 }
+
+/** Project through the same staged mutation used by selection; no dead
+ * swatches, empty material groups or incompatible accessory thumbnails. */
+export function projectStudioAppearance(groups:readonly AppearanceGroup[],allowed:(group:string,choice:string)=>boolean):AppearanceGroup[]{
+ return groups.flatMap(group=>{
+  const choices=group.choices.filter(c=>c.selected&&!c.toggle||!c.disabled&&allowed(group.id,c.id));
+  if(!choices.some(c=>!c.selected||c.toggle))return [];
+  return [{...group,choices,camoBrowser:choices.some(c=>c.camo)?group.camoBrowser:undefined}];
+ });
+}

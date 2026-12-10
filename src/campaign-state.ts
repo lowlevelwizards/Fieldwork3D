@@ -39,7 +39,7 @@ import {readCampaignRules,type CampaignRules} from './campaign-rules.ts';
 import {mayChooseCampaignContent,dispatchPilotUnclassifiedEditingEnabled}
  from './dispatch-campaign-eligibility.ts';
 import {issueDispatchPilotOperator} from './dispatch-pilot-operator.ts';
-import {dispatchPilotAppearanceAllowed} from './dispatch-pilot-appearance.ts';
+import {dispatchPilotAppearanceAllowed,careerWardrobeAppearanceAllowed} from './dispatch-pilot-appearance.ts';
 import {isDispatchPilot as isDispatchPilotCampaign} from './dispatch-campaign-eligibility.ts';
 import type {ShootingSkills} from './breach-skills.ts';
 import {SKILL_NAMES,type SkillName} from './campaign-skill-schema.ts';
@@ -1833,8 +1833,9 @@ export function setCampaignWardrobe(c:CampaignState,id:string,
  if(member.loadout.slots.backpack==='backpack-panel'&&!rearCarrierMount(resolvedWardrobe(wardrobe,member.loadout).armorStyle))return c;
  if(isDispatchPilotCampaign(c)&&
   effectiveDispatchSetup(c).equipmentScope!=='global'&&
-  !dispatchPilotAppearanceAllowed(member.wardrobe??initialWardrobe(),wardrobe,member.loadout,
-   currentDispatchReference(c)))return c;
+  !(c.dispatchCareerProfile?careerWardrobeAppearanceAllowed(member.wardrobe??initialWardrobe(),wardrobe,member.loadout,
+   (slot,item)=>mayChooseCampaignContent(c,'equipment',item,slot)):
+   dispatchPilotAppearanceAllowed(member.wardrobe??initialWardrobe(),wardrobe,member.loadout,currentDispatchReference(c))))return c;
  return {...c,operators:c.operators.map(x=>x.id===id?{...x,wardrobe}:x)};
 }
 
