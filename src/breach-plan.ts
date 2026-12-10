@@ -9,7 +9,7 @@ export type AimMode='free'|'fixed'|'track';
 /** Only auto-generated doorway-stack attention is superseded by the
  * squad entry clear-sector handoff. User-authored WATCH is never tagged. */
 export type AimInstruction={mode:AimMode;angle?:number;point?:Pt;
- source?:'stack'};
+ source?:'stack'|'look'};
 export type PieSide='cw'|'ccw';
 export type DoorMethod='open'|'close'|'kick'|'hold';
 export type PlanNode={
