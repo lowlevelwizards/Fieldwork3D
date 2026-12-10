@@ -1,6 +1,8 @@
 /** Persistent career aftercare; readiness is derived, never a second editable status.
  * Rules are intentionally game abstractions, not clinical predictions. */
 import type {CampaignOperator,CampaignState,CareerEvent} from './campaign-state.ts';
+import {dispatchCareerProgress} from './dispatch-career-profile.ts';
+import {MAX_DEPLOYMENT_SIZE} from './breach-deployment-slots.ts';
 import type {AftercareAssessment} from './campaign-casualty-aftercare.ts';
 export type DutyClass='fit'|'restricted'|'unavailable';
 export type PersonnelAftercare={version:1;operationId:string;category:AftercareAssessment['category'];initialDays:number;severeEpisodes:number;lasting:boolean;followUpUsed:boolean};
@@ -58,8 +60,18 @@ export function dutyTransitionEvents(before:CampaignState,after:readonly Campaig
 export function followUpAvailable(o:CampaignOperator):boolean{
  return o.status!=='lost'&&o.status!=='retired'&&o.recoveryDays>=2&&!!o.aftercare&&!o.aftercare.followUpUsed&&o.aftercare.category!=='missing';
 }
+export function campaignDeploymentCapacity(c:Partial<Pick<CampaignState,'rules'|'dispatchCareerProfile'|'dispatchDepartment'>>):number{
+ if(c.rules?.template!=='dispatch')return 4;
+ return dispatchCareerProgress(c)?.chapter.deployment??MAX_DEPLOYMENT_SIZE;
+}
 export function rosterCapacity(c:CampaignState):number{
  if(c.rules?.template!=='dispatch')return 8;
  const unavailable=c.operators.filter(o=>o.status!=='lost'&&o.status!=='retired'&&personnelReadiness(o)==='unavailable').length;
- return Math.min(12,8+unavailable);
+ return Math.min(12,(dispatchCareerProgress(c)?.chapter.roster??8)+unavailable);
+}
+
+export function progressionRecruitCost(c:CampaignState):number|null{
+ if(!dispatchCareerProgress(c))return null;
+ const active=c.operators.filter(o=>o.status!=='lost'&&o.status!=='retired');
+ return active.length<2||!active.some(o=>canDeployPersonnel(o))?0:450;
 }

@@ -1,7 +1,8 @@
+import {hasIssuedPrimary} from './equipment-loadouts.ts';
 import {restrictedInjuryStage} from './campaign-personnel-readiness.ts';
 /** Pure campaign-to-session bridge. No screen, DOM, persistence or renderer imports. */
 import {initialArmorIntegrity} from './equipment-armor.ts';
-import {applyDeploymentInventory,limitDeployedFlashIssue,captureDeploymentInventory,applyCapturedDeploymentInventory,type DeploymentInventorySnapshot} from './equipment-deployment-snapshot.ts';
+import {applyPatrolDeploymentInventory,applyDeploymentInventory,limitDeployedFlashIssue,captureDeploymentInventory,applyCapturedDeploymentInventory,type DeploymentInventorySnapshot} from './equipment-deployment-snapshot.ts';
 import {allocateFlashSupply} from './equipment-supply.ts';
 import {personnelMedicalCompetency} from './campaign-personnel.ts';
 import {tacticalSlotOperator,type CampaignState} from './campaign-state.ts';
@@ -12,7 +13,7 @@ export function applyCampaignRosterToSession(session:Session,campaign:CampaignSt
  const snapshots=new Map<string,DeploymentInventorySnapshot>();
  if(carryMode==='unified')for(const a of team(session)){
   const m=tacticalSlotOperator(campaign,a.id);
-  if(m)snapshots.set(a.id,captureDeploymentInventory({...m,carryMode}));
+  if(m&&hasIssuedPrimary(m.loadout))snapshots.set(a.id,captureDeploymentInventory({...m,carryMode}));
  }
  for(const a of team(session)){
   // Dispatch begins with the existing defensive policy. Authored controls
@@ -25,7 +26,8 @@ export function applyCampaignRosterToSession(session:Session,campaign:CampaignSt
    a.appearanceSeed=m.appearanceSeed;
    a.wardrobe=m.wardrobe;
    const snapshot=snapshots.get(a.id);
-   if(snapshot)applyCapturedDeploymentInventory(a,snapshot);else applyDeploymentInventory(a,m);
+   if(!hasIssuedPrimary(m.loadout))applyPatrolDeploymentInventory(a,{...m,carryMode});
+   else if(snapshot)applyCapturedDeploymentInventory(a,snapshot);else applyDeploymentInventory(a,m);
    const protection=initialArmorIntegrity(m.loadout);
    a.armorIntegrity=Math.min(protection.torso,m.armorCondition.torso);
    a.helmetIntegrity=Math.min(protection.head,m.armorCondition.head);

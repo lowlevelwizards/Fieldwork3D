@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'src/campaign-ui.ts'
+      - 'src/ui/dispatch-campaign-creator.ts'
+      - 'src/ui/campaign/career-progression.ts'
+      - 'scripts/smoke-cp-patrol-career.mjs'
       - 'src/campaign-style.css'
       - 'src/ui/campaign/quick-kit.ts'
       - 'src/ui/campaign-uxr-workspaces.css'
@@ -17,7 +20,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   responsive-browser:
-    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'ui/operations-room-') || startsWith(github.head_ref, 'ui/campaign-') || startsWith(github.head_ref, 'feature/uxr-') || startsWith(github.head_ref, 'feat/priority-1-1-') }}
+    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'ui/operations-room-') || startsWith(github.head_ref, 'ui/campaign-') || startsWith(github.head_ref, 'feature/uxr-') || startsWith(github.head_ref, 'feat/priority-1-1-') || startsWith(github.head_ref, 'cp/') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -33,6 +36,8 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Desktop and phone main-menu / Operations acceptance
         run: node scripts/smoke-operations-room-responsive.mjs
+      - name: Patrol career creator and HQ acceptance
+        run: node scripts/smoke-cp-patrol-career.mjs
       - name: Save desktop and phone screenshots
         if: always()
         uses: actions/upload-artifact@v4

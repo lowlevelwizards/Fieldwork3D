@@ -98,3 +98,5 @@
 }
 .campaign-creator-future[open]>.campaign-creator-field{margin:8px 0}
 .campaign-creator-future p{margin:6px 0 8px}
+
+.campaign-creator .campaign-creator-tactical-option:not([hidden]){display:flex;flex-direction:row;align-items:center;gap:10px;padding:8px 0;min-height:44px}.campaign-creator .campaign-creator-tactical-option[hidden]{display:none}.campaign-creator .campaign-creator-tactical-option input{flex:none;width:20px;height:20px;min-height:0;padding:0;accent-color:var(--fw-sage)}

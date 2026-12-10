@@ -6,7 +6,7 @@ import {initialWardrobe,setWardrobeStyle} from './operator-wardrobe-data.ts';
 import type {MagazineItem} from './breach-magazines.ts';
 import type {WeaponId} from './breach-combat.ts';
 import type {EquipmentLoadout,LoadoutSlot} from './equipment-loadouts.ts';
-import {setEquipmentChoice} from './equipment-loadouts.ts';
+import {setEquipmentChoice,hasIssuedPrimary} from './equipment-loadouts.ts';
 import {readFieldInventory,initialFieldInventory,FIELD_ITEM_IDS,fieldQuantity,type FieldInventory} from './equipment-field-inventory.ts';
 import type {WardrobeOptions} from './operator-wardrobe-data.ts';
 import type {WeaponConfiguration} from './equipment-weapon-assemblies.ts';
@@ -32,7 +32,7 @@ export function quoteUnifiedPreparation(source:UnifiedPreparationSource,request:
  }
  const wardrobe=request.kind==='gear'&&request.slot==='backpack'?setWardrobeStyle(source.wardrobe??initialWardrobe(),'packStyle',issuedPackStyle(request.id)):source.wardrobe;
  const quote=quoteUnifiedCarryTransaction({kit,wardrobe,magazines:source.magazines,
-  primaryPart:source.weaponConfiguration?.build?.parts.magazine,shellReserve:source.weapon==='shotgun'?source.reserve:undefined});
+  primaryPart:hasIssuedPrimary(kit)?source.weaponConfiguration?.build?.parts.magazine:undefined,shellReserve:hasIssuedPrimary(kit)&&source.weapon==='shotgun'?source.reserve:undefined});
  if(!quote.ok)return quote;
  const old=source.magazines;
  if(quote.magazines.length!==old.length||quote.magazines.some(m=>!old.some(p=>p.id===m.id&&p.weapon===m.weapon&&p.rounds===m.rounds)))

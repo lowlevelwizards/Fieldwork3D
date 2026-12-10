@@ -1,3 +1,4 @@
+import {hasIssuedPrimary} from './equipment-loadouts.ts';
 import {unifiedSecondaryAccess} from './equipment-unified-deployed.ts';
 import {retentionBusy} from './breach-weapon-retention-live.ts';
 import {usesUnslungPlacement,prepareGroundedPrimary,hasGroundedPrimary,canRetrieveGroundedPrimary,retrieveGroundedPrimary} from './breach-grounded-primary.ts';
@@ -38,7 +39,7 @@ export function executeTacticalUtilityOrder(s:Session,a:TeamActor,n:PlanNode,
     if(a.reload>0||a.secondaryReload){a.velocity=0;return true;}
     const target=n.weaponHand??'secondary';
     const request=requestSecondarySwitch(a.secondarySwitch??initialSecondarySwitch(),target,
-      a.equipment?.secondary,a.health>0&&!a.surrendered);
+      a.equipment?.secondary,a.health>0&&!a.surrendered,hasIssuedPrimary(a.equipment));
     if(!request.accepted){
       h.fail(s,a,n,request.reason??'SECONDARY NOT EQUIPPED');return true;
     }
@@ -48,7 +49,7 @@ export function executeTacticalUtilityOrder(s:Session,a:TeamActor,n:PlanNode,
       h.fail(s,a,n,'PRIMARY ON GROUND — RETRIEVE WEAPON');return true;
     }
     a.secondarySwitch=advanceSecondarySwitch(request.state,dt,
-      a.equipment?.secondary,true);
+      a.equipment?.secondary,true,hasIssuedPrimary(a.equipment));
     if(secondarySwitchSettled(a.secondarySwitch)){
       if(target==='primary'&&hasGroundedPrimary(a)&&!retrieveGroundedPrimary(s,a)){
         h.fail(s,a,n,'PRIMARY ON GROUND — RETRIEVE WEAPON');return true;

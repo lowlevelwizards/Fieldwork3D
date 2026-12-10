@@ -1,3 +1,4 @@
+import {hasIssuedPrimary} from './equipment-loadouts.ts';
 import {applyCloseContact,closeContactAvailable,SUSPECT_PUSH_RANGE} from './breach-close-contact.ts';
 import {DEPLOYMENT_SLOTS,MAX_DEPLOYMENT_SIZE} from './breach-deployment-slots.ts';
 import {withActions} from './breach-actor-initial-state.ts';
@@ -1652,7 +1653,7 @@ export function redoPlan(s:Session,id:string){
 /** The weapon, hand and world share one magazine identity.
  * Ammo moves only at timed detach/insert events, never on animation startup. */
 export function beginReload(s:Session,a:TeamActor):boolean{
-  if(a.groundedPrimaryId!=null||a.retentionHolstering||a.retentionTransition?.weight)return false;
+  if(!hasIssuedPrimary(a.equipment)||a.groundedPrimaryId!=null||a.retentionHolstering||a.retentionTransition?.weight)return false;
   const w=WEAPONS[a.weapon];
   const capacity=liveMagazineCapacity(a.weapon,a.weaponConfiguration);
   if(a.health<=0||a.reload>0||a.reserve<=0||a.magazine>=capacity)return false;

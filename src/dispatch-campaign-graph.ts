@@ -1,3 +1,5 @@
+import {CAREER_CASE_BANDS,type CareerCaseBand} from './dispatch-career-case-band.ts';
+import {careerOfferBand,withCareerCaseBand} from './dispatch-career-case-policy.ts';
 import {canDeployPersonnel} from './campaign-personnel-readiness.ts';
 /** CG1/2: authored narrative topology, procedural contract seed, revealed-only metadata.
  * No runtime simulation authority. Settlement owns the only transition call. */
@@ -81,7 +83,9 @@ export function validDispatchGraphCase(value:unknown,contract:Contract):value is
   typeof g.rootId!=='string'||!g.rootId||g.rootId.length>160||!nodeIds.includes(g.nodeId)||
   contract.id!==caseId(g.rootId,g.nodeId)||!Array.isArray(g.sources)||g.sources.length>2)return false;
  const spec=templateFor(g.templateId)[g.nodeId];
- if(!spec||contract.kind!==spec.kind||contract.scale!==spec.scale||contract.risk!==spec.risk||
+ const band=contract.dispatchCase?.careerBand;
+ const shape=band===undefined?spec:CAREER_CASE_BANDS[band];
+ if(!spec||!shape||contract.kind!==spec.kind||contract.scale!==shape.scale||contract.risk!==shape.risk||
   contract.dispatchCase?.incidentId!==spec.incidentId||contract.dispatchCase?.archetype!==spec.archetype)return false;
  if(g.nodeId==='opening')return g.sources.length===0&&!contract.followUpOf;
  if(!g.sources.length||contract.followUpOf!==g.sources[0]?.contractId)return false;
@@ -96,15 +100,16 @@ const descriptions:Record<Contract['kind'],string>={
  rescue:'Locate and escort the designated person to extraction.',capture:'Secure the designated target.',
  hold:'Secure and hold the designated location.'
 };
-function materialize(base:Contract,templateId:TemplateId,rootId:string,nodeId:NodeId,sources:Source[]):Contract{
+function materialize(base:Contract,templateId:TemplateId,rootId:string,nodeId:NodeId,sources:Source[],band?:CareerCaseBand):Contract{
  const spec=templateFor(templateId)[nodeId];
  if(!spec)throw Error('Missing investigation node');
  const graph:DispatchGraphCaseV1={version:1,templateId,rootId,nodeId,sources};
- const dispatchCase={version:1 as const,incidentId:spec.incidentId,archetype:spec.archetype};
+ const dispatchCase={version:1 as const,incidentId:spec.incidentId,archetype:spec.archetype,
+  ...(nodeId==='opening'&&base.dispatchCase?.hostileLimit===2?{hostileLimit:2 as const}:{})};
  if(!validDispatchCase(dispatchCase,spec.kind))throw Error('Incompatible authored investigation node');
- return {...base,id:caseId(rootId,nodeId),kind:spec.kind,scale:spec.scale,risk:spec.risk,
+ return withCareerCaseBand({...base,id:caseId(rootId,nodeId),kind:spec.kind,scale:spec.scale,risk:spec.risk,
   title:TEMPLATES[templateId].label,description:descriptions[spec.kind],dispatchCase,graph,
-  ...(sources.length?{followUpOf:sources[0].contractId}:{})};
+  ...(sources.length?{followUpOf:sources[0].contractId}:{})},band);
 }
 /** All day-one choices are compact. The player cannot bypass size by choosing another case. */
 export function graphOpeningOffers(c:CampaignState,legacy=false):CampaignState{
@@ -114,10 +119,10 @@ export function graphOpeningOffers(c:CampaignState,legacy=false):CampaignState{
  const offset=hash(c.seed^0x78a45b19)%pool.length;
  const replacements=new Map(open.map((k,i)=>{
   const template=pool[(offset+i)%pool.length];
-  return [k.id,materialize({...k,region:'Verdigris City',intel:'floor-plan',
+  return [k.id,materialize({...k,...(c.dispatchCareerProfile?{dispatchCase:{version:1 as const,incidentId:templateFor(template).opening.incidentId,archetype:templateFor(template).opening.archetype,hostileLimit:2 as const}}:{}),region:'Verdigris City',intel:'floor-plan',
    objectiveIntel:'confirmed',reward:470,
    deadline:c.day+GRAPH_PACING.openingWindow+(legacy?0:i*GRAPH_PACING.openingStagger),
-   ...(!legacy?{responseTiming:'planned' as const,offeredDay:c.day}:{})},template,k.id,'opening',[])];
+   ...(!legacy?{responseTiming:'planned' as const,offeredDay:c.day}:{})},template,k.id,'opening',[],c.dispatchCareerProfile?0:undefined)];
  }));
  return {...c,contracts:c.contracts.map(k=>replacements.get(k.id)??k)};
 }
@@ -186,7 +191,7 @@ export function graphRecoveredLeads(c:CampaignState,report:CampaignReport){
 }
 /** CG3: only validated physically recovered receipt kinds create evidence branches.
  * A completed branch can expose a shared conclusion; no duplicate node IDs. */
-export function advanceDispatchGraph(contracts:Contract[],parent:Contract,r:CampaignReport,day:number):Contract[]{
+export function advanceDispatchGraph(contracts:Contract[],parent:Contract,r:CampaignReport,day:number,career?:CampaignState):Contract[]{
  const g=parent.graph;
  if(!g||!validDispatchGraphCase(g,parent))return contracts;
  const receipts=Array.isArray(r.recoveredEvidence)?r.recoveredEvidence.filter(validRecoveredIntelReceipt):[];
@@ -226,7 +231,7 @@ export function advanceDispatchGraph(contracts:Contract[],parent:Contract,r:Camp
    reward:target.id==='conclusion'?930:700,
    deadline:day+(target.id==='conclusion'?GRAPH_PACING.conclusionWindow:
     r.outcome==='failure'?GRAPH_PACING.unresolvedWindow:GRAPH_PACING.branchWindow),status:'available',responseTiming:'planned',offeredDay:day};
-  out.push(materialize(base,g.templateId,g.rootId,target.id,[source]));
+  out.push(materialize(base,g.templateId,g.rootId,target.id,[source],careerOfferBand(career,seed,true)));
  }
  return out;
 }
@@ -291,11 +296,12 @@ export function refreshDispatchInvestigations(c:CampaignState,contracts:Contract
  const used=new Set(out.filter(k=>k.graph?.nodeId==='opening'&&activeRoots.has(k.id)).map(k=>k.graph!.templateId));
  const offset=hash(seed^0x78a45b19)%ids.length;
  const template=Array.from({length:ids.length},(_,i)=>ids[(offset+i)%ids.length]).find(id=>!used.has(id))??ids[offset];
- const timing=dispatchArrivalTiming(template,seed);
+ const band=careerOfferBand(c,seed);
+ const timing=band!==undefined&&band<=1?{kind:'planned' as const,days:GRAPH_PACING.arrivalWindow}:dispatchArrivalTiming(template,seed);
  const base:Contract={id:rootId,seed,kind:'clear',scale:'small',region:'Verdigris City',
   title:'New investigation',description:'',risk:1,intel:'scouted',objectiveIntel:'approximate',
   reward:470,deadline:day+timing.days,status:'available',responseTiming:timing.kind,offeredDay:day};
- return [...out,materialize(base,template,rootId,'opening',[])];
+ return [...out,materialize(base,template,rootId,'opening',[],band)];
 }
 
 
@@ -311,7 +317,7 @@ export function graphSituation(c:CampaignState,k:Contract){
  const actionable=k.status==='available'||k.status==='accepted';
  const urgent=actionable&&daysLeft<=1;
  // Time pressure only changes a connected response, not an opening call.
- const heightened=actionable&&sources.length>0&&(unresolved||urgent);
+ const heightened=actionable&&sources.length>0&&(unresolved||urgent)&&(k.dispatchCase?.careerBand===undefined||k.dispatchCase.careerBand>=2);
  const notes:string[]=[];
  if(unresolved)notes.push('A related response ended unresolved. Conditions at this property may have changed.');
  if(corroborated)notes.push('Two completed responses corroborate the location.'+

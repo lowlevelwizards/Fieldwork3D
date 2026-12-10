@@ -1,3 +1,4 @@
+import {hasIssuedPrimary} from './equipment-loadouts.ts';
 /** Stable tactical planning utility commands. Edits are always
  * authoritative Session plan transactions; no execution or DOM authority.
  * Keeps PIE, WAIT, synchronization and reload authorship in the same domain.
@@ -143,7 +144,7 @@ export function planReloadAt(s:Session,id:string,afterNodeId?:number){
 export function planSwitchWeaponAt(s:Session,id:string,
  target:'primary'|'secondary',afterNodeId?:number):boolean{
  const a=party(s,id);if(!a||!canEdit(s)||a.health<=0)return false;
- if(target==='secondary'&&!a.equipment?.secondary?.weapon)return false;
+ if(!hasIssuedPrimary(a.equipment)||target==='secondary'&&!a.equipment?.secondary?.weapon)return false;
  const index=afterNodeId===undefined?0:a.plan.findIndex(n=>n.id===afterNodeId)+1;
  if(afterNodeId!==undefined&&index<=0)return false;
  const p=index===0?a.p:a.plan[index-1].p;

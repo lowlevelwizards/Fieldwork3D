@@ -22,7 +22,7 @@ export type DispatchCampaignSetupV1=Readonly<{
  unlockMode:DispatchUnlockMode;economy:DispatchEconomyMode;
  startingInventory:DispatchInventoryMode;
 }>;
-export type DispatchCampaignDraft=Omit<DispatchCampaignSetupV1,'version'>;
+export type DispatchCampaignDraft=Omit<DispatchCampaignSetupV1,'version'>&{patrolCareer?:true};
 const choices=<T extends string>(items:readonly T[],value:unknown):value is T=>
  typeof value==='string'&&items.includes(value as T);
 const times=['fixed','progressive','unrestricted'] as const;
@@ -37,7 +37,7 @@ export const DISPATCH_PRESET_LABELS:Readonly<Record<DispatchPreset,string>>={
  creative:'Creative Sandbox'
 };
 export const DISPATCH_PRESET_DESCRIPTIONS:Readonly<Record<DispatchPreset,string>>={
- career:'Contemporary department with curated equipment, purchases and career progression.',
+ career:'Start with two patrol officers. Earn recruitment, equipment and more demanding cases through successful responses.',
  historical:'Fixed historical look with period-appropriate equipment and a persistent career.',
  decades:'Advance across authored SWAT eras as your department completes operations.',
  open:'All Dispatch-category equipment offered; normal purchases and careers remain.',
@@ -88,7 +88,9 @@ export function validDispatchSetup(value:unknown):value is DispatchCampaignSetup
  return true;
 }
 export function createDispatchSetup(draft:DispatchCampaignDraft):DispatchCampaignSetupV1{
- const candidate={version:1 as const,...draft};
+ const {patrolCareer,...rules}=draft;
+ if(patrolCareer!==undefined&&(patrolCareer!==true||draft.preset!=='career'||dispatchSetupCustomized(draft)))throw Error('Patrol progression requires the standard Department Career rules');
+ const candidate={version:1 as const,...rules};
  if(!validDispatchSetup(candidate))throw Error('Unsupported Dispatch campaign setup');
  return Object.freeze(candidate);
 }

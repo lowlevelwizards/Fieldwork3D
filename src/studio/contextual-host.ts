@@ -1,3 +1,5 @@
+import {quoteCampaignSecondaryRecipe} from '../equipment-campaign-quick-prep.ts';
+import {equipCampaignWeaponAttachment,purchaseAndEquipWeaponAttachment} from '../campaign-state.ts';
 import type {StudioEntry} from './navigation.ts';
 /** Opt-in contextual Studio. Same workspace as standalone; authoritative mode state
  * is only replaced after one explicit, successful Apply. */
@@ -86,6 +88,7 @@ export function mountContextualStudio(host:HTMLElement,config:OperatorStudioBrid
  });
  const equipment=createStudioOperatorEquipment({
   inspection:true,listOperators:members,
+  attachments:mode==='campaign'?{read:()=>{const s=tx.read();return s.mode==='campaign'?s.campaign:null;},commit:(id,slot,part,buy)=>stageTransform(id,s=>{if(s.mode!=='campaign')return null;const next=buy?purchaseAndEquipWeaponAttachment(s.campaign,id,slot,part):equipCampaignWeaponAttachment(s.campaign,id,slot,part);return next===s.campaign?null:{mode:'campaign',campaign:next};})}:undefined,
   readOriginal:id=>studioModeMembers(tx.readBaseline()).find(m=>m.id===id)??null,
   resetAppearance:id=>{const original=studioModeMembers(tx.readBaseline()).find(m=>m.id===id);return !!original&&stage(id,{kind:'wardrobe',wardrobe:original.wardrobe??initialWardrobe()});},
   identity:{rename:(id,name)=>stage(id,{kind:'rename',name}),color:(id,color)=>stage(id,{kind:'color',color}),reroll:mode==='quick'?id=>stage(id,{kind:'reroll'}):undefined},
@@ -117,7 +120,7 @@ export function mountContextualStudio(host:HTMLElement,config:OperatorStudioBrid
    applyAppearance:p=>{const m=member(id);return !!m&&view.current()&&stage(id,{kind:'wardrobe',wardrobe:outfitPresetForKit(p.wardrobe,m.loadout)});},
    kitScopeNote:mode==='campaign'?'Campaign uses exact owned primary weapons, available stock and field kit. Current issued sidearm is retained.':'',
    applyKit:p=>view.current()&&stageTransform(id,s=>s.mode==='quick'?{mode:'quick',roster:applyStudioKitPreset(s.roster,id,p)}:{mode:'campaign',campaign:applyStudioCampaignKit(s.campaign,id,p)})}),
-  secondary:mode==='quick'?{quote:(id,recipe)=>{const state=tx.read();return state.mode==='quick'?quoteStudioSecondary(state.roster,id,recipe):{ok:false,reason:'Unavailable'};},choose:(id,recipe)=>stage(id,{kind:'secondary',recipe})}:undefined,
+  secondary:{quote:(id,recipe)=>{const state=tx.read();return state.mode==='quick'?quoteStudioSecondary(state.roster,id,recipe):quoteCampaignSecondaryRecipe(state.campaign,id,recipe,'unified');},choose:(id,recipe)=>stage(id,{kind:'secondary',recipe})},
   history:{read:()=>({undoOperator:tx.undoLabel,redoOperator:tx.redoLabel,dirty:tx.dirty}),
    undo:()=>{const ok=tx.undo();label();return ok;},redo:()=>{const ok=tx.redo();label();return ok;},
    reset:()=>{const ok=tx.reload();label();return ok;}}

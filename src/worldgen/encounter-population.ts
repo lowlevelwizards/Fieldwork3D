@@ -1,3 +1,4 @@
+import {CAREER_CASE_BANDS,validCareerCaseBand} from '../dispatch-career-case-band.ts';
 /** Contextual armed population budgets independent of number of room cells.
  * Physical placement limits are handled separately by the spawn solver. */
 import type {Site} from '../breach-site.ts';
@@ -24,8 +25,15 @@ export function chooseHostileBudget(site:Site,context:EncounterContext,
  // Broad overlapping bands and occasional credible upper-tail incidents.
  const variation=(rng()+rng()-1)*3.2+(rng()<.045?2:0);
  const minimum=hostileMinimumForContract({
-   mission:context.mission??'clear',premise,risk
+   mission:context.mission??'clear',premise,risk,careerBand:context.careerBand
  });
+ // The case constraint cannot override mandatory objective population.
+ const limit=validCareerCaseBand(context.careerBand)?CAREER_CASE_BANDS[context.careerBand].max:Number.isInteger(context.hostileLimit)&&context.hostileLimit!>=0?
+  Math.max(minimum,Math.min(12,context.hostileLimit!)):12;
+ const bounded=(n:number)=>Math.min(limit,n);
+ // Some patrol calls have a single armed occupant, even in properties whose
+ // legacy room-based mean would always saturate the two-person ceiling.
+ if(context.careerBand===0&&encounterRng(context.seed??site.seed,91)()<.40)return 1;
  // Only a small, seeded subset of genuinely quiet low-risk non-capture
  // missions may have no armed defenders. Everyone else retains the existing
  // encounter budget, bounded by the mission's explicit hard minimum.
@@ -35,10 +43,10 @@ export function chooseHostileBudget(site:Site,context:EncounterContext,
    // Empty sites are a deliberate scenario, not an accidental consequence
    // of a negative low-occupancy average and random round-to-zero.
    const sampled=Math.max(1,Math.min(12,Math.round(mean+variation)));
-   return context.presence==='light'?Math.max(1,Math.round(sampled*.6)):
-     context.presence==='heavy'?Math.min(12,Math.round(sampled*1.4)+1):sampled;
+   return bounded(context.presence==='light'?Math.max(1,Math.round(sampled*.6)):
+     context.presence==='heavy'?Math.min(12,Math.round(sampled*1.4)+1):sampled);
  }
  const sampled=Math.max(minimum,Math.min(12,Math.round(mean+variation)));
- return context.presence==='light'?Math.max(minimum,Math.round(sampled*.6)):
-   context.presence==='heavy'?Math.min(12,Math.round(sampled*1.4)+1):sampled;
+ return bounded(context.presence==='light'?Math.max(minimum,Math.round(sampled*.6)):
+   context.presence==='heavy'?Math.min(12,Math.round(sampled*1.4)+1):sampled);
 }

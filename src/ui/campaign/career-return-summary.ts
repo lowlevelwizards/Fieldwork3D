@@ -2,6 +2,7 @@ import {readinessLabel} from '../../campaign-personnel-readiness.ts';
 /** CE8: read-only career return summary; never settle or award a result. */
 import type {CampaignState,Contract} from '../../campaign-state.ts';
 import {campaignIncidentView} from '../../dispatch-incident-view.ts';
+import {dispatchCareerProgress,DISPATCH_CAREER_MILESTONES} from '../../dispatch-career-profile.ts';
 import {graphRecoveredLeads} from '../../dispatch-campaign-graph.ts';
 
 export function projectCareerReturn(c:CampaignState){
@@ -35,5 +36,6 @@ export function projectCareerReturn(c:CampaignState){
   linked:linked.map(k=>({id:k.id,title:caseTitle(k),deadline:k.deadline,
    recovery:!!k.recoveryOperatorId})),
   calendarEvents:(c.responseCalendar??[]).filter(e=>e.day===report.day+1&&e.kind==='missed'),
-  funding:report.dispatchCareer?.operatingSupport??null};
+  funding:report.dispatchCareer?.operatingSupport??null,
+  ...(c.dispatchCareerProfile?{progression:dispatchCareerProgress(c),deliveredGrants:report.dispatchGrants??null,newMilestones:DISPATCH_CAREER_MILESTONES.filter(m=>report.dispatchProgression?.milestones.includes(m.id))}:{})};
 }

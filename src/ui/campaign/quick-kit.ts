@@ -1,3 +1,9 @@
+import {quoteCampaignSecondaryRecipe} from '../../equipment-campaign-quick-prep.ts';
+import {captureStudioSecondary} from '../../studio/secondary-draft.ts';
+import type {GlockRecipe} from '../../arsenal/glock-saved-builds.ts';
+import {createAttachmentBrowser} from './attachment-browser.ts';
+import type {WeaponAttachmentSlot} from '../../equipment-weapon-assemblies.ts';
+import {careerEquipmentAuthorization} from '../../dispatch-career-equipment.ts';
 import {gearChangeHint} from '../../campaign-gear-economy.ts';
 import {EQUIPMENT_ROLE_RECIPES,type EquipmentRoleRecipe} from '../../equipment-role-recipes.ts';
 import {quoteCampaignRoleRecipe} from '../../campaign-state.ts';
@@ -14,7 +20,7 @@ import {matchingFamilyPreset} from '../../equipment-weapon-families.ts';
 import {itemsForSlot,itemDefinition} from '../../equipment-catalog.ts';
 import {operationalFieldItems,fieldItemEligible} from '../utility-preparation.ts';
 import {FIELD_ITEMS,initialFieldInventory,fieldQuantity,replaceFieldQuantity,type FieldInventory} from '../../equipment-field-inventory.ts';
-import {issuedNightVision,type NightVisionModel,type LoadoutSlot} from '../../equipment-loadouts.ts';
+import {issuedNightVision,hasIssuedPrimary,type NightVisionModel,type LoadoutSlot} from '../../equipment-loadouts.ts';
 import {equipmentRoleHint,equipmentGameplaySummary} from '../../equipment-gameplay-role.ts';
 import {quoteCampaignOperatorRefill} from '../../equipment-campaign-squad-refill.ts';
 import {GLOCK_APPEARANCE_REFERENCES,type GlockAppearanceId} from '../../weapons/geometry/glock-family-silhouettes.ts';
@@ -39,8 +45,10 @@ type QuickKitActions={
  serviceShield?:(id:string)=>void;
  equipShield?:(id:string,model:ShieldModel|null)=>void;
  equipNightVision?:(id:string,model:NightVisionModel|null)=>void;
- equipAttachment?:(id:string,slot:'light',partId:string,acquire:boolean)=>void;
+ equipAttachment?:(id:string,slot:WeaponAttachmentSlot,partId:string,acquire:boolean)=>void;
+ paintAssets?:()=>void;
  equipSecondary?:(id:string,model:GlockAppearanceId|null)=>void;
+ equipSecondaryRecipe?:(id:string,recipe:GlockRecipe)=>void;
  setPrimaryRounds?:(id:string,total:number)=>void;
  setSecondaryRounds?:(id:string,total:number)=>void;
  setMedicalQuantities?:(id:string,desired:FieldMedicalSupplies)=>void;
@@ -49,6 +57,7 @@ type QuickKitActions={
  resupplyField:(id:string)=>void;
 };
 export function campaignQuickWeaponLabel(c:CampaignState,p:CampaignOperator):string{
+ if(!hasIssuedPrimary(p.loadout))return GLOCK_APPEARANCE_REFERENCES.find(m=>m.id===p.loadout.secondary?.weapon)?.name??'No firearm issued';
  const serial=c.inventory.serializedWeapons?.find(w=>w.id===p.weaponSerialId);
  return serial?ownedCatalogWeaponName(serial):
   (p.weaponConfiguration.build?matchingFamilyPreset(p.weaponConfiguration.build)?.name:undefined)??p.weapon.toUpperCase();
@@ -57,7 +66,7 @@ export function campaignQuickWeaponLabel(c:CampaignState,p:CampaignOperator):str
 function kitSlotIcon(label:string):SVGSVGElement{
  const paths:Record<string,string>={
   PRIMARY:'M2 9h5l2-2h10v2h3v2h-8l-2 5H9l1-5H2Z',
-  SECONDARY:'M5 6h15v5h-8l-1 7H6l1-7H5Z',
+  SECONDARY:'M5 6h15v5h-8l-1 7H6l1-7H5Z','SERVICE PISTOL':'M5 6h15v5h-8l-1 7H6l1-7H5Z',
   ARMOR:'M7 3h3l2 3 2-3h3l3 6-3 2v10H7V11L4 9Z',
   'HEAD PROTECTION':'M3 13a9 9 0 0 1 18 0v3H3ZM9 16v4h6v-4',
   UTILITY:'M8 5h8v15H8ZM10 5V2M10 10h4M10 14h4',
@@ -97,15 +106,16 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   trigger.dataset.presentation='kit-tiles';
   const name=node('span','campaign-kit-slot-name',trigger.textContent??'');
   const icon=kitSlotIcon(label);
-  const asset=label==='PRIMARY'?'issued-primary':label==='ARMOR'?'gear:'+p.loadout.slots.armor:label==='HEAD PROTECTION'?'gear:'+p.loadout.slots.head:label==='UTILITY'?'gear:'+p.loadout.slots.utility:label==='MEDICAL KIT'?'gear:'+p.loadout.slots.medical:null;
+  const asset=label==='PRIMARY'?(hasIssuedPrimary(p.loadout)?'issued-primary':null):(label==='SERVICE PISTOL'||label==='SECONDARY')&&p.loadout.secondary?.weapon?'sidearm:'+p.loadout.secondary.weapon:label==='ARMOR'?'gear:'+p.loadout.slots.armor:label==='HEAD PROTECTION'?'gear:'+p.loadout.slots.head:label==='UTILITY'?'gear:'+p.loadout.slots.utility:label==='MEDICAL KIT'?'gear:'+p.loadout.slots.medical:null;
   if(asset&&c.equipmentEconomy&&!asset.endsWith('-none')){
-   const preview=node('span','campaign-kit-preview');preview.dataset.campaignAsset=asset;preview.dataset.campaignPortrait=p.id;preview.setAttribute('aria-hidden','true');preview.append(icon);trigger.replaceChildren(preview,name);
+   const preview=node('span','campaign-kit-slot-thumbnail');preview.dataset.campaignAsset=asset;preview.dataset.campaignPortrait=p.id;preview.setAttribute('aria-hidden','true');preview.append(icon);trigger.replaceChildren(preview,name);
   }else trigger.replaceChildren(icon,name);
   row.append(node('small','',label),trigger);destination.append(row);
  };
- const weaponName=campaignQuickWeaponLabel(c,p);
+ const primaryIssued=hasIssuedPrimary(p.loadout);
+ const weaponName=primaryIssued?campaignQuickWeaponLabel(c,p):'No long gun';
  const game=equipmentGameplaySummary(p.weapon,p.loadout,p.weaponConfiguration,p.skills.handling,{magazine:p.magazine,reserve:p.reserve,insertedMagazineId:p.loadedMagazineId,spareMagazines:p.magazines,medicalSupplies:p.medicalSupplies});
- const equipped={value:p.weaponSerialId??'current',label:weaponName,hint:'Equipped · '+equipmentRoleHint(p.weapon)};
+ const equipped={value:p.weaponSerialId??'current',label:weaponName,hint:primaryIssued?'Equipped · '+equipmentRoleHint(p.weapon):'Pistol-only issue'};
  field('PRIMARY',fieldworkSelect({
   label:'Change weapon for '+p.callsign,value:equipped.value,
   choices:[equipped],controlledLabel:true,
@@ -124,7 +134,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
  const secondary=p.loadout.secondary;
  const sidearmId=secondary?.weapon??'none';
  const sidearmLabel=GLOCK_APPEARANCE_REFERENCES.find(m=>m.id===sidearmId)?.name??'Not issued';
- field('SECONDARY',fieldworkSelect({
+ field(primaryIssued?'SECONDARY':'SERVICE PISTOL',fieldworkSelect({
   label:'Change secondary for '+p.callsign,value:sidearmId,
   choices:[{value:sidearmId,label:sidearmLabel}],controlledLabel:true,
   choicesOnOpen:()=>[
@@ -134,7 +144,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
     const next=equipCampaignSecondary(c,p.id,model.id,actions.carryMode);
     const disabled=model.id!==sidearmId&&next===c;
     return {value:model.id,label:model.name,disabled,
-     hint:model.id===sidearmId?'Equipped':disabled?(!mayChooseCampaignContent(c,'secondary-model',model.id)?'Not in current campaign catalog':'Requires compatible carry space'):
+     hint:model.id===sidearmId?'Equipped':disabled?(!mayChooseCampaignContent(c,'secondary-model',model.id)?careerEquipmentAuthorization(c,'secondary-model',model.id)?.reason??'Not in current campaign catalog':'Requires compatible carry space'):
       gearChangeHint(c,next)+SECONDARY_MASS_KG[model.id].toFixed(2)+' kg · '+SECONDARY_CAPACITY[model.id]+' round capacity · '+Math.min(SECONDARY_CAPACITY[model.id],c.supplies.ammo+(secondary?secondaryRoundTotal(secondary):0))+' rounds issued'};
    })],
   onChange:value=>actions.equipSecondary?.(p.id,value==='none'?null:value as GlockAppearanceId)
@@ -157,11 +167,11 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   field(label,fieldworkSelect({label:'Change '+(slot==='utility'?'tool':label.toLowerCase())+' for '+p.callsign,
    value:current,choices:[currentChoice],controlledLabel:true,
    choicesOnOpen:()=>{const rows=options();if(!rows.some(o=>o.value===current))rows.unshift(currentChoice);
-    return rows.map(o=>o.disabled?{...o,hint:o.hint+' · Not eligible or does not fit'}:o);},
+    return rows.map(o=>o.disabled?{...o,hint:o.hint+' · '+(careerEquipmentAuthorization(c,'equipment',o.value,slot)?.reason??'Not eligible or does not fit')}:o);},
    onChange:value=>actions.equipGear(p.id,slot,value)}));
  }
  // Illumination belongs beside the common mission equipment, not in Arsenal.
- if(actions.equipAttachment){
+ if(primaryIssued&&actions.equipAttachment){
   const fitted=fittedWeaponLight(p);
   const current=p.weaponConfiguration.slots.light;
   const owned=equipCampaignWeaponAttachment(c,p.id,'light','light-compact');
@@ -221,7 +231,26 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   }
  }
  root.append(grid);
- if(actions.equipAttachment&&!fittedWeaponLight(p)&&!['utility-light','utility-ir'].includes(p.loadout.slots.utility)){
+ const customization=node('details','campaign-kit-section campaign-cp-customization');customization.dataset.campaignDetail='kit-customization:'+p.id;customization.append(node('summary','','EDIT EQUIPPED WEAPONS'));
+ const pistol=captureStudioSecondary(p);
+ if(pistol&&actions.equipSecondaryRecipe){
+  const detail=node('details','campaign-kit-section');detail.dataset.campaignDetail='kit-pistol:'+p.id;detail.append(node('summary','','EDIT EQUIPPED PISTOL'));
+  const groups=node('div','campaign-cp-attachments');
+  for(const [slot,choices] of [['finish',[['factory','Factory'],['black','Black'],['coyote','Coyote']]],['optic',[['none','Iron sights'],['micro','Micro red dot']]],['light',[['none','No light'],['compact','Compact light']]]] as const){
+   const row=node('div','campaign-quick-kit-field');row.append(node('small','',slot.toUpperCase()));const options=node('div','campaign-cp-actions');
+   for(const [value,label] of choices){const recipe={...pistol,customization:{...pistol.customization,[slot]:value}};const q=quoteCampaignSecondaryRecipe(c,p.id,recipe,actions.carryMode);const chosen=pistol.customization[slot]===value;
+    const b=node('button','',label+(q.ok&&q.cost?' · '+q.cost+' CR':''));b.type='button';b.disabled=locked||chosen||!q.ok;b.setAttribute('aria-pressed',String(chosen));if(!q.ok)b.title=q.reason;b.addEventListener('click',()=>actions.equipSecondaryRecipe?.(p.id,recipe));options.append(b);if(!q.ok&&!chosen)options.append(node('small','campaign-note',q.reason));
+   }row.append(options);groups.append(row);
+  }detail.append(groups);customization.append(detail);
+ }
+ if(primaryIssued&&actions.equipAttachment){
+  const accessories=node('details','campaign-kit-section');accessories.dataset.campaignDetail='kit-attachments:'+p.id;
+  accessories.append(node('summary','','EDIT EQUIPPED ATTACHMENTS'));
+  const mount=()=>{if(accessories.open&&!accessories.querySelector('.campaign-cp-attachments'))accessories.append(createAttachmentBrowser(c,p,{commit:(slot,id,buy)=>actions.equipAttachment?.(p.id,slot,id,buy),paint:actions.paintAssets}));};
+  accessories.addEventListener('toggle',()=>{if(accessories.open)mount();else accessories.querySelector('.campaign-cp-attachments')?.remove();});customization.append(accessories);
+ }
+ if(customization.childElementCount>1)root.append(customization);
+ if(primaryIssued&&actions.equipAttachment&&!fittedWeaponLight(p)&&!['utility-light','utility-ir'].includes(p.loadout.slots.utility)){
   const owned=equipCampaignWeaponAttachment(c,p.id,'light','light-compact');
   const next=owned===c?purchaseAndEquipWeaponAttachment(c,p.id,'light','light-compact'):owned;
   const buy=owned===c;
@@ -256,7 +285,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
  const otherFlash=c.operators.filter(o=>o.id!==p.id&&c.squadIds.includes(o.id)).reduce((n,o)=>n+fieldQuantity(o.loadout.fieldInventory??initialFieldInventory(o.loadout),'flashbang'),0);
  const flashAvailable=Math.max(0,c.supplies.flash-otherFlash);
  for(const kind of operationalFieldItems()){
-  if(!fieldItemEligible(kind,p.loadout.slots.utility))continue;
+  if(!fieldItemEligible(kind,p.loadout.slots.utility)||careerEquipmentAuthorization(c,'field',kind)?.allowed===false&&fieldQuantity(inventory,kind)===0)continue;
   const current=fieldQuantity(inventory,kind);
   const label=kind==='flashbang'?'FLASHBANGS · '+(c.squadIds.includes(p.id)?flashAvailable+' AVAILABLE':'SQUAD RESERVATION'):kind==='wedge'?'WEDGES · HQ '+c.supplies.wedges:FIELD_ITEMS[kind].name.toUpperCase()+' · HQ '+(kind==='smoke'?c.supplies.smoke??0:kind==='frag'?c.supplies.frag??0:kind==='door-charge'?c.supplies['door-charge']??0:kind==='chem-light'?c.supplies['chem-light']??0:0);
   const row=node('div','campaign-quick-kit-field campaign-quick-kit-utility-count');
@@ -291,7 +320,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   if(label.startsWith('AMMUNITION')&&(refill?.roundsWanted??0)>0){row.classList.add('campaign-kit-urgent-refill');root.append(row);}else supplies.append(row);
  };
  const capacity=medicalSupplyCount(kitMedicalSupplies(p.loadout));
- issue('AMMUNITION · HQ '+c.supplies.ammo,
+ if(primaryIssued)issue('AMMUNITION · HQ '+c.supplies.ammo,
   (p.magazine+p.reserve)+' carried · '+((refill?.roundsWanted??0)===0?'Ready':
    'Refill '+(refill?.roundsIssued??0)+' / '+refill!.roundsWanted),
   !!refill?.roundsIssued,()=>actions.resupply(p.id));
@@ -330,7 +359,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   });
   row.append(title,applyButton,status);quantityGrid.append(row);
  };
- if(actions.setPrimaryRounds)amount('Primary rounds',p.magazine+p.reserve,
+ if(primaryIssued&&actions.setPrimaryRounds)amount('Primary rounds',p.magazine+p.reserve,
   Math.max(p.magazine+p.reserve,primaryAmmoTarget(p)),
   n=>setCampaignPrimaryRounds(c,p.id,n,actions.carryMode)!==c,n=>actions.setPrimaryRounds?.(p.id,n));
  if(secondary?.weapon&&actions.setSecondaryRounds){
@@ -374,7 +403,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
  quantities.append(quantityGrid);
  const supplyDetails=node('details','campaign-kit-section');
  supplyDetails.dataset.campaignDetail='kit-supplies:'+p.id;
- supplyDetails.append(node('summary','','CARRIED SUPPLIES · '+(p.magazine+p.reserve)+' RDS · '+fieldQuantity(inventory,'flashbang')+' FLASH'),supplies);
+ supplyDetails.append(node('summary','','CARRIED SUPPLIES · '+(p.magazine+p.reserve+(p.loadout.secondary?secondaryRoundTotal(p.loadout.secondary):0))+' RDS'+(fieldQuantity(inventory,'flashbang')?' · '+fieldQuantity(inventory,'flashbang')+' FLASH':'')),supplies);
  root.append(supplyDetails);
  if(actions.applyRoleRecipe){
   const recipes=node('details','campaign-quick-kit-quantities');recipes.append(node('summary','','OPTIONAL EQUIPMENT RECIPES'));
@@ -388,7 +417,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
  }
  if(quantityGrid.childElementCount)root.append(quantities);
  const burden=carriedEquipmentSummary(p.loadout,p.weaponConfiguration,{magazine:p.magazine,reserve:p.reserve,insertedMagazineId:p.loadedMagazineId,spareMagazines:p.magazines,medicalSupplies:p.medicalSupplies});
- root.append(node('small','campaign-note',burden.kg.toFixed(1)+' kg issued · '+Math.round(burden.mobility*100)+'% mobility · '+equipmentRoleHint(p.weapon)));
+ root.append(node('small','campaign-note',burden.kg.toFixed(1)+' kg issued · '+Math.round(burden.mobility*100)+'% mobility · '+(primaryIssued?equipmentRoleHint(p.weapon):'Patrol pistol')));
  if(c.equipmentEconomy){
   const compare=node('details','campaign-kit-section');compare.dataset.campaignDetail='kit-performance:'+p.id;
   compare.append(node('summary','','HANDLING & PROTECTION'));

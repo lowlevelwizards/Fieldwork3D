@@ -1,3 +1,4 @@
+import {initialSecondarySwitch} from './secondary-switching.ts';
 import {carriedEquipmentSummary,refreshCarriedBurden} from './equipment-carried-burden.ts';
 import {quoteUnifiedCarryTransaction} from './equipment-unified-loadout.ts';
 import {reconcileUnifiedFieldLimit,type UnifiedDeployedCarry} from './equipment-unified-deployed.ts';
@@ -13,7 +14,7 @@ import type {MagazineItem} from './breach-magazines.ts';
 import {fitMagazineInventory} from './arsenal/live-magazine-capacity.ts';
 import {readLoadedMagazineId} from './equipment-magazine-persistence.ts';
 import {stageMagazines,type LocatedMagazine} from './equipment-magazine-placement.ts';
-import {readEquipmentLoadout,equippedFlashCharges,equippedRestraintCharges,
+import {readEquipmentLoadout,equippedFlashCharges,equippedRestraintCharges,hasIssuedPrimary,
  type EquipmentLoadout} from './equipment-loadouts.ts';
 import {kitMedicalSupplies,normalizedMedicalSupplies,
  type FieldMedicalSupplies} from './equipment-medical-supplies.ts';
@@ -50,6 +51,7 @@ export type DeploymentInventorySnapshot={
  */
 export function captureDeploymentInventory(
  source:DeploymentInventorySource):DeploymentInventorySnapshot{
+ if(!hasIssuedPrimary(source.loadout))throw Error('Use explicit pistol-only deployment issue');
  let equipment=readEquipmentLoadout(source.loadout,source.weapon,source.id,source.carryMode);
  const config=structuredClone(resolveCatalogConfiguration(source.weaponConfiguration,source.weapon,starterWeaponPreset(source.id)));
  const fitted=fitMagazineInventory(source.id,source.weapon,config,
@@ -135,5 +137,32 @@ export function limitDeployedFlashIssue(actor:TeamActor,issued:number):void{
  actor.equipment={...actor.equipment,
   fieldInventory:{version:1,stacks}};
  if(actor.unifiedCarry)actor.unifiedCarry=reconcileUnifiedFieldLimit(actor.unifiedCarry,'flashbang',actor.equipment.fieldInventory!);
+ refreshCarriedBurden(actor);
+}
+
+/** Detached pistol-only issue; the legacy class discriminator is not an
+ * owned or configured weapon. Not yet a campaign save adapter. */
+export function applyPatrolDeploymentInventory(actor:TeamActor,source:{
+ id:string;loadout:EquipmentLoadout;wardrobe?:WardrobeOptions;medicalSupplies?:FieldMedicalSupplies;carryMode?:'unified'
+}):void{
+ if(hasIssuedPrimary(source.loadout)||!source.loadout.secondary?.weapon)throw Error('Patrol deployment requires a pistol and explicit primary absence');
+ let equipment=readEquipmentLoadout(source.loadout,null,source.id,source.carryMode);
+ if(!equipment.secondary?.weapon)throw Error('Invalid patrol sidearm issue');
+ let unifiedCarry:UnifiedDeployedCarry|undefined;
+ if(source.carryMode==='unified'){
+  const fit=quoteUnifiedCarryTransaction({kit:equipment,wardrobe:source.wardrobe,magazines:[]});
+  if(!fit.ok)throw Error('UNIFIED CARRY DOES NOT FIT: '+fit.reason);
+  equipment=fit.kit;unifiedCarry={input:fit.input,manifest:fit.manifest};
+ }
+ actor.equipment=equipment;actor.unifiedCarry=unifiedCarry;
+ actor.weaponConfiguration=undefined;actor.magazine=0;actor.reserve=0;
+ actor.insertedMagazineId='';actor.spareMagazines=[];
+ actor.secondarySwitch=initialSecondarySwitch(false);actor.secondaryReload=null;
+ actor.reload=0;actor.reloadMode=null;actor.retentionTransition=undefined;
+ actor.groundedPrimaryId=null;actor.primaryPlacement=undefined;
+ actor.retentionHolstering=false;delete actor.shieldState;
+ actor.medicalSupplies=source.medicalSupplies?normalizedMedicalSupplies(source.medicalSupplies,kitMedicalSupplies(equipment)):kitMedicalSupplies(equipment);
+ actor.flashCharges=equippedFlashCharges(equipment);actor.wedgeRemaining=issuedWedges(equipment);
+ actor.restraintRemaining=equippedRestraintCharges(equipment);actor.weaponLightOn=false;actor.nvgDeployed=false;
  refreshCarriedBurden(actor);
 }

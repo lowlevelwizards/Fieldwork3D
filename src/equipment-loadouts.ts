@@ -27,18 +27,18 @@ export function secondaryCarrierSpace(loadout:EquipmentLoadout):SecondaryCarrier
  return {rig:capacity(loadout.slots.rig),belt:capacity(loadout.slots.belt),
   backpack:capacity(loadout.slots.backpack),pocket:1};
 }
-const weaponItem=(weapon:WeaponId)=>'primary-'+weapon;
+const weaponItem=(weapon:WeaponId|null)=>weapon===null?'primary-none':'primary-'+weapon;
 const isWeapon=(weapon:unknown):weapon is WeaponId=>
  weapon==='carbine'||weapon==='smg'||weapon==='rifle'||weapon==='shotgun';
-export function initialEquipmentLoadout(weapon:WeaponId='carbine'):EquipmentLoadout{
+export function initialEquipmentLoadout(weapon:WeaponId|null='carbine'):EquipmentLoadout{
  const base:EquipmentLoadout={version:1,slots:{...DEFAULT_EQUIPMENT,primary:weaponItem(weapon)},
   secondary:emptySecondaryEquipment()};
  return {...base,fieldInventory:initialFieldInventory(base)};
 }
 /** Reject malformed and wrong-slot entries without throwing or altering the
  * authoritative campaign primary weapon, magazine and reserve quantities. */
-export function readEquipmentLoadout(raw:unknown,weapon:WeaponId,owner='operator',carryMode?:'unified'):EquipmentLoadout{
- const result=initialEquipmentLoadout(isWeapon(weapon)?weapon:'carbine');
+export function readEquipmentLoadout(raw:unknown,weapon:WeaponId|null,owner='operator',carryMode?:'unified'):EquipmentLoadout{
+ const result=initialEquipmentLoadout(weapon===null?null:isWeapon(weapon)?weapon:'carbine');
  if(!raw||typeof raw!=='object'||(raw as {version?:unknown}).version!==1)
   return result;
  const slots=(raw as {slots?:unknown}).slots;
@@ -158,3 +158,6 @@ export const equippedFlashCharges=(loadout:EquipmentLoadout):number=>
 /** Compatibility-only legacy counter. Custody has no issued consumable.
  * Old saved flex-cuff stacks are stripped by readFieldInventory. */
 export const equippedRestraintCharges=(_loadout:EquipmentLoadout):number=>0;
+
+/** Explicit absence only; old actors without a kit retain legacy primary behavior. */
+export const hasIssuedPrimary=(kit?:Pick<EquipmentLoadout,'slots'>):boolean=>kit?.slots?.primary!=='primary-none';

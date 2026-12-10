@@ -1,3 +1,4 @@
+import {dispatchCareerProgress} from './dispatch-career-profile.ts';
 /** D13: read-only, save-compatible Dispatch organization presentation.
  * Reference snapshots represent an authored look, not verified issue dates.
  */
@@ -19,7 +20,8 @@ export type DispatchDepartmentView=Readonly<{
 }>;
 export function dispatchDepartmentView(campaign:CampaignState):DispatchDepartmentView{
  const setup=effectiveDispatchSetup(campaign);
- const referenceId=currentDispatchReference(campaign);
+ const career=dispatchCareerProgress(campaign);
+ const referenceId=career?'us-police-polo-2020':currentDispatchReference(campaign);
  const reference=factionReference(referenceId);
  const context=dispatchReferenceContext(referenceId);
  const department=campaign.dispatchDepartment??initialDispatchDepartment();
@@ -30,10 +32,10 @@ export function dispatchDepartmentView(campaign:CampaignState):DispatchDepartmen
  const chapterProgress=progressive?Math.min(completed,threshold):0;
  const org=context?.organizationId==='russian-omon'?
   'Russian OMON · unit family':'US tactical police · agency-neutral';
- const chapterLabel=progressive?
+ const chapterLabel=career?career.chapter.label:progressive?
   newChapter?'2015 SWAT CHAPTER ACTIVE':'1995 SWAT CHAPTER':
   setup.timeMode==='fixed'?'FIXED REFERENCE PERIOD':'UNRESTRICTED PERIOD';
- const chapterDetail=progressive?
+ const chapterDetail=career?career.chapter.roster+' roster positions · '+career.chapter.deployment+' field positions · permanent milestone authorizations':progressive?
   newChapter?'2015 kit is issued to future recruits. Existing operators keep their owned equipment.':
    'The 2015 authored chapter begins after '+threshold+
    ' completed responses. Existing equipment is retained.':
@@ -41,18 +43,18 @@ export function dispatchDepartmentView(campaign:CampaignState):DispatchDepartmen
    'The chosen reference stays fixed; career development and purchases continue.':
    'Equipment selection is not tied to a progressing calendar.';
  return {
-  preset:dispatchSetupDisplayLabel(setup),unit:reference?.name??referenceId,
+  preset:dispatchSetupDisplayLabel(setup),unit:career?'Verdigris Department · '+career.chapter.label:reference?.name??referenceId,
   organization:org,period:context?String(context.representativeYear):'REFERENCE',
   standing:department.standing,standingTier:dispatchStandingTier(department.standing),
   responses:department.responses,completed,
-  scope:setup.equipmentScope==='department'?'SELECTED REFERENCE':
+  scope:career?'DEPARTMENT CAREER CATALOG':setup.equipmentScope==='department'?'SELECTED REFERENCE':
    setup.equipmentScope==='dispatch'?'CURATED DISPATCH':'GLOBAL SUPPORTED CATALOG',
   access:setup.unlockMode==='all'?'ALL ELIGIBLE CHOICES':
    setup.unlockMode==='career'?'CAREER AUTHORIZATIONS':
    setup.unlockMode==='historical'?'CURATED REFERENCE ACCESS':'REFERENCE + CAREER',
   economy:setup.economy==='unlimited'?'NO-CHARGE PROCUREMENT':'NORMAL PROCUREMENT',
-  chapterLabel,chapterDetail,chapterProgress,
-  chapterGoal:progressive&&!newChapter?threshold:null,
-  chapterJustUnlocked:progressive&&completed===threshold
+  chapterLabel,chapterDetail,chapterProgress:career?career.successful:chapterProgress,
+  chapterGoal:career?career.next?.successful??null:progressive&&!newChapter?threshold:null,
+  chapterJustUnlocked:career?career.chapter.successful>0&&career.chapter.successful===career.successful:progressive&&completed===threshold
  };
 }

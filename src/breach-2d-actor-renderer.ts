@@ -1,3 +1,4 @@
+import {hasIssuedPrimary} from './equipment-loadouts.ts';
 import {shieldIsHeld} from './breach-shield-state.ts';
 import {informationVisible} from './breach-information.ts';
 /** Floor Plan operators, civilians, execution warnings and effects.
@@ -312,10 +313,10 @@ function sprite(a:TeamActor){
     if(a.secondarySwitch?.active==='secondary'&&a.secondarySwitch.fraction>=1)
       rect(4,6,12,3,'#1a2527');
   }else{
-    const pistol=a.suspectRearmedSecondary===true&&
+    const pistol=(a.side==='blue'||a.suspectRearmedSecondary===true)&&
       a.secondarySwitch?.active==='secondary'&&
       a.secondarySwitch.fraction>=1;
-    rect(firing?2:5,-2,
+    if(hasIssuedPrimary(a.equipment)||pistol)rect(firing?2:5,-2,
       pistol?11:a.weapon==='smg'?13:a.weapon==='rifle'?23:
         a.weapon==='shotgun'?20:18,
       a.weapon==='shotgun'?5:4,'#1a2527');

@@ -1,3 +1,4 @@
+import {hasIssuedPrimary} from './equipment-loadouts.ts';
 /** Build 27.01: reconcile unique issued guns and numbered armory stock.
  * Numeric counts remain the compatibility source for legacy Campaign saves.
  * No firearm assets are allocated by a renderer, replay or Quick Play.
@@ -21,7 +22,7 @@ export function reconcileCampaignWeaponOwnership(c:CampaignState,legacyStock?:Re
  const reserved=new Map<string,string>();
  const claimed=new Set<string>();
  for(const operator of c.operators){
-  if(!active(operator)||typeof operator.weaponSerialId!=='string')continue;
+  if(!active(operator)||!hasIssuedPrimary(operator.loadout)||typeof operator.weaponSerialId!=='string')continue;
   const weapon=existing.find(w=>w.id===operator.weaponSerialId&&
    w.platform===operator.weapon&&!claimed.has(w.id));
   if(weapon){reserved.set(operator.id,weapon.id);claimed.add(weapon.id);}
@@ -29,7 +30,7 @@ export function reconcileCampaignWeaponOwnership(c:CampaignState,legacyStock?:Re
  // A missing operator's last known serial is quarantined, not spare stock.
  // Active valid claims retain priority if a corrupt save duplicates a claim.
  for(const operator of c.operators){
-  if(operator.status!=='lost'||typeof operator.weaponSerialId!=='string')continue;
+  if(operator.status!=='lost'||!hasIssuedPrimary(operator.loadout)||typeof operator.weaponSerialId!=='string')continue;
   const weapon=existing.find(w=>w.id===operator.weaponSerialId&&w.platform===operator.weapon&&!claimed.has(w.id));
   if(weapon){reserved.set(operator.id,weapon.id);claimed.add(weapon.id);}
  }
@@ -50,6 +51,7 @@ export function reconcileCampaignWeaponOwnership(c:CampaignState,legacyStock?:Re
   return weapon.id;
  };
  const operators=c.operators.map(o=>{
+  if(!hasIssuedPrimary(o.loadout))return {...o,weaponSerialId:null};
   if(o.status==='lost'){
    const serial=reserved.get(o.id);
    // Preserve a real existing claim, never manufacture a missing asset.
@@ -73,6 +75,7 @@ export function weaponOwnershipIssues(c:CampaignState):string[]{
  const weapons=readSerializedWeapons(c.inventory.serializedWeapons);
  const assigned=new Set<string>();
  for(const o of c.operators.filter(active)){
+  if(!hasIssuedPrimary(o.loadout)){if(o.weaponSerialId!=null)issues.push('unexpected-primary:'+o.id);continue;}
   const w=weapons.find(w=>w.id===o.weaponSerialId);
   if(!w||w.platform!==o.weapon)issues.push('missing:'+o.id);
   if(o.weaponSerialId&&assigned.has(o.weaponSerialId))issues.push('duplicate:'+o.id);

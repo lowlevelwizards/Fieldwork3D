@@ -1,3 +1,5 @@
+import {careerEquipmentAuthorization} from './dispatch-career-equipment.ts';
+import {DISPATCH_PATROL_START} from './dispatch-career-profile.ts';
 /** D3.1: actual mutation-time Dispatch guard. Reuse D2 source policy.
  * A Dispatch pilot has only the curated 2015 SWAT reference. All other
  * Campaign and Quick Play modes continue through their existing validators.
@@ -37,6 +39,11 @@ export function mayChooseDispatchSetupContent(
 export function mayChooseCampaignContent(campaign:CampaignState,
  kind:DispatchContentKind,id:string,equipmentSlot?:EquipmentSlot):boolean{
  if(!isDispatchPilot(campaign))return true;
+ // CP1 baseline only; CP3 will extend the same authority with milestone grants.
+ if(campaign.dispatchCareerProfile){
+  if(kind==='weapon-preset'||kind==='secondary-model'||kind==='equipment')return careerEquipmentAuthorization(campaign,kind,id,equipmentSlot)?.allowed??false;
+  return mayChooseDispatchSelection({context:{mode:'dispatch',referenceId:DISPATCH_PATROL_START.referenceId,specialistAuthorized:false},kind,equipmentSlot},id);
+ }
  return mayChooseDispatchSetupContent(effectiveDispatchSetup(campaign),
   currentDispatchReference(campaign),
   campaign.dispatchDepartment?.standing??STARTING_DISPATCH_STANDING,

@@ -1,3 +1,5 @@
+import {hasIssuedPrimary} from '../equipment-loadouts.ts';
+import {applyCampaignSecondaryRecipe} from '../equipment-campaign-quick-prep.ts';
 /** SU18/19: authorized command projection for actual mode states.
  * Campaign is never converted to a roster for mutation. */
 import type {ShieldModel} from '../equipment-shields.ts';
@@ -58,7 +60,7 @@ function quickCommand(roster:RosterState,id:string,c:StudioCommand):RosterState|
 function campaignEquip(c:CampaignState,id:string,slot:LoadoutSlot,itemId:string):CampaignState|null{
  const m=c.operators.find(o=>o.id===id);if(!m)return null;
  if(slot==='primary'){
-  if(itemId==='catalog-current'||m.weaponConfiguration.build&&matchingFamilyPreset(m.weaponConfiguration.build)?.id===itemId)return c;
+  if(itemId==='catalog-current'||hasIssuedPrimary(m.loadout)&&m.weaponConfiguration.build&&matchingFamilyPreset(m.weaponConfiguration.build)?.id===itemId)return c;
   const issued=equipCampaignOwnedPreset(c,id,itemId);
   return issued===c?null:issued;
  }
@@ -97,7 +99,8 @@ function campaignCommand(c:CampaignState,id:string,cmd:StudioCommand):CampaignSt
   case 'rename':return renameCampaignOperator(c,id,cmd.name);
   case 'color':return m.squadColor===cmd.color?c:setCampaignOperatorColor(c,id,cmd.color);
   // Campaign secondary issue and seed editing require their own approved authorities.
-  case 'secondary':case 'reroll':return null;
+  case 'secondary':return applyCampaignSecondaryRecipe(c,id,cmd.recipe,'unified');
+   case 'reroll':return null;
  }
 }
 /** Strip only explicitly removable physical equipment. All intermediate

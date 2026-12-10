@@ -1,3 +1,4 @@
+import {hasIssuedPrimary} from './equipment-loadouts.ts';
 /** Post-operation career progression. No XP calculations in the 60Hz simulation. */
 import type {CampaignOperator} from './campaign-state.ts';
 import {SKILL_NAMES,type SkillName} from './campaign-skill-schema.ts';
@@ -39,11 +40,11 @@ export function progressOperator(o:CampaignOperator,p:OperatorPerformance,
  }
  const reserve=clamp(p.reserve,0,300);
  const raw=readPersistentMagazines(o.id,o.weapon,reserve,p.spareMagazines,300);
- const fitted=fitMagazineInventory(o.id,o.weapon,o.weaponConfiguration,
+ const fitted=!hasIssuedPrimary(o.loadout)?{magazine:0,reserve:0,magazines:[]}:fitMagazineInventory(o.id,o.weapon,o.weaponConfiguration,
   clamp(p.magazine,0,300),reserve,raw);
  return {operator:{...o,skills:skills as ShootingSkills,experience:xp as ShootingSkills,
   weapon:o.weapon,...fitted,
-  loadedMagazineId:readLoadedMagazineId(o.id,o.weapon,
+  loadedMagazineId:!hasIssuedPrimary(o.loadout)?'':readLoadedMagazineId(o.id,o.weapon,
    p.loadedMagazineId,fitted.magazines),
   shotsFired:o.shotsFired+p.shots,
   injuries:Math.max(o.injuries,p.injuryStage),

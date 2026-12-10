@@ -1,3 +1,4 @@
+import {hasIssuedPrimary} from '../equipment-loadouts.ts';
 import {groupMembers,planGroupOrder,type TacticalGroup,type GroupOrder} from '../breach-group-orders.ts';
 /** Tactical HUD presentation, guidance, LOOK/WATCH arming and feedback.
  * Takes authored orders and player-visible data as input; game modules remain
@@ -300,7 +301,7 @@ export function createTacticalHudController(
       posture:current.posture,pace:current.pace,
       firePolicy:node?.firePolicyState??actor.firePolicy,
       reserve:actor.reserve,magazine:actor.magazine,
-      secondaryIssued:!!actor.equipment?.secondary?.weapon,
+      primaryIssued:hasIssuedPrimary(actor.equipment),secondaryIssued:!!actor.equipment?.secondary?.weapon,
       secondaryHand:plannedSecondaryHand(actor.secondarySwitch,actor.plan,node?.id),
       secondaryReloadAvailable:!!actor.equipment?.secondary?.weapon&&
         !!selectAccessibleSecondaryMagazine(actor.equipment.secondary)

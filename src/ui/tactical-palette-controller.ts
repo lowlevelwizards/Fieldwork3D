@@ -1,3 +1,4 @@
+import {hasIssuedPrimary} from '../equipment-loadouts.ts';
 import {projectedShieldState,shieldIsHeld,requestShieldState,type ShieldCommand} from '../breach-shield-state.ts';
 import {hardCoveringBlocksPaneContact} from '../breach-window-covering-physical.ts';
 import {nearestCoveringInteraction,coveringActorAvailable,COVERING_ACTION_LABELS} from '../breach-window-covering-interaction.ts';
@@ -596,7 +597,7 @@ export function createTacticalPaletteController(config:{
     posture:current.posture,pace:current.pace,
     firePolicy:node?.firePolicyState??a.firePolicy,
     reserve:a.reserve,magazine:a.magazine,
-    secondaryIssued:!!secondaryKit?.weapon,secondaryHand,
+    primaryIssued:hasIssuedPrimary(a.equipment),secondaryIssued:!!secondaryKit?.weapon,secondaryHand,
     secondaryReloadAvailable:!!secondaryKit?.weapon&&
       !!selectAccessibleSecondaryMagazine(secondaryKit),
     doorOpen:!!knownDoor&&(knownDoor.openFraction??(knownDoor.open?1:0))>=.98,

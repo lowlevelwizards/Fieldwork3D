@@ -1,3 +1,4 @@
+import {careerEquipmentAllowed,careerEquipmentAuthorization} from './dispatch-career-equipment.ts';
 /** Reusable game gear pool. Serialized firearms, shields, attachments and
  * consumables retain their existing owners. Cosmetic choices are free.
  * An absent ledger is a historical save; migration never charges for issued gear. */
@@ -50,6 +51,7 @@ export function issuedGearKeys(kit:EquipmentLoadout):string[]{
 }
 export function gearEligible(c:CampaignState,id:string):boolean{
  if(!gearPrice(id))return false;
+ if(id.startsWith('nvg:')&&c.dispatchCareerProfile)return careerEquipmentAllowed(c,'night-vision',id.slice(4));
  if(id.startsWith('nvg:'))return mayChooseCampaignContent(c,'equipment','utility-nvg','utility')&&(id!=='nvg:dual-tube'||effectiveDispatchSetup(c).equipmentScope==='global'||c.rules?.template!=='dispatch');
  if(id.startsWith('sidearm:'))return mayChooseCampaignContent(c,'secondary-model',id.slice(8));
  const item=EQUIPMENT_CATALOG[id];return !!item&&mayChooseCampaignContent(c,'equipment',id,item.slot);
@@ -59,7 +61,7 @@ export function gearOfferings(c:CampaignState){
  return keys.map(id=>({id,name:gearName(id),price:unlimitedGear(c)?0:gearPrice(id),stock:c.equipmentEconomy?.stock[id]??0,
  issued:c.operators.filter(o=>o.status!=='lost'&&o.status!=='retired'&&issuedGearKeys(o.loadout).includes(id)).length,
  condition:c.equipmentEconomy?.protection[id]?.length?Math.max(...c.equipmentEconomy.protection[id]):undefined,
- eligible:gearEligible(c,id)})).sort((a,b)=>Number(b.eligible)-Number(a.eligible)||a.name.localeCompare(b.name));
+ eligible:gearEligible(c,id),authorization:gearCareerAuthorization(c,id)?.reason??null})).sort((a,b)=>Number(b.eligible)-Number(a.eligible)||a.name.localeCompare(b.name));
 }
 export function buyCampaignGearStock(c:CampaignState,id:string):CampaignState{
  const e=c.equipmentEconomy,price=unlimitedGear(c)?0:gearPrice(id);
@@ -101,4 +103,16 @@ export function gearChangeHint(c:CampaignState,next:CampaignState):string{
  if(!c.equipmentEconomy||c===next)return '';
  const price=Math.max(0,c.funds-next.funds);
  return price?'BUY & EQUIP · '+price+' CR · ':'HQ ISSUE · ';
+}
+
+export function grantCampaignGearStock(c:CampaignState,id:string):CampaignState{
+ const e=c.equipmentEconomy;if(!e||!gearEligible(c,id)||(e.stock[id]??0)>=GEAR_STOCK_CAP)return c;
+ const max=protectionLimit(id),protection=max?{...e.protection,[id]:[...(e.protection[id]??[]),max]}:e.protection;
+ return {...c,equipmentEconomy:{...e,stock:{...e.stock,[id]:(e.stock[id]??0)+1},protection}};
+}
+
+export function gearCareerAuthorization(c:CampaignState,id:string){
+ return id.startsWith('nvg:')?careerEquipmentAuthorization(c,'night-vision',id.slice(4)):
+ id.startsWith('sidearm:')?careerEquipmentAuthorization(c,'secondary-model',id.slice(8)):
+ careerEquipmentAuthorization(c,'equipment',id,EQUIPMENT_CATALOG[id]?.slot);
 }

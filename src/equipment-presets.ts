@@ -1,7 +1,7 @@
 import {validShieldModel,type ShieldModel} from './equipment-shields.ts';
 /** Equipment 06: recipes, not owned inventory. No preset contains item
  * instance IDs, so copying one never duplicates a campaign weapon. */
-import {readEquipmentLoadout,type EquipmentLoadout} from './equipment-loadouts.ts';
+import {readEquipmentLoadout,hasIssuedPrimary,type EquipmentLoadout} from './equipment-loadouts.ts';
 import type {WeaponId} from './breach-combat.ts';
 import {readWeaponConfiguration,type WeaponConfiguration}
  from './equipment-weapon-assemblies.ts';
@@ -22,7 +22,7 @@ export function readKitPresets(raw:unknown):EquipmentPreset[]{
     !value.name.trim()||!validWeapon(value.weapon))continue;
   seen.add(value.id);
   result.push({id:value.id,name:value.name.trim().slice(0,32),
-   weapon:value.weapon,kit:readEquipmentLoadout(value.kit,value.weapon),
+   weapon:value.weapon,kit:readEquipmentLoadout(value.kit,value.kit&&!hasIssuedPrimary(value.kit)?null:value.weapon),
    ...(value.shieldIntent===null||validShieldModel(value.shieldIntent)?{shieldIntent:value.shieldIntent}:{}),
    weaponConfiguration:readWeaponConfiguration(value.weaponConfiguration,value.weapon)});
   if(result.length>=MAX_KIT_PRESETS)break;
