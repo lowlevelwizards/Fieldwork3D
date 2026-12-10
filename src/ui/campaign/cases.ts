@@ -30,7 +30,7 @@ export function createCareerCases(c:CampaignState,a:CareerCaseActions){
   const board=node('div','cxr-case-list');
   let selected=CASE_FILTERS.some(([id])=>id===a.filter)?a.filter:'all';
   const draw=()=>{
-   const rows=filterCareerCases(c,selected);board.replaceChildren();
+   const rows=filterCareerCases(c,selected,open);board.replaceChildren();
    summary.textContent=rows.length+' of '+open.length+' assignments';
    for(const b of filters.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.filter===selected));
    for(const k of rows){
