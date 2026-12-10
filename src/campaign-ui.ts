@@ -1866,7 +1866,7 @@ export class CampaignScreen{
     activateTab(tab);const entry=this.root.querySelector<HTMLDetailsElement>('details[data-campaign-detail="'+route+'"]');
     if(entry&&!entry.open)entry.querySelector<HTMLElement>('summary')?.click();
    };
-   const progressionPanel=createCareerProgression(c,{supply:()=>openDepartmentRoute('logistics','weapon-procurement'),personnel:()=>openDepartmentRoute('personnel','recruitment'),cases:()=>activateTab('contracts')});
+   const progressionPanel=createCareerProgression(c,{supply:()=>openDepartmentRoute('logistics','weapon-procurement'),personnel:()=>openDepartmentRoute('personnel','recruitment'),cases:()=>activateTab('contracts'),paint:()=>this.portraits.paint(this.root,c)});
    
    const team=node('section','campaign-readiness campaign-uxr-readiness');
    team.append(node('h2','','YOUR TEAM · '+operations.ready+'/'+c.squadIds.length+' READY'),

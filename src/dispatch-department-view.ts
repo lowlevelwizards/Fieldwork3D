@@ -21,7 +21,7 @@ export type DispatchDepartmentView=Readonly<{
 export function dispatchDepartmentView(campaign:CampaignState):DispatchDepartmentView{
  const setup=effectiveDispatchSetup(campaign);
  const career=dispatchCareerProgress(campaign);
- const referenceId=currentDispatchReference(campaign);
+ const referenceId=career?'us-police-polo-2020':currentDispatchReference(campaign);
  const reference=factionReference(referenceId);
  const context=dispatchReferenceContext(referenceId);
  const department=campaign.dispatchDepartment??initialDispatchDepartment();

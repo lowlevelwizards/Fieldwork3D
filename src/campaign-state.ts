@@ -205,7 +205,7 @@ export type CampaignState={
  dispatchDepartment?:DispatchDepartmentV1;
  /** D12: optional independent experience settings; missing preserves the original pilot. */
  dispatchSetup?:DispatchCampaignSetupV1;
- /** Staged CP profile; not issued by current creation. */
+ /** Explicit versioned patrol career; existing saves without it stay legacy. */
  dispatchCareerProfile?:DispatchPatrolProfile;
 };
 /** Site/architectural intel is distinct from actionable objective location intel.

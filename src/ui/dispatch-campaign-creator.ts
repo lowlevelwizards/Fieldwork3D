@@ -2,7 +2,7 @@
  * not separate game engines. No extra WebGL viewport or rendering loop.
  */
 import {DISPATCH_PRESETS,DISPATCH_PRESET_LABELS,DISPATCH_PRESET_DESCRIPTIONS,
- dispatchPresetDraft,createDispatchSetup,type DispatchCampaignDraft,
+ dispatchPresetDraft,createDispatchSetup,dispatchSetupCustomized,type DispatchCampaignDraft,
  type DispatchPreset} from '../dispatch-campaign-setup.ts';
 import {focusCampaignDetail} from './campaign/focused-detail.ts';
 import {dispatchCreationReview} from '../dispatch-campaign-review.ts';
@@ -76,7 +76,9 @@ export function renderDispatchCampaignCreator(root:HTMLElement,options:{
  const inventory=makeSelect('STARTING ARMORY',[
   ['issued','Issued squad equipment'],['all','Full basic weapon-class stock']
  ],fields);
- settings.append(fields);form.append(settings);
+ const tactical=el('input');tactical.type='checkbox';tactical.setAttribute('aria-label','Start with legacy tactical team');
+ const tacticalLabel=el('label');tacticalLabel.className='campaign-creator-field';tacticalLabel.append(tactical,el('span','Start with legacy tactical team (four officers, existing equipment rules)'));
+ settings.append(fields,tacticalLabel);form.append(settings);
  // Review the effective rule bundle, not the name of its original preset.
  const review=el('section');review.className='campaign-creator-review';
  review.setAttribute('aria-label','Campaign configuration review');
@@ -87,7 +89,7 @@ export function renderDispatchCampaignCreator(root:HTMLElement,options:{
  reviewDetails.append(el('summary','FULL RULE REVIEW'));
  const reviewRows=([
   ['STARTING UNIT','reference'],['SERVICE TIME','time'],
-  ['CATALOG & ACCESS','access'],['WEAPON ACCESS · STANDING 50','weaponAccess'],
+  ['CATALOG & ACCESS','access'],['WEAPON ACCESS','weaponAccess'],
   ['PROCUREMENT','procurement'],
   ['STARTING ARMORY','armory']
  ] as const).map(([label,key])=>{
@@ -110,7 +112,7 @@ export function renderDispatchCampaignCreator(root:HTMLElement,options:{
   saved.append(exportButton);form.insertBefore(saved,actions);
  }
  const selects=[appearance,time,scope,unlock,economy,inventory];
- const read=():DispatchCampaignDraft=>({
+ const readRules=():DispatchCampaignDraft=>({
   preset:chosenPreset(),referenceId:appearance.value as DispatchCampaignDraft['referenceId'],
   timeMode:time.value as DispatchCampaignDraft['timeMode'],
   equipmentScope:scope.value as DispatchCampaignDraft['equipmentScope'],
@@ -118,7 +120,9 @@ export function renderDispatchCampaignCreator(root:HTMLElement,options:{
   economy:economy.value as DispatchCampaignDraft['economy'],
   startingInventory:inventory.value as DispatchCampaignDraft['startingInventory']
  });
+ const read=():DispatchCampaignDraft=>{const rules=readRules();return rules.preset==='career'&&!dispatchSetupCustomized(rules)&&!tactical.checked?{...rules,patrolCareer:true}:rules;};
  const refresh=()=>{
+  const rules=readRules();const patrolCompatible=rules.preset==='career'&&!dispatchSetupCustomized(rules);tacticalLabel.hidden=!patrolCompatible;tactical.disabled=!patrolCompatible;
   const draft=read(),projection=dispatchCreationReview(draft);
   otherSummary.textContent=draft.preset==='career'?'OTHER CAMPAIGN EXPERIENCES':
    'OTHER CAMPAIGN EXPERIENCES · '+DISPATCH_PRESET_LABELS[draft.preset];
@@ -132,6 +136,7 @@ export function renderDispatchCampaignCreator(root:HTMLElement,options:{
   for(const row of reviewRows)row.value.textContent=projection[row.key];
  };
  const presetChanged=()=>{
+  tactical.checked=false;
   const draft=dispatchPresetDraft(chosenPreset());
   const vals=[draft.referenceId,draft.timeMode,draft.equipmentScope,
    draft.unlockMode,draft.economy,draft.startingInventory];
@@ -141,6 +146,7 @@ export function renderDispatchCampaignCreator(root:HTMLElement,options:{
  for(const input of presetInputs.values())
   input.addEventListener('change',presetChanged);
  for(const select of selects)select.addEventListener('change',refresh);
+ tactical.addEventListener('change',refresh);
  let submitting=false;
  form.addEventListener('submit',event=>{
   event.preventDefault();if(submitting)return;

@@ -46,7 +46,7 @@ function tiles(items:readonly UnlockTile[],visual:boolean){
  return list;
 }
 function action(label:string,run:()=>void){const b=node('button','',label);b.type='button';b.addEventListener('click',run);return b;}
-export function createCareerProgression(c:CampaignState,actions:{supply:()=>void;personnel:()=>void;cases:()=>void}){
+export function createCareerProgression(c:CampaignState,actions:{supply:()=>void;personnel:()=>void;cases:()=>void;paint?:()=>void}){
  const p=projectCareerProgression(c);if(!p)return null;
  const root=node('section','campaign-cp-progress');root.setAttribute('aria-label','Department career progression');
  const header=node('div','campaign-cp-header');header.append(node('small','','DEPARTMENT CAREER'),node('h2','',p.chapter.label),node('span','campaign-note',p.successful+' successful operations'));root.append(header);
@@ -58,7 +58,7 @@ export function createCareerProgression(c:CampaignState,actions:{supply:()=>void
   const m=p.nextMilestone,remaining=m.successful-p.successful;
   const bar=node('progress','campaign-cp-meter');bar.max=m.successful;bar.value=p.successful;bar.setAttribute('aria-label','Successful operations until '+m.label);
   root.append(node('small','campaign-cp-eyebrow','NEXT UNLOCK · '+remaining+' '+(remaining===1?'SUCCESS':'SUCCESSES')),node('h3','',m.label),bar);
-  const preview=node('details','campaign-cp-next-preview');preview.dataset.campaignDetail='career-next-preview';preview.append(node('summary','','PREVIEW UPCOMING EQUIPMENT'),tiles(m.tiles.slice(0,4),true));root.append(preview);
+  const preview=node('details','campaign-cp-next-preview');preview.dataset.campaignDetail='career-next-preview';preview.append(node('summary','','PREVIEW UPCOMING EQUIPMENT'),tiles(m.tiles.slice(0,4),true));preview.addEventListener('toggle',()=>{if(preview.open)actions.paint?.();});root.append(preview);
   if(m.tiles.length>4)preview.append(node('p','campaign-note','+'+(m.tiles.length-4)+' more choices in roadmap'));
  }else root.append(node('p','campaign-note','All career milestones authorized. Continue developing your department.'));
  if(p.latest.length){

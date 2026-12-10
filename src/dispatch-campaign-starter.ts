@@ -54,10 +54,16 @@ export function prepareDispatchOpening(campaign:CampaignState):CampaignState{
  return graphOpeningOffers(campaign);
 }
 
-/** Explicit integration entry point. Default creator is not switched until
- * campaign preparation/mission acceptance and browser regression pass. */
+/** Explicit saved patrol profile. Legacy creator calls remain compatible. */
 export function newDispatchPatrolCareer(seed:number):CampaignState{
  const setup=createDispatchSetup({preset:'career',referenceId:'us-swat-2015',
   timeMode:'fixed',equipmentScope:'department',unlockMode:'career',economy:'standard',startingInventory:'issued'});
  return enableCampaignGearEconomy(prepareDispatchOpening({...newCampaign(seed,createCampaignRules('dispatch'),'Dispatch Department Career',DISPATCH_PATROL_PROFILE),dispatchSetup:setup}));
+}
+
+/** The creator chooses this one entry point. Draft-only intent is not saved;
+ * the explicit versioned profile owns persistence and progression. */
+export function createDispatchCareerFromDraft(seed:number,draft:DispatchCampaignDraft):CampaignState{
+ createDispatchSetup(draft);
+ return draft.patrolCareer?newDispatchPatrolCareer(seed):enableCampaignGearEconomy(prepareDispatchOpening(newDispatchPilotCampaign(seed,draft)));
 }

@@ -2,7 +2,7 @@
  * A preset is only an initial bundle; edits never silently reset other axes.
  * No scene, calendar, agency records or campaign save is created here.
  */
-import {dispatchSetupDisplayLabel,validDispatchSetup,
+import {dispatchSetupDisplayLabel,validDispatchSetup,createDispatchSetup,
  type DispatchCampaignDraft} from './dispatch-campaign-setup.ts';
 import {STARTING_DISPATCH_STANDING} from './dispatch-department.ts';
 import {dispatchCatalogAccessReview}
@@ -14,6 +14,10 @@ export type DispatchCreationReview=Readonly<{
 }>;
 
 export function dispatchCreationReview(draft:DispatchCampaignDraft):DispatchCreationReview{
+ if(draft.patrolCareer){
+  let valid=false;try{createDispatchSetup(draft);valid=true;}catch{/* invalid draft */}
+  return Object.freeze({valid,title:'Department Career',reference:'Two patrol officers · navy cap, polo, soft vest and duty belt',time:'Permanent milestones earned through successful responses',access:'Service pistols and basic patrol equipment; specialist equipment unlocks over time',weaponAccess:'Glock 19 issued · no long guns · shotguns unlock after 3 successful operations',procurement:'300 CR starting funds · standard service ammunition and first aid supported',armory:'Two issued pistols · no spare long guns or specialist consumables',note:'Begin with small, low-risk assignments. Expand your team, equipment and mission scope as your department develops.',problem:valid?'':'Patrol progression requires the standard Department Career rules.'});
+ }
  const valid=validDispatchSetup({version:1,...draft});
  const reference= draft.referenceId==='us-swat-mp5-1995'?
   'US SWAT · 1995 MP5 reference':
