@@ -55,8 +55,7 @@ export function elbowCorridor(mode:Handling,side:-1|1,
   // down and slightly out—not a wing flapping backward behind the shoulder.
   if(mode==='short'&&side===1)
     return {x:4.05,y:-2.8,z:8.5+(flare-.74)*.35};
-  const forward=mode==='ready'||mode==='point'||mode==='ads'?1.45:0;
-  return {x:5+forward-tuck*.55+(side===-1?.15:0),
+  return {x:5-tuck*.55+(side===-1?.15:0),
     y:-7.5-1.2*tuck,z:side*(8.0-.55*tuck+flare)};
 }
 /** Soft anatomical preference shared by dynamic and fallback IK.

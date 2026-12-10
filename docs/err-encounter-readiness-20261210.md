@@ -39,3 +39,7 @@ Pistol-only issue with no presented firearm now uses the existing neutral manneq
 ## Production regression correction
 
 Deployment 48656846516 passed live-shot, incapacitation, AI observation and deterministic repeatability assertions but failed the exact combat digest. The cosmetic long-gun pose pass had shifted the shared physical stock and hand references, which also feed the simulation muzzle fit. Restore the last deployed stock and grip coordinates exactly; retain forward visual elbow guides. The original combat golden remains unchanged. Other visual/UI changes retained. Exact production validation pending.
+
+## User scope clarification
+
+Ready/aim extension applies only to sidearms. Restore shipped long-gun pose references and shared anatomical elbow corridors byte-for-byte to the last deployed ENGAGE hotfix (04e7665). Preserve sidearm extension, holstered rest, custody-specific animation and HUD changes. No golden test updates or waivers.
