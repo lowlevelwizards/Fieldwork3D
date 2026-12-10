@@ -125,7 +125,7 @@ import {rescueEscortSeparated,rescueFollowGoal} from './breach-civilian-mission.
 import {assessTacticalAction} from './breach-action-assessment.ts';
 import {CIVILIAN_VOICE_RANGE,civilianCommandEligible,civilianCommandRange,civilianVoiceCommand,civilianInteraction,type CivilianCommand} from './breach-civilian-context-selection.ts';
 import {PHYSICAL_CONTACT_PROFILES} from './breach-physical-contact-episode.ts';
-import {SUSPECT_CHALLENGE_RANGE,SUSPECT_ESCORT_VOICE_RANGE}
+import {SUSPECT_CHALLENGE_RANGE,SUSPECT_ESCORT_VOICE_RANGE,spokenChallengeClear}
  from './breach-suspect-compliance.ts';
 import {activeCombatant,captureTargetResolved} from './breach-suspect-operational-state.ts';
 import {captureVitalStatus,livingCaptureStatus,CAPTURE_VITAL_CHECK_SECONDS,
@@ -816,16 +816,14 @@ export function planSuspectChallenge(s:Session,id:string,targetId:string):boolea
  if(!a||!suspect||!canEdit(s)||a.health<=0||suspect.health<=0||
     suspect.surrendered||!team(s).some(observer=>inSight(observer,suspect,s)))
    return false;
- const speakNow=d(a.p,suspect.p)<=SUSPECT_CHALLENGE_RANGE&&
-   sweptBodyClear(a.p,suspect.p,s.doors,1.5,sessionWorldGeometry(s));
+ const speakNow=spokenChallengeClear(s,a.p,suspect.p);
  const from=speakNow?a.p:finalPoint(a);
  const range=d(from,suspect.p);
  if(!assessTacticalAction({
    action:'challenge-suspect',phase:'authoring',actorAvailable:true,
    targetAvailable:true,domainEligible:true,
    distance:range,maximumRange:SUSPECT_CHALLENGE_RANGE,
-   unobstructed:range<=SUSPECT_CHALLENGE_RANGE&&
-     sweptBodyClear(from,suspect.p,s.doors,1.5,sessionWorldGeometry(s))
+   unobstructed:spokenChallengeClear(s,from,suspect.p)
  }).allowed)return false;
  if(a.plan.some(n=>n.interaction==='challenge-suspect'&&n.objectId==='suspect:'+suspect.id)){
    notify(s,'CHALLENGE ALREADY QUEUED');return true;

@@ -30,7 +30,7 @@ import {canSecureRescuePerson} from './breach-civilian-mission.ts';
 import {CIVILIAN_VOICE_RANGE,civilianCommandEligible} from './breach-civilian-context-selection.ts';
 import {SUSPECT_CHALLENGE_RANGE,SUSPECT_CHALLENGE_SECONDS,
  SUSPECT_ESCORT_VOICE_RANGE,
- challengeSuspectDecision,commitSuspectSurrender,suspectMoraleContext} from './breach-suspect-compliance.ts';
+ challengeSuspectDecision,commitSuspectSurrender,suspectMoraleContext,spokenChallengeClear} from './breach-suspect-compliance.ts';
 import {canRelocateCover,coverPushDistance} from './breach-movable-cover.ts';
 import {coverTargetIndex} from './worldgen/site-object-identity.ts';
 import {sweptBodyClear} from './breach-navigation.ts';
@@ -179,10 +179,9 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
         actorAvailable:a.health>0,targetAvailable:suspect.health>0,
         domainEligible:!suspect.surrendered,distance:range,
         maximumRange:SUSPECT_CHALLENGE_RANGE,
-        unobstructed:range<=SUSPECT_CHALLENGE_RANGE&&
-          sweptBodyClear(a.p,suspect.p,s.doors,1.5,sessionWorldGeometry(s))
+        unobstructed:spokenChallengeClear(s,a.p,suspect.p)
       }).allowed){
-        failCurrentOrder(s,a,n,'SUSPECT NOT VISIBLE OR IN SPEAKING RANGE');
+        failCurrentOrder(s,a,n,'SUSPECT OUT OF VOICE REACH OR BEHIND BARRIER');
         return true;
       }
       // The explicit CHALLENGE first turns the speaker toward the known
@@ -203,7 +202,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
         failCurrentOrder(s,a,n,'SUSPECT NO LONGER ACTIVE');return true;
       }
       suspect.lastChallengeAt=s.seconds;
-      hear(s,a.p,100,'warning');
+      hear(s,a.p,SUSPECT_CHALLENGE_RANGE,'warning');
       notify(s,a.name+' CHALLENGED '+suspect.name);
       battleEvent(s,'interaction',a,a.p,a.name+' CHALLENGED '+suspect.name,
         {action:'suspect-challenge',targetId:suspect.id,contributorId:a.id});
