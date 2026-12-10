@@ -19,7 +19,7 @@ import {dropCivilianCustody} from './breach-civilian-transport.ts';
 import {advanceWaitOrder} from './breach-order-wait.ts';
 import {executeTacticalUtilityOrder,type UtilityOrderHooks}
  from './breach-order-utility.ts';
-import {beginOrder,completeOrder,rotate,aimHeading,
+import {beginOrder,completeOrder,rotate,aimHeading,authoredAttentionHeading,
  failCurrentOrder,clearCurrentOrderIssue} from './breach-order-lifecycle.ts';
 import {createEntryOrderHandler} from './breach-order-entry.ts';
 import {createMedicalOrderHandler} from './breach-order-medical.ts';
@@ -93,6 +93,7 @@ export function createOrderExecutor(port:OrderExecutionPort){
       visibleThreat=e;nearestDistance=distance;
     }
   }
+  if(authoredAttentionHeading(s,a)!==null)visibleThreat=undefined;
   if(profile)profile('threat-scan',performance.now()-threatStart);
   const orderStart=profile?performance.now():0;
   // One measured scope encloses every early return from authored-order
