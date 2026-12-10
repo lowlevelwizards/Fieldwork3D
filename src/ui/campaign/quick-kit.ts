@@ -246,7 +246,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   const accessories=node('details','campaign-kit-section');accessories.dataset.campaignDetail='kit-attachments:'+p.id;
   accessories.append(node('summary','','EDIT EQUIPPED ATTACHMENTS'));
   const mount=()=>{if(accessories.open&&!accessories.querySelector('.campaign-cp-attachments'))accessories.append(createAttachmentBrowser(c,p,{commit:(slot,id,buy)=>actions.equipAttachment?.(p.id,slot,id,buy),paint:actions.paintAssets}));};
-  accessories.addEventListener('toggle',mount);root.append(accessories);
+  accessories.addEventListener('toggle',()=>{if(accessories.open)mount();else accessories.querySelector('.campaign-cp-attachments')?.remove();});root.append(accessories);
  }
  if(primaryIssued&&actions.equipAttachment&&!fittedWeaponLight(p)&&!['utility-light','utility-ir'].includes(p.loadout.slots.utility)){
   const owned=equipCampaignWeaponAttachment(c,p.id,'light','light-compact');

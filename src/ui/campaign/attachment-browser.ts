@@ -45,7 +45,7 @@ export function createAttachmentBrowser(c:CampaignState,p:CampaignOperator,actio
  heading.append(node('strong','','EQUIPPED WEAPON · ATTACHMENTS'),node('small','','Choose a socket to compare compatible parts.'));
  root.append(heading,categories,cards);
  let slot=actions.initialSlot??'optic',generation=0;
- const valid=()=>root.isConnected&&(actions.current?.()??true);
+ const valid=()=>root.isConnected&&!root.closest('[hidden]')&&(actions.current?.()??true);
  const slots=WEAPON_ATTACHMENT_SLOTS.filter(s=>!(s==='stock'&&p.weaponConfiguration.build)&&Object.values(WEAPON_ATTACHMENTS).some(a=>a.slot===s&&a.id!==p.weaponConfiguration.slots[s]&&weaponAttachmentAllowed(p.weaponConfiguration,s,a.id)));
  if(!slots.length){root.append(node('p','campaign-note','No interchangeable accessories for this weapon.'));return root;}
  if(!slots.includes(slot))slot=slots[0]!;

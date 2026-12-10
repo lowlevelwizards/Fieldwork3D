@@ -1,3 +1,4 @@
+import {hasIssuedPrimary} from '../equipment-loadouts.ts';
 import {applyCampaignSecondaryRecipe} from '../equipment-campaign-quick-prep.ts';
 /** SU18/19: authorized command projection for actual mode states.
  * Campaign is never converted to a roster for mutation. */
@@ -59,7 +60,7 @@ function quickCommand(roster:RosterState,id:string,c:StudioCommand):RosterState|
 function campaignEquip(c:CampaignState,id:string,slot:LoadoutSlot,itemId:string):CampaignState|null{
  const m=c.operators.find(o=>o.id===id);if(!m)return null;
  if(slot==='primary'){
-  if(itemId==='catalog-current'||m.weaponConfiguration.build&&matchingFamilyPreset(m.weaponConfiguration.build)?.id===itemId)return c;
+  if(itemId==='catalog-current'||hasIssuedPrimary(m.loadout)&&m.weaponConfiguration.build&&matchingFamilyPreset(m.weaponConfiguration.build)?.id===itemId)return c;
   const issued=equipCampaignOwnedPreset(c,id,itemId);
   return issued===c?null:issued;
  }

@@ -900,7 +900,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   inventory:{...c.inventory,serializedWeapons:serials,...(recoveredShields?{shields:recoveredShields}:{})},
   supplies:{...c.supplies,flash:Math.max(0,(c.supplies.flash??4)-clampFlashUse(r.flashUsed))},
   activeContractId:null,
-  history:[...c.history,{...r,gains:gainedSkills,
+  history:[...c.history,{...r,dispatchGrants:undefined,gains:gainedSkills,
    ...(departmentCycle?{dispatchCareer:departmentCycle.receipt}:{}),
    ...(progression?{dispatchProgression:progression}:{})}].slice(-200),
   journal:[...c.journal,...r.events,...careerEvents].slice(-1000),

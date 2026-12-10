@@ -1212,14 +1212,18 @@ export class CampaignScreen{
     const pager=node('div','campaign-procurement-pager');
     let group=selected?.weapon??offerings[0]?.weapon??'carbine';
     let page=0;
+    let authorizedOnly=!!c.dispatchCareerProfile;
+    if(authorizedOnly&&!offerings.some(q=>q.weapon===group&&q.status!=='milestone-locked'))group=offerings.find(q=>q.status!=='milestone-locked')?.weapon??group;
     const draw=()=>{
      families.replaceChildren();choices.replaceChildren();pager.replaceChildren();
+     if(c.dispatchCareerProfile){const filter=button(authorizedOnly?'AUTHORIZED':'ALL MODELS',()=>{authorizedOnly=!authorizedOnly;page=0;draw();});filter.setAttribute('aria-label','Toggle authorized or all weapon models');filter.setAttribute('aria-pressed',String(authorizedOnly));families.append(filter);}
      const groups=[...new Set(offerings.map(q=>q.weapon))];
      for(const kind of groups){
       const tab=button(kind.toUpperCase(),()=>{group=kind;page=0;draw();});
       tab.setAttribute('aria-pressed',String(kind===group));families.append(tab);
      }
-     const list=offerings.filter(q=>q.weapon===group);
+     const list=offerings.filter(q=>q.weapon===group&&(!authorizedOnly||q.status!=='milestone-locked'));
+     if(!list.length)choices.append(node('p','campaign-note','No authorized models in this category. Switch to all models to see upcoming unlocks.'));
      const count=Math.max(1,Math.ceil(list.length/4));page=Math.min(page,count-1);
      for(const q of list.slice(page*4,page*4+4)){
       const item=button('',()=>{
@@ -1227,7 +1231,7 @@ export class CampaignScreen{
       },'campaign-procurement-choice');
       const model=node('span','campaign-procurement-choice-image');model.dataset.campaignAsset='weapon:'+q.presetId;
       model.setAttribute('aria-hidden','true');
-      item.append(model,node('strong','',q.name),node('small','',q.canPurchase?q.priceLabel:'RESTRICTED'));
+      item.append(model,node('strong','',q.name),node('small','',q.canPurchase?q.priceLabel:q.status==='milestone-locked'?q.authorization:'RESTRICTED'));
       item.setAttribute('aria-pressed',String(q.presetId===chooser.value));
       choices.append(item);
      }
@@ -1276,7 +1280,8 @@ export class CampaignScreen{
   if(recruitBlock||!c.dispatchCareerProfile)recruitment.append(recruit);
   if(isDispatchPilot(c)){
    const personnelDetail=node('details','campaign-personnel-reserve-route');
-   personnelDetail.append(node('summary','','RESERVES & RECRUITMENT · '+reserves.length),reserveRail,recruitment);
+   personnelDetail.dataset.campaignDetail='recruitment';
+    personnelDetail.append(node('summary','','RESERVES & RECRUITMENT · '+reserves.length),reserveRail,recruitment);
    focusCampaignDetail(personnelDetail,'RESERVES & RECRUITMENT');
    personnelDetail.addEventListener('toggle',()=>{if(personnelDetail.open)this.portraits.paint(this.root,c);});
    personnel.append(personnelDetail);
@@ -1857,7 +1862,11 @@ export class CampaignScreen{
    shift.append(node('div','campaign-duty-kicker','VERDIGRIS / DISPATCH · DAY '+c.day),
     node('h2','',duty!.title),node('p','campaign-note',duty!.detail));
    priority.append(shift);
-   const progressionPanel=createCareerProgression(c,{supply:()=>activateTab('logistics'),personnel:()=>activateTab('personnel'),cases:()=>activateTab('contracts')});
+   const openDepartmentRoute=(tab:'logistics'|'personnel',route:string)=>{
+    activateTab(tab);const entry=this.root.querySelector<HTMLDetailsElement>('details[data-campaign-detail="'+route+'"]');
+    if(entry&&!entry.open)entry.querySelector<HTMLElement>('summary')?.click();
+   };
+   const progressionPanel=createCareerProgression(c,{supply:()=>openDepartmentRoute('logistics','weapon-procurement'),personnel:()=>openDepartmentRoute('personnel','recruitment'),cases:()=>activateTab('contracts')});
    
    const team=node('section','campaign-readiness campaign-uxr-readiness');
    team.append(node('h2','','YOUR TEAM · '+operations.ready+'/'+c.squadIds.length+' READY'),
@@ -1880,7 +1889,7 @@ export class CampaignScreen{
     if(returned.standingDelta!==null)metric('DEPARTMENT STANDING',(returned.standingDelta>0?'+':'')+returned.standingDelta);
     if(returned.funding)metric('OPERATING SUPPORT','+'+returned.funding+' CR');
     if(metrics.childElementCount)update.append(metrics);
-    const reward=createCareerReward(c,()=>{closeReturn();activateTab('logistics');});if(reward)update.append(reward);
+    const reward=createCareerReward(c,()=>{closeReturn();openDepartmentRoute('logistics','weapon-procurement');});if(reward)update.append(reward);
     for(const lead of returned.discoveredLeads)update.append(node('p','campaign-note',lead.description));
     if(returned.recovering.length)update.append(node('h3','','PERSONNEL RECOVERY'));
     for(const person of returned.recovering){
