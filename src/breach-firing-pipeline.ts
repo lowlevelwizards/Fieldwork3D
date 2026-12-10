@@ -457,6 +457,14 @@ function updatePassiveWatchMicroAim(s:Session,a:TeamActor):void{
  a.aimSideTarget=clear(0)?0:
    chooseMicroAimOffset(a.aimSideOffset??0,clear).offset;
 }
+/** Passive weapon bearing follows the already-resolved body heading.
+ * The order/AI phase owns orientation, including a temporary visible-threat
+ * or hit override. Never read the hidden roster or turn the body here.
+ * Catch up slightly faster than the existing 6 rad/s body pivot so a
+ * two-handed carry cannot remain twisted toward an abandoned bearing. */
+function settlePassiveBearing(a:TeamActor,dt:number):void{
+ a.weaponYaw=approachAngle(a.weaponYaw,a.heading,dt*7.5);
+}
 /** Passive readiness remains useful under HOLD/RETURN orders; shot policy
  * stays authoritative and never grants a target or actual fire permission. */
 function settlePassiveAim(a:TeamActor,dt:number):void{
@@ -569,7 +577,7 @@ function fire(s:Session,a:TeamActor,dt:number){
   // Encounter actors cannot fire during their first perceptual reaction.
   // Infinity means they have not yet received evidence of a threat.
   if(a.side==='red'&&(a.encounterReactionUntil??0)>s.seconds){
-    a.aim=Math.max(0,a.aim-dt*2);return;
+    a.aim=Math.max(0,a.aim-dt*2);settlePassiveBearing(a,dt);return;
   }
   // Medical intervention occupies both hands; no free shots while treating.
   if(a.plan[0]?.kind==='treat'||a.treatmentActive){
@@ -602,24 +610,24 @@ function fire(s:Session,a:TeamActor,dt:number){
   // decisions originate in direct observations, not remembered targets.
   const doorReaction=a.side==='red'&&a.alert!=='retreat'&&
     (a.enemyDoorReaction?.until??0)>s.seconds?a.enemyDoorReaction:undefined;
-  if(doorReaction?.kind==='brace'){a.aim=0;return;}
+  if(doorReaction?.kind==='brace'){a.aim=0;settlePassiveBearing(a,dt);return;}
   const doorArea=doorReaction?.kind==='area'?doorReaction.point:null;
   if(a.side==='red'&&contactTactic(a.combatChoice,false).holdFire&&
      !(doorArea&&a.combatChoice==='hold')){
-    a.aim=Math.max(0,a.aim-dt*.25);return;
+    a.aim=Math.max(0,a.aim-dt*.25);settlePassiveBearing(a,dt);return;
   }
   if(a.side==='blue'){
     if(a.firePolicy==='hold'){
-      settlePassiveAim(a,dt);return;
+      settlePassiveAim(a,dt);settlePassiveBearing(a,dt);return;
     }
     if(a.firePolicy==='return'&&a.suppression<.10&&
       s.seconds-a.lastHitAt>3){
-      settlePassiveAim(a,dt);return;
+      settlePassiveAim(a,dt);settlePassiveBearing(a,dt);return;
     }
     if(a.firePolicy==='suppress'){
       // Area suppression requires a long-gun plan. Never fall back to an
       // invisible primary or fabricate pistol suppressive fire.
-      if(sidearm){settlePassiveAim(a,dt);return;}
+      if(sidearm){settlePassiveAim(a,dt);settlePassiveBearing(a,dt);return;}
       fireSuppression(s,a,dt);return;
     }
   }
@@ -720,7 +728,8 @@ function fire(s:Session,a:TeamActor,dt:number){
       a.clearLookBearing!==null&&a.clearLookBearing!==undefined&&
       Math.abs(angleDifference(a.heading,a.clearLookBearing))<.38?
       a.clearLookBearing:a.heading;
-    a.weaponYaw=approachAngle(a.weaponYaw,alternate,
+    if(!canPreferClearLook||alternate===a.heading)settlePassiveBearing(a,dt);
+    else a.weaponYaw=approachAngle(a.weaponYaw,alternate,
       dt*profile.turnSpeed*mods.turn);
     return;
   }
