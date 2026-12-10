@@ -1,7 +1,7 @@
 import {createCampaignVisualCatalog,type CampaignCatalogItem,type CatalogViewState} from './ui/campaign/visual-catalog.ts';
 import {careerEquipmentAuthorization} from './dispatch-career-equipment.ts';
 import {gearCareerAuthorization} from './campaign-gear-economy.ts';
-import {createCampaignWorkspaceRegistry,recordCampaignMeasure,type CampaignWorkspaceId} from './ui/campaign/workspace-lifecycle.ts';
+import {createCampaignWorkspaceRegistry,recordCampaignMeasure,campaignPerfEnabled,type CampaignWorkspaceId} from './ui/campaign/workspace-lifecycle.ts';
 import {createCampaignSectionSwitcher,campaignNavIcon} from './ui/campaign/section-switcher.ts';
 import {createCareerProgression,createCareerReward} from './ui/campaign/career-progression.ts';
 import {CAREER_CASE_BANDS} from './dispatch-career-case-band.ts';
@@ -173,7 +173,6 @@ export class CampaignScreen{
  private homeNavigate:((tab:CampaignWorkspaceId)=>void)|null=null;
  private selectedSquadOperatorId:string|null=null;
  private selectedCaseId:string|null=null;
- private caseScroll={root:0,grid:0};
  private readonly workspaceScroll=new Map<string,{root:number;grid:number}>();
  private readonly operatorSections=new Map<string,string>();
  private readonly kitOptionSections=new Map<string,string>();
@@ -521,6 +520,7 @@ export class CampaignScreen{
  /** A completed tactical return reveals career consequences once, not on cold resume. */
  showCareerDevelopments(c:CampaignState){
   if(!isDispatchPilot(c)||c.activeContractId||!c.history.length)return;
+  if(c.dispatchCareerProfile&&!this.root.hidden&&this.displayedCampaignId===c.id)this.homeNavigate?.('overview');
   const latest=this.root.querySelector<HTMLDetailsElement>('.campaign-duty-return');
   if(latest)latest.open=true;
  }
@@ -528,7 +528,7 @@ export class CampaignScreen{
   const renderStarted=performance.now();
   const sameCampaign=this.displayedCampaignId===c.id&&(!slot||slot===this.currentSlot);
   if(!sameCampaign){
-   this.displayedCampaignId=c.id;this.homeTab='overview';this.caseScroll={root:0,grid:0};
+   this.displayedCampaignId=c.id;this.homeTab='overview';
    this.workspaceScroll.clear();this.operatorSections.clear();this.kitOptionSections.clear();
    Object.assign(this.armoryCatalogState,{filter:'available',query:'',category:'all',page:0,selected:''});this.careerWorkspace='progression';this.caseFilter='all';
    this.selectedSquadOperatorId=null;this.selectedCaseId=null;
@@ -541,11 +541,12 @@ export class CampaignScreen{
   }
   // Preserve the user's place when a purchase or treatment refreshes this view.
   // Opening the campaign from a menu, briefing or loadout still starts at the top.
-  const wasInOperations=!this.root.hidden&&
+  const wasInOperations=sameCampaign&&!this.root.hidden&&
    !!this.root.querySelector('.campaign-tabs');
   const restoreScroll=wasInOperations?this.root.scrollTop:0;
   const restoreGrid=wasInOperations?this.root.querySelector<HTMLElement>('.campaign-grid')?.scrollTop??0:0;
-   if(wasInOperations&&this.homeTab==='contracts')this.caseScroll={root:restoreScroll,grid:this.root.querySelector<HTMLElement>('.campaign-grid')?.scrollTop??0};
+  const priorWorkspace=this.root.querySelector<HTMLElement>('.campaign-tab[aria-selected="true"]')?.id.slice('campaign-tab-'.length);
+  if(wasInOperations&&priorWorkspace)this.workspaceScroll.set(priorWorkspace,{root:restoreScroll,grid:restoreGrid});
   // Capture open, keyed disclosures before the DOM is replaced. This is UI
   // state only: supply, squad and treatment actions never mutate the save.
   const previousWorkspaceDetails=wasInOperations?
@@ -1087,7 +1088,7 @@ export class CampaignScreen{
    if(existing?.dataset.operatorId===id)return;
    const p=activeOperators.find(o=>o.id===id);if(!p)return;
    const started=performance.now();roster.replaceChildren(buildOperatorCard(p));
-   recordCampaignMeasure('mount:operator',performance.now()-started,roster.querySelectorAll('*').length);
+   if(campaignPerfEnabled())recordCampaignMeasure('mount:operator',performance.now()-started,roster.querySelectorAll('*').length);
   };
   if(c.dispatchCareerProfile){if(selectedId)mountInspector(selectedId);}
   else for(const p of activeOperators)roster.append(buildOperatorCard(p));
@@ -1479,7 +1480,7 @@ export class CampaignScreen{
      const caseSummary=node('p','campaign-contract-board-summary',sorted.length+' OPEN · INTEL '+campaignIntelBalance(c));
      caseSummary.setAttribute('aria-live','polite');
      if(c.dispatchCareerProfile){
-      const filters=node('div','campaign-catalog-filters');filters.setAttribute('aria-label','Filter assignments');
+      const filters=node('div','campaign-catalog-filters');filters.dataset.layout='segments';filters.setAttribute('role','group');filters.setAttribute('aria-label','Filter assignments');
       const choices=[['all','All'],['urgent','Urgent'],['scheduled','Scheduled'],['related','Linked']] as const;
       const draw=()=>{let count=0;pages.forEach((page,i)=>{const k=sorted[i];const visible=this.caseFilter==='all'||this.caseFilter==='urgent'&&(k.responseTiming==='immediate'||k.responseTiming==='urgent'||k.deadline<=c.day+1)&&!responseIsDeferred(k,c.day)||this.caseFilter==='scheduled'&&responseIsDeferred(k,c.day)||this.caseFilter==='related'&&!!k.followUpOf;page.hidden=!visible;if(visible)count++;});caseSummary.textContent=count+' of '+sorted.length+' assignments · '+campaignIntelBalance(c)+' evidence';for(const b of filters.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.filter===this.caseFilter));};
       for(const [id,label] of choices){const b=button(label,()=>{this.caseFilter=id;draw();});b.dataset.filter=id;filters.append(b);}browser.append(filters);draw();
@@ -2136,8 +2137,7 @@ export class CampaignScreen{
    const started=performance.now();
    if(this.homeTab===tab)return;
    this.workspaceScroll.set(this.homeTab,{root:this.root.scrollTop,grid:grid.scrollTop});
-   if(this.homeTab==='contracts')this.caseScroll={root:this.root.scrollTop,grid:grid.scrollTop};
-   this.homeTab=tab;
+   this.homeTab=tab;main.dataset.campaignWorkspace=tab;
    if(dispatchHQ)screenTitle.textContent=dispatchTitles[tab];
    registry.activate(tab);
    for(const trigger of nav.querySelectorAll<HTMLButtonElement>('.campaign-tab')){
@@ -2145,7 +2145,7 @@ export class CampaignScreen{
     trigger.setAttribute('aria-selected',String(selected));
     trigger.tabIndex=selected?0:-1;
    }
-   const scroll=this.workspaceScroll.get(tab)??(tab==='contracts'?this.caseScroll:{root:0,grid:0});
+   const scroll=this.workspaceScroll.get(tab)??{root:0,grid:0};
    this.root.scrollTop=scroll.root;grid.scrollTop=scroll.grid;
    this.portraits.paint(this.root,c);
    recordCampaignMeasure('navigate:'+tab,performance.now()-started);
@@ -2205,6 +2205,7 @@ export class CampaignScreen{
   if(!retainedShell)this.root.append(main);
   // Preserve legacy eager layout while migrating Department Career only.
   if(!c.dispatchCareerProfile)for(const id of ['personnel','contracts','chronicle','overview','logistics'] as const)registry.ensure(id);
+  main.dataset.campaignWorkspace=this.homeTab;
   registry.activate(this.homeTab);
   this.portraits.paint(this.root,c);
   // The same disclosure identities survive in-place rerenders. Native details
@@ -2216,8 +2217,8 @@ export class CampaignScreen{
     detail.open=visibleRoute&&openWorkspaceDetails.has(detail.dataset.campaignDetail??'');
    }
   }
-  if(this.homeTab==='contracts'){this.root.scrollTop=this.caseScroll.root;grid.scrollTop=this.caseScroll.grid;}
-   else if(wasInOperations){if(restoreScroll>0)this.root.scrollTop=restoreScroll;grid.scrollTop=restoreGrid;}
+  const restoredScroll=wasInOperations?this.workspaceScroll.get(this.homeTab):undefined;
+  this.root.scrollTop=restoredScroll?.root??0;grid.scrollTop=restoredScroll?.grid??0;
   // Purchases, treatment and assignments rebuild this view. Return keyboard
   // focus to the same named control without jumping the saved scroll position.
   if(focusedLabel){
@@ -2227,7 +2228,7 @@ export class CampaignScreen{
    (restored??nav.querySelector<HTMLElement>('[aria-selected="true"]'))
     ?.focus({preventScroll:true});
   }
-  recordCampaignMeasure('home',performance.now()-renderStarted,main.querySelectorAll('*').length);
+  if(campaignPerfEnabled())recordCampaignMeasure('home',performance.now()-renderStarted,main.querySelectorAll('*').length);
  }
  private armory(c:CampaignState,id:string){
  const issued=c.operators.find(o=>o.id===id);
