@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {teammateAheadForHandling,teammateAheadProjectedOffset}
+import {teammateAheadForHandling,teammateAheadProjectedOffset,sameStackDoor}
  from '../src/breach-handling-context.ts';
 
 const scene=readFileSync(new URL('../src/breach-3d.ts',import.meta.url),'utf8');
@@ -101,7 +101,7 @@ test('scene has exactly one teammate pass per posed operator; PERF remains opt-i
  assert.match(block,/:s\.operators;/);
  assert.match(block,/if\(peer===actor\|\|peer\.side!==actor\.side\|\|peer\.health<=0\)continue/);
  assert.match(block,/teammateAheadProjectedOffset\(/);
- assert.match(block,/stackX\*stackX\+stackY\*stackY<40\*40/);
+ assert.match(block,/sameStackDoor\(stackDoor,peerOrder\)/);
  assert.match(block,/safetyX\*safetyX\+safetyY\*safetyY<90\*90/);
  assert.match(block,/nearbyAllies\.push\(safetyBodyFor\(peer\)\)/);
  assert.doesNotMatch(block,/teammateAheadForHandling\(/);
@@ -112,4 +112,12 @@ test('scene has exactly one teammate pass per posed operator; PERF remains opt-i
  assert.match(loop,/intervalE6\.allyContextMs\+=actorCost\?\.allyContextMs\?\?0/);
  assert.match(scene,/withinContactPrewarmBudget\(true,coldPrewarmBuilt\)/);
  assert.match(scene,/composeFogLayers\(this\.fogContext,this\.fogMemoryContext,s,/);
+});
+
+test('rear stack requires an authored shared door, not just nearby allies',()=>{
+ assert.equal(sameStackDoor('door-a',{kind:'move',stackDoorId:'door-a'}),true);
+ assert.equal(sameStackDoor('door-a',{kind:'door',doorId:'door-a'}),true);
+ assert.equal(sameStackDoor('door-a',{kind:'move',stackDoorId:'door-b'}),false);
+ assert.equal(sameStackDoor('door-a',{kind:'move'}),false);
+ assert.equal(sameStackDoor(undefined,{kind:'door',doorId:'door-a'}),false);
 });

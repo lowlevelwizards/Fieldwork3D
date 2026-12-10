@@ -194,7 +194,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
       if(a.actionTimer<SUSPECT_CHALLENGE_SECONDS)return true;
       const decision=challengeSuspectDecision(suspect,s.seconds,
         suspectMoraleContext(s,suspect,(from,to)=>
-          sweptBodyClear(from,to,s.doors,1.5,sessionWorldGeometry(s)),s.operators,a));
+          (to===a.p?spokenChallengeClear(s,from,to):sweptBodyClear(from,to,s.doors,1.5,sessionWorldGeometry(s))),s.operators,a));
       if(decision==='cooldown'){
         failCurrentOrder(s,a,n,'SUSPECT WAS RECENTLY CHALLENGED');return true;
       }

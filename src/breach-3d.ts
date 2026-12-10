@@ -124,7 +124,7 @@ import {pixelOverlay,type PixelOverlay} from './rendering/pixel-overlays.ts';
 import {roofShouldShow} from './worldgen/roof-cutaways.ts';
 import {W,H,WALLS,doorCenter,doorLeafSegment,activeSite,type Pt,type Segment} from './breach-core.ts';
 import {weaponClearance} from './breach-weapon-clearance.ts';
-import {handlingIntentForMovement,teammateAheadProjectedOffset}
+import {handlingIntentForMovement,teammateAheadProjectedOffset,sameStackDoor}
   from './breach-handling-context.ts';
 import {resolveWeaponAssembly} from './equipment-weapon-assemblies.ts';
 import {visibleLightEmitting,infraredLightEmitting} from './equipment-weapon-light-operations.ts';
@@ -2892,7 +2892,7 @@ export class TacticalScene3D{
       const presentationAim=activeAim?actor.aim:0;
       // Only remembered or currently disclosed door geometry contributes.
       const fx=Math.cos(actor.weaponYaw),fy=Math.sin(actor.weaponYaw);
-      const doorAhead=actor.side==='blue'&&s.doors.some(door=>{
+      const doorAhead=!activeAim&&actor.side==='blue'&&s.doors.some(door=>{
         if(!s.intel.doorMemory.has(door.id))return false;
         const x=(door.a.x+door.b.x)/2-actor.p.x,y=(door.a.y+door.b.y)/2-actor.p.y;
         const forward=x*fx+y*fy;
@@ -2933,7 +2933,7 @@ export class TacticalScene3D{
         if(teammateAheadProjectedOffset(stackX,stackY,facingX,facingY)){
           actuallyAhead=true;
           const peerOrder=peer.plan[0];
-          if(stackDoor&&(peerOrder?.stackDoorId===stackDoor||peerOrder?.doorId===stackDoor))rearStack=true;
+          if(sameStackDoor(stackDoor,peerOrder))rearStack=true;
         }
         const safetyX=peer.p.x-drawActor.x;
         const safetyY=peer.p.y-drawActor.z;

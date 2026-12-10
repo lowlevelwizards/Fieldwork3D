@@ -7,6 +7,10 @@ export type HandlingOrder={
  kind:string;moveMode?:string;stackDoorId?:string;
  entryDoorId?:string;doorId?:string;
 };
+/** A rear-stack posture requires a real shared authored doorway. */
+export function sameStackDoor(door:string|undefined,peer?:HandlingOrder|null):boolean{
+ return !!door&&(peer?.stackDoorId===door||peer?.doorId===door);
+}
 export type HandlingContext={
  order?:HandlingOrder|null;
  running:boolean;squeezing:boolean;traversing:boolean;

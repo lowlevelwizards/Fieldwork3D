@@ -40,7 +40,7 @@ export function suspectMoraleContext(s:Session,target:TeamActor,
    if(other.side!=='blue'||!activeCombatant(other))continue;
    const perceived=confirmedSight(target.awareness.visualProgress[other.id]??0);
    if(!perceived&&other!==speaker)continue;
-   if(other!==speaker&&!clear(target.p,other.p))continue;
+   if(!clear(target.p,other.p))continue;
    visible++;
    closeEncounter ||= Math.hypot(other.p.x-target.p.x,other.p.y-target.p.y)<50;
    const aligned=Math.abs(angleDifference(other.weaponYaw,targetAngle(other.p,target.p)))<.65;
