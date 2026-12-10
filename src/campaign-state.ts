@@ -1735,3 +1735,15 @@ export function setCampaignWardrobe(c:CampaignState,id:string,
    currentDispatchReference(c)))return c;
  return {...c,operators:c.operators.map(x=>x.id===id?{...x,wardrobe}:x)};
 }
+
+/** Recruit and assign as one transaction. A failed assignment never charges
+ * funds, creates an orphaned recruit or mutates the original roster. */
+export function recruitAndAssignDeploymentMember(c:CampaignState):CampaignState{
+ if(c.rules?.template!=='dispatch'||c.activeContractId||c.squadIds.length>=MAX_DEPLOYMENT_SIZE)return c;
+ const hired=hireRecruit(c);
+ if(hired===c)return c;
+ const member=hired.operators.at(-1);
+ if(!member)return c;
+ const assigned=assignOperatorToSlot(hired,c.squadIds.length,member.id);
+ return assigned===hired?c:assigned;
+}
