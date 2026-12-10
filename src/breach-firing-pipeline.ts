@@ -728,8 +728,7 @@ function fire(s:Session,a:TeamActor,dt:number){
       a.clearLookBearing!==null&&a.clearLookBearing!==undefined&&
       Math.abs(angleDifference(a.heading,a.clearLookBearing))<.38?
       a.clearLookBearing:a.heading;
-    if(!canPreferClearLook||alternate===a.heading)settlePassiveBearing(a,dt);
-    else a.weaponYaw=approachAngle(a.weaponYaw,alternate,
+    a.weaponYaw=approachAngle(a.weaponYaw,alternate,
       dt*profile.turnSpeed*mods.turn);
     return;
   }
