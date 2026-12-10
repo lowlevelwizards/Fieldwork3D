@@ -8,7 +8,7 @@ export type ContextOptions={door:boolean;node:boolean;flashRemaining:number;smok
   reserve:number;magazine:number;doorOpen?:boolean;doorPartial?:boolean;
   doorLatchBroken?:boolean;doorKickable?:boolean;
   formationEditable?:boolean;stackFormation?:StackFormation;
-  primaryIssued?:boolean;secondaryIssued?:boolean;secondaryHand?:'primary'|'secondary';
+  primaryIssued?:boolean;secondaryIssued?:boolean;secondaryHand?:import('../secondary-switching.ts').WeaponHand;
   secondaryReloadAvailable?:boolean;
   nodeKind?:string;nodeMoveMode?:string;aimLabel?:string;nodeFirePolicy?:string;
   watchActive?:boolean;
@@ -147,10 +147,10 @@ export function contextActionChoices(o:ContextOptions):ContextAction[]{
       {id:'ctxCarryCivilian',label:'CARRY',group:'primary' as const,
        title:'Pick up and carry; use ordinary movement until SET DOWN'}
     ]:[]),
-    ...(o.secondaryIssued&&o.primaryIssued!==false?[{id:'ctxSwitchWeapon',group:'advanced' as const,
-      label:o.secondaryHand==='secondary'?'SWITCH TO PRIMARY':'DRAW SIDEARM',
+    ...(o.secondaryIssued?[{id:'ctxSwitchWeapon',group:o.primaryIssued===false?'state' as const:'advanced' as const,
+      label:o.secondaryHand==='secondary'?(o.primaryIssued===false?'HOLSTER SIDEARM':'SWITCH TO PRIMARY'):'DRAW SIDEARM',
       title:o.secondaryHand==='secondary'?
-        'Plan return to primary at this waypoint':
+        (o.primaryIssued===false?'Plan holstering the issued pistol':'Plan return to primary at this waypoint'):
         'Plan drawing the actual issued pistol at this waypoint'}]:[]),
     {id:'ctxFlash',label:'FLASH ×'+o.flashRemaining,group:'advanced',
       disabled:o.flashRemaining<=0,title:o.flashRemaining>0?'Choose a flash target':'No unqueued flash allowance for selected operator'},
@@ -167,9 +167,9 @@ export function contextActionChoices(o:ContextOptions):ContextAction[]{
     {id:'ctxPace',label:o.pace.toUpperCase(),group:'state',
       pressed:o.pace==='run',title:'Toggle walk and run'},
     {id:'ctxReload',label:'RELOAD',group:'state',
-      disabled:o.secondaryHand==='secondary'?
-        !o.secondaryReloadAvailable:o.reserve<=0,
-      title:o.secondaryHand==='secondary'?
+      disabled:o.secondaryHand==='holstered'||(o.secondaryHand==='secondary'?
+        !o.secondaryReloadAvailable:o.reserve<=0),
+      title:o.secondaryHand==='holstered'?'Draw sidearm before reloading':o.secondaryHand==='secondary'?
         o.secondaryReloadAvailable?'Reload from an issued accessible pistol magazine':
         'No accessible pistol magazine with more rounds':
         o.reserve<=0?'No reserve ammunition':'Queue a reload'},

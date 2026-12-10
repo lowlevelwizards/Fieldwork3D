@@ -7,6 +7,7 @@ import type {TeamActor} from './breach-game.ts';
 import {WEAPONS} from './breach-combat.ts';
 import {liveMagazineCapacity} from './arsenal/live-magazine-capacity.ts';
 import {SECONDARY_CAPACITY} from './secondary-equipment.ts';
+import {hasIssuedPrimary} from './equipment-loadouts.ts';
 import type {WeaponHand} from './secondary-switching.ts';
 
 export type ActiveAmmoReadout=Readonly<{
@@ -17,7 +18,8 @@ const clamp=(v:number)=>Math.max(0,Math.min(1,Number.isFinite(v)?v:0));
 export function tacticalActiveAmmo(a:TeamActor,
  projected?:WeaponHand):ActiveAmmoReadout{
  const selected=projected??((a.secondarySwitch?.fraction??0)>=.5?
-   'secondary':'primary');
+   'secondary':hasIssuedPrimary(a.equipment)?'primary':'holstered');
+ if(selected==='holstered')return {hand:'holstered',label:'HOLSTERED',loaded:0,capacity:0,reserve:0,spareMagazines:0,reloading:false,reloadProgress:0};
  const kit=selected==='secondary'&&a.equipment?.secondary?.weapon?
    a.equipment.secondary:null;
  if(kit){

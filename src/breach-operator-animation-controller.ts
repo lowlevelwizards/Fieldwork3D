@@ -1718,7 +1718,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     if(!transportStow&&secondaryTarget&&secondaryTarget.weight>0){
       let shoulder=shoulderFor(i);
       const actualSource=coupled?.arms??coordinatedDynamic?.arms;
-      const source=switchingSlung&&retention?(i===0?retention.left:retention.right):
+      const source=!hasIssuedPrimary(p.equipment)?P(3,-8.6,sign*9):
+        switchingSlung&&retention?(i===0?retention.left:retention.right):
         actualSource?actualSource[i].effector:i===0?fit.support:fit.primary;
       const target=i===0?secondaryTarget.support:secondaryTarget.firing;
       const requested=source.clone().lerp(P(target.x,target.y,target.z),

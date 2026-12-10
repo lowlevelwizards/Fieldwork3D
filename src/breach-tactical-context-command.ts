@@ -25,6 +25,7 @@ import {nearestContextCivilian} from './breach-civilian-context-selection.ts';
 import {nearestSuspectContext,type SuspectCommand} from './breach-personnel-context.ts';
 import {spokenChallengeClear} from './breach-suspect-compliance.ts';
 import {medicalTreatmentChoices} from './breach-medical-target-choices.ts';
+import {hasIssuedPrimary} from './equipment-loadouts.ts';
 import {plannedSecondaryHand} from './secondary-switching.ts';
 import {selectedDoorStackFormation,cycleDoorStackFormation}
  from './breach-stack-formation-selection.ts';
@@ -236,7 +237,7 @@ export function dispatchTacticalContextCommand(input:{
   }
   case 'ctxSwitchWeapon':{
    const active=plannedSecondaryHand(a.secondarySwitch,a.plan,node?.id);
-   const next=active==='primary'?'secondary':'primary';
+   const next=active==='secondary'?(hasIssuedPrimary(a.equipment)?'primary':'holstered'):'secondary';
    return finish(planSwitchWeaponAt(state,selected,next,node?.id),
      next==='secondary'?'NO ISSUED PISTOL TO DRAW':'HOLSTER ORDER UNAVAILABLE');
   }

@@ -22,3 +22,26 @@ test('CP1 tactical issue has only a pistol and cannot create a grounded long gun
  assert.equal(s.droppedFirearms.length,count);
  assert.equal(carriedEquipmentSummary(a.equipment,undefined,{magazine:12,reserve:36,spareMagazines:[]}).primaryRounds,0);
 });
+
+import {initialSecondarySwitch,requestSecondarySwitch,advanceSecondarySwitch,secondarySwitchSettled} from '../src/secondary-switching.ts';
+import {contextActionChoices} from '../src/ui/context-actions.ts';
+import {tacticalActiveAmmo} from '../src/tactical-active-ammo.ts';
+test('ERR patrol pistol can be holstered and drawn with existing switch motor and no primary',()=>{
+ const s=newSession(),a=team(s)[0],kit=prepareDispatchPatrolKit(a.id);
+ applyPatrolDeploymentInventory(a,{id:a.id,...kit});
+ const pistol=a.equipment.secondary;
+ assert.equal(planSwitchWeaponAt(s,a.id,'holstered'),true);
+ let sw=requestSecondarySwitch(a.secondarySwitch,'holstered',pistol,true,false).state;
+ for(let i=0;i<45;i++)sw=advanceSecondarySwitch(sw,1/60,pistol,true,false);
+ assert.deepEqual(sw,initialSecondarySwitch(false,true));assert.equal(secondarySwitchSettled(sw),true);
+ a.secondarySwitch=sw;
+ assert.equal(tacticalActiveAmmo(a).label,'HOLSTERED');
+ assert.equal(planSwitchWeaponAt(s,a.id,'secondary'),true);
+ sw=requestSecondarySwitch(sw,'secondary',pistol,true,false).state;
+ for(let i=0;i<45;i++)sw=advanceSecondarySwitch(sw,1/60,pistol,true,false);
+ assert.deepEqual(sw,initialSecondarySwitch(false));
+ assert.equal(a.magazine,0);assert.equal(a.equipment.secondary,pistol);
+ const base={door:false,node:false,flashRemaining:0,posture:'stand',pace:'walk',firePolicy:'return',reserve:0,magazine:0,primaryIssued:false,secondaryIssued:true};
+ assert.equal(contextActionChoices({...base,secondaryHand:'secondary'}).find(x=>x.id==='ctxSwitchWeapon')?.label,'HOLSTER SIDEARM');
+ assert.equal(contextActionChoices({...base,secondaryHand:'holstered'}).find(x=>x.id==='ctxSwitchWeapon')?.label,'DRAW SIDEARM');
+});
