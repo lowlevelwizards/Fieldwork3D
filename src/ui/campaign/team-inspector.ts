@@ -13,7 +13,7 @@ import {projectOperatorCondition,projectCareerTeam} from './team-summary.ts';
 import {operatorPortrait} from './team-assignment.ts';
 
 export type TeamInspectorActions={
- handlers:CampaignHandlers;paint:()=>void;openLoadout:(id:string)=>void;changeSlot:(slot:number)=>void;
+ handlers:CampaignHandlers;paint:(scope?:HTMLElement)=>void;openLoadout:(id:string)=>void;changeSlot:(slot:number)=>void;
  sections:Map<string,string>;kitSections:Map<string,string>;
 };
 export function createCareerOperatorInspector(c:CampaignState,p:CampaignOperator,a:TeamInspectorActions){
