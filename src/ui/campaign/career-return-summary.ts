@@ -37,5 +37,5 @@ export function projectCareerReturn(c:CampaignState){
    recovery:!!k.recoveryOperatorId})),
   calendarEvents:(c.responseCalendar??[]).filter(e=>e.day===report.day+1&&e.kind==='missed'),
   funding:report.dispatchCareer?.operatingSupport??null,
-  ...(c.dispatchCareerProfile?{progression:dispatchCareerProgress(c),newMilestones:DISPATCH_CAREER_MILESTONES.filter(m=>report.dispatchProgression?.milestones.includes(m.id))}:{})};
+  ...(c.dispatchCareerProfile?{progression:dispatchCareerProgress(c),deliveredGrants:report.dispatchGrants??null,newMilestones:DISPATCH_CAREER_MILESTONES.filter(m=>report.dispatchProgression?.milestones.includes(m.id))}:{})};
 }

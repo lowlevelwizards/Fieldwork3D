@@ -1,7 +1,7 @@
 import {CAREER_CASE_BANDS,careerCaseBandForSuccess} from './dispatch-career-case-band.ts';
 import {careerOfferBand,shapeIndependentCareerOffer,withCareerCaseBand} from './dispatch-career-case-policy.ts';
 import {careerEquipmentAllowed,careerFieldAllowed,validCareerEquipmentInventory} from './dispatch-career-equipment.ts';
-import {applyCareerMilestoneGrants} from './dispatch-career-grants.ts';
+import {applyCareerMilestoneGrants,validCareerGrantReceipt,type CareerGrant} from './dispatch-career-grants.ts';
 import {classifyIndependentResponse,validResponseSchedule,validResponseCalendar,responseIsActionable,expireDispatchResponses,type ResponseCalendarEvent} from './dispatch-response-calendar.ts';
 import {canDeployPersonnel,validPersonnelAftercare,updatedAftercare,advancePersonnelRecovery,dutyTransitionEvents,followUpAvailable,rosterCapacity,campaignDeploymentCapacity,progressionRecruitCost,type PersonnelAftercare} from './campaign-personnel-readiness.ts';
 import {settleGearExchange,validGearEconomy,type CampaignGearEconomy} from './campaign-gear-economy.ts';
@@ -173,6 +173,7 @@ export type CampaignReport={
  /** D11: Dispatch-only standing and operating-support receipt. */
  dispatchCareer?:DispatchCareerReceiptV1;
  dispatchProgression?:DispatchProgressionReceipt;
+ dispatchGrants?:CareerGrant[];
  stabilizedIds?:string[];criticalIds?:string[];evacuatedIds?:string[];
  medicalRemaining?:Record<string,FieldMedicalSupplies>;
  secondaryRemaining?:Record<string,SecondaryEquipment>;
@@ -451,6 +452,7 @@ export function readCampaign(raw:string|null):CampaignState|null{
   for(const report of c.history){
    if(!report||typeof report!=='object')return null;
    const teamLimit=parsedRules?.template==='dispatch'?MAX_DEPLOYMENT_SIZE:4;
+   if(report.dispatchGrants!==undefined&&(!c.dispatchCareerProfile||!validCareerGrantReceipt(report.dispatchGrants,report.dispatchProgression)))return null;
    if(report.dispatchProgression!==undefined&&(!c.dispatchCareerProfile||!validDispatchProgressionReceipt(report.dispatchProgression)||report.dispatchProgression.successfulAfter>(c.dispatchDepartment?.successful??0)||(report.outcome!=='success'&&report.dispatchProgression.successfulAfter!==report.dispatchProgression.successfulBefore)))return null;
    if(report.recoveredEvidence!==undefined&&(!Array.isArray(report.recoveredEvidence)||
     report.recoveredEvidence.length>7||!report.recoveredEvidence.every(validRecoveredIntelReceipt)||

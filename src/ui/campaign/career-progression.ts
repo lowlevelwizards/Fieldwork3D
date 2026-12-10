@@ -1,0 +1,90 @@
+/** Read-only campaign projection: no duplicate progression counter or inventory. */
+import type {CampaignState} from '../../campaign-state.ts';
+import {dispatchCareerProgress,DISPATCH_CAREER_MILESTONES,DISPATCH_CAREER_CHAPTERS,type DispatchCareerMilestoneId} from '../../dispatch-career-profile.ts';
+import {CAREER_EQUIPMENT_LADDER} from '../../dispatch-career-equipment.ts';
+import {careerMilestoneGrants,type CareerGrant} from '../../dispatch-career-grants.ts';
+import {familyPreset} from '../../equipment-weapon-families.ts';
+import {itemDefinition} from '../../equipment-catalog.ts';
+import {WEAPON_ATTACHMENTS} from '../../equipment-weapon-assemblies.ts';
+import {GLOCK_APPEARANCE_REFERENCES} from '../../weapons/geometry/glock-family-silhouettes.ts';
+import {FIELD_ITEMS,type FieldItemId} from '../../equipment-field-inventory.ts';
+import {gearName} from '../../campaign-gear-economy.ts';
+import {campaignRecruitBlock,campaignRecruitCost} from '../../campaign-state.ts';
+import {uiNode as node} from '../dom-elements.ts';
+export type UnlockTile={id:string;label:string;asset?:string;category:string};
+export function careerUnlockTiles(at:number):UnlockTile[]{
+ const row=CAREER_EQUIPMENT_LADDER.find(r=>r.at===at);if(!row)return [];
+ return [
+  ...(row.weapons??[]).flatMap(id=>{const m=familyPreset(id);return m?[{id,label:m.name,asset:'weapon:'+id,category:'Weapon'}]:[];}),
+  ...(row.sidearms??[]).flatMap(id=>{const m=GLOCK_APPEARANCE_REFERENCES.find(x=>x.id===id);return m?[{id,label:m.name,asset:'sidearm:'+id,category:'Sidearm'}]:[];}),
+  ...(row.equipment??[]).filter(id=>!id.startsWith('primary-')&&!id.endsWith('-none')).flatMap(id=>{const m=itemDefinition(id);return m?[{id,label:m.name,asset:'gear:'+id,category:'Equipment'}]:[];}),
+  ...(row.attachments??[]).flatMap(id=>WEAPON_ATTACHMENTS[id]?[{id,label:WEAPON_ATTACHMENTS[id].name,category:'Accessory'}]:[]),
+  ...(row.field??[]).flatMap(id=>FIELD_ITEMS[id as FieldItemId]?[{id,label:FIELD_ITEMS[id as FieldItemId].name,category:'Supply'}]:[]),
+  ...(row.shield?[{id:'shield',label:'Handheld protection',category:'Equipment'}]:[]),
+  ...(row.nvg??[]).map(id=>({id:'nvg:'+id,label:gearName('nvg:'+id),category:'Equipment'}))
+ ];
+}
+export function careerGrantLabel(g:CareerGrant){
+ return g.kind==='weapon'?familyPreset(g.id)?.name??g.id:g.kind==='gear'?gearName(g.id):g.id==='flash'?'Flashbangs':'Wedges';
+}
+export function projectCareerProgression(c:CampaignState){
+ const p=dispatchCareerProgress(c);if(!p)return null;
+ const last=c.history.at(-1),milestones=DISPATCH_CAREER_MILESTONES.map(m=>({...m,earned:m.successful<=p.successful,
+  tiles:careerUnlockTiles(m.successful),grants:careerMilestoneGrants(m.id)}));
+ return {...p,milestones,nextMilestone:milestones.find(m=>!m.earned)??null,
+  latest:milestones.filter(m=>last?.dispatchProgression?.milestones.includes(m.id)),
+  delivered:last?.dispatchGrants??null,active:c.operators.filter(o=>o.status!=='lost'&&o.status!=='retired').length,
+  recruitBlock:campaignRecruitBlock(c),recruitCost:campaignRecruitCost(c)};
+}
+function tiles(items:readonly UnlockTile[],visual:boolean){
+ const list=node('div','campaign-cp-unlocks');
+ for(const item of items){
+  const tile=node('div','campaign-cp-unlock');
+  if(visual&&item.asset){const image=node('span','campaign-cp-asset');image.dataset.campaignAsset=item.asset;image.setAttribute('aria-hidden','true');tile.append(image);}
+  tile.append(node('strong','',item.label),node('small','',item.category));list.append(tile);
+ }
+ return list;
+}
+function action(label:string,run:()=>void){const b=node('button','',label);b.type='button';b.addEventListener('click',run);return b;}
+export function createCareerProgression(c:CampaignState,actions:{supply:()=>void;personnel:()=>void;cases:()=>void;paint:()=>void}){
+ const p=projectCareerProgression(c);if(!p)return null;
+ const root=node('section','campaign-cp-progress');root.setAttribute('aria-label','Department career progression');
+ const header=node('div','campaign-cp-header');header.append(node('small','','DEPARTMENT CAREER'),node('h2','',p.chapter.label),node('span','campaign-note',p.successful+' successful operations'));root.append(header);
+ const capacity=node('div','campaign-cp-capacity');
+ for(const [label,value] of [['ROSTER',p.active+' / '+p.chapter.roster],['FIELD TEAM',c.squadIds.length+' / '+p.chapter.deployment],['FUNDS',c.funds+' CR']]){
+  const cell=node('div','');cell.append(node('strong','',value),node('small','',label));capacity.append(cell);
+ }root.append(capacity);
+ if(p.nextMilestone){
+  const m=p.nextMilestone,remaining=m.successful-p.successful;
+  const bar=node('progress','campaign-cp-meter');bar.max=m.successful;bar.value=p.successful;bar.setAttribute('aria-label','Successful operations until '+m.label);
+  root.append(node('small','campaign-cp-eyebrow','NEXT UNLOCK · '+remaining+' '+(remaining===1?'SUCCESS':'SUCCESSES')),node('h3','',m.label),bar,tiles(m.tiles.slice(0,4),true));
+  if(m.tiles.length>4)root.append(node('p','campaign-note','+'+(m.tiles.length-4)+' more choices in roadmap'));
+ }else root.append(node('p','campaign-note','All career milestones authorized. Continue developing your department.'));
+ if(p.latest.length){
+  const reward=node('div','campaign-cp-earned');reward.append(node('strong','','NEW · '+p.latest.map(m=>m.label).join(' / ')));
+  if(p.delivered?.length)reward.append(node('small','',p.delivered.map(g=>g.quantity+' × '+careerGrantLabel(g)).join(' · ')+' added to HQ'));
+  root.append(reward);
+ }
+ if(!p.successful)root.append(node('p','campaign-note','Start with your patrol team. Complete small assignments to unlock new equipment and recruitment. Basic service ammunition and first aid are supported.'));
+ const links=node('div','campaign-cp-actions');
+ links.append(action('SUPPLY',actions.supply),action(p.recruitBlock?'TEAM':'RECRUIT · '+(p.recruitCost?p.recruitCost+' CR':'NO CHARGE'),actions.personnel),action('CASES',actions.cases));root.append(links);
+ const road=node('details','campaign-cp-roadmap');road.dataset.campaignDetail='career-roadmap';road.append(node('summary','','CAREER ROADMAP'));
+ let built=false;road.addEventListener('toggle',()=>{if(!road.open||built)return;built=true;for(const m of p.milestones){
+  const row=node('div','campaign-cp-stage');row.dataset.earned=String(m.earned);
+  row.append(node('strong','',(m.earned?'✓ ':'')+m.successful+' OPS · '+m.label));
+  const chapter=DISPATCH_CAREER_CHAPTERS.find(x=>x.successful===m.successful);
+  if(chapter)row.append(node('small','',chapter.roster+' roster / '+chapter.deployment+' field'));
+  row.append(tiles(m.tiles,false));
+  if(m.grants.length)row.append(node('small','campaign-note','Milestone stock: '+m.grants.map(g=>g.quantity+' × '+careerGrantLabel(g)).join(' · ')));
+  road.append(row);
+ }});root.append(road);return root;
+}
+export function createCareerReward(c:CampaignState,openSupply:()=>void){
+ const p=projectCareerProgression(c);if(!p?.latest.length)return null;
+ const root=node('section','campaign-cp-reward');root.append(node('h3','','NEW AUTHORIZATIONS'));
+ for(const m of p.latest)root.append(node('strong','',m.label),tiles(m.tiles,false));
+ if(p.delivered===null)root.append(node('p','campaign-note','Historical receipt: stock delivery not recorded.'));
+ else if(p.delivered.length)root.append(node('strong','','ADDED TO HQ'),node('p','campaign-note',p.delivered.map(g=>g.quantity+' × '+careerGrantLabel(g)).join(' · ')));
+ else root.append(node('p','campaign-note','No physical stock delivered for this milestone.'));
+ root.append(action('OPEN SUPPLY',openSupply));return root;
+}

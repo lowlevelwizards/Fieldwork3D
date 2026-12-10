@@ -1,3 +1,4 @@
+import {createCareerProgression,createCareerReward} from './ui/campaign/career-progression.ts';
 import {CAREER_CASE_BANDS} from './dispatch-career-case-band.ts';
 import {secondaryRoundTotal} from './secondary-equipment.ts';
 import {calendarProjection,responseScheduleLabel,responsePriority,responseTiming,responseIsDeferred,responseIsActionable,canReopenResponse} from './dispatch-response-calendar.ts';
@@ -723,7 +724,7 @@ export class CampaignScreen{
     avatar.textContent=operator.callsign.slice(0,2);
    }else avatar.textContent='+';
    inspect.append(top,avatar,node('strong','',occupant?.callsign??'UNASSIGNED'),
-    node('small','',operator?operator.weapon.toUpperCase():'SELECT OPERATOR'));
+    node('small','',operator?campaignQuickWeaponLabel(c,operator):'SELECT OPERATOR'));
    const change=button('CHANGE',()=>showSlotPicker(slot),'campaign-uxr-slot-change');
    change.disabled=!!c.activeContractId;
    change.setAttribute('aria-label','Change squad slot '+(slot+1));
@@ -1806,7 +1807,7 @@ export class CampaignScreen{
    if(identity.chapterGoal!==null){
     const meter=node('progress','');
     meter.max=identity.chapterGoal;meter.value=identity.chapterProgress;
-    meter.setAttribute('aria-label','Completed responses toward the 2015 chapter');
+    meter.setAttribute('aria-label',c.dispatchCareerProfile?'Successful operations toward next department chapter':'Completed responses toward the 2015 chapter');
     progress.append(meter,node('small','',
      identity.chapterProgress+' / '+identity.chapterGoal+' COMPLETED RESPONSES'));
    }else if(identity.chapterJustUnlocked){
@@ -1855,6 +1856,8 @@ export class CampaignScreen{
    shift.append(node('div','campaign-duty-kicker','VERDIGRIS / DISPATCH · DAY '+c.day),
     node('h2','',duty!.title),node('p','campaign-note',duty!.detail));
    priority.append(shift);
+   const progressionPanel=createCareerProgression(c,{supply:()=>activateTab('logistics'),personnel:()=>activateTab('personnel'),cases:()=>activateTab('contracts'),paint:()=>this.portraits.paint(this.root,c)});
+   if(progressionPanel)priority.append(progressionPanel);
    const team=node('section','campaign-readiness campaign-uxr-readiness');
    team.append(node('h2','','YOUR TEAM · '+operations.ready+'/'+c.squadIds.length+' READY'),
     this.campaignTeamRail(c,id=>{
@@ -1876,6 +1879,7 @@ export class CampaignScreen{
     if(returned.standingDelta!==null)metric('DEPARTMENT STANDING',(returned.standingDelta>0?'+':'')+returned.standingDelta);
     if(returned.funding)metric('OPERATING SUPPORT','+'+returned.funding+' CR');
     if(metrics.childElementCount)update.append(metrics);
+    const reward=createCareerReward(c,()=>{closeReturn();activateTab('logistics');});if(reward)update.append(reward);
     for(const lead of returned.discoveredLeads)update.append(node('p','campaign-note',lead.description));
     if(returned.recovering.length)update.append(node('h3','','PERSONNEL RECOVERY'));
     for(const person of returned.recovering){
