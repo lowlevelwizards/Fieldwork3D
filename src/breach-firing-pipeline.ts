@@ -55,7 +55,7 @@ import {BALLISTICS,approachAngle,readyMode,dispersion,shotYaw,muzzleEndpoint,rec
 
 import {weaponClearance} from './breach-weapon-clearance.ts';
 import {prepareShotSight,nearShotLane} from './breach-fire-preflight.ts';
-import {fireUrgency,passiveAimReadiness,contactAimOnAcquisition,
+import {fireUrgency,passiveAimReadiness,contactAimOnAcquisition,defensiveContactEvidence,
  contactAcquisitionScale,contactTurnScale,urgentFireMode}
  from './breach-fire-urgency.ts';
 
@@ -619,15 +619,7 @@ function fire(s:Session,a:TeamActor,dt:number){
     a.aim=Math.max(0,a.aim-dt*.25);settlePassiveBearing(a,dt);return;
   }
   if(a.side==='blue'){
-    // Spoken orders own the current non-firing weapon presentation.
-    if(a.plan[0]?.interaction==='challenge-suspect'){
-      a.targetId=null;settlePassiveBearing(a,dt);return;
-    }
     if(a.firePolicy==='hold'){
-      settlePassiveAim(a,dt);settlePassiveBearing(a,dt);return;
-    }
-    if(a.firePolicy==='return'&&a.suppression<.10&&
-      s.seconds-a.lastHitAt>3){
       settlePassiveAim(a,dt);settlePassiveBearing(a,dt);return;
     }
     if(a.firePolicy==='suppress'){
@@ -640,8 +632,17 @@ function fire(s:Session,a:TeamActor,dt:number){
   const enemiesOf=a.side==='blue'?enemies(s):team(s);
   const visible:TeamActor[]=[];
   const attention=authoredAttentionHeading(s,a);
+  const challenging=a.side==='blue'&&a.plan[0]?.interaction==='challenge-suspect';
+  const defensive=a.side==='blue'&&a.firePolicy==='return';
+  const confirmedPermission=(enemy:TeamActor)=>defensiveContactEvidence(s.seconds,a,enemy);
   for(const enemy of enemiesOf)if(activeCombatant(enemy)&&
-    (attention===null||Math.abs(angleDifference(attention,angle(a.p,enemy.p)))<.65)&&inSight(a,enemy,s))visible.push(enemy);
+    (attention===null||Math.abs(angleDifference(attention,angle(a.p,enemy.p)))<.65)&&inSight(a,enemy,s)&&
+    (!(defensive||challenging)||confirmedPermission(enemy)))visible.push(enemy);
+  // A spoken order retains presentation ownership unless there is recent
+  // combat evidence. It no longer masks a confirmed active incident.
+  if(challenging&&!visible.length){
+    a.targetId=null;settlePassiveBearing(a,dt);return;
+  }
   // Use the same area-fire path for red; an actual visual contact always
   // takes precedence. No hidden coordinates, new aim order or player policy.
   if(a.side==='red'&&!sidearm&&!visible.length&&a.velocity<5&&
@@ -752,8 +753,7 @@ function fire(s:Session,a:TeamActor,dt:number){
       ['door','tool','treat','reload','flash']
        .includes(a.plan[0]?.kind??''),
     fireAllowed:a.firePolicy==='engage'||
-      a.firePolicy==='return'&&(a.suppression>=.10||
-        s.seconds-a.lastHitAt<=3),
+      a.firePolicy==='return'&&confirmedPermission(target),
     aiming:target.health>0,activeTarget:target.health>0
   });
   if(!microAllowed)a.aimSideTarget=0;

@@ -8,6 +8,7 @@ import {activateSite} from '../src/breach-core.ts';
 import {applyCloseContact,SUSPECT_PUSH_RANGE} from '../src/breach-close-contact.ts';
 import {nearestSuspectContext} from '../src/breach-personnel-context.ts';
 import {contextActionChoices} from '../src/ui/context-actions.ts';
+import {defensiveContactEvidence} from '../src/breach-fire-urgency.ts';
 import {liveAudioCuesForEvent} from '../src/breach-audio-event-cues.ts';
 
 test('SC: healthy suspects may submit without changing their underlying morale',()=>{
@@ -87,4 +88,18 @@ test('SC-D: contact action cannot push an incapacitated or surrendered target',(
  try{b.surrendered=true;const before={...b.p};assert.equal(applyCloseContact(s,a,b,()=>{}),false);assert.deepEqual(b.p,before);
  b.surrendered=false;b.health=0;assert.equal(applyCloseContact(s,a,b,()=>{}),false);
  }finally{activateSite(null);}
+});
+
+test('Patrol B: defensive contact uses recent incident evidence, not just personal injury',()=>{
+ const calm={suppression:0,lastHitAt:-100};
+ assert.equal(defensiveContactEvidence(10,calm,{lastShotAt:9}),true);
+ assert.equal(defensiveContactEvidence(10,calm,{lastShotAt:2}),false);
+ assert.equal(defensiveContactEvidence(10,calm,{lastShotAt:11}),false);
+ assert.equal(defensiveContactEvidence(10,{...calm,lastHitAt:9},{lastShotAt:-100}),true);
+ assert.equal(defensiveContactEvidence(10,{...calm,suppression:.2},{lastShotAt:-100}),true);
+});
+test('Patrol B: contextual labels expose Challenge and Defensive',()=>{
+ const actions=contextActionChoices({door:false,node:false,flashRemaining:0,posture:'stand',pace:'walk',firePolicy:'return',reserve:0,magazine:0,nearSuspect:true});
+ assert.equal(actions.find(x=>x.id==='ctxChallengeSuspect')?.label,'CHALLENGE');
+ assert.equal(actions.find(x=>x.id==='ctxFire')?.label,'DEFENSIVE');
 });

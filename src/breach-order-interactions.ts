@@ -170,6 +170,10 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
       const suspect=s.operators.find(e=>e.side==='red'&&
         n.objectId==='suspect:'+e.id);
       const range=suspect?d(a.p,suspect.p):Infinity;
+      if(suspect?.surrendered&&suspect.health>0){
+        notify(s,suspect.name+' ALREADY COMPLIANT');
+        clearCurrentOrderIssue(a);pop(a);return true;
+      }
       if(!suspect||!assessTacticalAction({
         action:'challenge-suspect',phase:'go',
         actorAvailable:a.health>0,targetAvailable:suspect.health>0,

@@ -55,3 +55,10 @@ export function urgentFireMode(normal:FiringMode|null,aim:number,
    Math.abs(clearance.muzzle.pitch)>.46)return null;
  return 'point';
 }
+
+/** Game-only defensive eligibility for an already identified NPC. Visibility,
+ * protected-target exclusions and the existing fire-lane checks are separate. */
+export function defensiveContactEvidence(now:number,own:{suppression:number;lastHitAt:number},contact:{lastShotAt:number}):boolean{
+ const recent=(at:number)=>Number.isFinite(at)&&at>=0&&at<=now&&now-at<=3;
+ return own.suppression>=.10||recent(own.lastHitAt)||recent(contact.lastShotAt);
+}
