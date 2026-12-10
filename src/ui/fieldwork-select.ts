@@ -115,7 +115,7 @@ export function fieldworkSelect(args:{
     const hint=document.createElement('small');hint.textContent=entry.hint;
     option.append(hint);
    }
-   option.disabled=!!entry.disabled;
+   option.disabled=!!entry.disabled;option.dataset.unavailable=String(!!entry.disabled);
    if(entry.value===args.value)option.classList.add('is-selected');
    option.addEventListener('click',()=>{
     if(option.disabled)return;
@@ -131,8 +131,10 @@ export function fieldworkSelect(args:{
   trigger.setAttribute('aria-expanded','true');
   if(args.paintChoices){menu.classList.add('cxr-visual-choice-drawer');args.paintChoices(menu);}
   // Workspace snapshots can remove a trigger without a pointer/scroll event.
-  observer=new MutationObserver(()=>{if(!trigger.isConnected||trigger.closest('[hidden]'))cleanup();});
-  observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
+  if(typeof MutationObserver!=='undefined'){
+   observer=new MutationObserver(()=>{if(!trigger.isConnected||trigger.closest('[hidden]'))cleanup();});
+   observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
+  }
   reposition();
   document.addEventListener('pointerdown',outside,true);
   document.addEventListener('keydown',onKeydown,true);
