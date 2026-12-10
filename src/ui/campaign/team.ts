@@ -7,7 +7,7 @@ import {createCareerOperatorInspector} from './team-inspector.ts';
 import {campaignPerfEnabled,recordCampaignMeasure} from './workspace-lifecycle.ts';
 
 export function createCareerTeam(c:CampaignState,a:{
- handlers:CampaignHandlers;selected:string|null;onSelect:(id:string)=>void;paint:()=>void;
+ handlers:CampaignHandlers;selected:string|null;onSelect:(id:string)=>void;paint:(scope?:HTMLElement)=>void;
  sections:Map<string,string>;kitSections:Map<string,string>;openLoadout:(id:string)=>void;
 }){
  const p=projectCareerTeam(c),root=node('section','campaign-section cxr-team');
