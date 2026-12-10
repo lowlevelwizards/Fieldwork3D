@@ -38,7 +38,7 @@ export function createCareerTeam(c:CampaignState,a:{
  }
  for(const [i,o] of p.assigned.entries()){
   const condition=o?projectOperatorCondition(o):null;
-  const active=o&&p.active.some(x=>x.id===o.id);
+  const active=o!==null&&p.active.some(x=>x.id===o.id);
   const tile=node('div','campaign-uxr-slot');tile.dataset.operatorId=o?.id??'';tile.dataset.selected=String(o?.id===selected);
   const inspect=button('',()=>active?select(o.id):picker.open(i),'campaign-uxr-slot-main');
   inspect.disabled=!active&&p.locked;inspect.setAttribute('aria-pressed',String(o?.id===selected));
@@ -57,6 +57,7 @@ export function createCareerTeam(c:CampaignState,a:{
  const management=node('div','cxr-team-management');management.append(route);
  if(p.active.some(o=>o.recoveryDays>0)&&a.handlers.standDown){
   const advance=button('Advance one duty day',a.handlers.standDown,'cxr-team-text-action');advance.disabled=p.locked;management.append(advance);
+  if(!p.locked&&!p.ready&&!p.readyReserves&&a.handlers.recoveryBreak)management.append(button('Review recovery break',a.handlers.recoveryBreak,'cxr-team-text-action'));
  }
  root.append(deployment,management,inspector,picker.dialog);
  if(selected)select(selected);else inspector.append(node('p','campaign-note','No active operators. Open the department roster to recruit personnel.'));
