@@ -67,5 +67,5 @@ test('D5.4 wiring covers fallback briefing, live mission and debrief cache ident
  assert.match(deb,/previous.incidentKey===incidentKey/);
  assert.match(deb,/incident\?\.title\?\?brief.name/);
  assert.match(details,/DISPATCH INCIDENT/);
- assert.match(ui,/historicalDispatchIncident\(c,report\)/);
+ assert.match(ui+readFileSync(new URL('../src/ui/campaign/legacy-chronicle.ts',import.meta.url),'utf8'),/historicalDispatchIncident\(c,report\)/);
 });
