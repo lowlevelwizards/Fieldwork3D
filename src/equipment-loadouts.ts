@@ -158,3 +158,6 @@ export const equippedFlashCharges=(loadout:EquipmentLoadout):number=>
 /** Compatibility-only legacy counter. Custody has no issued consumable.
  * Old saved flex-cuff stacks are stripped by readFieldInventory. */
 export const equippedRestraintCharges=(_loadout:EquipmentLoadout):number=>0;
+
+/** Explicit absence only; old actors without a kit retain legacy primary behavior. */
+export const hasIssuedPrimary=(kit?:Pick<EquipmentLoadout,'slots'>):boolean=>kit?.slots.primary!=='primary-none';

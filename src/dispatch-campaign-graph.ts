@@ -100,7 +100,8 @@ function materialize(base:Contract,templateId:TemplateId,rootId:string,nodeId:No
  const spec=templateFor(templateId)[nodeId];
  if(!spec)throw Error('Missing investigation node');
  const graph:DispatchGraphCaseV1={version:1,templateId,rootId,nodeId,sources};
- const dispatchCase={version:1 as const,incidentId:spec.incidentId,archetype:spec.archetype};
+ const dispatchCase={version:1 as const,incidentId:spec.incidentId,archetype:spec.archetype,
+  ...(nodeId==='opening'&&base.dispatchCase?.hostileLimit===2?{hostileLimit:2 as const}:{})};
  if(!validDispatchCase(dispatchCase,spec.kind))throw Error('Incompatible authored investigation node');
  return {...base,id:caseId(rootId,nodeId),kind:spec.kind,scale:spec.scale,risk:spec.risk,
   title:TEMPLATES[templateId].label,description:descriptions[spec.kind],dispatchCase,graph,
@@ -114,7 +115,7 @@ export function graphOpeningOffers(c:CampaignState,legacy=false):CampaignState{
  const offset=hash(c.seed^0x78a45b19)%pool.length;
  const replacements=new Map(open.map((k,i)=>{
   const template=pool[(offset+i)%pool.length];
-  return [k.id,materialize({...k,region:'Verdigris City',intel:'floor-plan',
+  return [k.id,materialize({...k,...(c.dispatchCareerProfile?{dispatchCase:{version:1 as const,incidentId:templateFor(template).opening.incidentId,archetype:templateFor(template).opening.archetype,hostileLimit:2 as const}}:{}),region:'Verdigris City',intel:'floor-plan',
    objectiveIntel:'confirmed',reward:470,
    deadline:c.day+GRAPH_PACING.openingWindow+(legacy?0:i*GRAPH_PACING.openingStagger),
    ...(!legacy?{responseTiming:'planned' as const,offeredDay:c.day}:{})},template,k.id,'opening',[])];

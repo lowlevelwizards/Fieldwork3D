@@ -1,3 +1,4 @@
+import {hasIssuedPrimary} from './equipment-loadouts.ts';
 /** WR8: fixed-step retention gate after physical contact validation. */
 import {prepareGroundedPrimary} from './breach-grounded-primary.ts';
 import type {Session,TeamActor} from './breach-game.ts';
@@ -17,6 +18,11 @@ export function retentionBusy(a:Pick<TeamActor,'retentionTransition'>){
  return !!a.retentionTransition&&(a.retentionTransition.weight>0||!!a.retentionTransition.desired);
 }
 export function prepareHandsFree(a:TeamActor,dt:number,s?:Session):boolean{
+ // No primary switch or temporary firearm placement for a pistol-only actor.
+ if(!hasIssuedPrimary(a.equipment)){
+  if(a.secondaryReload)return false;
+  a.retentionHolstering=true;a.aim=0;a.velocity=0;return true;
+ }
  const sling=readSlingKind(a.weaponConfiguration?.slots.sling);
  if(sling==='none'){
   if(!s)return true;

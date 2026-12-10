@@ -1,3 +1,4 @@
+import {hasIssuedPrimary} from './equipment-loadouts.ts';
 import {refreshCarriedBurden} from './equipment-carried-burden.ts';
 import {shieldIsHeld} from './breach-shield-state.ts';
 /** WR10: world ownership for a temporarily grounded primary. Uses the
@@ -9,7 +10,7 @@ import {sessionWorldGeometry} from './breach-world-context.ts';
 import {sweptBodyClear} from './breach-navigation.ts';
 export const hasGroundedPrimary=(a:Pick<TeamActor,'groundedPrimaryId'>)=>a.groundedPrimaryId!=null;
 export function usesUnslungPlacement(s:Session,a:TeamActor){
- return a.side==='blue'&&!!a.weaponConfiguration&&
+ return a.side==='blue'&&hasIssuedPrimary(a.equipment)&&!!a.weaponConfiguration&&
   readSlingKind(a.weaponConfiguration.slots.sling)==='none'&&
   Array.isArray(s.droppedFirearms)&&Array.isArray(s.doors)&&
   Array.isArray(s.coverState)&&Array.isArray(s.civilians);

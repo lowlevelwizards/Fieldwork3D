@@ -29,3 +29,43 @@ export function projectDispatchCareerChapter(department:Pick<DispatchDepartmentV
  const next=DISPATCH_CAREER_CHAPTERS[index+1]??null;
  return {chapter,next,remaining:next?next.successful-n:0};
 }
+
+/** CP2: stable milestone IDs derived from the existing lifetime counter. */
+export const DISPATCH_CAREER_MILESTONES=[
+ {id:'patrol-personal',successful:1,label:'Personal equipment'},
+ {id:'patrol-medical',successful:2,label:'Patrol equipment upgrade'},
+ {id:'enhanced',successful:3,label:'Enhanced Response'},
+ {id:'enhanced-attachments',successful:4,label:'Equipment expansion'},
+ {id:'enhanced-protection',successful:5,label:'Protective equipment'},
+ {id:'enhanced-preparation',successful:6,label:'Specialist preparation'},
+ {id:'tactical',successful:7,label:'Tactical Response'},
+ {id:'tactical-armory',successful:9,label:'Armory expansion'},
+ {id:'special',successful:12,label:'Special Operations'},
+ {id:'special-equipment',successful:15,label:'Specialist equipment'},
+ {id:'established',successful:20,label:'Established Unit'},
+ {id:'established-development',successful:25,label:'Continued development'}
+] as const;
+export type DispatchCareerMilestoneId=typeof DISPATCH_CAREER_MILESTONES[number]['id'];
+export type DispatchProgressionReceipt=Readonly<{version:1;successfulBefore:number;successfulAfter:number;milestones:readonly DispatchCareerMilestoneId[]}>;
+const validCount=(n:unknown):n is number=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=0&&n<=1000000;
+export function dispatchProgressionReceipt(before:number,after:number):DispatchProgressionReceipt{
+ if(!validCount(before)||!validCount(after)||after<before||after-before>1)throw Error('Invalid career progression interval');
+ return {version:1,successfulBefore:before,successfulAfter:after,milestones:DISPATCH_CAREER_MILESTONES.filter(m=>m.successful>before&&m.successful<=after).map(m=>m.id)};
+}
+export function validDispatchProgressionReceipt(raw:unknown):raw is DispatchProgressionReceipt{
+ if(!raw||typeof raw!=='object'||Array.isArray(raw))return false;
+ const r=raw as Record<string,unknown>;
+ if(Object.keys(r).length!==4||r.version!==1||!validCount(r.successfulBefore)||!validCount(r.successfulAfter)||
+ r.successfulAfter<r.successfulBefore||r.successfulAfter-r.successfulBefore>1||!Array.isArray(r.milestones))return false;
+ const actual=r.milestones;
+ const expected=dispatchProgressionReceipt(r.successfulBefore,r.successfulAfter).milestones;
+ return actual.length===expected.length&&expected.every((id,i)=>actual[i]===id);
+}
+type CareerContext={dispatchCareerProfile?:DispatchPatrolProfile;dispatchDepartment?:Pick<DispatchDepartmentV1,'successful'>;rules?:{template:string}};
+export function dispatchCareerProgress(c:CareerContext){
+ if(c.rules?.template!=='dispatch'||!validDispatchPatrolProfile(c.dispatchCareerProfile)||!c.dispatchDepartment)return null;
+ const n=c.dispatchDepartment.successful;
+ return {...projectDispatchCareerChapter(c.dispatchDepartment),successful:n,
+ earned:DISPATCH_CAREER_MILESTONES.filter(m=>m.successful<=n),
+ upcoming:DISPATCH_CAREER_MILESTONES.find(m=>m.successful>n)??null};
+}

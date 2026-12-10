@@ -20,6 +20,7 @@ export function supplyOfferQuote(c:CampaignState,key:SupplyOfferKey,unlimited:bo
  const modernPrices:Partial<Record<SupplyOfferKey,number>>={ammo:55,medical:85,flash:80,smoke:80,frag:95,'door-charge':95,'chem-light':35};
  const cost=unlimited?0:c.equipmentEconomy?modernPrices[key]??offer.price:offer.price;
  const reason=c.activeContractId?'Unavailable during an active deployment':
+  c.dispatchCareerProfile&&key!=='ammo'&&key!=='medical'?'Requires future equipment authorization':
   key in FIELD_ITEMS&&!FIELD_ITEMS[key as keyof typeof FIELD_ITEMS].usable?'Equipment not available':
   !Number.isSafeInteger(current)||current<0?'Invalid HQ stock':
   current>offer.limit-offer.quantity?'Reserve at capacity':

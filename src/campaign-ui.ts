@@ -1,5 +1,6 @@
+import {secondaryRoundTotal} from './secondary-equipment.ts';
 import {calendarProjection,responseScheduleLabel,responsePriority,responseTiming,responseIsDeferred,responseIsActionable,canReopenResponse} from './dispatch-response-calendar.ts';
-import {personnelReadiness,canDeployPersonnel,readinessLabel,followUpAvailable,rosterCapacity} from './campaign-personnel-readiness.ts';
+import {personnelReadiness,canDeployPersonnel,readinessLabel,followUpAvailable,rosterCapacity,campaignDeploymentCapacity} from './campaign-personnel-readiness.ts';
 import {gearOfferings} from './campaign-gear-economy.ts';
 import {recommendedDeploymentStrength,deploymentFlashReservation} from './campaign-deployment-readiness.ts';
 import {memberCarriedPayload} from './equipment-carried-burden.ts';
@@ -38,7 +39,7 @@ import {factionReference} from './faction-reference-catalog.ts';
 import {dispatchDepartmentView} from './dispatch-department-view.ts';
 import {catalogWeaponOfferings,catalogWeaponIssueOptions,ownedCatalogWeaponName}
  from './campaign-weapon-procurement.ts';
-import {SKILL_NAMES,campaignRecruitCost,campaignRecruitBlock,campaignRecruitCandidate,
+import {SKILL_NAMES,campaignRecruitCost,campaignRecruitBlock,campaignRecruitCandidate,campaignRecruitCandidates,
  armorRepairCost,weaponServiceCost,campaignKitWeaponAvailable,campaignCatalogPresetIssueChoices}
  from './campaign-state.ts';
 import {initialArmorIntegrity} from './equipment-armor.ts';
@@ -46,7 +47,7 @@ import {equipmentGameplaySummary,equipmentRoleHint} from './equipment-gameplay-r
 import {sharedService} from './campaign-history.ts';
 import {personnelProfile,personnelCompetencies,personnelStatus,personnelMedicalCompetency} from './campaign-personnel.ts';
 import {LOADOUT_SLOTS,itemsForSlot,itemDefinition} from './equipment-catalog.ts';
-import {totalEquipmentMass,
+import {totalEquipmentMass,hasIssuedPrimary,
  type LoadoutSlot} from './equipment-loadouts.ts';
 import type {EquipmentPreviewFocus,EquipmentThumbnailTarget} from './equipment-preview.ts';
 import type {WardrobeOptions} from './operator-wardrobe-data.ts';
@@ -116,7 +117,7 @@ export type CampaignHandlers={
  resupplySquad:()=>void;resupplyField:(id:string)=>void;
  treat:(id:string)=>void;standDown?:()=>void;
  deferResponse?:(id:string)=>void;recallResponse?:(id:string)=>void;transferResponse?:(id:string)=>void;reopenResponse?:(id:string)=>void;
- recruit:()=>void;recruitAndAssign?:()=>void;assignSlot:(slot:number,id:string)=>void;removeDeploymentMember?:(id:string)=>void;
+ recruit:(choice?:number)=>void;recruitAndAssign?:(choice?:number)=>void;assignSlot:(slot:number,id:string)=>void;removeDeploymentMember?:(id:string)=>void;
  enableGearEconomy?:()=>void;buyGearStock?:(id:string)=>void;
  buyCatalogWeapon:(presetId:string)=>void;
  equipCatalogWeapon:(id:string,serialId:string)=>void;
@@ -601,7 +602,7 @@ export class CampaignScreen{
   const deploymentHeading=node('div','campaign-assignment-heading');
   const headingCopy=node('div');
   headingCopy.append(node('h2','','DEPLOYMENT TEAM'),
-   node('p','',isDispatchPilot(c)?c.squadIds.length+' / 8 assigned · adjust before deployment':'Select personnel for your next mission.'));
+   node('p','',isDispatchPilot(c)?c.squadIds.length+' / '+campaignDeploymentCapacity(c)+' assigned · adjust before deployment':'Select personnel for your next mission.'));
   const readyAssigned=c.squadIds.filter(id=>{
    const o=c.operators.find(p=>p.id===id);
    return o&&canDeployPersonnel(o,c.rules?.template==='dispatch');
@@ -674,9 +675,13 @@ export class CampaignScreen{
      const price=campaignRecruitCost(c)===0||effectiveDispatchSetup(c).economy==='unlimited'?'NO CHARGE':campaignRecruitCost(c)+' CR';
      const recruit=button('RECRUIT & ADD · '+price,()=>{closeSlotPicker();this.handlers.recruitAndAssign?.();},'campaign-primary');
      recruit.disabled=!!block;
-     if(block)options.append(node('p','campaign-note',block));
-     else options.append(node('p','campaign-note',campaignRecruitCandidate(c).callsign+' · joins your deployment team'));
-     options.append(recruit);
+     if(block){options.append(node('p','campaign-note',block),recruit);}
+     else if(c.dispatchCareerProfile){
+      campaignRecruitCandidates(c).forEach((candidate,index)=>{
+       const choose=button('RECRUIT '+candidate.callsign+' · '+price,()=>{closeSlotPicker();this.handlers.recruitAndAssign?.(index);},'campaign-primary');
+       options.append(node('p','campaign-note',(candidate.serviceName??candidate.callsign)+' · '+candidate.background),choose);
+      });
+     }else{options.append(node('p','campaign-note',campaignRecruitCandidate(c).callsign+' · joins your deployment team'),recruit);}
     }
    }else if(isDispatchPilot(c)&&this.handlers.removeDeploymentMember&&c.squadIds.length>1){
     options.append(button('REMOVE FROM TEAM',()=>{closeSlotPicker();this.handlers.removeDeploymentMember?.(c.squadIds[slot]);}));
@@ -724,9 +729,9 @@ export class CampaignScreen{
    tile.append(inspect,change);slotList.append(tile);
   }
   if(isDispatchPilot(c)){
-   const add=button('+ ADD OPERATOR · '+c.squadIds.length+'/8',()=>showSlotPicker(c.squadIds.length),'campaign-uxr-add-operator');
-   add.disabled=!!c.activeContractId||c.squadIds.length>=8;
-   if(c.squadIds.length>=8)add.textContent='TEAM FULL · 8/8';
+   const add=button('+ ADD OPERATOR · '+c.squadIds.length+'/'+campaignDeploymentCapacity(c),()=>showSlotPicker(c.squadIds.length),'campaign-uxr-add-operator');
+   add.disabled=!!c.activeContractId||c.squadIds.length>=campaignDeploymentCapacity(c);
+   if(c.squadIds.length>=campaignDeploymentCapacity(c))add.textContent='TEAM FULL · '+campaignDeploymentCapacity(c)+'/'+campaignDeploymentCapacity(c);
    slotDialog.append(assignmentPicker);deployment.append(slotList,add,slotDialog);
   }
   else deployment.append(slotList,assignmentPicker);
@@ -852,7 +857,7 @@ export class CampaignScreen{
     for(const [label,value] of [
      ['STATUS',personnelReadiness(p,c.rules?.template==='dispatch')!=='fit'?readinessLabel(p,c.rules?.template==='dispatch'):
       c.squadIds.includes(p.id)?'ASSIGNED':'RESERVE'],
-     ['PRIMARY',p.weapon.toUpperCase()],
+     ['PRIMARY',hasIssuedPrimary(p.loadout)?p.weapon.toUpperCase():'NO LONG GUN'],
      ['OPERATIONS',String(p.missions)]
     ] as const){
      const cell=node('div','campaign-operator-profile-stat');
@@ -997,7 +1002,7 @@ export class CampaignScreen{
       if(!care.isConnected&&!tools.contains(care))tools.append(care);
      }
     }
-    if(this.handlers.removeDeploymentMember&&c.squadIds.length<8&&slot<0&&canDeployPersonnel(p)){
+    if(this.handlers.removeDeploymentMember&&c.squadIds.length<campaignDeploymentCapacity(c)&&slot<0&&canDeployPersonnel(p)){
      const add=button('ADD TO TEAM',()=>this.handlers.assignSlot(c.squadIds.length,p.id));add.disabled=!!c.activeContractId;actions.append(add);
     }
     // Compact supplementary information into one accessible row on phones.
@@ -1250,14 +1255,22 @@ export class CampaignScreen{
   const recruitBlock=campaignRecruitBlock(c);
   recruit.disabled=!!recruitBlock;
   const recruitment=node('div','campaign-recruitment-candidate');
-  if(isDispatchPilot(c))recruitment.append(node('p','campaign-note',activeOperators.length+' / '+rosterCapacity(c)+' CURRENT ROSTER · 8 MAX FIELD TEAM · temporary medical cover slots available up to 12 personnel'));
+  if(isDispatchPilot(c))recruitment.append(node('p','campaign-note',activeOperators.length+' / '+rosterCapacity(c)+' CURRENT ROSTER · '+campaignDeploymentCapacity(c)+' MAX FIELD TEAM · temporary medical cover slots available up to 12 personnel'));
   if(recruitBlock)recruitment.append(node('p','campaign-note',recruitBlock));
-  else{
+  else if(c.dispatchCareerProfile){
+   campaignRecruitCandidates(c).forEach((candidate,index)=>{
+    const row=node('div','campaign-recruitment-candidate');
+    row.append(node('strong','',candidate.serviceName??candidate.callsign),
+     node('p','campaign-note',candidate.background+' · '+personnelProfile(candidate).disposition),
+     button('RECRUIT · '+(recruitCost===0?'NO CHARGE':recruitCost+' CR'),()=>this.handlers.recruit(index)));
+    recruitment.append(row);
+   });
+  }else{
    const candidate=campaignRecruitCandidate(c);
    recruitment.append(node('strong','',candidate.serviceName??candidate.callsign),
     node('p','campaign-note',candidate.background+' · '+personnelProfile(candidate).disposition));
   }
-  recruitment.append(recruit);
+  if(recruitBlock||!c.dispatchCareerProfile)recruitment.append(recruit);
   if(isDispatchPilot(c)){
    const personnelDetail=node('details','campaign-personnel-reserve-route');
    personnelDetail.append(node('summary','','RESERVES & RECRUITMENT · '+reserves.length),reserveRail,recruitment);
@@ -2066,6 +2079,8 @@ export class CampaignScreen{
   }
  }
  private armory(c:CampaignState,id:string){
+ const issued=c.operators.find(o=>o.id===id);
+ if(issued&&!hasIssuedPrimary(issued.loadout))this.weaponView=false;
   const sameOperator=this.lastArmoryRenderedId===id;
   const restoreScroll=sameOperator?this.root.scrollTop:0;
   const previousFocus=this.pendingKitFocusLabel??(this.root.contains(document.activeElement)?
@@ -2212,9 +2227,9 @@ export class CampaignScreen{
   top.append(compactHeader);
   main.append(createLoadoutSquadRail(preparable.map(o=>({
    id:o.id,name:o.callsign.toUpperCase(),
-   detail:o.weapon.toUpperCase(),
+   detail:campaignQuickWeaponLabel(c,o).toUpperCase(),
    status:personnelReadiness(o,c.rules?.template==='dispatch')!=='fit'?readinessLabel(o,c.rules?.template==='dispatch'):
-    c.squadIds.includes(o.id)?'ASSIGNED · '+o.weapon.toUpperCase():'RESERVE'
+    c.squadIds.includes(o.id)?'ASSIGNED · '+campaignQuickWeaponLabel(c,o).toUpperCase():'RESERVE'
   })),id,selected=>{
    this.armoryOperatorId=selected;this.home(c);
   }));
@@ -2225,6 +2240,7 @@ export class CampaignScreen{
   const viewToggle=button(this.weaponView?'RETURN TO OPERATOR':'INSPECT WEAPON MODEL',()=>{
    this.weaponView=!this.weaponView;this.armory(c,id);
   });
+  viewToggle.disabled=!hasIssuedPrimary(person.loadout);
   summary.append(preview,node('p','campaign-note campaign-preview-hint',
    this.weaponView?'DRAG TO ROTATE · TAP A MOUNT TO SELECT ITS SLOT':
     'DRAG TO ROTATE · ARROW KEYS OR BUTTONS ALSO WORK'));
@@ -2279,8 +2295,8 @@ export class CampaignScreen{
   for(const [name,value] of [
    ['LOAD',burden.kg.toFixed(2)+' KG'],
    ['MOBILITY',Math.round(burden.mobility*100)+'%'],
-   ['LOADED',person.magazine+' RDS'],
-   ['RESERVE',person.reserve+' RDS'],
+   ['LOADED',(hasIssuedPrimary(person.loadout)?person.magazine:person.loadout.secondary?.loadedRounds??0)+' RDS'],
+   ['RESERVE',(hasIssuedPrimary(person.loadout)?person.reserve:person.loadout.secondary?secondaryRoundTotal(person.loadout.secondary)-person.loadout.secondary.loadedRounds:0)+' RDS'],
    ['MEDICAL',String(medicalSupplyCount(person.medicalSupplies))]
   ]){
    const metric=node('div','campaign-kit-stat');
@@ -2390,7 +2406,7 @@ export class CampaignScreen{
   readiness.append(node('p','campaign-kit-metrics','MOBILITY · '+
    (currentMobility>=96?'LIGHT':currentMobility>=87?'STANDARD':currentMobility>=78?'HEAVY':'OVERLOADED')+' · '+currentMobility+'% MOVEMENT SPEED'));
   readiness.append(node('div','campaign-kit-metrics',
-   'PRIMARY · '+person.weapon.toUpperCase()+
+   'PRIMARY · '+(hasIssuedPrimary(person.loadout)?person.weapon.toUpperCase():'NO LONG GUN')+
    '    /    MAGAZINE · '+person.magazine+
    '    /    RESERVE · '+person.reserve));
   if(firearm){
@@ -2427,7 +2443,7 @@ export class CampaignScreen{
   const configuration=node('details','campaign-kit-serial-record');
   configuration.append(node('summary','','TECHNICAL WEAPON CONFIGURATION'),
    node('p','campaign-kit-metrics',Object.values(person.weaponConfiguration.slots).join(' / ')));
-  readiness.append(configuration);
+  if(hasIssuedPrimary(person.loadout))readiness.append(configuration);
   readinessPanel.append(readiness);
   // Readiness becomes an on-demand preparation drawer, not a third
   // navigation destination or another copy of the operator profile.
@@ -2721,7 +2737,7 @@ export class CampaignScreen{
    select.setAttribute('aria-label','Select '+slot+' for '+person.callsign);
    if(slot==='primary'){
     const current=c.inventory.serializedWeapons?.find(w=>w.id===person.weaponSerialId);
-    const currentName=current?ownedCatalogWeaponName(current):
+    const currentName=!hasIssuedPrimary(person.loadout)?'No long gun':current?ownedCatalogWeaponName(current):
      (person.weaponConfiguration.build?matchingFamilyPreset(person.weaponConfiguration.build)?.name:undefined)??'Current weapon';
     const equipped=node('option','',currentName+' · EQUIPPED');
     equipped.value=person.weaponSerialId??'current';equipped.dataset.catalogName=currentName;
@@ -2892,7 +2908,7 @@ export class CampaignScreen{
    'This issued weapon does not have a modular workbench.':
    'Inspect the weapon and change compatible parts in the dedicated Arsenal.'));
   workbenchEntry.append(arsenal);
-  grouped.field('weapon').append(workbenchEntry);
+  if(hasIssuedPrimary(person.loadout))grouped.field('weapon').append(workbenchEntry);
   // Cosmetics have one authoritative editor: Operator Studio.
   // Campaign equipment stock, purchase costs and protection remain here.
   // The family prototype sits above legacy accessory mounts: modular body
@@ -3030,7 +3046,7 @@ export class CampaignScreen{
    'WEAPON MASS · '+gun.massKg.toFixed(2)+' KG · BALANCE '+gun.balanceX.toFixed(1)+
    ' · MUZZLE EXTENSION '+(gun.muzzleX-19.5).toFixed(1)));
   legacyControls.append(attachments);
-  grouped.field('weapon').append(legacyControls);
+  if(hasIssuedPrimary(person.loadout))grouped.field('weapon').append(legacyControls);
   if(placed.length){
    const magazines=node('details','campaign-magazines');
    magazines.append(node('summary','','MAGAZINE LOCATIONS · '+placed.length));
@@ -3432,7 +3448,7 @@ export class CampaignScreen{
   panel.append(extra);
   if(dispatch)extra.classList.add('campaign-inline-briefing-intel');
   const roster=node('div','campaign-preflight-roster');
-  roster.append(node('h3','',dispatch?'RESPONSE TEAM · '+campaign.squadIds.length+'/8':'ASSIGNED OPERATORS'));
+  roster.append(node('h3','',dispatch?'RESPONSE TEAM · '+campaign.squadIds.length+'/'+campaignDeploymentCapacity(campaign):'ASSIGNED OPERATORS'));
   const assigned=campaign.squadIds.map(id=>campaign.operators.find(o=>o.id===id))
    .filter((o):o is NonNullable<typeof o>=>!!o);
   for(const member of assigned){
@@ -3457,7 +3473,7 @@ export class CampaignScreen{
    roster.append(summary);
   }
   panel.append(roster);
-  if(dispatch&&!campaign.activeContractId)panel.append(button('ADJUST TEAM · '+campaign.squadIds.length+'/8',()=>fix('personnel'),'campaign-preflight-adjust-team'));
+  if(dispatch&&!campaign.activeContractId)panel.append(button('ADJUST TEAM · '+campaign.squadIds.length+'/'+campaignDeploymentCapacity(campaign),()=>fix('personnel'),'campaign-preflight-adjust-team'));
   if(dispatch)panel.append(node('p','campaign-note campaign-preflight-commit-note',
    'Accept to open on-site planning. Execution starts only when you press GO.'));
   const fix=(tab:'personnel'|'logistics',operatorId?:string,edit=false)=>{

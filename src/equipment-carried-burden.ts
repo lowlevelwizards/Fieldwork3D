@@ -1,5 +1,5 @@
 import {secondaryRoundTotal} from './secondary-equipment.ts';
-import {totalEquipmentMass,loadoutItems,type EquipmentLoadout} from './equipment-loadouts.ts';
+import {totalEquipmentMass,loadoutItems,hasIssuedPrimary,type EquipmentLoadout} from './equipment-loadouts.ts';
 import {kitMedicalSupplies,MEDICAL_SUPPLY_DEFINITIONS,type FieldMedicalSupplies,type MedicalSupplyId} from './equipment-medical-supplies.ts';
 import {shieldBulk} from './equipment-shields.ts';
 import {EQUIPMENT_CATALOG} from './equipment-catalog.ts';
@@ -27,9 +27,9 @@ export function carriedEquipmentSummary(kit:EquipmentLoadout,config:WeaponConfig
   const assembled=config&&effective.slots.primary==='primary-'+config.weapon?resolveWeaponAssembly(config).massKg-WEAPON_PLATFORMS[config.weapon].baseMassKg:0;
   kg-=(primary?.massKg??0)+assembled;bulk-=primary?.bulk??0;
  }
- const primaryRounds=count(payload.reserve)+(payload.primaryGrounded?0:count(payload.magazine));
- const loadedContainer=effective.slots.primary!=='primary-shotgun'&&!payload.primaryGrounded&&payload.insertedMagazineId!==''?1:0;
- const containers=effective.slots.primary==='primary-shotgun'?0:payload.spareMagazines.length+loadedContainer;
+ const primaryRounds=hasIssuedPrimary(effective)?count(payload.reserve)+(payload.primaryGrounded?0:count(payload.magazine)):0;
+ const loadedContainer=hasIssuedPrimary(effective)&&effective.slots.primary!=='primary-shotgun'&&!payload.primaryGrounded&&payload.insertedMagazineId!==''?1:0;
+ const containers=!hasIssuedPrimary(effective)||effective.slots.primary==='primary-shotgun'?0:payload.spareMagazines.length+loadedContainer;
  kg+=(primaryRounds+(effective.secondary?secondaryRoundTotal(effective.secondary):0))*ROUND_GAME_MASS+containers*CONTAINER_GAME_MASS;
  const mobility=Math.max(.72,Math.min(1,1-Math.max(0,kg-10)*.012-Math.min(.05,Math.max(0,bulk-16)*.005)));
  return {kg:Math.max(0,kg),mobility,primaryRounds,bulk:Math.max(0,bulk)};

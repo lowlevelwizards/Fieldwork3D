@@ -1,3 +1,4 @@
+import {GLOCK_9MM_WEAPON,GLOCK_9MM_BALLISTICS} from './secondary-ballistics.ts';
 import {carriedEquipmentSummary,type CarriedPayload} from './equipment-carried-burden.ts';
 /** Gameplay descriptions for existing fictional simulation classes. No new weapon or inventory authority. */
 import type {WeaponId} from './breach-combat.ts';
@@ -13,7 +14,7 @@ import {BALLISTICS} from './breach-ballistics.ts';
 import {weaponHandlingModifiers,sightAcquisitionScale} from './equipment-weapon-handling.ts';
 import {acquisitionSeconds} from './breach-firing-cadence.ts';
 import type {WeaponConfiguration} from './equipment-weapon-assemblies.ts';
-import {loadMovementScale,totalEquipmentMass,type EquipmentLoadout} from './equipment-loadouts.ts';
+import {loadMovementScale,totalEquipmentMass,hasIssuedPrimary,type EquipmentLoadout} from './equipment-loadouts.ts';
 import {armorGameplayProfile} from './equipment-armor.ts';
 import {SWITCH_SECONDS} from './secondary-switching.ts';
 import {acquisitionSkillFactor,reloadSkillFactor} from './breach-skills.ts';
@@ -22,9 +23,10 @@ import {acquisitionSkillFactor,reloadSkillFactor} from './breach-skills.ts';
 export const equipmentHandlingSkillFactor=acquisitionSkillFactor;
 export function equipmentGameplaySummary(weapon:WeaponId,kit:EquipmentLoadout,
  config?:WeaponConfiguration,handling=.5,payload?:CarriedPayload){
- const w=WEAPONS[weapon],profile=BALLISTICS[weapon];
- const mods=weaponHandlingModifiers(config);
- const role=GAMEPLAY_WEAPON_ROLES[weapon];
+ const primary=hasIssuedPrimary(kit);
+ const w=primary?WEAPONS[weapon]:GLOCK_9MM_WEAPON,profile=primary?BALLISTICS[weapon]:GLOCK_9MM_BALLISTICS;
+ const mods=weaponHandlingModifiers(primary?config:undefined);
+ const role=primary?GAMEPLAY_WEAPON_ROLES[weapon]:{label:'Patrol pistol',strength:'Light issue',tradeoff:'No long gun'};
  const armor=armorGameplayProfile(kit);
  const issued=payload?carriedEquipmentSummary(kit,config,payload):null;
  return {
@@ -36,7 +38,7 @@ export function equipmentGameplaySummary(weapon:WeaponId,kit:EquipmentLoadout,
   recovery:profile.recover*mods.recovery,
   reloadManipulation:mods.manipulation*reloadSkillFactor(handling),
   sight:mods.sightSystem,
-  secondary:kit.secondary?.weapon?{switchSeconds:SWITCH_SECONDS}:null
+  secondary:kit.secondary?.weapon?{switchSeconds:primary?SWITCH_SECONDS:0}:null
  };
 }
 

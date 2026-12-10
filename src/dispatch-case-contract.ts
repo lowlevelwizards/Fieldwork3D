@@ -8,6 +8,8 @@ import {INCIDENTS} from './briefing/incident-catalog.ts';
 
 export type DispatchCaseV1=Readonly<{
  version:1;incidentId:string;archetype:BuildingArchetype;
+ /** Immutable opening-case population ceiling; legacy cases omit it. */
+ hostileLimit?:2;
 }>;
 
 /** D14.4: nineteen existing authored, building-compatible cases across
@@ -32,7 +34,8 @@ export function validDispatchCase(value:unknown,mission:OperationKind):
  value is DispatchCaseV1{
  if(!value||typeof value!=='object'||Array.isArray(value))return false;
  const c=value as Record<string,unknown>;
- if(Object.keys(c).length!==3||c.version!==1||
+ if(Object.keys(c).length!==(c.hostileLimit===undefined?3:4)||
+    (c.hostileLimit!==undefined&&c.hostileLimit!==2)||c.version!==1||
     typeof c.incidentId!=='string'||typeof c.archetype!=='string')return false;
  const def=dispatchIncidentDefinition(c.incidentId);
  return !!def&&def.missions.includes(mission)&&

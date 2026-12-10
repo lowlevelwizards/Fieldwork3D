@@ -472,8 +472,8 @@ const campaignScreen=new CampaignScreen({
   if(model.campaign!==before)return;
   applyVisibleCampaignAction(c=>treatOperator(c,id),'Treatment completed · recovery time reduced');
  },
- recruit:()=>applyVisibleCampaignAction(hireRecruit,'New operator joined the roster'),
- recruitAndAssign:()=>applyVisibleCampaignAction(recruitAndAssignDeploymentMember,'New operator recruited and assigned to deployment'),
+ recruit:(choice=0)=>applyVisibleCampaignAction(c=>hireRecruit(c,choice),'New operator joined the roster'),
+ recruitAndAssign:(choice=0)=>applyVisibleCampaignAction(c=>recruitAndAssignDeploymentMember(c,choice),'New operator recruited and assigned to deployment'),
  assignSlot:(slot,id)=>applyVisibleCampaignAction(
   c=>assignOperatorToSlot(c,slot,id),'Deployment squad updated'),
  removeDeploymentMember:id=>applyVisibleCampaignAction(c=>removeDeploymentMember(c,id),'Operator returned to reserve'),
