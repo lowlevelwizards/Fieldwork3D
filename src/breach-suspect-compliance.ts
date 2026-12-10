@@ -22,7 +22,7 @@ export const SUSPECT_CHALLENGE_COOLDOWN=6;
 export function suspectMoraleContext(s:Session,target:TeamActor,
  clear:(from:TeamActor['p'],to:TeamActor['p'])=>boolean,
  peers:readonly TeamActor[]=s.operators, speaker?:TeamActor):MoraleContext{
- let visible=0,ready=0,closeEncounter=false;
+ let visible=0,ready=0,closeEncounter=false,directedCommand=false;
  for(const other of s.operators){
    if(other.side!=='blue'||!activeCombatant(other))continue;
    const perceived=confirmedSight(target.awareness.visualProgress[other.id]??0);
@@ -31,8 +31,10 @@ export function suspectMoraleContext(s:Session,target:TeamActor,
    visible++;
    closeEncounter ||= Math.hypot(other.p.x-target.p.x,other.p.y-target.p.y)<SUSPECT_CHALLENGE_RANGE/3;
    const aligned=Math.abs(angleDifference(other.weaponYaw,targetAngle(other.p,target.p)))<.65;
-   if(aligned&&(other.aim>.20||other.aimInstruction)&&
-     !(other.reload>0||other.traversal||other.treatmentActive||other.pace==='run'||other.carryingId))ready++;
+   const available=!(other.reload>0||other.traversal||other.treatmentActive||other.pace==='run'||other.carryingId);
+   const commanding=other===speaker&&available&&aligned;
+   if(aligned&&available&&(other.aim>.20||other.aimInstruction||commanding))ready++;
+   if(commanding)directedCommand=true;
  }
  const nearbyAllies=countNearbyEnemyAllies(target,peers,peer=>clear(target.p,peer.p));
  const recentlySeenThreats=Math.max(visible,countRecentlySeenThreats(target.awareness.contacts,s.seconds));
@@ -43,7 +45,7 @@ export function suspectMoraleContext(s:Session,target:TeamActor,
  const perceivedPressure=visible?Math.min(1,.25+Math.min(3,ready)*.18+
    Math.min(3,disadvantage)*.13+(closeEncounter?.25:0)+
    (target.lastBashRole==='receive'&&s.seconds-target.lastBashAt<1?.18:0)):0;
- return {nearbyAllies,recentlySeenThreats,perceivedPressure,surprised,
+ return {nearbyAllies,recentlySeenThreats,perceivedPressure,surprised,directedCommand,
    identity:target.npcIdentity,motivation:target.npcIdentity?.motivation,
    retreatBlocked:target.alert==='retreat'&&target.blockedTime>=2.5};
 }
