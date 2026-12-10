@@ -1363,7 +1363,7 @@
 .campaign-release-c .cxr-team-inspector .campaign-quick-kit>.campaign-kit-slot-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .campaign-release-c .cxr-team-inspector .campaign-quick-kit>.campaign-kit-slot-grid .campaign-kit-slot{display:grid;grid-template-rows:auto minmax(32px,1fr) auto;align-items:center;justify-items:start;gap:4px;padding:8px;min-height:104px;text-align:left;background:#263830;border-color:var(--cx-line)}
 .cxr-kit-label{font:650 10px/1.2 var(--cx-label);text-transform:uppercase;color:var(--cx-muted)}
-.campaign-release-c .cxr-team-inspector .campaign-kit-slot-thumbnail{width:100%;height:clamp(42px,8dvh,74px);max-width:100%;position:relative;overflow:hidden;background:transparent}
+.campaign-release-c .cxr-team-inspector .campaign-quick-kit>.campaign-kit-slot-grid .campaign-kit-slot-thumbnail{width:100%;height:clamp(42px,8dvh,74px);max-width:100%;position:relative;overflow:hidden;background:transparent}
 .campaign-release-c .cxr-team-inspector .campaign-kit-slot-thumbnail img{max-height:none;width:100%;height:100%;object-fit:contain}
 .campaign-release-c .cxr-team-inspector .campaign-kit-slot-name{font:650 13px/1.25 var(--cx-label);white-space:normal;overflow-wrap:anywhere}
 .cxr-team-inspector .campaign-kit-slot>.campaign-kit-icon{width:28px;height:28px;justify-self:center}
