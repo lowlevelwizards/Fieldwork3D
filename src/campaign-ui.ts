@@ -1013,6 +1013,7 @@ export class CampaignScreen{
     if(this.handlers.removeDeploymentMember&&c.squadIds.length<campaignDeploymentCapacity(c)&&slot<0&&canDeployPersonnel(p)){
      const add=button('ADD TO TEAM',()=>this.handlers.assignSlot(c.squadIds.length,p.id));add.disabled=!!c.activeContractId;actions.append(add);
     }
+    if(c.dispatchCareerProfile){
     // One inspector: reuse the existing loadout, care and record controls.
     const loadoutPane=node('div','campaign-inspector-loadout');
     loadoutPane.append(equipment,actions);
@@ -1039,6 +1040,12 @@ export class CampaignScreen{
     tools.open=true;tools.classList.add('campaign-person-sectioned');
     summary.addEventListener('click',event=>event.preventDefault());
     summary.tabIndex=-1;
+    }else{
+     const detailRail=node('div','campaign-person-detail-rail');
+     for(const detail of Array.from(tools.children))
+      if(detail instanceof HTMLDetailsElement&&detail!==tools)detailRail.append(detail);
+     if(detailRail.childElementCount)tools.append(detailRail);
+    }
    }else{
     // The same preparation projection is useful outside Dispatch, too.
     care.querySelector('summary')!.textContent='PERSONNEL ACTIONS';
@@ -1887,7 +1894,7 @@ export class CampaignScreen{
    shift.append(node('div','campaign-duty-kicker','VERDIGRIS / DISPATCH · DAY '+c.day),
     node('h2','',duty!.title),node('p','campaign-note',duty!.detail));
    // Next assignment owns the first actionable position; duty context is secondary.
-   support.append(shift);
+   if(c.dispatchCareerProfile)support.append(shift);else priority.append(shift);
    const openDepartmentRoute=(tab:'logistics'|'personnel',route:string)=>{
     activateTab(tab);const entry=this.root.querySelector<HTMLDetailsElement>('details[data-campaign-detail="'+route+'"]');
     if(entry&&!entry.open)entry.querySelector<HTMLElement>('summary')?.click();
@@ -1957,8 +1964,10 @@ export class CampaignScreen{
     detail.dataset.campaignDetail='latest-response-'+returned.reportId;
     detail.append(node('summary','',returned.headline+' · '+returned.title+(returned.evidence? ' · '+returned.evidence+' EVIDENCE':'')),update);
     focusCampaignDetail(detail,'CAREER DEVELOPMENTS');
-    priority.append(nextCard,team,detail,readiness);
-   }else priority.append(nextCard,team,readiness);
+    if(c.dispatchCareerProfile)priority.append(nextCard,team,detail,readiness);
+    else priority.append(team,nextCard,detail,readiness);
+   }else if(c.dispatchCareerProfile)priority.append(nextCard,team,readiness);
+   else priority.append(team,nextCard,readiness);
    if(progressionPanel)priority.insertBefore(progressionPanel,readiness);
    if(operations.ready===c.squadIds.length&&!operations.attention.length)readiness.hidden=true;
   }else{
@@ -2064,7 +2073,7 @@ export class CampaignScreen{
     activateTab(tab)
    },'campaign-tab');
    trigger.id='campaign-tab-'+tab;
-   if(dispatchHQ)trigger.prepend(campaignNavIcon(tab));
+   if(c.dispatchCareerProfile)trigger.prepend(campaignNavIcon(tab));
    const count=tab==='contracts'?openCaseCount:
     tab==='chronicle'?recordedOperationCount:0;
    const context=tab==='contracts'?' available':
@@ -2087,7 +2096,8 @@ export class CampaignScreen{
   }
   main.insertBefore(nav,grid);
   if(dispatchHQ){
-   main.classList.add('campaign-cx2','campaign-cx-screen','campaign-release-c');
+   main.classList.add('campaign-cx2','campaign-cx-screen');
+   if(c.dispatchCareerProfile)main.classList.add('campaign-release-c');
    top.classList.add('campaign-cx-status');
    // Career identity is passive metadata, not a separate navigation destination.
    // Intentional local expansion: only one incident's intelligence at a time.
