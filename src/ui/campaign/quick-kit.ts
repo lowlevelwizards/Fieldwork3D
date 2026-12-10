@@ -3,7 +3,7 @@ import {focusCampaignDetail} from './focused-detail.ts';
 import {quoteCampaignSecondaryRecipe} from '../../equipment-campaign-quick-prep.ts';
 import {captureStudioSecondary} from '../../studio/secondary-draft.ts';
 import type {GlockRecipe} from '../../arsenal/glock-saved-builds.ts';
-import {createCatalogCard} from './visual-catalog.ts';
+import {createAttachmentChoice,sidearmVariants} from './attachment-choice.ts';
 import {createAttachmentBrowser} from './attachment-browser.ts';
 import type {WeaponAttachmentSlot} from '../../equipment-weapon-assemblies.ts';
 import {careerEquipmentAuthorization} from '../../dispatch-career-equipment.ts';
@@ -268,28 +268,26 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   const groups=node('div','campaign-cp-attachments');
   const tabs=node('div','campaign-cp-attachment-tabs');
   const cards=node('div','campaign-cp-attachment-grid');
-  const choices=[['finish','Finish',[['factory','Factory'],['black','Black'],['coyote','Coyote']]],['optic','Sight',[['none','Iron sights'],['micro','Micro red dot']]],['light','Light',[['none','No light'],['compact','Compact light']]]] as const;
+  const choices=[['finish','Finish'],['optic','Sight'],['light','Light']] as const;
   let selectedSlot:'finish'|'optic'|'light'='finish';
   const draw=()=>{
    tabs.replaceChildren();cards.replaceChildren();
-   for(const [slot,label,options] of choices){
+   for(const [slot,label] of choices){
     const tab=node('button','',label);tab.type='button';tab.setAttribute('aria-pressed',String(selectedSlot===slot));tab.addEventListener('click',()=>{selectedSlot=slot;draw();});tabs.append(tab);
     if(slot!==selectedSlot)continue;
-    for(const [value,name] of options){
-     const recipe:GlockRecipe={...pistol,customization:{...pistol.customization,[slot]:value}};
+    for(const {id:value,name,recipe} of sidearmVariants(pistol,slot)){
      const q=quoteCampaignSecondaryRecipe(c,p.id,recipe,actions.carryMode),chosen=pistol.customization[slot]===value;
-     const {tile,preview}=createCatalogCard({name,asset:'sidearm:'+recipe.model,owner:p.id,status:chosen?'Equipped':q.ok?(q.cost?q.cost+' CR':'Available'):q.reason});
-     tile.classList.add('campaign-cp-attachment-card');tile.dataset.status=chosen?'equipped':q.ok?'fit':'locked';
-     preview.dataset.campaignSecondaryRecipe=JSON.stringify(recipe);
-     const b=node('button','',chosen?'Equipped':q.ok?(q.cost?'Buy & fit · '+q.cost+' CR':'Fit'):'Unavailable');b.type='button';b.disabled=locked||chosen||!q.ok;
-     b.setAttribute('aria-pressed',String(chosen));b.setAttribute('aria-label','Fit '+name+' for '+p.callsign);
-     b.addEventListener('click',()=>{if(!q.ok||locked||chosen)return;actions.equipSecondaryRecipe?.(p.id,recipe);});tile.append(b);cards.append(tile);
+     const {tile,preview}=createAttachmentChoice({name,asset:'sidearm:'+recipe.model,owner:p.id,status:chosen?'equipped':q.ok?(q.cost?'buy':'fit'):'locked',
+      reason:chosen?'Equipped':q.ok?(q.cost?q.cost+' CR':'Available'):q.reason,label:chosen?'Equipped':q.ok?(q.cost?'Buy & fit · '+q.cost+' CR':'Fit'):'Unavailable',
+      enabled:!locked&&!chosen&&q.ok,selected:chosen,aria:'Fit '+name+' for '+p.callsign,commit:()=>{if(tile.isConnected)actions.equipSecondaryRecipe?.(p.id,recipe);}});
+     preview.dataset.campaignSecondaryRecipe=JSON.stringify(recipe);cards.append(tile);
     }
    }
    if(groups.isConnected)actions.paintAssets?.();
   };
-  groups.append(tabs,cards);detail.append(groups);customization.append(detail);draw();
-  detail.addEventListener('toggle',()=>{if(detail.open)actions.paintAssets?.();});
+  groups.append(tabs,cards);detail.append(groups);customization.append(detail);
+  if(!c.dispatchCareerProfile)draw();
+  detail.addEventListener('toggle',()=>{if(detail.open){if(!cards.childElementCount)draw();actions.paintAssets?.();}});
  }
  if(primaryIssued&&actions.equipAttachment){
   const accessories=node('details','campaign-kit-section');accessories.dataset.campaignDetail='kit-attachments:'+p.id;
