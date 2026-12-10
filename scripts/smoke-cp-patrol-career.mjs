@@ -52,6 +52,18 @@ try{
    await page.locator('#campaign-tab-personnel').click();
    await page.locator('.campaign-quick-kit').first().waitFor();
    assert.equal(await page.locator('.campaign-person').count(),1);
+   const team=page.locator('.cxr-team');
+   assert.equal(await team.locator('.campaign-person-expand,.campaign-person-visual-detail,.campaign-continuity').count(),0);
+   assert.equal(await team.locator('.cxr-team-identity .campaign-selected-model').count(),1);
+   assert.equal(await team.locator('.cxr-team-add').count(),0,'Full roster must be passive capacity');
+   assert.equal(await team.locator('.campaign-inspector-personnel,.campaign-inspector-record').count(),0,'Inactive sections not mounted');
+   const rosterRoute=team.locator('details[data-campaign-detail="recruitment"]');
+   assert.equal(await rosterRoute.locator('.campaign-focused-body').evaluate(el=>el.childElementCount),0);
+   await rosterRoute.locator(':scope > summary').click();
+   await rosterRoute.locator('dialog[open]').waitFor();
+   assert.equal(await rosterRoute.locator('.cxr-team-roster-member').count(),2);
+   await rosterRoute.getByRole('button',{name:'BACK',exact:true}).click();
+   await rosterRoute.locator('dialog').waitFor({state:'hidden'});
    const firstOperator=await page.locator('.campaign-person').getAttribute('data-operator-id');
    await page.locator('#campaign-panel-personnel .campaign-uxr-slot-main').nth(1).click();
    assert.equal(await page.locator('.campaign-person').count(),1);
@@ -68,12 +80,16 @@ try{
    assert.equal(await loadout.getAttribute('aria-selected'),'true');
    await personnel.click();
    assert.equal(await personnel.getAttribute('aria-selected'),'true');
+   assert.equal(await team.locator('.cxr-team-identity .campaign-selected-model').isVisible(),true);
+   assert.equal(await team.locator('.campaign-inspector-record').count(),0);
    assert.equal(await kit.isVisible(),false);
    assert.equal(await page.locator('.campaign-person:visible .campaign-skill-metric:visible').count(),6);
    await record.click();
    assert.equal(await record.getAttribute('aria-selected'),'true');
    assert.equal(await page.locator('.campaign-person:visible .campaign-inspector-record').isVisible(),true);
    await loadout.click();
+   const gearImage=kit.locator('.campaign-kit-slot-thumbnail').first();
+   assert.ok(await gearImage.evaluate(el=>el.getBoundingClientRect().width)>=70,'Equipment previews should occupy tile width');
    await kit.locator('.campaign-kit-options-route > summary').click();
    const options=kit.locator('.campaign-kit-options-route dialog');
    await options.waitFor({state:'visible'});
@@ -168,6 +184,19 @@ try{
    await armory.waitFor({state:'hidden'});
    await page.locator('#campaign-tab-personnel').click();
    assert.equal(await page.locator('.campaign-person').count(),1);
+   await page.getByRole('button',{name:'Change squad slot 2',exact:true}).click();
+   const assignment=page.getByRole('dialog',{name:'Change assignment',exact:true});
+   await assignment.waitFor();
+   await assignment.getByRole('button',{name:'Remove from team',exact:true}).click();
+   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('fieldwork3d.dispatch-campaign.v1')).squadIds.length===1);
+   const reduced=await page.evaluate(()=>JSON.parse(localStorage.getItem('fieldwork3d.dispatch-campaign.v1')));
+   assert.deepEqual(reduced.operators,bought.operators);assert.equal(reduced.funds,bought.funds);
+   await page.getByRole('button',{name:'+ Add operator',exact:true}).click();
+   await assignment.waitFor();
+   await assignment.locator('button.campaign-uxr-picker-choice:not(:disabled)').first().click();
+   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('fieldwork3d.dispatch-campaign.v1')).squadIds.length===2);
+   const restored=await page.evaluate(()=>JSON.parse(localStorage.getItem('fieldwork3d.dispatch-campaign.v1')));
+   assert.deepEqual(restored.squadIds,bought.squadIds);assert.deepEqual(restored.operators,bought.operators);
   }finally{await page.close();}
  }
 }finally{await browser?.close();server.kill();}
