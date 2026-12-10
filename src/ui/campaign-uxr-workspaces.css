@@ -1460,3 +1460,43 @@
 .cxr-visual-choice-drawer .fw-select-choice[data-unavailable=true]{opacity:.72}
 @media(max-width:360px){.cxr-supply-stock{grid-template-columns:minmax(0,1fr)}}
 @media(min-width:900px){.campaign-release-c .cxr-supply{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.cxr-supply-issue{grid-column:1;grid-row:1/span 3;align-self:start}.cxr-supply-reserve,.cxr-supply-armory,.cxr-supply-readiness{grid-column:2}}
+
+/* CXR6 — direct Career and retained historical record presentation. */
+.campaign-release-c .cxr-career{display:grid;gap:12px;min-width:0;padding:0;border:0;background:transparent;align-content:start}
+.cxr-career .campaign-cp-progress,.cxr-career .campaign-career-progression-pane,.cxr-career .campaign-career-department-pane,.cxr-operation-history{display:grid;gap:12px;min-width:0;align-content:start}
+.cxr-career-chapter,.cxr-career-next,.cxr-department-standing{display:grid;gap:7px;padding:12px;background:var(--fw-panel);border-radius:var(--fw-radius-sm);min-width:0}
+.cxr-career-chapter h3,.cxr-career-next h3,.cxr-department-standing h2,.cxr-record-section h3,.cxr-operation-report h2{margin:0;overflow-wrap:anywhere}
+.cxr-career-chapter p,.cxr-department-standing p{margin:0}
+.cxr-career-chapter progress,.cxr-department-standing progress{width:100%;height:8px;accent-color:var(--cx-action)}
+.cxr-standing-value{font:750 32px/1.1 var(--fw-font-display)}
+.cxr-career .campaign-career-timeline-full{display:grid;gap:6px;min-width:0}
+.cxr-career .campaign-cp-stage{display:grid;gap:5px;padding:10px;border:0;border-left:2px solid var(--cx-line);border-radius:0;background:transparent}
+.cxr-career .campaign-cp-stage[data-stage=next]{border-left-color:var(--cx-action);background:var(--fw-panel)}
+.cxr-career .campaign-cp-stage[data-stage=earned]{border-left-color:var(--cx-ready)}
+.cxr-milestone-detail{margin:0;min-width:0}
+.cxr-milestone-detail>summary,.cxr-career-next>details>summary{min-height:44px;padding:8px 0;font:600 12px/1.3 var(--cx-label)}
+.cxr-career-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0}
+.cxr-career-metrics>div{display:grid;gap:3px;padding:10px;background:var(--fw-panel);border-radius:var(--fw-radius-sm);min-width:0}
+.cxr-career-metrics strong{font:750 20px/1.2 var(--fw-font-display);overflow-wrap:anywhere}
+.cxr-career-metrics small{font:400 12px/1.3 var(--cx-body);color:var(--cx-muted)}
+.cxr-operation-history .cxr-operation-index{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;min-width:0}
+.campaign-release-c .cxr-operation-index .campaign-uxr-record-row{display:grid;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;gap:8px;min-height:52px;padding:8px;width:100%;text-align:left;white-space:normal}
+.cxr-operation-index .campaign-uxr-record-title{font:650 14px/1.3 var(--cx-label);overflow-wrap:anywhere}
+.cxr-operation-index .campaign-uxr-record-result{font:500 11px/1.3 var(--cx-label);max-width:85px;text-align:right}
+.cxr-operation-index [aria-current=true]{border-color:var(--cx-action)}
+.cxr-operation-report,.cxr-personnel-record,.cxr-record-section,.cxr-archive-inspector,.cxr-archive-list{display:grid;gap:8px;min-width:0;align-content:start}
+.cxr-operation-report{padding:0;border:0;background:transparent}
+.cxr-operation-outcome{color:var(--cx-attention)}
+.cxr-operation-outcome[data-outcome=success]{color:var(--cx-ready)}
+.cxr-record-section{border-top:1px solid var(--cx-line);padding-top:10px}
+.cxr-record-section p{margin:0}
+.cxr-record-person{display:flex;gap:8px;align-items:center;justify-content:space-between;min-width:0}
+.cxr-record-person>div{display:grid;gap:4px;flex:1;min-width:0}
+.cxr-record-person button,.cxr-personnel-record .cxr-team-record-row button{min-height:44px;width:auto;flex:none}
+.cxr-operation-route[hidden]{display:none}
+.cxr-operation-route>summary,.cxr-career .campaign-focused-entry>summary{min-height:44px;padding:8px 4px}
+.cxr-career .campaign-focused-entry{border:0;border-bottom:1px solid var(--cx-line);background:transparent;margin:0}
+.cxr-career .campaign-uxr-record-inspector{padding:0;border:0;min-width:0}
+.cxr-record-closeout h4{margin:12px 0 4px}
+.cxr-record-closeout p{margin:0}
+@media(min-width:900px){.cxr-career-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.cxr-career .campaign-career-timeline-full{grid-template-columns:repeat(2,minmax(0,1fr))}.cxr-career .campaign-career-timeline-full>h3{grid-column:1/-1}}
