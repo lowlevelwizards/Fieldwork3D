@@ -65,3 +65,11 @@ test('S6.2: a real operator rig holds exactly one Glock and solves both wrists d
   assert.equal(rig.weapon.visible,true);
  }finally{rig.dispose();}
 });
+
+test('Patrol A: live ready and aimed sidearm remain forward and legible',()=>{
+ const ready=secondaryUpperBodyTargets({fraction:1,aim:0,moving:false,obstructed:false});
+ const aim=secondaryUpperBodyTargets({fraction:1,aim:1,moving:false,obstructed:false});
+ assert.ok(ready.firing.x>=10 && ready.support.x>=9);
+ assert.ok(aim.firing.x>ready.firing.x && aim.support.x>ready.support.x);
+ assert.ok(aim.firing.y>ready.firing.y && aim.support.y>ready.support.y);
+});
