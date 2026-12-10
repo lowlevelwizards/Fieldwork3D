@@ -1,6 +1,6 @@
 /** Fieldwork R4 select: consistent touch/keyboard popup instead of iOS picker.
- * Anchors to the trigger but mounts to document.body so clipped galleries
- * cannot cut off the menu. No native select appears in the primary UI.
+ * Anchors to the trigger and mounts within its active native dialog, or to
+ * document.body outside a dialog, so clipping and top-layer inertness do not block choices. No native select appears in the primary UI.
  */
 export type FieldworkChoice={value:string;label:string;disabled?:boolean;hint?:string;swatch?:string};
 export function fieldworkSelect(args:{
@@ -22,12 +22,14 @@ export function fieldworkSelect(args:{
  trigger.textContent=selected?.label??args.label;
  if(args.compact)trigger.classList.add('is-compact');
  let menu:HTMLDivElement|null=null,restoreFocus=false;
+ let ownerDialog:HTMLDialogElement|null=null;
  const cleanup=()=>{
   if(!menu)return;
   document.removeEventListener('pointerdown',outside,true);
   window.removeEventListener('resize',reposition);
   document.removeEventListener('keydown',onKeydown,true);
   window.removeEventListener('scroll',reposition,true);
+  ownerDialog?.removeEventListener('close',cleanup);ownerDialog=null;
   menu.remove();menu=null;
   trigger.setAttribute('aria-expanded','false');
   if(restoreFocus&&trigger.isConnected)trigger.focus({preventScroll:true});
@@ -118,7 +120,9 @@ export function fieldworkSelect(args:{
    });
    menu.append(option);
   }
-  document.body.append(menu);
+  ownerDialog=trigger.closest<HTMLDialogElement>('dialog[open]');
+  (ownerDialog??document.body).append(menu);
+  ownerDialog?.addEventListener('close',cleanup,{once:true});
   trigger.setAttribute('aria-expanded','true');
   reposition();
   document.addEventListener('pointerdown',outside,true);
