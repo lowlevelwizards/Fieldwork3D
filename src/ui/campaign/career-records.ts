@@ -18,7 +18,7 @@ export function createOperationRecord(c:CampaignState,r:CampaignReport,a:{replay
  }
  root.append(metrics);
  if(report.replayId&&a.replay)root.append(button('Watch replay',()=>a.replay?.(report.replayId!),'campaign-primary'));
- else root.append(node('p','campaign-note','No replay reference retained.'));
+ else root.append(node('p','campaign-note',report.replayId?'Replay reference retained · playback unavailable here.':'No replay reference retained.'));
  const participants=node('section','cxr-record-section');participants.append(node('h3','','Personnel'));
  for(const person of p.participants){
   const row=node('div','cxr-record-person');const copy=node('div');
