@@ -1173,7 +1173,7 @@ export class CampaignScreen{
     const option=node('option','',quote.name+(quote.canPurchase?'':' · UNAVAILABLE'));
     option.value=quote.presetId;chooser.append(option);
    }
-   const selected=offerings.find(q=>q.presetId===this.selectedProcurementPreset)??offerings[0];
+   const selected=offerings.find(q=>q.presetId===this.selectedProcurementPreset)??offerings.find(q=>q.canPurchase)??offerings[0];
    if(selected)chooser.value=selected.presetId;
    const detail=node('div','campaign-procurement-selection');
    const renderProcurement=()=>{

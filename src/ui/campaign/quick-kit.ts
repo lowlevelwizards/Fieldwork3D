@@ -66,7 +66,7 @@ export function campaignQuickWeaponLabel(c:CampaignState,p:CampaignOperator):str
 function kitSlotIcon(label:string):SVGSVGElement{
  const paths:Record<string,string>={
   PRIMARY:'M2 9h5l2-2h10v2h3v2h-8l-2 5H9l1-5H2Z',
-  SECONDARY:'M5 6h15v5h-8l-1 7H6l1-7H5Z',
+  SECONDARY:'M5 6h15v5h-8l-1 7H6l1-7H5Z','SERVICE PISTOL':'M5 6h15v5h-8l-1 7H6l1-7H5Z',
   ARMOR:'M7 3h3l2 3 2-3h3l3 6-3 2v10H7V11L4 9Z',
   'HEAD PROTECTION':'M3 13a9 9 0 0 1 18 0v3H3ZM9 16v4h6v-4',
   UTILITY:'M8 5h8v15H8ZM10 5V2M10 10h4M10 14h4',
@@ -106,7 +106,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   trigger.dataset.presentation='kit-tiles';
   const name=node('span','campaign-kit-slot-name',trigger.textContent??'');
   const icon=kitSlotIcon(label);
-  const asset=label==='PRIMARY'?(hasIssuedPrimary(p.loadout)?'issued-primary':null):label==='ARMOR'?'gear:'+p.loadout.slots.armor:label==='HEAD PROTECTION'?'gear:'+p.loadout.slots.head:label==='UTILITY'?'gear:'+p.loadout.slots.utility:label==='MEDICAL KIT'?'gear:'+p.loadout.slots.medical:null;
+  const asset=label==='PRIMARY'?(hasIssuedPrimary(p.loadout)?'issued-primary':null):(label==='SERVICE PISTOL'||label==='SECONDARY')&&p.loadout.secondary?.weapon?'sidearm:'+p.loadout.secondary.weapon:label==='ARMOR'?'gear:'+p.loadout.slots.armor:label==='HEAD PROTECTION'?'gear:'+p.loadout.slots.head:label==='UTILITY'?'gear:'+p.loadout.slots.utility:label==='MEDICAL KIT'?'gear:'+p.loadout.slots.medical:null;
   if(asset&&c.equipmentEconomy&&!asset.endsWith('-none')){
    const preview=node('span','campaign-kit-preview');preview.dataset.campaignAsset=asset;preview.dataset.campaignPortrait=p.id;preview.setAttribute('aria-hidden','true');preview.append(icon);trigger.replaceChildren(preview,name);
   }else trigger.replaceChildren(icon,name);

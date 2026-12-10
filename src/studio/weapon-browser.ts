@@ -8,8 +8,8 @@ export const defaultStudioWeaponBrowse=():StudioWeaponBrowse=>({mode:'class',cla
 type Equipped={id:string;weapon:WeaponId;family?:WeaponFamily};
 export function studioWeaponMetadata(option:OutfitterChoiceOption,current:Equipped){
  const preset=familyPreset(option.value),equipped=option.value===current.id;
- const family=preset?.family??(equipped?current.family:undefined);
- const weapon=preset?.weapon??(equipped?current.weapon:undefined);
+ const family=option.value==='primary-none'?undefined:preset?.family??(equipped?current.family:undefined);
+ const weapon=option.value==='primary-none'?undefined:preset?.weapon??(equipped?current.weapon:undefined);
  return {family:family??'other',weapon,name:option.dataset?.catalogName??preset?.name??option.value,familyLabel:family?STUDIO_WEAPON_FAMILIES[family]:'Other'};
 }
 export function studioWeaponOptions(options:readonly OutfitterChoiceOption[],current:Equipped,state:StudioWeaponBrowse,favorites:ReadonlySet<string>):OutfitterChoiceOption[]{

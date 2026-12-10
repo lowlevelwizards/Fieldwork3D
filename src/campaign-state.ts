@@ -886,6 +886,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   const actual=r.performance?.find(p=>p.id===owner.id)?.shots??0;
   return recordWeaponRounds(w,actual,c.day,r.id);
  });
+ const persistedReport={...r};delete persistedReport.dispatchGrants;
  const settled:CampaignState={...calendar,day,
   // Primary mission rewards retain their established contract; additional
   // recovered evidence is awarded even after an organized withdrawal.
@@ -900,7 +901,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   inventory:{...c.inventory,serializedWeapons:serials,...(recoveredShields?{shields:recoveredShields}:{})},
   supplies:{...c.supplies,flash:Math.max(0,(c.supplies.flash??4)-clampFlashUse(r.flashUsed))},
   activeContractId:null,
-  history:[...c.history,{...r,dispatchGrants:undefined,gains:gainedSkills,
+  history:[...c.history,{...persistedReport,gains:gainedSkills,
    ...(departmentCycle?{dispatchCareer:departmentCycle.receipt}:{}),
    ...(progression?{dispatchProgression:progression}:{})}].slice(-200),
   journal:[...c.journal,...r.events,...careerEvents].slice(-1000),

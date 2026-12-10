@@ -14,7 +14,7 @@ export function projectAttachmentChoices(c:CampaignState,p:CampaignOperator,slot
  if(!hasIssuedPrimary(p.loadout))return [];
  const original=p.weaponConfiguration;
  const before=equipmentGameplaySummary(p.weapon,p.loadout,original,p.skills.handling);
- return Object.values(WEAPON_ATTACHMENTS).filter(part=>part.slot===slot&&(part.id===original.slots[slot]||weaponAttachmentAllowed(original,slot,part.id))).map(part=>{
+ return Object.values(WEAPON_ATTACHMENTS).filter(part=>part.slot===slot&&(part.id===original.slots[slot]||weaponAttachmentAllowed(original,slot,part.id)&&setWeaponAttachment(original,slot,part.id)!==original)).map(part=>{
   const id=part.id,equipped=id===original.slots[slot],stock=c.inventory.attachments[id]??0,price=attachmentPrice(id);
   const authorization=careerEquipmentAuthorization(c,'attachment',id);
   const allowed=authorization?.allowed??(dispatchPilotUnclassifiedEditingEnabled(c)||(slot==='light'&&(id==='light-none'||id==='light-compact'&&mayChooseCampaignContent(c,'equipment','utility-light','utility'))));
@@ -46,7 +46,7 @@ export function createAttachmentBrowser(c:CampaignState,p:CampaignOperator,actio
  root.append(heading,categories,cards);
  let slot=actions.initialSlot??'optic',generation=0;
  const valid=()=>root.isConnected&&!root.closest('[hidden]')&&(actions.current?.()??true);
- const slots=WEAPON_ATTACHMENT_SLOTS.filter(s=>!(s==='stock'&&p.weaponConfiguration.build)&&Object.values(WEAPON_ATTACHMENTS).some(a=>a.slot===s&&a.id!==p.weaponConfiguration.slots[s]&&weaponAttachmentAllowed(p.weaponConfiguration,s,a.id)));
+ const slots=WEAPON_ATTACHMENT_SLOTS.filter(s=>!(s==='stock'&&p.weaponConfiguration.build)&&Object.values(WEAPON_ATTACHMENTS).some(a=>a.slot===s&&a.id!==p.weaponConfiguration.slots[s]&&weaponAttachmentAllowed(p.weaponConfiguration,s,a.id)&&setWeaponAttachment(p.weaponConfiguration,s,a.id)!==p.weaponConfiguration));
  if(!slots.length){root.append(node('p','campaign-note','No interchangeable accessories for this weapon.'));return root;}
  if(!slots.includes(slot))slot=slots[0]!;
  const sign=(n:number,digits:number)=>Math.abs(n)<.0001?'0':(n>0?'+':'')+n.toFixed(digits);

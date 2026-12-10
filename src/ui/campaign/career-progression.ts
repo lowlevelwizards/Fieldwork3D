@@ -1,6 +1,6 @@
 /** Read-only campaign projection: no duplicate progression counter or inventory. */
 import type {CampaignState} from '../../campaign-state.ts';
-import {dispatchCareerProgress,DISPATCH_CAREER_MILESTONES,DISPATCH_CAREER_CHAPTERS,type DispatchCareerMilestoneId} from '../../dispatch-career-profile.ts';
+import {dispatchCareerProgress,DISPATCH_CAREER_MILESTONES,DISPATCH_CAREER_CHAPTERS} from '../../dispatch-career-profile.ts';
 import {CAREER_EQUIPMENT_LADDER} from '../../dispatch-career-equipment.ts';
 import {careerMilestoneGrants,type CareerGrant} from '../../dispatch-career-grants.ts';
 import {familyPreset} from '../../equipment-weapon-families.ts';
