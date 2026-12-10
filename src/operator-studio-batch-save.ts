@@ -5,7 +5,7 @@ import {resolvedWardrobe} from './operator-wardrobe-data.ts';
  * are serialized or changed through this protocol. */
 import {setRosterWardrobe,type RosterState} from './breach-roster.ts';
 import {setCampaignWardrobe,type CampaignState} from './campaign-state.ts';
-import {readWardrobe,initialWardrobe,type WardrobeOptions} from './operator-wardrobe-data.ts';
+import {readWardrobe,type WardrobeOptions} from './operator-wardrobe-data.ts';
 
 export type StudioAppearanceEdit={id:string;wardrobe:WardrobeOptions};
 export function validateStudioAppearanceEdits(raw:unknown):

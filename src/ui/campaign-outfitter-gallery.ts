@@ -304,6 +304,7 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
     (!choice.issued?' · '+choice.reason:choice.equipped?' · equipped':' · equip'));
    const copy=el('div','fw-outfitter-option-copy');
    copy.append(el('strong','',choice.label));
+   if(choice.reason==='Newly authorized')copy.append(el('small','fw-catalog-new','NEW'));
    if(!studio||!choice.issued||choice.availability==='purchase')copy.append(el('small','',choice.availability==='purchase'?choice.reason??'Purchase required':choice.issued?choice.mass:choice.reason??'UNAVAILABLE'));
    tile.replaceChildren(copy);
    addImage(tile,choice,slot);
