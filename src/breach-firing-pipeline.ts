@@ -55,7 +55,7 @@ import {BALLISTICS,approachAngle,readyMode,dispersion,shotYaw,muzzleEndpoint,rec
 
 import {weaponClearance} from './breach-weapon-clearance.ts';
 import {prepareShotSight,nearShotLane} from './breach-fire-preflight.ts';
-import {fireUrgency,passiveAimReadiness,contactAimOnAcquisition,
+import {fireUrgency,passiveAimReadiness,contactAimOnAcquisition,defensiveContactEvidence,
  contactAcquisitionScale,contactTurnScale,urgentFireMode}
  from './breach-fire-urgency.ts';
 
@@ -634,8 +634,7 @@ function fire(s:Session,a:TeamActor,dt:number){
   const attention=authoredAttentionHeading(s,a);
   const challenging=a.side==='blue'&&a.plan[0]?.interaction==='challenge-suspect';
   const defensive=a.side==='blue'&&a.firePolicy==='return';
-  const confirmedPermission=(enemy:TeamActor)=>a.suppression>=.10||
-    s.seconds-a.lastHitAt<=3||s.seconds-enemy.lastShotAt<=3;
+  const confirmedPermission=(enemy:TeamActor)=>defensiveContactEvidence(s.seconds,a,enemy);
   for(const enemy of enemiesOf)if(activeCombatant(enemy)&&
     (attention===null||Math.abs(angleDifference(attention,angle(a.p,enemy.p)))<.65)&&inSight(a,enemy,s)&&
     (!(defensive||challenging)||confirmedPermission(enemy)))visible.push(enemy);
