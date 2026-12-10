@@ -1,4 +1,4 @@
-import {createCampaignSectionSwitcher} from './ui/campaign/section-switcher.ts';
+import {createCampaignSectionSwitcher,campaignNavIcon} from './ui/campaign/section-switcher.ts';
 import {createCareerProgression,createCareerReward} from './ui/campaign/career-progression.ts';
 import {CAREER_CASE_BANDS} from './dispatch-career-case-band.ts';
 import {secondaryRoundTotal} from './secondary-equipment.ts';
@@ -2064,6 +2064,7 @@ export class CampaignScreen{
     activateTab(tab)
    },'campaign-tab');
    trigger.id='campaign-tab-'+tab;
+   if(dispatchHQ)trigger.prepend(campaignNavIcon(tab));
    const count=tab==='contracts'?openCaseCount:
     tab==='chronicle'?recordedOperationCount:0;
    const context=tab==='contracts'?' available':
