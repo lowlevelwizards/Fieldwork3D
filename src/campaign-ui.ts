@@ -4,6 +4,7 @@ import {gearCareerAuthorization} from './campaign-gear-economy.ts';
 import {createCampaignWorkspaceRegistry,recordCampaignMeasure,campaignPerfEnabled,type CampaignWorkspaceId} from './ui/campaign/workspace-lifecycle.ts';
 import {createCampaignSectionSwitcher,campaignNavIcon} from './ui/campaign/section-switcher.ts';
 import {createCareerProgression} from './ui/campaign/career-progression.ts';
+import {createCareerCases} from './ui/campaign/cases.ts';
 import {createCareerTeam} from './ui/campaign/team.ts';
 import {createCareerHeadquarters,type HeadquartersActions} from './ui/campaign/headquarters.ts';
 import {createDutyCalendar,createOperationReturn} from './ui/campaign/headquarters-details.ts';
@@ -1345,6 +1346,12 @@ export class CampaignScreen{
   return logistics;
   };
   const buildCases=()=>{
+  if(c.dispatchCareerProfile)return createCareerCases(c,{
+   review:job=>{this.selectedCaseId=job.id;this.reviewContract(job,c);},standDown:this.handlers.standDown,
+   resume:this.handlers.resumeContract,team:()=>activateTab('personnel'),supply:()=>activateTab('logistics'),reopen:this.handlers.reopenResponse,
+   record:id=>{this.selectedRecordId=id;this.careerWorkspace='records';activateTab('chronicle');this.root.querySelector<HTMLButtonElement>('#career-workspace-records-tab')?.click();Array.from(this.root.querySelectorAll<HTMLButtonElement>('[data-report-id]')).find(el=>el.dataset.reportId===id)?.click();},
+   filter:this.caseFilter,onFilter:value=>{this.caseFilter=value;},selected:this.selectedCaseId
+  });
   const jobs=node('section','campaign-section');
   jobs.append(node('h2','',isDispatchPilot(c)?'OPEN ASSIGNMENTS':'AVAILABLE CONTRACTS'));
   const pressure=Object.entries(c.regionalPressure).filter(([,value])=>value!==0);
@@ -1435,12 +1442,6 @@ export class CampaignScreen{
      pages.forEach((page,i)=>{page.dataset.caseId=sorted[i].id;page.hidden=false;});
      const caseSummary=node('p','campaign-contract-board-summary',sorted.length+' OPEN · INTEL '+campaignIntelBalance(c));
      caseSummary.setAttribute('aria-live','polite');
-     if(c.dispatchCareerProfile){
-      const filters=node('div','campaign-catalog-filters');filters.dataset.layout='segments';filters.setAttribute('role','group');filters.setAttribute('aria-label','Filter assignments');
-      const choices=[['all','All'],['urgent','Urgent'],['scheduled','Scheduled'],['related','Linked']] as const;
-      const draw=()=>{let count=0;pages.forEach((page,i)=>{const k=sorted[i];const visible=this.caseFilter==='all'||this.caseFilter==='urgent'&&(k.responseTiming==='immediate'||k.responseTiming==='urgent'||k.deadline<=c.day+1)&&!responseIsDeferred(k,c.day)||this.caseFilter==='scheduled'&&responseIsDeferred(k,c.day)||this.caseFilter==='related'&&!!k.followUpOf;page.hidden=!visible;if(visible)count++;});caseSummary.textContent=count+' of '+sorted.length+' assignments · '+campaignIntelBalance(c)+' evidence';for(const b of filters.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.filter===this.caseFilter));};
-      for(const [id,label] of choices){const b=button(label,()=>{this.caseFilter=id;draw();});b.dataset.filter=id;filters.append(b);}browser.append(filters);draw();
-     }
      browser.append(caseSummary,board);
     }else browser.append(node('p','campaign-contract-board-summary',
      (isDispatchPilot(c)?'UNANALYZED EVIDENCE ':'INTEL ')+campaignIntelBalance(c)+' · EARLIEST DEADLINE FIRST'),browseHead,board,indexRail);
@@ -2005,7 +2006,7 @@ export class CampaignScreen{
   const pending=this.preparationContractId?c.contracts.find(k=>k.id===this.preparationContractId&&k.status==='available'&&k.deadline>=c.day):undefined;
   if(!pending){this.preparationContractId=null;this.preparationCampaignId=null;}
   const registry=createCampaignWorkspaceRegistry(grid,{overview:buildOverview,personnel:buildPersonnel,contracts:buildCases,logistics:buildLogistics,chronicle:buildCareer},(section,id)=>{
-   if(pending&&(id==='personnel'||id==='logistics')){
+   if(pending&&(id==='personnel'||id==='logistics'||c.dispatchCareerProfile&&id==='contracts')){
      const returnBanner=node('div','campaign-preparation-return');
      const returnButton=button(
       'RETURN TO CASE · '+campaignIncidentView(c,pending).title,
@@ -2019,6 +2020,10 @@ export class CampaignScreen{
        this.reviewContract(pending,c,returnLabel);
       },'campaign-primary');
      returnBanner.append(returnButton);
+     if(c.dispatchCareerProfile){
+      const cancel=button('Cancel preparation',()=>{this.preparationContractId=null;this.preparationCampaignId=null;for(const banner of grid.querySelectorAll('.campaign-preparation-return'))banner.remove();},'cxr-prep-cancel');
+      returnBanner.append(cancel);
+     }
      section.insertBefore(returnBanner,section.firstChild);
    }
   });
