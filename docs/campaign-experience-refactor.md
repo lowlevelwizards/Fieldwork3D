@@ -163,3 +163,48 @@ must re-establish correctness; prior UT8/presentation status remains separate.
 CXR3 uses the same CXR0–2 branch to avoid overlapping UI patches. The visual
 selection catalog/drawer unification across Supply and Studio is CXR5; deeper
 record curation is CXR6. No changes to campaign save schema or progression.
+
+## CXR0–3 release closeout
+Merged PR 2232 into main at 903f8bedb82b42832d4dd3af51fbacd5e72ccacf.
+Production deployment run 48624552572 succeeded. CXR3 browser acceptance
+48624445471 passed after correcting the inherited narrow preview selector.
+Critical navigation and Pages preflight on that revision passed. Earlier
+Release A/B branches 2227/2228 are separate and report merge conflicts;
+their NVG, movement, and UT8 presentation failures require independent
+reconciliation. Their already-reconciled navy wardrobe changes are in main.
+
+## CXR4 — Cases and briefing
+- Direct Department Career case list, no legacy carousel, hidden navigation,
+  index rail, intelligence-disclosure construction or duplicate review buttons.
+  Shared four filters use the actual response calendar order; mount only
+  matching cases; meaningful empty states. Show schedule, risk, title, known
+  site/address, environment, reward and deadline without briefing prose.
+- cases-summary.ts projects revealed persisted contracts, validated graph
+  metadata, legacy follow-up links and valid evidence receipts only. No
+  authored unrevealed template expansion. Missing source records are explicit.
+  Investigation route shows the actual directed relationships, including
+  multiple source responses, and links to recorded operations or open cases.
+  Closed scheduling outcomes remain separate from real field reports.
+- cases.ts owns direct presentation, shared calendar route, bounded lazy
+  investigation/closed-record batches and canonical eligible reopening.
+- Briefing retains the existing reported situation, objective, intelligence,
+  conditions, known risk, readiness and scheduling projections. Readiness
+  warnings precede the roster. One explicit Accept Assignment action commits
+  only through existing chooseContract; tactical planning and GO unchanged.
+  Career evidence analysis reuses the real evidence-scoped recon and research
+  transitions and refreshes the same briefing from the committed snapshot.
+  Legacy briefing and old contract controls remain supported.
+- Team and Supply preparation retains current case ID and original return
+  destination. Return controls are available across preparation workspaces;
+  explicit cancel removes route intent and banners, including not-yet-mounted
+  workspaces. New case review replaces old preparation context. Committed
+  deployment disables other assignment review. Modal background is inert
+  while reviewing; dismiss/hide/refresh removes the modal.
+- Remove retired career card styling and filter/accordion construction.
+  Keep legacy layouts isolated. No campaign rule or save schema changes.
+- Tests: canonical ordering/deferral/recall, revealed-only receipts, closed
+  status and save purity; browser direct card geometry, no nested controls,
+  empty linked filter, real Team/Supply return, one acceptance button and
+  lazy investigation route. Run all CXR fixtures and actual screenshot review.
+  Initial critical navigation passed; full compiler caught a redundant type
+  import and it was removed. Final candidate gates must be checked.
