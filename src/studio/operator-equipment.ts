@@ -1,7 +1,9 @@
 import type {CampaignState} from '../campaign-state.ts';
 import {createAttachmentBrowser} from '../ui/campaign/attachment-browser.ts';
 import {sidearmVariants} from '../ui/campaign/attachment-choice.ts';
-import {hasIssuedPrimary} from '../equipment-loadouts.ts';
+import {hasIssuedPrimary,issuedNightVision,type NightVisionModel} from '../equipment-loadouts.ts';
+import type {CatalogDisposition} from '../dispatch-campaign-selection.ts';
+import {futureAuthorizationList} from '../ui/campaign/catalog-future.ts';
 import type {WeaponAttachmentSlot} from '../equipment-weapon-assemblies.ts';
 import {memberCarriedPayload} from '../equipment-carried-burden.ts';
 import {createShieldEquipmentChoices} from '../ui/shield-equipment-choices.ts';
@@ -53,8 +55,10 @@ export type StudioEquipmentPorts=Readonly<{
  readOriginal?:(id:string)=>Member|null;
  resetAppearance?:(id:string)=>boolean;
  equip:(id:string,slot:LoadoutSlot,itemId:string)=>boolean;
- shield?:Readonly<{quote:(id:string,model:ShieldModel|null)=>boolean;choose:(id:string,model:ShieldModel|null)=>boolean}>;
+ shield?:Readonly<{catalog?:()=>CatalogDisposition;quote:(id:string,model:ShieldModel|null)=>boolean;choose:(id:string,model:ShieldModel|null)=>boolean}>;
+ nightVision?:Readonly<{catalog:(model:NightVisionModel)=>CatalogDisposition;quote:(id:string,model:NightVisionModel|null)=>{ok:boolean;cost?:number};choose:(id:string,model:NightVisionModel|null)=>boolean}>;
  clearOptional?:(id:string,slots?:readonly LoadoutSlot[])=>boolean;
+ canClearOptional?:(id:string,slots?:readonly LoadoutSlot[])=>boolean;
  inspection?:boolean;
  identity?:Readonly<{rename:(id:string,name:string)=>boolean;color?:(id:string,color:string)=>boolean;reroll?:(id:string)=>boolean}>;
  onAdvanced?:(id:string)=>void;
@@ -62,7 +66,7 @@ export type StudioEquipmentPorts=Readonly<{
  listOperators?:()=>readonly {id:string;callsign:string;squadColor?:string}[];
  onAutoPack?:(id:string)=>boolean;
  references?:PanelMount;carry?:PanelMount;presets?:PanelMount;
- secondary?:Readonly<{quote:(id:string,recipe:GlockRecipe|null)=>{ok:boolean;reason?:string;autoBelt?:'belt-standard';cost?:number};choose:(id:string,recipe:GlockRecipe|null)=>boolean}>;
+ secondary?:Readonly<{catalog?:(id:string,recipe:GlockRecipe)=>CatalogDisposition;quote:(id:string,recipe:GlockRecipe|null)=>{ok:boolean;reason?:string;autoBelt?:'belt-standard';cost?:number};choose:(id:string,recipe:GlockRecipe|null)=>boolean}>;
  appearance?:Readonly<{groups:(member:Member,slot:LoadoutSlot)=>readonly AppearanceGroup[];choose:(id:string,slot:LoadoutSlot,group:string,choice:string)=>boolean}>;
  history?:Readonly<{read:()=>{undoOperator:string|null;redoOperator:string|null;dirty:boolean};undo:()=>boolean;redo:()=>boolean;reset:()=>boolean}>;
 }>;
@@ -81,7 +85,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
  const expandedWeaponCatalog=new Set<string>();
  const secondaryBrowseMemory=new Map<string,{query:string;favoritesOnly:boolean;expanded:boolean}>();
  const secondaryScroll=new Map<string,number>();
- let secondaryOpen=false,shieldOpen=false,attachmentsOpen=false;
+ let secondaryOpen=false,shieldOpen=false,attachmentsOpen=false,nightVisionOpen=false;
  let secondaryTab:'models'|'finish'|'optic'|'light'='models';
  let mounted=false,held=true,identityFace=false,clothesOverride:boolean|null=null,inspectionPoseId:InspectionPoseId='low',inspectionAnimation=true;
  return (host,initial,actions:StudioWorkspaceActions)=>{
@@ -393,13 +397,16 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
     };
     const slots=group.slots.filter(s=>current.sources.has(s));
     const hasSecondary=group.id==='weapons'&&!!ports.secondary;
-    const hasShield=group.id==='armor'&&!!ports.shield;
+    const shieldCatalog=ports.shield?.catalog?.();
+    const hasShield=group.id==='armor'&&!!ports.shield&&(!!current.member.loadout.shield||!shieldCatalog||shieldCatalog.state==='available');
+    const hasNightVision=group.id==='head'&&!!ports.nightVision&&(!!issuedNightVision(current.member.loadout)||(['monocular','dual-tube'] as const).some(model=>ports.nightVision!.catalog(model).state==='available'));
+    if(!hasShield)shieldOpen=false;if(!hasNightVision)nightVisionOpen=false;
     const hasAttachments=group.id==='weapons'&&!!ports.attachments&&hasIssuedPrimary(current.member.loadout);
     const hasCarry=(group.id==='weapons'||group.id==='equipment'||group.id==='gear')&&!!ports.carry;
-    subnav.hidden=slots.length<2&&!hasSecondary&&!hasCarry&&!hasShield&&!hasAttachments;
+    subnav.hidden=slots.length<2&&!hasSecondary&&!hasCarry&&!hasShield&&!hasAttachments&&!hasNightVision;
     if(!subnav.hidden)for(const s of slots){
-     const button=addSub(SLOT_NAMES[s]??s,()=>{if(s==='primary'&&(secondaryOpen||attachmentsOpen)){secondaryOpen=false;attachmentsOpen=false;workspace.retireGallery();gallery=null;showCategory();}else if(s==='armor'&&shieldOpen){shieldOpen=false;workspace.retireGallery();gallery=null;showCategory();}else actions.selectCategory(s);},s);
-     if(s==='primary'&&(secondaryOpen||attachmentsOpen)||s==='armor'&&shieldOpen)button.setAttribute('aria-pressed','false');
+     const button=addSub(SLOT_NAMES[s]??s,()=>{if(s==='primary'&&(secondaryOpen||attachmentsOpen)){secondaryOpen=false;attachmentsOpen=false;workspace.retireGallery();gallery=null;showCategory();}else if(s==='armor'&&shieldOpen){shieldOpen=false;workspace.retireGallery();gallery=null;showCategory();}else if(s==='head'&&nightVisionOpen){nightVisionOpen=false;workspace.retireGallery();gallery=null;showCategory();}else actions.selectCategory(s);},s);
+     if(s==='primary'&&(secondaryOpen||attachmentsOpen)||s==='armor'&&shieldOpen||s==='head'&&nightVisionOpen)button.setAttribute('aria-pressed','false');
     }
     if(hasSecondary&&ports.secondary){
      const choose=addSub('Secondary',()=>{if(!secondaryOpen){secondaryOpen=true;attachmentsOpen=false;secondaryTab='models';workspace.retireGallery();gallery=null;showCategory();}});
@@ -407,8 +414,9 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
     }
     if(hasAttachments){const choose=addSub('Attachments',()=>{attachmentsOpen=true;secondaryOpen=false;workspace.retireGallery();gallery=null;showCategory();});choose.setAttribute('aria-pressed',String(attachmentsOpen));}
     if(hasShield){const choose=addSub('Shields',()=>{if(!shieldOpen){shieldOpen=true;workspace.retireGallery();gallery=null;showCategory();}});choose.dataset.shieldTab='true';choose.setAttribute('aria-pressed',String(shieldOpen));}
+    if(hasNightVision){const choose=addSub('Night vision',()=>{nightVisionOpen=true;workspace.retireGallery();gallery=null;showCategory();});choose.setAttribute('aria-pressed',String(nightVisionOpen));}
     if(hasCarry)addSub('Carry',()=>openReference('carry'));
-    if(ports.clearOptional&&!current.locked&&(group.id!=='weapons'||hasSecondary)){
+    if(ports.clearOptional&&!current.locked&&(group.id!=='weapons'||hasSecondary)&&(ports.canClearOptional?.(id,slots)??true)){
      subnav.hidden=false;const clear=addSub('Clear category',()=>{confirmStudio('Clear '+group.label,'Required equipment and supplies are protected.',()=>{const ok=ports.clearOptional?.(id,slots);refresh();if(!ok)setNote('No removable items or incompatible remaining storage.');},()=>!referenceActive&&!comparing&&token===panelGeneration&&snapshot?.member.id===id&&!snapshot.locked);});clear.dataset.studioClearCategory=group.id;
     }
    }
@@ -424,12 +432,32 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
      }));return;
     }attachmentsOpen=false;
    }
+   if(selected==='head'&&nightVisionOpen&&ports.nightVision){
+    if(tabs)tabs.hidden=true;if(itemPicker)itemPicker.hidden=true;if(appearanceHost)appearanceHost.hidden=true;
+    if(gallery){workspace.retireGallery();gallery=null;}itemHost.hidden=false;itemHost.replaceChildren();
+    const panel=doc.createElement('section');panel.className='fw-outfitter-gallery';panel.setAttribute('aria-label','Night vision issue');
+    const fitted=issuedNightVision(current.member.loadout)??null;
+    const rows=doc.createElement('div');rows.className='fw-outfitter-options';
+    const future:{name:string;reason:string}[]=[];
+    for(const model of [null,'monocular','dual-tube'] as const){
+     const chosen=fitted===model,name=model==='monocular'?'Monocular NVG':model==='dual-tube'?'Dual-tube NVG':'None';
+     const catalog=model?ports.nightVision.catalog(model):undefined;
+     if(!chosen&&catalog?.state==='excluded')continue;
+     if(!chosen&&catalog?.state==='future'){future.push({name,reason:catalog.reason});continue;}
+     const quote=chosen?{ok:true,cost:0}:ports.nightVision.quote(id,model);
+     const button=doc.createElement('button');button.type='button';button.className='fw-outfitter-option';button.dataset.nightVision=model??'none';button.setAttribute('aria-pressed',String(chosen));button.disabled=current.locked||chosen||!quote.ok;
+     const label=doc.createElement('strong');label.textContent=name;const hint=doc.createElement('small');hint.textContent=chosen?'Equipped':quote.ok?quote.cost?'Buy & equip · '+quote.cost+' CR':'Issue':'Requires compatible helmet, stock or funds';button.append(label,hint);
+     button.addEventListener('click',()=>{if(!disposed&&token===panelGeneration&&!button.disabled){const ok=ports.nightVision?.choose(id,model);refresh();if(!ok)setNote('Night vision issue unavailable.');}});rows.append(button);
+    }
+    panel.append(rows);const futureList=futureAuthorizationList(doc,future);if(futureList)panel.append(futureList);itemHost.append(panel);return;
+   }
    if(selected==='armor'&&shieldOpen&&ports.shield){
     identityFace=false;syncClothes();preview?.focusOn('full');
     if(tabs)tabs.hidden=true;if(itemPicker)itemPicker.hidden=true;if(appearanceHost)appearanceHost.hidden=true;
     if(gallery){workspace.retireGallery();gallery=null;}
     itemHost.hidden=false;itemHost.replaceChildren(createShieldEquipmentChoices(current.member.loadout.shield,{
      locked:current.locked,canChoose:model=>!!ports.shield?.quote(id,model),
+     offered:model=>model===null||model===current.member.loadout.shield?.model||!ports.shield?.catalog||ports.shield.catalog().state==='available',
      renderModel:(model,isCurrent)=>workspace.preview?.renderModelThumbnailAsync({kind:'gear',slot:'armor',itemId:current.member.loadout.slots.armor,shieldPreview:model},()=>isCurrent()&&!disposed&&token===panelGeneration)??Promise.resolve(null),
      choose:model=>{if(disposed||current.locked||token!==panelGeneration)return;const ok=ports.shield?.choose(id,model);refresh();if(!ok)setNote('Shield issue unavailable.');}
     }));return;
@@ -444,14 +472,16 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
     const cards=doc.createElement('div');cards.className='fw-outfitter-options';viewport.append(cards);panel.append(viewport);
     const detail=doc.createElement('div');detail.className='fw-outfitter-context';panel.append(detail);
     const equipped=captureStudioSecondary(current.member);
-    const models=GLOCK_APPEARANCE_REFERENCES.map(model=>({id:model.id,name:model.name,recipe:equipped?.model===model.id?equipped:{...factoryGlockRecipe(model.id),holster:equipped?.holster??current.member.loadout.secondary?.holster??'belt-right'}}));
+    const catalog=(recipe:GlockRecipe)=>ports.secondary?.catalog?.(id,recipe);
+    const models=GLOCK_APPEARANCE_REFERENCES.map(model=>({id:model.id,name:model.name,recipe:equipped?.model===model.id?equipped:{...factoryGlockRecipe(model.id),holster:equipped?.holster??current.member.loadout.secondary?.holster??'belt-right'}})).filter(model=>model.id===equipped?.model||catalog(model.recipe)?.state!=='excluded');
     if(!equipped)secondaryTab='models';
     const browse=secondaryBrowseMemory.get(id)??{query:'',favoritesOnly:false,expanded:false};
     const updateBrowse=(patch:Partial<typeof browse>)=>{if(disposed||token!==panelGeneration)return;secondaryBrowseMemory.set(id,{...browse,...patch});showCategory();};
     if(secondaryTab==='models'&&browse.expanded){panel.dataset.expandedCatalog='true';if(currentDrawer()!==2)changeDrawer(2);}
     const nav=doc.createElement('nav');nav.className='fw-studio-setting-rail';nav.setAttribute('aria-label','Secondary settings');
-    const groups=[['models','Models'],['finish','Finish'],['optic','Sights'],['light','Light']] as const;
-    for(const [key,label] of groups){if(!equipped&&key!=='models')continue;const b=doc.createElement('button');b.type='button';b.textContent=label;b.dataset.secondaryGroup=key;b.setAttribute('aria-pressed',String(secondaryTab===key));b.addEventListener('click',()=>{if(disposed||token!==panelGeneration||secondaryTab===key)return;secondaryTab=key;showCategory();});nav.append(b);}
+    const groups=([['models','Models'],['finish','Finish'],['optic','Sights'],['light','Light']] as const).filter(([key])=>key==='models'||!!equipped&&(!ports.secondary?.catalog||sidearmVariants(equipped,key).some(entry=>entry.id!==equipped.customization[key]&&catalog(entry.recipe)?.state!=='excluded')));
+    if(!groups.some(([key])=>key===secondaryTab))secondaryTab='models';
+    for(const [key,label] of groups){const b=doc.createElement('button');b.type='button';b.textContent=label;b.dataset.secondaryGroup=key;b.setAttribute('aria-pressed',String(secondaryTab===key));b.addEventListener('click',()=>{if(disposed||token!==panelGeneration||secondaryTab===key)return;secondaryTab=key;showCategory();});nav.append(b);}
     panel.prepend(nav);
     if(secondaryTab==='models'){
      const quick=doc.createElement('div');quick.className='fw-studio-weapon-quick';
@@ -469,7 +499,11 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
     }
     const scrollKey=id+':'+secondaryTab;
     viewport.addEventListener('scroll',()=>{if(panel.isConnected)secondaryScroll.set(scrollKey,viewport.scrollLeft);},{passive:true});
-    const entries=secondaryTab==='models'||!equipped?studioSecondaryOptions(models,browse.query,browse.favoritesOnly,secondaryFavorites):sidearmVariants(equipped,secondaryTab);
+    const candidates=secondaryTab==='models'||!equipped?studioSecondaryOptions(models,browse.query,browse.favoritesOnly,secondaryFavorites):sidearmVariants(equipped,secondaryTab);
+    const isChosen=(entry:{id:string})=>(secondaryTab==='models'?(equipped?.model??'none'):equipped?.customization[secondaryTab])===entry.id;
+    const projected=candidates.map(entry=>({entry,chosen:isChosen(entry),catalog:catalog(entry.recipe)})).filter(row=>row.chosen||row.catalog?.state!=='excluded');
+    const future=futureAuthorizationList(doc,projected.filter(row=>!row.chosen&&row.catalog?.state==='future').map(row=>({name:row.entry.name,reason:row.catalog!.reason})));
+    const entries=projected.filter(row=>row.chosen||row.catalog?.state!=='future').map(row=>row.entry);
     const chooseRecipe=(recipe:GlockRecipe|null)=>{if(disposed||token!==panelGeneration||current.locked)return;const quote=ports.secondary?.quote(id,recipe);if(!quote?.ok){setNote(quote?.reason??'Secondary change unavailable.');return;}const apply=()=>{const ok=ports.secondary?.choose(id,recipe);refresh();if(!ok)setNote('Secondary change unavailable.');else {if(quote.autoBelt)setNote('Duty Belt and holster fitted automatically.');workspace.preview?.playStudioEquipFeedback('primary',false);pulseEquippedCard(itemHost,'[data-secondary-gallery] [data-equipped="true"]');}};if(quote.autoBelt)confirmStudio('Fit Duty Belt','Existing carried equipment will be retained if it fits.',apply,()=>!referenceActive&&!comparing&&token===panelGeneration&&snapshot?.member.id===id&&!snapshot.locked);else apply();};
     const thumbJobs=new Map<HTMLElement,{frame:HTMLElement;target:EquipmentThumbnailTarget}>();
     for(const entry of entries){
@@ -497,6 +531,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
      for(const [delta,label] of [[-1,'− mag'],[1,'+ mag']] as const){const b=doc.createElement('button');b.type='button';b.textContent=label;const next=adjust(delta);b.disabled=current.locked||(delta<0?equipped.spares.length===0:equipped.spares.length>=6)||!ports.secondary.quote(id,next).ok;b.addEventListener('click',()=>chooseRecipe(next));controls.append(b);}
      const count=doc.createElement('span');count.textContent=equipped.spares.length+' spare mags';controls.append(count);detail.append(controls);
     }
+    if(future)panel.append(future);
     itemHost.append(panel);viewport.scrollLeft=browse.expanded?0:secondaryScroll.get(scrollKey)??0;
     retireSecondaryThumbs=scheduleStudioThumbnails(viewport,thumbJobs,target=>preview?.renderModelThumbnailAsync(target,()=>!disposed&&token===panelGeneration&&panel.isConnected)??null);return;
    }
@@ -567,7 +602,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
      const all=[...source.options];
      const equipped={id:source.value,weapon:current.member.weapon,family:current.member.weaponConfiguration?.build?.family};
      const state=weaponBrowseMemory.get(id)??defaultStudioWeaponBrowse();
-     const metadata=all.map(o=>studioWeaponMetadata(o,equipped));
+     const metadata=all.filter(o=>o.dataset?.availability!=='future').map(o=>studioWeaponMetadata(o,equipped));
      const change=(patch:Partial<StudioWeaponBrowse>)=>{if(disposed||token!==panelGeneration)return;weaponBrowseMemory.set(id,{...state,...patch});workspace.memoryFor(id).scrollPositions.delete('primary');workspace.retireGallery();gallery=null;showCategory();};
      weaponFilters.hidden=false;weaponFilters.replaceChildren();
      const toolbar=doc.createElement('div');toolbar.className='fw-studio-weapon-toolbar';
@@ -611,6 +646,12 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
     host:itemHost,presentation:'studio',sources:gallerySources,kit:current.member.loadout,weaponConfiguration:current.member.weaponConfiguration,magazines:current.member.magazines??[],payload:memberCarriedPayload(current.member),locked:current.locked,
     arsenalDisabled:current.arsenalDisabled||current.locked,
     expandedCatalog:selected==='primary'&&expandedWeaponCatalog.has(id),
+    extraFuture:slot=>{
+     const rows:{name:string;reason:string}[]=[];
+     if(slot==='armor'&&!current.member.loadout.shield){const d=ports.shield?.catalog?.();if(d?.state==='future')rows.push({name:'Handheld shields',reason:d.reason});}
+     if(slot==='head'&&!issuedNightVision(current.member.loadout)&&ports.nightVision){for(const model of ['monocular','dual-tube'] as const){const d=ports.nightVision.catalog(model);if(d.state==='future')rows.push({name:model==='monocular'?'Monocular NVG':'Dual-tube NVG',reason:d.reason});}}
+     return rows;
+    },
     favorite:selected==='primary'?{read:itemId=>familyPreset(itemId)?weaponFavorites.has(itemId):undefined,toggle:itemId=>{if(disposed||token!==panelGeneration||!familyPreset(itemId))return;if(weaponFavorites.has(itemId))weaponFavorites.delete(itemId);else weaponFavorites.add(itemId);writeStudioWeaponFavorites(storage,weaponFavorites);if(weaponBrowseMemory.get(id)?.mode==='favorites'){workspace.retireGallery();gallery=null;showCategory();}}}:undefined,
     renderModel:(slot,itemId)=>workspace.preview?.renderModelThumbnailAsync(current.thumbnailTarget(slot,itemId),()=>!disposed&&selected===slot&&snapshot?.member.id===id&&!referenceActive&&!comparing)??null,
     onEquip:(slot,itemId)=>{
@@ -663,6 +704,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   }
   function backFromEquipment():boolean{
    if(identityOpen){identityOpen=false;clothesOverride=null;drawerOverride=null;showCategory();return true;}
+   if(nightVisionOpen&&selected==='head'){nightVisionOpen=false;workspace.retireGallery();gallery=null;showCategory();return true;}
    if(shieldOpen&&selected==='armor'){shieldOpen=false;workspace.retireGallery();gallery=null;showCategory();return true;}
    if((secondaryOpen||attachmentsOpen)&&selected==='primary'){secondaryOpen=false;attachmentsOpen=false;workspace.retireGallery();gallery=null;showCategory();return true;}
    const c=activeAppearanceContext;
@@ -676,7 +718,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
   try{refresh();}catch(error){dispose();throw error;}
   return {update(next:StudioRoute){
    if(disposed)return;if(next.workspace!=='operators')throw new Error('Operator route required');
-   const changed=next.operatorId!==route.operatorId;if(changed)closeReference(undefined,false);if(changed||next.category!==route.category){identityOpen=false;setPopup(null);secondaryOpen=false;attachmentsOpen=false;shieldOpen=false;clothesOverride=null;identityFace=false;drawerOverride=null;}route=next;
+   const changed=next.operatorId!==route.operatorId;if(changed)closeReference(undefined,false);if(changed||next.category!==route.category){identityOpen=false;setPopup(null);secondaryOpen=false;attachmentsOpen=false;shieldOpen=false;nightVisionOpen=false;clothesOverride=null;identityFace=false;drawerOverride=null;}route=next;
    if(changed||comparing)refresh();else showCategory();
   },back(){const dialog=root.querySelector<HTMLDialogElement>('dialog[open]');if(dialog){dialog.close();return true;}if(popup){setPopup(null);return true;}if(referenceActive){if(!referenceSession?.back?.())closeReference();return true;}if(comparing){refresh();return true;}return backFromEquipment();},dispose};
  };

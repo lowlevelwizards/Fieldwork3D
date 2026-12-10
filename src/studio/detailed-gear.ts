@@ -7,6 +7,8 @@ import {initialWardrobe,resolvedWardrobe,setWardrobeStyle,wardrobeItemsForSlot,t
 import {equipmentSlotForAppearance} from '../operator-wardrobe-unified.ts';
 import {ballisticHelmetCut} from '../operator-ballistic-helmet-cut.ts';
 import {lazyStudioChoices} from './lazy-choices.ts';
+import type {CatalogDisposition} from '../dispatch-campaign-selection.ts';
+import {quoteCatalogDisposition} from '../dispatch-campaign-selection.ts';
 import {orderStudioBackpacks} from './backpack-order.ts';
 
 const SLOTS={head:'headwear',armor:'armorStyle',rig:'rigStyle',belt:'beltStyle',backpack:'packStyle',top:'top',legs:'trousers',feet:'footwear',hands:'gloves'} as const;
@@ -42,9 +44,19 @@ export function equipStudioDetailedGear(roster:RosterState,id:string,slot:Loadou
  if(!selected||resolvedWardrobe(selected.wardrobe,selected.loadout)[target.style]!==target.itemId)return roster;
  return result;
 }
-export function studioDetailedSources(roster:RosterState,member:Member,available?:(slot:LoadoutSlot,id:string)=>boolean){
+export function studioDetailedSources(roster:RosterState,member:Member,available?:(slot:LoadoutSlot,id:string)=>boolean|{ok:boolean;reason?:string;cost?:number},catalog?:(slot:LoadoutSlot,id:string,current:boolean)=>CatalogDisposition){
  const sources=catalogOutfitterSources(member.loadout,member.weaponConfiguration);
  const looks=resolvedWardrobe(member.wardrobe,member.loadout);
+ const project=(slot:LoadoutSlot,option:OutfitterChoiceOption,selected:boolean):OutfitterChoiceOption[]=>{
+  if(!catalog){
+   const q=selected?true:available?.(slot,option.value);
+   const ok=typeof q==='boolean'?q:q?.ok??(!option.disabled&&(!option.value.startsWith('look:')||equipStudioDetailedGear(roster,member.id,slot,option.value)!==roster));
+   return [{...option,disabled:!ok}];
+  }
+  const d=catalog(slot,option.value,selected);if(d.state==='excluded')return [];
+  const q=quoteCatalogDisposition(d,selected,()=>{const v=available?.(slot,option.value);return typeof v==='boolean'?{ok:v}:v??{ok:!option.disabled};});
+  return [{...option,disabled:!selected&&q.state!=='available'&&q.state!=='purchase',dataset:{...option.dataset,availability:q.state,catalogDetail:q.reason}}];
+ };
  for(const slot of Object.keys(SLOTS) as DetailedSlot[]){
   const source=sources.get(slot);if(!source)continue;
   const style=SLOTS[slot],cards:{option:OutfitterChoiceOption;selected:boolean}[]=[];
@@ -56,18 +68,19 @@ export function studioDetailedSources(roster:RosterState,member:Member,available
    if(!target)continue;
    const physical=existing.find(o=>o.value===target.physicalId);
    if(!physical)continue;
-   represented.add(target.physicalId);
    const selected=member.loadout.slots[slot]===target.physicalId&&
     (looks[style]===item.id||style==='headwear'&&item.id==='ach'&&!!ballisticHelmetCut(looks[style]));
+   if(!selected&&catalog?.(slot,id,false).state==='excluded')continue;
+   represented.add(target.physicalId);
    if(selected)current=id;
    cards.push({option:{value:id,disabled:physical.disabled,dataset:{catalogName:item.name,physicalId:target.physicalId}},selected});
   }
   // Preserve physical choices with no approved wardrobe counterpart.
   for(const item of existing)if(!represented.has(item.value)||item.value===current)cards.push({option:item,selected:item.value===current});
   const ordered=slot==='backpack'?orderStudioBackpacks(cards,current):slot==='feet'?cards.filter(c=>c.selected||!['feet-none','look:bare-feet'].includes(c.option.value)):slot==='legs'?cards.filter(c=>c.selected||c.option.value!=='legs-none'):cards;
-  sources.set(slot,{value:current,options:lazyStudioChoices(()=>ordered.map(({option,selected})=>({...option,disabled:!selected&&(available?!available(slot,option.value):option.disabled||(option.value.startsWith('look:')&&equipStudioDetailedGear(roster,member.id,slot,option.value)===roster))})))});
+  sources.set(slot,{value:current,options:lazyStudioChoices(()=>ordered.flatMap(({option,selected})=>project(slot,option,selected)))});
  }
- if(available)for(const [slot,source] of sources)if(!wardrobeSlot(slot))sources.set(slot,{value:source.value,options:lazyStudioChoices(()=>Array.from(source.options,o=>({...o,disabled:o.value!==source.value&&!available(slot,o.value)})))});
+ if(available)for(const [slot,source] of sources)if(!wardrobeSlot(slot))sources.set(slot,{value:source.value,options:lazyStudioChoices(()=>Array.from(source.options).flatMap(o=>project(slot,o,o.value===source.value)))});
  return sources;
 }
 export function studioDetailedThumbnail(member:Member,slot:LoadoutSlot,id:string):EquipmentThumbnailTarget{

@@ -6,6 +6,7 @@ import type {GlockRecipe} from '../../arsenal/glock-saved-builds.ts';
 import {createAttachmentChoice,sidearmVariants} from './attachment-choice.ts';
 import {createAttachmentBrowser} from './attachment-browser.ts';
 import type {WeaponAttachmentSlot} from '../../equipment-weapon-assemblies.ts';
+import {campaignCatalogDisposition} from '../../dispatch-campaign-selection.ts';
 import {careerEquipmentAuthorization} from '../../dispatch-career-equipment.ts';
 import {gearChangeHint} from '../../campaign-gear-economy.ts';
 import {EQUIPMENT_ROLE_RECIPES,type EquipmentRoleRecipe} from '../../equipment-role-recipes.ts';
@@ -113,11 +114,11 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
    return undefined;
   };
   const decorate=(choices:readonly FieldworkChoice[])=>choices.filter(choice=>{
-   if(choice.value===args.value||choice.value==='none'||choice.value.endsWith('-none'))return true;
+   if(choice.value===args.value||choice.value==='none')return true;
    const item=itemDefinition(choice.value);
-   const auth=args.label.startsWith('Change secondary for ')?careerEquipmentAuthorization(c,'secondary-model',choice.value):
-    item?careerEquipmentAuthorization(c,'equipment',item.id,item.slot):args.label.startsWith('Change night vision for ')?careerEquipmentAuthorization(c,'night-vision',choice.value):null;
-   return !auth||auth.required!==null;
+   const auth=args.label.startsWith('Change secondary for ')?campaignCatalogDisposition(c,'secondary-model',choice.value):
+    item?campaignCatalogDisposition(c,'equipment',item.id,item.slot):args.label.startsWith('Change night vision for ')?campaignCatalogDisposition(c,'night-vision',choice.value):null;
+   return !auth||auth.state!=='excluded';
   }).map(choice=>({...choice,asset:assetFor(choice),assetOwner:p.id}));
   return fieldworkSelect({...args,choices:decorate(args.choices),choicesOnOpen:args.choicesOnOpen?()=>decorate(args.choicesOnOpen!()):undefined,paintChoices:menu=>actions.paintAssets?.(menu)});
  };

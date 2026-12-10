@@ -1,0 +1,24 @@
+name: DSE Studio eligibility
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'tests/dse-studio-eligibility.test.mjs'
+      - '.github/workflows/dse-studio-eligibility.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dse-studio-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  eligibility:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: node --experimental-strip-types --test tests/dse-studio-eligibility.test.mjs tests/cp-release-e-progression-ux.test.mjs tests/cp-release-c-equipment.test.mjs tests/cxr-supply.test.mjs tests/dispatch-d4-1-kits.test.mjs
+      - run: npm run check

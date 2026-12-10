@@ -2,9 +2,11 @@
  * Preserve everything outside explicitly authorized appearance fields.
  * A real helmet, armor, clothing cut, insignia and equipment stay unchanged.
  */
-import {readWardrobe,resolvedWardrobe,type WardrobeOptions}
+import {readWardrobe,resolvedWardrobe,WARDROBE_SLOTS,type WardrobeOptions}
  from './operator-wardrobe-data.ts';
 import type {EquipmentLoadout} from './equipment-loadouts.ts';
+import {equipmentSlotForAppearance} from './operator-wardrobe-unified.ts';
+import {FABRIC_CAMO_CHANNELS} from './operator-fabric-camo-policy.ts';
 import {evaluateDispatchContent} from './dispatch-content-policy.ts';
 import {DISPATCH_PILOT_REFERENCE_ID} from './dispatch-content-foundation.ts';
 import {DISPATCH_STARTER_CHOICES} from './dispatch-starter-choices.ts';
@@ -68,6 +70,55 @@ export function dispatchPilotAppearanceAllowed(original:WardrobeOptions,
   const {gloves,...otherStyles}=styles;
   const {top,trousers,...otherSolids}=fabricSolids??{};
   return {...rest,styles:otherStyles,fabricSolids:otherSolids};
+ };
+ return same(strip(before),strip(after));
+}
+
+/** DSE: modern Career uses a curated police visual palette, not the old
+ * single SWAT reference lock. Physical issue is checked independently. */
+export const CAREER_WARDROBE_STYLES=new Set([
+ 'bare','patrol-cap','ach','mich-2001','mich-2002','bump-helmet',
+ 'polo-shirt','bdu-shirt','acu-shirt','combat-shirt','bdu-trousers','acu-trousers','civilian-cargo',
+ 'soft-vest','soft-slick','armor-bare','plate-slick','plate-jpc','plate-standard','plate-heavy',
+ 'no-rig','micro-rig','light-rig','chest-placard','full-chest','split-front',
+ 'no-belt','plain-belt','duty-belt','battle-belt','padded-belt',
+ 'no-pack','day-pack','hydration','admin-pack','assault-pack',
+ 'gloves-none','gloves-field','hiking-shoes','hiking-boots','combat-boots','sneakers',
+ 'face-none','eyes-none','glasses-standard','glasses-aviator','glasses-wrap','glasses-shield',
+ 'comms-none','earpiece','over-ear','boom-headset','helmet-ears','knee-none','knee-hard','wrist-none','watch'
+]);
+export function careerWardrobeStyleOffered(id:string){return CAREER_WARDROBE_STYLES.has(id);}
+export function careerWardrobeAppearanceAllowed(original:WardrobeOptions,candidate:WardrobeOptions,kit:EquipmentLoadout,mayIssue:(slot:import('./equipment-loadouts.ts').LoadoutSlot,id:string)=>boolean):boolean{
+ const before=readWardrobe(original),after=readWardrobe(candidate),looks=resolvedWardrobe(after,kit);
+ for(const slot of WARDROBE_SLOTS){
+  const id=after.styles[slot];if(id===before.styles[slot])continue;
+  if(!id||!careerWardrobeStyleOffered(id)||looks[slot]!==id)return false;
+  const physical=equipmentSlotForAppearance(slot,id);
+  if(physical?.slot&&physical.id&&(kit.slots[physical.slot]!==physical.id||!mayIssue(physical.slot,physical.id)))return false;
+ }
+ const palette=(value:string|undefined)=>value===undefined||['black','navy','charcoal'].includes(value);
+ for(const channel of FABRIC_CAMO_CHANNELS){
+  const color=after.fabricSolids?.[channel];
+  if(color!==before.fabricSolids?.[channel]&&(!palette(color)||color&&!solidChoicesFor(channel,looks).includes(color)))return false;
+  if(after.fabricCamo?.[channel]!==before.fabricCamo?.[channel]&&after.fabricCamo?.[channel]!==undefined)return false;
+  if(after.lastFabricCamo?.[channel]!==before.lastFabricCamo?.[channel]&&after.lastFabricCamo?.[channel]!==before.fabricCamo?.[channel])return false;
+ }
+ for(const key of ['headwearColor','gloveSolid','beltSolid','cuffSolid','knitSolid','pouchSolid','strapSolid'] as const)
+  if(after[key]!==before[key]&&!palette(after[key]))return false;
+ if(after.footwearColor!==before.footwearColor&&after.footwearColor!==undefined&&!['black','grey','navy'].includes(after.footwearColor))return false;
+ if(after.headwearCamo!==before.headwearCamo&&after.headwearCamo!==undefined)return false;
+ if(after.markings!==before.markings){
+  for(const key of ['leftShoulder','rightShoulder','armband','chest'] as const){
+   const id=after.markings?.[key];if(id!==before.markings?.[key]&&id!==undefined&&id!=='label-police'&&id!=='label-swat')return false;
+  }
+ }
+ // Only named visual fields are editable. Mounts, medical, physical gear,
+ // hidden toggles and every unknown legacy preference remain untouched.
+ const strip=(w:WardrobeOptions)=>{
+  const {styles,skinTone,hairStyle,hairTone,sleeveState,trouserHem,gloveSolid,
+   fabricSolids,fabricCamo,lastFabricCamo,headwearColor,headwearCamo,beltSolid,
+   cuffSolid,knitSolid,pouchSolid,strapSolid,footwearColor,markings,...rest}=w;
+  return rest;
  };
  return same(strip(before),strip(after));
 }

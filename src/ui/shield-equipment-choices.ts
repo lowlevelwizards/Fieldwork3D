@@ -3,6 +3,7 @@ import {SHIELD_PROFILES,type ShieldModel,type ShieldIssue} from '../equipment-sh
  * The live preview uses the actual 3D model; these cards are schematic. */
 export function createShieldEquipmentChoices(issue:ShieldIssue|undefined,options:{
  canChoose:(model:ShieldModel|null)=>boolean;choose:(model:ShieldModel|null)=>void;locked?:boolean;
+ offered?:(model:ShieldModel|null)=>boolean;
  choiceDetail?:(model:ShieldModel|null)=>string;
  service?:{label:string;enabled:boolean;commit:()=>void};
  renderModel?:(model:ShieldModel,isCurrent:()=>boolean)=>Promise<string|null>
@@ -18,6 +19,7 @@ export function createShieldEquipmentChoices(issue:ShieldIssue|undefined,options
  const row=document.createElement('div');row.className='fw-outfitter-options';
  for(const model of [null,'compact','heavy'] as const){
   const selected=(issue?.model??null)===model;
+  if(!selected&&options.offered?.(model)===false)continue;
   const b=document.createElement('button');b.type='button';b.className='fw-outfitter-option';
   b.dataset.shieldModel=model??'none';b.dataset.equipped=String(selected);b.dataset.selected=String(selected);
   b.setAttribute('aria-pressed',String(selected));b.disabled=!!options.locked||!selected&&!options.canChoose(model);
@@ -27,7 +29,7 @@ export function createShieldEquipmentChoices(issue:ShieldIssue|undefined,options
    const panel=document.createElement('span');panel.setAttribute('aria-hidden','true');
    Object.assign(panel.style,{width:model==='compact'?'34%':'42%',height:model==='compact'?'62%':'84%',minHeight:'40px',maxWidth:'54px',background:'#424b4c',border:'2px solid #a2aca8',borderRadius:'3px',position:'relative',display:'block',boxSizing:'border-box'});
    const pane=document.createElement('span');Object.assign(pane.style,{position:'absolute',top:'14%',left:'21%',width:'58%',height:'15%',background:'#b0c3c5',border:'2px solid #242c2d',boxSizing:'border-box'});panel.append(pane);preview.append(panel);
-   if(options.renderModel){
+   if(options.renderModel&&(selected||!b.disabled)){
     preview.dataset.thumbnail='pending';
     const current=()=>root.isConnected&&b.isConnected;
     // Let the caller mount the panel before the shared renderer checks its lifetime.

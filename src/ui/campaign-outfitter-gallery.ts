@@ -4,6 +4,7 @@ import {uiNode as el,uiButton as action} from './dom-elements.ts';
  * Read-only presentation: all equipment/stock/magazine changes still go
  * through the existing campaign and physical-carry handlers/quotes.
  */
+import {futureAuthorizationList} from './campaign/catalog-future.ts';
 import {itemDefinition} from '../equipment-catalog.ts';
 import {studioOptionalEmpty} from '../studio/optional-removal.ts';
 import {initialFieldInventory} from '../equipment-field-inventory.ts';
@@ -42,10 +43,11 @@ export type OutfitterGalleryOptions={
  onInspect?:(slot:LoadoutSlot,id:string)=>void;
  onSelectCategory?:(slot:LoadoutSlot)=>void;
  onAdvanced?:()=>void;
+ extraFuture?:(slot:LoadoutSlot)=>readonly {name:string;reason:string}[];
  favorite?:{read:(id:string)=>boolean|undefined;toggle:(id:string)=>void};
 };
 type Choice={id:string;label:string;mass:string;kind:'gear';
- issued:boolean;equipped:boolean;reason?:string;physicalId?:string;gameplayRole?:string;};
+ issued:boolean;equipped:boolean;reason?:string;physicalId?:string;gameplayRole?:string;availability?:string;};
 export function createOutfitterGallery(options:OutfitterGalleryOptions){
  const root=el('section','fw-outfitter-gallery');
  root.setAttribute('aria-label','Selected equipment and options');
@@ -147,12 +149,12 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
    const current=id===source.value;
    if(slot==='primary'&&option.dataset?.catalogName){
     result.push({id,label:option.dataset.catalogName,mass:current?'EQUIPPED':option.dataset.catalogDetail??'OWNED',
-     kind:'gear',gameplayRole:option.dataset.gameplayRole,equipped:current,issued:current||(!options.locked&&!option.disabled),reason:option.dataset.catalogDetail??'NOT ISSUED / RESTRICTED'});
+     kind:'gear',gameplayRole:option.dataset.gameplayRole,availability:option.dataset.availability,equipped:current,issued:current||(!options.locked&&!option.disabled),reason:option.dataset.catalogDetail??'NOT ISSUED / RESTRICTED'});
     continue;
    }
    if(!item)continue;
    const carrier=slot==='rig'||slot==='belt'||slot==='backpack';
-   const quote=carrier&&!current&&!option.dataset?.physicalId?quoteCarryGearChange(
+   const quote=carrier&&!current&&!option.dataset?.availability&&!option.dataset?.physicalId?quoteCarryGearChange(
     options.kit,options.magazines,slot as 'rig'|'belt'|'backpack',
     physicalId,inventory):null;
    const unavailable=!current&&(options.locked||
@@ -160,9 +162,9 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
    const delta=item.massKg-(itemDefinition(options.kit.slots[slot])?.massKg??0);
    result.push({id,label:option.dataset?.catalogName??item.name,mass:current?'EQUIPPED':
     (delta>=0?'+':'')+delta.toFixed(2)+' KG',
-    kind:'gear',physicalId,equipped:current,issued:!unavailable,
+    kind:'gear',physicalId,equipped:current,issued:!unavailable,availability:option.dataset?.availability,
     reason:quote&&!quote.ok?quote.reason:options.locked?
-     'LOCKED DURING DEPLOYMENT':'NOT ISSUED / RESTRICTED'});
+     'LOCKED DURING DEPLOYMENT':option.dataset?.catalogDetail??'NOT ISSUED / RESTRICTED'});
   }
   return result.filter(choice=>choice.issued).concat(result.filter(choice=>!choice.issued));
  };
@@ -198,6 +200,7 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
    title.append(el('small','',label+' · '+(choice.equipped?projected+'%':current+'% → '+projected+'%')+' mobility'));
   }
   {
+   if(choice.availability==='purchase')title.append(el('small','',choice.reason??'Purchase required'));
    if(!choice.issued&&!choice.equipped){
     title.append(el('small','fw-outfitter-disabled-note',choice.reason??'UNAVAILABLE'));
     return;
@@ -277,7 +280,11 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
   context.replaceChildren();
   // Equipment options only. Ammunition and consumables use the existing
   // validated carry editor, reached via the contextual ARRANGE action.
-  const allChoices=equipmentChoices(slot);
+  const projected=equipmentChoices(slot);
+  const prior=root.querySelector('.fw-catalog-future');prior?.remove();
+  const future=futureAuthorizationList(root.ownerDocument,[...projected.filter(c=>c.availability==='future').map(c=>({name:c.label,reason:c.reason??'Future authorization'})),...(options.extraFuture?.(slot)??[])]);
+  if(future)root.append(future);
+  const allChoices=projected.filter(c=>c.availability!=='future');
   removal=studio?allChoices.find(c=>studioOptionalEmpty(slot,c.id)):undefined;
   choices=removal?allChoices.filter(c=>c!==removal):allChoices;
   root.dataset.optionalEmpty=removal?'true':'false';
@@ -297,7 +304,8 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
     (!choice.issued?' · '+choice.reason:choice.equipped?' · equipped':' · equip'));
    const copy=el('div','fw-outfitter-option-copy');
    copy.append(el('strong','',choice.label));
-   if(!studio||!choice.issued)copy.append(el('small','',choice.issued?choice.mass:choice.reason??'UNAVAILABLE'));
+   if(choice.reason==='Newly authorized')copy.append(el('small','fw-catalog-new','NEW'));
+   if(!studio||!choice.issued||choice.availability==='purchase')copy.append(el('small','',choice.availability==='purchase'?choice.reason??'Purchase required':choice.issued?choice.mass:choice.reason??'UNAVAILABLE'));
    tile.replaceChildren(copy);
    addImage(tile,choice,slot);
    const favored=studio&&slot==='primary'?options.favorite?.read(choice.id):undefined;

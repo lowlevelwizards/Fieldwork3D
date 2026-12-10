@@ -5,9 +5,8 @@ import {resolvedWardrobe} from './operator-wardrobe-data.ts';
  * are serialized or changed through this protocol. */
 import {setRosterWardrobe,type RosterState} from './breach-roster.ts';
 import {setCampaignWardrobe,type CampaignState} from './campaign-state.ts';
-import {readWardrobe,initialWardrobe,type WardrobeOptions} from './operator-wardrobe-data.ts';
-import {dispatchPilotAppearanceAllowed} from './dispatch-pilot-appearance.ts';
-import {currentDispatchReference,effectiveDispatchSetup} from './dispatch-campaign-setup.ts';
+import {readWardrobe,type WardrobeOptions} from './operator-wardrobe-data.ts';
+
 export type StudioAppearanceEdit={id:string;wardrobe:WardrobeOptions};
 export function validateStudioAppearanceEdits(raw:unknown):
  StudioAppearanceEdit[]|null{
@@ -46,12 +45,7 @@ export function applyStudioCampaignEdits(campaign:CampaignState,
   return m.loadout.slots.backpack==='backpack-panel'&&!rearCarrierMount(resolvedWardrobe(e.wardrobe,m.loadout).armorStyle);
  }))return null;
  // Every proposed edit must pass before ANY operator is mutated.
- if(campaign.rules?.template==='dispatch'&&
- effectiveDispatchSetup(campaign).equipmentScope!=='global'&&edits.some(e=>{
-  const member=campaign.operators.find(p=>p.id===e.id);
-  return !member||!dispatchPilotAppearanceAllowed(member.wardrobe??initialWardrobe(),
-   e.wardrobe,member.loadout,currentDispatchReference(campaign));
- }))return null;
- return edits.reduce((state,e)=>setCampaignWardrobe(state,e.id,e.wardrobe),
-  campaign);
+ let next=campaign;
+ for(const e of edits){const updated=setCampaignWardrobe(next,e.id,e.wardrobe);if(updated===next)return null;next=updated;}
+ return next;
 }
