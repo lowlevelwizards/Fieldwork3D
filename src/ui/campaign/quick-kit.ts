@@ -1,6 +1,5 @@
 import {createCampaignSectionSwitcher} from './section-switcher.ts';
 import {focusCampaignDetail} from './focused-detail.ts';
-import {isDispatchPilot} from '../../dispatch-campaign-eligibility.ts';
 import {quoteCampaignSecondaryRecipe} from '../../equipment-campaign-quick-prep.ts';
 import {captureStudioSecondary} from '../../studio/secondary-draft.ts';
 import type {GlockRecipe} from '../../arsenal/glock-saved-builds.ts';
@@ -430,7 +429,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   }
   compare.append(stats,node('small','campaign-note',game.strength+' · '+game.tradeoff+' · '+game.armor.torso.coverage+' torso coverage'));root.append(compare);
  }
- if(isDispatchPilot(c)){
+ if(c.dispatchCareerProfile){
   // Keep commonly used slots in place. Secondary settings share one route,
   // not seven unrelated disclosures. Move existing controls, never clone them.
   const details=Array.from(root.children).filter((el):el is HTMLDetailsElement=>el instanceof HTMLDetailsElement);
