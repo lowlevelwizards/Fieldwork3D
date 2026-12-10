@@ -35,3 +35,7 @@ The live pipeline had two inconsistent policy gates: automatic patrol draw still
 ## Patrol visual and quick-control follow-up
 
 Pistol-only issue with no presented firearm now uses the existing neutral mannequin rest targets instead of invisible rifle IK. Explicit draw starts from that same wrist reference; custody, shield, medical and physical action ownership remain higher priority. The fixed four-button HUD reuses its existing weapon slot for DRAW WEAPON/HOLSTER on pistol-only issue; reload becomes a MORE action once drawn. The original delegated context dispatcher and undoable fixed-step switch order are unchanged. Focused control tests added; browser/pose acceptance pending.
+
+## Production regression correction
+
+Deployment 48656846516 passed live-shot, incapacitation, AI observation and deterministic repeatability assertions but failed the exact combat digest. The cosmetic long-gun pose pass had shifted the shared physical stock and hand references, which also feed the simulation muzzle fit. Restore the last deployed stock and grip coordinates exactly; retain forward visual elbow guides. The original combat golden remains unchanged. Other visual/UI changes retained. Exact production validation pending.

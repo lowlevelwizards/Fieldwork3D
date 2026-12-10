@@ -12,7 +12,7 @@ export const SHIPPED_WEAPON_POSES={
           "preset": "ak-aks74u",
           "targets": {
             "stock": [
-              4.549999999999999,
+              3.6999999999999993,
               4.45,
               4.58
             ],
@@ -27,12 +27,12 @@ export const SHIPPED_WEAPON_POSES={
               6.899999999999997
             ],
             "supportHand": [
-              17.85,
+              17,
               1.6,
               3.9
             ],
             "firingHand": [
-              11.017446256314924,
+              10.167446256314925,
               -0.38521517831821717,
               6.244560633031794
             ],
@@ -67,7 +67,7 @@ export const SHIPPED_WEAPON_POSES={
           "preset": "ak-aks74u",
           "targets": {
             "stock": [
-              4.9,
+              4.41,
               6.8,
               4.68
             ],
@@ -82,12 +82,12 @@ export const SHIPPED_WEAPON_POSES={
               6.85
             ],
             "supportHand": [
-              21.436210867006658,
+              20.946210867006656,
               8.227835257278539,
               2.6991767772051665
             ],
             "firingHand": [
-              12.56353362245312,
+              12.07353362245312,
               4.2289674725227435,
               6.304183844330579
             ],
@@ -124,7 +124,7 @@ export const SHIPPED_WEAPON_POSES={
           "preset": "g36-service",
           "targets": {
             "stock": [
-              4.75,
+              3.9,
               7.8,
               4.680000000000001
             ],
@@ -139,12 +139,12 @@ export const SHIPPED_WEAPON_POSES={
               6.85
             ],
             "supportHand": [
-              24.450000000000003,
+              23.6,
               6.902814062681936,
               2.9
             ],
             "firingHand": [
-              15.388917269786278,
+              14.538917269786278,
               4.249912852432862,
               4.6
             ],
@@ -181,7 +181,7 @@ export const SHIPPED_WEAPON_POSES={
           "preset": "hk-g3",
           "targets": {
             "stock": [
-              3.25,
+              2.4,
               4.45,
               4.58
             ],
@@ -196,12 +196,12 @@ export const SHIPPED_WEAPON_POSES={
               6.899999999999997
             ],
             "supportHand": [
-              25.950000000000003,
+              25.1,
               -1.6,
               5.8
             ],
             "firingHand": [
-              14.15,
+              13.3,
               -0.6677931662854992,
               4.6
             ],
@@ -236,7 +236,7 @@ export const SHIPPED_WEAPON_POSES={
           "preset": "hk-g3",
           "targets": {
             "stock": [
-              4.9,
+              4.409999999999998,
               6.6,
               4.680000000000001
             ],
@@ -251,12 +251,12 @@ export const SHIPPED_WEAPON_POSES={
               6.850000000000001
             ],
             "supportHand": [
-              26.39,
+              25.9,
               10.819258445195922,
               5.845146813949621
             ],
             "firingHand": [
-              16.94161458862353,
+              16.451614588623528,
               6.630619458760581,
               4.651938626680237
             ],
