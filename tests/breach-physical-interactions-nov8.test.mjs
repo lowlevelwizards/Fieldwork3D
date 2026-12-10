@@ -73,11 +73,12 @@ test('basic lockpick handles a mechanical latch but cannot bypass physical barri
  d.jammed=false;d.locked=false;
  assert.equal(entryToolVerdict(d,'pick').allowed,false);
 });
-test('stack context prefers high ready without overriding true obstruction',()=>{
+test('stack context raises carry only for a teammate ahead, without overriding true obstruction',()=>{
  const base={aim:0,moving:.2,obstruction:false,
   friendlyNear:false,intent:'stack',weapon:'carbine'};
  assert.equal(handlingPose(base),'ready');
- assert.equal(handlingPose({...base,friendlyNear:true}),'high');
+ assert.equal(handlingPose({...base,friendlyNear:true}),'ready');
+ assert.equal(handlingPose({...base,friendlyNear:true,friendlyAhead:true}),'high');
  assert.equal(handlingPose({...base,obstruction:true}),'short');
  assert.equal(handlingPose({...base,aim:.9,intent:'engage'}),'ads');
 });
