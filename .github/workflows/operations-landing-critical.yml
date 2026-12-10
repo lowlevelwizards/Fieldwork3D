@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'src/campaign-ui.ts'
+      - 'src/campaign-handlers.ts'
+      - 'src/ui/campaign-career-workspaces.css'
       - 'src/campaign-style.css'
       - 'src/breach-main.ts'
       - 'tests/operations-landing-navigation.test.mjs'
@@ -32,6 +34,7 @@ jobs:
             tests/cxr-cases.test.mjs \
             tests/cxr-supply.test.mjs \
             tests/cxr-career.test.mjs \
+            tests/cxr-final.test.mjs \
             tests/operations-landing-navigation.test.mjs \
             tests/mission-restart-snapshot.test.mjs \
             tests/replay-r3-archive.test.mjs
