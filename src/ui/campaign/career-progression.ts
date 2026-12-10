@@ -59,17 +59,25 @@ export function createCareerProgression(c:CampaignState,actions:{supply:()=>void
  }
  if(p.capacity>p.chapter.roster)capacity.append(node('small','campaign-note','Temporary roster capacity while personnel recover: +'+(p.capacity-p.chapter.roster)));
  const more=node('details','campaign-cp-more');more.dataset.campaignDetail=presentation+'-career-more';more.append(node('summary','','View career roadmap & unlocks'),capacity);
+ const chapterProgress=node('section','cxr-career-chapter');
+ if(p.next){
+  const bar=node('progress','campaign-cp-meter');bar.max=p.next.successful-p.chapter.successful;bar.value=p.successful-p.chapter.successful;bar.setAttribute('aria-label','Progress toward '+p.next.label);
+  chapterProgress.append(node('small','campaign-note','NEXT CHAPTER'),node('h3','',p.next.label),bar,node('p','campaign-note',p.successful+' / '+p.next.successful+' lifetime successes · '+p.remaining+' remaining'),
+   node('p','campaign-note','Roster '+p.chapter.roster+' → '+p.next.roster+' · Deployment '+p.chapter.deployment+' → '+p.next.deployment));
+ }else chapterProgress.append(node('p','campaign-note','Final department chapter reached. Continue building your team.'));
+ root.append(chapterProgress);
  if(p.nextMilestone){
   const m=p.nextMilestone,remaining=m.successful-p.successful;
-  const previous=p.milestones.filter(x=>x.earned).at(-1)?.successful??0;
-  const bar=node('progress','campaign-cp-meter');bar.max=m.successful-previous;bar.value=p.successful-previous;bar.setAttribute('aria-label','Successful operations until '+m.label);
-  root.append(node('small','campaign-cp-eyebrow','NEXT UNLOCK · '+remaining+' '+(remaining===1?'SUCCESS':'SUCCESSES')),node('h3','',m.label),bar);
-  const preview=node('details','campaign-cp-next-preview');preview.dataset.campaignDetail=presentation+'-career-next-preview';preview.append(node('summary','','PREVIEW UPCOMING EQUIPMENT'),tiles(m.tiles.slice(0,4),true));preview.addEventListener('toggle',()=>{if(preview.open)actions.paint?.();});more.append(preview);
-  if(m.tiles.length>4)preview.append(node('p','campaign-note','+'+(m.tiles.length-4)+' more choices in roadmap'));
- }else root.append(node('p','campaign-note','All career milestones authorized. Continue developing your department.'));
+  const next=node('section','cxr-career-next');
+  next.append(node('small','campaign-cp-eyebrow','NEXT UNLOCK · '+remaining+' '+(remaining===1?'SUCCESS':'SUCCESSES')),node('h3','',m.label));
+  const preview=node('details','campaign-cp-next-preview');preview.dataset.campaignDetail=presentation+'-career-next-preview';preview.append(node('summary','','Preview upcoming equipment · '+m.tiles.length));
+  preview.addEventListener('toggle',()=>{if(preview.open){if(preview.childElementCount===1){preview.append(tiles(m.tiles,true));if(m.grants.length)preview.append(node('p','campaign-note','Scheduled milestone stock · '+m.grants.map(g=>g.quantity+' × '+careerGrantLabel(g)).join(' · ')));}actions.paint?.();}});
+  next.append(preview);root.append(next);
+ }else root.append(node('p','campaign-note','All career milestones authorized.'));
  if(p.latest.length){
-  const reward=node('div','campaign-cp-earned');reward.append(node('strong','','NEW · '+p.latest.map(m=>m.label).join(' / ')));
+  const reward=node('div','campaign-cp-earned');reward.append(node('strong','','Last response · '+p.latest.map(m=>m.label).join(' / ')+' authorized'));
   if(p.delivered?.length)reward.append(node('small','',p.delivered.map(g=>g.quantity+' × '+careerGrantLabel(g)).join(' · ')+' added to HQ'));
+  else reward.append(node('small','',p.delivered===null?'Historical delivery not recorded':'No physical stock delivered'));
   root.append(reward);
  }
  if(!p.successful)more.append(node('p','campaign-note','Start with your patrol team. Complete small assignments to unlock new equipment and recruitment. Basic service ammunition and first aid are supported.'));
@@ -83,8 +91,8 @@ export function createCareerProgression(c:CampaignState,actions:{supply:()=>void
   row.append(node('strong','',(m.earned?'✓ ':'')+m.successful+' OPS · '+m.label),node('small','campaign-milestone-status',m.earned?'Earned':m.id===p.nextMilestone?.id?'Next milestone':'Upcoming'));
   const chapter=DISPATCH_CAREER_CHAPTERS.find(x=>x.successful===m.successful);
   if(chapter)row.append(node('small','',chapter.roster+' roster / '+chapter.deployment+' field'));
-  row.append(tiles(m.tiles,false));
-  if(m.grants.length)row.append(node('small','campaign-note','Milestone stock: '+m.grants.map(g=>g.quantity+' × '+careerGrantLabel(g)).join(' · ')));
+  const detail=node('details','cxr-milestone-detail');detail.append(node('summary','',m.tiles.length+' equipment authorizations'+(m.grants.length?' · milestone stock':'') ));
+  detail.addEventListener('toggle',()=>{if(!detail.open||detail.childElementCount>1)return;detail.append(tiles(m.tiles,true));if(m.grants.length)detail.append(node('p','campaign-note','Scheduled stock: '+m.grants.map(g=>g.quantity+' × '+careerGrantLabel(g)).join(' · ')));const report=c.history.find(r=>r.dispatchProgression?.milestones.includes(m.id));if(m.earned)detail.append(node('p','campaign-note',report?.dispatchGrants?report.dispatchGrants.length?'Recorded delivery: '+report.dispatchGrants.map(g=>g.quantity+' × '+careerGrantLabel(g)).join(' · '):'No physical stock delivered':'Original delivery receipt not retained'));actions.paint?.();});row.append(detail);
   road.append(row);
  } };road.addEventListener('toggle',()=>{if(road.open)buildRoad();});more.append(road);
  if(presentation==='career-page'){
