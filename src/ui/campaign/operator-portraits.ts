@@ -3,6 +3,7 @@ import {isGlockAppearanceId} from '../../weapons/geometry/glock-family-silhouett
 import {hasIssuedPrimary} from '../../equipment-loadouts.ts';
 import type {CampaignState,CampaignOperator} from '../../campaign-state.ts';
 import {CampaignKitPreview,type OperatorThumbnailTarget,type EquipmentThumbnailTarget} from '../../equipment-preview.ts';
+import {FIELD_ITEMS,type FieldItemId} from '../../equipment-field-inventory.ts';
 import {itemDefinition} from '../../equipment-catalog.ts';
 import {familyPreset} from '../../equipment-weapon-families.ts';
 import {initialWeaponConfiguration,readWeaponConfiguration,WEAPON_ATTACHMENTS,setWeaponAttachment} from '../../equipment-weapon-assemblies.ts';
@@ -46,6 +47,8 @@ export function createCampaignPortraits(){
    else if(asset==='medical')target={kind:'medical'};
    else if(asset==='flash')target={kind:'field',id:'flashbang'};
    else if(asset==='wedges')target={kind:'gear',slot:'utility',itemId:'utility-wedge'};
+   else if(asset?.startsWith('field:')){const id=asset.slice(6) as FieldItemId;if(!FIELD_ITEMS[id])continue;target={kind:'field',id};}
+   else if(asset?.startsWith('nvg:')){target={kind:'gear',slot:'utility',itemId:'utility-nvg'};}
    else if(asset?.startsWith('gear:')){
     const item=itemDefinition(asset.slice(5));if(!item||item.slot==='secondary')continue;
     target={kind:'gear',slot:item.slot,itemId:item.id};
