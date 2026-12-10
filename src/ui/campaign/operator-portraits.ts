@@ -34,11 +34,12 @@ export function createCampaignPortraits(){
   const token=++revision;
   const current=()=>token===revision&&root.isConnected&&!root.hidden;
   const groups=new Map<string,{person:CampaignOperator;target:EquipmentThumbnailTarget;hosts:HTMLElement[]}>();
+  const people=new Map(c.operators.map(p=>[p.id,p]));
   const base=c.operators.find(p=>c.squadIds.includes(p.id))??c.operators[0];
   for(const host of root.querySelectorAll<HTMLElement>('[data-campaign-portrait],[data-campaign-asset]')){
    if(host.closest('[hidden]')||!host.getClientRects().length)continue;
    const asset=host.dataset.campaignAsset;
-   const person=c.operators.find(p=>p.id===host.dataset.campaignPortrait)??(asset?base:undefined);
+   const person=people.get(host.dataset.campaignPortrait??'')??(asset?base:undefined);
    if(!person)continue;
    let target:EquipmentThumbnailTarget;
    if(asset==='ammo')target={kind:'magazine'};
@@ -65,7 +66,9 @@ export function createCampaignPortraits(){
      weaponConfiguration:readWeaponConfiguration({...initialWeaponConfiguration(preset.weapon),
       build:{family:preset.family,parts:preset.parts}},preset.weapon)};
    }else target=targetFor(person,host.dataset.campaignPortraitFrame==='full');
-   const key=studioThumbnailKey(asset?JSON.stringify(targetFor(person,false)):null,target);
+   // Standalone sidearms already use the shared geometry-only cache key;
+   // avoid serializing the wearer at all for those targets.
+   const key=studioThumbnailKey(asset&&!(target.kind==='gear'&&target.secondaryPreview)?JSON.stringify(targetFor(person,false)):null,target);
    if(mountedKeys.get(host)===key&&host.querySelector('img')){retained++;continue;}
    const group=groups.get(key);
    if(group)group.hosts.push(host);else groups.set(key,{person,target,hosts:[host]});
