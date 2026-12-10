@@ -1,4 +1,4 @@
-import {hasIssuedPrimary} from './equipment-loadouts.ts';
+import {hasIssuedPrimary,issuedNightVision} from './equipment-loadouts.ts';
 import {nvgOperational} from './equipment-night-vision.ts';
 import {personnelPassPose} from './breach-personnel-yield.ts';
 import {presentCivilian} from './rendering/breach-3d-disclosure-presenter.ts';
@@ -2171,7 +2171,9 @@ export class TacticalScene3D{
         G.plumFillBoost*(mood.sun/2.35);
       this.appliedLightingMode=exteriorMode;
     }
-    const localLighting=this.localIllumination.update(s,!personalDisclosure);
+    const localOptic=!replay&&!replayDisclosurePolicy?s.operators.find(a=>a.id===selected&&a.side==='blue'):undefined;
+    const opticMode=nvgOperational(localOptic)?issuedNightVision(localOptic?.equipment)==='dual-tube'?2:1:0;
+    const localLighting=this.localIllumination.update(s,!personalDisclosure,opticMode);
     this.fixtureLights.update(s,omniscient,personalDisclosure,
       personalGroundEvidence,localLighting);
     for(const [index,group] of this.coverGroups){
