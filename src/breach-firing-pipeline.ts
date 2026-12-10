@@ -74,6 +74,7 @@ export type CombatFiringPorts={
  enemies:(session:Session)=>TeamActor[];
  inSight:(observer:TeamActor,target:TeamActor,session:Session)=>boolean;
  isSeen:(session:Session,target:TeamActor)=>boolean;
+ isDetected?:(session:Session,target:TeamActor)=>boolean;
  liveVisibility:(session:Session,point:Pt)=>boolean;
  unobstructed:(a:Pt,b:Pt,session:Session,lowBlocks:boolean)=>boolean;
  beginReload:(session:Session,actor:TeamActor)=>unknown;
@@ -91,7 +92,7 @@ const angle=(a:Pt,b:Pt)=>targetAngle(a,b);
  * all mutations, deterministic RNG consumption and physically verified hits.
  */
 export function createCombatFiringPipeline(ports:CombatFiringPorts){
- const {team,enemies,inSight,isSeen,liveVisibility,unobstructed,
+ const {team,enemies,inSight,isSeen,isDetected,liveVisibility,unobstructed,
   beginReload,advanceReload,notify,hear,battleEvent}=ports;
 function random(s:Session){
   s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;
@@ -103,7 +104,7 @@ function random(s:Session){
   shatterStruckDoorGlass,shatterStruckWindows,damageStruckCoverings}=shotEnvironment;
 /** One physically authoritative shot resolver for this game session. */
  const {commitShot}=createShotResolver({
-  team,enemies,isSeen,liveVisibility,hear,notify,battleEvent,random,
+  team,enemies,isSeen,isDetected,liveVisibility,hear,notify,battleEvent,random,
   observedCivilianFireLane,civilianShotWithheld,requestClearFireStep,
   ...shotEnvironment
  });
