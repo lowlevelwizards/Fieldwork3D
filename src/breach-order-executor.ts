@@ -1,6 +1,7 @@
 import {cancelShieldTransition,shieldAllowsTask} from './breach-shield-state.ts';
 import {isTransportRelease,transportOrderAllowed} from './breach-transport-gameplay.ts';
 import {advanceGroundRecovery} from './breach-grounded-primary.ts';
+import {defensiveContactEvidence} from './breach-fire-urgency.ts';
 import {beginRetentionTick} from './breach-weapon-retention-live.ts';
 import {sessionWorldGeometry} from './breach-world-context.ts';
 import {fireCorrectionStopReason,cancelFireCorrection}
@@ -93,7 +94,8 @@ export function createOrderExecutor(port:OrderExecutionPort){
       visibleThreat=e;nearestDistance=distance;
     }
   }
-  if(authoredAttentionHeading(s,a)!==null)visibleThreat=undefined;
+  const observedDanger=!!visibleThreat&&a.firePolicy==='return'&&defensiveContactEvidence(s.seconds,a,visibleThreat);
+  if(authoredAttentionHeading(s,a,observedDanger)!==null)visibleThreat=undefined;
   if(profile)profile('threat-scan',performance.now()-threatStart);
   const orderStart=profile?performance.now():0;
   // One measured scope encloses every early return from authored-order

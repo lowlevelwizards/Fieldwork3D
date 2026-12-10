@@ -58,7 +58,9 @@ export function urgentFireMode(normal:FiringMode|null,aim:number,
 
 /** Game-only defensive eligibility for an already identified NPC. Visibility,
  * protected-target exclusions and the existing fire-lane checks are separate. */
-export function defensiveContactEvidence(now:number,own:{suppression:number;lastHitAt:number},contact:{lastShotAt:number}):boolean{
+export function defensiveContactEvidence(now:number,own:{suppression:number;lastHitAt:number},contact:{lastShotAt:number;targetId?:string|null;combatChoice?:string|null;aim?:number}):boolean{
  const recent=(at:number)=>Number.isFinite(at)&&at>=0&&at<=now&&now-at<=3;
- return own.suppression>=.10||recent(own.lastHitAt)||recent(contact.lastShotAt);
+ // Active hostile intent in the game is distinct from passive facing or carrying.
+ return own.suppression>=.10||recent(own.lastHitAt)||recent(contact.lastShotAt)||
+   (contact.combatChoice==='engage'&&!!contact.targetId&&(contact.aim??0)>.20);
 }

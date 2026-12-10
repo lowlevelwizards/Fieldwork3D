@@ -57,9 +57,9 @@ export function aimHeading(a:TeamActor):number|null{
 /** Dispatch attention is player-owned unless the existing danger response
  * is active. LOOK settles at HERE, then releases on subsequent travel.
  * No new reaction clock, target identity or independent aim state. */
-export function authoredAttentionHeading(s:Session,a:TeamActor):number|null{
+export function authoredAttentionHeading(s:Session,a:TeamActor,observedDanger=false):number|null{
  if(!s.manualCloseout||a.side!=='blue'||a.pace==='run'||a.haltOnContact||
-    a.suppression>=.10||s.seconds-a.lastHitAt<=3)return null;
+    observedDanger||a.suppression>=.10||s.seconds-a.lastHitAt<=3)return null;
  const n=a.plan[0];
  if(n?.kind==='look'&&n.aimLabel==='look'&&n.facing!==undefined&&d(a.p,n.p)<5)return n.facing;
  if(n?.kind==='look'&&n.aimMode==='track'&&n.aimPoint&&d(a.p,n.p)<5)return angle(a.p,n.aimPoint);

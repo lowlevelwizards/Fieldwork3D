@@ -23,3 +23,11 @@ test('ERR passive sidearm endpoints stay distinct without applying Lab ADS value
  assert.ok(secondaryCarryPitch('low')<0&&secondaryCarryPitch('high')>0);
  assert.deepEqual(secondaryUpperBodyTargets({...base,aim:1,liveStance:'ready'}),secondaryUpperBodyTargets({...base,aim:1}));
 });
+
+import {defensiveContactEvidence} from '../src/breach-fire-urgency.ts';
+test('defensive game policy distinguishes active hostile engagement from passive weapon carriage',()=>{
+ const own={suppression:0,lastHitAt:-100};
+ assert.equal(defensiveContactEvidence(10,own,{lastShotAt:-100,combatChoice:'engage',targetId:'blue',aim:.5}),true);
+ assert.equal(defensiveContactEvidence(10,own,{lastShotAt:-100,combatChoice:'engage',targetId:null,aim:.5}),false);
+ assert.equal(defensiveContactEvidence(10,own,{lastShotAt:-100,combatChoice:'hold',targetId:'blue',aim:.5}),false);
+});

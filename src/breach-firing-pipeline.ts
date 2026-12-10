@@ -149,8 +149,7 @@ function requestClearFireStep(s:Session,a:TeamActor,target:TeamActor,
    a.side==='red'&&(a.alert==='retreat'||a.combatChoice==='withdraw')||
    a.side==='blue'&&(a.firePolicy==='hold'||
      a.firePolicy==='suppress'||
-     a.firePolicy==='return'&&a.suppression<.10&&
-       s.seconds-a.lastHitAt>3))return false;
+     a.firePolicy==='return'&&!defensiveContactEvidence(s.seconds,a,target)))return false;
  if(kind==='friendly'&&a.side!=='blue')return false;
  const n=a.plan[0];
  if(a.side==='blue'&&n&&n.kind!=='move'&&n.kind!=='look'&&
@@ -620,6 +619,7 @@ function fire(s:Session,a:TeamActor,dt:number){
   }
   if(a.side==='blue'){
     if(a.firePolicy==='hold'){
+      a.targetId=null;
       settlePassiveAim(a,dt);settlePassiveBearing(a,dt);return;
     }
     if(a.firePolicy==='suppress'){
@@ -636,12 +636,13 @@ function fire(s:Session,a:TeamActor,dt:number){
   const defensive=a.side==='blue'&&a.firePolicy==='return';
   const confirmedPermission=(enemy:TeamActor)=>defensiveContactEvidence(s.seconds,a,enemy);
   for(const enemy of enemiesOf)if(activeCombatant(enemy)&&
-    (attention===null||Math.abs(angleDifference(attention,angle(a.p,enemy.p)))<.65)&&inSight(a,enemy,s)&&
+    (attention===null||Math.abs(angleDifference(attention,angle(a.p,enemy.p)))<.65||
+      (defensive||challenging)&&confirmedPermission(enemy))&&inSight(a,enemy,s)&&
     (!(defensive||challenging)||confirmedPermission(enemy)))visible.push(enemy);
   // A spoken order retains presentation ownership unless there is recent
   // combat evidence. It no longer masks a confirmed active incident.
   if(challenging&&!visible.length){
-    a.targetId=null;settlePassiveBearing(a,dt);return;
+    a.targetId=null;settlePassiveAim(a,dt);settlePassiveBearing(a,dt);return;
   }
   // Use the same area-fire path for red; an actual visual contact always
   // takes precedence. No hidden coordinates, new aim order or player policy.
