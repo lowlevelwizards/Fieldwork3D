@@ -1,7 +1,6 @@
 import type {CampaignOperator} from './campaign-state.ts';
 import {initialWeaponConfiguration} from './equipment-weapon-assemblies.ts';
-/** CP1 preparation-only patrol issue; no primary class, config, serial or ammo.
- * Not connected to CampaignOperator until its runtime contract accepts absence. */
+/** CP1 patrol issue; the kit has no primary firearm, serial or rounds. */
 import {resolveFactionReference,referenceLookForKit} from './faction-reference-resolver.ts';
 import {readEquipmentLoadout,secondaryCarrierSpace} from './equipment-loadouts.ts';
 import {initialSecondaryEquipment,placeSecondaryMagazines} from './secondary-equipment.ts';

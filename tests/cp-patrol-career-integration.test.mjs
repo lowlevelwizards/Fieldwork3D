@@ -15,7 +15,9 @@ test('CP1 explicit patrol creation, save and ownership are pistol-only',()=>{
  assert.ok(loaded.operators.every(o=>o.loadout.slots.primary==='primary-none'));
  assert.equal(quoteCampaignSupplyPurchase(c,'flash').ok,false);
  const ready=restoreDispatchReadiness(c);assert.equal(ready.supplies.flash,0);assert.ok(ready.operators.every(o=>o.reserve===0));
- const s=newSession();applyCampaignRosterToSession(s,c);assert.equal(team(s)[0].equipment.slots.primary,'primary-none');
+ const job=c.contracts.find(k=>k.status==='available');
+ const s=newSession(0,job.seed,'floor-plan',job.scale,job.kind,undefined,{incidentId:job.dispatchCase.incidentId,archetype:job.dispatchCase.archetype,strictIncident:true,hostileLimit:2},2);applyCampaignRosterToSession(s,c);
+ assert.equal(team(s).length,2);assert.equal(team(s)[0].equipment.slots.primary,'primary-none');
  assert.equal(team(s)[0].secondarySwitch.active,'secondary');assert.equal(team(s)[0].weaponConfiguration,undefined);
  assert.equal(newDispatchPilotCampaign(812).operators.length,4);
 });
@@ -52,4 +54,24 @@ test('CP1 opening constraints are saved and reach procedural generation',()=>{
   assert.equal(team(s).length,2);assert.ok(s.operators.filter(a=>a.side==='red').length<=2);
  }
  const loaded=readCampaign(JSON.stringify(c));assert.ok(loaded);assert.deepEqual(loaded.contracts,c.contracts);
+});
+
+test('CP2 zero-fund replacement after permanent loss remains possible without minting a primary',()=>{
+ const c=newDispatchPatrolCareer(812);
+ const survivor=c.operators[1],lost={...c.operators[0],status:'lost',confirmedDeathOperationId:'loss-test',confirmedDeathDay:c.day};
+ const depleted={...c,funds:0,operators:[lost,survivor],squadIds:[survivor.id]};
+ assert.equal(campaignRecruitBlock(depleted),null);
+ const recovered=recruitAndAssignDeploymentMember(depleted,1);
+ assert.equal(recovered.funds,0);assert.equal(recovered.squadIds.length,2);
+ assert.equal(recovered.operators.at(-1).loadout.slots.primary,'primary-none');
+ assert.deepEqual(weaponOwnershipIssues(recovered),[]);assert.deepEqual(recovered.inventory.serializedWeapons,[]);
+});
+test('CP2 a failed response does not earn a milestone or revoke authorization',()=>{
+ const c=newDispatchPatrolCareer(812),job=c.contracts.find(k=>k.status==='available');
+ const ready={...c,dispatchDepartment:{...c.dispatchDepartment,responses:3,successful:3}};
+ const active=acceptContract(ready,job.id);
+ const failed=resolveOperation(active,{id:'patrol-failed',contractId:job.id,day:c.day,outcome:'failure',grade:'F',elapsed:30,objective:false,participatingIds:c.squadIds,casualties:[],events:[]});
+ assert.equal(failed.dispatchDepartment.successful,3);
+ assert.deepEqual(failed.history.at(-1).dispatchProgression.milestones,[]);
+ assert.equal(resolveOperation(failed,failed.history.at(-1)),failed);
 });

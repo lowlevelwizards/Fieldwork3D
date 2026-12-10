@@ -10,6 +10,12 @@ on:
       - 'src/breach-campaign-flow.ts'
       - 'src/campaign-ui.ts'
       - 'src/ui/campaign/career-return-summary.ts'
+      - 'src/dispatch-career-profile.ts'
+      - 'src/dispatch-patrol-kit.ts'
+      - 'src/dispatch-campaign-starter.ts'
+      - 'src/dispatch-case-contract.ts'
+      - 'src/equipment-deployment-snapshot.ts'
+      - 'tests/cp-*.test.mjs'
       - 'tests/od-d-personnel-readiness.test.mjs'
       - '.github/workflows/od-d-personnel-readiness.yml'
   workflow_dispatch:
@@ -25,5 +31,5 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-audit --no-fund
-      - run: node --experimental-strip-types --test tests/od-d-personnel-readiness.test.mjs tests/gameplay-step6-personnel.test.mjs tests/oc-operations-consequences.test.mjs tests/dispatch-campaign-graph.test.mjs tests/od-variable-deployment.test.mjs
+      - run: node --experimental-strip-types --test tests/od-d-personnel-readiness.test.mjs tests/gameplay-step6-personnel.test.mjs tests/oc-operations-consequences.test.mjs tests/dispatch-campaign-graph.test.mjs tests/od-variable-deployment.test.mjs tests/cp-*.test.mjs
       - run: npm run build
