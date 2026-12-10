@@ -1,4 +1,4 @@
-import {factoryGlockRecipe} from '../../arsenal/glock-saved-builds.ts';
+import {factoryGlockRecipe,readGlockRecipe} from '../../arsenal/glock-saved-builds.ts';
 import {isGlockAppearanceId} from '../../weapons/geometry/glock-family-silhouettes.ts';
 import {hasIssuedPrimary} from '../../equipment-loadouts.ts';
 import type {CampaignState,CampaignOperator} from '../../campaign-state.ts';
@@ -38,7 +38,9 @@ export function createCampaignPortraits(){
     target={kind:'gear',slot:item.slot,itemId:item.id};
    }else if(asset?.startsWith('sidearm:')){
     const id=asset.slice(8);if(!isGlockAppearanceId(id))continue;
-    target={kind:'gear',slot:'primary',itemId:'primary-none',secondaryPreview:factoryGlockRecipe(id)};
+    let recipe=factoryGlockRecipe(id);
+    if(host.dataset.campaignSecondaryRecipe){try{const candidate=readGlockRecipe(JSON.parse(host.dataset.campaignSecondaryRecipe));if(candidate?.model===id)recipe=candidate;}catch{/* fallback to factory preview */}}
+    target={kind:'gear',slot:'primary',itemId:'primary-none',secondaryPreview:recipe};
    }else if(asset?.startsWith('attachment:')){
     const part=WEAPON_ATTACHMENTS[asset.slice(11)];if(!part||!hasIssuedPrimary(person.loadout))continue;
     target={kind:'gear',slot:'primary',itemId:'primary-'+person.weapon,weaponConfiguration:setWeaponAttachment(person.weaponConfiguration,part.slot,part.id)};
