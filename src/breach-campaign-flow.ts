@@ -25,7 +25,7 @@ import {resolveOperation,tacticalSlotOperator,campaignSquadPresent,type Campaign
   from './campaign-state.ts';
 import {newCampaign,acceptContract,purchaseAmmo,purchaseMedical,purchaseFlash,
  purchaseFieldStock,purchaseUtilityStock,
-  resupplyOperator,resupplyMedicalOperator,treatOperator,standDownCampaignDay,hireRecruit,recruitAndAssignDeploymentMember,
+  resupplyOperator,resupplyMedicalOperator,treatOperator,standDownCampaignDay,quoteCareerRecoveryBreak,hireRecruit,recruitAndAssignDeploymentMember,
   assignOperatorToSlot,removeDeploymentMember,buyCatalogWeapon,equipCampaignCatalogWeapon,purchaseAndEquipCatalogWeapon,repairCampaignArmor,
   serviceCampaignWeapon,serviceCampaignShield,equipCampaignShield,equipCampaignNightVision,equipCampaignGear,equipCampaignCarryGear,equipCampaignFieldInventory,equipCampaignPreGoFieldInventory,copyCampaignFieldInventory,equipCampaignOwnedPreset,
   equipCampaignWeaponFamilyPart,equipCampaignWeaponAttachment,
@@ -456,6 +456,14 @@ const campaignScreen=new CampaignScreen({
   if(!await confirmFieldworkAction({title:'Advance one duty day?',message:'Recovery advances and scheduled responses become available. '+(calendar.expiring.length?calendar.expiring.length+' assignment(s) will expire. ':'')+(penalty?'Up to '+penalty+' department standing lost. ':'')+'No operation is completed or rewarded.',confirmLabel:'ADVANCE ONE DAY'}))return;
   if(model.campaign!==campaign)return;
   applyVisibleCampaignAction(standDownCampaignDay,'One day elapsed · calendar and recovery updated');
+ },
+ recoveryBreak:async()=>{
+  const before=model.campaign;if(!before)return;
+  const q=quoteCareerRecoveryBreak(before);if(!q.days)return;
+  const dayLabel=q.days===1?'1 duty day':q.days+' duty days';
+  if(!await confirmFieldworkAction({title:'Advance '+dayLabel+' for recovery?',message:'Advance to day '+q.result.day+'. '+(q.ready?'At least one operator becomes deployable. ':'No operator cleared yet; review recovery again. ')+q.missed+' assignment(s) expire during this period, including new offers. Standing change: -'+q.standingLost+'. No operation, reward or evidence is credited.',confirmLabel:'ADVANCE '+q.days+' DAY'+(q.days===1?'':'S')}))return;
+  if(model.campaign!==before)return;
+  applyVisibleCampaignAction(c=>c===before?q.result:c,dayLabel+' elapsed · calendar and recovery updated');
  },
  deferResponse:id=>applyVisibleCampaignAction(c=>deferResponse(c,id),'Response scheduled for tomorrow · original deadline retained'),
  recallResponse:id=>applyVisibleCampaignAction(c=>recallResponse(c,id),'Response recalled for today'),
