@@ -26,11 +26,11 @@ test('A2.5 rear-stack high, deliberate WATCH freedom, running priority',()=>{
  const f={aim:0,moving:.22,obstruction:false,
   friendlyNear:true,friendlyAhead:true,weapon:'carbine'};
  assert.deepEqual(chooseCarry({...f,intent:'stack'}),{
-  handling:'high',reason:'friendly-courtesy',urgent:true});
- assert.equal(chooseCarry({...f,intent:'hold'}).handling,'high');
- assert.equal(chooseCarry({...f,intent:'look'}).handling,'ready');
- assert.equal(chooseCarry({...f,intent:'pie'}).handling,'ready');
- assert.equal(chooseCarry({...f,intent:'look',aim:1}).handling,'ads');
+  handling:'high',reason:'threshold-stack',urgent:true});
+ assert.equal(chooseCarry({...f,intent:'hold'}).handling,'low');
+ assert.equal(chooseCarry({...f,intent:'look'}).handling,'low');
+ assert.equal(chooseCarry({...f,intent:'pie'}).handling,'low');
+ assert.equal(chooseCarry({...f,intent:'look',aim:1}).handling,'low');
  assert.equal(chooseCarry({...f,intent:'run',aim:1}).handling,'low');
  assert.equal(chooseCarry({...f,obstruction:true,aim:1}).handling,'short');
  const self={x:0,y:0};

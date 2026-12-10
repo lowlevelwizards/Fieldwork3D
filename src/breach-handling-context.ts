@@ -11,7 +11,7 @@ export type HandlingContext={
  order?:HandlingOrder|null;
  running:boolean;squeezing:boolean;traversing:boolean;
  reloading:boolean;treating:boolean;
- hasContact:boolean;hasAuthoredWatch:boolean;
+ hasContact:boolean;hasAuthoredWatch:boolean;doorAhead?:boolean;
  speed:number;
 };
 export function handlingIntentForMovement(p:HandlingContext):HandlingIntent{
@@ -26,12 +26,12 @@ export function handlingIntentForMovement(p:HandlingContext):HandlingIntent{
  // Existing confirmed tactical contact keeps the combat-facing posture.
  // This is merely presentation; acquisition and ignition are separate.
  if(p.hasContact)return 'engage';
- if(p.hasAuthoredWatch)return 'look';
- if(p.order?.kind==='door'||p.order?.kind==='wait'&&
+ if(p.order?.stackDoorId)return 'stack';
+ if(p.doorAhead||p.order?.kind==='door'||p.order?.kind==='wait'&&
    !!p.order.doorId)return 'door';
+ if(p.hasAuthoredWatch||p.order?.kind==='look')return 'look';
  // Authored squad templates use different muzzle presentation while
  // stacking versus advancing into distinct clearing sectors.
- if(p.order?.stackDoorId)return 'stack';
  if(p.order?.entryDoorId)return 'entry';
  if(p.order?.kind==='pie')return 'pie';
  return p.speed>10?'move':'hold';
