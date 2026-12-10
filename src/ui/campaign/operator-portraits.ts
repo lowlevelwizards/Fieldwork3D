@@ -6,7 +6,9 @@ import {targetFor,resolveCampaignPortraitTarget} from './portrait-target.ts';
 /** Static portraits from committed wardrobe and equipment, not fictional faces.
  * One transient Studio preview per batch, one sequential readback queue.
  * No renderer per card. Cache remains local to this CampaignScreen. */
-export function createCampaignPortraits(){
+type PortraitCapture=Pick<CampaignKitPreview,'isReady'|'renderModelThumbnailAsync'|'dispose'>;
+const defaultCapture=(host:HTMLElement,p:CampaignOperator):PortraitCapture=>new CampaignKitPreview(host,p.id,p.weapon,p.appearanceSeed,p.loadout,p.weaponConfiguration,p.magazines??[],p.wardrobe,'full',.72,'studio');
+export function createCampaignPortraits(createCapture:(host:HTMLElement,p:CampaignOperator)=>PortraitCapture=defaultCapture){
  const cache=new Map<string,string>();
  let revision=0;
  let frame:number|null=null;
@@ -69,7 +71,7 @@ export function createCampaignPortraits(){
   void (async()=>{
    if(!current())return;
    const host=document.createElement('div');host.className='campaign-portrait-capture';host.setAttribute('aria-hidden','true');
-   let preview:CampaignKitPreview|null=null;const started=performance.now();
+   let preview:PortraitCapture|null=null;const started=performance.now();
    try{
     while(current()&&queued.size){
      const first=queued.entries().next().value;if(!first)break;const [key,g]=first;
@@ -77,7 +79,7 @@ export function createCampaignPortraits(){
      const hosts=[...g.hosts].filter(wanted);
      if(!hosts.length){queued.delete(key);continue;}
      const hit=readStudioThumbnail(cache,key);
-     if(!hit&&!preview){const p=snapshot?.operators.find(o=>snapshot!.squadIds.includes(o.id))??snapshot?.operators[0]??g.person;document.body.append(host);preview=new CampaignKitPreview(host,p.id,p.weapon,p.appearanceSeed,p.loadout,p.weaponConfiguration,p.magazines??[],p.wardrobe,'full',.72,'studio');host.tabIndex=-1;if(!preview.isReady())break;}
+     if(!hit&&!preview){const p=snapshot?.operators.find(o=>snapshot!.squadIds.includes(o.id))??snapshot?.operators[0]??g.person;document.body.append(host);preview=createCapture(host,p);host.tabIndex=-1;if(!preview.isReady())break;}
      const t=performance.now();const data=hit??await preview!.renderModelThumbnailAsync(g.target,()=>current()&&[...g.hosts].some(wanted));
      if(!current())break;
      recordCampaignMeasure(hit?'preview:late-hit':'preview:readback',performance.now()-t,data?.length??0);
