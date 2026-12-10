@@ -55,8 +55,8 @@ export function createCareerHeadquarters(c:CampaignState,actions:HeadquartersAct
   if(returnInfo)primary.append(node('p','cxr-hq-description',returnInfo.name+' deployable in '+returnInfo.days+' day'+(returnInfo.days===1?'':'s')+' without treatment.'));
   action('Prepare team',actions.team);
   const options=node('div','cxr-hq-options');
-  if(care.canReduceTeam)options.append(button('Review smaller team',actions.team,'cxr-hq-text-action'));
-  if(care.reserves)options.append(button(care.reserves+' ready reserve'+(care.reserves===1?'':'s'),actions.team,'cxr-hq-text-action'));
+  const alternatives=[care.canReduceTeam?'A smaller ready team can continue.':'',care.reserves?care.reserves+' ready reserve'+(care.reserves===1?'':'s')+' available.':''].filter(Boolean);
+  if(alternatives.length)options.append(node('p','cxr-hq-description',alternatives.join(' ')));
   if(!care.recruitBlock)options.append(button('Recruit · '+(care.recruitCost?care.recruitCost+' CR':'No charge'),actions.recruit,'cxr-hq-text-action'));
   if(care.canRecoveryBreak&&actions.recoveryBreak)options.append(button('Review recovery break',actions.recoveryBreak,'cxr-hq-text-action'));
   if(options.childElementCount)primary.append(options);
