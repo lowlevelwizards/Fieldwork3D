@@ -86,15 +86,20 @@ export function createOrderExecutor(port:OrderExecutionPort){
   // ranking and the original roster-order tie break of stable Array.sort.
   // Still evaluate each living red's confirmed sight exactly once.
   let visibleThreat:TeamActor|undefined,nearestDistance=Infinity;
+  let defensiveThreat:TeamActor|undefined,defensiveDistance=Infinity;
   for(const e of s.operators){
     if(e.side!=='red'||e.health<=0||e.surrendered||
        !port.inSight(a,e,s))continue;
     const distance=d(a.p,e.p);
+    if(a.firePolicy==='return'&&distance<defensiveDistance&&defensiveContactEvidence(s.seconds,a,e)){
+      defensiveThreat=e;defensiveDistance=distance;
+    }
     if(!visibleThreat||distance<nearestDistance){
       visibleThreat=e;nearestDistance=distance;
     }
   }
-  const observedDanger=!!visibleThreat&&a.firePolicy==='return'&&defensiveContactEvidence(s.seconds,a,visibleThreat);
+  const observedDanger=!!defensiveThreat;
+  if(defensiveThreat)visibleThreat=defensiveThreat;
   if(authoredAttentionHeading(s,a,observedDanger)!==null)visibleThreat=undefined;
   if(profile)profile('threat-scan',performance.now()-threatStart);
   const orderStart=profile?performance.now():0;

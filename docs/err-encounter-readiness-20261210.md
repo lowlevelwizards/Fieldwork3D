@@ -6,3 +6,16 @@ Baseline a08c6cfd1796355685c342604ac04f23d3070ef0: deployed #2227/#2228. Known i
 Replace existing carry policy for explicit live context, keep context-free shot geometry neutral legacy source. Passive readiness is separated from acquired aim in live rendering. Directional courtesy, known-door attention, actual stack order, ordinary LOOK/WATCH and low default are explicit. Existing physical overrides and transitions retained. Tests updated only for intentionally changed carry contracts. Sidearm integration, real stack relationship/door disclosure verification, performance and runtime acceptance remain release gates.
 
 Next: B voice reach/command, defensive consistency; C NPC responses; D sidearm presentation; E holstered patrol; F consolidation/acceptance.
+
+## B–F implementation checkpoint
+
+- Challenge uses the shared voice eligibility query, 240-unit range and distance-weighted clarity. Wall and shut-door occlusion remain; furniture/body sweep is not voice occlusion.
+- Existing NPC morale and reaction clocks own surrender, hesitation, refusal and withdrawal. Withdrawal uses the existing NPC shelter/retreat path. No second AI movement controller or random pause.
+- Existing defensive policy recognizes confirmed simulated active combat incidents and allows them to interrupt authored attention; protected-target and physical firing checks remain authoritative. The visible-contact scan distinguishes eligible incidents from merely nearby contacts.
+- Live sidearm posture uses the same low/high/ready categories as long guns, with shared passive pitch. Actual mobile geometry and transitions still need visual acceptance.
+- The existing reversible secondary-switch motor supports an explicit holstered state for pistol-only patrol issue. Low-risk accepted patrol calls begin holstered; higher risk, legacy and training remain unchanged. Explicit draw/holster and existing defensive incident draw use the same motor. No new weapon or ammunition is granted.
+- Focused voice/readiness, morale, pose, switching and deployment tests added or adjusted. Earlier Secondary S5–S11, custody, A0–A1, D2.3, D2.6 and other integration runs passed on intermediate revisions only. Corrected old paused-animation and replay fixtures to represent actual rear-stack context; exact final head still needs CI.
+
+## Release gates outstanding
+
+Draft only. Full final-head tests/build, physical movement baseline comparison, performance, actual mobile visual and replay acceptance remain outstanding. Inherited NVG, portrait setup and D3.30 findings remain open; additional historical D3.16/feedback failures need comparison. Optional fire-clearance retreat's older cancellation predicate still needs integration review. No claim of full acceptance or deployment. No gate waived.

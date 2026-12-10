@@ -529,7 +529,7 @@ function fire(s:Session,a:TeamActor,dt:number){
       (a.doorStunUntil??0)<=s.seconds&&shieldAllowsTask(a.shieldState,'sidearm')&&
       (!switchOrder||['move','look','wait','sync'].includes(switchOrder.kind)||switchOrder.interaction==='challenge-suspect');
     const incident=canDraw&&enemies(s).some(e=>activeCombatant(e)&&
-      defensiveContactEvidence(s.seconds,a,e)&&inSight(a,e,s));
+      inSight(a,e,s)&&defensiveContactEvidence(s.seconds,a,e));
     if(incident){
       const request=requestSecondarySwitch(a.secondarySwitch,'secondary',a.equipment?.secondary,true,false);
       if(request.accepted)a.secondarySwitch=advanceSecondarySwitch(request.state,dt,a.equipment?.secondary,true,false);
@@ -655,10 +655,14 @@ function fire(s:Session,a:TeamActor,dt:number){
   const challenging=a.side==='blue'&&a.plan[0]?.interaction==='challenge-suspect';
   const defensive=a.side==='blue'&&a.firePolicy==='return';
   const confirmedPermission=(enemy:TeamActor)=>defensiveContactEvidence(s.seconds,a,enemy);
-  for(const enemy of enemiesOf)if(activeCombatant(enemy)&&
-    (attention===null||Math.abs(angleDifference(attention,angle(a.p,enemy.p)))<.65||
-      (defensive||challenging)&&confirmedPermission(enemy))&&inSight(a,enemy,s)&&
-    (!(defensive||challenging)||confirmedPermission(enemy)))visible.push(enemy);
+  for(const enemy of enemiesOf){
+    if(!activeCombatant(enemy))continue;
+    const sectorAllowed=attention===null||Math.abs(angleDifference(attention,angle(a.p,enemy.p)))<.65;
+    if(!sectorAllowed&&!defensive&&!challenging)continue;
+    if(!inSight(a,enemy,s))continue;
+    if((defensive||challenging)&&!confirmedPermission(enemy))continue;
+    visible.push(enemy);
+  }
   // A spoken order retains presentation ownership unless there is recent
   // combat evidence. It no longer masks a confirmed active incident.
   if(challenging&&!visible.length){
