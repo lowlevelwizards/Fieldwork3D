@@ -10,7 +10,9 @@ test('equipment catalog has unique stable keys and bounded physical metadata',()
   assert.ok(Number.isFinite(item.massKg)&&item.massKg>=0);
   assert.ok(Number.isFinite(item.bulk)&&item.bulk>=0);
   assert.ok(item.description.length);
-  assert.ok(itemsForSlot(item.slot).includes(item));
+  // CP1: explicit absence is an internal loadout state, not an issuable weapon.
+  if(id==='primary-none')assert.ok(!itemsForSlot(item.slot).includes(item));
+  else assert.ok(itemsForSlot(item.slot).includes(item));
   if(item.weapon)assert.ok(WEAPONS[item.weapon]);
   if(item.capacity!==undefined)assert.ok(item.capacity>=0);
  }

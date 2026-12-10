@@ -361,7 +361,7 @@ export const FACTION_REFERENCES:readonly FactionReference[]=([
  {id:'us-police-polo-2020',name:'US Police · Polo Patrol',country:'United States',
  organization:'police',environment:'urban',era:{start:2018,end:2026,label:'Late 2010s–2020s'},
  summary:'Navy police polo, subdued trousers, duty belt, cap and protective vest.',
- baseRecipeId:'police-entry',topSolid:'navy',trousersSolid:'navy',
+ baseRecipeId:'police-entry',topSolid:'navy',trousersSolid:'charcoal',
  styles:{headwear:'patrol-cap',top:'polo-shirt',trousers:'acu-trousers',
   armorStyle:'soft-vest',rigStyle:'no-rig',gloves:'gloves-none'},
  gearSolid:'black',markings:{chest:'label-police'},
