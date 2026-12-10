@@ -3,6 +3,7 @@ import {windowCoveringSightSegments} from './breach-window-covering-optics.ts';
  * Illumination can only scale acquisition once physical sight is already valid.
  * It NEVER creates a contact, shares enemy truth, or reveals fog by itself.
  */
+import type {Pt} from './breach-core.ts';
 import type {NightVisionModel} from './equipment-loadouts.ts';
 import type {Session} from './breach-game.ts';
 import {planSiteLighting,emergencyLightPhase,type LightingMode,
@@ -51,7 +52,8 @@ export function roomAwarePerception(illumination:number,optic:boolean|NightVisio
  return {gain:gain*(1-bright),recognition};
 }
 
-type Snapshot={bucket:number;revision:number;mode:LightingMode;
+export type LocalIlluminationField={sample:(p:Pt)=>number;sampleInfrared:(p:Pt)=>number};
+type Snapshot={field:LocalIlluminationField;bucket:number;revision:number;mode:LightingMode;
  site:NonNullable<Session['site']>;powerRevision:number;illuminationRevision:number;
  levels:ReadonlyMap<string,number>;infrared:ReadonlyMap<string,number>};
 const snapshots=new WeakMap<Session,Snapshot>();
@@ -107,9 +109,20 @@ export function actorLightingLevels(session:Session):ReadonlyMap<string,number>{
   levels.set(actor.id,visible);
   if(irSources.length)infrared.set(actor.id,illuminationAt(actor.p,irSources,blockers,0));
  }
- snapshots.set(session,{site,bucket,revision:session.objectRevision,
+ const field:LocalIlluminationField={
+  sample:p=>illuminationAt(p,sources,blockers,ambientForPoint(session,p,program.ambient)),
+  sampleInfrared:p=>irSources.length?illuminationAt(p,irSources,blockers,0):0
+ };
+ snapshots.set(session,{field,site,bucket,revision:session.objectRevision,
   mode:session.lightingMode,powerRevision,illuminationRevision,levels,infrared});
  return levels;
+}
+
+/** Arbitrary point sampler uses the exact cached sources and blockers used
+ * by actor perception. No additional authoritative lighting program. */
+export function localIlluminationField(s:Session):LocalIlluminationField|null{
+ actorLightingLevels(s);
+ return snapshots.get(s)?.field??null;
 }
 
 /** Fictional game dispersion scaling; no extra random draws or sight permission. */
