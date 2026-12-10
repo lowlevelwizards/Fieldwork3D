@@ -1,3 +1,4 @@
+import {careerFieldAllowed} from './dispatch-career-equipment.ts';
 /** L2.13 F5.2 — finite HQ stock authority for non-flash field pieces.
  *
  * Campaign's saved operator loadout is the only actual carried inventory.
@@ -40,6 +41,7 @@ const ids=[['wedge','wedges']] as const;
  */
 export function quoteCampaignFieldStockChange(c:CampaignState,
  before:EquipmentLoadout,after:EquipmentLoadout):FieldStockQuote{
+ if((after.fieldInventory??initialFieldInventory(after)).stacks.some(row=>row.quantity>0&&!careerFieldAllowed(c,row.itemId)))return {ok:false,reason:'FIELD ITEM NOT AUTHORIZED'};
  const stock={...c.supplies};
  let wedgesIssued=0,cuffsIssued=0,wedgesReturned=0,cuffsReturned=0;
  for(const [id,key] of ids){
@@ -131,6 +133,7 @@ export function replenishCampaignFieldPieces(c:CampaignState,id:string,carryMode
  let wedgesWanted=0,cuffsWanted=0,wedgesIssued=0,cuffsIssued=0;
  let blockedByCarry=false;
  for(const [kind,key] of ids){
+  if(!careerFieldAllowed(c,kind))continue;
   const current=fieldQuantity(next,kind);
   const locations=desiredLocations(target,kind);
   const wanted=Math.max(0,locations.length-current);
@@ -152,6 +155,7 @@ export function replenishCampaignFieldPieces(c:CampaignState,id:string,carryMode
  }
  const utilities={smoke:{wanted:0,issued:0,short:0},frag:{wanted:0,issued:0,short:0},'door-charge':{wanted:0,issued:0,short:0},'chem-light':{wanted:0,issued:0,short:0}};
  for(const item of ['smoke','frag','door-charge','chem-light'] as const){
+  if(!careerFieldAllowed(c,item))continue;
   const q=utilities[item],current=fieldQuantity(next,item),locations=desiredLocations(target,item);
   q.wanted=Math.max(0,locations.length-current);
   for(let i=0;i<q.wanted&&(stock[item]??0)>0;i++){

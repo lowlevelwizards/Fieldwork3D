@@ -1,3 +1,5 @@
+import {careerEquipmentAuthorization} from './dispatch-career-equipment.ts';
+import {hasIssuedPrimary} from './equipment-loadouts.ts';
 /** D13: one read-only procurement quote for the Operations Room.
  * Never treats a curated appearance snapshot as a historical issue record.
  */
@@ -15,7 +17,7 @@ export const CAMPAIGN_WEAPON_PLATFORMS=[
  'carbine','smg','rifle','shotgun'
 ] as const satisfies readonly CampaignOperator['weapon'][];
 export type CampaignWeaponProcurementStatus='ready'|'reference-locked'|'not-assessed'|
- 'standing-locked'|'deployment-locked'|'funds-locked'|'armory-full';
+ 'standing-locked'|'milestone-locked'|'deployment-locked'|'funds-locked'|'armory-full';
 export type CampaignWeaponQuote=Readonly<{
  weapon:CampaignOperator['weapon'];price:number;stock:number;issued:number;
  status:CampaignWeaponProcurementStatus;canPurchase:boolean;
@@ -25,7 +27,7 @@ export function campaignWeaponQuote(c:CampaignState,
  weapon:CampaignOperator['weapon']):CampaignWeaponQuote{
  const price=WEAPON_PRICES[weapon],stock=catalogOwnedStock(c).filter(w=>w.platform===weapon).length;
  const issued=c.operators.filter(x=>x.status!=='retired'&&x.status!=='lost'&&
-  x.weapon===weapon).length;
+  hasIssuedPrimary(x.loadout)&&x.weapon===weapon).length;
  const dispatch=isDispatchPilot(c);
  const unlimited=dispatch&&effectiveDispatchSetup(c).economy==='unlimited';
  const offered=mayChooseCampaignContent(c,'equipment','primary-'+weapon,'primary');
@@ -34,12 +36,13 @@ export function campaignWeaponQuote(c:CampaignState,
  // This is a quote, never a bypass of the mutation-time authorization check.
  const access=dispatch?dispatchWeaponAccess(effectiveDispatchSetup(c),
   currentDispatchReference(c),department.standing,weapon):'offered';
- const status:CampaignWeaponProcurementStatus=!offered?
+ const career=careerEquipmentAuthorization(c,'equipment','primary-'+weapon,'primary');
+ const status:CampaignWeaponProcurementStatus=career&&!career.allowed?'milestone-locked':!offered?
   access==='offered'?'reference-locked':access:
   c.activeContractId?'deployment-locked':
   campaignCatalogStockAtCapacity(c)?'armory-full':
   !canAffordCampaignPurchase(c,price)?'funds-locked':'ready';
- const authorization=status==='reference-locked'?
+ const authorization=status==='milestone-locked'?career!.reason:status==='reference-locked'?
   'NOT OFFERED · Current reference, time or access policy':
   status==='not-assessed'?
   'NOT ASSESSED · No playable Dispatch reference evaluates this weapon class':
@@ -67,7 +70,9 @@ export function catalogWeaponQuote(c:CampaignState,presetId:string):CatalogWeapo
  let status=base.status,authorization=base.authorization;
  const standing=(c.dispatchDepartment??initialDispatchDepartment()).standing;
  const access=isDispatchPilot(c)?dispatchCatalogWeaponAccess(effectiveDispatchSetup(c),currentDispatchReference(c),standing,presetId):'offered';
- if(access!=='offered'){
+ const career=careerEquipmentAuthorization(c,'weapon-preset',presetId);
+ if(career&&!career.allowed){status='milestone-locked';authorization=career.reason;}
+ else if(!career&&access!=='offered'){
   status=access;
   authorization=access==='standing-locked'?'CAREER RESTRICTED · Standing 70 / 100 required (current '+standing+')':
    access==='reference-locked'?'NOT OFFERED · Current reference, time or access policy':

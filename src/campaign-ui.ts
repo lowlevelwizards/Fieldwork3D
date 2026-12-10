@@ -1157,9 +1157,9 @@ export class CampaignScreen{
    gear.append(budget);
    const search=node('input','campaign-gear-search');search.type='search';search.placeholder='Search equipment';search.setAttribute('aria-label','Search reusable equipment');
    const rows=node('div','campaign-gear-stock-list');const offers=gearOfferings(c);
-   const draw=()=>{rows.replaceChildren();for(const q of offers.filter(q=>q.eligible&&q.name.toLowerCase().includes(search.value.toLowerCase())).slice(0,50)){
-    const row=node('div','campaign-gear-stock-offer');const label=node('div','campaign-supply-offer-title');label.append(node('strong','',q.name),node('small','',q.stock+' HQ · '+q.issued+' ISSUED · '+q.price+' CR'+(q.condition!==undefined?' · BEST CONDITION '+q.condition:'')));
-    const buy=button('BUY',()=>this.handlers.buyGearStock?.(q.id));buy.disabled=!!c.activeContractId||!this.handlers.buyGearStock||q.stock>=64||q.price>c.funds;buy.setAttribute('aria-label','Buy '+q.name+' for '+q.price+' CR');row.append(label,buy);rows.append(row);
+   const draw=()=>{rows.replaceChildren();for(const q of offers.filter(q=>(q.eligible||c.dispatchCareerProfile)&&q.name.toLowerCase().includes(search.value.toLowerCase())).slice(0,50)){
+    const row=node('div','campaign-gear-stock-offer');const label=node('div','campaign-supply-offer-title');label.append(node('strong','',q.name),node('small','',q.stock+' HQ · '+q.issued+' ISSUED · '+q.price+' CR'+(q.condition!==undefined?' · BEST CONDITION '+q.condition:'')+(!q.eligible&&q.authorization?' · '+q.authorization:'')));
+    const buy=button('BUY',()=>this.handlers.buyGearStock?.(q.id));buy.disabled=!q.eligible||!!c.activeContractId||!this.handlers.buyGearStock||q.stock>=64||q.price>c.funds;buy.setAttribute('aria-label','Buy '+q.name+' for '+q.price+' CR');row.append(label,buy);rows.append(row);
    }};search.addEventListener('input',draw);draw();gear.append(search,rows);
   }
   inventory.append(gear);

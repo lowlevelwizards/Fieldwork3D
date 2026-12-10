@@ -1,3 +1,4 @@
+import {enableCampaignGearEconomy} from './campaign-gear-economy.ts';
 import {DISPATCH_PATROL_PROFILE} from './dispatch-career-profile.ts';
 /** D3/D4 narrow pilot: the one authored 2015 SWAT appearance.
  * Uses normal Campaign career and ownership, no new incident mechanics. */
@@ -58,5 +59,5 @@ export function prepareDispatchOpening(campaign:CampaignState):CampaignState{
 export function newDispatchPatrolCareer(seed:number):CampaignState{
  const setup=createDispatchSetup({preset:'career',referenceId:'us-swat-2015',
   timeMode:'fixed',equipmentScope:'department',unlockMode:'career',economy:'standard',startingInventory:'issued'});
- return prepareDispatchOpening({...newCampaign(seed,createCampaignRules('dispatch'),'Dispatch Department Career',DISPATCH_PATROL_PROFILE),dispatchSetup:setup});
+ return enableCampaignGearEconomy(prepareDispatchOpening({...newCampaign(seed,createCampaignRules('dispatch'),'Dispatch Department Career',DISPATCH_PATROL_PROFILE),dispatchSetup:setup}));
 }

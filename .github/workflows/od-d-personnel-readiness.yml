@@ -15,6 +15,8 @@ on:
       - 'src/dispatch-campaign-starter.ts'
       - 'src/dispatch-case-contract.ts'
       - 'src/equipment-deployment-snapshot.ts'
+      - 'src/dispatch-career-equipment.ts'
+      - 'src/dispatch-career-grants.ts'
       - 'tests/cp-*.test.mjs'
       - 'tests/od-d-personnel-readiness.test.mjs'
       - '.github/workflows/od-d-personnel-readiness.yml'
