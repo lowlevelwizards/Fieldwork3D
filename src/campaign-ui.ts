@@ -645,7 +645,7 @@ export class CampaignScreen{
   let selectOperator=(id:string)=>{this.selectedSquadOperatorId=id;};
   let careerView:ReturnType<typeof createCareerWorkspace>|null=null;
   const openCareerRecord=(id:string)=>{
-   this.selectedRecordId=id;this.operationRecordState.selected=id;this.careerWorkspace='records';activateTab('chronicle');careerView?.openRecord(id);
+   this.selectedRecordId=id;this.operationRecordState.selected=id;this.careerWorkspace='records';activateTab('chronicle');if(careerView)careerView.openRecord(id);else Array.from(this.root.querySelectorAll<HTMLButtonElement>('[data-report-id]')).find(el=>el.dataset.reportId===id)?.click();
   };
   const buildPersonnel=()=>{
   if(c.dispatchCareerProfile){
