@@ -13,7 +13,7 @@ export function createCareerSupply(c:CampaignState,h:CampaignHandlers,a:{state:C
  const heading=node('div','cxr-supply-heading');heading.append(node('h2','','HQ reserves'),node('strong','',c.funds+' CR'));reserve.append(heading);
  const issue=node('section','cxr-supply-issue');
  issue.append(node('h3','','Deployment replenishment'));
- if(!p.needs.length)issue.append(node('p','campaign-note',q.available?'Assigned team supplied':'No issue available · '+(q.reason??'Unavailable')));
+ if(!p.needs.length&&!q.changed)issue.append(node('p','campaign-note',q.available?'Assigned team supplied':'No issue available · '+(q.reason??'Unavailable')));
  else{
   for(const row of p.needs){
    const line=node('div','cxr-supply-need');
