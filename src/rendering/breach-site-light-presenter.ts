@@ -90,6 +90,7 @@ export class SiteFixtureLightingPresenter{
    this.lastSeenRevision===s.seenGroundRevision&&
    this.lastIntelMode===s.intel.mode&&
    this.lastOmniscient===omniscient&&this.lastPersonal===personal&&
+   this.lastLocalLighting===localLighting&&
    this.lastEvidence===evidence)return;
   this.lastVisuals=visuals;this.lastSession=s;
   this.lastSeenRevision=s.seenGroundRevision;
