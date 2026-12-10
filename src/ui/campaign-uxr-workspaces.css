@@ -1269,7 +1269,7 @@
 
 /* E: consistent career feedback. The same panel/foreground/accent tokens
  * serve progression, catalog and recovery; legacy compact views are unchanged. */
-.campaign-continuity,.campaign-milestone-receipt{border:1px solid var(--fw-panel-border);border-radius:8px;padding:12px;background:var(--fw-panel)}
+ .campaign-continuity{border:1px solid var(--fw-panel-border);border-radius:8px;padding:12px;background:var(--fw-panel)}
 .campaign-continuity{gap:8px}
 .campaign-continuity h3{margin:0;font:650 16px/1.35 var(--fw-font-action);overflow-wrap:anywhere}
 .campaign-continuity button{min-height:44px;white-space:normal;font:650 13px/1.35 var(--fw-font-action)}
