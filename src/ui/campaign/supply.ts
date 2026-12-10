@@ -43,13 +43,13 @@ export function createCareerSupply(c:CampaignState,h:CampaignHandlers,a:{state:C
   const detail=node('details','cxr-supply-stock-route');detail.dataset.campaignDetail='supply:'+row.key;
   const summary=node('summary','campaign-uxr-stock-button');
   const image=node('span','campaign-supply-asset');image.dataset.campaignAsset=row.asset;image.setAttribute('aria-hidden','true');
-  const copy=node('span','cxr-supply-stock-copy');copy.append(node('strong','',row.label),node('small','',row.count+' in HQ'+(row.short?' · '+row.short+' short':'')));
+  const copy=node('span','cxr-supply-stock-copy');copy.append(node('strong','',row.label),node('small','',row.count+' in HQ'+(row.reserved?' · '+row.reserved+' requested':'')+(row.short?' · '+row.short+' short':'')));
   summary.setAttribute('aria-label','Select '+row.label.toUpperCase()+' · '+row.count+' in HQ stock');
   summary.append(image,copy,node('span','','›'));detail.append(summary);
   if(row.short)detail.dataset.short='true';
   focusCampaignDetail(detail,row.label,'sheet',body=>{
    const quote=row.quote,price=quote.cost?quote.cost+' CR':'NO CHARGE';
-   body.append(node('h3','',row.count+' in reserve'),node('p','campaign-note',row.wanted?row.wanted+' required by assigned team · '+row.issued+' available to issue':'No current refill requirement'));
+   body.append(node('h3','',row.count+' in reserve'),node('p','campaign-note',row.reserved?row.reserved+' requested by assigned team; final issue uses available stock at deployment.':row.wanted?row.wanted+' required by assigned team · '+row.issued+' available to issue':'No current refill requirement'));
    const buy=button('Buy '+quote.name+' · '+price,offers[row.key]??(()=>{}),'campaign-primary');
    buy.disabled=!offers[row.key]||!quote.ok;buy.setAttribute('aria-label','Buy '+quote.name+' for '+price);
    body.append(buy);if(!quote.ok)body.append(node('p','campaign-note',quote.reason??'Unavailable'));
