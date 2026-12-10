@@ -22,6 +22,7 @@ import {groundBloodFootprintOccluded,groundMarkHiddenByWallFromCamera,groundMark
   from './breach-ground-geometry.ts';
 import {lightingPresentation,exteriorLightingMode} from './equipment-lighting-presentation.ts';
 import {roomAwareLighting} from './equipment-room-daylight.ts';
+import {LocalIlluminationReceiver,applyLocalIllumination} from './rendering/breach-local-illumination.ts';
 import {SiteFixtureLightingPresenter} from './rendering/breach-site-light-presenter.ts';
 import type {ReplayActorIdentity} from './breach-replay-manifest.ts';
 import * as THREE from 'three';
@@ -831,6 +832,7 @@ export class TacticalScene3D{
     new URLSearchParams(location.search).get('e623Fixture')==='1';
   private readonly repeatedFixtures=new RepeatedFixtureBatches();
   private readonly fixtureLights=new SiteFixtureLightingPresenter(this.scene);
+  private readonly localIllumination:LocalIlluminationReceiver;
   // One shared cosmetic draw rather than two transparent WebGL passes per rig.
   private readonly contactShadowBatch=new BreachContactShadowBatch(this.scene);
   private readonly shadowUpdates=new PausedShadowSceneController();
@@ -1087,6 +1089,7 @@ export class TacticalScene3D{
     const rendererStarted=coldTraceEnabled?performance.now():0;
     this.renderer=new THREE.WebGLRenderer({canvas,antialias:true,
       alpha:false,powerPreference:'high-performance'});
+    this.localIllumination=new LocalIlluminationReceiver(this.renderer);
     canvas.addEventListener('webglcontextlost',event=>{
       event.preventDefault();this.firstFramePending=true;
       delete canvas.dataset.frameHealth;this.preparedColdFrame=null;
@@ -1428,6 +1431,7 @@ export class TacticalScene3D{
     this.staticBatches.clear();
     this.repeatedFixtures.clear();
     this.fixtureLights.reset();
+    this.localIllumination.reset();
     this.presentationSight.reset();
     // Friendly rigs survive map changes for responsive load-in. Hostile
     // models belong to the outgoing encounter and otherwise accumulate
@@ -1602,6 +1606,7 @@ export class TacticalScene3D{
     const result=composeBreachSiteRender(
       site,this.siteBuildPort(),this.graphicLookEnabled);
     this.graphicWorldMaterialCount=result.graphicMaterials;
+    applyLocalIllumination(this.root);
     this.wallOwners=groupWallPresentation(this.walls);
     if(site&&this.vfxPreview.grass){
       const fine=planGrassPatches(site);
@@ -2166,8 +2171,9 @@ export class TacticalScene3D{
         G.plumFillBoost*(mood.sun/2.35);
       this.appliedLightingMode=exteriorMode;
     }
+    const localLighting=this.localIllumination.update(s,!personalDisclosure);
     this.fixtureLights.update(s,omniscient,personalDisclosure,
-      personalGroundEvidence);
+      personalGroundEvidence,localLighting);
     for(const [index,group] of this.coverGroups){
       const before=s.site?.cover[index],current=s.coverState[index];
       if(!before||!current)continue;
@@ -2657,6 +2663,7 @@ export class TacticalScene3D{
           new THREE.MeshStandardMaterial({color:0xb99b7b,flatShading:true}));
         head.position.y=23;
         this.rescueFigure.add(civilian,head);
+        applyLocalIllumination(this.rescueFigure);
         this.scene.add(this.rescueFigure);
       }
       // Squad-wide rescue markers cannot appear as a witnessed person
@@ -3281,6 +3288,13 @@ export class TacticalScene3D{
         object.root.userData.fieldworkProductionGraphicStamp=stamp;
         this.graphicOperatorRestyles++;
        }
+      }
+      if(object.root.visible||prewarmHostile){
+        const lightStamp=String(object.physical.root.userData.fieldworkLightingAppearanceKey??'')+'|'+actor.weapon;
+        if(object.root.userData.fieldworkLocalLightStamp!==lightStamp){
+          applyLocalIllumination(object.physical.root);
+          object.root.userData.fieldworkLocalLightStamp=lightStamp;
+        }
       }
       // Rebuild caster choices only on projected-size/wardrobe tier changes.
       // A paused scene is explicitly invalidated when casters change.
