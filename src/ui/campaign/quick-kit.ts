@@ -1,3 +1,6 @@
+import {createCampaignSectionSwitcher} from './section-switcher.ts';
+import {focusCampaignDetail} from './focused-detail.ts';
+import {isDispatchPilot} from '../../dispatch-campaign-eligibility.ts';
 import {quoteCampaignSecondaryRecipe} from '../../equipment-campaign-quick-prep.ts';
 import {captureStudioSecondary} from '../../studio/secondary-draft.ts';
 import type {GlockRecipe} from '../../arsenal/glock-saved-builds.ts';
@@ -426,6 +429,36 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
    const entry=node('div','campaign-kit-performance-stat');entry.append(node('small','',label),node('strong','',value));stats.append(entry);
   }
   compare.append(stats,node('small','campaign-note',game.strength+' · '+game.tradeoff+' · '+game.armor.torso.coverage+' torso coverage'));root.append(compare);
+ }
+ if(isDispatchPilot(c)){
+  // Keep commonly used slots in place. Secondary settings share one route,
+  // not seven unrelated disclosures. Move existing controls, never clone them.
+  const details=Array.from(root.children).filter((el):el is HTMLDetailsElement=>el instanceof HTMLDetailsElement);
+  const categories=[
+   {id:'weapons',label:'Weapons',match:(d:HTMLDetailsElement)=>d===customization},
+   {id:'equipment',label:'Equipment',match:(d:HTMLDetailsElement)=>d===lighting||d.dataset.campaignDetail?.startsWith('kit-protection:')||d.dataset.campaignDetail?.startsWith('kit-performance:')},
+   {id:'supplies',label:'Supplies',match:(d:HTMLDetailsElement)=>d===supplyDetails||d===quantities},
+   {id:'presets',label:'Presets',match:(d:HTMLDetailsElement)=>d.querySelector(':scope > summary')?.textContent==='OPTIONAL EQUIPMENT RECIPES'}
+  ];
+  const sections=categories.flatMap(category=>{
+   const matches=details.filter(category.match);if(!matches.length)return [];
+   const content=node('div','campaign-kit-option-panel');
+   for(const detail of matches){
+    const section=node('section','campaign-inspector-section');
+    const label=detail.querySelector(':scope > summary')?.textContent??'';
+    if(label)section.append(node('h3','',label));
+    for(const child of Array.from(detail.children))if(child.tagName!=='SUMMARY')section.append(child);
+    content.append(section);detail.remove();
+   }
+   return [{id:category.id,label:category.label,content}];
+  });
+  if(sections.length){
+   const options=node('details','campaign-kit-options-route');options.dataset.campaignDetail='kit-options:'+p.id;
+   options.append(node('summary','','Equipment options & supplies'),createCampaignSectionSwitcher('kit-'+p.id,sections,'weapons',()=>actions.paintAssets?.()));
+   focusCampaignDetail(options,'Equipment options');
+   options.addEventListener('toggle',()=>{if(options.open)actions.paintAssets?.();});
+   root.append(options);
+  }
  }
  if(locked)root.append(node('p','campaign-note','Equipment locked during active deployment.'));
  return root;
