@@ -31,6 +31,7 @@ jobs:
             tests/cxr-team.test.mjs \
             tests/cxr-cases.test.mjs \
             tests/cxr-supply.test.mjs \
+            tests/cxr-career.test.mjs \
             tests/operations-landing-navigation.test.mjs \
             tests/mission-restart-snapshot.test.mjs \
             tests/replay-r3-archive.test.mjs
