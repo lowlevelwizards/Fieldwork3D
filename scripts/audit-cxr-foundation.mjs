@@ -168,8 +168,8 @@ try{
      const witness=await page.evaluate(async()=>{
       const {createCampaignPortraits}=await import('/src/ui/campaign/operator-portraits.ts');
       const c=JSON.parse(localStorage.getItem('fieldwork3d.dispatch-campaign.v1'));
-      let created=0,disposed=0,reads=0;
-      const service=createCampaignPortraits(()=>{created++;return {isReady:()=>true,dispose:()=>disposed++,renderModelThumbnailAsync:async(_target,valid)=>{reads++;await new Promise(r=>setTimeout(r,20));return valid()?'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7':null;}};});
+      let created=0,disposed=0,reads=0,hold=false,release=null;
+      const service=createCampaignPortraits(()=>{created++;return {isReady:()=>true,dispose:()=>disposed++,renderModelThumbnailAsync:async(_target,valid)=>{reads++;if(hold)await new Promise(r=>{release=r;});else await new Promise(r=>setTimeout(r,20));return valid()?'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7':null;}};});
       const make=asset=>{const root=document.createElement('div'),host=document.createElement('span');root.style.cssText='position:fixed;top:0;left:0;width:40px;height:40px;pointer-events:none';host.style.cssText='display:block;width:20px;height:20px';host.dataset.campaignAsset=asset;root.append(host);document.body.append(root);return {root,host};};
       const a=make('ammo'),b=make('ammo'),d=make('medical');
       try{
@@ -178,8 +178,10 @@ try{
        const initial={created,disposed,reads,ready:[a,b,d].every(x=>x.host.dataset.portraitState==='ready')};
        service.paint(a.root,c);service.paint(b.root,c);await new Promise(r=>setTimeout(r,100));
        const warm=reads;
-       const stale=make('sidearm:glock-g19-gen3');
-       service.paint(stale.root,c);await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));service.cancel();stale.root.remove();await new Promise(r=>setTimeout(r,100));
+       const stale=make('sidearm:glock-g19-gen3');hold=true;
+       service.paint(stale.root,c);for(let i=0;i<120&&!release;i++)await new Promise(r=>setTimeout(r,16));
+       if(!release)throw Error('Cancelled capture witness did not start');
+       service.cancel();stale.root.remove();release();await new Promise(r=>setTimeout(r,100));
        return {initial,warm,staleWrites:stale.host.querySelectorAll('img').length};
       }finally{service.cancel();a.root.remove();b.root.remove();d.root.remove();}
      });
