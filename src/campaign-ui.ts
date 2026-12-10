@@ -1914,7 +1914,7 @@ export class CampaignScreen{
   const openPerson=(id:string)=>{activateTab('personnel');if(validOperators.some(o=>o.id===id))selectOperator(id);};
   const detailActions:HeadquartersActions={
    review:job=>{this.selectedCaseId=job.id;this.reviewContract(job,c,'RETURN TO HQ');},
-   standDown:this.handlers.standDown, recoveryBreak:this.handlers.recoveryBreak,
+   standDown:this.handlers.standDown, recoveryBreak:this.handlers.recoveryBreak,paint:()=>this.portraits.paint(this.root,c),
    personnel:openPerson,team:()=>activateTab('personnel'),
    recruit:()=>openDepartmentRoute('personnel','recruitment'),
    rewards:()=>openDepartmentRoute('logistics','weapon-procurement'),
