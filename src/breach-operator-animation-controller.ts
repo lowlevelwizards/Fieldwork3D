@@ -4,7 +4,7 @@ import {presentOperatorShield} from './operator-shield-presentation.ts';
 import {liveUnifiedContent,liveUnifiedContentIsExposed,liveUnifiedAnchor,presentLiveUnifiedHandoff} from './operator-unified-carry-live.ts';
 import {sampleOperatorFootContacts,applyOperatorLegIK} from './breach-operator-lower-body.ts';
 import {throwSupportGesture} from './breach-animation-choreography.ts';
-import {sampleEquipmentGesture} from './breach-equipment-interaction-pose.ts';
+import {sampleEquipmentGesture,restraintGestureWeight,restrainedNpcArmTarget} from './breach-equipment-interaction-pose.ts';
 import {flashCanisterSocket,wedgeSocket,flexCuffSocket}
  from './equipment-field-visuals.ts';
 import {presentFlashHandoff,presentWedgeHandoff,presentFlexCuffHandoff,presentChargeUtilityHandoff}
@@ -1643,8 +1643,35 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       shoulders:[shoulderFor(0),shoulderFor(1)],
       armorPush:equipmentStockPush(p.equipment),visual:!!p.poseV3Preview,cohesive:cohesiveGrip||consolidated}):null;
   const authoredWarnings:string[]=[];
+  const holsteredIdle=!hasIssuedPrimary(p.equipment)&&!!p.equipment?.secondary?.weapon&&
+    switchPose.pistol<=.08&&!p.down&&!p.surrender&&!p.firing&&!shieldHeld&&!treatmentActive&&
+    !equipmentActive&&!doorActive&&!throwActive&&!reloadActive&&!physicalContact&&
+    !transportContact&&!loaded&&!p.transportCarrier&&!p.studioGesture&&!p.civilianGesture;
+  const restraintActive=equipmentActive&&p.equipmentInteraction?.item==='zip-tie';
+  const restraintContact=restraintActive&&p.restraintPoint?
+    frame.chest.worldToLocal(P(p.restraintPoint.x,p.restraintPoint.height,p.restraintPoint.y)):null;
   for(let i=0;i<2;i++){
     const sign=i===0?-1:1,arm=r.arms[i];
+    // Custody is an action-owned pair of wrists, never a rifle carry elbow.
+    // Solve once with fixed anatomical lengths and a stable mirrored pole.
+    if(p.surrender&&p.restrained||restraintActive&&!shieldHeld){
+      const shoulder=shoulderFor(i);
+      const cuffed=p.surrender&&p.restrained;
+      const target=restrainedNpcArmTarget(sign as -1|1);
+      const contact=restraintContact??P(13,-5,0);
+      const desired=cuffed?P(target.wrist.x,target.wrist.y,target.wrist.z):
+        P(5,-8,sign*5).lerp(contact.clone().add(P(0,0,sign*2.4)),
+          restraintGestureWeight(p.equipmentInteraction!.progress));
+      const pole=cuffed?P(target.pole.x,target.pole.y,target.pole.z):P(6,-8,sign*3);
+      const solved=solveTwoBone(shoulder,desired,10,10,pole,ARM_LIMITS);
+      arm.bend.copy(solved.bendPlane);arm.outOfReach=!solved.reached;
+      r.elbowSpread[i]=Math.max(0,sign*(solved.joint.z-shoulder.z));
+      setOperatorArmSegments(scratch,i as 0|1,shoulder,solved.joint,solved.effector,scratch.sides[i]);
+      setOperatorHandPose(scratch,i as 0|1,solved.effector,0);
+      const palm=operatorHandTransform(scratch,i as 0|1);
+      palm.quaternion.setFromUnitVectors(P(1,0,0),solved.effector.clone().sub(solved.joint).normalize());
+      continue;
+    }
     if(shieldHeld&&(i===0||!secondaryTarget)){
       const shoulder=shoulderFor(i);
       const ready=shield!.mode==='ready'?1:0;
@@ -1688,6 +1715,19 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       palm.quaternion.setFromUnitVectors(P(1,0,0),solved.effector.clone().sub(solved.joint).normalize());
       continue;
     }
+    if(holsteredIdle){
+      const side=sign as -1|1;
+      const base=i===0?ANATOMY.shoulderLeft:ANATOMY.shoulderRight;
+      const shoulder=P(base.x,base.y,base.z);
+      const requested=neutralMannequinWrist(side);
+      const solved=solveTwoBone(shoulder,requested,10,10,neutralMannequinElbowPole(side),ARM_LIMITS);
+      arm.bend.copy(solved.bendPlane);arm.outOfReach=!solved.reached;
+      r.elbowSpread[i]=Math.max(0,sign*(solved.joint.z-shoulder.z));
+      setOperatorArmSegments(scratch,i as 0|1,shoulder,solved.joint,solved.effector,scratch.sides[i]);
+      setOperatorHandPose(scratch,i as 0|1,solved.effector,0);
+      operatorHandTransform(scratch,i as 0|1).quaternion.setFromUnitVectors(P(1,0,0),solved.effector.clone().sub(solved.joint).normalize());
+      continue;
+    }
     if(retention&&!transportContact&&!loaded&&!transportStow&&(!liveOneHand||i===1)&&!retainedAction?.[i]&&(!switchingSlung||switchPose.pistol<=.08)){
       const shoulder=shoulderFor(i),requested=(i===0?retention.left:retention.right).clone();
       const gesture=p.studioGesture,gestureHand=i===0&&gesture?studioGestureHand(gesture.kind):null;
@@ -1718,7 +1758,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     if(!transportStow&&secondaryTarget&&secondaryTarget.weight>0){
       let shoulder=shoulderFor(i);
       const actualSource=coupled?.arms??coordinatedDynamic?.arms;
-      const source=!hasIssuedPrimary(p.equipment)?P(3,-8.6,sign*9):
+      const source=!hasIssuedPrimary(p.equipment)?neutralMannequinWrist(sign as -1|1):
         switchingSlung&&retention?(i===0?retention.left:retention.right):
         actualSource?actualSource[i].effector:i===0?fit.support:fit.primary;
       const target=i===0?secondaryTarget.support:secondaryTarget.firing;
@@ -2161,7 +2201,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   // S6.1: one 3D Glock follows the finished firing wrist, not uncommitted IK.
   // The fixed-step fraction also gives deterministic replay and reversal.
   presentSecondaryDraw(r.hip,r.arms[1].hand,p.equipment?.secondary,
-    switchPose.pistol,!p.down&&!p.surrender,
+    restraintActive?0:switchPose.pistol,!p.down&&!p.surrender,
     p.shotHeading??p.heading,p.labPistolPitch??secondaryCarryPitch(livePistolStance),p.labPistolScale,
     p.labPistolContacts?.primaryFromPivot);
   presentSecondaryReload(r.hip,r.arms[0].hand,p.equipment?.secondary,

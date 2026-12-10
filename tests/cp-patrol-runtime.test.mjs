@@ -42,8 +42,8 @@ test('ERR patrol pistol can be holstered and drawn with existing switch motor an
  assert.deepEqual(sw,initialSecondarySwitch(false));
  assert.equal(a.magazine,0);assert.equal(a.equipment.secondary,pistol);
  const base={door:false,node:false,flashRemaining:0,posture:'stand',pace:'walk',firePolicy:'return',reserve:0,magazine:0,primaryIssued:false,secondaryIssued:true};
- assert.equal(contextActionChoices({...base,secondaryHand:'secondary'}).find(x=>x.id==='ctxSwitchWeapon')?.label,'HOLSTER SIDEARM');
- assert.equal(contextActionChoices({...base,secondaryHand:'holstered'}).find(x=>x.id==='ctxSwitchWeapon')?.label,'DRAW SIDEARM');
+ assert.equal(contextActionChoices({...base,secondaryHand:'secondary'}).find(x=>x.id==='ctxSwitchWeapon')?.label,'HOLSTER');
+ assert.equal(contextActionChoices({...base,secondaryHand:'holstered'}).find(x=>x.id==='ctxSwitchWeapon')?.label,'DRAW WEAPON');
 });
 
 import {patrolStartsHolstered} from '../src/breach-campaign-deployment.ts';
@@ -59,4 +59,20 @@ test('ERR routine patrol starting state is explicit, not applied to legacy/high-
  applyPatrolDeploymentInventory(a,{id:a.id,...kit,startHolstered:true});
  assert.deepEqual(a.secondarySwitch,initialSecondarySwitch(false,true));
  assert.equal(a.magazine,0);assert.ok(a.equipment.secondary.weapon);
+});
+
+test('patrol weapon control owns one quick slot and reload stays in MORE once drawn',()=>{
+ const base={door:false,node:false,flashRemaining:0,posture:'stand',pace:'walk',firePolicy:'return',reserve:0,magazine:0,primaryIssued:false,secondaryIssued:true};
+ const holstered=contextActionChoices({...base,secondaryHand:'holstered'});
+ assert.equal(holstered.filter(x=>x.group==='state').length,4);
+ assert.equal(holstered.find(x=>x.id==='ctxSwitchWeapon')?.group,'state');
+ assert.equal(holstered.some(x=>x.id==='ctxReload'),false);
+ const drawn=contextActionChoices({...base,secondaryHand:'secondary',secondaryReloadAvailable:true});
+ assert.equal(drawn.filter(x=>x.group==='state').length,4);
+ assert.equal(drawn.find(x=>x.id==='ctxSwitchWeapon')?.label,'HOLSTER');
+ assert.equal(drawn.find(x=>x.id==='ctxReload')?.group,'advanced');
+ assert.equal(drawn.find(x=>x.id==='ctxReload')?.disabled,false);
+ const rifle=contextActionChoices({...base,primaryIssued:true,secondaryHand:'primary'});
+ assert.equal(rifle.find(x=>x.id==='ctxReload')?.group,'state');
+ assert.equal(rifle.find(x=>x.id==='ctxSwitchWeapon')?.group,'advanced');
 });

@@ -3129,6 +3129,19 @@ export class TacticalScene3D{
         wedgeRemaining:actor.wedgeRemaining,
         restraintRemaining:actor.restraintRemaining,
         equipmentInteraction:readEquipmentInteraction(actor),
+        restraintPoint:(()=>{
+          const order=actor.plan[0];
+          if(actor.actionTimer<=0||order?.kind!=='interact')return undefined;
+          if(order.interaction==='restrain-suspect'){
+            const target=this.frameActorsById.get(order.objectId?.slice('suspect:'.length)??'');
+            if(target&&presentActor(s,target,false,null))return {...target.p,height:target.escortLeaderId?16:10};
+          }
+          if(order.interaction==='restrain-civilian'){
+            const target=s.civilians.find(c=>c.id===order.objectId);
+            if(target&&presentCivilian(s,target,false,null))return {...target.p,height:13};
+          }
+          return undefined;
+        })(),
         // A path collision may leave residual motor velocity while position
         // is stationary: feet should brace, not march in place.
         blocked:!actor.traversal&&actor.blockedTime>.14&&

@@ -83,3 +83,15 @@ export function sampleEquipmentGesture(p:EquipmentInteractionPose):EquipmentGest
  return {reach:ease(0,.42),lift:ease(.42,.78),
   inHand:t>=.42&&t<1};
 }
+
+/** Abstract two-hand contact gesture, sampled solely from the existing
+ * restraint action progress. No world action or second clock. */
+export function restraintGestureWeight(progress:number):number{
+ const t=Math.max(0,Math.min(1,progress));
+ const p=Math.min(1,t/.30);
+ return p*p*(3-2*p);
+}
+/** Chest-local visual targets for the submitted NPC, shared by kneel and walk. */
+export function restrainedNpcArmTarget(side:-1|1){
+ return {wrist:{x:-5.5,y:-8,z:side*2.5},pole:{x:1,y:-8,z:side*5}};
+}

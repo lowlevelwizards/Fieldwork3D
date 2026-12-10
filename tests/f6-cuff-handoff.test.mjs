@@ -77,3 +77,13 @@ test('F6.4: shared civilian wears visible restraint only when truly bound',()=>{
   assert.equal(r.restraintBand.visible,true);
  }finally{disposeCivilianRig(r);}
 });
+
+import {restraintGestureWeight,restrainedNpcArmTarget} from '../src/breach-equipment-interaction-pose.ts';
+test('custody visual targets are mirrored, compact and sampled from one existing progress value',()=>{
+ const left=restrainedNpcArmTarget(-1),right=restrainedNpcArmTarget(1);
+ assert.equal(left.wrist.x,right.wrist.x);assert.equal(left.wrist.z,-right.wrist.z);
+ assert.ok(left.wrist.x<0&&left.pole.y<0&&left.pole.z<0&&right.pole.z>0);
+ assert.equal(restraintGestureWeight(0),0);
+ assert.ok(restraintGestureWeight(.15)>0&&restraintGestureWeight(.15)<1);
+ assert.equal(restraintGestureWeight(.5),1);
+});

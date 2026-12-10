@@ -36,3 +36,12 @@ test('surface adjustment is cosmetic and does not scale unknown or non-wall mark
  assert.equal(impactFinishScale(null,undefined),1);
  assert.equal(impactFinishScale(null,{kind:'door'}),1);
 });
+
+test('medical HUD has one treatment-progress owner while keeping the patient link',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const status=readFileSync(new URL('../src/ui/tactical-person-status.ts',import.meta.url),'utf8');
+ const rings=readFileSync(new URL('../src/ui/physical-action-rings.ts',import.meta.url),'utf8');
+ assert.doesNotMatch(status,/running\.treatmentProgress/);
+ assert.match(status,/activeTreatments\.get\(id\)/);
+ assert.match(rings,/treating\?actor\.treatmentProgress/);
+});

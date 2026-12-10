@@ -31,3 +31,7 @@ Preserve the legacy pistol-only primary-sentinel normalization for old snapshots
 ## ENGAGE regression follow-up
 
 The live pipeline had two inconsistent policy gates: automatic patrol draw still required defensive incident evidence in ENGAGE, and CHALLENGE reimposed the defensive filter. ENGAGE now follows ordinary visible active-game-contact acquisition through both paths. RETURN FIRE, HOLD, explicit observation sectors, protected-person exclusions, physical actions, timed draw and final shot safety remain unchanged. Added actual-shot regression cases to the existing S7 live pipeline suite. Final CI pending.
+
+## Patrol visual and quick-control follow-up
+
+Pistol-only issue with no presented firearm now uses the existing neutral mannequin rest targets instead of invisible rifle IK. Explicit draw starts from that same wrist reference; custody, shield, medical and physical action ownership remain higher priority. The fixed four-button HUD reuses its existing weapon slot for DRAW WEAPON/HOLSTER on pistol-only issue; reload becomes a MORE action once drawn. The original delegated context dispatcher and undoable fixed-step switch order are unchanged. Focused control tests added; browser/pose acceptance pending.
