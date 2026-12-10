@@ -29,6 +29,21 @@ try{
    await progression.waitFor({timeout:45000});
    assert.match(await progression.innerText(),/Patrol/);
    assert.match(await progression.innerText(),/NEXT UNLOCK/);
+   const hq=page.locator('.cxr-hq');
+   assert.equal(await hq.getAttribute('data-decision'),'assignment');
+   assert.equal(await hq.locator('.campaign-overview-primary-action').count(),1);
+   assert.equal(await hq.locator('.campaign-next-action,.campaign-duty-banner,.campaign-readiness-warning,.campaign-milestone-receipt').count(),0);
+   const calendar=hq.locator('details[data-campaign-detail="response-calendar"]');
+   assert.equal(await calendar.locator('.campaign-focused-body').evaluate(el=>el.childElementCount),0);
+   await calendar.locator(':scope > summary').click();
+   await calendar.locator('dialog[open]').waitFor();
+   assert.equal(await calendar.locator('.campaign-calendar-case').count(),saved.contracts.length);
+   await calendar.getByRole('button',{name:'BACK',exact:true}).click();
+   await calendar.locator('dialog').waitFor({state:'hidden'});
+   await hq.getByRole('button',{name:'Review assignment',exact:true}).click();
+   await page.locator('.campaign-preflight').waitFor();
+   await page.getByRole('button',{name:'RETURN TO HQ',exact:true}).click();
+   assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('fieldwork3d.dispatch-campaign.v1'))),saved);
    const initial=await page.locator('.campaign-shell').evaluate(el=>({panels:[...el.querySelectorAll('[role=tabpanel][id^=campaign-panel-]')].filter(p=>p.childElementCount).length,inspectors:el.querySelectorAll('.campaign-person').length}));
    assert.deepEqual(initial,{panels:1,inspectors:0});
    await page.locator('.campaign-shell').evaluate(el=>el.setAttribute('data-shell-witness','retained'));
@@ -146,6 +161,11 @@ try{
    assert.equal(await page.locator('.campaign-shell').getAttribute('data-shell-witness'),'retained');
    assert.equal(await page.locator('#campaign-tab-logistics').getAttribute('data-tab-witness'),'retained');
    assert.equal(await page.locator('#campaign-panel-personnel').evaluate(el=>el.childElementCount),0,'Stale operator closures must be discarded after transaction');
+   // Transaction refresh intentionally restores the active focused route. Close
+   // the modal through its normal Back control before using inert navigation.
+   await armory.waitFor({state:'visible'});
+   await armory.getByRole('button',{name:'BACK',exact:true}).click();
+   await armory.waitFor({state:'hidden'});
    await page.locator('#campaign-tab-personnel').click();
    assert.equal(await page.locator('.campaign-person').count(),1);
   }finally{await page.close();}
