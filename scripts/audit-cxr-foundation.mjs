@@ -117,6 +117,11 @@ try{
      },{tab,t});
      timings.push({pass,...measure});
      assert.ok(measure.overflow<=3,name+' '+fixture+' '+tab+' overflow');
+     if(pass===0&&label==='candidate'&&tab==='logistics'&&await page.locator('.cxr-supply').count()){
+      const supply=page.locator('.cxr-supply');
+      assert.equal(await supply.locator('.campaign-visual-catalog').count(),0);
+      assert.equal(await supply.locator('.campaign-focused-body').evaluateAll(els=>els.reduce((n,el)=>n+el.childElementCount,0)),0);
+     }
      if(pass===0&&label==='candidate'&&tab==='contracts'&&await page.locator('.cxr-cases').count()){
       const cases=page.locator('.cxr-cases');
       assert.equal(await cases.locator('.campaign-uxr-case-prev,.campaign-uxr-case-index,.campaign-contract-intelligence').count(),0);
