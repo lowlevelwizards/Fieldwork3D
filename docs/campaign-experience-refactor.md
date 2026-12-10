@@ -106,3 +106,60 @@ that the failure is newly introduced or resolved.
 
 CXR2 scope deliberately does not redesign Team, Cases, Supply or Career
 workspaces yet. Their existing actions and focused routes remain authoritative.
+
+## CXR2 measured closeout
+Responsive browser acceptance 48615736548, critical navigation 48615736654
+and deployment preflight 48615736547 passed. The CXR2 audit 48615736586
+paired 16 fixtures; standard phone initial DOM start 1466→82, injured
+1614→103, established 3629→93. Browser entry timings in the same run:
+693→66 ms, 791→65 ms, 741→75 ms respectively. These are controlled browser
+interaction observations, not physical iPhone performance. The CXR3 run
+must re-establish correctness; prior UT8/presentation status remains separate.
+
+## CXR3 — direct character-centric Team
+1. team-summary.ts composes authoritative deployment and roster capacity,
+   ready/restricted/unavailable personnel, reserve readiness, recruitment quote
+   and assignment eligibility. Eligibility is determined by the actual domain
+   transition (read-only quote), not a second rule implementation. Recovery
+   projection advances the existing medical clock only on an immutable copy;
+   eligibility and recovery completion are distinct. Lasting limitation remains
+   restricted after recovery.
+2. team.ts owns the Department Career workspace. Compact adaptive roster
+   columns use assigned size; full capacity is passive text rather than a
+   disabled full-width button. Management is before selected operator content.
+   Only one inspector is mounted, selection is preserved by the shell.
+3. team-assignment.ts owns shared career candidate presentation for recruitment
+   and recruitment+assignment; focused native dialogs, safe active-deployment
+   locks, reserve selection, explicit add/remove/change. Removing returns an
+   operator to roster, not retirement. Legacy assignment UI is isolated.
+4. team-inspector.ts directly renders persistent identity and committed full-body
+   model, then lazily mounts Loadout, Personnel or Service record through the
+   existing section switcher. No career disclosure construction/relocation.
+   Reuse quick-kit transactions, existing Studio navigation, competency,
+   aftercare and history sources. Treatment, assignments, retirement retain
+   existing domain handlers. Medical actions grouped under Personnel; daily
+   advancement and recovery break are department actions above the inspector.
+   Record summarizes operation participation and links; raw recorded events
+   remain accessible under a disclosure; deeper career curation is CXR6.
+5. Quick-kit retains existing direct slot drawer and transaction semantics.
+   Labels live inside visual tiles; larger integrated asset frames and committed
+   pistol recipe previews use the current thumbnail service. Full-model
+   orthographic camera accounts for output aspect; pistol-only campaign
+   portraits use the existing neutral unarmed preview instead of pretending a
+   primary is held. No new animation controller. Reconcile Release A's navy
+   patrol cap/trouser defaults and color authorization; do not rewrite saved
+   customized wardrobes. Release A's gameplay pistol geometry and AAR pose
+   work remains separately tracked.
+6. Delete career-only inspector disclosure assembly, duplicate recovery panel,
+   old sectioned inspector styles and eager career recruitment construction.
+   Preserve legacy and full Studio layouts.
+7. Regression: deterministic roster/medical tests, canonical slot transition,
+   committed-deployment lock, reserve continuity, recruitment expansion and
+   save purity. Browser tests check lazy sections, persistent identity, preview
+   dimensions, focused roster route, actual remove/re-add and inventory
+   invariants. Continue paired performance and screenshot audit; actual
+   screenshot review and physical-device profiling remain required.
+
+CXR3 uses the same CXR0–2 branch to avoid overlapping UI patches. The visual
+selection catalog/drawer unification across Supply and Studio is CXR5; deeper
+record curation is CXR6. No changes to campaign save schema or progression.
