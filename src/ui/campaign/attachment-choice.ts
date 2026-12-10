@@ -11,7 +11,7 @@ export function sidearmVariants(recipe:GlockRecipe,slot:SidearmAccessorySlot){
  return SIDEARM_VARIANTS[slot].map(([id,name])=>({id,name,recipe:{...recipe,customization:{...recipe.customization,[slot]:id}} as GlockRecipe}));
 }
 export function createAttachmentChoice(spec:{name:string;asset?:string;owner?:string;status:string;reason:string;stats?:string;label:string;aria:string;enabled:boolean;selected:boolean;commit:()=>void}){
- const {tile,preview}=createCatalogCard({name:spec.name,asset:spec.asset,owner:spec.owner});
+ const {tile,preview}=createCatalogCard({name:spec.name,asset:spec.asset,owner:spec.asset?spec.owner:undefined});
  tile.classList.add('campaign-cp-attachment-card');tile.dataset.status=spec.status;
  preview.classList.add('campaign-cp-attachment-preview');
  tile.append(node('small','campaign-catalog-status',spec.reason));
