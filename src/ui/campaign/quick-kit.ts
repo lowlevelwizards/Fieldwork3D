@@ -3,6 +3,7 @@ import {focusCampaignDetail} from './focused-detail.ts';
 import {quoteCampaignSecondaryRecipe} from '../../equipment-campaign-quick-prep.ts';
 import {captureStudioSecondary} from '../../studio/secondary-draft.ts';
 import type {GlockRecipe} from '../../arsenal/glock-saved-builds.ts';
+import {createCatalogCard} from './visual-catalog.ts';
 import {createAttachmentBrowser} from './attachment-browser.ts';
 import type {WeaponAttachmentSlot} from '../../equipment-weapon-assemblies.ts';
 import {careerEquipmentAuthorization} from '../../dispatch-career-equipment.ts';
@@ -240,12 +241,30 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
  if(pistol&&actions.equipSecondaryRecipe){
   const detail=node('details','campaign-kit-section');detail.dataset.campaignDetail='kit-pistol:'+p.id;detail.append(node('summary','','EDIT EQUIPPED PISTOL'));
   const groups=node('div','campaign-cp-attachments');
-  for(const [slot,choices] of [['finish',[['factory','Factory'],['black','Black'],['coyote','Coyote']]],['optic',[['none','Iron sights'],['micro','Micro red dot']]],['light',[['none','No light'],['compact','Compact light']]]] as const){
-   const row=node('div','campaign-quick-kit-field');row.append(node('small','',slot.toUpperCase()));const options=node('div','campaign-cp-actions');
-   for(const [value,label] of choices){const recipe={...pistol,customization:{...pistol.customization,[slot]:value}};const q=quoteCampaignSecondaryRecipe(c,p.id,recipe,actions.carryMode);const chosen=pistol.customization[slot]===value;
-    const b=node('button','',label+(q.ok&&q.cost?' · '+q.cost+' CR':''));b.type='button';b.disabled=locked||chosen||!q.ok;b.setAttribute('aria-pressed',String(chosen));if(!q.ok)b.title=q.reason;b.addEventListener('click',()=>actions.equipSecondaryRecipe?.(p.id,recipe));options.append(b);if(!q.ok&&!chosen)options.append(node('small','campaign-note',q.reason));
-   }row.append(options);groups.append(row);
-  }detail.append(groups);customization.append(detail);
+  const tabs=node('div','campaign-cp-attachment-tabs');
+  const cards=node('div','campaign-cp-attachment-grid');
+  const choices=[['finish','Finish',[['factory','Factory'],['black','Black'],['coyote','Coyote']]],['optic','Sight',[['none','Iron sights'],['micro','Micro red dot']]],['light','Light',[['none','No light'],['compact','Compact light']]]] as const;
+  let selectedSlot:'finish'|'optic'|'light'='finish';
+  const draw=()=>{
+   tabs.replaceChildren();cards.replaceChildren();
+   for(const [slot,label,options] of choices){
+    const tab=node('button','',label);tab.type='button';tab.setAttribute('aria-pressed',String(selectedSlot===slot));tab.addEventListener('click',()=>{selectedSlot=slot;draw();});tabs.append(tab);
+    if(slot!==selectedSlot)continue;
+    for(const [value,name] of options){
+     const recipe:GlockRecipe={...pistol,customization:{...pistol.customization,[slot]:value}};
+     const q=quoteCampaignSecondaryRecipe(c,p.id,recipe,actions.carryMode),chosen=pistol.customization[slot]===value;
+     const {tile,preview}=createCatalogCard({name,asset:'sidearm:'+recipe.model,owner:p.id,status:chosen?'Equipped':q.ok?(q.cost?q.cost+' CR':'Available'):q.reason});
+     tile.classList.add('campaign-cp-attachment-card');tile.dataset.status=chosen?'equipped':q.ok?'fit':'locked';
+     preview.dataset.campaignSecondaryRecipe=JSON.stringify(recipe);
+     const b=node('button','',chosen?'Equipped':q.ok?(q.cost?'Buy & fit · '+q.cost+' CR':'Fit'):'Unavailable');b.type='button';b.disabled=locked||chosen||!q.ok;
+     b.setAttribute('aria-pressed',String(chosen));b.setAttribute('aria-label','Fit '+name+' for '+p.callsign);
+     b.addEventListener('click',async()=>{if(!q.ok||locked||chosen)return;if(q.cost&&!await confirmFieldworkAction({title:'Buy and fit '+name+'?',message:q.cost+' CR',confirmLabel:'BUY & FIT'}))return;actions.equipSecondaryRecipe?.(p.id,recipe);});tile.append(b);cards.append(tile);
+    }
+   }
+   if(groups.isConnected)actions.paintAssets?.();
+  };
+  groups.append(tabs,cards);detail.append(groups);customization.append(detail);draw();
+  detail.addEventListener('toggle',()=>{if(detail.open)actions.paintAssets?.();});
  }
  if(primaryIssued&&actions.equipAttachment){
   const accessories=node('details','campaign-kit-section');accessories.dataset.campaignDetail='kit-attachments:'+p.id;
