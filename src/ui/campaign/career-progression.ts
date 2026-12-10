@@ -69,8 +69,10 @@ export function createCareerProgression(c:CampaignState,actions:{supply:()=>void
   root.append(reward);
  }
  if(!p.successful)more.append(node('p','campaign-note','Start with your patrol team. Complete small assignments to unlock new equipment and recruitment. Basic service ammunition and first aid are supported.'));
+ let route:ReturnType<typeof focusCampaignDetail>;
+ const navigate=(run:()=>void)=>()=>{route?.close();run();};
  const links=node('div','campaign-cp-actions');
- links.append(action('SUPPLY',actions.supply),action(p.recruitBlock?'TEAM':'RECRUIT · '+(p.recruitCost?p.recruitCost+' CR':'NO CHARGE'),actions.personnel),action('CASES',actions.cases));more.append(links);
+ links.append(action('SUPPLY',navigate(actions.supply)),action(p.recruitBlock?'TEAM':'RECRUIT · '+(p.recruitCost?p.recruitCost+' CR':'NO CHARGE'),navigate(actions.personnel)),action('CASES',navigate(actions.cases)));more.append(links);
  const road=node('details','campaign-cp-roadmap');road.dataset.campaignDetail='career-roadmap';road.append(node('summary','','CAREER ROADMAP'));
  let built=false;road.addEventListener('toggle',()=>{if(!road.open||built)return;built=true;for(const m of p.milestones){
   const row=node('div','campaign-cp-stage');row.dataset.earned=String(m.earned);
@@ -81,7 +83,7 @@ export function createCareerProgression(c:CampaignState,actions:{supply:()=>void
   if(m.grants.length)row.append(node('small','campaign-note','Milestone stock: '+m.grants.map(g=>g.quantity+' × '+careerGrantLabel(g)).join(' · ')));
   road.append(row);
  }});more.append(road);root.append(more);
- focusCampaignDetail(more,'Department progression');
+ route=focusCampaignDetail(more,'Department progression');
  more.addEventListener('toggle',()=>{if(more.open)actions.paint?.();});
  return root;
 }
