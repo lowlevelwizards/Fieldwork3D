@@ -1,3 +1,4 @@
+import {quoteCampaignSecondaryRecipe} from '../equipment-campaign-quick-prep.ts';
 import {equipCampaignWeaponAttachment,purchaseAndEquipWeaponAttachment} from '../campaign-state.ts';
 import type {StudioEntry} from './navigation.ts';
 /** Opt-in contextual Studio. Same workspace as standalone; authoritative mode state
@@ -119,7 +120,7 @@ export function mountContextualStudio(host:HTMLElement,config:OperatorStudioBrid
    applyAppearance:p=>{const m=member(id);return !!m&&view.current()&&stage(id,{kind:'wardrobe',wardrobe:outfitPresetForKit(p.wardrobe,m.loadout)});},
    kitScopeNote:mode==='campaign'?'Campaign uses exact owned primary weapons, available stock and field kit. Current issued sidearm is retained.':'',
    applyKit:p=>view.current()&&stageTransform(id,s=>s.mode==='quick'?{mode:'quick',roster:applyStudioKitPreset(s.roster,id,p)}:{mode:'campaign',campaign:applyStudioCampaignKit(s.campaign,id,p)})}),
-  secondary:mode==='quick'?{quote:(id,recipe)=>{const state=tx.read();return state.mode==='quick'?quoteStudioSecondary(state.roster,id,recipe):{ok:false,reason:'Unavailable'};},choose:(id,recipe)=>stage(id,{kind:'secondary',recipe})}:undefined,
+  secondary:{quote:(id,recipe)=>{const state=tx.read();return state.mode==='quick'?quoteStudioSecondary(state.roster,id,recipe):quoteCampaignSecondaryRecipe(state.campaign,id,recipe,'unified');},choose:(id,recipe)=>stage(id,{kind:'secondary',recipe})},
   history:{read:()=>({undoOperator:tx.undoLabel,redoOperator:tx.redoLabel,dirty:tx.dirty}),
    undo:()=>{const ok=tx.undo();label();return ok;},redo:()=>{const ok=tx.redo();label();return ok;},
    reset:()=>{const ok=tx.reload();label();return ok;}}

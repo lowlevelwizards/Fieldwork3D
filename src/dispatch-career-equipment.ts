@@ -64,6 +64,8 @@ export function validCareerEquipmentInventory(c:CampaignState):boolean{
   const kit=o.loadout;
   if(Object.entries(kit.slots).some(([slot,id])=>!careerEquipmentAllowed(c,'equipment',id,slot as EquipmentSlot)))return false;
   if(kit.secondary?.weapon&&!allowed('secondary-model',kit.secondary.weapon))return false;
+  if(kit.secondary?.customization?.optic==='micro'&&!allowed('attachment','optic-reflex'))return false;
+  if(kit.secondary?.customization?.light==='compact'&&!allowed('attachment','light-compact'))return false;
   if(kit.shield&&!allowed('shield','shield'))return false;
   const nvg=issuedNightVision(kit);if(nvg&&!allowed('night-vision',nvg))return false;
   if(kit.fieldInventory?.stacks.some(r=>r.quantity>0&&!allowed('field',r.itemId)))return false;

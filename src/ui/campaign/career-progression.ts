@@ -46,7 +46,7 @@ function tiles(items:readonly UnlockTile[],visual:boolean){
  return list;
 }
 function action(label:string,run:()=>void){const b=node('button','',label);b.type='button';b.addEventListener('click',run);return b;}
-export function createCareerProgression(c:CampaignState,actions:{supply:()=>void;personnel:()=>void;cases:()=>void;paint:()=>void}){
+export function createCareerProgression(c:CampaignState,actions:{supply:()=>void;personnel:()=>void;cases:()=>void}){
  const p=projectCareerProgression(c);if(!p)return null;
  const root=node('section','campaign-cp-progress');root.setAttribute('aria-label','Department career progression');
  const header=node('div','campaign-cp-header');header.append(node('small','','DEPARTMENT CAREER'),node('h2','',p.chapter.label),node('span','campaign-note',p.successful+' successful operations'));root.append(header);

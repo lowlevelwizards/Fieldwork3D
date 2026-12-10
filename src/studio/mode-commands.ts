@@ -1,3 +1,4 @@
+import {applyCampaignSecondaryRecipe} from '../equipment-campaign-quick-prep.ts';
 /** SU18/19: authorized command projection for actual mode states.
  * Campaign is never converted to a roster for mutation. */
 import type {ShieldModel} from '../equipment-shields.ts';
@@ -97,7 +98,8 @@ function campaignCommand(c:CampaignState,id:string,cmd:StudioCommand):CampaignSt
   case 'rename':return renameCampaignOperator(c,id,cmd.name);
   case 'color':return m.squadColor===cmd.color?c:setCampaignOperatorColor(c,id,cmd.color);
   // Campaign secondary issue and seed editing require their own approved authorities.
-  case 'secondary':case 'reroll':return null;
+  case 'secondary':return applyCampaignSecondaryRecipe(c,id,cmd.recipe,'unified');
+   case 'reroll':return null;
  }
 }
 /** Strip only explicitly removable physical equipment. All intermediate

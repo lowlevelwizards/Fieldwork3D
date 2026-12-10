@@ -33,7 +33,7 @@ import {newCampaign,acceptContract,purchaseAmmo,purchaseMedical,purchaseFlash,
   applyCampaignRoleRecipe,applyCampaignKitPreset,deleteCampaignKitPreset,renameCampaignOperator,
   setCampaignOperatorColor,cycleCampaignAppearance,setCampaignWardrobe,retireOperator,
   reconContract,researchContractThreat,contractObjectiveIntel,type CampaignState} from './campaign-state.ts';
-import {equipCampaignSecondary,setCampaignPrimaryRounds,setCampaignSecondaryRounds,setCampaignMedicalQuantities} from './equipment-campaign-quick-prep.ts';
+import {equipCampaignSecondary,applyCampaignSecondaryRecipe,setCampaignPrimaryRounds,setCampaignSecondaryRounds,setCampaignMedicalQuantities} from './equipment-campaign-quick-prep.ts';
 import {exportCampaign,importCampaign} from './campaign-persistence.ts';
 import {familyPreset} from './equipment-weapon-families.ts';
 import {campaignDeploymentSettings} from './campaign-rules.ts';
@@ -498,6 +498,7 @@ const campaignScreen=new CampaignScreen({
  equipShield:(id,model)=>applyVisibleCampaignAction(c=>equipCampaignShield(c,id,model,config.carryMode),'Shield issue updated'),
  equipNightVision:(id,model)=>applyPaidGearAction(c=>equipCampaignNightVision(c,id,model,config.carryMode),'Night vision updated'),
  equipSecondary:(id,model)=>applyPaidGearAction(c=>equipCampaignSecondary(c,id,model,config.carryMode),'Sidearm issue updated'),
+  equipSecondaryRecipe:(id,recipe)=>applyPaidGearAction(c=>applyCampaignSecondaryRecipe(c,id,recipe,config.carryMode),'Sidearm configuration updated'),
  setPrimaryRounds:(id,total)=>applyVisibleCampaignAction(c=>setCampaignPrimaryRounds(c,id,total,config.carryMode),'Primary ammunition updated'),
  setSecondaryRounds:(id,total)=>applyVisibleCampaignAction(c=>setCampaignSecondaryRounds(c,id,total,config.carryMode),'Secondary ammunition updated'),
  setMedicalQuantities:(id,desired)=>applyVisibleCampaignAction(c=>setCampaignMedicalQuantities(c,id,desired),'Medical supplies updated'),

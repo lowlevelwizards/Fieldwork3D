@@ -61,7 +61,7 @@ export type StudioEquipmentPorts=Readonly<{
  listOperators?:()=>readonly {id:string;callsign:string;squadColor?:string}[];
  onAutoPack?:(id:string)=>boolean;
  references?:PanelMount;carry?:PanelMount;presets?:PanelMount;
- secondary?:Readonly<{quote:(id:string,recipe:GlockRecipe|null)=>{ok:boolean;reason?:string;autoBelt?:'belt-standard'};choose:(id:string,recipe:GlockRecipe|null)=>boolean}>;
+ secondary?:Readonly<{quote:(id:string,recipe:GlockRecipe|null)=>{ok:boolean;reason?:string;autoBelt?:'belt-standard';cost?:number};choose:(id:string,recipe:GlockRecipe|null)=>boolean}>;
  appearance?:Readonly<{groups:(member:Member,slot:LoadoutSlot)=>readonly AppearanceGroup[];choose:(id:string,slot:LoadoutSlot,group:string,choice:string)=>boolean}>;
  history?:Readonly<{read:()=>{undoOperator:string|null;redoOperator:string|null;dirty:boolean};undo:()=>boolean;redo:()=>boolean;reset:()=>boolean}>;
 }>;
@@ -474,9 +474,9 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
     const thumbJobs=new Map<HTMLElement,{frame:HTMLElement;target:EquipmentThumbnailTarget}>();
     for(const entry of entries){
      const chosen=(secondaryTab==='models'?(equipped?.model??'none'):equipped?.customization[secondaryTab])===entry.id,quote=ports.secondary.quote(id,entry.recipe);
-     const button=doc.createElement('button');button.type='button';button.className='fw-outfitter-option';if(secondaryTab==='models')button.dataset.secondaryModel=entry.id;else button.dataset.secondaryOption=entry.id;button.dataset.equipped=String(chosen);button.dataset.selected=String(chosen);button.setAttribute('aria-pressed',String(chosen));button.disabled=current.locked||(!chosen&&!quote.ok);if(!quote.ok)button.title=quote.reason??'Unavailable';else if(quote.autoBelt)button.title='Includes compatible Duty Belt';
+     const button=doc.createElement('button');button.type='button';button.className='fw-outfitter-option';if(secondaryTab==='models')button.dataset.secondaryModel=entry.id;else button.dataset.secondaryOption=entry.id;button.dataset.equipped=String(chosen);button.dataset.selected=String(chosen);button.setAttribute('aria-pressed',String(chosen));button.disabled=current.locked||(!chosen&&!quote.ok);if(!quote.ok)button.title=quote.reason??'Unavailable';else if(quote.autoBelt)button.title='Includes compatible Duty Belt';else if(quote.cost)button.title=quote.cost+' CR';
      const frame=doc.createElement('div');frame.className='fw-outfitter-gallery-image';frame.dataset.thumbnail=!entry.recipe?'empty':!quote.ok&&!chosen?'restricted':'pending';frame.textContent=!entry.recipe?'—':!quote.ok&&!chosen?'Restricted':'…';
-     const copy=doc.createElement('div');copy.className='fw-outfitter-option-copy';const label=doc.createElement('strong');label.textContent=entry.name;copy.append(label);button.append(frame,copy);
+     const copy=doc.createElement('div');copy.className='fw-outfitter-option-copy';const label=doc.createElement('strong');label.textContent=entry.name;copy.append(label);if(!chosen&&(!quote.ok||quote.cost)){const cost=doc.createElement('small');cost.textContent=quote.ok?quote.cost+' CR':quote.reason??'Unavailable';copy.append(cost);}button.append(frame,copy);
      button.addEventListener('click',()=>{if(chosen&&secondaryTab==='models'&&ports.secondary?.quote(id,null).ok)chooseRecipe(null);else if(!chosen)chooseRecipe(entry.recipe);});
      if(secondaryTab==='models'){
       const wrap=doc.createElement('div');wrap.className='fw-studio-weapon-card';const star=doc.createElement('button');star.type='button';star.className='fw-studio-card-favorite';

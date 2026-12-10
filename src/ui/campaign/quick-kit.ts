@@ -1,3 +1,6 @@
+import {quoteCampaignSecondaryRecipe} from '../../equipment-campaign-quick-prep.ts';
+import {captureStudioSecondary} from '../../studio/secondary-draft.ts';
+import type {GlockRecipe} from '../../arsenal/glock-saved-builds.ts';
 import {createAttachmentBrowser} from './attachment-browser.ts';
 import type {WeaponAttachmentSlot} from '../../equipment-weapon-assemblies.ts';
 import {careerEquipmentAuthorization} from '../../dispatch-career-equipment.ts';
@@ -45,6 +48,7 @@ type QuickKitActions={
  equipAttachment?:(id:string,slot:WeaponAttachmentSlot,partId:string,acquire:boolean)=>void;
  paintAssets?:()=>void;
  equipSecondary?:(id:string,model:GlockAppearanceId|null)=>void;
+ equipSecondaryRecipe?:(id:string,recipe:GlockRecipe)=>void;
  setPrimaryRounds?:(id:string,total:number)=>void;
  setSecondaryRounds?:(id:string,total:number)=>void;
  setMedicalQuantities?:(id:string,desired:FieldMedicalSupplies)=>void;
@@ -227,6 +231,17 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   }
  }
  root.append(grid);
+ const pistol=captureStudioSecondary(p);
+ if(pistol&&actions.equipSecondaryRecipe){
+  const detail=node('details','campaign-kit-section');detail.dataset.campaignDetail='kit-pistol:'+p.id;detail.append(node('summary','','EDIT EQUIPPED PISTOL'));
+  const groups=node('div','campaign-cp-attachments');
+  for(const [slot,choices] of [['finish',[['factory','Factory'],['black','Black'],['coyote','Coyote']]],['optic',[['none','Iron sights'],['micro','Micro red dot']]],['light',[['none','No light'],['compact','Compact light']]]] as const){
+   const row=node('div','campaign-quick-kit-field');row.append(node('small','',slot.toUpperCase()));const options=node('div','campaign-cp-actions');
+   for(const [value,label] of choices){const recipe={...pistol,customization:{...pistol.customization,[slot]:value}};const q=quoteCampaignSecondaryRecipe(c,p.id,recipe,actions.carryMode);const chosen=pistol.customization[slot]===value;
+    const b=node('button','',label+(q.ok&&q.cost?' · '+q.cost+' CR':''));b.type='button';b.disabled=locked||chosen||!q.ok;b.setAttribute('aria-pressed',String(chosen));if(!q.ok)b.title=q.reason;b.addEventListener('click',()=>actions.equipSecondaryRecipe?.(p.id,recipe));options.append(b);if(!q.ok&&!chosen)options.append(node('small','campaign-note',q.reason));
+   }row.append(options);groups.append(row);
+  }detail.append(groups);root.append(detail);
+ }
  if(primaryIssued&&actions.equipAttachment){
   const accessories=node('details','campaign-kit-section');accessories.dataset.campaignDetail='kit-attachments:'+p.id;
   accessories.append(node('summary','','EDIT EQUIPPED ATTACHMENTS'));

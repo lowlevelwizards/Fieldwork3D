@@ -128,6 +128,7 @@ export type CampaignHandlers={
  equipShield?:(id:string,model:import('./equipment-shields.ts').ShieldModel|null)=>void;
  equipNightVision?:(id:string,model:import('./equipment-loadouts.ts').NightVisionModel|null)=>void;
  equipSecondary?:(id:string,model:import('./weapons/geometry/glock-family-silhouettes.ts').GlockAppearanceId|null)=>void;
+ equipSecondaryRecipe?:(id:string,recipe:import('./arsenal/glock-saved-builds.ts').GlockRecipe)=>void;
  setPrimaryRounds?:(id:string,total:number)=>void;
  setSecondaryRounds?:(id:string,total:number)=>void;
  setMedicalQuantities?:(id:string,desired:import('./equipment-medical-supplies.ts').FieldMedicalSupplies)=>void;
@@ -1856,8 +1857,8 @@ export class CampaignScreen{
    shift.append(node('div','campaign-duty-kicker','VERDIGRIS / DISPATCH · DAY '+c.day),
     node('h2','',duty!.title),node('p','campaign-note',duty!.detail));
    priority.append(shift);
-   const progressionPanel=createCareerProgression(c,{supply:()=>activateTab('logistics'),personnel:()=>activateTab('personnel'),cases:()=>activateTab('contracts'),paint:()=>this.portraits.paint(this.root,c)});
-   if(progressionPanel)priority.append(progressionPanel);
+   const progressionPanel=createCareerProgression(c,{supply:()=>activateTab('logistics'),personnel:()=>activateTab('personnel'),cases:()=>activateTab('contracts')});
+   
    const team=node('section','campaign-readiness campaign-uxr-readiness');
    team.append(node('h2','','YOUR TEAM · '+operations.ready+'/'+c.squadIds.length+' READY'),
     this.campaignTeamRail(c,id=>{
@@ -1923,6 +1924,7 @@ export class CampaignScreen{
     focusCampaignDetail(detail,'CAREER DEVELOPMENTS');
     priority.append(team,nextCard,detail,readiness);
    }else priority.append(team,nextCard,readiness);
+   if(progressionPanel)priority.insertBefore(progressionPanel,readiness);
    if(operations.ready===c.squadIds.length&&!operations.attention.length)readiness.hidden=true;
   }else{
    priority.append(nextCard,readiness);

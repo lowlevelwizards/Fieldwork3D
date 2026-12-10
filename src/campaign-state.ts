@@ -736,6 +736,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   const issuedIds=new Set([before?.loadedMagazineId,...(before?.spareMagazines??[]).map(m=>m.id)]);
   const validSecondary=!!secondary&&!!before&&secondary.weapon===before.weapon&&
    secondaryRoundTotal(secondary)<=secondaryRoundTotal(before)&&
+    (!c.dispatchCareerProfile||JSON.stringify(secondary.customization)===JSON.stringify(before.customization))&&
    issuedIds.has(secondary.loadedMagazineId)&&secondary.spareMagazines.every(m=>issuedIds.has(m.id));
   let withKit=validSecondary?{...withField,loadout:{...withField.loadout,secondary}}:withField;
   if(o.loadout.shield&&r.shieldRemaining&&Object.prototype.hasOwnProperty.call(r.shieldRemaining,o.id)){
