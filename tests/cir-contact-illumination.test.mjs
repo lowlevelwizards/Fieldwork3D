@@ -97,3 +97,10 @@ test('CIR selected engagement reason distinguishes detection from confirmation',
  assert.equal(a.engagementStatus.label,'IDENTIFYING');
  assert.equal(s.shots.length,0);
 });
+
+test('directional light origin has no arbitrary heading exclusion',()=>{
+ const p={x:10,y:20};
+ const source={id:'ir',p,range:120,intensity:.72,heading:Math.PI,halfAngle:.48};
+ assert.equal(illuminationAt(p,[source],[],0),.72);
+ assert.equal(illuminationAt({x:20,y:20},[source],[],0),0);
+});
