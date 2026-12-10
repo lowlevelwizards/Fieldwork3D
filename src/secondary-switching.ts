@@ -17,9 +17,9 @@ export type SwitchRequest=Readonly<{
  accepted:boolean;state:SecondarySwitchState;reason?:string
 }>;
 export const SWITCH_SECONDS=0.68;
-export const initialSecondarySwitch=():SecondarySwitchState=>({
- active:'primary',desired:'primary',fraction:0
-});
+export const initialSecondarySwitch=(primaryAvailable=true):SecondarySwitchState=>
+ primaryAvailable?{active:'primary',desired:'primary',fraction:0}:
+ {active:'secondary',desired:'secondary',fraction:1};
 export const secondarySwitchSettled=(s:SecondarySwitchState):boolean=>
  s.desired===s.active&&
  (s.active==='primary'?s.fraction<=0:s.fraction>=1);
@@ -31,8 +31,10 @@ export const secondarySwitchMotion=(s:SecondarySwitchState)=>
  * inventory is empty, or convert a legacy primary to a pistol WeaponId.
  */
 export function requestSecondarySwitch(s:SecondarySwitchState,target:WeaponHand,
- equipment:SecondaryEquipment|undefined,operational=true):SwitchRequest{
+ equipment:SecondaryEquipment|undefined,operational=true,primaryAvailable=true):SwitchRequest{
  if(!operational)return {accepted:false,state:s,reason:'Operator unavailable'};
+ if(target==='primary'&&!primaryAvailable)
+  return {accepted:false,state:s,reason:'No primary firearm issued'};
  if(target==='secondary'&&!equipment?.weapon)
   return {accepted:false,state:s,reason:'No equipped secondary'};
  if(target===s.desired)return {accepted:true,state:s};
@@ -43,7 +45,9 @@ export function requestSecondarySwitch(s:SecondarySwitchState,target:WeaponHand,
  * A dropped/unissued pistol automatically returns toward primary safely.
  */
 export function advanceSecondarySwitch(s:SecondarySwitchState,dt:number,
- equipment:SecondaryEquipment|undefined,operational=true):SecondarySwitchState{
+ equipment:SecondaryEquipment|undefined,operational=true,primaryAvailable=true):SecondarySwitchState{
+ // Pistol-only callers must validate that a pistol is issued at deployment.
+ if(!primaryAvailable)return s.active==='secondary'&&s.desired==='secondary'&&s.fraction===1?s:initialSecondarySwitch(false);
  const desired=!equipment?.weapon?'primary':s.desired;
  const bounded=Number.isFinite(dt)?Math.max(0,Math.min(dt,.20)):0;
  const rate=bounded/SWITCH_SECONDS;
@@ -63,7 +67,8 @@ export function advanceSecondarySwitch(s:SecondarySwitchState,dt:number,
  * removed, in which case return to primary. This is not a new player order.
  */
 export function advanceInterruptedSecondarySwitch(s:SecondarySwitchState,dt:number,
- equipment:SecondaryEquipment|undefined,operational=true):SecondarySwitchState{
+ equipment:SecondaryEquipment|undefined,operational=true,primaryAvailable=true):SecondarySwitchState{
+ if(!primaryAvailable)return advanceSecondarySwitch(s,dt,equipment,operational,false);
  const target=equipment?.weapon?s.active:'primary';
  if(secondarySwitchSettled(s)&&s.desired===target)return s;
  return advanceSecondarySwitch(
