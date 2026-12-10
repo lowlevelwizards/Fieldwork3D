@@ -456,6 +456,12 @@ try{
    if(await headCategory.isVisible()){
     if(await headCategory.getAttribute('aria-pressed')!=='true')await headCategory.click();
     const clear=overlay.locator('[data-studio-clear-category="head"]');
+    if(mode==='campaign'){
+     // The restricted legacy Dispatch fixture cannot clear its required head issue.
+     // DSE intentionally omits an action that the campaign authority cannot perform.
+     assert.equal(await clear.count(),0,'restricted head clear must not be offered');
+     assert.equal(await saved(),before,'hidden clear changed campaign equipment');
+    }else{
     await clear.waitFor({state:'visible'});
     const issued=overlay.locator('.fw-studio-item-host [data-item-id][data-equipped="true"]').first();
     if(await issued.count()){
@@ -470,6 +476,7 @@ try{
       assert.equal(await saved(),before,mode+' category undo published draft');
       if(await menu.getAttribute('aria-expanded')==='true')await menu.click();
      }
+    }
     }
     await headCategory.click();
    }
