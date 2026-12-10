@@ -1,6 +1,6 @@
 /** Detail routes are UI only. Move the existing controls, never duplicate
  * their callbacks or mutate the campaign. Native dialog provides inert background. */
-export function focusCampaignDetail(details:HTMLDetailsElement,title?:string,presentation:'page'|'sheet'='page'){
+export function focusCampaignDetail(details:HTMLDetailsElement,title?:string,presentation:'page'|'sheet'='page',mountBody?:(body:HTMLElement)=>void){
  const summary=details.querySelector(':scope > summary');
  if(!summary)return;
  const dialog=document.createElement('dialog');
@@ -25,9 +25,10 @@ export function focusCampaignDetail(details:HTMLDetailsElement,title?:string,pre
  back.addEventListener('click',close);
  dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
  dialog.addEventListener('close',()=>{details.open=false;});
+ let mounted=false;
  details.addEventListener('toggle',()=>{
   if(details.open&&details.isConnected&&!dialog.open){
-   try{dialog.showModal();back.focus({preventScroll:true});}
+   try{if(!mounted&&mountBody){mountBody(body);mounted=true;}dialog.showModal();back.focus({preventScroll:true});}
    catch{details.open=false;}
   }else if(!details.open&&dialog.open)dialog.close();
  });
