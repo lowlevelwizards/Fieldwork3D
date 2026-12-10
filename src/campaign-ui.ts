@@ -948,7 +948,7 @@ export class CampaignScreen{
    care.append(careActions);
    if(isDispatchPilot(c)){
     const equipment=node('div','campaign-operator-equipment');
-    equipment.append(createCampaignQuickKit(c,p,this.handlers));
+    equipment.append(createCampaignQuickKit(c,p,{...this.handlers,paintAssets:()=>this.portraits.paint(this.root,c)}));
     const treatment=careActions.querySelector<HTMLButtonElement>('[aria-label="Treat '+p.callsign+'"]');
     if(treatment)equipment.append(treatment);
     care.querySelector('summary')!.textContent='PERSONNEL ACTIONS';
@@ -1016,7 +1016,7 @@ export class CampaignScreen{
    }else{
     // The same preparation projection is useful outside Dispatch, too.
     care.querySelector('summary')!.textContent='PERSONNEL ACTIONS';
-    tools.append(createCampaignQuickKit(c,p,this.handlers),actions,profile);
+    tools.append(createCampaignQuickKit(c,p,{...this.handlers,paintAssets:()=>this.portraits.paint(this.root,c)}),actions,profile);
     if(careActions.querySelector('button'))tools.append(care);
    }
    roster.append(card);

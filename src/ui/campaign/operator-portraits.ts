@@ -1,8 +1,11 @@
+import {factoryGlockRecipe} from '../../arsenal/glock-saved-builds.ts';
+import {isGlockAppearanceId} from '../../weapons/geometry/glock-family-silhouettes.ts';
+import {hasIssuedPrimary} from '../../equipment-loadouts.ts';
 import type {CampaignState,CampaignOperator} from '../../campaign-state.ts';
 import {CampaignKitPreview,type OperatorThumbnailTarget,type EquipmentThumbnailTarget} from '../../equipment-preview.ts';
 import {itemDefinition} from '../../equipment-catalog.ts';
 import {familyPreset} from '../../equipment-weapon-families.ts';
-import {initialWeaponConfiguration,readWeaponConfiguration} from '../../equipment-weapon-assemblies.ts';
+import {initialWeaponConfiguration,readWeaponConfiguration,WEAPON_ATTACHMENTS,setWeaponAttachment} from '../../equipment-weapon-assemblies.ts';
 import {studioThumbnailKey,readStudioThumbnail,rememberStudioThumbnail} from '../../studio/thumbnail-cache.ts';
 
 const targetFor=(p:CampaignOperator,full:boolean):OperatorThumbnailTarget=>({kind:'operator',...(full?{campaignFull:true as const}:{portrait:true as const}),
@@ -33,7 +36,14 @@ export function createCampaignPortraits(){
    else if(asset?.startsWith('gear:')){
     const item=itemDefinition(asset.slice(5));if(!item||item.slot==='secondary')continue;
     target={kind:'gear',slot:item.slot,itemId:item.id};
+   }else if(asset?.startsWith('sidearm:')){
+    const id=asset.slice(8);if(!isGlockAppearanceId(id))continue;
+    target={kind:'gear',slot:'primary',itemId:'primary-none',secondaryPreview:factoryGlockRecipe(id)};
+   }else if(asset?.startsWith('attachment:')){
+    const part=WEAPON_ATTACHMENTS[asset.slice(11)];if(!part||!hasIssuedPrimary(person.loadout))continue;
+    target={kind:'gear',slot:'primary',itemId:'primary-'+person.weapon,weaponConfiguration:setWeaponAttachment(person.weaponConfiguration,part.slot,part.id)};
    }else if(asset==='issued-primary'){
+    if(!hasIssuedPrimary(person.loadout))continue;
     target={kind:'gear',slot:'primary',itemId:'primary-'+person.weapon,weaponConfiguration:person.weaponConfiguration};
    }else if(asset?.startsWith('weapon:')){
     const preset=familyPreset(asset.slice(7));if(!preset)continue;

@@ -1,3 +1,6 @@
+import {createAttachmentBrowser} from './attachment-browser.ts';
+import type {WeaponAttachmentSlot} from '../../equipment-weapon-assemblies.ts';
+import {careerEquipmentAuthorization} from '../../dispatch-career-equipment.ts';
 import {gearChangeHint} from '../../campaign-gear-economy.ts';
 import {EQUIPMENT_ROLE_RECIPES,type EquipmentRoleRecipe} from '../../equipment-role-recipes.ts';
 import {quoteCampaignRoleRecipe} from '../../campaign-state.ts';
@@ -39,7 +42,8 @@ type QuickKitActions={
  serviceShield?:(id:string)=>void;
  equipShield?:(id:string,model:ShieldModel|null)=>void;
  equipNightVision?:(id:string,model:NightVisionModel|null)=>void;
- equipAttachment?:(id:string,slot:'light',partId:string,acquire:boolean)=>void;
+ equipAttachment?:(id:string,slot:WeaponAttachmentSlot,partId:string,acquire:boolean)=>void;
+ paintAssets?:()=>void;
  equipSecondary?:(id:string,model:GlockAppearanceId|null)=>void;
  setPrimaryRounds?:(id:string,total:number)=>void;
  setSecondaryRounds?:(id:string,total:number)=>void;
@@ -136,7 +140,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
     const next=equipCampaignSecondary(c,p.id,model.id,actions.carryMode);
     const disabled=model.id!==sidearmId&&next===c;
     return {value:model.id,label:model.name,disabled,
-     hint:model.id===sidearmId?'Equipped':disabled?(!mayChooseCampaignContent(c,'secondary-model',model.id)?'Not in current campaign catalog':'Requires compatible carry space'):
+     hint:model.id===sidearmId?'Equipped':disabled?(!mayChooseCampaignContent(c,'secondary-model',model.id)?careerEquipmentAuthorization(c,'secondary-model',model.id)?.reason??'Not in current campaign catalog':'Requires compatible carry space'):
       gearChangeHint(c,next)+SECONDARY_MASS_KG[model.id].toFixed(2)+' kg · '+SECONDARY_CAPACITY[model.id]+' round capacity · '+Math.min(SECONDARY_CAPACITY[model.id],c.supplies.ammo+(secondary?secondaryRoundTotal(secondary):0))+' rounds issued'};
    })],
   onChange:value=>actions.equipSecondary?.(p.id,value==='none'?null:value as GlockAppearanceId)
@@ -159,7 +163,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   field(label,fieldworkSelect({label:'Change '+(slot==='utility'?'tool':label.toLowerCase())+' for '+p.callsign,
    value:current,choices:[currentChoice],controlledLabel:true,
    choicesOnOpen:()=>{const rows=options();if(!rows.some(o=>o.value===current))rows.unshift(currentChoice);
-    return rows.map(o=>o.disabled?{...o,hint:o.hint+' · Not eligible or does not fit'}:o);},
+    return rows.map(o=>o.disabled?{...o,hint:o.hint+' · '+(careerEquipmentAuthorization(c,'equipment',o.value,slot)?.reason??'Not eligible or does not fit')}:o);},
    onChange:value=>actions.equipGear(p.id,slot,value)}));
  }
  // Illumination belongs beside the common mission equipment, not in Arsenal.
@@ -223,6 +227,12 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   }
  }
  root.append(grid);
+ if(primaryIssued&&actions.equipAttachment){
+  const accessories=node('details','campaign-kit-section');accessories.dataset.campaignDetail='kit-attachments:'+p.id;
+  accessories.append(node('summary','','EDIT EQUIPPED ATTACHMENTS'));
+  const mount=()=>{if(accessories.open&&!accessories.querySelector('.campaign-cp-attachments'))accessories.append(createAttachmentBrowser(c,p,{commit:(slot,id,buy)=>actions.equipAttachment?.(p.id,slot,id,buy),paint:actions.paintAssets}));};
+  accessories.addEventListener('toggle',mount);root.append(accessories);
+ }
  if(primaryIssued&&actions.equipAttachment&&!fittedWeaponLight(p)&&!['utility-light','utility-ir'].includes(p.loadout.slots.utility)){
   const owned=equipCampaignWeaponAttachment(c,p.id,'light','light-compact');
   const next=owned===c?purchaseAndEquipWeaponAttachment(c,p.id,'light','light-compact'):owned;

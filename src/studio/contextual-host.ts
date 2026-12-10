@@ -1,3 +1,4 @@
+import {equipCampaignWeaponAttachment,purchaseAndEquipWeaponAttachment} from '../campaign-state.ts';
 import type {StudioEntry} from './navigation.ts';
 /** Opt-in contextual Studio. Same workspace as standalone; authoritative mode state
  * is only replaced after one explicit, successful Apply. */
@@ -86,6 +87,7 @@ export function mountContextualStudio(host:HTMLElement,config:OperatorStudioBrid
  });
  const equipment=createStudioOperatorEquipment({
   inspection:true,listOperators:members,
+  attachments:mode==='campaign'?{read:()=>{const s=tx.read();return s.mode==='campaign'?s.campaign:null;},commit:(id,slot,part,buy)=>stageTransform(id,s=>{if(s.mode!=='campaign')return null;const next=buy?purchaseAndEquipWeaponAttachment(s.campaign,id,slot,part):equipCampaignWeaponAttachment(s.campaign,id,slot,part);return next===s.campaign?null:{mode:'campaign',campaign:next};})}:undefined,
   readOriginal:id=>studioModeMembers(tx.readBaseline()).find(m=>m.id===id)??null,
   resetAppearance:id=>{const original=studioModeMembers(tx.readBaseline()).find(m=>m.id===id);return !!original&&stage(id,{kind:'wardrobe',wardrobe:original.wardrobe??initialWardrobe()});},
   identity:{rename:(id,name)=>stage(id,{kind:'rename',name}),color:(id,color)=>stage(id,{kind:'color',color}),reroll:mode==='quick'?id=>stage(id,{kind:'reroll'}):undefined},
