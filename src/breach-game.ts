@@ -2117,7 +2117,8 @@ const runOrders=createOrderExecutor({
  approach,
  advanceTraversal:(a,s,dt)=>advanceMotorTraversal(a,s,dt,motorHooks),
  notify,hear,battleEvent,inSight,liveVisibility,pairedLeaves,
- movePhysicalProp,beginReload
+ movePhysicalProp,beginReload,
+ defensivePosition:(a,from,s,purpose)=>runEnemyAi.defensivePosition(a,from,s,purpose)
 });
 /** Single enemy decision port; execution continues on the existing 60 Hz clock. */
 /** Shared physical combat authority for both players and enemy AI. */

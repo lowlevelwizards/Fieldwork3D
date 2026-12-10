@@ -187,12 +187,12 @@ test('A2.5 paused planning uses only render clock for interrupted carry',()=>{
    handlingIntent:'hold',friendlyNear:true});
   const ready=snapshot(rig,'held-weapon');
   pose(rig,{seconds:fixedSeconds,idleLifeSeconds:6.016,
-   handlingIntent:'stack',friendlyNear:true});
+   handlingIntent:'stack',friendlyNear:true,friendlyAhead:true});
   const entry=snapshot(rig,'held-weapon');
   assert.ok(vecDiff(entry,ready)<1e-5,
    'first paused retarget frame must preserve visible gun');
   pose(rig,{seconds:fixedSeconds,idleLifeSeconds:6.116,
-   handlingIntent:'stack',friendlyNear:true});
+   handlingIntent:'stack',friendlyNear:true,friendlyAhead:true});
   assert.ok(vecDiff(snapshot(rig,'held-weapon'),ready)>.005,
    'the visual pose must progress while simulation seconds remain frozen');
   assert.equal(inspectOperatorPoseOutput(rig).time,fixedSeconds,

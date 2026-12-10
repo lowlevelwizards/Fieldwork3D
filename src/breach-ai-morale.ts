@@ -115,11 +115,15 @@ export function motivationResolveOffset(motivation?:AiMotivation,supported=false
   motivation==='survive'?-.065:
   motivation==='avoid-capture'?-.045:0;
 }
-export function challengeCompliance(morale:number,suppression:number,injury:number,motivation?:AiMotivation,
- identity?:Pick<NpcIdentity,'composure'>,context:MoraleContext={},personality:Temperament='guard'):boolean{
+export function challengeResolve(morale:number,suppression:number,injury:number,motivation?:AiMotivation,
+ identity?:Pick<NpcIdentity,'composure'>,context:MoraleContext={},personality:Temperament='guard'):Resolve{
  return moraleResponse(morale,suppression,injury,personality,{...context,
    motivation:motivation??context.motivation,identity:context.identity??identity,
-   commanded:true})==='surrender';
+   commanded:true});
+}
+export function challengeCompliance(morale:number,suppression:number,injury:number,motivation?:AiMotivation,
+ identity?:Pick<NpcIdentity,'composure'>,context:MoraleContext={},personality:Temperament='guard'):boolean{
+ return challengeResolve(morale,suppression,injury,motivation,identity,context,personality)==='surrender';
 }
 /** Cheap group-scoped candidate index. It retains iteration order and
  * references to live actors rather than caching changing health or positions. */

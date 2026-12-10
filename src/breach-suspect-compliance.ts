@@ -5,7 +5,7 @@
 import type {Session,TeamActor} from './breach-game.ts';
 import type {BattleEvent} from './breach-combat.ts';
 import {releaseSuspectHeldFirearm} from './breach-suspect-weapons.ts';
-import {challengeCompliance,countNearbyEnemyAllies,countRecentlySeenThreats,type MoraleContext} from './breach-ai-morale.ts';
+import {challengeResolve,countNearbyEnemyAllies,countRecentlySeenThreats,type MoraleContext} from './breach-ai-morale.ts';
 import {confirmedSight} from './breach-visual-perception.ts';
 import {activeCombatant} from './breach-suspect-operational-state.ts';
 import {angleDifference,targetAngle} from './breach-plan.ts';
@@ -65,7 +65,7 @@ export function suspectMoraleContext(s:Session,target:TeamActor,
 }
 export function challengeSuspectDecision(target:Pick<TeamActor,
  'health'|'surrendered'|'morale'|'suppression'|'injuryStage'|
- 'lastChallengeAt'>&Partial<Pick<TeamActor,'npcIdentity'|'encounterGroupId'|'personality'>>,now:number,context:MoraleContext={}):'ineligible'|'cooldown'|'surrender'|'refuse'{
+ 'lastChallengeAt'>&Partial<Pick<TeamActor,'npcIdentity'|'encounterGroupId'|'personality'|'encounterReactionUntil'>>,now:number,context:MoraleContext={}):'ineligible'|'cooldown'|'surrender'|'withdraw'|'hesitate'|'refuse'{
  if(target.health<=0||target.surrendered)return 'ineligible';
  if(target.lastChallengeAt!==undefined&&
     now-target.lastChallengeAt<SUSPECT_CHALLENGE_COOLDOWN)return 'cooldown';
@@ -73,9 +73,15 @@ export function challengeSuspectDecision(target:Pick<TeamActor,
  // already uncertain suspect should be willing to surrender without first
  // being shot or heavily suppressed. Decisions remain deterministic and
  // use only the existing morale/pressure state, never a per-tick reroll.
- return challengeCompliance(target.morale,target.suppression,target.injuryStage,
+ const resolve=challengeResolve(target.morale,target.suppression,target.injuryStage,
    target.encounterGroupId?target.npcIdentity?.motivation:undefined,
-   target.encounterGroupId?target.npcIdentity:undefined,context,target.personality??'guard')?'surrender':'refuse';
+   target.encounterGroupId?target.npcIdentity:undefined,context,target.personality??'guard');
+ if(resolve!=='hold')return resolve;
+ // Report an existing finite encounter reaction, never create or restart a
+ // second timer that could hold an active hostile indefinitely.
+ if(context.surprised&&Number.isFinite(target.encounterReactionUntil)&&
+    (target.encounterReactionUntil??0)>now)return 'hesitate';
+ return 'refuse';
 }
 export function commitSuspectSurrender(
  s:Session,target:TeamActor,
