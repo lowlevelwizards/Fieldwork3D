@@ -280,11 +280,11 @@ function resumeSlot(slot:CampaignSlot){
   'Could not open the selected campaign. Existing saves were not changed.');
 }
 /** Only acknowledge a campaign action when authoritative state actually changed. */
-async function applyPaidGearAction(change:(current:CampaignState)=>CampaignState,message:string){
+async function applyPaidGearAction(change:(current:CampaignState)=>CampaignState,message:string,stockPurchase=false){
  const before=model.campaign;if(!before)return;
  const next=change(before);if(next===before)return;
  const cost=Math.max(0,before.funds-next.funds);
- if(cost&&before.equipmentEconomy&&!await confirmFieldworkAction({title:'Confirm equipment acquisition',message:cost+' CR · Owned equipment will be retained in HQ when returned.',confirmLabel:'BUY & EQUIP'}))return;
+ if(cost&&before.equipmentEconomy&&!await confirmFieldworkAction({title:stockPurchase?'Confirm stock purchase':'Confirm equipment acquisition',message:cost+(stockPurchase?' CR · Added to HQ inventory.':' CR · Owned equipment will be retained in HQ when returned.'),confirmLabel:stockPurchase?'PURCHASE':'BUY & EQUIP'}))return;
  if(model.campaign!==before)return;
  applyVisibleCampaignAction(()=>next,message+(cost?' · '+cost+' CR':''));
 }
@@ -486,7 +486,7 @@ const campaignScreen=new CampaignScreen({
   c=>assignOperatorToSlot(c,slot,id),'Deployment squad updated'),
  removeDeploymentMember:id=>applyVisibleCampaignAction(c=>removeDeploymentMember(c,id),'Operator returned to reserve'),
  enableGearEconomy:()=>applyVisibleCampaignAction(enableCampaignGearEconomy,'Equipment ownership enabled · current issue retained'),
- buyGearStock:id=>applyPaidGearAction(c=>buyCampaignGearStock(c,id),'Equipment added to HQ stock'),
+ buyGearStock:id=>applyPaidGearAction(c=>buyCampaignGearStock(c,id),'Equipment added to HQ stock',true),
  buyCatalogWeapon:(presetId)=>applyVisibleCampaignAction(
   c=>buyCatalogWeapon(c,presetId),(familyPreset(presetId)?.name??'Weapon')+' added to armory'),
  purchaseEquipCatalogWeapon:(id,presetId)=>applyVisibleCampaignAction(c=>purchaseAndEquipCatalogWeapon(c,id,presetId),'Weapon purchased and issued · refill ammunition'),
