@@ -2123,7 +2123,7 @@ const runOrders=createOrderExecutor({
 /** Single enemy decision port; execution continues on the existing 60 Hz clock. */
 /** Shared physical combat authority for both players and enemy AI. */
 const runCombat=createCombatFiringPipeline({
- team,enemies,inSight,isSeen,liveVisibility,unobstructed,
+ team,enemies,inSight,isSeen,isDetected,liveVisibility,unobstructed,
  beginReload,advanceReload,notify,hear,battleEvent
 });
 const runEnemyAi=createEnemyDecisionController({
