@@ -26,6 +26,10 @@ export function chooseHostileBudget(site:Site,context:EncounterContext,
  const minimum=hostileMinimumForContract({
    mission:context.mission??'clear',premise,risk
  });
+ // The case constraint cannot override mandatory objective population.
+ const limit=Number.isInteger(context.hostileLimit)&&context.hostileLimit!>=0?
+  Math.max(minimum,Math.min(12,context.hostileLimit!)):12;
+ const bounded=(n:number)=>Math.min(limit,n);
  // Only a small, seeded subset of genuinely quiet low-risk non-capture
  // missions may have no armed defenders. Everyone else retains the existing
  // encounter budget, bounded by the mission's explicit hard minimum.
@@ -35,10 +39,10 @@ export function chooseHostileBudget(site:Site,context:EncounterContext,
    // Empty sites are a deliberate scenario, not an accidental consequence
    // of a negative low-occupancy average and random round-to-zero.
    const sampled=Math.max(1,Math.min(12,Math.round(mean+variation)));
-   return context.presence==='light'?Math.max(1,Math.round(sampled*.6)):
-     context.presence==='heavy'?Math.min(12,Math.round(sampled*1.4)+1):sampled;
+   return bounded(context.presence==='light'?Math.max(1,Math.round(sampled*.6)):
+     context.presence==='heavy'?Math.min(12,Math.round(sampled*1.4)+1):sampled);
  }
  const sampled=Math.max(minimum,Math.min(12,Math.round(mean+variation)));
- return context.presence==='light'?Math.max(minimum,Math.round(sampled*.6)):
-   context.presence==='heavy'?Math.min(12,Math.round(sampled*1.4)+1):sampled;
+ return bounded(context.presence==='light'?Math.max(minimum,Math.round(sampled*.6)):
+   context.presence==='heavy'?Math.min(12,Math.round(sampled*1.4)+1):sampled);
 }

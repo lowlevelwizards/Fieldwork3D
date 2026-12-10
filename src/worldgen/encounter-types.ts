@@ -23,6 +23,8 @@ export type EncounterContext = {
   campaignPressure?:'heightened';
   /** Quick Play adjusts population only, not AI intelligence or accuracy. */
   presence?:'light'|'typical'|'heavy';
+  /** Explicit generated-case constraint; absent preserves existing encounters. */
+  hostileLimit?:number;
   /** Ambient bystanders are separate from mandatory rescue objectives. */
   civilianPolicy?:'scenario'|'on'|'off';
   /** Future inspector override; the default always derives from identity. */

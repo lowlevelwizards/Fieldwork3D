@@ -19,6 +19,8 @@ export type EquipmentDefinition={
 /** Design-time catalog. Slots are intentionally broad: later builds attach
  * physical pouches, ownership instances, armor regions and real tool actions. */
 export const EQUIPMENT_CATALOG:Readonly<Record<string,EquipmentDefinition>>={
+ // Internal explicit absence; legacy primary pickers do not offer it yet.
+ 'primary-none':{id:'primary-none',name:'No Long Gun',category:'weapon',slot:'primary',massKg:0,bulk:0,description:'No primary firearm issued.'},
  'primary-carbine':{id:'primary-carbine',name:'Service Carbine',category:'weapon',slot:'primary',
   massKg:3.15,bulk:3,weapon:'carbine',description:'Versatile general-purpose primary.'},
  'primary-smg':{id:'primary-smg',name:'Compact SMG',category:'weapon',slot:'primary',
@@ -128,7 +130,7 @@ export const DEFAULT_EQUIPMENT:Readonly<Record<Exclude<EquipmentSlot,'secondary'
 };
 export const itemDefinition=(id:string):EquipmentDefinition|undefined=>EQUIPMENT_CATALOG[id];
 export const itemsForSlot=(slot:EquipmentSlot):EquipmentDefinition[]=>
- Object.values(EQUIPMENT_CATALOG).filter(item=>item.slot===slot);
+ Object.values(EQUIPMENT_CATALOG).filter(item=>item.slot===slot&&item.id!=='primary-none');
 export const validEquipmentChoice=(slot:EquipmentSlot,id:string)=>
  EQUIPMENT_CATALOG[id]?.slot===slot;
 export const equipmentMass=(ids:readonly string[]):number=>ids.reduce((sum,id)=>
