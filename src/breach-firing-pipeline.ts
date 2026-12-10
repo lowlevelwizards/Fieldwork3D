@@ -36,6 +36,7 @@ import {WEAPONS} from './breach-combat.ts';
 import {aimHeight,effectiveAimHeight} from './breach-cover-height.ts';
 import {assessFireLane,assessFriendlyLane,fireLaneReachable} from './breach-fire-safety.ts';
 import {selectFireableContact} from './breach-target-selection.ts';
+import {detectedSight,confirmedSight} from './breach-visual-perception.ts';
 import {activeCombatant} from './breach-suspect-operational-state.ts';
 import {acquisitionSeconds} from './breach-firing-cadence.ts';
 
@@ -74,6 +75,8 @@ export type CombatFiringPorts={
  enemies:(session:Session)=>TeamActor[];
  inSight:(observer:TeamActor,target:TeamActor,session:Session)=>boolean;
  isSeen:(session:Session,target:TeamActor)=>boolean;
+ isDetected?:(session:Session,target:TeamActor)=>boolean;
+ personDetected?:(observer:TeamActor,target:TeamActor,session:Session)=>boolean;
  liveVisibility:(session:Session,point:Pt)=>boolean;
  unobstructed:(a:Pt,b:Pt,session:Session,lowBlocks:boolean)=>boolean;
  beginReload:(session:Session,actor:TeamActor)=>unknown;
@@ -91,7 +94,7 @@ const angle=(a:Pt,b:Pt)=>targetAngle(a,b);
  * all mutations, deterministic RNG consumption and physically verified hits.
  */
 export function createCombatFiringPipeline(ports:CombatFiringPorts){
- const {team,enemies,inSight,isSeen,liveVisibility,unobstructed,
+ const {team,enemies,inSight,isSeen,isDetected,personDetected,liveVisibility,unobstructed,
   beginReload,advanceReload,notify,hear,battleEvent}=ports;
 function random(s:Session){
   s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;
@@ -103,7 +106,7 @@ function random(s:Session){
   shatterStruckDoorGlass,shatterStruckWindows,damageStruckCoverings}=shotEnvironment;
 /** One physically authoritative shot resolver for this game session. */
  const {commitShot}=createShotResolver({
-  team,enemies,isSeen,liveVisibility,hear,notify,battleEvent,random,
+  team,enemies,isSeen,isDetected,liveVisibility,hear,notify,battleEvent,random,
   observedCivilianFireLane,civilianShotWithheld,requestClearFireStep,
   ...shotEnvironment
  });
@@ -484,6 +487,17 @@ function settlePassiveAim(a:TeamActor,dt:number):void{
  a.aim+=Math.max(-step,Math.min(step,ready-a.aim));
 }
 function fire(s:Session,a:TeamActor,dt:number){
+  const status=(label:string)=>{if(a.side==='blue'){
+    const old=a.engagementStatus;
+    if(old&&old.label===label)old.at=s.seconds;
+    else a.engagementStatus={at:s.seconds,label};
+  }};
+  status(a.health<=0?'DOWN':a.firePolicy==='hold'?'HOLD FIRE':
+    a.secondaryReload||a.reload>0?'RELOADING':
+    a.carryingId||a.transportContact||a.treatmentActive?'HANDS OCCUPIED':
+    a.traversal||a.squeeze?'MOVEMENT RESTRICTED':
+    a.pace==='run'?'RUNNING':a.flashUntil>s.seconds?'DISORIENTED':
+    a.aimInstruction?'WATCHING':'SCANNING');
   // Interrupted authored pistol reloads cannot resume when their order
   // was canceled or a new plan replaced it; completed insertion is final.
   // The explicit live reload button and an empty-gun emergency share one
@@ -545,9 +559,9 @@ function fire(s:Session,a:TeamActor,dt:number){
     a.secondarySwitch.fraction>=1?
     a.equipment?.secondary:undefined;
   const sidearm=!!sidearmKit?.weapon;
-   if(!hasIssuedPrimary(a.equipment)&&!sidearm){a.aim=0;a.aimSideTarget=0;return;}
+   if(!hasIssuedPrimary(a.equipment)&&!sidearm){status(a.secondarySwitch?.desired==='secondary'?'DRAWING':a.equipment?.secondary?.weapon?'HOLSTERED':'UNARMED');a.aim=0;a.aimSideTarget=0;return;}
   if(a.plan[0]?.interaction==='shield-control'||!shieldAllowsTask(a.shieldState,sidearm?'sidearm':'primary')){a.aim=0;a.aimSideTarget=0;return;}
-  if(hasGroundedPrimary(a)&&!sidearm){a.aim=0;a.aimSideTarget=0;return;}
+  if(hasGroundedPrimary(a)&&!sidearm){status('WEAPON GROUNDED');a.aim=0;a.aimSideTarget=0;return;}
   // During any incomplete transfer, never fire an invisible rifle or an
   // unheld pistol. A completed draw now follows the SAME firing pipeline.
   if(((a.secondarySwitch?.fraction??0)>0||
@@ -558,6 +572,7 @@ function fire(s:Session,a:TeamActor,dt:number){
     a.aimSideTarget=0;a.aimSideOffset=0;
     if(a.secondaryReload)return;
     if(!sidearmKit?.loadedRounds){
+       status('EMPTY');
       // Emergency auto-reload uses only real accessible issued spares.
       // A separately authored RELOAD still owns its own fixed-step timer.
       if(shieldAllowsTask(a.shieldState,'reload')&&a.plan[0]?.kind!=='reload'&&a.health>0&&!a.surrendered&&
@@ -591,6 +606,7 @@ function fire(s:Session,a:TeamActor,dt:number){
   // its emergency reload as soon as both hands are available.
   if(a.reload>0){advanceReload(s,a,dt);return;}
   if(!sidearm&&a.magazine<=0){
+     status('EMPTY');
     if(a.reserve>0&&!a.traversal&&!a.squeeze&&!a.carryingId&&
        !a.treatmentActive&&a.plan[0]?.kind!=='treat')beginReload(s,a);
     return; // No shots, including after the last reserve magazine is spent.
@@ -655,17 +671,32 @@ function fire(s:Session,a:TeamActor,dt:number){
   const challenging=a.side==='blue'&&a.plan[0]?.interaction==='challenge-suspect';
   const defensive=a.side==='blue'&&a.firePolicy==='return';
   const confirmedPermission=(enemy:TeamActor)=>defensiveContactEvidence(s.seconds,a,enemy);
-  for(const enemy of enemiesOf){
+  let identifying=false,policyWithheld=false,sectorWithheld=false;
+   for(const enemy of enemiesOf){
     if(!activeCombatant(enemy))continue;
     const sectorAllowed=attention===null||Math.abs(angleDifference(attention,angle(a.p,enemy.p)))<.65;
-    if(!sectorAllowed&&!defensive&&!challenging)continue;
-    if(!inSight(a,enemy,s))continue;
+    const progress=a.awareness.visualProgress[enemy.id]??0;
+    if(!sectorAllowed&&!defensive&&!challenging&&
+       !(s.manualCloseout&&a.side==='blue'&&a.firePolicy==='engage'&&confirmedPermission(enemy))){
+      if(a.side==='blue'&&confirmedSight(progress)&&inSight(a,enemy,s))sectorWithheld=true;
+      continue;
+    }
+    if(!inSight(a,enemy,s)){
+      if(a.side==='blue'&&detectedSight(progress)&&personDetected?.(a,enemy,s))identifying=true;
+      continue;
+    }
     // ENGAGE explicitly opts into ordinary simulated contact engagement.
     // Only defensive policy (or legacy non-ENGAGE challenge) needs incident evidence.
-    if((defensive||challenging&&a.firePolicy!=='engage')&&!confirmedPermission(enemy))continue;
+    if((defensive||challenging&&a.firePolicy!=='engage')&&!confirmedPermission(enemy)){policyWithheld=true;continue;}
     visible.push(enemy);
   }
-  // A spoken order retains presentation ownership without an eligible contact.
+  if(!visible.length){
+     if(identifying)status('IDENTIFYING');
+     else if(policyWithheld)status('FIRE WITHHELD');
+     else if(sectorWithheld)status('WATCH SECTOR');
+     else if(a.targetId&&a.awareness.contacts[a.targetId]?.lastSeenAt!=null)status('CONTACT LOST');
+   }
+   // A spoken order retains presentation ownership without an eligible contact.
   // It cannot reimpose RETURN FIRE on an explicitly ENGAGE operator.
   if(challenging&&!visible.length){
     a.targetId=null;settlePassiveAim(a,dt);settlePassiveBearing(a,dt);return;
@@ -768,6 +799,7 @@ function fire(s:Session,a:TeamActor,dt:number){
       dt*profile.turnSpeed*mods.turn);
     return;
   }
+  status('AIMING');
   // A different confirmed target takes priority over an old footstep.
   if(correctionContactChanged(a,target.id))cancelFireCorrection(a);
   // A3.2: only a confirmed visible contact may trigger a bounded physical
@@ -903,6 +935,7 @@ function fire(s:Session,a:TeamActor,dt:number){
   const mode=urgentFireMode(readyMode(range,a.aim,sidearm?'smg':a.weapon),
     a.aim,muzzle,desiredYaw);
   if(!mode){
+    if(muzzle.blocked)status('OBSTRUCTED · '+muzzle.blocker.toUpperCase());
     if(muzzle.blocked)requestClearFireStep(s,a,target,
       muzzle.blocker==='friendly'?'friendly':'muzzle');
     return;
@@ -914,9 +947,12 @@ function fire(s:Session,a:TeamActor,dt:number){
   if(Math.abs(Math.atan2(Math.sin(desiredYaw-a.weaponYaw),
     Math.cos(desiredYaw-a.weaponYaw)))>.38)return;
   a.fireMode=mode;
-  commitShot(s,a,target,{mode,range,moving,mods,weapon,profile,
+  const shotsBefore=a.shots;
+   commitShot(s,a,target,{mode,range,moving,mods,weapon,profile,
     secondaryWeapon:sidearmKit?.weapon??undefined,
     preflight:shotPreflight});
+   if(a.shots>shotsBefore)status('ENGAGING');
+   else if(a.lastFireBlock!=='clear')status(a.lastFireBlock==='friendly'?'FIRE WITHHELD':'OBSTRUCTED · '+a.lastFireBlock.toUpperCase());
 }
 
  return {fire,requestClearFireStep};

@@ -548,14 +548,19 @@ export function createTacticalHudController(
         replaying?'replay':'debrief',
       down:!a||a.health<=0
     });
-    writeDomHidden(stateLine,!status.visible);
-    writeDomText(stateLine,status.label);
+    const engagement=a?.engagementStatus;
+    const showEngagement=!replaying&&state.started&&id===selected&&!!a&&a.health>0&&
+      !!engagement&&state.seconds-engagement.at>=0&&state.seconds-engagement.at<=.25&&
+      (execution?.kind==='idle'||execution?.kind==='complete'||execution?.kind==='holding');
+    writeDomHidden(stateLine,!status.visible&&!showEngagement);
+    writeDomText(stateLine,showEngagement?engagement.label:status.label);
     const executionKind=execution?.kind??'idle';
     if(stateLine.dataset.kind!==executionKind)stateLine.dataset.kind=executionKind;
     if(stateLine.dataset.priority!==status.priority)stateLine.dataset.priority=status.priority;
-    if(button.dataset.executionVisible!==String(status.visible))
-      button.dataset.executionVisible=String(status.visible);
-    writeDomTitle(stateLine,execution?.waitingFor?
+    const executionVisible=status.visible||showEngagement;
+    if(button.dataset.executionVisible!==String(executionVisible))
+      button.dataset.executionVisible=String(executionVisible);
+    writeDomTitle(stateLine,showEngagement?engagement.label:execution?.waitingFor?
       status.detail+' · WAITING FOR '+execution.waitingFor.toUpperCase():
       status.detail);
     if(execution?.progress!==undefined){

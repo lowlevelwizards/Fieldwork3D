@@ -66,6 +66,7 @@ export type ShotResolverPorts=ReturnType<typeof createShotEnvironmentCommitter> 
  team:(s:Session)=>TeamActor[];
  enemies:(s:Session)=>TeamActor[];
  isSeen:(s:Session,a:TeamActor)=>boolean;
+ isDetected?:(s:Session,a:TeamActor)=>boolean;
  liveVisibility:(s:Session,p:Pt)=>boolean;
  hear:(s:Session,p:Pt,radius:number,kind:string)=>void;
  notify:(s:Session,message:string)=>void;
@@ -82,7 +83,7 @@ const clone=(p:Pt):Pt=>({...p});
 const clamp=(x:number,a:number,b:number)=>Math.max(a,Math.min(b,x));
 
 export function createShotResolver(ports:ShotResolverPorts){
- const {team,enemies,isSeen,liveVisibility,hear,notify,battleEvent,random,
+ const {team,enemies,isSeen,isDetected,liveVisibility,hear,notify,battleEvent,random,
   observedCivilianFireLane,civilianShotWithheld,requestClearFireStep,
   emitMaterialEvents,damageStruckCover,shatterStruckDoorGlass,
   shatterStruckWindows,damageStruckCoverings}=ports;
@@ -358,7 +359,7 @@ export function createShotResolver(ports:ShotResolverPorts){
     s.known.set(a.id,{p:{
       x:a.p.x+(random(s)-.5)*58,y:a.p.y+(random(s)-.5)*58,
     },at:s.seconds,status:'heard'});
-    notify(s,'UNSEEN GUNFIRE');
+    notify(s,isDetected?.(s,a)?'GUNFIRE · CONTACT NOT IDENTIFIED':'UNSEEN GUNFIRE');
   }
   if(civilianHit){
     const harm=applyCivilianBulletHit(civilianHit.actor,s.seconds,shotId);

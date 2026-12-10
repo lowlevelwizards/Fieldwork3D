@@ -331,6 +331,8 @@ export type TeamActor=Operator & {
   lastEnemyDoorResponseAt?:number;
   enemyDoorReaction?:{doorId:string;kind:'brace'|'area';until:number;point:Pt};
   lastLaneWarnAt:number;lastFireBlock:FireBlock;
+  /** Current fixed-step presentation result; optional in legacy saves. */
+  engagementStatus?:{at:number;label:string};
   /** Transient, collision-checked gun-clearance recovery; not a PlanNode. */
   fireRetreatTarget:Pt|null;fireRetreatUntil:number;lastFireRetreatAt:number;
   fireRetreatReason?:string|null;
@@ -2123,7 +2125,7 @@ const runOrders=createOrderExecutor({
 /** Single enemy decision port; execution continues on the existing 60 Hz clock. */
 /** Shared physical combat authority for both players and enemy AI. */
 const runCombat=createCombatFiringPipeline({
- team,enemies,inSight,isSeen,liveVisibility,unobstructed,
+ team,enemies,inSight,isSeen,isDetected,personDetected,liveVisibility,unobstructed,
  beginReload,advanceReload,notify,hear,battleEvent
 });
 const runEnemyAi=createEnemyDecisionController({

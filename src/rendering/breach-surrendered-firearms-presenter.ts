@@ -3,6 +3,7 @@
  * Disclosure is supplied by the caller, not by this presenter or hidden AI.
  */
 import * as THREE from 'three';
+import {applyLocalIllumination} from './breach-local-illumination.ts';
 import type {DroppedFirearm} from '../breach-suspect-weapons.ts';
 import {buildWeaponSilhouette,clearWeaponSilhouette}
  from '../breach-weapon-geometry.ts';
@@ -39,6 +40,7 @@ export class SurrenderedFirearmsPresenter{
   }
   model.rotation.x=Math.PI/2;
   model.scale.setScalar(item.secondaryWeapon?.65:.68);
+  applyLocalIllumination(model);
   root.add(model);
   const evidence=new THREE.Group();
   evidence.name='secured-evidence-marker';

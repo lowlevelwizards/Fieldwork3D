@@ -3,7 +3,7 @@
  * contract; contact belief is never inferred from presentation fog.
  */
 import {angleDifference,length,targetAngle} from './breach-plan.ts';
-import {visualGain,advanceSight,identificationRate} from './breach-visual-perception.ts';
+import {visualGain,advanceSight,identificationRate,dispatchRecognition} from './breach-visual-perception.ts';
 import {actorLightingLevels,observerLightVisibilityGain,roomAwarePerception,nightVisionLightingLevel} from './equipment-sight-lighting.ts';
 import {issuedNightVision} from './equipment-loadouts.ts';
 import {nvgOperational} from './equipment-night-vision.ts';
@@ -42,8 +42,17 @@ export function advanceActorSightProgress(s:Session,dt:number,geometricallyVisib
     (observer.side==='red'?perceptualReadiness(
       observer.encounterReadiness??'attentive'):1):0;
    const old=observer.awareness.visualProgress[subject.id]??0;
-   observer.awareness.visualProgress[subject.id]=advanceSight(
-    old,dt,signal,visible,visible?identificationRate(range)*(perception?.recognition??1):1);
+   const rate=visible?identificationRate(range)*(perception?.recognition??1):1;
+   const belief=s.manualCloseout&&visible?observer.awareness.contacts?.[subject.id]:undefined;
+   const knownRecently=visible&&belief?.lastSeenAt!=null&&
+    belief.lastSeenAt<=s.seconds&&s.seconds-belief.lastSeenAt<=2&&belief.confidence>.5;
+   // A shot in current direct view is a game visual cue. Never use a
+   // hidden shooter's coordinates or a teammate's recognition.
+   const witnessedShot=visible&&subject.lastShotAt>=0&&subject.lastShotAt<=s.seconds&&
+    s.seconds-subject.lastShotAt<=.24;
+   observer.awareness.visualProgress[subject.id]=s.manualCloseout?
+    dispatchRecognition(old,dt,signal,visible,rate,knownRecently,witnessedShot):
+    advanceSight(old,dt,signal,visible,rate);
   }
  }
 }

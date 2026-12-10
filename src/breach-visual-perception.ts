@@ -44,3 +44,14 @@ export const detectedSight=(progress:number)=>
  progress>=SIGHT_DETECTION_THRESHOLD;
 /** Positive identification and engagement evidence. */
 export const confirmedSight=(progress:number)=>progress>=.999;
+
+/** CIR: recognition is observer-local. A remembered contact accelerates
+ * reacquisition only while current geometry is valid. A witnessed flash
+ * is a short visual cue, not a wall-penetrating audio target. */
+export function dispatchRecognition(previous:number,dt:number,gain:number,visible:boolean,
+ recognition:number,knownRecently:boolean,witnessedShot:boolean):number{
+ if(!visible)return 0;
+ const seed=knownRecently?Math.max(previous,.76):previous;
+ const progress=advanceSight(seed,dt,gain,true,recognition);
+ return witnessedShot?Math.min(1,Math.max(progress,previous+dt*8)):progress;
+}

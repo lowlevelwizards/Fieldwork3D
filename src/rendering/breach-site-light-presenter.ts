@@ -37,6 +37,7 @@ export class SiteFixtureLightingPresenter{
  private lastIntelMode='';
  private lastOmniscient=false;
  private lastPersonal=false;
+ private lastLocalLighting=false;
  private lastEvidence:ReadonlySet<string>|null=null;
  private readonly descriptors:DisplayHead[]=[];
  constructor(scene:THREE.Scene){
@@ -82,18 +83,19 @@ export class SiteFixtureLightingPresenter{
   * evidence, never a newly calculated current-time LOS result.
   */
  update(s:Session,omniscient:boolean,personal:boolean,
-  evidence:ReadonlySet<string>|null):void{
+  evidence:ReadonlySet<string>|null,localLighting=false):void{
   const visuals=fixtureLightingVisuals(s);
   const visualsChanged=visuals!==this.lastVisuals;
   if(!visualsChanged&&this.lastSession===s&&
    this.lastSeenRevision===s.seenGroundRevision&&
    this.lastIntelMode===s.intel.mode&&
    this.lastOmniscient===omniscient&&this.lastPersonal===personal&&
+   this.lastLocalLighting===localLighting&&
    this.lastEvidence===evidence)return;
   this.lastVisuals=visuals;this.lastSession=s;
   this.lastSeenRevision=s.seenGroundRevision;
   this.lastIntelMode=s.intel.mode;this.lastOmniscient=omniscient;
-  this.lastPersonal=personal;this.lastEvidence=evidence;
+  this.lastPersonal=personal;this.lastLocalLighting=localLighting;this.lastEvidence=evidence;
   if(visualsChanged){
    this.descriptors.length=0;
    for(const f of visuals.fixtures)this.descriptors.push(detailAt(f));
@@ -101,7 +103,7 @@ export class SiteFixtureLightingPresenter{
   const positions=this.geometry.getAttribute('position') as THREE.BufferAttribute;
   const colors=this.geometry.getAttribute('color') as THREE.BufferAttribute;
   let vertex=0,headIndex=0;
-  const shade=roomAwareLighting(s)?roomShadeOpacity(s.lightingMode):0;
+  const shade=!localLighting&&roomAwareLighting(s)?roomShadeOpacity(s.lightingMode):0;
   const shadePositions=this.shadeGeometry.getAttribute('position') as THREE.BufferAttribute;
   let shadeVertex=0;
   // Same architectural disclosure; no hidden fixture or power inference.
@@ -148,9 +150,11 @@ export class SiteFixtureLightingPresenter{
      y:center.y+(a.y-center.y)*.38};
     const nearB={x:center.x+(b.x-center.x)*.38,
      y:center.y+(b.y-center.y)*.38};
-    write(center,1.35);write(nearA,.44);write(nearB,.44);
-    write(nearA,.44);write(a,0);write(b,0);
-    write(nearA,.44);write(b,0);write(nearB,.44);
+    if(!localLighting){
+     write(center,1.35);write(nearA,.44);write(nearB,.44);
+     write(nearA,.44);write(a,0);write(b,0);
+     write(nearA,.44);write(b,0);write(nearB,.44);
+    }
     // Small source-centered glow in the existing additive draw, not an
     // image-wide blur or an extra per-light render pass. Respect head disclosure.
     if(f.kind!=='daylight'){
