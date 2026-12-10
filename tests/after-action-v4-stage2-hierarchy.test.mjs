@@ -196,3 +196,17 @@ test('V4-2: stage 1 replay return and continuation endpoints remain in shell',()
  assert.match(ui,/s\.operatorRecordOpen=context\.operatorRecordOpen/);
  assert.match(ui,/port\.setReturn\(origin\)/);
 });
+
+test('Release E actual squad counts drive debrief card layout without losing any record',()=>withDocument(()=>{
+ const original=buildAfterActionReport(rec());
+ for(const count of [1,2,3,4,6,8]){
+  const operators=Array.from({length:count},(_,i)=>({...original.operators[i%original.operators.length],id:'operator-'+i,name:'Operator '+i,rank:i+1}));
+  const root=renderSquadView({...original,operators},null,null,()=>{},()=>{});
+  assert.equal(root.getAttribute('data-squad-count'),String(count));
+  assert.match(root.getAttribute('style'),new RegExp('--fw-debrief-squad-count:'+count+'$'));
+  assert.equal(descendants(root,'fw-v4-rank-row').length,count);
+  assert.equal(descendants(root,'fw-v7-operator-dot').length,count);
+  assert.equal(descendants(root,'fw-v4-squad-model').length,1);
+  assert.equal(root.className.split(' ').includes('fw-v7-large-squad'),count>4);
+ }
+}));
