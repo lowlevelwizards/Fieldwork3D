@@ -1,4 +1,4 @@
-import type {CampaignState,Contract} from '../../campaign-state.ts';
+import type {CampaignState} from '../../campaign-state.ts';
 import {campaignIntelBalance} from '../../campaign-state.ts';
 import {calendarProjection} from '../../dispatch-response-calendar.ts';
 import {campaignIncidentView} from '../../dispatch-incident-view.ts';
