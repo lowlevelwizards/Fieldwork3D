@@ -13,6 +13,7 @@ import type {SecondaryEquipment,SecondaryMagazineLocation}
  from './secondary-equipment.ts';
 import type {SecondaryTimedReload} from './secondary-timed-reload.ts';
 import type {Anchor3} from './breach-anatomy.ts';
+import {HELD_GLOCK_SCALE} from './secondary-shot-geometry.ts';
 
 type Mounted={signature:string;root:THREE.Group;ownedRoots:THREE.Group[];
  holster:THREE.Group;cradle:THREE.Group;
@@ -246,10 +247,11 @@ export function presentSecondaryDraw(hip:THREE.Group,
  }
  const weight=operational&&Number.isFinite(fraction)?
   Math.max(0,Math.min(1,fraction)):0;
- // No gameplay transform changes: only the Operator Lab passes labScale.
- // Retain the authentic authored grip pivot across sizes and draw states.
- const scale=labScale!==undefined&&Number.isFinite(labScale)?
-  Math.max(.37,Math.min(.8,labScale)):.37;
+ // Preserve holster fit while making the drawn miniature legible. The
+ // fully drawn scale is shared with the simulation's muzzle projection.
+ const drawnScale=labScale!==undefined&&Number.isFinite(labScale)?
+  Math.max(.37,Math.min(.8,labScale)):HELD_GLOCK_SCALE;
+ const scale=labScale!==undefined?drawnScale:.37+(drawnScale-.37)*weight;
  if(mount.cradle.scale.x!==scale)mount.cradle.scale.setScalar(scale);
  if(weight===0){
   mount.cradle.position.copy(mount.stowedPosition);
@@ -278,7 +280,7 @@ export function presentSecondaryDraw(hip:THREE.Group,
   targetWorldRotation.multiply(mount.labPitchRotation.setFromAxisAngle(
    LAB_PITCH_AXIS,Math.max(-.9,Math.min(.9,labPitch))));
  // Only the Lab corrects from the art's holster pivot to the *trigger
- // grip*; live issued pistols retain their authoritative .37 shot origin.
+ // grip*; live issued pistols retain their shared shot-origin pivot.
  const worldPivot=mount.targetLocal.copy(gripWorld);
  if(labPrimaryFromPivot&&labScale!==undefined){
   mount.labGripOffset.set(labPrimaryFromPivot.x,labPrimaryFromPivot.y,

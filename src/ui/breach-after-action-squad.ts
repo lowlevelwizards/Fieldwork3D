@@ -239,6 +239,7 @@ export function renderSquadView(report:AfterActionReport,
  const content=el('div','fw-v4-squad-content');
  const roster=el('nav','fw-v3-roster fw-v4-rank-list');
  roster.setAttribute('aria-label','Open operator records in contribution order');
+ roster.setAttribute('style','--fw-v7-roster-count:'+operators.length);
  const selected=operators.find(op=>op.id===selectedId)??null;
  if(selected)section.classList.add('fw-v4-has-selection');
  const deployed=(_manifest?.actors??[]).filter(actor=>actor.side==='blue');

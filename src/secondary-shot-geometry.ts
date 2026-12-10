@@ -9,7 +9,7 @@ import {secondaryUpperBodyTargets} from './secondary-upper-body-pose.ts';
 import {legRestRise} from './breach-leg-geometry.ts';
 import type {MuzzleSample} from './breach-muzzle.ts';
 import {GLOCK_CASING_PORT} from './breach-casing-sockets.ts';
-export const HELD_GLOCK_SCALE=.37; // The physically issued S4 cradle scale.
+export const HELD_GLOCK_SCALE=.50; // Shared drawn-pistol presentation and simulated muzzle scale.
 export type SecondaryMuzzleInput=Readonly<{
  x:number;z:number;heading:number;weaponYaw:number;
  aim:number;velocity:number;posture?:'stand'|'crouch';
