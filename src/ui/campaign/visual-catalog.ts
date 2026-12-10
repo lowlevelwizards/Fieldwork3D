@@ -5,7 +5,7 @@ export type CatalogFilter='available'|'upcoming'|'owned';
 export type CampaignCatalogItem={
  id:string;name:string;category:string;asset?:string;stock:number;issued:number;
  authorized:boolean;unlock:number|null;price:string;reason:string;enabled:boolean;
- purchase:()=>void;confirmInHandler?:boolean;
+ purchase:()=>void;confirmInHandler?:boolean;condition?:number;
 };
 export function filterCampaignCatalog(items:readonly CampaignCatalogItem[],filter:CatalogFilter,query='',category='all'){
  const term=query.trim().toLowerCase();
@@ -18,7 +18,7 @@ export function createCatalogCard(item:{name:string;asset?:string;status?:string
  const tile=node('div','campaign-catalog-card');
  const preview=node('div','campaign-catalog-preview');
  preview.setAttribute('aria-hidden','true');
- if(item.asset)preview.dataset.campaignAsset=item.asset;
+ if(item.asset)preview.dataset.campaignAsset=item.asset;else{preview.dataset.preview='none';preview.textContent='—';}
  if(item.owner)preview.dataset.campaignPortrait=item.owner;
  const name=node('strong','campaign-catalog-name',item.name);
  tile.append(preview,name);
@@ -44,12 +44,15 @@ export function createCampaignVisualCatalog(items:readonly CampaignCatalogItem[]
  function selectDetail(item:CampaignCatalogItem|undefined){
   detail.replaceChildren();detail.hidden=!item;if(!item)return;
   const heading=node('div','campaign-catalog-detail-heading');heading.append(node('h3','',item.name),node('strong','',item.price));
-  detail.append(heading,node('p','campaign-note',item.stock+' in HQ · '+item.issued+' issued'),node('p','campaign-note',item.reason));
+  const ownership=node('div','cxr-catalog-ownership');
+  for(const [label,count] of [['HQ stock',item.stock],['Issued',item.issued]] as const){const metric=node('div','');metric.append(node('strong','',String(count)),node('small','',label));ownership.append(metric);}
+  detail.append(heading,ownership,node('p','campaign-note',item.reason));
+  if(item.condition!==undefined)detail.append(node('p','campaign-note','Best reserve condition · '+item.condition));
   if(item.authorized){const buy=button('Purchase · '+item.price,async()=>{
    if(!item.enabled)return;
    if(!item.confirmInHandler&&!await confirmFieldworkAction({title:'Purchase '+item.name+'?',message:item.price+' · Added to HQ inventory.',confirmLabel:'PURCHASE'}))return;
    if(root.isConnected&&state.selected===item.id)item.purchase();
-  },'campaign-primary');buy.disabled=!item.enabled;buy.setAttribute('aria-label','Purchase '+item.name+' · '+item.price);detail.append(buy);}
+  },'campaign-primary');buy.disabled=!item.enabled;if(!item.enabled)buy.title=item.reason;buy.setAttribute('aria-label','Purchase '+item.name+' · '+item.price);detail.append(buy);}
  }
  function draw(){
   filters.replaceChildren();categories.replaceChildren();cards.replaceChildren();pager.replaceChildren();
@@ -67,7 +70,7 @@ export function createCampaignVisualCatalog(items:readonly CampaignCatalogItem[]
   const pageItems=visible.slice(state.page*pageSize,(state.page+1)*pageSize);
   if(!pageItems.some(item=>item.id===state.selected))state.selected=pageItems[0]?.id??'';
   for(const item of pageItems){
-   const {tile}=createCatalogCard({name:item.name,asset:item.asset,status:item.authorized?item.stock+' HQ · '+item.issued+' issued':item.unlock===null?'Outside department catalog':'Unlock at '+item.unlock+' successes'});
+   const {tile}=createCatalogCard({name:item.name,asset:item.asset,status:item.stock+item.issued>0?item.stock+' HQ · '+item.issued+' issued':item.authorized?'Not owned':item.unlock===null?'Outside department catalog':'Unlock at '+item.unlock+' successes'});
    const choose=button('',()=>{
     if(state.selected===item.id)return;
     state.selected=item.id;
@@ -79,7 +82,7 @@ export function createCampaignVisualCatalog(items:readonly CampaignCatalogItem[]
    choose.setAttribute('aria-pressed',String(item.id===state.selected));choose.setAttribute('aria-label','Inspect '+item.name);
    tile.append(choose);cards.append(tile);
   }
-  if(!pageItems.length)cards.append(node('p','campaign-note',state.query?'No matching equipment.':'No equipment in this view yet.'));
+  if(!pageItems.length){const empty=node('div','cxr-catalog-empty');empty.append(node('p','campaign-note',state.query?'No matching equipment.':'No equipment in this view yet.'));if(state.query||state.category!=='all')empty.append(button('Clear filters',()=>{state.query='';search.value='';state.category='all';state.page=0;draw();}));cards.append(empty);}
   if(pages>1){const prev=button('Previous',()=>{state.page--;draw();});prev.disabled=state.page===0;const next=button('Next',()=>{state.page++;draw();});next.disabled=state.page===pages-1;pager.append(prev,node('span','',state.page+1+' / '+pages),next);}
   selectDetail(pageItems.find(item=>item.id===state.selected));if(root.isConnected)actions.paint();
  }
