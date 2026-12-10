@@ -49,6 +49,8 @@ type QuickKitActions={
  equipNightVision?:(id:string,model:NightVisionModel|null)=>void;
  equipAttachment?:(id:string,slot:WeaponAttachmentSlot,partId:string,acquire:boolean)=>void;
  paintAssets?:()=>void;
+ initialOptionsSection?:string;
+ onOptionsSection?:(id:string)=>void;
  equipSecondary?:(id:string,model:GlockAppearanceId|null)=>void;
  equipSecondaryRecipe?:(id:string,recipe:GlockRecipe)=>void;
  setPrimaryRounds?:(id:string,total:number)=>void;
@@ -453,7 +455,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   });
   if(sections.length){
    const options=node('details','campaign-kit-options-route');options.dataset.campaignDetail='kit-options:'+p.id;
-   options.append(node('summary','','Equipment options & supplies'),createCampaignSectionSwitcher('kit-'+p.id,sections,'weapons',()=>actions.paintAssets?.()));
+   options.append(node('summary','','Equipment options & supplies'),createCampaignSectionSwitcher('kit-'+p.id,sections,actions.initialOptionsSection??'weapons',id=>{actions.onOptionsSection?.(id);actions.paintAssets?.();}));
    focusCampaignDetail(options,'Equipment options');
    options.addEventListener('toggle',()=>{if(options.open)actions.paintAssets?.();});
    root.append(options);
