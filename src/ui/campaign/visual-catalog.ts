@@ -1,4 +1,5 @@
 import {uiNode as node,uiButton as button} from '../dom-elements.ts';
+import {pageSlice,renderPager,metricGrid} from './presentation.ts';
 import {confirmFieldworkAction} from '../fieldwork-controls.ts';
 
 export type CatalogFilter='available'|'upcoming'|'owned';
@@ -44,8 +45,7 @@ export function createCampaignVisualCatalog(items:readonly CampaignCatalogItem[]
  function selectDetail(item:CampaignCatalogItem|undefined){
   detail.replaceChildren();detail.hidden=!item;if(!item)return;
   const heading=node('div','campaign-catalog-detail-heading');heading.append(node('h3','',item.name),node('strong','',item.price));
-  const ownership=node('div','cxr-catalog-ownership');
-  for(const [label,count] of [['HQ stock',item.stock],['Issued',item.issued]] as const){const metric=node('div','');metric.append(node('strong','',String(count)),node('small','',label));ownership.append(metric);}
+  const ownership=metricGrid([['HQ stock',item.stock],['Issued',item.issued]],'cxr-catalog-ownership');
   detail.append(heading,ownership,node('p','campaign-note',item.reason));
   if(item.condition!==undefined)detail.append(node('p','campaign-note','Best reserve condition · '+item.condition));
   if(item.authorized){const buy=button('Purchase · '+item.price,async()=>{
@@ -64,10 +64,10 @@ export function createCampaignVisualCatalog(items:readonly CampaignCatalogItem[]
   const groups=['all',...new Set(all.map(item=>item.category))];
   if(!groups.includes(state.category))state.category='all';
   for(const group of groups){const b=button(group==='all'?'All':group,()=>{state.category=group;state.page=0;draw();});b.setAttribute('aria-pressed',String(group===state.category));categories.append(b);}
-  const visible=filterCampaignCatalog(items,state.filter,state.query,state.category);
-  const pages=Math.max(1,Math.ceil(visible.length/pageSize));state.page=Math.max(0,Math.min(pages-1,state.page));
+  const visible=state.category==='all'?all:all.filter(item=>item.category===state.category);
+  const page=pageSlice(visible,state.page,pageSize);state.page=page.page;
   status.textContent=visible.length+' items'+(state.filter==='available'?' · Authorized for current career':'');
-  const pageItems=visible.slice(state.page*pageSize,(state.page+1)*pageSize);
+  const pageItems=page.items;
   if(!pageItems.some(item=>item.id===state.selected))state.selected=pageItems[0]?.id??'';
   for(const item of pageItems){
    const {tile}=createCatalogCard({name:item.name,asset:item.asset,status:item.stock+item.issued>0?item.stock+' HQ · '+item.issued+' issued':item.authorized?'Not owned':item.unlock===null?'Outside department catalog':'Unlock at '+item.unlock+' successes'});
@@ -83,7 +83,7 @@ export function createCampaignVisualCatalog(items:readonly CampaignCatalogItem[]
    tile.append(choose);cards.append(tile);
   }
   if(!pageItems.length){const empty=node('div','cxr-catalog-empty');empty.append(node('p','campaign-note',state.query?'No matching equipment.':'No equipment in this view yet.'));if(state.query||state.category!=='all')empty.append(button('Clear filters',()=>{state.query='';search.value='';state.category='all';state.page=0;draw();}));cards.append(empty);}
-  if(pages>1){const prev=button('Previous',()=>{state.page--;draw();});prev.disabled=state.page===0;const next=button('Next',()=>{state.page++;draw();});next.disabled=state.page===pages-1;pager.append(prev,node('span','',state.page+1+' / '+pages),next);}
+  renderPager(pager,page.page,page.pages,next=>{state.page=next;draw();});
   selectDetail(pageItems.find(item=>item.id===state.selected));if(root.isConnected)actions.paint();
  }
  search.addEventListener('input',()=>{state.query=search.value;state.page=0;draw();});
