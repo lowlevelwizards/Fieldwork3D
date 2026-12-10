@@ -1170,7 +1170,6 @@
 .campaign-release-c .campaign-kit-options-route{width:100%;margin:0}
 .campaign-release-c .campaign-kit-options-route>summary{min-height:44px;font:650 13px/1.3 var(--fw-font-action)}
 .campaign-release-c .campaign-quick-kit .campaign-kit-slot-thumbnail img{max-height:none;object-fit:contain}
-.campaign-release-c .campaign-next-action .campaign-note{font:400 13px/1.5 var(--fw-font-action)}
 .campaign-release-c .campaign-context-label{font:500 11px/1.25 var(--cx-body);margin:0}
 .campaign-release-c .campaign-tab{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:650 12px/1.2 var(--cx-label);transition:background-color var(--fw-fast),color var(--fw-fast)}
 .campaign-nav-icon{width:19px;height:19px;flex:none}
@@ -1197,7 +1196,6 @@
  .campaign-release-c .campaign-quick-kit>.campaign-kit-slot-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
  .campaign-release-c .campaign-quick-kit>.campaign-kit-slot-grid .campaign-kit-slot{min-height:78px;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:7px;gap:5px}
  .campaign-release-c .campaign-quick-kit>.campaign-kit-slot-grid .campaign-kit-slot-name{font-size:13px;line-height:1.2}
- .campaign-release-c .campaign-person-visual-summary .campaign-skill-glance{grid-template-columns:minmax(0,1fr)}
  .campaign-release-c .campaign-quick-kit{grid-template-columns:minmax(0,1fr);gap:8px}
  .campaign-release-c .campaign-quick-kit>.campaign-kit-slot-grid .campaign-kit-icon{height:25px;width:25px}
  .campaign-release-c .campaign-quick-kit>.campaign-kit-slot-grid .campaign-quick-kit-field>small{font-size:11px;letter-spacing:0;white-space:normal}
@@ -1234,15 +1232,8 @@
 .campaign-catalog-pager button{min-height:44px}
 .campaign-cp-attachment-card.campaign-catalog-card{min-width:0;grid-template-columns:minmax(0,1fr)}
 .campaign-cp-attachment-card.campaign-catalog-card button{width:100%;min-height:44px;white-space:normal}
-.campaign-release-c .campaign-logistics-supply-panel .campaign-logistics-stats.campaign-uxr-stock{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .campaign-release-c .campaign-uxr-stock-button[hidden]{display:none!important}
-.campaign-release-c .campaign-logistics-supply-panel .campaign-uxr-stock-button span:not(.campaign-supply-asset){font-size:12px;line-height:1.3}
-.campaign-release-c .campaign-supply-offer{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;min-width:0}
-.campaign-release-c .campaign-supply-offer-title{min-width:0;overflow-wrap:anywhere}
-.campaign-release-c .campaign-supply-offer>button{min-height:44px;min-width:76px;width:auto}
 .campaign-release-c .campaign-squad-refill-summary,.campaign-release-c .campaign-note{overflow-wrap:anywhere}
-.campaign-release-c .campaign-contract-term{min-width:0;flex:1}
-.campaign-release-c .campaign-career-records-pane .campaign-career-rail.campaign-uxr-record-index{display:grid;grid-template-columns:minmax(0,1fr);max-height:320px;overflow:auto;scroll-snap-type:none}
 .campaign-career-timeline-full{display:grid;gap:12px;min-width:0}
 .campaign-career-timeline-full .campaign-cp-stage{border-left:2px solid var(--fw-panel-border);padding:8px 0 8px 12px}
 .campaign-career-timeline-full .campaign-cp-stage[data-earned=true]{border-left-color:var(--cx-action,#b6cbb0)}
@@ -1250,9 +1241,6 @@
 @media(max-width:640px){.campaign-catalog-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.campaign-catalog-select{padding:7px}.campaign-catalog-detail-heading{flex-wrap:wrap}}
 @media(max-width:300px){.campaign-catalog-grid{grid-template-columns:minmax(0,1fr)}}
 
-.campaign-release-c .campaign-contract-address,.campaign-release-c .campaign-contract-environment{display:flex;gap:6px;align-items:center;min-width:0;overflow-wrap:anywhere}
-.campaign-release-c .campaign-contract-location .campaign-nav-icon{width:15px;height:15px;flex:none;color:var(--cx-muted)}
-.campaign-armory:has(>.campaign-visual-catalog){display:block;min-width:0;width:100%;box-sizing:border-box}
 
 /* E: consistent career feedback. The same panel/foreground/accent tokens
  * serve progression, catalog and recovery; legacy compact views are unchanged. */
