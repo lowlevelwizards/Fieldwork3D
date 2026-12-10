@@ -18,4 +18,6 @@ export type OrderExecutionPort={
  pairedLeaves:(session:Session,door:Door)=>Door[];
  movePhysicalProp:(session:Session,index:number,point:Pt)=>boolean;
  beginReload:(session:Session,actor:TeamActor)=>boolean;
+ /** Same physically validated shelter provider used by the existing NPC phase. */
+ defensivePosition?:(actor:TeamActor,from:Pt,session:Session,purpose:'shelter')=>Pt|null;
 };

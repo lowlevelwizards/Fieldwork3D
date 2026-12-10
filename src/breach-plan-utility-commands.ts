@@ -142,9 +142,11 @@ export function planReloadAt(s:Session,id:string,afterNodeId?:number){
  * The editor must not silently hand an operator a pistol not issued to them.
  */
 export function planSwitchWeaponAt(s:Session,id:string,
- target:'primary'|'secondary',afterNodeId?:number):boolean{
+ target:import('./secondary-switching.ts').WeaponHand,afterNodeId?:number):boolean{
  const a=party(s,id);if(!a||!canEdit(s)||a.health<=0)return false;
- if(!hasIssuedPrimary(a.equipment)||target==='secondary'&&!a.equipment?.secondary?.weapon)return false;
+ const primary=hasIssuedPrimary(a.equipment),pistol=!!a.equipment?.secondary?.weapon;
+ if(target==='primary'&&!primary||target==='secondary'&&!pistol||
+    target==='holstered'&&(primary||!pistol))return false;
  const index=afterNodeId===undefined?0:a.plan.findIndex(n=>n.id===afterNodeId)+1;
  if(afterNodeId!==undefined&&index<=0)return false;
  const p=index===0?a.p:a.plan[index-1].p;

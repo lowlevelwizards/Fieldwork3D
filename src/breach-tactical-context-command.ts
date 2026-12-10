@@ -23,7 +23,9 @@ import {sweptBodyClear} from './breach-navigation.ts';
 import {sessionWorldGeometry} from './breach-world-context.ts';
 import {nearestContextCivilian} from './breach-civilian-context-selection.ts';
 import {nearestSuspectContext,type SuspectCommand} from './breach-personnel-context.ts';
+import {spokenChallengeClear} from './breach-suspect-compliance.ts';
 import {medicalTreatmentChoices} from './breach-medical-target-choices.ts';
+import {hasIssuedPrimary} from './equipment-loadouts.ts';
 import {plannedSecondaryHand} from './secondary-switching.ts';
 import {selectedDoorStackFormation,cycleDoorStackFormation}
  from './breach-stack-formation-selection.ts';
@@ -128,7 +130,8 @@ export function dispatchTacticalContextCommand(input:{
    const target=nearestSuspectContext(focusedEnemies,a,finalPoint(a),mode,
      e=>mode==='challenge'||mode==='push'?team(state).some(observer=>inSight(observer,e,state)):
        liveVisibility(state,e.p),
-     (from,to,radius)=>sweptBodyClear(from,to,state.doors,radius,sessionWorldGeometry(state)));
+     (from,to,radius)=>sweptBodyClear(from,to,state.doors,radius,sessionWorldGeometry(state)),
+     (from,to)=>spokenChallengeClear(state,from,to));
    if(mode==='push')return finish(!!target&&planSuspectPush(state,selected,target.id),'SUSPECT NOT IN CONTACT REACH');
    if(mode==='challenge')return finish(!!target&&planSuspectChallenge(state,selected,target.id),
      'SUSPECT CHALLENGE NOT AVAILABLE');
@@ -234,7 +237,7 @@ export function dispatchTacticalContextCommand(input:{
   }
   case 'ctxSwitchWeapon':{
    const active=plannedSecondaryHand(a.secondarySwitch,a.plan,node?.id);
-   const next=active==='primary'?'secondary':'primary';
+   const next=active==='secondary'?(hasIssuedPrimary(a.equipment)?'primary':'holstered'):'secondary';
    return finish(planSwitchWeaponAt(state,selected,next,node?.id),
      next==='secondary'?'NO ISSUED PISTOL TO DRAW':'HOLSTER ORDER UNAVAILABLE');
   }

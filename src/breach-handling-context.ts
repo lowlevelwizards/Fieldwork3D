@@ -7,11 +7,15 @@ export type HandlingOrder={
  kind:string;moveMode?:string;stackDoorId?:string;
  entryDoorId?:string;doorId?:string;
 };
+/** A rear-stack posture requires a real shared authored doorway. */
+export function sameStackDoor(door:string|undefined,peer?:HandlingOrder|null):boolean{
+ return !!door&&(peer?.stackDoorId===door||peer?.doorId===door);
+}
 export type HandlingContext={
  order?:HandlingOrder|null;
  running:boolean;squeezing:boolean;traversing:boolean;
  reloading:boolean;treating:boolean;
- hasContact:boolean;hasAuthoredWatch:boolean;
+ hasContact:boolean;hasAuthoredWatch:boolean;doorAhead?:boolean;
  speed:number;
 };
 export function handlingIntentForMovement(p:HandlingContext):HandlingIntent{
@@ -26,19 +30,19 @@ export function handlingIntentForMovement(p:HandlingContext):HandlingIntent{
  // Existing confirmed tactical contact keeps the combat-facing posture.
  // This is merely presentation; acquisition and ignition are separate.
  if(p.hasContact)return 'engage';
- if(p.hasAuthoredWatch)return 'look';
- if(p.order?.kind==='door'||p.order?.kind==='wait'&&
+ if(p.order?.stackDoorId)return 'stack';
+ if(p.doorAhead||p.order?.kind==='door'||p.order?.kind==='wait'&&
    !!p.order.doorId)return 'door';
+ if(p.hasAuthoredWatch||p.order?.kind==='look')return 'look';
  // Authored squad templates use different muzzle presentation while
  // stacking versus advancing into distinct clearing sectors.
- if(p.order?.stackDoorId)return 'stack';
  if(p.order?.entryDoorId)return 'entry';
  if(p.order?.kind==='pie')return 'pie';
  return p.speed>10?'move':'hold';
 }
 
 /** Directional, near-body muzzle courtesy for passive visual stances.
- * Uses torso heading rather than a stale destination; actual firing still
+ * Uses the caller's current bearing rather than a stale destination; actual firing still
  * calls assessFireLane from the authoritative shot-time muzzle.
  */
 export type HandlingTeammate={
@@ -67,7 +71,7 @@ export function teammateAheadForHandling(
   const pt='p' in other?other.p:other;
   const dx=pt.x-p.x,dy=pt.y-p.y;
   // Courtesy is near-body, not a wide 25–30-degree angular exclusion.
-  // Only centered close teammates trigger passive high-ready handling.
+  // Only centered close teammates trigger directional muzzle courtesy.
   // Real shots still use independently verified helmet/torso intersections.
   if(teammateAheadProjectedOffset(dx,dy,fx,fy))return true;
  }

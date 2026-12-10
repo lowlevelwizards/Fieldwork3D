@@ -5,13 +5,26 @@
 import type {Session,TeamActor} from './breach-game.ts';
 import type {BattleEvent} from './breach-combat.ts';
 import {releaseSuspectHeldFirearm} from './breach-suspect-weapons.ts';
-import {challengeCompliance,countNearbyEnemyAllies,countRecentlySeenThreats,type MoraleContext} from './breach-ai-morale.ts';
+import {challengeResolve,countNearbyEnemyAllies,countRecentlySeenThreats,type MoraleContext} from './breach-ai-morale.ts';
 import {confirmedSight} from './breach-visual-perception.ts';
 import {activeCombatant} from './breach-suspect-operational-state.ts';
 import {angleDifference,targetAngle} from './breach-plan.ts';
 import {clearNpcTasks} from './breach-ai-task-state.ts';
+import {segmentsCross,type Pt} from './breach-core.ts';
+import {sessionWorldGeometry} from './breach-world-context.ts';
 
-export const SUSPECT_CHALLENGE_RANGE=150;
+export const SUSPECT_CHALLENGE_RANGE=240;
+/** Voice needs no walking corridor. Solid partitions and closed doors
+ * remain vetoes; furniture is not a voice obstruction. */
+export function spokenChallengeClear(s:Session,from:Pt,to:Pt):boolean{
+ if(Math.hypot(from.x-to.x,from.y-to.y)>SUSPECT_CHALLENGE_RANGE)return false;
+ const ray={a:from,b:to};
+ return !sessionWorldGeometry(s).walls.some(w=>segmentsCross(ray,w))&&
+  !s.doors.some(d=>!(d.open&&(d.openFraction??1)>.5)&&segmentsCross(ray,d));
+}
+export function spokenChallengeClarity(distance:number):number{
+ return Math.max(.35,Math.min(1,1-Math.max(0,distance-50)/(SUSPECT_CHALLENGE_RANGE-50)*.65));
+}
 /** Spoken FOLLOW ME / STOP commands need not approach hand-contact range. */
 export const SUSPECT_ESCORT_VOICE_RANGE=150;
 export const SUSPECT_CHALLENGE_SECONDS=.48;
@@ -29,7 +42,7 @@ export function suspectMoraleContext(s:Session,target:TeamActor,
    if(!perceived&&other!==speaker)continue;
    if(!clear(target.p,other.p))continue;
    visible++;
-   closeEncounter ||= Math.hypot(other.p.x-target.p.x,other.p.y-target.p.y)<SUSPECT_CHALLENGE_RANGE/3;
+   closeEncounter ||= Math.hypot(other.p.x-target.p.x,other.p.y-target.p.y)<50;
    const aligned=Math.abs(angleDifference(other.weaponYaw,targetAngle(other.p,target.p)))<.65;
    const available=!(other.reload>0||other.traversal||other.treatmentActive||other.pace==='run'||other.carryingId);
    const commanding=other===speaker&&available&&aligned;
@@ -46,12 +59,13 @@ export function suspectMoraleContext(s:Session,target:TeamActor,
    Math.min(3,disadvantage)*.13+(closeEncounter?.25:0)+
    (target.lastBashRole==='receive'&&s.seconds-target.lastBashAt<1?.18:0)):0;
  return {nearbyAllies,recentlySeenThreats,perceivedPressure,surprised,directedCommand,
+   commandClarity:speaker?spokenChallengeClarity(Math.hypot(speaker.p.x-target.p.x,speaker.p.y-target.p.y)):undefined,
    identity:target.npcIdentity,motivation:target.npcIdentity?.motivation,
    retreatBlocked:target.alert==='retreat'&&target.blockedTime>=2.5};
 }
 export function challengeSuspectDecision(target:Pick<TeamActor,
  'health'|'surrendered'|'morale'|'suppression'|'injuryStage'|
- 'lastChallengeAt'>&Partial<Pick<TeamActor,'npcIdentity'|'encounterGroupId'|'personality'>>,now:number,context:MoraleContext={}):'ineligible'|'cooldown'|'surrender'|'refuse'{
+ 'lastChallengeAt'>&Partial<Pick<TeamActor,'npcIdentity'|'encounterGroupId'|'personality'|'encounterReactionUntil'>>,now:number,context:MoraleContext={}):'ineligible'|'cooldown'|'surrender'|'withdraw'|'hesitate'|'refuse'{
  if(target.health<=0||target.surrendered)return 'ineligible';
  if(target.lastChallengeAt!==undefined&&
     now-target.lastChallengeAt<SUSPECT_CHALLENGE_COOLDOWN)return 'cooldown';
@@ -59,9 +73,15 @@ export function challengeSuspectDecision(target:Pick<TeamActor,
  // already uncertain suspect should be willing to surrender without first
  // being shot or heavily suppressed. Decisions remain deterministic and
  // use only the existing morale/pressure state, never a per-tick reroll.
- return challengeCompliance(target.morale,target.suppression,target.injuryStage,
+ const resolve=challengeResolve(target.morale,target.suppression,target.injuryStage,
    target.encounterGroupId?target.npcIdentity?.motivation:undefined,
-   target.encounterGroupId?target.npcIdentity:undefined,context,target.personality??'guard')?'surrender':'refuse';
+   target.encounterGroupId?target.npcIdentity:undefined,context,target.personality??'guard');
+ if(resolve!=='hold')return resolve;
+ // Report an existing finite encounter reaction, never create or restart a
+ // second timer that could hold an active hostile indefinitely.
+ if(context.surprised&&Number.isFinite(target.encounterReactionUntil)&&
+    (target.encounterReactionUntil??0)>now)return 'hesitate';
+ return 'refuse';
 }
 export function commitSuspectSurrender(
  s:Session,target:TeamActor,

@@ -49,21 +49,24 @@ test('C12: physical traversal and hands-busy context outrank carried/stale comba
   'an actually blocked muzzle always owns the short-stock pose');
 });
 
-test('C13: four-person stack and threshold favor high-ready; interior sector clears to ready',()=>{
- for(const intent of ['stack','door','entry'])
-  assert.equal(stance(intent,{friendlyNear:true,moving:.65}),'high',intent);
- assert.equal(stance('entry',{friendlyNear:false,moving:.65}),'ready');
- assert.equal(stance('stack',{friendlyNear:false,moving:.65}),'ready');
- assert.equal(stance('look',{friendlyNear:false,moving:.65}),'ready');
- assert.equal(stance('hold',{friendlyNear:false}),'ready');
- assert.equal(stance('move',{friendlyNear:false,moving:.65}),'low');
- assert.equal(stance('move',{friendlyNear:true,moving:.1}),'low');
- assert.equal(stance('move',{friendlyNear:false,moving:.1}),'ready');
+test('ERR1: passive carries distinguish actual stack, door, observation and courtesy',()=>{
+ assert.equal(stance('stack',{friendlyAhead:true}),'high');
+ assert.equal(stance('stack',{friendlyNear:true}),'ready');
+ assert.equal(stance('door'),'ready');
+ assert.equal(stance('door',{friendlyAhead:true}),'low');
+ assert.equal(stance('look',{aim:.26}),'ready');
+ assert.equal(stance('look',{friendlyAhead:true,aim:.26}),'low');
+ assert.equal(stance('entry'),'high');
+ assert.equal(stance('hold'),'low');
+ assert.equal(stance('move',{friendlyAhead:true}),'low');
+ assert.equal(stance('move',{moving:.1}),'low');
  assert.equal(stance('engage',{aim:.45,threatRange:25}),'point');
  assert.equal(stance('engage',{aim:.96,threatRange:250}),'ads');
  assert.equal(stance('engage',{aim:.96,threatRange:30}),'point');
  assert.equal(stance('engage',{aim:.9,threatRange:85,weapon:'smg'}),'point');
  assert.equal(stance('engage',{aim:.9,threatRange:85,weapon:'rifle'}),'ads');
+ assert.equal(ctx({doorAhead:true,hasAuthoredWatch:true}),'door');
+ assert.equal(ctx({order:{kind:'look'}}),'look');
 });
 
 test('C14: teammate ahead is directional and includes near-body threshold crowding',()=>{
@@ -80,11 +83,11 @@ test('C14: teammate ahead is directional and includes near-body threshold crowdi
 });
 
 test('C15: passive hysteresis smooths look/stack flicker, urgent aim and obstruction bypass it',()=>{
- assert.equal(stance('entry',{moving:.65,previous:'ready',heldFor:.08,
-  friendlyNear:true}),'high',
+ assert.equal(stance('stack',{moving:.65,previous:'ready',heldFor:.08,
+  friendlyAhead:true}),'high',
   'explicit threshold-stack courtesy is urgent and bypasses passive hysteresis');
- assert.equal(stance('entry',{moving:.65,previous:'ready',heldFor:.18,
-  friendlyNear:true}),'high');
+ assert.equal(stance('stack',{moving:.65,previous:'ready',heldFor:.18,
+  friendlyAhead:true}),'high');
  assert.equal(stance('engage',{aim:.65,threatRange:25,
   previous:'low',heldFor:0}),'point');
  assert.equal(stance('entry',{obstruction:true,previous:'high',

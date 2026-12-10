@@ -90,7 +90,7 @@ test('P6.H source uses index only above crowd threshold and leaves exact safety 
  assert.match(code,/this\.frameActorNeighborhood\.rebuild\(s\.operators\)/);
  assert.match(code,/this\.frameActorNeighborhood\.candidates\(/);
  assert.match(code,/for\(const peer of allyPeers\)/);
- assert.match(code,/stackX\*stackX\+stackY\*stackY<40\*40/);
+ assert.match(code,/sameStackDoor\(stackDoor,peerOrder\)/);
  assert.match(code,/teammateAheadProjectedOffset\(/);
  assert.match(code,/safetyX\*safetyX\+safetyY\*safetyY<90\*90/);
  assert.match(code,/this\.frameActorNeighborhood\.clear\(\)/);

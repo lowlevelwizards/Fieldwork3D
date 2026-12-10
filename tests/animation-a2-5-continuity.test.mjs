@@ -26,11 +26,11 @@ test('A2.5 rear-stack high, deliberate WATCH freedom, running priority',()=>{
  const f={aim:0,moving:.22,obstruction:false,
   friendlyNear:true,friendlyAhead:true,weapon:'carbine'};
  assert.deepEqual(chooseCarry({...f,intent:'stack'}),{
-  handling:'high',reason:'friendly-courtesy',urgent:true});
- assert.equal(chooseCarry({...f,intent:'hold'}).handling,'high');
- assert.equal(chooseCarry({...f,intent:'look'}).handling,'ready');
- assert.equal(chooseCarry({...f,intent:'pie'}).handling,'ready');
- assert.equal(chooseCarry({...f,intent:'look',aim:1}).handling,'ads');
+  handling:'high',reason:'threshold-stack',urgent:true});
+ assert.equal(chooseCarry({...f,intent:'hold'}).handling,'low');
+ assert.equal(chooseCarry({...f,intent:'look'}).handling,'low');
+ assert.equal(chooseCarry({...f,intent:'pie'}).handling,'low');
+ assert.equal(chooseCarry({...f,intent:'look',aim:1}).handling,'low');
  assert.equal(chooseCarry({...f,intent:'run',aim:1}).handling,'low');
  assert.equal(chooseCarry({...f,obstruction:true,aim:1}).handling,'short');
  const self={x:0,y:0};
@@ -187,12 +187,12 @@ test('A2.5 paused planning uses only render clock for interrupted carry',()=>{
    handlingIntent:'hold',friendlyNear:true});
   const ready=snapshot(rig,'held-weapon');
   pose(rig,{seconds:fixedSeconds,idleLifeSeconds:6.016,
-   handlingIntent:'stack',friendlyNear:true});
+   handlingIntent:'stack',friendlyNear:true,friendlyAhead:true});
   const entry=snapshot(rig,'held-weapon');
   assert.ok(vecDiff(entry,ready)<1e-5,
    'first paused retarget frame must preserve visible gun');
   pose(rig,{seconds:fixedSeconds,idleLifeSeconds:6.116,
-   handlingIntent:'stack',friendlyNear:true});
+   handlingIntent:'stack',friendlyNear:true,friendlyAhead:true});
   assert.ok(vecDiff(snapshot(rig,'held-weapon'),ready)>.005,
    'the visual pose must progress while simulation seconds remain frozen');
   assert.equal(inspectOperatorPoseOutput(rig).time,fixedSeconds,

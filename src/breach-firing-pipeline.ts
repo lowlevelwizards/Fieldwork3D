@@ -7,7 +7,7 @@ import {retentionBusy} from './breach-weapon-retention-live.ts';
 import {hardWindowCoveringsBlockRay} from './breach-window-covering-optics.ts';
 import {metalImpactNormal} from './breach-impact-surface.ts';
 import {safetyBodyFor} from './breach-friendly-safety-volume.ts';
-import {advanceInterruptedSecondarySwitch} from './secondary-switching.ts';
+import {advanceInterruptedSecondarySwitch,requestSecondarySwitch,advanceSecondarySwitch} from './secondary-switching.ts';
 import {GLOCK_9MM_WEAPON,GLOCK_9MM_BALLISTICS} from './secondary-ballistics.ts';
 import {beginTimedSecondaryReload,advanceTimedSecondaryReload} from './secondary-timed-reload.ts';
 import {commitSecondaryReloadStep} from './secondary-reload-commit.ts';
@@ -149,8 +149,7 @@ function requestClearFireStep(s:Session,a:TeamActor,target:TeamActor,
    a.side==='red'&&(a.alert==='retreat'||a.combatChoice==='withdraw')||
    a.side==='blue'&&(a.firePolicy==='hold'||
      a.firePolicy==='suppress'||
-     a.firePolicy==='return'&&a.suppression<.10&&
-       s.seconds-a.lastHitAt>3))return false;
+     a.firePolicy==='return'&&!defensiveContactEvidence(s.seconds,a,target)))return false;
  if(kind==='friendly'&&a.side!=='blue')return false;
  const n=a.plan[0];
  if(a.side==='blue'&&n&&n.kind!=='move'&&n.kind!=='look'&&
@@ -515,10 +514,30 @@ function fire(s:Session,a:TeamActor,dt:number){
   if(retentionBusy(a)&&a.reload<=0){a.aim=0;a.aimSideTarget=0;return;}
   // An undone/canceled order does not leave the operator permanently
   // half-drawn or lock the primary once a pistol is unissued.
-  if(a.secondarySwitch&&a.plan[0]?.kind!=='switch-weapon'&&
-     a.suspectEscapeMode!=='secondary')
-    a.secondarySwitch=advanceInterruptedSecondarySwitch(a.secondarySwitch,dt,
-      a.equipment?.secondary,a.health>0&&!a.surrendered,hasIssuedPrimary(a.equipment));
+  const switchOrder=a.plan[0];
+  const primaryAvailable=hasIssuedPrimary(a.equipment);
+  if(a.secondarySwitch&&switchOrder?.kind!=='switch-weapon'&&
+     a.suspectEscapeMode!=='secondary'){
+    // For simulated patrol incidents only: known active danger can request
+    // the same timed draw used by the explicit UI. No authored plan injection,
+    // blind target acquisition or bypass of firing/physical safety gates.
+    const canDraw=s.manualCloseout&&a.side==='blue'&&!primaryAvailable&&
+      a.secondarySwitch.active==='holstered'&&!!a.equipment?.secondary?.weapon&&
+      (a.firePolicy==='return'||a.firePolicy==='engage')&&activeCombatant(a)&&
+      !a.traversal&&!a.traversalPending&&!a.squeeze&&!a.treatmentActive&&a.reload<=0&&
+      !a.secondaryReload&&a.pace!=='run'&&a.flashUntil<=s.seconds&&
+      (a.doorStunUntil??0)<=s.seconds&&shieldAllowsTask(a.shieldState,'sidearm')&&
+      (!switchOrder||['move','look','wait','sync'].includes(switchOrder.kind)||switchOrder.interaction==='challenge-suspect');
+    const incident=canDraw&&enemies(s).some(e=>activeCombatant(e)&&
+      inSight(a,e,s)&&defensiveContactEvidence(s.seconds,a,e));
+    if(incident){
+      const request=requestSecondarySwitch(a.secondarySwitch,'secondary',a.equipment?.secondary,true,false);
+      if(request.accepted)a.secondarySwitch=advanceSecondarySwitch(request.state,dt,a.equipment?.secondary,true,false);
+      a.aim=0;a.targetId=null;
+      if(a.secondarySwitch.active==='secondary')notify(s,a.name+' DREW SIDEARM');
+    }else a.secondarySwitch=advanceInterruptedSecondarySwitch(a.secondarySwitch,dt,
+      a.equipment?.secondary,a.health>0&&!a.surrendered,primaryAvailable);
+  }
   const sidearmKit=(a.side==='blue'||
     (a.side==='red'&&a.suspectRearmedSecondary===true))&&
     a.secondarySwitch?.active==='secondary'&&
@@ -620,6 +639,7 @@ function fire(s:Session,a:TeamActor,dt:number){
   }
   if(a.side==='blue'){
     if(a.firePolicy==='hold'){
+      a.targetId=null;
       settlePassiveAim(a,dt);settlePassiveBearing(a,dt);return;
     }
     if(a.firePolicy==='suppress'){
@@ -635,13 +655,18 @@ function fire(s:Session,a:TeamActor,dt:number){
   const challenging=a.side==='blue'&&a.plan[0]?.interaction==='challenge-suspect';
   const defensive=a.side==='blue'&&a.firePolicy==='return';
   const confirmedPermission=(enemy:TeamActor)=>defensiveContactEvidence(s.seconds,a,enemy);
-  for(const enemy of enemiesOf)if(activeCombatant(enemy)&&
-    (attention===null||Math.abs(angleDifference(attention,angle(a.p,enemy.p)))<.65)&&inSight(a,enemy,s)&&
-    (!(defensive||challenging)||confirmedPermission(enemy)))visible.push(enemy);
+  for(const enemy of enemiesOf){
+    if(!activeCombatant(enemy))continue;
+    const sectorAllowed=attention===null||Math.abs(angleDifference(attention,angle(a.p,enemy.p)))<.65;
+    if(!sectorAllowed&&!defensive&&!challenging)continue;
+    if(!inSight(a,enemy,s))continue;
+    if((defensive||challenging)&&!confirmedPermission(enemy))continue;
+    visible.push(enemy);
+  }
   // A spoken order retains presentation ownership unless there is recent
   // combat evidence. It no longer masks a confirmed active incident.
   if(challenging&&!visible.length){
-    a.targetId=null;settlePassiveBearing(a,dt);return;
+    a.targetId=null;settlePassiveAim(a,dt);settlePassiveBearing(a,dt);return;
   }
   // Use the same area-fire path for red; an actual visual contact always
   // takes precedence. No hidden coordinates, new aim order or player policy.

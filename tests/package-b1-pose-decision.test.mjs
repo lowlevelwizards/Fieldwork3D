@@ -318,7 +318,7 @@ test('B1: V3/V4, strict contact, unarmed and emergency reload eligibility remain
 });
 
 test('B1: deterministic replay decisions ignore passive handling history on seeks',()=>{
- const p={...base,handlingIntent:'door',friendlyNear:true,deterministic:true};
+ const p={...base,handlingIntent:'stack',friendlyNear:true,friendlyAhead:true,deterministic:true};
  const contexts=[
   {...ctx,previousHandling:'low',previousHandlingAt:5.999,
    previousPose:{x:11,z:30}},

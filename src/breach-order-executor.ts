@@ -1,6 +1,7 @@
 import {cancelShieldTransition,shieldAllowsTask} from './breach-shield-state.ts';
 import {isTransportRelease,transportOrderAllowed} from './breach-transport-gameplay.ts';
 import {advanceGroundRecovery} from './breach-grounded-primary.ts';
+import {defensiveContactEvidence} from './breach-fire-urgency.ts';
 import {beginRetentionTick} from './breach-weapon-retention-live.ts';
 import {sessionWorldGeometry} from './breach-world-context.ts';
 import {fireCorrectionStopReason,cancelFireCorrection}
@@ -70,7 +71,11 @@ export function createOrderExecutor(port:OrderExecutionPort){
     const goal=a.fireRetreatTarget;
     // Higher-priority player actions and edited orders cancel optional
     // footwork BEFORE any swept geometry test or route acquisition.
-    if(fireCorrectionStopReason(a,s.seconds)||d(a.p,goal)<.9||
+    // The already-committed correction has a bounded contact token. Only
+    // this exceptional path looks up its existing target; no idle scan.
+    const contact=a.firePolicy==='return'&&a.fireRetreatContactId?
+      s.operators.find(e=>e.id===a.fireRetreatContactId&&e.side==='red'&&e.health>0&&!e.surrendered):undefined;
+    if(fireCorrectionStopReason(a,s.seconds,false,contact)||d(a.p,goal)<.9||
        !sweptBodyClear(a.p,goal,s.doors,8,sessionWorldGeometry(s))){
       cancelFireCorrection(a);
     }else{
@@ -85,15 +90,21 @@ export function createOrderExecutor(port:OrderExecutionPort){
   // ranking and the original roster-order tie break of stable Array.sort.
   // Still evaluate each living red's confirmed sight exactly once.
   let visibleThreat:TeamActor|undefined,nearestDistance=Infinity;
+  let defensiveThreat:TeamActor|undefined,defensiveDistance=Infinity;
   for(const e of s.operators){
     if(e.side!=='red'||e.health<=0||e.surrendered||
        !port.inSight(a,e,s))continue;
     const distance=d(a.p,e.p);
+    if(a.firePolicy==='return'&&distance<defensiveDistance&&defensiveContactEvidence(s.seconds,a,e)){
+      defensiveThreat=e;defensiveDistance=distance;
+    }
     if(!visibleThreat||distance<nearestDistance){
       visibleThreat=e;nearestDistance=distance;
     }
   }
-  if(authoredAttentionHeading(s,a)!==null)visibleThreat=undefined;
+  const observedDanger=!!defensiveThreat;
+  if(defensiveThreat)visibleThreat=defensiveThreat;
+  if(authoredAttentionHeading(s,a,observedDanger)!==null)visibleThreat=undefined;
   if(profile)profile('threat-scan',performance.now()-threatStart);
   const orderStart=profile?performance.now():0;
   // One measured scope encloses every early return from authored-order
@@ -135,7 +146,7 @@ export function createOrderExecutor(port:OrderExecutionPort){
   beginOrder(a,n,s.doors);
   if(a.shieldState&&n.interaction!=='shield-control'){
     const voice=n.kind==='interact'&&['challenge-suspect','escort-suspect','approach-suspect','stop-escorting-suspect','follow-civilian','stop-following-civilian','evacuate-civilian','approach-civilian','down-civilian','reassure-civilian'].includes(n.interaction??'');
-    const task=n.kind==='switch-weapon'?(n.weaponHand==='secondary'?'sidearm':'primary'):
+    const task=n.kind==='switch-weapon'?(n.weaponHand==='primary'?'primary':'sidearm'):
       n.kind==='reload'?'reload':n.kind==='evacuate'?'transport':
       voice?'voice':['tool','flash','interact','door','treat','recover-medical'].includes(n.kind)?'two-hand':'move';
     if(!shieldAllowsTask(a.shieldState,task)){

@@ -12,7 +12,7 @@ type Suspect=Pick<TeamActor,'id'|'health'|'p'|'surrendered'|'restrained'|'suspec
 type Lane=(from:Pt,to:Pt,radius:number)=>boolean;
 export function nearestSuspectContext<T extends Suspect>(
  people:readonly T[],actor:{id:string;p:Pt},end:Pt,action:SuspectCommand,
- observed:(p:T)=>boolean,lane:Lane
+ observed:(p:T)=>boolean,lane:Lane,voiceLane?:(from:Pt,to:Pt)=>boolean
 ):T|null{
  const voice=action==='challenge'||action==='escort'||action==='stop'||action==='approach';
  const max=action==='push'?SUSPECT_PUSH_RANGE:action==='challenge'?SUSPECT_CHALLENGE_RANGE:voice?SUSPECT_ESCORT_VOICE_RANGE:
@@ -32,7 +32,7 @@ export function nearestSuspectContext<T extends Suspect>(
    if(distance>max||distance>=best||!assessTacticalAction({
     action:interaction,phase:'selection',actorAvailable:true,targetAvailable:true,domainEligible:eligible,
     requireObserved:action!=='stop',observed:action==='stop'||observed(person),distance,maximumRange:max,
-    unobstructed:lane(from,person.p,action==='search'?5.5:1.5)
+    unobstructed:action==='challenge'&&voiceLane?voiceLane(from,person.p):lane(from,person.p,action==='search'?5.5:1.5)
    }).allowed)continue;
    best=distance;candidate=person;
   }

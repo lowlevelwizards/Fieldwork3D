@@ -19,21 +19,21 @@ const input=(extra={})=>({x:90,z:70,heading:0,weaponYaw:0,
 
 test('A2.4 named pose reason/trigger table is ordered and replay-pure',()=>{
  const cases=[
-  [{intent:'hold'},'ready','watch'],
+  [{intent:'hold'},'low','hold'],
   [{intent:'look'},'ready','watch'],
-  [{intent:'pie'},'ready','watch'],
+  [{intent:'pie'},'high','watch'],
   [{intent:'move',moving:.75},'low','moving'],
   [{intent:'run',moving:1,aim:1},'low','hands-busy'],
   [{intent:'reload',aim:1},'low','hands-busy'],
   [{intent:'treat',aim:1},'low','hands-busy'],
   [{intent:'door'},'ready','door-entry'],
-  [{intent:'entry'},'ready','door-entry'],
-  [{intent:'stack',friendlyNear:true},'high','threshold-stack'],
-  [{intent:'door',friendlyNear:true},'high','threshold-stack'],
-  [{intent:'entry',friendlyNear:true},'high','threshold-stack'],
+  [{intent:'entry'},'high','watch'],
+  [{intent:'stack',friendlyNear:true},'ready','door-entry'],
+  [{intent:'door',friendlyNear:true},'ready','door-entry'],
+  [{intent:'entry',friendlyNear:true},'high','watch'],
   [{intent:'stack',friendlyNear:true,friendlyAhead:true},
-    'high','friendly-courtesy'],
-  [{intent:'move',friendlyAhead:true},'high','friendly-courtesy'],
+    'high','threshold-stack'],
+  [{intent:'move',friendlyAhead:true},'low','friendly-courtesy'],
   [{intent:'engage',aim:.45,threatRange:15},'point','close-contact'],
   [{intent:'engage',aim:.95,threatRange:200},'ads','aim'],
   [{intent:'squeeze',aim:1},'short','squeeze'],
@@ -47,7 +47,7 @@ test('A2.4 named pose reason/trigger table is ordered and replay-pure',()=>{
   assert.deepEqual(chooseCarry(p),c);
   assert.equal(JSON.stringify(p),before);
  }
- assert.equal(handlingPose(facts({intent:'stack',friendlyNear:true,
+ assert.equal(handlingPose(facts({intent:'stack',friendlyNear:true,friendlyAhead:true,
   previous:'ready',heldFor:.01})), 'high',
   'direct threshold handling must not be hidden by passive hysteresis');
 });

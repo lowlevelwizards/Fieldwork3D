@@ -19,29 +19,24 @@ export function chooseCarry(f:CarryFacts):CarryChoice{
  if(f.intent==='run'||f.intent==='traverse'||
     f.intent==='reload'||f.intent==='treat')
   return pick('low','hands-busy',true);
- // An ally actually ahead of the barrel must never be flagged simply
- // because the rest of the fireteam is stacked nearby. A separate
- // clearance probe calculates how much the gun must be brought back.
- // A neutral rear stack must lift the muzzle rather than aim low into
- // the teammate's back. LOOK/PIE keeps the deliberate scanning carry:
- // the physical barrel probe still short-stocks if the lane is unsafe.
- if(f.friendlyAhead&&f.aim<.20){
-  if(f.intent==='look'||f.intent==='pie'||f.intent==='engage')
-   return pick('ready','watch',true);
-  return pick('high','friendly-courtesy',true);
- }
+ // A real acquired target (or a legacy explicit shot-geometry caller)
+ // owns active aim; passive anticipation is not active aim.
+ const active=f.intent===undefined||f.intent==='engage';
  const near=f.weapon==='shotgun'?86:f.weapon==='smg'?100:74;
- if(f.threatRange!=null&&f.threatRange<=near&&f.aim>=.34)
+ if(active&&f.threatRange!=null&&f.threatRange<=near&&f.aim>=.34)
   return pick('point','close-contact',true);
- if(f.aim>=.82)return pick('ads','aim',true);
- if(f.aim>=.20)return pick('point','aim',true);
- if((f.intent==='door'||f.intent==='stack'||f.intent==='entry')&&
-   f.friendlyNear)return pick('high','threshold-stack',true);
- if(f.intent==='entry'||f.intent==='stack'||f.intent==='door')
+ if(active&&f.aim>=.82)return pick('ads','aim',true);
+ if(active&&f.aim>=.20)return pick('point','aim',true);
+ if(f.intent==='stack'&&f.friendlyAhead)
+  return pick('high','threshold-stack',true);
+ if(f.friendlyAhead)return pick('low','friendly-courtesy',true);
+ if(f.intent==='stack'||f.intent==='door')
   return pick('ready','door-entry');
- if(f.intent==='pie'||f.intent==='look'||f.intent==='hold'||
-    f.intent==='engage')return pick('ready','watch');
+ if(f.intent==='look')return pick('ready','watch');
+ if(f.intent==='pie'||f.intent==='entry')
+  return pick('high','watch');
  if(f.friendlyNear)return pick('low','friendly-courtesy');
  if(f.moving>.32)return pick('low','moving');
- return pick('ready','hold');
+ // No-context geometry callers retain their legacy neutral source.
+ return pick(f.intent===undefined?'ready':'low','hold');
 }

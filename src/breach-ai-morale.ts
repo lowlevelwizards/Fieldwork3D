@@ -17,7 +17,7 @@ export function advanceNpcMorale(morale:number,suppression:number,dt:number,
 export type MoraleContext={nearbyAllies?:number;motivation?:AiMotivation;
  recentlySeenThreats?:number;retreatBlocked?:boolean;
  perceivedPressure?:number;surprised?:boolean;commanded?:boolean;
- directedCommand?:boolean;
+ directedCommand?:boolean;commandClarity?:number;
  identity?:Partial<Pick<NpcIdentity,'composure'|'loyalty'>>};
 export function moraleResponse(morale:number,suppression:number,
  injury:number,personality:Temperament,
@@ -47,7 +47,7 @@ export function moraleResponse(morale:number,suppression:number,
    const social=support*(.5+loyalty);
    const readiness=context.surprised?.20*(1.25-composure*.5):0;
    // Directed commands are a stronger game compliance cue than a generic order.
-   const command=context.commanded?(context.directedCommand?.52:.23):0;
+   const command=context.commanded?(context.directedCommand?.52:.23)*Math.max(0,Math.min(1,context.commandClarity??1)):0;
    const threshold=.62+effectiveMorale*.25+courage+social;
    if(pressure+readiness+command>=threshold)return 'surrender';
  }
@@ -115,11 +115,15 @@ export function motivationResolveOffset(motivation?:AiMotivation,supported=false
   motivation==='survive'?-.065:
   motivation==='avoid-capture'?-.045:0;
 }
-export function challengeCompliance(morale:number,suppression:number,injury:number,motivation?:AiMotivation,
- identity?:Pick<NpcIdentity,'composure'>,context:MoraleContext={},personality:Temperament='guard'):boolean{
+export function challengeResolve(morale:number,suppression:number,injury:number,motivation?:AiMotivation,
+ identity?:Pick<NpcIdentity,'composure'>,context:MoraleContext={},personality:Temperament='guard'):Resolve{
  return moraleResponse(morale,suppression,injury,personality,{...context,
    motivation:motivation??context.motivation,identity:context.identity??identity,
-   commanded:true})==='surrender';
+   commanded:true});
+}
+export function challengeCompliance(morale:number,suppression:number,injury:number,motivation?:AiMotivation,
+ identity?:Pick<NpcIdentity,'composure'>,context:MoraleContext={},personality:Temperament='guard'):boolean{
+ return challengeResolve(morale,suppression,injury,motivation,identity,context,personality)==='surrender';
 }
 /** Cheap group-scoped candidate index. It retains iteration order and
  * references to live actors rather than caching changing health or positions. */

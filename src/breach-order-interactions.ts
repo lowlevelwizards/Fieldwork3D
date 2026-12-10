@@ -30,7 +30,8 @@ import {canSecureRescuePerson} from './breach-civilian-mission.ts';
 import {CIVILIAN_VOICE_RANGE,civilianCommandEligible} from './breach-civilian-context-selection.ts';
 import {SUSPECT_CHALLENGE_RANGE,SUSPECT_CHALLENGE_SECONDS,
  SUSPECT_ESCORT_VOICE_RANGE,
- challengeSuspectDecision,commitSuspectSurrender,suspectMoraleContext} from './breach-suspect-compliance.ts';
+ challengeSuspectDecision,commitSuspectSurrender,suspectMoraleContext,spokenChallengeClear} from './breach-suspect-compliance.ts';
+import {attemptNpcWithdrawal} from './breach-ai-task-state.ts';
 import {canRelocateCover,coverPushDistance} from './breach-movable-cover.ts';
 import {coverTargetIndex} from './worldgen/site-object-identity.ts';
 import {sweptBodyClear} from './breach-navigation.ts';
@@ -179,10 +180,9 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
         actorAvailable:a.health>0,targetAvailable:suspect.health>0,
         domainEligible:!suspect.surrendered,distance:range,
         maximumRange:SUSPECT_CHALLENGE_RANGE,
-        unobstructed:range<=SUSPECT_CHALLENGE_RANGE&&
-          sweptBodyClear(a.p,suspect.p,s.doors,1.5,sessionWorldGeometry(s))
+        unobstructed:spokenChallengeClear(s,a.p,suspect.p)
       }).allowed){
-        failCurrentOrder(s,a,n,'SUSPECT NOT VISIBLE OR IN SPEAKING RANGE');
+        failCurrentOrder(s,a,n,'SUSPECT OUT OF VOICE REACH OR BEHIND BARRIER');
         return true;
       }
       // The explicit CHALLENGE first turns the speaker toward the known
@@ -195,7 +195,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
       if(a.actionTimer<SUSPECT_CHALLENGE_SECONDS)return true;
       const decision=challengeSuspectDecision(suspect,s.seconds,
         suspectMoraleContext(s,suspect,(from,to)=>
-          sweptBodyClear(from,to,s.doors,1.5,sessionWorldGeometry(s)),s.operators,a));
+          (to===a.p?spokenChallengeClear(s,from,to):sweptBodyClear(from,to,s.doors,1.5,sessionWorldGeometry(s))),s.operators,a));
       if(decision==='cooldown'){
         failCurrentOrder(s,a,n,'SUSPECT WAS RECENTLY CHALLENGED');return true;
       }
@@ -203,14 +203,20 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
         failCurrentOrder(s,a,n,'SUSPECT NO LONGER ACTIVE');return true;
       }
       suspect.lastChallengeAt=s.seconds;
-      hear(s,a.p,100,'warning');
+      hear(s,a.p,SUSPECT_CHALLENGE_RANGE,'warning');
       notify(s,a.name+' CHALLENGED '+suspect.name);
       battleEvent(s,'interaction',a,a.p,a.name+' CHALLENGED '+suspect.name,
         {action:'suspect-challenge',targetId:suspect.id,contributorId:a.id});
       if(decision==='surrender')
         commitSuspectSurrender(s,suspect,notify,battleEvent,'challenge',a.id);
       else{
-        const text=suspect.name+' REFUSED CHALLENGE';
+        // Noncompliance keeps the existing acoustic response and AI tasks.
+        // Withdrawal shares the normal NPC movement/retreat authority.
+        const from=port.inSight(suspect,a,s)?a.p:suspect.heard??suspect.contact??suspect.watch;
+        const withdrawing=decision==='withdraw'&&!!from&&!!port.defensivePosition&&
+          attemptNpcWithdrawal(suspect,s.seconds,()=>port.defensivePosition!(suspect,from,s,'shelter'))==='committed';
+        const text=suspect.name+(withdrawing?' WITHDREW AFTER CHALLENGE':
+          decision==='hesitate'?' HESITATED AFTER CHALLENGE':' REFUSED CHALLENGE');
         notify(s,text);
         battleEvent(s,'interaction',a,a.p,text,
           {action:'suspect-refusal',targetId:suspect.id,contributorId:a.id});

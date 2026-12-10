@@ -28,6 +28,7 @@ import {sweptBodyClear} from '../breach-navigation.ts';
 import {sessionWorldGeometry} from '../breach-world-context.ts';
 import {nearestContextCivilian} from '../breach-civilian-context-selection.ts';
 import {nearestSuspectContext,type SuspectCommand} from '../breach-personnel-context.ts';
+import {spokenChallengeClear} from '../breach-suspect-compliance.ts';
 import {finalPoint} from '../breach-game.ts';
 import {placeContextMenu,type AvoidRect,type ScreenPath,type MenuSide}
   from '../breach-context-placement.ts';
@@ -532,7 +533,8 @@ export function createTacticalPaletteController(config:{
     nearestSuspectContext(focusedEnemies,a,routeEndCivilianActions?at:a.p,mode,
       e=>mode==='challenge'||mode==='push'?team(state).some(observer=>inSight(observer,e,state)):
         liveVisibility(state,e.p),
-      (from,to,radius)=>sweptBodyClear(from,to,state.doors,radius,sessionWorldGeometry(state))):null;
+      (from,to,radius)=>sweptBodyClear(from,to,state.doors,radius,sessionWorldGeometry(state)),
+       (from,to)=>spokenChallengeClear(state,from,to)):null;
   const suspectAtPlan=suspectContact('challenge');
   const restrainedSuspectAtPlan=suspectContact('restrain');
   const searchableAtPlan=suspectContact('search');

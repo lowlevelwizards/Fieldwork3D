@@ -24,7 +24,7 @@ export type PlanNode={
   moveMode?:MoveMode;pivot?:Pt;pieSide?:PieSide;pieDegrees?:number;arc?:Pt[];
   aimMode?:AimMode;aimPoint?:Pt;lookDistance?:number;aimLabel?:'look'|'watch'|'strafe'|'pie';
   toolMethod?:import('./breach-entry-tools.ts').EntryTool;
-  weaponHand?:'primary'|'secondary';
+  weaponHand?:import('./secondary-switching.ts').WeaponHand;
   patientId?:string;woundId?:number;
   transportMode?:'drag'|'carry';
   /** Authored patient-transport bends, consumed during actual GO traversal. */

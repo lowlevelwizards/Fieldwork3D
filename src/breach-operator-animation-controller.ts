@@ -14,7 +14,7 @@ import {beginOperatorFramePose,workingOperatorRig,finishOperatorFramePose}
  from './breach-operator-frame-output.ts';
 import {updateOperatorAppearance} from './breach-operator-appearance.ts';
 import {presentSecondaryDraw,presentSecondaryReload} from './secondary-holster-visual.ts';
-import {secondaryUpperBodyTargets,LAB_CLOSE_RETENTION}
+import {secondaryUpperBodyTargets,secondaryCarryPitch,LAB_CLOSE_RETENTION}
  from './secondary-upper-body-pose.ts';
 /** Roadmap 2 Stage 11: presentation-only operator pose orchestrator.
  * This is the compatibility-preserving home for the existing pose evaluation;
@@ -1608,7 +1608,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   // S6.2: single upper-body IK owner. Draw fraction, aim and reload clocks
   // are fixed-step facts; this pure pose is never a second combat state.
   // Keep dedicated door/medical/flash gestures in charge when hands are busy.
-  const secondaryTarget=p.equipment?.secondary?.weapon&&
+  const livePistolStance=p.handlingIntent&&(handling==='low'||handling==='high'||handling==='ready')?handling:undefined;
+   const secondaryTarget=p.equipment?.secondary?.weapon&&
     switchPose.pistol>.08&&
     !p.unarmedPreview&&!p.down&&!p.surrender&&!treatmentActive&&
     !equipmentActive&&!doorActive&&!throwActive?
@@ -1619,7 +1620,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       authoredManipulation:manipulationAccent,
       reloadProgress:p.secondaryReload?
         p.secondaryReload.elapsed/Math.max(.001,p.secondaryReload.duration):null,
-      stance:p.labPistolStance,
+      stance:p.labPistolStance,liveStance:livePistolStance,
       stanceBlend:p.labPistolStanceBlend,
       labContacts:p.labPistolContacts,
       labSlideRack:p.labPistolSlideRack,
@@ -1717,7 +1718,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     if(!transportStow&&secondaryTarget&&secondaryTarget.weight>0){
       let shoulder=shoulderFor(i);
       const actualSource=coupled?.arms??coordinatedDynamic?.arms;
-      const source=switchingSlung&&retention?(i===0?retention.left:retention.right):
+      const source=!hasIssuedPrimary(p.equipment)?P(3,-8.6,sign*9):
+        switchingSlung&&retention?(i===0?retention.left:retention.right):
         actualSource?actualSource[i].effector:i===0?fit.support:fit.primary;
       const target=i===0?secondaryTarget.support:secondaryTarget.firing;
       const requested=source.clone().lerp(P(target.x,target.y,target.z),
@@ -2160,7 +2162,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   // The fixed-step fraction also gives deterministic replay and reversal.
   presentSecondaryDraw(r.hip,r.arms[1].hand,p.equipment?.secondary,
     switchPose.pistol,!p.down&&!p.surrender,
-    p.shotHeading??p.heading,p.labPistolPitch??0,p.labPistolScale,
+    p.shotHeading??p.heading,p.labPistolPitch??secondaryCarryPitch(livePistolStance),p.labPistolScale,
     p.labPistolContacts?.primaryFromPivot);
   presentSecondaryReload(r.hip,r.arms[0].hand,p.equipment?.secondary,
     !p.down&&!p.surrender?p.secondaryReload:null,

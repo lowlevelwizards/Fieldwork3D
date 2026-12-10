@@ -103,3 +103,10 @@ test('Patrol B: contextual labels expose Challenge and Defensive',()=>{
  assert.equal(actions.find(x=>x.id==='ctxChallengeSuspect')?.label,'CHALLENGE');
  assert.equal(actions.find(x=>x.id==='ctxFire')?.label,'DEFENSIVE');
 });
+
+test('ERR: command response describes bounded existing reaction, not a new pause',()=>{
+ const suspect={...actor('r','red',0,0),encounterReactionUntil:11};
+ assert.equal(challengeSuspectDecision(suspect,10,{surprised:true,perceivedPressure:.05}),'hesitate');
+ assert.equal(challengeSuspectDecision(suspect,12,{surprised:true,perceivedPressure:.05}),'refuse');
+ assert.equal(challengeSuspectDecision({...suspect,encounterReactionUntil:Infinity},10,{surprised:true,perceivedPressure:.05}),'refuse');
+});

@@ -85,6 +85,9 @@ export function executeTacticalUtilityOrder(s:Session,a:TeamActor,n:PlanNode,
     return true;
   }
   if(n.kind==='reload'){
+    if(a.secondarySwitch?.active==='holstered'&&secondarySwitchSettled(a.secondarySwitch)){
+      h.fail(s,a,n,'DRAW SIDEARM BEFORE RELOAD');return true;
+    }
     if(retentionBusy(a)&&a.reload<=0){a.velocity=0;return true;}
     // S8.2 is the same authored RELOAD command, dispatched by the settled
     // physical hand. The issued Glock owns its magazine and timing; the

@@ -124,7 +124,7 @@ import {pixelOverlay,type PixelOverlay} from './rendering/pixel-overlays.ts';
 import {roofShouldShow} from './worldgen/roof-cutaways.ts';
 import {W,H,WALLS,doorCenter,doorLeafSegment,activeSite,type Pt,type Segment} from './breach-core.ts';
 import {weaponClearance} from './breach-weapon-clearance.ts';
-import {handlingIntentForMovement,teammateAheadProjectedOffset}
+import {handlingIntentForMovement,teammateAheadProjectedOffset,sameStackDoor}
   from './breach-handling-context.ts';
 import {resolveWeaponAssembly} from './equipment-weapon-assemblies.ts';
 import {visibleLightEmitting,infraredLightEmitting} from './equipment-weapon-light-operations.ts';
@@ -2886,16 +2886,26 @@ export class TacticalScene3D{
             entryToolVerdict(lockpickDoor,'pick').seconds:1.5))):0;
       const threat=actor.targetId?
         this.frameActorsById.get(actor.targetId):null;
-      const threatRange=threat?Math.hypot(threat.p.x-actor.p.x,
+      const activeAim=!!firing||!!threat&&threat.health>0&&!threat.surrendered;
+      const threatRange=activeAim&&threat?Math.hypot(threat.p.x-actor.p.x,
         threat.p.y-actor.p.y):null;
+      const presentationAim=activeAim?actor.aim:0;
+      // Only remembered or currently disclosed door geometry contributes.
+      const fx=Math.cos(actor.weaponYaw),fy=Math.sin(actor.weaponYaw);
+      const doorAhead=!activeAim&&actor.side==='blue'&&s.doors.some(door=>{
+        if(!s.intel.doorMemory.has(door.id))return false;
+        const x=(door.a.x+door.b.x)/2-actor.p.x,y=(door.a.y+door.b.y)/2-actor.p.y;
+        const forward=x*fx+y*fy;
+        return forward>0&&forward<65&&Math.abs(x*fy-y*fx)<12;
+      });
       // Tactical weapon readiness is presentation-only. Derive intent from
       // existing authored orders rather than mutating the movement plan.
       // Replays use the same pure rule on their recorded actor state.
-      const handlingIntent=handlingIntentForMovement({
+      let handlingIntent=handlingIntentForMovement({
         order:actor.plan[0],running:actor.pace==='run',
         squeezing:actor.squeeze,traversing:!!actor.traversal,
         reloading:actor.reload>0,treating:!!actor.treatmentActive,
-        hasContact:!!threat&&threat.health>0,
+        hasContact:activeAim,doorAhead,
         hasAuthoredWatch:!!actor.aimInstruction&&
           actor.aimInstruction.source!=='stack',
         speed:actor.velocity
@@ -2906,10 +2916,9 @@ export class TacticalScene3D{
       // Keep fixed-tick offsets and the exact shared directional predicate;
       // the independent shot-time fire-lane rule is not changed.
       const allyStart=this.profileSceneUpdate?performance.now():0;
-      const stackContext=handlingIntent==='stack'||
-        handlingIntent==='door'||handlingIntent==='entry';
-      let stackCrowded=false,actuallyAhead=false;
-      const facingX=Math.cos(actor.heading),facingY=Math.sin(actor.heading);
+      let actuallyAhead=false,rearStack=false;
+      const stackDoor=actor.plan[0]?.stackDoorId;
+      const facingX=fx,facingY=fy;
       const nearbyAllies=this.nearbyAllyScratch;
       nearbyAllies.length=0;
       const allyPeers=useAllyBroadphase?
@@ -2921,10 +2930,11 @@ export class TacticalScene3D{
         // safety still uses the interpolated presentation position.
         const stackX=peer.p.x-actor.p.x;
         const stackY=peer.p.y-actor.p.y;
-        if(stackContext&&!stackCrowded&&
-          stackX*stackX+stackY*stackY<40*40)stackCrowded=true;
-        if(!actuallyAhead&&teammateAheadProjectedOffset(
-          stackX,stackY,facingX,facingY))actuallyAhead=true;
+        if(teammateAheadProjectedOffset(stackX,stackY,facingX,facingY)){
+          actuallyAhead=true;
+          const peerOrder=peer.plan[0];
+          if(sameStackDoor(stackDoor,peerOrder))rearStack=true;
+        }
         const safetyX=peer.p.x-drawActor.x;
         const safetyY=peer.p.y-drawActor.z;
         if(safetyX*safetyX+safetyY*safetyY<90*90)
@@ -2934,15 +2944,24 @@ export class TacticalScene3D{
         this.actorPhaseCosts.allyContextMs+=performance.now()-allyStart;
         this.actorPhaseCosts.allyPeerVisits+=allyPeers.length;
       }
-      const friendlyAhead=stackCrowded||actuallyAhead;
+      if(actor.side==='blue'&&!actuallyAhead&&!activeAim){
+        for(const person of s.civilians){
+          if(person.health<=0||person.carriedById||!teammateAheadProjectedOffset(
+            person.p.x-actor.p.x,person.p.y-actor.p.y,fx,fy))continue;
+          if(presentCivilian(s,person,omniscient,replayDisclosurePolicy)){actuallyAhead=true;break;}
+        }
+      }
+      if(handlingIntent==='stack'&&actuallyAhead&&!rearStack)handlingIntent='door';
+      const friendlyAhead=actuallyAhead;
       // Physical contact is queried from the actual interpolated barrel,
       // never from a long ray projected along the feet/body heading.
       const clearance=weaponClearance({
         x:drawActor.x,z:drawActor.z,heading:drawActor.heading,
         weaponYaw:drawActor.weaponYaw,shoulderOffset:actor.aimSideOffset??0,
         weapon:actor.weapon,
+         secondaryWeapon:drawnPistol?actor.equipment?.secondary?.weapon??undefined:undefined,
          weaponConfiguration:actor.weaponConfiguration,
-        equipment:actor.equipment,aim:actor.aim,velocity:actor.velocity,recoil:actor.recoil,
+        equipment:actor.equipment,aim:presentationAim,velocity:actor.velocity,recoil:actor.recoil,
         posture:actor.posture,coverStanceDrop:actor.coverStanceDrop??0,
         threatRange,friendlyNear:friendlyAhead,
         friendlyAhead:actuallyAhead,handlingIntent
@@ -3165,9 +3184,9 @@ export class TacticalScene3D{
         // moving, rather than gliding on their knees in surrender pose.
         custodyWalking:actor.surrendered&&!!actor.escortLeaderId||
           actor.surrendered&&actor.suspectEscapeMode==='flee',
-        aiming:!actor.traversal&&actor.aim>.20,
+        aiming:!actor.traversal&&presentationAim>.20,
         turning:interpolatedPoseScalar(actor,renderFrame,'turning'),firing:!!firing&&!actor.traversal,
-        aimBlend:firing?actor.aim:interpolatedPoseScalar(actor,renderFrame,'aim'),recoil:actor.recoil*6,
+        aimBlend:firing?actor.aim:activeAim?interpolatedPoseScalar(actor,renderFrame,'aim'):0,recoil:actor.recoil*6,
         shotHeading:previewPreOpen?doorFacing:drawActor.weaponYaw,
         shoulderOffset:actor.aimSideOffset??0,
         shoulderPullback:clearance.shoulderPullback,
