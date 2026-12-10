@@ -3269,7 +3269,7 @@ export class CampaignScreen{
   const location=node('div','campaign-contract-location');
   location.append(node('div','campaign-contract-address',address?
    address+(c.dispatchCase?' · '+c.dispatchCase.archetype.replace(/-/g,' '):''):c.region));
-  const conditions=campaignEnvironment(c.seed,campaignEnemyContext('mission',campaign));
+  const conditions=campaignEnvironment(c.seed,campaignEnemyContext('mission',campaign),c.dispatchCase?.careerBand);
   location.append(node('div','campaign-contract-environment',operationEnvironmentLabel(conditions)));
   card.append(location);
   // Keep contract choice concise. The actionable comparison facts remain
@@ -3387,7 +3387,7 @@ export class CampaignScreen{
    // Context is distinct from the reported lead; repeated objective/scale prose is not.
    if(dossier.context&&dossier.context!==dossier.lead)add('CONTEXT',dossier.context);
   }else add('OBJECTIVE',view.description,true);
-  const conditions=campaignEnvironment(contract.seed,campaignEnemyContext('mission',campaign));
+  const conditions=campaignEnvironment(contract.seed,campaignEnemyContext('mission',campaign),contract.dispatchCase?.careerBand);
   add('CONDITIONS',operationEnvironmentLabel(conditions)+'. Interior lighting may vary.',true);
   const graphLocation=graphLocationLabel(contract);
   if(!dispatch){
@@ -3464,7 +3464,7 @@ export class CampaignScreen{
    roster.append(person);
   }
   if(!assigned.length)roster.append(node('p','campaign-note','NO SQUAD ASSIGNED'));
-  const nightConditions=campaignEnvironment(contract.seed,campaignEnemyContext('mission',campaign));
+  const nightConditions=campaignEnvironment(contract.seed,campaignEnemyContext('mission',campaign),contract.dispatchCase?.careerBand);
   if(nightConditions.mode!=='day'||nightConditions.power!=='supplied'){
    const ready=assigned.filter(a=>canDeployPersonnel(a,dispatch));
    const lamps=ready.filter(a=>operatorLightFitted({health:1,weaponLightOn:false,weaponConfiguration:a.weaponConfiguration,equipment:a.loadout})).length;

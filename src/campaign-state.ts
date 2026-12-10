@@ -1,3 +1,5 @@
+import {CAREER_CASE_BANDS,careerCaseBandForSuccess} from './dispatch-career-case-band.ts';
+import {careerOfferBand,shapeIndependentCareerOffer,withCareerCaseBand} from './dispatch-career-case-policy.ts';
 import {careerEquipmentAllowed,careerFieldAllowed,validCareerEquipmentInventory} from './dispatch-career-equipment.ts';
 import {applyCareerMilestoneGrants} from './dispatch-career-grants.ts';
 import {classifyIndependentResponse,validResponseSchedule,validResponseCalendar,responseIsActionable,expireDispatchResponses,type ResponseCalendarEvent} from './dispatch-response-calendar.ts';
@@ -320,15 +322,17 @@ export function startingOperator(id:string,i:number,seed:number):CampaignOperato
    weaponConfiguration:issue.weaponConfiguration,
    armorCondition:initialArmorIntegrity(initialEquipmentLoadout(weapon))};
 }
-export function createContracts(seed:number,day:number,existing:readonly Contract[]=[],pressure:Record<string,number>={},dispatch=false):Contract[]{
+export function createContracts(seed:number,day:number,existing:readonly Contract[]=[],pressure:Record<string,number>={},dispatch=false,career?:CampaignState):Contract[]{
  const settled=existing.filter(c=>c.status!=='available'&&c.status!=='accepted');
  // Keep the bounded revealed graph records even after ordinary history rotates.
  const archive=[...settled.filter(c=>c.graph),...settled.filter(c=>!c.graph).slice(-80)];
  const active=existing.filter(c=>c.status==='available'||c.status==='accepted');
  const offers:Contract[]=[...active];
  const needsIndependent=dispatch&&existing.some(k=>k.graph);
+ const needsRoutine=!!career?.dispatchCareerProfile;
  for(let i=0;i<20&&(offers.filter(c=>c.status==='available').length<3||
-  (needsIndependent&&!offers.some(k=>!k.graph&&!k.followUpOf&&k.status==='available'&&k.deadline>=day)));i++){
+  (needsIndependent&&!offers.some(k=>!k.graph&&!k.followUpOf&&k.status==='available'&&k.deadline>=day))||
+   (needsRoutine&&!offers.some(k=>k.dispatchCase?.careerBand===0&&k.status==='available'&&k.deadline>=day)));i++){
   const s=hash(seed^Math.imul(day+i,0x9e3779b9))||1;
   const id='ct-'+day+'-'+i+'-'+s.toString(16);
   if(offers.some(c=>c.id===id))continue;
@@ -340,9 +344,11 @@ export function createContracts(seed:number,day:number,existing:readonly Contrac
    region,title:kind.title,
    description:kind.description,risk,intel:s%3===0?'unknown':'floor-plan',
    reward:240+risk*230,deadline:day+2+(s%3),status:'available'};
-  if(dispatch&&day>1){const timing=classifyIndependentResponse(offer.kind,s);offer.responseTiming=timing.responseTiming;offer.offeredDay=day;offer.deadline=day+timing.days;}
-  offers.push(dispatch?assignDispatchCase(offer,
-   [...archive,...offers].map(k=>k.dispatchCase?.incidentId).filter((id):id is string=>!!id)):offer);
+  const band=needsRoutine&&!offers.some(k=>k.dispatchCase?.careerBand===0&&k.status==='available'&&k.deadline>=day)?0:careerOfferBand(career,s);
+  const authored=dispatch?assignDispatchCase(offer,[...archive,...offers].map(k=>k.dispatchCase?.incidentId).filter((id):id is string=>!!id)):offer;
+  const shaped=shapeIndependentCareerOffer(authored,band);
+  if(dispatch&&day>1){const timing=classifyIndependentResponse(shaped.kind,s);shaped.responseTiming=band!==undefined&&band<=1?'planned':timing.responseTiming;shaped.offeredDay=day;shaped.deadline=day+(band!==undefined&&band<=1?3:timing.days);}
+  offers.push(shaped);
  }
  return [...archive,...offers];
 }
@@ -484,7 +490,9 @@ export function readCampaign(raw:string|null):CampaignState|null{
      (contract.dispatchCase!==undefined&&
        (parsedRules?.template!=='dispatch'||
         (!validDispatchCase(contract.dispatchCase,contract.kind)||
-         (contract.dispatchCase.hostileLimit!==undefined&&!c.dispatchCareerProfile)))))return null;
+         ((contract.dispatchCase.hostileLimit!==undefined||contract.dispatchCase.careerBand!==undefined)&&!c.dispatchCareerProfile)))))return null;
+   const band=contract.dispatchCase?.careerBand;
+   if(band!==undefined&&(band>careerCaseBandForSuccess(c.dispatchDepartment?.successful??0)||contract.scale!==CAREER_CASE_BANDS[band].scale||contract.risk!==CAREER_CASE_BANDS[band].risk))return null;
   }
   const graphRows=c.contracts.filter(k=>k.graph);
   if(graphRows.length>MAX_GRAPH_NODES||new Set(graphRows.map(k=>k.id)).size!==graphRows.length||
@@ -807,7 +815,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
  const nextKind=r.outcome==='success'?followupKind[contract.kind]:
    leadRecovered?(contract.kind==='intel'?'capture':'intel'):undefined;
  if(contract.graph){
-  contracts=advanceDispatchGraph(contracts,contract,r,day);
+  contracts=advanceDispatchGraph(contracts,contract,r,day,{...calendar,operators:settledOperators});
  }else if(nextKind){
   const template=CONTRACTS.find(k=>k.kind===nextKind)!;
   const followup:Contract={id:contract.id+'-followup-'+nextKind,
@@ -824,8 +832,8 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
    ...(leadRecovered?{threatIntel:'medium' as const}:{}),
    reward:contract.reward+180,deadline:day+3,status:'available',
    ...(c.rules?.template==='dispatch'?{responseTiming:'planned' as const,offeredDay:day}:{})};
-  contracts.push(c.rules?.template==='dispatch'?assignDispatchCase(followup,
-   contracts.map(k=>k.dispatchCase?.incidentId).filter((id):id is string=>!!id)):followup);
+  contracts.push(c.rules?.template==='dispatch'?withCareerCaseBand(assignDispatchCase(followup,
+   contracts.map(k=>k.dispatchCase?.incidentId).filter((id):id is string=>!!id)),careerOfferBand({...calendar,operators:settledOperators},followup.seed,true)):followup);
  }
  // Every downed operator left behind creates a dedicated casualty-recovery
  // operation. This is NOT a scripted victory: the player must transport the
@@ -846,8 +854,8 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
    risk:contract.risk,intel:'scouted',objectiveIntel:'approximate',
    reward:Math.max(150,Math.floor(contract.reward*.65)),
    deadline:day+6,status:'available'};
-  contracts.push(c.rules?.template==='dispatch'?assignDispatchCase(recovery,
-   contracts.map(k=>k.dispatchCase?.incidentId).filter((x):x is string=>!!x)):
+  contracts.push(c.rules?.template==='dispatch'?withCareerCaseBand(assignDispatchCase(recovery,
+   contracts.map(k=>k.dispatchCase?.incidentId).filter((x):x is string=>!!x)),careerOfferBand({...calendar,operators:settledOperators},recovery.seed,true)):
    recovery);
  }
  // A failed attempt leaves the MIA unresolved; preserve another chance
@@ -895,7 +903,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   journal:[...c.journal,...r.events,...careerEvents].slice(-1000),
   appliedResults:[...c.appliedResults,r.id].slice(-500),
   contracts:refreshDispatchInvestigations({...calendar,operators:settledOperators},createContracts(c.seed,day,contracts,pressure,
-    c.rules?.template==='dispatch'),day)};
+    c.rules?.template==='dispatch',{...calendar,operators:settledOperators}),day)};
  return restoreDispatchReadiness(applyCareerMilestoneGrants(settled,progression));
 }
 
@@ -955,7 +963,7 @@ export function standDownCampaignDay(c:CampaignState):CampaignState{
  const day=c.day+1;
  const operators=c.operators.map(advancePersonnelRecovery);
  const calendar=expireDispatchResponses(c,day);
- return {...calendar,day,operators,journal:[...c.journal,...dutyTransitionEvents(c,operators,day,'recovery-day-'+day)].slice(-1000),contracts:refreshDispatchInvestigations({...calendar,operators},createContracts(c.seed,day,calendar.contracts,c.regionalPressure,true),day)};
+ return {...calendar,day,operators,journal:[...c.journal,...dutyTransitionEvents(c,operators,day,'recovery-day-'+day)].slice(-1000),contracts:refreshDispatchInvestigations({...calendar,operators},createContracts(c.seed,day,calendar.contracts,c.regionalPressure,true,{...calendar,operators}),day)};
 }
 export function treatOperator(c:CampaignState,id:string):CampaignState{
  if(c.rules?.template==='dispatch'){

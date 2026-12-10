@@ -44,6 +44,7 @@ export type MissionCreation={
   forceContext?:import('./worldgen/encounter-types.ts').EncounterContext['forceContext'];
   campaignPressure?:'heightened';
   hostileLimit?:2;
+  careerBand?:import('./dispatch-career-case-band.ts').CareerCaseBand;
   /** Optional D8 Dispatch contract-owned generation inputs. */
   incidentId?:string;
   archetype?:import('./breach-site.ts').BuildingArchetype;
@@ -105,7 +106,7 @@ export class BreachMissionController{
       {risk:request.risk,enableCivilians:prefs.civilianPreview,
        enableIncidentIntent:true,incidentId:request.incidentId,
        archetype:request.archetype,forceContext:request.forceContext,strictIncident:!!request.incidentId,
-       campaignPressure:request.campaignPressure,hostileLimit:request.hostileLimit},request.restartStart?.squad.length??(prefs.mode==='mission'?prefs.deploymentSize:undefined));
+       campaignPressure:request.campaignPressure,hostileLimit:request.hostileLimit,careerBand:request.careerBand},request.restartStart?.squad.length??(prefs.mode==='mission'?prefs.deploymentSize:undefined));
     setSessionLightingMode(session,request.trainingLighting??
       request.restartStart?.lightingMode??prefs.selectedLightingMode);
     if(request.restartStart?.sitePower)
@@ -114,7 +115,7 @@ export class BreachMissionController{
     // Play preference. Historical restart, authored training and study stay exact.
     if(!request.restartStart&&!request.trainingLighting&&session.site&&!session.site.training){
       if(prefs.mode==='mission')prepareMissionEnvironment(session,campaignEnvironment(
-        session.site.seed,request.forceContext));
+        session.site.seed,request.forceContext,request.careerBand));
       else if(prefs.mode==='quick'&&!prefs.legacyStudy){
         session.sitePower=freshQuickPower(session.site,session.lightingMode);
         session.illuminationRevision=(session.illuminationRevision??0)+1;

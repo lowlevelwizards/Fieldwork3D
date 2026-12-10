@@ -1,3 +1,4 @@
+import type {CareerCaseBand} from './dispatch-career-case-band.ts';
 /** Step 5: independent contract environment, resolved before deployment.
  * Uses a separate seeded channel; never consumes encounter or combat RNG. */
 import type {Site} from './breach-site.ts';
@@ -8,10 +9,11 @@ import {encounterRng} from './worldgen/encounter-rng.ts';
 
 export type OperationEnvironment={mode:LightingMode;power:'supplied'|'partial'|'outage'|'backup';blackoutIntent?:'defender';emergencyPattern?:'steady'|'intermittent'};
 export function campaignEnvironment(seed:number,
- context?:'military'|'survival'|'civilian'):OperationEnvironment{
+ context?:'military'|'survival'|'civilian',careerBand?:CareerCaseBand):OperationEnvironment{
  const time=encounterRng(seed,1051)(),supply=encounterRng(seed,1052)();
  const night=context==='survival'?.48:context==='military'?.43:.31;
- const mode:LightingMode=time<night?'night':time<night+.21?'evening':'day';
+ const mode:LightingMode=careerBand===0?(time<.15?'evening':'day'):time<night?'night':time<night+.21?'evening':'day';
+ if(careerBand===0)return {mode,power:'supplied'};
  const failure=context==='survival'?.32:context==='military'?.23:.17;
  const deliberate=encounterRng(seed,1055)()<(context==='military'?.18:context==='survival'?.08:.07);
  if(supply>=failure)return {mode,power:'supplied',...(deliberate?{blackoutIntent:'defender' as const}:{})};

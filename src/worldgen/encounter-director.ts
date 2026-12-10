@@ -54,7 +54,7 @@ export function attachEncounterPlan(site:Site,context:EncounterContext={}):Site{
  // Unsafe spawn fallback is worse than rejecting a seed. The outer
  // architectural generator can retry a different layout if necessary.
  if(spatial.actors.length<hostileMinimumForContract({
-    mission,premise,risk:context.risk??1
+    mission,premise,risk:context.risk??1,careerBand:context.careerBand
    })||
    (mission==='capture'&&!spatial.actors.some(a=>a.role==='target')))
   throw new Error('no safe, mission-complete encounter population');
@@ -79,6 +79,7 @@ export function attachEncounterPlan(site:Site,context:EncounterContext={}):Site{
   scale:site.scale??'standard',premise,profile,mission,
   incidentIntentId:incidentIntentId??undefined,
   risk:context.risk??1,
+  ...(context.careerBand!==undefined?{careerBand:context.careerBand}:{}),
   expectedOccupancy:site.identity?.capacity??actors.length,hostileBudget:target,
   groups:attachGroupProfiles(placement.groups.map(g=>({...g,
     members:g.members.filter(id=>actors.some(a=>a.id===id))}))

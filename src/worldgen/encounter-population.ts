@@ -1,3 +1,4 @@
+import {CAREER_CASE_BANDS,validCareerCaseBand} from '../dispatch-career-case-band.ts';
 /** Contextual armed population budgets independent of number of room cells.
  * Physical placement limits are handled separately by the spawn solver. */
 import type {Site} from '../breach-site.ts';
@@ -24,10 +25,10 @@ export function chooseHostileBudget(site:Site,context:EncounterContext,
  // Broad overlapping bands and occasional credible upper-tail incidents.
  const variation=(rng()+rng()-1)*3.2+(rng()<.045?2:0);
  const minimum=hostileMinimumForContract({
-   mission:context.mission??'clear',premise,risk
+   mission:context.mission??'clear',premise,risk,careerBand:context.careerBand
  });
  // The case constraint cannot override mandatory objective population.
- const limit=Number.isInteger(context.hostileLimit)&&context.hostileLimit!>=0?
+ const limit=validCareerCaseBand(context.careerBand)?CAREER_CASE_BANDS[context.careerBand].max:Number.isInteger(context.hostileLimit)&&context.hostileLimit!>=0?
   Math.max(minimum,Math.min(12,context.hostileLimit!)):12;
  const bounded=(n:number)=>Math.min(limit,n);
  // Only a small, seeded subset of genuinely quiet low-risk non-capture
