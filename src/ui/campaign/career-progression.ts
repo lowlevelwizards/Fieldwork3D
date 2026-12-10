@@ -11,6 +11,7 @@ import {FIELD_ITEMS,type FieldItemId} from '../../equipment-field-inventory.ts';
 import {gearName} from '../../campaign-gear-economy.ts';
 import {campaignRecruitBlock,campaignRecruitCost} from '../../campaign-state.ts';
 import {uiNode as node} from '../dom-elements.ts';
+import {focusCampaignDetail} from './focused-detail.ts';
 export type UnlockTile={id:string;label:string;asset?:string;category:string};
 export function careerUnlockTiles(at:number):UnlockTile[]{
  const row=CAREER_EQUIPMENT_LADDER.find(r=>r.at===at);if(!row)return [];
@@ -54,12 +55,12 @@ export function createCareerProgression(c:CampaignState,actions:{supply:()=>void
  for(const [label,value] of [['ROSTER',p.active+' / '+p.chapter.roster],['FIELD TEAM',c.squadIds.length+' / '+p.chapter.deployment],['FUNDS',c.funds+' CR']]){
   const cell=node('div','');cell.append(node('strong','',value),node('small','',label));capacity.append(cell);
  }
- const more=node('details','campaign-cp-more');more.dataset.campaignDetail='career-more';more.append(node('summary','','CAPACITY, RECRUITMENT & CAREER ROADMAP'),capacity);
+ const more=node('details','campaign-cp-more');more.dataset.campaignDetail='career-more';more.append(node('summary','','View career roadmap & unlocks'),capacity);
  if(p.nextMilestone){
   const m=p.nextMilestone,remaining=m.successful-p.successful;
   const bar=node('progress','campaign-cp-meter');bar.max=m.successful;bar.value=p.successful;bar.setAttribute('aria-label','Successful operations until '+m.label);
   root.append(node('small','campaign-cp-eyebrow','NEXT UNLOCK · '+remaining+' '+(remaining===1?'SUCCESS':'SUCCESSES')),node('h3','',m.label),bar);
-  const preview=node('details','campaign-cp-next-preview');preview.dataset.campaignDetail='career-next-preview';preview.append(node('summary','','PREVIEW UPCOMING EQUIPMENT'),tiles(m.tiles.slice(0,4),true));preview.addEventListener('toggle',()=>{if(preview.open)actions.paint?.();});root.append(preview);
+  const preview=node('details','campaign-cp-next-preview');preview.dataset.campaignDetail='career-next-preview';preview.append(node('summary','','PREVIEW UPCOMING EQUIPMENT'),tiles(m.tiles.slice(0,4),true));preview.addEventListener('toggle',()=>{if(preview.open)actions.paint?.();});more.append(preview);
   if(m.tiles.length>4)preview.append(node('p','campaign-note','+'+(m.tiles.length-4)+' more choices in roadmap'));
  }else root.append(node('p','campaign-note','All career milestones authorized. Continue developing your department.'));
  if(p.latest.length){
@@ -79,7 +80,10 @@ export function createCareerProgression(c:CampaignState,actions:{supply:()=>void
   row.append(tiles(m.tiles,false));
   if(m.grants.length)row.append(node('small','campaign-note','Milestone stock: '+m.grants.map(g=>g.quantity+' × '+careerGrantLabel(g)).join(' · ')));
   road.append(row);
- }});more.append(road);root.append(more);return root;
+ }});more.append(road);root.append(more);
+ focusCampaignDetail(more,'Department progression');
+ more.addEventListener('toggle',()=>{if(more.open)actions.paint?.();});
+ return root;
 }
 export function createCareerReward(c:CampaignState,openSupply:()=>void){
  const p=projectCareerProgression(c);if(!p?.latest.length)return null;
