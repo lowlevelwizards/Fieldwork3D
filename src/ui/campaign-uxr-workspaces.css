@@ -1376,7 +1376,7 @@
 .cxr-team-inspector .campaign-skill-glance>h3,.cxr-team-inspector .campaign-skill-glance>p{grid-column:1/-1;margin:0}
 .cxr-team-inspector .campaign-skill{display:flex;justify-content:space-between;text-transform:capitalize}
 .cxr-team-inspector .campaign-person-actions{margin:0}
-@media(max-width:360px){.campaign-release-c .cxr-team-tiles{grid-template-columns:repeat(min(2,var(--cxr-team-columns,2)),minmax(0,1fr))}.cxr-team-identity{gap:8px}}
+@media(max-width:360px){.campaign-release-c .cxr-team-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.cxr-team-identity{gap:8px}.campaign-release-c .cxr-team-tiles[data-count='1']{grid-template-columns:minmax(0,1fr)}}
 @media(min-width:900px){
  .campaign-release-c .cxr-team{grid-template-columns:minmax(230px,.8fr) minmax(0,1.5fr);column-gap:16px}
  .cxr-team-deployment{grid-column:1;grid-row:1}.cxr-team-management{grid-column:1;grid-row:2}.cxr-team-inspector-host{grid-column:2;grid-row:1/span 2}
