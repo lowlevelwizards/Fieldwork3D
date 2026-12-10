@@ -27,7 +27,7 @@ export function createCareerOperatorInspector(c:CampaignState,p:CampaignOperator
   node('span','cxr-team-trait',p.trait+' · '+p.missions+' operation'+(p.missions===1?'':'s')));
  const status=node('span','cxr-team-status',condition.label);status.dataset.duty=condition.duty;
  copy.append(status,node('small','',slot>=0?'Deployment slot '+(slot+1):'Department reserve'));
- if(condition.duty==='unavailable'&&condition.deployableDays!==null)copy.append(node('small','','Deployable in '+condition.deployableDays+' day'+(condition.deployableDays===1?'':'s')));
+ if(condition.duty==='unavailable'&&condition.deployableDays!==null)copy.append(node('small','','Eligible in '+condition.deployableDays+' day'+(condition.deployableDays===1?'':'s')));
  const studio=button('Edit appearance',()=>h.openStudio(p.id),'cxr-team-appearance');studio.disabled=team.locked;
  studio.setAttribute('aria-label','Edit '+p.callsign+' appearance in Operator Studio');copy.append(studio);
  identity.append(operatorPortrait(c,p,true),copy);card.append(identity);
