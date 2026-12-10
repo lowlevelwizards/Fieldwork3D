@@ -17,8 +17,16 @@ const targetFor=(p:CampaignOperator,full:boolean):OperatorThumbnailTarget=>({kin
 export function createCampaignPortraits(){
  const cache=new Map<string,string>();
  let revision=0,tail:Promise<void>=Promise.resolve();
- function cancel(){revision++;}
+ let frame:number|null=null,pending:{root:HTMLElement;c:CampaignState}|null=null;
+ const mountedKeys=new WeakMap<HTMLElement,string>();
+ function cancel(){revision++;pending=null;if(frame!==null){cancelAnimationFrame(frame);frame=null;}}
  function paint(root:HTMLElement,c:CampaignState){
+  pending={root,c};
+  if(frame!==null)return;
+  frame=requestAnimationFrame(()=>{frame=null;const job=pending;pending=null;if(job)paintNow(job.root,job.c);});
+ }
+ function paintNow(root:HTMLElement,c:CampaignState){
+  if(!root.isConnected||root.hidden)return;
   const token=++revision;
   const current=()=>token===revision&&root.isConnected&&!root.hidden;
   const groups=new Map<string,{person:CampaignOperator;target:EquipmentThumbnailTarget;hosts:HTMLElement[]}>();
@@ -54,19 +62,20 @@ export function createCampaignPortraits(){
       build:{family:preset.family,parts:preset.parts}},preset.weapon)};
    }else target=targetFor(person,host.dataset.campaignPortraitFrame==='full');
    const key=studioThumbnailKey(asset?JSON.stringify(targetFor(person,false)):null,target);
+   if(mountedKeys.get(host)===key&&host.querySelector('img'))continue;
    const group=groups.get(key);
    if(group)group.hosts.push(host);else groups.set(key,{person,target,hosts:[host]});
   }
-  function show(hosts:HTMLElement[],data:string){
-   for(const host of hosts)if(current()&&host.isConnected){
+  function show(hosts:HTMLElement[],data:string,key:string){
+   for(const host of hosts)if(current()&&host.isConnected&&!host.closest('[hidden]')&&host.getClientRects().length){
     const image=document.createElement('img');image.alt='';image.src=data;
     image.className=host.dataset.campaignAsset?'campaign-asset-image':'campaign-operator-portrait';
-    host.replaceChildren(image);host.dataset.portraitState='ready';
+    host.replaceChildren(image);host.dataset.portraitState='ready';mountedKeys.set(host,key);
    }
   }
   for(const [key,g] of groups){
    const hit=readStudioThumbnail(cache,key);
-   if(hit){show(g.hosts,hit);groups.delete(key);}
+   if(hit){show(g.hosts,hit,key);groups.delete(key);}
    else for(const host of g.hosts)host.dataset.portraitState='loading';
   }
   if(!groups.size)return;
@@ -85,10 +94,11 @@ export function createCampaignPortraits(){
     if(!preview.isReady())return;
     for(const [key,g] of groups){
      if(!current())break;
+     if(!g.hosts.some(h=>h.isConnected&&!h.closest('[hidden]')&&h.getClientRects().length))continue;
      const hit=readStudioThumbnail(cache,key);
      const data=hit??await preview.renderModelThumbnailAsync(g.target,current);
      if(data&&current()){
-      rememberStudioThumbnail(cache,key,data,32);show(g.hosts,data);
+      rememberStudioThumbnail(cache,key,data,32);show(g.hosts,data,key);
      }
     }
    }catch{
