@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {newSession,beginReload} from '../src/breach-game.ts';
+import {team} from '../src/breach-session-selectors.ts';
+import {prepareDispatchPatrolKit} from '../src/dispatch-patrol-kit.ts';
+import {applyPatrolDeploymentInventory} from '../src/equipment-deployment-snapshot.ts';
+import {prepareHandsFree} from '../src/breach-weapon-retention-live.ts';
+import {prepareGroundedPrimary} from '../src/breach-grounded-primary.ts';
+import {planSwitchWeaponAt} from '../src/breach-plan-utility-commands.ts';
+import {carriedEquipmentSummary} from '../src/equipment-carried-burden.ts';
+test('CP1 tactical issue has only a pistol and cannot create a grounded long gun',()=>{
+ const s=newSession(),a=team(s)[0],kit=prepareDispatchPatrolKit(a.id);
+ applyPatrolDeploymentInventory(a,{id:a.id,...kit});
+ assert.equal(a.equipment.slots.primary,'primary-none');
+ assert.equal(a.weaponConfiguration,undefined);assert.equal(a.magazine,0);assert.equal(a.reserve,0);
+ assert.equal(a.insertedMagazineId,'');assert.deepEqual(a.spareMagazines,[]);
+ assert.deepEqual(a.secondarySwitch,{active:'secondary',desired:'secondary',fraction:1});
+ assert.equal(beginReload(s,a),false);assert.equal(planSwitchWeaponAt(s,a.id,'primary'),false);
+ const count=s.droppedFirearms.length;
+ assert.equal(prepareGroundedPrimary(s,a,1),true);assert.equal(s.droppedFirearms.length,count);
+ assert.equal(prepareHandsFree(a,.1,s),true);assert.equal(a.retentionHolstering,true);
+ assert.equal(s.droppedFirearms.length,count);
+ assert.equal(carriedEquipmentSummary(a.equipment,undefined,{magazine:12,reserve:36,spareMagazines:[]}).primaryRounds,0);
+});

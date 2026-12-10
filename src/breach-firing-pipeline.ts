@@ -1,3 +1,4 @@
+import {hasIssuedPrimary} from './equipment-loadouts.ts';
 import {refreshCarriedBurden} from './equipment-carried-burden.ts';
 import {shieldAllowsTask} from './breach-shield-state.ts';
 import {unifiedSecondaryAccess} from './equipment-unified-deployed.ts';
@@ -517,7 +518,7 @@ function fire(s:Session,a:TeamActor,dt:number){
   if(a.secondarySwitch&&a.plan[0]?.kind!=='switch-weapon'&&
      a.suspectEscapeMode!=='secondary')
     a.secondarySwitch=advanceInterruptedSecondarySwitch(a.secondarySwitch,dt,
-      a.equipment?.secondary,a.health>0&&!a.surrendered);
+      a.equipment?.secondary,a.health>0&&!a.surrendered,hasIssuedPrimary(a.equipment));
   const sidearmKit=(a.side==='blue'||
     (a.side==='red'&&a.suspectRearmedSecondary===true))&&
     a.secondarySwitch?.active==='secondary'&&
@@ -525,6 +526,7 @@ function fire(s:Session,a:TeamActor,dt:number){
     a.secondarySwitch.fraction>=1?
     a.equipment?.secondary:undefined;
   const sidearm=!!sidearmKit?.weapon;
+   if(!hasIssuedPrimary(a.equipment)&&!sidearm){a.aim=0;a.aimSideTarget=0;return;}
   if(a.plan[0]?.interaction==='shield-control'||!shieldAllowsTask(a.shieldState,sidearm?'sidearm':'primary')){a.aim=0;a.aimSideTarget=0;return;}
   if(hasGroundedPrimary(a)&&!sidearm){a.aim=0;a.aimSideTarget=0;return;}
   // During any incomplete transfer, never fire an invisible rifle or an

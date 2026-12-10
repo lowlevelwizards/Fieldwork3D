@@ -1,3 +1,4 @@
+import {hasIssuedPrimary} from './equipment-loadouts.ts';
 import {nvgOperational} from './equipment-night-vision.ts';
 import {personnelPassPose} from './breach-personnel-yield.ts';
 import {presentCivilian} from './rendering/breach-3d-disclosure-presenter.ts';
@@ -3054,8 +3055,8 @@ export class TacticalScene3D{
         equipment:actor.equipment,wardrobe:actor.wardrobe,shieldState:actor.shieldState??null,
         retentionTransition:actor.retentionTransition,
         transportCarrier:carrierTransport,transportedMode:transport?.mode,
-         primaryGrounded:actor.groundedPrimaryId!=null,
-         secondarySwitch:actor.secondarySwitch,
+         primaryGrounded:actor.groundedPrimaryId!=null||!hasIssuedPrimary(actor.equipment),
+         secondarySwitch:!hasIssuedPrimary(actor.equipment)&&(actor.retentionHolstering||actor.carryingId||actor.treatmentActive)?{active:'secondary',desired:'secondary',fraction:0}:actor.secondarySwitch,
         secondaryReload:actor.secondaryReload,
         // B30: live and replay use the new posing by default.
         // This changes rendered anatomy only, not fixed-step ammo/shot.

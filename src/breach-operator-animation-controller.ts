@@ -1,3 +1,4 @@
+import {hasIssuedPrimary} from './equipment-loadouts.ts';
 import {initialShieldState,shieldIsHeld,shieldImpactAccent} from './breach-shield-state.ts';
 import {presentOperatorShield} from './operator-shield-presentation.ts';
 import {liveUnifiedContent,liveUnifiedContentIsExposed,liveUnifiedAnchor,presentLiveUnifiedHandoff} from './operator-unified-carry-live.ts';
@@ -1262,13 +1263,13 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   r.reachRequest=null;
   const slingKind=readSlingKind(config?.slots.sling);
   const measuredSeats=r.weaponBody.userData.retentionSockets;
-  const hasSuspension=slingKind!=='none'&&!!measuredSeats?.supported.includes(slingKind);
+  const hasSuspension=hasIssuedPrimary(p.equipment)&&slingKind!=='none'&&!!measuredSeats?.supported.includes(slingKind);
   const switchPose=sampleSecondaryRetention(p.secondarySwitch?.fraction??0,hasSuspension);
   const switchingSlung=hasSuspension&&switchPose.retention>0;
   // Retained primary remains visible while the sidearm is drawn.
-  heldWeapon.visible=!p.primaryGrounded&&((!p.down&&!p.surrender)||downProgress<.30)&&
+  heldWeapon.visible=hasIssuedPrimary(p.equipment)&&!p.primaryGrounded&&((!p.down&&!p.surrender)||downProgress<.30)&&
     (switchingSlung||(p.secondarySwitch?.fraction??0)<.50);
-  droppedWeapon.visible=!p.primaryGrounded&&(p.down||p.surrender)&&downProgress>=.30&&
+  droppedWeapon.visible=hasIssuedPrimary(p.equipment)&&!p.primaryGrounded&&(p.down||p.surrender)&&downProgress>=.30&&
     !p.worldWeaponReleased;
   if(droppedWeapon.visible&&r.droppedWeaponBody.children.length===0){
     const buildStart=profilePose?performance.now():0;

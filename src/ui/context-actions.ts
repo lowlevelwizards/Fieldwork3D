@@ -8,7 +8,7 @@ export type ContextOptions={door:boolean;node:boolean;flashRemaining:number;smok
   reserve:number;magazine:number;doorOpen?:boolean;doorPartial?:boolean;
   doorLatchBroken?:boolean;doorKickable?:boolean;
   formationEditable?:boolean;stackFormation?:StackFormation;
-  secondaryIssued?:boolean;secondaryHand?:'primary'|'secondary';
+  primaryIssued?:boolean;secondaryIssued?:boolean;secondaryHand?:'primary'|'secondary';
   secondaryReloadAvailable?:boolean;
   nodeKind?:string;nodeMoveMode?:string;aimLabel?:string;nodeFirePolicy?:string;
   watchActive?:boolean;
@@ -147,7 +147,7 @@ export function contextActionChoices(o:ContextOptions):ContextAction[]{
       {id:'ctxCarryCivilian',label:'CARRY',group:'primary' as const,
        title:'Pick up and carry; use ordinary movement until SET DOWN'}
     ]:[]),
-    ...(o.secondaryIssued?[{id:'ctxSwitchWeapon',group:'advanced' as const,
+    ...(o.secondaryIssued&&o.primaryIssued!==false?[{id:'ctxSwitchWeapon',group:'advanced' as const,
       label:o.secondaryHand==='secondary'?'SWITCH TO PRIMARY':'DRAW SIDEARM',
       title:o.secondaryHand==='secondary'?
         'Plan return to primary at this waypoint':
