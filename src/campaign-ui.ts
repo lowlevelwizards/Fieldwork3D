@@ -21,7 +21,7 @@ import {resolvedWardrobe} from './operator-wardrobe-data.ts';
 import {quoteUnifiedPreparation} from './equipment-unified-preparation.ts';
 import {uiNode as node,uiButton as button} from './ui/dom-elements.ts';
 /** Campaign screens. Render only on navigation and state changes, never per frame. */
-import {SQUAD_IDENTIFICATION_COLORS,type CampaignState,type Contract}
+import {SQUAD_IDENTIFICATION_COLORS,type CampaignState,type CampaignOperator,type Contract}
  from './campaign-state.ts';
 import type {CampaignSlot} from './campaign-save-slots.ts';
 import type {CampaignCreationDraft} from './campaign-creation.ts';
@@ -514,10 +514,7 @@ export class CampaignScreen{
    },'campaign-primary'),button('OPEN HEADQUARTERS',()=>this.home(c,'dispatch')));
   main.classList.add('campaign-intro-compact');
   main.append(actions);
-  if(!retainedShell)this.root.append(main);
-  // Preserve legacy eager layout while migrating Department Career only.
-  if(!c.dispatchCareerProfile)for(const id of ['personnel','contracts','chronicle','overview','logistics'] as const)registry.ensure(id);
-  registry.activate(this.homeTab);
+  this.root.append(main);
   this.portraits.paint(this.root,c);
   main.querySelector<HTMLButtonElement>('.campaign-primary')?.focus({preventScroll:true});
  }
@@ -2205,7 +2202,10 @@ export class CampaignScreen{
    if(c.dispatchCareerProfile)main.classList.add('campaign-release-c');
    (priorTop??top).classList.add('campaign-cx-status');
   }
-  this.root.append(main);
+  if(!retainedShell)this.root.append(main);
+  // Preserve legacy eager layout while migrating Department Career only.
+  if(!c.dispatchCareerProfile)for(const id of ['personnel','contracts','chronicle','overview','logistics'] as const)registry.ensure(id);
+  registry.activate(this.homeTab);
   this.portraits.paint(this.root,c);
   // The same disclosure identities survive in-place rerenders. Native details
   // keep their own keyboard behavior; re-open only items the user had expanded.
