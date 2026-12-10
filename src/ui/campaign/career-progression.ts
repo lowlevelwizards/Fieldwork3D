@@ -47,20 +47,20 @@ function tiles(items:readonly UnlockTile[],visual:boolean){
  return list;
 }
 function action(label:string,run:()=>void){const b=node('button','',label);b.type='button';b.addEventListener('click',run);return b;}
-export function createCareerProgression(c:CampaignState,actions:{supply:()=>void;personnel:()=>void;cases:()=>void;paint?:()=>void}){
+export function createCareerProgression(c:CampaignState,actions:{supply:()=>void;personnel:()=>void;cases:()=>void;paint?:()=>void},presentation:'hq'|'career-page'='hq'){
  const p=projectCareerProgression(c);if(!p)return null;
- const root=node('section','campaign-cp-progress');root.setAttribute('aria-label','Department career progression');
+ const root=node('section','campaign-cp-progress');root.setAttribute('aria-label',presentation==='hq'?'Department career progression':'Career roadmap');
  const header=node('div','campaign-cp-header');header.append(node('small','','DEPARTMENT CAREER'),node('h2','',p.chapter.label),node('span','campaign-note',p.successful+' successful operations'));root.append(header);
  const capacity=node('div','campaign-cp-capacity');
  for(const [label,value] of [['ROSTER',p.active+' / '+p.chapter.roster],['FIELD TEAM',c.squadIds.length+' / '+p.chapter.deployment],['FUNDS',c.funds+' CR']]){
   const cell=node('div','');cell.append(node('strong','',value),node('small','',label));capacity.append(cell);
  }
- const more=node('details','campaign-cp-more');more.dataset.campaignDetail='career-more';more.append(node('summary','','View career roadmap & unlocks'),capacity);
+ const more=node('details','campaign-cp-more');more.dataset.campaignDetail=presentation+'-career-more';more.append(node('summary','','View career roadmap & unlocks'),capacity);
  if(p.nextMilestone){
   const m=p.nextMilestone,remaining=m.successful-p.successful;
   const bar=node('progress','campaign-cp-meter');bar.max=m.successful;bar.value=p.successful;bar.setAttribute('aria-label','Successful operations until '+m.label);
   root.append(node('small','campaign-cp-eyebrow','NEXT UNLOCK · '+remaining+' '+(remaining===1?'SUCCESS':'SUCCESSES')),node('h3','',m.label),bar);
-  const preview=node('details','campaign-cp-next-preview');preview.dataset.campaignDetail='career-next-preview';preview.append(node('summary','','PREVIEW UPCOMING EQUIPMENT'),tiles(m.tiles.slice(0,4),true));preview.addEventListener('toggle',()=>{if(preview.open)actions.paint?.();});more.append(preview);
+  const preview=node('details','campaign-cp-next-preview');preview.dataset.campaignDetail=presentation+'-career-next-preview';preview.append(node('summary','','PREVIEW UPCOMING EQUIPMENT'),tiles(m.tiles.slice(0,4),true));preview.addEventListener('toggle',()=>{if(preview.open)actions.paint?.();});more.append(preview);
   if(m.tiles.length>4)preview.append(node('p','campaign-note','+'+(m.tiles.length-4)+' more choices in roadmap'));
  }else root.append(node('p','campaign-note','All career milestones authorized. Continue developing your department.'));
  if(p.latest.length){
@@ -73,8 +73,8 @@ export function createCareerProgression(c:CampaignState,actions:{supply:()=>void
  const navigate=(run:()=>void)=>()=>{route?.close();run();};
  const links=node('div','campaign-cp-actions');
  links.append(action('SUPPLY',navigate(actions.supply)),action(p.recruitBlock?'TEAM':'RECRUIT · '+(p.recruitCost?p.recruitCost+' CR':'NO CHARGE'),navigate(actions.personnel)),action('CASES',navigate(actions.cases)));more.append(links);
- const road=node('details','campaign-cp-roadmap');road.dataset.campaignDetail='career-roadmap';road.append(node('summary','','CAREER ROADMAP'));
- let built=false;road.addEventListener('toggle',()=>{if(!road.open||built)return;built=true;for(const m of p.milestones){
+ const road=node('details','campaign-cp-roadmap');road.dataset.campaignDetail=presentation+'-career-roadmap';road.append(node('summary','','CAREER ROADMAP'));
+ let built=false;const buildRoad=()=>{if(built)return;built=true;for(const m of p.milestones){
   const row=node('div','campaign-cp-stage');row.dataset.earned=String(m.earned);
   row.append(node('strong','',(m.earned?'✓ ':'')+m.successful+' OPS · '+m.label));
   const chapter=DISPATCH_CAREER_CHAPTERS.find(x=>x.successful===m.successful);
@@ -82,9 +82,17 @@ export function createCareerProgression(c:CampaignState,actions:{supply:()=>void
   row.append(tiles(m.tiles,false));
   if(m.grants.length)row.append(node('small','campaign-note','Milestone stock: '+m.grants.map(g=>g.quantity+' × '+careerGrantLabel(g)).join(' · ')));
   road.append(row);
- }});more.append(road);root.append(more);
- route=focusCampaignDetail(more,'Department progression');
- more.addEventListener('toggle',()=>{if(more.open)actions.paint?.();});
+ } };road.addEventListener('toggle',()=>{if(road.open)buildRoad();});more.append(road);
+ if(presentation==='career-page'){
+  buildRoad();const timeline=node('section','campaign-career-timeline-full');timeline.append(node('h3','','Career roadmap'));
+  for(const child of Array.from(road.children))if(child.tagName!=='SUMMARY')timeline.append(child);
+  road.remove();
+  for(const child of Array.from(more.children))if(child.tagName!=='SUMMARY')root.append(child);
+  root.append(timeline);
+ }else{
+  root.append(more);route=focusCampaignDetail(more,'Department progression');
+  more.addEventListener('toggle',()=>{if(more.open)actions.paint?.();});
+ }
  return root;
 }
 export function createCareerReward(c:CampaignState,openSupply:()=>void){
