@@ -1125,3 +1125,11 @@
  .campaign-cx-screen .campaign-quick-kit>.campaign-kit-slot-grid .campaign-kit-preview{height:16px;width:24px}
  .campaign-cx-screen .campaign-quick-kit>.campaign-kit-slot-grid .campaign-kit-slot-name{overflow-wrap:anywhere}
 }
+
+/* Visible team expansion without adding a second roster or oversized empty tile. */
+.campaign-cx-screen .campaign-uxr-add-operator,.campaign-preflight-adjust-team{
+ width:100%;min-height:44px;margin:4px 0 0;border:1px dashed var(--fw-panel-border);border-radius:6px;
+ background:transparent;color:var(--fw-text);font:700 12px/1.2 var(--fw-font-menu)
+}
+.campaign-cx-screen .campaign-uxr-add-operator:disabled{opacity:.55}
+.campaign-cx-screen .campaign-uxr-add-operator:not(:disabled):hover{background:var(--fw-panel)}

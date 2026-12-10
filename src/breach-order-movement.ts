@@ -351,7 +351,7 @@ export function createMovementOrderHandler(port:OrderExecutionPort){
   if(!at&&(n.kind==='move'||n.kind==='door'||n.kind==='sync')&&
      !mayHandoffOpenedDoorOrder(n,a.p,s.doors)){
     // Running cancels WATCH rather than merely suspending it.
-    if(interruptsWatch(n,a.pace))a.aimInstruction=null;
+    if(interruptsWatch(n,a.pace)||n.kind==='move'&&a.aimInstruction?.source==='look')a.aimInstruction=null;
     // A persistent tracking/PIE stance stays cautious on every segment,
     // not only on explicitly marked strafe nodes.
     const running=n.moveMode==='sprint'||a.pace==='run';
@@ -470,6 +470,8 @@ export function createMovementOrderHandler(port:OrderExecutionPort){
       if(!visibleThreat&&a.waitRemaining<.22){
         a.waitRemaining+=dt;return true;
       }
+      if(s.manualCloseout&&n.aimLabel==='look'&&a.pace!=='run')
+        a.aimInstruction={mode:'fixed',angle:n.facing,source:'look'};
     }else{
       const held=visibleThreat?angle(a.p,visibleThreat.p):aimHeading(a);
       if(held!==null)rotate(a,held,dt,s);

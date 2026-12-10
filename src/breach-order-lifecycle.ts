@@ -54,6 +54,20 @@ export function aimHeading(a:TeamActor):number|null{
   if(!instruction.point||d(a.p,instruction.point)<2)return a.heading;
   return angle(a.p,instruction.point);
 }
+/** Dispatch attention is player-owned unless the existing danger response
+ * is active. LOOK settles at HERE, then releases on subsequent travel.
+ * No new reaction clock, target identity or independent aim state. */
+export function authoredAttentionHeading(s:Session,a:TeamActor):number|null{
+ if(!s.manualCloseout||a.side!=='blue'||a.pace==='run'||a.haltOnContact||
+    a.suppression>=.10||s.seconds-a.lastHitAt<=3)return null;
+ const n=a.plan[0];
+ if(n?.kind==='look'&&n.aimLabel==='look'&&n.facing!==undefined&&d(a.p,n.p)<5)return n.facing;
+ if(n?.kind==='look'&&n.aimMode==='track'&&n.aimPoint&&d(a.p,n.p)<5)return angle(a.p,n.aimPoint);
+ if(a.aimInstruction?.source==='stack'||!a.aimInstruction)return null;
+ if(n&&interruptsWatch(n,a.pace))return null;
+ if(a.aimInstruction.source==='look'&&n?.kind==='move')return null;
+ return aimHeading(a);
+}
 export function applyAimNode(a:TeamActor,n:PlanNode){
   // The clearing angle belongs to the OPTIONAL generated entry template.
   // A player's explicit persistent WATCH on the stack takes precedence

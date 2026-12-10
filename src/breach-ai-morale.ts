@@ -17,6 +17,7 @@ export function advanceNpcMorale(morale:number,suppression:number,dt:number,
 export type MoraleContext={nearbyAllies?:number;motivation?:AiMotivation;
  recentlySeenThreats?:number;retreatBlocked?:boolean;
  perceivedPressure?:number;surprised?:boolean;commanded?:boolean;
+ directedCommand?:boolean;
  identity?:Partial<Pick<NpcIdentity,'composure'|'loyalty'>>};
 export function moraleResponse(morale:number,suppression:number,
  injury:number,personality:Temperament,
@@ -45,7 +46,8 @@ export function moraleResponse(morale:number,suppression:number,
    const loyalty=context.identity?.loyalty??.5;
    const social=support*(.5+loyalty);
    const readiness=context.surprised?.20*(1.25-composure*.5):0;
-   const command=context.commanded?.23:0;
+   // Directed commands are a stronger game compliance cue than a generic order.
+   const command=context.commanded?(context.directedCommand?.52:.23):0;
    const threshold=.62+effectiveMorale*.25+courage+social;
    if(pressure+readiness+command>=threshold)return 'surrender';
  }
