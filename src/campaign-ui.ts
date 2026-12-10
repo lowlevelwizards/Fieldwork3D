@@ -4,6 +4,7 @@ import {gearCareerAuthorization} from './campaign-gear-economy.ts';
 import {createCampaignWorkspaceRegistry,recordCampaignMeasure,campaignPerfEnabled,type CampaignWorkspaceId} from './ui/campaign/workspace-lifecycle.ts';
 import {createCampaignSectionSwitcher,campaignNavIcon} from './ui/campaign/section-switcher.ts';
 import {createCareerProgression} from './ui/campaign/career-progression.ts';
+import {createCaseIntelligence} from './ui/campaign/case-intelligence.ts';
 import {createCareerCases} from './ui/campaign/cases.ts';
 import {createCareerTeam} from './ui/campaign/team.ts';
 import {createCareerHeadquarters,type HeadquartersActions} from './ui/campaign/headquarters.ts';
@@ -193,6 +194,7 @@ export class CampaignScreen{
  private preparationContractId:string|null=null;
  private preparationCampaignId:string|null=null;
  private preparationReturnLabel='RETURN TO CONTRACTS';
+ private refreshBriefing:{campaignId:string;contractId:string;returnLabel:string}|null=null;
  private readonly equipmentWorkspace=createEquipmentWorkspace();
  private get preview(){return this.equipmentWorkspace.preview;}
  private workbench:WeaponWorkbenchPreview|null=null;
@@ -2133,6 +2135,11 @@ export class CampaignScreen{
     ?.focus({preventScroll:true});
   }
   if(campaignPerfEnabled())recordCampaignMeasure('home',performance.now()-renderStarted,main.querySelectorAll('*').length);
+  const refresh=this.refreshBriefing;this.refreshBriefing=null;
+  if(refresh?.campaignId===c.id&&!c.activeContractId){
+   const job=c.contracts.find(k=>k.id===refresh.contractId&&k.status==='available'&&k.deadline>=c.day);
+   if(job)this.reviewContract(job,c,refresh.returnLabel);
+  }
  }
  private armory(c:CampaignState,id:string){
   this.homeNavigate=null;
@@ -3418,6 +3425,9 @@ export class CampaignScreen{
  }
  /** Review only information the contract already reveals. Acceptance is a separate action. */
  private reviewContract(contract:Contract,campaign:CampaignState,returnLabel='RETURN TO CONTRACTS'){
+  const career=!!campaign.dispatchCareerProfile;
+  if(career&&campaign.activeContractId)return;
+  if(career&&this.preparationContractId){this.preparationContractId=null;this.preparationCampaignId=null;for(const banner of this.root.querySelectorAll('.campaign-preparation-return'))banner.remove();}
   const view=campaignIncidentView(campaign,contract);
   const dossier=dispatchCaseDossier(campaign,contract);
   const prior=document.activeElement instanceof HTMLElement?document.activeElement:null;
@@ -3431,6 +3441,7 @@ export class CampaignScreen{
   const dispatch=isDispatchPilot(campaign);
   panel.append(node('div','campaign-eyebrow',dispatch?'DISPATCH / ASSIGNMENT BRIEFING':view.category+' / PREDEPLOYMENT REVIEW'),heading);
   if(dispatch)panel.classList.add('campaign-preflight-compact','campaign-hierarchy-briefing');
+  if(career)panel.classList.add('cxr-briefing');
 
   const info=node('div','campaign-preflight-fields');
   const primaryInfo=node('div','campaign-preflight-primary');
@@ -3507,6 +3518,14 @@ export class CampaignScreen{
   extra.append(node('summary','',dispatch?'ADDITIONAL INTELLIGENCE':'CASE INTELLIGENCE & TERMS'),info);
   panel.append(extra);
   if(dispatch)extra.classList.add('campaign-inline-briefing-intel');
+  if(career){
+   const updateIntel=(action:()=>void)=>{
+    dismiss();this.refreshBriefing={campaignId:campaign.id,contractId:contract.id,returnLabel};action();
+    // A no-op must not leave a stale automatic route behind.
+    if(this.refreshBriefing){this.refreshBriefing=null;this.reviewContract(contract,campaign,returnLabel);}
+   };
+   extra.append(createCaseIntelligence(campaign,contract,{recon:()=>updateIntel(()=>this.handlers.reconContract(contract.id)),research:this.handlers.researchThreat?()=>updateIntel(()=>this.handlers.researchThreat?.(contract.id)):undefined}));
+  }
   const roster=node('div','campaign-preflight-roster');
   roster.append(node('h3','',dispatch?'RESPONSE TEAM · '+campaign.squadIds.length+'/'+campaignDeploymentCapacity(campaign):'ASSIGNED OPERATORS'));
   const assigned=campaign.squadIds.map(id=>campaign.operators.find(o=>o.id===id))
@@ -3533,7 +3552,7 @@ export class CampaignScreen{
    roster.append(summary);
   }
   panel.append(roster);
-  if(dispatch&&!campaign.activeContractId)panel.append(button('ADJUST TEAM · '+campaign.squadIds.length+'/'+campaignDeploymentCapacity(campaign),()=>fix('personnel'),'campaign-preflight-adjust-team'));
+  if(dispatch&&!campaign.activeContractId&&!career)panel.append(button('ADJUST TEAM · '+campaign.squadIds.length+'/'+campaignDeploymentCapacity(campaign),()=>fix('personnel'),'campaign-preflight-adjust-team'));
   if(dispatch)panel.append(node('p','campaign-note campaign-preflight-commit-note',
    'Accept to open on-site planning. Execution starts only when you press GO.'));
   const fix=(tab:'personnel'|'logistics',operatorId?:string,edit=false)=>{
@@ -3553,7 +3572,8 @@ export class CampaignScreen{
   };
   if(dispatch){
    const prep=node('div','campaign-preflight-fix-actions');
-   if(campaign.supplies.ammo>=60&&campaign.supplies.medical>0)
+   if(career)prep.append(button('Prepare team',()=>fix('personnel')),button('Review supplies · '+campaign.supplies.ammo+' rds / '+campaign.supplies.medical+' med',()=>fix('logistics')));
+   else if(campaign.supplies.ammo>=60&&campaign.supplies.medical>0)
     prep.append(button('SUPPLY · '+campaign.supplies.ammo+' RDS / '+campaign.supplies.medical+' MED',()=>fix('logistics')));
    if(prep.childElementCount)panel.append(prep);
   }
@@ -3587,8 +3607,8 @@ export class CampaignScreen{
    const needsSquad=!campaignSquadPresent(campaign)||
      assigned.some(p=>personnelReadiness(p,dispatch)!=='fit');
    const needsSupply=campaign.supplies.ammo<60||campaign.supplies.medical===0;
-   if(needsSquad)repairActions.append(button('REVIEW SQUAD',()=>fix('personnel')));
-   if(needsSupply)repairActions.append(button('CHECK LOGISTICS',()=>fix('logistics')));
+   if(!career&&needsSquad)repairActions.append(button('REVIEW SQUAD',()=>fix('personnel')));
+   if(!career&&needsSupply)repairActions.append(button('CHECK LOGISTICS',()=>fix('logistics')));
    warnings.append(repairActions);
    // A warning must be seen before the full squad roster on a phone; retain
    // the existing squad details immediately afterwards for an informed choice.
@@ -3596,13 +3616,13 @@ export class CampaignScreen{
   }
   const actions=node('div','campaign-preflight-actions');
   const cancel=button(returnLabel,()=>dismiss());
-  const deploy=button('ACCEPT & DEPLOY',()=>{
+  const deploy=button(career?'ACCEPT ASSIGNMENT':'ACCEPT & DEPLOY',()=>{
    dismiss();
    this.preparationContractId=null;this.preparationCampaignId=null;
    this.homeTab='overview';
    this.handlers.chooseContract(contract.id);
   },'campaign-primary');
-  deploy.disabled=!campaignSquadPresent(campaign)||!responseIsActionable(contract,campaign.day);
+  deploy.disabled=!!campaign.activeContractId||!campaignSquadPresent(campaign)||!responseIsActionable(contract,campaign.day);
   if(deploy.disabled)deploy.title=responseIsDeferred(contract,campaign.day)?'Recall this scheduled response before deploying today':dispatch?'Assign deployable operators; remove or replace unavailable members':'Assign four ready operators; missing, retired, and recovering personnel cannot deploy';
   const dismiss=()=>{
    overlay.remove();
@@ -3635,7 +3655,7 @@ export class CampaignScreen{
   if(dispatch&&!campaign.activeContractId&&contract.status==='available'){
    const schedule=node('details','campaign-response-actions');schedule.append(node('summary','','RESPONSE OPTIONS'));
    const controls=node('div','campaign-preflight-fix-actions');
-   if(responseIsDeferred(contract,campaign.day)&&this.handlers.recallResponse)controls.append(button('RECALL FOR TODAY',()=>{dismiss();this.handlers.recallResponse?.(contract.id);}));
+   if(responseIsDeferred(contract,campaign.day)&&this.handlers.recallResponse)controls.append(button('RECALL FOR TODAY',()=>{dismiss();if(career)this.refreshBriefing={campaignId:campaign.id,contractId:contract.id,returnLabel};this.handlers.recallResponse?.(contract.id);this.refreshBriefing=null;}));
    else if(this.handlers.deferResponse&&responseTiming(contract)!=='immediate'&&contract.deadline>campaign.day)controls.append(button('DEFER TO TOMORROW',()=>{dismiss();this.handlers.deferResponse?.(contract.id);}));
    if(this.handlers.transferResponse&&!contract.recoveryOperatorId)controls.append(button('TRANSFER TO ANOTHER UNIT',()=>{dismiss();this.handlers.transferResponse?.(contract.id);}));
    if(controls.childElementCount){schedule.append(controls,node('p','campaign-note','Deferring never extends the deadline. Transfer closes your assignment without reward or a field outcome.'));panel.append(schedule);}
@@ -3645,6 +3665,12 @@ export class CampaignScreen{
    header.append(panel.firstElementChild!,heading);
    const body=node('div','campaign-preflight-body');
    while(panel.firstChild)body.append(panel.firstChild);
+   if(career){
+    // Same briefing fields and handlers, ordered by decision rather than legacy append order.
+    const prep=body.querySelector('.campaign-preflight-fix-actions:not(.campaign-preflight-warning *)');
+    if(prep)body.insertBefore(prep,roster.nextSibling);
+    body.append(extra);
+   }
    panel.append(header,body,actions);
    overlay.classList.add('campaign-preflight-fullscreen');
   }else panel.append(actions);
