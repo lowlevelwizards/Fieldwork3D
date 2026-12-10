@@ -4,7 +4,7 @@ import {readinessLabel} from '../../campaign-personnel-readiness.ts';
 import {uiNode as node,uiButton as button} from '../dom-elements.ts';
 import {focusCampaignDetail} from './focused-detail.ts';
 import {careerAssignmentChoices,projectCareerTeam,projectOperatorCondition} from './team-summary.ts';
-import type {CampaignHandlers} from '../../campaign-ui.ts';
+import type {CampaignHandlers} from '../../campaign-handlers.ts';
 
 export function operatorPortrait(c:CampaignState,p:CampaignOperator,full=false){
  const host=node('div',full?'campaign-selected-model cxr-team-model':'campaign-uxr-slot-avatar',p.callsign.slice(0,2));
