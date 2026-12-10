@@ -4,6 +4,7 @@ import {gearCareerAuthorization} from './campaign-gear-economy.ts';
 import {createCampaignWorkspaceRegistry,recordCampaignMeasure,campaignPerfEnabled,type CampaignWorkspaceId} from './ui/campaign/workspace-lifecycle.ts';
 import {createCampaignSectionSwitcher,campaignNavIcon} from './ui/campaign/section-switcher.ts';
 import {createCareerProgression} from './ui/campaign/career-progression.ts';
+import {createCareerTeam} from './ui/campaign/team.ts';
 import {createCareerHeadquarters,type HeadquartersActions} from './ui/campaign/headquarters.ts';
 import {createDutyCalendar,createOperationReturn} from './ui/campaign/headquarters-details.ts';
 import {CAREER_CASE_BANDS} from './dispatch-career-case-band.ts';
@@ -48,7 +49,7 @@ import {factionReference} from './faction-reference-catalog.ts';
 import {dispatchDepartmentView} from './dispatch-department-view.ts';
 import {catalogWeaponOfferings,catalogWeaponIssueOptions,ownedCatalogWeaponName}
  from './campaign-weapon-procurement.ts';
-import {SKILL_NAMES,campaignRecruitCost,campaignRecruitBlock,campaignRecruitCandidate,campaignRecruitCandidates,
+import {SKILL_NAMES,campaignRecruitCost,campaignRecruitBlock,campaignRecruitCandidate,
  armorRepairCost,weaponServiceCost,campaignKitWeaponAvailable,campaignCatalogPresetIssueChoices}
  from './campaign-state.ts';
 import {initialArmorIntegrity} from './equipment-armor.ts';
@@ -98,7 +99,7 @@ import {operatorLightFitted} from './equipment-weapon-light-operations.ts';
 import {nvgMounted} from './equipment-night-vision.ts';
 import {campaignEnvironment,operationEnvironmentLabel} from './equipment-operation-environment.ts';
 import {campaignEnemyContext} from './campaign-rules.ts';
-import {projectOperationsSummary,projectCareerContinuity} from './ui/campaign/operations-summary.ts';
+import {projectOperationsSummary} from './ui/campaign/operations-summary.ts';
 import {projectDispatchDuty} from './ui/campaign/dispatch-duty.ts';
 import {projectCareerReturn} from './ui/campaign/career-return-summary.ts';
 import './campaign-style.css';
@@ -636,6 +637,10 @@ export class CampaignScreen{
   const validOperators=c.operators.filter(p=>p.status!=='retired'&&p.status!=='lost');
   let selectOperator=(id:string)=>{this.selectedSquadOperatorId=id;};
   const buildPersonnel=()=>{
+  if(c.dispatchCareerProfile){
+   const team=createCareerTeam(c,{handlers:this.handlers,selected:this.selectedSquadOperatorId,onSelect:id=>{this.selectedSquadOperatorId=id;},paint:()=>this.portraits.paint(this.root,c),sections:this.operatorSections,kitSections:this.kitOptionSections,openLoadout:id=>{const legacy=()=>{this.armoryOperatorId=id;this.home(c);};if(!this.handlers.tryStudioEquipment?.(id,legacy))legacy();}});
+   selectOperator=team.select;return team.root;
+  }
   const personnel=node('section','campaign-section');
   personnel.append(node('h2','','PERSONNEL'));
   const personnelWorkspace=node('div','campaign-personnel-workspace');
@@ -665,9 +670,7 @@ export class CampaignScreen{
   this.selectedSquadOperatorId=selectedId||null;
   selectOperator=(id:string)=>{
    if(!validOperators.some(p=>p.id===id))return;
-   const changed=this.selectedSquadOperatorId!==id;
    this.selectedSquadOperatorId=id;
-   if(c.dispatchCareerProfile)mountInspector(id);
    for(const card of roster.querySelectorAll<HTMLElement>('.campaign-person')){
     const active=card.dataset.operatorId===id;
     card.hidden=!active;
@@ -683,11 +686,6 @@ export class CampaignScreen{
    }
    for(const tile of reserveRail.querySelectorAll<HTMLElement>('.campaign-uxr-reserve'))
     tile.dataset.selected=String(tile.dataset.operatorId===id);
-   if(changed&&c.dispatchCareerProfile){
-    // New character, new inspector context; never leave the user halfway down a different record.
-    const card=roster.querySelector<HTMLElement>('.campaign-person');
-    if(card&&grid.scrollTop>card.offsetTop)card.scrollIntoView({block:'start',behavior:'instant'});
-   }
    if(this.root.isConnected)this.portraits.paint(this.root,c);
   };
   const showSlotPicker=(slot:number)=>{
@@ -724,12 +722,7 @@ export class CampaignScreen{
      const recruit=button('RECRUIT & ADD · '+price,()=>{closeSlotPicker();this.handlers.recruitAndAssign?.();},'campaign-primary');
      recruit.disabled=!!block;
      if(block){options.append(node('p','campaign-note',block),recruit);}
-     else if(c.dispatchCareerProfile){
-      campaignRecruitCandidates(c).forEach((candidate,index)=>{
-       const choose=button('RECRUIT '+candidate.callsign+' · '+price,()=>{closeSlotPicker();this.handlers.recruitAndAssign?.(index);},'campaign-primary');
-       options.append(node('p','campaign-note',(candidate.serviceName??candidate.callsign)+' · '+candidate.background),choose);
-      });
-     }else{options.append(node('p','campaign-note',campaignRecruitCandidate(c).callsign+' · joins your deployment team'),recruit);}
+     else{options.append(node('p','campaign-note',campaignRecruitCandidate(c).callsign+' · joins your deployment team'),recruit);}
     }
    }else if(isDispatchPilot(c)&&this.handlers.removeDeploymentMember&&c.squadIds.length>1){
     options.append(button('REMOVE FROM TEAM',()=>{closeSlotPicker();this.handlers.removeDeploymentMember?.(c.squadIds[slot]);}));
@@ -1054,34 +1047,7 @@ export class CampaignScreen{
     if(this.handlers.removeDeploymentMember&&c.squadIds.length<campaignDeploymentCapacity(c)&&slot<0&&canDeployPersonnel(p)){
      const add=button('ADD TO TEAM',()=>this.handlers.assignSlot(c.squadIds.length,p.id));add.disabled=!!c.activeContractId;actions.append(add);
     }
-    if(c.dispatchCareerProfile){
-    // One inspector: reuse the existing loadout, care and record controls.
-    const loadoutPane=node('div','campaign-inspector-loadout');
-    loadoutPane.append(equipment,actions);
-    const personnelPane=node('div','campaign-inspector-personnel');
-    const recordPane=node('div','campaign-inspector-record');
-    for(const detail of Array.from(tools.children)){
-     if(!(detail instanceof HTMLDetailsElement)||detail===tools)continue;
-     const destination=detail.classList.contains('campaign-inline-service')?recordPane:personnelPane;
-     const panel=node('section','campaign-inspector-section');
-     const label=detail.querySelector(':scope > summary')?.textContent??'';
-     if(label)panel.append(node('h3','',label));
-     for(const child of Array.from(detail.children))if(child.tagName!=='SUMMARY')panel.append(child);
-     destination.append(panel);detail.remove();
-    }
-    const inspector=createCampaignSectionSwitcher('operator-'+p.id,[
-     {id:'loadout',label:'Loadout',content:loadoutPane},
-     {id:'personnel',label:'Personnel',content:personnelPane},
-     {id:'record',label:'Service record',content:recordPane}
-    ],this.operatorSections.get(p.id)??(p.recoveryDays?'personnel':'loadout'),section=>{
-     this.operatorSections.set(p.id,section);this.portraits.paint(this.root,c);
-    });
-    tools.append(inspector);
-    // Identity is a header, not another level of disclosure.
-    tools.open=true;tools.classList.add('campaign-person-sectioned');
-    summary.addEventListener('click',event=>event.preventDefault());
-    summary.tabIndex=-1;
-    }else{
+    {
      const detailRail=node('div','campaign-person-detail-rail');
      for(const detail of Array.from(tools.children))
       if(detail instanceof HTMLDetailsElement&&detail!==tools)detailRail.append(detail);
@@ -1095,15 +1061,7 @@ export class CampaignScreen{
    }
    return card;
   };
-  const mountInspector=(id:string)=>{
-   const existing=roster.querySelector<HTMLElement>('.campaign-person');
-   if(existing?.dataset.operatorId===id)return;
-   const p=activeOperators.find(o=>o.id===id);if(!p)return;
-   const started=performance.now();roster.replaceChildren(buildOperatorCard(p));
-   if(campaignPerfEnabled())recordCampaignMeasure('mount:operator',performance.now()-started,roster.querySelectorAll('*').length);
-  };
-  if(c.dispatchCareerProfile){if(selectedId)mountInspector(selectedId);}
-  else for(const p of activeOperators)roster.append(buildOperatorCard(p));
+  for(const p of activeOperators)roster.append(buildOperatorCard(p));
   rosterPanel.append(roster);
   personnelWorkspace.append(rosterPanel);
   personnel.append(personnelWorkspace);
@@ -1116,20 +1074,12 @@ export class CampaignScreen{
   const recruitment=node('div','campaign-recruitment-candidate');
   if(isDispatchPilot(c))recruitment.append(node('p','campaign-note',activeOperators.length+' / '+rosterCapacity(c)+' CURRENT ROSTER · '+campaignDeploymentCapacity(c)+' MAX FIELD TEAM · temporary medical cover slots available up to 12 personnel'));
   if(recruitBlock)recruitment.append(node('p','campaign-note',recruitBlock));
-  else if(c.dispatchCareerProfile){
-   campaignRecruitCandidates(c).forEach((candidate,index)=>{
-    const row=node('div','campaign-recruitment-candidate');
-    row.append(node('strong','',candidate.serviceName??candidate.callsign),
-     node('p','campaign-note',candidate.background+' · '+personnelProfile(candidate).disposition),
-     button('RECRUIT · '+(recruitCost===0?'NO CHARGE':recruitCost+' CR'),()=>this.handlers.recruit(index)));
-    recruitment.append(row);
-   });
-  }else{
+  else{
    const candidate=campaignRecruitCandidate(c);
    recruitment.append(node('strong','',candidate.serviceName??candidate.callsign),
     node('p','campaign-note',candidate.background+' · '+personnelProfile(candidate).disposition));
   }
-  if(recruitBlock||!c.dispatchCareerProfile)recruitment.append(recruit);
+  recruitment.append(recruit);
   if(isDispatchPilot(c)){
    const personnelDetail=node('details','campaign-personnel-reserve-route');
    personnelDetail.dataset.campaignDetail='recruitment';
@@ -1140,13 +1090,7 @@ export class CampaignScreen{
    if(activeOperators.some(o=>o.recoveryDays>0)&&this.handlers.standDown){
     const recover=button('STAND DOWN · ADVANCE ONE DAY',this.handlers.standDown,'campaign-primary');
     recover.disabled=!!c.activeContractId;
-    if(c.dispatchCareerProfile){
-     const care=projectCareerContinuity(c);const panel=node('section','campaign-continuity');panel.append(node('h3','','Recovery & duty continuity'));
-     if(care?.nextReturn)panel.append(node('p','campaign-note',care.nextReturn.name+' eligible in '+care.nextReturn.days+' day'+(care.nextReturn.days===1?'':'s')));
-     if(care?.canReduceTeam)panel.append(node('p','campaign-note','A smaller field team can continue. Remove unavailable members from the deployment roster without retiring them.'));
-     if(care?.canRecoveryBreak&&this.handlers.recoveryBreak)panel.append(button('Review recovery break',this.handlers.recoveryBreak,'campaign-primary'));
-     panel.append(recover);personnel.append(panel);
-    }else personnel.append(recover);
+    personnel.append(recover);
    }
   }else personnel.append(recruitment);
   const notice=node('p','campaign-note',c.history.length?
