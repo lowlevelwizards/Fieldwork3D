@@ -31,6 +31,9 @@ export function chooseHostileBudget(site:Site,context:EncounterContext,
  const limit=validCareerCaseBand(context.careerBand)?CAREER_CASE_BANDS[context.careerBand].max:Number.isInteger(context.hostileLimit)&&context.hostileLimit!>=0?
   Math.max(minimum,Math.min(12,context.hostileLimit!)):12;
  const bounded=(n:number)=>Math.min(limit,n);
+ // Some patrol calls have a single armed occupant, even in properties whose
+ // legacy room-based mean would always saturate the two-person ceiling.
+ if(context.careerBand===0&&encounterRng(context.seed??site.seed,91)()<.40)return 1;
  // Only a small, seeded subset of genuinely quiet low-risk non-capture
  // missions may have no armed defenders. Everyone else retains the existing
  // encounter budget, bounded by the mission's explicit hard minimum.

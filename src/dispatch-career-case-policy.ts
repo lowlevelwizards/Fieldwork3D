@@ -8,7 +8,7 @@ export function careerOfferBand(c:CampaignState|undefined,seed:number,related=fa
  if(!c||!dispatchCareerProgress(c))return undefined;
  const chapter=careerCaseBandForSuccess(c.dispatchDepartment!.successful);
  const ready=c.operators.filter(o=>canDeployPersonnel(o,true)).length;
- const readiness=ready<=1?0:ready===2?1:ready===3?2:ready<=5?3:4;
+ const readiness=ready<=1?0:ready===2?1:ready<=3?2:ready<=5?3:4;
  const cap=Math.min(chapter,readiness);
  // Separate deterministic offer lane: routine work stays in rotation, even
  // for veteran teams. Evidence-linked branches favor the available ceiling.

@@ -60,17 +60,18 @@ export function attachEncounterPlan(site:Site,context:EncounterContext={}):Site{
   throw new Error('no safe, mission-complete encounter population');
  const initialActivities=assignEncounterActivities(site,
    assignObjectiveSecurity(site,spatial.actors,mission),premise,seed);
- const actors=assignEncounterRoutines(site,
+ const routineActors=assignEncounterRoutines(site,
    applyIncidentActorDoctrine(site,initialActivities,mission,incidentIntentId),seed);
+ const actors=context.careerBand===0?routineActors.map(a=>({...a,weaponProfile:'ordinary' as const})):routineActors;
  // Neutral placement is separate from armed encounter groups and never
  // increases the hostileBudget or creates a red actor.
  const neutralBudget=civilianBudget(site,seed,premise,mission,
-   context.civilianPolicy);
+   context.civilianPolicy,context.careerBand);
  const civilianPlacement: CivilianPlacementDiagnostics={
    desired:0,placed:0,roomsTried:0,capacityRejected:0,
    invalidCandidates:0,routeAttempts:0,routeRejected:0,routeLimit:0};
  const neutrals=planCivilians(site,actors,seed,premise,mission,
-   context.civilianPolicy??'scenario',civilianPlacement);
+   context.civilianPolicy??'scenario',civilianPlacement,context.careerBand);
  const rooms=site.rooms.filter(r=>r.kind==='room');
  const occupiedZones=new Set(actors.map(a=>a.zoneId).filter(Boolean)).size;
  const zones=new Set(rooms.map(r=>r.zoneId??r.id));
