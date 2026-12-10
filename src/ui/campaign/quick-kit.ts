@@ -35,7 +35,7 @@ import {armorGameplayProfile} from '../../equipment-armor.ts';
 import {fittedWeaponLight} from '../../equipment-weapon-light-operations.ts';
 import {nvgMounted} from '../../equipment-night-vision.ts';
 import {confirmFieldworkAction} from '../fieldwork-controls.ts';
-import {fieldworkSelect} from '../fieldwork-select.ts';
+import {fieldworkSelect,type FieldworkChoice} from '../fieldwork-select.ts';
 import {uiNode as node} from '../dom-elements.ts';
 
 type QuickKitActions={
@@ -49,7 +49,7 @@ type QuickKitActions={
  equipShield?:(id:string,model:ShieldModel|null)=>void;
  equipNightVision?:(id:string,model:NightVisionModel|null)=>void;
  equipAttachment?:(id:string,slot:WeaponAttachmentSlot,partId:string,acquire:boolean)=>void;
- paintAssets?:()=>void;
+ paintAssets?:(scope?:HTMLElement)=>void;
  initialOptionsSection?:string;
  onOptionsSection?:(id:string)=>void;
  equipSecondary?:(id:string,model:GlockAppearanceId|null)=>void;
@@ -96,6 +96,25 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
  const heading=node('div','campaign-quick-kit-heading');
  heading.append(node('h3','','MISSION KIT'),node('small','','TAP A SLOT TO CHANGE'));
  root.append(heading);
+ const visualChoice=(args:Parameters<typeof fieldworkSelect>[0])=>{
+  if(!c.dispatchCareerProfile)return fieldworkSelect(args);
+  const assetFor=(entry:FieldworkChoice):string|undefined=>{
+   const id=entry.value;
+   if(args.label.startsWith('Change weapon for ')){
+    if(id===p.weaponSerialId&&hasIssuedPrimary(p.loadout))return 'issued-primary';
+    if(id.startsWith('purchase:'))return 'weapon:'+id.slice(9);
+    const serial=c.inventory.serializedWeapons?.find(w=>w.id===id);
+    const preset=serial?matchingFamilyPreset(serial.catalogBody):undefined;
+    return preset?'weapon:'+preset.id:undefined;
+   }
+   if(args.label.startsWith('Change secondary for '))return id==='none'?undefined:'sidearm:'+id;
+   if(itemDefinition(id)&&!id.endsWith('-none'))return 'gear:'+id;
+   if(id==='light-compact')return 'attachment:'+id;
+   return undefined;
+  };
+  const decorate=(choices:readonly FieldworkChoice[])=>choices.map(choice=>({...choice,asset:assetFor(choice),assetOwner:p.id}));
+  return fieldworkSelect({...args,choices:decorate(args.choices),choicesOnOpen:args.choicesOnOpen?()=>decorate(args.choicesOnOpen!()):undefined,paintChoices:menu=>actions.paintAssets?.(menu)});
+ };
  const locked=!!c.activeContractId||p.status==='lost'||p.status==='retired';
  const grid=node('div','campaign-quick-kit-grid campaign-kit-slot-grid');
  const supplies=node('div','campaign-quick-kit-grid campaign-kit-supply-grid');
@@ -127,7 +146,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
  const weaponName=primaryIssued?campaignQuickWeaponLabel(c,p):'No long gun';
  const game=equipmentGameplaySummary(p.weapon,p.loadout,p.weaponConfiguration,p.skills.handling,{magazine:p.magazine,reserve:p.reserve,insertedMagazineId:p.loadedMagazineId,spareMagazines:p.magazines,medicalSupplies:p.medicalSupplies});
  const equipped={value:p.weaponSerialId??'current',label:weaponName,hint:primaryIssued?'Equipped · '+equipmentRoleHint(p.weapon):'Pistol-only issue'};
- field('PRIMARY',fieldworkSelect({
+ field('PRIMARY',visualChoice({
   label:'Change weapon for '+p.callsign,value:equipped.value,
   choices:[equipped],controlledLabel:true,
   choicesOnOpen:()=>[equipped,...catalogWeaponIssueOptions(c,p.id)
@@ -145,7 +164,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
  const secondary=p.loadout.secondary;
  const sidearmId=secondary?.weapon??'none';
  const sidearmLabel=GLOCK_APPEARANCE_REFERENCES.find(m=>m.id===sidearmId)?.name??'Not issued';
- field(primaryIssued?'SECONDARY':'SERVICE PISTOL',fieldworkSelect({
+ field(primaryIssued?'SECONDARY':'SERVICE PISTOL',visualChoice({
   label:'Change secondary for '+p.callsign,value:sidearmId,
   choices:[{value:sidearmId,label:sidearmLabel}],controlledLabel:true,
   choicesOnOpen:()=>[
@@ -175,7 +194,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
    return {value:item.id,label:item.name,disabled,
     hint:(item.id===current?'Equipped · ':gearChangeHint(c,candidate))+comparison+item.massKg.toFixed(1)+' kg · '+(slot==='medical'?'Select supplies below':item.description)};
   }).sort((a,b)=>Number(a.disabled)-Number(b.disabled));
-  field(label,fieldworkSelect({label:'Change '+(slot==='utility'?'tool':label.toLowerCase())+' for '+p.callsign,
+  field(label,visualChoice({label:'Change '+(slot==='utility'?'tool':label.toLowerCase())+' for '+p.callsign,
    value:current,choices:[currentChoice],controlledLabel:true,
    choicesOnOpen:()=>{const rows=options();if(!rows.some(o=>o.value===current))rows.unshift(currentChoice);
     return rows.map(o=>o.disabled?{...o,hint:o.hint+' · '+(careerEquipmentAuthorization(c,'equipment',o.value,slot)?.reason??'Not eligible or does not fit')}:o);},
@@ -189,7 +208,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   const purchased=owned!==c?owned:purchaseAndEquipWeaponAttachment(c,p.id,'light','light-compact');
   const acquire=owned===c;
   const price=Math.max(0,c.funds-purchased.funds);
-  field('WEAPON LIGHT',fieldworkSelect({
+  field('WEAPON LIGHT',visualChoice({
    label:'Change weapon flashlight for '+p.callsign,value:current,
    choices:[{value:current,label:fitted?'Fitted':current==='light-compact'?'Mount incompatible':'None'}],controlledLabel:true,
    choicesOnOpen:()=>[
@@ -208,7 +227,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   const current=p.loadout.slots.utility;
   const options=[['utility-none','None'],['utility-light','Portable flashlight'],['utility-ir','IR illuminator']] as const;
   const selected=options.find(([id])=>id===current)??options[0];
-  field('PORTABLE LIGHT',fieldworkSelect({
+  field('PORTABLE LIGHT',visualChoice({
    label:'Change portable flashlight for '+p.callsign,value:selected[0],
    choices:[{value:selected[0],label:selected[1]}],controlledLabel:true,
    choicesOnOpen:()=>options.map(([id,label])=>{
@@ -224,7 +243,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   const current=issuedNightVision(p.loadout)??'none';
   const mounted=nvgMounted({equipment:p.loadout,wardrobe:p.wardrobe});
   const labels={none:'None',monocular:'Monocular NVG','dual-tube':'Dual-tube NVG'};
-  field('NIGHT VISION',fieldworkSelect({
+  field('NIGHT VISION',visualChoice({
    label:'Change night vision for '+p.callsign,value:current,
    choices:[{value:current,label:labels[current]+(current!=='none'&&!mounted?' · no mount':'')}],controlledLabel:true,
    choicesOnOpen:()=> (['none','monocular','dual-tube'] as const).map(model=>{
