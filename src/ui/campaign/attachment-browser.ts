@@ -58,7 +58,7 @@ export function createAttachmentBrowser(c:CampaignState,p:CampaignOperator,actio
   }
   const queue:{row:Row;image:HTMLElement}[]=[];
   for(const row of projectAttachmentChoices(c,p,slot)){
-   const {tile,preview:image,name:label}=createCatalogCard({name:row.name});tile.classList.add('campaign-cp-attachment-card');tile.dataset.status=row.status;
+   const {tile,preview:image}=createCatalogCard({name:row.name});tile.classList.add('campaign-cp-attachment-card');tile.dataset.status=row.status;
    image.classList.add('campaign-cp-attachment-preview');
    if(actions.renderModel)queue.push({row,image});
    else{image.dataset.campaignAsset='attachment:'+row.id;image.dataset.campaignPortrait=p.id;}
