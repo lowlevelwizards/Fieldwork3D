@@ -1,3 +1,4 @@
+import {createCampaignSectionSwitcher} from './ui/campaign/section-switcher.ts';
 import {createCareerProgression,createCareerReward} from './ui/campaign/career-progression.ts';
 import {CAREER_CASE_BANDS} from './dispatch-career-case-band.ts';
 import {secondaryRoundTotal} from './secondary-equipment.ts';
@@ -168,6 +169,8 @@ export class CampaignScreen{
  private selectedSquadOperatorId:string|null=null;
  private selectedCaseId:string|null=null;
  private caseScroll={root:0,grid:0};
+ private readonly workspaceScroll=new Map<string,{root:number;grid:number}>();
+ private readonly operatorSections=new Map<string,string>();
  private readonly portraits=createCampaignPortraits();
  private displayedCampaignId:string|null=null;
  private selectedSupplyIndex=0;
@@ -515,6 +518,7 @@ export class CampaignScreen{
  home(c:CampaignState,slot?:CampaignSlot){
   if(this.displayedCampaignId!==c.id||(slot&&slot!==this.currentSlot)){
    this.displayedCampaignId=c.id;this.homeTab='overview';this.caseScroll={root:0,grid:0};
+   this.workspaceScroll.clear();this.operatorSections.clear();
    this.selectedSquadOperatorId=null;this.selectedCaseId=null;
    this.selectedSupplyIndex=0;this.selectedRecordId=null;this.selectedProcurementPreset='';
    this.armoryOperatorId=null;
@@ -528,6 +532,7 @@ export class CampaignScreen{
   const wasInOperations=!this.root.hidden&&
    !!this.root.querySelector('.campaign-tabs');
   const restoreScroll=wasInOperations?this.root.scrollTop:0;
+  const restoreGrid=wasInOperations?this.root.querySelector<HTMLElement>('.campaign-grid')?.scrollTop??0:0;
    if(wasInOperations&&this.homeTab==='contracts')this.caseScroll={root:restoreScroll,grid:this.root.querySelector<HTMLElement>('.campaign-grid')?.scrollTop??0};
   // Capture open, keyed disclosures before the DOM is replaced. This is UI
   // state only: supply, squad and treatment actions never mutate the save.
@@ -1008,12 +1013,32 @@ export class CampaignScreen{
     if(this.handlers.removeDeploymentMember&&c.squadIds.length<campaignDeploymentCapacity(c)&&slot<0&&canDeployPersonnel(p)){
      const add=button('ADD TO TEAM',()=>this.handlers.assignSlot(c.squadIds.length,p.id));add.disabled=!!c.activeContractId;actions.append(add);
     }
-    // Compact supplementary information into one accessible row on phones.
-    // Open details retain the full available width and native disclosure.
-    const detailRail=node('div','campaign-person-detail-rail');
-    for(const detail of Array.from(tools.children))
-     if(detail instanceof HTMLDetailsElement&&detail!==tools)detailRail.append(detail);
-    if(detailRail.childElementCount)tools.append(detailRail);
+    // One inspector: reuse the existing loadout, care and record controls.
+    const loadoutPane=node('div','campaign-inspector-loadout');
+    loadoutPane.append(equipment,actions);
+    const personnelPane=node('div','campaign-inspector-personnel');
+    const recordPane=node('div','campaign-inspector-record');
+    for(const detail of Array.from(tools.children)){
+     if(!(detail instanceof HTMLDetailsElement)||detail===tools)continue;
+     const destination=detail.classList.contains('campaign-inline-service')?recordPane:personnelPane;
+     const panel=node('section','campaign-inspector-section');
+     const label=detail.querySelector(':scope > summary')?.textContent??'';
+     if(label)panel.append(node('h3','',label));
+     for(const child of Array.from(detail.children))if(child.tagName!=='SUMMARY')panel.append(child);
+     destination.append(panel);detail.remove();
+    }
+    const inspector=createCampaignSectionSwitcher('operator-'+p.id,[
+     {id:'loadout',label:'Loadout',content:loadoutPane},
+     {id:'personnel',label:'Personnel',content:personnelPane},
+     {id:'record',label:'Service record',content:recordPane}
+    ],this.operatorSections.get(p.id)??(p.recoveryDays?'personnel':'loadout'),section=>{
+     this.operatorSections.set(p.id,section);this.portraits.paint(this.root,c);
+    });
+    tools.append(inspector);
+    // Identity is a header, not another level of disclosure.
+    tools.open=true;tools.classList.add('campaign-person-sectioned');
+    summary.addEventListener('click',event=>event.preventDefault());
+    summary.tabIndex=-1;
    }else{
     // The same preparation projection is useful outside Dispatch, too.
     care.querySelector('summary')!.textContent='PERSONNEL ACTIONS';
@@ -1861,7 +1886,8 @@ export class CampaignScreen{
    const shift=node('section','campaign-duty-banner');
    shift.append(node('div','campaign-duty-kicker','VERDIGRIS / DISPATCH · DAY '+c.day),
     node('h2','',duty!.title),node('p','campaign-note',duty!.detail));
-   priority.append(shift);
+   // Next assignment owns the first actionable position; duty context is secondary.
+   support.append(shift);
    const openDepartmentRoute=(tab:'logistics'|'personnel',route:string)=>{
     activateTab(tab);const entry=this.root.querySelector<HTMLDetailsElement>('details[data-campaign-detail="'+route+'"]');
     if(entry&&!entry.open)entry.querySelector<HTMLElement>('summary')?.click();
@@ -1931,8 +1957,8 @@ export class CampaignScreen{
     detail.dataset.campaignDetail='latest-response-'+returned.reportId;
     detail.append(node('summary','',returned.headline+' · '+returned.title+(returned.evidence? ' · '+returned.evidence+' EVIDENCE':'')),update);
     focusCampaignDetail(detail,'CAREER DEVELOPMENTS');
-    priority.append(team,nextCard,detail,readiness);
-   }else priority.append(team,nextCard,readiness);
+    priority.append(nextCard,team,detail,readiness);
+   }else priority.append(nextCard,team,readiness);
    if(progressionPanel)priority.insertBefore(progressionPanel,readiness);
    if(operations.ready===c.squadIds.length&&!operations.attention.length)readiness.hidden=true;
   }else{
@@ -1995,6 +2021,8 @@ export class CampaignScreen{
   // This avoids rebuilding every roster, contract and logistics control per tap.
   const activateTab=(tab:typeof tabOrder[number])=>{
    if(this.homeTab===tab)return;
+   this.workspaceScroll.set(this.homeTab,{root:this.root.scrollTop,grid:grid.scrollTop});
+   if(this.homeTab==='contracts')this.caseScroll={root:this.root.scrollTop,grid:grid.scrollTop};
    this.homeTab=tab;
    if(dispatchHQ)screenTitle.textContent=dispatchTitles[tab];
    for(const [id,panel] of Object.entries(sections))
@@ -2004,7 +2032,8 @@ export class CampaignScreen{
     trigger.setAttribute('aria-selected',String(selected));
     trigger.tabIndex=selected?0:-1;
    }
-   this.root.scrollTop=tab==='contracts'?this.caseScroll.root:0;grid.scrollTop=tab==='contracts'?this.caseScroll.grid:0;
+   const scroll=this.workspaceScroll.get(tab)??(tab==='contracts'?this.caseScroll:{root:0,grid:0});
+   this.root.scrollTop=scroll.root;grid.scrollTop=scroll.grid;
    this.portraits.paint(this.root,c);
   };
   nav.addEventListener('keydown',event=>{
@@ -2057,7 +2086,7 @@ export class CampaignScreen{
   }
   main.insertBefore(nav,grid);
   if(dispatchHQ){
-   main.classList.add('campaign-cx2','campaign-cx-screen');
+   main.classList.add('campaign-cx2','campaign-cx-screen','campaign-release-c');
    top.classList.add('campaign-cx-status');
    // Career identity is passive metadata, not a separate navigation destination.
    // Intentional local expansion: only one incident's intelligence at a time.
@@ -2083,7 +2112,7 @@ export class CampaignScreen{
    }
   }
   if(this.homeTab==='contracts'){this.root.scrollTop=this.caseScroll.root;grid.scrollTop=this.caseScroll.grid;}
-   else if(restoreScroll>0)this.root.scrollTop=restoreScroll;
+   else if(wasInOperations){this.root.scrollTop=restoreScroll;grid.scrollTop=restoreGrid;}
   // Purchases, treatment and assignments rebuild this view. Return keyboard
   // focus to the same named control without jumping the saved scroll position.
   if(focusedLabel){
