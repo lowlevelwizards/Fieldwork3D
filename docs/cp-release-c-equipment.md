@@ -1,0 +1,2 @@
+# CP3 equipment progression
+Staged on CP A/B. Explicit catalog ladder keyed to lifetime successful operations. Unlocks are not ownership. Existing settlement grants finite stock at chapter thresholds. Existing procurement, gear, attachment and field stock paths enforce authorization. Advanced arbitrary body edits remain restricted. Provisional balance, pistol-only recipes, creator activation and full UI/runtime verification remain outstanding.
