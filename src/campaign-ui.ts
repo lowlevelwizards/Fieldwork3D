@@ -642,7 +642,7 @@ export class CampaignScreen{
   let selectOperator=(id:string)=>{this.selectedSquadOperatorId=id;};
   const buildPersonnel=()=>{
   if(c.dispatchCareerProfile){
-   const team=createCareerTeam(c,{handlers:this.handlers,selected:this.selectedSquadOperatorId,onSelect:id=>{this.selectedSquadOperatorId=id;},paint:()=>this.portraits.paint(this.root,c),sections:this.operatorSections,kitSections:this.kitOptionSections,openLoadout:id=>{const legacy=()=>{this.armoryOperatorId=id;this.home(c);};if(!this.handlers.tryStudioEquipment?.(id,legacy))legacy();}});
+   const team=createCareerTeam(c,{handlers:this.handlers,selected:this.selectedSquadOperatorId,onSelect:id=>{this.selectedSquadOperatorId=id;},paint:scope=>this.portraits.paint(scope??this.root,c),sections:this.operatorSections,kitSections:this.kitOptionSections,openLoadout:id=>{const legacy=()=>{this.armoryOperatorId=id;this.home(c);};if(!this.handlers.tryStudioEquipment?.(id,legacy))legacy();}});
    selectOperator=team.select;return team.root;
   }
   const personnel=node('section','campaign-section');
