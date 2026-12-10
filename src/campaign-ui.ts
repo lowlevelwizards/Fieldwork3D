@@ -171,6 +171,7 @@ export class CampaignScreen{
  private caseScroll={root:0,grid:0};
  private readonly workspaceScroll=new Map<string,{root:number;grid:number}>();
  private readonly operatorSections=new Map<string,string>();
+ private readonly kitOptionSections=new Map<string,string>();
  private readonly portraits=createCampaignPortraits();
  private displayedCampaignId:string|null=null;
  private selectedSupplyIndex=0;
@@ -518,7 +519,7 @@ export class CampaignScreen{
  home(c:CampaignState,slot?:CampaignSlot){
   if(this.displayedCampaignId!==c.id||(slot&&slot!==this.currentSlot)){
    this.displayedCampaignId=c.id;this.homeTab='overview';this.caseScroll={root:0,grid:0};
-   this.workspaceScroll.clear();this.operatorSections.clear();
+   this.workspaceScroll.clear();this.operatorSections.clear();this.kitOptionSections.clear();
    this.selectedSquadOperatorId=null;this.selectedCaseId=null;
    this.selectedSupplyIndex=0;this.selectedRecordId=null;this.selectedProcurementPreset='';
    this.armoryOperatorId=null;
@@ -954,7 +955,8 @@ export class CampaignScreen{
    care.append(careActions);
    if(isDispatchPilot(c)){
     const equipment=node('div','campaign-operator-equipment');
-    equipment.append(createCampaignQuickKit(c,p,{...this.handlers,paintAssets:()=>this.portraits.paint(this.root,c)}));
+    equipment.append(createCampaignQuickKit(c,p,{...this.handlers,paintAssets:()=>this.portraits.paint(this.root,c),
+     initialOptionsSection:this.kitOptionSections.get(p.id),onOptionsSection:id=>this.kitOptionSections.set(p.id,id)}));
     const treatment=careActions.querySelector<HTMLButtonElement>('[aria-label="Treat '+p.callsign+'"]');
     if(treatment)equipment.append(treatment);
     care.querySelector('summary')!.textContent='PERSONNEL ACTIONS';
