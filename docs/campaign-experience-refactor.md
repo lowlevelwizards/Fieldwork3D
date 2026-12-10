@@ -253,3 +253,41 @@ UT8 presentation remains unresolved.
    construction, drawer open/close, real purchase and save invariants. Compare
    browser performance using existing CXR matrix. Final CI and device visual
    review remain necessary; no claim of measured speed improvement before results.
+
+## CXR5 release closeout
+PR 2234 merged at 05944e943fa72d2ae05c5ab511ff668f624cf620.
+Production deployment 48637933694 succeeded. Responsive browser,
+critical navigation, operator/loadout, preview performance, paired CXR
+audit and Pages preflight passed. Ground Zero subsequently passed; UT8
+was still in progress at the last check.
+
+## CXR6 — Career, rewards and service records
+- Direct career.ts workspace with lazy Progression, Operations, Department
+  factories; legacy chronicle stays available for other profiles.
+- Chapter progress uses existing lifetime success counter and real chapter
+  capacity thresholds. Minor milestones remain distinct. Roadmap is compact,
+  with lazy equipment previews. Scheduled grants, actual delivered grants and
+  authorization are separate; absent historical receipts remain unknown.
+- career-records-summary.ts projects only retained reports and canonical
+  department/service counters. No inferred casualties, outcomes, awards or
+  replay availability. Report titles use the existing historical incident
+  adapter and explicit missing-record fallback.
+- career-records.ts provides searchable, filterable, eight-row paginated
+  history, one lazy focused report inspector, exact old-report navigation,
+  objective/result, personnel evidence, standing/support and grant receipts.
+  Reported leads and retained force reviews remain distinct.
+- personnel-record.ts is reused by Team and archived personnel, with lifetime
+  metrics, bounded operation and event lists, distinctions and shared-service
+  links. Missing, confirmed deceased and retired remain distinct.
+- Department shows canonical standing, lifetime response/review/harm/support
+  counters, recorded recognition, lazy service archive and personnel events,
+  retained scheduling consequences. Investigations remain owned by Cases.
+- HQ, Cases and Team use one exact report route; report personnel links
+  select the relevant active operator's service tab. Legacy route fallback
+  retained. No progression, settlement, replay-storage or save-schema changes.
+- Tests cover historical report filtering, delivery provenance, lifetime vs
+  bounded history, archive status and immutable browsing. Browser fixture
+  matrix exercises lazy Career, eight-record pages, older report selection,
+  archive lazy mounting and unchanged saves. Initial compiler caught an
+  Element.dataset type error in archive selection; corrected to typed button.
+  Final acceptance and actual device visual review are outstanding.

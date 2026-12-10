@@ -143,6 +143,25 @@ try{
       }
       if(fixture==='accepted')assert.equal(await team.locator('.cxr-team-change:not(:disabled)').count(),0);
      }
+     if(pass===0&&label==='candidate'&&tab==='chronicle'&&await page.locator('.cxr-career').count()){
+      const career=page.locator('.cxr-career');
+      assert.equal(await career.locator('.campaign-career-records-pane,.campaign-career-department-pane').count(),0,'Inactive Career sections not mounted');
+      assert.equal(await career.locator('.cxr-milestone-detail .campaign-cp-unlocks').count(),0,'Milestone equipment lazy');
+      await career.getByRole('tab',{name:'Operations',exact:true}).click();
+      assert.ok(await career.locator('.cxr-operation-index button[data-report-id]').count()<=8);
+      if(expected.history>8){
+       await career.locator('.campaign-catalog-pager').getByRole('button',{name:'Next',exact:true}).click();
+       const old=career.locator('.cxr-operation-index button[data-report-id]').first();
+       const id=await old.getAttribute('data-report-id');await old.click();
+       const report=career.locator('.cxr-operation-route dialog[open]');
+       await report.waitFor();assert.equal(await report.locator('.cxr-operation-report').getAttribute('data-report-id'),id);
+       await report.getByRole('button',{name:'BACK',exact:true}).click();await report.waitFor({state:'hidden'});
+      }
+      await career.getByRole('tab',{name:'Department',exact:true}).click();
+      assert.equal(await career.locator('.cxr-department-standing progress').count(),1);
+      assert.equal(await career.locator('.campaign-career-archive-route .campaign-focused-body').evaluate(el=>el.childElementCount),0);
+      await career.getByRole('tab',{name:'Progression',exact:true}).click();
+     }
      if(pass===0&&['start','injured','established','wide-team'].includes(fixture))await page.screenshot({path:out+'/'+name+'-'+fixture+'-'+tab+'.png',animations:'disabled'});
     }
     const instrumentation=await page.evaluate(async()=>{

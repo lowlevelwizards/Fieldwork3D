@@ -1,8 +1,9 @@
 import type {CatalogViewState} from './ui/campaign/visual-catalog.ts';
 import {createCareerSupply} from './ui/campaign/supply.ts';
 import {createCampaignWorkspaceRegistry,recordCampaignMeasure,campaignPerfEnabled,type CampaignWorkspaceId} from './ui/campaign/workspace-lifecycle.ts';
-import {createCampaignSectionSwitcher,campaignNavIcon} from './ui/campaign/section-switcher.ts';
-import {createCareerProgression} from './ui/campaign/career-progression.ts';
+import {campaignNavIcon} from './ui/campaign/section-switcher.ts';
+import {createCareerWorkspace} from './ui/campaign/career.ts';
+import type {OperationRecordState} from './ui/campaign/career-records.ts';
 import {createCaseIntelligence} from './ui/campaign/case-intelligence.ts';
 import {createCareerCases} from './ui/campaign/cases.ts';
 import {createCareerTeam} from './ui/campaign/team.ts';
@@ -188,6 +189,7 @@ export class CampaignScreen{
  private careerWorkspace='progression';
  private caseFilter='all';
  private selectedRecordId:string|null=null;
+ private readonly operationRecordState:OperationRecordState={selected:null,filter:'all',query:'',page:0};
  private lastPresentedReturn:string|null=null;
  /** Keeps the selected case available while preparing squad or supplies. */
  private preparationContractId:string|null=null;
@@ -542,6 +544,7 @@ export class CampaignScreen{
    this.workspaceScroll.clear();this.operatorSections.clear();this.kitOptionSections.clear();
    Object.assign(this.armoryCatalogState,{filter:'available',query:'',category:'all',page:0,selected:''});this.careerWorkspace='progression';this.caseFilter='all';
    this.selectedSquadOperatorId=null;this.selectedCaseId=null;
+   Object.assign(this.operationRecordState,{selected:null,filter:'all',query:'',page:0});
    this.selectedSupplyIndex=0;this.selectedRecordId=null;this.selectedProcurementPreset='';
    this.armoryOperatorId=null;
   }
@@ -640,9 +643,13 @@ export class CampaignScreen{
   const accepted=c.contracts.find(k=>k.id===c.activeContractId);
   const validOperators=c.operators.filter(p=>p.status!=='retired'&&p.status!=='lost');
   let selectOperator=(id:string)=>{this.selectedSquadOperatorId=id;};
+  let careerView:ReturnType<typeof createCareerWorkspace>|null=null;
+  const openCareerRecord=(id:string)=>{
+   this.selectedRecordId=id;this.operationRecordState.selected=id;this.careerWorkspace='records';activateTab('chronicle');if(careerView)careerView.openRecord(id);else Array.from(this.root.querySelectorAll<HTMLButtonElement>('[data-report-id]')).find(el=>el.dataset.reportId===id)?.click();
+  };
   const buildPersonnel=()=>{
   if(c.dispatchCareerProfile){
-   const team=createCareerTeam(c,{handlers:this.handlers,selected:this.selectedSquadOperatorId,onSelect:id=>{this.selectedSquadOperatorId=id;},paint:scope=>this.portraits.paint(scope??this.root,c),sections:this.operatorSections,kitSections:this.kitOptionSections,openLoadout:id=>{const legacy=()=>{this.armoryOperatorId=id;this.home(c);};if(!this.handlers.tryStudioEquipment?.(id,legacy))legacy();}});
+   const team=createCareerTeam(c,{handlers:this.handlers,selected:this.selectedSquadOperatorId,onSelect:id=>{this.selectedSquadOperatorId=id;},paint:scope=>this.portraits.paint(scope??this.root,c),sections:this.operatorSections,kitSections:this.kitOptionSections,openRecord:openCareerRecord,openLoadout:id=>{const legacy=()=>{this.armoryOperatorId=id;this.home(c);};if(!this.handlers.tryStudioEquipment?.(id,legacy))legacy();}});
    selectOperator=team.select;return team.root;
   }
   const personnel=node('section','campaign-section');
@@ -1343,7 +1350,7 @@ export class CampaignScreen{
   if(c.dispatchCareerProfile)return createCareerCases(c,{
    review:job=>{this.selectedCaseId=job.id;this.reviewContract(job,c);},standDown:this.handlers.standDown,
    resume:this.handlers.resumeContract,team:()=>activateTab('personnel'),supply:()=>activateTab('logistics'),reopen:this.handlers.reopenResponse,
-   record:id=>{this.selectedRecordId=id;this.careerWorkspace='records';activateTab('chronicle');this.root.querySelector<HTMLButtonElement>('#career-workspace-records-tab')?.click();Array.from(this.root.querySelectorAll<HTMLButtonElement>('[data-report-id]')).find(el=>el.dataset.reportId===id)?.click();},
+   record:openCareerRecord,
    filter:this.caseFilter,onFilter:value=>{this.caseFilter=value;},selected:this.selectedCaseId
   });
   const jobs=node('section','campaign-section');
@@ -1458,6 +1465,9 @@ export class CampaignScreen{
   return jobs;
   };
   const buildCareer=()=>{
+  if(c.dispatchCareerProfile){
+   careerView=createCareerWorkspace(c,{section:this.careerWorkspace,onSection:id=>{this.careerWorkspace=id;},records:this.operationRecordState,supply:()=>openDepartmentRoute('logistics','weapon-procurement'),personnel:()=>activateTab('personnel'),cases:()=>activateTab('contracts'),paint:()=>this.portraits.paint(this.root,c),replay:this.handlers.openCampaignReplay,inspectPerson:id=>{this.operatorSections.set(id,'record');activateTab('personnel');selectOperator(id);this.root.querySelector<HTMLButtonElement>('#operator-'+id+'-record-tab')?.click();}});return careerView.root;
+  }
   let serviceRecord:HTMLElement|null=null;
   if(isDispatchPilot(c)){
    const dept=c.dispatchDepartment??initialDispatchDepartment();
@@ -1776,20 +1786,7 @@ export class CampaignScreen{
      child.matches('p.campaign-note')&&c.history.length)archiveRoute.append(child);
    }
    if(archiveRoute.childElementCount>1){chronicle.append(archiveRoute);focusCampaignDetail(archiveRoute,'SERVICE HISTORY',c.history.length?'page':'sheet');}
-   if(c.dispatchCareerProfile){
-    const progression=()=>{
-     const pane=node('div','campaign-career-progression-pane');
-     const p=createCareerProgression(c,{supply:()=>openDepartmentRoute('logistics','weapon-procurement'),personnel:()=>activateTab('personnel'),cases:()=>activateTab('contracts'),paint:()=>this.portraits.paint(this.root,c)},'career-page');
-     if(p)pane.append(p);return pane;
-    };
-    const records=node('div','campaign-career-records-pane');
-    const departmentPane=node('div','campaign-career-department-pane');
-    for(const child of Array.from(chronicle.children)){
-     const target=child.matches('.campaign-career-standing,.campaign-service-glance,.campaign-career-honors,.campaign-career-archive-route')?departmentPane:records;
-     target.append(child);
-    }
-    chronicle.append(createCampaignSectionSwitcher('career-workspace',[{id:'progression',label:'Progression',content:progression},{id:'records',label:'Operations',content:records},{id:'department',label:'Department',content:departmentPane}],this.careerWorkspace,id=>{this.careerWorkspace=id;this.portraits.paint(this.root,c);}));
-   }
+
   }
   return chronicle;
   };
@@ -1860,7 +1857,7 @@ export class CampaignScreen{
    supply:()=>activateTab('logistics'),cases:()=>activateTab('contracts'),
    resume:this.handlers.resumeContract,
    career:()=>{this.careerWorkspace='progression';activateTab('chronicle');this.root.querySelector<HTMLButtonElement>('#career-workspace-progression-tab')?.click();},
-   record:id=>{this.selectedRecordId=id;this.careerWorkspace='records';activateTab('chronicle');this.root.querySelector<HTMLButtonElement>('#career-workspace-records-tab')?.click();Array.from(this.root.querySelectorAll<HTMLButtonElement>('[data-report-id]')).find(el=>el.dataset.reportId===id)?.click();},
+   record:openCareerRecord,
    management:()=>{
     const management=node('details','campaign-hq-management');
     management.append(node('summary','','Department & saves'));

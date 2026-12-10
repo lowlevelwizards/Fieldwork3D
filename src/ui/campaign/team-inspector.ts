@@ -1,19 +1,17 @@
 import type {CampaignState,CampaignOperator} from '../../campaign-state.ts';
 import type {CampaignHandlers} from '../../campaign-ui.ts';
 import {SKILL_NAMES} from '../../campaign-state.ts';
-import {personnelProfile,personnelCompetencies,personnelMedicalCompetency,personnelStatus} from '../../campaign-personnel.ts';
-import {sharedService} from '../../campaign-history.ts';
-import {historicalDispatchIncident} from '../../dispatch-incident-context.ts';
-import {campaignIncidentView} from '../../dispatch-incident-view.ts';
+import {personnelProfile,personnelCompetencies,personnelMedicalCompetency} from '../../campaign-personnel.ts';
 import {effectiveDispatchSetup} from '../../dispatch-campaign-setup.ts';
 import {uiNode as node,uiButton as button} from '../dom-elements.ts';
 import {createCampaignSectionSwitcher} from './section-switcher.ts';
 import {createCampaignQuickKit} from './quick-kit.ts';
 import {projectOperatorCondition,projectCareerTeam} from './team-summary.ts';
+import {createPersonnelRecord} from './personnel-record.ts';
 import {operatorPortrait} from './team-assignment.ts';
 
 export type TeamInspectorActions={
- handlers:CampaignHandlers;paint:(scope?:HTMLElement)=>void;openLoadout:(id:string)=>void;changeSlot:(slot:number)=>void;
+ handlers:CampaignHandlers;paint:(scope?:HTMLElement)=>void;openRecord:(id:string)=>void;openLoadout:(id:string)=>void;changeSlot:(slot:number)=>void;
  sections:Map<string,string>;kitSections:Map<string,string>;
 };
 export function createCareerOperatorInspector(c:CampaignState,p:CampaignOperator,a:TeamInspectorActions){
@@ -89,27 +87,7 @@ export function createCareerOperatorInspector(c:CampaignState,p:CampaignOperator
  }
  function record(){
   const pane=node('div','campaign-inspector-record');
-  pane.append(node('h3','','Service record'),node('p','campaign-note','Joined day '+p.joinedDay+' · '+p.successful+' completed responses'),node('p','campaign-note',personal.disposition+' · '+personal.experience));
-  for(const distinction of p.distinctions.slice(-4))pane.append(node('p','campaign-distinction','✦ '+distinction));
-  const reports=c.history.filter(r=>r.participatingIds.includes(p.id)).slice(-8).reverse();
-  for(const report of reports){
-   const job=c.contracts.find(k=>k.id===report.contractId);
-   const title=historicalDispatchIncident(c,report)?.title??(job?campaignIncidentView(c,job).title:'Recorded response');
-   const row=node('div','cxr-team-record-row');const copy=node('div','cxr-team-copy');
-   copy.append(node('strong','',title),node('small','','Day '+report.day+' · '+report.outcome+' · '+report.grade));
-   row.append(copy);
-   if(report.replayId&&h.openCampaignReplay)row.append(button('Watch',()=>h.openCampaignReplay?.(report.replayId!)));
-   pane.append(row);
-  }
-  if(!reports.length)pane.append(node('p','campaign-note','No recorded operations yet.'));
-  for(const friend of sharedService(c,p.id).slice(0,2)){
-   const person=c.operators.find(o=>o.id===friend.id);
-   pane.append(node('p','campaign-note',(person?.serviceName??person?.callsign??friend.id)+' · '+friend.count+' shared operations'+(friend.rescues?' · '+friend.rescues+' verified recovery events':'')+(person?' · '+personnelStatus(person):'')));
-  }
-  const log=node('details','campaign-inline-service');log.dataset.campaignDetail='operator-service:'+p.id;
-  log.append(node('summary','','Detailed service events'));
-  log.addEventListener('toggle',()=>{if(!log.open||log.childElementCount>1)return;for(const e of c.journal.filter(e=>e.operatorId===p.id).slice(-12).reverse())log.append(node('p','campaign-note','Day '+e.day+' · '+e.detail));if(log.childElementCount===1)log.append(node('p','campaign-note','No recorded events.'));});
-  pane.append(log);return pane;
+  pane.append(createPersonnelRecord(c,p,{record:a.openRecord,replay:h.openCampaignReplay}));return pane;
  }
  const inspector=createCampaignSectionSwitcher('operator-'+p.id,[{id:'loadout',label:'Loadout',content:loadout},{id:'personnel',label:'Personnel',content:personnel},{id:'record',label:'Service record',content:record}],a.sections.get(p.id)??(condition.duty==='unavailable'?'personnel':'loadout'),section=>{a.sections.set(p.id,section);a.paint();});
  card.append(inspector);return card;

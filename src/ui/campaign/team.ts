@@ -8,7 +8,7 @@ import {campaignPerfEnabled,recordCampaignMeasure} from './workspace-lifecycle.t
 
 export function createCareerTeam(c:CampaignState,a:{
  handlers:CampaignHandlers;selected:string|null;onSelect:(id:string)=>void;paint:(scope?:HTMLElement)=>void;
- sections:Map<string,string>;kitSections:Map<string,string>;openLoadout:(id:string)=>void;
+ sections:Map<string,string>;kitSections:Map<string,string>;openRecord:(id:string)=>void;openLoadout:(id:string)=>void;
 }){
  const p=projectCareerTeam(c),root=node('section','campaign-section cxr-team');
  const deployment=node('section','cxr-team-deployment');
@@ -30,7 +30,7 @@ export function createCareerTeam(c:CampaignState,a:{
   }
   if(inspector.firstElementChild instanceof HTMLElement&&inspector.firstElementChild.dataset.operatorId===id)return;
   const start=performance.now();
-  inspector.replaceChildren(createCareerOperatorInspector(c,o,{handlers:a.handlers,paint:a.paint,openLoadout:a.openLoadout,changeSlot:picker.open,sections:a.sections,kitSections:a.kitSections}));
+  inspector.replaceChildren(createCareerOperatorInspector(c,o,{handlers:a.handlers,paint:a.paint,openLoadout:a.openLoadout,openRecord:a.openRecord,changeSlot:picker.open,sections:a.sections,kitSections:a.kitSections}));
   if(campaignPerfEnabled())recordCampaignMeasure('mount:operator',performance.now()-start,inspector.querySelectorAll('*').length);
   const grid=root.closest<HTMLElement>('.campaign-grid');
   if(grid&&inspector.getBoundingClientRect().top<grid.getBoundingClientRect().top-8)inspector.scrollIntoView({block:'start',behavior:'instant'});
