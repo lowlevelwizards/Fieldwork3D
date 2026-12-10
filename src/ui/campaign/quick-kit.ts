@@ -258,7 +258,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
      preview.dataset.campaignSecondaryRecipe=JSON.stringify(recipe);
      const b=node('button','',chosen?'Equipped':q.ok?(q.cost?'Buy & fit · '+q.cost+' CR':'Fit'):'Unavailable');b.type='button';b.disabled=locked||chosen||!q.ok;
      b.setAttribute('aria-pressed',String(chosen));b.setAttribute('aria-label','Fit '+name+' for '+p.callsign);
-     b.addEventListener('click',async()=>{if(!q.ok||locked||chosen)return;if(q.cost&&!await confirmFieldworkAction({title:'Buy and fit '+name+'?',message:q.cost+' CR',confirmLabel:'BUY & FIT'}))return;actions.equipSecondaryRecipe?.(p.id,recipe);});tile.append(b);cards.append(tile);
+     b.addEventListener('click',()=>{if(!q.ok||locked||chosen)return;actions.equipSecondaryRecipe?.(p.id,recipe);});tile.append(b);cards.append(tile);
     }
    }
    if(groups.isConnected)actions.paintAssets?.();
