@@ -1,6 +1,6 @@
 import {SQUAD_IDENTIFICATION_COLORS,campaignRecruitCandidates,type CampaignState,type CampaignOperator} from '../../campaign-state.ts';
 import {personnelProfile} from '../../campaign-personnel.ts';
-import {canDeployPersonnel,readinessLabel} from '../../campaign-personnel-readiness.ts';
+import {readinessLabel} from '../../campaign-personnel-readiness.ts';
 import {uiNode as node,uiButton as button} from '../dom-elements.ts';
 import {focusCampaignDetail} from './focused-detail.ts';
 import {careerAssignmentChoices,projectCareerTeam,projectOperatorCondition} from './team-summary.ts';
