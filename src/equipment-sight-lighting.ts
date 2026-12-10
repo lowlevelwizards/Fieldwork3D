@@ -11,7 +11,7 @@ import {planSiteLighting,emergencyLightPhase,type LightingMode,
 import {buildIlluminationBlockers,illuminationAt}
  from './equipment-light-field.ts';
 import {activeWeaponLightSources,activeInfraredSources} from './equipment-portable-light-sources.ts';
-import {ambientForPoint,daylightSources} from './equipment-room-daylight.ts';
+import {ambientForPoint,daylightSources,roomAwareLighting} from './equipment-room-daylight.ts';
 
 /** Always permits slow visual acquisition at close range in ambient darkness.
  * Midday brightness exactly preserves the pre-lighting sight timings.
