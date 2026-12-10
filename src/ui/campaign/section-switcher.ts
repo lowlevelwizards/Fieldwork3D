@@ -2,7 +2,7 @@ import {uiNode as node,uiButton as button} from '../dom-elements.ts';
 
 /** View-only navigation. Move the original nodes into panels, preserving their
  * transaction handlers, picker instances and preview ownership. */
-export type CampaignSection={id:string;label:string;content:HTMLElement};
+export type CampaignSection={id:string;label:string;content:HTMLElement|(()=>HTMLElement)};
 export function createCampaignSectionSwitcher(id:string,sections:readonly CampaignSection[],initial:string,onSelect:(id:string)=>void=()=>{}){
  const root=node('div','campaign-section-switcher');
  const nav=node('div','campaign-section-switcher-nav');
@@ -15,14 +15,17 @@ export function createCampaignSectionSwitcher(id:string,sections:readonly Campai
   const trigger=button(section.label,()=>select(section.id),'campaign-section-switcher-tab');
   trigger.id=id+'-'+section.id+'-tab';trigger.setAttribute('role','tab');
   trigger.setAttribute('aria-controls',panel.id);panel.setAttribute('aria-labelledby',trigger.id);
-  panel.append(section.content);nav.append(trigger);panels.append(panel);
-  return {section,panel,trigger};
+  let mounted=false;
+  const mount=()=>{if(mounted)return;panel.append(typeof section.content==='function'?section.content():section.content);mounted=true;};
+  nav.append(trigger);panels.append(panel);
+  return {section,panel,trigger,mount};
  });
  function select(next:string,emit=true){
   if(!entries.some(e=>e.section.id===next))return;
   selected=next;
-  for(const {section,panel,trigger} of entries){
+  for(const {section,panel,trigger,mount} of entries){
    const active=section.id===selected;
+   if(active)mount();
    panel.hidden=!active;trigger.tabIndex=active?0:-1;
    trigger.setAttribute('aria-selected',String(active));
   }
@@ -33,7 +36,7 @@ export function createCampaignSectionSwitcher(id:string,sections:readonly Campai
   const index=entries.findIndex(e=>e.trigger===document.activeElement);if(index<0)return;
   const next=event.key==='Home'?0:event.key==='End'?entries.length-1:
    (index+(event.key==='ArrowRight'?1:-1)+entries.length)%entries.length;
-  event.preventDefault();select(entries[next].section.id);entries[next].trigger.focus();
+  event.preventDefault();select(entries[next].section.id);entries[next].trigger.focus({preventScroll:true});
  });
  root.append(nav,panels);if(selected)select(selected,false);
  return root;
