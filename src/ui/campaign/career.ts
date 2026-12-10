@@ -44,7 +44,7 @@ export function createCareerWorkspace(c:CampaignState,a:Actions){
    let shown=0;const more=button('Show more',()=>draw());
    function draw(){more.remove();for(const person of p.archive.slice(shown,shown+8)){
     const state=projectOperatorCondition(person);
-    const row=button('',()=>{inspector.replaceChildren(createPersonnelRecord(c,person,{record:id=>{route?.close();openRecord(id);},replay:a.replay}));for(const b of list.querySelectorAll('button[data-operator-id]'))b.setAttribute('aria-pressed',String(b.dataset.operatorId===person.id));inspector.scrollIntoView({block:'nearest'});},'cxr-team-roster-member');
+    const row=button('',()=>{inspector.replaceChildren(createPersonnelRecord(c,person,{record:id=>{route?.close();openRecord(id);},replay:a.replay}));for(const b of list.querySelectorAll<HTMLButtonElement>('button[data-operator-id]'))b.setAttribute('aria-pressed',String(b.dataset.operatorId===person.id));inspector.scrollIntoView({block:'nearest'});},'cxr-team-roster-member');
     row.dataset.operatorId=person.id;row.setAttribute('aria-pressed','false');
     const copy=node('div','cxr-team-copy');copy.append(node('strong','',person.serviceName??person.callsign),node('small','',state.label+(person.confirmedDeathDay!==undefined?' · Day '+person.confirmedDeathDay:'')+' · '+person.missions+' operations'));
     row.append(operatorPortrait(c,person),copy);list.append(row);
