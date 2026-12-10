@@ -49,3 +49,51 @@ test('CIR physical material receiver composes existing hooks without cloning mat
   assert.equal(enableLocalIlluminationMaterial(new THREE.MeshBasicMaterial()),false,'UI/effect material is not darkened');
  }finally{receiver.dispose();}
 });
+
+import {l1BaselineSite} from '../scripts/audit-l1-lighting-baseline.mjs';
+import {newSession,team,enemies} from '../src/breach-game.ts';
+import {environmentPower} from '../src/equipment-operation-environment.ts';
+import {localIlluminationField,actorLightingLevels} from '../src/equipment-sight-lighting.ts';
+import {advanceActorSightProgress} from '../src/breach-visual-acquisition.ts';
+import {createCombatFiringPipeline} from '../src/breach-firing-pipeline.ts';
+test('CIR room-aware field samples exactly the same positions as actor perception',()=>{
+ const s=newSession(0,undefined,'floor-plan','small','hold',l1BaselineSite('linear'));
+ s.lightingMode='night';
+ s.sitePower=environmentPower(s.site,{mode:'night',power:'supplied'});
+ const before=localIlluminationField(s),levels=actorLightingLevels(s);
+ assert.ok(before);
+ for(const actor of s.operators.filter(a=>a.health>0))
+  assert.equal(before.sample(actor.p),levels.get(actor.id));
+ assert.equal(localIlluminationField(s),before);
+ s.illuminationRevision++;
+ assert.notEqual(localIlluminationField(s),before);
+});
+test('CIR recognition in a real Dispatch session stays observer-local',()=>{
+ const s=newSession(0,undefined,'floor-plan','small','hold',l1BaselineSite('linear'));
+ s.manualCloseout=true;s.seconds=5;s.lightingMode='night';
+ s.sitePower=environmentPower(s.site,{mode:'night',power:'supplied'});
+ const [a,b]=team(s),target=enemies(s)[0];assert.ok(a&&b&&target);
+ for(const actor of [a,b])actor.awareness.visualProgress[target.id]=0;
+ target.lastShotAt=s.seconds;
+ const geometry=(observer,subject)=>observer===a&&subject===target;
+ for(let i=0;i<12;i++){
+  advanceActorSightProgress(s,1/60,geometry);s.seconds+=1/60;
+ }
+ assert.ok(confirmedSight(a.awareness.visualProgress[target.id]));
+ assert.equal(b.awareness.visualProgress[target.id],0);
+ advanceActorSightProgress(s,1/60,()=>false);
+ assert.equal(a.awareness.visualProgress[target.id],0);
+});
+test('CIR selected engagement reason distinguishes detection from confirmation',()=>{
+ const s=newSession(),a=team(s)[0],target=enemies(s)[0];
+ s.manualCloseout=true;s.started=true;s.seconds=3;a.firePolicy='engage';
+ a.plan=[];a.pace='walk';a.flashUntil=-100;a.health=4;a.magazine=10;
+ a.awareness.visualProgress[target.id]=.3;
+ const run=createCombatFiringPipeline({team,enemies,inSight:()=>false,
+  personDetected:(observer,subject)=>observer===a&&subject===target,
+  isSeen:()=>false,liveVisibility:()=>true,unobstructed:()=>true,
+  beginReload(){},advanceReload(){},notify(){},hear(){},battleEvent(){}});
+ run.fire(s,a,1/60);
+ assert.equal(a.engagementStatus.label,'IDENTIFYING');
+ assert.equal(s.shots.length,0);
+});
