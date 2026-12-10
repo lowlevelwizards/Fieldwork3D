@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'src/campaign-ui.ts'
+      - 'src/campaign-handlers.ts'
+      - 'src/ui/campaign-career-workspaces.css'
       - 'src/ui/dispatch-campaign-creator.ts'
       - 'src/ui/campaign/**'
       - 'scripts/audit-cxr-foundation.mjs'
@@ -21,7 +23,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   responsive-browser:
-    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'ui/operations-room-') || startsWith(github.head_ref, 'ui/campaign-') || startsWith(github.head_ref, 'ui/cxr-') || startsWith(github.head_ref, 'feature/uxr-') || startsWith(github.head_ref, 'feat/priority-1-1-') || startsWith(github.head_ref, 'cp/') }}
+    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'ui/operations-room-') || startsWith(github.head_ref, 'ui/campaign-') || startsWith(github.head_ref, 'ui/cxr-') || startsWith(github.head_ref, 'refactor/cxr-') || startsWith(github.head_ref, 'feature/uxr-') || startsWith(github.head_ref, 'feat/priority-1-1-') || startsWith(github.head_ref, 'cp/') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
