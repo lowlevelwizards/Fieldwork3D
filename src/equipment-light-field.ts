@@ -22,7 +22,7 @@ export function illuminationAt(point:Pt,
   const distance=Math.hypot(dx,dy);
   if(distance>=source.range)continue;
   const angle=Math.atan2(dy,dx);
-  if(source.heading!==undefined&&source.halfAngle!==undefined&&
+  if(distance>.01&&source.heading!==undefined&&source.halfAngle!==undefined&&
     Math.abs(headingDifference(angle,source.heading))>source.halfAngle)continue;
   if(distance>.01&&lightRayDistance(source.p,angle,distance+.1,blockers)<distance-.01)
     continue;
