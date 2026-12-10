@@ -2,6 +2,7 @@ import type {CampaignState} from '../../campaign-state.ts';
 import type {CampaignHandlers} from '../../campaign-ui.ts';
 import type {SupplyOfferKey} from '../../equipment-supply-offers.ts';
 import {uiNode as node,uiButton as button} from '../dom-elements.ts';
+import {confirmFieldworkAction} from '../fieldwork-controls.ts';
 import {focusCampaignDetail} from './focused-detail.ts';
 import {createCampaignVisualCatalog,type CatalogViewState} from './visual-catalog.ts';
 import {projectSupply,projectArmory} from './supply-summary.ts';
@@ -50,7 +51,11 @@ export function createCareerSupply(c:CampaignState,h:CampaignHandlers,a:{state:C
   focusCampaignDetail(detail,row.label,'sheet',body=>{
    const quote=row.quote,price=quote.cost?quote.cost+' CR':'NO CHARGE';
    body.append(node('h3','',row.count+' in reserve'),node('p','campaign-note',row.reserved?row.reserved+' requested by assigned team; final issue uses available stock at deployment.':row.wanted?row.wanted+' required by assigned team · '+row.issued+' available to issue':'No current refill requirement'));
-   const buy=button('Buy '+quote.name+' · '+price,offers[row.key]??(()=>{}),'campaign-primary');
+   const buy=button('Buy '+quote.name+' · '+price,async()=>{
+    if(!quote.ok||!offers[row.key]||!body.isConnected)return;
+    if(quote.cost&&!await confirmFieldworkAction({title:'Replenish '+row.label+'?',message:price+' · Adds '+quote.quantity+' to HQ reserves. No equipment is issued.',confirmLabel:'PURCHASE'}))return;
+    if(body.isConnected)offers[row.key]?.();
+   },'campaign-primary');
    buy.disabled=!offers[row.key]||!quote.ok;buy.setAttribute('aria-label','Buy '+quote.name+' for '+price);
    body.append(buy);if(!quote.ok)body.append(node('p','campaign-note',quote.reason??'Unavailable'));
    body.append(node('p','campaign-note','Purchasing adds to HQ reserves; issue to the team separately.'));
