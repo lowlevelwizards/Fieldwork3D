@@ -33,8 +33,8 @@ export function createCampaignVisualCatalog(items:readonly CampaignCatalogItem[]
  root.setAttribute('aria-label','Equipment catalog');
  const state=actions.state;
  const search=node('input','campaign-catalog-search');search.type='search';search.placeholder='Search equipment';search.setAttribute('aria-label','Search armory');search.value=state.query;
- const filters=node('div','campaign-catalog-filters');filters.setAttribute('aria-label','Availability');
- const categories=node('div','campaign-catalog-filters');categories.setAttribute('aria-label','Equipment categories');
+ const filters=node('div','campaign-catalog-filters');filters.dataset.layout='segments';filters.setAttribute('role','group');filters.setAttribute('aria-label','Availability');
+ const categories=node('div','campaign-catalog-filters');categories.setAttribute('role','group');categories.setAttribute('aria-label','Equipment categories');
  const cards=node('div','campaign-catalog-grid');
  const detail=node('section','campaign-catalog-detail');detail.setAttribute('aria-label','Selected equipment');
  const pager=node('div','campaign-catalog-pager');
