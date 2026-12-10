@@ -3,9 +3,10 @@ import {uiNode as node,uiButton as button} from '../dom-elements.ts';
 import {createCampaignSectionSwitcher} from './section-switcher.ts';
 import {createCareerProgression} from './career-progression.ts';
 import {createOperationHistory,type OperationRecordState} from './career-records.ts';
-import {projectDepartmentRecord,projectPersonnelRecord} from './career-records-summary.ts';
+import {projectDepartmentRecord} from './career-records-summary.ts';
 import {createPersonnelRecord} from './personnel-record.ts';
 import {focusCampaignDetail} from './focused-detail.ts';
+import {projectOperatorCondition} from './team-summary.ts';
 import {operatorPortrait} from './team-assignment.ts';
 
 type Actions={section:string;onSection:(id:string)=>void;records:OperationRecordState;supply:()=>void;personnel:()=>void;cases:()=>void;paint:()=>void;replay?:(id:string)=>void;inspectPerson:(id:string)=>void};
@@ -42,7 +43,7 @@ export function createCareerWorkspace(c:CampaignState,a:Actions){
    const list=node('div','cxr-archive-list'),inspector=node('div','cxr-archive-inspector');
    let shown=0;const more=button('Show more',()=>draw());
    function draw(){more.remove();for(const person of p.archive.slice(shown,shown+8)){
-    const state=projectPersonnelRecord(c,person).condition;
+    const state=projectOperatorCondition(person);
     const row=button('',()=>{inspector.replaceChildren(createPersonnelRecord(c,person,{record:id=>{route?.close();openRecord(id);},replay:a.replay}));for(const b of list.querySelectorAll('button[data-operator-id]'))b.setAttribute('aria-pressed',String(b.dataset.operatorId===person.id));inspector.scrollIntoView({block:'nearest'});},'cxr-team-roster-member');
     row.dataset.operatorId=person.id;row.setAttribute('aria-pressed','false');
     const copy=node('div','cxr-team-copy');copy.append(node('strong','',person.serviceName??person.callsign),node('small','',state.label+(person.confirmedDeathDay!==undefined?' · Day '+person.confirmedDeathDay:'')+' · '+person.missions+' operations'));
