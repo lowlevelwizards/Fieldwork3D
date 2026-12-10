@@ -22,7 +22,7 @@ export function projectHeadquarters(c:CampaignState){
   const p=c.operators.find(o=>o.id===id);
   return {id,name:p?.serviceName??p?.callsign??'Unassigned',callsign:p?.callsign??'Empty',
    readiness:p?personnelReadiness(p,true):'unavailable',ready:!!p&&canDeployPersonnel(p,true),
-   label:p?readinessLabel(p,true):'Unassigned'};
+   label:p?.status==='retired'?'Retired':p?.status==='lost'?(p.confirmedDeathOperationId?'Deceased':'Missing'):p?readinessLabel(p,true):'Unassigned'};
  });
  const blockers=assigned.filter(p=>!p.ready);
  const restricted=assigned.filter(p=>p.ready&&p.readiness==='restricted');
