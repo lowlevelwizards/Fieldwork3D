@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newDispatchPatrolCareer,newDispatchPilotCampaign} from '../src/dispatch-campaign-starter.ts';
-import {readCampaign,acceptContract,resolveOperation,hireRecruit,campaignRecruitBlock,restoreDispatchReadiness,quoteCampaignSupplyPurchase} from '../src/campaign-state.ts';
+import {readCampaign,acceptContract,resolveOperation,hireRecruit,campaignRecruitCandidates,recruitAndAssignDeploymentMember,campaignRecruitBlock,restoreDispatchReadiness,quoteCampaignSupplyPurchase} from '../src/campaign-state.ts';
 import {weaponOwnershipIssues} from '../src/equipment-weapon-ownership.ts';
 import {applyCampaignRosterToSession} from '../src/breach-campaign-deployment.ts';
 import {newSession} from '../src/breach-game.ts';
@@ -31,4 +31,25 @@ test('CP1 settlement preserves the absence and advances milestone ledger',()=>{
  const settled=resolveOperation(active,report);assert.equal(settled.dispatchDepartment.successful,1);
  assert.ok(settled.operators.every(o=>o.loadout.slots.primary==='primary-none'&&o.magazine===0&&o.reserve===0));
  assert.deepEqual(settled.inventory.serializedWeapons,[]);assert.ok(readCampaign(JSON.stringify(settled)));
+});
+
+test('CP2 shortlist is stable across days, distinct and selected atomically',()=>{
+ const c=newDispatchPatrolCareer(812),enhanced={...c,funds:500,dispatchDepartment:{...c.dispatchDepartment,responses:3,successful:3}};
+ const pool=campaignRecruitCandidates(enhanced);
+ assert.equal(pool.length,3);assert.equal(new Set(pool.map(x=>x.callsign)).size,3);
+ assert.deepEqual(campaignRecruitCandidates({...enhanced,day:enhanced.day+1}).map(x=>x.callsign),pool.map(x=>x.callsign));
+ assert.equal(hireRecruit(enhanced,3),enhanced);assert.equal(hireRecruit(enhanced,-1),enhanced);
+ const hired=recruitAndAssignDeploymentMember(enhanced,2);
+ assert.equal(hired.operators.at(-1).callsign,pool[2].callsign);
+ assert.equal(hired.squadIds.length,3);assert.equal(hired.funds,50);
+ assert.deepEqual(hired.inventory.serializedWeapons,[]);
+});
+test('CP1 opening constraints are saved and reach procedural generation',()=>{
+ const c=newDispatchPatrolCareer(812);
+ for(const job of c.contracts.filter(k=>k.status==='available')){
+  assert.equal(job.scale,'small');assert.equal(job.risk,1);assert.equal(job.dispatchCase.hostileLimit,2);
+  const s=newSession(0,job.seed,'floor-plan',job.scale,job.kind,undefined,{risk:job.risk,incidentId:job.dispatchCase.incidentId,archetype:job.dispatchCase.archetype,strictIncident:true,hostileLimit:job.dispatchCase.hostileLimit},2);
+  assert.equal(team(s).length,2);assert.ok(s.operators.filter(a=>a.side==='red').length<=2);
+ }
+ const loaded=readCampaign(JSON.stringify(c));assert.ok(loaded);assert.deepEqual(loaded.contracts,c.contracts);
 });

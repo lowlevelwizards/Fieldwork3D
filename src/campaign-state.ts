@@ -481,7 +481,8 @@ export function readCampaign(raw:string|null):CampaignState|null{
       !validDispatchGraphCase(contract.graph,contract)))||
      (contract.dispatchCase!==undefined&&
        (parsedRules?.template!=='dispatch'||
-        !validDispatchCase(contract.dispatchCase,contract.kind))))return null;
+        (!validDispatchCase(contract.dispatchCase,contract.kind)||
+         (contract.dispatchCase.hostileLimit!==undefined&&!c.dispatchCareerProfile)))))return null;
   }
   const graphRows=c.contracts.filter(k=>k.graph);
   if(graphRows.length>MAX_GRAPH_NODES||new Set(graphRows.map(k=>k.id)).size!==graphRows.length||
@@ -1043,22 +1044,38 @@ export function campaignRecruitBlock(c:CampaignState):string|null{
  if(!canSpend(c,campaignRecruitCost(c)))return 'Insufficient funds';
  return null;
 }
-export function campaignRecruitCandidate(c:CampaignState):CampaignOperator{
+function buildRecruitCandidate(c:CampaignState,choice:number,used:readonly string[]):CampaignOperator{
  const i=c.operators.length;
+ const progressive=!!dispatchCareerProgress(c);
+ const identityIndex=progressive?i*3+choice:i;
  const id='recruit-'+i;
- const base=startingOperator(id,i,hash(c.seed+i*733+Math.imul(c.day,31)));
+ const base=startingOperator(id,identityIndex,hash(c.seed+identityIndex*733+Math.imul(progressive?1:c.day,31)));
  const available=RECRUIT_NAMES.filter(name=>!c.operators.some(o=>o.callsign===name));
- const identity=c.rules?serviceIdentity(c.seed,i,c.operators.map(o=>o.callsign)):
+ const identity=c.rules?serviceIdentity(c.seed,identityIndex,used):
   {callsign:available[(hash(c.seed+i*59)>>>4)%available.length]??('RECRUIT '+i)};
- const background=c.rules?careerBackground(c.seed,i,c.rules.template):base.background;
+ const background=c.rules?careerBackground(c.seed,identityIndex,c.rules.template):base.background;
  const fresh={...base,...identity,
   ...(c.rules?{background,skills:personnelBackgroundSkills(base,background),wardrobe:persistentIdentityLook(base.appearanceSeed,base.wardrobe??initialWardrobe())}:{}),
   joinedDay:c.day,status:'reserve' as const};
  return dispatchCareerProgress(c)?issueDispatchPatrolOperator(fresh):isDispatchPilotCampaign(c)?issueDispatchPilotOperator(fresh,currentDispatchReference(c)):fresh;
 }
-export function hireRecruit(c:CampaignState):CampaignState{
- if(campaignRecruitBlock(c))return c;
- const cost=campaignRecruitCost(c),member=campaignRecruitCandidate(c),id=member.id;
+/** Stable shortlist: no day-based reroll, no stock creation on preview. */
+export function campaignRecruitCandidates(c:CampaignState):CampaignOperator[]{
+ const used=c.operators.map(o=>o.callsign),pool:CampaignOperator[]=[];
+ for(let i=0;i<(dispatchCareerProgress(c)?3:1);i++){
+  const candidate=buildRecruitCandidate(c,i,used);
+  pool.push(candidate);used.push(candidate.callsign);
+ }
+ return pool;
+}
+export function campaignRecruitCandidate(c:CampaignState):CampaignOperator{
+ return campaignRecruitCandidates(c)[0]!;
+}
+export function hireRecruit(c:CampaignState,choice=0):CampaignState{
+ if(campaignRecruitBlock(c)||!Number.isInteger(choice)||choice<0)return c;
+ const member=campaignRecruitCandidates(c)[choice];
+ if(!member)return c;
+ const cost=campaignRecruitCost(c),id=member.id;
  const event:CareerEvent={id:'join-'+id+'-'+c.day,day:c.day,operatorId:id,
   kind:'joined',detail:'Joined the unit'};
  if(!hasIssuedPrimary(member.loadout))return projectCatalogInventory({...c,funds:charge(c,cost),operators:[...c.operators,member],journal:[...c.journal,event].slice(-1000)});
@@ -1762,9 +1779,9 @@ export function setCampaignWardrobe(c:CampaignState,id:string,
 
 /** Recruit and assign as one transaction. A failed assignment never charges
  * funds, creates an orphaned recruit or mutates the original roster. */
-export function recruitAndAssignDeploymentMember(c:CampaignState):CampaignState{
+export function recruitAndAssignDeploymentMember(c:CampaignState,choice=0):CampaignState{
  if(c.rules?.template!=='dispatch'||c.activeContractId||c.squadIds.length>=campaignDeploymentCapacity(c))return c;
- const hired=hireRecruit(c);
+ const hired=hireRecruit(c,choice);
  if(hired===c)return c;
  const member=hired.operators.at(-1);
  if(!member)return c;

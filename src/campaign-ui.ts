@@ -38,7 +38,7 @@ import {factionReference} from './faction-reference-catalog.ts';
 import {dispatchDepartmentView} from './dispatch-department-view.ts';
 import {catalogWeaponOfferings,catalogWeaponIssueOptions,ownedCatalogWeaponName}
  from './campaign-weapon-procurement.ts';
-import {SKILL_NAMES,campaignRecruitCost,campaignRecruitBlock,campaignRecruitCandidate,
+import {SKILL_NAMES,campaignRecruitCost,campaignRecruitBlock,campaignRecruitCandidate,campaignRecruitCandidates,
  armorRepairCost,weaponServiceCost,campaignKitWeaponAvailable,campaignCatalogPresetIssueChoices}
  from './campaign-state.ts';
 import {initialArmorIntegrity} from './equipment-armor.ts';
@@ -116,7 +116,7 @@ export type CampaignHandlers={
  resupplySquad:()=>void;resupplyField:(id:string)=>void;
  treat:(id:string)=>void;standDown?:()=>void;
  deferResponse?:(id:string)=>void;recallResponse?:(id:string)=>void;transferResponse?:(id:string)=>void;reopenResponse?:(id:string)=>void;
- recruit:()=>void;recruitAndAssign?:()=>void;assignSlot:(slot:number,id:string)=>void;removeDeploymentMember?:(id:string)=>void;
+ recruit:(choice?:number)=>void;recruitAndAssign?:(choice?:number)=>void;assignSlot:(slot:number,id:string)=>void;removeDeploymentMember?:(id:string)=>void;
  enableGearEconomy?:()=>void;buyGearStock?:(id:string)=>void;
  buyCatalogWeapon:(presetId:string)=>void;
  equipCatalogWeapon:(id:string,serialId:string)=>void;
@@ -674,9 +674,13 @@ export class CampaignScreen{
      const price=campaignRecruitCost(c)===0||effectiveDispatchSetup(c).economy==='unlimited'?'NO CHARGE':campaignRecruitCost(c)+' CR';
      const recruit=button('RECRUIT & ADD · '+price,()=>{closeSlotPicker();this.handlers.recruitAndAssign?.();},'campaign-primary');
      recruit.disabled=!!block;
-     if(block)options.append(node('p','campaign-note',block));
-     else options.append(node('p','campaign-note',campaignRecruitCandidate(c).callsign+' · joins your deployment team'));
-     options.append(recruit);
+     if(block){options.append(node('p','campaign-note',block),recruit);}
+     else if(c.dispatchCareerProfile){
+      campaignRecruitCandidates(c).forEach((candidate,index)=>{
+       const choose=button('RECRUIT '+candidate.callsign+' · '+price,()=>{closeSlotPicker();this.handlers.recruitAndAssign?.(index);},'campaign-primary');
+       options.append(node('p','campaign-note',(candidate.serviceName??candidate.callsign)+' · '+candidate.background),choose);
+      });
+     }else{options.append(node('p','campaign-note',campaignRecruitCandidate(c).callsign+' · joins your deployment team'),recruit);}
     }
    }else if(isDispatchPilot(c)&&this.handlers.removeDeploymentMember&&c.squadIds.length>1){
     options.append(button('REMOVE FROM TEAM',()=>{closeSlotPicker();this.handlers.removeDeploymentMember?.(c.squadIds[slot]);}));
@@ -1252,12 +1256,20 @@ export class CampaignScreen{
   const recruitment=node('div','campaign-recruitment-candidate');
   if(isDispatchPilot(c))recruitment.append(node('p','campaign-note',activeOperators.length+' / '+rosterCapacity(c)+' CURRENT ROSTER · '+campaignDeploymentCapacity(c)+' MAX FIELD TEAM · temporary medical cover slots available up to 12 personnel'));
   if(recruitBlock)recruitment.append(node('p','campaign-note',recruitBlock));
-  else{
+  else if(c.dispatchCareerProfile){
+   campaignRecruitCandidates(c).forEach((candidate,index)=>{
+    const row=node('div','campaign-recruitment-candidate');
+    row.append(node('strong','',candidate.serviceName??candidate.callsign),
+     node('p','campaign-note',candidate.background+' · '+personnelProfile(candidate).disposition),
+     button('RECRUIT · '+(recruitCost===0?'NO CHARGE':recruitCost+' CR'),()=>this.handlers.recruit(index)));
+    recruitment.append(row);
+   });
+  }else{
    const candidate=campaignRecruitCandidate(c);
    recruitment.append(node('strong','',candidate.serviceName??candidate.callsign),
     node('p','campaign-note',candidate.background+' · '+personnelProfile(candidate).disposition));
   }
-  recruitment.append(recruit);
+  if(recruitBlock||!c.dispatchCareerProfile)recruitment.append(recruit);
   if(isDispatchPilot(c)){
    const personnelDetail=node('details','campaign-personnel-reserve-route');
    personnelDetail.append(node('summary','','RESERVES & RECRUITMENT · '+reserves.length),reserveRail,recruitment);

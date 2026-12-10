@@ -43,6 +43,7 @@ export type MissionCreation={
   risk?:1|2|3;
   forceContext?:import('./worldgen/encounter-types.ts').EncounterContext['forceContext'];
   campaignPressure?:'heightened';
+  hostileLimit?:2;
   /** Optional D8 Dispatch contract-owned generation inputs. */
   incidentId?:string;
   archetype?:import('./breach-site.ts').BuildingArchetype;
@@ -104,7 +105,7 @@ export class BreachMissionController{
       {risk:request.risk,enableCivilians:prefs.civilianPreview,
        enableIncidentIntent:true,incidentId:request.incidentId,
        archetype:request.archetype,forceContext:request.forceContext,strictIncident:!!request.incidentId,
-       campaignPressure:request.campaignPressure},request.restartStart?.squad.length??(prefs.mode==='mission'?prefs.deploymentSize:undefined));
+       campaignPressure:request.campaignPressure,hostileLimit:request.hostileLimit},request.restartStart?.squad.length??(prefs.mode==='mission'?prefs.deploymentSize:undefined));
     setSessionLightingMode(session,request.trainingLighting??
       request.restartStart?.lightingMode??prefs.selectedLightingMode);
     if(request.restartStart?.sitePower)
