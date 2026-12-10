@@ -793,8 +793,9 @@ export function createTacticalHudController(
   for(const card of ui.reinforcements)renderOperatorCard({state,replaying,selected,id:card.id,actor:friendly.find(a=>a.id===card.id),peers:friendly,button:card.button,hp:card.hp,ammo:card.ammo,paintAccent:paintOperatorAccent});
   const groupPanel=ui.tacticalHud.querySelector<HTMLDetailsElement>('.field-group-orders');
   if(groupPanel){
-   if(groupPanel.hidden&&(replaying||friendly.length<2))groupPanel.open=false;
-   groupPanel.hidden=replaying||friendly.length<2;
+   const hidden=replaying||friendly.length<2;
+   if(hidden&&groupPanel.open)groupPanel.open=false;
+   groupPanel.hidden=hidden;
    for(const button of groupPanel.querySelectorAll<HTMLButtonElement>('[data-group-scope]')){
     const group=button.dataset.groupScope as TacticalGroup;
     button.disabled=groupMembers(state,group).length===0;

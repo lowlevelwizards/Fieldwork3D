@@ -1,5 +1,5 @@
 import type {CampaignState} from '../../campaign-state.ts';
-import type {CampaignHandlers} from '../../campaign-ui.ts';
+import type {CampaignHandlers} from '../../campaign-handlers.ts';
 import {uiNode as node,uiButton as button} from '../dom-elements.ts';
 import {projectCareerTeam,projectOperatorCondition} from './team-summary.ts';
 import {createCareerAssignmentPicker,createCareerRosterRoute,operatorPortrait} from './team-assignment.ts';

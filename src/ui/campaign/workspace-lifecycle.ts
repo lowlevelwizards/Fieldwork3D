@@ -8,6 +8,7 @@ export type WorkspaceFactories=Record<CampaignWorkspaceId,Factory>;
 export function createCampaignWorkspaceRegistry(grid:HTMLElement,factories:WorkspaceFactories,onMount:(panel:HTMLElement,id:CampaignWorkspaceId)=>void=()=>{}){
  const panels=new Map<CampaignWorkspaceId,HTMLElement>();
  const placeholders=new Map<CampaignWorkspaceId,HTMLElement>();
+ let active:HTMLElement|null=null;
  // Stable tabpanel IDs, including before the first visit. These contain no UI.
  for(const id of CAMPAIGN_WORKSPACES){
   const el=document.createElement('section');el.hidden=true;el.id='campaign-panel-'+id;
@@ -27,7 +28,7 @@ export function createCampaignWorkspaceRegistry(grid:HTMLElement,factories:Works
  }
  function activate(id:CampaignWorkspaceId){
   const panel=ensure(id);
-  for(const [key,el] of panels)el.hidden=key!==id;
+  if(active!==panel){if(active)active.hidden=true;panel.hidden=false;active=panel;}
   return panel;
  }
  return {ensure,activate,panels};
@@ -35,7 +36,11 @@ export function createCampaignWorkspaceRegistry(grid:HTMLElement,factories:Works
 
 type Metric={name:string;ms:number;nodes?:number};
 const samples:Metric[]=[];
-export function campaignPerfEnabled(){return typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('cxrPerf')==='1';}
+let measuredSearch:string|null=null,enabled=false;
+export function campaignPerfEnabled(){
+ if(typeof window==='undefined')return false;
+ const search=window.location.search;if(search!==measuredSearch){measuredSearch=search;enabled=new URLSearchParams(search).get('cxrPerf')==='1';}return enabled;
+}
 /** Explicit opt-in via ?cxrPerf=1. No gameplay/save state or continuous profiler. */
 export function recordCampaignMeasure(name:string,ms:number,nodes?:number){
  if(!campaignPerfEnabled())return;

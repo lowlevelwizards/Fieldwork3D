@@ -291,3 +291,73 @@ was still in progress at the last check.
   archive lazy mounting and unchanged saves. Initial compiler caught an
   Element.dataset type error in archive selection; corrected to typed button.
   Final acceptance and actual device visual review are outstanding.
+
+## CXR6 release closeout
+PR 2235 merged at 1e28af527c7cc524edc24e516edf5e811e0d953d.
+Production deployment 48641703474 succeeded. Final CXR6 responsive
+acceptance 48639283102, CXR audit 48639282924, critical navigation
+48639282917, Ground Zero 48639283448 and Pages preflight 48639282899 passed.
+UT8 48639283104 still failed its portrait presentation check: six collapsed
+GROUP-menu buttons had nonzero off-screen geometry. Desktop and landscape
+passed; the CXR7 fix targets the actual collapsed menu, not the witness.
+
+## CXR7 — Final architectural consolidation
+### Ownership and measured source baseline
+At CXR6, campaign-ui.ts was 3675 lines / 213653 source characters.
+campaign-style.css and campaign-uxr-workspaces.css together were
+4252 lines / 255699 characters. At CXR7 implementation closeout, controller
+3058 lines / 176722 characters (617 lines, approximately 17% removed from
+the controller). Extracted code is not deleted functionality or a claimed
+bundle-size reduction. CSS now has three ordered files totaling 4241 lines /
+254284 characters, including the compatibility layer and 229-line direct
+career layer. Twelve superseded rules were pruned. Retained legacy CSS and
+legacy armory are explicitly not a blanket deletion target.
+
+### Implemented stages
+- CXR7.1: Extract campaign-handlers.ts (type-only transaction port, with old
+  public re-export), legacy-chronicle.ts (old records and archives), and
+  assignment-briefing.ts (read-only briefing/modal with injected navigation
+  and transaction actions). Preserve existing handlers, visible controls,
+  input/keyboard behavior, save schema, legacy modes and original case
+  preparation semantics. Briefing environment projected once, dismissal
+  idempotent. Controller now owns route/state coordination rather than
+  constructing the extracted views.
+- CXR7.2: presentation.ts owns metric grids, bounded append batches, page
+  clamping and pager controls. Reuse in case history, operation history,
+  personnel archives, department records and catalog. Workspace activation
+  updates previous/current panels rather than every visited panel. Focused
+  detail lifecycle closes native dialogs before screen hide and rolls back
+  newly appended partial content if a lazy mount fails.
+- CXR7.3: Extract direct CXR2–6 styles into campaign-career-workspaces.css
+  after the legacy/shared stylesheet, preserving cascade order. Remove
+  obsolete career-only old Supply, Cases, HQ and history overrides; keep
+  compatibility selectors for other modes. No blind CSS purge.
+- CXR7.4: portrait-target.ts resolves explicit committed targets and rejects
+  unknown assets. One snapshot-scoped scheduler coalesces concurrent visible
+  roots, skips nested redundant scans, deduplicates equivalent requests and
+  maintains one sequential transient capture batch; exact cache and per-host
+  desired keys prevent stale writes after retarget/cancel. Cache bounded at 32.
+  A narrow renderer port enables deterministic browser lifecycle tests.
+- CXR7.5: Cache serialized wearer key within scan; reuse filtered/sorted
+  catalog rows, canonical calendar projection and report index; avoid repeated
+  query parsing for disabled instrumentation. Preserve read-only projections.
+- CXR7.6: Fix collapsed GROUP command menu display and close immediately if
+  actor scope no longer available; UT8 witness checks collapsed geometry.
+  Update source-level acceptance tests to follow extracted owners without
+  discarding prior assertions. Add tests for pagination, target resolution,
+  cache keys and save purity. Browser witness tests multiple same-frame roots,
+  one batch/two unique readbacks, warm reuse and in-flight cancel.
+- CXR7.7: Extend CI paths and branch conditions so refactor/cxr branches
+  run actual responsive and comparative gates. Audit summary includes paired
+  median panel DOM and warm navigation metrics per workspace in addition to
+  initial entry. Initial extraction navigation and preflight passed; later
+  compiler found two unused imports, removed. Final gates must be rechecked
+  on final head. Physical device testing, real visual artifact inspection,
+  and old independent A/B branch reconciliation remain outstanding.
+
+### Maintenance boundaries
+Do not create new save, equipment, campaign progression or combat authority
+in presentation modules. Prefer direct factories, shared projections and
+existing transaction ports. Preserve narrow-scoped legacy fallbacks and
+separate game simulation fixes from UI refactor. Do not interpret a successful
+headless Chromium witness as measured physical iPhone frame rate.

@@ -113,6 +113,8 @@ try{
      await tap(page.locator('#rook'));
      await page.locator('.field-light-control').waitFor({state:'visible',timeout:30000});
      await page.locator('.field-nvg-control').waitFor({state:'visible',timeout:30000});
+     const group=page.locator('.field-group-orders');
+     check(await group.locator('.field-group-menu').evaluate(el=>el.getClientRects().length===0),'Collapsed group menu still owns layout geometry');
      if(name==='portrait'){
       const bounds=await page.evaluate(()=>[...document.querySelectorAll('#tacticalHud .bar button:not([hidden])')].filter(e=>e.getClientRects().length).map(e=>{const r=e.getBoundingClientRect();const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {id:e.id||e.className,w:r.width,h:r.height,inside:r.left>=0&&r.right<=innerWidth+1&&r.top>=0&&r.bottom<=innerHeight+1,hit:e.disabled||e.contains(hit)};}));
       check(bounds.every(e=>e.w>=44&&e.h>=44&&e.inside&&e.hit),'Equipped portrait controls overlap or undersized: '+JSON.stringify(bounds));

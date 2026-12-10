@@ -1,5 +1,10 @@
 /** Detail routes are UI only. Move the existing controls, never duplicate
  * their callbacks or mutate the campaign. Native dialog provides inert background. */
+export function closeCampaignDetails(scope:HTMLElement){
+ for(const dialog of scope.querySelectorAll<HTMLDialogElement>('dialog[open]')){
+  dialog.close();const owner=dialog.closest('details');if(owner)owner.open=false;
+ }
+}
 export function focusCampaignDetail(details:HTMLDetailsElement,title?:string,presentation:'page'|'sheet'='page',mountBody?:(body:HTMLElement)=>void){
  const summary=details.querySelector(':scope > summary');
  if(!summary)return;
@@ -28,8 +33,10 @@ export function focusCampaignDetail(details:HTMLDetailsElement,title?:string,pre
  let mounted=false;
  details.addEventListener('toggle',()=>{
   if(details.open&&details.isConnected&&!dialog.open){
-   try{if(!mounted&&mountBody){mountBody(body);mounted=true;}dialog.showModal();back.focus({preventScroll:true});}
-   catch{details.open=false;}
+   try{
+    if(!mounted&&mountBody){const existing=new Set(body.childNodes);try{mountBody(body);mounted=true;}catch(error){for(const child of Array.from(body.childNodes))if(!existing.has(child))child.remove();throw error;}}
+    dialog.showModal();back.focus({preventScroll:true});
+   }catch{details.open=false;}
   }else if(!details.open&&dialog.open)dialog.close();
  });
  return {close,dialog,body};

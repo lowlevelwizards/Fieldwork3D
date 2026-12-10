@@ -7,8 +7,8 @@ import {validRecoveredIntelReceipt} from '../../breach-optional-intel.ts';
 import {campaignEnemyContext} from '../../campaign-rules.ts';
 export const CASE_FILTERS=[['all','All'],['urgent','Urgent'],['scheduled','Scheduled'],['related','Linked']] as const;
 export type CaseFilter=typeof CASE_FILTERS[number][0];
-export function filterCareerCases(c:CampaignState,filter:string){
- return calendarProjection(c).open.filter(k=>filter==='urgent'? !responseIsDeferred(k,c.day)&&(responseTiming(k)!=='planned'||k.deadline<=c.day+1):
+export function filterCareerCases(c:CampaignState,filter:string,open=calendarProjection(c).open){
+ return open.filter(k=>filter==='urgent'? !responseIsDeferred(k,c.day)&&(responseTiming(k)!=='planned'||k.deadline<=c.day+1):
   filter==='scheduled'?responseIsDeferred(k,c.day):filter==='related'?!!k.followUpOf:true);
 }
 export function caseStatus(c:CampaignState,k:Contract){
@@ -32,6 +32,7 @@ export function summarizeCareerCase(c:CampaignState,k:Contract){
  * ancestors are represented explicitly, not fabricated. */
 export function projectRevealedInvestigations(c:CampaignState){
  const byId=new Map(c.contracts.map(k=>[k.id,k]));
+ const reports=new Map(c.history.slice().reverse().map(r=>[r.contractId,r]));
  const groups=new Map<string,{id:string;label:string;cases:Contract[]}>();
  for(const k of c.contracts){
   const graph=k.graph&&validDispatchGraphCase(k.graph,k)?k.graph:null;
@@ -50,7 +51,7 @@ export function projectRevealedInvestigations(c:CampaignState){
   const edges=nodes.flatMap(k=>{
    const sources=k.graph&&validDispatchGraphCase(k.graph,k)?k.graph.sources:k.followUpOf?[{contractId:k.followUpOf}]:[];
    return sources.map(s=>{
-    const report=c.history.find(r=>r.contractId===s.contractId);
+    const report=reports.get(s.contractId);
     return {from:s.contractId,to:k.id,source:byId.get(s.contractId)?campaignIncidentView(c,byId.get(s.contractId)!).title:'Earlier record unavailable',
      narrative:'trigger' in s?graphSourceNarrative(k,s,report):'Recorded related response',
      evidence:report?.recoveredEvidence?.find(r=>'receiptId' in s&&r.id===s.receiptId&&validRecoveredIntelReceipt(r))?.kind??null};

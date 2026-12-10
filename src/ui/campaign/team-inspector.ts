@@ -1,5 +1,5 @@
 import type {CampaignState,CampaignOperator} from '../../campaign-state.ts';
-import type {CampaignHandlers} from '../../campaign-ui.ts';
+import type {CampaignHandlers} from '../../campaign-handlers.ts';
 import {SKILL_NAMES} from '../../campaign-state.ts';
 import {personnelProfile,personnelCompetencies,personnelMedicalCompetency} from '../../campaign-personnel.ts';
 import {effectiveDispatchSetup} from '../../dispatch-campaign-setup.ts';
