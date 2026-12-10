@@ -65,7 +65,7 @@ jobs:
       - name: Compare paired initial DOM sizes and timings
         run: |
           python - <<'PY'
-          import json, pathlib, os
+          import json, pathlib, os, statistics
           files={p.parent.name:json.loads(p.read_text()) for p in pathlib.Path('cxr-results').rglob('metrics.json')}
           base={(r['name'],r['fixture']):r for r in files.get('baseline',{}).get('fixtures',[])}
           candidate={(r['name'],r['fixture']):r for r in files.get('candidate',{}).get('fixtures',[])}
@@ -73,7 +73,16 @@ jobs:
           for key in sorted(base.keys() & candidate.keys()):
               a=base[key]['initial']; b=candidate[key]['initial']
               rows.append(f"| {' / '.join(key)} | {a['nodes']} | {b['nodes']} | {(1-b['nodes']/a['nodes'])*100:.1f}% | {a['ms']:.0f} | {b['ms']:.0f} |")
-          rows.append(f"Paired fixtures: {len(base.keys() & candidate.keys())}. Headless Chromium; timings include interaction overhead and are not physical-device benchmarks.")
+          paired=base.keys() & candidate.keys()
+          rows.extend(['','## Median paired workspace measurements','| Workspace | Baseline panel nodes | Candidate panel nodes | Baseline warm ms | Candidate warm ms |','|---|---:|---:|---:|---:|'])
+          def values(fixtures,tab,field,pass_id):
+              return [t[field] for key in paired for t in fixtures[key]['timings'] if t['tab']==tab and t['pass']==pass_id]
+          for tab in ['overview','personnel','contracts','logistics','chronicle']:
+              a=values(base,tab,'panelNodes',0); b=values(candidate,tab,'panelNodes',0)
+              x=values(base,tab,'ms',1); y=values(candidate,tab,'ms',1)
+              if all([a,b,x,y]):
+                  rows.append(f"| {tab} | {statistics.median(a):.0f} | {statistics.median(b):.0f} | {statistics.median(x):.1f} | {statistics.median(y):.1f} |")
+          rows.append(f"Paired fixtures: {len(paired)}. Headless Chromium; timings include interaction overhead and are not physical-device benchmarks.")
           with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f: f.write('\n'.join(rows)+'\n')
           print('\n'.join(rows))
           if len(base.keys() & candidate.keys()) != 16:
