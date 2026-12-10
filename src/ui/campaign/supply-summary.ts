@@ -1,9 +1,9 @@
-import {quoteCampaignSupplyPurchase,buyCampaignGearStock,type CampaignState} from '../../campaign-state.ts';
+import {quoteCampaignSupplyPurchase,type CampaignState} from '../../campaign-state.ts';
 import {quoteCampaignSquadRefill} from '../../equipment-campaign-squad-refill.ts';
 import {SUPPLY_OFFERS,type SupplyOfferKey} from '../../equipment-supply-offers.ts';
 import {FIELD_ITEMS} from '../../equipment-field-inventory.ts';
 import {careerEquipmentAuthorization} from '../../dispatch-career-equipment.ts';
-import {gearOfferings,gearCareerAuthorization} from '../../campaign-gear-economy.ts';
+import {gearOfferings,gearCareerAuthorization,buyCampaignGearStock} from '../../campaign-gear-economy.ts';
 import {catalogWeaponOfferings} from '../../campaign-weapon-procurement.ts';
 import type {CampaignCatalogItem} from './visual-catalog.ts';
 const keys=Object.keys(SUPPLY_OFFERS) as SupplyOfferKey[];
