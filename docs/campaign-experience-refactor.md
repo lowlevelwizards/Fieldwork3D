@@ -208,3 +208,48 @@ reconciliation. Their already-reconciled navy wardrobe changes are in main.
   lazy investigation route. Run all CXR fixtures and actual screenshot review.
   Initial critical navigation passed; full compiler caught a redundant type
   import and it was removed. Final candidate gates must be checked.
+
+## CXR4 release closeout
+PR 2233 merged into main at 483e627fbdd86b9247e89bad31a5c5868841bf63.
+Production deployment 48634308085 succeeded. CXR4 responsive acceptance
+48626297024, comparative audit 48626297133, and critical navigation
+48626296990 passed before final gallery disposal-order correction.
+UT8 presentation remains unresolved.
+
+## CXR5 — Supply, Armory and shared equipment choice
+1. supply-summary.ts composes actual squad refill and purchase quotes. No
+   alternate inventory ledger, prices, carry rules or restock transactions.
+   Expose reserve counts, exact issue quantities, shortages and estimated
+   reserve purchase cost. Distinguish reserved flash quantities from immediate
+   refill. Hide unauthorized zero stock but preserve actually owned items.
+2. supply.ts directly renders current needs, stock and explicit issue action.
+   Allocation, readiness, individual reserve purchases and Armory are lazy
+   focused routes. Reuse the existing route restoration on transaction refresh.
+   Confirm paid reserve purchase with its quoted quantity and cost; it adds to
+   HQ only. The canonical issue action remains separate.
+3. Armory uses existing catalog projection, shared card renderer, availability
+   filters and bounded pages. Clarify spare HQ stock versus issued count,
+   best reserve condition, future unlock and affordability/capacity reasons.
+   Exclude permanently out-of-catalog items unless owned. Reuse existing
+   procurement/gear handlers and their confirmation semantics. Existing
+   unrenderable model variants retain textual fallback.
+4. Extend fieldwork-select rather than introduce a new drawer. Career quick
+   kit supplies real asset references, compatible choice quotes and committed
+   label semantics; preserve explicit removal. Hide permanently out-of-career
+   variants, retain future/current choices. Clean detached popups and listeners.
+   Use the same sequential portrait/asset capture service; no renderer per card.
+   Studio retains its dedicated richer model gallery, but shares accessory
+   variant definitions and the existing long-gun attachment browser.
+5. attachment-choice.ts shares accessory card status/action presentation
+   between pistol and long gun. Studio and Team derive pistol variants from
+   the same definitions; each retains authoritative transaction/preview ports.
+   Pistol cards mount only when first opened. Long-gun browser remains shared
+   with Studio, with its existing async preview cancellation.
+6. Maintain legacy Supply, full Studio and other campaign paths. New direct
+   career Supply bypasses old eager stock/catalog construction. Avoid replacing
+   global equipment economy or preview geometry for this UI refactor.
+7. Verify reserve quote/commit parity, authorization, owned vs issued,
+   active-deployment restrictions, immutable variant projection, lazy route
+   construction, drawer open/close, real purchase and save invariants. Compare
+   browser performance using existing CXR matrix. Final CI and device visual
+   review remain necessary; no claim of measured speed improvement before results.
