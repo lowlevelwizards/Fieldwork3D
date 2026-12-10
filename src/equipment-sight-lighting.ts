@@ -52,7 +52,7 @@ export function roomAwarePerception(illumination:number,optic:boolean|NightVisio
  return {gain:gain*(1-bright),recognition};
 }
 
-export type LocalIlluminationField={sample:(p:Pt)=>number;sampleInfrared:(p:Pt)=>number};
+export type LocalIlluminationField={key:string;sample:(p:Pt)=>number;sampleInfrared:(p:Pt)=>number};
 type Snapshot={field:LocalIlluminationField;bucket:number;revision:number;mode:LightingMode;
  site:NonNullable<Session['site']>;powerRevision:number;illuminationRevision:number;
  levels:ReadonlyMap<string,number>;infrared:ReadonlyMap<string,number>};
@@ -110,6 +110,7 @@ export function actorLightingLevels(session:Session):ReadonlyMap<string,number>{
   if(irSources.length)infrared.set(actor.id,illuminationAt(actor.p,irSources,blockers,0));
  }
  const field:LocalIlluminationField={
+  key:JSON.stringify([program.ambient,roomAwareLighting(session),sources,blockers]),
   sample:p=>illuminationAt(p,sources,blockers,ambientForPoint(session,p,program.ambient)),
   sampleInfrared:p=>irSources.length?illuminationAt(p,irSources,blockers,0):0
  };
