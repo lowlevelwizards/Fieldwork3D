@@ -1,3 +1,6 @@
+import {createCampaignVisualCatalog,type CampaignCatalogItem,type CatalogViewState} from './ui/campaign/visual-catalog.ts';
+import {careerEquipmentAuthorization} from './dispatch-career-equipment.ts';
+import {gearCareerAuthorization} from './campaign-gear-economy.ts';
 import {createCampaignSectionSwitcher,campaignNavIcon} from './ui/campaign/section-switcher.ts';
 import {createCareerProgression,createCareerReward} from './ui/campaign/career-progression.ts';
 import {CAREER_CASE_BANDS} from './dispatch-career-case-band.ts';
@@ -176,6 +179,9 @@ export class CampaignScreen{
  private displayedCampaignId:string|null=null;
  private selectedSupplyIndex=0;
  private selectedProcurementPreset='';
+ private readonly armoryCatalogState:CatalogViewState={filter:'available',query:'',category:'all',page:0,selected:''};
+ private careerWorkspace='progression';
+ private caseFilter='all';
  private selectedRecordId:string|null=null;
  /** Keeps the selected case available while preparing squad or supplies. */
  private preparationContractId:string|null=null;
@@ -520,6 +526,7 @@ export class CampaignScreen{
   if(this.displayedCampaignId!==c.id||(slot&&slot!==this.currentSlot)){
    this.displayedCampaignId=c.id;this.homeTab='overview';this.caseScroll={root:0,grid:0};
    this.workspaceScroll.clear();this.operatorSections.clear();this.kitOptionSections.clear();
+   Object.assign(this.armoryCatalogState,{filter:'available',query:'',category:'all',page:0,selected:''});this.careerWorkspace='progression';this.caseFilter='all';
    this.selectedSquadOperatorId=null;this.selectedCaseId=null;
    this.selectedSupplyIndex=0;this.selectedRecordId=null;this.selectedProcurementPreset='';
    this.armoryOperatorId=null;
@@ -1094,6 +1101,9 @@ export class CampaignScreen{
    }
    fact.append(node('strong','',String(count)),node('span','',label));
    stockButtons.push(fact);stock.append(fact);
+   if(c.dispatchCareerProfile&&i>=2){const key=({'FLASHBANGS':'flashbang','DOOR WEDGES':'wedge','SMOKE GRENADES':'smoke','FRAG GRENADES':'frag','DOOR CHARGES':'door-charge','CHEMLIGHTS':'chem-light'} as Record<string,string>)[label];
+    if(key&&careerEquipmentAuthorization(c,'field',key)?.allowed===false&&count===0)fact.hidden=true;
+   }
   }
   supplyPanel.append(stock);
    supplyPanel.append(createEquipmentReadinessPanel(c.squadIds.flatMap(id=>{const member=c.operators.find(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired');return member?[member]:[];}),{light:'unknown'},c.supplies.flash));
@@ -1161,7 +1171,8 @@ export class CampaignScreen{
    item.append(desc,buy);purchases.append(item);purchaseItems.push(item);
   }
   selectStock=(index:number)=>{
-   const choice=Math.max(0,Math.min(stockButtons.length-1,index));
+   const requested=Math.max(0,Math.min(stockButtons.length-1,index));
+   const choice=stockButtons[requested]?.hidden?Math.max(0,stockButtons.findIndex(b=>!b.hidden)):requested;
    this.selectedSupplyIndex=choice;
    for(let i=0;i<stockButtons.length;i++){
     stockButtons[i].setAttribute('aria-pressed',String(i===choice));
@@ -1177,6 +1188,13 @@ export class CampaignScreen{
   }else supplyPanel.append(purchases,squadReplenish);
   logisticsWorkspace.append(supplyPanel);
   const inventory=node('div','campaign-armory');
+  if(c.dispatchCareerProfile){
+   const catalog:CampaignCatalogItem[]=[
+    ...catalogWeaponOfferings(c).map(q=>{const a=careerEquipmentAuthorization(c,'weapon-preset',q.presetId);return {id:'weapon:'+q.presetId,name:q.name,category:'Long guns',asset:'weapon:'+q.presetId,stock:q.stock,issued:q.issued,authorized:a?.allowed??false,unlock:a?.required??null,price:q.priceLabel,reason:q.authorization,enabled:q.canPurchase,purchase:()=>this.handlers.buyCatalogWeapon(q.presetId)};}),
+    ...gearOfferings(c).map(q=>{const a=gearCareerAuthorization(c,q.id);return {id:q.id,name:q.name,category:q.id.startsWith('sidearm:')?'Sidearms':q.id.startsWith('nvg:')?'Night vision':q.id.startsWith('armor-')||q.id.startsWith('head-')?'Protection':'Equipment',asset:q.id.startsWith('sidearm:')?q.id:q.id.startsWith('nvg:')?undefined:'gear:'+q.id,stock:q.stock,issued:q.issued,authorized:a?.allowed??false,unlock:a?.required??null,price:q.price+' CR',reason:q.authorization??(q.eligible?'Authorized':'Unavailable'),enabled:!!c.equipmentEconomy&&q.eligible&&!c.activeContractId&&!!this.handlers.buyGearStock&&q.stock<64&&q.price<=c.funds,purchase:()=>this.handlers.buyGearStock?.(q.id)};})
+   ];
+   inventory.append(createCampaignVisualCatalog(catalog,{state:this.armoryCatalogState,funds:c.funds+' CR available',paint:()=>this.portraits.paint(this.root,c)}));
+  }else{
   inventory.append(node('h2','','FIELD ARMORY'));
   const gear=node('details','campaign-uxr-refill-breakdown');gear.dataset.campaignDetail='reusable-gear';
   gear.append(node('summary','','REUSABLE EQUIPMENT · '+(c.equipmentEconomy?'HQ STOCK':'LEGACY ISSUE')));
@@ -1279,9 +1297,10 @@ export class CampaignScreen{
     if(selected)page=Math.max(0,Math.floor(offerings.filter(q=>q.weapon===group).findIndex(q=>q.presetId===selected.presetId)/4));
     chooser.hidden=true;inventory.append(chooser,families,choices,pager,detail);draw();
    }else inventory.append(chooser,detail);
+  }
    const procurement=node('details','campaign-uxr-procurement');
    procurement.dataset.campaignDetail='weapon-procurement';
-   procurement.append(node('summary','','WEAPON PROCUREMENT · '+offerings.length+' MODELS'),inventory);
+   procurement.append(node('summary','',c.dispatchCareerProfile?'Open armory & equipment catalog':'WEAPON PROCUREMENT · '+catalogWeaponOfferings(c).length+' MODELS'),inventory);
    logisticsWorkspace.append(procurement);
    if(isDispatchPilot(c)){
     focusCampaignDetail(procurement,'ARMORY & PROCUREMENT');
@@ -1418,8 +1437,14 @@ export class CampaignScreen{
      // The incident cards themselves are the selector. Keep the existing
      // contract intel and review callbacks, not a second copy of each case.
      pages.forEach((page,i)=>{page.dataset.caseId=sorted[i].id;page.hidden=false;});
-     browser.append(node('p','campaign-contract-board-summary',
-      sorted.length+' OPEN · INTEL '+campaignIntelBalance(c)),board);
+     const caseSummary=node('p','campaign-contract-board-summary',sorted.length+' OPEN · INTEL '+campaignIntelBalance(c));
+     if(c.dispatchCareerProfile){
+      const filters=node('div','campaign-catalog-filters');filters.setAttribute('aria-label','Filter assignments');
+      const choices=[['all','All'],['urgent','Urgent'],['scheduled','Scheduled'],['related','Linked']] as const;
+      const draw=()=>{let count=0;pages.forEach((page,i)=>{const k=sorted[i];const visible=this.caseFilter==='all'||this.caseFilter==='urgent'&&(k.responseTiming==='immediate'||k.responseTiming==='urgent'||k.deadline<=c.day+1)&&!responseIsDeferred(k,c.day)||this.caseFilter==='scheduled'&&responseIsDeferred(k,c.day)||this.caseFilter==='related'&&!!k.followUpOf;page.hidden=!visible;if(visible)count++;});caseSummary.textContent=count+' of '+sorted.length+' assignments · '+campaignIntelBalance(c)+' evidence';for(const b of filters.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.filter===this.caseFilter));};
+      for(const [id,label] of choices){const b=button(label,()=>{this.caseFilter=id;draw();});b.dataset.filter=id;filters.append(b);}browser.append(filters);draw();
+     }
+     browser.append(caseSummary,board);
     }else browser.append(node('p','campaign-contract-board-summary',
      (isDispatchPilot(c)?'UNANALYZED EVIDENCE ':'INTEL ')+campaignIntelBalance(c)+' · EARLIEST DEADLINE FIRST'),browseHead,board,indexRail);
     jobs.append(browser);
@@ -1989,6 +2014,18 @@ export class CampaignScreen{
      child.matches('p.campaign-note')&&c.history.length)archiveRoute.append(child);
    }
    if(archiveRoute.childElementCount>1){chronicle.append(archiveRoute);focusCampaignDetail(archiveRoute,'SERVICE HISTORY',c.history.length?'page':'sheet');}
+   if(c.dispatchCareerProfile){
+    const progression=node('div','campaign-career-progression-pane');
+    const records=node('div','campaign-career-records-pane');
+    const departmentPane=node('div','campaign-career-department-pane');
+    for(const child of Array.from(chronicle.children)){
+     const target=child.matches('.campaign-career-standing,.campaign-service-glance,.campaign-career-honors,.campaign-career-archive-route')?departmentPane:records;
+     target.append(child);
+    }
+    const p=createCareerProgression(c,{supply:()=>{activateTab('logistics');this.root.querySelector<HTMLElement>('details[data-campaign-detail="weapon-procurement"] > summary')?.click();},personnel:()=>activateTab('personnel'),cases:()=>activateTab('contracts'),paint:()=>this.portraits.paint(this.root,c)},'career-page');
+    if(p)progression.append(p);
+    chronicle.append(createCampaignSectionSwitcher('career-workspace',[{id:'progression',label:'Progression',content:progression},{id:'records',label:'Operations',content:records},{id:'department',label:'Department',content:departmentPane}],this.careerWorkspace,id=>{this.careerWorkspace=id;this.portraits.paint(this.root,c);}));
+   }
    const management=node('details','campaign-hq-management');
    management.append(node('summary','','DEPARTMENT & SAVES'));
    if(department)management.append(department);
