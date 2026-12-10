@@ -160,4 +160,4 @@ export const equippedFlashCharges=(loadout:EquipmentLoadout):number=>
 export const equippedRestraintCharges=(_loadout:EquipmentLoadout):number=>0;
 
 /** Explicit absence only; old actors without a kit retain legacy primary behavior. */
-export const hasIssuedPrimary=(kit?:Pick<EquipmentLoadout,'slots'>):boolean=>kit?.slots.primary!=='primary-none';
+export const hasIssuedPrimary=(kit?:Pick<EquipmentLoadout,'slots'>):boolean=>kit?.slots?.primary!=='primary-none';

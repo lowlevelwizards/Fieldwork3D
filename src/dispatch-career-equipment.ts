@@ -1,3 +1,6 @@
+import {matchingFamilyPreset} from './equipment-weapon-families.ts';
+import {hasIssuedPrimary,issuedNightVision} from './equipment-loadouts.ts';
+import {readSerializedWeapons} from './equipment-weapon-identity.ts';
 /** CP3: fictional career authorization independent of ownership and standing. */
 import type {CampaignState} from './campaign-state.ts';
 import {dispatchCareerProgress,DISPATCH_CAREER_MILESTONES} from './dispatch-career-profile.ts';
@@ -48,3 +51,31 @@ export function careerEquipmentAuthorization(c:CampaignState,kind:CareerEquipmen
 export const careerEquipmentAllowed=(c:CampaignState,kind:CareerEquipmentKind,id:string,slot?:EquipmentSlot)=>
  careerEquipmentAuthorization(c,kind,id,slot)?.allowed??true;
 export const careerFieldAllowed=(c:CampaignState,id:string)=>careerEquipmentAllowed(c,'field',id);
+
+/** Imported profile cannot grant itself an early weapon, gear or stock.
+ * Legacy profiles do not use this gate. Ownership still reconciles separately. */
+export function validCareerEquipmentInventory(c:CampaignState):boolean{
+ if(!dispatchCareerProgress(c))return true;
+ const allowed=(kind:CareerEquipmentKind,id:string)=>careerEquipmentAllowed(c,kind,id);
+ const stock=readSerializedWeapons(c.inventory?.serializedWeapons);
+ if(!Array.isArray(c.inventory?.serializedWeapons)||stock.length!==c.inventory.serializedWeapons.length)return false;
+ if(stock.some(w=>{const model=matchingFamilyPreset(w.catalogBody);return !model||!allowed('weapon-preset',model.id)||!allowed('equipment','primary-'+w.platform);}))return false;
+ for(const o of c.operators){
+  const kit=o.loadout;
+  if(Object.entries(kit.slots).some(([slot,id])=>!careerEquipmentAllowed(c,'equipment',id,slot as EquipmentSlot)))return false;
+  if(kit.secondary?.weapon&&!allowed('secondary-model',kit.secondary.weapon))return false;
+  if(kit.shield&&!allowed('shield','shield'))return false;
+  const nvg=issuedNightVision(kit);if(nvg&&!allowed('night-vision',nvg))return false;
+  if(kit.fieldInventory?.stacks.some(r=>r.quantity>0&&!allowed('field',r.itemId)))return false;
+  if(hasIssuedPrimary(kit)){
+   const model=o.weaponConfiguration.build?matchingFamilyPreset(o.weaponConfiguration.build):undefined;
+   if(!model||!allowed('weapon-preset',model.id)||Object.values(o.weaponConfiguration.slots).some(id=>!allowed('attachment',id)))return false;
+   if(o.status!=='lost'&&o.status!=='retired'&&!stock.some(w=>w.id===o.weaponSerialId&&w.platform===o.weapon))return false;
+  }
+ }
+ for(const [id,n] of Object.entries(c.inventory.attachments??{}))if(n>0&&!allowed('attachment',id))return false;
+ for(const [id,n] of Object.entries(c.equipmentEconomy?.stock??{}))if(n>0&&!allowed(id.startsWith('sidearm:')?'secondary-model':id.startsWith('nvg:')?'night-vision':'equipment',id.startsWith('sidearm:')?id.slice(8):id.startsWith('nvg:')?id.slice(4):id))return false;
+ if(c.inventory.shields?.length&&!allowed('shield','shield'))return false;
+ for(const [key,id] of [['flash','flashbang'],['wedges','wedge'],['smoke','smoke'],['frag','frag'],['door-charge','door-charge'],['chem-light','chem-light']] as const)if((c.supplies[key]??0)>0&&!allowed('field',id))return false;
+ return true;
+}

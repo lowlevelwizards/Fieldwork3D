@@ -51,3 +51,9 @@ test('CP3 saved pistol-only kit does not normalize into a long gun',()=>{
  assert.equal(saved.kitPresets[0].kit.slots.primary,'primary-none');
  assert.equal(readCampaign(JSON.stringify(saved)).kitPresets[0].kit.slots.primary,'primary-none');
 });
+
+test('CP3 early injected inventory does not survive profile save import',()=>{
+ const c=at(0),forged={...c,supplies:{...c.supplies,flash:4}};
+ assert.equal(readCampaign(JSON.stringify(forged)),null);
+ const later=at(7);assert.ok(readCampaign(JSON.stringify({...later,supplies:{...later.supplies,flash:4}})));
+});

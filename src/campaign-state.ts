@@ -1,4 +1,4 @@
-import {careerEquipmentAllowed,careerFieldAllowed} from './dispatch-career-equipment.ts';
+import {careerEquipmentAllowed,careerFieldAllowed,validCareerEquipmentInventory} from './dispatch-career-equipment.ts';
 import {applyCareerMilestoneGrants} from './dispatch-career-grants.ts';
 import {classifyIndependentResponse,validResponseSchedule,validResponseCalendar,responseIsActionable,expireDispatchResponses,type ResponseCalendarEvent} from './dispatch-response-calendar.ts';
 import {canDeployPersonnel,validPersonnelAftercare,updatedAftercare,advancePersonnelRecovery,dutyTransitionEvents,followUpAvailable,rosterCapacity,campaignDeploymentCapacity,progressionRecruitCost,type PersonnelAftercare} from './campaign-personnel-readiness.ts';
@@ -562,6 +562,7 @@ export function readCampaign(raw:string|null):CampaignState|null{
   const wedges=validStock(rawStock.wedges),cuffs=validStock(rawStock.cuffs);
   const smoke=validStock(rawStock.smoke),frag=validStock(rawStock.frag),chargeStock=validStock(rawStock['door-charge']),markerStock=validStock(rawStock['chem-light']);
   if(wedges===null||cuffs===null||smoke===null||frag===null||chargeStock===null||markerStock===null)return null;
+  if(c.dispatchCareerProfile&&!validCareerEquipmentInventory({...c,operators}))return null;
   return reconcileCampaignWeaponOwnership({...c,squadIds:chosen,operators,inventory:{
       serializedWeapons:(c.inventory as {serializedWeapons?:unknown})?.serializedWeapons as SerializedWeapon[]|undefined,
        ...(c.inventory?.catalogVersion===1?{catalogVersion:1 as const}:{}),
@@ -1296,11 +1297,13 @@ function preflightCatalogIssue(c:CampaignState,id:string,serialId:string,legacyC
  const preset=matchingFamilyPreset(incoming.catalogBody);
  if((!legacyClassPolicy||c.dispatchCareerProfile)&&(preset?!mayChooseCampaignContent(c,'weapon-preset',preset.id):
   !dispatchPilotUnclassifiedEditingEnabled(c)))return undefined;
- const base=changeWeaponPlatform(m.weaponConfiguration,weapon);
+ const base=!hasIssuedPrimary(m.loadout)&&preset?issueWeaponPreset(preset.id).weaponConfiguration:changeWeaponPlatform(m.weaponConfiguration,weapon);
  const target=readWeaponConfiguration({...base,build:incoming.catalogBody,
   mountSelections:undefined,stockPosition:undefined},weapon);
  if(!target.build||JSON.stringify(target.build)!==JSON.stringify(incoming.catalogBody)||
   !hasValidPhysicalLayout(target))return undefined;
+ if(c.dispatchCareerProfile&&Object.values(target.slots).some(part=>!careerEquipmentAllowed(c,'attachment',part)))return undefined;
+ if(!hasIssuedPrimary(m.loadout))return {m,weapon,target,stockAfter:c.inventory.attachments};
  const transfer=quoteAttachmentTransfer(c.inventory.attachments,m.weaponConfiguration,target,
   Math.max(0,c.funds),false);
  if(!transfer.canCommit||!transfer.stockAfter)return undefined;
@@ -1349,7 +1352,7 @@ export function campaignCatalogPresetIssueChoices(c:CampaignState,id:string):Map
 export function equipCampaignOwnedPreset(c:CampaignState,id:string,presetId:string):CampaignState{
  const o=c.operators.find(m=>m.id===id&&m.status!=='lost'&&m.status!=='retired');
  if(!o||c.activeContractId||!familyPreset(presetId))return c;
- if(o.weaponConfiguration.build&&matchingFamilyPreset(o.weaponConfiguration.build)?.id===presetId)return c;
+ if(hasIssuedPrimary(o.loadout)&&o.weaponConfiguration.build&&matchingFamilyPreset(o.weaponConfiguration.build)?.id===presetId)return c;
  const serial=campaignCatalogPresetIssueChoices(c,id).get(presetId);
  return serial?equipCampaignCatalogWeapon(c,id,serial):c;
 }

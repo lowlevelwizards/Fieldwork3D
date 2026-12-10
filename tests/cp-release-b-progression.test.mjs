@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DISPATCH_PATROL_PROFILE,dispatchCareerProgress,dispatchProgressionReceipt,validDispatchProgressionReceipt} from '../src/dispatch-career-profile.ts';
 import {campaignDeploymentCapacity,rosterCapacity,progressionRecruitCost} from '../src/campaign-personnel-readiness.ts';
-import {newDispatchPilotCampaign} from '../src/dispatch-campaign-starter.ts';
+import {newDispatchPilotCampaign,newDispatchPatrolCareer} from '../src/dispatch-campaign-starter.ts';
 import {campaignSquadPresent,assignOperatorToSlot,campaignRecruitBlock,readCampaign,acceptContract,resolveOperation} from '../src/campaign-state.ts';
-const fixture=()=>{const c=newDispatchPilotCampaign(812);const operators=c.operators.slice(0,2);return {...c,operators,squadIds:operators.map(o=>o.id),dispatchCareerProfile:DISPATCH_PATROL_PROFILE};};
+const fixture=()=>newDispatchPatrolCareer(812);
 test('CP2 chapter capacities preserve legacy rules',()=>{
  const legacy=newDispatchPilotCampaign(812),c=fixture();
  assert.equal(campaignDeploymentCapacity(legacy),8);assert.equal(rosterCapacity(legacy),8);
