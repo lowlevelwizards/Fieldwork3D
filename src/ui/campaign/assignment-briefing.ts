@@ -191,10 +191,12 @@ export function openAssignmentBriefing(contract:Contract,campaign:CampaignState,
   },'campaign-primary');
   deploy.disabled=!!campaign.activeContractId||!campaignSquadPresent(campaign)||!responseIsActionable(contract,campaign.day);
   if(deploy.disabled)deploy.title=responseIsDeferred(contract,campaign.day)?'Recall this scheduled response before deploying today':dispatch?'Assign deployable operators; remove or replace unavailable members':'Assign four ready operators; missing, retired, and recovering personnel cannot deploy';
+  let dismissed=false;
   const dismiss=()=>{
+   if(dismissed)return;dismissed=true;
    overlay.remove();
    a.closed();
-   prior?.focus({preventScroll:true});
+   if(prior?.isConnected)prior.focus({preventScroll:true});
   };
   overlay.addEventListener('click',e=>{
    if(e.target===overlay)dismiss();
