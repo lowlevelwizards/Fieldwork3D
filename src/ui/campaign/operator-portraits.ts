@@ -48,7 +48,6 @@ export function createCampaignPortraits(){
    else if(asset==='flash')target={kind:'field',id:'flashbang'};
    else if(asset==='wedges')target={kind:'gear',slot:'utility',itemId:'utility-wedge'};
    else if(asset?.startsWith('field:')){const id=asset.slice(6) as FieldItemId;if(!FIELD_ITEMS[id])continue;target={kind:'field',id};}
-   else if(asset?.startsWith('nvg:')){target={kind:'gear',slot:'utility',itemId:'utility-nvg'};}
    else if(asset?.startsWith('gear:')){
     const item=itemDefinition(asset.slice(5));if(!item||item.slot==='secondary')continue;
     target={kind:'gear',slot:item.slot,itemId:item.id};
