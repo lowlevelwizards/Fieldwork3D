@@ -18,8 +18,12 @@ Next: B voice reach/command, defensive consistency; C NPC responses; D sidearm p
 
 ## Release gates outstanding
 
-Draft only. Full final-head tests/build, physical movement baseline comparison, performance, actual mobile visual and replay acceptance remain outstanding. Inherited NVG, portrait setup and D3.30 findings remain open; additional historical D3.16/feedback failures need comparison. Optional fire-clearance retreat's older cancellation predicate still needs integration review. No claim of full acceptance or deployment. No gate waived.
+Draft only. Full final-head tests/build, physical movement baseline comparison, performance, actual mobile visual and replay acceptance remain outstanding. Inherited NVG, portrait setup and D3.30 findings remain open; additional historical D3.16/feedback failures need comparison. The optional fire-clearance retreat now delegates to the shared incident predicate using its existing bounded contact token. No claim of full acceptance or deployment. No gate waived.
 
 ## Corrected posture contract (user clarification)
 
 LOOK and WATCH select ready, not high ready. Both route through the existing `look` intent for long guns and pistols. Rear-stack high, door ready, ordinary low and directional courtesy remain unchanged. PIE and entry retain their existing independently classified behavior. Tests explicitly exercise both authored observation forms, passive aim, courtesy and stack precedence.
+
+## Follow-up regression reconciliation
+
+Preserve the legacy pistol-only primary-sentinel normalization for old snapshots without shortening explicit timed draw/holster transitions. OD-D reported this compatibility assertion failing on a8aa062; fix restores the original sentinel behavior. D3.16 A/B historical movement/feedback gates still need exact baseline comparison; no assertions relaxed.

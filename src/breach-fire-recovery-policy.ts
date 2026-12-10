@@ -7,13 +7,14 @@
  * authored/physical need, target change, or its existing lease interrupts.
  */
 import type {TeamActor} from './breach-game.ts';
+import {defensiveContactEvidence} from './breach-fire-urgency.ts';
 
 export type FireCorrectionStop='incapacitated'|'physical-action'|
  'authored-action'|'plan-changed'|'fire-policy'|'defensive-alarm'|
  'no-ammo'|'expired';
 
 export function fireCorrectionStopReason(a:TeamActor,now:number,
- freshAlarm=false):FireCorrectionStop|null{
+ freshAlarm=false,contact?:Pick<TeamActor,'lastShotAt'|'targetId'|'combatChoice'|'aim'>):FireCorrectionStop|null{
  if(a.health<=0||a.surrendered)return 'incapacitated';
  if(a.traversal||a.traversalPending||a.squeeze||a.carryingId||
     a.treatmentActive||a.reload>0||a.flashUntil>now||
@@ -36,7 +37,7 @@ export function fireCorrectionStopReason(a:TeamActor,now:number,
   return 'authored-action';
  if(a.side==='blue'&&(a.firePolicy==='hold'||
     a.firePolicy==='suppress'||a.firePolicy==='return'&&
-      a.suppression<.10&&now-a.lastHitAt>3))
+      !defensiveContactEvidence(now,a,contact??{lastShotAt:-Infinity})))
   return 'fire-policy';
  if(a.side==='red'&&(a.alert==='retreat'||freshAlarm||
     a.combatChoice==='withdraw'))return 'defensive-alarm';

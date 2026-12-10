@@ -49,6 +49,10 @@ export function requestSecondarySwitch(s:SecondarySwitchState,target:WeaponHand,
  */
 export function advanceSecondarySwitch(s:SecondarySwitchState,dt:number,
  equipment:SecondaryEquipment|undefined,operational=true,primaryAvailable=true):SecondarySwitchState{
+ // Normalize older pistol-only snapshots that still use the primary sentinel.
+ // Real explicit holster/draw states keep the reversible timed motor.
+ if(!primaryAvailable&&s.active==='primary'&&s.desired==='primary')
+  return initialSecondarySwitch(false,!equipment?.weapon);
  // Explicit holstered state shares the same reversible, fixed-step motor.
  const desired:WeaponHand=primaryAvailable?
    (!equipment?.weapon||s.desired==='holstered'?'primary':s.desired):
@@ -63,7 +67,7 @@ export function advanceSecondarySwitch(s:SecondarySwitchState,dt:number,
  const active=(desired==='secondary'&&fraction>=1)||
   (desired!=='secondary'&&fraction<=0)?desired:s.active;
  return fraction===s.fraction&&active===s.active&&desired===s.desired?s:
-  {active,desired,fraction};
+  {active:!primaryAvailable&&active==='primary'?'holstered':active,desired,fraction};
 }
 
 /** A canceled/moved weapon-switch node cannot strand a pistol between hands.

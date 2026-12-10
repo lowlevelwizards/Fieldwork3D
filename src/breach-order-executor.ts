@@ -71,7 +71,11 @@ export function createOrderExecutor(port:OrderExecutionPort){
     const goal=a.fireRetreatTarget;
     // Higher-priority player actions and edited orders cancel optional
     // footwork BEFORE any swept geometry test or route acquisition.
-    if(fireCorrectionStopReason(a,s.seconds)||d(a.p,goal)<.9||
+    // The already-committed correction has a bounded contact token. Only
+    // this exceptional path looks up its existing target; no idle scan.
+    const contact=a.firePolicy==='return'&&a.fireRetreatContactId?
+      s.operators.find(e=>e.id===a.fireRetreatContactId&&e.side==='red'&&e.health>0&&!e.surrendered):undefined;
+    if(fireCorrectionStopReason(a,s.seconds,false,contact)||d(a.p,goal)<.9||
        !sweptBodyClear(a.p,goal,s.doors,8,sessionWorldGeometry(s))){
       cancelFireCorrection(a);
     }else{

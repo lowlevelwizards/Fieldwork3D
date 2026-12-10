@@ -34,6 +34,7 @@ test('D2.3: bounded existing correction persists only without higher intent',()=
  assert.equal(fireCorrectionStopReason(a,2),'fire-policy');
  a.firePolicy='return';a.suppression=0;a.lastHitAt=-100;
  assert.equal(fireCorrectionStopReason(a,2),'fire-policy');
+ assert.equal(fireCorrectionStopReason(a,2,false,{lastShotAt:1,targetId:null,combatChoice:null,aim:0}),null);
  a.firePolicy='engage';a.health=0;
  assert.equal(fireCorrectionStopReason(a,2),'incapacitated');
 });
@@ -101,7 +102,7 @@ test('D2.3: ownership and no quiet-tick reactive work in fixed-tick sources',()=
  const actorPhase=source('breach-simulation-actor-phase.ts');
  const enemy=source('breach-enemy-decision-controller.ts');
  const firing=source('breach-firing-pipeline.ts');
- assert.match(orders,/fireCorrectionStopReason\(a,s.seconds\)/);
+ assert.match(orders,/fireCorrectionStopReason\(a,s.seconds,false,contact\)/);
  assert.match(orders,/cancelFireCorrection\(a\)/);
  assert.match(enemy,/fireCorrectionStopReason\(a,s.seconds,!!freshAlarm\)/);
  assert.match(actorPhase,/a.plan.length&&hitAge>=.16&&hitAge<=1.20/);
