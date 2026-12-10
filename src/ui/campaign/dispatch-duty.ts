@@ -2,8 +2,7 @@ import {responseIsDeferred,responseTiming} from '../../dispatch-response-calenda
 /** Presentation only: campaign truth is owned by the existing save and settlement. */
 import type {CampaignState,Contract} from '../../campaign-state.ts';
 import {projectOperationsSummary} from './operations-summary.ts';
-export function projectDispatchDuty(c:CampaignState){
- const ops=projectOperationsSummary(c);
+export function projectDispatchDuty(c:CampaignState,ops=projectOperationsSummary(c)){
  const active=c.contracts.find(k=>k.id===c.activeContractId&&k.status==='accepted');
  const report=c.history.at(-1);
  const readyCases=ops.cases.filter(k=>!responseIsDeferred(k,c.day));

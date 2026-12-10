@@ -6,6 +6,7 @@ import {CampaignKitPreview,type OperatorThumbnailTarget,type EquipmentThumbnailT
 import {itemDefinition} from '../../equipment-catalog.ts';
 import {familyPreset} from '../../equipment-weapon-families.ts';
 import {initialWeaponConfiguration,readWeaponConfiguration,WEAPON_ATTACHMENTS,setWeaponAttachment} from '../../equipment-weapon-assemblies.ts';
+import {campaignPerfEnabled,recordCampaignMeasure} from './workspace-lifecycle.ts';
 import {studioThumbnailKey,readStudioThumbnail,rememberStudioThumbnail} from '../../studio/thumbnail-cache.ts';
 
 const targetFor=(p:CampaignOperator,full:boolean):OperatorThumbnailTarget=>({kind:'operator',...(full?{campaignFull:true as const}:{portrait:true as const}),
@@ -27,14 +28,18 @@ export function createCampaignPortraits(){
  }
  function paintNow(root:HTMLElement,c:CampaignState){
   if(!root.isConnected||root.hidden)return;
+  const started=performance.now();
+  const measure=campaignPerfEnabled();
+  let hits=0,retained=0;
   const token=++revision;
   const current=()=>token===revision&&root.isConnected&&!root.hidden;
   const groups=new Map<string,{person:CampaignOperator;target:EquipmentThumbnailTarget;hosts:HTMLElement[]}>();
+  const people=new Map(c.operators.map(p=>[p.id,p]));
   const base=c.operators.find(p=>c.squadIds.includes(p.id))??c.operators[0];
   for(const host of root.querySelectorAll<HTMLElement>('[data-campaign-portrait],[data-campaign-asset]')){
    if(host.closest('[hidden]')||!host.getClientRects().length)continue;
    const asset=host.dataset.campaignAsset;
-   const person=c.operators.find(p=>p.id===host.dataset.campaignPortrait)??(asset?base:undefined);
+   const person=people.get(host.dataset.campaignPortrait??'')??(asset?base:undefined);
    if(!person)continue;
    let target:EquipmentThumbnailTarget;
    if(asset==='ammo')target={kind:'magazine'};
@@ -61,8 +66,10 @@ export function createCampaignPortraits(){
      weaponConfiguration:readWeaponConfiguration({...initialWeaponConfiguration(preset.weapon),
       build:{family:preset.family,parts:preset.parts}},preset.weapon)};
    }else target=targetFor(person,host.dataset.campaignPortraitFrame==='full');
-   const key=studioThumbnailKey(asset?JSON.stringify(targetFor(person,false)):null,target);
-   if(mountedKeys.get(host)===key&&host.querySelector('img'))continue;
+   // Standalone sidearms already use the shared geometry-only cache key;
+   // avoid serializing the wearer at all for those targets.
+   const key=studioThumbnailKey(asset&&!(target.kind==='gear'&&target.secondaryPreview)?JSON.stringify(targetFor(person,false)):null,target);
+   if(mountedKeys.get(host)===key&&host.querySelector('img')){retained++;continue;}
    const group=groups.get(key);
    if(group)group.hosts.push(host);else groups.set(key,{person,target,hosts:[host]});
   }
@@ -75,15 +82,17 @@ export function createCampaignPortraits(){
   }
   for(const [key,g] of groups){
    const hit=readStudioThumbnail(cache,key);
-   if(hit){show(g.hosts,hit,key);groups.delete(key);}
+   if(hit){hits++;show(g.hosts,hit,key);groups.delete(key);}
    else for(const host of g.hosts)host.dataset.portraitState='loading';
   }
+  if(measure){recordCampaignMeasure('preview:scan',performance.now()-started,groups.size);recordCampaignMeasure('preview:cache-hit',0,hits);recordCampaignMeasure('preview:retained',0,retained);}
   if(!groups.size)return;
   tail=tail.catch(()=>{}).then(async()=>{
    if(!current())return;
    const host=document.createElement('div');host.className='campaign-portrait-capture';
    host.setAttribute('aria-hidden','true');document.body.append(host);
    let preview:CampaignKitPreview|null=null;
+   const captureStarted=performance.now();
    try{
     const first=groups.values().next().value;
     if(!first)return;
@@ -96,7 +105,9 @@ export function createCampaignPortraits(){
      if(!current())break;
      if(!g.hosts.some(h=>h.isConnected&&!h.closest('[hidden]')&&h.getClientRects().length))continue;
      const hit=readStudioThumbnail(cache,key);
+     const readStarted=performance.now();
      const data=hit??await preview.renderModelThumbnailAsync(g.target,current);
+     if(measure)recordCampaignMeasure(hit?'preview:late-hit':'preview:readback',performance.now()-readStarted,data?.length??0);
      if(data&&current()){
       rememberStudioThumbnail(cache,key,data,32);show(g.hosts,data,key);
      }
@@ -105,6 +116,7 @@ export function createCampaignPortraits(){
     // Explicit text fallback is preferable to a false portrait.
    }finally{
     preview?.dispose();host.remove();
+    if(measure)recordCampaignMeasure('preview:capture-batch',performance.now()-captureStarted,cache.size);
     if(current())for(const g of groups.values())for(const el of g.hosts)
      if(el.isConnected&&el.dataset.portraitState!=='ready')el.dataset.portraitState='unavailable';
    }

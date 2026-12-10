@@ -6,6 +6,8 @@ on:
       - 'src/campaign-style.css'
       - 'src/breach-main.ts'
       - 'tests/operations-landing-navigation.test.mjs'
+      - 'src/ui/campaign/**'
+      - 'tests/cxr-*.test.mjs'
       - '.github/workflows/operations-landing-critical.yml'
 permissions:
   contents: read
@@ -25,6 +27,8 @@ jobs:
       - name: Critical entry, replay archive and restart contracts
         run: |
           node --experimental-strip-types --test \
+            tests/cxr-headquarters.test.mjs \
+            tests/cxr-team.test.mjs \
             tests/operations-landing-navigation.test.mjs \
             tests/mission-restart-snapshot.test.mjs \
             tests/replay-r3-archive.test.mjs

@@ -72,7 +72,7 @@ test('replay library retains title-menu provenance through playback',()=>{
 test('Operations first viewport keeps priority ahead of secondary controls',()=>{
  const ui=source('campaign-ui.ts');
  const overview=ui.slice(ui.indexOf("const overview=node('section','campaign-section campaign-overview')"),
-  ui.indexOf('grid.append(overview,logistics)'));
+  ui.indexOf('return overview;'));
  assert.match(overview,/const workspace=node\('div','campaign-overview-workspace'\)/);
  assert.match(overview,/priority\.append\(nextCard,readiness\)/);
  assert.match(overview,/support\.append\(shortcuts\)/);
@@ -88,7 +88,7 @@ test('Operations first viewport keeps priority ahead of secondary controls',()=>
 test('Operations primary action does not send an idle squad to an empty case board',()=>{
  const ui=source('campaign-ui.ts');
  const overview=ui.slice(ui.indexOf("const overview=node('section','campaign-section campaign-overview')"),
-  ui.indexOf('grid.append(overview,logistics)'));
+  ui.indexOf('return overview;'));
  assert.match(overview,/this\.handlers\.resumeContract/);
  assert.match(overview,/availableContracts\.length\?\s*button\('BROWSE CONTRACTS/);
  assert.match(overview,/button\('REVIEW SQUAD & READINESS',\s*\(\)=>activateTab\('personnel'\)/);
@@ -126,7 +126,7 @@ test('Operations uses wide workspace columns without narrowing mobile fallback',
 test('Cases preserve deadline order and expose every offer through focused navigation',()=>{
  const ui=source('campaign-ui.ts');
  const cases=ui.slice(ui.indexOf("const jobs=node('section','campaign-section')"),
-  ui.indexOf('grid.append(jobs)'));
+  ui.indexOf('return jobs;'));
  assert.match(cases,/const openContracts=c\.contracts\.filter/);
  assert.match(cases,/const sorted=\[\.\.\.openContracts\]\.sort\(\(a,b\)=>/);
  assert.match(cases,/a\.deadline-b\.deadline\|\|a\.id\.localeCompare\(b\.id\)/);
@@ -163,7 +163,7 @@ test('Squad shows one visual deployment team and a selected operator inspector',
  assert.match(personnel,/node\('h2','','OPERATOR DETAIL'\)/);
  assert.match(personnel,/campaign-uxr-squad-grid/);
  assert.match(personnel,/campaign-uxr-reserve-tiles/);
- assert.match(personnel,/card\.hidden=p\.id!==selectedId/);
+ assert.match(personnel,/card\.hidden=p\.id!==this\.selectedSquadOperatorId/);
  assert.match(personnel,/if\(!activeOperators\.length\)roster\.append/);
  assert.match(personnel,/for\(const p of activeOperators\)/);
  assert.match(personnel,/rosterPanel\.append\(roster\)/);
@@ -188,7 +188,7 @@ test('Squad desktop columns keep slot selectors usable and phone roster full wid
 test('Logistics has stock, replenish actions and armory in task-first DOM order',()=>{
  const ui=source('campaign-ui.ts');
  const logistics=ui.slice(ui.indexOf("const logistics=node('section','campaign-section')"),
-  ui.indexOf("const recruit=button('RECRUIT OPERATOR"));
+  ui.indexOf('return logistics;'));
  assert.match(logistics,/const logisticsWorkspace=node\('div','campaign-logistics-workspace'\)/);
  assert.match(logistics,/const supplyPanel=node\('section','campaign-logistics-supply-panel'\)/);
  assert.match(logistics,/node\('h2','','RESERVE SUPPLIES'\)/);
@@ -250,7 +250,7 @@ test('Records cards use a responsive grid with accessible history disclosure',()
 
 test('Operations tabs show only real open-case and recorded-operation counters',()=>{
  const ui=source('campaign-ui.ts');
- const tabs=ui.slice(ui.indexOf("const nav=node('nav','campaign-tabs')"),
+ const tabs=ui.slice(ui.indexOf("const nav=priorNav??node('nav','campaign-tabs')"),
   ui.indexOf('main.insertBefore(nav,grid)'));
  assert.match(tabs,/const openCaseCount=c\.contracts\.filter\(k=>/);
  assert.match(tabs,/k\.status==='available'&&k\.deadline>=c\.day\)\.length/);
@@ -261,7 +261,7 @@ test('Operations tabs show only real open-case and recorded-operation counters',
  assert.match(tabs,/node\('span','campaign-tab-count',String\(count\)\)/);
  assert.match(tabs,/counter\.setAttribute\('aria-hidden','true'\)/);
  assert.match(tabs,/trigger\.setAttribute\('aria-label',accessibleLabel\)/);
- assert.match(tabs,/trigger\.setAttribute\('aria-controls',panel\.id\)/);
+ assert.match(tabs,/trigger\.setAttribute\('aria-controls','campaign-panel-'\+tab\)/);
  assert.match(tabs,/trigger\.setAttribute\('aria-selected',String\(this\.homeTab===tab\)\)/);
  assert.match(tabs,/trigger\.tabIndex=this\.homeTab===tab\?0:-1/);
 });
@@ -281,10 +281,10 @@ test('Operations preserves focused controls through purchase, treatment and assi
  const ui=source('campaign-ui.ts');
  const home=ui.slice(ui.indexOf(' home(c:CampaignState,slot?:CampaignSlot)'),
   ui.indexOf(' private armory(c:CampaignState,id:string)'));
- assert.match(home,/const wasInOperations=!this\.root\.hidden&&/);
+ assert.match(home,/const wasInOperations=sameCampaign&&!this\.root\.hidden&&/);
  assert.match(home,/const focusedControl=wasInOperations&&this\.root\.contains\(document\.activeElement\)\?/);
  assert.match(home,/const focusedLabel=focusedControl\?\.getAttribute\('aria-label'\)/);
- assert.match(home,/if\(restoreScroll>0\)this\.root\.scrollTop=restoreScroll/);
+ assert.match(home,/this\.root\.scrollTop=restoredScroll\?\.root\?\?0/);
  assert.match(home,/if\(focusedLabel\)\{/);
  assert.match(home,/\.find\(control=>control\.getAttribute\('aria-label'\)===focusedLabel&&/);
  assert.match(home,/!control\.matches\(':disabled'\)/);
@@ -332,7 +332,7 @@ test('Operations browser acceptance owns phone, desktop and keyboard behavior',(
 test('C5 Logistics preserves purchases, shows truthful low stock and discloses weapon eligibility',()=>{
  const ui=source('campaign-ui.ts');
  const logistics=ui.slice(ui.indexOf("const logistics=node('section','campaign-section')"),
-  ui.indexOf("const recruit=button('RECRUIT OPERATOR"));
+  ui.indexOf('return logistics;'));
  assert.match(logistics,/if\(needed>count\)fact\.classList\.add\('is-low'\)/);
  assert.match(logistics,/fact\.classList\.add\('is-low'\)/);
  assert.match(logistics,/quoteCampaignSupplyPurchase\(c,key\)/);

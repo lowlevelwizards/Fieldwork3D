@@ -1,0 +1,79 @@
+name: CXR Foundation — baseline and visual audit
+on:
+  pull_request:
+    paths:
+      - 'src/campaign-ui.ts'
+      - 'src/campaign-style.css'
+      - 'src/ui/campaign/**'
+      - 'src/ui/campaign-uxr-workspaces.css'
+      - 'scripts/audit-cxr-foundation.mjs'
+      - '.github/workflows/cxr-foundation-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cxr-foundation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'ui/cxr-') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        build: [baseline, candidate]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: |
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Prepare pinned pre-CXR baseline
+        if: matrix.build == 'baseline'
+        run: |
+          git fetch --no-tags --depth=1 origin b139707af188c465fee5a2c539f4c36932f4eb64
+          git worktree add --detach "$RUNNER_TEMP/cxr-base" b139707af188c465fee5a2c539f4c36932f4eb64
+          cd "$RUNNER_TEMP/cxr-base"
+          npm install --no-audit --no-fund
+      - name: Record metrics and screenshots
+        env:
+          CXR_LABEL: ${{ matrix.build }}
+        run: |
+          if [ "$CXR_LABEL" = baseline ]; then export CXR_SOURCE_DIR="$RUNNER_TEMP/cxr-base"; fi
+          node scripts/audit-cxr-foundation.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cxr-${{ matrix.build }}
+          path: artifacts/cxr/
+          retention-days: 14
+  summarize:
+    needs: compare
+    if: always() && needs.compare.result != 'skipped'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cxr-*
+          path: cxr-results
+      - name: Compare paired initial DOM sizes and timings
+        run: |
+          python - <<'PY'
+          import json, pathlib, os
+          files={p.parent.name:json.loads(p.read_text()) for p in pathlib.Path('cxr-results').rglob('metrics.json')}
+          base={(r['name'],r['fixture']):r for r in files.get('baseline',{}).get('fixtures',[])}
+          candidate={(r['name'],r['fixture']):r for r in files.get('candidate',{}).get('fixtures',[])}
+          rows=['# CXR initial UI audit','| Viewport / fixture | Base DOM nodes | Candidate DOM nodes | Reduction | Base entry ms | Candidate entry ms |','|---|---:|---:|---:|---:|---:|']
+          for key in sorted(base.keys() & candidate.keys()):
+              a=base[key]['initial']; b=candidate[key]['initial']
+              rows.append(f"| {' / '.join(key)} | {a['nodes']} | {b['nodes']} | {(1-b['nodes']/a['nodes'])*100:.1f}% | {a['ms']:.0f} | {b['ms']:.0f} |")
+          rows.append(f"Paired fixtures: {len(base.keys() & candidate.keys())}. Headless Chromium; timings include interaction overhead and are not physical-device benchmarks.")
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f: f.write('\n'.join(rows)+'\n')
+          print('\n'.join(rows))
+          if len(base.keys() & candidate.keys()) != 16:
+              raise SystemExit('Incomplete baseline/candidate audit matrix')
+          PY

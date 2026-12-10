@@ -118,7 +118,7 @@ const BASE_REFERENCE_GEAR_PROFILES:Readonly<Record<string,ReferenceGearProfile>>
   kit:{head:'head-cap',armor:'armor-soft',rig:'rig-none',backpack:'backpack-none'},
   styles:{headwear:'patrol-cap',top:'polo-shirt',trousers:'acu-trousers',
    armorStyle:'soft-vest',rigStyle:'no-rig',packStyle:'no-pack',beltStyle:'duty-belt'},
-  appearance:{armorSolid:'black'},
+  appearance:{headwearSolid:'navy',armorSolid:'black'},
   note:"Agency-neutral navy polo and external soft armor. The patrol rifle is only a selectable preview, not standard issue."},
  'us-swat-mp5-1995':{
   kit:{head:'head-helmet',armor:'armor-soft',rig:'rig-light',backpack:'backpack-none'},

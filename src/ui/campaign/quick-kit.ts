@@ -113,9 +113,15 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   const icon=kitSlotIcon(label);
   const asset=label==='PRIMARY'?(hasIssuedPrimary(p.loadout)?'issued-primary':null):(label==='SERVICE PISTOL'||label==='SECONDARY')&&p.loadout.secondary?.weapon?'sidearm:'+p.loadout.secondary.weapon:label==='ARMOR'?'gear:'+p.loadout.slots.armor:label==='HEAD PROTECTION'?'gear:'+p.loadout.slots.head:label==='UTILITY'?'gear:'+p.loadout.slots.utility:label==='MEDICAL KIT'?'gear:'+p.loadout.slots.medical:null;
   if(asset&&c.equipmentEconomy&&!asset.endsWith('-none')){
-   const preview=node('span','campaign-kit-slot-thumbnail');preview.dataset.campaignAsset=asset;preview.dataset.campaignPortrait=p.id;preview.setAttribute('aria-hidden','true');preview.append(icon);trigger.replaceChildren(preview,name);
+   const preview=node('span','campaign-kit-slot-thumbnail');preview.dataset.campaignAsset=asset;preview.dataset.campaignPortrait=p.id;
+   const pistol=asset.startsWith('sidearm:')?captureStudioSecondary(p):null;
+   if(pistol)preview.dataset.campaignSecondaryRecipe=JSON.stringify(pistol);
+   preview.setAttribute('aria-hidden','true');preview.append(icon);trigger.replaceChildren(preview,name);
   }else trigger.replaceChildren(icon,name);
-  row.append(node('small','',label),trigger);destination.append(row);
+  if(c.dispatchCareerProfile){
+   const caption=node('span','cxr-kit-label',label);trigger.prepend(caption);row.append(trigger);
+  }else row.append(node('small','',label),trigger);
+  destination.append(row);
  };
  const primaryIssued=hasIssuedPrimary(p.loadout);
  const weaponName=primaryIssued?campaignQuickWeaponLabel(c,p):'No long gun';

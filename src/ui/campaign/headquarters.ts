@@ -1,0 +1,107 @@
+import type {CampaignState,Contract} from '../../campaign-state.ts';
+import {responseScheduleLabel} from '../../dispatch-response-calendar.ts';
+import {uiNode as node,uiButton as button} from '../dom-elements.ts';
+import {projectHeadquarters} from './headquarters-summary.ts';
+import {createDutyCalendar,createOperationReturn,type HeadquartersDetailActions} from './headquarters-details.ts';
+import {campaignNavIcon} from './section-switcher.ts';
+
+export type HeadquartersActions=HeadquartersDetailActions&{
+ team:()=>void;recruit:()=>void;supply:()=>void;cases:()=>void;career:()=>void;
+ resume:()=>void;recoveryBreak?:()=>void;
+ management:()=>HTMLElement;
+};
+export function createCareerHeadquarters(c:CampaignState,actions:HeadquartersActions){
+ const p=projectHeadquarters(c);if(!p)throw Error('Department Career HQ requires a valid career');
+ const root=node('section','campaign-section campaign-overview cxr-hq');
+ root.dataset.decision=p.action;
+ const primary=node('section','cxr-hq-decision');
+ primary.setAttribute('aria-label','Current decision');
+ const links=node('div','cxr-hq-links');
+ const support=node('div','cxr-hq-support');
+ const calendar=createDutyCalendar(c,actions,true,p.calendar);
+ const openCalendar=()=>{calendar.open=true;};
+ function row(label:string,detail:string,run:()=>void,glyph?:string){
+  const b=button('',run,'cxr-hq-row');
+  if(glyph)b.append(campaignNavIcon(glyph));
+  const copy=node('span','cxr-hq-row-copy');copy.append(node('strong','',label));
+  if(detail)copy.append(node('small','',detail));
+  b.append(copy,node('span','cxr-hq-chevron','›'));return b;
+ }
+ const action=(label:string,run:()=>void)=>{
+  const b=button(label,run,'campaign-primary campaign-overview-primary-action');primary.append(b);
+ };
+ const heading=(label:string,title:string,detail?:string)=>{
+  primary.append(node('div','cxr-hq-kicker',label),node('h2','cxr-hq-title',title));
+  if(detail)primary.append(node('p','cxr-hq-description',detail));
+ };
+ const teamText=p.operations.ready+' / '+c.squadIds.length+' deployable';
+ const readiness=p.blockers.length||!p.assigned.length?'attention':p.restricted.length?'restricted':'ready';
+ const teamCondition=p.blockers.length?p.blockers.length+' unavailable':!p.assigned.length?'No operators assigned':p.restricted.length?p.restricted.length+' on restricted duty':'Ready for assignment';
+ const leadText=p.lead?[p.lead.reward+' CR',responseScheduleLabel(p.lead,c.day)].join(' · '):'';
+ const review=(job:Contract)=>()=>actions.review(job);
+ if(p.action==='resume'&&p.accepted){
+  heading('Committed assignment',p.leadTitle!,'Return to mission planning');
+  action('Continue deployment',actions.resume);
+ }else if(p.action==='prepare'){
+  heading('Team needs attention',teamText,teamCondition);
+  primary.dataset.state='attention';
+  // Individual conditions appear here once, with direct access to the operator.
+  const unavailable=node('div','cxr-hq-blockers');
+  for(const o of p.blockers.slice(0,3))unavailable.append(row(o.name,o.label,()=>actions.personnel(o.id)));
+  if(p.blockers.length>3)unavailable.append(node('p','cxr-hq-description','+'+(p.blockers.length-3)+' more unavailable'));
+  if(unavailable.childElementCount)primary.append(unavailable);
+  const care=p.continuity;
+  const returnInfo=care.nextReturn;
+  if(returnInfo)primary.append(node('p','cxr-hq-description',returnInfo.name+' deployable in '+returnInfo.days+' day'+(returnInfo.days===1?'':'s')+' without treatment.'));
+  action('Prepare team',actions.team);
+  const options=node('div','cxr-hq-options');
+  const alternatives=[care.canReduceTeam?'A smaller ready team can continue.':'',care.reserves?care.reserves+' ready reserve'+(care.reserves===1?'':'s')+' available.':''].filter(Boolean);
+  if(alternatives.length)options.append(node('p','cxr-hq-description',alternatives.join(' ')));
+  if(!care.recruitBlock)options.append(button('Recruit · '+(care.recruitCost?care.recruitCost+' CR':'No charge'),actions.recruit,'cxr-hq-text-action'));
+  if(care.canRecoveryBreak&&actions.recoveryBreak)options.append(button('Review recovery break',actions.recoveryBreak,'cxr-hq-text-action'));
+  if(options.childElementCount)primary.append(options);
+  if(p.lead)links.append(row(p.leadTitle!,leadText,review(p.lead),'contracts'));
+ }else if(p.action==='assignment'&&p.lead){
+  heading(p.timing==='immediate'?'Emergency response':p.timing==='urgent'||p.lead.deadline<=c.day+1?'Response window closing':'Next assignment',p.leadTitle!,leadText);
+  if(p.timing==='immediate'||p.lead.deadline<=c.day)primary.dataset.state='attention';
+  action('Review assignment',review(p.lead));
+ }else if(p.action==='calendar'){
+  heading('Scheduled responses','On standby',p.calendar.deferred.length+' scheduled for later duty days');
+  action('Review duty calendar',openCalendar);
+ }else{
+  heading('On duty','No open assignments','Review your department or advance the duty calendar.');
+  action('Review duty calendar',openCalendar);
+ }
+ if(p.action!=='prepare'){
+  const team=row('Deployment team · '+teamText,teamCondition,actions.team,'personnel');
+  team.dataset.state=readiness;links.append(team);
+ }
+ // Other opportunities are compact, separate from the current decision.
+ if(p.operations.cases.length&&p.action!=='resume')links.append(row('All assignments · '+p.operations.cases.length,'Browse available and scheduled cases',actions.cases,'contracts'));
+ if(p.supplyAlerts.length){
+  const supply=row('Supply needs attention',p.supplyAlerts.map(x=>x.id==='ammo'?'Low ammunition':'No medical reserve').join(' · '),actions.supply,'logistics');
+  supply.dataset.state='attention';links.append(supply);
+ }
+ if(p.returned&&!p.accepted){
+  links.append(createOperationReturn(c,p.returned,p.operations.cases,actions,true));
+  const nextLink=p.returned.linked.find(x=>x.id!==p.lead?.id);
+  const job=nextLink&&p.operations.cases.find(k=>k.id===nextLink.id);
+  if(job&&nextLink)links.append(row(nextLink.title,'Related response · Due day '+nextLink.deadline,review(job),'contracts'));
+ }
+ const progress=node('section','campaign-cp-progress cxr-hq-progress');
+ progress.setAttribute('aria-label','Department career progression');
+ const line=node('div','cxr-hq-progress-heading');line.append(node('h2','',p.progress.chapter.label),node('span','',p.progress.successful+' successful operation'+(p.progress.successful===1?'':'s')));progress.append(line);
+ if(p.chapterGoal!==null&&p.chapterSpan!==null){
+  const meter=node('progress','campaign-cp-meter');meter.max=p.chapterSpan;meter.value=p.chapterValue;
+  meter.setAttribute('aria-label','Progress toward '+p.progress.next!.label);
+  progress.append(meter,node('small','',p.progress.successful+' / '+p.chapterGoal+' successes · '+p.progress.next!.label));
+ }
+ if(p.progress.upcoming){
+  const remaining=p.progress.upcoming.successful-p.progress.successful;
+  progress.append(node('small','cxr-hq-next-unlock','NEXT UNLOCK · '+p.progress.upcoming.label+' · '+remaining+' success'+(remaining===1?'':'es')+' remaining'));
+ }else progress.append(node('small','','All career milestones authorized'));
+ // No duplicated full roadmap, unlock cards or grants on HQ.
+ progress.append(row('View career roadmap','',actions.career,'chronicle'));
+ support.append(progress,calendar,actions.management());
+ root.append(primary,links,support);return root;
+}

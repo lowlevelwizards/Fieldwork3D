@@ -1,0 +1,165 @@
+# CXR — Campaign Experience Refactor
+
+## Foundation scope (CXR0–1)
+Baseline: deployed b139707af188c465fee5a2c539f4c36932f4eb64 (Release E).
+The December 10 portrait-phone screenshots are the qualitative baseline. The
+baseline controller has 3,720 lines / 220,072 characters; campaign-style.css and
+campaign-uxr-workspaces.css have 4,016 lines, 108 media-query declarations and
+237 !important uses combined. These counts are indicators, not runtime costs.
+
+## Ownership and removal register
+| Surface | Retain authoritative ownership | CXR0–1 treatment | Later retirement |
+| --- | --- | --- | --- |
+| Saved career / mission settlement | campaign-state, breach-campaign-flow, save slots | untouched | none |
+| Roster / recovery / recruitment | campaign-personnel-readiness, domain transitions | selected inspector only | CXR3: old disclosure assembly and duplicate continuity |
+| Workspace lifecycle | CampaignScreen.home | factory registry, single scroll map, persistent shell on same-career refresh | extract each workspace during CXR2–6 |
+| Header and tabs | campaign shell, existing section switcher | stable shell/menu/tab identity; current snapshot callbacks; compact header | CXR2–6: reconcile detail routes |
+| Campaign controls | fieldwork-design.css | explicit legacy full-width default; career controls opt into fill; shared segment treatment | remove retired selector generations as individual surfaces migrate |
+| Theme | fieldwork-design, campaign-uxr-themes | derive career foreground/surface/action from existing tokens | unify remaining legacy hardcoded colors |
+| HQ | operations-summary, dispatch-duty, career-return-summary | factory boundary | CXR2: one decision projection, remove repeated banners |
+| Cases | incident view, dossier, response calendar | compact filter geometry, lazy workspace | CXR4: remove patrol carousel construction |
+| Supply | existing catalog, procurement quotes, transaction handlers | factory boundary, shared filters | CXR5: shared equipment presentation |
+| Career | career-progression, campaign-history | factory boundary | CXR6: curated service record, chapter hierarchy |
+| Preview | operator-portraits, equipment-preview, thumbnail cache | instrumentation and existing cancellation retained | CXR7: measure cache/readback and resource reuse |
+
+The legacy Classic/Sandbox/legacy Dispatch layout remains eager during this
+migration, with its existing selector behavior. New Department Career constructs
+only the active workspace initially, retains mounted panels within the same
+snapshot, and constructs only the selected operator inspector. The navigation
+shell survives same-career state refreshes. Snapshot refresh invalidates mounted
+content deliberately: existing transaction callbacks close over a snapshot, so
+preserving them across arbitrary state changes risks stale quotes. Finer
+invalidation requires explicit dependencies and belongs to later workspace
+refactors. No new game rules or saved fields.
+
+## Baseline protocol
+Run scripts/audit-cxr-foundation.mjs against the pinned baseline and candidate.
+Use domain-generated deterministic fixtures (fresh patrol, one recovered-report
+career with injury, established eight-person career, all unavailable, accepted,
+depleted); validate serialized saves and enter through the actual menu.
+Capture initial DOM size, mounted panel/inspector count, cold and warm tab
+interaction durations, long-task observations, heap where exposed and live
+capture hosts. Candidate opt-in ?cxrPerf=1 records bounded mount/navigation
+samples. The existing responsive smoke additionally tests real purchases and
+legacy layouts. Screenshot six viewport sizes; preserve artifacts for review.
+The CI comparison runs both builds; do not claim a measured speedup before the
+paired artifacts exist. Headless Chromium timings are not physical iPhone FPS.
+Baseline/candidate measurements and physical-device visual review remain
+outstanding until observed. Initial HQ must mount one panel and zero inspectors;
+Team must mount exactly one inspector; case filters must occupy one row;
+read-only navigation must preserve the save and real purchases must preserve
+shell identity. Compare performance distributions rather than imposing a
+hardware-dependent single timing threshold.
+
+## CXR1 implementation sequence
+1. Registry and opt-in metrics; preserve accessible tabpanel IDs.
+2. Introduce factories around existing workspaces rather than duplicate them.
+3. Persist shell/tab identity across transactions; rebuild current snapshot's
+   active content only; retain stable control focus and keyed route restoration.
+4. Consolidate legacy button defaults, career token aliases and segment sizing.
+5. Add browser witnesses and comparative audit, including legacy compatibility.
+
+CXR2–7 are subsequent rolling implementation stages.
+
+## CXR0–1 measured comparison
+The completed run 48599915848 paired all 16 fixtures. Initial DOM: start
+1466→188 (-87.2%), injured 1614→245 (-84.8%), established 3629→278
+(-92.3%). Standard phone entry timings including Playwright overhead were
+745→1183 ms (start), 667→1645 ms (injured), 760→894 ms (established).
+DOM reduction is measured; improved latency is not established. The CXR1
+responsive smoke failed after a successful purchase because the restored
+Armory modal correctly blocked background navigation. CXR2 updates the test
+to close the restored modal first. UT8 presentation also failed; no claim
+that the failure is newly introduced or resolved.
+
+## CXR2 — HQ decision and operation return
+- Compose canonical duty, operations, continuity, calendar, return and chapter
+  projections in headquarters-summary.ts. Reuse operations in duty projection.
+- Career HQ uses headquarters.ts directly; legacy HQ remains in CampaignScreen.
+  No old priority/support cards constructed for the new patrol career.
+- One primary decision: accepted deployment → prepare unavailable/empty team →
+  actionable recommended assignment → calendar for deferred cases → standby.
+  Restricted-duty members are deployable, not treated as blocking recovery.
+- Show actionable recovery alternatives once; direct Team/operator/recruitment
+  and confirmed recovery-break routes. Supplies are advisory, not an invented
+  deployment blocker. No implicit team changes.
+- One compact return row combines outcome, verified evidence and authorization
+  summary. Open a lazy receipt with actual personnel consequences, recovery,
+  evidence, linked cases, independent leads, standing and grant receipts.
+  Existing createCareerReward is reused, not a second inventory/reward system.
+  Auto-open on a real return once per report in this screen instance; cold
+  resume does not auto-open. Direct latest-report selection in Career.
+- Shared headquarters-details.ts extracts calendar/receipt from the old
+  controller; legacy content remains eager and career routes mount on open.
+  Calendar case review closes its modal first. Advance day uses the original
+  confirmed calendar handler.
+- Chapter bar reflects progress between actual chapter thresholds, with a
+  matching lifetime count and next minor unlock; full roadmap stays in Career.
+- Management/saves remain accessible in a lazy focused route. No schema changes.
+- Shared semantic tokens, one surface plus quiet rows; use two columns on wide
+  screens. Remove obsolete career-only HQ card rules and receipt banners.
+- Tests: one decision precedence, restricted duty, recovery/recruitment, deferred
+  cases, real settlement receipt and chapter progress. Browser witnesses check
+  initial primary visibility, absence of old panels, focused calendar/return,
+  recovery cancel, no save mutation during browsing, and preserved purchase
+  modal. Re-run paired audit and acceptance on final head before deployment.
+
+CXR2 scope deliberately does not redesign Team, Cases, Supply or Career
+workspaces yet. Their existing actions and focused routes remain authoritative.
+
+## CXR2 measured closeout
+Responsive browser acceptance 48615736548, critical navigation 48615736654
+and deployment preflight 48615736547 passed. The CXR2 audit 48615736586
+paired 16 fixtures; standard phone initial DOM start 1466→82, injured
+1614→103, established 3629→93. Browser entry timings in the same run:
+693→66 ms, 791→65 ms, 741→75 ms respectively. These are controlled browser
+interaction observations, not physical iPhone performance. The CXR3 run
+must re-establish correctness; prior UT8/presentation status remains separate.
+
+## CXR3 — direct character-centric Team
+1. team-summary.ts composes authoritative deployment and roster capacity,
+   ready/restricted/unavailable personnel, reserve readiness, recruitment quote
+   and assignment eligibility. Eligibility is determined by the actual domain
+   transition (read-only quote), not a second rule implementation. Recovery
+   projection advances the existing medical clock only on an immutable copy;
+   eligibility and recovery completion are distinct. Lasting limitation remains
+   restricted after recovery.
+2. team.ts owns the Department Career workspace. Compact adaptive roster
+   columns use assigned size; full capacity is passive text rather than a
+   disabled full-width button. Management is before selected operator content.
+   Only one inspector is mounted, selection is preserved by the shell.
+3. team-assignment.ts owns shared career candidate presentation for recruitment
+   and recruitment+assignment; focused native dialogs, safe active-deployment
+   locks, reserve selection, explicit add/remove/change. Removing returns an
+   operator to roster, not retirement. Legacy assignment UI is isolated.
+4. team-inspector.ts directly renders persistent identity and committed full-body
+   model, then lazily mounts Loadout, Personnel or Service record through the
+   existing section switcher. No career disclosure construction/relocation.
+   Reuse quick-kit transactions, existing Studio navigation, competency,
+   aftercare and history sources. Treatment, assignments, retirement retain
+   existing domain handlers. Medical actions grouped under Personnel; daily
+   advancement and recovery break are department actions above the inspector.
+   Record summarizes operation participation and links; raw recorded events
+   remain accessible under a disclosure; deeper career curation is CXR6.
+5. Quick-kit retains existing direct slot drawer and transaction semantics.
+   Labels live inside visual tiles; larger integrated asset frames and committed
+   pistol recipe previews use the current thumbnail service. Full-model
+   orthographic camera accounts for output aspect; pistol-only campaign
+   portraits use the existing neutral unarmed preview instead of pretending a
+   primary is held. No new animation controller. Reconcile Release A's navy
+   patrol cap/trouser defaults and color authorization; do not rewrite saved
+   customized wardrobes. Release A's gameplay pistol geometry and AAR pose
+   work remains separately tracked.
+6. Delete career-only inspector disclosure assembly, duplicate recovery panel,
+   old sectioned inspector styles and eager career recruitment construction.
+   Preserve legacy and full Studio layouts.
+7. Regression: deterministic roster/medical tests, canonical slot transition,
+   committed-deployment lock, reserve continuity, recruitment expansion and
+   save purity. Browser tests check lazy sections, persistent identity, preview
+   dimensions, focused roster route, actual remove/re-add and inventory
+   invariants. Continue paired performance and screenshot audit; actual
+   screenshot review and physical-device profiling remain required.
+
+CXR3 uses the same CXR0–2 branch to avoid overlapping UI patches. The visual
+selection catalog/drawer unification across Supply and Studio is CXR5; deeper
+record curation is CXR6. No changes to campaign save schema or progression.
