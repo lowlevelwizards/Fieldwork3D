@@ -3,6 +3,7 @@ import {recoveredEvidenceSummary} from '../../breach-optional-intel.ts';
 import {uiNode as node,uiButton as button} from '../dom-elements.ts';
 import {focusCampaignDetail} from './focused-detail.ts';
 import {operationTitle,operationOutcome,filterOperationRecords,projectOperationRecord,type OperationFilter} from './career-records-summary.ts';
+import {metricGrid,pageSlice,renderPager} from './presentation.ts';
 import {careerGrantLabel} from './career-progression.ts';
 export type OperationRecordState={selected:string|null;filter:OperationFilter;query:string;page:number};
 export function createOperationRecord(c:CampaignState,r:CampaignReport,a:{replay?:(id:string)=>void;personnel?:(id:string)=>void}){
@@ -12,11 +13,7 @@ export function createOperationRecord(c:CampaignState,r:CampaignReport,a:{replay
  root.append(node('small','campaign-note','Day '+report.day+' · Grade '+report.grade),node('h2','',p.title));
  const outcome=node('strong','cxr-operation-outcome',p.outcome);outcome.dataset.outcome=report.outcome;
  root.append(outcome,node('p','campaign-note',report.objective?'Objective recorded complete':'Objective recorded incomplete'));
- const metrics=node('div','cxr-career-metrics');
- for(const [label,value] of [['Duration',Math.floor(report.elapsed/60)+'m '+Math.floor(report.elapsed%60)+'s'],['Participants',String(report.participatingIds.length)],['Verified evidence',p.evidence===null?'Not recorded':String(p.evidence)],['Casualties',String(new Set(report.casualties).size)]]){
-  const cell=node('div');cell.append(node('strong','',value),node('small','',label));metrics.append(cell);
- }
- root.append(metrics);
+ root.append(metricGrid([['Duration',Math.floor(report.elapsed/60)+'m '+Math.floor(report.elapsed%60)+'s'],['Participants',report.participatingIds.length],['Verified evidence',p.evidence??'Not recorded'],['Casualties',new Set(report.casualties).size]]));
  if(report.replayId&&a.replay)root.append(button('Watch replay',()=>a.replay?.(report.replayId!),'campaign-primary'));
  else root.append(node('p','campaign-note',report.replayId?'Replay reference retained · playback unavailable here.':'No replay reference retained.'));
  const participants=node('section','cxr-record-section');participants.append(node('h3','','Personnel'));
@@ -65,11 +62,11 @@ export function createOperationHistory(c:CampaignState,a:{state:OperationRecordS
   if(open){mountInspector();detail.open=true;}
  }
  function draw(){
-  list.replaceChildren();pager.replaceChildren();const records=filterOperationRecords(c,state.filter,state.query),size=8,pages=Math.max(1,Math.ceil(records.length/size));
-  state.page=Math.max(0,Math.min(pages-1,state.page));
+  list.replaceChildren();const records=filterOperationRecords(c,state.filter,state.query),result=pageSlice(records,state.page,8);
+  state.page=result.page;
   count.textContent=records.length+' matching · '+c.history.length+' retained operations';
   for(const b of filters.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.filter===state.filter));
-  const page=records.slice(state.page*size,(state.page+1)*size);
+  const page=result.items;
   for(const r of page){
    const b=button('',()=>select(r,true),'campaign-uxr-record-row');b.dataset.reportId=r.id;
    b.append(node('span','campaign-uxr-record-day','Day '+r.day),node('strong','campaign-uxr-record-title',operationTitle(c,r)),node('span','campaign-uxr-record-result',operationOutcome(r)+' · '+r.grade));
@@ -77,7 +74,7 @@ export function createOperationHistory(c:CampaignState,a:{state:OperationRecordS
   }
   const selected=page.find(r=>r.id===state.selected)??page[0];detail.hidden=!selected;
   if(selected)select(selected);else{inspector.replaceChildren();inspectedId=null;list.append(node('p','campaign-note',c.history.length?'No matching records.':'First shift · no completed responses recorded yet.'));}
-  if(pages>1){const prev=button('Previous',()=>{state.page--;draw();});prev.disabled=state.page===0;const next=button('Next',()=>{state.page++;draw();});next.disabled=state.page===pages-1;pager.append(prev,node('span','',state.page+1+' / '+pages),next);}
+  renderPager(pager,result.page,result.pages,next=>{state.page=next;draw();});
  }
  for(const [id,label] of [['all','All'],['success','Completed'],['unresolved','Unresolved'],['replay','Replay']] as const){const b=button(label,()=>{state.filter=id;state.page=0;draw();});b.dataset.filter=id;filters.append(b);}
  search.addEventListener('input',()=>{state.query=search.value;state.page=0;draw();});
