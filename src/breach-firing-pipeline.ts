@@ -25,7 +25,7 @@ import {createShotEnvironmentCommitter} from './breach-shot-environment.ts';
  */
 import type {Session,TeamActor} from './breach-game.ts';
 import type {BattleEvent} from './breach-combat.ts';
-import {rotate} from './breach-order-lifecycle.ts';
+import {rotate,authoredAttentionHeading} from './breach-order-lifecycle.ts';
 import {segmentImpact,strikeSurface} from './breach-ballistic-resolution.ts';
 import {incomingHitFacing,hitFacingInterrupted,choosePhysicalCorrection} from './breach-combat-reactions.ts';
 
@@ -617,6 +617,10 @@ function fire(s:Session,a:TeamActor,dt:number){
     a.aim=Math.max(0,a.aim-dt*.25);settlePassiveBearing(a,dt);return;
   }
   if(a.side==='blue'){
+    // Spoken orders own the current non-firing weapon presentation.
+    if(a.plan[0]?.interaction==='challenge-suspect'){
+      a.targetId=null;settlePassiveBearing(a,dt);return;
+    }
     if(a.firePolicy==='hold'){
       settlePassiveAim(a,dt);settlePassiveBearing(a,dt);return;
     }
@@ -633,7 +637,9 @@ function fire(s:Session,a:TeamActor,dt:number){
   }
   const enemiesOf=a.side==='blue'?enemies(s):team(s);
   const visible:TeamActor[]=[];
-  for(const enemy of enemiesOf)if(activeCombatant(enemy)&&inSight(a,enemy,s))visible.push(enemy);
+  const attention=authoredAttentionHeading(s,a);
+  for(const enemy of enemiesOf)if(activeCombatant(enemy)&&
+    (attention===null||Math.abs(angleDifference(attention,angle(a.p,enemy.p)))<.65)&&inSight(a,enemy,s))visible.push(enemy);
   // Use the same area-fire path for red; an actual visual contact always
   // takes precedence. No hidden coordinates, new aim order or player policy.
   if(a.side==='red'&&!sidearm&&!visible.length&&a.velocity<5&&
