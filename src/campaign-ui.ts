@@ -1438,6 +1438,7 @@ export class CampaignScreen{
      // contract intel and review callbacks, not a second copy of each case.
      pages.forEach((page,i)=>{page.dataset.caseId=sorted[i].id;page.hidden=false;});
      const caseSummary=node('p','campaign-contract-board-summary',sorted.length+' OPEN · INTEL '+campaignIntelBalance(c));
+     caseSummary.setAttribute('aria-live','polite');
      if(c.dispatchCareerProfile){
       const filters=node('div','campaign-catalog-filters');filters.setAttribute('aria-label','Filter assignments');
       const choices=[['all','All'],['urgent','Urgent'],['scheduled','Scheduled'],['related','Linked']] as const;
@@ -1985,7 +1986,7 @@ export class CampaignScreen{
      }
      update.append(arrivals);
     }
-    update.append(button('VIEW OPERATION RECORD',()=>{closeReturn();activateTab('chronicle');}));
+    update.append(button('VIEW OPERATION RECORD',()=>{closeReturn();activateTab('chronicle');if(c.dispatchCareerProfile)this.root.querySelector<HTMLButtonElement>('#career-workspace-records-tab')?.click();}));
     const closeReturn=()=>{const dialog=detail.querySelector<HTMLDialogElement>('dialog[open]');dialog?.close();detail.open=false;};
     const detail=node('details','campaign-duty-return');
     detail.dataset.campaignDetail='latest-response-'+returned.reportId;
@@ -3365,7 +3366,9 @@ export class CampaignScreen{
   location.append(node('div','campaign-contract-address',address?
    address+(c.dispatchCase?' · '+c.dispatchCase.archetype.replace(/-/g,' '):''):c.region));
   const conditions=campaignEnvironment(c.seed,campaignEnemyContext('mission',campaign),c.dispatchCase?.careerBand);
-  location.append(node('div','campaign-contract-environment',operationEnvironmentLabel(conditions)));
+  const environment=node('div','campaign-contract-environment',operationEnvironmentLabel(conditions));
+  if(campaign.dispatchCareerProfile){environment.prepend(campaignNavIcon('environment'));location.querySelector('.campaign-contract-address')?.prepend(campaignNavIcon('site'));}
+  location.append(environment);
   if(c.dispatchCase?.careerBand!==undefined)location.append(node('small','campaign-note',CAREER_CASE_BANDS[c.dispatchCase.careerBand].label+' · '+c.scale+' site'));
   card.append(location);
   // Keep contract choice concise. The actionable comparison facts remain
