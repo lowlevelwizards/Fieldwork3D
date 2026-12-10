@@ -68,3 +68,43 @@ test('S7: teammate occupying exact outgoing pistol corridor vetoes any shot and 
  assert.equal(a.equipment.secondary.loadedRounds,kit.loadedRounds);
  assert.equal(a.magazine,primary);
 });
+
+// ERR follow-up: reproduce the actual firing pipeline, not just the switch motor.
+function quietContact(x){
+ const {s,a,target}=x;
+ s.seconds=10;s.manualCloseout=true;
+ a.suppression=0;a.lastHitAt=-100;
+ target.lastShotAt=-100;target.targetId=null;target.combatChoice='hold';
+ target.aim=0;target.surrendered=false;
+ return x;
+}
+function holsteredPatrol(x){
+ const {a}=x;
+ a.equipment={...a.equipment,slots:{...a.equipment.slots,primary:'primary-none'}};
+ a.secondarySwitch=initialSecondarySwitch(false,true);
+ a.magazine=0;a.reserve=0;a.aim=0;
+ return x;
+}
+test('ERR: ENGAGE on quiet visible game contact draws issued patrol sidearm and produces a shot',()=>{
+ const x=holsteredPatrol(quietContact(fixture()));
+ attempt(x,120);
+ assert.equal(x.a.secondarySwitch.active,'secondary');
+ assert.ok(x.s.shots.some(shot=>shot.shooterId===x.a.id));
+ assert.equal(x.a.magazine,0);
+});
+test('ERR: ENGAGE does not inherit RETURN FIRE restriction from CHALLENGE',()=>{
+ const x=quietContact(fixture());
+ x.a.plan=[{id:1,kind:'interact',interaction:'challenge-suspect',objectId:'suspect:'+x.target.id,p:{...x.a.p}}];
+ attempt(x,60);
+ assert.ok(x.s.shots.some(shot=>shot.shooterId===x.a.id));
+});
+test('ERR: defensive and hold policies do not draw on quiet contacts; surrendered targets remain excluded',()=>{
+ for(const policy of ['return','hold','engage']){
+  const x=holsteredPatrol(quietContact(fixture()));
+  x.a.firePolicy=policy;
+  if(policy==='engage')x.target.surrendered=true;
+  attempt(x,120);
+  assert.equal(x.a.secondarySwitch.active,'holstered',policy);
+  assert.equal(x.s.shots.some(shot=>shot.shooterId===x.a.id),false,policy);
+ }
+});

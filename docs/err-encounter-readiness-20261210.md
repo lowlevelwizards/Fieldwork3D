@@ -27,3 +27,7 @@ LOOK and WATCH select ready, not high ready. Both route through the existing `lo
 ## Follow-up regression reconciliation
 
 Preserve the legacy pistol-only primary-sentinel normalization for old snapshots without shortening explicit timed draw/holster transitions. OD-D reported this compatibility assertion failing on a8aa062; fix restores the original sentinel behavior. D3.16 A/B historical movement/feedback gates still need exact baseline comparison; no assertions relaxed.
+
+## ENGAGE regression follow-up
+
+The live pipeline had two inconsistent policy gates: automatic patrol draw still required defensive incident evidence in ENGAGE, and CHALLENGE reimposed the defensive filter. ENGAGE now follows ordinary visible active-game-contact acquisition through both paths. RETURN FIRE, HOLD, explicit observation sectors, protected-person exclusions, physical actions, timed draw and final shot safety remain unchanged. Added actual-shot regression cases to the existing S7 live pipeline suite. Final CI pending.

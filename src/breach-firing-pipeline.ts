@@ -529,7 +529,7 @@ function fire(s:Session,a:TeamActor,dt:number){
       (a.doorStunUntil??0)<=s.seconds&&shieldAllowsTask(a.shieldState,'sidearm')&&
       (!switchOrder||['move','look','wait','sync'].includes(switchOrder.kind)||switchOrder.interaction==='challenge-suspect');
     const incident=canDraw&&enemies(s).some(e=>activeCombatant(e)&&
-      inSight(a,e,s)&&defensiveContactEvidence(s.seconds,a,e));
+      inSight(a,e,s)&&(a.firePolicy==='engage'||defensiveContactEvidence(s.seconds,a,e)));
     if(incident){
       const request=requestSecondarySwitch(a.secondarySwitch,'secondary',a.equipment?.secondary,true,false);
       if(request.accepted)a.secondarySwitch=advanceSecondarySwitch(request.state,dt,a.equipment?.secondary,true,false);
@@ -660,11 +660,13 @@ function fire(s:Session,a:TeamActor,dt:number){
     const sectorAllowed=attention===null||Math.abs(angleDifference(attention,angle(a.p,enemy.p)))<.65;
     if(!sectorAllowed&&!defensive&&!challenging)continue;
     if(!inSight(a,enemy,s))continue;
-    if((defensive||challenging)&&!confirmedPermission(enemy))continue;
+    // ENGAGE explicitly opts into ordinary simulated contact engagement.
+    // Only defensive policy (or legacy non-ENGAGE challenge) needs incident evidence.
+    if((defensive||challenging&&a.firePolicy!=='engage')&&!confirmedPermission(enemy))continue;
     visible.push(enemy);
   }
-  // A spoken order retains presentation ownership unless there is recent
-  // combat evidence. It no longer masks a confirmed active incident.
+  // A spoken order retains presentation ownership without an eligible contact.
+  // It cannot reimpose RETURN FIRE on an explicitly ENGAGE operator.
   if(challenging&&!visible.length){
     a.targetId=null;settlePassiveAim(a,dt);settlePassiveBearing(a,dt);return;
   }
