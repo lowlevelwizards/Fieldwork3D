@@ -5,7 +5,7 @@ export type CatalogFilter='available'|'upcoming'|'owned';
 export type CampaignCatalogItem={
  id:string;name:string;category:string;asset?:string;stock:number;issued:number;
  authorized:boolean;unlock:number|null;price:string;reason:string;enabled:boolean;
- purchase:()=>void;
+ purchase:()=>void;confirmInHandler?:boolean;
 };
 export function filterCampaignCatalog(items:readonly CampaignCatalogItem[],filter:CatalogFilter,query='',category='all'){
  const term=query.trim().toLowerCase();
@@ -47,7 +47,8 @@ export function createCampaignVisualCatalog(items:readonly CampaignCatalogItem[]
   detail.append(heading,node('p','campaign-note',item.stock+' in HQ · '+item.issued+' issued'),node('p','campaign-note',item.reason));
   if(item.authorized){const buy=button('Purchase · '+item.price,async()=>{
    if(!item.enabled)return;
-   if(await confirmFieldworkAction({title:'Purchase '+item.name+'?',message:item.price+' · Added to HQ inventory.',confirmLabel:'PURCHASE'})&&root.isConnected&&state.selected===item.id)item.purchase();
+   if(!item.confirmInHandler&&!await confirmFieldworkAction({title:'Purchase '+item.name+'?',message:item.price+' · Added to HQ inventory.',confirmLabel:'PURCHASE'}))return;
+   if(root.isConnected&&state.selected===item.id)item.purchase();
   },'campaign-primary');buy.disabled=!item.enabled;buy.setAttribute('aria-label','Purchase '+item.name+' · '+item.price);detail.append(buy);}
  }
  function draw(){
