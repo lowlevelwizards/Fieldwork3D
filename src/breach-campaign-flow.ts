@@ -25,7 +25,7 @@ import {resolveOperation,tacticalSlotOperator,campaignSquadPresent,type Campaign
   from './campaign-state.ts';
 import {newCampaign,acceptContract,purchaseAmmo,purchaseMedical,purchaseFlash,
  purchaseFieldStock,purchaseUtilityStock,
-  resupplyOperator,resupplyMedicalOperator,treatOperator,standDownCampaignDay,hireRecruit,
+  resupplyOperator,resupplyMedicalOperator,treatOperator,standDownCampaignDay,hireRecruit,recruitAndAssignDeploymentMember,
   assignOperatorToSlot,removeDeploymentMember,buyCatalogWeapon,equipCampaignCatalogWeapon,purchaseAndEquipCatalogWeapon,repairCampaignArmor,
   serviceCampaignWeapon,serviceCampaignShield,equipCampaignShield,equipCampaignNightVision,equipCampaignGear,equipCampaignCarryGear,equipCampaignFieldInventory,equipCampaignPreGoFieldInventory,copyCampaignFieldInventory,equipCampaignOwnedPreset,
   equipCampaignWeaponFamilyPart,equipCampaignWeaponAttachment,
@@ -473,6 +473,7 @@ const campaignScreen=new CampaignScreen({
   applyVisibleCampaignAction(c=>treatOperator(c,id),'Treatment completed · recovery time reduced');
  },
  recruit:()=>applyVisibleCampaignAction(hireRecruit,'New operator joined the roster'),
+ recruitAndAssign:()=>applyVisibleCampaignAction(recruitAndAssignDeploymentMember,'New operator recruited and assigned to deployment'),
  assignSlot:(slot,id)=>applyVisibleCampaignAction(
   c=>assignOperatorToSlot(c,slot,id),'Deployment squad updated'),
  removeDeploymentMember:id=>applyVisibleCampaignAction(c=>removeDeploymentMember(c,id),'Operator returned to reserve'),
