@@ -29,9 +29,20 @@ try{
    await progression.waitFor({timeout:45000});
    assert.match(await progression.innerText(),/Patrol/);
    assert.match(await progression.innerText(),/NEXT UNLOCK/);
+   const initial=await page.locator('.campaign-shell').evaluate(el=>({panels:[...el.querySelectorAll('[role=tabpanel][id^=campaign-panel-]')].filter(p=>p.childElementCount).length,inspectors:el.querySelectorAll('.campaign-person').length}));
+   assert.deepEqual(initial,{panels:1,inspectors:0});
+   await page.locator('.campaign-shell').evaluate(el=>el.setAttribute('data-shell-witness','retained'));
+   await page.locator('#campaign-tab-logistics').evaluate(el=>el.setAttribute('data-tab-witness','retained'));
    await page.screenshot({path:out+'/cp-patrol-'+name+'.png',animations:'disabled'});
    await page.locator('#campaign-tab-personnel').click();
    await page.locator('.campaign-quick-kit').first().waitFor();
+   assert.equal(await page.locator('.campaign-person').count(),1);
+   const firstOperator=await page.locator('.campaign-person').getAttribute('data-operator-id');
+   await page.locator('#campaign-panel-personnel .campaign-uxr-slot-main').nth(1).click();
+   assert.equal(await page.locator('.campaign-person').count(),1);
+   assert.notEqual(await page.locator('.campaign-person').getAttribute('data-operator-id'),firstOperator);
+   await page.locator('#campaign-panel-personnel .campaign-uxr-slot-main').first().click();
+   assert.equal(await page.locator('.campaign-person').getAttribute('data-operator-id'),firstOperator);
    assert.match(await page.locator('.campaign-quick-kit').first().innerText(),/No long gun/);
    assert.match(await page.locator('.campaign-quick-kit').first().innerText(),/SERVICE PISTOL/);
    const inspector=page.locator('.campaign-person:visible .campaign-section-switcher').first();
@@ -93,6 +104,9 @@ try{
    await page.screenshot({path:out+'/cp-patrol-armory-'+name+'.png',animations:'disabled'});
    await armory.getByRole('button',{name:'BACK',exact:true}).click();
    await page.locator('#campaign-tab-contracts').click();
+   const filterGeometry=await page.getByRole('group',{name:'Filter assignments'}).locator('button').evaluateAll(els=>els.map(el=>({y:Math.round(el.getBoundingClientRect().top),h:el.getBoundingClientRect().height,w:el.getBoundingClientRect().width})));
+   assert.equal(new Set(filterGeometry.map(x=>x.y)).size,1,'Case filters must share a row');
+   assert.ok(filterGeometry.every(x=>x.h>=44&&x.w>=44),'Case filters need usable touch targets');
    await page.getByRole('button',{name:'Linked',exact:true}).click();
    assert.equal(await page.locator('.campaign-incident-card:visible').count(),0);
    await page.getByRole('button',{name:'All',exact:true}).click();
@@ -129,6 +143,11 @@ try{
    assert.equal(bought.equipmentEconomy.stock['sidearm:glock-g19-gen3'],(saved.equipmentEconomy.stock['sidearm:glock-g19-gen3']??0)+1);
    assert.deepEqual(bought.operators,saved.operators);
    assert.equal(bought.day,saved.day);assert.equal(bought.history.length,saved.history.length);
+   assert.equal(await page.locator('.campaign-shell').getAttribute('data-shell-witness'),'retained');
+   assert.equal(await page.locator('#campaign-tab-logistics').getAttribute('data-tab-witness'),'retained');
+   assert.equal(await page.locator('#campaign-panel-personnel').evaluate(el=>el.childElementCount),0,'Stale operator closures must be discarded after transaction');
+   await page.locator('#campaign-tab-personnel').click();
+   assert.equal(await page.locator('.campaign-person').count(),1);
   }finally{await page.close();}
  }
 }finally{await browser?.close();server.kill();}
