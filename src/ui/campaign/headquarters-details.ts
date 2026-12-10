@@ -10,7 +10,7 @@ import type {projectCareerReturn} from './career-return-summary.ts';
 
 export type HeadquartersDetailActions={
  review:(job:Contract)=>void;standDown?:()=>void;
- personnel:(id:string)=>void;rewards:()=>void;record:(id:string)=>void;
+ personnel:(id:string)=>void;rewards:()=>void;record:(id:string)=>void;paint?:()=>void;
 };
 export function createDutyCalendar(c:CampaignState,actions:HeadquartersDetailActions,compact=false,calendar=calendarProjection(c)){
  const time=node('details','campaign-response-calendar');time.dataset.campaignDetail='response-calendar';
@@ -31,7 +31,7 @@ export function createDutyCalendar(c:CampaignState,actions:HeadquartersDetailAct
    }
  };
  let route:ReturnType<typeof focusCampaignDetail>;
- const close=()=>route?route.close():time.open=false;
+ const close=()=>route?.close();
  if(compact)route=focusCampaignDetail(time,'Duty calendar','page',populate);else populate(time);
  return time;
 }
@@ -43,7 +43,7 @@ export function createOperationReturn(c:CampaignState,returned:NonNullable<Retur
  const summary=node('summary','',compact?'':returned.headline+' · '+returned.title+(returned.evidence?' · '+returned.evidence+' EVIDENCE':''));
  if(compact){
   const copy=node('span','cxr-hq-row-copy');
-  copy.append(node('strong','',earned?'New authorization · '+earned:returned.headline),node('small','',returned.title+' · Day '+returned.day+(returned.evidence?' · '+returned.evidence+' evidence':'')));
+  copy.append(node('strong','',returned.headline+' · '+returned.title),node('small','','Day '+returned.day+(returned.evidence?' · '+returned.evidence+' evidence':'')+(earned?' · Unlocked: '+earned:'')));
   summary.append(copy);
   summary.dataset.outcome=returned.headline==='Assignment completed'?'success':'attention';
  }
@@ -105,5 +105,6 @@ export function createOperationReturn(c:CampaignState,returned:NonNullable<Retur
  const closeReturn=()=>route?.close();
  if(compact)route=focusCampaignDetail(detail,'Career developments','page',populate);
  else{populate(detail);route=focusCampaignDetail(detail,'CAREER DEVELOPMENTS');}
+ detail.addEventListener('toggle',()=>{if(detail.open)actions.paint?.();});
  return detail;
 }
