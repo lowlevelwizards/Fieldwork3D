@@ -13,14 +13,7 @@ export type CareerCaseActions=Pick<HeadquartersDetailActions,'review'|'standDown
  record:(id:string)=>void;filter:string;onFilter:(value:string)=>void;
  selected:string|null;
 };
-/** Secondary archives can grow over a long career. Construct only the next
- * batch when requested; no nested page navigation or hidden record DOM. */
-function appendBatches<T>(body:HTMLElement,items:readonly T[],render:(item:T)=>HTMLElement,size=8){
- let count=0;
- const more=button('Show more',()=>draw());
- function draw(){more.remove();const stop=Math.min(items.length,count+size);for(;count<stop;count++)body.append(render(items[count]!));if(count<items.length){more.textContent='Show more · '+(items.length-count)+' remaining';body.append(more);}}
- draw();
-}
+import {appendBatches} from './presentation.ts';
 export function createCareerCases(c:CampaignState,a:CareerCaseActions){
  const root=node('section','campaign-section cxr-cases');
  const head=node('div','cxr-cases-heading');
