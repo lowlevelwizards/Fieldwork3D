@@ -38,7 +38,7 @@ export function createCareerCases(c:CampaignState,a:CareerCaseActions){
     card.dataset.caseId=k.id;card.dataset.urgent=String(p.urgent);card.dataset.selected=String(k.id===a.selected);
     card.setAttribute('aria-label','Review assignment: '+p.title+' · '+p.location);
     const top=node('span','cxr-case-card-top');
-    top.append(node('span','cxr-case-timing',p.status),node('span','cxr-case-risk',p.risk));top.lastElementChild?.setAttribute('data-level',String(k.risk));
+    top.append(node('span','cxr-case-timing',p.timing),node('span','cxr-case-risk',p.risk));top.lastElementChild?.setAttribute('data-level',String(k.risk));
     const title=node('strong','cxr-case-title',p.title);
     const place=node('span','cxr-case-meta');place.append(campaignNavIcon('site'),node('span','',p.location+' · '+p.site+' · '+p.scale));
     const environment=node('span','cxr-case-meta');environment.append(campaignNavIcon('environment'),node('span','',p.conditions));
