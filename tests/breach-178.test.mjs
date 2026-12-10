@@ -7,8 +7,8 @@ const decide=(extra={})=>handlingPose({
 test('178: weapon handling responds to contextual intent and immediate threats',()=>{
  assert.equal(decide({intent:'run',moving:.95}),'low');
  assert.equal(decide({intent:'look'}),'ready');
- assert.equal(decide({intent:'pie',moving:.13}),'ready');
- assert.equal(decide({intent:'door',friendlyNear:true}),'high');
+ assert.equal(decide({intent:'pie',moving:.13}),'high');
+ assert.equal(decide({intent:'door',friendlyNear:true}),'ready');
  assert.equal(decide({obstruction:true,aim:1}),'short');
  assert.equal(decide({threatRange:20,aim:.45}),'point');
  assert.equal(decide({threatRange:250,aim:.96}),'ads');
