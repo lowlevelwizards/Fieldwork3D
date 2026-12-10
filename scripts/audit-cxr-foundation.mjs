@@ -17,9 +17,10 @@ try{
  for(let i=0;i<100;i++){try{if((await fetch(origin+'/index.html')).ok)break;}catch{}await new Promise(r=>setTimeout(r,200));}
  browser=await chromium.launch({headless:true});
  for(const [name,width,height] of [['small',320,568],['phone',390,844],['large',430,932],['landscape',844,390],['tablet',768,1024],['desktop',1440,900]]){
-  for(const fixture of ['start','injured','established','unavailable','accepted','depleted']){
+  for(const fixture of ['start','injured','established','unavailable','accepted','depleted',...(label==='candidate'?['wide-team']:[])]){
    // Full matrix on standard phone; representative additional states elsewhere.
-   if(name!=='phone'&&!['start','established'].includes(fixture))continue;
+   if(fixture==='wide-team'&&!['small','phone','landscape','desktop'].includes(name))continue;
+   if(name!=='phone'&&!['start','established','wide-team'].includes(fixture))continue;
    const page=await browser.newPage({viewport:{width,height}});
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    try{
@@ -32,19 +33,23 @@ try{
      const starter=await import('/src/dispatch-campaign-starter.ts');
      const domain=await import('/src/campaign-state.ts');
      let c=starter.newDispatchPatrolCareer(812);
-     const successes=fixture==='established'?12:fixture==='injured'?1:0;
+     const successes=fixture==='wide-team'?20:fixture==='established'?12:fixture==='injured'?1:0;
      for(let i=0;i<successes;i++){
       const job=c.contracts.find(k=>k.status==='available'&&k.deadline>=c.day);
       if(!job)throw Error('fixture has no assignment');
       c=domain.resolveOperation(domain.acceptContract(c,job.id),{id:'cxr-fixture-'+i,contractId:job.id,day:c.day,outcome:'success',grade:'B',elapsed:70,objective:true,participatingIds:[...c.squadIds],casualties:[],events:[]});
       if(c.history.length!==i+1)throw Error('fixture settlement failed');
      }
-     if(fixture==='established'){
+     if(fixture==='established'||fixture==='wide-team'){
       c={...c,funds:10000};
       while(c.operators.length<8){
        const next=domain.hireRecruit(c);if(next===c||next.operators.length===c.operators.length)break;c=next;
       }
       if(c.operators.length<8)throw Error('established fixture did not recruit eight operators');
+      if(fixture==='wide-team'){
+       for(const o of c.operators.filter(o=>!c.squadIds.includes(o.id)))c=domain.assignOperatorToSlot(c,c.squadIds.length,o.id);
+       if(c.squadIds.length!==8)throw Error('wide-team fixture not fully assigned');
+      }
      }
      if(fixture==='injured'||fixture==='unavailable')c={...c,operators:c.operators.map((o,i)=>i===0||fixture==='unavailable'?{...o,injuries:1,recoveryDays:8,aftercare:undefined}:o)};
      if(fixture==='depleted')c={...c,supplies:{...c.supplies,ammo:0,medical:0,flash:0,wedges:0}};
@@ -112,7 +117,22 @@ try{
      },{tab,t});
      timings.push({pass,...measure});
      assert.ok(measure.overflow<=3,name+' '+fixture+' '+tab+' overflow');
-     if(pass===0&&['start','injured','established'].includes(fixture))await page.screenshot({path:out+'/'+name+'-'+fixture+'-'+tab+'.png',animations:'disabled'});
+     if(pass===0&&label==='candidate'&&tab==='personnel'&&await page.locator('.cxr-team').count()){
+      const team=page.locator('.cxr-team');
+      assert.equal(await team.locator('.campaign-person').count(),1);
+      assert.equal(await team.locator('.campaign-person-expand,.campaign-person-visual-detail,.campaign-continuity').count(),0);
+      assert.equal(await team.locator('.cxr-team-identity .campaign-selected-model').count(),1);
+      const slots=await team.locator('.cxr-team-tiles .campaign-uxr-slot-main').evaluateAll(els=>els.map(el=>({width:el.getBoundingClientRect().width,height:el.getBoundingClientRect().height})));
+      assert.ok(slots.every(s=>s.width>=44&&s.height>=44),name+' roster touch targets');
+      if(fixture==='wide-team')assert.equal(slots.length,8);
+      if(fixture==='injured'||fixture==='unavailable'){
+       assert.equal(await team.locator('.campaign-inspector-personnel').count(),1);
+       assert.equal(await team.locator('.campaign-inspector-loadout').count(),0,'Unavailable operator starts with recovery, no eager gear');
+       assert.equal(await team.locator('.cxr-team-timeline').count(),1);
+      }
+      if(fixture==='accepted')assert.equal(await team.locator('.cxr-team-change:not(:disabled)').count(),0);
+     }
+     if(pass===0&&['start','injured','established','wide-team'].includes(fixture))await page.screenshot({path:out+'/'+name+'-'+fixture+'-'+tab+'.png',animations:'disabled'});
     }
     const instrumentation=await page.evaluate(async()=>{
      let samples=[];try{samples=(await import('/src/ui/campaign/workspace-lifecycle.ts')).campaignPerformanceSamples();}catch{}
