@@ -1,6 +1,6 @@
 import type {CampaignState} from '../../campaign-state.ts';
 import {campaignIntelBalance} from '../../campaign-state.ts';
-import {calendarProjection} from '../../dispatch-response-calendar.ts';
+import {calendarProjection,canReopenResponse} from '../../dispatch-response-calendar.ts';
 import {campaignIncidentView} from '../../dispatch-incident-view.ts';
 import {uiNode as node,uiButton as button} from '../dom-elements.ts';
 import {focusCampaignDetail} from './focused-detail.ts';
@@ -13,6 +13,14 @@ export type CareerCaseActions=Pick<HeadquartersDetailActions,'review'|'standDown
  record:(id:string)=>void;filter:string;onFilter:(value:string)=>void;
  selected:string|null;
 };
+/** Secondary archives can grow over a long career. Construct only the next
+ * batch when requested; no nested page navigation or hidden record DOM. */
+function appendBatches<T>(body:HTMLElement,items:readonly T[],render:(item:T)=>HTMLElement,size=8){
+ let count=0;
+ const more=button('Show more',()=>draw());
+ function draw(){more.remove();const stop=Math.min(items.length,count+size);for(;count<stop;count++)body.append(render(items[count]!));if(count<items.length){more.textContent='Show more · '+(items.length-count)+' remaining';body.append(more);}}
+ draw();
+}
 export function createCareerCases(c:CampaignState,a:CareerCaseActions){
  const root=node('section','campaign-section cxr-cases');
  const head=node('div','cxr-cases-heading');
@@ -62,7 +70,7 @@ export function createCareerCases(c:CampaignState,a:CareerCaseActions){
  const route=focusCampaignDetail(investigations,'Investigations','page',body=>{
   const groups=projectRevealedInvestigations(c);
   if(!groups.length){body.append(node('p','campaign-note','No revealed links yet. Related responses appear here when campaign evidence or completed objectives reveal them.'));return;}
-  for(const g of groups){
+  appendBatches(body,groups,g=>{
    const chain=node('section','cxr-investigation-chain');
    chain.append(node('h3','',g.label),node('small','campaign-note',g.nodes.length+' revealed responses'));
    for(const n of g.nodes){
@@ -80,8 +88,8 @@ export function createCareerCases(c:CampaignState,a:CareerCaseActions){
     if(n.reopen&&a.reopen)entry.append(button('Reopen planned follow-up',()=>{route?.close();a.reopen?.(n.id);}));
     chain.append(entry);
    }
-   body.append(chain);
-  }
+   return chain;
+  },4);
  });
  root.append(investigations);
  const archive=node('details','cxr-case-archive');archive.dataset.campaignDetail='closed-responses';
@@ -89,14 +97,15 @@ export function createCareerCases(c:CampaignState,a:CareerCaseActions){
  archive.append(node('summary','','Closed responses · '+closed.length));
  const archiveRoute=focusCampaignDetail(archive,'Closed responses','page',body=>{
   if(!closed.length)body.append(node('p','campaign-note','No closed responses.'));
-  for(const k of closed){
+  appendBatches(body,closed,k=>{
    const row=node('div','cxr-investigation-node');
    row.append(node('strong','',campaignIncidentView(c,k).title),node('small','campaign-note',caseStatus(c,k)+' · Due day '+k.deadline));
    const report=c.history.find(r=>r.contractId===k.id);
    if(report)row.append(button('View operation record',()=>{archiveRoute?.close();a.record(report.id);}));
    else if(k.responseClosure)row.append(node('p','campaign-note','No field outcome recorded.'));
-   body.append(row);
-  }
+   if(!report&&a.reopen&&canReopenResponse(c,k))row.append(button('Reopen planned follow-up',()=>{archiveRoute?.close();a.reopen?.(k.id);}));
+   return row;
+  },12);
  });
  root.append(archive);
  root.append(createDutyCalendar(c,{review:a.review,standDown:a.standDown,personnel:()=>a.team(),rewards:a.supply,record:a.record},true));
