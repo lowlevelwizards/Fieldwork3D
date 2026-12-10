@@ -76,3 +76,39 @@ test('patrol weapon control owns one quick slot and reload stays in MORE once dr
  assert.equal(rifle.find(x=>x.id==='ctxReload')?.group,'state');
  assert.equal(rifle.find(x=>x.id==='ctxSwitchWeapon')?.group,'advanced');
 });
+
+import {createOperatorRig,poseOperator} from '../src/breach-operator-rig.ts';
+import {labContactPose} from '../src/operator-lab-contact-tracks.ts';
+import {neutralMannequinWrist} from '../src/operator-mannequin-pose.ts';
+const armPose=arm=>[arm.upper.position,arm.lower.position,arm.hand.position].map(v=>v.clone());
+function sameArm(actual,expected,label){
+ armPose(actual).forEach((v,i)=>assert.ok(v.distanceTo(expected[i])<1e-5,label+' segment '+i));
+}
+test('unarmed and holstered operators keep relaxed anatomical arms under wall compression',()=>{
+ const {loadout,wardrobe}=prepareDispatchPatrolKit('wall-rest');
+ const rig=createOperatorRig('wall-rest','blue',true);
+ const base={x:0,z:0,heading:0,velocity:0,seconds:1,stride:0,posture:'stand',
+  injury:0,weapon:'carbine',reload:0,reloadDuration:1,
+  lastThrowAt:-100,lastDoorAt:-100,down:false,surrender:false,aiming:false,
+  firing:false,turning:0,deterministic:true,primaryGrounded:true,
+  poseV3Preview:true,wardrobe};
+ const wall={obstruction:true,clearanceBlocked:true,clearanceCarry:'short',
+  shortCompression:1,clearanceRetraction:8,handlingOverride:'short'};
+ try{
+  for(const equipment of [loadout,{...loadout,secondary:undefined}]){
+   const p={...base,equipment,secondarySwitch:initialSecondarySwitch(false,true)};
+   poseOperator(rig,{...p,handlingOverride:'ready'},0);
+   const rest=rig.arms.map(armPose);
+   for(const [i,side] of [-1,1].entries()){
+    assert.ok(rig.arms[i].hand.position.distanceTo(neutralMannequinWrist(side))<1e-5);
+   }
+   poseOperator(rig,{...p,...wall},0);
+   rig.arms.forEach((a,i)=>sameArm(a,rest[i],'wall'));
+   poseOperator(rig,{...p,...wall,physicalContact:labContactPose('pre-open-handle',1)},0);
+   sameArm(rig.arms[1],rest[1],'contact free firing hand');
+   assert.ok(rig.arms[0].hand.position.distanceTo(rest[0][2])>1,'support wrist follows real contact');
+   poseOperator(rig,{...p,...wall,seconds:3,physicalContact:labContactPose('pre-open-cancel',3)},0);
+   rig.arms.forEach((a,i)=>sameArm(a,rest[i],'contact released'));
+  }
+ }finally{rig.dispose();}
+});

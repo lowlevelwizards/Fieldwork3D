@@ -1266,6 +1266,9 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const hasSuspension=hasIssuedPrimary(p.equipment)&&slingKind!=='none'&&!!measuredSeats?.supported.includes(slingKind);
   const switchPose=sampleSecondaryRetention(p.secondarySwitch?.fraction??0,hasSuspension);
   const switchingSlung=hasSuspension&&switchPose.retention>0;
+  // Grounded or unissued primaries and a stowed pistol cannot own wrists.
+  const noHeldFirearm=(p.primaryGrounded||!hasIssuedPrimary(p.equipment))&&
+    (!p.equipment?.secondary?.weapon||switchPose.pistol<=.08);
   // Retained primary remains visible while the sidearm is drawn.
   heldWeapon.visible=hasIssuedPrimary(p.equipment)&&!p.primaryGrounded&&((!p.down&&!p.surrender)||downProgress<.30)&&
     (switchingSlung||(p.secondarySwitch?.fraction??0)<.50);
@@ -1455,7 +1458,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       if(!anchor&&gripWeight<=0)frame.chest.position.x=lean;
       fullDoorContact=local.sub(P(lean,0,0)).clone();
     }
-    leftGrip.copy(fit.support).lerp(fullDoorContact,reach);
+    leftGrip.copy(noHeldFirearm&&!p.unarmedPreview?neutralMannequinWrist(-1):fit.support)
+      .lerp(fullDoorContact,reach);
     if(p.lockpickActive){
       const phase=(p.lockpickProgress??0)*Math.PI*20;
       leftGrip.x+=Math.sin(phase)*.72*reach;
@@ -1643,10 +1647,16 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       shoulders:[shoulderFor(0),shoulderFor(1)],
       armorPush:equipmentStockPush(p.equipment),visual:!!p.poseV3Preview,cohesive:cohesiveGrip||consolidated}):null;
   const authoredWarnings:string[]=[];
-  const holsteredIdle=!hasIssuedPrimary(p.equipment)&&!!p.equipment?.secondary?.weapon&&
-    switchPose.pistol<=.08&&!p.down&&!p.surrender&&!p.firing&&!shieldHeld&&!treatmentActive&&
-    !equipmentActive&&!doorActive&&!throwActive&&!reloadActive&&!physicalContact&&
-    !transportContact&&!loaded&&!p.transportCarrier&&!p.studioGesture&&!p.civilianGesture;
+  // A wall/door/teammate contact may own the support hand, not both arms.
+  // Keep genuinely unoccupied hands on the relaxed anatomical rest pose,
+  // independent of the invisible primary's SHORT/obstruction fit.
+  const freeSupportContact=!!fullDoorContact&&reaching;
+  const freeHandsIdle=noHeldFirearm&&!p.unarmedPreview&&!retention&&
+    !p.down&&!p.surrender&&!p.firing&&!shieldHeld&&!treatmentActive&&
+    !equipmentActive&&!throwActive&&!reloadActive&&!p.secondaryReload&&
+    !transportContact&&!loaded&&!p.transportCarrier&&!p.studioGesture&&!p.civilianGesture&&
+    !kick&&!bash.active&&contactReach<=.001&&(!reaching||freeSupportContact)&&
+    (!doorActive||freeSupportContact);
   const restraintActive=equipmentActive&&p.equipmentInteraction?.item==='zip-tie';
   const restraintContact=restraintActive&&p.restraintPoint?
     frame.chest.worldToLocal(P(p.restraintPoint.x,p.restraintPoint.height,p.restraintPoint.y)):null;
@@ -1715,7 +1725,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       palm.quaternion.setFromUnitVectors(P(1,0,0),solved.effector.clone().sub(solved.joint).normalize());
       continue;
     }
-    if(holsteredIdle){
+    if(freeHandsIdle&&(i===1||!freeSupportContact)){
       const side=sign as -1|1;
       const base=i===0?ANATOMY.shoulderLeft:ANATOMY.shoulderRight;
       const shoulder=P(base.x,base.y,base.z);
@@ -1834,8 +1844,9 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
         solved.effector.distanceTo(i===0?fit.support:fit.primary));
       continue;
     }
-    const shoulder=shoulderFor(i);
-    const sourceArm=authoredLabSwitch?
+    const freeContactArm=freeHandsIdle&&i===0&&freeSupportContact;
+    const shoulder=freeContactArm?P(ANATOMY.shoulderLeft.x,ANATOMY.shoulderLeft.y,ANATOMY.shoulderLeft.z):shoulderFor(i);
+    const sourceArm=authoredLabSwitch&&!freeContactArm?
       activeTransition?.authoredArms?.[i]:undefined;
     const grip=i===0?leftGrip:rightGrip;
     let desired:THREE.Vector3;
@@ -1872,7 +1883,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       else if(i===1)desired=leftGrip.clone().add(P(-1,0,3.2));
       else desired=leftGrip.clone();
     }
-    if(p.primaryGrounded&&!p.down&&!p.surrender&&!treatmentActive&&!equipmentActive&&!doorActive&&!throwActive){
+    if(p.primaryGrounded&&!freeContactArm&&!p.down&&!p.surrender&&!treatmentActive&&!equipmentActive&&!doorActive&&!throwActive){
       desired=P(3,-8.6,sign*9);
     }
     if(transportContact&&p.transportContact&&!p.down&&!p.surrender){
@@ -1894,7 +1905,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     }else if(i===0&&contactReach>.001){
       desired.lerp(shoulder.clone().add(P(11,-3,-2)),contactReach);
     }
-    if(carryTransitionActive&&carryTransitionHands&&!(i===0&&reaching)&&!(authoredOwner&&referenceAim&&!releaseLeft&&!releaseRight))
+    if(!freeContactArm&&carryTransitionActive&&carryTransitionHands&&!(i===0&&reaching)&&!(authoredOwner&&referenceAim&&!releaseLeft&&!releaseRight))
       desired.copy(carryTransitionHands[i]).lerp(
         desired,carryTransitionAlpha);
     // At phase zero reproduce the *exact* displayed source anatomy.
@@ -2056,7 +2067,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       wanted.y-=interactionCandidate.elbowDrop;
       wanted.z+=sign*interactionCandidate.elbowOutward;
     }
-    const armFit=authoredOwner&&!referenceAim&&!retention&&!secondaryTarget&&!reaching?{solution:solveTwoBone(shoulder,desired,10,10,wanted,ARM_LIMITS),dynamic:null}:solveUnifiedFallbackArm({
+    const armFit=freeContactArm?{solution:solveTwoBone(shoulder,wrist,10,10,P(3,-8,sign*3),ARM_LIMITS),dynamic:null}:authoredOwner&&!referenceAim&&!retention&&!secondaryTarget&&!reaching?{solution:solveTwoBone(shoulder,desired,10,10,wanted,ARM_LIMITS),dynamic:null}:solveUnifiedFallbackArm({
       shoulder,wrist,desired,preferredPole:wanted,
       previousBend:sourceArm?.bend??arm.bend,
       side:sign as -1|1,
@@ -2108,7 +2119,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     setOperatorArmSegments(scratch,i as 0|1,
       shoulder,solved.joint,solved.effector,scratch.sides[i]);
     setOperatorHandPose(scratch,i as 0|1,solved.effector,
-      p.unarmedPreview||p.surrender?0:clamp(fit.rotation.y,-1,1));
+      p.unarmedPreview||p.surrender||freeContactArm?0:clamp(fit.rotation.y,-1,1));
     if(runtimeContacts&&authoredOwner&&!retention&&!secondaryTarget&&!reaching){const idx=i as 0|1,angles=i===0?runtimeContacts.supportRotation:runtimeContacts.firingRotation;const q=new THREE.Quaternion().setFromEuler(fit.rotation).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(...angles.map(THREE.MathUtils.degToRad) as [number,number,number],'XYZ')));operatorHandTransform(scratch,idx).quaternion.copy(q);operatorHandEuler(scratch,idx).setFromQuaternion(q);}
     // The top shoulder surface is upward-facing, unlike a door handle:
     // settle the palm over it after the one authoritative wrist solve.
