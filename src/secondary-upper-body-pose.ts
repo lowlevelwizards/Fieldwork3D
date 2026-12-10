@@ -68,11 +68,11 @@ export function secondaryUpperBodyTargets(input:Readonly<{
 }>):SecondaryPoseTarget{
  const weight=smooth((clamp(input.fraction)-.08)/.78);
  const ads=smooth(input.aim)*(input.moving ? .88 : 1);
- // Live sidearms retain their established shot-authoritative arm targets.
- // Only explicit Lab stances get the enlarged and more legible geometry.
+ // Live readiness and ADS use the shared shot-authoritative hand targets.
+ // Keep the wrists forward and elevated without exceeding the arm budget.
  const laboratory=input.stance!==undefined;
  const baseReady:Anchor3=laboratory?
-  {x:10.0,y:.65,z:3.2}:{x:8.2,y:-3.0,z:3.3};
+  {x:10.0,y:.65,z:3.2}:{x:10.8,y:.1,z:3.3};
  const stanceReady:Anchor3=input.stance==='high'?
   // High ready stays elevated but clear of the chin and face.
   {x:11.8,y:3.65,z:3.1}:input.stance==='low'?
@@ -81,20 +81,20 @@ export function secondaryUpperBodyTargets(input:Readonly<{
  const ready=blend(baseReady,stanceReady,
   clamp(input.stanceBlend??1));
  const extended:Anchor3=laboratory?
-  {x:17.4,y:6.1,z:2.55}:{x:13.4,y:-.25,z:2.0};
+  {x:17.4,y:6.1,z:2.55}:{x:16.0,y:3.2,z:2.55};
  const retention:Anchor3=laboratory?
   LAB_CLOSE_RETENTION.firing:{x:5.7,y:-5.7,z:4.9};
  const firing=input.obstructed||input.stance==='retention'?retention:
   blend(ready,extended,ads);
  const supportBase:Anchor3=laboratory?
-  {x:9.4,y:.15,z:1.1}:{x:6.9,y:-3.7,z:.6};
+  {x:9.4,y:.15,z:1.1}:{x:9.7,y:-.5,z:1.0};
  const supportStance:Anchor3=input.stance==='high'?
   {x:10.7,y:3.25,z:1.15}:input.stance==='low'?
   {x:9.4,y:-4.3,z:1.1}:supportBase;
  const supportReady=blend(supportBase,supportStance,
   clamp(input.stanceBlend??1));
  const supportAim:Anchor3=laboratory?
-  {x:16.9,y:5.7,z:.85}:{x:12.0,y:-.75,z:.25};
+  {x:16.9,y:5.7,z:.85}:{x:14.9,y:2.6,z:.85};
  let support=input.obstructed||input.stance==='retention'?
   // Support palm retracts independently to guard the chest, not over the
   // firing hand in a cramped pseudo-rifle short-stock hold.
