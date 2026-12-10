@@ -12,7 +12,7 @@ import {createCareerHeadquarters,type HeadquartersActions} from './ui/campaign/h
 import {createDutyCalendar,createOperationReturn} from './ui/campaign/headquarters-details.ts';
 import {CAREER_CASE_BANDS} from './dispatch-career-case-band.ts';
 import {secondaryRoundTotal} from './secondary-equipment.ts';
-import {calendarProjection,responseScheduleLabel,responsePriority,responseTiming,responseIsDeferred} from './dispatch-response-calendar.ts';
+import {responseScheduleLabel,responsePriority,responseIsDeferred} from './dispatch-response-calendar.ts';
 import {personnelReadiness,canDeployPersonnel,readinessLabel,followUpAvailable,rosterCapacity,campaignDeploymentCapacity} from './campaign-personnel-readiness.ts';
 import {gearOfferings} from './campaign-gear-economy.ts';
 import {memberCarriedPayload} from './equipment-carried-burden.ts';
