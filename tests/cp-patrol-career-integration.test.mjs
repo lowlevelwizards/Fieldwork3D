@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {newDispatchPatrolCareer,newDispatchPilotCampaign} from '../src/dispatch-campaign-starter.ts';
+import {readCampaign,acceptContract,resolveOperation,hireRecruit,campaignRecruitBlock,restoreDispatchReadiness,quoteCampaignSupplyPurchase} from '../src/campaign-state.ts';
+import {weaponOwnershipIssues} from '../src/equipment-weapon-ownership.ts';
+import {applyCampaignRosterToSession} from '../src/breach-campaign-deployment.ts';
+import {newSession} from '../src/breach-game.ts';
+import {team} from '../src/breach-session-selectors.ts';
+test('CP1 explicit patrol creation, save and ownership are pistol-only',()=>{
+ const c=newDispatchPatrolCareer(812);
+ assert.equal(c.operators.length,2);assert.equal(c.squadIds.length,2);assert.equal(c.funds,300);
+ assert.deepEqual(c.inventory.serializedWeapons,[]);assert.deepEqual(weaponOwnershipIssues(c),[]);
+ assert.ok(c.operators.every(o=>o.loadout.slots.primary==='primary-none'&&o.weaponSerialId===null&&o.magazine===0&&o.reserve===0&&o.loadedMagazineId===''));
+ const loaded=readCampaign(JSON.stringify(c));assert.ok(loaded);assert.deepEqual(loaded.inventory.serializedWeapons,[]);
+ assert.ok(loaded.operators.every(o=>o.loadout.slots.primary==='primary-none'));
+ assert.equal(quoteCampaignSupplyPurchase(c,'flash').ok,false);
+ const ready=restoreDispatchReadiness(c);assert.equal(ready.supplies.flash,0);assert.ok(ready.operators.every(o=>o.reserve===0));
+ const s=newSession();applyCampaignRosterToSession(s,c);assert.equal(team(s)[0].equipment.slots.primary,'primary-none');
+ assert.equal(team(s)[0].secondarySwitch.active,'secondary');assert.equal(team(s)[0].weaponConfiguration,undefined);
+ assert.equal(newDispatchPilotCampaign(812).operators.length,4);
+});
+test('CP2 recruitment expansion issues only standard patrol equipment',()=>{
+ const c=newDispatchPatrolCareer(812);assert.match(campaignRecruitBlock(c),/Roster full/);
+ const enhanced={...c,funds:500,dispatchDepartment:{...c.dispatchDepartment,responses:3,successful:3}};
+ const hired=hireRecruit(enhanced);assert.equal(hired.operators.length,3);assert.equal(hired.funds,50);
+ assert.equal(hired.operators.at(-1).loadout.slots.primary,'primary-none');assert.deepEqual(hired.inventory.serializedWeapons,[]);
+});
+test('CP1 settlement preserves the absence and advances milestone ledger',()=>{
+ const c=newDispatchPatrolCareer(812),job=c.contracts.find(k=>k.status==='available'),active=acceptContract(c,job.id);
+ const report={id:'patrol-first',contractId:job.id,day:c.day,outcome:'success',grade:'B',elapsed:30,objective:true,participatingIds:c.squadIds,casualties:[],events:[]};
+ const settled=resolveOperation(active,report);assert.equal(settled.dispatchDepartment.successful,1);
+ assert.ok(settled.operators.every(o=>o.loadout.slots.primary==='primary-none'&&o.magazine===0&&o.reserve===0));
+ assert.deepEqual(settled.inventory.serializedWeapons,[]);assert.ok(readCampaign(JSON.stringify(settled)));
+});

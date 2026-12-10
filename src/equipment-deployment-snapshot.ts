@@ -51,6 +51,7 @@ export type DeploymentInventorySnapshot={
  */
 export function captureDeploymentInventory(
  source:DeploymentInventorySource):DeploymentInventorySnapshot{
+ if(!hasIssuedPrimary(source.loadout))throw Error('Use explicit pistol-only deployment issue');
  let equipment=readEquipmentLoadout(source.loadout,source.weapon,source.id,source.carryMode);
  const config=structuredClone(resolveCatalogConfiguration(source.weaponConfiguration,source.weapon,starterWeaponPreset(source.id)));
  const fitted=fitMagazineInventory(source.id,source.weapon,config,

@@ -5,7 +5,7 @@ import type {CampaignState,CampaignOperator} from './campaign-state.ts';
 import {mayChooseCampaignContent} from './dispatch-campaign-eligibility.ts';
 import {initialSecondaryEquipment,emptySecondaryEquipment,secondaryRoundTotal,SECONDARY_CAPACITY,placeSecondaryMagazines,type SecondaryEquipment} from './secondary-equipment.ts';
 import {isGlockAppearanceId,type GlockAppearanceId} from './weapons/geometry/glock-family-silhouettes.ts';
-import {secondaryCarrierSpace} from './equipment-loadouts.ts';
+import {secondaryCarrierSpace,hasIssuedPrimary} from './equipment-loadouts.ts';
 import {quoteUnifiedPreparation} from './equipment-unified-preparation.ts';
 import {stageMagazines,secondaryCarryClaim} from './equipment-magazine-placement.ts';
 import {fieldCarryReport,initialFieldInventory} from './equipment-field-inventory.ts';
@@ -34,12 +34,12 @@ function fit(op:CampaignOperator,mode:Mode):CampaignOperator|null{
   {...op,loadout:kit,magazines}:null;
 }
 export function primaryAmmoTarget(o:CampaignOperator):number{
- return liveMagazineCapacity(o.weapon,o.weaponConfiguration)+standardReserveRounds(o.weapon,o.weaponConfiguration);
+ return hasIssuedPrimary(o.loadout)?liveMagazineCapacity(o.weapon,o.weaponConfiguration)+standardReserveRounds(o.weapon,o.weaponConfiguration):0;
 }
 /** Return loose rounds to the existing generic HQ ammunition pool or issue
  * exactly the requested delta; the loaded magazine is filled first. */
 export function setCampaignPrimaryRounds(c:CampaignState,id:string,total:number,mode?:'unified'):CampaignState{
- const o=member(c,id);if(!o||!Number.isSafeInteger(total)||total<0)return c;
+ const o=member(c,id);if(!o||!hasIssuedPrimary(o.loadout)||!Number.isSafeInteger(total)||total<0)return c;
  const previous=o.magazine+o.reserve;
  if(total===previous||total>Math.max(previous,primaryAmmoTarget(o))||total-previous>c.supplies.ammo)return c;
  const magazine=Math.min(total,liveMagazineCapacity(o.weapon,o.weaponConfiguration));
@@ -64,7 +64,7 @@ export function setCampaignPrimaryRounds(c:CampaignState,id:string,total:number,
  * Dispatch model choices use the authored secondary-model eligibility policy.
  * Changing a model returns existing rounds and issues only stock-backed rounds. */
 export function equipCampaignSecondary(c:CampaignState,id:string,model:GlockAppearanceId|null,mode?:'unified'):CampaignState{
- const o=member(c,id);if(!o||model!==null&&(!isGlockAppearanceId(model)||!mayChooseCampaignContent(c,'secondary-model',model)))return c;
+ const o=member(c,id);if(!o||model===null&&!hasIssuedPrimary(o.loadout)||model!==null&&(!isGlockAppearanceId(model)||!mayChooseCampaignContent(c,'secondary-model',model)))return c;
  const before=o.loadout.secondary??emptySecondaryEquipment();
  if(before.weapon===model)return c;
  if(model&&o.loadout.slots.belt==='belt-none')return c;

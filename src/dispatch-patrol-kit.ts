@@ -1,3 +1,5 @@
+import type {CampaignOperator} from './campaign-state.ts';
+import {initialWeaponConfiguration} from './equipment-weapon-assemblies.ts';
 /** CP1 preparation-only patrol issue; no primary class, config, serial or ammo.
  * Not connected to CampaignOperator until its runtime contract accepts absence. */
 import {resolveFactionReference,referenceLookForKit} from './faction-reference-resolver.ts';
@@ -20,4 +22,15 @@ export function prepareDispatchPatrolKit(owner:string,current?:WardrobeOptions){
  const wardrobe=referenceLookForKit(DISPATCH_PATROL_START.referenceId,loadout,current).wardrobe;
  return {primary:null,loadout,wardrobe,armorCondition:initialArmorIntegrity(loadout),
   medicalSupplies:kitMedicalSupplies(loadout)} as const;
+}
+
+/** No serialized firearm or primary ammo is issued. The existing non-null
+ * legacy weapon/config fields carry only a class discriminator and factory
+ * defaults until the old editor API migrates; loadout.primary is authority. */
+export function issueDispatchPatrolOperator(operator:CampaignOperator):CampaignOperator{
+ const kit=prepareDispatchPatrolKit(operator.id,operator.wardrobe);
+ return {...operator,loadout:kit.loadout,wardrobe:kit.wardrobe,
+  armorCondition:kit.armorCondition,medicalSupplies:kit.medicalSupplies,
+  weaponConfiguration:initialWeaponConfiguration(operator.weapon),weaponSerialId:null,
+  magazine:0,reserve:0,magazines:[],loadedMagazineId:'',fieldRestockLayout:undefined};
 }
