@@ -324,8 +324,12 @@ export function createTacticalHudController(
     writeDomAttribute(quickStates,'aria-label',scopeAria);
     for(const choice of choices){
       const button=quickStates.querySelector<HTMLButtonElement>(
-        'button[data-action="'+choice.id+'"]');
+        choice.id==='ctxReload'||choice.id==='ctxSwitchWeapon'?
+          'button[data-action="ctxReload"],button[data-action="ctxSwitchWeapon"]':
+          'button[data-action="'+choice.id+'"]');
       if(!button)continue;
+      // One mounted weapon-control slot, dispatched by the current semantic action.
+      if(button.dataset.action!==choice.id)button.dataset.action=choice.id;
       const icon=input.iconFor(choice.id,choice.label);
       if(button.dataset.icon!==icon){
         button.querySelector('.ui-icon')?.remove();

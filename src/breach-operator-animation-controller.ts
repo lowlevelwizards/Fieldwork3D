@@ -1643,6 +1643,10 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       shoulders:[shoulderFor(0),shoulderFor(1)],
       armorPush:equipmentStockPush(p.equipment),visual:!!p.poseV3Preview,cohesive:cohesiveGrip||consolidated}):null;
   const authoredWarnings:string[]=[];
+  const holsteredIdle=!hasIssuedPrimary(p.equipment)&&!!p.equipment?.secondary?.weapon&&
+    switchPose.pistol<=.08&&!p.down&&!p.surrender&&!p.firing&&!shieldHeld&&!treatmentActive&&
+    !equipmentActive&&!doorActive&&!throwActive&&!reloadActive&&!physicalContact&&
+    !transportContact&&!loaded&&!p.transportCarrier&&!p.studioGesture&&!p.civilianGesture;
   const restraintActive=equipmentActive&&p.equipmentInteraction?.item==='zip-tie';
   const restraintContact=restraintActive&&p.restraintPoint?
     frame.chest.worldToLocal(P(p.restraintPoint.x,p.restraintPoint.height,p.restraintPoint.y)):null;
@@ -1711,6 +1715,19 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       palm.quaternion.setFromUnitVectors(P(1,0,0),solved.effector.clone().sub(solved.joint).normalize());
       continue;
     }
+    if(holsteredIdle){
+      const side=sign as -1|1;
+      const base=i===0?ANATOMY.shoulderLeft:ANATOMY.shoulderRight;
+      const shoulder=P(base.x,base.y,base.z);
+      const requested=neutralMannequinWrist(side);
+      const solved=solveTwoBone(shoulder,requested,10,10,neutralMannequinElbowPole(side),ARM_LIMITS);
+      arm.bend.copy(solved.bendPlane);arm.outOfReach=!solved.reached;
+      r.elbowSpread[i]=Math.max(0,sign*(solved.joint.z-shoulder.z));
+      setOperatorArmSegments(scratch,i as 0|1,shoulder,solved.joint,solved.effector,scratch.sides[i]);
+      setOperatorHandPose(scratch,i as 0|1,solved.effector,0);
+      operatorHandTransform(scratch,i as 0|1).quaternion.setFromUnitVectors(P(1,0,0),solved.effector.clone().sub(solved.joint).normalize());
+      continue;
+    }
     if(retention&&!transportContact&&!loaded&&!transportStow&&(!liveOneHand||i===1)&&!retainedAction?.[i]&&(!switchingSlung||switchPose.pistol<=.08)){
       const shoulder=shoulderFor(i),requested=(i===0?retention.left:retention.right).clone();
       const gesture=p.studioGesture,gestureHand=i===0&&gesture?studioGestureHand(gesture.kind):null;
@@ -1741,7 +1758,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     if(!transportStow&&secondaryTarget&&secondaryTarget.weight>0){
       let shoulder=shoulderFor(i);
       const actualSource=coupled?.arms??coordinatedDynamic?.arms;
-      const source=!hasIssuedPrimary(p.equipment)?P(3,-8.6,sign*9):
+      const source=!hasIssuedPrimary(p.equipment)?neutralMannequinWrist(sign as -1|1):
         switchingSlung&&retention?(i===0?retention.left:retention.right):
         actualSource?actualSource[i].effector:i===0?fit.support:fit.primary;
       const target=i===0?secondaryTarget.support:secondaryTarget.firing;
