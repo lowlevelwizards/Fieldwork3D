@@ -219,14 +219,13 @@ test('Logistics keeps one-column phones and separates supply and armory on deskt
 
 test('Records expose eight indexed reports and lazily disclose older history',()=>{
  const ui=source('campaign-ui.ts');
- const records=ui.slice(ui.indexOf("const chronicle=node('section','campaign-section campaign-chronicle')"),
-  ui.indexOf('const footer=node(\'div\',\'campaign-footer\')'));
+ const records=source('ui/campaign/legacy-chronicle.ts');
  assert.match(records,/const recentReports=c\.history\.slice\(-8\)\.reverse\(\)/);
  assert.match(records,/const renderOperation=\(report:\(typeof c\.history\)\[number\]\)=>/);
  assert.match(records,/const operationBoard=node\('div','campaign-operation-board campaign-uxr-record-index'\)/);
  assert.match(records,/const record=button\('',\(\)=>inspect\(i\),'campaign-uxr-record-row'\)/);
  assert.match(records,/inspected\.replaceChildren\(renderOperation\(report\)\)/);
- assert.match(records,/this\.selectedRecordId=report\.id/);
+ assert.match(records,/selection\.id=report\.id/);
  assert.match(records,/LATEST '\+recentReports\.length\+' OF '\+c\.history\.length/);
  assert.match(records,/if\(c\.history\.length>recentReports\.length\)/);
  assert.match(records,/const older=node\('details','campaign-operation-more'\)/);
@@ -360,8 +359,7 @@ test('C5 Logistics compact rows respect phone and desktop layout',()=>{
 
 test('C6 Operations preserve visible outcomes and full optional evidence',()=>{
  const ui=source('campaign-ui.ts');
- const records=ui.slice(ui.indexOf("const chronicle=node('section','campaign-section campaign-chronicle')"),
-  ui.indexOf("const footer=node('div','campaign-footer')"));
+ const records=source('ui/campaign/legacy-chronicle.ts');
  assert.match(records,/heading\.append\(identity,node\('span','campaign-operation-outcome'/);
  assert.match(records,/article\.append\(facts\)/);
  assert.match(records,/const recordDetail=node\('details','campaign-operation-detail'\)/);
@@ -392,8 +390,8 @@ test('C7 disclosure labels identify their individual case, weapon and operation'
  assert.match(ui,/caseSummary\.setAttribute\('aria-label','Case information: '\+view\.title/);
  assert.match(ui,/eligibilitySummary\.setAttribute\('aria-label'/);
  assert.match(ui,/for '\+quote\.name/);
- assert.match(ui,/recordSummary\.setAttribute\('aria-label'/);
- assert.match(ui,/\+' · DAY '\+report\.day/);
+ assert.match(source('ui/campaign/legacy-chronicle.ts'),/recordSummary\.setAttribute\('aria-label'/);
+ assert.match(source('ui/campaign/legacy-chronicle.ts'),/\+' · DAY '\+report\.day/);
 });
 
 
@@ -409,9 +407,9 @@ test('C8 UI-only disclosure continuity survives in-place campaign refresh',()=>{
   'campaign-context','more-history','personnel-milestones',
   'service-record','related-cases','closeout-notes',
   'save-utilities','department-profile'
- ])assert.ok(home.includes("dataset.campaignDetail='"+key+"'"),
+ ])assert.ok((home+source('ui/campaign/legacy-chronicle.ts')).includes("dataset.campaignDetail='"+key+"'"),
   'Disclosure missing persistence identity: '+key);
- assert.match(home,/recordDetail\.dataset\.campaignDetail='operation:'\+report\.id/);
+ assert.match(source('ui/campaign/legacy-chronicle.ts'),/recordDetail\.dataset\.campaignDetail='operation:'\+report\.id/);
  assert.match(home,/eligibility\.dataset\.campaignDetail='weapon:'\+quote\.presetId/);
  assert.match(ui,/intelligence\.dataset\.campaignDetail='case:'\+c\.id/);
 });
