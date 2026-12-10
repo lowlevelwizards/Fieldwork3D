@@ -29,7 +29,6 @@ import {uiNode as node,uiButton as button} from './ui/dom-elements.ts';
 import {SQUAD_IDENTIFICATION_COLORS,type CampaignState,type CampaignOperator,type Contract}
  from './campaign-state.ts';
 import type {CampaignSlot} from './campaign-save-slots.ts';
-import type {CampaignCreationDraft} from './campaign-creation.ts';
 import {effectiveCampaignRules} from './campaign-rules.ts';
 import {isDispatchPilot,mayChooseCampaignContent}
  from './dispatch-campaign-eligibility.ts';
@@ -45,8 +44,7 @@ import {initialDispatchDepartment,dispatchStandingTier}
  from './dispatch-department.ts';
 import {renderCampaignCreator} from './ui/campaign-creator.ts';
 import {renderDispatchCampaignCreator} from './ui/dispatch-campaign-creator.ts';
-import {effectiveDispatchSetup,currentDispatchReference,
- type DispatchCampaignDraft} from './dispatch-campaign-setup.ts';
+import {effectiveDispatchSetup,currentDispatchReference} from './dispatch-campaign-setup.ts';
 import {factionReference} from './faction-reference-catalog.ts';
 import {dispatchDepartmentView} from './dispatch-department-view.ts';
 import {catalogWeaponOfferings,catalogWeaponIssueOptions,ownedCatalogWeaponName}
@@ -62,7 +60,6 @@ import {LOADOUT_SLOTS,itemsForSlot,itemDefinition} from './equipment-catalog.ts'
 import {totalEquipmentMass,hasIssuedPrimary,
  type LoadoutSlot} from './equipment-loadouts.ts';
 import type {EquipmentPreviewFocus,EquipmentThumbnailTarget} from './equipment-preview.ts';
-import type {WardrobeOptions} from './operator-wardrobe-data.ts';
 import {carryCapacityReport} from './equipment-carry-placement.ts';
 import {WeaponWorkbenchPreview,type WeaponWorkbenchViewState}
  from './equipment-weapon-workbench.ts';
@@ -84,14 +81,14 @@ import {createEquipmentWorkspace} from './ui/equipment-workspace.ts';
 import {fieldworkSelect} from './ui/fieldwork-select.ts';
 import './ui/campaign-outfitter-gallery.css';
 import {attachCarryGearChangePreview} from './ui/carry-gear-change-controls.ts';
-import {CarryKitUndoHistory,captureCarryUndo,type CarryUndoSnapshot} from './equipment-carry-undo.ts';
+import {CarryKitUndoHistory,captureCarryUndo} from './equipment-carry-undo.ts';
 import {quoteCarryGearChange} from './equipment-carry-gear-change.ts';
 import {quoteOneMagazineMove} from './equipment-magazine-transfer.ts';
 import {quoteCarryLayoutCopy} from './equipment-carry-layout-copy.ts';
 import type {CarryGearSlot} from './equipment-carry-gear-change.ts';
 import {createFieldGadgetEditor} from './ui/field-gadget-editor.ts';
 import {createLoadoutSquadRail} from './ui/loadout-squad-rail.ts';
-import {FIELD_ITEMS,fieldQuantity,initialFieldInventory,type FieldInventory} from './equipment-field-inventory.ts';
+import {FIELD_ITEMS,fieldQuantity,initialFieldInventory} from './equipment-field-inventory.ts';
 import {quoteCampaignSquadRefill,quoteCampaignOperatorRefill}
  from './equipment-campaign-squad-refill.ts';
 import {FieldInventoryUndoHistory} from './equipment-field-undo.ts';
@@ -109,63 +106,8 @@ import './ui/campaign-uxr-workspaces.css';
 import {buildQuickLoadoutGroups,loadoutGroupForSlot,QUICK_LOADOUT_GROUPS,
  type QuickLoadoutGroup} from './ui/quick-loadout-groups.ts';
 const utilityRefillText=(q:{secondary?:{wanted:number;issued:number};utilities?:Partial<Record<'smoke'|'frag'|'door-charge'|'chem-light',{wanted:number;issued:number}>>})=>['smoke','frag','door-charge','chem-light'].map(item=>{const n=q.utilities?.[item as 'smoke'|'frag'|'door-charge'|'chem-light'];return n?.wanted?' · '+n.issued+' / '+n.wanted+' '+item.toUpperCase():'';}).join('')+(q.secondary?.wanted?' · '+q.secondary.issued+' / '+q.secondary.wanted+' SIDEARM RDS':'');
-export type CampaignHandlers={
- carryMode?:'unified';
- newCampaign:()=>void;continueCampaign:()=>void;quickPlay:()=>void;training:()=>void;
- newSandbox:()=>void;continueSandbox:()=>void;
- newDispatch:()=>void;continueDispatch:()=>void;
- createSandbox:(draft:CampaignCreationDraft)=>Promise<boolean|null>;
- createDispatch:(draft:DispatchCampaignDraft)=>Promise<boolean|null>;
- exportDispatch:()=>void;
- exportSandbox:()=>void;showMenu:()=>void;
- openReplayLibrary:()=>void;openMenuStudio:()=>void;
- openCampaignReplay?:(id:string)=>void;
- chooseContract:(id:string)=>void;resumeContract:()=>void;
- reconContract:(id:string)=>void;
- researchThreat?:(id:string)=>void;
- buyAmmo:()=>void;buyMedical:()=>void;buyFlash:()=>void;
- buyWedges:()=>void;buyCuffs:()=>void;buySmoke?:()=>void;buyFrag?:()=>void;buyCharge?:()=>void;buyMarker?:()=>void;
- resupply:(id:string)=>void;resupplyMedical:(id:string)=>void;
- resupplySquad:()=>void;resupplyField:(id:string)=>void;
- treat:(id:string)=>void;standDown?:()=>void;recoveryBreak?:()=>void;
- deferResponse?:(id:string)=>void;recallResponse?:(id:string)=>void;transferResponse?:(id:string)=>void;reopenResponse?:(id:string)=>void;
- recruit:(choice?:number)=>void;recruitAndAssign?:(choice?:number)=>void;assignSlot:(slot:number,id:string)=>void;removeDeploymentMember?:(id:string)=>void;
- enableGearEconomy?:()=>void;buyGearStock?:(id:string)=>void;
- buyCatalogWeapon:(presetId:string)=>void;
- equipCatalogWeapon:(id:string,serialId:string)=>void;
- purchaseEquipCatalogWeapon?:(id:string,presetId:string)=>void;
- serviceShield?:(id:string)=>void;
- equipShield?:(id:string,model:import('./equipment-shields.ts').ShieldModel|null)=>void;
- equipNightVision?:(id:string,model:import('./equipment-loadouts.ts').NightVisionModel|null)=>void;
- equipSecondary?:(id:string,model:import('./weapons/geometry/glock-family-silhouettes.ts').GlockAppearanceId|null)=>void;
- equipSecondaryRecipe?:(id:string,recipe:import('./arsenal/glock-saved-builds.ts').GlockRecipe)=>void;
- setPrimaryRounds?:(id:string,total:number)=>void;
- setSecondaryRounds?:(id:string,total:number)=>void;
- setMedicalQuantities?:(id:string,desired:import('./equipment-medical-supplies.ts').FieldMedicalSupplies)=>void;
- equipGear:(id:string,slot:LoadoutSlot,itemId:string)=>void;
- equipCarryGear:(id:string,slot:CarryGearSlot,itemId:string)=>void;
- undoCarryGear:(id:string,expected:CarryUndoSnapshot,before:CarryUndoSnapshot)=>void;
- equipFieldInventory:(id:string,inventory:FieldInventory)=>void;
- copyFieldInventory:(sourceId:string,targetId:string)=>void;
- copyCarryLayout:(sourceId:string,targetId:string)=>void;
- setWardrobe:(id:string,look:WardrobeOptions)=>void;
- openStudio:(id:string)=>void;
- tryStudioEquipment?:(id:string,fallback:()=>void)=>boolean;
- openArsenal:(id:string)=>void;
- equipAttachment:(id:string,slot:WeaponAttachmentSlot,partId:string,acquire:boolean)=>void;
- equipWeaponPreset:(id:string,presetId:string)=>void;
- equipWeaponFamilyPart:(id:string,slot:FamilyPartSlot,partId:string)=>void;
- moveMagazine:(id:string,magazineId:string,location:MagazineLocation)=>void;
- repairArmor:(id:string)=>void;serviceWeapon:(id:string)=>void;
- saveKitPreset:(id:string,name:string)=>void;
- applyRoleRecipe?:(id:string,role:import('./equipment-role-recipes.ts').EquipmentRoleRecipe)=>void;
- applyKitPreset:(id:string,presetId:string)=>void;
- deleteKitPreset:(presetId:string)=>void;
- renameOperator:(id:string,callsign:string)=>void;
- setOperatorColor:(id:string,color:string)=>void;
- cycleAppearance:(id:string)=>void;
- exportSave:()=>void;importSave:(raw:string,slot:CampaignSlot)=>void;retire:(id:string)=>void;
-};
+export type {CampaignHandlers} from './campaign-handlers.ts';
+import type {CampaignHandlers} from './campaign-handlers.ts';
 export class CampaignScreen{
  readonly root=node('section','campaign-screen');
  private readonly handlers:CampaignHandlers;
