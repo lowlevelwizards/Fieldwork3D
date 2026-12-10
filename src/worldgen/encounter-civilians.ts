@@ -47,14 +47,14 @@ const maxScale=(scale:Site['scale'])=>
   scale==='small'?2:scale==='expanded'||scale==='large'?6:4;
 export function civilianBudget(site:Site,seed:number,
   premise:EncounterPremise,mission:OperationKind,
-  policy:'scenario'|'on'|'off'='scenario'):number{
+  policy:'scenario'|'on'|'off'='scenario',careerBand?:import('../dispatch-career-case-band.ts').CareerCaseBand):number{
   if(policy==='off')return 0;
   // Real rescue targets will be migrated from their legacy marker in B7.
   // Do not create a duplicate objective person in this early batch.
   if(site.training||mission==='rescue'||
     premise==='vacant'||premise==='defensive'||premise==='after-hours')
     return 0;
-  const rng=encounterRng(seed,34),cap=maxScale(site.scale);
+  const rng=encounterRng(seed,34),cap=Math.min(maxScale(site.scale),careerBand===0?1:careerBand===1?2:6);
   const occupancy=site.identity?.activity==='busy'?3:
     site.identity?.activity==='quiet'?1:2;
   const sampled=Math.floor(rng()*(occupancy+1))+
@@ -93,8 +93,8 @@ export function planCivilians(site:Site,
   hostiles:readonly EncounterActorSpec[],seed:number,
   premise:EncounterPremise,mission:OperationKind,
   policy:'scenario'|'on'|'off'='scenario',
-  diagnostics?:CivilianPlacementDiagnostics):CivilianSpec[]{
-  const desired=civilianBudget(site,seed,premise,mission,policy);
+  diagnostics?:CivilianPlacementDiagnostics,careerBand?:import('../dispatch-career-case-band.ts').CareerCaseBand):CivilianSpec[]{
+  const desired=civilianBudget(site,seed,premise,mission,policy,careerBand);
   const routeLimit=Math.max(16,desired*8);
   const metrics: CivilianPlacementDiagnostics=diagnostics??{
     desired:0,placed:0,roomsTried:0,capacityRejected:0,

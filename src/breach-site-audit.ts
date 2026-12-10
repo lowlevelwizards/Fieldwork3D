@@ -85,7 +85,7 @@ export function auditSite(site:Site):SiteAudit{
     if(site.spawn.length!==4)errors.push('expected four operator spawns');
     const minHostiles=site.encounter?hostileMinimumForContract({
       mission:site.encounter.mission,premise:site.encounter.premise,
-      risk:site.encounter.risk
+      risk:site.encounter.risk,careerBand:site.encounter.careerBand
     }):2;
     if(site.enemies.length<minHostiles)errors.push('insufficient enemies');
     if(site.rooms.length<3)errors.push('site has too few rooms');

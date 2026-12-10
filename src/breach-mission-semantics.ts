@@ -100,7 +100,7 @@ export function auditMissionScenario(
  if(plan.diagnostics.placedHostiles!==actors.length)
   add('placed-count','diagnostics','Placed count differs from actual actors');
  if(!admissibleHostileCount({
-    mission:plan.mission,premise:plan.premise,risk:plan.risk
+    mission:plan.mission,premise:plan.premise,risk:plan.risk,careerBand:plan.careerBand
    },actors.length))
   add('mission-minimum','population','Mission has too few armed actors');
  if(actors.length>plan.hostileBudget)
