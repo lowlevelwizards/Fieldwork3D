@@ -4778,7 +4778,7 @@ body.nvg-selected-view #nvgOptics{
  * on narrow screens instead of squeezing every operator into the action bar. */
 .field-group-orders{position:relative;flex:0 0 auto;align-self:end}
 .field-group-orders>summary{cursor:pointer;list-style:none;min-height:44px;display:flex;align-items:center;padding:0 6px;font-weight:700;font-size:10px}
-.field-group-orders[hidden]{display:none!important}
+.field-group-orders[hidden],.field-group-orders:not([open])>.field-group-menu{display:none!important}
 .field-group-menu{position:absolute;bottom:calc(100% + 6px);right:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;width:min(250px,78vw);padding:6px;background:#15211c;border:1px solid #657b6c;border-radius:6px;z-index:30}
 .field-group-menu button{min-height:44px;font-size:11px;white-space:normal}
 .field-group-menu button[aria-pressed=true]{border-color:#d2dece;color:#fff}
