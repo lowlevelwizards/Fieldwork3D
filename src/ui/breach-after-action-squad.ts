@@ -223,7 +223,7 @@ export function renderSquadView(report:AfterActionReport,
  colors?:ReadonlyMap<string,string>):HTMLElement{
  const section=el('section','fw-v3-squad fw-v4-squad');
  const operators=report.operators;
- section.dataset.squadCount=String(operators.length);
+ section.setAttribute('data-squad-count',String(operators.length));
  section.setAttribute('style','--fw-debrief-squad-count:'+Math.max(1,operators.length));
  if(operators.length>4)section.classList.add('fw-v7-large-squad');
  if(!operators.length){
