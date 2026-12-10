@@ -65,6 +65,41 @@ try{
     await entry.click();
     await page.locator('#campaign-panel-overview:visible').waitFor({timeout:45000});
     const initial=await page.evaluate(start=>({ms:performance.now()-start,nodes:document.querySelector('.campaign-shell').querySelectorAll('*').length,inspectors:document.querySelectorAll('.campaign-person').length,mounted:Array.from(document.querySelectorAll('[role=tabpanel][id^=campaign-panel-]')).filter(e=>e.childElementCount).length}),started);
+    if(label==='candidate'&&await page.locator('.cxr-hq').count()){
+     const hq=page.locator('.cxr-hq');
+     const decision=await hq.getAttribute('data-decision');
+     assert.equal(await hq.locator('.campaign-overview-primary-action').count(),1,'One main HQ action');
+     assert.equal(await hq.locator('.campaign-duty-banner,.campaign-next-action,.campaign-readiness-warning,.campaign-milestone-receipt').count(),0,'Retired duplicate HQ panels');
+     const expectedDecision=fixture==='accepted'?'resume':fixture==='injured'||fixture==='unavailable'?'prepare':'assignment';
+     assert.equal(decision,expectedDecision,name+' '+fixture+' primary decision');
+     const fit=await hq.locator('.campaign-overview-primary-action').evaluate(el=>{const r=el.getBoundingClientRect(),g=el.closest('.campaign-grid').getBoundingClientRect();return {bottom:r.bottom,limit:g.bottom,top:r.top,start:g.top};});
+     // In short landscape, scrolling is allowed rather than truncating controls.
+     if(name==='phone'||name==='large')assert.ok(fit.bottom<=fit.limit+3&&fit.top>=fit.start-3,name+' main decision below fold');
+     const receipt=hq.locator('.campaign-duty-return');
+     if(fixture==='injured'){
+      assert.equal(await receipt.count(),1);
+      assert.equal(await receipt.locator('.campaign-focused-body').evaluate(el=>el.childElementCount),0,'Receipt lazy construction');
+      const meter=await hq.locator('progress').evaluate(el=>({value:el.value,max:el.max}));
+      assert.deepEqual(meter,{value:1,max:3});
+      await receipt.locator(':scope > summary').click();
+      await receipt.locator('dialog[open]').waitFor();
+      assert.match(await receipt.locator('dialog').innerText(),/ASSIGNMENT COMPLETED/i);
+      await receipt.getByRole('button',{name:'BACK',exact:true}).click();
+      await receipt.locator('dialog').waitFor({state:'hidden'});
+      await hq.getByRole('button',{name:'Prepare team',exact:true}).click();
+      assert.equal(await page.locator('#campaign-panel-personnel').isVisible(),true);
+      await page.locator('#campaign-tab-overview').click();
+     }
+     if(fixture==='unavailable'){
+      const recovery=hq.getByRole('button',{name:'Review recovery break',exact:true});
+      assert.equal(await recovery.count(),1);
+      await recovery.click();
+      const confirm=page.getByRole('alertdialog');
+      await confirm.waitFor();
+      await confirm.getByRole('button',{name:'CANCEL',exact:true}).click();
+     }
+     if(fixture==='depleted')assert.equal(await hq.getByRole('button',{name:/Supply needs attention/}).count(),1);
+    }
     const tabs=['overview','personnel','contracts','logistics','chronicle'];
     const timings=[];
     for(let pass=0;pass<2;pass++)for(const tab of tabs){
