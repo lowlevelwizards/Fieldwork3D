@@ -4,11 +4,12 @@ import {applyCampaignSecondaryRecipe} from '../equipment-campaign-quick-prep.ts'
  * Campaign is never converted to a roster for mutation. */
 import type {ShieldModel} from '../equipment-shields.ts';
 import {equipRosterShield,equipRosterGear,equipRosterCarryGear,equipRosterCatalogPreset,equipRosterFieldInventory,setRosterWardrobe,renameRosterMember,setRosterOperatorColor,cycleRosterAppearance,type RosterState,type RosterMember} from '../breach-roster.ts';
-import {equipCampaignShield,equipCampaignGear,equipCampaignCarryGear,equipCampaignOwnedPreset,equipCampaignFieldInventory,setCampaignWardrobe,renameCampaignOperator,setCampaignOperatorColor,type CampaignState} from '../campaign-state.ts';
+import {equipCampaignShield,equipCampaignGear,equipCampaignCarryGear,equipCampaignOwnedPreset,purchaseAndEquipCatalogWeapon,equipCampaignNightVision,equipCampaignFieldInventory,setCampaignWardrobe,renameCampaignOperator,setCampaignOperatorColor,type CampaignState} from '../campaign-state.ts';
 import {initialWardrobe,resolvedWardrobe,setWardrobeStyle,type WardrobeOptions} from '../operator-wardrobe-data.ts';
 import {quoteUnifiedPreparation} from '../equipment-unified-preparation.ts';
 import {quoteQuickPlayArsenalEdit,applyQuickPlayArsenalEdit} from '../arsenal/quickplay-adapter.ts';
 import {quoteCampaignArsenalEdit,commitCampaignArsenalEdit} from '../arsenal/campaign-adapter.ts';
+import {catalogWeaponQuote} from '../campaign-weapon-procurement.ts';
 import {matchingFamilyPreset} from '../equipment-weapon-families.ts';
 import {equipStudioDetailedGear,decodeStudioDetailedGear} from './detailed-gear.ts';
 import {matchStudioUniform} from './uniform-set.ts';
@@ -22,7 +23,7 @@ import type {GlockRecipe} from '../arsenal/glock-saved-builds.ts';
 export type StudioModeState={mode:'quick';roster:RosterState}|{mode:'campaign';campaign:CampaignState};
 export type StudioCommand=
  {kind:'clear-optional';slots?:readonly LoadoutSlot[]}|
- {kind:'shield';model:ShieldModel|null}|{kind:'equip';slot:LoadoutSlot;itemId:string}|{kind:'appearance';slot:LoadoutSlot;group:string;choice:string}|
+ {kind:'shield';model:ShieldModel|null}|{kind:'night-vision';model:import('../equipment-loadouts.ts').NightVisionModel|null}|{kind:'equip';slot:LoadoutSlot;itemId:string}|{kind:'appearance';slot:LoadoutSlot;group:string;choice:string}|
  {kind:'wardrobe';wardrobe:WardrobeOptions}|{kind:'field';inventory:FieldInventory}|{kind:'refit'}|
  {kind:'primary';recipe:ArsenalRecipeV2}|{kind:'secondary';recipe:GlockRecipe|null}|{kind:'rename';name:string}|{kind:'color';color:string}|{kind:'reroll'};
 export function studioModeMembers(state:StudioModeState):(RosterMember&{medicalSupplies?:import('../equipment-medical-supplies.ts').FieldMedicalSupplies})[]{
@@ -41,6 +42,7 @@ function quickCommand(roster:RosterState,id:string,c:StudioCommand):RosterState|
  const m=roster.members.find(x=>x.id===id);if(!m)return null;
  switch(c.kind){
   case 'clear-optional':return null; // composed atomically at mode boundary
+  case 'night-vision':return null;
   case 'shield':return equipRosterShield(roster,id,c.model,'unified');
   case 'equip':return c.itemId.startsWith('look:')?equipStudioDetailedGear(roster,id,c.slot,c.itemId):
    c.slot==='primary'?equipRosterCatalogPreset(roster,id,c.itemId):
@@ -62,7 +64,10 @@ function campaignEquip(c:CampaignState,id:string,slot:LoadoutSlot,itemId:string)
  if(slot==='primary'){
   if(itemId==='catalog-current'||hasIssuedPrimary(m.loadout)&&m.weaponConfiguration.build&&matchingFamilyPreset(m.weaponConfiguration.build)?.id===itemId)return c;
   const issued=equipCampaignOwnedPreset(c,id,itemId);
-  return issued===c?null:issued;
+  if(issued!==c)return issued;
+  const offer=c.dispatchCareerProfile?catalogWeaponQuote(c,itemId):undefined;
+  if(offer?.canPurchase&&offer.stock===0){const purchased=purchaseAndEquipCatalogWeapon(c,id,itemId);if(purchased!==c)return purchased;}
+  return null;
  }
  const target=itemId.startsWith('look:')?decodeStudioDetailedGear(slot,itemId):null;
  if(itemId.startsWith('look:')&&!target)return null;
@@ -82,6 +87,7 @@ function campaignCommand(c:CampaignState,id:string,cmd:StudioCommand):CampaignSt
  if(c.activeContractId||!m)return null;
  switch(cmd.kind){
   case 'clear-optional':return null; // composed atomically at mode boundary
+  case 'night-vision':return equipCampaignNightVision(c,id,cmd.model,'unified');
   case 'shield':return equipCampaignShield(c,id,cmd.model,'unified');
   case 'equip':return campaignEquip(c,id,cmd.slot,cmd.itemId);
   case 'appearance':{

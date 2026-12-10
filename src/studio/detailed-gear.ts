@@ -48,12 +48,15 @@ export function studioDetailedSources(roster:RosterState,member:Member,available
  const sources=catalogOutfitterSources(member.loadout,member.weaponConfiguration);
  const looks=resolvedWardrobe(member.wardrobe,member.loadout);
  const project=(slot:LoadoutSlot,option:OutfitterChoiceOption,selected:boolean):OutfitterChoiceOption[]=>{
-  if(!catalog)return [{...option,disabled:!selected&&(available?!(typeof (availableResult=available(slot,option.value))==='boolean'?availableResult:availableResult.ok):option.disabled||(option.value.startsWith('look:')&&equipStudioDetailedGear(roster,member.id,slot,option.value)===roster))}];
+  if(!catalog){
+   const q=selected?true:available?.(slot,option.value);
+   const ok=typeof q==='boolean'?q:q?.ok??(!option.disabled&&(!option.value.startsWith('look:')||equipStudioDetailedGear(roster,member.id,slot,option.value)!==roster));
+   return [{...option,disabled:!ok}];
+  }
   const d=catalog(slot,option.value,selected);if(d.state==='excluded')return [];
   const q=quoteCatalogDisposition(d,selected,()=>{const v=available?.(slot,option.value);return typeof v==='boolean'?{ok:v}:v??{ok:!option.disabled};});
   return [{...option,disabled:!selected&&q.state!=='available'&&q.state!=='purchase',dataset:{...option.dataset,availability:q.state,catalogDetail:q.reason}}];
  };
- let availableResult:boolean|{ok:boolean;reason?:string;cost?:number};
  for(const slot of Object.keys(SLOTS) as DetailedSlot[]){
   const source=sources.get(slot);if(!source)continue;
   const style=SLOTS[slot],cards:{option:OutfitterChoiceOption;selected:boolean}[]=[];

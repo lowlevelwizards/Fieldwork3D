@@ -550,3 +550,10 @@ body.fw-studio-preview-page{margin:0;min-height:100dvh;display:flex;flex-directi
  .fw-studio-equipment[data-panel-kind]:not([data-panel-kind=carry]):has([data-library-view=inspect]){grid-template-rows:auto minmax(0,1fr) auto}
  .fw-studio-equipment[data-panel-kind]:not([data-panel-kind=carry]):has([data-library-view=inspect])>.fw-studio-equipment-drawer{grid-column:2;grid-row:2/4}
 }
+
+/* DSE: compact read-only authorizations, without hidden preview work. */
+.fw-catalog-future{min-width:0;margin:2px 4px;color:var(--fw-text-muted);font-size:12px}
+.fw-catalog-future summary{cursor:pointer;min-height:36px;display:list-item;padding:8px;border:1px solid var(--fw-panel-border);border-radius:4px}
+.fw-catalog-future ul{margin:4px 0;padding:0;list-style:none;display:grid;gap:4px}
+.fw-catalog-future li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;padding:6px 8px;background:var(--fw-panel-deep);border-radius:4px}
+.fw-catalog-future small{color:var(--fw-text-muted)}

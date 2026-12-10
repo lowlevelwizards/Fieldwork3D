@@ -1,8 +1,8 @@
 /** CP6 shared equipment browser. Candidate state uses actual campaign
  * transactions; no preview grants ownership or commits a purchase. */
 import {equipCampaignWeaponAttachment,purchaseAndEquipWeaponAttachment,type CampaignState,type CampaignOperator} from '../../campaign-state.ts';
-import {careerEquipmentAuthorization} from '../../dispatch-career-equipment.ts';
-import {dispatchPilotUnclassifiedEditingEnabled,mayChooseCampaignContent} from '../../dispatch-campaign-eligibility.ts';
+import {campaignCatalogDisposition} from '../../dispatch-campaign-selection.ts';
+import {futureAuthorizationList} from './catalog-future.ts';
 import {hasIssuedPrimary} from '../../equipment-loadouts.ts';
 import {WEAPON_ATTACHMENT_SLOTS,WEAPON_ATTACHMENTS,weaponAttachmentAllowed,setWeaponAttachment,type WeaponAttachmentSlot,type WeaponConfiguration} from '../../equipment-weapon-assemblies.ts';
 import {attachmentPrice} from '../../equipment-weapon-inventory.ts';
@@ -15,10 +15,11 @@ export function projectAttachmentChoices(c:CampaignState,p:CampaignOperator,slot
  if(!hasIssuedPrimary(p.loadout))return [];
  const original=p.weaponConfiguration;
  const before=equipmentGameplaySummary(p.weapon,p.loadout,original,p.skills.handling);
- return Object.values(WEAPON_ATTACHMENTS).filter(part=>part.slot===slot&&(part.id===original.slots[slot]||weaponAttachmentAllowed(original,slot,part.id)&&setWeaponAttachment(original,slot,part.id)!==original)).map(part=>{
+ return Object.values(WEAPON_ATTACHMENTS).filter(part=>part.slot===slot&&(part.id===original.slots[slot]||weaponAttachmentAllowed(original,slot,part.id)&&setWeaponAttachment(original,slot,part.id)!==original)).flatMap(part=>{
   const id=part.id,equipped=id===original.slots[slot],stock=c.inventory.attachments[id]??0,price=attachmentPrice(id);
-  const authorization=careerEquipmentAuthorization(c,'attachment',id);
-  const allowed=authorization?.allowed??(dispatchPilotUnclassifiedEditingEnabled(c)||(slot==='light'&&(id==='light-none'||id==='light-compact'&&mayChooseCampaignContent(c,'equipment','utility-light','utility'))));
+  const authorization=campaignCatalogDisposition(c,'attachment',id,undefined,equipped);
+  const allowed=authorization.state==='available';
+  if(authorization.state==='excluded')return [];
   const config=setWeaponAttachment(original,slot,id);
   const own=equipped||!allowed?c:equipCampaignWeaponAttachment(c,p.id,slot,id);
   const purchase=equipped||!allowed||own!==c?c:purchaseAndEquipWeaponAttachment(c,p.id,slot,id);
@@ -28,8 +29,8 @@ export function projectAttachmentChoices(c:CampaignState,p:CampaignOperator,slot
   const after=equipmentGameplaySummary(p.weapon,p.loadout,config,p.skills.handling);
   const status=equipped?'equipped':!allowed?'locked':own!==c?'fit':purchase!==c?'buy':c.activeContractId?'deployment':stock===0&&price>c.funds?'funds':'unavailable';
   const reason=equipped?'Equipped':!allowed?(authorization?.reason??'Outside current department catalog'):status==='fit'?(price===0?'Factory option':'Fit from HQ · '+stock+' spare'):status==='buy'?'Buy & fit · '+(c.funds-next.funds)+' CR':status==='deployment'?'Finish current deployment':status==='funds'?'Insufficient funds':'Physical fit or stock unavailable';
-  return {id,name:part.name,slot,config:changed?candidate!.weaponConfiguration:config,status,reason,equipped,enabled:changed,acquire:status==='buy',cost:changed?c.funds-next.funds:price,
-   mass:after.kg-before.kg,ready:after.readySeconds-before.readySeconds,mobility:after.mobility-before.mobility};
+  return [{id,name:part.name,slot,availability:authorization.state,config:changed?candidate!.weaponConfiguration:config,status,reason,equipped,enabled:changed,acquire:status==='buy',cost:changed?c.funds-next.funds:price,
+   mass:after.kg-before.kg,ready:after.readySeconds-before.readySeconds,mobility:after.mobility-before.mobility}];
  }).sort((a,b)=>Number(b.equipped)-Number(a.equipped)||Number(b.enabled)-Number(a.enabled)||a.name.localeCompare(b.name));
 }
 type Row=ReturnType<typeof projectAttachmentChoices>[number];
@@ -47,7 +48,7 @@ export function createAttachmentBrowser(c:CampaignState,p:CampaignOperator,actio
  root.append(heading,categories,cards);
  let slot=actions.initialSlot??'optic',generation=0;
  const valid=()=>root.isConnected&&!root.closest('[hidden]')&&(actions.current?.()??true);
- const slots=WEAPON_ATTACHMENT_SLOTS.filter(s=>!(s==='stock'&&p.weaponConfiguration.build)&&Object.values(WEAPON_ATTACHMENTS).some(a=>a.slot===s&&a.id!==p.weaponConfiguration.slots[s]&&weaponAttachmentAllowed(p.weaponConfiguration,s,a.id)&&setWeaponAttachment(p.weaponConfiguration,s,a.id)!==p.weaponConfiguration));
+ const slots=WEAPON_ATTACHMENT_SLOTS.filter(s=>!(s==='stock'&&p.weaponConfiguration.build)&&Object.values(WEAPON_ATTACHMENTS).some(a=>a.slot===s&&a.id!==p.weaponConfiguration.slots[s]&&weaponAttachmentAllowed(p.weaponConfiguration,s,a.id)&&setWeaponAttachment(p.weaponConfiguration,s,a.id)!==p.weaponConfiguration&&campaignCatalogDisposition(c,'attachment',a.id).state!=='excluded'));
  if(!slots.length){root.append(node('p','campaign-note','No interchangeable accessories for this weapon.'));return root;}
  if(!slots.includes(slot))slot=slots[0]!;
  const sign=(n:number,digits:number)=>Math.abs(n)<.0001?'0':(n>0?'+':'')+n.toFixed(digits);
@@ -57,7 +58,10 @@ export function createAttachmentBrowser(c:CampaignState,p:CampaignOperator,actio
    const b=node('button','',ATTACHMENT_GROUP_LABELS[s]);b.type='button';b.setAttribute('aria-pressed',String(slot===s));b.addEventListener('click',()=>{slot=s;draw();});categories.append(b);
   }
   const queue:{row:Row;image:HTMLElement}[]=[];
-  for(const row of projectAttachmentChoices(c,p,slot)){
+  const projected=projectAttachmentChoices(c,p,slot);
+  root.querySelector('.fw-catalog-future')?.remove();
+  const future=futureAuthorizationList(root.ownerDocument,projected.filter(row=>row.availability==='future'));if(future)root.append(future);
+  for(const row of projected.filter(row=>row.availability!=='future')){
    const {tile,preview:image}=createAttachmentChoice({name:row.name,asset:actions.renderModel?undefined:'attachment:'+row.id,owner:p.id,status:row.status,reason:row.reason,
     stats:'Mass '+sign(row.mass,2)+' kg · Ready '+sign(row.ready,2)+' s · Mobility '+sign(row.mobility*100,1)+' pp',
     label:row.equipped?'EQUIPPED':row.enabled?(row.acquire?'BUY & FIT · '+row.cost+' CR':'FIT'):'UNAVAILABLE',
@@ -67,7 +71,7 @@ export function createAttachmentBrowser(c:CampaignState,p:CampaignOperator,actio
      if(row.acquire&&!await confirmFieldworkAction({title:'Buy and fit '+row.name+'?',message:row.cost+' CR · Existing attachment returned to stock.',confirmLabel:'BUY & FIT'}))return;
      if(valid()&&token===generation)actions.commit(slot,row.id,row.acquire);
     }});
-   if(actions.renderModel){image.textContent='';queue.push({row,image});}
+   if(actions.renderModel&&(row.enabled||row.equipped)){image.textContent='';queue.push({row,image});}
    cards.append(tile);
   }
   if(actions.renderModel){void (async()=>{for(const {row,image} of queue){

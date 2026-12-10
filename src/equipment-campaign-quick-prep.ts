@@ -8,6 +8,8 @@ import {settleGearExchange} from './campaign-gear-economy.ts';
  * commits and saves the returned campaign exactly once. No world mutation. */
 import type {CampaignState,CampaignOperator} from './campaign-state.ts';
 import {mayChooseCampaignContent} from './dispatch-campaign-eligibility.ts';
+import {campaignSidearmDisposition} from './dispatch-campaign-selection.ts';
+import {normalizeGlockCustomization as normalizeIssuedGlock} from './weapons/geometry/glock-customization.ts';
 import {initialSecondaryEquipment,emptySecondaryEquipment,secondaryRoundTotal,SECONDARY_CAPACITY,placeSecondaryMagazines,type SecondaryEquipment} from './secondary-equipment.ts';
 import {isGlockAppearanceId,type GlockAppearanceId} from './weapons/geometry/glock-family-silhouettes.ts';
 import {secondaryCarrierSpace,hasIssuedPrimary} from './equipment-loadouts.ts';
@@ -172,6 +174,9 @@ export function quoteCampaignSecondaryRecipe(c:CampaignState,id:string,raw:Glock
  }
  const recipe=readGlockRecipe(raw);if(!recipe)return fail('Incompatible sidearm configuration');
  if(!mayChooseCampaignContent(c,'secondary-model',recipe.model))return fail(careerEquipmentAuthorization(c,'secondary-model',recipe.model)?.reason??'Outside current department catalog');
+ const existing=o.loadout.secondary;
+ const catalog=campaignSidearmDisposition(c,recipe,existing?.weapon?{version:1,model:existing.weapon,holster:existing.holster,spares:existing.spareMagazines.map(m=>m.location),customization:normalizeIssuedGlock(existing.weapon,existing.customization)}:null);
+ if(catalog.state!=='available')return fail(catalog.reason);
  let next=o.loadout.secondary?.weapon===recipe.model?c:equipCampaignSecondary(c,id,recipe.model,mode);
  let current=next.operators.find(x=>x.id===id)!;
  const before=current.loadout.secondary;if(before?.weapon!==recipe.model)return fail('Sidearm unavailable · funds or carry fit');
