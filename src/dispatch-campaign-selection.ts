@@ -5,7 +5,7 @@ import type {CampaignState} from './campaign-state.ts';
 import type {EquipmentSlot} from './equipment-catalog.ts';
 import {careerEquipmentAuthorization,type CareerEquipmentKind} from './dispatch-career-equipment.ts';
 import {isDispatchPilot,mayChooseCampaignContent,mayChooseDispatchSetupContent,dispatchPilotUnclassifiedEditingEnabled} from './dispatch-campaign-eligibility.ts';
-import {dispatchCareerProgress,DISPATCH_PATROL_START} from './dispatch-career-profile.ts';
+import {dispatchCareerProgress,DISPATCH_PATROL_START,DISPATCH_CAREER_CHAPTERS} from './dispatch-career-profile.ts';
 import {currentDispatchReference,effectiveDispatchSetup} from './dispatch-campaign-setup.ts';
 import {readGlockCustomization} from './weapons/geometry/glock-customization.ts';
 import type {GlockRecipe} from './arsenal/glock-saved-builds.ts';
@@ -19,10 +19,10 @@ export function campaignCatalogDisposition(c:CampaignState,kind:CampaignSelectio
  const careerKind=['equipment','weapon-preset','secondary-model','attachment','field','shield','night-vision'].includes(kind);
  const auth=careerKind?careerEquipmentAuthorization(c,kind as CareerEquipmentKind,id,slot):null;
  let result:CatalogDisposition;
- if(auth)result=auth.allowed?available:auth.required===null?excluded:{state:'future',reason:auth.reason,required:auth.required};
+ if(auth)result=auth.allowed?auth.required&&dispatchCareerProgress(c)?.successful===auth.required?{...available,reason:'Newly authorized'}:available:auth.required===null?excluded:{state:'future',reason:auth.reason,required:auth.required};
  else if(kind==='reference'&&c.dispatchCareerProfile){
-  const progress=dispatchCareerProgress(c);
-  result=id===DISPATCH_PATROL_START.referenceId?available:id==='us-swat-2015'?(progress&&progress.successful>=7?available:{state:'future',required:7,reason:'Unlock at 7 successful operations · Tactical Response'}):excluded;
+  const progress=dispatchCareerProgress(c),tactical=DISPATCH_CAREER_CHAPTERS.find(x=>x.id==='tactical')!;
+  result=id===DISPATCH_PATROL_START.referenceId?available:id==='us-swat-2015'?(progress&&progress.successful>=tactical.successful?available:{state:'future',required:tactical.successful,reason:'Unlock at '+tactical.successful+' successful operations · '+tactical.label}):excluded;
  }else if(kind==='attachment'||kind==='field'||kind==='shield'||kind==='night-vision'){
   // Existing legacy special-equipment and attachment guards are still decisive.
   result=kind==='attachment'&&!dispatchPilotUnclassifiedEditingEnabled(c)&&

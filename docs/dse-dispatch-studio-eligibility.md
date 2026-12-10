@@ -13,3 +13,9 @@ B: appearance candidates and detailed gear projected before rendering.
 C: secondary, attachment, carry and special gear parity.
 D: collapsed future authorization and meaningful navigation; retain saved current choices.
 E: source consolidation and tests. Browser visual and runtime acceptance must be verified separately.
+
+## Release E reconciliation
+- Studio shares a testable campaign gear/appearance projection; rejected presets remain unapplied.
+- Quick-kit catalog membership follows the same disposition, and detailed carrier cards do not repeat authoritative carry quotes.
+- Added regression tests covering unlocks, exclusions, retained issue, lazy quotes, appearance and sidearm authority.
+- Tactical-reference visibility uses the existing Tactical Response chapter (not a new progression counter). Browser and CI acceptance remain required before merge.

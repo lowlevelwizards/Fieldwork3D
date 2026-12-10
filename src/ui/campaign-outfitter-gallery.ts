@@ -154,7 +154,7 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
    }
    if(!item)continue;
    const carrier=slot==='rig'||slot==='belt'||slot==='backpack';
-   const quote=carrier&&!current&&!option.dataset?.physicalId?quoteCarryGearChange(
+   const quote=carrier&&!current&&!option.dataset?.availability&&!option.dataset?.physicalId?quoteCarryGearChange(
     options.kit,options.magazines,slot as 'rig'|'belt'|'backpack',
     physicalId,inventory):null;
    const unavailable=!current&&(options.locked||

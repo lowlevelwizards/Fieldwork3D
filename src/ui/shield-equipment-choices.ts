@@ -29,7 +29,7 @@ export function createShieldEquipmentChoices(issue:ShieldIssue|undefined,options
    const panel=document.createElement('span');panel.setAttribute('aria-hidden','true');
    Object.assign(panel.style,{width:model==='compact'?'34%':'42%',height:model==='compact'?'62%':'84%',minHeight:'40px',maxWidth:'54px',background:'#424b4c',border:'2px solid #a2aca8',borderRadius:'3px',position:'relative',display:'block',boxSizing:'border-box'});
    const pane=document.createElement('span');Object.assign(pane.style,{position:'absolute',top:'14%',left:'21%',width:'58%',height:'15%',background:'#b0c3c5',border:'2px solid #242c2d',boxSizing:'border-box'});panel.append(pane);preview.append(panel);
-   if(options.renderModel&&!b.disabled){
+   if(options.renderModel&&(selected||!b.disabled)){
     preview.dataset.thumbnail='pending';
     const current=()=>root.isConnected&&b.isConnected;
     // Let the caller mount the panel before the shared renderer checks its lifetime.
