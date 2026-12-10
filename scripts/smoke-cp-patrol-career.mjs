@@ -247,6 +247,21 @@ try{
    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('fieldwork3d.dispatch-campaign.v1')).squadIds.length===2);
    const restored=await page.evaluate(()=>JSON.parse(localStorage.getItem('fieldwork3d.dispatch-campaign.v1')));
    assert.deepEqual(restored.squadIds,bought.squadIds);assert.deepEqual(restored.operators,bought.operators);
+   await page.locator('#campaign-tab-logistics').click();
+   await supply.locator('details[data-campaign-detail="supply:ammo"] > summary').click();
+   await reserve.waitFor({state:'visible'});
+   await reserve.getByRole('button',{name:/Buy 60 ROUNDS for /}).click();
+   const stockConfirm=page.getByRole('alertdialog');
+   await stockConfirm.waitFor({state:'visible'});
+   await stockConfirm.getByRole('button',{name:'PURCHASE',exact:true}).click();
+   await page.waitForFunction(before=>JSON.parse(localStorage.getItem('fieldwork3d.dispatch-campaign.v1')).supplies.ammo===before+60,restored.supplies.ammo);
+   const replenished=await page.evaluate(()=>JSON.parse(localStorage.getItem('fieldwork3d.dispatch-campaign.v1')));
+   assert.equal(replenished.funds,restored.funds-55);
+   assert.deepEqual(replenished.operators,restored.operators);
+   assert.deepEqual(replenished.equipmentEconomy,restored.equipmentEconomy);
+   assert.equal(replenished.day,restored.day);
+   await reserve.waitFor({state:'visible'});
+   await reserve.getByRole('button',{name:'BACK',exact:true}).click();
   }finally{await page.close();}
  }
 }finally{await browser?.close();server.kill();}
