@@ -231,7 +231,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   }
  }
  root.append(grid);
- const customization=node('div','campaign-cp-customization');
+ const customization=node('details','campaign-kit-section campaign-cp-customization');customization.dataset.campaignDetail='kit-customization:'+p.id;customization.append(node('summary','','EDIT EQUIPPED WEAPONS'));
  const pistol=captureStudioSecondary(p);
  if(pistol&&actions.equipSecondaryRecipe){
   const detail=node('details','campaign-kit-section');detail.dataset.campaignDetail='kit-pistol:'+p.id;detail.append(node('summary','','EDIT EQUIPPED PISTOL'));
@@ -249,7 +249,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   const mount=()=>{if(accessories.open&&!accessories.querySelector('.campaign-cp-attachments'))accessories.append(createAttachmentBrowser(c,p,{commit:(slot,id,buy)=>actions.equipAttachment?.(p.id,slot,id,buy),paint:actions.paintAssets}));};
   accessories.addEventListener('toggle',()=>{if(accessories.open)mount();else accessories.querySelector('.campaign-cp-attachments')?.remove();});customization.append(accessories);
  }
- if(customization.childElementCount)root.append(customization);
+ if(customization.childElementCount>1)root.append(customization);
  if(primaryIssued&&actions.equipAttachment&&!fittedWeaponLight(p)&&!['utility-light','utility-ir'].includes(p.loadout.slots.utility)){
   const owned=equipCampaignWeaponAttachment(c,p.id,'light','light-compact');
   const next=owned===c?purchaseAndEquipWeaponAttachment(c,p.id,'light','light-compact'):owned;
@@ -285,7 +285,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
  const otherFlash=c.operators.filter(o=>o.id!==p.id&&c.squadIds.includes(o.id)).reduce((n,o)=>n+fieldQuantity(o.loadout.fieldInventory??initialFieldInventory(o.loadout),'flashbang'),0);
  const flashAvailable=Math.max(0,c.supplies.flash-otherFlash);
  for(const kind of operationalFieldItems()){
-  if(!fieldItemEligible(kind,p.loadout.slots.utility))continue;
+  if(!fieldItemEligible(kind,p.loadout.slots.utility)||careerEquipmentAuthorization(c,'field',kind)?.allowed===false&&fieldQuantity(inventory,kind)===0)continue;
   const current=fieldQuantity(inventory,kind);
   const label=kind==='flashbang'?'FLASHBANGS · '+(c.squadIds.includes(p.id)?flashAvailable+' AVAILABLE':'SQUAD RESERVATION'):kind==='wedge'?'WEDGES · HQ '+c.supplies.wedges:FIELD_ITEMS[kind].name.toUpperCase()+' · HQ '+(kind==='smoke'?c.supplies.smoke??0:kind==='frag'?c.supplies.frag??0:kind==='door-charge'?c.supplies['door-charge']??0:kind==='chem-light'?c.supplies['chem-light']??0:0);
   const row=node('div','campaign-quick-kit-field campaign-quick-kit-utility-count');
@@ -403,7 +403,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
  quantities.append(quantityGrid);
  const supplyDetails=node('details','campaign-kit-section');
  supplyDetails.dataset.campaignDetail='kit-supplies:'+p.id;
- supplyDetails.append(node('summary','','CARRIED SUPPLIES · '+(p.magazine+p.reserve)+' RDS · '+fieldQuantity(inventory,'flashbang')+' FLASH'),supplies);
+ supplyDetails.append(node('summary','','CARRIED SUPPLIES · '+(p.magazine+p.reserve+(p.loadout.secondary?secondaryRoundTotal(p.loadout.secondary):0))+' RDS'+(fieldQuantity(inventory,'flashbang')?' · '+fieldQuantity(inventory,'flashbang')+' FLASH':'')),supplies);
  root.append(supplyDetails);
  if(actions.applyRoleRecipe){
   const recipes=node('details','campaign-quick-kit-quantities');recipes.append(node('summary','','OPTIONAL EQUIPMENT RECIPES'));

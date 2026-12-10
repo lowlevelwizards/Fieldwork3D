@@ -53,7 +53,8 @@ export function createCareerProgression(c:CampaignState,actions:{supply:()=>void
  const capacity=node('div','campaign-cp-capacity');
  for(const [label,value] of [['ROSTER',p.active+' / '+p.chapter.roster],['FIELD TEAM',c.squadIds.length+' / '+p.chapter.deployment],['FUNDS',c.funds+' CR']]){
   const cell=node('div','');cell.append(node('strong','',value),node('small','',label));capacity.append(cell);
- }root.append(capacity);
+ }
+ const more=node('details','campaign-cp-more');more.dataset.campaignDetail='career-more';more.append(node('summary','','CAPACITY, RECRUITMENT & CAREER ROADMAP'),capacity);
  if(p.nextMilestone){
   const m=p.nextMilestone,remaining=m.successful-p.successful;
   const bar=node('progress','campaign-cp-meter');bar.max=m.successful;bar.value=p.successful;bar.setAttribute('aria-label','Successful operations until '+m.label);
@@ -66,9 +67,9 @@ export function createCareerProgression(c:CampaignState,actions:{supply:()=>void
   if(p.delivered?.length)reward.append(node('small','',p.delivered.map(g=>g.quantity+' × '+careerGrantLabel(g)).join(' · ')+' added to HQ'));
   root.append(reward);
  }
- if(!p.successful)root.append(node('p','campaign-note','Start with your patrol team. Complete small assignments to unlock new equipment and recruitment. Basic service ammunition and first aid are supported.'));
+ if(!p.successful)more.append(node('p','campaign-note','Start with your patrol team. Complete small assignments to unlock new equipment and recruitment. Basic service ammunition and first aid are supported.'));
  const links=node('div','campaign-cp-actions');
- links.append(action('SUPPLY',actions.supply),action(p.recruitBlock?'TEAM':'RECRUIT · '+(p.recruitCost?p.recruitCost+' CR':'NO CHARGE'),actions.personnel),action('CASES',actions.cases));root.append(links);
+ links.append(action('SUPPLY',actions.supply),action(p.recruitBlock?'TEAM':'RECRUIT · '+(p.recruitCost?p.recruitCost+' CR':'NO CHARGE'),actions.personnel),action('CASES',actions.cases));more.append(links);
  const road=node('details','campaign-cp-roadmap');road.dataset.campaignDetail='career-roadmap';road.append(node('summary','','CAREER ROADMAP'));
  let built=false;road.addEventListener('toggle',()=>{if(!road.open||built)return;built=true;for(const m of p.milestones){
   const row=node('div','campaign-cp-stage');row.dataset.earned=String(m.earned);
@@ -78,7 +79,7 @@ export function createCareerProgression(c:CampaignState,actions:{supply:()=>void
   row.append(tiles(m.tiles,false));
   if(m.grants.length)row.append(node('small','campaign-note','Milestone stock: '+m.grants.map(g=>g.quantity+' × '+careerGrantLabel(g)).join(' · ')));
   road.append(row);
- }});root.append(road);return root;
+ }});more.append(road);root.append(more);return root;
 }
 export function createCareerReward(c:CampaignState,openSupply:()=>void){
  const p=projectCareerProgression(c);if(!p?.latest.length)return null;

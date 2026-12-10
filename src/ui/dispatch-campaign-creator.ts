@@ -77,7 +77,7 @@ export function renderDispatchCampaignCreator(root:HTMLElement,options:{
   ['issued','Issued squad equipment'],['all','Full basic weapon-class stock']
  ],fields);
  const tactical=el('input');tactical.type='checkbox';tactical.setAttribute('aria-label','Start with legacy tactical team');
- const tacticalLabel=el('label');tacticalLabel.className='campaign-creator-field';tacticalLabel.append(tactical,el('span','Start with legacy tactical team (four officers, existing equipment rules)'));
+ const tacticalLabel=el('label');tacticalLabel.className='campaign-creator-field campaign-creator-tactical-option';tacticalLabel.append(tactical,el('span','Start with legacy tactical team (four officers, existing equipment rules)'));
  settings.append(fields,tacticalLabel);form.append(settings);
  // Review the effective rule bundle, not the name of its original preset.
  const review=el('section');review.className='campaign-creator-review';

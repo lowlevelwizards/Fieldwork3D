@@ -441,7 +441,11 @@ try{
    else{
     await page.locator('.campaign-landing-primary').click({timeout:45000});
     await page.getByRole('button',{name:/^DISPATCH —/}).click();
-    await page.getByRole('button',{name:'CREATE DISPATCH',exact:true}).click();
+    // This existing acceptance fixture exercises the four-officer tactical career.
+   await page.locator('summary').filter({hasText:'CUSTOMIZE CAMPAIGN RULES'}).click();
+   await page.getByRole('checkbox',{name:'Start with legacy tactical team'}).check();
+   await page.getByRole('dialog',{name:'CAMPAIGN SETTINGS'}).getByRole('button',{name:'BACK',exact:true}).click();
+   await page.getByRole('button',{name:'CREATE DISPATCH',exact:true}).click();
   await page.getByRole('button',{name:'OPEN HEADQUARTERS',exact:true}).click();
     await page.locator('#campaign-tab-personnel').waitFor({timeout:45000});
    }

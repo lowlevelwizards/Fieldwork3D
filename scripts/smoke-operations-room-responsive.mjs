@@ -249,7 +249,11 @@ async function assess(browser,{name,width,height,mobile}){
   // the visible NEW CAMPAIGN heading is not the button's accessible name.
   await page.locator('.campaign-landing-primary').click();
   await page.getByRole('button',{name:/^DISPATCH —/}).click();
-  await page.getByRole('button',{name:'CREATE DISPATCH',exact:true}).click();
+  // This existing acceptance fixture exercises the four-officer tactical career.
+   await page.locator('summary').filter({hasText:'CUSTOMIZE CAMPAIGN RULES'}).click();
+   await page.getByRole('checkbox',{name:'Start with legacy tactical team'}).check();
+   await page.getByRole('dialog',{name:'CAMPAIGN SETTINGS'}).getByRole('button',{name:'BACK',exact:true}).click();
+   await page.getByRole('button',{name:'CREATE DISPATCH',exact:true}).click();
   await page.getByRole('heading',{name:'MEET YOUR TEAM',exact:true}).waitFor();
   const initialDispatchSave=await page.evaluate(()=>localStorage.getItem('fieldwork3d.dispatch-campaign.v1'));
   check(!!initialDispatchSave,name+' introduction shown before successful save');
