@@ -65,7 +65,7 @@ export function confirmFieldworkAction(options:{
   });
   actions.append(cancel,confirm);
   dialog.append(title,description,actions);
-  backdrop.append(dialog);document.body.append(backdrop);
+  backdrop.append(dialog);(document.activeElement?.closest('dialog[open]')??document.body).append(backdrop);
   cancel.focus({preventScroll:true});
  });
 }
@@ -125,7 +125,7 @@ export function promptFieldworkText(options:{
   });
   actions.append(cancel,accept);
   dialog.append(heading,label,actions);backdrop.append(dialog);
-  document.body.append(backdrop);
+  (document.activeElement?.closest('dialog[open]')??document.body).append(backdrop);
   input.focus({preventScroll:true});input.select();
  });
 }
@@ -149,7 +149,7 @@ export function showFieldworkNotice(title:string,message:string):Promise<void>{
   backdrop.addEventListener('keydown',e=>{
    if(e.key==='Escape'||e.key==='Enter'){e.preventDefault();done();}
   });
-  dialog.append(h,p,close);backdrop.append(dialog);document.body.append(backdrop);
+  dialog.append(h,p,close);backdrop.append(dialog);(document.activeElement?.closest('dialog[open]')??document.body).append(backdrop);
   close.focus({preventScroll:true});
  });
 }
