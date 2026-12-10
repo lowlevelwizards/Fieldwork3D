@@ -88,6 +88,12 @@ try{
    assert.equal(await record.getAttribute('aria-selected'),'true');
    assert.equal(await page.locator('.campaign-person:visible .campaign-inspector-record').isVisible(),true);
    await loadout.click();
+   await kit.getByRole('button',{name:/Change secondary for /}).click();
+   const drawer=page.locator('.cxr-visual-choice-drawer');
+   await drawer.waitFor({state:'visible'});
+   assert.ok(await drawer.locator('[data-campaign-asset^="sidearm:"]').count()>0);
+   await page.keyboard.press('Escape');
+   await drawer.waitFor({state:'detached'});
    const gearImage=kit.locator('.campaign-kit-slot-thumbnail').first();
    assert.ok(await gearImage.evaluate(el=>el.getBoundingClientRect().width)>=70,'Equipment previews should occupy tile width');
    await kit.locator('.campaign-kit-options-route > summary').click();
@@ -108,8 +114,20 @@ try{
    assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('fieldwork3d.dispatch-campaign.v1'))),saved,'read-only browsing mutated campaign');
    await page.screenshot({path:out+'/cp-patrol-team-'+name+'.png',animations:'disabled'});
    await page.locator('#campaign-tab-logistics').click();
+   const supply=page.locator('.cxr-supply');
+   assert.equal(await supply.count(),1);
+   assert.equal(await supply.locator('.campaign-visual-catalog').count(),0,'Armory lazy mount');
+   assert.equal(await supply.locator('.campaign-focused-body').evaluateAll(els=>els.reduce((n,el)=>n+el.childElementCount,0)),0,'Supply detail contents deferred');
    const stock=page.locator('.campaign-uxr-stock-button:visible');
    assert.equal(await stock.count(),2,'Unissued locked stock should not crowd patrol supply');
+   await stock.first().click();
+   const reserve=supply.locator('details[data-campaign-detail="supply:ammo"] dialog');
+   await reserve.waitFor({state:'visible'});
+   assert.match(await reserve.innerText(),/Purchasing adds to HQ reserves/);
+   await reserve.getByRole('button',{name:'BACK',exact:true}).click();
+   await reserve.waitFor({state:'hidden'});
+   assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('fieldwork3d.dispatch-campaign.v1'))),saved);
+
    await page.locator('details[data-campaign-detail="weapon-procurement"] > summary').click();
    const armory=page.locator('details[data-campaign-detail="weapon-procurement"] dialog');
    await armory.waitFor({state:'visible'});
@@ -229,6 +247,21 @@ try{
    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('fieldwork3d.dispatch-campaign.v1')).squadIds.length===2);
    const restored=await page.evaluate(()=>JSON.parse(localStorage.getItem('fieldwork3d.dispatch-campaign.v1')));
    assert.deepEqual(restored.squadIds,bought.squadIds);assert.deepEqual(restored.operators,bought.operators);
+   await page.locator('#campaign-tab-logistics').click();
+   await supply.locator('details[data-campaign-detail="supply:ammo"] > summary').click();
+   await reserve.waitFor({state:'visible'});
+   await reserve.getByRole('button',{name:/Buy 60 ROUNDS for /}).click();
+   const stockConfirm=page.getByRole('alertdialog');
+   await stockConfirm.waitFor({state:'visible'});
+   await stockConfirm.getByRole('button',{name:'PURCHASE',exact:true}).click();
+   await page.waitForFunction(before=>JSON.parse(localStorage.getItem('fieldwork3d.dispatch-campaign.v1')).supplies.ammo===before+60,restored.supplies.ammo);
+   const replenished=await page.evaluate(()=>JSON.parse(localStorage.getItem('fieldwork3d.dispatch-campaign.v1')));
+   assert.equal(replenished.funds,restored.funds-55);
+   assert.deepEqual(replenished.operators,restored.operators);
+   assert.deepEqual(replenished.equipmentEconomy,restored.equipmentEconomy);
+   assert.equal(replenished.day,restored.day);
+   await reserve.waitFor({state:'visible'});
+   await reserve.getByRole('button',{name:'BACK',exact:true}).click();
   }finally{await page.close();}
  }
 }finally{await browser?.close();server.kill();}

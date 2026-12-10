@@ -8,7 +8,7 @@ import {WEAPON_ATTACHMENT_SLOTS,WEAPON_ATTACHMENTS,weaponAttachmentAllowed,setWe
 import {attachmentPrice} from '../../equipment-weapon-inventory.ts';
 import {equipmentGameplaySummary} from '../../equipment-gameplay-role.ts';
 import {confirmFieldworkAction} from '../fieldwork-controls.ts';
-import {createCatalogCard} from './visual-catalog.ts';
+import {createAttachmentChoice} from './attachment-choice.ts';
 import {uiNode as node} from '../dom-elements.ts';
 export const ATTACHMENT_GROUP_LABELS:Record<WeaponAttachmentSlot,string>={opticMount:'Mount',optic:'Sight',muzzle:'Muzzle',foregrip:'Fore-end',stock:'Stock',light:'Light',sling:'Sling'};
 export function projectAttachmentChoices(c:CampaignState,p:CampaignOperator,slot:WeaponAttachmentSlot){
@@ -58,20 +58,17 @@ export function createAttachmentBrowser(c:CampaignState,p:CampaignOperator,actio
   }
   const queue:{row:Row;image:HTMLElement}[]=[];
   for(const row of projectAttachmentChoices(c,p,slot)){
-   const {tile,preview:image}=createCatalogCard({name:row.name});tile.classList.add('campaign-cp-attachment-card');tile.dataset.status=row.status;
-   image.classList.add('campaign-cp-attachment-preview');
-   if(actions.renderModel)queue.push({row,image});
-   else{image.dataset.campaignAsset='attachment:'+row.id;image.dataset.campaignPortrait=p.id;}
-   const state=node('small','',row.reason);
-   const stats=node('small','campaign-note','Mass '+sign(row.mass,2)+' kg · Ready '+sign(row.ready,2)+' s · Mobility '+sign(row.mobility*100,1)+' pp');
-   const action=node('button','',row.equipped?'EQUIPPED':row.enabled?(row.acquire?'BUY & FIT · '+row.cost+' CR':'FIT'):'UNAVAILABLE');action.type='button';action.disabled=!row.enabled;
-   action.setAttribute('aria-label',(row.acquire?'Buy and fit ': 'Fit ')+row.name+' for '+p.callsign);
-   action.addEventListener('click',async()=>{
-    if(!valid()||token!==generation||!row.enabled)return;
-    if(row.acquire&&!await confirmFieldworkAction({title:'Buy and fit '+row.name+'?',message:row.cost+' CR · Existing attachment returned to stock.',confirmLabel:'BUY & FIT'}))return;
-    if(valid()&&token===generation)actions.commit(slot,row.id,row.acquire);
-   });
-   tile.append(state,stats,action);cards.append(tile);
+   const {tile,preview:image}=createAttachmentChoice({name:row.name,asset:actions.renderModel?undefined:'attachment:'+row.id,owner:p.id,status:row.status,reason:row.reason,
+    stats:'Mass '+sign(row.mass,2)+' kg · Ready '+sign(row.ready,2)+' s · Mobility '+sign(row.mobility*100,1)+' pp',
+    label:row.equipped?'EQUIPPED':row.enabled?(row.acquire?'BUY & FIT · '+row.cost+' CR':'FIT'):'UNAVAILABLE',
+    aria:(row.acquire?'Buy and fit ':'Fit ')+row.name+' for '+p.callsign,enabled:row.enabled,selected:row.equipped,
+    commit:async()=>{
+     if(!valid()||token!==generation||!row.enabled)return;
+     if(row.acquire&&!await confirmFieldworkAction({title:'Buy and fit '+row.name+'?',message:row.cost+' CR · Existing attachment returned to stock.',confirmLabel:'BUY & FIT'}))return;
+     if(valid()&&token===generation)actions.commit(slot,row.id,row.acquire);
+    }});
+   if(actions.renderModel){image.textContent='';queue.push({row,image});}
+   cards.append(tile);
   }
   if(actions.renderModel){void (async()=>{for(const {row,image} of queue){
    const current=()=>valid()&&generation===token&&image.isConnected;

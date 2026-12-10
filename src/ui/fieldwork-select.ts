@@ -2,7 +2,7 @@
  * Anchors to the trigger and mounts within its active native dialog, or to
  * document.body outside a dialog, so clipping and top-layer inertness do not block choices. No native select appears in the primary UI.
  */
-export type FieldworkChoice={value:string;label:string;disabled?:boolean;hint?:string;swatch?:string};
+export type FieldworkChoice={value:string;label:string;disabled?:boolean;hint?:string;swatch?:string;asset?:string;assetOwner?:string};
 export function fieldworkSelect(args:{
  label:string;value:string;choices:readonly FieldworkChoice[];
  onChange:(value:string)=>void;
@@ -11,6 +11,8 @@ export function fieldworkSelect(args:{
  choicesOnOpen?:()=>readonly FieldworkChoice[];
  /** A transaction-backed caller renders the committed label after success. */
  controlledLabel?:boolean;
+ /** Optional visual drawer uses the existing shared selector lifecycle. */
+ paintChoices?:(menu:HTMLElement)=>void;
 }):HTMLButtonElement{
  const trigger=document.createElement('button');
  trigger.type='button';
@@ -23,6 +25,7 @@ export function fieldworkSelect(args:{
  if(args.compact)trigger.classList.add('is-compact');
  let menu:HTMLDivElement|null=null,restoreFocus=false;
  let ownerDialog:HTMLDialogElement|null=null;
+ let observer:MutationObserver|null=null;
  const cleanup=()=>{
   if(!menu)return;
   document.removeEventListener('pointerdown',outside,true);
@@ -30,6 +33,7 @@ export function fieldworkSelect(args:{
   document.removeEventListener('keydown',onKeydown,true);
   window.removeEventListener('scroll',reposition,true);
   ownerDialog?.removeEventListener('close',cleanup);ownerDialog=null;
+  observer?.disconnect();observer=null;
   menu.remove();menu=null;
   trigger.setAttribute('aria-expanded','false');
   if(restoreFocus&&trigger.isConnected)trigger.focus({preventScroll:true});
@@ -102,7 +106,8 @@ export function fieldworkSelect(args:{
    }
    if(trigger.dataset.presentation==='kit-tiles'){
     const icon=trigger.querySelector('.campaign-kit-icon');
-    if(icon)option.append(icon.cloneNode(true));
+    if(entry.asset){const image=document.createElement('span');image.className='campaign-catalog-preview fw-select-asset';image.dataset.campaignAsset=entry.asset;if(entry.assetOwner)image.dataset.campaignPortrait=entry.assetOwner;image.setAttribute('aria-hidden','true');if(icon)image.append(icon.cloneNode(true));option.append(image);}
+    else if(icon)option.append(icon.cloneNode(true));
    }
    const title=document.createElement('strong');title.textContent=entry.label;
    option.append(title);
@@ -110,7 +115,7 @@ export function fieldworkSelect(args:{
     const hint=document.createElement('small');hint.textContent=entry.hint;
     option.append(hint);
    }
-   option.disabled=!!entry.disabled;
+   option.disabled=!!entry.disabled;option.dataset.unavailable=String(!!entry.disabled);
    if(entry.value===args.value)option.classList.add('is-selected');
    option.addEventListener('click',()=>{
     if(option.disabled)return;
@@ -124,6 +129,12 @@ export function fieldworkSelect(args:{
   (ownerDialog??document.body).append(menu);
   ownerDialog?.addEventListener('close',cleanup,{once:true});
   trigger.setAttribute('aria-expanded','true');
+  if(args.paintChoices){menu.classList.add('cxr-visual-choice-drawer');args.paintChoices(menu);}
+  // Workspace snapshots can remove a trigger without a pointer/scroll event.
+  if(typeof MutationObserver!=='undefined'){
+   observer=new MutationObserver(()=>{if(!trigger.isConnected||trigger.closest('[hidden]'))cleanup();});
+   observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
+  }
   reposition();
   document.addEventListener('pointerdown',outside,true);
   document.addEventListener('keydown',onKeydown,true);
