@@ -1,5 +1,5 @@
 import {calendarProjection,responseScheduleLabel,responsePriority,responseTiming,responseIsDeferred,responseIsActionable,canReopenResponse} from './dispatch-response-calendar.ts';
-import {personnelReadiness,canDeployPersonnel,readinessLabel,followUpAvailable,rosterCapacity} from './campaign-personnel-readiness.ts';
+import {personnelReadiness,canDeployPersonnel,readinessLabel,followUpAvailable,rosterCapacity,campaignDeploymentCapacity} from './campaign-personnel-readiness.ts';
 import {gearOfferings} from './campaign-gear-economy.ts';
 import {recommendedDeploymentStrength,deploymentFlashReservation} from './campaign-deployment-readiness.ts';
 import {memberCarriedPayload} from './equipment-carried-burden.ts';
@@ -601,7 +601,7 @@ export class CampaignScreen{
   const deploymentHeading=node('div','campaign-assignment-heading');
   const headingCopy=node('div');
   headingCopy.append(node('h2','','DEPLOYMENT TEAM'),
-   node('p','',isDispatchPilot(c)?c.squadIds.length+' / 8 assigned · adjust before deployment':'Select personnel for your next mission.'));
+   node('p','',isDispatchPilot(c)?c.squadIds.length+' / '+campaignDeploymentCapacity(c)+' assigned · adjust before deployment':'Select personnel for your next mission.'));
   const readyAssigned=c.squadIds.filter(id=>{
    const o=c.operators.find(p=>p.id===id);
    return o&&canDeployPersonnel(o,c.rules?.template==='dispatch');
@@ -724,9 +724,9 @@ export class CampaignScreen{
    tile.append(inspect,change);slotList.append(tile);
   }
   if(isDispatchPilot(c)){
-   const add=button('+ ADD OPERATOR · '+c.squadIds.length+'/8',()=>showSlotPicker(c.squadIds.length),'campaign-uxr-add-operator');
-   add.disabled=!!c.activeContractId||c.squadIds.length>=8;
-   if(c.squadIds.length>=8)add.textContent='TEAM FULL · 8/8';
+   const add=button('+ ADD OPERATOR · '+c.squadIds.length+'/'+campaignDeploymentCapacity(c),()=>showSlotPicker(c.squadIds.length),'campaign-uxr-add-operator');
+   add.disabled=!!c.activeContractId||c.squadIds.length>=campaignDeploymentCapacity(c);
+   if(c.squadIds.length>=campaignDeploymentCapacity(c))add.textContent='TEAM FULL · '+campaignDeploymentCapacity(c)+'/'+campaignDeploymentCapacity(c);
    slotDialog.append(assignmentPicker);deployment.append(slotList,add,slotDialog);
   }
   else deployment.append(slotList,assignmentPicker);
@@ -997,7 +997,7 @@ export class CampaignScreen{
       if(!care.isConnected&&!tools.contains(care))tools.append(care);
      }
     }
-    if(this.handlers.removeDeploymentMember&&c.squadIds.length<8&&slot<0&&canDeployPersonnel(p)){
+    if(this.handlers.removeDeploymentMember&&c.squadIds.length<campaignDeploymentCapacity(c)&&slot<0&&canDeployPersonnel(p)){
      const add=button('ADD TO TEAM',()=>this.handlers.assignSlot(c.squadIds.length,p.id));add.disabled=!!c.activeContractId;actions.append(add);
     }
     // Compact supplementary information into one accessible row on phones.
@@ -1250,7 +1250,7 @@ export class CampaignScreen{
   const recruitBlock=campaignRecruitBlock(c);
   recruit.disabled=!!recruitBlock;
   const recruitment=node('div','campaign-recruitment-candidate');
-  if(isDispatchPilot(c))recruitment.append(node('p','campaign-note',activeOperators.length+' / '+rosterCapacity(c)+' CURRENT ROSTER · 8 MAX FIELD TEAM · temporary medical cover slots available up to 12 personnel'));
+  if(isDispatchPilot(c))recruitment.append(node('p','campaign-note',activeOperators.length+' / '+rosterCapacity(c)+' CURRENT ROSTER · '+campaignDeploymentCapacity(c)+' MAX FIELD TEAM · temporary medical cover slots available up to 12 personnel'));
   if(recruitBlock)recruitment.append(node('p','campaign-note',recruitBlock));
   else{
    const candidate=campaignRecruitCandidate(c);
@@ -3432,7 +3432,7 @@ export class CampaignScreen{
   panel.append(extra);
   if(dispatch)extra.classList.add('campaign-inline-briefing-intel');
   const roster=node('div','campaign-preflight-roster');
-  roster.append(node('h3','',dispatch?'RESPONSE TEAM · '+campaign.squadIds.length+'/8':'ASSIGNED OPERATORS'));
+  roster.append(node('h3','',dispatch?'RESPONSE TEAM · '+campaign.squadIds.length+'/'+campaignDeploymentCapacity(campaign):'ASSIGNED OPERATORS'));
   const assigned=campaign.squadIds.map(id=>campaign.operators.find(o=>o.id===id))
    .filter((o):o is NonNullable<typeof o>=>!!o);
   for(const member of assigned){
@@ -3457,7 +3457,7 @@ export class CampaignScreen{
    roster.append(summary);
   }
   panel.append(roster);
-  if(dispatch&&!campaign.activeContractId)panel.append(button('ADJUST TEAM · '+campaign.squadIds.length+'/8',()=>fix('personnel'),'campaign-preflight-adjust-team'));
+  if(dispatch&&!campaign.activeContractId)panel.append(button('ADJUST TEAM · '+campaign.squadIds.length+'/'+campaignDeploymentCapacity(campaign),()=>fix('personnel'),'campaign-preflight-adjust-team'));
   if(dispatch)panel.append(node('p','campaign-note campaign-preflight-commit-note',
    'Accept to open on-site planning. Execution starts only when you press GO.'));
   const fix=(tab:'personnel'|'logistics',operatorId?:string,edit=false)=>{
