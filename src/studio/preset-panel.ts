@@ -49,12 +49,12 @@ export function mountStudioPresets(host:HTMLElement,ports:{
   const row=rows.find(x=>x.name===selected),locked=ports.locked();
   const baseline=ports.read();const proposal=row?(scope==='appearance'?ports.previewAppearance?.(row as StudioPreset):ports.previewKit?.(row as StudioKitPreset)):null;
   if(baseline)ports.preview?.(proposal??baseline);
-  const previewLabel=doc.createElement('p');previewLabel.className='fw-studio-preset-preview-label';previewLabel.textContent=row?(proposal?'Preview only · not applied':'Current operator · preset preview unavailable'):'Current operator';
+  const previewLabel=doc.createElement('p');previewLabel.className='fw-studio-preset-preview-label';previewLabel.textContent=row?(proposal?'Preview only · not applied':'Current operator · preset incompatible or unavailable'):'Current operator';
   const applyButton=button('USE PRESET',()=>{
    if(ports.locked())return;
    const result=scope==='appearance'?ports.applyAppearance(row as StudioPreset):ports.applyKit?.(row as StudioKitPreset);
    if(result)ports.close('Preset applied · undo available.');else status.textContent='No change applied or configuration cannot fit current equipment.';
-  },!row||locked);applyButton.className='fw-library-apply';
+  },!row||locked||!!(scope==='appearance'?ports.previewAppearance:ports.previewKit)&&!proposal);applyButton.className='fw-library-apply';
   const saveButton=button('SAVE CURRENT',()=>{
    const member=ports.read(),label=normalizeStudioPresetName(name.value);if(!member||!label||ports.locked())return;
    const existing=rows.find(x=>x.name.toLowerCase()===label.toLowerCase());

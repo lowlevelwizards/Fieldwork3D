@@ -5,6 +5,7 @@ import type {CampaignState} from './campaign-state.ts';
 import type {EquipmentSlot} from './equipment-catalog.ts';
 import {careerEquipmentAuthorization,type CareerEquipmentKind} from './dispatch-career-equipment.ts';
 import {isDispatchPilot,mayChooseCampaignContent,mayChooseDispatchSetupContent,dispatchPilotUnclassifiedEditingEnabled} from './dispatch-campaign-eligibility.ts';
+import {dispatchCareerProgress,DISPATCH_PATROL_START} from './dispatch-career-profile.ts';
 import {currentDispatchReference,effectiveDispatchSetup} from './dispatch-campaign-setup.ts';
 import {readGlockCustomization} from './weapons/geometry/glock-customization.ts';
 import type {GlockRecipe} from './arsenal/glock-saved-builds.ts';
@@ -19,7 +20,10 @@ export function campaignCatalogDisposition(c:CampaignState,kind:CampaignSelectio
  const auth=careerKind?careerEquipmentAuthorization(c,kind as CareerEquipmentKind,id,slot):null;
  let result:CatalogDisposition;
  if(auth)result=auth.allowed?available:auth.required===null?excluded:{state:'future',reason:auth.reason,required:auth.required};
- else if(kind==='attachment'||kind==='field'||kind==='shield'||kind==='night-vision'){
+ else if(kind==='reference'&&c.dispatchCareerProfile){
+  const progress=dispatchCareerProgress(c);
+  result=id===DISPATCH_PATROL_START.referenceId?available:id==='us-swat-2015'?(progress&&progress.successful>=7?available:{state:'future',required:7,reason:'Unlock at 7 successful operations · Tactical Response'}):excluded;
+ }else if(kind==='attachment'||kind==='field'||kind==='shield'||kind==='night-vision'){
   // Existing legacy special-equipment and attachment guards are still decisive.
   result=kind==='attachment'&&!dispatchPilotUnclassifiedEditingEnabled(c)&&
    !(id==='light-none'||id==='light-compact'&&mayChooseCampaignContent(c,'equipment','utility-light','utility'))?excluded:

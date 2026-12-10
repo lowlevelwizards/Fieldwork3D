@@ -61,6 +61,7 @@ export function mountContextualStudio(host:HTMLElement,config:OperatorStudioBrid
  const members=()=>studioModeMembers(tx.read());
  const member=(id:string)=>members().find(m=>m.id===id)??null;
  const locked=()=>disposed||!!tx.blocked;
+ let appearanceRevision=-1;const appearanceCache=new Map<string,ReturnType<typeof studioAppearanceGroups>>();
  const restricted=()=>{const s=tx.read();return s.mode==='campaign'&&!dispatchPilotUnclassifiedEditingEnabled(s.campaign);};
  const label=(message='')=>{
   const s=tx.read(),cost=initial.mode==='campaign'&&s.mode==='campaign'?Math.max(0,initial.campaign.funds-s.campaign.funds):0;
@@ -115,6 +116,7 @@ export function mountContextualStudio(host:HTMLElement,config:OperatorStudioBrid
    }:undefined,state.mode==='campaign'&&restricted()?(slot,itemId,current)=>{
     const detail=decodeStudioDetailedGear(slot,itemId);
     if(current)return {state:'available',reason:'Current issue'};
+    if(slot==='utility'&&itemId==='utility-nvg')return {state:'excluded',reason:'Issued through night vision control'};
     if(detail&&(state.campaign.dispatchCareerProfile?!careerWardrobeStyleOffered(detail.itemId):detail.style!=='gloves'))return {state:'excluded',reason:'Outside curated appearance'};
     const preset=slot==='primary'?familyPreset(itemId):null;
     return campaignCatalogDisposition(state.campaign,preset?'weapon-preset':'equipment',detail?.physicalId??itemId,preset?undefined:slot);
@@ -123,24 +125,32 @@ export function mountContextualStudio(host:HTMLElement,config:OperatorStudioBrid
   },
   equip:(id,slot,itemId)=>stage(id,{kind:'equip',slot,itemId}),
   shield:{catalog:()=>{const s=tx.read();return s.mode==='campaign'?campaignCatalogDisposition(s.campaign,'shield','shield'):{state:'available',reason:'Available'};},quote:(id,model)=>{const state=tx.read();const next=applyStudioModeCommand(state,id,{kind:'shield',model});return !!next&&next!==state;},choose:(id,model)=>stage(id,{kind:'shield',model})},
-  nightVision:mode==='campaign'?{catalog:model=>{const s=tx.read();return s.mode==='campaign'?campaignCatalogDisposition(s.campaign,'night-vision',model):{state:'excluded',reason:'Unavailable'};},quote:(id,model)=>{const s=tx.read(),next=applyStudioModeCommand(s,id,{kind:'night-vision',model});return {ok:!!next&&next!==s,cost:s.mode==='campaign'&&next?.mode==='campaign'?Math.max(0,s.campaign.funds-next.campaign.funds):0};},choose:(id,model)=>stage(id,{kind:'night-vision',model})}:undefined,
+  nightVision:mode==='campaign'&&restricted()?{catalog:model=>{const s=tx.read();return s.mode==='campaign'?campaignCatalogDisposition(s.campaign,'night-vision',model):{state:'excluded',reason:'Unavailable'};},quote:(id,model)=>{const s=tx.read(),next=applyStudioModeCommand(s,id,{kind:'night-vision',model});return {ok:!!next&&next!==s,cost:s.mode==='campaign'&&next?.mode==='campaign'?Math.max(0,s.campaign.funds-next.campaign.funds):0};},choose:(id,model)=>stage(id,{kind:'night-vision',model})}:undefined,
   clearOptional:(id,slots)=>stage(id,{kind:'clear-optional',slots}),
+  canClearOptional:mode==='campaign'&&restricted()?(id,slots)=>{const s=tx.read(),next=applyStudioModeCommand(s,id,{kind:'clear-optional',slots});return !!next&&next!==s;}:undefined,
   appearance:{groups:(m,slot)=>{
+   if(appearanceRevision!==tx.revision){appearanceRevision=tx.revision;appearanceCache.clear();}
+   const key=m.id+':'+slot,cached=appearanceCache.get(key);if(cached)return cached;
    const groups=studioAppearanceGroups(m.loadout,m.wardrobe??initialWardrobe(),slot,m.appearanceSeed),state=tx.read();
-   return state.mode==='campaign'&&restricted()?projectStudioAppearance(groups,(group,choice)=>{
+   const projected=state.mode==='campaign'&&restricted()?projectStudioAppearance(groups,(group,choice)=>{
     const result=applyStudioModeCommand(state,m.id,{kind:'appearance',slot,group,choice});
     if(!result||result===state)return false;
     const changed=studioModeMembers(result).find(o=>o.id===m.id);
     return !!changed&&(JSON.stringify(changed.wardrobe)!==JSON.stringify(m.wardrobe)||JSON.stringify(changed.loadout)!==JSON.stringify(m.loadout));
    }):groups;
+   appearanceCache.set(key,projected);return projected;
   },
    choose:(id,slot,group,choice)=>stage(id,{kind:'appearance',slot,group,choice})},
   onAutoPack:id=>stage(id,{kind:'refit'}),
   carry:(h,id,view)=>mountStudioCarry(h,{...view,read:()=>member(id),locked,catalog:item=>{const s=tx.read();return s.mode==='campaign'&&restricted()?campaignCatalogDisposition(s.campaign,'field',item):{state:'available',reason:'Available'};},quoteInventory:inventory=>{const s=tx.read();if(s.mode!=='campaign')return {ok:true};const next=applyStudioModeCommand(s,id,{kind:'field',inventory});return {ok:!!next&&next!==s,reason:'HQ stock, authorization or carry fit unavailable'};},commit:inventory=>view.current()&&stage(id,{kind:'field',inventory}),refit:()=>view.current()&&stage(id,{kind:'refit'}),secondary:{quote:recipe=>{const state=tx.read();return state.mode==='quick'?quoteStudioSecondary(state.roster,id,recipe):quoteCampaignSecondaryRecipe(state.campaign,id,recipe,'unified');},choose:recipe=>view.current()&&stage(id,{kind:'secondary',recipe})}}),
-  references:(h,id,view)=>mountStudioReferences(h,{...view,read:()=>member(id),locked,canApplyEquipment:()=>!restricted()&&(mode==='quick'||(tx.read() as Extract<StudioModeState,{mode:'campaign'}>).campaign.rules?.template!=='dispatch'),
+  references:(h,id,view)=>mountStudioReferences(h,{...view,read:()=>member(id),locked,referenceOffered:referenceId=>{const s=tx.read();return s.mode!=='campaign'||!restricted()||campaignCatalogDisposition(s.campaign,'reference',referenceId).state==='available';},canApplyLook:referenceId=>{
+   const s=tx.read(),m=member(id);if(!m)return false;if(s.mode!=='campaign'||!restricted())return true;
+   const projection:RosterState={version:1,members:[m]},next=applyStudioReference(projection,id,{kind:'reference',id:referenceId});
+   return next!==projection&&!!applyStudioModeCommand(s,id,{kind:'wardrobe',wardrobe:next.members[0].wardrobe});
+  },canApplyEquipment:()=>!restricted()&&(mode==='quick'||(tx.read() as Extract<StudioModeState,{mode:'campaign'}>).campaign.rules?.template!=='dispatch'),
    apply:selection=>view.current()&&reference(id,selection)}),
   presets:(h,id,view)=>mountStudioPresets(h,{...view,read:()=>member(id),locked,storage:()=>window.localStorage,
-   previewAppearance:p=>{const m=member(id);if(!m)return null;const next=applyStudioModeCommand(tx.read(),id,{kind:'wardrobe',wardrobe:outfitPresetForKit(p.wardrobe,m.loadout)});return next?studioModeMembers(next).find(x=>x.id===id)??null:null;},
+   previewAppearance:p=>{const m=member(id);if(!m)return null;const next=applyStudioModeCommand(tx.read(),id,{kind:'wardrobe',wardrobe:outfitPresetForKit(p.wardrobe,m.loadout)});return next&&next!==tx.read()?studioModeMembers(next).find(x=>x.id===id)??null:null;},
    previewKit:p=>{const s=tx.read();const next:StudioModeState=s.mode==='quick'?{mode:'quick',roster:applyStudioKitPreset(s.roster,id,p)}:{mode:'campaign',campaign:applyStudioCampaignKit(s.campaign,id,p)};if(s.mode==='quick'&&next.mode==='quick'&&next.roster===s.roster||s.mode==='campaign'&&next.mode==='campaign'&&next.campaign===s.campaign)return null;return studioModeMembers(next).find(x=>x.id===id)??null;},
    applyAppearance:p=>{const m=member(id);return !!m&&view.current()&&stage(id,{kind:'wardrobe',wardrobe:outfitPresetForKit(p.wardrobe,m.loadout)});},
    kitScopeNote:mode==='campaign'?'Campaign uses exact owned primary weapons, available stock and field kit. Current issued sidearm is retained.':'',

@@ -43,6 +43,7 @@ export type OutfitterGalleryOptions={
  onInspect?:(slot:LoadoutSlot,id:string)=>void;
  onSelectCategory?:(slot:LoadoutSlot)=>void;
  onAdvanced?:()=>void;
+ extraFuture?:(slot:LoadoutSlot)=>readonly {name:string;reason:string}[];
  favorite?:{read:(id:string)=>boolean|undefined;toggle:(id:string)=>void};
 };
 type Choice={id:string;label:string;mass:string;kind:'gear';
@@ -281,7 +282,7 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
   // validated carry editor, reached via the contextual ARRANGE action.
   const projected=equipmentChoices(slot);
   const prior=root.querySelector('.fw-catalog-future');prior?.remove();
-  const future=futureAuthorizationList(root.ownerDocument,projected.filter(c=>c.availability==='future').map(c=>({name:c.label,reason:c.reason??'Future authorization'})));
+  const future=futureAuthorizationList(root.ownerDocument,[...projected.filter(c=>c.availability==='future').map(c=>({name:c.label,reason:c.reason??'Future authorization'})),...(options.extraFuture?.(slot)??[])]);
   if(future)root.append(future);
   const allChoices=projected.filter(c=>c.availability!=='future');
   removal=studio?allChoices.find(c=>studioOptionalEmpty(slot,c.id)):undefined;
