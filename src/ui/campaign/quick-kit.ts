@@ -108,7 +108,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   const icon=kitSlotIcon(label);
   const asset=label==='PRIMARY'?(hasIssuedPrimary(p.loadout)?'issued-primary':null):(label==='SERVICE PISTOL'||label==='SECONDARY')&&p.loadout.secondary?.weapon?'sidearm:'+p.loadout.secondary.weapon:label==='ARMOR'?'gear:'+p.loadout.slots.armor:label==='HEAD PROTECTION'?'gear:'+p.loadout.slots.head:label==='UTILITY'?'gear:'+p.loadout.slots.utility:label==='MEDICAL KIT'?'gear:'+p.loadout.slots.medical:null;
   if(asset&&c.equipmentEconomy&&!asset.endsWith('-none')){
-   const preview=node('span','campaign-kit-preview');preview.dataset.campaignAsset=asset;preview.dataset.campaignPortrait=p.id;preview.setAttribute('aria-hidden','true');preview.append(icon);trigger.replaceChildren(preview,name);
+   const preview=node('span','campaign-kit-slot-thumbnail');preview.dataset.campaignAsset=asset;preview.dataset.campaignPortrait=p.id;preview.setAttribute('aria-hidden','true');preview.append(icon);trigger.replaceChildren(preview,name);
   }else trigger.replaceChildren(icon,name);
   row.append(node('small','',label),trigger);destination.append(row);
  };
@@ -231,6 +231,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   }
  }
  root.append(grid);
+ const customization=node('div','campaign-cp-customization');
  const pistol=captureStudioSecondary(p);
  if(pistol&&actions.equipSecondaryRecipe){
   const detail=node('details','campaign-kit-section');detail.dataset.campaignDetail='kit-pistol:'+p.id;detail.append(node('summary','','EDIT EQUIPPED PISTOL'));
@@ -240,14 +241,15 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
    for(const [value,label] of choices){const recipe={...pistol,customization:{...pistol.customization,[slot]:value}};const q=quoteCampaignSecondaryRecipe(c,p.id,recipe,actions.carryMode);const chosen=pistol.customization[slot]===value;
     const b=node('button','',label+(q.ok&&q.cost?' · '+q.cost+' CR':''));b.type='button';b.disabled=locked||chosen||!q.ok;b.setAttribute('aria-pressed',String(chosen));if(!q.ok)b.title=q.reason;b.addEventListener('click',()=>actions.equipSecondaryRecipe?.(p.id,recipe));options.append(b);if(!q.ok&&!chosen)options.append(node('small','campaign-note',q.reason));
    }row.append(options);groups.append(row);
-  }detail.append(groups);root.append(detail);
+  }detail.append(groups);customization.append(detail);
  }
  if(primaryIssued&&actions.equipAttachment){
   const accessories=node('details','campaign-kit-section');accessories.dataset.campaignDetail='kit-attachments:'+p.id;
   accessories.append(node('summary','','EDIT EQUIPPED ATTACHMENTS'));
   const mount=()=>{if(accessories.open&&!accessories.querySelector('.campaign-cp-attachments'))accessories.append(createAttachmentBrowser(c,p,{commit:(slot,id,buy)=>actions.equipAttachment?.(p.id,slot,id,buy),paint:actions.paintAssets}));};
-  accessories.addEventListener('toggle',()=>{if(accessories.open)mount();else accessories.querySelector('.campaign-cp-attachments')?.remove();});root.append(accessories);
+  accessories.addEventListener('toggle',()=>{if(accessories.open)mount();else accessories.querySelector('.campaign-cp-attachments')?.remove();});customization.append(accessories);
  }
+ if(customization.childElementCount)root.append(customization);
  if(primaryIssued&&actions.equipAttachment&&!fittedWeaponLight(p)&&!['utility-light','utility-ir'].includes(p.loadout.slots.utility)){
   const owned=equipCampaignWeaponAttachment(c,p.id,'light','light-compact');
   const next=owned===c?purchaseAndEquipWeaponAttachment(c,p.id,'light','light-compact'):owned;

@@ -101,7 +101,7 @@ test('1.1 quick kit uses one shared campaign preparation projection and stock au
  const campaign=readFileSync(new URL('../src/campaign-ui.ts',import.meta.url),'utf8');
  for(const name of ['PRIMARY','SECONDARY','ARMOR','HEAD PROTECTION','UTILITY','MEDICAL KIT','AMMUNITION','FLASHBANGS','WEDGES'])assert.ok(kit.includes(name),name);
  for(const authority of ['equipCampaignGear','equipCampaignFieldInventory','quoteCampaignOperatorRefill','catalogWeaponIssueOptions'])assert.ok(kit.includes(authority),authority);
- assert.equal((campaign.match(/createCampaignQuickKit\(c,p,this.handlers\)/g)??[]).length,2);
+ assert.equal((campaign.match(/createCampaignQuickKit\(c,p,(?:this\.handlers|\{\.\.\.this\.handlers,paintAssets:)/g)??[]).length,2);
  assert.ok(kit.includes('equipCampaignSecondary'));
  assert.ok(kit.includes('ADJUST QUANTITIES'));
  assert.ok(!campaign.includes("const weaponPick=node('select','campaign-select')"));

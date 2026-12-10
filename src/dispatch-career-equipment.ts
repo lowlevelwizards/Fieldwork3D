@@ -12,7 +12,7 @@ import {isGlockAppearanceId} from './weapons/geometry/glock-family-silhouettes.t
 export type CareerEquipmentKind='equipment'|'weapon-preset'|'secondary-model'|'attachment'|'field'|'shield'|'night-vision';
 type UnlockRow={at:number;equipment?:readonly string[];weapons?:readonly string[];sidearms?:readonly string[];attachments?:readonly string[];field?:readonly string[];shield?:boolean;nvg?:readonly string[]};
 export const CAREER_EQUIPMENT_LADDER:readonly UnlockRow[]=[
- {at:0,equipment:['primary-none','head-cap','head-none','armor-soft','armor-none','rig-none','belt-standard','backpack-none','top-light','legs-field','hands-none','feet-hiking-shoes','medical-basic','medical-none','tactical-none','utility-light','utility-none'],sidearms:['glock-g19-gen3']},
+ {at:0,equipment:['primary-none','head-cap','head-none','armor-soft','armor-none','rig-none','belt-standard','backpack-none','top-light','legs-field','hands-none','feet-hiking-shoes','medical-basic','medical-none','tactical-none','utility-light','utility-none'],sidearms:['glock-g19-gen3'],field:['cuffs']},
  {at:1,equipment:['belt-light','legs-light','hands-gloves','feet-light','utility-radio'],sidearms:['glock-g26']},
  {at:2,equipment:['medical-trauma','backpack-day']},
  {at:3,equipment:['primary-shotgun','rig-light','top-uniform','feet-boots','feet-hiking-boots'],weapons:['r870-police-wood','r870-police-synthetic']},

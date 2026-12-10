@@ -11,7 +11,7 @@ export function validDispatchPatrolProfile(raw:unknown):raw is DispatchPatrolPro
 }
 export const DISPATCH_PATROL_START=Object.freeze({
  referenceId:'us-police-polo-2020',officers:2,funds:300,hostileLimit:2,
- sidearm:'glock-g19-gen3',supplies:Object.freeze({medical:3,ammo:120,flash:0,wedges:0,cuffs:0})
+ sidearm:'glock-g19-gen3',supplies:Object.freeze({medical:3,ammo:120,flash:0,wedges:0,cuffs:12})
 } as const);
 export const DISPATCH_CAREER_CHAPTERS=[
  {id:'patrol',label:'Patrol',successful:0,roster:2,deployment:2},

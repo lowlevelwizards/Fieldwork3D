@@ -57,8 +57,9 @@ export function createCareerProgression(c:CampaignState,actions:{supply:()=>void
  if(p.nextMilestone){
   const m=p.nextMilestone,remaining=m.successful-p.successful;
   const bar=node('progress','campaign-cp-meter');bar.max=m.successful;bar.value=p.successful;bar.setAttribute('aria-label','Successful operations until '+m.label);
-  root.append(node('small','campaign-cp-eyebrow','NEXT UNLOCK · '+remaining+' '+(remaining===1?'SUCCESS':'SUCCESSES')),node('h3','',m.label),bar,tiles(m.tiles.slice(0,4),true));
-  if(m.tiles.length>4)root.append(node('p','campaign-note','+'+(m.tiles.length-4)+' more choices in roadmap'));
+  root.append(node('small','campaign-cp-eyebrow','NEXT UNLOCK · '+remaining+' '+(remaining===1?'SUCCESS':'SUCCESSES')),node('h3','',m.label),bar);
+  const preview=node('details','campaign-cp-next-preview');preview.dataset.campaignDetail='career-next-preview';preview.append(node('summary','','PREVIEW UPCOMING EQUIPMENT'),tiles(m.tiles.slice(0,4),true));root.append(preview);
+  if(m.tiles.length>4)preview.append(node('p','campaign-note','+'+(m.tiles.length-4)+' more choices in roadmap'));
  }else root.append(node('p','campaign-note','All career milestones authorized. Continue developing your department.'));
  if(p.latest.length){
   const reward=node('div','campaign-cp-earned');reward.append(node('strong','','NEW · '+p.latest.map(m=>m.label).join(' / ')));
