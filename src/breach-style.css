@@ -4784,3 +4784,26 @@ body.nvg-selected-view #nvgOptics{
 .field-group-menu button[aria-pressed=true]{border-color:#d2dece;color:#fff}
 .units:has(#kite:not([hidden])){grid-template-columns:repeat(4,minmax(0,1fr));max-height:148px;overflow-y:auto;align-content:start}
 @media(max-width:650px){.units:has(#kite:not([hidden])){grid-template-columns:repeat(4,minmax(58px,1fr));grid-auto-flow:column;grid-template-rows:repeat(2,minmax(33px,auto));overflow-x:auto;overflow-y:hidden;max-height:80px;scroll-snap-type:x proximity}.units:has(#kite:not([hidden]))>.unit{scroll-snap-align:start}.field-group-orders>summary{min-width:39px;padding:0 3px}}
+
+/* D: contribution cards and the single retained model share actual roster count.
+ * Large squads use a readable card list below the overview rather than
+ * squeezing names into six/eight portrait-width columns. */
+.fw-debrief-v3 .fw-v4-squad[data-squad-count]:not(.fw-v4-has-selection) .fw-v4-rank-list{
+ grid-template-columns:repeat(var(--fw-debrief-squad-count,4),minmax(0,1fr))
+}
+.fw-debrief-v3 .fw-v4-squad[data-squad-count]:not(.fw-v4-has-selection) .fw-v4-rank-identity strong{
+ white-space:normal;overflow-wrap:anywhere;line-height:1.15
+}
+.fw-debrief-v3 .fw-v4-squad.fw-v7-large-squad:not(.fw-v4-has-selection) .fw-v4-squad-content{display:flex;flex-direction:column;gap:10px}
+.fw-debrief-v3 .fw-v4-squad.fw-v7-large-squad:not(.fw-v4-has-selection) .fw-v4-rank-list{
+ position:relative;height:auto;order:1;grid-template-columns:repeat(4,minmax(0,1fr));padding:0;pointer-events:auto
+}
+.fw-debrief-v3 .fw-v4-squad.fw-v7-large-squad:not(.fw-v4-has-selection) .fw-v4-rank-row{flex:1;min-height:84px}
+.fw-debrief-v3 .fw-v4-squad.fw-v7-large-squad:not(.fw-v4-has-selection) .fw-v7-lineup-model .fw-v4-model-canvas{
+ top:0;height:100%!important
+}
+.fw-debrief-v3 .fw-v4-squad [data-after-condition=incapacitated] .fw-v4-rank-identity small{color:#e6a39b}
+.fw-debrief-v3 .fw-v4-squad [data-after-condition=heavy] .fw-v4-rank-identity small{color:#e0b780}
+@media(max-width:640px){
+ .fw-debrief-v3 .fw-v4-squad.fw-v7-large-squad:not(.fw-v4-has-selection) .fw-v4-rank-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

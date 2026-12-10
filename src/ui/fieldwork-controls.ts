@@ -1,4 +1,6 @@
 /** Shared explicit-choice field for mobile-first workbench and squad screens. */
+/** Dialog content must stay in the active top layer, including on touch browsers. */
+function overlayOwner(){return document.activeElement?.closest('dialog[open]')??Array.from(document.querySelectorAll('dialog[open]')).at(-1)??document.body;}
 export type FieldworkChoice={value:string;label:string;disabled?:boolean};
 export function fieldworkSelectField(
  label:string,choices:readonly FieldworkChoice[],value:string,onChange:(value:string)=>void
@@ -65,7 +67,7 @@ export function confirmFieldworkAction(options:{
   });
   actions.append(cancel,confirm);
   dialog.append(title,description,actions);
-  backdrop.append(dialog);document.body.append(backdrop);
+  backdrop.append(dialog);overlayOwner().append(backdrop);
   cancel.focus({preventScroll:true});
  });
 }
@@ -125,7 +127,7 @@ export function promptFieldworkText(options:{
   });
   actions.append(cancel,accept);
   dialog.append(heading,label,actions);backdrop.append(dialog);
-  document.body.append(backdrop);
+  overlayOwner().append(backdrop);
   input.focus({preventScroll:true});input.select();
  });
 }
@@ -149,7 +151,7 @@ export function showFieldworkNotice(title:string,message:string):Promise<void>{
   backdrop.addEventListener('keydown',e=>{
    if(e.key==='Escape'||e.key==='Enter'){e.preventDefault();done();}
   });
-  dialog.append(h,p,close);backdrop.append(dialog);document.body.append(backdrop);
+  dialog.append(h,p,close);backdrop.append(dialog);overlayOwner().append(backdrop);
   close.focus({preventScroll:true});
  });
 }

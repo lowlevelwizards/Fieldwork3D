@@ -1,0 +1,81 @@
+import {uiNode as node,uiButton as button} from '../dom-elements.ts';
+import {confirmFieldworkAction} from '../fieldwork-controls.ts';
+
+export type CatalogFilter='available'|'upcoming'|'owned';
+export type CampaignCatalogItem={
+ id:string;name:string;category:string;asset?:string;stock:number;issued:number;
+ authorized:boolean;unlock:number|null;price:string;reason:string;enabled:boolean;
+ purchase:()=>void;
+};
+export function filterCampaignCatalog(items:readonly CampaignCatalogItem[],filter:CatalogFilter,query='',category='all'){
+ const term=query.trim().toLowerCase();
+ return items.filter(item=>(category==='all'||item.category===category)&&
+  (!term||(item.name+' '+item.category).toLowerCase().includes(term))&&
+  (filter==='owned'?item.stock+item.issued>0:filter==='upcoming'?!item.authorized&&item.unlock!==null:item.authorized))
+  .sort((a,b)=>filter==='upcoming'?(a.unlock??Infinity)-(b.unlock??Infinity)||a.name.localeCompare(b.name):a.name.localeCompare(b.name));
+}
+export function createCatalogCard(item:{name:string;asset?:string;status?:string;owner?:string}){
+ const tile=node('div','campaign-catalog-card');
+ const preview=node('div','campaign-catalog-preview');
+ preview.setAttribute('aria-hidden','true');
+ if(item.asset)preview.dataset.campaignAsset=item.asset;
+ if(item.owner)preview.dataset.campaignPortrait=item.owner;
+ const name=node('strong','campaign-catalog-name',item.name);
+ tile.append(preview,name);
+ if(item.status)tile.append(node('small','campaign-catalog-status',item.status));
+ return {tile,preview,name};
+}
+export type CatalogViewState={filter:CatalogFilter;query:string;category:string;page:number;selected:string};
+export function createCampaignVisualCatalog(items:readonly CampaignCatalogItem[],actions:{
+ paint:()=>void;state:CatalogViewState;funds:string;
+}){
+ const root=node('section','campaign-visual-catalog');
+ root.setAttribute('aria-label','Equipment catalog');
+ const state=actions.state;
+ const search=node('input','campaign-catalog-search');search.type='search';search.placeholder='Search equipment';search.setAttribute('aria-label','Search armory');search.value=state.query;
+ const filters=node('div','campaign-catalog-filters');filters.setAttribute('aria-label','Availability');
+ const categories=node('div','campaign-catalog-filters');categories.setAttribute('aria-label','Equipment categories');
+ const cards=node('div','campaign-catalog-grid');
+ const detail=node('section','campaign-catalog-detail');detail.setAttribute('aria-label','Selected equipment');
+ const pager=node('div','campaign-catalog-pager');
+ const status=node('p','campaign-note');status.setAttribute('aria-live','polite');
+ const pageSize=6;
+ root.append(node('div','campaign-catalog-balance',actions.funds),search,filters,categories,status,cards,pager,detail);
+ function selectDetail(item:CampaignCatalogItem|undefined){
+  detail.replaceChildren();detail.hidden=!item;if(!item)return;
+  const heading=node('div','campaign-catalog-detail-heading');heading.append(node('h3','',item.name),node('strong','',item.price));
+  detail.append(heading,node('p','campaign-note',item.stock+' in HQ · '+item.issued+' issued'),node('p','campaign-note',item.reason));
+  if(item.authorized){const buy=button('Purchase · '+item.price,async()=>{
+   if(!item.enabled)return;
+   if(await confirmFieldworkAction({title:'Purchase '+item.name+'?',message:item.price+' · Added to HQ inventory.',confirmLabel:'PURCHASE'}))item.purchase();
+  },'campaign-primary');buy.disabled=!item.enabled;buy.setAttribute('aria-label','Purchase '+item.name+' · '+item.price);detail.append(buy);}
+ }
+ function draw(){
+  filters.replaceChildren();categories.replaceChildren();cards.replaceChildren();pager.replaceChildren();
+  for(const [id,label] of [['available','Available'],['upcoming','Upcoming'],['owned','Owned']] as const){
+   const b=button(label,()=>{state.filter=id;state.category='all';state.page=0;draw();});
+   b.setAttribute('aria-pressed',String(id===state.filter));filters.append(b);
+  }
+  const all=filterCampaignCatalog(items,state.filter,state.query);
+  const groups=['all',...new Set(all.map(item=>item.category))];
+  if(!groups.includes(state.category))state.category='all';
+  for(const group of groups){const b=button(group==='all'?'All':group,()=>{state.category=group;state.page=0;draw();});b.setAttribute('aria-pressed',String(group===state.category));categories.append(b);}
+  const visible=filterCampaignCatalog(items,state.filter,state.query,state.category);
+  const pages=Math.max(1,Math.ceil(visible.length/pageSize));state.page=Math.max(0,Math.min(pages-1,state.page));
+  status.textContent=visible.length+' items'+(state.filter==='available'?' · Authorized for current career':'');
+  const pageItems=visible.slice(state.page*pageSize,(state.page+1)*pageSize);
+  if(!pageItems.some(item=>item.id===state.selected))state.selected=pageItems[0]?.id??'';
+  for(const item of pageItems){
+   const {tile}=createCatalogCard({name:item.name,asset:item.asset,status:item.authorized?item.stock+' HQ · '+item.issued+' issued':'Unlock at '+item.unlock+' successes'});
+   const choose=button('',()=>{state.selected=item.id;draw();},'campaign-catalog-select');
+   choose.append(...Array.from(tile.children),node('span','campaign-catalog-price',item.price));
+   choose.setAttribute('aria-pressed',String(item.id===state.selected));choose.setAttribute('aria-label','Inspect '+item.name);
+   tile.append(choose);cards.append(tile);
+  }
+  if(!pageItems.length)cards.append(node('p','campaign-note',state.query?'No matching equipment.':'No equipment in this view yet.'));
+  if(pages>1){const prev=button('Previous',()=>{state.page--;draw();});prev.disabled=state.page===0;const next=button('Next',()=>{state.page++;draw();});next.disabled=state.page===pages-1;pager.append(prev,node('span','',state.page+1+' / '+pages),next);}
+  selectDetail(pageItems.find(item=>item.id===state.selected));if(root.isConnected)actions.paint();
+ }
+ search.addEventListener('input',()=>{state.query=search.value;state.page=0;draw();});
+ draw();return root;
+}
