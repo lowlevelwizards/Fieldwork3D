@@ -26,6 +26,6 @@ export function projectCareerTeam(c:CampaignState){
   locked:!!c.activeContractId};
 }
 export function careerAssignmentChoices(c:CampaignState,slot:number){
- return projectCareerTeam(c).active.filter(p=>slot!==c.squadIds.length||!c.squadIds.includes(p.id)).map(p=>({operator:p,enabled:assignOperatorToSlot(c,slot,p.id)!==c}))
+ return c.operators.filter(p=>p.status!=='lost'&&p.status!=='retired').filter(p=>slot!==c.squadIds.length||!c.squadIds.includes(p.id)).map(p=>({operator:p,enabled:assignOperatorToSlot(c,slot,p.id)!==c}))
   .sort((a,b)=>Number(b.enabled)-Number(a.enabled)||Number(personnelReadiness(a.operator)==='restricted')-Number(personnelReadiness(b.operator)==='restricted')||a.operator.callsign.localeCompare(b.operator.callsign));
 }
