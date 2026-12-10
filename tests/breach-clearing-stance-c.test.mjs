@@ -54,7 +54,7 @@ test('ERR1: passive carries distinguish actual stack, door, observation and cour
  assert.equal(stance('stack',{friendlyNear:true}),'ready');
  assert.equal(stance('door'),'ready');
  assert.equal(stance('door',{friendlyAhead:true}),'low');
- assert.equal(stance('look',{aim:.26}),'high');
+ assert.equal(stance('look',{aim:.26}),'ready');
  assert.equal(stance('look',{friendlyAhead:true,aim:.26}),'low');
  assert.equal(stance('entry'),'high');
  assert.equal(stance('hold'),'low');

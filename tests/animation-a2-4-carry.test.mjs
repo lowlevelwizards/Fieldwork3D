@@ -20,7 +20,7 @@ const input=(extra={})=>({x:90,z:70,heading:0,weaponYaw:0,
 test('A2.4 named pose reason/trigger table is ordered and replay-pure',()=>{
  const cases=[
   [{intent:'hold'},'low','hold'],
-  [{intent:'look'},'high','watch'],
+  [{intent:'look'},'ready','watch'],
   [{intent:'pie'},'high','watch'],
   [{intent:'move',moving:.75},'low','moving'],
   [{intent:'run',moving:1,aim:1},'low','hands-busy'],

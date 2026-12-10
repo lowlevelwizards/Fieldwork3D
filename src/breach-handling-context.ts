@@ -42,7 +42,7 @@ export function handlingIntentForMovement(p:HandlingContext):HandlingIntent{
 }
 
 /** Directional, near-body muzzle courtesy for passive visual stances.
- * Uses torso heading rather than a stale destination; actual firing still
+ * Uses the caller's current bearing rather than a stale destination; actual firing still
  * calls assessFireLane from the authoritative shot-time muzzle.
  */
 export type HandlingTeammate={
@@ -71,7 +71,7 @@ export function teammateAheadForHandling(
   const pt='p' in other?other.p:other;
   const dx=pt.x-p.x,dy=pt.y-p.y;
   // Courtesy is near-body, not a wide 25–30-degree angular exclusion.
-  // Only centered close teammates trigger passive high-ready handling.
+  // Only centered close teammates trigger directional muzzle courtesy.
   // Real shots still use independently verified helmet/torso intersections.
   if(teammateAheadProjectedOffset(dx,dy,fx,fy))return true;
  }

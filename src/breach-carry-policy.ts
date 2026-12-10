@@ -32,7 +32,8 @@ export function chooseCarry(f:CarryFacts):CarryChoice{
  if(f.friendlyAhead)return pick('low','friendly-courtesy',true);
  if(f.intent==='stack'||f.intent==='door')
   return pick('ready','door-entry');
- if(f.intent==='look'||f.intent==='pie'||f.intent==='entry')
+ if(f.intent==='look')return pick('ready','watch');
+ if(f.intent==='pie'||f.intent==='entry')
   return pick('high','watch');
  if(f.friendlyNear)return pick('low','friendly-courtesy');
  if(f.moving>.32)return pick('low','moving');

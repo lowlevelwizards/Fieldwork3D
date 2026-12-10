@@ -31,3 +31,16 @@ test('defensive game policy distinguishes active hostile engagement from passive
  assert.equal(defensiveContactEvidence(10,own,{lastShotAt:-100,combatChoice:'engage',targetId:null,aim:.5}),false);
  assert.equal(defensiveContactEvidence(10,own,{lastShotAt:-100,combatChoice:'hold',targetId:'blue',aim:.5}),false);
 });
+
+import {chooseCarry} from '../src/breach-carry-policy.ts';
+import {handlingIntentForMovement} from '../src/breach-handling-context.ts';
+test('ERR: LOOK and WATCH select ready, rear stack stays high, courtesy stays low',()=>{
+ const context={running:false,squeezing:false,traversing:false,reloading:false,treating:false,hasContact:false,hasAuthoredWatch:false,speed:0};
+ const carry=(c,extra={})=>chooseCarry({aim:.26,moving:0,obstruction:false,friendlyNear:false,intent:handlingIntentForMovement({...context,...c}),...extra}).handling;
+ assert.equal(carry({order:{kind:'look'}}),'ready');
+ assert.equal(carry({hasAuthoredWatch:true}),'ready');
+ assert.equal(carry({hasAuthoredWatch:true},{friendlyAhead:true}),'low');
+ assert.equal(carry({order:{kind:'move',stackDoorId:'D'}},{friendlyAhead:true}),'high');
+ assert.equal(carry({doorAhead:true}),'ready');
+ assert.equal(carry({}),'low');
+});
