@@ -23,7 +23,8 @@ export const DISPATCH_CAREER_CHAPTERS=[
 export function projectDispatchCareerChapter(department:Pick<DispatchDepartmentV1,'successful'>){
  const n=department.successful;
  if(!Number.isSafeInteger(n)||n<0)throw Error('Invalid successful response count');
- const index=DISPATCH_CAREER_CHAPTERS.findLastIndex(chapter=>n>=chapter.successful);
+ let index=0;
+ for(let i=1;i<DISPATCH_CAREER_CHAPTERS.length;i++)if(n>=DISPATCH_CAREER_CHAPTERS[i].successful)index=i;
  const chapter=DISPATCH_CAREER_CHAPTERS[index];
  const next=DISPATCH_CAREER_CHAPTERS[index+1]??null;
  return {chapter,next,remaining:next?next.successful-n:0};
