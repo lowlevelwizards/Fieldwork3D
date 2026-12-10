@@ -112,7 +112,13 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
    if(id==='light-compact')return 'attachment:'+id;
    return undefined;
   };
-  const decorate=(choices:readonly FieldworkChoice[])=>choices.map(choice=>({...choice,asset:assetFor(choice),assetOwner:p.id}));
+  const decorate=(choices:readonly FieldworkChoice[])=>choices.filter(choice=>{
+   if(choice.value===args.value||choice.value==='none'||choice.value.endsWith('-none'))return true;
+   const item=itemDefinition(choice.value);
+   const auth=args.label.startsWith('Change secondary for ')?careerEquipmentAuthorization(c,'secondary-model',choice.value):
+    item?careerEquipmentAuthorization(c,'equipment',item.id,item.slot):args.label.startsWith('Change night vision for ')?careerEquipmentAuthorization(c,'night-vision',choice.value):null;
+   return !auth||auth.required!==null;
+  }).map(choice=>({...choice,asset:assetFor(choice),assetOwner:p.id}));
   return fieldworkSelect({...args,choices:decorate(args.choices),choicesOnOpen:args.choicesOnOpen?()=>decorate(args.choicesOnOpen!()):undefined,paintChoices:menu=>actions.paintAssets?.(menu)});
  };
  const locked=!!c.activeContractId||p.status==='lost'||p.status==='retired';
