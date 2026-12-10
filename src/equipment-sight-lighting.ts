@@ -54,7 +54,7 @@ export function roomAwarePerception(illumination:number,optic:boolean|NightVisio
 
 export type LocalIlluminationField={key:string;sample:(p:Pt)=>number;sampleInfrared:(p:Pt)=>number};
 type Snapshot={field:LocalIlluminationField;bucket:number;revision:number;mode:LightingMode;
- site:NonNullable<Session['site']>;powerRevision:number;illuminationRevision:number;
+ site:NonNullable<Session['site']>;powerIdentity:Session['sitePower'];powerRevision:number;illuminationRevision:number;
  levels:ReadonlyMap<string,number>;infrared:ReadonlyMap<string,number>};
 const snapshots=new WeakMap<Session,Snapshot>();
 const fixtures=new WeakMap<NonNullable<Session['site']>,
@@ -74,7 +74,7 @@ export function actorLightingLevels(session:Session):ReadonlyMap<string,number>{
  const cached=snapshots.get(session);
  if(cached&&cached.site===site&&cached.bucket===bucket&&
    cached.revision===session.objectRevision&&cached.mode===session.lightingMode&&
-   cached.powerRevision===powerRevision&&
+   cached.powerIdentity===power&&cached.powerRevision===powerRevision&&
    cached.illuminationRevision===illuminationRevision)return cached.levels;
  let program:SiteLightingProgram;
  if(power){
@@ -114,7 +114,7 @@ export function actorLightingLevels(session:Session):ReadonlyMap<string,number>{
   sample:p=>illuminationAt(p,sources,blockers,ambientForPoint(session,p,program.ambient)),
   sampleInfrared:p=>irSources.length?illuminationAt(p,irSources,blockers,0):0
  };
- snapshots.set(session,{field,site,bucket,revision:session.objectRevision,
+ snapshots.set(session,{field,site,powerIdentity:power,bucket,revision:session.objectRevision,
   mode:session.lightingMode,powerRevision,illuminationRevision,levels,infrared});
  return levels;
 }
@@ -122,6 +122,7 @@ export function actorLightingLevels(session:Session):ReadonlyMap<string,number>{
 /** Arbitrary point sampler uses the exact cached sources and blockers used
  * by actor perception. No additional authoritative lighting program. */
 export function localIlluminationField(s:Session):LocalIlluminationField|null{
+ if(!s.site)return null;
  actorLightingLevels(s);
  return snapshots.get(s)?.field??null;
 }
