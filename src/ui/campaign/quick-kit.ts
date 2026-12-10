@@ -14,7 +14,7 @@ import {matchingFamilyPreset} from '../../equipment-weapon-families.ts';
 import {itemsForSlot,itemDefinition} from '../../equipment-catalog.ts';
 import {operationalFieldItems,fieldItemEligible} from '../utility-preparation.ts';
 import {FIELD_ITEMS,initialFieldInventory,fieldQuantity,replaceFieldQuantity,type FieldInventory} from '../../equipment-field-inventory.ts';
-import {issuedNightVision,type NightVisionModel,type LoadoutSlot} from '../../equipment-loadouts.ts';
+import {issuedNightVision,hasIssuedPrimary,type NightVisionModel,type LoadoutSlot} from '../../equipment-loadouts.ts';
 import {equipmentRoleHint,equipmentGameplaySummary} from '../../equipment-gameplay-role.ts';
 import {quoteCampaignOperatorRefill} from '../../equipment-campaign-squad-refill.ts';
 import {GLOCK_APPEARANCE_REFERENCES,type GlockAppearanceId} from '../../weapons/geometry/glock-family-silhouettes.ts';
@@ -49,6 +49,7 @@ type QuickKitActions={
  resupplyField:(id:string)=>void;
 };
 export function campaignQuickWeaponLabel(c:CampaignState,p:CampaignOperator):string{
+ if(!hasIssuedPrimary(p.loadout))return GLOCK_APPEARANCE_REFERENCES.find(m=>m.id===p.loadout.secondary?.weapon)?.name??'No firearm issued';
  const serial=c.inventory.serializedWeapons?.find(w=>w.id===p.weaponSerialId);
  return serial?ownedCatalogWeaponName(serial):
   (p.weaponConfiguration.build?matchingFamilyPreset(p.weaponConfiguration.build)?.name:undefined)??p.weapon.toUpperCase();
@@ -97,15 +98,16 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   trigger.dataset.presentation='kit-tiles';
   const name=node('span','campaign-kit-slot-name',trigger.textContent??'');
   const icon=kitSlotIcon(label);
-  const asset=label==='PRIMARY'?'issued-primary':label==='ARMOR'?'gear:'+p.loadout.slots.armor:label==='HEAD PROTECTION'?'gear:'+p.loadout.slots.head:label==='UTILITY'?'gear:'+p.loadout.slots.utility:label==='MEDICAL KIT'?'gear:'+p.loadout.slots.medical:null;
+  const asset=label==='PRIMARY'?(hasIssuedPrimary(p.loadout)?'issued-primary':null):label==='ARMOR'?'gear:'+p.loadout.slots.armor:label==='HEAD PROTECTION'?'gear:'+p.loadout.slots.head:label==='UTILITY'?'gear:'+p.loadout.slots.utility:label==='MEDICAL KIT'?'gear:'+p.loadout.slots.medical:null;
   if(asset&&c.equipmentEconomy&&!asset.endsWith('-none')){
    const preview=node('span','campaign-kit-preview');preview.dataset.campaignAsset=asset;preview.dataset.campaignPortrait=p.id;preview.setAttribute('aria-hidden','true');preview.append(icon);trigger.replaceChildren(preview,name);
   }else trigger.replaceChildren(icon,name);
   row.append(node('small','',label),trigger);destination.append(row);
  };
- const weaponName=campaignQuickWeaponLabel(c,p);
+ const primaryIssued=hasIssuedPrimary(p.loadout);
+ const weaponName=primaryIssued?campaignQuickWeaponLabel(c,p):'No long gun';
  const game=equipmentGameplaySummary(p.weapon,p.loadout,p.weaponConfiguration,p.skills.handling,{magazine:p.magazine,reserve:p.reserve,insertedMagazineId:p.loadedMagazineId,spareMagazines:p.magazines,medicalSupplies:p.medicalSupplies});
- const equipped={value:p.weaponSerialId??'current',label:weaponName,hint:'Equipped · '+equipmentRoleHint(p.weapon)};
+ const equipped={value:p.weaponSerialId??'current',label:weaponName,hint:primaryIssued?'Equipped · '+equipmentRoleHint(p.weapon):'Pistol-only issue'};
  field('PRIMARY',fieldworkSelect({
   label:'Change weapon for '+p.callsign,value:equipped.value,
   choices:[equipped],controlledLabel:true,
@@ -124,7 +126,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
  const secondary=p.loadout.secondary;
  const sidearmId=secondary?.weapon??'none';
  const sidearmLabel=GLOCK_APPEARANCE_REFERENCES.find(m=>m.id===sidearmId)?.name??'Not issued';
- field('SECONDARY',fieldworkSelect({
+ field(primaryIssued?'SECONDARY':'SERVICE PISTOL',fieldworkSelect({
   label:'Change secondary for '+p.callsign,value:sidearmId,
   choices:[{value:sidearmId,label:sidearmLabel}],controlledLabel:true,
   choicesOnOpen:()=>[
@@ -161,7 +163,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
    onChange:value=>actions.equipGear(p.id,slot,value)}));
  }
  // Illumination belongs beside the common mission equipment, not in Arsenal.
- if(actions.equipAttachment){
+ if(primaryIssued&&actions.equipAttachment){
   const fitted=fittedWeaponLight(p);
   const current=p.weaponConfiguration.slots.light;
   const owned=equipCampaignWeaponAttachment(c,p.id,'light','light-compact');
@@ -221,7 +223,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   }
  }
  root.append(grid);
- if(actions.equipAttachment&&!fittedWeaponLight(p)&&!['utility-light','utility-ir'].includes(p.loadout.slots.utility)){
+ if(primaryIssued&&actions.equipAttachment&&!fittedWeaponLight(p)&&!['utility-light','utility-ir'].includes(p.loadout.slots.utility)){
   const owned=equipCampaignWeaponAttachment(c,p.id,'light','light-compact');
   const next=owned===c?purchaseAndEquipWeaponAttachment(c,p.id,'light','light-compact'):owned;
   const buy=owned===c;
@@ -291,7 +293,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   if(label.startsWith('AMMUNITION')&&(refill?.roundsWanted??0)>0){row.classList.add('campaign-kit-urgent-refill');root.append(row);}else supplies.append(row);
  };
  const capacity=medicalSupplyCount(kitMedicalSupplies(p.loadout));
- issue('AMMUNITION · HQ '+c.supplies.ammo,
+ if(primaryIssued)issue('AMMUNITION · HQ '+c.supplies.ammo,
   (p.magazine+p.reserve)+' carried · '+((refill?.roundsWanted??0)===0?'Ready':
    'Refill '+(refill?.roundsIssued??0)+' / '+refill!.roundsWanted),
   !!refill?.roundsIssued,()=>actions.resupply(p.id));
@@ -330,7 +332,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   });
   row.append(title,applyButton,status);quantityGrid.append(row);
  };
- if(actions.setPrimaryRounds)amount('Primary rounds',p.magazine+p.reserve,
+ if(primaryIssued&&actions.setPrimaryRounds)amount('Primary rounds',p.magazine+p.reserve,
   Math.max(p.magazine+p.reserve,primaryAmmoTarget(p)),
   n=>setCampaignPrimaryRounds(c,p.id,n,actions.carryMode)!==c,n=>actions.setPrimaryRounds?.(p.id,n));
  if(secondary?.weapon&&actions.setSecondaryRounds){
@@ -388,7 +390,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
  }
  if(quantityGrid.childElementCount)root.append(quantities);
  const burden=carriedEquipmentSummary(p.loadout,p.weaponConfiguration,{magazine:p.magazine,reserve:p.reserve,insertedMagazineId:p.loadedMagazineId,spareMagazines:p.magazines,medicalSupplies:p.medicalSupplies});
- root.append(node('small','campaign-note',burden.kg.toFixed(1)+' kg issued · '+Math.round(burden.mobility*100)+'% mobility · '+equipmentRoleHint(p.weapon)));
+ root.append(node('small','campaign-note',burden.kg.toFixed(1)+' kg issued · '+Math.round(burden.mobility*100)+'% mobility · '+(primaryIssued?equipmentRoleHint(p.weapon):'Patrol pistol')));
  if(c.equipmentEconomy){
   const compare=node('details','campaign-kit-section');compare.dataset.campaignDetail='kit-performance:'+p.id;
   compare.append(node('summary','','HANDLING & PROTECTION'));

@@ -1,3 +1,5 @@
+import {hasIssuedPrimary} from './equipment-loadouts.ts';
+import {campaignDeploymentCapacity} from './campaign-personnel-readiness.ts';
 /** Loadout L2.13 F5 — HQ-backed quote and one-commit squad resupply.
  *
  * The existing Campaign resupplyOperator/resupplyMedicalOperator remain the
@@ -44,7 +46,7 @@ export type CampaignSquadRefillQuote={
 };
 const eligible=(op:CampaignOperator)=>
  op.status!=='lost'&&op.status!=='retired';
-const wantedRounds=(op:CampaignOperator)=>
+const wantedRounds=(op:CampaignOperator)=>!hasIssuedPrimary(op.loadout)?0:
  Math.max(0,liveMagazineCapacity(op.weapon,op.weaponConfiguration)-op.magazine)+
  Math.max(0,standardReserveRounds(op.weapon,op.weaponConfiguration)-op.reserve);
 const wantedMedical=(op:CampaignOperator)=>
@@ -54,7 +56,7 @@ function plan(c:CampaignState,ids:readonly string[],carryMode?:'unified'):Refill
  const locked=!!c.activeContractId;
  // One member can only be replenished once, even with an invalid duplicate
  // squad assignment or an unexpected duplicate requested ID.
- const unique=[...new Set(ids)].slice(0,4);
+ const unique=[...new Set(ids)].slice(0,campaignDeploymentCapacity(c));
  let next=c;
  const lines:CampaignRefillLine[]=[];
  for(const id of unique){
@@ -64,7 +66,7 @@ function plan(c:CampaignState,ids:readonly string[],carryMode?:'unified'):Refill
   const medicalWanted=wantedMedical(op);
   const beforeAmmo=next.supplies.ammo,beforeMedical=next.supplies.medical;
   if(!locked){
-   next=carryMode==='unified'?resupplyOperator(next,id,carryMode):resupplyOperator(next,id);
+   if(hasIssuedPrimary(op.loadout))next=carryMode==='unified'?resupplyOperator(next,id,carryMode):resupplyOperator(next,id);
    next=resupplyMedicalOperator(next,id);
   }
   const afterPrimary=next.supplies.ammo;

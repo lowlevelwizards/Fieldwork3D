@@ -1,3 +1,4 @@
+import {secondaryRoundTotal} from './secondary-equipment.ts';
 import {calendarProjection,responseScheduleLabel,responsePriority,responseTiming,responseIsDeferred,responseIsActionable,canReopenResponse} from './dispatch-response-calendar.ts';
 import {personnelReadiness,canDeployPersonnel,readinessLabel,followUpAvailable,rosterCapacity,campaignDeploymentCapacity} from './campaign-personnel-readiness.ts';
 import {gearOfferings} from './campaign-gear-economy.ts';
@@ -46,7 +47,7 @@ import {equipmentGameplaySummary,equipmentRoleHint} from './equipment-gameplay-r
 import {sharedService} from './campaign-history.ts';
 import {personnelProfile,personnelCompetencies,personnelStatus,personnelMedicalCompetency} from './campaign-personnel.ts';
 import {LOADOUT_SLOTS,itemsForSlot,itemDefinition} from './equipment-catalog.ts';
-import {totalEquipmentMass,
+import {totalEquipmentMass,hasIssuedPrimary,
  type LoadoutSlot} from './equipment-loadouts.ts';
 import type {EquipmentPreviewFocus,EquipmentThumbnailTarget} from './equipment-preview.ts';
 import type {WardrobeOptions} from './operator-wardrobe-data.ts';
@@ -856,7 +857,7 @@ export class CampaignScreen{
     for(const [label,value] of [
      ['STATUS',personnelReadiness(p,c.rules?.template==='dispatch')!=='fit'?readinessLabel(p,c.rules?.template==='dispatch'):
       c.squadIds.includes(p.id)?'ASSIGNED':'RESERVE'],
-     ['PRIMARY',p.weapon.toUpperCase()],
+     ['PRIMARY',hasIssuedPrimary(p.loadout)?p.weapon.toUpperCase():'NO LONG GUN'],
      ['OPERATIONS',String(p.missions)]
     ] as const){
      const cell=node('div','campaign-operator-profile-stat');
@@ -2078,6 +2079,8 @@ export class CampaignScreen{
   }
  }
  private armory(c:CampaignState,id:string){
+ const issued=c.operators.find(o=>o.id===id);
+ if(issued&&!hasIssuedPrimary(issued.loadout))this.weaponView=false;
   const sameOperator=this.lastArmoryRenderedId===id;
   const restoreScroll=sameOperator?this.root.scrollTop:0;
   const previousFocus=this.pendingKitFocusLabel??(this.root.contains(document.activeElement)?
@@ -2224,9 +2227,9 @@ export class CampaignScreen{
   top.append(compactHeader);
   main.append(createLoadoutSquadRail(preparable.map(o=>({
    id:o.id,name:o.callsign.toUpperCase(),
-   detail:o.weapon.toUpperCase(),
+   detail:campaignQuickWeaponLabel(c,o).toUpperCase(),
    status:personnelReadiness(o,c.rules?.template==='dispatch')!=='fit'?readinessLabel(o,c.rules?.template==='dispatch'):
-    c.squadIds.includes(o.id)?'ASSIGNED · '+o.weapon.toUpperCase():'RESERVE'
+    c.squadIds.includes(o.id)?'ASSIGNED · '+campaignQuickWeaponLabel(c,o).toUpperCase():'RESERVE'
   })),id,selected=>{
    this.armoryOperatorId=selected;this.home(c);
   }));
@@ -2237,6 +2240,7 @@ export class CampaignScreen{
   const viewToggle=button(this.weaponView?'RETURN TO OPERATOR':'INSPECT WEAPON MODEL',()=>{
    this.weaponView=!this.weaponView;this.armory(c,id);
   });
+  viewToggle.disabled=!hasIssuedPrimary(person.loadout);
   summary.append(preview,node('p','campaign-note campaign-preview-hint',
    this.weaponView?'DRAG TO ROTATE · TAP A MOUNT TO SELECT ITS SLOT':
     'DRAG TO ROTATE · ARROW KEYS OR BUTTONS ALSO WORK'));
@@ -2291,8 +2295,8 @@ export class CampaignScreen{
   for(const [name,value] of [
    ['LOAD',burden.kg.toFixed(2)+' KG'],
    ['MOBILITY',Math.round(burden.mobility*100)+'%'],
-   ['LOADED',person.magazine+' RDS'],
-   ['RESERVE',person.reserve+' RDS'],
+   ['LOADED',(hasIssuedPrimary(person.loadout)?person.magazine:person.loadout.secondary?.loadedRounds??0)+' RDS'],
+   ['RESERVE',(hasIssuedPrimary(person.loadout)?person.reserve:person.loadout.secondary?secondaryRoundTotal(person.loadout.secondary)-person.loadout.secondary.loadedRounds:0)+' RDS'],
    ['MEDICAL',String(medicalSupplyCount(person.medicalSupplies))]
   ]){
    const metric=node('div','campaign-kit-stat');
@@ -2402,7 +2406,7 @@ export class CampaignScreen{
   readiness.append(node('p','campaign-kit-metrics','MOBILITY · '+
    (currentMobility>=96?'LIGHT':currentMobility>=87?'STANDARD':currentMobility>=78?'HEAVY':'OVERLOADED')+' · '+currentMobility+'% MOVEMENT SPEED'));
   readiness.append(node('div','campaign-kit-metrics',
-   'PRIMARY · '+person.weapon.toUpperCase()+
+   'PRIMARY · '+(hasIssuedPrimary(person.loadout)?person.weapon.toUpperCase():'NO LONG GUN')+
    '    /    MAGAZINE · '+person.magazine+
    '    /    RESERVE · '+person.reserve));
   if(firearm){
@@ -2439,7 +2443,7 @@ export class CampaignScreen{
   const configuration=node('details','campaign-kit-serial-record');
   configuration.append(node('summary','','TECHNICAL WEAPON CONFIGURATION'),
    node('p','campaign-kit-metrics',Object.values(person.weaponConfiguration.slots).join(' / ')));
-  readiness.append(configuration);
+  if(hasIssuedPrimary(person.loadout))readiness.append(configuration);
   readinessPanel.append(readiness);
   // Readiness becomes an on-demand preparation drawer, not a third
   // navigation destination or another copy of the operator profile.
@@ -2733,7 +2737,7 @@ export class CampaignScreen{
    select.setAttribute('aria-label','Select '+slot+' for '+person.callsign);
    if(slot==='primary'){
     const current=c.inventory.serializedWeapons?.find(w=>w.id===person.weaponSerialId);
-    const currentName=current?ownedCatalogWeaponName(current):
+    const currentName=!hasIssuedPrimary(person.loadout)?'No long gun':current?ownedCatalogWeaponName(current):
      (person.weaponConfiguration.build?matchingFamilyPreset(person.weaponConfiguration.build)?.name:undefined)??'Current weapon';
     const equipped=node('option','',currentName+' · EQUIPPED');
     equipped.value=person.weaponSerialId??'current';equipped.dataset.catalogName=currentName;
@@ -2904,7 +2908,7 @@ export class CampaignScreen{
    'This issued weapon does not have a modular workbench.':
    'Inspect the weapon and change compatible parts in the dedicated Arsenal.'));
   workbenchEntry.append(arsenal);
-  grouped.field('weapon').append(workbenchEntry);
+  if(hasIssuedPrimary(person.loadout))grouped.field('weapon').append(workbenchEntry);
   // Cosmetics have one authoritative editor: Operator Studio.
   // Campaign equipment stock, purchase costs and protection remain here.
   // The family prototype sits above legacy accessory mounts: modular body
@@ -3042,7 +3046,7 @@ export class CampaignScreen{
    'WEAPON MASS · '+gun.massKg.toFixed(2)+' KG · BALANCE '+gun.balanceX.toFixed(1)+
    ' · MUZZLE EXTENSION '+(gun.muzzleX-19.5).toFixed(1)));
   legacyControls.append(attachments);
-  grouped.field('weapon').append(legacyControls);
+  if(hasIssuedPrimary(person.loadout))grouped.field('weapon').append(legacyControls);
   if(placed.length){
    const magazines=node('details','campaign-magazines');
    magazines.append(node('summary','','MAGAZINE LOCATIONS · '+placed.length));

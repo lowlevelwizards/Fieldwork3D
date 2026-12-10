@@ -16,7 +16,7 @@ test('CP1 explicit patrol creation, save and ownership are pistol-only',()=>{
  assert.equal(quoteCampaignSupplyPurchase(c,'flash').ok,false);
  const ready=restoreDispatchReadiness(c);assert.equal(ready.supplies.flash,0);assert.ok(ready.operators.every(o=>o.reserve===0));
  const job=c.contracts.find(k=>k.status==='available');
- const s=newSession(0,job.seed,'floor-plan',job.scale,job.kind,undefined,{incidentId:job.dispatchCase.incidentId,archetype:job.dispatchCase.archetype,strictIncident:true,hostileLimit:2},2);applyCampaignRosterToSession(s,c);
+ const s=newSession(0,job.seed,'floor-plan',job.scale,job.kind,undefined,{incidentId:job.dispatchCase.incidentId,archetype:job.dispatchCase.archetype,enableIncidentIntent:true,strictIncident:true,hostileLimit:2},2);applyCampaignRosterToSession(s,c);
  assert.equal(team(s).length,2);assert.equal(team(s)[0].equipment.slots.primary,'primary-none');
  assert.equal(team(s)[0].secondarySwitch.active,'secondary');assert.equal(team(s)[0].weaponConfiguration,undefined);
  assert.equal(newDispatchPilotCampaign(812).operators.length,4);
@@ -50,7 +50,7 @@ test('CP1 opening constraints are saved and reach procedural generation',()=>{
  const c=newDispatchPatrolCareer(812);
  for(const job of c.contracts.filter(k=>k.status==='available')){
   assert.equal(job.scale,'small');assert.equal(job.risk,1);assert.equal(job.dispatchCase.hostileLimit,2);
-  const s=newSession(0,job.seed,'floor-plan',job.scale,job.kind,undefined,{risk:job.risk,incidentId:job.dispatchCase.incidentId,archetype:job.dispatchCase.archetype,strictIncident:true,hostileLimit:job.dispatchCase.hostileLimit},2);
+  const s=newSession(0,job.seed,'floor-plan',job.scale,job.kind,undefined,{risk:job.risk,incidentId:job.dispatchCase.incidentId,archetype:job.dispatchCase.archetype,enableIncidentIntent:true,strictIncident:true,hostileLimit:job.dispatchCase.hostileLimit},2);
   assert.equal(team(s).length,2);assert.ok(s.operators.filter(a=>a.side==='red').length<=2);
  }
  const loaded=readCampaign(JSON.stringify(c));assert.ok(loaded);assert.deepEqual(loaded.contracts,c.contracts);
