@@ -43,15 +43,8 @@ export function drawTacticalPersonStatus(ctx:CanvasRenderingContext2D,s:Session,
   const v=project(p,height),from=project(medic.p,plan2d?0:24);
   ctx.save();ctx.strokeStyle='#a6d0ba';ctx.globalAlpha=.75;ctx.lineWidth=1.2;
   if(medic.id!==id){ctx.setLineDash([3,4]);ctx.beginPath();ctx.moveTo(from.x,from.y);ctx.lineTo(v.x,v.y);ctx.stroke();ctx.setLineDash([]);}
-  const running=activeTreatments.get(id);
-  if(running){
-   const fraction=Math.max(0,Math.min(.99,running.treatmentProgress??0));
-   ctx.fillStyle='#192421';ctx.fillRect(v.x-20,v.y+19,40,5);
-   ctx.fillStyle='#a6d0ba';ctx.fillRect(v.x-20,v.y+19,40*fraction,5);
-   ctx.font='bold 9px sans-serif';ctx.textAlign='center';
-   ctx.strokeStyle='#192421';ctx.lineWidth=3;ctx.strokeText('TREATING',v.x,v.y+35);
-   ctx.fillText('TREATING',v.x,v.y+35);
-  }
+  // PhysicalActionRings is the sole treatment-progress presenter. Keep
+  // the patient selection and medic-to-patient link, without a second bar.
   ctx.restore();
  }
  function badge(p:Pt,height:number,m:{label:string;color:string;remaining?:number},opacity:number,chosen:boolean){

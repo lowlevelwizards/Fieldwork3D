@@ -44,3 +44,13 @@ test('ERR: LOOK and WATCH select ready, rear stack stays high, courtesy stays lo
  assert.equal(carry({doorAhead:true}),'ready');
  assert.equal(carry({}),'low');
 });
+
+test('live pistol ready and aiming extend both visual wrists while low and retention stay compact',()=>{
+ const base={fraction:1,moving:false,obstructed:false};
+ const ready=secondaryUpperBodyTargets({...base,aim:0,liveStance:'ready'});
+ const ads=secondaryUpperBodyTargets({...base,aim:1,liveStance:'ready'});
+ const low=secondaryUpperBodyTargets({...base,aim:0,liveStance:'low'});
+ assert.ok(ready.firing.x>12&&ready.support.x>11);
+ assert.ok(ads.firing.x>ready.firing.x&&ads.support.x>ready.support.x);
+ assert.ok(low.firing.x<ready.firing.x);
+});

@@ -102,6 +102,8 @@ export type OperatorPose={
   flashHookPoint?:{x:number;y:number};
   /** F6: real deployed pouch retrieval; presentation only. */
   equipmentInteraction?:EquipmentInteractionPose|null;
+  /** Disclosed live/replay contact position for the abstract restraint gesture. */
+  restraintPoint?:{x:number;y:number;height:number};
   /** D4 motor-owned active/releasing support hand attachment. */
   doorGrip?:DoorGripPose|null;
   /** A3.5: typed anchor from an existing simulation-owned contact. */
