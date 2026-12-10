@@ -254,7 +254,7 @@ export class CampaignScreen{
   this.root.hidden=true;
   document.body.append(this.root);
  }
- hide(){this.closeCareerBriefing?.();this.disposeGallery();this.disposePreview();this.root.hidden=true;this.armoryOperatorId=null;}
+ hide(){this.disposeGallery();this.closeCareerBriefing?.();this.disposePreview();this.root.hidden=true;this.armoryOperatorId=null;}
  entry(hasSave:boolean,sandboxHasSave=false,active:CampaignSlot='legacy',dispatchHasSave=false,
   initialPane:'main'|'new'='main',
   savedCampaigns:Partial<Record<CampaignSlot,CampaignState|null>>={}){
