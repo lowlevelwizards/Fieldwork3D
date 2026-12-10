@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import type {Session} from '../breach-game.ts';
 import type {ReplayDisclosure} from '../breach-replay-visibility.ts';
 import {readTransportPatientPose} from '../breach-transport-patient-pose.ts';
+import {applyLocalIllumination} from './breach-local-illumination.ts';
 import {presentCivilian} from './breach-3d-disclosure-presenter.ts';
 import {createCivilianRig,updateCivilianRig,disposeCivilianRig,type CivilianRig}
  from '../breach-civilian-visuals.ts';
@@ -57,6 +58,7 @@ export function reconcileSceneActorLifetimes<T extends FrameActorVisual>(
    if(!visible&&!rig)continue;
    if(!rig){
      rig=createCivilianRig(civil,true);
+     applyLocalIllumination(rig.root);
      civilianRigs.set(civil.id,rig);
      scene.add(rig.root);
    }
