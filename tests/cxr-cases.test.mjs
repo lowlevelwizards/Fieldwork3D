@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {newDispatchPatrolCareer} from '../src/dispatch-campaign-starter.ts';
+import {acceptContract,resolveOperation,readCampaign} from '../src/campaign-state.ts';
+import {calendarProjection,deferResponse,recallResponse,transferResponse,responseIsActionable} from '../src/dispatch-response-calendar.ts';
+import {filterCareerCases,projectRevealedInvestigations,summarizeCareerCase,caseStatus} from '../src/ui/campaign/cases-summary.ts';
+const start=()=>newDispatchPatrolCareer(812);
+test('CXR4 list filters use canonical calendar order and preserve original deadline',()=>{
+ const c=start(),raw=JSON.stringify(c),job=c.contracts.find(k=>k.deadline>c.day);
+ assert.deepEqual(filterCareerCases(c,'all'),calendarProjection(c).open);
+ assert.equal(filterCareerCases(c,'related').length,0);
+ assert.equal(projectRevealedInvestigations(c).length,0);
+ const deferred=deferResponse(c,job.id),scheduled=filterCareerCases(deferred,'scheduled');
+ assert.ok(scheduled.some(k=>k.id===job.id));
+ assert.ok(!filterCareerCases(deferred,'urgent').some(k=>k.id===job.id));
+ const recalled=recallResponse(deferred,job.id);
+ assert.equal(recalled.contracts.find(k=>k.id===job.id).deadline,job.deadline);
+ assert.equal(filterCareerCases(recalled,'scheduled').length,0);
+ assert.equal(JSON.stringify(c),raw);
+});
+test('CXR4 graph lists only revealed contract nodes and verified evidence provenance',()=>{
+ const c=start(),job=c.contracts.find(k=>responseIsActionable(k,c.day));
+ const active=acceptContract(c,job.id);
+ const next=resolveOperation(active,{id:'cxr4-receipt',contractId:job.id,day:c.day,outcome:'success',grade:'B',elapsed:70,objective:true,participatingIds:c.squadIds,casualties:[],events:[],recoveredEvidence:[{id:'cxr4-doc',kind:'documents',model:'folder'}],intelRecovered:1});
+ assert.ok(readCampaign(JSON.stringify(next)));
+ const raw=JSON.stringify(next),g=projectRevealedInvestigations(next).find(g=>g.id===job.id);
+ assert.ok(g);
+ assert.equal(g.nodes.length,2);
+ assert.equal(g.edges.length,1);
+ assert.equal(g.edges[0].from,job.id);
+ assert.equal(g.edges[0].evidence,'documents');
+ assert.ok(g.nodes.every(n=>next.contracts.some(k=>k.id===n.id)));
+ assert.ok(filterCareerCases(next,'related').some(k=>k.id===g.edges[0].to));
+ assert.equal(JSON.stringify(next),raw);
+});
+test('CXR4 closed scheduling is not a field outcome; accepted job is not an open offer',()=>{
+ const c=start(),job=c.contracts[0],accepted=acceptContract(c,job.id);
+ assert.equal(filterCareerCases(accepted,'all').some(k=>k.id===job.id),false);
+ assert.equal(caseStatus(accepted,accepted.contracts.find(k=>k.id===job.id)),'Committed');
+ const transferred=transferResponse(c,job.id),closed=transferred.contracts.find(k=>k.id===job.id);
+ assert.equal(caseStatus(transferred,closed),'TRANSFERRED');
+ assert.equal(transferred.history.length,c.history.length);
+ const summary=summarizeCareerCase(c,job);
+ assert.equal(summary.reward,job.reward);assert.equal(summary.deadline,job.deadline);
+ assert.ok(summary.location);assert.ok(summary.conditions);
+});

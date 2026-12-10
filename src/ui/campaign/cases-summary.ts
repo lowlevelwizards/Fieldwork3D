@@ -1,0 +1,61 @@
+import type {CampaignState,Contract} from '../../campaign-state.ts';
+import {campaignIncidentView} from '../../dispatch-incident-view.ts';
+import {calendarProjection,responseIsDeferred,responseTiming,responseScheduleLabel,canReopenResponse} from '../../dispatch-response-calendar.ts';
+import {graphCaseLabel,graphLocationLabel,graphSourceNarrative,validDispatchGraphCase} from '../../dispatch-campaign-graph.ts';
+import {campaignEnvironment,operationEnvironmentLabel} from '../../equipment-operation-environment.ts';
+import {validRecoveredIntelReceipt} from '../../breach-optional-intel.ts';
+import {campaignEnemyContext} from '../../campaign-rules.ts';
+export const CASE_FILTERS=[['all','All'],['urgent','Urgent'],['scheduled','Scheduled'],['related','Linked']] as const;
+export type CaseFilter=typeof CASE_FILTERS[number][0];
+export function filterCareerCases(c:CampaignState,filter:string){
+ return calendarProjection(c).open.filter(k=>filter==='urgent'? !responseIsDeferred(k,c.day)&&(responseTiming(k)!=='planned'||k.deadline<=c.day+1):
+  filter==='scheduled'?responseIsDeferred(k,c.day):filter==='related'?!!k.followUpOf:true);
+}
+export function caseStatus(c:CampaignState,k:Contract){
+ if(k.status==='available')return responseScheduleLabel(k,c.day);
+ if(k.responseClosure)return responseScheduleLabel(k,c.day);
+ return k.status==='completed'?'Completed':k.status==='failed'?'Unresolved':k.status==='accepted'?'Committed':'Window closed';
+}
+export function summarizeCareerCase(c:CampaignState,k:Contract){
+ const title=campaignIncidentView(c,k).title;
+ return {id:k.id,title,location:graphLocationLabel(k)?.split(' · ')[0]??k.region,
+  site:k.dispatchCase?.archetype.replace(/-/g,' ')??'Site',scale:k.scale,
+  conditions:operationEnvironmentLabel(campaignEnvironment(k.seed,campaignEnemyContext('mission',c),k.dispatchCase?.careerBand)),
+  risk:['','Low','Moderate','High'][k.risk]+' risk',status:caseStatus(c,k),
+  timing:responseIsDeferred(k,c.day)?'Scheduled day '+k.deferredUntil:responseTiming(k)==='immediate'?'Emergency · today':responseTiming(k)==='urgent'?'Urgent':k.deadline===c.day?'Due today':'Planned',
+  deadline:k.deadline,reward:k.reward,linked:!!k.followUpOf,
+  urgent:!responseIsDeferred(k,c.day)&&(responseTiming(k)!=='planned'||k.deadline<=c.day+1),
+  selected:k.id===c.activeContractId};
+}
+/** Only persisted, revealed contracts and their recorded links. Never expand
+ * the authored template or derive a future node from its ID. Missing archived
+ * ancestors are represented explicitly, not fabricated. */
+export function projectRevealedInvestigations(c:CampaignState){
+ const byId=new Map(c.contracts.map(k=>[k.id,k]));
+ const groups=new Map<string,{id:string;label:string;cases:Contract[]}>();
+ for(const k of c.contracts){
+  const graph=k.graph&&validDispatchGraphCase(k.graph,k)?k.graph:null;
+  let root=graph?.rootId;
+  if(!root&&k.followUpOf){
+   let parent:Contract|undefined=k;const seen=new Set<string>();
+   while(parent?.followUpOf&&!seen.has(parent.id)){seen.add(parent.id);root=parent.followUpOf;parent=byId.get(root);}
+  }
+  if(!root)continue;
+  const g=groups.get(root)??{id:root,label:graphCaseLabel(k)??'Related responses',cases:[]};
+  g.cases.push(k);groups.set(root,g);
+ }
+ return [...groups.values()].map(g=>{
+  const root=byId.get(g.id);
+  const nodes=[...new Map([...(root?[[root.id,root] as const]:[]),...g.cases.map(k=>[k.id,k] as const)]).values()];
+  const edges=nodes.flatMap(k=>{
+   const sources=k.graph&&validDispatchGraphCase(k.graph,k)?k.graph.sources:k.followUpOf?[{contractId:k.followUpOf}]:[];
+   return sources.map(s=>{
+    const report=c.history.find(r=>r.contractId===s.contractId);
+    return {from:s.contractId,to:k.id,source:byId.get(s.contractId)?campaignIncidentView(c,byId.get(s.contractId)!).title:'Earlier record unavailable',
+     narrative:'trigger' in s?graphSourceNarrative(k,s,report):'Recorded related response',
+     evidence:report?.recoveredEvidence?.find(r=>'receiptId' in s&&r.id===s.receiptId&&validRecoveredIntelReceipt(r))?.kind??null};
+   });
+  });
+  return {id:g.id,label:g.label,nodes:nodes.map(k=>({contract:k,...summarizeCareerCase(c,k),reopen:canReopenResponse(c,k)})),edges};
+ }).filter(g=>g.edges.length>0);
+}

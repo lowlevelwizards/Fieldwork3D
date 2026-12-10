@@ -117,6 +117,12 @@ try{
      },{tab,t});
      timings.push({pass,...measure});
      assert.ok(measure.overflow<=3,name+' '+fixture+' '+tab+' overflow');
+     if(pass===0&&label==='candidate'&&tab==='contracts'&&await page.locator('.cxr-cases').count()){
+      const cases=page.locator('.cxr-cases');
+      assert.equal(await cases.locator('.campaign-uxr-case-prev,.campaign-uxr-case-index,.campaign-contract-intelligence').count(),0);
+      if(fixture==='accepted')assert.equal(await cases.getByRole('button',{name:'Continue deployment',exact:true}).count(),1);
+      else assert.ok(await cases.locator('.cxr-case-card').count()>0);
+     }
      if(pass===0&&label==='candidate'&&tab==='personnel'&&await page.locator('.cxr-team').count()){
       const team=page.locator('.cxr-team');
       assert.equal(await team.locator('.campaign-person').count(),1);

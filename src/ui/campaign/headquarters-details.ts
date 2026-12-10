@@ -20,7 +20,8 @@ export function createDutyCalendar(c:CampaignState,actions:HeadquartersDetailAct
    for(const [label,value] of [['DUE TODAY',calendar.expiring.length],['SCHEDULED',calendar.deferred.length],['DEPLOYABLE',calendar.ready]]){
     const item=node('div','campaign-return-metric');item.append(node('strong','',String(value)),node('small','',String(label)));metrics.append(item);
    }body.append(metrics);
-   for(const k of calendar.open){const row=button('',()=>{close();actions.review(k);},'campaign-calendar-case');row.append(node('strong','',campaignIncidentView(c,k).title),node('small','',responseScheduleLabel(k,c.day)));row.dataset.timing=responseTiming(k);body.append(row);}
+   for(const k of calendar.open){const row=button('',()=>{close();actions.review(k);},'campaign-calendar-case');row.append(node('strong','',campaignIncidentView(c,k).title),node('small','',responseScheduleLabel(k,c.day)));row.dataset.timing=responseTiming(k);row.disabled=compact&&!!c.activeContractId;body.append(row);}
+   if(compact&&c.activeContractId)body.append(node('p','campaign-note','Finish the committed assignment before reviewing another response.'));
    if(actions.standDown){
     const advance=button('ADVANCE ONE DAY',actions.standDown,'campaign-primary');advance.disabled=!!c.activeContractId;body.append(advance);
     body.append(node('p','campaign-note','Preparation is free in campaign time. Deploying or advancing the calendar uses one day. Expiring emergency and urgent cases reduce standing.'));
