@@ -95,7 +95,7 @@ export function createOrderExecutor(port:OrderExecutionPort){
     if(e.side!=='red'||e.health<=0||e.surrendered||
        !port.inSight(a,e,s))continue;
     const distance=d(a.p,e.p);
-    if(a.firePolicy==='return'&&distance<defensiveDistance&&defensiveContactEvidence(s.seconds,a,e)){
+    if((a.firePolicy==='return'||s.manualCloseout&&a.firePolicy==='engage')&&distance<defensiveDistance&&defensiveContactEvidence(s.seconds,a,e)){
       defensiveThreat=e;defensiveDistance=distance;
     }
     if(!visibleThreat||distance<nearestDistance){
