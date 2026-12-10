@@ -901,7 +901,19 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
 /** Department covers standard issue and workshop service; no changes to
  * non-Dispatch campaigns, active deployments, gear selection or recovery time. */
 export function restoreDispatchReadiness(c:CampaignState):CampaignState{
- if(c.rules?.template!=='dispatch'||c.activeContractId||c.equipmentEconomy&&!unlimitedDispatch(c))return c;
+ if(c.rules?.template!=='dispatch'||c.activeContractId)return c;
+ if(c.dispatchCareerProfile&&c.equipmentEconomy){
+  // Department covers a basic service pistol and first aid, not advanced weapons,
+  // specialist consumables, premium protection or the whole optional stockpile.
+  const eligible=c.operators.filter(o=>o.status!=='lost'&&o.status!=='retired');
+  const baseline=eligible.filter(o=>o.loadout.secondary?.weapon===DISPATCH_PATROL_START.sidearm);
+  const rounds=baseline.reduce((n,o)=>n+Math.max(0,secondaryAmmoTarget(o)-secondaryRoundTotal(o.loadout.secondary!)),0);
+  let next={...c,supplies:{...c.supplies,ammo:Math.max(c.supplies.ammo,rounds),medical:Math.max(c.supplies.medical,eligible.filter(o=>o.loadout.slots.medical==='medical-basic').length)}};
+  for(const op of baseline)next=refillCampaignSecondaryRounds(next,op.id);
+  for(const op of eligible)if(op.loadout.slots.medical==='medical-basic')next=resupplyMedicalOperator(next,op.id);
+  return next;
+ }
+ if(c.equipmentEconomy&&!unlimitedDispatch(c))return c;
  const eligible=c.operators.filter(o=>o.status!=='lost'&&o.status!=='retired');
  const needed=eligible.reduce((n,o)=>n+(hasIssuedPrimary(o.loadout)?Math.max(0,liveMagazineCapacity(o.weapon,o.weaponConfiguration)-o.magazine)+
   Math.max(0,standardReserveRounds(o.weapon,o.weaponConfiguration)-o.reserve):Math.max(0,secondaryAmmoTarget(o)-secondaryRoundTotal(o.loadout.secondary!))),0);
@@ -1511,7 +1523,7 @@ export function saveCampaignKitPreset(c:CampaignState,id:string,name:string):Cam
  if(!presetId)return c;
  return {...c,kitPresets:[...c.kitPresets,{
    id:presetId,name:name.trim().slice(0,32),weapon:member.weapon,
-   kit:readEquipmentLoadout(member.loadout,member.weapon),shieldIntent:member.loadout.shield?.model??null,
+   kit:readEquipmentLoadout(member.loadout,hasIssuedPrimary(member.loadout)?member.weapon:null),shieldIntent:member.loadout.shield?.model??null,
    weaponConfiguration:readWeaponConfiguration(member.weaponConfiguration,member.weapon)}]};
 }
 /** D4.1 validates a complete saved kit before any Campaign mutation.
@@ -1523,7 +1535,7 @@ export function saveCampaignKitPreset(c:CampaignState,id:string,name:string):Cam
 export function campaignKitWeaponAvailable(c:CampaignState,id:string,presetId:string):boolean{
  const member=c.operators.find(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired');
  const preset=c.kitPresets.find(p=>p.id===presetId);
- return !!member&&!!preset&&(sameKitBody(member.weaponConfiguration,preset.weaponConfiguration)||!!matchingKitSpare(c,id,preset.weaponConfiguration));
+ return !!member&&!!preset&&(!hasIssuedPrimary(preset.kit)?!hasIssuedPrimary(member.loadout):hasIssuedPrimary(member.loadout)&&(sameKitBody(member.weaponConfiguration,preset.weaponConfiguration)||!!matchingKitSpare(c,id,preset.weaponConfiguration)));
 }
 function sameKitBody(current:WeaponConfiguration,desired:WeaponConfiguration){
  const a=current.build,b=desired.build;
@@ -1546,7 +1558,9 @@ export function canApplyCampaignKitPreset(c:CampaignState,id:string,presetId:str
 export function canApplyCampaignKitRecipe(c:CampaignState,id:string,preset:EquipmentPreset,carryMode?:'unified'):boolean{
  if(c.activeContractId)return false;
  const member=c.operators.find(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired');
- if(!member||!(sameKitBody(member.weaponConfiguration,preset.weaponConfiguration)||matchingKitSpare(c,id,preset.weaponConfiguration)))return false;
+ if(!member)return false;
+ if(c.dispatchCareerProfile&&!hasIssuedPrimary(preset.kit))return applyPatrolKitRecipe(c,member,preset,carryMode)!==c;
+ if(!(sameKitBody(member.weaponConfiguration,preset.weaponConfiguration)||matchingKitSpare(c,id,preset.weaponConfiguration)))return false;
  const proposed=readEquipmentLoadout(preset.kit,preset.weapon,member.id,carryMode);
  if(c.dispatchCareerProfile){
   if(!hasIssuedPrimary(member.loadout)||!hasIssuedPrimary(preset.kit))return false;
@@ -1567,7 +1581,7 @@ export function canApplyCampaignKitRecipe(c:CampaignState,id:string,preset:Equip
   if(reserved+fieldQuantity(incoming,'flashbang')>c.supplies.flash)return false;
  }
  if(c.dispatchCareerProfile){
-  const model=matchingFamilyPreset(preset.weaponConfiguration.build);
+  const model=preset.weaponConfiguration.build?matchingFamilyPreset(preset.weaponConfiguration.build):undefined;
   return !!model&&mayChooseCampaignContent(c,'weapon-preset',model.id);
  }
  if(!isDispatchPilotCampaign(c)||
@@ -1585,6 +1599,10 @@ export function applyCampaignKitPreset(c:CampaignState,id:string,presetId:string
 /** A detached recipe shares the same owned-serial and stock transaction.
  * It is not inserted into the campaign's saved-kit library. */
 export function applyCampaignKitRecipe(c:CampaignState,id:string,preset:EquipmentPreset,carryMode?:'unified'):CampaignState{
+ if(c.dispatchCareerProfile&&!hasIssuedPrimary(preset.kit)){
+  const member=c.operators.find(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired');
+  return member?applyPatrolKitRecipe(c,member,preset,carryMode):c;
+ }
  if(!canApplyCampaignKitRecipe(c,id,preset,carryMode))return c;
  const member=c.operators.find(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired');
  if(!member)return c;
@@ -1799,4 +1817,25 @@ export function recruitAndAssignDeploymentMember(c:CampaignState,choice=0):Campa
  if(!member)return c;
  const assigned=assignOperatorToSlot(hired,c.squadIds.length,member.id);
  return assigned===hired?c:assigned;
+}
+
+/** Gear-only patrol recipe: existing paid mutation routes, all-or-nothing.
+ * The donor never transfers a firearm, pistol model, or ammunition. */
+function applyPatrolKitRecipe(c:CampaignState,member:CampaignOperator,preset:EquipmentPreset,carryMode?:'unified'):CampaignState{
+ if(c.activeContractId||hasIssuedPrimary(member.loadout))return c;
+ const kit=readEquipmentLoadout(preset.kit,null,member.id,carryMode);
+ let next=c;const id=member.id;
+ for(const [slot,item] of Object.entries(kit.slots)){
+  if(slot==='primary'||next.operators.find(o=>o.id===id)!.loadout.slots[slot as LoadoutSlot]===item)continue;
+  const changed=equipCampaignGear(next,id,slot as LoadoutSlot,item,carryMode);if(changed===next)return c;next=changed;
+ }
+ const desired=kit.fieldInventory??initialFieldInventory(kit);
+ const before=next.operators.find(o=>o.id===id)!.loadout;
+ if(JSON.stringify(before.fieldInventory)!==JSON.stringify(desired)){
+  const changed=equipCampaignFieldInventory(next,id,desired,carryMode);if(changed===next)return c;next=changed;
+ }
+ const shield=preset.shieldIntent!==undefined?preset.shieldIntent:kit.shield?.model??null;
+ if((before.shield?.model??null)!==shield){const changed=equipCampaignShield(next,id,shield,carryMode);if(changed===next)return c;next=changed;}
+ if((before.nightVision??null)!==(kit.nightVision??null)){const changed=equipCampaignNightVision(next,id,kit.nightVision??null,carryMode);if(changed===next)return c;next=changed;}
+ return next;
 }
