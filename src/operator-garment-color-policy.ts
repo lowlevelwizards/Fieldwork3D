@@ -69,7 +69,7 @@ export const CASUAL_SHIRT_SOLIDS:Readonly<Record<string,readonly GarmentSolidId[
 /** Cut-specific solid choices keep civil denim and field textiles distinct. */
 export const FIELD_GARMENT_SOLIDS=['olive-drab','ranger-green','forest-green','field-green','sage','foliage','khaki','sand','tan','coyote','brown','nutria-brown','slate','charcoal','black','off-white'] as const satisfies readonly GarmentSolidId[];
 export const TROUSER_SOLIDS:Readonly<Record<string,readonly GarmentSolidId[]>>={
- 'bdu-trousers':[...FIELD_GARMENT_SOLIDS,'navy'],'acu-trousers':FIELD_GARMENT_SOLIDS,'gorka-trousers':['olive-drab','khaki','sand','nutria-brown','brown','field-green','forest-green','charcoal'],
+ 'bdu-trousers':[...FIELD_GARMENT_SOLIDS,'navy'],'acu-trousers':[...FIELD_GARMENT_SOLIDS,'navy'],'gorka-trousers':['olive-drab','khaki','sand','nutria-brown','brown','field-green','forest-green','charcoal'],
  jeans:['navy','muted-blue','charcoal','black','slate','off-white'],
  'civilian-cargo':['khaki','sand','tan','olive-drab','ranger-green','brown','slate','charcoal','black','navy'],
  'cargo-shorts':['khaki','sand','tan','olive-drab','ranger-green','brown','slate','charcoal','black','navy'],
