@@ -969,6 +969,22 @@ export function standDownCampaignDay(c:CampaignState):CampaignState{
  const calendar=expireDispatchResponses(c,day);
  return {...calendar,day,operators,journal:[...c.journal,...dutyTransitionEvents(c,operators,day,'recovery-day-'+day)].slice(-1000),contracts:refreshDispatchInvestigations({...calendar,operators},createContracts(c.seed,day,calendar.contracts,c.regionalPressure,true,{...calendar,operators}),day)};
 }
+/** Bounded recovery-only skip: every elapsed day runs the original calendar,
+ * recovery, investigation and offer logic. No synthetic response or reward. */
+export function quoteCareerRecoveryBreak(c:CampaignState,maxDays=7){
+ let result=c,days=0;
+ const available=(state:CampaignState)=>state.operators.some(o=>canDeployPersonnel(o,true));
+ if(!c.dispatchCareerProfile||c.activeContractId||available(c)||!c.operators.some(o=>o.status!=='lost'&&o.status!=='retired'&&o.recoveryDays>0))
+  return {result,days,missed:0,standingLost:0,ready:available(c)};
+ const limit=Math.max(0,Math.min(7,Math.floor(Number.isFinite(maxDays)?maxDays:0)));
+ let missed=0;
+ while(days<limit&&!available(result)){
+  const count=result.contracts.filter(k=>k.status==='available'&&k.deadline<result.day+1).length;
+  const next=standDownCampaignDay(result);if(next===result)break;
+  result=next;days++;missed+=count;
+ }
+ return {result,days,missed,standingLost:Math.max(0,(c.dispatchDepartment?.standing??0)-(result.dispatchDepartment?.standing??0)),ready:available(result)};
+}
 export function treatOperator(c:CampaignState,id:string):CampaignState{
  if(c.rules?.template==='dispatch'){
   const o=c.operators.find(m=>m.id===id);
