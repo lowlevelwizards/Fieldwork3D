@@ -2125,7 +2125,7 @@ export class CampaignScreen{
    }
   }
   if(this.homeTab==='contracts'){this.root.scrollTop=this.caseScroll.root;grid.scrollTop=this.caseScroll.grid;}
-   else if(wasInOperations){this.root.scrollTop=restoreScroll;grid.scrollTop=restoreGrid;}
+   else if(wasInOperations){if(restoreScroll>0)this.root.scrollTop=restoreScroll;grid.scrollTop=restoreGrid;}
   // Purchases, treatment and assignments rebuild this view. Return keyboard
   // focus to the same named control without jumping the saved scroll position.
   if(focusedLabel){
