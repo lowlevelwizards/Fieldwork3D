@@ -54,11 +54,15 @@ export function createOperationHistory(c:CampaignState,a:{state:OperationRecordS
  const list=node('div','campaign-operation-board cxr-operation-index'),pager=node('div','campaign-catalog-pager');
  const inspector=node('section','campaign-uxr-record-inspector');
  const detail=node('details','cxr-operation-route');detail.dataset.campaignDetail='selected-operation';detail.append(node('summary','','View selected operation'),inspector);
+ let inspectedId:string|null=null;
+ function mountInspector(){const report=c.history.find(r=>r.id===state.selected);if(!report||inspectedId===report.id)return;inspector.replaceChildren(createOperationRecord(c,report,{replay:a.replay,personnel:id=>{route?.close();a.personnel?.(id);}}));inspectedId=report.id;}
  const route=focusCampaignDetail(detail,'Operation record');
+ detail.addEventListener('toggle',()=>{if(detail.open)mountInspector();});
  function select(r:CampaignReport,open=false){
-  state.selected=r.id;inspector.replaceChildren(createOperationRecord(c,r,{replay:a.replay,personnel:id=>{route?.close();a.personnel?.(id);}}));
+  state.selected=r.id;if(inspectedId!==r.id){inspector.replaceChildren();inspectedId=null;}
+  detail.querySelector('summary')!.textContent='View selected operation · Day '+r.day;
   for(const b of list.querySelectorAll<HTMLButtonElement>('button'))b.setAttribute('aria-current',String(b.dataset.reportId===r.id));
-  if(open)detail.open=true;
+  if(open){mountInspector();detail.open=true;}
  }
  function draw(){
   list.replaceChildren();pager.replaceChildren();const records=filterOperationRecords(c,state.filter,state.query),size=8,pages=Math.max(1,Math.ceil(records.length/size));
@@ -72,7 +76,7 @@ export function createOperationHistory(c:CampaignState,a:{state:OperationRecordS
    b.setAttribute('aria-label','Inspect day '+r.day+' · '+operationTitle(c,r)+' · '+operationOutcome(r)+' · grade '+r.grade);list.append(b);
   }
   const selected=page.find(r=>r.id===state.selected)??page[0];detail.hidden=!selected;
-  if(selected)select(selected);else{inspector.replaceChildren();list.append(node('p','campaign-note',c.history.length?'No matching records.':'First shift · no completed responses recorded yet.'));}
+  if(selected)select(selected);else{inspector.replaceChildren();inspectedId=null;list.append(node('p','campaign-note',c.history.length?'No matching records.':'First shift · no completed responses recorded yet.'));}
   if(pages>1){const prev=button('Previous',()=>{state.page--;draw();});prev.disabled=state.page===0;const next=button('Next',()=>{state.page++;draw();});next.disabled=state.page===pages-1;pager.append(prev,node('span','',state.page+1+' / '+pages),next);}
  }
  for(const [id,label] of [['all','All'],['success','Completed'],['unresolved','Unresolved'],['replay','Replay']] as const){const b=button(label,()=>{state.filter=id;state.page=0;draw();});b.dataset.filter=id;filters.append(b);}
