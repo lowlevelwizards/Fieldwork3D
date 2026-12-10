@@ -110,7 +110,7 @@ export function actorLightingLevels(session:Session):ReadonlyMap<string,number>{
   if(irSources.length)infrared.set(actor.id,illuminationAt(actor.p,irSources,blockers,0));
  }
  const field:LocalIlluminationField={
-  key:JSON.stringify([program.ambient,roomAwareLighting(session),sources,blockers]),
+  get key(){return JSON.stringify([program.ambient,roomAwareLighting(session),sources,irSources,blockers]);},
   sample:p=>illuminationAt(p,sources,blockers,ambientForPoint(session,p,program.ambient)),
   sampleInfrared:p=>irSources.length?illuminationAt(p,irSources,blockers,0):0
  };
