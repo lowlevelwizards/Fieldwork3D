@@ -69,9 +69,9 @@ test('CIR room-aware field samples exactly the same positions as actor perceptio
  assert.notEqual(localIlluminationField(s),before);
 });
 test('CIR recognition in a real Dispatch session stays observer-local',()=>{
- const s=newSession(0,undefined,'floor-plan','small','hold',l1BaselineSite('linear'));
+ const s=newSession();
  s.manualCloseout=true;s.seconds=5;s.lightingMode='night';
- s.sitePower=environmentPower(s.site,{mode:'night',power:'supplied'});
+ if(s.site)s.sitePower=environmentPower(s.site,{mode:'night',power:'supplied'});
  const [a,b]=team(s),target=enemies(s)[0];assert.ok(a&&b&&target);
  for(const actor of [a,b])actor.awareness.visualProgress[target.id]=0;
  target.lastShotAt=s.seconds;
