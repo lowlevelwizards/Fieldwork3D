@@ -40,12 +40,12 @@ export function windowLightTransmission(w:NonNullable<Site['windows']>[number]):
  if(!c||c.integrity===0)return 1;
  return clamp(c.tilted&&c.family.includes('blind')?Math.max(.42,c.opening):c.opening);
 }
-export function daylightSources(s:Session,ambient:number):DaylightSource[]{
+export function daylightSources(s:Session,ambient:number,limit=DAYLIGHT_SOURCE_CAP):DaylightSource[]{
  if(!roomAwareLighting(s)||!s.site)return [];
  const night=s.lightingMode==='night'||s.lightingMode==='blackout'||s.lightingMode==='emergency';
  const result:DaylightSource[]=[];
  for(const w of s.windows??[]){
-  if(result.length>=DAYLIGHT_SOURCE_CAP)break;
+  if(result.length>=limit)break;
   if(w.interior||w.width<=0)continue;
   const dx=w.vertical?5:0,dy=w.vertical?0:5;
   const a={x:w.x+dx,y:w.y+dy},b={x:w.x-dx,y:w.y-dy};
@@ -62,8 +62,8 @@ export function daylightSources(s:Session,ambient:number):DaylightSource[]{
    intensity:ambient*(night?.42:.88)*transmission,enabled:true});
  }
  // A genuinely open exterior aperture admits the same bounded daylight.
- for(const door of s.doors??[]){
-  if(result.length>=DAYLIGHT_SOURCE_CAP)break;
+ for(const door of [...(s.doors??[]),...(s.site.openings??[]).map(o=>({...o,open:true,openFraction:1}))]){
+  if(result.length>=limit)break;
   const opening=door.openFraction??(door.open?1:0);
   if(opening<.2)continue;
   const mid={x:(door.a.x+door.b.x)/2,y:(door.a.y+door.b.y)/2};
@@ -128,7 +128,7 @@ export function connectedRoomAmbient(s:Session,
    if(fromA>0)next.set(e.b,Math.max(next.get(e.b)??0,fromA));
    if(fromB>0)next.set(e.a,Math.max(next.get(e.a)??0,fromB));
   }
-  for(const [id,value] of next)total.set(id,Math.max(total.get(id)??0,Math.min(.75,(direct.get(id)??0)+value)));
+  for(const [id,value] of next)total.set(id,Math.max(total.get(id)??0,value));
   frontier=next;
  }
  return total;
