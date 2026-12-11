@@ -110,7 +110,8 @@ export function assembleSession(index=0,siteSeed?:number,
       a.health=enemyRng()<.18?3:4;
       const group=site.encounter?.groups.find(g=>g.id===spec?.groupId);
       const issued=enemyKitForEncounter(spec,site.seed,i,group?.behaviorProfile?
-        {kind:group.behaviorProfile,id:group.id}:undefined);
+        {kind:group.behaviorProfile,id:group.id}:undefined,
+        {careerAppearance:site.encounter?.careerBand!==undefined});
       a.weapon=issued.weapon;
       a.weaponConfiguration=issued.weaponConfiguration;
       a.equipment=issued.equipment;a.wardrobe=issued.wardrobe;
