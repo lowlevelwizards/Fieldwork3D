@@ -100,7 +100,7 @@ export function actorLightingLevels(session:Session):ReadonlyMap<string,number>{
   portableSources:portable,infraredSources:irSources,
   get visibleKey(){return visibleKey??=JSON.stringify(portable);},
   get infraredKey(){return infraredKey??=JSON.stringify(irSources);},
-  get portableKey(){return portableKey??=JSON.stringify([portable,irSources]);},
+  get portableKey(){return portableKey??='['+this.visibleKey+','+this.infraredKey+']';},
   get key(){return this.staticKey+'/'+this.portableKey;},
   sample,sampleStatic,samplePortable,ambient,roomTemperature,roomFill,enclosedFloor:enclosedAmbient(ambient),
   sampleInfrared:p=>irSources.length?illuminationAt(p,irSources,blockers,0):0
