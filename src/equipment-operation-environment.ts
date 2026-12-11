@@ -72,7 +72,7 @@ export function campaignFixtureSwitches(site:Site,environment:OperationEnvironme
   if(allOff)return [f.id,false];
   const room=rooms.get(f.roomId);
   const purpose=(room?.purpose??'').toLowerCase();
-  const circulation=f.backupEligible;
+  const circulation=f.backupEligible||!!site.electricalLayout&&(room?.kind==='hall'||/hall|corridor|entry|exit|vestibule/.test(purpose));
   const occasional=/bath|toilet|restroom|closet|storage|utility|janitor/.test(purpose);
   const probability=vacant?(circulation?.45:.18):occasional?(night?.24:.43):
    circulation?(night?.80:.93):night?.48:.86;
