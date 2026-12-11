@@ -5,12 +5,12 @@ import type {EncounterActorSpec} from './encounter-types.ts';
 import {pointToSegment,type Pt} from '../breach-core.ts';
 import {encounterRng} from './encounter-rng.ts';
 import {roomContainsPoint,roomBoundarySegments} from './room-footprint.ts';
+import {isInspectableFixture} from '../breach-ai-contextual-observation.ts';
 const near=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
 const workStations=new Set(['desk','reception-desk','transaction-counter',
  'checkout','control-panel','workbench','packing-station','prep-table',
  'counter','stove','tool-chest']);
-const inspectStations=new Set(['shelf','rack','gondola-shelf','bookcase',
- 'filing-cabinet','storage-shelf','display-rack']);
+
 /** Stand near a real fixture, not inside it. The motor still verifies
  * every route at runtime; no hidden path or scripted teleport is created. */
 const fixtureStops=(c:{x:number;y:number;w:number;h:number}):Pt[]=>[
@@ -83,10 +83,10 @@ export function assignEncounterRoutines(site:Site,actors:EncounterActorSpec[],
   // Ordinary work/inspection actors can make a local journey to an
   // ACTUAL work surface or display. Keep it within the existing room and
   // physically sample the complete segment; reject furniture/wall clips.
-  const stations=a.activity==='working'?workStations:
-    a.activity==='inspecting'?inspectStations:null;
-  if(stations){
-   const nearby=site.cover.filter(c=>stations.has(c.fixture??'')&&
+  const stationMatches=a.activity==='working'?(fixture:string|undefined)=>workStations.has(fixture??''):
+    a.activity==='inspecting'?isInspectableFixture:null;
+  if(stationMatches){
+   const nearby=site.cover.filter(c=>stationMatches(c.fixture)&&
      roomContainsPoint(room,c)&&c.x>room.x&&c.x<room.x+room.w&&c.y>room.y&&c.y<room.y+room.h&&
      near(a.position,{x:c.x,y:c.y})>44&&
      near(a.position,{x:c.x,y:c.y})<135)
@@ -119,8 +119,21 @@ export function assignEncounterRoutines(site:Site,actors:EncounterActorSpec[],
   for(let i=0;i<choices.length;i++){
    const c=choices[(i+offset)%choices.length];
    const p={x:a.position.x+c.x,y:a.position.y+c.y};
-   if(valid(p)&&swept(p))
-    return {...a,routine:[{...a.position},p]};
+   if(valid(p)&&swept(p)){
+    const routine=[{...a.position},p];
+    // Quiet ordinary occupants may have a third local stop, not a patrol
+    // or an invented task. Every leg remains physically validated.
+    if(options.ambientVariety&&!patrol&&a.activity==='idle'){
+     for(let j=1;j<choices.length;j++){
+      const other=choices[(i+offset+j)%choices.length];
+      const next={x:a.position.x+other.x,y:a.position.y+other.y};
+      if(near(p,next)>30&&valid(next)&&sweptFrom(p,next)&&sweptFrom(next,a.position)){
+       routine.push(next);break;
+      }
+     }
+    }
+    return {...a,routine};
+   }
   }
   // No safe observation point means no patrol, not an invisible patrol
   // label attached to a static armed body.
