@@ -250,6 +250,7 @@ async function launchQuickPlay(settings:QuickPlaySettings=configurator.getSettin
     quickPlayCheckpoint(86,'Building 3D environment',
       'Generating room meshes, fixtures, materials and static batches');
     await allowQuickPlayPaint();
+    if(id!==quickPlayRun)return;
     let stage=config.getStage();
     const coldTrace=stage?.coldRendererTrace&&!stage.coldRendererTrace.closed?
       stage.coldRendererTrace:null;
