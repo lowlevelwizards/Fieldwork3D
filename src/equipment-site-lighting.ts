@@ -3,6 +3,7 @@
  * This is an authoring contract for both tactical illumination and rendering.
  */
 import type {Site} from './breach-site.ts';
+import {electricalScope,scopedLightingCircuit} from './worldgen/electrical-scope.ts';
 import {roomContainsPoint,roomFloorPoint} from './worldgen/room-footprint.ts';
 import type {IlluminationSource} from './equipment-light-field.ts';
 import type {SitePowerState,SitePowerCircuit} from './equipment-site-power.ts';
@@ -49,7 +50,7 @@ export function siteLightingTopology(site:Site):SiteLightTopology[]{
   result.push({
    id:'light:'+room.id,roomId:room.id,
    p:roomFloorPoint(room),
-   kind,mainCircuit:site.electricalLayout?( /utility|service|storage|stockroom|kitchen|loading|workshop|equipment|maintenance|parts|laundry|packing|supply/.test(purpose)?'mains:1':'mains:0'):index%2===0?'mains:0':'mains:1',
+   kind,mainCircuit:site.electricalLayout?(electricalScope(room)!=='main'?scopedLightingCircuit(room): /utility|service|storage|stockroom|kitchen|loading|workshop|equipment|maintenance|parts|laundry|packing|supply/.test(purpose)?'mains:1':'mains:0'):index%2===0?'mains:0':'mains:1',
    backupEligible:backup&&!site.electricalLayout,failed:neglected&&mod(site.seed+index*23,7)<3,
    intensity:work?.66:.56,
    range:Math.max(55,Math.min(160,Math.max(room.w,room.h)*.62))
