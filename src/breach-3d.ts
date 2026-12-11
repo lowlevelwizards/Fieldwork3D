@@ -158,7 +158,7 @@ import {preOpenDoorCandidate} from './breach-preopen-contact.ts';
 import {validateThrow} from './breach-flash.ts';
 import {footAnchorReachable} from './breach-navigation.ts';
 import {debriefPortraitPose,type DebriefPortraitStatus} from './breach-debrief-pose.ts';
-import {createOperatorRig,poseOperator,type OperatorRig} from './breach-operator-rig.ts';
+import {compileTacticalRigHead,createOperatorRig,poseOperator,type OperatorRig} from './breach-operator-rig.ts';
 import {operatorAccent} from './breach-operator-accent.ts';
 import {actorLightingLevels} from './equipment-sight-lighting.ts';
 import {OperatorOutlinePass,outlineStrength,operatorObstructed,type OutlineActor} from './rendering/breach-operator-outline-pass.ts';
@@ -2074,6 +2074,7 @@ export class TacticalScene3D{
     // Saved operator kit pouch/mag placement is ready before first combat.
     const precomputed=bakedOperatorCarry(a);
     const physical=createOperatorRig(a.id,a.side,true);
+    compileTacticalRigHead(physical);
     // Bake saved colors, field-gear geometry selection, shadow receivers,
     // and reusable texture atlases at rig preparation, not first contact.
     // Studio previews remain fully editable and animated bones unmerged.
