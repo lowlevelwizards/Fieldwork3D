@@ -61,7 +61,7 @@ export function sitePowerControls(site:Site):readonly SitePowerControl[]{
   const scope=site.electricalLayout&&owner?electricalScope(owner):'main';
   const circuits=scope!=='main'&&owner?[scopedLightingCircuit(owner)]:[...MAIN_LIGHT_CIRCUITS,
     ...(lights.some(f=>f.backupEligible||f.emergencyOnly)?[BACKUP_LIGHT_CIRCUIT]:[])] as SitePowerCircuit[];
-  for(const circuit of circuits.filter(c=>!c.startsWith('zone:')||lights.some(f=>f.mainCircuit===c)))
+  for(const circuit of circuits.filter(c=>!c.startsWith('zone:')||(lights.some(f=>f.mainCircuit===c)||site.doors.some(d=>d.powerCircuit===c))))
    controls.push({id:'breaker:'+circuit,kind:'breaker',
     roomId,p:{...p},circuit,sourceDetailId:panel?.id});
  }
