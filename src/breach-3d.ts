@@ -156,6 +156,7 @@ import {doorGripPhysicalContact} from './breach-physical-contact-anchor.ts';
 import {preOpenDoorCandidate} from './breach-preopen-contact.ts';
 import {validateThrow} from './breach-flash.ts';
 import {footAnchorReachable} from './breach-navigation.ts';
+import {debriefPortraitPose,type DebriefPortraitStatus} from './breach-debrief-pose.ts';
 import {createOperatorRig,poseOperator,type OperatorRig} from './breach-operator-rig.ts';
 import {operatorAccent} from './breach-operator-accent.ts';
 import {actorLightingLevels} from './equipment-sight-lighting.ts';
@@ -2023,7 +2024,7 @@ export class TacticalScene3D{
    * immediately so replay and the next mission retain sole pose ownership.
    * Called only for an active 3D mission's first debrief render.
    */
-  captureAfterActionSquad(identities:readonly ReplayActorIdentity[]):Map<string,THREE.Group>{
+  captureAfterActionSquad(identities:readonly ReplayActorIdentity[],statuses?:ReadonlyMap<string,DebriefPortraitStatus>):Map<string,THREE.Group>{
     const copies=new Map<string,THREE.Group>();
     for(const actor of identities){
       if(actor.side!=='blue')continue;
@@ -2032,22 +2033,7 @@ export class TacticalScene3D{
       const previous={...live.physical.lastPose};
       const flashVisible=live.flash.visible;
       try{
-        poseOperator(live.physical,{
-          ...previous,
-          x:0,z:0,heading:-Math.PI/2,travelYaw:-Math.PI/2,
-          pelvisYaw:undefined,shotHeading:-Math.PI/2,
-          velocity:0,stride:0,posture:'stand',injury:0,
-          weapon:actor.weapon,weaponConfiguration:actor.weaponConfiguration,
-          equipment:actor.equipment,wardrobe:actor.wardrobe,shieldState:null,
-          appearanceSeed:actor.appearanceSeed,
-          down:false,surrender:false,worldWeaponReleased:false,
-          aiming:false,firing:false,aimBlend:0,recoil:0,
-          reload:0,lastDoorAt:-100,lastThrowAt:-100,
-          equipmentInteraction:null,treatmentActive:false,
-          physicalContact:null,doorGrip:null,secondarySwitch:undefined,
-          handlingTransition:undefined,handlingOverride:'low',
-          deterministic:true,poseDiagnostics:false
-        },0);
+        poseOperator(live.physical,debriefPortraitPose(actor,statuses?.get(actor.id)),0);
         live.flash.visible=false;
         const copy=live.physical.root.clone(true);
         copy.visible=true;
