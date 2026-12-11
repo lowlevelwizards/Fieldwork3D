@@ -134,13 +134,13 @@ export function advanceMedicalDoorPhase(s:Session,h:number,
   const hasAutomatic=s.doors.some(d=>d.operatingMode==='automatic');
   if(hasAutomatic)advanceAutomaticDoors(s.doors,
     [...s.operators.map(a=>a.p),...s.civilians.map(c=>c.p)],
-    s.seconds,automaticDoorPowered(s));
+    s.seconds,s.site?.electricalLayout?door=>automaticDoorPowered(s,door):automaticDoorPowered(s));
   // Only wide, actively requested swings need the additional stunned set.
   // Reuse it across leaves in this same fixed step.
   let stunnedActors:TeamActor[]|undefined;
   for(const door of s.doors){
     if(door.operatingMode==='automatic'&&!door.latchBroken&&
-       (!automaticDoorPowered(s)||door.jammed))continue;
+       (!automaticDoorPowered(s,door)||door.jammed))continue;
     if(door.heldBy){
       const holder=s.operators.find(a=>a.id===door.heldBy);
       if(!holder||holder.health<=0||holder.surrendered||
