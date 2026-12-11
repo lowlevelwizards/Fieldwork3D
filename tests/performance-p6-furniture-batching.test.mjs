@@ -30,18 +30,19 @@ test('repeated fixture bodies become one GPU draw and retain independent reveal'
  const batch=root.children.find(o=>o instanceof THREE.InstancedMesh);
  assert.ok(batch);
  assert.deepEqual([matrixAt(batch,0).elements[12],matrixAt(batch,1).elements[12]],[2,32]);
+ const visibleX=()=>Array.from({length:batch.count},(_,i)=>matrixAt(batch,i).elements[12]).sort((a,b)=>a-b);
  a.owner.visible=false;repeated.sync(0);
- assert.equal(matrixAt(batch,0).elements[0],0);
- assert.equal(matrixAt(batch,1).elements[12],32);
+ assert.equal(batch.count,1);
+ assert.deepEqual(visibleX(),[32],'concealed geometry not submitted');
  b.owner.position.set(95,0,0);repeated.sync(1,true);
- assert.equal(matrixAt(batch,1).elements[12],97);
+ assert.deepEqual(visibleX(),[97]);
  a.owner.visible=true;repeated.sync(0);
- assert.equal(matrixAt(batch,0).elements[12],2);
+ assert.deepEqual(visibleX(),[2,97]);
  b.intact.visible=false;b.debris.visible=true;repeated.sync(1);
- assert.equal(matrixAt(batch,1).elements[0],0);
+ assert.equal(batch.count,1);assert.deepEqual(visibleX(),[2]);
  assert.equal(batch.visible,true);
  a.owner.visible=false;repeated.sync(0);
- assert.equal(batch.visible,false);
+ assert.equal(batch.count,0);assert.equal(batch.visible,false);
  repeated.clear();geo.dispose();mat.dispose();
 });
 test('translucent, dissimilar and metadata-bearing surfaces are not combined',()=>{
