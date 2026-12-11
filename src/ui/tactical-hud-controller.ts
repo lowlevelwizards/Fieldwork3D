@@ -94,7 +94,7 @@ export type TacticalSessionPresentation={
  reducedMotion:boolean;weaponChooser:HTMLElement;hideWeaponChooser:()=>void;
  favoriteActive:boolean;recorder:MissionRecorder;campaign:CampaignState|null;
  incident?:DispatchIncidentContext|null;operationsLogged:number;
- captureAfterActionModels?:(identities:readonly ReplayActorIdentity[])=>ReadonlyMap<string,THREE.Group>;
+ captureAfterActionModels?:(identities:readonly ReplayActorIdentity[],statuses?:ReadonlyMap<string,import('../breach-debrief-pose.ts').DebriefPortraitStatus>)=>ReadonlyMap<string,THREE.Group>;
 };
 
 /** UI-only weapon choice overlay; legality stays in equipWeaponChoice. */
