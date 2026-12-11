@@ -124,7 +124,8 @@ export class RepeatedFixtureBatches{
   }
  }
  clear():void{
-  for(const batch of this.batches){batch.mesh.removeFromParent();batch.mesh.dispose();}
+  // Site graph teardown still owns unique compiled leader geometry.
+  for(const batch of this.batches)batch.mesh.dispose();
   this.candidates.length=0;this.byIndex.clear();
   this.batches.length=0;this.discarded.clear();this.originalMeshes=0;
  }
