@@ -571,6 +571,8 @@ function cameraMode(mode:ViewMode){
 function fallbackToTacticalPlan(error:unknown):void{
   console.warn('[Tactical rendering] Switching to playable floor plan',error);
   document.documentElement.dataset.fieldworkRenderRecovery='floor-plan';
+  // A failed optional photo pass must not retain the gesture overlay.
+  if(photoMode?.active)photoMode.exit();
   zoom=1;panX=panY=0;
   cameraMode('plan2d');
   ({viewScale,ox,oy}=fitBreach2DView({cssW,cssH,zoom,panX,panY,bounds:state.site?.bounds}));
