@@ -19,7 +19,7 @@ import {windowApertureSegment} from './worldgen/window-geometry-contract.ts';
 import {doorKnown} from './breach-intel.ts';
 import {lightingPresentation,exteriorLightingMode} from './equipment-lighting-presentation.ts';
 import {fillTransientLightReach,TRANSIENT_LIGHT_SECTORS} from './rendering/breach-transient-light-geometry.ts';
-import {TRANSIENT_LIGHT_PROFILES,transientLightIntensity,transientVisualScale} from './rendering/breach-transient-light-preview.ts';
+import {TRANSIENT_LIGHT_PROFILES,transientLightIntensity,transientVisualScale} from './rendering/breach-transient-light-profile.ts';
 import {windowCoveringTransientSegments} from './breach-window-covering-optics.ts';
 import {lightingApertureKey,resolvedLightingGeometry} from './equipment-lighting-program-cache.ts';
 import {lightRadialGain,materialLightGain} from './equipment-light-field.ts';
