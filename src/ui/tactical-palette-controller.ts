@@ -16,7 +16,7 @@ import {brokenDoorKnown,knownEntryDoor} from '../breach-intel.ts';
 const paletteDistance=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
 import {canRelocateCover} from '../breach-movable-cover.ts';
 import {nearestBashableWindow} from '../breach-window-bash.ts';
-import {currentControlState} from '../equipment-site-power-controls.ts';
+import {currentControlState,plannedPowerControlState,powerControlLabel} from '../equipment-site-power-controls.ts';
 import {nearbyElectricalDevices,electricalDeviceState,type ElectricalDevice} from './electrical-presentation.ts';
 import {interruptsWatch} from '../breach-plan.ts';
 import {equippedEntryMethods} from '../equipment-entry-tools.ts';
@@ -488,10 +488,8 @@ export function createTacticalPaletteController(config:{
     // Only physically nearby and currently seen hardware can enter the
     // palette. Do not offer hidden switches via the floor plan.
     for(const control of (powerDevice?[powerDevice]:nearbyPower).flatMap(d=>d.controls).slice(0,4)){
-      const on=currentControlState(control,power.circuits,power.switches);
-      const name=control.kind==='switch'?'ROOM LIGHT':
-        control.circuit==='mains:0'?(state.site.electricalLayout?'GENERAL LIGHTS':'MAINS A'):
-        control.circuit==='mains:1'?(state.site.electricalLayout?'SERVICE LIGHTS':'MAINS B'):control.circuit?.startsWith('zone:structure:')?'ANNEX LIGHTS':control.circuit?.startsWith('zone:')?'UNIT LIGHTS':'EMERGENCY';
+      const on=state.site.electricalLayout?plannedPowerControlState(state.site,power,control,a.plan,node?.id):currentControlState(control,power.circuits,power.switches);
+      const name=powerControlLabel(state.site,control);
       powerActions.push({id:'ctxPower:'+(on?'off:':'on:')+control.id,
         label:(state.site.electricalLayout?(on?'OFF · ':'ON · '):(on?'CUT ':'RESTORE '))+name,group:'primary',
         title:'Queue a timed physical '+(on?'OFF':'ON')+
