@@ -21,8 +21,9 @@ import {FrameActorNeighborhoodIndex} from './breach-actor-neighborhood.ts';
 import {groundBloodFootprintOccluded,groundMarkHiddenByWallFromCamera,groundMarkOccludedFromCamera}
   from './breach-ground-geometry.ts';
 import {lightingPresentation,exteriorLightingMode} from './equipment-lighting-presentation.ts';
+import {lightingApertureKey} from './equipment-lighting-program-cache.ts';
 import {roomAwareLighting} from './equipment-room-daylight.ts';
-import {LocalIlluminationReceiver,applyLocalIllumination,configureWallIllumination} from './rendering/breach-local-illumination.ts';
+import {LocalIlluminationReceiver,applyLocalIllumination,configureWallIllumination,enableLocalIlluminationMaterial} from './rendering/breach-local-illumination.ts';
 import {SiteFixtureLightingPresenter} from './rendering/breach-site-light-presenter.ts';
 import type {ReplayActorIdentity} from './breach-replay-manifest.ts';
 import * as THREE from 'three';
@@ -1160,7 +1161,7 @@ export class TacticalScene3D{
     this.scene.add(this.root,this.effects);
     if(this.vfxPreview.lights)
       this.transientLights=new TransientLightPreview(this.scene,
-        this.graphicLookEnabled?this.renderer:undefined);
+        this.renderer);
     // First paint and mission reload now use the same build/batch/grade path.
     this.composeSiteWorld(this.displayedSite);
     if(this.displayedSite)this.view.zoom=1.48;
@@ -2860,7 +2861,7 @@ export class TacticalScene3D{
       if(this.transientLights&&!personalDisclosure&&visible&&object.flash.visible&&firing&&
         (omniscient||this.presentationSight.query(s,'effect','muzzle-light:'+firing.id,firing.start)))
         this.transientLights.offer('muzzle',firing.id,firing.start.x,firing.muzzleHeight??15,
-          firing.start.y,firing.age,flashCue.lightStrength);
+          firing.start.y,firing.age,flashCue.lightStrength*(matchMedia('(prefers-reduced-motion: reduce)').matches?.25:1));
       const gunTip=actor.weaponConfiguration?
        resolveWeaponAssembly(actor.weaponConfiguration):null;
       object.flash.position.x=gunTip?.muzzleX??19.5;
@@ -3381,9 +3382,14 @@ export class TacticalScene3D{
     if(this.transientLights&&!personalDisclosure)
       for(const burst of s.flashBursts){
         if(!omniscient&&!this.presentationSight.query(s,'effect','flash-light:'+burst.id,burst.p))continue;
-        this.transientLights.offer('flash',burst.id,burst.p.x,13,burst.p.y,burst.age);
+        this.transientLights.offer('flash',burst.id,burst.p.x,13,burst.p.y,burst.age,
+          (burst.utilityItem==='frag'?.52:1)*(matchMedia('(prefers-reduced-motion: reduce)').matches?.25:1));
       }
-    this.transientLights?.confine(sessionWorldGeometry(s),s.doors,windowCoveringTransientSegments(s));
+    if(this.transientLights&&(this.transientLights.muzzle.intensity>0||this.transientLights.flash.intensity>0)){
+      const world=sessionWorldGeometry(s),coverings=windowCoveringTransientSegments(s);
+      const geometryKey=JSON.stringify([world.revision,lightingApertureKey(s),coverings]);
+      this.transientLights.confine(world,s.doors,coverings,localLighting,geometryKey);
+    }
     this.combatEffects.update(s,omniscient,
       personalDisclosure,p=>this.presentationSight.query(
         s,'effect',p.x+','+p.y,p),replayDisclosurePolicy?.mode==='operator'?replayDisclosurePolicy.observerId:undefined);
@@ -3651,7 +3657,8 @@ export class TacticalScene3D{
         IMPACT_MARK_LIMIT);
       this.impactDecalMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       this.impactDecalMesh.frustumCulled=false;
-      this.effects.add(this.impactDecalMesh);
+      enableLocalIlluminationMaterial(this.impactDecalMesh.material as THREE.Material,true);
+       this.effects.add(this.impactDecalMesh);
     }
     const markDraw=this.impactDecalMesh;
     // The intentionally translucent wall cutaway never reveals stains
