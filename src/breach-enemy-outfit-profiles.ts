@@ -26,3 +26,9 @@ export function outfitRoll(seed:number,key:string,channel:string):number{
 export function outfitPick<T>(items:readonly T[],seed:number,key:string,channel:string):T{
  return items[Math.floor(outfitRoll(seed,key,channel)*items.length)]!;
 }
+
+/** Generated-career wardrobe detail, independent of experience and behavior. */
+export function enemySlingForProfile(kind:AiGroupKind,seed:number,person:string){
+ const probability:Record<AiGroupKind,number>={opportunists:0,fugitives:0,'organised-criminals':.25,'armed-irregulars':.35,security:.5,'regular-force':.85,specialists:.85};
+ return outfitRoll(seed,person,'sling')<probability[kind]?'sling-two-point':'sling-none';
+}
