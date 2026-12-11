@@ -15,11 +15,13 @@ test('V4-3: recorded manifest, identical rigs and neutral deterministic pose are
  const rig=source('src/ui/breach-after-action-model.ts');
  const controller=source('src/ui/breach-after-action-controller.ts');
  assert.match(rig,/import \{createOperatorRig,poseOperator/);
- assert.match(rig,/weaponConfiguration:actor\.weaponConfiguration/);
- assert.match(rig,/equipment:actor\.equipment,wardrobe:actor\.wardrobe/);
- assert.match(rig,/appearanceSeed:actor\.appearanceSeed/);
- assert.match(rig,/deterministic:true/);
- assert.match(rig,/down:false,surrender:false,aiming:false/);
+ const pose=source('src/breach-debrief-pose.ts');
+ assert.match(rig,/debriefPortraitPose\(actor,statuses\?\.get\(actor\.id\)\)/);
+ assert.match(pose,/weaponConfiguration:actor\.weaponConfiguration/);
+ assert.match(pose,/equipment:actor\.equipment,wardrobe:actor\.wardrobe/);
+ assert.match(pose,/appearanceSeed:actor\.appearanceSeed/);
+ assert.match(pose,/deterministic:true/);
+ assert.match(pose,/down:false,surrender:false,\s*aiming:false/);
  assert.match(controller,/const identities=recorder\.manifest\?\.actors\?\?\[\]/);
  assert.doesNotMatch(rig,/damageDecal|hitMarker|impactPosition/);
  assert.match(rig,/requestAnimationFrame\(/);
