@@ -5,7 +5,7 @@ export function electricalScope(room:Room):string{
  return room.unitId?'unit:'+room.unitId:room.structureId?'structure:'+room.structureId:'main';
 }
 export function scopedLightingCircuit(room:Room):ScopedPowerCircuit{
- return 'zone:'+electricalScope(room);
+ return `zone:${electricalScope(room)}`;
 }
 export function scopeDisplay(site:Site,scope:string):string{
  if(scope==='main')return 'Building';
