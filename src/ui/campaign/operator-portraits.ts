@@ -82,6 +82,8 @@ export function createCampaignPortraits(){
    // avoid serializing the wearer at all for those targets.
    const key=studioThumbnailKey(asset&&!(target.kind==='gear'&&target.secondaryPreview)?JSON.stringify(targetFor(person,false)):null,target);
    if(mountedKeys.get(host)===key&&host.querySelector('img')){retained++;continue;}
+   // Do not show an old item's image while the new target is queued.
+   if(mountedKeys.has(host)){host.querySelector('img')?.remove();mountedKeys.delete(host);}
    const group=groups.get(key);
    if(group)group.hosts.push(host);else groups.set(key,{person,target,hosts:[host]});
   }
@@ -129,7 +131,7 @@ export function createCampaignPortraits(){
    }catch{
     // Explicit text fallback is preferable to a false portrait.
    }finally{
-    try{preview?.dispose();}finally{host.remove();}
+    try{preview?.dispose();}catch{/* Never strand the offscreen capture host. */}finally{host.remove();}
     if(measure)recordCampaignMeasure('preview:capture-batch',performance.now()-captureStarted,cache.size);
     if(current())for(const g of groups.values())for(const el of g.hosts)
      if(el.isConnected&&el.dataset.portraitState!=='ready')el.dataset.portraitState='unavailable';
