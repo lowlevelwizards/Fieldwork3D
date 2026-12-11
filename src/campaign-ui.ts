@@ -2795,9 +2795,12 @@ export class CampaignScreen{
     const currentName=!hasIssuedPrimary(person.loadout)?'No long gun':current?ownedCatalogWeaponName(current):
      (person.weaponConfiguration.build?matchingFamilyPreset(person.weaponConfiguration.build)?.name:undefined)??'Current weapon';
     const equipped=node('option','',currentName+' · EQUIPPED');
-    equipped.value=person.weaponSerialId??'current';equipped.dataset.catalogName=currentName;
+    equipped.value=hasIssuedPrimary(person.loadout)?person.weaponSerialId??'current':'primary-none';equipped.dataset.catalogName=currentName;
     equipped.dataset.catalogDetail=equipmentRoleHint(person.weapon);equipped.dataset.gameplayRole=equipmentRoleHint(person.weapon);
     select.append(equipped);
+    if(hasIssuedPrimary(person.loadout)){
+     const none=node('option','','None / Unequip');none.value='primary-none';none.dataset.catalogName='None / Unequip';none.dataset.catalogDetail='RETURN TO ARMORY';select.append(none);
+    }
     for(const choice of catalogWeaponIssueOptions(c,id)){
      const serial=choice.serialId.split(':').at(-1)??choice.serialId;
      const option=node('option','',choice.name+' · #'+serial+' · '+choice.condition+'%');

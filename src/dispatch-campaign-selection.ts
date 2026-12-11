@@ -15,6 +15,7 @@ export type CatalogDisposition=Readonly<{state:'available'|'future'|'excluded'|'
 const available:CatalogDisposition={state:'available',reason:'Authorized'};
 const excluded:CatalogDisposition={state:'excluded',reason:'Outside current catalog'};
 export function campaignCatalogDisposition(c:CampaignState,kind:CampaignSelectionKind,id:string,slot?:EquipmentSlot,current=false):CatalogDisposition{
+ if(kind==='equipment'&&id==='primary-none'&&slot==='primary')return available;
  if(!isDispatchPilot(c))return available;
  const careerKind=['equipment','weapon-preset','secondary-model','attachment','field','shield','night-vision'].includes(kind);
  const auth=careerKind?careerEquipmentAuthorization(c,kind as CareerEquipmentKind,id,slot):null;

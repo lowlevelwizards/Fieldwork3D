@@ -46,6 +46,7 @@ export const R60_INTERACTIONS=Object.freeze({
  'stop-following-civilian':{class:'voice',planner:'planCivilianInteraction'},
  'evacuate-civilian':{class:'voice',planner:'planCivilianInteraction'},'approach-civilian':{class:'voice',planner:'planCivilianInteraction'},'down-civilian':{class:'voice',planner:'planCivilianInteraction'},'reassure-civilian':{class:'voice',planner:'planCivilianInteraction'},'unrestrain-civilian':{class:'person-contact',planner:'planCivilianInteraction'},
  'restrain-civilian':{class:'person-contact',planner:'planCivilianInteraction'},
+ 'place-primary':{class:'release',planner:'planPlacePrimaryAt'},
  'release-civilian':{class:'release',planner:'planCivilianRelease'},
  'release-capture-target':{class:'release',planner:'planCaptureTransportRelease'},
  'challenge-suspect':{class:'voice',planner:'planSuspectChallenge'},
@@ -73,7 +74,7 @@ export const R60_CONTEXT_COMMANDS=Object.freeze([
  'ctxBreakGlass','ctxCarryCapture','ctxCarryCivilian','ctxChallengeSuspect','ctxClose','ctxCovering',
  'ctxDelete','ctxDragCapture','ctxDragCivilian','ctxEscortSuspect',
  'ctxFire','ctxFollowCivilian','ctxFormationCycle','ctxKick','ctxOpen',
- 'ctxPace','ctxPower','ctxPushSuspect','ctxReleaseCapture','ctxReleaseCivilian',
+ 'ctxPace','ctxPlacePrimary','ctxPower','ctxPushSuspect','ctxReleaseCapture','ctxReleaseCivilian',
  'ctxReload','ctxRestrainCivilian','ctxRestrainSuspect','ctxResumeEntry',
  'ctxResumeSquad','ctxSearchSuspect','ctxSecureCivilian',
  'ctxSecureFirearm','ctxShield','ctxSquadEntry','ctxStackTeam','ctxStance',
@@ -249,8 +250,8 @@ export function inspectR60(root=ROOT){
 export function verifyR60(report){
  if(!report.readOnly||report.problems.length)
   throw new Error('R6.0 audit failed: '+(report.problems.join('; ')||'not read-only'));
- if(report.orders.length!==15||report.interactions.length!==33||
-    report.contextActions.length!==45||report.methods.door.length!==4||
+ if(report.orders.length!==15||report.interactions.length!==Object.keys(R60_INTERACTIONS).length||
+    report.contextActions.length!==R60_CONTEXT_COMMANDS.length||report.methods.door.length!==4||
     report.methods.tool.length!==10)
   throw new Error('R6.0 incomplete action census');
  return true;

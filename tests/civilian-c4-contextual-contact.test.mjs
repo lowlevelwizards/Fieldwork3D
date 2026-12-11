@@ -10,8 +10,10 @@ test('E5-C4 civilian menu actions appear only when physically eligible',()=>{
  const empty=contextActionChoices(base);
  assert.equal(empty.some(c=>c.id==='ctxSecureCivilian'),false);
  const options=contextActionChoices({...base,nearCivilian:true,
-  escortableCivilian:true});
- assert.ok(options.some(c=>c.id==='ctxSecureCivilian'));
+  reassureCivilian:true,downCivilian:true,escortableCivilian:true});
+ assert.equal(options.some(c=>c.id==='ctxSecureCivilian'),false);
+ assert.equal(options.find(c=>c.id==='ctxReassureCivilian')?.label,'CALM');
+ assert.equal(options.find(c=>c.id==='ctxDownCivilian')?.label,'STAY HERE');
  assert.ok(options.some(c=>c.id==='ctxFollowCivilian'));
 });
 test('E5-C4 SECURE queues real interaction instead of remote state change',()=>{

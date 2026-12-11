@@ -16,7 +16,7 @@ test('Quick Play primary choices are authored model identities, not temporary DO
   const options=[...source.options];
   if(slot==='primary'){
    assert.equal(source.value,'hk-mp5a3');
-   assert.deepEqual(options.map(o=>o.value),FAMILY_PRESETS.map(p=>p.id));
+   assert.deepEqual(options.map(o=>o.value),['primary-none',...FAMILY_PRESETS.map(p=>p.id)]);
    assert.ok(options.every(o=>o.dataset.catalogName));
   }else{
    assert.equal(source.value,kit.slots[slot]);

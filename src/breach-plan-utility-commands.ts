@@ -153,3 +153,12 @@ export function planSwitchWeaponAt(s:Session,id:string,
  return edit(s,a,()=>a.plan.splice(index,0,{id:s.nextId++,
   kind:'switch-weapon',weaponHand:target,p:clone(p)}));
 }
+
+/** Explicitly place the issued primary on the ground at an authored waypoint. */
+export function planPlacePrimaryAt(s:Session,id:string,afterNodeId?:number):boolean{
+ const a=party(s,id);if(!a||!canEdit(s)||a.health<=0||a.surrendered||a.carryingId||!hasIssuedPrimary(a.equipment)||!a.weaponConfiguration||a.groundedPrimaryId!=null||a.plan.some(n=>n.interaction==='place-primary'))return false;
+ const index=afterNodeId===undefined?0:a.plan.findIndex(n=>n.id===afterNodeId)+1;
+ if(afterNodeId!==undefined&&index<=0)return false;
+ const p=index===0?a.p:a.plan[index-1].p;
+ return edit(s,a,()=>a.plan.splice(index,0,{id:s.nextId++,kind:'interact',interaction:'place-primary',p:clone(p)}));
+}

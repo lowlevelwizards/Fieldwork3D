@@ -273,6 +273,7 @@ const aliases:Record<string,string>={
   "ctxDragCivilian": "dragPerson",
   "ctxCarryCivilian": "carryPerson",
   "ctxSwitchWeapon": "switchWeapon",
+  "ctxPlacePrimary": "setDown",
   "siteSettingsToggle": "settings",
   "reset": "restart",
   "cancelTarget": "cancelTarget",

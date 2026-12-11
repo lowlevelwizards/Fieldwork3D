@@ -136,8 +136,8 @@ export function debrief(s:Session){
     secured:allCivilians.filter(c=>c.health>0&&
       c.state==='compliant'&&c.restrained!==true).length,
     restrained:allCivilians.filter(c=>c.health>0&&
-      c.state==='compliant'&&c.restrained===true).length,
-    escorted:allCivilians.filter(c=>c.health>0&&c.state==='escorted').length
+      c.restrained===true).length,
+    escorted:allCivilians.filter(c=>c.health>0&&c.state==='escorted'&&c.restrained!==true).length
   };
   const attributable=attributableCivilianHarm(s.civilianHarmEvents);
   // Retrospective only: the reviewer never feeds AI, fog, or score rules.
@@ -148,7 +148,7 @@ export function debrief(s:Session){
   if(s.missionType==='capture'&&s.phase==='won'&&s.captureSecured&&!s.handoverCompleted&&s.captureTarget)
     extractedSuspectIds.add(s.captureTarget);
   const interventionCounts={
-    weaponsSecured:(s.droppedFirearms??[]).filter(w=>w.status==='secured').length,
+    weaponsSecured:(s.droppedFirearms??[]).filter(w=>w.status==='secured'&&!w.temporaryPlacement).length,
     suspectsRestrained:allSuspects.filter(e=>e.restrained&&captureVitalStatus(e)!=='deceased').length,
     personsStabilized:[...own,...allSuspects].filter(a=>
       captureVitalStatus(a)!=='deceased'&&a.medical.wounds.some(w=>w.stabilized)&&

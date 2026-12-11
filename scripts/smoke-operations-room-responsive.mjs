@@ -583,7 +583,8 @@ async function assess(browser,{name,width,height,mobile}){
   const beforeWeapon=JSON.parse(await page.evaluate(()=>localStorage.getItem('fieldwork3d.dispatch-campaign.v1')));
   const operatorId=await page.locator('.campaign-person:visible').getAttribute('data-operator-id');
   await quick.getByRole('button',{name:/Change weapon for /}).click();
-  const spare=page.locator('.fw-select-menu [role="option"]:not(:disabled):not(.is-selected)').first();
+  const menu=page.locator('.fw-select-menu');
+  const spare=menu.locator('[role="option"]:not(:disabled):not(.is-selected)').filter({hasText:'Refill ammunition after issue'}).first();
   check(await spare.count()===1,name+' eligible spare weapon not exposed in quick kit');
   await spare.click();
   const afterWeapon=JSON.parse(await page.evaluate(()=>localStorage.getItem('fieldwork3d.dispatch-campaign.v1')));

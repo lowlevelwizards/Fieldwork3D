@@ -24,7 +24,7 @@ import {quoteCarryLayoutCopy} from './equipment-carry-layout-copy.ts';
 import {stageMagazines,magazineSpace,type MagazineLocation}
  from './equipment-magazine-placement.ts';
 import {initialFieldInventory,readFieldInventory,fieldCarryReport,type FieldInventory} from './equipment-field-inventory.ts';
-import {readWeaponConfiguration,changeWeaponPlatform,
+import {readWeaponConfiguration,initialWeaponConfiguration,changeWeaponPlatform,
  setWeaponAttachment,selectWeaponFamilyPreset,setConfiguredFamilyPart,
  type WeaponConfiguration,type WeaponAttachmentSlot}
  from './equipment-weapon-assemblies.ts';
@@ -33,7 +33,7 @@ import {issueStarterWeapon,starterWeaponPreset,resolveCatalogConfiguration} from
 import {isFieldHelmet,readHelmetField} from './operator-helmet-field-policy.ts';
 import {nvgMounted} from './equipment-night-vision.ts';
 import type {ShieldModel} from './equipment-shields.ts';
-import {initialEquipmentLoadout,readEquipmentLoadout,syncPrimaryWeapon,setEquipmentChoice,setNightVision,setShieldIssue,type NightVisionModel,
+import {initialEquipmentLoadout,readEquipmentLoadout,hasIssuedPrimary,syncPrimaryWeapon,setEquipmentChoice,setNightVision,setShieldIssue,type NightVisionModel,
  type EquipmentLoadout,type LoadoutSlot} from './equipment-loadouts.ts';
 export type RosterMember={
  id:string;callsign:string;squadColor?:string;missions:number;successful:number;
@@ -90,15 +90,16 @@ export function readRoster(raw:string|null,carryMode?:'unified'):RosterState{
     300);
    const fitted=fitMagazineInventory(base.id,weapon,config,
     finite(f.magazine,0,300,base.magazine),reserve,parsed);
-   const magazines=fitted.magazines;
+   const absent=f.loadout?.slots?.primary==='primary-none';
+   const magazines=absent?[]:fitted.magazines;
    return {...base,callsign:typeof f.callsign==='string'&&f.callsign.trim()?
      f.callsign.trim().slice(0,24):base.callsign,
     squadColor:readSquadColor(f.squadColor)??base.squadColor,
     appearanceSeed:finite(f.appearanceSeed,0,0xffffffff,base.appearanceSeed),
-    loadout:readEquipmentLoadout(f.loadout,weapon,base.id,carryMode),
+    loadout:readEquipmentLoadout(f.loadout,absent?null:weapon,base.id,carryMode),
     wardrobe:readWardrobe(f.wardrobe),
-    weaponConfiguration:config,
-    magazines,loadedMagazineId:readLoadedMagazineId(base.id,weapon,
+    weaponConfiguration:absent?initialWeaponConfiguration(weapon):config,
+    magazines,loadedMagazineId:absent?'':readLoadedMagazineId(base.id,weapon,
      f.loadedMagazineId,magazines),
     missions:finite(f.missions,0,100000,0),
     successful:finite(f.successful,0,100000,0),
@@ -106,8 +107,8 @@ export function readRoster(raw:string|null,carryMode?:'unified'):RosterState{
     recovery:finite(f.recovery,0,12,0),
     weapon:weapons.includes(f.weapon as WeaponId)?
        f.weapon as WeaponId:base.weapon,
-    magazine:fitted.magazine,
-    reserve:fitted.reserve,
+    magazine:absent?0:fitted.magazine,
+    reserve:absent?0:fitted.reserve,
     fired:finite(f.fired,0,1000000,0)};
   })};
  }catch{return fresh;}
@@ -183,20 +184,20 @@ export function recordRosterMission(s:Session,roster:RosterState):RosterState{
   return {...m,missions:m.missions+1,
     successful:m.successful+(s.phase==='won'?1:0),
     injuries,recovery,fired:m.fired+actor.shots,
-    weapon:actor.weapon,loadout:syncPrimaryWeapon(m.loadout,actor.weapon),
+    weapon:actor.weapon,loadout:hasIssuedPrimary(m.loadout)?syncPrimaryWeapon(m.loadout,actor.weapon):m.loadout,
     weaponConfiguration:changeWeaponPlatform(m.weaponConfiguration,actor.weapon),
     magazine:actor.magazine,reserve:actor.reserve,
     magazines:readPersistentMagazines(m.id,actor.weapon,actor.reserve,
      actor.spareMagazines,liveMagazineCapacity(actor.weapon,actor.weaponConfiguration)),
-    loadedMagazineId:readLoadedMagazineId(m.id,actor.weapon,
-     actor.insertedMagazineId,actor.spareMagazines)};
+    loadedMagazineId:hasIssuedPrimary(m.loadout)?readLoadedMagazineId(m.id,actor.weapon,
+     actor.insertedMagazineId,actor.spareMagazines):''};
  })};
 }
 
 /** Explicit between-mission resupply: no hidden refill or weapon swap. */
 export function resupplyRoster(roster:RosterState,id?:string):RosterState{
  return {version:1,members:roster.members.map(m=>{
-  if(id!==undefined&&m.id!==id)return {...m};
+  if(id!==undefined&&m.id!==id||!hasIssuedPrimary(m.loadout))return {...m};
   const cap=liveMagazineCapacity(m.weapon,m.weaponConfiguration);
   const target=standardReserveRounds(m.weapon,m.weaponConfiguration);
   const extra=Math.max(0,target-m.reserve);
@@ -331,8 +332,14 @@ export function configureRosterWeapon(roster:RosterState,id:string,
 /** One named reference selection, independent of historical simulation category. */
 export function equipRosterCatalogPreset(roster:RosterState,id:string,presetId:string):RosterState{
  const member=roster.members.find(m=>m.id===id),preset=familyPreset(presetId);
- if(!member||!preset)return roster;
- if(member.weaponConfiguration.build&&matchingFamilyPreset(member.weaponConfiguration.build)?.id===presetId)return roster;
+ if(!member)return roster;
+ if(presetId==='primary-none'){
+  if(!hasIssuedPrimary(member.loadout))return roster;
+  return {...roster,members:roster.members.map(m=>m.id===id?{...m,loadout:setEquipmentChoice(m.loadout,'primary','primary-none'),
+   weaponConfiguration:initialWeaponConfiguration(m.weapon),magazine:0,reserve:0,magazines:[],loadedMagazineId:''}:m)};
+ }
+ if(!preset)return roster;
+ if(hasIssuedPrimary(member.loadout)&&member.weaponConfiguration.build&&matchingFamilyPreset(member.weaponConfiguration.build)?.id===presetId)return roster;
  const base=member.weapon===preset.weapon?member.weaponConfiguration:changeWeaponPlatform(member.weaponConfiguration,preset.weapon);
  const config=selectWeaponFamilyPreset(base,presetId);
  if(!config.build||matchingFamilyPreset(config.build)?.id!==presetId)return roster;

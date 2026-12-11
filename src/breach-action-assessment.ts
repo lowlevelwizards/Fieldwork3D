@@ -23,6 +23,7 @@ export const TACTICAL_ACTION_MODALITY:Readonly<Record<TacticalInteraction,Action
  'stop-following-civilian':'voice',
  'evacuate-civilian':'voice','approach-civilian':'voice','down-civilian':'voice','reassure-civilian':'voice','unrestrain-civilian':'person-contact',
  'restrain-civilian':'person-contact',
+ 'place-primary':'release',
  'release-civilian':'release',
  'release-capture-target':'release',
  'challenge-suspect':'voice',

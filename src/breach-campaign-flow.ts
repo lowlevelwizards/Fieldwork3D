@@ -1,3 +1,4 @@
+import {deliberatePrimarySettlement} from './breach-grounded-primary.ts';
 import {calendarProjection,deferResponse,recallResponse,transferResponse,reopenResponse,responseTiming} from './dispatch-response-calendar.ts';
 import {enableCampaignGearEconomy,buyCampaignGearStock} from './campaign-gear-economy.ts';
 import {readinessFromDisclosedEnvironment} from './equipment-readiness.ts';
@@ -111,7 +112,16 @@ function recordCompletedOperation(){
    const careerId=(slotId:string)=>tacticalSlotOperator(currentCampaign!,slotId)?.id??slotId;
    const mapping=Object.fromEntries(members.map(a=>[a.id,careerId(a.id)]));
    const stats=debrief(state);
+   const recoveredIds=new Set([...stats.operationOutcome.extractedOperatorIds,...stats.operationOutcome.evacuatedCasualtyIds,
+    ...(state.handoverCompleted?state.operators.filter(a=>a.side==='blue'&&a.deathAt==null).map(a=>a.id):[])]);
+   const primaryReceipts:NonNullable<CampaignReport['primaryReceipts']>={};
+   for(const a of members){
+    const serialId=tacticalSlotOperator(currentCampaign,a.id)?.weaponSerialId;
+    const receipt=deliberatePrimarySettlement(state,a,recoveredIds);
+    if(serialId&&receipt)primaryReceipts[careerId(a.id)]={serialId,...receipt};
+   }
    const result:CampaignReport={
+    ...(Object.keys(primaryReceipts).length?{primaryReceipts}:{}),
     id:'operation-'+currentCampaign.activeContractId,contractId:currentCampaign.activeContractId,
     day:currentCampaign.day,outcome:state.phase==='won'?'success':'failure',
     grade:stats.grade,elapsed:stats.time,
@@ -491,7 +501,7 @@ const campaignScreen=new CampaignScreen({
   c=>buyCatalogWeapon(c,presetId),(familyPreset(presetId)?.name??'Weapon')+' added to armory'),
  purchaseEquipCatalogWeapon:(id,presetId)=>applyVisibleCampaignAction(c=>purchaseAndEquipCatalogWeapon(c,id,presetId),'Weapon purchased and issued · refill ammunition'),
  equipCatalogWeapon:(id,serialId)=>applyVisibleCampaignAction(
-  c=>equipCampaignCatalogWeapon(c,id,serialId),'Owned weapon issued'),
+  c=>equipCampaignCatalogWeapon(c,id,serialId),serialId==='primary-none'?'Primary returned to armory':'Owned weapon issued'),
  repairArmor:(id)=>applyVisibleCampaignAction(
   c=>repairCampaignArmor(c,id),'Operator armor repaired'),
  serviceWeapon:(id)=>applyVisibleCampaignAction(
