@@ -142,7 +142,7 @@ export function dispatchTacticalContextCommand(input:{
   }
   case 'ctxSecureFirearm':{
    const at=finalPoint(a);
-   const item=state.droppedFirearms.filter(w=>w.status==='loose'&&
+   const item=state.droppedFirearms.filter(w=>w.status==='loose'&&(!input.personFocusId||w.ownerId===input.personFocusId)&&
      assessTacticalAction({
        action:'secure-firearm',phase:'selection',
        actorAvailable:true,targetAvailable:true,domainEligible:true,

@@ -8,6 +8,7 @@ import {normalizeStudioPresetName,outfitPresetForKit} from '../operator-studio-p
 import {setRosterWardrobe,equipRosterCatalogPreset} from '../breach-roster.ts';
 import {arsenalRecipeFromLegacy,readArsenalRecipe,type ArsenalRecipeV2} from '../arsenal/recipes.ts';
 import {quoteQuickPlayArsenalEdit,applyQuickPlayArsenalEdit} from '../arsenal/quickplay-adapter.ts';
+import {resolveCatalogConfiguration,starterWeaponPreset} from '../breach-weapon-issue.ts';
 import {quoteUnifiedPreparation} from '../equipment-unified-preparation.ts';
 import {readGlockRecipe,type GlockRecipe} from '../arsenal/glock-saved-builds.ts';
 import {captureStudioSecondary,proposeStudioSecondary} from './secondary-draft.ts';
@@ -55,7 +56,7 @@ export function readKitPreset(raw:unknown):StudioKitPreset|null{
 }
 export function captureKitPreset(member:StudioRosterMember,name:string):StudioKitPreset|null{
  return readKitPreset({name,wardrobe:member.wardrobe,appearanceSeed:member.appearanceSeed,slots:member.loadout.slots,
-  primary:arsenalRecipeFromLegacy(member.weaponConfiguration),secondary:captureStudioSecondary(member),shield:member.loadout.shield?.model??null,field:member.loadout.fieldInventory??initialFieldInventory(member.loadout),source:member.studioReference});
+  primary:arsenalRecipeFromLegacy(member.loadout.slots.primary==='primary-none'?resolveCatalogConfiguration(member.weaponConfiguration,member.weapon,starterWeaponPreset(member.id)):member.weaponConfiguration),secondary:captureStudioSecondary(member),shield:member.loadout.shield?.model??null,field:member.loadout.fieldInventory??initialFieldInventory(member.loadout),source:member.studioReference});
 }
 export function readKitPresets(raw:unknown):StudioKitPreset[]{
  if(typeof raw==='string'){try{raw=JSON.parse(raw);}catch{return [];}}

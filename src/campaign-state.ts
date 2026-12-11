@@ -1607,7 +1607,7 @@ export function saveCampaignKitPreset(c:CampaignState,id:string,name:string):Cam
 export function campaignKitWeaponAvailable(c:CampaignState,id:string,presetId:string):boolean{
  const member=c.operators.find(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired');
  const preset=c.kitPresets.find(p=>p.id===presetId);
- return !!member&&!!preset&&(!hasIssuedPrimary(preset.kit)?!hasIssuedPrimary(member.loadout):hasIssuedPrimary(member.loadout)&&(sameKitBody(member.weaponConfiguration,preset.weaponConfiguration)||!!matchingKitSpare(c,id,preset.weaponConfiguration)));
+ return !!member&&!!preset&&(!hasIssuedPrimary(preset.kit)?!hasIssuedPrimary(member.loadout)||unequipCampaignPrimary(c,id)!==c:(hasIssuedPrimary(member.loadout)&&sameKitBody(member.weaponConfiguration,preset.weaponConfiguration))||!!matchingKitSpare(c,id,preset.weaponConfiguration));
 }
 function sameKitBody(current:WeaponConfiguration,desired:WeaponConfiguration){
  const a=current.build,b=desired.build;
@@ -1631,7 +1631,12 @@ export function canApplyCampaignKitRecipe(c:CampaignState,id:string,preset:Equip
  if(c.activeContractId)return false;
  const member=c.operators.find(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired');
  if(!member)return false;
- if(c.dispatchCareerProfile&&!hasIssuedPrimary(preset.kit))return applyPatrolKitRecipe(c,member,preset,carryMode)!==c;
+ if(!hasIssuedPrimary(preset.kit))return applyPatrolKitRecipe(c,member,preset,carryMode)!==c;
+ if(!hasIssuedPrimary(member.loadout)){
+  const spare=matchingKitSpare(c,id,preset.weaponConfiguration);
+  const staged=spare?equipCampaignCatalogWeapon(c,id,spare.id):c;
+  return staged!==c&&canApplyCampaignKitRecipe(staged,id,preset,carryMode);
+ }
  if(!(sameKitBody(member.weaponConfiguration,preset.weaponConfiguration)||matchingKitSpare(c,id,preset.weaponConfiguration)))return false;
  const proposed=readEquipmentLoadout(preset.kit,preset.weapon,member.id,carryMode);
  if(c.dispatchCareerProfile){
@@ -1671,13 +1676,20 @@ export function applyCampaignKitPreset(c:CampaignState,id:string,presetId:string
 /** A detached recipe shares the same owned-serial and stock transaction.
  * It is not inserted into the campaign's saved-kit library. */
 export function applyCampaignKitRecipe(c:CampaignState,id:string,preset:EquipmentPreset,carryMode?:'unified'):CampaignState{
- if(c.dispatchCareerProfile&&!hasIssuedPrimary(preset.kit)){
+ if(!hasIssuedPrimary(preset.kit)){
   const member=c.operators.find(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired');
   return member?applyPatrolKitRecipe(c,member,preset,carryMode):c;
  }
  if(!canApplyCampaignKitRecipe(c,id,preset,carryMode))return c;
  const member=c.operators.find(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired');
  if(!member)return c;
+ if(!hasIssuedPrimary(member.loadout)){
+  const spare=matchingKitSpare(c,id,preset.weaponConfiguration);
+  const staged=spare?equipCampaignCatalogWeapon(c,id,spare.id):c;
+  if(staged===c)return c;
+  const next=applyCampaignKitRecipe(staged,id,preset,carryMode);
+  return next===staged?c:next;
+ }
  // Entire recipe is atomic. Never silently skip a missing primary weapon.
  const desired=resolveCatalogConfiguration(readWeaponConfiguration(preset.weaponConfiguration,preset.weapon),preset.weapon);
  if(!hasValidPhysicalLayout(desired))return c;
@@ -1895,9 +1907,10 @@ export function recruitAndAssignDeploymentMember(c:CampaignState,choice=0):Campa
 /** Gear-only patrol recipe: existing paid mutation routes, all-or-nothing.
  * The donor never transfers a firearm, pistol model, or ammunition. */
 function applyPatrolKitRecipe(c:CampaignState,member:CampaignOperator,preset:EquipmentPreset,carryMode?:'unified'):CampaignState{
- if(c.activeContractId||hasIssuedPrimary(member.loadout))return c;
+ if(c.activeContractId)return c;
  const kit=readEquipmentLoadout(preset.kit,null,member.id,carryMode);
- let next=c;const id=member.id;
+ const id=member.id;let next=hasIssuedPrimary(member.loadout)?unequipCampaignPrimary(c,id):c;
+ if(hasIssuedPrimary(member.loadout)&&next===c)return c;
  for(const [slot,item] of Object.entries(kit.slots)){
   if(slot==='primary'||next.operators.find(o=>o.id===id)!.loadout.slots[slot as LoadoutSlot]===item)continue;
   const changed=equipCampaignGear(next,id,slot as LoadoutSlot,item,carryMode);if(changed===next)return c;next=changed;

@@ -4,7 +4,7 @@
  */
 import {freshQuickPlayRoster,type RosterState} from './breach-roster.ts';
 import {readEquipmentLoadout} from './equipment-loadouts.ts';
-import {readWeaponConfiguration} from './equipment-weapon-assemblies.ts';
+import {readWeaponConfiguration,initialWeaponConfiguration} from './equipment-weapon-assemblies.ts';
 import {resolveCatalogConfiguration,starterWeaponPreset} from './breach-weapon-issue.ts';
 import {freshMagazineIssue} from './arsenal/live-magazine-capacity.ts';
 import {stageMagazines,type MagazineLocation} from './equipment-magazine-placement.ts';
@@ -43,8 +43,8 @@ export function applyQuickPlayKitPreferences(
   if(!validWeapon(weapon))return base;
   const decoded=readWeaponConfiguration(input.weaponConfiguration,weapon);
   if(version===2&&!decoded.build)return base;
-  const config=resolveCatalogConfiguration(decoded,weapon,starterWeaponPreset(base.id));
   const absent=input.loadout?.slots?.primary==='primary-none';
+  const config=absent?initialWeaponConfiguration(weapon):resolveCatalogConfiguration(decoded,weapon,starterWeaponPreset(base.id));
   const loadout=readEquipmentLoadout(input.loadout,absent?null:weapon,base.id);
   const issue=absent?{magazine:0,reserve:0,magazines:[],loadedMagazineId:''}:freshMagazineIssue(base.id,weapon,config);
   const placements=Array.isArray(input.magazineLocations)?

@@ -301,7 +301,7 @@ export function createTacticalHudController(
       posture:current.posture,pace:current.pace,
       firePolicy:node?.firePolicyState??actor.firePolicy,
       reserve:actor.reserve,magazine:actor.magazine,
-      primaryIssued:hasIssuedPrimary(actor.equipment),secondaryIssued:!!actor.equipment?.secondary?.weapon,
+      primaryIssued:hasIssuedPrimary(actor.equipment),primaryGrounded:actor.groundedPrimaryId!=null,secondaryIssued:!!actor.equipment?.secondary?.weapon,
       secondaryHand:plannedSecondaryHand(actor.secondarySwitch,actor.plan,node?.id),
       secondaryReloadAvailable:!!actor.equipment?.secondary?.weapon&&
         !!selectAccessibleSecondaryMagazine(actor.equipment.secondary)
