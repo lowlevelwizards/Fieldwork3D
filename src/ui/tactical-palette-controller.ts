@@ -16,9 +16,8 @@ import {brokenDoorKnown,knownEntryDoor} from '../breach-intel.ts';
 const paletteDistance=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
 import {canRelocateCover} from '../breach-movable-cover.ts';
 import {nearestBashableWindow} from '../breach-window-bash.ts';
-import {sitePowerControls,controlPosition,POWER_CONTROL_REACH,
- currentControlState} from '../equipment-site-power-controls.ts';
-import {powerContactStandpoint} from '../breach-environment-contact.ts';
+import {currentControlState} from '../equipment-site-power-controls.ts';
+import {nearbyElectricalDevices} from './electrical-presentation.ts';
 import {interruptsWatch} from '../breach-plan.ts';
 import {equippedEntryMethods} from '../equipment-entry-tools.ts';
 import {entryToolVerdict} from '../breach-entry-tools.ts';
@@ -484,13 +483,11 @@ export function createTacticalPaletteController(config:{
     const power=state.sitePower;
     // Only physically nearby and currently seen hardware can enter the
     // palette. Do not offer hidden switches via the floor plan.
-    for(const control of sitePowerControls(state.site)){
-      if(controlPosition(at,control.p)>POWER_CONTROL_REACH||
-         !liveVisibility(state,control.p)||!powerContactStandpoint(state,a,at,control))continue;
+    for(const control of nearbyElectricalDevices(state,a,at).flatMap(d=>d.controls).slice(0,4)){
       const on=currentControlState(control,power.circuits,power.switches);
       const name=control.kind==='switch'?'ROOM LIGHT':
         control.circuit==='mains:0'?(state.site.electricalLayout?'GENERAL LIGHTS':'MAINS A'):
-        control.circuit==='mains:1'?(state.site.electricalLayout?'SERVICE LIGHTS':'MAINS B'):'EMERGENCY';
+        control.circuit==='mains:1'?(state.site.electricalLayout?'SERVICE LIGHTS':'MAINS B'):control.circuit?.startsWith('zone:')?'UNIT LIGHTS':'EMERGENCY';
       powerActions.push({id:'ctxPower:'+(on?'off:':'on:')+control.id,
         label:(state.site.electricalLayout?(on?'OFF · ':'ON · '):(on?'CUT ':'RESTORE '))+name,group:'primary',
         title:'Queue a timed physical '+(on?'OFF':'ON')+
