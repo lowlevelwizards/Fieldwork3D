@@ -11,8 +11,9 @@ export function operatingLeaves(doors:readonly Door[],door:Door):Door[]{
    d.operatingMode===door.operatingMode&&d.kind===door.kind);
  return pair?[door,pair]:[door];
 }
-export function automaticDoorPowered(s:Pick<Session,'sitePower'>):boolean{
- return s.sitePower?.circuits['mains:0']??true;
+export function automaticDoorPowered(s:Pick<Session,'sitePower'|'site'>,door?:Door):boolean{
+ const circuit=door&&s.site?.electricalLayout?door.powerCircuit:undefined;
+ return s.sitePower?.circuits[circuit??'mains:0']??true;
 }
 export function automaticAssemblyAvailable(leaves:readonly Door[]):boolean{
  return leaves.every(d=>!d.locked&&!d.jammed&&!d.wedged&&!d.heldBy&&
@@ -27,14 +28,14 @@ export function manualAssemblyBlocked(leaves:readonly Door[],position:Pt):boolea
  * Power loss stops motor commands without snapping any panel.
  */
 export function advanceAutomaticDoors(doors:readonly Door[],bodies:readonly Pt[],
- now:number,powered:boolean):void{
- if(!powered)return;
+ now:number,powered:boolean|((door:Door)=>boolean)):void{
+ if(powered===false)return;
  const handled=new Set<string>();
  for(const door of doors){
    if(door.operatingMode!=='automatic'||handled.has(door.id))continue;
    const leaves=operatingLeaves(doors,door);
    for(const leaf of leaves)handled.add(leaf.id);
-   if(!automaticAssemblyAvailable(leaves))continue;
+   if(!automaticAssemblyAvailable(leaves)||typeof powered==='function'&&!leaves.every(powered))continue;
    const occupied=bodies.some(p=>leaves.some(leaf=>
       pointToSegment(p,leaf)<=AUTOMATIC_SENSOR_RANGE));
    if(occupied){
