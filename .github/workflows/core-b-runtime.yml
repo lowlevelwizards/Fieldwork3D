@@ -84,6 +84,26 @@ jobs:
           cp -r artifacts/refactor-e6-17/live-scene artifacts/core-b/candidate-live
           node scripts/verification/performance-p6-mainpass-budget.mjs artifacts/core-b/base-live/summary.json artifacts/core-b/base-budget.json
           node scripts/verification/performance-p6-mainpass-budget.mjs artifacts/core-b/candidate-live/summary.json artifacts/core-b/candidate-budget.json
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';import assert from 'node:assert/strict';
+          const load=name=>JSON.parse(fs.readFileSync('artifacts/core-b/'+name+'-budget.json'));
+          const b=load('base'),c=load('candidate'),key=r=>r.seed+'/'+r.briefingIdle;
+          assert.equal(c.schema,b.schema);
+          assert.deepEqual(c.rows.map(key),b.rows.map(key));
+          const metrics=['mainDrawCallsP95','mainUniqueMaterialsP95','opaqueDrawsP95','transparentDrawsP95','mainPassCpuWallP95Ms','mainPassCpuWallWorstMs','sceneCpuWallP95Ms','gpuSubmitCpuWallP95Ms'];
+          const rows=c.rows.map((q,i)=>{
+           const p=b.rows[i],values={};
+           for(const name of metrics){
+            const a=p[name],z=q[name];
+            values[name]={base:a??null,candidate:z??null,delta:Number.isFinite(a)&&Number.isFinite(z)?z-a:null};
+           }
+           const owners=new Map();
+           for(const r of p.owners)owners.set(r.owner,{base:r.meanDrawsPerFrame,candidate:null});
+           for(const r of q.owners){const v=owners.get(r.owner)??{base:null};v.candidate=r.meanDrawsPerFrame;owners.set(r.owner,v);}
+           return {seed:q.seed,briefingIdle:q.briefingIdle,values,owners:Object.fromEntries(owners)};
+          });
+          fs.writeFileSync('artifacts/core-b/live-budget-comparison.json',JSON.stringify({rows,note:'Matched browser cases; descriptive timing deltas, not physical GPU time or iPhone FPS.'},null,2));
+          NODE
       - uses: actions/upload-artifact@v4
         if: always()
         with:
