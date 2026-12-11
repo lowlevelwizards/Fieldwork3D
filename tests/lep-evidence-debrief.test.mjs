@@ -19,7 +19,7 @@ test('LEP6 status-aware portrait poses clear terminal action and weapon state us
   const healthy=debriefPortraitPose(actor,'active');
   assert.equal(healthy.handlingOverride,'low');assert.equal(healthy.primaryGrounded,false);
   poseOperator(rig,{...healthy,down:true,primaryGrounded:true,worldWeaponReleased:true,seconds:1,hitAge:0},0);
-  for(const status of ['heavy','incapacitated','unknown']){
+  for(const status of ['heavy','incapacitated','unknown','stabilized','deceased']){
    const pose=debriefPortraitPose(actor,status);
    assert.equal(pose.unarmedPreview,true);assert.equal(pose.primaryGrounded,true);
    assert.equal(pose.down,false);assert.equal(pose.aiming,false);assert.equal(pose.reload,0);
