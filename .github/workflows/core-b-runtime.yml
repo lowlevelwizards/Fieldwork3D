@@ -16,6 +16,14 @@ on:
       - 'src/operator-visual-kit.ts'
       - 'src/breach-3d.ts'
       - 'src/rendering/breach-fixture-draw-batching.ts'
+      - 'src/rendering/breach-fixture-template.ts'
+      - 'src/rendering/breach-static-batcher.ts'
+      - 'src/rendering/breach-repeated-fixture-batches.ts'
+      - 'src/rendering/visible-instance-slots.ts'
+      - 'src/rendering/breach-operator-outline-pass.ts'
+      - 'tests/breach-static-batching-performance.test.mjs'
+      - 'tests/performance-p6-furniture-batching.test.mjs'
+      - 'tests/refactor-e6-24-service-prop-template.test.mjs'
       - 'src/breach-quickplay-controller.ts'
       - 'scripts/verification/core-b-scene-matrix*.mjs'
       - '.github/workflows/core-b-runtime.yml'
@@ -47,6 +55,7 @@ jobs:
           node --experimental-strip-types --test tests/core-b-runtime-activity.test.mjs tests/breach-fixed-clock.test.mjs tests/breach-runtime-loop-step12.test.mjs tests/quick-play-startup-progress.test.mjs tests/performance-p2-2-idle-3d-cadence.test.mjs tests/performance-p6-runtime-listener-lifecycle.test.mjs tests/refactor-e6-13-briefing-idle.test.mjs
           node --experimental-strip-types --test tests/core-b-presentation-frame-scope.test.mjs tests/core-b-rigid-compiler-contract.test.mjs tests/refactor-e6-20-universal-model-compiler.test.mjs tests/refactor-e6-21-owner-assembly.test.mjs tests/performance-p6-opaque-toon-compiler.test.mjs
           node --experimental-strip-types --test tests/core-b-renderer-lifetime.test.mjs tests/performance-p6-furniture-batching.test.mjs tests/performance-p7-saved-operator.test.mjs tests/r7-1-session-lifecycle.test.mjs tests/r7-2-targeted-ui-invalidation.test.mjs
+          node --experimental-strip-types --test tests/breach-static-batching-performance.test.mjs tests/refactor-e6-23-rigid-fixture-template.test.mjs tests/refactor-e6-24-service-prop-template.test.mjs tests/performance-p2-6-contact-prewarm.test.mjs
           npm run build
       - name: Exact current-main browser evidence
         env:
@@ -63,6 +72,17 @@ jobs:
           mkdir -p artifacts/core-b
           git rev-parse HEAD > artifacts/core-b/candidate-sha.txt
           git -C "$base" rev-parse HEAD > artifacts/core-b/base-sha.txt
+          cmp "$base/scripts/verification/e6-7-cold-rig-bench.mjs" scripts/verification/e6-7-cold-rig-bench.mjs
+          (cd "$base" && node --experimental-strip-types scripts/verification/e6-7-cold-rig-bench.mjs --out "$candidate/artifacts/core-b/base-rig.json")
+          node --experimental-strip-types scripts/verification/e6-7-cold-rig-bench.mjs --out artifacts/core-b/candidate-rig.json
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';import assert from 'node:assert/strict';
+          const base=JSON.parse(fs.readFileSync('artifacts/core-b/base-rig.json'));
+          const candidate=JSON.parse(fs.readFileSync('artifacts/core-b/candidate-rig.json'));
+          for(const k of ['appearance','nonFootwear','nonEquipmentArt','batch','roundCount'])
+           assert.deepEqual(candidate[k],base[k],'current-main authored cold-rig parity: '+k);
+          console.log('CORE B exact current-main authored rig parity');
+          NODE
           cp scripts/verification/core-b-runtime-browser.mjs "$base/scripts/verification/"
           (cd "$base" && node scripts/verification/core-b-runtime-browser.mjs "$candidate/artifacts/core-b/base-runtime.json")
           node scripts/verification/core-b-runtime-browser.mjs artifacts/core-b/candidate-runtime.json
@@ -155,26 +175,41 @@ jobs:
           assert.deepEqual(provenance(c),provenance(b));
           assert.equal(c.rows.length,7);assert.equal(c.siteSwaps.length,6);
           // B1's original exact same-frame gate remains on #2260.
-          // Integrated B4 batches only rigid hair/graphic mark owners:
-          // same triangle and transparent counts, no increased opaque,
-          // shadow or resource submissions; bounded per-rig reduction.
+          // B4 tactical rigid-head and B5 static fixture reuse/visibility
+          // compaction can reduce submissions. Keep exact transparent role
+          // counts, no increased opaque/shadow/triangle submissions, and
+          // unchanged unrelated owner counts. Unit tests independently
+          // verify every disclosed instance transform across slot changes.
           for(let i=0;i<b.rows.length;i++){
            const a=b.rows[i].samples,z=c.rows[i].samples;
            assert.equal(a.length,z.length);
            for(let j=0;j<a.length;j++){
             const p=a[j],q=z[j],label=b.rows[i].id+'/'+j;
             assert.equal(q.transparent,p.transparent,label+' transparent');
-            assert.equal(q.triangles,p.triangles,label+' triangles');
+            assert.ok(q.triangles<=p.triangles,label+' triangle submission growth');
+            const roles=s=>[...s.transparentRoles].sort((x,y)=>x.role.localeCompare(y.role));
+            assert.deepEqual(roles(q),roles(p),label+' transparent role parity');
             assert.equal(q.textures,p.textures,label+' textures');
             assert.ok(q.geometries<=p.geometries,label+' geometry growth');
-            const maxReduction=4*(p.actorRigs+p.civilianRigs);
+            const ownerMap=s=>new Map(s.owners.map(o=>[o.owner,o.draws]));
+            const before=ownerMap(p),after=ownerMap(q);
+            const ownerDelta=k=>(before.get(k)??0)-(after.get(k)??0);
+            const headReduction=4*(p.actorRigs+p.civilianRigs);
+            for(const k of new Set([...before.keys(),...after.keys()])){
+             const delta=ownerDelta(k);
+             if(k==='environment')assert.ok(delta>=0,label+' environment draw growth');
+             else if(k==='operator')assert.ok(delta>=0&&delta<=headReduction,label+' unexpected actor draw delta');
+             else assert.equal(delta,0,label+' unrelated owner '+k);
+            }
             const mainReduction=p.mainDraws-q.mainDraws,shadowReduction=p.shadowDraws-q.shadowDraws;
-            assert.ok(mainReduction>=0&&mainReduction<=maxReduction,label+' opaque draw delta');
+            assert.ok(mainReduction>=0,label+' main draw growth');
+            assert.equal(mainReduction,ownerDelta('environment')+ownerDelta('operator'),label+' owner attribution');
             assert.equal(p.opaque-q.opaque,mainReduction,label+' unexpected pass delta');
-            assert.ok(shadowReduction>=0&&shadowReduction<=maxReduction,label+' shadow draw delta');
+            assert.ok(shadowReduction>=0,label+' shadow draw growth');
            }
           }
-          console.log('CORE B same-frame scene matrix bounded rigid-owner parity');
+          fs.writeFileSync('artifacts/core-b/matrix-comparison.json',JSON.stringify(c.rows.map((row,i)=>({id:row.id,seed:row.seed,base:b.rows[i].samples.map(s=>({mainDraws:s.mainDraws,shadowDraws:s.shadowDraws,triangles:s.triangles})),candidate:row.samples.map(s=>({mainDraws:s.mainDraws,shadowDraws:s.shadowDraws,triangles:s.triangles}))})),null,2));
+          console.log('CORE B same-frame scene matrix owner and disclosure parity');
           NODE
           (cd "$base" && node scripts/verification/core-b-scene-matrix.mjs "$candidate/artifacts/core-b/base-soak.json" --soak)
           node scripts/verification/core-b-scene-matrix.mjs artifacts/core-b/candidate-soak.json --soak
