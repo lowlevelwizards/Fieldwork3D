@@ -40,7 +40,7 @@ import {matchingShotSight,nearShotLane,type ShotSightPreflight}
  from './breach-fire-preflight.ts';
 import {urgentFireMode} from './breach-fire-urgency.ts';
 import {resolveArmorImpact} from './equipment-armor.ts';
-import {retainImpactMark} from './breach-impact-evidence-buffer.ts';
+import {retainImpactMark,retainActorImpactArt} from './breach-impact-evidence-buffer.ts';
 import {glassImpactDamage} from './breach-glass-damage.ts';
 import {emitSpentCasing} from './breach-casing-emission.ts';
 import {wallSafeFall} from './breach-ground-geometry.ts';
@@ -271,7 +271,7 @@ export function createShotResolver(ports:ShotResolverPorts){
   shatterStruckWindows(s,actualRay,glassDamage);
   shatterStruckDoorGlass(s,strike.glassDoorHits,stopFraction,glassDamage);
   damageStruckCover(s,strike.coverHits,weapon.damage*.45,stopFraction,a.id);
-  const materialImpacts=emitMaterialEvents(s,muzzlePoint,far,strike.materialHits,stopFraction);
+  const materialImpacts=emitMaterialEvents(s,muzzlePoint,far,strike.materialHits,stopFraction,!secondaryWeapon&&a.weapon==='shotgun'?'shotgun':undefined);
   const end=civilianHit?clone(civilianHit.actor.p):
     hit?clone(target.p):strike.end;
   a.recoil=Math.min(.9,a.recoil+profile.recoilKick*mods.recoilKick*
@@ -309,6 +309,7 @@ export function createShotResolver(ports:ShotResolverPorts){
     strike.stoppedHit?.height??(impact.surface==='dust'?1:14);
   retainImpactMark(s,{id:s.nextEffectId++,p:clone(end),
     surface:impact.surface,height:impactHeight,age:0,shotId,
+    ...(!secondaryWeapon&&a.weapon==='shotgun'?{impactArt:'shotgun' as const}:{}),
     surfaceRef:hit||civilianHit?undefined:strike.stoppedHit?.surfaceRef,
     ...(impact.surface==='blood'?{bloodKind:'splat' as const,bloodAmount:civilianHit?1:Math.max(1,severity)}:{})},WALLS);
 
@@ -324,6 +325,9 @@ export function createShotResolver(ports:ShotResolverPorts){
   });
   const fall=wallSafeFall(target.p,target.heading,
     chooseFall(target.heading,yaw,nearSolid||nearWall),WALLS);
+  const anatomy=hit&&!shield.stopped?shadowHitAnatomy({muzzle:muzzlePoint,target:target.p,targetHeading:target.heading,shotYaw:yaw,hitRadius,region}):undefined;
+  if(hit&&!civilianHit&&!shield.stopped&&(severity>0||protection.blocked)&&anatomy)
+    retainActorImpactArt(s,target.id,target.p,shotId,anatomy,severity===0&&protection.blocked,!secondaryWeapon&&a.weapon==='shotgun'?'shotgun':undefined);
   s.shots.push({
     id:shotId,shooterId:a.id,
     weapon:secondaryWeapon??a.weapon,secondaryWeapon,
@@ -334,9 +338,7 @@ export function createShotResolver(ports:ShotResolverPorts){
     hitRegion:civilianHit?'torso':hit&&!shield.stopped?region:undefined,
     // Evidence-only shadow observation of the ALREADY resolved hit.
     // Does not affect RNG, armor, collision, wound severity or damage.
-    hitAnatomy:hit&&!shield.stopped?shadowHitAnatomy({muzzle:muzzlePoint,
-      target:target.p,targetHeading:target.heading,shotYaw:yaw,
-      hitRadius,region}):undefined,
+    hitAnatomy:anatomy,
     downPose:hit&&healthAfter<=0?fall.pose:undefined,
     healthBefore,healthAfter,
     ...(shield.stopped?{shieldStopped:true as const}:{}),

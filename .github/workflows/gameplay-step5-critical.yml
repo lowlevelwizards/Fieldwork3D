@@ -15,6 +15,11 @@ on:
       - 'tests/eie-lighting.test.mjs'
       - 'tests/lep-environment-lighting.test.mjs'
       - 'tests/lep-effects-illumination.test.mjs'
+      - 'tests/lep-evidence-debrief.test.mjs'
+      - 'src/breach-debrief-pose.ts'
+      - 'src/breach-impact-evidence-buffer.ts'
+      - 'src/rendering/breach-actor-mark-pose.ts'
+      - 'src/rendering/breach-stain-atlas.ts'
       - 'src/rendering/breach-transient-*.ts'
       - 'src/rendering/breach-combat-effects-presenter.ts'
       - 'src/rendering/breach-blood-preview.ts'
@@ -44,7 +49,7 @@ jobs:
       - name: Typecheck and environment regressions
         run: |
           npm run check
-          node --experimental-strip-types --test tests/gameplay-step5-environment.test.mjs tests/eie-lighting.test.mjs tests/lep-environment-lighting.test.mjs tests/lep-effects-illumination.test.mjs tests/vfx-v7-transient-light.test.mjs tests/vfx-v17-transient-light-geometry.test.mjs tests/breach-vfx-foundation.test.mjs tests/breach-roadmap3-combat-effects.test.mjs tests/eie-collective-command.test.mjs tests/eie-living-occupants.test.mjs tests/cp-release-e-progression-ux.test.mjs tests/breach-closeout-stage5-world-isolation.test.mjs tests/refactor-e6cd-pose-fog.test.mjs tests/cir-contact-illumination.test.mjs tests/l1-0-lighting-baseline.test.mjs tests/l1-1-authoritative-site-power.test.mjs tests/l1-2-physical-power-controls.test.mjs tests/l1-3-powered-lighting-parity.test.mjs tests/l1-4-flashlight-usability.test.mjs tests/l1-5-night-vision.test.mjs tests/equipment-26-03-sight-lighting.test.mjs tests/equipment-26-04-lighting-presentation.test.mjs tests/equipment-21-03-weapon-light-beam.test.mjs tests/breach-mission-controller-step8.test.mjs tests/briefing-mission-facts.test.mjs tests/briefing-composer.test.mjs tests/briefing-card-v3.test.mjs tests/briefing-dossier-persistence.test.mjs tests/breach-mission-screens-step11.test.mjs tests/training-k1-sites.test.mjs tests/training-k1-final-acceptance.test.mjs tests/release-d2-5-perception-quality.test.mjs tests/worldgen-ad10d-rendering-replay.test.mjs
+          node --experimental-strip-types --test tests/gameplay-step5-environment.test.mjs tests/eie-lighting.test.mjs tests/lep-environment-lighting.test.mjs tests/lep-effects-illumination.test.mjs tests/lep-evidence-debrief.test.mjs tests/after-action-lineup-handoff.test.mjs tests/after-action-v4-stage3-persistent-models.test.mjs tests/vfx-v4-stain-atlas.test.mjs tests/vfx-v12-surface-ownership.test.mjs tests/vfx-v14-material-evidence.test.mjs tests/vfx-v7-transient-light.test.mjs tests/vfx-v17-transient-light-geometry.test.mjs tests/breach-vfx-foundation.test.mjs tests/breach-roadmap3-combat-effects.test.mjs tests/eie-collective-command.test.mjs tests/eie-living-occupants.test.mjs tests/cp-release-e-progression-ux.test.mjs tests/breach-closeout-stage5-world-isolation.test.mjs tests/refactor-e6cd-pose-fog.test.mjs tests/cir-contact-illumination.test.mjs tests/l1-0-lighting-baseline.test.mjs tests/l1-1-authoritative-site-power.test.mjs tests/l1-2-physical-power-controls.test.mjs tests/l1-3-powered-lighting-parity.test.mjs tests/l1-4-flashlight-usability.test.mjs tests/l1-5-night-vision.test.mjs tests/equipment-26-03-sight-lighting.test.mjs tests/equipment-26-04-lighting-presentation.test.mjs tests/equipment-21-03-weapon-light-beam.test.mjs tests/breach-mission-controller-step8.test.mjs tests/briefing-mission-facts.test.mjs tests/briefing-composer.test.mjs tests/briefing-card-v3.test.mjs tests/briefing-dossier-persistence.test.mjs tests/breach-mission-screens-step11.test.mjs tests/training-k1-sites.test.mjs tests/training-k1-final-acceptance.test.mjs tests/release-d2-5-perception-quality.test.mjs tests/worldgen-ad10d-rendering-replay.test.mjs
       - name: Production build
         run: npm run build
       - name: Existing authored-lighting baseline

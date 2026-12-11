@@ -29,6 +29,7 @@ try{
     const {DEFAULT_TRAINING_CONFIG}=await import('/src/training/training-courses.ts');
     const {segmentAttachment,coverAttachment,wallMarkPose,doorMarkLocalPose,coverMarkLocalPose}=await import('/src/breach-impact-surface.ts');
     const {snapshot,applyReplayFrame}=await import('/src/breach-replay.ts');
+    const {damageVariant,SINGLE_DAMAGE_STYLE_COUNT}=await import('/src/rendering/breach-stain-atlas.ts');
     const site=buildTrainingSite({...DEFAULT_TRAINING_CONFIG});activateSite(site);
     const s=newSession(0,site.seed,'full-view','standard',undefined,site);
     const scene=new TacticalScene3D();scene.resize(viewport.width,viewport.height);scene.applySite(site);
@@ -49,7 +50,15 @@ try{
      const {p,ref}=attach('wall',i,undefined,site.walls[i]);
      if(!ref)continue;const expected=wallMarkPose(ref,site.walls[i]);if(!expected)continue;
      s.impactMarks=marks(p,ref);frame(p,ref.nx,ref.nz);const m=read();
-     if(aligned(m,expected)){witness.wall=m;captures.wall=scene.renderer.domElement.toDataURL('image/png');break;}
+     if(aligned(m,expected)){
+      witness.wall=m;captures.wall=scene.renderer.domElement.toDataURL('image/png');
+      s.impactMarks[0].impactArt='shotgun';draw();
+      const grouped=read(),style=scene.stainPreview.style.getX(0);
+      if(!aligned(grouped,expected)||style!==damageVariant('stone',p.x,p.y,'shotgun')||style<SINGLE_DAMAGE_STYLE_COUNT)throw Error('Grouped wall art lost real owner attachment');
+      const saved=snapshot(s);s.impactMarks=[];draw();applyReplayFrame(s,saved);draw();
+      if(!read()||scene.stainPreview.style.getX(0)!==style)throw Error('Grouped mark rewind lost style');
+      witness.groupedWall={style,pose:grouped};captures.groupedWall=scene.renderer.domElement.toDataURL('image/png');break;
+     }
     }
     if(!witness.wall)throw Error('No surface-aligned wall decal submitted');
     // Test a solid door on both the closed and changed actual leaf pose.
@@ -98,7 +107,7 @@ try{
     if(scene.impactDecalMesh.count!==0)throw Error('Unowned raised legacy decal rendered');
     scene.applySite(null);
     if(scene.impactDecalMesh?.count)throw Error('Site reset retained decals');
-    scene.renderer.dispose();scene.renderer.forceContextLoss();
+    scene.retireRenderer();
     return {viewport,witness,captures};
    },viewport);
    assert.deepEqual(errors,[],'Shader/runtime errors');

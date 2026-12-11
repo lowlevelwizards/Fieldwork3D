@@ -25,6 +25,8 @@ export type ContributionEvidence={
 export type OperatorAfterAction={
   id:string;name:string;rank:number;contribution:number;
   status:'active'|'wounded'|'heavy'|'incapacitated'|'unknown';
+  /** Only explicit terminal recording evidence; older reports remain unchanged. */
+  portraitCondition?:'deceased'|'stabilized';
   shots:number;hits:number;damagingHits:number;armorStops:number;shieldStops?:number;
   incapacitations:number;contactReports:number;
   doorsOpened:number|null;doorsForced:number|null;windowsTraversed:number|null;
@@ -188,10 +190,13 @@ export function buildAfterActionReport(rec:MissionRecorder):AfterActionReport{
       const contributions=[...awards.values()].sort((a,b)=>
         a.at-b.at||a.sourceKey.localeCompare(b.sourceKey));
       const injury=status?.injuryStage;
+      const portraitCondition=status?.deathAt!=null?'deceased' as const:
+        status?.medical?.wounds.some(w=>w.stabilized)&&status.medical.wounds.every(w=>w.stabilized||w.bleeding===0)?'stabilized' as const:undefined;
       return {
         id:a.id,name:a.name,rank:0,contribution:combat+recon+support+objective,
         status:!status?'unknown':status.health<=0?'incapacitated':
           injury===2?'heavy':injury===1?'wounded':'active',
+        ...(portraitCondition?{portraitCondition}:{}),
         shots:fired.length,hits:fired.filter(s=>
           s.outcome==='damaging'||s.outcome==='armor-stopped'||s.outcome==='shield-stopped'||
           s.outcome==='non-damaging').length,

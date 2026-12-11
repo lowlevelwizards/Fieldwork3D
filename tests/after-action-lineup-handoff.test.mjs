@@ -32,7 +32,8 @@ test('live handoff clones rig geometry, restores tactical pose, and never repare
 
 test('lineup has per-operator camera bearing, drag, immediate snapshots and fallback',()=>{
  const presenter=read('src/ui/breach-after-action-model.ts');
- assert.match(presenter,/handlingOverride:'low'/);
+ assert.match(presenter,/debriefPortraitPose\(actor,statuses\?\.get\(actor\.id\)\)/);
+ assert.match(read('src/breach-debrief-pose.ts'),/handlingOverride:armed\?'low':undefined/);
  assert.match(presenter,/individualYaw=new Map<string,number>/);
  assert.match(presenter,/model\.holder\.rotation\.y=Math\.atan2\(-dx,-dz\)/);
  assert.match(presenter,/individualYaw\.set\(dragTarget/);

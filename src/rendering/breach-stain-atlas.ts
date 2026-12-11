@@ -7,7 +7,8 @@ export const METAL_IMPACT_SCALE=.85;
 export const impactMaterialScale=(surface:string|undefined)=>surface==='metal'?METAL_IMPACT_SCALE:1;
 export const STAIN_CELL=32,STAIN_VARIANTS=4,BLOOD_STYLE_COUNT=8;
 const MATERIAL_STYLES=['wood','stone','metal','glass','dust'] as const;
-export const STAIN_STYLE_COUNT=BLOOD_STYLE_COUNT+MATERIAL_STYLES.length*2;
+export const SINGLE_DAMAGE_STYLE_COUNT=BLOOD_STYLE_COUNT+MATERIAL_STYLES.length*2;
+export const STAIN_STYLE_COUNT=SINGLE_DAMAGE_STYLE_COUNT+MATERIAL_STYLES.length*2;
 const hash=(n:number)=>{
  n=Math.imul(n^(n>>>16),0x45d9f3b);
  n=Math.imul(n^(n>>>16),0x45d9f3b);
@@ -17,13 +18,13 @@ export function stainVariant(x:number,y:number):number{
  return hash(Math.imul(Math.round(x*16),73856093)^Math.imul(Math.round(y*16),19349663))%STAIN_VARIANTS;
 }
 /** Stable per-material pair, appended after unchanged V13 blood tiles. */
-export function damageVariant(surface:string|undefined,x:number,y:number):number{
+export function damageVariant(surface:string|undefined,x:number,y:number,art?:'shotgun'):number{
  const index=MATERIAL_STYLES.findIndex(s=>s===surface);
- return index<0?-1:BLOOD_STYLE_COUNT+index*2+stainVariant(x,y)%2;
+ return index<0?-1:(art==='shotgun'?SINGLE_DAMAGE_STYLE_COUNT:BLOOD_STYLE_COUNT)+index*2+stainVariant(x,y)%2;
 }
-export function damageRadius(surface:string|undefined,count=1):number{
+export function damageRadius(surface:string|undefined,count=1,art?:'shotgun'):number{
  const base=surface==='stone'?5:surface==='wood'?4.8:surface==='metal'?3.8:surface==='glass'?4.2:4.6;
- return base*impactMaterialScale(surface)*(1+.23*(Math.max(1,Math.min(4,count))-1));
+ return base*impactMaterialScale(surface)*(art==='shotgun'?1.45:1)*(1+.23*(Math.max(1,Math.min(4,count))-1));
 }
 export function damageTint(surface:string|undefined):number{
  // Tint represents the lighter exposed rim; mask luminance supplies the
@@ -56,6 +57,21 @@ function damagePixel(v:number,x:number,y:number):[number,number]{
  const luminance=Math.round(255*(.13+.87*rim));
  return [luminance,Math.round(alpha*255)];
 }
+/** Stylized grouped scuff artwork, not simulated pellet locations. Reuse
+ * the original material-specific silhouette in a few broad overlapping lobes. */
+function groupedDamagePixel(v:number,x:number,y:number):[number,number]{
+ if(Math.hypot(x,y)>.91)return [0,0];
+ const base=v-SINGLE_DAMAGE_STYLE_COUNT+BLOOD_STYLE_COUNT;
+ let lum=0,alpha=0;
+ for(let i=0;i<4;i++){
+  const angle=i*2.399+(v%2)*.8;
+  const distance=i===0?0:.37;
+  const scale=i===0?.52:.32;
+  const [l,a]=damagePixel(base,(x-Math.cos(angle)*distance)/scale,(y-Math.sin(angle)*distance)/scale);
+  if(a>alpha){alpha=a;lum=l;}
+ }
+ return [lum,alpha];
+}
 export function stainAlphaPixels():Uint8Array{
  const n=STAIN_CELL,out=new Uint8Array(n*n*STAIN_STYLE_COUNT*4);
  for(let v=0;v<STAIN_STYLE_COUNT;v++){
@@ -65,7 +81,7 @@ export function stainAlphaPixels():Uint8Array{
    const x=(i+.5)/n*2-1,y=(j+.5)/n*2-1,r=Math.hypot(x,y);
    const at=(j*n*STAIN_STYLE_COUNT+v*n+i)*4;
    if(v>=BLOOD_STYLE_COUNT){
-    const [lum,alpha]=damagePixel(v,x,y);
+    const [lum,alpha]=v>=SINGLE_DAMAGE_STYLE_COUNT?groupedDamagePixel(v,x,y):damagePixel(v,x,y);
     out[at]=out[at+1]=out[at+2]=lum;out[at+3]=alpha;continue;
    }
    const a=Math.atan2(y,x);

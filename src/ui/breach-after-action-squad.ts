@@ -30,6 +30,8 @@ const statusName=(status:OperatorAfterAction['status'])=>({
  active:'ACTIVE',wounded:'WOUNDED',heavy:'HEAVILY WOUNDED',
  incapacitated:'INCAPACITATED',unknown:'STATUS NOT RECORDED'
 })[status];
+const recordedCondition=(op:OperatorAfterAction)=>op.portraitCondition==='deceased'?'DECEASED':
+ op.portraitCondition==='stabilized'?'STABILIZED · '+statusName(op.status):statusName(op.status);
 function distinction(op:OperatorAfterAction):string|null{
  if(op.incapacitations>0&&op.shots>=5&&op.hits===op.shots)
    return 'MARKSMAN · ALL RECORDED SHOTS HIT';
@@ -135,11 +137,11 @@ function rankRow(op:OperatorAfterAction,operators:OperatorAfterAction[],
  row.setAttribute('data-after-condition',op.status);
  row.setAttribute('aria-label','Open '+op.name+' operator record, '+
    scoreRank(op,operators)+' in recorded contribution, '+
-   op.contribution+' points, '+statusName(op.status));
+   op.contribution+' points, '+recordedCondition(op));
  const rank=el('span','fw-v4-rank-number',scoreRank(op,operators));
  const name=el('span','fw-v4-rank-identity');
  name.append(el('strong','',op.name),
-   el('small','',statusName(op.status)));
+   el('small','',recordedCondition(op)));
  const points=el('span','fw-v4-rank-points');
  points.append(el('strong','',String(op.contribution)),
    el('small','','PTS'));
@@ -185,7 +187,7 @@ function selectedOverview(op:OperatorAfterAction,
  name.append(el('small','',scoreRank(op,operators)+' OF '+operators.length+
    ' · RECORDED CONTRIBUTION'),
    el('h2','',op.name),
-   el('span','',statusName(op.status)));
+   el('span','',recordedCondition(op)));
  const points=el('div','fw-v4-selected-total');
  points.append(el('strong','',String(op.contribution)),
    el('small','','TOTAL PTS'));
@@ -272,7 +274,7 @@ export function renderSquadDetails(op:OperatorAfterAction,
  const root=el('section','fw-v3-operator-details');
  root.append(el('h3','',op.name+' / RECORDED CONTRIBUTIONS'));
  const pairs:[string,string][]=[
-  ['CONDITION',statusName(op.status)],
+  ['CONDITION',recordedCondition(op)],
   ['CONTRIBUTION RANK','#'+String(op.rank)],
   ['TOTAL RECORDED CONTRIBUTION',String(op.contribution)+' pts'],
   ['COMBAT CONTRIBUTION',String(op.categories.combat)+' pts'],

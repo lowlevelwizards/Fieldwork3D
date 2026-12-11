@@ -10,6 +10,7 @@ import {detonationSmokeWeight} from './rendering/breach-detonation-art.ts';
 import {safetyBodyFor} from './breach-friendly-safety-volume.ts';
 import {sessionWorldGeometry} from './breach-world-context.ts';
 import {bloodMarkRadius,bloodMarkTint} from './breach-blood-evidence.ts';
+import {ActorMarkPoseResolver} from './rendering/breach-actor-mark-pose.ts';
 import {damageRadius,damageTint} from './rendering/breach-stain-atlas.ts';
 import {isIntermediateMaterialCue,MAX_MATERIAL_CUES} from './breach-material-cues.ts';
 import {sampleBloodBurst,BLOOD_BURST_COUNT} from './rendering/breach-blood-burst.ts';
@@ -156,6 +157,7 @@ import {doorGripPhysicalContact} from './breach-physical-contact-anchor.ts';
 import {preOpenDoorCandidate} from './breach-preopen-contact.ts';
 import {validateThrow} from './breach-flash.ts';
 import {footAnchorReachable} from './breach-navigation.ts';
+import {debriefPortraitPose,type DebriefPortraitStatus} from './breach-debrief-pose.ts';
 import {createOperatorRig,poseOperator,type OperatorRig} from './breach-operator-rig.ts';
 import {operatorAccent} from './breach-operator-accent.ts';
 import {actorLightingLevels} from './equipment-sight-lighting.ts';
@@ -900,6 +902,7 @@ export class TacticalScene3D{
   private readonly shotPulseEuler=new THREE.Euler();
   private readonly shotPulseQuaternion=new THREE.Quaternion();
   private readonly persistentEvidencePreview=this.vfxPreview.evidence;
+  private readonly actorMarkPoses=new ActorMarkPoseResolver();
   private readonly impactMarkSlots=new ImpactMarkSlotCache(IMPACT_MARK_LIMIT);
   private impactDecalMatrix=new THREE.Object3D();
   private readonly impactDecalNormal=new THREE.Vector3();
@@ -2023,7 +2026,7 @@ export class TacticalScene3D{
    * immediately so replay and the next mission retain sole pose ownership.
    * Called only for an active 3D mission's first debrief render.
    */
-  captureAfterActionSquad(identities:readonly ReplayActorIdentity[]):Map<string,THREE.Group>{
+  captureAfterActionSquad(identities:readonly ReplayActorIdentity[],statuses?:ReadonlyMap<string,DebriefPortraitStatus>):Map<string,THREE.Group>{
     const copies=new Map<string,THREE.Group>();
     for(const actor of identities){
       if(actor.side!=='blue')continue;
@@ -2032,22 +2035,7 @@ export class TacticalScene3D{
       const previous={...live.physical.lastPose};
       const flashVisible=live.flash.visible;
       try{
-        poseOperator(live.physical,{
-          ...previous,
-          x:0,z:0,heading:-Math.PI/2,travelYaw:-Math.PI/2,
-          pelvisYaw:undefined,shotHeading:-Math.PI/2,
-          velocity:0,stride:0,posture:'stand',injury:0,
-          weapon:actor.weapon,weaponConfiguration:actor.weaponConfiguration,
-          equipment:actor.equipment,wardrobe:actor.wardrobe,shieldState:null,
-          appearanceSeed:actor.appearanceSeed,
-          down:false,surrender:false,worldWeaponReleased:false,
-          aiming:false,firing:false,aimBlend:0,recoil:0,
-          reload:0,lastDoorAt:-100,lastThrowAt:-100,
-          equipmentInteraction:null,treatmentActive:false,
-          physicalContact:null,doorGrip:null,secondarySwitch:undefined,
-          handlingTransition:undefined,handlingOverride:'low',
-          deterministic:true,poseDiagnostics:false
-        },0);
+        poseOperator(live.physical,debriefPortraitPose(actor,statuses?.get(actor.id)),0);
         live.flash.visible=false;
         const copy=live.physical.root.clone(true);
         copy.visible=true;
@@ -3683,8 +3671,15 @@ export class TacticalScene3D{
         !recordedEffectAllows(s,replayDisclosurePolicy.observerId,groundEffectRow(mark))))continue;
       let attached:SurfaceMarkPose|null=null;
       const ref=mark.surfaceRef;
-      const artRadius=damageRadius(mark.surface,mark.damageCount)*(mark.surface==='glass'?1.28:1);
-      if(mark.surface!=='blood'&&ref){
+      const artRadius=damageRadius(mark.surface,mark.damageCount,mark.impactArt)*(mark.surface==='glass'?1.28:1);
+      if(mark.actorMarkId){
+        // Actor presentation owns disclosure, including hidden hostile rigs.
+        if(personalDisclosure)continue;
+        const actor=this.actors.get(mark.actorMarkId);
+        if(!actor?.root.visible)continue;
+        attached=this.actorMarkPoses.resolve(actor.physical,mark);
+        if(!attached)continue;
+      }else if(mark.surface!=='blood'&&ref){
         if(ref.kind==='wall'){
           if(!markWallOwnerKnown(s,ref,omniscient))continue;
           const owner=this.wallOwners.find(w=>w.index===ref.index);
@@ -3752,11 +3747,11 @@ export class TacticalScene3D{
           groundMarkHiddenByWallFromCamera(markPoint,bloodCamera,s.site?.walls??WALLS,WALL_VISUAL_HEIGHT,y))continue;
       }
       if(markCount>=IMPACT_MARK_LIMIT)break;
-      const dark=mark.surface==='blood'?bloodMarkTint(mark):damageTint(mark.surface);
+      const dark=mark.actorMarkId?(mark.actorMarkArmor?0x89918c:0x75473e):mark.surface==='blood'?bloodMarkTint(mark):damageTint(mark.surface);
       const groundRadius=radius,markY=attached?.y??(mark.surface==='blood'?.85:1);
       const nx=attached?.nx??0,ny=attached?.ny??1,nz=attached?.nz??0;
-      const fade=mark.surface==='blood'||mark.surfaceRef?1:Math.max(.28,1-mark.age*.027);
-      const style=this.stainPreview?.styleFor(mark.surface,mark.p.x,mark.p.y,mark.bloodKind)??-1;
+      const fade=mark.surface==='blood'||mark.surfaceRef||mark.actorMarkId?1:Math.max(.28,1-mark.age*.027);
+      const style=this.stainPreview?.styleFor(mark.surface,mark.p.x,mark.p.y,mark.bloodKind,mark.impactArt)??-1;
       const dirty=this.persistentEvidencePreview?this.impactMarkSlots.update(markCount,
         markPoint.x,markY,markPoint.y,groundRadius,dark,fade,style,nx,ny,nz):
         MARK_MATRIX_DIRTY|MARK_COLOR_DIRTY|MARK_STYLE_DIRTY;

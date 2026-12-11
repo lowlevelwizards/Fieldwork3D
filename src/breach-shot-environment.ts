@@ -34,7 +34,7 @@ export function createShotEnvironmentCommitter(
 /** Distinct pre-target penetration events leave physical evidence. */
 function emitMaterialEvents(s:Session,from:Pt,to:Pt,
  hits:readonly import('./breach-ballistic-resolution.ts').MaterialHitEvidence[],
- maximum=1):MaterialImpactCue[]{
+ maximum=1,impactArt?:'shotgun'):MaterialImpactCue[]{
  const unique=new Set<string>();
  const cues:MaterialImpactCue[]=[];
  for(const hit of hits){
@@ -46,7 +46,7 @@ function emitMaterialEvents(s:Session,from:Pt,to:Pt,
   const response=materialResponse(hit.material);
   const id=s.nextEffectId++,height=hit.height??20;
   retainImpactMark(s,{id,p,surface:response.visual,age:0,height,
-    shotId:s.nextShotId,surfaceRef:hit.surfaceRef});
+    shotId:s.nextShotId,surfaceRef:hit.surfaceRef,...(impactArt?{impactArt}:{})});
   const fixture=hit.surfaceRef?.kind==='cover'?s.coverState[hit.surfaceRef.index]?.fixture:undefined;
   if(cues.length<MAX_MATERIAL_CUES)cues.push({id,p:{...p},height,surface:response.visual,...metalImpactNormal(response.visual,hit.surfaceRef),...(fixture?{fixture}:{})});
   if(response.sound!=='glass')

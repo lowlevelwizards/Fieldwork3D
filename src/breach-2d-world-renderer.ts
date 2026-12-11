@@ -637,7 +637,7 @@ function renderGroundMarks(){
    }
    if(!point||!omni&&!liveVisibility(s,point))continue;
    draw.globalAlpha=.9;
-   circle(point.x,point.y,(2.5+.4*((mark.damageCount??1)-1))*impactFinishScale(s.site,ref)*impactMaterialScale(mark.surface),mark.surface==='metal'?'#242b2b':'#3a3028');
+   circle(point.x,point.y,(2.5+.4*((mark.damageCount??1)-1))*(mark.impactArt==='shotgun'?1.45:1)*impactFinishScale(s.site,ref)*impactMaterialScale(mark.surface),mark.surface==='metal'?'#242b2b':'#3a3028');
    draw.globalAlpha=1;
   }
  }

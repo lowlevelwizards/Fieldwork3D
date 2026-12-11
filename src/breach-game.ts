@@ -411,6 +411,10 @@ export type ShotEvent={
 };
 export type ImpactMark={id:number;p:Pt;surface:ShotEvent['surface'];age:number;
   height?:number;normal?:Pt;shotId?:number;
+  /** Optional cosmetic category, not additional projectile evidence. */
+  impactArt?:'shotgun';
+  actorMarkId?:string;actorMarkRegion?:'torso'|'arm'|'leg';actorMarkSide?:'left'|'right'|'unknown';
+  actorMarkFace?:'front'|'back';actorMarkArmor?:boolean;
   /** V13 cosmetic accumulation, independent of authoritative medical quantities. */
   bloodKind?:'splat'|'drop'|'pool';bloodAmount?:number;bloodOwnerId?:string;bloodDrops?:number;
   surfaceRef?:import('./breach-impact-surface.ts').SurfaceAttachment;

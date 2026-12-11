@@ -40,7 +40,7 @@ export function ageImpactEvidence(marks:ImpactMark[],h:number):void{
  let write=0;
  for(let read=0;read<marks.length;read++){
   const m=marks[read];
-  if(m.surface==='blood'||m.surfaceRef){if(m.age<3)m.age=Math.min(3,m.age+h);marks[write++]=m;}
+  if(m.surface==='blood'||m.surfaceRef||m.actorMarkId){if(m.age<3)m.age=Math.min(3,m.age+h);marks[write++]=m;}
   else if((m.age+=h)<24)marks[write++]=m;
  }
  marks.length=write;
