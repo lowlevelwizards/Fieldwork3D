@@ -1,0 +1,201 @@
+name: CORE C0–C1 simulation baseline and physical truth
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/breach-entry-target-settle.ts'
+      - 'src/breach-order-movement.ts'
+      - 'src/breach-motor-route.ts'
+      - 'scripts/audit-r7-squad-execution.mjs'
+      - 'scripts/audit-release-d0-workloads.mjs'
+      - 'scripts/verification/core-c-*.mjs'
+      - 'tests/core-c-*.test.mjs'
+      - '.github/workflows/core-c-simulation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: core-c-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  focused:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Existing physical, entry and source ownership contracts
+        run: |
+          node --experimental-strip-types --test tests/core-c-*.test.mjs tests/release-d3-9c-progress.test.mjs tests/release-d3-18a-entry-landings.test.mjs tests/release-d3-34-retail-generated-stack-physical.test.mjs tests/door-traversal-d2d3-four-operator.test.mjs tests/release-d3-17b-route-recurrence.test.mjs tests/movement-m2-recovery-ownership.test.mjs tests/release-d3-17e-recovery-accounting.test.mjs tests/release-d3-18b-provisional-recovery.test.mjs tests/release-d3-28-entry-loop.test.mjs tests/release-d3-11c-route-handoff.test.mjs tests/release-d3-17c-physical-departure.test.mjs tests/ci-d3-physical-truth.test.mjs
+          npm run build
+  host-baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Matched existing CORE census and nine full host workloads
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          candidate="$PWD"
+          base="$RUNNER_TEMP/core-c-host-base"
+          git worktree add --detach "$base" "$BASE_SHA"
+          trap 'git worktree remove --force "$base"' EXIT
+          ln -s "$candidate/node_modules" "$base/node_modules"
+          cmp "$base/package-lock.json" package-lock.json
+          mkdir -p artifacts/core-c
+          git rev-parse HEAD > artifacts/core-c/head-sha.txt
+          git -C "$base" rev-parse HEAD > artifacts/core-c/base-sha.txt
+          node scripts/verification/core-architecture-census.mjs artifacts/core-c/candidate-architecture.json
+          (cd "$base" && node scripts/verification/core-architecture-census.mjs "$candidate/artifacts/core-c/base-architecture.json")
+          node scripts/verification/core-benchmark-catalog.mjs full "$base" artifacts/core-c/base
+          node scripts/verification/core-benchmark-catalog.mjs full "$candidate" artifacts/core-c/candidate
+          node scripts/verification/core-benchmark-catalog.mjs compare artifacts/core-c/base artifacts/core-c/candidate
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: core-c-full-host-baseline
+          path: artifacts/core-c/
+          if-no-files-found: warn
+  simulation-matrix:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Exact base and head legal deployment, phase, route and deterministic parity
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          candidate="$PWD"
+          base="$RUNNER_TEMP/core-c-sim-base"
+          git worktree add --detach "$base" "$BASE_SHA"
+          trap 'git worktree remove --force "$base"' EXIT
+          ln -s "$candidate/node_modules" "$base/node_modules"
+          cmp "$base/package-lock.json" package-lock.json
+          mkdir -p artifacts/core-c
+          cp scripts/audit-release-d0-workloads.mjs "$base/scripts/"
+          sha256sum scripts/audit-release-d0-workloads.mjs > artifacts/core-c/workload-hash.txt
+          git rev-parse HEAD > artifacts/core-c/head-sha.txt
+          git -C "$base" rev-parse HEAD > artifacts/core-c/base-sha.txt
+          (cd "$base" && node --experimental-strip-types scripts/audit-release-d0-workloads.mjs --core-c "$candidate/artifacts/core-c/base-simulation.json")
+          node --experimental-strip-types scripts/audit-release-d0-workloads.mjs --core-c artifacts/core-c/candidate-simulation.json
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';import assert from 'node:assert/strict';
+          const load=name=>JSON.parse(fs.readFileSync('artifacts/core-c/'+name+'-simulation.json'));
+          const b=load('base'),c=load('candidate');
+          assert.equal(b.workloads.length,17);assert.equal(c.workloads.length,17);
+          const specs=x=>x.workloads.map(({label,seed,mission,scale,requestedTicks,workload,hostiles,civilianActors})=>({label,seed,mission,scale,requestedTicks,workload,hostiles,civilianActors}));
+          assert.deepEqual(specs(c),specs(b),'different workload provenance');
+          for(const r of [...b.workloads,...c.workloads]){
+           assert.ok(r.ticks>0&&r.phaseDetail&&r.routeGrid,'missing actual simulation evidence '+r.label);
+           assert.ok(Number.isFinite(r.timing.simulation.p99)&&Number.isFinite(r.routeGrid.searches));
+          }
+          const rows=c.workloads.map((r,i)=>({label:r.label,base:b.workloads[i].timing,candidate:r.timing,basePhases:b.workloads[i].phaseDetail,candidatePhases:r.phaseDetail,baseGrid:b.workloads[i].routeGrid,candidateGrid:r.routeGrid}));
+          fs.writeFileSync('artifacts/core-c/phase-comparison.json',JSON.stringify(rows,null,2));
+          NODE
+          node scripts/compare-release-d0-workloads.mjs artifacts/core-c/base-simulation.json artifacts/core-c/candidate-simulation.json artifacts/core-c/d0-parity.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: core-c-simulation-matrix
+          path: artifacts/core-c/
+          if-no-files-found: warn
+  physical:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        cohort: [historical11, fresh22, frozen22]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Exact-base physical evidence with matching readonly audit
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+          COHORT: ${{ matrix.cohort }}
+        run: |
+          set -euo pipefail
+          candidate="$PWD"
+          base="$RUNNER_TEMP/core-c-physical-base"
+          git worktree add --detach "$base" "$BASE_SHA"
+          trap 'git worktree remove --force "$base"' EXIT
+          ln -s "$candidate/node_modules" "$base/node_modules"
+          cmp "$base/package-lock.json" package-lock.json
+          mkdir -p artifacts/core-c
+          cp scripts/audit-r7-squad-execution.mjs "$base/scripts/"
+          sha256sum scripts/audit-r7-squad-execution.mjs > artifacts/core-c/workload-hash.txt
+          git rev-parse HEAD > artifacts/core-c/head-sha.txt
+          git -C "$base" rev-parse HEAD > artifacts/core-c/base-sha.txt
+          args=(--progress --route-quality --route-transitions --d329-cancellation-door-witness --entry-settle-witness --core-c-route-forensics)
+          case "$COHORT" in
+            historical11) sites=11; args+=(--trace-cases=31084:authored:rook,31110:entry:ash);;
+            fresh22) sites=22; args+=(--d318-fresh22);;
+            frozen22) sites=22; args+=(--d315b4-blind22);;
+          esac
+          set +e
+          (cd "$base" && node --experimental-strip-types scripts/audit-r7-squad-execution.mjs "$sites" 2700 "${args[@]}") > artifacts/core-c/base.json
+          base_status=$?
+          node --experimental-strip-types scripts/audit-r7-squad-execution.mjs "$sites" 2700 "${args[@]}" > artifacts/core-c/candidate.json
+          candidate_status=$?
+          set -e
+          printf '{"baseAuditExit":%s,"candidateAuditExit":%s}\n' "$base_status" "$candidate_status" > artifacts/core-c/audit-status.json
+          node scripts/verification/core-c-physical-forensics.mjs artifacts/core-c/base.json artifacts/core-c/candidate.json artifacts/core-c/physical-forensics.json
+          test "$base_status" -eq 0
+          test "$candidate_status" -eq 0
+      - name: Unchanged D3 and A8 gates, even when forensic comparison failed
+        if: always()
+        env:
+          COHORT: ${{ matrix.cohort }}
+        run: |
+          set -euo pipefail
+          test -s artifacts/core-c/candidate.json
+          if [ "$COHORT" = historical11 ]; then
+            set +e
+            node scripts/verify-d3-30-mainline.mjs artifacts/core-c/candidate.json
+            d3_status=$?
+            node scripts/verification/ci-a8-physical-acceptance.mjs "$COHORT" artifacts/core-c/candidate.json
+            a8_status=$?
+            set -e
+            test "$d3_status" -eq 0 && test "$a8_status" -eq 0
+          else
+            node scripts/verification/ci-a8-physical-acceptance.mjs "$COHORT" artifacts/core-c/candidate.json
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: core-c-physical-${{ matrix.cohort }}
+          path: artifacts/core-c/
+          if-no-files-found: warn
