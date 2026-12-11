@@ -90,3 +90,15 @@ test('Release E shared catalog keeps impossible unlocks out of upcoming and incl
  assert.deepEqual(filterCampaignCatalog(entries,'owned').map(x=>x.id),['issued']);
  assert.deepEqual(filterCampaignCatalog(entries,'available','later'),[]);
 });
+
+import {campaignGearThumbnailTarget} from '../src/ui/campaign/operator-portraits.ts';
+test('EIE garment thumbnails use authored capture targets without issuing gear',()=>{
+ const {state}=third(),p=state.operators[0],before=JSON.stringify(p);
+ const jacket=campaignGearThumbnailTarget(p,'top-uniform');
+ const boots=campaignGearThumbnailTarget(p,'feet-boots'),hiking=campaignGearThumbnailTarget(p,'feet-hiking-boots');
+ assert.equal(jacket.appearance.slot,'top');
+ assert.equal(boots.appearance.slot,'footwear');assert.equal(hiking.appearance.slot,'footwear');
+ assert.notEqual(boots.appearance.id,hiking.appearance.id);
+ assert.equal(campaignGearThumbnailTarget(p,'not-a-real-item'),null);
+ assert.equal(JSON.stringify(p),before);
+});
