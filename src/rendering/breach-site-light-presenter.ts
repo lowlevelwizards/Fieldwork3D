@@ -9,6 +9,7 @@ import {presentDecor} from './breach-3d-disclosure-presenter.ts';
 import {fixtureLightingVisuals,fixtureVisualColor,
  FIXTURE_POOL_RAYS,FIXTURE_VISUAL_CAP,LIGHT_VISUAL_CAP,type FixtureVisual}
  from '../equipment-lighting-visuals.ts';
+import {enableLocalIlluminationMaterial} from './breach-local-illumination.ts';
 import {roomAwareLighting,roomShadeOpacity} from '../equipment-room-daylight.ts';
 import {roomFloorTriangles} from '../worldgen/room-footprint.ts';
 import {spatialSurfaceState} from '../breach-presentation.ts';
@@ -62,6 +63,7 @@ export class SiteFixtureLightingPresenter{
   const headMaterial=new THREE.MeshBasicMaterial({
    color:0xffffff,depthTest:true,toneMapped:false
   });
+  enableLocalIlluminationMaterial(headMaterial,true);
   this.head=new THREE.InstancedMesh(headGeometry,headMaterial,FIXTURE_VISUAL_CAP);
   this.head.count=0;this.head.frustumCulled=false;
   this.head.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -178,7 +180,7 @@ export class SiteFixtureLightingPresenter{
   this.shadeGeometry.dispose();this.shadeMesh.material.dispose();
   this.geometry.dispose();
   (this.mesh.material as THREE.Material).dispose();
-  this.head.geometry.dispose();
+  this.head.dispose();this.head.geometry.dispose();
   (this.head.material as THREE.Material).dispose();
  }
 }

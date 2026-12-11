@@ -12,6 +12,7 @@ import {recordedEffectAllows,smokeEffectRow} from '../breach-replay-effect-evide
 import {smokeRegionRadius} from '../breach-utility-smoke.ts';
 import {utilityVisualProfile} from '../breach-utility-kind.ts';
 import {sampleThrow} from '../breach-flash.ts';
+import {enableLocalIlluminationMaterial} from './breach-local-illumination.ts';
 import {enableWorldGraphicMaterial} from '../breach-graphic-world-lighting.ts';
 import {ShotVisualPool} from './breach-shot-visual-pool.ts';
 import {presentTransientEvidence} from './breach-3d-disclosure-presenter.ts';
@@ -111,6 +112,7 @@ export class BreachCombatEffectsPresenter{
   }
   private makeMagazineBatch():THREE.InstancedMesh{
     const mat=new THREE.MeshStandardMaterial({color:0x313b37,roughness:.75});
+    enableLocalIlluminationMaterial(mat);
     this.materialCreates++;this.geometryCreates++;
     const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(6,1.5,3),
       mat,MAX_DROPPED_MAGAZINE_VISUALS);
@@ -154,6 +156,7 @@ export class BreachCombatEffectsPresenter{
     }
     if(!this.grenadeMaterial){
       this.grenadeMaterial=new THREE.MeshStandardMaterial({color:0x879184,roughness:.75});
+      enableLocalIlluminationMaterial(this.grenadeMaterial);
       this.materialCreates++;
     }
     this.meshCreates++;
@@ -182,7 +185,7 @@ export class BreachCombatEffectsPresenter{
   }
   private createSmoke():THREE.Mesh{
     if(!this.smokeGeometry){this.smokeGeometry=new THREE.IcosahedronGeometry(1,1);this.geometryCreates++;}
-    if(!this.smokeMaterial){this.smokeMaterial=new THREE.MeshBasicMaterial({color:0xa4aba5,transparent:true,opacity:.46,depthWrite:false});this.materialCreates++;this.mats.push(this.smokeMaterial);}
+    if(!this.smokeMaterial){this.smokeMaterial=new THREE.MeshBasicMaterial({color:0xa4aba5,transparent:true,opacity:.46,depthWrite:false});enableLocalIlluminationMaterial(this.smokeMaterial,true);this.materialCreates++;this.mats.push(this.smokeMaterial);}
     this.meshCreates++;
     return new THREE.Mesh(this.smokeGeometry,this.smokeMaterial);
   }
@@ -207,6 +210,7 @@ export class BreachCombatEffectsPresenter{
         color:0xffffff,roughness:.48,metalness:.52,flatShading:true});
       if(this.graphicLookEnabled)enableWorldGraphicMaterial(brass);
       applyCasingBaseFinish(brass);
+      enableLocalIlluminationMaterial(brass);
       this.mats.push(brass);
       this.casingMesh=new THREE.InstancedMesh(
         createCasingGeometry(),brass,CASING_LIMIT);
@@ -266,7 +270,7 @@ export class BreachCombatEffectsPresenter{
       if(item==='flashbang'){mesh.material=this.grenadeMaterial!;mesh.scale.set(1,1,1);}
       else{
         let material=this.utilityMaterials.get(item);
-        if(!material){material=new THREE.MeshStandardMaterial({color:profile.color,roughness:.75});this.utilityMaterials.set(item,material);this.mats.push(material);this.materialCreates++;}
+        if(!material){material=new THREE.MeshStandardMaterial({color:profile.color,roughness:.75});enableLocalIlluminationMaterial(material);this.utilityMaterials.set(item,material);this.mats.push(material);this.materialCreates++;}
         mesh.material=material;mesh.scale.set(profile.x,profile.y*1.5,profile.z);
       }
       const t=Math.min(1,grenade.age/.55);
@@ -307,7 +311,8 @@ export class BreachCombatEffectsPresenter{
       const cue=this.flashSample;
       mesh.scale.set(cue.scale,cue.verticalScale,cue.scale);
       const mat=mesh.material as THREE.MeshBasicMaterial;
-      mat.color.setHex(burst.utilityItem==='frag'?0xd39b70:0xffffff);mat.opacity=cue.opacity;
+      mat.color.setHex(burst.utilityItem==='frag'?0xd39b70:0xffffff);
+      mat.opacity=cue.opacity*(typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion: reduce)').matches?.35:1);
     }
   }
 }

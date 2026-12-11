@@ -3,6 +3,7 @@
  * Coordinates: tactical (x,y) -> Three (x,height,z=y).
  */
 import * as THREE from 'three';
+import {enableLocalIlluminationMaterial} from './breach-local-illumination.ts';
 import {type Site,type Room,type WideOpening} from '../breach-site.ts';
 import {W,H,WALLS,COVER,initialDoors,doorCenter,type Pt,type Segment} from '../breach-core.ts';
 import {initDoor} from '../breach-door.ts';
@@ -321,6 +322,7 @@ export function buildGeneratedSite(site:Site,host:SiteSceneBuildPort):void {
         const material=new THREE.MeshBasicMaterial({map:texture,transparent:true,
           depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,
           side:THREE.DoubleSide});
+        enableLocalIlluminationMaterial(material,true);
         host.sitePatinaTextures.push(texture);host.sitePatinaMaterials.push(material);
         host.patinaRoomSurfaces.push({room,texture});
         const overlay=room.polygon?new THREE.Mesh(polygonRoomGeometry(room,0,'normalized'),material):

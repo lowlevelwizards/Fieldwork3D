@@ -3,6 +3,7 @@
  * Resources live with the existing persistent tactical effect root.
  */
 import * as THREE from 'three';
+import {enableLocalIlluminationMaterial} from './breach-local-illumination.ts';
 import {EffectSlotCache} from './breach-effect-slot-cache.ts';
 import {STAIN_CELL,STAIN_VARIANTS,STAIN_STYLE_COUNT,stainAlphaPixels,stainVariant,damageVariant} from './breach-stain-atlas.ts';
 
@@ -25,6 +26,7 @@ export function makeStainMarkBatch(capacity:number){
    '#include <color_fragment>\nif(vStainStyle>=0.0){vec2 at=vec2((vStainStyle+vStainUV.x)/'+STAIN_STYLE_COUNT.toFixed(1)+',vStainUV.y);vec4 mask=texture2D(fieldworkStainAtlas,at);diffuseColor.a*=mask.a*(vStainStyle<8.0?(vStainStyle<4.0?.76:.83):1.0);diffuseColor.rgb*=mask.rgb;}');
  };
  material.customProgramCacheKey=()=> 'fieldwork-v15-muted-blood-atlas';
+ enableLocalIlluminationMaterial(material,true);
  const mesh=new THREE.InstancedMesh(geometry,material,capacity);
  mesh.count=0;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.frustumCulled=false;
  mesh.userData.fieldworkDrawFamily='mixed-impact-stain';
@@ -53,6 +55,8 @@ export function makeBloodDropletBatch(tracer:THREE.BufferGeometry,capacity=BLOOD
    '#include <color_fragment>\ndiffuseColor.a*=vDropletOpacity;');
  };
  material.customProgramCacheKey=()=> 'fieldwork-v4-droplets';
+ // Tracer artwork is deliberately luminous; physical chips and droplets are not.
+ if(drawFamily!=='shot-tracer-batch')enableLocalIlluminationMaterial(material,true);
  const mesh=new THREE.InstancedMesh(geometry,material,capacity);
  mesh.count=0;mesh.frustumCulled=false;
  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
