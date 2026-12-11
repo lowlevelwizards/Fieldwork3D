@@ -21,6 +21,8 @@ import {enableBakedGearAO} from './operator-baked-gear-ao.ts';
 import {createOperatorPoseCavity,type OperatorPoseCavity} from './operator-pose-cavity-lighting.ts';
 import {mapSkinReceiverAtlas,headwearCastShadowAtlas,collarCastShadowAtlas} from './operator-baked-shadow-maps.ts';
 import {createOperatorVisualKit,type OperatorVisualKit} from './operator-visual-kit.ts';
+import {consolidateVisualGroup} from './operator-visual-mesh-merge.ts';
+import {disposeStudioGraphicLighting} from './operator-studio-graphic-lighting.ts';
 import {createGarmentFitAnchors,type GarmentFitAnchors}
  from './operator-garment-fit.ts';
 import {createOperatorEquipmentDetails,type OperatorEquipmentDetails} from './operator-equipment-details.ts';
@@ -384,6 +386,9 @@ export function createOperatorRig(id:string,side:'blue'|'red',
     dispose:()=>{
       if(disposed)return;disposed=true;
       clearLiveUnifiedCarry(rig);
+      // Restore owned source materials before retiring the rig; the graphic
+      // variant cache may hold hidden/previous kit materials outside traversal.
+      disposeStudioGraphicLighting(root);
       resetOperatorPoseOutput(rig);
       releaseOperatorAnimationFrame(rig);
       // All shortened variants must be released, even if not selected at
@@ -401,6 +406,18 @@ export function createOperatorRig(id:string,side:'blue'|'red',
       // Every distinct material is retired once, including inactive footwear.
       for(const material of materials)material.dispose();}};
   return rig;
+}
+
+/** Compile only rigid tactical presentation owners, once before first pose.
+ * Studio and legacy cold-rig probes retain authored, individually inspectable
+ * geometry. Each selected hair style and graphic face has its own visibility.
+ */
+const compiledTacticalHead=new WeakSet<OperatorRig>();
+export function compileTacticalRigHead(r:OperatorRig):void{
+ if(compiledTacticalHead.has(r))return;
+ for(const group of [...r.visualKit.haircuts,r.visualKit.graphicMarks])
+  consolidateVisualGroup(group);
+ compiledTacticalHead.add(r);
 }
 
 export {ensureRigFlashCanisters,ensureRigWedgeMeshes,ensureRigFlexCuffMeshes} from './operator-equipment-details.ts';
