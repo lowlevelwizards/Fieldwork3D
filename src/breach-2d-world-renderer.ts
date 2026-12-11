@@ -25,7 +25,7 @@ import {lightingApertureKey,resolvedLightingGeometry} from './equipment-lighting
 import {lightRadialGain,materialLightGain} from './equipment-light-field.ts';
 import {roomAwareLighting,roomShadeOpacity} from './equipment-room-daylight.ts';
 import {roomBoundary} from './worldgen/room-footprint.ts';
-import {fixtureLightingVisuals,fixtureVisualColor} from './equipment-lighting-visuals.ts';
+import {fixtureLightingVisuals,fixtureVisualColor,LIGHT_VISUAL_CAP} from './equipment-lighting-visuals.ts';
 import {visibleElectricalDevices,electricalDeviceState} from './ui/electrical-presentation.ts';
 import {weaponClearance} from './breach-weapon-clearance.ts';
 import {lightBeamBlockers,lightBeamFootprint,operatorLightBeam} from './equipment-weapon-light-beam.ts';
@@ -438,8 +438,9 @@ function renderFixtureLighting2D(){
  const personal=!!observer;
  const evidence=observer?
   replayKnowledge.personalGround?.at(replayPlayback.time,observer)??null:null;
+ let fanCount=0;
  for(const f of view.fixtures){
-  if(f.kind!=='street'&&spatialSurfaceState(state,'room',f.roomId,
+  if(f.kind!=='street'&&!f.propertyExterior&&spatialSurfaceState(state,'room',f.roomId,
      replaying&&replayKnowledge.omniscient)==='unknown')continue;
   const micro='micro:'+Math.floor(f.p.x/10)+','+Math.floor(f.p.y/10);
   const fine='fine:'+Math.floor(f.p.x/20)+','+Math.floor(f.p.y/20);
@@ -448,7 +449,8 @@ function renderFixtureLighting2D(){
    continue;
   const color=fixtureVisualColor(f);
   const rgb=((color>>16)&255)+','+((color>>8)&255)+','+(color&255);
-  if(f.intensity>0&&f.footprint.length>2){
+  if(f.intensity>0&&fanCount<LIGHT_VISUAL_CAP&&f.footprint.length>2){
+   fanCount++;
    draw.save();draw.beginPath();
    draw.moveTo(f.footprint[1].x,f.footprint[1].y);
    for(let i=2;i<f.footprint.length;i++)
