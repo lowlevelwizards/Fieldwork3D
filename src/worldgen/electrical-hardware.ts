@@ -1,7 +1,7 @@
 /** EIC1: deterministic architectural hardware; no collision or simulation mutation.
  * Build after final furnishing and facade orientation, with no shared RNG use. */
 import type {Site,Room} from '../breach-site.ts';
-import {pointToSegment,OPERATOR_RADIUS,type Pt} from '../breach-core.ts';
+import {pointToSegment,doorLeafSegment,OPERATOR_RADIUS,type Pt} from '../breach-core.ts';
 import {accessibleExteriorWall,exteriorBriefedAt} from '../breach-site-footprint.ts';
 import {electricalScope,scopedLightingCircuit} from './electrical-scope.ts';
 import {roomContainsPoint} from './room-footprint.ts';
@@ -13,9 +13,16 @@ const powerKinds=new Set(['light-switch','breaker-panel','electrical-box']);
 const service=/utility|maintenance|laundry|storage|stockroom|workshop|control|equipment|service|parts|supply/;
 const privateRoom=/bedroom|guest|bathroom|restroom|exam|treatment/;
 type Mount={p:Pt;n:Pt;score:number};
+const sweepCache=new WeakMap<Site,ReturnType<typeof doorLeafSegment>[]>();
+function doorSweep(site:Site){
+ const saved=sweepCache.get(site);if(saved)return saved;
+ const leaves=site.doors.flatMap(d=>[0,.25,.5,.75,1].map(openFraction=>doorLeafSegment({...d,openFraction})));
+ sweepCache.set(site,leaves);return leaves;
+}
 function mounts(site:Site,room:Room,details:readonly WallDetail[],width:number,near?:Pt):Mount[]{
  const out:Mount[]=[];
  for(const wall of site.walls){
+  if(Math.max(wall.a.x,wall.b.x)<room.x-6||Math.min(wall.a.x,wall.b.x)>room.x+room.w+6||Math.max(wall.a.y,wall.b.y)<room.y-6||Math.min(wall.a.y,wall.b.y)>room.y+room.h+6)continue;
   const dx=wall.b.x-wall.a.x,dy=wall.b.y-wall.a.y,len=Math.hypot(dx,dy);
   if(len<width+12)continue;
   const normal={x:-dy/len,y:dx/len};
@@ -29,6 +36,7 @@ function mounts(site:Site,room:Room,details:readonly WallDetail[],width:number,n
     const p=at(base,n,5.3),stand=at(p,n,20);
     if(!roomContainsPoint(room,stand)||!roomContainsPoint(room,p)||roomContainsPoint(room,at(base,n,-4)))continue;
     if(site.doors.some(d=>pointToSegment(p,d)<width/2+7||pointToSegment(stand,d)<OPERATOR_RADIUS+7))continue;
+    if(doorSweep(site).some(leaf=>pointToSegment(stand,leaf)<OPERATOR_RADIUS+3||pointToSegment(p,leaf)<width/2+3))continue;
     if((site.openings??[]).some(d=>pointToSegment(p,d)<width/2+5))continue;
     if((site.windows??[]).some(w=>dist(p,w)<w.width/2+width/2+3))continue;
     if(site.walls.some(w=>pointToSegment(stand,w)<OPERATOR_RADIUS+2))continue;
