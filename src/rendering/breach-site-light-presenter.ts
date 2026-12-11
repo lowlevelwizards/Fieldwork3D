@@ -127,7 +127,7 @@ export class SiteFixtureLightingPresenter{
    const size=f.kind==='fluorescent'?[16,2.0,5]:
     f.kind==='worklight'?[10,3.2,9]:
     f.kind==='emergency'?[7,1.8,4]:f.kind==='street'?[10.5,1.05,6.6]:[8,1.4,8];
-   if(f.kind!=='daylight'&&headIndex<FIXTURE_VISUAL_CAP){
+   if(f.kind!=='daylight'&&!f.propertyExterior&&headIndex<FIXTURE_VISUAL_CAP){
     this.scratch.position.set(f.p.x,f.height??WALL_VISUAL_HEIGHT-5,f.p.y);
     this.scratch.scale.set(known?size[0]:0,known?size[1]:0,known?size[2]:0);
     this.scratch.rotation.set(0,0,0);this.scratch.updateMatrix();
