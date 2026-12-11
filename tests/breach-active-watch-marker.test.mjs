@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {newSession,team,planWatch,stepSession,
   retargetActiveWatch,removeActiveWatch} from '../src/breach-game.ts';
+import {watchPresentation} from '../src/ui/watch-presentation.ts';
 import {activeWatchTarget} from '../src/ui/active-watch-marker.ts';
 import {snapshot,applyReplayFrame} from '../src/breach-replay.ts';
 
@@ -91,4 +92,29 @@ test('2D and projected 3D use persistent WATCH marker; pointer retargets and con
   assert.match(commands,/return finish\(accepted,'SELECTED ORDER NO LONGER AVAILABLE'/);
   assert.match(palette,/label:'DELETE WATCH'/);
 
+});
+
+test('HVR cluster preserves exact independent Watch points and cycles owners without editing',()=>{
+ const {s,rook,point}=executedWatch();
+ const peer=team(s).find(a=>a.id!==rook.id);
+ assert.ok(peer);
+ s.doors=[];
+ peer.aimInstruction={mode:'track',point:{x:point.x+4,y:point.y+2}};
+ peer.pace='walk';
+ const before=structuredClone(team(s).map(a=>({aim:a.aimInstruction,plan:a.plan})));
+ const input={state:s,selected:rook.id,selectedNode:null,selectedActiveWatch:false,project:p=>({...p})};
+ const compact=watchPresentation(input);
+ const group=compact.find(g=>g.members.some(m=>m.owner===rook.id));
+ assert.equal(group.members.length,2);
+ assert.equal(group.expanded,false);
+ assert.equal(group.handles.length,0);
+ assert.equal(group.next.owner,rook.id);
+ const expanded=watchPresentation({...input,selectedActiveWatch:true}).find(g=>g.members.some(m=>m.owner===rook.id));
+ assert.equal(expanded.expanded,true);
+ assert.equal(expanded.handles.length,2);
+ assert.equal(expanded.next.owner,peer.id);
+ assert.notDeepEqual(expanded.handles[0].screen,expanded.handles[1].screen);
+ assert.deepEqual(team(s).map(a=>({aim:a.aimInstruction,plan:a.plan})),before);
+ const zoomed=watchPresentation({...input,project:p=>({x:p.x*10,y:p.y*10})});
+ assert.equal(zoomed.find(g=>g.members.some(m=>m.owner===rook.id)).members.length,1);
 });
