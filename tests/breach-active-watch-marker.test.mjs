@@ -118,3 +118,51 @@ test('HVR cluster preserves exact independent Watch points and cycles owners wit
  const zoomed=watchPresentation({...input,project:p=>({x:p.x*10,y:p.y*10})});
  assert.equal(zoomed.find(g=>g.members.some(m=>m.owner===rook.id)).members.length,1);
 });
+
+test('a lone WATCH is a direct handle, not a shared tab, even when unselected',()=>{
+ const {s,rook,point}=executedWatch();
+ s.doors=[];
+ const input={state:s,selected:rook.id,selectedNode:null,selectedActiveWatch:false,project:p=>({...p})};
+ const g=watchPresentation(input).find(g=>g.members.some(m=>m.owner===rook.id));
+ assert.equal(g.members.length,1);
+ assert.equal(g.expanded,false);
+ assert.deepEqual(g.owners,[rook.id]);
+ assert.equal(g.handles.length,1);
+ assert.deepEqual(g.handles[0].screen,point);
+ assert.equal(g.handles[0].member.owner,rook.id);
+ const selected=watchPresentation({...input,selectedActiveWatch:true}).find(g=>g.members.some(m=>m.owner===rook.id));
+ assert.equal(selected.expanded,false);
+ assert.deepEqual(selected.handles[0].screen,point);
+ const picking=readFileSync(new URL('../src/breach-tactical-picking.ts',import.meta.url),'utf8');
+ assert.match(picking,/if\(group.members.length>1\)push\(group.next,group.tab,true\)/);
+ assert.match(picking,/push\(handle.member,handle.screen,false\)/);
+});
+
+test('WATCH groups anywhere in projected overlap, has a zoom deadband and excludes drag previews',()=>{
+ const {s,rook,point}=executedWatch();
+ s.doors=[];
+ const peer=team(s).find(a=>a.id!==rook.id);
+ peer.pace='walk';
+ peer.aimInstruction={mode:'track',point:{x:point.x+100,y:point.y}};
+ const before=structuredClone(team(s).map(a=>({aim:a.aimInstruction,plan:a.plan})));
+ const input={state:s,selected:rook.id,selectedNode:null,selectedActiveWatch:false,project:p=>({x:p.x*.29,y:p.y*.29})};
+ const find=(overrides={})=>watchPresentation({...input,...overrides}).find(g=>g.members.some(m=>m.owner===rook.id));
+ const scale=n=>p=>({x:p.x*n,y:p.y*n});
+ const g=find();
+ assert.equal(g.members.length,2);
+ assert.deepEqual(new Set(g.owners),new Set([rook.id,peer.id]));
+ assert.equal(find({project:scale(.33)}).members.length,2);
+ assert.equal(find({project:scale(.37)}).members.length,1);
+ assert.equal(find({project:scale(.33)}).members.length,1);
+ assert.equal(find().members.length,2);
+ const dragged=find({selectedActiveWatch:true,draggingNode:point,draggingWatchTarget:true});
+ assert.equal(dragged.members.length,1);
+ assert.equal(dragged.handles.length,1);
+ assert.deepEqual(dragged.handles[0].screen,input.project(point));
+ assert.equal(find().members.length,2);
+ peer.aimInstruction=null;
+ const single=find();
+ assert.equal(single.members.length,1);
+ assert.equal(single.handles.length,1);
+ assert.deepEqual(rook.aimInstruction,before.find(a=>a.aim?.point?.x===point.x).aim);
+});
