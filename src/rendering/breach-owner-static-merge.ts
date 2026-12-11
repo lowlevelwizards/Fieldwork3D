@@ -11,11 +11,11 @@ export type OwnerMergeSiteStats=Readonly<{
 }>;
 type Detail={obj:THREE.Object3D};
 type Door={frame:THREE.Group;threshold:THREE.Object3D;
- wedge:THREE.Object3D};
+ wedge:THREE.Object3D;chargeMarker?:THREE.Object3D};
 
 export function consolidateOwnedStaticSiteDetails(
  observedDetails:readonly Detail[],
- doors:ReadonlyMap<string,Door>
+ doors:ReadonlyMap<string,Door>,diagnosticsOwner?:THREE.Object3D
 ):OwnerMergeSiteStats{
  let ownerGroups=0,sourceMeshes=0,mergedMeshes=0;
  // Decorative groups have independent operator-cone visibility. Preserve
@@ -31,13 +31,14 @@ export function consolidateOwnedStaticSiteDetails(
  // dynamic leaf/hinge groups. The frame owns the cutaway/reveal semantics.
  for(const door of doors.values()){
   const result=consolidateStaticFixtureParts(door.frame,{
-   recursive:false,exclude:new Set([door.threshold,door.wedge])
+   recursive:false,exclude:new Set([door.threshold,door.wedge,...(door.chargeMarker?[door.chargeMarker]:[])])
   });
   if(result.avoided>0){
    ownerGroups++;sourceMeshes+=result.original;
    mergedMeshes+=result.batched;
   }
  }
- return {ownerGroups,sourceMeshes,mergedMeshes,
-  avoidedDraws:sourceMeshes-mergedMeshes};
+ const stats={ownerGroups,sourceMeshes,mergedMeshes,avoidedDraws:sourceMeshes-mergedMeshes};
+ if(diagnosticsOwner)diagnosticsOwner.userData.fieldworkE618OwnerMerge=stats;
+ return stats;
 }

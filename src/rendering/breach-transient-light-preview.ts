@@ -8,18 +8,8 @@ import {safeTransientLightRange,type TransientLightWorld} from './breach-transie
 import type {Door,Segment} from '../breach-core.ts';
 import {TransientReceiverLight,registerTransientReceiverLight,unregisterTransientReceiverLight} from './breach-transient-receiver-light.ts';
 export const TRANSIENT_LIGHT_LIMIT=2;
-type Channel='muzzle'|'flash';
-export const TRANSIENT_LIGHT_PROFILES={muzzle:{color:0xffd5a0,range:24,peak:240,life:.09},
- flash:{color:0xfff1ce,range:58,peak:1650,life:.30}} as const;
-export function transientVisualScale(kind:string|undefined,reduced:boolean):number{
- return (kind==='frag'?.52:1)*(reduced?.25:1);
-}
-export function transientLightIntensity(channel:Channel,age:number,strength=1):number{
- const p=TRANSIENT_LIGHT_PROFILES[channel];
- if(!Number.isFinite(age)||age<0||age>=p.life||!Number.isFinite(strength))return 0;
- const t=1-age/p.life;
- return p.peak*t*t*Math.max(0,Math.min(1,strength));
-}
+import {TRANSIENT_LIGHT_PROFILES,transientLightIntensity,type Channel} from './breach-transient-light-profile.ts';
+export {TRANSIENT_LIGHT_PROFILES,transientLightIntensity,transientVisualScale} from './breach-transient-light-profile.ts';
 export class TransientLightPreview{
  readonly muzzle=new THREE.PointLight(TRANSIENT_LIGHT_PROFILES.muzzle.color,0,TRANSIENT_LIGHT_PROFILES.muzzle.range,2);
  readonly flash=new THREE.PointLight(TRANSIENT_LIGHT_PROFILES.flash.color,0,TRANSIENT_LIGHT_PROFILES.flash.range,2);

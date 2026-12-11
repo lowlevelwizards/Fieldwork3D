@@ -18,10 +18,9 @@ import {spatialSurfaceKnown,spatialSurfaceState,windowPresentationKnown,windowCo
 import {windowApertureSegment} from './worldgen/window-geometry-contract.ts';
 import {doorKnown} from './breach-intel.ts';
 import {lightingPresentation,exteriorLightingMode} from './equipment-lighting-presentation.ts';
-import {fillTransientLightReach,TRANSIENT_LIGHT_SECTORS} from './rendering/breach-transient-light-geometry.ts';
-import {TRANSIENT_LIGHT_PROFILES,transientLightIntensity,transientVisualScale} from './rendering/breach-transient-light-preview.ts';
-import {windowCoveringTransientSegments} from './breach-window-covering-optics.ts';
-import {lightingApertureKey,resolvedLightingGeometry} from './equipment-lighting-program-cache.ts';
+import {fillTransientLightReach,TRANSIENT_LIGHT_SECTORS,transientLightingGeometry} from './rendering/breach-transient-light-geometry.ts';
+import {TRANSIENT_LIGHT_PROFILES,transientLightIntensity,transientVisualScale} from './rendering/breach-transient-light-profile.ts';
+import {resolvedLightingGeometry} from './equipment-lighting-program-cache.ts';
 import {lightRadialGain,materialLightGain} from './equipment-light-field.ts';
 import {roomAwareLighting,roomShadeOpacity} from './equipment-room-daylight.ts';
 import {roomBoundary} from './worldgen/room-footprint.ts';
@@ -391,8 +390,8 @@ function renderTransientFloorLight(s:Session){
   if(value>strength||value>0&&value===strength&&burst.id>(best?.id??-Infinity)){best=burst;strength=value;}
  }
  if(!best||strength<=0)return;
- const world=sessionWorldGeometry(s),coverings=windowCoveringTransientSegments(s);
- const key=JSON.stringify([world.revision,lightingApertureKey(s),coverings,best.p.x,best.p.y,best.utilityItem]);
+ const {world,coverings,key:geometryKey}=transientLightingGeometry(s);
+ const key=JSON.stringify([geometryKey,best.p.x,best.p.y,best.utilityItem]);
  let cached=flash2D.get(s);
  if(cached?.world!==world||cached.key!==key){
   const reach=cached?.reach??new Float32Array(TRANSIENT_LIGHT_SECTORS);

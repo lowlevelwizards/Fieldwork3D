@@ -81,6 +81,7 @@ try{
    if(!download.suggestedFilename().endsWith('.json'))
     throw Error('Missing E6.14 local JSON export');
    const local=JSON.parse(readFileSync(await download.path(),'utf8'));
+   const siteBuild=await page.evaluate(()=>window.__fieldworkE623SiteBuild??null);
    const live=local.liveExecutionRuntime;
    if(!live||live.interrupted||live.frames!==90||
     live.byMode.live.frames!==90||live.byMode.idle.frames!==0||
@@ -130,7 +131,7 @@ try{
    const path=dir+'/seed-'+seed+'-batch-'+batchEnabled+'.json';
    writeFileSync(path,JSON.stringify(local,null,2)+'\n');
    evidence.runs.push({
-    seed,batchEnabled,briefingIdle,
+    seed,batchEnabled,briefingIdle,siteBuild,
     precedingPlanning3DSubmissions:before.byMode.idle.submitted3D,
     liveFrames:live.byMode.live.frames,live3DSubmissions:live.byMode.live.submitted3D,
     callbacksWithSimulation:live.callbacksWithSimulation,
@@ -163,7 +164,7 @@ try{
   const after=on.mainPassAttribution.dominantOwners.find(x=>x.owner==='environment');
   if(saved<=0||!core||!after||core.drawsTotal<=after.drawsTotal)
    throw Error('E6.18 did not save environment draws for seed '+seed+
-    ': '+JSON.stringify({before:off.mainPassAttribution,after:on.mainPassAttribution}));
+    ': '+JSON.stringify({before:off.mainPassAttribution,after:on.mainPassAttribution,beforeSite:off.siteBuild,afterSite:on.siteBuild}));
   if(off.renderSubmission.shadowDrawCallsP95<1||on.renderSubmission.shadowDrawCallsP95<1)
    throw Error('Lost real shadow pass');
   return {seed,beforeDrawCallsP95:off.mainPassAttribution.drawCallsP95,

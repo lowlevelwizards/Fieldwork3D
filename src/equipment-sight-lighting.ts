@@ -7,7 +7,7 @@ import type {NightVisionModel} from './equipment-loadouts.ts';
 import type {Session} from './breach-game.ts';
 import type {LightingMode} from './equipment-site-lighting.ts';
 import {resolvedStaticLighting} from './equipment-lighting-program-cache.ts';
-import {illuminationAt,FULL_LIGHT_LEVEL,NVG_SIGNAL_LEVEL} from './equipment-light-field.ts';
+import {illuminationAt,FULL_LIGHT_LEVEL,NVG_SIGNAL_LEVEL,type IlluminationSource} from './equipment-light-field.ts';
 import {activeWeaponLightSources,activeInfraredSources} from './equipment-portable-light-sources.ts';
 import {roomAmbientAt,enclosedAmbient} from './equipment-room-daylight.ts';
 
@@ -52,7 +52,10 @@ export function roomAwarePerception(illumination:number,optic:boolean|NightVisio
 
 export type LocalIlluminationField={key:string;staticKey:string;portableKey:string;
  sample:(p:Pt)=>number;sampleInfrared:(p:Pt)=>number;sampleStatic:(p:Pt)=>number;
- samplePortable:(p:Pt)=>number;ambient:number;roomTemperature:ReadonlyMap<string,number>;roomFill:ReadonlyMap<string,number>;enclosedFloor:number};
+ samplePortable:(p:Pt)=>number;
+ /** Immutable-by-convention source snapshots for bounded presentation work. */
+ portableSources:readonly IlluminationSource[];infraredSources:readonly IlluminationSource[];
+ visibleKey:string;infraredKey:string;ambient:number;roomTemperature:ReadonlyMap<string,number>;roomFill:ReadonlyMap<string,number>;enclosedFloor:number};
 type Snapshot={field:LocalIlluminationField;bucket:number;revision:number;mode:LightingMode;
  site:NonNullable<Session['site']>;powerIdentity:Session['sitePower'];powerRevision:number;illuminationRevision:number;
  levels:ReadonlyMap<string,number>;infrared:ReadonlyMap<string,number>};
@@ -91,10 +94,13 @@ export function actorLightingLevels(session:Session):ReadonlyMap<string,number>{
   levels.set(actor.id,visible);
   if(irSources.length)infrared.set(actor.id,illuminationAt(actor.p,irSources,blockers,0));
  }
- let portableKey:string|undefined;
+ let portableKey:string|undefined,visibleKey:string|undefined,infraredKey:string|undefined;
  const field:LocalIlluminationField={
   get staticKey(){return staticLighting.key;},
-  get portableKey(){return portableKey??=JSON.stringify([portable,irSources]);},
+  portableSources:portable,infraredSources:irSources,
+  get visibleKey(){return visibleKey??=JSON.stringify(portable);},
+  get infraredKey(){return infraredKey??=JSON.stringify(irSources);},
+  get portableKey(){return portableKey??='['+this.visibleKey+','+this.infraredKey+']';},
   get key(){return this.staticKey+'/'+this.portableKey;},
   sample,sampleStatic,samplePortable,ambient,roomTemperature,roomFill,enclosedFloor:enclosedAmbient(ambient),
   sampleInfrared:p=>irSources.length?illuminationAt(p,irSources,blockers,0):0

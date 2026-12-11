@@ -6,7 +6,7 @@ import type {Door,Obstacle,Segment} from './breach-core.ts';
 import type {TeamActor} from './breach-game.ts';
 import type {IlluminationSource} from './equipment-light-field.ts';
 import {weaponClearance} from './breach-weapon-clearance.ts';
-import {visibleLightEmitting,infraredLightEmitting} from './equipment-weapon-light-operations.ts';
+import {visibleLightEmitting,infraredLightEmitting,fittedWeaponLight} from './equipment-weapon-light-operations.ts';
 import {operatorLightBeam,infraredLightBeam}
  from './equipment-weapon-light-beam.ts';
 /** Optional true world geometry keeps old callers compatible while the
@@ -17,6 +17,12 @@ export function activeWeaponLightSources(actors:readonly TeamActor[],
  for(const a of actors){
   if(!visibleLightEmitting(a))
    continue;
+  // A handheld body-relative lamp has no gun rail emitter. Its exact
+  // descriptor ignores muzzle coordinates, so do not solve weapon IK.
+  if(!fittedWeaponLight(a)){
+   result.push({id:'weapon:'+a.id,...operatorLightBeam(a,{x:a.p.x,z:a.p.y,yaw:a.heading},modern),enabled:true});
+   continue;
+  }
   const clearance=weaponClearance({x:a.p.x,z:a.p.y,
    heading:a.heading,weaponYaw:a.weaponYaw,
    shoulderOffset:a.aimSideOffset??0,weapon:a.weapon,

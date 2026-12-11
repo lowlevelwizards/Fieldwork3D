@@ -5,7 +5,10 @@
 import {doorOpticalSegment,doorTransmitsSightAndLight,type Door,type Pt,type Segment} from '../breach-core.ts';
 import {groundDistanceToSegment} from '../breach-ground-geometry.ts';
 import {coverBlocksOpticalSight} from '../breach-optical-occlusion.ts';
-import type {SessionWorldGeometry} from '../breach-world-context.ts';
+import {sessionWorldGeometry,type SessionWorldGeometry} from '../breach-world-context.ts';
+import type {Session} from '../breach-game.ts';
+import {lightingApertureKey} from '../equipment-lighting-program-cache.ts';
+import {windowCoveringTransientSegments} from '../breach-window-covering-optics.ts';
 export type TransientLightWorld=Pick<SessionWorldGeometry,'someWallNearPoint'|'someCoverNearPoint'>;
 export function safeTransientLightRange(world:TransientLightWorld,doors:readonly Door[],source:Pt,maximum:number,coveringSegments:readonly Segment[]=[]):number{
  if(!Number.isFinite(source.x)||!Number.isFinite(source.y)||!Number.isFinite(maximum)||maximum<=0)return 0;
@@ -98,4 +101,15 @@ export function transientReachAt(reach:Float32Array,angle:number):number{
  if(reach.length!==TRANSIENT_LIGHT_SECTORS||!Number.isFinite(angle))return 0;
  const normalized=((angle%TAU)+TAU)%TAU;
  return reach[Math.min(TRANSIENT_LIGHT_SECTORS-1,Math.floor(normalized/STEP))];
+}
+
+/** One geometry identity for plan and tactical transient presentation.
+ * Exact aperture keys still notice interpolated leaves; cached covering
+ * arrays only rebuild their serialized signature when their owner changes. */
+const coveringKeys=new WeakMap<readonly Segment[],string>();
+export function transientLightingGeometry(s:Session){
+ const world=sessionWorldGeometry(s),coverings=windowCoveringTransientSegments(s);
+ let coveringKey=coveringKeys.get(coverings);
+ if(coveringKey===undefined){coveringKey=JSON.stringify(coverings);coveringKeys.set(coverings,coveringKey);}
+ return {world,coverings,key:JSON.stringify([world.revision,lightingApertureKey(s),coveringKey])};
 }
