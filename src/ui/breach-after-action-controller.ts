@@ -117,7 +117,7 @@ function presentModel(root:HTMLElement,recorder:MissionRecorder,
          owners.get(root)?.selectedOperator??null:
          current.dataset.afterModel??null,currentCombatEvidence(root));
      fallback();
-   },owners.get(root)?.modelSnapshots);
+   },owners.get(root)?.modelSnapshots,new Map((owners.get(root)?.report.operators??[]).map(op=>[op.id,op.status])));
    const current=root.querySelector<HTMLElement>(
      '[data-after-squad-model], [data-after-model]');
    if(!owner.presenter){
@@ -204,7 +204,7 @@ const make=(tag:string,cls='',value?:string)=>{
   return el;
 };
 export function renderAfterActionWorkspace(root:HTMLElement,rec:MissionRecorder,
-  options:{showIntel:boolean;inventory?:AfterActionInventoryCloseout|null;
+  options:{showIntel:boolean;report?:AfterActionReport;inventory?:AfterActionInventoryCloseout|null;
     operatorColors?:ReadonlyMap<string,string>;
     modelSnapshots?:ReadonlyMap<string,THREE.Group>}):void{
  const content=root.querySelector<HTMLElement>('#afterActionBody');
@@ -216,7 +216,7 @@ export function renderAfterActionWorkspace(root:HTMLElement,rec:MissionRecorder,
  let state=owners.get(root);
  if(!state||state.recorder!==rec){
    disposeAfterActionPresentation(root);
-   state={recorder:rec,report:buildAfterActionReport(rec),tab:'squad',
+   state={recorder:rec,report:options.report??buildAfterActionReport(rec),tab:'squad',
      selectedOperator:null,selectedContact:null,selectedShotId:null,
      contactSide:'red',paperBack:false,inspectionMode:'3d',
      forensicScope:'cumulative',
