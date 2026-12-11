@@ -4,7 +4,8 @@
  */
 import type {ImpactMark,Session} from './breach-game.ts';
 import {IMPACT_MARK_LIMIT,BLOOD_MARK_LIMIT} from './breach-effects.ts';
-import type {Segment} from './breach-core.ts';
+import type {HitAnatomyV1} from './breach-hit-anatomy.ts';
+import type {Pt,Segment} from './breach-core.ts';
 import {confinedGroundRadius} from './breach-ground-geometry.ts';
 /** Stable local coordinates avoid combining hits on opposite faces or
  * following a moved object's previous world location. */
@@ -30,6 +31,7 @@ export function retainImpactMark(s:Pick<Session,'impactMarks'>,mark:ImpactMark,w
    const count=Math.min(4,(nearby.damageCount??1)+1);
    if(count!==(nearby.damageCount??1)){nearby.damageCount=count;nearby.age=0;}
    nearby.lastDamageShotId=mark.shotId;
+   if(mark.impactArt)nearby.impactArt=mark.impactArt;
    return;
   }
  }
@@ -60,8 +62,27 @@ export function retainImpactMark(s:Pick<Session,'impactMarks'>,mark:ImpactMark,w
  }
  s.impactMarks.push(mark);
  while(s.impactMarks.length>IMPACT_MARK_LIMIT){
-  const transient=s.impactMarks.findIndex(m=>m.surface!=='blood'&&!m.surfaceRef);
+  const transient=s.impactMarks.findIndex(m=>m.surface!=='blood'&&!m.surfaceRef&&!m.actorMarkId);
   const other=transient>=0?transient:s.impactMarks.findIndex(m=>m.surface!=='blood');
   s.impactMarks.splice(other<0?0:other,1);
  }
+}
+
+/** Bounded cosmetic garment/equipment scuffs from confirmed existing evidence.
+ * Ambiguous proxy side is not converted to an invented limb location.
+ * No changes to wound state, RNG, shot IDs or ordinary effect ID sequence. */
+export function retainActorImpactArt(s:Pick<Session,'impactMarks'>,actorId:string,p:Pt,shotId:number,anatomy:HitAnatomyV1,armor:boolean,impactArt?:'shotgun'):void{
+ if(anatomy.region==='head'||anatomy.source!=='trajectory-proxy'||anatomy.forward===null||
+    Math.abs(anatomy.forward)<.18||anatomy.region!=='torso'&&anatomy.side==='unknown')return;
+ const region=anatomy.region,side=region==='torso'?'unknown':anatomy.side,face=anatomy.forward>=0?'front':'back';
+ const marks=s.impactMarks;
+ const old=marks.find(m=>m.actorMarkId===actorId&&m.actorMarkRegion===region&&m.actorMarkSide===side&&m.actorMarkFace===face&&!!m.actorMarkArmor===armor);
+ if(old){if(old.lastDamageShotId!==shotId){old.damageCount=Math.min(4,(old.damageCount??1)+1);old.lastDamageShotId=shotId;if(impactArt)old.impactArt=impactArt;}return;}
+ const owned=marks.filter(m=>m.actorMarkId===actorId);
+ if(owned.length>=4)marks.splice(marks.indexOf(owned[0]),1);
+ const all=marks.filter(m=>m.actorMarkId);
+ if(all.length>=32)marks.splice(marks.indexOf(all[0]),1);
+ retainImpactMark(s,{id:-(2**40+shotId),p:{...p},surface:armor?'metal':'dust',age:0,shotId,
+  actorMarkId:actorId,actorMarkRegion:region,actorMarkSide:side,actorMarkFace:face,actorMarkArmor:armor,
+  ...(impactArt?{impactArt}:{})});
 }
