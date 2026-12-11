@@ -46,6 +46,33 @@ export function selectPhysicalEntrySettle(
  // The motor may stop within 3.5 units of the selected landing, so
  // the existing 12-unit ring leaves room for real stopping tolerance.
  if(best&&d(best,goal)<=12.001)return best;
+ // A solid open leaf can leave a narrow, physically legal landing
+ // between the coarse 22.5-degree spokes. Refine ONLY when the coarse
+ // selector found no close direct alternative. All peer, room-side and
+ // swept checks are unchanged, and the subsequent cold search budget
+ // stays at three. Never use a nearer coordinate merely because it is
+ // nearer: it must be a genuinely standable, reachable footprint.
+ for(const radius of [6,10,12,14,15]){
+  let close:Pt|null=null,score=Infinity;
+  for(let i=0;i<32;i++){
+   // The even spokes on the old 12/15 rings were already considered.
+   if((radius===12||radius===15)&&i%2===0)continue;
+   const theta=i*Math.PI/16;
+   const point={x:goal.x+Math.cos(theta)*radius,
+    y:goal.y+Math.sin(theta)*radius};
+   if(side(point,door)*sign<2||!canStand(point)||
+      peers.some(other=>d(other,point)<20))continue;
+   const cost=radius+d(from,point)*.24;
+   if(sweep(from,point)){
+    if(cost<score){close=point;score=cost;}
+   }else if(worldRoute) cold.push({point,score:cost,band:radius<=8?0:1});
+  }
+  if(close){
+   if(radius<=12)return close;
+   if(!best||radius<d(best,goal)-.001){best=close;bestScore=score;}
+   break;
+  }
+ }
  const directFallback=best;
  // A doorframe can block the direct chord while a real detour reaches
  // another legal interior landing. At most THREE cold world searches, and
