@@ -10,7 +10,7 @@ import {siteLightingTopology,type LightingMode}
 
 export const MAIN_LIGHT_CIRCUITS=['mains:0','mains:1'] as const;
 export const BACKUP_LIGHT_CIRCUIT='backup:emergency' as const;
-export type SitePowerCircuit=typeof MAIN_LIGHT_CIRCUITS[number]|
+export type SitePowerCircuit=import('./worldgen/electrical-scope.ts').ScopedPowerCircuit|typeof MAIN_LIGHT_CIRCUITS[number]|
  typeof BACKUP_LIGHT_CIRCUIT;
 export type SitePowerState={
  /** Preset used to establish the initial physical supply; not a UI mode. */
@@ -35,7 +35,8 @@ export function createSitePowerState(site:Site,
   ...(site.electricalLayout?{publicLighting:true}:{}),
   circuits:{
    'mains:0':mainOn(mode),'mains:1':mainOn(mode),
-   'backup:emergency':!mainOn(mode)
+   'backup:emergency':!mainOn(mode),
+   ...Object.fromEntries(fixtures.filter(f=>f.mainCircuit.startsWith('zone:')).map(f=>[f.mainCircuit,mainOn(mode)]))
   },
   switches:Object.fromEntries(fixtures.filter(f=>!f.emergencyOnly&&!f.switchId).map(f=>[f.id,true]))
  };
