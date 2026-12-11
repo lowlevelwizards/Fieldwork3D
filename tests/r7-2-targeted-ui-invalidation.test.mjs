@@ -138,8 +138,8 @@ test('R7.2 production boundary keeps live HUD, notice and GO running at original
  assert.match(session,/renderGuidance\(\{/);
  assert.match(session,/renderMissionDebrief\(\{/);
  assert.match(session,/writeDomText\(ui\.mission/);
- assert.match(hud,/writeDomHidden\(stateLine,!status\.visible&&!showEngagement\)/);
- assert.match(hud,/const executionVisible=status\.visible\|\|showEngagement/);
+ assert.match(hud,/writeDomHidden\(stateLine,!status\.visible&&!showEngagement&&medicalAlert==='none'\)/);
+ assert.match(hud,/const executionVisible=status\.visible\|\|showEngagement\|\|medicalAlert!=='none'/);
  assert.match(hud,/writeDomClass\(button,'selected',id===selected\)/);
  assert.match(runtime,/const hudPeriod=state\.phase==='running'\?180:terminalHud\?750:120/);
  assert.match(runtime,/config\.observeSessionLifecycle\?\.\(\)/);
