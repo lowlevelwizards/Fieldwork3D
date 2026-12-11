@@ -1,4 +1,5 @@
 import {spawn} from 'node:child_process';
+import {mkdir,writeFile} from 'node:fs/promises';
 import {chromium} from 'playwright';
 const port=4281,origin='http://127.0.0.1:'+port;
 const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','--host','127.0.0.1','--port',String(port),'--strictPort'],{stdio:'ignore'});
@@ -47,10 +48,42 @@ try{
   assert(await page.locator('#restart').isVisible(),'Recovery must expose existing mission restart');
   await page.locator('#closeSiteSettings').click();
   await page.locator('#siteSettings').waitFor({state:'hidden'});
+  if(!blank){
+   const before=await page.locator('#clock').textContent();
+   for(let attempt=0;attempt<2;attempt++){
+    await page.evaluate(()=>{window.__lepOldCanvas=document.querySelector('#breach3dCanvas');});
+    await page.getByRole('button',{name:'RETRY 3D',exact:true}).click();
+    await page.waitForFunction(()=>{
+     const next=document.querySelector('#breach3dCanvas');
+     return next&&next!==window.__lepOldCanvas&&next.dataset.frameHealth==='readable'&&
+      !document.documentElement.dataset.fieldworkRenderRecovery;
+    },null,{timeout:90000});
+    assert(await page.locator('#breach3dCanvas').count()===1,'One tactical canvas after recovery');
+    assert(await page.locator('#clock').textContent()===before,'Retry must preserve operation clock');
+    assert(await page.locator('#phase').textContent()==='PLANNING','Retry must preserve planning phase');
+    assert(await page.evaluate(()=>{const old=window.__lepOldCanvas;return !old.isConnected&&old.getContext('webgl2').isContextLost();}),'Retired canvas is detached and lost');
+    assert(await page.locator('#breach3dCanvas').getAttribute('data-render-effects')==='recovery-budget','Recovered renderer uses bounded budget');
+    if(attempt===0){
+     await page.evaluate(()=>document.querySelector('#breach3dCanvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
+     await page.waitForFunction(()=>document.documentElement.dataset.fieldworkRenderRecovery==='floor-plan',null,{timeout:30000});
+    }
+   }
+   console.log('LEP replacement renderer PASS '+lighting+' twice, same operation clock');
+  }
   await page.locator('#play').click();
   await page.waitForFunction(()=>document.querySelector('#phase')?.textContent==='EXECUTING'&&
    document.querySelector('#clock')?.textContent!=='00:00',null,{timeout:30000});
-  console.log('Playable floor plan recovery PASS '+lighting+' '+(blank?'blank framebuffer':'context loss'));
+  console.log('Playable recovery PASS '+lighting+' '+(blank?'blank framebuffer':'context loss and reconstruction'));
   await page.close();
  }
+ const baselinePage=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+ await baselinePage.route(origin+'/lep-fixture',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><html><body></body></html>'}));
+ await baselinePage.goto(origin+'/lep-fixture');
+ const baseline=await baselinePage.evaluate(async()=>{const mod=await import('/scripts/lep-render-baseline-fixture.mjs');return mod.renderBaseline();});
+ assert(baseline.length===6,'Six fixed workload snapshots');
+ assert(baseline.every(r=>r.calls>0&&r.geometries>0&&r.textures>0),'Real rendering submissions');
+ await mkdir('artifacts/lep-reliability',{recursive:true});
+ await writeFile('artifacts/lep-reliability/baseline.json',JSON.stringify(baseline,null,2));
+ console.log('LEP_BASELINE '+JSON.stringify(baseline));
+ await baselinePage.close();
 }finally{await browser?.close();server.kill();}

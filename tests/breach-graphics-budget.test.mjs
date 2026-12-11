@@ -12,3 +12,11 @@ test('mobile presets constrain GPU pixel/shadow budgets',()=>{
  assert.equal(graphicsBudget(null,false).shadowSize,512);
  assert.equal(graphicsBudget('quality',false).shadowSize,512);
 });
+
+test('LEP recovery selects bounded quality without changing saved preset or normal defaults',()=>{
+ const normal=graphicsBudget('quality',true),recover=graphicsBudget('quality',true,true);
+ assert.equal(normal.mode,'quality');assert.equal(normal.antialias,true);assert.equal(normal.optionalEffects,true);
+ assert.equal(recover.mode,'performance');assert.equal(recover.pixelRatio,1);
+ assert.equal(recover.shadowSize,512);assert.equal(recover.antialias,false);assert.equal(recover.optionalEffects,false);
+ assert.deepEqual(graphicsBudget('quality',true),normal);
+});

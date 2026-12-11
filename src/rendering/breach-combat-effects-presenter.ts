@@ -91,6 +91,24 @@ export class BreachCombatEffectsPresenter{
     this.retire(this.detonations,this.frameFlashIds,'flash');
     this.frameSmokeIds.clear();this.retire(this.smokeMeshes,this.frameSmokeIds,'smoke');
   }
+  /** Terminal presenter disposal; scene-level mats remain scene-owned. */
+  dispose():void{
+    this.reset();
+    this.pool.clear(mesh=>{
+      // Flash instances have unique opacity materials. Other pooled
+      // materials and geometries are shared by this presenter.
+      if(mesh.geometry===this.flashGeometry)(mesh.material as THREE.Material).dispose();
+    });
+    for(const mesh of [this.magazineMesh,this.casingMesh,this.informationMarkers,this.inspectionMarkers]){
+      if(!mesh)continue;mesh.removeFromParent();mesh.dispose();mesh.geometry.dispose();
+    }
+    (this.magazineMesh?.material as THREE.Material|undefined)?.dispose();
+    this.grenadeGeometry?.dispose();this.grenadeMaterial?.dispose();
+    this.flashGeometry?.dispose();this.smokeGeometry?.dispose();
+    this.magazineMesh=this.casingMesh=this.informationMarkers=this.inspectionMarkers=null;
+    this.grenadeGeometry=null;this.grenadeMaterial=null;this.flashGeometry=null;
+    this.smokeGeometry=null;this.smokeMaterial=null;this.utilityMaterials.clear();
+  }
   private makeMagazineBatch():THREE.InstancedMesh{
     const mat=new THREE.MeshStandardMaterial({color:0x313b37,roughness:.75});
     this.materialCreates++;this.geometryCreates++;

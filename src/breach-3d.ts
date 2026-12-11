@@ -291,9 +291,7 @@ export class TacticalScene3D{
   private graphicWorldMaterialCount=0;
   private graphicOperatorRestyles=0;
   private appliedLightingMode:import('./equipment-site-lighting.ts').LightingMode|null=null;
-  private readonly quality=graphicsBudget(
-    new URLSearchParams(location.search).get('quality'),
-    navigator.maxTouchPoints>0);
+  private readonly quality:ReturnType<typeof graphicsBudget>;
   /** Shelved: default direct rendering, including old saved Subtle/Strong. */
   private miniFocusMode=initialMiniatureFocusMode(
     new URLSearchParams(location.search).get('focusFx'),
@@ -353,6 +351,9 @@ export class TacticalScene3D{
     const memory=this.renderer.info.memory;
     return {calls:info.calls,triangles:info.triangles,
       geometryCount:memory.geometries,textureCount:memory.textures,
+      shaderPrograms:this.renderer.info.programs?.length??0,
+      renderPixelRatio:this.renderer.getPixelRatio(),graphicsPreset:this.quality.mode,
+      recoveryBudget:!this.quality.optionalEffects,
       staticBatch:this.staticBatches.stats(),
       staticModelTemplates:this.architecturalVisualTemplates.stats(),
       contactShadowBatch:this.contactShadowBatch.stats,
@@ -1077,18 +1078,23 @@ export class TacticalScene3D{
     }
     return material;
   };
-  constructor(){
+  constructor(options:{recovery?:boolean;site?:Site|null}={}){
+    this.quality=graphicsBudget(new URLSearchParams(location.search).get('quality'),
+      navigator.maxTouchPoints>0,options.recovery===true);
+    if(options.site!==undefined)this.displayedSite=options.site;
     const canvas=document.createElement('canvas');
     canvas.id='breach3dCanvas';canvas.setAttribute('aria-hidden','true');
     canvas.style.cssText='position:fixed;inset:0;width:100%;height:100%;'+
       'pointer-events:none;z-index:0;display:block';
-    document.body.insertBefore(canvas,document.body.firstChild);
     this.canvas=canvas;
     const coldTraceEnabled=new URLSearchParams(window.location.search).
       get('gpuTrace')==='1';
     const rendererStarted=coldTraceEnabled?performance.now():0;
-    this.renderer=new THREE.WebGLRenderer({canvas,antialias:true,
-      alpha:false,powerPreference:'high-performance'});
+    this.renderer=new THREE.WebGLRenderer({canvas,antialias:this.quality.antialias,
+      alpha:false,powerPreference:options.recovery?'low-power':'high-performance'});
+    this.optionalEffectsFailed=!this.quality.optionalEffects;
+    if(options.recovery)canvas.dataset.renderEffects='recovery-budget';
+    try{
     this.localIllumination=new LocalIlluminationReceiver(this.renderer);
     canvas.addEventListener('webglcontextlost',event=>{
       event.preventDefault();this.firstFramePending=true;
@@ -1222,6 +1228,42 @@ export class TacticalScene3D{
     // testing makes physical view occlusion authoritative; forced screen
     // compositing would hide nearby operators outside the covered footprint.
     this.resize(innerWidth,innerHeight);
+    document.body.insertBefore(canvas,document.body.firstChild);
+    }catch(error){
+      this.renderer.dispose();this.renderer.forceContextLoss();canvas.remove();
+      throw error;
+    }
+  }
+  private retired=false;
+  /** Explicit context retirement. Never traverse and dispose borrowed rig
+   * assets: debrief and Studio may still reference shared CPU resources. */
+  retireRenderer():void{
+    if(this.retired)return;this.retired=true;
+    this.canvas.remove();this.preparedColdFrame=null;
+    try{
+      this.miniFocusPass?.dispose();this.miniFocusPass=null;
+      this.miniFocusAttention?.dispose();this.miniFocusAttention=null;
+      this.outlinePass?.clear();this.outlinePass=null;
+      this.localIllumination.dispose();this.transientLights?.dispose();
+      this.transientLights=null;
+      this.fixtureLights.dispose(this.scene);this.contactShadowBatch.dispose(this.scene);
+      this.combatEffects.dispose();this.surrenderedFirearms.dispose();
+      this.stainPreview?.dispose();this.dropletPreview?.dispose();
+      this.tracerBatch?.dispose();this.impactPulseBatch?.dispose();this.dustPuffs?.dispose();
+      this.grassPreview?.dispose();this.bushPreview?.dispose();
+      this.staticBatches.clear();this.repeatedFixtures.clear();
+      for(const lease of this.siteVisualLeases)lease.release();
+      this.siteVisualLeases.length=0;this.architecturalVisualTemplates.clear();
+      this.fogTexture.dispose();this.pixelTextures.dispose();
+      for(const texture of this.sitePatinaTextures)texture.dispose();
+      for(const material of this.sitePatinaMaterials)material.dispose();
+      this.sun.shadow.dispose();
+    }finally{
+      // Context release must happen even when a driver rejects a cleanup call.
+      this.renderer.dispose();
+      if(!this.renderer.getContext().isContextLost())this.renderer.forceContextLoss();
+      this.scene.clear();
+    }
   }
   private groundOverlayMaterial(kind:PixelOverlay){
     const existing=this.groundOverlays.get(kind);if(existing)return existing;

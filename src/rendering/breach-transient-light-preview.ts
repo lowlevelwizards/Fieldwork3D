@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import {safeTransientLightRange,type TransientLightWorld} from './breach-transient-light-geometry.ts';
 import type {Door,Segment} from '../breach-core.ts';
-import {TransientReceiverLight,registerTransientReceiverLight} from './breach-transient-receiver-light.ts';
+import {TransientReceiverLight,registerTransientReceiverLight,unregisterTransientReceiverLight} from './breach-transient-receiver-light.ts';
 export const TRANSIENT_LIGHT_LIMIT=2;
 type Channel='muzzle'|'flash';
 const settings={muzzle:{color:0xffd5a0,range:24,peak:240,life:.09},
@@ -24,8 +24,9 @@ export class TransientLightPreview{
  private readonly root:THREE.Object3D;
  private readonly receiver:TransientReceiverLight|null;
  private readonly source={x:0,y:0};
+ private readonly renderer:THREE.WebGLRenderer|undefined;
  constructor(root:THREE.Object3D,renderer?:THREE.WebGLRenderer){
-  this.root=root;
+  this.root=root;this.renderer=renderer;
   this.receiver=renderer?new TransientReceiverLight():null;
   if(renderer&&this.receiver)registerTransientReceiverLight(renderer,this.receiver);
   for(const light of [this.muzzle,this.flash]){
@@ -62,5 +63,5 @@ export class TransientLightPreview{
   this.receiver?.finish();
  }
  reset(){this.begin();}
- dispose(){this.begin();this.root.remove(this.muzzle,this.flash);this.muzzle.dispose();this.flash.dispose();this.receiver?.dispose();}
+ dispose(){this.begin();this.root.remove(this.muzzle,this.flash);this.muzzle.dispose();this.flash.dispose();if(this.renderer&&this.receiver)unregisterTransientReceiverLight(this.renderer,this.receiver);this.receiver?.dispose();}
 }
