@@ -25,6 +25,8 @@ on:
       - 'src/rendering/breach-blood-preview.ts'
       - 'src/rendering/breach-dust-puffs.ts'
       - 'scripts/audit-eie-lighting-cache.mjs'
+      - 'scripts/audit-lep-receiver-cache.mjs'
+      - 'src/equipment-portable-light-sources.ts'
       - 'scripts/smoke-eie-lighting.mjs'
       - 'scripts/eie-lighting-browser-fixture.mjs'
       - 'src/ui/breach-mission-screens.ts'
@@ -74,7 +76,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
   cache-pair:
-    if: ${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'refactor/eie-') }}
+    if: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'refactor/eie-') || github.head_ref == 'rendering/lep-release-e') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -94,6 +96,13 @@ jobs:
           (cd "$RUNNER_TEMP/eie-base" && node --experimental-strip-types scripts/audit-eie-lighting-cache.mjs) > artifacts/eie-cache/base.json
           node --experimental-strip-types scripts/audit-eie-lighting-cache.mjs > artifacts/eie-cache/candidate.json
           node --experimental-strip-types scripts/audit-eie-lighting-cache.mjs --compare artifacts/eie-cache/base.json artifacts/eie-cache/candidate.json
+      - name: Matched LEP receiver workload
+        if: github.head_ref == 'rendering/lep-release-e'
+        run: |
+          cp scripts/audit-lep-receiver-cache.mjs "$RUNNER_TEMP/eie-base/scripts/"
+          (cd "$RUNNER_TEMP/eie-base" && node --experimental-strip-types scripts/audit-lep-receiver-cache.mjs) > artifacts/eie-cache/receiver-base.json
+          node --experimental-strip-types scripts/audit-lep-receiver-cache.mjs > artifacts/eie-cache/receiver-candidate.json
+          node --experimental-strip-types scripts/audit-lep-receiver-cache.mjs --compare artifacts/eie-cache/receiver-base.json artifacts/eie-cache/receiver-candidate.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
