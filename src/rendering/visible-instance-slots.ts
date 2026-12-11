@@ -11,7 +11,9 @@ export class VisibleInstanceSlots{
  private readonly idBySlot:Int32Array;
  private readonly scratch=new THREE.Matrix4();
  private active=0;
- constructor(private readonly mesh:THREE.InstancedMesh,capacity:number){
+ private readonly mesh:THREE.InstancedMesh;
+ constructor(mesh:THREE.InstancedMesh,capacity:number){
+  this.mesh=mesh;
   if(!Number.isInteger(capacity)||capacity<0||capacity>mesh.instanceMatrix.count)
    throw Error('Invalid visible instance capacity');
   this.slotById=new Int32Array(capacity);this.slotById.fill(-1);
