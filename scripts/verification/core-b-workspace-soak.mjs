@@ -18,7 +18,7 @@ try{
  assert.ok(ready,'CORE B Studio server unavailable');
  const chrome=['/usr/bin/google-chrome','/usr/bin/google-chrome-stable','/opt/google/chrome/chrome'].find(existsSync);
  browser=await chromium.launch({headless:true,...(process.env.FIELDWORK_CI_CHROME&&chrome?{executablePath:chrome}:{}),args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
- context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:1,hasTouch:true,isMobile:true});
+ context=await browser.newContext({viewport:{width:1280,height:800},deviceScaleFactor:1});
  const page=await context.newPage(),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{if(m.type()==='error'&&/WebGLProgram|Shader Error|INVALID_OPERATION|linker/i.test(m.text()))errors.push(m.text());});
@@ -84,7 +84,7 @@ try{
   assert.deepEqual(errors,[],'workspace runtime errors');
   rows.push({cycle,workbench:cycle%3===0,before,gallery:galleryStats,editor:editorStats,returned});
  }
- const report={schema:1,browser:browser.version(),viewport:[390,844],initial,rows,errors,
+ const report={schema:1,browser:browser.version(),viewport:[1280,800],initial,rows,errors,
   note:'30 real Studio/Arsenal round trips, 10 include workbench. Weak context witness after Chromium GC. Not native iPhone or GPU memory bytes.'};
  mkdirSync(dirname(out),{recursive:true});writeFileSync(out,JSON.stringify(report,null,2)+'\n');
  console.log('CORE_B_WORKSPACE '+JSON.stringify({cycles:rows.length,initial,last:rows.at(-1).returned,errors}));
