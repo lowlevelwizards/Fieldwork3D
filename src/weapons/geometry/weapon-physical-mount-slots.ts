@@ -12,7 +12,7 @@ import type {FamilyPartSlot,PartMountRole,PartMountStandard,WeaponFamilyBuild}
 import {weaponPartMountSurfaces,type WeaponMountSurface}
  from './weapon-part-mount-surfaces.ts';
 import {AR_HANDGUARD_START,arHandguardEnd}
- from '../../breach-weapon-contact-zones.ts';
+ from './handguard-art-landmarks.ts';
 import {HK_CLAW_VISUAL} from './hk-rail-accessories.ts';
 import {AK_SIDE_MOUNT_ART} from './ak-side-mount-geometry.ts';
 

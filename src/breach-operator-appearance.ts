@@ -13,8 +13,7 @@ import {syncGearMarkedMaterials} from './operator-gear-pixel-art.ts';
  * Caches only appearance fingerprints; never solves motion, fires, moves actors
  * or updates replay/simulation state.
  */
-import {ensureRigFlashCanisters,ensureRigWedgeMeshes,
- ensureRigFlexCuffMeshes,type OperatorRig} from './breach-operator-rig.ts';
+import type {OperatorRig} from './breach-operator-rig.ts';
 import type {OperatorPose} from './breach-operator-animation-contract.ts';
 import {utilityVisualProfile} from './breach-utility-kind.ts';
 import {visibleThrowableCanisters,fittedFlashCanisterSocket,visibleDoorWedges,wedgeSocket,
@@ -46,7 +45,7 @@ import {applyPackDetailPalette} from './operator-backpack-preview.ts';
 import {applyOperatorVisualKit} from './operator-visual-kit.ts';
 import {issuedNightVision} from './equipment-loadouts.ts';
 import {nvgMounted} from './equipment-night-vision.ts';
-import {updateOperatorEquipmentDetails} from './operator-equipment-details.ts';
+import {updateOperatorEquipmentDetails,ensureRigFlashCanisters,ensureRigWedgeMeshes,ensureRigFlexCuffMeshes} from './operator-equipment-details.ts';
 const OPERATOR_CLOTH_PALETTE=[0x6f9185,0x80826b,0x8e846e,0x687c8d,
  0x798a79,0x92816a,0x65867c,0x8a8872] as const;
 const OPERATOR_VEST_PALETTE=[0x43504b,0x545a47,0x535550,0x46595a,

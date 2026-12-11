@@ -2,14 +2,13 @@
  * Read checks are limited to player knowledge; motor still validates truth. */
 import type {Session,TeamActor} from './breach-game.ts';
 import type {Pt} from './breach-core.ts';
-import {lastPoint,type PlanKind,type PlanNode} from './breach-plan.ts';
+import {copyPoint,lastPoint,type PlanKind,type PlanNode} from './breach-plan.ts';
 import {edit} from './breach-plan-authoring.ts';
 import {party,canEdit} from './breach-session-selectors.ts';
 import {legalMoveRoute} from './breach-known-route-authoring.ts';
 import {routeWithSqueezeIntel} from './breach-squeeze-route.ts';
 import {intelPassable,doorKnown} from './breach-intel.ts';
 import {SQUEEZE_RADIUS} from './breach-navigation.ts';
-const clone=(p:Pt):Pt=>({...p});
 
 export const finalPoint=(a:TeamActor)=>lastPoint(a.p,a.plan);
 export function addNode(s:Session,id:string,kind:PlanKind,p:Pt,
@@ -24,6 +23,6 @@ export function addNode(s:Session,id:string,kind:PlanKind,p:Pt,
     // A fresh player-authored route supersedes a saved interrupted entry.
     // Undo restores the incident together with the previous plan.
     if(kind==='move')a.interruptedDoorPlan=null;
-    a.plan.push({id:s.nextId++,kind,p:clone(p),...extra});
+    a.plan.push({id:s.nextId++,kind,p:copyPoint(p),...extra});
   });
 }

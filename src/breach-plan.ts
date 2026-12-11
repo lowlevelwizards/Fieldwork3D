@@ -89,6 +89,8 @@ export function modifyNode(nodes:PlanNode[],id:number,patch:Partial<PlanNode>){
 }
 export const targetAngle=(a:Pt,b:Pt)=>Math.atan2(b.y-a.y,b.x-a.x);
 export const length=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
+/** Preserve the original shallow spread semantics, including enumerable metadata. */
+export const copyPoint=(p:Pt):Pt=>({...p});
 export const angleDifference=(a:number,b:number)=>
   Math.atan2(Math.sin(b-a),Math.cos(b-a));
 

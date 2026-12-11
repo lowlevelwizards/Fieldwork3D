@@ -3,7 +3,7 @@
  * RNG draws or global presentation adoption across these boundaries.
  */
 import {newTacticalState,initialWorldCover,initialWorldWalls,initialDoors,type Pt} from './breach-core.ts';
-import {length,targetAngle} from './breach-plan.ts';
+import {copyPoint,length,targetAngle} from './breach-plan.ts';
 import {generateSite,type Site,type SiteScale} from './breach-site.ts';
 import {seeded} from './worldgen/seeded-rng.ts';
 import type {EncounterContext} from './worldgen/encounter-types.ts';
@@ -34,7 +34,6 @@ import type {Session,TeamActor} from './breach-game.ts';
 import {createSitePowerState} from './equipment-site-power.ts';
 
 const d=(a:Pt,b:Pt)=>length(a,b);
-const clone=(p:Pt):Pt=>({...p});
 const angle=(a:Pt,b:Pt)=>targetAngle(a,b);
 
 /** Omitted seed keeps 052's historic static study for regression tests.
@@ -201,8 +200,8 @@ export function assembleSession(index=0,siteSeed?:number,
     passageLeases:{},squadEntryUndo:null,squadEntryRedo:null,
     doors:initializedDoors,variant,nextId:1,
     scenario:{index:variant,name:site?.name??sample.name,
-      objective:clone(site?.objective??OBJECTIVE),
-      extract:clone(site?.extract??EXTRACTION)},
+      objective:copyPoint(site?.objective??OBJECTIVE),
+      extract:copyPoint(site?.extract??EXTRACTION)},
     mission:'clear',noise:[],nextNoiseId:1,reports:[],nextReportId:1,shots:[],casings:[],nextShotId:1,known:new Map(),
     seenGround:new Set(),seenGroundRevision:0,
     intel:initialIntel(intelMode,site,initializedDoors,{
@@ -224,7 +223,7 @@ export function assembleSession(index=0,siteSeed?:number,
   if(state.missionType==='intel'){
     state.primaryIntel=generatePrimaryIntel(site);
     if(state.primaryIntel){
-      state.scenario.objective=clone(state.primaryIntel.p);
+      state.scenario.objective=copyPoint(state.primaryIntel.p);
       state.optionalIntel=generateOptionalIntel(site,state.primaryIntel.roomId);
     }
   }
@@ -236,7 +235,7 @@ export function assembleSession(index=0,siteSeed?:number,
     const targetIndex=captureTargetIndex(site,state.missionType,fighters.length);
     const target=targetIndex>=0?fighters[targetIndex]:undefined;
     state.captureTarget=target?.id??null;
-    if(target)state.scenario.objective=clone(target.p);
+    if(target)state.scenario.objective=copyPoint(target.p);
   }
   if(state.missionType==='rescue'){
     // The developer-gated migration creates ONE authoritative rescued
@@ -248,7 +247,7 @@ export function assembleSession(index=0,siteSeed?:number,
         point.y>=r.y&&point.y<=r.y+r.h);
       const rescuePerson=createCivilian({
         id:'civ:rescue:'+site.seed,role:'rescue',persona:'cautious',
-        activity:'waiting',position:clone(point),heading:0,
+        activity:'waiting',position:copyPoint(point),heading:0,
         roomId:room?.id??'objective',
         zoneId:room?.zoneId??room?.id,
         appearanceSeed:site.seed^0x57eb,
@@ -262,7 +261,7 @@ export function assembleSession(index=0,siteSeed?:number,
       rescuePerson.refugePoints=civilianRefugePoints(site,rescuePerson);
       state.civilians.push(rescuePerson);
     }
-    state.rescue={p:clone(state.scenario.objective),following:null,trail:[]};
+    state.rescue={p:copyPoint(state.scenario.objective),following:null,trail:[]};
   }
   if(state.missionType==='intel'||state.missionType==='rescue'||
      state.missionType==='hold')state.mission='secure';

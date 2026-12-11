@@ -8,7 +8,7 @@ import {proposeDragTrail,type DragTrail} from './breach-drag-trail.ts';
 import {linkedTransportPatient,transportProfile} from './breach-transport-navigation.ts';
 import {hasTransportLink} from './breach-transport-custody.ts';
 import {type Pt,OPERATOR_RADIUS} from './breach-core.ts';
-import {length} from './breach-plan.ts';
+import {copyPoint,length} from './breach-plan.ts';
 import {reconcileCivilianTransportFrame}
  from './breach-civilian-transport.ts';
 import {civilianSenseDue,stepCivilianResponse} from './breach-civilian-response.ts';
@@ -25,7 +25,6 @@ import {motorTraversalWorld} from './breach-motor-traversal.ts';
 import {traversalStepClear,sampleTraversal} from './breach-mantle.ts';
 import type {Session,TeamActor} from './breach-game.ts';
 const d=length;
-const clone=(p:Pt):Pt=>({...p});
 /** Civilian crowd/occupancy uses fixed positive radii and a strict
  * inequality. Compare squared distance to avoid sqrt for each live body
  * on every 60Hz candidate; retain live sequential actor positions. */
@@ -78,8 +77,8 @@ export function advanceSimulationMotion(s:Session,h:number,
     },(a,b)=>sweptBodyClear(a,b,s.doors,OPERATOR_RADIUS,geometry()),
       !carrier.traversal&&!carrier.squeeze&&!carrier.doorTraversal&&!carrier.transportContact);
     if(!pair){
-      carrier.p=clone(from);carrier.priorP=clone(from);carrier.velocity=0;
-      civil.p=clone(bodyFrom);civil.priorP=clone(bodyFrom);civil.velocity=0;
+      carrier.p=copyPoint(from);carrier.priorP=copyPoint(from);carrier.velocity=0;
+      civil.p=copyPoint(bodyFrom);civil.priorP=copyPoint(bodyFrom);civil.velocity=0;
       if(d(from,intended)>.0001)recordRejectedMovementCommit(carrier,'geometry',s.seconds,h);
       continue;
     }
@@ -87,9 +86,9 @@ export function advanceSimulationMotion(s:Session,h:number,
     const next=pair.body.point;
     const drag=mode==='drag'?pair.body:null;
     if(!coupledBodyStarts)coupledBodyStarts=new Map<string,Pt>();
-    coupledBodyStarts.set(carrier.id,clone(bodyFrom));
+    coupledBodyStarts.set(carrier.id,copyPoint(bodyFrom));
     if(drag){if(!dragProposals)dragProposals=new Map();dragProposals.set(carrier.id,drag.trail);}
-    civil.priorP=clone(bodyFrom);civil.p=next;civil.velocity=0;
+    civil.priorP=copyPoint(bodyFrom);civil.p=next;civil.velocity=0;
   }
   cpuEnd('carried',carryStart);
   // Propose civilian motion before the shared fixed-tick authority pass.
@@ -163,7 +162,7 @@ export function advanceSimulationMotion(s:Session,h:number,
         approachingBlue,h,clear,(from,to)=>nearby.some(other=>other.id!==civil.id&&
           d(other.p,to)<16&&d(other.p,to)<d(other.p,from)-.01)):null;
       if(yieldStep){
-        civil.priorP=clone(civil.p);civil.p=yieldStep;
+        civil.priorP=copyPoint(civil.p);civil.p=yieldStep;
         civil.velocity=d(civil.p,civil.priorP)/Math.max(h,.0001);
         civil.blockedTime=0;
       }else stepCivilianMovement(civil,s.seconds,h,clear,occupied,routeTo);
@@ -237,22 +236,22 @@ export function advanceSimulationMotion(s:Session,h:number,
     const civil=civilianById?.get(decision.id)??
       s.civilians.find(unit=>unit.id===decision.id);
     if(civil){
-      civil.p=clone(decision.point);civil.priorP=clone(decision.point);
+      civil.p=copyPoint(decision.point);civil.priorP=copyPoint(decision.point);
       civil.velocity=0;civil.blockedTime+=h;
       continue;
     }
     const a=actorById?.get(decision.id)??
       s.operators.find(unit=>unit.id===decision.id)!;
-    a.p=clone(decision.point);
+    a.p=copyPoint(decision.point);
     const start=coupledBodyStarts?.get(a.id);
     if(start&&a.carryingId){
       const body=civilianById?.get(a.carryingId)??
         s.civilians.find(c=>c.id===a.carryingId)??s.operators.find(o=>o.id===a.carryingId);
       if(body&&body.carriedById===a.id){
-        body.p=clone(start);body.priorP=clone(start);
+        body.p=copyPoint(start);body.priorP=copyPoint(start);
       }
     }
-    a.priorP=clone(decision.point);a.velocity=0;
+    a.priorP=copyPoint(decision.point);a.velocity=0;
     if(a.traversal){
       a.traversalElapsed=Math.min(a.traversal.duration,Math.max(0,
         a.traversalElapsed+(a.traversalRetreating?h*1.15:-h)));

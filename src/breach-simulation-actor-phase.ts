@@ -5,7 +5,7 @@ import {releaseShield,shieldIsHeld} from './breach-shield-state.ts';
  * Enemy policy and player orders still arrive through the typed game port.
  */
 import {type Pt,OPERATOR_RADIUS} from './breach-core.ts';
-import {length,targetAngle,angleDifference} from './breach-plan.ts';
+import {copyPoint,length,targetAngle,angleDifference} from './breach-plan.ts';
 import {advanceNpcMorale,witnessShock,countNearbyEnemyAllies,countRecentlySeenThreats,moraleResponse,fallenAlliesByGroup,enemyPeersByGroup} from './breach-ai-morale.ts';
 import {commitSuspectSurrender,suspectMoraleContext} from './breach-suspect-compliance.ts';
 import {confirmedSight} from './breach-visual-perception.ts';
@@ -25,7 +25,6 @@ import {rotate} from './breach-order-lifecycle.ts';
 import type {BattleEvent} from './breach-combat.ts';
 import type {Session,TeamActor} from './breach-game.ts';
 const d=length,angle=targetAngle;
-const clone=(p:Pt):Pt=>({...p});
 export type ActorSimulationPhasePort={
  notify:(s:Session,message:string)=>void;
  battleEvent:(s:Session,kind:BattleEvent['kind'],actor:TeamActor|null,
@@ -105,7 +104,7 @@ export function advanceSimulationActors(s:Session,h:number,
         commitSuspectSurrender(s,a,notify,battleEvent);
     }
     a.suppression=Math.max(0,a.suppression-h*.17);
-    a.priorP=clone(a.p);
+    a.priorP=copyPoint(a.p);
     // A submitted hostile is not a combatant, but remains a living physical
     // TeamActor. Advance only explicit restraint custody through the existing
     // 60 Hz motor, never hostile AI or a second follower controller.

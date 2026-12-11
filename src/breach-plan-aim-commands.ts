@@ -2,13 +2,12 @@
  * independent and preserves the existing atomic edit semantics. */
 import type {Session,TeamActor} from './breach-game.ts';
 import type {Pt} from './breach-core.ts';
-import {type AimMode,type PlanNode,length,targetAngle} from './breach-plan.ts';
+import {copyPoint,type AimMode,type PlanNode,length,targetAngle} from './breach-plan.ts';
 import {edit} from './breach-plan-authoring.ts';
 import {party,canEdit} from './breach-session-selectors.ts';
 import {addNode,finalPoint} from './breach-plan-node-commands.ts';
 const d=(a:Pt,b:Pt)=>length(a,b);
 const angle=(a:Pt,b:Pt)=>targetAngle(a,b);
-const clone=(p:Pt):Pt=>({...p});
 
 /**
  * An aim instruction is an order, not a movement geometry.
@@ -40,7 +39,7 @@ export function planAim(s:Session,id:string,mode:AimMode,target:Pt,nodeId?:numbe
   const pos=node?.p??(origin==='here'?a.p:finalPoint(a));
   if(d(pos,target)<2)return false;
   const patch:Partial<PlanNode>=mode==='track'?
-    {aimMode:'track',facing:undefined,aimPoint:clone(target),lookDistance:undefined,aimLabel:label}:
+    {aimMode:'track',facing:undefined,aimPoint:copyPoint(target),lookDistance:undefined,aimLabel:label}:
     {aimMode:mode,facing:angle(pos,target),aimPoint:undefined,lookDistance:label==='look'?d(pos,target):undefined,aimLabel:label};
   if(node)return edit(s,a,()=>{
     node.aimMode=patch.aimMode;node.facing=patch.facing;
@@ -53,7 +52,7 @@ export function planAim(s:Session,id:string,mode:AimMode,target:Pt,nodeId?:numbe
     }
   });
   if(origin==='here')return edit(s,a,()=>{
-    a.plan.unshift({id:s.nextId++,kind:'look',p:clone(a.p),...patch});
+    a.plan.unshift({id:s.nextId++,kind:'look',p:copyPoint(a.p),...patch});
   });
   return addNode(s,id,'look',pos,patch);
 }
@@ -77,7 +76,7 @@ export function retargetActiveWatch(s:Session,id:string,target:Pt):boolean{
   if(!a||!canEdit(s)||a.aimInstruction?.mode!=='track'||
      !Number.isFinite(target.x)||!Number.isFinite(target.y)||
      d(a.p,target)<2)return false;
-  return edit(s,a,()=>{a.aimInstruction={mode:'track',point:clone(target)};});
+  return edit(s,a,()=>{a.aimInstruction={mode:'track',point:copyPoint(target)};});
 }
 /** DELETE on an active WATCH releases tracking; the path stays untouched. */
 export function removeActiveWatch(s:Session,id:string):boolean{
@@ -97,7 +96,7 @@ export function releaseWatch(s:Session,id:string,nodeId?:number,
   });
   const pos=origin==='here'?a.p:finalPoint(a);
   return edit(s,a,()=>{
-    const entry:PlanNode={id:s.nextId++,kind:'look',p:clone(pos),aimMode:'free'};
+    const entry:PlanNode={id:s.nextId++,kind:'look',p:copyPoint(pos),aimMode:'free'};
     if(origin==='here')a.plan.unshift(entry);
     else a.plan.push(entry);
   });

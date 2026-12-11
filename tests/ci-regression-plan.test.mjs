@@ -192,3 +192,13 @@ import './ci-equipment-routing.test.mjs';
 import './ci-visual-world-routing.test.mjs';
 import './ci-operator-loadout-routing.test.mjs';
 import './ci-release-coordination.test.mjs';
+
+test('CORE single selection preserves every prior shard and broad fallback',async()=>{
+ const {regressionCommands}=await import('../scripts/verification/ci-regression-plan.mjs');
+ const files=Array.from({length:40},(_,i)=>'tests/example-'+i+'.test.mjs');
+ const selected=regressionCommands({tests:files,runBroadCritical:false},16);
+ assert.deepEqual(selected.flatMap(x=>x.files).sort(),[...files].sort());
+ const broad=regressionCommands({tests:files,runBroadCritical:true},16);
+ assert.deepEqual(broad.slice(0,selected.length),selected);
+ assert.deepEqual(broad.slice(selected.length).map(x=>x.args[0]),Array.from({length:16},(_,i)=>'--shard='+(i+1)+'/16'));
+});

@@ -6,7 +6,7 @@ import {FAMILY_PARTS,type WeaponFamilyBuild} from '../../equipment-weapon-famili
 import {addOutline,addCuboid,addBar,type Outline,type SlotName} from './profile-primitives.ts';
 import {AK_WARM_RESIN,AK_WOOD_AMBER,AK_WOOD_RED,
  AK_PLUM_POLYMER,AK_MAG_RIB,AK_WA7_COVER_ACCENT} from './weapon-visual-palette.ts';
-import {akHandguardStart} from '../../breach-weapon-contact-zones.ts';
+import {akHandguardStart} from './handguard-art-landmarks.ts';
 import {AK_VISUAL_ANATOMY,shiftProfile}
  from './weapon-receiver-anatomy.ts';
 import {addWeaponPixelMark,addWeaponPixelMarkPairBatched} from './weapon-pixel-detail.ts';

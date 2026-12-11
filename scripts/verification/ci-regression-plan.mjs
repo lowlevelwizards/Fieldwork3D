@@ -139,6 +139,22 @@ function userFiles(args){
  for(let j=i+1;j<args.length&&!args[j].startsWith('--');j++)files.push(args[j]);
  return files;
 }
+/** Same selected-then-broad sequence as the former CI loops, with one plan. */
+export function regressionCommands(plan,total){
+ const commands=[];
+ for(let i=1;i<=total;i++){
+  const args=['--shard='+i+'/'+total],files=shardTestPaths(plan.tests,args);
+  if(files.length)commands.push({kind:'selected',files});
+ }
+ if(plan.runBroadCritical)for(let i=1;i<=total;i++)commands.push({kind:'broad',args:['--shard='+i+'/'+total]});
+ return commands;
+}
+function executeRegressionCommand(command){
+ const args=command.kind==='selected'?['--experimental-strip-types','--test','--test-concurrency=1',...command.files]:['scripts/verification/breach-critical-suite.mjs',...command.args];
+ console.log('CI regression '+command.kind,command.kind==='selected'?command.files.length+' files':command.args.join(' '));
+ const result=spawnSync(process.execPath,args,{stdio:'inherit',env:process.env});
+ if(result.error)throw result.error;if(result.status!==0)process.exit(result.status??1);
+}
 function main(){
  const args=process.argv.slice(2);
  if(args.includes('--check')){
@@ -154,23 +170,16 @@ function main(){
   if(plan.runBroadCritical)console.log('scripts/verification/breach-critical-suite.mjs');
   return;
  }
+ const all=args.find(arg=>arg.startsWith('--all-shards='));
+ if(all){
+  const total=Number(all.split('=')[1]);if(!Number.isInteger(total)||total<1||total>32||args.some(a=>a.startsWith('--shard=')||a==='--broad-only'))throw Error('Invalid --all-shards=N');
+  for(const shard of regressionCommands(plan,total))executeRegressionCommand(shard);
+  return;
+ }
  const shardArgs=args.filter(arg=>arg.startsWith('--shard='));
  const broadOnly=args.includes('--broad-only');
  const selected=shardTestPaths(plan.tests,args);
- if(!broadOnly&&selected.length){
-  console.log('A1 bounded CI regression shard',selected.length,'files');
-  const result=spawnSync(process.execPath,['--experimental-strip-types',
-   '--test','--test-concurrency=1',...selected],{stdio:'inherit',env:process.env});
-  if(result.error)throw result.error;
-  if(result.status!==0)process.exit(result.status??1);
- }
- if(plan.runBroadCritical&&(broadOnly||shardArgs.length===0)){
-  const critical=spawnSync(process.execPath,
-   ['scripts/verification/breach-critical-suite.mjs',...shardArgs],
-   {stdio:'inherit',env:process.env});
-  if(critical.error)throw critical.error;
-  process.exit(critical.status??1);
- }
-
+ if(!broadOnly&&selected.length)executeRegressionCommand({kind:'selected',files:selected});
+ if(plan.runBroadCritical&&(broadOnly||shardArgs.length===0))executeRegressionCommand({kind:'broad',args:shardArgs});
 }
 if(process.argv[1]&&new URL(import.meta.url).pathname===process.argv[1])main();
