@@ -47,7 +47,7 @@ export function assembleSession(index=0,siteSeed?:number,
   const loadedSite=prebuiltSite??(siteSeed===undefined?undefined:
     generateSite(siteSeed>>>0,scale,undefined,
       {...encounterContext,mission:missionOverride??encounterContext.mission},
-      {archetype:encounterContext.archetype,electricalInfrastructure:encounterContext.electricalInfrastructure}));
+      {archetype:encounterContext.archetype}));
   // Normalize archived or authored sites once at session creation. No
   // extra work in collision, rendering or the 60 Hz simulation loop.
   const site=loadedSite?withSitePropIds(loadedSite):undefined;

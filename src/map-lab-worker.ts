@@ -36,7 +36,7 @@ scope.onmessage=({data:req})=>{
           phase==='furnishing'?'Placing fixtures and materials':
           'Checking navigability and completeness',
           'Layout candidate '+(attempt+1)+' / 6 · '+scale);
-      },{}, {electricalInfrastructure:req.electricalInfrastructure===true});
+      },{});
       const generationMs=Math.round(performance.now()-generationStart);
       progress(69,'Validating generated site',
         site.rooms.length+' rooms · '+site.doors.length+' doors');

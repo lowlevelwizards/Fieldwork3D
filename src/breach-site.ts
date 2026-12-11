@@ -154,7 +154,9 @@ export function generateSite(seed:number,scale:SiteScale='standard',
   industrialDesign?:boolean;
   /** False retains SD7 furnishing. */
   wholeZoneFurnishing?:boolean;
-  specializedInstallations?:boolean;electricalInfrastructure?:boolean}={}):Site{
+  specializedInstallations?:boolean;
+  /** Internal historical-parity control only; all newly generated operations use EIC. */
+  electricalInfrastructure?:boolean}={}):Site{
  const kind=generationOptions.archetype??
    (['house','townhouse','apartment','retail','office',
   'garage','warehouse','restaurant','motel','utility','clinic'] as const)
@@ -197,7 +199,7 @@ export function generateSite(seed:number,scale:SiteScale='standard',
  const prepared=new WeakMap<Site,Site>();
  const finish=(site:Site)=>prepared.get(site)??withSitePropIds(useStreet?
    attachStreetInfrastructure(site,generationOptions.vehiclePlacement!==false):generationOptions.vehiclePlacement!==false?attachPlannedVehicles(site):site);
- const finishElectrical=(site:Site)=>{const built=finish(site);return generationOptions.electricalInfrastructure===true?attachElectricalHardware(built):built;};
+ const finishElectrical=(site:Site)=>{const built=finish(site);return generationOptions.electricalInfrastructure!==false?attachElectricalHardware(built):built;};
  for(let attempt=0;attempt<6;attempt++){
   // One optional alternate after the first navigable map; do not multiply
   // full scene generation on every mobile load.

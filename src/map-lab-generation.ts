@@ -14,7 +14,6 @@ export function resolveLabScale(choice:LabScale,seed:number):SiteScale{
 }
 export type GeneratorRequest={
   id:number;seed:number;archetype:BuildingArchetype;scale:LabScale;
-  electricalInfrastructure?:boolean;
 };
 export type GeneratorTiming={generationMs:number;auditMs:number;workerMs:number};
 export type GeneratorResponse=

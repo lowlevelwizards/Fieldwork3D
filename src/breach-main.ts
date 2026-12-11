@@ -224,7 +224,7 @@ function applyCampaignSkills(session:Session):void{
 // restart/favorite restoration, and replay presentation sessions.
 const missionController=new BreachMissionController({
   preferences:()=>({
-    legacyStudy,civilianPreview,requestedCondition,electricalPreview:bootConfig.electricalPreview,
+    legacyStudy,civilianPreview,requestedCondition,
     selectedIntelMode,requestedSiteScale,selectedLightingMode,
     mode:appFlow.mode,
     deploymentSize:appFlow.mode==='mission'?campaign?.squadIds.length:undefined
