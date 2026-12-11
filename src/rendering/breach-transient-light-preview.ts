@@ -62,10 +62,15 @@ export class TransientLightPreview{
    const light=this[channel];if(light.intensity<=0)continue;
    const source=this.source,profile=TRANSIENT_LIGHT_PROFILES[channel];
    source.x=light.position.x;source.y=light.position.z;
-   const key=geometryKey===undefined?'':JSON.stringify([geometryKey,source.x,source.y,profile.range]);
-   const cached=this.confined.get(channel);
-   const distance=key&&cached?.key===key?cached.range:safeTransientLightRange(world,doors,source,profile.range,coveringSegments);
-   if(key)this.confined.set(channel,{key,range:distance});
+   // A modern receiver uses only the polar mask, so the native sphere's
+   // conservative radius is irrelevant. Avoid a second broadphase query.
+   let distance=profile.range;
+   if(!shaderOnly){
+    const key=geometryKey===undefined?'':JSON.stringify([geometryKey,source.x,source.y,profile.range]);
+    const cached=this.confined.get(channel);
+    distance=key&&cached?.key===key?cached.range:safeTransientLightRange(world,doors,source,profile.range,coveringSegments);
+    if(key)this.confined.set(channel,{key,range:distance});
+   }
    this.receiver?.offer(channel==='muzzle'?0:1,world,doors,source,
     light.position.y,profile.range,distance,light.intensity/profile.peak,coveringSegments,geometryKey);
    light.distance=Math.max(.001,distance);
