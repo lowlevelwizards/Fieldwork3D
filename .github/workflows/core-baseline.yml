@@ -28,7 +28,7 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - name: CORE census and catalog tests
-        run: node --experimental-strip-types --test tests/core-architecture-census.test.mjs tests/core-benchmark-catalog.test.mjs tests/core-point-copy.test.mjs tests/core-owner-subtraction.test.mjs tests/core-physical-parity.test.mjs
+        run: node --experimental-strip-types --test tests/core-architecture-census.test.mjs tests/core-benchmark-catalog.test.mjs tests/core-point-copy.test.mjs tests/core-owner-subtraction.test.mjs tests/core-physical-parity.test.mjs tests/performance-p7-gallery-noop.test.mjs
       - name: Exact-head production typecheck and build
         run: npm run build
       - name: Architecture census and host benchmark evidence
@@ -51,6 +51,12 @@ jobs:
           node scripts/verification/core-benchmark-catalog.mjs "$PROFILE" "$candidate" artifacts/core-a/candidate || candidate_status=$?
           test "$base_status" -eq 0 && test "$candidate_status" -eq 0
           node scripts/verification/core-benchmark-catalog.mjs compare artifacts/core-a/base artifacts/core-a/candidate
+          # Compare every existing cold rig fingerprint against actual current main.
+          rig=scripts/verification/e6-7-cold-rig-bench.mjs
+          cmp "$base/$rig" "$candidate/$rig"
+          (cd "$base" && node --experimental-strip-types "$rig" --out "$candidate/artifacts/core-a/base-rig.json")
+          node --experimental-strip-types "$rig" --out artifacts/core-a/candidate-rig.json
+          node -e 'const a=require("node:assert/strict"),fs=require("node:fs"),b=JSON.parse(fs.readFileSync(process.argv[1])),c=JSON.parse(fs.readFileSync(process.argv[2]));for(const key of ["schema","batch","roundCount","appearance","nonFootwear","nonEquipmentArt"])a.deepEqual(c[key],b[key],key);console.log("CORE current-base full cold rig geometry parity")' artifacts/core-a/base-rig.json artifacts/core-a/candidate-rig.json
           node scripts/verification/core-physical-parity.mjs "$base" "$candidate" artifacts/core-a/physical
       - uses: actions/upload-artifact@v4
         if: always()
@@ -59,3 +65,6 @@ jobs:
           path: artifacts/core-a/
           if-no-files-found: warn
 
+
+  browser:
+    uses: ./.github/workflows/closeout-stage6-browser.yml

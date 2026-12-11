@@ -9,7 +9,7 @@ test('same-slot reselect preserves cards, scroll and async thumbnail generation'
  const show=src.slice(src.indexOf(' const show=(slot:LoadoutSlot)=>{'));
  assert.ok(show.indexOf('if(renderedSlot===slot)return')>=0);
  for(const expensive of ['thumbnailGeneration++','observer?.disconnect()',
-  'rail.replaceChildren()','choices=equipmentChoices(slot)']){
+  'rail.replaceChildren()','const projected=equipmentChoices(slot)','const allChoices=projected.filter','choices=removal?allChoices.filter']){
   const pos=show.indexOf(expensive);
   assert.ok(pos>show.indexOf('if(renderedSlot===slot)return'),
    expensive+' must be skipped by a same-category tap');
@@ -19,8 +19,10 @@ test('same-slot reselect preserves cards, scroll and async thumbnail generation'
 test('different-category selections and first display still render full choices',()=>{
  assert.match(src,/let renderedSlot:LoadoutSlot\|null=null/);
  assert.match(src,/renderedSlot=slot;\s*active=slot;root\.dataset\.slot=slot/);
- assert.match(src,/choices=equipmentChoices\(slot\)/);
- assert.match(src,/const selected=choices\.find/);
+ assert.match(src,/const projected=equipmentChoices\(slot\)/);
+ assert.match(src,/const allChoices=projected\.filter\(c=>c\.availability!=='future'\)/);
+ assert.match(src,/choices=removal\?allChoices\.filter\(c=>c!==removal\):allChoices/);
+ assert.match(src,/const selected=removal\?\.equipped\?removal:choices\.find/);
  assert.match(src,/if\(selected\)selectChoice\(selected,false\)/);
 });
 
