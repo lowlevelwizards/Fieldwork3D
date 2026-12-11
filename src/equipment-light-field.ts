@@ -10,6 +10,15 @@ export type IlluminationSource={
  id:string;p:Pt;range:number;intensity:number;
  heading?:number;halfAngle?:number;enabled?:boolean;profile?:LightProfile;
 };
+export const FULL_LIGHT_LEVEL=.67;
+export const NVG_SIGNAL_LEVEL=.08;
+export const MATERIAL_FULL_LIGHT=.62;
+export const MATERIAL_DARK_FLOOR=.035;
+/** Visual response only; never a recognition or disclosure permit. */
+export function materialLightGain(level:number):number{
+ const t=clamp(level/MATERIAL_FULL_LIGHT);
+ return MATERIAL_DARK_FLOOR+(1-MATERIAL_DARK_FLOOR)*(.38*t+.62*t*t*(3-2*t));
+}
 const clamp=(n:number)=>Math.max(0,Math.min(1,n));
 const headingDifference=(a:number,b:number)=>
  Math.atan2(Math.sin(a-b),Math.cos(a-b));
