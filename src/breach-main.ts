@@ -904,8 +904,9 @@ function updateHud(){
  * separately observes actual GO completions without a scheduled HUD update.
  */
 function refreshTacticalUi():void{
- wakeTacticalRuntime();observeSessionLifecycle();
+ observeSessionLifecycle();
  updateHud();
+ wakeTacticalRuntime();
 }
 function rect(x:number,y:number,w:number,h:number,color:string){
   draw.fillStyle=color;draw.fillRect(x,y,w,h);
