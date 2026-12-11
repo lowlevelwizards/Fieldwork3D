@@ -15,7 +15,7 @@ export function medicalStatusMarker(a:TeamActor):{label:string;color:string;rema
  const status=captureVitalStatus(a);
  if(status!=='conscious'&&status!=='critical')return null;
  if(bleedingRate(a.medical)>0)return {label:status==='critical'?'CRITICAL':'BLEEDING',
-  color:status==='critical'?'#db786c':'#d7ab70',remaining:Math.max(0,Math.min(1,1-a.medical.bloodLoss/FATAL_BLOOD_LOSS))};
+  color:status==='critical'?'#db786c':a.side==='blue'?'#e98c7d':'#d7ab70',remaining:Math.max(0,Math.min(1,1-a.medical.bloodLoss/FATAL_BLOOD_LOSS))};
  return null;
 }
 /** Live, disclosed HUD only. No extra medical simulation or replay inference. */
@@ -47,14 +47,17 @@ export function drawTacticalPersonStatus(ctx:CanvasRenderingContext2D,s:Session,
   // the patient selection and medic-to-patient link, without a second bar.
   ctx.restore();
  }
- function badge(p:Pt,height:number,m:{label:string;color:string;remaining?:number},opacity:number,chosen:boolean){
-  ctx.save();ctx.globalAlpha*=chosen?1:.36+opacity*.42;
+ function badge(p:Pt,height:number,m:{label:string;color:string;remaining?:number},opacity:number,chosen:boolean,friendly=false){
+  ctx.save();ctx.globalAlpha*=chosen||friendly?1:.36+opacity*.42;
   const v=project(p,height),x=v.x+17,y=v.y-23;
-  if(!chosen){ctx.beginPath();ctx.arc(x,y,2.5+opacity*1.8,0,Math.PI*2);ctx.fillStyle=m.color;ctx.fill();ctx.restore();return;}
+  if(!chosen&&!friendly){ctx.beginPath();ctx.arc(x,y,2.5+opacity*1.8,0,Math.PI*2);ctx.fillStyle=m.color;ctx.fill();ctx.restore();return;}
   ctx.beginPath();ctx.arc(x,y,11,0,Math.PI*2);ctx.fillStyle='#202627';ctx.fill();
   ctx.lineWidth=2.5;ctx.strokeStyle='#606367';ctx.stroke();
   ctx.beginPath();ctx.arc(x,y,11,-Math.PI/2,-Math.PI/2+Math.PI*2*(m.remaining??1));ctx.strokeStyle=m.color;ctx.stroke();
-  ctx.fillStyle=m.color;ctx.fillRect(x-5,y-1.5,10,3);ctx.fillRect(x-1.5,y-5,3,10);
+  ctx.fillStyle=m.color;
+  if(friendly&&m.label==='BLEEDING'){
+   ctx.beginPath();ctx.moveTo(x,y-7);ctx.bezierCurveTo(x-2,y-2,x-6,y+1,x-6,y+4);ctx.bezierCurveTo(x-6,y+11,x+6,y+11,x+6,y+4);ctx.bezierCurveTo(x+6,y+1,x+2,y-2,x,y-7);ctx.closePath();ctx.fill();
+  }else{ctx.fillRect(x-5,y-1.5,10,3);ctx.fillRect(x-1.5,y-5,3,10);}
   ctx.font='bold 9px sans-serif';ctx.textAlign='center';ctx.textBaseline='bottom';
   ctx.lineWidth=3;ctx.strokeStyle='#202627';ctx.strokeText(m.label,x,y-14);
   ctx.fillText(m.label,x,y-14);
@@ -66,8 +69,9 @@ export function drawTacticalPersonStatus(ctx:CanvasRenderingContext2D,s:Session,
   if(!presentActor(s,a,false,null))continue;
   const height=plan2d?0:a.health>0?24:4;
   if(chosen){selection(a.p,height);treatment(a.p,height,a.id);}
-  const opacity=marker?proximity(a.p):0;
-  if(marker)badge(a.p,height,marker,opacity,chosen);
+  const friendly=a.side==='blue';
+  const opacity=marker&&!friendly?proximity(a.p):0;
+  if(marker)badge(a.p,height,marker,opacity,chosen,friendly);
  }
  for(const c of s.civilians){
   const chosen=targetId===c.id||activeTreatments.has(c.id);
