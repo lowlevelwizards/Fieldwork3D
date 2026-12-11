@@ -9,7 +9,8 @@ import {resolvedStaticLighting} from '../src/equipment-lighting-program-cache.ts
 import {daylightSources,windowLightTransmission,connectedRoomAmbient} from '../src/equipment-room-daylight.ts';
 import {localIlluminationField,actorLightingLevels} from '../src/equipment-sight-lighting.ts';
 import {lightRadialGain,materialLightGain,illuminationAt} from '../src/equipment-light-field.ts';
-import {LocalIlluminationReceiver,enableLocalIlluminationMaterial} from '../src/rendering/breach-local-illumination.ts';
+import {initialEquipmentLoadout} from '../src/equipment-loadouts.ts';
+import {LocalIlluminationReceiver,enableLocalIlluminationMaterial,LOCAL_LIGHT_GRID} from '../src/rendering/breach-local-illumination.ts';
 const p=(x,y)=>({x,y}),wall=(x1,y1,x2,y2)=>({a:p(x1,y1),b:p(x2,y2)});
 const room=(id,x)=>({id,x,y:80,w:160,h:160,kind:'room',tone:1,purpose:'living'});
 const door={id:'AB',...wall(240,135,240,185),open:false,openFraction:0,openedAt:-1,kind:'hinged',hinge:'a',style:'wood'};
@@ -133,4 +134,47 @@ test('LEP1 existing open boundaries carry at most two bounces and never modify k
   assert.equal(levels.get('a'),.55);
   assert.deepEqual([s.seenGround.size,s.intel.rooms.size,s.seconds,s.objectRevision],knowledge);
  }finally{activateSite(null);}
+});
+
+test('LEP E dynamic coverage is byte-identical to the full scan, independent per channel and clears removed lights',()=>{
+ const s=session(),receiver=new LocalIlluminationReceiver({});
+ try{
+  for(const a of s.operators)a.weaponLightOn=false;
+  const [white,ir]=s.operators;
+  const fit=(a,utility)=>{
+   a.equipment=initialEquipmentLoadout(a.weapon);
+   a.equipment.slots.utility=utility;a.weaponConfiguration=undefined;
+   a.weaponLightOn=true;a.health=4;
+  };
+  fit(white,'utility-light');fit(ir,'utility-ir');
+  white.p={x:110,y:120};white.heading=0;ir.p={x:320,y:150};ir.heading=0;
+  const check=()=>{
+   receiver.update(s);
+   const f=localIlluminationField(s),bytes=receiver.texture.image.data,b=s.site.bounds,n=LOCAL_LIGHT_GRID;
+   for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const p={x:b.minX+(x+.5)*(b.maxX-b.minX)/n,y:b.minY+(y+.5)*(b.maxY-b.minY)/n};
+    const i=(y*n+x)*4;
+    assert.equal(bytes[i],Math.round(Math.min(1,Math.max(0,Math.fround(f.sampleStatic(p))+f.samplePortable(p)))*255),'visible '+i);
+    assert.equal(bytes[i+1],Math.round(Math.min(1,Math.max(0,f.sampleInfrared(p)))*255),'IR '+i);
+   }
+  };
+  check();const before={...receiver.work};
+  assert.ok(before.visibleSamples>0&&before.visibleSamples<LOCAL_LIGHT_GRID**2);
+  assert.ok(before.infraredSamples>0&&before.infraredSamples<LOCAL_LIGHT_GRID**2);
+  s.seconds+=.25;check();assert.deepEqual(receiver.work,before);
+  white.p.x+=35;s.seconds+=.25;check();
+  assert.equal(receiver.work.infraredSamples,before.infraredSamples);
+  assert.equal(receiver.work.staticSamples,before.staticSamples);
+  assert.ok(receiver.work.visibleSamples>before.visibleSamples);
+  ir.heading=Math.PI;s.seconds+=.25;const v=receiver.work.visibleSamples;check();
+  assert.equal(receiver.work.visibleSamples,v);
+  white.weaponLightOn=false;ir.weaponLightOn=false;s.seconds+=.25;check();
+  assert.ok(receiver.texture.image.data.every((v,i)=>i%4!==1||v===0));
+  const off={...receiver.work};s.seconds+=.25;check();assert.deepEqual(receiver.work,off);
+  white.weaponLightOn=true;white.p={x:-1000,y:-1000};s.seconds+=.25;check();
+  assert.equal(receiver.work.visibleSamples,off.visibleSamples);
+  white.p={x:210,y:160};s.doors[0].open=true;s.doors[0].openFraction=1;advance(s);check();
+  assert.ok(receiver.work.staticSamples>before.staticSamples);
+  receiver.reset();check();
+ }finally{receiver.dispose();activateSite(null);}
 });
