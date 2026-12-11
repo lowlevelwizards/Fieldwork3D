@@ -28,7 +28,6 @@ import {
 export type MissionPreferences={
   legacyStudy:boolean;
   civilianPreview:boolean;
-  electricalPreview?:boolean;
   requestedCondition:number|null;
   selectedIntelMode:IntelMode;
   requestedSiteScale:SiteScale;
@@ -106,7 +105,7 @@ export class BreachMissionController{
       request.missionOverride,request.prebuiltSite,
       {risk:request.risk,enableCivilians:prefs.civilianPreview,
        enableIncidentIntent:true,incidentId:request.incidentId,
-       archetype:request.archetype,electricalInfrastructure:prefs.mode==='quick'&&prefs.electricalPreview,forceContext:request.forceContext,strictIncident:!!request.incidentId,
+       archetype:request.archetype,forceContext:request.forceContext,strictIncident:!!request.incidentId,
        campaignPressure:request.campaignPressure,hostileLimit:request.hostileLimit,careerBand:request.careerBand},request.restartStart?.squad.length??(prefs.mode==='mission'?prefs.deploymentSize:undefined));
     setSessionLightingMode(session,request.trainingLighting??
       request.restartStart?.lightingMode??prefs.selectedLightingMode);

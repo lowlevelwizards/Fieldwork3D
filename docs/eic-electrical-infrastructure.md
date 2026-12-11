@@ -29,3 +29,7 @@ Initial candidate 2840b486 had six failed workflows: ST exact legacy layout, C11
 
 ### Outstanding acceptance and design limits
 The 32-source budget can still omit normal lighting in sufficiently large maps; census reports the omissions and the generator removes unbound switch artwork. A complete logical fixture census independent from selected emitter budget is required before enabling all maps. Generator/backup-specific asset and scenario variation, exterior decorative hardware parity, power-state UI review, runtime replay and physical interaction validation remain to be witnessed. The opt-in pilot is not a production-ready rollout.
+
+
+## Default rollout
+New procedural sites in all play modes and Map Lab now use the versioned electrical layout without query flags. Only an internal generator control remains for historical A/B comparisons. Authored training and serialized existing sites keep their recorded layout; restarting or replaying a saved site does not rewrite it. Default rollout requested explicitly; exact-head verification is still required.

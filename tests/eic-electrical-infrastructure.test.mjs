@@ -35,8 +35,8 @@ test('EIC: all archetypes at three scales preserve geometry, stable hardware and
   }
  }
 });
-test('EIC: generated final site owns opt-in layout and old generation remains unversioned',()=>{
- const a=generateSite(42,'small',undefined,{}, {archetype:'house',vehiclePlacement:false,electricalInfrastructure:true});
+test('EIC: generated final site owns default layout and historical comparison remains unversioned',()=>{
+ const a=generateSite(42,'small',undefined,{}, {archetype:'house',vehiclePlacement:false});
  assert.equal(a.electricalLayout,1);
  assert.ok(a.wallDetails.some(d=>d.kind==='light-switch'));
  assert.ok(a.wallDetails.some(d=>d.kind==='breaker-panel'));
@@ -44,6 +44,10 @@ test('EIC: generated final site owns opt-in layout and old generation remains un
  assert.equal(b.electricalLayout,undefined);
  assert.deepEqual(a.walls,b.walls);
  assert.deepEqual(a.cover,b.cover);
+ assert.deepEqual(a.rooms,b.rooms);
+ assert.deepEqual(a.doors.map(({powerCircuit,...door})=>door),b.doors);
+ assert.deepEqual(a.encounter,b.encounter);
+ assert.deepEqual(attachElectricalHardware(b),a);
 });
 test('EIC: emergency and public light states are not ordinary room switch states',()=>{
  const site=attachElectricalHardware({...compileArchitecturalSite('clinic',42,'medium'),archetype:'clinic'});
