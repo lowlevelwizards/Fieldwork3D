@@ -16,7 +16,7 @@ export const CRITICAL_ACTOR_FIELDS=[
   'lastNavRepairAt','routeGoalKey','lastNoiseExaminedAt',
   'contact','heard','waitRemaining','actionTimer','blockedTime',
   'yieldTarget','yieldFor','yieldUntil','firePolicy','focusTargetId',
-  'lastFireRepositionAt','encounterActivity','encounterRoutine'
+  'lastFireRepositionAt','encounterActivity','encounterRoutine','challengeEpisode','lastChallengeAt'
 ] as const;
 export const EXTERNAL_RUNTIME_DEPENDENCIES=[
   'session AI work scheduler (WeakMap)',
