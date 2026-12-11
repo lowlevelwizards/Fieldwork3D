@@ -165,7 +165,7 @@ import {armedPrecontactStyle} from './breach-idle-life.ts';
 import {hostilePhysicalityAt} from './breach-hostile-physicality.ts';
 import {WEAPONS} from './breach-combat.ts';
 import {IMPACT_MARK_LIMIT,impactProfile} from './breach-effects.ts';
-import {TransientLightPreview} from './rendering/breach-transient-light-preview.ts';
+import {TransientLightPreview,transientVisualScale} from './rendering/breach-transient-light-preview.ts';
 import {createMuzzleFlashGeometry,muzzleFlashAspect} from './rendering/breach-muzzle-flash-art.ts';
 import {DustPuffBatch,puffCount,samplePuff,type PuffSample} from './rendering/breach-dust-puffs.ts';
 import type {PuffKind} from './breach-atmosphere-evidence.ts';
@@ -2863,10 +2863,11 @@ export class TacticalScene3D{
       const flashCue=muzzleFlashCue(flashWeapon,
         firing?.age??Infinity,flashAttachment);
       object.flash.visible=flashCue.active&&actor.health>0;
+      if(flashCue.active)this.muzzleFlashMaterial.opacity=this.reducedFlashMedia.matches?.32:.94;
       if(this.transientLights&&!personalDisclosure&&visible&&object.flash.visible&&firing&&
         (omniscient||this.presentationSight.query(s,'effect','muzzle-light:'+firing.id,firing.start)))
         this.transientLights.offer('muzzle',firing.id,firing.start.x,firing.muzzleHeight??15,
-          firing.start.y,firing.age,flashCue.lightStrength*(this.reducedFlashMedia.matches?.25:1));
+          firing.start.y,firing.age,flashCue.lightStrength*transientVisualScale(undefined,this.reducedFlashMedia.matches));
       const gunTip=actor.weaponConfiguration?
        resolveWeaponAssembly(actor.weaponConfiguration):null;
       object.flash.position.x=gunTip?.muzzleX??19.5;
@@ -3388,7 +3389,7 @@ export class TacticalScene3D{
       for(const burst of s.flashBursts){
         if(!omniscient&&!this.presentationSight.query(s,'effect','flash-light:'+burst.id,burst.p))continue;
         this.transientLights.offer('flash',burst.id,burst.p.x,13,burst.p.y,burst.age,
-          (burst.utilityItem==='frag'?.52:1)*(this.reducedFlashMedia.matches?.25:1));
+          transientVisualScale(burst.utilityItem,this.reducedFlashMedia.matches));
       }
     if(this.transientLights&&(this.transientLights.muzzle.intensity>0||this.transientLights.flash.intensity>0)){
       const world=sessionWorldGeometry(s),coverings=windowCoveringTransientSegments(s);
