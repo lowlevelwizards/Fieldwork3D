@@ -59,7 +59,9 @@ export class LocalIlluminationReceiver{
  readonly optic={value:0};
  private field:LocalIlluminationField|null=null;
  private lastKey='';
- constructor(private readonly renderer:THREE.WebGLRenderer){
+ private readonly renderer:THREE.WebGLRenderer;
+ constructor(renderer:THREE.WebGLRenderer){
+  this.renderer=renderer;
   this.texture.name='CIR shared local illumination';
   this.texture.minFilter=this.texture.magFilter=THREE.NearestFilter;
   this.texture.generateMipmaps=false;this.texture.needsUpdate=true;
