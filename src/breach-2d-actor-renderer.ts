@@ -4,6 +4,7 @@ import {informationVisible} from './breach-information.ts';
 /** Floor Plan operators, civilians, execution warnings and effects.
  * Uses the supplied observation/selection state; never updates game truth.
  */
+import {roomAwareLighting} from './equipment-room-daylight.ts';
 import {smokeRegionRadius} from './breach-utility-smoke.ts';
 import {W,H,type Pt} from './breach-core.ts';
 import {type Session,type TeamActor,enemies,lastKnown,isSeen,liveVisibility} from './breach-game.ts';
@@ -433,8 +434,10 @@ function contacts(){
   }
   for(const b of state.flashBursts){
     if(!effectVisible(b.p))continue;
-    draw.globalAlpha=Math.max(0,1-b.age/.7)*.85;
-    circle(b.p.x,b.p.y,13+48*b.age,b.utilityItem==='frag'?'#d39b70':'#f6edcc');
+    const reduced=typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+    draw.globalAlpha=Math.max(0,1-b.age/.7)*(reduced?.28:.85);
+    // The modern confined floor-light fan owns the broad illumination.
+    circle(b.p.x,b.p.y,roomAwareLighting(state)?Math.min(8,4+8*b.age):13+48*b.age,b.utilityItem==='frag'?'#d39b70':'#f6edcc');
     draw.globalAlpha=1;
   }
   for(const shot of state.shots){
