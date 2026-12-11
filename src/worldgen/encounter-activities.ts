@@ -4,6 +4,7 @@ import type {EncounterActorSpec,EncounterPremise,EncounterActivity,EncounterRead
 import {encounterRng} from './encounter-rng.ts';
 import {roomContainsPoint,roomBoundarySegments} from './room-footprint.ts';
 import {pointToSegment} from '../breach-core.ts';
+import {isInspectableFixture} from '../breach-ai-contextual-observation.ts';
 const dist=(a:{x:number;y:number},b:{x:number;y:number})=>Math.hypot(a.x-b.x,a.y-b.y);
 const facing=(from:{x:number;y:number},to:{x:number;y:number},fallback:number)=>
  dist(from,to)>8?Math.atan2(to.y-from.y,to.x-from.x):fallback;
@@ -67,9 +68,7 @@ export function assignEncounterActivities(site:Site,actors:EncounterActorSpec[],
    if(near){
     heading=facing(p,near,heading);
     if(readiness==='relaxed'&&
-      ['shelf','rack','gondola-shelf','bookcase','filing-cabinet',
-       'storage-shelf','display-rack','control-panel','workbench',
-       'packing-station','tool-chest'].includes(near.fixture??'')&&
+      isInspectableFixture(near.fixture)&&
       rng()<.55)activity='inspecting';
    }
   }

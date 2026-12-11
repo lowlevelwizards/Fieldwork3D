@@ -10,8 +10,9 @@ import {initialWardrobe,setWardrobeStyle,type WardrobeOptions}
 import {initialFieldInventory} from './equipment-field-inventory.ts';
 import {selectWardrobeItem} from './operator-wardrobe-unified.ts';
 import {setWardrobeFabricSolid,resolvedWardrobe,matchWardrobeUniformCamo,type WardrobeSlot} from './operator-wardrobe-data.ts';
-import {ENEMY_OUTFIT_PROFILES,outfitPick,outfitRoll} from './breach-enemy-outfit-profiles.ts';
+import {ENEMY_OUTFIT_PROFILES,outfitPick,outfitRoll,enemySlingForProfile} from './breach-enemy-outfit-profiles.ts';
 import type {AiGroupKind} from './breach-ai-group-profiles.ts';
+import {setWeaponAttachment} from './equipment-weapon-assemblies.ts';
 import {initialArmorIntegrity} from './equipment-armor.ts';
 
 type ArchetypeKit={preset:string;armor:'armor-none'|'armor-soft'|'armor-carrier';
@@ -44,8 +45,8 @@ const KITS:Readonly<Record<EncounterRole,ArchetypeKit>>={
   top:'bdu-shirt',trousers:'bdu-trousers'}
 };
 export function enemyKitForEncounter(spec:Pick<EncounterActorSpec,'role'|'weaponProfile'>|undefined,
- seed:number,index:number,group?:{kind:AiGroupKind;id:string}){
- if(group)return groupEnemyKit(spec,seed,index,group);
+ seed:number,index:number,group?:{kind:AiGroupKind;id:string},options:{careerAppearance?:boolean}={}){
+ if(group)return groupEnemyKit(spec,seed,index,group,options.careerAppearance===true);
  const role=spec?.role??(['sentry','occupant','patrol','lookout','reserve'] as const)[index%5];
  const base=KITS[role];
  // A prepared/security posting upgrades the *equipment*, not the AI role.
@@ -74,11 +75,12 @@ export function enemyKitForEncounter(spec:Pick<EncounterActorSpec,'role'|'weapon
 /** Group profile is the authority; role never grants a special uniform or
  * protection automatically. Identical group seed selects coherent issue. */
 function groupEnemyKit(spec:Pick<EncounterActorSpec,'role'|'weaponProfile'>|undefined,
- seed:number,index:number,group:{kind:AiGroupKind;id:string}){
+ seed:number,index:number,group:{kind:AiGroupKind;id:string},careerAppearance:boolean){
  const profile=ENEMY_OUTFIT_PROFILES[group.kind],person=group.id+'/'+index;
  const shared=profile.coherent?group.id:person;
  const pick=<T>(items:readonly T[],channel:string,key=person)=>outfitPick(items,seed,key,channel);
- const issue=issueWeaponPreset(pick(profile.weapons,'weapon',shared));
+ const issued=issueWeaponPreset(pick(profile.weapons,'weapon',shared));
+ const issue=careerAppearance?{...issued,weaponConfiguration:setWeaponAttachment(issued.weaponConfiguration,'sling',enemySlingForProfile(group.kind,seed,person))}:issued;
  let equipment=initialEquipmentLoadout(issue.weapon);
  let wardrobe=initialWardrobe();
  const headwear=pick(profile.headwear,'head',shared);

@@ -141,9 +141,15 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
       return;
     }
   }
-  if(!a.watch)a.watch=(a.encounterActivity==='inspecting'?
-    localFixtureObservation(a.p,world.cover,s.site?.rooms??[]):null)??
-    watchPoint(a.p,s.doors,world);
+  if(!a.watch){
+    const quietOccupant=s.site?.encounter?.careerBand!==undefined&&a.encounterRole==='occupant'&&
+      !a.contacted&&!a.contact&&a.alert==='idle'&&
+      (a.encounterActivity==='idle'||a.encounterActivity==='inspecting');
+    a.watch=(a.encounterActivity==='inspecting'?
+      localFixtureObservation(a.p,world.cover,s.site?.rooms??[]):null)??
+      (quietOccupant?{x:a.p.x+Math.cos(a.heading)*30,y:a.p.y+Math.sin(a.heading)*30}:
+        watchPoint(a.p,s.doors,world));
+  }
   const visible=scanEnemyVisualEvidence(s,a,dt,inSight);
   // A guard on the other side of a window can have confirmed sight but
   // an unusable short-stock muzzle. Try the same small backstep available
@@ -514,7 +520,11 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
       if(a.encounterActivity==='inspecting'){
         const fixture=localFixtureObservation(a.p,world.cover,s.site?.rooms??[]);
         if(fixture)a.watch=fixture;
+        else if(s.site?.encounter?.careerBand!==undefined&&a.encounterRole==='occupant')a.watch=null;
         if(a.watch)rotate(a,angle(a.p,a.watch),dt,s);
+      }else if(s.site?.encounter?.careerBand!==undefined&&a.encounterRole==='occupant'&&a.encounterActivity==='idle'){
+        // No stale observation point back at the original spawn.
+        a.watch={x:a.p.x+Math.cos(a.heading)*30,y:a.p.y+Math.sin(a.heading)*30};
       }
       a.routineIndex=visit+1;
       const dwell=a.encounterGroupId?contextualRoutineDwell:routineDwellSeconds;
