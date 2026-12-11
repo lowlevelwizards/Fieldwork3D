@@ -228,12 +228,12 @@ export function equipRosterGear(roster:RosterState,id:string,slot:LoadoutSlot,
  if(carryMode==='unified'){
   const q=quoteUnifiedPreparation(member,{kind:'gear',slot,id:itemId});
   if(!q.ok)return roster;
-  return {...roster,members:roster.members.map(m=>m.id===id?{...m,loadout:q.kit,magazines:q.magazines,wardrobe:wardrobeAfterIssuedGearChange(m.wardrobe,m.loadout,q.kit)}:m)};
+  return {...roster,members:roster.members.map(m=>m.id===id?{...m,loadout:q.kit,magazines:q.magazines,wardrobe:wardrobeAfterIssuedGearChange(m.wardrobe,m.loadout,q.kit)??m.wardrobe}:m)};
  }
  const next=setEquipmentChoice(member.loadout,slot,itemId);
  if(next===member.loadout)return roster;
  return {...roster,members:roster.members.map(m=>m.id===id?
-  {...m,loadout:next,magazines:stageMagazines(m.magazines,next),wardrobe:wardrobeAfterIssuedGearChange(m.wardrobe,m.loadout,next)}:m)};
+  {...m,loadout:next,magazines:stageMagazines(m.magazines,next),wardrobe:wardrobeAfterIssuedGearChange(m.wardrobe,m.loadout,next)??m.wardrobe}:m)};
 }
 /** Quick Play/Studio preparation transaction. No campaign stock is inferred. */
 export function equipRosterShield(roster:RosterState,id:string,model:ShieldModel|null,carryMode?:'unified'):RosterState{
