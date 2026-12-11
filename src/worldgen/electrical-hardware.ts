@@ -3,6 +3,7 @@
 import type {Site,Room} from '../breach-site.ts';
 import {pointToSegment,OPERATOR_RADIUS,type Pt} from '../breach-core.ts';
 import {accessibleExteriorWall,exteriorBriefedAt} from '../breach-site-footprint.ts';
+import {electricalScope} from './electrical-scope.ts';
 import {roomContainsPoint} from './room-footprint.ts';
 import type {WallDetail} from './wall-dresser.ts';
 const dist=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -52,9 +53,11 @@ export function attachElectricalHardware(site:Site):Site{
  const rooms=site.rooms.slice().sort((a,b)=>a.id.localeCompare(b.id));
  const rank=(r:Room)=>service.test(r.purpose??'')?0:r.kind==='hall'?1:privateRoom.test(r.purpose??'')?4:2;
  const panelRooms=rooms.slice().sort((a,b)=>rank(a)-rank(b)||a.id.localeCompare(b.id));
+ const placedScopes=new Set<string>();
  for(const room of panelRooms){
+  const scope=electricalScope(room);if(placedScopes.has(scope))continue;
   const m=mounts(site,room,details,16)[0];
-  if(m){details.push(detail(room,m,'breaker-panel','eic:panel:'+room.id));break;}
+  if(m){details.push(detail(room,m,'breaker-panel','eic:panel:'+room.id));placedScopes.add(scope);}
  }
  for(const room of rooms){
   const portals=[...site.doors,...(site.openings??[])].filter(d=>{
