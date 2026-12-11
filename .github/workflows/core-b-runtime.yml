@@ -7,6 +7,10 @@ on:
       - 'src/breach-runtime-activity.ts'
       - 'scripts/verification/core-b-runtime-browser.mjs'
       - 'tests/core-b-runtime-activity.test.mjs'
+      - 'src/breach-presentation-frame-scope.ts'
+      - 'src/rendering/fieldwork-model-compiler.ts'
+      - 'tests/core-b-presentation-frame-scope.test.mjs'
+      - 'tests/core-b-rigid-compiler-contract.test.mjs'
       - 'scripts/verification/core-b-scene-matrix*.mjs'
       - '.github/workflows/core-b-runtime.yml'
   workflow_dispatch:
@@ -35,6 +39,7 @@ jobs:
       - name: Activity, clock, lifetime and compatibility contracts
         run: |
           node --experimental-strip-types --test tests/core-b-runtime-activity.test.mjs tests/breach-fixed-clock.test.mjs tests/breach-runtime-loop-step12.test.mjs tests/quick-play-startup-progress.test.mjs tests/performance-p2-2-idle-3d-cadence.test.mjs tests/performance-p6-runtime-listener-lifecycle.test.mjs tests/refactor-e6-13-briefing-idle.test.mjs
+          node --experimental-strip-types --test tests/core-b-presentation-frame-scope.test.mjs tests/core-b-rigid-compiler-contract.test.mjs tests/refactor-e6-20-universal-model-compiler.test.mjs tests/refactor-e6-21-owner-assembly.test.mjs tests/performance-p6-opaque-toon-compiler.test.mjs
           npm run build
       - name: Exact current-main browser evidence
         env:
