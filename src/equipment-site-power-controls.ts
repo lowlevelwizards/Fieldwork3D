@@ -34,15 +34,15 @@ export function sitePowerControls(site:Site):readonly SitePowerControl[]{
  for(const detail of details){
   if(!wallSwitch(detail.kind))continue;
   const fixtureId=fixtureByRoom.get(detail.roomId);
-  if(!fixtureId||used.has(fixtureId))continue;
+  if(!fixtureId||(!site.electricalLayout&&used.has(fixtureId)))continue;
   used.add(fixtureId);
-  controls.push({id:'switch:'+fixtureId,kind:'switch',
+  controls.push({id:site.electricalLayout?'switch:'+detail.id:'switch:'+fixtureId,kind:'switch',
    roomId:detail.roomId,p:{x:detail.x,y:detail.y},
    fixtureId,sourceDetailId:detail.id});
  }
  // Training sites and archived sites with no decorated walls need an
  // explicit, physically visible practice switch instead of a ghost action.
- if(!details.length)for(const light of lights){
+ if(!site.electricalLayout&&!details.length)for(const light of lights){
   const room=site.rooms.find(r=>r.id===light.roomId);
   if(!room)continue;
   const corner={x:room.x+Math.min(16,room.w*.14),y:room.y+Math.min(16,room.h*.14)};
@@ -51,9 +51,9 @@ export function sitePowerControls(site:Site):readonly SitePowerControl[]{
  }
  // A real breaker panel is shared by multiple labeled circuits. The
  // click context chooses the specific circuit before authoring a command.
- const panel=details.find(d=>electrical(d.kind));
+ const panel=details.find(d=>site.electricalLayout?d.kind==='breaker-panel':electrical(d.kind));
  const room=site.rooms.find(r=>r.kind==='hall')??site.rooms[0];
- if(panel||room){
+ if(panel||(!site.electricalLayout&&room)){
   const p=panel?{x:panel.x,y:panel.y}:center(room!);
   const roomId=panel?.roomId??room!.id;
   const circuits=[...MAIN_LIGHT_CIRCUITS,
