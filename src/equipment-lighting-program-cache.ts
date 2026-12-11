@@ -3,7 +3,7 @@
  * Weak session ownership prevents cross-operation or replay contamination. */
 import type {Session} from './breach-game.ts';
 import {planSiteLighting,emergencyLightPhase,type SiteLightingProgram,type LightingMode} from './equipment-site-lighting.ts';
-import {roomFixtureAmbient,daylightSources} from './equipment-room-daylight.ts';
+import {roomFixtureAmbient,daylightSources,connectedRoomAmbient,windowLightTransmission} from './equipment-room-daylight.ts';
 import {buildIlluminationBlockers} from './equipment-light-field.ts';
 import {windowCoveringSightSegments} from './breach-window-covering-optics.ts';
 import {doorYaw} from './breach-core.ts';
@@ -29,7 +29,7 @@ export function resolvedLightingProgram(s:Session):Program|null{
 
 type Geometry={
  site:NonNullable<Session['site']>;cover:Session['coverState'];windows:Session['windows'];
- revision:number;doorKey:string;blockers:ReturnType<typeof buildIlluminationBlockers>;
+ revision:number;doorKey:string;windowKey:string;blockers:ReturnType<typeof buildIlluminationBlockers>;
 };
 const geometryCache=new WeakMap<Session,Geometry>();
 /** Exact apertures, including replay interpolation: no rounding aliases.
@@ -41,15 +41,17 @@ export function lightingApertureKey(s:Session):string{
 export function resolvedLightingGeometry(s:Session,doorKey=lightingApertureKey(s)):Geometry|null{
  const site=s.site;if(!site)return null;
  const previous=geometryCache.get(s),revision=s.objectRevision;
+ const windowKey=(s.windows??[]).map(w=>w.id+':'+windowLightTransmission(w)).join('|');
  if(previous&&previous.site===site&&previous.cover===s.coverState&&previous.windows===s.windows&&
-  previous.revision===revision&&previous.doorKey===doorKey)return previous;
- const next={site,cover:s.coverState,windows:s.windows,revision,doorKey,
+  previous.revision===revision&&previous.doorKey===doorKey&&previous.windowKey===windowKey)return previous;
+ const next={site,cover:s.coverState,windows:s.windows,revision,doorKey,windowKey,
   blockers:buildIlluminationBlockers(site.walls,s.doors,s.coverState,windowCoveringSightSegments(s))};
  geometryCache.set(s,next);return next;
 }
 type StaticProjection={
  electrical:Program;geometry:Geometry;daylight:ReturnType<typeof daylightSources>;
  sources:SiteLightingProgram['sources'];key:string;roomAware:boolean;
+ roomFill:ReadonlyMap<string,number>;
 };
 const staticCache=new WeakMap<Session,StaticProjection>();
 export function resolvedStaticLighting(s:Session,doorKey?:string):StaticProjection|null{
@@ -58,10 +60,11 @@ export function resolvedStaticLighting(s:Session,doorKey?:string):StaticProjecti
  const previous=staticCache.get(s),roomAware=s.sitePower?.ambientModel==='room-aware';
  if(previous?.electrical===electrical&&previous.geometry===geometry&&previous.roomAware===roomAware)return previous;
  const {program,indirect,temperature}=electrical,daylight=daylightSources(s,program.ambient);
- const sources=[...program.sources,...daylight];
+ const sources:SiteLightingProgram['sources']=[...program.sources.map((source,i)=>roomAware?{...source,profile:program.fixtures[i]?.kind==='street'?'street' as const:'fixture' as const}:source),...daylight];
+ const roomFill=roomAware?connectedRoomAmbient(s,indirect,daylight):indirect;
  let key:string|undefined;
- const next={electrical,geometry,daylight,sources,roomAware,
+ const next={electrical,geometry,daylight,sources,roomAware,roomFill,
   get key(){return key??=JSON.stringify([program.ambient,roomAware,sources,
-   [...indirect],[...temperature],geometry.blockers]);}};
+   [...roomFill],[...temperature],geometry.blockers]);}};
  staticCache.set(s,next);return next;
 }
