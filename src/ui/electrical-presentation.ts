@@ -1,4 +1,5 @@
 /** EIC6: physical device grouping and one visibility/readiness projection. */
+import {siteLightingTopology} from '../equipment-site-lighting.ts';
 import type {Site} from '../breach-site.ts';
 import {liveVisibility,type Session,type TeamActor} from '../breach-game.ts';
 import {sitePowerControls,currentControlState,controlPosition,POWER_CONTROL_REACH,type SitePowerControl} from '../equipment-site-power-controls.ts';
@@ -18,9 +19,14 @@ export function electricalDevices(site:Site):readonly ElectricalDevice[]{
  }
  const result=[...devices.values()];deviceCache.set(site,result);return result;
 }
-export function electricalDeviceState(device:ElectricalDevice,s:Session):'on'|'off'|'mixed'{
+export function electricalDeviceState(device:ElectricalDevice,s:Session):'on'|'off'|'mixed'|'unpowered'|'failed'{
  const power=s.sitePower;if(!power)return 'off';
  let on=0;for(const c of device.controls)if(currentControlState(c,power.circuits,power.switches))on++;
+ if(s.site?.electricalLayout&&device.kind==='switch'&&on){
+  const fixtures=siteLightingTopology(s.site).filter(f=>f.id===device.controls[0].fixtureId||f.switchId===device.controls[0].fixtureId);
+  if(fixtures.length&&fixtures.every(f=>f.failed))return 'failed';
+  if(fixtures.length&&fixtures.every(f=>!power.circuits[f.mainCircuit]))return 'unpowered';
+ }
  return on===0?'off':on===device.controls.length?'on':'mixed';
 }
 export function visibleElectricalDevices(s:Session):readonly ElectricalDevice[]{
@@ -28,6 +34,7 @@ export function visibleElectricalDevices(s:Session):readonly ElectricalDevice[]{
  return electricalDevices(s.site).filter(d=>liveVisibility(s,d.p));
 }
 export function nearbyElectricalDevices(s:Session,a:TeamActor,at:Pt):readonly ElectricalDevice[]{
- return visibleElectricalDevices(s).filter(d=>controlPosition(at,d.p)<=POWER_CONTROL_REACH&&
+ if(!s.site||!s.sitePower||s.sitePower.mode!==s.lightingMode)return [];
+ return electricalDevices(s.site).filter(d=>controlPosition(at,d.p)<=POWER_CONTROL_REACH&&liveVisibility(s,d.p)&&
   !!powerContactStandpoint(s,a,at,d.controls[0])).sort((x,y)=>controlPosition(at,x.p)-controlPosition(at,y.p)||x.id.localeCompare(y.id));
 }
