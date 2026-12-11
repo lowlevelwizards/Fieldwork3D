@@ -26,7 +26,7 @@ import {lightRadialGain,materialLightGain} from './equipment-light-field.ts';
 import {roomAwareLighting,roomShadeOpacity} from './equipment-room-daylight.ts';
 import {roomBoundary} from './worldgen/room-footprint.ts';
 import {fixtureLightingVisuals,fixtureVisualColor} from './equipment-lighting-visuals.ts';
-import {sitePowerControls,currentControlState} from './equipment-site-power-controls.ts';
+import {visibleElectricalDevices,electricalDeviceState} from './ui/electrical-presentation.ts';
 import {weaponClearance} from './breach-weapon-clearance.ts';
 import {lightBeamBlockers,lightBeamFootprint,operatorLightBeam} from './equipment-weapon-light-beam.ts';
 import {sameWeaponConfiguration} from './equipment-weapon-assemblies.ts';
@@ -317,17 +317,11 @@ function architecture(){
   // Small, knowledge-gated physical electrical props; game illumination
   // remains authoritative and these marks never disclose unvisited rooms.
   if(state.site&&state.sitePower){
-    const power=state.sitePower;
-    const seenControls=visiblePowerControlIds(state);
-    const drawn=new Set<string>();
-    for(const control of sitePowerControls(state.site)){
-      if(!seenControls.has(control.id))continue;
-      const key=control.p.x+','+control.p.y;
-      if(drawn.has(key))continue;drawn.add(key);
-      const on=currentControlState(control,power.circuits,power.switches);
+    for(const control of visibleElectricalDevices(state)){
+      const on=electricalDeviceState(control,state);
       const size=control.kind==='breaker'?6:3.6;
       rect(control.p.x-size/2,control.p.y-size/2,size,size,
-        on?'#aaad86':'#62584e');
+        on==='mixed'?'#bfa06a':on==='on'?'#aaad86':'#62584e');
       if(control.kind==='breaker')
         line({x:control.p.x-2,y:control.p.y},
           {x:control.p.x+2,y:control.p.y},
