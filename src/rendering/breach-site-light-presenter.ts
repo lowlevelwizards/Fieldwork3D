@@ -124,13 +124,13 @@ export class SiteFixtureLightingPresenter{
     ()=>false);
    const size=f.kind==='fluorescent'?[16,2.0,5]:
     f.kind==='worklight'?[10,3.2,9]:
-    f.kind==='emergency'?[8,2.6,5]:f.kind==='street'?[10.5,1.05,6.6]:[10,2.2,10];
+    f.kind==='emergency'?[7,1.8,4]:f.kind==='street'?[10.5,1.05,6.6]:[8,1.4,8];
    if(f.kind!=='daylight'&&headIndex<FIXTURE_VISUAL_CAP){
     this.scratch.position.set(f.p.x,f.height??WALL_VISUAL_HEIGHT-5,f.p.y);
     this.scratch.scale.set(known?size[0]:0,known?size[1]:0,known?size[2]:0);
     this.scratch.rotation.set(0,0,0);this.scratch.updateMatrix();
     this.head.setMatrixAt(headIndex,this.scratch.matrix);
-    this.head.setColorAt(headIndex++,this.tint.setHex(fixtureVisualColor(f)));
+    this.head.setColorAt(headIndex++,this.tint.setHex(fixtureVisualColor(f)).multiplyScalar(f.intensity>0?.86:1));
    }
    if(!known||!f.intensity||f.footprint.length!==FIXTURE_POOL_RAYS+1)
     continue;
@@ -159,9 +159,9 @@ export class SiteFixtureLightingPresenter{
     // image-wide blur or an extra per-light render pass. Respect head disclosure.
     if(f.kind!=='daylight'){
      const height=(f.height??WALL_VISUAL_HEIGHT-5)-1.5;
-     const radius=Math.min(13,f.range*.10);
+     const radius=Math.min(11,f.range*.075);
      const t=j*Math.PI*2/FIXTURE_POOL_RAYS,u=(j+1)*Math.PI*2/FIXTURE_POOL_RAYS;
-     write(center,1.65,height);
+     write(center,1.15,height);
      write({x:center.x+Math.cos(t)*radius,y:center.y+Math.sin(t)*radius},0,height);
      write({x:center.x+Math.cos(u)*radius,y:center.y+Math.sin(u)*radius},0,height);
     }
