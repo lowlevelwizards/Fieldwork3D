@@ -17,7 +17,7 @@ export function advanceNpcMorale(morale:number,suppression:number,dt:number,
 export type MoraleContext={nearbyAllies?:number;motivation?:AiMotivation;
  recentlySeenThreats?:number;retreatBlocked?:boolean;
  perceivedPressure?:number;surprised?:boolean;commanded?:boolean;
- directedCommand?:boolean;commandClarity?:number;
+ directedCommand?:boolean;commandClarity?:number;collectiveCommandCount?:number;
  identity?:Partial<Pick<NpcIdentity,'composure'|'loyalty'>>};
 export function moraleResponse(morale:number,suppression:number,
  injury:number,personality:Temperament,
@@ -49,7 +49,10 @@ export function moraleResponse(morale:number,suppression:number,
    // Directed commands are a stronger game compliance cue than a generic order.
    const command=context.commanded?(context.directedCommand?.52:.23)*Math.max(0,Math.min(1,context.commandClarity??1)):0;
    const threshold=.62+effectiveMorale*.25+courage+social;
-   if(pressure+readiness+command>=threshold)return 'surrender';
+   // Additional distinct completed commands are an abstract game de-escalation cue.
+   // Never contribute to visual awareness, targeting, or physical pressure.
+   const collective=context.commanded?Math.min(.18,Math.max(0,(context.collectiveCommandCount??1)-1)*.10):0;
+   if(pressure+readiness+command+collective>=threshold)return 'surrender';
  }
  // Preserve the established spoken-command response for already shaken
  // characters, but evaluate it here, not in a separate surrender authority.

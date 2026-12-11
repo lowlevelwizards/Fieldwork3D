@@ -29,6 +29,24 @@ export function spokenChallengeClarity(distance:number):number{
 export const SUSPECT_ESCORT_VOICE_RANGE=150;
 export const SUSPECT_CHALLENGE_SECONDS=.48;
 export const SUSPECT_CHALLENGE_COOLDOWN=6;
+const MAX_CHALLENGE_CONTRIBUTORS=8;
+type ChallengeHistory=Pick<TeamActor,'lastChallengeAt'|'challengeEpisode'>;
+/** Use only completed commands. Queued or interrupted orders do not count.
+ * Keep one bounded episode using the existing challenge cooldown, not a second timer. */
+function challengeContributors(target:ChallengeHistory,now:number):readonly string[]{
+ const episode=target.challengeEpisode;
+ return episode&&Number.isFinite(episode.startedAt)&&now>=episode.startedAt&&
+  now-episode.startedAt<SUSPECT_CHALLENGE_COOLDOWN&&target.lastChallengeAt!==undefined&&
+  now>=target.lastChallengeAt&&now-target.lastChallengeAt<SUSPECT_CHALLENGE_COOLDOWN?
+  episode.contributors:[];
+}
+export function recordCompletedChallenge(target:ChallengeHistory,now:number,speakerId:string):void{
+ const prior=challengeContributors(target,now);
+ if(prior.includes(speakerId)||prior.length>=MAX_CHALLENGE_CONTRIBUTORS)return;
+ target.challengeEpisode={startedAt:prior.length?target.challengeEpisode!.startedAt:now,
+  contributors:[...prior,speakerId]};
+ target.lastChallengeAt=now;
+}
 
 /** Read-only encounter context; only confirmed perception or the actual
  * validated speaker contributes. Never writes awareness or aim. */
@@ -65,17 +83,20 @@ export function suspectMoraleContext(s:Session,target:TeamActor,
 }
 export function challengeSuspectDecision(target:Pick<TeamActor,
  'health'|'surrendered'|'morale'|'suppression'|'injuryStage'|
- 'lastChallengeAt'>&Partial<Pick<TeamActor,'npcIdentity'|'encounterGroupId'|'personality'|'encounterReactionUntil'>>,now:number,context:MoraleContext={}):'ineligible'|'cooldown'|'surrender'|'withdraw'|'hesitate'|'refuse'{
+ 'lastChallengeAt'>&Partial<Pick<TeamActor,'npcIdentity'|'encounterGroupId'|'personality'|'encounterReactionUntil'|'challengeEpisode'>>,now:number,context:MoraleContext={},speakerId?:string):'ineligible'|'cooldown'|'surrender'|'withdraw'|'hesitate'|'refuse'{
  if(target.health<=0||target.surrendered)return 'ineligible';
+ const prior=speakerId?challengeContributors(target,now):[];
  if(target.lastChallengeAt!==undefined&&
-    now-target.lastChallengeAt<SUSPECT_CHALLENGE_COOLDOWN)return 'cooldown';
+    now-target.lastChallengeAt<SUSPECT_CHALLENGE_COOLDOWN&&
+    (!speakerId||!prior.length||prior.includes(speakerId)||prior.length>=MAX_CHALLENGE_CONTRIBUTORS))return 'cooldown';
  // A verbal challenge is not guaranteed compliance, but a shaken or
  // already uncertain suspect should be willing to surrender without first
  // being shot or heavily suppressed. Decisions remain deterministic and
  // use only the existing morale/pressure state, never a per-tick reroll.
  const resolve=challengeResolve(target.morale,target.suppression,target.injuryStage,
    target.encounterGroupId?target.npcIdentity?.motivation:undefined,
-   target.encounterGroupId?target.npcIdentity:undefined,context,target.personality??'guard');
+   target.encounterGroupId?target.npcIdentity:undefined,
+   {...context,collectiveCommandCount:Math.min(MAX_CHALLENGE_CONTRIBUTORS,prior.length+1)},target.personality??'guard');
  if(resolve!=='hold')return resolve;
  // Report an existing finite encounter reaction, never create or restart a
  // second timer that could hold an active hostile indefinitely.
@@ -92,7 +113,7 @@ export function commitSuspectSurrender(
  if(target.health<=0||target.surrendered)return false;
  // Never fabricate a wound, down event, or casualty to represent compliance.
  const released=releaseSuspectHeldFirearm(s,target);
- target.surrendered=true;target.lastSurrenderAt=s.seconds;
+ target.surrendered=true;target.lastSurrenderAt=s.seconds;target.challengeEpisode=undefined;
  target.releasedWeaponId=released.id;
  target.velocity=0;target.nav=[];target.plan=[];
  target.reload=0;target.reloadMode=null;target.secondaryReload=null;
