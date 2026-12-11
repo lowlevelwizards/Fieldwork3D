@@ -56,13 +56,13 @@ test('E6.18 excludes interaction threshold, wedge and translucent door geometry'
  const make=(m,x)=>{const obj=new THREE.Mesh(new THREE.BoxGeometry(2,3,4),m);
   obj.position.x=x;frame.add(obj);return obj;};
  const a=make(mat,0),b=make(mat,8),threshold=make(mat,16),wedge=make(mat,18);
- const pane=make(glass,20);
- const door={frame,threshold,wedge};
+ const pane=make(glass,20),chargeMarker=make(mat,23);
+ const door={frame,threshold,wedge,chargeMarker};
  const result=consolidateOwnedStaticSiteDetails([],new Map([['one',door]]));
  assert.equal(result.avoidedDraws,1);
- assert.equal(frame.children.length,4);
+ assert.equal(frame.children.length,5);
  assert.ok(frame.children.includes(threshold));assert.ok(frame.children.includes(wedge));
- assert.ok(frame.children.includes(pane));
+ assert.ok(frame.children.includes(pane));assert.ok(frame.children.includes(chargeMarker));
  assert.ok(!frame.children.includes(a));assert.ok(!frame.children.includes(b));
  // Excluded objects retain their exact references for tactical interactions.
  assert.equal(door.threshold,threshold);
