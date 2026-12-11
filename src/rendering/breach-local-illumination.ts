@@ -8,6 +8,7 @@ import {W,H} from '../breach-core.ts';
 import {roomContainsPoint} from '../worldgen/room-footprint.ts';
 import type {Site} from '../breach-site.ts';
 import type {Pt,Segment} from '../breach-core.ts';
+import {FULL_LIGHT_LEVEL,NVG_SIGNAL_LEVEL,MATERIAL_FULL_LIGHT,MATERIAL_DARK_FLOOR} from '../equipment-light-field.ts';
 import {roomAwareLighting} from '../equipment-room-daylight.ts';
 import {localIlluminationField,type LocalIlluminationField} from '../equipment-sight-lighting.ts';
 
@@ -46,6 +47,8 @@ export class LocalIlluminationReceiver{
  private readonly bytes=new Uint8Array(LOCAL_LIGHT_GRID*LOCAL_LIGHT_GRID*4);
  private readonly staticSamples=new Float32Array(LOCAL_LIGHT_GRID*LOCAL_LIGHT_GRID);
  private readonly regionBytes=new Uint8Array(LOCAL_REGION_GRID*LOCAL_REGION_GRID);
+ private readonly fallbackBytes=new Uint8Array(256*4);
+ readonly roomFallback=new THREE.DataTexture(this.fallbackBytes,256,1,THREE.RGBAFormat,THREE.UnsignedByteType);
  readonly texture=new THREE.DataTexture(this.bytes,LOCAL_LIGHT_GRID,LOCAL_LIGHT_GRID,THREE.RGBAFormat,THREE.UnsignedByteType);
  readonly regions=new THREE.DataTexture(this.regionBytes,LOCAL_REGION_GRID,LOCAL_REGION_GRID,THREE.RedFormat,THREE.UnsignedByteType);
  readonly exteriorAmbient={value:0};
@@ -65,6 +68,9 @@ export class LocalIlluminationReceiver{
   this.texture.name='CIR shared local illumination';
   this.texture.minFilter=this.texture.magFilter=THREE.NearestFilter;
   this.texture.generateMipmaps=false;this.texture.needsUpdate=true;
+  this.roomFallback.name='LEP room ambient fallback';
+  this.roomFallback.minFilter=this.roomFallback.magFilter=THREE.NearestFilter;
+  this.roomFallback.generateMipmaps=false;this.roomFallback.needsUpdate=true;
   this.regions.name='EIE static room footprint';
   this.regions.minFilter=this.regions.magFilter=THREE.NearestFilter;
   this.regions.generateMipmaps=false;this.regions.needsUpdate=true;
@@ -116,7 +122,16 @@ export class LocalIlluminationReceiver{
   }
   const staticKey=boundsKey+'/'+field.staticKey;
   const refreshStatic=staticKey!==this.lastStaticKey;
-  if(refreshStatic)this.lastStaticKey=staticKey;
+  if(refreshStatic){
+   this.lastStaticKey=staticKey;
+   for(let i=0;i<256;i++){
+    const room=i?site.rooms[i-1]:undefined,offset=i*4;
+    this.fallbackBytes[offset]=Math.round(clamp(i?field.enclosedFloor+(room?field.roomFill.get(room.id)??0:0):field.ambient)*255);
+    this.fallbackBytes[offset+1]=0;this.fallbackBytes[offset+2]=i;
+    this.fallbackBytes[offset+3]=Math.round(clamp(.5+(3500-(room?field.roomTemperature.get(room.id)??3500:3500))/4000)*255);
+   }
+   this.roomFallback.needsUpdate=true;
+  }
   for(let i=0;i<this.points.length;i++){
    const p=this.points[i],index=i*4,region=this.regionIds[i];
    if(refreshStatic){
@@ -132,13 +147,14 @@ export class LocalIlluminationReceiver{
   this.texture.needsUpdate=true;
   return true;
  }
- dispose(){this.reset();if(receiverByRenderer.get(this.renderer)===this)receiverByRenderer.delete(this.renderer);this.texture.dispose();this.regions.dispose();}
+ dispose(){this.reset();if(receiverByRenderer.get(this.renderer)===this)receiverByRenderer.delete(this.renderer);this.texture.dispose();this.regions.dispose();this.roomFallback.dispose();}
 }
 
 const needle='#include <opaque_fragment>';
 const shaderHeader=`
 uniform sampler2D fwLocalIllumination;
 uniform sampler2D fwLocalRegions;
+uniform sampler2D fwRoomFallback;
 uniform float fwExteriorAmbient;
 uniform vec3 fwWallSurface;
 uniform vec4 fwLocalBounds;
@@ -155,7 +171,7 @@ vec4 fwRegionSample(vec2 uv){
  vec4 w=vec4((1.0-t.x)*(1.0-t.y),t.x*(1.0-t.y),(1.0-t.x)*t.y,t.x*t.y);
  w*=vec4(1.0-step(.001,abs(a.b-region)),1.0-step(.001,abs(b.b-region)),1.0-step(.001,abs(c.b-region)),1.0-step(.001,abs(d.b-region)));
  float sum=dot(w,vec4(1.0));
- if(sum<.0001)return vec4(region<.001?fwExteriorAmbient:.004,0.0,region,.5);
+ if(sum<.0001)return texture2D(fwRoomFallback,vec2((region*255.0+.5)/256.0,.5));
  return (a*w.x+b*w.y+c*w.z+d*w.w)/sum;
 }
 `;
@@ -173,14 +189,15 @@ const shade=`
    float fwLocalLevel=fwLocalSample.r;
    if(fwLocalOptic>.5){
     float fwSignal=min(1.0,fwLocalSample.r+fwLocalSample.g);
-    float fwAvailable=min(1.0,fwSignal/.08);
-    float fwLow=min(1.0,fwSignal/.67);
+    float fwAvailable=min(1.0,fwSignal/${NVG_SIGNAL_LEVEL});
+    float fwLow=min(1.0,fwSignal/${FULL_LIGHT_LEVEL});
     float fwAssist=(fwLocalOptic>1.5?.78:.64)*fwAvailable;
-    fwLocalLevel=max(fwLocalLevel,(fwLow+(1.0-fwLow)*fwAssist)*.67);
+    fwLocalLevel=max(fwLocalLevel,(fwLow+(1.0-fwLow)*fwAssist)*${FULL_LIGHT_LEVEL});
    }
    // Preserve the existing graphic normal bands and material colors. The
    // minimum is a presentation readability floor, not physical light.
-   float fwLocalGain=mix(.035,1.0,smoothstep(0.0,.62,fwLocalLevel));
+   float fwLevelT=clamp(fwLocalLevel/${MATERIAL_FULL_LIGHT},0.0,1.0);
+   float fwLocalGain=mix(${MATERIAL_DARK_FLOOR},1.0,.38*fwLevelT+.62*smoothstep(0.0,1.0,fwLevelT));
    float fwWarm=(fwLocalSample.a-.5)*fwLocalLevel;
    vec3 fwTint=vec3(1.0+fwWarm*.20,1.0+fwWarm*.035,1.0-fwWarm*.27);
    outgoingLight=(outgoingLight*fwLocalGain+diffuseColor.rgb*fwLocalLevel*.24)*fwTint;
@@ -199,6 +216,7 @@ export function enableLocalIlluminationMaterial(material:THREE.Material):boolean
      shader.fragmentShader.includes('uniform sampler2D fwLocalIllumination;'))return;
   shader.uniforms.fwLocalIllumination={value:receiver.texture};
   shader.uniforms.fwLocalRegions={value:receiver.regions};
+  shader.uniforms.fwRoomFallback={value:receiver.roomFallback};
   shader.uniforms.fwExteriorAmbient=receiver.exteriorAmbient;
   shader.uniforms.fwWallSurface=wallSurfaces.get(material)??noWall;
   shader.uniforms.fwLocalBounds=receiver.bounds;
@@ -206,7 +224,7 @@ export function enableLocalIlluminationMaterial(material:THREE.Material):boolean
   shader.uniforms.fwLocalOptic=receiver.optic;
   shader.fragmentShader=shaderHeader+shader.fragmentShader.replace(needle,shade+needle);
  };
- material.customProgramCacheKey=()=>key()+':eie-local-light';
+ material.customProgramCacheKey=()=>key()+':lep-local-light';
  patched.add(material);material.needsUpdate=true;return true;
 }
 /** Call on site composition and actual appearance changes, not every RAF. */
