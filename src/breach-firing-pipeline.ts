@@ -487,10 +487,10 @@ function settlePassiveAim(a:TeamActor,dt:number):void{
  a.aim+=Math.max(-step,Math.min(step,ready-a.aim));
 }
 function fire(s:Session,a:TeamActor,dt:number){
-  const status=(label:string)=>{if(a.side==='blue'){
+  const status=(label:string,detail?:string)=>{if(a.side==='blue'){
     const old=a.engagementStatus;
-    if(old&&old.label===label)old.at=s.seconds;
-    else a.engagementStatus={at:s.seconds,label};
+    if(old&&old.label===label&&old.detail===detail)old.at=s.seconds;
+    else a.engagementStatus={at:s.seconds,label,...(detail?{detail}:{})};
   }};
   status(a.health<=0?'DOWN':a.firePolicy==='hold'?'HOLD FIRE':
     a.secondaryReload||a.reload>0?'RELOADING':
@@ -692,7 +692,7 @@ function fire(s:Session,a:TeamActor,dt:number){
   }
   if(!visible.length){
      if(identifying)status('IDENTIFYING');
-     else if(policyWithheld)status('FIRE WITHHELD');
+     else if(policyWithheld)status('FIRE WITHHELD','Current engagement policy is waiting for recognized incident evidence');
      else if(sectorWithheld)status('WATCH SECTOR');
      else if(a.targetId&&a.awareness.contacts[a.targetId]?.lastSeenAt!=null)status('CONTACT LOST');
    }
@@ -952,7 +952,7 @@ function fire(s:Session,a:TeamActor,dt:number){
     secondaryWeapon:sidearmKit?.weapon??undefined,
     preflight:shotPreflight});
    if(a.shots>shotsBefore)status('ENGAGING');
-   else if(a.lastFireBlock!=='clear')status(a.lastFireBlock==='friendly'?'FIRE WITHHELD':'OBSTRUCTED · '+a.lastFireBlock.toUpperCase());
+   else if(a.lastFireBlock!=='clear')status(a.lastFireBlock==='friendly'?'FIRE WITHHELD':'OBSTRUCTED · '+a.lastFireBlock.toUpperCase(),a.lastFireBlock==='friendly'?'Protected-person safety check withheld fire':undefined);
 }
 
  return {fire,requestClearFireStep};
