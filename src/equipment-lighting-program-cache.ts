@@ -49,19 +49,19 @@ export function resolvedLightingGeometry(s:Session,doorKey=lightingApertureKey(s
 }
 type StaticProjection={
  electrical:Program;geometry:Geometry;daylight:ReturnType<typeof daylightSources>;
- sources:SiteLightingProgram['sources'];key:string;
+ sources:SiteLightingProgram['sources'];key:string;roomAware:boolean;
 };
 const staticCache=new WeakMap<Session,StaticProjection>();
 export function resolvedStaticLighting(s:Session,doorKey?:string):StaticProjection|null{
  const electrical=resolvedLightingProgram(s),geometry=resolvedLightingGeometry(s,doorKey);
  if(!electrical||!geometry)return null;
- const previous=staticCache.get(s);
- if(previous?.electrical===electrical&&previous.geometry===geometry)return previous;
+ const previous=staticCache.get(s),roomAware=s.sitePower?.ambientModel==='room-aware';
+ if(previous?.electrical===electrical&&previous.geometry===geometry&&previous.roomAware===roomAware)return previous;
  const {program,indirect,temperature}=electrical,daylight=daylightSources(s,program.ambient);
  const sources=[...program.sources,...daylight];
  let key:string|undefined;
- const next={electrical,geometry,daylight,sources,
-  get key(){return key??=JSON.stringify([program.ambient,electrical.power?.ambientModel,sources,
+ const next={electrical,geometry,daylight,sources,roomAware,
+  get key(){return key??=JSON.stringify([program.ambient,roomAware,sources,
    [...indirect],[...temperature],geometry.blockers]);}};
  staticCache.set(s,next);return next;
 }
