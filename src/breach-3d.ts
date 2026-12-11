@@ -1,3 +1,4 @@
+import {fixtureTemplatePolicy} from './rendering/breach-fixture-template.ts';
 import {hasIssuedPrimary,issuedNightVision} from './equipment-loadouts.ts';
 import {nvgOperational} from './equipment-night-vision.ts';
 import {personnelPassPose} from './breach-personnel-yield.ts';
@@ -832,10 +833,9 @@ export class TacticalScene3D{
   private readonly useArchitectureTemplates=new URLSearchParams(location.search)
     .get('e622Template')==='1';
   // Independent opt-in; rigid cover geometry is immutable, damage/wear is not.
-  private readonly includeServiceFixtureTemplates=new URLSearchParams(location.search)
-    .get('e624Service')==='1';
-  private readonly useFixtureTemplates=this.includeServiceFixtureTemplates||
-    new URLSearchParams(location.search).get('e623Fixture')==='1';
+  private readonly fixtureTemplatePolicy=fixtureTemplatePolicy(new URLSearchParams(location.search));
+  private readonly includeServiceFixtureTemplates=this.fixtureTemplatePolicy.includeService;
+  private readonly useFixtureTemplates=this.fixtureTemplatePolicy.enabled;
   private readonly repeatedFixtures=new RepeatedFixtureBatches();
   private readonly fixtureLights=new SiteFixtureLightingPresenter(this.scene);
   private readonly localIllumination:LocalIlluminationReceiver;
