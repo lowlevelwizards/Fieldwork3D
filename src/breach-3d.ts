@@ -244,6 +244,7 @@ export class TacticalScene3D{
   /** Same first-match references as Array.find, built once per 3D frame. */
   private readonly frameActorsById=new Map<string,Session['operators'][number]>();
   private readonly frameDoorsById=new Map<string,Session['doors'][number]>();
+  private readonly frameCiviliansById=new Map<string,Session['civilians'][number]>();
   /** Reusable ally-only spatial candidates for crowded 3D presentation. */
   private readonly frameActorNeighborhood=
    new FrameActorNeighborhoodIndex<Session['operators'][number]>();
@@ -1474,6 +1475,7 @@ export class TacticalScene3D{
     this.recentMuzzleShots.clear();this.frameShotDisclosure.clear();
     this.frameActorsById.clear();
     this.frameDoorsById.clear();
+    this.frameCiviliansById.clear();
     this.frameActorNeighborhood.clear();
     this.displayedSite=site;
     // The site root is retired below; never retain stale meshes from it.
@@ -2734,6 +2736,7 @@ export class TacticalScene3D{
     this.frameShotDisclosure.clear();
     rebuildFrameIdIndex(this.frameActorsById,s.operators);
     rebuildFrameIdIndex(this.frameDoorsById,s.doors);
+    rebuildFrameIdIndex(this.frameCiviliansById,s.civilians);
     // Four-man missions use the original straight scan, avoiding index
     // overhead. Crowded scenes keep the original exact predicates/order.
     const useAllyBroadphase=s.operators.length>=16;
@@ -2809,13 +2812,13 @@ export class TacticalScene3D{
       // downed body. Live and replay use their sampled actor roster.
       const transport=downedTransportPresentation(actor,s.operators);
       const carriedSubject=actor.carryingId?
-        this.frameActorsById.get(actor.carryingId)??s.civilians.find(c=>c.id===actor.carryingId):undefined;
+        this.frameActorsById.get(actor.carryingId)??this.frameCiviliansById.get(actor.carryingId):undefined;
       const carrierTransport=carrierTransportPresentation(actor,carriedSubject);
       const transportPatientPose=readTransportPatientPose(actor,s.operators);
       const pickupId=actor.transportContact?.kind==='pickup'&&actor.transportContact.mode==='carry'?
         actor.transportContact.patientId:undefined;
       const transportPatient=linkedTransportPatient(s,actor)??(pickupId?
-        s.operators.find(o=>o.id===pickupId)??s.civilians.find(o=>o.id===pickupId):undefined);
+        this.frameActorsById.get(pickupId)??this.frameCiviliansById.get(pickupId):undefined);
       const pairPose=transportPatient?readTransportPatientPose(transportPatient,s.operators):undefined;
       const loadedTransport=transportPatient&&pairPose&&actor.health>0?{
         mode:pairPose.mode,patientId:transportPatient.id,
@@ -3203,7 +3206,7 @@ export class TacticalScene3D{
             if(target&&presentActor(s,target,false,null))return {...target.p,height:target.escortLeaderId?16:10};
           }
           if(order.interaction==='restrain-civilian'){
-            const target=s.civilians.find(c=>c.id===order.objectId);
+            const target=order.objectId?this.frameCiviliansById.get(order.objectId):undefined;
             if(target&&presentCivilian(s,target,false,null))return {...target.p,height:13};
           }
           return undefined;
