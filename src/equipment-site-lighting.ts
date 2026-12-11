@@ -75,7 +75,11 @@ export function siteLightingTopology(site:Site):SiteLightTopology[]{
    const r=roomIndex.get(f.roomId)!;
    if(Math.max(r.w,r.h)<220)continue;
    const p={x:f.p.x+(r.w>=r.h?r.w*.23:0),y:f.p.y+(r.h>r.w?r.h*.23:0)};
-   if(roomContainsPoint(r,p))result.push({...f,id:f.id+':secondary',p,switchId:f.id,intensity:f.intensity*.6});
+   if(roomContainsPoint(r,p)){
+    const opposite={x:2*f.p.x-p.x,y:2*f.p.y-p.y};
+    if(roomContainsPoint(r,opposite))f.p=opposite;
+    result.push({...f,id:f.id+':secondary',p,switchId:f.id,intensity:f.intensity*.6});
+   }
   }
   for(const d of site.wallDetails??[])if(d.kind==='exterior-lamp'&&result.length<LIGHT_CAP){
    result.push({id:'light:'+d.id,roomId:'property-exterior',p:{x:d.x+Math.sin(d.angle)*5,y:d.y+Math.cos(d.angle)*5},
