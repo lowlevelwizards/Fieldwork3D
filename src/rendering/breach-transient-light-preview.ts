@@ -64,7 +64,7 @@ export class TransientLightPreview{
    source.x=light.position.x;source.y=light.position.z;
    // A modern receiver uses only the polar mask, so the native sphere's
    // conservative radius is irrelevant. Avoid a second broadphase query.
-   let distance=profile.range;
+   let distance:number=profile.range;
    if(!shaderOnly){
     const key=geometryKey===undefined?'':JSON.stringify([geometryKey,source.x,source.y,profile.range]);
     const cached=this.confined.get(channel);
