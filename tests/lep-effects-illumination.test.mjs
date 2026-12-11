@@ -75,3 +75,17 @@ test('LEP4 Basic material is opt-in, atlas hooks compose, luminous tracer and ma
   }finally{dust.dispose();}
  }finally{marks.dispose();drops.dispose();tracer.dispose();geom.dispose();marker.dispose();standard.dispose();receiver.dispose();unregisterTransientReceiverLight(renderer,transient);transient.dispose();}
 });
+
+test('LEP3 shader-only flash does one geometry query and reuses reach across age changes',()=>{
+ const root=new THREE.Scene(),renderer={},lights=new TransientLightPreview(root,renderer);
+ let wallQueries=0,coverQueries=0;
+ const world={someWallNearPoint:()=>{wallQueries++;return false;},someCoverNearPoint:()=>{coverQueries++;return false;}};
+ try{
+  lights.begin();lights.offer('flash',1,80,13,100,0);lights.confine(world,[],[],true,'open');
+  assert.equal(wallQueries,1);assert.equal(coverQueries,1);
+  lights.begin();lights.offer('flash',1,80,13,100,.15);lights.confine(world,[],[],true,'open');
+  assert.equal(wallQueries,1);assert.equal(coverQueries,1);
+  lights.begin();lights.offer('flash',1,80,13,100,.10);lights.confine(world,[],[],true,'changed');
+  assert.equal(wallQueries,2);assert.equal(coverQueries,2);
+ }finally{lights.dispose();}
+});
