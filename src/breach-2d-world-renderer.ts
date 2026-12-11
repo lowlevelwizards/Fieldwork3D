@@ -18,6 +18,7 @@ import {spatialSurfaceKnown,spatialSurfaceState,windowPresentationKnown,windowCo
 import {windowApertureSegment} from './worldgen/window-geometry-contract.ts';
 import {doorKnown} from './breach-intel.ts';
 import {lightingPresentation,exteriorLightingMode} from './equipment-lighting-presentation.ts';
+import {lightRadialGain,materialLightGain} from './equipment-light-field.ts';
 import {roomAwareLighting,roomShadeOpacity} from './equipment-room-daylight.ts';
 import {roomBoundary} from './worldgen/room-footprint.ts';
 import {fixtureLightingVisuals,fixtureVisualColor} from './equipment-lighting-visuals.ts';
@@ -382,10 +383,10 @@ function renderLightingMood2D(){
  draw.fillRect(bounds.minX-9,bounds.minY-9,
   bounds.maxX-bounds.minX+18,bounds.maxY-bounds.minY+18);
  if(roomShade>0&&state.site){
-  const powered=fixtureLightingVisuals(state).poweredRooms;
+  const fill=fixtureLightingVisuals(state).roomFill;
   for(const room of state.site.rooms){
    if(spatialSurfaceState(state,'room',room.id,isReplaying()&&replayKnowledge.omniscient)==='unknown')continue;
-   draw.fillStyle='rgba(2,7,11,'+(roomShade*(1-.60*Math.min(1,powered.get(room.id)??0)))+')';
+   draw.fillStyle='rgba(2,7,11,'+(roomShade*(1-materialLightGain(fill.get(room.id)??0)))+')';
    const points=roomBoundary(room);
    if(!points.length)continue;
    draw.beginPath();draw.moveTo(points[0].x,points[0].y);
@@ -506,14 +507,14 @@ function renderWeaponLights2D(){
     equipment:actor.equipment,aim:actor.aim,
     velocity:actor.velocity,recoil:actor.recoil,posture:actor.posture},
     state.doors,state.coverState,world.walls).muzzle;
-   const beam=operatorLightBeam(actor,muzzle);
+   const beam=operatorLightBeam(actor,muzzle,roomAwareLighting(state));
    const from=beam.p;
    const footprint=lightBeamFootprint(from,beam.heading,cached.blockers,beam.range,beam.halfAngle);
-   let radius=1;for(let i=1;i<footprint.length;i++)radius=Math.max(radius,Math.hypot(footprint[i].x-from.x,footprint[i].y-from.y));
-   const gradient=draw.createRadialGradient(from.x,from.y,0,from.x,from.y,radius);
-   gradient.addColorStop(0,'rgba(216,232,220,.18)');
-   gradient.addColorStop(.45,'rgba(216,232,220,.075)');
-   gradient.addColorStop(1,'rgba(216,232,220,0)');
+   const gradient=draw.createRadialGradient(from.x,from.y,0,from.x,from.y,beam.range);
+   for(const fraction of [0,.25,.5,.75,1]){
+    const alpha=(beam.profile?beam.intensity*.45:.18)*lightRadialGain(fraction,beam.profile);
+    gradient.addColorStop(fraction,'rgba(216,232,220,'+alpha.toFixed(3)+')');
+   }
    cached.history.set(actor.id,{x:actor.p.x,y:actor.p.y,yaw,tick,
     shoulderOffset:actor.aimSideOffset??0,
     config:actor.weaponConfiguration,
