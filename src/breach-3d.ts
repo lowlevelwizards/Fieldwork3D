@@ -351,6 +351,9 @@ export class TacticalScene3D{
     const memory=this.renderer.info.memory;
     return {calls:info.calls,triangles:info.triangles,
       geometryCount:memory.geometries,textureCount:memory.textures,
+      shaderPrograms:this.renderer.info.programs?.length??0,
+      renderPixelRatio:this.renderer.getPixelRatio(),graphicsPreset:this.quality.mode,
+      recoveryBudget:!this.quality.optionalEffects,
       staticBatch:this.staticBatches.stats(),
       staticModelTemplates:this.architecturalVisualTemplates.stats(),
       contactShadowBatch:this.contactShadowBatch.stats,
@@ -1237,14 +1240,30 @@ export class TacticalScene3D{
   retireRenderer():void{
     if(this.retired)return;this.retired=true;
     this.canvas.remove();this.preparedColdFrame=null;
-    this.miniFocusPass?.dispose();this.miniFocusPass=null;
-    this.miniFocusAttention?.dispose();this.miniFocusAttention=null;
-    this.outlinePass?.clear();this.outlinePass=null;
-    this.localIllumination.dispose();this.transientLights?.dispose();
-    this.transientLights=null;
-    this.renderer.dispose();
-    if(!this.renderer.getContext().isContextLost())this.renderer.forceContextLoss();
-    this.scene.clear();
+    try{
+      this.miniFocusPass?.dispose();this.miniFocusPass=null;
+      this.miniFocusAttention?.dispose();this.miniFocusAttention=null;
+      this.outlinePass?.clear();this.outlinePass=null;
+      this.localIllumination.dispose();this.transientLights?.dispose();
+      this.transientLights=null;
+      this.fixtureLights.dispose(this.scene);this.contactShadowBatch.dispose(this.scene);
+      this.combatEffects.dispose();this.surrenderedFirearms.dispose();
+      this.stainPreview?.dispose();this.dropletPreview?.dispose();
+      this.tracerBatch?.dispose();this.impactPulseBatch?.dispose();this.dustPuffs?.dispose();
+      this.grassPreview?.dispose();this.bushPreview?.dispose();
+      this.staticBatches.clear();this.repeatedFixtures.clear();
+      for(const lease of this.siteVisualLeases)lease.release();
+      this.siteVisualLeases.length=0;this.architecturalVisualTemplates.clear();
+      this.fogTexture.dispose();this.pixelTextures.dispose();
+      for(const texture of this.sitePatinaTextures)texture.dispose();
+      for(const material of this.sitePatinaMaterials)material.dispose();
+      this.sun.shadow.dispose();
+    }finally{
+      // Context release must happen even when a driver rejects a cleanup call.
+      this.renderer.dispose();
+      if(!this.renderer.getContext().isContextLost())this.renderer.forceContextLoss();
+      this.scene.clear();
+    }
   }
   private groundOverlayMaterial(kind:PixelOverlay){
     const existing=this.groundOverlays.get(kind);if(existing)return existing;
