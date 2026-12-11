@@ -9,6 +9,7 @@ import {roomContainsPoint} from '../worldgen/room-footprint.ts';
 import type {Site} from '../breach-site.ts';
 import type {Pt,Segment} from '../breach-core.ts';
 import {FULL_LIGHT_LEVEL,NVG_SIGNAL_LEVEL,MATERIAL_FULL_LIGHT,MATERIAL_DARK_FLOOR} from '../equipment-light-field.ts';
+import {bindTransientReceiverLight,modernTransientShade} from './breach-transient-receiver-light.ts';
 import {roomAwareLighting} from '../equipment-room-daylight.ts';
 import {localIlluminationField,type LocalIlluminationField} from '../equipment-sight-lighting.ts';
 
@@ -204,8 +205,10 @@ const shade=`
   }
  }
 `;
-export function enableLocalIlluminationMaterial(material:THREE.Material):boolean{
- if(!(material instanceof THREE.MeshStandardMaterial||material instanceof THREE.MeshToonMaterial)||
+/** Basic materials are opt-in physical evidence; UI and luminous FX stay unlit. */
+export function enableLocalIlluminationMaterial(material:THREE.Material,physicalBasic=false):boolean{
+ const basic=physicalBasic&&material instanceof THREE.MeshBasicMaterial;
+ if(!(material instanceof THREE.MeshStandardMaterial||material instanceof THREE.MeshToonMaterial||basic)||
     patched.has(material))return false;
  const prior=material.onBeforeCompile;
  const key=material.customProgramCacheKey.bind(material);
@@ -222,9 +225,30 @@ export function enableLocalIlluminationMaterial(material:THREE.Material):boolean
   shader.uniforms.fwLocalBounds=receiver.bounds;
   shader.uniforms.fwLocalEnabled=receiver.enabled;
   shader.uniforms.fwLocalOptic=receiver.optic;
-  shader.fragmentShader=shaderHeader+shader.fragmentShader.replace(needle,shade+needle);
+  const world=basic?'vFWPhysicalWorld':'cameraPosition+transpose(mat3(viewMatrix))*(-vViewPosition)';
+  const normal=basic?'vec3(0.0)':'normal';
+  if(basic){
+   const project='#include <project_vertex>';
+   if(!shader.vertexShader.includes(project))return;
+   shader.vertexShader='varying vec3 vFWPhysicalWorld;\n'+shader.vertexShader.replace(project,`
+    vec4 fwPhysicalPosition=vec4(transformed,1.0);
+    #ifdef USE_BATCHING
+     fwPhysicalPosition=batchingMatrix*fwPhysicalPosition;
+    #endif
+    #ifdef USE_INSTANCING
+     fwPhysicalPosition=instanceMatrix*fwPhysicalPosition;
+    #endif
+    vFWPhysicalWorld=(modelMatrix*fwPhysicalPosition).xyz;
+    `+project);
+   shader.fragmentShader='varying vec3 vFWPhysicalWorld;\n'+shader.fragmentShader;
+  }
+  const local=basic?shade.replace('cameraPosition+transpose(mat3(viewMatrix))*(-vViewPosition)',world)
+    .replace('transpose(mat3(viewMatrix))*normal','vec3(0.0)')
+    .replace('+diffuseColor.rgb*fwLocalLevel*.24',''):shade;
+  const transient=bindTransientReceiverLight(shader,renderer)?modernTransientShade(world,normal):'';
+  shader.fragmentShader=shaderHeader+shader.fragmentShader.replace(needle,local+transient+needle);
  };
- material.customProgramCacheKey=()=>key()+':lep-local-light';
+ material.customProgramCacheKey=()=>key()+':lep-physical-light-'+(basic?'basic':'lit');
  patched.add(material);material.needsUpdate=true;return true;
 }
 /** Call on site composition and actual appearance changes, not every RAF. */
