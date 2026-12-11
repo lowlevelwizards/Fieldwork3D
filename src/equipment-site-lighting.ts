@@ -66,7 +66,8 @@ export function siteLightingTopology(site:Site):SiteLightTopology[]{
    const r=roomIndex.get(f.roomId)!;
    const commercial=!['house','townhouse','apartment'].includes(site.archetype??'');
    if(commercial&&(r.kind==='hall'||/hall|entry|exit|vestibule/.test(r.purpose??''))){
-    result.push({...f,id:'emergency:'+r.id,kind:'emergency',mainCircuit:'backup:emergency',
+    const emergencyPoint={x:f.p.x+(r.w>=r.h?r.w*.28:0),y:f.p.y+(r.h>r.w?r.h*.28:0)};
+    result.push({...f,p:roomContainsPoint(r,emergencyPoint)?emergencyPoint:f.p,id:'emergency:'+r.id,kind:'emergency',mainCircuit:'backup:emergency',
      emergencyOnly:true,backupOf:f.mainCircuit,backupEligible:false,failed:false,intensity:.35,range:Math.min(100,f.range)});
    }
   }
