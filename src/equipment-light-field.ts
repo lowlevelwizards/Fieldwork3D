@@ -25,7 +25,7 @@ const headingDifference=(a:number,b:number)=>
 /** Shared normalized radial profiles; unspecified legacy sources keep their exact curve. */
 export function lightRadialGain(fraction:number,profile?:LightProfile):number{
  const t=clamp(fraction),remaining=1-t;
- if(profile==='mounted'||profile==='portable')return remaining*remaining*(1+2*t);
+ if(profile==='mounted'||profile==='portable')return remaining*remaining*(1+2.65*t);
  if(profile==='daylight'||profile==='fixture')return remaining*(1-.35*t);
  if(profile==='street')return remaining*(1-.65*t);
  return remaining*remaining;
@@ -45,7 +45,7 @@ export function illuminationAt(point:Pt,
    const delta=Math.abs(headingDifference(angle,source.heading));
    if(delta>source.halfAngle)continue;
    if(source.profile==='mounted'||source.profile==='portable'){
-    const edge=clamp((1-delta/Math.max(.001,source.halfAngle))/.30);
+    const edge=clamp((1-delta/Math.max(.001,source.halfAngle))/.24);
     angularGain=edge*edge*(3-2*edge);
    }
   }
