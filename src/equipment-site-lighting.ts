@@ -34,8 +34,7 @@ export type SiteLightTopology={
 const topologyCache=new WeakMap<Site,SiteLightTopology[]>();
 export function siteLightingTopology(site:Site):SiteLightTopology[]{
  if(site.electricalLayout){const previous=topologyCache.get(site);if(previous)return previous;}
- const reserved=site.electricalLayout?(site.streetInfrastructure?Math.min(3,site.cover.filter(c=>c.fixture==='street-lamp'&&!c.destroyed&&!c.toppled).length):0)+(site.wallDetails??[]).filter(d=>d.kind==='exterior-lamp').length:0;
- const count=Math.max(0,Math.min(LIGHT_CAP-reserved,site.rooms.length));
+ const count=site.electricalLayout?site.rooms.length:Math.min(LIGHT_CAP,site.rooms.length);
  const neglected=site.condition==='vacant'||site.condition==='neglected';
  const result:SiteLightTopology[]=[];
  for(let index=0;index<count;index++){
@@ -59,10 +58,8 @@ export function siteLightingTopology(site:Site):SiteLightTopology[]{
  if(site.electricalLayout){
   const primary=result.slice();
   const roomIndex=new Map(site.rooms.map(r=>[r.id,r]));
-  // Reserve normal primary coverage and exterior sources first; additional
-  // sources consume only the remaining existing pool.
+  // Logical fixtures are independent of the presentation fan budget.
   for(const f of primary){
-   if(result.length>=LIGHT_CAP-reserved)break;
    const r=roomIndex.get(f.roomId)!;
    const commercial=!['house','townhouse','apartment'].includes(site.archetype??'');
    if(commercial&&(r.kind==='hall'||/hall|entry|exit|vestibule/.test(r.purpose??''))){
@@ -72,7 +69,6 @@ export function siteLightingTopology(site:Site):SiteLightTopology[]{
    }
   }
   for(const f of primary){
-   if(result.length>=LIGHT_CAP-reserved)break;
    const r=roomIndex.get(f.roomId)!;
    if(Math.max(r.w,r.h)<220)continue;
    const p={x:f.p.x+(r.w>=r.h?r.w*.23:0),y:f.p.y+(r.h>r.w?r.h*.23:0)};
@@ -82,7 +78,7 @@ export function siteLightingTopology(site:Site):SiteLightTopology[]{
     result.push({...f,id:f.id+':secondary',p,switchId:f.id,intensity:f.intensity*.6});
    }
   }
-  for(const d of site.wallDetails??[])if(d.kind==='exterior-lamp'&&result.length<LIGHT_CAP){
+  for(const d of site.wallDetails??[])if(d.kind==='exterior-lamp'){
    result.push({id:'light:'+d.id,roomId:'property-exterior',p:{x:d.x+Math.sin(d.angle)*5,y:d.y+Math.cos(d.angle)*5},
     height:d.height,kind:'worklight',mainCircuit:'mains:1',propertyExterior:true,backupEligible:false,failed:false,intensity:.5,range:90});
   }
@@ -90,7 +86,7 @@ export function siteLightingTopology(site:Site):SiteLightTopology[]{
  if(site.streetInfrastructure){
   const lamps=site.cover.filter(c=>c.fixture==='street-lamp'&&!c.destroyed&&!c.toppled).slice(0,3);
   for(const [index,c] of lamps.entries()){
-   if(result.length>=LIGHT_CAP)break;
+   if(!site.electricalLayout&&result.length>=LIGHT_CAP)break;
    const turn=c.orientation??0,dir=[{x:0,y:1},{x:1,y:0},{x:0,y:-1},{x:-1,y:0}][turn];
    const depth=turn%2?c.w:c.h;
    result.push({id:'street-light:'+(c.id??c.x+':'+c.y),roomId:'public-street',
