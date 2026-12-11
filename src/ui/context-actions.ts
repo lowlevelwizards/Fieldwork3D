@@ -147,7 +147,7 @@ export function contextActionChoices(o:ContextOptions):ContextAction[]{
       {id:'ctxCarryCivilian',label:'CARRY',group:'primary' as const,
        title:'Pick up and carry; use ordinary movement until SET DOWN'}
     ]:[]),
-    ...(o.secondaryIssued?[{id:'ctxSwitchWeapon',group:o.primaryIssued===false?'state' as const:'advanced' as const,
+    ...(o.secondaryIssued?[{id:'ctxSwitchWeapon',group:o.primaryIssued===false&&o.secondaryHand==='holstered'?'state' as const:'advanced' as const,
       label:o.secondaryHand==='secondary'?(o.primaryIssued===false?'HOLSTER':'SWITCH TO PRIMARY'):(o.primaryIssued===false?'DRAW WEAPON':'DRAW SIDEARM'),
       title:o.secondaryHand==='secondary'?
         (o.primaryIssued===false?'Plan holstering the issued pistol':'Plan return to primary at this waypoint'):
@@ -166,8 +166,8 @@ export function contextActionChoices(o:ContextOptions):ContextAction[]{
       pressed:o.posture==='crouch',title:'Toggle standing and crouching'},
     {id:'ctxPace',label:o.pace.toUpperCase(),group:'state',
       pressed:o.pace==='run',title:'Toggle walk and run'},
-    ...(o.primaryIssued===false&&o.secondaryIssued&&o.secondaryHand==='holstered'?[]:[{id:'ctxReload',label:'RELOAD',group:o.primaryIssued===false&&o.secondaryIssued?'advanced' as const:'state' as const,
-      disabled:o.secondaryHand==='holstered'||(o.secondaryHand==='secondary'?
+    ...(o.primaryIssued===false&&o.secondaryIssued&&o.secondaryHand==='holstered'?[]:[{id:'ctxReload',label:'RELOAD',group:'state' as const,
+      disabled:o.primaryIssued===false&&!o.secondaryIssued||o.secondaryHand==='holstered'||(o.secondaryHand==='secondary'?
         !o.secondaryReloadAvailable:o.reserve<=0),
       title:o.secondaryHand==='holstered'?'Draw sidearm before reloading':o.secondaryHand==='secondary'?
         o.secondaryReloadAvailable?'Reload from an issued accessible pistol magazine':
