@@ -372,8 +372,11 @@ function renderProjectedPlans(){
   if(!replaying&&state.site&&state.sitePower){
     const visible=visibleSwitchIds(state);
     const at=selectedPlanNode()?.p??active?.plan.at(-1)?.p??active?.p;
+    const drawnPower=new Set<string>();
     for(const control of sitePowerControls(state.site)){
-      if(control.kind!=='switch'||!visible.has(control.id))continue;
+      if(!visible.has(control.id))continue;
+      const key=control.sourceDetailId??control.id;
+      if(drawnPower.has(key))continue;drawnPower.add(key);
       const detail=state.site.wallDetails?.find(d=>d.id===control.sourceDetailId);
       const p=worldToScreen(control.p,detail?.height??17);
       const near=!!active&&active.health>0&&!!at&&controlPosition(at,control.p)<=POWER_CONTROL_REACH&&!!powerContactStandpoint(state,active,at,control);
