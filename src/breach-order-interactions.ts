@@ -91,6 +91,17 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
  };
  return function executeInteractionOrder(s:Session,a:TeamActor,n:PlanNode,dt:number):boolean{
   if(n.kind==='interact'){
+    if(n.interaction==='place-primary'){
+      if(!near(a.p,n.p,7)){approach(a,n.p,dt,s,.65);return true;}
+      if(a.groundedPrimaryId!=null){clearCurrentOrderIssue(a);pop(a);return true;}
+      a.actionTimer+=dt;
+      if(prepareGroundedPrimary(s,a,dt,true)){
+        notify(s,a.name+' PRIMARY PLACED');
+        battleEvent(s,'interaction',a,a.p,a.name+' PRIMARY PLACED');
+        clearCurrentOrderIssue(a);pop(a);
+      }else if(a.actionTimer>2){a.primaryPlacement=undefined;failCurrentOrder(s,a,n,'PRIMARY PLACEMENT UNAVAILABLE');}
+      return true;
+    }
     if(n.interaction==='shield-control'){
       const command=readShieldCommand(n.objectId?.startsWith('shield:')?n.objectId.slice(7):null);
       const current=a.shieldState;

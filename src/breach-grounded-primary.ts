@@ -33,9 +33,11 @@ export function retrieveGroundedPrimary(s:Session,a:TeamActor):boolean{
  refreshCarriedBurden(a);
  return true;
 }
-export function prepareGroundedPrimary(s:Session,a:TeamActor,dt:number):boolean{
+export function prepareGroundedPrimary(s:Session,a:TeamActor,dt:number,deliberate=false):boolean{
  if(hasGroundedPrimary(a))return true; // Primary is already off-body, even if secured by someone else.
- if(!usesUnslungPlacement(s,a))return true;
+ if(deliberate){
+  if(a.side!=='blue'||!hasIssuedPrimary(a.equipment)||!a.weaponConfiguration||a.health<=0||a.surrendered||a.carryingId||shieldIsHeld(a.shieldState))return false;
+ }else if(!usesUnslungPlacement(s,a))return true;
  if(a.reload>0||a.secondaryReload)return false;
  const order=a.plan[0]?.id??-1;
  const prior=a.primaryPlacement;
@@ -49,7 +51,7 @@ export function prepareGroundedPrimary(s:Session,a:TeamActor,dt:number):boolean{
   heading:a.heading,at:s.seconds,weapon:a.weapon,
   weaponConfiguration:a.weaponConfiguration?structuredClone(a.weaponConfiguration):undefined,
   loadedRounds:a.magazine,reserveRounds:a.reserve,magazineId:a.insertedMagazineId,
-  status:'loose',temporaryPlacement:true};
+  status:'loose',temporaryPlacement:true,deliberatePlacement:deliberate||undefined};
  s.droppedFirearms.push(item);a.groundedPrimaryId=item.id;
  refreshCarriedBurden(a);
  a.primaryPlacement={order,kind:'placed',elapsed:0};
@@ -68,7 +70,7 @@ export function advanceGroundRecovery(s:Session,a:TeamActor,dt:number):boolean{
  if(order?.kind==='switch-weapon'&&(order.weaponHand??'secondary')==='secondary'||
     (a.secondarySwitch?.fraction??0)>0)return false;
  if(order?.interaction==='secure-firearm'&&order.objectId==='weapon:'+a.groundedPrimaryId)return false;
- if(!canRetrieveGroundedPrimary(s,a))return false;
+ if(ownGroundedPrimary(s,a)?.deliberatePlacement||!canRetrieveGroundedPrimary(s,a))return false;
  const elapsed=(a.primaryPlacement?.kind==='retrieve'?a.primaryPlacement.elapsed:0)+dt;
  a.primaryPlacement={order:order?.id??-1,kind:'retrieve',elapsed};
  a.velocity=0;a.aim=0;
