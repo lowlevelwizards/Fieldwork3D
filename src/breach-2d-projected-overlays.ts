@@ -66,7 +66,7 @@ export function createBreach2DProjectedOverlays(config:{
      switchCache.bucket===bucket&&switchCache.revision===state.objectRevision)return switchCache.ids;
    const ids=new Set<string>();
    if(state.site)for(const c of sitePowerControls(state.site))
-     if(c.kind==='switch'&&liveVisibility(state,c.p))ids.add(c.id);
+     if((state.site.electricalLayout||c.kind==='switch')&&liveVisibility(state,c.p))ids.add(c.id);
    switchCache={session:state,site:state.site,bucket,revision:state.objectRevision,ids};
    return ids;
  }
@@ -380,7 +380,7 @@ function renderProjectedPlans(){
       const on=currentControlState(control,state.sitePower.circuits,state.sitePower.switches);
       draw.save();draw.globalAlpha=near?.85:.40;
       draw.fillStyle='#182c2b';draw.strokeStyle=on?'#e9d6a9':'#9dbeb7';
-      draw.lineWidth=1.2;draw.beginPath();draw.arc(p.x,p.y,6,0,Math.PI*2);draw.fill();draw.stroke();
+      draw.lineWidth=1.2;draw.beginPath();if(control.kind==='breaker'){draw.fillRect(p.x-7,p.y-7,14,14);draw.strokeRect(p.x-7,p.y-7,14,14);}else{draw.arc(p.x,p.y,6,0,Math.PI*2);draw.fill();draw.stroke();}
       draw.beginPath();draw.arc(p.x,p.y,2.6,-Math.PI*.28,Math.PI*1.28);draw.stroke();
       draw.beginPath();draw.moveTo(p.x,p.y-3.7);draw.lineTo(p.x,p.y-.6);draw.stroke();draw.restore();
     }
