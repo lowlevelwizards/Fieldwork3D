@@ -1,6 +1,7 @@
 /** Room-aware ambient and bounded exterior aperture sources. No vision authority. */
 import type {Pt} from './breach-core.ts';
 import type {Session} from './breach-game.ts';
+import type {Site} from './breach-site.ts';
 import type {IlluminationSource} from './equipment-light-field.ts';
 import {roomContainsPoint} from './worldgen/room-footprint.ts';
 import {normalizeWindowCovering} from './breach-window-coverings.ts';
@@ -23,8 +24,11 @@ export function roomFixtureAmbient(program:SiteLightingProgram):ReadonlyMap<stri
  return values;
 }
 export function ambientForPoint(s:Session,p:Pt,ambient:number,indirect?:ReadonlyMap<string,number>):number{
- if(!roomAwareLighting(s)||!s.site)return ambient;
- const room=s.site.rooms.find(room=>roomContainsPoint(room,p));
+ return roomAwareLighting(s)&&s.site?roomAmbientAt(s.site,p,ambient,indirect):ambient;
+}
+/** Immutable snapshot consumers pass the site and captured mode explicitly. */
+export function roomAmbientAt(site:Site,p:Pt,ambient:number,indirect?:ReadonlyMap<string,number>):number{
+ const room=site.rooms.find(room=>roomContainsPoint(room,p));
  return room?Math.min(1,enclosedAmbient(ambient)+(indirect?.get(room.id)??0)):ambient;
 }
 export type DaylightSource=IlluminationSource&{roomId:string};
