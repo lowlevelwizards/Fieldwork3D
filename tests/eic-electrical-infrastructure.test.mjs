@@ -5,6 +5,8 @@ import {compileArchitecturalSite} from '../src/worldgen/architectural-compiler.t
 import {generateSite} from '../src/breach-site.ts';
 import {siteLightingTopology,planSiteLighting} from '../src/equipment-site-lighting.ts';
 import {createSitePowerState,copySitePowerState} from '../src/equipment-site-power.ts';
+import {electricalDevices,electricalDeviceState} from '../src/ui/electrical-presentation.ts';
+import {automaticDoorPowered} from '../src/breach-door-operating-modes.ts';
 import {sitePowerControls,powerControlAt} from '../src/equipment-site-power-controls.ts';
 import {pointToSegment} from '../src/breach-core.ts';
 import {roomContainsPoint} from '../src/worldgen/room-footprint.ts';
@@ -16,7 +18,8 @@ test('EIC: all archetypes at three scales preserve geometry, stable hardware and
   assert.equal(site.electricalLayout,1,kind);
   assert.deepEqual(site,attachElectricalHardware({...base,archetype:kind}),kind);
   assert.equal(attachElectricalHardware(site),site);
-  for(const field of ['walls','doors','rooms','cover'])assert.equal(site[field],base[field]);
+  for(const field of ['walls','rooms','cover'])assert.equal(site[field],base[field]);
+  assert.deepEqual(site.doors.map(({powerCircuit,...d})=>d),base.doors);
   const controls=sitePowerControls(site),topology=siteLightingTopology(site);
   assert.ok(topology.length<=32);
   assert.equal(new Set(controls.map(c=>c.id)).size,controls.length);
@@ -58,4 +61,22 @@ test('EIC: emergency and public light states are not ordinary room switch states
   restored.switches[group.switchId]=false;
   assert.ok(!planSiteLighting(site,'night',restored).fixtures.some(f=>f.id===group.id));
  }
+});
+
+test('EIC: units and detached rooms have independent supply, panel identities and mixed presentation',()=>{
+ const base=compileArchitecturalSite('apartment',42,'medium');
+ const site=attachElectricalHardware({...base,archetype:'apartment',rooms:base.rooms.map((r,i)=>({...r,unitId:i===0?'a':i===1?'b':undefined}))});
+ const fixtures=siteLightingTopology(site);
+ const a=fixtures.find(f=>f.mainCircuit==='zone:unit:a'),b=fixtures.find(f=>f.mainCircuit==='zone:unit:b');
+ assert.ok(a&&b);
+ const power=createSitePowerState(site,'night');
+ power.circuits['zone:unit:a']=false;
+ const active=planSiteLighting(site,'night',power).fixtures;
+ assert.equal(active.some(f=>f.id===a.id),false);
+ if(!b.failed)assert.ok(active.some(f=>f.id===b.id));
+ assert.equal(automaticDoorPowered({site,sitePower:power},{powerCircuit:'zone:unit:a'}),false);
+ assert.equal(automaticDoorPowered({site,sitePower:power},{powerCircuit:'zone:unit:b'}),true);
+ for(const device of electricalDevices(site))assert.ok(device.controls.every(c=>c.sourceDetailId===device.id));
+ const panel=electricalDevices(site).find(d=>d.controls.length>1);
+ if(panel){power.circuits['mains:1']=false;assert.equal(electricalDeviceState(panel,{site,sitePower:power}),'mixed');}
 });
