@@ -17,7 +17,7 @@ export const LIGHT_VISUAL_CAP=FIXTURE_VISUAL_CAP+DAYLIGHT_SOURCE_CAP;
 export type FixtureVisualStatus='mains'|'backup'|'off'|'failed';
 export type FixtureVisual={
  id:string;roomId:string;p:Pt;kind:SiteLightTopology['kind']|'daylight';
- status:FixtureVisualStatus;intensity:number;range:number;height?:number;
+ status:FixtureVisualStatus;intensity:number;range:number;height?:number;kelvin?:number;
  /** A physically stopped, counterclockwise radial fan; index 0 = origin. */
  footprint:readonly Pt[];
 };
@@ -38,6 +38,7 @@ export function fixtureVisualColor(f:FixtureVisual):number{
  if(f.status==='failed')return 0x65534b;
  if(f.status==='off')return 0x4a5552;
  if(f.status==='backup')return 0xe35d4d;
+ if(f.kelvin!==undefined)return f.kelvin<3000?0xffd5a4:f.kelvin<3500?0xffe4c4:f.kelvin<4200?0xfff0dc:0xe6f0ff;
  if(f.kind==='fluorescent')return 0xe1e7d4;
  if(f.kind==='worklight'||f.kind==='street')return 0xe7c48e;
  return 0xe4d5b5;
@@ -80,7 +81,7 @@ export function fixtureLightingVisuals(s:Session):FixtureLightingVisuals{
     y:authored.p.y+Math.sin(angle)*distance});
   }
   fixtures.push({id:authored.id,roomId:authored.roomId,p:authored.p,
-   kind:authored.kind,status,height:authored.height,intensity:lit?.intensity??0,
+   kind:authored.kind,status,height:authored.height,kelvin:lit?.kelvin,intensity:lit?.intensity??0,
    range:lit?.range??authored.range,footprint});
  }
  // Window daylight shares the bounded pool and actual optical blockers.
