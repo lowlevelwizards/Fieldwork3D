@@ -178,6 +178,8 @@ export type CampaignReport={
  medicalRemaining?:Record<string,FieldMedicalSupplies>;
  secondaryRemaining?:Record<string,SecondaryEquipment>;
  shieldRemaining?:Record<string,ShieldIssue|null>;
+ /** Exact deliberate ground-placement receipts; absent on older reports. */
+ primaryReceipts?:Record<string,{serialId:string;disposition:'returned'|'lost';rounds:number}>;
  /** F3: actual remaining physical non-HQ consumables, by career operator ID.
   * Absent on legacy reports; ignored on duplicate applied operation IDs. */
  fieldRemaining?:Record<string,FieldInventory>;
@@ -795,10 +797,29 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   }
   return {...o,distinctions};
  });
- const settledOperators=rescuedId?developed.map(o=>o.id===rescuedId?
+ const recoveredOperators=rescuedId?developed.map(o=>o.id===rescuedId?
    {...o,status:'reserve' as const,missingSinceOperationId:undefined,
     recoveryDays:Math.max(o.recoveryDays,6),injuries:Math.max(o.injuries,2),
     ...(c.rules?.template==='dispatch'?{aftercare:updatedAftercare(o.aftercare,{category:'unverified-evacuation',recoveryDays:6},r.id,false)}:{})}:o):developed;
+ // Settle deliberate primary placements only from exact issued serial receipts.
+ const lostSerials=new Set<string>();
+ let returnedPrimaryAmmo=0,returnedPrimaryAttachments=c.inventory.attachments;
+ const settledOperators=recoveredOperators.map(o=>{
+  const before=c.operators.find(m=>m.id===o.id);
+  const receipt=r.primaryReceipts?.[o.id];
+  if(!before||!receipt||!participants.has(o.id)||!before.weaponSerialId||
+     receipt.serialId!==before.weaponSerialId||!hasIssuedPrimary(before.loadout)||
+     !c.inventory.serializedWeapons?.some(w=>w.id===receipt.serialId&&w.platform===before.weapon)||
+     (receipt.disposition!=='lost'&&receipt.disposition!=='returned'))return o;
+  if(receipt.disposition==='lost')lostSerials.add(receipt.serialId);
+  else{
+   returnedPrimaryAttachments=returnAttachments(returnedPrimaryAttachments,before.weaponConfiguration);
+   if(Number.isFinite(receipt.rounds))returnedPrimaryAmmo+=Math.max(0,Math.min(before.magazine+before.reserve,Math.floor(receipt.rounds)));
+  }
+  return {...o,loadout:setEquipmentChoice(o.loadout,'primary','primary-none'),
+   weaponSerialId:null,weaponConfiguration:initialWeaponConfiguration(o.weapon),
+   magazine:0,reserve:0,magazines:[],loadedMagazineId:''};
+ });
  const day=c.day+1;
  careerEvents.push(...dutyTransitionEvents(c,settledOperators,day,r.id));
  const calendar=expireDispatchResponses({...c,...(departmentCycle?{dispatchDepartment:departmentCycle.state}:{})},day);
@@ -880,7 +901,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   }
  }
  // The appliedResults gate above prevents replay/debrief double charging.
- const serials=c.inventory.serializedWeapons?.map(w=>{
+ const serials=c.inventory.serializedWeapons?.filter(w=>!lostSerials.has(w.id)).map(w=>{
   const owner=c.operators.find(o=>o.weaponSerialId===w.id&&participants.has(o.id));
   if(!owner)return w;
   const actual=r.performance?.find(p=>p.id===owner.id)?.shots??0;
@@ -898,8 +919,8 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   funds:c.funds+gained+(departmentCycle?.receipt.operatingSupport??0),
   operators:settledOperators,regionalPressure:pressure,
    serviceLinks:advanceServiceLinks(campaignServiceLinks(c),r,c.operators.map(o=>o.id),rescuedId),
-  inventory:{...c.inventory,serializedWeapons:serials,...(recoveredShields?{shields:recoveredShields}:{})},
-  supplies:{...c.supplies,flash:Math.max(0,(c.supplies.flash??4)-clampFlashUse(r.flashUsed))},
+  inventory:{...c.inventory,attachments:returnedPrimaryAttachments,serializedWeapons:serials,...(recoveredShields?{shields:recoveredShields}:{})},
+  supplies:{...c.supplies,ammo:c.supplies.ammo+returnedPrimaryAmmo,flash:Math.max(0,(c.supplies.flash??4)-clampFlashUse(r.flashUsed))},
   activeContractId:null,
   history:[...c.history,{...persistedReport,gains:gainedSkills,
    ...(departmentCycle?{dispatchCareer:departmentCycle.receipt}:{}),
@@ -908,7 +929,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   appliedResults:[...c.appliedResults,r.id].slice(-500),
   contracts:refreshDispatchInvestigations({...calendar,operators:settledOperators},createContracts(c.seed,day,contracts,pressure,
     c.rules?.template==='dispatch',{...calendar,operators:settledOperators}),day)};
- return restoreDispatchReadiness(applyCareerMilestoneGrants(settled,progression));
+ return restoreDispatchReadiness(applyCareerMilestoneGrants(r.primaryReceipts?projectCatalogInventory(settled):settled,progression));
 }
 
 /** Department covers standard issue and workshop service; no changes to

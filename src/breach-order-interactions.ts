@@ -415,7 +415,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
         notify(s,a.name+' RETRIEVED PRIMARY');clearCurrentOrderIssue(a);pop(a);return true;
       }
       weapon.status='secured';weapon.securedById=a.id;
-      const message=a.name+' SECURED DROPPED FIREARM';
+      const message=a.name+(weapon.temporaryPlacement?' RECOVERED FRIENDLY WEAPON':' SECURED DROPPED FIREARM');
       notify(s,message);
       battleEvent(s,'interaction',a,a.p,message,{
         action:'weapon-secured',targetId:weapon.ownerId,
