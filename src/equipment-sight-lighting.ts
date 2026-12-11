@@ -11,7 +11,7 @@ import {planSiteLighting,emergencyLightPhase,type LightingMode,
 import {buildIlluminationBlockers,illuminationAt}
  from './equipment-light-field.ts';
 import {activeWeaponLightSources,activeInfraredSources} from './equipment-portable-light-sources.ts';
-import {ambientForPoint,daylightSources,roomAwareLighting} from './equipment-room-daylight.ts';
+import {ambientForPoint,daylightSources,roomAwareLighting,roomFixtureAmbient} from './equipment-room-daylight.ts';
 
 /** Always permits slow visual acquisition at close range in ambient darkness.
  * Midday brightness exactly preserves the pre-lighting sight timings.
@@ -52,7 +52,9 @@ export function roomAwarePerception(illumination:number,optic:boolean|NightVisio
  return {gain:gain*(1-bright),recognition};
 }
 
-export type LocalIlluminationField={key:string;sample:(p:Pt)=>number;sampleInfrared:(p:Pt)=>number};
+export type LocalIlluminationField={key:string;staticKey:string;portableKey:string;
+ sample:(p:Pt)=>number;sampleInfrared:(p:Pt)=>number;sampleStatic:(p:Pt)=>number;
+ samplePortable:(p:Pt)=>number;ambient:number;roomTemperature:ReadonlyMap<string,number>};
 type Snapshot={field:LocalIlluminationField;bucket:number;revision:number;mode:LightingMode;
  site:NonNullable<Session['site']>;powerIdentity:Session['sitePower'];powerRevision:number;illuminationRevision:number;
  levels:ReadonlyMap<string,number>;infrared:ReadonlyMap<string,number>};
@@ -97,21 +99,30 @@ export function actorLightingLevels(session:Session):ReadonlyMap<string,number>{
  // Doors and movable tall cover block a light just as they block the beam.
  const blockers=buildIlluminationBlockers(site.walls,session.doors,
   session.coverState,windowCoveringSightSegments(session));
- const sources=[...program.sources,...daylightSources(session,program.ambient),
-  ...activeWeaponLightSources(session.operators,session.doors,
-   {cover:session.coverState,walls:site.walls})];
+ const staticSources=[...program.sources,...daylightSources(session,program.ambient)];
+ const portable=activeWeaponLightSources(session.operators,session.doors,
+   {cover:session.coverState,walls:site.walls});
+ const indirect=roomFixtureAmbient(program);
+ const roomTemperature=new Map(program.fixtures.filter(f=>f.kelvin!==undefined).map(f=>[f.roomId,f.kelvin!]));
+ const ambient=program.ambient;
+ const sampleStatic=(p:Pt)=>illuminationAt(p,staticSources,blockers,ambientForPoint(session,p,ambient,indirect));
+ const samplePortable=(p:Pt)=>portable.length?illuminationAt(p,portable,blockers,0):0;
+ const sample=(p:Pt)=>Math.min(1,sampleStatic(p)+samplePortable(p));
  const levels=new Map<string,number>();
  const infrared=new Map<string,number>();
  const irSources=power?.ambientModel==='room-aware'?activeInfraredSources(session.operators):[];
  for(const actor of session.operators){
   if(actor.health<=0)continue;
-  const visible=illuminationAt(actor.p,sources,blockers,ambientForPoint(session,actor.p,program.ambient));
+  const visible=sample(actor.p);
   levels.set(actor.id,visible);
   if(irSources.length)infrared.set(actor.id,illuminationAt(actor.p,irSources,blockers,0));
  }
+ let staticKey:string|undefined,portableKey:string|undefined;
  const field:LocalIlluminationField={
-  get key(){return JSON.stringify([program.ambient,roomAwareLighting(session),sources,irSources,blockers]);},
-  sample:p=>illuminationAt(p,sources,blockers,ambientForPoint(session,p,program.ambient)),
+  get staticKey(){return staticKey??=JSON.stringify([ambient,roomAwareLighting(session),staticSources,[...indirect],[...roomTemperature],blockers]);},
+  get portableKey(){return portableKey??=JSON.stringify([portable,irSources,portable.length||irSources.length?blockers:[]]);},
+  get key(){return this.staticKey+'/'+this.portableKey;},
+  sample,sampleStatic,samplePortable,ambient,roomTemperature,
   sampleInfrared:p=>irSources.length?illuminationAt(p,irSources,blockers,0):0
  };
  snapshots.set(session,{field,site,powerIdentity:power,bucket,revision:session.objectRevision,
