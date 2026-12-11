@@ -9,7 +9,7 @@ import type {LightingMode} from './equipment-site-lighting.ts';
 import {resolvedStaticLighting} from './equipment-lighting-program-cache.ts';
 import {illuminationAt} from './equipment-light-field.ts';
 import {activeWeaponLightSources,activeInfraredSources} from './equipment-portable-light-sources.ts';
-import {roomAmbientAt} from './equipment-room-daylight.ts';
+import {roomAmbientAt,enclosedAmbient} from './equipment-room-daylight.ts';
 
 /** Always permits slow visual acquisition at close range in ambient darkness.
  * Midday brightness exactly preserves the pre-lighting sight timings.
@@ -52,7 +52,7 @@ export function roomAwarePerception(illumination:number,optic:boolean|NightVisio
 
 export type LocalIlluminationField={key:string;staticKey:string;portableKey:string;
  sample:(p:Pt)=>number;sampleInfrared:(p:Pt)=>number;sampleStatic:(p:Pt)=>number;
- samplePortable:(p:Pt)=>number;ambient:number;roomTemperature:ReadonlyMap<string,number>};
+ samplePortable:(p:Pt)=>number;ambient:number;roomTemperature:ReadonlyMap<string,number>;roomFill:ReadonlyMap<string,number>;enclosedFloor:number};
 type Snapshot={field:LocalIlluminationField;bucket:number;revision:number;mode:LightingMode;
  site:NonNullable<Session['site']>;powerIdentity:Session['sitePower'];powerRevision:number;illuminationRevision:number;
  levels:ReadonlyMap<string,number>;infrared:ReadonlyMap<string,number>};
@@ -73,12 +73,13 @@ export function actorLightingLevels(session:Session):ReadonlyMap<string,number>{
    cached.powerIdentity===power&&cached.powerRevision===powerRevision&&
    cached.illuminationRevision===illuminationRevision)return cached.levels;
  const staticLighting=resolvedStaticLighting(session)!;
- const {program,indirect,temperature:roomTemperature}=staticLighting.electrical;
+ const {program,temperature:roomTemperature}=staticLighting.electrical;
+ const {roomFill}=staticLighting;
  const {blockers}=staticLighting.geometry,staticSources=staticLighting.sources;
  const portable=activeWeaponLightSources(session.operators,session.doors,
-   {cover:session.coverState,walls:site.walls});
+   {cover:session.coverState,walls:site.walls},staticLighting.roomAware);
  const ambient=program.ambient,roomAware=staticLighting.roomAware;
- const sampleStatic=(p:Pt)=>illuminationAt(p,staticSources,blockers,roomAware?roomAmbientAt(site,p,ambient,indirect):ambient);
+ const sampleStatic=(p:Pt)=>illuminationAt(p,staticSources,blockers,roomAware?roomAmbientAt(site,p,ambient,roomFill):ambient);
  const samplePortable=(p:Pt)=>portable.length?illuminationAt(p,portable,blockers,0):0;
  const sample=(p:Pt)=>Math.min(1,sampleStatic(p)+samplePortable(p));
  const levels=new Map<string,number>();
@@ -95,7 +96,7 @@ export function actorLightingLevels(session:Session):ReadonlyMap<string,number>{
   get staticKey(){return staticLighting.key;},
   get portableKey(){return portableKey??=JSON.stringify([portable,irSources]);},
   get key(){return this.staticKey+'/'+this.portableKey;},
-  sample,sampleStatic,samplePortable,ambient,roomTemperature,
+  sample,sampleStatic,samplePortable,ambient,roomTemperature,roomFill,enclosedFloor:enclosedAmbient(ambient),
   sampleInfrared:p=>irSources.length?illuminationAt(p,irSources,blockers,0):0
  };
  snapshots.set(session,{field,site,powerIdentity:power,bucket,revision:session.objectRevision,
