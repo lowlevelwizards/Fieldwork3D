@@ -284,7 +284,10 @@ export function createOperatorVisualKit(
   gearFabric,dark,trim,wardrobeGear.beltMaterial);
  // Static layered clothing/armor/pack geometry becomes a few multi-face
  // meshes per material. Keep individually issued magazines unmerged.
- for(const surface of [helmet,cap,hair,jacket,lightShirt,softArmor,
+ // Hair is a parent of independently selected styles, not a mesh owner.
+ // Compile each rigid hairstyle separately, preserving style visibility,
+ // authored part spans and the individually addressable quiet eye marks.
+ for(const surface of [helmet,cap,...haircuts,graphicMarks,jacket,lightShirt,softArmor,
   plateCarrier,chestRig,fieldWebbing])
    consolidateVisualGroup(surface);
  return {visualChest:chest,baseTorso,wardrobeHead,wardrobeBody,identityVisuals,wardrobeGear,accessories,fieldBlouses,fieldTrousers,newUpper,casualShirts,
