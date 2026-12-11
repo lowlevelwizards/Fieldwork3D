@@ -73,3 +73,22 @@ export function sampleIlluminationGrid(input:{
    y:input.origin.y+y*step},input.sources,input.blockers,input.ambient);
  return result;
 }
+
+/** EIC: immutable uniform-grid index for the static source list. Each source
+ * appears once in each overlapping cell, in original order. Exact radial and
+ * blocker tests still run in illuminationAt, so the result is unchanged. */
+export function indexIlluminationSources(sources:readonly IlluminationSource[],cell=128){
+ const cells=new Map<string,IlluminationSource[]>();
+ const key=(x:number,y:number)=>x+','+y;
+ for(const source of sources){
+  if(source.enabled===false||source.intensity<=0||source.range<=0)continue;
+  const {x,y}=source.p,r=source.range;
+  for(let iy=Math.floor((y-r)/cell);iy<=Math.floor((y+r)/cell);iy++)
+   for(let ix=Math.floor((x-r)/cell);ix<=Math.floor((x+r)/cell);ix++){
+    const k=key(ix,iy),list=cells.get(k);
+    if(list)list.push(source);else cells.set(k,[source]);
+   }
+ }
+ const empty:readonly IlluminationSource[]=[];
+ return (point:Pt):readonly IlluminationSource[]=>cells.get(key(Math.floor(point.x/cell),Math.floor(point.y/cell)))??empty;
+}
