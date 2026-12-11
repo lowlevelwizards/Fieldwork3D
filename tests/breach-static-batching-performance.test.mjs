@@ -63,3 +63,25 @@ test('never batches unique materials or independently controlled children',()=>{
  batches.clear();
  geometry.dispose();
 });
+
+test('CORE B5 dense static instances retain owner identity across non-tail removal and reveal',()=>{
+ const {root,geometry,material,owners}=frame();
+ const batches=new StaticSceneBatches();
+ owners[1].owner.visible=false;
+ for(const {owner} of owners)batches.collect(owner,owner,new Set([geometry]));
+ batches.flush(root);
+ const batch=root.children.find(o=>o instanceof THREE.InstancedMesh);
+ const matrix=new THREE.Matrix4();
+ const visible=()=>Array.from({length:batch.count},(_,i)=>{
+  batch.getMatrixAt(i,matrix);return matrix.elements[12];
+ }).sort((a,b)=>a-b);
+ assert.deepEqual(visible(),[0,50,75,100]);
+ batches.setVisible(owners[0].owner,false);assert.deepEqual(visible(),[50,75,100]);
+ batches.setVisible(owners[1].owner,true);assert.deepEqual(visible(),[25,50,75,100]);
+ batches.setVisible(owners[4].owner,false);assert.deepEqual(visible(),[25,50,75]);
+ batches.setVisible(owners[0].owner,true);assert.deepEqual(visible(),[0,25,50,75]);
+ for(const {owner} of owners)batches.setVisible(owner,false);
+ assert.equal(batch.count,0);assert.equal(batch.visible,false);
+ batches.setVisible(owners[4].owner,true);assert.deepEqual(visible(),[100]);
+ batches.clear();geometry.dispose();material.dispose();
+});
