@@ -59,8 +59,9 @@ export function resolvedStaticLighting(s:Session,doorKey?:string):StaticProjecti
  if(previous?.electrical===electrical&&previous.geometry===geometry)return previous;
  const {program,indirect,temperature}=electrical,daylight=daylightSources(s,program.ambient);
  const sources=[...program.sources,...daylight];
- const key=JSON.stringify([program.ambient,electrical.power?.ambientModel,sources,
-  [...indirect],[...temperature],geometry.blockers]);
- const next={electrical,geometry,daylight,sources,key};
+ let key:string|undefined;
+ const next={electrical,geometry,daylight,sources,
+  get key(){return key??=JSON.stringify([program.ambient,electrical.power?.ambientModel,sources,
+   [...indirect],[...temperature],geometry.blockers]);}};
  staticCache.set(s,next);return next;
 }
