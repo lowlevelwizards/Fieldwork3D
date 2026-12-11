@@ -115,3 +115,22 @@ test('LEP2 fallback contains room-local ambient, no repeated upload, no increase
   m.dispose();
  }finally{receiver.dispose();activateSite(null);}
 });
+
+test('LEP1 existing open boundaries carry at most two bounces and never modify knowledge',()=>{
+ const s=session();
+ try{
+  const site={...s.site,rooms:[...s.site.rooms,room('d',560)],
+   walls:s.site.walls.filter(w=>w.a.x!==400&&w.a.x!==560),
+   doors:[{...door,open:true,openFraction:1}],
+   openings:[{id:'BC',kind:'arch',...wall(400,100,400,220)},{id:'CD',kind:'arch',...wall(560,100,560,220)}]};
+  // Explicit solid jambs are part of the reused architecture description.
+  site.walls.push(wall(400,80,400,100),wall(400,220,400,240),wall(560,80,560,100),wall(560,220,560,240));
+  s.site=site;s.doors[0].open=true;s.doors[0].openFraction=1;
+  const knowledge=[s.seenGround.size,s.intel.rooms.size,s.seconds,s.objectRevision];
+  const levels=connectedRoomAmbient(s,new Map([['a',.55]]),[]);
+  assert.ok(levels.get('b')>0);assert.ok(levels.get('c')>0);
+  assert.ok(levels.get('c')<levels.get('b'));assert.equal(levels.get('d')??0,0);
+  assert.equal(levels.get('a'),.55);
+  assert.deepEqual([s.seenGround.size,s.intel.rooms.size,s.seconds,s.objectRevision],knowledge);
+ }finally{activateSite(null);}
+});
