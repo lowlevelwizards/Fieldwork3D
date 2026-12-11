@@ -4818,7 +4818,10 @@ body.nvg-selected-view #nvgOptics{
  }
 }
 
-/* HVR: medical alert occupies the name row, not the health meter. */
+/* HVR: medical alert occupies the name and status rows, not the health meter. */
+.tactical-hud .bar .unit small{font-size:0;line-height:0}
+.tactical-hud .unit[data-medical-alert="bleeding"] .unit-execution,
+.tactical-hud .unit[data-medical-alert="critical"] .unit-execution{color:#ff9b8e;font-weight:800}
 .tactical-hud .unit[data-medical-alert="bleeding"] strong::before,
 .tactical-hud .unit[data-medical-alert="critical"] strong::before{content:'◆';font-size:.85em;margin-right:4px;color:#ff9585}
 .tactical-hud .unit[data-medical-alert="bleeding"],.tactical-hud .unit[data-medical-alert="critical"]{box-shadow:inset 0 0 0 1px #e68c7b}
