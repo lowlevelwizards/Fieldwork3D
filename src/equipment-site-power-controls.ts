@@ -25,7 +25,7 @@ export function sitePowerControls(site:Site):readonly SitePowerControl[]{
  const saved=memo.get(site);
  if(saved)return saved;
  const lights=siteLightingTopology(site);
- const fixtureByRoom=new Map(lights.map(f=>[f.roomId,f.id]));
+ const fixtureByRoom=new Map(lights.filter(f=>!f.emergencyOnly&&!f.switchId&&!f.propertyExterior&&f.kind!=='street').map(f=>[f.roomId,f.id]));
  const controls:SitePowerControl[]=[];
  const used=new Set<string>();
  const details=site.wallDetails??[];
@@ -57,7 +57,7 @@ export function sitePowerControls(site:Site):readonly SitePowerControl[]{
   const p=panel?{x:panel.x,y:panel.y}:center(room!);
   const roomId=panel?.roomId??room!.id;
   const circuits=[...MAIN_LIGHT_CIRCUITS,
-    ...(lights.some(f=>f.backupEligible)?[BACKUP_LIGHT_CIRCUIT]:[])] as SitePowerCircuit[];
+    ...(lights.some(f=>f.backupEligible||f.emergencyOnly)?[BACKUP_LIGHT_CIRCUIT]:[])] as SitePowerCircuit[];
   for(const circuit of circuits)
    controls.push({id:'breaker:'+circuit,kind:'breaker',
     roomId,p:{...p},circuit,sourceDetailId:panel?.id});
