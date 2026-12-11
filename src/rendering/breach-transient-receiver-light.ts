@@ -27,7 +27,7 @@ export class TransientReceiverLight{
  }
  begin(modern=false){this.modern.value=modern?1:0;for(const strength of this.strengths)strength.set(0,0);}
  offer(channel:0|1,world:TransientLightWorld,doors:readonly Door[],p:Pt,height:number,range:number,safe:number,strength:number,coveringSegments:readonly Segment[]=[],geometryKey?:string){
-  if(!Number.isFinite(height)||!Number.isFinite(safe)||!Number.isFinite(strength)||strength<=0||(!this.modern.value&&safe>=range))return;
+  if(!Number.isFinite(range)||range<=0||!Number.isFinite(height)||!Number.isFinite(safe)||!Number.isFinite(strength)||strength<=0||(!this.modern.value&&safe>=range))return;
   const key=geometryKey===undefined?'':JSON.stringify([geometryKey,p.x,p.y,range,safe,this.modern.value]);
   if(!key||this.reachKeys[channel]!==key){
    this.reachKeys[channel]=key;
@@ -42,7 +42,6 @@ export class TransientReceiverLight{
   }
   this.reaches[channel]=extendsRange||safe>=range;
   }
-  if(!this.reaches[channel]&&!this.modern.value)return;
   // Failed masks must never reuse the prior event's reach.
   if(!this.reaches[channel])return;
   this.sources[channel].set(p.x,height,p.y,range);
