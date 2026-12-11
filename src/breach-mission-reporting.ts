@@ -136,8 +136,8 @@ export function debrief(s:Session){
     secured:allCivilians.filter(c=>c.health>0&&
       c.state==='compliant'&&c.restrained!==true).length,
     restrained:allCivilians.filter(c=>c.health>0&&
-      c.state==='compliant'&&c.restrained===true).length,
-    escorted:allCivilians.filter(c=>c.health>0&&c.state==='escorted').length
+      c.restrained===true).length,
+    escorted:allCivilians.filter(c=>c.health>0&&c.state==='escorted'&&c.restrained!==true).length
   };
   const attributable=attributableCivilianHarm(s.civilianHarmEvents);
   // Retrospective only: the reviewer never feeds AI, fog, or score rules.

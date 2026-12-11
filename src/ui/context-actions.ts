@@ -20,7 +20,7 @@ export type ContextOptions={door:boolean;node:boolean;flashRemaining:number;smok
   stopFollowingCivilian?:boolean;evacuateCivilian?:boolean;approachCivilian?:boolean;downCivilian?:boolean;reassureCivilian?:boolean;unrestrainCivilian?:boolean;
   nearRestrainableCivilian?:boolean;restraintsRemaining?:number;
   nearSuspect?:boolean;nearPushableSuspect?:boolean;nearRestrainableSuspect?:boolean;
-  nearSearchableSuspect?:boolean;nearDroppedFirearm?:boolean;
+  nearSearchableSuspect?:boolean;nearDroppedFirearm?:boolean;ownDroppedPrimary?:boolean;
   nearEscortableSuspect?:boolean;nearApproachableSuspect?:boolean;nearFollowingSuspect?:boolean;
   nearCivilianCasualty?:boolean;nearDownedCaptureTarget?:boolean;
   carryingCivilian?:boolean;carryingCaptureTarget?:boolean;
@@ -101,7 +101,7 @@ export function contextActionChoices(o:ContextOptions):ContextAction[]{
     ...(o.nearSearchableSuspect?[{id:'ctxSearchSuspect',label:'SEARCH SUSPECT',
       group:'primary' as const,
       title:'Search a physically restrained person and confiscate carried sidearms'}]:[]),
-    ...(o.nearDroppedFirearm?[{id:'ctxSecureFirearm',label:'SECURE WEAPON',
+    ...(o.nearDroppedFirearm?[{id:'ctxSecureFirearm',label:o.ownDroppedPrimary?'RETRIEVE PRIMARY':'SECURE WEAPON',
       group:'primary' as const,
       title:'Secure an actual visible dropped firearm through physical contact'}]:[]),
     ...(o.nearEscortableSuspect?[{id:'ctxEscortSuspect',label:o.escortableCivilian?'FOLLOW SUSPECT':'FOLLOW ME',

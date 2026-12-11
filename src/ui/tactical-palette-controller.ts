@@ -270,7 +270,7 @@ export function createTacticalPaletteController(config:{
       const visiblePerson=person&&(liveVisibility(state,person.p)||liveBodyVisible(state,person.p)||!!person.following);
       const visibleSubject=subject&&(subject.side==='blue'||liveVisibility(state,subject.p)||liveBodyVisible(state,subject.p));
       const clinical=visibleSubject&&subject?casualtyCondition(subject.health,subject.injuryStage,subject.medical,subject.deathAt):null;
-      const custody=visiblePerson&&person?[person.restrained?'RESTRAINED':'',person.carriedById?'IN TRANSPORT':person.following?'FOLLOWING':person.directedMovement?(person.directedMovement.kind==='evacuate'?'EVACUATING':'APPROACHING'):person.orderedDown?'DOWN / HOLDING':person.restrained?'':person.state.toUpperCase()].filter(Boolean).join(' · '):visibleSubject&&subject?[subject.restrained?'RESTRAINED':subject.surrendered?'SURRENDERED':'',subject.carriedById?'IN TRANSPORT':subject.escortLeaderId?'FOLLOWING':''].filter(Boolean).join(' · '):'';
+      const custody=visiblePerson&&person?[person.restrained?'RESTRAINED':'',person.carriedById?'IN TRANSPORT':person.following?'FOLLOWING':person.directedMovement?(person.directedMovement.kind==='evacuate'?'EVACUATING':'APPROACHING'):person.orderedDown?'HOLDING':person.restrained?'':person.state==='compliant'?'COOPERATIVE':person.state.toUpperCase()].filter(Boolean).join(' · '):visibleSubject&&subject?[subject.restrained?'RESTRAINED':subject.surrendered?'SURRENDERED':'',subject.carriedById?'IN TRANSPORT':subject.escortLeaderId?'FOLLOWING':''].filter(Boolean).join(' · '):'';
       const medical=visiblePerson&&person?(person.deathAt!=null?'DECEASED':person.health<=0&&person.medical&&bleedingRate(person.medical)>0?'CRITICAL':person.medical&&bleedingRate(person.medical)>0?'BLEEDING':person.health<=0?'INCAPACITATED':person.injuryStage>0?'WOUNDED':''):
        visibleSubject&&subject?(clinical==='fit'?'':clinical?.toUpperCase()??''):'';
       const label=visiblePerson||visibleSubject?[(visiblePerson?(person?.rescueTarget?'RESCUE PERSON':'CIVILIAN'):subject?.side==='blue'?subject.name:'SUSPECT'),custody,medical].filter(Boolean).join(' · '):a.name.toUpperCase()+' · '+title+suffix;
@@ -585,7 +585,7 @@ export function createTacticalPaletteController(config:{
     nearSuspect:!!suspectAtPlan,nearPushableSuspect:!!suspectContact('push'),
     nearRestrainableSuspect:!!restrainedSuspectAtPlan,
     nearSearchableSuspect:!!searchableAtPlan,
-    nearDroppedFirearm:!!looseFirearmAtPlan,
+    nearDroppedFirearm:!!looseFirearmAtPlan,ownDroppedPrimary:!!looseFirearmAtPlan&&looseFirearmAtPlan.id===a.groundedPrimaryId&&looseFirearmAtPlan.ownerId===a.id,
     nearEscortableSuspect:!!escortableSuspectAtPlan,nearApproachableSuspect:!!suspectContact('approach'),
     nearFollowingSuspect:!!followingSuspectAtPlan,
     escortableCivilian:!!rescueAtPlan&&rescueAtPlan.following!==a.id,
