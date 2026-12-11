@@ -401,59 +401,7 @@ export function createOperatorRig(id:string,side:'blue'|'red',
   return rig;
 }
 
-/** Lazy, bounded additional canisters. The default one-canister rig keeps
- * exactly the same cold mesh/UV/normal signature as the E6.7 baseline.
- * Only appearance changes requesting >1 flashes incur extra allocations;
- * no per-frame creation or independent animation/collision updates.
- */
-export function ensureRigFlashCanisters(r:OperatorRig,count:number):void{
- const needed=Math.max(1,Math.min(4,Math.floor(count)));
- if(r.flashCanisters.length>=needed)return;
- const original=r.flashCanisters[1]?.children[0];
- const capGeometry=original instanceof THREE.Mesh?
-  original.geometry:new THREE.CylinderGeometry(1.43,1.43,.8,8);
- for(let i=r.flashCanisters.length;i<needed;i++){
-  const canister=new THREE.Mesh(r.flashCanister.geometry,r.weaponSteel);
-  canister.name='fieldwork-carried-flash-'+i;
-  canister.castShadow=true;canister.receiveShadow=true;
-  canister.visible=false;r.hip.add(canister);
-  const cap=new THREE.Mesh(capGeometry,r.weaponDark);
-  cap.position.y=2.85;cap.castShadow=true;
-  canister.add(cap);r.flashCanisters.push(canister);
- }
-}
-
-/** Only wedge-equipped rigs allocate physical pieces; default rigs retain the
- * exact original E6.7 geometry/mesh signature and no new animation work.
- */
-export function ensureRigWedgeMeshes(r:OperatorRig,count:number):void{
- const needed=Math.max(0,Math.min(4,Math.floor(count)));
- if(r.wedgeMeshes.length>=needed)return;
- const geometry=r.wedgeMeshes[0]?.geometry??
-  new THREE.BoxGeometry(3.9,1.45,1.5);
- for(let i=r.wedgeMeshes.length;i<needed;i++){
-  const wedge=new THREE.Mesh(geometry,r.gearMaterial);
-  wedge.name='fieldwork-carried-wedge-'+i;
-  wedge.rotation.z=-.19;wedge.castShadow=true;wedge.receiveShadow=true;
-  wedge.visible=false;r.hip.add(wedge);r.wedgeMeshes.push(wedge);
- }
-}
-
-/** Up to six individually countable flex cuff pairs; no mesh is created
- * on an empty/default loadout or during repeated pose evaluation.
- */
-export function ensureRigFlexCuffMeshes(r:OperatorRig,count:number):void{
- const needed=Math.max(0,Math.min(6,Math.floor(count)));
- if(r.cuffMeshes.length>=needed)return;
- const geometry=r.cuffMeshes[0]?.geometry??
-  new THREE.TorusGeometry(1.4,.29,3,6);
- for(let i=r.cuffMeshes.length;i<needed;i++){
-  const cuff=new THREE.Mesh(geometry,r.weaponDark);
-  cuff.name='fieldwork-carried-flex-cuff-'+i;
-  cuff.rotation.x=Math.PI*.5;cuff.castShadow=false;
-  cuff.visible=false;r.hip.add(cuff);r.cuffMeshes.push(cuff);
- }
-}
+export {ensureRigFlashCanisters,ensureRigWedgeMeshes,ensureRigFlexCuffMeshes} from './operator-equipment-details.ts';
 
 /** Compatibility entrypoint. All pose evaluation is presentation-owned. */
 export type {OperatorPose} from './breach-operator-animation-contract.ts';

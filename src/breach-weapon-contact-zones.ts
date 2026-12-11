@@ -27,15 +27,8 @@ export const UNDERHAND_PALM_DROP=Object.freeze({
  ar:.88,ak:.65,hk:.48,fal:.65,fnc:.60,g36:.78
 } as const);
 export const UNDERHAND_PALM_Z=-1.60;
-export const AR_HANDGUARD_START=3.55;
-export function arHandguardEnd(id:string):number{
- const long=['ar-triangle','ar-round','ar-m5-rail','ar-pri-tube'].includes(id);
- const short=['ar-compact-rail','ar-risii'].includes(id);
- const retro=id==='ar-car15-ribbed'||id==='ar-733-ribbed';
- return id==='ar-pri-tube'?15.70:id==='ar-risii'?13.38:
- id==='ar-733-ribbed'?11.05:long?14.1:retro?11.8:short?15.05:12.2;
-}
-export const akHandguardStart=(receiver:string)=>receiver==='akcompact'?3.05:3.50;
+import {AR_HANDGUARD_START,arHandguardEnd,akHandguardStart} from './weapons/geometry/handguard-art-landmarks.ts';
+export {AR_HANDGUARD_START,arHandguardEnd,akHandguardStart} from './weapons/geometry/handguard-art-landmarks.ts';
 export function riflePoseContacts(
  id:WeaponId,config?:WeaponConfiguration):RiflePoseContacts|null{
  if(!config||config.weapon!==id||!config.build)return null;

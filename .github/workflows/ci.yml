@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       suite:
-        description: "Critical checks, full regression, release preflight, or CORE baseline"
+        description: "Verification suite"
         type: choice
         required: true
         default: critical
@@ -16,7 +16,6 @@ permissions:
 concurrency:
   group: fieldwork-ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 jobs:
   verify:
     if: ${{ github.event_name == 'pull_request' || inputs.suite == 'critical' }}
@@ -29,10 +28,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22.23.5'
-      - uses: actions/cache@v4
-        with:
-          path: ~/.npm
-          key: npm-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          cache: npm
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
       - name: Verify CI workflow and regression ownership
@@ -52,56 +48,11 @@ jobs:
       - name: Fixed-clock affected-domain and architecture regression shards
         env:
           CI_BASE_REF: ${{ github.base_ref }}
-        run: |
-          node scripts/verification/ci-regression-plan.mjs --run --all-shards=16
+        run: node scripts/verification/ci-regression-plan.mjs --run --all-shards=16
       - name: Verify extracted deterministic architecture boundaries
         run: node scripts/verification/breach-architecture-boundaries.mjs
       - name: Production typecheck, build and build-stamp integrity
         run: npm run build
-
-  core-baseline:
-    if: ${{ (github.event_name == 'pull_request' && startsWith(github.head_ref, 'refactor/core-a-')) || (github.event_name == 'workflow_dispatch' && inputs.suite == 'core-baseline') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22.23.5'
-          cache: npm
-      - run: npm ci --no-audit --no-fund
-      - name: CORE census and catalog tests
-        run: node --experimental-strip-types --test tests/core-architecture-census.test.mjs tests/core-benchmark-catalog.test.mjs tests/core-point-copy.test.mjs
-      - name: Architecture census and host benchmark evidence
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
-          PROFILE: ${{ github.event_name == 'workflow_dispatch' && 'full' || 'quick' }}
-        run: |
-          set -euo pipefail
-          candidate="$PWD"
-          base="$RUNNER_TEMP/core-base"
-          git worktree add --detach "$base" "$BASE_SHA"
-          trap 'git worktree remove --force "$base"' EXIT
-          # Use the same validated dependency graph and benchmark driver for both trees.
-          node -e 'const a=require(process.argv[1]);const b=require(process.argv[2]);for(const k of ["dependencies","devDependencies"])if(JSON.stringify(a[k])!==JSON.stringify(b[k]))throw Error("dependency declarations differ: "+k)' "$candidate/package.json" "$base/package.json"
-          ln -s "$candidate/node_modules" "$base/node_modules"
-          (cd "$base" && node "$candidate/scripts/verification/core-architecture-census.mjs" "$candidate/artifacts/core-a/base-architecture.json")
-          node scripts/verification/core-architecture-census.mjs artifacts/core-a/candidate-architecture.json
-          base_status=0; candidate_status=0
-          node scripts/verification/core-benchmark-catalog.mjs "$PROFILE" "$base" artifacts/core-a/base || base_status=$?
-          node scripts/verification/core-benchmark-catalog.mjs "$PROFILE" "$candidate" artifacts/core-a/candidate || candidate_status=$?
-          test "$base_status" -eq 0 && test "$candidate_status" -eq 0
-          node scripts/verification/core-benchmark-catalog.mjs compare artifacts/core-a/base artifacts/core-a/candidate
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: core-a-baseline-evidence
-          path: artifacts/core-a/
-          if-no-files-found: warn
-
   full-regression:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.suite == 'full' }}
     runs-on: ubuntu-latest
@@ -116,7 +67,6 @@ jobs:
         run: npm test
       - name: Typecheck and production build
         run: npm run build
-
   release-checkpoint:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.suite == 'release' }}
     runs-on: ubuntu-latest
@@ -130,21 +80,17 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/audit-pages-release-checkpoint.mjs
-
   architecture-integration:
     if: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'refactor/') || startsWith(github.head_ref, 'feature/release1-') || startsWith(github.head_ref, 'feature/release2-') || startsWith(github.head_ref, 'feature/release3-') || startsWith(github.head_ref, 'feature/release4-') || startsWith(github.head_ref, 'feature/release5-') || startsWith(github.head_ref, 'feature/release6-')) }}
     uses: ./.github/workflows/architecture-refactor-critical.yml
     permissions:
       contents: read
       actions: read
-
   browser-acceptance:
     if: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'refactor/vfx-') || startsWith(github.head_ref, 'refactor/closeout-stage6-') || startsWith(github.head_ref, 'refactor/consolidation-') || startsWith(github.head_ref, 'feature/release1-') || startsWith(github.head_ref, 'feature/release2-') || startsWith(github.head_ref, 'feature/release3-') || startsWith(github.head_ref, 'feature/release4-') || startsWith(github.head_ref, 'feature/release5-') || startsWith(github.head_ref, 'feature/release6-')) }}
     uses: ./.github/workflows/closeout-stage6-browser.yml
     permissions:
       contents: read
-
-
   specialist-routing:
     if: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
@@ -177,21 +123,18 @@ jobs:
           CI_BASE_REF: ${{ github.base_ref }}
           CI_HEAD_REF: ${{ github.head_ref }}
         run: node scripts/verification/ci-specialist-routing.mjs --github-output
-
   loadout-domain:
     needs: specialist-routing
     if: ${{ needs.specialist-routing.outputs.loadout == 'true' }}
     uses: ./.github/workflows/loadout-prep-l2-critical.yml
     permissions:
       contents: read
-
   physical-equipment-domain:
     needs: specialist-routing
     if: ${{ needs.specialist-routing.outputs.physical == 'true' }}
     uses: ./.github/workflows/f6-physical-equipment-critical.yml
     permissions:
       contents: read
-
   arsenal-mount-domain:
     needs: specialist-routing
     if: ${{ needs.specialist-routing.outputs.arsenal == 'true' }}
@@ -199,24 +142,18 @@ jobs:
     permissions:
       contents: read
       actions: read
-
-
   d3-recovery-critical:
     needs: specialist-routing
     if: ${{ needs.specialist-routing.outputs.movementRecovery == 'true' }}
     uses: ./.github/workflows/d3-18-physical-recovery.yml
     permissions:
       contents: read
-
   d3-main-physical-checkpoint:
     needs: specialist-routing
     if: ${{ needs.specialist-routing.outputs.movementRelease == 'true' }}
     uses: ./.github/workflows/d3-main-release-checkpoint.yml
     permissions:
       contents: read
-
-
-  # A7a: one domain dispatch retains all original R7/door physical jobs.
   movement-door-acceptance:
     needs: specialist-routing
     if: ${{ github.event_name == 'pull_request' && needs.specialist-routing.outputs.movementDoorAny == 'true' }}
@@ -225,7 +162,6 @@ jobs:
       lanes: ${{ needs.specialist-routing.outputs.movementDoorJSON }}
     permissions:
       contents: read
-
   arsenal-m30-visual:
     needs: specialist-routing
     if: ${{ needs.specialist-routing.outputs.arsenalM30 == 'true' }}
@@ -233,58 +169,48 @@ jobs:
     permissions:
       contents: read
       actions: read
-
   glock-family-visual:
     needs: specialist-routing
     if: ${{ needs.specialist-routing.outputs.glockArt == 'true' }}
     uses: ./.github/workflows/glock-family-art.yml
     permissions:
       contents: read
-
-
-
   debrief-v4-navigation:
     needs: specialist-routing
     if: ${{ needs.specialist-routing.outputs.debriefV41 == 'true' }}
     uses: ./.github/workflows/after-action-v4-stage1.yml
     permissions:
       contents: read
-
   debrief-v4-summary:
     needs: specialist-routing
     if: ${{ needs.specialist-routing.outputs.debriefV42 == 'true' }}
     uses: ./.github/workflows/after-action-v4-stage2.yml
     permissions:
       contents: read
-
   debrief-v4-persistent3d:
     needs: specialist-routing
     if: ${{ needs.specialist-routing.outputs.debriefV43 == 'true' }}
     uses: ./.github/workflows/after-action-v4-stage3.yml
     permissions:
       contents: read
-
   debrief-v4-forensic:
     needs: specialist-routing
     if: ${{ needs.specialist-routing.outputs.debriefV44 == 'true' }}
     uses: ./.github/workflows/after-action-v4-stage4.yml
     permissions:
       contents: read
-
   debrief-v4-timeline:
     needs: specialist-routing
     if: ${{ needs.specialist-routing.outputs.debriefV45 == 'true' }}
     uses: ./.github/workflows/after-action-v4-stage5.yml
     permissions:
       contents: read
-
   debrief-v5-browser:
     needs: specialist-routing
     if: ${{ needs.specialist-routing.outputs.debriefV5 == 'true' }}
     uses: ./.github/workflows/after-action-v5-critical.yml
     permissions:
       contents: read
-
   replay-mobile-acceptance:
     needs: specialist-routing
     if: ${{ needs.specialist-routing.outputs.replayMobileAny == 'true' }}
@@ -294,7 +220,13 @@ jobs:
     permissions:
       contents: read
       actions: read
-
   equipment-acceptance:
     if: github.event_name == 'pull_request'
     uses: ./.github/workflows/ci-equipment-acceptance.yml
+  core-baseline:
+    if: ${{ (github.event_name == 'pull_request' && startsWith(github.head_ref, 'refactor/core-a-')) || inputs.suite == 'core-baseline' }}
+    uses: ./.github/workflows/core-baseline.yml
+    with:
+      head: ${{ github.event.pull_request.head.sha || github.sha }}
+      base: ${{ github.event.pull_request.base.sha || github.sha }}
+      profile: ${{ github.event_name == 'workflow_dispatch' && 'full' || 'quick' }}

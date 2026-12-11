@@ -30,3 +30,5 @@ test('CORE tracks workers and type edges without inventing runtime dependencies'
  assert.equal(r.source.find(x=>x.path==='src/worker.ts').production,true);
  assert.equal(r.opaque[0].kind,'import.meta glob');
 });
+
+test('CORE tracks HTML stylesheets without mislabeling file reads as module imports',()=>{const r=census({'index.html':'<link rel="stylesheet" href="./src/main.css"><link href="/src/theme.css" rel="stylesheet">','src/main.css':'body{}','src/theme.css':'body{}','tests/read.test.mjs':"new URL('../docs/notes.md',import.meta.url); new URL('../src/removed.ts',import.meta.url);"});assert.deepEqual(r.unreachableCandidates,[]);assert.deepEqual(r.edges['index.html'],['src/main.css','src/theme.css']);assert.deepEqual(r.unresolved,[]);});

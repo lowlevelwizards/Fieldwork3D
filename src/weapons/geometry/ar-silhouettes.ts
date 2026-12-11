@@ -11,7 +11,7 @@ import {arMagazineCurve,arMagazineOutline,arMagazinePolyBaseplate,addARPolymerMa
 import {applyARMagazineGraphic} from './ar-magazine-graphic.ts';
 import {addARRailSegments} from './ar-rail-profiles.ts';
 import {AR_BARREL_ART,AR_VISUAL_AXIS_Y} from './ar-barrel-profiles.ts';
-import {arHandguardEnd,AR_HANDGUARD_START} from '../../breach-weapon-contact-zones.ts';
+import {arHandguardEnd,AR_HANDGUARD_START} from './handguard-art-landmarks.ts';
 import {AR_VISUAL_ANATOMY,shiftProfile}
  from './weapon-receiver-anatomy.ts';
 import {addWeaponPixelMark,addWeaponPixelMarkPair,addWeaponPixelMarkPairBatched}

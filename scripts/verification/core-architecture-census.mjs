@@ -51,6 +51,11 @@ function analyze(path,content){
  const add=(specifier,names=[],kind='value')=>links.push({specifier,names,kind});
  if(path.endsWith('.html')){
   for(const m of content.matchAll(/<script\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/gi))add(m[1].startsWith('/')?m[1]:'./'+m[1].replace(/^\.\//,''),['*']);
+  for(const m of content.matchAll(/<link\b[^>]*>/gi)){
+   if(!/\brel\s*=\s*["']stylesheet["']/i.test(m[0]))continue;
+   const href=m[0].match(/\bhref\s*=\s*["']([^"']+)["']/i)?.[1];
+   if(href&&!/^(?:https?:|\/\/|data:)/i.test(href))add(href.startsWith('/')?href:'./'+href.replace(/^\.\//,''),['*']);
+  }
   return {links,exports,flags,opaque};
  }
  if(path.endsWith('.css')){
@@ -75,7 +80,7 @@ function analyze(path,content){
    exports.push(...names);
    if(literal(n.moduleSpecifier)!==null)add(n.moduleSpecifier.text,n.exportClause&&ts.isNamedExports(n.exportClause)?n.exportClause.elements.map(e=>(e.propertyName??e.name).text):['*'],n.isTypeOnly?'type':'value');
   }else if(ts.isNewExpression(n)&&ts.isIdentifier(n.expression)&&n.expression.text==='URL'&&n.arguments?.length===2&&n.arguments[1].getText(sf)==='import.meta.url'){
-   const spec=literal(n.arguments[0]);if(spec!==null)add(spec,['*']);else opaque.push({line:line(n),kind:'computed URL'});
+   const spec=literal(n.arguments[0]);if(spec!==null){if(scan.test(spec))add(spec,['*'],'asset');}else opaque.push({line:line(n),kind:'computed URL'});
   }else if(ts.isCallExpression(n)){
    const e=n.expression,a=n.arguments[0];
    if(e.kind===ts.SyntaxKind.ImportKeyword||(ts.isIdentifier(e)&&e.text==='require')){
@@ -100,7 +105,7 @@ export function census(input){
   const a=analyze(path,content),edges=[],valueEdges=[];
   for(const link of a.links){
    const target=resolveLocal(path,link.specifier,files);
-   if(!target){if(link.specifier.startsWith('.')||link.specifier.startsWith('/src/'))unresolved.push({path,...link});continue;}
+   if(!target){if(link.kind!=='asset'&&(link.specifier.startsWith('.')||link.specifier.startsWith('/src/')))unresolved.push({path,...link});continue;}
    edges.push(target);if(link.kind!=='type')valueEdges.push(target);
    if(!incoming.has(target))incoming.set(target,new Set());incoming.get(target).add(path);
    if(!used.has(target))used.set(target,new Set());for(const name of link.names)used.get(target).add(name);
@@ -132,7 +137,7 @@ export function run(root,out){
  result.dirty=!!execFileSync('git',['status','--porcelain','--untracked-files=no'],{cwd:root}).toString().trim();
  mkdirSync(dirname(out),{recursive:true});writeFileSync(out,JSON.stringify(result,null,2)+'\n');
  console.log(JSON.stringify({commit:result.commit,dirty:result.dirty,...result.counts,cycles:result.cycles.length,runtimeCycles:result.runtimeCycles.length,duplicates:result.exactDuplicates.length,unreachableCandidates:result.unreachableCandidates.length,unusedExportCandidates:result.unusedExportCandidates.length,unresolved:result.unresolved.length,opaque:result.opaque.length}));
- console.log('CORE review candidates '+JSON.stringify({unreachable:result.unreachableCandidates,runtimeCycles:result.runtimeCycles,unresolved:result.unresolved,opaque:result.opaque,highestFanIn:[...result.source].sort((a,b)=>b.importers-a.importers).slice(0,15).map(r=>[r.path,r.importers])}));
+ console.log('CORE review candidates '+JSON.stringify({unreachable:result.unreachableCandidates,runtimeCycles:result.runtimeCycles,unresolved:result.unresolved,opaqueSource:result.opaque.filter(x=>x.path.startsWith('src/')),opaqueCount:result.opaque.length,highestFanIn:[...result.source].sort((a,b)=>b.importers-a.importers).slice(0,15).map(r=>[r.path,r.importers])}));
  return result;
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href)run(process.cwd(),resolve(process.argv[2]??'artifacts/core-a/architecture.json'));

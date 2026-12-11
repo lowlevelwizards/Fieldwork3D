@@ -13,8 +13,8 @@ import {syncGearMarkedMaterials} from './operator-gear-pixel-art.ts';
  * Caches only appearance fingerprints; never solves motion, fires, moves actors
  * or updates replay/simulation state.
  */
-import {ensureRigFlashCanisters,ensureRigWedgeMeshes,
- ensureRigFlexCuffMeshes,type OperatorRig} from './breach-operator-rig.ts';
+import type {OperatorRig} from './breach-operator-rig.ts';
+import {ensureRigFlashCanisters,ensureRigWedgeMeshes,ensureRigFlexCuffMeshes} from './operator-equipment-details.ts';
 import type {OperatorPose} from './breach-operator-animation-contract.ts';
 import {utilityVisualProfile} from './breach-utility-kind.ts';
 import {visibleThrowableCanisters,fittedFlashCanisterSocket,visibleDoorWedges,wedgeSocket,
