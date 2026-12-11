@@ -37,7 +37,7 @@ export function createSitePowerState(site:Site,
    'mains:0':mainOn(mode),'mains:1':mainOn(mode),
    'backup:emergency':!mainOn(mode)
   },
-  switches:Object.fromEntries(fixtures.map(f=>[f.id,true]))
+  switches:Object.fromEntries(fixtures.filter(f=>!f.emergencyOnly&&!f.switchId).map(f=>[f.id,true]))
  };
 }
 /** Deliberate mission preset selection resets *unexecuted* power state;
