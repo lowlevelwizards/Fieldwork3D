@@ -131,7 +131,7 @@ export function finalizeStaticSiteBatches(host:SiteSceneBuildPort):void {
     const e618Enabled=typeof location==='undefined'||
       new URLSearchParams(location.search).get('e618Batch')!=='0';
     if(e618Enabled)consolidateOwnedStaticSiteDetails(
-      host.observedDetails,host.doors);
+      host.observedDetails,host.doors,host.root);
     // E6.20: verified fixed-seed production default. URL =0 is an
     // emergency rollback flag; all source draw/fog ownership stays intact.
     const e620Enabled=typeof location==='undefined'||
