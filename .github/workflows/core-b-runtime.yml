@@ -11,6 +11,11 @@ on:
       - 'src/rendering/fieldwork-model-compiler.ts'
       - 'tests/core-b-presentation-frame-scope.test.mjs'
       - 'tests/core-b-rigid-compiler-contract.test.mjs'
+      - 'tests/core-b-renderer-lifetime.test.mjs'
+      - 'src/breach-operator-rig.ts'
+      - 'src/breach-3d.ts'
+      - 'src/rendering/breach-fixture-draw-batching.ts'
+      - 'src/breach-quickplay-controller.ts'
       - 'scripts/verification/core-b-scene-matrix*.mjs'
       - '.github/workflows/core-b-runtime.yml'
   workflow_dispatch:
@@ -40,6 +45,7 @@ jobs:
         run: |
           node --experimental-strip-types --test tests/core-b-runtime-activity.test.mjs tests/breach-fixed-clock.test.mjs tests/breach-runtime-loop-step12.test.mjs tests/quick-play-startup-progress.test.mjs tests/performance-p2-2-idle-3d-cadence.test.mjs tests/performance-p6-runtime-listener-lifecycle.test.mjs tests/refactor-e6-13-briefing-idle.test.mjs
           node --experimental-strip-types --test tests/core-b-presentation-frame-scope.test.mjs tests/core-b-rigid-compiler-contract.test.mjs tests/refactor-e6-20-universal-model-compiler.test.mjs tests/refactor-e6-21-owner-assembly.test.mjs tests/performance-p6-opaque-toon-compiler.test.mjs
+          node --experimental-strip-types --test tests/core-b-renderer-lifetime.test.mjs tests/performance-p6-furniture-batching.test.mjs tests/performance-p7-saved-operator.test.mjs tests/r7-1-session-lifecycle.test.mjs tests/r7-2-targeted-ui-invalidation.test.mjs
           npm run build
       - name: Exact current-main browser evidence
         env:
@@ -132,6 +138,38 @@ jobs:
           const truth=x=>x.rows.map(r=>r.samples.map(s=>[s.mainDraws,s.opaque,s.transparent,s.shadowDraws,s.triangles,s.geometries,s.textures]));
           assert.deepEqual(truth(c),truth(b));
           console.log('CORE B same-frame scene matrix parity');
+          NODE
+          (cd "$base" && node scripts/verification/core-b-scene-matrix.mjs "$candidate/artifacts/core-b/base-soak.json" --soak)
+          node scripts/verification/core-b-scene-matrix.mjs artifacts/core-b/candidate-soak.json --soak
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';import assert from 'node:assert/strict';
+          const b=JSON.parse(fs.readFileSync('artifacts/core-b/base-soak.json')),c=JSON.parse(fs.readFileSync('artifacts/core-b/candidate-soak.json'));
+          assert.equal(b.browser,c.browser);
+          assert.equal(b.rows.length,30);assert.equal(c.rows.length,30);
+          const provenance=x=>x.rows.map(({cycle,id,seed})=>({cycle,id,seed}));
+          assert.deepEqual(provenance(c),provenance(b));
+          for(const x of [b,c]){
+           assert.equal(x.initialCanvases,x.finalCanvases);
+           assert.ok(x.rows.every(row=>row.canvases===x.initialCanvases+1),'unexpected tactical canvas count');
+          }
+          const resources=['geometries','textures','programs','siteMaterials','actorRigs','civilianRigs'];
+          const ids=[...new Set(c.rows.map(row=>row.id))];
+          // Report positive drift after three warm passes, compared to the
+          // same workload on exact base. No tolerance is added to hide leaks.
+          const drift=(report,id,key)=>{
+           const rows=report.rows.filter(r=>r.id===id);
+           const start=rows[2][key],tail=rows.slice(3).map(row=>row[key]);
+           assert.ok([start,...tail].every(Number.isFinite),id+' '+key);
+           return Math.max(0,...tail.map(n=>n-start));
+          };
+          const comparison=[];
+          for(const id of ids)for(const key of resources){
+           const base=drift(b,id,key),candidate=drift(c,id,key);
+           comparison.push({id,key,base,candidate});
+          }
+          fs.writeFileSync('artifacts/core-b/soak-comparison.json',JSON.stringify(comparison,null,2));
+          for(const row of comparison)assert.ok(row.candidate<=row.base,'resource drift increased: '+JSON.stringify(row));
+          console.log('CORE B thirty-load comparative resource witness');
           NODE
       - uses: actions/upload-artifact@v4
         if: always()
