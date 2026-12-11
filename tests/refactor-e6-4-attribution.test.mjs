@@ -91,8 +91,13 @@ test('E6.4 retains a dimension-stable CanvasTexture and records renderer callbac
  assert.match(scene,/fogComposeCpuTotalMs:this\.profileSceneUpdate\?/);
  assert.match(scene,/setPerformanceProfilingEnabled\(enabled:boolean\):void\{/);
  assert.match(scene,/actor\.physical\.root\.userData\.fieldworkProfilePose=enabled/);
- assert.doesNotMatch(scene,/this\.fogTexture\.dispose\(/);
- assert.doesNotMatch(scene,/this\.renderer\.dispose\(/);
+ // A renderer is dimension-stable during ordinary operation, not immortal.
+ const retire=scene.slice(scene.indexOf('  retireRenderer():void{'),scene.indexOf('  private groundOverlayMaterial'));
+ assert.match(retire,/this\.fogTexture\.dispose\(/);
+ assert.match(retire,/this\.renderer\.dispose\(/);
+ const hot=scene.slice(scene.indexOf('  private groundOverlayMaterial'));
+ assert.doesNotMatch(hot,/this\.fogTexture\.dispose\(/);
+ assert.doesNotMatch(hot,/this\.renderer\.dispose\(/);
 });
 
 test('E6.4 interval capture separates changed-frame Canvas2D work and submitted textures',()=>{
