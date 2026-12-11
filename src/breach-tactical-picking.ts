@@ -123,7 +123,10 @@ export function pickTacticalTarget(input:TacticalPickInput):TacticalPick|null{
     hits.push({kind:'door',doorId:door.id,distancePx:gap,
       corePx:touch?(door.id===doorFocusId?15:12):pen?11:9});
   }
-  return resolveTacticalPick(hits,selected,input.personFocusId);
+  // A directly hit door wins over any Watch annotation; offset handles
+  // retain their own interaction space without invisible threshold hitboxes.
+  const doorHit=hits.some(h=>h.kind==='door'&&h.distancePx<=h.corePx);
+  return resolveTacticalPick(doorHit?hits.filter(h=>h.kind!=='activeWatch'&&h.kind!=='watch'):hits,selected,input.personFocusId);
 }
 
 /** Authoritative plan insertion, without HUD or pointer event side effects. */
