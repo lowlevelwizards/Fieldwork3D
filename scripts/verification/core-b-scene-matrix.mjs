@@ -16,8 +16,10 @@ try{
  const url=origin+'/core-b-fixture?coldBench=1';
  await page.route(url,r=>r.fulfill({contentType:'text/html',body:'<!doctype html><html><body></body></html>'}));
  await page.goto(url);
- const result=await page.evaluate(async()=>{const mod=await import('/scripts/verification/core-b-scene-matrix-fixture.mjs');return mod.renderCoreMatrix();});
+ const soak=process.argv.includes('--soak');
+ const result=await page.evaluate(async soak=>{const mod=await import('/scripts/verification/core-b-scene-matrix-fixture.mjs');return soak?mod.renderCoreResourceSoak():mod.renderCoreMatrix();},soak);
  result.browser=browser.version();result.viewport=[390,844];
  mkdirSync(dirname(out),{recursive:true});writeFileSync(out,JSON.stringify(result,null,2)+'\n');
- console.log('CORE_B_MATRIX '+JSON.stringify({maxDeployment:result.maxDeployment,unsupported:result.unsupported,rows:result.rows.map(r=>({id:r.id,seed:r.seed,friendly:r.friendly,hostiles:r.hostiles,civilians:r.civilians,mainDraws:r.samples.at(-1).mainDraws,sceneCpu:r.sceneCpu})),siteSwaps:result.siteSwaps.length}));
+ if(soak)console.log('CORE_B_SOAK '+JSON.stringify({loads:result.rows.length,initialCanvases:result.initialCanvases,finalCanvases:result.finalCanvases,last:result.rows.slice(-3)}));
+ else console.log('CORE_B_MATRIX '+JSON.stringify({maxDeployment:result.maxDeployment,unsupported:result.unsupported,rows:result.rows.map(r=>({id:r.id,seed:r.seed,friendly:r.friendly,hostiles:r.hostiles,civilians:r.civilians,mainDraws:r.samples.at(-1).mainDraws,sceneCpu:r.sceneCpu})),siteSwaps:result.siteSwaps.length}));
 }finally{await browser?.close();server.kill('SIGTERM');}
