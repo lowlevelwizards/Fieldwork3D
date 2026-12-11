@@ -389,8 +389,9 @@ async function launchQuickPlay(settings:QuickPlaySettings=configurator.getSettin
     });
     // Now that an actual complete frame exists behind the overlay, allow
     // live RAF updates. Never declare READY before the render has returned.
-    quickPlayBusy=false;config.onRuntimeActivityChange?.();
+    quickPlayBusy=false;
     finishQuickPlayClock();
+    config.onRuntimeActivityChange?.();
     // E6.11: only ?coldBench=1 publishes a local device-level benchmark.
     // No network calls or storage; a download requires a deliberate tap.
     // A separate bounded RAF sampler starts after the live loop resumes and
