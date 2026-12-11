@@ -8,6 +8,7 @@ import {opticalBlockerSegments} from './breach-optical-occlusion.ts';
 import {fittedWeaponLight,infraredLightFitted,type WeaponLightOwner} from './equipment-weapon-light-operations.ts';
 import {resolveWeaponAssembly,type WeaponConfiguration}
  from './equipment-weapon-assemblies.ts';
+import type {LightProfile} from './equipment-light-field.ts';
 import {mountedAccessorySeat} from './weapons/geometry/mounted-accessory-layout.ts';
 export const LIGHT_BEAM_HALF_ANGLE=.34;
 export const LIGHT_BEAM_RANGE=155;
@@ -34,12 +35,12 @@ export function infraredLightBeam(actor:{p:Pt;heading:number}){
  return {p:{...actor.p},heading:actor.heading,range:120,halfAngle:.48,intensity:.72};
 }
 export function operatorLightBeam(actor:WeaponLightOwner&{p:Pt;heading:number},
- muzzle:{x:number;z:number;yaw:number}){
+ muzzle:{x:number;z:number;yaw:number},modern=false):{p:Pt;heading:number;range:number;halfAngle:number;intensity:number;profile?:LightProfile}{
  if(infraredLightFitted(actor))return infraredLightBeam(actor);
  if(fittedWeaponLight(actor)&&actor.weaponConfiguration)return {
-  p:weaponLightEmitter(muzzle,actor.weaponConfiguration),heading:muzzle.yaw,range:LIGHT_BEAM_RANGE,halfAngle:LIGHT_BEAM_HALF_ANGLE,intensity:.92
+  p:weaponLightEmitter(muzzle,actor.weaponConfiguration),heading:muzzle.yaw,range:LIGHT_BEAM_RANGE,halfAngle:LIGHT_BEAM_HALF_ANGLE,intensity:.92,...(modern?{profile:'mounted' as const}:{})
  };
- return {p:{...actor.p},heading:actor.heading,range:105,halfAngle:.46,intensity:.68};
+ return {p:{...actor.p},heading:actor.heading,range:105,halfAngle:.46,intensity:.68,...(modern?{profile:'portable' as const}:{})};
 }
 export function lightRayDistance(from:Pt,angle:number,maximum:number,
  blockers:readonly Segment[]):number{

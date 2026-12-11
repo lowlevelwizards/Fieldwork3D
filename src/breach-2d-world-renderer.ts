@@ -18,6 +18,8 @@ import {spatialSurfaceKnown,spatialSurfaceState,windowPresentationKnown,windowCo
 import {windowApertureSegment} from './worldgen/window-geometry-contract.ts';
 import {doorKnown} from './breach-intel.ts';
 import {lightingPresentation,exteriorLightingMode} from './equipment-lighting-presentation.ts';
+import {resolvedLightingGeometry} from './equipment-lighting-program-cache.ts';
+import {lightRadialGain,materialLightGain} from './equipment-light-field.ts';
 import {roomAwareLighting,roomShadeOpacity} from './equipment-room-daylight.ts';
 import {roomBoundary} from './worldgen/room-footprint.ts';
 import {fixtureLightingVisuals,fixtureVisualColor} from './equipment-lighting-visuals.ts';
@@ -367,6 +369,7 @@ type Beam2DHistory={x:number;y:number;yaw:number;tick:number;shoulderOffset:numb
  config:TeamActor['weaponConfiguration'];footprint:Pt[];gradient:CanvasGradient};
 type Beam2DSessionCache={
  tick:number;revision:number;doorSignature:string;blockers:Segment[];
+ geometry:ReturnType<typeof resolvedLightingGeometry>;
  history:Map<string,Beam2DHistory>;
 };
 const beam2DBySession=new WeakMap<Session,Beam2DSessionCache>();
@@ -382,10 +385,10 @@ function renderLightingMood2D(){
  draw.fillRect(bounds.minX-9,bounds.minY-9,
   bounds.maxX-bounds.minX+18,bounds.maxY-bounds.minY+18);
  if(roomShade>0&&state.site){
-  const powered=fixtureLightingVisuals(state).poweredRooms;
+  const fill=fixtureLightingVisuals(state).roomFill;
   for(const room of state.site.rooms){
    if(spatialSurfaceState(state,'room',room.id,isReplaying()&&replayKnowledge.omniscient)==='unknown')continue;
-   draw.fillStyle='rgba(2,7,11,'+(roomShade*(1-.60*Math.min(1,powered.get(room.id)??0)))+')';
+   draw.fillStyle='rgba(2,7,11,'+(roomShade*(1-materialLightGain(fill.get(room.id)??0)))+')';
    const points=roomBoundary(room);
    if(!points.length)continue;
    draw.beginPath();draw.moveTo(points[0].x,points[0].y);
@@ -468,18 +471,20 @@ function renderWeaponLights2D(){
  const tick=Math.floor(state.seconds*8),revision=world.revision;
  // A seek can rewind to the same tick and object revision but a different
  // door aperture. Door state is part of the optical cache dependency.
- const doorSignature=state.doors.map(d=>d.id+':'+
+ const geometry=resolvedLightingGeometry(state);
+ const doorSignature=geometry?.doorKey??state.doors.map(d=>d.id+':'+
   (d.openFraction??(d.open?1:0)).toFixed(5)+':'+
   (d.glassShattered?1:0)+':'+(d.wedged?1:0)).join('|');
  let cached=beam2DBySession.get(state);
  if(!cached){
-  cached={tick:-1,revision:-1,doorSignature:'',blockers:[],
+  cached={tick:-1,revision:-1,doorSignature:'',blockers:[],geometry:null,
    history:new Map()};
   beam2DBySession.set(state,cached);
  }
  if(cached.tick!==tick||cached.revision!==revision||
-    cached.doorSignature!==doorSignature){
-  cached.blockers=lightBeamBlockers(world.walls,state.doors,state.coverState,windowCoveringSightSegments(state));
+    cached.doorSignature!==doorSignature||cached.geometry!==geometry){
+  cached.blockers=geometry?.blockers??lightBeamBlockers(world.walls,state.doors,state.coverState,windowCoveringSightSegments(state));
+  cached.geometry=geometry;
   cached.tick=tick;cached.revision=revision;
   cached.doorSignature=doorSignature;
   cached.history.clear();
@@ -506,14 +511,22 @@ function renderWeaponLights2D(){
     equipment:actor.equipment,aim:actor.aim,
     velocity:actor.velocity,recoil:actor.recoil,posture:actor.posture},
     state.doors,state.coverState,world.walls).muzzle;
-   const beam=operatorLightBeam(actor,muzzle);
+   const beam=operatorLightBeam(actor,muzzle,roomAwareLighting(state));
    const from=beam.p;
    const footprint=lightBeamFootprint(from,beam.heading,cached.blockers,beam.range,beam.halfAngle);
-   let radius=1;for(let i=1;i<footprint.length;i++)radius=Math.max(radius,Math.hypot(footprint[i].x-from.x,footprint[i].y-from.y));
+   let radius=beam.range;
+   if(!beam.profile){radius=1;for(let i=1;i<footprint.length;i++)radius=Math.max(radius,Math.hypot(footprint[i].x-from.x,footprint[i].y-from.y));}
    const gradient=draw.createRadialGradient(from.x,from.y,0,from.x,from.y,radius);
-   gradient.addColorStop(0,'rgba(216,232,220,.18)');
-   gradient.addColorStop(.45,'rgba(216,232,220,.075)');
-   gradient.addColorStop(1,'rgba(216,232,220,0)');
+   if(beam.profile){
+    for(const fraction of [0,.25,.5,.75,1]){
+     const alpha=beam.intensity*.45*lightRadialGain(fraction,beam.profile);
+     gradient.addColorStop(fraction,'rgba(216,232,220,'+alpha.toFixed(3)+')');
+    }
+   }else{
+    gradient.addColorStop(0,'rgba(216,232,220,.18)');
+    gradient.addColorStop(.45,'rgba(216,232,220,.075)');
+    gradient.addColorStop(1,'rgba(216,232,220,0)');
+   }
    cached.history.set(actor.id,{x:actor.p.x,y:actor.p.y,yaw,tick,
     shoulderOffset:actor.aimSideOffset??0,
     config:actor.weaponConfiguration,

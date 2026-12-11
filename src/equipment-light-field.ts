@@ -5,13 +5,31 @@
  */
 import type {Pt,Segment,Door,Obstacle} from './breach-core.ts';
 import {lightBeamBlockers,lightRayDistance} from './equipment-weapon-light-beam.ts';
+export type LightProfile='daylight'|'fixture'|'street'|'portable'|'mounted';
 export type IlluminationSource={
  id:string;p:Pt;range:number;intensity:number;
- heading?:number;halfAngle?:number;enabled?:boolean;
+ heading?:number;halfAngle?:number;enabled?:boolean;profile?:LightProfile;
 };
+export const FULL_LIGHT_LEVEL=.67;
+export const NVG_SIGNAL_LEVEL=.08;
+export const MATERIAL_FULL_LIGHT=.62;
+export const MATERIAL_DARK_FLOOR=.035;
+/** Visual response only; never a recognition or disclosure permit. */
+export function materialLightGain(level:number):number{
+ const t=clamp(level/MATERIAL_FULL_LIGHT);
+ return MATERIAL_DARK_FLOOR+(1-MATERIAL_DARK_FLOOR)*(.38*t+.62*t*t*(3-2*t));
+}
 const clamp=(n:number)=>Math.max(0,Math.min(1,n));
 const headingDifference=(a:number,b:number)=>
  Math.atan2(Math.sin(a-b),Math.cos(a-b));
+/** Shared normalized radial profiles; unspecified legacy sources keep their exact curve. */
+export function lightRadialGain(fraction:number,profile?:LightProfile):number{
+ const t=clamp(fraction),remaining=1-t;
+ if(profile==='mounted'||profile==='portable')return remaining*remaining*(1+2*t);
+ if(profile==='daylight'||profile==='fixture')return remaining*(1-.35*t);
+ if(profile==='street')return remaining*(1-.65*t);
+ return remaining*remaining;
+}
 export function illuminationAt(point:Pt,
  sources:readonly IlluminationSource[],blockers:readonly Segment[],
  ambient=.25):number{
@@ -22,12 +40,18 @@ export function illuminationAt(point:Pt,
   const distance=Math.hypot(dx,dy);
   if(distance>=source.range)continue;
   const angle=Math.atan2(dy,dx);
-  if(distance>.01&&source.heading!==undefined&&source.halfAngle!==undefined&&
-    Math.abs(headingDifference(angle,source.heading))>source.halfAngle)continue;
+  let angularGain=1;
+  if(distance>.01&&source.heading!==undefined&&source.halfAngle!==undefined){
+   const delta=Math.abs(headingDifference(angle,source.heading));
+   if(delta>source.halfAngle)continue;
+   if(source.profile==='mounted'||source.profile==='portable'){
+    const edge=clamp((1-delta/Math.max(.001,source.halfAngle))/.30);
+    angularGain=edge*edge*(3-2*edge);
+   }
+  }
   if(distance>.01&&lightRayDistance(source.p,angle,distance+.1,blockers)<distance-.01)
     continue;
-  const falloff=1-distance/source.range;
-  light+=clamp(source.intensity)*falloff*falloff;
+  light+=clamp(source.intensity)*lightRadialGain(distance/source.range,source.profile)*angularGain;
  }
  return clamp(light);
 }

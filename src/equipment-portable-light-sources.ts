@@ -12,7 +12,7 @@ import {operatorLightBeam,infraredLightBeam}
 /** Optional true world geometry keeps old callers compatible while the
  * Session acquisition path passes actual moved cover and site walls. */
 export function activeWeaponLightSources(actors:readonly TeamActor[],
- doors:readonly Door[],geometry?:{cover:readonly Obstacle[];walls:readonly Segment[]}):IlluminationSource[]{
+ doors:readonly Door[],geometry?:{cover:readonly Obstacle[];walls:readonly Segment[]},modern=false):IlluminationSource[]{
  const result:IlluminationSource[]=[];
  for(const a of actors){
   if(!visibleLightEmitting(a))
@@ -23,7 +23,7 @@ export function activeWeaponLightSources(actors:readonly TeamActor[],
    weaponConfiguration:a.weaponConfiguration,
    aim:a.aim,velocity:a.velocity,recoil:a.recoil,
    posture:a.posture},doors,geometry?.cover,geometry?.walls);
-  const beam=operatorLightBeam(a,clearance.muzzle);
+  const beam=operatorLightBeam(a,clearance.muzzle,modern);
   result.push({id:'weapon:'+a.id,...beam,enabled:true});
  }
  return result;

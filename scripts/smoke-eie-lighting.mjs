@@ -29,6 +29,13 @@ try{
  assert.ok(result.outsideDark>result.insideDark+25,JSON.stringify(result));
  assert.ok(Math.abs(result.outsideDark-result.outsideLit)<3);
  assert.ok(result.insideLit>result.insideDark+20);
+ assert.ok(result.daylightClosed.windowed>result.daylightClosed.adjacent+20,JSON.stringify(result.daylightClosed));
+ assert.ok(result.daylightOpen.adjacent>result.daylightClosed.adjacent+5,JSON.stringify(result.daylightOpen));
+ assert.ok(result.daylightCovered.windowed<result.daylightOpen.windowed-20);
+ assert.ok(result.daylightCovered.adjacent<result.daylightOpen.adjacent-5);
+ assert.ok(Math.abs(result.daylightOpen.outside-result.daylightCovered.outside)<3);
+ await writeFile(out+'/daylight-connected.png',Buffer.from(result.daylightImage.split(',')[1],'base64'));
+ delete result.daylightImage;
  await writeFile(out+'/rooms.png',Buffer.from(result.initial.split(',')[1],'base64'));
  delete result.initial;
  await writeFile(out+'/results.json',JSON.stringify(result,null,2));

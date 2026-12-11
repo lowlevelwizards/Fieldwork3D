@@ -27,7 +27,8 @@ export function runLightingFixture(){
   const floor=new THREE.Mesh(geometry,m);floor.position.set(240,0,160);scene.add(floor);
   const sample=new THREE.WebGLRenderTarget(480,320);
   const read=(x,y)=>{const rgba=new Uint8Array(4);renderer.readRenderTargetPixels(sample,x,319-y,1,1,rgba);return (rgba[0]+rgba[1]+rgba[2])/3;};
-  const draw=()=>{receiver.update(s,true,0);renderer.setRenderTarget(sample);renderer.render(scene,camera);renderer.setRenderTarget(null);renderer.render(scene,camera);};
+  let current=s;
+  const draw=()=>{receiver.update(current,true,0);renderer.setRenderTarget(sample);renderer.render(scene,camera);renderer.setRenderTarget(null);renderer.render(scene,camera);};
   draw();const before={lit:read(150,160),dark:read(300,160),outside:read(40,160),boundaryDark:read(245,160)};
   const host=document.createElement('div');host.style.cssText='position:fixed;inset:0;display:grid;place-items:center;background:#222;z-index:99999';host.append(renderer.domElement);document.body.append(host);
   const initial=renderer.domElement.toDataURL();
@@ -45,8 +46,26 @@ export function runLightingFixture(){
   const outsideDark=face(true),insideDark=face(false);
   setSiteFixtureSwitch(s,'light:a',true);
   const outsideLit=face(true),insideLit=face(false);
-  wallGeometry.dispose();wallMaterial.dispose();
+  scene.remove(mesh);wallGeometry.dispose();wallMaterial.dispose();
+  // Use the very same shader and renderer for the natural-light witness.
+  const connected={...site,rooms:site.rooms.map(r=>({...r})),
+   walls:[wall(80,80,400,80),wall(80,240,400,240),wall(80,80,80,120),wall(80,200,80,240),
+    wall(240,80,240,125),wall(240,195,240,240),wall(400,80,400,240)],
+   doors:[{id:'AB',...wall(240,125,240,195),open:false,openFraction:0,openedAt:-1,kind:'hinged',hinge:'a',style:'wood'}],
+   windows:[{id:'W',x:80,y:160,width:80,vertical:true}]};
+  current=newSession(0,912,'floor-plan','small','hold',connected);
+  current.lightingMode='day';current.sitePower=environmentPower(connected,{mode:'day',power:'supplied'});
+  setSiteFixtureSwitch(current,'light:a',false);setSiteFixtureSwitch(current,'light:b',false);
+  floor.visible=true;floor.material=m;
+  camera.position.set(240,500,160);camera.up.set(0,0,-1);camera.lookAt(240,0,160);
+  draw();const daylightClosed={windowed:read(210,210),adjacent:read(360,210),outside:read(40,160)};
+  current.doors[0].open=true;current.doors[0].openFraction=1;current.seconds+=.25;current.objectRevision++;
+  draw();const daylightOpen={windowed:read(210,210),adjacent:read(360,210),outside:read(40,160)};
+  const daylightImage=renderer.domElement.toDataURL();
+  current.windows[0].covering={family:'curtain',side:1,opening:0,palette:'linen',integrity:1};
+  current.seconds+=.25;current.objectRevision++;
+  draw();const daylightCovered={windowed:read(210,210),adjacent:read(360,210),outside:read(40,160)};
   const materials=renderer.info.programs?.length??0;
   receiver.dispose();geometry.dispose();m.dispose();toon.dispose();sample.dispose();renderer.dispose();host.remove();
-  return {before,after,toonDark,materials,initial,outsideDark,insideDark,outsideLit,insideLit};
+  return {before,after,toonDark,materials,initial,outsideDark,insideDark,outsideLit,insideLit,daylightClosed,daylightOpen,daylightCovered,daylightImage};
 }
