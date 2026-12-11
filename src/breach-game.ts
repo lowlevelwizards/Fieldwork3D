@@ -380,6 +380,8 @@ export type TeamActor=Operator & {
   lastEscortCommandAt?:number;
  /** D9: authoritative interval since last resolved spoken challenge. */
  lastChallengeAt?:number;
+ /** EIE: bounded record of completed, validated game voice commands. */
+ challengeEpisode?:{startedAt:number;contributors:readonly string[]};
   lastFireRepositionAt:number;lastMissionEvadeAt:number;
   lastEnemyDoorCloseAt:number;
 };
