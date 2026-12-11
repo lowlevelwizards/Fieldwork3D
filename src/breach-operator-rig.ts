@@ -352,8 +352,9 @@ export function createOperatorRig(id:string,side:'blue'|'red',
     if(obj instanceof THREE.Mesh&&
       (obj.material instanceof THREE.MeshStandardMaterial||
        obj.material instanceof THREE.MeshBasicMaterial))
-      colors.set(obj.material,obj.material.color.clone());
+      if(!colors.has(obj.material))colors.set(obj.material,obj.material.color.clone());
   });
+  let disposed=false;
   const rig:OperatorRig={root,camoIdentity:id,legacyFrame,headCanonicalFrame,
     legacyYaw:0,legacyPitch:0,legacyRoll:0,
     hip,chest,head,weapon,droppedGun,feet,arms,pack,
@@ -381,23 +382,24 @@ export function createOperatorRig(id:string,side:'blue'|'red',
     lastHandling:null,lastHandlingAt:-100,autoHandling:null,
     elbowSpread:[0,0],legGap:[0,0],
     dispose:()=>{
+      if(disposed)return;disposed=true;
       clearLiveUnifiedCarry(rig);
       resetOperatorPoseOutput(rig);
       releaseOperatorAnimationFrame(rig);
       // All shortened variants must be released, even if not selected at
       // the moment of disposal. They are not scene children themselves.
       const geometries=new Set<THREE.BufferGeometry>();
+      const materials=new Set<THREE.Material>([weaponLensMaterial,...visualKit.footwear.materials]);
       root.traverse(obj=>{if(obj instanceof THREE.Mesh){
         geometries.add(obj.geometry);
         const variants=obj.userData.garmentSegmentGeometries as
           Record<string,THREE.BufferGeometry>|undefined;
         if(variants)for(const g of Object.values(variants))geometries.add(g);
-        const m=obj.material as THREE.Material;m.dispose();
+        for(const m of Array.isArray(obj.material)?obj.material:[obj.material])materials.add(m);
       }});
       for(const geo of geometries)geo.dispose();
-       // Inactive footwear materials may not be attached to any mesh.
-       for(const material of visualKit.footwear.materials)material.dispose();
-      weaponLensMaterial.dispose();}};
+      // Every distinct material is retired once, including inactive footwear.
+      for(const material of materials)material.dispose();}};
   return rig;
 }
 
