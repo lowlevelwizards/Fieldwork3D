@@ -1,5 +1,6 @@
 /** EIC1: deterministic architectural hardware; no collision or simulation mutation.
  * Build after final furnishing and facade orientation, with no shared RNG use. */
+import {siteLightingTopology} from '../equipment-site-lighting.ts';
 import type {Site,Room} from '../breach-site.ts';
 import {pointToSegment,doorLeafSegment,OPERATOR_RADIUS,type Pt} from '../breach-core.ts';
 import {accessibleExteriorWall,exteriorBriefedAt} from '../breach-site-footprint.ts';
@@ -119,5 +120,7 @@ export function attachElectricalHardware(site:Site):Site{
   const owner=adjacent.find(r=>electricalScope(r)==='main')??adjacent[0];
   return {...door,powerCircuit:owner&&electricalScope(owner)!=='main'?scopedLightingCircuit(owner):'mains:0' as const};
  });
- return {...site,electricalLayout:1,wallDetails:details,doors};
+ const result:Site={...site,electricalLayout:1,wallDetails:details,doors};
+ const litRooms=new Set(siteLightingTopology(result).filter(f=>!f.emergencyOnly&&!f.switchId&&!f.propertyExterior&&f.kind!=='street').map(f=>f.roomId));
+ return {...result,wallDetails:details.filter(d=>d.kind!=='light-switch'||litRooms.has(d.roomId))};
 }
