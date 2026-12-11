@@ -3343,14 +3343,13 @@ export class TacticalScene3D{
           breakdown.appearanceInvalidations??0;
        }
       }
-      if(this.graphicLookEnabled&&(object.root.visible||prewarmHostile)){
+      if(object.root.visible||prewarmHostile){
+       const stamp=String(object.physical.root.userData.fieldworkLightingAppearanceKey??'')+'|'+actor.weapon;
+       if(this.graphicLookEnabled){
        // Warm visual material composition before first contact too. Never
        // display a hidden hostile's textures, pose, beam or foot shadows.
        // Do not traverse hundreds of meshes every 60Hz frame. Recompose
        // only after costume/weapon source materials actually changed.
-       const appearance=String(
-        object.physical.root.userData.fieldworkLightingAppearanceKey??'');
-       const stamp=appearance+'|'+actor.weapon;
        if(object.root.userData.fieldworkProductionGraphicStamp!==stamp){
         if(prewarmHostile)
          withPreparedVisibleRoot(object.root,()=>
@@ -3359,13 +3358,11 @@ export class TacticalScene3D{
         object.root.userData.fieldworkProductionGraphicStamp=stamp;
         this.graphicOperatorRestyles++;
        }
-      }
-      if(object.root.visible||prewarmHostile){
-        const lightStamp=String(object.physical.root.userData.fieldworkLightingAppearanceKey??'')+'|'+actor.weapon;
-        if(object.root.userData.fieldworkLocalLightStamp!==lightStamp){
-          applyLocalIllumination(object.physical.root);
-          object.root.userData.fieldworkLocalLightStamp=lightStamp;
-        }
+       }
+       if(object.root.userData.fieldworkLocalLightStamp!==stamp){
+        applyLocalIllumination(object.physical.root);
+        object.root.userData.fieldworkLocalLightStamp=stamp;
+       }
       }
       // Rebuild caster choices only on projected-size/wardrobe tier changes.
       // A paused scene is explicitly invalidated when casters change.
