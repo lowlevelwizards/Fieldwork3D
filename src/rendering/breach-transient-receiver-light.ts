@@ -19,6 +19,7 @@ export class TransientReceiverLight{
  private readonly reachKeys=['',''];
  private readonly reaches=[false,false];
  private dirty=false;
+ invalidate(){this.reachKeys.fill('');this.reaches.fill(false);}
  constructor(){
   this.texture.name='V17 transient directional reach';
   this.texture.minFilter=THREE.NearestFilter;this.texture.magFilter=THREE.NearestFilter;
