@@ -3,6 +3,7 @@
  * Every wall is explicitly cut around a real Door; no visual-only shortcuts.
  */
 import {type Pt,type Segment,type Door,type Obstacle} from './breach-core.ts';
+import {attachElectricalHardware} from './worldgen/electrical-hardware.ts';
 import {applyArchetype} from './breach-archetypes.ts';
 import {withSitePropIds} from './worldgen/site-object-identity.ts';
 import {attachPlannedVehicles} from './worldgen/vehicle-site-integration.ts';
@@ -61,6 +62,8 @@ export type WindowOpening={
 export type WorldBounds={minX:number;minY:number;maxX:number;maxY:number};
 export type SiteScale='standard'|'expanded'|'small'|'medium'|'large';
 export type Site={
+  /** EIC: new generated hardware; absent retains archived electrical topology. */
+  electricalLayout?:1;
   /** SD1 semantic and furnishing policy for newly generated sites only. */
   spatialDesign?:1;
   /** SD2 functional program policy, only for new sites. */
@@ -151,7 +154,7 @@ export function generateSite(seed:number,scale:SiteScale='standard',
   industrialDesign?:boolean;
   /** False retains SD7 furnishing. */
   wholeZoneFurnishing?:boolean;
-  specializedInstallations?:boolean}={}):Site{
+  specializedInstallations?:boolean;electricalInfrastructure?:boolean}={}):Site{
  const kind=generationOptions.archetype??
    (['house','townhouse','apartment','retail','office',
   'garage','warehouse','restaurant','motel','utility','clinic'] as const)
