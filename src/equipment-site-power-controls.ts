@@ -5,6 +5,7 @@
  */
 import type {Site} from './breach-site.ts';
 import type {Pt} from './breach-core.ts';
+import {electricalScope,scopedLightingCircuit} from './worldgen/electrical-scope.ts';
 import {roomContainsPoint,roomFloorPoint} from './worldgen/room-footprint.ts';
 import {siteLightingTopology} from './equipment-site-lighting.ts';
 import {MAIN_LIGHT_CIRCUITS,BACKUP_LIGHT_CIRCUIT,
@@ -51,14 +52,16 @@ export function sitePowerControls(site:Site):readonly SitePowerControl[]{
  }
  // A real breaker panel is shared by multiple labeled circuits. The
  // click context chooses the specific circuit before authoring a command.
- const panel=details.find(d=>site.electricalLayout?d.kind==='breaker-panel':electrical(d.kind));
+ const panels=site.electricalLayout?details.filter(d=>d.kind==='breaker-panel'):[details.find(d=>electrical(d.kind))];
  const room=site.rooms.find(r=>r.kind==='hall')??site.rooms[0];
- if(panel||(!site.electricalLayout&&room)){
+ for(const panel of panels)if(panel||(!site.electricalLayout&&room)){
   const p=panel?{x:panel.x,y:panel.y}:center(room!);
   const roomId=panel?.roomId??room!.id;
-  const circuits=[...MAIN_LIGHT_CIRCUITS,
+  const owner=site.rooms.find(r=>r.id===roomId);
+  const scope=site.electricalLayout&&owner?electricalScope(owner):'main';
+  const circuits=scope!=='main'&&owner?[scopedLightingCircuit(owner)]:[...MAIN_LIGHT_CIRCUITS,
     ...(lights.some(f=>f.backupEligible||f.emergencyOnly)?[BACKUP_LIGHT_CIRCUIT]:[])] as SitePowerCircuit[];
-  for(const circuit of circuits)
+  for(const circuit of circuits.filter(c=>!c.startsWith('zone:')||lights.some(f=>f.mainCircuit===c)))
    controls.push({id:'breaker:'+circuit,kind:'breaker',
     roomId,p:{...p},circuit,sourceDetailId:panel?.id});
  }
