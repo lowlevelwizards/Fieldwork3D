@@ -521,6 +521,8 @@ export function createTacticalHudController(
         ' carried magazines':''):'');
     writeDomAttribute(button,'aria-pressed',String(id===selected));
     const clinical=a?casualtyCondition(a.health,a.injuryStage,a.medical,a.deathAt):null;
+    const medicalAlert=clinical==='critical'?'critical':a&&a.health>0&&bleedingRate(a.medical)>0?'bleeding':'none';
+    if(button.dataset.medicalAlert!==medicalAlert)button.dataset.medicalAlert=medicalAlert;
     writeDomText(hp,!a?'--':clinical==='deceased'?'DEAD':clinical==='critical'?'CRITICAL':
       clinical==='stabilized'?'STABLE':a.health<=0?'DOWN':bleedingRate(a.medical)>0?'BLEEDING':
       a.injuryStage>=2?'HEAVY':a.injuryStage===1?'HURT':'OK');
@@ -572,7 +574,7 @@ export function createTacticalHudController(
       clearDomStyle(stateLine,'--execution-progress');
     }
     writeDomAttribute(button,'aria-label',a?
-      a.name+', '+condition+', '+
+      a.name+', '+(medicalAlert==='none'?'':medicalAlert+', ')+condition+', '+
       (ammunition?.hand==='holstered'?'Sidearm holstered':(ammunition?.hand==='secondary'?'Glock 9 millimeter':'primary')+
       ', '+shownLoaded+' of '+capacity+
       ' rounds loaded, '+shownSpare+' reserve'+(reloading?', reloading':''))+
