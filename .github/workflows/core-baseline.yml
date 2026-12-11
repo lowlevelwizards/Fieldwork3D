@@ -28,7 +28,9 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - name: CORE census and catalog tests
-        run: node --experimental-strip-types --test tests/core-architecture-census.test.mjs tests/core-benchmark-catalog.test.mjs tests/core-point-copy.test.mjs
+        run: node --experimental-strip-types --test tests/core-architecture-census.test.mjs tests/core-benchmark-catalog.test.mjs tests/core-point-copy.test.mjs tests/core-owner-subtraction.test.mjs tests/core-physical-parity.test.mjs
+      - name: Exact-head production typecheck and build
+        run: npm run build
       - name: Architecture census and host benchmark evidence
         env:
           BASE_SHA: ${{ inputs.base }}
@@ -49,6 +51,7 @@ jobs:
           node scripts/verification/core-benchmark-catalog.mjs "$PROFILE" "$candidate" artifacts/core-a/candidate || candidate_status=$?
           test "$base_status" -eq 0 && test "$candidate_status" -eq 0
           node scripts/verification/core-benchmark-catalog.mjs compare artifacts/core-a/base artifacts/core-a/candidate
+          node scripts/verification/core-physical-parity.mjs "$base" "$candidate" artifacts/core-a/physical
       - uses: actions/upload-artifact@v4
         if: always()
         with:
