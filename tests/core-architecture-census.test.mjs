@@ -22,3 +22,11 @@ test('CORE census reports cycles, exact duplicate files and unresolved imports',
  assert.equal(r.flags[0].name,'perf');
  assert.deepEqual(graphCycles(new Map([['a',['a']]])),[['a']]);
 });
+
+test('CORE tracks workers and type edges without inventing runtime dependencies',()=>{
+ const r=census({'index.html':'<script src="/src/main.ts"></script>','src/main.ts':"import {type T} from './type.ts'; type U=import('./other.ts').U; const worker=new Worker(new URL('./worker.ts',import.meta.url)); const x=import.meta.glob('./*.ts');",'src/type.ts':'export type T=number;','src/other.ts':'export type U=string;','src/worker.ts':'export const worker=1;'});
+ assert.deepEqual(r.edges['src/main.ts'],['src/other.ts','src/type.ts','src/worker.ts']);
+ assert.deepEqual(r.runtimeEdges['src/main.ts'],['src/worker.ts']);
+ assert.equal(r.source.find(x=>x.path==='src/worker.ts').production,true);
+ assert.equal(r.opaque[0].kind,'import.meta glob');
+});

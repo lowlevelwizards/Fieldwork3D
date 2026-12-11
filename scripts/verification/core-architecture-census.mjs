@@ -62,20 +62,26 @@ function analyze(path,content){
  const line=n=>sf.getLineAndCharacterOfPosition(n.getStart(sf)).line+1;
  const literal=n=>n&&ts.isStringLiteralLike(n)?n.text:null;
  function visit(n){
-  if(ts.isImportDeclaration(n)&&literal(n.moduleSpecifier)!==null){
+  if(ts.isImportTypeNode(n)&&ts.isLiteralTypeNode(n.argument)&&literal(n.argument.literal)!==null){
+   add(n.argument.literal.text,['*'],'type');
+  }else if(ts.isImportDeclaration(n)&&literal(n.moduleSpecifier)!==null){
    const c=n.importClause,names=[];
    if(c?.name)names.push('default');
    if(c?.namedBindings){if(ts.isNamespaceImport(c.namedBindings))names.push('*');else for(const e of c.namedBindings.elements)names.push((e.propertyName??e.name).text);}
-   add(n.moduleSpecifier.text,names,c?.isTypeOnly?'type':'value');
+   const allNamedType=!!c&&!c.name&&c.namedBindings&&ts.isNamedImports(c.namedBindings)&&c.namedBindings.elements.length>0&&c.namedBindings.elements.every(e=>e.isTypeOnly);
+   add(n.moduleSpecifier.text,names,c?.isTypeOnly||allNamedType?'type':'value');
   }else if(ts.isExportDeclaration(n)){
    const names=n.exportClause&&ts.isNamedExports(n.exportClause)?n.exportClause.elements.map(e=>e.name.text):['*'];
    exports.push(...names);
    if(literal(n.moduleSpecifier)!==null)add(n.moduleSpecifier.text,n.exportClause&&ts.isNamedExports(n.exportClause)?n.exportClause.elements.map(e=>(e.propertyName??e.name).text):['*'],n.isTypeOnly?'type':'value');
+  }else if(ts.isNewExpression(n)&&ts.isIdentifier(n.expression)&&n.expression.text==='URL'&&n.arguments?.length===2&&n.arguments[1].getText(sf)==='import.meta.url'){
+   const spec=literal(n.arguments[0]);if(spec!==null)add(spec,['*']);else opaque.push({line:line(n),kind:'computed URL'});
   }else if(ts.isCallExpression(n)){
    const e=n.expression,a=n.arguments[0];
    if(e.kind===ts.SyntaxKind.ImportKeyword||(ts.isIdentifier(e)&&e.text==='require')){
     if(literal(a)!==null)add(a.text,['*']);else opaque.push({line:line(n),kind:'computed import/require'});
    }
+   if(ts.isPropertyAccessExpression(e)&&e.expression.getText(sf)==='import.meta'&&['glob','globEager'].includes(e.name.text))opaque.push({line:line(n),kind:'import.meta glob'});
    if(ts.isPropertyAccessExpression(e)&&e.expression.getText(sf)==='params'&&['get','has'].includes(e.name.text)&&literal(a)!==null)flags.push({line:line(n),name:a.text});
   }
   if(n.modifiers?.some(m=>m.kind===ts.SyntaxKind.ExportKeyword)){
@@ -111,7 +117,7 @@ export function census(input){
  const tooling=closure(graph,records.filter(r=>r.kind==='test'||r.kind==='tooling').map(r=>r.path));
  const source=records.filter(r=>r.kind==='source').map(r=>({...r,importers:incoming.get(r.path)?.size??0,production:production.has(r.path),entryReachable:anyEntry.has(r.path),toolingReachable:tooling.has(r.path)}));
  return {schema:1,counts:{files:records.length,source:source.length,sourceBytes:source.reduce((n,r)=>n+r.bytes,0),entries:entryRoots.length},entryRoots,
-  source,cycles:graphCycles(new Map(source.map(r=>[r.path,(graph.get(r.path)??[]).filter(p=>p.startsWith('src/'))]))),
+  source,edges:Object.fromEntries(graph),runtimeEdges:Object.fromEntries(runtime),cycles:graphCycles(new Map(source.map(r=>[r.path,(graph.get(r.path)??[]).filter(p=>p.startsWith('src/'))]))),
   runtimeCycles:graphCycles(new Map(source.map(r=>[r.path,(runtime.get(r.path)??[]).filter(p=>p.startsWith('src/'))]))),
   exactDuplicates:[...duplicates.values()].filter(g=>g.length>1),unreachableCandidates:source.filter(r=>!r.entryReachable&&!r.toolingReachable).map(r=>r.path),
   unusedExportCandidates:source.flatMap(r=>{const names=used.get(r.path);return names?.has('*')?[]:r.exports.filter(n=>n!=='*'&&!names?.has(n)).map(name=>({path:r.path,name}));}),
@@ -126,6 +132,7 @@ export function run(root,out){
  result.dirty=!!execFileSync('git',['status','--porcelain','--untracked-files=no'],{cwd:root}).toString().trim();
  mkdirSync(dirname(out),{recursive:true});writeFileSync(out,JSON.stringify(result,null,2)+'\n');
  console.log(JSON.stringify({commit:result.commit,dirty:result.dirty,...result.counts,cycles:result.cycles.length,runtimeCycles:result.runtimeCycles.length,duplicates:result.exactDuplicates.length,unreachableCandidates:result.unreachableCandidates.length,unusedExportCandidates:result.unusedExportCandidates.length,unresolved:result.unresolved.length,opaque:result.opaque.length}));
+ console.log('CORE review candidates '+JSON.stringify({unreachable:result.unreachableCandidates,runtimeCycles:result.runtimeCycles,unresolved:result.unresolved,opaque:result.opaque,highestFanIn:[...result.source].sort((a,b)=>b.importers-a.importers).slice(0,15).map(r=>[r.path,r.importers])}));
  return result;
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href)run(process.cwd(),resolve(process.argv[2]??'artifacts/core-a/architecture.json'));

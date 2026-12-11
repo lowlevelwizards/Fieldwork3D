@@ -17,6 +17,14 @@ export const workloads=Object.freeze([
  {id:'npc',script:'scripts/bench-eqa3-16i-npc-cost.mjs',args:[]}
 ]);
 export function workloadPlan(profile){if(!['quick','full'].includes(profile))throw Error('Unknown CORE profile: '+profile);return workloads.filter(w=>profile==='full'||w.quick).map(w=>({...w,args:w.id==='round-lifetime'&&profile==='full'?['--seconds=180']:w.id==='pose'&&profile==='full'?[]:[...w.args]}));}
+export function compareManifests(base,candidate){
+ if(base.profile!==candidate.profile||JSON.stringify(base.environment)!==JSON.stringify(candidate.environment))throw Error('Unmatched CORE workload environment or profile');
+ if(base.workloads.length!==candidate.workloads.length)throw Error('Unmatched CORE workload count');
+ for(const [i,a] of base.workloads.entries()){
+  const b=candidate.workloads[i];if(a.id!==b.id||a.hash!==b.hash||JSON.stringify(a.args)!==JSON.stringify(b.args)||a.status!==0||b.status!==0||a.error||b.error)throw Error('Unmatched or failed CORE workload: '+a.id);
+ }
+ return {schema:1,base:base.commit,candidate:candidate.commit,profile:base.profile,matchedWorkloads:base.workloads.map(w=>w.id),note:'Comparable host workload provenance only; timing deltas require retained output review.'};
+}
 const digest=s=>createHash('sha256').update(s).digest('hex');
 const git=(root,...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8'}).trim();
 export function run({root,out,profile='quick'}){
@@ -34,5 +42,6 @@ export function run({root,out,profile='quick'}){
  return report;
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
- const [profile='quick',root='.',out='artifacts/core-a/benchmarks']=process.argv.slice(2);run({root,out,profile});
+ const [profile='quick',root='.',out='artifacts/core-a/benchmarks']=process.argv.slice(2);
+ if(profile==='compare'){const a=JSON.parse(readFileSync(join(root,'manifest.json'),'utf8')),b=JSON.parse(readFileSync(join(out,'manifest.json'),'utf8'));const r=compareManifests(a,b);writeFileSync(join(out,'comparison.json'),JSON.stringify(r,null,2)+'\n');console.log(JSON.stringify(r));}else run({root,out,profile});
 }

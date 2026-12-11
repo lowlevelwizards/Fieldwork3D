@@ -53,12 +53,7 @@ jobs:
         env:
           CI_BASE_REF: ${{ github.base_ref }}
         run: |
-          for shard in {1..16}; do
-            node scripts/verification/ci-regression-plan.mjs --run --shard=${shard}/16
-          done
-          for shard in {1..16}; do
-            node scripts/verification/ci-regression-plan.mjs --run --broad-only --shard=${shard}/16
-          done
+          node scripts/verification/ci-regression-plan.mjs --run --all-shards=16
       - name: Verify extracted deterministic architecture boundaries
         run: node scripts/verification/breach-architecture-boundaries.mjs
       - name: Production typecheck, build and build-stamp integrity
@@ -72,13 +67,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22.23.5'
           cache: npm
       - run: npm ci --no-audit --no-fund
       - name: CORE census and catalog tests
-        run: node --test tests/core-architecture-census.test.mjs tests/core-benchmark-catalog.test.mjs
+        run: node --experimental-strip-types --test tests/core-architecture-census.test.mjs tests/core-benchmark-catalog.test.mjs tests/core-point-copy.test.mjs
       - name: Architecture census and host benchmark evidence
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
@@ -94,8 +90,11 @@ jobs:
           ln -s "$candidate/node_modules" "$base/node_modules"
           (cd "$base" && node "$candidate/scripts/verification/core-architecture-census.mjs" "$candidate/artifacts/core-a/base-architecture.json")
           node scripts/verification/core-architecture-census.mjs artifacts/core-a/candidate-architecture.json
-          node scripts/verification/core-benchmark-catalog.mjs "$PROFILE" "$base" artifacts/core-a/base
-          node scripts/verification/core-benchmark-catalog.mjs "$PROFILE" "$candidate" artifacts/core-a/candidate
+          base_status=0; candidate_status=0
+          node scripts/verification/core-benchmark-catalog.mjs "$PROFILE" "$base" artifacts/core-a/base || base_status=$?
+          node scripts/verification/core-benchmark-catalog.mjs "$PROFILE" "$candidate" artifacts/core-a/candidate || candidate_status=$?
+          test "$base_status" -eq 0 && test "$candidate_status" -eq 0
+          node scripts/verification/core-benchmark-catalog.mjs compare artifacts/core-a/base artifacts/core-a/candidate
       - uses: actions/upload-artifact@v4
         if: always()
         with:
