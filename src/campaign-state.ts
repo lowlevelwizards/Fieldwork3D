@@ -24,6 +24,7 @@ import {quoteUnifiedPreparation,quoteUnifiedFieldCopy} from './equipment-unified
 import type {ReportQuality} from './briefing/briefing-types.ts';
 import {validRecoveredIntelReceipt,type RecoveredIntelReceipt} from './breach-optional-intel.ts';
 import type {OperationKind} from './breach-operations.ts';
+import {validOpeningReadinessSelection,type OpeningReadinessSelection} from './deployment-weapon-readiness.ts';
 import type {ObjectiveIntelLevel} from './breach-objective-intel.ts';
 import {currentDispatchReference,effectiveDispatchSetup,validDispatchSetup,type DispatchCampaignSetupV1} from './dispatch-campaign-setup.ts';
 import {validDispatchCase,type DispatchCaseV1} from './dispatch-case-contract.ts';
@@ -141,6 +142,8 @@ export type Contract={
  threatIntel?:ReportQuality;
  /** D8: optional authored incident; missing on all pre-D8 contracts. */
  dispatchCase?:DispatchCaseV1;
+ /** Case-local deployment preference, recorded on acceptance. */
+ openingReadiness?:OpeningReadinessSelection;
  /** CG: revealed investigation node, absent on older and independent calls. */
  graph?:DispatchGraphCaseV1;
 };
@@ -484,6 +487,7 @@ export function readCampaign(raw:string|null):CampaignState|null{
      (contract.recoveryOperatorId!==undefined&&
        (typeof contract.recoveryOperatorId!=='string'||
         !c.operators.some(o=>o.id===contract.recoveryOperatorId)))||
+     (contract.openingReadiness!==undefined&&!validOpeningReadinessSelection(contract.openingReadiness))||
      (contract.threatIntel!==undefined&&!['low','medium','high'].includes(contract.threatIntel))||
      (contract.objectiveIntel!==undefined&&
        !(['unknown','approximate','confirmed'] as string[]).includes(contract.objectiveIntel))||
@@ -589,7 +593,7 @@ export function readCampaign(raw:string|null):CampaignState|null{
     c.regionalPressure[region]:0))]))},legacyStock);
  }catch{return null;}
 }
-export function acceptContract(c:CampaignState,id:string):CampaignState{
+export function acceptContract(c:CampaignState,id:string,openingReadiness?:OpeningReadinessSelection):CampaignState{
  if(c.activeContractId)return c;
  const found=c.contracts.find(k=>k.id===id&&responseIsActionable(k,c.day));
  if(!found)return c;
@@ -600,7 +604,8 @@ export function acceptContract(c:CampaignState,id:string):CampaignState{
  return {...c,activeContractId:id,contracts:c.contracts.map(k=>{
   if(k.id!==id)return k;
   const {deferredUntil:_,...rest}=k;
-  return {...rest,status:'accepted' as const,...(c.rules?.template==='dispatch'?{acceptedDay:c.day}:{})};
+  return {...rest,status:'accepted' as const,...(c.rules?.template==='dispatch'?{acceptedDay:c.day}:{}),
+   ...(openingReadiness&&validOpeningReadinessSelection(openingReadiness)?{openingReadiness:structuredClone(openingReadiness)}:{})};
  })};
 }
 export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState{
