@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {newSession,team} from '../src/breach-game.ts';
+import {teammateAheadProjectedOffset} from '../src/breach-handling-context.ts';
 import {fogFingerprint,fogSessionFingerprint}
   from '../src/breach-fog-cache.ts';
 
@@ -63,10 +64,10 @@ test('E6.3 direct session signature retains order, door, mode and hidden-contact
  assert.doesNotMatch(fogCode,/s\.operators\.filter\(/);
 });
 
-test('E6.2 squared radii match original two hypot thresholds',()=>{
+test('E6.2 squared safety radius and delegated directional courtesy preserve current contracts',()=>{
  const near=(x,y,r)=>x*x+y*y<r*r;
  const old=(x,y,r)=>Math.hypot(x,y)<r;
- for(const r of [40,90]){
+ for(const r of [90]){
   for(let x=-110;x<=110;x+=2.75){
    for(let y=-110;y<=110;y+=3.25)
     assert.equal(near(x,y,r),old(x,y,r));
@@ -74,7 +75,11 @@ test('E6.2 squared radii match original two hypot thresholds',()=>{
   for(const x of [-r,-r-1,-r+1,0,r-1,r,r+1])
    assert.equal(near(x,0,r),old(x,0,r));
  }
- assert.match(scene,/stackX\*stackX\+stackY\*stackY<40\*40/);
+ // The shared directional predicate replaced the removed radial stack scan.
+ assert.match(scene,/teammateAheadProjectedOffset\(stackX,stackY,facingX,facingY\)/);
+ for(let x=-60;x<=60;x++)for(let y=-15;y<=15;y++){
+  assert.equal(teammateAheadProjectedOffset(x,y,1,0),x>=4&&x<48&&Math.abs(y)<8.5);
+ }
  assert.match(scene,/safetyX\*safetyX\+safetyY\*safetyY<90\*90/);
  assert.match(scene,/this\.actorPhaseCosts\.posePrepMs\+=poseStart-posePrepStart/);
 });

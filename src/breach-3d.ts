@@ -2923,7 +2923,8 @@ export class TacticalScene3D{
         reloading:actor.reload>0,treating:!!actor.treatmentActive,
         hasContact:activeAim,doorAhead,
         hasAuthoredWatch:!!actor.aimInstruction&&
-          actor.aimInstruction.source!=='stack',
+          actor.aimInstruction.source!=='stack'&&
+          !(actor.side==='red'&&actor.alert==='idle'&&!activeAim),
         speed:actor.velocity
       });
       // E6.5: directional muzzle courtesy shares the existing roster pass
@@ -3040,11 +3041,12 @@ export class TacticalScene3D{
         s.site?.encounter?.actors[siteActorIndex]:undefined;
       const precontact=armedPrecontactStyle({
         side:actor.side,
-        activity:encounterSpec?.activity,
-        alert:actor.alert,velocity:actor.velocity,aim:actor.aim,
+        activity:actor.encounterActivity??encounterSpec?.activity,
+        alert:actor.alert,velocity:actor.velocity,aim:presentationAim,
         health:actor.health,surrendered:actor.surrendered,
         reloading:actor.reload>0,interacting:!!actor.treatmentActive||
-          !!actor.traversal||actor.plan[0]?.kind==='door'
+          !!actor.traversal||!!actor.transportContact||!!actor.carryingId||
+          !!actor.secondaryReload||actor.plan[0]?.kind==='door'
       });
       // Preview a hooked throw only while actively authoring/performing
       // the real FLASH node. No phantom grenade or second simulator.

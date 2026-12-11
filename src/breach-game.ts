@@ -332,7 +332,7 @@ export type TeamActor=Operator & {
   enemyDoorReaction?:{doorId:string;kind:'brace'|'area';until:number;point:Pt};
   lastLaneWarnAt:number;lastFireBlock:FireBlock;
   /** Current fixed-step presentation result; optional in legacy saves. */
-  engagementStatus?:{at:number;label:string};
+  engagementStatus?:{at:number;label:string;detail?:string};
   /** Transient, collision-checked gun-clearance recovery; not a PlanNode. */
   fireRetreatTarget:Pt|null;fireRetreatUntil:number;lastFireRetreatAt:number;
   fireRetreatReason?:string|null;
@@ -380,6 +380,8 @@ export type TeamActor=Operator & {
   lastEscortCommandAt?:number;
  /** D9: authoritative interval since last resolved spoken challenge. */
  lastChallengeAt?:number;
+ /** EIE: bounded record of completed, validated game voice commands. */
+ challengeEpisode?:{startedAt:number;contributors:readonly string[]};
   lastFireRepositionAt:number;lastMissionEvadeAt:number;
   lastEnemyDoorCloseAt:number;
 };
