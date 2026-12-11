@@ -161,7 +161,7 @@ export function contextActionChoices(o:ContextOptions):ContextAction[]{
       pressed:o.nodeFirePolicy==='suppress',title:'Suppress an area'},
     {id:'ctxFire',label:o.firePolicy==='hold'?'HOLD FIRE':
       o.firePolicy==='return'?'DEFENSIVE':o.firePolicy.toUpperCase(),group:'state',
-      pressed:o.firePolicy!=='engage',title:'Cycle engagement mode: Engage, Hold Fire, Defensive'},
+      pressed:o.firePolicy!=='engage',title:'Cycle engagement mode: Engage, Hold Fire, Defensive (react to recognized active incidents)'},
     {id:'ctxStance',label:o.posture.toUpperCase(),group:'state',
       pressed:o.posture==='crouch',title:'Toggle standing and crouching'},
     {id:'ctxPace',label:o.pace.toUpperCase(),group:'state',

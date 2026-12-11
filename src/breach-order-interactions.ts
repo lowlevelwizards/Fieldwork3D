@@ -30,7 +30,7 @@ import {canSecureRescuePerson} from './breach-civilian-mission.ts';
 import {CIVILIAN_VOICE_RANGE,civilianCommandEligible} from './breach-civilian-context-selection.ts';
 import {SUSPECT_CHALLENGE_RANGE,SUSPECT_CHALLENGE_SECONDS,
  SUSPECT_ESCORT_VOICE_RANGE,
- challengeSuspectDecision,commitSuspectSurrender,suspectMoraleContext,spokenChallengeClear} from './breach-suspect-compliance.ts';
+ challengeSuspectDecision,commitSuspectSurrender,suspectMoraleContext,spokenChallengeClear,recordCompletedChallenge} from './breach-suspect-compliance.ts';
 import {attemptNpcWithdrawal} from './breach-ai-task-state.ts';
 import {canRelocateCover,coverPushDistance} from './breach-movable-cover.ts';
 import {coverTargetIndex} from './worldgen/site-object-identity.ts';
@@ -195,14 +195,15 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
       if(a.actionTimer<SUSPECT_CHALLENGE_SECONDS)return true;
       const decision=challengeSuspectDecision(suspect,s.seconds,
         suspectMoraleContext(s,suspect,(from,to)=>
-          (to===a.p?spokenChallengeClear(s,from,to):sweptBodyClear(from,to,s.doors,1.5,sessionWorldGeometry(s))),s.operators,a));
+          (to===a.p?spokenChallengeClear(s,from,to):sweptBodyClear(from,to,s.doors,1.5,sessionWorldGeometry(s))),s.operators,a),s.manualCloseout?a.id:undefined);
       if(decision==='cooldown'){
-        failCurrentOrder(s,a,n,'SUSPECT WAS RECENTLY CHALLENGED');return true;
+        failCurrentOrder(s,a,n,'COMMAND ALREADY RECENTLY RESOLVED');return true;
       }
       if(decision==='ineligible'){
         failCurrentOrder(s,a,n,'SUSPECT NO LONGER ACTIVE');return true;
       }
-      suspect.lastChallengeAt=s.seconds;
+      if(s.manualCloseout)recordCompletedChallenge(suspect,s.seconds,a.id);
+      else suspect.lastChallengeAt=s.seconds;
       hear(s,a.p,SUSPECT_CHALLENGE_RANGE,'warning');
       notify(s,a.name+' CHALLENGED '+suspect.name);
       battleEvent(s,'interaction',a,a.p,a.name+' CHALLENGED '+suspect.name,
