@@ -25,11 +25,10 @@ import {sweptBodyClear} from './breach-navigation.ts';
 import {completeOrder,rotate,clearCurrentOrderIssue,
  failCurrentOrder as failOrder} from './breach-order-lifecycle.ts';
 import type {OrderExecutionPort} from './breach-order-execution-port.ts';
-import {targetAngle} from './breach-plan.ts';
+import {copyPoint,targetAngle} from './breach-plan.ts';
 const d=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
 const near=(a:Pt,b:Pt,range:number)=>d(a,b)<=range;
 const angle=(a:Pt,b:Pt)=>targetAngle(a,b);
-const clone=(p:Pt):Pt=>({...p});
 const pop=completeOrder;
 export function createMedicalOrderHandler(port:OrderExecutionPort){
  const {approach,notify,battleEvent,liveVisibility}=port;
@@ -119,7 +118,7 @@ export function createMedicalOrderHandler(port:OrderExecutionPort){
             failCurrentOrder(s,a,n,'CASUALTY TRANSPORT UNAVAILABLE');return true;
           }
           if(civil.rescueTarget&&s.rescue){
-            s.rescue.following=null;s.rescue.p=clone(civil.p);
+            s.rescue.following=null;s.rescue.p=copyPoint(civil.p);
           }
         }else{
           if(!acquireTransport(a,patient,mode)){

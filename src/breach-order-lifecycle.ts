@@ -6,7 +6,7 @@ import type {Session,TeamActor} from './breach-game.ts';
 import {snapshotDoorInterruption,interruptedDoorApproachSide}
  from './breach-door-interruption.ts';
 import type {PlanNode} from './breach-plan.ts';
-import {angleDifference,targetAngle,interruptsWatch} from './breach-plan.ts';
+import {copyPoint,angleDifference,targetAngle,interruptsWatch} from './breach-plan.ts';
 import {bodyClear} from './breach-navigation.ts';
 import {sessionWorldGeometry} from './breach-world-context.ts';
 import {pointToSegment,doorLeafSegment} from './breach-core.ts';
@@ -17,7 +17,6 @@ import type {Door,Pt} from './breach-core.ts';
 const d=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
 const angle=(a:Pt,b:Pt)=>targetAngle(a,b);
 const clamp=(x:number,a:number,b:number)=>Math.max(a,Math.min(b,x));
-const clone=(p:Pt):Pt=>({...p});
 export function rotate(a:TeamActor,goal:number,dt:number,s?:Session){
   const delta=angleDifference(a.heading,goal);
   // The near-180 decision is made once, on a REAL fixed simulation tick.
@@ -77,7 +76,7 @@ export function applyAimNode(a:TeamActor,n:PlanNode){
      a.aimInstruction.source!=='stack')return;
   if(n.aimMode==='free')a.aimInstruction=null;
   else if(n.aimMode==='track'&&n.aimPoint)
-    a.aimInstruction={mode:'track',point:clone(n.aimPoint),
+    a.aimInstruction={mode:'track',point:copyPoint(n.aimPoint),
       // A player can change a stack waypoint into WATCH. Only the untouched
       // template's PIE-labelled stack pivot may yield to an entry sector.
       ...(n.stackDoorId&&n.aimLabel==='pie'?{source:'stack' as const}:{})};
