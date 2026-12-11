@@ -17,17 +17,23 @@ export type AppFlowSnapshot=Readonly<{
  libraryReturnsToMenu:boolean;
 }>;
 
-export function createBreachAppFlow(initialMode:CampaignMode){
+export function createBreachAppFlow(initialMode:CampaignMode,onChange?:()=>void){
  let mode=initialMode;
  let surface:AppSurface=mode==='menu'?'menu':mode==='home'?'home':'tactical';
  let overlay:AppOverlay=null;
  let replayReturn:Exclude<AppSurface,'replay'>|null=null;
  let replayEntry:ReplayEntry|null=null;
  let libraryReturnsToMenu=false;
+ let published='';
+ const publish=()=>{
+  const key=[mode,surface,overlay,replayReturn,replayEntry,libraryReturnsToMenu].join('|');
+  if(key===published)return;published=key;onChange?.();
+ };
  const inMission=()=>mode==='quick'||mode==='mission'||mode==='training';
  const snapshot=():AppFlowSnapshot=>Object.freeze({
   mode,surface,overlay,replayReturn,replayEntry,libraryReturnsToMenu
  });
+ published=[mode,surface,overlay,replayReturn,replayEntry,libraryReturnsToMenu].join('|');
  return {
   get mode(){return mode;},
   get surface(){return surface;},
@@ -43,6 +49,7 @@ export function createBreachAppFlow(initialMode:CampaignMode){
     surface=next;overlay=null;replayReturn=null;replayEntry=null;
     libraryReturnsToMenu=false;
    }
+   publish();
   },
   /** Invoked only after the mission controller has actually mounted a
    * replacement Session; opening overlays never calls this method.
@@ -50,7 +57,7 @@ export function createBreachAppFlow(initialMode:CampaignMode){
   missionMounted():void{
    if(!inMission())return;
    surface='tactical';overlay=null;
-   replayReturn=null;replayEntry=null;libraryReturnsToMenu=false;
+   replayReturn=null;replayEntry=null;libraryReturnsToMenu=false;publish();
   },
   /** Reconcile terminal/deploy phases from the simulation's actual state.
    * Planning does not auto-close a briefing or invent a new one.
@@ -59,13 +66,13 @@ export function createBreachAppFlow(initialMode:CampaignMode){
    if(!inMission()||surface==='replay')return;
    if(phase==='won'||phase==='lost')surface='debrief';
    else if(phase==='running')surface='tactical';
-   else if(surface==='debrief')surface='tactical';
+   else if(surface==='debrief')surface='tactical';publish();
   },
   briefingVisibility(visible:boolean):boolean{
    if(!inMission()||surface==='replay')return false;
    if(visible){surface='briefing';if(overlay==='settings')overlay=null;}
    else if(surface==='briefing')surface='tactical';
-   return true;
+   publish();return true;
   },
   settingsVisibility(visible:boolean):boolean{
    if(!inMission()||surface==='replay')return false;
@@ -73,7 +80,7 @@ export function createBreachAppFlow(initialMode:CampaignMode){
     if(overlay&&overlay!=='settings')return false;
     overlay='settings';
    }else if(overlay==='settings')overlay=null;
-   return true;
+   publish();return true;
   },
   creatorVisibility(visible:boolean):boolean{
    if(surface==='replay')return false;
@@ -81,7 +88,7 @@ export function createBreachAppFlow(initialMode:CampaignMode){
     if(overlay&&overlay!=='quick-play-creator')return false;
     overlay='quick-play-creator';
    }else if(overlay==='quick-play-creator')overlay=null;
-   return true;
+   publish();return true;
   },
   /** A library opened from the front menu must continue to return there
    * through archive playback, but a debrief library must not force a menu.
@@ -90,18 +97,18 @@ export function createBreachAppFlow(initialMode:CampaignMode){
    if(surface==='replay')return false;
    if(overlay&&overlay!=='replay-library')return false;
    if(fromMenu)libraryReturnsToMenu=true;
-   overlay='replay-library';return true;
+   overlay='replay-library';publish();return true;
   },
   /** Returns true only when the caller needs to reveal the title menu.
    * The UI controller alone owns actual library/dialog closing and focus.
    */
   closeLibrary(restoreMenu=true):boolean{
    if(overlay==='replay-library')overlay=null;
-   if(!restoreMenu)return false;
+   if(!restoreMenu){publish();return false;}
    const shouldRestore=libraryReturnsToMenu;
    libraryReturnsToMenu=false;
    if(shouldRestore){mode='menu';surface='menu';}
-   return shouldRestore;
+   publish();return shouldRestore;
   },
   beginReplay(entry:ReplayEntry):boolean{
    if(surface==='replay')return false;
@@ -110,7 +117,7 @@ export function createBreachAppFlow(initialMode:CampaignMode){
       !libraryReturnsToMenu)return false;
    replayReturn=surface;
    replayEntry=entry;surface='replay';overlay=null;
-   return true;
+   publish();return true;
   },
   /** Exit the historical view; library hooks may then reopen the library
    * overlay, while a debrief return restores its mounted workspace.

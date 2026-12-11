@@ -197,8 +197,10 @@ function replaceCampaignSlot(next:CampaignState,slot:CampaignSlot):boolean{
  if(!commitCampaignToSlot(next,slot))return false;
  campaign=next;campaignSlot=slot;return true;
 }
+// Bootstrap controllers may invalidate before the tactical runtime exists.
+let wakeTacticalRuntime:()=>void=()=>{};
 const appFlow=createBreachAppFlow(
- legacyStudy||bootConfig.quickEntry?'quick':'menu');
+ legacyStudy||bootConfig.quickEntry?'quick':'menu',()=>wakeTacticalRuntime());
 function saveCampaign():boolean{
  if(!campaign)return false;
  const saved=writeCampaignSlot(campaign,campaignSlot);
@@ -210,7 +212,7 @@ const studioBridge=createOperatorStudioBridge({
   getRoster:()=>persistentRoster,setRoster:value=>{persistentRoster=value;},
   getMode:()=>appFlow.mode,getSelected:()=>selected,getCampaignSlot:()=>String(campaignSlot),
   getSession:()=>state,isReplaying:()=>replaying,
-  saveRoster,saveCampaign,
+  saveRoster,saveCampaign,onVisibilityChange:()=>wakeTacticalRuntime(),
   applyQuickRoster:()=>applyRosterIdentity(state,persistentRoster),
   onQuickSaved:()=>{renderOperationsBoard();refreshTacticalUi();},
   onCampaignSaved:()=>showCampaignHome()
@@ -510,6 +512,7 @@ function paintOperatorAccent(element:HTMLElement,id:string){
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n));
 const distance=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
 function layout(){
+  wakeTacticalRuntime();
   const oldWidth=cssW,oldHeight=cssH;
   cssW=Math.max(1,innerWidth);cssH=Math.max(1,innerHeight);
   if((cssW!==oldWidth||cssH!==oldHeight)&&replayDirector.storyboard)
@@ -900,7 +903,7 @@ function updateHud(){
  * separately observes actual GO completions without a scheduled HUD update.
  */
 function refreshTacticalUi():void{
- observeSessionLifecycle();
+ wakeTacticalRuntime();observeSessionLifecycle();
  updateHud();
 }
 function rect(x:number,y:number,w:number,h:number,color:string){
@@ -1022,7 +1025,7 @@ function isMissionTerminal(s:Session){return s.phase==='won'||s.phase==='lost';}
  */
 let replayPresentationController:ReturnType<typeof createBreachReplayPresentationController>|null=null;
 function presentReplayAtCurrentTime():void{replayPresentationController?.presentReplayAtCurrentTime();}
-function seekReplay(t:number):void{replayPresentationController?.seekReplay(t);}
+function seekReplay(t:number):void{replayPresentationController?.seekReplay(t);wakeTacticalRuntime();}
 function rebuildReplayEventIndex():void{replayPresentationController?.rebuildReplayEventIndex();}
 function advanceReplayCamera(dt:number,instant=false):void{
  replayPresentationController?.advanceReplayCamera(dt,instant);
@@ -1461,7 +1464,8 @@ const quickPlayController=createBreachQuickPlayController({
    if(updated===persistentRoster)return false;
    persistentRoster=updated;saveRoster();return true;
   },
-  onConfiguratorVisibilityChange:visible=>appFlow.creatorVisibility(visible),getScale:()=>requestedSiteScale,
+  onConfiguratorVisibilityChange:visible=>{appFlow.creatorVisibility(visible);wakeTacticalRuntime();},
+  onRuntimeActivityChange:()=>wakeTacticalRuntime(),getScale:()=>requestedSiteScale,
   getMode:()=>appFlow.mode,setMode:mode=>{appFlow.setMode(mode);},
   getSession:()=>state,
   startSession:(seed,site,mission)=>reset(state.variant,seed,mission,site,undefined,true),
@@ -1839,6 +1843,7 @@ const runtimeLoop=createBreachRuntimeLoop({
  getDoorFocusId:()=>doorFocusId,getStage:()=>stage,getViewMode:()=>viewMode,
  isMissionTerminal,isStudioVisible:()=>studioBridge.visible,
  isBriefingVisible:()=>!ui.briefingPanel.hidden,
+ hasPresentationMotion:()=>!!cameraFocus2D||!!stage?.hasCameraPresentationMotion(),
  getReplayPresentation:()=>replayPresentation,
  setReplayPresentation:value=>{replayPresentation=value;},
  invalidateFog:()=>fog2D.invalidate(),advanceReplayCamera,
@@ -1859,6 +1864,7 @@ const runtimeLoop=createBreachRuntimeLoop({
  recordColdRuntimeFrame:frame=>quickPlayController.recordRuntimeFrame(frame),
  onProfilerChange:syncLiveProfilerControl
 });
+wakeTacticalRuntime=runtimeLoop.wake;
 photoMode=createBreachPhotoModeController({
  getState:()=>state,getStage:()=>stage,getViewMode:()=>viewMode,
  getSelected:()=>selected,
@@ -1868,7 +1874,7 @@ photoMode=createBreachPhotoModeController({
  isLoading:()=>quickPlayController.busy||quickPlayController.configuring,
  isMenu:()=>appFlow.mode==='menu'||appFlow.mode==='home'||studioBridge.visible,
  videoActive:()=>replayQuickVideo.active,
- requestHud:refreshTacticalUi,invalidateFog:()=>fog2D.invalidate(),
+ requestHud:refreshTacticalUi,requestFrame:()=>wakeTacticalRuntime(),invalidateFog:()=>fog2D.invalidate(),
  restoreReplayCamera:()=>advanceReplayCamera(0,true),showHelp:showUiHelp
 });
 // Keep the control small and touch-accessible without reducing the space

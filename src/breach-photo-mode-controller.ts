@@ -23,7 +23,7 @@ type Ports={
  getBodycam:()=>ReplayBodycamController;
  getKnowledge:()=>ReplayKnowledgeController;
  isLoading:()=>boolean;isMenu:()=>boolean;videoActive:()=>boolean;
- requestHud:()=>void;invalidateFog:()=>void;
+ requestHud:()=>void;requestFrame?:()=>void;invalidateFog:()=>void;
  restoreReplayCamera:()=>void;showHelp:(message:string,ms:number)=>void;
 };
 type Pending={filter:PhotoCaptureRequest['filter'];strength:number;
@@ -48,7 +48,7 @@ export function createBreachPhotoModeController(ports:Ports){
  let lastDistance=0;
  let lastMid:{x:number;y:number}|null=null;
  const status=(message:string)=>{ui.status.textContent=message;};
- const markDirty=()=>{dirty=true;};
+ const markDirty=()=>{dirty=true;ports.requestFrame?.();};
  function releaseGalleryUrls():void{
   for(const url of temporaryUrls)URL.revokeObjectURL(url);
   temporaryUrls.clear();
@@ -206,7 +206,7 @@ export function createBreachPhotoModeController(ports:Ports){
   if(!active||busy||pending)return;
   busy=true;ui.shutter.disabled=true;
   pending={filter:settings.filter,strength:settings.strength,ratio:settings.ratio};
-  dirty=true;status('CAPTURING…');
+  markDirty();status('CAPTURING…');
  }
  async function onFrame(scene:HTMLCanvasElement|null,overlay:HTMLCanvasElement){
   if(!active)return;

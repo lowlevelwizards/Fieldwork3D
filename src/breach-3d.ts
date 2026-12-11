@@ -1871,6 +1871,8 @@ export class TacticalScene3D{
     const diagonal=Math.hypot(b.maxX-b.minX,b.maxY-b.minY);
     return Math.max(820,(diagonal+66)/(this.width/Math.max(1,this.height)));
   }
+  /** Presentation-only motion must finish before a paused scheduler sleeps. */
+  hasCameraPresentationMotion():boolean{return !!this.cameraFocusGlide||Math.abs(this.currentElev-this.view.pitch)>=.0001;}
   updateCamera(dt:number){
     if(this.cameraFocusGlide&&dt>0){
       const next=stepCameraFocusGlide(

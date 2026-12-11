@@ -22,6 +22,7 @@ export type OperatorStudioBridgeHooks={
  getSession:()=>Session;isReplaying:()=>boolean;
  saveRoster:()=>boolean;saveCampaign:()=>boolean;
  applyQuickRoster:()=>void;onQuickSaved:()=>void;onCampaignSaved:()=>void;
+ onVisibilityChange?:()=>void;
 };
 /** Keep a warm Studio only on menu/home surfaces. During tactical use a
  * hidden iframe retains a second WebGL context and unnecessary GPU memory.
@@ -80,10 +81,10 @@ function sendStudioInit(force=false){
 }
 function closeOperatorStudio(){
  unifiedEpoch++;unifiedOpening=false;
- if(unified){const mounted=unified;unified=null;mounted.dispose();return;}
+ if(unified){const mounted=unified;unified=null;mounted.dispose();config.onVisibilityChange?.();return;}
  unifiedHost?.remove();unifiedHost=null;
- if(!studioOverlay||studioOverlay.hidden)return;
- studioOverlay.hidden=true;
+ if(!studioOverlay||studioOverlay.hidden){config.onVisibilityChange?.();return;}
+ studioOverlay.hidden=true;config.onVisibilityChange?.();
  studioFrame?.contentWindow?.postMessage({type:'fw-studio-suspend'},location.origin);
  if(studioReleaseTimer!==null)clearTimeout(studioReleaseTimer);
  studioReleaseTimer=setTimeout(()=>{
@@ -112,7 +113,7 @@ function openLegacyOperatorStudio(id?:string,requestedMode?:'quick'|'campaign'){
   clearTimeout(studioReleaseTimer);studioReleaseTimer=null;
  }
  studioOpenEpoch++;
- studioOverlay.hidden=false;
+ studioOverlay.hidden=false;config.onVisibilityChange?.();
  const url=new URL('./operator-studio.html',location.href);
  url.searchParams.set('embedded','1');url.searchParams.set('mode',studioMode);
  url.searchParams.set('operator',studioSelected);
@@ -136,16 +137,16 @@ function tryOpenUnified(id:string|undefined,mode:'quick'|'campaign',entry:Studio
  const current=()=>eligible()&&config.getMode()===openingMode&&config.getCampaignSlot?.()===openingSlot;
  if(studioOverlay){studioOverlay.hidden=true;if(studioFrame)studioFrame.src='about:blank';studioReady=false;studioInitSentEpoch=-1;}
  if(studioReleaseTimer!==null){clearTimeout(studioReleaseTimer);studioReleaseTimer=null;}
- const epoch=++unifiedEpoch;unifiedOpening=true;
+ const epoch=++unifiedEpoch;unifiedOpening=true;config.onVisibilityChange?.();
  void import('./studio/contextual-host.ts').then(({mountContextualStudio})=>{
   if(epoch!==unifiedEpoch)return;
-  if(!current()){unifiedOpening=false;return;}
+  if(!current()){unifiedOpening=false;config.onVisibilityChange?.();return;}
   const container=document.createElement('div');container.className='fw-contextual-studio-overlay';
   unifiedHost=container;document.body.append(container);
-  const cleanup=()=>{container.remove();if(unifiedHost===container){unifiedHost=null;unified=null;unifiedOpening=false;}};
+  const cleanup=()=>{container.remove();if(unifiedHost===container){unifiedHost=null;unified=null;unifiedOpening=false;config.onVisibilityChange?.();}};
   try{unified=mountContextualStudio(container,config,mode,selected,cleanup,entry);unifiedOpening=false;}
   catch{cleanup();if(current())fallback();}
- }).catch(()=>{if(epoch===unifiedEpoch){unifiedOpening=false;if(current())fallback();}});
+ }).catch(()=>{if(epoch===unifiedEpoch){unifiedOpening=false;config.onVisibilityChange?.();if(current())fallback();}});
  return true;
 }
 function openOperatorStudio(id?:string,requestedMode?:'quick'|'campaign'){

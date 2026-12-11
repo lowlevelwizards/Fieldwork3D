@@ -56,6 +56,7 @@ export type QuickPlayControllerHooks={
   activateFavorite:(id:string)=>void;
   showHelp:(message:string,duration:number)=>void;
   onConfiguratorVisibilityChange?:(visible:boolean)=>void;
+  onRuntimeActivityChange?:()=>void;
 };
 export function createBreachQuickPlayController(config:QuickPlayControllerHooks){
  const el=<T extends HTMLElement>(id:string):T=>{
@@ -157,7 +158,7 @@ quickPlayCancelButton.addEventListener('click',()=>{
   quickPlayReject?.(new Error('Quick Play loading cancelled'));
   quickPlayReject=null;
   quickPlayWorker?.terminate();quickPlayWorker=null;
-  quickPlayBusy=false;finishQuickPlayClock();
+  quickPlayBusy=false;config.onRuntimeActivityChange?.();finishQuickPlayClock();
   quickPlayPanel.hidden=true;
   // Cancel returns to the scenario creator, keeping the old mission intact.
   configurator.open();
@@ -188,7 +189,7 @@ async function launchQuickPlay(settings:QuickPlaySettings=configurator.getSettin
   // Never mix samples from different mission startup attempts.
   postReadyRuntimeCapture=null;liveExecutionCapture=null;
   liveExecutionStarted=false;coldRuntimeEvidence=null;
-  quickPlayBusy=true;quickPlayPercent=0;
+  quickPlayBusy=true;config.onRuntimeActivityChange?.();quickPlayPercent=0;
   quickPlayPanel.hidden=false;quickPlayPanel.dataset.state='running';
   // Describe only player-selected setup, never unscouted threats or generated rooms.
   const chosenIncident=settings.incident==='random'?'Random incident':
@@ -388,7 +389,7 @@ async function launchQuickPlay(settings:QuickPlaySettings=configurator.getSettin
     });
     // Now that an actual complete frame exists behind the overlay, allow
     // live RAF updates. Never declare READY before the render has returned.
-    quickPlayBusy=false;
+    quickPlayBusy=false;config.onRuntimeActivityChange?.();
     finishQuickPlayClock();
     // E6.11: only ?coldBench=1 publishes a local device-level benchmark.
     // No network calls or storage; a download requires a deliberate tap.
