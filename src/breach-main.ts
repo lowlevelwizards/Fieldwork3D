@@ -1843,7 +1843,7 @@ const runtimeLoop=createBreachRuntimeLoop({
  getDoorFocusId:()=>doorFocusId,getStage:()=>stage,getViewMode:()=>viewMode,
  isMissionTerminal,isStudioVisible:()=>studioBridge.visible,
  isBriefingVisible:()=>!ui.briefingPanel.hidden,
- hasPresentationMotion:()=>!!cameraFocus2D||!!stage?.hasCameraPresentationMotion(),
+ hasPresentationMotion:()=>viewMode==='plan2d'?!!cameraFocus2D:!!stage?.hasCameraPresentationMotion(),
  getReplayPresentation:()=>replayPresentation,
  setReplayPresentation:value=>{replayPresentation=value;},
  invalidateFog:()=>fog2D.invalidate(),advanceReplayCamera,

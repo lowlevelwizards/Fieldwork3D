@@ -31,6 +31,10 @@ jobs:
       - run: npm install --no-save --package-lock=false playwright@1.56.1
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      - name: Activity, clock, lifetime and compatibility contracts
+        run: |
+          node --experimental-strip-types --test tests/core-b-runtime-activity.test.mjs tests/breach-fixed-clock.test.mjs tests/performance-p2-2-idle-3d-cadence.test.mjs tests/performance-p6-runtime-listener-lifecycle.test.mjs tests/refactor-e6-13-briefing-idle.test.mjs
+          npm run build
       - name: Exact current-main browser evidence
         env:
           FIELDWORK_CI_CHROME: '1'
@@ -49,6 +53,17 @@ jobs:
           cp scripts/verification/core-b-runtime-browser.mjs "$base/scripts/verification/"
           (cd "$base" && node scripts/verification/core-b-runtime-browser.mjs "$candidate/artifacts/core-b/base-runtime.json")
           node scripts/verification/core-b-runtime-browser.mjs artifacts/core-b/candidate-runtime.json
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';import assert from 'node:assert/strict';
+          const b=JSON.parse(fs.readFileSync('artifacts/core-b/base-runtime.json')),c=JSON.parse(fs.readFileSync('artifacts/core-b/candidate-runtime.json'));
+          assert.equal(b.browser,c.browser);assert.deepEqual(b.rows.map(x=>x.name),c.rows.map(x=>x.name));
+          for(const name of ['menu','creator','briefing']){
+           const a=b.rows.find(x=>x.name===name),z=c.rows.find(x=>x.name===name);
+           assert.ok(a.callbacks>10,'unobserved baseline '+name);
+           assert.ok(z.callbacksPerSecond<=a.callbacksPerSecond*.1,'covered idle callback reduction below 90%: '+name);
+          }
+          console.log('CORE B idle RAF reduction verified');
+          NODE
           cmp "$base/scripts/verification/e6-17-main-pass-browser.mjs" scripts/verification/e6-17-main-pass-browser.mjs
           (cd "$base" && node scripts/verification/e6-17-main-pass-browser.mjs)
           cp -r "$base/artifacts/refactor-e6-17/live-scene" artifacts/core-b/base-live
@@ -62,3 +77,6 @@ jobs:
           name: core-b-paired-runtime
           path: artifacts/core-b/
           if-no-files-found: warn
+
+  browser:
+    uses: ./.github/workflows/closeout-stage6-browser.yml

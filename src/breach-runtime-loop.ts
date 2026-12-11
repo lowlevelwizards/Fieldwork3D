@@ -195,7 +195,7 @@ function attachIdleInputs():void{
  if(idleInputAttached||typeof window==='undefined')return;
  for(const event of activeInputEvents)
   window.addEventListener(event,markIdleInput,{passive:true,capture:inputCapture});
- if(inputCapture)document.addEventListener?.('visibilitychange',onVisibility);
+ document.addEventListener?.('visibilitychange',onVisibility);
  idleInputAttached=true;
 }
 function detachIdleInputs():void{
@@ -205,7 +205,7 @@ function detachIdleInputs():void{
  if(typeof window.removeEventListener!=='function')return;
  for(const event of activeInputEvents)
   window.removeEventListener(event,markIdleInput,inputCapture);
- if(inputCapture)document.removeEventListener?.('visibilitychange',onVisibility);
+ document.removeEventListener?.('visibilitychange',onVisibility);
  idleInputAttached=false;
 }
 // The RAF interval includes the *previous* callback, not the JS that
@@ -497,7 +497,9 @@ function tick(now:number){
   }
   const overlayBegin=perfOverlay?performance.now():0;
   const sceneUpdateEnd=performance.now();
-  if(!studioOccludesTactical&&(!photoActive||config.photoNeedsFrame?.()))config.renderFrame(dt);
+  if(!photoActive||config.photoNeedsFrame?.()){
+    if(!studioOccludesTactical)config.renderFrame(dt);
+  }
   const renderEnd=performance.now();
   if(photoActive&&!studioOccludesTactical&&config.photoNeedsFrame?.())
     config.photoFrame?.(stage&&viewMode!=='plan2d'?stage.canvas:null,canvas);
@@ -808,12 +810,13 @@ function tick(now:number){
   const elapsed=now-lastActivityAt;
   if(frameMode==='live'||frameMode==='replay'&&replayPlayback.playing)lastActivityAt=now;
   const cadence=runtimeCadence({hidden:!!document.hidden,legacy:legacyCadence(),
-   mode:activeMode,studio:studioOccludesTactical,briefingHeld:briefing3d.hold,
+   mode:activeMode,studio:studioOccludesTactical,briefingHeld:briefing3d.hold||
+    (viewMode==='plan2d'&&config.boot.briefingIdle3DEnabled&&activeMode==='idle'&&!photoActive&&!!config.isBriefingVisible?.()),
    photo:photoActive,photoDirty:!!config.photoNeedsFrame?.(),
    replayPlaying:replaying&&replayPlayback.playing,capture:replayQuickVideo.active,
    interactive:elapsed<PRESENTATION_GRACE_MS,
    settling:elapsed<PRESENTATION_SETTLE_MS||frameMode==='live',
-   terminal:state.phase==='won'||state.phase==='lost',
+   terminal:!replaying&&(state.phase==='won'||state.phase==='lost'),
    freeReplay:replaying&&!replayPlayback.playing&&replayCamera.mode==='free',
    motion:config.hasPresentationMotion?.()??false});
   inTick=false;

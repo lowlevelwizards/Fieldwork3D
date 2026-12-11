@@ -431,7 +431,7 @@ async function launchQuickPlay(settings:QuickPlaySettings=configurator.getSettin
   }catch(error){
     if(id!==quickPlayRun)return;
     quickPlayWorker?.terminate();quickPlayWorker=null;quickPlayReject=null;
-    config.setMode(priorMode);quickPlayBusy=false;finishQuickPlayClock();
+    config.setMode(priorMode);quickPlayBusy=false;config.onRuntimeActivityChange?.();finishQuickPlayClock();
     quickPlayPanel.dataset.state='error';quickPlayCancelButton.hidden=false;
     quickPlayCancelButton.textContent='BACK';
     quickPlayStageText.textContent='MISSION COULD NOT LOAD';

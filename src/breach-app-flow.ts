@@ -24,16 +24,19 @@ export function createBreachAppFlow(initialMode:CampaignMode,onChange?:()=>void)
  let replayReturn:Exclude<AppSurface,'replay'>|null=null;
  let replayEntry:ReplayEntry|null=null;
  let libraryReturnsToMenu=false;
- let published='';
+ let publishedMode=mode,publishedSurface:AppSurface=surface,publishedOverlay:AppOverlay=overlay,
+  publishedReturn:Exclude<AppSurface,'replay'>|null=replayReturn,publishedEntry:ReplayEntry|null=replayEntry,
+  publishedLibrary=libraryReturnsToMenu;
  const publish=()=>{
-  const key=[mode,surface,overlay,replayReturn,replayEntry,libraryReturnsToMenu].join('|');
-  if(key===published)return;published=key;onChange?.();
+  if(mode===publishedMode&&surface===publishedSurface&&overlay===publishedOverlay&&
+   replayReturn===publishedReturn&&replayEntry===publishedEntry&&libraryReturnsToMenu===publishedLibrary)return;
+  publishedMode=mode;publishedSurface=surface;publishedOverlay=overlay;
+  publishedReturn=replayReturn;publishedEntry=replayEntry;publishedLibrary=libraryReturnsToMenu;onChange?.();
  };
  const inMission=()=>mode==='quick'||mode==='mission'||mode==='training';
  const snapshot=():AppFlowSnapshot=>Object.freeze({
   mode,surface,overlay,replayReturn,replayEntry,libraryReturnsToMenu
  });
- published=[mode,surface,overlay,replayReturn,replayEntry,libraryReturnsToMenu].join('|');
  return {
   get mode(){return mode;},
   get surface(){return surface;},
@@ -125,7 +128,7 @@ export function createBreachAppFlow(initialMode:CampaignMode,onChange?:()=>void)
   exitReplay():boolean{
    if(surface!=='replay'||!replayReturn)return false;
    surface=replayReturn;replayReturn=null;replayEntry=null;overlay=null;
-   return true;
+   publish();return true;
   }
  };
 }
