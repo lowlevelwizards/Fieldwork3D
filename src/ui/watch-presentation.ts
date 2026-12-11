@@ -9,7 +9,7 @@ type Group={members:Member[];anchor:Pt;tab:Pt;expanded:boolean;handles:{member:M
 export type WatchPresentationInput={state:Session;selected:string;selectedNode:number|null;selectedActiveWatch:boolean;
  project:(p:Pt,height:number)=>Pt;draggingNode?:Pt|null;draggingWatchTarget?:boolean};
 const distance=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
-const candidates=[[0,-38],[38,-28],[-38,-28],[44,12],[-44,12],[0,42],[55,-45],[-55,-45]];
+const candidates=[[0,-38],[38,-28],[-38,-28],[44,12],[-44,12],[0,42],[55,-45],[-55,-45],[0,-70],[70,0],[-70,0],[0,70]];
 const average=(members:Member[])=>({x:members.reduce((v,m)=>v+m.screen.x,0)/members.length,y:members.reduce((v,m)=>v+m.screen.y,0)/members.length});
 export function watchPresentation(input:WatchPresentationInput):Group[]{
  const {state,selected,selectedNode,selectedActiveWatch,project}=input;
@@ -35,10 +35,11 @@ export function watchPresentation(input:WatchPresentationInput):Group[]{
   const leaf=doorLeafSegment({...d,openFraction:fraction});
   return {id:d.id,center,screen:project(center,12),a:project(leaf.a,10),b:project(leaf.b,10)};
  });
- const nearDoor=(p:Pt)=>doors.filter(d=>distance(p,d.center)<22).sort((a,b)=>distance(p,a.center)-distance(p,b.center))[0]?.id;
+ const nearDoor=(p:Pt)=>{let best=22,id:string|undefined;for(const d of doors){const delta=distance(p,d.center);if(delta<best){best=delta;id=d.id;}}return id;};
+ const doorByMember=new Map(members.map(m=>[m.key,nearDoor(m.point)]));
  const buckets:Member[][]=[];
  for(const m of members){
-  const group=buckets.find(g=>g.every(other=>distance(m.point,other.point)<=22&&distance(m.screen,other.screen)<=30&&nearDoor(m.point)===nearDoor(other.point)));
+  const group=buckets.find(g=>g.every(other=>distance(m.point,other.point)<=22&&distance(m.screen,other.screen)<=30&&doorByMember.get(m.key)===doorByMember.get(other.key)));
   if(group)group.push(m);else buckets.push([m]);
  }
  const occupied=actors.map(a=>project(a.p,24));
@@ -49,7 +50,7 @@ export function watchPresentation(input:WatchPresentationInput):Group[]{
   const anchor=average(group);
   const index=group.findIndex(m=>m.owner===selected&&(m.nodeId===null?selectedActiveWatch:m.nodeId===selectedNode));
   const expanded=state.phase==='planning'&&index>=0;
-  const tab=choose(anchor,18,candidates);placed.push(tab);
+  const tab=choose(anchor,23,candidates);placed.push(tab);
   const handles:Group['handles']=[];
   if(expanded)for(const m of group){
    const offsets=[[0,0],[-24,-12],[24,-12],[-24,20],[24,20],[0,35],[-42,0],[42,0]];
@@ -72,6 +73,7 @@ export function paintWatchPresentation(ctx:CanvasRenderingContext2D,input:WatchP
    }
    ctx.globalAlpha=.85;ctx.beginPath();ctx.arc(m.screen.x,m.screen.y,2.4,0,Math.PI*2);ctx.fill();
   }
+  if(input.state.phase!=='planning'){ctx.restore();continue;}
   ctx.globalAlpha=.85;ctx.strokeStyle='#a6c7be';ctx.lineWidth=1;
   ctx.beginPath();ctx.moveTo(g.anchor.x,g.anchor.y);ctx.lineTo(g.tab.x,g.tab.y);ctx.stroke();
   const width=44,height=24;
