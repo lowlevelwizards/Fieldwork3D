@@ -3,7 +3,7 @@
 import type {Site,Room} from '../breach-site.ts';
 import {pointToSegment,OPERATOR_RADIUS,type Pt} from '../breach-core.ts';
 import {accessibleExteriorWall,exteriorBriefedAt} from '../breach-site-footprint.ts';
-import {electricalScope} from './electrical-scope.ts';
+import {electricalScope,scopedLightingCircuit} from './electrical-scope.ts';
 import {roomContainsPoint} from './room-footprint.ts';
 import type {WallDetail} from './wall-dresser.ts';
 const dist=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -104,5 +104,12 @@ export function attachElectricalHardware(site:Site):Site{
  const lamp=external.filter(e=>!ext||dist(e.m.p,ext.m.p)>24).sort((a,b)=>dist(a.m.p,site.entrance)-dist(b.m.p,site.entrance))[0];
  if(lamp)details.push({id:'eic:exterior:lamp',roomId:lamp.room.id,kind:'exterior-lamp',x:lamp.m.p.x,y:lamp.m.p.y,
   height:31,angle:Math.atan2(lamp.m.n.x,lamp.m.n.y),width:10,depth:7,exterior:true});
- return {...site,electricalLayout:1,wallDetails:details};
+ const doors=site.doors.map(door=>{
+  if(door.operatingMode!=='automatic')return door;
+  const point=center(door);
+  const adjacent=rooms.filter(r=>roomContainsPoint(r,point));
+  const owner=adjacent.find(r=>electricalScope(r)==='main')??adjacent[0];
+  return {...door,powerCircuit:owner&&electricalScope(owner)!=='main'?scopedLightingCircuit(owner):'mains:0' as const};
+ });
+ return {...site,electricalLayout:1,wallDetails:details,doors};
 }
