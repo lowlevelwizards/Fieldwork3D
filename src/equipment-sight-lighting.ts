@@ -1,4 +1,3 @@
-import {windowCoveringSightSegments} from './breach-window-covering-optics.ts';
 /** Build 26.03: bounded, fixed-step light-sensitive visual acquisition.
  * Illumination can only scale acquisition once physical sight is already valid.
  * It NEVER creates a contact, shares enemy truth, or reveals fog by itself.
@@ -7,11 +6,10 @@ import type {Pt} from './breach-core.ts';
 import type {NightVisionModel} from './equipment-loadouts.ts';
 import type {Session} from './breach-game.ts';
 import type {LightingMode} from './equipment-site-lighting.ts';
-import {resolvedLightingProgram} from './equipment-lighting-program-cache.ts';
-import {buildIlluminationBlockers,illuminationAt}
- from './equipment-light-field.ts';
+import {resolvedStaticLighting} from './equipment-lighting-program-cache.ts';
+import {illuminationAt} from './equipment-light-field.ts';
 import {activeWeaponLightSources,activeInfraredSources} from './equipment-portable-light-sources.ts';
-import {ambientForPoint,daylightSources,roomAwareLighting} from './equipment-room-daylight.ts';
+import {ambientForPoint} from './equipment-room-daylight.ts';
 
 /** Always permits slow visual acquisition at close range in ambient darkness.
  * Midday brightness exactly preserves the pre-lighting sight timings.
@@ -74,11 +72,9 @@ export function actorLightingLevels(session:Session):ReadonlyMap<string,number>{
    cached.revision===session.objectRevision&&cached.mode===session.lightingMode&&
    cached.powerIdentity===power&&cached.powerRevision===powerRevision&&
    cached.illuminationRevision===illuminationRevision)return cached.levels;
- const {program,indirect,temperature:roomTemperature}=resolvedLightingProgram(session)!;
- // Doors and movable tall cover block a light just as they block the beam.
- const blockers=buildIlluminationBlockers(site.walls,session.doors,
-  session.coverState,windowCoveringSightSegments(session));
- const staticSources=[...program.sources,...daylightSources(session,program.ambient)];
+ const staticLighting=resolvedStaticLighting(session)!;
+ const {program,indirect,temperature:roomTemperature}=staticLighting.electrical;
+ const {blockers}=staticLighting.geometry,staticSources=staticLighting.sources;
  const portable=activeWeaponLightSources(session.operators,session.doors,
    {cover:session.coverState,walls:site.walls});
  const ambient=program.ambient;
@@ -94,10 +90,10 @@ export function actorLightingLevels(session:Session):ReadonlyMap<string,number>{
   levels.set(actor.id,visible);
   if(irSources.length)infrared.set(actor.id,illuminationAt(actor.p,irSources,blockers,0));
  }
- let staticKey:string|undefined,portableKey:string|undefined;
+ let portableKey:string|undefined;
  const field:LocalIlluminationField={
-  get staticKey(){return staticKey??=JSON.stringify([ambient,roomAwareLighting(session),staticSources,[...indirect],[...roomTemperature],blockers]);},
-  get portableKey(){return portableKey??=JSON.stringify([portable,irSources,portable.length||irSources.length?blockers:[]]);},
+  staticKey:staticLighting.key,
+  get portableKey(){return portableKey??=JSON.stringify([portable,irSources]);},
   get key(){return this.staticKey+'/'+this.portableKey;},
   sample,sampleStatic,samplePortable,ambient,roomTemperature,
   sampleInfrared:p=>irSources.length?illuminationAt(p,irSources,blockers,0):0
