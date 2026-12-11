@@ -4,8 +4,10 @@
  * stations. No collision geometry or random per-frame placement.
  */
 import type {Site} from './breach-site.ts';
+import type {PlanNode} from './breach-plan.ts';
+import type {SitePowerState} from './equipment-site-power.ts';
 import type {Pt} from './breach-core.ts';
-import {electricalScope,scopedLightingCircuit} from './worldgen/electrical-scope.ts';
+import {electricalScope,scopedLightingCircuit,scopeDisplay} from './worldgen/electrical-scope.ts';
 import {roomContainsPoint,roomFloorPoint} from './worldgen/room-footprint.ts';
 import {siteLightingTopology} from './equipment-site-lighting.ts';
 import {MAIN_LIGHT_CIRCUITS,BACKUP_LIGHT_CIRCUIT,
@@ -83,4 +85,27 @@ export function currentControlState(
  switches:Readonly<Record<string,boolean>>):boolean{
  return control.kind==='breaker'?
   !!circuits[control.circuit!]:switches[control.fixtureId!]!==false;
+}
+
+/** Explicit physical command labels shared by planning and execution feedback. */
+export function powerControlLabel(site:Site,control:SitePowerControl):string{
+ if(control.kind==='switch')return 'ROOM LIGHT';
+ if(control.circuit==='mains:0')return site.electricalLayout?'GENERAL LIGHTS':'MAINS A';
+ if(control.circuit==='mains:1')return site.electricalLayout?'SERVICE LIGHTS':'MAINS B';
+ if(control.circuit?.startsWith('zone:'))return scopeDisplay(site,control.circuit.slice(5)).toUpperCase()+' LIGHTS';
+ return 'EMERGENCY';
+}
+/** Project only the selected operator's authored history; never predict another
+ * actor's execution or mutate current power. Shared local switches match by
+ * fixture identity, not their physical wall plate ID. */
+export function plannedPowerControlState(site:Site,power:SitePowerState,control:SitePowerControl,plan:readonly PlanNode[],afterNodeId?:number):boolean{
+ let on=currentControlState(control,power.circuits,power.switches);
+ for(const order of plan){
+  if(order.kind==='interact'&&(order.interaction==='power-on'||order.interaction==='power-off')&&order.objectId){
+   const prior=powerControlAt(site,order.objectId);
+   if(prior&&prior.kind===control.kind&&(control.kind==='breaker'?prior.circuit===control.circuit:prior.fixtureId===control.fixtureId))on=order.interaction==='power-on';
+  }
+  if(afterNodeId!==undefined&&order.id===afterNodeId)break;
+ }
+ return on;
 }
