@@ -522,6 +522,9 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
         if(fixture)a.watch=fixture;
         else if(s.site?.encounter?.careerBand!==undefined&&a.encounterRole==='occupant')a.watch=null;
         if(a.watch)rotate(a,angle(a.p,a.watch),dt,s);
+      }else if(s.site?.encounter?.careerBand!==undefined&&a.encounterRole==='occupant'&&a.encounterActivity==='idle'){
+        // No stale observation point back at the original spawn.
+        a.watch={x:a.p.x+Math.cos(a.heading)*30,y:a.p.y+Math.sin(a.heading)*30};
       }
       a.routineIndex=visit+1;
       const dwell=a.encounterGroupId?contextualRoutineDwell:routineDwellSeconds;
