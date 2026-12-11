@@ -92,6 +92,7 @@ const architecture:readonly AssetLibraryEntry[] = [
   {id:'wall-detail:breaker-panel',label:'Breaker Panel',width:16,depth:3,height:19,category:'Wall Details'},
   {id:'wall-detail:utility-meter',label:'Utility Meter',width:11,depth:3,height:14,category:'Wall Details'},
   {id:'wall-detail:service-enclosure',label:'Exterior Service Enclosure',width:20,depth:4,height:23,category:'Wall Details'},
+  {id:'wall-detail:backup-module',label:'Backup Supply Module',width:20,depth:4,height:14,category:'Wall Details'},
   {id:'wall-detail:exterior-lamp',label:'Exterior Wall Lamp',width:10,depth:3,height:7,category:'Wall Details'},
   {id:'wall-detail:exit-sign',label:'Exit Sign',width:17,depth:1.3,height:7,category:'Wall Details'},
   {id:'wall-detail:menu-board',label:'Restaurant Menu Board',width:36,depth:1.3,height:17,category:'Wall Details'},
