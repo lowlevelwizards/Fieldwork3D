@@ -560,7 +560,7 @@ export function createTacticalHudController(
     const executionVisible=status.visible||showEngagement;
     if(button.dataset.executionVisible!==String(executionVisible))
       button.dataset.executionVisible=String(executionVisible);
-    writeDomTitle(stateLine,showEngagement?engagement.label:execution?.waitingFor?
+    writeDomTitle(stateLine,showEngagement?(engagement.detail??engagement.label):execution?.waitingFor?
       status.detail+' · WAITING FOR '+execution.waitingFor.toUpperCase():
       status.detail);
     if(execution?.progress!==undefined){
@@ -577,7 +577,7 @@ export function createTacticalHudController(
       ', '+shownLoaded+' of '+capacity+
       ' rounds loaded, '+shownSpare+' reserve'+(reloading?', reloading':''))+
       '. '+queued+' queued '+(queued===1?'order':'orders')+
-      '. '+(execution?.label??'IDLE')+'. '+(execution?.detail??''):
+      '. '+(showEngagement?engagement.label:(execution?.label??'IDLE'))+'. '+(showEngagement?(engagement.detail??''):(execution?.detail??'')):
       id+', unavailable');
   }
   function renderSession(input:TacticalSessionPresentation):void{
