@@ -117,7 +117,7 @@ function presentModel(root:HTMLElement,recorder:MissionRecorder,
          owners.get(root)?.selectedOperator??null:
          current.dataset.afterModel??null,currentCombatEvidence(root));
      fallback();
-   },owners.get(root)?.modelSnapshots,new Map((owners.get(root)?.report.operators??[]).map(op=>[op.id,op.status])));
+   },owners.get(root)?.modelSnapshots,new Map((owners.get(root)?.report.operators??[]).map(op=>[op.id,op.portraitCondition??op.status])));
    const current=root.querySelector<HTMLElement>(
      '[data-after-squad-model], [data-after-model]');
    if(!owner.presenter){
