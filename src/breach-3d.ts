@@ -22,7 +22,7 @@ import {groundBloodFootprintOccluded,groundMarkHiddenByWallFromCamera,groundMark
   from './breach-ground-geometry.ts';
 import {lightingPresentation,exteriorLightingMode} from './equipment-lighting-presentation.ts';
 import {roomAwareLighting} from './equipment-room-daylight.ts';
-import {LocalIlluminationReceiver,applyLocalIllumination} from './rendering/breach-local-illumination.ts';
+import {LocalIlluminationReceiver,applyLocalIllumination,configureWallIllumination} from './rendering/breach-local-illumination.ts';
 import {SiteFixtureLightingPresenter} from './rendering/breach-site-light-presenter.ts';
 import type {ReplayActorIdentity} from './breach-replay-manifest.ts';
 import * as THREE from 'three';
@@ -1606,6 +1606,10 @@ export class TacticalScene3D{
     const result=composeBreachSiteRender(
       site,this.siteBuildPort(),this.graphicLookEnabled);
     this.graphicWorldMaterialCount=result.graphicMaterials;
+    if(site)for(const wall of this.walls){
+      for(const material of Array.isArray(wall.mesh.material)?wall.mesh.material:[wall.mesh.material])
+        configureWallIllumination(material,site,wall.segment,wall.exterior);
+    }
     applyLocalIllumination(this.root);
     this.wallOwners=groupWallPresentation(this.walls);
     if(site&&this.vfxPreview.grass){
@@ -2055,8 +2059,11 @@ export class TacticalScene3D{
     const beamGeometry=new THREE.BufferGeometry();
     beamGeometry.setAttribute('position',
       new THREE.BufferAttribute(beamPositions,3).setUsage(THREE.DynamicDrawUsage));
+    const beamColors=new Float32Array(beamPositions.length);
+    for(let i=0;i<LIGHT_BEAM_SAMPLES-1;i++)beamColors.set([1,1,1,0,0,0,0,0,0],i*9);
+    beamGeometry.setAttribute('color',new THREE.BufferAttribute(beamColors,3));
     const beam=new THREE.Mesh(beamGeometry,new THREE.MeshBasicMaterial({
-      color:0xbde9d5,transparent:true,opacity:.15,depthWrite:false,
+      color:0xd8e8dc,vertexColors:true,transparent:true,opacity:.15,depthWrite:false,
       side:THREE.DoubleSide,blending:THREE.AdditiveBlending}));
     beam.userData.fieldworkRenderCategory='operator-effects';
     beam.frustumCulled=false;beam.visible=false;beam.renderOrder=4;
@@ -2976,8 +2983,10 @@ export class TacticalScene3D{
         friendlyAhead:actuallyAhead,handlingIntent
       },s.doors,s.coverState,sessionWorldGeometry(s).walls,nearbyAllies);
       const lightOn=(visibleLightEmitting(actor)||!replay&&!replayDisclosurePolicy&&nvgOperational(selectedActor)&&infraredLightEmitting(actor))&&object.root.visible;
-      object.beam.visible=lightOn;
-      if(lightOn){
+      // The shared receiver already shades the floor, walls, props and actors.
+      // Retain the polygon only for the legacy/personal replay fallback.
+      object.beam.visible=lightOn&&!localLighting;
+      if(object.beam.visible){
        const tick=Math.floor(s.seconds*8),siteSeed=s.site?.seed??-1;
        const signature=beamDoorSignature??=(s.doors.map(d=>d.id+':'+
         (d.openFraction??(d.open?1:0)).toFixed(4)+':'+
