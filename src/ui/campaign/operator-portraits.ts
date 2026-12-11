@@ -51,32 +51,33 @@ export function createCampaignPortraits(){
    if(host.closest('[hidden]')||!host.getClientRects().length)continue;
    const asset=host.dataset.campaignAsset;
    const person=people.get(host.dataset.campaignPortrait??'')??(asset?base:undefined);
-   if(!person){host.dataset.portraitState='unavailable';continue;}
+   const unavailable=()=>{if(mountedKeys.has(host)){host.querySelector('img')?.remove();mountedKeys.delete(host);}host.dataset.portraitState='unavailable';};
+   if(!person){unavailable();continue;}
    let target:EquipmentThumbnailTarget;
    if(asset==='ammo')target={kind:'magazine'};
    else if(asset==='medical')target={kind:'medical'};
    else if(asset==='flash')target={kind:'field',id:'flashbang'};
    else if(asset==='wedges')target={kind:'gear',slot:'utility',itemId:'utility-wedge'};
-   else if(asset?.startsWith('field:')){const id=asset.slice(6) as FieldItemId;if(!FIELD_ITEMS[id])continue;target={kind:'field',id};}
+   else if(asset?.startsWith('field:')){const id=asset.slice(6) as FieldItemId;if(!FIELD_ITEMS[id]){unavailable();continue;}target={kind:'field',id};}
    else if(asset?.startsWith('gear:')){
-    const gear=campaignGearThumbnailTarget(person,asset.slice(5));if(!gear){host.dataset.portraitState='unavailable';continue;}target=gear;
+    const gear=campaignGearThumbnailTarget(person,asset.slice(5));if(!gear){unavailable();continue;}target=gear;
    }else if(asset?.startsWith('sidearm:')){
-    const id=asset.slice(8);if(!isGlockAppearanceId(id))continue;
+    const id=asset.slice(8);if(!isGlockAppearanceId(id)){unavailable();continue;}
     let recipe=factoryGlockRecipe(id);
     if(host.dataset.campaignSecondaryRecipe){try{const candidate=readGlockRecipe(JSON.parse(host.dataset.campaignSecondaryRecipe));if(candidate?.model===id)recipe=candidate;}catch{/* fallback to factory preview */}}
     target={kind:'gear',slot:'primary',itemId:'primary-none',secondaryPreview:recipe};
    }else if(asset?.startsWith('attachment:')){
-    const part=WEAPON_ATTACHMENTS[asset.slice(11)];if(!part||!hasIssuedPrimary(person.loadout))continue;
+    const part=WEAPON_ATTACHMENTS[asset.slice(11)];if(!part||!hasIssuedPrimary(person.loadout)){unavailable();continue;}
     target={kind:'gear',slot:'primary',itemId:'primary-'+person.weapon,weaponConfiguration:setWeaponAttachment(person.weaponConfiguration,part.slot,part.id)};
    }else if(asset==='issued-primary'){
-    if(!hasIssuedPrimary(person.loadout))continue;
+    if(!hasIssuedPrimary(person.loadout)){unavailable();continue;}
     target={kind:'gear',slot:'primary',itemId:'primary-'+person.weapon,weaponConfiguration:person.weaponConfiguration};
    }else if(asset?.startsWith('weapon:')){
-    const preset=familyPreset(asset.slice(7));if(!preset)continue;
+    const preset=familyPreset(asset.slice(7));if(!preset){unavailable();continue;}
     target={kind:'gear',slot:'primary',itemId:'primary-'+preset.weapon,
      weaponConfiguration:readWeaponConfiguration({...initialWeaponConfiguration(preset.weapon),
       build:{family:preset.family,parts:preset.parts}},preset.weapon)};
-   }else if(asset){host.dataset.portraitState='unavailable';continue;}
+   }else if(asset){unavailable();continue;}
    else target=targetFor(person,host.dataset.campaignPortraitFrame==='full');
    // Standalone sidearms already use the shared geometry-only cache key;
    // avoid serializing the wearer at all for those targets.

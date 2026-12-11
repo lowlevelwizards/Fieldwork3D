@@ -75,3 +75,54 @@ test('EIE7 shared receiver uses bounded data textures, existing hooks, and no ma
   assert.match(shader.fragmentShader,/abs\(a\.b-region\)/);
  }finally{receiver.dispose();m.dispose();}
 });
+
+import {resolvedLightingProgram,resolvedLightingGeometry,resolvedStaticLighting} from '../src/equipment-lighting-program-cache.ts';
+import {fixtureLightingVisuals} from '../src/equipment-lighting-visuals.ts';
+import {buildIlluminationBlockers} from '../src/equipment-light-field.ts';
+import {windowCoveringSightSegments} from '../src/breach-window-covering-optics.ts';
+import {l1BaselineSite} from '../scripts/audit-l1-lighting-baseline.mjs';
+test('EIE9 shared static program is stable across clock buckets and invalidates by actual power and geometry',()=>{
+ const site=l1BaselineSite('linear'),s=newSession(0,undefined,'floor-plan','small','hold',site);
+ try{
+  s.lightingMode='day';s.sitePower=environmentPower(site,{mode:'day',power:'supplied'});
+  const first=resolvedStaticLighting(s),program=resolvedLightingProgram(s),geometry=resolvedLightingGeometry(s);
+  const visuals=fixtureLightingVisuals(s),field=localIlluminationField(s);
+  assert.equal(first.electrical,program);assert.equal(first.geometry,geometry);
+  assert.equal(first.key,field.staticKey);
+  assert.deepEqual(geometry.blockers,buildIlluminationBlockers(site.walls,s.doors,s.coverState,windowCoveringSightSegments(s)));
+  for(let i=0;i<64;i++){s.seconds+=.125;localIlluminationField(s);assert.equal(resolvedStaticLighting(s),first);assert.equal(fixtureLightingVisuals(s),visuals);}
+  assert.equal(setSiteFixtureSwitch(s,program.program.fixtures[0].id,false),true);
+  const cut=resolvedStaticLighting(s);assert.notEqual(cut,first);assert.notEqual(cut.electrical,program);assert.equal(cut.geometry,geometry);
+  assert.notEqual(fixtureLightingVisuals(s),visuals);
+  const door=s.doors[0];assert.ok(door);
+  door.openFraction=.251;const moved=resolvedStaticLighting(s);
+  door.openFraction=.2511;const next=resolvedStaticLighting(s);
+  assert.notEqual(next.geometry,moved.geometry,'exact interpolation has no rounded alias');
+  assert.equal(next.electrical,cut.electrical);
+  s.objectRevision++;
+  assert.notEqual(resolvedStaticLighting(s).geometry,next.geometry);
+  const other=newSession(0,undefined,'floor-plan','small','hold',l1BaselineSite('linear'));
+  assert.notEqual(resolvedStaticLighting(other),resolvedStaticLighting(s));
+ }finally{activateSite(null);}
+});
+test('EIE9 receiver upload budget and reset retain region/texture lifetime',()=>{
+ const site=fixture(),s=newSession(0,912,'floor-plan','small','hold',site);
+ const renderer={},receiver=new LocalIlluminationReceiver(renderer);
+ try{
+  s.lightingMode='day';s.sitePower=environmentPower(site,{mode:'day',power:'supplied'});
+  receiver.update(s);const lightVersion=receiver.texture.version,regionVersion=receiver.regions.version;
+  for(let i=0;i<32;i++){s.seconds+=.125;receiver.update(s);}
+  assert.equal(receiver.texture.version,lightVersion,'no upload for identical light field');
+  assert.equal(receiver.regions.version,regionVersion,'no rebuild for stationary site');
+  setSiteFixtureSwitch(s,'light:a',false);receiver.update(s);
+  assert.ok(receiver.texture.version>lightVersion);assert.equal(receiver.regions.version,regionVersion);
+  receiver.reset();receiver.update(s);assert.ok(receiver.regions.version>regionVersion);
+  receiver.dispose();
+  const material=new THREE.MeshStandardMaterial();
+  enableLocalIlluminationMaterial(material);
+  const shader={fragmentShader:'#include <opaque_fragment>',vertexShader:'',uniforms:{}};
+  material.onBeforeCompile(shader,renderer);
+  assert.equal(shader.uniforms.fwLocalIllumination,undefined,'disposed receiver cannot be rebound');
+  material.dispose();
+ }finally{receiver.dispose();activateSite(null);}
+});

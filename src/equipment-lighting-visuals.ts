@@ -1,15 +1,14 @@
-import {windowCoveringSightSegments} from './breach-window-covering-optics.ts';
 /** L1.3: shared, render-only fixture state and physically clipped footprints.
  * This computes NO observations, fog, or illumination authority. Both Canvas
  * and Three consume the same source topology, power revision and obstacles.
  */
 import type {Pt} from './breach-core.ts';
 import type {Session} from './breach-game.ts';
-import {planSiteLighting,siteLightingTopology,emergencyLightPhase,
+import {resolvedStaticLighting} from './equipment-lighting-program-cache.ts';
+import {siteLightingTopology,
  type SiteLightTopology} from './equipment-site-lighting.ts';
-import {buildIlluminationBlockers} from './equipment-light-field.ts';
 import {lightRayDistance} from './equipment-weapon-light-beam.ts';
-import {daylightSources,DAYLIGHT_SOURCE_CAP} from './equipment-room-daylight.ts';
+import {DAYLIGHT_SOURCE_CAP} from './equipment-room-daylight.ts';
 
 export const FIXTURE_POOL_RAYS=16;
 export const FIXTURE_VISUAL_CAP=32;
@@ -24,14 +23,11 @@ export type FixtureVisual={
 export type FixtureLightingVisuals={
  fixtures:readonly FixtureVisual[];
  activeCount:number;revision:number;
+ /** Stable room-level render projection, shared by both fallback views. */
+ poweredRooms:ReadonlyMap<string,number>;
 };
-type Cache={
- site:NonNullable<Session['site']>;mode:Session['lightingMode'];
- powerIdentity:Session['sitePower'];
- powerRevision:number;objectRevision:number;
- doorSignature:string;phase:number;visuals:FixtureLightingVisuals;
-};
-const snapshots=new WeakMap<Session,Cache>();
+const snapshots=new WeakMap<Session,{source:NonNullable<ReturnType<typeof resolvedStaticLighting>>;visuals:FixtureLightingVisuals}>();
+const EMPTY_VISUALS:FixtureLightingVisuals={fixtures:[],activeCount:0,revision:-1,poweredRooms:new Map()};
 /** Cosmetic tint is a shared choice; light power and reach come from Session. */
 export function fixtureVisualColor(f:FixtureVisual):number{
  if(f.kind==='daylight')return 0xf1e3bd;
@@ -45,26 +41,13 @@ export function fixtureVisualColor(f:FixtureVisual):number{
 }
 export function fixtureLightingVisuals(s:Session):FixtureLightingVisuals{
  const site=s.site;
- if(!site)return {fixtures:[],activeCount:0,revision:-1};
- const power=s.sitePower?.mode===s.lightingMode?s.sitePower:undefined;
- const powerRevision=power?.revision??-1;
- const phase=emergencyLightPhase(power,s.seconds);
- // Static fixtures do not depend on the simulation clock. A paused site
- // stays cached until power, physical blockers or authored mode changes.
- const objectRevision=s.objectRevision;
- // A replay seek or an interpolated door can change aperture without
- // advancing the world revision. Never reuse a polygon across that change.
- const doorSignature=s.doors.map(d=>d.id+':'+
-  (d.openFraction??(d.open?1:0)).toFixed(4)+':'+
-  (d.glassShattered?1:0)).join('|');
+ if(!site)return EMPTY_VISUALS;
+ const source=resolvedStaticLighting(s)!;
  const old=snapshots.get(s);
- if(old&&old.site===site&&old.mode===s.lightingMode&&
-   old.powerIdentity===power&&old.powerRevision===powerRevision&&old.objectRevision===objectRevision&&
-   old.phase===phase&&old.doorSignature===doorSignature)return old.visuals;
- const program=planSiteLighting(site,s.lightingMode,power,s.seconds);
+ if(old?.source===source)return old.visuals;
+ const {program,revision:powerRevision}=source.electrical;
  const active=new Map(program.fixtures.map(f=>[f.id,f]));
- // Same opaque walls, door leaves and tall cover as sight/weapon lights.
- const blockers=buildIlluminationBlockers(site.walls,s.doors,s.coverState,windowCoveringSightSegments(s));
+ const {blockers}=source.geometry;
  const fixtures:FixtureVisual[]=[];
  let activeCount=0;
  for(const authored of siteLightingTopology(site).slice(0,FIXTURE_VISUAL_CAP)){
@@ -86,21 +69,22 @@ export function fixtureLightingVisuals(s:Session):FixtureLightingVisuals{
  }
  // Window daylight shares the bounded pool and actual optical blockers.
  // It has no physical lamp head or electrical control.
- for(const source of daylightSources(s,program.ambient)){
-  const footprint:Pt[]=[{...source.p}];
+ for(const aperture of source.daylight){
+  const footprint:Pt[]=[{...aperture.p}];
   for(let i=0;i<FIXTURE_POOL_RAYS;i++){
    const angle=i*Math.PI*2/FIXTURE_POOL_RAYS;
-   const delta=Math.atan2(Math.sin(angle-(source.heading??0)),Math.cos(angle-(source.heading??0)));
-   const distance=Math.abs(delta)<=(source.halfAngle??Math.PI)?
-     lightRayDistance(source.p,angle,source.range,blockers):0;
-   footprint.push({x:source.p.x+Math.cos(angle)*distance,y:source.p.y+Math.sin(angle)*distance});
+   const delta=Math.atan2(Math.sin(angle-(aperture.heading??0)),Math.cos(angle-(aperture.heading??0)));
+   const distance=Math.abs(delta)<=(aperture.halfAngle??Math.PI)?
+     lightRayDistance(aperture.p,angle,aperture.range,blockers):0;
+   footprint.push({x:aperture.p.x+Math.cos(angle)*distance,y:aperture.p.y+Math.sin(angle)*distance});
   }
-  fixtures.push({id:source.id,roomId:source.roomId,p:source.p,kind:'daylight',
-   status:'mains',intensity:source.intensity,range:source.range,footprint});
+  fixtures.push({id:aperture.id,roomId:aperture.roomId,p:aperture.p,kind:'daylight',
+   status:'mains',intensity:aperture.intensity,range:aperture.range,footprint});
  }
- const visuals={fixtures,activeCount,revision:powerRevision};
- snapshots.set(s,{site,mode:s.lightingMode,powerIdentity:power,
-  powerRevision,objectRevision,
-  doorSignature,phase,visuals});
+ const poweredRooms=new Map<string,number>();
+ for(const f of fixtures)if(f.intensity>0&&f.kind!=='street'&&f.kind!=='daylight')
+  poweredRooms.set(f.roomId,f.intensity);
+ const visuals={fixtures,activeCount,revision:powerRevision,poweredRooms};
+ snapshots.set(s,{source,visuals});
  return visuals;
 }

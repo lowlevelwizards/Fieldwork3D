@@ -1,0 +1,67 @@
+/** EIE9: one resolved electrical program per Session and power revision.
+ * Pure fixture authoring remains available for editors, tests and previews.
+ * Weak session ownership prevents cross-operation or replay contamination. */
+import type {Session} from './breach-game.ts';
+import {planSiteLighting,emergencyLightPhase,type SiteLightingProgram,type LightingMode} from './equipment-site-lighting.ts';
+import {roomFixtureAmbient,daylightSources} from './equipment-room-daylight.ts';
+import {buildIlluminationBlockers} from './equipment-light-field.ts';
+import {windowCoveringSightSegments} from './breach-window-covering-optics.ts';
+import {doorYaw} from './breach-core.ts';
+type Program={
+ site:NonNullable<Session['site']>;mode:LightingMode;power:Session['sitePower'];
+ revision:number;phase:number;program:SiteLightingProgram;
+ indirect:ReadonlyMap<string,number>;temperature:ReadonlyMap<string,number>;
+};
+const cache=new WeakMap<Session,Program>();
+export function resolvedLightingProgram(s:Session):Program|null{
+ const site=s.site;if(!site)return null;
+ const mode=s.lightingMode,power=s.sitePower?.mode===mode?s.sitePower:undefined;
+ const revision=power?.revision??-1,phase=emergencyLightPhase(power,s.seconds);
+ const previous=cache.get(s);
+ if(previous&&previous.site===site&&previous.mode===mode&&previous.power===power&&
+  previous.revision===revision&&previous.phase===phase)return previous;
+ const program=planSiteLighting(site,mode,power,s.seconds);
+ const temperature=new Map<string,number>();
+ for(const f of program.fixtures)if(f.kelvin!==undefined)temperature.set(f.roomId,f.kelvin);
+ const next={site,mode,power,revision,phase,program,indirect:roomFixtureAmbient(program),temperature};
+ cache.set(s,next);return next;
+}
+
+type Geometry={
+ site:NonNullable<Session['site']>;cover:Session['coverState'];windows:Session['windows'];
+ revision:number;doorKey:string;blockers:ReturnType<typeof buildIlluminationBlockers>;
+};
+const geometryCache=new WeakMap<Session,Geometry>();
+/** Exact apertures, including replay interpolation: no rounding aliases.
+ * World edits already advance objectRevision; array identity catches replacement. */
+export function lightingApertureKey(s:Session):string{
+ return s.doors.map(d=>[d.id,d.a.x,d.a.y,d.b.x,d.b.y,d.kind,d.style,d.hinge,
+  d.slideDirection,d.openFraction??(d.open?1:0),doorYaw(d),d.glassShattered?1:0].join(':')).join('|');
+}
+export function resolvedLightingGeometry(s:Session,doorKey=lightingApertureKey(s)):Geometry|null{
+ const site=s.site;if(!site)return null;
+ const previous=geometryCache.get(s),revision=s.objectRevision;
+ if(previous&&previous.site===site&&previous.cover===s.coverState&&previous.windows===s.windows&&
+  previous.revision===revision&&previous.doorKey===doorKey)return previous;
+ const next={site,cover:s.coverState,windows:s.windows,revision,doorKey,
+  blockers:buildIlluminationBlockers(site.walls,s.doors,s.coverState,windowCoveringSightSegments(s))};
+ geometryCache.set(s,next);return next;
+}
+type StaticProjection={
+ electrical:Program;geometry:Geometry;daylight:ReturnType<typeof daylightSources>;
+ sources:SiteLightingProgram['sources'];key:string;roomAware:boolean;
+};
+const staticCache=new WeakMap<Session,StaticProjection>();
+export function resolvedStaticLighting(s:Session,doorKey?:string):StaticProjection|null{
+ const electrical=resolvedLightingProgram(s),geometry=resolvedLightingGeometry(s,doorKey);
+ if(!electrical||!geometry)return null;
+ const previous=staticCache.get(s),roomAware=s.sitePower?.ambientModel==='room-aware';
+ if(previous?.electrical===electrical&&previous.geometry===geometry&&previous.roomAware===roomAware)return previous;
+ const {program,indirect,temperature}=electrical,daylight=daylightSources(s,program.ambient);
+ const sources=[...program.sources,...daylight];
+ let key:string|undefined;
+ const next={electrical,geometry,daylight,sources,roomAware,
+  get key(){return key??=JSON.stringify([program.ambient,roomAware,sources,
+   [...indirect],[...temperature],geometry.blockers]);}};
+ staticCache.set(s,next);return next;
+}
