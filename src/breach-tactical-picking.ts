@@ -6,6 +6,7 @@ import {team,liveVisibility,insertPlanNode,type Session,type TeamActor}
 import {presentActor,presentCivilian} from './rendering/breach-3d-disclosure-presenter.ts';
 import {doorKnown} from './breach-intel.ts';
 import {plannedAimHandle} from './breach-plan.ts';
+import {visibleElectricalDevices} from './ui/electrical-presentation.ts';
 import {watchPresentation} from './ui/watch-presentation.ts';
 import {resolveTacticalPick,screenSegmentDistance,
  type TacticalPick} from './ui/tactical-target-resolver.ts';
@@ -107,6 +108,10 @@ export function pickTacticalTarget(input:TacticalPickInput):TacticalPick|null{
     push(group.next,group.tab,true);
     for(const handle of group.handles)push(handle.member,handle.screen,false);
   }
+  if(actor&&state.site?.electricalLayout)for(const device of visibleElectricalDevices(state)){
+    const p=worldToScreen(device.p,viewMode==='plan2d'?0:device.height);
+    hits.push({kind:'electrical',electricalId:device.id,distancePx:distance(p,screen),corePx:touch?12:pen?10:8});
+  }
   // Known doors only. The painted leaf and visible door selector own the
   // tap, not a cluster of broad, overlapping circles around the threshold.
   // Interaction reach is checked at commit using the selected command origin.
@@ -126,7 +131,7 @@ export function pickTacticalTarget(input:TacticalPickInput):TacticalPick|null{
   // A directly hit door wins over any Watch annotation; offset handles
   // retain their own interaction space without invisible threshold hitboxes.
   const doorHit=hits.some(h=>h.kind==='door'&&h.distancePx<=h.corePx);
-  return resolveTacticalPick(doorHit?hits.filter(h=>h.kind!=='activeWatch'&&h.kind!=='watch'):hits,selected,input.personFocusId);
+  return resolveTacticalPick(doorHit?hits.filter(h=>h.kind!=='activeWatch'&&h.kind!=='watch'&&h.kind!=='electrical'):hits,selected,input.personFocusId);
 }
 
 /** Authoritative plan insertion, without HUD or pointer event side effects. */
