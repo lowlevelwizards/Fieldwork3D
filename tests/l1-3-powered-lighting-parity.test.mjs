@@ -113,7 +113,8 @@ test('L1.3 both view renderers consume the shared visual module and preserve fog
  const flat=src('breach-2d-world-renderer.ts');
  const iso=src('rendering/breach-site-light-presenter.ts');
  const stage=src('breach-3d.ts');
- assert.match(shared,/buildIlluminationBlockers\(site\.walls,s\.doors,s\.coverState,windowCoveringSightSegments\(s\)\)/);
+ assert.match(shared,/resolvedStaticLighting\(s\)/);
+ assert.match(src('equipment-lighting-program-cache.ts'),/buildIlluminationBlockers\(site\.walls,s\.doors,s\.coverState,windowCoveringSightSegments\(s\)\)/);
  assert.match(flat,/fixtureLightingVisuals\(state\)/);
  assert.match(iso,/fixtureLightingVisuals\(s\)/);
  assert.match(iso,/presentDecor\(/);
