@@ -60,18 +60,7 @@ export function createBreach2DProjectedOverlays(config:{
  const {draftRouteNeighbors,drawActiveWatchMarker,replayPlanFor}=route2D;
  // Cache the same live visibility gate used by the 2D power symbols. No
  // hidden room controls are disclosed by the projected tactical overlay.
- let switchCache:{session:Session;site:Session['site'];bucket:number;revision:number;ids:Set<string>}|null=null;
- function visibleSwitchIds(state:Session):Set<string>{
-   const bucket=Math.floor(state.seconds*8);
-   if(switchCache?.session===state&&switchCache.site===state.site&&
-     switchCache.bucket===bucket&&switchCache.revision===state.objectRevision)return switchCache.ids;
-   const ids=new Set<string>();
-   if(state.site)for(const c of sitePowerControls(state.site))
-     if((state.site.electricalLayout||c.kind==='switch')&&liveVisibility(state,c.p))ids.add(c.id);
-   switchCache={session:state,site:state.site,bucket,revision:state.objectRevision,ids};
-   return ids;
- }
-function renderProjectedPlans(){
+ function renderProjectedPlans(){
  const {state,replaying,selected,selectedNode,selectedActiveWatch,draggingNode,draggingWatchTarget,trace,replayPlanVersion,replayPlanScope,replayNameTags,replayContactMarkers,replayObjectiveMarkers,replayAnalysis,doorFocusId,stage,cssW,cssH,dpr}=getFrame();
   if(!stage)return;
   // Compare exact camera matrices; active zoom/orbit easing invalidates
