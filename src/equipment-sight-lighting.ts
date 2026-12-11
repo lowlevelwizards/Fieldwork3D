@@ -6,12 +6,12 @@ import {windowCoveringSightSegments} from './breach-window-covering-optics.ts';
 import type {Pt} from './breach-core.ts';
 import type {NightVisionModel} from './equipment-loadouts.ts';
 import type {Session} from './breach-game.ts';
-import {planSiteLighting,emergencyLightPhase,type LightingMode,
- type SiteLightingProgram} from './equipment-site-lighting.ts';
+import type {LightingMode} from './equipment-site-lighting.ts';
+import {resolvedLightingProgram} from './equipment-lighting-program-cache.ts';
 import {buildIlluminationBlockers,illuminationAt}
  from './equipment-light-field.ts';
 import {activeWeaponLightSources,activeInfraredSources} from './equipment-portable-light-sources.ts';
-import {ambientForPoint,daylightSources,roomAwareLighting,roomFixtureAmbient} from './equipment-room-daylight.ts';
+import {ambientForPoint,daylightSources,roomAwareLighting} from './equipment-room-daylight.ts';
 
 /** Always permits slow visual acquisition at close range in ambient darkness.
  * Midday brightness exactly preserves the pre-lighting sight timings.
@@ -59,10 +59,6 @@ type Snapshot={field:LocalIlluminationField;bucket:number;revision:number;mode:L
  site:NonNullable<Session['site']>;powerIdentity:Session['sitePower'];powerRevision:number;illuminationRevision:number;
  levels:ReadonlyMap<string,number>;infrared:ReadonlyMap<string,number>};
 const snapshots=new WeakMap<Session,Snapshot>();
-const fixtures=new WeakMap<NonNullable<Session['site']>,
- Map<LightingMode,SiteLightingProgram>>();
-const poweredPrograms=new WeakMap<Session,{site:NonNullable<Session['site']>;
- mode:LightingMode;revision:number;phase:number;power:Session['sitePower'];program:SiteLightingProgram}>();
 const NO_LEVELS:ReadonlyMap<string,number>=new Map();
 /** Shares one eight-Hz field sample across every observer/subject pairing. */
 export function actorLightingLevels(session:Session):ReadonlyMap<string,number>{
@@ -78,32 +74,13 @@ export function actorLightingLevels(session:Session):ReadonlyMap<string,number>{
    cached.revision===session.objectRevision&&cached.mode===session.lightingMode&&
    cached.powerIdentity===power&&cached.powerRevision===powerRevision&&
    cached.illuminationRevision===illuminationRevision)return cached.levels;
- let program:SiteLightingProgram;
- if(power){
-  const dynamic=poweredPrograms.get(session);
-  const phase=emergencyLightPhase(power,session.seconds);
-  if(dynamic&&dynamic.site===site&&dynamic.mode===session.lightingMode&&
-   dynamic.revision===powerRevision&&dynamic.phase===phase&&dynamic.power===power)program=dynamic.program;
-  else{
-   program=planSiteLighting(site,session.lightingMode,power,session.seconds);
-   poweredPrograms.set(session,{site,mode:session.lightingMode,
-    revision:powerRevision,phase,power,program});
-  }
- }else{
-  let modes=fixtures.get(site);
-  if(!modes){modes=new Map();fixtures.set(site,modes);}
-  const existing=modes.get(session.lightingMode);
-  program=existing??planSiteLighting(site,session.lightingMode);
-  if(!existing)modes.set(session.lightingMode,program);
- }
+ const {program,indirect,temperature:roomTemperature}=resolvedLightingProgram(session)!;
  // Doors and movable tall cover block a light just as they block the beam.
  const blockers=buildIlluminationBlockers(site.walls,session.doors,
   session.coverState,windowCoveringSightSegments(session));
  const staticSources=[...program.sources,...daylightSources(session,program.ambient)];
  const portable=activeWeaponLightSources(session.operators,session.doors,
    {cover:session.coverState,walls:site.walls});
- const indirect=roomFixtureAmbient(program);
- const roomTemperature=new Map(program.fixtures.filter(f=>f.kelvin!==undefined).map(f=>[f.roomId,f.kelvin!]));
  const ambient=program.ambient;
  const sampleStatic=(p:Pt)=>illuminationAt(p,staticSources,blockers,ambientForPoint(session,p,ambient,indirect));
  const samplePortable=(p:Pt)=>portable.length?illuminationAt(p,portable,blockers,0):0;
