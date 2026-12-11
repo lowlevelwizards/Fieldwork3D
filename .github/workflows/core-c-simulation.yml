@@ -6,6 +6,10 @@ on:
       - 'src/breach-entry-target-settle.ts'
       - 'src/breach-order-movement.ts'
       - 'src/breach-motor-route.ts'
+      - 'src/breach-motor-door.ts'
+      - 'src/breach-route-transition.ts'
+      - 'tests/release-d3-2-hinge-arbitrated-release.test.mjs'
+      - 'tests/release-d3-11c-route-handoff.test.mjs'
       - 'scripts/audit-r7-squad-execution.mjs'
       - 'scripts/audit-release-d0-workloads.mjs'
       - 'scripts/verification/core-c-*.mjs'
@@ -33,7 +37,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Existing physical, entry and source ownership contracts
         run: |
-          node --experimental-strip-types --test tests/core-c-*.test.mjs tests/release-d3-9c-progress.test.mjs tests/release-d3-18a-entry-landings.test.mjs tests/release-d3-34-retail-generated-stack-physical.test.mjs tests/door-traversal-d2d3-four-operator.test.mjs tests/release-d3-17b-route-recurrence.test.mjs tests/movement-m2-recovery-ownership.test.mjs tests/release-d3-17e-recovery-accounting.test.mjs tests/release-d3-18b-provisional-recovery.test.mjs tests/release-d3-28-entry-loop.test.mjs tests/release-d3-11c-route-handoff.test.mjs tests/release-d3-17c-physical-departure.test.mjs tests/ci-d3-physical-truth.test.mjs
+          node --experimental-strip-types --test tests/core-c-*.test.mjs tests/release-d3-2-hinge-arbitrated-release.test.mjs tests/release-d3-9c-progress.test.mjs tests/release-d3-18a-entry-landings.test.mjs tests/release-d3-34-retail-generated-stack-physical.test.mjs tests/door-traversal-d2d3-four-operator.test.mjs tests/release-d3-17b-route-recurrence.test.mjs tests/movement-m2-recovery-ownership.test.mjs tests/release-d3-17e-recovery-accounting.test.mjs tests/release-d3-18b-provisional-recovery.test.mjs tests/release-d3-28-entry-loop.test.mjs tests/release-d3-11c-route-handoff.test.mjs tests/release-d3-17c-physical-departure.test.mjs tests/ci-d3-physical-truth.test.mjs
           npm run build
   host-baseline:
     runs-on: ubuntu-24.04
@@ -198,4 +202,100 @@ jobs:
         with:
           name: core-c-physical-${{ matrix.cohort }}
           path: artifacts/core-c/
+          if-no-files-found: warn
+
+  world-provenance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        cohort: [historical11, fresh22, frozen22]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Capture original A8 and actual modern world inputs independently
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+          COHORT: ${{ matrix.cohort }}
+          A8_SHA: 5cbd3c1fba4e3e983cdc9bc523a3b50177735e18
+        run: |
+          set -euo pipefail
+          candidate="$PWD"
+          base="$RUNNER_TEMP/core-c-world-base"
+          old="$RUNNER_TEMP/core-c-world-a8"
+          git worktree add --detach "$base" "$BASE_SHA"
+          git worktree add --detach "$old" "$A8_SHA"
+          trap 'git worktree remove --force "$base"; git worktree remove --force "$old"' EXIT
+          cmp "$base/package-lock.json" package-lock.json
+          ln -s "$candidate/node_modules" "$base/node_modules"
+          (cd "$old" && npm ci --no-audit --no-fund)
+          out="$candidate/artifacts/core-c-world"
+          mkdir -p "$out"
+          for root in "$base" "$old"; do
+            mkdir -p "$root/scripts/verification"
+            cp scripts/verification/core-c-world-provenance.mjs "$root/scripts/verification/"
+          done
+          (cd "$old" && node --experimental-strip-types scripts/verification/core-c-world-provenance.mjs capture "$COHORT" "$out/a8-worlds.json")
+          (cd "$base" && node --experimental-strip-types scripts/verification/core-c-world-provenance.mjs capture "$COHORT" "$out/base-worlds.json")
+          node --experimental-strip-types scripts/verification/core-c-world-provenance.mjs capture "$COHORT" "$out/candidate-worlds.json"
+          node --experimental-strip-types scripts/verification/core-c-world-provenance.mjs compare "$out/a8-worlds.json" "$out/base-worlds.json" "$out/a8-vs-modern.json"
+          node --experimental-strip-types scripts/verification/core-c-world-provenance.mjs compare "$out/base-worlds.json" "$out/candidate-worlds.json" "$out/base-vs-candidate.json"
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';import assert from 'node:assert/strict';
+          const r=JSON.parse(fs.readFileSync('artifacts/core-c-world/base-vs-candidate.json'));
+          assert.equal(r.geometryChanged,0,'C1 changed generated physical worlds');
+          assert.equal(r.initialDoorStateChanged,0,'C1 changed initial door state');
+          NODE
+          cp scripts/audit-r7-squad-execution.mjs "$base/scripts/"
+          args=(--progress --route-quality --route-transitions --d329-cancellation-door-witness --entry-settle-witness --core-c-route-forensics)
+          case "$COHORT" in
+            historical11) sites=11;;
+            fresh22) sites=22; args+=(--d318-fresh22);;
+            frozen22) sites=22; args+=(--d315b4-blind22);;
+          esac
+          # The original engine uses its own original generator and auditor.
+          # Modern engines receive byte-identical historical site payloads.
+          # Keep all three raw outcomes; neither lane replaces current gates.
+          oldargs=(--progress --route-quality --route-transitions --d329-cancellation-door-witness)
+          case "$COHORT" in
+            fresh22) oldargs+=(--d318-fresh22);;
+            frozen22) oldargs+=(--d315b4-blind22);;
+          esac
+          set +e
+          (cd "$old" && node --experimental-strip-types scripts/audit-r7-squad-execution.mjs "$sites" 2700 "${oldargs[@]}") > "$out/a8-native.json"
+          old_status=$?
+          (cd "$base" && node --experimental-strip-types scripts/audit-r7-squad-execution.mjs "$sites" 2700 "${args[@]}" "--core-c-site-fixtures=$out/a8-worlds.json") > "$out/base-archived.json"
+          base_status=$?
+          node --experimental-strip-types scripts/audit-r7-squad-execution.mjs "$sites" 2700 "${args[@]}" "--core-c-site-fixtures=$out/a8-worlds.json" > "$out/candidate-archived.json"
+          candidate_status=$?
+          node scripts/verification/ci-a8-physical-acceptance.mjs "$COHORT" "$out/a8-native.json" > "$out/a8-native-gate.txt" 2>&1
+          old_gate=$?
+          node scripts/verification/ci-a8-physical-acceptance.mjs "$COHORT" "$out/base-archived.json" > "$out/base-archived-gate.txt" 2>&1
+          base_gate=$?
+          node scripts/verification/ci-a8-physical-acceptance.mjs "$COHORT" "$out/candidate-archived.json" > "$out/candidate-archived-gate.txt" 2>&1
+          candidate_gate=$?
+          set -e
+          printf '{"oldAudit":%s,"baseAudit":%s,"candidateAudit":%s,"oldGate":%s,"baseGate":%s,"candidateGate":%s}\n' "$old_status" "$base_status" "$candidate_status" "$old_gate" "$base_gate" "$candidate_gate" > "$out/status.json"
+          cat "$out/status.json"
+          node scripts/verification/core-c-physical-forensics.mjs "$out/base-archived.json" "$out/candidate-archived.json" "$out/archived-comparison.json"
+          test "$old_status" -eq 0
+          test "$base_status" -eq 0
+          test "$candidate_status" -eq 0
+          # This lane isolates generator drift; current generated A8/D3
+          # gates remain independent mandatory jobs above. On actual
+          # historical inputs, do not newly fail a previously passing gate.
+          if [ "$base_gate" -eq 0 ]; then test "$candidate_gate" -eq 0; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: core-c-world-provenance-${{ matrix.cohort }}
+          path: artifacts/core-c-world/
           if-no-files-found: warn
