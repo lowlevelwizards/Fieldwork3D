@@ -1677,6 +1677,8 @@ export class TacticalScene3D{
       elapsedMs:performance.now()-started,
       cache:this.architecturalVisualTemplates.stats(),
       repeated:this.repeatedFixtures.stats,
+      ownerMerge:this.root.userData.fieldworkE618OwnerMerge??null,
+      staticBatches:this.staticBatches.stats(),
       coverCount:this.coverGroups.size
     }});
   }
