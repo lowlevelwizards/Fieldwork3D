@@ -148,7 +148,7 @@ export function dispatchTacticalPointerRelease(port:PointerCommandPort,e:Pointer
           planWatch(port.state,port.selected,target,p.nodeId):
           planAim(port.state,port.selected,node.aimMode??'free',target,p.nodeId,'look')));
       if(!accepted)port.rejectAt(pt,'AIM TARGET UNAVAILABLE');
-      port.selectedNode=p.nodeId;port.doorFocusId=null;
+      port.selectedNode=p.nodeId;port.selectedActiveWatch=false;port.doorFocusId=null;
       if(accepted)port.tacticalFeedback.emit(p.dragCommitted?'command':'select',pt,
         p.dragCommitted?(node?.aimMode==='track'?'WATCH UPDATED':'LOOK UPDATED'):undefined);
     }else if(p.mode==='node'&&p.nodeId!==null){
