@@ -2,6 +2,7 @@
  * Build after final furnishing and facade orientation, with no shared RNG use. */
 import type {Site,Room} from '../breach-site.ts';
 import {pointToSegment,OPERATOR_RADIUS,type Pt} from '../breach-core.ts';
+import {accessibleExteriorWall,exteriorBriefedAt} from '../breach-site-footprint.ts';
 import {roomContainsPoint} from './room-footprint.ts';
 import type {WallDetail} from './wall-dresser.ts';
 const dist=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -70,5 +71,35 @@ export function attachElectricalHardware(site:Site):Site{
   // Unusual open-plan geometry: only a real accessible wall; never a floating switch.
   if(!index){const m=mounts(site,room,details,5)[0];if(m)details.push(detail(room,m,'light-switch','eic:switch:'+room.id+':0'));}
  }
+ // Exterior service dressing is not an interaction target. Use actual exposed
+ // wall faces; never treat public utility props as building controls.
+ const external: {room:Room;m:Mount}[]=[];
+ for(const wall of site.walls){
+  if(!accessibleExteriorWall(site,wall))continue;
+  const dx=wall.b.x-wall.a.x,dy=wall.b.y-wall.a.y,len=Math.hypot(dx,dy);
+  if(len<36)continue;
+  const base=center(wall);
+  for(const sign of [-1,1]){
+   const n={x:-dy/len*sign,y:dx/len*sign};
+   const p=at(base,n,5.3),stand=at(p,n,20);
+   const room=rooms.find(r=>roomContainsPoint(r,at(base,n,-6)));
+   if(!room||!exteriorBriefedAt(site,stand)||site.rooms.some(r=>roomContainsPoint(r,p)))continue;
+   if(site.doors.some(d=>pointToSegment(p,d)<20||pointToSegment(stand,d)<20))continue;
+   if((site.windows??[]).some(w=>dist(p,w)<w.width/2+12))continue;
+   if(site.cover.some(o=>!o.destroyed&&Math.abs(stand.x-o.x)<o.w/2+12&&Math.abs(stand.y-o.y)<o.h/2+12))continue;
+   if(site.bounds&&(stand.x<site.bounds.minX||stand.x>site.bounds.maxX||stand.y<site.bounds.minY||stand.y>site.bounds.maxY))continue;
+   external.push({room,m:{p,n,score:rank(room)*100+dist(p,site.entrance)*.01}});
+  }
+ }
+ external.sort((a,b)=>a.m.score-b.m.score||a.room.id.localeCompare(b.room.id)||a.m.p.x-b.m.p.x||a.m.p.y-b.m.p.y);
+ const ext=external[0];
+ if(ext){
+  const residential=['house','townhouse','apartment'].includes(site.archetype);
+  details.push({id:'eic:exterior:service',roomId:ext.room.id,kind:residential?'utility-meter':'service-enclosure',
+   x:ext.m.p.x,y:ext.m.p.y,height:21,angle:Math.atan2(ext.m.n.x,ext.m.n.y),width:residential?11:20,depth:residential?14:23,exterior:true});
+ }
+ const lamp=external.filter(e=>!ext||dist(e.m.p,ext.m.p)>24).sort((a,b)=>dist(a.m.p,site.entrance)-dist(b.m.p,site.entrance))[0];
+ if(lamp)details.push({id:'eic:exterior:lamp',roomId:lamp.room.id,kind:'exterior-lamp',x:lamp.m.p.x,y:lamp.m.p.y,
+  height:31,angle:Math.atan2(lamp.m.n.x,lamp.m.n.y),width:10,depth:7,exterior:true});
  return {...site,electricalLayout:1,wallDetails:details};
 }
