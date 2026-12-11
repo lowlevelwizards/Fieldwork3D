@@ -25,9 +25,10 @@ export type FixtureLightingVisuals={
  activeCount:number;revision:number;
  /** Stable room-level render projection, shared by both fallback views. */
  poweredRooms:ReadonlyMap<string,number>;
+ roomFill:ReadonlyMap<string,number>;
 };
 const snapshots=new WeakMap<Session,{source:NonNullable<ReturnType<typeof resolvedStaticLighting>>;visuals:FixtureLightingVisuals}>();
-const EMPTY_VISUALS:FixtureLightingVisuals={fixtures:[],activeCount:0,revision:-1,poweredRooms:new Map()};
+const EMPTY_VISUALS:FixtureLightingVisuals={fixtures:[],activeCount:0,revision:-1,poweredRooms:new Map(),roomFill:new Map()};
 /** Cosmetic tint is a shared choice; light power and reach come from Session. */
 export function fixtureVisualColor(f:FixtureVisual):number{
  if(f.kind==='daylight')return 0xf1e3bd;
@@ -84,7 +85,7 @@ export function fixtureLightingVisuals(s:Session):FixtureLightingVisuals{
  const poweredRooms=new Map<string,number>();
  for(const f of fixtures)if(f.intensity>0&&f.kind!=='street'&&f.kind!=='daylight')
   poweredRooms.set(f.roomId,f.intensity);
- const visuals={fixtures,activeCount,revision:powerRevision,poweredRooms};
+ const visuals={fixtures,activeCount,revision:powerRevision,poweredRooms,roomFill:source.roomFill};
  snapshots.set(s,{source,visuals});
  return visuals;
 }
