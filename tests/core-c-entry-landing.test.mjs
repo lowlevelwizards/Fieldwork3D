@@ -35,3 +35,21 @@ test('CORE C1 still does not run cold queries for a direct close landing',()=>{
  assert.ok(Math.hypot(result.x-goal.x,result.y-goal.y)<=4.001);
  assert.equal(calls,0);
 });
+
+test('CORE C1: refine a physically legal close footprint between coarse rings and spokes',()=>{
+ const narrow=p(goal.x+10*Math.cos(Math.PI/16),goal.y+10*Math.sin(Math.PI/16));
+ const outer=p(150,100);
+ const at=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)<.001;
+ const canStand=q=>at(q,narrow)||at(q,outer);
+ const actual=selectPhysicalEntrySettle(from,goal,door,[],canStand,()=>true);
+ assert.ok(at(actual,narrow),'the exact small reachable pocket is preferred');
+ const blocked=selectPhysicalEntrySettle(from,goal,door,[],canStand,(a,b)=>!at(b,narrow));
+ assert.deepEqual(blocked,outer,'an unswept close candidate never replaces safe fallback');
+ // A different outer fallback is far enough from the peer occupying the
+ // close pocket; the close point remains disqualified despite its sweep.
+ const distant=p(130,126);
+ const peer=p(narrow.x,narrow.y);
+ const crowded=selectPhysicalEntrySettle(from,goal,door,[peer],
+  q=>at(q,narrow)||at(q,distant),()=>true);
+ assert.deepEqual(crowded,distant);
+});
