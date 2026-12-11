@@ -328,6 +328,7 @@ let stage:TacticalScene3D|null=null;
 let viewMode:ViewMode='iso';
 try{stage=new TacticalScene3D();}
 catch(error){console.warn('3D unavailable; reverting to tactical plan',error);
+  document.documentElement.dataset.fieldworkRenderRecovery='floor-plan';
   viewMode='plan2d';}
 /** All camera mode writes pass through the same availability policy. */
 function chooseReplayCamera(mode:Parameters<ReplayCameraController['selectMode']>[0]):void{
@@ -540,7 +541,8 @@ function fitZoom(next:number,x=cssW/2,y=cssH/2){
   updateContext();
 }
 function cameraMode(mode:ViewMode){
-  if(mode!=='plan2d'&&stage?.isContextLost()){
+  if(mode!=='plan2d'&&(!stage||stage.isContextLost())){
+    document.documentElement.dataset.fieldworkRenderRecovery='floor-plan';
     showUiHelp('3D UNAVAILABLE · FLOOR PLAN REMAINS PLAYABLE',5000);mode='plan2d';
   }
   cancel2DCameraGlide();
@@ -574,6 +576,38 @@ function fallbackToTacticalPlan(error:unknown):void{
   ({viewScale,ox,oy}=fitBreach2DView({cssW,cssH,zoom,panX,panY,bounds:state.site?.bounds}));
   fog2D.invalidate();
   showUiHelp('3D RECOVERY · FLOOR PLAN ACTIVE · RETRY 3D OR OPEN MISSION OPTIONS',6500);
+}
+/** User-triggered, bounded retry. Rebuild only presentation, never Session.
+ * A browser-restored context may be reused; a persistently lost context is
+ * retired before allocating its replacement. */
+function retryTactical3D():void{
+  if(!document.documentElement.dataset.fieldworkRenderRecovery)return;
+  if(stage&&!stage.isContextLost()){cameraMode('iso');return;}
+  const old=stage;
+  const camera=old?{focus:{...old.view.focus},yaw:old.view.yaw,zoom:old.view.zoom}:null;
+  stage=null; // stale canvas events must not affect the new stage
+  try{
+    old?.retireRenderer();
+    const replacement=new TacticalScene3D({recovery:true,site:state.site??null});
+    stage=replacement;bindTacticalContextEvents(replacement);
+    // The new renderer already composed this exact site.
+    delete document.documentElement.dataset.fieldworkRenderRecovery;
+    layout();cameraMode('iso');
+    if(camera){replacement.view.zoom=camera.zoom;replacement.setYaw(camera.yaw);replacement.focusOn(camera.focus);}
+    else{const actor=uid(selected);if(actor)replacement.focusOn(actor.p);}
+    fog2D.invalidate();
+  }catch(error){const failed=stage;stage=null;failed?.retireRenderer();fallbackToTacticalPlan(error);}
+}
+function bindTacticalContextEvents(owner:TacticalScene3D):void{
+  owner.canvas.addEventListener('webglcontextlost',()=>{
+    if(stage!==owner)return;
+    fallbackToTacticalPlan(Error('WebGL context lost'));
+  });
+  owner.canvas.addEventListener('webglcontextrestored',()=>{
+    if(stage!==owner)return;
+    if(document.documentElement.dataset.fieldworkRenderRecovery)
+      showUiHelp('3D RESTORED · RETRY 3D',5000);
+  });
 }
 function turnCamera(shift:number){
   if(stage&&viewMode!=='plan2d'){
@@ -1848,7 +1882,7 @@ recoveryControls.id='tacticalRenderRecovery';
 recoveryControls.setAttribute('role','group');
 recoveryControls.setAttribute('aria-label','Tactical rendering recovery');
 for(const [label,action] of [
-  ['RETRY 3D',()=>cameraMode('iso')],
+  ['RETRY 3D',retryTactical3D],
   ['MISSION OPTIONS',()=>{if(ui.siteSettings.hidden)ui.siteSettingsToggle.click();}]
 ] as const){
   const button=document.createElement('button');button.type='button';button.textContent=label;
@@ -1859,13 +1893,7 @@ for(const [label,action] of [
 ui.tacticalHud.append(recoveryControls);
 syncLiveProfilerControl(runtimeLoop.isProfilerVisible(),
  runtimeLoop.isProfilerRecording());
-stage?.canvas.addEventListener('webglcontextlost',()=>{
-  if(viewMode!=='plan2d')fallbackToTacticalPlan(Error('WebGL context lost'));
-});
-stage?.canvas.addEventListener('webglcontextrestored',()=>{
-  if(document.documentElement.dataset.fieldworkRenderRecovery)
-    showUiHelp('3D RESTORED · SELECT ISO IN VIEW SETTINGS TO RETRY',5000);
-});
+if(stage)bindTacticalContextEvents(stage);
 layout();cameraMode(viewMode);refreshTacticalUi();
 if(appFlow.mode==='menu')campaignScreen.entry(!!campaignInSlot('legacy'),!!campaignInSlot('sandbox'),
      campaignSlot,!!campaignInSlot('dispatch'));
