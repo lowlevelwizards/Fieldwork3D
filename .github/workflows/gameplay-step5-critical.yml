@@ -13,6 +13,7 @@ on:
       - 'src/rendering/breach-site-light-presenter.ts'
       - 'src/rendering/breach-local-illumination.ts'
       - 'tests/eie-lighting.test.mjs'
+      - 'scripts/audit-eie-lighting-cache.mjs'
       - 'scripts/smoke-eie-lighting.mjs'
       - 'scripts/eie-lighting-browser-fixture.mjs'
       - 'src/ui/breach-mission-screens.ts'
@@ -37,7 +38,7 @@ jobs:
       - name: Typecheck and environment regressions
         run: |
           npm run check
-          node --experimental-strip-types --test tests/gameplay-step5-environment.test.mjs tests/eie-lighting.test.mjs tests/cir-contact-illumination.test.mjs tests/l1-0-lighting-baseline.test.mjs tests/l1-1-authoritative-site-power.test.mjs tests/l1-2-physical-power-controls.test.mjs tests/l1-3-powered-lighting-parity.test.mjs tests/l1-4-flashlight-usability.test.mjs tests/l1-5-night-vision.test.mjs tests/equipment-26-03-sight-lighting.test.mjs tests/equipment-26-04-lighting-presentation.test.mjs tests/equipment-21-03-weapon-light-beam.test.mjs tests/breach-mission-controller-step8.test.mjs tests/briefing-mission-facts.test.mjs tests/briefing-composer.test.mjs tests/briefing-card-v3.test.mjs tests/briefing-dossier-persistence.test.mjs tests/breach-mission-screens-step11.test.mjs tests/training-k1-sites.test.mjs tests/training-k1-final-acceptance.test.mjs tests/release-d2-5-perception-quality.test.mjs tests/worldgen-ad10d-rendering-replay.test.mjs
+          node --experimental-strip-types --test tests/gameplay-step5-environment.test.mjs tests/eie-lighting.test.mjs tests/eie-collective-command.test.mjs tests/eie-living-occupants.test.mjs tests/cp-release-e-progression-ux.test.mjs tests/breach-closeout-stage5-world-isolation.test.mjs tests/refactor-e6cd-pose-fog.test.mjs tests/cir-contact-illumination.test.mjs tests/l1-0-lighting-baseline.test.mjs tests/l1-1-authoritative-site-power.test.mjs tests/l1-2-physical-power-controls.test.mjs tests/l1-3-powered-lighting-parity.test.mjs tests/l1-4-flashlight-usability.test.mjs tests/l1-5-night-vision.test.mjs tests/equipment-26-03-sight-lighting.test.mjs tests/equipment-26-04-lighting-presentation.test.mjs tests/equipment-21-03-weapon-light-beam.test.mjs tests/breach-mission-controller-step8.test.mjs tests/briefing-mission-facts.test.mjs tests/briefing-composer.test.mjs tests/briefing-card-v3.test.mjs tests/briefing-dossier-persistence.test.mjs tests/breach-mission-screens-step11.test.mjs tests/training-k1-sites.test.mjs tests/training-k1-final-acceptance.test.mjs tests/release-d2-5-perception-quality.test.mjs tests/worldgen-ad10d-rendering-replay.test.mjs
       - name: Production build
         run: npm run build
       - name: Existing authored-lighting baseline
@@ -61,3 +62,30 @@ jobs:
           path: artifacts/eie-lighting/
           if-no-files-found: warn
           retention-days: 7
+  cache-pair:
+    if: ${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'refactor/eie-') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - name: Matched deterministic lighting workload
+        run: |
+          mkdir -p artifacts/eie-cache
+          git worktree add --detach "$RUNNER_TEMP/eie-base" "$(git rev-parse HEAD^1)"
+          ln -s "$PWD/node_modules" "$RUNNER_TEMP/eie-base/node_modules"
+          cp scripts/audit-eie-lighting-cache.mjs "$RUNNER_TEMP/eie-base/scripts/"
+          (cd "$RUNNER_TEMP/eie-base" && node --experimental-strip-types scripts/audit-eie-lighting-cache.mjs) > artifacts/eie-cache/base.json
+          node --experimental-strip-types scripts/audit-eie-lighting-cache.mjs > artifacts/eie-cache/candidate.json
+          node --experimental-strip-types scripts/audit-eie-lighting-cache.mjs --compare artifacts/eie-cache/base.json artifacts/eie-cache/candidate.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eie-cache-pair
+          path: artifacts/eie-cache/
+          if-no-files-found: warn
