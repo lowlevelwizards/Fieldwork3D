@@ -217,8 +217,21 @@ export function createMovementOrderHandler(port:OrderExecutionPort){
   // Avoid finishing two authored MOVE destinations inside one friendly
   // body diameter. Make the *last moving operator* take a small, legal
   // settle step; never push or move someone whose own order is complete.
-  const remembered=settledMoveTargets.get(a);
-  if(remembered&&remembered.nodeId!==n.id)settledMoveTargets.delete(a);
+  let remembered=settledMoveTargets.get(a);
+  if(remembered&&remembered.nodeId!==n.id){
+    settledMoveTargets.delete(a);remembered=undefined;
+  }
+  // Generated landings were certified against the actual leaf pose at
+  // selection time. A later leaf/cover change can occupy that point.
+  // Reopen the existing bounded settle probe only after a real block
+  // or when completion would otherwise be considered. Never adopt a
+  // stale landing, clear the authored GO, or grant motion here.
+  const generatedLanding=n.kind==='move'&&!!(n.entryDoorId||n.stackDoorId);
+  if(generatedLanding&&remembered&&
+     (a.blockedTime>=.85||near(a.p,remembered.point,3.5))&&
+     !bodyClear(remembered.point,s.doors,OPERATOR_RADIUS,sessionWorldGeometry(s))){
+    settledMoveTargets.delete(a);remembered=undefined;
+  }
   const retained=n.kind==='move'&&remembered?.nodeId===n.id?
     remembered.point:null;
   // C2c: a previously selected near-goal settling footstep is not proof
@@ -236,7 +249,8 @@ export function createMovementOrderHandler(port:OrderExecutionPort){
     return true;
   }
   const settledAt=!!retained&&near(a.p,retained,3.5)&&
-    friendlyPeers.every(peer=>d(a.p,peer)>=14);
+    friendlyPeers.every(peer=>d(a.p,peer)>=14)&&
+    (!generatedLanding||bodyClear(a.p,s.doors,OPERATOR_RADIUS,sessionWorldGeometry(s)));
   const generatedSyncPoint=n.kind==='sync'?
     validGeneratedStackSyncAnchor(n,a,generatedStackSyncAnchors.get(a),
       point=>bodyClear(point,s.doors,OPERATOR_RADIUS,sessionWorldGeometry(s))):
