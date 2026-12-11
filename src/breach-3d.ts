@@ -135,7 +135,7 @@ import {lightBeamBlockers,lightBeamFootprint,operatorLightBeam,LIGHT_BEAM_SAMPLE
  from './equipment-weapon-light-beam.ts';
 import {type Site,type Room,type WideOpening} from './breach-site.ts';
 import {packPrimaryMagazineMass} from './operator-backpack-motion.ts';
-import {bakedOperatorCarry,prewarmSavedOperatorCarry}
+import {bakedOperatorCarry}
  from './rendering/breach-saved-operator-carry-bake.ts';
 import {updateOperatorAppearance} from './breach-operator-appearance.ts';
 import {readEquipmentInteraction} from './breach-equipment-interaction-pose.ts';
@@ -1261,9 +1261,13 @@ export class TacticalScene3D{
       this.staticBatches.clear();this.repeatedFixtures.clear();
       for(const lease of this.siteVisualLeases)lease.release();
       this.siteVisualLeases.length=0;this.architecturalVisualTemplates.clear();
+      this.siteMaterials.reset();
+      for(const material of this.wallMaterials)material.dispose();
+      this.wallMaterials.clear();
       this.fogTexture.dispose();this.pixelTextures.dispose();
       for(const texture of this.sitePatinaTextures)texture.dispose();
       for(const material of this.sitePatinaMaterials)material.dispose();
+      this.sitePatinaTextures.length=0;this.sitePatinaMaterials.length=0;
       this.sun.shadow.dispose();
     }finally{
       // Context release must happen even when a driver rejects a cleanup call.
@@ -2068,12 +2072,11 @@ export class TacticalScene3D{
   }
   private soldier(a:TeamActor){
     // Saved operator kit pouch/mag placement is ready before first combat.
-    prewarmSavedOperatorCarry(a);
+    const precomputed=bakedOperatorCarry(a);
     const physical=createOperatorRig(a.id,a.side,true);
     // Bake saved colors, field-gear geometry selection, shadow receivers,
     // and reusable texture atlases at rig preparation, not first contact.
     // Studio previews remain fully editable and animated bones unmerged.
-    const precomputed=bakedOperatorCarry(a);
     updateOperatorAppearance(physical,{
       appearanceSeed:a.appearanceSeed,equipment:a.equipment,
       wardrobe:a.wardrobe,weaponConfiguration:a.weaponConfiguration,
