@@ -78,8 +78,14 @@ test('LEP5 same visible rig-local receiver follows pose movement and hides with 
   const mark=s.impactMarks[0],pose=debriefPortraitPose(actor,'incapacitated');
   poseOperator(rig,pose,0);const first=resolver.resolve(rig,mark);
   assert.ok(first,'visible garment receiver');
-  poseOperator(rig,{...pose,x:20,z:15},0);const moved=resolver.resolve(rig,mark);
+  // Isolate owner translation from foot anchoring and the fresh IK solve.
+  rig.root.position.x+=20;rig.root.position.z+=15;
+  const moved=resolver.resolve(rig,mark);
   assert.ok(moved);assert.ok(Math.abs(moved.x-first.x-20)<.001);assert.ok(Math.abs(moved.z-first.z-15)<.001);
+  // An articulated receiver must also follow its actual upper-arm transform.
+  const upper=rig.arms[0].upper;upper.position.y+=2;
+  const articulated=resolver.resolve(rig,mark);assert.ok(articulated);
+  assert.ok(Math.hypot(articulated.x-moved.x,articulated.y-moved.y,articulated.z-moved.z)>1.9);
   rig.root.visible=false;assert.equal(resolver.resolve(rig,mark),null);
  }finally{rig.dispose();}
 });
