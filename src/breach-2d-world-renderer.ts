@@ -18,7 +18,10 @@ import {spatialSurfaceKnown,spatialSurfaceState,windowPresentationKnown,windowCo
 import {windowApertureSegment} from './worldgen/window-geometry-contract.ts';
 import {doorKnown} from './breach-intel.ts';
 import {lightingPresentation,exteriorLightingMode} from './equipment-lighting-presentation.ts';
-import {resolvedLightingGeometry} from './equipment-lighting-program-cache.ts';
+import {fillTransientLightReach,TRANSIENT_LIGHT_SECTORS} from './rendering/breach-transient-light-geometry.ts';
+import {TRANSIENT_LIGHT_PROFILES,transientLightIntensity,transientVisualScale} from './rendering/breach-transient-light-preview.ts';
+import {windowCoveringTransientSegments} from './breach-window-covering-optics.ts';
+import {lightingApertureKey,resolvedLightingGeometry} from './equipment-lighting-program-cache.ts';
 import {lightRadialGain,materialLightGain} from './equipment-light-field.ts';
 import {roomAwareLighting,roomShadeOpacity} from './equipment-room-daylight.ts';
 import {roomBoundary} from './worldgen/room-footprint.ts';
@@ -373,6 +376,44 @@ type Beam2DSessionCache={
  history:Map<string,Beam2DHistory>;
 };
 const beam2DBySession=new WeakMap<Session,Beam2DSessionCache>();
+const flash2D=new WeakMap<Session,{world:ReturnType<typeof sessionWorldGeometry>;key:string;reach:Float32Array;gradient:CanvasGradient|null;valid:boolean}>();
+function renderTransientFloorLight(s:Session){
+ // Plan mode remains schematic. Only already-disclosed sources may light
+ // the floor, before the normal fog pass; personal footage gets no overlay.
+ if(!s.site||!roomAwareLighting(s)||!s.flashBursts?.length||isReplaying()&&replayKnowledge.observerId)return;
+ const omni=isReplaying()&&replayKnowledge.omniscient;
+ const profile=TRANSIENT_LIGHT_PROFILES.flash;
+ let best:Session['flashBursts'][number]|undefined,strength=0;
+ const reduced=typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+ for(const burst of s.flashBursts){
+  if(!omni&&!liveVisibility(s,burst.p))continue;
+  const value=transientLightIntensity('flash',burst.age,transientVisualScale(burst.utilityItem,reduced))/profile.peak;
+  if(value>strength||value>0&&value===strength&&burst.id>(best?.id??-Infinity)){best=burst;strength=value;}
+ }
+ if(!best||strength<=0)return;
+ const world=sessionWorldGeometry(s),coverings=windowCoveringTransientSegments(s);
+ const key=JSON.stringify([world.revision,lightingApertureKey(s),coverings,best.p.x,best.p.y,best.utilityItem]);
+ let cached=flash2D.get(s);
+ if(cached?.world!==world||cached.key!==key){
+  const reach=cached?.reach??new Float32Array(TRANSIENT_LIGHT_SECTORS);
+  const valid=fillTransientLightReach(world,s.doors,best.p,profile.range,reach,coverings);
+  let gradient:CanvasGradient|null=null;
+  if(valid){
+   gradient=draw.createRadialGradient(best.p.x,best.p.y,0,best.p.x,best.p.y,profile.range);
+   const color=best.utilityItem==='frag'?'211,155,112':'255,241,206';
+   gradient.addColorStop(0,'rgba('+color+',.75)');gradient.addColorStop(.5,'rgba('+color+',.24)');gradient.addColorStop(1,'rgba('+color+',0)');
+  }
+  cached={world,key,reach,gradient,valid};flash2D.set(s,cached);
+ }
+ if(!cached.valid||!cached.gradient)return;
+ draw.save();draw.globalAlpha=strength;draw.fillStyle=cached.gradient;draw.beginPath();
+ for(let i=0;i<TRANSIENT_LIGHT_SECTORS;i++){
+  const radius=Math.min(cached.reach[i],cached.reach[(i+TRANSIENT_LIGHT_SECTORS-1)%TRANSIENT_LIGHT_SECTORS]);
+  const angle=i*Math.PI*2/TRANSIENT_LIGHT_SECTORS,x=best.p.x+Math.cos(angle)*radius,y=best.p.y+Math.sin(angle)*radius;
+  if(i===0)draw.moveTo(x,y);else draw.lineTo(x,y);
+ }
+ draw.closePath();draw.fill();draw.restore();
+}
 function renderLightingMood2D(){
   const state=getState();
  const mood=lightingPresentation(exteriorLightingMode(state.lightingMode,roomAwareLighting(state)));
@@ -397,6 +438,7 @@ function renderLightingMood2D(){
   }
  }
  draw.restore();
+ renderTransientFloorLight(state);
 }
 /** State is shared with ISO; floor fog masks undiscovered geometry.
  * The radial gradient is clipped to real opaque world blockers, not a
