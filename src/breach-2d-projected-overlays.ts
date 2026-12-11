@@ -14,6 +14,7 @@ import {orderVisualScopes} from './ui/order-visual-state.ts';
 import {paintPassageRanks} from './ui/passage-rank-badges.ts';
 import {selectedActionTarget} from './breach-action-target-marker.ts';
 import {intelPassable} from './breach-intel.ts';
+import {APPROXIMATE_OBJECTIVE_STYLE as objectiveStyle} from './ui/objective-overlay-style.ts';
 import {objectiveLocationKnown,approximateObjectiveBounds,holdObjectiveBounds} from './breach-objective-intel.ts';
 import {SQUEEZE_RADIUS} from './breach-navigation.ts';
 import {doorReachable} from './breach-door.ts';
@@ -452,8 +453,8 @@ function renderProjectedPlans(){
         {x:bounds.minX,y:bounds.minY},{x:bounds.maxX,y:bounds.minY},
         {x:bounds.maxX,y:bounds.maxY},{x:bounds.minX,y:bounds.maxY}
       ].map(p=>worldToScreen(p,7));
-      draw.save();draw.strokeStyle='#d9bf83';draw.lineWidth=2;
-      draw.fillStyle='rgba(202,175,105,.07)';draw.setLineDash([8,6]);
+      draw.save();draw.strokeStyle=objectiveStyle.stroke;draw.lineWidth=objectiveStyle.width;
+      draw.fillStyle=objectiveStyle.fill;draw.setLineDash([...objectiveStyle.dash]);
       draw.beginPath();draw.moveTo(corners[0].x,corners[0].y);
       for(const point of corners.slice(1))draw.lineTo(point.x,point.y);
       draw.closePath();draw.fill();draw.stroke();draw.setLineDash([]);
