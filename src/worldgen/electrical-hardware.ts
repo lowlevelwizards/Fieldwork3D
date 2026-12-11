@@ -51,9 +51,9 @@ function mounts(site:Site,room:Room,details:readonly WallDetail[],width:number,n
  }
  return out.sort((a,b)=>a.score-b.score||a.p.x-b.p.x||a.p.y-b.p.y||a.n.x-b.n.x);
 }
-function detail(room:Room,m:Mount,kind:'light-switch'|'breaker-panel',id:string):WallDetail{
+function detail(room:Room,m:Mount,kind:'light-switch'|'breaker-panel'|'backup-module',id:string):WallDetail{
  return {id,roomId:room.id,kind,x:m.p.x,y:m.p.y,angle:Math.atan2(m.n.x,m.n.y),
- height:kind==='light-switch'?17:21,width:kind==='light-switch'?5:16,depth:kind==='light-switch'?7:19};
+ height:kind==='light-switch'?17:21,width:kind==='light-switch'?5:kind==='backup-module'?20:16,depth:kind==='light-switch'?7:kind==='backup-module'?14:19};
 }
 export function attachElectricalHardware(site:Site):Site{
  if(site.training||!site.archetype||site.electricalLayout===1)return site;
@@ -67,6 +67,13 @@ export function attachElectricalHardware(site:Site):Site{
   const scope=electricalScope(room);if(placedScopes.has(scope)||rank(room)===4)continue;
   const m=mounts(site,room,details,16)[0];
   if(m){details.push(detail(room,m,'breaker-panel','eic:panel:'+room.id));placedScopes.add(scope);}
+ }
+ // Backup equipment is descriptive property dressing, not an additional power authority.
+ // Hospitals, utility and larger occupied commercial properties are more likely to have it.
+ const backupBuilding=site.archetype==='clinic'||site.archetype==='utility'||(['office','warehouse','retail','motel','restaurant'].includes(site.archetype)&&site.rooms.length>=8);
+ if(backupBuilding)for(const room of panelRooms.filter(r=>rank(r)===0&&electricalScope(r)==='main')){
+  const mount=mounts(site,room,details,20)[0];
+  if(mount){details.push(detail(room,mount,'backup-module','eic:backup:'+room.id));break;}
  }
  for(const room of rooms){
   const portals=[...site.doors,...(site.openings??[])].filter(d=>{
@@ -116,7 +123,9 @@ export function attachElectricalHardware(site:Site):Site{
  const doors=site.doors.map(door=>{
   if(door.operatingMode!=='automatic')return door;
   const point=center(door);
-  const adjacent=rooms.filter(r=>roomContainsPoint(r,point));
+  const dx=door.b.x-door.a.x,dy=door.b.y-door.a.y,len=Math.hypot(dx,dy)||1;
+  const n={x:-dy/len,y:dx/len};
+  const adjacent=rooms.filter(r=>roomContainsPoint(r,at(point,n,7))||roomContainsPoint(r,at(point,n,-7)));
   const owner=adjacent.find(r=>electricalScope(r)==='main')??adjacent[0];
   return {...door,powerCircuit:owner&&electricalScope(owner)!=='main'?scopedLightingCircuit(owner):'mains:0' as const};
  });
