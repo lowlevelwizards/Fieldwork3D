@@ -20,7 +20,7 @@ export function physicalForensics(report){
    const block=(mode.physicalBlockEvidence??[]).filter(e=>(e.operator??e.actor)===op.id);
    const sources=Object.fromEntries(Object.entries(mode.routeTransitions?.byActor??{}).filter(([key])=>key.startsWith(op.id+':')));
    const actualLocked=!!cancel?.actualSelectedDoor?.locked;
-   const outcome=op.arrived?'arrived':op.outcome==='cancelled'?
+   const outcome=op.arrived?(op.failedOrders>0||op.outcome==='cancelled'?'arrived-after-cancellation':'arrived'):op.outcome==='cancelled'?
     actualLocked?'selected-locked-door':'cancelled-without-selected-lock':
     op.remainingOrders>0?'pending':mode.accepted===0?'unplanned':'drained-unreached';
    rows.push({id,site:site.archetype,seed:site.seed,mode:mode.mode,actor:op.id,
@@ -38,11 +38,13 @@ export function physicalForensics(report){
  assert.equal(rows.filter(x=>x.arrived).length,report.summary.physicalArrivals,'arrival census mismatch');
  const counts={};for(const row of rows)counts[row.outcome]=(counts[row.outcome]??0)+1;
  return {schema:1,ticks:report.ticks,corpus:report.corpus??null,
+  archivedSiteProvenance:report.archivedSiteProvenance??null,
   summary:report.summary,progress:report.progressSummary??null,
   route:report.routeQualitySummary??null,counts,rows};
 }
 export function comparePhysicalForensics(base,candidate){
  assert.equal(candidate.ticks,base.ticks);assert.equal(candidate.corpus,base.corpus);
+ assert.deepEqual(candidate.archivedSiteProvenance,base.archivedSiteProvenance,'archived world inputs differ');
  assert.deepEqual(candidate.rows.map(x=>[x.id,x.site,x.goal]),base.rows.map(x=>[x.id,x.site,x.goal]),
   'changed authored physical workload');
  const transitions=candidate.rows.flatMap((after,i)=>{
