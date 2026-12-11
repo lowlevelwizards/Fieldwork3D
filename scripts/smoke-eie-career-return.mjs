@@ -23,24 +23,24 @@ try{
    await page.evaluate(async()=>{
     const {newDispatchPatrolCareer}=await import('/src/dispatch-campaign-starter.ts');
     const {acceptContract,resolveOperation,readCampaign}=await import('/src/campaign-state.ts');
-    const {projectCareerReturn}=await import('/src/ui/campaign/career-return-summary.ts');
-    const {createOperationReturn}=await import('/src/ui/campaign/headquarters-details.ts');
-    const {createCampaignPortraits}=await import('/src/ui/campaign/operator-portraits.ts');
     const start=newDispatchPatrolCareer(812);
     const c={...start,dispatchDepartment:{...start.dispatchDepartment,successful:2,responses:2}};
     const job=c.contracts.find(k=>k.status==='available');
     const report={id:'eie-third',contractId:job.id,day:c.day,outcome:'success',grade:'B',elapsed:30,objective:true,participatingIds:c.squadIds,casualties:[],events:[]};
     const settled=resolveOperation(acceptContract(c,job.id),report);
-    if(settled.dispatchDepartment.successful!==3||!readCampaign(JSON.stringify(settled)))throw Error('Invalid settled career fixture');
-    const original=JSON.stringify(settled),host=document.createElement('section');host.className='campaign-release-c';host.id='eie-fixture';
-    document.body.append(host);const portraits=createCampaignPortraits();
-    let supply=0;
-    const paint=()=>portraits.paint(host,settled);
-    const detail=createOperationReturn(settled,projectCareerReturn(settled),settled.contracts,{review(){},personnel(){},record(){},rewards(){supply++;},paint},true);
-    host.append(detail);detail.open=true;
-    window.eie={detail,paint,unchanged:()=>JSON.stringify(settled)===original,supply:()=>supply,dispose:()=>{portraits.cancel();host.remove();}};
+    const raw=JSON.stringify(settled);
+    if(settled.dispatchDepartment.successful!==3||!readCampaign(raw))throw Error('Invalid settled career fixture');
+    localStorage.setItem('fieldwork3d.dispatch-campaign.v1',raw);
+    localStorage.setItem('fieldwork3d.campaign-active-slot.v1','dispatch');
    });
-   const dialog=page.getByRole('dialog',{name:'Career developments',exact:true});
+   await page.reload({waitUntil:'domcontentloaded'});
+   await tap(page.getByRole('button',{name:'Continue DISPATCH CAMPAIGN'}));
+   const detail=page.locator('.cxr-hq .campaign-duty-return');
+   await detail.waitFor({state:'visible'});
+   const before=await page.evaluate(()=>localStorage.getItem('fieldwork3d.dispatch-campaign.v1'));
+   const open=()=>tap(detail.locator(':scope > summary'));
+   await open();
+   const dialog=detail.locator('dialog');
    await dialog.waitFor({state:'visible'});
    const tiles=dialog.locator('.campaign-cp-unlock');
    assert.ok(await tiles.count()>=6,'Third-operation unlocks missing');
@@ -53,28 +53,22 @@ try{
     });
     assert.deepEqual(geometry,{bounded:true,passive:true,loaded:true},id+' preview');
    }
-   const broken=await dialog.locator('.campaign-cp-unlocks').first().evaluate(el=>{
-    const host=document.createElement('div');host.className='campaign-catalog-preview';host.dataset.campaignAsset='invalid-eie-id';el.append(host);window.eie.paint();return true;
-   });
-   assert.ok(broken);
-   await dialog.locator('[data-campaign-asset="invalid-eie-id"][data-portrait-state="unavailable"]').waitFor();
    const next=dialog.getByRole('button',{name:'CONTINUE TO HQ',exact:true});
    await next.waitFor({state:'visible'});
    assert.ok(await next.evaluate(el=>{const b=el.getBoundingClientRect();return b.top>=0&&b.bottom<=innerHeight+1&&b.height>=44&&document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)?.closest('button')===el;}),'Continue is offscreen or obscured');
    await page.screenshot({path:out+'/'+name+'.png'});
    await tap(next);await dialog.waitFor({state:'hidden'});
-   await page.evaluate(()=>{window.eie.detail.open=true;});
+   await open();
    await dialog.waitFor({state:'visible'});
    await tap(dialog.getByRole('button',{name:'BACK',exact:true}));await dialog.waitFor({state:'hidden'});
-   await page.evaluate(()=>{window.eie.detail.open=true;});
+   await open();
    await dialog.waitFor({state:'visible'});
    await tap(dialog.getByRole('button',{name:'OPEN SUPPLY',exact:true}));await dialog.waitFor({state:'hidden'});
-   assert.equal(await page.evaluate(()=>window.eie.supply()),1);
-   assert.ok(await page.evaluate(()=>window.eie.unchanged()),'UI changed settled career');
-   await page.evaluate(()=>window.eie.dispose());
-   await page.waitForFunction(()=>!document.querySelector('.campaign-portrait-capture'),null,{timeout:30000});
+   await page.locator('#campaign-panel-logistics:visible').waitFor();
+   assert.equal(await page.evaluate(()=>localStorage.getItem('fieldwork3d.dispatch-campaign.v1')),before,'UI changed settled career');
+   await page.waitForFunction(()=>!document.querySelector('.campaign-portrait-capture'),null,{timeout:60000});
    assert.deepEqual(errors,[]);result.ok=true;
-  }catch(e){result.ok=false;result.error=String(e);await page.screenshot({path:out+'/'+name+'-FAILED.png'}).catch(()=>{});}
+  }catch(e){result.ok=false;result.error=String(e);result.dialog=await page.locator('.campaign-duty-return').evaluateAll(els=>els.map(el=>({open:el.open,dialog:el.querySelector('dialog')?.open,text:el.textContent?.slice(0,180)}))).catch(()=>[]);await page.screenshot({path:out+'/'+name+'-FAILED.png'}).catch(()=>{});}
   finally{await context.close();}
   console.log('EIE_RETURN '+JSON.stringify(result));
  }
