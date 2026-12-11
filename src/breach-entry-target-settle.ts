@@ -40,13 +40,22 @@ export function selectPhysicalEntrySettle(
   }
   if(best)break;
  }
- if(best)return best;
+ // Preserve the original landing envelope where a short, certified
+ // detour can reach it. A direct outer-ring alternative remains legal,
+ // but must not win merely because the closer point needs a bend.
+ // The motor may stop within 3.5 units of the selected landing, so
+ // the existing 12-unit ring leaves room for real stopping tolerance.
+ if(best&&d(best,goal)<=12.001)return best;
+ const directFallback=best;
  // A doorframe can block the direct chord while a real detour reaches
  // another legal interior landing. At most THREE cold world searches, and
  // every proposed leg is checked by the same capsule verifier as recovery.
  // The ordinary motor executes the resulting route; this grants no motion.
  if(worldRoute){
-  cold.sort((a,b)=>a.score-b.score);
+  // When there is already a safe direct fallback, spend cold searches
+  // only on genuinely closer footprints, not a competing outer detour.
+  const eligible=directFallback?cold.filter(item=>d(item.point,goal)<=12.001):cold;
+  eligible.sort((a,b)=>a.score-b.score);
   // A local detour often cannot reach the closest standable footprint
   // around a swung leaf. Reserve one query per near/middle/outer band
   // before filling any unused budget with the next-best candidate.
@@ -54,10 +63,10 @@ export function selectPhysicalEntrySettle(
   // the authoritative motor still decide every physical stride.
   const probes:typeof cold=[];
   for(const band of [0,1,2]){
-   const candidate=cold.find(item=>item.band===band);
+   const candidate=eligible.find(item=>item.band===band);
    if(candidate)probes.push(candidate);
   }
-  for(const candidate of cold){
+  for(const candidate of eligible){
    if(probes.length>=3)break;
    if(!probes.includes(candidate))probes.push(candidate);
   }
@@ -70,5 +79,5 @@ export function selectPhysicalEntrySettle(
    }
   }
  }
- return null;
+ return directFallback;
 }
