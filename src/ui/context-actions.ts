@@ -8,7 +8,7 @@ export type ContextOptions={door:boolean;node:boolean;flashRemaining:number;smok
   reserve:number;magazine:number;doorOpen?:boolean;doorPartial?:boolean;
   doorLatchBroken?:boolean;doorKickable?:boolean;
   formationEditable?:boolean;stackFormation?:StackFormation;
-  primaryIssued?:boolean;secondaryIssued?:boolean;secondaryHand?:import('../secondary-switching.ts').WeaponHand;
+  primaryIssued?:boolean;primaryGrounded?:boolean;primaryPlacementQueued?:boolean;secondaryIssued?:boolean;secondaryHand?:import('../secondary-switching.ts').WeaponHand;
   secondaryReloadAvailable?:boolean;
   nodeKind?:string;nodeMoveMode?:string;aimLabel?:string;nodeFirePolicy?:string;
   watchActive?:boolean;
@@ -144,8 +144,9 @@ export function contextActionChoices(o:ContextOptions):ContextAction[]{
       {id:'ctxCarryCivilian',label:'CARRY',group:'primary' as const,
        title:'Pick up and carry; use ordinary movement until SET DOWN'}
     ]:[]),
+    ...(o.primaryIssued===true&&!o.primaryGrounded&&!o.primaryPlacementQueued?[{id:'ctxPlacePrimary',label:'SET DOWN PRIMARY',group:'advanced' as const,title:'Place issued primary on the ground; recover it explicitly'}]:[]),
     ...(o.secondaryIssued?[{id:'ctxSwitchWeapon',group:o.primaryIssued===false&&o.secondaryHand==='holstered'?'state' as const:'advanced' as const,
-      label:o.secondaryHand==='secondary'?(o.primaryIssued===false?'HOLSTER':'SWITCH TO PRIMARY'):(o.primaryIssued===false?'DRAW WEAPON':'DRAW SIDEARM'),
+      label:o.secondaryHand==='secondary'?(o.primaryIssued===false?'HOLSTER':o.primaryGrounded?'RECOVER PRIMARY':'SWITCH TO PRIMARY'):(o.primaryIssued===false?'DRAW WEAPON':'DRAW SIDEARM'),
       title:o.secondaryHand==='secondary'?
         (o.primaryIssued===false?'Plan holstering the issued pistol':'Plan return to primary at this waypoint'):
         'Plan drawing the actual issued pistol at this waypoint'}]:[]),
@@ -165,7 +166,7 @@ export function contextActionChoices(o:ContextOptions):ContextAction[]{
       pressed:o.pace==='run',title:'Toggle walk and run'},
     ...(o.primaryIssued===false&&o.secondaryIssued&&o.secondaryHand==='holstered'?[]:[{id:'ctxReload',label:'RELOAD',group:'state' as const,
       disabled:o.primaryIssued===false&&!o.secondaryIssued||o.secondaryHand==='holstered'||(o.secondaryHand==='secondary'?
-        !o.secondaryReloadAvailable:o.reserve<=0),
+        !o.secondaryReloadAvailable:o.primaryGrounded||o.reserve<=0),
       title:o.secondaryHand==='holstered'?'Draw sidearm before reloading':o.secondaryHand==='secondary'?
         o.secondaryReloadAvailable?'Reload from an issued accessible pistol magazine':
         'No accessible pistol magazine with more rounds':

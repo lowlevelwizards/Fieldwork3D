@@ -26,7 +26,7 @@ import {observeOptionalIntel,beginOptionalIntelGather,collectProximityOptionalIn
  from './breach-optional-intel.ts';
 import {evidenceReach,evidencePickupContact,powerContactStandpoint} from './breach-environment-contact.ts';
 import {coverTargetToken} from './worldgen/site-object-identity.ts';
-export {setStrafe,planPieAt,planPie,editPie,insertPlanNode,planWaitAt,planWait,planSync,planHoldClear,planReload,planReloadAt,planSwitchWeaponAt} from './breach-plan-utility-commands.ts';
+export {setStrafe,planPieAt,planPie,editPie,insertPlanNode,planWaitAt,planWait,planSync,planHoldClear,planReload,planReloadAt,planSwitchWeaponAt,planPlacePrimaryAt} from './breach-plan-utility-commands.ts';
 import {legalMoveRoute,knownTraversal,knownShoveCrossing} from './breach-known-route-authoring.ts';
 export {plannedWindowRoute} from './breach-known-route-authoring.ts';
 import {addNode,finalPoint} from './breach-plan-node-commands.ts';

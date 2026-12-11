@@ -599,7 +599,7 @@ export function createTacticalPaletteController(config:{
     posture:current.posture,pace:current.pace,
     firePolicy:node?.firePolicyState??a.firePolicy,
     reserve:a.reserve,magazine:a.magazine,
-    primaryIssued:hasIssuedPrimary(a.equipment),secondaryIssued:!!secondaryKit?.weapon,secondaryHand,
+    primaryIssued:hasIssuedPrimary(a.equipment),primaryGrounded:a.groundedPrimaryId!=null,primaryPlacementQueued:a.plan.some(n=>n.interaction==='place-primary'),secondaryIssued:!!secondaryKit?.weapon,secondaryHand,
     secondaryReloadAvailable:!!secondaryKit?.weapon&&
       !!selectAccessibleSecondaryMagazine(secondaryKit),
     doorOpen:!!knownDoor&&(knownDoor.openFraction??(knownDoor.open?1:0))>=.98,
