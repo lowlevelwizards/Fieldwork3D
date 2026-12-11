@@ -102,3 +102,43 @@ export function renderCoreMatrix(){
  return {schema:1,maxDeployment:MAX_DEPLOYMENT_SIZE,unsupported:[...(MAX_DEPLOYMENT_SIZE<16?['16-friendly production deployment']:[])],
   rows,siteSwaps:renderBaseline(),note:'Actual generated scene, 12 fixed ticks/film samples per case; CPU/driver submission only; dense case deliberately full-view. Native Safari and GPU timing not measured.'};
 }
+
+
+/** B8: 30 real site loads in one renderer, alternating three authored
+ * workloads. No DOM-only mock, no context recreation between sites.
+ * Baseline and candidate run the identical script. This does not replace
+ * the interactive workspace/Studio/Arsenal/native-device soak.
+ */
+export function renderCoreResourceSoak(){
+ const workloads=[cases[2],cases[3],cases[4]],rows=[];
+ const initialCanvases=document.querySelectorAll('canvas').length;
+ const stage=new TacticalScene3D({site:null});
+ try{
+  stage.setPerformanceProfilingEnabled(true);
+  for(let cycle=0;cycle<10;cycle++)for(const c of workloads){
+   const {seed,site,session}=makeCase(c),lead=team(session)[0];
+   const buildMs=measure(()=>stage.applySite(site));
+   stage.setMode('iso');stage.focusOn(lead.p);
+   const firstMs=measure(()=>stage.update(session,lead.id,0,null,true));
+   const recorder=new MissionRecorder();
+   toggling(session);recorder.capture(session,true);
+   stepSession(session,1/60);recorder.capture(session);
+   stage.update(session,lead.id,1/60,null,true);
+   const sample=sceneSample(stage);
+   const frame=recorder.sample(session.seconds);
+   if(!frame)throw Error('Missing soak replay sample');
+   applyReplayFrame(session,frame);
+   stage.update(session,lead.id,0,null,true,frame.presentation??null);
+   if(stage.isContextLost())throw Error('Context lost at soak '+cycle+'/'+c.id);
+   rows.push({cycle,id:c.id,seed,buildMs,firstMs,
+    geometries:sample.geometries,textures:sample.textures,programs:sample.programs,
+    siteMaterials:sample.siteMaterials,actorRigs:sample.actorRigs,civilianRigs:sample.civilianRigs,
+    mainDraws:sample.mainDraws,shadowDraws:sample.shadowDraws,triangles:sample.triangles,
+    canvases:document.querySelectorAll('canvas').length});
+  }
+ }finally{stage.retireRenderer();activateSite(null);}
+ const finalCanvases=document.querySelectorAll('canvas').length;
+ if(finalCanvases!==initialCanvases)throw Error('Tactical canvas leaked on retirement');
+ return {schema:1,rows,initialCanvases,finalCanvases,
+  note:'30 generated site loads, live fixed tick and sampled replay, same WebGL context. CPU wall only; workspace transitions and native Safari separate.'};
+}
