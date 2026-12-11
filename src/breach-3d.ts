@@ -1250,7 +1250,7 @@ export class TacticalScene3D{
     try{
       this.miniFocusPass?.dispose();this.miniFocusPass=null;
       this.miniFocusAttention?.dispose();this.miniFocusAttention=null;
-      this.outlinePass?.clear();this.outlinePass=null;
+      this.outlinePass?.dispose();this.outlinePass=null;
       this.localIllumination.dispose();this.transientLights?.dispose();
       this.transientLights=null;
       this.fixtureLights.dispose(this.scene);this.contactShadowBatch.dispose(this.scene);
