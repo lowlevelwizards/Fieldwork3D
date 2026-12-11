@@ -92,7 +92,7 @@ export function sceneHandoverBlocker(s:Session,allowPaused=false):string|null{
    if(person){
      if(person.deathAt!=null)return 'RESCUE PERSON DECEASED';
      const transported=person.carriedById&&s.operators.some(a=>a.id===person.carriedById&&a.side==='blue'&&a.health>0&&a.carryingId===person.id);
-     if(!transported&&!(person.health>0&&(person.state==='compliant'||person.state==='escorted'||person.orderedDown===true)))return 'RESCUE PERSON NEEDS CUSTODY OR ASSISTANCE';
+     if(!transported&&!(person.health>0&&(person.state==='compliant'||person.state==='escorted')))return 'RESCUE PERSON NEEDS CUSTODY OR ASSISTANCE';
    }else if(!s.rescue)return 'RESCUE OBJECTIVE NOT SECURED';
  }
  if(s.missionType==='intel'&&!deployedTeam(s).some(a=>a.id===s.intelCarrierId&&a.health>0))return 'INTEL CARRIER UNAVAILABLE';

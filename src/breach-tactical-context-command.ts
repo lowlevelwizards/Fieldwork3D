@@ -13,7 +13,7 @@ import {type Session,type TeamActor,plannedControl,finalPoint,
  setFirePolicy,planCivilianInteraction,planCivilianRelease,planSuspectChallenge,planSuspectPush,planSuspectRestraint,planSearchSuspect,planSecureDroppedFirearm,planSuspectEscort,
  inSight,team,enemies,
  planCasualtyPickup,planCaptureTransportRelease,planWaitAt,setWaitDuration,setNodeControl,
- posture,setStartPace,planReloadAt,planSwitchWeaponAt,planMedicalTreatment,
+ posture,setStartPace,planReloadAt,planSwitchWeaponAt,planPlacePrimaryAt,planMedicalTreatment,
  planNearbyInteraction,planSitePowerControl,removeActiveWatch,deletePlanNode,
  doorAtNode,planEntryTool,planInformationMarker,planShieldControl,planStackTeam,planSquadEntry,canEdit,
  liveVisibility,resumeInterruptedDoorPlan,
@@ -142,7 +142,7 @@ export function dispatchTacticalContextCommand(input:{
   }
   case 'ctxSecureFirearm':{
    const at=finalPoint(a);
-   const item=state.droppedFirearms.filter(w=>w.status==='loose'&&
+   const item=state.droppedFirearms.filter(w=>w.status==='loose'&&(!input.personFocusId||w.ownerId===input.personFocusId)&&
      assessTacticalAction({
        action:'secure-firearm',phase:'selection',
        actorAvailable:true,targetAvailable:true,domainEligible:true,
@@ -241,6 +241,8 @@ export function dispatchTacticalContextCommand(input:{
    return finish(planSwitchWeaponAt(state,selected,next,node?.id),
      next==='secondary'?'NO ISSUED PISTOL TO DRAW':'HOLSTER ORDER UNAVAILABLE');
   }
+  case 'ctxPlacePrimary':
+   return finish(planPlacePrimaryAt(state,selected,node?.id),'PRIMARY PLACEMENT UNAVAILABLE');
   case 'ctxReload':
    return finish(planReloadAt(state,selected,node?.id),
      'CANNOT PLAN RELOAD');

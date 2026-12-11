@@ -25,9 +25,9 @@ export function civilianCommandEligible(person:CommandPerson,action:CivilianComm
  case 'stop-following':return following||!!person.directedMovement;
  case 'evacuate':return !person.restrained&&!person.directedMovement&&(person.state==='compliant'||person.state==='escorted')&&(!person.rescueTarget||missionStage==='extract');
  case 'approach':return !person.directedMovement&&(person.state==='compliant'||person.state==='escorted');
- case 'reassure':return (person.fear??0)>.25;
+ case 'reassure':return (person.fear??0)>.25||(!person.restrained&&person.state!=='compliant'&&person.state!=='escorted');
  case 'unrestrain':return person.restrained===true;
- case 'down':return !person.orderedDown&&!person.restrained;
+ case 'down':return !person.orderedDown&&!person.restrained&&!following&&!person.directedMovement;
  case 'follow':return (!actorId||!following||person.following!==actorId)&&
   (person.state==='compliant'||person.state==='escorted'||person.rescueTarget&&missionStage==='extract');
  case 'restrain':return person.state==='compliant'&&!person.restrained&&!person.rescueTarget;

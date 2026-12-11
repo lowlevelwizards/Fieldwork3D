@@ -21,7 +21,7 @@ export function applyCampaignRosterToSession(session:Session,campaign:CampaignSt
  const snapshots=new Map<string,DeploymentInventorySnapshot>();
  if(carryMode==='unified')for(const a of team(session)){
   const m=tacticalSlotOperator(campaign,a.id);
-  if(m&&hasIssuedPrimary(m.loadout))snapshots.set(a.id,captureDeploymentInventory({...m,carryMode}));
+  if(m)snapshots.set(a.id,captureDeploymentInventory({...m,carryMode}));
  }
  for(const a of team(session)){
   // Dispatch begins with the existing defensive policy. Authored controls
@@ -36,8 +36,9 @@ export function applyCampaignRosterToSession(session:Session,campaign:CampaignSt
    const snapshot=snapshots.get(a.id);
    const opening=!session.started&&!session.site?.training?operatorOpeningReadiness(contract,campaign.rules?.template==='dispatch',!!campaign.dispatchCareerProfile,m.id,m.loadout):undefined;
    a.openingReadiness=opening;
-   if(!hasIssuedPrimary(m.loadout))applyPatrolDeploymentInventory(a,{...m,carryMode,startHolstered:opening==='holstered'});
-   else if(snapshot)applyCapturedDeploymentInventory(a,snapshot);else applyDeploymentInventory(a,m);
+   if(snapshot)applyCapturedDeploymentInventory(a,snapshot,!hasIssuedPrimary(m.loadout)&&opening==='holstered');
+   else if(!hasIssuedPrimary(m.loadout))applyPatrolDeploymentInventory(a,{...m,carryMode,startHolstered:opening==='holstered'});
+   else applyDeploymentInventory(a,m);
    const protection=initialArmorIntegrity(m.loadout);
    a.armorIntegrity=Math.min(protection.torso,m.armorCondition.torso);
    a.helmetIntegrity=Math.min(protection.head,m.armorCondition.head);

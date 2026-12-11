@@ -43,7 +43,7 @@ export function catalogOutfitterSources(
    const value=hasIssuedPrimary(kit)?currentCatalogId(config):'primary-none';
    const options:OutfitterChoiceOption[]=FAMILY_PRESETS.map(p=>({value:p.id,disabled:false,
     dataset:{catalogName:p.name,catalogDetail:'AVAILABLE',gameplayRole:equipmentRoleHint(p.weapon)}}));
-   if(value==='primary-none')options.unshift({value,disabled:false,dataset:{catalogName:'No long gun',catalogDetail:'PISTOL-ONLY ISSUE'}});
+   options.unshift({value:'primary-none',disabled:false,dataset:{catalogName:'None / Unequip',catalogDetail:'NO PRIMARY WEAPON'}});
    if(value==='catalog-current')options.unshift({value,disabled:false,dataset:{catalogName:rosterCatalogName(config)}});
    sources.set(slot,{value,options});continue;
   }

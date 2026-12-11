@@ -26,7 +26,7 @@ import {observeOptionalIntel,beginOptionalIntelGather,collectProximityOptionalIn
  from './breach-optional-intel.ts';
 import {evidenceReach,evidencePickupContact,powerContactStandpoint} from './breach-environment-contact.ts';
 import {coverTargetToken} from './worldgen/site-object-identity.ts';
-export {setStrafe,planPieAt,planPie,editPie,insertPlanNode,planWaitAt,planWait,planSync,planHoldClear,planReload,planReloadAt,planSwitchWeaponAt} from './breach-plan-utility-commands.ts';
+export {setStrafe,planPieAt,planPie,editPie,insertPlanNode,planWaitAt,planWait,planSync,planHoldClear,planReload,planReloadAt,planSwitchWeaponAt,planPlacePrimaryAt} from './breach-plan-utility-commands.ts';
 import {legalMoveRoute,knownTraversal,knownShoveCrossing} from './breach-known-route-authoring.ts';
 export {plannedWindowRoute} from './breach-known-route-authoring.ts';
 import {addNode,finalPoint} from './breach-plan-node-commands.ts';
@@ -2326,7 +2326,7 @@ function mission(s:Session,dt:number){
   const objectiveReached=atObjective.length>0;
   if(s.mission==='secure'&&objectiveReached&&
      (s.missionType!=='rescue'||!rescuePerson||
-      (rescuePerson.state==='compliant'||rescuePerson.state==='escorted'||!!rescuePerson.carriedById||rescuePerson.orderedDown===true))){
+      (rescuePerson.state==='compliant'||rescuePerson.state==='escorted'||!!rescuePerson.carriedById))){
     if(s.missionType==='hold'){
       // A contested position is not secured merely by standing on its
       // marker. Nearby active defenders arrest the actual hold clock.

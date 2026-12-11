@@ -204,7 +204,7 @@ export function createTacticalPaletteController(config:{
         group:'primary' as const,disabled:!patient.canTreat,
         title:patient.note
       })):[];
-    const isPerson=(choice:ContextAction)=>!choice.id.startsWith('ctxRelease')&&(/Civilian|Suspect|Capture/.test(choice.id)||choice.id==='ctxTreat'||choice.id==='ctxSecureFirearm');
+    const isPerson=(choice:ContextAction)=>!choice.id.startsWith('ctxRelease')&&(/Civilian|Suspect|Capture/.test(choice.id)||choice.id==='ctxTreat'||(choice.id==='ctxSecureFirearm'&&choice.label!=='RETRIEVE PRIMARY'));
     const personActions=door?[]:actions.filter(isPerson);
     const personIds=new Set(personActions.map(choice=>choice.id));
     const nonPersonActions=actions.filter(choice=>!personIds.has(choice.id));
@@ -270,7 +270,7 @@ export function createTacticalPaletteController(config:{
       const visiblePerson=person&&(liveVisibility(state,person.p)||liveBodyVisible(state,person.p)||!!person.following);
       const visibleSubject=subject&&(subject.side==='blue'||liveVisibility(state,subject.p)||liveBodyVisible(state,subject.p));
       const clinical=visibleSubject&&subject?casualtyCondition(subject.health,subject.injuryStage,subject.medical,subject.deathAt):null;
-      const custody=visiblePerson&&person?[person.restrained?'RESTRAINED':'',person.carriedById?'IN TRANSPORT':person.following?'FOLLOWING':person.directedMovement?(person.directedMovement.kind==='evacuate'?'EVACUATING':'APPROACHING'):person.orderedDown?'DOWN / HOLDING':person.restrained?'':person.state.toUpperCase()].filter(Boolean).join(' · '):visibleSubject&&subject?[subject.restrained?'RESTRAINED':subject.surrendered?'SURRENDERED':'',subject.carriedById?'IN TRANSPORT':subject.escortLeaderId?'FOLLOWING':''].filter(Boolean).join(' · '):'';
+      const custody=visiblePerson&&person?[person.restrained?'RESTRAINED':'',person.orderedDown&&person.state==='compliant'?'COOPERATIVE':'',person.carriedById?'IN TRANSPORT':person.following?'FOLLOWING':person.directedMovement?(person.directedMovement.kind==='evacuate'?'EVACUATING':'APPROACHING'):person.orderedDown?'HOLDING':person.restrained?'':person.state==='compliant'?'COOPERATIVE':person.state.toUpperCase()].filter(Boolean).join(' · '):visibleSubject&&subject?[subject.restrained?'RESTRAINED':subject.surrendered?'SURRENDERED':'',subject.carriedById?'IN TRANSPORT':subject.escortLeaderId?'FOLLOWING':''].filter(Boolean).join(' · '):'';
       const medical=visiblePerson&&person?(person.deathAt!=null?'DECEASED':person.health<=0&&person.medical&&bleedingRate(person.medical)>0?'CRITICAL':person.medical&&bleedingRate(person.medical)>0?'BLEEDING':person.health<=0?'INCAPACITATED':person.injuryStage>0?'WOUNDED':''):
        visibleSubject&&subject?(clinical==='fit'?'':clinical?.toUpperCase()??''):'';
       const label=visiblePerson||visibleSubject?[(visiblePerson?(person?.rescueTarget?'RESCUE PERSON':'CIVILIAN'):subject?.side==='blue'?subject.name:'SUSPECT'),custody,medical].filter(Boolean).join(' · '):a.name.toUpperCase()+' · '+title+suffix;
@@ -539,7 +539,7 @@ export function createTacticalPaletteController(config:{
   const restrainedSuspectAtPlan=suspectContact('restrain');
   const searchableAtPlan=suspectContact('search');
   const looseFirearmAtPlan=routeEndCivilianActions?
-    nearestPaletteCandidate(state.droppedFirearms,at,w=>w.status==='loose'&&
+    nearestPaletteCandidate(state.droppedFirearms,at,w=>w.status==='loose'&&(!input.personFocusId||w.ownerId===input.personFocusId)&&
       liveVisibility(state,w.p)&&
       sweptBodyClear(at,w.p,state.doors,1.5,sessionWorldGeometry(state)),58):null;
   const escortableSuspectAtPlan=suspectContact('escort');
@@ -585,7 +585,7 @@ export function createTacticalPaletteController(config:{
     nearSuspect:!!suspectAtPlan,nearPushableSuspect:!!suspectContact('push'),
     nearRestrainableSuspect:!!restrainedSuspectAtPlan,
     nearSearchableSuspect:!!searchableAtPlan,
-    nearDroppedFirearm:!!looseFirearmAtPlan,
+    nearDroppedFirearm:!!looseFirearmAtPlan,ownDroppedPrimary:!!looseFirearmAtPlan&&looseFirearmAtPlan.id===a.groundedPrimaryId&&looseFirearmAtPlan.ownerId===a.id,
     nearEscortableSuspect:!!escortableSuspectAtPlan,nearApproachableSuspect:!!suspectContact('approach'),
     nearFollowingSuspect:!!followingSuspectAtPlan,
     escortableCivilian:!!rescueAtPlan&&rescueAtPlan.following!==a.id,
@@ -599,7 +599,7 @@ export function createTacticalPaletteController(config:{
     posture:current.posture,pace:current.pace,
     firePolicy:node?.firePolicyState??a.firePolicy,
     reserve:a.reserve,magazine:a.magazine,
-    primaryIssued:hasIssuedPrimary(a.equipment),secondaryIssued:!!secondaryKit?.weapon,secondaryHand,
+    primaryIssued:hasIssuedPrimary(a.equipment),primaryGrounded:a.groundedPrimaryId!=null,primaryPlacementQueued:a.plan.some(n=>n.interaction==='place-primary'),secondaryIssued:!!secondaryKit?.weapon,secondaryHand,
     secondaryReloadAvailable:!!secondaryKit?.weapon&&
       !!selectAccessibleSecondaryMagazine(secondaryKit),
     doorOpen:!!knownDoor&&(knownDoor.openFraction??(knownDoor.open?1:0))>=.98,

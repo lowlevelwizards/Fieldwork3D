@@ -29,17 +29,17 @@ test('all authoritative contextual action IDs have semantic icons, never focus f
 
 test('contextual names describe commands; state labels reflect current policy',()=>{
  const options={...base,
-  nearCivilian:true,nearSuspect:true,nearRestrainableSuspect:true,
+  nearCivilian:true,reassureCivilian:true,nearSuspect:true,nearRestrainableSuspect:true,
   nearRestrainableCivilian:true,nearSearchableSuspect:true,
   nearDroppedFirearm:true,nearEscortableSuspect:true,
   nearFollowingSuspect:true,escortableCivilian:true,
-  stopFollowingCivilian:true,carryingCivilian:true,
-  carryingCaptureTarget:true,nearWindow:true,nearWindowOpen:true,
+  stopFollowingCivilian:true,nearWindow:true,nearWindowOpen:true,
   nearDownedCaptureTarget:true,nearCivilianCasualty:true,
   secondaryIssued:true,secondaryHand:'secondary'};
  const actions=contextActionChoices(options);
  const name=id=>actions.find(a=>a.id===id)?.label;
- assert.equal(name('ctxSecureCivilian'),'REASSURE');
+ assert.equal(name('ctxSecureCivilian'),undefined);
+ assert.equal(name('ctxReassureCivilian'),'CALM');
  assert.equal(name('ctxDoor'),undefined);
  assert.equal(name('ctxRestrainSuspect'),'RESTRAIN SUSPECT');
  assert.equal(name('ctxRestrainCivilian'),'RESTRAIN');
@@ -48,8 +48,11 @@ test('contextual names describe commands; state labels reflect current policy',(
  assert.equal(name('ctxFollowCivilian'),'FOLLOW CIVILIAN');
  assert.equal(name('ctxStopEscortSuspect'),'SUSPECT STAY');
  assert.equal(name('ctxStopFollowingCivilian'),'CIVILIAN STAY');
- assert.equal(name('ctxReleaseCivilian'),'SET DOWN');
- assert.equal(name('ctxReleaseCapture'),'SET DOWN TARGET');
+ for(const [flag,id] of [['carryingCivilian','ctxReleaseCivilian'],['carryingCaptureTarget','ctxReleaseCapture']]){
+  const loaded=contextActionChoices({...options,[flag]:true});
+  assert.equal(loaded.find(a=>a.id===id)?.label,'SET DOWN');
+  assert.ok(!loaded.some(a=>a.id==='ctxReassureCivilian'||a.id==='ctxCarryCapture'||a.id==='ctxSwitchWeapon'),'loaded casualty must suppress incompatible commands');
+ }
  assert.equal(name('ctxDragCapture'),'DRAG TARGET');
  assert.equal(name('ctxCarryCapture'),'CARRY TARGET');
  assert.equal(name('ctxSwitchWeapon'),'SWITCH TO PRIMARY');
@@ -58,7 +61,7 @@ test('contextual names describe commands; state labels reflect current policy',(
  assert.equal(contextActionChoices({...base,firePolicy:'hold'})
   .find(a=>a.id==='ctxFire')?.label,'HOLD FIRE');
  assert.equal(contextActionChoices({...base,firePolicy:'return'})
-  .find(a=>a.id==='ctxFire')?.label,'RETURN FIRE');
+  .find(a=>a.id==='ctxFire')?.label,'DEFENSIVE');
  assert.equal(tacticalIconForState('ctxWindow','CLOSE WINDOW'),'ctxWindowClose');
  assert.equal(tacticalIconForState('ctxWindow','OPEN WINDOW'),'ctxWindowOpen');
  const solo=contextActionChoices({...base,escortableCivilian:true,
@@ -68,7 +71,7 @@ test('contextual names describe commands; state labels reflect current policy',(
  const door=contextActionChoices({...base,door:true,
   availableTools:['pick','breach','unwedge']});
  assert.equal(door.find(a=>a.id==='ctxTool-pick')?.label,'PICK LOCK');
- assert.equal(door.find(a=>a.id==='ctxTool-breach')?.label,'BREACH DOOR');
+ assert.equal(door.find(a=>a.id==='ctxTool-breach')?.label,'RAM DOOR');
  const trigger=contextActionChoices({...base,nearDoor:true});
  assert.equal(trigger.find(a=>a.id==='ctxDoor')?.label,'DOOR ACTIONS');
 });

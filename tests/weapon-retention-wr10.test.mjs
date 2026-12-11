@@ -14,7 +14,7 @@ test('WR10 exact world identity distinguishes temporary placement from evidence'
 import {newSession,team} from '../src/breach-game.ts';
 import {issueStarterWeapon} from '../src/breach-weapon-issue.ts';
 import {setWeaponAttachment} from '../src/equipment-weapon-assemblies.ts';
-import {prepareGroundedPrimary,retrieveGroundedPrimary} from '../src/breach-grounded-primary.ts';
+import {prepareGroundedPrimary,retrieveGroundedPrimary,advanceGroundRecovery,deliberatePrimarySettlement} from '../src/breach-grounded-primary.ts';
 import {activateSite} from '../src/breach-core.ts';
 test('WR10 new friendly starter is slung; explicit unslung world placement is unique and reversible',()=>{
  const s=newSession(),a=team(s)[0];
@@ -34,5 +34,19 @@ test('WR10 new friendly starter is slung; explicit unslung world placement is un
   assert.equal(retrieveGroundedPrimary(s,a),true);
   assert.equal(item.status,'retrieved');assert.equal(hasGroundedPrimary(a),false);
   assert.equal(a.magazine,ammo);
+ }finally{activateSite(null);}
+});
+
+test('OCI deliberate placement persists until explicit retrieval and has a bounded settlement receipt',()=>{
+ const s=newSession(),a=team(s)[0];
+ try{
+  const issued=issueStarterWeapon(a.id);a.weapon=issued.weapon;a.weaponConfiguration=issued.weaponConfiguration;
+  for(let i=0;i<60&&!hasGroundedPrimary(a);i++)prepareGroundedPrimary(s,a,1/60,true);
+  const item=ownGroundedPrimary(s,a);assert.ok(item?.deliberatePlacement);
+  assert.equal(advanceGroundRecovery(s,a,1),false);assert.equal(a.groundedPrimaryId,item.id);
+  assert.deepEqual(deliberatePrimarySettlement(s,a,new Set()),{disposition:'lost',rounds:0});
+  assert.deepEqual(deliberatePrimarySettlement({...s,handoverCompleted:true,handoverUnresolvedThreats:0},a,new Set()),{disposition:'returned',rounds:item.loadedRounds+item.reserveRounds});
+  assert.equal(retrieveGroundedPrimary(s,a),true);
+  assert.equal(deliberatePrimarySettlement(s,a,new Set()),null);
  }finally{activateSite(null);}
 });

@@ -62,6 +62,10 @@ function quickCommand(roster:RosterState,id:string,c:StudioCommand):RosterState|
 function campaignEquip(c:CampaignState,id:string,slot:LoadoutSlot,itemId:string):CampaignState|null{
  const m=c.operators.find(o=>o.id===id);if(!m)return null;
  if(slot==='primary'){
+  if(itemId==='primary-none'){
+   if(!hasIssuedPrimary(m.loadout))return c;
+   const next=equipCampaignOwnedPreset(c,id,itemId);return next===c?null:next;
+  }
   if(itemId==='catalog-current'||hasIssuedPrimary(m.loadout)&&m.weaponConfiguration.build&&matchingFamilyPreset(m.weaponConfiguration.build)?.id===itemId)return c;
   const issued=equipCampaignOwnedPreset(c,id,itemId);
   if(issued!==c)return issued;

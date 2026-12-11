@@ -121,7 +121,9 @@ async function assessEstablishedCareer(page,name,mobile){
    check(warnBeforeRoster,name+' preflight advisories buried after roster');
    check(await sheet.locator('[data-briefing-role="objective"]').count()===1,name+' missing briefing objective hierarchy');
    check(await sheet.locator('.campaign-inline-briefing-intel dialog').count()===0,name+' briefing intelligence still opens nested dialog');
-   const summary=sheet.locator('.campaign-preflight-extra > summary');
+   const summary=sheet.locator('.campaign-preflight-extra > summary').filter({hasText:'ADDITIONAL INTELLIGENCE'});
+   const readiness=sheet.locator('.campaign-preflight-extra > summary').filter({hasText:'STARTING WEAPON READINESS'});
+   check(await readiness.count()===1,name+' missing starting readiness disclosure');
    const deploy=sheet.getByRole('button',{name:'ACCEPT & DEPLOY'});
    check(await deploy.isDisabled(),name+' injured squad must not be deployable');
    const cancel=sheet.getByRole('button',{name:'RETURN TO CONTRACTS',exact:true});
@@ -581,7 +583,8 @@ async function assess(browser,{name,width,height,mobile}){
   const beforeWeapon=JSON.parse(await page.evaluate(()=>localStorage.getItem('fieldwork3d.dispatch-campaign.v1')));
   const operatorId=await page.locator('.campaign-person:visible').getAttribute('data-operator-id');
   await quick.getByRole('button',{name:/Change weapon for /}).click();
-  const spare=page.locator('.fw-select-menu [role="option"]:not(:disabled):not(.is-selected)').first();
+  const menu=page.locator('.fw-select-menu');
+  const spare=menu.locator('[role="option"]:not(:disabled):not(.is-selected)').filter({hasText:'Refill ammunition after issue'}).first();
   check(await spare.count()===1,name+' eligible spare weapon not exposed in quick kit');
   await spare.click();
   const afterWeapon=JSON.parse(await page.evaluate(()=>localStorage.getItem('fieldwork3d.dispatch-campaign.v1')));

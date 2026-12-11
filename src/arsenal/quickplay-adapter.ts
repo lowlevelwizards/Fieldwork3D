@@ -5,6 +5,7 @@
 import {WEAPONS} from '../breach-combat.ts';
 import {freshMagazineIssue} from './live-magazine-capacity.ts';
 import {equipRoster,type RosterState} from '../breach-roster.ts';
+import {hasIssuedPrimary} from '../equipment-loadouts.ts';
 import {sameWeaponConfiguration} from '../equipment-weapon-assemblies.ts';
 import {arsenalRecipeToLegacy,type ArsenalRecipeV2} from './recipes.ts';
 import {resolveMountedAccessoryLayout}
@@ -37,9 +38,9 @@ export function applyQuickPlayArsenalEdit(roster:RosterState,operatorId:string,
  if(!config)return roster;
  const original=roster.members.find(m=>m.id===operatorId);
  if(!original)return roster;
- if(original.weapon===recipe.weapon&&
+ if(hasIssuedPrimary(original.loadout)&&original.weapon===recipe.weapon&&
   sameWeaponConfiguration(original.weaponConfiguration,config))return roster;
- const prepared=original.weapon===recipe.weapon?roster:equipRoster(roster,operatorId,recipe.weapon);
+ const prepared=hasIssuedPrimary(original.loadout)&&original.weapon===recipe.weapon?roster:equipRoster(roster,operatorId,recipe.weapon);
  return {...prepared,members:prepared.members.map(member=>member.id===operatorId?
   {...member,weaponConfiguration:config,
    ...freshMagazineIssue(member.id,member.weapon,config)}:member)};

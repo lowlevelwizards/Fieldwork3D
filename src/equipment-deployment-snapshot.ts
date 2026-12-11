@@ -21,7 +21,7 @@ import {kitMedicalSupplies,normalizedMedicalSupplies,
 import {issuedWedges} from './equipment-entry-tools.ts';
 import {initialShieldState,releaseShield} from './breach-shield-state.ts';
 import {readSlingKind} from './breach-weapon-retention.ts';
-import type {WeaponConfiguration} from './equipment-weapon-assemblies.ts';
+import {initialWeaponConfiguration,type WeaponConfiguration} from './equipment-weapon-assemblies.ts';
 import {resolveCatalogConfiguration,starterWeaponPreset} from './breach-weapon-issue.ts';
 
 export type DeploymentInventorySource={
@@ -51,17 +51,17 @@ export type DeploymentInventorySnapshot={
  */
 export function captureDeploymentInventory(
  source:DeploymentInventorySource):DeploymentInventorySnapshot{
- if(!hasIssuedPrimary(source.loadout))throw Error('Use explicit pistol-only deployment issue');
- let equipment=readEquipmentLoadout(source.loadout,source.weapon,source.id,source.carryMode);
- const config=structuredClone(resolveCatalogConfiguration(source.weaponConfiguration,source.weapon,starterWeaponPreset(source.id)));
- const fitted=fitMagazineInventory(source.id,source.weapon,config,
-  source.magazine,source.reserve,source.magazines);
+ const primary=hasIssuedPrimary(source.loadout);
+ let equipment=readEquipmentLoadout(source.loadout,primary?source.weapon:null,source.id,source.carryMode);
+ const config=primary?structuredClone(resolveCatalogConfiguration(source.weaponConfiguration,source.weapon,starterWeaponPreset(source.id))):initialWeaponConfiguration(source.weapon);
+ const fitted=primary?fitMagazineInventory(source.id,source.weapon,config,
+  source.magazine,source.reserve,source.magazines):{magazine:0,reserve:0,magazines:[]};
  let spareMagazines=source.weapon==='shotgun'?[]:
   stageMagazines(fitted.magazines,equipment);
  let unifiedCarry:UnifiedDeployedCarry|undefined;
  if(source.carryMode==='unified'){
   const fit=quoteUnifiedCarryTransaction({kit:equipment,wardrobe:source.wardrobe,magazines:fitted.magazines,
-   primaryPart:config.build?.parts.magazine,shellReserve:source.weapon==='shotgun'?fitted.reserve:undefined});
+   primaryPart:primary?config.build?.parts.magazine:undefined,shellReserve:primary&&source.weapon==='shotgun'?fitted.reserve:undefined});
   if(!fit.ok)throw Error('UNIFIED CARRY DOES NOT FIT: '+fit.reason);
   equipment=fit.kit;
   spareMagazines=fit.magazines.map(m=>{
@@ -76,13 +76,13 @@ export function captureDeploymentInventory(
  return {
   weapon:source.weapon,equipment,weaponConfiguration:config,
   magazine:fitted.magazine,reserve:fitted.reserve,
-  insertedMagazineId:readLoadedMagazineId(source.id,source.weapon,
-   source.loadedMagazineId,spareMagazines),
+  insertedMagazineId:primary?readLoadedMagazineId(source.id,source.weapon,
+   source.loadedMagazineId,spareMagazines):'',
   spareMagazines,medicalSupplies,...(unifiedCarry?{unifiedCarry}:{}),
   flashCharges:equippedFlashCharges(equipment),
   wedgeRemaining:issuedWedges(equipment),
   restraintRemaining:equippedRestraintCharges(equipment),
-  weaponLightOn:config.slots.light==='light-compact',
+  weaponLightOn:primary&&config.slots.light==='light-compact',
   loadMovementScale:carriedEquipmentSummary(equipment,config,{magazine:fitted.magazine,reserve:fitted.reserve,spareMagazines,medicalSupplies}).mobility
  };
 }
@@ -95,14 +95,21 @@ export function applyDeploymentInventory(
  return snapshot;
 }
 /** Squad preflight computes every snapshot before mutating any actor. */
-export function applyCapturedDeploymentInventory(actor:TeamActor,snapshot:DeploymentInventorySnapshot):void{
+export function applyCapturedDeploymentInventory(actor:TeamActor,snapshot:DeploymentInventorySnapshot,startHolstered=false):void{
+ const primary=hasIssuedPrimary(snapshot.equipment);
+ const previouslyPrimary=hasIssuedPrimary(actor.equipment);
  actor.weapon=snapshot.weapon;
  actor.equipment=snapshot.equipment;
  const shield=initialShieldState(snapshot.equipment.shield);
- if(shield)actor.shieldState=readSlingKind(snapshot.weaponConfiguration.slots.sling)==='none'?releaseShield(shield,actor.p):shield;
+ if(shield)actor.shieldState=primary&&readSlingKind(snapshot.weaponConfiguration.slots.sling)==='none'?releaseShield(shield,actor.p):shield;
  else delete actor.shieldState;
  actor.unifiedCarry=snapshot.unifiedCarry;
- actor.weaponConfiguration=snapshot.weaponConfiguration;
+ actor.weaponConfiguration=primary?snapshot.weaponConfiguration:undefined;
+ if(!primary||!previouslyPrimary){
+  actor.secondarySwitch=initialSecondarySwitch(primary,startHolstered||!snapshot.equipment.secondary?.weapon);
+  actor.secondaryReload=null;actor.retentionTransition=undefined;actor.groundedPrimaryId=null;
+  actor.primaryPlacement=undefined;actor.retentionHolstering=false;
+ }
  actor.magazine=snapshot.magazine;
  actor.reserve=snapshot.reserve;
  actor.insertedMagazineId=snapshot.insertedMagazineId;
@@ -140,29 +147,13 @@ export function limitDeployedFlashIssue(actor:TeamActor,issued:number):void{
  refreshCarriedBurden(actor);
 }
 
-/** Detached pistol-only issue; the legacy class discriminator is not an
- * owned or configured weapon. Not yet a campaign save adapter. */
+/** Compatibility entry for primary-free deployments. All inventory and carry
+ * validation use the same detached snapshot as armed operators. */
 export function applyPatrolDeploymentInventory(actor:TeamActor,source:{
  id:string;loadout:EquipmentLoadout;wardrobe?:WardrobeOptions;medicalSupplies?:FieldMedicalSupplies;carryMode?:'unified';startHolstered?:boolean
 }):void{
- if(hasIssuedPrimary(source.loadout)||!source.loadout.secondary?.weapon)throw Error('Patrol deployment requires a pistol and explicit primary absence');
- let equipment=readEquipmentLoadout(source.loadout,null,source.id,source.carryMode);
- if(!equipment.secondary?.weapon)throw Error('Invalid patrol sidearm issue');
- let unifiedCarry:UnifiedDeployedCarry|undefined;
- if(source.carryMode==='unified'){
-  const fit=quoteUnifiedCarryTransaction({kit:equipment,wardrobe:source.wardrobe,magazines:[]});
-  if(!fit.ok)throw Error('UNIFIED CARRY DOES NOT FIT: '+fit.reason);
-  equipment=fit.kit;unifiedCarry={input:fit.input,manifest:fit.manifest};
- }
- actor.equipment=equipment;actor.unifiedCarry=unifiedCarry;
- actor.weaponConfiguration=undefined;actor.magazine=0;actor.reserve=0;
- actor.insertedMagazineId='';actor.spareMagazines=[];
- actor.secondarySwitch=initialSecondarySwitch(false,source.startHolstered===true);actor.secondaryReload=null;
- actor.reload=0;actor.reloadMode=null;actor.retentionTransition=undefined;
- actor.groundedPrimaryId=null;actor.primaryPlacement=undefined;
- actor.retentionHolstering=false;delete actor.shieldState;
- actor.medicalSupplies=source.medicalSupplies?normalizedMedicalSupplies(source.medicalSupplies,kitMedicalSupplies(equipment)):kitMedicalSupplies(equipment);
- actor.flashCharges=equippedFlashCharges(equipment);actor.wedgeRemaining=issuedWedges(equipment);
- actor.restraintRemaining=equippedRestraintCharges(equipment);actor.weaponLightOn=false;actor.nvgDeployed=false;
- refreshCarriedBurden(actor);
+ if(hasIssuedPrimary(source.loadout))throw Error('Primary-free deployment requires explicit primary absence');
+ const snapshot=captureDeploymentInventory({...source,weapon:actor.weapon,weaponConfiguration:initialWeaponConfiguration(actor.weapon),
+  magazine:0,reserve:0,magazines:[],loadedMagazineId:''});
+ applyCapturedDeploymentInventory(actor,snapshot,source.startHolstered);
 }

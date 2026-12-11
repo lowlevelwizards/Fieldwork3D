@@ -13,7 +13,8 @@ import {chooseCivilianRefuge,civilianEscapeCrossesDanger} from './breach-civilia
 
 type ArmedPerson={id:string;p:Pt;heading:number;health:number;
  velocity:number;posture:'stand'|'crouch';side:'blue'|'red';
- lastShotAt?:number;aim?:number;weaponYaw?:number;};
+ lastShotAt?:number;aim?:number;weaponYaw?:number;
+ secondarySwitch?:{active:string;desired:string;fraction:number};groundedPrimaryId?:number|null;};
 export type CivilianSensoryWorld={
  noise:readonly AcousticEvent[];
  people:readonly ArmedPerson[];
@@ -34,6 +35,14 @@ export function civilianBehaviorProfile(persona:CivilianActor['persona']){
   {alert:.14,panic:.56,reaction:.80,recovery:8,decay:.027}:
   {alert:.12,panic:.49,reaction:.60,recovery:10,decay:.020};
 }
+/** Explicitly lowered/unpresented hands are required; legacy sensory fixtures
+ * without a weapon-hand state do not acquire a new reassurance capability. */
+export function reassuringPresence(person:ArmedPerson):boolean{
+ const hand=person.secondarySwitch;
+ return person.side==='blue'&&person.health>0&&person.velocity<8&&(person.aim??0)<.2&&
+  !!hand&&hand.fraction===0&&((hand.active==='holstered'&&hand.desired==='holstered')||
+   (person.groundedPrimaryId!=null&&hand.active==='primary'&&hand.desired==='primary'));
+}
 /** Armed presence merits caution; audible or visually confirmed danger,
  * a muzzle aimed at the person, or a very close armed approach merits fear.
  * No AI intention or unseen faction target list is consulted. */
@@ -45,7 +54,7 @@ export function witnessedCivilianThreat(person:ArmedPerson,
  const aimed=(person.aim??0)>.62&&range<155&&
    Math.abs(offAxis(person.weaponYaw??person.heading,
      Math.atan2(at.y-person.p.y,at.x-person.p.x)))<.75;
- if(shot||aimed||(person.side==='blue'&&range<55))return 'alarm';
+ if(shot||aimed||(person.side==='blue'&&range<55&&!reassuringPresence(person)))return 'alarm';
  return person.side==='blue'?'caution':'none';
 }
 function setState(c:CivilianActor,state:CivilianState,now:number){
@@ -100,6 +109,7 @@ export function stepCivilianResponse(c:CivilianActor,now:number,dt:number,
  // Sight is physically confirmed; an armed person's nonviolent presence
  // and an actual threat produce distinct evidence classes.
  let sighted:{key:string;point:Pt;threat:'caution'|'alarm';range:number}|null=null;
+ let calmPresence=false;
  for(const person of world.people){
   if(person.health<=0)continue;
   const threat=witnessedCivilianThreat(person,c.p,now);
@@ -127,6 +137,7 @@ export function stepCivilianResponse(c:CivilianActor,now:number,dt:number,
     c.visualProgress[person.id]??0,elapsed,gain,geometric);
   // Retained acquisition memory is not a fresh sighting through a new wall.
   if(geometric&&confirmedSight(c.visualProgress[person.id])){
+    if(threat==='caution'&&range<=64&&reassuringPresence(person))calmPresence=true;
     // Evaluate ALL physically confirmed sight lines before selecting the
     // civilian's attention target. A familiar armed operator at the front
     // of the array must not mask a simultaneous witnessed shooting/aiming
@@ -138,7 +149,7 @@ export function stepCivilianResponse(c:CivilianActor,now:number,dt:number,
  }
  if(sighted){
   const {key,point,threat}=sighted;
-  if(c.lastVisualId!==key)
+  if(c.lastVisualId!==key&&!(threat==='caution'&&calmPresence))
    addEvidence(c,'visual/'+key+'/'+Math.floor(now*60),
      now,threat==='alarm'?'visual':'investigate',point,true);
   else if(threat==='alarm'){
@@ -148,6 +159,17 @@ export function stepCivilianResponse(c:CivilianActor,now:number,dt:number,
   }
  }
  c.lastVisualId=sighted?.key??null;
+ // No new route, restraint or escort is authored by passive reassurance.
+ // Use the existing observer cadence and confirmed sight; recent danger wins.
+ if(calmPresence&&sighted?.threat!=='alarm'&&now-(c.lastFlinchAt??-100)>3&&
+    now-c.lastHitAt>3&&!c.carriedById){
+   c.fear=Math.max(0,c.fear-Math.min(elapsed,.25)*.18);
+   if(civilianCondition(c)==='healthy'&&c.fear<.2&&now-c.stateSince>=1.25&&
+      ['attentive','frozen','hiding','startled'].includes(c.state)&&!c.restrained){
+    const holding=c.orderedDown;
+    if(setCivilianState(c,'compliant',now)&&holding)c.orderedDown=true;
+   }
+ }
  // Injury is not blindness. Wounded people continue to perceive and
  // react with fear, but do not silently acquire a new locomotion task.
  if(c.state==='compliant'||c.state==='escorted'||c.restrained||c.orderedDown)return;

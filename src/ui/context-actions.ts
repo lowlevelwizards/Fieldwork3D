@@ -8,7 +8,7 @@ export type ContextOptions={door:boolean;node:boolean;flashRemaining:number;smok
   reserve:number;magazine:number;doorOpen?:boolean;doorPartial?:boolean;
   doorLatchBroken?:boolean;doorKickable?:boolean;
   formationEditable?:boolean;stackFormation?:StackFormation;
-  primaryIssued?:boolean;secondaryIssued?:boolean;secondaryHand?:import('../secondary-switching.ts').WeaponHand;
+  primaryIssued?:boolean;primaryGrounded?:boolean;primaryPlacementQueued?:boolean;secondaryIssued?:boolean;secondaryHand?:import('../secondary-switching.ts').WeaponHand;
   secondaryReloadAvailable?:boolean;
   nodeKind?:string;nodeMoveMode?:string;aimLabel?:string;nodeFirePolicy?:string;
   watchActive?:boolean;
@@ -20,7 +20,7 @@ export type ContextOptions={door:boolean;node:boolean;flashRemaining:number;smok
   stopFollowingCivilian?:boolean;evacuateCivilian?:boolean;approachCivilian?:boolean;downCivilian?:boolean;reassureCivilian?:boolean;unrestrainCivilian?:boolean;
   nearRestrainableCivilian?:boolean;restraintsRemaining?:number;
   nearSuspect?:boolean;nearPushableSuspect?:boolean;nearRestrainableSuspect?:boolean;
-  nearSearchableSuspect?:boolean;nearDroppedFirearm?:boolean;
+  nearSearchableSuspect?:boolean;nearDroppedFirearm?:boolean;ownDroppedPrimary?:boolean;
   nearEscortableSuspect?:boolean;nearApproachableSuspect?:boolean;nearFollowingSuspect?:boolean;
   nearCivilianCasualty?:boolean;nearDownedCaptureTarget?:boolean;
   carryingCivilian?:boolean;carryingCaptureTarget?:boolean;
@@ -101,7 +101,7 @@ export function contextActionChoices(o:ContextOptions):ContextAction[]{
     ...(o.nearSearchableSuspect?[{id:'ctxSearchSuspect',label:'SEARCH SUSPECT',
       group:'primary' as const,
       title:'Search a physically restrained person and confiscate carried sidearms'}]:[]),
-    ...(o.nearDroppedFirearm?[{id:'ctxSecureFirearm',label:'SECURE WEAPON',
+    ...(o.nearDroppedFirearm?[{id:'ctxSecureFirearm',label:o.ownDroppedPrimary?'RETRIEVE PRIMARY':'SECURE WEAPON',
       group:'primary' as const,
       title:'Secure an actual visible dropped firearm through physical contact'}]:[]),
     ...(o.nearEscortableSuspect?[{id:'ctxEscortSuspect',label:o.escortableCivilian?'FOLLOW SUSPECT':'FOLLOW ME',
@@ -109,10 +109,7 @@ export function contextActionChoices(o:ContextOptions):ContextAction[]{
     ...(o.nearApproachableSuspect?[{id:'ctxApproachSuspect',label:'COME HERE',group:'primary' as const,title:'Tell surrendered person to approach and then hold'}]:[]),
      ...(o.nearFollowingSuspect?[{id:'ctxStopEscortSuspect',label:o.stopFollowingCivilian?'SUSPECT STAY':'STAY HERE',
       group:'primary' as const,title:'Tell a following suspect to stop and hold their actual position'}]:[]),
-    ...(o.nearCivilian?[{id:'ctxSecureCivilian',label:'SECURE PERSON',
-      group:'primary' as const,
-      title:'Reassure the person and ask them to stay; this does not restrain or start an escort'}]:[]),
-    ...(o.reassureCivilian?[{id:'ctxReassureCivilian',label:'REASSURE',group:'primary' as const,title:'Reduce fear without changing existing orders'}]:[]),
+    ...(o.reassureCivilian?[{id:'ctxReassureCivilian',label:'CALM',group:'primary' as const,title:'Speak reassuringly to reduce fear and gain cooperation; does not apply restraints or cancel escort orders'}]:[]),
      ...(o.unrestrainCivilian?[{id:'ctxUnrestrainCivilian',label:'REMOVE CUFFS',group:'primary' as const,title:'Physically release civilian restraints'}]:[]),
      ...(o.nearRestrainableCivilian?
       [{id:'ctxRestrainCivilian',label:'RESTRAIN',
@@ -123,7 +120,7 @@ export function contextActionChoices(o:ContextOptions):ContextAction[]{
       title:'Ask an eligible civilian to follow or transfer their existing escort'}]:[]),
     ...(o.evacuateCivilian?[{id:'ctxEvacuateCivilian',label:'EVACUATE',group:'primary' as const,title:'Direct person toward extraction along known clear ground'}]:[]),
      ...(o.approachCivilian?[{id:'ctxApproachCivilian',label:'COME HERE',group:'primary' as const,title:'Approach the current position and hold'}]:[]),
-     ...(o.downCivilian?[{id:'ctxDownCivilian',label:'GET DOWN',group:'primary' as const,title:'Tell civilian to take a low stationary posture'}]:[]),
+     ...(o.downCivilian&&!o.stopFollowingCivilian?[{id:'ctxDownCivilian',label:'STAY HERE',group:'primary' as const,title:'Ask the person to hold position; this does not establish custody'}]:[]),
      ...(o.stopFollowingCivilian?[{id:'ctxStopFollowingCivilian',
       label:o.nearFollowingSuspect?'CIVILIAN STAY':'STAY HERE',group:'primary' as const,
       title:'Tell the escorted person to hold position until told to follow again'}]:[]),
@@ -147,8 +144,9 @@ export function contextActionChoices(o:ContextOptions):ContextAction[]{
       {id:'ctxCarryCivilian',label:'CARRY',group:'primary' as const,
        title:'Pick up and carry; use ordinary movement until SET DOWN'}
     ]:[]),
-    ...(o.secondaryIssued?[{id:'ctxSwitchWeapon',group:o.primaryIssued===false?'state' as const:'advanced' as const,
-      label:o.secondaryHand==='secondary'?(o.primaryIssued===false?'HOLSTER':'SWITCH TO PRIMARY'):(o.primaryIssued===false?'DRAW WEAPON':'DRAW SIDEARM'),
+    ...(o.primaryIssued===true&&!o.primaryGrounded&&!o.primaryPlacementQueued?[{id:'ctxPlacePrimary',label:'SET DOWN PRIMARY',group:'advanced' as const,title:'Place issued primary on the ground; recover it explicitly'}]:[]),
+    ...(o.secondaryIssued?[{id:'ctxSwitchWeapon',group:(o.primaryIssued===false||o.primaryGrounded)&&o.secondaryHand!=='secondary'?'state' as const:'advanced' as const,
+      label:o.secondaryHand==='secondary'?(o.primaryIssued===false?'HOLSTER':o.primaryGrounded?'RECOVER PRIMARY':'SWITCH TO PRIMARY'):(o.primaryIssued===false||o.primaryGrounded?'DRAW WEAPON':'DRAW SIDEARM'),
       title:o.secondaryHand==='secondary'?
         (o.primaryIssued===false?'Plan holstering the issued pistol':'Plan return to primary at this waypoint'):
         'Plan drawing the actual issued pistol at this waypoint'}]:[]),
@@ -166,9 +164,9 @@ export function contextActionChoices(o:ContextOptions):ContextAction[]{
       pressed:o.posture==='crouch',title:'Toggle standing and crouching'},
     {id:'ctxPace',label:o.pace.toUpperCase(),group:'state',
       pressed:o.pace==='run',title:'Toggle walk and run'},
-    ...(o.primaryIssued===false&&o.secondaryIssued&&o.secondaryHand==='holstered'?[]:[{id:'ctxReload',label:'RELOAD',group:o.primaryIssued===false&&o.secondaryIssued?'advanced' as const:'state' as const,
-      disabled:o.secondaryHand==='holstered'||(o.secondaryHand==='secondary'?
-        !o.secondaryReloadAvailable:o.reserve<=0),
+    ...((o.primaryIssued===false||o.primaryGrounded)&&o.secondaryIssued&&o.secondaryHand!=='secondary'?[]:[{id:'ctxReload',label:'RELOAD',group:'state' as const,
+      disabled:o.primaryIssued===false&&!o.secondaryIssued||o.secondaryHand==='holstered'||(o.secondaryHand==='secondary'?
+        !o.secondaryReloadAvailable:o.primaryGrounded||o.reserve<=0),
       title:o.secondaryHand==='holstered'?'Draw sidearm before reloading':o.secondaryHand==='secondary'?
         o.secondaryReloadAvailable?'Reload from an issued accessible pistol magazine':
         'No accessible pistol magazine with more rounds':

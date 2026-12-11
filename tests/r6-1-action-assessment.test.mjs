@@ -27,7 +27,7 @@ test('R6.1 registry exhaustively classifies current interaction subtypes includi
   .filter(x=>TACTICAL_ACTION_MODALITY[x]==='object-contact').sort(),objectActions.sort());
  for(const action of objectActions)
   assert.equal(assessTacticalAction(base(action)).needsContact,true,action);
- assert.equal(categories.filter(x=>x==='release').length,2);
+ assert.equal(categories.filter(x=>x==='release').length,3);
  assert.equal(TACTICAL_ACTION_MODALITY['break-window'],'object-contact');
  assert.equal(assessTacticalAction(base('break-window')).needsContact,true);
  for(const action of ['follow-civilian','stop-following-civilian',
@@ -78,7 +78,7 @@ test('R6.1 voice has no physical contact and release no synthetic range requirem
  assert.equal(voice.needsContact,false);
  assert.equal(assessTacticalAction(base('escort-suspect',{
   distance:149,maximumRange:150,unobstructed:false})).denial,'obstructed');
- for(const action of ['release-civilian','release-capture-target']){
+ for(const action of ['release-civilian','release-capture-target','place-primary']){
   assert.equal(assessTacticalAction({
    action,phase:'go',actorAvailable:true,targetAvailable:true,domainEligible:true
   }).allowed,true);

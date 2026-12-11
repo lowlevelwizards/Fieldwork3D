@@ -27,6 +27,9 @@ jobs:
       - run: >-
           node --experimental-strip-types --test
           tests/gameplay-step7-equipment.test.mjs
+          tests/oci-primary-preparation.test.mjs
+          tests/weapon-retention-wr10.test.mjs
+          tests/civilian-b4-response.test.mjs
           tests/equipment-07-encumbrance.test.mjs
           tests/equipment-08-quickplay.test.mjs
           tests/equipment-09-armor.test.mjs

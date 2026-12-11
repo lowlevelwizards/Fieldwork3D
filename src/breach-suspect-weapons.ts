@@ -16,6 +16,8 @@ export type DroppedFirearm={
  secondaryEquipment?:SecondaryEquipment;
  /** Temporary friendly ground placement is not evidence until secured. */
  temporaryPlacement?:boolean;
+ /** An authored drop stays on the ground until explicitly recovered. */
+ deliberatePlacement?:boolean;
  status:'loose'|'secured'|'retrieved';
  securedById?:string;
 };

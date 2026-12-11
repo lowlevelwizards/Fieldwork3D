@@ -18,7 +18,7 @@ import {createShieldEquipmentChoices} from '../shield-equipment-choices.ts';
 import type {ShieldModel} from '../../equipment-shields.ts';
 /** Quick preparation is a projection of the existing campaign inventory.
  * No alternate inventory, purchase path or appearance draft. */
-import {equipCampaignGear,equipCampaignFieldInventory,equipCampaignShield,equipCampaignNightVision,equipCampaignWeaponAttachment,purchaseAndEquipWeaponAttachment,purchaseAndEquipCatalogWeapon,type CampaignState,type CampaignOperator} from '../../campaign-state.ts';
+import {unequipCampaignPrimary,equipCampaignGear,equipCampaignFieldInventory,equipCampaignShield,equipCampaignNightVision,equipCampaignWeaponAttachment,purchaseAndEquipWeaponAttachment,purchaseAndEquipCatalogWeapon,type CampaignState,type CampaignOperator} from '../../campaign-state.ts';
 import {catalogWeaponIssueOptions,catalogWeaponOfferings,ownedCatalogWeaponName} from '../../campaign-weapon-procurement.ts';
 import {matchingFamilyPreset} from '../../equipment-weapon-families.ts';
 import {itemsForSlot,itemDefinition} from '../../equipment-catalog.ts';
@@ -152,11 +152,11 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
  const primaryIssued=hasIssuedPrimary(p.loadout);
  const weaponName=primaryIssued?campaignQuickWeaponLabel(c,p):'No long gun';
  const game=equipmentGameplaySummary(p.weapon,p.loadout,p.weaponConfiguration,p.skills.handling,{magazine:p.magazine,reserve:p.reserve,insertedMagazineId:p.loadedMagazineId,spareMagazines:p.magazines,medicalSupplies:p.medicalSupplies});
- const equipped={value:p.weaponSerialId??'current',label:weaponName,hint:primaryIssued?'Equipped · '+equipmentRoleHint(p.weapon):'Pistol-only issue'};
+ const equipped={value:primaryIssued?p.weaponSerialId??'current':'primary-none',label:weaponName,hint:primaryIssued?'Equipped · '+equipmentRoleHint(p.weapon):'No primary issued'};
  field('PRIMARY',visualChoice({
   label:'Change weapon for '+p.callsign,value:equipped.value,
   choices:[equipped],controlledLabel:true,
-  choicesOnOpen:()=>[equipped,...catalogWeaponIssueOptions(c,p.id)
+  choicesOnOpen:()=>[equipped,...(primaryIssued?[{value:'primary-none',label:'None / Unequip',hint:'Return weapon and ammunition to HQ',disabled:unequipCampaignPrimary(c,p.id)===c}]:[]),...catalogWeaponIssueOptions(c,p.id)
    .filter(w=>w.serialId!==equipped.value)
    .map(w=>({value:w.serialId,label:w.name,
     hint:equipmentRoleHint(w.platform)+' · #'+(w.serialId.split(':').at(-1)??w.serialId)+' · '+w.condition+'% condition'+
