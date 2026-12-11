@@ -9,17 +9,27 @@ import {createHash} from 'node:crypto';
 import {newSession,team,enemies,planMove,planMoveStroke,stepSession,toggling}
  from '../src/breach-game.ts';
 import {MissionRecorder} from '../src/breach-replay.ts';
-import {activateSite,setRouteGridAuditObserver} from '../src/breach-core.ts';
-import {generateSite} from '../src/breach-site.ts';
-import {configureDeploymentStrength} from '../src/breach-game.ts';
-import {setSessionLightingMode} from '../src/equipment-site-power.ts';
-import {createD311GridObserver} from './lib/d3-11-route-quality.mjs';
+import {activateSite} from '../src/breach-core.ts';
 
 const missions=['clear','hold','intel','rescue','capture'];
 // Extended opt-in: two minutes of fixed 60Hz execution per selected
 // workload; never invoked by the app's main thread or normal CI.
 const sustained=process.argv.includes('--sustained');
 const coreC=process.argv.includes('--core-c');
+// Preserve pinned historical D0 manual dispatch. These current-production
+// owners are only required by the new explicit CORE C measurement workload.
+const coreCPorts=coreC?{
+ ...await import('../src/breach-core.ts'),
+ ...await import('../src/breach-site.ts'),
+ ...await import('../src/breach-game.ts'),
+ ...await import('../src/equipment-site-power.ts'),
+ ...await import('./lib/d3-11-route-quality.mjs'),
+ ...await import('../src/equipment-loadouts.ts'),
+ ...await import('../src/operator-wardrobe-data.ts'),
+ ...await import('../src/operator-helmet-field-policy.ts'),
+ ...await import('../src/equipment-night-vision.ts'),
+ ...await import('../src/equipment-weapon-light-operations.ts')
+}:null;
 const outputPath=process.argv.slice(2).find(arg=>!arg.startsWith('--'));
 const round=n=>Number.isFinite(n)?Math.round(n*10000)/10000:null;
 const quantile=(sorted,p)=>sorted.length?
@@ -55,12 +65,26 @@ function run({label,seed,mission,scale='small',ticks=180,
  const creationAt=performance.now();
  // Same operation, map and roster are used for both before/after checks.
  const context={enableCivilians:civilians,...(dense?{presence:'heavy',civilianPolicy:'on'}:{})};
- const site=archetype?generateSite(seed,scale,undefined,{mission,...context},{archetype}):undefined;
+ const site=archetype?coreCPorts.generateSite(seed,scale,undefined,{mission,...context},{archetype}):undefined;
  const s=newSession(0,seed,'floor-plan',scale,mission,site,context);
- if(friendly!==undefined&&!configureDeploymentStrength(s,friendly))
+ if(friendly!==undefined&&!coreCPorts.configureDeploymentStrength(s,friendly))
   throw Error('No legal deployment for '+label);
  if(dense&&!s.civilians.length)throw Error('Missing dense civilian population '+label);
- if(coreC)setSessionLightingMode(s,lighting);
+ if(coreC&&archetype)coreCPorts.setSessionLightingMode(s,lighting);
+ if(coreC&&lighting==='night'){
+  const p=coreCPorts,roster=team(s);
+  for(const a of roster){
+   a.equipment=p.setEquipmentChoice(a.equipment??p.initialEquipmentLoadout(a.weapon),'utility','utility-light');
+   a.weaponLightOn=true;
+   if(!p.operatorLightEmitting(a))throw Error('Unfitted CORE C portable light');
+  }
+  const lead=roster[0];
+  lead.equipment=p.setNightVision(p.setEquipmentChoice(lead.equipment,'head','head-helmet'),'monocular');
+  lead.wardrobe={...p.setWardrobeStyle(lead.wardrobe??p.initialWardrobe(),'headwear','ach'),
+   helmetField:{...p.HELMET_FIELD_DEFAULTS,shroud:true}};
+  lead.nvgDeployed=true;
+  if(!p.nvgOperational(lead))throw Error('Unfitted CORE C NVG');
+ }
  const creationMs=performance.now()-creationAt;
  const film=new MissionRecorder();
  let accepted=0;
@@ -84,7 +108,7 @@ function run({label,seed,mission,scale='small',ticks=180,
   if(movement){
    const waypoint=s.site?.objective??s.scenario.objective;
    const entry=s.site?.entrance??s.scenario.objective;
-   for(const actor of team(s).slice(0,4)){
+   for(const actor of team(s).slice(0,friendly??4)){
     if(planMoveStroke(s,actor.id,[entry,waypoint],false,true)||
        planMove(s,actor.id,entry))accepted++;
    }
@@ -93,13 +117,13 @@ function run({label,seed,mission,scale='small',ticks=180,
   toggling(s);
   const times=[],recordTimes=[];
   const phaseTotal=new Map(),slowTicks=[];
-  const detailSamples=new Map(),grid=coreC?createD311GridObserver():null;
+  const detailSamples=new Map(),grid=coreC?coreCPorts.createD311GridObserver():null;
   const heapSamples=[beforeMemory];
   let steps=0;
   for(let tick=0;tick<ticks&&s.phase==='running';tick++){
    const started=performance.now();
    const details=coreC?new Map():null;
-   if(grid)setRouteGridAuditObserver(grid.observe);
+   if(grid)coreCPorts.setRouteGridAuditObserver(grid.observe);
    try{stepSession(s,1/60,(name,ms)=>{
     if(!name.includes('/')&&!name.startsWith('operator-'))
       phaseTotal.set(name,(phaseTotal.get(name)??0)+ms);
@@ -110,7 +134,7 @@ function run({label,seed,mission,scale='small',ticks=180,
       (name.includes('/')?'actor/'+name.slice(name.indexOf('/')+1):'actor/individual-total'):name;
      details.set(key,(details.get(key)??0)+ms);
     }
-   });}finally{if(grid)setRouteGridAuditObserver(null);}
+   });}finally{if(grid)coreCPorts.setRouteGridAuditObserver(null);}
    if(details)for(const [key,value] of details){
     const bucket=detailSamples.get(key)??[];
     bucket.push(value);detailSamples.set(key,bucket);
