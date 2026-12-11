@@ -646,6 +646,9 @@ function tick(now:number){
           (stats?.civilianRigCount??0)+
         ' · GEO/TEX '+(stats?.geometryCount??0)+'/'+
           (stats?.textureCount??0)+
+        ' · SHADERS '+(stats?.shaderPrograms??0)+
+        ' · DPR '+(stats?.renderPixelRatio??0).toFixed(2)+
+        ' · '+(stats?.recoveryBudget?'RECOVERY':stats?.graphicsPreset??'2D').toUpperCase()+
         '\nP1.5 SCENE ENV/CAM/VIS '+(scenePhases?.environment??0).toFixed(1)+'/'+
           (scenePhases?.camera??0).toFixed(1)+'/'+
           (scenePhases?.disclosure??0).toFixed(1)+'ms'+
