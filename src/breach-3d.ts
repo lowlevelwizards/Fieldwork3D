@@ -2651,7 +2651,12 @@ export class TacticalScene3D{
           doorLeafSegment({...door,openFraction:drawFraction}),
           p,{x:fromCamera.x,y:fromCamera.z},maxCutDistance));
       object.leaf.userData.impactCut=leafCut;
-      if(leafCut||object.leaf.userData.directorCutMaterials){
+      // Leaf geometry is authored once for a site; damage toggles existing
+      // children rather than replacing them. Traverse only on a cut/pass
+      // transition, including the legacy facade mode and replay seeks.
+      const leafCutKey=(leafCut?2:0)+(this.wallDepthOpaque?1:0);
+      if((leafCut||object.leaf.userData.directorCutMaterials)&&
+         object.leaf.userData.directorCutAppliedKey!==leafCutKey){
         object.leaf.userData.directorCutMaterials=true;
         object.leaf.traverse(child=>{
           if(!(child instanceof THREE.Mesh))return;
@@ -2678,6 +2683,7 @@ export class TacticalScene3D{
           local.opacity=leafCut?.12:1;
           child.renderOrder=leafCut?1001:facade&&!this.wallDepthOpaque?1002:0;
         });
+        object.leaf.userData.directorCutAppliedKey=leafCutKey;
       }
       const reachable=selectedActor&&selectedActor.health>0&&
         (doorReachable(selectedActor.p,door)||
