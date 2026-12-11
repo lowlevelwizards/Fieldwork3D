@@ -27,7 +27,7 @@ export function retainImpactMark(s:Pick<Session,'impactMarks'>,mark:ImpactMark,w
   const nearby=s.impactMarks.find(other=>sameDamageFace(other,mark)&&
    localDistance(other.surfaceRef!,ref)<3.5);
   if(nearby){
-   if(mark.shotId!==undefined&&(nearby.lastDamageShotId??nearby.shotId)===mark.shotId)return;
+   if(mark.shotId!==undefined&&(nearby.lastDamageShotId??nearby.shotId)===mark.shotId){if(mark.impactArt)nearby.impactArt=mark.impactArt;return;}
    const count=Math.min(4,(nearby.damageCount??1)+1);
    if(count!==(nearby.damageCount??1)){nearby.damageCount=count;nearby.age=0;}
    nearby.lastDamageShotId=mark.shotId;
@@ -77,7 +77,7 @@ export function retainActorImpactArt(s:Pick<Session,'impactMarks'>,actorId:strin
  const region=anatomy.region,side=region==='torso'?'unknown':anatomy.side,face=anatomy.forward>=0?'front':'back';
  const marks=s.impactMarks;
  const old=marks.find(m=>m.actorMarkId===actorId&&m.actorMarkRegion===region&&m.actorMarkSide===side&&m.actorMarkFace===face&&!!m.actorMarkArmor===armor);
- if(old){if(old.lastDamageShotId!==shotId){old.damageCount=Math.min(4,(old.damageCount??1)+1);old.lastDamageShotId=shotId;if(impactArt)old.impactArt=impactArt;}return;}
+ if(old){if((old.lastDamageShotId??old.shotId)!==shotId){old.damageCount=Math.min(4,(old.damageCount??1)+1);old.lastDamageShotId=shotId;if(impactArt)old.impactArt=impactArt;}return;}
  const owned=marks.filter(m=>m.actorMarkId===actorId);
  if(owned.length>=4)marks.splice(marks.indexOf(owned[0]),1);
  const all=marks.filter(m=>m.actorMarkId);
