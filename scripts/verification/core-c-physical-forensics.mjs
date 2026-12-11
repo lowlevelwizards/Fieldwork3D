@@ -31,7 +31,8 @@ export function physicalForensics(report){
     retries:op.retries,blockedSeconds:op.blockedSeconds,
     longestStillSeconds:op.longestStillSeconds,blocker:op.lastBlocker,
     selectedDoor:cancel?.actualSelectedDoor??null,cancel,settle,
-    lastBlock:block.at(-1)??null,sources});
+    lastBlock:block.at(-1)??null,
+    finalFeasibility:(mode.coreCUnresolved??[]).find(x=>x.actor===op.id)?.feasibility??null,sources});
   }
  }
  assert.equal(rows.filter(x=>x.arrived).length,report.summary.physicalArrivals,'arrival census mismatch');
@@ -62,7 +63,7 @@ if(process.argv[1]&&fileURLToPath(import.meta.url)===process.argv[1]){
  writeFileSync(output,JSON.stringify({base,candidate,comparison},null,2)+'\n');
  console.log('CORE_C_PHYSICAL_COMPARISON',JSON.stringify(comparison));
  for(const row of candidate.rows.filter(x=>x.outcome==='pending'||x.outcome==='drained-unreached'))
-  console.log('CORE_C_UNRESOLVED',JSON.stringify({id:row.id,position:row.position,goal:row.goal,remaining:row.remaining,blocker:row.blocker,retries:row.retries,activeOrder:row.activeOrder,settle:row.settle,lastBlock:row.lastBlock?.routeFeasibility??null}));
+  console.log('CORE_C_UNRESOLVED',JSON.stringify({id:row.id,position:row.position,goal:row.goal,remaining:row.remaining,blocker:row.blocker,retries:row.retries,activeOrder:row.activeOrder,settle:row.settle,lastBlock:row.lastBlock?.routeFeasibility??null,finalFeasibility:row.finalFeasibility}));
  // Fail on lost real arrivals independently of the unchanged D3 gates.
  assert.equal(comparison.lostArrivals.length,0,'CORE C lost a previously arrived actor');
 }
