@@ -2291,6 +2291,7 @@ export class TacticalScene3D{
       shardGeometry.rotateX(Math.PI/2);shardGeometry.center();
       shardGeometry.setAttribute('instanceShardOpacity',this.shardOpacity);
       this.mats.push(shardMaterial);
+      enableLocalIlluminationMaterial(shardMaterial);
       this.windowShards=new THREE.InstancedMesh(
         shardGeometry,shardMaterial,WINDOW_SHARD_CAPACITY);
       this.windowShards.count=0;
@@ -3658,7 +3659,7 @@ export class TacticalScene3D{
       this.impactDecalMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       this.impactDecalMesh.frustumCulled=false;
       enableLocalIlluminationMaterial(this.impactDecalMesh.material as THREE.Material,true);
-       this.effects.add(this.impactDecalMesh);
+      this.effects.add(this.impactDecalMesh);
     }
     const markDraw=this.impactDecalMesh;
     // The intentionally translucent wall cutaway never reveals stains
