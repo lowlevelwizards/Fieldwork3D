@@ -11,6 +11,8 @@
  * orders, nonfinite positions and exceptions are hard regressions.
  */
 import {generateSite} from '../src/breach-site.ts';
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {newSession,team,planMove,planSquadEntry,stepSession,toggling}
  from '../src/breach-game.ts';
 import {activateSite,OPERATOR_RADIUS,doorLeafSegment,pointToSegment,
@@ -72,6 +74,12 @@ const d329CancellationDoorWitness=process.argv.includes('--d329-cancellation-doo
 // CORE C0: extra offline route feasibility at cancellation/end, never
 // included in the live route observer totals or used to change a plan.
 const coreCRouteForensics=process.argv.includes('--core-c-route-forensics');
+// Optional exact archived input diagnostic. Default production-generated
+// audits are unchanged. Never silently substitute fixtures into a gate.
+const coreCFixtureArg=process.argv.find(arg=>arg.startsWith('--core-c-site-fixtures='));
+const coreCFixtures=coreCFixtureArg?JSON.parse(readFileSync(
+ coreCFixtureArg.slice('--core-c-site-fixtures='.length),'utf8')):null;
+const siteHash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 // D3.25D: strictly read-only endpoint feasibility for known failed entry.
 const d325StallFeasibility=process.argv.includes('--d325-stall-feasibility');
 // D3.26B: strictly cold end-state microstride truth for the three physical
@@ -1564,6 +1572,16 @@ function run(site,seed,kind){
 }
 const rows=[];
 let exceptions=0;
+if(coreCFixtures){
+ const expected=d318Fresh22?'fresh22':d315b4Blind22?'frozen22':'historical11';
+ if(coreCFixtures.schema!==1||coreCFixtures.cohort!==expected||
+    !Array.isArray(coreCFixtures.rows)||coreCFixtures.rows.length!==sites||
+    requestedSite!==null||requestedSeedArg||requestedScaleArg||clinicOnly)
+  throw Error('Incompatible CORE C archived site manifest');
+ for(const fixture of coreCFixtures.rows)
+  if(siteHash(fixture.site)!==fixture.siteHash)
+   throw Error('CORE C archived site payload hash mismatch '+fixture.seed);
+}
 for(let i=requestedSite??(clinicOnly?10:0);
  i<(requestedSite===null?(clinicOnly?11:sites):requestedSite+1);i++){
  const cohort=d318Fresh22?d318Manifest.D318_FRESH_22[i]:
@@ -1577,8 +1595,11 @@ for(let i=requestedSite??(clinicOnly?10:0);
  const archetype=cohort?.archetype??names[i%names.length];
  const scale=requestedScale??cohort?.scale??(i%2===0?'small':'standard');
  try{
-  const site=generateSite(seed,scale,undefined,{mission:'intel'},
-   {archetype});
+  const fixture=coreCFixtures?.rows[i];
+  if(fixture&&(fixture.seed!==seed||fixture.scale!==scale||fixture.archetype!==archetype))
+   throw Error('CORE C archived site seed/scale/archetype mismatch');
+  const site=fixture?structuredClone(fixture.site):
+   generateSite(seed,scale,undefined,{mission:'intel'},{archetype});
   const modes=['authored','entry'].map(mode=>run(site,seed,mode));
   rows.push({seed,scale,archetype,rooms:site.rooms.length,
    doors:site.doors.length,cover:site.cover.length,modes});
@@ -1675,6 +1696,8 @@ console.log(JSON.stringify({kind:'R7.1 real generated four-operator execution',
    d314bBlind22?{corpus:D314B_HOLDOUT_ID}:
    h2Fresh22?{corpus:D313H2_HOLDOUT_ID}:
    g2Fresh22?{corpus:D313G2_HOLDOUT_ID}:{}),
+ ...(coreCFixtures?{archivedSiteProvenance:{commit:coreCFixtures.commit,
+  cohort:coreCFixtures.cohort,hashes:coreCFixtures.rows.map(row=>row.siteHash)}}:{}),
  ticks,summary,...(progress?{progressSummary}:{}),
  ...(routeQuality?{routeQualitySummary}:{}),
  ...(routeTransitions?{transitionSummary}:{}),rows},null,2));
