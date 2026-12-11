@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import {createOperatorRig,poseOperator,type OperatorRig}
  from '../breach-operator-rig.ts';
 import type * as THREEType from 'three';
+import {debriefPortraitPose,type DebriefPortraitStatus} from '../breach-debrief-pose.ts';
 import type {ReplayActorIdentity} from '../breach-replay-manifest.ts';
 import type {ForensicEvidence} from '../breach-forensic-evidence.ts';
 import {createForensicModelOverlay,type ForensicModelOverlay}
@@ -25,22 +26,10 @@ const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
 // full debrief lineup only. Individual inspection keeps its prior framing.
 const DEFAULT_SQUAD_ZOOM=.82;
 type Model={rig:OperatorRig|null;holder:THREE.Group;overlay:ForensicModelOverlay|null};
-const pose=(rig:OperatorRig,actor:ReplayActorIdentity)=>{
- poseOperator(rig,{
-   x:0,z:0,heading:-Math.PI/2,velocity:0,seconds:0,stride:0,
-   posture:'stand',injury:0,weapon:actor.weapon,
-   weaponConfiguration:actor.weaponConfiguration,
-   equipment:actor.equipment,wardrobe:actor.wardrobe,
-   appearanceSeed:actor.appearanceSeed,
-   reload:0,reloadDuration:1.8,lastDoorAt:-100,lastThrowAt:-100,
-   down:false,surrender:false,aiming:false,firing:false,turning:0,
-   handlingOverride:'low',aimBlend:0,
-   poseDiagnostics:false,deterministic:true
- },0);
-};
 export function createAfterActionModelPresenter(
  identities:readonly ReplayActorIdentity[],onUnavailable?:()=>void,
- liveSnapshots?:ReadonlyMap<string,THREEType.Group>
+ liveSnapshots?:ReadonlyMap<string,THREEType.Group>,
+ statuses?:ReadonlyMap<string,DebriefPortraitStatus>
 ):AfterActionModelPresenter|null{
  if(!identities.some(actor=>actor.side==='blue'))return null;
  let renderer:THREE.WebGLRenderer;
@@ -88,7 +77,7 @@ export function createAfterActionModelPresenter(
    const existing=models.get(actor.id);
    if(existing&&!needsBuild(actor.id))return existing;
    const rig=createOperatorRig(actor.id,actor.side);
-   try{pose(rig,actor);}
+   try{poseOperator(rig,debriefPortraitPose(actor,statuses?.get(actor.id)),0);}
    catch(error){rig.dispose();throw error;}
    const overlay=createForensicModelOverlay(rig);
    const holder=new THREE.Group();holder.add(rig.root);scene.add(holder);
@@ -339,6 +328,9 @@ export function createAfterActionModelPresenter(
    },
    hide(){
      forensicEvidence=null;
+     if(buildTimer!==null){window.clearTimeout(buildTimer);buildTimer=null;}
+     pending.length=0;loading.remove();
+     if(frameRequest!==null){window.cancelAnimationFrame(frameRequest);frameRequest=null;}
      observer?.disconnect();
      canvas.remove();
      host=null;dragId=null;dragTarget=null;tapTarget=null;dragged=false;
