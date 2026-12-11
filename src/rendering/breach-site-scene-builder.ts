@@ -788,6 +788,21 @@ export function buildGeneratedSite(site:Site,host:SiteSceneBuildPort):void {
         host.box(prop,0,0,0,w,h,1.3,wallPaper,false);
         host.box(prop,0,0,1,1.4,3,.8,wallDark,false);
         break;
+      case 'utility-meter':
+        host.box(prop,0,0,0,w,h,3,wallMetal,false);
+        host.box(prop,0,h*.12,2,w*.72,w*.72,2,wallDark,false);
+        host.box(prop,0,h*.12,3.2,w*.52,w*.52,1,wallPaper,false);
+        break;
+      case 'service-enclosure':
+        host.box(prop,0,0,0,w,h,4,wallMetal,false);
+        host.box(prop,0,0,2.2,w*.84,h*.88,.7,wallDark,false);
+        host.box(prop,0,0,2.7,w*.77,h*.82,.7,wallMetal,false);
+        host.box(prop,w*.28,0,3.2,1.6,3,1,wallDark,false);
+        break;
+      case 'exterior-lamp':
+        host.box(prop,0,0,0,w,h,3,wallDark,false);
+        host.box(prop,0,-h*.13,1.8,w*.8,h*.55,1.8,wallPaper,false);
+        break;
       case 'breaker-panel': case 'electrical-box':
         host.box(prop,0,0,0,w,h,3,wallMetal,false);
         host.box(prop,w*.25,0,1.8,1.5,h*.6,1,wallDark,false);
