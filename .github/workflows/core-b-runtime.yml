@@ -13,6 +13,7 @@ on:
       - 'tests/core-b-rigid-compiler-contract.test.mjs'
       - 'tests/core-b-renderer-lifetime.test.mjs'
       - 'src/breach-operator-rig.ts'
+      - 'src/operator-visual-kit.ts'
       - 'src/breach-3d.ts'
       - 'src/rendering/breach-fixture-draw-batching.ts'
       - 'src/breach-quickplay-controller.ts'
@@ -133,11 +134,27 @@ jobs:
           const provenance=x=>x.rows.map(({id,seed,scale,archetype,lighting,friendly,hostiles,civilians,rooms})=>({id,seed,scale,archetype,lighting,friendly,hostiles,civilians,rooms}));
           assert.deepEqual(provenance(c),provenance(b));
           assert.equal(c.rows.length,7);assert.equal(c.siteSwaps.length,6);
-          // B1 changes scheduling, not the actual same-frame rendering.
-          // Keep exact actual submission counts and rendered resource counts.
-          const truth=x=>x.rows.map(r=>r.samples.map(s=>[s.mainDraws,s.opaque,s.transparent,s.shadowDraws,s.triangles,s.geometries,s.textures]));
-          assert.deepEqual(truth(c),truth(b));
-          console.log('CORE B same-frame scene matrix parity');
+          // B1's original exact same-frame gate remains on #2260.
+          // Integrated B4 batches only rigid hair/graphic mark owners:
+          // same triangle and transparent counts, no increased opaque,
+          // shadow or resource submissions; bounded per-rig reduction.
+          for(let i=0;i<b.rows.length;i++){
+           const a=b.rows[i].samples,z=c.rows[i].samples;
+           assert.equal(a.length,z.length);
+           for(let j=0;j<a.length;j++){
+            const p=a[j],q=z[j],label=b.rows[i].id+'/'+j;
+            assert.equal(q.transparent,p.transparent,label+' transparent');
+            assert.equal(q.triangles,p.triangles,label+' triangles');
+            assert.equal(q.textures,p.textures,label+' textures');
+            assert.ok(q.geometries<=p.geometries,label+' geometry growth');
+            const maxReduction=4*(p.actorRigs+p.civilianRigs);
+            const mainReduction=p.mainDraws-q.mainDraws,shadowReduction=p.shadowDraws-q.shadowDraws;
+            assert.ok(mainReduction>=0&&mainReduction<=maxReduction,label+' opaque draw delta');
+            assert.equal(p.opaque-q.opaque,mainReduction,label+' unexpected pass delta');
+            assert.ok(shadowReduction>=0&&shadowReduction<=maxReduction,label+' shadow draw delta');
+           }
+          }
+          console.log('CORE B same-frame scene matrix bounded rigid-owner parity');
           NODE
           (cd "$base" && node scripts/verification/core-b-scene-matrix.mjs "$candidate/artifacts/core-b/base-soak.json" --soak)
           node scripts/verification/core-b-scene-matrix.mjs artifacts/core-b/candidate-soak.json --soak
