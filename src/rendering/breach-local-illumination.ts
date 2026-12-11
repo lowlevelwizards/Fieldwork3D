@@ -117,7 +117,8 @@ export class LocalIlluminationReceiver{
    const p=this.points[i],index=i*4,region=this.regionIds[i];
    if(refreshStatic){
     this.staticSamples[i]=field.sampleStatic(p);
-    const kelvin=region?field.roomTemperature.get(site.rooms[region-1]?.id):undefined;
+    const room=region?site.rooms[region-1]:undefined;
+    const kelvin=room?field.roomTemperature.get(room.id):undefined;
     this.bytes[index+2]=region;
     this.bytes[index+3]=Math.round(clamp(.5+(3500-(kelvin??3500))/4000)*255);
    }
