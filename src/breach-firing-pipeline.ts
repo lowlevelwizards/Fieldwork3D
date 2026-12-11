@@ -282,7 +282,7 @@ function fireAreaSuppression(s:Session,a:TeamActor,dt:number,point:Pt|null){
   shatterStruckWindows(s,reachedPanes,glassDamage);
   shatterStruckDoorGlass(s,impact.glassDoorHits,fraction,glassDamage);
   damageStruckCover(s,impact.coverHits,WEAPONS[a.weapon].damage*.36,fraction,a.id);
-  const materialImpacts=emitMaterialEvents(s,from,far,impact.materialHits,fraction);
+  const materialImpacts=emitMaterialEvents(s,from,far,impact.materialHits,fraction,a.weapon==='shotgun'?'shotgun':undefined);
   a.fireCd=WEAPONS[a.weapon].interval*1.6;
   a.magazine--;a.shots++;a.lastShotAt=s.seconds;
   if(a.side==='blue')refreshCarriedBurden(a);
@@ -303,6 +303,7 @@ function fireAreaSuppression(s:Session,a:TeamActor,dt:number,point:Pt|null){
     surface,...metalImpactNormal(surface,!hit?impact.stoppedHit?.surfaceRef:undefined),...(!hit&&impact.stoppedHit?.surfaceRef?.kind==='cover'?{impactFixture:s.coverState[impact.stoppedHit.surfaceRef.index]?.fixture}:{}),...(materialImpacts?.length?{materialImpacts}:{})});
   retainImpactMark(s,{id:s.nextEffectId++,p:clone(end),
     surface,height,age:0,shotId,surfaceRef:hit?undefined:impact.stoppedHit?.surfaceRef,
+    ...(a.weapon==='shotgun'?{impactArt:'shotgun' as const}:{}),
     ...(surface==='blood'?{bloodKind:'splat' as const,bloodAmount:1}:{})},sessionWorldGeometry(s).walls);
   if(victim){
     const harm=applyCivilianBulletHit(victim.actor,s.seconds,shotId);
