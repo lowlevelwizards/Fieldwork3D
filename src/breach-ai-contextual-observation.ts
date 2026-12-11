@@ -8,13 +8,14 @@ type RoomBounds=RoomFootprint&{kind?:string};
 const inspectable=new Set(['shelf','rack','gondola-shelf',
  'bookcase','filing-cabinet','storage-shelf','display-rack',
  'control-panel','workbench','packing-station','tool-chest']);
+export const isInspectableFixture=(fixture:string|undefined):boolean=>inspectable.has(fixture??'');
 export function localFixtureObservation(from:Pt,
  fixtures:readonly Fixture[],rooms:readonly RoomBounds[]):Pt|null{
  const room=rooms.find(r=>(!r.kind||r.kind==='room')&&roomContainsPoint(r,from));
  if(!room)return null;
  let best:Fixture|null=null,bestDist=105*105;
  for(const f of fixtures){
-  if(!inspectable.has(f.fixture??'')||
+  if(!isInspectableFixture(f.fixture)||
      !roomContainsPoint(room,f))continue;
   const distanceSq=(f.x-from.x)**2+(f.y-from.y)**2;
   if(distanceSq<18*18||distanceSq>=bestDist)continue;
