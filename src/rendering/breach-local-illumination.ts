@@ -74,14 +74,15 @@ export class LocalIlluminationReceiver{
   const field=allowed&&roomAwareLighting(s)&&s.site?localIlluminationField(s):null;
   this.enabled.value=field?1:0;
   if(!field){this.field=null;this.lastKey='';return false;}
-  if(field===this.field)return true;
+  const previousField=this.field;
   this.field=field;
   const site=s.site!;
   const b=site.bounds??{minX:0,minY:0,maxX:W,maxY:H};
   const width=Math.max(1,b.maxX-b.minX),height=Math.max(1,b.maxY-b.minY);
   const boundsKey=[b.minX,b.minY,width,height].join('/');
-  const key=boundsKey+'/'+field.key;
   const changedSite=this.lastSite!==site||this.lastBoundsKey!==boundsKey;
+  if(!changedSite&&field===previousField)return true;
+  const key=boundsKey+'/'+field.key;
   if(!changedSite&&key===this.lastKey)return true;
   this.lastKey=key;this.bounds.value.set(b.minX,b.minY,width,height);
   this.exteriorAmbient.value=field.ambient;
