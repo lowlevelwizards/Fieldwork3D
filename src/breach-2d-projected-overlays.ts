@@ -85,7 +85,7 @@ function renderProjectedPlans(){
     const color=colorFor(a.id);
     const muted=!replaying&&a.id!==selected;
     const activeTarget=activeWatchTarget(a);
-    if(activeTarget&&(!replaying||replayPlanVersion==='active')){
+    if(activeTarget&&(!replaying||replayPlanVersion==='active')&&replaying){
       draw.save();draw.globalAlpha=muted?.30:1;
       drawActiveWatchMarker(worldToScreen(a.p,8),
         worldToScreen(a.id===selected&&selectedActiveWatch&&draggingNode?
@@ -177,7 +177,7 @@ function renderProjectedPlans(){
         line(point,aim,color,2);
         circle(aim.x,aim.y,3,color);
       }
-      if(aimHandle){
+      if(aimHandle&&(replaying||n.aimMode!=='track')){
         const watched=selectedNow&&draggingWatchTarget&&draggingNode?
           draggingNode:aimHandle;
         const target=worldToScreen(watched,12);
@@ -299,6 +299,7 @@ function renderProjectedPlans(){
       draw.arc(target.x,target.y,20,0,Math.PI*2);draw.stroke();draw.restore();
     }
   }
+  route2D.drawLiveWatchMarkers(worldToScreen);
   // Reuse the exact Q3 ranked crossings in the projected iso view.
   // A marker is a screen-space annotation, never 3D world geometry.
   paintPassageRanks(state,draw,p=>worldToScreen(p,12),
