@@ -7,6 +7,7 @@ on:
       - 'src/breach-runtime-activity.ts'
       - 'scripts/verification/core-b-runtime-browser.mjs'
       - 'tests/core-b-runtime-activity.test.mjs'
+      - 'scripts/verification/core-b-scene-matrix*.mjs'
       - '.github/workflows/core-b-runtime.yml'
   workflow_dispatch:
 permissions:
@@ -80,3 +81,56 @@ jobs:
 
   browser:
     uses: ./.github/workflows/closeout-stage6-browser.yml
+
+  scene-matrix:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      - name: Exact generated-scene matrix and existing resource witnesses
+        env:
+          FIELDWORK_CI_CHROME: '1'
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          candidate="$PWD"
+          base="$RUNNER_TEMP/core-b-matrix-base"
+          git worktree add --detach "$base" "$BASE_SHA"
+          trap 'git worktree remove --force "$base"' EXIT
+          ln -s "$candidate/node_modules" "$base/node_modules"
+          cmp "$base/package-lock.json" package-lock.json
+          cmp "$base/scripts/lep-render-baseline-fixture.mjs" scripts/lep-render-baseline-fixture.mjs
+          cp scripts/verification/core-b-scene-matrix*.mjs "$base/scripts/verification/"
+          mkdir -p artifacts/core-b
+          (cd "$base" && node scripts/verification/core-b-scene-matrix.mjs "$candidate/artifacts/core-b/base-matrix.json")
+          node scripts/verification/core-b-scene-matrix.mjs artifacts/core-b/candidate-matrix.json
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';import assert from 'node:assert/strict';
+          const b=JSON.parse(fs.readFileSync('artifacts/core-b/base-matrix.json')),c=JSON.parse(fs.readFileSync('artifacts/core-b/candidate-matrix.json'));
+          assert.equal(c.browser,b.browser);assert.equal(c.maxDeployment,b.maxDeployment);
+          const provenance=x=>x.rows.map(({id,seed,scale,archetype,lighting,friendly,hostiles,civilians,rooms})=>({id,seed,scale,archetype,lighting,friendly,hostiles,civilians,rooms}));
+          assert.deepEqual(provenance(c),provenance(b));
+          assert.equal(c.rows.length,7);assert.equal(c.siteSwaps.length,6);
+          // B1 changes scheduling, not the actual same-frame rendering.
+          // Keep exact actual submission counts and rendered resource counts.
+          const truth=x=>x.rows.map(r=>r.samples.map(s=>[s.mainDraws,s.opaque,s.transparent,s.shadowDraws,s.triangles,s.geometries,s.textures]));
+          assert.deepEqual(truth(c),truth(b));
+          console.log('CORE B same-frame scene matrix parity');
+          NODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: core-b-scene-matrix
+          path: artifacts/core-b/
+          if-no-files-found: warn
