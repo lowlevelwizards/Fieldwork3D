@@ -195,8 +195,12 @@ export function generateSite(seed:number,scale:SiteScale='standard',
  // witnesses keep the old path unless streetInfrastructure is requested.
  const useStreet=generationOptions.streetInfrastructure??generationOptions.vehiclePlacement!==false;
  const prepared=new WeakMap<Site,Site>();
- const finish=(site:Site)=>prepared.get(site)??withSitePropIds(useStreet?
-  attachStreetInfrastructure(site,generationOptions.vehiclePlacement!==false):generationOptions.vehiclePlacement!==false?attachPlannedVehicles(site):site);
+ const finish=(site:Site)=>{
+   const saved=prepared.get(site);if(saved)return saved;
+   const built=withSitePropIds(useStreet?attachStreetInfrastructure(site,generationOptions.vehiclePlacement!==false):generationOptions.vehiclePlacement!==false?attachPlannedVehicles(site):site);
+   const final=generationOptions.electricalInfrastructure===true?attachElectricalHardware(built):built;
+   prepared.set(site,final);return final;
+  };
  for(let attempt=0;attempt<6;attempt++){
   // One optional alternate after the first navigable map; do not multiply
   // full scene generation on every mobile load.
