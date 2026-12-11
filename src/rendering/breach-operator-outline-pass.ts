@@ -57,6 +57,8 @@ void main(){
 export class OperatorOutlinePass{
  private readonly scene=new THREE.Scene();
  private readonly composite=new THREE.Scene();
+ private readonly quadGeometry=new THREE.PlaneGeometry(2,2);
+ private disposed=false;
  private readonly camera=new THREE.Camera();
  private readonly target=new THREE.WebGLRenderTarget(1,1,{
   minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,
@@ -73,7 +75,7 @@ export class OperatorOutlinePass{
  private readonly scissor=new THREE.Vector4();
  private readonly active=new Set<THREE.Group>();
  constructor(){
-  const quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),this.shader);
+  const quad=new THREE.Mesh(this.quadGeometry,this.shader);
   quad.frustumCulled=false;quad.name='operator-outline-composite';
   quad.userData.fieldworkRenderCategory='operator-effects';
   quad.userData.fieldworkTransparencyRole='operator-silhouette';
@@ -85,7 +87,14 @@ export class OperatorOutlinePass{
   for(const material of this.materials.values())material.dispose();
   this.materials.clear();
  }
+ /** Permanent renderer retirement, unlike temporary no-outline frames. */
+ dispose():void{
+  if(this.disposed)return;
+  this.disposed=true;this.clear();this.composite.clear();
+  this.target.dispose();this.shader.dispose();this.quadGeometry.dispose();
+ }
  render(renderer:THREE.WebGLRenderer,camera:THREE.Camera,actors:readonly OutlineActor[]){
+  if(this.disposed)return;
   if(!actors.length){this.clear();return;}
   // Cap mobile bandwidth while keeping the contour thin at common DPR.
   renderer.getDrawingBufferSize(this.size);
