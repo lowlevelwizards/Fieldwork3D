@@ -2,7 +2,7 @@
 import {type Site} from '../breach-site.ts';
 import {seeded} from './seeded-rng.ts';
 export type WallDetailKind='poster'|'picture'|'noticeboard'|'light-switch'|
- 'electrical-box'|'breaker-panel'|'service-enclosure'|'utility-meter'|'exterior-lamp'|'exit-sign'|
+ 'electrical-box'|'breaker-panel'|'service-enclosure'|'utility-meter'|'exterior-lamp'|'backup-module'|'exit-sign'|
  'menu-board'|'promotion-sign'|'business-sign'|'wayfinding-sign'|'safety-sign';
 export type WallDetail={
  id:string;roomId:string;kind:WallDetailKind;
