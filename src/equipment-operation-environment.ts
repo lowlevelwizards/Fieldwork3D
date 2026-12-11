@@ -28,6 +28,7 @@ export function environmentPower(site:Site,environment:OperationEnvironment):Sit
  if(environment.emergencyPattern)state.emergencyPattern=environment.emergencyPattern;
  const {power}=environment;
  state.circuits={
+  ...Object.fromEntries(Object.keys(state.circuits).filter(k=>k.startsWith('zone:')).map((k,i)=>[k,power==='supplied'||power==='partial'&&(site.seed+i)%2===0])),
   'mains:0':power==='supplied'||power==='partial'&&site.seed%2===0,
   'mains:1':power==='supplied'||power==='partial'&&site.seed%2!==0,
   'backup:emergency':power==='backup'
