@@ -113,7 +113,7 @@ export function renderMissionDebrief(input:{
           index%SQUAD_IDENTIFICATION_COLORS.length]
       ])),
       modelSnapshots:input.captureAfterActionModels?.(
-        recorder.manifest?.actors??[],new Map((report?.operators??[]).map(op=>[op.id,op.status]))),
+        recorder.manifest?.actors??[],new Map((report?.operators??[]).map(op=>[op.id,op.portraitCondition??op.status]))),
       inventory:buildAfterActionInventoryCloseout({
        session:state,recorder,
        mode:campaignMode==='mission'?'mission':
