@@ -13,6 +13,8 @@ on:
       - 'src/rendering/breach-site-light-presenter.ts'
       - 'src/rendering/breach-local-illumination.ts'
       - 'tests/eie-lighting.test.mjs'
+      - 'scripts/smoke-eie-lighting.mjs'
+      - 'scripts/eie-lighting-browser-fixture.mjs'
       - 'src/ui/breach-mission-screens.ts'
       - 'tests/gameplay-step5-environment.test.mjs'
       - '.github/workflows/gameplay-step5-critical.yml'
@@ -40,3 +42,22 @@ jobs:
         run: npm run build
       - name: Existing authored-lighting baseline
         run: node --experimental-strip-types scripts/audit-l1-lighting-baseline.mjs --check
+  webgl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/smoke-eie-lighting.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eie-lighting-pixels
+          path: artifacts/eie-lighting/
+          if-no-files-found: warn
+          retention-days: 7
