@@ -25,6 +25,7 @@ export class TransientLightPreview{
  private readonly receiver:TransientReceiverLight|null;
  private readonly source={x:0,y:0};
  private readonly renderer:THREE.WebGLRenderer|undefined;
+ private readonly confined=new Map<Channel,{key:string;range:number}>();
  constructor(root:THREE.Object3D,renderer?:THREE.WebGLRenderer){
   this.root=root;this.renderer=renderer;
   this.receiver=renderer?new TransientReceiverLight():null;
@@ -49,19 +50,24 @@ export class TransientLightPreview{
  /** Call once after selecting eligible events, never once per candidate.
   * Fail closed instead of allowing the Three.js distance=0 infinite range.
   */
- confine(world:TransientLightWorld,doors:readonly Door[],coveringSegments:readonly Segment[]=[]){
+ confine(world:TransientLightWorld,doors:readonly Door[],coveringSegments:readonly Segment[]=[],modern=false,geometryKey?:string){
+  const shaderOnly=modern&&!!this.receiver;
+  this.receiver?.begin(shaderOnly);
   for(const channel of ['muzzle','flash'] as const){
    const light=this[channel];if(light.intensity<=0)continue;
    const source=this.source,profile=settings[channel];
    source.x=light.position.x;source.y=light.position.z;
-   const distance=safeTransientLightRange(world,doors,source,profile.range,coveringSegments);
+   const key=geometryKey===undefined?'':JSON.stringify([geometryKey,source.x,source.y,profile.range]);
+   const cached=this.confined.get(channel);
+   const distance=key&&cached?.key===key?cached.range:safeTransientLightRange(world,doors,source,profile.range,coveringSegments);
+   if(key)this.confined.set(channel,{key,range:distance});
    this.receiver?.offer(channel==='muzzle'?0:1,world,doors,source,
-    light.position.y,profile.range,distance,light.intensity/profile.peak,coveringSegments);
+    light.position.y,profile.range,distance,light.intensity/profile.peak,coveringSegments,geometryKey);
    light.distance=Math.max(.001,distance);
-   if(distance<=.001)light.intensity=0;
+   if(shaderOnly||distance<=.001)light.intensity=0;
   }
   this.receiver?.finish();
  }
- reset(){this.begin();}
+ reset(){this.begin();this.confined.clear();this.receiver?.invalidate();}
  dispose(){this.begin();this.root.remove(this.muzzle,this.flash);this.muzzle.dispose();this.flash.dispose();if(this.renderer&&this.receiver)unregisterTransientReceiverLight(this.renderer,this.receiver);this.receiver?.dispose();}
 }
