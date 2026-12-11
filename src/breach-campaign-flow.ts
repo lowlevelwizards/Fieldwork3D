@@ -491,7 +491,7 @@ const campaignScreen=new CampaignScreen({
   c=>buyCatalogWeapon(c,presetId),(familyPreset(presetId)?.name??'Weapon')+' added to armory'),
  purchaseEquipCatalogWeapon:(id,presetId)=>applyVisibleCampaignAction(c=>purchaseAndEquipCatalogWeapon(c,id,presetId),'Weapon purchased and issued · refill ammunition'),
  equipCatalogWeapon:(id,serialId)=>applyVisibleCampaignAction(
-  c=>equipCampaignCatalogWeapon(c,id,serialId),'Owned weapon issued'),
+  c=>equipCampaignCatalogWeapon(c,id,serialId),serialId==='primary-none'?'Primary returned to armory':'Owned weapon issued'),
  repairArmor:(id)=>applyVisibleCampaignAction(
   c=>repairCampaignArmor(c,id),'Operator armor repaired'),
  serviceWeapon:(id)=>applyVisibleCampaignAction(

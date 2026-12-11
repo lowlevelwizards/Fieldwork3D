@@ -530,9 +530,9 @@ export function readCampaign(raw:string|null):CampaignState|null{
    if(replacement)chosen[slot]=replacement.id;
   }
   const legacyStock=(c.inventory as unknown as {weapons?:Record<string,unknown>}|undefined)?.weapons;
-  // Explicit absence is accepted only in the versioned career; never normalize
-  // it into an issued catalog gun or accept hidden primary ammo/serial claims.
-  if(c.operators.some(o=>!hasIssuedPrimary(o.loadout)&&(!c.dispatchCareerProfile||o.weaponSerialId!=null||o.magazine!==0||o.reserve!==0||o.loadedMagazineId!==''||!Array.isArray(o.magazines)||o.magazines.length!==0||!readSecondaryEquipment(o.loadout.secondary,o.id).weapon)))return null;
+  // Explicit absence is valid in every mode; never normalize it into an issued
+  // catalog gun or accept hidden primary ammo/serial claims.
+  if(c.operators.some(o=>!hasIssuedPrimary(o.loadout)&&(o.weaponSerialId!=null||o.magazine!==0||o.reserve!==0||o.loadedMagazineId!==''||!Array.isArray(o.magazines)||o.magazines.length!==0)))return null;
   const operators=c.operators.map((o,i)=>{
    const absent=!hasIssuedPrimary(o.loadout);
    const config=absent?initialWeaponConfiguration(o.weapon):resolveCatalogConfiguration(readWeaponConfiguration(
@@ -929,7 +929,7 @@ export function restoreDispatchReadiness(c:CampaignState):CampaignState{
  if(c.equipmentEconomy&&!unlimitedDispatch(c))return c;
  const eligible=c.operators.filter(o=>o.status!=='lost'&&o.status!=='retired');
  const needed=eligible.reduce((n,o)=>n+(hasIssuedPrimary(o.loadout)?Math.max(0,liveMagazineCapacity(o.weapon,o.weaponConfiguration)-o.magazine)+
-  Math.max(0,standardReserveRounds(o.weapon,o.weaponConfiguration)-o.reserve):Math.max(0,secondaryAmmoTarget(o)-secondaryRoundTotal(o.loadout.secondary!))),0);
+  Math.max(0,standardReserveRounds(o.weapon,o.weaponConfiguration)-o.reserve):o.loadout.secondary?.weapon?Math.max(0,secondaryAmmoTarget(o)-secondaryRoundTotal(o.loadout.secondary)):0),0);
  let next:CampaignState={...c,supplies:{...c.supplies,
   ammo:Math.max(c.supplies.ammo,needed),medical:Math.max(c.supplies.medical,eligible.length),
   flash:c.dispatchCareerProfile?c.supplies.flash:Math.max(c.supplies.flash,32),wedges:c.dispatchCareerProfile?c.supplies.wedges:Math.max(c.supplies.wedges,64)}};
@@ -1337,11 +1337,29 @@ function preflightCatalogIssue(c:CampaignState,id:string,serialId:string,legacyC
  if(!transfer.canCommit||!transfer.stockAfter)return undefined;
  return {m,weapon,target,stockAfter:transfer.stockAfter};
 }
+/** Return the exact serialized body, non-default accessory stock and primary
+ * ammunition. The legacy platform discriminator remains, but owns no gun. */
+export function unequipCampaignPrimary(c:CampaignState,id:string):CampaignState{
+ if(c.activeContractId)return c;
+ const o=c.operators.find(m=>m.id===id&&m.status!=='lost'&&m.status!=='retired');
+ if(!o||!hasIssuedPrimary(o.loadout)||!o.weaponSerialId)return c;
+ const normalized=synchronizeIssuedCatalogBodies(c);
+ const serials=normalized.inventory.serializedWeapons;
+ if(!serials?.some(w=>w.id===o.weaponSerialId&&w.platform===o.weapon))return c;
+ const loadout=setEquipmentChoice(o.loadout,'primary','primary-none');
+ const next=projectCatalogInventory({...normalized,
+  supplies:{...normalized.supplies,ammo:normalized.supplies.ammo+o.magazine+o.reserve},
+  inventory:{...normalized.inventory,attachments:returnAttachments(normalized.inventory.attachments,o.weaponConfiguration)},
+  operators:normalized.operators.map(m=>m.id===id?{...m,loadout,weaponSerialId:null,
+   weaponConfiguration:initialWeaponConfiguration(m.weapon),magazine:0,reserve:0,magazines:[],loadedMagazineId:''}:m)});
+ return next.inventory.serializedWeapons?.length===serials.length&&
+  catalogOwnedStock(next).some(w=>w.id===o.weaponSerialId)?next:c;
+}
 export function canEquipCampaignCatalogWeapon(c:CampaignState,id:string,serialId:string):boolean{
- return !!preflightCatalogIssue(c,id,serialId);
+ return serialId==='primary-none'?unequipCampaignPrimary(c,id)!==c:!!preflightCatalogIssue(c,id,serialId);
 }
 export function equipCampaignCatalogWeapon(c:CampaignState,id:string,serialId:string):CampaignState{
- return commitCatalogIssue(c,id,serialId);
+ return serialId==='primary-none'?unequipCampaignPrimary(c,id):commitCatalogIssue(c,id,serialId);
 }
 /** Purchase and issue a single serialized body atomically. An incompatible issue never charges funds. */
 export function purchaseAndEquipCatalogWeapon(c:CampaignState,id:string,presetId:string):CampaignState{
@@ -1379,7 +1397,9 @@ export function campaignCatalogPresetIssueChoices(c:CampaignState,id:string):Map
 }
 export function equipCampaignOwnedPreset(c:CampaignState,id:string,presetId:string):CampaignState{
  const o=c.operators.find(m=>m.id===id&&m.status!=='lost'&&m.status!=='retired');
- if(!o||c.activeContractId||!familyPreset(presetId))return c;
+ if(!o||c.activeContractId)return c;
+ if(presetId==='primary-none')return unequipCampaignPrimary(c,id);
+ if(!familyPreset(presetId))return c;
  if(hasIssuedPrimary(o.loadout)&&o.weaponConfiguration.build&&matchingFamilyPreset(o.weaponConfiguration.build)?.id===presetId)return c;
  const serial=campaignCatalogPresetIssueChoices(c,id).get(presetId);
  return serial?equipCampaignCatalogWeapon(c,id,serial):c;
