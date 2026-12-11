@@ -10,6 +10,7 @@ import {detonationSmokeWeight} from './rendering/breach-detonation-art.ts';
 import {safetyBodyFor} from './breach-friendly-safety-volume.ts';
 import {sessionWorldGeometry} from './breach-world-context.ts';
 import {bloodMarkRadius,bloodMarkTint} from './breach-blood-evidence.ts';
+import {ActorMarkPoseResolver} from './rendering/breach-actor-mark-pose.ts';
 import {damageRadius,damageTint} from './rendering/breach-stain-atlas.ts';
 import {isIntermediateMaterialCue,MAX_MATERIAL_CUES} from './breach-material-cues.ts';
 import {sampleBloodBurst,BLOOD_BURST_COUNT} from './rendering/breach-blood-burst.ts';
@@ -901,6 +902,7 @@ export class TacticalScene3D{
   private readonly shotPulseEuler=new THREE.Euler();
   private readonly shotPulseQuaternion=new THREE.Quaternion();
   private readonly persistentEvidencePreview=this.vfxPreview.evidence;
+  private readonly actorMarkPoses=new ActorMarkPoseResolver();
   private readonly impactMarkSlots=new ImpactMarkSlotCache(IMPACT_MARK_LIMIT);
   private impactDecalMatrix=new THREE.Object3D();
   private readonly impactDecalNormal=new THREE.Vector3();
@@ -3669,8 +3671,15 @@ export class TacticalScene3D{
         !recordedEffectAllows(s,replayDisclosurePolicy.observerId,groundEffectRow(mark))))continue;
       let attached:SurfaceMarkPose|null=null;
       const ref=mark.surfaceRef;
-      const artRadius=damageRadius(mark.surface,mark.damageCount)*(mark.surface==='glass'?1.28:1);
-      if(mark.surface!=='blood'&&ref){
+      const artRadius=damageRadius(mark.surface,mark.damageCount,mark.impactArt)*(mark.surface==='glass'?1.28:1);
+      if(mark.actorMarkId){
+        // Actor presentation owns disclosure, including hidden hostile rigs.
+        if(personalDisclosure)continue;
+        const actor=this.actors.get(mark.actorMarkId);
+        if(!actor?.root.visible)continue;
+        attached=this.actorMarkPoses.resolve(actor.physical,mark);
+        if(!attached)continue;
+      }else if(mark.surface!=='blood'&&ref){
         if(ref.kind==='wall'){
           if(!markWallOwnerKnown(s,ref,omniscient))continue;
           const owner=this.wallOwners.find(w=>w.index===ref.index);
@@ -3738,11 +3747,11 @@ export class TacticalScene3D{
           groundMarkHiddenByWallFromCamera(markPoint,bloodCamera,s.site?.walls??WALLS,WALL_VISUAL_HEIGHT,y))continue;
       }
       if(markCount>=IMPACT_MARK_LIMIT)break;
-      const dark=mark.surface==='blood'?bloodMarkTint(mark):damageTint(mark.surface);
+      const dark=mark.actorMarkId?(mark.actorMarkArmor?0x89918c:0x75473e):mark.surface==='blood'?bloodMarkTint(mark):damageTint(mark.surface);
       const groundRadius=radius,markY=attached?.y??(mark.surface==='blood'?.85:1);
       const nx=attached?.nx??0,ny=attached?.ny??1,nz=attached?.nz??0;
-      const fade=mark.surface==='blood'||mark.surfaceRef?1:Math.max(.28,1-mark.age*.027);
-      const style=this.stainPreview?.styleFor(mark.surface,mark.p.x,mark.p.y,mark.bloodKind)??-1;
+      const fade=mark.surface==='blood'||mark.surfaceRef||mark.actorMarkId?1:Math.max(.28,1-mark.age*.027);
+      const style=this.stainPreview?.styleFor(mark.surface,mark.p.x,mark.p.y,mark.bloodKind,mark.impactArt)??-1;
       const dirty=this.persistentEvidencePreview?this.impactMarkSlots.update(markCount,
         markPoint.x,markY,markPoint.y,groundRadius,dark,fade,style,nx,ny,nz):
         MARK_MATRIX_DIRTY|MARK_COLOR_DIRTY|MARK_STYLE_DIRTY;
