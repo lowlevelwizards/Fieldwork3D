@@ -705,6 +705,7 @@ export function renderBreachTacticalWorldFrame(p:BreachTacticalWorldFrame):void{
   draw.strokeRect(bounds.minX,bounds.minY,
     bounds.maxX-bounds.minX,bounds.maxY-bounds.minY);
   draw.restore();
+  if(!p.photoClean)route2D.drawLiveWatchMarkers(q=>({x:ox+q.x*viewScale,y:oy+q.y*viewScale}));
 
 }
 

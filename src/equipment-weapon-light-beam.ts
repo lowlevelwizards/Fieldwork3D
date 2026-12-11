@@ -38,9 +38,9 @@ export function operatorLightBeam(actor:WeaponLightOwner&{p:Pt;heading:number},
  muzzle:{x:number;z:number;yaw:number},modern=false):{p:Pt;heading:number;range:number;halfAngle:number;intensity:number;profile?:LightProfile}{
  if(infraredLightFitted(actor))return infraredLightBeam(actor);
  if(fittedWeaponLight(actor)&&actor.weaponConfiguration)return {
-  p:weaponLightEmitter(muzzle,actor.weaponConfiguration),heading:muzzle.yaw,range:LIGHT_BEAM_RANGE,halfAngle:LIGHT_BEAM_HALF_ANGLE,intensity:.92,...(modern?{profile:'mounted' as const}:{})
+  p:weaponLightEmitter(muzzle,actor.weaponConfiguration),heading:muzzle.yaw,range:LIGHT_BEAM_RANGE,halfAngle:LIGHT_BEAM_HALF_ANGLE,intensity:modern?1:.92,...(modern?{profile:'mounted' as const}:{})
  };
- return {p:{...actor.p},heading:actor.heading,range:105,halfAngle:.46,intensity:.68,...(modern?{profile:'portable' as const}:{})};
+ return {p:{...actor.p},heading:actor.heading,range:105,halfAngle:.46,intensity:modern?.90:.68,...(modern?{profile:'portable' as const}:{})};
 }
 export function lightRayDistance(from:Pt,angle:number,maximum:number,
  blockers:readonly Segment[]):number{

@@ -5,6 +5,7 @@ import {type Session,type TeamActor,team,flashTrajectory} from './breach-game.ts
 import type {MissionRecorder} from './breach-replay.ts';
 import type {DisplayRouteCache} from './breach-route-cache.ts';
 import {plannedAimHandle} from './breach-plan.ts';
+import {paintWatchPresentation} from './ui/watch-presentation.ts';
 import {activeWatchTarget} from './ui/active-watch-marker.ts';
 import {orderVisualScopes} from './ui/order-visual-state.ts';
 import {paintPassageRanks} from './ui/passage-rank-badges.ts';
@@ -85,7 +86,7 @@ function paths(){
     const {nodes:plan,origin}=replayPlanFor(a);
     const muted=!replaying&&a.id!==selected;
     const activeTarget=activeWatchTarget(a);
-    if(activeTarget&&(!replaying||replayPlanVersion==='active')){
+    if(activeTarget&&(!replaying||replayPlanVersion==='active')&&replaying){
       draw.save();draw.globalAlpha=muted?.30:1;
       drawActiveWatchMarker(a.p,
         a.id===selected&&selectedActiveWatch&&draggingNode?
@@ -203,7 +204,7 @@ function paths(){
           y:point.y+Math.sin(n.facing)*40};
         line(point,end,c,2.1);circle(end.x,end.y,2.2,c);
       }
-      if(aimHandle){
+      if(aimHandle&&(replaying||n.aimMode!=='track')){
         const watched=selectedNow&&draggingWatchTarget&&draggingNode?
           draggingNode:aimHandle;
         line(point,watched,c,1.8);
@@ -343,5 +344,9 @@ const draft=draftRouteNeighbors();
   }
 }
 
- return {paths,draftRouteNeighbors,drawActiveWatchMarker,replayPlanFor};
+ function drawLiveWatchMarkers(project:(p:Pt,height:number)=>Pt){
+  const frame=getFrame();if(frame.replaying)return;
+  paintWatchPresentation(draw,{...frame,project},colorFor);
+ }
+ return {paths,draftRouteNeighbors,drawActiveWatchMarker,replayPlanFor,drawLiveWatchMarkers};
 }

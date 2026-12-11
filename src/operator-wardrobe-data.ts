@@ -479,6 +479,21 @@ export function resolvedWardrobe(wardrobe:WardrobeOptions|undefined,
  // the combat kit's hands slot, with the loadout used only as default.
  return desired;
 }
+/** Physical issue is an explicit player equipment edit. Synchronize the
+ * changed cosmetic layer in that transaction, without rewriting unrelated
+ * styles or legacy appearance-only Studio edits. */
+export function wardrobeAfterIssuedGearChange(wardrobe:WardrobeOptions|undefined,
+ before:EquipmentLoadout,after:EquipmentLoadout):WardrobeOptions|undefined{
+ let next=wardrobe;
+ if(before.slots.head!==after.slots.head){
+  const head=after.slots.head;
+  const style=head==='head-helmet'?'ach':head==='head-bump'?'bump-helmet':head==='head-cap'?'patrol-cap':'bare';
+  next=setWardrobeStyle(next??initialWardrobe(),'headwear',style);
+ }
+ if(before.slots.hands!==after.slots.hands)
+  next=setWardrobeStyle(next??initialWardrobe(),'gloves',after.slots.hands==='hands-none'?'gloves-none':'gloves-field');
+ return next;
+}
 export function wardrobeConflicts(w:WardrobeOptions,kit:EquipmentLoadout){
  const r=resolvedWardrobe(w,kit);
  return WARDROBE_SLOTS.filter(slot=>w.styles[slot]&&w.styles[slot]!==r[slot]);

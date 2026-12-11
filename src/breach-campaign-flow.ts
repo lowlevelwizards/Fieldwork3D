@@ -403,13 +403,13 @@ const campaignScreen=new CampaignScreen({
  openReplayLibrary:()=>config.openReplayLibrary(),
  openCampaignReplay:id=>config.openCampaignReplay?.(id),
  openMenuStudio:()=>config.openMenuStudio(),
- chooseContract:(id)=>{
+ chooseContract:(id,openingReadiness)=>{
   const previous=model.campaign;
   if(!previous)return;
   if(!campaignSquadPresent(previous)){
    void showFieldworkNotice('Squad incomplete','Assign fit or restricted-duty personnel, or remove unavailable members before accepting an assignment.');return;
   }
-  const next=acceptContract(previous,id);
+  const next=acceptContract(previous,id,openingReadiness);
   if(next===previous)return;
   if(config.carryMode==='unified'){
    const failure=campaignCarryPreflight(next);

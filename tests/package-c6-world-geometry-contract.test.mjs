@@ -183,7 +183,7 @@ test('C6 board frame uses actual non-origin world bounds',()=>{
   fog2D:{renderFog:nothing,renderPersonalGround:nothing},
   actor2D:{missionMarkers:nothing,contacts:nothing,endMessage:nothing,
    drawExecutionProblem:nothing},
-  route2D:{paths:nothing},
+  route2D:{paths:nothing,drawLiveWatchMarkers:nothing},
   replay2D:{renderReplayMovementHistory:nothing,renderReplayGhosts:nothing,
    renderReplayBallistics:nothing,renderReplayFollowMarker:nothing},
   projected2D:{renderProjectedPlans:nothing}

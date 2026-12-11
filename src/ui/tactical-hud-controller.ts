@@ -521,6 +521,8 @@ export function createTacticalHudController(
         ' carried magazines':''):'');
     writeDomAttribute(button,'aria-pressed',String(id===selected));
     const clinical=a?casualtyCondition(a.health,a.injuryStage,a.medical,a.deathAt):null;
+    const medicalAlert=clinical==='critical'?'critical':a&&a.health>0&&bleedingRate(a.medical)>0?'bleeding':'none';
+    if(button.dataset.medicalAlert!==medicalAlert)button.dataset.medicalAlert=medicalAlert;
     writeDomText(hp,!a?'--':clinical==='deceased'?'DEAD':clinical==='critical'?'CRITICAL':
       clinical==='stabilized'?'STABLE':a.health<=0?'DOWN':bleedingRate(a.medical)>0?'BLEEDING':
       a.injuryStage>=2?'HEAVY':a.injuryStage===1?'HURT':'OK');
@@ -552,15 +554,15 @@ export function createTacticalHudController(
     const showEngagement=!replaying&&state.started&&id===selected&&!!a&&a.health>0&&
       !!engagement&&state.seconds-engagement.at>=0&&state.seconds-engagement.at<=.25&&
       (execution?.kind==='idle'||execution?.kind==='complete'||execution?.kind==='holding');
-    writeDomHidden(stateLine,!status.visible&&!showEngagement);
-    writeDomText(stateLine,showEngagement?engagement.label:status.label);
+    writeDomHidden(stateLine,!status.visible&&!showEngagement&&medicalAlert==='none');
+    writeDomText(stateLine,medicalAlert!=='none'?medicalAlert.toUpperCase():showEngagement?engagement.label:status.label);
     const executionKind=execution?.kind??'idle';
     if(stateLine.dataset.kind!==executionKind)stateLine.dataset.kind=executionKind;
     if(stateLine.dataset.priority!==status.priority)stateLine.dataset.priority=status.priority;
-    const executionVisible=status.visible||showEngagement;
+    const executionVisible=status.visible||showEngagement||medicalAlert!=='none';
     if(button.dataset.executionVisible!==String(executionVisible))
       button.dataset.executionVisible=String(executionVisible);
-    writeDomTitle(stateLine,showEngagement?(engagement.detail??engagement.label):execution?.waitingFor?
+    writeDomTitle(stateLine,medicalAlert!=='none'?medicalAlert.toUpperCase()+' · '+status.detail:showEngagement?(engagement.detail??engagement.label):execution?.waitingFor?
       status.detail+' · WAITING FOR '+execution.waitingFor.toUpperCase():
       status.detail);
     if(execution?.progress!==undefined){
@@ -572,7 +574,7 @@ export function createTacticalHudController(
       clearDomStyle(stateLine,'--execution-progress');
     }
     writeDomAttribute(button,'aria-label',a?
-      a.name+', '+condition+', '+
+      a.name+', '+(medicalAlert==='none'?'':medicalAlert+', ')+condition+', '+
       (ammunition?.hand==='holstered'?'Sidearm holstered':(ammunition?.hand==='secondary'?'Glock 9 millimeter':'primary')+
       ', '+shownLoaded+' of '+capacity+
       ' rounds loaded, '+shownSpare+' reserve'+(reloading?', reloading':''))+
