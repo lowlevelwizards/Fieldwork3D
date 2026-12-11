@@ -27,7 +27,9 @@ const detailAt=(f:FixtureVisual):DisplayHead=>({
 export class SiteFixtureLightingPresenter{
  private readonly mesh:THREE.Mesh;
  private readonly geometry:THREE.BufferGeometry;
- private readonly head:THREE.InstancedMesh;
+ private head:THREE.InstancedMesh;
+ private headCapacity=FIXTURE_VISUAL_CAP;
+ private readonly scene:THREE.Scene;
  private readonly shadeGeometry:THREE.BufferGeometry;
  private readonly shadeMesh:THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>;
  private readonly scratch=new THREE.Object3D();
@@ -42,6 +44,7 @@ export class SiteFixtureLightingPresenter{
  private lastEvidence:ReadonlySet<string>|null=null;
  private readonly descriptors:DisplayHead[]=[];
  constructor(scene:THREE.Scene){
+  this.scene=scene;
   this.geometry=new THREE.BufferGeometry();
   this.geometry.setAttribute('position',
    new THREE.BufferAttribute(new Float32Array(MAX_VERTICES*3),3)
@@ -104,7 +107,17 @@ export class SiteFixtureLightingPresenter{
   }
   const positions=this.geometry.getAttribute('position') as THREE.BufferAttribute;
   const colors=this.geometry.getAttribute('color') as THREE.BufferAttribute;
-  let vertex=0,headIndex=0;
+  let vertex=0,headIndex=0,fanCount=0;
+  if(s.site?.electricalLayout){
+   const required=visuals.fixtures.filter(f=>f.kind!=='daylight'&&!f.propertyExterior).length;
+   if(required>this.headCapacity){
+    this.headCapacity=Math.max(required,this.headCapacity*2);
+    const old=this.head;
+    this.head=new THREE.InstancedMesh(old.geometry,old.material,this.headCapacity);
+    this.head.count=0;this.head.frustumCulled=false;this.head.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.scene.remove(old);old.dispose();this.scene.add(this.head);
+   }
+  }
   const shade=!localLighting&&roomAwareLighting(s)?roomShadeOpacity(s.lightingMode):0;
   const shadePositions=this.shadeGeometry.getAttribute('position') as THREE.BufferAttribute;
   let shadeVertex=0;
@@ -127,15 +140,16 @@ export class SiteFixtureLightingPresenter{
    const size=f.kind==='fluorescent'?[16,2.0,5]:
     f.kind==='worklight'?[10,3.2,9]:
     f.kind==='emergency'?[7,1.8,4]:f.kind==='street'?[10.5,1.05,6.6]:[8,1.4,8];
-   if(f.kind!=='daylight'&&!f.propertyExterior&&headIndex<FIXTURE_VISUAL_CAP){
+   if(f.kind!=='daylight'&&!f.propertyExterior&&headIndex<this.headCapacity){
     this.scratch.position.set(f.p.x,f.height??WALL_VISUAL_HEIGHT-5,f.p.y);
     this.scratch.scale.set(known?size[0]:0,known?size[1]:0,known?size[2]:0);
     this.scratch.rotation.set(0,0,0);this.scratch.updateMatrix();
     this.head.setMatrixAt(headIndex,this.scratch.matrix);
     this.head.setColorAt(headIndex++,this.tint.setHex(fixtureVisualColor(f)).multiplyScalar(f.intensity>0?.86:1));
    }
-   if(!known||!f.intensity||f.footprint.length!==FIXTURE_POOL_RAYS+1)
+   if(!known||!f.intensity||fanCount>=LIGHT_VISUAL_CAP||f.footprint.length!==FIXTURE_POOL_RAYS+1)
     continue;
+   fanCount++;
    // The center/ring/outer falloff represents the same quadratic drop as
    // illuminationAt(). A real opaque blocker truncates each outer ray.
    const r=this.tint.setHex(fixtureVisualColor(f));
