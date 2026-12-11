@@ -25,7 +25,7 @@ for(const archetype of kinds)for(const scale of ['small','medium','large'])for(c
  assert.equal(site.cover,base.cover);
  assert.equal(site.rooms,base.rooms);
  assert.deepEqual(site.doors.map(({powerCircuit,...d})=>d),base.doors);
- assert.ok(fixtures.length<=32);
+ assert.equal(fixtures.filter(f=>f.id==='light:'+f.roomId).length,site.rooms.filter(r=>r.w>=16&&r.h>=16).length);
  const bindings=new Set(controls.map(c=>c.sourceDetailId));
  for(const detail of site.wallDetails.filter(d=>d.id.startsWith('eic:'))){
   assert.ok(site.walls.some(w=>pointToSegment(detail,w)<6),'unmounted '+detail.id);
