@@ -25,6 +25,7 @@ export class TransientLightPreview{
  private readonly receiver:TransientReceiverLight|null;
  private readonly source={x:0,y:0};
  private readonly renderer:THREE.WebGLRenderer|undefined;
+ private lastWorld:TransientLightWorld|null=null;
  private readonly confined=new Map<Channel,{key:string;range:number}>();
  constructor(root:THREE.Object3D,renderer?:THREE.WebGLRenderer){
   this.root=root;this.renderer=renderer;
@@ -51,6 +52,7 @@ export class TransientLightPreview{
   * Fail closed instead of allowing the Three.js distance=0 infinite range.
   */
  confine(world:TransientLightWorld,doors:readonly Door[],coveringSegments:readonly Segment[]=[],modern=false,geometryKey?:string){
+  if(this.lastWorld!==world){this.lastWorld=world;this.confined.clear();this.receiver?.invalidate();}
   const shaderOnly=modern&&!!this.receiver;
   this.receiver?.begin(shaderOnly);
   for(const channel of ['muzzle','flash'] as const){
@@ -68,6 +70,6 @@ export class TransientLightPreview{
   }
   this.receiver?.finish();
  }
- reset(){this.begin();this.confined.clear();this.receiver?.invalidate();}
+ reset(){this.begin();this.lastWorld=null;this.confined.clear();this.receiver?.invalidate();}
  dispose(){this.begin();this.root.remove(this.muzzle,this.flash);this.muzzle.dispose();this.flash.dispose();if(this.renderer&&this.receiver)unregisterTransientReceiverLight(this.renderer,this.receiver);this.receiver?.dispose();}
 }
