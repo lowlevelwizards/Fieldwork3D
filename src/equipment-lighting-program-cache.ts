@@ -3,7 +3,7 @@
  * Weak session ownership prevents cross-operation or replay contamination. */
 import type {Session} from './breach-game.ts';
 import {planSiteLighting,emergencyLightPhase,type SiteLightingProgram,type LightingMode} from './equipment-site-lighting.ts';
-import {roomFixtureAmbient,daylightSources,connectedRoomAmbient,windowLightTransmission} from './equipment-room-daylight.ts';
+import {roomFixtureAmbient,daylightSources,connectedRoomAmbient,windowLightTransmission,DAYLIGHT_SOURCE_CAP} from './equipment-room-daylight.ts';
 import {buildIlluminationBlockers} from './equipment-light-field.ts';
 import {windowCoveringSightSegments} from './breach-window-covering-optics.ts';
 import {doorYaw} from './breach-core.ts';
@@ -59,9 +59,11 @@ export function resolvedStaticLighting(s:Session,doorKey?:string):StaticProjecti
  if(!electrical||!geometry)return null;
  const previous=staticCache.get(s),roomAware=s.sitePower?.ambientModel==='room-aware';
  if(previous?.electrical===electrical&&previous.geometry===geometry&&previous.roomAware===roomAware)return previous;
- const {program,indirect,temperature}=electrical,daylight=daylightSources(s,program.ambient);
+ const {program,indirect,temperature}=electrical;
+ const apertures=daylightSources(s,program.ambient,Infinity);
+ const daylight=apertures.slice(0,DAYLIGHT_SOURCE_CAP);
  const sources:SiteLightingProgram['sources']=[...program.sources.map((source,i)=>roomAware?{...source,profile:program.fixtures[i]?.kind==='street'?'street' as const:'fixture' as const}:source),...daylight];
- const roomFill=roomAware?connectedRoomAmbient(s,indirect,daylight):indirect;
+ const roomFill=roomAware?connectedRoomAmbient(s,indirect,apertures):indirect;
  let key:string|undefined;
  const next={electrical,geometry,daylight,sources,roomAware,roomFill,
   get key(){return key??=JSON.stringify([program.ambient,roomAware,sources,
