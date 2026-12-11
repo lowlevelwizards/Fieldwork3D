@@ -2964,6 +2964,9 @@ export class TacticalScene3D{
           !(actor.side==='red'&&actor.alert==='idle'&&!activeAim),
         speed:actor.velocity
       });
+      // Only passive deployment idle inherits the opening ready pose. Any
+      // authored order, contact or physical clearance keeps existing priority.
+      if(actor.side==='blue'&&!s.started&&handlingIntent==='hold'&&actor.openingReadiness==='ready')handlingIntent='look';
       // E6.5: directional muzzle courtesy shares the existing roster pass
       // with stack proximity and safety. Previously the separate high-ready
       // scan repeated the roster walk and live-side/health comparisons.

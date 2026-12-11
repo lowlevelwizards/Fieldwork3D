@@ -1,3 +1,4 @@
+import {operatorOpeningReadiness,recommendedOpeningReadiness} from './deployment-weapon-readiness.ts';
 import {hasIssuedPrimary} from './equipment-loadouts.ts';
 import {restrictedInjuryStage} from './campaign-personnel-readiness.ts';
 /** Pure campaign-to-session bridge. No screen, DOM, persistence or renderer imports. */
@@ -12,11 +13,11 @@ import type {Session} from './breach-game.ts';
  * legacy careers, training and higher-risk deployments are unchanged. */
 export function patrolStartsHolstered(campaign:CampaignState,session:Pick<Session,'started'|'site'>):boolean{
  return !session.started&&!session.site?.training&&campaign.rules?.template==='dispatch'&&
-  !!campaign.dispatchCareerProfile&&campaign.contracts.some(c=>c.id===campaign.activeContractId&&c.risk===1);
+  !!campaign.dispatchCareerProfile&&recommendedOpeningReadiness(campaign.contracts.find(c=>c.id===campaign.activeContractId),true,true)==='holstered';
 }
 export function applyCampaignRosterToSession(session:Session,campaign:CampaignState,carryMode?:'unified'):void{
  session.manualCloseout=campaign.rules?.template==='dispatch'&&!session.site?.training;
- const startHolstered=patrolStartsHolstered(campaign,session);
+ const contract=campaign.contracts.find(c=>c.id===campaign.activeContractId);
  const snapshots=new Map<string,DeploymentInventorySnapshot>();
  if(carryMode==='unified')for(const a of team(session)){
   const m=tacticalSlotOperator(campaign,a.id);
@@ -33,8 +34,10 @@ export function applyCampaignRosterToSession(session:Session,campaign:CampaignSt
    a.appearanceSeed=m.appearanceSeed;
    a.wardrobe=m.wardrobe;
    const snapshot=snapshots.get(a.id);
-   if(snapshot)applyCapturedDeploymentInventory(a,snapshot,!hasIssuedPrimary(m.loadout)&&startHolstered);
-   else if(!hasIssuedPrimary(m.loadout))applyPatrolDeploymentInventory(a,{...m,carryMode,startHolstered});
+   const opening=!session.started&&!session.site?.training?operatorOpeningReadiness(contract,campaign.rules?.template==='dispatch',!!campaign.dispatchCareerProfile,m.id,m.loadout):undefined;
+   a.openingReadiness=opening;
+   if(snapshot)applyCapturedDeploymentInventory(a,snapshot,!hasIssuedPrimary(m.loadout)&&opening==='holstered');
+   else if(!hasIssuedPrimary(m.loadout))applyPatrolDeploymentInventory(a,{...m,carryMode,startHolstered:opening==='holstered'});
    else applyDeploymentInventory(a,m);
    const protection=initialArmorIntegrity(m.loadout);
    a.armorIntegrity=Math.min(protection.torso,m.armorCondition.torso);

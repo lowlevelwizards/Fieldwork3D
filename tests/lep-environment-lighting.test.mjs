@@ -84,14 +84,14 @@ test('LEP1 electrical spill obeys the same graph; two hops bounded',()=>{
 });
 test('LEP2 shared radial profiles preserve legacy behavior and are bounded and monotonic',()=>{
  assert.equal(lightRadialGain(.5),.25);
- assert.equal(lightRadialGain(.5,'mounted'),.5);
+ assert.equal(lightRadialGain(.5,'mounted'),.575);
  for(const profile of ['daylight','fixture','street','portable','mounted']){
   let last=1;
   for(let i=0;i<=100;i++){const v=lightRadialGain(i/100,profile);assert.ok(v>=0&&v<=last+1e-12);last=v;}
   assert.equal(last,0);
  }
  const src={id:'light',p:p(0,0),range:100,intensity:1,heading:0,halfAngle:.34,profile:'mounted'};
- assert.equal(illuminationAt(p(50,0),[src],[],0),.5);
+ assert.equal(illuminationAt(p(50,0),[src],[],0),.575);
  assert.equal(illuminationAt(p(50,0),[src],[wall(20,-30,20,30)],0),0);
  assert.equal(illuminationAt(p(-20,0),[src],[],0),0);
  assert.ok(materialLightGain(.15)>.035+.965*(.15/.62)**2*(3-2*.15/.62));

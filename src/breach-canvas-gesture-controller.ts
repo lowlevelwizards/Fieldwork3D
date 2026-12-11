@@ -191,6 +191,7 @@ export function createBreachCanvasGestureController(canvas:HTMLCanvasElement){
       return;
     }
     if(p.mode==='activeWatch'||p.mode==='watchTarget'){
+      if(p.pick?.watchTab)return;
       const travel=Math.hypot(e.clientX-p.startX,e.clientY-p.startY);
       if(watchDragReady(travel,e.pointerType)&&
         (p.mode==='activeWatch'||p.nodeId!==null)){

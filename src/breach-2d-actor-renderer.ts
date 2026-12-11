@@ -16,6 +16,7 @@ import {presentActor,presentCivilian,presentUnrecordedRescueMarker,presentTransi
 import {contactFade} from './breach-presentation.ts';
 import {presentShotEvidence} from './rendering/breach-shot-disclosure.ts';
 import {recordedEffectAllows,shotEffectRow,smokeEffectRow} from './breach-replay-effect-evidence.ts';
+import {APPROXIMATE_OBJECTIVE_STYLE as objectiveStyle} from './ui/objective-overlay-style.ts';
 import {objectiveLocationKnown,approximateObjectiveBounds,holdObjectiveBounds} from './breach-objective-intel.ts';
 import type {ReplayKnowledgeController} from './breach-replay-knowledge-controller.ts';
 export type Actor2DFrame={
@@ -116,9 +117,9 @@ function missionMarkers(){
   const bounds=!replaying&&state.mission==='secure'?
     approximateObjectiveBounds(state):null;
   if(bounds){
-    draw.save();draw.strokeStyle='#d9bf83';draw.lineWidth=2;
-    draw.fillStyle='rgba(202,175,105,.07)';
-    draw.setLineDash([8,6]);
+    draw.save();draw.strokeStyle=objectiveStyle.stroke;draw.lineWidth=objectiveStyle.width;
+    draw.fillStyle=objectiveStyle.fill;
+    draw.setLineDash([...objectiveStyle.dash]);
     draw.fillRect(bounds.minX,bounds.minY,bounds.maxX-bounds.minX,
       bounds.maxY-bounds.minY);
     draw.strokeRect(bounds.minX,bounds.minY,bounds.maxX-bounds.minX,

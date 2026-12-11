@@ -12,6 +12,8 @@ export type TacticalPick={
   nodeId?:number;
   /** A tracked waypoint anchors WATCH, dragging edits its target only. */
   watchOrigin?:boolean;
+  /** Compact tab selects an owner; it is never a drag handle. */
+  watchTab?:boolean;
   routeIndex?:number;
   routePoint?:{x:number;y:number};
   doorId?:string;
