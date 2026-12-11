@@ -36,7 +36,7 @@ export function createSitePowerState(site:Site,
   circuits:{
    'mains:0':mainOn(mode),'mains:1':mainOn(mode),
    'backup:emergency':!mainOn(mode),
-   ...Object.fromEntries(fixtures.filter(f=>f.mainCircuit.startsWith('zone:')).map(f=>[f.mainCircuit,mainOn(mode)]))
+   ...Object.fromEntries([...new Set([...fixtures.map(f=>f.mainCircuit),...site.doors.flatMap(d=>d.powerCircuit?[d.powerCircuit]:[])])].filter(k=>k.startsWith('zone:')).map(k=>[k,mainOn(mode)]))
   },
   switches:Object.fromEntries(fixtures.filter(f=>!f.emergencyOnly&&!f.switchId).map(f=>[f.id,true]))
  };
