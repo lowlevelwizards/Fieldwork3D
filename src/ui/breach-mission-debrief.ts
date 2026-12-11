@@ -8,6 +8,8 @@ import {sessionIntelligenceReview} from '../briefing/briefing-after-action.ts';
 import type {MissionRecorder} from '../breach-replay.ts';
 import {SQUAD_IDENTIFICATION_COLORS,type CampaignState} from '../campaign-state.ts';
 import type {DispatchIncidentContext} from '../dispatch-incident-context.ts';
+import {buildAfterActionReport} from '../breach-after-action-report.ts';
+import type {DebriefPortraitStatus} from '../breach-debrief-pose.ts';
 import type {ReplayActorIdentity} from '../breach-replay-manifest.ts';
 import type * as THREE from 'three';
 import {renderAfterActionWorkspace} from './breach-after-action-controller.ts';
@@ -29,7 +31,7 @@ export function renderMissionDebrief(input:{
  recorder:MissionRecorder;campaign:CampaignState|null;
  campaignMode:CampaignMode;incident?:DispatchIncidentContext|null;
  operationsLogged:number;
- captureAfterActionModels?:(identities:readonly ReplayActorIdentity[])=>ReadonlyMap<string,THREE.Group>;
+ captureAfterActionModels?:(identities:readonly ReplayActorIdentity[],statuses?:ReadonlyMap<string,DebriefPortraitStatus>)=>ReadonlyMap<string,THREE.Group>;
 }):void{
  const {ui,state,brief,recorder,campaign,campaignMode,operationsLogged,incident}=input;
  const incidentKey=incident?incident.campaignId+':'+incident.contractId:'';
@@ -102,14 +104,16 @@ export function renderMissionDebrief(input:{
       name:incident?.title??brief.name,stats,recorder,campaign,campaignMode,
       incident,operationsLogged,phase:state.phase
     }));
+    const report=root?buildAfterActionReport(recorder):undefined;
     if(root)renderAfterActionWorkspace(root,recorder,{
+      report,
       showIntel:!!state.operationDossier,
       operatorColors:new Map((campaign?.operators??[]).map((op,index)=>[
         op.id,op.squadColor??SQUAD_IDENTIFICATION_COLORS[
           index%SQUAD_IDENTIFICATION_COLORS.length]
       ])),
       modelSnapshots:input.captureAfterActionModels?.(
-        recorder.manifest?.actors??[]),
+        recorder.manifest?.actors??[],new Map((report?.operators??[]).map(op=>[op.id,op.status]))),
       inventory:buildAfterActionInventoryCloseout({
        session:state,recorder,
        mode:campaignMode==='mission'?'mission':
