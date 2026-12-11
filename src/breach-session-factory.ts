@@ -105,7 +105,10 @@ export function assembleSession(index=0,siteSeed?:number,
       if(spec){a.encounterActivity=spec.activity;a.encounterReadiness=spec.readiness;
         a.encounterRole=spec.role;a.encounterGroupId=spec.groupId;
         a.encounterRoutine=spec.routine?.map(p=>({...p}));
-        a.routineIndex=0;a.routinePauseUntil=1.5+enemyRng()*3;
+        a.routineIndex=0;
+        const pauseRoll=enemyRng();
+        a.routinePauseUntil=site.encounter?.careerBand!==undefined&&spec.role==='occupant'&&!!spec.routine?.length?
+          .5+pauseRoll*1.5:1.5+pauseRoll*3;
         a.encounterReactionUntil=Number.POSITIVE_INFINITY;}
       a.health=enemyRng()<.18?3:4;
       const group=site.encounter?.groups.find(g=>g.id===spec?.groupId);
