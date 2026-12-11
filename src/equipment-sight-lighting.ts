@@ -7,7 +7,7 @@ import type {NightVisionModel} from './equipment-loadouts.ts';
 import type {Session} from './breach-game.ts';
 import type {LightingMode} from './equipment-site-lighting.ts';
 import {resolvedStaticLighting} from './equipment-lighting-program-cache.ts';
-import {illuminationAt} from './equipment-light-field.ts';
+import {illuminationAt,FULL_LIGHT_LEVEL,NVG_SIGNAL_LEVEL} from './equipment-light-field.ts';
 import {activeWeaponLightSources,activeInfraredSources} from './equipment-portable-light-sources.ts';
 import {roomAmbientAt,enclosedAmbient} from './equipment-room-daylight.ts';
 
@@ -16,7 +16,7 @@ import {roomAmbientAt,enclosedAmbient} from './equipment-room-daylight.ts';
  */
 export function lightVisibilityGain(illumination:number):number{
  const level=Number.isFinite(illumination)?Math.max(0,Math.min(1,illumination)):0;
- return .30+.70*Math.min(1,level/.67);
+ return .30+.70*Math.min(1,level/FULL_LIGHT_LEVEL);
 }
 
 /** An issued and deployed optic improves existing dark-scene acquisition,
@@ -31,7 +31,7 @@ export function observerLightVisibilityGain(level:number,activeNvg:boolean|Night
  // geometric sight or range. Bright scenes retain a mild optical cost.
  const darkGain=model==='dual-tube'?.78:.66;
  const brightPenalty=model==='dual-tube'?.08:.14;
- const bright=Number.isFinite(level)?Math.max(0,Math.min(1,(level-.67)/.33)):0;
+ const bright=Number.isFinite(level)?Math.max(0,Math.min(1,(level-FULL_LIGHT_LEVEL)/(1-FULL_LIGHT_LEVEL))):0;
  return Math.max(.3,Math.min(1,base+(1-base)*darkGain-bright*brightPenalty));
 }
 
@@ -40,13 +40,13 @@ export function observerLightVisibilityGain(level:number,activeNvg:boolean|Night
  * are fictional balancing scalars, independent of geometrical sight. */
 export function roomAwarePerception(illumination:number,optic:boolean|NightVisionModel,distance:number){
  const level=Number.isFinite(illumination)?Math.max(0,Math.min(1,illumination)):0;
- const low=Math.min(1,level/.67);
- const available=Math.min(1,level/.08);
+ const low=Math.min(1,level/FULL_LIGHT_LEVEL);
+ const available=Math.min(1,level/NVG_SIGNAL_LEVEL);
  const assisted=optic?(optic==='dual-tube'?.78:.64)*available:0;
  const quality=low+(1-low)*assisted;
  const gain=(.12+.88*quality)/(1+Math.max(0,distance)/340*(1-quality)*2.5);
  const recognition=.40+.60*quality;
- const bright=optic?Math.min(1,Math.max(0,(level-.67)/.33))*(optic==='dual-tube'?.08:.14):0;
+ const bright=optic?Math.min(1,Math.max(0,(level-FULL_LIGHT_LEVEL)/(1-FULL_LIGHT_LEVEL)))*(optic==='dual-tube'?.08:.14):0;
  return {gain:gain*(1-bright),recognition};
 }
 
