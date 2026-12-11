@@ -587,7 +587,7 @@ function retryTactical3D():void{
   const camera=old?{focus:{...old.view.focus},yaw:old.view.yaw,zoom:old.view.zoom}:null;
   stage=null; // stale canvas events must not affect the new stage
   try{
-    old?.retireRenderer();
+    try{old?.retireRenderer();}catch(error){console.warn('[Tactical rendering] Retired context cleanup',error);}
     const replacement=new TacticalScene3D({recovery:true,site:state.site??null});
     stage=replacement;bindTacticalContextEvents(replacement);
     // The new renderer already composed this exact site.
@@ -596,7 +596,10 @@ function retryTactical3D():void{
     if(camera){replacement.view.zoom=camera.zoom;replacement.setYaw(camera.yaw);replacement.focusOn(camera.focus);}
     else{const actor=uid(selected);if(actor)replacement.focusOn(actor.p);}
     fog2D.invalidate();
-  }catch(error){const failed=stage;stage=null;failed?.retireRenderer();fallbackToTacticalPlan(error);}
+  }catch(error){const failed=stage;stage=null;
+    try{failed?.retireRenderer();}catch(cleanup){console.warn('[Tactical rendering] Failed retry cleanup',cleanup);}
+    fallbackToTacticalPlan(error);
+  }
 }
 function bindTacticalContextEvents(owner:TacticalScene3D):void{
   owner.canvas.addEventListener('webglcontextlost',()=>{
