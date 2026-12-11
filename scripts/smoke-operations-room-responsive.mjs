@@ -121,7 +121,9 @@ async function assessEstablishedCareer(page,name,mobile){
    check(warnBeforeRoster,name+' preflight advisories buried after roster');
    check(await sheet.locator('[data-briefing-role="objective"]').count()===1,name+' missing briefing objective hierarchy');
    check(await sheet.locator('.campaign-inline-briefing-intel dialog').count()===0,name+' briefing intelligence still opens nested dialog');
-   const summary=sheet.locator('.campaign-preflight-extra > summary');
+   const summary=sheet.locator('.campaign-preflight-extra > summary').filter({hasText:'ADDITIONAL INTELLIGENCE'});
+   const readiness=sheet.locator('.campaign-preflight-extra > summary').filter({hasText:'STARTING WEAPON READINESS'});
+   check(await readiness.count()===1,name+' missing starting readiness disclosure');
    const deploy=sheet.getByRole('button',{name:'ACCEPT & DEPLOY'});
    check(await deploy.isDisabled(),name+' injured squad must not be deployable');
    const cancel=sheet.getByRole('button',{name:'RETURN TO CONTRACTS',exact:true});
