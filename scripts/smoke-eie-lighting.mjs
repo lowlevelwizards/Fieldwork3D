@@ -34,6 +34,18 @@ try{
  assert.ok(result.daylightCovered.windowed<result.daylightOpen.windowed-20);
  assert.ok(result.daylightCovered.adjacent<result.daylightOpen.adjacent-5);
  assert.ok(Math.abs(result.daylightOpen.outside-result.daylightCovered.outside)<3);
+ assert.ok(result.nativeDisabled,'No duplicate native lights during modern flash');
+ for(const kind of ['floor','mark','casing','dust']){
+  assert.ok(result.flashPeak[kind]>result.flashBefore[kind]+3,kind+' '+JSON.stringify({before:result.flashBefore,peak:result.flashPeak}));
+  assert.ok(result.flashFade[kind]<result.flashPeak[kind]);
+  assert.ok(result.flashReduced[kind]<result.flashPeak[kind]);
+ }
+ assert.ok(Math.abs(result.flashPeak.blocked-result.flashBefore.blocked)<3);
+ assert.equal(result.flashPeak.cue,result.flashBefore.cue,'UI-like unpatched material stays unchanged');
+ assert.deepEqual(result.flashPeak,result.flashRewind);
+ assert.deepEqual(result.flashBefore,result.flashExpired);
+ await writeFile(out+'/flash-physical.png',Buffer.from(result.flashImage.split(',')[1],'base64'));
+ delete result.flashImage;
  await writeFile(out+'/daylight-connected.png',Buffer.from(result.daylightImage.split(',')[1],'base64'));
  delete result.daylightImage;
  await writeFile(out+'/rooms.png',Buffer.from(result.initial.split(',')[1],'base64'));
