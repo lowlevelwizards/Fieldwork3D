@@ -62,9 +62,10 @@ export function daylightSources(s:Session,ambient:number,limit=DAYLIGHT_SOURCE_C
    intensity:ambient*(night?.42:.88)*transmission,enabled:true});
  }
  // A genuinely open exterior aperture admits the same bounded daylight.
- for(const door of [...(s.doors??[]),...(s.site.openings??[]).map(o=>({...o,open:true,openFraction:1}))]){
+ for(const door of [...(s.doors??[]).map(d=>({...d,transmission:doorTransmitsSightAndLight(d)?Math.max(.55,d.openFraction??(d.open?1:0)):d.openFraction??(d.open?1:0)})),
+   ...(s.site.openings??[]).map(o=>({...o,transmission:1}))]){
   if(result.length>=limit)break;
-  const opening=door.openFraction??(door.open?1:0);
+  const opening=clamp(door.transmission);
   if(opening<.2)continue;
   const mid={x:(door.a.x+door.b.x)/2,y:(door.a.y+door.b.y)/2};
   const length=Math.hypot(door.b.x-door.a.x,door.b.y-door.a.y);if(length<1)continue;
