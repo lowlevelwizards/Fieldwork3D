@@ -364,7 +364,7 @@ function architecture(){
  * Weak keys ensure that retired missions do not accumulate light history.
  */
 type Beam2DHistory={x:number;y:number;yaw:number;tick:number;shoulderOffset:number;
- config:TeamActor['weaponConfiguration'];footprint:Pt[]};
+ config:TeamActor['weaponConfiguration'];footprint:Pt[];gradient:CanvasGradient};
 type Beam2DSessionCache={
  tick:number;revision:number;doorSignature:string;blockers:Segment[];
  history:Map<string,Beam2DHistory>;
@@ -382,7 +382,7 @@ function renderLightingMood2D(){
  draw.fillRect(bounds.minX-9,bounds.minY-9,
   bounds.maxX-bounds.minX+18,bounds.maxY-bounds.minY+18);
  if(roomShade>0&&state.site){
-  const powered=new Map(fixtureLightingVisuals(state).fixtures.filter(f=>f.intensity>0&&f.kind!=='street'&&f.kind!=='daylight').map(f=>[f.roomId,f.intensity]));
+  const powered=fixtureLightingVisuals(state).poweredRooms;
   for(const room of state.site.rooms){
    if(spatialSurfaceState(state,'room',room.id,isReplaying()&&replayKnowledge.omniscient)==='unknown')continue;
    draw.fillStyle='rgba(2,7,11,'+(roomShade*(1-.60*Math.min(1,powered.get(room.id)??0)))+')';
@@ -508,20 +508,21 @@ function renderWeaponLights2D(){
     state.doors,state.coverState,world.walls).muzzle;
    const beam=operatorLightBeam(actor,muzzle);
    const from=beam.p;
+   const footprint=lightBeamFootprint(from,beam.heading,cached.blockers,beam.range,beam.halfAngle);
+   let radius=1;for(let i=1;i<footprint.length;i++)radius=Math.max(radius,Math.hypot(footprint[i].x-from.x,footprint[i].y-from.y));
+   const gradient=draw.createRadialGradient(from.x,from.y,0,from.x,from.y,radius);
+   gradient.addColorStop(0,'rgba(216,232,220,.18)');
+   gradient.addColorStop(.45,'rgba(216,232,220,.075)');
+   gradient.addColorStop(1,'rgba(216,232,220,0)');
    cached.history.set(actor.id,{x:actor.p.x,y:actor.p.y,yaw,tick,
     shoulderOffset:actor.aimSideOffset??0,
     config:actor.weaponConfiguration,
-    footprint:lightBeamFootprint(from,beam.heading,cached.blockers,beam.range,beam.halfAngle)});
+    footprint,gradient});
   }
-  const polygon=cached.history.get(actor.id)!.footprint;
+  const {footprint:polygon,gradient}=cached.history.get(actor.id)!;
   draw.beginPath();draw.moveTo(polygon[0].x,polygon[0].y);
   for(let i=1;i<polygon.length;i++)draw.lineTo(polygon[i].x,polygon[i].y);
   draw.closePath();
-  const from=polygon[0],radius=Math.max(1,...polygon.slice(1).map(p=>Math.hypot(p.x-from.x,p.y-from.y)));
-  const gradient=draw.createRadialGradient(from.x,from.y,0,from.x,from.y,radius);
-  gradient.addColorStop(0,'rgba(216,232,220,.18)');
-  gradient.addColorStop(.45,'rgba(216,232,220,.075)');
-  gradient.addColorStop(1,'rgba(216,232,220,0)');
   draw.fillStyle=gradient;draw.fill();
  }
  draw.restore();
