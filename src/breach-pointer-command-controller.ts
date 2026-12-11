@@ -97,7 +97,7 @@ export function dispatchTacticalPointerRelease(port:PointerCommandPort,e:Pointer
   // independently refuses camera-mode releases even if moved is false.
   const cameraRelease=p.mode==='cameraMulti'||p.mode==='cameraOrbit'||
     p.mode==='cameraPan';
-  if(!cancelled&&!cameraRelease&&port.state.phase==='planning'&&
+  if(!cancelled&&!cameraRelease&&!(p.pick?.watchTab&&p.moved)&&port.state.phase==='planning'&&
      !port.replaying&&pointerCount===1){
     if((port.hudController.facing.looking||port.flashMode||port.pushMode||port.firePlacement||port.evacMode)&&
        (p.mode==='targetPreview'||p.mode==='undecided')){
