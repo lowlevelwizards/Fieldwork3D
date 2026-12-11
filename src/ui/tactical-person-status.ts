@@ -56,7 +56,7 @@ export function drawTacticalPersonStatus(ctx:CanvasRenderingContext2D,s:Session,
   ctx.beginPath();ctx.arc(x,y,11,-Math.PI/2,-Math.PI/2+Math.PI*2*(m.remaining??1));ctx.strokeStyle=m.color;ctx.stroke();
   ctx.fillStyle=m.color;
   if(friendly&&m.label==='BLEEDING'){
-   ctx.beginPath();ctx.moveTo(x,y-7);ctx.bezierCurveTo(x-2,y-2,x-6,y+1,x-6,y+4);ctx.arc(x,y+3,6,Math.PI,0,true);ctx.bezierCurveTo(x+6,y+1,x+2,y-2,x,y-7);ctx.fill();
+   ctx.beginPath();ctx.moveTo(x,y-7);ctx.bezierCurveTo(x-2,y-2,x-6,y+1,x-6,y+4);ctx.bezierCurveTo(x-6,y+11,x+6,y+11,x+6,y+4);ctx.bezierCurveTo(x+6,y+1,x+2,y-2,x,y-7);ctx.closePath();ctx.fill();
   }else{ctx.fillRect(x-5,y-1.5,10,3);ctx.fillRect(x-1.5,y-5,3,10);}
   ctx.font='bold 9px sans-serif';ctx.textAlign='center';ctx.textBaseline='bottom';
   ctx.lineWidth=3;ctx.strokeStyle='#202627';ctx.strokeText(m.label,x,y-14);
