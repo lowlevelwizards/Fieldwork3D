@@ -66,3 +66,18 @@ test('Step 4: wounded civilian observes danger but does not start an unauthored 
  stepCivilianResponse(c,.4,.2,{...env,noise:[{...sound,id:43,time:.3}]});
  assert.equal(c.state,'escorted');assert.equal(c.following,'rook');assert.equal(c.restrained,true);
 });
+
+test('OCI passive reassurance requires perceived safe presence and preserves hold without custody',()=>{
+ const person={id:'rook',p:{x:100,y:70},heading:0,health:4,velocity:0,posture:'stand',side:'blue',aim:0,secondarySwitch:{active:'holstered',desired:'holstered',fraction:0}};
+ const ready=make(),hidden=make();
+ for(const c of [ready,hidden]){c.state='hiding';c.orderedDown=true;c.fear=.65;}
+ for(let i=1;i<=35;i++){
+  stepCivilianResponse(ready,i*.2,.2,{...env,people:[person]});
+  stepCivilianResponse(hidden,i*.2,.2,{...env,people:[person],canSee:()=>false});
+ }
+ assert.equal(ready.state,'compliant');assert.equal(ready.orderedDown,true);
+ assert.equal(ready.restrained,false);assert.equal(ready.following,null);
+ assert.equal(hidden.state,'hiding');assert.equal(hidden.fear,.65);
+ stepCivilianResponse(ready,7.3,.3,{...env,people:[{...person,lastShotAt:7.2}]});
+ assert.ok(ready.fear>=.72);
+});

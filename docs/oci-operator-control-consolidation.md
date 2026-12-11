@@ -14,3 +14,11 @@ Baseline: 34b051ca75faffae674c62b8e7fb8e910de0030f. This is a rolling implementa
 
 ## Initial implementation
 OCI-2 first slice: quick reload priority; dedicated draw remains when holstered; unarmed reload is disabled. Update prior patrol regression contract to reflect requested behavior. Remaining stages are not complete.
+
+## Consolidation follow-through
+- Primary-free save/read, Quick Play, Studio and campaign preset transactions use existing equipment authorities. Reissue uses an owned matching serial; no implicit long gun or rounds.
+- Deliberate placement uses the existing world registry and does not auto-recover. A clean scene handover or confirmed secured recovery returns the exact item; otherwise the exact serial is removed from owned stock. Receipts are applied at operation settlement, not by the UI.
+- CALM and STAY HERE use independent fear and movement/custody signals. Passive reassurance reads confirmed observer evidence on the existing low-frequency tick. Recent danger suppresses it; no automatic escort or restraint.
+- Person-focused selection and execution use the same owner restriction for loose firearms; grounded primary controls use the actual carried state.
+- Added regression cases for primary-free persistence and presets, exact serial settlement, deliberate recovery, and visibility-gated reassurance. Updated existing action census and browser weapon selection assertions to reflect the added command and explicit None option.
+- Release acceptance remains contingent on actual CI outcomes and deployment verification. No workflow failures are to be waived to claim completion.

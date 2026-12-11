@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newCampaign,readCampaign,unequipCampaignPrimary,equipCampaignCatalogWeapon} from '../src/campaign-state.ts';
+import {newCampaign,readCampaign,unequipCampaignPrimary,equipCampaignCatalogWeapon,acceptContract,resolveOperation,saveCampaignKitPreset,applyCampaignKitPreset} from '../src/campaign-state.ts';
 import {catalogOwnedStock,weaponOwnershipIssues} from '../src/equipment-weapon-ownership.ts';
 import {initialRoster,equipRosterCatalogPreset,readRoster,resupplyRoster} from '../src/breach-roster.ts';
 import {captureDeploymentInventory,applyCapturedDeploymentInventory} from '../src/equipment-deployment-snapshot.ts';
@@ -37,4 +37,32 @@ test('Quick Play absence survives save preferences, resupply and live deployment
  assert.equal(actor.weaponConfiguration,undefined);assert.equal(actor.magazine,0);
  assert.equal(actor.secondarySwitch.active,op.loadout.secondary?.weapon?'secondary':'holstered');
  assert.notEqual(equipRosterCatalogPreset(next,m.id,preset.id).members[0].loadout.slots.primary,'primary-none');
+});
+
+test('primary-free and armed campaign presets return and reissue the same owned serial',()=>{
+ let c=newCampaign(81),o=c.operators[0];
+ c=saveCampaignKitPreset(c,o.id,'Armed');const armed=c.kitPresets.at(-1);
+ c=unequipCampaignPrimary(c,o.id);
+ c=saveCampaignKitPreset(c,o.id,'Unarmed');const empty=c.kitPresets.at(-1);
+ c=applyCampaignKitPreset(c,o.id,armed.id);
+ assert.equal(c.operators[0].weaponSerialId,o.weaponSerialId);
+ c=applyCampaignKitPreset(c,o.id,empty.id);
+ assert.equal(c.operators[0].weaponSerialId,null);
+ assert.ok(catalogOwnedStock(c).some(w=>w.id===o.weaponSerialId));
+ assert.deepEqual(weaponOwnershipIssues(c),[]);
+});
+test('abandoned primary receipt removes only the exact issued serial; returned receipt conserves stock',()=>{
+ for(const disposition of ['lost','returned']){
+  const c=newCampaign(81),o=c.operators[0],job=c.contracts.find(k=>k.status==='available');
+  assert.ok(job);const active=acceptContract(c,job.id);
+  const report={id:'oci-'+disposition,contractId:job.id,day:c.day,outcome:'failure',grade:'D',elapsed:30,objective:false,participatingIds:[o.id],casualties:[],events:[],primaryReceipts:{[o.id]:{serialId:o.weaponSerialId,disposition,rounds:disposition==='returned'?o.magazine:0}}};
+  const next=resolveOperation(active,report);
+  assert.notEqual(next,active);
+  assert.equal(next.operators[0].weaponSerialId,null);
+  assert.equal(next.operators[0].loadout.slots.primary,'primary-none');
+  assert.equal(next.inventory.serializedWeapons.some(w=>w.id===o.weaponSerialId),disposition==='returned');
+  assert.deepEqual(weaponOwnershipIssues(next),[]);
+  assert.ok(readCampaign(JSON.stringify(next)));
+  assert.strictEqual(resolveOperation(next,report),next);
+ }
 });
