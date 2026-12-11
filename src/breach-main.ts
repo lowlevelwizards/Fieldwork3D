@@ -23,6 +23,7 @@ import {
 import {TacticalScene3D,type ViewMode} from './breach-3d.ts';
 import {createBreach2DWorldRenderer,renderBreachTacticalWorldFrame,fitBreach2DView,centerBreach2DView} from './breach-2d-world-renderer.ts';
 import {createBreach2DActorRenderer} from './breach-2d-actor-renderer.ts';
+import {createPresentationFrameScope} from './breach-presentation-frame-scope.ts';
 import {createBreach2DVisibilityRenderer} from './breach-2d-visibility-renderer.ts';
 import {createBreach2DReplayOverlays} from './breach-2d-replay-overlays.ts';
 import {createBreach2DRouteOverlays} from './breach-2d-route-overlays.ts';
@@ -936,10 +937,18 @@ function executionMarkerPoint(a:TeamActor,projected:boolean):Pt{
   }
   return {x:a.p.x+15,y:a.p.y-25};
 }
+// The four overlay presenters share one coherent input sample per draw.
+const overlayFrame=createPresentationFrameScope(()=>({
+ state,replaying,selected,selectedNode,selectedActiveWatch,draggingNode,
+ draggingWatchTarget,trace,cursor,looking:targeting.isFacing,
+ ...replayDisplay.options,viewMode,recorder,
+ selectedReplayShotId:replayAnalysisUi.selectedReplayShotId,
+ viewScale,replayMovementHistory,doorFocusId,stage,cssW,cssH,dpr
+}));
 const actor2D=createBreach2DActorRenderer({
  draw,rect,line,circle,colorFor,worldToScreen,
  replayKnowledge,executionProblemStatus,executionMarkerPoint,
- getFrame:()=>({state,replaying,selected,...replayDisplay.options,viewMode})
+ getFrame:overlayFrame.read
 });
 /** Bounded forensic overlay; complete shot evidence stays in recorder. */
 function historicalShotVisible(shot:RecordedShot):boolean{
@@ -952,9 +961,7 @@ function historicalShotVisible(shot:RecordedShot):boolean{
 }
 const route2D=createBreach2DRouteOverlays({
  draw,line,circle,uid,colorFor,displayRouteCache,
- getFrame:()=>({state,replaying,selected,selectedNode,selectedActiveWatch,
-  draggingNode,draggingWatchTarget,trace,cursor,looking:targeting.isFacing,
-  ...replayDisplay.options,recorder})
+ getFrame:overlayFrame.read
 });
 /** Gold denotes actual historically observed cells for the selected operator.
  * Shared geometry/doors/people remain shared and are NEVER claimed as POV.
@@ -976,26 +983,22 @@ const world2D=createBreach2DWorldRenderer({
 const replay2D=createBreach2DReplayOverlays({
  draw,worldToScreen,colorFor,historicalShotVisible,
  replayPlayback,replayCamera,replayBodycam,
- getFrame:()=>({state,replaying,selected,recorder,
-   selectedReplayShotId:replayAnalysisUi.selectedReplayShotId,
-   ...replayDisplay.options,viewScale,replayMovementHistory})
+ getFrame:overlayFrame.read
 });
 const projected2D=createBreach2DProjectedOverlays({
  draw,line,circle,uid,worldToScreen,colorFor,selectedPlanNode,
  displayRouteCache,projectedRouteCache,drawExecutionProblem:actor2D.drawExecutionProblem,
  replayKnowledge,replayCamera,route2D,replay2D,
- getFrame:()=>({state,replaying,selected,selectedNode,selectedActiveWatch,
-  draggingNode,draggingWatchTarget,trace,...replayDisplay.options,
-   doorFocusId,stage,cssW,cssH,dpr})
+ getFrame:overlayFrame.read
 });
 function render(dt=0):void{
  advance2DCameraGlide(dt);
- renderBreachTacticalWorldFrame({
+ overlayFrame.run(()=>renderBreachTacticalWorldFrame({
   stage,viewMode,draw,dpr,cssW,cssH,ox,oy,viewScale,state,replaying,
   replayAnalysis:replayDisplay.options.replayAnalysis,
   photoClean:(photoMode?.active??false)||(photoMode?.replayClean??false),
   world2D,fog2D,actor2D,route2D,replay2D,projected2D
- });
+ }));
  if(!replaying&&!photoMode?.active&&!photoMode?.replayClean){
   if(personFocusId&&!visibleTacticalPerson(state,personFocusId))personFocusId=null;
   drawTacticalPersonStatus(draw,state,worldToScreen,viewMode==='plan2d',dpr,personFocusId,selected);
