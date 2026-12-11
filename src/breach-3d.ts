@@ -3343,26 +3343,23 @@ export class TacticalScene3D{
           breakdown.appearanceInvalidations??0;
        }
       }
-      if(object.root.visible||prewarmHostile){
-       const stamp=String(object.physical.root.userData.fieldworkLightingAppearanceKey??'')+'|'+actor.weapon;
-       if(this.graphicLookEnabled){
-       // Warm visual material composition before first contact too. Never
-       // display a hidden hostile's textures, pose, beam or foot shadows.
-       // Do not traverse hundreds of meshes every 60Hz frame. Recompose
-       // only after costume/weapon source materials actually changed.
-       if(object.root.userData.fieldworkProductionGraphicStamp!==stamp){
+      // Compute the shared invalidation stamp only for disclosed/prepared
+      // rigs, while keeping the explicit graphic prewarm eligibility gate.
+      const materialStamp=object.root.visible||prewarmHostile?
+       String(object.physical.root.userData.fieldworkLightingAppearanceKey??'')+'|'+actor.weapon:null;
+      if(this.graphicLookEnabled&&(object.root.visible||prewarmHostile)){
+       if(object.root.userData.fieldworkProductionGraphicStamp!==materialStamp){
         if(prewarmHostile)
          withPreparedVisibleRoot(object.root,()=>
           applyStudioGraphicLighting(object.root,APPROVED_GRAPHIC_LIGHTING));
         else applyStudioGraphicLighting(object.root,APPROVED_GRAPHIC_LIGHTING);
-        object.root.userData.fieldworkProductionGraphicStamp=stamp;
+        object.root.userData.fieldworkProductionGraphicStamp=materialStamp;
         this.graphicOperatorRestyles++;
        }
-       }
-       if(object.root.userData.fieldworkLocalLightStamp!==stamp){
+      }
+      if(materialStamp!==null&&object.root.userData.fieldworkLocalLightStamp!==materialStamp){
         applyLocalIllumination(object.physical.root);
-        object.root.userData.fieldworkLocalLightStamp=stamp;
-       }
+        object.root.userData.fieldworkLocalLightStamp=materialStamp;
       }
       // Rebuild caster choices only on projected-size/wardrobe tier changes.
       // A paused scene is explicitly invalidated when casters change.
