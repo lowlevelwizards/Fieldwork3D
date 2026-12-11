@@ -491,7 +491,7 @@ export function createTacticalPaletteController(config:{
       const on=currentControlState(control,power.circuits,power.switches);
       const name=control.kind==='switch'?'ROOM LIGHT':
         control.circuit==='mains:0'?(state.site.electricalLayout?'GENERAL LIGHTS':'MAINS A'):
-        control.circuit==='mains:1'?(state.site.electricalLayout?'SERVICE LIGHTS':'MAINS B'):control.circuit?.startsWith('zone:')?'UNIT LIGHTS':'EMERGENCY';
+        control.circuit==='mains:1'?(state.site.electricalLayout?'SERVICE LIGHTS':'MAINS B'):control.circuit?.startsWith('zone:structure:')?'ANNEX LIGHTS':control.circuit?.startsWith('zone:')?'UNIT LIGHTS':'EMERGENCY';
       powerActions.push({id:'ctxPower:'+(on?'off:':'on:')+control.id,
         label:(state.site.electricalLayout?(on?'OFF · ':'ON · '):(on?'CUT ':'RESTORE '))+name,group:'primary',
         title:'Queue a timed physical '+(on?'OFF':'ON')+
