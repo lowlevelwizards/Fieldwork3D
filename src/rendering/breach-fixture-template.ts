@@ -1,4 +1,4 @@
-/** E6.23 — opt-in immutable, box-authored fixture model templates.
+/** E6.23 — immutable, box-authored fixture model templates.
  * Only proven rigid, box-only fixture recipes are eligible. Tactical cover,
  * damage state, wear overlays and visibility remain owned by the site.
  * Artist variants and mutable/custom material recipes fail closed for now.
@@ -21,7 +21,7 @@ const RIGID_BOX_FAMILIES=new Set([
  'porch-post','support-column','privacy-fence','iron-fence',
  'chain-link-fence','fence'
 ]);
-// E6.24: separate opt-in for dense, static service/exterior prop silhouettes.
+// E6.24: dense, static service/exterior prop silhouettes.
 // Their visual recipes contain boxes only; no hinges, particles, animation,
 // procedural cylinders or shared mutable pose/material state.
 const SERVICE_BOX_FAMILIES=new Set([
@@ -29,6 +29,14 @@ const SERVICE_BOX_FAMILIES=new Set([
  'wayfinding-sign','trash-bin','bollard','utility-cabinet',
  'parking-block','parking-sign','street-lamp'
 ]);
+/** Production uses both proven families. Explicit old A/B switches keep
+ * their original meaning so the two historical comparison drivers still
+ * isolate exactly one feature rather than silently benchmarking on/on. */
+export function fixtureTemplatePolicy(params:Pick<URLSearchParams,'get'>){
+ const rigid=params.get('e623Fixture'),service=params.get('e624Service');
+ const includeService=service==='1'||(service===null&&rigid===null);
+ return {enabled:includeService||rigid!=='0',includeService};
+}
 type BaseSlot='wood'|'steel'|'olive'|'metal';
 type Slot={base:BaseSlot}|{solid:true;hex:number;
  roughness:number|undefined;surface:Parameters<FixtureVisualContext['solid']>[2]};
