@@ -56,3 +56,17 @@ test('B5 manual transforms survive batching, partial and reflected draws are kep
  assert.deepEqual(root.children,[a,b]);
  a.geometry.dispose();b.geometry.dispose();material.dispose();
 });
+
+test('B4 each static hair style is one rigid mesh and quiet eyes remain individually addressable',()=>{
+ const rig=createOperatorRig('core-b-hair','blue',true);
+ try{
+  for(const style of rig.visualKit.haircuts){
+   const parts=style.children.filter(o=>o instanceof THREE.Mesh);
+   assert.equal(parts.length,1);
+   assert.ok(parts[0].geometry.getAttribute('position').count>=24);
+  }
+  assert.equal(rig.visualKit.graphicMarks.children.filter(o=>o instanceof THREE.Mesh).length,1);
+  assert.equal(rig.visualKit.eyeMarks.length,2);
+  assert.notEqual(rig.visualKit.eyeMarks[0],rig.visualKit.eyeMarks[1]);
+ }finally{rig.dispose();}
+});
