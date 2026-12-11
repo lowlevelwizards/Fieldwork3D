@@ -34,7 +34,7 @@ const topologyCache=new WeakMap<Site,SiteLightTopology[]>();
 export function siteLightingTopology(site:Site):SiteLightTopology[]{
  if(site.electricalLayout){const previous=topologyCache.get(site);if(previous)return previous;}
  const reserved=site.electricalLayout?(site.streetInfrastructure?Math.min(3,site.cover.filter(c=>c.fixture==='street-lamp'&&!c.destroyed&&!c.toppled).length):0)+(site.wallDetails??[]).filter(d=>d.kind==='exterior-lamp').length:0;
- const count=Math.min(LIGHT_CAP-reserved,site.rooms.length);
+ const count=Math.max(0,Math.min(LIGHT_CAP-reserved,site.rooms.length));
  const neglected=site.condition==='vacant'||site.condition==='neglected';
  const result:SiteLightTopology[]=[];
  for(let index=0;index<count;index++){
@@ -114,9 +114,9 @@ export function poweredFixtureProfile(site:Site,f:SiteLightTopology){
  if(f.kind==='street'||f.propertyExterior)return {intensity:f.intensity*wear,range:f.range,indirect:0,kelvin:3200};
  const target=task||commercial?.88:sparse?.67:.79;
  const span=room?Math.hypot(room.w,room.h):f.range;
- return {intensity:Math.min(1,target*wear*variation*(f.switchId?.6:1)),
+ return {intensity:Math.min(1,target*wear*variation*(f.switchId ? .6 : 1)),
   range:Math.max(f.range,Math.min(240,span*.78)),
-  indirect:(task||commercial?.32:sparse?.20:.27)*wear*variation*(f.switchId?.4:1),
+  indirect:(task||commercial?.32:sparse?.20:.27)*wear*variation*(f.switchId ? .4 : 1),
   kelvin:commercial?(older?4000:4700):task?3600:older?2750:3100};
 }
 /** Slow, deterministic emergency pulse. No wall-clock or per-frame flicker. */
