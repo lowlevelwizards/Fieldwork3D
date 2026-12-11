@@ -109,6 +109,8 @@ import './ui/campaign-uxr-workspaces.css';
 import {buildQuickLoadoutGroups,loadoutGroupForSlot,QUICK_LOADOUT_GROUPS,
  type QuickLoadoutGroup} from './ui/quick-loadout-groups.ts';
 const utilityRefillText=(q:{secondary?:{wanted:number;issued:number};utilities?:Partial<Record<'smoke'|'frag'|'door-charge'|'chem-light',{wanted:number;issued:number}>>})=>['smoke','frag','door-charge','chem-light'].map(item=>{const n=q.utilities?.[item as 'smoke'|'frag'|'door-charge'|'chem-light'];return n?.wanted?' · '+n.issued+' / '+n.wanted+' '+item.toUpperCase():'';}).join('')+(q.secondary?.wanted?' · '+q.secondary.issued+' / '+q.secondary.wanted+' SIDEARM RDS':'');
+import {OPENING_READINESS,openingReadinessLabel,recommendedOpeningReadiness,compatibleOpeningReadiness,type OpeningReadinessSelection,type OpeningReadiness} from './deployment-weapon-readiness.ts';
+
 export type CampaignHandlers={
  carryMode?:'unified';
  newCampaign:()=>void;continueCampaign:()=>void;quickPlay:()=>void;training:()=>void;
@@ -120,7 +122,7 @@ export type CampaignHandlers={
  exportSandbox:()=>void;showMenu:()=>void;
  openReplayLibrary:()=>void;openMenuStudio:()=>void;
  openCampaignReplay?:(id:string)=>void;
- chooseContract:(id:string)=>void;resumeContract:()=>void;
+ chooseContract:(id:string,openingReadiness?:OpeningReadinessSelection)=>void;resumeContract:()=>void;
  reconContract:(id:string)=>void;
  researchThreat?:(id:string)=>void;
  buyAmmo:()=>void;buyMedical:()=>void;buyFlash:()=>void;
@@ -3520,6 +3522,40 @@ export class CampaignScreen{
   roster.append(node('h3','',dispatch?'RESPONSE TEAM · '+campaign.squadIds.length+'/'+campaignDeploymentCapacity(campaign):'ASSIGNED OPERATORS'));
   const assigned=campaign.squadIds.map(id=>campaign.operators.find(o=>o.id===id))
    .filter((o):o is NonNullable<typeof o>=>!!o);
+  const opening:OpeningReadinessSelection={team:contract.openingReadiness?.team,operators:{...contract.openingReadiness?.operators}};
+  const recommended=recommendedOpeningReadiness(contract,dispatch,!!campaign.dispatchCareerProfile);
+  const readySelect=(label:string,initial:OpeningReadiness|undefined,autoLabel:string,change:(mode:OpeningReadiness|undefined)=>void)=>{
+   const row=node('label','campaign-note');
+   row.append(node('span','',label+' · '));
+   const select=node('select','');
+   select.setAttribute('aria-label',label);
+   const auto=node('option','',autoLabel);auto.value='';select.append(auto);
+   for(const mode of OPENING_READINESS){const option=node('option','',openingReadinessLabel(mode));option.value=mode;select.append(option);}
+   select.value=initial??'';
+   select.addEventListener('change',()=>change(select.value?select.value as OpeningReadiness:undefined));
+   row.append(select);return row;
+  };
+  const starting=node('details','campaign-preflight-extra');
+  starting.append(node('summary','','STARTING WEAPON READINESS'),
+   readySelect('Team starting readiness',opening.team,'Recommended · '+openingReadinessLabel(recommended),mode=>{opening.team=mode;refreshOpeningLabels();}),
+   node('p','campaign-note','Starting posture only. Engagement permissions are unchanged. Primary-equipped operators use low ready instead of holstered.'));
+  const openingLabels=new Map<string,HTMLElement>();
+  function refreshOpeningLabels(){
+   for(const member of assigned){
+    const mode=opening.operators?.[member.id]??opening.team??recommended;
+    const label=openingLabels.get(member.id);
+    if(label)label.textContent=openingReadinessLabel(compatibleOpeningReadiness(mode,member.loadout));
+   }
+  }
+  for(const member of assigned){
+   const label=node('small','campaign-note');openingLabels.set(member.id,label);
+   const row=node('div','campaign-preflight-fix-actions');
+   row.append(readySelect(member.callsign+' starting readiness',opening.operators?.[member.id],'Team default',mode=>{
+    if(mode)opening.operators![member.id]=mode;else delete opening.operators![member.id];refreshOpeningLabels();
+   }),label);starting.append(row);
+  }
+  refreshOpeningLabels();
+  panel.append(starting);
   for(const member of assigned){
    const person=button('',()=>fix('personnel',member.id),'campaign-preflight-member');
    person.setAttribute('aria-label','Prepare '+member.callsign);
@@ -3610,7 +3646,7 @@ export class CampaignScreen{
    dismiss();
    this.preparationContractId=null;this.preparationCampaignId=null;
    this.homeTab='overview';
-   this.handlers.chooseContract(contract.id);
+   this.handlers.chooseContract(contract.id,opening);
   },'campaign-primary');
   deploy.disabled=!!campaign.activeContractId||!campaignSquadPresent(campaign)||!responseIsActionable(contract,campaign.day);
   if(deploy.disabled)deploy.title=responseIsDeferred(contract,campaign.day)?'Recall this scheduled response before deploying today':dispatch?'Assign deployable operators; remove or replace unavailable members':'Assign four ready operators; missing, retired, and recovering personnel cannot deploy';
