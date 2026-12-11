@@ -47,7 +47,7 @@ const patched=new WeakSet<THREE.Material>();
 /** Rasterize a conservative source footprint. Work stays bounded by the
  * existing grid. Previous coverage is included so removed lights clear. */
 class DynamicLightChannel{
- readonly samples=new Float32Array(LOCAL_LIGHT_GRID**2);
+ readonly samples=new Float64Array(LOCAL_LIGHT_GRID**2);
  private readonly coverage=new Uint8Array(LOCAL_LIGHT_GRID**2);
  private readonly next=new Uint8Array(LOCAL_LIGHT_GRID**2);
  private key:string|null=null;
@@ -62,6 +62,7 @@ class DynamicLightChannel{
    const x1=Math.min(n-1,Math.ceil((source.p.x+source.range-bounds.x)/dx));
    const y0=Math.max(0,Math.floor((source.p.y-source.range-bounds.y)/dy));
    const y1=Math.min(n-1,Math.ceil((source.p.y+source.range-bounds.y)/dy));
+   if(x0>x1||y0>y1)continue;
    for(let y=y0;y<=y1;y++)this.next.fill(1,y*n+x0,y*n+x1+1);
   }
   let count=0;
