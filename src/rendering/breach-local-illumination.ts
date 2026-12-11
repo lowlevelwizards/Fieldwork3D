@@ -5,16 +5,54 @@
 import * as THREE from 'three';
 import type {Session} from '../breach-game.ts';
 import {W,H} from '../breach-core.ts';
+import {roomContainsPoint} from '../worldgen/room-footprint.ts';
+import type {Site} from '../breach-site.ts';
+import type {Pt,Segment} from '../breach-core.ts';
 import {roomAwareLighting} from '../equipment-room-daylight.ts';
 import {localIlluminationField,type LocalIlluminationField} from '../equipment-sight-lighting.ts';
 
 export const LOCAL_LIGHT_GRID=48;
+export const LOCAL_REGION_GRID=256;
+const clamp=(v:number)=>Math.max(0,Math.min(1,v));
+/** Sample the actual polygon footprint; 0 means exterior, 255 is reserved. */
+export function illuminationRegion(site:Site,p:Pt):number{
+ const i=site.rooms.findIndex(room=>roomContainsPoint(room,p));
+ return i<0?0:Math.min(254,i+1);
+}
+/** Determine the exterior-facing side, not the entire wall's exposure. */
+export function exteriorWallNormal(site:Site,wall:Segment):Pt|null{
+ const dx=wall.b.x-wall.a.x,dy=wall.b.y-wall.a.y,len=Math.hypot(dx,dy);
+ if(len<.01)return null;
+ const nx=-dy/len,ny=dx/len;let votes=0;
+ for(const t of [.25,.5,.75]){
+  const x=wall.a.x+dx*t,y=wall.a.y+dy*t;
+  const a=illuminationRegion(site,{x:x+nx*12,y:y+ny*12});
+  const b=illuminationRegion(site,{x:x-nx*12,y:y-ny*12});
+  if(!a&&b)votes++;else if(a&&!b)votes--;
+ }
+ return votes?{x:nx*Math.sign(votes),y:ny*Math.sign(votes)}:null;
+}
+const wallSurfaces=new WeakMap<THREE.Material,{value:THREE.Vector3}>();
+export function configureWallIllumination(material:THREE.Material,site:Site,wall:Segment,exterior:boolean){
+ const n=exterior?exteriorWallNormal(site,wall):null;
+ const value=wallSurfaces.get(material)??{value:new THREE.Vector3()};
+ value.value.set(n?.x??0,n?.y??0,1);wallSurfaces.set(material,value);
+}
+const noWall={value:new THREE.Vector3()};
 const receiverByRenderer=new WeakMap<THREE.WebGLRenderer,LocalIlluminationReceiver>();
 const patched=new WeakSet<THREE.Material>();
 
 export class LocalIlluminationReceiver{
- private readonly bytes=new Uint8Array(LOCAL_LIGHT_GRID*LOCAL_LIGHT_GRID*2);
- readonly texture=new THREE.DataTexture(this.bytes,LOCAL_LIGHT_GRID,LOCAL_LIGHT_GRID,THREE.RGFormat,THREE.UnsignedByteType);
+ private readonly bytes=new Uint8Array(LOCAL_LIGHT_GRID*LOCAL_LIGHT_GRID*4);
+ private readonly staticSamples=new Float32Array(LOCAL_LIGHT_GRID*LOCAL_LIGHT_GRID);
+ private readonly regionBytes=new Uint8Array(LOCAL_REGION_GRID*LOCAL_REGION_GRID);
+ readonly texture=new THREE.DataTexture(this.bytes,LOCAL_LIGHT_GRID,LOCAL_LIGHT_GRID,THREE.RGBAFormat,THREE.UnsignedByteType);
+ readonly regions=new THREE.DataTexture(this.regionBytes,LOCAL_REGION_GRID,LOCAL_REGION_GRID,THREE.RedFormat,THREE.UnsignedByteType);
+ readonly exteriorAmbient={value:0};
+ private lastSite:Site|null=null;
+ private lastStaticKey='';
+ private points:Pt[]=[];
+ private regionIds=new Uint8Array(LOCAL_LIGHT_GRID*LOCAL_LIGHT_GRID);
  readonly bounds={value:new THREE.Vector4(0,0,W,H)};
  readonly enabled={value:0};
  readonly optic={value:0};
@@ -24,9 +62,12 @@ export class LocalIlluminationReceiver{
   this.texture.name='CIR shared local illumination';
   this.texture.minFilter=this.texture.magFilter=THREE.NearestFilter;
   this.texture.generateMipmaps=false;this.texture.needsUpdate=true;
+  this.regions.name='EIE static room footprint';
+  this.regions.minFilter=this.regions.magFilter=THREE.NearestFilter;
+  this.regions.generateMipmaps=false;this.regions.needsUpdate=true;
   receiverByRenderer.set(renderer,this);
  }
- reset(){this.field=null;this.lastKey='';this.enabled.value=0;this.optic.value=0;}
+ reset(){this.field=null;this.lastKey='';this.lastStaticKey='';this.lastSite=null;this.enabled.value=0;this.optic.value=0;}
  update(s:Session,allowed=true,optic:0|1|2=0):boolean{
   this.optic.value=allowed?optic:0;
   const field=allowed&&roomAwareLighting(s)&&s.site?localIlluminationField(s):null;
@@ -34,37 +75,96 @@ export class LocalIlluminationReceiver{
   if(!field){this.field=null;this.lastKey='';return false;}
   if(field===this.field)return true;
   this.field=field;
-  const b=s.site?.bounds??{minX:0,minY:0,maxX:W,maxY:H};
+  const site=s.site!;
+  const b=site.bounds??{minX:0,minY:0,maxX:W,maxY:H};
   const width=Math.max(1,b.maxX-b.minX),height=Math.max(1,b.maxY-b.minY);
-  const key=[b.minX,b.minY,width,height,field.key].join('/');
-  if(key===this.lastKey)return true;
+  const boundsKey=[b.minX,b.minY,width,height].join('/');
+  const key=boundsKey+'/'+field.key;
+  const changedSite=this.lastSite!==site;
+  if(!changedSite&&key===this.lastKey)return true;
   this.lastKey=key;this.bounds.value.set(b.minX,b.minY,width,height);
+  this.exteriorAmbient.value=field.ambient;
   const n=LOCAL_LIGHT_GRID;
-  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-   const p={x:b.minX+(x+.5)*width/n,y:b.minY+(y+.5)*height/n};
-   const index=(y*n+x)*2;
-   this.bytes[index]=Math.round(Math.max(0,Math.min(1,field.sample(p)))*255);
-   this.bytes[index+1]=Math.round(Math.max(0,Math.min(1,field.sampleInfrared(p)))*255);
+  if(changedSite){
+   this.lastSite=site;this.lastStaticKey='';
+   this.points=[];
+   for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const p={x:b.minX+(x+.5)*width/n,y:b.minY+(y+.5)*height/n};
+    this.regionIds[this.points.length]=illuminationRegion(site,p);
+    this.points.push(p);
+   }
+   // Rasterize actual room polygons once per site, not per frame or light.
+   // Region ids encode no occupants or knowledge.
+   this.regionBytes.fill(0);
+   const m=LOCAL_REGION_GRID;
+   for(let i=site.rooms.length-1;i>=0;i--){
+    const room=site.rooms[i],id=Math.min(254,i+1);
+    const x0=Math.max(0,Math.floor((room.x-b.minX)*m/width));
+    const x1=Math.min(m-1,Math.ceil((room.x+room.w-b.minX)*m/width));
+    const y0=Math.max(0,Math.floor((room.y-b.minY)*m/height));
+    const y1=Math.min(m-1,Math.ceil((room.y+room.h-b.minY)*m/height));
+    for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+     if(roomContainsPoint(room,{x:b.minX+(x+.5)*width/m,y:b.minY+(y+.5)*height/m}))
+      this.regionBytes[y*m+x]=id;
+    }
+   }
+   this.regions.needsUpdate=true;
+  }
+  const staticKey=boundsKey+'/'+field.staticKey;
+  const refreshStatic=staticKey!==this.lastStaticKey;
+  if(refreshStatic)this.lastStaticKey=staticKey;
+  for(let i=0;i<this.points.length;i++){
+   const p=this.points[i],index=i*4,region=this.regionIds[i];
+   if(refreshStatic){
+    this.staticSamples[i]=field.sampleStatic(p);
+    const kelvin=region?field.roomTemperature.get(site.rooms[region-1]?.id):undefined;
+    this.bytes[index+2]=region;
+    this.bytes[index+3]=Math.round(clamp(.5+(3500-(kelvin??3500))/4000)*255);
+   }
+   this.bytes[index]=Math.round(clamp(this.staticSamples[i]+field.samplePortable(p))*255);
+   this.bytes[index+1]=Math.round(clamp(field.sampleInfrared(p))*255);
   }
   this.texture.needsUpdate=true;
   return true;
  }
- dispose(){this.reset();this.texture.dispose();}
+ dispose(){this.reset();this.texture.dispose();this.regions.dispose();}
 }
 
 const needle='#include <opaque_fragment>';
 const shaderHeader=`
 uniform sampler2D fwLocalIllumination;
+uniform sampler2D fwLocalRegions;
+uniform float fwExteriorAmbient;
+uniform vec3 fwWallSurface;
 uniform vec4 fwLocalBounds;
 uniform float fwLocalEnabled;
 uniform float fwLocalOptic;
+vec4 fwRegionSample(vec2 uv){
+ float region=texture2D(fwLocalRegions,uv).r;
+ vec2 cell=uv*48.0-.5;
+ vec2 base=floor(cell),t=fract(cell);
+ vec4 a=texture2D(fwLocalIllumination,(base+vec2(.5,.5))/48.0);
+ vec4 b=texture2D(fwLocalIllumination,(base+vec2(1.5,.5))/48.0);
+ vec4 c=texture2D(fwLocalIllumination,(base+vec2(.5,1.5))/48.0);
+ vec4 d=texture2D(fwLocalIllumination,(base+vec2(1.5,1.5))/48.0);
+ vec4 w=vec4((1.0-t.x)*(1.0-t.y),t.x*(1.0-t.y),(1.0-t.x)*t.y,t.x*t.y);
+ w*=vec4(1.0-step(.001,abs(a.b-region)),1.0-step(.001,abs(b.b-region)),1.0-step(.001,abs(c.b-region)),1.0-step(.001,abs(d.b-region)));
+ float sum=dot(w,vec4(1.0));
+ if(sum<.0001)return vec4(region<.001?fwExteriorAmbient:.004,0.0,region,.5);
+ return (a*w.x+b*w.y+c*w.z+d*w.w)/sum;
+}
 `;
 const shade=`
  if(fwLocalEnabled>.5){
   vec3 fwLocalWorld=cameraPosition+transpose(mat3(viewMatrix))*(-vViewPosition);
-  vec2 fwLocalUV=(fwLocalWorld.xz-fwLocalBounds.xy)/fwLocalBounds.zw;
+  vec3 fwWorldNormal=transpose(mat3(viewMatrix))*normal;
+  // Offset only structural surfaces, never moving occupants or props.
+  vec2 fwPoint=fwLocalWorld.xz+fwWorldNormal.xz*fwWallSurface.z*9.0;
+  vec2 fwLocalUV=(fwPoint-fwLocalBounds.xy)/fwLocalBounds.zw;
   if(all(greaterThanEqual(fwLocalUV,vec2(0.0)))&&all(lessThanEqual(fwLocalUV,vec2(1.0)))){
-   vec2 fwLocalSample=texture2D(fwLocalIllumination,fwLocalUV).rg;
+   vec4 fwLocalSample=fwRegionSample(fwLocalUV);
+   bool fwOutsideWall=length(fwWallSurface.xy)>.5&&(dot(fwWorldNormal.xz,fwWallSurface.xy)>.25||fwWorldNormal.y>.5);
+   if(fwOutsideWall)fwLocalSample=vec4(max(fwLocalSample.r,fwExteriorAmbient),fwLocalSample.g,0.0,.5);
    float fwLocalLevel=fwLocalSample.r;
    if(fwLocalOptic>.5){
     float fwSignal=min(1.0,fwLocalSample.r+fwLocalSample.g);
@@ -76,7 +176,9 @@ const shade=`
    // Preserve the existing graphic normal bands and material colors. The
    // minimum is a presentation readability floor, not physical light.
    float fwLocalGain=mix(.035,1.0,smoothstep(0.0,.62,fwLocalLevel));
-   outgoingLight=outgoingLight*fwLocalGain+diffuseColor.rgb*fwLocalLevel*.24;
+   float fwWarm=(fwLocalSample.a-.5)*fwLocalLevel;
+   vec3 fwTint=vec3(1.0+fwWarm*.20,1.0+fwWarm*.035,1.0-fwWarm*.27);
+   outgoingLight=(outgoingLight*fwLocalGain+diffuseColor.rgb*fwLocalLevel*.24)*fwTint;
   }
  }
 `;
@@ -91,12 +193,15 @@ export function enableLocalIlluminationMaterial(material:THREE.Material):boolean
   if(!receiver||!shader.fragmentShader.includes(needle)||
      shader.fragmentShader.includes('uniform sampler2D fwLocalIllumination;'))return;
   shader.uniforms.fwLocalIllumination={value:receiver.texture};
+  shader.uniforms.fwLocalRegions={value:receiver.regions};
+  shader.uniforms.fwExteriorAmbient=receiver.exteriorAmbient;
+  shader.uniforms.fwWallSurface=wallSurfaces.get(material)??noWall;
   shader.uniforms.fwLocalBounds=receiver.bounds;
   shader.uniforms.fwLocalEnabled=receiver.enabled;
   shader.uniforms.fwLocalOptic=receiver.optic;
   shader.fragmentShader=shaderHeader+shader.fragmentShader.replace(needle,shade+needle);
  };
- material.customProgramCacheKey=()=>key()+':cir-local-light';
+ material.customProgramCacheKey=()=>key()+':eie-local-light';
  patched.add(material);material.needsUpdate=true;return true;
 }
 /** Call on site composition and actual appearance changes, not every RAF. */
