@@ -26,6 +26,7 @@ on:
       - 'tests/refactor-e6-24-service-prop-template.test.mjs'
       - 'src/breach-quickplay-controller.ts'
       - 'scripts/verification/core-b-scene-matrix*.mjs'
+      - 'scripts/verification/core-b-workspace-soak.mjs'
       - '.github/workflows/core-b-runtime.yml'
   workflow_dispatch:
 permissions:
@@ -247,5 +248,65 @@ jobs:
         if: always()
         with:
           name: core-b-scene-matrix
+          path: artifacts/core-b/
+          if-no-files-found: warn
+
+  workspace-soak:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      - name: Exact-base and candidate Studio/Arsenal resource census
+        env:
+          FIELDWORK_CI_CHROME: '1'
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          candidate="$PWD"
+          base="$RUNNER_TEMP/core-b-workspace-base"
+          git worktree add --detach "$base" "$BASE_SHA"
+          trap 'git worktree remove --force "$base"' EXIT
+          ln -s "$candidate/node_modules" "$base/node_modules"
+          cmp "$base/package-lock.json" package-lock.json
+          cp scripts/verification/core-b-workspace-soak.mjs "$base/scripts/verification/"
+          mkdir -p artifacts/core-b
+          (cd "$base" && node scripts/verification/core-b-workspace-soak.mjs "$candidate/artifacts/core-b/base-workspace.json")
+          node scripts/verification/core-b-workspace-soak.mjs artifacts/core-b/candidate-workspace.json
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';import assert from 'node:assert/strict';
+          const load=name=>JSON.parse(fs.readFileSync('artifacts/core-b/'+name+'-workspace.json'));
+          const b=load('base'),c=load('candidate');
+          assert.equal(c.browser,b.browser);assert.deepEqual(c.viewport,b.viewport);
+          assert.equal(c.rows.length,30);assert.equal(b.rows.length,30);
+          assert.deepEqual(c.rows.map(x=>x.workbench),b.rows.map(x=>x.workbench));
+          assert.deepEqual(c.errors,[]);assert.deepEqual(b.errors,[]);
+          const keys=['connected','detached','canvases'];
+          const comparison=keys.map(key=>{
+           const max=x=>Math.max(...x.rows.slice(3).map(r=>r.returned[key]));
+           const drift=x=>Math.max(0,max(x)-x.rows[2].returned[key]);
+           return {key,baseMax:max(b),candidateMax:max(c),baseDrift:drift(b),candidateDrift:drift(c)};
+          });
+          fs.writeFileSync('artifacts/core-b/workspace-comparison.json',JSON.stringify(comparison,null,2));
+          for(const row of comparison){
+           assert.ok(row.candidateMax<=row.baseMax,'workspace high-water growth: '+JSON.stringify(row));
+           assert.ok(row.candidateDrift<=row.baseDrift,'workspace resource drift: '+JSON.stringify(row));
+          }
+          console.log('CORE B thirty Studio/Arsenal round trips comparative witness');
+          NODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: core-b-workspace-soak
           path: artifacts/core-b/
           if-no-files-found: warn
