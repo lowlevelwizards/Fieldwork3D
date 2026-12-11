@@ -69,6 +69,9 @@ const utilityTrace=process.argv.includes('--utility-trace');
 const routeTransitions=process.argv.includes('--route-transitions');
 // D3.29B: audit-only capture at the EXACT frame an order is cancelled.
 const d329CancellationDoorWitness=process.argv.includes('--d329-cancellation-door-witness');
+// CORE C0: extra offline route feasibility at cancellation/end, never
+// included in the live route observer totals or used to change a plan.
+const coreCRouteForensics=process.argv.includes('--core-c-route-forensics');
 // D3.25D: strictly read-only endpoint feasibility for known failed entry.
 const d325StallFeasibility=process.argv.includes('--d325-stall-feasibility');
 // D3.26B: strictly cold end-state microstride truth for the three physical
@@ -242,6 +245,22 @@ function planEntry(session,actors){
  return {accepted:0,goals:new Map(),door:null,
   rejected:4,reason:'no eligible four-person entry template',
   rejectedDoors:rejectedDoors.slice(0,12)};
+}
+function coreCFeasibility(session,from,goal){
+ const world=sessionWorldGeometry(session);
+ const summarize=path=>({nodes:path.length,first:path[0]??null,last:path.at(-1)??null});
+ const normal=routeWithNormalWorld(from,goal,session.doors,world);
+ const narrow=routeWithSqueezeWorld(from,goal,session.doors,world);
+ const fine=coldFineMotorWorldRoute(from,goal,session.doors,world);
+ const portal=routeToNextOperableDoor(from,goal,session.doors,world);
+ const sweep=(a,b)=>sweptBodyClear(a,b,session.doors,OPERATOR_RADIUS,world);
+ return {goal:{...goal},from:{...from},worldRevision:world.revision,
+  fromClear:bodyClear(from,session.doors,OPERATOR_RADIUS,world),
+  goalClear:bodyClear(goal,session.doors,OPERATOR_RADIUS,world),
+  normal:{...summarize(normal),allSwept:normal.length>0&&fullBodyMotorRouteClear(from,normal,sweep,Infinity)},
+  narrow:summarize(narrow),fine:summarize(fine),portal:summarize(portal),
+  doors:session.doors.map(d=>({id:d.id,locked:!!d.locked,open:!!d.open,
+   fraction:d.openFraction??0,jammed:!!d.jammed,wedged:!!d.wedged,heldBy:d.heldBy??null}))};
 }
 function run(site,seed,kind){
  const quiet={...site,training:true,enemies:[],encounter:undefined};
@@ -417,6 +436,7 @@ function run(site,seed,kind){
        goal:{...target},nodes:targetRoute.length,
        first:targetRoute[0]??null,
        last:targetRoute.at(-1)??null}}:{}),
+      ...(coreCRouteForensics&&target?{coreCFeasibility:coreCFeasibility(session,a.p,target)}:{}),
       failedOrder:failure,failedCount:a.failedOrders,
       selectedDoorId:selected??null,
       initialSelectedDoor:selected?initialD329Doors?.get(selected)??null:null,
@@ -1441,7 +1461,14 @@ function run(site,seed,kind){
       routeFirst:first,routeFirstSwept:firstSwept,
       joinProbes,localJoin};
    }):null;
+  const coreCUnresolved=coreCRouteForensics?actors.filter(a=>
+   !a.failedOrders&&planned.goals.has(a.id)&&
+   dist(a.p,planned.goals.get(a.id))>=16).map(a=>({
+    actor:a.id,activeOrder:a.plan[0]?.kind??null,
+    feasibility:coreCFeasibility(session,a.p,a.plan[0]?.p??planned.goals.get(a.id))
+   })):null;
   return {mode:kind,doorId:planned.door?.id??null,accepted:planned.accepted,
+   ...(coreCUnresolved?{coreCUnresolved}:{}),
    successful,queueDrained:complete,
    cancelledOrders:actors.reduce((n,a)=>n+(a.failedOrders??0),0),
    rejected:planned.rejected,reason:planned.reason??null,
