@@ -1,0 +1,33 @@
+/** EIC6: physical device grouping and one visibility/readiness projection. */
+import type {Site} from '../breach-site.ts';
+import {liveVisibility,type Session,type TeamActor} from '../breach-game.ts';
+import {sitePowerControls,currentControlState,controlPosition,POWER_CONTROL_REACH,type SitePowerControl} from '../equipment-site-power-controls.ts';
+import {powerContactStandpoint} from '../breach-environment-contact.ts';
+import type {Pt} from '../breach-core.ts';
+type Device={id:string;p:Pt;height:number;kind:SitePowerControl['kind'];controls:SitePowerControl[]};
+const deviceCache=new WeakMap<Site,Device[]>();
+export function electricalDevices(site:Site):readonly Device[]{
+ const saved=deviceCache.get(site);if(saved)return saved;
+ const details=new Map((site.wallDetails??[]).map(d=>[d.id,d]));
+ const devices=new Map<string,Device>();
+ for(const c of sitePowerControls(site)){
+  const id=c.sourceDetailId??(c.kind+':'+c.p.x+','+c.p.y);
+  const device=devices.get(id);
+  if(device)device.controls.push(c);
+  else devices.set(id,{id,p:c.p,height:details.get(c.sourceDetailId??'')?.height??17,kind:c.kind,controls:[c]});
+ }
+ const result=[...devices.values()];deviceCache.set(site,result);return result;
+}
+export function electricalDeviceState(device:Device,s:Session):'on'|'off'|'mixed'{
+ const power=s.sitePower;if(!power)return 'off';
+ let on=0;for(const c of device.controls)if(currentControlState(c,power.circuits,power.switches))on++;
+ return on===0?'off':on===device.controls.length?'on':'mixed';
+}
+export function visibleElectricalDevices(s:Session):readonly Device[]{
+ if(!s.site||!s.sitePower||s.sitePower.mode!==s.lightingMode)return [];
+ return electricalDevices(s.site).filter(d=>liveVisibility(s,d.p));
+}
+export function nearbyElectricalDevices(s:Session,a:TeamActor,at:Pt):readonly Device[]{
+ return visibleElectricalDevices(s).filter(d=>controlPosition(at,d.p)<=POWER_CONTROL_REACH&&
+  !!powerContactStandpoint(s,a,at,d.controls[0])).sort((x,y)=>controlPosition(at,x.p)-controlPosition(at,y.p)||x.id.localeCompare(y.id));
+}
