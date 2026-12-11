@@ -5,7 +5,7 @@ import {setEquipmentChoice,setShieldIssue,type EquipmentLoadout} from '../equipm
 import {readFieldInventory,initialFieldInventory,FIELD_ITEM_IDS,fieldQuantity,type FieldInventory} from '../equipment-field-inventory.ts';
 import {readWardrobe,type WardrobeOptions} from '../operator-wardrobe-data.ts';
 import {normalizeStudioPresetName,outfitPresetForKit} from '../operator-studio-presets.ts';
-import {setRosterWardrobe} from '../breach-roster.ts';
+import {setRosterWardrobe,equipRosterCatalogPreset} from '../breach-roster.ts';
 import {arsenalRecipeFromLegacy,readArsenalRecipe,type ArsenalRecipeV2} from '../arsenal/recipes.ts';
 import {quoteQuickPlayArsenalEdit,applyQuickPlayArsenalEdit} from '../arsenal/quickplay-adapter.ts';
 import {quoteUnifiedPreparation} from '../equipment-unified-preparation.ts';
@@ -40,7 +40,7 @@ export function readKitPreset(raw:unknown):StudioKitPreset|null{
   const id=raw.slots[slot];if(typeof id!=='string'||!validEquipmentChoice(slot,id))return null;
   slots[slot]=id;
  }
- if(slots.primary!=='primary-'+primary.weapon)return null;
+ if(slots.primary!=='primary-none'&&slots.primary!=='primary-'+primary.weapon)return null;
  const field=readFieldInventory(raw.field,{version:1,slots});
  // Reject malformed or unrepresentable rows, not just a sanitized smaller load.
  if(raw.field.stacks.some(row=>!object(row)||!FIELD_ITEM_IDS.includes(row.itemId as typeof FIELD_ITEM_IDS[number])||
@@ -81,8 +81,8 @@ export function applyStudioAppearancePreset(roster:StudioRoster,id:string,wardro
  * Legacy records without a secondary field retain the existing sidearm. */
 export function applyStudioKitPreset(roster:StudioRoster,id:string,raw:StudioKitPreset):StudioRoster{
  const preset=readKitPreset(raw),member=roster.members.find(m=>m.id===id);
- if(!preset||!member||!quoteQuickPlayArsenalEdit(roster,id,preset.primary).valid)return roster;
- const armed=applyQuickPlayArsenalEdit(roster,id,preset.primary);
+ if(!preset||!member||preset.slots.primary!=='primary-none'&&!quoteQuickPlayArsenalEdit(roster,id,preset.primary).valid)return roster;
+ const armed=preset.slots.primary==='primary-none'?equipRosterCatalogPreset(roster,id,'primary-none'):applyQuickPlayArsenalEdit(roster,id,preset.primary);
  const m=armed.members.find(x=>x.id===id);if(!m)return roster;
  let kit=m.loadout;
  if(preset.shield!==undefined)kit=setShieldIssue(kit,preset.shield);
