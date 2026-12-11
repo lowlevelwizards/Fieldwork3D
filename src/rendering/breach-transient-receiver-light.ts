@@ -43,6 +43,9 @@ const receivers=new WeakMap<THREE.WebGLRenderer,TransientReceiverLight>();
 export function registerTransientReceiverLight(renderer:THREE.WebGLRenderer,receiver:TransientReceiverLight){
  receivers.set(renderer,receiver);
 }
+export function unregisterTransientReceiverLight(renderer:THREE.WebGLRenderer,receiver:TransientReceiverLight){
+ if(receivers.get(renderer)===receiver)receivers.delete(renderer);
+}
 const header=`
 uniform sampler2D fwTransientReach;
 uniform vec4 fwTransientSources[2];
