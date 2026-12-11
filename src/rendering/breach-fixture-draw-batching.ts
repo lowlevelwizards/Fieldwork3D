@@ -39,10 +39,28 @@ export function consolidateStaticFixtureParts(root:THREE.Object3D,
   }
   for(const [material,keyed] of groups)for(const members of keyed.values()){
    if(members.length<2)continue;
-   const parts=members.map(mesh=>{
-    mesh.updateMatrix();
-    return mesh.geometry.clone().applyMatrix4(mesh.matrix);
+   // Reject incompatible batches before allocating/transformed-copying
+   // every vertex. Three's merger would reject these same schemas.
+   const reference=members[0].geometry;
+   const names=Object.keys(reference.attributes);
+   const compatible=members.every(({geometry})=>
+    !!geometry.index===!!reference.index&&
+    Object.keys(geometry.attributes).length===names.length&&
+    names.every(name=>{
+     const a=reference.getAttribute(name),b=geometry.getAttribute(name);
+     return !!b&&a.itemSize===b.itemSize&&a.normalized===b.normalized&&
+      a.array.constructor===b.array.constructor;
+    })&&geometry.morphTargetsRelative===reference.morphTargetsRelative&&
+    Object.keys(geometry.morphAttributes).length===0);
+   if(!compatible)continue;
+   const safe=members.every(mesh=>{
+    if(mesh.matrixAutoUpdate)mesh.updateMatrix();
+    return mesh.matrix.determinant()>0&&mesh.geometry.drawRange.start===0&&
+     mesh.geometry.drawRange.count===Infinity&&!mesh.customDepthMaterial&&
+     !mesh.customDistanceMaterial;
    });
+   if(!safe)continue;
+   const parts=members.map(mesh=>mesh.geometry.clone().applyMatrix4(mesh.matrix));
    const combined=mergeGeometries(parts,false);
    for(const part of parts)part.dispose();
    if(!combined)continue; // mixed attributes/topology: preserve source parts
