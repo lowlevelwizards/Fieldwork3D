@@ -529,20 +529,28 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
       if(!voice||range<=PERSON_CONTACT_REACH)a.lastCivilianContactAt=s.seconds;
       if(command==='reassure'){
         person.fear=Math.max(0,person.fear-.45);
-        if(!person.following&&!person.directedMovement&&!person.orderedDown&&!person.restrained&&person.fear<.45)setCivilianState(person,'compliant',s.seconds);
+        if(!person.following&&!person.directedMovement&&!person.restrained&&person.fear<.45&&person.state!=='compliant'&&person.state!=='escorted'){
+          const holding=person.orderedDown;
+          if(setCivilianState(person,'compliant',s.seconds)&&holding){
+            person.orderedDown=true;person.goal=null;person.nav=[];
+          }
+        }
         notify(s,'CIVILIAN REASSURED');
         battleEvent(s,'interaction',a,person.p,'CIVILIAN REASSURED',{targetId:person.id,contributorId:a.id});
       }else if(command==='evacuate'||command==='approach'||command==='down'){
         person.following=null;person.directedMovement=undefined;
         if(command==='down'){
-          setCivilianState(person,'hiding',s.seconds);person.orderedDown=true;person.goal=null;person.nav=[];
+          // Holding position is an order, not a loss of cooperation or custody.
+          if(person.state!=='compliant'&&person.state!=='escorted')setCivilianState(person,'hiding',s.seconds);
+          else setCivilianState(person,'compliant',s.seconds);
+          person.orderedDown=true;person.goal=null;person.nav=[];
         }else{
           setCivilianState(person,'escorted',s.seconds);
           const gap=Math.max(24,d(a.p,person.p));
           person.directedMovement={kind:command,destination:command==='evacuate'?clone(s.scenario.extract):{x:a.p.x+(person.p.x-a.p.x)*24/gap,y:a.p.y+(person.p.y-a.p.y)*24/gap}};
         }
         if(person.rescueTarget&&s.rescue)s.rescue.following=null;
-        notify(s,command==='evacuate'?'PERSON DIRECTED TO EXIT':command==='approach'?'PERSON APPROACHING':'PERSON DOWN — HOLDING');
+        notify(s,command==='evacuate'?'PERSON DIRECTED TO EXIT':command==='approach'?'PERSON APPROACHING':'PERSON HOLDING POSITION');
         battleEvent(s,'interaction',a,person.p,'CIVILIAN '+command.toUpperCase(),{targetId:person.id,contributorId:a.id});
       }else if(n.interaction==='stop-following-civilian'){
         if(!knownEscort&&!person.directedMovement){

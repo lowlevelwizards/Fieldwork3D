@@ -2324,7 +2324,7 @@ function mission(s:Session,dt:number){
   const objectiveReached=atObjective.length>0;
   if(s.mission==='secure'&&objectiveReached&&
      (s.missionType!=='rescue'||!rescuePerson||
-      (rescuePerson.state==='compliant'||rescuePerson.state==='escorted'||!!rescuePerson.carriedById||rescuePerson.orderedDown===true))){
+      (rescuePerson.state==='compliant'||rescuePerson.state==='escorted'||!!rescuePerson.carriedById))){
     if(s.missionType==='hold'){
       // A contested position is not secured merely by standing on its
       // marker. Nearby active defenders arrest the actual hold clock.

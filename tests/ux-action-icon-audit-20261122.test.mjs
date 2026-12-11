@@ -29,7 +29,7 @@ test('all authoritative contextual action IDs have semantic icons, never focus f
 
 test('contextual names describe commands; state labels reflect current policy',()=>{
  const options={...base,
-  nearCivilian:true,nearSuspect:true,nearRestrainableSuspect:true,
+  nearCivilian:true,reassureCivilian:true,nearSuspect:true,nearRestrainableSuspect:true,
   nearRestrainableCivilian:true,nearSearchableSuspect:true,
   nearDroppedFirearm:true,nearEscortableSuspect:true,
   nearFollowingSuspect:true,escortableCivilian:true,
@@ -39,7 +39,8 @@ test('contextual names describe commands; state labels reflect current policy',(
   secondaryIssued:true,secondaryHand:'secondary'};
  const actions=contextActionChoices(options);
  const name=id=>actions.find(a=>a.id===id)?.label;
- assert.equal(name('ctxSecureCivilian'),'REASSURE');
+ assert.equal(name('ctxSecureCivilian'),undefined);
+ assert.equal(name('ctxReassureCivilian'),'CALM');
  assert.equal(name('ctxDoor'),undefined);
  assert.equal(name('ctxRestrainSuspect'),'RESTRAIN SUSPECT');
  assert.equal(name('ctxRestrainCivilian'),'RESTRAIN');
