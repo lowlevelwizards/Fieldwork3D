@@ -18,6 +18,7 @@ export type BreachBootConfig=Readonly<{
  civilianPreview:boolean;
  legacyStudy:boolean;
  quickEntry:boolean;
+ electricalPreview?:true;
  requestedSeed:number|null;
  requestedCondition:number|null;
  lighting:LightingMode;
@@ -61,6 +62,7 @@ export function parseBreachBootConfig(query:string|URLSearchParams):BreachBootCo
   civilianPreview:params.get('civilians')!=='0',
   legacyStudy:params.has('fixedSite'),
   quickEntry:params.has('quick'),
+  ...(params.get('electrical')==='1'?{electricalPreview:true as const}:{}),
   requestedSeed,requestedCondition,
   lighting:BREACH_LIGHTING_MODES.find(mode=>mode===rawLighting)??'day',
   scale:BREACH_SITE_SCALES.find(scale=>scale===rawScale)??'standard',
