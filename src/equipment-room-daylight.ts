@@ -4,7 +4,7 @@ import type {Session} from './breach-game.ts';
 import type {IlluminationSource} from './equipment-light-field.ts';
 import {roomContainsPoint} from './worldgen/room-footprint.ts';
 import {normalizeWindowCovering} from './breach-window-coverings.ts';
-import type {LightingMode} from './equipment-site-lighting.ts';
+import type {LightingMode,SiteLightingProgram} from './equipment-site-lighting.ts';
 
 export const DAYLIGHT_SOURCE_CAP=12;
 export const roomAwareLighting=(s:Session)=>s.sitePower?.ambientModel==='room-aware';
@@ -15,9 +15,17 @@ export function roomShadeOpacity(mode:LightingMode):number{
 export function enclosedAmbient(ambient:number):number{
  return Math.min(ambient,.0015+ambient*.003);
 }
-export function ambientForPoint(s:Session,p:Pt,ambient:number):number{
+/** Only energized fixtures contribute to their own enclosed room. */
+export function roomFixtureAmbient(program:SiteLightingProgram):ReadonlyMap<string,number>{
+ const values=new Map<string,number>();
+ for(const f of program.fixtures)if(f.indirect&&f.kind!=='street')
+  values.set(f.roomId,Math.min(.50,(values.get(f.roomId)??0)+f.indirect));
+ return values;
+}
+export function ambientForPoint(s:Session,p:Pt,ambient:number,indirect?:ReadonlyMap<string,number>):number{
  if(!roomAwareLighting(s)||!s.site)return ambient;
- return s.site.rooms.some(room=>roomContainsPoint(room,p))?enclosedAmbient(ambient):ambient;
+ const room=s.site.rooms.find(room=>roomContainsPoint(room,p));
+ return room?Math.min(1,enclosedAmbient(ambient)+(indirect?.get(room.id)??0)):ambient;
 }
 export type DaylightSource=IlluminationSource&{roomId:string};
 export function daylightSources(s:Session,ambient:number):DaylightSource[]{

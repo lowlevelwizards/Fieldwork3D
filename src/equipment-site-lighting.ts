@@ -9,7 +9,9 @@ import type {SitePowerState,SitePowerCircuit} from './equipment-site-power.ts';
 export type LightingMode='day'|'evening'|'night'|'blackout'|'emergency';
 export type SiteLight={id:string;roomId:string;p:{x:number;y:number};
  kind:'ceiling'|'fluorescent'|'worklight'|'emergency'|'street';
- power:'mains'|'backup';intensity:number;range:number};
+ power:'mains'|'backup';intensity:number;range:number;
+ /** Room reflection and cosmetic temperature; absent in legacy programs. */
+ indirect?:number;kelvin?:number};
 export type SiteLightingProgram={
  mode:LightingMode;ambient:number;fixtures:SiteLight[];
  sources:IlluminationSource[];
@@ -63,6 +65,29 @@ export function siteLightingTopology(site:Site):SiteLightTopology[]{
  }
  return result;
 }
+/** Modern visual/environmental profile. Stable across switches, no extra RNG.
+ * Condition affects working fixture output; room purpose and building era
+ * determine color. Legacy topology/preset output remains unchanged. */
+export function poweredFixtureProfile(site:Site,f:SiteLightTopology){
+ const room=site.rooms.find(r=>r.id===f.roomId);
+ const purpose=(room?.purpose??'').toLowerCase();
+ const commercial=/office|retail|clinic|warehouse|garage|utility/.test(site.archetype??'');
+ const task=/kitchen|bath|restroom|toilet|work|shop|clinic|utility/.test(purpose);
+ const sparse=/closet|storage|janitor/.test(purpose);
+ const older=site.identity?.era==='older';
+ const level=Number.isFinite(site.conditionLevel)?Math.max(0,Math.min(100,site.conditionLevel!)):
+  site.condition==='neglected'||site.condition==='vacant'?75:site.condition==='busy'?35:15;
+ const upkeep=site.identity?.upkeep;
+ const wear=Math.max(.55,1-level*.003-(upkeep==='neglected'?.10:0));
+ const variation=.94+mod(site.seed+f.roomId.split('').reduce((n,ch)=>n+ch.charCodeAt(0)*17,0),13)*.01;
+ if(f.kind==='street')return {intensity:f.intensity*wear,range:f.range,indirect:0,kelvin:3200};
+ const target=task||commercial?.88:sparse?.67:.79;
+ const span=room?Math.hypot(room.w,room.h):f.range;
+ return {intensity:Math.min(1,target*wear*variation),
+  range:Math.max(f.range,Math.min(240,span*.78)),
+  indirect:(task||commercial?.32:sparse?.20:.27)*wear*variation,
+  kelvin:commercial?(older?4000:4700):task?3600:older?2750:3100};
+}
 /** Slow, deterministic emergency pulse. No wall-clock or per-frame flicker. */
 export function emergencyLightPhase(state:SitePowerState|undefined,seconds:number):number{
  return state?.emergencyPattern==='intermittent'&&state.circuits['backup:emergency']?Math.floor(Math.max(0,seconds)/1.5)%2:0;
@@ -78,11 +103,14 @@ function poweredSiteLighting(site:Site,mode:LightingMode,
   const backup=!mains&&f.backupEligible&&state.circuits['backup:emergency']&&
    (!state.ambientModel||!f.failed);
   if(!mains&&!backup)continue;
+  const modern=state.ambientModel==='room-aware'?poweredFixtureProfile(site,f):null;
+  const emergencyIntensity=emergencyLightPhase(state,seconds)===1?.045:.35;
   fixtures.push({
    id:f.id,roomId:f.roomId,p:f.p,
    kind:backup?'emergency':f.kind,
    power:backup?'backup':'mains',
-   intensity:backup?(emergencyLightPhase(state,seconds)===1?.045:.35):f.intensity,range:f.range
+   intensity:backup?emergencyIntensity:modern?.intensity??f.intensity,range:modern?.range??f.range,
+   ...(modern?{indirect:backup?emergencyIntensity*.16:modern.indirect,kelvin:backup?3000:modern.kelvin}:{})
   });
  }
  return {mode,ambient,fixtures,

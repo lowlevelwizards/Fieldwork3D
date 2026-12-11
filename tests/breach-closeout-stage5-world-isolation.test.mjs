@@ -24,6 +24,7 @@ const drawing=()=>{
  const ctx=new Proxy({},{
   get(target,key){
    if(key==='canvas')return {width:640,height:740};
+   if(key==='createRadialGradient')return ()=>({addColorStop(){}});
    if(key==='moveTo'||key==='lineTo')
     return (x,y)=>polygons.push([x,y]);
    return ()=>{};

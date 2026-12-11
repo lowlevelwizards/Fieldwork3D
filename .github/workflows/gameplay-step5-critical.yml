@@ -11,6 +11,10 @@ on:
       - 'src/breach-mission-controller.ts'
       - 'src/breach-replay.ts'
       - 'src/rendering/breach-site-light-presenter.ts'
+      - 'src/rendering/breach-local-illumination.ts'
+      - 'tests/eie-lighting.test.mjs'
+      - 'scripts/smoke-eie-lighting.mjs'
+      - 'scripts/eie-lighting-browser-fixture.mjs'
       - 'src/ui/breach-mission-screens.ts'
       - 'tests/gameplay-step5-environment.test.mjs'
       - '.github/workflows/gameplay-step5-critical.yml'
@@ -33,8 +37,27 @@ jobs:
       - name: Typecheck and environment regressions
         run: |
           npm run check
-          node --experimental-strip-types --test tests/gameplay-step5-environment.test.mjs tests/l1-0-lighting-baseline.test.mjs tests/l1-1-authoritative-site-power.test.mjs tests/l1-2-physical-power-controls.test.mjs tests/l1-3-powered-lighting-parity.test.mjs tests/l1-4-flashlight-usability.test.mjs tests/l1-5-night-vision.test.mjs tests/equipment-26-03-sight-lighting.test.mjs tests/equipment-26-04-lighting-presentation.test.mjs tests/equipment-21-03-weapon-light-beam.test.mjs tests/breach-mission-controller-step8.test.mjs tests/briefing-mission-facts.test.mjs tests/briefing-composer.test.mjs tests/briefing-card-v3.test.mjs tests/briefing-dossier-persistence.test.mjs tests/breach-mission-screens-step11.test.mjs tests/training-k1-sites.test.mjs tests/training-k1-final-acceptance.test.mjs tests/release-d2-5-perception-quality.test.mjs tests/worldgen-ad10d-rendering-replay.test.mjs
+          node --experimental-strip-types --test tests/gameplay-step5-environment.test.mjs tests/eie-lighting.test.mjs tests/cir-contact-illumination.test.mjs tests/l1-0-lighting-baseline.test.mjs tests/l1-1-authoritative-site-power.test.mjs tests/l1-2-physical-power-controls.test.mjs tests/l1-3-powered-lighting-parity.test.mjs tests/l1-4-flashlight-usability.test.mjs tests/l1-5-night-vision.test.mjs tests/equipment-26-03-sight-lighting.test.mjs tests/equipment-26-04-lighting-presentation.test.mjs tests/equipment-21-03-weapon-light-beam.test.mjs tests/breach-mission-controller-step8.test.mjs tests/briefing-mission-facts.test.mjs tests/briefing-composer.test.mjs tests/briefing-card-v3.test.mjs tests/briefing-dossier-persistence.test.mjs tests/breach-mission-screens-step11.test.mjs tests/training-k1-sites.test.mjs tests/training-k1-final-acceptance.test.mjs tests/release-d2-5-perception-quality.test.mjs tests/worldgen-ad10d-rendering-replay.test.mjs
       - name: Production build
         run: npm run build
       - name: Existing authored-lighting baseline
         run: node --experimental-strip-types scripts/audit-l1-lighting-baseline.mjs --check
+  webgl:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/smoke-eie-lighting.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eie-lighting-pixels
+          path: artifacts/eie-lighting/
+          if-no-files-found: warn
+          retention-days: 7
