@@ -4,7 +4,7 @@ import type {ReplayActorIdentity} from './breach-replay-manifest.ts';
 import type {OperatorPose} from './breach-operator-animation-contract.ts';
 import type {OperatorAfterAction} from './breach-after-action-report.ts';
 import {hasIssuedPrimary} from './equipment-loadouts.ts';
-export type DebriefPortraitStatus=OperatorAfterAction['status'];
+export type DebriefPortraitStatus=OperatorAfterAction['status']|NonNullable<OperatorAfterAction['portraitCondition']>;
 export function debriefPortraitPose(actor:ReplayActorIdentity,status:DebriefPortraitStatus='unknown'):OperatorPose{
  const armed=(status==='active'||status==='wounded')&&hasIssuedPrimary(actor.equipment);
  return {x:0,z:0,heading:-Math.PI/2,travelYaw:-Math.PI/2,velocity:0,seconds:0,stride:0,
