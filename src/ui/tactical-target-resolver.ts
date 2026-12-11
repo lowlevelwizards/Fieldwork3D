@@ -2,7 +2,7 @@
  * Keep this module pure: it chooses intent, never changes a plan or selection.
  * A precisely touched object beats a nearby selection halo. */
 export type TacticalPickKind=
-  'operator'|'node'|'watch'|'activeWatch'|'flash'|'problem'|'door'|'route'|'person';
+  'operator'|'node'|'watch'|'activeWatch'|'flash'|'problem'|'door'|'route'|'person'|'electrical';
 export type TacticalPick={
   kind:TacticalPickKind;
   distancePx:number;
@@ -18,11 +18,12 @@ export type TacticalPick={
   routePoint?:{x:number;y:number};
   doorId?:string;
   personId?:string;
+  electricalId?:string;
 };
 const TIE_PX=5;
 const kindRank:Record<TacticalPickKind,number>={
   problem:0,activeWatch:1,watch:2,flash:3,
-  operator:4,person:5,node:6,door:7,route:8
+  operator:4,person:5,node:6,door:7,electrical:8,route:9
 };
 /** Selection priority only breaks genuinely close geometric ties.
  * Selection history, hidden actors and world-unit proximity play no role. */
