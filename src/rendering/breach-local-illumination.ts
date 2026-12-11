@@ -205,6 +205,40 @@ const shade=`
   }
  }
 `;
+type ReceiverShader={fragmentShader:string;vertexShader:string;uniforms:Record<string,{value:any}>};
+function bindLocalUniforms(shader:ReceiverShader,receiver:LocalIlluminationReceiver,material:THREE.Material){
+  shader.uniforms.fwLocalIllumination={value:receiver.texture};
+  shader.uniforms.fwLocalRegions={value:receiver.regions};
+  shader.uniforms.fwRoomFallback={value:receiver.roomFallback};
+  shader.uniforms.fwExteriorAmbient=receiver.exteriorAmbient;
+  shader.uniforms.fwWallSurface=wallSurfaces.get(material)??noWall;
+  shader.uniforms.fwLocalBounds=receiver.bounds;
+  shader.uniforms.fwLocalEnabled=receiver.enabled;
+  shader.uniforms.fwLocalOptic=receiver.optic;
+}
+const physicalBasicShade=(world:string)=>shade.replace('cameraPosition+transpose(mat3(viewMatrix))*(-vViewPosition)',world)
+ .replace('transpose(mat3(viewMatrix))*normal','vec3(0.0)')
+ .replace('+diffuseColor.rgb*fwLocalLevel*.24','');
+/** The billboard batch already owns its own shader and per-instance center.
+ * Reuse the same receiver response, without another buffer or CPU field scan. */
+export function enablePhysicalPuffLighting(material:THREE.ShaderMaterial):void{
+ if(patched.has(material))return;
+ const prior=material.onBeforeCompile,key=material.customProgramCacheKey.bind(material);
+ material.onBeforeCompile=(shader,renderer)=>{
+  prior.call(material,shader,renderer);
+  const receiver=receiverByRenderer.get(renderer);
+  const output='gl_FragColor=vec4(vTint*shade,alpha);';
+  if(!receiver||!shader.fragmentShader.includes(output))return;
+  bindLocalUniforms(shader,receiver,material);
+  const world='vFWPhysicalWorld';
+  const transient=bindTransientReceiverLight(shader,renderer)?modernTransientShade(world,'vec3(0.0)'):'';
+  shader.vertexShader='varying vec3 vFWPhysicalWorld;\n'+shader.vertexShader.replace('vec4 center=modelViewMatrix*instanceMatrix*vec4(0.0,0.0,0.0,1.0);','vFWPhysicalWorld=(modelMatrix*instanceMatrix*vec4(0.0,0.0,0.0,1.0)).xyz;\nvec4 center=modelViewMatrix*instanceMatrix*vec4(0.0,0.0,0.0,1.0);');
+  shader.fragmentShader=shaderHeader+'varying vec3 vFWPhysicalWorld;\n'+shader.fragmentShader.replace(output,
+   'vec3 outgoingLight=vTint*shade;vec4 diffuseColor=vec4(vTint,alpha);'+physicalBasicShade(world)+transient+'gl_FragColor=vec4(outgoingLight,alpha);');
+ };
+ material.customProgramCacheKey=()=>key()+':lep-puff-light';
+ patched.add(material);material.needsUpdate=true;
+}
 /** Basic materials are opt-in physical evidence; UI and luminous FX stay unlit. */
 export function enableLocalIlluminationMaterial(material:THREE.Material,physicalBasic=false):boolean{
  const basic=physicalBasic&&material instanceof THREE.MeshBasicMaterial;
@@ -217,14 +251,7 @@ export function enableLocalIlluminationMaterial(material:THREE.Material,physical
   const receiver=receiverByRenderer.get(renderer);
   if(!receiver||!shader.fragmentShader.includes(needle)||
      shader.fragmentShader.includes('uniform sampler2D fwLocalIllumination;'))return;
-  shader.uniforms.fwLocalIllumination={value:receiver.texture};
-  shader.uniforms.fwLocalRegions={value:receiver.regions};
-  shader.uniforms.fwRoomFallback={value:receiver.roomFallback};
-  shader.uniforms.fwExteriorAmbient=receiver.exteriorAmbient;
-  shader.uniforms.fwWallSurface=wallSurfaces.get(material)??noWall;
-  shader.uniforms.fwLocalBounds=receiver.bounds;
-  shader.uniforms.fwLocalEnabled=receiver.enabled;
-  shader.uniforms.fwLocalOptic=receiver.optic;
+  bindLocalUniforms(shader,receiver,material);
   const world=basic?'vFWPhysicalWorld':'cameraPosition+transpose(mat3(viewMatrix))*(-vViewPosition)';
   const normal=basic?'vec3(0.0)':'normal';
   if(basic){
@@ -242,9 +269,7 @@ export function enableLocalIlluminationMaterial(material:THREE.Material,physical
     `+project);
    shader.fragmentShader='varying vec3 vFWPhysicalWorld;\n'+shader.fragmentShader;
   }
-  const local=basic?shade.replace('cameraPosition+transpose(mat3(viewMatrix))*(-vViewPosition)',world)
-    .replace('transpose(mat3(viewMatrix))*normal','vec3(0.0)')
-    .replace('+diffuseColor.rgb*fwLocalLevel*.24',''):shade;
+  const local=basic?physicalBasicShade(world):shade;
   const transient=bindTransientReceiverLight(shader,renderer)?modernTransientShade(world,normal):'';
   shader.fragmentShader=shaderHeader+shader.fragmentShader.replace(needle,local+transient+needle);
  };
