@@ -28,7 +28,7 @@ export type SiteLightTopology={
  /** Physical lamp head height for the pooled renderer. */
  height?:number;
  backupEligible:boolean;failed:boolean;intensity:number;range:number;
- switchId?:string;emergencyOnly?:boolean;propertyExterior?:boolean;
+ switchId?:string;emergencyOnly?:boolean;propertyExterior?:boolean;backupOf?:SitePowerCircuit;
 };
 const topologyCache=new WeakMap<Site,SiteLightTopology[]>();
 export function siteLightingTopology(site:Site):SiteLightTopology[]{
@@ -66,7 +66,7 @@ export function siteLightingTopology(site:Site):SiteLightTopology[]{
    const commercial=!['house','townhouse','apartment'].includes(site.archetype??'');
    if(commercial&&(r.kind==='hall'||/hall|entry|exit|vestibule/.test(r.purpose??''))){
     result.push({...f,id:'emergency:'+r.id,kind:'emergency',mainCircuit:'backup:emergency',
-     emergencyOnly:true,backupEligible:false,failed:false,intensity:.35,range:Math.min(100,f.range)});
+     emergencyOnly:true,backupOf:f.mainCircuit,backupEligible:false,failed:false,intensity:.35,range:Math.min(100,f.range)});
    }
   }
   for(const f of primary){
@@ -114,9 +114,9 @@ export function poweredFixtureProfile(site:Site,f:SiteLightTopology){
  if(f.kind==='street'||f.propertyExterior)return {intensity:f.intensity*wear,range:f.range,indirect:0,kelvin:3200};
  const target=task||commercial?.88:sparse?.67:.79;
  const span=room?Math.hypot(room.w,room.h):f.range;
- return {intensity:Math.min(1,target*wear*variation),
+ return {intensity:Math.min(1,target*wear*variation*(f.switchId?.6:1)),
   range:Math.max(f.range,Math.min(240,span*.78)),
-  indirect:(task||commercial?.32:sparse?.20:.27)*wear*variation,
+  indirect:(task||commercial?.32:sparse?.20:.27)*wear*variation*(f.switchId?.4:1),
   kelvin:commercial?(older?4000:4700):task?3600:older?2750:3100};
 }
 /** Slow, deterministic emergency pulse. No wall-clock or per-frame flicker. */
@@ -130,7 +130,7 @@ function poweredSiteLighting(site:Site,mode:LightingMode,
  const fixtures:SiteLight[]=[];
  for(const f of siteLightingTopology(site)){
   if((!f.emergencyOnly&&state.switches[f.switchId??f.id]===false)||((f.kind==='street'||f.propertyExterior)&&mode==='day'))continue;
-  if(f.emergencyOnly&&(state.circuits['mains:0']||!state.circuits['backup:emergency']))continue;
+  if(f.emergencyOnly&&(state.circuits[f.backupOf??'mains:0']||!state.circuits['backup:emergency']))continue;
   const mains=!f.emergencyOnly&&(site.electricalLayout&&f.kind==='street'?(state.publicLighting??true):state.circuits[f.mainCircuit])&&!f.failed;
   const backup=!mains&&(f.emergencyOnly||f.backupEligible)&&state.circuits['backup:emergency']&&
    (!state.ambientModel||!f.failed);
