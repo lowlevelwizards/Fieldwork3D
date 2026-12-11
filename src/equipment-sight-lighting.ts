@@ -9,7 +9,7 @@ import type {LightingMode} from './equipment-site-lighting.ts';
 import {resolvedStaticLighting} from './equipment-lighting-program-cache.ts';
 import {illuminationAt} from './equipment-light-field.ts';
 import {activeWeaponLightSources,activeInfraredSources} from './equipment-portable-light-sources.ts';
-import {ambientForPoint} from './equipment-room-daylight.ts';
+import {roomAmbientAt} from './equipment-room-daylight.ts';
 
 /** Always permits slow visual acquisition at close range in ambient darkness.
  * Midday brightness exactly preserves the pre-lighting sight timings.
@@ -77,8 +77,8 @@ export function actorLightingLevels(session:Session):ReadonlyMap<string,number>{
  const {blockers}=staticLighting.geometry,staticSources=staticLighting.sources;
  const portable=activeWeaponLightSources(session.operators,session.doors,
    {cover:session.coverState,walls:site.walls});
- const ambient=program.ambient;
- const sampleStatic=(p:Pt)=>illuminationAt(p,staticSources,blockers,ambientForPoint(session,p,ambient,indirect));
+ const ambient=program.ambient,roomAware=power?.ambientModel==='room-aware';
+ const sampleStatic=(p:Pt)=>illuminationAt(p,staticSources,blockers,roomAware?roomAmbientAt(site,p,ambient,indirect):ambient);
  const samplePortable=(p:Pt)=>portable.length?illuminationAt(p,portable,blockers,0):0;
  const sample=(p:Pt)=>Math.min(1,sampleStatic(p)+samplePortable(p));
  const levels=new Map<string,number>();
@@ -92,7 +92,7 @@ export function actorLightingLevels(session:Session):ReadonlyMap<string,number>{
  }
  let portableKey:string|undefined;
  const field:LocalIlluminationField={
-  staticKey:staticLighting.key,
+  get staticKey(){return staticLighting.key;},
   get portableKey(){return portableKey??=JSON.stringify([portable,irSources]);},
   get key(){return this.staticKey+'/'+this.portableKey;},
   sample,sampleStatic,samplePortable,ambient,roomTemperature,
