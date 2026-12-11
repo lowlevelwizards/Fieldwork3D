@@ -4,6 +4,7 @@ import type {Site} from '../breach-site.ts';
 import type {EncounterActorSpec} from './encounter-types.ts';
 import {pointToSegment,type Pt} from '../breach-core.ts';
 import {encounterRng} from './encounter-rng.ts';
+import {roomContainsPoint,roomBoundarySegments} from './room-footprint.ts';
 const near=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
 const workStations=new Set(['desk','reception-desk','transaction-counter',
  'checkout','control-panel','workbench','packing-station','prep-table',
@@ -17,20 +18,21 @@ const fixtureStops=(c:{x:number;y:number;w:number;h:number}):Pt[]=>[
  {x:c.x,y:c.y-c.h/2-19},{x:c.x,y:c.y+c.h/2+19}
 ];
 export function assignEncounterRoutines(site:Site,actors:EncounterActorSpec[],
- seed:number):EncounterActorSpec[]{
+ seed:number,options:{ambientVariety?:boolean}={}):EncounterActorSpec[]{
  const rng=encounterRng(seed,7);
  return actors.map(a=>{
   const patrol=a.role==='patrol';
-  if((a.readiness!=='relaxed'&&!patrol)||
+  const quiet=a.readiness==='relaxed'||options.ambientVariety&&a.readiness==='unaware';
+  if((!quiet&&!patrol)||
      (!patrol&&!['working','inspecting','idle'].includes(a.activity))||
-     (!patrol&&rng()>.38))return a;
-  const room=site.rooms.find(r=>r.kind==='room'&&a.position.x>=r.x&&
-   a.position.x<=r.x+r.w&&a.position.y>=r.y&&a.position.y<=r.y+r.h);
+     (!patrol&&rng()>(options.ambientVariety?.72:.38)))return a;
+  const room=site.rooms.find(r=>r.kind==='room'&&roomContainsPoint(r,a.position));
   if(!room)return a;
   const choices=[{x:38,y:0},{x:-38,y:0},{x:0,y:38},{x:0,y:-38},
    {x:50,y:25},{x:-50,y:-25}];
   const offset=Math.floor(rng()*choices.length);
-  const valid=(p:Pt)=>p.x>room.x+20&&p.y>room.y+20&&
+  const edges=room.polygon?roomBoundarySegments(room):null;
+  const valid=(p:Pt)=>roomContainsPoint(room,p)&&(!edges||edges.every(edge=>pointToSegment(p,edge)>20))&&p.x>room.x+20&&p.y>room.y+20&&
    p.x<room.x+room.w-20&&p.y<room.y+room.h-20&&
    !site.walls.some(w=>pointToSegment(p,w)<12)&&
    !site.cover.some(c=>Math.abs(p.x-c.x)<c.w/2+10&&
@@ -85,7 +87,7 @@ export function assignEncounterRoutines(site:Site,actors:EncounterActorSpec[],
     a.activity==='inspecting'?inspectStations:null;
   if(stations){
    const nearby=site.cover.filter(c=>stations.has(c.fixture??'')&&
-     c.x>room.x&&c.x<room.x+room.w&&c.y>room.y&&c.y<room.y+room.h&&
+     roomContainsPoint(room,c)&&c.x>room.x&&c.x<room.x+room.w&&c.y>room.y&&c.y<room.y+room.h&&
      near(a.position,{x:c.x,y:c.y})>44&&
      near(a.position,{x:c.x,y:c.y})<135)
      .sort((u,v)=>near(a.position,{x:u.x,y:u.y})-
