@@ -1,7 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {createOperatorRig} from '../src/breach-operator-rig.ts';
+import {createOperatorRig,compileTacticalRigHead} from '../src/breach-operator-rig.ts';
+import {OperatorOutlinePass} from '../src/rendering/breach-operator-outline-pass.ts';
 import {consolidateStaticFixtureParts} from '../src/rendering/breach-fixture-draw-batching.ts';
 
 test('B4/B8 operator rig retires each geometry/material once across repeated teardown',()=>{
@@ -22,7 +23,7 @@ test('B4/B8 operator rig retires each geometry/material once across repeated tea
  assert.ok(observed.get(rig.clothMaterial)===1);
  assert.ok(observed.get(rig.skinMaterial)===1);
  assert.ok(observed.get(rig.feet[0].upper.geometry)===1);
- assert.ok([...observed.values()].every(n=>n<=1),'no duplicate disposal notifications');
+ for(const [resource,n] of observed)assert.ok(n<=1,`duplicate disposal: ${resource.type} ${resource.name||resource.uuid} (${n})`);
 });
 
 test('B5 incompatible vertex schema bypasses cloning and leaves source draws intact',()=>{
@@ -60,6 +61,10 @@ test('B5 manual transforms survive batching, partial and reflected draws are kep
 test('B4 each static hair style is one rigid mesh and quiet eyes remain individually addressable',()=>{
  const rig=createOperatorRig('core-b-hair','blue',true);
  try{
+  compileTacticalRigHead(rig);
+  const first=rig.visualKit.haircuts[0].children[0];
+  compileTacticalRigHead(rig);
+  assert.equal(rig.visualKit.haircuts[0].children[0],first,'compilation is idempotent');
   for(const style of rig.visualKit.haircuts){
    const parts=style.children.filter(o=>o instanceof THREE.Mesh);
    assert.equal(parts.length,1);
@@ -69,4 +74,13 @@ test('B4 each static hair style is one rigid mesh and quiet eyes remain individu
   assert.equal(rig.visualKit.eyeMarks.length,2);
   assert.notEqual(rig.visualKit.eyeMarks[0],rig.visualKit.eyeMarks[1]);
  }finally{rig.dispose();}
+});
+
+test('B8 outline pass releases only its owned GPU resources, once',()=>{
+ const pass=new OperatorOutlinePass();
+ const resources=[pass.target,pass.shader,pass.quadGeometry];
+ const counts=resources.map(()=>0);
+ resources.forEach((resource,i)=>resource.addEventListener('dispose',()=>counts[i]++));
+ pass.clear();assert.deepEqual(counts,[0,0,0]);
+ pass.dispose();pass.dispose();assert.deepEqual(counts,[1,1,1]);
 });
