@@ -8,6 +8,7 @@ import {createSitePowerState,copySitePowerState} from '../src/equipment-site-pow
 import {electricalDevices,electricalDeviceState} from '../src/ui/electrical-presentation.ts';
 import {automaticDoorPowered} from '../src/breach-door-operating-modes.ts';
 import {sitePowerControls,powerControlAt} from '../src/equipment-site-power-controls.ts';
+import {illuminationAt,indexIlluminationSources} from '../src/equipment-light-field.ts';
 import {pointToSegment} from '../src/breach-core.ts';
 import {roomContainsPoint} from '../src/worldgen/room-footprint.ts';
 const kinds=['house','townhouse','apartment','retail','office','garage','warehouse','restaurant','motel','utility','clinic'];
@@ -21,7 +22,7 @@ test('EIC: all archetypes at three scales preserve geometry, stable hardware and
   for(const field of ['walls','rooms','cover'])assert.equal(site[field],base[field]);
   assert.deepEqual(site.doors.map(({powerCircuit,...d})=>d),base.doors);
   const controls=sitePowerControls(site),topology=siteLightingTopology(site);
-  assert.ok(topology.length<=32);
+  assert.equal(topology.filter(f=>f.id==='light:'+f.roomId).length,site.rooms.filter(r=>r.w>=16&&r.h>=16).length);
   assert.equal(new Set(controls.map(c=>c.id)).size,controls.length);
   for(const c of controls){
    assert.equal(powerControlAt(site,c.id),c);
@@ -79,4 +80,20 @@ test('EIC: units and detached rooms have independent supply, panel identities an
  for(const device of electricalDevices(site))assert.ok(device.controls.every(c=>c.sourceDetailId===device.id));
  const panel=electricalDevices(site).find(d=>d.controls.length>1);
  if(panel){power.circuits['mains:1']=false;assert.equal(electricalDeviceState(panel,{site,sitePower:power}),'mixed');}
+});
+
+test('EIC: logical coverage exceeds old pool and indexed samples retain exact results',()=>{
+ const base=compileArchitecturalSite('house',42,'small');
+ const rooms=Array.from({length:48},(_,i)=>({...base.rooms[0],id:'test:'+i,x:i*110,y:0,w:100,h:100,unitId:undefined,structureId:undefined}));
+ const site={...base,rooms,condition:'occupied',electricalLayout:1};
+ const topology=siteLightingTopology(site),power=createSitePowerState(site,'night');
+ assert.equal(topology.filter(f=>f.id==='light:'+f.roomId).length,48);
+ const program=planSiteLighting(site,'night',power),near=indexIlluminationSources(program.sources);
+ for(let i=0;i<48;i++){
+  const point={x:i*110+50,y:50};
+  assert.equal(illuminationAt(point,near(point),[],0),illuminationAt(point,program.sources,[],0));
+  assert.ok(illuminationAt(point,near(point),[],0)>0);
+ }
+ power.switches['light:test:47']=false;
+ assert.ok(!planSiteLighting(site,'night',power).fixtures.some(f=>f.id==='light:test:47'));
 });
