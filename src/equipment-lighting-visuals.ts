@@ -5,7 +5,8 @@ import {windowCoveringSightSegments} from './breach-window-covering-optics.ts';
  */
 import type {Pt} from './breach-core.ts';
 import type {Session} from './breach-game.ts';
-import {planSiteLighting,siteLightingTopology,emergencyLightPhase,
+import {resolvedLightingProgram} from './equipment-lighting-program-cache.ts';
+import {siteLightingTopology,emergencyLightPhase,
  type SiteLightTopology} from './equipment-site-lighting.ts';
 import {buildIlluminationBlockers} from './equipment-light-field.ts';
 import {lightRayDistance} from './equipment-weapon-light-beam.ts';
@@ -24,6 +25,8 @@ export type FixtureVisual={
 export type FixtureLightingVisuals={
  fixtures:readonly FixtureVisual[];
  activeCount:number;revision:number;
+ /** Stable room-level render projection, shared by both fallback views. */
+ poweredRooms:ReadonlyMap<string,number>;
 };
 type Cache={
  site:NonNullable<Session['site']>;mode:Session['lightingMode'];
@@ -32,6 +35,7 @@ type Cache={
  doorSignature:string;phase:number;visuals:FixtureLightingVisuals;
 };
 const snapshots=new WeakMap<Session,Cache>();
+const EMPTY_VISUALS:FixtureLightingVisuals={fixtures:[],activeCount:0,revision:-1,poweredRooms:new Map()};
 /** Cosmetic tint is a shared choice; light power and reach come from Session. */
 export function fixtureVisualColor(f:FixtureVisual):number{
  if(f.kind==='daylight')return 0xf1e3bd;
@@ -45,7 +49,7 @@ export function fixtureVisualColor(f:FixtureVisual):number{
 }
 export function fixtureLightingVisuals(s:Session):FixtureLightingVisuals{
  const site=s.site;
- if(!site)return {fixtures:[],activeCount:0,revision:-1};
+ if(!site)return EMPTY_VISUALS;
  const power=s.sitePower?.mode===s.lightingMode?s.sitePower:undefined;
  const powerRevision=power?.revision??-1;
  const phase=emergencyLightPhase(power,s.seconds);
@@ -61,7 +65,7 @@ export function fixtureLightingVisuals(s:Session):FixtureLightingVisuals{
  if(old&&old.site===site&&old.mode===s.lightingMode&&
    old.powerIdentity===power&&old.powerRevision===powerRevision&&old.objectRevision===objectRevision&&
    old.phase===phase&&old.doorSignature===doorSignature)return old.visuals;
- const program=planSiteLighting(site,s.lightingMode,power,s.seconds);
+ const {program}=resolvedLightingProgram(s)!;
  const active=new Map(program.fixtures.map(f=>[f.id,f]));
  // Same opaque walls, door leaves and tall cover as sight/weapon lights.
  const blockers=buildIlluminationBlockers(site.walls,s.doors,s.coverState,windowCoveringSightSegments(s));
@@ -98,7 +102,10 @@ export function fixtureLightingVisuals(s:Session):FixtureLightingVisuals{
   fixtures.push({id:source.id,roomId:source.roomId,p:source.p,kind:'daylight',
    status:'mains',intensity:source.intensity,range:source.range,footprint});
  }
- const visuals={fixtures,activeCount,revision:powerRevision};
+ const poweredRooms=new Map<string,number>();
+ for(const f of fixtures)if(f.intensity>0&&f.kind!=='street'&&f.kind!=='daylight')
+  poweredRooms.set(f.roomId,f.intensity);
+ const visuals={fixtures,activeCount,revision:powerRevision,poweredRooms};
  snapshots.set(s,{site,mode:s.lightingMode,powerIdentity:power,
   powerRevision,objectRevision,
   doorSignature,phase,visuals});
