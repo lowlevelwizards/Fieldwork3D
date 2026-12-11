@@ -67,3 +67,31 @@ test('EIE5: passive presentation remains low; existing exclusive states retain p
  for(const change of [{surrendered:true},{reloading:true},{interacting:true},{velocity:20},{alert:'cover'},{health:0}])
   assert.equal(armedPrecontactStyle({...a,...change}),undefined);
 });
+
+import {newSession,enemies} from '../src/breach-game.ts';
+import {activateSite} from '../src/breach-core.ts';
+import {createEnemyDecisionController} from '../src/breach-enemy-decision-controller.ts';
+test('EIE4: quiet movement uses existing scheduled route and motor ports; custody stops activity',()=>{
+ const scenario={seed:59130,name:'ambient route fixture',layout:'corridor',
+  rooms:[{id:'floor',x:80,y:140,w:420,h:210,kind:'room',purpose:'floor',tone:1}],
+  roomCount:1,walls:[],cover:[],doors:[],windows:[],
+  enemies:[pt(315,200)],spawn:[pt(120,300),pt(150,300),pt(180,300),pt(210,300)],
+  entrance:pt(110,300),objective:pt(120,200),extract:pt(470,200),
+  bounds:{minX:0,minY:0,maxX:640,maxY:740}};
+ const session=newSession(0,59130,'full-view','small','hold',scenario);
+ try{
+  const a=enemies(session)[0],goal=pt(360,225),approaches=[],routes=[];
+  a.encounterActivity='idle';a.encounterRole='occupant';a.encounterReadiness='relaxed';a.encounterGroupId='ambient';
+  a.encounterRoutine=[{...a.p},goal];a.routineIndex=1;a.routinePauseUntil=0;
+  a.contacted=false;a.contact=null;a.alert='idle';a.nav=[];a.watch=pt(350,200);
+  const controller=createEnemyDecisionController({
+   approach:(_a,to)=>approaches.push({...to}),
+   cachedEnemyRoute:(_s,_from,to)=>{routes.push({...to});return [{...to}];},
+   requestClearFireStep:()=>false,inSight:()=>false,enemies,hear(){},notify(){},battleEvent(){}
+  });
+  for(let i=0;i<120&&!approaches.length;i++){session.seconds=8+i/60;controller.decide(session,a,1/60);}
+  assert.deepEqual(routes,[goal]);assert.deepEqual(approaches,[goal]);
+  a.surrendered=true;controller.decide(session,a,1/60);
+  assert.equal(approaches.length,1);
+ }finally{activateSite(null);}
+});
