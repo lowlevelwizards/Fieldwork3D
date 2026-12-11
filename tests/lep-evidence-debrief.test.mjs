@@ -8,6 +8,8 @@ import {ageImpactEvidence} from '../src/breach-blood-evidence.ts';
 import {isGroundImpactMark,segmentAttachment,wallMarkPose} from '../src/breach-impact-surface.ts';
 import {stainAlphaPixels,STAIN_CELL,STAIN_STYLE_COUNT,SINGLE_DAMAGE_STYLE_COUNT,damageVariant,damageRadius} from '../src/rendering/breach-stain-atlas.ts';
 import {ActorMarkPoseResolver} from '../src/rendering/breach-actor-mark-pose.ts';
+import {newSession} from '../src/breach-game.ts';
+import {snapshot,applyReplayFrame} from '../src/breach-replay.ts';
 import {initialEquipmentLoadout} from '../src/equipment-loadouts.ts';
 const actor={id:'bell',name:'BELL',side:'blue',appearanceSeed:12,weapon:'carbine',equipment:initialEquipmentLoadout('carbine')};
 const proxy={schemaVersion:1,region:'torso',side:'unknown',source:'trajectory-proxy',lateral:0,forward:1};
@@ -80,4 +82,15 @@ test('LEP5 same visible rig-local receiver follows pose movement and hides with 
   assert.ok(moved);assert.ok(Math.abs(moved.x-first.x-20)<.001);assert.ok(Math.abs(moved.z-first.z-15)<.001);
   rig.root.visible=false;assert.equal(resolver.resolve(rig,mark),null);
  }finally{rig.dispose();}
+});
+
+test('LEP5 scalar actor mark evidence survives recorded frames without mutable aliasing or ground reveal',()=>{
+ const s=newSession(0,23,'full-view','small','hold');
+ retainActorImpactArt(s,'bell',{x:10,y:20},3,proxy,false,'shotgun');
+ const frame=snapshot(s),mark=structuredClone(s.impactMarks[0]);
+ s.impactMarks[0].impactArt=undefined;s.impactMarks[0].p.x=99;
+ applyReplayFrame(s,frame);
+ assert.deepEqual(s.impactMarks[0],mark);
+ s.impactMarks[0].actorMarkId='other';
+ assert.equal(frame.impactMarks[0].actorMarkId,'bell');
 });
