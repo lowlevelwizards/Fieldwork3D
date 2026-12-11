@@ -7,7 +7,7 @@ import {siteLightingTopology,planSiteLighting} from '../src/equipment-site-light
 import {createSitePowerState,copySitePowerState} from '../src/equipment-site-power.ts';
 import {electricalDevices,electricalDeviceState} from '../src/ui/electrical-presentation.ts';
 import {automaticDoorPowered} from '../src/breach-door-operating-modes.ts';
-import {sitePowerControls,powerControlAt} from '../src/equipment-site-power-controls.ts';
+import {sitePowerControls,powerControlAt,plannedPowerControlState} from '../src/equipment-site-power-controls.ts';
 import {illuminationAt,indexIlluminationSources} from '../src/equipment-light-field.ts';
 import {pointToSegment} from '../src/breach-core.ts';
 import {roomContainsPoint} from '../src/worldgen/room-footprint.ts';
@@ -84,7 +84,7 @@ test('EIC: units and detached rooms have independent supply, panel identities an
 
 test('EIC: logical coverage exceeds old pool and indexed samples retain exact results',()=>{
  const base=compileArchitecturalSite('house',42,'small');
- const rooms=Array.from({length:48},(_,i)=>({...base.rooms[0],id:'test:'+i,x:i*110,y:0,w:100,h:100,unitId:undefined,structureId:undefined}));
+ const rooms=Array.from({length:48},(_,i)=>({...base.rooms[0],id:'test:'+i,x:i*110,y:0,w:100,h:100,unitId:undefined,structureId:undefined,polygon:undefined}));
  const site={...base,rooms,condition:'occupied',electricalLayout:1};
  const topology=siteLightingTopology(site),power=createSitePowerState(site,'night');
  assert.equal(topology.filter(f=>f.id==='light:'+f.roomId).length,48);
@@ -96,4 +96,16 @@ test('EIC: logical coverage exceeds old pool and indexed samples retain exact re
  }
  power.switches['light:test:47']=false;
  assert.ok(!planSiteLighting(site,'night',power).fixtures.some(f=>f.id==='light:test:47'));
+});
+
+test('EIC: planned states project shared fixture identities without touching live power',()=>{
+ const base=compileArchitecturalSite('house',42,'medium');
+ const site=attachElectricalHardware({...base,archetype:'house'});
+ const control=sitePowerControls(site).find(c=>c.kind==='switch');
+ assert.ok(control);
+ const power=createSitePowerState(site,'night');
+ const orders=[{id:1,kind:'interact',objectId:control.id,interaction:'power-off'},{id:2,kind:'interact',objectId:control.id,interaction:'power-on'}];
+ assert.equal(plannedPowerControlState(site,power,control,orders,1),false);
+ assert.equal(plannedPowerControlState(site,power,control,orders),true);
+ assert.equal(power.switches[control.fixtureId],true);
 });
