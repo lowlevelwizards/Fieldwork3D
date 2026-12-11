@@ -29,7 +29,9 @@ export type SiteLightTopology={
  height?:number;
  backupEligible:boolean;failed:boolean;intensity:number;range:number;
 };
+const topologyCache=new WeakMap<Site,SiteLightTopology[]>();
 export function siteLightingTopology(site:Site):SiteLightTopology[]{
+ if(site.electricalLayout){const previous=topologyCache.get(site);if(previous)return previous;}
  const count=Math.min(LIGHT_CAP,site.rooms.length);
  const neglected=site.condition==='vacant'||site.condition==='neglected';
  const result:SiteLightTopology[]=[];
@@ -45,7 +47,7 @@ export function siteLightingTopology(site:Site):SiteLightTopology[]{
   result.push({
    id:'light:'+room.id,roomId:room.id,
    p:roomFloorPoint(room),
-   kind,mainCircuit:index%2===0?'mains:0':'mains:1',
+   kind,mainCircuit:site.electricalLayout?( /utility|service|storage|stockroom|kitchen|loading|workshop|equipment|maintenance|parts|laundry|packing|supply/.test(purpose)?'mains:1':'mains:0'):index%2===0?'mains:0':'mains:1',
    backupEligible:backup,failed:neglected&&mod(site.seed+index*23,7)<3,
    intensity:work?.66:.56,
    range:Math.max(55,Math.min(160,Math.max(room.w,room.h)*.62))
@@ -63,6 +65,7 @@ export function siteLightingTopology(site:Site):SiteLightTopology[]{
     failed:neglected&&mod(site.seed+index*23,7)<3,intensity:.62,range:145});
   }
  }
+ if(site.electricalLayout)topologyCache.set(site,result);
  return result;
 }
 /** Modern visual/environmental profile. Stable across switches, no extra RNG.
@@ -99,7 +102,7 @@ function poweredSiteLighting(site:Site,mode:LightingMode,
  const fixtures:SiteLight[]=[];
  for(const f of siteLightingTopology(site)){
   if(state.switches[f.id]===false||(f.kind==='street'&&mode==='day'))continue;
-  const mains=state.circuits[f.mainCircuit]&&!f.failed;
+  const mains=(site.electricalLayout&&f.kind==='street'?(state.publicLighting??true):state.circuits[f.mainCircuit])&&!f.failed;
   const backup=!mains&&f.backupEligible&&state.circuits['backup:emergency']&&
    (!state.ambientModel||!f.failed);
   if(!mains&&!backup)continue;
