@@ -17,7 +17,7 @@ import {serviceIdentity,persistentIdentityLook} from './campaign-operator-identi
 import {advanceServiceLinks,campaignServiceLinks,validServiceLinks,personnelBackgroundSkills,medicalServiceCredit,MAX_MEDICAL_SERVICE,type ServiceLink} from './campaign-personnel.ts';
 import {issuedPackStyle} from './operator-backpack-catalog.ts';
 import {rearCarrierMount} from './operator-equipment-assembly.ts';
-import {resolvedWardrobe,setWardrobeStyle} from './operator-wardrobe-data.ts';
+import {resolvedWardrobe,setWardrobeStyle,wardrobeAfterIssuedGearChange} from './operator-wardrobe-data.ts';
 import {refillCampaignPrimaryRounds,refillCampaignSecondaryRounds,secondaryAmmoTarget} from './equipment-campaign-quick-prep.ts';
 import {quoteUnifiedPreparation,quoteUnifiedFieldCopy} from './equipment-unified-preparation.ts';
 /** Campaign domain. Nothing here advances in the render/simulation loop. */
@@ -1426,6 +1426,7 @@ export function equipCampaignGear(c:CampaignState,id:string,slot:LoadoutSlot,
  if(!stock.ok||(!fit&&!fieldCarryReport(next,stageMagazines(o.magazines,next),
   next.fieldInventory??initialFieldInventory(next)).valid))return c;
  return settleGearExchange(c,{...c,supplies:stock.stock,operators:c.operators.map(m=>m.id===id?{...m,loadout:next,
+  wardrobe:wardrobeAfterIssuedGearChange(m.wardrobe,m.loadout,next),
   fieldRestockLayout:fieldRestockPreference(next),
   medicalSupplies:normalizedMedicalSupplies(m.medicalSupplies,kitMedicalSupplies(next)),
   magazines:fit?.ok?fit.magazines:stageMagazines(m.magazines,next),
