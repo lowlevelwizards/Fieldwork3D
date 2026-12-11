@@ -11,7 +11,7 @@ export function operatingLeaves(doors:readonly Door[],door:Door):Door[]{
    d.operatingMode===door.operatingMode&&d.kind===door.kind);
  return pair?[door,pair]:[door];
 }
-export function automaticDoorPowered(s:Pick<Session,'sitePower'|'site'>,door?:Door):boolean{
+export function automaticDoorPowered(s:Pick<Session,'sitePower'>&Partial<Pick<Session,'site'>>,door?:Door):boolean{
  const circuit=door&&s.site?.electricalLayout?door.powerCircuit:undefined;
  return s.sitePower?.circuits[circuit??'mains:0']??true;
 }
