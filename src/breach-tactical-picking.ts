@@ -6,7 +6,7 @@ import {team,liveVisibility,insertPlanNode,type Session,type TeamActor}
 import {presentActor,presentCivilian} from './rendering/breach-3d-disclosure-presenter.ts';
 import {doorKnown} from './breach-intel.ts';
 import {plannedAimHandle} from './breach-plan.ts';
-import {activeWatchTarget} from './ui/active-watch-marker.ts';
+import {watchPresentation} from './ui/watch-presentation.ts';
 import {resolveTacticalPick,screenSegmentDistance,
  type TacticalPick} from './ui/tactical-target-resolver.ts';
 import {tacticalHitProfile} from './ui/touch-hit-targets.ts';
@@ -15,7 +15,7 @@ import type {DisplayRouteCache} from './breach-route-cache.ts';
 const distance=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
 export type TacticalPickInput={
  screen:Pt;pointerKind:string;state:Session;replaying:boolean;
- selected:string;selectedNode:number|null;doorFocusId:string|null;personFocusId?:string|null;
+ selected:string;selectedNode:number|null;selectedActiveWatch?:boolean;doorFocusId:string|null;personFocusId?:string|null;
  viewMode:'iso'|'top'|'plan2d';
  worldToScreen:(point:Pt,height:number)=>Pt;
  executionProblemStatus:(actor:TeamActor)=>{orderId:number|null}|null;
@@ -67,13 +67,6 @@ export function pickTacticalTarget(input:TacticalPickInput):TacticalPick|null{
       hits.push({kind:'problem',owner:unit.id,nodeId:problem.orderId,
         distancePx:distance(point,screen),corePx:touch?15:12,haloPx:19});
     }
-    const active=activeWatchTarget(unit);
-    if(active){
-      hits.push({kind:'activeWatch',owner:unit.id,
-        distancePx:distance(worldToScreen(active,12),screen),
-        corePx:touch?17:pen?15:12,
-        haloPx:unit.id===selected&&touch?24:undefined});
-    }
     for(const node of unit.plan){
       const here=worldToScreen(node.p,8);
       const selectedHandle=unit.id===selected&&node.id===selectedNode;
@@ -85,7 +78,7 @@ export function pickTacticalTarget(input:TacticalPickInput):TacticalPick|null{
           corePx:touch?(unit.id===selected?19:17):pen?16:13,
           haloPx:selectedHandle&&touch?24:undefined});
       const aimHandle=plannedAimHandle(node);
-      if(aimHandle)
+      if(aimHandle&&node.aimMode!=='track')
         hits.push({kind:'watch',owner:unit.id,nodeId:node.id,
           distancePx:distance(worldToScreen(aimHandle,12),screen),
           corePx:touch?17:pen?15:12,
@@ -103,6 +96,16 @@ export function pickTacticalTarget(input:TacticalPickInput):TacticalPick|null{
       routeIndex:hit.index,routePoint:hit.point,
       distancePx:hit.distancePx,corePx:unit.id===selected?
         (touch?14:pen?12:10):(touch?8:pen?7:6)});
+  }
+  for(const group of watchPresentation({state,selected,selectedNode,selectedActiveWatch:input.selectedActiveWatch??false,project:worldToScreen})){
+    const push=(member:typeof group.next,p:Pt,tab:boolean)=>{
+      const kind=member.nodeId===null?'activeWatch' as const:'watch' as const;
+      hits.push({kind,owner:member.owner,nodeId:member.nodeId??undefined,watchTab:tab,
+        distancePx:tab?Math.hypot(Math.max(0,Math.abs(screen.x-p.x)-18),Math.max(0,Math.abs(screen.y-p.y)-9)):distance(p,screen),
+        corePx:tab?(touch?6:3):(touch?15:11)});
+    };
+    push(group.next,group.tab,true);
+    for(const handle of group.handles)push(handle.member,handle.screen,false);
   }
   // Known doors only. The painted leaf and visible door selector own the
   // tap, not a cluster of broad, overlapping circles around the threshold.
