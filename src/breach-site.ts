@@ -195,12 +195,9 @@ export function generateSite(seed:number,scale:SiteScale='standard',
  // witnesses keep the old path unless streetInfrastructure is requested.
  const useStreet=generationOptions.streetInfrastructure??generationOptions.vehiclePlacement!==false;
  const prepared=new WeakMap<Site,Site>();
- const finish=(site:Site)=>{
-   const saved=prepared.get(site);if(saved)return saved;
-   const built=withSitePropIds(useStreet?attachStreetInfrastructure(site,generationOptions.vehiclePlacement!==false):generationOptions.vehiclePlacement!==false?attachPlannedVehicles(site):site);
-   const final=generationOptions.electricalInfrastructure===true?attachElectricalHardware(built):built;
-   prepared.set(site,final);return final;
-  };
+ const finish=(site:Site)=>prepared.get(site)??withSitePropIds(useStreet?
+   attachStreetInfrastructure(site,generationOptions.vehiclePlacement!==false):generationOptions.vehiclePlacement!==false?attachPlannedVehicles(site):site);
+ const finishElectrical=(site:Site)=>{const built=finish(site);return generationOptions.electricalInfrastructure===true?attachElectricalHardware(built):built;};
  for(let attempt=0;attempt<6;attempt++){
   // One optional alternate after the first navigable map; do not multiply
   // full scene generation on every mobile load.
@@ -291,14 +288,14 @@ export function generateSite(seed:number,scale:SiteScale='standard',
     fallbackForHardFlow=(newGeometry||circulationDesign)&&(grade.hardMobilityIssues??0)>0;
     if(!sampleDiversity&&!shouldTryAnotherLayout(grade,scale)&&
       !((newGeometry||circulationDesign)&&(grade.hardMobilityIssues??0)>0))
-      return finish(candidate);
+      return finishElectrical(candidate);
    }
    // Only the first eligible complete site earns ONE extra comparison.
    // Once selected, never run an unbounded search for a desired shape.
-   if(grade.score===0&&!sampleDiversity)return finish(candidate);
+   if(grade.score===0&&!sampleDiversity)return finishElectrical(candidate);
    if(sampleDiversity&&firstSuccess>=0&&attempt===firstSuccess+1&&
       !(fallbackForHardFlow&&(bestGrade?.hardMobilityIssues??0)>0))
-     {if(!circulationDesign||!(bestGrade?.hardMobilityIssues??0))return finish(best!);break;}
+     {if(!circulationDesign||!(bestGrade?.hardMobilityIssues??0))return finishElectrical(best!);break;}
   }catch(error){
    // Preserve useful failure evidence for offline diagnosis. Retry decisions
    // remain unchanged; do not silently hide why all variants failed.
@@ -306,7 +303,7 @@ export function generateSite(seed:number,scale:SiteScale='standard',
   }
  }
  if(best){
-  const result=finish(best);
+  const result=finishElectrical(best);
   // A complete room-access check alone cannot prove every usable doorway
   // remains clear. When modern candidates still have hard local failures,
   // compare one real previous-policy site rather than ship a regression.
