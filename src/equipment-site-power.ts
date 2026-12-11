@@ -20,6 +20,8 @@ export type SitePowerState={
  /** Authored alarm mode; absent on historical sessions. */
  emergencyPattern?:'steady'|'intermittent';
  revision:number;
+ /** Public lighting is independent of local property controls. */
+ publicLighting?:boolean;
  circuits:Record<SitePowerCircuit,boolean>;
  /** Includes dark fixtures; missing entries from old saves default ON. */
  switches:Record<string,boolean>;
@@ -30,6 +32,7 @@ export function createSitePowerState(site:Site,
  const fixtures=siteLightingTopology(site);
  return {
   mode,revision:0,
+  ...(site.electricalLayout?{publicLighting:true}:{}),
   circuits:{
    'mains:0':mainOn(mode),'mains:1':mainOn(mode),
    'backup:emergency':!mainOn(mode)
@@ -57,6 +60,7 @@ export function setSessionLightingMode(s:Session,mode:LightingMode):void{
 export function copySitePowerState(state:SitePowerState|undefined){
  return state?{
   mode:state.mode,revision:state.revision,
+  ...(state.publicLighting!==undefined?{publicLighting:state.publicLighting}:{}),
   ...(state.ambientModel?{ambientModel:state.ambientModel}:{}),
   ...(state.emergencyPattern?{emergencyPattern:state.emergencyPattern}:{}),
   circuits:{...state.circuits},switches:{...state.switches}
