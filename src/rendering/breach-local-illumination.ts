@@ -30,7 +30,7 @@ export function exteriorWallNormal(site:Site,wall:Segment):Pt|null{
   const b=illuminationRegion(site,{x:x-nx*12,y:y-ny*12});
   if(!a&&b)votes++;else if(a&&!b)votes--;
  }
- return votes?{x:nx*Math.sign(votes),y:ny*Math.sign(votes)}:null;
+ return votes?{x:nx*Math.sign(votes)||0,y:ny*Math.sign(votes)||0}:null;
 }
 const wallSurfaces=new WeakMap<THREE.Material,{value:THREE.Vector3}>();
 export function configureWallIllumination(material:THREE.Material,site:Site,wall:Segment,exterior:boolean){
