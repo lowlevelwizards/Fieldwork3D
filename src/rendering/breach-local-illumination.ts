@@ -51,6 +51,7 @@ export class LocalIlluminationReceiver{
  readonly exteriorAmbient={value:0};
  private lastSite:Site|null=null;
  private lastStaticKey='';
+ private lastBoundsKey='';
  private points:Pt[]=[];
  private regionIds=new Uint8Array(LOCAL_LIGHT_GRID*LOCAL_LIGHT_GRID);
  readonly bounds={value:new THREE.Vector4(0,0,W,H)};
@@ -58,7 +59,7 @@ export class LocalIlluminationReceiver{
  readonly optic={value:0};
  private field:LocalIlluminationField|null=null;
  private lastKey='';
- constructor(renderer:THREE.WebGLRenderer){
+ constructor(private readonly renderer:THREE.WebGLRenderer){
   this.texture.name='CIR shared local illumination';
   this.texture.minFilter=this.texture.magFilter=THREE.NearestFilter;
   this.texture.generateMipmaps=false;this.texture.needsUpdate=true;
@@ -67,7 +68,7 @@ export class LocalIlluminationReceiver{
   this.regions.generateMipmaps=false;this.regions.needsUpdate=true;
   receiverByRenderer.set(renderer,this);
  }
- reset(){this.field=null;this.lastKey='';this.lastStaticKey='';this.lastSite=null;this.enabled.value=0;this.optic.value=0;}
+ reset(){this.field=null;this.lastKey='';this.lastStaticKey='';this.lastBoundsKey='';this.lastSite=null;this.points.length=0;this.enabled.value=0;this.optic.value=0;}
  update(s:Session,allowed=true,optic:0|1|2=0):boolean{
   this.optic.value=allowed?optic:0;
   const field=allowed&&roomAwareLighting(s)&&s.site?localIlluminationField(s):null;
@@ -80,13 +81,13 @@ export class LocalIlluminationReceiver{
   const width=Math.max(1,b.maxX-b.minX),height=Math.max(1,b.maxY-b.minY);
   const boundsKey=[b.minX,b.minY,width,height].join('/');
   const key=boundsKey+'/'+field.key;
-  const changedSite=this.lastSite!==site;
+  const changedSite=this.lastSite!==site||this.lastBoundsKey!==boundsKey;
   if(!changedSite&&key===this.lastKey)return true;
   this.lastKey=key;this.bounds.value.set(b.minX,b.minY,width,height);
   this.exteriorAmbient.value=field.ambient;
   const n=LOCAL_LIGHT_GRID;
   if(changedSite){
-   this.lastSite=site;this.lastStaticKey='';
+   this.lastSite=site;this.lastBoundsKey=boundsKey;this.lastStaticKey='';
    this.points=[];
    for(let y=0;y<n;y++)for(let x=0;x<n;x++){
     const p={x:b.minX+(x+.5)*width/n,y:b.minY+(y+.5)*height/n};
@@ -128,7 +129,7 @@ export class LocalIlluminationReceiver{
   this.texture.needsUpdate=true;
   return true;
  }
- dispose(){this.reset();this.texture.dispose();this.regions.dispose();}
+ dispose(){this.reset();if(receiverByRenderer.get(this.renderer)===this)receiverByRenderer.delete(this.renderer);this.texture.dispose();this.regions.dispose();}
 }
 
 const needle='#include <opaque_fragment>';
@@ -142,12 +143,12 @@ uniform float fwLocalEnabled;
 uniform float fwLocalOptic;
 vec4 fwRegionSample(vec2 uv){
  float region=texture2D(fwLocalRegions,uv).r;
- vec2 cell=uv*48.0-.5;
+ vec2 cell=uv*${LOCAL_LIGHT_GRID}.0-.5;
  vec2 base=floor(cell),t=fract(cell);
- vec4 a=texture2D(fwLocalIllumination,(base+vec2(.5,.5))/48.0);
- vec4 b=texture2D(fwLocalIllumination,(base+vec2(1.5,.5))/48.0);
- vec4 c=texture2D(fwLocalIllumination,(base+vec2(.5,1.5))/48.0);
- vec4 d=texture2D(fwLocalIllumination,(base+vec2(1.5,1.5))/48.0);
+ vec4 a=texture2D(fwLocalIllumination,(base+vec2(.5,.5))/${LOCAL_LIGHT_GRID}.0);
+ vec4 b=texture2D(fwLocalIllumination,(base+vec2(1.5,.5))/${LOCAL_LIGHT_GRID}.0);
+ vec4 c=texture2D(fwLocalIllumination,(base+vec2(.5,1.5))/${LOCAL_LIGHT_GRID}.0);
+ vec4 d=texture2D(fwLocalIllumination,(base+vec2(1.5,1.5))/${LOCAL_LIGHT_GRID}.0);
  vec4 w=vec4((1.0-t.x)*(1.0-t.y),t.x*(1.0-t.y),(1.0-t.x)*t.y,t.x*t.y);
  w*=vec4(1.0-step(.001,abs(a.b-region)),1.0-step(.001,abs(b.b-region)),1.0-step(.001,abs(c.b-region)),1.0-step(.001,abs(d.b-region)));
  float sum=dot(w,vec4(1.0));
