@@ -44,8 +44,9 @@ export function applyQuickPlayKitPreferences(
   const decoded=readWeaponConfiguration(input.weaponConfiguration,weapon);
   if(version===2&&!decoded.build)return base;
   const config=resolveCatalogConfiguration(decoded,weapon,starterWeaponPreset(base.id));
-  const loadout=readEquipmentLoadout(input.loadout,weapon,base.id);
-  const issue=freshMagazineIssue(base.id,weapon,config);
+  const absent=input.loadout?.slots?.primary==='primary-none';
+  const loadout=readEquipmentLoadout(input.loadout,absent?null:weapon,base.id);
+  const issue=absent?{magazine:0,reserve:0,magazines:[],loadedMagazineId:''}:freshMagazineIssue(base.id,weapon,config);
   const placements=Array.isArray(input.magazineLocations)?
    input.magazineLocations.slice(0,32):[];
   const mags=issue.magazines.map((mag,i)=>({
