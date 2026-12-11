@@ -213,6 +213,7 @@ type ShotEffectVisual={
  impactMaterial:THREE.MeshBasicMaterial;
 };
 export class TacticalScene3D{
+  private readonly reducedFlashMedia=matchMedia('(prefers-reduced-motion: reduce)');
   private readonly hemisphere=new THREE.HemisphereLight(
    STUDIO_INSPECTION_LIGHT.sky,studioShadowPalette('plum-plus').ground,1.20);
   private readonly graphicFill=new THREE.DirectionalLight(
@@ -1278,6 +1279,7 @@ export class TacticalScene3D{
       color:kind==='mud'?0x655440:kind==='tire'?0x3b403a:0x91806c,
       transparent:true,opacity:.25,depthWrite:false,polygonOffset:true,
       polygonOffsetFactor:-1});
+    enableLocalIlluminationMaterial(material,true);
     this.groundOverlays.set(kind,material);this.mats.push(material);
     return material;
   }
@@ -1291,6 +1293,7 @@ export class TacticalScene3D{
     texture.generateMipmaps=true;
     texture.needsUpdate=true;
     const material=new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide});
+    enableLocalIlluminationMaterial(material,true);
     this.signMaterials.set(key,material);this.mats.push(material);
     return material;
   }
@@ -2661,6 +2664,7 @@ export class TacticalScene3D{
             // The cutaway clone belongs to this site's door leaf, not the
             // persistent material palette. Release it on the next map swap.
             const clone=this.siteMaterials.track(original.clone());
+            enableLocalIlluminationMaterial(clone);
             child.material=clone;
             child.userData.directorCutMat=clone;
           }
@@ -2862,7 +2866,7 @@ export class TacticalScene3D{
       if(this.transientLights&&!personalDisclosure&&visible&&object.flash.visible&&firing&&
         (omniscient||this.presentationSight.query(s,'effect','muzzle-light:'+firing.id,firing.start)))
         this.transientLights.offer('muzzle',firing.id,firing.start.x,firing.muzzleHeight??15,
-          firing.start.y,firing.age,flashCue.lightStrength*(matchMedia('(prefers-reduced-motion: reduce)').matches?.25:1));
+          firing.start.y,firing.age,flashCue.lightStrength*(this.reducedFlashMedia.matches?.25:1));
       const gunTip=actor.weaponConfiguration?
        resolveWeaponAssembly(actor.weaponConfiguration):null;
       object.flash.position.x=gunTip?.muzzleX??19.5;
@@ -3384,7 +3388,7 @@ export class TacticalScene3D{
       for(const burst of s.flashBursts){
         if(!omniscient&&!this.presentationSight.query(s,'effect','flash-light:'+burst.id,burst.p))continue;
         this.transientLights.offer('flash',burst.id,burst.p.x,13,burst.p.y,burst.age,
-          (burst.utilityItem==='frag'?.52:1)*(matchMedia('(prefers-reduced-motion: reduce)').matches?.25:1));
+          (burst.utilityItem==='frag'?.52:1)*(this.reducedFlashMedia.matches?.25:1));
       }
     if(this.transientLights&&(this.transientLights.muzzle.intensity>0||this.transientLights.flash.intensity>0)){
       const world=sessionWorldGeometry(s),coverings=windowCoveringTransientSegments(s);
@@ -3444,6 +3448,7 @@ export class TacticalScene3D{
             shot.surface==='wood'?0xdfb27a:
             shot.surface==='stone'?0xbeb9a2:0xe2d3b1,
           transparent:true,depthTest:true,depthWrite:false});
+        enableLocalIlluminationMaterial(impactMaterial,true);
         const line=new THREE.Mesh(this.tracerGeometry,material);
         const impact=new THREE.Mesh(this.impactGeometry,impactMaterial);
         root.add(line,impact);
