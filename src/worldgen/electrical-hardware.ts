@@ -55,7 +55,7 @@ export function attachElectricalHardware(site:Site):Site{
  const panelRooms=rooms.slice().sort((a,b)=>rank(a)-rank(b)||a.id.localeCompare(b.id));
  const placedScopes=new Set<string>();
  for(const room of panelRooms){
-  const scope=electricalScope(room);if(placedScopes.has(scope))continue;
+  const scope=electricalScope(room);if(placedScopes.has(scope)||rank(room)===4)continue;
   const m=mounts(site,room,details,16)[0];
   if(m){details.push(detail(room,m,'breaker-panel','eic:panel:'+room.id));placedScopes.add(scope);}
  }
