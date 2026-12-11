@@ -465,7 +465,7 @@ test('C10 predeployment modal traps keyboard across all visible controls',()=>{
  assert.match(preflight,/panel\.insertBefore\(warnings,roster\)/);
  assert.match(preflight,/const fix=\(tab:'personnel'\|'logistics'(?:,[^)]*)?\)=>/);
  assert.match(preflight,/this\.preparationContractId=contract\.id/);
- assert.match(preflight,/this\.handlers\.chooseContract\(contract\.id\)/);
+ assert.match(preflight,/this\.handlers\.chooseContract\(contract\.id,opening\)/);
 });
 test('C10 browser covers keyboard and return-to-case workflow on saved missions',()=>{
  const script=readFileSync(new URL('../scripts/smoke-operations-room-responsive.mjs',import.meta.url),'utf8');
@@ -546,10 +546,10 @@ test('C12: remaining weapon-preset and retirement edits use save-aware feedback'
 
 test('C12: deployment is impossible when accepting a contract could not be saved',()=>{
  const flow=source('breach-campaign-flow.ts');
- const accept=flow.slice(flow.indexOf(' chooseContract:(id)=>{'),
-  flow.indexOf(' resumeContract:()=>',flow.indexOf(' chooseContract:(id)=>{')));
+ const accept=flow.slice(flow.indexOf(' chooseContract:(id,openingReadiness)=>{'),
+  flow.indexOf(' resumeContract:()=>',flow.indexOf(' chooseContract:(id,openingReadiness)=>{')));
  assert.match(accept,/const previous=model\.campaign/);
- assert.match(accept,/const next=acceptContract\(previous,id\)/);
+ assert.match(accept,/const next=acceptContract\(previous,id,openingReadiness\)/);
  assert.match(accept,/if\(next===previous\)return/);
  assert.match(accept,/model\.campaign=next/);
  assert.match(accept,/if\(!config\.saveCampaign\(\)\)\{\s*model\.campaign=previous/);
