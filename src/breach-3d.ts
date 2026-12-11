@@ -5,7 +5,7 @@ import {presentCivilian} from './rendering/breach-3d-disclosure-presenter.ts';
 import {syncWindowCoveringVisual,windowCoveringVisualForParent} from './rendering/window-covering-visual.ts';
 import {coveringMotion,isCoveringAction} from './breach-window-covering-interaction.ts';
 import {normalizeWindowCovering} from './breach-window-coverings.ts';
-import {windowCoveringSightSegments,windowCoveringTransientSegments} from './breach-window-covering-optics.ts';
+import {windowCoveringSightSegments} from './breach-window-covering-optics.ts';
 import {detonationSmokeWeight} from './rendering/breach-detonation-art.ts';
 import {safetyBodyFor} from './breach-friendly-safety-volume.ts';
 import {sessionWorldGeometry} from './breach-world-context.ts';
@@ -22,7 +22,7 @@ import {FrameActorNeighborhoodIndex} from './breach-actor-neighborhood.ts';
 import {groundBloodFootprintOccluded,groundMarkHiddenByWallFromCamera,groundMarkOccludedFromCamera}
   from './breach-ground-geometry.ts';
 import {lightingPresentation,exteriorLightingMode} from './equipment-lighting-presentation.ts';
-import {lightingApertureKey} from './equipment-lighting-program-cache.ts';
+import {transientLightingGeometry} from './rendering/breach-transient-light-geometry.ts';
 import {roomAwareLighting} from './equipment-room-daylight.ts';
 import {LocalIlluminationReceiver,applyLocalIllumination,configureWallIllumination,enableLocalIlluminationMaterial} from './rendering/breach-local-illumination.ts';
 import {SiteFixtureLightingPresenter} from './rendering/breach-site-light-presenter.ts';
@@ -928,6 +928,7 @@ export class TacticalScene3D{
   private walls:{mesh:THREE.Mesh;mid:Pt;segment:Segment;
     index:number;exterior:boolean}[]=[];
   private wallOwners:WallPresentationOwner<THREE.Mesh>[]=[];
+  private readonly wallOwnersByIndex=new Map<number,WallPresentationOwner<THREE.Mesh>>();
   private readonly roofGroups=new Map<string,THREE.Group>();
   private roofMaterial:THREE.MeshStandardMaterial|null=null;
   private intelSurfaces:{obj:THREE.Object3D;kind:'wall'|'cover';
@@ -1528,7 +1529,7 @@ export class TacticalScene3D{
     this.siteVisualLeases.length=0;
     for(const material of this.wallMaterials)material.dispose();
     this.wallMaterials.clear();
-    this.walls.length=0;this.wallOwners=[];
+    this.walls.length=0;this.wallOwners=[];this.wallOwnersByIndex.clear();
     this.doors.clear();this.windowGlass.clear();
     this.frameWindowsById.clear();this.frameCoveringActors.clear();
     if(this.windowShards)this.windowShards.count=0;
@@ -1661,6 +1662,7 @@ export class TacticalScene3D{
     }
     applyLocalIllumination(this.root);
     this.wallOwners=groupWallPresentation(this.walls);
+    for(const owner of this.wallOwners)this.wallOwnersByIndex.set(owner.index,owner);
     if(site&&this.vfxPreview.grass){
       const fine=planGrassPatches(site);
       const patches=this.vfxPreview.grassCell===192?regroupGrassPatches(fine):fine;
@@ -3380,9 +3382,8 @@ export class TacticalScene3D{
           transientVisualScale(burst.utilityItem,this.reducedFlashMedia.matches));
       }
     if(this.transientLights&&(this.transientLights.muzzle.intensity>0||this.transientLights.flash.intensity>0)){
-      const world=sessionWorldGeometry(s),coverings=windowCoveringTransientSegments(s);
-      const geometryKey=JSON.stringify([world.revision,lightingApertureKey(s),coverings]);
-      this.transientLights.confine(world,s.doors,coverings,localLighting,geometryKey);
+      const {world,coverings,key}=transientLightingGeometry(s);
+      this.transientLights.confine(world,s.doors,coverings,localLighting,key);
     }
     this.combatEffects.update(s,omniscient,
       personalDisclosure,p=>this.presentationSight.query(
@@ -3682,7 +3683,7 @@ export class TacticalScene3D{
       }else if(mark.surface!=='blood'&&ref){
         if(ref.kind==='wall'){
           if(!markWallOwnerKnown(s,ref,omniscient))continue;
-          const owner=this.wallOwners.find(w=>w.index===ref.index);
+          const owner=this.wallOwnersByIndex.get(ref.index);
           if(!owner||owner.opacity<.995||!owner.pieces.some(m=>m.visible&&(!m.parent||m.parent.visible)))continue;
           attached=wallMarkPose(ref,owner.segment,artRadius*impactFinishScale(s.site,ref));
         }else if(ref.kind==='door'){
