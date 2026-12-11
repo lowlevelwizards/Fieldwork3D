@@ -138,7 +138,8 @@ test('L1.2 control artwork and reach checks share the same site hardware',()=>{
   import.meta.url),'utf8');
  assert.match(p,/sitePowerControls\(site\)/);
  assert.match(p,/sourceDetailId/);
- assert.match(flat,/sitePowerControls\(state\.site\)/);
+ assert.match(flat,/visibleElectricalDevices\(state\)/);
+ assert.match(readFileSync(new URL('../src/ui/electrical-presentation.ts',import.meta.url),'utf8'),/sitePowerControls\(site\)/);
  assert.match(motor,/powerContactReach\(s,a\.p,control\)/);
  assert.match(motor,/powerContactStandpoint\(s,a,a\.p,control\)/);
  const reach=readFileSync(new URL('../src/breach-environment-contact.ts',import.meta.url),'utf8');
