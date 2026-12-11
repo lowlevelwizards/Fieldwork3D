@@ -4809,3 +4809,11 @@ body.nvg-selected-view #nvgOptics{
 @media(max-width:640px){
  .fw-debrief-v3 .fw-v4-squad.fw-v7-large-squad:not(.fw-v4-has-selection) .fw-v4-rank-list{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* LEP6: tighten the empty portrait lane without altering interactive
+   rank/card hit targets or the individual forensic inspection. */
+@media(max-width:700px) and (min-height:621px){
+ .fw-debrief-v3 .fw-v4-squad:not(.fw-v4-has-selection){
+  --fw-v7-lineup-height:clamp(230px,35dvh,300px);
+ }
+}
