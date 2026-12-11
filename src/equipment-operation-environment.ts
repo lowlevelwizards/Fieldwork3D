@@ -58,7 +58,7 @@ export function environmentReport(mode:LightingMode,power?:SitePowerState):strin
 export function campaignFixtureSwitches(site:Site,environment:OperationEnvironment):Record<string,boolean>{
  const profile=encounterRng(site.seed,1053)();
  const random=encounterRng(site.seed,1054);
- const fixtures=siteLightingTopology(site);
+ const fixtures=siteLightingTopology(site).filter(f=>!f.emergencyOnly&&!f.switchId);
  const vacant=site.condition==='vacant'||site.condition==='neglected';
  const night=environment.mode!=='day';
  const allOn=!vacant&&profile<.16;
