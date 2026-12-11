@@ -1,0 +1,64 @@
+name: CORE B0–B1 runtime baseline and acceptance
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/breach-runtime-loop.ts'
+      - 'src/breach-runtime-activity.ts'
+      - 'scripts/verification/core-b-runtime-browser.mjs'
+      - 'tests/core-b-runtime-activity.test.mjs'
+      - '.github/workflows/core-b-runtime.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: core-b-runtime-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      - name: Exact current-main browser evidence
+        env:
+          FIELDWORK_CI_CHROME: '1'
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          candidate="$PWD"
+          base="$RUNNER_TEMP/core-b-base"
+          git worktree add --detach "$base" "$BASE_SHA"
+          trap 'git worktree remove --force "$base"' EXIT
+          ln -s "$candidate/node_modules" "$base/node_modules"
+          cmp "$base/package-lock.json" "$candidate/package-lock.json"
+          mkdir -p artifacts/core-b
+          git rev-parse HEAD > artifacts/core-b/candidate-sha.txt
+          git -C "$base" rev-parse HEAD > artifacts/core-b/base-sha.txt
+          cp scripts/verification/core-b-runtime-browser.mjs "$base/scripts/verification/"
+          (cd "$base" && node scripts/verification/core-b-runtime-browser.mjs "$candidate/artifacts/core-b/base-runtime.json")
+          node scripts/verification/core-b-runtime-browser.mjs artifacts/core-b/candidate-runtime.json
+          cmp "$base/scripts/verification/e6-17-main-pass-browser.mjs" scripts/verification/e6-17-main-pass-browser.mjs
+          (cd "$base" && node scripts/verification/e6-17-main-pass-browser.mjs)
+          cp -r "$base/artifacts/refactor-e6-17/live-scene" artifacts/core-b/base-live
+          node scripts/verification/e6-17-main-pass-browser.mjs
+          cp -r artifacts/refactor-e6-17/live-scene artifacts/core-b/candidate-live
+          node scripts/verification/performance-p6-mainpass-budget.mjs artifacts/core-b/base-live/summary.json artifacts/core-b/base-budget.json
+          node scripts/verification/performance-p6-mainpass-budget.mjs artifacts/core-b/candidate-live/summary.json artifacts/core-b/candidate-budget.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: core-b-paired-runtime
+          path: artifacts/core-b/
+          if-no-files-found: warn
