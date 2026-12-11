@@ -81,10 +81,10 @@ test('2D and projected 3D use persistent WATCH marker; pointer retargets and con
   const commands=read('breach-tactical-context-command.ts');
   const palette=read('ui/tactical-palette-controller.ts');
   assert.match(routes,/function drawActiveWatchMarker\(/);
-  assert.match(routes,/if\(activeTarget&&\(!replaying\|\|replayPlanVersion==='active'\)\)/);
-  assert.match(projected,/if\(activeTarget&&\(!replaying\|\|replayPlanVersion==='active'\)\)/);
+  assert.match(routes,/paintWatchPresentation\(draw,/);
+  assert.match(projected,/route2D\.drawLiveWatchMarkers\(worldToScreen\)/);
   assert.match(projected,/drawActiveWatchMarker\(worldToScreen/);
-  assert.match(picking,/kind:'activeWatch'/);
+  assert.match(picking,/watchPresentation\(\{state,selected,selectedNode/);
   assert.match(pointer,/p.mode==='activeWatch'/);
   assert.match(pointer,/retargetActiveWatch\(port.state,port.selected,target\)/);
   assert.match(commands,/const accepted=input.selectedActiveWatch\?\s*removeActiveWatch\(state,selected\)/);
