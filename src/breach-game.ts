@@ -203,6 +203,8 @@ export type TeamActor=Operator & {
   unifiedCarry?:import('./equipment-unified-deployed.ts').UnifiedDeployedCarry;
   /** Explicit sidearm selection is independent of primary inventory. */
   secondarySwitch:import('./secondary-switching.ts').SecondarySwitchState;
+  /** Initial passive deployment posture; separate from active aim and fire policy. */
+  openingReadiness?:import('./deployment-weapon-readiness.ts').OpeningReadiness;
   /** One authored, fixed-step pistol reload; rifle magazine fields are untouched. */
   secondaryReload:import('./secondary-timed-reload.ts').SecondaryTimedReload|null;
   retentionTransition?:import('./breach-weapon-retention-transition.ts').RetentionTransitionState;
