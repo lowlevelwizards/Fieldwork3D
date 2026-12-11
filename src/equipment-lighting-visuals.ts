@@ -16,7 +16,7 @@ export const LIGHT_VISUAL_CAP=FIXTURE_VISUAL_CAP+DAYLIGHT_SOURCE_CAP;
 export type FixtureVisualStatus='mains'|'backup'|'off'|'failed';
 export type FixtureVisual={
  id:string;roomId:string;p:Pt;kind:SiteLightTopology['kind']|'daylight';
- status:FixtureVisualStatus;intensity:number;range:number;height?:number;kelvin?:number;
+ status:FixtureVisualStatus;intensity:number;range:number;height?:number;kelvin?:number;propertyExterior?:boolean;
  /** A physically stopped, counterclockwise radial fan; index 0 = origin. */
  footprint:readonly Pt[];
 };
@@ -65,7 +65,7 @@ export function fixtureLightingVisuals(s:Session):FixtureLightingVisuals{
     y:authored.p.y+Math.sin(angle)*distance});
   }
   fixtures.push({id:authored.id,roomId:authored.roomId,p:authored.p,
-   kind:authored.kind,status,height:authored.height,kelvin:lit?.kelvin,intensity:lit?.intensity??0,
+   kind:authored.kind,status,height:authored.height,propertyExterior:authored.propertyExterior,kelvin:lit?.kelvin,intensity:lit?.intensity??0,
    range:lit?.range??authored.range,footprint});
  }
  // Window daylight shares the bounded pool and actual optical blockers.
