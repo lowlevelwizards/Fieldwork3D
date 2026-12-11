@@ -213,17 +213,24 @@ vec4 fwRegionSample(vec2 uv){
  return (a*w.x+b*w.y+c*w.z+d*w.w)/sum;
 }
 `;
-const shade=`
+const viewWorld='cameraPosition+transpose(mat3(viewMatrix))*(-vViewPosition)';
+/** One material response. Basic/billboard receivers supply an explicit
+ * world position; lit surfaces use the existing reconstructed position. */
+const receiverShade=(world:string,lit:boolean)=>`
  if(fwLocalEnabled>.5){
-  vec3 fwLocalWorld=cameraPosition+transpose(mat3(viewMatrix))*(-vViewPosition);
-  vec3 fwWorldNormal=transpose(mat3(viewMatrix))*normal;
-  // Offset only structural surfaces, never moving occupants or props.
-  vec2 fwPoint=fwLocalWorld.xz+fwWorldNormal.xz*fwWallSurface.z*9.0;
+  vec3 fwLocalWorld=${world};
+  vec2 fwPoint=fwLocalWorld.xz;
+  ${lit?`bool fwOutsideWall=false;
+  // The uniform is 0 for ordinary objects; no wall-normal calculation.
+  if(fwWallSurface.z>.5){
+   vec3 fwWorldNormal=transpose(mat3(viewMatrix))*normal;
+   fwPoint+=fwWorldNormal.xz*9.0;
+   fwOutsideWall=length(fwWallSurface.xy)>.5&&(dot(fwWorldNormal.xz,fwWallSurface.xy)>.25||fwWorldNormal.y>.5);
+  }`:''}
   vec2 fwLocalUV=(fwPoint-fwLocalBounds.xy)/fwLocalBounds.zw;
   if(all(greaterThanEqual(fwLocalUV,vec2(0.0)))&&all(lessThanEqual(fwLocalUV,vec2(1.0)))){
    vec4 fwLocalSample=fwRegionSample(fwLocalUV);
-   bool fwOutsideWall=length(fwWallSurface.xy)>.5&&(dot(fwWorldNormal.xz,fwWallSurface.xy)>.25||fwWorldNormal.y>.5);
-   if(fwOutsideWall)fwLocalSample=vec4(max(fwLocalSample.r,fwExteriorAmbient),fwLocalSample.g,0.0,.5);
+   ${lit?'if(fwOutsideWall)fwLocalSample=vec4(max(fwLocalSample.r,fwExteriorAmbient),fwLocalSample.g,0.0,.5);':''}
    float fwLocalLevel=fwLocalSample.r;
    if(fwLocalOptic>.5){
     float fwSignal=min(1.0,fwLocalSample.r+fwLocalSample.g);
@@ -238,7 +245,7 @@ const shade=`
    float fwLocalGain=mix(${MATERIAL_DARK_FLOOR},1.0,.38*fwLevelT+.62*smoothstep(0.0,1.0,fwLevelT));
    float fwWarm=(fwLocalSample.a-.5)*fwLocalLevel;
    vec3 fwTint=vec3(1.0+fwWarm*.20,1.0+fwWarm*.035,1.0-fwWarm*.27);
-   outgoingLight=(outgoingLight*fwLocalGain+diffuseColor.rgb*fwLocalLevel*.24)*fwTint;
+   outgoingLight=(outgoingLight*fwLocalGain${lit?'+diffuseColor.rgb*fwLocalLevel*.24':''})*fwTint;
   }
  }
 `;
@@ -253,9 +260,8 @@ function bindLocalUniforms(shader:ReceiverShader,receiver:LocalIlluminationRecei
   shader.uniforms.fwLocalEnabled=receiver.enabled;
   shader.uniforms.fwLocalOptic=receiver.optic;
 }
-const physicalBasicShade=(world:string)=>shade.replace('cameraPosition+transpose(mat3(viewMatrix))*(-vViewPosition)',world)
- .replace('transpose(mat3(viewMatrix))*normal','vec3(0.0)')
- .replace('+diffuseColor.rgb*fwLocalLevel*.24','');
+const shade=receiverShade(viewWorld,true);
+const physicalBasicShade=(world:string)=>receiverShade(world,false);
 /** The billboard batch already owns its own shader and per-instance center.
  * Reuse the same receiver response, without another buffer or CPU field scan. */
 export function enablePhysicalPuffLighting(material:THREE.ShaderMaterial):void{
@@ -289,7 +295,7 @@ export function enableLocalIlluminationMaterial(material:THREE.Material,physical
   if(!receiver||!shader.fragmentShader.includes(needle)||
      shader.fragmentShader.includes('uniform sampler2D fwLocalIllumination;'))return;
   bindLocalUniforms(shader,receiver,material);
-  const world=basic?'vFWPhysicalWorld':'cameraPosition+transpose(mat3(viewMatrix))*(-vViewPosition)';
+  const world=basic?'vFWPhysicalWorld':viewWorld;
   const normal=basic?'vec3(0.0)':'normal';
   if(basic){
    const project='#include <project_vertex>';
