@@ -40,14 +40,13 @@ import {matchingShotSight,nearShotLane,type ShotSightPreflight}
  from './breach-fire-preflight.ts';
 import {urgentFireMode} from './breach-fire-urgency.ts';
 import {resolveArmorImpact} from './equipment-armor.ts';
-import {retainImpactMark} from './breach-impact-evidence-buffer.ts';
+import {retainImpactMark,retainActorImpactArt} from './breach-impact-evidence-buffer.ts';
 import {glassImpactDamage} from './breach-glass-damage.ts';
 import {emitSpentCasing} from './breach-casing-emission.ts';
 import {wallSafeFall} from './breach-ground-geometry.ts';
 import {activeCombatant} from './breach-suspect-operational-state.ts';
 import {recordActualDown} from './breach-capture-vitals.ts';
 import {chooseFall,hitRegion} from './breach-wounds.ts';
-import {retainActorImpactArt} from './breach-impact-evidence-buffer.ts';
 import {shadowHitAnatomy} from './breach-hit-anatomy.ts';
 import {registerWound} from './breach-medical-wounds.ts';
 
