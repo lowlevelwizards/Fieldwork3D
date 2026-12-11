@@ -17,6 +17,7 @@ const scaleInput=el<HTMLSelectElement>('scale');
 const seedInput=el<HTMLInputElement>('seed');
 const conditionInput=el<HTMLInputElement>('condition');
 const conditionValue=el<HTMLOutputElement>('conditionValue');
+const electricalPreview=new URLSearchParams(location.search).get('electrical')==='1';
 const conditionParam=new URLSearchParams(location.search).get('condition');
 let selectedCondition=conditionParam!==null&&Number.isFinite(Number(conditionParam))?
   Math.max(0,Math.min(100,Number(conditionParam))):50;
@@ -154,7 +155,7 @@ function paintConditionDiagnostics(){
 function previewCondition(){
  const site=session.site;if(!site)return;
  playSite.href='./breach.html?seed='+site.seed+
-   '&scale='+(site.scale??'medium')+'&condition='+selectedCondition+'&wallWear='+wallMode.value+'&floorWear='+floorMode.value;
+   '&scale='+(site.scale??'medium')+'&condition='+selectedCondition+'&wallWear='+wallMode.value+'&floorWear='+floorMode.value+(electricalPreview?'&electrical=1&quick=1':'');
  const view={...stage.view,focus:{...stage.view.focus}};
  stage.applySite({...site,conditionLevel:selectedCondition});
  Object.assign(stage.view,view);
@@ -191,7 +192,7 @@ conditionInput.addEventListener('input',()=>{
  const site=session.site;
  if(site){
   playSite.href='./breach.html?seed='+site.seed+
-   '&scale='+(site.scale??'medium')+'&condition='+selectedCondition+'&wallWear='+wallMode.value+'&floorWear='+floorMode.value;
+   '&scale='+(site.scale??'medium')+'&condition='+selectedCondition+'&wallWear='+wallMode.value+'&floorWear='+floorMode.value+(electricalPreview?'&electrical=1&quick=1':'');
   // A single queued frame updates existing patina maps. Full scene/fixture
   // regeneration is deferred until the slider settles.
   if(maskPreviewFrame===null)maskPreviewFrame=requestAnimationFrame(()=>{
@@ -424,9 +425,9 @@ async function useGeneratedSite(id:number,site:Site,audit:SiteAudit,choice:LabSc
     'ms · worker total '+timing.workerMs+'ms · preview '+previewMs+'ms';
   seedInput.value=String(site.seed);
   playSite.href='./breach.html?seed='+site.seed+
-    '&scale='+(site.scale??'medium')+'&condition='+selectedCondition+'&wallWear='+wallMode.value+'&floorWear='+floorMode.value;
+    '&scale='+(site.scale??'medium')+'&condition='+selectedCondition+'&wallWear='+wallMode.value+'&floorWear='+floorMode.value+(electricalPreview?'&electrical=1&quick=1':'');
   history.replaceState(null,'','?seed='+site.seed+'&scale='+choice+
-    '&condition='+selectedCondition+'&wallWear='+wallMode.value+'&floorWear='+floorMode.value);
+    '&condition='+selectedCondition+'&wallWear='+wallMode.value+'&floorWear='+floorMode.value+(electricalPreview?'&electrical=1':''));
   siteReady=true;currentAudit=audit;
   updateLabels();showFunctionalQuality(site,audit);paintConditionDiagnostics();
   showProgress(100,'SITE READY',(site.archetype??'BUILDING').toUpperCase()+
@@ -461,6 +462,7 @@ function generate(advance=false){
    if(generationId===id)generationError('Generator stopped unexpectedly. Try again.');
   };
   const request:GeneratorRequest={id,seed,archetype,scale:choice};
+  if(electricalPreview)request.electricalInfrastructure=true;
   worker.postMessage(request);
  }catch(error){generationError(error instanceof Error?error.message:String(error));}
 }

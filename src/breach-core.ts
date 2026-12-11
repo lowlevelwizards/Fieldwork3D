@@ -12,6 +12,8 @@ export type Pt={x:number;y:number};
 export type Segment={a:Pt;b:Pt};
 export type DoorStyle='wood'|'steel'|'reinforced'|'exit'|'glazed'|'mesh-gate'|'french'|'louvered'|'screen'|'barn'|'pocket'|'fire';
 export type Door={id:string;a:Pt;b:Pt;open:boolean;openedAt:number;
+  /** EIC generated device ownership; archived doors retain legacy mains. */
+  powerCircuit?:import('./equipment-site-power.ts').SitePowerCircuit;
   style?:DoorStyle;
   /** Mechanical closure with vertical lift; routes and shots respect shutter state. */
   kind?:'hinged'|'shutter'|'sliding';

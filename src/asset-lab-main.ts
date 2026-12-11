@@ -278,7 +278,7 @@ function sampleSite(items:readonly AssetLibraryEntry[]):Site{
      wallDetails.push({id:item.id,roomId:'showroom',
        kind:id as NonNullable<Site['wallDetails']>[number]['kind'],
        x,y,height:id==='light-switch'?17:id==='exit-sign'?31:
-         id==='electrical-box'||id==='breaker-panel'?21:25,
+         id==='electrical-box'||id==='breaker-panel'||id==='utility-meter'||id==='service-enclosure'||id==='backup-module'?21:id==='exterior-lamp'?31:25,
        angle:0,width:item.width,depth:item.height});
    }else if(item.id==='arch'){
      openings.push({id:'arch-'+index,a:{x:x-36,y},b:{x:x+36,y},kind:'arch'});

@@ -44,6 +44,8 @@ export type EncounterContext = {
   strictIncident?:boolean;
   /** D8: architectural selection is fixed at contract-creation time. */
   archetype?:BuildingArchetype;
+  /** Explicit EIC pilot; never inferred from encounter RNG. */
+  electricalInfrastructure?:boolean;
 };
 export type EncounterActorSpec = {
   id:string;groupId:string;role:EncounterRole;activity:EncounterActivity;

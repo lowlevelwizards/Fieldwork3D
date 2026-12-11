@@ -47,7 +47,7 @@ export function createDoorOrderHandler(port:OrderExecutionPort){
       if(n.method==='close'||n.method==='hold'){
         failCurrentOrder(s,a,n,'AUTOMATIC DOOR · SENSOR CONTROLLED');return true;
       }
-      if(!automaticDoorPowered(s)||!automaticAssemblyAvailable(operatingLeaves(s.doors,door))){
+      if(!automaticDoorPowered(s,door)||!automaticAssemblyAvailable(operatingLeaves(s.doors,door))){
         failCurrentOrder(s,a,n,'AUTOMATIC DOOR UNAVAILABLE');return true;
       }
       if(door.open&&(door.openFraction??0)>=.98){pop(a);return true;}

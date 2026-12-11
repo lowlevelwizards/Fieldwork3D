@@ -16,9 +16,8 @@ import {brokenDoorKnown,knownEntryDoor} from '../breach-intel.ts';
 const paletteDistance=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
 import {canRelocateCover} from '../breach-movable-cover.ts';
 import {nearestBashableWindow} from '../breach-window-bash.ts';
-import {sitePowerControls,controlPosition,POWER_CONTROL_REACH,
- currentControlState} from '../equipment-site-power-controls.ts';
-import {powerContactStandpoint} from '../breach-environment-contact.ts';
+import {currentControlState,plannedPowerControlState,powerControlLabel} from '../equipment-site-power-controls.ts';
+import {nearbyElectricalDevices,electricalDeviceState,type ElectricalDevice} from './electrical-presentation.ts';
 import {interruptsWatch} from '../breach-plan.ts';
 import {equippedEntryMethods} from '../equipment-entry-tools.ts';
 import {entryToolVerdict} from '../breach-entry-tools.ts';
@@ -62,6 +61,7 @@ export type PaletteContext={
   node:TeamActor['plan'][number]|undefined;
   selectedWatch:Pt|null;door:Door|undefined;
   personFocusId?:string|null;
+  powerDevice?:ElectricalDevice;
   actions:readonly ContextAction[];
   medicalChoices?:readonly MedicalPatientChoice[];
   width:number;height:number;lastAuthoringAt:number;
@@ -72,6 +72,7 @@ export type PaletteLiveInput={
  node:TeamActor['plan'][number]|undefined;
  selectedWatch:Pt|null;nearbyDoor:Door|undefined;door:Door|undefined;
  personFocusId?:string|null;
+ powerFocusId?:string|null;
  medicalCandidate:(at:Pt)=>TeamActor|null;
  width:number;height:number;lastAuthoringAt:number;
 };
@@ -185,12 +186,12 @@ export function createTacticalPaletteController(config:{
     }
   }
   function show({
-    state,actor:a,selected,node,selectedWatch,door,personFocusId,
+    state,actor:a,selected,node,selectedWatch,door,personFocusId,powerDevice,
     actions,medicalChoices=[],width:cssW,height:cssH,lastAuthoringAt
   }:PaletteContext){
     setPresentation(placement);
     context.dataset.owner=selected;
-    const identity=(door?'door:'+door.id:node?'node:'+node.id:
+    const identity=(powerDevice?'electrical:'+powerDevice.id:door?'door:'+door.id:node?'node:'+node.id:
       selectedWatch?'active-watch':'here')+'/'+selected+(personFocusId?'/person:'+personFocusId:'');
     if(treatmentScope!==identity){
       treatmentScope=identity;treatmentExpanded=!!personFocusId;moreExpanded=false;personExpanded=!!personFocusId;
@@ -208,7 +209,7 @@ export function createTacticalPaletteController(config:{
     const personActions=door?[]:actions.filter(isPerson);
     const personIds=new Set(personActions.map(choice=>choice.id));
     const nonPersonActions=actions.filter(choice=>!personIds.has(choice.id));
-    const routine:ContextAction[]=selectedWatch?[]:(['ctxLook','ctxWatch','ctxWait'] as const).filter(id=>!actions.some(a=>a.id===id)).map(id=>({id,label:id.slice(3).toUpperCase(),group:'primary',title:'Operator orientation or wait order'}));
+    const routine:ContextAction[]=selectedWatch||powerDevice?[]:(['ctxLook','ctxWatch','ctxWait'] as const).filter(id=>!actions.some(a=>a.id===id)).map(id=>({id,label:id.slice(3).toUpperCase(),group:'primary',title:'Operator orientation or wait order'}));
     const partition=partitionContextActions(nonPersonActions,cssW<=360?4:cssW<700?(personActions.length?4:5):(personActions.length?5:6));
     const paletteChoices=[...partition.primary,...partition.more,...personActions,...patientActions,...routine];
     const routineIds=new Set(routine.map(a=>a.id));
@@ -256,10 +257,10 @@ export function createTacticalPaletteController(config:{
     const heading=context.querySelector<HTMLElement>('.fw-context-heading');
     if(heading){
       const index=node?a.plan.findIndex(n=>n.id===node.id)+1:0;
-      const title=door?'DOOR · '+(door.open?'OPEN':'CLOSED'):
+      const title=powerDevice?(powerDevice.kind==='breaker'?'ELECTRICAL PANEL':'ROOM SWITCH')+' · '+electricalDeviceState(powerDevice,state).toUpperCase():door?'DOOR · '+(door.open?'OPEN':'CLOSED'):
         node?'WAYPOINT '+String(index).padStart(2,'0'):
         selectedWatch?'WATCH TARGET':'OPERATOR / HERE';
-      const scope=door?'Door interactions':
+      const scope=powerDevice?'Choose an electrical state to queue at the selected position':door?'Door interactions':
         node?'Orders queued at this waypoint':
         selectedWatch?'Drag the ring to reposition or DELETE WATCH to release':
         'Orders for the selected operator';
@@ -362,8 +363,8 @@ export function createTacticalPaletteController(config:{
       motion.hide();tether.hidden=true;context.style.transform='';
       return;
     }
-    const target=door?doorCenter(door):node?.p??selectedWatch??a.p;
-    const anchor=config.worldToScreen(target,door?15:node?8:selectedWatch?12:24);
+    const target=powerDevice?.p??(door?doorCenter(door):node?.p??selectedWatch??a.p);
+    const anchor=config.worldToScreen(target,powerDevice?.height??(door?15:node?8:selectedWatch?12:24));
     const measure=changed||actionsChanged||paletteWidth<=0||paletteHeight<=0;
     if(measure){paletteWidth=context.offsetWidth;paletteHeight=context.offsetHeight;}
     const w=paletteWidth,h=paletteHeight;
@@ -480,19 +481,17 @@ export function createTacticalPaletteController(config:{
     group:'advanced',title:'Queue a physical covering adjustment; glazing remains independent'
   })):[];
   const powerActions:ContextAction[]=[];
+  const nearbyPower=nearbyElectricalDevices(state,a,at);
+  const powerDevice=door||selectedWatch||input.personFocusId?undefined:nearbyPower.find(d=>d.id===input.powerFocusId);
   if(state.site&&state.sitePower&&state.sitePower.mode===state.lightingMode){
     const power=state.sitePower;
     // Only physically nearby and currently seen hardware can enter the
     // palette. Do not offer hidden switches via the floor plan.
-    for(const control of sitePowerControls(state.site)){
-      if(controlPosition(at,control.p)>POWER_CONTROL_REACH||
-         !liveVisibility(state,control.p)||!powerContactStandpoint(state,a,at,control))continue;
-      const on=currentControlState(control,power.circuits,power.switches);
-      const name=control.kind==='switch'?'ROOM LIGHT':
-        control.circuit==='mains:0'?'MAINS A':
-        control.circuit==='mains:1'?'MAINS B':'EMERGENCY';
+    for(const control of (powerDevice?[powerDevice]:nearbyPower).flatMap(d=>d.controls).slice(0,4)){
+      const on=state.site.electricalLayout?plannedPowerControlState(state.site,power,control,a.plan,node?.id):currentControlState(control,power.circuits,power.switches);
+      const name=powerControlLabel(state.site,control);
       powerActions.push({id:'ctxPower:'+(on?'off:':'on:')+control.id,
-        label:(on?'CUT ':'RESTORE ')+name,group:'primary',
+        label:(state.site.electricalLayout?(on?'OFF · ':'ON · '):(on?'CUT ':'RESTORE '))+name,group:'primary',
         title:'Queue a timed physical '+(on?'OFF':'ON')+
           ' action at this '+(control.kind==='switch'?'wall switch':'breaker panel')});
       if(powerActions.length>=4)break; // bounded touch palette
@@ -628,7 +627,7 @@ export function createTacticalPaletteController(config:{
       choices.push({id:'ctxShield:'+command,label,group:'primary',title:'Shield '+shield.issue.condition+' condition · executes on GO'});
   }
   show({
-    state,actor:a,selected,node,selectedWatch,door,personFocusId:input.personFocusId,actions:choices,
+    state,actor:a,selected,node,selectedWatch,door,personFocusId:input.personFocusId,powerDevice,actions:powerDevice?choices.filter(c=>c.id.startsWith('ctxPower:')):choices,
     medicalChoices:treatmentCandidates,
     width:cssW,height:cssH,lastAuthoringAt
   });

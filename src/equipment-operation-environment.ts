@@ -28,6 +28,7 @@ export function environmentPower(site:Site,environment:OperationEnvironment):Sit
  if(environment.emergencyPattern)state.emergencyPattern=environment.emergencyPattern;
  const {power}=environment;
  state.circuits={
+  ...Object.fromEntries(Object.keys(state.circuits).filter(k=>k.startsWith('zone:')).map((k,i)=>[k,power==='supplied'||power==='partial'&&(site.seed+i)%2===0])),
   'mains:0':power==='supplied'||power==='partial'&&site.seed%2===0,
   'mains:1':power==='supplied'||power==='partial'&&site.seed%2!==0,
   'backup:emergency':power==='backup'
@@ -58,7 +59,7 @@ export function environmentReport(mode:LightingMode,power?:SitePowerState):strin
 export function campaignFixtureSwitches(site:Site,environment:OperationEnvironment):Record<string,boolean>{
  const profile=encounterRng(site.seed,1053)();
  const random=encounterRng(site.seed,1054);
- const fixtures=siteLightingTopology(site);
+ const fixtures=siteLightingTopology(site).filter(f=>!f.emergencyOnly&&!f.switchId);
  const vacant=site.condition==='vacant'||site.condition==='neglected';
  const night=environment.mode!=='day';
  const allOn=!vacant&&profile<.16;
@@ -71,7 +72,7 @@ export function campaignFixtureSwitches(site:Site,environment:OperationEnvironme
   if(allOff)return [f.id,false];
   const room=rooms.get(f.roomId);
   const purpose=(room?.purpose??'').toLowerCase();
-  const circulation=f.backupEligible;
+  const circulation=f.backupEligible||!!site.electricalLayout&&(room?.kind==='hall'||/hall|corridor|entry|exit|vestibule/.test(purpose));
   const occasional=/bath|toilet|restroom|closet|storage|utility|janitor/.test(purpose);
   const probability=vacant?(circulation?.45:.18):occasional?(night?.24:.43):
    circulation?(night?.80:.93):night?.48:.86;

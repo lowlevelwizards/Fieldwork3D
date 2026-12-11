@@ -6,6 +6,7 @@ import {drawTacticalPersonStatus,visibleTacticalPerson} from './ui/tactical-pers
 import {
   createBreachCanvasGestureController,type TacticalPointer}
  from './breach-canvas-gesture-controller.ts';
+import {nearbyElectricalDevices} from './ui/electrical-presentation.ts';
 import {dispatchTacticalPointerRelease,commitTacticalGroundCommand} from './breach-pointer-command-controller.ts';
 import {installTouchCommandHelp as bindTouchCommandHelp}
  from './ui/touch-command-help.ts';
@@ -223,7 +224,7 @@ function applyCampaignSkills(session:Session):void{
 // restart/favorite restoration, and replay presentation sessions.
 const missionController=new BreachMissionController({
   preferences:()=>({
-    legacyStudy,civilianPreview,requestedCondition,
+    legacyStudy,civilianPreview,requestedCondition,electricalPreview:bootConfig.electricalPreview,
     selectedIntelMode,requestedSiteScale,selectedLightingMode,
     mode:appFlow.mode,
     deploymentSize:appFlow.mode==='mission'?campaign?.squadIds.length:undefined
@@ -446,6 +447,7 @@ let selectedActiveWatch=false;
 let doorMenuDismissedId:string|null=null;
 let doorFocusId:string|null=null;
 let personFocusId:string|null=null;
+let powerFocusId:string|null=null;
 let draggingNode:Pt|null=null;
 let draggingWatchTarget=false;
 function cancelTargeting(){
@@ -684,7 +686,7 @@ function centerOperatorInView(point:Pt):void{
 function selectUnit(id:string,center=true){
   const actor=uid(id);if(!actor||actor.health<=0)return;
   hideWeaponChooser();
-  audioController.uiClickTone('select');selected=id;targeting.reset();personFocusId=null;
+  audioController.uiClickTone('select');selected=id;targeting.reset();personFocusId=null;powerFocusId=null;
   selectedNode=null;selectedActiveWatch=false;doorFocusId=null;
   doorMenuDismissedId=null;
   // Only explicit selection recenters. A route handle drag may temporarily
@@ -693,9 +695,16 @@ function selectUnit(id:string,center=true){
   else{cancel2DCameraGlide();stage?.cancelFocusGlide();}
   refreshTacticalUi();
 }
+function selectElectrical(id:string):void{
+  const a=uid(selected);if(!a||state.phase!=='planning'||replaying)return;
+  const device=nearbyElectricalDevices(state,a,selectedPlanNode()?.p??finalPoint(a)).find(d=>d.id===id);
+  if(!device){showUiHelp('ELECTRICAL CONTROL · PLAN AN APPROACH',2200);return;}
+  powerFocusId=id;doorFocusId=null;personFocusId=null;selectedActiveWatch=false;
+  audioController.uiClickTone('select');paletteController.invalidate();refreshTacticalUi();
+}
 function selectPerson(id:string):void{
   if(!visibleTacticalPerson(state,id))return;
-  personFocusId=id;doorFocusId=null;selectedNode=null;selectedActiveWatch=false;
+  personFocusId=id;powerFocusId=null;doorFocusId=null;selectedNode=null;selectedActiveWatch=false;
   audioController.uiClickTone('select');paletteController.invalidate();
   showUiHelp('PERSON SELECTED · NO MOVEMENT ORDER',2200);refreshTacticalUi();
 }
@@ -712,7 +721,7 @@ const installTouchCommandHelp=(button:HTMLButtonElement)=>
   bindTouchCommandHelp(button,showUiHelp,refreshTacticalUi);
 function armFacing(mode:'look'|'watch'):void{
   if(state.phase!=='planning'||replaying)return;
-  doorFocusId=null;personFocusId=null;
+  doorFocusId=null;personFocusId=null;powerFocusId=null;
   targeting.toggleFacing(mode,selectedNode);
   refreshTacticalUi();
 }
@@ -760,7 +769,7 @@ function updateContext(){
   const nearbyDoor=selectedWatch?undefined:focusedDoor(a,node);
   const door=doorFocusId?nearbyDoor:undefined;
   paletteController.showFromAuthorizedState({
-    state,actor:a,selected,node,selectedWatch,nearbyDoor,door,personFocusId,
+    state,actor:a,selected,node,selectedWatch,nearbyDoor,door,personFocusId,powerFocusId,
     medicalCandidate:at=>medicalCandidate(selected,at),
     width:cssW,height:cssH,lastAuthoringAt
   });
@@ -1358,7 +1367,7 @@ function mountMissionSession(transition:MissionTransition):void{
   }
   selected='rook';
   selectedNode=null;selectedActiveWatch=false;
-  doorFocusId=null;personFocusId=null;draggingNode=null;draggingWatchTarget=false;
+  doorFocusId=null;personFocusId=null;powerFocusId=null;draggingNode=null;draggingWatchTarget=false;
   tacticalGestures.clear();cursor=null;trace=null;
   cancel2DCameraGlide();stage?.cancelFocusGlide();
   zoom=1;panX=panY=0;
@@ -1749,6 +1758,7 @@ function commitPointerRelease(e:PointerEvent,p:TacticalPointer,
  cancelled:boolean,pointerCount:number):void{
  if(!cancelled&&pointerCount===1&&p.pick?.kind!=='person'&&
     !['cameraMulti','cameraOrbit','cameraPan'].includes(p.mode)&&(!p.moved||p.dragCommitted))personFocusId=null;
+ if(!cancelled&&pointerCount===1&&p.pick?.kind!=='electrical'&&!['cameraMulti','cameraOrbit','cameraPan'].includes(p.mode)&&(!p.moved||p.dragCommitted))powerFocusId=null;
  dispatchTacticalPointerRelease({
  get state(){return state;},get replaying(){return replaying;},
  replayBodycam,get replayTraceMode(){return replayDisplay.options.replayTraceMode;},
@@ -1763,7 +1773,7 @@ function commitPointerRelease(e:PointerEvent,p:TacticalPointer,
  get flashMode(){return targeting.flashMode;},get pushMode(){return targeting.pushMode;},
  get firePlacement(){return targeting.firePlacement;},get evacMode(){return targeting.evacMode;},
  get trace(){return trace;},get viewMode(){return viewMode;},tacticalFeedback,pointerAimWorld,pointerWorld,
- worldToScreen,followReplayOperator,historicalShotVisible,selectUnit,selectPerson,
+ worldToScreen,followReplayOperator,historicalShotVisible,selectUnit,selectPerson,selectElectrical,
  useSelectedGround,showUiHelp,adoptPointerOwner,uid,rejectAt,teach,
  insertAtRouteLine,selectedPlanNode
 },e,p,cancelled,pointerCount);

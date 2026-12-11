@@ -4,7 +4,7 @@
 import type {Session} from './breach-game.ts';
 import {planSiteLighting,emergencyLightPhase,type SiteLightingProgram,type LightingMode} from './equipment-site-lighting.ts';
 import {roomFixtureAmbient,daylightSources,connectedRoomAmbient,DAYLIGHT_SOURCE_CAP} from './equipment-room-daylight.ts';
-import {buildIlluminationBlockers} from './equipment-light-field.ts';
+import {buildIlluminationBlockers,indexIlluminationSources} from './equipment-light-field.ts';
 import {windowCoveringSightSegments} from './breach-window-covering-optics.ts';
 import {doorYaw} from './breach-core.ts';
 type Program={
@@ -53,7 +53,7 @@ export function resolvedLightingGeometry(s:Session,doorKey=lightingApertureKey(s
 }
 type StaticProjection={
  electrical:Program;geometry:Geometry;daylight:ReturnType<typeof daylightSources>;
- sources:SiteLightingProgram['sources'];key:string;roomAware:boolean;
+ sources:SiteLightingProgram['sources'];nearSources:(p:import('./breach-core.ts').Pt)=>readonly SiteLightingProgram['sources'][number][];key:string;roomAware:boolean;
  roomFill:ReadonlyMap<string,number>;
 };
 const staticCache=new WeakMap<Session,StaticProjection>();
@@ -68,7 +68,8 @@ export function resolvedStaticLighting(s:Session,doorKey?:string):StaticProjecti
  const sources:SiteLightingProgram['sources']=[...program.sources.map((source,i)=>roomAware?{...source,profile:program.fixtures[i]?.kind==='street'?'street' as const:'fixture' as const}:source),...daylight];
  const roomFill=roomAware?connectedRoomAmbient(s,indirect,apertures):indirect;
  let key:string|undefined;
- const next={electrical,geometry,daylight,sources,roomAware,roomFill,
+ const nearSources=electrical.site.electricalLayout?indexIlluminationSources(sources):()=>sources;
+ const next={electrical,geometry,daylight,sources,nearSources,roomAware,roomFill,
   get key(){return key??=JSON.stringify([program.ambient,roomAware,sources,
    [...roomFill],[...temperature],geometry.blockers]);}};
  staticCache.set(s,next);return next;

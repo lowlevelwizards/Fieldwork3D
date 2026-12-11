@@ -38,7 +38,7 @@ import {sweptBodyClear} from './breach-navigation.ts';
 import {manipulateWindow} from './breach-windows.ts';
 import {windowCanBash,windowBashPoint,windowBashLaneClear,windowBashHeight,WINDOW_BASH_WINDUP} from './breach-window-bash.ts';
 import {powerControlAt,controlPosition,POWER_CONTROL_REACH,
- POWER_ACTION_SECONDS} from './equipment-site-power-controls.ts';
+ POWER_ACTION_SECONDS,powerControlLabel} from './equipment-site-power-controls.ts';
 import {setSiteCircuitPower,setSiteFixtureSwitch} from './equipment-site-power.ts';
 import {environmentContact,powerContactReach,powerContactStandpoint,powerHandPoint,ENVIRONMENT_STEP_LIMIT} from './breach-environment-contact.ts';
 import {completeOrder,clearCurrentOrderIssue,rotate,
@@ -654,7 +654,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
         failCurrentOrder(s,a,n,'POWER CONTROL NO LONGER AVAILABLE');return true;
       }
       notify(s,a.name+' '+(desired?'RESTORED':'CUT')+' '+
-        (control.kind==='breaker'?control.circuit!:control.roomId+' LIGHT'));
+        (s.site?.electricalLayout?powerControlLabel(s.site,control):control.kind==='breaker'?control.circuit!:control.roomId+' LIGHT'));
       battleEvent(s,'interaction',a,a.p,
         a.name+' '+(desired?'RESTORED':'CUT')+' POWER');
       if(a.physicalContact?.intent==='environment')a.physicalContact=releasePhysicalContact(a.physicalContact,s.seconds);

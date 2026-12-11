@@ -2,10 +2,12 @@
 import {type Site} from '../breach-site.ts';
 import {seeded} from './seeded-rng.ts';
 export type WallDetailKind='poster'|'picture'|'noticeboard'|'light-switch'|
- 'electrical-box'|'breaker-panel'|'exit-sign'|
+ 'electrical-box'|'breaker-panel'|'service-enclosure'|'utility-meter'|'exterior-lamp'|'backup-module'|'exit-sign'|
  'menu-board'|'promotion-sign'|'business-sign'|'wayfinding-sign'|'safety-sign';
 export type WallDetail={
  id:string;roomId:string;kind:WallDetailKind;
+ /** Exterior architectural equipment uses the same observed-detail pipeline. */
+ exterior?:true;
  x:number;y:number;height:number;angle:number;width:number;depth:number;
 };
 const decor:Record<string,readonly WallDetailKind[]>={

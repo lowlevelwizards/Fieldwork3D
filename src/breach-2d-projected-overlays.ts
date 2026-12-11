@@ -4,8 +4,9 @@
 import {doorCenter,type Pt} from './breach-core.ts';
 
 import {type Session,type TeamActor,team,enemies,isSeen,lastKnown,
- plannedWindowRoute,flashTrajectory,liveVisibility} from './breach-game.ts';
-import {sitePowerControls,currentControlState,controlPosition,POWER_CONTROL_REACH} from './equipment-site-power-controls.ts';
+ plannedWindowRoute,flashTrajectory} from './breach-game.ts';
+import {controlPosition,POWER_CONTROL_REACH} from './equipment-site-power-controls.ts';
+import {visibleElectricalDevices,electricalDeviceState} from './ui/electrical-presentation.ts';
 import {powerContactStandpoint} from './breach-environment-contact.ts';
 import type {TacticalScene3D} from './breach-3d.ts';
 import {plannedAimHandle} from './breach-plan.ts';
@@ -59,18 +60,7 @@ export function createBreach2DProjectedOverlays(config:{
  const {draftRouteNeighbors,drawActiveWatchMarker,replayPlanFor}=route2D;
  // Cache the same live visibility gate used by the 2D power symbols. No
  // hidden room controls are disclosed by the projected tactical overlay.
- let switchCache:{session:Session;site:Session['site'];bucket:number;revision:number;ids:Set<string>}|null=null;
- function visibleSwitchIds(state:Session):Set<string>{
-   const bucket=Math.floor(state.seconds*8);
-   if(switchCache?.session===state&&switchCache.site===state.site&&
-     switchCache.bucket===bucket&&switchCache.revision===state.objectRevision)return switchCache.ids;
-   const ids=new Set<string>();
-   if(state.site)for(const c of sitePowerControls(state.site))
-     if(c.kind==='switch'&&liveVisibility(state,c.p))ids.add(c.id);
-   switchCache={session:state,site:state.site,bucket,revision:state.objectRevision,ids};
-   return ids;
- }
-function renderProjectedPlans(){
+ function renderProjectedPlans(){
  const {state,replaying,selected,selectedNode,selectedActiveWatch,draggingNode,draggingWatchTarget,trace,replayPlanVersion,replayPlanScope,replayNameTags,replayContactMarkers,replayObjectiveMarkers,replayAnalysis,doorFocusId,stage,cssW,cssH,dpr}=getFrame();
   if(!stage)return;
   // Compare exact camera matrices; active zoom/orbit easing invalidates
@@ -370,17 +360,15 @@ function renderProjectedPlans(){
   // Match the physical switch height, not a floor-space guess. The icon
   // is informational; the existing power command still owns interaction.
   if(!replaying&&state.site&&state.sitePower){
-    const visible=visibleSwitchIds(state);
     const at=selectedPlanNode()?.p??active?.plan.at(-1)?.p??active?.p;
-    for(const control of sitePowerControls(state.site)){
-      if(control.kind!=='switch'||!visible.has(control.id))continue;
-      const detail=state.site.wallDetails?.find(d=>d.id===control.sourceDetailId);
-      const p=worldToScreen(control.p,detail?.height??17);
-      const near=!!active&&active.health>0&&!!at&&controlPosition(at,control.p)<=POWER_CONTROL_REACH&&!!powerContactStandpoint(state,active,at,control);
-      const on=currentControlState(control,state.sitePower.circuits,state.sitePower.switches);
+    for(const control of visibleElectricalDevices(state)){
+      if(!state.site.electricalLayout&&control.kind!=='switch')continue;
+      const p=worldToScreen(control.p,control.height);
+      const near=!!active&&active.health>0&&!!at&&controlPosition(at,control.p)<=POWER_CONTROL_REACH&&!!powerContactStandpoint(state,active,at,control.controls[0]);
+      const on=electricalDeviceState(control,state);
       draw.save();draw.globalAlpha=near?.85:.40;
-      draw.fillStyle='#182c2b';draw.strokeStyle=on?'#e9d6a9':'#9dbeb7';
-      draw.lineWidth=1.2;draw.beginPath();draw.arc(p.x,p.y,6,0,Math.PI*2);draw.fill();draw.stroke();
+      draw.fillStyle='#182c2b';draw.strokeStyle=on==='mixed'?'#d2ad70':on==='on'?'#e9d6a9':'#9dbeb7';
+      draw.lineWidth=1.2;draw.beginPath();if(control.kind==='breaker'){draw.fillRect(p.x-7,p.y-7,14,14);draw.strokeRect(p.x-7,p.y-7,14,14);}else{draw.arc(p.x,p.y,6,0,Math.PI*2);draw.fill();draw.stroke();}
       draw.beginPath();draw.arc(p.x,p.y,2.6,-Math.PI*.28,Math.PI*1.28);draw.stroke();
       draw.beginPath();draw.moveTo(p.x,p.y-3.7);draw.lineTo(p.x,p.y-.6);draw.stroke();draw.restore();
     }

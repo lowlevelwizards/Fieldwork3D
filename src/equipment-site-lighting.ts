@@ -3,7 +3,8 @@
  * This is an authoring contract for both tactical illumination and rendering.
  */
 import type {Site} from './breach-site.ts';
-import {roomFloorPoint} from './worldgen/room-footprint.ts';
+import {electricalScope,scopedLightingCircuit} from './worldgen/electrical-scope.ts';
+import {roomContainsPoint,roomFloorPoint} from './worldgen/room-footprint.ts';
 import type {IlluminationSource} from './equipment-light-field.ts';
 import type {SitePowerState,SitePowerCircuit} from './equipment-site-power.ts';
 export type LightingMode='day'|'evening'|'night'|'blackout'|'emergency';
@@ -28,9 +29,12 @@ export type SiteLightTopology={
  /** Physical lamp head height for the pooled renderer. */
  height?:number;
  backupEligible:boolean;failed:boolean;intensity:number;range:number;
+ switchId?:string;emergencyOnly?:boolean;propertyExterior?:boolean;backupOf?:SitePowerCircuit;
 };
+const topologyCache=new WeakMap<Site,SiteLightTopology[]>();
 export function siteLightingTopology(site:Site):SiteLightTopology[]{
- const count=Math.min(LIGHT_CAP,site.rooms.length);
+ if(site.electricalLayout){const previous=topologyCache.get(site);if(previous)return previous;}
+ const count=site.electricalLayout?site.rooms.length:Math.min(LIGHT_CAP,site.rooms.length);
  const neglected=site.condition==='vacant'||site.condition==='neglected';
  const result:SiteLightTopology[]=[];
  for(let index=0;index<count;index++){
@@ -40,21 +44,49 @@ export function siteLightingTopology(site:Site):SiteLightTopology[]{
   const work=/kitchen|work|garage|storage|shop|utility|maintenance|service/.test(purpose);
   const backup=/hall|corridor|stair|exit|entry|vestibule/.test(purpose)||
    room.kind==='hall';
-  const kind=backup?'emergency':work?'worklight':
+  const kind=backup&&!site.electricalLayout?'emergency':work?'worklight':
    /office|retail|clinic|warehouse/.test(site.archetype??'')?'fluorescent':'ceiling';
   result.push({
    id:'light:'+room.id,roomId:room.id,
    p:roomFloorPoint(room),
-   kind,mainCircuit:index%2===0?'mains:0':'mains:1',
-   backupEligible:backup,failed:neglected&&mod(site.seed+index*23,7)<3,
+   kind,mainCircuit:site.electricalLayout?(electricalScope(room)!=='main'?scopedLightingCircuit(room): /utility|service|storage|stockroom|kitchen|loading|workshop|equipment|maintenance|parts|laundry|packing|supply/.test(purpose)?'mains:1':'mains:0'):index%2===0?'mains:0':'mains:1',
+   backupEligible:backup&&!site.electricalLayout,failed:neglected&&mod(site.seed+index*23,7)<3,
    intensity:work?.66:.56,
    range:Math.max(55,Math.min(160,Math.max(room.w,room.h)*.62))
   });
  }
+ if(site.electricalLayout){
+  const primary=result.slice();
+  const roomIndex=new Map(site.rooms.map(r=>[r.id,r]));
+  // Logical fixtures are independent of the presentation fan budget.
+  for(const f of primary){
+   const r=roomIndex.get(f.roomId)!;
+   const commercial=!['house','townhouse','apartment'].includes(site.archetype??'');
+   if(commercial&&(r.kind==='hall'||/hall|entry|exit|vestibule/.test(r.purpose??''))){
+    const emergencyPoint={x:f.p.x+(r.w>=r.h?r.w*.28:0),y:f.p.y+(r.h>r.w?r.h*.28:0)};
+    result.push({...f,p:roomContainsPoint(r,emergencyPoint)?emergencyPoint:f.p,id:'emergency:'+r.id,kind:'emergency',mainCircuit:'backup:emergency',
+     emergencyOnly:true,backupOf:f.mainCircuit,backupEligible:false,failed:false,intensity:.35,range:Math.min(100,f.range)});
+   }
+  }
+  for(const f of primary){
+   const r=roomIndex.get(f.roomId)!;
+   if(Math.max(r.w,r.h)<220)continue;
+   const p={x:f.p.x+(r.w>=r.h?r.w*.23:0),y:f.p.y+(r.h>r.w?r.h*.23:0)};
+   if(roomContainsPoint(r,p)){
+    const opposite={x:2*f.p.x-p.x,y:2*f.p.y-p.y};
+    if(roomContainsPoint(r,opposite))f.p=opposite;
+    result.push({...f,id:f.id+':secondary',p,switchId:f.id,intensity:f.intensity*.6});
+   }
+  }
+  for(const d of site.wallDetails??[])if(d.kind==='exterior-lamp'){
+   result.push({id:'light:'+d.id,roomId:'property-exterior',p:{x:d.x+Math.sin(d.angle)*5,y:d.y+Math.cos(d.angle)*5},
+    height:d.height,kind:'worklight',mainCircuit:'mains:1',propertyExterior:true,backupEligible:false,failed:false,intensity:.5,range:90});
+  }
+ }
  if(site.streetInfrastructure){
   const lamps=site.cover.filter(c=>c.fixture==='street-lamp'&&!c.destroyed&&!c.toppled).slice(0,3);
   for(const [index,c] of lamps.entries()){
-   if(result.length>=LIGHT_CAP)break;
+   if(!site.electricalLayout&&result.length>=LIGHT_CAP)break;
    const turn=c.orientation??0,dir=[{x:0,y:1},{x:1,y:0},{x:0,y:-1},{x:-1,y:0}][turn];
    const depth=turn%2?c.w:c.h;
    result.push({id:'street-light:'+(c.id??c.x+':'+c.y),roomId:'public-street',
@@ -63,6 +95,7 @@ export function siteLightingTopology(site:Site):SiteLightTopology[]{
     failed:neglected&&mod(site.seed+index*23,7)<3,intensity:.62,range:145});
   }
  }
+ if(site.electricalLayout)topologyCache.set(site,result);
  return result;
 }
 /** Modern visual/environmental profile. Stable across switches, no extra RNG.
@@ -80,12 +113,12 @@ export function poweredFixtureProfile(site:Site,f:SiteLightTopology){
  const upkeep=site.identity?.upkeep;
  const wear=Math.max(.55,1-level*.003-(upkeep==='neglected'?.10:0));
  const variation=.94+mod(site.seed+f.roomId.split('').reduce((n,ch)=>n+ch.charCodeAt(0)*17,0),13)*.01;
- if(f.kind==='street')return {intensity:f.intensity*wear,range:f.range,indirect:0,kelvin:3200};
+ if(f.kind==='street'||f.propertyExterior)return {intensity:f.intensity*wear,range:f.range,indirect:0,kelvin:3200};
  const target=task||commercial?.88:sparse?.67:.79;
  const span=room?Math.hypot(room.w,room.h):f.range;
- return {intensity:Math.min(1,target*wear*variation),
+ return {intensity:Math.min(1,target*wear*variation*(f.switchId ? .6 : 1)),
   range:Math.max(f.range,Math.min(240,span*.78)),
-  indirect:(task||commercial?.32:sparse?.20:.27)*wear*variation,
+  indirect:(task||commercial?.32:sparse?.20:.27)*wear*variation*(f.switchId ? .4 : 1),
   kelvin:commercial?(older?4000:4700):task?3600:older?2750:3100};
 }
 /** Slow, deterministic emergency pulse. No wall-clock or per-frame flicker. */
@@ -98,9 +131,10 @@ function poweredSiteLighting(site:Site,mode:LightingMode,
   state.ambientModel==='room-aware'||mode==='night'?.10:mode==='blackout'?.035:.055;
  const fixtures:SiteLight[]=[];
  for(const f of siteLightingTopology(site)){
-  if(state.switches[f.id]===false||(f.kind==='street'&&mode==='day'))continue;
-  const mains=state.circuits[f.mainCircuit]&&!f.failed;
-  const backup=!mains&&f.backupEligible&&state.circuits['backup:emergency']&&
+  if((!f.emergencyOnly&&state.switches[f.switchId??f.id]===false)||((f.kind==='street'||f.propertyExterior)&&mode==='day'))continue;
+  if(f.emergencyOnly&&(state.circuits[f.backupOf??'mains:0']||!state.circuits['backup:emergency']))continue;
+  const mains=!f.emergencyOnly&&(site.electricalLayout&&f.kind==='street'?(state.publicLighting??true):state.circuits[f.mainCircuit])&&!f.failed;
+  const backup=!mains&&(f.emergencyOnly||f.backupEligible)&&state.circuits['backup:emergency']&&
    (!state.ambientModel||!f.failed);
   if(!mains&&!backup)continue;
   const modern=state.ambientModel==='room-aware'?poweredFixtureProfile(site,f):null;

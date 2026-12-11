@@ -10,7 +10,7 @@ import {siteLightingTopology,type LightingMode}
 
 export const MAIN_LIGHT_CIRCUITS=['mains:0','mains:1'] as const;
 export const BACKUP_LIGHT_CIRCUIT='backup:emergency' as const;
-export type SitePowerCircuit=typeof MAIN_LIGHT_CIRCUITS[number]|
+export type SitePowerCircuit=import('./worldgen/electrical-scope.ts').ScopedPowerCircuit|typeof MAIN_LIGHT_CIRCUITS[number]|
  typeof BACKUP_LIGHT_CIRCUIT;
 export type SitePowerState={
  /** Preset used to establish the initial physical supply; not a UI mode. */
@@ -20,6 +20,8 @@ export type SitePowerState={
  /** Authored alarm mode; absent on historical sessions. */
  emergencyPattern?:'steady'|'intermittent';
  revision:number;
+ /** Public lighting is independent of local property controls. */
+ publicLighting?:boolean;
  circuits:Record<SitePowerCircuit,boolean>;
  /** Includes dark fixtures; missing entries from old saves default ON. */
  switches:Record<string,boolean>;
@@ -30,11 +32,13 @@ export function createSitePowerState(site:Site,
  const fixtures=siteLightingTopology(site);
  return {
   mode,revision:0,
+  ...(site.electricalLayout?{publicLighting:true}:{}),
   circuits:{
    'mains:0':mainOn(mode),'mains:1':mainOn(mode),
-   'backup:emergency':!mainOn(mode)
+   'backup:emergency':!mainOn(mode),
+   ...Object.fromEntries([...new Set([...fixtures.map(f=>f.mainCircuit),...(site.electricalLayout?(site.doors??[]).flatMap(d=>d.powerCircuit?[d.powerCircuit]:[]):[])])].filter(k=>k.startsWith('zone:')).map(k=>[k,mainOn(mode)]))
   },
-  switches:Object.fromEntries(fixtures.map(f=>[f.id,true]))
+  switches:Object.fromEntries(fixtures.filter(f=>!f.emergencyOnly&&!f.switchId).map(f=>[f.id,true]))
  };
 }
 /** Deliberate mission preset selection resets *unexecuted* power state;
@@ -57,6 +61,7 @@ export function setSessionLightingMode(s:Session,mode:LightingMode):void{
 export function copySitePowerState(state:SitePowerState|undefined){
  return state?{
   mode:state.mode,revision:state.revision,
+  ...(state.publicLighting!==undefined?{publicLighting:state.publicLighting}:{}),
   ...(state.ambientModel?{ambientModel:state.ambientModel}:{}),
   ...(state.emergencyPattern?{emergencyPattern:state.emergencyPattern}:{}),
   circuits:{...state.circuits},switches:{...state.switches}

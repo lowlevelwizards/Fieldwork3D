@@ -146,7 +146,7 @@ import type {ActorAwareness} from './breach-awareness.ts';
 import {detectedSight,confirmedSight} from './breach-visual-perception.ts';
 
 import type {LightingMode} from './equipment-site-lighting.ts';
-import {powerControlAt,controlPosition,POWER_CONTROL_REACH}
+import {powerControlAt,controlPosition,POWER_CONTROL_REACH,plannedPowerControlState}
  from './equipment-site-power-controls.ts';
 import {type PassageLease} from './breach-passage.ts';
 import type {DoorTraversalEpisode} from './breach-door-traversal-episode.ts';
@@ -767,7 +767,7 @@ export function planSitePowerControl(s:Session,id:string,
  if(afterNodeId!==undefined&&insertion<0)return false;
  const at=insertion>=0?a.plan[insertion].p:finalPoint(a);
  if(controlPosition(at,control.p)>POWER_CONTROL_REACH||!powerContactStandpoint(s,a,at,control))return false;
- const now=control.kind==='breaker'?
+ const now=site.electricalLayout?plannedPowerControlState(site,power,control,a.plan,afterNodeId):control.kind==='breaker'?
   power.circuits[control.circuit!]:power.switches[control.fixtureId!];
  if(now===on)return false;
  return edit(s,a,()=>{

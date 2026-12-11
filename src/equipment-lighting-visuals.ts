@@ -16,7 +16,7 @@ export const LIGHT_VISUAL_CAP=FIXTURE_VISUAL_CAP+DAYLIGHT_SOURCE_CAP;
 export type FixtureVisualStatus='mains'|'backup'|'off'|'failed';
 export type FixtureVisual={
  id:string;roomId:string;p:Pt;kind:SiteLightTopology['kind']|'daylight';
- status:FixtureVisualStatus;intensity:number;range:number;height?:number;kelvin?:number;
+ status:FixtureVisualStatus;intensity:number;range:number;height?:number;kelvin?:number;propertyExterior?:boolean;
  /** A physically stopped, counterclockwise radial fan; index 0 = origin. */
  footprint:readonly Pt[];
 };
@@ -51,22 +51,27 @@ export function fixtureLightingVisuals(s:Session):FixtureLightingVisuals{
  const {blockers}=source.geometry;
  const fixtures:FixtureVisual[]=[];
  let activeCount=0;
- for(const authored of siteLightingTopology(site).slice(0,FIXTURE_VISUAL_CAP)){
+ const topology=siteLightingTopology(site);
+ for(const authored of site.electricalLayout?topology:topology.slice(0,FIXTURE_VISUAL_CAP)){
   const lit=active.get(authored.id);
   const status:FixtureVisualStatus=lit?
     lit.power==='backup'?'backup':'mains':
     authored.failed?'failed':'off';
   if(lit)activeCount++;
-  const footprint:Pt[]=[{...authored.p}];
-  if(lit)for(let i=0;i<FIXTURE_POOL_RAYS;i++){
-   const angle=i*Math.PI*2/FIXTURE_POOL_RAYS;
-   const distance=lightRayDistance(authored.p,angle,lit.range,blockers);
-   footprint.push({x:authored.p.x+Math.cos(angle)*distance,
-    y:authored.p.y+Math.sin(angle)*distance});
-  }
+  let footprint:Pt[]|undefined;
+  const resolveFootprint=()=>{
+   if(footprint)return footprint;
+   footprint=[{...authored.p}];
+   if(lit)for(let i=0;i<FIXTURE_POOL_RAYS;i++){
+    const angle=i*Math.PI*2/FIXTURE_POOL_RAYS;
+    const distance=lightRayDistance(authored.p,angle,lit.range,blockers);
+    footprint.push({x:authored.p.x+Math.cos(angle)*distance,y:authored.p.y+Math.sin(angle)*distance});
+   }
+   return footprint;
+  };
   fixtures.push({id:authored.id,roomId:authored.roomId,p:authored.p,
-   kind:authored.kind,status,height:authored.height,kelvin:lit?.kelvin,intensity:lit?.intensity??0,
-   range:lit?.range??authored.range,footprint});
+   kind:authored.kind,status,height:authored.height,propertyExterior:authored.propertyExterior,kelvin:lit?.kelvin,intensity:lit?.intensity??0,
+   range:lit?.range??authored.range,get footprint(){return resolveFootprint();}});
  }
  // Window daylight shares the bounded pool and actual optical blockers.
  // It has no physical lamp head or electrical control.
@@ -84,7 +89,7 @@ export function fixtureLightingVisuals(s:Session):FixtureLightingVisuals{
  }
  const poweredRooms=new Map<string,number>();
  for(const f of fixtures)if(f.intensity>0&&f.kind!=='street'&&f.kind!=='daylight')
-  poweredRooms.set(f.roomId,f.intensity);
+  poweredRooms.set(f.roomId,site.electricalLayout?Math.max(poweredRooms.get(f.roomId)??0,f.intensity):f.intensity);
  const visuals={fixtures,activeCount,revision:powerRevision,poweredRooms,roomFill:source.roomFill};
  snapshots.set(s,{source,visuals});
  return visuals;

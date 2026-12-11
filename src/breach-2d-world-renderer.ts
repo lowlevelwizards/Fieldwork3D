@@ -24,8 +24,8 @@ import {resolvedLightingGeometry} from './equipment-lighting-program-cache.ts';
 import {lightRadialGain,materialLightGain} from './equipment-light-field.ts';
 import {roomAwareLighting,roomShadeOpacity} from './equipment-room-daylight.ts';
 import {roomBoundary} from './worldgen/room-footprint.ts';
-import {fixtureLightingVisuals,fixtureVisualColor} from './equipment-lighting-visuals.ts';
-import {sitePowerControls,currentControlState} from './equipment-site-power-controls.ts';
+import {fixtureLightingVisuals,fixtureVisualColor,LIGHT_VISUAL_CAP} from './equipment-lighting-visuals.ts';
+import {visibleElectricalDevices,electricalDeviceState} from './ui/electrical-presentation.ts';
 import {weaponClearance} from './breach-weapon-clearance.ts';
 import {lightBeamBlockers,lightBeamFootprint,operatorLightBeam} from './equipment-weapon-light-beam.ts';
 import {sameWeaponConfiguration} from './equipment-weapon-assemblies.ts';
@@ -56,21 +56,6 @@ export function createBreach2DWorldRenderer({
  draw,rect,line,circle,getState,getSelected,isReplaying,getDoorFocusId,
  replayKnowledge,replayPlayback
 }:World2DDrawing){
-const controlDiscoveryCache=new WeakMap<Session,{site:NonNullable<Session['site']>;
- bucket:number;revision:number;ids:ReadonlySet<string>}>();
-function visiblePowerControlIds(state:Session):ReadonlySet<string>{
- if(!state.site)return new Set();
- const bucket=Math.floor(state.seconds*8);
- const entry=controlDiscoveryCache.get(state);
- if(entry&&entry.site===state.site&&entry.bucket===bucket&&
-    entry.revision===state.objectRevision)return entry.ids;
- const ids=new Set<string>();
- for(const c of sitePowerControls(state.site))
-  if(liveVisibility(state,c.p))ids.add(c.id);
- controlDiscoveryCache.set(state,{site:state.site,bucket,
-  revision:state.objectRevision,ids});
- return ids;
-}
 function noise(x:number,y:number){const v=Math.sin(x*123.31+y*98.717)*43897.44;return v-Math.floor(v);}
 function terrain(){
   const state=getState();
@@ -316,17 +301,11 @@ function architecture(){
   // Small, knowledge-gated physical electrical props; game illumination
   // remains authoritative and these marks never disclose unvisited rooms.
   if(state.site&&state.sitePower){
-    const power=state.sitePower;
-    const seenControls=visiblePowerControlIds(state);
-    const drawn=new Set<string>();
-    for(const control of sitePowerControls(state.site)){
-      if(!seenControls.has(control.id))continue;
-      const key=control.p.x+','+control.p.y;
-      if(drawn.has(key))continue;drawn.add(key);
-      const on=currentControlState(control,power.circuits,power.switches);
+    for(const control of visibleElectricalDevices(state)){
+      const on=electricalDeviceState(control,state);
       const size=control.kind==='breaker'?6:3.6;
       rect(control.p.x-size/2,control.p.y-size/2,size,size,
-        on?'#aaad86':'#62584e');
+        on==='mixed'?'#bfa06a':on==='on'?'#aaad86':'#62584e');
       if(control.kind==='breaker')
         line({x:control.p.x-2,y:control.p.y},
           {x:control.p.x+2,y:control.p.y},
@@ -458,8 +437,9 @@ function renderFixtureLighting2D(){
  const personal=!!observer;
  const evidence=observer?
   replayKnowledge.personalGround?.at(replayPlayback.time,observer)??null:null;
+ let fanCount=0;
  for(const f of view.fixtures){
-  if(f.kind!=='street'&&spatialSurfaceState(state,'room',f.roomId,
+  if(f.kind!=='street'&&!f.propertyExterior&&spatialSurfaceState(state,'room',f.roomId,
      replaying&&replayKnowledge.omniscient)==='unknown')continue;
   const micro='micro:'+Math.floor(f.p.x/10)+','+Math.floor(f.p.y/10);
   const fine='fine:'+Math.floor(f.p.x/20)+','+Math.floor(f.p.y/20);
@@ -468,7 +448,8 @@ function renderFixtureLighting2D(){
    continue;
   const color=fixtureVisualColor(f);
   const rgb=((color>>16)&255)+','+((color>>8)&255)+','+(color&255);
-  if(f.intensity>0&&f.footprint.length>2){
+  if(f.intensity>0&&fanCount<LIGHT_VISUAL_CAP&&f.footprint.length>2){
+   fanCount++;
    draw.save();draw.beginPath();
    draw.moveTo(f.footprint[1].x,f.footprint[1].y);
    for(let i=2;i<f.footprint.length;i++)

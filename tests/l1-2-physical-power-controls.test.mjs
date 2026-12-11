@@ -53,8 +53,10 @@ test('L1.2 palettes include electrical actions only when supplied with known nea
   .some(x=>x.id.startsWith('ctxPower:')),false);
  const source=readFileSync(new URL('../src/ui/tactical-palette-controller.ts',
   import.meta.url),'utf8');
- assert.match(source,/liveVisibility\(state,control\.p\)/);
- assert.match(source,/POWER_CONTROL_REACH/);
+ assert.match(source,/nearbyElectricalDevices\(state,a,at\)/);
+ const deviceSource=readFileSync(new URL('../src/ui/electrical-presentation.ts',import.meta.url),'utf8');
+ assert.match(deviceSource,/liveVisibility\(s,d\.p\)/);
+ assert.match(deviceSource,/POWER_CONTROL_REACH/);
 });
 test('L1.2 planning is an ordinary undoable order and does not flip power remotely',()=>{
  const s=make();
@@ -138,7 +140,8 @@ test('L1.2 control artwork and reach checks share the same site hardware',()=>{
   import.meta.url),'utf8');
  assert.match(p,/sitePowerControls\(site\)/);
  assert.match(p,/sourceDetailId/);
- assert.match(flat,/sitePowerControls\(state\.site\)/);
+ assert.match(flat,/visibleElectricalDevices\(state\)/);
+ assert.match(readFileSync(new URL('../src/ui/electrical-presentation.ts',import.meta.url),'utf8'),/sitePowerControls\(site\)/);
  assert.match(motor,/powerContactReach\(s,a\.p,control\)/);
  assert.match(motor,/powerContactStandpoint\(s,a,a\.p,control\)/);
  const reach=readFileSync(new URL('../src/breach-environment-contact.ts',import.meta.url),'utf8');
