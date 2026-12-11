@@ -3,6 +3,7 @@
  * One fixed-capacity billboard batch, view-facing in every camera pass.
  */
 import * as THREE from 'three';
+import {enablePhysicalPuffLighting} from './breach-local-illumination.ts';
 import {EffectSlotCache} from './breach-effect-slot-cache.ts';
 import {PUFF_LIFE,type PuffKind} from '../breach-atmosphere-evidence.ts';
 export type {PuffKind} from '../breach-atmosphere-evidence.ts';
@@ -78,6 +79,7 @@ export class DustPuffBatch{
      #include <tonemapping_fragment>
      #include <colorspace_fragment>
     }`});
+  enablePhysicalPuffLighting(m);
   this.mesh=new THREE.InstancedMesh(g,m,PUFF_LIMIT);
   this.mesh.count=0;this.mesh.frustumCulled=false;
   this.mesh.castShadow=false;this.mesh.receiveShadow=false;
