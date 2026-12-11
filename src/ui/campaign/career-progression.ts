@@ -22,7 +22,7 @@ export function careerUnlockTiles(at:number):UnlockTile[]{
   ...(row.sidearms??[]).flatMap(id=>{const m=GLOCK_APPEARANCE_REFERENCES.find(x=>x.id===id);return m?[{id,label:m.name,asset:'sidearm:'+id,category:'Sidearm'}]:[];}),
   ...(row.equipment??[]).filter(id=>!id.startsWith('primary-')&&!id.endsWith('-none')).flatMap(id=>{const m=itemDefinition(id);return m?[{id,label:m.name,asset:'gear:'+id,category:'Equipment'}]:[];}),
   ...(row.attachments??[]).flatMap(id=>WEAPON_ATTACHMENTS[id]?[{id,label:WEAPON_ATTACHMENTS[id].name,category:'Accessory'}]:[]),
-  ...(row.field??[]).flatMap(id=>FIELD_ITEMS[id as FieldItemId]?[{id,label:FIELD_ITEMS[id as FieldItemId].name,category:'Supply'}]:[]),
+  ...(row.field??[]).flatMap(id=>FIELD_ITEMS[id as FieldItemId]?[{id,label:FIELD_ITEMS[id as FieldItemId].name,asset:'field:'+id,category:'Supply'}]:[]),
   ...(row.shield?[{id:'shield',label:'Handheld protection',category:'Equipment'}]:[]),
   ...(row.nvg??[]).map(id=>({id:'nvg:'+id,label:gearName('nvg:'+id),category:'Equipment'}))
  ];

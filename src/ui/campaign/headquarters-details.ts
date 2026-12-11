@@ -106,6 +106,12 @@ export function createOperationReturn(c:CampaignState,returned:NonNullable<Retur
  const closeReturn=()=>route?.close();
  if(compact)route=focusCampaignDetail(detail,'Career developments','page',populate);
  else{populate(detail);route=focusCampaignDetail(detail,'CAREER DEVELOPMENTS');}
+ if(route){
+  route.dialog.classList.add('campaign-career-return-dialog');
+  const footer=node('footer','campaign-career-return-footer');
+  footer.append(button('CONTINUE TO HQ',closeReturn,'campaign-primary'));
+  route.dialog.append(footer);
+ }
  detail.addEventListener('toggle',()=>{if(detail.open)actions.paint?.();});
  return detail;
 }

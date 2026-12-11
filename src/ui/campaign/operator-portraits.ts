@@ -1,15 +1,25 @@
 import {factoryGlockRecipe,readGlockRecipe} from '../../arsenal/glock-saved-builds.ts';
 import {isGlockAppearanceId} from '../../weapons/geometry/glock-family-silhouettes.ts';
-import {hasIssuedPrimary} from '../../equipment-loadouts.ts';
+import {hasIssuedPrimary,setEquipmentChoice} from '../../equipment-loadouts.ts';
 import type {CampaignState,CampaignOperator} from '../../campaign-state.ts';
 import {CampaignKitPreview,type OperatorThumbnailTarget,type EquipmentThumbnailTarget} from '../../equipment-preview.ts';
 import {FIELD_ITEMS,type FieldItemId} from '../../equipment-field-inventory.ts';
 import {itemDefinition} from '../../equipment-catalog.ts';
+import {resolvedWardrobe,type WardrobeSlot} from '../../operator-wardrobe-data.ts';
 import {familyPreset} from '../../equipment-weapon-families.ts';
 import {initialWeaponConfiguration,readWeaponConfiguration,WEAPON_ATTACHMENTS,setWeaponAttachment} from '../../equipment-weapon-assemblies.ts';
 import {campaignPerfEnabled,recordCampaignMeasure} from './workspace-lifecycle.ts';
 import {studioThumbnailKey,readStudioThumbnail,rememberStudioThumbnail} from '../../studio/thumbnail-cache.ts';
 
+const garmentSlots:Partial<Record<string,WardrobeSlot>>={top:'top',legs:'trousers',feet:'footwear',hands:'gloves'};
+/** Physical catalog clothing uses the same authored garment capture as Studio. */
+export function campaignGearThumbnailTarget(p:CampaignOperator,id:string):EquipmentThumbnailTarget|null{
+ const item=itemDefinition(id);if(!item||item.slot==='secondary')return null;
+ const slot=garmentSlots[item.slot];
+ if(!slot)return {kind:'gear',slot:item.slot,itemId:item.id};
+ const kit=setEquipmentChoice(p.loadout,item.slot,item.id);
+ return {kind:'gear',slot:item.slot,itemId:item.id,appearance:{slot,id:resolvedWardrobe(undefined,kit)[slot]}};
+}
 const targetFor=(p:CampaignOperator,full:boolean):OperatorThumbnailTarget=>({kind:'operator',...(full?{campaignFull:true as const}:{portrait:true as const}),
  weapon:p.weapon,appearanceSeed:p.appearanceSeed,equipment:p.loadout,
  weaponConfiguration:p.weaponConfiguration,wardrobe:p.wardrobe,magazines:p.magazines??[]});
@@ -41,7 +51,7 @@ export function createCampaignPortraits(){
    if(host.closest('[hidden]')||!host.getClientRects().length)continue;
    const asset=host.dataset.campaignAsset;
    const person=people.get(host.dataset.campaignPortrait??'')??(asset?base:undefined);
-   if(!person)continue;
+   if(!person){host.dataset.portraitState='unavailable';continue;}
    let target:EquipmentThumbnailTarget;
    if(asset==='ammo')target={kind:'magazine'};
    else if(asset==='medical')target={kind:'medical'};
@@ -49,8 +59,7 @@ export function createCampaignPortraits(){
    else if(asset==='wedges')target={kind:'gear',slot:'utility',itemId:'utility-wedge'};
    else if(asset?.startsWith('field:')){const id=asset.slice(6) as FieldItemId;if(!FIELD_ITEMS[id])continue;target={kind:'field',id};}
    else if(asset?.startsWith('gear:')){
-    const item=itemDefinition(asset.slice(5));if(!item||item.slot==='secondary')continue;
-    target={kind:'gear',slot:item.slot,itemId:item.id};
+    const gear=campaignGearThumbnailTarget(person,asset.slice(5));if(!gear){host.dataset.portraitState='unavailable';continue;}target=gear;
    }else if(asset?.startsWith('sidearm:')){
     const id=asset.slice(8);if(!isGlockAppearanceId(id))continue;
     let recipe=factoryGlockRecipe(id);
@@ -67,11 +76,14 @@ export function createCampaignPortraits(){
     target={kind:'gear',slot:'primary',itemId:'primary-'+preset.weapon,
      weaponConfiguration:readWeaponConfiguration({...initialWeaponConfiguration(preset.weapon),
       build:{family:preset.family,parts:preset.parts}},preset.weapon)};
-   }else target=targetFor(person,host.dataset.campaignPortraitFrame==='full');
+   }else if(asset){host.dataset.portraitState='unavailable';continue;}
+   else target=targetFor(person,host.dataset.campaignPortraitFrame==='full');
    // Standalone sidearms already use the shared geometry-only cache key;
    // avoid serializing the wearer at all for those targets.
    const key=studioThumbnailKey(asset&&!(target.kind==='gear'&&target.secondaryPreview)?JSON.stringify(targetFor(person,false)):null,target);
    if(mountedKeys.get(host)===key&&host.querySelector('img')){retained++;continue;}
+   // Do not show an old item's image while the new target is queued.
+   if(mountedKeys.has(host)){host.querySelector('img')?.remove();mountedKeys.delete(host);}
    const group=groups.get(key);
    if(group)group.hosts.push(host);else groups.set(key,{person,target,hosts:[host]});
   }
@@ -108,7 +120,9 @@ export function createCampaignPortraits(){
      if(!g.hosts.some(h=>h.isConnected&&!h.closest('[hidden]')&&h.getClientRects().length))continue;
      const hit=readStudioThumbnail(cache,key);
      const readStarted=performance.now();
-     const data=hit??await preview.renderModelThumbnailAsync(g.target,current);
+     let data:string|null=null;
+     try{data=hit??await preview.renderModelThumbnailAsync(g.target,current);}
+     catch{/* One unsupported item must not abort the rest of the batch. */}
      if(measure)recordCampaignMeasure(hit?'preview:late-hit':'preview:readback',performance.now()-readStarted,data?.length??0);
      if(data&&current()){
       rememberStudioThumbnail(cache,key,data,32);show(g.hosts,data,key);
@@ -117,7 +131,7 @@ export function createCampaignPortraits(){
    }catch{
     // Explicit text fallback is preferable to a false portrait.
    }finally{
-    preview?.dispose();host.remove();
+    try{preview?.dispose();}catch{/* Never strand the offscreen capture host. */}finally{host.remove();}
     if(measure)recordCampaignMeasure('preview:capture-batch',performance.now()-captureStarted,cache.size);
     if(current())for(const g of groups.values())for(const el of g.hosts)
      if(el.isConnected&&el.dataset.portraitState!=='ready')el.dataset.portraitState='unavailable';
