@@ -489,10 +489,10 @@ export function createTacticalPaletteController(config:{
          !liveVisibility(state,control.p)||!powerContactStandpoint(state,a,at,control))continue;
       const on=currentControlState(control,power.circuits,power.switches);
       const name=control.kind==='switch'?'ROOM LIGHT':
-        control.circuit==='mains:0'?'MAINS A':
-        control.circuit==='mains:1'?'MAINS B':'EMERGENCY';
+        control.circuit==='mains:0'?(state.site.electricalLayout?'GENERAL LIGHTS':'MAINS A'):
+        control.circuit==='mains:1'?(state.site.electricalLayout?'SERVICE LIGHTS':'MAINS B'):'EMERGENCY';
       powerActions.push({id:'ctxPower:'+(on?'off:':'on:')+control.id,
-        label:(on?'CUT ':'RESTORE ')+name,group:'primary',
+        label:(state.site.electricalLayout?(on?'OFF · ':'ON · '):(on?'CUT ':'RESTORE '))+name,group:'primary',
         title:'Queue a timed physical '+(on?'OFF':'ON')+
           ' action at this '+(control.kind==='switch'?'wall switch':'breaker panel')});
       if(powerActions.length>=4)break; // bounded touch palette
