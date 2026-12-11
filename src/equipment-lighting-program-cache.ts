@@ -3,7 +3,7 @@
  * Weak session ownership prevents cross-operation or replay contamination. */
 import type {Session} from './breach-game.ts';
 import {planSiteLighting,emergencyLightPhase,type SiteLightingProgram,type LightingMode} from './equipment-site-lighting.ts';
-import {roomFixtureAmbient,daylightSources,connectedRoomAmbient,windowLightTransmission,DAYLIGHT_SOURCE_CAP} from './equipment-room-daylight.ts';
+import {roomFixtureAmbient,daylightSources,connectedRoomAmbient,DAYLIGHT_SOURCE_CAP} from './equipment-room-daylight.ts';
 import {buildIlluminationBlockers} from './equipment-light-field.ts';
 import {windowCoveringSightSegments} from './breach-window-covering-optics.ts';
 import {doorYaw} from './breach-core.ts';
@@ -41,7 +41,10 @@ export function lightingApertureKey(s:Session):string{
 export function resolvedLightingGeometry(s:Session,doorKey=lightingApertureKey(s)):Geometry|null{
  const site=s.site;if(!site)return null;
  const previous=geometryCache.get(s),revision=s.objectRevision;
- const windowKey=(s.windows??[]).map(w=>w.id+':'+windowLightTransmission(w)).join('|');
+ const windowKey=(s.windows??[]).map(w=>{
+  const c=w.covering;
+  return [w.id,w.x,w.y,w.width,w.vertical,w.interior,w.treatment,c?.family,c?.side,c?.opening,c?.tilted,c?.integrity].join(':');
+ }).join('|');
  if(previous&&previous.site===site&&previous.cover===s.coverState&&previous.windows===s.windows&&
   previous.revision===revision&&previous.doorKey===doorKey&&previous.windowKey===windowKey)return previous;
  const next={site,cover:s.coverState,windows:s.windows,revision,doorKey,windowKey,
