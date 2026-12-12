@@ -58,15 +58,16 @@ export function resolveMovementFrame(
  if(!proposals.some(p=>p.alive&&!p.carried&&moved(p)))
   return proposals.map(p=>({id:p.id,point:p.to,blocked:null}));
  const draft=new Map<string,MotionDecision>();
- const candidates=proposals.filter(p=>p.alive&&!p.carried);
+ const ordered:MotionProposal[]=[];
  for(const p of proposals){
+  if(p.alive&&!p.carried)ordered.push(p);
   const blocked=moved(p)&&p.alive&&!p.carried&&!physicallyClear(p);
   draft.set(p.id,{id:p.id,point:blocked?p.from:p.to,
     blocked:blocked?'geometry':null});
  }
  // Sorted, deterministic pairs. Never change player-authored queue order
  // or a resting actor's position to clear a path.
- const ordered=[...candidates].sort((a,b)=>a.id.localeCompare(b.id));
+ ordered.sort((a,b)=>a.id.localeCompare(b.id));
  for(let i=0;i<ordered.length;i++)for(let j=i+1;j<ordered.length;j++){
   const a=ordered[i],b=ordered[j];
   if(a.side===b.side&&a.side!=='neutral')continue;
