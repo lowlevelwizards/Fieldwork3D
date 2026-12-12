@@ -12,6 +12,31 @@ const families={
  intel:'evidence-recovery',hold:'position-control'
 } as const;
 type Origin='initial-report'|'related-response'|'missing-operator';
+/** Semantic tags, not claims of actual callers, occupants or motives.
+ * These are the conditional vocabulary for the next authored writing pass. */
+const incidentVocabulary:Readonly<Record<string,readonly [string,string]>>={
+ 'warrant-service':['wanted-subject-lead','investigation'],
+ 'fugitive-lead':['wanted-subject-lead','investigation'],
+ 'organizer-apprehension':['suspected-coordinator-lead','investigation'],
+ 'missing-person':['lost-contact','welfare-report'],
+ 'welfare-response':['welfare-concern','welfare-report'],
+ 'isolated-employee':['workplace-contact','welfare-report'],
+ 'witness-recovery':['witness-contact','investigation'],
+ 'evidence-seizure':['evidence-lead','investigation'],
+ 'records-review':['records-lead','investigation'],
+ 'concealed-cache':['cache-lead','investigation'],
+ 'equipment-trace':['equipment-record-lead','investigation'],
+ 'after-hours-sweep':['reported-unauthorized-activity','site-report'],
+ 'compromised-hideout':['suspected-staging-site','investigation'],
+ 'shipment-security':['disputed-shipment-inquiry','investigation'],
+ 'facility-reclamation':['disputed-site-control','site-report'],
+ 'access-control':['access-control-assignment','department-assignment'],
+ 'perimeter-recovery':['contested-site-assignment','department-assignment'],
+ 'site-preservation':['site-preservation-assignment','department-assignment'],
+ 'observation-post':['temporary-position-assignment','department-assignment']
+};
+const subjects={clear:'site',rescue:'designated-person',capture:'designated-subject',
+ intel:'designated-material',hold:'designated-position'} as const;
 export type DispatchNarrativeV1=Readonly<{
  version:1;contractId:string;seed:number;incidentId:string;
  kind:Contract['kind'];region:string;building:string;
@@ -87,7 +112,10 @@ export function publicNarrativeFacts(k:Contract){
  return {
   identity:{title:n.title,incidentId:n.incidentId,family:n.family},
   place:{region:n.region,building:n.building,source:'dispatch' as const,confidence:'confirmed' as const},
-  report:{origin:n.origin,lead:n.lead,context:n.context,source:'dispatch' as const,confidence:'unverified' as const},
+  report:{origin:n.origin,lead:n.lead,context:n.context,source:'dispatch' as const,confidence:'unverified' as const,
+   event:n.origin==='missing-operator'?'missing-officer':incidentVocabulary[n.incidentId]?.[0]??'reported-incident',
+   channel:n.origin==='missing-operator'?'department-record':incidentVocabulary[n.incidentId]?.[1]??'dispatch',
+   subject:n.origin==='missing-operator'?'missing-operator':subjects[n.kind]},
   assignment:{...operationBrief(k.kind),source:'dispatch' as const,confidence:'confirmed' as const},
   schedule:{timing:k.responseTiming??'planned',deadline:k.deadline,offeredDay:k.offeredDay,deferredUntil:k.deferredUntil},
   risk:k.risk
