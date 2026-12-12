@@ -57,7 +57,8 @@ export function releaseDownedSuspectWeapons(s:Session,a:TeamActor):void{
  if(a.side!=='red'||a.health>0||a.downedAt==null||a.downWeaponsReleased)return;
  a.downWeaponsReleased=true;
  const released=s.droppedFirearms.filter(w=>w.ownerId===a.id&&w.status!=='retrieved');
- if(!released.some(w=>!w.secondaryWeapon)){
+ const previouslyReleased=s.droppedFirearms.find(w=>w.id===a.releasedWeaponId&&!w.secondaryWeapon);
+ if(!previouslyReleased&&!released.some(w=>!w.secondaryWeapon)){
   const item:DroppedFirearm={
    id:s.nextEffectId++,ownerId:a.id,physicalId:firearmIdentity(a,'primary'),p:droppedWeaponPosition(s,a),
    heading:a.heading,at:s.seconds,weapon:a.weapon,
