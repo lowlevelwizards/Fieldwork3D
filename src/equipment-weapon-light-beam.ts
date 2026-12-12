@@ -5,7 +5,7 @@
 import {type Door,type Segment,type Pt,type Obstacle}
  from './breach-core.ts';
 import {opticalBlockerSegments} from './breach-optical-occlusion.ts';
-import {operatorLightKind,type OperatorLightKind,type WeaponLightOwner} from './equipment-weapon-light-operations.ts';
+import {effectiveOperatorLightKind,operatorLightKind,type OperatorLightKind,type WeaponLightOwner} from './equipment-weapon-light-operations.ts';
 import {resolveWeaponAssembly,type WeaponConfiguration}
  from './equipment-weapon-assemblies.ts';
 import type {LightProfile} from './equipment-light-field.ts';
@@ -43,7 +43,7 @@ export const OPERATOR_LIGHT_WARMTH:Readonly<Record<OperatorLightKind,number>>={
 };
 export function operatorLightBeam(actor:WeaponLightOwner&{p:Pt;heading:number},
  muzzle:{x:number;z:number;yaw:number},modern=false):{p:Pt;heading:number;range:number;halfAngle:number;intensity:number;profile?:LightProfile;kind:OperatorLightKind}{
- const kind=operatorLightKind(actor)??'portable';
+ const kind=effectiveOperatorLightKind(actor)??operatorLightKind(actor)??'portable';
  if(kind==='infrared')return {...infraredLightBeam(actor),kind};
  if(kind==='mounted'&&actor.weaponConfiguration)return {
   kind,

@@ -34,6 +34,7 @@ if(process.argv[2]==='--compare'){
     a.equipment=initialEquipmentLoadout(a.weapon);a.equipment.slots.utility=utility;
     a.weaponConfiguration=undefined;a.health=4;
    }
+   white.equipment.slots.primary='primary-none';white.secondarySwitch={active:'holstered',desired:'holstered',fraction:0};
    const startWhite={...white.p},startIR={...ir.p};
    const counts={static:0,visible:0,infrared:0,uploads:0};
    const witness=[],ids=Object.keys(s.sitePower.switches);

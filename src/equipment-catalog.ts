@@ -105,7 +105,7 @@ export const EQUIPMENT_CATALOG:Readonly<Record<string,EquipmentDefinition>>={
   category:'utility',slot:'utility',massKg:.64,bulk:1,capability:'observation',
   description:'Improves low-light recognition when deployed; requires a protective helmet and fitted shroud. Legacy utility issue; use dedicated night vision selection where available. No daylight bonus.'},
  'utility-light':{id:'utility-light',name:'Flashlight',category:'utility',slot:'utility',
-  massKg:.22,bulk:0,capability:'light',description:'Portable body-directed light; mounts to a compatible fitted helmet rail when equipped. Independent of weapon compatibility.'},
+  massKg:.22,bulk:0,capability:'light',description:'Handheld light for empty hands or an equipped sidearm; stows for long guns and actions requiring both hands. Compatible fitted helmet rail supports hands-free mounting.'},
  'utility-ir':{id:'utility-ir',name:'IR Illuminator',category:'utility',slot:'utility',massKg:.28,bulk:1,capability:'light',description:'Game-only infrared illumination: improves compatible active night vision; no visible light for unaided observers. Occupies the utility slot.'},
  'utility-radio':{id:'utility-radio',name:'Team Radio',category:'utility',slot:'utility',
   massKg:.48,bulk:1,capability:'radio',description:'Equipment representation only; no distinct radio gameplay capability is established.'},

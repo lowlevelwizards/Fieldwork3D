@@ -1,28 +1,23 @@
 /** Equipment 21.07: selected operator light state, independent of DOM/canvas. */
-import type {WeaponConfiguration} from './equipment-weapon-assemblies.ts';
-import type {WardrobeOptions} from './operator-wardrobe-data.ts';
-import type {EquipmentLoadout} from './equipment-loadouts.ts';
-import {operatorLightKind,weaponLightEditable,operatorLightEmitting}
+import {operatorLightKind,effectiveOperatorLightKind,portableLightBlocker,weaponLightEditable,operatorLightEmitting,type WeaponLightOwner}
  from './equipment-weapon-light-operations.ts';
-export type LightControlOperator={
- name:string;health:number;weaponLightOn:boolean;
- weaponConfiguration?:WeaponConfiguration;equipment?:EquipmentLoadout;wardrobe?:WardrobeOptions;
-};
+export type LightControlOperator=WeaponLightOwner&{name:string};
 export function lightControlState(actor:LightControlOperator|undefined,
  phase:string,replaying=false){
- const kind=operatorLightKind(actor),mounted=kind!==null;
+ const fitted=operatorLightKind(actor),kind=effectiveOperatorLightKind(actor)??fitted,mounted=fitted!==null;
  const ir=kind==='infrared';
  const label=ir?'IR illuminator':kind==='helmet'?'Helmet light':kind==='headlamp'?'Headlamp':kind==='portable'?'Portable light':'Weapon light';
  const short=ir?'IR':kind==='helmet'?'HELMET':kind==='headlamp'?'HEADLAMP':kind==='portable'?'HAND LIGHT':'LIGHT';
  const on=operatorLightEmitting(actor);
  const name=actor?.name.toUpperCase()??'NO OPERATOR';
- const status=!mounted?'NOT FITTED':on?'ON':'OFF';
+ const blocked=actor&&kind==='portable'?portableLightBlocker(actor):null;
+ const status=!mounted?'NOT FITTED':on?'ON':actor?.droppedFlashlight&&kind==='portable'?'DROPPED':actor?.weaponLightOn&&actor.health>0?'STOWED':'OFF';
  return {
   text:short+' · '+name+' · '+status,
-  shortText:mounted?short+' '+(on?'ON':'OFF'):'NO LIGHT',
+  shortText:mounted?short+' '+status:'NO LIGHT',
   fitted:mounted,
-  aria:label+' for '+name+': '+status,
-  pressed:on,
+  aria:label+' for '+name+': '+status+(blocked?' · '+blocked:''),
+  pressed:!!actor?.weaponLightOn&&actor.health>0&&!actor.droppedFlashlight,
   disabled:!weaponLightEditable(actor,phase,replaying)
  };
 }

@@ -29,7 +29,7 @@ import {visibleElectricalDevices,electricalDeviceState} from './ui/electrical-pr
 import {weaponClearance} from './breach-weapon-clearance.ts';
 import {lightBeamBlockers,lightBeamFootprint,operatorLightBeam,OPERATOR_LIGHT_TINT} from './equipment-weapon-light-beam.ts';
 import {sameWeaponConfiguration} from './equipment-weapon-assemblies.ts';
-import {visibleLightEmitting,infraredLightEmitting,operatorLightKind} from './equipment-weapon-light-operations.ts';
+import {visibleLightEmitting,infraredLightEmitting,effectiveOperatorLightKind} from './equipment-weapon-light-operations.ts';
 import {confinedGroundRadius} from './breach-ground-geometry.ts';
 import {bloodMarkRadius} from './breach-blood-evidence.ts';
 import {impactFinishScale} from './rendering/breach-impact-finish-scale.ts';
@@ -347,7 +347,7 @@ function architecture(){
  * Weak keys ensure that retired missions do not accumulate light history.
  */
 type Beam2DHistory={x:number;y:number;yaw:number;tick:number;shoulderOffset:number;
- config:TeamActor['weaponConfiguration'];kind:ReturnType<typeof operatorLightKind>;footprint:Pt[];gradient:CanvasGradient};
+ config:TeamActor['weaponConfiguration'];kind:ReturnType<typeof effectiveOperatorLightKind>;footprint:Pt[];gradient:CanvasGradient};
 type Beam2DSessionCache={
  tick:number;revision:number;doorSignature:string;blockers:Segment[];
  geometry:ReturnType<typeof resolvedLightingGeometry>;
@@ -519,7 +519,7 @@ function renderWeaponLights2D(){
       replaying&&replayKnowledge.omniscient,
       replaying?replayKnowledge.disclosure():null))continue;
   const previous=cached.history.get(actor.id);
-  const kind=operatorLightKind(actor);
+  const kind=effectiveOperatorLightKind(actor);
   const yaw=kind==='mounted'?actor.weaponYaw:actor.heading;
   if(!previous||previous.tick!==tick||
    previous.kind!==kind||!sameWeaponConfiguration(previous.config,actor.weaponConfiguration)||
