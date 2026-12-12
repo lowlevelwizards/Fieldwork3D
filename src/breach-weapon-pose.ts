@@ -4,7 +4,7 @@ import {WEAPON_PLATFORMS,resolveWeaponAssembly,
  initialWeaponConfiguration,selectWeaponFamilyPreset,
  type WeaponConfiguration} from './equipment-weapon-assemblies.ts';
 import * as THREE from 'three';
-import {stockPocket,anchorGap} from './breach-anatomy.ts';
+import {stockPocket,anchorGap,elbowCorridor} from './breach-anatomy.ts';
 import {authoredShortPhase}
  from './breach-authored-m4a1-short-stock.ts';
 import {shortStockReference,sameAuthoredReferenceBuild,
@@ -174,6 +174,13 @@ export function liveShortStockPose(weapon:WeaponId,
  const targetGrip=weaponGrips(weapon,valid,'ready');
  const pose=transferShortStockPose(source,sourceGrip,targetGrip,
   weapon,valid?.build?.family??weapon);
+ // The derived compact endpoint is shared with Workbench and runtime.
+ if(weapon==='smg'&&(!valid?.build||valid.build.family==='hk')){
+  const profile=handlingProfile('short',weapon);
+  const left=elbowCorridor('short',-1,profile),right=elbowCorridor('short',1,profile);
+  pose.targets.supportElbow=[left.x,left.y,left.z];
+  pose.targets.firingElbow=[right.x,right.y,right.z];
+ }
  if(valid)authoredPoseCache.set(valid,pose);
  else classicPoseCache.set(weapon,pose);
  return pose;
