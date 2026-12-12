@@ -67,10 +67,11 @@ test('V4-4 side proxy is deterministic, heading-relative and never invents cente
  assert.deepEqual(proxy(100),legacyAnatomy('arm'),
    'off-body proxy observation must not fabricate a side');
  const shotResolution=source('src/breach-shot-resolution.ts');
- assert.match(shotResolution,/hitAnatomy:hit\?shadowHitAnatomy/);
+ assert.match(shotResolution,/const anatomy=hit&&!shield\.stopped\?shadowHitAnatomy/);
+ assert.match(shotResolution,/hitAnatomy:anatomy/);
  assert.match(shotResolution,/const hit=wouldHitTarget&&!civilianHit/);
  assert.ok(shotResolution.indexOf('const region=hitRegion(shotId)')<
-   shotResolution.indexOf('hitAnatomy:hit?shadowHitAnatomy'));
+   shotResolution.indexOf('const anatomy=hit&&!shield.stopped?shadowHitAnatomy'));
 });
 
 test('V4-4 provenance validation rejects forged, malformed or inconsistent limb side',()=>{
@@ -265,7 +266,7 @@ test('V4-4 renderer, Combat scope and replay return share authoritative evidence
  assert.match(controller,/presenter\.setEvidence\(evidence\)/);
  assert.match(controller,/currentCombatEvidence\(root\)/);
  assert.match(model,/createForensicModelOverlay\(rig\)/);
- assert.match(model,/model\.overlay\.update/);
+ assert.match(model,/model\.overlay\?\.update/);
  assert.match(combat,/renderHitPaperDoll\(active,selected\?\.id\?\?null,view\.back,/);
  assert.match(combat,/inspectForensicEvidence\(active,selected\?\.id\?\?null,/);
  assert.match(paper,/inspectForensicEvidence\(contact,selectedShotId,scope\)/);
