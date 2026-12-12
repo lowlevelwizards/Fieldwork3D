@@ -103,3 +103,23 @@ test('WH E journal handles expired effect prefix and no-new-event frames without
  assert.deepEqual(journal.shots.map(s=>s.id),[1,2,3,4,5,7,8]);
  assert.deepEqual(journal.between(4/60,7/60).map(s=>s.id),[4,5,7]);
 });
+
+import {snapshot,applyReplayFrame} from '../src/breach-replay.ts';
+test('WH E replay frames do not alias mutable event evidence',()=>{
+ const s=newSession(),a=team(s)[0];
+ const evidence={primaryPlatform:'carbine',physicalId:'mission:test:primary',
+  suppressed:false,posture:'stand',moving:false,velocity:0,turning:0,stability:.8,
+  suppression:0,injuryStage:0,recoil:0,range:100,loadedBefore:8,loadedAfter:7};
+ s.shots=[{id:1001,shooterId:a.id,targetId:null,weapon:'carbine',
+  start:{x:0,y:0},end:{x:1,y:1},age:0,hit:false,side:'blue',
+  healthBefore:4,healthAfter:4,down:false,ignitionEvidence:evidence}];
+ const frame=snapshot(s);
+ evidence.loadedBefore=99;
+ assert.equal(frame.shots[0].ignitionEvidence.loadedBefore,8);
+ assert.ok(Object.isFrozen(frame.shots[0].ignitionEvidence));
+ const restored=structuredClone(frame);
+ applyReplayFrame(s,restored);
+ restored.shots[0].ignitionEvidence.loadedBefore=55;
+ assert.equal(s.shots[0].ignitionEvidence.loadedBefore,8);
+ assert.ok(Object.isFrozen(s.shots[0].ignitionEvidence));
+});
