@@ -29,13 +29,13 @@ const SERVICE_BOX_FAMILIES=new Set([
  'wayfinding-sign','trash-bin','bollard','utility-cabinet',
  'parking-block','parking-sign','street-lamp'
 ]);
-/** Production uses both proven families. Explicit old A/B switches keep
- * their original meaning so the two historical comparison drivers still
- * isolate exactly one feature rather than silently benchmarking on/on. */
+/** Preserve the deployed fixture path until the combined template cache
+ * demonstrates non-regression on the actual dense production scenes.
+ * Explicit diagnostics retain their existing independent meaning. */
 export function fixtureTemplatePolicy(params:Pick<URLSearchParams,'get'>){
  const rigid=params.get('e623Fixture'),service=params.get('e624Service');
- const includeService=service==='1'||(service===null&&rigid===null);
- return {enabled:includeService||rigid!=='0',includeService};
+ const includeService=service==='1';
+ return {enabled:includeService||rigid==='1',includeService};
 }
 type BaseSlot='wood'|'steel'|'olive'|'metal';
 type Slot={base:BaseSlot}|{solid:true;hex:number;
