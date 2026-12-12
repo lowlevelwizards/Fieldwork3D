@@ -131,6 +131,19 @@ export function replayArchiveAnatomyIsValid(shots:unknown):boolean{
    if(!raw||typeof raw!=='object')return false;
    const shot=raw as Partial<RecordedShot>;
    if(shot.shieldStopped!==undefined&&(shot.shieldStopped!==true||!shot.hit||shot.surface!=='metal'||!Number.isFinite(shot.healthBefore)||shot.healthBefore!==shot.healthAfter||shot.hitAnatomy!==undefined||shot.hitRegion!==undefined))return false;
+   const e=shot.ignitionEvidence;
+   // Optional new evidence must remain internally coherent. Legacy films
+   // have no evidence and retain their original compatibility behavior.
+   if(e!==undefined&&(!e||typeof e!=='object'||Array.isArray(e)||
+     !['carbine','smg','rifle','shotgun'].includes(e.primaryPlatform)||
+     typeof e.physicalId!=='string'||!e.physicalId.length||e.physicalId.length>256||
+     typeof e.suppressed!=='boolean'||typeof e.moving!=='boolean'||
+     !['stand','crouch'].includes(e.posture)||
+     ![e.velocity,e.turning,e.stability,e.suppression,e.injuryStage,e.recoil,e.range].every(Number.isFinite)||
+     !Number.isInteger(e.loadedBefore)||!Number.isInteger(e.loadedAfter)||
+     e.loadedAfter<0||e.loadedBefore!==e.loadedAfter+1||
+     (e.receiver!==undefined&&typeof e.receiver!=='string')||
+     (e.family!==undefined&&typeof e.family!=='string')))return false;
    if(shot.hitAnatomy===undefined)continue;
    if(!shot.hit||!validHitAnatomy(shot.hitAnatomy,shot.hitRegion))
      return false;
@@ -195,7 +208,10 @@ export function restoreReplayArchive(input:unknown):MissionRecorder{
   rec.frames.push(...data.frames);
   rec.events.push(...data.battleEvents);
   rec.executionEvents.push(...data.executionEvents);
-  rec.ballistics.shots.push(...data.shots);
+  for(const shot of data.shots){
+    if(shot.ignitionEvidence)Object.freeze(shot.ignitionEvidence);
+    rec.ballistics.shots.push(shot);
+  }
   rec.plans.revisions.push(...data.planRevisions);
   rec.motion.loadArchive(data.motion);
   if(data.personalGround)rec.personalGround.push(...data.personalGround);
