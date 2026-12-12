@@ -644,7 +644,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
  // evidence never becomes a fictitious clean-force finding.
  const conduct=c.rules?.template==='dispatch'?assessDispatchConduct(r,contract):null;
  const departmentCycle=c.rules?.template==='dispatch'?
-  advanceDispatchDepartment(c.dispatchDepartment,r,c.dispatchCareerProfile?conduct?.requestedDelta:undefined):null;
+  (c.dispatchCareerProfile&&conduct?advanceDispatchDepartment(c.dispatchDepartment,r,conduct.requestedDelta):advanceDispatchDepartment(c.dispatchDepartment,r)):null;
  const progression=departmentCycle&&dispatchCareerProgress(c)?dispatchProgressionReceipt(c.dispatchDepartment!.successful,departmentCycle.state.successful):undefined;
  const participants=new Set(r.participatingIds);
  const casualties=new Set(r.casualties);
