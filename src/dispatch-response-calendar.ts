@@ -1,6 +1,7 @@
 /** Simulated campaign dates only. No real-time ticking, fabricated results or
  * hidden incident facts. Calendar receipts remain distinct from field reports. */
 import type {CampaignState,Contract} from './campaign-state.ts';
+import {dispatchNarrative} from './briefing/dispatch-narrative.ts';
 import {initialDispatchDepartment} from './dispatch-department.ts';
 import {canDeployPersonnel} from './campaign-personnel-readiness.ts';
 export type ResponseTiming=NonNullable<Contract['responseTiming']>;
@@ -32,6 +33,39 @@ export function classifyIndependentResponse(kind:Contract['kind'],seed:number):{
  if(kind==='hold'||kind==='clear')return roll<25?{responseTiming:'immediate',days:0}:roll<60?{responseTiming:'urgent',days:1}:{responseTiming:'planned',days:3};
  return {responseTiming:'planned',days:4};
 }
+/** Offer-time policy only. A response window is independent of the threat
+ * band, and is never recomputed on reload, defer, or acceptance. Keep at
+ * least one forgiving routine patrol opportunity available. */
+export function contextualResponseWindow(k:Pick<Contract,'kind'|'seed'|'dispatchCase'>,
+ options:{protectedRoutine?:boolean;emergencyAlreadyOpen?:boolean}={}):{responseTiming:ResponseTiming;days:number}{
+ const band=k.dispatchCase?.careerBand;
+ if(options.protectedRoutine)return {responseTiming:'planned',days:3};
+ const id=k.dispatchCase?.incidentId;
+ const roll=(Math.imul(k.seed^0x43dc14af,0x85ebca6b)>>>0)%100;
+ const welfare=id==='welfare-response'||id==='missing-person'||id==='isolated-employee';
+ const security=k.kind==='clear'||k.kind==='hold';
+ const urgentLead=id==='fugitive-lead'||id==='witness-recovery'||id==='organizer-apprehension';
+ let timing:ResponseTiming='planned';
+ if(welfare)timing=roll<25?'immediate':roll<75?'urgent':'planned';
+ else if(security)timing=roll<10?'immediate':roll<48?'urgent':'planned';
+ else if(urgentLead)timing=roll<32?'urgent':'planned';
+ else if(k.kind==='rescue')timing=roll<45?'urgent':'planned';
+ // Patrol teams get genuine urgency without an unavoidable same-day deadline.
+ if(timing==='immediate'&&(band===0||options.emergencyAlreadyOpen))timing='urgent';
+ return {responseTiming:timing,days:timing==='immediate'?0:timing==='urgent'?1:k.kind==='intel'?4:3};
+}
+export function responseWindowView(k:Contract,day:number){
+ const timing=responseTiming(k),days=Math.max(0,k.deadline-day),deferred=responseIsDeferred(k,day);
+ const actionable=responseIsActionable(k,day);
+ const due=days===0?'Today':days===1?'Tomorrow':'In '+days+' days';
+ const priority=deferred?'scheduled':timing==='immediate'?'emergency':timing==='urgent'?'urgent':days===0?'closing':'planned';
+ const label=deferred?'Scheduled':timing==='immediate'?'Emergency':timing==='urgent'?'Time-sensitive':days===0?'Window closing':'Planned';
+ const standingLoss=timing==='immediate'?4:timing==='urgent'?2:0;
+ const consequence=standingLoss?'Missing this window can cost up to '+standingLoss+' department standing.':'Missing this window closes the offer without a field outcome.';
+ return {priority,label,due,days,actionable,deferred,standingLoss,consequence,
+  window:deferred?'Scheduled for day '+k.deferredUntil+' · due '+due.toLowerCase():'Due '+due.toLowerCase(),
+  preparation:'Planning and equipment preparation do not advance the duty calendar.'};
+}
 export function calendarProjection(c:CampaignState){
  const open=c.contracts.filter(k=>k.status==='available'&&k.deadline>=c.day).sort((a,b)=>responsePriority(a,b,c.day));
  const actionable=open.filter(k=>responseIsActionable(k,c.day));
@@ -50,7 +84,7 @@ export function responseScheduleLabel(k:Contract,day:number){
 function record(c:CampaignState,k:Contract,kind:ResponseCalendarEvent['kind'],day:number,penalty=0,reason?:ResponseCalendarEvent['reason']):CampaignState{
  const department=c.dispatchDepartment??initialDispatchDepartment();
  const actual=Math.max(-department.standing,penalty);
- const event:ResponseCalendarEvent={caseId:k.id,title:k.title.slice(0,200),day,kind,timing:responseTiming(k),standingDelta:actual,...(reason?{reason}:{})};
+ const event:ResponseCalendarEvent={caseId:k.id,title:(dispatchNarrative(k)?.title??k.title).slice(0,200),day,kind,timing:responseTiming(k),standingDelta:actual,...(reason?{reason}:{})};
  return {...c,responseCalendar:[...(c.responseCalendar??[]),event].slice(-200),...(actual?{dispatchDepartment:{...department,standing:department.standing+actual}}:{})};
 }
 const unlocked=(c:CampaignState)=>c.rules?.template==='dispatch'&&!c.activeContractId;
