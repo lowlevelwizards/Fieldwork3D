@@ -6,11 +6,11 @@ import {graphCaseLabel,graphSourceNarrative,validDispatchGraphCase} from '../../
 import {campaignEnvironment,operationEnvironmentLabel} from '../../equipment-operation-environment.ts';
 import {validRecoveredIntelReceipt} from '../../breach-optional-intel.ts';
 import {campaignEnemyContext} from '../../campaign-rules.ts';
-export const CASE_FILTERS=[['all','All'],['urgent','Priority'],['scheduled','Planned'],['related','Linked']] as const;
+export const CASE_FILTERS=[['all','All'],['urgent','Priority'],['planned','Planned'],['related','Linked']] as const;
 export type CaseFilter=typeof CASE_FILTERS[number][0];
 export function filterCareerCases(c:CampaignState,filter:string){
  return calendarProjection(c).open.filter(k=>filter==='urgent'? !responseIsDeferred(k,c.day)&&(responseTiming(k)!=='planned'||k.deadline<=c.day+1):
-  filter==='scheduled'?responseIsDeferred(k,c.day)||responseTiming(k)==='planned'&&k.deadline>c.day+1:filter==='related'?!!k.followUpOf:true);
+  filter==='scheduled'?responseIsDeferred(k,c.day):filter==='planned'?responseIsDeferred(k,c.day)||responseTiming(k)==='planned'&&k.deadline>c.day+1:filter==='related'?!!k.followUpOf:true);
 }
 export function caseStatus(c:CampaignState,k:Contract){
  if(k.status==='available')return responseScheduleLabel(k,c.day);
