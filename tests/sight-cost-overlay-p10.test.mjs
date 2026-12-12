@@ -17,10 +17,10 @@ test('opt-in ?perf only activates sight counters after overlay setup',()=>{
  assert.match(runtime,/sight\.personalQueries/);
 });
 test('visibility metrics never gate tactical decisions or operator reveal',()=>{
- const source=readFileSync(new URL('../src/breach-game.ts',import.meta.url),'utf8');
+ const source=readFileSync(new URL('../src/breach-visual-acquisition.ts',import.meta.url),'utf8');
  const start=source.indexOf('export function observerPointVisible(');
- const end=source.indexOf('export function nearestDoor(',start);
- const functions=source.slice(start,end);
+ assert.ok(start>=0,'visibility owner must exist');
+ const functions=source.slice(start);
  assert.match(functions,/return !smokeObscures\(s\.smokeRegions,observer\.p,p\)&&unobstructed\(observer\.p,p,s,observer\.posture==='crouch'\|\|\s*effectiveEyeHeight\(observer\)<25\)/);
  assert.match(functions,/if\(!smokeObscures\(s\.smokeRegions,a\.p,p\)&&unobstructed\(a\.p,p,s,a\.posture==='crouch'\|\|\s*effectiveEyeHeight\(a\)<25\)\)/);
  assert.doesNotMatch(functions,/drainSightDiagnostics\(/);
