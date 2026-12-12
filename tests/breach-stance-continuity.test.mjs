@@ -207,3 +207,24 @@ test('release from settled short-stock to ready and ADS never flips elbow bend b
   }
  }
 });
+
+test('A1: MP5 short-stock compression keeps finite arms and bounded frame movement',()=>{
+ const configuration=selectWeaponFamilyPreset(initialWeaponConfiguration('smg'),'hk-mp5a3');
+ const rig=createOperatorRig('feedback-mp5-short','blue');
+ try{
+  let last=null;
+  for(const phase of [...Array.from({length:65},(_,i)=>i/64),...Array.from({length:64},(_,i)=>(63-i)/64)]){
+   poseOperator(rig,{...pose,weapon:'smg',weaponConfiguration:configuration,
+    handlingOverride:'short',shortCompression:phase},0);
+   const current=snapshot(rig);
+   for(let i=0;i<2;i++){
+    const arm=current.arms[i];
+    assert.ok([arm.shoulder,arm.elbow,arm.wrist,arm.bend].every(v=>v.toArray().every(Number.isFinite)));
+    assert.ok(Math.abs(arm.shoulder.distanceTo(arm.elbow)-10)<.05);
+    assert.ok(Math.abs(arm.elbow.distanceTo(arm.wrist)-10)<.05);
+    if(last)assert.ok(arm.elbow.distanceTo(last.arms[i].elbow)<3.5,'compact short-stock elbow snap');
+   }
+   last=current;
+  }
+ }finally{rig.dispose();}
+});
