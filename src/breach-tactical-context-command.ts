@@ -26,6 +26,7 @@ import {nearestSuspectContext,type SuspectCommand} from './breach-personnel-cont
 import {spokenChallengeClear} from './breach-suspect-compliance.ts';
 import {medicalTreatmentChoices} from './breach-medical-target-choices.ts';
 import {hasIssuedPrimary} from './equipment-loadouts.ts';
+import {canEquipDroppedPrimary} from './breach-firearm-transfer.ts';
 import {plannedSecondaryHand} from './secondary-switching.ts';
 import {selectedDoorStackFormation,cycleDoorStackFormation}
  from './breach-stack-formation-selection.ts';
@@ -140,9 +141,11 @@ export function dispatchTacticalContextCommand(input:{
    return finish(!!target&&planSearchSuspect(state,selected,target.id),
      'RESTRAINED SUSPECT NOT REACHABLE');
   }
+  case 'ctxEquipFirearm':
   case 'ctxSecureFirearm':{
+   const equipping=action==='ctxEquipFirearm';
    const at=finalPoint(a);
-   const item=state.droppedFirearms.filter(w=>w.status==='loose'&&(!input.personFocusId||w.ownerId===input.personFocusId)&&
+   const item=state.droppedFirearms.filter(w=>w.status==='loose'&&(!equipping||canEquipDroppedPrimary(a,w))&&(!input.personFocusId||w.ownerId===input.personFocusId)&&
      assessTacticalAction({
        action:'secure-firearm',phase:'selection',
        actorAvailable:true,targetAvailable:true,domainEligible:true,
@@ -152,7 +155,7 @@ export function dispatchTacticalContextCommand(input:{
          sessionWorldGeometry(state))
      }).allowed)
      .sort((x,y)=>distance(at,x.p)-distance(at,y.p))[0];
-   return finish(!!item&&planSecureDroppedFirearm(state,selected,item.id),
+   return finish(!!item&&planSecureDroppedFirearm(state,selected,item.id,equipping?'equip':'secure'),
      'LOOSE FIREARM NOT REACHABLE');
   }
   case 'ctxEscortSuspect':
