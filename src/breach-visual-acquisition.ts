@@ -12,6 +12,24 @@ import {visibleLightEmitting} from './equipment-weapon-light-operations.ts';
 import {perceptualReadiness} from './breach-encounter-readiness.ts';
 import {addObservation,visibleObservation} from './breach-awareness.ts';
 import type {Session,TeamActor} from './breach-game.ts';
+
+import {doorBlocksSightRay,type Pt} from './breach-core.ts';
+import {exposure} from './breach-combat.ts';
+import {segmentHitsBox} from './breach-ray.ts';
+import {smokeObscures} from './breach-utility-smoke.ts';
+import {windowCoveringsBlockSight} from './breach-window-covering-optics.ts';
+import {coverBlocksOpticalSight} from './breach-optical-occlusion.ts';
+import {sessionWorldGeometry} from './breach-world-context.ts';
+import {PerceptionPairCache} from './breach-perception-cache.ts';
+import {effectiveEyeHeight,effectiveAimHeight} from './breach-cover-height.ts';
+import {groundViewCandidate} from './breach-ground-view.ts';
+import {sightRangeForSite} from './breach-visibility-range-policy.ts';
+import {cachedActorGroundView} from './breach-live-visual-candidates.ts';
+import {sightDiagnosticsEnabled,sightDiagnosticCounts} from './breach-sight-cost-counters.ts';
+import {team} from './breach-session-selectors.ts';
+import {detectedSight,confirmedSight} from './breach-visual-perception.ts';
+const perceptionBySession=new WeakMap<Session,PerceptionPairCache>();
+
 type SightTest=(observer:TeamActor,target:TeamActor,session:Session)=>boolean;
 const d=length;
 const angle=targetAngle;
@@ -72,4 +90,101 @@ export function observeActorContactEvidence(s:Session,inSight:SightTest):void{
           observer.id,subject.id,subject.p,s.seconds));
       }
     }
+}
+
+/** Shared read-only visibility authority. The game facade re-exports these
+ * same functions for compatibility; outcome assessment no longer imports
+ * the entire simulation controller to ask about disclosed contacts. */
+export function unobstructed(a:Pt,b:Pt,s:Session,lowBlocks:boolean){
+  const ray={a,b};
+  const world=sessionWorldGeometry(s);
+  if(world.staticWallBlocksRay(ray))return false;
+  if(doorBlocksSightRay(s.doors,ray))return false;
+  if(windowCoveringsBlockSight(s,a,b,lowBlocks?22:32))return false;
+  // The broadphase only excludes distant static obstacles; the final
+  // slab and optical tests remain authoritative at any framerate.
+  return !world.someCoverAlongRay(a,b,o=>coverBlocksOpticalSight(o,lowBlocks)&&
+    segmentHitsBox(a,b,o));
+}
+/** Physical geometry visibility, independently of acquisition time. */
+export function geometricallyVisible(a:TeamActor,b:TeamActor,s:Session){
+  // Most pairs are outside acquisition distance or facing. Reject them
+  // BEFORE touching the cache or checking any doors. Only genuinely
+  // possible LOS rays are expensive enough to merit memoization.
+  if(a.health<=0||b.health<=0||d(a.p,b.p)>sightRangeForSite(s.site))return false;
+  const delta=angleDifference(a.heading,angle(a.p,b.p));
+  if(Math.abs(delta)>.94)return false;
+  if(smokeObscures(s.smokeRegions,a.p,b.p))return false;
+  let cache=perceptionBySession.get(s);
+  if(!cache){cache=new PerceptionPairCache();perceptionBySession.set(s,cache);}
+  // This remains exact through mid-tick door interactions, actor movement,
+  // crouching and cover damage. Neither fog nor awareness is cached.
+  return cache.get(a,b,s.seconds,
+    s.objectRevision+'/'+sessionWorldGeometry(s).revision,s.doors,()=>
+      !windowCoveringsBlockSight(s,a.p,b.p,effectiveEyeHeight(a),effectiveAimHeight(b))&&
+      !exposure(a.p,b.p,s.doors,
+        b.posture==='crouch',a.posture==='crouch',true,
+        sessionWorldGeometry(s).walls,sessionWorldGeometry(s).cover,
+        effectiveEyeHeight(a),effectiveAimHeight(b)).blocked);
+}
+/** Confirmed vision is acquired over simulated time; rendering never grants sight. */
+export function inSight(a:TeamActor,b:TeamActor,s:Session){
+ return geometricallyVisible(a,b,s)&&confirmedSight(a.awareness.visualProgress[b.id]??0);
+}
+/** One individual's physically detected silhouette, still unidentified. */
+export function personDetected(a:TeamActor,b:TeamActor,s:Session):boolean{
+ return geometricallyVisible(a,b,s)&&
+   detectedSight(a.awareness.visualProgress[b.id]??0);
+}
+export const isDetected=(s:Session,target:TeamActor)=>
+  s.intel.mode==='full-view'||team(s).some(a=>personDetected(a,target,s));
+export const isSeen=(s:Session,target:TeamActor)=>
+  s.intel.mode==='full-view'||team(s).some(a=>inSight(a,target,s));
+function friendlyGroundSightCandidate(s:Session,observer:TeamActor,p:Pt):boolean{
+  return observer.side==='blue'&&observer.health>0&&
+    groundViewCandidate(cachedActorGroundView(observer,sightRangeForSite(s.site)),p.x,p.y);
+}
+export function observerPointVisible(
+  s:Session,observer:TeamActor,p:Pt
+):boolean{
+  if(sightDiagnosticsEnabled)sightDiagnosticCounts.personalQueries++;
+  if(!friendlyGroundSightCandidate(s,observer,p))return false;
+  if(sightDiagnosticsEnabled)sightDiagnosticCounts.personalOcclusionProbes++;
+  return !smokeObscures(s.smokeRegions,observer.p,p)&&unobstructed(observer.p,p,s,observer.posture==='crouch'||
+    effectiveEyeHeight(observer)<25);
+}
+/** Body-only close awareness: the center of a prone casualty can lie
+ * behind an operator while much of the model is still alongside them.
+ * No ground, living actor, or combat perception is granted by this test.
+ * Keep the actual world occlusion check, even inside the close radius. */
+export const CASUALTY_CLOSE_AWARENESS_RADIUS=24;
+export function observerBodyVisible(s:Session,observer:TeamActor,p:Pt):boolean{
+  if(observer.side!=='blue'||observer.health<=0)return false;
+  const dx=observer.p.x-p.x,dy=observer.p.y-p.y;
+  if(dx*dx+dy*dy<=CASUALTY_CLOSE_AWARENESS_RADIUS**2)
+    return !smokeObscures(s.smokeRegions,observer.p,p)&&unobstructed(observer.p,p,s,observer.posture==='crouch'||effectiveEyeHeight(observer)<25);
+  return observerPointVisible(s,observer,p);
+}
+export function liveBodyVisible(s:Session,p:Pt):boolean{
+  return s.intel.mode==='full-view'||s.operators.some(a=>observerBodyVisible(s,a,p));
+}
+export function liveVisibility(s:Session,p:Pt){
+  if(sightDiagnosticsEnabled)sightDiagnosticCounts.liveQueries++;
+  if(s.intel.mode==='full-view'){
+    if(sightDiagnosticsEnabled)sightDiagnosticCounts.fullViewQueries++;
+    return true;
+  }
+  // Count potential LOS work only for opt-in diagnostics. Every real
+  // occlusion query remains authoritative; these are not sight caches.
+  // The normal path pays only the disabled Boolean checks.
+  for(const a of s.operators){
+    if(!friendlyGroundSightCandidate(s,a,p))continue;
+    if(sightDiagnosticsEnabled)sightDiagnosticCounts.liveOcclusionProbes++;
+    if(!smokeObscures(s.smokeRegions,a.p,p)&&unobstructed(a.p,p,s,a.posture==='crouch'||
+      effectiveEyeHeight(a)<25)){
+      if(sightDiagnosticsEnabled)sightDiagnosticCounts.liveHits++;
+      return true;
+    }
+  }
+  return false;
 }
