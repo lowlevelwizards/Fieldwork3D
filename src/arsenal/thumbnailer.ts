@@ -89,10 +89,7 @@ export class ArsenalThumbnailer{
     if(this.poolEnabled)this.geometryPool.release(body);
     else clearWeaponSilhouette(body);
    }
-   if(extras){
-    extras.traverse(o=>{if(o instanceof THREE.Mesh)o.geometry.dispose();});
-    extras.clear();
-   }
+   if(extras)clearWeaponSilhouette(extras);
   }
  }
  dispose(){
