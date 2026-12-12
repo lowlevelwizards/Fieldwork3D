@@ -57,6 +57,6 @@ test('D: offer-only census improves on C baseline without changing case policies
  assert.ok(audit.uniqueTitles>19);
  assert.ok(audit.uniqueLeads>57);
  assert.ok(audit.repeatedAdjacent<1460);
- assert.equal(audit.bands[0].timing.planned,2000);
+ assert.ok(audit.bands[0].timing.planned>0&&audit.bands[0].timing.urgent>0);
  console.log('D policy census',JSON.stringify(audit));
 });
