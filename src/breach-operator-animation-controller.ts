@@ -1832,11 +1832,9 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       // Explicit authored runtime poses remain owned by their original path.
       const derivedCompact=manualShort&&p.weapon==='smg'&&
         (!p.weaponConfiguration?.build||p.weaponConfiguration.build.family==='hk');
-      const compact=elbowCorridor('short',sign as -1|1,
-        handlingProfile('short',p.weapon));
-      const pole=derivedCompact?
+      const pole=derivedCompact&&manualPhase>0&&manualPhase<1?
         continuousElbowPole(shoulder,wrist,normalGuide,
-          P(compact.x,compact.y,compact.z),sign as -1|1,manualPhase):
+          authoredGuide,sign as -1|1,manualPhase):
         normalGuide.lerp(authoredGuide,manualPhase).sub(shoulder);
       const solved=solveTwoBone(shoulder,wrist,10,10,pole,ARM_LIMITS);
       r.elbowSpread[i]=Math.max(0,
