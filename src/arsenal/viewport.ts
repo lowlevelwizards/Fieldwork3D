@@ -116,28 +116,35 @@ export class ArsenalViewport{
   }
  }
  setRecipe(recipe:ArsenalRecipeV2,preserveView=true):boolean{
+  if(this.disposed)return false;
   const config=arsenalRecipeToLegacy(recipe);if(!config)return false;
-  this.clearParts();this.config=config;
-  this.body=buildWeaponSilhouette(config.weapon,this.steel,this.dark,config);
-  if(this.poolEnabled){
-   const stats=this.geometryPool.adopt(this.body);
-   this.canvas.dataset.e626Hits=String(stats.hits);
-   this.canvas.dataset.e626Geometries=String(stats.geometries);
+  // Compare the complete normalized recipe, including mount and stock state.
+  // An identical configuration needs no new geometry or socket DOM. Still
+  // perform the original fit/zoom update, including an explicit view reset.
+  const rebuild=!this.body||!this.attachments||JSON.stringify(config)!==JSON.stringify(this.config);
+  if(rebuild){
+   this.clearParts();this.config=config;
+   this.body=buildWeaponSilhouette(config.weapon,this.steel,this.dark,config);
+   if(this.poolEnabled){
+    const stats=this.geometryPool.adopt(this.body);
+    this.canvas.dataset.e626Hits=String(stats.hits);
+    this.canvas.dataset.e626Geometries=String(stats.geometries);
+   }
+   if(this.bakeParts){
+    const baked=compileArsenalRigidPartSiblings(this.body);
+    this.canvas.dataset.e627Avoided=String(baked.avoidedDraws);
+    this.canvas.dataset.e627Compiled=String(baked.renderMeshes);
+    // M3.0 validated factory profiles may already have removed every
+    // compatible sibling. Record those real savings, never double-bake.
+    const factory=this.body.userData.rigidCompilation as
+     {avoidedSubmissions?:number}|undefined;
+    this.canvas.dataset.e627FactorySaved=
+     String(factory?.avoidedSubmissions??0);
+   }
+   this.attachments=buildWeaponAccessories(config,this.steel,this.dark);
+   this.model.add(this.body,this.attachments);
+   this.model.scale.set(weaponVisualLayout(config).longitudinalScale,1,1);
   }
-  if(this.bakeParts){
-   const baked=compileArsenalRigidPartSiblings(this.body);
-   this.canvas.dataset.e627Avoided=String(baked.avoidedDraws);
-   this.canvas.dataset.e627Compiled=String(baked.renderMeshes);
-   // M3.0 validated factory profiles may already have removed every
-   // compatible sibling. Record those real savings, never double-bake.
-   const factory=this.body.userData.rigidCompilation as
-    {avoidedSubmissions?:number}|undefined;
-   this.canvas.dataset.e627FactorySaved=
-    String(factory?.avoidedSubmissions??0);
-  }
-  this.attachments=buildWeaponAccessories(config,this.steel,this.dark);
-  this.model.add(this.body,this.attachments);
-  this.model.scale.set(weaponVisualLayout(config).longitudinalScale,1,1);
   this.model.updateMatrixWorld(true);
   const box=new THREE.Box3().setFromObject(this.model);
   this.target=box.getCenter(new THREE.Vector3());
@@ -148,7 +155,7 @@ export class ArsenalViewport{
    config.build?.parts.receiver==='hk-mp5k-stockless');
   if(!preserveView){this.distance=this.fitDistance;this.yaw=.12;this.pitch=.12;}
   else this.distance=remapArsenalZoom(oldFit,this.distance,this.fitDistance);
-  this.rebuildSocketDots();
+  if(rebuild)this.rebuildSocketDots();
   this.setSelectedSlot(this.selected);
   return true;
  }
