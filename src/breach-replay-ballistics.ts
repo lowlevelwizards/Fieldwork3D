@@ -27,8 +27,17 @@ export class ReplayBallisticsRecorder{
   capture(s:Session):void{
     // Simulation IDs are monotonic. The transient live effects array can
     // expire a shot without removing the permanent history recorded here.
-    for(const shot of s.shots){
-      if(shot.id<=this.lastShotId)continue;
+    const live=s.shots;
+    if(!live.length||live[live.length-1].id<=this.lastShotId)return;
+    // The live buffer is appended in monotonically increasing ID order.
+    // Skip its already archived prefix without walking every old effect.
+    let lo=0,hi=live.length;
+    while(lo<hi){
+      const mid=(lo+hi)>>>1;
+      if(live[mid].id<=this.lastShotId)lo=mid+1;else hi=mid;
+    }
+    for(let i=lo;i<live.length;i++){
+      const shot=live[i];
       const recordedAt=shot.firedAt??s.seconds-shot.age;
       const evidence=shot.ignitionEvidence;
       const shooter=evidence?undefined:s.operators.find(a=>a.id===shot.shooterId);
