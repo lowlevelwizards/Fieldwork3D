@@ -58,8 +58,8 @@ export function responseWindowView(k:Contract,day:number){
  const timing=responseTiming(k),days=Math.max(0,k.deadline-day),deferred=responseIsDeferred(k,day);
  const actionable=responseIsActionable(k,day);
  const due=days===0?'Today':days===1?'Tomorrow':'In '+days+' days';
- const priority=deferred?'scheduled':timing==='immediate'?'emergency':timing==='urgent'?'urgent':days===0?'closing':'planned';
- const label=deferred?'Scheduled':timing==='immediate'?'Emergency':timing==='urgent'?'Time-sensitive':days===0?'Window closing':'Planned';
+ const priority=deferred?'scheduled':timing==='immediate'?'emergency':timing==='urgent'?'urgent':days<=1?'closing':'planned';
+ const label=deferred?'Scheduled':timing==='immediate'?'Emergency':timing==='urgent'?'Time-sensitive':days<=1?'Window closing':'Planned';
  const standingLoss=timing==='immediate'?4:timing==='urgent'?2:0;
  const consequence=standingLoss?'Missing this window can cost up to '+standingLoss+' department standing.':'Missing this window closes the offer without a field outcome.';
  return {priority,label,due,days,actionable,deferred,standingLoss,consequence,
