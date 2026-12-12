@@ -35,18 +35,10 @@ import {openingFootwork,setOpeningFootstep,queueOpeningFootstep,clearOpeningFoot
  */
 export function stalledDoorYieldsToMotor(door:Door,openingSeconds:number,
  actorPosition?:Pt):boolean{
- return openingSeconds>=.9&&stalledPartialOpening(door,actorPosition);
-}
-/** The first actor-blocked hinge step can stop just above .12 (the
- * authoritative hinge sweep's startup cutoff). Waiting for .15
- * indefinitely is impossible in that case. A resting seeded ajar
- * leaf is not a stalled opening: demand an actual higher target.
- * This authorizes only the existing swept motor, never body passage. */
-function stalledPartialOpening(door:Door,actorPosition?:Pt):boolean{
  const fraction=door.openFraction??(door.open?1:0);
  return door.open&&(!door.locked||actorPosition!==undefined&&
-   !doorSecuredFrom(door,actorPosition))&&!door.heldBy&&!door.wedged&&!door.jammed&&
-   fraction>=.12&&fraction<.72&&(door.pushTarget??1)>fraction+.025&&
+   !doorSecuredFrom(door,actorPosition))&&!door.heldBy&&!door.wedged&&
+   fraction>=.15&&fraction<.72&&openingSeconds>=.9&&
    Math.abs(door.angularVelocity??0)<.16;
 }
 
@@ -181,7 +173,10 @@ export function handleMotorDoor(
     // ALSO must be able to vacate the leaf's sweep. Keep the same
     // bounded temporary footstep for opener and followers alike.
     const follower=shouldStageForOpening(s,a,doorAhead);
-    const stopped=stalledPartialOpening(doorAhead,a.p);
+    const stopped=doorAhead.open&&
+      (doorAhead.openFraction??0)>=.15&&
+      (doorAhead.openFraction??0)<.72&&
+      Math.abs(doorAhead.angularVelocity??0)<.16;
     const generatedEntryOwner=a.side==='blue'&&
       pendingDoor?.kind==='move'&&
       pendingDoor.entryDoorId===doorAhead.id&&
