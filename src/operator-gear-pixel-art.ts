@@ -7,6 +7,12 @@ import {ART_PIXEL} from './rendering/material-art-scale.ts';
 export type GearMark='webbing'|'padding'|'flap'|'band'|'medical'|'utility'|'radio'|'zipper'|'dump'|'holster'|'leather'|'shell';
 const cache=new Map<string,THREE.DataTexture>();
 const linked=new WeakMap<THREE.Material,Map<string,THREE.MeshStandardMaterial>>();
+// Derived palette variants are released by their source's dispose listener,
+// not independently by a scene traversal.
+const paletteOwned=new WeakSet<THREE.Material>();
+export function isPaletteOwnedGearMaterial(material:THREE.Material):boolean{
+ return paletteOwned.has(material);
+}
 export function gearPixelMap(mark:GearMark,w:number,h:number){
  const nx=Math.max(1,Math.ceil(w/ART_PIXEL)),ny=Math.max(1,Math.ceil(h/ART_PIXEL));
  const key=mark+':'+nx+':'+ny;let map=cache.get(key);if(map)return map;
@@ -66,6 +72,7 @@ export function gearMarkedMaterial(source:THREE.Material,mark:GearMark,w:number,
  let material=variants.get(key);if(material)return material;
  material=source.clone();material.name=key;
  material.aoMap=map;material.aoMapIntensity=mark==='medical'||mark==='radio'?.9:.58;material.needsUpdate=true;
+ paletteOwned.add(material);
  variants.set(key,material);return material;
 }
 /** Map only the outward +Z face of a box. Other faces sample a white corner.
