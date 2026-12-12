@@ -74,6 +74,9 @@ test('D15.8 a surrendered suspect does not physically pin their dropped weapon',
   a.weaponYaw=a.heading;
   assert.equal(planSecureDroppedFirearm(s,a.id,gun.id),true,
    'secure is available from a nearby clear hand-reach position');
+  const pending=a.plan.length;
+  assert.equal(planSecureDroppedFirearm(s,a.id,gun.id),false,'duplicate pending weapon interaction is rejected');
+  assert.equal(a.plan.length,pending);
   toggling(s);
   for(let i=0;i<150&&s.phase==='running'&&gun.status==='loose';i++)
    stepSession(s,1/60);
