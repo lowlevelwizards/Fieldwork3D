@@ -10,8 +10,8 @@ import {buildWeaponSilhouette,clearWeaponSilhouette} from '../breach-weapon-geom
 import {buildWeaponAccessories} from '../breach-weapon-accessories.ts';
 import {weaponVisualLayout} from '../weapons/geometry/weapon-visual-layout.ts';
 import {workbenchFitDistance} from '../weapons/geometry/weapon-workbench-camera-fit.ts';
-import {arsenalRecipeToLegacy,type ArsenalRecipeV2} from './recipes.ts';
-import {MOUNTABLE_SLOTS} from '../weapons/geometry/weapon-mount-selections.ts';
+import {arsenalRecipeToLegacy,arsenalRecipeVisualKey,type ArsenalRecipeV2} from './recipes.ts';
+import {readStudioThumbnail,rememberStudioThumbnail} from '../studio/thumbnail-cache.ts';
 import {ArsenalWeaponGeometryPool} from './weapon-geometry-pool.ts';
 import {compileArsenalRigidPartSiblings} from './weapon-part-batching.ts';
 
@@ -32,14 +32,8 @@ export class ArsenalThumbnailer{
   addArsenalInspectionLighting(this.scene);
  }
  render(recipe:ArsenalRecipeV2,size:'card'|'hero'='card'):string|undefined{
-  const id=[recipe.platformId,recipe.weapon,...Object.values(recipe.parts),
-   ...Object.values(recipe.accessories),
-   ...MOUNTABLE_SLOTS.map(slot=>{
-    const m=recipe.mountSelections?.[slot];
-    return m?[m.attachmentId,m.ownerPartId,m.surfaceId,m.face,
-     m.standard,m.position].join(':'):'auto';
-   }),size].join('/');
-  const cached=this.cache.get(id);if(cached)return cached;
+  const id=JSON.stringify([arsenalRecipeVisualKey(recipe),size]);
+  const cached=readStudioThumbnail(this.cache,id);if(cached!==undefined)return cached;
   const config=arsenalRecipeToLegacy(recipe);
   if(!config||this.unavailable)return undefined;
   let body:THREE.Group|null=null,extras:THREE.Group|null=null,gun:THREE.Group|null=null;
@@ -76,8 +70,8 @@ export class ArsenalThumbnailer{
    this.camera.lookAt(center);this.camera.updateProjectionMatrix();
    this.renderer.render(this.scene,this.camera);
    const encoded=this.renderer.domElement.toDataURL('image/webp',.74);
-   if(this.cache.size>100)this.cache.clear();
-   this.cache.set(id,encoded);
+   // Bounded per-view LRU: avoid a full cache flush at the 102nd card.
+   rememberStudioThumbnail(this.cache,id,encoded,101);
    return encoded;
   }catch{
    this.unavailable=true;
