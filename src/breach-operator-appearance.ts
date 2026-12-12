@@ -99,7 +99,7 @@ export type OperatorAppearanceInputs=Pick<OperatorPose,
  'appearanceSeed'|'equipment'|'wardrobe'|'magazineCarryLocations'|'packPrimaryMagazineMass'|
  'medicalCarryLocation'|'utilityCarryLocation'|'faceStyle'|
  'flashCharges'|'wedgeRemaining'|'restraintRemaining'|'treatmentActive'|
- 'weaponConfiguration'|'nvgDeployed'|'down'|'surrender'|'unifiedCarry'>;
+ 'weaponConfiguration'|'nvgDeployed'|'npcHeadlamp'|'down'|'surrender'|'unifiedCarry'>;
 export function updateOperatorAppearance(r:OperatorRig,p:OperatorAppearanceInputs){
   // Profile serialization separately from the one-time kit rebuild. In-place
   // edits in Studio and replay must still invalidate on the very next pose.
@@ -109,7 +109,7 @@ export function updateOperatorAppearance(r:OperatorRig,p:OperatorAppearanceInput
   // are purposefully excluded. JSON captures in-place Studio edits and
   // magazine / medical inventory changes without depending on object identity.
   const appearanceKey=JSON.stringify([
-    p.appearanceSeed??0,p.equipment??null,p.wardrobe??null,
+    p.appearanceSeed??0,p.equipment??null,p.wardrobe??null,p.npcHeadlamp===true,
     p.magazineCarryLocations??null,p.medicalCarryLocation??null,
     p.utilityCarryLocation??null,p.faceStyle??null,
     p.flashCharges??null,p.wedgeRemaining??null,
@@ -139,7 +139,7 @@ export function updateOperatorAppearance(r:OperatorRig,p:OperatorAppearanceInput
     resolvedWardrobe(visualWardrobe,p.equipment):previousAppearance!.outfit;
   if(appearanceChanged){
   const lightKit={equipment:p.equipment,wardrobe:p.wardrobe};
-  syncHeadlampModel(r,headlampFitted(lightKit),clothing.headwear);
+  syncHeadlampModel(r,headlampFitted({...lightKit,side:'red',npcHeadlamp:p.npcHeadlamp}),clothing.headwear);
   // Passive, actual-pelvis-mounted S4 carry. An unissued or unequipped
   // secondary does not materialize. S5 will take over drawing authority.
 

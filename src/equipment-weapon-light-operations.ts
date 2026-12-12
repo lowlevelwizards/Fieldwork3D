@@ -11,6 +11,7 @@ export type WeaponLightOwner={
  health:number;weaponLightOn:boolean;weaponConfiguration?:WeaponConfiguration;
  equipment?:EquipmentLoadout;
  wardrobe?:WardrobeOptions;
+ side?:'blue'|'red';npcHeadlamp?:boolean;
 };
 /** A serialized stale or artificially assigned light must not bypass
  * platform/family mount restrictions. Cosmetic helmet lights do not count.
@@ -37,13 +38,15 @@ export function helmetLightFitted(a:Pick<WeaponLightOwner,'equipment'|'wardrobe'
  const shell=a.wardrobe.styles?.headwear??'ach';
  return isFieldHelmet(shell)&&resolveHelmetField(shell,a.wardrobe.helmetField).light;
 }
-export function headlampFitted(a:Pick<WeaponLightOwner,'equipment'|'wardrobe'>|undefined):boolean{
- const slots=a?.equipment?.slots;
- if(slots?.utility!=='utility-headlamp'||!['head-none','head-cap'].includes(slots.head))return false;
- const style=a?.wardrobe?.styles?.headwear??(slots.head==='head-none'?'bare':'patrol-cap');
+/** Encounter-owned, never an operator inventory or appearance purchase. */
+export function headlampFitted(a:Pick<WeaponLightOwner,'side'|'npcHeadlamp'|'equipment'|'wardrobe'>|undefined):boolean{
+ if(a?.side!=='red'||a.npcHeadlamp!==true)return false;
+ const slots=a.equipment?.slots;
+ if(slots&&!['head-none','head-cap'].includes(slots.head))return false;
+ const style=a.wardrobe?.styles?.headwear??(slots?.head==='head-cap'?'patrol-cap':'bare');
  return ['bare','patrol-cap','beanie'].includes(style);
 }
-export function operatorLightKind(a:Pick<WeaponLightOwner,'equipment'|'wardrobe'|'weaponConfiguration'>|undefined):OperatorLightKind|null{
+export function operatorLightKind(a:Pick<WeaponLightOwner,'equipment'|'wardrobe'|'weaponConfiguration'|'side'|'npcHeadlamp'>|undefined):OperatorLightKind|null{
  if(infraredLightFitted(a))return 'infrared';
  if(fittedWeaponLight(a))return 'mounted';
  if(helmetLightFitted(a))return 'helmet';

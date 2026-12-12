@@ -352,6 +352,8 @@ export type TeamActor=Operator & {
   wardrobe?:WardrobeOptions;
   weaponConfiguration?:WeaponConfiguration;
   weaponLightOn:boolean;
+  /** Encounter-owned suspect accessory; never an operator inventory item. */
+  npcHeadlamp?:boolean;
   /** L1.5: powered/deployed helmet NVG, never derived from cosmetic goggles. */
   nvgDeployed?:boolean;
   loadMovementScale?:number;

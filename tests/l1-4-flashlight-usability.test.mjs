@@ -1,3 +1,4 @@
+import {itemDefinition} from '../src/equipment-catalog.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -188,11 +189,13 @@ test('Release B: sector raster bounds include all lit points and reject distant 
  }
 });
 
-test('Release B: issued headband lamp has distinct short broad profile and rejects hard headwear',()=>{
- const a={name:'Rook',health:4,weaponLightOn:true,p:{x:0,y:0},heading:.5,equipment:initialEquipmentLoadout('carbine'),wardrobe:{...initialWardrobe(),styles:{headwear:'patrol-cap'}}};
- a.equipment.slots.head='head-cap';a.equipment.slots.utility='utility-headlamp';
+test('Release B: suspect-only headlamp is not an operator equipment purchase',()=>{
+ const a={name:'Suspect',side:'red',npcHeadlamp:true,health:4,weaponLightOn:true,p:{x:0,y:0},heading:.5,equipment:initialEquipmentLoadout('carbine'),wardrobe:{...initialWardrobe(),styles:{headwear:'patrol-cap'}}};
+ a.equipment.slots.head='head-cap';a.equipment.slots.utility='utility-none';
  assert.equal(operatorLightKind(a),'headlamp');
- assert.equal(lightControlState(a,'planning').shortText,'HEADLAMP ON');
+ assert.equal(operatorLightKind({...a,side:'blue'}),null);
+ assert.equal(operatorLightKind({...a,npcHeadlamp:false}),null);
+ assert.equal(itemDefinition('utility-headlamp'),undefined);
  const beam=operatorLightBeam(a,{x:99,z:99,yaw:0},true);
  assert.equal(beam.heading,a.heading);assert.deepEqual(beam.p,a.p);assert.equal(beam.range,90);assert.ok(beam.halfAngle>.58);
  a.equipment.slots.head='head-helmet';assert.equal(operatorLightKind(a),null);

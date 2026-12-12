@@ -38,7 +38,6 @@ const utility:Readonly<Record<string,{kind:CarryKind;size:Dimensions;units?:numb
  'utility-camera':{kind:'tool',size:dim(2.5,4,2),units:1},
  'utility-radio':{kind:'radio',size:dim(2.0,4.4,1.55)},
  'utility-light':{kind:'light',size:dim(1.25,6.2,1.25)},
- 'utility-headlamp':{kind:'light',size:dim(3.5,2,1.8)},
  'utility-ir':{kind:'light',size:dim(1.25,6.2,1.25)},
  'utility-breach':{kind:'tool',size:dim(3.2,10,3.2),units:3},
  'utility-pry':{kind:'tool',size:dim(2.6,10,1.5),units:2},

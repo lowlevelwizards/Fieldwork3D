@@ -2080,7 +2080,7 @@ export class TacticalScene3D{
     // Studio previews remain fully editable and animated bones unmerged.
     updateOperatorAppearance(physical,{
       appearanceSeed:a.appearanceSeed,equipment:a.equipment,
-      wardrobe:a.wardrobe,weaponConfiguration:a.weaponConfiguration,
+      wardrobe:a.wardrobe,weaponConfiguration:a.weaponConfiguration,npcHeadlamp:a.side==='red'&&a.npcHeadlamp,
       unifiedCarry:a.unifiedCarry,
       magazineCarryLocations:precomputed.locations,
       packPrimaryMagazineMass:packPrimaryMagazineMass(a.spareMagazines,precomputed.magazines),
@@ -3199,6 +3199,7 @@ export class TacticalScene3D{
         utilityCarryLocation:carried.utility,
          weaponConfiguration:actor.weaponConfiguration,
          weaponLightOn:actor.weaponLightOn,
+         npcHeadlamp:actor.side==='red'&&actor.npcHeadlamp,
          nvgDeployed:actor.nvgDeployed===true,
         transportContact:actor.transportContact,loadedTransport,transportPatient:transportPatientPose,
         treatmentActive:actor.treatmentActive,
