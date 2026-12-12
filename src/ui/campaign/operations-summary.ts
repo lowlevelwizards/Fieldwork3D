@@ -1,4 +1,4 @@
-import {responseIsDeferred,responsePriority} from '../../dispatch-response-calendar.ts';
+import {responseIsDeferred,responsePriority,responseIsQueued} from '../../dispatch-response-calendar.ts';
 import {canDeployPersonnel,personnelReadiness,advancePersonnelRecovery,rosterCapacity} from '../../campaign-personnel-readiness.ts';
 /** UXR-02: presentation-only Operations Room projection.
  * Authority stays in CampaignState and CampaignHandlers; no mutations, no
@@ -20,7 +20,7 @@ export interface OperationsSummary {
   attention:OperationsAttention[];
 }
 export function projectOperationsSummary(c:CampaignState):OperationsSummary {
- const cases=c.contracts.filter(k=>k.status==='available'&&k.deadline>=c.day)
+ const cases=c.contracts.filter(k=>k.status==='available'&&!responseIsQueued(k)&&k.deadline>=c.day)
   .sort((a,b)=>c.rules?.template==='dispatch'?responsePriority(a,b,c.day):a.deadline-b.deadline||a.id.localeCompare(b.id));
  const roster=c.squadIds.map(id=>c.operators.find(p=>p.id===id))
   .filter((p):p is CampaignState['operators'][number]=>!!p);

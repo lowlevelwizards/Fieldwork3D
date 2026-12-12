@@ -11,7 +11,7 @@ import {createCareerHeadquarters,type HeadquartersActions} from './ui/campaign/h
 import {createDutyCalendar,createOperationReturn} from './ui/campaign/headquarters-details.ts';
 import {CAREER_CASE_BANDS} from './dispatch-career-case-band.ts';
 import {secondaryRoundTotal} from './secondary-equipment.ts';
-import {calendarProjection,responseScheduleLabel,responseWindowView,responsePriority,responseTiming,responseIsDeferred,responseIsActionable,canReopenResponse} from './dispatch-response-calendar.ts';
+import {calendarProjection,responseScheduleLabel,responseWindowView,responsePriority,responseTiming,responseIsDeferred,responseIsActionable,responseIsQueued,canReopenResponse} from './dispatch-response-calendar.ts';
 import {personnelReadiness,canDeployPersonnel,readinessLabel,followUpAvailable,rosterCapacity,campaignDeploymentCapacity} from './campaign-personnel-readiness.ts';
 import {gearOfferings} from './campaign-gear-economy.ts';
 import {recommendedDeploymentStrength,deploymentFlashReservation} from './campaign-deployment-readiness.ts';
@@ -1368,7 +1368,7 @@ export class CampaignScreen{
    jobs.append(button('CONTINUE DEPLOYMENT',this.handlers.resumeContract,'campaign-primary'));
   }else{
    const openContracts=c.contracts.filter(k=>
-    k.status==='available'&&k.deadline>=c.day);
+    k.status==='available'&&!responseIsQueued(k)&&k.deadline>=c.day);
    if(!openContracts.length){
     const empty=node('div','campaign-contract-empty');
     empty.append(node('strong','','NO ACTIVE CASES'),
@@ -1512,7 +1512,7 @@ export class CampaignScreen{
    chronicle.append(standing);
    const glance=node('div','campaign-service-glance');
    const openInvestigations=new Set(c.contracts.filter(k=>k.graph&&
-    (k.status==='accepted'||k.status==='available'&&k.deadline>=c.day)).map(k=>k.graph!.rootId)).size;
+    (k.status==='accepted'||k.status==='available'&&!responseIsQueued(k)&&k.deadline>=c.day)).map(k=>k.graph!.rootId)).size;
    for(const [label,value] of [
     ['RESPONSES COMPLETED',dept.successful+' / '+dept.responses],
     ['DOCUMENTED REVIEWS',String(dept.reviewed)],
@@ -1998,7 +1998,7 @@ export class CampaignScreen{
   if(!dispatchHQ)overview.append(footer);
   return overview;
   };
-  const pending=this.preparationContractId?c.contracts.find(k=>k.id===this.preparationContractId&&k.status==='available'&&k.deadline>=c.day):undefined;
+  const pending=this.preparationContractId?c.contracts.find(k=>k.id===this.preparationContractId&&k.status==='available'&&!responseIsQueued(k)&&k.deadline>=c.day):undefined;
   if(!pending){this.preparationContractId=null;this.preparationCampaignId=null;}
   const registry=createCampaignWorkspaceRegistry(grid,{overview:buildOverview,personnel:buildPersonnel,contracts:buildCases,logistics:buildLogistics,chronicle:buildCareer},(section,id)=>{
    if(pending&&this.preparationContractId===pending.id&&(id==='personnel'||id==='logistics'||c.dispatchCareerProfile&&id==='contracts')){
@@ -2064,7 +2064,7 @@ export class CampaignScreen{
   // Counts come from the same campaign snapshot as the visible panel.
   // They are navigation hints, not a second contract/record source of truth.
   const openCaseCount=c.contracts.filter(k=>
-   k.status==='available'&&k.deadline>=c.day).length;
+   k.status==='available'&&!responseIsQueued(k)&&k.deadline>=c.day).length;
   const recordedOperationCount=c.history.length;
   for(const [tab,label,accessible] of [
    ['overview',dispatchHQ?'HQ':'Ops','Overview'],['personnel',dispatchHQ?'Team':'Squad','Personnel'],
@@ -2130,7 +2130,7 @@ export class CampaignScreen{
   if(campaignPerfEnabled())recordCampaignMeasure('home',performance.now()-renderStarted,main.querySelectorAll('*').length);
   const refresh=this.refreshBriefing;this.refreshBriefing=null;
   if(refresh?.campaignId===c.id&&!c.activeContractId){
-   const job=c.contracts.find(k=>k.id===refresh.contractId&&k.status==='available'&&k.deadline>=c.day);
+   const job=c.contracts.find(k=>k.id===refresh.contractId&&k.status==='available'&&!responseIsQueued(k)&&k.deadline>=c.day);
    if(job)this.reviewContract(job,c,refresh.returnLabel);
   }
  }
@@ -3389,7 +3389,7 @@ export class CampaignScreen{
    'OBJECTIVE INTEL · '+objectiveLevel.toUpperCase()+
    (c.followUpOf?' · LINKED CASE LEAD':'')));
   const cost=objectiveLevel==='unknown'?1:objectiveLevel==='approximate'?2:0;
-  if(cost&&c.status==='available'&&!campaign.activeContractId){
+  if(cost&&c.status==='available'&&!responseIsQueued(c)&&!campaign.activeContractId){
    const recon=button((isDispatchPilot(campaign)?(objectiveLevel==='unknown'?'NARROW SEARCH AREA':'CONFIRM OBJECTIVE ROOM'):'RECON + '+(objectiveLevel==='unknown'?
     'APPROXIMATE AREA':'CONFIRMED ROOM'))+' · '+cost+' INTEL',
     ()=>{this.selectedCaseId=c.id;this.handlers.reconContract(c.id);});
@@ -3405,7 +3405,7 @@ export class CampaignScreen{
    threatFact.append(node('span','','Threat intelligence'),node('strong','',({low:'LIMITED',medium:'PARTIAL',high:'DETAILED'} as const)[threatLevel]));
    threatControls.append(threatFact);
   }else intelControls.append(node('p','campaign-note','THREAT INTEL · '+threatLevel.toUpperCase()));
-  if(threatLevel!=='high'&&c.status==='available'&&!campaign.activeContractId&&this.handlers.researchThreat){
+  if(threatLevel!=='high'&&c.status==='available'&&!responseIsQueued(c)&&!campaign.activeContractId&&this.handlers.researchThreat){
    const cost=threatLevel==='low'?1:2;
    const research=button((isDispatchPilot(campaign)?'RESEARCH '+(threatLevel==='low'?'AFFILIATION':'EXPERIENCE & EQUIPMENT'):'RESEARCH + '+(threatLevel==='low'?'AFFILIATION':'EXPERIENCE & EQUIPMENT'))+' · '+cost+' INTEL',
     ()=>{this.selectedCaseId=c.id;this.handlers.researchThreat?.(c.id);});
@@ -3695,7 +3695,7 @@ export class CampaignScreen{
    }
   });
   actions.append(cancel,deploy);
-  if(dispatch&&!campaign.activeContractId&&contract.status==='available'){
+  if(dispatch&&!campaign.activeContractId&&contract.status==='available'&&!responseIsQueued(contract)){
    const schedule=node('details','campaign-response-actions');schedule.append(node('summary','','RESPONSE OPTIONS'));
    const controls=node('div','campaign-preflight-fix-actions');
    if(responseIsDeferred(contract,campaign.day)&&this.handlers.recallResponse)controls.append(button('RECALL FOR TODAY',()=>{dismiss();if(career)this.refreshBriefing={campaignId:campaign.id,contractId:contract.id,returnLabel};this.handlers.recallResponse?.(contract.id);this.refreshBriefing=null;}));

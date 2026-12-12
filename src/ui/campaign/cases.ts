@@ -24,8 +24,9 @@ function appendBatches<T>(body:HTMLElement,items:readonly T[],render:(item:T)=>H
 export function createCareerCases(c:CampaignState,a:CareerCaseActions){
  const root=node('section','campaign-section cxr-cases');
  const head=node('div','cxr-cases-heading');
- const open=calendarProjection(c).open;
- head.append(node('h2','','Cases'),node('small','',open.length+' open · Day '+c.day));root.append(head);
+ const calendar=calendarProjection(c),open=calendar.open;
+ head.append(node('h2','','Cases'),node('small','',open.length+' assigned · Day '+c.day));root.append(head);
+ if(calendar.queued.length)root.append(node('p','campaign-note',calendar.queued.length+' pending lead(s) · activated as assignment slots open; no deadline running.'));
  const priorityCount=filterCareerCases(c,'urgent').length;
  const overview=node('div','cxr-case-overview');
  overview.append(node('span','',priorityCount+' priority'),node('span','',open.filter(k=>k.deadline===c.day).length+' due today'),node('span','',campaignIntelBalance(c)+' evidence'));

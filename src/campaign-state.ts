@@ -3,7 +3,7 @@ import {CAREER_CASE_BANDS,careerCaseBandForSuccess} from './dispatch-career-case
 import {careerOfferBand,shapeIndependentCareerOffer,withCareerCaseBand} from './dispatch-career-case-policy.ts';
 import {careerEquipmentAllowed,careerFieldAllowed,validCareerEquipmentInventory} from './dispatch-career-equipment.ts';
 import {applyCareerMilestoneGrants,validCareerGrantReceipt,type CareerGrant} from './dispatch-career-grants.ts';
-import {contextualResponseWindow,validResponseSchedule,validResponseCalendar,responseIsActionable,expireDispatchResponses,type ResponseCalendarEvent} from './dispatch-response-calendar.ts';
+import {contextualResponseWindow,validResponseSchedule,validResponseCalendar,responseIsActionable,responseIsQueued,reconcileDispatchCaseBoard,expireDispatchResponses,type ResponseCalendarEvent} from './dispatch-response-calendar.ts';
 import {canDeployPersonnel,validPersonnelAftercare,updatedAftercare,advancePersonnelRecovery,dutyTransitionEvents,followUpAvailable,rosterCapacity,campaignDeploymentCapacity,progressionRecruitCost,type PersonnelAftercare} from './campaign-personnel-readiness.ts';
 import {settleGearExchange,validGearEconomy,type CampaignGearEconomy} from './campaign-gear-economy.ts';
 import {issueDispatchPatrolOperator} from './dispatch-patrol-kit.ts';
@@ -137,6 +137,8 @@ export type Contract={
  /** Optional scheduling classification for new Dispatch arrivals only. */
  responseTiming?:'immediate'|'urgent'|'planned';
  offeredDay?:number;deferredUntil?:number;acceptedDay?:number;
+ /** Unassigned lead: response window starts when assigned. */
+ dispatchQueueDays?:number;
  responseClosure?:'transferred'|'missed';rescheduled?:true;
  /** Explicit mission to physically recover a named missing veteran. */
  recoveryOperatorId?:string;
@@ -281,7 +283,7 @@ export function campaignSquadPresent(c:Pick<CampaignState,'operators'|'squadIds'
 }
 export function reconContract(c:CampaignState,id:string):CampaignState{
  const job=c.contracts.find(k=>k.id===id);
- if(!job||job.status!=='available'||c.activeContractId)return c;
+ if(!job||job.status!=='available'||responseIsQueued(job)||c.activeContractId)return c;
  const level=contractObjectiveIntel(job);
  if(level==='confirmed')return c;
  const cost=level==='unknown'?1:2;
@@ -293,7 +295,7 @@ export function reconContract(c:CampaignState,id:string):CampaignState{
 export const contractThreatIntel=(job:Contract):ReportQuality=>job.threatIntel??'low';
 export function researchContractThreat(c:CampaignState,id:string):CampaignState{
  const job=c.contracts.find(k=>k.id===id);
- if(!job||job.status!=='available'||c.activeContractId)return c;
+ if(!job||job.status!=='available'||responseIsQueued(job)||c.activeContractId)return c;
  const level=contractThreatIntel(job);
  if(level==='high')return c;
  const cost=level==='low'?1:2;
@@ -347,10 +349,10 @@ export function createContracts(seed:number,day:number,existing:readonly Contrac
  const offers:Contract[]=[...active];
  const needsIndependent=dispatch&&existing.some(k=>k.graph);
  const needsRoutine=!!career?.dispatchCareerProfile;
- const hasRoutine=()=>offers.some(k=>k.dispatchCase?.careerBand===0&&k.status==='available'&&k.deadline>day&&(k.responseTiming??'planned')==='planned');
- for(let i=0;i<20&&(offers.filter(c=>c.status==='available').length<3||
-  (needsIndependent&&!offers.some(k=>!k.graph&&!k.followUpOf&&k.status==='available'&&k.deadline>=day))||
-   (needsRoutine&&!hasRoutine()));i++){
+ const hasRoutine=()=>offers.some(k=>k.dispatchCase?.careerBand===0&&k.status==='available'&&(responseIsQueued(k)?k.dispatchQueueDays!>0:k.deadline>day)&&(k.responseTiming??'planned')==='planned');
+ const countOpen=()=>offers.filter(k=>k.status==='available').length;
+ for(let i=0;i<20&&(needsRoutine?(countOpen()<2||!hasRoutine()):
+  (countOpen()<3||(needsIndependent&&!offers.some(k=>!k.graph&&!k.followUpOf&&k.status==='available'&&k.deadline>=day))));i++){
   const s=hash(seed^Math.imul(day+i,0x9e3779b9))||1;
   const id='ct-'+day+'-'+i+'-'+s.toString(16);
   if(offers.some(c=>c.id===id))continue;
@@ -599,7 +601,9 @@ export function readCampaign(raw:string|null):CampaignState|null{
   if(wedges===null||cuffs===null||smoke===null||frag===null||chargeStock===null||markerStock===null)return null;
   if(c.dispatchCareerProfile&&!validCareerEquipmentInventory({...c,operators}))return null;
   if(c.history.some(report=>report.narrativeSnapshot!==undefined&&(parsedRules?.template!=='dispatch'||!validDispatchNarrativeSnapshot(report.narrativeSnapshot,report.contractId))))return null;
-  const contracts=parsedRules?.template==='dispatch'?c.contracts.map(k=>k.status==='available'?retainDispatchNarrative(k):k):c.contracts;
+  if(c.contracts.some(k=>responseIsQueued(k))&&!c.dispatchCareerProfile)return null;
+   const normalizedBoard=reconcileDispatchCaseBoard(c);
+   const contracts=parsedRules?.template==='dispatch'?normalizedBoard.contracts.map(k=>k.status==='available'?retainDispatchNarrative(k):k):c.contracts;
   return reconcileCampaignWeaponOwnership({...c,contracts,squadIds:chosen,operators,inventory:{
       serializedWeapons:(c.inventory as {serializedWeapons?:unknown})?.serializedWeapons as SerializedWeapon[]|undefined,
        ...(c.inventory?.catalogVersion===1?{catalogVersion:1 as const}:{}),
@@ -855,7 +859,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
  const calendar=expireDispatchResponses({...c,...(departmentCycle?{dispatchDepartment:departmentCycle.state}:{})},day);
  let contracts:Contract[]=calendar.contracts.map(k=>k.id===r.contractId?
   {...k,status:r.outcome==='success'?'completed' as const:'failed' as const}:
-  k.status==='available'&&k.deadline<day?{...k,status:'expired' as const}:k);
+  k.status==='available'&&!responseIsQueued(k)&&k.deadline<day?{...k,status:'expired' as const}:k);
  const pressure={...c.regionalPressure};
  pressure[contract.region]=Math.max(-3,Math.min(3,
   (pressure[contract.region]??0)+(c.rules?.template==='dispatch'&&(r.handoverUnresolvedThreats??0)>0?1:r.outcome==='success'?-1:1)));
@@ -967,7 +971,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   appliedResults:[...c.appliedResults,r.id].slice(-500),
   contracts:refreshDispatchInvestigations({...calendar,operators:settledOperators},createContracts(c.seed,day,contracts,pressure,
     c.rules?.template==='dispatch',{...calendar,operators:settledOperators}),day).map(k=>c.rules?.template==='dispatch'&&k.status==='available'?retainDispatchNarrative(k):k)};
- return restoreDispatchReadiness(applyCareerMilestoneGrants(r.primaryReceipts||recoveredStock.additions.length?projectCatalogInventory(settled):settled,progression));
+ return reconcileDispatchCaseBoard(restoreDispatchReadiness(applyCareerMilestoneGrants(r.primaryReceipts||recoveredStock.additions.length?projectCatalogInventory(settled):settled,progression)));
 }
 
 /** Department covers standard issue and workshop service; no changes to
@@ -1026,7 +1030,7 @@ export function standDownCampaignDay(c:CampaignState):CampaignState{
  const day=c.day+1;
  const operators=c.operators.map(advancePersonnelRecovery);
  const calendar=expireDispatchResponses(c,day);
- return {...calendar,day,operators,journal:[...c.journal,...dutyTransitionEvents(c,operators,day,'recovery-day-'+day)].slice(-1000),contracts:refreshDispatchInvestigations({...calendar,operators},createContracts(c.seed,day,calendar.contracts,c.regionalPressure,true,{...calendar,operators}),day)};
+ return reconcileDispatchCaseBoard({...calendar,day,operators,journal:[...c.journal,...dutyTransitionEvents(c,operators,day,'recovery-day-'+day)].slice(-1000),contracts:refreshDispatchInvestigations({...calendar,operators},createContracts(c.seed,day,calendar.contracts,c.regionalPressure,true,{...calendar,operators}),day)});
 }
 /** Bounded recovery-only skip: every elapsed day runs the original calendar,
  * recovery, investigation and offer logic. No synthetic response or reward. */
@@ -1038,7 +1042,7 @@ export function quoteCareerRecoveryBreak(c:CampaignState,maxDays=7){
  const limit=Math.max(0,Math.min(7,Math.floor(Number.isFinite(maxDays)?maxDays:0)));
  let missed=0;
  while(days<limit&&!available(result)){
-  const count=result.contracts.filter(k=>k.status==='available'&&k.deadline<result.day+1).length;
+  const count=result.contracts.filter(k=>k.status==='available'&&!responseIsQueued(k)&&k.deadline<result.day+1).length;
   const next=standDownCampaignDay(result);if(next===result)break;
   result=next;days++;missed+=count;
  }

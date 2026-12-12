@@ -1,3 +1,4 @@
+import {responseIsQueued} from '../../dispatch-response-calendar.ts';
 import {campaignIntelBalance,contractObjectiveIntel,contractThreatIntel,reconContract,researchContractThreat,type CampaignState,type Contract} from '../../campaign-state.ts';
 import {campaignIncidentView} from '../../dispatch-incident-view.ts';
 import {uiNode as node,uiButton as button} from '../dom-elements.ts';
@@ -13,13 +14,13 @@ export function createCaseIntelligence(c:CampaignState,k:Contract,a:{recon:()=>v
   fact.append(node('span','',label),node('strong','',value));section.append(fact);root.append(section);return section;
  };
  const o=group('Objective location',objective.toUpperCase(),objective);
- if(objective!=='confirmed'&&k.status==='available'&&!c.activeContractId){
+ if(objective!=='confirmed'&&k.status==='available'&&!responseIsQueued(k)&&!c.activeContractId){
   const cost=objective==='unknown'?1:2;
   const b=button((objective==='unknown'?'Narrow search area':'Confirm objective room')+' · '+cost+' intel',a.recon);
   b.disabled=reconContract(c,k.id)===c;b.setAttribute('aria-label','Improve objective intelligence for '+title+' · '+cost+' intel');o.append(b);
  }
  const t=group('Threat report',({low:'LIMITED',medium:'PARTIAL',high:'DETAILED'} as const)[threat],threat==='high'?'detailed':threat==='medium'?'approximate':'unknown');
- if(threat!=='high'&&k.status==='available'&&!c.activeContractId&&a.research){
+ if(threat!=='high'&&k.status==='available'&&!responseIsQueued(k)&&!c.activeContractId&&a.research){
   const cost=threat==='low'?1:2;
   const b=button('Research report · '+cost+' intel',a.research);
   b.disabled=researchContractThreat(c,k.id)===c;b.setAttribute('aria-label','Research threat intelligence for '+title+' · '+cost+' intel');t.append(b);

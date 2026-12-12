@@ -1,3 +1,4 @@
+import {reconcileDispatchCaseBoard} from './dispatch-response-calendar.ts';
 import {enableCampaignGearEconomy} from './campaign-gear-economy.ts';
 import {DISPATCH_PATROL_PROFILE} from './dispatch-career-profile.ts';
 /** D3/D4 narrow pilot: the one authored 2015 SWAT appearance.
@@ -51,7 +52,7 @@ export function newDispatchPilotCampaign(seed:number,draft?:DispatchCampaignDraf
 export function prepareDispatchOpening(campaign:CampaignState):CampaignState{
  if(campaign.rules?.template!=='dispatch'||campaign.dispatchSetup?.preset!=='career'||
     campaign.day!==1||campaign.history.length||campaign.activeContractId)return campaign;
- return graphOpeningOffers(campaign);
+ return reconcileDispatchCaseBoard(graphOpeningOffers(campaign));
 }
 
 /** Explicit saved patrol profile. Legacy creator calls remain compatible. */
