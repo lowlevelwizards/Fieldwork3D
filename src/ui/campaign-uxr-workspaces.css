@@ -1570,3 +1570,56 @@
 .cxr-case-card[data-priority=scheduled] .cxr-case-timing{color:var(--cx-muted)}
 .cxr-case-card .cxr-case-card-bottom>strong{color:var(--cx-heading);font-weight:650}
 .cxr-case-card .cxr-case-story{margin:1px 0 4px}
+
+/* AB1: bounded assignment board. Ordinary metadata and archive routes stay quiet. */
+.campaign-release-c .cxr-cases{gap:7px}
+.cxr-cases-heading{min-height:24px;margin:0;padding:0 2px;font-size:13px}
+.cxr-cases-heading small:empty{display:none}
+.campaign-release-c .cxr-case-list>.cxr-case-card{padding:9px 11px;gap:4px;min-height:0}
+.cxr-case-card-bottom{padding-top:4px;flex-wrap:nowrap}
+.cxr-case-card-bottom>strong{min-width:0}
+.cxr-case-chevron{flex:none;line-height:1}
+.cxr-case-exception{color:var(--cx-attention)}
+.cxr-case-secondary{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:start}
+.cxr-case-secondary>.campaign-focused-entry{flex:1 1 130px;margin:0;padding:0;border:0;background:transparent;min-width:0}
+.cxr-case-secondary>.campaign-focused-entry>summary{font-size:12px;min-height:44px;padding:6px 2px}
+
+/* AB2–3: career-only layout; explicit section ownership, no generic DOM relocation. */
+.cxr-briefing .campaign-preflight-body{gap:9px;padding-block:8px;align-content:start}
+.cxr-briefing .campaign-preflight-header{padding-block:8px}
+.cxr-briefing .campaign-preflight-header h2{margin:2px 0;font-size:clamp(23px,5vw,32px);line-height:1.1}
+.cxr-briefing .cxr-briefing-facts{display:grid;gap:4px;min-width:0}
+.cxr-briefing .cxr-briefing-facts .campaign-briefing-site{margin:0;font-size:12px;text-transform:none}
+.cxr-briefing .cxr-briefing-terms{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 12px;font-size:12px;color:var(--cx-muted)}
+.cxr-briefing .cxr-briefing-terms strong[data-urgent=true],.cxr-briefing-deadline{color:var(--cx-attention)}
+.cxr-briefing .campaign-preflight-primary{display:grid;gap:7px;margin:0}
+.cxr-briefing .campaign-preflight-primary .campaign-preflight-field{margin:0;padding:0;gap:3px}
+.cxr-briefing .campaign-preflight-primary .campaign-preflight-field[data-briefing-role=objective]{padding:9px 11px}
+.cxr-briefing .campaign-preflight-field>p{margin:0;line-height:1.32}
+.cxr-briefing .campaign-preflight-field>span{font-size:11px;line-height:1.2}
+.cxr-briefing .campaign-preflight-extra,.cxr-briefing .campaign-response-actions{margin:0;padding:0;min-width:0}
+.cxr-briefing .campaign-preflight-extra>summary,.cxr-briefing .campaign-response-actions>summary{min-height:44px;font-size:13px;padding:6px 0}
+.cxr-briefing .cxr-briefing-team{display:grid;gap:5px;min-width:0}
+.cxr-briefing .cxr-briefing-team-heading{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;font-size:12px}
+.cxr-briefing .cxr-briefing-team-heading h3{margin:0;font-size:15px}
+.cxr-briefing .cxr-briefing-team-heading span{flex:1;color:var(--cx-muted)}
+.cxr-briefing .cxr-briefing-team-heading button,.cxr-briefing .cxr-briefing-kit button{min-height:44px;padding:5px 10px;margin:0;font-size:12px}
+.cxr-briefing .campaign-preflight-roster{display:grid;grid-template-columns:repeat(var(--ab-team-columns,2),minmax(0,1fr));gap:6px;margin:0;padding:0}
+.cxr-briefing .campaign-preflight-roster>.campaign-note{grid-column:1/-1;margin:0}
+.cxr-briefing button.campaign-preflight-member{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;align-content:center;gap:3px;min-width:0;min-height:90px;margin:0;padding:6px;border:1px solid var(--cx-line);text-align:center}
+.cxr-briefing .campaign-preflight-avatar{height:64px;max-height:64px;width:100%;max-width:96px}
+.cxr-briefing .campaign-preflight-member>span{font-size:11px;text-align:center}
+.cxr-briefing .cxr-briefing-kit{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center;padding:6px 0;border-top:1px solid var(--cx-line);font-size:13px}
+.cxr-briefing .cxr-briefing-kit small{grid-column:1;grid-row:2;margin:0}
+.cxr-briefing .cxr-briefing-kit button{grid-column:2;grid-row:1/3}
+.cxr-briefing .campaign-preflight-warning{margin:0;padding:8px 10px;font-size:12px;border-color:var(--cx-attention)}
+.cxr-briefing .campaign-preflight-warning[data-severity=blocker]{border-color:#db8c7c}
+.cxr-briefing .campaign-preflight-warning p{margin:3px 0;line-height:1.32}
+.cxr-briefing .campaign-preflight-warning .campaign-preflight-fix-actions:empty{display:none}
+.cxr-briefing .cxr-briefing-commit{grid-column:1/-1;text-align:center;color:var(--cx-muted);font-size:11px}
+.cxr-briefing .cxr-briefing-deadline{font-size:12px;margin:0}
+@media(max-width:480px){.cxr-briefing .campaign-preflight-roster{grid-template-columns:repeat(min(var(--ab-team-columns,2),2),minmax(0,1fr))}}
+
+.cxr-briefing .cxr-opening-readiness .campaign-preflight-fix-actions{grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.cxr-briefing .cxr-opening-readiness select{display:block;min-height:44px;max-width:100%;margin-top:4px;background:var(--fw-panel);color:var(--cx-heading);border:1px solid var(--cx-line);border-radius:5px;padding:6px}
+.cxr-briefing .cxr-opening-readiness>.campaign-note{margin:5px 0}

@@ -25,8 +25,8 @@ export function createCareerWorkspace(c:CampaignState,a:Actions){
  const department=()=>{
   const p=projectDepartmentRecord(c),d=p.department,pane=node('div','campaign-career-department-pane');
   const standing=node('section','cxr-department-standing');
-  standing.append(node('h2','','Department standing'),node('strong','cxr-standing-value',c.dispatchAuthorizations?careerTrustLabel(c.dispatchAuthorizations,d.standing):d.standing+'/100'),node('small','campaign-note',c.dispatchAuthorizations?'Current operational confidence':p.tier));
-  const bar=node('progress','');bar.max=100;bar.value=d.standing;bar.setAttribute('aria-label','Department standing');if(!c.dispatchAuthorizations)standing.append(bar);
+  standing.append(node('h2','','Department standing'),node('strong','cxr-standing-value',c.dispatchAuthorizations?careerTrustLabel(c.dispatchAuthorizations,d.standing):p.tier),node('small','campaign-note',c.dispatchAuthorizations?'Current operational confidence':'Legacy career · new authorizations begin after a reviewed response'));
+  const bar=node('progress','');bar.max=100;bar.value=d.standing;bar.setAttribute('aria-label','Department standing');if(!c.dispatchCareerProfile)standing.append(bar);
   if(p.latest)standing.append(node('p','campaign-note',(p.latest.standingDelta>0?'+':'')+p.latest.standingDelta+' last response · '+p.latest.operatingSupport+' CR support'));
   standing.append(node('p','campaign-note','Operational standing is not a legal finding. Unreviewed responses do not establish absence of harm.'));pane.append(standing);
   const metrics=node('div','cxr-career-metrics');
