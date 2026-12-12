@@ -1,3 +1,4 @@
+import {firearmIdentity} from './breach-firearm-identity.ts';
 import {hasIssuedPrimary} from './equipment-loadouts.ts';
 import {refreshCarriedBurden} from './equipment-carried-burden.ts';
 import {shieldIsHeld} from './breach-shield-state.ts';
@@ -29,6 +30,7 @@ export function retrieveGroundedPrimary(s:Session,a:TeamActor):boolean{
  const item=ownGroundedPrimary(s,a);
  if(!item||!canRetrieveGroundedPrimary(s,a))return false;
  // Weapon identity and stored ammunition stay exactly as placed.
+ a.primaryFirearmId=item.physicalId??firearmIdentity(a,'primary');
  a.magazine=item.loadedRounds;a.reserve=item.reserveRounds;a.insertedMagazineId=item.magazineId;
  item.status='retrieved';a.groundedPrimaryId=null;a.primaryPlacement=undefined;
  refreshCarriedBurden(a);
@@ -55,7 +57,7 @@ export function prepareGroundedPrimary(s:Session,a:TeamActor,dt:number,deliberat
  const point=droppedWeaponPosition(s,a);
  if(!sessionWorldGeometry(s).passable(point,1.5)||
     !sweptBodyClear(a.p,point,s.doors,1.5,sessionWorldGeometry(s)))return false;
- const item:DroppedFirearm={id:s.nextEffectId++,ownerId:a.id,p:point,
+ const item:DroppedFirearm={id:s.nextEffectId++,ownerId:a.id,physicalId:firearmIdentity(a,'primary'),p:point,
   heading:a.heading,at:s.seconds,weapon:a.weapon,
   weaponConfiguration:a.weaponConfiguration?structuredClone(a.weaponConfiguration):undefined,
   loadedRounds:a.magazine,reserveRounds:a.reserve,magazineId:a.insertedMagazineId,
