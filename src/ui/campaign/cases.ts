@@ -5,7 +5,7 @@ import {campaignIncidentView} from '../../dispatch-incident-view.ts';
 import {uiNode as node,uiButton as button} from '../dom-elements.ts';
 import {focusCampaignDetail} from './focused-detail.ts';
 import {campaignNavIcon} from './section-switcher.ts';
-import {CASE_FILTERS,filterCareerCases,projectRevealedInvestigations,summarizeCareerCase,caseStatus} from './cases-summary.ts';
+import {filterCareerCases,projectRevealedInvestigations,summarizeCareerCase,caseStatus} from './cases-summary.ts';
 import {createDutyCalendar,type HeadquartersDetailActions} from './headquarters-details.ts';
 
 export type CareerCaseActions=Pick<HeadquartersDetailActions,'review'|'standDown'> & {
@@ -23,60 +23,42 @@ function appendBatches<T>(body:HTMLElement,items:readonly T[],render:(item:T)=>H
 }
 export function createCareerCases(c:CampaignState,a:CareerCaseActions){
  const root=node('section','campaign-section cxr-cases');
- const head=node('div','cxr-cases-heading');
  const calendar=calendarProjection(c),open=calendar.open;
- head.append(node('h2','','Cases'),node('small','',open.length+' assigned · Day '+c.day));root.append(head);
- if(calendar.queued.length)root.append(node('p','campaign-note',calendar.queued.length+' pending lead(s) · activated as assignment slots open; no deadline running.'));
- const priorityCount=filterCareerCases(c,'urgent').length;
- const overview=node('div','cxr-case-overview');
- overview.append(node('span','',priorityCount+' priority'),node('span','',open.filter(k=>k.deadline===c.day).length+' due today'),node('span','',campaignIntelBalance(c)+' evidence'));
- root.append(overview);
- if(c.dispatchCareerProfile&&open.length>1){const due=calendar.expiring.length;root.append(node('p','campaign-note',due?'Choose a response carefully: completing an assignment advances one day; '+due+' currently assigned window(s) close today.':'Choose between response urgency, linked evidence, risk and team readiness. Completing a response advances one duty day.'));}
+ const priorityCount=filterCareerCases(c,'urgent',open).length;
+ const head=node('div','cxr-cases-heading');
+ head.append(node('strong','',open.length+' '+(open.length===1?'assignment':'assignments')),node('small','',[priorityCount?priorityCount+' priority':'',calendar.expiring.length?calendar.expiring.length+' due today':''].filter(Boolean).join(' · ')));
+ root.append(head);
  const accepted=c.contracts.find(k=>k.id===c.activeContractId&&k.status==='accepted');
  if(accepted){
   const committed=node('section','cxr-case-committed');
   committed.append(node('small','','COMMITTED RESPONSE'),node('h3','',campaignIncidentView(c,accepted).title),node('p','campaign-note','Return to on-site planning for this assignment.'),button('Continue deployment',a.resume,'campaign-primary'));
   root.append(committed);
  }else{
-  const filters=node('div','campaign-catalog-filters');filters.dataset.layout='segments';filters.setAttribute('role','group');filters.setAttribute('aria-label','Filter assignments');
-  const summary=node('small','cxr-cases-count');summary.setAttribute('aria-live','polite');
   const board=node('div','cxr-case-list');
-  let selected=CASE_FILTERS.some(([id])=>id===a.filter)?a.filter:'all';
-  const draw=()=>{
-   const rows=filterCareerCases(c,selected);board.replaceChildren();
-   summary.textContent=rows.length+' of '+open.length+' assignments';
-   for(const b of filters.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.filter===selected));
-   for(const k of rows){
-    const p=summarizeCareerCase(c,k);
-    const card=button('',()=>a.review(k),'campaign-incident-card cxr-case-card');
-    card.dataset.caseId=k.id;card.dataset.priority=p.window.priority;card.dataset.urgent=String(p.urgent);card.dataset.selected=String(k.id===a.selected);
-    card.setAttribute('aria-label','Review assignment: '+p.title+' · '+p.location);
-    const top=node('span','cxr-case-card-top');
-    top.append(node('span','cxr-case-timing',p.timing+' · '+p.window.due),node('span','cxr-case-risk',p.risk));top.lastElementChild?.setAttribute('data-level',String(k.risk));
-    const title=node('strong','cxr-case-title',p.title);
-    const place=node('span','cxr-case-meta');place.append(campaignNavIcon('site'),node('span','',p.location+' · '+p.site+' · '+p.scale));
-    const environment=node('span','cxr-case-meta');environment.append(campaignNavIcon('environment'),node('span','',p.conditions));
-    const bottom=node('span','cxr-case-card-bottom');
-    bottom.append(node('strong','',p.objective),node('span','',(p.linked?'Linked · ':'')+p.reward+' CR'+(c.dispatchAuthorizations?' base':'')),node('span','cxr-case-chevron','›'));
-    card.append(top,title,node('span','cxr-case-story',p.lead),place,environment,bottom);
-    if(c.dispatchAuthorizations){const competing=calendar.expiring.filter(x=>x.id!==k.id).length;const why=p.window.priority==='emergency'?'Immediate response window':k.recoveryOperatorId?'Personnel recovery priority':p.linked?'Continues a revealed investigation':k.dispatchCase?.careerBand===0?'Routine patrol opportunity':'Independent assignment';card.append(node('small','campaign-note',why+' · '+calendar.assigned+' assigned / '+calendar.ready+' ready'+(competing?' · '+competing+' other window(s) close today':'')));}
-    if(p.window.deferred)card.append(node('small','campaign-note',p.window.window));board.append(card);
-   }
-   if(!rows.length){
-    const empty=node('div','cxr-case-empty');
-    empty.append(node('strong','',open.length?'No matching assignments':'No open assignments'),node('p','campaign-note',open.length?'Choose another filter to review available responses.':'Review scheduling or prepare your department.'));
-    if(open.length&&selected!=='all')empty.append(button('Show all assignments',()=>{selected='all';a.onFilter(selected);draw();}));
-    else if(!open.length)empty.append(button('Prepare team',a.team),button('Review supplies',a.supply));
-    board.append(empty);
-   }
-  };
-  for(const [id,label] of CASE_FILTERS){const b=button(label,()=>{selected=id;a.onFilter(id);draw();});b.dataset.filter=id;filters.append(b);}
-  root.append(filters,summary,board);draw();
+  for(const k of open){
+   const p=summarizeCareerCase(c,k);
+   const card=button('',()=>a.review(k),'campaign-incident-card cxr-case-card');
+   card.dataset.caseId=k.id;card.dataset.priority=p.window.priority;card.dataset.urgent=String(p.urgent);card.dataset.selected=String(k.id===a.selected);
+   card.setAttribute('aria-label','Review assignment: '+p.title+' · '+p.location+' · '+p.deadlineLabel);
+   const top=node('span','cxr-case-card-top');
+   top.append(node('span','cxr-case-timing',p.deadlineLabel),node('span','cxr-case-risk',p.risk));top.lastElementChild?.setAttribute('data-level',String(k.risk));
+   const place=node('span','cxr-case-meta');place.append(campaignNavIcon('site'),node('span','',p.site+' · '+p.location+' · '+p.scale));
+   const bottom=node('span','cxr-case-card-bottom');
+   bottom.append(node('strong','',p.objective),node('span','',(p.linked?'Linked · ':'')+p.reward+' CR'+(c.dispatchAuthorizations?' base':'')),node('span','cxr-case-chevron','›'));
+   card.append(top,node('strong','cxr-case-title',p.title),place);
+   if(p.exceptionalConditions){const environment=node('span','cxr-case-meta cxr-case-exception');environment.append(campaignNavIcon('environment'),node('span','',p.conditions));card.append(environment);}
+   if(k.recoveryOperatorId)card.append(node('small','cxr-case-exception','Personnel recovery'));
+   card.append(bottom);board.append(card);
+  }
+  if(!open.length){const empty=node('div','cxr-case-empty');empty.append(node('strong','','No open assignments'),node('p','campaign-note','Review scheduling or prepare your department.'),button('Prepare team',a.team),button('Review supplies',a.supply));board.append(empty);}
+  root.append(board);
  }
  const investigations=node('details','cxr-case-investigations');investigations.dataset.campaignDetail='case-investigations';
- investigations.append(node('summary','','Investigations & related responses'));
+ investigations.append(node('summary','','Investigations'+(calendar.queued.length?' · '+calendar.queued.length+' pending':'')));
  const route=focusCampaignDetail(investigations,'Investigations','page',body=>{
   const groups=projectRevealedInvestigations(c);
+  body.append(node('small','campaign-note',campaignIntelBalance(c)+' evidence available'));
+  if(calendar.queued.length){const pending=node('section','cxr-investigation-chain');pending.append(node('h3','','Pending leads'),node('p','campaign-note','Awaiting assignment capacity. No deadline is running.'));appendBatches(pending,calendar.queued,k=>{const p=summarizeCareerCase(c,k),row=node('div','cxr-investigation-node');row.append(node('strong','',p.title),node('small','campaign-note',p.objective+' · '+p.location),node('p','campaign-note',p.lead));return row;});body.append(pending);}
   if(!groups.length){body.append(node('p','campaign-note','No revealed links yet. Related responses appear here when campaign evidence or completed objectives reveal them.'));return;}
   appendBatches(body,groups,g=>{
    const chain=node('section','cxr-investigation-chain');
@@ -115,7 +97,6 @@ export function createCareerCases(c:CampaignState,a:CareerCaseActions){
    return row;
   },12);
  });
- root.append(archive);
- root.append(createDutyCalendar(c,{review:a.review,standDown:a.standDown,personnel:()=>a.team(),rewards:a.supply,record:a.record},true));
+ const secondary=node('div','cxr-case-secondary');secondary.append(createDutyCalendar(c,{review:a.review,standDown:a.standDown,personnel:()=>a.team(),rewards:a.supply,record:a.record},true,calendar),archive);root.append(secondary);
  return root;
 }

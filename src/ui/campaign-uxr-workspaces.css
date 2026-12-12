@@ -1570,3 +1570,16 @@
 .cxr-case-card[data-priority=scheduled] .cxr-case-timing{color:var(--cx-muted)}
 .cxr-case-card .cxr-case-card-bottom>strong{color:var(--cx-heading);font-weight:650}
 .cxr-case-card .cxr-case-story{margin:1px 0 4px}
+
+/* AB1: bounded assignment board. Ordinary metadata and archive routes stay quiet. */
+.campaign-release-c .cxr-cases{gap:7px}
+.cxr-cases-heading{min-height:24px;margin:0;padding:0 2px;font-size:13px}
+.cxr-cases-heading small:empty{display:none}
+.campaign-release-c .cxr-case-list>.cxr-case-card{padding:9px 11px;gap:4px;min-height:0}
+.cxr-case-card-bottom{padding-top:4px;flex-wrap:nowrap}
+.cxr-case-card-bottom>strong{min-width:0}
+.cxr-case-chevron{flex:none;line-height:1}
+.cxr-case-exception{color:var(--cx-attention)}
+.cxr-case-secondary{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:start}
+.cxr-case-secondary>.campaign-focused-entry{flex:1 1 130px;margin:0;padding:0;border:0;background:transparent;min-width:0}
+.cxr-case-secondary>.campaign-focused-entry>summary{font-size:12px;min-height:44px;padding:6px 2px}

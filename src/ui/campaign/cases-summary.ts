@@ -10,8 +10,8 @@ import {validRecoveredIntelReceipt} from '../../breach-optional-intel.ts';
 import {campaignEnemyContext} from '../../campaign-rules.ts';
 export const CASE_FILTERS=[['all','All'],['urgent','Priority'],['planned','Planned'],['related','Linked']] as const;
 export type CaseFilter=typeof CASE_FILTERS[number][0];
-export function filterCareerCases(c:CampaignState,filter:string){
- return calendarProjection(c).open.filter(k=>filter==='urgent'? !responseIsDeferred(k,c.day)&&(responseTiming(k)!=='planned'||k.deadline<=c.day+1):
+export function filterCareerCases(c:CampaignState,filter:string,open=calendarProjection(c).open){
+ return open.filter(k=>filter==='urgent'? !responseIsDeferred(k,c.day)&&(responseTiming(k)!=='planned'||k.deadline<=c.day+1):
   filter==='scheduled'?responseIsDeferred(k,c.day):filter==='planned'?responseIsDeferred(k,c.day)||responseTiming(k)==='planned'&&k.deadline>c.day+1:filter==='related'?!!k.followUpOf:true);
 }
 export function caseStatus(c:CampaignState,k:Contract){
@@ -23,9 +23,11 @@ export function summarizeCareerCase(c:CampaignState,k:Contract){
  const narrative=publicNarrativeFacts(k);
  const title=campaignIncidentView(c,k).title;
  const window=responseWindowView(k,c.day);
+ const environment=campaignEnvironment(k.seed,campaignEnemyContext('mission',c),k.dispatchCase?.careerBand,k.dispatchCase?.environmentPolicy);
  return {id:k.id,title,location:k.region,lead:narrative?.report.lead??k.description,
   site:narrative?.place.label??k.dispatchCase?.archetype.replace(/-/g,' ')??'Site',scale:k.scale,
-  conditions:operationEnvironmentLabel(campaignEnvironment(k.seed,campaignEnemyContext('mission',c),k.dispatchCase?.careerBand,k.dispatchCase?.environmentPolicy)),
+  conditions:operationEnvironmentLabel(environment),exceptionalConditions:environment.mode!=='day'||environment.power!=='supplied',
+  deadlineLabel:window.deferred?'Scheduled day '+k.deferredUntil:window.priority==='emergency'?'Emergency · today':window.days===0?'Due today':window.days===1?'Due tomorrow':window.days+' days left',
   risk:['','Low','Moderate','High'][k.risk]+' risk',status:caseStatus(c,k),
   timing:window.label,window,objective:({clear:'Secure site',rescue:'Recover person',capture:'Apprehend subject',intel:'Recover evidence',hold:'Hold position'} as const)[k.kind],
   deadline:k.deadline,reward:quoteIncidentFunding(c,k),linked:!!k.followUpOf,
