@@ -8,6 +8,7 @@ import {readSlingKind} from './breach-weapon-retention.ts';
 import {droppedWeaponPosition,type DroppedFirearm} from './breach-suspect-weapons.ts';
 import {sessionWorldGeometry} from './breach-world-context.ts';
 import {sweptBodyClear} from './breach-navigation.ts';
+export const GROUNDED_PRIMARY_REACH=30;
 export const hasGroundedPrimary=(a:Pick<TeamActor,'groundedPrimaryId'>)=>a.groundedPrimaryId!=null;
 export function usesUnslungPlacement(s:Session,a:TeamActor){
  return a.side==='blue'&&hasIssuedPrimary(a.equipment)&&!!a.weaponConfiguration&&
@@ -21,7 +22,7 @@ export function ownGroundedPrimary(s:Session,a:TeamActor):DroppedFirearm|undefin
 }
 export function canRetrieveGroundedPrimary(s:Session,a:TeamActor){
  const item=ownGroundedPrimary(s,a);
- return !!item&&a.health>0&&Math.hypot(a.p.x-item.p.x,a.p.y-item.p.y)<=30&&
+ return !!item&&a.health>0&&Math.hypot(a.p.x-item.p.x,a.p.y-item.p.y)<=GROUNDED_PRIMARY_REACH&&
   sweptBodyClear(a.p,item.p,s.doors,1.5,sessionWorldGeometry(s));
 }
 export function retrieveGroundedPrimary(s:Session,a:TeamActor):boolean{
