@@ -65,11 +65,14 @@ test('D14.8 successful prior response does not assert same suspect or premises',
 
 test('D14.7-8 UI keeps Dispatch summaries optional and existing accept boundary',()=>{
  const ui=readFileSync(new URL('../src/campaign-ui.ts',import.meta.url),'utf8');
- assert.match(ui,/dossier\.situation\.emphasis/);
- assert.match(ui,/RISK ASSESSMENT/);
+ assert.match(ui,/if\(dossier\)\{/);
+ assert.match(ui,/add\('OBJECTIVE',dossier\.objective,true\)/);
+ assert.match(ui,/\['RISK',\['','LOW','MODERATE','HIGH'\]\[contract\.risk\]\]/);
+ assert.match(ui,/\['DEADLINE',dispatch\?window\.label/);
  assert.match(ui,/OPERATION CLOSEOUT NOTES/);
  assert.match(ui,/const notes=node\('details','campaign-case-history'\)/);
  assert.match(ui,/REPORTED \/ UNCONFIRMED/);
  assert.match(ui,/RECORDED OUTCOME/);
- assert.match(ui,/this\.handlers\.chooseContract\(contract\.id\)/);
+ assert.match(ui,/this\.handlers\.chooseContract\(contract\.id,opening\)/);
+ assert.match(ui,/deploy\.disabled=.*!responseIsActionable\(contract,campaign\.day\)/);
 });
