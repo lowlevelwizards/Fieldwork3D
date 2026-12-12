@@ -93,7 +93,8 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
   if(n.kind==='interact'){
     if(n.interaction==='place-primary'){
       if(!near(a.p,n.p,7)){approach(a,n.p,dt,s,.65);return true;}
-      if(a.groundedPrimaryId!=null){clearCurrentOrderIssue(a);pop(a);return true;}
+      // A previously grounded primary is not proof of this authored action.
+      // Promote only the reachable exact item or report a real failure.
       a.actionTimer+=dt;
       if(prepareGroundedPrimary(s,a,dt,true)){
         notify(s,a.name+' PRIMARY PLACED');
