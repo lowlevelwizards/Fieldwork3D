@@ -31,7 +31,7 @@ test('D8.1: only versioned compatible Dispatch cases can load, old saves remain 
    k.id===job.id?{...k,dispatchCase:bad}:k)};
   assert.equal(readCampaign(JSON.stringify(forged)),null);
  }
- const old={...dispatch,contracts:dispatch.contracts.map(({dispatchCase,...contract})=>contract)};
+ const old={...dispatch,contracts:dispatch.contracts.map(({dispatchCase,narrative,...contract})=>contract)};
  assert.deepEqual(readCampaign(JSON.stringify(old)),old);
  const sandbox=newCampaign(821);
  assert.equal(sandbox.contracts.some(k=>k.dispatchCase),false);
