@@ -60,3 +60,16 @@ test('WH6 recorded shot attribution does not follow a subsequent equipment chang
  assert.equal(shot.ignitionEvidence.loadedBefore,8,'journal must detach from caller-owned evidence');
  recorder.capture(s);assert.equal(recorder.shots.length,1);
 });
+
+test('WH7 legacy explicit committed platform takes priority over later equipment',()=>{
+ const s=newSession(),a=team(s)[0];a.weapon='shotgun';
+ s.shots.push({id:1001,shooterId:a.id,targetId:null,weapon:'carbine',
+  start:{x:100,y:120},end:{x:180,y:120},age:0,firedAt:4.5,
+  hit:false,side:'blue',healthBefore:4,healthAfter:4,down:false});
+ const journal=new ReplayBallisticsRecorder();journal.capture(s);
+ const shot=journal.shots[0];
+ assert.equal(shot.weaponAtFire,'carbine');
+ assert.equal(shot.receiverAtFire,undefined);
+ assert.equal(shot.familyAtFire,undefined);
+ assert.equal(shot.nominalCaliberAtFire,undefined);
+});
