@@ -89,3 +89,17 @@ test('WH D after-action projection exposes detached historical game state only w
  ignitionEvidence.loadedBefore=99;
  assert.equal(historical.ignitionEvidence.loadedBefore,8);
 });
+
+test('WH E journal handles expired effect prefix and no-new-event frames without duplicate records',()=>{
+ const s=newSession(),a=team(s)[0],journal=new ReplayBallisticsRecorder();
+ const event=id=>({id,recordedAt:id/60,firedAt:id/60,shooterId:a.id,targetId:null,
+  weapon:a.weapon,start:{x:0,y:0},end:{x:1,y:1},age:0,hit:false,
+  side:'blue',healthBefore:4,healthAfter:4,down:false});
+ s.shots=[event(1),event(2),event(3)];journal.capture(s);
+ journal.capture(s);
+ s.shots=[event(3),event(4),event(5)];journal.capture(s);
+ s.shots=[];journal.capture(s);
+ s.shots=[event(7),event(8)];journal.capture(s);
+ assert.deepEqual(journal.shots.map(s=>s.id),[1,2,3,4,5,7,8]);
+ assert.deepEqual(journal.between(4/60,7/60).map(s=>s.id),[4,5,7]);
+});
