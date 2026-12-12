@@ -179,8 +179,22 @@ export function graphSourceNarrative(k:Contract,s:GraphSource,report?:CampaignRe
   'Following the completed objective, a related response has been authorized at';
  return record+': '+location+'. This is a reported lead, not confirmation of occupants or shared suspects.';
 }
-export function graphCaseCause(k:Contract):string|null{
- return k.graph?.sources.length?k.graph.sources.map(s=>graphSourceNarrative(k,s)).join(' '):null;
+export function graphCaseCause(k:Contract,campaign?:CampaignState|null):string|null{
+ if(!k.graph?.sources.length||!validDispatchGraphCase(k.graph,k))return null;
+ if(!campaign)return k.graph.sources.map(s=>graphSourceNarrative(k,s)).join(' ');
+ const byId=new Map(campaign.history.map(r=>[r.contractId,r]));
+ return k.graph.sources.map(s=>{
+  const report=byId.get(s.contractId);
+  if(!report)return 'A related response is recorded; its original supporting report is unavailable.';
+  if(s.trigger==='objective'){
+   return report.outcome==='success'&&report.objective?graphSourceNarrative(k,s,report):
+    'The supporting objective outcome is not verified.';
+  }
+  const receipt=report.recoveredEvidence?.find(r=>r.id===s.receiptId&&validRecoveredIntelReceipt(r)&&
+   (s.trigger==='records'?r.kind==='documents'||r.kind==='digital':r.kind==='communications'));
+  return receipt?graphSourceNarrative(k,s,report):
+   'A related lead is recorded; its supporting evidence receipt is unavailable.';
+ }).join(' ');
 }
 /** Only receipt IDs that actually unlocked a revealed edge are annotated.
  * Do not display uncollected or merely discovered items as story evidence. */
