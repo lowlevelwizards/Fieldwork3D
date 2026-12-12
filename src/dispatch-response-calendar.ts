@@ -158,11 +158,14 @@ export function reconcileDispatchCaseBoard(c:CampaignState):CampaignState{
  const choose=(k:Contract|undefined)=>{if(k)selected.add(k.id);};
  choose(ordinary.filter(k=>!!k.recoveryOperatorId).sort(order)[0]);
  choose(ordinary.filter(k=>k.dispatchCase?.careerBand===0&&responseTiming(k)==='planned'&&due(k)>day&&!k.recoveryOperatorId).sort(order)[0]);
- const ranked=ordinary.slice().sort((a,b)=>Number(!!b.recoveryOperatorId)-Number(!!a.recoveryOperatorId)||Number(responseTiming(b)==='urgent')-Number(responseTiming(a)==='urgent')||order(a,b));
+ const ranked=ordinary.slice().sort((a,b)=>Number(!!b.recoveryOperatorId)-Number(!!a.recoveryOperatorId)||Number(responseIsQueued(a))-Number(responseIsQueued(b))||Number(responseTiming(b)==='urgent')-Number(responseTiming(a)==='urgent')||order(a,b));
  for(const k of ranked)if(selected.size-Number(emergencies.length>0)<3)selected.add(k.id);
- if(!candidates.some(k=>selected.has(k.id)===responseIsQueued(k)))return c;
+ const overflow=c.dispatchAuthorizations?emergencies.slice(1):[];
+ const transferred=new Set(overflow.map(k=>k.id));
+ if(!overflow.length&&!candidates.some(k=>selected.has(k.id)===responseIsQueued(k)))return c;
  const projected=c.contracts.map(k=>{
   if(k.status!=='available'||(!responseIsQueued(k)&&k.deadline<day))return k;
+  if(transferred.has(k.id)){const {dispatchQueueDays:_,deferredUntil:__,...rest}=k;return {...rest,status:'expired' as const,responseClosure:'transferred' as const};}
   if(selected.has(k.id)){
    if(!responseIsQueued(k))return k;
    const {dispatchQueueDays:remaining,...rest}=k;
@@ -172,5 +175,7 @@ export function reconcileDispatchCaseBoard(c:CampaignState):CampaignState{
   const {deferredUntil:_,...rest}=k;
   return {...rest,dispatchQueueDays:Math.max(0,k.deadline-day)};
  });
- return {...c,contracts:[...projected.filter(k=>!responseIsQueued(k)),...projected.filter(responseIsQueued)]};
+ let next:CampaignState={...c,contracts:[...projected.filter(k=>!responseIsQueued(k)),...projected.filter(responseIsQueued)]};
+ for(const k of overflow)next=record(next,k,'transferred',day,0,'capacity');
+ return next;
 }

@@ -285,7 +285,9 @@ export function refreshDispatchInvestigations(c:CampaignState,contracts:Contract
  const roots=contracts.filter(k=>k.graph?.nodeId==='opening');
  const activeRoots=new Set(contracts.filter(k=>k.graph&&isOpen(k,day)).map(k=>k.graph!.rootId));
  if(activeRoots.size>=MAX_ACTIVE_INVESTIGATIONS)return contracts;
- if(c.dispatchCareerProfile&&contracts.filter(k=>k.status==='available'&&(responseIsQueued(k)||k.deadline>=day)).length>=3)return contracts;
+ const assigned=contracts.filter(k=>k.status==='available'&&!responseIsQueued(k)&&k.deadline>=day);
+ const saturated=assigned.length>=3;
+ if(c.dispatchCareerProfile&&!c.dispatchAuthorizations&&contracts.filter(k=>k.status==='available'&&(responseIsQueued(k)||k.deadline>=day)).length>=3)return contracts;
  // Periodic fresh incident; do not leave a career with no open investigations.
  // Settlement calls this once per day. A stable ID also makes retry harmless.
  const ready=c.operators.filter(o=>canDeployPersonnel(o)).length;
@@ -321,6 +323,7 @@ export function refreshDispatchInvestigations(c:CampaignState,contracts:Contract
  const band=careerOfferBand(c,seed);
  const spec=templateFor(template).opening;
  const policy=contextualResponseWindow({kind:spec.kind,seed,dispatchCase:{version:1,incidentId:spec.incidentId,archetype:spec.archetype,careerBand:band}},{emergencyAlreadyOpen:out.some(k=>k.status==='available'&&k.deadline>=day&&k.responseTiming==='immediate')});
+ if(c.dispatchAuthorizations&&saturated&&(policy.responseTiming!=='immediate'||assigned.some(k=>k.responseTiming==='immediate')))return contracts;
  const timing={kind:policy.responseTiming,days:policy.days};
  const base:Contract={id:rootId,seed,kind:'clear',scale:'small',region:'Verdigris City',
   title:'New investigation',description:'',risk:1,intel:'scouted',objectiveIntel:'approximate',

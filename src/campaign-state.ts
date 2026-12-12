@@ -356,7 +356,9 @@ export function createContracts(seed:number,day:number,existing:readonly Contrac
  const needsRoutine=!!career?.dispatchCareerProfile;
  const hasRoutine=()=>offers.some(k=>k.dispatchCase?.careerBand===0&&k.status==='available'&&(responseIsQueued(k)?k.dispatchQueueDays!>0:k.deadline>day)&&(k.responseTiming??'planned')==='planned');
  const countOpen=()=>offers.filter(k=>k.status==='available').length;
- for(let i=0;i<20&&(needsRoutine?(countOpen()<2||!hasRoutine()):
+ // Quiet duty days need not refill the board immediately. Routine work remains available.
+ const target=career?.dispatchAuthorizations&&hash(seed^Math.imul(day,0x45d9f3b))%4===0?1:2;
+ for(let i=0;i<20&&(needsRoutine?(countOpen()<target||!hasRoutine()):
   (countOpen()<3||(needsIndependent&&!offers.some(k=>!k.graph&&!k.followUpOf&&k.status==='available'&&k.deadline>=day))));i++){
   const s=hash(seed^Math.imul(day+i,0x9e3779b9))||1;
   const id='ct-'+day+'-'+i+'-'+s.toString(16);

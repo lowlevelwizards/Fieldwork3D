@@ -59,6 +59,7 @@ export function createCareerCases(c:CampaignState,a:CareerCaseActions){
     const bottom=node('span','cxr-case-card-bottom');
     bottom.append(node('strong','',p.objective),node('span','',(p.linked?'Linked · ':'')+p.reward+' CR'+(c.dispatchAuthorizations?' base':'')),node('span','cxr-case-chevron','›'));
     card.append(top,title,node('span','cxr-case-story',p.lead),place,environment,bottom);
+    if(c.dispatchAuthorizations){const competing=calendar.expiring.filter(x=>x.id!==k.id).length;const why=p.window.priority==='emergency'?'Immediate response window':k.recoveryOperatorId?'Personnel recovery priority':p.linked?'Continues a revealed investigation':k.dispatchCase?.careerBand===0?'Routine patrol opportunity':'Independent assignment';card.append(node('small','campaign-note',why+' · '+calendar.assigned+' assigned / '+calendar.ready+' ready'+(competing?' · '+competing+' other window(s) close today':'')));}
     if(p.window.deferred)card.append(node('small','campaign-note',p.window.window));board.append(card);
    }
    if(!rows.length){
