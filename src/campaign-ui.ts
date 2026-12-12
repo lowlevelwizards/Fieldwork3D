@@ -21,6 +21,7 @@ import {carriedEquipmentSummary} from './equipment-carried-burden.ts';
 import {quoteCampaignSupplyPurchase} from './campaign-state.ts';
 import type {SupplyOfferKey} from './equipment-supply-offers.ts';
 import {createEquipmentReadinessPanel} from './ui/equipment-readiness-panel.ts';
+import {equipmentReadiness} from './equipment-readiness.ts';
 import {rearCarrierMount} from './operator-equipment-assembly.ts';
 import {resolvedWardrobe} from './operator-wardrobe-data.ts';
 import {quoteUnifiedPreparation} from './equipment-unified-preparation.ts';
@@ -1152,7 +1153,7 @@ export class CampaignScreen{
 
   }
   supplyPanel.append(stock);
-   supplyPanel.append(createEquipmentReadinessPanel(c.squadIds.flatMap(id=>{const member=c.operators.find(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired');return member?[member]:[];}),{light:'unknown'},c.supplies.flash));
+   supplyPanel.append(createEquipmentReadinessPanel(c.squadIds.flatMap(id=>{const member=c.operators.find(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired');return member?[member]:[];}),{light:'unknown'},c.supplies.flash,this.handlers.carryMode));
   const squadReplenish=node('section','campaign-squad-refill');
   squadReplenish.append(node('h3','','SQUAD REFILL · LIVE HQ STOCK'));
   const refillSummary=node('p','campaign-squad-refill-summary',
@@ -3525,6 +3526,13 @@ export class CampaignScreen{
   roster.append(node('h3','',dispatch?'RESPONSE TEAM · '+campaign.squadIds.length+'/'+campaignDeploymentCapacity(campaign):'ASSIGNED OPERATORS'));
   const assigned=campaign.squadIds.map(id=>campaign.operators.find(o=>o.id===id))
    .filter((o):o is NonNullable<typeof o>=>!!o);
+  const ammoReadiness=equipmentReadiness(assigned,undefined,undefined,this.handlers.carryMode).rows;
+  const emptyIssue=ammoReadiness.flatMap(row=>{
+   const member=assigned.find(m=>m.id===row.id);
+   if(!member||!row.ammo)return [];
+   return (['primary','secondary'] as const).filter(key=>row.ammo![key].issued&&row.ammo![key].loaded+row.ammo![key].spare===0)
+    .map(key=>member.callsign+' · '+key.toUpperCase());
+  });
   const opening:OpeningReadinessSelection={team:contract.openingReadiness?.team,operators:{...contract.openingReadiness?.operators}};
   const recommended=recommendedOpeningReadiness(contract,dispatch,!!campaign.dispatchCareerProfile);
   const readySelect=(label:string,initial:OpeningReadiness|undefined,autoLabel:string,change:(mode:OpeningReadiness|undefined)=>void)=>{
@@ -3607,6 +3615,8 @@ export class CampaignScreen{
    if(prep.childElementCount)panel.append(prep);
   }
   const cautions:string[]=[];
+  if(emptyIssue.length)cautions.push('NO ISSUED AMMUNITION · '+emptyIssue.join(' / ')+'. Review supplies or intentionally deploy without rounds.');
+  if(ammoReadiness.some(row=>row.deploymentError))cautions.push('Some issued equipment cannot be staged. Review the carry layout.');
   if(dispatch){
    if(responseIsDeferred(contract,campaign.day))cautions.push('Scheduled for day '+contract.deferredUntil+'. Recall before deploying today.');
    if(responseTiming(contract)==='immediate')cautions.push('Emergency response · must be accepted today or transferred. Missing the window reduces department standing.');
@@ -3635,9 +3645,9 @@ export class CampaignScreen{
    const repairActions=node('div','campaign-preflight-fix-actions');
    const needsSquad=!campaignSquadPresent(campaign)||
      assigned.some(p=>personnelReadiness(p,dispatch)!=='fit');
-   const needsSupply=campaign.supplies.ammo<60||campaign.supplies.medical===0;
+   const needsSupply=campaign.supplies.ammo<60||campaign.supplies.medical===0||emptyIssue.length>0;
    if(!career&&needsSquad)repairActions.append(button('REVIEW SQUAD',()=>fix('personnel')));
-   if(!career&&needsSupply)repairActions.append(button('CHECK LOGISTICS',()=>fix('logistics')));
+   if(needsSupply&&(!career||emptyIssue.length>0))repairActions.append(button(emptyIssue.length?'REVIEW / ISSUE AMMUNITION':'CHECK LOGISTICS',()=>fix('logistics')));
    warnings.append(repairActions);
    // A warning must be seen before the full squad roster on a phone; retain
    // the existing squad details immediately afterwards for an informed choice.

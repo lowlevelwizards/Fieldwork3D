@@ -64,6 +64,8 @@ export type ReplayActorFrame=ActorFrame & {
  /** S5.2: recorded explicit weapon hand, optional for all legacy films. */
  secondarySwitch?:SecondarySwitchState;
  retentionTransition?:TeamActor['retentionTransition'];
+ /** Presentation retention override must not leak from a later replay frame. */
+ retentionHolstering?:boolean;
  shieldState?:TeamActor['shieldState'];
  /** Exact committed mobility; old films omit it. */
  loadMovementScale?:number;
@@ -72,6 +74,8 @@ export type ReplayActorFrame=ActorFrame & {
  primaryPlacement?:TeamActor['primaryPlacement'];
  /** S8.2: historical pistol magazine identity, rounds and handoff clock. */
  secondaryEquipment?:SecondaryEquipment;
+ /** WH1: historical loadout presence and static slots; mutable inventory has separate channels. */
+ equipmentBase?:Omit<NonNullable<TeamActor['equipment']>,'secondary'|'fieldInventory'>|null;
  secondaryReload?:SecondaryTimedReload|null;
  /** D15.7 exact down and fatality evidence; absent in legacy films. */
  downedAt?:number|null;deathAt?:number|null;lastDownById?:string|null;
@@ -205,7 +209,11 @@ export function snapshot(s:Session,seenGround?:string[],
     t:s.seconds,phase:s.phase,mission:s.mission,
     actors:s.operators.map(a=>{
       const prior=actorBefore?.get(a.id);
-      return {id:a.id,p:position(a.p),
+      const equipmentBase=a.equipment?(()=>{
+        const {secondary:_secondary,fieldInventory:_fieldInventory,...base}=a.equipment;
+        return reuseFrozenReplayValue(base,prior?.equipmentBase??undefined,()=>structuredClone(base));
+      })():null;
+      return {id:a.id,equipmentBase,p:position(a.p),
       plan:reuseFrozenReplayValue(a.plan,prior?.plan,()=>copyNodes(a.plan)),
       actionTimer:a.actionTimer,
       heading:a.heading,health:a.health,velocity:a.velocity,
@@ -224,6 +232,7 @@ export function snapshot(s:Session,seenGround?:string[],
       groundedPrimaryId:a.groundedPrimaryId??null,
        primaryPlacement:a.primaryPlacement?{...a.primaryPlacement}:undefined,
        retentionTransition:a.retentionTransition?{...a.retentionTransition}:undefined,
+       retentionHolstering:a.retentionHolstering===true,
        ...(a.shieldState?{shieldState:reuseFrozenReplayValue(a.shieldState,prior?.shieldState,()=>structuredClone(a.shieldState!))}:{}),
        secondarySwitch:a.secondarySwitch?{...a.secondarySwitch}:initialSecondarySwitch(),
       secondaryEquipment:a.equipment?.secondary?
@@ -566,8 +575,10 @@ export class MissionRecorder{
           {...a.retentionTransition,weight:mix(a.retentionTransition.weight,b.retentionTransition.weight,alpha)}:
           a.retentionTransition,
         secondarySwitch:{...(a.secondarySwitch??initialSecondarySwitch()),
-          fraction:mix(a.secondarySwitch?.fraction??0,
-            b.secondarySwitch?.fraction??0,alpha)},
+          fraction:a.secondaryIssued===b.secondaryIssued&&
+            a.secondaryEquipment?.weapon===b.secondaryEquipment?.weapon?
+            mix(a.secondarySwitch?.fraction??0,b.secondarySwitch?.fraction??0,alpha):
+            a.secondarySwitch?.fraction??0},
 
         recoil:mix(a.recoil,b.recoil,alpha),
         stability:mix(a.stability,b.stability,alpha),
@@ -629,12 +640,24 @@ export function applyReplayFrame(s:Session,f:ReplayFrame):void{
   s.phase='running';s.mission=f.mission;
   for(const copy of f.actors){
     const a=s.operators.find(actor=>actor.id===copy.id);
-    if(a)Object.assign(a,copy,{p:position(copy.p),
+    if(!a)continue;
+    // Modern frames are random-access even when the reconstructed actor has
+    // no manifest kit. Null explicitly records absence; undefined is legacy.
+    const equipmentBase=copy.equipmentBase===undefined?a.equipment:
+      copy.equipmentBase===null?undefined:structuredClone(copy.equipmentBase);
+    const equipment=equipmentBase?{...equipmentBase,
+      ...(copy.fieldInventory?{fieldInventory:{version:1 as const,
+        stacks:copy.fieldInventory.stacks.map(row=>({...row}))}}:{}),
+      ...(copy.secondaryIssued===false?{secondary:undefined}:
+        copy.secondaryEquipment?{secondary:readSecondaryEquipment(copy.secondaryEquipment,a.id)}:{})
+    }:undefined;
+    Object.assign(a,copy,{p:position(copy.p),
       // Archived films have no sidearm channel; neutralize stale future
       // state rather than leaking a selected pistol across seek.
       groundedPrimaryId:copy.groundedPrimaryId??null,
        primaryPlacement:copy.primaryPlacement?{...copy.primaryPlacement}:undefined,
        retentionTransition:copy.retentionTransition?{...copy.retentionTransition}:undefined,
+       retentionHolstering:copy.retentionHolstering===true,
        shieldState:readShieldState(copy.shieldState),
        ...(typeof copy.loadMovementScale==='number'&&Number.isFinite(copy.loadMovementScale)?{loadMovementScale:Math.max(.72,Math.min(1,copy.loadMovementScale))}:{}),
        secondarySwitch:copy.secondarySwitch?{...copy.secondarySwitch}:initialSecondarySwitch(),
@@ -642,15 +665,7 @@ export function applyReplayFrame(s:Session,f:ReplayFrame):void{
       secondaryReload:copy.secondaryReload?{...copy.secondaryReload}:null,
       // F2: rewind physically carried locations as well as the HUD counters.
       // Archived frames without this optional field keep their old kit.
-      ...(a.equipment&&(copy.fieldInventory||copy.secondaryEquipment||
-          copy.secondaryIssued===false)?{
-        equipment:{...a.equipment,
-          ...(copy.fieldInventory?{fieldInventory:{version:1 as const,
-            stacks:copy.fieldInventory.stacks.map(row=>({...row}))}}:{}),
-          ...(copy.secondaryIssued===false?{secondary:undefined}:
-            copy.secondaryEquipment?{
-              secondary:readSecondaryEquipment(copy.secondaryEquipment,a.id)}:{})
-        }}:{}),
+      equipment,
       // Absent in legacy L1.4 films; do not retain future device state on rewind.
       nvgDeployed:copy.nvgDeployed===true,
       lastCivilianContactAt:copy.lastCivilianContactAt??-100,
@@ -702,7 +717,7 @@ export function applyReplayFrame(s:Session,f:ReplayFrame):void{
       spareMagazines:copy.spareMagazines.map(m=>({...m})),
       medical:copy.medical?copyMedicalCondition(copy.medical):newMedicalCondition(),
       medicalSupplies:normalizedMedicalSupplies(copy.medicalSupplies,
-       kitMedicalSupplies(a.equipment)),
+       kitMedicalSupplies(equipment)),
       plan:copyNodes(copy.plan??[]),nav:[]});
   }
   // Rewind the real civilian state, not only the old rescue marker. No

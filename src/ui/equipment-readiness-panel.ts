@@ -1,8 +1,8 @@
-import {equipmentReadiness,type ReadinessMember,type ReadinessBrief} from '../equipment-readiness.ts';
+import {equipmentReadiness,type ReadinessMember,type ReadinessBrief,type AmmoReadiness} from '../equipment-readiness.ts';
 import './equipment-readiness-panel.css';
 import {uiNode as node} from './dom-elements.ts';
-export function createEquipmentReadinessPanel(members:readonly (ReadinessMember&{callsign?:string})[],brief?:ReadinessBrief,flashStock?:number){
- const q=equipmentReadiness(members,brief,flashStock);
+export function createEquipmentReadinessPanel(members:readonly (ReadinessMember&{callsign?:string})[],brief?:ReadinessBrief,flashStock?:number,carryMode?:'unified'){
+ const q=equipmentReadiness(members,brief,flashStock,carryMode);
  const root=node('section','fw-equipment-readiness');
  root.setAttribute('aria-label','Squad equipment readiness');root.dataset.utilityReadiness='true';
  root.append(node('h3','','EQUIPMENT READINESS'));
@@ -27,6 +27,15 @@ export function createEquipmentReadinessPanel(members:readonly (ReadinessMember&
    item.append(node('span','fw-readiness-dot',present?'●':'○'),node('span','',label));
    line.append(item);
   }
+  const ammo=node('div','fw-readiness-ammo');
+  const format=(label:string,value:AmmoReadiness)=>{
+   const item=node('span','fw-readiness-ammo-item',label+' '+(value.issued?value.loaded+' loaded / '+value.spare+' spare':'NOT ISSUED'));
+   item.dataset.ammoState=!value.issued?'absent':value.loaded+value.spare===0?'empty':value.loaded===0?'unloaded':'ready';
+   return item;
+  };
+  if(row.ammo)ammo.append(format('PRIMARY',row.ammo.primary),format('SECONDARY',row.ammo.secondary));
+  else ammo.append(node('span','campaign-note','STAGING UNAVAILABLE · '+(row.deploymentError??'Review equipment')));
+  line.append(ammo);
   matrix.append(line);
  }
  root.append(matrix);

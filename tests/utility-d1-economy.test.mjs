@@ -162,3 +162,16 @@ test('UT7 representative equipment choices have distinct burden and protection t
  assert.ok(shields[1].kg>shields[0].kg);
  assert.ok(shields[1].mobility<shields[0].mobility);
 });
+
+test('WH2 readiness reports empty issued ammunition and distinguishes absent primary',()=>{
+ const m=structuredClone(initialRoster().members[0]);
+ m.magazine=0;m.reserve=0;m.magazines=[];
+ const q=equipmentReadiness([m]);
+ assert.deepEqual(q.rows[0].ammo.primary,{issued:true,loaded:0,spare:0});
+ assert.ok(q.notes.some(n=>n.includes('no ammunition')));
+ const unissued={...m,loadout:initialEquipmentLoadout(null)};
+ const noPrimary=equipmentReadiness([unissued]);
+ assert.deepEqual(noPrimary.rows[0].ammo.primary,{issued:false,loaded:0,spare:0});
+ assert.ok(!noPrimary.notes.some(n=>n.includes('no ammunition')));
+ assert.equal(m.magazine,0);assert.equal(m.reserve,0);
+});

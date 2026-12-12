@@ -10,3 +10,7 @@
 .fw-readiness-dot{font-size:9px;color:#8fa497}
 .fw-readiness-fact[data-present="true"]{color:#d9ead3;background:#344e3d}
 .fw-readiness-fact[data-present="true"] .fw-readiness-dot{color:#b5d9a8}
+
+.fw-readiness-ammo{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:3px 8px;font-size:10px;line-height:1.3}
+.fw-readiness-ammo-item[data-ammo-state="empty"],.fw-readiness-ammo-item[data-ammo-state="unloaded"]{color:#ffc18a;font-weight:700}
+.fw-readiness-ammo-item[data-ammo-state="absent"]{opacity:.65}

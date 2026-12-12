@@ -112,3 +112,59 @@ test('S10 foundation: film stores sidearm state, interpolates draw, resets absen
  applyReplayFrame(s,legacy);
  assert.deepEqual(a.secondarySwitch,initialSecondarySwitch());
 });
+
+
+test('WH1: replay reconstructs issued sidearm even with no session equipment, then rewinds absence',()=>{
+ const s=newSession(),a=team(s)[0];
+ const kit=initialSecondaryEquipment(a.id,'glock-g19x');
+ a.equipment={...initialEquipmentLoadout(null),secondary:kit};
+ a.secondarySwitch={active:'secondary',desired:'secondary',fraction:1};
+ const armed=snapshot(s);
+ a.equipment=undefined;
+ a.secondarySwitch=initialSecondarySwitch();
+ s.seconds=.1;
+ const absent=snapshot(s);
+ applyReplayFrame(s,armed);
+ assert.equal(a.equipment.secondary.weapon,kit.weapon);
+ assert.equal(a.equipment.slots.primary,'primary-none');
+ assert.deepEqual(a.secondarySwitch,{active:'secondary',desired:'secondary',fraction:1});
+ assert.notEqual(a.equipment.secondary,armed.actors.find(x=>x.id===a.id).secondaryEquipment);
+ applyReplayFrame(s,absent);
+ assert.equal(a.equipment,undefined);
+ applyReplayFrame(s,armed);
+ assert.equal(a.equipment.secondary.weapon,kit.weapon);
+ assert.equal(a.equipment.slots.primary,'primary-none');
+});
+test('WH1: sidearm identity change does not interpolate the old weapon toward the next draw state',()=>{
+ const s=newSession(),a=team(s)[0];
+ a.equipment={...initialEquipmentLoadout(),secondary:initialSecondaryEquipment(a.id,'glock-g19x')};
+ a.secondarySwitch=initialSecondarySwitch();
+ const film=new MissionRecorder();
+ film.capture(s,true);
+ a.equipment={...a.equipment,secondary:initialSecondaryEquipment(a.id,'glock-g19-gen3')};
+ a.secondarySwitch={active:'secondary',desired:'secondary',fraction:1};
+ s.seconds=.1;
+ film.capture(s,true);
+ const middle=film.sample(.05).actors.find(x=>x.id===a.id);
+ assert.equal(middle.secondaryEquipment.weapon,'glock-g19x');
+ assert.equal(middle.secondarySwitch.fraction,0);
+ const next=film.sample(.1).actors.find(x=>x.id===a.id);
+ assert.equal(next.secondaryEquipment.weapon,'glock-g19-gen3');
+ assert.equal(next.secondarySwitch.fraction,1);
+});
+
+test('WH1 historical retention holstering cannot hide an earlier drawn pistol after seek',()=>{
+ const s=newSession(),a=team(s)[0];
+ a.equipment={...initialEquipmentLoadout(null),secondary:initialSecondaryEquipment(a.id,'glock-g19x')};
+ a.secondarySwitch={active:'secondary',desired:'secondary',fraction:1};
+ a.retentionHolstering=false;
+ const earlier=snapshot(s);
+ a.retentionHolstering=true;
+ s.seconds=.1;
+ const later=snapshot(s);
+ applyReplayFrame(s,later);
+ assert.equal(a.retentionHolstering,true);
+ applyReplayFrame(s,earlier);
+ assert.equal(a.retentionHolstering,false);
+ assert.equal(a.secondarySwitch.fraction,1);
+});

@@ -317,12 +317,15 @@ function sprite(a:TeamActor){
   }else{
     const pistol=(a.side==='blue'||a.suspectRearmedSecondary===true)&&
       a.secondarySwitch?.active==='secondary'&&
-      a.secondarySwitch.fraction>=1;
-    if(hasIssuedPrimary(a.equipment)||pistol)rect(firing?2:5,-2,
-      pistol?11:a.weapon==='smg'?13:a.weapon==='rifle'?23:
-        a.weapon==='shotgun'?20:18,
-      a.weapon==='shotgun'?5:4,'#1a2527');
-    rect(firing?17:20,-1,6,2,'#a2a9a1');
+      a.secondarySwitch.fraction>=1&&!!a.equipment?.secondary?.weapon&&!a.retentionHolstering;
+    const primary=hasIssuedPrimary(a.equipment)&&a.groundedPrimaryId==null&&!a.retentionHolstering&&
+      (a.secondarySwitch?.fraction??0)===0&&a.secondarySwitch?.active!=='holstered';
+    if(primary||pistol){
+      const length=pistol?11:a.weapon==='smg'?13:a.weapon==='rifle'?23:a.weapon==='shotgun'?20:18;
+      const start=firing?2:5;
+      rect(start,-2,length,!pistol&&a.weapon==='shotgun'?5:4,'#1a2527');
+      rect(start+length-2,-1,pistol?2:6,2,'#a2a9a1');
+    }
   }
   draw.restore();
   if(a.traversal){
