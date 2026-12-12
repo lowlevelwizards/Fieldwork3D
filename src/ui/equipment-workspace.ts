@@ -56,7 +56,10 @@ export function createEquipmentWorkspace(ports:WorkspacePorts={}){
   const generation=galleryGeneration;
   const current=()=>generation===galleryGeneration;
   gallery=createGallery({...options,...memoryFor(id),
-   renderModel:(slot,itemId)=>current()?options.renderModel(slot,itemId):null,
+   renderModel:(slot,itemId,valid)=>{
+    const active=()=>current()&&(valid?.()??true);
+    return active()?options.renderModel(slot,itemId,active):null;
+   },
    onEquip:(slot,itemId)=>{if(current())options.onEquip(slot,itemId);},
    onArsenal:()=>{if(current())options.onArsenal();},
    onAutoPack:options.onAutoPack?()=>{if(current())options.onAutoPack?.();}:undefined,

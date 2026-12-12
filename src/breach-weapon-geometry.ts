@@ -73,10 +73,12 @@ export function retentionSocketsForConfiguration(config:WeaponConfiguration,
  * dispose alone does not release when the preview is rebuilt repeatedly.
  */
 export function clearWeaponSilhouette(g:THREE.Group){
+ const geometries=new Set<THREE.BufferGeometry>();
  g.traverse(o=>{
   if(o instanceof THREE.InstancedMesh)o.dispose();
-  if(o instanceof THREE.Mesh)o.geometry.dispose();
+  if(o instanceof THREE.Mesh)geometries.add(o.geometry);
  });
+ for(const geometry of geometries)geometry.dispose();
  g.clear();
  g.userData.visibleStockContact=null;
  g.userData.rigidCompilation=null;

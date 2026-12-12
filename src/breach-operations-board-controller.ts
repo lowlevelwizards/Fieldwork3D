@@ -683,8 +683,8 @@ function renderOperationsBoard(){
   const gallery=equipmentWorkspace.mountGallery(member.id,{
    host:galleryHost,sources,kit:member.loadout,weaponConfiguration:member.weaponConfiguration,magazines:member.magazines,payload:memberCarriedPayload(member),
    locked:!editable,
-   renderModel:(slot,itemId)=>equipmentWorkspace.preview?.renderModelThumbnailAsync(
-    catalogOutfitterThumbnailTarget(member.loadout,member.weaponConfiguration,slot,itemId))??null,
+   renderModel:(slot,itemId,valid)=>equipmentWorkspace.preview?.renderModelThumbnailAsync(
+    catalogOutfitterThumbnailTarget(member.loadout,member.weaponConfiguration,slot,itemId),valid)??null,
    onEquip:(slot,itemId)=>{
     if(config.getSession().phase!=='planning'||config.isReplaying())return;
     const before=config.getRoster();

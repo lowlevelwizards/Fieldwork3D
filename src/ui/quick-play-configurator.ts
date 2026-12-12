@@ -387,8 +387,8 @@ export function createQuickPlayConfigurator(options:{
   const gallery=equipmentWorkspace.mountGallery(selected.id,{
    host:galleryHost,sources,kit:selected.loadout,weaponConfiguration:selected.weaponConfiguration,magazines:selected.magazines,payload:memberCarriedPayload(selected),
    locked:false,
-   renderModel:(slot,itemId)=>equipmentWorkspace.preview?.renderModelThumbnailAsync(
-    catalogOutfitterThumbnailTarget(selected.loadout,selected.weaponConfiguration,slot,itemId))??null,
+   renderModel:(slot,itemId,valid)=>equipmentWorkspace.preview?.renderModelThumbnailAsync(
+    catalogOutfitterThumbnailTarget(selected.loadout,selected.weaponConfiguration,slot,itemId),valid)??null,
    onEquip:(slot,itemId)=>{
     let changed=false;
     if(slot==='primary')

@@ -1,0 +1,142 @@
+name: CORE D Studio and Arsenal consolidation
+on:
+  pull_request:
+    branches: [main, refactor/core-c-simulation-scope]
+    paths:
+      - 'src/equipment-preview.ts'
+      - 'src/ui/equipment-workspace.ts'
+      - 'src/ui/campaign-outfitter-gallery.ts'
+      - 'src/campaign-ui.ts'
+      - 'src/ui/quick-play-configurator.ts'
+      - 'src/breach-operations-board-controller.ts'
+      - 'src/studio/**'
+      - 'src/arsenal/**'
+      - 'src/breach-weapon-geometry.ts'
+      - 'tests/core-d-*.test.mjs'
+      - 'tests/performance-p3-*.test.mjs'
+      - '.github/workflows/core-d-studio-arsenal.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: core-d-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  focused:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Exact new contracts, typecheck and build
+        run: |
+          node --experimental-strip-types --test tests/core-d-*.test.mjs tests/performance-p3-async-thumbnails.test.mjs tests/performance-p3-preview-hotpaths.test.mjs tests/r7-3-equipment-workspace.test.mjs tests/studio-thumbnail-cache.test.mjs tests/studio-operator-equipment.test.mjs tests/arsenal-h2-stock-position.test.mjs tests/arsenal-m30c5-factory-runtime-switching.test.mjs
+          npm run build
+      - name: Paired source census
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          candidate="$PWD"
+          base="$RUNNER_TEMP/core-d-static-base"
+          git worktree add --detach "$base" "$BASE_SHA"
+          trap 'git worktree remove --force "$base"' EXIT
+          cmp "$base/package-lock.json" package-lock.json
+          ln -s "$candidate/node_modules" "$base/node_modules"
+          mkdir -p artifacts/core-d
+          git rev-parse HEAD > artifacts/core-d/head-sha.txt
+          git -C "$base" rev-parse HEAD > artifacts/core-d/base-sha.txt
+          (cd "$base" && node scripts/verification/core-architecture-census.mjs "$candidate/artifacts/core-d/base-architecture.json")
+          node scripts/verification/core-architecture-census.mjs artifacts/core-d/candidate-architecture.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: core-d-static
+          path: artifacts/core-d/
+          if-no-files-found: warn
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        workload: [studio-unification, arsenal-navigation-e1, loadout-bench-r1]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - name: Exact-head and exact-base matched real browser workloads
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+          WORKLOAD: ${{ matrix.workload }}
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          set -euo pipefail
+          candidate="$PWD"
+          base="$RUNNER_TEMP/core-d-browser-base"
+          git worktree add --detach "$base" "$BASE_SHA"
+          trap 'git worktree remove --force "$base"' EXIT
+          cmp "$base/package-lock.json" package-lock.json
+          ln -s "$candidate/node_modules" "$base/node_modules"
+          out="$candidate/artifacts/core-d-browser"
+          mkdir -p "$out"
+          driver="scripts/smoke-$WORKLOAD.mjs"
+          cmp "$base/$driver" "$driver"
+          sha256sum "$driver" > "$out/workload-hash.txt"
+          git rev-parse HEAD > "$out/head-sha.txt"
+          git -C "$base" rev-parse HEAD > "$out/base-sha.txt"
+          b=0;c=0
+          (cd "$base" && node "$driver") > "$out/base.log" 2>&1 || b=$?
+          node "$driver" > "$out/candidate.log" 2>&1 || c=$?
+          printf '{"baseExit":%s,"candidateExit":%s}\n' "$b" "$c" > "$out/status.json"
+          if [ "$WORKLOAD" = studio-unification ]; then
+            if [ -d "$base/studio-unification-captures" ]; then cp -r "$base/studio-unification-captures" "$out/base-studio"; fi
+            if [ -d studio-unification-captures ]; then cp -r studio-unification-captures "$out/candidate-studio"; fi
+          fi
+          cat "$out/base.log" "$out/candidate.log"
+          # Fail closed when there is no valid real-browser candidate result.
+          # The base output documents inherited failures independently.
+          test "$c" -eq 0
+          if [ "$WORKLOAD" = studio-unification ] && [ "$b" -eq 0 ]; then
+            node --input-type=module <<'NODE'
+          import fs from 'node:fs';import assert from 'node:assert/strict';
+          const dir='artifacts/core-d-browser/';
+          const read=kind=>JSON.parse(fs.readFileSync(dir+kind+'-studio/metrics.json'));
+          const b=read('base'),c=read('candidate');
+          assert.deepEqual(c.map(x=>x.view),b.map(x=>x.view),'different browser cases');
+          const comparison=[];
+          for(const [i,row] of c.entries()){
+           const prior=b[i];
+           if(!prior.initial)continue;
+           for(const phase of ['initial','final']){
+            assert.ok(row[phase]&&Number.isFinite(row[phase].contexts)&&Number.isFinite(row[phase].lost));
+            assert.ok(row[phase].contexts<=prior[phase].contexts,row.view+' '+phase+' context growth');
+            assert.ok(row[phase].lost<=prior[phase].lost,row.view+' '+phase+' context loss growth');
+           }
+           comparison.push({view:row.view,before:{coldMs:prior.coldMs,warmMs:prior.warmMs,initial:prior.initial,final:prior.final},after:{coldMs:row.coldMs,warmMs:row.warmMs,initial:row.initial,final:row.final}});
+          }
+          assert.equal(comparison.length,3,'missing desktop/portrait/landscape evidence');
+          fs.writeFileSync(dir+'comparison.json',JSON.stringify(comparison,null,2)+'\n');
+          NODE
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: core-d-browser-${{ matrix.workload }}
+          path: artifacts/core-d-browser/
+          if-no-files-found: warn

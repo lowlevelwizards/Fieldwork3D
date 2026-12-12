@@ -10,7 +10,7 @@ import {WEAPON_ATTACHMENT_SLOTS,WEAPON_ATTACHMENTS,
  initialWeaponConfiguration,readWeaponConfiguration,weaponAttachmentAllowed,
  type WeaponAttachmentSlot,type WeaponConfiguration} from '../equipment-weapon-assemblies.ts';
 import {arsenalPlatformForReceiver,type ArsenalPlatformId} from './catalog.ts';
-import {readMountSelections,copyMountSelections,sameMountSelections,
+import {MOUNTABLE_SLOTS,readMountSelections,copyMountSelections,sameMountSelections,
  type MountSelections} from '../weapons/geometry/weapon-mount-selections.ts';
 
 export type ArsenalAccessorySlot=Exclude<WeaponAttachmentSlot,'stock'>;
@@ -29,6 +29,19 @@ export interface ArsenalRecipeV2{
  mountSelections?:MountSelections;
  /** Missing means fully deployed; never fold factory weapons implicitly. */
  stockPosition?:'folded'|'collapsed';
+}
+/** Complete visual identity in authored slot order. Source preset metadata
+ * never changes appearance. Folded/collapsed stock and explicit mount seats
+ * must produce distinct thumbnails; insertion order must not. */
+export function arsenalRecipeVisualKey(recipe:ArsenalRecipeV2):string{
+ return JSON.stringify([recipe.version,recipe.platformId,recipe.weapon,
+  FAMILY_PART_SLOTS.map(slot=>recipe.parts[slot]),
+  ARSENAL_ACCESSORY_SLOTS.map(slot=>recipe.accessories[slot]),
+  recipe.stockPosition??'deployed',
+  MOUNTABLE_SLOTS.map(slot=>{
+   const m=recipe.mountSelections?.[slot];
+   return m?[m.attachmentId,m.ownerPartId,m.surfaceId,m.face,m.standard,m.position]:null;
+  })]);
 }
 export const copyArsenalRecipe=(recipe:ArsenalRecipeV2):ArsenalRecipeV2=>({
  ...recipe,parts:{...recipe.parts},accessories:{...recipe.accessories},

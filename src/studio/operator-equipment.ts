@@ -653,7 +653,7 @@ export function createStudioOperatorEquipment(ports:StudioEquipmentPorts,
      return rows;
     },
     favorite:selected==='primary'?{read:itemId=>familyPreset(itemId)?weaponFavorites.has(itemId):undefined,toggle:itemId=>{if(disposed||token!==panelGeneration||!familyPreset(itemId))return;if(weaponFavorites.has(itemId))weaponFavorites.delete(itemId);else weaponFavorites.add(itemId);writeStudioWeaponFavorites(storage,weaponFavorites);if(weaponBrowseMemory.get(id)?.mode==='favorites'){workspace.retireGallery();gallery=null;showCategory();}}}:undefined,
-    renderModel:(slot,itemId)=>workspace.preview?.renderModelThumbnailAsync(current.thumbnailTarget(slot,itemId),()=>!disposed&&selected===slot&&snapshot?.member.id===id&&!referenceActive&&!comparing)??null,
+    renderModel:(slot,itemId,valid)=>workspace.preview?.renderModelThumbnailAsync(current.thumbnailTarget(slot,itemId),()=> (valid?.()??true)&&!disposed&&selected===slot&&snapshot?.member.id===id&&!referenceActive&&!comparing)??null,
     onEquip:(slot,itemId)=>{
      if(disposed||current.locked)return;
      const changed=ports.equip(id,slot,itemId);
