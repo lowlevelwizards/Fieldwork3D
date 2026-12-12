@@ -62,13 +62,13 @@ test('P3.B invalidates late GPU work on kit swaps or preview disposal',()=>{
 });
 
 test('P3.B gallery waits once and ignores obsolete operator/category work',()=>{
- assert.match(gallery,/renderModel:\(slot:LoadoutSlot,itemId:string\)=>string\|null\|Promise<string\|null>/);
+ assert.match(gallery,/renderModel:\(slot:LoadoutSlot,itemId:string,isCurrent\?:\(\)=>boolean\)=>string\|null\|Promise<string\|null>/);
  assert.match(gallery,/let thumbnailBusy=false/);
  assert.match(gallery,/if\(disposed\|\|thumbnailBusy\)return/);
  assert.match(gallery,/disposed=true;\s*thumbnailGeneration\+\+/);
- assert.match(gallery,/const url=await options\.renderModel\(slot,choice\.id\)/);
- assert.match(gallery,/generation!==thumbnailGeneration\|\|!root\.isConnected\|\|!tile\.isConnected/);
- assert.match(gallery,/root\.dataset\.slot!==slot/);
+ assert.match(gallery,/const url=await options\.renderModel\(slot,choice\.id,current\)/);
+ assert.match(gallery,/generation===thumbnailGeneration&&root\.isConnected&&\s*tile\.isConnected/);
+ assert.match(gallery,/root\.dataset\.slot===slot/);
  assert.match(gallery,/thumbnailGeneration\+\+;\s*observer\?\.disconnect\(\);queued\.length=0/);
  assert.match(gallery,/thumbnailBusy=false;\s*if\(queued\.length&&root\.isConnected/);
  assert.match(gallery,/tile\.disabled=!choice\.issued/);
@@ -78,11 +78,11 @@ test('P3.B all three production outfitters use async thumbnails, other consumers
  for(const name of ['campaign-ui.ts','ui/quick-play-configurator.ts',
   'breach-operations-board-controller.ts']){
   const code=source(name);
-  assert.match(code,/renderModel:\(slot,itemId\)=>[\w.?]+renderModelThumbnailAsync\(/,
+  assert.match(code,/renderModel:\(slot,itemId,valid\)=>[\w.?]+renderModelThumbnailAsync\(/,
    name+' should use async gallery provider');
  }
  assert.match(source('ui/quick-play-configurator.ts'),/equipmentWorkspace\.mountGallery\(/);
- assert.match(source('ui/equipment-workspace.ts'),/renderModel:\(slot,itemId\)=>current\(\)\?options\.renderModel\(slot,itemId\):null/);
+ assert.match(source('ui/equipment-workspace.ts'),/return active\(\)\?options\.renderModel\(slot,itemId,active\):null/);
 });
 
 test('Studio rejects obsolete card capture before waiting or submitting GPU work',()=>{
@@ -100,4 +100,12 @@ test('CORE D1 caller generation is rechecked after the actual GPU await',()=>{
  const delivery=section.indexOf('requestedRevision===this.thumbnailRevision&&isCurrent()?result:null');
  assert.ok(capture>=0&&delivery>capture);
  assert.ok(section.indexOf('finally{release();}')>delivery);
+});
+
+test('CORE D2 source generation is propagated through the shared workspace',()=>{
+ assert.match(gallery,/const current=\(\)=>!disposed&&generation===thumbnailGeneration/);
+ assert.match(gallery,/const url=await options\.renderModel\(slot,choice\.id,current\);\s*if\(!current\(\)\)return/);
+ assert.match(gallery,/thumbTargets\.delete\(tile\);observer\?\.unobserve\(tile\);scheduleThumb/);
+ assert.match(gallery,/if\(!thumbnailBusy&&!thumbnailFrame\)thumbnailFrame=requestAnimationFrame\(paintNext\)/);
+ assert.match(source('ui/equipment-workspace.ts'),/const active=\(\)=>current\(\)&&\(valid\?\.\(\)\?\?true\)/);
 });
