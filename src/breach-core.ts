@@ -371,6 +371,14 @@ export function routeColdFineGrid(from:Pt,to:Pt,
  canStand:(p:Pt)=>boolean):Pt[]{
  return routeGrid(from,to,canStand,GRID/4,14000,Infinity,true,true);
 }
+// Fixed order is part of deterministic A* tie-breaking. Precompute the
+// eight constant edge costs rather than allocating directions per search
+// and calculating their hypot for every accepted neighbor.
+const ROUTE_DIRECTIONS=[
+ [-1,0,1],[1,0,1],[0,-1,1],[0,1,1],
+ [-1,-1,Math.hypot(-1,-1)],[-1,1,Math.hypot(-1,1)],
+ [1,-1,Math.hypot(1,-1)],[1,1,Math.hypot(1,1)]
+] as const;
 function routeGrid(from:Pt,to:Pt,canStand:(p:Pt)=>boolean,
   grid:number,budget:number,padding=Infinity,
   alternateGoal=false,repairBlockedStart=false):Pt[]{
@@ -460,29 +468,27 @@ function routeGrid(from:Pt,to:Pt,canStand:(p:Pt)=>boolean,
   }
   const visited=new Set<string>();
   let reachedKey:string|null=null;
-  const dirs=[[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]];
+  const minX=Math.min(from.x,to.x)-padding,maxX=Math.max(from.x,to.x)+padding;
+  const minY=Math.min(from.y,to.y)-padding,maxY=Math.max(from.y,to.y)+padding;
   for(let iter=0;open.length&&iter<budget;iter++){
     const at=open.pop()!,k=key(at.col,at.row);
     if(visited.has(k))continue;visited.add(k);expanded++;
     if(targets.has(k)){reachedKey=k;found=true;break;}
-    for(const [dx,dy] of dirs){
+    const atPoint=cellPoint(at.col,at.row);
+    for(const [dx,dy,edgeCost] of ROUTE_DIRECTIONS){
       const col=at.col+dx,row=at.row+dy,p=cellPoint(col,row);
       if(padding!==Infinity&&
-        (p.x<Math.min(from.x,to.x)-padding||
-         p.x>Math.max(from.x,to.x)+padding||
-         p.y<Math.min(from.y,to.y)-padding||
-         p.y>Math.max(from.y,to.y)+padding))continue;
+        (p.x<minX||p.x>maxX||p.y<minY||p.y>maxY))continue;
       if(!walkableCell(col,row))continue;
       // Grid centres alone can lie clear while the straight diagonal
       // between them clips a door-frame corner. Sample the actual travel
       // segment before accepting a nav edge; motor collision uses the
       // same solid-world clearance policy.
-      const atPoint=cellPoint(at.col,at.row);
       if(!sweepPassable(atPoint,p,canStand))continue;
       if(dx!==0&&dy!==0&&
         (!walkableCell(at.col+dx,at.row)||
          !walkableCell(at.col,at.row+dy)))continue;
-      const next=key(col,row),cost=at.g+Math.hypot(dx,dy);
+      const next=key(col,row),cost=at.g+edgeCost;
       if(cost>=(best.get(next)??Infinity))continue;
       best.set(next,cost);parents.set(next,k);
       open.push({col,row,g:cost,
