@@ -56,5 +56,7 @@ test('WH6 recorded shot attribution does not follow a subsequent equipment chang
  assert.equal(shot.suppressedAtFire,false);
  assert.equal(shot.ignitionEvidence.physicalId,'mission:test:primary');
  assert.equal(shot.ignitionEvidence.loadedBefore-shot.ignitionEvidence.loadedAfter,1);
+ evidence.loadedBefore=99;
+ assert.equal(shot.ignitionEvidence.loadedBefore,8,'journal must detach from caller-owned evidence');
  recorder.capture(s);assert.equal(recorder.shots.length,1);
 });
