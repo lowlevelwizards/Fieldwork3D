@@ -2,7 +2,7 @@ import {issuedNightVision,hasIssuedPrimary} from './equipment-loadouts.ts';
 import {FIELD_ITEM_IDS,FIELD_ITEMS,initialFieldInventory,fieldQuantity} from './equipment-field-inventory.ts';
 import {kitMedicalSupplies,medicalSupplyCount} from './equipment-medical-supplies.ts';
 import {nvgMounted} from './equipment-night-vision.ts';
-import {fittedWeaponLight} from './equipment-weapon-light-operations.ts';
+import {operatorLightKind} from './equipment-weapon-light-operations.ts';
 import {carriedEquipmentSummary} from './equipment-carried-burden.ts';
 import {captureDeploymentInventory,type DeploymentInventorySource} from './equipment-deployment-snapshot.ts';
 export type ReadinessMember=DeploymentInventorySource;
@@ -34,7 +34,8 @@ export function equipmentReadiness(members:readonly ReadinessMember[],brief:Read
   const medical=m.medicalSupplies??kitMedicalSupplies(m.loadout);
   const fields=Object.fromEntries(FIELD_ITEM_IDS.filter(id=>FIELD_ITEMS[id].usable).map(id=>[id,fieldQuantity(inventory,id)]));
   const nvg=!!issuedNightVision(m.loadout)&&nvgMounted({equipment:m.loadout,wardrobe:m.wardrobe});
-  const light=m.loadout.slots.utility==='utility-ir'?nvg:m.loadout.slots.utility==='utility-light'||!!fittedWeaponLight({weaponConfiguration:m.weaponConfiguration});
+  const kind=operatorLightKind({equipment:m.loadout,weaponConfiguration:m.weaponConfiguration,wardrobe:m.wardrobe});
+  const light=kind==='infrared'?nvg:kind!==null;
   return {id:m.id,ammo,deploymentError,light,nvg,medical:medicalSupplyCount(medical),fields,
    burden:carriedEquipmentSummary(m.loadout,m.weaponConfiguration,{magazine:m.magazine,reserve:m.reserve,insertedMagazineId:m.loadedMagazineId,spareMagazines:m.magazines,medicalSupplies:medical}),
    shield:!!m.loadout.shield&&m.loadout.shield.condition>0};

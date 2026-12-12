@@ -1,23 +1,25 @@
 /** Equipment 21.07: selected operator light state, independent of DOM/canvas. */
 import type {WeaponConfiguration} from './equipment-weapon-assemblies.ts';
+import type {WardrobeOptions} from './operator-wardrobe-data.ts';
 import type {EquipmentLoadout} from './equipment-loadouts.ts';
-import {fittedWeaponLight,operatorLightFitted,weaponLightEditable,operatorLightEmitting,infraredLightFitted}
+import {operatorLightKind,weaponLightEditable,operatorLightEmitting}
  from './equipment-weapon-light-operations.ts';
 export type LightControlOperator={
  name:string;health:number;weaponLightOn:boolean;
- weaponConfiguration?:WeaponConfiguration;equipment?:EquipmentLoadout;
+ weaponConfiguration?:WeaponConfiguration;equipment?:EquipmentLoadout;wardrobe?:WardrobeOptions;
 };
 export function lightControlState(actor:LightControlOperator|undefined,
  phase:string,replaying=false){
- const mounted=operatorLightFitted(actor);
- const ir=infraredLightFitted(actor);
- const label=ir?'IR illuminator':fittedWeaponLight(actor)||!mounted?'Weapon light':'Portable light';
+ const kind=operatorLightKind(actor),mounted=kind!==null;
+ const ir=kind==='infrared';
+ const label=ir?'IR illuminator':kind==='helmet'?'Helmet light':kind==='portable'?'Portable light':'Weapon light';
+ const short=ir?'IR':kind==='helmet'?'HELMET':kind==='portable'?'HAND LIGHT':'LIGHT';
  const on=operatorLightEmitting(actor);
  const name=actor?.name.toUpperCase()??'NO OPERATOR';
  const status=!mounted?'NOT FITTED':on?'ON':'OFF';
  return {
-  text:(ir?'IR':'LIGHT')+' · '+name+' · '+status,
-  shortText:mounted?(ir?'IR ':'LIGHT ')+(on?'ON':'OFF'):'NO LIGHT',
+  text:short+' · '+name+' · '+status,
+  shortText:mounted?short+' '+(on?'ON':'OFF'):'NO LIGHT',
   fitted:mounted,
   aria:label+' for '+name+': '+status,
   pressed:on,

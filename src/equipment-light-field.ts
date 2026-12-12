@@ -4,11 +4,12 @@
  * the authoritative line-of-sight and sight-confirmation checks.
  */
 import type {Pt,Segment,Door,Obstacle} from './breach-core.ts';
+import type {OperatorLightKind} from './equipment-weapon-light-operations.ts';
 import {lightBeamBlockers,lightRayDistance} from './equipment-weapon-light-beam.ts';
-export type LightProfile='daylight'|'fixture'|'street'|'portable'|'mounted';
+export type LightProfile='daylight'|'fixture'|'street'|'portable'|'mounted'|'helmet';
 export type IlluminationSource={
  id:string;p:Pt;range:number;intensity:number;
- heading?:number;halfAngle?:number;enabled?:boolean;profile?:LightProfile;
+ heading?:number;halfAngle?:number;enabled?:boolean;profile?:LightProfile;kind?:OperatorLightKind;
 };
 export const FULL_LIGHT_LEVEL=.67;
 export const NVG_SIGNAL_LEVEL=.08;
@@ -25,14 +26,14 @@ const headingDifference=(a:number,b:number)=>
 /** Shared normalized radial profiles; unspecified legacy sources keep their exact curve. */
 export function lightRadialGain(fraction:number,profile?:LightProfile):number{
  const t=clamp(fraction),remaining=1-t;
- if(profile==='mounted'||profile==='portable')return remaining*remaining*(1+2*t)+.6*t*t*remaining;
+ if(profile==='mounted'||profile==='portable'||profile==='helmet')return remaining*remaining*(1+2*t)+.6*t*t*remaining;
  if(profile==='daylight'||profile==='fixture')return remaining*(1-.35*t);
  if(profile==='street')return remaining*(1-.65*t);
  return remaining*remaining;
 }
 export function illuminationAt(point:Pt,
  sources:readonly IlluminationSource[],blockers:readonly Segment[],
- ambient=.25):number{
+ ambient=.25,onContribution?:(source:IlluminationSource,level:number)=>void):number{
  let light=clamp(ambient);
  for(const source of sources){
   if(source.enabled===false||source.intensity<=0||source.range<=0)continue;
@@ -44,14 +45,15 @@ export function illuminationAt(point:Pt,
   if(distance>.01&&source.heading!==undefined&&source.halfAngle!==undefined){
    const delta=Math.abs(headingDifference(angle,source.heading));
    if(delta>source.halfAngle)continue;
-   if(source.profile==='mounted'||source.profile==='portable'){
-    const edge=clamp((1-delta/Math.max(.001,source.halfAngle))/.24);
+   if(source.profile==='mounted'||source.profile==='portable'||source.profile==='helmet'){
+    const edge=clamp((1-delta/Math.max(.001,source.halfAngle))/.36);
     angularGain=edge*edge*(3-2*edge);
    }
   }
   if(distance>.01&&lightRayDistance(source.p,angle,distance+.1,blockers)<distance-.01)
     continue;
-  light+=clamp(source.intensity)*lightRadialGain(distance/source.range,source.profile)*angularGain;
+  const contribution=clamp(source.intensity)*lightRadialGain(distance/source.range,source.profile)*angularGain;
+  light+=contribution;onContribution?.(source,contribution);
  }
  return clamp(light);
 }

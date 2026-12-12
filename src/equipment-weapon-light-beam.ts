@@ -5,14 +5,14 @@
 import {type Door,type Segment,type Pt,type Obstacle}
  from './breach-core.ts';
 import {opticalBlockerSegments} from './breach-optical-occlusion.ts';
-import {fittedWeaponLight,infraredLightFitted,type WeaponLightOwner} from './equipment-weapon-light-operations.ts';
+import {operatorLightKind,type OperatorLightKind,type WeaponLightOwner} from './equipment-weapon-light-operations.ts';
 import {resolveWeaponAssembly,type WeaponConfiguration}
  from './equipment-weapon-assemblies.ts';
 import type {LightProfile} from './equipment-light-field.ts';
 import {mountedAccessorySeat} from './weapons/geometry/mounted-accessory-layout.ts';
 export const LIGHT_BEAM_HALF_ANGLE=.34;
 export const LIGHT_BEAM_RANGE=155;
-export const LIGHT_BEAM_SAMPLES=11;
+export const LIGHT_BEAM_SAMPLES=21;
 /** Source from the gun-mounted light rail, not the operator foot position. */
 export function weaponLightEmitter(muzzle:{x:number;z:number;yaw:number},
  configuration:WeaponConfiguration):Pt{
@@ -34,13 +34,23 @@ export function weaponLightEmitter(muzzle:{x:number;z:number;yaw:number},
 export function infraredLightBeam(actor:{p:Pt;heading:number}){
  return {p:{...actor.p},heading:actor.heading,range:120,halfAngle:.48,intensity:.72};
 }
+/** Presentation color is not a perception modifier. Keep original portable tint. */
+export const OPERATOR_LIGHT_TINT:Readonly<Record<OperatorLightKind,number>>={
+ mounted:0xc5e0ff,portable:0xd8e8dc,helmet:0xd4e5e6,infrared:0xd8e8dc
+};
+export const OPERATOR_LIGHT_WARMTH:Readonly<Record<OperatorLightKind,number>>={
+ mounted:-.45,portable:0,helmet:-.12,infrared:0
+};
 export function operatorLightBeam(actor:WeaponLightOwner&{p:Pt;heading:number},
- muzzle:{x:number;z:number;yaw:number},modern=false):{p:Pt;heading:number;range:number;halfAngle:number;intensity:number;profile?:LightProfile}{
- if(infraredLightFitted(actor))return infraredLightBeam(actor);
- if(fittedWeaponLight(actor)&&actor.weaponConfiguration)return {
-  p:weaponLightEmitter(muzzle,actor.weaponConfiguration),heading:muzzle.yaw,range:LIGHT_BEAM_RANGE,halfAngle:LIGHT_BEAM_HALF_ANGLE,intensity:modern?1:.92,...(modern?{profile:'mounted' as const}:{})
+ muzzle:{x:number;z:number;yaw:number},modern=false):{p:Pt;heading:number;range:number;halfAngle:number;intensity:number;profile?:LightProfile;kind:OperatorLightKind}{
+ const kind=operatorLightKind(actor)??'portable';
+ if(kind==='infrared')return {...infraredLightBeam(actor),kind};
+ if(kind==='mounted'&&actor.weaponConfiguration)return {
+  kind,
+  p:weaponLightEmitter(muzzle,actor.weaponConfiguration),heading:muzzle.yaw,range:modern?LIGHT_BEAM_RANGE*1.12:LIGHT_BEAM_RANGE,halfAngle:LIGHT_BEAM_HALF_ANGLE,intensity:modern?1:.92,...(modern?{profile:'mounted' as const}:{})
  };
- return {p:{...actor.p},heading:actor.heading,range:105,halfAngle:.46,intensity:modern?.90:.68,...(modern?{profile:'portable' as const}:{})};
+ if(kind==='helmet')return {kind,p:{...actor.p},heading:actor.heading,range:modern?110:98,halfAngle:.58,intensity:modern?.72:.6,...(modern?{profile:'helmet' as const}:{})};
+ return {kind,p:{...actor.p},heading:actor.heading,range:modern?118:105,halfAngle:.46,intensity:modern?.90:.68,...(modern?{profile:'portable' as const}:{})};
 }
 export function lightRayDistance(from:Pt,angle:number,maximum:number,
  blockers:readonly Segment[]):number{
