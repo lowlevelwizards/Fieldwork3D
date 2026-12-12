@@ -1,3 +1,4 @@
+import {careerSupplyPrice} from './dispatch-career-economy.ts';
 import {careerEquipmentAuthorization} from './dispatch-career-equipment.ts';
 import type {CampaignState} from './campaign-state.ts';
 import {FIELD_ITEMS} from './equipment-field-inventory.ts';
@@ -19,7 +20,7 @@ export function supplyOfferQuote(c:CampaignState,key:SupplyOfferKey,unlimited:bo
  // Provisional credit balance for the finite-reserve economy. Legacy offers
  // remain unchanged. Replenishment should compete with equipment upgrades.
  const modernPrices:Partial<Record<SupplyOfferKey,number>>={ammo:55,medical:85,flash:80,smoke:80,frag:95,'door-charge':95,'chem-light':35};
- const cost=unlimited?0:c.equipmentEconomy?modernPrices[key]??offer.price:offer.price;
+ const cost=unlimited?0:careerSupplyPrice(c,key,c.equipmentEconomy?modernPrices[key]??offer.price:offer.price);
  const authorization=key==='ammo'||key==='medical'?null:careerEquipmentAuthorization(c,'field',key==='flash'?'flashbang':key==='wedges'?'wedge':key);
  const reason=c.activeContractId?'Unavailable during an active deployment':
   authorization&&!authorization.allowed?authorization.reason:

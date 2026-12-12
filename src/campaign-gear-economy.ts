@@ -1,3 +1,4 @@
+import {careerGearPrice} from './dispatch-career-economy.ts';
 import {careerEquipmentAllowed,careerEquipmentAuthorization} from './dispatch-career-equipment.ts';
 /** Reusable game gear pool. Serialized firearms, shields, attachments and
  * consumables retain their existing owners. Cosmetic choices are free.
@@ -24,6 +25,7 @@ export function gearPrice(id:string):number{
  const item=EQUIPMENT_CATALOG[id];
  return item?.slot==='backpack'&&!id.endsWith('-none')?Math.max(25,Math.round(item.massKg*35)):0;
 }
+export const campaignGearPrice=(c:CampaignState,id:string)=>careerGearPrice(c,id,gearPrice(id));
 export function gearName(id:string):string{
  if(id.startsWith('nvg:'))return id==='nvg:monocular'?'Monocular NVG':'Dual-tube NVG';
  if(id.startsWith('sidearm:'))return GLOCK_APPEARANCE_REFERENCES.find(m=>m.id===id.slice(8))?.name??'Sidearm';
@@ -58,13 +60,13 @@ export function gearEligible(c:CampaignState,id:string):boolean{
 }
 export function gearOfferings(c:CampaignState){
  const keys=[...new Set([...Object.keys(prices),...Object.keys(EQUIPMENT_CATALOG).filter(id=>gearPrice(id)>0),...GLOCK_APPEARANCE_REFERENCES.map(m=>'sidearm:'+m.id)])];
- return keys.map(id=>({id,name:gearName(id),price:unlimitedGear(c)?0:gearPrice(id),stock:c.equipmentEconomy?.stock[id]??0,
+ return keys.map(id=>({id,name:gearName(id),price:unlimitedGear(c)?0:campaignGearPrice(c,id),stock:c.equipmentEconomy?.stock[id]??0,
  issued:c.operators.filter(o=>o.status!=='lost'&&o.status!=='retired'&&issuedGearKeys(o.loadout).includes(id)).length,
  condition:c.equipmentEconomy?.protection[id]?.length?Math.max(...c.equipmentEconomy.protection[id]):undefined,
  eligible:gearEligible(c,id),authorization:gearCareerAuthorization(c,id)?.reason??null})).sort((a,b)=>Number(b.eligible)-Number(a.eligible)||a.name.localeCompare(b.name));
 }
 export function buyCampaignGearStock(c:CampaignState,id:string):CampaignState{
- const e=c.equipmentEconomy,price=unlimitedGear(c)?0:gearPrice(id);
+ const e=c.equipmentEconomy,price=unlimitedGear(c)?0:campaignGearPrice(c,id);
  if(!e||c.activeContractId||!gearEligible(c,id)||c.funds<price||(e.stock[id]??0)>=GEAR_STOCK_CAP)return c;
  const max=protectionLimit(id);
  const protection=max?{...e.protection,[id]:[...(e.protection[id]??[]),max]}:e.protection;
@@ -91,7 +93,7 @@ export function settleGearExchange(before:CampaignState,after:CampaignState,oper
   if(stock[id]){
    if(durability){const values=protection[id];if(!values?.length)return before;values.sort((a,b)=>b-a);durability=values.shift()!;if(!values.length)delete protection[id];}
    if(--stock[id]===0)delete stock[id];
-  }else cost+=gearPrice(id);
+  }else cost+=campaignGearPrice(before,id);
   if(protectionLimit(id))condition[region(id)]=durability;
  }
  const max=initialArmorIntegrity(next.loadout);condition.torso=Math.min(condition.torso,max.torso);condition.head=Math.min(condition.head,max.head);

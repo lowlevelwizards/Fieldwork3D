@@ -1,3 +1,4 @@
+import {CAREER_RECRUIT_PRICE} from './dispatch-career-economy.ts';
 /** Persistent career aftercare; readiness is derived, never a second editable status.
  * Rules are intentionally game abstractions, not clinical predictions. */
 import type {CampaignOperator,CampaignState,CareerEvent} from './campaign-state.ts';
@@ -73,5 +74,5 @@ export function rosterCapacity(c:CampaignState):number{
 export function progressionRecruitCost(c:CampaignState):number|null{
  if(!dispatchCareerProgress(c))return null;
  const active=c.operators.filter(o=>o.status!=='lost'&&o.status!=='retired');
- return active.length<2||!active.some(o=>canDeployPersonnel(o))?0:450;
+ return active.length<2||!active.some(o=>canDeployPersonnel(o))?0:c.dispatchAuthorizations?CAREER_RECRUIT_PRICE:450;
 }

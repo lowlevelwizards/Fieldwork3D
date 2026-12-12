@@ -1,3 +1,4 @@
+import {quoteIncidentFunding,incidentFundingLabel} from './dispatch-career-economy.ts';
 import type {CatalogViewState} from './ui/campaign/visual-catalog.ts';
 import {createCareerSupply} from './ui/campaign/supply.ts';
 import {createCampaignWorkspaceRegistry,recordCampaignMeasure,campaignPerfEnabled,type CampaignWorkspaceId} from './ui/campaign/workspace-lifecycle.ts';
@@ -1244,7 +1245,7 @@ export class CampaignScreen{
   }else{
    gear.append(node('p','campaign-note',c.funds+' CR AVAILABLE · '+c.equipmentEconomy.spent+' CR REUSABLE GEAR PURCHASES'));
    const budget=node('div','campaign-gear-budget');
-   const available=c.contracts.filter(k=>k.status==='available').map(k=>k.reward);
+   const available=c.contracts.filter(k=>k.status==='available').map(k=>quoteIncidentFunding(c,k));
    const ammoCost=quoteCampaignSupplyPurchase(c,'ammo').cost,medicalCost=quoteCampaignSupplyPurchase(c,'medical').cost;
    const rounds=squadQuote.roundsWanted+(squadQuote.secondary?.wanted??0);
    const reserveCost=Math.ceil(Math.max(0,rounds-c.supplies.ammo)/60)*ammoCost+Math.max(0,squadQuote.medicalWanted-c.supplies.medical)*medicalCost;
@@ -1896,7 +1897,7 @@ export class CampaignScreen{
    nextCard.append(node('h3','',
     leadCase?campaignIncidentView(c,leadCase).title:dispatchHQ?'NO OPEN ASSIGNMENTS':'NO OPEN CONTRACTS'),
     node('p','campaign-note',leadCase?
-     leadCase.region+' · '+leadCase.reward+' CR · '+(dispatchHQ?responseScheduleLabel(leadCase,c.day):'DUE DAY '+leadCase.deadline):
+     leadCase.region+' · '+incidentFundingLabel(c,leadCase)+' · '+(dispatchHQ?responseScheduleLabel(leadCase,c.day):'DUE DAY '+leadCase.deadline):
      dispatchHQ&&availableContracts.length?'Assignments scheduled for a later day. Review the duty calendar to recall or advance.':'No current assignments to accept. Review records or prepare the team.'));
   }
   if(dispatchHQ&&leadCase&&!accepted){
@@ -3362,7 +3363,7 @@ export class CampaignScreen{
   card.append(intelligence);
   const terms=node('div','campaign-contract-terms');
   const reward=node('div','campaign-contract-term');
-  reward.append(node('small','','REWARD'),node('strong','',c.reward+' CR'));
+  reward.append(node('small','','REWARD'),node('strong','',incidentFundingLabel(campaign,c)));
   const deadline=node('div','campaign-contract-term');
   const daysLeft=Math.max(0,c.deadline-campaign.day);
   const dueLabel=responseIsDeferred(c,campaign.day)?'SCHEDULED DAY '+c.deferredUntil:c.responseTiming==='immediate'?'RESPOND NOW':daysLeft===0?'DUE TODAY':
@@ -3461,7 +3462,7 @@ export class CampaignScreen{
    add('ASSIGNMENT',contract.kind.replace(/-/g,' ').toUpperCase());
    add('LOCATION',contract.region);
    add('RISK',['','LOW','MODERATE','HIGH'][contract.risk]);
-   add('REWARD / DEADLINE',contract.reward+' CR · DAY '+contract.deadline);
+   add('REWARD / DEADLINE',incidentFundingLabel(campaign,contract)+' · DAY '+contract.deadline);
   }
   if(contract.recoveryOperatorId){
    const patient=campaign.operators.find(o=>o.id===contract.recoveryOperatorId);
@@ -3496,7 +3497,7 @@ export class CampaignScreen{
   for(const [label,value] of [
    ['AREA',contract.region],
    ['RISK',['','LOW','MODERATE','HIGH'][contract.risk]],
-   ['REWARD',contract.reward+' CR'],
+   ['REWARD',incidentFundingLabel(campaign,contract)],
    ['DEADLINE',dispatch?window.label+' · '+window.due:'DAY '+contract.deadline]
   ] as const){
    const fact=node('div','campaign-preflight-keyfact');

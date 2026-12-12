@@ -1,3 +1,4 @@
+import {assessCareerFunding,validFundingReceipt,careerWeaponPrice,type FundingReceipt} from './dispatch-career-economy.ts';
 import {advanceAuthorizations,initialAuthorizations,validAuthorizationState,validAuthorizationReceipt,authorizedChapter,type AuthorizationState,type AuthorizationReceipt} from './dispatch-career-authorizations.ts';
 import {assessDispatchConduct,validConductEvidence,validConductReceipt,type ConductEvidence,type ConductReceipt} from './dispatch-operational-assessment.ts';
 import {CAREER_CASE_BANDS,careerCaseBandForSuccess} from './dispatch-career-case-band.ts';
@@ -186,6 +187,7 @@ export type CampaignReport={
  /** D11: Dispatch-only standing and operating-support receipt. */
  dispatchCareer?:DispatchCareerReceiptV1;
  dispatchAuthorization?:AuthorizationReceipt;
+ dispatchFunding?:FundingReceipt;
  dispatchConductEvidence?:ConductEvidence;
  dispatchConduct?:ConductReceipt;
  dispatchProgression?:DispatchProgressionReceipt;
@@ -479,6 +481,7 @@ export function readCampaign(raw:string|null):CampaignState|null{
   for(const report of c.history){
    if(!report||typeof report!=='object')return null;
    const teamLimit=parsedRules?.template==='dispatch'?MAX_DEPLOYMENT_SIZE:4;
+   if(report.dispatchFunding!==undefined&&(!c.dispatchAuthorizations||!validFundingReceipt(report.dispatchFunding)||report.dispatchCareer?.operatingSupport!==report.dispatchFunding.conductSupport))return null;
    if(report.dispatchAuthorization!==undefined&&(!c.dispatchAuthorizations||!validAuthorizationReceipt(report.dispatchAuthorization)||(report.dispatchAuthorization.earned!==null&&!c.dispatchAuthorizations.earned.includes(report.dispatchAuthorization.earned))))return null;
    if(report.dispatchGrants!==undefined&&(!c.dispatchCareerProfile||!validCareerGrantReceipt(report.dispatchGrants,report.dispatchProgression)))return null;
    if(report.dispatchProgression!==undefined&&(!c.dispatchCareerProfile||!validDispatchProgressionReceipt(report.dispatchProgression)||report.dispatchProgression.successfulAfter>(c.dispatchDepartment?.successful??0)||(report.outcome!=='success'&&report.dispatchProgression.successfulAfter!==report.dispatchProgression.successfulBefore)))return null;
@@ -648,9 +651,11 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
  // Dispatch service settlement is pure and opt-in. Unreviewed historical
  // evidence never becomes a fictitious clean-force finding.
  const conduct=c.rules?.template==='dispatch'?assessDispatchConduct(r,contract):null;
- const departmentCycle=c.rules?.template==='dispatch'?
-  (c.dispatchCareerProfile&&conduct?advanceDispatchDepartment(c.dispatchDepartment,r,conduct.requestedDelta):advanceDispatchDepartment(c.dispatchDepartment,r)):null;
  const authorizationBase=c.dispatchCareerProfile?(c.dispatchAuthorizations??(conduct?initialAuthorizations(c.dispatchDepartment?.successful??0):undefined)):undefined;
+ const funding=authorizationBase?assessCareerFunding(c,contract,conduct):null;
+ const departmentCycle=c.rules?.template==='dispatch'?
+  (funding?advanceDispatchDepartment(c.dispatchDepartment,r,conduct?.requestedDelta,funding.conductSupport):c.dispatchCareerProfile&&conduct?advanceDispatchDepartment(c.dispatchDepartment,r,conduct.requestedDelta):advanceDispatchDepartment(c.dispatchDepartment,r)):null;
+
  const progression=!authorizationBase&&departmentCycle&&dispatchCareerProgress(c)?dispatchProgressionReceipt(c.dispatchDepartment!.successful,departmentCycle.state.successful):undefined;
  const participants=new Set(r.participatingIds);
  const casualties=new Set(r.casualties);
@@ -950,7 +955,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   return recordWeaponRounds(w,actual,c.day,r.id);
  });
  const recoveredStock=settleRecoveredPrimaryStock(c,r,serials);
- const persistedReport={...r};delete persistedReport.dispatchGrants;delete persistedReport.narrativeSnapshot;delete persistedReport.dispatchConduct;delete persistedReport.dispatchAuthorization;delete persistedReport.dispatchProgression;
+ const persistedReport={...r};delete persistedReport.dispatchGrants;delete persistedReport.narrativeSnapshot;delete persistedReport.dispatchConduct;delete persistedReport.dispatchAuthorization;delete persistedReport.dispatchFunding;delete persistedReport.dispatchProgression;
  if(!conduct)delete persistedReport.dispatchConductEvidence;
  if(r.recoveredPrimaries)persistedReport.recoveredPrimaries=recoveredStock.accepted;
  if(c.rules?.template==='dispatch'){
@@ -965,7 +970,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
    (r.outcome==='success'?(contract.kind==='intel'?2:1):0)+
    (typeof r.intelRecovered==='number'&&Number.isFinite(r.intelRecovered)?Math.max(0,Math.min(6,
      Math.floor(r.intelRecovered??0))):0))}),
-  funds:c.funds+gained+(departmentCycle?.receipt.operatingSupport??0),
+  funds:c.funds+(funding?funding.net:gained+(departmentCycle?.receipt.operatingSupport??0)),
   operators:settledOperators,regionalPressure:pressure,
    serviceLinks:advanceServiceLinks(campaignServiceLinks(c),r,c.operators.map(o=>o.id),rescuedId),
   inventory:{...c.inventory,attachments:returnedPrimaryAttachments,serializedWeapons:serials?[...serials,...recoveredStock.additions]:serials,...(recoveredShields?{shields:recoveredShields}:{})},
@@ -975,6 +980,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
    ...(departmentCycle?{dispatchCareer:departmentCycle.receipt}:{}),
    ...(conduct?{dispatchConduct:conduct}:{}),
    ...(authorization?{dispatchAuthorization:authorization.receipt}:{}),
+   ...(funding?{dispatchFunding:funding}:{}),
    ...(progression?{dispatchProgression:progression}:{})}].slice(-200),
   journal:[...c.journal,...r.events,...careerEvents].slice(-1000),
   appliedResults:[...c.appliedResults,r.id].slice(-500),
@@ -1215,9 +1221,10 @@ const charge=(c:CampaignState,cost:number)=>unlimitedDispatch(c)?c.funds:c.funds
 export const WEAPON_PRICES:Record<CampaignOperator['weapon'],number>={
  carbine:300,smg:260,rifle:420,shotgun:330
 };
+export const campaignWeaponPrice=(c:CampaignState,weapon:CampaignOperator['weapon'])=>careerWeaponPrice(c,weapon,WEAPON_PRICES[weapon]);
 export function buyWeapon(c:CampaignState,weapon:CampaignOperator['weapon']):CampaignState{
  if(!mayChooseCampaignContent(c,'equipment','primary-'+weapon,'primary'))return c;
- const price=WEAPON_PRICES[weapon];
+ const price=campaignWeaponPrice(c,weapon);
  if(!price||c.activeContractId||!canSpend(c,price)||
   campaignWeaponStockAtCapacity(c))return c;
  const preset=defaultCatalogReference(weapon);
@@ -1234,7 +1241,7 @@ export function buyCatalogWeapon(c:CampaignState,presetId:string):CampaignState{
  const preset=familyPreset(presetId);
  if(!preset||!mayChooseCampaignContent(c,'weapon-preset',presetId)||
   !mayChooseCampaignContent(c,'equipment','primary-'+preset.weapon,'primary'))return c;
- const price=WEAPON_PRICES[preset.weapon];
+ const price=campaignWeaponPrice(c,preset.weapon);
  if(!price||c.activeContractId||!canSpend(c,price)||campaignCatalogStockAtCapacity(c)||
   !c.inventory.serializedWeapons)return c;
  const body=issueWeaponPreset(presetId).weaponConfiguration.build;

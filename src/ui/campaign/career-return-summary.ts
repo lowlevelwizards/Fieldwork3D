@@ -38,7 +38,7 @@ export function projectCareerReturn(c:CampaignState){
   linked:linked.map(k=>({id:k.id,title:caseTitle(k),deadline:k.deadline,
    recovery:!!k.recoveryOperatorId})),
   calendarEvents:(c.responseCalendar??[]).filter(e=>e.day===report.day+1&&e.kind==='missed'),
-  funding:report.dispatchCareer?.operatingSupport??null,
+  funding:report.dispatchCareer?.operatingSupport??null,financialReceipt:report.dispatchFunding??null,
   newCapability:CAPABILITIES.find(x=>x.id===report.dispatchAuthorization?.earned)??null,
   ...(c.dispatchCareerProfile?{progression:dispatchCareerProgress(c),deliveredGrants:report.dispatchGrants??null,newMilestones:DISPATCH_CAREER_MILESTONES.filter(m=>report.dispatchProgression?.milestones.includes(m.id))}:{})};
 }

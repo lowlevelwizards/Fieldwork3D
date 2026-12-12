@@ -70,7 +70,7 @@ export const applyDispatchStandingDelta=(standing:number,delta:number)=>bounded(
 export function advanceDispatchDepartment(
  previous:DispatchDepartmentV1|undefined,
  report:Pick<CampaignReport,'outcome'|'grade'|'objective'|'casualties'|'dispatchForce'>,
- conductDelta?:number
+ conductDelta?:number,supportOverride?:number
 ):{state:DispatchDepartmentV1;receipt:DispatchCareerReceiptV1}{
  const before=previous??initialDispatchDepartment();
  const success=report.outcome==='success';
@@ -95,7 +95,7 @@ export function advanceDispatchDepartment(
  const gradeSupport=success&&report.objective?
   report.grade==='A'?100:report.grade==='B'?65:
   report.grade==='C'?35:report.grade==='D'?15:0:0;
- const operatingSupport=gradeSupport===0?0:
+ const operatingSupport=typeof supportOverride==='number'?bounded(Math.round(supportOverride),0,200):gradeSupport===0?0:
   gradeSupport+(standing>=85?40:standing>=65?20:0);
  const responses=Math.min(MAX_RECORDS,before.responses+1);
  const successful=Math.min(MAX_RECORDS,before.successful+(success?1:0));

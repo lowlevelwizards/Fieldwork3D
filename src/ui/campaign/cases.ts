@@ -57,7 +57,7 @@ export function createCareerCases(c:CampaignState,a:CareerCaseActions){
     const place=node('span','cxr-case-meta');place.append(campaignNavIcon('site'),node('span','',p.location+' · '+p.site+' · '+p.scale));
     const environment=node('span','cxr-case-meta');environment.append(campaignNavIcon('environment'),node('span','',p.conditions));
     const bottom=node('span','cxr-case-card-bottom');
-    bottom.append(node('strong','',p.objective),node('span','',(p.linked?'Linked · ':'')+p.reward+' CR'),node('span','cxr-case-chevron','›'));
+    bottom.append(node('strong','',p.objective),node('span','',(p.linked?'Linked · ':'')+p.reward+' CR'+(c.dispatchAuthorizations?' base':'')),node('span','cxr-case-chevron','›'));
     card.append(top,title,node('span','cxr-case-story',p.lead),place,environment,bottom);
     if(p.window.deferred)card.append(node('small','campaign-note',p.window.window));board.append(card);
    }

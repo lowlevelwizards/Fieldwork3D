@@ -40,7 +40,7 @@ export function createDutyCalendar(c:CampaignState,actions:HeadquartersDetailAct
 export function createOperationReturn(c:CampaignState,returned:NonNullable<ReturnType<typeof projectCareerReturn>>,availableContracts:Contract[],actions:HeadquartersDetailActions,compact=false){
  const detail=node('details','campaign-duty-return');
  detail.dataset.campaignDetail='latest-response-'+returned.reportId;
- const earned=returned.newMilestones?.map(m=>m.label).join(' · ');
+ const earned=returned.newCapability?.label??returned.newMilestones?.map(m=>m.label).join(' · ');
  const summary=node('summary','',compact?'':returned.headline+' · '+returned.title+(returned.evidence?' · '+returned.evidence+' EVIDENCE':''));
  if(compact){
   const copy=node('span','cxr-hq-row-copy');
@@ -62,7 +62,7 @@ export function createOperationReturn(c:CampaignState,returned:NonNullable<Retur
     };
     if(returned.evidence!==null)metric('VERIFIED INTEL',String(returned.evidence));
     if(returned.standingDelta!==null)metric('DEPARTMENT STANDING',(returned.standingDelta>0?'+':'')+returned.standingDelta);
-    if(returned.funding)metric('OPERATING SUPPORT','+'+returned.funding+' CR');
+    if(returned.financialReceipt){const f=returned.financialReceipt;metric('INCIDENT ALLOCATION','+'+f.allocation+' CR');metric('CONDUCT SUPPORT','+'+f.conductSupport+' CR');metric('OPERATING OVERHEAD','−'+f.overhead+' CR');metric('NET FUNDING','+'+f.net+' CR');}else if(returned.funding)metric('OPERATING SUPPORT','+'+returned.funding+' CR');
     if(metrics.childElementCount)update.append(metrics);
     const reward=createCareerReward(c,()=>{closeReturn();actions.rewards();});if(reward)update.append(reward);
     for(const lead of returned.discoveredLeads)update.append(node('p','campaign-note',lead.description));

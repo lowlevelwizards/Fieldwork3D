@@ -1,3 +1,4 @@
+import {quoteIncidentFunding} from '../../dispatch-career-economy.ts';
 import type {CampaignState,Contract} from '../../campaign-state.ts';
 import {dispatchContinuity} from '../../briefing/dispatch-continuity.ts';
 import {publicNarrativeFacts} from '../../briefing/dispatch-narrative.ts';
@@ -27,7 +28,7 @@ export function summarizeCareerCase(c:CampaignState,k:Contract){
   conditions:operationEnvironmentLabel(campaignEnvironment(k.seed,campaignEnemyContext('mission',c),k.dispatchCase?.careerBand,k.dispatchCase?.environmentPolicy)),
   risk:['','Low','Moderate','High'][k.risk]+' risk',status:caseStatus(c,k),
   timing:window.label,window,objective:({clear:'Secure site',rescue:'Recover person',capture:'Apprehend subject',intel:'Recover evidence',hold:'Hold position'} as const)[k.kind],
-  deadline:k.deadline,reward:k.reward,linked:!!k.followUpOf,
+  deadline:k.deadline,reward:quoteIncidentFunding(c,k),linked:!!k.followUpOf,
   urgent:!responseIsDeferred(k,c.day)&&(responseTiming(k)!=='planned'||k.deadline<=c.day+1),
   selected:k.id===c.activeContractId};
 }

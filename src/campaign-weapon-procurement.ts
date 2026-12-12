@@ -4,7 +4,7 @@ import {hasIssuedPrimary} from './equipment-loadouts.ts';
  * Never treats a curated appearance snapshot as a historical issue record.
  */
 import type {CampaignState,CampaignOperator} from './campaign-state.ts';
-import {WEAPON_PRICES,canAffordCampaignPurchase,
+import {campaignWeaponPrice,canAffordCampaignPurchase,
  campaignCatalogStockAtCapacity,canEquipCampaignCatalogWeapon} from './campaign-state.ts';
 import {isDispatchPilot,mayChooseCampaignContent}
  from './dispatch-campaign-eligibility.ts';
@@ -25,7 +25,7 @@ export type CampaignWeaponQuote=Readonly<{
 }>;
 export function campaignWeaponQuote(c:CampaignState,
  weapon:CampaignOperator['weapon']):CampaignWeaponQuote{
- const price=WEAPON_PRICES[weapon],stock=catalogOwnedStock(c).filter(w=>w.platform===weapon).length;
+ const price=campaignWeaponPrice(c,weapon),stock=catalogOwnedStock(c).filter(w=>w.platform===weapon).length;
  const issued=c.operators.filter(x=>x.status!=='retired'&&x.status!=='lost'&&
   hasIssuedPrimary(x.loadout)&&x.weapon===weapon).length;
  const dispatch=isDispatchPilot(c);
