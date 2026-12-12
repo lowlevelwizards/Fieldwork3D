@@ -78,11 +78,6 @@ export function narrativeTruthIssues(k:Contract,truth:MissionTruth):string[]{
  if(n.kind==='capture'&&!truth.captureTargetPresent)issues.push('capture-target');
  return issues;
 }
-export function dispatchNarrativeFacts(k:Contract){
- const n=dispatchNarrative(k);
- return n?{identity:n,assignment:operationBrief(k.kind),source:'dispatch' as const,
-  confidence:'unverified' as const}:undefined;
-}
 
 /** Public facts are read only from contract authority. Live conditions and
  * objective locations are intentionally absent, and schedules remain dynamic. */
