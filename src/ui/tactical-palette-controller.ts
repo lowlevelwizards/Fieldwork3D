@@ -42,7 +42,7 @@ import {optionalUtilityAllowance} from './optional-utility-presentation.ts';
 import {availableThrowableOrders,availableWedgeOrders,availableChargeOrders,availableMarkerOrders} from '../breach-utility-budget.ts';
 import {contextActionChoices,type ContextAction,type ContextOptions}
   from './context-actions.ts';
-import {partitionContextActions} from './context-action-presentation.ts';
+import {partitionContextActions,projectPersonActionSurface} from './context-action-presentation.ts';
 import {installPalettePointerGuard} from './palette-pointer-guard.ts';
 import {nearestPaletteCandidate,canOfferRouteEndCivilianAction}
  from './tactical-selection-presentation.ts';
@@ -205,16 +205,13 @@ export function createTacticalPaletteController(config:{
         group:'primary' as const,disabled:!patient.canTreat,
         title:patient.note
       })):[];
-    const isPerson=(choice:ContextAction)=>!choice.id.startsWith('ctxRelease')&&(/Civilian|Suspect|Capture/.test(choice.id)||choice.id==='ctxTreat'||(choice.id==='ctxSecureFirearm'&&choice.label!=='RETRIEVE PRIMARY'));
-    const personActions=door?[]:actions.filter(isPerson);
-    const personIds=new Set(personActions.map(choice=>choice.id));
+    const {personActions,personIds,personExclusive,nonPersonActions}=
+      projectPersonActionSurface(actions,personExpanded,!!(door||powerDevice||selectedWatch));
     if(!personActions.length){personExpanded=false;treatmentExpanded=false;}
-    const personExclusive=personExpanded&&personActions.length>0;
     if(personExclusive)moreExpanded=false;
-    const nonPersonActions=personExclusive?[]:actions.filter(choice=>!personIds.has(choice.id));
     const routine:ContextAction[]=personExclusive||selectedWatch||powerDevice||door?[]:(['ctxLook','ctxWatch','ctxWait'] as const).filter(id=>!actions.some(a=>a.id===id)).map(id=>({id,label:id.slice(3).toUpperCase(),group:'primary',title:'Operator orientation or wait order'}));
     const partition=partitionContextActions(nonPersonActions,cssW<=360?4:cssW<700?(personActions.length?4:5):(personActions.length?5:6));
-    const paletteChoices=[...partition.primary,...partition.more,...personActions,...patientActions,...routine];
+    const paletteChoices=[...partition.primary,...partition.more,...(personExclusive?personActions:[]),...patientActions,...routine];
     const routineIds=new Set(routine.map(a=>a.id));
     const overflowIds=new Set(partition.more.map(choice=>choice.id));
     if(!partition.more.length)moreExpanded=false;
