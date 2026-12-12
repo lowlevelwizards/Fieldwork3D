@@ -1,3 +1,4 @@
+import {captureIgnitionEvidence} from './breach-shot-evidence.ts';
 import {hasIssuedPrimary} from './equipment-loadouts.ts';
 import {refreshCarriedBurden} from './equipment-carried-burden.ts';
 import {shieldAllowsTask} from './breach-shield-state.ts';
@@ -283,6 +284,7 @@ function fireAreaSuppression(s:Session,a:TeamActor,dt:number,point:Pt|null){
   shatterStruckDoorGlass(s,impact.glassDoorHits,fraction,glassDamage);
   damageStruckCover(s,impact.coverHits,WEAPONS[a.weapon].damage*.36,fraction,a.id);
   const materialImpacts=emitMaterialEvents(s,from,far,impact.materialHits,fraction,a.weapon==='shotgun'?'shotgun':undefined);
+  const ignitionEvidence=captureIgnitionEvidence(a,d(a.p,point),a.velocity>10,false);
   a.fireCd=WEAPONS[a.weapon].interval*1.6;
   a.magazine--;a.shots++;a.lastShotAt=s.seconds;
   if(a.side==='blue')refreshCarriedBurden(a);
@@ -297,7 +299,7 @@ function fireAreaSuppression(s:Session,a:TeamActor,dt:number,point:Pt|null){
   const after=hit?Math.max(0,before-1):0;
   s.shots.push({id:shotId,shooterId:a.id,
     targetId:victim?.actor.id??null,start:from,end,age:0,hit,
-    side:a.side,shotYaw:yaw,mode:'ads',spread,muzzleHeight:muzzle.y,
+    side:a.side,weapon:a.weapon,shotYaw:yaw,mode:'ads',spread,ignitionEvidence,muzzleHeight:muzzle.y,
     impactHeight:height,firedAt:s.seconds,
     healthBefore:before,healthAfter:after,down:hit&&after<=0,
     surface,...metalImpactNormal(surface,!hit?impact.stoppedHit?.surfaceRef:undefined),...(!hit&&impact.stoppedHit?.surfaceRef?.kind==='cover'?{impactFixture:s.coverState[impact.stoppedHit.surfaceRef.index]?.fixture}:{}),...(materialImpacts?.length?{materialImpacts}:{})});
