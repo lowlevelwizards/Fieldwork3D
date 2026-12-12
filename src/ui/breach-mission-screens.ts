@@ -257,7 +257,7 @@ function syncBriefingCard():void{
  if(incident&&job){
   const location=graphLocationLabel(job);
   if(location)ui.briefingCampaignContext.textContent+='\n'+location;
-  const cause=graphCaseCause(job);
+  const cause=graphCaseCause(job,campaign);
   if(cause)ui.briefingCampaignContext.textContent+='\n'+cause;
   if(campaign)for(const note of graphSituation(campaign,job)?.notes??[])
    ui.briefingCampaignContext.textContent+='\n'+note;
