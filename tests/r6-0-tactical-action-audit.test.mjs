@@ -48,8 +48,9 @@ test('R6.0 inventories every authored kind and subtype exactly once',()=>{
  assert.equal(verifyR60(report),true,JSON.stringify(report.problems));
  assert.equal(report.declared.kinds.length,15);
  assert.equal(report.declared.interactions.length,34);
- assert.equal(report.contextActions.length,46);
+ assert.equal(report.contextActions.length,47);
  assert.deepEqual(report.contextActions,[...R60_CONTEXT_COMMANDS].sort());
+ assert.ok(report.contextActions.includes('ctxEquipFirearm'));
  assert.deepEqual(report.methods,R60_METHODS);
  assert.deepEqual(report.methods.door,['open','close','kick','hold']);
  assert.equal(report.methods.tool.length,10);
@@ -103,7 +104,7 @@ test('R6.0 reports all action layers while keeping unproven candidates explicit'
  const markdown=renderR60(report);
  assert.match(markdown,/Read-only: yes/);
  assert.match(markdown,/interaction variants: 34/);
- assert.match(markdown,/contextual command lexemes: 46/);
+ assert.match(markdown,/contextual command lexemes: 47/);
  assert.match(markdown,/door methods: 4/);
  assert.match(markdown,/Context actions/);
  assert.match(markdown,/Existing execution and feedback boundaries/);
