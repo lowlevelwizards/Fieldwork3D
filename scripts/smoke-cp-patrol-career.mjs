@@ -153,6 +153,7 @@ try{
    await page.screenshot({path:out+'/cp-patrol-armory-'+name+'.png',animations:'disabled'});
    await armory.getByRole('button',{name:'BACK',exact:true}).click();
    await page.locator('#campaign-tab-contracts').click();
+   const cases=page.locator('.cxr-cases');
    assert.equal(await cases.locator('.campaign-catalog-filters').count(),0,'Bounded board needs no persistent filters');
    assert.equal(await page.locator('.campaign-incident-card:visible').count(),saved.contracts.filter(k=>k.dispatchQueueDays===undefined).length);
    assert.equal(await cases.locator('.campaign-uxr-case-prev,.campaign-uxr-case-index,.campaign-contract-intelligence').count(),0);
