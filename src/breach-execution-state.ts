@@ -140,13 +140,18 @@ export function executionStatus(a:ExecutionActor,ctx:ExecutionContext={}):Execut
  }
  if(n.kind==='sync'){
    const code=n.syncCode??'A';
-   const peers=(ctx.peers??[]).filter(p=>p.health>0&&
-     (p.syncReady===code||p.plan.some(order=>
-       order.kind==='sync'&&order.syncCode===code)));
-   const ready=peers.filter(p=>p.syncReady===code).length;
-   const waiting=peers.find(p=>p.syncReady!==code);
+   let total=0,ready=0,waiting:Peer|undefined;
+   // One ordered scan preserves the first waiting peer, including an
+   // anonymous peer, without allocating two separate filtered rosters.
+   for(const p of ctx.peers??[]){
+     if(p.health<=0||!(p.syncReady===code||p.plan.some(order=>
+       order.kind==='sync'&&order.syncCode===code)))continue;
+     total++;
+     if(p.syncReady===code)ready++;
+     else waiting??=p;
+   }
    const status=result('waiting','SYNC '+code,
-     peers.length?ready+'/'+peers.length+' READY':'WAITING FOR SYNC',
+     total?ready+'/'+total+' READY':'WAITING FOR SYNC',
      id,'sync');
    return waiting?.id?{...status,waitingFor:waiting.id}:status;
  }

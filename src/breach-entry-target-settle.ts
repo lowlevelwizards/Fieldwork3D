@@ -40,13 +40,49 @@ export function selectPhysicalEntrySettle(
   }
   if(best)break;
  }
- if(best)return best;
+ // Preserve the original landing envelope where a short, certified
+ // detour can reach it. A direct outer-ring alternative remains legal,
+ // but must not win merely because the closer point needs a bend.
+ // The motor may stop within 3.5 units of the selected landing, so
+ // the existing 12-unit ring leaves room for real stopping tolerance.
+ if(best&&d(best,goal)<=12.001)return best;
+ // A solid open leaf can leave a narrow, physically legal landing
+ // between the coarse 22.5-degree spokes. Refine ONLY when the coarse
+ // selector found no close direct alternative. All peer, room-side and
+ // swept checks are unchanged, and the subsequent cold search budget
+ // stays at three. Never use a nearer coordinate merely because it is
+ // nearer: it must be a genuinely standable, reachable footprint.
+ for(const radius of [6,10,12,14,15]){
+  let close:Pt|null=null,score=Infinity;
+  for(let i=0;i<32;i++){
+   // The even spokes on the old 12/15 rings were already considered.
+   if((radius===12||radius===15)&&i%2===0)continue;
+   const theta=i*Math.PI/16;
+   const point={x:goal.x+Math.cos(theta)*radius,
+    y:goal.y+Math.sin(theta)*radius};
+   if(side(point,door)*sign<2||!canStand(point)||
+      peers.some(other=>d(other,point)<20))continue;
+   const cost=radius+d(from,point)*.24;
+   if(sweep(from,point)){
+    if(cost<score){close=point;score=cost;}
+   }else if(worldRoute) cold.push({point,score:cost,band:radius<=8?0:1});
+  }
+  if(close){
+   if(radius<=12)return close;
+   if(!best||radius<d(best,goal)-.001){best=close;bestScore=score;}
+   break;
+  }
+ }
+ const directFallback=best;
  // A doorframe can block the direct chord while a real detour reaches
  // another legal interior landing. At most THREE cold world searches, and
  // every proposed leg is checked by the same capsule verifier as recovery.
  // The ordinary motor executes the resulting route; this grants no motion.
  if(worldRoute){
-  cold.sort((a,b)=>a.score-b.score);
+  // When there is already a safe direct fallback, spend cold searches
+  // only on genuinely closer footprints, not a competing outer detour.
+  const eligible=directFallback?cold.filter(item=>d(item.point,goal)<=12.001):cold;
+  eligible.sort((a,b)=>a.score-b.score);
   // A local detour often cannot reach the closest standable footprint
   // around a swung leaf. Reserve one query per near/middle/outer band
   // before filling any unused budget with the next-best candidate.
@@ -54,10 +90,10 @@ export function selectPhysicalEntrySettle(
   // the authoritative motor still decide every physical stride.
   const probes:typeof cold=[];
   for(const band of [0,1,2]){
-   const candidate=cold.find(item=>item.band===band);
+   const candidate=eligible.find(item=>item.band===band);
    if(candidate)probes.push(candidate);
   }
-  for(const candidate of cold){
+  for(const candidate of eligible){
    if(probes.length>=3)break;
    if(!probes.includes(candidate))probes.push(candidate);
   }
@@ -70,5 +106,5 @@ export function selectPhysicalEntrySettle(
    }
   }
  }
- return null;
+ return directFallback;
 }

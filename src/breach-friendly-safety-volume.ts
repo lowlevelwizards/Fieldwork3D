@@ -33,6 +33,17 @@ export function safetyBodyFor(a:FriendlyBodyActor):FriendlySafetyBody{
   {x:a.p.x,y:a.p.y,posture:a.posture,
    coverStanceDrop:a.coverStanceDrop};
 }
+/** One ordered snapshot of eligible allied safety volumes. No reuse across
+ * movement, posture, damage or shot boundaries. Callers retain their own
+ * authoritative roster/side selection and all final trajectory tests. */
+export function collectFriendlySafetyBodies<T extends FriendlyBodyActor&{health:number}>(
+ roster:readonly T[],actor:T,secondExcluded?:T
+):FriendlySafetyBody[]{
+ const bodies:FriendlySafetyBody[]=[];
+ for(const other of roster)if(other!==actor&&other!==secondExcluded&&other.health>0)
+  bodies.push(safetyBodyFor(other));
+ return bodies;
+}
 /** Segment versus a finite vertical cylinder. Compute the ENTIRE horizontal
  * intersection interval before testing ray height; center-only checks let
  * sloping shots enter the side of a head undetected.

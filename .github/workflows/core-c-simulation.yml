@@ -1,0 +1,347 @@
+name: CORE C simulation consolidation and physical truth
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/breach-entry-target-settle.ts'
+      - 'src/breach-spatial-index.ts'
+      - 'src/breach-world-context.ts'
+      - 'src/breach-core.ts'
+      - 'src/breach-movement-authority.ts'
+      - 'src/breach-game.ts'
+      - 'src/breach-visual-acquisition.ts'
+      - 'src/breach-operation-outcomes.ts'
+      - 'src/breach-session-selectors.ts'
+      - 'src/breach-execution-state.ts'
+      - 'src/breach-friendly-safety-volume.ts'
+      - 'src/breach-firing-pipeline.ts'
+      - 'src/breach-shot-resolution.ts'
+      - 'tests/performance-p1-baseline.test.mjs'
+      - 'src/breach-order-movement.ts'
+      - 'src/breach-motor-route.ts'
+      - 'src/breach-motor-door.ts'
+      - 'src/breach-route-transition.ts'
+      - 'tests/release-d3-2-hinge-arbitrated-release.test.mjs'
+      - 'tests/release-d3-11c-route-handoff.test.mjs'
+      - 'scripts/audit-r7-squad-execution.mjs'
+      - 'scripts/audit-release-d0-workloads.mjs'
+      - 'scripts/verification/core-c-*.mjs'
+      - 'tests/core-c-*.test.mjs'
+      - '.github/workflows/core-c-simulation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: core-c-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  focused:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: New focused consolidation contracts and production build
+        run: |
+          node --experimental-strip-types --test tests/core-c-*.test.mjs tests/performance-p1-baseline.test.mjs
+          npm run build
+      - name: Existing physical, entry and source ownership contracts
+        if: always()
+        run: |
+          node --experimental-strip-types --test tests/release-d3-2-hinge-arbitrated-release.test.mjs tests/release-d3-9c-progress.test.mjs tests/release-d3-18a-entry-landings.test.mjs tests/release-d3-34-retail-generated-stack-physical.test.mjs tests/door-traversal-d2d3-four-operator.test.mjs tests/release-d3-17b-route-recurrence.test.mjs tests/movement-m2-recovery-ownership.test.mjs tests/release-d3-17e-recovery-accounting.test.mjs tests/release-d3-18b-provisional-recovery.test.mjs tests/release-d3-28-entry-loop.test.mjs tests/release-d3-11c-route-handoff.test.mjs tests/release-d3-17c-physical-departure.test.mjs tests/ci-d3-physical-truth.test.mjs
+  host-baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Matched existing CORE census and nine full host workloads
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          candidate="$PWD"
+          base="$RUNNER_TEMP/core-c-host-base"
+          git worktree add --detach "$base" "$BASE_SHA"
+          trap 'git worktree remove --force "$base"' EXIT
+          ln -s "$candidate/node_modules" "$base/node_modules"
+          cmp "$base/package-lock.json" package-lock.json
+          mkdir -p artifacts/core-c
+          git rev-parse HEAD > artifacts/core-c/head-sha.txt
+          git -C "$base" rev-parse HEAD > artifacts/core-c/base-sha.txt
+          node scripts/verification/core-architecture-census.mjs artifacts/core-c/candidate-architecture.json
+          (cd "$base" && node scripts/verification/core-architecture-census.mjs "$candidate/artifacts/core-c/base-architecture.json")
+          node scripts/verification/core-benchmark-catalog.mjs full "$base" artifacts/core-c/base
+          node scripts/verification/core-benchmark-catalog.mjs full "$candidate" artifacts/core-c/candidate
+          node scripts/verification/core-benchmark-catalog.mjs compare artifacts/core-c/base artifacts/core-c/candidate
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: core-c-full-host-baseline
+          path: artifacts/core-c/
+          if-no-files-found: warn
+  simulation-matrix:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Exact base and head legal deployment, phase, route and deterministic parity
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          candidate="$PWD"
+          base="$RUNNER_TEMP/core-c-sim-base"
+          git worktree add --detach "$base" "$BASE_SHA"
+          trap 'git worktree remove --force "$base"' EXIT
+          ln -s "$candidate/node_modules" "$base/node_modules"
+          cmp "$base/package-lock.json" package-lock.json
+          mkdir -p artifacts/core-c
+          cp scripts/audit-release-d0-workloads.mjs "$base/scripts/"
+          sha256sum scripts/audit-release-d0-workloads.mjs > artifacts/core-c/workload-hash.txt
+          git rev-parse HEAD > artifacts/core-c/head-sha.txt
+          git -C "$base" rev-parse HEAD > artifacts/core-c/base-sha.txt
+          (cd "$base" && node --experimental-strip-types scripts/audit-release-d0-workloads.mjs --core-c "$candidate/artifacts/core-c/base-simulation.json")
+          node --experimental-strip-types scripts/audit-release-d0-workloads.mjs --core-c artifacts/core-c/candidate-simulation.json
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';import assert from 'node:assert/strict';
+          const load=name=>JSON.parse(fs.readFileSync('artifacts/core-c/'+name+'-simulation.json'));
+          const b=load('base'),c=load('candidate');
+          assert.equal(b.workloads.length,17);assert.equal(c.workloads.length,17);
+          const specs=x=>x.workloads.map(({label,seed,mission,scale,requestedTicks,workload,hostiles,civilianActors})=>({label,seed,mission,scale,requestedTicks,workload,hostiles,civilianActors}));
+          assert.deepEqual(specs(c),specs(b),'different workload provenance');
+          for(const r of [...b.workloads,...c.workloads]){
+           assert.ok(r.ticks>0&&r.phaseDetail&&r.routeGrid,'missing actual simulation evidence '+r.label);
+           assert.ok(Number.isFinite(r.timing.simulation.p99)&&Number.isFinite(r.routeGrid.searches));
+          }
+          // Every optimization-only checkpoint preserves the actual grid
+          // work or reduces it. A timing-only speedup is not enough.
+          for(const [i,r] of c.workloads.entries()){
+           const before=b.workloads[i].routeGrid;
+           assert.ok(r.routeGrid.searches<=before.searches,r.label+' route search growth');
+           assert.ok(r.routeGrid.expanded<=before.expanded,r.label+' grid expansion growth');
+          }
+          const rows=c.workloads.map((r,i)=>({label:r.label,base:b.workloads[i].timing,candidate:r.timing,basePhases:b.workloads[i].phaseDetail,candidatePhases:r.phaseDetail,baseGrid:b.workloads[i].routeGrid,candidateGrid:r.routeGrid}));
+          fs.writeFileSync('artifacts/core-c/phase-comparison.json',JSON.stringify(rows,null,2));
+          NODE
+          node scripts/compare-release-d0-workloads.mjs artifacts/core-c/base-simulation.json artifacts/core-c/candidate-simulation.json artifacts/core-c/d0-parity.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: core-c-simulation-matrix
+          path: artifacts/core-c/
+          if-no-files-found: warn
+  physical:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        cohort: [historical11, fresh22, frozen22]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Exact-base physical evidence with matching readonly audit
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+          COHORT: ${{ matrix.cohort }}
+        run: |
+          set -euo pipefail
+          candidate="$PWD"
+          base="$RUNNER_TEMP/core-c-physical-base"
+          git worktree add --detach "$base" "$BASE_SHA"
+          trap 'git worktree remove --force "$base"' EXIT
+          ln -s "$candidate/node_modules" "$base/node_modules"
+          cmp "$base/package-lock.json" package-lock.json
+          mkdir -p artifacts/core-c
+          cp scripts/audit-r7-squad-execution.mjs "$base/scripts/"
+          sha256sum scripts/audit-r7-squad-execution.mjs > artifacts/core-c/workload-hash.txt
+          git rev-parse HEAD > artifacts/core-c/head-sha.txt
+          git -C "$base" rev-parse HEAD > artifacts/core-c/base-sha.txt
+          args=(--progress --route-quality --route-transitions --d329-cancellation-door-witness --entry-settle-witness --core-c-route-forensics)
+          case "$COHORT" in
+            historical11) sites=11; args+=(--trace-cases=31084:authored:rook,31110:entry:ash);;
+            fresh22) sites=22; args+=(--d318-fresh22);;
+            frozen22) sites=22; args+=(--d315b4-blind22);;
+          esac
+          set +e
+          (cd "$base" && node --experimental-strip-types scripts/audit-r7-squad-execution.mjs "$sites" 2700 "${args[@]}") > artifacts/core-c/base.json
+          base_status=$?
+          node --experimental-strip-types scripts/audit-r7-squad-execution.mjs "$sites" 2700 "${args[@]}" > artifacts/core-c/candidate.json
+          candidate_status=$?
+          set -e
+          printf '{"baseAuditExit":%s,"candidateAuditExit":%s}\n' "$base_status" "$candidate_status" > artifacts/core-c/audit-status.json
+          node scripts/verification/core-c-physical-forensics.mjs artifacts/core-c/base.json artifacts/core-c/candidate.json artifacts/core-c/physical-forensics.json
+          test "$base_status" -eq 0
+          test "$candidate_status" -eq 0
+      - name: Paired unchanged D3 and A8 absolute gates, with raw evidence
+        if: always()
+        env:
+          COHORT: ${{ matrix.cohort }}
+        run: |
+          set -euo pipefail
+          test -s artifacts/core-c/base.json
+          test -s artifacts/core-c/candidate.json
+          # The absolute tests are unchanged and their raw results are retained.
+          # Current-main non-regression is enforced separately above. An
+          # absolute gate that passed on main must still pass on the candidate.
+          paired_gate() {
+            local label="$1"; shift
+            local b=0 c=0
+            "$@" artifacts/core-c/base.json > "artifacts/core-c/base-$label.txt" 2>&1 || b=$?
+            "$@" artifacts/core-c/candidate.json > "artifacts/core-c/candidate-$label.txt" 2>&1 || c=$?
+            cat "artifacts/core-c/base-$label.txt" "artifacts/core-c/candidate-$label.txt"
+            printf '%s base=%s candidate=%s\n' "$label" "$b" "$c"
+            if [ "$b" -eq 0 ] && [ "$c" -ne 0 ]; then return 1; fi
+            if [ "$b" -ne 0 ] && [ "$c" -ne 0 ]; then
+              echo "::warning::Inherited absolute $label failure; see both raw reports and mandatory physical comparator."
+            fi
+          }
+          if [ "$COHORT" = historical11 ]; then
+            paired_gate d3 node scripts/verify-d3-30-mainline.mjs
+          fi
+          paired_gate a8 node scripts/verification/ci-a8-physical-acceptance.mjs "$COHORT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: core-c-physical-${{ matrix.cohort }}
+          path: artifacts/core-c/
+          if-no-files-found: warn
+
+  world-provenance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        cohort: [historical11, fresh22, frozen22]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Capture original A8 and actual modern world inputs independently
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+          COHORT: ${{ matrix.cohort }}
+          A8_SHA: 5cbd3c1fba4e3e983cdc9bc523a3b50177735e18
+        run: |
+          set -euo pipefail
+          candidate="$PWD"
+          base="$RUNNER_TEMP/core-c-world-base"
+          old="$RUNNER_TEMP/core-c-world-a8"
+          git worktree add --detach "$base" "$BASE_SHA"
+          git worktree add --detach "$old" "$A8_SHA"
+          trap 'git worktree remove --force "$base"; git worktree remove --force "$old"' EXIT
+          cmp "$base/package-lock.json" package-lock.json
+          ln -s "$candidate/node_modules" "$base/node_modules"
+          # Historical package.json declares three, but predates the lockfile.
+          # Use matched installed dependencies for this diagnostic only if
+          # the actual runtime dependency declarations are identical; do not
+          # represent this as an original historical dependency snapshot.
+          if [ -f "$old/package-lock.json" ]; then
+            (cd "$old" && npm ci --no-audit --no-fund)
+          else
+            node --input-type=module - "$old/package.json" "$candidate/package.json" <<'NODE'
+          import fs from 'node:fs';import assert from 'node:assert/strict';
+          const [a,b]=process.argv.slice(2).map(p=>JSON.parse(fs.readFileSync(p)));
+          assert.deepEqual(a.dependencies,b.dependencies,'historical runtime dependency mismatch');
+          NODE
+            ln -s "$candidate/node_modules" "$old/node_modules"
+          fi
+          out="$candidate/artifacts/core-c-world"
+          mkdir -p "$out"
+          for root in "$base" "$old"; do
+            mkdir -p "$root/scripts/verification"
+            cp scripts/verification/core-c-world-provenance.mjs "$root/scripts/verification/"
+          done
+          (cd "$old" && node --experimental-strip-types scripts/verification/core-c-world-provenance.mjs capture "$COHORT" "$out/a8-worlds.json")
+          (cd "$base" && node --experimental-strip-types scripts/verification/core-c-world-provenance.mjs capture "$COHORT" "$out/base-worlds.json")
+          node --experimental-strip-types scripts/verification/core-c-world-provenance.mjs capture "$COHORT" "$out/candidate-worlds.json"
+          node --experimental-strip-types scripts/verification/core-c-world-provenance.mjs compare "$out/a8-worlds.json" "$out/base-worlds.json" "$out/a8-vs-modern.json"
+          node --experimental-strip-types scripts/verification/core-c-world-provenance.mjs compare "$out/base-worlds.json" "$out/candidate-worlds.json" "$out/base-vs-candidate.json"
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';import assert from 'node:assert/strict';
+          const r=JSON.parse(fs.readFileSync('artifacts/core-c-world/base-vs-candidate.json'));
+          assert.equal(r.geometryChanged,0,'C1 changed generated physical worlds');
+          assert.equal(r.initialDoorStateChanged,0,'C1 changed initial door state');
+          NODE
+          cp scripts/audit-r7-squad-execution.mjs "$base/scripts/"
+          args=(--progress --route-quality --route-transitions --d329-cancellation-door-witness --entry-settle-witness --core-c-route-forensics)
+          case "$COHORT" in
+            historical11) sites=11;;
+            fresh22) sites=22; args+=(--d318-fresh22);;
+            frozen22) sites=22; args+=(--d315b4-blind22);;
+          esac
+          # The original engine uses its own original generator and auditor.
+          # Modern engines receive byte-identical historical site payloads.
+          # Keep all three raw outcomes; neither lane replaces current gates.
+          oldargs=(--progress --route-quality --route-transitions --d329-cancellation-door-witness)
+          case "$COHORT" in
+            fresh22) oldargs+=(--d318-fresh22);;
+            frozen22) oldargs+=(--d315b4-blind22);;
+          esac
+          set +e
+          (cd "$old" && node --experimental-strip-types scripts/audit-r7-squad-execution.mjs "$sites" 2700 "${oldargs[@]}") > "$out/a8-native.json"
+          old_status=$?
+          (cd "$base" && node --experimental-strip-types scripts/audit-r7-squad-execution.mjs "$sites" 2700 "${args[@]}" "--core-c-site-fixtures=$out/a8-worlds.json") > "$out/base-archived.json"
+          base_status=$?
+          node --experimental-strip-types scripts/audit-r7-squad-execution.mjs "$sites" 2700 "${args[@]}" "--core-c-site-fixtures=$out/a8-worlds.json" > "$out/candidate-archived.json"
+          candidate_status=$?
+          node scripts/verification/ci-a8-physical-acceptance.mjs "$COHORT" "$out/a8-native.json" > "$out/a8-native-gate.txt" 2>&1
+          old_gate=$?
+          node scripts/verification/ci-a8-physical-acceptance.mjs "$COHORT" "$out/base-archived.json" > "$out/base-archived-gate.txt" 2>&1
+          base_gate=$?
+          node scripts/verification/ci-a8-physical-acceptance.mjs "$COHORT" "$out/candidate-archived.json" > "$out/candidate-archived-gate.txt" 2>&1
+          candidate_gate=$?
+          set -e
+          printf '{"oldAudit":%s,"baseAudit":%s,"candidateAudit":%s,"oldGate":%s,"baseGate":%s,"candidateGate":%s}\n' "$old_status" "$base_status" "$candidate_status" "$old_gate" "$base_gate" "$candidate_gate" > "$out/status.json"
+          cat "$out/status.json"
+          node scripts/verification/core-c-physical-forensics.mjs "$out/base-archived.json" "$out/candidate-archived.json" "$out/archived-comparison.json"
+          test "$old_status" -eq 0
+          test "$base_status" -eq 0
+          test "$candidate_status" -eq 0
+          # This lane isolates generator drift; current generated A8/D3
+          # gates remain independent mandatory jobs above. On actual
+          # historical inputs, do not newly fail a previously passing gate.
+          if [ "$base_gate" -eq 0 ]; then test "$candidate_gate" -eq 0; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: core-c-world-provenance-${{ matrix.cohort }}
+          path: artifacts/core-c-world/
+          if-no-files-found: warn

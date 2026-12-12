@@ -37,7 +37,10 @@ test('visual acquisition is fixed-step, actor-personal and not a UI fog source',
  assert.match(visual,/geometricallyVisible\(observer,subject,s\)/);
  assert.match(visual,/addObservation\(observer\.awareness,visibleObservation\(/);
  assert.match(visual,/subject\.side===observer\.side/);
- assert.doesNotMatch(visual,/\b(?:window|document|requestAnimationFrame|Math\.random)\b/);
+ // Ignore the physical window-covering module specifier, not executable
+ // identifiers: this source guard still forbids browser/clock/RNG access.
+ const executable=visual.replace(/from ['"][^'"\n]+['"]/g,'from SOURCE');
+ assert.doesNotMatch(executable,/\b(?:window|document|requestAnimationFrame|Math\.random)\b/);
 });
 
 test('decision module contains no second frame loop or game-owned clock',()=>{

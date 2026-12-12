@@ -66,7 +66,11 @@ export function registerSessionWorldGeometry(s:Session):SessionWorldGeometry{
  const indexed=()=>{
   if(invalidated||lastRevision!==s.objectRevision||lastLength!==cover.length){
    invalidated=false;
-   index=new TacticalGeometryIndex(walls,cover);
+   // Preserve immutable wall buckets and typed visitation storage. An
+   // explicitly reentrant mutation gets a new index, leaving the active
+   // predicate's original bucket traversal intact.
+   if(index.querying)index=new TacticalGeometryIndex(walls,cover);
+   else index.refreshCover(cover);
    lastRevision=s.objectRevision;lastLength=cover.length;epoch++;
   }
   return index;

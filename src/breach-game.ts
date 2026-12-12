@@ -14,7 +14,6 @@ import {coveringActionSeconds} from './breach-window-covering-interaction.ts';
 import {plannedControl} from './breach-tactical-control-commands.ts';
 import {coveringActorAvailable,coveringContactStandpoint,desiredCovering,sameCovering,type CoveringAction} from './breach-window-covering-interaction.ts';
 import {normalizeWindowCovering} from './breach-window-coverings.ts';
-import {windowCoveringsBlockSight} from './breach-window-covering-optics.ts';
 import {projectedTransportPatient} from './breach-transport-controls.ts';
 import {planAim} from './breach-plan-aim-commands.ts';
 import {planWait,planSync} from './breach-plan-utility-commands.ts';
@@ -42,7 +41,12 @@ export {setWaitDuration,setNodeControl,setStartPace,plannedControl,setMoveSprint
 import {OBJECTIVE,EXTRACTION,SCENARIOS} from './breach-scenario-defaults.ts';
 export {OBJECTIVE,EXTRACTION,SCENARIOS};
 import {createCombatFiringPipeline} from './breach-firing-pipeline.ts';
-import {advanceActorSightProgress,observeActorContactEvidence} from './breach-visual-acquisition.ts';
+import {advanceActorSightProgress,observeActorContactEvidence,unobstructed,
+ geometricallyVisible,inSight,personDetected,isDetected,isSeen,
+ observerPointVisible,liveVisibility} from './breach-visual-acquisition.ts';
+export {geometricallyVisible,inSight,personDetected,isDetected,isSeen,
+ observerPointVisible,observerBodyVisible,liveBodyVisible,liveVisibility,
+ CASUALTY_CLOSE_AWARENESS_RADIUS} from './breach-visual-acquisition.ts';
 import {createEnemyDecisionController} from './breach-enemy-decision-controller.ts';
 import {edit,validEditedPlan,knownDoorApproach,atomicTeamEdit,sealPlanHistoryForExecution,undoAuthoredPlan,redoAuthoredPlan} from './breach-plan-authoring.ts';
 import {advanceSimulationTick,type SimulationPhasePort} from './breach-simulation-phases.ts';
@@ -62,7 +66,7 @@ import type {ActorMotorHooks} from './breach-motor-contract.ts';
  * Author intent is editable PlanNode[]; motor navigation is transient.
  * The core retains the 052 static geometry and starter actors, not its old simulation.
  */
-import {type Pt,type Operator,type TacticalState,type Door,type Side,W,H,COVER,OPERATOR_RADIUS,segmentsCross,doorCenter,doorLeafSegment,doorBlocksRay,doorBlocksSightRay,pointToSegment} from './breach-core.ts';
+import {type Pt,type Operator,type TacticalState,type Door,type Side,W,H,COVER,OPERATOR_RADIUS,segmentsCross,doorCenter,doorLeafSegment,doorBlocksRay,pointToSegment} from './breach-core.ts';
 import {type PlanNode,type PlanKind,type PlanHistory,type DoorMethod,type AimInstruction,makeHistory,copyNodes,modifyNode,type FirePolicy,type PlanControlSnapshot,length,targetAngle,angleDifference} from './breach-plan.ts';
 import {entryLanes,sharedEntryRouteOrigin} from './breach-entry-lanes.ts';
 import {settleKnownEntryLandings} from './breach-entry-landing.ts';
@@ -71,23 +75,19 @@ import type {Site,SiteScale} from './breach-site.ts';
 import type {OperationDossierV1} from './briefing/briefing-types.ts';
 import type {EncounterContext,EncounterActivity,EncounterReadiness,EncounterRole} from './worldgen/encounter-types.ts';
 
-import {WEAPONS,injuryReload,exposure,type WeaponId,type BattleEvent} from './breach-combat.ts';
+import {WEAPONS,injuryReload,type WeaponId,type BattleEvent} from './breach-combat.ts';
 import {validateThrow,sampleThrow,type ThrowPath} from './breach-flash.ts';
-import {segmentHitsBox} from './breach-ray.ts';
 
 import {microKeyAt} from './breach-fog-memory.ts';
 import {forEachGroundSightCandidate} from './breach-ground-discovery.ts';
 import {coarseGroundEvidenceAt} from './breach-ground-knowledge.ts';
-import {groundView,groundViewCandidate} from './breach-ground-view.ts';
+import {groundView} from './breach-ground-view.ts';
 import {sightRangeForSite,NEAR_FINE_SIGHT_RANGE} from './breach-visibility-range-policy.ts';
-import {sightDiagnosticsEnabled,sightDiagnosticCounts} from './breach-sight-cost-counters.ts';
-import {cachedActorGroundView} from './breach-live-visual-candidates.ts';
 import {notePersonalGround} from './breach-replay-personal-ground.ts';
 import {type FireBlock} from './breach-fire-safety.ts';
 import {advanceTrainingTrial} from './training/training-trial-controller.ts';
 
 
-import {coverBlocksOpticalSight} from './breach-optical-occlusion.ts';
 import {doorReachable,doorWouldStrikeActors,PUSHED_OPEN_LIMIT}
  from './breach-door.ts';
 
@@ -114,7 +114,6 @@ import {sessionWorldGeometry,publishSessionCoverToActiveSite} from './breach-wor
 import type {SuspicionMemory} from './breach-ai-suspicion.ts';
 
 import {TacticalRouteCache} from './breach-tactical-route-cache.ts';
-import {PerceptionPairCache} from './breach-perception-cache.ts';
 
 
 
@@ -143,7 +142,6 @@ import {type GroupRole} from './breach-ai-coordination.ts';
 
 
 import type {ActorAwareness} from './breach-awareness.ts';
-import {detectedSight,confirmedSight} from './breach-visual-perception.ts';
 
 import type {LightingMode} from './equipment-site-lighting.ts';
 import {powerControlAt,controlPosition,POWER_CONTROL_REACH,plannedPowerControlState}
@@ -153,7 +151,7 @@ import type {DoorTraversalEpisode} from './breach-door-traversal-episode.ts';
 import type {DoorHandContact} from './breach-door-hand-contact.ts';
 import type {PhysicalContact} from './breach-physical-contact-anchor.ts';
 import {advanceCoverStances} from './breach-cover-stance.ts';
-import {effectiveEyeHeight,effectiveAimHeight} from './breach-cover-height.ts';
+import {effectiveEyeHeight} from './breach-cover-height.ts';
 import {advanceContextualSupportContacts}
  from './breach-contextual-support-contact.ts';
 
@@ -528,7 +526,6 @@ function ensurePassageSchedule(s:Session):PassageSchedule{
  return schedule;
 }
 const tacticalRoutes=new WeakMap<Session,TacticalRouteCache>();
-const perceptionBySession=new WeakMap<Session,PerceptionPairCache>();
 /** Exact-authority cache: geometry epoch and precise leaf state fully
  * invalidate a physical route. No uncertain player intel is reused here. */
 function cachedEnemyRoute(s:Session,from:Pt,to:Pt,physicalDoors=false):Pt[]{
@@ -1960,57 +1957,17 @@ function hear(s:Session,p:Pt,radius:number,kind:string){
   s.noise.push({id:s.nextNoiseId++,p:clone(p),radius,time:s.seconds,kind});
   if(s.noise.length>22)s.noise.shift();
 }
-function unobstructed(a:Pt,b:Pt,s:Session,lowBlocks:boolean){
-  const ray={a,b};
-  if(sessionWorldGeometry(s).staticWallBlocksRay(ray))return false;
-  if(doorBlocksSightRay(s.doors,ray))return false;
-  if(windowCoveringsBlockSight(s,a,b,lowBlocks?22:32))return false;
-  // The broadphase only excludes distant static obstacles; the final
-  // slab and optical tests remain authoritative at any framerate.
-  return !sessionWorldGeometry(s).someCoverAlongRay(a,b,o=>coverBlocksOpticalSight(o,lowBlocks)&&
-    segmentHitsBox(a,b,o));
-}
 /** Far-ground sight history remains observer-owned and session-bounded. */
 const farGroundSeen=new WeakMap<Session,Map<string,Set<string>>>();
-/** Physical geometry visibility, independently of acquisition time. */
-export function geometricallyVisible(a:TeamActor,b:TeamActor,s:Session){
-  // Most pairs are outside acquisition distance or facing. Reject them
-  // BEFORE touching the cache or checking any doors. Only genuinely
-  // possible LOS rays are expensive enough to merit memoization.
-  if(a.health<=0||b.health<=0||d(a.p,b.p)>sightRangeForSite(s.site))return false;
-  const delta=angleDifference(a.heading,angle(a.p,b.p));
-  if(Math.abs(delta)>.94)return false;
-  if(smokeObscures(s.smokeRegions,a.p,b.p))return false;
-  let cache=perceptionBySession.get(s);
-  if(!cache){cache=new PerceptionPairCache();perceptionBySession.set(s,cache);}
-  // This remains exact through mid-tick door interactions, actor movement,
-  // crouching and cover damage. Neither fog nor awareness is cached.
-  return cache.get(a,b,s.seconds,
-    s.objectRevision+'/'+sessionWorldGeometry(s).revision,s.doors,()=>
-      !windowCoveringsBlockSight(s,a.p,b.p,effectiveEyeHeight(a),effectiveAimHeight(b))&&
-      !exposure(a.p,b.p,s.doors,
-        b.posture==='crouch',a.posture==='crouch',true,
-        sessionWorldGeometry(s).walls,sessionWorldGeometry(s).cover,
-        effectiveEyeHeight(a),effectiveAimHeight(b)).blocked);
-}
-/** Confirmed vision is acquired over simulated time; rendering never grants sight. */
-export function inSight(a:TeamActor,b:TeamActor,s:Session){
- return geometricallyVisible(a,b,s)&&confirmedSight(a.awareness.visualProgress[b.id]??0);
-}
-/** One individual's physically detected silhouette, still unidentified. */
-export function personDetected(a:TeamActor,b:TeamActor,s:Session):boolean{
- return geometricallyVisible(a,b,s)&&
-   detectedSight(a.awareness.visualProgress[b.id]??0);
-}
-export const isDetected=(s:Session,target:TeamActor)=>
-  s.intel.mode==='full-view'||team(s).some(a=>personDetected(a,target,s));
-export const isSeen=(s:Session,target:TeamActor)=>
-  s.intel.mode==='full-view'||team(s).some(a=>inSight(a,target,s));
 export function lastKnown(s:Session,id:string){
   return s.known.get(id)??null;
 }
 function observe(s:Session){
   observeActorContactEvidence(s,inSight);
+  // This phase records only evidence and notifications, not roster changes.
+  // Keep the source order and live actor references; avoid repeated filters.
+  const friendlies=team(s);
+  const hostiles=enemies(s);
   const updateGround=s.intelObservedAt<0||
     s.seconds-s.intelObservedAt>=.14;
   if(updateGround){
@@ -2030,9 +1987,9 @@ function observe(s:Session){
     // Optional evidence is only discovered by genuine team observation;
     // full-view architecture never pre-reveals its location.
     if(s.optionalIntel.length)observeOptionalIntel(s.optionalIntel,p=>
-      team(s).some(a=>observerPointVisible(s,a,p)));
+      friendlies.some(a=>observerPointVisible(s,a,p)));
     if(s.objectiveIntel){
-      const observed=team(s).some(a=>
+      const observed=friendlies.some(a=>
         observerPointVisible(s,a,actualObjective));
       if(observed&&rescueSubject)
         s.scenario.objective=clone(actualObjective);
@@ -2042,7 +1999,7 @@ function observe(s:Session){
   }
   // Site knowledge persists, current knowledge does not. Sight has geometry,
   // distance and facing: invisible opponents never leak through the UI.
-  for(const blue of team(s)){
+  for(const blue of friendlies){
     if(blue.health<=0)continue;
     // Remember every small patch actually seen, including areas that
     // fall between the old 40-unit sample points when pieing a room.
@@ -2050,11 +2007,14 @@ function observe(s:Session){
     if(updateGround){
       const beforeGroundSize=s.seenGround.size;
       const sight=groundView(blue.p.x,blue.p.y,blue.heading);
+      const lowBlocks=blue.posture==='crouch'||effectiveEyeHeight(blue)<25;
+      const groundClear=(p:Pt)=>!smokeObscures(s.smokeRegions,blue.p,p)&&
+        unobstructed(blue.p,p,s,lowBlocks);
       const bounds=s.site?.bounds??{minX:0,minY:0,maxX:W,maxY:H};
       // Preserve the exact historical ordering of fine and micro samples,
       // and keep occlusion / memory mutation in authoritative simulation.
       forEachGroundSightCandidate(sight,bounds,20,(col,row,p)=>{
-        if(smokeObscures(s.smokeRegions,blue.p,p)||!unobstructed(blue.p,p,s,blue.posture==='crouch'||effectiveEyeHeight(blue)<25))return;
+        if(!groundClear(p))return;
         const fine='fine:'+col+','+row;
         s.seenGround.add(fine);
         notePersonalGround(s,blue.id,s.seconds,fine);
@@ -2063,7 +2023,7 @@ function observe(s:Session){
         notePersonalGround(s,blue.id,s.seconds,coarse);
       });
       forEachGroundSightCandidate(sight,bounds,10,(col,row,p)=>{
-        if(smokeObscures(s.smokeRegions,blue.p,p)||!unobstructed(blue.p,p,s,blue.posture==='crouch'||effectiveEyeHeight(blue)<25))return;
+        if(!groundClear(p))return;
         const micro=microKeyAt(col,row);
         s.seenGround.add(micro);
         notePersonalGround(s,blue.id,s.seconds,micro);
@@ -2086,7 +2046,7 @@ function observe(s:Session){
           if(dx*dx+dy*dy<=NEAR_FINE_SIGHT_RANGE**2)return;
           const fine='fine:'+col+','+row;
           if(viewed.has(fine))return;
-          if(smokeObscures(s.smokeRegions,blue.p,p)||!unobstructed(blue.p,p,s,blue.posture==='crouch'||effectiveEyeHeight(blue)<25))return;
+          if(!groundClear(p))return;
           viewed.add(fine);s.seenGround.add(fine);
           notePersonalGround(s,blue.id,s.seconds,fine);
           const coarse=Math.floor(p.x/40)+','+Math.floor(p.y/40);
@@ -2096,7 +2056,7 @@ function observe(s:Session){
       }
       if(s.seenGround.size!==beforeGroundSize)s.seenGroundRevision++;
     }
-    for(const e of enemies(s)){
+    for(const e of hostiles){
       if(inSight(blue,e,s)){
         const old=s.known.get(e.id);
         if(!old||s.seconds-old.at>.20){
@@ -2637,54 +2597,6 @@ export function knownAt(s:Session,x:number,y:number){
  */
 /** Shared friendly ground-FOV precheck. Geometry/LOS and acquired actor
  * awareness remain separate authoritative decisions, not renderer hints. */
-function friendlyGroundSightCandidate(s:Session,observer:TeamActor,p:Pt):boolean{
-  return observer.side==='blue'&&observer.health>0&&
-    groundViewCandidate(cachedActorGroundView(observer,sightRangeForSite(s.site)),p.x,p.y);
-}
-export function observerPointVisible(
-  s:Session,observer:TeamActor,p:Pt
-):boolean{
-  if(sightDiagnosticsEnabled)sightDiagnosticCounts.personalQueries++;
-  if(!friendlyGroundSightCandidate(s,observer,p))return false;
-  if(sightDiagnosticsEnabled)sightDiagnosticCounts.personalOcclusionProbes++;
-  return !smokeObscures(s.smokeRegions,observer.p,p)&&unobstructed(observer.p,p,s,observer.posture==='crouch'||
-    effectiveEyeHeight(observer)<25);
-}
-/** Body-only close awareness: the center of a prone casualty can lie
- * behind an operator while much of the model is still alongside them.
- * No ground, living actor, or combat perception is granted by this test.
- * Keep the actual world occlusion check, even inside the close radius. */
-export const CASUALTY_CLOSE_AWARENESS_RADIUS=24;
-export function observerBodyVisible(s:Session,observer:TeamActor,p:Pt):boolean{
-  if(observer.side!=='blue'||observer.health<=0)return false;
-  const dx=observer.p.x-p.x,dy=observer.p.y-p.y;
-  if(dx*dx+dy*dy<=CASUALTY_CLOSE_AWARENESS_RADIUS**2)
-    return !smokeObscures(s.smokeRegions,observer.p,p)&&unobstructed(observer.p,p,s,observer.posture==='crouch'||effectiveEyeHeight(observer)<25);
-  return observerPointVisible(s,observer,p);
-}
-export function liveBodyVisible(s:Session,p:Pt):boolean{
-  return s.intel.mode==='full-view'||s.operators.some(a=>observerBodyVisible(s,a,p));
-}
-export function liveVisibility(s:Session,p:Pt){
-  if(sightDiagnosticsEnabled)sightDiagnosticCounts.liveQueries++;
-  if(s.intel.mode==='full-view'){
-    if(sightDiagnosticsEnabled)sightDiagnosticCounts.fullViewQueries++;
-    return true;
-  }
-  // Count potential LOS work only for opt-in diagnostics. Every real
-  // occlusion query remains authoritative; these are not sight caches.
-  // The normal path pays only the disabled Boolean checks.
-  for(const a of s.operators){
-    if(!friendlyGroundSightCandidate(s,a,p))continue;
-    if(sightDiagnosticsEnabled)sightDiagnosticCounts.liveOcclusionProbes++;
-    if(!smokeObscures(s.smokeRegions,a.p,p)&&unobstructed(a.p,p,s,a.posture==='crouch'||
-      effectiveEyeHeight(a)<25)){
-      if(sightDiagnosticsEnabled)sightDiagnosticCounts.liveHits++;
-      return true;
-    }
-  }
-  return false;
-}
 export function nearestDoor(s:Session,p:Pt):Door|null{
   // Preserve the existing stable first-door tie break without sorting
   // and allocating a candidate list on each contextual door query.
