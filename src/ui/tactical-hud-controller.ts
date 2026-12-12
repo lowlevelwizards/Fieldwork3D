@@ -59,7 +59,7 @@ import {team,isSeen,missionText,operationBriefing,
 import {injuryOf,WEAPONS} from '../breach-combat.ts';
 import {magazineAlert} from '../arsenal/live-magazine-capacity.ts';
 import {liveExecutionStatus,liveExecutionNotice} from './live-execution-presentation.ts';
-import {compactExecutionStatus} from './tactical-hud-density.ts';
+import {compactExecutionStatus,visibleCurrentGameStatus} from './tactical-hud-density.ts';
 import {tacticalUiActionAvailability,availableFlashOrders} from './tactical-command-affordances.ts';
 import {availableThrowableOrders} from '../breach-utility-budget.ts';
 import {ExecutionNoticeFeed,locateNoticeOrder} from './execution-feedback.ts';
@@ -551,9 +551,10 @@ export function createTacticalHudController(
       down:!a||a.health<=0
     });
     const engagement=a?.engagementStatus;
-    const showEngagement=!replaying&&state.started&&id===selected&&!!a&&a.health>0&&
-      !!engagement&&state.seconds-engagement.at>=0&&state.seconds-engagement.at<=.25&&
-      (execution?.kind==='idle'||execution?.kind==='complete'||execution?.kind==='holding');
+    const showEngagement=!!engagement&&visibleCurrentGameStatus(engagement,{
+      selected:id===selected,started:state.started,replaying,phase:state.phase,
+      down:!a||a.health<=0,seconds:state.seconds,executionKind:execution?.kind
+    });
     writeDomHidden(stateLine,!status.visible&&!showEngagement&&medicalAlert==='none');
     writeDomText(stateLine,medicalAlert!=='none'?medicalAlert.toUpperCase():showEngagement?engagement.label:status.label);
     const executionKind=execution?.kind??'idle';
