@@ -33,7 +33,7 @@ export function auditDispatchNarratives(count=10000){
   bytes+=JSON.stringify(p).length;
   if(lastTitle===p.title)repeatedAdjacent++;lastTitle=p.title;
   const b=bands[band];b.samples++;b.titles.add(p.title);b.incidents.add(p.incidentId);
-  bump(b.timing,k.responseTiming);bump(b.environment,operationEnvironmentLabel(campaignEnvironment(seed,'civilian',band)));
+  bump(b.timing,k.responseTiming);bump(b.environment,operationEnvironmentLabel(campaignEnvironment(seed,'civilian',band,2)));
  }
  const catalogPairs=DISPATCH_D8_INCIDENT_IDS.flatMap(id=>dispatchIncidentDefinition(id)!.buildings!.map(b=>id+'/'+b));
  return {samples:n,uniqueTitles:titles.size,uniqueLeads:leads.size,uniqueIncidentBuildings:pairs.size,
