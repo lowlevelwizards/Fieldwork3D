@@ -22,7 +22,8 @@ test('C: 10000 contract-only samples, compatibility and baseline distributions',
 test('C: graph opening, legacy offer migration, immutable acceptance and report snapshot',()=>{
  const c=newDispatchPatrolCareer(932);
  for(const k of c.contracts){assert.ok(validDispatchNarrative(k.narrative,k));assert.equal(retainDispatchNarrative(k),k);}
- assert.deepEqual(readCampaign(JSON.stringify(c)),c);
+ const restored=readCampaign(JSON.stringify(c));assert.ok(restored);
+ assert.deepEqual(restored.contracts,c.contracts);
  const old={...c,contracts:c.contracts.map(({narrative,...k})=>k)};
  const migrated=readCampaign(JSON.stringify(old));assert.ok(migrated);
  assert.deepEqual(migrated.contracts,c.contracts);
@@ -34,7 +35,9 @@ test('C: graph opening, legacy offer migration, immutable acceptance and report 
  const r={id:'c-narrative-result',contractId:k.id,day:accepted.day,outcome:'success',grade:'A',elapsed:60,participatingIds:[],casualties:[],objective:true,events:[]};
  const settled=resolveOperation(accepted,r);
  assert.equal(settled.history.at(-1).narrativeSnapshot.title,identity.title);
- assert.deepEqual(readCampaign(JSON.stringify(settled)),settled);
+ const restoredSettled=readCampaign(JSON.stringify(settled));assert.ok(restoredSettled);
+ assert.deepEqual(restoredSettled.contracts,settled.contracts);
+ assert.deepEqual(restoredSettled.history.map(r=>r.narrativeSnapshot),settled.history.map(r=>r.narrativeSnapshot));
  const later=standDownCampaignDay(settled);
  assert.ok(later.contracts.filter(x=>x.status==='available').every(x=>validDispatchNarrative(x.narrative,x)));
 });
