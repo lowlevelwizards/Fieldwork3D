@@ -4821,3 +4821,27 @@ body.nvg-selected-view #nvgOptics{
 .tactical-hud .unit[data-medical-alert="bleeding"],.tactical-hud .unit[data-medical-alert="critical"]{box-shadow:inset 0 0 0 1px #e68c7b}
 .tactical-hud .unit[data-medical-alert="critical"] strong{color:#ff9b8e}
 @media(max-width:650px) and (orientation:portrait){.tactical-hud > #campaignHandoverButton:not([hidden]){width:min(60%,280px);min-height:46px;padding:6px 12px}}
+
+/* Feedback B: an open person palette replaces the ordinary command surface.
+ * The close affordance stays in the original delegated command container. */
+.context-tools[data-action-mode="person"] .context-primary{
+ grid-template-columns:minmax(0,1fr)!important;
+ grid-auto-flow:row!important;grid-auto-columns:auto!important;
+}
+.context-tools[data-action-mode="person"] .context-person-toggle{
+ min-height:44px!important;
+}
+.context-tools[data-action-mode="person"] .fw-context-heading{
+ display:block!important;white-space:normal;overflow-wrap:anywhere;
+}
+.context-tools[data-action-mode="person"] .context-person{
+ border-top:0;padding-top:0;
+}
+/* Handover is a scene-wide completion command, not a person order.
+ * Preserve its separate authoritative action and touch target, but make
+ * the measured dock row compact and visually distinct from GO. */
+.tactical-hud > #campaignHandoverButton:not([hidden]){
+ width:auto;max-width:100%;min-height:44px;padding:5px 14px;
+ align-self:flex-end;justify-self:end;font-size:12px;
+ background:#314f47;color:#d7e7d6;border-color:#8fae99;
+}
