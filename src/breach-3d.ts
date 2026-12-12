@@ -1,3 +1,4 @@
+import {fixtureTemplatePolicy} from './rendering/breach-fixture-template.ts';
 import {hasIssuedPrimary,issuedNightVision} from './equipment-loadouts.ts';
 import {nvgOperational} from './equipment-night-vision.ts';
 import {personnelPassPose} from './breach-personnel-yield.ts';
@@ -135,7 +136,7 @@ import {lightBeamBlockers,lightBeamFootprint,operatorLightBeam,LIGHT_BEAM_SAMPLE
  from './equipment-weapon-light-beam.ts';
 import {type Site,type Room,type WideOpening} from './breach-site.ts';
 import {packPrimaryMagazineMass} from './operator-backpack-motion.ts';
-import {bakedOperatorCarry,prewarmSavedOperatorCarry}
+import {bakedOperatorCarry}
  from './rendering/breach-saved-operator-carry-bake.ts';
 import {updateOperatorAppearance} from './breach-operator-appearance.ts';
 import {readEquipmentInteraction} from './breach-equipment-interaction-pose.ts';
@@ -158,7 +159,7 @@ import {preOpenDoorCandidate} from './breach-preopen-contact.ts';
 import {validateThrow} from './breach-flash.ts';
 import {footAnchorReachable} from './breach-navigation.ts';
 import {debriefPortraitPose,type DebriefPortraitStatus} from './breach-debrief-pose.ts';
-import {createOperatorRig,poseOperator,type OperatorRig} from './breach-operator-rig.ts';
+import {compileTacticalRigHead,createOperatorRig,poseOperator,type OperatorRig} from './breach-operator-rig.ts';
 import {operatorAccent} from './breach-operator-accent.ts';
 import {actorLightingLevels} from './equipment-sight-lighting.ts';
 import {OperatorOutlinePass,outlineStrength,operatorObstructed,type OutlineActor} from './rendering/breach-operator-outline-pass.ts';
@@ -244,6 +245,7 @@ export class TacticalScene3D{
   /** Same first-match references as Array.find, built once per 3D frame. */
   private readonly frameActorsById=new Map<string,Session['operators'][number]>();
   private readonly frameDoorsById=new Map<string,Session['doors'][number]>();
+  private readonly frameCiviliansById=new Map<string,Session['civilians'][number]>();
   /** Reusable ally-only spatial candidates for crowded 3D presentation. */
   private readonly frameActorNeighborhood=
    new FrameActorNeighborhoodIndex<Session['operators'][number]>();
@@ -831,10 +833,9 @@ export class TacticalScene3D{
   private readonly useArchitectureTemplates=new URLSearchParams(location.search)
     .get('e622Template')==='1';
   // Independent opt-in; rigid cover geometry is immutable, damage/wear is not.
-  private readonly includeServiceFixtureTemplates=new URLSearchParams(location.search)
-    .get('e624Service')==='1';
-  private readonly useFixtureTemplates=this.includeServiceFixtureTemplates||
-    new URLSearchParams(location.search).get('e623Fixture')==='1';
+  private readonly fixtureTemplatePolicy=fixtureTemplatePolicy(new URLSearchParams(location.search));
+  private readonly includeServiceFixtureTemplates=this.fixtureTemplatePolicy.includeService;
+  private readonly useFixtureTemplates=this.fixtureTemplatePolicy.enabled;
   private readonly repeatedFixtures=new RepeatedFixtureBatches();
   private readonly fixtureLights=new SiteFixtureLightingPresenter(this.scene);
   private readonly localIllumination:LocalIlluminationReceiver;
@@ -1249,7 +1250,7 @@ export class TacticalScene3D{
     try{
       this.miniFocusPass?.dispose();this.miniFocusPass=null;
       this.miniFocusAttention?.dispose();this.miniFocusAttention=null;
-      this.outlinePass?.clear();this.outlinePass=null;
+      this.outlinePass?.dispose();this.outlinePass=null;
       this.localIllumination.dispose();this.transientLights?.dispose();
       this.transientLights=null;
       this.fixtureLights.dispose(this.scene);this.contactShadowBatch.dispose(this.scene);
@@ -1260,9 +1261,13 @@ export class TacticalScene3D{
       this.staticBatches.clear();this.repeatedFixtures.clear();
       for(const lease of this.siteVisualLeases)lease.release();
       this.siteVisualLeases.length=0;this.architecturalVisualTemplates.clear();
+      this.siteMaterials.reset();
+      for(const material of this.wallMaterials)material.dispose();
+      this.wallMaterials.clear();
       this.fogTexture.dispose();this.pixelTextures.dispose();
       for(const texture of this.sitePatinaTextures)texture.dispose();
       for(const material of this.sitePatinaMaterials)material.dispose();
+      this.sitePatinaTextures.length=0;this.sitePatinaMaterials.length=0;
       this.sun.shadow.dispose();
     }finally{
       // Context release must happen even when a driver rejects a cleanup call.
@@ -1474,6 +1479,7 @@ export class TacticalScene3D{
     this.recentMuzzleShots.clear();this.frameShotDisclosure.clear();
     this.frameActorsById.clear();
     this.frameDoorsById.clear();
+    this.frameCiviliansById.clear();
     this.frameActorNeighborhood.clear();
     this.displayedSite=site;
     // The site root is retired below; never retain stale meshes from it.
@@ -1871,6 +1877,8 @@ export class TacticalScene3D{
     const diagonal=Math.hypot(b.maxX-b.minX,b.maxY-b.minY);
     return Math.max(820,(diagonal+66)/(this.width/Math.max(1,this.height)));
   }
+  /** Presentation-only motion must finish before a paused scheduler sleeps. */
+  hasCameraPresentationMotion():boolean{return !!this.cameraFocusGlide||Math.abs(this.currentElev-this.view.pitch)>=.0001;}
   updateCamera(dt:number){
     if(this.cameraFocusGlide&&dt>0){
       const next=stepCameraFocusGlide(
@@ -2064,12 +2072,12 @@ export class TacticalScene3D{
   }
   private soldier(a:TeamActor){
     // Saved operator kit pouch/mag placement is ready before first combat.
-    prewarmSavedOperatorCarry(a);
+    const precomputed=bakedOperatorCarry(a);
     const physical=createOperatorRig(a.id,a.side,true);
+    compileTacticalRigHead(physical);
     // Bake saved colors, field-gear geometry selection, shadow receivers,
     // and reusable texture atlases at rig preparation, not first contact.
     // Studio previews remain fully editable and animated bones unmerged.
-    const precomputed=bakedOperatorCarry(a);
     updateOperatorAppearance(physical,{
       appearanceSeed:a.appearanceSeed,equipment:a.equipment,
       wardrobe:a.wardrobe,weaponConfiguration:a.weaponConfiguration,
@@ -2644,7 +2652,12 @@ export class TacticalScene3D{
           doorLeafSegment({...door,openFraction:drawFraction}),
           p,{x:fromCamera.x,y:fromCamera.z},maxCutDistance));
       object.leaf.userData.impactCut=leafCut;
-      if(leafCut||object.leaf.userData.directorCutMaterials){
+      // Leaf geometry is authored once for a site; damage toggles existing
+      // children rather than replacing them. Traverse only on a cut/pass
+      // transition, including the legacy facade mode and replay seeks.
+      const leafCutKey=(leafCut?2:0)+(this.wallDepthOpaque?1:0);
+      if((leafCut||object.leaf.userData.directorCutMaterials)&&
+         object.leaf.userData.directorCutAppliedKey!==leafCutKey){
         object.leaf.userData.directorCutMaterials=true;
         object.leaf.traverse(child=>{
           if(!(child instanceof THREE.Mesh))return;
@@ -2671,6 +2684,7 @@ export class TacticalScene3D{
           local.opacity=leafCut?.12:1;
           child.renderOrder=leafCut?1001:facade&&!this.wallDepthOpaque?1002:0;
         });
+        object.leaf.userData.directorCutAppliedKey=leafCutKey;
       }
       const reachable=selectedActor&&selectedActor.health>0&&
         (doorReachable(selectedActor.p,door)||
@@ -2732,6 +2746,7 @@ export class TacticalScene3D{
     this.frameShotDisclosure.clear();
     rebuildFrameIdIndex(this.frameActorsById,s.operators);
     rebuildFrameIdIndex(this.frameDoorsById,s.doors);
+    rebuildFrameIdIndex(this.frameCiviliansById,s.civilians);
     // Four-man missions use the original straight scan, avoiding index
     // overhead. Crowded scenes keep the original exact predicates/order.
     const useAllyBroadphase=s.operators.length>=16;
@@ -2807,13 +2822,13 @@ export class TacticalScene3D{
       // downed body. Live and replay use their sampled actor roster.
       const transport=downedTransportPresentation(actor,s.operators);
       const carriedSubject=actor.carryingId?
-        this.frameActorsById.get(actor.carryingId)??s.civilians.find(c=>c.id===actor.carryingId):undefined;
+        this.frameActorsById.get(actor.carryingId)??this.frameCiviliansById.get(actor.carryingId):undefined;
       const carrierTransport=carrierTransportPresentation(actor,carriedSubject);
       const transportPatientPose=readTransportPatientPose(actor,s.operators);
       const pickupId=actor.transportContact?.kind==='pickup'&&actor.transportContact.mode==='carry'?
         actor.transportContact.patientId:undefined;
       const transportPatient=linkedTransportPatient(s,actor)??(pickupId?
-        s.operators.find(o=>o.id===pickupId)??s.civilians.find(o=>o.id===pickupId):undefined);
+        this.frameActorsById.get(pickupId)??this.frameCiviliansById.get(pickupId):undefined);
       const pairPose=transportPatient?readTransportPatientPose(transportPatient,s.operators):undefined;
       const loadedTransport=transportPatient&&pairPose&&actor.health>0?{
         mode:pairPose.mode,patientId:transportPatient.id,
@@ -3201,7 +3216,7 @@ export class TacticalScene3D{
             if(target&&presentActor(s,target,false,null))return {...target.p,height:target.escortLeaderId?16:10};
           }
           if(order.interaction==='restrain-civilian'){
-            const target=s.civilians.find(c=>c.id===order.objectId);
+            const target=order.objectId?this.frameCiviliansById.get(order.objectId):undefined;
             if(target&&presentCivilian(s,target,false,null))return {...target.p,height:13};
           }
           return undefined;
@@ -3329,29 +3344,23 @@ export class TacticalScene3D{
           breakdown.appearanceInvalidations??0;
        }
       }
+      // Compute the shared invalidation stamp only for disclosed/prepared
+      // rigs, while keeping the explicit graphic prewarm eligibility gate.
+      const materialStamp=object.root.visible||prewarmHostile?
+       String(object.physical.root.userData.fieldworkLightingAppearanceKey??'')+'|'+actor.weapon:null;
       if(this.graphicLookEnabled&&(object.root.visible||prewarmHostile)){
-       // Warm visual material composition before first contact too. Never
-       // display a hidden hostile's textures, pose, beam or foot shadows.
-       // Do not traverse hundreds of meshes every 60Hz frame. Recompose
-       // only after costume/weapon source materials actually changed.
-       const appearance=String(
-        object.physical.root.userData.fieldworkLightingAppearanceKey??'');
-       const stamp=appearance+'|'+actor.weapon;
-       if(object.root.userData.fieldworkProductionGraphicStamp!==stamp){
+       if(object.root.userData.fieldworkProductionGraphicStamp!==materialStamp){
         if(prewarmHostile)
          withPreparedVisibleRoot(object.root,()=>
           applyStudioGraphicLighting(object.root,APPROVED_GRAPHIC_LIGHTING));
         else applyStudioGraphicLighting(object.root,APPROVED_GRAPHIC_LIGHTING);
-        object.root.userData.fieldworkProductionGraphicStamp=stamp;
+        object.root.userData.fieldworkProductionGraphicStamp=materialStamp;
         this.graphicOperatorRestyles++;
        }
       }
-      if(object.root.visible||prewarmHostile){
-        const lightStamp=String(object.physical.root.userData.fieldworkLightingAppearanceKey??'')+'|'+actor.weapon;
-        if(object.root.userData.fieldworkLocalLightStamp!==lightStamp){
-          applyLocalIllumination(object.physical.root);
-          object.root.userData.fieldworkLocalLightStamp=lightStamp;
-        }
+      if(materialStamp!==null&&object.root.userData.fieldworkLocalLightStamp!==materialStamp){
+        applyLocalIllumination(object.physical.root);
+        object.root.userData.fieldworkLocalLightStamp=materialStamp;
       }
       // Rebuild caster choices only on projected-size/wardrobe tier changes.
       // A paused scene is explicitly invalidated when casters change.

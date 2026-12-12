@@ -23,6 +23,7 @@ import {
 import {TacticalScene3D,type ViewMode} from './breach-3d.ts';
 import {createBreach2DWorldRenderer,renderBreachTacticalWorldFrame,fitBreach2DView,centerBreach2DView} from './breach-2d-world-renderer.ts';
 import {createBreach2DActorRenderer} from './breach-2d-actor-renderer.ts';
+import {createPresentationFrameScope} from './breach-presentation-frame-scope.ts';
 import {createBreach2DVisibilityRenderer} from './breach-2d-visibility-renderer.ts';
 import {createBreach2DReplayOverlays} from './breach-2d-replay-overlays.ts';
 import {createBreach2DRouteOverlays} from './breach-2d-route-overlays.ts';
@@ -197,8 +198,10 @@ function replaceCampaignSlot(next:CampaignState,slot:CampaignSlot):boolean{
  if(!commitCampaignToSlot(next,slot))return false;
  campaign=next;campaignSlot=slot;return true;
 }
+// Bootstrap controllers may invalidate before the tactical runtime exists.
+let wakeTacticalRuntime:()=>void=()=>{};
 const appFlow=createBreachAppFlow(
- legacyStudy||bootConfig.quickEntry?'quick':'menu');
+ legacyStudy||bootConfig.quickEntry?'quick':'menu',()=>wakeTacticalRuntime());
 function saveCampaign():boolean{
  if(!campaign)return false;
  const saved=writeCampaignSlot(campaign,campaignSlot);
@@ -210,7 +213,7 @@ const studioBridge=createOperatorStudioBridge({
   getRoster:()=>persistentRoster,setRoster:value=>{persistentRoster=value;},
   getMode:()=>appFlow.mode,getSelected:()=>selected,getCampaignSlot:()=>String(campaignSlot),
   getSession:()=>state,isReplaying:()=>replaying,
-  saveRoster,saveCampaign,
+  saveRoster,saveCampaign,onVisibilityChange:()=>wakeTacticalRuntime(),
   applyQuickRoster:()=>applyRosterIdentity(state,persistentRoster),
   onQuickSaved:()=>{renderOperationsBoard();refreshTacticalUi();},
   onCampaignSaved:()=>showCampaignHome()
@@ -510,6 +513,7 @@ function paintOperatorAccent(element:HTMLElement,id:string){
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n));
 const distance=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
 function layout(){
+  wakeTacticalRuntime();
   const oldWidth=cssW,oldHeight=cssH;
   cssW=Math.max(1,innerWidth);cssH=Math.max(1,innerHeight);
   if((cssW!==oldWidth||cssH!==oldHeight)&&replayDirector.storyboard)
@@ -902,6 +906,7 @@ function updateHud(){
 function refreshTacticalUi():void{
  observeSessionLifecycle();
  updateHud();
+ wakeTacticalRuntime();
 }
 function rect(x:number,y:number,w:number,h:number,color:string){
   draw.fillStyle=color;draw.fillRect(x,y,w,h);
@@ -933,10 +938,18 @@ function executionMarkerPoint(a:TeamActor,projected:boolean):Pt{
   }
   return {x:a.p.x+15,y:a.p.y-25};
 }
+// The four overlay presenters share one coherent input sample per draw.
+const overlayFrame=createPresentationFrameScope(()=>({
+ state,replaying,selected,selectedNode,selectedActiveWatch,draggingNode,
+ draggingWatchTarget,trace,cursor,looking:targeting.isFacing,
+ ...replayDisplay.options,viewMode,recorder,
+ selectedReplayShotId:replayAnalysisUi.selectedReplayShotId,
+ viewScale,replayMovementHistory,doorFocusId,stage,cssW,cssH,dpr
+}));
 const actor2D=createBreach2DActorRenderer({
  draw,rect,line,circle,colorFor,worldToScreen,
  replayKnowledge,executionProblemStatus,executionMarkerPoint,
- getFrame:()=>({state,replaying,selected,...replayDisplay.options,viewMode})
+ getFrame:overlayFrame.read
 });
 /** Bounded forensic overlay; complete shot evidence stays in recorder. */
 function historicalShotVisible(shot:RecordedShot):boolean{
@@ -949,9 +962,7 @@ function historicalShotVisible(shot:RecordedShot):boolean{
 }
 const route2D=createBreach2DRouteOverlays({
  draw,line,circle,uid,colorFor,displayRouteCache,
- getFrame:()=>({state,replaying,selected,selectedNode,selectedActiveWatch,
-  draggingNode,draggingWatchTarget,trace,cursor,looking:targeting.isFacing,
-  ...replayDisplay.options,recorder})
+ getFrame:overlayFrame.read
 });
 /** Gold denotes actual historically observed cells for the selected operator.
  * Shared geometry/doors/people remain shared and are NEVER claimed as POV.
@@ -973,26 +984,22 @@ const world2D=createBreach2DWorldRenderer({
 const replay2D=createBreach2DReplayOverlays({
  draw,worldToScreen,colorFor,historicalShotVisible,
  replayPlayback,replayCamera,replayBodycam,
- getFrame:()=>({state,replaying,selected,recorder,
-   selectedReplayShotId:replayAnalysisUi.selectedReplayShotId,
-   ...replayDisplay.options,viewScale,replayMovementHistory})
+ getFrame:overlayFrame.read
 });
 const projected2D=createBreach2DProjectedOverlays({
  draw,line,circle,uid,worldToScreen,colorFor,selectedPlanNode,
  displayRouteCache,projectedRouteCache,drawExecutionProblem:actor2D.drawExecutionProblem,
  replayKnowledge,replayCamera,route2D,replay2D,
- getFrame:()=>({state,replaying,selected,selectedNode,selectedActiveWatch,
-  draggingNode,draggingWatchTarget,trace,...replayDisplay.options,
-   doorFocusId,stage,cssW,cssH,dpr})
+ getFrame:overlayFrame.read
 });
 function render(dt=0):void{
  advance2DCameraGlide(dt);
- renderBreachTacticalWorldFrame({
+ overlayFrame.run(()=>renderBreachTacticalWorldFrame({
   stage,viewMode,draw,dpr,cssW,cssH,ox,oy,viewScale,state,replaying,
   replayAnalysis:replayDisplay.options.replayAnalysis,
   photoClean:(photoMode?.active??false)||(photoMode?.replayClean??false),
   world2D,fog2D,actor2D,route2D,replay2D,projected2D
- });
+ }));
  if(!replaying&&!photoMode?.active&&!photoMode?.replayClean){
   if(personFocusId&&!visibleTacticalPerson(state,personFocusId))personFocusId=null;
   drawTacticalPersonStatus(draw,state,worldToScreen,viewMode==='plan2d',dpr,personFocusId,selected);
@@ -1022,7 +1029,7 @@ function isMissionTerminal(s:Session){return s.phase==='won'||s.phase==='lost';}
  */
 let replayPresentationController:ReturnType<typeof createBreachReplayPresentationController>|null=null;
 function presentReplayAtCurrentTime():void{replayPresentationController?.presentReplayAtCurrentTime();}
-function seekReplay(t:number):void{replayPresentationController?.seekReplay(t);}
+function seekReplay(t:number):void{replayPresentationController?.seekReplay(t);wakeTacticalRuntime();}
 function rebuildReplayEventIndex():void{replayPresentationController?.rebuildReplayEventIndex();}
 function advanceReplayCamera(dt:number,instant=false):void{
  replayPresentationController?.advanceReplayCamera(dt,instant);
@@ -1461,7 +1468,8 @@ const quickPlayController=createBreachQuickPlayController({
    if(updated===persistentRoster)return false;
    persistentRoster=updated;saveRoster();return true;
   },
-  onConfiguratorVisibilityChange:visible=>appFlow.creatorVisibility(visible),getScale:()=>requestedSiteScale,
+  onConfiguratorVisibilityChange:visible=>{appFlow.creatorVisibility(visible);wakeTacticalRuntime();},
+  onRuntimeActivityChange:()=>wakeTacticalRuntime(),getScale:()=>requestedSiteScale,
   getMode:()=>appFlow.mode,setMode:mode=>{appFlow.setMode(mode);},
   getSession:()=>state,
   startSession:(seed,site,mission)=>reset(state.variant,seed,mission,site,undefined,true),
@@ -1839,6 +1847,7 @@ const runtimeLoop=createBreachRuntimeLoop({
  getDoorFocusId:()=>doorFocusId,getStage:()=>stage,getViewMode:()=>viewMode,
  isMissionTerminal,isStudioVisible:()=>studioBridge.visible,
  isBriefingVisible:()=>!ui.briefingPanel.hidden,
+ hasPresentationMotion:()=>viewMode==='plan2d'?!!cameraFocus2D:!!stage?.hasCameraPresentationMotion(),
  getReplayPresentation:()=>replayPresentation,
  setReplayPresentation:value=>{replayPresentation=value;},
  invalidateFog:()=>fog2D.invalidate(),advanceReplayCamera,
@@ -1859,6 +1868,7 @@ const runtimeLoop=createBreachRuntimeLoop({
  recordColdRuntimeFrame:frame=>quickPlayController.recordRuntimeFrame(frame),
  onProfilerChange:syncLiveProfilerControl
 });
+wakeTacticalRuntime=runtimeLoop.wake;
 photoMode=createBreachPhotoModeController({
  getState:()=>state,getStage:()=>stage,getViewMode:()=>viewMode,
  getSelected:()=>selected,
@@ -1868,7 +1878,7 @@ photoMode=createBreachPhotoModeController({
  isLoading:()=>quickPlayController.busy||quickPlayController.configuring,
  isMenu:()=>appFlow.mode==='menu'||appFlow.mode==='home'||studioBridge.visible,
  videoActive:()=>replayQuickVideo.active,
- requestHud:refreshTacticalUi,invalidateFog:()=>fog2D.invalidate(),
+ requestHud:refreshTacticalUi,requestFrame:()=>wakeTacticalRuntime(),invalidateFog:()=>fog2D.invalidate(),
  restoreReplayCamera:()=>advanceReplayCamera(0,true),showHelp:showUiHelp
 });
 // Keep the control small and touch-accessible without reducing the space

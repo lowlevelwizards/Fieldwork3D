@@ -39,7 +39,14 @@ function eligible(node:THREE.Object3D,options:VisualCompileOptions):Candidate|nu
   options.exclude?.has(node)||node.customDepthMaterial||
   node.customDistanceMaterial||node.morphTargetInfluences?.length||
   !(node.geometry instanceof THREE.BufferGeometry)||
+  node.geometry.drawRange.start!==0||node.geometry.drawRange.count!==Infinity||
+  Object.keys(node.geometry.morphAttributes).length>0||
   Object.keys(node.userData).some(k=>!safeMetadata.has(k)))return null;
+ // Three flips front-face winding for a reflected object transform. Baking
+ // that reflection into shared vertices without reversing triangle winding
+ // changes the visible face. Keep such parts as independent draws.
+ if(node.matrixAutoUpdate)node.updateMatrix();
+ if(node.matrix.determinant()<=0)return null;
  // Operator garments may carry source-indexed baked AO, skin/cavity
  // receiver masks or per-piece visual metadata. Generic mergeGeometries
  // cannot preserve those channels; the operator-specific garment merger
@@ -106,7 +113,8 @@ export function compileRigidVisualOwner(owner:THREE.Object3D,
   if(members.some(m=>!geometryCompatible(head.mesh.geometry,m.mesh.geometry)))
    continue;
   const parts=members.map(({mesh})=>{
-   mesh.updateMatrix();
+   // Eligibility already updated auto-managed transforms. Manual matrices
+   // are authored input and must not be overwritten by position/rotation.
    return mesh.geometry.clone().applyMatrix4(mesh.matrix);
   });
   const combined=mergeGeometries(parts,false);

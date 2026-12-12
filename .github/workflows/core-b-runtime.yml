@@ -1,0 +1,312 @@
+name: CORE B0–B1 runtime baseline and acceptance
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/breach-runtime-loop.ts'
+      - 'src/breach-runtime-activity.ts'
+      - 'scripts/verification/core-b-runtime-browser.mjs'
+      - 'tests/core-b-runtime-activity.test.mjs'
+      - 'src/breach-presentation-frame-scope.ts'
+      - 'src/rendering/fieldwork-model-compiler.ts'
+      - 'tests/core-b-presentation-frame-scope.test.mjs'
+      - 'tests/core-b-rigid-compiler-contract.test.mjs'
+      - 'tests/core-b-renderer-lifetime.test.mjs'
+      - 'src/breach-operator-rig.ts'
+      - 'src/operator-visual-kit.ts'
+      - 'src/breach-3d.ts'
+      - 'src/rendering/breach-fixture-draw-batching.ts'
+      - 'src/rendering/breach-fixture-template.ts'
+      - 'src/rendering/breach-static-batcher.ts'
+      - 'src/rendering/breach-repeated-fixture-batches.ts'
+      - 'src/rendering/visible-instance-slots.ts'
+      - 'src/rendering/breach-operator-outline-pass.ts'
+      - 'tests/breach-static-batching-performance.test.mjs'
+      - 'tests/performance-p6-furniture-batching.test.mjs'
+      - 'tests/refactor-e6-24-service-prop-template.test.mjs'
+      - 'src/breach-quickplay-controller.ts'
+      - 'scripts/verification/core-b-scene-matrix*.mjs'
+      - 'scripts/verification/core-b-workspace-soak.mjs'
+      - '.github/workflows/core-b-runtime.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: core-b-runtime-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      - name: Activity, clock, lifetime and compatibility contracts
+        run: |
+          node --experimental-strip-types --test tests/core-b-runtime-activity.test.mjs tests/breach-fixed-clock.test.mjs tests/breach-runtime-loop-step12.test.mjs tests/quick-play-startup-progress.test.mjs tests/performance-p2-2-idle-3d-cadence.test.mjs tests/performance-p6-runtime-listener-lifecycle.test.mjs tests/refactor-e6-13-briefing-idle.test.mjs
+          node --experimental-strip-types --test tests/core-b-presentation-frame-scope.test.mjs tests/core-b-rigid-compiler-contract.test.mjs tests/refactor-e6-20-universal-model-compiler.test.mjs tests/refactor-e6-21-owner-assembly.test.mjs tests/performance-p6-opaque-toon-compiler.test.mjs
+          node --experimental-strip-types --test tests/core-b-renderer-lifetime.test.mjs tests/performance-p6-furniture-batching.test.mjs tests/performance-p7-saved-operator.test.mjs tests/r7-1-session-lifecycle.test.mjs tests/r7-2-targeted-ui-invalidation.test.mjs
+          node --experimental-strip-types --test tests/breach-static-batching-performance.test.mjs tests/refactor-e6-23-rigid-fixture-template.test.mjs tests/refactor-e6-24-service-prop-template.test.mjs tests/performance-p2-6-contact-prewarm.test.mjs
+          npm run build
+      - name: Exact current-main browser evidence
+        env:
+          FIELDWORK_CI_CHROME: '1'
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          candidate="$PWD"
+          base="$RUNNER_TEMP/core-b-base"
+          git worktree add --detach "$base" "$BASE_SHA"
+          trap 'git worktree remove --force "$base"' EXIT
+          ln -s "$candidate/node_modules" "$base/node_modules"
+          cmp "$base/package-lock.json" "$candidate/package-lock.json"
+          mkdir -p artifacts/core-b
+          git rev-parse HEAD > artifacts/core-b/candidate-sha.txt
+          git -C "$base" rev-parse HEAD > artifacts/core-b/base-sha.txt
+          cmp "$base/scripts/verification/e6-7-cold-rig-bench.mjs" scripts/verification/e6-7-cold-rig-bench.mjs
+          (cd "$base" && node --experimental-strip-types scripts/verification/e6-7-cold-rig-bench.mjs --out "$candidate/artifacts/core-b/base-rig.json")
+          node --experimental-strip-types scripts/verification/e6-7-cold-rig-bench.mjs --out artifacts/core-b/candidate-rig.json
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';import assert from 'node:assert/strict';
+          const base=JSON.parse(fs.readFileSync('artifacts/core-b/base-rig.json'));
+          const candidate=JSON.parse(fs.readFileSync('artifacts/core-b/candidate-rig.json'));
+          for(const k of ['appearance','nonFootwear','nonEquipmentArt','batch','roundCount'])
+           assert.deepEqual(candidate[k],base[k],'current-main authored cold-rig parity: '+k);
+          console.log('CORE B exact current-main authored rig parity');
+          NODE
+          cp scripts/verification/core-b-runtime-browser.mjs "$base/scripts/verification/"
+          (cd "$base" && node scripts/verification/core-b-runtime-browser.mjs "$candidate/artifacts/core-b/base-runtime.json")
+          node scripts/verification/core-b-runtime-browser.mjs artifacts/core-b/candidate-runtime.json
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';import assert from 'node:assert/strict';
+          const b=JSON.parse(fs.readFileSync('artifacts/core-b/base-runtime.json')),c=JSON.parse(fs.readFileSync('artifacts/core-b/candidate-runtime.json'));
+          assert.equal(b.browser,c.browser);assert.deepEqual(b.rows.map(x=>x.name),c.rows.map(x=>x.name));
+          for(const name of ['menu','creator','briefing']){
+           const a=b.rows.find(x=>x.name===name),z=c.rows.find(x=>x.name===name);
+           assert.ok(a.callbacks>10,'unobserved baseline '+name);
+           assert.ok(z.callbacksPerSecond<=a.callbacksPerSecond*.1,'covered idle callback reduction below 90%: '+name);
+          }
+          console.log('CORE B idle RAF reduction verified');
+          NODE
+          cmp "$base/scripts/verification/e6-17-main-pass-browser.mjs" scripts/verification/e6-17-main-pass-browser.mjs
+          (cd "$base" && node scripts/verification/e6-17-main-pass-browser.mjs)
+          cp -r "$base/artifacts/refactor-e6-17/live-scene" artifacts/core-b/base-live
+          node scripts/verification/e6-17-main-pass-browser.mjs
+          cp -r artifacts/refactor-e6-17/live-scene artifacts/core-b/candidate-live
+          node scripts/verification/performance-p6-mainpass-budget.mjs artifacts/core-b/base-live/summary.json artifacts/core-b/base-budget.json
+          node scripts/verification/performance-p6-mainpass-budget.mjs artifacts/core-b/candidate-live/summary.json artifacts/core-b/candidate-budget.json
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';import assert from 'node:assert/strict';
+          const load=name=>JSON.parse(fs.readFileSync('artifacts/core-b/'+name+'-budget.json'));
+          const b=load('base'),c=load('candidate'),key=r=>r.seed+'/'+r.briefingIdle;
+          assert.equal(c.schema,b.schema);
+          assert.deepEqual(c.rows.map(key),b.rows.map(key));
+          const metrics=['mainDrawCallsP95','mainUniqueMaterialsP95','opaqueDrawsP95','transparentDrawsP95','mainPassCpuWallP95Ms','mainPassCpuWallWorstMs','sceneCpuWallP95Ms','gpuSubmitCpuWallP95Ms'];
+          const rows=c.rows.map((q,i)=>{
+           const p=b.rows[i],values={};
+           for(const name of metrics){
+            const a=p[name],z=q[name];
+            values[name]={base:a??null,candidate:z??null,delta:Number.isFinite(a)&&Number.isFinite(z)?z-a:null};
+           }
+           const owners=new Map();
+           for(const r of p.owners)owners.set(r.owner,{base:r.meanDrawsPerFrame,candidate:null});
+           for(const r of q.owners){const v=owners.get(r.owner)??{base:null};v.candidate=r.meanDrawsPerFrame;owners.set(r.owner,v);}
+           return {seed:q.seed,briefingIdle:q.briefingIdle,values,owners:Object.fromEntries(owners)};
+          });
+          fs.writeFileSync('artifacts/core-b/live-budget-comparison.json',JSON.stringify({rows,note:'Matched browser cases; descriptive timing deltas, not physical GPU time or iPhone FPS.'},null,2));
+          NODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: core-b-paired-runtime
+          path: artifacts/core-b/
+          if-no-files-found: warn
+
+  browser:
+    uses: ./.github/workflows/closeout-stage6-browser.yml
+
+  scene-matrix:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      - name: Exact generated-scene matrix and existing resource witnesses
+        env:
+          FIELDWORK_CI_CHROME: '1'
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          candidate="$PWD"
+          base="$RUNNER_TEMP/core-b-matrix-base"
+          git worktree add --detach "$base" "$BASE_SHA"
+          trap 'git worktree remove --force "$base"' EXIT
+          ln -s "$candidate/node_modules" "$base/node_modules"
+          cmp "$base/package-lock.json" package-lock.json
+          cmp "$base/scripts/lep-render-baseline-fixture.mjs" scripts/lep-render-baseline-fixture.mjs
+          cp scripts/verification/core-b-scene-matrix*.mjs "$base/scripts/verification/"
+          mkdir -p artifacts/core-b
+          (cd "$base" && node scripts/verification/core-b-scene-matrix.mjs "$candidate/artifacts/core-b/base-matrix.json")
+          node scripts/verification/core-b-scene-matrix.mjs artifacts/core-b/candidate-matrix.json
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';import assert from 'node:assert/strict';
+          const b=JSON.parse(fs.readFileSync('artifacts/core-b/base-matrix.json')),c=JSON.parse(fs.readFileSync('artifacts/core-b/candidate-matrix.json'));
+          assert.equal(c.browser,b.browser);assert.equal(c.maxDeployment,b.maxDeployment);
+          const provenance=x=>x.rows.map(({id,seed,scale,archetype,lighting,friendly,hostiles,civilians,rooms})=>({id,seed,scale,archetype,lighting,friendly,hostiles,civilians,rooms}));
+          assert.deepEqual(provenance(c),provenance(b));
+          assert.equal(c.rows.length,7);assert.equal(c.siteSwaps.length,6);
+          // B1's original exact same-frame gate remains on #2260.
+          // B4 tactical rigid-head and B5 static fixture reuse/visibility
+          // compaction can reduce submissions. Keep exact transparent role
+          // counts, no increased opaque/shadow/triangle submissions, and
+          // unchanged unrelated owner counts. Unit tests independently
+          // verify every disclosed instance transform across slot changes.
+          for(let i=0;i<b.rows.length;i++){
+           const a=b.rows[i].samples,z=c.rows[i].samples;
+           assert.equal(a.length,z.length);
+           for(let j=0;j<a.length;j++){
+            const p=a[j],q=z[j],label=b.rows[i].id+'/'+j;
+            assert.equal(q.transparent,p.transparent,label+' transparent');
+            assert.ok(q.triangles<=p.triangles,label+' triangle submission growth');
+            const roles=s=>[...s.transparentRoles].sort((x,y)=>x.role.localeCompare(y.role));
+            assert.deepEqual(roles(q),roles(p),label+' transparent role parity');
+            assert.equal(q.textures,p.textures,label+' textures');
+            assert.ok(q.geometries<=p.geometries,label+' geometry growth');
+            const ownerMap=s=>new Map(s.owners.map(o=>[o.owner,o.draws]));
+            const before=ownerMap(p),after=ownerMap(q);
+            const ownerDelta=k=>(before.get(k)??0)-(after.get(k)??0);
+            const headReduction=4*(p.actorRigs+p.civilianRigs);
+            for(const k of new Set([...before.keys(),...after.keys()])){
+             const delta=ownerDelta(k);
+             if(k==='environment')assert.ok(delta>=0,label+' environment draw growth');
+             else if(k==='operator')assert.ok(delta>=0&&delta<=headReduction,label+' unexpected actor draw delta');
+             else assert.equal(delta,0,label+' unrelated owner '+k);
+            }
+            const mainReduction=p.mainDraws-q.mainDraws,shadowReduction=p.shadowDraws-q.shadowDraws;
+            assert.ok(mainReduction>=0,label+' main draw growth');
+            assert.equal(mainReduction,ownerDelta('environment')+ownerDelta('operator'),label+' owner attribution');
+            assert.equal(p.opaque-q.opaque,mainReduction,label+' unexpected pass delta');
+            assert.ok(shadowReduction>=0,label+' shadow draw growth');
+           }
+          }
+          fs.writeFileSync('artifacts/core-b/matrix-comparison.json',JSON.stringify(c.rows.map((row,i)=>({id:row.id,seed:row.seed,base:b.rows[i].samples.map(s=>({mainDraws:s.mainDraws,shadowDraws:s.shadowDraws,triangles:s.triangles})),candidate:row.samples.map(s=>({mainDraws:s.mainDraws,shadowDraws:s.shadowDraws,triangles:s.triangles}))})),null,2));
+          console.log('CORE B same-frame scene matrix owner and disclosure parity');
+          NODE
+          (cd "$base" && node scripts/verification/core-b-scene-matrix.mjs "$candidate/artifacts/core-b/base-soak.json" --soak)
+          node scripts/verification/core-b-scene-matrix.mjs artifacts/core-b/candidate-soak.json --soak
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';import assert from 'node:assert/strict';
+          const b=JSON.parse(fs.readFileSync('artifacts/core-b/base-soak.json')),c=JSON.parse(fs.readFileSync('artifacts/core-b/candidate-soak.json'));
+          assert.equal(b.browser,c.browser);
+          assert.equal(b.rows.length,30);assert.equal(c.rows.length,30);
+          const provenance=x=>x.rows.map(({cycle,id,seed})=>({cycle,id,seed}));
+          assert.deepEqual(provenance(c),provenance(b));
+          for(const x of [b,c]){
+           assert.equal(x.initialCanvases,x.finalCanvases);
+           assert.ok(x.rows.every(row=>row.canvases===x.initialCanvases+1),'unexpected tactical canvas count');
+          }
+          const resources=['geometries','textures','programs','siteMaterials','actorRigs','civilianRigs'];
+          const ids=[...new Set(c.rows.map(row=>row.id))];
+          // Report positive drift after three warm passes, compared to the
+          // same workload on exact base. No tolerance is added to hide leaks.
+          const drift=(report,id,key)=>{
+           const rows=report.rows.filter(r=>r.id===id);
+           const start=rows[2][key],tail=rows.slice(3).map(row=>row[key]);
+           assert.ok([start,...tail].every(Number.isFinite),id+' '+key);
+           return Math.max(0,...tail.map(n=>n-start));
+          };
+          const comparison=[];
+          for(const id of ids)for(const key of resources){
+           const base=drift(b,id,key),candidate=drift(c,id,key);
+           comparison.push({id,key,base,candidate});
+          }
+          fs.writeFileSync('artifacts/core-b/soak-comparison.json',JSON.stringify(comparison,null,2));
+          for(const row of comparison)assert.ok(row.candidate<=row.base,'resource drift increased: '+JSON.stringify(row));
+          console.log('CORE B thirty-load comparative resource witness');
+          NODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: core-b-scene-matrix
+          path: artifacts/core-b/
+          if-no-files-found: warn
+
+  workspace-soak:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      - name: Exact-base and candidate Studio/Arsenal resource census
+        env:
+          FIELDWORK_CI_CHROME: '1'
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          candidate="$PWD"
+          base="$RUNNER_TEMP/core-b-workspace-base"
+          git worktree add --detach "$base" "$BASE_SHA"
+          trap 'git worktree remove --force "$base"' EXIT
+          ln -s "$candidate/node_modules" "$base/node_modules"
+          cmp "$base/package-lock.json" package-lock.json
+          cp scripts/verification/core-b-workspace-soak.mjs "$base/scripts/verification/"
+          mkdir -p artifacts/core-b
+          (cd "$base" && node scripts/verification/core-b-workspace-soak.mjs "$candidate/artifacts/core-b/base-workspace.json")
+          node scripts/verification/core-b-workspace-soak.mjs artifacts/core-b/candidate-workspace.json
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';import assert from 'node:assert/strict';
+          const load=name=>JSON.parse(fs.readFileSync('artifacts/core-b/'+name+'-workspace.json'));
+          const b=load('base'),c=load('candidate');
+          assert.equal(c.browser,b.browser);assert.deepEqual(c.viewport,b.viewport);
+          assert.equal(c.rows.length,30);assert.equal(b.rows.length,30);
+          assert.deepEqual(c.rows.map(x=>x.workbench),b.rows.map(x=>x.workbench));
+          assert.deepEqual(c.errors,[]);assert.deepEqual(b.errors,[]);
+          const keys=['connected','detached','canvases'];
+          const comparison=keys.map(key=>{
+           const max=x=>Math.max(...x.rows.slice(3).map(r=>r.returned[key]));
+           const drift=x=>Math.max(0,max(x)-x.rows[2].returned[key]);
+           return {key,baseMax:max(b),candidateMax:max(c),baseDrift:drift(b),candidateDrift:drift(c)};
+          });
+          fs.writeFileSync('artifacts/core-b/workspace-comparison.json',JSON.stringify(comparison,null,2));
+          for(const row of comparison){
+           assert.ok(row.candidateMax<=row.baseMax,'workspace high-water growth: '+JSON.stringify(row));
+           assert.ok(row.candidateDrift<=row.baseDrift,'workspace resource drift: '+JSON.stringify(row));
+          }
+          console.log('CORE B thirty Studio/Arsenal round trips comparative witness');
+          NODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: core-b-workspace-soak
+          path: artifacts/core-b/
+          if-no-files-found: warn

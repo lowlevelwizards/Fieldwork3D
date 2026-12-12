@@ -81,13 +81,15 @@ test('runtime remains sole RAF owner; suspension skips rendering, replay advance
    assert.equal(frames.length,1,'start must never schedule a duplicate RAF');
    frames.shift()(performance.now()+16);
    assert.deepEqual(events,[],'menu cannot render or update live/replay systems');
-   mode='quick';
+   assert.equal(frames.length,0,'suspended runtime must not poll RAF');
+   mode='quick';runtime.wake();
+   assert.equal(frames.length,1,'explicit transition wakes exactly once');
    frames.shift()(performance.now()+33);
    assert.ok(events.includes('audio-live'));
    assert.ok(events.includes('render'));
    assert.ok(events.includes('feedback'));
    events.length=0;
-   replaying=true;playback.playing=true;
+   replaying=true;playback.playing=true;runtime.wake();
    frames.shift()(performance.now()+50);
    assert.equal(presentation.sample,true);
    assert.ok(events.includes('replay-advance'));

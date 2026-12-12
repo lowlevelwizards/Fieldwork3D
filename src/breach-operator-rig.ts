@@ -3,6 +3,7 @@ import type {OperatorPose} from './breach-operator-animation-contract.ts';
 /** 109–113. Deliberately simple box anatomy and independently articulated limbs.
  * The battle motor remains authoritative. IK is presentation-only. */
 import * as THREE from 'three';
+import {gearMaterialOwner} from './operator-gear-pixel-art.ts';
 import {resetOperatorPoseOutput} from './breach-operator-pose-output.ts';
 import {releaseOperatorAnimationFrame} from './breach-operator-animation-frame.ts';
 import {createSlingRibbonGeometry} from './operator-sling-ribbon.ts';
@@ -21,6 +22,8 @@ import {enableBakedGearAO} from './operator-baked-gear-ao.ts';
 import {createOperatorPoseCavity,type OperatorPoseCavity} from './operator-pose-cavity-lighting.ts';
 import {mapSkinReceiverAtlas,headwearCastShadowAtlas,collarCastShadowAtlas} from './operator-baked-shadow-maps.ts';
 import {createOperatorVisualKit,type OperatorVisualKit} from './operator-visual-kit.ts';
+import {consolidateVisualGroup} from './operator-visual-mesh-merge.ts';
+import {disposeStudioGraphicLighting} from './operator-studio-graphic-lighting.ts';
 import {createGarmentFitAnchors,type GarmentFitAnchors}
  from './operator-garment-fit.ts';
 import {createOperatorEquipmentDetails,type OperatorEquipmentDetails} from './operator-equipment-details.ts';
@@ -352,8 +355,9 @@ export function createOperatorRig(id:string,side:'blue'|'red',
     if(obj instanceof THREE.Mesh&&
       (obj.material instanceof THREE.MeshStandardMaterial||
        obj.material instanceof THREE.MeshBasicMaterial))
-      colors.set(obj.material,obj.material.color.clone());
+      if(!colors.has(obj.material))colors.set(obj.material,obj.material.color.clone());
   });
+  let disposed=false;
   const rig:OperatorRig={root,camoIdentity:id,legacyFrame,headCanonicalFrame,
     legacyYaw:0,legacyPitch:0,legacyRoll:0,
     hip,chest,head,weapon,droppedGun,feet,arms,pack,
@@ -381,24 +385,40 @@ export function createOperatorRig(id:string,side:'blue'|'red',
     lastHandling:null,lastHandlingAt:-100,autoHandling:null,
     elbowSpread:[0,0],legGap:[0,0],
     dispose:()=>{
+      if(disposed)return;disposed=true;
       clearLiveUnifiedCarry(rig);
+      // Restore owned source materials before retiring the rig; the graphic
+      // variant cache may hold hidden/previous kit materials outside traversal.
+      disposeStudioGraphicLighting(root);
       resetOperatorPoseOutput(rig);
       releaseOperatorAnimationFrame(rig);
       // All shortened variants must be released, even if not selected at
       // the moment of disposal. They are not scene children themselves.
       const geometries=new Set<THREE.BufferGeometry>();
+      const materials=new Set<THREE.Material>([weaponLensMaterial,...visualKit.footwear.materials]);
       root.traverse(obj=>{if(obj instanceof THREE.Mesh){
         geometries.add(obj.geometry);
         const variants=obj.userData.garmentSegmentGeometries as
           Record<string,THREE.BufferGeometry>|undefined;
         if(variants)for(const g of Object.values(variants))geometries.add(g);
-        const m=obj.material as THREE.Material;m.dispose();
+        for(const m of Array.isArray(obj.material)?obj.material:[obj.material])materials.add(m);
       }});
       for(const geo of geometries)geo.dispose();
-       // Inactive footwear materials may not be attached to any mesh.
-       for(const material of visualKit.footwear.materials)material.dispose();
-      weaponLensMaterial.dispose();}};
+      // Every distinct material is retired once, including inactive footwear.
+      for(const material of new Set([...materials].map(gearMaterialOwner)))material.dispose();}};
   return rig;
+}
+
+/** Compile only rigid tactical presentation owners, once before first pose.
+ * Studio and legacy cold-rig probes retain authored, individually inspectable
+ * geometry. Each selected hair style and graphic face has its own visibility.
+ */
+const compiledTacticalHead=new WeakSet<OperatorRig>();
+export function compileTacticalRigHead(r:OperatorRig):void{
+ if(compiledTacticalHead.has(r))return;
+ for(const group of [...r.visualKit.haircuts,r.visualKit.graphicMarks])
+  consolidateVisualGroup(group);
+ compiledTacticalHead.add(r);
 }
 
 export {ensureRigFlashCanisters,ensureRigWedgeMeshes,ensureRigFlexCuffMeshes} from './operator-equipment-details.ts';

@@ -6,13 +6,13 @@
  * furniture and non-shared geometries are NEVER collected.
  */
 import * as THREE from 'three';
+import {VisibleInstanceSlots} from './visible-instance-slots.ts';
 
 type Candidate={owner:THREE.Object3D;
   mesh:THREE.Mesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>;
   parent:THREE.Object3D;matrix:THREE.Matrix4};
-type Batch={mesh:THREE.InstancedMesh;active:number;total:number};
+type Batch={mesh:THREE.InstancedMesh;slots:VisibleInstanceSlots};
 type Instance={batch:Batch;index:number;matrix:THREE.Matrix4;visible:boolean};
-const hiddenMatrix=new THREE.Matrix4().makeScale(0,0,0);
 export class StaticSceneBatches{
   private readonly eligible:Candidate[]=[];
   private readonly owners=new Map<THREE.Object3D,Instance[]>();
@@ -57,19 +57,16 @@ export class StaticSceneBatches{
       mesh.receiveShadow=example.receiveShadow;
       mesh.renderOrder=example.renderOrder;
       mesh.layers.mask=example.layers.mask;
-      mesh.frustumCulled=false; // owner-level visibility uses matrix masks
-      const batch:Batch={mesh,active:0,total:entries.length};
+      mesh.frustumCulled=false; // disclosure changes the dense instance prefix
+      const batch:Batch={mesh,slots:new VisibleInstanceSlots(mesh,entries.length)};
       for(const [index,entry] of entries.entries()){
         const active=entry.owner.visible;
-        mesh.setMatrixAt(index,active?entry.matrix:hiddenMatrix);
-        if(active)batch.active++;
+        batch.slots.set(index,entry.matrix,active);
         const instances=this.owners.get(entry.owner)??[];
         instances.push({batch,index,matrix:entry.matrix,visible:active});
         this.owners.set(entry.owner,instances);
         entry.parent.remove(entry.mesh);
       }
-      mesh.instanceMatrix.needsUpdate=true;
-      mesh.visible=batch.active>0;
       root.add(mesh);
       this.batches.push(batch);
       this.originalMeshes+=entries.length;this.instancedMeshes++;
@@ -84,11 +81,7 @@ export class StaticSceneBatches{
       if(instance.visible===visible)continue;
       instance.visible=visible;
       const batch=instance.batch;
-      batch.mesh.setMatrixAt(instance.index,
-        visible?instance.matrix:hiddenMatrix);
-      batch.mesh.instanceMatrix.needsUpdate=true;
-      batch.active+=visible?1:-1;
-      batch.mesh.visible=batch.active>0;
+      batch.slots.set(instance.index,instance.matrix,visible);
     }
   }
   stats(){return {original:this.originalMeshes,instances:this.instancedMeshes,

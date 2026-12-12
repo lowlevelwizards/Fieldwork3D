@@ -3,13 +3,13 @@
  * limbs/doors, wear decals, and unique per-vertex AO are never collected.
  */
 import * as THREE from 'three';
+import {VisibleInstanceSlots} from './visible-instance-slots.ts';
 
 type Candidate={index:number;mesh:THREE.Mesh;owner:THREE.Group;
  phase:THREE.Group;geometry:THREE.BufferGeometry;material:THREE.MeshStandardMaterial};
-type Batch={mesh:THREE.InstancedMesh;active:number};
+type Batch={mesh:THREE.InstancedMesh;slots:VisibleInstanceSlots};
 type Entry={candidate:Candidate;batch:Batch;slot:number;
  visible:boolean;matrix:THREE.Matrix4};
-const hidden=new THREE.Matrix4().makeScale(0,0,0);
 const scratch=new THREE.Matrix4();
 function geometryEqual(a:THREE.BufferGeometry,b:THREE.BufferGeometry):boolean{
  if(a===b)return true;
@@ -82,21 +82,17 @@ export class RepeatedFixtureBatches{
     instanced.receiveShadow=first.receiveShadow;
     instanced.layers.mask=first.layers.mask;
     instanced.frustumCulled=false;
-    instanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    const batch:Batch={mesh:instanced,active:0};
+    const batch:Batch={mesh:instanced,slots:new VisibleInstanceSlots(instanced,matching.length)};
     for(const [slot,c] of matching.entries()){
      const visible=c.owner.visible&&c.phase.visible;
      const matrix=c.mesh.matrixWorld.clone();
-     instanced.setMatrixAt(slot,visible?matrix:hidden);
-     if(visible)batch.active++;
+     batch.slots.set(slot,matrix,visible);
      const entries=this.byIndex.get(c.index)??[];
      entries.push({candidate:c,batch,slot,visible,matrix});
      this.byIndex.set(c.index,entries);
      c.phase.remove(c.mesh);
      if(c.geometry!==leader.geometry)this.discarded.add(c.geometry);
     }
-    instanced.instanceMatrix.needsUpdate=true;
-    instanced.visible=batch.active>0;
     root.add(instanced);this.batches.push(batch);
     this.originalMeshes+=matching.length;
    }
@@ -123,14 +119,12 @@ export class RepeatedFixtureBatches{
     scratch.multiplyMatrices(c.phase.matrixWorld,c.mesh.matrix);
     item.matrix.copy(scratch);
    }
-   if(item.visible!==visible)item.batch.active+=visible?1:-1;
    item.visible=visible;
-   item.batch.mesh.setMatrixAt(item.slot,visible?item.matrix:hidden);
-   item.batch.mesh.instanceMatrix.needsUpdate=true;
-   item.batch.mesh.visible=item.batch.active>0;
+   item.batch.slots.set(item.slot,item.matrix,visible);
   }
  }
  clear():void{
+  // Site graph teardown still owns unique compiled leader geometry.
   for(const batch of this.batches)batch.mesh.dispose();
   this.candidates.length=0;this.byIndex.clear();
   this.batches.length=0;this.discarded.clear();this.originalMeshes=0;

@@ -6,6 +6,7 @@ import type {CampaignMode} from './breach-app-mode.ts';
 import {stepSession,type Session,type TeamActor} from './breach-game.ts';
 import type {Pt} from './breach-core.ts';
 import {fixedStepBudget} from './breach-fixed-clock.ts';
+import {runtimeCadence,PRESENTATION_IDLE_MS,PRESENTATION_GRACE_MS,PRESENTATION_SETTLE_MS} from './breach-runtime-activity.ts';
 import {renderSnapshot,type RenderActor} from './breach-frame-interpolation.ts';
 import {FrameMeter} from './breach-perf.ts';
 import type {PostReadyRuntimeFrame}
@@ -58,6 +59,7 @@ export type BreachRuntimeLoopHooks={
  isMissionTerminal:(session:Session)=>boolean;
  isStudioVisible:()=>boolean;
  isBriefingVisible?:()=>boolean;
+ hasPresentationMotion?:()=>boolean;
  getReplayPresentation:()=>ReplayPresentation|null;
  setReplayPresentation:(value:ReplayPresentation|null)=>void;
  invalidateFog:()=>void;
@@ -91,6 +93,11 @@ export type BreachRuntimeLoopHooks={
 };
 export function createBreachRuntimeLoop(config:BreachRuntimeLoopHooks){
  let last=performance.now(),accum=0,hudAt=0,running=false,frameQueued=false;
+ let frameId:number|null=null,frameTimer:ReturnType<typeof setTimeout>|null=null;
+ let sleeping=false,inTick=false,lastActivityAt=last;
+ let lastAudioState:Session|null=null,lastAudioSeconds=-Infinity,lastAudioShot=-1,lastAudioEvent=-1;
+ let ringsLive=false;
+ const legacyCadence=()=>config.boot.idle3dExperiment||config.boot.idle3dDisabled||config.boot.coldBenchEnabled||!!perfOverlay;
  let previousRenderActors:Record<string,RenderActor>|null=null;
  let previousRenderDoors:Record<string,number>|null=null;
  let profiledStage:TacticalScene3D|null=null;
@@ -154,7 +161,7 @@ function setProfilerOpen(open:boolean):boolean{
    performanceMatchContext(config.getSession(),config.getSession().phase==='running'?'live':'idle'));
  }
  config.onProfilerChange?.(open,true);
- return open;
+ wake();return open;
 }
 function toggleProfiler():boolean{return setProfilerOpen(!!perfOverlay?.hidden||!perfOverlay);}
 function isProfilerVisible():boolean{return !!perfOverlay&&!perfOverlay.hidden;}
@@ -178,12 +185,17 @@ let briefing3dWasHeld=false;
 // entire session and scene graph through window event subscriptions.
 const idleInputEvents=['pointerdown','pointermove','touchstart',
  'touchmove','wheel','keydown'] as const;
+const wakeInputEvents=['click','input','change','focusin','resize','pointerup','pointercancel','touchend','touchcancel','pageshow'] as const;
+const inputCapture=!config.boot.idle3dExperiment&&!config.boot.idle3dDisabled;
+const activeInputEvents=inputCapture?[...idleInputEvents,...wakeInputEvents]:idleInputEvents;
 let idleInputAttached=false;
-const markIdleInput=()=>{last3dInputAt=performance.now();};
+const markIdleInput=()=>{last3dInputAt=performance.now();wake();};
+const onVisibility=()=>{if(document.hidden){sleep();}else wake();};
 function attachIdleInputs():void{
- if(!idle3dExperiment||idleInputAttached)return;
- for(const event of idleInputEvents)
-  window.addEventListener(event,markIdleInput,{passive:true});
+ if(idleInputAttached||typeof window==='undefined')return;
+ for(const event of activeInputEvents)
+  window.addEventListener(event,markIdleInput,{passive:true,capture:inputCapture});
+ document.addEventListener?.('visibilitychange',onVisibility);
  idleInputAttached=true;
 }
 function detachIdleInputs():void{
@@ -191,8 +203,9 @@ function detachIdleInputs():void{
  // On real Window this is always present. Keep non-browser test ports that
  // only supply addEventListener idempotent rather than double-subscribing.
  if(typeof window.removeEventListener!=='function')return;
- for(const event of idleInputEvents)
-  window.removeEventListener(event,markIdleInput);
+ for(const event of activeInputEvents)
+  window.removeEventListener(event,markIdleInput,inputCapture);
+ document.removeEventListener?.('visibilitychange',onVisibility);
  idleInputAttached=false;
 }
 // The RAF interval includes the *previous* callback, not the JS that
@@ -215,15 +228,44 @@ let lastFogUploadTotals:{requests:number;uploads:number;bytes:number}|null=null;
 const intervalSight={queries:0,hits:0,misses:0,
  bypasses:0,invalidations:0};
 const physicalActionRings=new PhysicalActionRings();
-/** Idempotent RAF registration: fast stop/start cannot queue two frames. */
- function scheduleFrame():void{
-  if(frameQueued)return;
+/** One RAF or one bounded presentation timer, never both. */
+ function scheduleFrame(delay=0):void{
+  if(!running||frameQueued||frameTimer!==null||document.hidden)return;
+  if(delay>0){frameTimer=setTimeout(()=>{frameTimer=null;scheduleFrame();},delay);return;}
   frameQueued=true;
-  requestAnimationFrame(tick);
+  frameId=requestAnimationFrame(tick);
+ }
+ function cancelQueuedFrame():void{
+  if(frameTimer!==null){clearTimeout(frameTimer);frameTimer=null;}
+  // Minimal test/browser ports without cancellation retain their one queued
+  // callback; start/stop cannot create a second one.
+  if(frameQueued&&frameId!==null&&typeof cancelAnimationFrame==='function'){
+   cancelAnimationFrame(frameId);frameQueued=false;frameId=null;
+  }
+ }
+ function sleep():void{
+  cancelQueuedFrame();sleeping=true;accum=0;
+  previousRenderActors=null;previousRenderDoors=null;
+  previousPerfJs=undefined;previousPerfSim=undefined;previousPerfMode=undefined;
+  previousPerfWork=undefined;previousHotSim=undefined;
+  previousCoarseJs=undefined;previousCoarseMode=undefined;
+  previousCoarseWork=undefined;previousCoarseSim=undefined;
+  if(ringsLive){physicalActionRings.clear();ringsLive=false;}
+ }
+ /** Explicit host invalidation or input. Wake is safe during a callback. */
+ function wake():void{
+  if(!running)return;
+  const now=performance.now();lastActivityAt=now;last3dInputAt=now;
+  if(document.hidden)return;
+  if(sleeping){sleeping=false;last=now;hudAt=0;}
+  if(frameTimer!==null){clearTimeout(frameTimer);frameTimer=null;}
+  if(!inTick)scheduleFrame();
  }
 function tick(now:number){
-  frameQueued=false;
+  frameQueued=false;frameId=null;
   if(!running)return;
+  if(document.hidden){sleep();return;}
+  inTick=true;
   const state=config.getSession(),recorder=config.getRecorder(),
     replaying=config.isReplaying(),selected=config.getSelected();
   const campaignMode=config.getMode(),stage=config.getStage(),
@@ -277,8 +319,9 @@ function tick(now:number){
    previousCoarseJs=undefined;previousCoarseMode=undefined;
    previousCoarseWork=undefined;previousCoarseSim=undefined;
    accum=0;previousRenderActors=null;previousRenderDoors=null;
-   physicalActionRings.clear();
-   scheduleFrame();return;
+   if(ringsLive){physicalActionRings.clear();ringsLive=false;}
+   inTick=false;
+   if(legacyCadence())scheduleFrame();else sleep();return;
   }
   let simSteps=0;
   let recordingMs=0,simulationMeasuredMs=0;
@@ -336,7 +379,15 @@ function tick(now:number){
    const runtimeUiStart=performance.now();
   if(replaying&&!photoActive)config.advanceReplayCamera(dt);
   const uiCameraEnd=perfOverlay?performance.now():0;
-  audioController.consumeLiveFrame(state,recorder,selected,replaying);
+  // Preserve live event consumption, including the terminal tick and
+  // explicit planning events. No repeated scan of an unchanged paused film.
+  const shotId=state.shots?.at(-1)?.id??0,eventId=state.semanticAudioEvents?.at(-1)?.id??0;
+  if(legacyCadence()||!replaying&&(lastAudioState!==state||
+    lastAudioSeconds!==state.seconds||lastAudioShot!==shotId||lastAudioEvent!==eventId)){
+   audioController.consumeLiveFrame(state,recorder,selected,replaying);
+   if(!replaying){lastAudioState=state;lastAudioSeconds=state.seconds;
+    lastAudioShot=shotId;lastAudioEvent=eventId;}
+  }
   const uiAudioEnd=perfOverlay?performance.now():0;
   // Execution's full HUD reconciliation is DOM-heavy; explicit commands
   // still call updateHud() immediately, while live status refreshes ~5.5Hz.
@@ -354,9 +405,12 @@ function tick(now:number){
   }
   const uiHudEnd=perfOverlay?performance.now():0;
   // The manager owns its DOM nodes for the lifetime of this view.
-  physicalActionRings.update(state.operators,state.doors,
+  if(frameMode==='live'||legacyCadence()){
+   physicalActionRings.update(state.operators,state.doors,
     frameMode==='live',
     p=>config.worldToScreen(p,viewMode==='plan2d'?14:34));
+   ringsLive=frameMode==='live';
+  }else if(ringsLive){physicalActionRings.clear();ringsLive=false;}
   const perfRenderStart=performance.now();
   const runtimeUiMs=perfRenderStart-runtimeUiStart;
   // Opt-in child timings. Each is part of UI / audio, never additive to
@@ -394,7 +448,7 @@ function tick(now:number){
   // contract). The briefing hold only vetoes an otherwise normal 3D draw;
   // its dismissal overrides a pending idle cadence delay.
   const updated3d=stageAvailable&&(photoActive?!!config.photoNeedsFrame?.():shouldSubmitIdle3D({
-   enabled:idle3dExperiment,mode:frameMode,viewMode,
+   enabled:legacyCadence()&&idle3dExperiment,mode:frameMode,viewMode,
    studioOccludes:studioOccludesTactical,now,
    lastSceneAt:last3dUpdateAt,lastSceneMode:last3dMode,
    sameSession:last3dSession===state,lastInputAt:last3dInputAt,
@@ -443,7 +497,9 @@ function tick(now:number){
   }
   const overlayBegin=perfOverlay?performance.now():0;
   const sceneUpdateEnd=performance.now();
-  if(!studioOccludesTactical)config.renderFrame(dt);
+  if(!photoActive||config.photoNeedsFrame?.()){
+    if(!studioOccludesTactical)config.renderFrame(dt);
+  }
   const renderEnd=performance.now();
   if(photoActive&&!studioOccludesTactical&&config.photoNeedsFrame?.())
     config.photoFrame?.(stage&&viewMode!=='plan2d'?stage.canvas:null,canvas);
@@ -747,7 +803,27 @@ function tick(now:number){
      mainPassSubmission:coldStats?.mainPassSubmission??undefined
    });
   }
-  scheduleFrame();
+  // Derive the next activity from the *post-step* state. A final live
+  // callback still submits and records its terminal evidence before sleep.
+  const activeMode=photoActive?'idle':runtimeFrameMode({mode:config.getMode(),
+   quickPlayBusy:config.isQuickPlayBusy(),replaying:config.isReplaying(),phase:state.phase});
+  const elapsed=now-lastActivityAt;
+  if(frameMode==='live'||frameMode==='replay'&&replayPlayback.playing)lastActivityAt=now;
+  const cadence=runtimeCadence({hidden:!!document.hidden,legacy:legacyCadence(),
+   mode:activeMode,studio:studioOccludesTactical,briefingHeld:briefing3d.hold||
+    (viewMode==='plan2d'&&config.boot.briefingIdle3DEnabled&&activeMode==='idle'&&!photoActive&&!!config.isBriefingVisible?.()),
+   photo:photoActive,photoDirty:!!config.photoNeedsFrame?.(),
+   replayPlaying:replaying&&replayPlayback.playing,capture:replayQuickVideo.active,
+   interactive:elapsed<PRESENTATION_GRACE_MS,
+   settling:elapsed<PRESENTATION_SETTLE_MS||frameMode==='live',
+   terminal:!replaying&&(state.phase==='won'||state.phase==='lost'),
+   freeReplay:replaying&&!replayPlayback.playing&&replayCamera.mode==='free',
+   motion:config.hasPresentationMotion?.()??false});
+  inTick=false;
+  if(cadence==='sleep')sleep();
+  else if(cadence==='bounded')scheduleFrame(Math.max(0,
+   PRESENTATION_IDLE_MS-(performance.now()-now)-8));
+  else scheduleFrame();
 }
  /** Reset render-only leftovers across mission/replay transitions. */
  function resetPresentation():void{
@@ -760,16 +836,18 @@ function tick(now:number){
   previousRenderActors=null;previousRenderDoors=null;
   previousCoarseWork=undefined;previousCoarseSim=undefined;
   previousCoarseJs=undefined;previousCoarseMode=undefined;
-  physicalActionRings.clear();
+  physicalActionRings.clear();ringsLive=false;
+  lastAudioState=null;lastActivityAt=performance.now();
+  wake();
  }
  function start():void{
   if(running)return;
   attachIdleInputs();
-  running=true;last=performance.now();scheduleFrame();
+  running=true;last=performance.now();lastActivityAt=last;sleeping=false;scheduleFrame();
  }
  function stop():void{
-  running=false;detachIdleInputs();resetPresentation();
+  running=false;cancelQueuedFrame();detachIdleInputs();resetPresentation();sleeping=false;
  }
- return {start,stop,resetPresentation,toggleProfiler,isProfilerVisible,
+ return {start,stop,wake,resetPresentation,toggleProfiler,isProfilerVisible,
   isProfilerRecording};
 }

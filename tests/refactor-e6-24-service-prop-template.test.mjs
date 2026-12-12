@@ -6,7 +6,7 @@ import {consolidateStaticFixtureParts} from '../src/rendering/breach-fixture-dra
 import {mapBoxPixelUV} from '../src/rendering/pixel-materials.ts';
 import {shadowEligibleBox} from '../src/rendering/breach-shadow-controller.ts';
 import {StaticVisualTemplateLibrary} from '../src/rendering/fieldwork-visual-template-library.ts';
-import {acquireRigidFixtureTemplate,rigidFixtureTemplateEligible}
+import {acquireRigidFixtureTemplate,rigidFixtureTemplateEligible,fixtureTemplatePolicy}
  from '../src/rendering/breach-fixture-template.ts';
 
 const service=['toilet','bathtub','mailbox','screened-dumpster',
@@ -92,4 +92,15 @@ test('E6.24 new service models reuse geometry without sharing owner or finish',(
  one.release();assert.ok(cache.stats().geometries>0);
  two.release();assert.equal(cache.stats().geometries,0);
  for(const s of [a,b])for(const m of s.materials.values())m.dispose();
+});
+
+test('CORE B5 preserve deployed fixture path and exact E6.23 and E6.24 comparison modes',()=>{
+ const policy=query=>fixtureTemplatePolicy(new URLSearchParams(query));
+ assert.deepEqual(policy(''),{enabled:false,includeService:false});
+ assert.deepEqual(policy('e623Fixture=0'),{enabled:false,includeService:false});
+ assert.deepEqual(policy('e623Fixture=1'),{enabled:true,includeService:false});
+ assert.deepEqual(policy('e623Fixture=1&e624Service=0'),{enabled:true,includeService:false});
+ assert.deepEqual(policy('e623Fixture=1&e624Service=1'),{enabled:true,includeService:true});
+ assert.deepEqual(policy('e623Fixture=0&e624Service=1'),{enabled:true,includeService:true});
+ assert.deepEqual(policy('e624Service=0'),{enabled:false,includeService:false});
 });
