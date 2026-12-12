@@ -72,7 +72,7 @@ export function createCareerSupply(c:CampaignState,h:CampaignHandlers,a:{state:C
  const readiness=node('details','cxr-supply-readiness');readiness.dataset.campaignDetail='supply-readiness';readiness.append(node('summary','','Issued equipment readiness'));
  focusCampaignDetail(readiness,'Issued equipment readiness','page',body=>{
   const members=c.squadIds.flatMap(id=>{const o=c.operators.find(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired');return o?[o]:[];});
-  body.append(createEquipmentReadinessPanel(members,{light:'unknown'},c.supplies.flash));
+  body.append(createEquipmentReadinessPanel(members,{light:'unknown'},c.supplies.flash,h.carryMode));
  });
  root.append(readiness);
  return root;
