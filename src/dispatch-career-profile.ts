@@ -1,6 +1,7 @@
 /** CP0/CP1 contracts. A profile is not a live campaign and cannot issue assets.
  * Existing department.successful is the single progression counter.
  * The new profile must not be activated until the live no-primary boundary passes. */
+import {authorizedChapter,type AuthorizationState} from './dispatch-career-authorizations.ts';
 import type {DispatchDepartmentV1} from './dispatch-department.ts';
 export const DISPATCH_PATROL_PROFILE=Object.freeze({version:1,id:'patrol-career'} as const);
 export type DispatchPatrolProfile=typeof DISPATCH_PATROL_PROFILE;
@@ -61,11 +62,12 @@ export function validDispatchProgressionReceipt(raw:unknown):raw is DispatchProg
  const expected=dispatchProgressionReceipt(r.successfulBefore,r.successfulAfter).milestones;
  return actual.length===expected.length&&expected.every((id,i)=>actual[i]===id);
 }
-type CareerContext={dispatchCareerProfile?:DispatchPatrolProfile;dispatchDepartment?:Pick<DispatchDepartmentV1,'successful'>;rules?:{template:string}};
+type CareerContext={dispatchAuthorizations?:AuthorizationState;dispatchCareerProfile?:DispatchPatrolProfile;dispatchDepartment?:Pick<DispatchDepartmentV1,'successful'>;rules?:{template:string}};
 export function dispatchCareerProgress(c:CareerContext){
  if(c.rules?.template!=='dispatch'||!validDispatchPatrolProfile(c.dispatchCareerProfile)||!c.dispatchDepartment)return null;
  const n=c.dispatchDepartment.successful;
- return {...projectDispatchCareerChapter(c.dispatchDepartment),successful:n,
+ const chapterProjection=c.dispatchAuthorizations?projectDispatchCareerChapter({successful:DISPATCH_CAREER_CHAPTERS[authorizedChapter(c.dispatchAuthorizations)].successful}):projectDispatchCareerChapter(c.dispatchDepartment);
+ return {...chapterProjection,successful:n,
  earned:DISPATCH_CAREER_MILESTONES.filter(m=>m.successful<=n),
  upcoming:DISPATCH_CAREER_MILESTONES.find(m=>m.successful>n)??null};
 }

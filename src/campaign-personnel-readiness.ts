@@ -60,7 +60,7 @@ export function dutyTransitionEvents(before:CampaignState,after:readonly Campaig
 export function followUpAvailable(o:CampaignOperator):boolean{
  return o.status!=='lost'&&o.status!=='retired'&&o.recoveryDays>=2&&!!o.aftercare&&!o.aftercare.followUpUsed&&o.aftercare.category!=='missing';
 }
-export function campaignDeploymentCapacity(c:Partial<Pick<CampaignState,'rules'|'dispatchCareerProfile'|'dispatchDepartment'>>):number{
+export function campaignDeploymentCapacity(c:Partial<Pick<CampaignState,'rules'|'dispatchCareerProfile'|'dispatchDepartment'|'dispatchAuthorizations'>>):number{
  if(c.rules?.template!=='dispatch')return 4;
  return dispatchCareerProgress(c)?.chapter.deployment??MAX_DEPLOYMENT_SIZE;
 }
