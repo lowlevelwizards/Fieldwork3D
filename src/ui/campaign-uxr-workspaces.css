@@ -1345,7 +1345,13 @@
 .campaign-release-c .cxr-team-roster-member{display:flex;gap:8px;align-items:center;text-align:left;min-height:52px;width:100%;margin:0;padding:4px;border:0;border-bottom:1px solid var(--cx-line);background:transparent}
 .cxr-team-roster-member>.campaign-uxr-slot-avatar{width:48px;height:48px;flex:none}
 .cxr-team-candidate,.cxr-team-record-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--cx-line)}
-.cxr-team-recruitment{display:grid;gap:6px}
+.cxr-team-recruitment{display:grid;gap:6px;min-width:0;align-content:start}
+/* Assignment choices and recruitment are separate layout rows. */
+.campaign-slot-dialog>.campaign-uxr-picker-options{align-content:start;align-items:start;grid-auto-rows:max-content;min-width:0}
+.campaign-slot-dialog .campaign-uxr-picker-options>.cxr-team-recruitment,
+.campaign-slot-dialog .campaign-uxr-picker-options>.campaign-note{grid-column:1/-1;min-width:0}
+.campaign-slot-dialog .campaign-uxr-picker-choice{align-self:start;min-width:0}
+@media(max-width:380px){.cxr-team-candidate{flex-wrap:wrap}.cxr-team-candidate>.cxr-team-copy{flex-basis:100%}.cxr-team-candidate>button{margin-left:auto}}
 .cxr-team-candidate button,.cxr-team-record-row button{flex:none;width:auto;min-height:44px}
 .campaign-release-c .cxr-team-inspector{display:grid;gap:8px;min-width:0;padding:0;margin:0;border:0;background:transparent}
 .cxr-team-identity{display:grid;grid-template-columns:minmax(92px,.85fr) minmax(0,1.15fr);gap:12px;align-items:center;padding:8px;background:var(--fw-panel);border-radius:var(--fw-radius-sm)}
