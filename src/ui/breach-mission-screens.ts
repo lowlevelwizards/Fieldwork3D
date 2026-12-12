@@ -245,7 +245,6 @@ function syncBriefingCard():void{
  const job=config.getMode()==='mission'&&campaign?.activeContractId?
    campaign.contracts.find(c=>c.id===campaign.activeContractId):undefined;
  ui.briefingCampaignContext.textContent=incident?[
-   incident.reference,
    incident.region.toUpperCase()+' · RISK '+incident.risk+' · DAY '+incident.day,
    incident.followUp?
     'FOLLOW-UP · '+incident.followUp.title+' · '+incident.followUp.outcome.toUpperCase():''
