@@ -17,6 +17,8 @@ export type ReportShot={
   anatomy:HitAnatomyV1|null;
   precision:ForensicPrecision;damage:number|null;
   weapon:string|null;caliber:string|null;receiver:string|null;
+  /** Optional immutable historical game-state evidence, not a recomputed outcome. */
+  ignitionEvidence?:RecordedShot['ignitionEvidence'];
 };
 export type ContributionEvidence={
  sourceKey:string;category:'combat'|'recon'|'support'|'objective';
@@ -73,7 +75,8 @@ export function viewShot(s:RecordedShot):ReportShot{
       Math.max(0,s.healthBefore-s.healthAfter):null,
     weapon:s.secondaryWeaponAtFire??s.secondaryWeapon??s.weaponAtFire??null,
     caliber:s.nominalCaliberAtFire??null,
-    receiver:s.secondaryWeaponAtFire??s.receiverAtFire??null
+    receiver:s.secondaryWeaponAtFire??s.receiverAtFire??null,
+    ...(s.ignitionEvidence?{ignitionEvidence:Object.freeze({...s.ignitionEvidence})}:{})
   };
 }
 function contactReviews(rec:MissionRecorder,side:'red'|'blue',shots:ReportShot[]):ContactAfterAction[]{
