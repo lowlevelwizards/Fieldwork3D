@@ -1,7 +1,7 @@
 /** Campaign case continuity from REAL contract and operation history only. */
 import type {CampaignState} from '../campaign-state.ts';
 import {recoveredEvidenceSummary,validRecoveredIntelReceipt} from '../breach-optional-intel.ts';
-import {dispatchContinuity,recordedOperationTitle} from './dispatch-continuity.ts';
+import {dispatchContinuity,recordedOperationTitle,dispatchInvestigationSubjects} from './dispatch-continuity.ts';
 import {campaignIncidentView} from '../dispatch-incident-view.ts';
 import type {OperationDossierV1} from './briefing-types.ts';
 
@@ -22,12 +22,14 @@ export function attachCampaignDossierContext(
     outcome:report.outcome,
     ...(campaign.rules?.template!=='dispatch'&&evidence.length?{recoveredEvidenceSummary:recoveredEvidenceSummary(evidence)}:{})
   }:undefined;
+  const subjects=dispatchInvestigationSubjects(campaign,job);
   return {
     ...dossier,
     campaign:{
       contractId:job.id,title:campaignIncidentView(campaign,job).title,
       reference:campaignIncidentView(campaign,job).reference,region:job.region,
-      risk:job.risk,day:campaign.day,followUp
+      risk:job.risk,day:campaign.day,followUp,
+      ...(subjects?.notes.length?{priorRecordNotes:subjects.notes}:{})
     }
   };
 }
