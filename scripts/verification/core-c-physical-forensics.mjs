@@ -53,7 +53,43 @@ export function comparePhysicalForensics(base,candidate){
    [{id:before.id,before:before.outcome,after:after.outcome,remainingBefore:before.remaining,
     remainingAfter:after.remaining,selectedBefore:before.selectedDoor,selectedAfter:after.selectedDoor}]:[];
  });
- return {schema:1,base:base.counts,candidate:candidate.counts,transitions,
+ // Release exception policy: compare against actual main rather than
+ // silently weakening the independently reported absolute D3/A8 gates.
+ // A previously failing actor may improve, but must not acquire a new
+ // unresolved failure type, lose a physical success or be hidden by a
+ // newly invented cancellation. Cost is deterministic search count,
+ // not noisy runner wall-clock measurements.
+ const regressions=[];
+ for(const key of ['exceptions','invalidPositions','corruptedPlans',
+  'physicsStepViolations','unboundedManeuverAttempts','arrivedDespiteCancellation',
+  'physicallyPendingOperators','unreachedDrainedOperators','stallEpisodes','retries']){
+  const before=base.summary[key],after=candidate.summary[key];
+  assert.ok(Number.isFinite(before)&&Number.isFinite(after),'missing physical metric '+key);
+  if(after>before)regressions.push({metric:key,before,after});
+ }
+ for(const key of ['acceptedFour','completedFour','physicalArrivals','physicalCompletedFour','successfulFour']){
+  const before=base.summary[key],after=candidate.summary[key];
+  assert.ok(Number.isFinite(before)&&Number.isFinite(after),'missing physical metric '+key);
+  if(after<before)regressions.push({metric:key,before,after});
+ }
+ for(const [key,before,after] of [
+  ['suspectedLoops',base.progress?.suspectedLoops,candidate.progress?.suspectedLoops],
+  ['sustainedStill',base.progress?.sustainedStill,candidate.progress?.sustainedStill],
+  ['routeSearches',base.route?.searches,candidate.route?.searches]]){
+  assert.ok(Number.isFinite(before)&&Number.isFinite(after),'missing comparison metric '+key);
+  if(after>before)regressions.push({metric:key,before,after});
+ }
+ for(const [i,after] of candidate.rows.entries()){
+  const before=base.rows[i];
+  if(after.outcome!==before.outcome&&after.outcome!=='arrived')
+   regressions.push({actor:after.id,before:before.outcome,after:after.outcome});
+  if(after.failedOrders>before.failedOrders)
+   regressions.push({actor:after.id,metric:'failedOrders',before:before.failedOrders,after:after.failedOrders});
+  if(after.outcome==='selected-locked-door'&&before.outcome==='selected-locked-door'&&
+     after.selectedDoor?.id!==before.selectedDoor?.id)
+   regressions.push({actor:after.id,metric:'changed selected locked door',before:before.selectedDoor?.id,after:after.selectedDoor?.id});
+ }
+ return {schema:1,base:base.counts,candidate:candidate.counts,transitions,regressions,
   lostArrivals:transitions.filter(r=>r.before==='arrived'&&r.after!=='arrived'),
   gainedArrivals:transitions.filter(r=>r.before!=='arrived'&&r.after==='arrived')};
 }
@@ -68,4 +104,5 @@ if(process.argv[1]&&fileURLToPath(import.meta.url)===process.argv[1]){
   console.log('CORE_C_UNRESOLVED',JSON.stringify({id:row.id,position:row.position,goal:row.goal,remaining:row.remaining,blocker:row.blocker,retries:row.retries,activeOrder:row.activeOrder,settle:row.settle,lastBlock:row.lastBlock?.routeFeasibility??null,finalFeasibility:row.finalFeasibility}));
  // Fail on lost real arrivals independently of the unchanged D3 gates.
  assert.equal(comparison.lostArrivals.length,0,'CORE C lost a previously arrived actor');
+ assert.deepEqual(comparison.regressions,[],'CORE C must not worsen exact-main physical outcomes or deterministic search cost');
 }
