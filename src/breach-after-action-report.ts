@@ -79,13 +79,42 @@ export function viewShot(s:RecordedShot):ReportShot{
     ...(s.ignitionEvidence?{ignitionEvidence:Object.freeze({...s.ignitionEvidence})}:{})
   };
 }
-function contactReviews(rec:MissionRecorder,side:'red'|'blue',shots:ReportShot[]):ContactAfterAction[]{
+type ReportEvent=MissionRecorder['events'][number];
+function appendIndex<T>(index:Map<string,T[]>,id:string|null|undefined,item:T):void{
+ if(id==null)return;
+ const bucket=index.get(id);
+ if(bucket)bucket.push(item);else index.set(id,[item]);
+}
+function indexReportEvidence(shots:ReportShot[],events:readonly ReportEvent[]){
+ const byShooter=new Map<string,ReportShot[]>(),byTarget=new Map<string,ReportShot[]>();
+ const resolutions=new Map<string,ReportEvent[]>(),spots=new Map<string,ReportEvent[]>(),
+  notices=new Map<string,ReportEvent[]>(),actions=new Map<string,ReportEvent[]>();
+ let structured=false;
+ for(const shot of shots){
+  appendIndex(byShooter,shot.shooterId,shot);
+  appendIndex(byTarget,shot.targetId,shot);
+ }
+ for(const event of events){
+  if(event.meta)structured=true;
+  if(event.kind==='down'||event.kind==='surrender')appendIndex(resolutions,event.actor,event);
+  if(event.kind==='intel'){
+   appendIndex(notices,event.actor,event);
+   if(event.meta?.action==='spot')appendIndex(spots,event.meta.targetId,event);
+  }
+  if(event.meta?.action){
+   appendIndex(actions,event.actor,event);
+   if(event.meta.contributorId!==event.actor)appendIndex(actions,event.meta.contributorId,event);
+  }
+ }
+ return {byShooter,byTarget,resolutions,spots,notices,actions,structured};
+}
+function contactReviews(rec:MissionRecorder,side:'red'|'blue',
+ index:ReturnType<typeof indexReportEvidence>):ContactAfterAction[]{
   const actors=(rec.manifest?.actors??[]).filter(a=>a.side===side);
   return actors.map(a=>{
-    const resolved=rec.events.filter(e=>e.actor===a.id&&
-      (e.kind==='down'||e.kind==='surrender')).slice()
+    const resolved=(index.resolutions.get(a.id)??[]).slice()
       .sort((x,y)=>x.t-y.t||x.id-y.id)[0];
-    const targetShots=shots.filter(s=>s.targetId===a.id);
+    const targetShots=index.byTarget.get(a.id)??[];
     const finalShot=resolved?.kind==='down'?
       targetShots.filter(s=>s.down).at(-1)??null:null;
     return {
@@ -93,8 +122,7 @@ function contactReviews(rec:MissionRecorder,side:'red'|'blue',shots:ReportShot[]
       resolution:resolved?.kind==='down'?'incapacitated':
         resolved?.kind==='surrender'?'surrendered':'unresolved',
       resolvedAt:resolved?.t??null,
-      firstSeenAt:rec.events.filter(e=>e.kind==='intel'&&
-        e.meta?.action==='spot'&&e.meta.targetId===a.id)
+      firstSeenAt:(index.spots.get(a.id)??[]).slice()
         .sort((x,y)=>x.t-y.t||x.id-y.id)[0]?.t??null,
       shots:targetShots,finalShotId:finalShot?.id??null
     } satisfies ContactAfterAction;
@@ -104,8 +132,11 @@ function contactReviews(rec:MissionRecorder,side:'red'|'blue',shots:ReportShot[]
 }
 export function buildAfterActionReport(rec:MissionRecorder):AfterActionReport{
   const shots=rec.ballistics.shots.map(viewShot).sort(byTime);
-  const hostiles=contactReviews(rec,'red',shots);
-  const allFriendly=contactReviews(rec,'blue',shots);
+  // Report-local indexes only: never cached across recordings or read by GO.
+  const index=indexReportEvidence(shots,rec.events);
+  const hostiles=contactReviews(rec,'red',index);
+  const allFriendly=contactReviews(rec,'blue',index);
+  const hostileIds=new Set(hostiles.map(c=>c.id));
   const finalById=new Map((rec.frames.at(-1)?.actors??[]).map(a=>[a.id,a]));
   // A physically extracted member is intentionally absent from final live
   // frames. Only a structured extraction event authorizes using that
@@ -131,10 +162,10 @@ export function buildAfterActionReport(rec:MissionRecorder):AfterActionReport{
   });
   const operators=(rec.manifest?.actors??[])
     .filter(a=>a.side==='blue').map(a=>{
-      const fired=shots.filter(s=>s.shooterId===a.id);
+      const fired=index.byShooter.get(a.id)??[];
       const status=finalById.get(a.id);
-      const downed=fired.filter(s=>s.down&&s.targetId&&hostiles.some(c=>c.id===s.targetId));
-      const notices=rec.events.filter(e=>e.actor===a.id&&e.kind==='intel');
+      const downed=fired.filter(s=>s.down&&s.targetId&&hostileIds.has(s.targetId));
+      const notices=index.notices.get(a.id)??[];
       // Never score the same identified contact repeatedly for spot flicker.
       const targets=new Set(notices.filter(e=>e.meta?.action==='spot'&&
         e.meta.targetId).map(e=>e.meta!.targetId));
@@ -145,8 +176,7 @@ export function buildAfterActionReport(rec:MissionRecorder):AfterActionReport{
       const combat=downed.length*12+damaging*2+armor+shield;
       const recon=intel*2;
       // Do not infer successful interactions from prose-only legacy door events.
-      const actions=rec.events.filter(e=>e.meta?.action&&
-        (e.actor===a.id||e.meta.contributorId===a.id));
+      const actions=index.actions.get(a.id)??[];
       const count=(kind:string)=>actions.filter(e=>e.meta?.action===kind).length;
       const doorsOpened=count('door-open'),doorsForced=count('door-forced');
       const windowsTraversed=count('window-traverse');
@@ -204,9 +234,9 @@ export function buildAfterActionReport(rec:MissionRecorder):AfterActionReport{
           s.outcome==='damaging'||s.outcome==='armor-stopped'||s.outcome==='shield-stopped'||
           s.outcome==='non-damaging').length,
         damagingHits:damaging,armorStops:armor,...(shield?{shieldStops:shield}:{}),incapacitations:downed.length,
-        contactReports:intel,doorsOpened:rec.events.some(e=>!!e.meta)?doorsOpened:null,
-        doorsForced:rec.events.some(e=>!!e.meta)?doorsForced:null,
-        windowsTraversed:rec.events.some(e=>!!e.meta)?windowsTraversed:null,
+        contactReports:intel,doorsOpened:index.structured?doorsOpened:null,
+        doorsForced:index.structured?doorsForced:null,
+        windowsTraversed:index.structured?windowsTraversed:null,
         categories,contributions
       } satisfies OperatorAfterAction;
     }).sort((a,b)=>b.contribution-a.contribution||a.id.localeCompare(b.id));
