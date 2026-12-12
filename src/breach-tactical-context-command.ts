@@ -1,5 +1,6 @@
 import {readShieldCommand} from './breach-shield-state.ts';
 import {hardCoveringBlocksPaneContact} from './breach-window-covering-physical.ts';
+import {visibleElectricalDevices} from './ui/electrical-presentation.ts';
 import {isCoveringAction} from './breach-window-covering-interaction.ts';
 import {planWindowCovering} from './breach-game.ts';
 import {assessTacticalAction} from './breach-action-assessment.ts';
@@ -43,7 +44,7 @@ const distance=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
 export function dispatchTacticalContextCommand(input:{
  state:Session;selected:string;actor:TeamActor;
  node:TeamActor['plan'][number]|undefined;door:Door|undefined;
- selectedActiveWatch:boolean;action:string;personFocusId?:string|null;
+ selectedActiveWatch:boolean;action:string;personFocusId?:string|null;objectFocusId?:string|null;powerFocusId?:string|null;
  medicalCandidate:(at:Pt)=>TeamActor|null
 }):ContextCommandResult{
  const {state,selected,actor:a,node,door,action}=input;
@@ -74,7 +75,7 @@ export function dispatchTacticalContextCommand(input:{
  }
  if(action.startsWith('ctxCovering:')){
   const [,method,...id]=action.split(':');
-  return finish(isCoveringAction(method)&&planWindowCovering(state,selected,id.join(':'),method,node?.id),
+  return finish((!input.objectFocusId||input.objectFocusId==='window:'+id.join(':'))&&isCoveringAction(method)&&planWindowCovering(state,selected,id.join(':'),method,node?.id),
     'COVERING LOCKED, UNKNOWN OR OUT OF REACH');
  }
  if(action.startsWith('ctxPower:')){
@@ -145,7 +146,7 @@ export function dispatchTacticalContextCommand(input:{
   case 'ctxSecureFirearm':{
    const equipping=action==='ctxEquipFirearm';
    const at=finalPoint(a);
-   const item=state.droppedFirearms.filter(w=>w.status==='loose'&&(!equipping||canEquipDroppedPrimary(a,w))&&(!input.personFocusId||w.ownerId===input.personFocusId)&&
+   const item=state.droppedFirearms.filter(w=>w.status==='loose'&&(!equipping||canEquipDroppedPrimary(a,w))&&(!input.personFocusId||w.ownerId===input.personFocusId)&&(!input.objectFocusId||input.objectFocusId==='weapon:'+w.id)&&
      assessTacticalAction({
        action:'secure-firearm',phase:'selection',
        actorAvailable:true,targetAvailable:true,domainEligible:true,
@@ -268,7 +269,7 @@ export function dispatchTacticalContextCommand(input:{
      if(dist<best){best=dist;nearby=w;}
    }
    return finish(!!nearby&&planNearbyInteraction(state,selected,
-     nearby.open?'close-window':'open-window',node?.id),
+     nearby.open?'close-window':'open-window',node?.id,undefined,input.objectFocusId??undefined),
      'NO OPERABLE WINDOW IN REACH');
   }
   case 'ctxDelete':{

@@ -36,10 +36,10 @@ export function windowBashLaneClear(s:Session,w:WindowState,from:Pt):boolean{
    !windowBarrierMatches(w,o)&&segmentHitsBox(from,to,o));
 }
 export function nearestBashableWindow(s:Session,from:Pt,
- visible:(p:Pt)=>boolean):WindowState|undefined{
+ visible:(p:Pt)=>boolean,windowId?:string):WindowState|undefined{
  let target:WindowState|undefined,best=WINDOW_BASH_REACH+.001;
  for(const w of s.windows){
-  if(!windowCanBash(w))continue;
+  if(windowId!==undefined&&w.id!==windowId||!windowCanBash(w))continue;
   const p=windowBashPoint(w,from),range=Math.hypot(p.x-from.x,p.y-from.y);
   if(range>=best||!visible(p)||!windowBashLaneClear(s,w,from))continue;
   target=w;best=range;

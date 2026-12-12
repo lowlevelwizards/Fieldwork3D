@@ -18,7 +18,9 @@ const paletteDistance=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
 import {canRelocateCover} from '../breach-movable-cover.ts';
 import {nearestBashableWindow} from '../breach-window-bash.ts';
 import {currentControlState,plannedPowerControlState,powerControlLabel} from '../equipment-site-power-controls.ts';
-import {nearbyElectricalDevices,electricalDeviceState,type ElectricalDevice} from './electrical-presentation.ts';
+import {interactionTargets,type InteractionTarget} from './interaction-targets.ts';
+import {coverTargetToken} from '../worldgen/site-object-identity.ts';
+import {nearbyElectricalDevices,visibleElectricalDevices,electricalDeviceState,type ElectricalDevice} from './electrical-presentation.ts';
 import {interruptsWatch} from '../breach-plan.ts';
 import {equippedEntryMethods} from '../equipment-entry-tools.ts';
 import {entryToolVerdict} from '../breach-entry-tools.ts';
@@ -63,6 +65,7 @@ export type PaletteContext={
   selectedWatch:Pt|null;door:Door|undefined;
   personFocusId?:string|null;
   powerDevice?:ElectricalDevice;
+  objectTarget?:InteractionTarget;
   actions:readonly ContextAction[];
   medicalChoices?:readonly MedicalPatientChoice[];
   width:number;height:number;lastAuthoringAt:number;
@@ -74,6 +77,7 @@ export type PaletteLiveInput={
  selectedWatch:Pt|null;nearbyDoor:Door|undefined;door:Door|undefined;
  personFocusId?:string|null;
  powerFocusId?:string|null;
+ objectFocusId?:string|null;
  medicalCandidate:(at:Pt)=>TeamActor|null;
  width:number;height:number;lastAuthoringAt:number;
 };
@@ -188,12 +192,13 @@ export function createTacticalPaletteController(config:{
     }
   }
   function show({
-    state,actor:a,selected,node,selectedWatch,door,personFocusId,powerDevice,
+    state,actor:a,selected,node,selectedWatch,door,personFocusId,powerDevice,objectTarget,
     actions,medicalChoices=[],width:cssW,height:cssH,lastAuthoringAt
   }:PaletteContext){
     setPresentation(placement);
     context.dataset.owner=selected;
-    const identity=(powerDevice?'electrical:'+powerDevice.id:door?'door:'+door.id:node?'node:'+node.id:
+    const objectScoped=!!(objectTarget||powerDevice);
+    const identity=(objectTarget?'object:'+objectTarget.id:powerDevice?'electrical:'+powerDevice.id:door?'door:'+door.id:node?'node:'+node.id:
       selectedWatch?'active-watch':'here')+'/'+selected+(personFocusId?'/person:'+personFocusId:'');
     if(treatmentScope!==identity){
       treatmentScope=identity;treatmentExpanded=false;moreExpanded=false;personExpanded=!!personFocusId;
@@ -208,12 +213,12 @@ export function createTacticalPaletteController(config:{
         title:patient.note
       })):[];
     const {personActions,personIds,personExclusive,nonPersonActions}=
-      projectPersonActionSurface(actions,personExpanded,!!(door||powerDevice||selectedWatch),!!personFocusId);
+      projectPersonActionSurface(actions,personExpanded,!!(door||powerDevice||objectTarget||selectedWatch),!!personFocusId);
     if(!personActions.length&&!personFocusId){personExpanded=false;treatmentExpanded=false;}
     if(personExclusive)moreExpanded=false;
-    const routine:ContextAction[]=personExclusive||selectedWatch||powerDevice||door?[]:(['ctxLook','ctxWatch','ctxWait'] as const).filter(id=>!actions.some(a=>a.id===id)).map(id=>({id,label:id.slice(3).toUpperCase(),group:'primary',title:'Operator orientation or wait order'}));
+    const routine:ContextAction[]=personExclusive||selectedWatch||objectScoped||door?[]:(['ctxLook','ctxWatch','ctxWait'] as const).filter(id=>!actions.some(a=>a.id===id)).map(id=>({id,label:id.slice(3).toUpperCase(),group:'primary',title:'Operator orientation or wait order'}));
     const partition=partitionContextActions(nonPersonActions,cssW<=360?4:cssW<700?(personActions.length?4:5):(personActions.length?5:6));
-    const paletteChoices=[...partition.primary,...partition.more,...(personExclusive?personActions:[]),...patientActions,...routine,...(personFocusId&&!personActions.length?[{id:'ctxPersonUnavailable',label:'NO ACTION IN REACH',group:'primary' as const,disabled:true,title:'Move closer or choose a different operator'}]:[])];
+    const paletteChoices=[...partition.primary,...partition.more,...(personExclusive?personActions:[]),...patientActions,...routine,...((personFocusId&&!personActions.length||objectScoped&&!actions.length)?[{id:'ctxPersonUnavailable',label:'NO ACTION IN REACH',group:'primary' as const,disabled:true,title:'Move closer or choose a different operator'}]:[])];
     const routineIds=new Set(routine.map(a=>a.id));
     const overflowIds=new Set(partition.more.map(choice=>choice.id));
     if(!partition.more.length)moreExpanded=false;
@@ -251,7 +256,7 @@ export function createTacticalPaletteController(config:{
       personGroup.setAttribute('role','group');personGroup.setAttribute('aria-label','Person interactions');
       personToggle.setAttribute('aria-controls',personGroup.id);
       personToggle.addEventListener('click',()=>{if(context.hidden||context.dataset.scopeKey!==identity)return;
-        if(personFocusId){config.onDismissPerson?.();return;}
+        if(personFocusId||objectScoped){config.onDismissPerson?.();return;}
         personExpanded=!personExpanded;moreExpanded=false;if(!personExpanded)treatmentExpanded=false;
         actionSignature='';paletteWidth=0;paletteHeight=0;lastPlacementKey='';config.onLayoutChange?.();});
       primary.append(personToggle,toggle);
@@ -261,10 +266,10 @@ export function createTacticalPaletteController(config:{
     const heading=context.querySelector<HTMLElement>('.fw-context-heading');
     if(heading){
       const index=node?a.plan.findIndex(n=>n.id===node.id)+1:0;
-      const title=powerDevice?(powerDevice.kind==='breaker'?'ELECTRICAL PANEL':'ROOM SWITCH')+' · '+electricalDeviceState(powerDevice,state).toUpperCase():door?'DOOR · '+(door.open?'OPEN':'CLOSED'):
+      const title=objectTarget?objectTarget.label:powerDevice?(powerDevice.kind==='breaker'?'ELECTRICAL PANEL':'ROOM SWITCH')+' · '+electricalDeviceState(powerDevice,state).toUpperCase():door?'DOOR · '+(door.open?'OPEN':'CLOSED'):
         node?'WAYPOINT '+String(index).padStart(2,'0'):
         selectedWatch?'WATCH TARGET':'OPERATOR / HERE';
-      const scope=powerDevice?'Choose an electrical state to queue at the selected position':door?'Door interactions':
+      const scope=objectTarget?'Actions for the selected object':powerDevice?'Choose an electrical state to queue at the selected position':door?'Door interactions':
         node?'Orders queued at this waypoint':
         selectedWatch?'Drag the ring to reposition or DELETE WATCH to release':
         'Orders for the selected operator';
@@ -342,9 +347,9 @@ export function createTacticalPaletteController(config:{
       toggle.setAttribute('aria-label',(moreExpanded?'Hide':'Show')+' '+partition.more.length+' additional actions');
       toggle.textContent=(moreExpanded?'LESS':'MORE')+' · '+partition.more.length;
       const personToggle=buckets.primary.querySelector<HTMLButtonElement>('.context-person-toggle')!;
-      personToggle.hidden=!personFocusId&&!personActions.length;
-      personToggle.textContent=personFocusId?'CLOSE':personExpanded?'PERSON · CLOSE':'PERSON';
-      personToggle.setAttribute('aria-label',personExpanded?'Close person actions':'Person actions');
+      personToggle.hidden=!personFocusId&&!objectScoped&&!personActions.length;
+      personToggle.textContent=personFocusId||objectScoped?'CLOSE':personExpanded?'PERSON · CLOSE':'PERSON';
+      personToggle.setAttribute('aria-label',personFocusId||objectScoped?'Close interaction':personExpanded?'Close person actions':'Medical actions');
       personToggle.setAttribute('aria-expanded',String(personExpanded));
       buckets.person.hidden=!personExpanded||!personActions.length;
       buckets.routine.hidden=!routine.length;
@@ -368,8 +373,8 @@ export function createTacticalPaletteController(config:{
       return;
     }
     const personTarget=personFocusId?state.civilians.find(c=>c.id===personFocusId)??state.operators.find(o=>o.id===personFocusId):undefined;
-    const target=personTarget?.p??powerDevice?.p??(door?doorCenter(door):node?.p??selectedWatch??a.p);
-    const anchor=config.worldToScreen(target,personTarget?(personTarget.health>0?20:4):powerDevice?.height??(door?15:node?8:selectedWatch?12:24));
+    const target=personTarget?.p??objectTarget?.p??powerDevice?.p??(door?doorCenter(door):node?.p??selectedWatch??a.p);
+    const anchor=config.worldToScreen(target,personTarget?(personTarget.health>0?20:4):objectTarget?.height??powerDevice?.height??(door?15:node?8:selectedWatch?12:24));
     const measure=changed||actionsChanged||paletteWidth<=0||paletteHeight<=0;
     if(measure){paletteWidth=context.offsetWidth;paletteHeight=context.offsetHeight;}
     const w=paletteWidth,h=paletteHeight;
@@ -461,25 +466,27 @@ export function createTacticalPaletteController(config:{
       width:cssW,height:cssH,lastAuthoringAt}=input;
   const current=plannedControl(state,selected,node?.id);
   const at=node?.p??finalPoint(a);
+  const objectTarget=input.objectFocusId?interactionTargets(state,selected).find(t=>t.kind==='object'&&t.id===input.objectFocusId):undefined;
+  const targetWindowId=input.objectFocusId?.startsWith('window:')?input.objectFocusId.slice(7):undefined;
   const focusedEnemies=enemies(state).filter(e=>!input.personFocusId||e.id===input.personFocusId);
   const focusedCivilians=state.civilians.filter(c=>!input.personFocusId||c.id===input.personFocusId);
   // A nearby object is not automatically known to the squad.
   // Match the known-cover gate already used by the physical PUSH preview.
   const nearMovable=state.coverState.some((o,i)=>
-    state.intel.cover.has(i)&&canRelocateCover(o)&&
+    state.intel.cover.has(i)&&canRelocateCover(o)&&(!input.objectFocusId||input.objectFocusId==='prop:'+coverTargetToken(o,i))&&
     paletteDistance(at,{x:o.x,y:o.y})<Math.max(o.w,o.h)/2+43);
   // Window interactions may be offered only for currently observed panes;
   // an unrevealed room/window cannot advertise its operability in the menu.
   // Match the command dispatcher's nearest actionable pane exactly.
   // Never reveal the nearer pane's open state unless it is visible.
-  const nearestWindow=state.windows.filter(w=>w.operable&&!w.shattered&&!hardCoveringBlocksPaneContact(w,at)&&
+  const nearestWindow=state.windows.filter(w=>(!input.objectFocusId||input.objectFocusId==='window:'+w.id)&&w.operable&&!w.shattered&&!hardCoveringBlocksPaneContact(w,at)&&
     paletteDistance(at,{x:w.x,y:w.y})<54)
     .sort((a,b)=>paletteDistance(at,{x:a.x,y:a.y})-
       paletteDistance(at,{x:b.x,y:b.y}))[0];
   const nearWindow=nearestWindow&&
     liveVisibility(state,{x:nearestWindow.x,y:nearestWindow.y})?
     nearestWindow:undefined;
-  const nearCovering=coveringActorAvailable(a,state)?nearestCoveringInteraction(state,at,p=>liveVisibility(state,p),current.posture==='crouch',a):undefined;
+  const nearCovering=coveringActorAvailable(a,state)?nearestCoveringInteraction(state,at,p=>liveVisibility(state,p),current.posture==='crouch',a,targetWindowId):undefined;
   const coveringActions:ContextAction[]=nearCovering?nearCovering.actions.map(method=>({
     id:'ctxCovering:'+method+':'+nearCovering.window.id,
     label:COVERING_ACTION_LABELS[method]+' '+(nearCovering.covering.family.includes('blind')?'BLINDS':nearCovering.covering.family==='curtain'?'CURTAINS':nearCovering.covering.family.includes('shutter')?'SHUTTER':'SHADE'),
@@ -487,12 +494,12 @@ export function createTacticalPaletteController(config:{
   })):[];
   const powerActions:ContextAction[]=[];
   const nearbyPower=nearbyElectricalDevices(state,a,at);
-  const powerDevice=door||selectedWatch||input.personFocusId?undefined:nearbyPower.find(d=>d.id===input.powerFocusId);
+  const powerDevice=door||selectedWatch||input.personFocusId||objectTarget?undefined:visibleElectricalDevices(state).find(d=>d.id===input.powerFocusId);
   if(state.site&&state.sitePower&&state.sitePower.mode===state.lightingMode){
     const power=state.sitePower;
     // Only physically nearby and currently seen hardware can enter the
     // palette. Do not offer hidden switches via the floor plan.
-    for(const control of (powerDevice?[powerDevice]:nearbyPower).flatMap(d=>d.controls).slice(0,4)){
+    for(const control of (powerDevice?nearbyPower.filter(d=>d.id===powerDevice.id):nearbyPower).flatMap(d=>d.controls).slice(0,4)){
       const on=state.site.electricalLayout?plannedPowerControlState(state.site,power,control,a.plan,node?.id):currentControlState(control,power.circuits,power.switches);
       const name=powerControlLabel(state.site,control);
       powerActions.push({id:'ctxPower:'+(on?'off:':'on:')+control.id,
@@ -543,7 +550,7 @@ export function createTacticalPaletteController(config:{
   const restrainedSuspectAtPlan=suspectContact('restrain');
   const searchableAtPlan=suspectContact('search');
   const looseFirearmAtPlan=routeEndCivilianActions?
-    nearestPaletteCandidate(state.droppedFirearms,at,w=>w.status==='loose'&&(!input.personFocusId||w.ownerId===input.personFocusId)&&
+    nearestPaletteCandidate(state.droppedFirearms,at,w=>w.status==='loose'&&(!input.personFocusId||w.ownerId===input.personFocusId)&&(!input.objectFocusId||input.objectFocusId==='weapon:'+w.id)&&
       liveVisibility(state,w.p)&&
       sweptBodyClear(at,w.p,state.doors,1.5,sessionWorldGeometry(state)),58):null;
   const escortableSuspectAtPlan=suspectContact('escort');
@@ -577,7 +584,7 @@ export function createTacticalPaletteController(config:{
     markersRemaining:optionalUtilityAllowance(a,state.battleEvents,'chem-light',availableMarkerOrders(a)),
     formationEditable:!!door&&canEdit(state),
     stackFormation:door?selectedDoorStackFormation(state,door.id):'auto',
-    nearMovable,nearBreakableGlass:!!nearestBashableWindow(state,at,p=>liveVisibility(state,p)),
+    nearMovable,nearBreakableGlass:!!nearestBashableWindow(state,at,p=>liveVisibility(state,p),targetWindowId),
     nearWindow:!!nearWindow,nearWindowOpen:nearWindow?.open,
     powerActions,coveringActions,treatTargetName:treatmentCandidates.length?
       'CHOOSE PATIENT':undefined,
@@ -631,8 +638,22 @@ export function createTacticalPaletteController(config:{
     for(const [command,label] of commands)if(requestShieldState(shield,command,facts)!==shield)
       choices.push({id:'ctxShield:'+command,label,group:'primary',title:'Shield '+shield.issue.condition+' condition · executes on GO'});
   }
+  if(input.personFocusId){
+    const i=choices.findIndex(c=>c.id==='ctxTreat');
+    if(i>=0){const patient=treatmentCandidates[0];
+      if(patient)choices[i]={...choices[i],id:'ctxTreat:'+patient.id,label:'TREAT',disabled:!!choices[i].disabled||!patient.canTreat,title:patient.note};
+      else choices.splice(i,1);
+    }
+  }
+  const objectActions=objectTarget?choices.filter(c=>objectTarget.id.startsWith('window:')?
+    c.id==='ctxWindow'||c.id==='ctxBreakGlass'||c.id.startsWith('ctxCovering:'):
+    objectTarget.id.startsWith('prop:')?c.id==='ctxPush':c.id==='ctxSecureFirearm'||c.id==='ctxEquipFirearm')
+    .map(c=>({...c,id:c.id==='ctxPush'?'ctxPushSelected':c.id,group:'primary' as const})):undefined;
+  // Generic menu retains self/nearby medical selection; all other person orders
+  // require the explicit person surface (no combined nearest-person commands).
+  const generalChoices=input.personFocusId?choices:choices.filter(c=>!(/Civilian|Suspect|Capture/.test(c.id)&&!c.id.startsWith('ctxRelease')));
   show({
-    state,actor:a,selected,node,selectedWatch,door,personFocusId:input.personFocusId,powerDevice,actions:powerDevice?choices.filter(c=>c.id.startsWith('ctxPower:')):choices,
+    state,actor:a,selected,node,selectedWatch,door,personFocusId:input.personFocusId,powerDevice,objectTarget,actions:powerDevice?choices.filter(c=>c.id.startsWith('ctxPower:')):objectActions??generalChoices,
     medicalChoices:treatmentCandidates,
     width:cssW,height:cssH,lastAuthoringAt
   });

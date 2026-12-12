@@ -130,6 +130,7 @@ export type TacticalContextActionPorts={
  selectedNode:number|null;selectedActiveWatch:boolean;
  doorFocusId:string|null;doorMenuDismissedId:string|null;
  readonly personFocusId?:string|null;
+ readonly powerFocusId?:string|null;readonly objectFocusId?:string|null;
  focusedDoor:()=>Door|undefined;medicalCandidate:(at:Pt)=>TeamActor|null;
  toggleTreatment?:()=>void;closeTreatment?:()=>void;
  audio:ReturnType<typeof createBreachAudioController>;
@@ -1164,7 +1165,7 @@ port.ui.contact.addEventListener('click',()=>{toggleContactRule(port.state,port.
       const node=config.node;
       const door=config.doorFocusId?config.focusedDoor():undefined;
       if(surface===config.ui.context){
-        const currentScope=(door?'door:'+door.id:node?'node:'+node.id:
+        const currentScope=(config.objectFocusId?'object:'+config.objectFocusId:config.powerFocusId?'electrical:'+config.powerFocusId:door?'door:'+door.id:node?'node:'+node.id:
           config.selectedActiveWatch?'active-watch':'here')+'/'+config.selected+(config.personFocusId?'/person:'+config.personFocusId:'');
         if(surface.dataset.scopeKey!==currentScope)return;
       }
@@ -1181,7 +1182,7 @@ port.ui.contact.addEventListener('click',()=>{toggleContactRule(port.state,port.
       const result=dispatchTacticalContextCommand({
         state:config.state,selected:config.selected,actor:a,node,door,action:action??'',
         selectedActiveWatch:config.selectedActiveWatch,
-        medicalCandidate:config.medicalCandidate,personFocusId:config.personFocusId
+        medicalCandidate:config.medicalCandidate,personFocusId:config.personFocusId,objectFocusId:config.objectFocusId,powerFocusId:config.powerFocusId
       });
       if(result.handled){
         if(result.armTransport){
