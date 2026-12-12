@@ -46,6 +46,7 @@ export type MissionCreation={
   campaignPressure?:'heightened';
   hostileLimit?:2;
   careerBand?:import('./dispatch-career-case-band.ts').CareerCaseBand;
+  environmentPolicy?:2;
   /** Optional D8 Dispatch contract-owned generation inputs. */
   incidentId?:string;
   archetype?:import('./breach-site.ts').BuildingArchetype;
@@ -116,7 +117,7 @@ export class BreachMissionController{
     // Play preference. Historical restart, authored training and study stay exact.
     if(!request.restartStart&&!request.trainingLighting&&session.site&&!session.site.training){
       if(prefs.mode==='mission')prepareMissionEnvironment(session,campaignEnvironment(
-        session.site.seed,request.forceContext,request.careerBand));
+        session.site.seed,request.forceContext,request.careerBand,request.environmentPolicy));
       else if(prefs.mode==='quick'&&!prefs.legacyStudy){
         session.sitePower=freshQuickPower(session.site,session.lightingMode);
         session.illuminationRevision=(session.illuminationRevision??0)+1;

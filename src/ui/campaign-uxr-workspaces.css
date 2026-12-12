@@ -1559,3 +1559,14 @@
 
 /* D: report hook is real case copy, with no clipped fixed-height card. */
 .cxr-case-story{font:400 13px/1.4 var(--cx-body);color:var(--cx-heading);overflow-wrap:anywhere;min-width:0;white-space:normal}
+
+/* E: urgency and risk remain distinct; full case hook wraps naturally. */
+.cxr-case-overview{display:flex;flex-wrap:wrap;gap:6px 12px;font:600 12px/1.3 var(--cx-label);color:var(--cx-muted);padding:2px 0 5px}
+.cxr-case-card[data-priority=emergency]{border-inline-start:4px solid #db8c7c!important}
+.cxr-case-card[data-priority=urgent]{border-inline-start:4px solid #ceb179!important}
+.cxr-case-card[data-priority=closing]{border-inline-start:4px solid var(--cx-muted)!important}
+.cxr-case-card[data-priority=emergency] .cxr-case-timing{color:#e4a294}
+.cxr-case-card[data-priority=urgent] .cxr-case-timing{color:#e0c38a}
+.cxr-case-card[data-priority=scheduled] .cxr-case-timing{color:var(--cx-muted)}
+.cxr-case-card .cxr-case-card-bottom>strong{color:var(--cx-heading);font-weight:650}
+.cxr-case-card .cxr-case-story{margin:1px 0 4px}

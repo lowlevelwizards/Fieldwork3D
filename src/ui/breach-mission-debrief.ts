@@ -53,7 +53,7 @@ export function renderMissionDebrief(input:{
       sessionIntelligenceReview(state):'';
     const stats=debrief(state);
     ui.debriefTitle.textContent=incident?
-      'DISPATCH AFTER ACTION · '+incident.reference:'DEBRIEF';
+      'AFTER ACTION · '+incident.title:'DEBRIEF';
     // These values are from authoritative mission assessment, never
     // reconstructed from the (possibly incomplete) replay evidence.
     const outcome=root?.querySelector<HTMLElement>('#afterActionOutcome');

@@ -1,5 +1,5 @@
 import type {CampaignState,Contract} from '../../campaign-state.ts';
-import {responseScheduleLabel} from '../../dispatch-response-calendar.ts';
+import {responseWindowView} from '../../dispatch-response-calendar.ts';
 import {uiNode as node,uiButton as button} from '../dom-elements.ts';
 import {projectHeadquarters} from './headquarters-summary.ts';
 import {createDutyCalendar,createOperationReturn,type HeadquartersDetailActions} from './headquarters-details.ts';
@@ -37,7 +37,7 @@ export function createCareerHeadquarters(c:CampaignState,actions:HeadquartersAct
  const teamText=p.operations.ready+' / '+c.squadIds.length+' deployable';
  const readiness=p.blockers.length||!p.assigned.length?'attention':p.restricted.length?'restricted':'ready';
  const teamCondition=p.blockers.length?p.blockers.length+' unavailable':!p.assigned.length?'No operators assigned':p.restricted.length?p.restricted.length+' on restricted duty':'Ready for assignment';
- const leadText=p.lead?[p.lead.reward+' CR',responseScheduleLabel(p.lead,c.day)].join(' · '):'';
+ const leadText=p.lead?[responseWindowView(p.lead,c.day).label,responseWindowView(p.lead,c.day).window,p.lead.region].join(' · '):'';
  const review=(job:Contract)=>()=>actions.review(job);
  if(p.action==='resume'&&p.accepted){
   heading('Committed assignment',p.leadTitle!,'Return to mission planning');
@@ -62,7 +62,7 @@ export function createCareerHeadquarters(c:CampaignState,actions:HeadquartersAct
   if(options.childElementCount)primary.append(options);
   if(p.lead)links.append(row(p.leadTitle!,leadText,review(p.lead),'contracts'));
  }else if(p.action==='assignment'&&p.lead){
-  heading(p.timing==='immediate'?'Emergency response':p.timing==='urgent'||p.lead.deadline<=c.day+1?'Response window closing':'Next assignment',p.leadTitle!,leadText);
+  heading(p.timing==='immediate'?'Emergency response':p.timing==='urgent'?'Time-sensitive response':p.lead.deadline<=c.day+1?'Response window closing':'Next assignment',p.leadTitle!,leadText);
   if(p.timing==='immediate'||p.lead.deadline<=c.day)primary.dataset.state='attention';
   action('Review assignment',review(p.lead));
  }else if(p.action==='calendar'){

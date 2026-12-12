@@ -11,7 +11,7 @@ import {createCareerHeadquarters,type HeadquartersActions} from './ui/campaign/h
 import {createDutyCalendar,createOperationReturn} from './ui/campaign/headquarters-details.ts';
 import {CAREER_CASE_BANDS} from './dispatch-career-case-band.ts';
 import {secondaryRoundTotal} from './secondary-equipment.ts';
-import {calendarProjection,responseScheduleLabel,responsePriority,responseTiming,responseIsDeferred,responseIsActionable,canReopenResponse} from './dispatch-response-calendar.ts';
+import {calendarProjection,responseScheduleLabel,responseWindowView,responsePriority,responseTiming,responseIsDeferred,responseIsActionable,canReopenResponse} from './dispatch-response-calendar.ts';
 import {personnelReadiness,canDeployPersonnel,readinessLabel,followUpAvailable,rosterCapacity,campaignDeploymentCapacity} from './campaign-personnel-readiness.ts';
 import {gearOfferings} from './campaign-gear-economy.ts';
 import {recommendedDeploymentStrength,deploymentFlashReservation} from './campaign-deployment-readiness.ts';
@@ -1663,7 +1663,7 @@ export class CampaignScreen{
      for(const source of k.graph?.sources??[]){
       const parent=cases.find(p=>p.id===source.contractId);
       row.append(node('p','campaign-note',(parent?campaignIncidentView(c,parent).title:'Earlier response')+
-       ' — '+graphSourceNarrative(k,source,c.history.find(r=>r.contractId===source.contractId))));
+       ' — '+graphSourceNarrative(k,source,c.history.find(r=>r.contractId===source.contractId),false)));
      }
      if(this.handlers.reopenResponse&&canReopenResponse(c,k))row.append(button('REOPEN PLANNED FOLLOW-UP · 2 DAY WINDOW',()=>this.handlers.reopenResponse?.(k.id)));
      group.append(row);
@@ -3326,7 +3326,7 @@ export class CampaignScreen{
   // One grid item owns both metadata lines so explicit card rows cannot overlap.
   const location=node('div','campaign-contract-location');
   location.append(node('div','campaign-contract-address',c.region+(c.dispatchCase?' · '+c.dispatchCase.archetype.replace(/-/g,' '):'')));
-  const conditions=campaignEnvironment(c.seed,campaignEnemyContext('mission',campaign),c.dispatchCase?.careerBand);
+  const conditions=campaignEnvironment(c.seed,campaignEnemyContext('mission',campaign),c.dispatchCase?.careerBand,c.dispatchCase?.environmentPolicy);
   const environment=node('div','campaign-contract-environment',operationEnvironmentLabel(conditions));
   if(campaign.dispatchCareerProfile){environment.prepend(campaignNavIcon('environment'));location.querySelector('.campaign-contract-address')?.prepend(campaignNavIcon('site'));}
   location.append(environment);
@@ -3452,7 +3452,7 @@ export class CampaignScreen{
    // Context is distinct from the reported lead; repeated objective/scale prose is not.
    if(dossier.context&&dossier.context!==dossier.lead)add('CONTEXT',dossier.context);
   }else add('OBJECTIVE',view.description,true);
-  const conditions=campaignEnvironment(contract.seed,campaignEnemyContext('mission',campaign),contract.dispatchCase?.careerBand);
+  const conditions=campaignEnvironment(contract.seed,campaignEnemyContext('mission',campaign),contract.dispatchCase?.careerBand,contract.dispatchCase?.environmentPolicy);
   add('CONDITIONS',operationEnvironmentLabel(conditions)+'. Interior lighting may vary.',true);
   const graphLocation=graphLocationLabel(contract);
   if(!dispatch){
@@ -3490,12 +3490,13 @@ export class CampaignScreen{
    }
    // The primary intelligence already describes the reporting limits.
   }
+  const window=responseWindowView(contract,campaign.day);
   const caseFacts=node('div','campaign-preflight-keyfacts');
   for(const [label,value] of [
    ['AREA',contract.region],
    ['RISK',['','LOW','MODERATE','HIGH'][contract.risk]],
    ['REWARD',contract.reward+' CR'],
-   ['DEADLINE','DAY '+contract.deadline]
+   ['DEADLINE',dispatch?window.label+' · '+window.due:'DAY '+contract.deadline]
   ] as const){
    const fact=node('div','campaign-preflight-keyfact');
    if(dispatch){fact.dataset.fact=label.toLowerCase();
@@ -3578,7 +3579,7 @@ export class CampaignScreen{
    roster.append(person);
   }
   if(!assigned.length)roster.append(node('p','campaign-note','NO SQUAD ASSIGNED'));
-  const nightConditions=campaignEnvironment(contract.seed,campaignEnemyContext('mission',campaign),contract.dispatchCase?.careerBand);
+  const nightConditions=campaignEnvironment(contract.seed,campaignEnemyContext('mission',campaign),contract.dispatchCase?.careerBand,contract.dispatchCase?.environmentPolicy);
   if(nightConditions.mode!=='day'||nightConditions.power!=='supplied'){
    const ready=assigned.filter(a=>canDeployPersonnel(a,dispatch));
    const lamps=ready.filter(a=>operatorLightFitted({health:1,weaponLightOn:false,weaponConfiguration:a.weaponConfiguration,equipment:a.loadout})).length;
@@ -3617,8 +3618,11 @@ export class CampaignScreen{
   if(ammoReadiness.some(row=>row.deploymentError))cautions.push('Some issued equipment cannot be staged. Review the carry layout.');
   if(dispatch){
    if(responseIsDeferred(contract,campaign.day))cautions.push('Scheduled for day '+contract.deferredUntil+'. Recall before deploying today.');
-   if(responseTiming(contract)==='immediate')cautions.push('Emergency response · must be accepted today or transferred. Missing the window reduces department standing.');
-   else if(contract.deadline===campaign.day)cautions.push('Final response day · another operation or a calendar advance closes this window.');
+   if(window.actionable){
+    cautions.push(window.window+' · '+window.consequence+' '+window.preparation);
+    if(window.days===0)cautions.push('Another completed operation or a duty-calendar advance closes this window.');
+   }
+   if(nightConditions.mode!=='day'&&assigned.length&&!assigned.some(a=>operatorLightFitted({health:1,weaponLightOn:false,weaponConfiguration:a.weaponConfiguration,equipment:a.loadout})||nvgMounted({equipment:a.loadout,wardrobe:a.wardrobe})))cautions.push('Low-light response · no assigned operator has a fitted light or mounted night vision. Review equipment before accepting.');
    if(contract.rescheduled)cautions.push('Reopened follow-up · previously recovered evidence remains valid; no new field outcome is presumed.');
    const competing=calendarProjection(campaign).expiring.filter(k=>k.id!==contract.id);
    if(competing.length)cautions.push('Completing this operation advances the day. '+competing.length+' other response window(s) will close'+(competing.some(k=>responseTiming(k)!=='planned')?' · department standing may decrease.':'.'));

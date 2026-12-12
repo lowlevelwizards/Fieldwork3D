@@ -21,9 +21,10 @@ test('C: 10000 contract-only samples, compatibility and baseline distributions',
  assert.equal(audit.samples,10000);
  assert.deepEqual(audit.issues,[]);
  assert.equal(audit.bands.reduce((n,b)=>n+b.samples,0),10000);
- assert.deepEqual(audit.bands[0].timing,{planned:2000});
+ assert.ok(audit.bands[0].timing.planned>0&&audit.bands[0].timing.urgent>0);
+ assert.equal(audit.bands[0].timing.immediate??0,0);
  assert.equal(audit.bands[0].environment['Daylight · Power available']+
-  audit.bands[0].environment['Evening · Power available'],2000);
+  audit.bands[0].environment['Evening · Power available']+audit.bands[0].environment['Night · Power available'],2000);
  console.log('Narrative policy baseline',JSON.stringify(audit));
 });
 

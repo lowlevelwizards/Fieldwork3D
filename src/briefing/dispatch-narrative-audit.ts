@@ -2,7 +2,7 @@ import type {Contract} from '../campaign-state.ts';
 import {DISPATCH_D8_INCIDENT_IDS,dispatchIncidentDefinition} from '../dispatch-case-contract.ts';
 import {assignDispatchCase} from '../dispatch-case-selection.ts';
 import {shapeIndependentCareerOffer} from '../dispatch-career-case-policy.ts';
-import {classifyIndependentResponse} from '../dispatch-response-calendar.ts';
+import {contextualResponseWindow} from '../dispatch-response-calendar.ts';
 import {campaignEnvironment,operationEnvironmentLabel} from '../equipment-operation-environment.ts';
 import {retainDispatchNarrative,validDispatchNarrative} from './dispatch-narrative.ts';
 import type {CareerCaseBand} from '../dispatch-career-case-band.ts';
@@ -23,9 +23,9 @@ export function auditDispatchNarratives(count=10000){
   const base:Contract={id:'audit-'+i,seed,kind:kinds[Math.floor(i/5)%kinds.length],region:'Verdigris City',
    title:'Audit',description:'Audit',risk:1,scale:'small',intel:'unknown',reward:470,deadline:4,status:'available'};
   const k=shapeIndependentCareerOffer(assignDispatchCase(base),band);
-  const timing=classifyIndependentResponse(k.kind,seed);
-  k.responseTiming=band<=1?'planned':timing.responseTiming;
-  k.offeredDay=1;k.deadline=1+(band<=1?3:timing.days);
+  const timing=contextualResponseWindow(k);
+  k.responseTiming=timing.responseTiming;
+  k.offeredDay=1;k.deadline=1+timing.days;
   const saved=retainDispatchNarrative(k),p=saved.narrative;
   if(!p||!validDispatchNarrative(p,saved)){if(issues.length<30)issues.push(k.id+': invalid narrative');continue;}
   if(retainDispatchNarrative(saved)!==saved&&issues.length<30)issues.push(k.id+': identity replaced');
@@ -33,7 +33,7 @@ export function auditDispatchNarratives(count=10000){
   bytes+=JSON.stringify(p).length;
   if(lastTitle===p.title)repeatedAdjacent++;lastTitle=p.title;
   const b=bands[band];b.samples++;b.titles.add(p.title);b.incidents.add(p.incidentId);
-  bump(b.timing,k.responseTiming);bump(b.environment,operationEnvironmentLabel(campaignEnvironment(seed,'civilian',band)));
+  bump(b.timing,k.responseTiming);bump(b.environment,operationEnvironmentLabel(campaignEnvironment(seed,'civilian',band,2)));
  }
  const catalogPairs=DISPATCH_D8_INCIDENT_IDS.flatMap(id=>dispatchIncidentDefinition(id)!.buildings!.map(b=>id+'/'+b));
  return {samples:n,uniqueTitles:titles.size,uniqueLeads:leads.size,uniqueIncidentBuildings:pairs.size,

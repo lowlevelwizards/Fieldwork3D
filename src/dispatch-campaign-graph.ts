@@ -1,3 +1,4 @@
+import {contextualResponseWindow} from './dispatch-response-calendar.ts';
 import {retainDispatchNarrative} from './briefing/dispatch-narrative.ts';
 import {CAREER_CASE_BANDS,type CareerCaseBand} from './dispatch-career-case-band.ts';
 import {careerOfferBand,withCareerCaseBand} from './dispatch-career-case-policy.ts';
@@ -108,9 +109,11 @@ function materialize(base:Contract,templateId:TemplateId,rootId:string,nodeId:No
  const dispatchCase={version:1 as const,incidentId:spec.incidentId,archetype:spec.archetype,
   ...(nodeId==='opening'&&base.dispatchCase?.hostileLimit===2?{hostileLimit:2 as const}:{})};
  if(!validDispatchCase(dispatchCase,spec.kind))throw Error('Incompatible authored investigation node');
- return retainDispatchNarrative(withCareerCaseBand({...base,narrative:undefined,id:caseId(rootId,nodeId),kind:spec.kind,scale:spec.scale,risk:spec.risk,
+ const shaped=withCareerCaseBand({...base,narrative:undefined,id:caseId(rootId,nodeId),kind:spec.kind,scale:spec.scale,risk:spec.risk,
   title:TEMPLATES[templateId].label,description:descriptions[spec.kind],dispatchCase,graph,
-  ...(sources.length?{followUpOf:sources[0].contractId}:{})},band),recentTitles);
+  ...(sources.length?{followUpOf:sources[0].contractId}:{})},band);
+ if((base.offeredDay??1)>1&&shaped.dispatchCase)shaped.dispatchCase={...shaped.dispatchCase,environmentPolicy:2};
+ return retainDispatchNarrative(shaped,recentTitles);
 }
 /** All day-one choices are compact. The player cannot bypass size by choosing another case. */
 export function graphOpeningOffers(c:CampaignState,legacy=false):CampaignState{
@@ -315,7 +318,9 @@ export function refreshDispatchInvestigations(c:CampaignState,contracts:Contract
  const offset=hash(seed^0x78a45b19)%ids.length;
  const template=Array.from({length:ids.length},(_,i)=>ids[(offset+i)%ids.length]).find(id=>!used.has(id))??ids[offset];
  const band=careerOfferBand(c,seed);
- const timing=band!==undefined&&band<=1?{kind:'planned' as const,days:GRAPH_PACING.arrivalWindow}:dispatchArrivalTiming(template,seed);
+ const spec=templateFor(template).opening;
+ const policy=contextualResponseWindow({kind:spec.kind,seed,dispatchCase:{version:1,incidentId:spec.incidentId,archetype:spec.archetype,careerBand:band}},{emergencyAlreadyOpen:out.some(k=>k.status==='available'&&k.deadline>=day&&k.responseTiming==='immediate')});
+ const timing={kind:policy.responseTiming,days:policy.days};
  const base:Contract={id:rootId,seed,kind:'clear',scale:'small',region:'Verdigris City',
   title:'New investigation',description:'',risk:1,intel:'scouted',objectiveIntel:'approximate',
   reward:470,deadline:day+timing.days,status:'available',responseTiming:timing.kind,offeredDay:day};

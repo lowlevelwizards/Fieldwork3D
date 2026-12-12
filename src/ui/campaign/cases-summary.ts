@@ -1,16 +1,16 @@
 import type {CampaignState,Contract} from '../../campaign-state.ts';
 import {publicNarrativeFacts} from '../../briefing/dispatch-narrative.ts';
 import {campaignIncidentView} from '../../dispatch-incident-view.ts';
-import {calendarProjection,responseIsDeferred,responseTiming,responseScheduleLabel,canReopenResponse} from '../../dispatch-response-calendar.ts';
+import {calendarProjection,responseIsDeferred,responseTiming,responseScheduleLabel,canReopenResponse,responseWindowView} from '../../dispatch-response-calendar.ts';
 import {graphCaseLabel,graphSourceNarrative,validDispatchGraphCase} from '../../dispatch-campaign-graph.ts';
 import {campaignEnvironment,operationEnvironmentLabel} from '../../equipment-operation-environment.ts';
 import {validRecoveredIntelReceipt} from '../../breach-optional-intel.ts';
 import {campaignEnemyContext} from '../../campaign-rules.ts';
-export const CASE_FILTERS=[['all','All'],['urgent','Urgent'],['scheduled','Scheduled'],['related','Linked']] as const;
+export const CASE_FILTERS=[['all','All'],['urgent','Priority'],['planned','Planned'],['related','Linked']] as const;
 export type CaseFilter=typeof CASE_FILTERS[number][0];
 export function filterCareerCases(c:CampaignState,filter:string){
  return calendarProjection(c).open.filter(k=>filter==='urgent'? !responseIsDeferred(k,c.day)&&(responseTiming(k)!=='planned'||k.deadline<=c.day+1):
-  filter==='scheduled'?responseIsDeferred(k,c.day):filter==='related'?!!k.followUpOf:true);
+  filter==='scheduled'?responseIsDeferred(k,c.day):filter==='planned'?responseIsDeferred(k,c.day)||responseTiming(k)==='planned'&&k.deadline>c.day+1:filter==='related'?!!k.followUpOf:true);
 }
 export function caseStatus(c:CampaignState,k:Contract){
  if(k.status==='available')return responseScheduleLabel(k,c.day);
@@ -20,11 +20,12 @@ export function caseStatus(c:CampaignState,k:Contract){
 export function summarizeCareerCase(c:CampaignState,k:Contract){
  const narrative=publicNarrativeFacts(k);
  const title=campaignIncidentView(c,k).title;
+ const window=responseWindowView(k,c.day);
  return {id:k.id,title,location:k.region,lead:narrative?.report.lead??k.description,
   site:narrative?.place.label??k.dispatchCase?.archetype.replace(/-/g,' ')??'Site',scale:k.scale,
-  conditions:operationEnvironmentLabel(campaignEnvironment(k.seed,campaignEnemyContext('mission',c),k.dispatchCase?.careerBand)),
+  conditions:operationEnvironmentLabel(campaignEnvironment(k.seed,campaignEnemyContext('mission',c),k.dispatchCase?.careerBand,k.dispatchCase?.environmentPolicy)),
   risk:['','Low','Moderate','High'][k.risk]+' risk',status:caseStatus(c,k),
-  timing:responseIsDeferred(k,c.day)?'Scheduled day '+k.deferredUntil:responseTiming(k)==='immediate'?'Emergency · today':responseTiming(k)==='urgent'?'Urgent':k.deadline===c.day?'Due today':'Planned',
+  timing:window.label,window,objective:({clear:'Secure site',rescue:'Recover person',capture:'Apprehend subject',intel:'Recover evidence',hold:'Hold position'} as const)[k.kind],
   deadline:k.deadline,reward:k.reward,linked:!!k.followUpOf,
   urgent:!responseIsDeferred(k,c.day)&&(responseTiming(k)!=='planned'||k.deadline<=c.day+1),
   selected:k.id===c.activeContractId};
@@ -55,7 +56,7 @@ export function projectRevealedInvestigations(c:CampaignState){
    return sources.map(s=>{
     const report=reportsById.get(s.contractId);
     return {from:s.contractId,to:k.id,source:byId.get(s.contractId)?campaignIncidentView(c,byId.get(s.contractId)!).title:'Earlier record unavailable',
-     narrative:'trigger' in s?graphSourceNarrative(k,s,report):'Recorded related response',
+     narrative:'trigger' in s?graphSourceNarrative(k,s,report,false):'Recorded related response',
      evidence:report?.recoveredEvidence?.find(r=>'receiptId' in s&&r.id===s.receiptId&&validRecoveredIntelReceipt(r))?.kind??null};
    });
   });
