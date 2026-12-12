@@ -73,3 +73,44 @@ test('Patrol A: live ready and aimed sidearm remain forward and legible',()=>{
  assert.ok(aim.firing.x>ready.firing.x && aim.support.x>ready.support.x);
  assert.ok(aim.firing.y>ready.firing.y && aim.support.y>ready.support.y);
 });
+
+
+import {newSession,team} from '../src/breach-game.ts';
+import {snapshot,applyReplayFrame} from '../src/breach-replay.ts';
+test('WH1 replay-restored sidearm reaches the real rig after arbitrary equipment seeks',()=>{
+ const s=newSession(),a=team(s)[0];
+ const equipment={...initialEquipmentLoadout(null),secondary:initialSecondaryEquipment(a.id,'glock-g19x')};
+ a.equipment=equipment;
+ a.secondarySwitch={active:'secondary',desired:'secondary',fraction:1};
+ a.retentionHolstering=false;
+ const drawn=snapshot(s);
+ a.equipment=undefined;
+ a.secondarySwitch={active:'primary',desired:'primary',fraction:0};
+ s.seconds=.1;
+ const absent=snapshot(s);
+ const rig=createOperatorRig('wh-replay-sidearm','blue',true);
+ try{
+  const render=frame=>{
+   applyReplayFrame(s,frame);
+   poseOperator(rig,{...base,seconds:s.seconds,equipment:a.equipment,
+    primaryGrounded:a.equipment?.slots.primary==='primary-none',
+    secondarySwitch:a.secondarySwitch,aimBlend:1,aiming:true},0);
+   const pistols=[];
+   rig.root.traverse(x=>{if(x.userData.secondaryWeaponVisual)pistols.push(x);});
+   return pistols;
+  };
+  render(absent);
+  const first=render(drawn);
+  assert.equal(first.length,1);
+  assert.equal(first[0].visible,true);
+  assert.equal(rig.weapon.visible,false);
+  const grip=first[0].getWorldPosition(new THREE.Vector3());
+  assert.ok(grip.distanceTo(rig.arms[1].hand.getWorldPosition(new THREE.Vector3()))<1e-4);
+  render(absent);
+  const second=render(drawn);
+  assert.equal(second.length,1);
+  assert.equal(second[0].visible,true);
+  assert.equal(rig.weapon.visible,false);
+  assert.ok(second[0].getWorldPosition(new THREE.Vector3()).distanceTo(grip)<1e-4);
+ }finally{rig.dispose();}
+});
