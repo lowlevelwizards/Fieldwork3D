@@ -118,7 +118,7 @@ function recordCompletedOperation(){
    for(const a of members){
     const serialId=tacticalSlotOperator(currentCampaign,a.id)?.weaponSerialId;
     const receipt=deliberatePrimarySettlement(state,a,recoveredIds);
-    if(serialId&&receipt)primaryReceipts[careerId(a.id)]={serialId,...receipt};
+    if(serialId&&receipt&&(!a.primaryFirearmId||a.primaryFirearmId===serialId))primaryReceipts[careerId(a.id)]={serialId,...receipt};
    }
    const result:CampaignReport={
     ...(Object.keys(primaryReceipts).length?{primaryReceipts}:{}),
