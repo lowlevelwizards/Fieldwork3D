@@ -55,7 +55,8 @@ test('E2: planned due today is not an emergency; priority and planned filters ar
  assert.equal(responseWindowView(jobs[2],c.day).standingLoss,4);
  assert.equal(responseWindowView(jobs[1],c.day).due,'Tomorrow');
  assert.equal(filterCareerCases(state,'urgent').length,3);
- assert.deepEqual(filterCareerCases(state,'scheduled').map(k=>k.id),['routine']);
+ assert.deepEqual(filterCareerCases(state,'planned').map(k=>k.id),['routine']);
+ assert.equal(filterCareerCases(state,'scheduled').length,0);
  assert.equal(summarizeCareerCase(state,jobs[2]).window.priority,'emergency');
  const expired=expireDispatchResponses(state,c.day+1);
  assert.equal(expired.contracts.find(k=>k.id==='planned-today').responseClosure,'missed');
