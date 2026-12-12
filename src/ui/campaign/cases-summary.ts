@@ -2,7 +2,7 @@ import type {CampaignState,Contract} from '../../campaign-state.ts';
 import {publicNarrativeFacts} from '../../briefing/dispatch-narrative.ts';
 import {campaignIncidentView} from '../../dispatch-incident-view.ts';
 import {calendarProjection,responseIsDeferred,responseTiming,responseScheduleLabel,canReopenResponse} from '../../dispatch-response-calendar.ts';
-import {graphCaseLabel,graphLocationLabel,graphSourceNarrative,validDispatchGraphCase} from '../../dispatch-campaign-graph.ts';
+import {graphCaseLabel,graphSourceNarrative,validDispatchGraphCase} from '../../dispatch-campaign-graph.ts';
 import {campaignEnvironment,operationEnvironmentLabel} from '../../equipment-operation-environment.ts';
 import {validRecoveredIntelReceipt} from '../../breach-optional-intel.ts';
 import {campaignEnemyContext} from '../../campaign-rules.ts';
@@ -20,8 +20,8 @@ export function caseStatus(c:CampaignState,k:Contract){
 export function summarizeCareerCase(c:CampaignState,k:Contract){
  const narrative=publicNarrativeFacts(k);
  const title=campaignIncidentView(c,k).title;
- return {id:k.id,title,location:graphLocationLabel(k)?.split(' · ')[0]??k.region,
-  site:(narrative?.place.building??k.dispatchCase?.archetype)?.replace(/-/g,' ')??'Site',scale:k.scale,
+ return {id:k.id,title,location:k.region,lead:narrative?.report.lead??k.description,
+  site:narrative?.place.label??k.dispatchCase?.archetype.replace(/-/g,' ')??'Site',scale:k.scale,
   conditions:operationEnvironmentLabel(campaignEnvironment(k.seed,campaignEnemyContext('mission',c),k.dispatchCase?.careerBand)),
   risk:['','Low','Moderate','High'][k.risk]+' risk',status:caseStatus(c,k),
   timing:responseIsDeferred(k,c.day)?'Scheduled day '+k.deferredUntil:responseTiming(k)==='immediate'?'Emergency · today':responseTiming(k)==='urgent'?'Urgent':k.deadline===c.day?'Due today':'Planned',
