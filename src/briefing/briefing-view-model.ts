@@ -74,6 +74,7 @@ export function createBriefingCardModel(
   threat?.confidence==='credible'?'Occupants reported':
   threat?.confidence==='unverified'?'Possible hostiles':'Unconfirmed';
  const followUp=dossier?.campaign?.followUp;
+ for(const [i,note] of (dossier?.campaign?.priorRecordNotes??[]).entries())reports.case.push({id:'prior-record-'+i,text:note,source:'records',confidence:'unverified'});
  if(followUp?.recoveredEvidenceSummary)reports.case.push({id:'recovered-case-evidence',
   text:'Physically recovered in the preceding operation: '+followUp.recoveredEvidenceSummary+'.',
   source:'records',confidence:'confirmed'});

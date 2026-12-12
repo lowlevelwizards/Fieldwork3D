@@ -5,11 +5,12 @@
 import type {CampaignState,CampaignReport} from './campaign-state.ts';
 import {isDispatchPilot} from './dispatch-campaign-eligibility.ts';
 import {campaignIncidentView} from './dispatch-incident-view.ts';
+import {dispatchOutcomeStory} from './briefing/dispatch-continuity.ts';
 import {dispatchCaseDossier} from './dispatch-case-dossier.ts';
 
 export type DispatchCaseCloseout=Readonly<{
  title:string;day:number;reported:string;recorded:string;
- forceEvidence:string;relationship:string;
+ forceEvidence:string;relationship:string;story:readonly string[];
 }>;
 
 export function dispatchCaseCloseout(campaign:CampaignState,
@@ -41,8 +42,8 @@ export function dispatchCaseCloseout(campaign:CampaignState,
     prior.outcome.toUpperCase())+
    ' · shared suspects and site not established';
  return Object.freeze({
-  title,day:stored.day,
-  reported:dossier?.lead??'ORIGINAL REPORTED LEAD UNAVAILABLE',
+  title,day:stored.day,story:dispatchOutcomeStory(campaign,stored),
+  reported:stored.narrativeSnapshot?.version===2?stored.narrativeSnapshot.reportedLead:dossier?.lead??'ORIGINAL REPORTED LEAD UNAVAILABLE',
   recorded:'MISSION '+stored.outcome.toUpperCase()+' · OBJECTIVE '+
    (stored.objective?'RECORDED COMPLETE':'RECORDED INCOMPLETE')+
    ' · GRADE '+stored.grade,
