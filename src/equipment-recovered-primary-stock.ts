@@ -7,6 +7,8 @@ import type {CampaignState,CampaignReport} from './campaign-state.ts';
 import type {WeaponId} from './breach-combat.ts';
 import {readWeaponFamilyBuild,validFamilyBuild,type WeaponFamilyBuild} from './equipment-weapon-families.ts';
 import {newSerializedWeapon,MAX_OWNED_WEAPONS,type SerializedWeapon} from './equipment-weapon-identity.ts';
+import {firearmIdentity} from './breach-firearm-identity.ts';
+import {hasIssuedPrimary} from './equipment-loadouts.ts';
 import {liveMagazineCapacity} from './arsenal/live-magazine-capacity.ts';
 export type RecoveredPrimaryReceipt={physicalId:string;custodianId:string;platform:WeaponId;body:WeaponFamilyBuild;loadedRounds:number};
 export function allowsCapturedPrimaryStock(c:Pick<CampaignState,'rules'>):boolean{
@@ -20,11 +22,19 @@ export function captureRecoveredPrimaries(s:Pick<Session,'operators'|'droppedFir
  for(const item of s.droppedFirearms){
   const id=item.physicalId,carrier=item.securedById,body=item.weaponConfiguration?.build;
   if(item.status!=='secured'||item.secondaryWeapon||!id||seen.has(id)||!carrier||
-     !red.has(item.ownerId)||!blue.has(carrier)||!recovered.has(carrier)||
+     !red.has(item.originOwnerId??item.ownerId)||!blue.has(carrier)||!recovered.has(carrier)||
      !body||!validFamilyBuild(body,item.weapon))continue;
   seen.add(id);
   result.push({physicalId:id,custodianId:careerId(carrier),platform:item.weapon,body:structuredClone(body),
    loadedRounds:Math.max(0,Math.min(liveMagazineCapacity(item.weapon,item.weaponConfiguration),Math.floor(item.loadedRounds)))});
+ }
+ for(const a of s.operators){
+  const body=a.weaponConfiguration?.build,id=firearmIdentity(a,'primary');
+  if(a.side!=='blue'||!recovered.has(a.id)||!hasIssuedPrimary(a.equipment)||a.groundedPrimaryId!=null||
+     !a.primaryFirearmOriginId||!red.has(a.primaryFirearmOriginId)||seen.has(id)||!body||!validFamilyBuild(body,a.weapon))continue;
+  seen.add(id);
+  result.push({physicalId:id,custodianId:careerId(a.id),platform:a.weapon,body:structuredClone(body),
+   loadedRounds:Math.max(0,Math.min(liveMagazineCapacity(a.weapon,a.weaponConfiguration),Math.floor(a.magazine)))});
  }
  return result;
 }
