@@ -21,6 +21,8 @@ export function canEquipDroppedPrimary(a:TeamActor,item:DroppedFirearm):boolean{
  if(a.groundedPrimaryId===item.id&&item.ownerId===a.id)return false;
  // Set down an occupied primary explicitly. Never silently overwrite it.
  if(hasIssuedPrimary(a.equipment)&&a.groundedPrimaryId==null)return false;
+ // Until a mixed-carrier model exists, foreign pickup is restricted to an
+ // empty slot or a grounded slot with compatible spares.
  if(!Number.isInteger(item.loadedRounds)||item.loadedRounds<0||
     item.loadedRounds>liveMagazineCapacity(item.weapon,item.weaponConfiguration)||
     typeof item.magazineId!=='string'||!item.magazineId||
