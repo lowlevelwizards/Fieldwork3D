@@ -5,9 +5,8 @@
 import type {CampaignState,Contract} from './campaign-state.ts';
 import {isDispatchPilot} from './dispatch-campaign-eligibility.ts';
 import {campaignIncidentView} from './dispatch-incident-view.ts';
-import {dispatchIncidentDefinition,validDispatchCase} from './dispatch-case-contract.ts';
 import {graphCaseCause,graphLocationLabel,graphSituation} from './dispatch-campaign-graph.ts';
-import {selectAuthoredIncidentWording} from './briefing/incident-wording.ts';
+import {dispatchNarrative} from './briefing/dispatch-narrative.ts';
 
 export type DispatchLinkedOperation=Readonly<{
  contractId:string;title:string;outcome:'success'|'failure'|'unrecorded'|'unknown';
@@ -54,9 +53,7 @@ export function dispatchCaseDossier(campaign:CampaignState,
  if(!isDispatchPilot(campaign))return null;
  const current=campaign.contracts.find(row=>row.id===contract.id);
  if(!current)return null;
- const def=validDispatchCase(current.dispatchCase,current.kind)?
-  dispatchIncidentDefinition(current.dispatchCase.incidentId):undefined;
- const wording=def?selectAuthoredIncidentWording(def,current.seed):undefined;
+ const wording=dispatchNarrative(current);
  const related:DispatchLinkedOperation[]=[];
  const visited=new Set<string>([current.id]);
  let parentId=current.followUpOf;
