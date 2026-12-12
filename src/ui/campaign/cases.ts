@@ -52,7 +52,7 @@ export function createCareerCases(c:CampaignState,a:CareerCaseActions){
     const environment=node('span','cxr-case-meta');environment.append(campaignNavIcon('environment'),node('span','',p.conditions));
     const bottom=node('span','cxr-case-card-bottom');
     bottom.append(node('strong','',p.reward+' CR'),node('span','','Due day '+p.deadline+(p.linked?' · Linked case':'')),node('span','cxr-case-chevron','›'));
-    card.append(top,title,place,environment,bottom);board.append(card);
+    card.append(top,title,place,node('span','cxr-case-story',p.lead),environment,bottom);board.append(card);
    }
    if(!rows.length){
     const empty=node('div','cxr-case-empty');
