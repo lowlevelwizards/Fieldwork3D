@@ -358,6 +358,7 @@ export function createContracts(seed:number,day:number,existing:readonly Contrac
   const band=needsRoutine&&!offers.some(k=>k.dispatchCase?.careerBand===0&&k.status==='available'&&k.deadline>=day)?0:careerOfferBand(career,s);
   const authored=dispatch?assignDispatchCase(offer,[...archive,...offers].map(k=>k.dispatchCase?.incidentId).filter((id):id is string=>!!id)):offer;
   const shaped=shapeIndependentCareerOffer(authored,band);
+  if(dispatch&&day>1&&shaped.dispatchCase)shaped.dispatchCase={...shaped.dispatchCase,environmentPolicy:2};
   if(dispatch&&day>1){
    const timing=contextualResponseWindow(shaped,{protectedRoutine:needsRoutine&&band===0&&!offers.some(k=>k.dispatchCase?.careerBand===0&&k.status==='available'&&k.deadline>day&&k.responseTiming!=='immediate'),emergencyAlreadyOpen:offers.some(k=>k.status==='available'&&k.deadline>=day&&k.responseTiming==='immediate')});
    shaped.responseTiming=timing.responseTiming;shaped.offeredDay=day;shaped.deadline=day+timing.days;
