@@ -1,0 +1,82 @@
+/** Contract-stage narrative authority. No site generation or runtime actor reads.
+ * The C vocabulary is deliberately small; authored prose/identity diversity follows in D. */
+import type {Contract} from '../campaign-state.ts';
+import {dispatchIncidentDefinition,validDispatchCase} from '../dispatch-case-contract.ts';
+import {selectAuthoredIncidentWording} from './incident-wording.ts';
+import {operationBrief} from '../breach-operations.ts';
+import type {MissionTruth} from './briefing-types.ts';
+
+const families={
+ clear:'site-security',rescue:'person-recovery',capture:'apprehension',
+ intel:'evidence-recovery',hold:'position-control'
+} as const;
+type Origin='initial-report'|'related-response'|'missing-operator';
+export type DispatchNarrativeV1=Readonly<{
+ version:1;contractId:string;seed:number;incidentId:string;
+ kind:Contract['kind'];region:string;building:string;
+ family:typeof families[keyof typeof families];origin:Origin;
+ narrativeSeed:number;title:string;lead:string;context:string;
+}>;
+const origin=(k:Contract):Origin=>k.recoveryOperatorId?'missing-operator':k.followUpOf?'related-response':'initial-report';
+const bounded=(v:unknown,n:number):v is string=>typeof v==='string'&&v.trim().length>0&&v.length<=n&&!/[\x00-\x1f\x7f]/.test(v);
+export function deriveDispatchNarrative(k:Contract):DispatchNarrativeV1|undefined{
+ if(!validDispatchCase(k.dispatchCase,k.kind))return undefined;
+ const def=dispatchIncidentDefinition(k.dispatchCase.incidentId)!;
+ const wording=selectAuthoredIncidentWording(def,k.seed);
+ const recovery=!!k.recoveryOperatorId;
+ return Object.freeze({version:1,contractId:k.id,seed:k.seed,incidentId:def.id,
+  kind:k.kind,region:k.region,building:k.dispatchCase.archetype,family:families[k.kind],
+  origin:origin(k),narrativeSeed:wording.narrativeSeed,title:recovery?k.title:def.name,
+  lead:recovery?'A missing operator remains unaccounted for following a recorded response.':wording.lead,
+  context:recovery?'Re-establish physical custody of the designated operator and complete extraction.':wording.context});
+}
+/** Saved presentation text is not a claim about hidden world facts. Bind it
+ * to immutable contract facts, not current catalog wording or mutable dates. */
+export function validDispatchNarrative(value:unknown,k:Contract):value is DispatchNarrativeV1{
+ if(!value||typeof value!=='object'||Array.isArray(value)||!validDispatchCase(k.dispatchCase,k.kind))return false;
+ const n=value as DispatchNarrativeV1;
+ return Object.keys(n).length===13&&n.version===1&&n.contractId===k.id&&n.seed===k.seed&&
+  n.incidentId===k.dispatchCase.incidentId&&n.kind===k.kind&&n.region===k.region&&
+  n.building===k.dispatchCase.archetype&&n.family===families[k.kind]&&n.origin===origin(k)&&
+  Number.isInteger(n.narrativeSeed)&&n.narrativeSeed>=0&&n.narrativeSeed<=0xffffffff&&
+  bounded(n.title,200)&&bounded(n.lead,1200)&&bounded(n.context,1200);
+}
+export function dispatchNarrative(k:Contract):DispatchNarrativeV1|undefined{
+ return validDispatchNarrative(k.narrative,k)?k.narrative:deriveDispatchNarrative(k);
+}
+/** Call only at offer/acceptance boundaries; never rewrite a historical case. */
+export function retainDispatchNarrative(k:Contract):Contract{
+ if(k.narrative&&validDispatchNarrative(k.narrative,k))return k;
+ const narrative=deriveDispatchNarrative(k);
+ if(!narrative)return k;
+ return {...k,narrative};
+}
+export type DispatchNarrativeSnapshot=Readonly<{
+ version:1;contractId:string;title:string;region:string;building:string;
+}>;
+export function snapshotDispatchNarrative(k:Contract):DispatchNarrativeSnapshot|undefined{
+ const n=dispatchNarrative(k);
+ return n?{version:1,contractId:k.id,title:n.title,region:n.region,building:n.building}:undefined;
+}
+export function validDispatchNarrativeSnapshot(value:unknown,id:string):value is DispatchNarrativeSnapshot{
+ if(!value||typeof value!=='object'||Array.isArray(value))return false;
+ const s=value as DispatchNarrativeSnapshot;
+ return Object.keys(s).length===5&&s.version===1&&s.contractId===id&&
+  bounded(s.title,200)&&bounded(s.region,200)&&bounded(s.building,80);
+}
+/** Reconcile after world creation, never reroll the actual world. */
+export function narrativeTruthIssues(k:Contract,truth:MissionTruth):string[]{
+ const n=dispatchNarrative(k);if(!n)return [];
+ const issues:string[]=[];
+ if(n.kind!==truth.missionKind||n.seed!==truth.seed)issues.push('mission-identity');
+ if(n.building!==truth.building)issues.push('building');
+ if(truth.encounterIncidentId!==n.incidentId)issues.push('incident-intent');
+ if(n.kind==='rescue'&&!truth.rescueTargetPresent)issues.push('rescue-target');
+ if(n.kind==='capture'&&!truth.captureTargetPresent)issues.push('capture-target');
+ return issues;
+}
+export function dispatchNarrativeFacts(k:Contract){
+ const n=dispatchNarrative(k);
+ return n?{identity:n,assignment:operationBrief(k.kind),source:'dispatch' as const,
+  confidence:'unverified' as const}:undefined;
+}
