@@ -1,6 +1,7 @@
 /** Dispatch writing only: report framing, not world facts or new objectives.
  * Each family reuses the existing incident compatibility gate. A title and
  * report are selected together from a shared semantic premise. */
+import {PLAYABLE_REGIONS} from '../playable-region-model.ts';
 import type {Contract} from '../campaign-state.ts';
 import {briefingRng,mixBriefingSeed} from './briefing-seed.ts';
 
@@ -19,6 +20,7 @@ const settings:Readonly<Record<string,Setting>>={
  utility:{place:'utility facility',short:'Utility Site',contact:'a worker'}
 };
 export const dispatchSetting=(building:string):Setting=>settings[building]??{place:building.replaceAll('-',' '),short:'Property',contact:'a person associated with the site'};
+export const dispatchRegionCharacter=(region:string)=>PLAYABLE_REGIONS.find(r=>r.name===region)?.character??null;
 type Story={titles:readonly string[];leads:readonly string[];contexts:readonly string[]};
 const stories:Readonly<Record<string,Story>>={
  'warrant-service':{
