@@ -3326,7 +3326,7 @@ export class CampaignScreen{
   // One grid item owns both metadata lines so explicit card rows cannot overlap.
   const location=node('div','campaign-contract-location');
   location.append(node('div','campaign-contract-address',c.region+(c.dispatchCase?' · '+c.dispatchCase.archetype.replace(/-/g,' '):'')));
-  const conditions=campaignEnvironment(c.seed,campaignEnemyContext('mission',campaign),c.dispatchCase?.careerBand);
+  const conditions=campaignEnvironment(c.seed,campaignEnemyContext('mission',campaign),c.dispatchCase?.careerBand,c.dispatchCase?.environmentPolicy);
   const environment=node('div','campaign-contract-environment',operationEnvironmentLabel(conditions));
   if(campaign.dispatchCareerProfile){environment.prepend(campaignNavIcon('environment'));location.querySelector('.campaign-contract-address')?.prepend(campaignNavIcon('site'));}
   location.append(environment);
@@ -3452,7 +3452,7 @@ export class CampaignScreen{
    // Context is distinct from the reported lead; repeated objective/scale prose is not.
    if(dossier.context&&dossier.context!==dossier.lead)add('CONTEXT',dossier.context);
   }else add('OBJECTIVE',view.description,true);
-  const conditions=campaignEnvironment(contract.seed,campaignEnemyContext('mission',campaign),contract.dispatchCase?.careerBand);
+  const conditions=campaignEnvironment(contract.seed,campaignEnemyContext('mission',campaign),contract.dispatchCase?.careerBand,contract.dispatchCase?.environmentPolicy);
   add('CONDITIONS',operationEnvironmentLabel(conditions)+'. Interior lighting may vary.',true);
   const graphLocation=graphLocationLabel(contract);
   if(!dispatch){
@@ -3578,7 +3578,7 @@ export class CampaignScreen{
    roster.append(person);
   }
   if(!assigned.length)roster.append(node('p','campaign-note','NO SQUAD ASSIGNED'));
-  const nightConditions=campaignEnvironment(contract.seed,campaignEnemyContext('mission',campaign),contract.dispatchCase?.careerBand);
+  const nightConditions=campaignEnvironment(contract.seed,campaignEnemyContext('mission',campaign),contract.dispatchCase?.careerBand,contract.dispatchCase?.environmentPolicy);
   if(nightConditions.mode!=='day'||nightConditions.power!=='supplied'){
    const ready=assigned.filter(a=>canDeployPersonnel(a,dispatch));
    const lamps=ready.filter(a=>operatorLightFitted({health:1,weaponLightOn:false,weaponConfiguration:a.weaponConfiguration,equipment:a.loadout})).length;
