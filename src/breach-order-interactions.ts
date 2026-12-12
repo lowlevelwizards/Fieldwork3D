@@ -1,3 +1,4 @@
+import {canRetrieveHandheldFlashlight,retrieveHandheldFlashlight} from './breach-handheld-flashlight.ts';
 import {canEquipDroppedPrimary,equipDroppedPrimary} from './breach-firearm-transfer.ts';
 import {applyCloseContact,closeContactAvailable,SUSPECT_PUSH_RANGE} from './breach-close-contact.ts';
 import {refreshCarriedBurden} from './equipment-carried-burden.ts';
@@ -93,6 +94,16 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
  };
  return function executeInteractionOrder(s:Session,a:TeamActor,n:PlanNode,dt:number):boolean{
   if(n.kind==='interact'){
+    if(n.interaction==='retrieve-flashlight'){
+      const item=a.droppedFlashlight;
+      if(n.objectId!=='flashlight:'+a.id||!item||!canRetrieveHandheldFlashlight(s,a,a.p,p=>liveVisibility(s,p))){
+        failCurrentOrder(s,a,n,'FLASHLIGHT OUT OF REACH');return true;
+      }
+      a.velocity=0;a.actionTimer+=dt;
+      if(a.actionTimer<.45)return true;
+      if(!retrieveHandheldFlashlight(s,a,p=>liveVisibility(s,p))){failCurrentOrder(s,a,n,'FLASHLIGHT UNAVAILABLE');return true;}
+      notify(s,a.name+' RECOVERED FLASHLIGHT');clearCurrentOrderIssue(a);pop(a);return true;
+    }
     if(n.interaction==='place-primary'){
       if(!near(a.p,n.p,7)){approach(a,n.p,dt,s,.65);return true;}
       // A previously grounded primary is not proof of this authored action.

@@ -5,7 +5,7 @@
 import {type Door,type Segment,type Pt,type Obstacle}
  from './breach-core.ts';
 import {opticalBlockerSegments} from './breach-optical-occlusion.ts';
-import {effectiveOperatorLightKind,operatorLightKind,type OperatorLightKind,type WeaponLightOwner} from './equipment-weapon-light-operations.ts';
+import {effectiveOperatorLightKind,operatorLightKind,type DroppedFlashlight,type OperatorLightKind,type WeaponLightOwner} from './equipment-weapon-light-operations.ts';
 import {resolveWeaponAssembly,type WeaponConfiguration}
  from './equipment-weapon-assemblies.ts';
 import type {LightProfile} from './equipment-light-field.ts';
@@ -52,6 +52,10 @@ export function operatorLightBeam(actor:WeaponLightOwner&{p:Pt;heading:number},
  if(kind==='headlamp')return {kind,p:{...actor.p},heading:actor.heading,range:modern?90:80,halfAngle:.62,intensity:modern?.65:.55,...(modern?{profile:'helmet' as const}:{})};
  if(kind==='helmet')return {kind,p:{...actor.p},heading:actor.heading,range:modern?110:98,halfAngle:.58,intensity:modern?.72:.6,...(modern?{profile:'helmet' as const}:{})};
  return {kind,p:{...actor.p},heading:actor.heading,range:modern?118:105,halfAngle:.46,intensity:modern?.90:.68,...(modern?{profile:'portable' as const}:{})};
+}
+/** Ground-owned torch stays where the fixed-step drop recorded it. */
+export function droppedFlashlightBeam(item:DroppedFlashlight,modern=false){
+ return {p:{...item.p},heading:item.heading,range:modern?118:105,halfAngle:.46,intensity:item.on?(modern?.90:.68):0,kind:'portable' as const,...(modern?{profile:'portable' as const}:{})};
 }
 export function lightRayDistance(from:Pt,angle:number,maximum:number,
  blockers:readonly Segment[]):number{

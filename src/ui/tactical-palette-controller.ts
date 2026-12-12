@@ -1,3 +1,4 @@
+import {canRetrieveHandheldFlashlight} from '../breach-handheld-flashlight.ts';
 import {hasIssuedPrimary} from '../equipment-loadouts.ts';
 import {canEquipDroppedPrimary} from '../breach-firearm-transfer.ts';
 import {projectedShieldState,shieldIsHeld,requestShieldState,type ShieldCommand} from '../breach-shield-state.ts';
@@ -648,7 +649,7 @@ export function createTacticalPaletteController(config:{
       else choices.splice(i,1);
     }
   }
-  const objectActions=objectTarget?choices.filter(c=>objectTarget.id.startsWith('window:')?
+  const objectActions:ContextAction[]|undefined=objectTarget?.id.startsWith('flashlight:')?[{id:'ctxRetrieveFlashlight',label:'RETRIEVE FLASHLIGHT',group:'primary',disabled:objectTarget.id!=='flashlight:'+a.id||!canRetrieveHandheldFlashlight(state,a,at,p=>liveVisibility(state,p)),title:'Recover your issued flashlight through physical contact'}]:objectTarget?choices.filter(c=>objectTarget.id.startsWith('window:')?
     c.id==='ctxWindow'||c.id==='ctxBreakGlass'||c.id.startsWith('ctxCovering:'):
     objectTarget.id.startsWith('prop:')?c.id==='ctxPush':c.id==='ctxSecureFirearm'||c.id==='ctxEquipFirearm')
     .map(c=>({...c,id:c.id==='ctxPush'?'ctxPushSelected':c.id,group:'primary' as const})):undefined;

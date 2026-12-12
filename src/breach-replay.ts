@@ -53,7 +53,7 @@ export type ActorFrame=Pick<TeamActor,
   'lastHitSeverity'|'downPose'|'downClearance'|'flashUntil'|'suppression'|
   'wedgeRemaining'|'carryingId'|'carriedById'|'transportMode'|'transportLatched'|'downWeaponsReleased'|
   'lastTreatmentAt'|'lastTreatmentTargetId'|'treatmentActive'|'treatmentProgress'|
-  'medical'|'medicalSupplies'|'weapon'|'weaponConfiguration'|'weaponLightOn'|'nvgDeployed'|'injuryStage'|'armorIntegrity'|'helmetIntegrity'|'flashCharges'|'morale'|'surrendered'|'defense'|'watch'|'aimInstruction'|
+  'medical'|'medicalSupplies'|'weapon'|'weaponConfiguration'|'weaponLightOn'|'droppedFlashlight'|'npcHeadlamp'|'nvgDeployed'|'injuryStage'|'armorIntegrity'|'helmetIntegrity'|'flashCharges'|'morale'|'surrendered'|'defense'|'watch'|'aimInstruction'|
   'lastThrowAt'|'lastDoorAt'|'lastDoorId'|'lastDoorMethod'|'stride'|
   'weaponYaw'|'stability'|'recoil'|'lastShotAt'|'fireMode'|'burstCount'|'skills'|
   'squeeze'|'squeezeYaw'|'squeezeTime'|
@@ -290,6 +290,8 @@ export function snapshot(s:Session,seenGround?:string[],
              a.equipment!.fieldInventory!.stacks.map(row=>({...row}))})):
          undefined,
        weaponLightOn:a.weaponLightOn,
+       droppedFlashlight:a.droppedFlashlight?{...a.droppedFlashlight,p:position(a.droppedFlashlight.p)}:null,
+       npcHeadlamp:a.npcHeadlamp===true,
        nvgDeployed:a.nvgDeployed===true,
       armorIntegrity:a.armorIntegrity,helmetIntegrity:a.helmetIntegrity,
       flashCharges:a.flashCharges,
@@ -681,6 +683,8 @@ export function applyReplayFrame(s:Session,f:ReplayFrame):void{
       equipment,
       // Absent in legacy L1.4 films; do not retain future device state on rewind.
       nvgDeployed:copy.nvgDeployed===true,
+      droppedFlashlight:copy.droppedFlashlight?{...copy.droppedFlashlight,p:position(copy.droppedFlashlight.p)}:null,
+      npcHeadlamp:copy.npcHeadlamp===true,
       lastCivilianContactAt:copy.lastCivilianContactAt??-100,
       // Historical frames without a mode cannot inherit the future one.
       transportMode:copy.transportMode??null,

@@ -7,7 +7,7 @@ import type {TeamActor} from './breach-game.ts';
 import type {IlluminationSource} from './equipment-light-field.ts';
 import {weaponClearance} from './breach-weapon-clearance.ts';
 import {visibleLightEmitting,infraredLightEmitting,effectiveOperatorLightKind} from './equipment-weapon-light-operations.ts';
-import {operatorLightBeam,infraredLightBeam}
+import {operatorLightBeam,infraredLightBeam,droppedFlashlightBeam}
  from './equipment-weapon-light-beam.ts';
 /** Optional true world geometry keeps old callers compatible while the
  * Session acquisition path passes actual moved cover and site walls. */
@@ -15,6 +15,7 @@ export function activeWeaponLightSources(actors:readonly TeamActor[],
  doors:readonly Door[],geometry?:{cover:readonly Obstacle[];walls:readonly Segment[]},modern=false):IlluminationSource[]{
  const result:IlluminationSource[]=[];
  for(const a of actors){
+  if(a.droppedFlashlight?.on)result.push({id:'dropped-light:'+a.id,...droppedFlashlightBeam(a.droppedFlashlight,modern),enabled:true});
   if(!visibleLightEmitting(a))
    continue;
   // A handheld body-relative lamp has no gun rail emitter. Its exact
