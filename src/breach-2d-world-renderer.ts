@@ -27,7 +27,7 @@ import {roomBoundary} from './worldgen/room-footprint.ts';
 import {fixtureLightingVisuals,fixtureVisualColor,LIGHT_VISUAL_CAP} from './equipment-lighting-visuals.ts';
 import {visibleElectricalDevices,electricalDeviceState} from './ui/electrical-presentation.ts';
 import {weaponClearance} from './breach-weapon-clearance.ts';
-import {lightBeamBlockers,lightBeamFootprint,operatorLightBeam,OPERATOR_LIGHT_TINT} from './equipment-weapon-light-beam.ts';
+import {lightBeamBlockers,lightBeamFootprint,operatorLightBeam,droppedFlashlightBeam,OPERATOR_LIGHT_TINT} from './equipment-weapon-light-beam.ts';
 import {sameWeaponConfiguration} from './equipment-weapon-assemblies.ts';
 import {visibleLightEmitting,infraredLightEmitting,effectiveOperatorLightKind} from './equipment-weapon-light-operations.ts';
 import {confinedGroundRadius} from './breach-ground-geometry.ts';
@@ -488,7 +488,8 @@ function renderWeaponLights2D(){
  const state=getState(),replaying=isReplaying();
  const opticView=!replaying&&nvgOperational(state.operators.find(a=>a.id===getSelected?.()&&a.side==='blue'));
  const active=state.operators.filter(a=>visibleLightEmitting(a)||opticView&&infraredLightEmitting(a));
- if(!active.length)return;
+ const drops=state.operators.filter(a=>a.droppedFlashlight);
+ if(!active.length&&!drops.length)return;
  const world=sessionWorldGeometry(state);
  const tick=Math.floor(state.seconds*8),revision=world.revision;
  // A seek can rewind to the same tick and object revision but a different
@@ -512,6 +513,22 @@ function renderWeaponLights2D(){
   cached.history.clear();
  }
  draw.save();draw.fillStyle='rgba(183,240,205,.12)';
+ // Personal footage has no unrecorded world-item disclosure channel.
+ if(!(replaying&&replayKnowledge.observerId))for(const a of drops){
+  const item=a.droppedFlashlight!;
+  if(!(replaying&&replayKnowledge.omniscient)&&!liveVisibility(state,item.p))continue;
+  const beam=droppedFlashlightBeam(item,roomAwareLighting(state));
+  if(item.on){
+   const polygon=lightBeamFootprint(item.p,item.heading,cached.blockers,beam.range,beam.halfAngle);
+   const gradient=draw.createRadialGradient(item.p.x,item.p.y,0,item.p.x,item.p.y,beam.range);
+   gradient.addColorStop(0,'rgba(216,232,220,.32)');gradient.addColorStop(.55,'rgba(216,232,220,.12)');gradient.addColorStop(1,'rgba(216,232,220,0)');
+   draw.fillStyle=gradient;draw.beginPath();draw.moveTo(polygon[0].x,polygon[0].y);
+   for(let i=1;i<polygon.length;i++)draw.lineTo(polygon[i].x,polygon[i].y);
+   draw.closePath();draw.fill();
+  }
+  draw.save();draw.translate(item.p.x,item.p.y);draw.rotate(item.heading);draw.fillStyle='#333b3c';draw.fillRect(-3,-1.5,6,3);
+  draw.fillStyle=item.on?'#d8e8dc':'#687273';draw.fillRect(2,-1.7,1.6,3.4);draw.restore();
+ }
  for(const actor of active){
   // Live play uses current sight; replay uses only recorded actor evidence.
   // A squad replay policy must never be substituted for live presentation.
