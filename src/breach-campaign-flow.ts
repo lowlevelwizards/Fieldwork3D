@@ -1,4 +1,5 @@
 import {deliberatePrimarySettlement} from './breach-grounded-primary.ts';
+import {allowsCapturedPrimaryStock,captureRecoveredPrimaries} from './equipment-recovered-primary-stock.ts';
 import {calendarProjection,deferResponse,recallResponse,transferResponse,reopenResponse,responseTiming} from './dispatch-response-calendar.ts';
 import {enableCampaignGearEconomy,buyCampaignGearStock} from './campaign-gear-economy.ts';
 import {readinessFromDisclosedEnvironment} from './equipment-readiness.ts';
@@ -120,7 +121,9 @@ function recordCompletedOperation(){
     const receipt=deliberatePrimarySettlement(state,a,recoveredIds);
     if(serialId&&receipt&&(!a.primaryFirearmId||a.primaryFirearmId===serialId))primaryReceipts[careerId(a.id)]={serialId,...receipt};
    }
+   const captured=allowsCapturedPrimaryStock(currentCampaign)?captureRecoveredPrimaries(state,recoveredIds,careerId):[];
    const result:CampaignReport={
+    ...(captured.length?{recoveredPrimaries:captured}:{}),
     ...(Object.keys(primaryReceipts).length?{primaryReceipts}:{}),
     id:'operation-'+currentCampaign.activeContractId,contractId:currentCampaign.activeContractId,
     day:currentCampaign.day,outcome:state.phase==='won'?'success':'failure',
