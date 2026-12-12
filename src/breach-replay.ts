@@ -71,6 +71,7 @@ export type ReplayActorFrame=ActorFrame & {
  loadMovementScale?:number;
  transportContact?:TeamActor['transportContact'];
  primaryFirearmId?:string|null;
+ primaryFirearmOriginId?:string|null;
  secondaryFirearmId?:string|null;
  groundedPrimaryId?:number|null;
  primaryPlacement?:TeamActor['primaryPlacement'];
@@ -232,6 +233,7 @@ export function snapshot(s:Session,seenGround?:string[],
       magazine:a.magazine,reserve:a.reserve,reload:a.reload,
       ...(a.side==='blue'&&a.equipment?{loadMovementScale:a.loadMovementScale}:{}),
       primaryFirearmId:a.primaryFirearmId??null,
+      primaryFirearmOriginId:a.primaryFirearmOriginId??null,
       secondaryFirearmId:a.secondaryFirearmId??null,
       groundedPrimaryId:a.groundedPrimaryId??null,
        primaryPlacement:a.primaryPlacement?{...a.primaryPlacement}:undefined,
@@ -659,6 +661,7 @@ export function applyReplayFrame(s:Session,f:ReplayFrame):void{
       // Archived films have no sidearm channel; neutralize stale future
       // state rather than leaking a selected pistol across seek.
       primaryFirearmId:copy.primaryFirearmId??null,
+      primaryFirearmOriginId:copy.primaryFirearmOriginId??null,
       secondaryFirearmId:copy.secondaryFirearmId??null,
       groundedPrimaryId:copy.groundedPrimaryId??null,
        primaryPlacement:copy.primaryPlacement?{...copy.primaryPlacement}:undefined,
