@@ -479,7 +479,7 @@ ui.siteSettingsToggle.addEventListener('click',()=>{
    handover.hidden=!campaignMission||config.isReplaying()||!live.manualCloseout||
     !!live.missingRecoveryTargetId||live.mission!=='extract'||!!live.withdrawalRequested||
     !['planning','running'].includes(live.phase)||(!live.handoverRequested&&sceneHandoverBlocker(live,true)!==null);
-   handover.textContent=live.handoverRequested?'CANCEL':'HANDOVER';
+   handover.textContent=live.handoverRequested?'CANCEL HANDOVER':'HAND OVER SCENE';
    handover.setAttribute('aria-label',live.handoverRequested?'Cancel scene handover':'Hand over scene');
    handover.title='Conclude a secured incident without returning the squad to extraction';
   }
