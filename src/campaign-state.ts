@@ -182,7 +182,7 @@ export type CampaignReport={
  secondaryRemaining?:Record<string,SecondaryEquipment>;
  shieldRemaining?:Record<string,ShieldIssue|null>;
  /** Exact deliberate ground-placement receipts; absent on older reports. */
- primaryReceipts?:Record<string,{serialId:string;disposition:'returned'|'lost';rounds:number}>;
+ primaryReceipts?:Record<string,{serialId:string;disposition:'returned'|'lost';rounds:number;carriedRounds?:number}>;
  /** F3: actual remaining physical non-HQ consumables, by career operator ID.
   * Absent on legacy reports; ignored on duplicate applied operation IDs. */
  fieldRemaining?:Record<string,FieldInventory>;
@@ -816,10 +816,13 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
      receipt.serialId!==before.weaponSerialId||!hasIssuedPrimary(before.loadout)||
      !c.inventory.serializedWeapons?.some(w=>w.id===receipt.serialId&&w.platform===before.weapon)||
      (receipt.disposition!=='lost'&&receipt.disposition!=='returned'))return o;
+  // Spare rounds recovered on the carrier remain recoverable even if the body was lost.
+  const recoveredSpares=Number.isFinite(receipt.carriedRounds)?Math.max(0,Math.min(before.reserve,Math.floor(receipt.carriedRounds!))):0;
+  returnedPrimaryAmmo+=recoveredSpares;
   if(receipt.disposition==='lost')lostSerials.add(receipt.serialId);
   else{
    returnedPrimaryAttachments=returnAttachments(returnedPrimaryAttachments,before.weaponConfiguration);
-   if(Number.isFinite(receipt.rounds))returnedPrimaryAmmo+=Math.max(0,Math.min(before.magazine+before.reserve,Math.floor(receipt.rounds)));
+   if(Number.isFinite(receipt.rounds))returnedPrimaryAmmo+=Math.max(0,Math.min(before.magazine+before.reserve-recoveredSpares,Math.floor(receipt.rounds)));
   }
   return {...o,loadout:setEquipmentChoice(o.loadout,'primary','primary-none'),
    weaponSerialId:null,weaponConfiguration:initialWeaponConfiguration(o.weapon),
