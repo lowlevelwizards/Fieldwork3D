@@ -1,11 +1,10 @@
-import {issuedNightVision} from './equipment-loadouts.ts';
+import {issuedNightVision,hasIssuedPrimary} from './equipment-loadouts.ts';
 import {FIELD_ITEM_IDS,FIELD_ITEMS,initialFieldInventory,fieldQuantity} from './equipment-field-inventory.ts';
 import {kitMedicalSupplies,medicalSupplyCount} from './equipment-medical-supplies.ts';
 import {nvgMounted} from './equipment-night-vision.ts';
 import {fittedWeaponLight} from './equipment-weapon-light-operations.ts';
 import {carriedEquipmentSummary} from './equipment-carried-burden.ts';
 import {captureDeploymentInventory,type DeploymentInventorySource} from './equipment-deployment-snapshot.ts';
-import {hasIssuedPrimary} from './equipment-loadouts.ts';
 export type ReadinessMember=DeploymentInventorySource;
 export type AmmoReadiness={issued:boolean;loaded:number;spare:number};
 export function deployedAmmoReadiness(snapshot:ReturnType<typeof captureDeploymentInventory>){
