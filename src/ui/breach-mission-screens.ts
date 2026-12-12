@@ -12,7 +12,7 @@ import {disposeAfterActionPresentation} from './breach-after-action-controller.t
 import {team,operationBriefing,type Session} from '../breach-game.ts';
 import {sceneHandoverBlocker} from '../breach-operation-outcomes.ts';
 import {contractThreatIntel,type CampaignState} from '../campaign-state.ts';
-import {graphCaseCause,graphLocationLabel,graphSituation} from '../dispatch-campaign-graph.ts';
+import {graphCaseCause,graphSituation} from '../dispatch-campaign-graph.ts';
 import type {DispatchIncidentContext} from '../dispatch-incident-context.ts';
 import {createBriefingCardModel,type BriefingReport,type BriefingTab}
  from '../briefing/briefing-view-model.ts';
@@ -218,7 +218,7 @@ function syncBriefingCard():void{
  ui.briefingTitle.textContent=incident?.title??model.title;
  ui.briefingType.textContent=model.missionLabel.toUpperCase();
  const environment=dossier?.claims.find(c=>c.id==='environment')?.text;
- ui.briefingLocation.textContent=model.siteLabel+(environment?' · '+environment.split('.')[0]:'');
+ ui.briefingLocation.textContent=(incident?incident.region+' · ':'')+model.siteLabel+(environment?' · '+environment.split('.')[0]:'');
  ui.briefingPrimary.textContent=model.primary;
  ui.briefingSituationBlock.hidden=false;
  ui.briefingSituation.textContent=model.situation;
@@ -245,7 +245,6 @@ function syncBriefingCard():void{
  const job=config.getMode()==='mission'&&campaign?.activeContractId?
    campaign.contracts.find(c=>c.id===campaign.activeContractId):undefined;
  ui.briefingCampaignContext.textContent=incident?[
-   incident.reference,
    incident.region.toUpperCase()+' · RISK '+incident.risk+' · DAY '+incident.day,
    incident.followUp?
     'FOLLOW-UP · '+incident.followUp.title+' · '+incident.followUp.outcome.toUpperCase():''
@@ -255,8 +254,6 @@ function syncBriefingCard():void{
    model.followUp??''
  ].filter(Boolean).join('\n');
  if(incident&&job){
-  const location=graphLocationLabel(job);
-  if(location)ui.briefingCampaignContext.textContent+='\n'+location;
   const cause=graphCaseCause(job,campaign);
   if(cause)ui.briefingCampaignContext.textContent+='\n'+cause;
   if(campaign)for(const note of graphSituation(campaign,job)?.notes??[])

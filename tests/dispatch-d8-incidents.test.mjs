@@ -51,7 +51,9 @@ test('D8.2: authored Dispatch cases are deterministic, compatible, and only assi
   assert.ok(definition.missions.includes(job.kind));
   assert.ok(definition.buildings.includes(job.dispatchCase.archetype));
   assert.equal(assignDispatchCase(job),job,'already authored contract is immutable');
-  assert.equal(campaignIncidentView(a,job).title,definition.name);
+  assert.equal(campaignIncidentView(a,job).title,job.narrative.title);
+  assert.equal(job.narrative.version,2);
+  assert.notEqual(job.narrative.title,definition.name);
   assert.equal(campaignIncidentView(a,job).originalTitle,job.title);
  }
  const legacy=newCampaign(813);

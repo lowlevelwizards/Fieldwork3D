@@ -1568,7 +1568,7 @@ export class CampaignScreen{
     c.operators.find(o=>o.id===id)?.callsign??id);
    recordDetail.append(node('p','campaign-operation-participants',
     'PARTICIPATING · '+(involved.join(' · ')||'NONE RECORDED')));
-   if(incident)recordDetail.append(node('small','campaign-operation-reference',incident.reference));
+   // Internal contract ID remains available to developer diagnostics.
    if(incident&&(report.dispatchForce||report.dispatchCareer)){
     const detail=node('details','campaign-operation-evidence');
     detail.append(node('summary','','AFTER-ACTION RECORD'));
@@ -1659,7 +1659,7 @@ export class CampaignScreen{
      const row=node('article','campaign-investigation-entry');
      const status=k.responseClosure||responseIsDeferred(k,c.day)?responseScheduleLabel(k,c.day):k.status==='available'&&k.deadline<c.day?'EXPIRED':k.status.toUpperCase();
      row.append(node('strong','',campaignIncidentView(c,k).title),
-      node('p','campaign-note',status+' · '+(graphLocationLabel(k)?.split(' · ')[0]??k.region)));
+      node('p','campaign-note',status+' · '+k.region));
      for(const source of k.graph?.sources??[]){
       const parent=cases.find(p=>p.id===source.contractId);
       row.append(node('p','campaign-note',(parent?campaignIncidentView(c,parent).title:'Earlier response')+
@@ -3323,11 +3323,9 @@ export class CampaignScreen{
    ['','LOW','MODERATE','HIGH'][c.risk]+' RISK');
   risk.dataset.level=String(c.risk);
   head.append(identity,risk);card.append(head);
-  const address=graphLocationLabel(c)?.split(' · ')[0];
   // One grid item owns both metadata lines so explicit card rows cannot overlap.
   const location=node('div','campaign-contract-location');
-  location.append(node('div','campaign-contract-address',address?
-   address+(c.dispatchCase?' · '+c.dispatchCase.archetype.replace(/-/g,' '):''):c.region));
+  location.append(node('div','campaign-contract-address',c.region+(c.dispatchCase?' · '+c.dispatchCase.archetype.replace(/-/g,' '):'')));
   const conditions=campaignEnvironment(c.seed,campaignEnemyContext('mission',campaign),c.dispatchCase?.careerBand);
   const environment=node('div','campaign-contract-environment',operationEnvironmentLabel(conditions));
   if(campaign.dispatchCareerProfile){environment.prepend(campaignNavIcon('environment'));location.querySelector('.campaign-contract-address')?.prepend(campaignNavIcon('site'));}
@@ -3494,7 +3492,7 @@ export class CampaignScreen{
   }
   const caseFacts=node('div','campaign-preflight-keyfacts');
   for(const [label,value] of [
-   ['AREA',dispatch?(graphLocation?.split(' · ')[0]??contract.region):contract.region],
+   ['AREA',contract.region],
    ['RISK',['','LOW','MODERATE','HIGH'][contract.risk]],
    ['REWARD',contract.reward+' CR'],
    ['DEADLINE','DAY '+contract.deadline]

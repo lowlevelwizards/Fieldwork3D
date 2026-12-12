@@ -10,7 +10,8 @@ test('gallery owns and releases IntersectionObserver and all queued frames',()=>
  assert.match(gallery,/if\(thumbnailFrame\)cancelAnimationFrame\(thumbnailFrame\)/);
  assert.match(gallery,/if\(scrollFrame\)cancelAnimationFrame\(scrollFrame\)/);
  assert.match(gallery,/disposed=true;\s*thumbnailGeneration\+\+/);
- assert.match(gallery,/generation!==thumbnailGeneration/);
+ assert.match(gallery,/generation===thumbnailGeneration/);
+ assert.match(gallery,/if\(!current\(\)\)return/);
  assert.match(gallery,/if\(disposed\|\|thumbnailBusy\)return/);
  assert.match(gallery,/return \{root,show,getActive:\(\)=>active,dispose\}/);
  assert.match(gallery,/if\(disposed\)return;[\s\S]*?if\(renderedSlot===slot\)return;\s*renderedSlot=slot;\s*active=slot/);

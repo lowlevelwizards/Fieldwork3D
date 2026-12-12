@@ -125,7 +125,7 @@ export type CampaignOperator={
  /** Preferred future issue/placement, never actual stock. */
  fieldRestockLayout?:FieldInventory;
 };
-import {retainDispatchNarrative,validDispatchNarrative,snapshotDispatchNarrative,validDispatchNarrativeSnapshot,type DispatchNarrativeV1,type DispatchNarrativeSnapshot} from './briefing/dispatch-narrative.ts';
+import {retainDispatchNarrative,validDispatchNarrative,snapshotDispatchNarrative,validDispatchNarrativeSnapshot,type DispatchNarrative,type DispatchNarrativeSnapshot} from './briefing/dispatch-narrative.ts';
 
 export type Contract={
  id:string;seed:number;kind:OperationKind;scale:'standard'|'expanded'|'small';
@@ -145,7 +145,7 @@ export type Contract={
  /** D8: optional authored incident; missing on all pre-D8 contracts. */
  dispatchCase?:DispatchCaseV1;
  /** Versioned public narrative identity, independent of simulation state. */
- narrative?:DispatchNarrativeV1;
+ narrative?:DispatchNarrative;
  /** Case-local deployment preference, recorded on acceptance. */
  openingReadiness?:OpeningReadinessSelection;
  /** CG: revealed investigation node, absent on older and independent calls. */
@@ -359,7 +359,7 @@ export function createContracts(seed:number,day:number,existing:readonly Contrac
   const authored=dispatch?assignDispatchCase(offer,[...archive,...offers].map(k=>k.dispatchCase?.incidentId).filter((id):id is string=>!!id)):offer;
   const shaped=shapeIndependentCareerOffer(authored,band);
   if(dispatch&&day>1){const timing=classifyIndependentResponse(shaped.kind,s);shaped.responseTiming=band!==undefined&&band<=1?'planned':timing.responseTiming;shaped.offeredDay=day;shaped.deadline=day+(band!==undefined&&band<=1?3:timing.days);}
-  offers.push(dispatch?retainDispatchNarrative(shaped):shaped);
+  offers.push(dispatch?retainDispatchNarrative(shaped,[...archive,...offers].slice(-12).map(k=>k.narrative?.title??k.title)):shaped);
  }
  return [...archive,...offers];
 }

@@ -3,14 +3,14 @@ import type {MissionTruth,OperationDossierV1,ReportQuality,NarrativeStyle} from 
 import {selectAuthoredIncidentWording} from './incident-wording.ts';
 import {selectIncident,type IncidentSelection} from './incident-director.ts';
 import {intelligenceClaims} from './intelligence-director.ts';
-import type {DispatchNarrativeV1} from './dispatch-narrative.ts';
+import type {DispatchNarrative} from './dispatch-narrative.ts';
 import {validateOperationDossier} from './briefing-validation.ts';
 
 export type DossierOptions=IncidentSelection & {
   quality?:ReportQuality;
   style?:NarrativeStyle;
   /** Validated contract-stage report, never a private world snapshot. */
-  dispatchNarrative?:DispatchNarrativeV1;
+  dispatchNarrative?:DispatchNarrative;
 };
 const adjectives=['GREY','COLD','QUIET','LATE','NARROW','HOLLOW','IRON','DUST','DARK','STILL'];
 const nouns=['WINDOW','SIGNAL','LEDGER','CROSSING','HARBOR','STREET','HORIZON','ECHO','BRIDGE','LINE'];

@@ -5,7 +5,7 @@
 import type {CampaignState,Contract} from './campaign-state.ts';
 import {isDispatchPilot} from './dispatch-campaign-eligibility.ts';
 import {campaignIncidentView} from './dispatch-incident-view.ts';
-import {graphCaseCause,graphLocationLabel,graphSituation} from './dispatch-campaign-graph.ts';
+import {graphCaseCause,graphSituation} from './dispatch-campaign-graph.ts';
 import {publicNarrativeFacts} from './briefing/dispatch-narrative.ts';
 
 export type DispatchLinkedOperation=Readonly<{
@@ -55,6 +55,7 @@ export function dispatchCaseDossier(campaign:CampaignState,
  if(!current)return null;
  const facts=publicNarrativeFacts(current);
  const wording=facts?.report;
+ const linkedCause=graphCaseCause(current,campaign);
  const related:DispatchLinkedOperation[]=[];
  const visited=new Set<string>([current.id]);
  let parentId=current.followUpOf;
@@ -81,11 +82,12 @@ export function dispatchCaseDossier(campaign:CampaignState,
   (related.length>=MAX_LINKS||visited.has(parentId));
  related.reverse();
  return Object.freeze({
-  lead:graphCaseCause(current,campaign)??wording?.lead??'No detailed reported lead retained for this assignment.',
+  lead:wording?.lead??linkedCause??'No detailed reported lead retained for this assignment.',
   context:[wording?.context??'Only the existing contract objective is confirmed.',
+   ...(wording&&linkedCause?[linkedCause]:[]),
    ...(graphSituation(campaign,current)?.notes??[])].join(' '),
   objective:OBJECTIVES[current.kind],
-  site:[graphLocationLabel(current),facts?.place.building.replace(/-/g,' ').toUpperCase()??current.dispatchCase?.archetype?.replace(/-/g,' ').toUpperCase()??
+  site:[current.region,facts?.place.label??current.dispatchCase?.archetype?.replace(/-/g,' ').toUpperCase()??
    'SITE TYPE NOT RECORDED'].filter(Boolean).join(' · '),
   intelligence:INTELLIGENCE[current.intel],
   uncertainty:'Briefing details are provisional. Occupant numbers, intent and positions are not confirmed.',

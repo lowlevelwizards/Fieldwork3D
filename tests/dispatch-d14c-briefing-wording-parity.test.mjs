@@ -5,6 +5,7 @@ import {dispatchCaseDossier} from '../src/dispatch-case-dossier.ts';
 import {campaignIncidentView} from '../src/dispatch-incident-view.ts';
 import {dispatchIncidentDefinition} from '../src/dispatch-case-contract.ts';
 import {selectAuthoredIncidentWording} from '../src/briefing/incident-wording.ts';
+import {retainDispatchNarrative} from '../src/briefing/dispatch-narrative.ts';
 import {createOperationDossier} from '../src/briefing/briefing-composer.ts';
 import {operationBrief} from '../src/breach-operations.ts';
 
@@ -16,9 +17,9 @@ const fixtures=[
 test('D14.5 predeployment and tactical briefing select identical authored report wording',()=>{
  const base=newDispatchPilotCampaign(1455);
  for(const [i,fixture] of fixtures.entries()){
-  const contract={...base.contracts[0],id:'d14c-'+i,seed:14550+i*17,
+  const contract=retainDispatchNarrative({...base.contracts[0],narrative:undefined,id:'d14c-'+i,seed:14550+i*17,
    kind:fixture.kind,dispatchCase:{version:1,incidentId:fixture.incidentId,
-    archetype:fixture.archetype}};
+    archetype:fixture.archetype}});
   const c={...base,contracts:[contract]};
   const context=dispatchCaseDossier(c,contract);
   assert.ok(context);
@@ -34,9 +35,10 @@ test('D14.5 predeployment and tactical briefing select identical authored report
    objective:operationBrief(contract.kind),entryId:'FRONT',
    encounterIncidentId:fixture.incidentId
   };
-  const tactical=createOperationDossier(truth);
+  const tactical=createOperationDossier(truth,{dispatchNarrative:contract.narrative});
   assert.equal(tactical.identity.incidentId,fixture.incidentId);
   assert.equal(context.lead,tactical.incident.lead);
+  assert.equal(view.title,tactical.identity.title);
   assert.equal(context.context,tactical.incident.context);
   assert.equal(view.description,context.context);
   assert.deepEqual(dispatchCaseDossier(c,contract),context,'repeated renders remain stable');

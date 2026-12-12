@@ -2,6 +2,7 @@
  * The C vocabulary is deliberately small; authored prose/identity diversity follows in D. */
 import type {Contract} from '../campaign-state.ts';
 import {dispatchIncidentDefinition,validDispatchCase} from '../dispatch-case-contract.ts';
+import {composeDispatchStory,dispatchSetting,dispatchRegionCharacter} from './dispatch-story-catalog.ts';
 import {selectAuthoredIncidentWording} from './incident-wording.ts';
 import {isIncidentEligible} from './incident-catalog.ts';
 import {operationBrief} from '../breach-operations.ts';
@@ -43,37 +44,40 @@ export type DispatchNarrativeV1=Readonly<{
  family:typeof families[keyof typeof families];origin:Origin;
  narrativeSeed:number;title:string;lead:string;context:string;
 }>;
+export type DispatchNarrativeV2=Readonly<Omit<DispatchNarrativeV1,'version'>&{version:2}>;
+export type DispatchNarrative=DispatchNarrativeV1|DispatchNarrativeV2;
 const origin=(k:Contract):Origin=>k.recoveryOperatorId?'missing-operator':k.followUpOf?'related-response':'initial-report';
 const bounded=(v:unknown,n:number):v is string=>typeof v==='string'&&v.trim().length>0&&v.length<=n&&!/[\x00-\x1f\x7f]/.test(v);
-export function deriveDispatchNarrative(k:Contract):DispatchNarrativeV1|undefined{
+export function deriveDispatchNarrative(k:Contract,version:1|2=1,recentTitles:readonly string[]=[]):DispatchNarrative|undefined{
  if(!validDispatchCase(k.dispatchCase,k.kind))return undefined;
  const def=dispatchIncidentDefinition(k.dispatchCase.incidentId)!;
  const wording=selectAuthoredIncidentWording(def,k.seed);
  const recovery=!!k.recoveryOperatorId;
- return Object.freeze({version:1,contractId:k.id,seed:k.seed,incidentId:def.id,
+ const story=version===2&&!recovery?composeDispatchStory(k,recentTitles):undefined;
+ return Object.freeze({version,contractId:k.id,seed:k.seed,incidentId:def.id,
   kind:k.kind,region:k.region,building:k.dispatchCase.archetype,family:families[k.kind],
-  origin:origin(k),narrativeSeed:wording.narrativeSeed,title:recovery?k.title:def.name,
-  lead:recovery?'A missing operator remains unaccounted for following a recorded response.':wording.lead,
-  context:recovery?'Re-establish physical custody of the designated operator and complete extraction.':wording.context});
+  origin:origin(k),narrativeSeed:story?.narrativeSeed??wording.narrativeSeed,title:recovery?k.title:story?.title??def.name,
+  lead:recovery?'A missing operator remains unaccounted for following a recorded response.':story?.lead??wording.lead,
+  context:recovery?'Re-establish physical custody of the designated operator and complete extraction.':story?.context??wording.context});
 }
 /** Saved presentation text is not a claim about hidden world facts. Bind it
  * to immutable contract facts, not current catalog wording or mutable dates. */
-export function validDispatchNarrative(value:unknown,k:Contract):value is DispatchNarrativeV1{
+export function validDispatchNarrative(value:unknown,k:Contract):value is DispatchNarrative{
  if(!value||typeof value!=='object'||Array.isArray(value)||!validDispatchCase(k.dispatchCase,k.kind))return false;
- const n=value as DispatchNarrativeV1;
- return Object.keys(n).length===13&&n.version===1&&n.contractId===k.id&&n.seed===k.seed&&
+ const n=value as DispatchNarrative;
+ return Object.keys(n).length===13&&(n.version===1||n.version===2)&&n.contractId===k.id&&n.seed===k.seed&&
   n.incidentId===k.dispatchCase.incidentId&&n.kind===k.kind&&n.region===k.region&&
   n.building===k.dispatchCase.archetype&&n.family===families[k.kind]&&n.origin===origin(k)&&
   Number.isInteger(n.narrativeSeed)&&n.narrativeSeed>=0&&n.narrativeSeed<=0xffffffff&&
   bounded(n.title,200)&&bounded(n.lead,1200)&&bounded(n.context,1200);
 }
-export function dispatchNarrative(k:Contract):DispatchNarrativeV1|undefined{
+export function dispatchNarrative(k:Contract):DispatchNarrative|undefined{
  return validDispatchNarrative(k.narrative,k)?k.narrative:deriveDispatchNarrative(k);
 }
 /** Call only at offer/acceptance boundaries; never rewrite a historical case. */
-export function retainDispatchNarrative(k:Contract):Contract{
+export function retainDispatchNarrative(k:Contract,recentTitles:readonly string[]=[]):Contract{
  if(k.narrative&&validDispatchNarrative(k.narrative,k))return k;
- const narrative=deriveDispatchNarrative(k);
+ const narrative=deriveDispatchNarrative(k,2,recentTitles);
  if(!narrative)return k;
  return {...k,narrative};
 }
@@ -111,7 +115,7 @@ export function publicNarrativeFacts(k:Contract){
  if(!n)return undefined;
  return {
   identity:{title:n.title,incidentId:n.incidentId,family:n.family},
-  place:{region:n.region,building:n.building,source:'dispatch' as const,confidence:'confirmed' as const},
+  place:{region:n.region,building:n.building,label:dispatchSetting(n.building).place,regionCharacter:dispatchRegionCharacter(n.region),source:'dispatch' as const,confidence:'confirmed' as const},
   report:{origin:n.origin,lead:n.lead,context:n.context,source:'dispatch' as const,confidence:'unverified' as const,
    event:n.origin==='missing-operator'?'missing-officer':incidentVocabulary[n.incidentId]?.[0]??'reported-incident',
    channel:n.origin==='missing-operator'?'department-record':incidentVocabulary[n.incidentId]?.[1]??'dispatch',

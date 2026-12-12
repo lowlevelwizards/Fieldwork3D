@@ -101,7 +101,7 @@ const descriptions:Record<Contract['kind'],string>={
  rescue:'Locate and escort the designated person to extraction.',capture:'Secure the designated target.',
  hold:'Secure and hold the designated location.'
 };
-function materialize(base:Contract,templateId:TemplateId,rootId:string,nodeId:NodeId,sources:Source[],band?:CareerCaseBand):Contract{
+function materialize(base:Contract,templateId:TemplateId,rootId:string,nodeId:NodeId,sources:Source[],band?:CareerCaseBand,recentTitles:readonly string[]=[]):Contract{
  const spec=templateFor(templateId)[nodeId];
  if(!spec)throw Error('Missing investigation node');
  const graph:DispatchGraphCaseV1={version:1,templateId,rootId,nodeId,sources};
@@ -110,7 +110,7 @@ function materialize(base:Contract,templateId:TemplateId,rootId:string,nodeId:No
  if(!validDispatchCase(dispatchCase,spec.kind))throw Error('Incompatible authored investigation node');
  return retainDispatchNarrative(withCareerCaseBand({...base,narrative:undefined,id:caseId(rootId,nodeId),kind:spec.kind,scale:spec.scale,risk:spec.risk,
   title:TEMPLATES[templateId].label,description:descriptions[spec.kind],dispatchCase,graph,
-  ...(sources.length?{followUpOf:sources[0].contractId}:{})},band));
+  ...(sources.length?{followUpOf:sources[0].contractId}:{})},band),recentTitles);
 }
 /** All day-one choices are compact. The player cannot bypass size by choosing another case. */
 export function graphOpeningOffers(c:CampaignState,legacy=false):CampaignState{
@@ -118,12 +118,15 @@ export function graphOpeningOffers(c:CampaignState,legacy=false):CampaignState{
  if(!open.length||open.some(k=>k.graph))return c;
  const pool=legacy?legacyIds:ids;
  const offset=hash(c.seed^0x78a45b19)%pool.length;
+ const titles:string[]=[];
  const replacements=new Map(open.map((k,i)=>{
   const template=pool[(offset+i)%pool.length];
-  return [k.id,materialize({...k,...(c.dispatchCareerProfile?{dispatchCase:{version:1 as const,incidentId:templateFor(template).opening.incidentId,archetype:templateFor(template).opening.archetype,hostileLimit:2 as const}}:{}),region:'Verdigris City',intel:'floor-plan',
+  const offer=materialize({...k,...(c.dispatchCareerProfile?{dispatchCase:{version:1 as const,incidentId:templateFor(template).opening.incidentId,archetype:templateFor(template).opening.archetype,hostileLimit:2 as const}}:{}),region:'Verdigris City',intel:'floor-plan',
    objectiveIntel:'confirmed',reward:470,
    deadline:c.day+GRAPH_PACING.openingWindow+(legacy?0:i*GRAPH_PACING.openingStagger),
-   ...(!legacy?{responseTiming:'planned' as const,offeredDay:c.day}:{})},template,k.id,'opening',[],c.dispatchCareerProfile?0:undefined)];
+   ...(!legacy?{responseTiming:'planned' as const,offeredDay:c.day}:{})},template,k.id,'opening',[],c.dispatchCareerProfile?0:undefined,titles);
+  titles.push(offer.narrative?.title??offer.title);
+  return [k.id,offer] as const;
  }));
  return {...c,contracts:c.contracts.map(k=>replacements.get(k.id)??k)};
 }
@@ -159,8 +162,8 @@ export function graphLocationLabel(k:Contract):string|null{
  return graphLocation(k)?.label??null;
 }
 export const VERDIGRIS_STREETS=fictionalStreets;
-export function graphSourceNarrative(k:Contract,s:GraphSource,report?:CampaignReport):string{
- const location=graphLocationLabel(k);
+export function graphSourceNarrative(k:Contract,s:GraphSource,report?:CampaignReport,includeAddress=true):string{
+ const location=includeAddress?graphLocationLabel(k):k.region+' · '+(k.dispatchCase?.archetype.replace(/-/g,' ')??'property');
  if(!location)return graphSourceLabel(s.trigger);
  const receipt=report?.contractId===s.contractId&&s.receiptId?
   report.recoveredEvidence?.find(r=>r.id===s.receiptId&&validRecoveredIntelReceipt(r)):undefined;
@@ -187,12 +190,12 @@ export function graphCaseCause(k:Contract,campaign?:CampaignState|null):string|n
   const report=byId.get(s.contractId);
   if(!report)return 'A related response is recorded; its original supporting report is unavailable.';
   if(s.trigger==='objective'){
-   return report.outcome==='success'&&report.objective?graphSourceNarrative(k,s,report):
+   return report.outcome==='success'&&report.objective?graphSourceNarrative(k,s,report,false):
     'The supporting objective outcome is not verified.';
   }
   const receipt=report.recoveredEvidence?.find(r=>r.id===s.receiptId&&validRecoveredIntelReceipt(r)&&
    (s.trigger==='records'?r.kind==='documents'||r.kind==='digital':r.kind==='communications'));
-  return receipt?graphSourceNarrative(k,s,report):
+  return receipt?graphSourceNarrative(k,s,report,false):
    'A related lead is recorded; its supporting evidence receipt is unavailable.';
  }).join(' ');
 }
@@ -246,7 +249,7 @@ export function advanceDispatchGraph(contracts:Contract[],parent:Contract,r:Camp
    reward:target.id==='conclusion'?930:700,
    deadline:day+(target.id==='conclusion'?GRAPH_PACING.conclusionWindow:
     r.outcome==='failure'?GRAPH_PACING.unresolvedWindow:GRAPH_PACING.branchWindow),status:'available',responseTiming:'planned',offeredDay:day};
-  out.push(materialize(base,g.templateId,g.rootId,target.id,[source],careerOfferBand(career,seed,true)));
+  out.push(materialize(base,g.templateId,g.rootId,target.id,[source],careerOfferBand(career,seed,true),out.slice(-12).map(k=>k.narrative?.title??k.title)));
  }
  return out;
 }
@@ -316,7 +319,7 @@ export function refreshDispatchInvestigations(c:CampaignState,contracts:Contract
  const base:Contract={id:rootId,seed,kind:'clear',scale:'small',region:'Verdigris City',
   title:'New investigation',description:'',risk:1,intel:'scouted',objectiveIntel:'approximate',
   reward:470,deadline:day+timing.days,status:'available',responseTiming:timing.kind,offeredDay:day};
- return [...out,materialize(base,template,rootId,'opening',[],band)];
+ return [...out,materialize(base,template,rootId,'opening',[],band,out.slice(-12).map(k=>k.narrative?.title??k.title))];
 }
 
 

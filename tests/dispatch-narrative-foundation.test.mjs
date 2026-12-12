@@ -34,7 +34,8 @@ test('C: graph opening, legacy offer migration, immutable acceptance and report 
  assert.deepEqual(restored.contracts,c.contracts);
  const old={...c,contracts:c.contracts.map(({narrative,...k})=>k)};
  const migrated=readCampaign(JSON.stringify(old));assert.ok(migrated);
- assert.deepEqual(migrated.contracts,c.contracts);
+ assert.ok(migrated.contracts.every(k=>validDispatchNarrative(k.narrative,k)));
+ assert.deepEqual(readCampaign(JSON.stringify(migrated)).contracts,migrated.contracts);
  const k=c.contracts[0],identity=k.narrative;
  const forged={...c,contracts:c.contracts.map(x=>x===k?{...k,narrative:{...identity,seed:k.seed+1}}:x)};
  assert.equal(readCampaign(JSON.stringify(forged)),null);
