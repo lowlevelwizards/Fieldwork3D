@@ -1,6 +1,7 @@
 import {readinessLabel} from '../../campaign-personnel-readiness.ts';
 /** CE8: read-only career return summary; never settle or award a result. */
 import type {CampaignState,Contract} from '../../campaign-state.ts';
+import {recordedOperationTitle} from '../../briefing/dispatch-continuity.ts';
 import {campaignIncidentView} from '../../dispatch-incident-view.ts';
 import {dispatchCareerProgress,DISPATCH_CAREER_MILESTONES} from '../../dispatch-career-profile.ts';
 import {graphRecoveredLeads} from '../../dispatch-campaign-graph.ts';
@@ -8,8 +9,7 @@ import {graphRecoveredLeads} from '../../dispatch-campaign-graph.ts';
 export function projectCareerReturn(c:CampaignState){
  const report=c.history.at(-1);
  if(!report)return null;
- const contract=c.contracts.find(k=>k.id===report.contractId);
- const title=contract?campaignIncidentView(c,contract).title:'Previous operation';
+ const title=recordedOperationTitle(c,report);
  const headline=report.disposition==='withdrawn'?'Team withdrew':
   report.outcome==='success'?'Assignment completed':'Assignment unresolved';
  const participants=new Set(report.participatingIds);
