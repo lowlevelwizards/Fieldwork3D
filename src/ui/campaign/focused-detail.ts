@@ -28,7 +28,7 @@ export function focusCampaignDetail(details:HTMLDetailsElement,title?:string,pre
  let mounted=false;
  details.addEventListener('toggle',()=>{
   if(details.open&&details.isConnected&&!dialog.open){
-   try{if(!mounted&&mountBody){mountBody(body);mounted=true;}dialog.showModal();back.focus({preventScroll:true});}
+   try{if(!mounted&&mountBody){mountBody(body);mounted=true;}dialog.showModal();heading.tabIndex=-1;heading.focus({preventScroll:true});}
    catch{details.open=false;}
   }else if(!details.open&&dialog.open)dialog.close();
  });

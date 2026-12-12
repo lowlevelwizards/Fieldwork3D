@@ -97,7 +97,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
  const root=node('section','campaign-quick-kit');
  root.setAttribute('aria-label',p.callsign+' quick mission kit');
  const heading=node('div','campaign-quick-kit-heading');
- heading.append(node('h3','','MISSION KIT'),node('small','','TAP A SLOT TO CHANGE'));
+ heading.append(node('h3','','Issued equipment'));
  root.append(heading);
  const visualChoice=(args:Parameters<typeof fieldworkSelect>[0])=>{
   if(!c.dispatchCareerProfile)return fieldworkSelect(args);
@@ -201,7 +201,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
     (slot==='armor'?profile.torso.label:profile.head.label)+' · '+Math.round(carriedEquipmentSummary(kit,p.weaponConfiguration,{magazine:p.magazine,reserve:p.reserve,insertedMagazineId:p.loadedMagazineId,spareMagazines:p.magazines,medicalSupplies:p.medicalSupplies}).mobility*100)+'% mobility · ':
     slot==='medical'?medicalSupplyCount(kitMedicalSupplies(kit))+' supply capacity · ':'';
    return {value:item.id,label:item.name,disabled,
-    hint:(item.id===current?'Equipped · ':gearChangeHint(c,candidate))+comparison+item.massKg.toFixed(1)+' kg · '+(slot==='medical'?'Select supplies below · '+equipmentPurposeHint(item.id):equipmentPurposeHint(item.id)||item.description)};
+    hint:(item.id===current?'Equipped · ':gearChangeHint(c,candidate,item.id))+comparison+item.massKg.toFixed(1)+' kg · '+(slot==='medical'?'Select supplies below · '+equipmentPurposeHint(item.id):equipmentPurposeHint(item.id)||item.description)};
   }).sort((a,b)=>Number(a.disabled)-Number(b.disabled));
   field(label,visualChoice({label:'Change '+(slot==='utility'?'tool':label.toLowerCase())+' for '+p.callsign,
    value:current,choices:[currentChoice],controlledLabel:true,
@@ -243,7 +243,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
     const equipped=current===id;
     const next=equipCampaignGear(c,p.id,'utility',id,actions.carryMode);
     const allowed=id==='utility-none'&&selected[0]==='utility-none'||equipped||next!==c;
-    return {value:id,label,disabled:!allowed,hint:equipped?'Equipped':!allowed?'Unavailable · catalog or carry limit':gearChangeHint(c,next)+(id==='utility-ir'?'NVG only · replaces utility tool':'Replaces utility tool')};
+    return {value:id,label,disabled:!allowed,hint:equipped?'Equipped':!allowed?'Unavailable · catalog or carry limit':gearChangeHint(c,next,id)+(id==='utility-ir'?'NVG only · replaces utility tool':'Replaces utility tool')};
    }),
    onChange:value=>{if(value!==selected[0])actions.equipGear(p.id,'utility',value);}
   }),lightGrid);
@@ -472,7 +472,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
  }
  if(quantityGrid.childElementCount)root.append(quantities);
  const burden=carriedEquipmentSummary(p.loadout,p.weaponConfiguration,{magazine:p.magazine,reserve:p.reserve,insertedMagazineId:p.loadedMagazineId,spareMagazines:p.magazines,medicalSupplies:p.medicalSupplies});
- root.append(node('small','campaign-note',burden.kg.toFixed(1)+' kg issued · '+Math.round(burden.mobility*100)+'% mobility · '+(primaryIssued?equipmentRoleHint(p.weapon):'Patrol pistol')));
+ root.append(node('small','campaign-note',burden.kg.toFixed(1)+' kg issued · '+Math.round(burden.mobility*100)+'% mobility'));
  if(c.equipmentEconomy){
   const compare=node('details','campaign-kit-section');compare.dataset.campaignDetail='kit-performance:'+p.id;
   compare.append(node('summary','','HANDLING & PROTECTION'));
@@ -506,7 +506,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   });
   if(sections.length){
    const options=node('details','campaign-kit-options-route');options.dataset.campaignDetail='kit-options:'+p.id;
-   options.append(node('summary','','Equipment options & supplies'),createCampaignSectionSwitcher('kit-'+p.id,sections,actions.initialOptionsSection??'weapons',id=>{actions.onOptionsSection?.(id);actions.paintAssets?.();}));
+   options.append(node('summary','','Detailed equipment & carried supplies'),createCampaignSectionSwitcher('kit-'+p.id,sections,actions.initialOptionsSection??'weapons',id=>{actions.onOptionsSection?.(id);actions.paintAssets?.();}));
    focusCampaignDetail(options,'Equipment options');
    options.addEventListener('toggle',()=>{if(options.open)actions.paintAssets?.();});
    root.append(options);

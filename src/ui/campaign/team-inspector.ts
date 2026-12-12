@@ -22,24 +22,25 @@ export function createCareerOperatorInspector(c:CampaignState,p:CampaignOperator
  const copy=node('div','cxr-team-copy');
  copy.append(node('h2','cxr-team-name',p.serviceName??p.callsign),
   node('small','',p.background+' · '+personal.experience),
-  node('span','cxr-team-trait',p.trait+' · '+p.missions+' operation'+(p.missions===1?'':'s')));
+  node('span','cxr-team-trait',p.trait));
  const status=node('span','cxr-team-status',condition.label);status.dataset.duty=condition.duty;
  copy.append(status,node('small','',slot>=0?'Deployment slot '+(slot+1):'Department reserve'));
  if(condition.duty==='unavailable'&&condition.deployableDays!==null)copy.append(node('small','','Eligible in '+condition.deployableDays+' day'+(condition.deployableDays===1?'':'s')));
- const studio=button('Edit appearance',()=>h.openStudio(p.id),'cxr-team-appearance');studio.disabled=team.locked;
- studio.setAttribute('aria-label','Edit '+p.callsign+' appearance in Operator Studio');copy.append(studio);
+ const studio=button('Edit appearance in Studio',()=>h.openStudio(p.id),'cxr-team-appearance');studio.disabled=team.locked;
+ studio.setAttribute('aria-label','Edit '+p.callsign+' appearance in Operator Studio');
  identity.append(operatorPortrait(c,p,true),copy);card.append(identity);
  function loadout(){
   const pane=node('div','campaign-inspector-loadout');
   pane.append(createCampaignQuickKit(c,p,{...h,paintAssets:a.paint,initialOptionsSection:a.kitSections.get(p.id),onOptionsSection:id=>a.kitSections.set(p.id,id)}));
   const actions=node('div','campaign-person-actions cxr-team-actions');
-  const full=button('Open Operator Studio',()=>a.openLoadout(p.id));full.disabled=team.locked;full.setAttribute('aria-label','Open '+p.callsign+' loadout');
-  actions.append(full);pane.append(actions);return pane;
+  const full=button('Edit equipment in Studio',()=>a.openLoadout(p.id));full.disabled=team.locked;full.setAttribute('aria-label','Open '+p.callsign+' loadout');
+  actions.append(full,studio);pane.append(actions);return pane;
  }
  function personnel(){
   const pane=node('div','campaign-inspector-personnel');
   const care=node('section','cxr-team-care');
   care.append(node('h3','','Duty & recovery'));
+  if(condition.duty==='fit'&&!condition.recoveryDays){care.replaceChildren(node('p','cec-fit-status','Fit for duty · No active recovery'));}else{
   if(condition.category&&condition.category!=='fit')care.append(node('p','campaign-note',condition.category.replaceAll('-',' ')));
   const timeline=node('div','cxr-team-timeline');
   const metric=(title:string,detail:string)=>{const cell=node('div','cxr-team-copy');cell.append(node('strong','',title),node('small','',detail));timeline.append(cell);};
@@ -58,11 +59,12 @@ export function createCareerOperatorInspector(c:CampaignState,p:CampaignOperator
    const treat=button('Follow-up care · '+(price?price+' CR':'No charge')+' · −1 day',()=>h.treat(p.id),'campaign-primary');
    treat.disabled=team.locked||c.funds<price;care.append(treat);
   }else if(p.aftercare?.followUpUsed&&p.recoveryDays)care.append(node('p','campaign-note','Follow-up completed; remaining recovery advances with duty days.'));
+  }
   pane.append(care);
   const assignment=node('section','campaign-inspector-section');
   assignment.append(node('h3','','Deployment assignment'));
   if(slot>=0){
-   assignment.append(node('p','campaign-note','Assigned to field slot '+(slot+1)+'. Use Change on the field team to reassign or return to reserve.'));
+   assignment.hidden=true;
   }else{
    const add=button('Add to team',()=>h.assignSlot(c.squadIds.length,p.id));add.disabled=team.locked||condition.duty==='unavailable'||c.squadIds.length>=team.capacity;assignment.append(add);
    if(c.operators.filter(o=>o.status==='available'||o.status==='reserve').length>1){
@@ -80,12 +82,9 @@ export function createCareerOperatorInspector(c:CampaignState,p:CampaignOperator
   }
   const medical=personnelMedicalCompetency(p);
   skills.append(node('p','campaign-note',medical.level+' · '+medical.episodes+' credited treatments'+(medical.proficiency?' · '+Math.round(medical.proficiency*12)+'% faster application':'')));
-  pane.append(skills);return pane;
+  pane.append(skills,createPersonnelRecord(c,p,{record:a.openRecord,replay:h.openCampaignReplay,compact:true}));return pane;
  }
- function record(){
-  const pane=node('div','campaign-inspector-record');
-  pane.append(createPersonnelRecord(c,p,{record:a.openRecord,replay:h.openCampaignReplay}));return pane;
- }
- const inspector=createCampaignSectionSwitcher('operator-'+p.id,[{id:'loadout',label:'Loadout',content:loadout},{id:'personnel',label:'Personnel',content:personnel},{id:'record',label:'Service record',content:record}],a.sections.get(p.id)??(condition.duty==='unavailable'?'personnel':'loadout'),section=>{a.sections.set(p.id,section);a.paint();});
+
+ const inspector=createCampaignSectionSwitcher('operator-'+p.id,[{id:'personnel',label:'Profile',content:personnel},{id:'loadout',label:'Loadout',content:loadout}],a.sections.get(p.id)==='loadout'?'loadout':'personnel',section=>{a.sections.set(p.id,section);a.paint();});
  card.append(inspector);return card;
 }

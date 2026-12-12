@@ -1,0 +1,10 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {campaignActionFeedback} from '../src/campaign-action-feedback.ts';
+import {newDispatchPatrolCareer} from '../src/dispatch-campaign-starter.ts';
+import {purchaseAmmo} from '../src/campaign-state.ts';
+import {filterCampaignCatalog} from '../src/ui/campaign/visual-catalog.ts';
+import {projectArmory} from '../src/ui/campaign/supply-summary.ts';
+import {quoteCatalogDisposition} from '../src/dispatch-campaign-selection.ts';
+test('feedback derives actual reserve and fund delta without mutating source',()=>{const c=newDispatchPatrolCareer(812,false),raw=JSON.stringify(c),next=purchaseAmmo(c);assert.notEqual(next,c);const s=campaignActionFeedback(c,next,'Ammunition replenished');assert.ok(s.includes('+'+(next.supplies.ammo-c.supplies.ammo)+' rounds'));assert.ok(s.includes(next.funds+' CR remaining'));assert.equal(JSON.stringify(c),raw);});
+test('appearance gear is not offered to procure but owned ledger stays visible',()=>{const c=newDispatchPatrolCareer(812,false);const items=projectArmory(c,{buyWeapon:()=>{},buyGear:()=>{}});assert.ok(filterCampaignCatalog(items,'available').every(i=>!i.appearanceOnly));assert.ok(filterCampaignCatalog(items,'owned').every(i=>i.stock+i.issued>0));});
+test('shared selection quotes preserve action detail and do not quote excluded items',()=>{assert.equal(quoteCatalogDisposition({state:'available',reason:'Authorized'},false,()=>({ok:true,reason:'Issue'})).reason,'Issue');assert.equal(quoteCatalogDisposition({state:'available',reason:'Authorized'},false,()=>({ok:true,cost:35})).reason,'Buy & equip · 35 CR');assert.equal(quoteCatalogDisposition({state:'future',reason:'Locked'},false,()=>{throw Error('unexpected quote');}).state,'future');});

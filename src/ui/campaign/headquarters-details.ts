@@ -5,6 +5,7 @@ import {calendarProjection,responseScheduleLabel,responseTiming} from '../../dis
 import {campaignIncidentView} from '../../dispatch-incident-view.ts';
 import {uiNode as node,uiButton as button} from '../dom-elements.ts';
 import {focusCampaignDetail} from './focused-detail.ts';
+import {projectOperatorCondition} from './team-summary.ts';
 import {createCareerReward} from './career-progression.ts';
 import type {projectCareerReturn} from './career-return-summary.ts';
 
@@ -19,12 +20,13 @@ export function createDutyCalendar(c:CampaignState,actions:HeadquartersDetailAct
    const metrics=node('div','campaign-calendar-metrics');
    for(const [label,value] of [['DUE TODAY',calendar.expiring.length],['SCHEDULED',calendar.deferred.length],['DEPLOYABLE',calendar.ready]]){
     const item=node('div','campaign-return-metric');item.append(node('strong','',String(value)),node('small','',String(label)));metrics.append(item);
-   }body.append(metrics);
-   for(const k of calendar.open){const row=button('',()=>{close();actions.review(k);},'campaign-calendar-case');row.append(node('strong','',campaignIncidentView(c,k).title),node('small','',responseScheduleLabel(k,c.day)));row.dataset.timing=responseTiming(k);row.disabled=compact&&!!c.activeContractId;body.append(row);}
+   }if(!compact)body.append(metrics);else body.append(node('p','campaign-note','Day '+c.day+' · '+(calendar.expiring.length?calendar.expiring.length+' window(s) close today':'No deadlines today')));
+   for(const k of calendar.open.slice().sort((a,b)=>a.deadline-b.deadline)){const row=button('',()=>{close();actions.review(k);},'campaign-calendar-case');row.append(node('strong','',campaignIncidentView(c,k).title),node('small','',responseScheduleLabel(k,c.day)));row.dataset.timing=responseTiming(k);row.disabled=compact&&!!c.activeContractId;body.append(row);}
    if(compact&&c.activeContractId)body.append(node('p','campaign-note','Finish the committed assignment before reviewing another response.'));
    if(actions.standDown){
-    const advance=button('ADVANCE ONE DAY',actions.standDown,'campaign-primary');advance.disabled=!!c.activeContractId;body.append(advance);
-    body.append(node('p','campaign-note','Preparation is free in campaign time. Deploying or advancing the calendar uses one day. Expiring emergency and urgent cases reduce standing.'));
+    if(compact){const due=calendar.expiring.map(k=>campaignIncidentView(c,k).title);body.append(node('p','campaign-note',due.length?'Advancing closes: '+due.join('; ')+'. Urgent and emergency closures may reduce standing.':'No current assignment expires when you advance.'));const eligible=c.operators.filter(o=>projectOperatorCondition(o).deployableDays===1);if(eligible.length)body.append(node('p','campaign-note','Expected back on deployable duty: '+eligible.map(o=>o.callsign).join(', ')));const scheduled=calendar.deferred.filter(k=>k.deferredUntil===c.day+1&&k.deadline>c.day);if(scheduled.length)body.append(node('p','campaign-note','Scheduled to become actionable: '+scheduled.map(k=>campaignIncidentView(c,k).title).join('; ')));}
+    const advance=button(compact?'Advance to day '+(c.day+1):'ADVANCE ONE DAY',actions.standDown,'campaign-primary');advance.disabled=!!c.activeContractId;body.append(advance);
+    body.append(node('p','campaign-note',compact?'Preparation does not advance time.':'Preparation is free in campaign time. Deploying or advancing the calendar uses one day. Expiring emergency and urgent cases reduce standing.'));
    }
    if(calendar.history.length){const records=node('details','campaign-calendar-records');records.append(node('summary','','RECENT SCHEDULING DECISIONS'));
     for(const event of calendar.history)records.append(node('p','campaign-note','DAY '+event.day+' · '+event.kind.toUpperCase()+' · '+event.title+(event.standingDelta?' · '+event.standingDelta+' STANDING':'')));
@@ -33,7 +35,7 @@ export function createDutyCalendar(c:CampaignState,actions:HeadquartersDetailAct
  };
  let route:ReturnType<typeof focusCampaignDetail>;
  const close=()=>route?.close();
- if(compact)route=focusCampaignDetail(time,'Schedule & responses','page',populate);else populate(time);
+ if(compact)route=focusCampaignDetail(time,'Duty schedule','sheet',populate);else populate(time);
  return time;
 }
 

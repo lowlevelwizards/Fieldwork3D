@@ -26,5 +26,5 @@ export function showFieldworkActionFeedback(message:string){
    if(version===serial)closing.hidden=true;
    timer=null;
   },160);
- },1600);
+ },Math.min(4500,Math.max(1800,message.length*34)));
 }

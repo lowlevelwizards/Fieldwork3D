@@ -63,9 +63,7 @@ export function createCareerHeadquarters(c:CampaignState,actions:HeadquartersAct
   if(options.childElementCount)primary.append(options);
   if(p.lead)links.append(row(p.leadTitle!,leadText,review(p.lead),'contracts'));
  }else if(p.action==='assignment'&&p.lead){
-  heading(p.timing==='immediate'?'Emergency response':p.timing==='urgent'?'Time-sensitive response':p.lead.deadline<=c.day+1?'Response window closing':'Suggested assignment',p.leadTitle!,leadText);
-  if(p.timing==='immediate'||p.lead.deadline<=c.day)primary.dataset.state='attention';
-  action('Review assignment',review(p.lead));
+  if(p.timing==='immediate'||p.timing==='urgent'||p.lead.deadline<=c.day){heading(p.timing==='immediate'?'Emergency response':'Time-sensitive response',p.leadTitle!,leadText);primary.dataset.state='attention';action('Review assignment',review(p.lead));}else{heading('On duty',p.operations.cases.length+' assignment'+(p.operations.cases.length===1?'':'s')+' available',p.lead.deadline===c.day+1?'A response window closes tomorrow.':undefined);action('Review assignments',actions.cases);}
  }else if(p.action==='calendar'){
   heading('Scheduled responses','On standby',p.calendar.deferred.length+' scheduled for later duty days');
   action('Review duty calendar',openCalendar);
@@ -78,21 +76,19 @@ export function createCareerHeadquarters(c:CampaignState,actions:HeadquartersAct
   team.dataset.state=readiness;links.append(team);
  }
  // Other opportunities are compact, separate from the current decision.
- if(p.operations.cases.length&&p.action!=='resume')links.append(row('All assignments · '+p.operations.cases.length,'Browse available and scheduled cases',actions.cases,'contracts'));
+ if(p.operations.cases.length&&p.action!=='resume'&&(p.action!=='assignment'||p.timing==='immediate'||p.timing==='urgent'||(p.lead?.deadline??Infinity)<=c.day))links.append(row('All assignments · '+p.operations.cases.length,'Browse available and scheduled cases',actions.cases,'contracts'));
  if(p.supplyAlerts.length){
   const supply=row('Supply needs attention',p.supplyAlerts.map(x=>x.id==='ammo'?'Low ammunition':'No medical reserve').join(' · '),actions.supply,'logistics');
   supply.dataset.state='attention';links.append(supply);
  }
  if(p.returned&&!p.accepted){
   links.append(createOperationReturn(c,p.returned,p.operations.cases,actions,true));
-  const nextLink=p.returned.linked.find(x=>x.id!==p.lead?.id);
-  const job=nextLink&&p.operations.cases.find(k=>k.id===nextLink.id);
-  if(job&&nextLink)links.append(row(nextLink.title,'Related response · Due day '+nextLink.deadline,review(job),'contracts'));
+
  }
  const progress=node('section','campaign-cp-progress cxr-hq-progress');
  progress.setAttribute('aria-label','Department career progression');
- const line=node('div','cxr-hq-progress-heading');line.append(node('h2','',p.progress.chapter.label),node('span','',p.progress.successful+' successful operation'+(p.progress.successful===1?'':'s')));progress.append(line);
- if(c.dispatchAuthorizations){const a=projectAuthorizations(c.dispatchAuthorizations,c.dispatchDepartment!.standing);progress.append(node('strong','',a.tier));if(a.next){const meter=node('progress','campaign-cp-meter');meter.max=a.cost;meter.value=Math.min(a.credit,a.cost);meter.setAttribute('aria-label','Progress toward '+a.next.label);progress.append(meter,node('small','cxr-hq-next-unlock','NEXT AUTHORIZATION · '+a.next.label));}else progress.append(node('small','','All capabilities authorized'));}
+ const line=node('div','cxr-hq-progress-heading');line.append(node('h2','',p.progress.chapter.label),node('span','',p.progress.successful+' successful operation'+(p.progress.successful===1?'':'s')));if(!c.dispatchAuthorizations)progress.append(line);
+ if(c.dispatchAuthorizations){const a=projectAuthorizations(c.dispatchAuthorizations,c.dispatchDepartment!.standing);progress.append(node('strong','','Department development'));if(a.next){const meter=node('progress','campaign-cp-meter');meter.max=a.cost;meter.value=Math.min(a.credit,a.cost);meter.setAttribute('aria-label','Progress toward '+a.next.label);progress.append(meter,node('small','cxr-hq-next-unlock','NEXT AUTHORIZATION · '+a.next.label));}else progress.append(node('small','','All capabilities authorized'));}
  else if(p.chapterGoal!==null&&p.chapterSpan!==null){
   const meter=node('progress','campaign-cp-meter');meter.max=p.chapterSpan;meter.value=p.chapterValue;
   meter.setAttribute('aria-label','Progress toward '+p.progress.next!.label);
