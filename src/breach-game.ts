@@ -1,3 +1,4 @@
+import {canEquipDroppedPrimary} from './breach-firearm-transfer.ts';
 import {hasIssuedPrimary} from './equipment-loadouts.ts';
 import {applyCloseContact,closeContactAvailable,SUSPECT_PUSH_RANGE} from './breach-close-contact.ts';
 import {DEPLOYMENT_SLOTS,MAX_DEPLOYMENT_SIZE} from './breach-deployment-slots.ts';
@@ -208,6 +209,7 @@ export type TeamActor=Operator & {
   retentionTransition?:import('./breach-weapon-retention-transition.ts').RetentionTransitionState;
   /** Stable physical item IDs; legacy/generated actors use deterministic slot fallback. */
   primaryFirearmId?:string|null;
+  primaryFirearmOriginId?:string|null;
   secondaryFirearmId?:string|null;
   groundedPrimaryId?:number|null;
   retentionHolstering?:boolean;
@@ -944,9 +946,10 @@ export function planSearchSuspect(s:Session,id:string,targetId:string):boolean{
  return queued;
 }
 /** D15.4: only an actual identified, reachable, loose firearm can be secured. */
-export function planSecureDroppedFirearm(s:Session,id:string,weaponId:number):boolean{
+export function planSecureDroppedFirearm(s:Session,id:string,weaponId:number,intent:'secure'|'equip'='secure'):boolean{
  const a=party(s,id),item=s.droppedFirearms.find(w=>w.id===weaponId);
  if(!a||!item||!canEdit(s)||a.health<=0||item.status!=='loose')return false;
+ if(intent==='equip'&&!canEquipDroppedPrimary(a,item))return false;
  // One actor may have only one pending interaction with this exact firearm.
  // Other actors can still contest it; GO remains the custody authority.
  if(a.plan.some(n=>n.interaction==='secure-firearm'&&n.objectId==='weapon:'+item.id))return false;
@@ -961,9 +964,9 @@ export function planSecureDroppedFirearm(s:Session,id:string,weaponId:number):bo
      sweptBodyClear(from,item.p,s.doors,1.5,sessionWorldGeometry(s))
  }).allowed)return false;
  const queued=addNode(s,id,'interact',from,{
-   objectId:'weapon:'+item.id,interaction:'secure-firearm'
+   objectId:'weapon:'+item.id,interaction:'secure-firearm',...(intent==='equip'?{firearmIntent:intent}:{})
  });
- if(queued)notify(s,item.temporaryPlacement&&item.ownerId===a.id?'RETRIEVE PRIMARY QUEUED — EXECUTES ON GO':'SECURE FIREARM QUEUED — EXECUTES ON GO');
+ if(queued)notify(s,intent==='equip'?'PICK UP WEAPON QUEUED — EXECUTES ON GO':item.temporaryPlacement&&item.ownerId===a.id?'RETRIEVE PRIMARY QUEUED — EXECUTES ON GO':'SECURE FIREARM QUEUED — EXECUTES ON GO');
  return queued;
 }
 export function planMove(s:Session,id:string,p:Pt,strafe=false){
