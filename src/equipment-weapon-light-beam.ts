@@ -75,11 +75,11 @@ export function lightBeamBlockers(walls:readonly Segment[],doors:readonly Door[]
 }
 /** Constant sample count enables reuse of a single BufferGeometry per light. */
 export function lightBeamFootprint(from:Pt,yaw:number,
- blockers:readonly Segment[],range=LIGHT_BEAM_RANGE,halfAngle=LIGHT_BEAM_HALF_ANGLE):Pt[]{
+ blockers:readonly Segment[],range=LIGHT_BEAM_RANGE,halfAngle=LIGHT_BEAM_HALF_ANGLE,samples=LIGHT_BEAM_SAMPLES):Pt[]{
  const out:Pt[]=[{x:from.x,y:from.y}];
- for(let i=0;i<LIGHT_BEAM_SAMPLES;i++){
+ for(let i=0;i<samples;i++){
   const angle=yaw-halfAngle+
-   i*2*halfAngle/(LIGHT_BEAM_SAMPLES-1);
+   i*2*halfAngle/(samples-1);
   const distance=lightRayDistance(from,angle,range,blockers);
   out.push({x:from.x+Math.cos(angle)*distance,
    y:from.y+Math.sin(angle)*distance});

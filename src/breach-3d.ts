@@ -132,7 +132,7 @@ import {handlingIntentForMovement,teammateAheadProjectedOffset,sameStackDoor}
   from './breach-handling-context.ts';
 import {resolveWeaponAssembly} from './equipment-weapon-assemblies.ts';
 import {visibleLightEmitting,infraredLightEmitting} from './equipment-weapon-light-operations.ts';
-import {lightBeamBlockers,lightBeamFootprint,operatorLightBeam,LIGHT_BEAM_SAMPLES,OPERATOR_LIGHT_TINT}
+import {lightBeamBlockers,lightBeamFootprint,operatorLightBeam,OPERATOR_LIGHT_TINT}
  from './equipment-weapon-light-beam.ts';
 import {type Site,type Room,type WideOpening} from './breach-site.ts';
 import {packPrimaryMagazineMass} from './operator-backpack-motion.ts';
@@ -2101,12 +2101,12 @@ export class TacticalScene3D{
     // Flash belongs to the firearm, not an independent actor-root guess.
     flash.position.set(19.5,0,0);flash.visible=false;weapon.add(flash);
     // One fixed-size buffer per soldier. Only filled when muzzle/door state moves.
-    const beamPositions=new Float32Array((LIGHT_BEAM_SAMPLES-1)*9);
+    const beamPositions=new Float32Array((11-1)*9);
     const beamGeometry=new THREE.BufferGeometry();
     beamGeometry.setAttribute('position',
       new THREE.BufferAttribute(beamPositions,3).setUsage(THREE.DynamicDrawUsage));
     const beamColors=new Float32Array(beamPositions.length);
-    for(let i=0;i<LIGHT_BEAM_SAMPLES-1;i++)beamColors.set([1,1,1,0,0,0,0,0,0],i*9);
+    for(let i=0;i<11-1;i++)beamColors.set([1,1,1,0,0,0,0,0,0],i*9);
     beamGeometry.setAttribute('color',new THREE.BufferAttribute(beamColors,3));
     const beamMaterial=new THREE.MeshBasicMaterial({
       color:0xd8e8dc,vertexColors:true,transparent:true,opacity:.15,depthWrite:false,
@@ -3077,10 +3077,10 @@ export class TacticalScene3D{
        if(!prev||prev.kind!==beam.kind||Math.hypot(prev.x-bx,prev.y-by)>.7||
           Math.abs(Math.atan2(Math.sin(prev.yaw-angle),Math.cos(prev.yaw-angle)))>.025||
           prev.tick!==tick){
-        const polygon=lightBeamFootprint({x:bx,y:by},angle,this.beamBlockers,beam.range,beam.halfAngle);
+        const polygon=lightBeamFootprint({x:bx,y:by},angle,this.beamBlockers,beam.range,beam.halfAngle,11);
         const positions=object.beam.geometry.getAttribute('position') as THREE.BufferAttribute;
         const values=positions.array as Float32Array;
-        for(let i=0;i<LIGHT_BEAM_SAMPLES-1;i++){
+        for(let i=0;i<11-1;i++){
          const a=polygon[0],p=polygon[i+1],q=polygon[i+2],n=i*9;
          values[n]=a.x;values[n+1]=.38;values[n+2]=a.y;
          values[n+3]=p.x;values[n+4]=.38;values[n+5]=p.y;
