@@ -18,6 +18,7 @@ const paletteDistance=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
 import {canRelocateCover} from '../breach-movable-cover.ts';
 import {nearestBashableWindow} from '../breach-window-bash.ts';
 import {currentControlState,plannedPowerControlState,powerControlLabel} from '../equipment-site-power-controls.ts';
+import {visibleTacticalPerson} from './tactical-person-status.ts';
 import {interactionTargets,type InteractionTarget} from './interaction-targets.ts';
 import {coverTargetToken} from '../worldgen/site-object-identity.ts';
 import {nearbyElectricalDevices,visibleElectricalDevices,electricalDeviceState,type ElectricalDevice} from './electrical-presentation.ts';
@@ -277,8 +278,9 @@ export function createTacticalPaletteController(config:{
       const suffix=condition==='UNINJURED'?'':' · '+condition;
       const person=personFocusId?state.civilians.find(c=>c.id===personFocusId):undefined;
       const subject=personFocusId?state.operators.find(o=>o.id===personFocusId):undefined;
-      const visiblePerson=person&&(liveVisibility(state,person.p)||liveBodyVisible(state,person.p)||!!person.following);
-      const visibleSubject=subject&&(subject.side==='blue'||liveVisibility(state,subject.p)||liveBodyVisible(state,subject.p));
+      const disclosed=personFocusId?visibleTacticalPerson(state,personFocusId):null;
+       const visiblePerson=person&&disclosed===person;
+      const visibleSubject=subject&&disclosed===subject;
       const clinical=visibleSubject&&subject?casualtyCondition(subject.health,subject.injuryStage,subject.medical,subject.deathAt):null;
       const custody=visiblePerson&&person?[person.restrained?'RESTRAINED':'',person.orderedDown&&person.state==='compliant'?'COOPERATIVE':'',person.carriedById?'IN TRANSPORT':person.following?'FOLLOWING':person.directedMovement?(person.directedMovement.kind==='evacuate'?'EVACUATING':'APPROACHING'):person.orderedDown?'HOLDING':person.restrained?'':person.state==='compliant'?'COOPERATIVE':person.state.toUpperCase()].filter(Boolean).join(' · '):visibleSubject&&subject?[subject.restrained?'RESTRAINED':subject.surrendered?'SURRENDERED':'',subject.carriedById?'IN TRANSPORT':subject.escortLeaderId?'FOLLOWING':''].filter(Boolean).join(' · '):'';
       const medical=visiblePerson&&person?(person.deathAt!=null?'DECEASED':person.health<=0&&person.medical&&bleedingRate(person.medical)>0?'CRITICAL':person.medical&&bleedingRate(person.medical)>0?'BLEEDING':person.health<=0?'INCAPACITATED':person.injuryStage>0?'WOUNDED':''):
@@ -349,7 +351,7 @@ export function createTacticalPaletteController(config:{
       const personToggle=buckets.primary.querySelector<HTMLButtonElement>('.context-person-toggle')!;
       personToggle.hidden=!personFocusId&&!objectScoped&&!personActions.length;
       personToggle.textContent=personFocusId||objectScoped?'CLOSE':personExpanded?'MEDICAL · CLOSE':'MEDICAL';
-      personToggle.setAttribute('aria-label',personFocusId||objectScoped?'Close interaction':personExpanded?'Close person actions':'Medical actions');
+      personToggle.setAttribute('aria-label',personFocusId||objectScoped?'Close interaction':personExpanded?'Close medical actions':'Medical actions');
       personToggle.setAttribute('aria-expanded',String(personExpanded));
       buckets.person.hidden=!personExpanded||!personActions.length;
       buckets.routine.hidden=!routine.length;

@@ -62,6 +62,6 @@ test('tactical palette looks up windows and patients at selected waypoint',()=>{
  assert.match(palette,/medicalChoices:treatmentCandidates/);
   assert.match(palette,/c\.health<=0&&!c\.carriedById&&liveBodyVisible\(state,c\.p\)/);
   const commands=readFileSync(new URL('../src/breach-tactical-context-command.ts',import.meta.url),'utf8');
-  assert.match(commands,/planNearbyInteraction\(state,selected,\s*nearby\.open\?'close-window':'open-window',node\?\.id\)/);
+  assert.match(commands,/planNearbyInteraction\(state,selected,\s*nearby\.open\?'close-window':'open-window',node\?\.id,undefined,input\.objectFocusId\?\?undefined\)/);
   assert.match(commands,/planMedicalTreatment\(state,selected,patient\.id,node\?\.id\)/);
 });

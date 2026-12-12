@@ -5,9 +5,6 @@ import {doorCenter,type Pt} from './breach-core.ts';
 
 import {type Session,type TeamActor,team,enemies,isSeen,lastKnown,
  plannedWindowRoute,plannedFlashTrajectory} from './breach-game.ts';
-import {controlPosition,POWER_CONTROL_REACH} from './equipment-site-power-controls.ts';
-import {visibleElectricalDevices,electricalDeviceState} from './ui/electrical-presentation.ts';
-import {powerContactStandpoint} from './breach-environment-contact.ts';
 import type {TacticalScene3D} from './breach-3d.ts';
 import {plannedAimHandle} from './breach-plan.ts';
 import {activeWatchTarget} from './ui/active-watch-marker.ts';
@@ -357,22 +354,7 @@ export function createBreach2DProjectedOverlays(config:{
     draw.beginPath();draw.arc(p.x,p.y,chosen?10:6,0,Math.PI*2);draw.stroke();
     draw.restore();
   }
-  // Match the physical switch height, not a floor-space guess. The icon
-  // is informational; the existing power command still owns interaction.
-  if(!replaying&&state.site&&state.sitePower){
-    const at=selectedPlanNode()?.p??active?.plan.at(-1)?.p??active?.p;
-    for(const control of visibleElectricalDevices(state)){
-      if(!state.site.electricalLayout&&control.kind!=='switch')continue;
-      const p=worldToScreen(control.p,control.height);
-      const near=!!active&&active.health>0&&!!at&&controlPosition(at,control.p)<=POWER_CONTROL_REACH&&!!powerContactStandpoint(state,active,at,control.controls[0]);
-      const on=electricalDeviceState(control,state);
-      draw.save();draw.globalAlpha=near?.85:.40;
-      draw.fillStyle='#182c2b';draw.strokeStyle=on==='mixed'?'#d2ad70':on==='on'?'#e9d6a9':'#9dbeb7';
-      draw.lineWidth=1.2;draw.beginPath();if(control.kind==='breaker'){draw.fillRect(p.x-7,p.y-7,14,14);draw.strokeRect(p.x-7,p.y-7,14,14);}else{draw.arc(p.x,p.y,6,0,Math.PI*2);draw.fill();draw.stroke();}
-      draw.beginPath();draw.arc(p.x,p.y,2.6,-Math.PI*.28,Math.PI*1.28);draw.stroke();
-      draw.beginPath();draw.moveTo(p.x,p.y-3.7);draw.lineTo(p.x,p.y-.6);draw.stroke();draw.restore();
-    }
-  }
+  // Live electrical interaction dots share the main picking/marker projection.
   const draft=draftRouteNeighbors();
   if(draft){
     const p=worldToScreen(draft.prior,8);

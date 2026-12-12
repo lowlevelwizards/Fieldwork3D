@@ -8,7 +8,7 @@ import {windowCanBash} from '../breach-window-bash.ts';
 import {normalizeWindowCovering} from '../breach-window-coverings.ts';
 import {visibleElectricalDevices} from './electrical-presentation.ts';
 export type InteractionTarget={kind:'person'|'object'|'electrical';id:string;p:Pt;height:number;label:string;radius:number};
-export function interactionTargets(s:Session,selected:string):InteractionTarget[]{
+export function interactionTargets(s:Session,selected:string,peopleOnly=false):InteractionTarget[]{
  const actor=s.operators.find(a=>a.id===selected&&a.side==='blue'&&a.health>0);
  if(!actor)return [];
  const result:InteractionTarget[]=[];
@@ -22,9 +22,10 @@ export function interactionTargets(s:Session,selected:string):InteractionTarget[
   add('person',a.id,a.p,a.health>0?24:4,a.side==='red'?'SUSPECT':a.name);
  for(const c of s.civilians)if(presentCivilian(s,c,false,null))
   add('person',c.id,c.p,c.health>0?18:4,'CIVILIAN');
+ if(peopleOnly)return result;
  const nearby=(p:Pt)=>Math.hypot(p.x-actor.p.x,p.y-actor.p.y)<=185;
  for(const w of s.windows)if(nearby(w)&&liveVisibility(s,w)&&
-  (w.operable&&!w.shattered||windowCanBash(w)||!!normalizeWindowCovering(w)?.integrity))
+  (w.operable&&!w.shattered||windowCanBash(w)||(normalizeWindowCovering(w)?.integrity??0)>0))
   add('object','window:'+w.id,w,Math.max(14,w.sillHeight??14)+5,'WINDOW');
  for(let i=0;i<s.coverState.length;i++){
   const o=s.coverState[i];if(nearby(o)&&s.intel.cover.has(i)&&canRelocateCover(o)&&liveVisibility(s,o))

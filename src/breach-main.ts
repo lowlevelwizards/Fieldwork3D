@@ -1011,10 +1011,10 @@ function render(dt=0):void{
  if(!replaying&&!photoMode?.active&&!photoMode?.replayClean){
   if(personFocusId&&!visibleTacticalPerson(state,personFocusId)){personFocusId=null;paletteController.invalidate();}
   drawTacticalPersonStatus(draw,state,worldToScreen,viewMode==='plan2d',dpr,personFocusId,selected);
-  const targets=interactionTargets(state,selected);
+  const targets=interactionTargets(state,selected,state.phase!=='planning');
   if(objectFocusId&&!targets.some(t=>t.kind==='object'&&t.id===objectFocusId)){objectFocusId=null;paletteController.invalidate();}
   if(powerFocusId&&!targets.some(t=>t.kind==='electrical'&&t.id===powerFocusId)){powerFocusId=null;paletteController.invalidate();}
-  paintInteractionTargets(draw,state.phase==='planning'?targets:targets.filter(t=>t.kind==='person'),worldToScreen,viewMode==='plan2d',dpr,personFocusId??objectFocusId??powerFocusId);
+  paintInteractionTargets(draw,targets,worldToScreen,viewMode==='plan2d',dpr,personFocusId??objectFocusId??powerFocusId);
  }
  // A successful actual frame confirms more than the presence of the HUD.
  document.documentElement.dataset.fieldworkFirstSceneFrame='1';

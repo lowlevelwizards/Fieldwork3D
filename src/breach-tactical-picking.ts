@@ -43,8 +43,7 @@ export function pickTacticalTarget(input:TacticalPickInput):TacticalPick|null{
     if(!presentCivilian(state,c,false,null))continue;
     people.push({kind:'person',personId:c.id,distancePx:distance(worldToScreen(c.p,viewMode==='plan2d'?0:c.health>0?18:4),screen),corePx:touch?20:pen?17:14});
   }
-  for(const t of interactionTargets(state,selected)){
-    if(state.phase!=='planning'&&t.kind!=='person')continue;
+  for(const t of interactionTargets(state,selected,state.phase!=='planning')){
     const p=interactionMarkerPoint(t,worldToScreen,viewMode==='plan2d');
     people.push({kind:t.kind,personId:t.kind==='person'?t.id:undefined,electricalId:t.kind==='electrical'?t.id:undefined,objectId:t.kind==='object'?t.id:undefined,
       distancePx:distance(p,screen),corePx:touch?15:pen?12:9,interactionDot:true});

@@ -249,6 +249,7 @@ const aliases:Record<string,string>={
   "ctxDelete": "deletePoint",
   "ctxPush": "push",
   "ctxPushSelected": "push",
+  "ctxPersonUnavailable": "inspect",
   "ctxWindow": "windowOpen",
   "ctxBreakGlass": "windowBreak",
   "ctxWindowOpen": "windowOpen",
