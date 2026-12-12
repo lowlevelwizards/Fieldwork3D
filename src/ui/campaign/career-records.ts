@@ -1,3 +1,4 @@
+import {conductLabel} from '../../dispatch-operational-assessment.ts';
 import type {CampaignState,CampaignReport} from '../../campaign-state.ts';
 import {recoveredEvidenceSummary} from '../../breach-optional-intel.ts';
 import {uiNode as node,uiButton as button} from '../dom-elements.ts';
@@ -37,7 +38,8 @@ export function createOperationRecord(c:CampaignState,r:CampaignReport,a:{replay
   else if(p.delivered!==null)consequences.append(node('p','campaign-note','No physical stock delivered.'));
   root.append(consequences);
  }
- if(report.recoveredEvidence?.length)root.append(node('p','campaign-note','Recovered evidence · '+recoveredEvidenceSummary(report.recoveredEvidence)));
+ if(report.dispatchConduct){const conduct=node('section','cxr-record-closeout');conduct.append(node('h3','','Operational conduct · '+report.dispatchConduct.score+'/100'));for(const f of report.dispatchConduct.factors)conduct.append(node('p','campaign-note',conductLabel(f.id)+' · '+(f.score===null?'Not assessed':f.score+'/100')+' · '+f.detail));root.append(conduct);}
+  if(report.recoveredEvidence?.length)root.append(node('p','campaign-note','Recovered evidence · '+recoveredEvidenceSummary(report.recoveredEvidence)));
  if(p.closeout){
   const detail=node('details','cxr-record-closeout');detail.dataset.campaignDetail='operation:'+report.id;detail.append(node('summary','','Reported lead & documented outcome'));
   const closeout=p.closeout;

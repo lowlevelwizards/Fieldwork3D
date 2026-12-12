@@ -114,7 +114,7 @@ export function debrief(s:Session){
     s.phase==='won'&&s.captureSecured?captureVitals:
     s.captureSecured?'secured-not-extracted':
     captureVitals==='unverified'?'unverified':'not-secured';
-  const allCivilians=[...s.civilians,...(s.extractedCivilians??[])];
+  const allCivilians=[...new Map([...s.civilians,...(s.extractedCivilians??[])].map(c=>[c.id,c])).values()];
   const rescuePerson=allCivilians.find(c=>c.rescueTarget);
   const rescueStatus=!rescuePerson?'none':
     s.mission!=='done'?'not-extracted':
@@ -202,7 +202,8 @@ export function debrief(s:Session){
     deceasedCasualties:casualtyCare.deceased,
     evacuatedCasualties:evacuated,
     shots,hits,civilianInjured,civilianDown,rescueStatus,
-    civilianContact,rescueDisposition,
+    civilianContact,rescueDisposition,civilianTotal:allCivilians.length,
+    civilianProtected:allCivilians.filter(c=>c.health>0&&(c.state==='compliant'||c.state==='escorted'||c.restrained===true||s.extractedCivilians?.some(x=>x.id===c.id))).length,
     civilianDeceased:allCivilians.filter(c=>c.deathAt!=null).length,
     civilianExtracted:s.extractedCivilians?.length??0,
     personnelCustody:{

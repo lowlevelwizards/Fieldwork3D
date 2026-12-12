@@ -1,3 +1,4 @@
+import {assessDispatchConduct,validConductEvidence,validConductReceipt,type ConductEvidence,type ConductReceipt} from './dispatch-operational-assessment.ts';
 import {CAREER_CASE_BANDS,careerCaseBandForSuccess} from './dispatch-career-case-band.ts';
 import {careerOfferBand,shapeIndependentCareerOffer,withCareerCaseBand} from './dispatch-career-case-policy.ts';
 import {careerEquipmentAllowed,careerFieldAllowed,validCareerEquipmentInventory} from './dispatch-career-equipment.ts';
@@ -181,6 +182,8 @@ export type CampaignReport={
  dispatchForce?:DispatchForceHistoryV1;
  /** D11: Dispatch-only standing and operating-support receipt. */
  dispatchCareer?:DispatchCareerReceiptV1;
+ dispatchConductEvidence?:ConductEvidence;
+ dispatchConduct?:ConductReceipt;
  dispatchProgression?:DispatchProgressionReceipt;
  dispatchGrants?:CareerGrant[];
  stabilizedIds?:string[];criticalIds?:string[];evacuatedIds?:string[];
@@ -475,6 +478,8 @@ export function readCampaign(raw:string|null):CampaignState|null{
    if(report.recoveredEvidence!==undefined&&(!Array.isArray(report.recoveredEvidence)||
     report.recoveredEvidence.length>7||!report.recoveredEvidence.every(validRecoveredIntelReceipt)||
     new Set(report.recoveredEvidence.map(i=>i.id)).size!==report.recoveredEvidence.length))return null;
+   if(report.dispatchConductEvidence!==undefined&&(parsedRules?.template!=='dispatch'||!validConductEvidence(report.dispatchConductEvidence)))return null;
+   if(report.dispatchConduct!==undefined&&(parsedRules?.template!=='dispatch'||!validConductEvidence(report.dispatchConductEvidence)||!validConductReceipt(report.dispatchConduct)))return null;
    if(report.dispatchCareer!==undefined&&
      (parsedRules?.template!=='dispatch'||
       !validDispatchCareerReceipt(report.dispatchCareer)))return null;
@@ -633,8 +638,9 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
  const gained=r.outcome==='success'?contract.reward:0;
  // Dispatch service settlement is pure and opt-in. Unreviewed historical
  // evidence never becomes a fictitious clean-force finding.
+ const conduct=c.rules?.template==='dispatch'?assessDispatchConduct(r,contract):null;
  const departmentCycle=c.rules?.template==='dispatch'?
-  advanceDispatchDepartment(c.dispatchDepartment,r):null;
+  advanceDispatchDepartment(c.dispatchDepartment,r,c.dispatchCareerProfile?conduct?.requestedDelta:undefined):null;
  const progression=departmentCycle&&dispatchCareerProgress(c)?dispatchProgressionReceipt(c.dispatchDepartment!.successful,departmentCycle.state.successful):undefined;
  const participants=new Set(r.participatingIds);
  const casualties=new Set(r.casualties);
@@ -932,7 +938,8 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   return recordWeaponRounds(w,actual,c.day,r.id);
  });
  const recoveredStock=settleRecoveredPrimaryStock(c,r,serials);
- const persistedReport={...r};delete persistedReport.dispatchGrants;delete persistedReport.narrativeSnapshot;
+ const persistedReport={...r};delete persistedReport.dispatchGrants;delete persistedReport.narrativeSnapshot;delete persistedReport.dispatchConduct;
+ if(!conduct)delete persistedReport.dispatchConductEvidence;
  if(r.recoveredPrimaries)persistedReport.recoveredPrimaries=recoveredStock.accepted;
  if(c.rules?.template==='dispatch'){
   const narrativeSnapshot=snapshotDispatchNarrative(contract);
@@ -954,6 +961,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   activeContractId:null,
   history:[...c.history,{...persistedReport,gains:gainedSkills,
    ...(departmentCycle?{dispatchCareer:departmentCycle.receipt}:{}),
+   ...(conduct?{dispatchConduct:conduct}:{}),
    ...(progression?{dispatchProgression:progression}:{})}].slice(-200),
   journal:[...c.journal,...r.events,...careerEvents].slice(-1000),
   appliedResults:[...c.appliedResults,r.id].slice(-500),

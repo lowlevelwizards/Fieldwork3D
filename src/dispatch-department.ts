@@ -68,7 +68,8 @@ export function dispatchStandingTier(standing:number):string{
 }
 export function advanceDispatchDepartment(
  previous:DispatchDepartmentV1|undefined,
- report:Pick<CampaignReport,'outcome'|'grade'|'objective'|'casualties'|'dispatchForce'>
+ report:Pick<CampaignReport,'outcome'|'grade'|'objective'|'casualties'|'dispatchForce'>,
+ conductDelta?:number
 ):{state:DispatchDepartmentV1;receipt:DispatchCareerReceiptV1}{
  const before=previous??initialDispatchDepartment();
  const success=report.outcome==='success';
@@ -87,7 +88,7 @@ export function advanceDispatchDepartment(
   Math.min(3,new Set(report.casualties).size)*2-
   Math.min(22,documentedInjuries*7+documentedDown*15+nearMisses*2)+
   (success&&report.objective&&reviewed&&!hadHarm&&!nearMisses?1:0);
- const standing=bounded(before.standing+requestedDelta,0,100);
+ const standing=bounded(before.standing+(typeof conductDelta==='number'&&Number.isInteger(conductDelta)?bounded(conductDelta,-32,9):requestedDelta),0,100);
  // Existing contract reward remains unchanged; these are modest,
  // fully bounded post-operation *operating support* credits.
  const gradeSupport=success&&report.objective?

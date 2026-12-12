@@ -2,6 +2,7 @@
  * Scores and mission outcomes come from debrief(Session), never inferred from
  * partial replay film or prose. Recorded pacing is clearly observational.
  */
+import {conductLabel} from '../dispatch-operational-assessment.ts';
 import type {debrief,Session} from '../breach-game.ts';
 import type {CampaignState} from '../campaign-state.ts';
 import type {DispatchIncidentContext} from '../dispatch-incident-context.ts';
@@ -58,6 +59,15 @@ export function renderStructuredMissionDetails(input:{
    ['EVACUATED CASUALTIES',String(stats.operationOutcome.evacuatedCasualtyIds.length)],
    ['LEFT BEHIND',String(stats.operationOutcome.leftBehindOperatorIds.length)]
  ]));
+ const settled=campaignMode==='mission'&&campaign&&!campaign.activeContractId?campaign.history.at(-1):undefined;
+ if(settled?.dispatchConduct&&incident?.contractId===settled.contractId){
+  const a=settled.dispatchConduct;
+  root.append(section('DEPARTMENT CONDUCT REVIEW',[
+   ['ASSESSMENT',String(a.score)+'/100 · '+(a.seriousHarm?'Serious documented harm':'Operational review')],
+   ['STANDING CHANGE',settled.dispatchCareer?String(settled.dispatchCareer.standingDelta):'Not recorded'],
+   ...a.factors.map(f=>[conductLabel(f.id), (f.score===null?'Not assessed':String(f.score)+'/100')+' · '+f.detail] as [string,string])
+  ]));
+ }
  if(stats.interventionCounts){
   const counts=stats.interventionCounts;
   root.append(section('INTERVENTIONS & RECOVERY',[
