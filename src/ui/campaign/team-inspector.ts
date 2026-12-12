@@ -27,14 +27,14 @@ export function createCareerOperatorInspector(c:CampaignState,p:CampaignOperator
  copy.append(status,node('small','',slot>=0?'Deployment slot '+(slot+1):'Department reserve'));
  if(condition.duty==='unavailable'&&condition.deployableDays!==null)copy.append(node('small','','Eligible in '+condition.deployableDays+' day'+(condition.deployableDays===1?'':'s')));
  const studio=button('Edit appearance',()=>h.openStudio(p.id),'cxr-team-appearance');studio.disabled=team.locked;
- studio.setAttribute('aria-label','Edit '+p.callsign+' appearance in Operator Studio');copy.append(studio);
+ studio.setAttribute('aria-label','Edit '+p.callsign+' appearance in Operator Studio');
  identity.append(operatorPortrait(c,p,true),copy);card.append(identity);
  function loadout(){
   const pane=node('div','campaign-inspector-loadout');
   pane.append(createCampaignQuickKit(c,p,{...h,paintAssets:a.paint,initialOptionsSection:a.kitSections.get(p.id),onOptionsSection:id=>a.kitSections.set(p.id,id)}));
   const actions=node('div','campaign-person-actions cxr-team-actions');
   const full=button('Open Operator Studio',()=>a.openLoadout(p.id));full.disabled=team.locked;full.setAttribute('aria-label','Open '+p.callsign+' loadout');
-  actions.append(full);pane.append(actions);return pane;
+  actions.append(full,studio);pane.append(actions);return pane;
  }
  function personnel(){
   const pane=node('div','campaign-inspector-personnel');
