@@ -15,7 +15,7 @@ export function createCareerTeam(c:CampaignState,a:{
  const head=node('div','cxr-team-heading');
  head.append(node('h2','','Deployment team'),node('span','',c.squadIds.length+'/'+p.capacity+' assigned'));
  deployment.append(head,node('p','campaign-note',p.ready+' / '+c.squadIds.length+' deployable'+(p.restricted?' · '+p.restricted+' restricted':'')));
- const picker=createCareerAssignmentPicker(c,a.handlers);
+ const picker=createCareerAssignmentPicker(c,a.handlers,()=>{route.open=true;});
  const tiles=node('div','campaign-assignment-slots campaign-uxr-squad-grid cxr-team-tiles');
  tiles.dataset.count=String(c.squadIds.length);
  tiles.style.setProperty('--cxr-team-columns',String(Math.max(1,Math.min(4,c.squadIds.length))));
@@ -53,7 +53,7 @@ export function createCareerTeam(c:CampaignState,a:{
  deployment.append(tiles);
  if(c.squadIds.length<p.capacity&&!p.locked)deployment.append(button('+ Add operator',()=>picker.open(c.squadIds.length),'cxr-team-add'));
  if(p.locked)deployment.append(node('small','campaign-note','Assignments locked during deployment.'));
- const route=createCareerRosterRoute(c,a.handlers,select,a.paint);
+ const route=createCareerRosterRoute(c,a.handlers,id=>{select(id);inspector.scrollIntoView({block:'start',behavior:'instant'});},a.paint);
  const management=node('div','cxr-team-management');management.append(route);
  if(p.active.some(o=>o.recoveryDays>0)&&a.handlers.standDown){
   const advance=button('Advance one duty day',a.handlers.standDown,'cxr-team-text-action');advance.disabled=p.locked;management.append(advance);
