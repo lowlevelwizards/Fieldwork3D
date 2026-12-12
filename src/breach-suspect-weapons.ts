@@ -12,6 +12,8 @@ export type DroppedFirearm={
  id:number;ownerId:string;p:Pt;heading:number;at:number;
  /** Stable physical identity, independent of the current interaction handle. */
  physicalId?:string;
+ /** Original mission issuer survives a change in physical custodian. */
+ originOwnerId?:string;
  weapon:TeamActor['weapon'];weaponConfiguration?:TeamActor['weaponConfiguration'];
  loadedRounds:number;reserveRounds:number;magazineId:string;
  secondaryWeapon?:GlockAppearanceId;
