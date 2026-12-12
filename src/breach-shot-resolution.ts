@@ -1,3 +1,4 @@
+import {firearmIdentity} from './breach-firearm-identity.ts';
 import {roomAwareLighting} from './equipment-room-daylight.ts';
 import {nightVisionLightingLevel,lowLightDispersion} from './equipment-sight-lighting.ts';
 import {nvgOperational} from './equipment-night-vision.ts';
@@ -220,6 +221,14 @@ export function createShotResolver(ports:ShotResolverPorts){
   if(d(a.p,muzzleReach.end)+.7<d(a.p,muzzlePoint)){
     a.aim=Math.min(a.aim,.82);return;
   }
+  const loadedBefore=secondaryWeapon?pistol!.loadedRounds:a.magazine;
+  const ignitionEvidence={
+    primaryPlatform:a.weapon,physicalId:firearmIdentity(a,secondaryWeapon?'secondary':'primary'),
+    receiver:a.weaponConfiguration?.build?.parts.receiver,family:a.weaponConfiguration?.build?.family,
+    suppressed:!secondaryWeapon&&a.weaponConfiguration?.slots.muzzle==='muzzle-suppressor',
+    posture:a.posture,moving,velocity:a.velocity,turning:a.turning,stability:a.stability,
+    suppression:a.suppression,injuryStage:a.injuryStage,recoil:a.recoil,range,loadedBefore,loadedAfter:loadedBefore-1
+  };
   a.weaponYaw=yaw; // renderer sees exactly the outgoing shot orientation
   a.fireCd=weapon.interval*(a.side==='red'?1.30:1);
   if(secondaryWeapon){
@@ -333,7 +342,7 @@ export function createShotResolver(ports:ShotResolverPorts){
     weapon:secondaryWeapon??a.weapon,secondaryWeapon,
     targetId:civilianHit?.actor.id??target.id,
     start:muzzlePoint,end,age:0,hit:hit||!!civilianHit,side:a.side,
-    shotYaw:yaw,mode,spread:cone,
+    shotYaw:yaw,mode,spread:cone,ignitionEvidence,
     muzzleHeight:muzzle.y,firedAt:s.seconds,impactHeight,
     hitRegion:civilianHit?'torso':hit&&!shield.stopped?region:undefined,
     // Evidence-only shadow observation of the ALREADY resolved hit.
