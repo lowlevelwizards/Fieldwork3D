@@ -1,3 +1,4 @@
+import {retainDispatchNarrative} from './briefing/dispatch-narrative.ts';
 import {CAREER_CASE_BANDS,type CareerCaseBand} from './dispatch-career-case-band.ts';
 import {careerOfferBand,withCareerCaseBand} from './dispatch-career-case-policy.ts';
 import {canDeployPersonnel} from './campaign-personnel-readiness.ts';
@@ -107,9 +108,9 @@ function materialize(base:Contract,templateId:TemplateId,rootId:string,nodeId:No
  const dispatchCase={version:1 as const,incidentId:spec.incidentId,archetype:spec.archetype,
   ...(nodeId==='opening'&&base.dispatchCase?.hostileLimit===2?{hostileLimit:2 as const}:{})};
  if(!validDispatchCase(dispatchCase,spec.kind))throw Error('Incompatible authored investigation node');
- return withCareerCaseBand({...base,id:caseId(rootId,nodeId),kind:spec.kind,scale:spec.scale,risk:spec.risk,
+ return retainDispatchNarrative(withCareerCaseBand({...base,narrative:undefined,id:caseId(rootId,nodeId),kind:spec.kind,scale:spec.scale,risk:spec.risk,
   title:TEMPLATES[templateId].label,description:descriptions[spec.kind],dispatchCase,graph,
-  ...(sources.length?{followUpOf:sources[0].contractId}:{})},band);
+  ...(sources.length?{followUpOf:sources[0].contractId}:{})},band));
 }
 /** All day-one choices are compact. The player cannot bypass size by choosing another case. */
 export function graphOpeningOffers(c:CampaignState,legacy=false):CampaignState{
