@@ -94,10 +94,12 @@ function retrieveGun(s:Session,a:TeamActor,w:DroppedFirearm):boolean{
  if(w.secondaryWeapon){
   if(!w.secondaryEquipment?.weapon||
      w.secondaryEquipment.weapon!==w.secondaryWeapon)return false;
+  a.secondaryFirearmId=w.physicalId??a.secondaryFirearmId;
   a.equipment={...a.equipment!,secondary:structuredClone(w.secondaryEquipment)};
   a.secondarySwitch={active:'secondary',desired:'secondary',fraction:1};
   a.suspectRearmedSecondary=true;
  }else{
+  a.primaryFirearmId=w.physicalId??a.primaryFirearmId;
   a.weapon=w.weapon;
   a.weaponConfiguration=w.weaponConfiguration?
    structuredClone(w.weaponConfiguration):undefined;

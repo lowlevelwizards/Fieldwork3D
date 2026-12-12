@@ -1,6 +1,7 @@
 /** D15.2 physically released firearm; not the render-only droppedGun
  * group and not an ejected magazine. Its identity survives a later pickup.
  */
+import {firearmIdentity} from './breach-firearm-identity.ts';
 import type {Pt} from './breach-core.ts';
 import type {Session,TeamActor} from './breach-game.ts';
 import type {GlockAppearanceId} from './weapons/geometry/glock-family-silhouettes.ts';
@@ -9,11 +10,17 @@ import {sessionWorldGeometry} from './breach-world-context.ts';
 import {sweptBodyClear} from './breach-navigation.ts';
 export type DroppedFirearm={
  id:number;ownerId:string;p:Pt;heading:number;at:number;
+ /** Stable physical identity, independent of the current interaction handle. */
+ physicalId?:string;
+ /** Original mission issuer survives a change in physical custodian. */
+ originOwnerId?:string;
  weapon:TeamActor['weapon'];weaponConfiguration?:TeamActor['weaponConfiguration'];
  loadedRounds:number;reserveRounds:number;magazineId:string;
  secondaryWeapon?:GlockAppearanceId;
  /** Actual issued pistol+magazines, no fabricated kit on retrieval. */
  secondaryEquipment?:SecondaryEquipment;
+ /** New placement keeps spares with the carrier, not the weapon. */
+ reserveWithCarrier?:true;
  /** Temporary friendly ground placement is not evidence until secured. */
  temporaryPlacement?:boolean;
  /** An authored drop stays on the ground until explicitly recovered. */
@@ -50,9 +57,10 @@ export function releaseDownedSuspectWeapons(s:Session,a:TeamActor):void{
  if(a.side!=='red'||a.health>0||a.downedAt==null||a.downWeaponsReleased)return;
  a.downWeaponsReleased=true;
  const released=s.droppedFirearms.filter(w=>w.ownerId===a.id&&w.status!=='retrieved');
- if(!released.some(w=>!w.secondaryWeapon)){
+ const previouslyReleased=s.droppedFirearms.find(w=>w.id===a.releasedWeaponId&&!w.secondaryWeapon);
+ if(!previouslyReleased&&!released.some(w=>!w.secondaryWeapon)){
   const item:DroppedFirearm={
-   id:s.nextEffectId++,ownerId:a.id,p:droppedWeaponPosition(s,a),
+   id:s.nextEffectId++,ownerId:a.id,physicalId:firearmIdentity(a,'primary'),p:droppedWeaponPosition(s,a),
    heading:a.heading,at:s.seconds,weapon:a.weapon,
    weaponConfiguration:a.weaponConfiguration?structuredClone(a.weaponConfiguration):undefined,
    loadedRounds:a.magazine,reserveRounds:a.reserve,magazineId:a.insertedMagazineId,
@@ -63,9 +71,9 @@ export function releaseDownedSuspectWeapons(s:Session,a:TeamActor):void{
  const pistol=a.equipment?.secondary;
  if(pistol?.weapon){
   s.droppedFirearms.push({
-   id:s.nextEffectId++,ownerId:a.id,p:{...a.p},heading:a.heading,
+   id:s.nextEffectId++,ownerId:a.id,physicalId:firearmIdentity(a,'secondary'),p:{...a.p},heading:a.heading,
    at:s.seconds,weapon:a.weapon,loadedRounds:pistol.loadedRounds,reserveRounds:0,
-   magazineId:'secondary:'+a.id,secondaryWeapon:pistol.weapon,
+   magazineId:pistol.loadedMagazineId??'secondary:'+a.id,secondaryWeapon:pistol.weapon,
    secondaryEquipment:structuredClone(pistol),status:'loose'
   });
   a.equipment={...a.equipment!,secondary:undefined};
@@ -77,12 +85,12 @@ export function releaseSuspectHeldFirearm(s:Session,a:TeamActor):DroppedFirearm{
    (a.secondarySwitch.fraction??0)>=.5&&!!a.equipment?.secondary?.weapon;
  const secondary=a.equipment?.secondary;
  const item:DroppedFirearm={
-  id:s.nextEffectId++,ownerId:a.id,p:droppedWeaponPosition(s,a),heading:a.heading,at:s.seconds,
+  id:s.nextEffectId++,ownerId:a.id,physicalId:firearmIdentity(a,pistol?'secondary':'primary'),p:droppedWeaponPosition(s,a),heading:a.heading,at:s.seconds,
   weapon:a.weapon,weaponConfiguration:a.weaponConfiguration?
     structuredClone(a.weaponConfiguration):undefined,
   loadedRounds:pistol?(secondary?.loadedRounds??0):a.magazine,
   reserveRounds:pistol?0:a.reserve,
-  magazineId:pistol?'secondary:'+a.id:a.insertedMagazineId,
+  magazineId:pistol?(secondary?.loadedMagazineId??'secondary:'+a.id):a.insertedMagazineId,
   ...(pistol&&secondary?.weapon?{
    secondaryWeapon:secondary.weapon,
    secondaryEquipment:structuredClone(secondary)}:{}),

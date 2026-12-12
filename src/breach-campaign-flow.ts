@@ -1,4 +1,5 @@
 import {deliberatePrimarySettlement} from './breach-grounded-primary.ts';
+import {allowsCapturedPrimaryStock,captureRecoveredPrimaries} from './equipment-recovered-primary-stock.ts';
 import {calendarProjection,deferResponse,recallResponse,transferResponse,reopenResponse,responseTiming} from './dispatch-response-calendar.ts';
 import {enableCampaignGearEconomy,buyCampaignGearStock} from './campaign-gear-economy.ts';
 import {readinessFromDisclosedEnvironment} from './equipment-readiness.ts';
@@ -118,9 +119,22 @@ function recordCompletedOperation(){
    for(const a of members){
     const serialId=tacticalSlotOperator(currentCampaign,a.id)?.weaponSerialId;
     const receipt=deliberatePrimarySettlement(state,a,recoveredIds);
-    if(serialId&&receipt)primaryReceipts[careerId(a.id)]={serialId,...receipt};
+    if(!serialId)continue;
+    if(!a.primaryFirearmId||a.primaryFirearmId===serialId){
+     if(receipt)primaryReceipts[careerId(a.id)]={serialId,...receipt};
+     continue;
+    }
+    // The original body may now be in another slot or on the ground. Never
+    // settle the replacement's magazine against the original serial.
+    const holder=members.find(other=>other.primaryFirearmId===serialId&&other.groundedPrimaryId==null);
+    const world=state.droppedFirearms.find(w=>w.physicalId===serialId&&w.status!=='retrieved');
+    const returned=!!holder&&recoveredIds.has(holder.id)||!!world&&(world.status==='secured'&&!!world.securedById&&recoveredIds.has(world.securedById)||state.handoverCompleted===true&&(state.handoverUnresolvedThreats??0)===0);
+    primaryReceipts[careerId(a.id)]={serialId,disposition:returned?'returned':'lost',rounds:returned?(holder?.magazine??world?.loadedRounds??0):0,
+     ...(recoveredIds.has(a.id)&&a.reserve>0?{carriedRounds:a.reserve}:{})};
    }
+   const captured=allowsCapturedPrimaryStock(currentCampaign)?captureRecoveredPrimaries(state,recoveredIds,careerId):[];
    const result:CampaignReport={
+    ...(captured.length?{recoveredPrimaries:captured}:{}),
     ...(Object.keys(primaryReceipts).length?{primaryReceipts}:{}),
     id:'operation-'+currentCampaign.activeContractId,contractId:currentCampaign.activeContractId,
     day:currentCampaign.day,outcome:state.phase==='won'?'success':'failure',
