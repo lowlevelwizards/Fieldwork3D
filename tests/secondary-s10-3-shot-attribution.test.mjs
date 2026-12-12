@@ -73,3 +73,19 @@ test('WH7 legacy explicit committed platform takes priority over later equipment
  assert.equal(shot.familyAtFire,undefined);
  assert.equal(shot.nominalCaliberAtFire,undefined);
 });
+
+test('WH D after-action projection exposes detached historical game state only when recorded',()=>{
+ const s=newSession(),a=team(s)[0];
+ const event={id:1001,recordedAt:4.5,shooterId:a.id,targetId:null,weapon:'carbine',
+  start:{x:100,y:120},end:{x:180,y:120},age:0,hit:false,side:'blue',
+  healthBefore:4,healthAfter:4,down:false};
+ assert.equal(viewShot(event).ignitionEvidence,undefined);
+ const ignitionEvidence={primaryPlatform:'carbine',physicalId:'mission:test:primary',
+  suppressed:false,posture:'crouch',moving:false,velocity:0,turning:0,stability:.8,
+  suppression:0,injuryStage:0,recoil:0,range:100,loadedBefore:8,loadedAfter:7};
+ const historical=viewShot({...event,ignitionEvidence});
+ assert.deepEqual(historical.ignitionEvidence,ignitionEvidence);
+ assert.ok(Object.isFrozen(historical.ignitionEvidence));
+ ignitionEvidence.loadedBefore=99;
+ assert.equal(historical.ignitionEvidence.loadedBefore,8);
+});
