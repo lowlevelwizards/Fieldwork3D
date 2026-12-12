@@ -17,6 +17,8 @@ export type DroppedFirearm={
  secondaryWeapon?:GlockAppearanceId;
  /** Actual issued pistol+magazines, no fabricated kit on retrieval. */
  secondaryEquipment?:SecondaryEquipment;
+ /** New placement keeps spares with the carrier, not the weapon. */
+ reserveWithCarrier?:true;
  /** Temporary friendly ground placement is not evidence until secured. */
  temporaryPlacement?:boolean;
  /** An authored drop stays on the ground until explicitly recovered. */
@@ -68,7 +70,7 @@ export function releaseDownedSuspectWeapons(s:Session,a:TeamActor):void{
   s.droppedFirearms.push({
    id:s.nextEffectId++,ownerId:a.id,physicalId:firearmIdentity(a,'secondary'),p:{...a.p},heading:a.heading,
    at:s.seconds,weapon:a.weapon,loadedRounds:pistol.loadedRounds,reserveRounds:0,
-   magazineId:'secondary:'+a.id,secondaryWeapon:pistol.weapon,
+   magazineId:pistol.loadedMagazineId??'secondary:'+a.id,secondaryWeapon:pistol.weapon,
    secondaryEquipment:structuredClone(pistol),status:'loose'
   });
   a.equipment={...a.equipment!,secondary:undefined};
@@ -85,7 +87,7 @@ export function releaseSuspectHeldFirearm(s:Session,a:TeamActor):DroppedFirearm{
     structuredClone(a.weaponConfiguration):undefined,
   loadedRounds:pistol?(secondary?.loadedRounds??0):a.magazine,
   reserveRounds:pistol?0:a.reserve,
-  magazineId:pistol?'secondary:'+a.id:a.insertedMagazineId,
+  magazineId:pistol?(secondary?.loadedMagazineId??'secondary:'+a.id):a.insertedMagazineId,
   ...(pistol&&secondary?.weapon?{
    secondaryWeapon:secondary.weapon,
    secondaryEquipment:structuredClone(secondary)}:{}),
