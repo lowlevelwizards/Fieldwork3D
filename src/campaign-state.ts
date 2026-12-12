@@ -88,6 +88,7 @@ import {resolveMountedAccessoryLayout}
  from './weapons/geometry/mounted-accessory-layout.ts';
 import {quoteAttachmentTransfer}
  from './equipment-weapon-transactions.ts';
+import {settleRecoveredPrimaryStock,type RecoveredPrimaryReceipt} from './equipment-recovered-primary-stock.ts';
 import {MAX_OWNED_WEAPONS,recordWeaponRounds,serviceSerializedWeapon,newSerializedWeapon,type SerializedWeapon} from './equipment-weapon-identity.ts';
 import {reconcileCampaignWeaponOwnership,synchronizeIssuedCatalogBodies,catalogOwnedStock,nextCatalogWeaponSerial,projectCatalogInventory} from './equipment-weapon-ownership.ts';
 import {readSecondaryEquipment,secondaryRoundTotal,type SecondaryEquipment} from './secondary-equipment.ts';
@@ -183,6 +184,8 @@ export type CampaignReport={
  shieldRemaining?:Record<string,ShieldIssue|null>;
  /** Exact deliberate ground-placement receipts; absent on older reports. */
  primaryReceipts?:Record<string,{serialId:string;disposition:'returned'|'lost';rounds:number;carriedRounds?:number}>;
+ /** Supported recovered bodies, settled once under explicit mode rules. */
+ recoveredPrimaries?:RecoveredPrimaryReceipt[];
  /** F3: actual remaining physical non-HQ consumables, by career operator ID.
   * Absent on legacy reports; ignored on duplicate applied operation IDs. */
  fieldRemaining?:Record<string,FieldInventory>;
@@ -915,7 +918,9 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   const actual=r.performance?.find(p=>p.id===owner.id)?.shots??0;
   return recordWeaponRounds(w,actual,c.day,r.id);
  });
+ const recoveredStock=settleRecoveredPrimaryStock(c,r,serials);
  const persistedReport={...r};delete persistedReport.dispatchGrants;
+ if(r.recoveredPrimaries)persistedReport.recoveredPrimaries=recoveredStock.accepted;
  const settled:CampaignState={...calendar,day,
   // Primary mission rewards retain their established contract; additional
   // recovered evidence is awarded even after an organized withdrawal.
@@ -927,8 +932,8 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   funds:c.funds+gained+(departmentCycle?.receipt.operatingSupport??0),
   operators:settledOperators,regionalPressure:pressure,
    serviceLinks:advanceServiceLinks(campaignServiceLinks(c),r,c.operators.map(o=>o.id),rescuedId),
-  inventory:{...c.inventory,attachments:returnedPrimaryAttachments,serializedWeapons:serials,...(recoveredShields?{shields:recoveredShields}:{})},
-  supplies:{...c.supplies,ammo:c.supplies.ammo+returnedPrimaryAmmo,flash:Math.max(0,(c.supplies.flash??4)-clampFlashUse(r.flashUsed))},
+  inventory:{...c.inventory,attachments:returnedPrimaryAttachments,serializedWeapons:serials?[...serials,...recoveredStock.additions]:serials,...(recoveredShields?{shields:recoveredShields}:{})},
+  supplies:{...c.supplies,ammo:c.supplies.ammo+returnedPrimaryAmmo+recoveredStock.rounds,flash:Math.max(0,(c.supplies.flash??4)-clampFlashUse(r.flashUsed))},
   activeContractId:null,
   history:[...c.history,{...persistedReport,gains:gainedSkills,
    ...(departmentCycle?{dispatchCareer:departmentCycle.receipt}:{}),
@@ -937,7 +942,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   appliedResults:[...c.appliedResults,r.id].slice(-500),
   contracts:refreshDispatchInvestigations({...calendar,operators:settledOperators},createContracts(c.seed,day,contracts,pressure,
     c.rules?.template==='dispatch',{...calendar,operators:settledOperators}),day)};
- return restoreDispatchReadiness(applyCareerMilestoneGrants(r.primaryReceipts?projectCatalogInventory(settled):settled,progression));
+ return restoreDispatchReadiness(applyCareerMilestoneGrants(r.primaryReceipts||recoveredStock.additions.length?projectCatalogInventory(settled):settled,progression));
 }
 
 /** Department covers standard issue and workshop service; no changes to
