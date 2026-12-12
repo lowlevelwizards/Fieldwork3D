@@ -61,7 +61,7 @@ try{
    assert.equal(await rosterRoute.locator('.campaign-focused-body').evaluate(el=>el.childElementCount),0);
    await rosterRoute.locator(':scope > summary').click();
    await rosterRoute.locator('dialog[open]').waitFor();
-   assert.equal(await rosterRoute.locator('.cxr-team-roster-member').count(),2);
+   assert.equal(await rosterRoute.locator('.cxr-team-roster-member').count(),0,'Assigned people are shown only on the field team');
    await rosterRoute.getByRole('button',{name:'BACK',exact:true}).click();
    await rosterRoute.locator('dialog').waitFor({state:'hidden'});
    const firstOperator=await page.locator('.campaign-person').getAttribute('data-operator-id');
@@ -241,6 +241,14 @@ try{
    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('fieldwork3d.dispatch-campaign.v1')).squadIds.length===1);
    const reduced=await page.evaluate(()=>JSON.parse(localStorage.getItem('fieldwork3d.dispatch-campaign.v1')));
    assert.deepEqual(reduced.operators,bought.operators);assert.equal(reduced.funds,bought.funds);
+   await page.getByRole('button',{name:'+ Add operator',exact:true}).click();
+   await assignment.waitFor();
+   assert.equal(await assignment.locator('.cxr-team-recruitment').count(),0,'Assignment must not mount another recruitment panel');
+   await assignment.getByRole('button',{name:'Review recruitment',exact:true}).click();
+   await rosterRoute.locator('dialog[open]').waitFor();
+   assert.equal(await rosterRoute.locator('.cxr-team-roster-member').count(),1,'Returned operator appears once in reserves');
+   await rosterRoute.getByRole('button',{name:'BACK',exact:true}).click();
+   await rosterRoute.locator('dialog').waitFor({state:'hidden'});
    await page.getByRole('button',{name:'+ Add operator',exact:true}).click();
    await assignment.waitFor();
    await assignment.locator('button.campaign-uxr-picker-choice:not(:disabled)').first().click();
