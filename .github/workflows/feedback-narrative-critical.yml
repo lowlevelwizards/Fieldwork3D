@@ -9,6 +9,7 @@ on:
       - 'tests/dispatch-narrative-foundation.test.mjs'
       - 'tests/dispatch-story-identity.test.mjs'
       - 'tests/dispatch-response-stakes.test.mjs'
+      - 'tests/dispatch-continuity.test.mjs'
       - 'src/equipment-operation-environment.ts'
       - '.github/workflows/feedback-narrative-critical.yml'
   workflow_dispatch:
@@ -28,4 +29,4 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
-      - run: node --experimental-strip-types --test tests/dispatch-narrative-foundation.test.mjs tests/dispatch-d8-incidents.test.mjs tests/dispatch-d14c-briefing-wording-parity.test.mjs tests/briefing-composer.test.mjs tests/dispatch-story-identity.test.mjs tests/dispatch-response-stakes.test.mjs tests/od-e-response-calendar.test.mjs tests/cp-release-d-mission-escalation.test.mjs tests/cxr-cases.test.mjs tests/sight-cost-overlay-p10.test.mjs
+      - run: node --experimental-strip-types --test tests/dispatch-narrative-foundation.test.mjs tests/dispatch-d8-incidents.test.mjs tests/dispatch-d14c-briefing-wording-parity.test.mjs tests/briefing-composer.test.mjs tests/dispatch-story-identity.test.mjs tests/dispatch-response-stakes.test.mjs tests/od-e-response-calendar.test.mjs tests/cp-release-d-mission-escalation.test.mjs tests/cxr-cases.test.mjs tests/sight-cost-overlay-p10.test.mjs tests/dispatch-continuity.test.mjs
