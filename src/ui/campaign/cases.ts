@@ -10,7 +10,7 @@ import {createDutyCalendar,type HeadquartersDetailActions} from './headquarters-
 
 export type CareerCaseActions=Pick<HeadquartersDetailActions,'review'|'standDown'> & {
  resume:()=>void;team:()=>void;supply:()=>void;reopen?:(id:string)=>void;
- record:(id:string)=>void;filter:string;onFilter:(value:string)=>void;
+ record:(id:string)=>void;
  selected:string|null;
 };
 /** Secondary archives can grow over a long career. Construct only the next

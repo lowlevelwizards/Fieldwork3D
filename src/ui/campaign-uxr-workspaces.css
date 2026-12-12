@@ -1619,3 +1619,7 @@
 .cxr-briefing .cxr-briefing-commit{grid-column:1/-1;text-align:center;color:var(--cx-muted);font-size:11px}
 .cxr-briefing .cxr-briefing-deadline{font-size:12px;margin:0}
 @media(max-width:480px){.cxr-briefing .campaign-preflight-roster{grid-template-columns:repeat(min(var(--ab-team-columns,2),2),minmax(0,1fr))}}
+
+.cxr-briefing .cxr-opening-readiness .campaign-preflight-fix-actions{grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.cxr-briefing .cxr-opening-readiness select{display:block;min-height:44px;max-width:100%;margin-top:4px;background:var(--fw-panel);color:var(--cx-heading);border:1px solid var(--cx-line);border-radius:5px;padding:6px}
+.cxr-briefing .cxr-opening-readiness>.campaign-note{margin:5px 0}

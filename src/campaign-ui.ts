@@ -191,7 +191,6 @@ export class CampaignScreen{
  private selectedProcurementPreset='';
  private readonly armoryCatalogState:CatalogViewState={filter:'available',query:'',category:'all',page:0,selected:''};
  private careerWorkspace='progression';
- private caseFilter='all';
  private selectedRecordId:string|null=null;
  private readonly operationRecordState:OperationRecordState={selected:null,filter:'all',query:'',page:0};
  private lastPresentedReturn:string|null=null;
@@ -199,6 +198,7 @@ export class CampaignScreen{
  private preparationContractId:string|null=null;
  private preparationCampaignId:string|null=null;
  private preparationReturnLabel='RETURN TO CONTRACTS';
+ private briefingDraft:{campaignId:string;contractId:string;opening:OpeningReadinessSelection;scroll:number;postureOpen:boolean;intelOpen:boolean}|null=null;
  private refreshBriefing:{campaignId:string;contractId:string;returnLabel:string}|null=null;
  private closeCareerBriefing:(()=>void)|null=null;
  private readonly equipmentWorkspace=createEquipmentWorkspace();
@@ -546,7 +546,7 @@ export class CampaignScreen{
   if(!sameCampaign){
    this.displayedCampaignId=c.id;this.homeTab='overview';
    this.workspaceScroll.clear();this.operatorSections.clear();this.kitOptionSections.clear();
-   Object.assign(this.armoryCatalogState,{filter:'available',query:'',category:'all',page:0,selected:''});this.careerWorkspace='progression';this.caseFilter='all';
+   Object.assign(this.armoryCatalogState,{filter:'available',query:'',category:'all',page:0,selected:''});this.careerWorkspace='progression';this.briefingDraft=null;
    this.selectedSquadOperatorId=null;this.selectedCaseId=null;
    Object.assign(this.operationRecordState,{selected:null,filter:'all',query:'',page:0});
    this.selectedSupplyIndex=0;this.selectedRecordId=null;this.selectedProcurementPreset='';
@@ -633,7 +633,7 @@ export class CampaignScreen{
    node('span','campaign-credits',c.funds+' CR'));
   if(isDispatchPilot(c))
    resources.append(node('span','campaign-standing',
-    'STANDING '+(c.dispatchDepartment?.standing??50)+'/100'));
+    c.dispatchCareerProfile?'STANDING · '+dispatchDepartmentView(c).standingTier:'STANDING '+(c.dispatchDepartment?.standing??50)+'/100'));
   top.append(title,resources,campaignMenuNav);
   if(priorTop){
    // Preserve the menu control and shell identity; update only changed status text.
@@ -1355,7 +1355,7 @@ export class CampaignScreen{
    review:job=>{this.selectedCaseId=job.id;this.reviewContract(job,c);},standDown:this.handlers.standDown,
    resume:this.handlers.resumeContract,team:()=>activateTab('personnel'),supply:()=>activateTab('logistics'),reopen:this.handlers.reopenResponse,
    record:openCareerRecord,
-   filter:this.caseFilter,onFilter:value=>{this.caseFilter=value;},selected:this.selectedCaseId
+   selected:this.selectedCaseId
   });
   const jobs=node('section','campaign-section');
   jobs.append(node('h2','',isDispatchPilot(c)?'OPEN ASSIGNMENTS':'AVAILABLE CONTRACTS'));
@@ -1818,7 +1818,7 @@ export class CampaignScreen{
    const department=node('details','campaign-department-identity');
    department.dataset.campaignDetail='department-profile';
    department.append(node('summary','campaign-department-summary',
-    'DEPARTMENT PROFILE · '+identity.standing+'/100 · '+identity.standingTier));
+    'DEPARTMENT PROFILE · '+(c.dispatchCareerProfile?identity.standingTier:identity.standing+'/100 · '+identity.standingTier)));
    department.append(node('div','campaign-department-eyebrow',
     'DISPATCH · '+identity.organization.toUpperCase()),
     node('h3','',identity.unit),
@@ -1827,7 +1827,7 @@ export class CampaignScreen{
      identity.scope+' · '+identity.access));
    const service=node('div','campaign-department-facts');
    for(const [label,value] of [
-    ['STANDING',identity.standing+' / 100 · '+identity.standingTier],
+    ['STANDING',c.dispatchCareerProfile?identity.standingTier:identity.standing+' / 100 · '+identity.standingTier],
     ['RESPONSES',String(identity.responses)],
     ['PROCUREMENT',identity.economy]
    ] as const){
@@ -1839,7 +1839,7 @@ export class CampaignScreen{
    const progress=node('div','campaign-department-chapter');
    progress.append(node('strong','',identity.chapterLabel),
     node('p','campaign-note',identity.chapterDetail));
-   if(identity.chapterGoal!==null){
+   if(c.dispatchAuthorizations){progress.append(node('small','campaign-note','Personnel capacity follows earned authorizations. See Career for your next capability.'));}else if(identity.chapterGoal!==null){
     const meter=node('progress','');
     meter.max=identity.chapterGoal;meter.value=identity.chapterProgress;
     meter.setAttribute('aria-label',c.dispatchCareerProfile?'Successful operations toward next department chapter':'Completed responses toward the 2015 chapter');
@@ -2001,6 +2001,7 @@ export class CampaignScreen{
   };
   const pending=this.preparationContractId?c.contracts.find(k=>k.id===this.preparationContractId&&k.status==='available'&&!responseIsQueued(k)&&k.deadline>=c.day):undefined;
   if(!pending){this.preparationContractId=null;this.preparationCampaignId=null;}
+  if(this.briefingDraft&&(this.briefingDraft.campaignId!==c.id||c.activeContractId||!c.contracts.some(k=>k.id===this.briefingDraft!.contractId&&k.status==='available'&&!responseIsQueued(k)&&k.deadline>=c.day)))this.briefingDraft=null;
   const registry=createCampaignWorkspaceRegistry(grid,{overview:buildOverview,personnel:buildPersonnel,contracts:buildCases,logistics:buildLogistics,chronicle:buildCareer},(section,id)=>{
    if(pending&&this.preparationContractId===pending.id&&(id==='personnel'||id==='logistics'||c.dispatchCareerProfile&&id==='contracts')){
      const returnBanner=node('div','campaign-preparation-return');
@@ -2012,12 +2013,11 @@ export class CampaignScreen{
        this.selectedCaseId=pending.id;
        this.homeTab=returnLabel==='RETURN TO HQ'?'overview':'contracts';
        this.home(c);
-       this.root.scrollTop=0;
        this.reviewContract(pending,c,returnLabel);
       },'campaign-primary');
      returnBanner.append(returnButton);
      if(c.dispatchCareerProfile){
-      const cancel=button('Cancel preparation',()=>{this.preparationContractId=null;this.preparationCampaignId=null;for(const banner of grid.querySelectorAll('.campaign-preparation-return'))banner.remove();},'cxr-prep-cancel');
+      const cancel=button('Cancel preparation',()=>{this.briefingDraft=null;this.preparationContractId=null;this.preparationCampaignId=null;for(const banner of grid.querySelectorAll('.campaign-preparation-return'))banner.remove();},'cxr-prep-cancel');
       returnBanner.append(cancel);
      }
      section.insertBefore(returnBanner,section.firstChild);
@@ -3424,6 +3424,8 @@ export class CampaignScreen{
   if(career&&campaign.activeContractId)return;
   if(career)this.closeCareerBriefing?.();
   if(career&&this.preparationContractId){this.preparationContractId=null;this.preparationCampaignId=null;for(const banner of this.root.querySelectorAll('.campaign-preparation-return'))banner.remove();}
+  const restored=career&&this.briefingDraft?.campaignId===campaign.id&&this.briefingDraft.contractId===contract.id?this.briefingDraft:null;
+  this.briefingDraft=null;
   const view=campaignIncidentView(campaign,contract);
   const dossier=dispatchCaseDossier(campaign,contract);
   const prior=document.activeElement instanceof HTMLElement?document.activeElement:null;
@@ -3512,7 +3514,7 @@ export class CampaignScreen{
     const facts=node('div','cxr-briefing-facts');
     facts.append(node('p','campaign-briefing-site',contract.region+' · '+(contract.dispatchCase?.archetype.replace(/-/g,' ')??'Site')+' · '+({small:'Compact',standard:'Standard',expanded:'Large'} as const)[contract.scale]));
     const terms=node('div','cxr-briefing-terms');const timing=node('strong','',window.deferred?'Scheduled day '+contract.deferredUntil:window.priority==='emergency'?'Emergency · today':window.days===0?'Due today':window.days===1?'Due tomorrow':window.days+' days left');timing.dataset.urgent=String(window.days<=1||window.priority==='urgent'||window.priority==='emergency');
-    terms.append(timing,node('span','',(['','Low','Moderate','High'][contract.risk]+' risk · '+incidentFundingLabel(campaign,contract))));facts.append(terms);panel.append(facts,primaryInfo);
+    terms.append(timing,node('span','',(['','Low','Moderate','High'][contract.risk]+' risk · '+incidentFundingLabel(campaign,contract))));facts.append(terms);if(!campaign.dispatchAuthorizations)facts.append(node('small','campaign-note','Legacy funding applies until the next reviewed response.'));panel.append(facts,primaryInfo);
    }else{
     if(contract.dispatchCase)panel.append(node('p','campaign-briefing-site',contract.dispatchCase.archetype.replace(/-/g,' ')+' · '+({small:'Compact site',standard:'Standard site',expanded:'Large site'} as const)[contract.scale]));
     panel.append(caseFacts,primaryInfo);
@@ -3524,7 +3526,7 @@ export class CampaignScreen{
   if(dispatch)extra.classList.add('campaign-inline-briefing-intel');
   if(career){
    const updateIntel=(action:()=>void)=>{
-    dismiss();this.refreshBriefing={campaignId:campaign.id,contractId:contract.id,returnLabel};action();
+    rememberDraft();dismiss();this.refreshBriefing={campaignId:campaign.id,contractId:contract.id,returnLabel};action();
     // A no-op must not leave a stale automatic route behind.
     if(this.refreshBriefing){this.refreshBriefing=null;this.reviewContract(contract,campaign,returnLabel);}
    };
@@ -3534,14 +3536,16 @@ export class CampaignScreen{
   if(!career)roster.append(node('h3','',dispatch?'RESPONSE TEAM · '+campaign.squadIds.length+'/'+campaignDeploymentCapacity(campaign):'ASSIGNED OPERATORS'));
   const assigned=campaign.squadIds.map(id=>campaign.operators.find(o=>o.id===id))
    .filter((o):o is NonNullable<typeof o>=>!!o);
-  const ammoReadiness=equipmentReadiness(assigned,undefined,undefined,this.handlers.carryMode).rows;
+  const equipmentSummary=equipmentReadiness(assigned,undefined,undefined,this.handlers.carryMode);
+  const ammoReadiness=equipmentSummary.rows;
   const emptyIssue=ammoReadiness.flatMap(row=>{
    const member=assigned.find(m=>m.id===row.id);
    if(!member||!row.ammo)return [];
    return (['primary','secondary'] as const).filter(key=>row.ammo![key].issued&&row.ammo![key].loaded+row.ammo![key].spare===0)
     .map(key=>member.callsign+' · '+key.toUpperCase());
   });
-  const opening:OpeningReadinessSelection={team:contract.openingReadiness?.team,operators:{...contract.openingReadiness?.operators}};
+  const savedOpening=restored?.opening??contract.openingReadiness;
+  const opening:OpeningReadinessSelection={team:savedOpening?.team,operators:Object.fromEntries(Object.entries(savedOpening?.operators??{}).filter(([id])=>assigned.some(a=>a.id===id)))};
   const recommended=recommendedOpeningReadiness(contract,dispatch,!!campaign.dispatchCareerProfile);
   const readySelect=(label:string,initial:OpeningReadiness|undefined,autoLabel:string,change:(mode:OpeningReadiness|undefined)=>void)=>{
    const row=node('label','campaign-note');
@@ -3606,8 +3610,9 @@ export class CampaignScreen{
   if(dispatch&&!campaign.activeContractId&&!career)panel.append(button('ADJUST TEAM · '+campaign.squadIds.length+'/'+campaignDeploymentCapacity(campaign),()=>fix('personnel'),'campaign-preflight-adjust-team'));
   if(dispatch&&!career)panel.append(node('p','campaign-note campaign-preflight-commit-note',
    'Accept to open on-site planning. Execution starts only when you press GO.'));
+  const rememberDraft=()=>{if(career)this.briefingDraft={campaignId:campaign.id,contractId:contract.id,opening:{team:opening.team,operators:{...opening.operators}},scroll:panel.querySelector<HTMLElement>('.campaign-preflight-body')?.scrollTop??0,postureOpen:starting.open,intelOpen:extra.open};};
   const fix=(tab:'personnel'|'logistics',operatorId?:string,edit=false)=>{
-   dismiss();
+   rememberDraft();dismiss();
    this.preparationContractId=contract.id;
    this.preparationCampaignId=campaign.id;
    this.preparationReturnLabel=returnLabel;
@@ -3623,7 +3628,7 @@ export class CampaignScreen{
   };
   if(dispatch){
    const prep=node('div','campaign-preflight-fix-actions');
-   if(career){const summary=node('div','cxr-briefing-kit');const issues=emptyIssue.length||ammoReadiness.some(r=>r.deploymentError);summary.append(node('strong','',issues?'Equipment needs review':'Equipment & supplies'),node('small','campaign-note',issues?'Check issued ammunition or carry layout':'Review issued kit and reserve supplies'),button('Review supplies',()=>fix('logistics')));panel.append(summary,starting);}
+   if(career){const summary=node('div','cxr-briefing-kit');const issues=emptyIssue.length||ammoReadiness.some(r=>r.deploymentError)||equipmentSummary.medical<assigned.length;const supplied=ammoReadiness.filter(r=>r.ammo&&[r.ammo.primary,r.ammo.secondary].some(w=>w.issued&&w.loaded+w.spare>0)).length;summary.append(node('strong','',issues?'Equipment needs review':'Equipment & supplies'),node('small','campaign-note',supplied+'/'+assigned.length+' with issued rounds · '+equipmentSummary.medical+'/'+assigned.length+' with medical supplies'+(ammoReadiness.some(r=>r.deploymentError)?' · Carry issue':'')),button('Review supplies',()=>fix('logistics')));panel.append(summary,starting);}
    else if(campaign.supplies.ammo>=60&&campaign.supplies.medical>0)
     prep.append(button('SUPPLY · '+campaign.supplies.ammo+' RDS / '+campaign.supplies.medical+' MED',()=>fix('logistics')));
    if(prep.childElementCount)panel.append(prep);
@@ -3637,7 +3642,7 @@ export class CampaignScreen{
     cautions.push(window.window+' · '+window.consequence+' '+window.preparation);
     if(window.days===0)cautions.push('Another completed operation or a duty-calendar advance closes this window.');
    }
-   if(nightConditions.mode!=='day'&&assigned.length&&!assigned.some(a=>operatorLightFitted({health:1,weaponLightOn:false,weaponConfiguration:a.weaponConfiguration,equipment:a.loadout})||nvgMounted({equipment:a.loadout,wardrobe:a.wardrobe})))cautions.push('Low-light response · no assigned operator has a fitted light or mounted night vision. Review equipment before accepting.');
+   if((nightConditions.mode!=='day'||nightConditions.power!=='supplied')&&assigned.length&&!assigned.some(a=>operatorLightFitted({health:1,weaponLightOn:false,weaponConfiguration:a.weaponConfiguration,equipment:a.loadout})||nvgMounted({equipment:a.loadout,wardrobe:a.wardrobe})))cautions.push('Low-light response · no assigned operator has a fitted light or mounted night vision. Review equipment before accepting.');
    if(contract.rescheduled)cautions.push('Reopened follow-up · previously recovered evidence remains valid; no new field outcome is presumed.');
    const competing=calendarProjection(campaign).expiring.filter(k=>k.id!==contract.id);
    if(competing.length)cautions.push(career?'Completing this response closes today’s other windows: '+competing.map(k=>campaignIncidentView(campaign,k).title+(responseTiming(k)!=='planned'?' (standing may decrease)':'')).join('; ')+'.':'Completing this operation advances the day. '+competing.length+' other response window(s) will close'+(competing.some(k=>responseTiming(k)!=='planned')?' · department standing may decrease.':'.'));
@@ -3653,6 +3658,7 @@ export class CampaignScreen{
   if(assigned.some(p=>!canDeployPersonnel(p,dispatch)))cautions.push('Assigned operator unavailable for field duty');
   if(!campaignSquadPresent(campaign))cautions.push(
    dispatch?'Assigned operators must be fit or cleared for restricted duty. Replace or remove unavailable personnel.':'Four ready operators required. Replace missing, retired or recovering personnel.');
+  if(career&&equipmentSummary.medical<assigned.length)cautions.push('Some assigned officers have no issued medical supplies.');
   if(campaign.supplies.ammo<60)cautions.push('Low ammunition stock for future resupply');
   if(campaign.supplies.medical===0)cautions.push('No spare medical kits in stock');
   if(cautions.length){
@@ -3665,17 +3671,17 @@ export class CampaignScreen{
      assigned.some(p=>personnelReadiness(p,dispatch)!=='fit');
    const needsSupply=campaign.supplies.ammo<60||campaign.supplies.medical===0||emptyIssue.length>0;
    if(needsSquad)repairActions.append(button('Review team',()=>fix('personnel')));
-   if(needsSupply&&(!career||emptyIssue.length>0))repairActions.append(button(emptyIssue.length?'REVIEW / ISSUE AMMUNITION':'CHECK LOGISTICS',()=>fix('logistics')));
+   if(needsSupply||career&&(equipmentSummary.medical<assigned.length||ammoReadiness.some(r=>r.deploymentError)))repairActions.append(button(emptyIssue.length?'REVIEW / ISSUE AMMUNITION':'CHECK LOGISTICS',()=>fix('logistics')));
    warnings.append(repairActions);
    // A warning must be seen before the full squad roster on a phone; retain
    // the existing squad details immediately afterwards for an informed choice.
    panel.insertBefore(warnings,career?roster.parentElement:roster);
   }
   const actions=node('div','campaign-preflight-actions');
-  const cancel=button(career?(returnLabel==='RETURN TO HQ'?'Back to HQ':'Back to Cases'):returnLabel,()=>dismiss());
+  const cancel=button(career?(returnLabel==='RETURN TO HQ'?'Back to HQ':'Back to Cases'):returnLabel,()=>{this.briefingDraft=null;dismiss();});
   const deploy=button(career?'Accept & Plan':'ACCEPT & DEPLOY',()=>{
    dismiss();
-   this.preparationContractId=null;this.preparationCampaignId=null;
+   this.briefingDraft=null;this.preparationContractId=null;this.preparationCampaignId=null;
    this.homeTab='overview';
    this.handlers.chooseContract(contract.id,opening);
   },'campaign-primary');
@@ -3714,7 +3720,7 @@ export class CampaignScreen{
   if(dispatch&&!campaign.activeContractId&&contract.status==='available'&&!responseIsQueued(contract)){
    const schedule=node('details','campaign-response-actions');schedule.append(node('summary','',career?'Manage response':'RESPONSE OPTIONS'));
    const controls=node('div','campaign-preflight-fix-actions');
-   if(responseIsDeferred(contract,campaign.day)&&this.handlers.recallResponse)controls.append(button('RECALL FOR TODAY',()=>{dismiss();if(career)this.refreshBriefing={campaignId:campaign.id,contractId:contract.id,returnLabel};this.handlers.recallResponse?.(contract.id);this.refreshBriefing=null;}));
+   if(responseIsDeferred(contract,campaign.day)&&this.handlers.recallResponse)controls.append(button('RECALL FOR TODAY',()=>{rememberDraft();dismiss();if(career)this.refreshBriefing={campaignId:campaign.id,contractId:contract.id,returnLabel};this.handlers.recallResponse?.(contract.id);this.refreshBriefing=null;}));
    else if(this.handlers.deferResponse&&responseTiming(contract)!=='immediate'&&contract.deadline>campaign.day)controls.append(button('DEFER TO TOMORROW',()=>{dismiss();this.handlers.deferResponse?.(contract.id);}));
    if(this.handlers.transferResponse&&!contract.recoveryOperatorId)controls.append(button('TRANSFER TO ANOTHER UNIT',()=>{dismiss();this.handlers.transferResponse?.(contract.id);}));
    if(controls.childElementCount){schedule.append(controls,node('p','campaign-note','Deferring never extends the deadline. Transfer closes your assignment without reward or a field outcome.'));panel.append(schedule);}
@@ -3737,6 +3743,7 @@ export class CampaignScreen{
   document.body.append(overlay);
   if(career){this.closeCareerBriefing=dismiss;this.root.inert=true;}
   if(dispatch)this.portraits.paint(overlay,campaign);
+  if(restored){starting.open=restored.postureOpen;extra.open=restored.intelOpen;const body=panel.querySelector<HTMLElement>('.campaign-preflight-body');if(body)body.scrollTop=restored.scroll;}
   cancel.focus({preventScroll:true});
  }
 }

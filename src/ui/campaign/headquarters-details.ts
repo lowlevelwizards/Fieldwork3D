@@ -14,7 +14,7 @@ export type HeadquartersDetailActions={
 };
 export function createDutyCalendar(c:CampaignState,actions:HeadquartersDetailActions,compact=false,calendar=calendarProjection(c)){
  const time=node('details','campaign-response-calendar');time.dataset.campaignDetail='response-calendar';
- time.append(node('summary','',compact?'Duty calendar · '+calendar.open.length+' open'+(calendar.emergency.length?' · '+calendar.emergency.length+' emergency':''):'DUTY CALENDAR · DAY '+c.day+' · '+calendar.emergency.length+' EMERGENCY'));
+ time.append(node('summary','',compact?'Schedule & responses':'DUTY CALENDAR · DAY '+c.day+' · '+calendar.emergency.length+' EMERGENCY'));
  const populate=(body:HTMLElement)=>{
    const metrics=node('div','campaign-calendar-metrics');
    for(const [label,value] of [['DUE TODAY',calendar.expiring.length],['SCHEDULED',calendar.deferred.length],['DEPLOYABLE',calendar.ready]]){
@@ -33,7 +33,7 @@ export function createDutyCalendar(c:CampaignState,actions:HeadquartersDetailAct
  };
  let route:ReturnType<typeof focusCampaignDetail>;
  const close=()=>route?.close();
- if(compact)route=focusCampaignDetail(time,'Duty calendar','page',populate);else populate(time);
+ if(compact)route=focusCampaignDetail(time,'Schedule & responses','page',populate);else populate(time);
  return time;
 }
 
