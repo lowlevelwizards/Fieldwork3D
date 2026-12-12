@@ -53,7 +53,8 @@ export function createOperationReturn(c:CampaignState,returned:NonNullable<Retur
     const update=node('section','campaign-readiness campaign-uxr-readiness campaign-ce-return');
     update.append(node('div','campaign-next-action-eyebrow','LATEST RESPONSE · DAY '+returned.day),
      node('h2','',returned.headline.toUpperCase()),node('h3','',returned.title),
-     node('p','campaign-note',returned.objective));
+     node('p','campaign-note',returned.story[0]??returned.objective));
+    for(const line of returned.story.slice(1))update.append(node('p','campaign-note',line));
     const metrics=node('div','campaign-return-metrics');
     const metric=(label:string,value:string)=>{
      const cell=node('div','campaign-return-metric');
