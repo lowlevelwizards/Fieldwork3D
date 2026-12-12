@@ -1,9 +1,22 @@
-name: CORE C0–C1 simulation baseline and physical truth
+name: CORE C simulation consolidation and physical truth
 on:
   pull_request:
     branches: [main]
     paths:
       - 'src/breach-entry-target-settle.ts'
+      - 'src/breach-spatial-index.ts'
+      - 'src/breach-world-context.ts'
+      - 'src/breach-core.ts'
+      - 'src/breach-movement-authority.ts'
+      - 'src/breach-game.ts'
+      - 'src/breach-visual-acquisition.ts'
+      - 'src/breach-operation-outcomes.ts'
+      - 'src/breach-session-selectors.ts'
+      - 'src/breach-execution-state.ts'
+      - 'src/breach-friendly-safety-volume.ts'
+      - 'src/breach-firing-pipeline.ts'
+      - 'src/breach-shot-resolution.ts'
+      - 'tests/performance-p1-baseline.test.mjs'
       - 'src/breach-order-movement.ts'
       - 'src/breach-motor-route.ts'
       - 'src/breach-motor-door.ts'
@@ -35,10 +48,14 @@ jobs:
           node-version: '22.23.5'
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Existing physical, entry and source ownership contracts
+      - name: New focused consolidation contracts and production build
         run: |
-          node --experimental-strip-types --test tests/core-c-*.test.mjs tests/release-d3-2-hinge-arbitrated-release.test.mjs tests/release-d3-9c-progress.test.mjs tests/release-d3-18a-entry-landings.test.mjs tests/release-d3-34-retail-generated-stack-physical.test.mjs tests/door-traversal-d2d3-four-operator.test.mjs tests/release-d3-17b-route-recurrence.test.mjs tests/movement-m2-recovery-ownership.test.mjs tests/release-d3-17e-recovery-accounting.test.mjs tests/release-d3-18b-provisional-recovery.test.mjs tests/release-d3-28-entry-loop.test.mjs tests/release-d3-11c-route-handoff.test.mjs tests/release-d3-17c-physical-departure.test.mjs tests/ci-d3-physical-truth.test.mjs
+          node --experimental-strip-types --test tests/core-c-*.test.mjs tests/performance-p1-baseline.test.mjs
           npm run build
+      - name: Existing physical, entry and source ownership contracts
+        if: always()
+        run: |
+          node --experimental-strip-types --test tests/release-d3-2-hinge-arbitrated-release.test.mjs tests/release-d3-9c-progress.test.mjs tests/release-d3-18a-entry-landings.test.mjs tests/release-d3-34-retail-generated-stack-physical.test.mjs tests/door-traversal-d2d3-four-operator.test.mjs tests/release-d3-17b-route-recurrence.test.mjs tests/movement-m2-recovery-ownership.test.mjs tests/release-d3-17e-recovery-accounting.test.mjs tests/release-d3-18b-provisional-recovery.test.mjs tests/release-d3-28-entry-loop.test.mjs tests/release-d3-11c-route-handoff.test.mjs tests/release-d3-17c-physical-departure.test.mjs tests/ci-d3-physical-truth.test.mjs
   host-baseline:
     runs-on: ubuntu-24.04
     timeout-minutes: 75
@@ -118,6 +135,13 @@ jobs:
           for(const r of [...b.workloads,...c.workloads]){
            assert.ok(r.ticks>0&&r.phaseDetail&&r.routeGrid,'missing actual simulation evidence '+r.label);
            assert.ok(Number.isFinite(r.timing.simulation.p99)&&Number.isFinite(r.routeGrid.searches));
+          }
+          // Every optimization-only checkpoint preserves the actual grid
+          // work or reduces it. A timing-only speedup is not enough.
+          for(const [i,r] of c.workloads.entries()){
+           const before=b.workloads[i].routeGrid;
+           assert.ok(r.routeGrid.searches<=before.searches,r.label+' route search growth');
+           assert.ok(r.routeGrid.expanded<=before.expanded,r.label+' grid expansion growth');
           }
           const rows=c.workloads.map((r,i)=>({label:r.label,base:b.workloads[i].timing,candidate:r.timing,basePhases:b.workloads[i].phaseDetail,candidatePhases:r.phaseDetail,baseGrid:b.workloads[i].routeGrid,candidateGrid:r.routeGrid}));
           fs.writeFileSync('artifacts/core-c/phase-comparison.json',JSON.stringify(rows,null,2));
