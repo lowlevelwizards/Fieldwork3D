@@ -3,6 +3,7 @@
  */
 import type {CampaignState,Contract,CampaignReport} from './campaign-state.ts';
 import {isDispatchPilot} from './dispatch-campaign-eligibility.ts';
+import {dispatchContinuity} from './briefing/dispatch-continuity.ts';
 import {campaignIncidentView} from './dispatch-incident-view.ts';
 
 export type DispatchIncidentContext=Readonly<{
@@ -19,13 +20,9 @@ export function deployedDispatchIncident(campaign:CampaignState|null,
  const contract=campaign.contracts.find(k=>k.id===contractId&&k.status==='accepted');
  if(!contract)return null;
  const view=campaignIncidentView(campaign,contract);
- const prior=contract.followUpOf?
-  campaign.contracts.find(k=>k.id===contract.followUpOf):undefined;
- const priorReport=prior?campaign.history.find(r=>r.contractId===prior.id):undefined;
- const followUp=prior&&priorReport?Object.freeze({
-  contractId:prior.id,
-  title:campaignIncidentView(campaign,prior).title,
-  outcome:priorReport.outcome
+ const prior=dispatchContinuity(campaign,contract).find(l=>l.contractId===contract.followUpOf&&l.outcome!=='unrecorded');
+ const followUp=prior&&prior.outcome!=='unrecorded'?Object.freeze({
+  contractId:prior.contractId,title:prior.title,outcome:prior.outcome
  }):undefined;
  return Object.freeze({campaignId:campaign.id,contractId:contract.id,
   reference:view.reference,kind:contract.kind,title:view.title,
