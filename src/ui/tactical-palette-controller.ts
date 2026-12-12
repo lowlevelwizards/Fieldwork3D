@@ -1,4 +1,5 @@
 import {hasIssuedPrimary} from '../equipment-loadouts.ts';
+import {canEquipDroppedPrimary} from '../breach-firearm-transfer.ts';
 import {projectedShieldState,shieldIsHeld,requestShieldState,type ShieldCommand} from '../breach-shield-state.ts';
 import {hardCoveringBlocksPaneContact} from '../breach-window-covering-physical.ts';
 import {nearestCoveringInteraction,coveringActorAvailable,COVERING_ACTION_LABELS} from '../breach-window-covering-interaction.ts';
@@ -584,7 +585,7 @@ export function createTacticalPaletteController(config:{
     nearSuspect:!!suspectAtPlan,nearPushableSuspect:!!suspectContact('push'),
     nearRestrainableSuspect:!!restrainedSuspectAtPlan,
     nearSearchableSuspect:!!searchableAtPlan,
-    nearDroppedFirearm:!!looseFirearmAtPlan,ownDroppedPrimary:!!looseFirearmAtPlan&&looseFirearmAtPlan.id===a.groundedPrimaryId&&looseFirearmAtPlan.ownerId===a.id,
+    nearDroppedFirearm:!!looseFirearmAtPlan,nearEquipableFirearm:!!looseFirearmAtPlan&&canEquipDroppedPrimary(a,looseFirearmAtPlan),ownDroppedPrimary:!!looseFirearmAtPlan&&looseFirearmAtPlan.id===a.groundedPrimaryId&&looseFirearmAtPlan.ownerId===a.id,
     nearEscortableSuspect:!!escortableSuspectAtPlan,nearApproachableSuspect:!!suspectContact('approach'),
     nearFollowingSuspect:!!followingSuspectAtPlan,
     escortableCivilian:!!rescueAtPlan&&rescueAtPlan.following!==a.id,
