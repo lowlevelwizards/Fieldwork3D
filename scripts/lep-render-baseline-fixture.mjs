@@ -20,6 +20,8 @@ export function renderBaseline(){
     const roster=team(session);
     if(portable)for(const a of roster){
      a.equipment=setEquipmentChoice(a.equipment??initialEquipmentLoadout(a.weapon),'utility','utility-light');
+     // C0: benchmark an actually held portable light, not a free rifle lamp.
+     a.equipment.slots.primary='primary-none';a.secondarySwitch={active:'holstered',desired:'holstered',fraction:0};
      a.weaponLightOn=true;
     }
     if(!stage){stage=new TacticalScene3D({site});stage.setPerformanceProfilingEnabled(true);}

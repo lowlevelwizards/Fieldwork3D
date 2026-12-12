@@ -1,7 +1,7 @@
 import {authoredCargoSocket} from './operator-backpack-sockets.ts';
 import {packCargoMass,packSuspensionScale} from './operator-backpack-motion.ts';
 import {beltStyleForEquipment,beltSolidChoices} from './operator-belt-profile.ts';
-import {syncLiveUnifiedCarry} from './operator-unified-carry-live.ts';
+import {syncLiveUnifiedCarry,setLiveUnifiedFlashlightAway} from './operator-unified-carry-live.ts';
 import {resolveFootwearHem} from './operator-footwear-catalog.ts';
 import {prepareBeltFlashPouches,restoreBeltFlashRest} from './operator-belt-flash-pouches.ts';
 import {canonicalBeltStyle} from './operator-belt-profile.ts';
@@ -747,5 +747,6 @@ export function updateOperatorAppearance(r:OperatorRig,p:OperatorAppearanceInput
   }else appearanceState.set(r,{key:appearanceKey,downed,outfit:clothing,primaryMass:p.packPrimaryMagazineMass});
 
  syncLiveUnifiedCarry(r,p,clothing.rigStyle,appearanceChanged);
+ if(p.equipment?.slots.utility==='utility-light')setLiveUnifiedFlashlightAway(r,!!(p.handheldLightHeld||p.flashlightDropped||helmetLightFitted({equipment:p.equipment,wardrobe:p.wardrobe})));
  return clothing;
 }
