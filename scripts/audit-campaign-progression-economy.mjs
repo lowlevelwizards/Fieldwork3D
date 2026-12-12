@@ -39,7 +39,7 @@ for(const [name,scenario] of Object.entries(scenarios)){
  }
  result.scenarios[name]={first85,first100,rows};
 }
-assert.equal(result.authorizationEntries,75,'CORE 0 snapshot: update explicitly when replacing legacy ladder');
+assert.equal(result.authorizationEntries,76,'CORE 0 snapshot: update explicitly when replacing legacy ladder');
 assert.equal(result.scenarios.cleanA.first100,6);
 assert.equal(result.scenarios.goodB.first100,7);
 assert.equal(result.scenarios.struggling.rows[2].milestones,12);

@@ -3,7 +3,7 @@ Baseline: main 2e9dcbe9fefa3ef08424f28791e41893c820ed73. Scope: standard Dispatc
 
 ## Findings and priority
 1. Standing is a bounded 50–100 starting-at-50 system (actual allowed range 0–100); clean A/B responses saturate after 6/7 responses. It is not the patrol unlock authority.
-2. 12 milestones / 75 raw authorization entries after day-one, completed at 25 successes regardless of current standing. At 7 successes 10 entries, at 12 successes 13. Entries include cosmetic options and aliases, not 75 distinct capabilities.
+2. 12 milestones / 76 raw authorization entries after day-one, completed at 25 successes regardless of current standing. At 7 successes 10 entries, at 12 successes 13. Entries include cosmetic options and aliases, not 75 distinct capabilities.
 3. A 470 CR patrol contract plus up to 140 CR support dwarfs most purchase prices. Every successful operation pays full contract reward; failed operations pay neither reward nor support. Some milestones also grant physical stock. There is no recurring discretionary expense debit in resolveOperation.
 4. Calendar actions separately mutate standing. A new assessment authority must accept both field and calendar events; legitimate transfers for capacity/priority must remain distinguishable from avoidable missed urgency.
 5. Existing reports already retain many outcomes but not all of the debrief's evidence. Do not reconstruct findings from grade, shot counts or elapsed seconds alone.

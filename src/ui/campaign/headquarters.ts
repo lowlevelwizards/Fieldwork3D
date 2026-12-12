@@ -62,7 +62,7 @@ export function createCareerHeadquarters(c:CampaignState,actions:HeadquartersAct
   if(options.childElementCount)primary.append(options);
   if(p.lead)links.append(row(p.leadTitle!,leadText,review(p.lead),'contracts'));
  }else if(p.action==='assignment'&&p.lead){
-  heading(p.timing==='immediate'?'Emergency response':p.timing==='urgent'?'Time-sensitive response':p.lead.deadline<=c.day+1?'Response window closing':'Next assignment',p.leadTitle!,leadText);
+  heading(p.timing==='immediate'?'Emergency response':p.timing==='urgent'?'Time-sensitive response':p.lead.deadline<=c.day+1?'Response window closing':'Suggested assignment',p.leadTitle!,leadText);
   if(p.timing==='immediate'||p.lead.deadline<=c.day)primary.dataset.state='attention';
   action('Review assignment',review(p.lead));
  }else if(p.action==='calendar'){
