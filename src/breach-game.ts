@@ -1786,16 +1786,21 @@ function snapFlashTarget(s:Session,from:Pt,target:Pt,doors:Door[],
       choices.push({x:target.x+Math.cos(angle)*r,
         y:target.y+Math.sin(angle)*r});
     }
-  // Editing may consider only observed structures and remembered door states.
-  // True geometry is checked again by flashTrajectory during execution.
+  // Planning and preview share the same disclosed geometry. Execution
+  // remains authoritative in the timed utility order handler.
   const world=sessionWorldGeometry(s);
-  const knownWalls=world.walls.filter((_,i)=>s.intel.walls.has(i));
-  const knownDoors=doors.filter(d=>doorKnown(s.intel,d.id)).map(d=>{
-   const remembered=s.intel.doorMemory.get(d.id)??0;
-   return {...d,open:remembered>=.72,openFraction:remembered};
+  const known=knownThrowGeometry(s,doors);
+  return choices.find(p=>intelPassable(p,s.intel,3.5,world)&&
+    validateThrow(from,p,known.doors,opened,{walls:known.walls}).valid)??null;
+}
+function knownThrowGeometry(s:Session,doors:Door[]){
+  const world=sessionWorldGeometry(s);
+  const walls=world.walls.filter((_,i)=>s.intel.walls.has(i));
+  const visibleDoors=doors.filter(d=>doorKnown(s.intel,d.id)).map(d=>{
+    const remembered=s.intel.doorMemory.get(d.id)??0;
+    return {...d,open:remembered>=.72,openFraction:remembered};
   });
-  return choices.find(p=>intelPassable(p,s.intel,3.5)&&
-    validateThrow(from,p,knownDoors,opened,{walls:knownWalls}).valid)??null;
+  return {walls,doors:visibleDoors};
 }
 /** Two team-wide flashbangs per mission. Throwing is an authored timed order. */
 export function planFlash(s:Session,id:string,target:Pt):boolean{
@@ -1863,6 +1868,16 @@ export function flashTrajectory(s:Session,a:TeamActor,node:PlanNode):ThrowPath|n
   const open=a.plan.slice(0,index).filter(n=>n.kind==='door'&&
     (n.method==='open'||n.method==='kick')).map(n=>n.doorId??'');
   return validateThrow(node.p,node.aimPoint,s.doors,open,sessionWorldGeometry(s));
+}
+/** The overlay must describe the authored order, not disclose unknown
+ * geometry. Never use this projection to execute or settle a utility. */
+export function plannedFlashTrajectory(s:Session,a:TeamActor,node:PlanNode):ThrowPath|null{
+  if(node.kind!=='flash'||!node.aimPoint)return null;
+  const index=a.plan.findIndex(n=>n.id===node.id);
+  const opened=a.plan.slice(0,Math.max(0,index)).filter(n=>n.kind==='door'&&
+    (n.method==='open'||n.method==='kick')).map(n=>n.doorId??'');
+  const known=knownThrowGeometry(s,s.doors);
+  return validateThrow(node.p,node.aimPoint,known.doors,opened,{walls:known.walls});
 }
 function battleEvent(s:Session,kind:BattleEvent['kind'],a:TeamActor|null,p:Pt,text:string,
   meta?:BattleEvent['meta']){
