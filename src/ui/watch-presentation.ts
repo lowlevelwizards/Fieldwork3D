@@ -5,11 +5,14 @@ import {doorKnown} from '../breach-intel.ts';
 import {activeWatchTarget} from './active-watch-marker.ts';
 import {screenSegmentDistance} from './tactical-target-resolver.ts';
 type Member={owner:string;nodeId:number|null;name:string;point:Pt;origin:Pt;screen:Pt;from:Pt;key:string;dragging:boolean};
-type Group={members:Member[];anchor:Pt;tab:Pt;tabHalfWidth:number;owners:string[];expanded:boolean;handles:{member:Member;screen:Pt}[];next:Member};
+type Group={key:string;members:Member[];anchor:Pt;tab:Pt;tabHalfWidth:number;owners:string[];expanded:boolean;handles:{member:Member;screen:Pt}[];next:Member};
 export type WatchPresentationInput={state:Session;selected:string;selectedNode:number|null;selectedActiveWatch:boolean;
  project:(p:Pt,height:number)=>Pt;draggingNode?:Pt|null;draggingWatchTarget?:boolean};
 const distance=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
-const candidates=[[0,-38],[38,-28],[-38,-28],[44,12],[-44,12],[0,42],[55,-45],[-55,-45],[0,-70],[70,0],[-70,0],[0,70]];
+const candidates=[[0,-36],[0,36],[32,-28],[-32,-28],[32,28],[-32,28],[0,-56],[0,56],[56,0],[-56,0]];
+const expandedGroup=new WeakMap<Session,string>();
+export function toggleWatchExpansion(s:Session,key:string){if(expandedGroup.get(s)===key)expandedGroup.delete(s);else expandedGroup.set(s,key);}
+export function collapseWatchExpansion(s:Session){expandedGroup.delete(s);}
 // Keep a small screen-space deadband across consecutive presentation/pick calls.
 const priorPeers=new WeakMap<Session,Map<string,number>>();
 const JOIN_PX=30, LEAVE_PX=36;
@@ -30,7 +33,7 @@ export function watchPresentation(input:WatchPresentationInput):Group[]{
   const active=activeWatchTarget(a);if(active)add(a.id,a.name,null,active,a.p);
   for(const n of a.plan)if(n.aimMode==='track'&&n.aimPoint)add(a.id,a.name,n.id,n.aimPoint,n.p);
  }
- if(!members.length){priorPeers.delete(state);return [];}
+ if(!members.length){priorPeers.delete(state);collapseWatchExpansion(state);return [];}
  members.sort((a,b)=>a.key.localeCompare(b.key));
  // Only disclosed doors may influence presentation. Same leaf geometry as picking.
  const doors=state.doors.filter(d=>doorKnown(state.intel,d.id)).map(d=>{
@@ -56,31 +59,33 @@ export function watchPresentation(input:WatchPresentationInput):Group[]{
  const placed:{p:Pt;r:number}[]=[];
  const clear=(p:Pt,r:number)=>doors.every(d=>distance(p,d.screen)>r+15&&screenSegmentDistance(p,d.a,d.b)>r+15)&&occupied.every(o=>distance(p,o)>r+16)&&placed.every(o=>distance(p,o.p)>r+o.r+3);
  const choose=(anchor:Pt,r:number,offsets:number[][])=>{
-  const options=[...offsets,...[80,110,150,200].flatMap(radius=>Array.from({length:8},(_,i)=>[Math.cos(i*Math.PI/4)*radius,Math.sin(i*Math.PI/4)*radius]))];
-  return options.map(([x,y])=>({x:anchor.x+x,y:anchor.y+y})).find(p=>clear(p,r))??{x:anchor.x,y:anchor.y-48};
+  const options=offsets;
+  return options.map(([x,y])=>({x:anchor.x+x,y:anchor.y+y})).find(p=>clear(p,r))??{x:anchor.x,y:anchor.y-36};
  };
  // Reserve direct individual handles first; a shared tab must yield to them.
  return [...buckets].sort((a,b)=>Number(a.length>1)-Number(b.length>1)).map(group=>{
   const anchor=average(group);
+  const key=group.map(m=>m.key).join('|');
   const index=group.findIndex(m=>m.owner===selected&&(m.nodeId===null?selectedActiveWatch:m.nodeId===selectedNode));
   const owners=[...new Set(group.map(m=>m.owner))];
-  const expanded=group.length>1&&state.phase==='planning'&&index>=0;
-  const tabHalfWidth=Math.max(15,owners.length*5+5);
+  const expanded=group.length>1&&state.phase==='planning'&&expandedGroup.get(state)===key;
+  const tabHalfWidth=Math.max(15,group.length*5+5);
   const handles:Group['handles']=[];
   if(group.length===1){
    const member=group[0];
    const screen=member.dragging?member.screen:choose(member.screen,15,[[0,0],...candidates]);
    placed.push({p:screen,r:15});handles.push({member,screen});
-   return {members:group,anchor,tab:screen,tabHalfWidth,owners,expanded,handles,next:member};
+   return {key,members:group,anchor,tab:screen,tabHalfWidth,owners,expanded,handles,next:member};
   }
   const tabRadius=Math.hypot(tabHalfWidth,9);
-  const tab=choose(anchor,tabRadius,candidates);placed.push({p:tab,r:tabRadius});
-  if(expanded)for(const m of group){
-   const offsets=[[0,0],[-24,-12],[24,-12],[-24,20],[24,20],[0,35],[-42,0],[42,0]];
-   const screen=choose(m.screen,15,offsets);placed.push({p:screen,r:15});handles.push({member:m,screen});
-  }
+  const row=(p:Pt)=>group.map((_,i)=>({x:p.x+(i-(group.length-1)/2)*28,y:p.y}));
+  const tab=expanded?(candidates.map(([x,y])=>({x:anchor.x+x,y:anchor.y+y}))
+    .find(p=>row(p).every(q=>clear(q,12)))??choose(anchor,tabRadius,candidates)):
+    choose(anchor,tabRadius,candidates);
+  if(expanded){row(tab).forEach((screen,i)=>{placed.push({p:screen,r:12});handles.push({member:group[i],screen});});}
+  else placed.push({p:tab,r:tabRadius});
   const preferred=group.find(m=>m.owner===selected)??group[0];
-  return {members:group,anchor,tab,tabHalfWidth,owners,expanded,handles,next:index>=0?group[(index+1)%group.length]:preferred};
+  return {key,members:group,anchor,tab,tabHalfWidth,owners,expanded,handles,next:index>=0?group[(index+1)%group.length]:preferred};
  });
 }
 export function paintWatchPresentation(ctx:CanvasRenderingContext2D,input:WatchPresentationInput,colorFor:(id:string)=>string){
@@ -90,7 +95,7 @@ export function paintWatchPresentation(ctx:CanvasRenderingContext2D,input:WatchP
   for(const m of g.members){
    const color=colorFor(m.owner);
    ctx.strokeStyle=color;ctx.fillStyle=color;
-   if(m.owner===input.selected||g.expanded||g.members.length===1){
+   if(m.owner===input.selected||g.members.length===1){
     ctx.globalAlpha=m.owner===input.selected?.64:.36;ctx.lineWidth=1.4;
     ctx.setLineDash(m.nodeId===null?[4,6]:[2,4]);ctx.beginPath();ctx.moveTo(m.from.x,m.from.y);ctx.lineTo(m.screen.x,m.screen.y);ctx.stroke();ctx.setLineDash([]);
    }
@@ -100,23 +105,25 @@ export function paintWatchPresentation(ctx:CanvasRenderingContext2D,input:WatchP
   if(g.members.length>1){
    ctx.globalAlpha=.85;ctx.strokeStyle='#a6c7be';ctx.lineWidth=1;
    ctx.beginPath();ctx.moveTo(g.anchor.x,g.anchor.y);ctx.lineTo(g.tab.x,g.tab.y);ctx.stroke();
+   if(!g.expanded){
    const width=g.tabHalfWidth*2,height=18;
    ctx.fillStyle='#203a36';ctx.strokeStyle='#a6c7be';
    ctx.beginPath();ctx.roundRect(g.tab.x-width/2,g.tab.y-height/2,width,height,9);ctx.fill();ctx.stroke();
-   g.owners.forEach((owner,i)=>{
-    const x=g.tab.x+(i-(g.owners.length-1)/2)*10;
+   g.members.forEach(({owner},i)=>{
+    const x=g.tab.x+(i-(g.members.length-1)/2)*10;
     ctx.globalAlpha=owner===input.selected?1:.8;ctx.fillStyle=colorFor(owner);
     ctx.beginPath();ctx.arc(x,g.tab.y,3.3,0,Math.PI*2);ctx.fill();
     if(owner===input.selected){ctx.strokeStyle='#e1efea';ctx.lineWidth=1;ctx.stroke();}
    });
+   }
   }
   for(const {member:m,screen:p} of g.handles){
    const chosen=m.owner===input.selected&&(m.nodeId===null?input.selectedActiveWatch:m.nodeId===input.selectedNode);
    ctx.globalAlpha=chosen?1:.85;ctx.strokeStyle=colorFor(m.owner);ctx.fillStyle='#203a36';ctx.lineWidth=chosen?2.2:1.4;
-   ctx.beginPath();ctx.moveTo(m.screen.x,m.screen.y);ctx.lineTo(p.x,p.y);ctx.stroke();
+   if(!g.expanded){ctx.beginPath();ctx.moveTo(m.screen.x,m.screen.y);ctx.lineTo(p.x,p.y);ctx.stroke();}
    ctx.beginPath();ctx.arc(p.x,p.y,9,0,Math.PI*2);ctx.fill();ctx.stroke();
    ctx.fillStyle=colorFor(m.owner);ctx.beginPath();ctx.arc(p.x,p.y,3,0,Math.PI*2);ctx.fill();
-   if(g.expanded){ctx.font='700 10px sans-serif';ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillText(m.name+(m.nodeId===null?'':' +'),p.x,p.y-11);}
+   if(g.expanded&&chosen){ctx.font='700 10px sans-serif';ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillText(m.name+(m.nodeId===null?'':' +'),p.x,p.y-11);}
   }
   ctx.restore();
  }

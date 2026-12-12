@@ -683,7 +683,7 @@ function knownPortalGesture(s:Session,from:Pt,to:Pt,blocked:Pt):boolean{
  * appear available but target the unrelated final route endpoint. */
 export function planNearbyInteraction(s:Session,id:string,
  action:'push'|'open-window'|'close-window'|'break-window',afterNodeId?:number,
- pushPoint?:Pt):boolean{
+ pushPoint?:Pt,targetId?:string):boolean{
  const a=party(s,id);if(!a||!canEdit(s))return false;
  const insertion=afterNodeId===undefined?-1:
    a.plan.findIndex(n=>n.id===afterNodeId);
@@ -704,6 +704,7 @@ export function planNearbyInteraction(s:Session,id:string,
    for(let index=0;index<s.coverState.length;index++){
      if(!s.intel.cover.has(index))continue;
      const o=s.coverState[index];
+     if(targetId!==undefined&&(targetId!=='prop:'+coverTargetToken(o,index)||!liveVisibility(s,o)))continue;
      if(!canRelocateCover(o))continue;
      const dx=o.x-at.x,dy=o.y-at.y;
      const distanceSq=dx*dx+dy*dy;
@@ -730,11 +731,13 @@ export function planNearbyInteraction(s:Session,id:string,
       {x:Math.cos(yaw),y:Math.sin(yaw)});
  }
  if(action==='break-window'){
-  const window=nearestBashableWindow(s,at,p=>liveVisibility(s,p));
+  if(targetId!==undefined&&!targetId.startsWith('window:'))return false;
+  const window=nearestBashableWindow(s,at,p=>liveVisibility(s,p),targetId?.slice(7));
   return !!window&&queue('window:'+window.id);
  }
  let target:typeof s.windows[number]|undefined,bestWindow=54*54;
  for(const w of s.windows){
+   if(targetId!==undefined&&(targetId!=='window:'+w.id||!liveVisibility(s,w)))continue;
    if(!w.operable||w.shattered||hardCoveringBlocksPaneContact(w,at)||w.open!==(action==='close-window'))
      continue;
    const dx=w.x-at.x,dy=w.y-at.y,dist=dx*dx+dy*dy;

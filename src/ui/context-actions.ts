@@ -90,15 +90,15 @@ export function contextActionChoices(o:ContextOptions):ContextAction[]{
     ...(o.nearDoor?[{id:'ctxDoor',label:'DOOR ACTIONS',group:'primary' as const,
       title:'Show actions for a reachable door'}]:[]),
     ...(o.powerActions??[]),
-    ...(o.nearSuspect?[{id:'ctxChallengeSuspect',label:'CHALLENGE',
+    ...(o.nearSuspect?[{id:'ctxChallengeSuspect',label:'SURRENDER',
       group:'primary' as const,
       title:'Issue a command to an identified suspect; response depends on their perceived situation and resolve'}]:[]),
     ...(o.nearPushableSuspect?[{id:'ctxPushSuspect',label:'PUSH',group:'primary' as const,title:'Queue a close-contact push; no automatic custody'}]:[]),
     ...(o.nearRestrainableSuspect?
-      [{id:'ctxRestrainSuspect',label:'RESTRAIN SUSPECT',
+      [{id:'ctxRestrainSuspect',label:'RESTRAIN',
         group:'primary' as const,
         title:'Restrain a compliant suspect using a short physical interaction; no consumable required'}]:[]),
-    ...(o.nearSearchableSuspect?[{id:'ctxSearchSuspect',label:'SEARCH SUSPECT',
+    ...(o.nearSearchableSuspect?[{id:'ctxSearchSuspect',label:'SEARCH',
       group:'primary' as const,
       title:'Search a physically restrained person and confiscate carried sidearms'}]:[]),
     ...(o.nearDroppedFirearm?[{id:'ctxSecureFirearm',label:o.ownDroppedPrimary?'RETRIEVE PRIMARY':'SECURE WEAPON',
@@ -134,9 +134,9 @@ export function contextActionChoices(o:ContextOptions):ContextAction[]{
        title:'Release the physically held downed target at its actual position'}
     ]:[]),
     ...(o.nearDownedCaptureTarget?[
-      {id:'ctxDragCapture',label:'DRAG TARGET',group:'primary' as const,
+      {id:'ctxDragCapture',label:'DRAG',group:'primary' as const,
        title:'Pick up and drag; use ordinary movement until SET DOWN'},
-      {id:'ctxCarryCapture',label:'CARRY TARGET',group:'primary' as const,
+      {id:'ctxCarryCapture',label:'CARRY',group:'primary' as const,
        title:'Pick up and carry; use ordinary movement until SET DOWN'}
     ]:[]),
     ...(o.nearCivilianCasualty?[

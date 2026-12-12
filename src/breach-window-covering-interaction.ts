@@ -69,9 +69,10 @@ export function coveringContactStandpoint(s:Session,a:TeamActor,w:WindowState,c:
  }
  return best;
 }
-export function nearestCoveringInteraction(s:Session,from:Pt,visible:(p:Pt)=>boolean,crouched=false,actor?:TeamActor){
+export function nearestCoveringInteraction(s:Session,from:Pt,visible:(p:Pt)=>boolean,crouched=false,actor?:TeamActor,windowId?:string){
  let best:{window:WindowState;covering:WindowCovering;actions:CoveringAction[]}|undefined,bestDistance=Infinity;
  for(const w of s.windows){
+  if(windowId!==undefined&&w.id!==windowId)continue;
   if(Math.abs(w.x-from.x)>w.width/2+58||Math.abs(w.y-from.y)>w.width/2+58)continue;
   const c=normalizeWindowCovering(w);if(!c||!(actor?coveringContactStandpoint(s,actor,w,c,from,crouched):coveringContactClear(s,w,c,from,crouched)))continue;
   if(!visible({x:w.x,y:w.y}))continue;

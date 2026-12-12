@@ -6,7 +6,7 @@ import {team,liveVisibility,insertPlanNode,type Session,type TeamActor}
 import {presentActor,presentCivilian} from './rendering/breach-3d-disclosure-presenter.ts';
 import {doorKnown} from './breach-intel.ts';
 import {plannedAimHandle} from './breach-plan.ts';
-import {visibleElectricalDevices} from './ui/electrical-presentation.ts';
+import {interactionTargets,interactionMarkerPoint} from './ui/interaction-targets.ts';
 import {watchPresentation} from './ui/watch-presentation.ts';
 import {resolveTacticalPick,screenSegmentDistance,
  type TacticalPick} from './ui/tactical-target-resolver.ts';
@@ -42,6 +42,11 @@ export function pickTacticalTarget(input:TacticalPickInput):TacticalPick|null{
   for(const c of state.civilians){
     if(!presentCivilian(state,c,false,null))continue;
     people.push({kind:'person',personId:c.id,distancePx:distance(worldToScreen(c.p,viewMode==='plan2d'?0:c.health>0?18:4),screen),corePx:touch?20:pen?17:14});
+  }
+  for(const t of interactionTargets(state,selected,state.phase!=='planning')){
+    const p=interactionMarkerPoint(t,worldToScreen,viewMode==='plan2d');
+    people.push({kind:t.kind,personId:t.kind==='person'?t.id:undefined,electricalId:t.kind==='electrical'?t.id:undefined,objectId:t.kind==='object'?t.id:undefined,
+      distancePx:distance(p,screen),corePx:touch?15:pen?12:9,interactionDot:true});
   }
   // GO/PAUSE still permit direct operator selection. The rest of the
   // planning surface is deliberately non-interactive while executing.
@@ -101,16 +106,12 @@ export function pickTacticalTarget(input:TacticalPickInput):TacticalPick|null{
   for(const group of watchPresentation({state,selected,selectedNode,selectedActiveWatch:input.selectedActiveWatch??false,project:worldToScreen})){
     const push=(member:typeof group.next,p:Pt,tab:boolean)=>{
       const kind=member.nodeId===null?'activeWatch' as const:'watch' as const;
-      hits.push({kind,owner:member.owner,nodeId:member.nodeId??undefined,watchTab:tab,
+      hits.push({kind,owner:member.owner,nodeId:member.nodeId??undefined,watchTab:tab,watchGroupKey:group.key,
         distancePx:tab?Math.hypot(Math.max(0,Math.abs(screen.x-p.x)-group.tabHalfWidth),Math.max(0,Math.abs(screen.y-p.y)-9)):distance(p,screen),
         corePx:tab?(touch?6:3):(touch?15:11)});
     };
-    if(group.members.length>1)push(group.next,group.tab,true);
+    if(group.members.length>1&&!group.expanded)push(group.next,group.tab,true);
     for(const handle of group.handles)push(handle.member,handle.screen,false);
-  }
-  if(actor&&state.site?.electricalLayout)for(const device of visibleElectricalDevices(state)){
-    const p=worldToScreen(device.p,viewMode==='plan2d'?0:device.height);
-    hits.push({kind:'electrical',electricalId:device.id,distancePx:distance(p,screen),corePx:touch?12:pen?10:8});
   }
   // Known doors only. The painted leaf and visible door selector own the
   // tap, not a cluster of broad, overlapping circles around the threshold.
@@ -131,7 +132,7 @@ export function pickTacticalTarget(input:TacticalPickInput):TacticalPick|null{
   // A directly hit door wins over any Watch annotation; offset handles
   // retain their own interaction space without invisible threshold hitboxes.
   const doorHit=hits.some(h=>h.kind==='door'&&h.distancePx<=h.corePx);
-  return resolveTacticalPick(doorHit?hits.filter(h=>h.kind!=='activeWatch'&&h.kind!=='watch'&&h.kind!=='electrical'):hits,selected,input.personFocusId);
+  return resolveTacticalPick(doorHit?hits.filter(h=>h.kind!=='activeWatch'&&h.kind!=='watch'):hits,selected,input.personFocusId);
 }
 
 /** Authoritative plan insertion, without HUD or pointer event side effects. */

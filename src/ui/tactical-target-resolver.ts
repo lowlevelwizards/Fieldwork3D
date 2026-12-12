@@ -2,7 +2,7 @@
  * Keep this module pure: it chooses intent, never changes a plan or selection.
  * A precisely touched object beats a nearby selection halo. */
 export type TacticalPickKind=
-  'operator'|'node'|'watch'|'activeWatch'|'flash'|'problem'|'door'|'route'|'person'|'electrical';
+  'operator'|'node'|'watch'|'activeWatch'|'flash'|'problem'|'door'|'route'|'person'|'electrical'|'object';
 export type TacticalPick={
   kind:TacticalPickKind;
   distancePx:number;
@@ -14,16 +14,19 @@ export type TacticalPick={
   watchOrigin?:boolean;
   /** Compact tab selects an owner; it is never a drag handle. */
   watchTab?:boolean;
+  watchGroupKey?:string;
   routeIndex?:number;
   routePoint?:{x:number;y:number};
   doorId?:string;
   personId?:string;
   electricalId?:string;
+  objectId?:string;
+  interactionDot?:boolean;
 };
 const TIE_PX=5;
 const kindRank:Record<TacticalPickKind,number>={
   problem:0,activeWatch:1,watch:2,flash:3,
-  operator:4,person:5,node:6,door:7,electrical:8,route:9
+  operator:4,person:5,node:6,door:7,electrical:8,object:8,route:9
 };
 /** Selection priority only breaks genuinely close geometric ties.
  * Selection history, hidden actors and world-unit proximity play no role. */
@@ -49,6 +52,7 @@ export function resolveTacticalPick(
     if(a.kind==='route'&&b.kind!=='route')return 1;
     if(b.kind==='route'&&a.kind!=='route')return -1;
     const delta=a.distancePx-b.distancePx;
+    if(!!a.interactionDot!==!!b.interactionDot&&Math.abs(delta)<=TIE_PX&&Math.min(a.distancePx,b.distancePx)<=5)return a.interactionDot?-1:1;
     if(Math.abs(delta)>TIE_PX)return delta;
     // Direct object type breaks a near-tie before ownership. Otherwise a
     // selected route can swallow its own doorway or another direct handle.
@@ -60,8 +64,8 @@ export function resolveTacticalPick(
     }
     if(delta!==0)return delta;
     // Stable regardless of actor array iteration order.
-    const first=(a.owner??'')+':'+(a.nodeId??'')+':'+(a.doorId??'')+':'+(a.personId??'');
-    const second=(b.owner??'')+':'+(b.nodeId??'')+':'+(b.doorId??'')+':'+(b.personId??'');
+    const first=(a.owner??'')+':'+(a.nodeId??'')+':'+(a.doorId??'')+':'+(a.personId??'')+':'+(a.objectId??'')+':'+(a.electricalId??'');
+    const second=(b.owner??'')+':'+(b.nodeId??'')+':'+(b.doorId??'')+':'+(b.personId??'')+':'+(b.objectId??'')+':'+(b.electricalId??'');
     return first.localeCompare(second);
   });
   const first=ordered[0];
@@ -71,7 +75,9 @@ export function resolveTacticalPick(
     const cluster=ordered.filter(c=>c.kind==='person'&&c.distancePx<=c.corePx&&
       Math.abs(c.distancePx-first.distancePx)<=TIE_PX);
     const index=cluster.findIndex(c=>c.personId===focusedPerson);
-    if(index>=0&&cluster.length>1)return cluster[(index+1)%cluster.length];
+    const unique=cluster.filter((c,i)=>cluster.findIndex(x=>x.personId===c.personId)===i);
+    const current=unique.findIndex(c=>c.personId===focusedPerson);
+    if(index>=0&&current>=0&&unique.length>1&&!first.interactionDot)return unique[(current+1)%unique.length];
   }
   return first;
 }

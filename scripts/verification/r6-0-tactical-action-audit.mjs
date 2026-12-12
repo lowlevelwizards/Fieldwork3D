@@ -74,7 +74,7 @@ export const R60_CONTEXT_COMMANDS=Object.freeze([
  'ctxBreakGlass','ctxCarryCapture','ctxCarryCivilian','ctxChallengeSuspect','ctxClose','ctxCovering',
  'ctxDelete','ctxDragCapture','ctxDragCivilian','ctxEscortSuspect',
  'ctxFire','ctxFollowCivilian','ctxFormationCycle','ctxKick','ctxOpen',
- 'ctxPace','ctxPlacePrimary','ctxPower','ctxPushSuspect','ctxReleaseCapture','ctxReleaseCivilian',
+ 'ctxPace','ctxPlacePrimary','ctxPower','ctxPushSelected','ctxPushSuspect','ctxReleaseCapture','ctxReleaseCivilian',
  'ctxReload','ctxRestrainCivilian','ctxRestrainSuspect','ctxResumeEntry',
  'ctxResumeSquad','ctxSearchSuspect','ctxSecureCivilian',
  'ctxSecureFirearm','ctxEquipFirearm','ctxShield','ctxSquadEntry','ctxStackTeam','ctxStance',

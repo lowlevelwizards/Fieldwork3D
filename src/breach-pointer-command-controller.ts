@@ -25,6 +25,7 @@ import {intelPassable,doorKnown} from './breach-intel.ts';
 import {SQUEEZE_RADIUS} from './breach-navigation.ts';
 import {routeWithSqueezeIntel} from './breach-squeeze-route.ts';
 import {simplifyStrokePoints,spaceStrokeWaypoints} from './ui/touch-hit-targets.ts';
+import {toggleWatchExpansion,collapseWatchExpansion} from './ui/watch-presentation.ts';
 import {doorReachable} from './breach-door.ts';
 export type PointerCommandPort={
  readonly state:Session;readonly replaying:boolean;
@@ -47,6 +48,7 @@ export type PointerCommandPort={
  selectUnit:(id:string)=>void;
  selectPerson?:(id:string)=>void;
  selectElectrical?:(id:string)=>void;
+ selectObject?:(id:string)=>void;
   useSelectedGround:(point:Pt,transportRoute?:readonly Pt[])=>void;
  showUiHelp:(text:string,duration?:number)=>void;
  adoptPointerOwner:(pointer:{pick?:TacticalPick|null})=>void;
@@ -100,6 +102,10 @@ export function dispatchTacticalPointerRelease(port:PointerCommandPort,e:Pointer
     p.mode==='cameraPan';
   if(!cancelled&&!cameraRelease&&!(p.pick?.watchTab&&p.moved)&&port.state.phase==='planning'&&
      !port.replaying&&pointerCount===1){
+    if(p.pick?.watchTab&&p.pick.watchGroupKey&&!p.moved){
+      toggleWatchExpansion(port.state,p.pick.watchGroupKey);return;
+    }
+    if(!p.pick?.watchGroupKey&&!p.moved)collapseWatchExpansion(port.state);
     if((port.hudController.facing.looking||port.flashMode||port.pushMode||port.firePlacement||port.evacMode)&&
        (p.mode==='targetPreview'||p.mode==='undecided')){
       // A brief iPhone tap often travels a few pixels without entering
@@ -231,6 +237,8 @@ export function dispatchTacticalPointerRelease(port:PointerCommandPort,e:Pointer
         port.tacticalFeedback.emit('select',port.uid(pick.owner)?.p??pt);
       }else if(pick?.kind==='person'&&pick.personId){
         port.selectPerson?.(pick.personId);
+      }else if(pick?.kind==='object'&&pick.objectId){
+        port.selectObject?.(pick.objectId);
       }else if(pick?.kind==='electrical'&&pick.electricalId){
         port.selectElectrical?.(pick.electricalId);
       }else if(pick?.kind==='door'&&pick.doorId){

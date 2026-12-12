@@ -1,5 +1,6 @@
 import {readShieldCommand} from './breach-shield-state.ts';
 import {hardCoveringBlocksPaneContact} from './breach-window-covering-physical.ts';
+import {visibleElectricalDevices} from './ui/electrical-presentation.ts';
 import {isCoveringAction} from './breach-window-covering-interaction.ts';
 import {planWindowCovering} from './breach-game.ts';
 import {assessTacticalAction} from './breach-action-assessment.ts';
@@ -43,7 +44,7 @@ const distance=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
 export function dispatchTacticalContextCommand(input:{
  state:Session;selected:string;actor:TeamActor;
  node:TeamActor['plan'][number]|undefined;door:Door|undefined;
- selectedActiveWatch:boolean;action:string;personFocusId?:string|null;
+ selectedActiveWatch:boolean;action:string;personFocusId?:string|null;objectFocusId?:string|null;powerFocusId?:string|null;
  medicalCandidate:(at:Pt)=>TeamActor|null
 }):ContextCommandResult{
  const {state,selected,actor:a,node,door,action}=input;
@@ -67,14 +68,14 @@ export function dispatchTacticalContextCommand(input:{
  if(action.startsWith('ctxTreat:')){
   const patientId=action.slice('ctxTreat:'.length);
   const at=node?.p??finalPoint(a);
-  const permitted=medicalTreatmentChoices(state,a,at)
+  const permitted=medicalTreatmentChoices(state,a,at,patientId)
     .some(patient=>patient.id===patientId&&patient.canTreat&&(!input.personFocusId||input.personFocusId===patientId));
   return finish(permitted&&planMedicalTreatment(state,selected,patientId,node?.id),
     'PATIENT STABLE, UNREACHABLE, OR TREATMENT SUPPLIES UNAVAILABLE');
  }
  if(action.startsWith('ctxCovering:')){
   const [,method,...id]=action.split(':');
-  return finish(isCoveringAction(method)&&planWindowCovering(state,selected,id.join(':'),method,node?.id),
+  return finish((!input.objectFocusId||input.objectFocusId==='window:'+id.join(':'))&&isCoveringAction(method)&&planWindowCovering(state,selected,id.join(':'),method,node?.id),
     'COVERING LOCKED, UNKNOWN OR OUT OF REACH');
  }
  if(action.startsWith('ctxPower:')){
@@ -82,7 +83,7 @@ export function dispatchTacticalContextCommand(input:{
   const on=parts[1]==='on';
   const off=parts[1]==='off';
   const controlId=parts.slice(2).join(':');
-  return finish((on||off)&&
+  return finish((on||off)&&(!input.powerFocusId||visibleElectricalDevices(state).some(d=>d.id===input.powerFocusId&&d.controls.some(c=>c.id===controlId)))&&
     planSitePowerControl(state,selected,controlId,on,node?.id),
     'POWER CONTROL NOT REACHABLE OR ALREADY SET');
  }
@@ -145,7 +146,7 @@ export function dispatchTacticalContextCommand(input:{
   case 'ctxSecureFirearm':{
    const equipping=action==='ctxEquipFirearm';
    const at=finalPoint(a);
-   const item=state.droppedFirearms.filter(w=>w.status==='loose'&&(!equipping||canEquipDroppedPrimary(a,w))&&(!input.personFocusId||w.ownerId===input.personFocusId)&&
+   const item=state.droppedFirearms.filter(w=>w.status==='loose'&&(!equipping||canEquipDroppedPrimary(a,w))&&(!input.personFocusId||w.ownerId===input.personFocusId)&&(!input.objectFocusId||input.objectFocusId==='weapon:'+w.id)&&
      assessTacticalAction({
        action:'secure-firearm',phase:'selection',
        actorAvailable:true,targetAvailable:true,domainEligible:true,
@@ -251,24 +252,27 @@ export function dispatchTacticalContextCommand(input:{
      'CANNOT PLAN RELOAD');
   case 'ctxTreat':{
    const patient=input.medicalCandidate(node?.p??finalPoint(a));
-   return finish(!!patient&&
+   return finish(!!patient&&(!input.personFocusId||input.personFocusId===patient.id)&&
      planMedicalTreatment(state,selected,patient.id,node?.id),
      'NO REACHABLE PATIENT WITH SUITABLE SUPPLIES');
   }
+  case 'ctxPushSelected':
+   return finish(!!input.objectFocusId&&planNearbyInteraction(state,selected,'push',node?.id,undefined,input.objectFocusId),'OBJECT NOT IN REACH');
   case 'ctxBreakGlass':
-   return finish(planNearbyInteraction(state,selected,'break-window',node?.id),
+   return finish(planNearbyInteraction(state,selected,'break-window',node?.id,undefined,input.objectFocusId??undefined),
      'NO INTACT GLASS IN REACH');
   case 'ctxWindow':{
    const at=node?.p??finalPoint(a);
    let nearby:typeof state.windows[number]|undefined;
    let best=54*54;
    for(const w of state.windows){
+     if(input.objectFocusId&&input.objectFocusId!=='window:'+w.id)continue;
      if(!w.operable||w.shattered||hardCoveringBlocksPaneContact(w,at))continue;
      const dx=w.x-at.x,dy=w.y-at.y,dist=dx*dx+dy*dy;
      if(dist<best){best=dist;nearby=w;}
    }
    return finish(!!nearby&&planNearbyInteraction(state,selected,
-     nearby.open?'close-window':'open-window',node?.id),
+     nearby.open?'close-window':'open-window',node?.id,undefined,input.objectFocusId??undefined),
      'NO OPERABLE WINDOW IN REACH');
   }
   case 'ctxDelete':{

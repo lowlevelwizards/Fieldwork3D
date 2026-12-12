@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {newSession,team,planWatch,stepSession,
   retargetActiveWatch,removeActiveWatch} from '../src/breach-game.ts';
-import {watchPresentation} from '../src/ui/watch-presentation.ts';
+import {watchPresentation,toggleWatchExpansion,collapseWatchExpansion} from '../src/ui/watch-presentation.ts';
 import {activeWatchTarget} from '../src/ui/active-watch-marker.ts';
 import {snapshot,applyReplayFrame} from '../src/breach-replay.ts';
 
@@ -109,11 +109,17 @@ test('HVR cluster preserves exact independent Watch points and cycles owners wit
  assert.equal(group.expanded,false);
  assert.equal(group.handles.length,0);
  assert.equal(group.next.owner,rook.id);
+ assert.equal(watchPresentation({...input,selectedActiveWatch:true}).find(g=>g.key===group.key).expanded,false);
+ toggleWatchExpansion(s,group.key);
  const expanded=watchPresentation({...input,selectedActiveWatch:true}).find(g=>g.members.some(m=>m.owner===rook.id));
  assert.equal(expanded.expanded,true);
  assert.equal(expanded.handles.length,2);
  assert.equal(expanded.next.owner,peer.id);
  assert.notDeepEqual(expanded.handles[0].screen,expanded.handles[1].screen);
+ assert.equal(expanded.handles[0].screen.y,expanded.handles[1].screen.y);
+ assert.equal(Math.abs(expanded.handles[0].screen.x-expanded.handles[1].screen.x),28);
+ collapseWatchExpansion(s);
+ assert.equal(watchPresentation(input).find(g=>g.key===group.key).expanded,false);
  assert.deepEqual(team(s).map(a=>({aim:a.aimInstruction,plan:a.plan})),before);
  const zoomed=watchPresentation({...input,project:p=>({x:p.x*10,y:p.y*10})});
  assert.equal(zoomed.find(g=>g.members.some(m=>m.owner===rook.id)).members.length,1);
@@ -134,7 +140,7 @@ test('a lone WATCH is a direct handle, not a shared tab, even when unselected',(
  assert.equal(selected.expanded,false);
  assert.deepEqual(selected.handles[0].screen,point);
  const picking=readFileSync(new URL('../src/breach-tactical-picking.ts',import.meta.url),'utf8');
- assert.match(picking,/if\(group.members.length>1\)push\(group.next,group.tab,true\)/);
+ assert.match(picking,/if\(group.members.length>1&&!group.expanded\)push\(group.next,group.tab,true\)/);
  assert.match(picking,/push\(handle.member,handle.screen,false\)/);
 });
 

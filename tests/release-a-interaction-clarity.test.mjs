@@ -1,0 +1,64 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {newSession,team,planNearbyInteraction} from '../src/breach-game.ts';
+import {interactionTargets,interactionMarkerPoint} from '../src/ui/interaction-targets.ts';
+import {projectPersonActionSurface} from '../src/ui/context-action-presentation.ts';
+import {resolveTacticalPick} from '../src/ui/tactical-target-resolver.ts';
+import {dispatchTacticalContextCommand} from '../src/breach-tactical-context-command.ts';
+const action=(id)=>({id,label:id,group:'primary'});
+test('A1: explicitly selected person owns even an empty menu; direct treatment stays scoped',()=>{
+ const base=[action('ctxLook'),action('ctxWatch'),action('ctxSecureFirearm')];
+ const empty=projectPersonActionSurface(base,true,false,true);
+ assert.equal(empty.personExclusive,true);
+ assert.deepEqual(empty.nonPersonActions,[]);
+ assert.deepEqual(empty.personActions,[]);
+ const direct=projectPersonActionSurface([...base,action('ctxTreat:patient'),action('ctxRestrainSuspect')],true,false,true);
+ assert.deepEqual(direct.personActions.map(x=>x.id),['ctxTreat:patient','ctxRestrainSuspect']);
+ assert.deepEqual(direct.nonPersonActions,[]);
+});
+test('A2: direct dot selects exact subject rather than cycling to an adjacent person',()=>{
+ const a={kind:'person',personId:'a',distancePx:1,corePx:20,interactionDot:true};
+ const b={kind:'person',personId:'b',distancePx:2,corePx:20};
+ assert.equal(resolveTacticalPick([a,b],'rook','a').personId,'a');
+ const object={kind:'object',objectId:'window:chosen',distancePx:0,corePx:15,interactionDot:true};
+ assert.equal(resolveTacticalPick([object,{kind:'route',owner:'rook',distancePx:0,corePx:14}],'rook').objectId,'window:chosen');
+});
+test('A2: disclosure, stable object IDs, proximity scale and projection are consistent',()=>{
+ const s=newSession(),a=team(s)[0];
+ s.intel.mode='full-view';
+ const window=(id,dx)=>({id,x:a.p.x+dx,y:a.p.y,width:48,vertical:true,open:false,integrity:2,shattered:false,operable:true});
+ s.windows=[window('near',15),window('far',110)];
+ s.coverState=[{id:'known',x:a.p.x+20,y:a.p.y,w:12,h:12,fixture:'chair'},{id:'unknown',x:a.p.x+30,y:a.p.y,w:12,h:12,fixture:'chair'},{id:'fixed',x:a.p.x+40,y:a.p.y,w:12,h:12,fixture:'wall'}];
+ s.intel.cover.clear();s.intel.cover.add(0);s.intel.cover.add(2);
+ const items=interactionTargets(s,a.id);
+ const find=id=>items.find(t=>t.id===id);
+ assert.ok(find('window:near').radius>find('window:far').radius);
+ assert.ok(find('prop:known'));assert.equal(find('prop:unknown'),undefined);assert.equal(find('prop:fixed'),undefined);
+ assert.deepEqual(interactionMarkerPoint(find('window:near'),p=>({...p}),true),{x:a.p.x+15,y:a.p.y});
+ assert.equal(interactionTargets(s,'missing').length,0);
+});
+test('A3: chosen window and prop never substitute a closer object',()=>{
+ const s=newSession(),a=team(s)[0];s.intel.mode='full-view';
+ const make=(id,dx)=>({id,x:a.p.x+dx,y:a.p.y,width:48,vertical:true,open:false,integrity:2,shattered:false,operable:true});
+ s.windows=[make('nearest',12),make('chosen',25)];
+ assert.ok(planNearbyInteraction(s,a.id,'open-window',undefined,undefined,'window:chosen'));
+ assert.equal(a.plan.at(-1).objectId,'window:chosen');
+ const prior=structuredClone(a.plan);
+ assert.equal(planNearbyInteraction(s,a.id,'open-window',undefined,undefined,'window:missing'),false);
+ assert.deepEqual(a.plan,prior);
+ s.coverState=[{id:'nearest',x:a.p.x+10,y:a.p.y,w:12,h:12,fixture:'chair'},{id:'chosen',x:a.p.x+23,y:a.p.y,w:12,h:12,fixture:'chair'}];
+ s.intel.cover.clear();s.intel.cover.add(0);s.intel.cover.add(1);
+ assert.ok(planNearbyInteraction(s,a.id,'push',undefined,undefined,'prop:chosen'));
+ assert.equal(a.plan.at(-1).objectId,'prop:chosen');
+ const planned=structuredClone(a.plan);s.intel.cover.delete(1);
+ assert.equal(planNearbyInteraction(s,a.id,'push',undefined,undefined,'prop:chosen'),false);
+ assert.deepEqual(a.plan,planned);
+});
+test('A3: focused context dispatch authors the exact selected window',()=>{
+ const s=newSession(),a=team(s)[0];s.intel.mode='full-view';
+ const make=(id,dx,open)=>({id,x:a.p.x+dx,y:a.p.y,width:48,vertical:true,open,integrity:2,shattered:false,operable:true});
+ s.windows=[make('closer',10,true),make('chosen',20,false)];
+ const result=dispatchTacticalContextCommand({state:s,selected:a.id,actor:a,node:undefined,door:undefined,selectedActiveWatch:false,action:'ctxWindow',objectFocusId:'window:chosen',medicalCandidate:()=>null});
+ assert.equal(result.outcome,'accepted');
+ assert.equal(a.plan.at(-1).objectId,'window:chosen');assert.equal(a.plan.at(-1).interaction,'open-window');
+});
