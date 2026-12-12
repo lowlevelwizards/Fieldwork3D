@@ -32,17 +32,22 @@ export class ReplayBallisticsRecorder{
       const recordedAt=shot.firedAt??s.seconds-shot.age;
       const evidence=shot.ignitionEvidence;
       const shooter=evidence?undefined:s.operators.find(a=>a.id===shot.shooterId);
+      // Old films can carry an explicit committed platform without a full
+      // snapshot. Prefer that field to a later actor equipment selection.
+      const recordedPlatform=shot.weapon==='carbine'||shot.weapon==='smg'||shot.weapon==='rifle'||shot.weapon==='shotgun'?shot.weapon:undefined;
+      const changedPlatform=!!recordedPlatform&&!!shooter&&recordedPlatform!==shooter.weapon;
+      const historicalConfig=changedPlatform?undefined:shooter?.weaponConfiguration;
       this.shots.push({
         ...shot,start:position(shot.start),end:position(shot.end),
         ...(evidence?{ignitionEvidence:Object.freeze({...evidence})}:{}),
-        weaponAtFire:evidence?.primaryPlatform??shooter?.weapon,
+        weaponAtFire:evidence?.primaryPlatform??recordedPlatform??shooter?.weapon,
         secondaryWeaponAtFire:shot.secondaryWeapon,
-        receiverAtFire:evidence?.receiver??shooter?.weaponConfiguration?.build?.parts.receiver,
-        familyAtFire:evidence?.family??shooter?.weaponConfiguration?.build?.family,
+        receiverAtFire:evidence?.receiver??historicalConfig?.build?.parts.receiver,
+        familyAtFire:evidence?.family??historicalConfig?.build?.family,
         nominalCaliberAtFire:shot.secondaryWeapon?'9×19 mm':nominalCaliber[
-          FAMILY_PARTS[evidence?.receiver??shooter?.weaponConfiguration?.build?.parts.receiver??'']?.feed??''],
+          FAMILY_PARTS[evidence?.receiver??historicalConfig?.build?.parts.receiver??'']?.feed??''],
         suppressedAtFire:evidence?.suppressed??(!shot.secondaryWeapon&&
-          shooter?.weaponConfiguration?.slots.muzzle==='muzzle-suppressor'),
+          historicalConfig?.slots.muzzle==='muzzle-suppressor'),
         recordedAt:Number.isFinite(recordedAt)?recordedAt:s.seconds
       });
       this.lastShotId=shot.id;
