@@ -112,6 +112,28 @@ jobs:
           # Fail closed when there is no valid real-browser candidate result.
           # The base output documents inherited failures independently.
           test "$c" -eq 0
+          if [ "$WORKLOAD" = studio-unification ] && [ "$b" -eq 0 ]; then
+            node --input-type=module <<'NODE'
+          import fs from 'node:fs';import assert from 'node:assert/strict';
+          const dir='artifacts/core-d-browser/';
+          const read=kind=>JSON.parse(fs.readFileSync(dir+kind+'-studio/metrics.json'));
+          const b=read('base'),c=read('candidate');
+          assert.deepEqual(c.map(x=>x.view),b.map(x=>x.view),'different browser cases');
+          const comparison=[];
+          for(const [i,row] of c.entries()){
+           const prior=b[i];
+           if(!prior.initial)continue;
+           for(const phase of ['initial','final']){
+            assert.ok(row[phase]&&Number.isFinite(row[phase].contexts)&&Number.isFinite(row[phase].lost));
+            assert.ok(row[phase].contexts<=prior[phase].contexts,row.view+' '+phase+' context growth');
+            assert.ok(row[phase].lost<=prior[phase].lost,row.view+' '+phase+' context loss growth');
+           }
+           comparison.push({view:row.view,before:{coldMs:prior.coldMs,warmMs:prior.warmMs,initial:prior.initial,final:prior.final},after:{coldMs:row.coldMs,warmMs:row.warmMs,initial:row.initial,final:row.final}});
+          }
+          assert.equal(comparison.length,3,'missing desktop/portrait/landscape evidence');
+          fs.writeFileSync(dir+'comparison.json',JSON.stringify(comparison,null,2)+'\n');
+          NODE
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
