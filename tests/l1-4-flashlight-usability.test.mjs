@@ -187,3 +187,14 @@ test('Release B: sector raster bounds include all lit points and reject distant 
   if(illuminationAt({x,y},[source],[],0)>0)assert.ok(x>=b.minX-1e-8&&x<=b.maxX+1e-8&&y>=b.minY-1e-8&&y<=b.maxY+1e-8);
  }
 });
+
+test('Release B: issued headband lamp has distinct short broad profile and rejects hard headwear',()=>{
+ const a={name:'Rook',health:4,weaponLightOn:true,p:{x:0,y:0},heading:.5,equipment:initialEquipmentLoadout('carbine'),wardrobe:{...initialWardrobe(),styles:{headwear:'patrol-cap'}}};
+ a.equipment.slots.head='head-cap';a.equipment.slots.utility='utility-headlamp';
+ assert.equal(operatorLightKind(a),'headlamp');
+ assert.equal(lightControlState(a,'planning').shortText,'HEADLAMP ON');
+ const beam=operatorLightBeam(a,{x:99,z:99,yaw:0},true);
+ assert.equal(beam.heading,a.heading);assert.deepEqual(beam.p,a.p);assert.equal(beam.range,90);assert.ok(beam.halfAngle>.58);
+ a.equipment.slots.head='head-helmet';assert.equal(operatorLightKind(a),null);
+ a.equipment.slots.head='head-cap';a.wardrobe.styles.headwear='boonie';assert.equal(operatorLightKind(a),null);
+});

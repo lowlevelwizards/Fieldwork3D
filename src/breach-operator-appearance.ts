@@ -19,6 +19,23 @@ import {utilityVisualProfile} from './breach-utility-kind.ts';
 import {visibleThrowableCanisters,fittedFlashCanisterSocket,visibleDoorWedges,wedgeSocket,
  visibleFlexCuffs,flexCuffSocket} from './equipment-field-visuals.ts';
 import * as THREE from 'three';
+import {headlampFitted,helmetLightFitted} from './equipment-weapon-light-operations.ts';
+const headlampModels=new WeakMap<OperatorRig,THREE.Group>();
+function syncHeadlampModel(r:OperatorRig,enabled:boolean,headwear:string){
+ let group=headlampModels.get(r);
+ if(!group&&!enabled)return;
+ if(!group){
+  group=new THREE.Group();group.name='issued-headband-headlamp';r.head.add(group);headlampModels.set(r,group);
+  const box=(name:string,x:number,y:number,z:number,w:number,h:number,d:number,material:THREE.Material)=>{
+   const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.name=name;m.position.set(x,y,z);group!.add(m);
+  };
+  for(const x of [-4.6,4.6])box('headlamp-band',x,6.4,0,.45,.85,9.2,r.weaponDark);
+  for(const z of [-4.6,4.6])box('headlamp-band',0,6.4,z,9.2,.85,.45,r.weaponDark);
+  box('headlamp-housing',5,6.7,0,1.45,2,3.4,r.weaponDark);
+  box('headlamp-lens',5.8,6.7,0,.3,1.35,2.5,r.weaponSteel);
+ }
+ group.visible=enabled;const s=headwear==='bare'?.88:1;group.scale.set(s,1,s);
+}
 import {operatorPixelTextures} from './rendering/pixel-materials.ts';
 import {syncHipSecondaryVisual} from './secondary-holster-visual.ts';
 import {equipmentCarrySocket,utilityDisplaySocket} from './equipment-carry-visuals.ts';
@@ -121,6 +138,8 @@ export function updateOperatorAppearance(r:OperatorRig,p:OperatorAppearanceInput
   const clothing=appearanceChanged?
     resolvedWardrobe(visualWardrobe,p.equipment):previousAppearance!.outfit;
   if(appearanceChanged){
+  const lightKit={equipment:p.equipment,wardrobe:p.wardrobe};
+  syncHeadlampModel(r,headlampFitted(lightKit),clothing.headwear);
   // Passive, actual-pelvis-mounted S4 carry. An unissued or unequipped
   // secondary does not materialize. S5 will take over drawing authority.
 
@@ -194,7 +213,7 @@ export function updateOperatorAppearance(r:OperatorRig,p:OperatorAppearanceInput
   r.medicalPouch.rotation.z=medicalAnchor.angle;
   r.radioUnit.visible=gear?.utility==='utility-radio';
   r.utilityTool.visible=['utility-light','utility-breach','utility-pry',
-    'utility-cutter','utility-wedge'].includes(gear?.utility??'');
+    'utility-cutter','utility-wedge'].includes(gear?.utility??'')&&!helmetLightFitted(lightKit);
   const utilityAnchor=resolveWardrobeDisplayMount(
     'utility',p.utilityCarryLocation??'rig',p.wardrobe?.mounts?.utility,
     gear?.utility??'utility-none',packItem!=='backpack-none')??
@@ -701,6 +720,7 @@ export function updateOperatorAppearance(r:OperatorRig,p:OperatorAppearanceInput
   updateOperatorEquipmentDetails(r.equipmentDetails,gear,
     visibleFlashes.length>0,legacySmoke);
   if(gear?.utility==='utility-wedge')r.equipmentDetails.tools['utility-wedge'].visible=false;
+  if(helmetLightFitted(lightKit))r.equipmentDetails.tools['utility-light'].visible=false;
   }
   // Dynamic magazine weight is intentionally outside the static appearance
   // fingerprint: firing or replaying a round must not rebuild costume meshes.

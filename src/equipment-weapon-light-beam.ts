@@ -36,10 +36,10 @@ export function infraredLightBeam(actor:{p:Pt;heading:number}){
 }
 /** Presentation color is not a perception modifier. Keep original portable tint. */
 export const OPERATOR_LIGHT_TINT:Readonly<Record<OperatorLightKind,number>>={
- mounted:0xc5e0ff,portable:0xd8e8dc,helmet:0xd4e5e6,infrared:0xd8e8dc
+ mounted:0xc5e0ff,portable:0xd8e8dc,helmet:0xd4e5e6,headlamp:0xd8e8dc,infrared:0xd8e8dc
 };
 export const OPERATOR_LIGHT_WARMTH:Readonly<Record<OperatorLightKind,number>>={
- mounted:-.45,portable:0,helmet:-.12,infrared:0
+ mounted:-.45,portable:0,helmet:-.12,headlamp:0,infrared:0
 };
 export function operatorLightBeam(actor:WeaponLightOwner&{p:Pt;heading:number},
  muzzle:{x:number;z:number;yaw:number},modern=false):{p:Pt;heading:number;range:number;halfAngle:number;intensity:number;profile?:LightProfile;kind:OperatorLightKind}{
@@ -49,6 +49,7 @@ export function operatorLightBeam(actor:WeaponLightOwner&{p:Pt;heading:number},
   kind,
   p:weaponLightEmitter(muzzle,actor.weaponConfiguration),heading:muzzle.yaw,range:modern?LIGHT_BEAM_RANGE*1.12:LIGHT_BEAM_RANGE,halfAngle:LIGHT_BEAM_HALF_ANGLE,intensity:modern?1:.92,...(modern?{profile:'mounted' as const}:{})
  };
+ if(kind==='headlamp')return {kind,p:{...actor.p},heading:actor.heading,range:modern?90:80,halfAngle:.62,intensity:modern?.65:.55,...(modern?{profile:'helmet' as const}:{})};
  if(kind==='helmet')return {kind,p:{...actor.p},heading:actor.heading,range:modern?110:98,halfAngle:.58,intensity:modern?.72:.6,...(modern?{profile:'helmet' as const}:{})};
  return {kind,p:{...actor.p},heading:actor.heading,range:modern?118:105,halfAngle:.46,intensity:modern?.90:.68,...(modern?{profile:'portable' as const}:{})};
 }

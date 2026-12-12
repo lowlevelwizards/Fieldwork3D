@@ -30,17 +30,24 @@ export function weaponLightEmitting(actor:WeaponLightOwner|undefined):boolean{
 export const portableLightFitted=(a:Pick<WeaponLightOwner,'equipment'>|undefined)=>
  a?.equipment?.slots.utility==='utility-light';
 export const infraredLightFitted=(a:Pick<WeaponLightOwner,'equipment'>|undefined)=>a?.equipment?.slots.utility==='utility-ir';
-export type OperatorLightKind='infrared'|'mounted'|'helmet'|'portable';
+export type OperatorLightKind='infrared'|'mounted'|'helmet'|'headlamp'|'portable';
 /** An appearance option describes the mount, not an issued lamp. */
 export function helmetLightFitted(a:Pick<WeaponLightOwner,'equipment'|'wardrobe'>|undefined):boolean{
  if(!portableLightFitted(a)||a?.equipment?.slots.head!=='head-helmet'||!a.wardrobe?.helmetField)return false;
  const shell=a.wardrobe.styles?.headwear??'ach';
  return isFieldHelmet(shell)&&resolveHelmetField(shell,a.wardrobe.helmetField).light;
 }
+export function headlampFitted(a:Pick<WeaponLightOwner,'equipment'|'wardrobe'>|undefined):boolean{
+ const slots=a?.equipment?.slots;
+ if(slots?.utility!=='utility-headlamp'||!['head-none','head-cap'].includes(slots.head))return false;
+ const style=a?.wardrobe?.styles?.headwear??(slots.head==='head-none'?'bare':'patrol-cap');
+ return ['bare','patrol-cap','beanie'].includes(style);
+}
 export function operatorLightKind(a:Pick<WeaponLightOwner,'equipment'|'wardrobe'|'weaponConfiguration'>|undefined):OperatorLightKind|null{
  if(infraredLightFitted(a))return 'infrared';
  if(fittedWeaponLight(a))return 'mounted';
  if(helmetLightFitted(a))return 'helmet';
+ if(headlampFitted(a))return 'headlamp';
  return portableLightFitted(a)?'portable':null;
 }
 export const operatorLightFitted=(a:WeaponLightOwner|undefined)=>operatorLightKind(a)!==null;

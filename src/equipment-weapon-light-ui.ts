@@ -12,8 +12,8 @@ export function lightControlState(actor:LightControlOperator|undefined,
  phase:string,replaying=false){
  const kind=operatorLightKind(actor),mounted=kind!==null;
  const ir=kind==='infrared';
- const label=ir?'IR illuminator':kind==='helmet'?'Helmet light':kind==='portable'?'Portable light':'Weapon light';
- const short=ir?'IR':kind==='helmet'?'HELMET':kind==='portable'?'HAND LIGHT':'LIGHT';
+ const label=ir?'IR illuminator':kind==='helmet'?'Helmet light':kind==='headlamp'?'Headlamp':kind==='portable'?'Portable light':'Weapon light';
+ const short=ir?'IR':kind==='helmet'?'HELMET':kind==='headlamp'?'HEADLAMP':kind==='portable'?'HAND LIGHT':'LIGHT';
  const on=operatorLightEmitting(actor);
  const name=actor?.name.toUpperCase()??'NO OPERATOR';
  const status=!mounted?'NOT FITTED':on?'ON':'OFF';

@@ -6,7 +6,7 @@ import type {ConductReceipt} from './dispatch-operational-assessment.ts';
 export const CAREER_STARTING_FUNDS=150;
 export const CAREER_GEAR_PRICES:Readonly<Record<string,number>>={
  'head-bump':0,'head-helmet':180,'armor-soft':125,'armor-carrier':420,'rig-light':75,'rig-full':140,'belt-light':20,'belt-standard':35,'belt-battle':85,'belt-padded':100,
- 'medical-basic':25,'medical-trauma':130,'utility-light':35,'utility-ir':180,'utility-camera':250,'utility-breach':160,'utility-pry':90,'utility-cutter':110,'utility-wedge':25,'utility-radio':0,
+ 'medical-basic':25,'medical-trauma':130,'utility-light':35,'utility-headlamp':40,'utility-ir':180,'utility-camera':250,'utility-breach':160,'utility-pry':90,'utility-cutter':110,'utility-wedge':25,'utility-radio':0,
  'backpack-hydration':0,'nvg:monocular':625,'nvg:dual-tube':1250
 };
 export const CAREER_WEAPON_PRICES={carbine:480,smg:350,rifle:520,shotgun:330} as const;
