@@ -1,4 +1,3 @@
-import {careerTrustLabel} from '../../dispatch-career-authorizations.ts';
 import type {CampaignState} from '../../campaign-state.ts';
 import {uiNode as node,uiButton as button} from '../dom-elements.ts';
 import {createCampaignSectionSwitcher} from './section-switcher.ts';
@@ -21,14 +20,9 @@ export function createCareerWorkspace(c:CampaignState,a:Actions){
   operations?.openRecord(id);
  };
  const progression=()=>{const pane=node('div','campaign-career-progression-pane');const p=createCareerProgression(c,a,'career-page');if(p)pane.append(p);return pane;};
- const records=()=>{operations=createOperationHistory(c,{state:a.records,replay:a.replay,personnel:a.inspectPerson});return operations.root;};
+ const records=()=>{operations=createOperationHistory(c,{state:a.records,replay:a.replay,personnel:a.inspectPerson});const pane=node('div','cec-career-records');pane.append(operations.root,department());return pane;};
  const department=()=>{
   const p=projectDepartmentRecord(c),d=p.department,pane=node('div','campaign-career-department-pane');
-  const standing=node('section','cxr-department-standing');
-  standing.append(node('h2','','Department standing'),node('strong','cxr-standing-value',c.dispatchAuthorizations?careerTrustLabel(c.dispatchAuthorizations,d.standing):p.tier),node('small','campaign-note',c.dispatchAuthorizations?'Current operational confidence':'Legacy career · new authorizations begin after a reviewed response'));
-  const bar=node('progress','');bar.max=100;bar.value=d.standing;bar.setAttribute('aria-label','Department standing');if(!c.dispatchCareerProfile)standing.append(bar);
-  if(p.latest)standing.append(node('p','campaign-note',(p.latest.standingDelta>0?'+':'')+p.latest.standingDelta+' last response · '+p.latest.operatingSupport+' CR support'));
-  standing.append(node('p','campaign-note','Operational standing is not a legal finding. Unreviewed responses do not establish absence of harm.'));pane.append(standing);
   const metrics=node('div','cxr-career-metrics');
   for(const [label,value] of [['Completed',d.successful+' / '+d.responses],['Documented reviews',d.reviewed],['Unreviewed',p.unreviewed],['Harm responses',d.harmResponses],['Recorded surrenders',d.surrenders],['Lifetime support',d.operatingSupport+' CR']] as const){
    const cell=node('div');cell.append(node('strong','',String(value)),node('small','',label));metrics.append(cell);
@@ -60,11 +54,8 @@ export function createCareerWorkspace(c:CampaignState,a:Actions){
     const person=c.operators.find(o=>o.id===e.operatorId),row=node('div','cxr-team-record-row'),copy=node('div','cxr-team-copy');copy.append(node('strong','',person?.serviceName??person?.callsign??'Personnel record unavailable'),node('small','','Day '+e.day+' · '+e.detail));row.append(copy);body.append(row);
    }n+=12;if(n<relevant.length)body.append(more);}draw();if(!relevant.length)body.append(node('p','campaign-note','No retained personnel milestones.'));
   });pane.append(events);
-  const calendar=node('details','cxr-career-schedule');calendar.dataset.campaignDetail='career-schedule';calendar.append(node('summary','','Scheduling record · '+p.schedule.length));
-  focusCampaignDetail(calendar,'Scheduling record','page',body=>{let n=0;const more=button('Show more',()=>draw());function draw(){more.remove();for(const e of p.schedule.slice(n,n+12))body.append(node('p','campaign-note','Day '+e.day+' · '+e.kind+' · '+e.title+(e.standingDelta?' · '+e.standingDelta+' standing':'')));n+=12;if(n<p.schedule.length)body.append(more);}draw();if(!p.schedule.length)body.append(node('p','campaign-note','No recorded scheduling decisions.'));});pane.append(calendar);
-  pane.append(button('Review investigations in Cases',a.cases),button('Manage active personnel',a.personnel));
   return pane;
  };
- root.append(createCampaignSectionSwitcher('career-workspace',[{id:'progression',label:'Progression',content:progression},{id:'records',label:'Operations',content:records},{id:'department',label:'Department',content:department}],a.section,id=>{a.onSection(id);a.paint();}));
+ root.append(createCampaignSectionSwitcher('career-workspace',[{id:'progression',label:'Development',content:progression},{id:'records',label:'Records',content:records}],a.section==='department'?'records':a.section,id=>{a.onSection(id);a.paint();}));
  return {root,openRecord};
 }

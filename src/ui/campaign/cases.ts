@@ -58,14 +58,15 @@ export function createCareerCases(c:CampaignState,a:CareerCaseActions){
  const route=focusCampaignDetail(investigations,'Investigations','page',body=>{
   const groups=projectRevealedInvestigations(c);
   body.append(node('small','campaign-note',campaignIntelBalance(c)+' evidence available'));
-  if(calendar.queued.length){const pending=node('section','cxr-investigation-chain');pending.append(node('h3','','Pending leads'),node('p','campaign-note','Awaiting assignment capacity. No deadline is running.'));appendBatches(pending,calendar.queued,k=>{const p=summarizeCareerCase(c,k),row=node('div','cxr-investigation-node');row.append(node('strong','',p.title),node('small','campaign-note',p.objective+' · '+p.location),node('p','campaign-note',p.lead));return row;});body.append(pending);}
+  const grouped=new Set(groups.flatMap(g=>g.nodes.map(n=>n.id)));const unlinked=calendar.queued.filter(k=>!grouped.has(k.id));
+  if(unlinked.length){const pending=node('section','cxr-investigation-chain');pending.append(node('h3','','Unlinked pending reports'),node('p','campaign-note','Awaiting assignment capacity. No deadline is running.'));appendBatches(pending,unlinked,k=>{const p=summarizeCareerCase(c,k),row=node('div','cxr-investigation-node');row.append(node('strong','',p.title),node('small','campaign-note',p.objective+' · '+p.location),node('p','campaign-note',p.lead));return row;});body.append(pending);}
   if(!groups.length){body.append(node('p','campaign-note','No revealed links yet. Related responses appear here when campaign evidence or completed objectives reveal them.'));return;}
   appendBatches(body,groups,g=>{
    const chain=node('section','cxr-investigation-chain');
    chain.append(node('h3','',g.label),node('small','campaign-note',g.nodes.length+' revealed responses'));
    for(const n of g.nodes){
     const entry=node('div','cxr-investigation-node');
-    entry.append(node('strong','',n.title),node('small','campaign-note',n.status+' · '+n.location));
+    entry.dataset.caseStatus=n.contract.status;entry.dataset.pending=String(calendar.queued.some(k=>k.id===n.id));entry.append(node('strong','',n.title),node('small','campaign-note',n.status+' · '+n.location));
     for(const e of g.edges.filter(e=>e.to===n.id)){
      const link=node('div','cxr-investigation-edge');
      link.append(node('strong','','From '+e.source),node('p','campaign-note',e.narrative));
@@ -83,9 +84,10 @@ export function createCareerCases(c:CampaignState,a:CareerCaseActions){
  });
  root.append(investigations);
  const archive=node('details','cxr-case-archive');archive.dataset.campaignDetail='closed-responses';
- const closed=c.contracts.filter(k=>['completed','failed','expired'].includes(k.status)).sort((a,b)=>b.deadline-a.deadline);
- archive.append(node('summary','','Closed responses · '+closed.length));
- const archiveRoute=focusCampaignDetail(archive,'Closed responses','page',body=>{
+ const recorded=new Set(c.history.map(r=>r.contractId));
+ const closed=c.contracts.filter(k=>['completed','failed','expired'].includes(k.status)&&!recorded.has(k.id)).sort((a,b)=>b.deadline-a.deadline);
+ archive.append(node('summary','','Non-field history · '+closed.length));
+ const archiveRoute=focusCampaignDetail(archive,'Non-field response history','sheet',body=>{
   if(!closed.length)body.append(node('p','campaign-note','No closed responses.'));
   appendBatches(body,closed,k=>{
    const row=node('div','cxr-investigation-node');
@@ -97,6 +99,6 @@ export function createCareerCases(c:CampaignState,a:CareerCaseActions){
    return row;
   },12);
  });
- const secondary=node('div','cxr-case-secondary');secondary.append(createDutyCalendar(c,{review:a.review,standDown:a.standDown,personnel:()=>a.team(),rewards:a.supply,record:a.record},true,calendar),archive);root.append(secondary);
+ const secondary=node('div','cxr-case-secondary');secondary.append(createDutyCalendar(c,{review:a.review,standDown:a.standDown,personnel:()=>a.team(),rewards:a.supply,record:a.record},true,calendar));if(closed.length)secondary.append(archive);root.append(secondary);
  return root;
 }
