@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newDispatchPatrolCareer} from '../src/dispatch-campaign-starter.ts';
 import {acceptContract,resolveOperation,readCampaign,standDownCampaignDay} from '../src/campaign-state.ts';
-import {dispatchContinuity,recordedOperationTitle,dispatchOutcomeStory} from '../src/briefing/dispatch-continuity.ts';
+import {dispatchContinuity,recordedOperationTitle,dispatchOutcomeStory,dispatchInvestigationSubjects} from '../src/briefing/dispatch-continuity.ts';
 
 test('F1: prior operation identity and only the receipt authorizing a branch survive reload',()=>{
  const c=newDispatchPatrolCareer(932),k=c.contracts[0],active=acceptContract(c,k.id);
@@ -73,4 +73,30 @@ test('F4: long-run recorded identities and verified links remain consistent acro
  }
  assert.ok(samples>=100);
  console.log('F long-run settled operations',samples);
+});
+
+test('F2: recurring record subjects remain scoped, named recovery remains exact, and prior records do not assert current presence',()=>{
+ const c=newDispatchPatrolCareer(932),k=c.contracts[0],active=acceptContract(c,k.id);
+ const next=resolveOperation(active,{id:'f-affiliation',contractId:k.id,day:c.day,outcome:'success',grade:'B',elapsed:60,
+ participatingIds:c.squadIds,casualties:[],objective:true,events:[],
+ recoveredEvidence:[{id:'f-records',kind:'documents',evidence:{topic:'affiliation',group:'organised-criminals'}},
+ {id:'f-contact',kind:'communications',evidence:{topic:'associates',group:'organised-criminals'}}]});
+ const linked=next.contracts.find(x=>x.graph?.sources.some(s=>s.receiptId));
+ assert.ok(linked);
+ const subjects=dispatchInvestigationSubjects(next,linked);
+ assert.equal(subjects.affiliationRecords.length,1);
+ assert.equal(subjects.affiliationRecords[0].records,2);
+ assert.equal(subjects.affiliationRecords[0].sourceOperations,1);
+ assert.match(subjects.notes.join(' '),/current presence unconfirmed/);
+ assert.ok(subjects.place);
+ const unrelated=next.contracts.find(x=>x.graph?.rootId!==linked.graph.rootId&&!x.followUpOf);
+ assert.ok(unrelated);
+ assert.equal(dispatchInvestigationSubjects(next,unrelated).affiliationRecords.length,0);
+ const restored=readCampaign(JSON.stringify(next));assert.ok(restored);
+ assert.deepEqual(dispatchInvestigationSubjects(restored,linked),subjects);
+ const missing=next.operators[0],recovery={...linked,id:'f-recovery',graph:undefined,recoveryOperatorId:missing.id,followUpOf:k.id};
+ const retry={...recovery,id:'f-retry',followUpOf:recovery.id};
+ const withRecovery={...next,contracts:[...next.contracts,recovery,retry]};
+ assert.equal(dispatchInvestigationSubjects(withRecovery,recovery).person.id,missing.id);
+ assert.deepEqual(dispatchInvestigationSubjects(withRecovery,recovery).person,dispatchInvestigationSubjects(withRecovery,retry).person);
 });
