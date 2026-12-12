@@ -1,3 +1,6 @@
+import {CAREER_STARTING_FUNDS} from './dispatch-career-economy.ts';
+import {initialAuthorizations} from './dispatch-career-authorizations.ts';
+import {reconcileDispatchCaseBoard} from './dispatch-response-calendar.ts';
 import {enableCampaignGearEconomy} from './campaign-gear-economy.ts';
 import {DISPATCH_PATROL_PROFILE} from './dispatch-career-profile.ts';
 /** D3/D4 narrow pilot: the one authored 2015 SWAT appearance.
@@ -51,19 +54,19 @@ export function newDispatchPilotCampaign(seed:number,draft?:DispatchCampaignDraf
 export function prepareDispatchOpening(campaign:CampaignState):CampaignState{
  if(campaign.rules?.template!=='dispatch'||campaign.dispatchSetup?.preset!=='career'||
     campaign.day!==1||campaign.history.length||campaign.activeContractId)return campaign;
- return graphOpeningOffers(campaign);
+ return reconcileDispatchCaseBoard(graphOpeningOffers(campaign));
 }
 
 /** Explicit saved patrol profile. Legacy creator calls remain compatible. */
-export function newDispatchPatrolCareer(seed:number):CampaignState{
+export function newDispatchPatrolCareer(seed:number,legacy=true):CampaignState{
  const setup=createDispatchSetup({preset:'career',referenceId:'us-swat-2015',
   timeMode:'fixed',equipmentScope:'department',unlockMode:'career',economy:'standard',startingInventory:'issued'});
- return enableCampaignGearEconomy(prepareDispatchOpening({...newCampaign(seed,createCampaignRules('dispatch'),'Dispatch Department Career',DISPATCH_PATROL_PROFILE),dispatchSetup:setup}));
+ return enableCampaignGearEconomy(prepareDispatchOpening({...newCampaign(seed,createCampaignRules('dispatch'),'Dispatch Department Career',DISPATCH_PATROL_PROFILE),dispatchSetup:setup,...(!legacy?{dispatchAuthorizations:initialAuthorizations(),funds:CAREER_STARTING_FUNDS}:{})}));
 }
 
 /** The creator chooses this one entry point. Draft-only intent is not saved;
  * the explicit versioned profile owns persistence and progression. */
 export function createDispatchCareerFromDraft(seed:number,draft:DispatchCampaignDraft):CampaignState{
  createDispatchSetup(draft);
- return draft.patrolCareer?newDispatchPatrolCareer(seed):enableCampaignGearEconomy(prepareDispatchOpening(newDispatchPilotCampaign(seed,draft)));
+ return draft.patrolCareer?newDispatchPatrolCareer(seed,false):enableCampaignGearEconomy(prepareDispatchOpening(newDispatchPilotCampaign(seed,draft)));
 }

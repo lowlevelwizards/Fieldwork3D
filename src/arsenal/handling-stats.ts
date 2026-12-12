@@ -4,7 +4,7 @@
  */
 import {WEAPONS} from '../breach-combat.ts';
 import {BALLISTICS} from '../breach-ballistics.ts';
-import {resolveWeaponAssembly} from '../equipment-weapon-assemblies.ts';
+import {resolveWeaponAssembly,type WeaponConfiguration} from '../equipment-weapon-assemblies.ts';
 import {weaponHandlingModifiers,sightAcquisitionScale,sightSpreadScale}
  from '../equipment-weapon-handling.ts';
 import {arsenalRecipeToLegacy,type ArsenalRecipeV2} from './recipes.ts';
@@ -23,6 +23,9 @@ const decimals=(v:number,n=2)=>v.toFixed(n);
 export function arsenalHandlingStats(recipe:ArsenalRecipeV2):readonly ArsenalHandlingStat[]|null{
  const config=arsenalRecipeToLegacy(recipe);
  if(!config)return null;
+ return handlingStatsForConfiguration(config);
+}
+export function handlingStatsForConfiguration(config:WeaponConfiguration):readonly ArsenalHandlingStat[]{
  const weapon=WEAPONS[config.weapon],ballistics=BALLISTICS[config.weapon];
  const mods=weaponHandlingModifiers(config);
  const assembly=resolveWeaponAssembly(config);

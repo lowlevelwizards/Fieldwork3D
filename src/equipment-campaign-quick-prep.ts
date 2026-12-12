@@ -1,7 +1,7 @@
 import {readGlockRecipe,type GlockRecipe} from './arsenal/glock-saved-builds.ts';
 import {normalizeGlockCustomization} from './weapons/geometry/glock-customization.ts';
 import {careerEquipmentAuthorization} from './dispatch-career-equipment.ts';
-import {attachmentPrice} from './equipment-weapon-inventory.ts';
+import {campaignAttachmentPrice} from './equipment-weapon-inventory.ts';
 import {effectiveDispatchSetup} from './dispatch-campaign-setup.ts';
 import {settleGearExchange} from './campaign-gear-economy.ts';
 /** Campaign quick preparation: pure, stock-aware transactions. The owner
@@ -191,7 +191,7 @@ export function quoteCampaignSecondaryRecipe(c:CampaignState,id:string,raw:Glock
  for(const part of to)if(!from.includes(part)){
   const authorization=careerEquipmentAuthorization(c,'attachment',part);
   if(authorization&&!authorization.allowed)return fail(authorization.reason);
-  if((stock[part]??0)>0)stock[part]--;else cost+=attachmentPrice(part);
+  if((stock[part]??0)>0)stock[part]--;else cost+=campaignAttachmentPrice(c,part);
  }
  const unlimited=c.rules?.template==='dispatch'&&effectiveDispatchSetup(c).economy==='unlimited';
  if(!unlimited&&next.funds<cost)return fail('Insufficient funds');

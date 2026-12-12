@@ -1,3 +1,5 @@
+import type {CampaignState} from './campaign-state.ts';
+import {CAREER_ATTACHMENT_PRICES} from './dispatch-career-economy.ts';
 /** Equipment 19.08: finite campaign attachment stock. Standard factory
  * components are included with a purchased weapon and cost no extra credit.
  * Non-default modules move between shared stores and equipped assemblies.
@@ -18,6 +20,7 @@ export const ATTACHMENT_PRICES:Readonly<Record<string,number>>={
 };
 export const attachmentPrice=(id:string):number=>
  WEAPON_ATTACHMENTS[id]?ATTACHMENT_PRICES[id]??0:-1;
+export const campaignAttachmentPrice=(c:CampaignState,id:string):number=>c.dispatchAuthorizations?CAREER_ATTACHMENT_PRICES[id]??attachmentPrice(id):attachmentPrice(id);
 export const catalogStockIds=Object.keys(WEAPON_ATTACHMENTS)
  .filter(id=>attachmentPrice(id)>0);
 export function readAttachmentStock(raw:unknown):Record<string,number>{

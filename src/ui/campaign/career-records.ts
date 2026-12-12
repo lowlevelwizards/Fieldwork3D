@@ -1,3 +1,5 @@
+import {CAPABILITIES} from '../../dispatch-career-authorizations.ts';
+import {conductLabel} from '../../dispatch-operational-assessment.ts';
 import type {CampaignState,CampaignReport} from '../../campaign-state.ts';
 import {recoveredEvidenceSummary} from '../../breach-optional-intel.ts';
 import {uiNode as node,uiButton as button} from '../dom-elements.ts';
@@ -37,7 +39,10 @@ export function createOperationRecord(c:CampaignState,r:CampaignReport,a:{replay
   else if(p.delivered!==null)consequences.append(node('p','campaign-note','No physical stock delivered.'));
   root.append(consequences);
  }
- if(report.recoveredEvidence?.length)root.append(node('p','campaign-note','Recovered evidence · '+recoveredEvidenceSummary(report.recoveredEvidence)));
+ if(report.dispatchAuthorization){const a=report.dispatchAuthorization;const cap=CAPABILITIES.find(x=>x.id===a.earned);root.append(node('p','campaign-note',cap?'Capability authorized · '+cap.label+' · purchase or issue separately':a.change>0?'Authorization progress improved':a.change<0?'Authorization progress reduced':'Authorization progress unchanged'));}
+ if(report.dispatchFunding){const f=report.dispatchFunding;root.append(node('p','campaign-note','Department allocation '+f.allocation+' CR · conduct support +'+f.conductSupport+' · overhead −'+f.overhead+' · net +'+f.net+' CR'));}
+  if(report.dispatchConduct){const conduct=node('section','cxr-record-closeout');conduct.append(node('h3','','Operational conduct · '+report.dispatchConduct.score+'/100'));for(const f of report.dispatchConduct.factors)conduct.append(node('p','campaign-note',conductLabel(f.id)+' · '+(f.score===null?'Not assessed':f.score+'/100')+' · '+f.detail));root.append(conduct);}
+  if(report.recoveredEvidence?.length)root.append(node('p','campaign-note','Recovered evidence · '+recoveredEvidenceSummary(report.recoveredEvidence)));
  if(p.closeout){
   const detail=node('details','cxr-record-closeout');detail.dataset.campaignDetail='operation:'+report.id;detail.append(node('summary','','Reported lead & documented outcome'));
   const closeout=p.closeout;

@@ -85,7 +85,7 @@ export type CombatFiringPorts={
  notify:(session:Session,message:string)=>void;
  hear:(session:Session,point:Pt,radius:number,kind:string)=>void;
  battleEvent:(session:Session,kind:BattleEvent['kind'],
-  actor:TeamActor|null,point:Pt,message:string)=>void;
+  actor:TeamActor|null,point:Pt,message:string,meta?:BattleEvent['meta'])=>void;
 };
 const d=(a:Pt,b:Pt)=>length(a,b);
 const clone=(p:Pt):Pt=>({...p});

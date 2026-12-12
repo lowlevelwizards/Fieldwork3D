@@ -6,10 +6,11 @@ import {CAREER_CASE_BANDS,careerCaseBandForSuccess,type CareerCaseBand} from './
 import {dispatchIncidentDefinition} from './dispatch-case-contract.ts';
 export function careerOfferBand(c:CampaignState|undefined,seed:number,related=false):CareerCaseBand|undefined{
  if(!c||!dispatchCareerProgress(c))return undefined;
- const chapter=careerCaseBandForSuccess(c.dispatchDepartment!.successful);
+ const chapter=careerCaseBandForSuccess(dispatchCareerProgress(c)!.chapter.successful);
+ const confidence=c.dispatchAuthorizations&&c.dispatchDepartment!.standing<35?0:4;
  const ready=c.operators.filter(o=>canDeployPersonnel(o,true)).length;
  const readiness=ready<=1?0:ready===2?1:ready<=3?2:ready<=5?3:4;
- const cap=Math.min(chapter,readiness);
+ const cap=Math.min(chapter,readiness,confidence);
  // Separate deterministic offer lane: routine work stays in rotation, even
  // for veteran teams. Evidence-linked branches favor the available ceiling.
  const roll=((Math.imul(seed^0x55c1b817,0x85ebca6b)>>>0)%100);

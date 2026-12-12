@@ -1,3 +1,5 @@
+import {equipmentPurposeHint} from '../../equipment-procurement-profile.ts';
+import {campaignShieldPrices} from '../../dispatch-career-economy.ts';
 import {createCampaignSectionSwitcher} from './section-switcher.ts';
 import {focusCampaignDetail} from './focused-detail.ts';
 import {quoteCampaignSecondaryRecipe} from '../../equipment-campaign-quick-prep.ts';
@@ -199,7 +201,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
     (slot==='armor'?profile.torso.label:profile.head.label)+' · '+Math.round(carriedEquipmentSummary(kit,p.weaponConfiguration,{magazine:p.magazine,reserve:p.reserve,insertedMagazineId:p.loadedMagazineId,spareMagazines:p.magazines,medicalSupplies:p.medicalSupplies}).mobility*100)+'% mobility · ':
     slot==='medical'?medicalSupplyCount(kitMedicalSupplies(kit))+' supply capacity · ':'';
    return {value:item.id,label:item.name,disabled,
-    hint:(item.id===current?'Equipped · ':gearChangeHint(c,candidate))+comparison+item.massKg.toFixed(1)+' kg · '+(slot==='medical'?'Select supplies below':item.description)};
+    hint:(item.id===current?'Equipped · ':gearChangeHint(c,candidate))+comparison+item.massKg.toFixed(1)+' kg · '+(slot==='medical'?'Select supplies below · '+equipmentPurposeHint(item.id):equipmentPurposeHint(item.id)||item.description)};
   }).sort((a,b)=>Number(a.disabled)-Number(b.disabled));
   field(label,visualChoice({label:'Change '+(slot==='utility'?'tool':label.toLowerCase())+' for '+p.callsign,
    value:current,choices:[currentChoice],controlledLabel:true,
@@ -256,7 +258,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
    choicesOnOpen:()=> (['none','monocular','dual-tube'] as const).map(model=>{
     const changed=equipCampaignNightVision(c,p.id,model==='none'?null:model,actions.carryMode);
     return {value:model,label:labels[model],disabled:model!==current&&changed===c,
-     hint:model===current&&mounted?'Equipped':model==='none'?'Remove device':changed===c?'Unavailable · compatible helmet or catalog required':gearChangeHint(c,changed)+'Fits compatible bracket automatically'};
+     hint:model===current&&mounted?'Equipped':model==='none'?'Remove device':changed===c?'Unavailable · compatible helmet or catalog required':gearChangeHint(c,changed)+equipmentPurposeHint('nvg:'+model)+' · Fits compatible bracket automatically'};
    }),
    onChange:value=>actions.equipNightVision?.(p.id,value==='none'?null:value as NightVisionModel)
   }));
@@ -329,7 +331,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   protection.append(createShieldEquipmentChoices(p.loadout.shield,{
   locked,canChoose:model=>equipCampaignShield(c,p.id,model,actions.carryMode)!==c,
   choose:model=>actions.equipShield?.(p.id,model),
-  choiceDetail:model=>{if(!model)return 'Return to HQ';if(p.loadout.shield?.model===model)return 'Issued · '+p.loadout.shield.condition+' condition';const stock=shieldStockSummary(c.inventory.shields??[],model);const q=quoteShieldExchange(p.loadout.shield,model,c.inventory.shields??[]);return stock.ready?stock.ready+' in HQ · next condition '+stock.nextCondition:stock.disabled?stock.disabled+' disabled in HQ · service required':q?'Purchase · '+q.cost+' CR':'Stock unavailable';},
+  choiceDetail:model=>{if(!model)return 'Return to HQ';if(p.loadout.shield?.model===model)return 'Issued · '+p.loadout.shield.condition+' condition';const stock=shieldStockSummary(c.inventory.shields??[],model);const q=quoteShieldExchange(p.loadout.shield,model,c.inventory.shields??[],campaignShieldPrices(c));return stock.ready?stock.ready+' in HQ · next condition '+stock.nextCondition:stock.disabled?stock.disabled+' disabled in HQ · service required':q?'Purchase · '+q.cost+' CR':'Stock unavailable';},
   ...(actions.serviceShield&&shieldServiceCost(p.loadout.shield)>0?{service:{label:'Service shield · '+shieldServiceCost(p.loadout.shield)+' CR',enabled:canAffordCampaignPurchase(c,shieldServiceCost(p.loadout.shield))&&serviceCampaignShield(c,p.id)!==c,commit:()=>actions.serviceShield?.(p.id)}}:{})
  }));
   root.append(protection);

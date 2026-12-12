@@ -1,3 +1,4 @@
+import {CAPABILITIES,projectAuthorizations} from '../../dispatch-career-authorizations.ts';
 /** Read-only campaign projection: no duplicate progression counter or inventory. */
 import type {CampaignState} from '../../campaign-state.ts';
 import {dispatchCareerProgress,DISPATCH_CAREER_MILESTONES,DISPATCH_CAREER_CHAPTERS} from '../../dispatch-career-profile.ts';
@@ -51,6 +52,14 @@ function tiles(items:readonly UnlockTile[],visual:boolean){
 function action(label:string,run:()=>void){const b=node('button','',label);b.type='button';b.addEventListener('click',run);return b;}
 export function createCareerProgression(c:CampaignState,actions:{supply:()=>void;personnel:()=>void;cases:()=>void;paint?:()=>void},presentation:'hq'|'career-page'='hq'){
  const p=projectCareerProgression(c);if(!p)return null;
+ if(c.dispatchAuthorizations){
+  const a=projectAuthorizations(c.dispatchAuthorizations,c.dispatchDepartment!.standing),root=node('section','campaign-cp-progress');
+  root.append(node('small','','DEPARTMENT STANDING'),node('h2','',a.tier),node('p','campaign-note',p.successful+' successful operations · '+a.earned.length+' capabilities earned'));
+  const last=c.history.at(-1)?.dispatchAuthorization;if(last)root.append(node('p','campaign-note',last.earned?'Last response authorized '+(CAPABILITIES.find(x=>x.id===last.earned)?.label??last.earned):last.change>0?'Last response improved authorization progress':last.change<0?'Last response reduced authorization progress':'Last response did not change authorization progress'));
+  if(a.next){const meter=node('progress','campaign-cp-meter');meter.max=a.cost;meter.value=Math.min(a.credit,a.cost);meter.setAttribute('aria-label','Progress toward '+a.next.label);root.append(node('h3','','Next authorization · '+a.next.label),meter,node('p','campaign-note',a.next.detail),node('small','campaign-note','Earn trust through responsible operations. Authorization does not deliver physical stock.'));}else root.append(node('p','campaign-note','All capabilities authorized.'));
+  root.append(node('p','campaign-note','Roster '+p.active+' / '+p.capacity+' · Field team '+c.squadIds.length+' / '+p.chapter.deployment),action('SUPPLY',actions.supply),action('TEAM',actions.personnel));
+  const road=node('details','campaign-cp-roadmap');road.append(node('summary','','Capability roadmap'));for(const cap of CAPABILITIES){const row=node('div','campaign-cp-stage');row.append(node('strong','',(c.dispatchAuthorizations.earned.includes(cap.id)?'✓ ':'')+cap.label),node('small','campaign-note',cap.detail));road.append(row);}root.append(road);return root;
+ }
  const root=node('section','campaign-cp-progress');root.setAttribute('aria-label',presentation==='hq'?'Department career progression':'Career roadmap');
  const header=node('div','campaign-cp-header');header.append(node('small','','DEPARTMENT CAREER'),node('h2','',p.chapter.label),node('span','campaign-note',p.successful+' successful operations'));root.append(header);
  const capacity=node('div','campaign-cp-capacity');
@@ -108,6 +117,7 @@ export function createCareerProgression(c:CampaignState,actions:{supply:()=>void
  return root;
 }
 export function createCareerReward(c:CampaignState,openSupply:()=>void){
+ const receipt=c.history.at(-1)?.dispatchAuthorization;if(receipt?.earned){const cap=CAPABILITIES.find(x=>x.id===receipt.earned);if(cap){const root=node('section','campaign-cp-reward');root.append(node('h3','','NEW AUTHORIZATION'),node('strong','',cap.label),node('p','campaign-note',cap.detail+' · Available for purchase or issue; no automatic stock delivery.'),action('OPEN SUPPLY',openSupply));return root;}}
  const p=projectCareerProgression(c);if(!p?.latest.length)return null;
  const root=node('section','campaign-cp-reward');root.append(node('h3','','NEW AUTHORIZATIONS'),node('p','campaign-note','Unlocked for purchase or issue; delivered stock is listed separately.'));
  for(const m of p.latest)root.append(node('strong','',m.label),tiles(m.tiles,true));

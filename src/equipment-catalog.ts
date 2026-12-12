@@ -35,7 +35,7 @@ export const EQUIPMENT_CATALOG:Readonly<Record<string,EquipmentDefinition>>={
   massKg:.12,bulk:0,visual:'cap',description:'Soft headwear without ballistic protection.'},
  'head-bump':{id:'head-bump',name:'Bump / Skate Helmet',category:'protection',slot:'head',
   massKg:.82,bulk:1,visual:'helmet',
-  description:'Impact-oriented helmet; does not provide ballistic head protection.'},
+  description:'Appearance-oriented helmet; no simulated ballistic or impact protection.'},
  'head-helmet':{id:'head-helmet',name:'Protective Helmet',category:'protection',slot:'head',
   massKg:1.35,bulk:1,coverage:['head'],visual:'helmet',description:'In-game protection for covered head hits; adds equipment burden.'},
  'armor-none':{id:'armor-none',name:'Unarmored',category:'protection',slot:'armor',
@@ -62,7 +62,7 @@ export const EQUIPMENT_CATALOG:Readonly<Record<string,EquipmentDefinition>>={
  ...Object.fromEntries(Object.values(PACK_PROFILES).map(p=>[p.id,{
   id:p.id,name:p.label,category:'load-bearing',slot:'backpack',
   massKg:p.massKg,bulk:p.bulk,capacity:p.capacity,visual:p.capacity||p.role==='hydration'?'backpack':undefined,
-  description:p.role==='none'?'Travel light.':p.role==='hydration'?'Hydration carrier; no general storage.':p.capacity+' magazine-equivalent spaces. No automatic specialist capability.'
+  description:p.role==='none'?'Travel light.':p.role==='hydration'?'Appearance-oriented hydration carrier; no simulated hydration benefit or general storage.':p.capacity+' magazine-equivalent spaces. No automatic specialist capability.'
  } satisfies EquipmentDefinition])),
  'top-none':{id:'top-none',name:'Base Underlayer',category:'clothing',slot:'top',massKg:0,bulk:0,description:'Minimal neutral underlayer for wardrobe inspection.'},
  'top-uniform':{id:'top-uniform',name:'Field Jacket',category:'clothing',slot:'top',

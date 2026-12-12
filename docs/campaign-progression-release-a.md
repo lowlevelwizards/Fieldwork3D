@@ -1,0 +1,20 @@
+# Campaign progression / Release A scope and implementation
+Baseline CORE 0 audit b5f2e73. Standard Dispatch patrol career receives conduct-derived standing deltas; legacy Dispatch retains its standing policy; Quick Play, Operations and Wasteland remain unchanged. Unlock and funding formulas remain legacy until B/C. No deployment in this release.
+
+| Stage | Scope / implementation |
+|---|---|
+| A0 | Versioned terminal evidence and receipt, six weighted dimensions; nonapplicable/unknown values excluded; validate shape and recomputed aggregate; settlement is exactly once; no retroactive invented review. |
+| A1 | Distinct officer IDs, new wounds, incapacitation, death/left behind, verified stabilization/evacuation; care recognition does not erase injury; organized withdrawal separate. |
+| A2 | Distinct civilian terminal states and attributable harm; other-side attribution separate; record actual squad impacts on restrained suspects at resolution, not inferred from shots/grade; serious documented harm caps positive progression. Other use-of-force context unknown, not a legal determination. |
+| A3 | Count restraint/extraction, unsecured surrenders, actual recovered optional evidence vs discovered; optional omission no direct penalty; support-care outcomes and stabilized subjects. |
+| A4 | Urgent acceptance window and recorded treatment completion from wound creation (30 game seconds provisional positive cue); slower care not penalized absent reliable safe opportunity. Generic elapsed time does not affect new conduct. Existing mission score remains legacy, including its old time modifier. Calendar and field standing share bounded transition helper; calendar records retain separate provenance. |
+| A5 | Attach receipt at authoritative campaign settlement; debrief and career record show per-factor explanations and actual standing change. Legacy saves/reports without evidence keep old behavior. |
+| A6 | Case-board pacing: 1–3 routine assignments (generator normally fills to 2; periodic investigations can supply a third); maximum one extra emergency. Existing accepted cases preserved. Pending revealed leads retain identities and provenance; no ticking/penalties until assigned. Recovery and at least one low-risk routine slot prioritized. Existing overbooked board reconciled on idle load, settlement, recovery, transfer/reopen. No arbitrary deleting of case branches. |
+
+## Behavior boundaries and remaining acceptance
+- Full subject opportunity/visibility and danger exposure windows are not established; do not claim comprehensive excess-force classification or penalize delayed care where unsafe. The restrained-impact event is an observable adverse finding, not legal culpability. Wound creation to treatment completion is observational and game-scaled; does not prove player knew about injury at creation. Old saves never backfill.
+- Conduct score is distinct from legacy mission grade, which remains in place for compatibility and rewards; B/C consolidate progression and support. New standing delta is provisional and clamped to the existing receipt bounds.
+- Pending lead migration pauses remaining window, including existing overflow; explicitly scheduled cases can be reclassified if over capacity. Future improvement: prioritize already promised windows over new optional leads, and transfer excess emergencies explicitly rather than leave them queued. Test existing-save overflow and mobile UI.
+- Validate actual repository type check, source-backed CORE 0 script, focused conduct, board, CP7, calendar and force tests; full catalog mechanical audit still belongs to CORE 0/D, and longitudinal mixed spending calibration remains C/F.
+
+CORE 0 continuation: source-derived 76 raw authorizations verified (first milestone contains six entries); corrected stale D11 legacy arithmetic test (-17, not -16) without changing production formula. Added actual-state synthetic 100-response consistent/mixed settlement and spending harness plus per-ID catalog price/authorization projection for later C/D. These are source metadata and synthetic transactions, not live gameplay observations.

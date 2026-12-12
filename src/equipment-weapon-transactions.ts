@@ -24,7 +24,7 @@ const bounded=(n:unknown):n is number=>
  */
 export function quoteAttachmentTransfer(stock:Readonly<Record<string,number>>,
  previous:WeaponConfiguration,next:WeaponConfiguration,
- funds:number,mayPurchase=true):AttachmentTransferQuote{
+ funds:number,mayPurchase=true,priceFor:(id:string)=>number=attachmentPrice):AttachmentTransferQuote{
  if(!Number.isFinite(funds)||funds<0)return denied('Invalid available funds');
  const values:Record<string,number>={...stock};
  if(Object.values(values).some(n=>!bounded(n)))
@@ -47,7 +47,7 @@ export function quoteAttachmentTransfer(stock:Readonly<Record<string,number>>,
  for(const slot of WEAPON_ATTACHMENT_SLOTS){
   const id=next.slots[slot];
   if(id===previous.slots[slot])continue;
-  const price=attachmentPrice(id);
+  const price=priceFor(id);
   if(price<0)return denied('Unknown inventory attachment '+id);
   if(price===0)continue;
   if((values[id]??0)>0){values[id]--;continue;}

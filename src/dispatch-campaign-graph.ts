@@ -1,4 +1,4 @@
-import {contextualResponseWindow} from './dispatch-response-calendar.ts';
+import {contextualResponseWindow,responseIsQueued} from './dispatch-response-calendar.ts';
 import {retainDispatchNarrative} from './briefing/dispatch-narrative.ts';
 import {CAREER_CASE_BANDS,type CareerCaseBand} from './dispatch-career-case-band.ts';
 import {careerOfferBand,withCareerCaseBand} from './dispatch-career-case-policy.ts';
@@ -235,7 +235,7 @@ export function advanceDispatchGraph(contracts:Contract[],parent:Contract,r:Camp
      const sources=[...existing.graph!.sources,source];
      // Corroborating a location authorizes a department floor plan before
      // commitment. No live enemy or objective coordinates are awarded.
-     const improve=k.status==='available'&&k.deadline>=day&&k.intel==='scouted'&&
+     const improve=k.status==='available'&&(responseIsQueued(k)||k.deadline>=day)&&k.intel==='scouted'&&
       sources.every(s=>out.some(p=>p.id===s.contractId&&p.status==='completed'));
      return {...k,...(improve?{intel:'floor-plan' as const}:{}),
       graph:{...existing.graph!,sources}};
@@ -264,7 +264,7 @@ export function advanceDispatchGraph(contracts:Contract[],parent:Contract,r:Camp
 export const MAX_GRAPH_ROOTS=12;
 export const MAX_GRAPH_NODES=MAX_GRAPH_ROOTS*5;
 export const MAX_ACTIVE_INVESTIGATIONS=3;
-const isOpen=(k:Contract,day:number)=>k.status==='accepted'||(k.status==='available'&&k.deadline>=day);
+const isOpen=(k:Contract,day:number)=>k.status==='accepted'||(k.status==='available'&&(responseIsQueued(k)||k.deadline>=day));
 function rootDay(k:Contract):number{
  const parts=k.id.split('-');
  const day=Number(parts[0]==='cg'?parts[2]:parts[1]);
@@ -285,6 +285,9 @@ export function refreshDispatchInvestigations(c:CampaignState,contracts:Contract
  const roots=contracts.filter(k=>k.graph?.nodeId==='opening');
  const activeRoots=new Set(contracts.filter(k=>k.graph&&isOpen(k,day)).map(k=>k.graph!.rootId));
  if(activeRoots.size>=MAX_ACTIVE_INVESTIGATIONS)return contracts;
+ const assigned=contracts.filter(k=>k.status==='available'&&!responseIsQueued(k)&&k.deadline>=day);
+ const saturated=assigned.length>=3;
+ if(c.dispatchCareerProfile&&!c.dispatchAuthorizations&&contracts.filter(k=>k.status==='available'&&(responseIsQueued(k)||k.deadline>=day)).length>=3)return contracts;
  // Periodic fresh incident; do not leave a career with no open investigations.
  // Settlement calls this once per day. A stable ID also makes retry harmless.
  const ready=c.operators.filter(o=>canDeployPersonnel(o)).length;
@@ -320,6 +323,7 @@ export function refreshDispatchInvestigations(c:CampaignState,contracts:Contract
  const band=careerOfferBand(c,seed);
  const spec=templateFor(template).opening;
  const policy=contextualResponseWindow({kind:spec.kind,seed,dispatchCase:{version:1,incidentId:spec.incidentId,archetype:spec.archetype,careerBand:band}},{emergencyAlreadyOpen:out.some(k=>k.status==='available'&&k.deadline>=day&&k.responseTiming==='immediate')});
+ if(c.dispatchAuthorizations&&saturated&&(policy.responseTiming!=='immediate'||assigned.some(k=>k.responseTiming==='immediate')))return contracts;
  const timing={kind:policy.responseTiming,days:policy.days};
  const base:Contract={id:rootId,seed,kind:'clear',scale:'small',region:'Verdigris City',
   title:'New investigation',description:'',risk:1,intel:'scouted',objectiveIntel:'approximate',

@@ -1,0 +1,10 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {newDispatchPatrolCareer} from '../src/dispatch-campaign-starter.ts';
+import {acceptContract,resolveOperation,readCampaign,buyCatalogWeapon,campaignWeaponPrice} from '../src/campaign-state.ts';
+import {calendarProjection} from '../src/dispatch-response-calendar.ts';
+import {gearOfferings,buyCampaignGearStock} from '../src/campaign-gear-economy.ts';
+import {catalogWeaponQuote} from '../src/campaign-weapon-procurement.ts';
+import {CAPABILITIES} from '../src/dispatch-career-authorizations.ts';
+const evidence={version:1,civilians:0,civilianInjured:0,civilianDown:0,civilianProtected:0,otherSideInjured:0,otherSideDown:0,suspectsRestrained:0,suspectsExtracted:0,unsecuredSurrenders:0,personsStabilized:0,discoveredEvidence:0,recoveredEvidence:0};
+test('new career funding is modest, exact once and survives saves; essential recovery funded',()=>{let c=newDispatchPatrolCareer(812,false);assert.equal(c.funds,150);for(let i=0;i<12;i++){const k=calendarProjection(c).actionable[0];const ok=i%4!==0;const r={id:'fund-'+i,contractId:k.id,day:c.day,outcome:ok?'success':'failure',grade:ok?'A':'D',objective:ok,elapsed:60,participatingIds:c.squadIds,casualties:[],events:[],dispatchConductEvidence:evidence};const next=resolveOperation(acceptContract(c,k.id),r);const f=next.history.at(-1).dispatchFunding;assert.equal(next.funds-c.funds,f.net);assert.ok(f.net>=25&&f.net<=180);assert.equal(resolveOperation(next,r),next);c=readCampaign(JSON.stringify(next));assert.ok(c);}assert.ok(c.funds<2300);});
+test('quotes match atomic gear and weapon transaction prices',()=>{let c=newDispatchPatrolCareer(812,false);c={...c,funds:5000,dispatchAuthorizations:{...c.dispatchAuthorizations,earned:CAPABILITIES.map(x=>x.id)}};const g=gearOfferings(c).find(x=>x.id==='nvg:dual-tube');assert.equal(g.price,1250);const b=buyCampaignGearStock(c,g.id);assert.equal(c.funds-b.funds,g.price);const w=catalogWeaponQuote(b,'ar-m4a1');const purchased=buyCatalogWeapon(b,w.presetId);assert.equal(b.funds-purchased.funds,w.price);assert.equal(w.price,campaignWeaponPrice(c,'carbine'));});

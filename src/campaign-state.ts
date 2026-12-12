@@ -1,8 +1,11 @@
+import {assessCareerFunding,validFundingReceipt,careerWeaponPrice,campaignShieldPrices,type FundingReceipt} from './dispatch-career-economy.ts';
+import {careerStandingDelta,advanceAuthorizations,migrateAuthorizations,validAuthorizationState,validAuthorizationReceipt,authorizedChapter,type AuthorizationState,type AuthorizationReceipt} from './dispatch-career-authorizations.ts';
+import {assessDispatchConduct,validConductEvidence,validConductReceipt,type ConductEvidence,type ConductReceipt} from './dispatch-operational-assessment.ts';
 import {CAREER_CASE_BANDS,careerCaseBandForSuccess} from './dispatch-career-case-band.ts';
 import {careerOfferBand,shapeIndependentCareerOffer,withCareerCaseBand} from './dispatch-career-case-policy.ts';
-import {careerEquipmentAllowed,careerFieldAllowed,validCareerEquipmentInventory} from './dispatch-career-equipment.ts';
+import {careerEquipmentAllowed,careerFieldAllowed,careerUnlockThreshold,validCareerEquipmentInventory} from './dispatch-career-equipment.ts';
 import {applyCareerMilestoneGrants,validCareerGrantReceipt,type CareerGrant} from './dispatch-career-grants.ts';
-import {contextualResponseWindow,validResponseSchedule,validResponseCalendar,responseIsActionable,expireDispatchResponses,type ResponseCalendarEvent} from './dispatch-response-calendar.ts';
+import {contextualResponseWindow,validResponseSchedule,validResponseCalendar,responseIsActionable,responseIsQueued,reconcileDispatchCaseBoard,expireDispatchResponses,type ResponseCalendarEvent} from './dispatch-response-calendar.ts';
 import {canDeployPersonnel,validPersonnelAftercare,updatedAftercare,advancePersonnelRecovery,dutyTransitionEvents,followUpAvailable,rosterCapacity,campaignDeploymentCapacity,progressionRecruitCost,type PersonnelAftercare} from './campaign-personnel-readiness.ts';
 import {settleGearExchange,validGearEconomy,type CampaignGearEconomy} from './campaign-gear-economy.ts';
 import {issueDispatchPatrolOperator} from './dispatch-patrol-kit.ts';
@@ -82,7 +85,7 @@ import {readWeaponConfiguration,initialWeaponConfiguration,changeWeaponPlatform,
  from './equipment-weapon-assemblies.ts';
 import {defaultCatalogReference,familyPreset,matchingFamilyPreset,type FamilyPartSlot} from './equipment-weapon-families.ts';
 import {issueWeaponPreset,starterWeaponPreset,resolveCatalogConfiguration} from './breach-weapon-issue.ts';
-import {attachmentPrice,readAttachmentStock,returnAttachments}
+import {campaignAttachmentPrice,readAttachmentStock,returnAttachments}
  from './equipment-weapon-inventory.ts';
 import {resolveMountedAccessoryLayout}
  from './weapons/geometry/mounted-accessory-layout.ts';
@@ -136,6 +139,8 @@ export type Contract={
  /** Optional scheduling classification for new Dispatch arrivals only. */
  responseTiming?:'immediate'|'urgent'|'planned';
  offeredDay?:number;deferredUntil?:number;acceptedDay?:number;
+ /** Unassigned lead: response window starts when assigned. */
+ dispatchQueueDays?:number;
  responseClosure?:'transferred'|'missed';rescheduled?:true;
  /** Explicit mission to physically recover a named missing veteran. */
  recoveryOperatorId?:string;
@@ -181,6 +186,10 @@ export type CampaignReport={
  dispatchForce?:DispatchForceHistoryV1;
  /** D11: Dispatch-only standing and operating-support receipt. */
  dispatchCareer?:DispatchCareerReceiptV1;
+ dispatchAuthorization?:AuthorizationReceipt;
+ dispatchFunding?:FundingReceipt;
+ dispatchConductEvidence?:ConductEvidence;
+ dispatchConduct?:ConductReceipt;
  dispatchProgression?:DispatchProgressionReceipt;
  dispatchGrants?:CareerGrant[];
  stabilizedIds?:string[];criticalIds?:string[];evacuatedIds?:string[];
@@ -220,6 +229,7 @@ export type CampaignState={
  dispatchSetup?:DispatchCampaignSetupV1;
  /** Explicit versioned patrol career; existing saves without it stay legacy. */
  dispatchCareerProfile?:DispatchPatrolProfile;
+ dispatchAuthorizations?:AuthorizationState;
 };
 /** Site/architectural intel is distinct from actionable objective location intel.
  * Previous successful cases contribute leads, not a guaranteed room. */
@@ -268,7 +278,7 @@ function retainInvestigationEvidence(c:CampaignState,job:Contract,r:CampaignRepo
  return retained;
 }
 /** MIA personnel are not secretly deployable after medical recovery time passes. */
-export function campaignSquadPresent(c:Pick<CampaignState,'operators'|'squadIds'>&Partial<Pick<CampaignState,'rules'|'dispatchCareerProfile'|'dispatchDepartment'>>):boolean{
+export function campaignSquadPresent(c:Pick<CampaignState,'operators'|'squadIds'>&Partial<Pick<CampaignState,'rules'|'dispatchCareerProfile'|'dispatchDepartment'|'dispatchAuthorizations'>>):boolean{
  const size=c.squadIds.length;
  return (c.rules?.template==='dispatch'?size>=1&&size<=campaignDeploymentCapacity(c):size===4)&&new Set(c.squadIds).size===size&&
   c.squadIds.every(id=>{
@@ -278,7 +288,7 @@ export function campaignSquadPresent(c:Pick<CampaignState,'operators'|'squadIds'
 }
 export function reconContract(c:CampaignState,id:string):CampaignState{
  const job=c.contracts.find(k=>k.id===id);
- if(!job||job.status!=='available'||c.activeContractId)return c;
+ if(!job||job.status!=='available'||responseIsQueued(job)||c.activeContractId)return c;
  const level=contractObjectiveIntel(job);
  if(level==='confirmed')return c;
  const cost=level==='unknown'?1:2;
@@ -290,7 +300,7 @@ export function reconContract(c:CampaignState,id:string):CampaignState{
 export const contractThreatIntel=(job:Contract):ReportQuality=>job.threatIntel??'low';
 export function researchContractThreat(c:CampaignState,id:string):CampaignState{
  const job=c.contracts.find(k=>k.id===id);
- if(!job||job.status!=='available'||c.activeContractId)return c;
+ if(!job||job.status!=='available'||responseIsQueued(job)||c.activeContractId)return c;
  const level=contractThreatIntel(job);
  if(level==='high')return c;
  const cost=level==='low'?1:2;
@@ -344,10 +354,12 @@ export function createContracts(seed:number,day:number,existing:readonly Contrac
  const offers:Contract[]=[...active];
  const needsIndependent=dispatch&&existing.some(k=>k.graph);
  const needsRoutine=!!career?.dispatchCareerProfile;
- const hasRoutine=()=>offers.some(k=>k.dispatchCase?.careerBand===0&&k.status==='available'&&k.deadline>day&&(k.responseTiming??'planned')==='planned');
- for(let i=0;i<20&&(offers.filter(c=>c.status==='available').length<3||
-  (needsIndependent&&!offers.some(k=>!k.graph&&!k.followUpOf&&k.status==='available'&&k.deadline>=day))||
-   (needsRoutine&&!hasRoutine()));i++){
+ const hasRoutine=()=>offers.some(k=>k.dispatchCase?.careerBand===0&&k.status==='available'&&(responseIsQueued(k)?k.dispatchQueueDays!>0:k.deadline>day)&&(k.responseTiming??'planned')==='planned');
+ const countOpen=()=>offers.filter(k=>k.status==='available').length;
+ // Quiet duty days need not refill the board immediately. Routine work remains available.
+ const target=career?.dispatchAuthorizations&&hash(seed^Math.imul(day,0x45d9f3b))%4===0?1:2;
+ for(let i=0;i<20&&(needsRoutine?(countOpen()<target||!hasRoutine()):
+  (countOpen()<3||(needsIndependent&&!offers.some(k=>!k.graph&&!k.followUpOf&&k.status==='available'&&k.deadline>=day))));i++){
   const s=hash(seed^Math.imul(day+i,0x9e3779b9))||1;
   const id='ct-'+day+'-'+i+'-'+s.toString(16);
   if(offers.some(c=>c.id===id))continue;
@@ -462,6 +474,7 @@ export function readCampaign(raw:string|null):CampaignState|null{
     (parsedRules?.template!=='dispatch'||
      !validDispatchDepartment(c.dispatchDepartment)))return null;
   if(c.dispatchCareerProfile!==undefined&&(parsedRules?.template!=='dispatch'||!validDispatchPatrolProfile(c.dispatchCareerProfile)||!c.dispatchDepartment))return null;
+  if(c.dispatchAuthorizations!==undefined&&(!c.dispatchCareerProfile||!validAuthorizationState(c.dispatchAuthorizations)||c.dispatchAuthorizations.legacySuccessful>(c.dispatchDepartment?.successful??0)))return null;
   if(c.investigationEvidence!==undefined&&(!Array.isArray(c.investigationEvidence)||
     c.investigationEvidence.length>10000||!c.investigationEvidence.every(e=>e&&typeof e.sourceCaseId==='string'&&
     typeof e.scopeId==='string'&&validRecoveredIntelReceipt(e.receipt)&&
@@ -470,11 +483,15 @@ export function readCampaign(raw:string|null):CampaignState|null{
   for(const report of c.history){
    if(!report||typeof report!=='object')return null;
    const teamLimit=parsedRules?.template==='dispatch'?MAX_DEPLOYMENT_SIZE:4;
+   if(report.dispatchFunding!==undefined&&(!c.dispatchAuthorizations||!validFundingReceipt(report.dispatchFunding)||report.dispatchCareer?.operatingSupport!==report.dispatchFunding.conductSupport))return null;
+   if(report.dispatchAuthorization!==undefined&&(!c.dispatchAuthorizations||!validAuthorizationReceipt(report.dispatchAuthorization)||(report.dispatchAuthorization.earned!==null&&!c.dispatchAuthorizations.earned.includes(report.dispatchAuthorization.earned))))return null;
    if(report.dispatchGrants!==undefined&&(!c.dispatchCareerProfile||!validCareerGrantReceipt(report.dispatchGrants,report.dispatchProgression)))return null;
    if(report.dispatchProgression!==undefined&&(!c.dispatchCareerProfile||!validDispatchProgressionReceipt(report.dispatchProgression)||report.dispatchProgression.successfulAfter>(c.dispatchDepartment?.successful??0)||(report.outcome!=='success'&&report.dispatchProgression.successfulAfter!==report.dispatchProgression.successfulBefore)))return null;
    if(report.recoveredEvidence!==undefined&&(!Array.isArray(report.recoveredEvidence)||
     report.recoveredEvidence.length>7||!report.recoveredEvidence.every(validRecoveredIntelReceipt)||
     new Set(report.recoveredEvidence.map(i=>i.id)).size!==report.recoveredEvidence.length))return null;
+   if(report.dispatchConductEvidence!==undefined&&(parsedRules?.template!=='dispatch'||!validConductEvidence(report.dispatchConductEvidence)))return null;
+   if(report.dispatchConduct!==undefined&&(parsedRules?.template!=='dispatch'||!validConductEvidence(report.dispatchConductEvidence)||!validConductReceipt(report.dispatchConduct)))return null;
    if(report.dispatchCareer!==undefined&&
      (parsedRules?.template!=='dispatch'||
       !validDispatchCareerReceipt(report.dispatchCareer)))return null;
@@ -514,7 +531,7 @@ export function readCampaign(raw:string|null):CampaignState|null{
          ((contract.dispatchCase.hostileLimit!==undefined||contract.dispatchCase.careerBand!==undefined)&&!c.dispatchCareerProfile)))))return null;
    if(contract.narrative!==undefined&&(parsedRules?.template!=='dispatch'||!validDispatchNarrative(contract.narrative,contract)))return null;
    const band=contract.dispatchCase?.careerBand;
-   if(band!==undefined&&(band>careerCaseBandForSuccess(c.dispatchDepartment?.successful??0)||contract.scale!==CAREER_CASE_BANDS[band].scale||contract.risk!==CAREER_CASE_BANDS[band].risk))return null;
+   if(band!==undefined&&(band>(c.dispatchAuthorizations?authorizedChapter(c.dispatchAuthorizations):careerCaseBandForSuccess(c.dispatchDepartment?.successful??0))||contract.scale!==CAREER_CASE_BANDS[band].scale||contract.risk!==CAREER_CASE_BANDS[band].risk))return null;
   }
   const graphRows=c.contracts.filter(k=>k.graph);
   if(graphRows.length>MAX_GRAPH_NODES||new Set(graphRows.map(k=>k.id)).size!==graphRows.length||
@@ -594,7 +611,9 @@ export function readCampaign(raw:string|null):CampaignState|null{
   if(wedges===null||cuffs===null||smoke===null||frag===null||chargeStock===null||markerStock===null)return null;
   if(c.dispatchCareerProfile&&!validCareerEquipmentInventory({...c,operators}))return null;
   if(c.history.some(report=>report.narrativeSnapshot!==undefined&&(parsedRules?.template!=='dispatch'||!validDispatchNarrativeSnapshot(report.narrativeSnapshot,report.contractId))))return null;
-  const contracts=parsedRules?.template==='dispatch'?c.contracts.map(k=>k.status==='available'?retainDispatchNarrative(k):k):c.contracts;
+  if(c.contracts.some(k=>responseIsQueued(k))&&!c.dispatchCareerProfile)return null;
+   const normalizedBoard=reconcileDispatchCaseBoard({...c,rules:parsedRules??undefined});
+   const contracts=parsedRules?.template==='dispatch'?normalizedBoard.contracts.map(k=>k.status==='available'?retainDispatchNarrative(k):k):c.contracts;
   return reconcileCampaignWeaponOwnership({...c,contracts,squadIds:chosen,operators,inventory:{
       serializedWeapons:(c.inventory as {serializedWeapons?:unknown})?.serializedWeapons as SerializedWeapon[]|undefined,
        ...(c.inventory?.catalogVersion===1?{catalogVersion:1 as const}:{}),
@@ -633,9 +652,13 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
  const gained=r.outcome==='success'?contract.reward:0;
  // Dispatch service settlement is pure and opt-in. Unreviewed historical
  // evidence never becomes a fictitious clean-force finding.
+ const conduct=c.rules?.template==='dispatch'?assessDispatchConduct(r,contract):null;
+ const authorizationBase=c.dispatchCareerProfile?(c.dispatchAuthorizations??(conduct?migrateAuthorizations(c.dispatchDepartment?.successful??0,(kind,id)=>{const threshold=careerUnlockThreshold(kind,id);return threshold!==null&&threshold<=(c.dispatchDepartment?.successful??0);}):undefined)):undefined;
+ const funding=c.dispatchAuthorizations?assessCareerFunding(c,contract,conduct):null;
  const departmentCycle=c.rules?.template==='dispatch'?
-  advanceDispatchDepartment(c.dispatchDepartment,r):null;
- const progression=departmentCycle&&dispatchCareerProgress(c)?dispatchProgressionReceipt(c.dispatchDepartment!.successful,departmentCycle.state.successful):undefined;
+  (funding?advanceDispatchDepartment(c.dispatchDepartment,r,careerStandingDelta(conduct),funding.conductSupport):c.dispatchCareerProfile&&conduct?advanceDispatchDepartment(c.dispatchDepartment,r,conduct.requestedDelta):advanceDispatchDepartment(c.dispatchDepartment,r)):null;
+
+ const progression=!authorizationBase&&departmentCycle&&dispatchCareerProgress(c)?dispatchProgressionReceipt(c.dispatchDepartment!.successful,departmentCycle.state.successful):undefined;
  const participants=new Set(r.participatingIds);
  const casualties=new Set(r.casualties);
  const deceased=new Set((r.deceasedIds??[]).filter(id=>participants.has(id)&&casualties.has(id)));
@@ -846,10 +869,12 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
  });
  const day=c.day+1;
  careerEvents.push(...dutyTransitionEvents(c,settledOperators,day,r.id));
- const calendar=expireDispatchResponses({...c,...(departmentCycle?{dispatchDepartment:departmentCycle.state}:{})},day);
+ const expiredCalendar=expireDispatchResponses({...c,...(departmentCycle?{dispatchDepartment:departmentCycle.state}:{})},day);
+ const authorization=authorizationBase&&departmentCycle?advanceAuthorizations(authorizationBase,conduct,expiredCalendar.dispatchDepartment!,Math.max(0,departmentCycle.state.standing-expiredCalendar.dispatchDepartment!.standing)):null;
+ const calendar=authorization?{...expiredCalendar,dispatchAuthorizations:authorization.state}:expiredCalendar;
  let contracts:Contract[]=calendar.contracts.map(k=>k.id===r.contractId?
   {...k,status:r.outcome==='success'?'completed' as const:'failed' as const}:
-  k.status==='available'&&k.deadline<day?{...k,status:'expired' as const}:k);
+  k.status==='available'&&!responseIsQueued(k)&&k.deadline<day?{...k,status:'expired' as const}:k);
  const pressure={...c.regionalPressure};
  pressure[contract.region]=Math.max(-3,Math.min(3,
   (pressure[contract.region]??0)+(c.rules?.template==='dispatch'&&(r.handoverUnresolvedThreats??0)>0?1:r.outcome==='success'?-1:1)));
@@ -932,7 +957,8 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   return recordWeaponRounds(w,actual,c.day,r.id);
  });
  const recoveredStock=settleRecoveredPrimaryStock(c,r,serials);
- const persistedReport={...r};delete persistedReport.dispatchGrants;delete persistedReport.narrativeSnapshot;
+ const persistedReport={...r};delete persistedReport.dispatchGrants;delete persistedReport.narrativeSnapshot;delete persistedReport.dispatchConduct;delete persistedReport.dispatchAuthorization;delete persistedReport.dispatchFunding;delete persistedReport.dispatchProgression;
+ if(!conduct)delete persistedReport.dispatchConductEvidence;
  if(r.recoveredPrimaries)persistedReport.recoveredPrimaries=recoveredStock.accepted;
  if(c.rules?.template==='dispatch'){
   const narrativeSnapshot=snapshotDispatchNarrative(contract);
@@ -946,7 +972,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
    (r.outcome==='success'?(contract.kind==='intel'?2:1):0)+
    (typeof r.intelRecovered==='number'&&Number.isFinite(r.intelRecovered)?Math.max(0,Math.min(6,
      Math.floor(r.intelRecovered??0))):0))}),
-  funds:c.funds+gained+(departmentCycle?.receipt.operatingSupport??0),
+  funds:c.funds+(funding?funding.net:gained+(departmentCycle?.receipt.operatingSupport??0)),
   operators:settledOperators,regionalPressure:pressure,
    serviceLinks:advanceServiceLinks(campaignServiceLinks(c),r,c.operators.map(o=>o.id),rescuedId),
   inventory:{...c.inventory,attachments:returnedPrimaryAttachments,serializedWeapons:serials?[...serials,...recoveredStock.additions]:serials,...(recoveredShields?{shields:recoveredShields}:{})},
@@ -954,12 +980,15 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   activeContractId:null,
   history:[...c.history,{...persistedReport,gains:gainedSkills,
    ...(departmentCycle?{dispatchCareer:departmentCycle.receipt}:{}),
+   ...(conduct?{dispatchConduct:conduct}:{}),
+   ...(authorization?{dispatchAuthorization:authorization.receipt}:{}),
+   ...(funding?{dispatchFunding:funding}:{}),
    ...(progression?{dispatchProgression:progression}:{})}].slice(-200),
   journal:[...c.journal,...r.events,...careerEvents].slice(-1000),
   appliedResults:[...c.appliedResults,r.id].slice(-500),
   contracts:refreshDispatchInvestigations({...calendar,operators:settledOperators},createContracts(c.seed,day,contracts,pressure,
     c.rules?.template==='dispatch',{...calendar,operators:settledOperators}),day).map(k=>c.rules?.template==='dispatch'&&k.status==='available'?retainDispatchNarrative(k):k)};
- return restoreDispatchReadiness(applyCareerMilestoneGrants(r.primaryReceipts||recoveredStock.additions.length?projectCatalogInventory(settled):settled,progression));
+ return reconcileDispatchCaseBoard(restoreDispatchReadiness(applyCareerMilestoneGrants(r.primaryReceipts||recoveredStock.additions.length?projectCatalogInventory(settled):settled,progression)));
 }
 
 /** Department covers standard issue and workshop service; no changes to
@@ -1018,7 +1047,7 @@ export function standDownCampaignDay(c:CampaignState):CampaignState{
  const day=c.day+1;
  const operators=c.operators.map(advancePersonnelRecovery);
  const calendar=expireDispatchResponses(c,day);
- return {...calendar,day,operators,journal:[...c.journal,...dutyTransitionEvents(c,operators,day,'recovery-day-'+day)].slice(-1000),contracts:refreshDispatchInvestigations({...calendar,operators},createContracts(c.seed,day,calendar.contracts,c.regionalPressure,true,{...calendar,operators}),day)};
+ return reconcileDispatchCaseBoard({...calendar,day,operators,journal:[...c.journal,...dutyTransitionEvents(c,operators,day,'recovery-day-'+day)].slice(-1000),contracts:refreshDispatchInvestigations({...calendar,operators},createContracts(c.seed,day,calendar.contracts,c.regionalPressure,true,{...calendar,operators}),day)});
 }
 /** Bounded recovery-only skip: every elapsed day runs the original calendar,
  * recovery, investigation and offer logic. No synthetic response or reward. */
@@ -1030,7 +1059,7 @@ export function quoteCareerRecoveryBreak(c:CampaignState,maxDays=7){
  const limit=Math.max(0,Math.min(7,Math.floor(Number.isFinite(maxDays)?maxDays:0)));
  let missed=0;
  while(days<limit&&!available(result)){
-  const count=result.contracts.filter(k=>k.status==='available'&&k.deadline<result.day+1).length;
+  const count=result.contracts.filter(k=>k.status==='available'&&!responseIsQueued(k)&&k.deadline<result.day+1).length;
   const next=standDownCampaignDay(result);if(next===result)break;
   result=next;days++;missed+=count;
  }
@@ -1132,7 +1161,7 @@ export function campaignRecruitBlock(c:CampaignState):string|null{
  if(c.operators.length>=32)return 'Career archive capacity reached';
  if(c.operators.filter(o=>o.status!=='lost'&&o.status!=='retired').length>=rosterCapacity(c)){
   const next=dispatchCareerProgress(c)?.next;
-  return next?'Roster full · '+next.label+' at '+next.successful+' successful operations':'Active roster full';
+  return c.dispatchAuthorizations?'Roster full · earn the next personnel authorization':next?'Roster full · '+next.label+' at '+next.successful+' successful operations':'Active roster full';
  }
  if(!dispatchCareerProgress(c)&&campaignCatalogStockAtCapacity(c))return 'Weapon inventory at capacity';
  if(!canSpend(c,campaignRecruitCost(c)))return 'Insufficient funds';
@@ -1194,9 +1223,10 @@ const charge=(c:CampaignState,cost:number)=>unlimitedDispatch(c)?c.funds:c.funds
 export const WEAPON_PRICES:Record<CampaignOperator['weapon'],number>={
  carbine:300,smg:260,rifle:420,shotgun:330
 };
+export const campaignWeaponPrice=(c:CampaignState,weapon:CampaignOperator['weapon'])=>careerWeaponPrice(c,weapon,WEAPON_PRICES[weapon]);
 export function buyWeapon(c:CampaignState,weapon:CampaignOperator['weapon']):CampaignState{
  if(!mayChooseCampaignContent(c,'equipment','primary-'+weapon,'primary'))return c;
- const price=WEAPON_PRICES[weapon];
+ const price=campaignWeaponPrice(c,weapon);
  if(!price||c.activeContractId||!canSpend(c,price)||
   campaignWeaponStockAtCapacity(c))return c;
  const preset=defaultCatalogReference(weapon);
@@ -1213,7 +1243,7 @@ export function buyCatalogWeapon(c:CampaignState,presetId:string):CampaignState{
  const preset=familyPreset(presetId);
  if(!preset||!mayChooseCampaignContent(c,'weapon-preset',presetId)||
   !mayChooseCampaignContent(c,'equipment','primary-'+preset.weapon,'primary'))return c;
- const price=WEAPON_PRICES[preset.weapon];
+ const price=campaignWeaponPrice(c,preset.weapon);
  if(!price||c.activeContractId||!canSpend(c,price)||campaignCatalogStockAtCapacity(c)||
   !c.inventory.serializedWeapons)return c;
  const body=issueWeaponPreset(presetId).weaponConfiguration.build;
@@ -1225,7 +1255,7 @@ export function buyCatalogWeapon(c:CampaignState,presetId:string):CampaignState{
 /** Buying an attachment adds one stock item without silently equipping it. */
 export function buyWeaponAttachment(c:CampaignState,partId:string):CampaignState{
  if(c.dispatchCareerProfile?!careerEquipmentAllowed(c,'attachment',partId):!dispatchPilotUnclassifiedEditingEnabled(c))return c;
- const price=attachmentPrice(partId);
+ const price=campaignAttachmentPrice(c,partId);
  if(c.activeContractId||price<=0||!canSpend(c,price)||
   (c.inventory.attachments[partId]??0)>=999)return c;
  return {...c,funds:charge(c,price),inventory:{...c.inventory,
@@ -1251,7 +1281,7 @@ export function equipCampaignShield(c:CampaignState,id:string,model:ShieldModel|
  if(c.activeContractId||model&&!careerEquipmentAllowed(c,'shield','shield'))return c;
  const o=c.operators.find(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired');
  if(!o||(o.loadout.shield?.model??null)===model)return c;
- const exchange=quoteShieldExchange(o.loadout.shield,model,c.inventory.shields??[]);
+ const exchange=quoteShieldExchange(o.loadout.shield,model,c.inventory.shields??[],campaignShieldPrices(c));
  if(!exchange||!canSpend(c,exchange.cost))return c;
  const kit={...o.loadout};if(exchange.issue)kit.shield=exchange.issue;else delete kit.shield;
  const q=carryMode==='unified'?quoteUnifiedPreparation({...o,loadout:kit},{kind:'refit'}):undefined;
@@ -1345,7 +1375,7 @@ export function purchaseAndEquipWeaponAttachment(c:CampaignState,id:string,
  if(next===o.weaponConfiguration||!hasValidPhysicalLayout(next))return c;
  const quote=quoteAttachmentTransfer(c.inventory.attachments,
   o.weaponConfiguration,next,
-  unlimitedDispatch(c)?Number.MAX_SAFE_INTEGER:c.funds,true);
+  unlimitedDispatch(c)?Number.MAX_SAFE_INTEGER:c.funds,true,id=>campaignAttachmentPrice(c,id));
  if(!quote.canCommit||!quote.stockAfter||!canSpend(c,quote.cost))return c;
  // Creative's unlimited spending never creates infinite physical stock.
  return {...c,funds:charge(c,quote.cost),
@@ -1675,7 +1705,7 @@ export function canApplyCampaignKitRecipe(c:CampaignState,id:string,preset:Equip
   if(Object.entries(proposed.slots).some(([slot,item])=>!mayChooseCampaignContent(c,'equipment',item,slot as LoadoutSlot))||Object.values(preset.weaponConfiguration.slots).some(part=>!careerEquipmentAllowed(c,'attachment',part))||((preset.shieldIntent??proposed.shield?.model)&&!careerEquipmentAllowed(c,'shield','shield'))||(proposed.nightVision&&!careerEquipmentAllowed(c,'night-vision',proposed.nightVision)))return false;
  }
  if(preset.shieldIntent!==undefined||preset.kit.shield!==undefined){
-  const exchange=quoteShieldExchange(member.loadout.shield,preset.shieldIntent!==undefined?preset.shieldIntent:proposed.shield?.model??null,c.inventory.shields??[]);
+  const exchange=quoteShieldExchange(member.loadout.shield,preset.shieldIntent!==undefined?preset.shieldIntent:proposed.shield?.model??null,c.inventory.shields??[],campaignShieldPrices(c));
   if(!exchange||!canSpend(c,exchange.cost))return false;
  }
  const incoming=proposed.fieldInventory??initialFieldInventory(proposed);
@@ -1734,7 +1764,7 @@ export function applyCampaignKitRecipe(c:CampaignState,id:string,preset:Equipmen
  const swapped=matching?c:spare?equipCampaignCatalogWeapon(c,id,spare.id):c;
  if(swapped===c&&!matching)return c;
  const issueModel=preset.shieldIntent!==undefined?preset.shieldIntent:preset.kit.shield?.model??member.loadout.shield?.model??null;
- const exchange=quoteShieldExchange(member.loadout.shield,issueModel,swapped.inventory.shields??[]);
+ const exchange=quoteShieldExchange(member.loadout.shield,issueModel,swapped.inventory.shields??[],campaignShieldPrices(c));
  if(!exchange||!canSpend(swapped,exchange.cost))return c;
  let targetKit:EquipmentLoadout={...readEquipmentLoadout(preset.kit,preset.weapon,member.id,carryMode),secondary:member.loadout.secondary};
  if(exchange.issue)targetKit.shield=exchange.issue;else delete targetKit.shield;

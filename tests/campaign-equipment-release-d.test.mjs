@@ -1,0 +1,14 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {EQUIPMENT_CATALOG} from '../src/equipment-catalog.ts';
+import {FAMILY_PRESETS} from '../src/equipment-weapon-families.ts';
+import {equipmentProcurementProfile} from '../src/equipment-procurement-profile.ts';
+import {newDispatchPatrolCareer} from '../src/dispatch-campaign-starter.ts';
+import {CAPABILITIES} from '../src/dispatch-career-authorizations.ts';
+import {careerEquipmentAllowed} from '../src/dispatch-career-equipment.ts';
+import {campaignGearPrice} from '../src/campaign-gear-economy.ts';
+import {campaignAttachmentPrice} from '../src/equipment-weapon-inventory.ts';
+import {quoteShieldExchange} from '../src/equipment-shields.ts';
+import {campaignShieldPrices} from '../src/dispatch-career-economy.ts';
+import {roomAwarePerception} from '../src/equipment-sight-lighting.ts';
+test('all equipment and weapon presets have actual profile metrics without nonfinite values',()=>{for(const id of [...Object.keys(EQUIPMENT_CATALOG),...FAMILY_PRESETS.map(p=>'weapon:'+p.id),'nvg:monocular','nvg:dual-tube','shield:compact','shield:heavy']){const p=equipmentProcurementProfile(id);assert.ok(p?.purpose,id);for(const m of p.metrics)assert.ok(!/NaN|Infinity/.test(m.value),id);}});
+test('cosmetic gear is not a paid milestone and equipment tradeoffs reflect simulation',()=>{const c=newDispatchPatrolCareer(812,false);for(const id of ['head-bump','utility-radio','backpack-hydration']){assert.equal(careerEquipmentAllowed(c,'equipment',id),true);assert.equal(campaignGearPrice(c,id),0);}const basic=equipmentProcurementProfile('medical-basic'),trauma=equipmentProcurementProfile('medical-trauma');assert.notEqual(basic.metrics.find(m=>m.id==='capacity').value,trauma.metrics.find(m=>m.id==='capacity').value);assert.ok(roomAwarePerception(.08,'dual-tube',100).gain>roomAwarePerception(.08,'monocular',100).gain);assert.equal(roomAwarePerception(0,'dual-tube',100).gain,roomAwarePerception(0,false,100).gain);assert.equal(campaignAttachmentPrice(c,'light-compact'),80);assert.equal(quoteShieldExchange(undefined,'heavy',[],campaignShieldPrices(c)).cost,600);});

@@ -1,3 +1,5 @@
+import {CAPABILITIES} from '../../dispatch-career-authorizations.ts';
+import {responseIsQueued} from '../../dispatch-response-calendar.ts';
 import {readinessLabel} from '../../campaign-personnel-readiness.ts';
 /** CE8: read-only career return summary; never settle or award a result. */
 import type {CampaignState,Contract} from '../../campaign-state.ts';
@@ -18,7 +20,7 @@ export function projectCareerReturn(c:CampaignState){
  const missing=c.operators.filter(o=>participants.has(o.id)&&o.status==='lost'&&!o.confirmedDeathOperationId);
  const deceased=c.operators.filter(o=>participants.has(o.id)&&o.confirmedDeathOperationId===report.id);
  const linked=c.contracts.filter(k=>(k.followUpOf===report.contractId||k.graph?.sources.some(s=>s.contractId===report.contractId))&&
-  k.status==='available'&&k.deadline>=c.day)
+  k.status==='available'&&!responseIsQueued(k)&&k.deadline>=c.day)
   .sort((a,b)=>a.deadline-b.deadline||a.id.localeCompare(b.id));
  const caseTitle=(k:Contract)=>campaignIncidentView(c,k).title;
  const evidence=typeof report.intelRecovered==='number'&&Number.isFinite(report.intelRecovered)?
@@ -26,7 +28,7 @@ export function projectCareerReturn(c:CampaignState){
  return {reportId:report.id,title,headline,day:report.day,story:dispatchOutcomeStory(c,report),
   objective:report.objective?'Objective recorded complete':'Objective recorded incomplete',
   newInvestigations:c.contracts.filter(k=>k.graph?.nodeId==='opening'&&
-   k.id.startsWith('cg-root-'+(report.day+1)+'-')&&k.status==='available'&&k.deadline>=c.day)
+   k.id.startsWith('cg-root-'+(report.day+1)+'-')&&k.status==='available'&&!responseIsQueued(k)&&k.deadline>=c.day)
    .map(k=>({id:k.id,title:caseTitle(k)})),
   evidence,discoveredLeads:graphRecoveredLeads(c,report),standingDelta:report.dispatchCareer?.standingDelta??null,
   recovering:recovering.map(o=>({id:o.id,name:o.callsign,days:o.recoveryDays,label:readinessLabel(o,c.rules?.template==='dispatch')})),
@@ -36,6 +38,7 @@ export function projectCareerReturn(c:CampaignState){
   linked:linked.map(k=>({id:k.id,title:caseTitle(k),deadline:k.deadline,
    recovery:!!k.recoveryOperatorId})),
   calendarEvents:(c.responseCalendar??[]).filter(e=>e.day===report.day+1&&e.kind==='missed'),
-  funding:report.dispatchCareer?.operatingSupport??null,
+  funding:report.dispatchCareer?.operatingSupport??null,financialReceipt:report.dispatchFunding??null,
+  newCapability:CAPABILITIES.find(x=>x.id===report.dispatchAuthorization?.earned)??null,
   ...(c.dispatchCareerProfile?{progression:dispatchCareerProgress(c),deliveredGrants:report.dispatchGrants??null,newMilestones:DISPATCH_CAREER_MILESTONES.filter(m=>report.dispatchProgression?.milestones.includes(m.id))}:{})};
 }

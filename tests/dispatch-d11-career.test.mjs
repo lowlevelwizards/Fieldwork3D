@@ -72,7 +72,8 @@ test('D11.1 success, objective and clean *reviewed* evidence award bounded stand
   outcome:'success',objective:true,grade:'B',
   casualties:['rook'],dispatchForce:force(2,1,0)
  });
- assert.equal(harmful.receipt.standingDelta,-16);
+ // Legacy formula is 5 + 1 + 1 - 2 - min(22, 29) = -17.
+ assert.equal(harmful.receipt.standingDelta,-17);
  assert.equal(harmful.state.harmResponses,1);
  assert.equal(harmful.state.reviewed,1);
  assert.equal(harmful.receipt.operatingSupport,65,

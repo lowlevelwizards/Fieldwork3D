@@ -21,14 +21,14 @@ try{
    await page.getByRole('heading',{name:'MEET YOUR TEAM',exact:true}).waitFor();
    const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('fieldwork3d.dispatch-campaign.v1')));
    assert.equal(saved.dispatchCareerProfile.id,'patrol-career');
-   assert.equal(saved.operators.length,2);assert.equal(saved.squadIds.length,2);assert.equal(saved.inventory.serializedWeapons.length,0);
+   assert.equal(saved.funds,150);assert.equal(saved.dispatchAuthorizations.earned.length,0);assert.equal(saved.operators.length,2);assert.equal(saved.squadIds.length,2);assert.equal(saved.inventory.serializedWeapons.length,0);
    assert.ok(saved.operators.every(o=>o.loadout.slots.primary==='primary-none'&&o.loadout.secondary.weapon==='glock-g19-gen3'));
    assert.ok(saved.contracts.every(k=>k.scale==='small'&&k.dispatchCase.careerBand===0));
    await page.getByRole('button',{name:'OPEN HEADQUARTERS',exact:true}).click();
    const progression=page.getByRole('region',{name:'Department career progression'});
    await progression.waitFor({timeout:45000});
    assert.match(await progression.innerText(),/Patrol/);
-   assert.match(await progression.innerText(),/NEXT UNLOCK/);
+   assert.match(await progression.innerText(),/NEXT AUTHORIZATION/);
    const hq=page.locator('.cxr-hq');
    assert.equal(await hq.getAttribute('data-decision'),'assignment');
    assert.equal(await hq.locator('.campaign-overview-primary-action').count(),1);
@@ -134,9 +134,9 @@ try{
    const catalog=armory.getByRole('region',{name:'Equipment catalog'});
    await catalog.getByRole('button',{name:'Upcoming',exact:true}).click();
    assert.ok(await catalog.locator('.campaign-catalog-select').count()>0);
-   await catalog.getByRole('searchbox',{name:'Search armory'}).fill('Glock 26');
+   await catalog.getByRole('searchbox',{name:'Search armory'}).fill('Plate Carrier');
    assert.equal(await catalog.locator('.campaign-catalog-select').count(),1);
-   assert.match(await catalog.locator('.campaign-catalog-detail').innerText(),/Unlock at 1 successful operations/);
+   assert.match(await catalog.locator('.campaign-catalog-detail').innerText(),/authorization through operational conduct/);
    await catalog.getByRole('searchbox',{name:'Search armory'}).fill('');
    await catalog.getByRole('button',{name:'Owned',exact:true}).click();
    assert.ok(await catalog.locator('.campaign-catalog-select').count()>0);

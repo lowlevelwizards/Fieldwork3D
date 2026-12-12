@@ -1,13 +1,15 @@
+import {responseIsQueued} from '../../dispatch-response-calendar.ts';
 /** CG8: fictional city diagram; no undiscovered graph nodes or tactical geometry. */
 import type {CampaignState,Contract} from '../../campaign-state.ts';
 import {graphLocation,graphCaseLabel,graphSourceNarrative,graphSituation,VERDIGRIS_STREETS} from '../../dispatch-campaign-graph.ts';
 import {campaignIncidentView} from '../../dispatch-incident-view.ts';
 
-const active=(c:CampaignState,k:Contract)=>k.status==='accepted'||(k.status==='available'&&k.deadline>=c.day);
+const active=(c:CampaignState,k:Contract)=>k.status==='accepted'||(k.status==='available'&&!responseIsQueued(k)&&k.deadline>=c.day);
 export function projectVerdigrisMap(c:CampaignState){
  const revealed=c.contracts.flatMap(k=>{
   const location=graphLocation(k);
   if(!location)return [];
+  if(responseIsQueued(k))return [];
   const status=k.status==='available'&&k.deadline<c.day?'expired':k.status;
   return [{id:k.id,rootId:k.graph!.rootId,location,status,title:campaignIncidentView(c,k).title,
    property:k.dispatchCase?.archetype??'site',deadline:k.deadline,

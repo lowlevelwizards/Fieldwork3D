@@ -24,12 +24,14 @@ function appendBatches<T>(body:HTMLElement,items:readonly T[],render:(item:T)=>H
 export function createCareerCases(c:CampaignState,a:CareerCaseActions){
  const root=node('section','campaign-section cxr-cases');
  const head=node('div','cxr-cases-heading');
- const open=calendarProjection(c).open;
- head.append(node('h2','','Cases'),node('small','',open.length+' open · Day '+c.day));root.append(head);
+ const calendar=calendarProjection(c),open=calendar.open;
+ head.append(node('h2','','Cases'),node('small','',open.length+' assigned · Day '+c.day));root.append(head);
+ if(calendar.queued.length)root.append(node('p','campaign-note',calendar.queued.length+' pending lead(s) · activated as assignment slots open; no deadline running.'));
  const priorityCount=filterCareerCases(c,'urgent').length;
  const overview=node('div','cxr-case-overview');
  overview.append(node('span','',priorityCount+' priority'),node('span','',open.filter(k=>k.deadline===c.day).length+' due today'),node('span','',campaignIntelBalance(c)+' evidence'));
  root.append(overview);
+ if(c.dispatchCareerProfile&&open.length>1){const due=calendar.expiring.length;root.append(node('p','campaign-note',due?'Choose a response carefully: completing an assignment advances one day; '+due+' currently assigned window(s) close today.':'Choose between response urgency, linked evidence, risk and team readiness. Completing a response advances one duty day.'));}
  const accepted=c.contracts.find(k=>k.id===c.activeContractId&&k.status==='accepted');
  if(accepted){
   const committed=node('section','cxr-case-committed');
@@ -55,8 +57,9 @@ export function createCareerCases(c:CampaignState,a:CareerCaseActions){
     const place=node('span','cxr-case-meta');place.append(campaignNavIcon('site'),node('span','',p.location+' · '+p.site+' · '+p.scale));
     const environment=node('span','cxr-case-meta');environment.append(campaignNavIcon('environment'),node('span','',p.conditions));
     const bottom=node('span','cxr-case-card-bottom');
-    bottom.append(node('strong','',p.objective),node('span','',(p.linked?'Linked · ':'')+p.reward+' CR'),node('span','cxr-case-chevron','›'));
+    bottom.append(node('strong','',p.objective),node('span','',(p.linked?'Linked · ':'')+p.reward+' CR'+(c.dispatchAuthorizations?' base':'')),node('span','cxr-case-chevron','›'));
     card.append(top,title,node('span','cxr-case-story',p.lead),place,environment,bottom);
+    if(c.dispatchAuthorizations){const competing=calendar.expiring.filter(x=>x.id!==k.id).length;const why=p.window.priority==='emergency'?'Immediate response window':k.recoveryOperatorId?'Personnel recovery priority':p.linked?'Continues a revealed investigation':k.dispatchCase?.careerBand===0?'Routine patrol opportunity':'Independent assignment';card.append(node('small','campaign-note',why+' · '+calendar.assigned+' assigned / '+calendar.ready+' ready'+(competing?' · '+competing+' other window(s) close today':'')));}
     if(p.window.deferred)card.append(node('small','campaign-note',p.window.window));board.append(card);
    }
    if(!rows.length){

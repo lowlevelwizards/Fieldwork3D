@@ -1,3 +1,4 @@
+import {projectAuthorizations} from '../../dispatch-career-authorizations.ts';
 import type {CampaignState,Contract} from '../../campaign-state.ts';
 import {responseWindowView} from '../../dispatch-response-calendar.ts';
 import {uiNode as node,uiButton as button} from '../dom-elements.ts';
@@ -62,7 +63,7 @@ export function createCareerHeadquarters(c:CampaignState,actions:HeadquartersAct
   if(options.childElementCount)primary.append(options);
   if(p.lead)links.append(row(p.leadTitle!,leadText,review(p.lead),'contracts'));
  }else if(p.action==='assignment'&&p.lead){
-  heading(p.timing==='immediate'?'Emergency response':p.timing==='urgent'?'Time-sensitive response':p.lead.deadline<=c.day+1?'Response window closing':'Next assignment',p.leadTitle!,leadText);
+  heading(p.timing==='immediate'?'Emergency response':p.timing==='urgent'?'Time-sensitive response':p.lead.deadline<=c.day+1?'Response window closing':'Suggested assignment',p.leadTitle!,leadText);
   if(p.timing==='immediate'||p.lead.deadline<=c.day)primary.dataset.state='attention';
   action('Review assignment',review(p.lead));
  }else if(p.action==='calendar'){
@@ -91,15 +92,16 @@ export function createCareerHeadquarters(c:CampaignState,actions:HeadquartersAct
  const progress=node('section','campaign-cp-progress cxr-hq-progress');
  progress.setAttribute('aria-label','Department career progression');
  const line=node('div','cxr-hq-progress-heading');line.append(node('h2','',p.progress.chapter.label),node('span','',p.progress.successful+' successful operation'+(p.progress.successful===1?'':'s')));progress.append(line);
- if(p.chapterGoal!==null&&p.chapterSpan!==null){
+ if(c.dispatchAuthorizations){const a=projectAuthorizations(c.dispatchAuthorizations,c.dispatchDepartment!.standing);progress.append(node('strong','',a.tier));if(a.next){const meter=node('progress','campaign-cp-meter');meter.max=a.cost;meter.value=Math.min(a.credit,a.cost);meter.setAttribute('aria-label','Progress toward '+a.next.label);progress.append(meter,node('small','cxr-hq-next-unlock','NEXT AUTHORIZATION · '+a.next.label));}else progress.append(node('small','','All capabilities authorized'));}
+ else if(p.chapterGoal!==null&&p.chapterSpan!==null){
   const meter=node('progress','campaign-cp-meter');meter.max=p.chapterSpan;meter.value=p.chapterValue;
   meter.setAttribute('aria-label','Progress toward '+p.progress.next!.label);
   progress.append(meter,node('small','',p.progress.successful+' / '+p.chapterGoal+' successes · '+p.progress.next!.label));
  }
- if(p.progress.upcoming){
+ if(!c.dispatchAuthorizations&&p.progress.upcoming){
   const remaining=p.progress.upcoming.successful-p.progress.successful;
   progress.append(node('small','cxr-hq-next-unlock','NEXT UNLOCK · '+p.progress.upcoming.label+' · '+remaining+' success'+(remaining===1?'':'es')+' remaining'));
- }else progress.append(node('small','','All career milestones authorized'));
+ }else if(!c.dispatchAuthorizations)progress.append(node('small','','All career milestones authorized'));
  // No duplicated full roadmap, unlock cards or grants on HQ.
  progress.append(row('View career roadmap','',actions.career,'chronicle'));
  support.append(progress,calendar,actions.management());
