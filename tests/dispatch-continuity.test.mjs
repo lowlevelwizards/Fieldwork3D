@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newDispatchPatrolCareer} from '../src/dispatch-campaign-starter.ts';
-import {acceptContract,resolveOperation,readCampaign} from '../src/campaign-state.ts';
-import {dispatchContinuity,recordedOperationTitle} from '../src/briefing/dispatch-continuity.ts';
+import {acceptContract,resolveOperation,readCampaign,standDownCampaignDay} from '../src/campaign-state.ts';
+import {dispatchContinuity,recordedOperationTitle,dispatchOutcomeStory} from '../src/briefing/dispatch-continuity.ts';
 
 test('F1: prior operation identity and only the receipt authorizing a branch survive reload',()=>{
  const c=newDispatchPatrolCareer(932),k=c.contracts[0],active=acceptContract(c,k.id);
@@ -35,4 +35,42 @@ test('F1: unrelated recovered evidence cannot authorize a graph report',()=>{
  const before=JSON.stringify(missing);
  assert.ok(dispatchContinuity(missing,linked).every(l=>l.provenance==='unavailable'&&!l.evidenceSummary));
  assert.equal(JSON.stringify(missing),before);
+});
+
+test('F3: retrospective narrative uses settled record, never detached claims',()=>{
+ const c=newDispatchPatrolCareer(932),k=c.contracts[0],active=acceptContract(c,k.id);
+ const report={id:'f-outcome',contractId:k.id,day:c.day,outcome:'failure',disposition:'withdrawn',grade:'C',elapsed:60,
+ participatingIds:c.squadIds,casualties:[],objective:false,events:[],recoveredEvidence:[{id:'f-doc',kind:'documents',model:'folder'}]};
+ assert.deepEqual(dispatchOutcomeStory(active,report),[]);
+ const next=resolveOperation(active,report),stored=next.history.at(-1);
+ const story=dispatchOutcomeStory(next,stored).join(' ');
+ assert.match(story,/withdrew/);assert.match(story,/not recorded complete/);assert.match(story,/folder/);
+ assert.doesNotMatch(story,/Confirmed deceased|Missing operator recovered/);
+ assert.deepEqual(dispatchOutcomeStory(next,{...stored,objective:true}),dispatchOutcomeStory(next,stored));
+});
+test('F4: long-run recorded identities and verified links remain consistent across saves',()=>{
+ let samples=0;
+ for(let seed=920;seed<926;seed++){
+  let c=newDispatchPatrolCareer(seed);
+  for(let day=0;day<20;day++){
+   const k=c.contracts.find(x=>x.status==='available'&&x.deadline>=c.day&&!x.deferredUntil);
+   if(!k){c=standDownCampaignDay(c);continue;}
+   const active=acceptContract(c,k.id);
+   c=resolveOperation(active,{id:'f-long-'+seed+'-'+day,contractId:k.id,day:c.day,outcome:'success',grade:'B',
+   elapsed:60,participatingIds:c.squadIds,casualties:[],objective:true,events:[],
+   recoveredEvidence:[{id:'records-'+day,kind:'documents'},{id:'contact-'+day,kind:'communications'}]});
+   const restored=readCampaign(JSON.stringify(c));assert.ok(restored);
+   for(const job of c.contracts.filter(x=>x.followUpOf)){
+    const links=dispatchContinuity(c,job);
+    assert.deepEqual(dispatchContinuity(restored,job),links);
+    for(const link of links)if(link.provenance==='verified')assert.ok(c.history.some(r=>r.contractId===link.contractId));
+   }
+   const last=c.history.at(-1);
+   assert.equal(recordedOperationTitle(c,last),k.narrative.title);
+   assert.deepEqual(dispatchOutcomeStory(restored,last),dispatchOutcomeStory(c,last));
+   c=restored;samples++;
+  }
+ }
+ assert.ok(samples>=100);
+ console.log('F long-run settled operations',samples);
 });
