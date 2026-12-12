@@ -2,7 +2,7 @@
  * The C vocabulary is deliberately small; authored prose/identity diversity follows in D. */
 import type {Contract} from '../campaign-state.ts';
 import {dispatchIncidentDefinition,validDispatchCase} from '../dispatch-case-contract.ts';
-import {composeDispatchStory,dispatchSetting} from './dispatch-story-catalog.ts';
+import {composeDispatchStory,dispatchSetting,dispatchRegionCharacter} from './dispatch-story-catalog.ts';
 import {selectAuthoredIncidentWording} from './incident-wording.ts';
 import {isIncidentEligible} from './incident-catalog.ts';
 import {operationBrief} from '../breach-operations.ts';
@@ -115,7 +115,7 @@ export function publicNarrativeFacts(k:Contract){
  if(!n)return undefined;
  return {
   identity:{title:n.title,incidentId:n.incidentId,family:n.family},
-  place:{region:n.region,building:n.building,label:dispatchSetting(n.building).place,source:'dispatch' as const,confidence:'confirmed' as const},
+  place:{region:n.region,building:n.building,label:dispatchSetting(n.building).place,regionCharacter:dispatchRegionCharacter(n.region),source:'dispatch' as const,confidence:'confirmed' as const},
   report:{origin:n.origin,lead:n.lead,context:n.context,source:'dispatch' as const,confidence:'unverified' as const,
    event:n.origin==='missing-operator'?'missing-officer':incidentVocabulary[n.incidentId]?.[0]??'reported-incident',
    channel:n.origin==='missing-operator'?'department-record':incidentVocabulary[n.incidentId]?.[1]??'dispatch',
