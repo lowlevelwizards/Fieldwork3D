@@ -20,7 +20,7 @@ export type ContextOptions={door:boolean;node:boolean;flashRemaining:number;smok
   stopFollowingCivilian?:boolean;evacuateCivilian?:boolean;approachCivilian?:boolean;downCivilian?:boolean;reassureCivilian?:boolean;unrestrainCivilian?:boolean;
   nearRestrainableCivilian?:boolean;restraintsRemaining?:number;
   nearSuspect?:boolean;nearPushableSuspect?:boolean;nearRestrainableSuspect?:boolean;
-  nearSearchableSuspect?:boolean;nearDroppedFirearm?:boolean;ownDroppedPrimary?:boolean;
+  nearSearchableSuspect?:boolean;nearDroppedFirearm?:boolean;ownDroppedPrimary?:boolean;nearEquipableFirearm?:boolean;
   nearEscortableSuspect?:boolean;nearApproachableSuspect?:boolean;nearFollowingSuspect?:boolean;
   nearCivilianCasualty?:boolean;nearDownedCaptureTarget?:boolean;
   carryingCivilian?:boolean;carryingCaptureTarget?:boolean;
@@ -104,6 +104,7 @@ export function contextActionChoices(o:ContextOptions):ContextAction[]{
     ...(o.nearDroppedFirearm?[{id:'ctxSecureFirearm',label:o.ownDroppedPrimary?'RETRIEVE PRIMARY':'SECURE WEAPON',
       group:'primary' as const,
       title:'Secure an actual visible dropped firearm through physical contact'}]:[]),
+    ...(o.nearEquipableFirearm?[{id:'ctxEquipFirearm',label:'PICK UP PRIMARY',group:'primary' as const,title:'Equip a supported loose weapon in an available compatible slot'}]:[]),
     ...(o.nearEscortableSuspect?[{id:'ctxEscortSuspect',label:o.escortableCivilian?'FOLLOW SUSPECT':'FOLLOW ME',
       group:'primary' as const,title:'Ask a surrendered suspect to follow or transfer escort; unrestrained does not mean secured'}]:[]),
     ...(o.nearApproachableSuspect?[{id:'ctxApproachSuspect',label:'COME HERE',group:'primary' as const,title:'Tell surrendered person to approach and then hold'}]:[]),
