@@ -1663,7 +1663,7 @@ export class CampaignScreen{
      for(const source of k.graph?.sources??[]){
       const parent=cases.find(p=>p.id===source.contractId);
       row.append(node('p','campaign-note',(parent?campaignIncidentView(c,parent).title:'Earlier response')+
-       ' — '+graphSourceNarrative(k,source,c.history.find(r=>r.contractId===source.contractId))));
+       ' — '+graphSourceNarrative(k,source,c.history.find(r=>r.contractId===source.contractId),false)));
      }
      if(this.handlers.reopenResponse&&canReopenResponse(c,k))row.append(button('REOPEN PLANNED FOLLOW-UP · 2 DAY WINDOW',()=>this.handlers.reopenResponse?.(k.id)));
      group.append(row);
