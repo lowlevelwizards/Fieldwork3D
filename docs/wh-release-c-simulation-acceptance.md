@@ -17,8 +17,13 @@ Base: a007705 (staged WH B merge). This pass records fictional game state withou
 - [x] Diagnostic snapshot preserves original pre-commit state and round transition.
 - [x] Production pipeline fixture checks deterministic repeat and unavailable-item veto.
 - [ ] Verify latest CI and run the browser replay acceptance.
-- [ ] Broader authored gameplay scenarios and full fixed-clock integration acceptance.
-- [ ] WH7 consistency changes require reproducible evidence first; no tuning changes in this stage.
+- [x] Fixed-clock event-journal fixture committed; latest A3 contact-aware workflow passed at 5e878a0.
+- [ ] Broader authored gameplay scenarios and complete gameplay acceptance.
+- [x] WH7 historical identity consistency: explicit legacy platform wins; incompatible later equipment metadata remains unknown.
+- [ ] Remaining gameplay-state consistency/balance scope remains open; no tuning changes in this stage.
 - [ ] Outstanding WH B secondary transfer parity and end-to-end exchange settlement remain separate follow-up work.
 
 No historical incident reproduction or new gameplay balance results are claimed.
+
+## Release checkpoint evidence (5e878a0)
+33 workflows successful, 2 skipped, 2 failed. Secondary S5–S11, A3 contact-aware and civilian custody acceptance passed. CORE C focused D3.34 failures also appear on pre-C B branch c5bf33e. D3.30 45-second release gate compared candidate and exact base a007705: identical failure census (69 arrivals, 15 full squads); this is an existing production issue, not a cleared release gate. Two forensic source assertions were stale on base and have been reconciled to existing shield guard and lazy overlay. Latest critical checks pending. Do not claim full WH C acceptance or queue another production release until reconciled.
