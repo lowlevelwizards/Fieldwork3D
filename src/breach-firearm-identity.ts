@@ -25,7 +25,7 @@ export function firearmCustodyIssues(s:Pick<Session,'operators'|'droppedFirearms
  }
  for(const actor of s.operators){
   const primary=issuedFirearmIdentity(actor,'primary');
-  const released=actor.side==='red'&&s.droppedFirearms.some(w=>w.ownerId===actor.id&&!w.secondaryWeapon&&w.status!=='retrieved'&&(!w.physicalId||w.physicalId===primary));
+  const released=actor.side==='red'&&s.droppedFirearms.some(w=>w.ownerId===actor.id&&!w.secondaryWeapon&&(w.status!=='retrieved'||w.id===actor.releasedWeaponId)&&(!w.physicalId||w.physicalId===primary));
   if(primary&&actor.groundedPrimaryId==null&&!released)claim(primary);
   const secondary=issuedFirearmIdentity(actor,'secondary');
   if(secondary)claim(secondary);
