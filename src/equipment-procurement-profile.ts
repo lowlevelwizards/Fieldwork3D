@@ -26,6 +26,7 @@ export function weaponProcurementProfile(config:WeaponConfiguration):Procurement
  const role=GAMEPLAY_WEAPON_ROLES[config.weapon],assembly=resolveWeaponAssembly(config);
  return profile('Family variant',role.label+' · '+role.strength,role.tradeoff,[kg(assembly.massKg),...handlingStatsForConfiguration(config).map(s=>metric(s.id,s.label,s.detail,s.score))]);
 }
+export function isAppearanceEquipment(id:string){return EQUIPMENT_CATALOG[id]?.category==='clothing'||['head-bump','utility-radio','backpack-hydration'].includes(id);}
 function buildProfile(id:string):ProcurementProfile|null{
  if(id.startsWith('weapon:')){const preset=familyPreset(id.slice(7));return preset?weaponProcurementProfile(issueWeaponPreset(preset.id).weaponConfiguration):null;}
  if(id.startsWith('sidearm:')){const model=id.slice(8);return isGlockAppearanceId(model)?profile('Family variant','Personal service sidearm.','Compact load; no primary-weapon capability.',[kg(SECONDARY_MASS_KG[model]),metric('capacity','Magazine capacity',SECONDARY_CAPACITY[model]+' rounds')]):null;}
@@ -36,7 +37,7 @@ function buildProfile(id:string):ProcurementProfile|null{
  const item=EQUIPMENT_CATALOG[id];if(!item)return null;
  const metrics=[kg(item.massKg),metric('bulk','Bulk',String(item.bulk))];
  if(id.endsWith('-none'))return profile('Unequipped',item.description,'No added capability or burden.',metrics);
- if(item.category==='clothing'||['head-bump','utility-radio','backpack-hydration'].includes(id))return profile('Appearance',item.description,'No distinct protection, radio or hydration benefit beyond modeled equipment burden.',metrics);
+ if(isAppearanceEquipment(id))return profile('Appearance',item.description,id==='head-bump'?'No simulated ballistic protection; adds headgear mass.':id==='utility-radio'?'No simulated communication benefit; occupies a utility slot.':id==='backpack-hydration'?'No simulated hydration benefit or general storage; adds carried mass.':'Appearance choice; modeled mass and fit still apply.',metrics);
  if(item.slot==='armor'||item.slot==='head'){
   const kit=setEquipmentChoice(initialEquipmentLoadout(null),item.slot,id),a=armorGameplayProfile(kit);
   const p=item.slot==='armor'?a.torso:a.head;

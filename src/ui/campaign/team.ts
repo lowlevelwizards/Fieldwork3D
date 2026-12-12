@@ -23,9 +23,9 @@ export function createCareerTeam(c:CampaignState,a:{
  const inspector=node('div','cxr-team-inspector-host');inspector.hidden=true;
  const overview=node('div','cec-team-overview');
  const manage=node('div','cec-deployment-actions');manage.hidden=true;
- let managing=false;
+ let managing=false;let overviewScroll=0;
  const manageToggle=button('Manage deployment',()=>{managing=!managing;manage.hidden=!managing;manageToggle.textContent=managing?'Done':'Manage deployment';manageToggle.setAttribute('aria-expanded',String(managing));});manageToggle.disabled=p.locked;manageToggle.setAttribute('aria-expanded','false');
- const back=button('‹ Back to team',()=>{inspector.hidden=true;overview.hidden=false;root.dataset.inspecting='false';a.onSelect(null);const origin=Array.from(overview.querySelectorAll<HTMLElement>('[data-operator-id]')).find(el=>el.dataset.operatorId===selected)?.querySelector<HTMLElement>('button')??Array.from(overview.querySelectorAll<HTMLButtonElement>('button[data-operator-id]')).find(el=>el.dataset.operatorId===selected);origin?.focus({preventScroll:true});},'cec-profile-back');
+ const back=button('‹ Back to team',()=>{inspector.hidden=true;overview.hidden=false;root.dataset.inspecting='false';a.onSelect(null);const grid=root.closest<HTMLElement>('.campaign-grid');if(grid)grid.scrollTop=overviewScroll;const origin=Array.from(overview.querySelectorAll<HTMLElement>('[data-operator-id]')).find(el=>el.dataset.operatorId===selected)?.querySelector<HTMLElement>('button')??Array.from(overview.querySelectorAll<HTMLButtonElement>('button[data-operator-id]')).find(el=>el.dataset.operatorId===selected);origin?.focus({preventScroll:true});},'cec-profile-back');
  function select(id:string){
   const o=p.active.find(o=>o.id===id);if(!o)return;
   selected=id;a.onSelect(id);
@@ -33,6 +33,7 @@ export function createCareerTeam(c:CampaignState,a:{
    const active=tile.dataset.operatorId===id;tile.dataset.selected=String(active);
    tile.querySelector('button.campaign-uxr-slot-main')?.setAttribute('aria-pressed',String(active));
   }
+  if(!overview.hidden)overviewScroll=root.closest<HTMLElement>('.campaign-grid')?.scrollTop??0;
   inspector.hidden=false;overview.hidden=true;root.dataset.inspecting='true';
   if(inspector.lastElementChild instanceof HTMLElement&&inspector.lastElementChild.dataset.operatorId===id){a.paint();return;}
   const start=performance.now();
@@ -45,9 +46,9 @@ export function createCareerTeam(c:CampaignState,a:{
  for(const [i,o] of p.assigned.entries()){
   const condition=o?projectOperatorCondition(o):null;
   const active=o!==null&&p.active.some(x=>x.id===o.id);
-  const tile=node('div','campaign-uxr-slot');tile.dataset.operatorId=o?.id??'';tile.dataset.selected=String(o?.id===selected);
+  const tile=node('div','campaign-uxr-slot');tile.dataset.operatorId=o?.id??'';tile.dataset.selected=String(!!a.selected&&o?.id===selected);
   const inspect=button('',()=>active?select(o.id):picker.open(i),'campaign-uxr-slot-main');
-  inspect.disabled=!active&&p.locked;inspect.setAttribute('aria-pressed',String(o?.id===selected));
+  inspect.disabled=!active&&p.locked;inspect.setAttribute('aria-pressed',String(!!a.selected&&o?.id===selected));
   inspect.setAttribute('aria-label',active?'Inspect '+o.callsign+' · squad slot '+(i+1):'Replace unavailable operator in squad slot '+(i+1));
   const top=node('span','campaign-uxr-slot-top');
   top.append(node('span','','0'+(i+1)),node('span','',condition?.label??'Empty'));

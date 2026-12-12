@@ -6,13 +6,13 @@ export type CatalogFilter='available'|'upcoming'|'owned';
 export type CampaignCatalogItem={
  id:string;name:string;category:string;asset?:string;stock:number;issued:number;
  authorized:boolean;unlock:number|null;price:string;reason:string;enabled:boolean;
- purchase:()=>void;confirmInHandler?:boolean;condition?:number;unlockLabel?:string;profile?:()=>ProcurementProfile|null;comparison?:()=>ProcurementProfile|null;comparisonName?:string;comparisons?:readonly {name:string;profile:()=>ProcurementProfile|null}[];
+ purchase:()=>void;confirmInHandler?:boolean;condition?:number;unlockLabel?:string;profile?:()=>ProcurementProfile|null;comparison?:()=>ProcurementProfile|null;comparisonName?:string;appearanceOnly?:boolean;comparisons?:readonly {name:string;profile:()=>ProcurementProfile|null}[];
 };
 export function filterCampaignCatalog(items:readonly CampaignCatalogItem[],filter:CatalogFilter,query='',category='all'){
  const term=query.trim().toLowerCase();
  return items.filter(item=>(category==='all'||item.category===category)&&
   (!term||(item.name+' '+item.category).toLowerCase().includes(term))&&
-  (filter==='owned'?item.stock+item.issued>0:filter==='upcoming'?!item.authorized&&item.unlock!==null:item.authorized))
+  (filter==='owned'?item.stock+item.issued>0:filter==='upcoming'?!item.appearanceOnly&&!item.authorized&&item.unlock!==null:item.authorized&&!item.appearanceOnly))
   .sort((a,b)=>filter==='upcoming'?(a.unlock??Infinity)-(b.unlock??Infinity)||a.name.localeCompare(b.name):a.name.localeCompare(b.name));
 }
 export function createCatalogCard(item:{name:string;asset?:string;status?:string;owner?:string}){
@@ -50,7 +50,7 @@ export function createCampaignVisualCatalog(items:readonly CampaignCatalogItem[]
   detail.replaceChildren();detail.hidden=!item;if(!item)return;
   const heading=node('div','campaign-catalog-detail-heading');heading.append(node('h3','',item.name),node('strong','',item.price));
   const ownership=node('p','campaign-note',item.stock+' in reserve · '+item.issued+' issued');
-  detail.append(heading,ownership);if(item.asset){const preview=node('div','campaign-catalog-preview cec-detail-preview');preview.dataset.campaignAsset=item.asset;preview.setAttribute('aria-hidden','true');detail.append(preview);}if(!item.enabled)detail.append(node('p','campaign-note',item.reason));
+  detail.append(heading,ownership);if(item.appearanceOnly)detail.append(node('p','campaign-note','Appearance item · apply in Operator Studio.'));if(item.asset){const preview=node('div','campaign-catalog-preview cec-detail-preview');preview.dataset.campaignAsset=item.asset;preview.setAttribute('aria-hidden','true');detail.append(preview);}if(!item.enabled)detail.append(node('p','campaign-note',item.reason));
   const profile=item.profile?.();if(profile){
    detail.append(node('small','campaign-note',profile.classification.toUpperCase()),node('p','',profile.purpose),node('p','campaign-note','Tradeoff · '+profile.tradeoff));
    let prior:ProcurementProfile|null=null;
@@ -58,7 +58,7 @@ export function createCampaignVisualCatalog(items:readonly CampaignCatalogItem[]
    const table=node('dl','campaign-cp-unlocks');function metrics(){table.replaceChildren();for(const m of profile!.metrics){const row=node('div','campaign-cp-unlock'),old=prior?.metrics.find(v=>v.id===m.id);row.append(node('dt','',m.label),node('dd','',m.value));if(m.score!==undefined){const meter=node('progress','campaign-cp-meter');meter.max=100;meter.value=m.score;meter.setAttribute('aria-label',m.label);row.append(meter);}if(old&&old.value!==m.value)row.append(node('small','campaign-note','Currently '+old.value));table.append(row);}}metrics();compare.addEventListener('change',()=>{prior=compare.value===''?null:item.comparisons?.[Number(compare.value)]?.profile()??null;metrics();});detail.append(table);
   }
   if(item.condition!==undefined)detail.append(node('p','campaign-note','Best reserve condition · '+item.condition));
-  if(item.authorized){const buy=button('Buy for reserve · '+item.price,async()=>{
+  if(item.authorized&&!item.appearanceOnly){const buy=button('Buy for reserve · '+item.price,async()=>{
    if(!item.enabled)return;
    if(!item.confirmInHandler&&!await confirmFieldworkAction({title:'Purchase '+item.name+'?',message:item.price+' · Added to HQ inventory.',confirmLabel:'PURCHASE'}))return;
    if(root.isConnected&&state.selected===item.id)item.purchase();
