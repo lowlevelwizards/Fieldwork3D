@@ -159,8 +159,8 @@ export function graphLocationLabel(k:Contract):string|null{
  return graphLocation(k)?.label??null;
 }
 export const VERDIGRIS_STREETS=fictionalStreets;
-export function graphSourceNarrative(k:Contract,s:GraphSource,report?:CampaignReport):string{
- const location=graphLocationLabel(k);
+export function graphSourceNarrative(k:Contract,s:GraphSource,report?:CampaignReport,includeAddress=true):string{
+ const location=includeAddress?graphLocationLabel(k):k.region+' · '+(k.dispatchCase?.archetype.replace(/-/g,' ')??'property');
  if(!location)return graphSourceLabel(s.trigger);
  const receipt=report?.contractId===s.contractId&&s.receiptId?
   report.recoveredEvidence?.find(r=>r.id===s.receiptId&&validRecoveredIntelReceipt(r)):undefined;
@@ -187,12 +187,12 @@ export function graphCaseCause(k:Contract,campaign?:CampaignState|null):string|n
   const report=byId.get(s.contractId);
   if(!report)return 'A related response is recorded; its original supporting report is unavailable.';
   if(s.trigger==='objective'){
-   return report.outcome==='success'&&report.objective?graphSourceNarrative(k,s,report):
+   return report.outcome==='success'&&report.objective?graphSourceNarrative(k,s,report,false):
     'The supporting objective outcome is not verified.';
   }
   const receipt=report.recoveredEvidence?.find(r=>r.id===s.receiptId&&validRecoveredIntelReceipt(r)&&
    (s.trigger==='records'?r.kind==='documents'||r.kind==='digital':r.kind==='communications'));
-  return receipt?graphSourceNarrative(k,s,report):
+  return receipt?graphSourceNarrative(k,s,report,false):
    'A related lead is recorded; its supporting evidence receipt is unavailable.';
  }).join(' ');
 }
