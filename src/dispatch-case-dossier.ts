@@ -81,7 +81,7 @@ export function dispatchCaseDossier(campaign:CampaignState,
   (related.length>=MAX_LINKS||visited.has(parentId));
  related.reverse();
  return Object.freeze({
-  lead:graphCaseCause(current)??wording?.lead??'No detailed reported lead retained for this assignment.',
+  lead:graphCaseCause(current,campaign)??wording?.lead??'No detailed reported lead retained for this assignment.',
   context:[wording?.context??'Only the existing contract objective is confirmed.',
    ...(graphSituation(campaign,current)?.notes??[])].join(' '),
   objective:OBJECTIVES[current.kind],
