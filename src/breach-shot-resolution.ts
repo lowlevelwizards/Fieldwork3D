@@ -415,7 +415,9 @@ export function createShotResolver(ports:ShotResolverPorts){
       target.morale-.18*severity);
     battleEvent(s,healthAfter<=0?'down':severity===0?'impact':'wound',target,target.p,
       target.name+' '+(severity===0?'ARMOR STOPPED HIT':
-        injuryOf(target.injuryStage).toUpperCase()));
+        injuryOf(target.injuryStage).toUpperCase()),
+      s.manualCloseout&&a.side==='blue'&&target.side==='red'&&severity>0&&target.restrained===true?
+       {targetId:target.id,contributorId:a.id,conductImpact:{shotId,restrainedSuspect:true}}:undefined);
     a.hits++;
     if(range>weapon.optimalRange)a.longHits++;
     if(target.health<=0){

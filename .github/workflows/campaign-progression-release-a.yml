@@ -1,0 +1,21 @@
+name: Campaign progression release A
+on:
+  push:
+    branches:
+      - campaign/progression-economy-core0
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  critical:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm run check
+      - run: node --experimental-strip-types scripts/audit-campaign-progression-economy.mjs
+      - run: node --experimental-strip-types --test tests/campaign-conduct-release-a.test.mjs tests/campaign-case-board-cap.test.mjs tests/dispatch-d10-force.test.mjs tests/dispatch-d11-career.test.mjs tests/cp-release-f-career-acceptance.test.mjs tests/od-e-response-calendar.test.mjs

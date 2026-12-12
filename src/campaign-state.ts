@@ -602,7 +602,7 @@ export function readCampaign(raw:string|null):CampaignState|null{
   if(c.dispatchCareerProfile&&!validCareerEquipmentInventory({...c,operators}))return null;
   if(c.history.some(report=>report.narrativeSnapshot!==undefined&&(parsedRules?.template!=='dispatch'||!validDispatchNarrativeSnapshot(report.narrativeSnapshot,report.contractId))))return null;
   if(c.contracts.some(k=>responseIsQueued(k))&&!c.dispatchCareerProfile)return null;
-   const normalizedBoard=reconcileDispatchCaseBoard(c);
+   const normalizedBoard=reconcileDispatchCaseBoard({...c,rules:parsedRules??undefined});
    const contracts=parsedRules?.template==='dispatch'?normalizedBoard.contracts.map(k=>k.status==='available'?retainDispatchNarrative(k):k):c.contracts;
   return reconcileCampaignWeaponOwnership({...c,contracts,squadIds:chosen,operators,inventory:{
       serializedWeapons:(c.inventory as {serializedWeapons?:unknown})?.serializedWeapons as SerializedWeapon[]|undefined,

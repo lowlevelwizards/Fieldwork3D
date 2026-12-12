@@ -2,7 +2,7 @@
  * hidden incident facts. Calendar receipts remain distinct from field reports. */
 import type {CampaignState,Contract} from './campaign-state.ts';
 import {dispatchNarrative} from './briefing/dispatch-narrative.ts';
-import {initialDispatchDepartment} from './dispatch-department.ts';
+import {initialDispatchDepartment,applyDispatchStandingDelta} from './dispatch-department.ts';
 import {canDeployPersonnel} from './campaign-personnel-readiness.ts';
 export type ResponseTiming=NonNullable<Contract['responseTiming']>;
 export type ResponseCalendarEvent={caseId:string;title:string;day:number;kind:'deferred'|'recalled'|'transferred'|'missed'|'reopened';timing:ResponseTiming;standingDelta:number;reason?:'capacity'|'priority'};
@@ -87,7 +87,7 @@ export function responseScheduleLabel(k:Contract,day:number){
 }
 function record(c:CampaignState,k:Contract,kind:ResponseCalendarEvent['kind'],day:number,penalty=0,reason?:ResponseCalendarEvent['reason']):CampaignState{
  const department=c.dispatchDepartment??initialDispatchDepartment();
- const actual=Math.max(-department.standing,penalty);
+ const actual=applyDispatchStandingDelta(department.standing,penalty)-department.standing;
  const event:ResponseCalendarEvent={caseId:k.id,title:(dispatchNarrative(k)?.title??k.title).slice(0,200),day,kind,timing:responseTiming(k),standingDelta:actual,...(reason?{reason}:{})};
  return {...c,responseCalendar:[...(c.responseCalendar??[]),event].slice(-200),...(actual?{dispatchDepartment:{...department,standing:department.standing+actual}}:{})};
 }

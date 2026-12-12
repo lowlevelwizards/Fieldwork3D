@@ -210,7 +210,7 @@ export function createMedicalOrderHandler(port:OrderExecutionPort){
         const name=armed?.name??(civil?.rescueTarget?'RESCUE PERSON':'CIVILIAN');
         const message=bleedingRate(patient.medical)>0?
           name+' — WOUND TREATED · STILL BLEEDING':name+' — BLEEDING CONTROLLED';
-        battleEvent(s,'interaction',a,patient.p,a.name+' TREATED '+message,{action:'medical-treatment',targetId:patient.id,contributorId:a.id,equipmentReceipt:{id:supply,kind:'spent'}});
+        battleEvent(s,'interaction',a,patient.p,a.name+' TREATED '+message,{action:'medical-treatment',targetId:patient.id,contributorId:a.id,careTiming:{woundId:wound.id,elapsed:Math.max(0,s.seconds-wound.createdAt)},equipmentReceipt:{id:supply,kind:'spent'}});
         notify(s,message);
       }
       // One authored treatment episode controls all currently treatable bleeding.

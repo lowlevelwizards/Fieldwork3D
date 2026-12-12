@@ -72,4 +72,5 @@ export type BattleEvent={id:number;t:number;kind:'shot'|'wound'|'down'|'flash'|
     'optional-intel-recovered'|'withdrawal-complete'|
     'individual-extraction'|'suspect-extracted'|'medical-treatment'|
     'civilian-secured'|'civilian-restrained'|'civilian-escort'|'civilian-escort-stop';
+    conductImpact?:{shotId:number;restrainedSuspect:boolean};careTiming?:{woundId:number;elapsed:number};
     equipmentReceipt?:{id:import('./equipment-field-inventory.ts').FieldItemId|import('./equipment-medical-supplies.ts').MedicalSupplyId;kind:'spent'|'recovered'|'transferred'};objectId?:string;targetId?:string;contributorId?:string};};
