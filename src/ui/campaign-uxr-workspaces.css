@@ -1516,3 +1516,33 @@
 .campaign-career-return-dialog>footer{background:var(--fw-bg);padding-top:4px}
 .campaign-career-return-dialog>footer>button{width:100%;min-height:44px;margin:0}
 .campaign-cp-unlock .campaign-cp-asset{position:relative;min-width:0;min-height:44px;aspect-ratio:2/1;height:auto;overflow:hidden}
+
+/* Feedback A3: Department Career uses one bounded scroll pane between
+ * the status header and the actual measured navigation row. Do not reserve
+ * a guessed footer height or let a fixed footer overlay the last case. */
+@media(max-width:640px){
+ .campaign-screen:has(>.campaign-release-c.campaign-cx-screen){
+  padding-bottom:env(safe-area-inset-bottom);
+ }
+ .campaign-release-c.campaign-cx-screen{
+  width:100%;min-width:0;min-height:0;
+  grid-template-rows:auto minmax(0,1fr) auto;
+  grid-template-columns:minmax(0,1fr);
+ }
+ .campaign-release-c.campaign-cx-screen>.campaign-cx-status{grid-row:1;min-width:0}
+ .campaign-release-c.campaign-cx-screen>.campaign-grid{
+  grid-row:2;min-width:0;min-height:0;overflow-x:hidden;
+  padding:4px 2px 12px;box-sizing:border-box;
+ }
+ .campaign-release-c.campaign-cx-screen>.campaign-tabs{
+  grid-row:3;position:static;inset:auto;min-width:0;
+  padding:6px 0;overflow:visible;touch-action:manipulation;
+ }
+ .campaign-release-c .cxr-cases>.campaign-catalog-filters{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+ }
+ .campaign-release-c .cxr-cases>.campaign-catalog-filters>button{
+  width:100%;min-height:44px;
+ }
+ .campaign-release-c .cxr-case-card{box-sizing:border-box}
+}
