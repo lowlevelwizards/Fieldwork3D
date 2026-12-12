@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {contextualResponseWindow,responseWindowView,expireDispatchResponses} from '../src/dispatch-response-calendar.ts';
 import {campaignEnvironment} from '../src/equipment-operation-environment.ts';
 import {validDispatchCase} from '../src/dispatch-case-contract.ts';
-import {createContracts,readCampaign} from '../src/campaign-state.ts';
+import {createContracts,readCampaign,standDownCampaignDay,acceptContract,resolveOperation} from '../src/campaign-state.ts';
 import {newDispatchPatrolCareer} from '../src/dispatch-campaign-starter.ts';
 import {filterCareerCases,summarizeCareerCase} from '../src/ui/campaign/cases-summary.ts';
 
@@ -61,4 +61,38 @@ test('E2: planned due today is not an emergency; priority and planned filters ar
  const expired=expireDispatchResponses(state,c.day+1);
  assert.equal(expired.contracts.find(k=>k.id==='planned-today').responseClosure,'missed');
  assert.equal(expired.history.length,state.history.length);
+});
+
+test('E: multi-day career pacing retains routine options, bounds new emergencies and round-trips',()=>{
+ const observed=new Set();let days=0;
+ for(let seed=810;seed<822;seed++){
+  let c=newDispatchPatrolCareer(seed);
+  for(let i=0;i<16;i++){
+   const previous=c;
+   const open=c.contracts.filter(k=>k.status==='available'&&k.deadline>=c.day);
+   assert.ok(open.some(k=>k.dispatchCase?.careerBand===0&&k.deadline>c.day&&(k.responseTiming??'planned')==='planned'),seed+'/'+c.day+' routine');
+   assert.ok(open.filter(k=>k.responseTiming==='immediate'&&!k.recoveryOperatorId).length<=1,seed+'/'+c.day+' emergency cap');
+   for(const k of open)observed.add(k.responseTiming??'planned');
+   if(i%4===3){
+    c=standDownCampaignDay(c);
+    assert.equal(c.history.length,previous.history.length);
+   }else{
+    const k=open.find(k=>!k.deferredUntil);
+    const active=acceptContract(c,k.id);
+    assert.equal(active.activeContractId,k.id);
+    c=resolveOperation(active,{id:'e-pacing-'+seed+'-'+i,contractId:k.id,day:c.day,outcome:'success',grade:'B',elapsed:55,
+     participatingIds:c.squadIds,casualties:[],objective:true,events:[]});
+   }
+   assert.equal(c.day,previous.day+1);
+   const restored=readCampaign(JSON.stringify(c));assert.ok(restored,seed+'/'+c.day+' save');
+   for(const k of c.contracts){
+    const old=previous.contracts.find(x=>x.id===k.id);
+    if(old?.narrative)assert.deepEqual(k.narrative,old.narrative);
+    if(old?.dispatchCase)assert.equal(k.dispatchCase?.environmentPolicy,old.dispatchCase.environmentPolicy);
+   }
+   c=restored;days++;
+  }
+ }
+ assert.ok(observed.has('urgent')&&observed.has('planned'));
+ console.log('E career pacing days',days);
 });
