@@ -42,7 +42,7 @@ try{
    await calendar.locator('dialog').waitFor({state:'hidden'});
    await hq.getByRole('button',{name:'Review assignment',exact:true}).click();
    await page.locator('.campaign-preflight').waitFor();
-   await page.getByRole('button',{name:'RETURN TO HQ',exact:true}).click();
+   await page.getByRole('button',{name:'Back to HQ',exact:true}).click();
    assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('fieldwork3d.dispatch-campaign.v1'))),saved);
    const initial=await page.locator('.campaign-shell').evaluate(el=>({panels:[...el.querySelectorAll('[role=tabpanel][id^=campaign-panel-]')].filter(p=>p.childElementCount).length,inspectors:el.querySelectorAll('.campaign-person').length}));
    assert.deepEqual(initial,{panels:1,inspectors:0});
@@ -153,14 +153,8 @@ try{
    await page.screenshot({path:out+'/cp-patrol-armory-'+name+'.png',animations:'disabled'});
    await armory.getByRole('button',{name:'BACK',exact:true}).click();
    await page.locator('#campaign-tab-contracts').click();
-   const filterGeometry=await page.getByRole('group',{name:'Filter assignments'}).locator('button').evaluateAll(els=>els.map(el=>({y:Math.round(el.getBoundingClientRect().top),h:el.getBoundingClientRect().height,w:el.getBoundingClientRect().width})));
-   assert.equal(new Set(filterGeometry.map(x=>x.y)).size,1,'Case filters must share a row');
-   assert.ok(filterGeometry.every(x=>x.h>=44&&x.w>=44),'Case filters need usable touch targets');
-   await page.getByRole('button',{name:'Linked',exact:true}).click();
-   assert.equal(await page.locator('.campaign-incident-card:visible').count(),0);
-   await page.getByRole('button',{name:'All',exact:true}).click();
-   assert.equal(await page.locator('.campaign-incident-card:visible').count(),saved.contracts.length);
-   const cases=page.locator('.cxr-cases');
+   assert.equal(await cases.locator('.campaign-catalog-filters').count(),0,'Bounded board needs no persistent filters');
+   assert.equal(await page.locator('.campaign-incident-card:visible').count(),saved.contracts.filter(k=>k.dispatchQueueDays===undefined).length);
    assert.equal(await cases.locator('.campaign-uxr-case-prev,.campaign-uxr-case-index,.campaign-contract-intelligence').count(),0);
    assert.equal(await cases.locator('.cxr-case-card button,.cxr-case-card details').count(),0,'One interactive case card');
    const firstCase=cases.locator('.cxr-case-card').first();
@@ -170,8 +164,8 @@ try{
    const briefing=page.locator('.cxr-briefing');
    await briefing.waitFor();
    assert.equal(await briefing.locator('#campaign-preflight-title').innerText(),caseTitle);
-   assert.equal(await briefing.getByRole('button',{name:'ACCEPT ASSIGNMENT',exact:true}).count(),1);
-   await briefing.getByRole('button',{name:'Prepare team',exact:true}).click();
+   assert.equal(await briefing.getByRole('button',{name:'Accept & Plan',exact:true}).count(),1);
+   await briefing.getByRole('button',{name:'Edit team',exact:true}).click();
    await page.locator('#campaign-panel-personnel:visible').waitFor();
    const returnToCase=page.locator('.campaign-preparation-return:visible .campaign-primary');
    assert.match(await returnToCase.innerText(),new RegExp(caseTitle));
@@ -179,7 +173,7 @@ try{
    await returnToCase.click();
    await briefing.waitFor();
    assert.equal(await briefing.locator('#campaign-preflight-title').innerText(),caseTitle);
-   await briefing.getByRole('button',{name:'RETURN TO CONTRACTS',exact:true}).click();
+   await briefing.getByRole('button',{name:'Back to Cases',exact:true}).click();
    assert.equal(await briefing.count(),0);
    assert.equal(await page.locator('.campaign-preparation-return:visible').count(),0);
    assert.equal(await cases.locator('[data-case-id="'+caseId+'"]').count(),1);
