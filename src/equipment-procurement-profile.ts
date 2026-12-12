@@ -8,7 +8,7 @@ import {kitMedicalSupplies,medicalSupplyCount} from './equipment-medical-supplie
 import {SHIELD_PROFILES,type ShieldModel} from './equipment-shields.ts';
 import {WEAPON_ATTACHMENTS,resolveWeaponAssembly,type WeaponConfiguration} from './equipment-weapon-assemblies.ts';
 import {issueWeaponPreset} from './breach-weapon-issue.ts';
-import {familyPreset,matchingFamilyPreset} from './equipment-weapon-families.ts';
+import {familyPreset} from './equipment-weapon-families.ts';
 import {GAMEPLAY_WEAPON_ROLES} from './equipment-gameplay-role.ts';
 import {handlingStatsForConfiguration} from './arsenal/handling-stats.ts';
 import {SECONDARY_CAPACITY,SECONDARY_MASS_KG} from './secondary-equipment.ts';
