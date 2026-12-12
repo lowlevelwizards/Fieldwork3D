@@ -55,6 +55,7 @@ export function dispatchCaseDossier(campaign:CampaignState,
  if(!current)return null;
  const facts=publicNarrativeFacts(current);
  const wording=facts?.report;
+ const linkedCause=graphCaseCause(current,campaign);
  const related:DispatchLinkedOperation[]=[];
  const visited=new Set<string>([current.id]);
  let parentId=current.followUpOf;
@@ -81,8 +82,9 @@ export function dispatchCaseDossier(campaign:CampaignState,
   (related.length>=MAX_LINKS||visited.has(parentId));
  related.reverse();
  return Object.freeze({
-  lead:graphCaseCause(current,campaign)??wording?.lead??'No detailed reported lead retained for this assignment.',
+  lead:wording?.lead??linkedCause??'No detailed reported lead retained for this assignment.',
   context:[wording?.context??'Only the existing contract objective is confirmed.',
+   ...(wording&&linkedCause?[linkedCause]:[]),
    ...(graphSituation(campaign,current)?.notes??[])].join(' '),
   objective:OBJECTIVES[current.kind],
   site:[current.region,facts?.place.label??current.dispatchCase?.archetype?.replace(/-/g,' ').toUpperCase()??
