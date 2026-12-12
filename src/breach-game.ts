@@ -1962,12 +1962,13 @@ function hear(s:Session,p:Pt,radius:number,kind:string){
 }
 function unobstructed(a:Pt,b:Pt,s:Session,lowBlocks:boolean){
   const ray={a,b};
-  if(sessionWorldGeometry(s).staticWallBlocksRay(ray))return false;
+  const world=sessionWorldGeometry(s);
+  if(world.staticWallBlocksRay(ray))return false;
   if(doorBlocksSightRay(s.doors,ray))return false;
   if(windowCoveringsBlockSight(s,a,b,lowBlocks?22:32))return false;
   // The broadphase only excludes distant static obstacles; the final
   // slab and optical tests remain authoritative at any framerate.
-  return !sessionWorldGeometry(s).someCoverAlongRay(a,b,o=>coverBlocksOpticalSight(o,lowBlocks)&&
+  return !world.someCoverAlongRay(a,b,o=>coverBlocksOpticalSight(o,lowBlocks)&&
     segmentHitsBox(a,b,o));
 }
 /** Far-ground sight history remains observer-owned and session-bounded. */
@@ -2011,6 +2012,10 @@ export function lastKnown(s:Session,id:string){
 }
 function observe(s:Session){
   observeActorContactEvidence(s,inSight);
+  // This phase records only evidence and notifications, not roster changes.
+  // Keep the source order and live actor references; avoid repeated filters.
+  const friendlies=team(s);
+  const hostiles=enemies(s);
   const updateGround=s.intelObservedAt<0||
     s.seconds-s.intelObservedAt>=.14;
   if(updateGround){
@@ -2030,9 +2035,9 @@ function observe(s:Session){
     // Optional evidence is only discovered by genuine team observation;
     // full-view architecture never pre-reveals its location.
     if(s.optionalIntel.length)observeOptionalIntel(s.optionalIntel,p=>
-      team(s).some(a=>observerPointVisible(s,a,p)));
+      friendlies.some(a=>observerPointVisible(s,a,p)));
     if(s.objectiveIntel){
-      const observed=team(s).some(a=>
+      const observed=friendlies.some(a=>
         observerPointVisible(s,a,actualObjective));
       if(observed&&rescueSubject)
         s.scenario.objective=clone(actualObjective);
@@ -2042,7 +2047,7 @@ function observe(s:Session){
   }
   // Site knowledge persists, current knowledge does not. Sight has geometry,
   // distance and facing: invisible opponents never leak through the UI.
-  for(const blue of team(s)){
+  for(const blue of friendlies){
     if(blue.health<=0)continue;
     // Remember every small patch actually seen, including areas that
     // fall between the old 40-unit sample points when pieing a room.
@@ -2050,11 +2055,14 @@ function observe(s:Session){
     if(updateGround){
       const beforeGroundSize=s.seenGround.size;
       const sight=groundView(blue.p.x,blue.p.y,blue.heading);
+      const lowBlocks=blue.posture==='crouch'||effectiveEyeHeight(blue)<25;
+      const groundClear=(p:Pt)=>!smokeObscures(s.smokeRegions,blue.p,p)&&
+        unobstructed(blue.p,p,s,lowBlocks);
       const bounds=s.site?.bounds??{minX:0,minY:0,maxX:W,maxY:H};
       // Preserve the exact historical ordering of fine and micro samples,
       // and keep occlusion / memory mutation in authoritative simulation.
       forEachGroundSightCandidate(sight,bounds,20,(col,row,p)=>{
-        if(smokeObscures(s.smokeRegions,blue.p,p)||!unobstructed(blue.p,p,s,blue.posture==='crouch'||effectiveEyeHeight(blue)<25))return;
+        if(!groundClear(p))return;
         const fine='fine:'+col+','+row;
         s.seenGround.add(fine);
         notePersonalGround(s,blue.id,s.seconds,fine);
@@ -2063,7 +2071,7 @@ function observe(s:Session){
         notePersonalGround(s,blue.id,s.seconds,coarse);
       });
       forEachGroundSightCandidate(sight,bounds,10,(col,row,p)=>{
-        if(smokeObscures(s.smokeRegions,blue.p,p)||!unobstructed(blue.p,p,s,blue.posture==='crouch'||effectiveEyeHeight(blue)<25))return;
+        if(!groundClear(p))return;
         const micro=microKeyAt(col,row);
         s.seenGround.add(micro);
         notePersonalGround(s,blue.id,s.seconds,micro);
@@ -2086,7 +2094,7 @@ function observe(s:Session){
           if(dx*dx+dy*dy<=NEAR_FINE_SIGHT_RANGE**2)return;
           const fine='fine:'+col+','+row;
           if(viewed.has(fine))return;
-          if(smokeObscures(s.smokeRegions,blue.p,p)||!unobstructed(blue.p,p,s,blue.posture==='crouch'||effectiveEyeHeight(blue)<25))return;
+          if(!groundClear(p))return;
           viewed.add(fine);s.seenGround.add(fine);
           notePersonalGround(s,blue.id,s.seconds,fine);
           const coarse=Math.floor(p.x/40)+','+Math.floor(p.y/40);
@@ -2096,7 +2104,7 @@ function observe(s:Session){
       }
       if(s.seenGround.size!==beforeGroundSize)s.seenGroundRevision++;
     }
-    for(const e of enemies(s)){
+    for(const e of hostiles){
       if(inSight(blue,e,s)){
         const old=s.known.get(e.id);
         if(!old||s.seconds-old.at>.20){
