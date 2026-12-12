@@ -219,7 +219,7 @@ export function createTacticalPaletteController(config:{
     if(personExclusive)moreExpanded=false;
     const routine:ContextAction[]=personExclusive||selectedWatch||objectScoped||door?[]:(['ctxLook','ctxWatch','ctxWait'] as const).filter(id=>!actions.some(a=>a.id===id)).map(id=>({id,label:id.slice(3).toUpperCase(),group:'primary',title:'Operator orientation or wait order'}));
     const partition=partitionContextActions(nonPersonActions,cssW<=360?4:cssW<700?(personActions.length?4:5):(personActions.length?5:6));
-    const paletteChoices=[...partition.primary,...partition.more,...(personExclusive?personActions:[]),...patientActions,...routine,...((personFocusId&&!personActions.length||objectScoped&&!actions.length)?[{id:'ctxPersonUnavailable',label:'NO ACTION IN REACH',group:'primary' as const,disabled:true,title:'Move closer or choose a different operator'}]:[])];
+    const paletteChoices:ContextAction[]=[...partition.primary,...partition.more,...(personExclusive?personActions:[]),...patientActions,...routine,...((personFocusId&&!personActions.length||objectScoped&&!actions.length)?[{id:'ctxPersonUnavailable',label:'NO ACTION IN REACH',group:'primary' as const,disabled:true,title:'Move closer or choose a different operator'}]:[])];
     const routineIds=new Set(routine.map(a=>a.id));
     const overflowIds=new Set(partition.more.map(choice=>choice.id));
     if(!partition.more.length)moreExpanded=false;
@@ -374,7 +374,7 @@ export function createTacticalPaletteController(config:{
       motion.hide();tether.hidden=true;context.style.transform='';
       return;
     }
-    const personTarget=personFocusId?state.civilians.find(c=>c.id===personFocusId)??state.operators.find(o=>o.id===personFocusId):undefined;
+    const personTarget=personFocusId?visibleTacticalPerson(state,personFocusId):undefined;
     const target=personTarget?.p??objectTarget?.p??powerDevice?.p??(door?doorCenter(door):node?.p??selectedWatch??a.p);
     const anchor=config.worldToScreen(target,personTarget?(personTarget.health>0?20:4):objectTarget?.height??powerDevice?.height??(door?15:node?8:selectedWatch?12:24));
     const measure=changed||actionsChanged||paletteWidth<=0||paletteHeight<=0;
@@ -511,7 +511,7 @@ export function createTacticalPaletteController(config:{
       if(powerActions.length>=4)break; // bounded touch palette
     }
   }
-  const treatmentCandidates=medicalTreatmentChoices(state,a,at).filter(p=>!input.personFocusId||p.id===input.personFocusId);
+  const treatmentCandidates=medicalTreatmentChoices(state,a,at,input.personFocusId??undefined);
   // WATCH remains active through later waypoints until LOOK or RELEASE.
   // Read the authored history, not merely this node's local modifier.
   let watchActive=a.aimInstruction?.mode==='track'&&a.pace!=='run';

@@ -774,6 +774,12 @@ function updateContext(){
   }
   const a=uid(selected);
   if(!a||a.health<=0){hideContextPalette();return;}
+  if(personFocusId&&!visibleTacticalPerson(state,personFocusId))personFocusId=null;
+  if(objectFocusId||powerFocusId){
+    const targets=interactionTargets(state,selected);
+    if(objectFocusId&&!targets.some(t=>t.kind==='object'&&t.id===objectFocusId))objectFocusId=null;
+    if(powerFocusId&&!targets.some(t=>t.kind==='electrical'&&t.id===powerFocusId))powerFocusId=null;
+  }
   const node=selectedPlanNode();
   const selectedWatch=selectedActiveWatch?activeWatchTarget(a):null;
   // A watch ring is a sightline target, never a physical door/fixture.

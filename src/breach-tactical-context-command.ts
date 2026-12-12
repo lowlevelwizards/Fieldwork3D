@@ -68,7 +68,7 @@ export function dispatchTacticalContextCommand(input:{
  if(action.startsWith('ctxTreat:')){
   const patientId=action.slice('ctxTreat:'.length);
   const at=node?.p??finalPoint(a);
-  const permitted=medicalTreatmentChoices(state,a,at)
+  const permitted=medicalTreatmentChoices(state,a,at,patientId)
     .some(patient=>patient.id===patientId&&patient.canTreat&&(!input.personFocusId||input.personFocusId===patientId));
   return finish(permitted&&planMedicalTreatment(state,selected,patientId,node?.id),
     'PATIENT STABLE, UNREACHABLE, OR TREATMENT SUPPLIES UNAVAILABLE');

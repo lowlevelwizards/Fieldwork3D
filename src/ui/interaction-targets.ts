@@ -16,7 +16,7 @@ export function interactionTargets(s:Session,selected:string,peopleOnly=false):I
   const distance=Math.hypot(p.x-actor.p.x,p.y-actor.p.y);
   // Distant objects remain physically visible but do not carpet the map with UI.
   if(kind!=='person'&&distance>185)return;
-  result.push({kind,id,p,height,label,radius:2+3*Math.max(0,Math.min(1,(120-distance)/95))});
+  result.push({kind,id,p:{x:p.x,y:p.y},height,label,radius:2+3*Math.max(0,Math.min(1,(120-distance)/95))});
  };
  for(const a of s.operators)if((a.side==='red'||a.health<=0)&&presentActor(s,a,false,null))
   add('person',a.id,a.p,a.health>0?24:4,a.side==='red'?'SUSPECT':a.name);

@@ -52,7 +52,7 @@ export function resolveTacticalPick(
     if(a.kind==='route'&&b.kind!=='route')return 1;
     if(b.kind==='route'&&a.kind!=='route')return -1;
     const delta=a.distancePx-b.distancePx;
-    if(a.interactionDot!==b.interactionDot&&Math.abs(delta)<=TIE_PX&&Math.min(a.distancePx,b.distancePx)<=5)return a.interactionDot?-1:1;
+    if(!!a.interactionDot!==!!b.interactionDot&&Math.abs(delta)<=TIE_PX&&Math.min(a.distancePx,b.distancePx)<=5)return a.interactionDot?-1:1;
     if(Math.abs(delta)>TIE_PX)return delta;
     // Direct object type breaks a near-tie before ownership. Otherwise a
     // selected route can swallow its own doorway or another direct handle.

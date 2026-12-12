@@ -20,7 +20,7 @@ export function medicalPatientStatus(patient:Pick<TeamActor,'medical'>):MedicalT
  if(bleedingRate(patient.medical)>0)return 'BLEEDING';
  return patient.medical.wounds.length?'STABLE':'UNINJURED';
 }
-export function medicalTreatmentChoices(s:Session,actor:TeamActor,at:Pt):
+export function medicalTreatmentChoices(s:Session,actor:TeamActor,at:Pt,patientId?:string):
  MedicalPatientChoice[]{
  if(actor.side!=='blue'||actor.health<=0)return [];
  const world=sessionWorldGeometry(s);
@@ -34,6 +34,7 @@ export function medicalTreatmentChoices(s:Session,actor:TeamActor,at:Pt):
     liveVisibility(s,suspect.p))candidates.push(suspect);
  }
  for(const patient of candidates){
+  if(patientId!==undefined&&patient.id!==patientId)continue;
   if(!patient.medical||patient.carriedById||('side' in patient&&captureVitalStatus(patient)==='deceased'))continue;
   const self=patient.id===actor.id;
   const distance=Math.hypot(patient.p.x-at.x,patient.p.y-at.y);
