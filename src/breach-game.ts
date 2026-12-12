@@ -206,6 +206,9 @@ export type TeamActor=Operator & {
   /** One authored, fixed-step pistol reload; rifle magazine fields are untouched. */
   secondaryReload:import('./secondary-timed-reload.ts').SecondaryTimedReload|null;
   retentionTransition?:import('./breach-weapon-retention-transition.ts').RetentionTransitionState;
+  /** Stable physical item IDs; legacy/generated actors use deterministic slot fallback. */
+  primaryFirearmId?:string|null;
+  secondaryFirearmId?:string|null;
   groundedPrimaryId?:number|null;
   retentionHolstering?:boolean;
   primaryPlacement?:{order:number;kind:'place'|'placed'|'retrieve';elapsed:number};
