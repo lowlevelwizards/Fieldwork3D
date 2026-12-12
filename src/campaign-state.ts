@@ -2,7 +2,7 @@ import {CAREER_CASE_BANDS,careerCaseBandForSuccess} from './dispatch-career-case
 import {careerOfferBand,shapeIndependentCareerOffer,withCareerCaseBand} from './dispatch-career-case-policy.ts';
 import {careerEquipmentAllowed,careerFieldAllowed,validCareerEquipmentInventory} from './dispatch-career-equipment.ts';
 import {applyCareerMilestoneGrants,validCareerGrantReceipt,type CareerGrant} from './dispatch-career-grants.ts';
-import {classifyIndependentResponse,validResponseSchedule,validResponseCalendar,responseIsActionable,expireDispatchResponses,type ResponseCalendarEvent} from './dispatch-response-calendar.ts';
+import {contextualResponseWindow,validResponseSchedule,validResponseCalendar,responseIsActionable,expireDispatchResponses,type ResponseCalendarEvent} from './dispatch-response-calendar.ts';
 import {canDeployPersonnel,validPersonnelAftercare,updatedAftercare,advancePersonnelRecovery,dutyTransitionEvents,followUpAvailable,rosterCapacity,campaignDeploymentCapacity,progressionRecruitCost,type PersonnelAftercare} from './campaign-personnel-readiness.ts';
 import {settleGearExchange,validGearEconomy,type CampaignGearEconomy} from './campaign-gear-economy.ts';
 import {issueDispatchPatrolOperator} from './dispatch-patrol-kit.ts';
@@ -358,7 +358,10 @@ export function createContracts(seed:number,day:number,existing:readonly Contrac
   const band=needsRoutine&&!offers.some(k=>k.dispatchCase?.careerBand===0&&k.status==='available'&&k.deadline>=day)?0:careerOfferBand(career,s);
   const authored=dispatch?assignDispatchCase(offer,[...archive,...offers].map(k=>k.dispatchCase?.incidentId).filter((id):id is string=>!!id)):offer;
   const shaped=shapeIndependentCareerOffer(authored,band);
-  if(dispatch&&day>1){const timing=classifyIndependentResponse(shaped.kind,s);shaped.responseTiming=band!==undefined&&band<=1?'planned':timing.responseTiming;shaped.offeredDay=day;shaped.deadline=day+(band!==undefined&&band<=1?3:timing.days);}
+  if(dispatch&&day>1){
+   const timing=contextualResponseWindow(shaped,{protectedRoutine:needsRoutine&&band===0&&!offers.some(k=>k.dispatchCase?.careerBand===0&&k.status==='available'&&k.deadline>day&&k.responseTiming!=='immediate'),emergencyAlreadyOpen:offers.some(k=>k.status==='available'&&k.deadline>=day&&k.responseTiming==='immediate')});
+   shaped.responseTiming=timing.responseTiming;shaped.offeredDay=day;shaped.deadline=day+timing.days;
+  }
   offers.push(dispatch?retainDispatchNarrative(shaped,[...archive,...offers].slice(-12).map(k=>k.narrative?.title??k.title)):shaped);
  }
  return [...archive,...offers];
