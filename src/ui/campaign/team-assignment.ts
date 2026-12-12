@@ -58,14 +58,16 @@ export function createCareerAssignmentPicker(c:CampaignState,handlers:CampaignHa
  }
  return {dialog,open};
 }
-export function createCareerRosterRoute(c:CampaignState,handlers:CampaignHandlers,select:(id:string)=>void,paint:()=>void){
+export function createCareerRosterRoute(c:CampaignState,handlers:CampaignHandlers,select:(id:string)=>void,paint:()=>void,inline=false){
  const p=projectCareerTeam(c),detail=node('details','campaign-personnel-reserve-route cxr-team-roster-route');
  detail.dataset.campaignDetail='recruitment';
  const summary=node('summary','');const copy=node('span','cxr-team-copy');
  copy.append(node('strong','','Department roster · '+p.active.length+'/'+p.rosterCapacity),node('small','',p.reserves.length+' reserve'+(p.reserves.length===1?'':'s')+' · '+p.readyReserves+' deployable'+(!p.recruitBlock?' · Recruitment available':'')));
  summary.append(copy);detail.append(summary);
- const route=focusCampaignDetail(detail,'Department roster & recruitment','page',body=>{
-  body.append(node('h3','','Reserve & recovery'),node('p','campaign-note',p.ready+' of '+c.squadIds.length+' assigned deployable · '+p.capacity+' maximum field team'));
+ const reserves=node('section','cec-reserves');
+ if(inline){reserves.append(node('h3','','Reserve personnel · '+p.reserves.length));for(const o of p.reserves){const b=button('',()=>select(o.id),'cxr-team-roster-member');b.dataset.operatorId=o.id;const copy=node('span','cxr-team-copy');copy.append(node('strong','',o.serviceName??o.callsign),node('small','',projectOperatorCondition(o).label));b.append(operatorPortrait(c,o),copy,node('span','','›'));reserves.append(b);}summary.replaceChildren(node('span','','Recruitment · '+p.active.length+'/'+p.rosterCapacity+' roster places'));}
+ const route=focusCampaignDetail(detail,inline?'Recruitment':'Department roster & recruitment',inline?'sheet':'page',body=>{
+  if(!inline){body.append(node('h3','','Reserve & recovery'),node('p','campaign-note',p.ready+' of '+c.squadIds.length+' assigned deployable · '+p.capacity+' maximum field team'));
   if(!p.reserves.length)body.append(node('p','campaign-note','No reserve personnel. Assigned operators are available on the Team page.'));
   for(const o of p.reserves){
    const b=button('',()=>{route?.close();select(o.id);},'cxr-team-roster-member');
@@ -74,8 +76,9 @@ export function createCareerRosterRoute(c:CampaignState,handlers:CampaignHandler
    copy.append(node('strong','',o.serviceName??o.callsign),node('small','',(c.squadIds.includes(o.id)?'Assigned':'Reserve')+' · '+projectOperatorCondition(o).label));
    b.append(operatorPortrait(c,o),copy,node('span','','›'));body.append(b);
   }
+  }
   if(p.active.length<p.rosterCapacity)body.append(node('p','campaign-note',(p.rosterCapacity-p.active.length)+' open roster place'+(p.rosterCapacity-p.active.length===1?'':'s')));
   body.append(recruitChoices(c,handlers.recruit,()=>route?.close(),c.squadIds.length<p.capacity&&!p.locked?handlers.recruitAndAssign:undefined));
  });
- detail.addEventListener('toggle',()=>{if(detail.open)paint();});return detail;
+ detail.addEventListener('toggle',()=>{if(detail.open)paint();});if(inline)detail.dataset.inlineRoster='true';return Object.assign(detail,{reserveOverview:reserves});
 }

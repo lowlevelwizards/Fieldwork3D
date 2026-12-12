@@ -2,9 +2,9 @@ import type {CampaignState,CampaignOperator} from '../../campaign-state.ts';
 import {personnelProfile} from '../../campaign-personnel.ts';
 import {uiNode as node,uiButton as button} from '../dom-elements.ts';
 import {projectPersonnelRecord,operationTitle,operationOutcome} from './career-records-summary.ts';
-export function createPersonnelRecord(c:CampaignState,p:CampaignOperator,a:{record?:(id:string)=>void;replay?:(id:string)=>void}={}){
+export function createPersonnelRecord(c:CampaignState,p:CampaignOperator,a:{record?:(id:string)=>void;replay?:(id:string)=>void;compact?:boolean}={}){
  const r=projectPersonnelRecord(c,p),profile=personnelProfile(p),root=node('section','cxr-personnel-record');
- root.append(node('h3','','Service record'),node('p','campaign-note',p.background+' · '+profile.experience+' · Joined day '+p.joinedDay));
+ root.append(node('h3','','Service record'),node('p','campaign-note',a.compact?'Joined day '+p.joinedDay:p.background+' · '+profile.experience+' · Joined day '+p.joinedDay));
  const metrics=node('div','cxr-career-metrics');
  for(const [label,value] of [['Operations',p.missions],['Completed',p.successful],['Injuries',p.injuries]] as const){const cell=node('div');cell.append(node('strong','',String(value)),node('small','',label));metrics.append(cell);}
  root.append(metrics);
@@ -12,9 +12,9 @@ export function createPersonnelRecord(c:CampaignState,p:CampaignOperator,a:{reco
  const operations=node('section','cxr-record-section');operations.append(node('h3','','Retained operations'));
  let shown=0;const more=button('Show more',()=>draw());
  function draw(){more.remove();const end=Math.min(shown+6,r.operations.length);for(;shown<end;shown++){
-  const report=r.operations[shown],row=node('div','cxr-team-record-row'),copy=node('div','cxr-team-copy');
+  const report=r.operations[shown],row=a.record?button('',()=>a.record?.(report.id),'cxr-team-record-row cec-record-link'):node('div','cxr-team-record-row'),copy=node('div','cxr-team-copy');
   copy.append(node('strong','',operationTitle(c,report)),node('small','','Day '+report.day+' · '+operationOutcome(report)+' · '+report.grade));row.append(copy);
-  if(a.record)row.append(button('View record',()=>a.record?.(report.id)));
+  if(a.record)row.append(node('span','','›'));
   else if(report.replayId&&a.replay)row.append(button('Watch',()=>a.replay?.(report.replayId!)));
   operations.append(row);
  }if(shown<r.operations.length)operations.append(more);}

@@ -14,13 +14,18 @@ export function createCareerTeam(c:CampaignState,a:{
  const deployment=node('section','cxr-team-deployment');
  const head=node('div','cxr-team-heading');
  head.append(node('h2','','Deployment team'),node('span','',c.squadIds.length+'/'+p.capacity+' assigned'));
- deployment.append(head,node('p','campaign-note',p.ready+' / '+c.squadIds.length+' deployable'+(p.restricted?' · '+p.restricted+' restricted':'')));
+ head.lastElementChild!.textContent=p.ready+'/'+c.squadIds.length+' ready · '+p.capacity+' slots';deployment.append(head);
  const picker=createCareerAssignmentPicker(c,a.handlers,()=>{route.open=true;});
  const tiles=node('div','campaign-assignment-slots campaign-uxr-squad-grid cxr-team-tiles');
  tiles.dataset.count=String(c.squadIds.length);
  tiles.style.setProperty('--cxr-team-columns',String(Math.max(1,Math.min(4,c.squadIds.length))));
  let selected=p.active.find(o=>o.id===a.selected)?.id??p.active.find(o=>c.squadIds.includes(o.id))?.id??p.active[0]?.id??null;
- const inspector=node('div','cxr-team-inspector-host');
+ const inspector=node('div','cxr-team-inspector-host');inspector.hidden=true;
+ const overview=node('div','cec-team-overview');
+ const manage=node('div','cec-deployment-actions');manage.hidden=true;
+ let managing=false;
+ const manageToggle=button('Manage deployment',()=>{managing=!managing;manage.hidden=!managing;manageToggle.textContent=managing?'Done':'Manage deployment';manageToggle.setAttribute('aria-expanded',String(managing));});manageToggle.disabled=p.locked;manageToggle.setAttribute('aria-expanded','false');
+ const back=button('‹ Back to team',()=>{inspector.hidden=true;overview.hidden=false;root.dataset.inspecting='false';const origin=overview.querySelector<HTMLElement>('[data-operator-id="'+selected+'"] button,button[data-operator-id="'+selected+'"]');origin?.focus({preventScroll:true});},'cec-profile-back');
  function select(id:string){
   const o=p.active.find(o=>o.id===id);if(!o)return;
   selected=id;a.onSelect(id);
@@ -28,12 +33,13 @@ export function createCareerTeam(c:CampaignState,a:{
    const active=tile.dataset.operatorId===id;tile.dataset.selected=String(active);
    tile.querySelector('button.campaign-uxr-slot-main')?.setAttribute('aria-pressed',String(active));
   }
-  if(inspector.firstElementChild instanceof HTMLElement&&inspector.firstElementChild.dataset.operatorId===id)return;
+  inspector.hidden=false;overview.hidden=true;root.dataset.inspecting='true';
+  if(inspector.lastElementChild instanceof HTMLElement&&inspector.lastElementChild.dataset.operatorId===id){a.paint();return;}
   const start=performance.now();
-  inspector.replaceChildren(createCareerOperatorInspector(c,o,{handlers:a.handlers,paint:a.paint,openLoadout:a.openLoadout,openRecord:a.openRecord,sections:a.sections,kitSections:a.kitSections}));
+  inspector.replaceChildren(back,createCareerOperatorInspector(c,o,{handlers:a.handlers,paint:a.paint,openLoadout:a.openLoadout,openRecord:a.openRecord,sections:a.sections,kitSections:a.kitSections}));
   if(campaignPerfEnabled())recordCampaignMeasure('mount:operator',performance.now()-start,inspector.querySelectorAll('*').length);
   const grid=root.closest<HTMLElement>('.campaign-grid');
-  if(grid&&inspector.getBoundingClientRect().top<grid.getBoundingClientRect().top-8)inspector.scrollIntoView({block:'start',behavior:'instant'});
+  if(grid)grid.scrollTop=0;
   a.paint();
  }
  for(const [i,o] of p.assigned.entries()){
@@ -47,19 +53,16 @@ export function createCareerTeam(c:CampaignState,a:{
   top.append(node('span','','0'+(i+1)),node('span','',condition?.label??'Empty'));
   inspect.dataset.readiness=condition?.duty==='fit'?'ready':condition?.duty==='restricted'?'restricted':active?'recovering':'unavailable';
   inspect.append(top,active?operatorPortrait(c,o):node('div','campaign-uxr-slot-avatar','—'),node('strong','',o?.callsign??'Unassigned'));
-  const change=button('Change',()=>picker.open(i),'cxr-team-change');change.disabled=p.locked;change.setAttribute('aria-label','Change squad slot '+(i+1));
-  tile.append(inspect,change);tiles.append(tile);
+  const change=button('Change slot '+(i+1),()=>picker.open(i),'cxr-team-change');change.disabled=p.locked;change.setAttribute('aria-label','Change squad slot '+(i+1));
+  tile.append(inspect);manage.append(change);tiles.append(tile);
  }
- deployment.append(tiles);
- if(c.squadIds.length<p.capacity&&!p.locked)deployment.append(button('+ Add operator',()=>picker.open(c.squadIds.length),'cxr-team-add'));
+ deployment.append(tiles,manageToggle,manage);
+ if(c.squadIds.length<p.capacity&&!p.locked)manage.append(button('+ Add operator',()=>picker.open(c.squadIds.length),'cxr-team-add'));
  if(p.locked)deployment.append(node('small','campaign-note','Assignments locked during deployment.'));
- const route=createCareerRosterRoute(c,a.handlers,id=>{select(id);inspector.scrollIntoView({block:'start',behavior:'instant'});},a.paint);
- const management=node('div','cxr-team-management');management.append(route);
- if(p.active.some(o=>o.recoveryDays>0)&&a.handlers.standDown){
-  const advance=button('Advance one duty day',a.handlers.standDown,'cxr-team-text-action');advance.disabled=p.locked;management.append(advance);
-  if(!p.locked&&!p.ready&&!p.readyReserves&&a.handlers.recoveryBreak)management.append(button('Review recovery break',a.handlers.recoveryBreak,'cxr-team-text-action'));
- }
- root.append(deployment,management,inspector,picker.dialog);
- if(selected)select(selected);else inspector.append(node('p','campaign-note','No active operators. Open the department roster to recruit personnel.'));
+ const route=createCareerRosterRoute(c,a.handlers,select,a.paint,true);
+ const management=node('div','cxr-team-management');management.append(route.reserveOverview,route);
+ if(!p.locked&&!p.ready&&!p.readyReserves&&a.handlers.recoveryBreak)management.append(button('Review recovery break',a.handlers.recoveryBreak,'cxr-team-text-action'));
+ overview.append(deployment,management);root.append(overview,inspector,picker.dialog);
+ if(a.selected&&selected)select(selected);
  return {root,select};
 }
