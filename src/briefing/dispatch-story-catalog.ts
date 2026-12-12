@@ -98,7 +98,7 @@ const stories:Readonly<Record<string,Story>>={
  leads:['A {place} in {region} has been assigned as a temporary security position.','The department has selected a position at a {place} in {region} for a controlled hold.'],
  contexts:['Maintain the marked position until the assignment is satisfied. Current opposition is not established by the report.','This is a temporary control assignment; no subsequent event or relief arrival is promised.']}
 };
-const fill=(text:string,k:Contract,setting:Setting)=>text.replaceAll('{place}',setting.place).replaceAll('{short}',setting.short).replaceAll('{contact}',setting.contact).replaceAll('{region}',k.region);
+const fill=(text:string,k:Contract,setting:Setting)=>text.replaceAll('a {place}',(/^[aeiou]/i.test(setting.place)?'an ':'a ')+setting.place).replaceAll('{place}',setting.place).replaceAll('{short}',setting.short).replaceAll('{contact}',setting.contact).replaceAll('{region}',k.region);
 export function composeDispatchStory(k:Contract,recentTitles:readonly string[]=[]){
  const incident=k.dispatchCase?.incidentId,story=incident?stories[incident]:undefined;
  if(!story||!k.dispatchCase)return undefined;
