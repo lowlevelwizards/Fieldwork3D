@@ -5,7 +5,7 @@
 import type {CampaignState,Contract} from './campaign-state.ts';
 import {isDispatchPilot} from './dispatch-campaign-eligibility.ts';
 import {campaignIncidentView} from './dispatch-incident-view.ts';
-import {graphCaseCause,graphLocationLabel,graphSituation} from './dispatch-campaign-graph.ts';
+import {graphCaseCause,graphSituation} from './dispatch-campaign-graph.ts';
 import {publicNarrativeFacts} from './briefing/dispatch-narrative.ts';
 
 export type DispatchLinkedOperation=Readonly<{
@@ -85,7 +85,7 @@ export function dispatchCaseDossier(campaign:CampaignState,
   context:[wording?.context??'Only the existing contract objective is confirmed.',
    ...(graphSituation(campaign,current)?.notes??[])].join(' '),
   objective:OBJECTIVES[current.kind],
-  site:[graphLocationLabel(current),facts?.place.building.replace(/-/g,' ').toUpperCase()??current.dispatchCase?.archetype?.replace(/-/g,' ').toUpperCase()??
+  site:[current.region,facts?.place.label??current.dispatchCase?.archetype?.replace(/-/g,' ').toUpperCase()??
    'SITE TYPE NOT RECORDED'].filter(Boolean).join(' · '),
   intelligence:INTELLIGENCE[current.intel],
   uncertainty:'Briefing details are provisional. Occupant numbers, intent and positions are not confirmed.',
