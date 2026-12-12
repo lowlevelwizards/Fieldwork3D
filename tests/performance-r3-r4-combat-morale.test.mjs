@@ -44,7 +44,9 @@ test('combat correction retains real cover, friend and civilian safety while avo
  assert.match(code,/for\(const civil of s\.civilians\)if\(civil\.health>0\)people\.push\(civil\.p\)/);
  assert.match(code,/const world=sessionWorldGeometry\(s\);\n const aimYaw/);
  assert.match(code,/sweptBodyClear\(a\.p,candidate,s\.doors,8,world\)/);
- assert.match(code,/for\(const other of allies\)if\(other!==a&&other!==rear&&other\.health>0\)/);
+ assert.match(code,/collectFriendlySafetyBodies\(allies,a,rear\)/);
+ const safety=source('src/breach-friendly-safety-volume.ts');
+ assert.match(safety,/for\(const other of roster\)if\(other!==actor&&other!==secondExcluded&&other\.health>0\)/);
  assert.match(code,/liveVisibility\(s,c\.p\)&&unobstructed\(a\.p,c\.p,s,false\)/);
  assert.match(code,/assessFriendlyLane\(from,clearance\.muzzle\.y,far,farHeight/);
  assert.match(code,/assessFireLane\(origin,clearance\.muzzle\.y,target\.p,/);
