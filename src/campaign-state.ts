@@ -614,7 +614,7 @@ export function acceptContract(c:CampaignState,id:string,openingReadiness?:Openi
  return {...c,activeContractId:id,contracts:c.contracts.map(k=>{
   if(k.id!==id)return k;
   const {deferredUntil:_,...rest}=k;
-  return {...rest,status:'accepted' as const,...(c.rules?.template==='dispatch'?{acceptedDay:c.day}:{}),
+  return {...(c.rules?.template==='dispatch'?retainDispatchNarrative(rest):rest),status:'accepted' as const,...(c.rules?.template==='dispatch'?{acceptedDay:c.day}:{}),
    ...(openingReadiness&&validOpeningReadinessSelection(openingReadiness)?{openingReadiness:structuredClone(openingReadiness)}:{})};
  })};
 }
