@@ -81,17 +81,18 @@ export function retainDispatchNarrative(k:Contract,recentTitles:readonly string[
  if(!narrative)return k;
  return {...k,narrative};
 }
-export type DispatchNarrativeSnapshot=Readonly<{
+type DispatchNarrativeSnapshotV1=Readonly<{
  version:1;contractId:string;title:string;region:string;building:string;
 }>;
+export type DispatchNarrativeSnapshot=DispatchNarrativeSnapshotV1|Readonly<Omit<DispatchNarrativeSnapshotV1,'version'>&{version:2;reportedLead:string}>;
 export function snapshotDispatchNarrative(k:Contract):DispatchNarrativeSnapshot|undefined{
  const n=dispatchNarrative(k);
- return n?{version:1,contractId:k.id,title:n.title,region:n.region,building:n.building}:undefined;
+ return n?{version:2,contractId:k.id,title:n.title,region:n.region,building:n.building,reportedLead:n.lead}:undefined;
 }
 export function validDispatchNarrativeSnapshot(value:unknown,id:string):value is DispatchNarrativeSnapshot{
  if(!value||typeof value!=='object'||Array.isArray(value))return false;
  const s=value as DispatchNarrativeSnapshot;
- return Object.keys(s).length===5&&s.version===1&&s.contractId===id&&
+ return ((s.version===1&&Object.keys(s).length===5)||(s.version===2&&Object.keys(s).length===6&&bounded(s.reportedLead,1200)))&&s.contractId===id&&
   bounded(s.title,200)&&bounded(s.region,200)&&bounded(s.building,80);
 }
 /** Reconcile after world creation, never reroll the actual world. */
