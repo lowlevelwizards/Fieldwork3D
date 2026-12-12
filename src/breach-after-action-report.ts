@@ -142,13 +142,18 @@ export function buildAfterActionReport(rec:MissionRecorder):AfterActionReport{
   // frames. Only a structured extraction event authorizes using that
   // person's last actual historical frame for their end-of-service status.
   // Legacy recordings without physical evacuation evidence stay unknown.
+  const missingExtracted=new Set<string>();
   for(const event of rec.events){
     if(event.meta?.action!=='individual-extraction')continue;
     const id=event.actor??event.meta.contributorId;
-    if(!id||finalById.has(id))continue;
-    for(let i=rec.frames.length-2;i>=0;i--){
-      const last=rec.frames[i].actors.find(a=>a.id===id);
-      if(last){finalById.set(id,last);break;}
+    if(id&&!finalById.has(id))missingExtracted.add(id);
+  }
+  // Walk the history backwards once, resolving only explicitly extracted
+  // actors. The first occurrence is their last actual recorded frame.
+  for(let i=rec.frames.length-2;i>=0&&missingExtracted.size;i--){
+    for(const actor of rec.frames[i].actors){
+      if(!missingExtracted.delete(actor.id))continue;
+      finalById.set(actor.id,actor);
     }
   }
   // "SQUAD" in the Combat tab includes recoverable wounded survivors,
