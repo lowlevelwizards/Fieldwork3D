@@ -111,8 +111,7 @@ export class ArsenalViewport{
    this.body=null;}
   if(this.attachments){
    this.model.remove(this.attachments);
-   this.attachments.traverse(o=>{if(o instanceof THREE.Mesh)o.geometry.dispose();});
-   this.attachments.clear();this.attachments=null;
+   clearWeaponSilhouette(this.attachments);this.attachments=null;
   }
  }
  setRecipe(recipe:ArsenalRecipeV2,preserveView=true):boolean{
