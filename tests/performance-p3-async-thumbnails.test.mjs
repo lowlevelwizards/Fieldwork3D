@@ -24,7 +24,8 @@ test('P3.B reserves an exclusive readback slot before yielding',()=>{
  const awaitPrevious=section.indexOf('await previous');
  assert.ok(reserve>=0&&awaitPrevious>reserve,
   'reserve queue slot before awaiting the previous capture');
- assert.match(section,/try\{[\s\S]*?return await this\.captureModelThumbnail\(target,true\)/);
+ assert.match(section,/try\{[\s\S]*?const result=await this\.captureModelThumbnail\(target,true\)/);
+ assert.match(section,/return this\.renderer&&requestedRevision===this\.thumbnailRevision&&isCurrent\(\)\?result:null/);
  assert.match(section,/finally\{release\(\);\}/);
 });
 
@@ -90,4 +91,13 @@ test('Studio rejects obsolete card capture before waiting or submitting GPU work
  assert.ok(section.indexOf('if(!isCurrent())return null;')<section.indexOf('await previous'));
  assert.match(section,/requestedRevision!==this\.thumbnailRevision\|\|!isCurrent\(\)/);
  assert.match(section,/finally\{release\(\);\}/);
+});
+
+test('CORE D1 caller generation is rechecked after the actual GPU await',()=>{
+ const start=preview.indexOf(' async renderModelThumbnailAsync(');
+ const section=preview.slice(start,preview.indexOf(' private releaseThumbnailRig(',start));
+ const capture=section.indexOf('await this.captureModelThumbnail(target,true)');
+ const delivery=section.indexOf('requestedRevision===this.thumbnailRevision&&isCurrent()?result:null');
+ assert.ok(capture>=0&&delivery>capture);
+ assert.ok(section.indexOf('finally{release();}')>delivery);
 });
