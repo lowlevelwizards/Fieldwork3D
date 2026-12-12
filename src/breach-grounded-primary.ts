@@ -31,6 +31,7 @@ export function retrieveGroundedPrimary(s:Session,a:TeamActor):boolean{
  if(!item||!canRetrieveGroundedPrimary(s,a))return false;
  // Weapon identity and stored ammunition stay exactly as placed.
  a.primaryFirearmId=item.physicalId??firearmIdentity(a,'primary');
+ a.primaryFirearmOriginId=item.originOwnerId??item.ownerId;
  a.magazine=item.loadedRounds;
  if(!item.reserveWithCarrier)a.reserve=item.reserveRounds; // legacy world objects
  a.insertedMagazineId=item.magazineId;
@@ -59,7 +60,7 @@ export function prepareGroundedPrimary(s:Session,a:TeamActor,dt:number,deliberat
  const point=droppedWeaponPosition(s,a);
  if(!sessionWorldGeometry(s).passable(point,1.5)||
     !sweptBodyClear(a.p,point,s.doors,1.5,sessionWorldGeometry(s)))return false;
- const item:DroppedFirearm={id:s.nextEffectId++,ownerId:a.id,physicalId:firearmIdentity(a,'primary'),p:point,
+ const item:DroppedFirearm={id:s.nextEffectId++,ownerId:a.id,physicalId:firearmIdentity(a,'primary'),originOwnerId:a.primaryFirearmOriginId??a.id,p:point,
   heading:a.heading,at:s.seconds,weapon:a.weapon,
   weaponConfiguration:a.weaponConfiguration?structuredClone(a.weaponConfiguration):undefined,
   loadedRounds:a.magazine,reserveRounds:0,reserveWithCarrier:true,magazineId:a.insertedMagazineId,
