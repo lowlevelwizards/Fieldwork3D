@@ -47,6 +47,7 @@ export type PointerCommandPort={
  selectUnit:(id:string)=>void;
  selectPerson?:(id:string)=>void;
  selectElectrical?:(id:string)=>void;
+ selectObject?:(id:string)=>void;
   useSelectedGround:(point:Pt,transportRoute?:readonly Pt[])=>void;
  showUiHelp:(text:string,duration?:number)=>void;
  adoptPointerOwner:(pointer:{pick?:TacticalPick|null})=>void;
@@ -231,6 +232,8 @@ export function dispatchTacticalPointerRelease(port:PointerCommandPort,e:Pointer
         port.tacticalFeedback.emit('select',port.uid(pick.owner)?.p??pt);
       }else if(pick?.kind==='person'&&pick.personId){
         port.selectPerson?.(pick.personId);
+      }else if(pick?.kind==='object'&&pick.objectId){
+        port.selectObject?.(pick.objectId);
       }else if(pick?.kind==='electrical'&&pick.electricalId){
         port.selectElectrical?.(pick.electricalId);
       }else if(pick?.kind==='door'&&pick.doorId){
