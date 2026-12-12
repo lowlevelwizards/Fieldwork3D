@@ -43,7 +43,7 @@ export function createCampaignVisualCatalog(items:readonly CampaignCatalogItem[]
  const pageSize=12;
  const sheet=node('dialog','campaign-focused-detail campaign-compact-detail cec-catalog-sheet');sheet.setAttribute('aria-label','Equipment details');
  const close=()=>{sheet.close();state.selected='';};
- const top=node('header');top.append(node('h2','','Equipment details'),button('Close',close,'campaign-detail-back'));sheet.append(top,detail);sheet.addEventListener('close',()=>{state.selected='';});
+ const top=node('header');top.append(node('h2','','Equipment details'),button('Close',close,'campaign-detail-back'));sheet.append(top,detail);sheet.addEventListener('close',()=>{state.selected='';for(const b of cards.querySelectorAll<HTMLButtonElement>('.campaign-catalog-select'))b.setAttribute('aria-pressed','false');});
  const categorySelect=node('select','cec-category-select');categorySelect.setAttribute('aria-label','Equipment category');categories.append(categorySelect);categorySelect.addEventListener('change',()=>{state.category=categorySelect.value;state.page=0;draw();});
  root.append(node('div','campaign-catalog-balance',actions.funds),search,filters,categories,status,cards,pager,sheet);
  function selectDetail(item:CampaignCatalogItem|undefined){

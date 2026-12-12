@@ -7,7 +7,7 @@ import {createCareerOperatorInspector} from './team-inspector.ts';
 import {campaignPerfEnabled,recordCampaignMeasure} from './workspace-lifecycle.ts';
 
 export function createCareerTeam(c:CampaignState,a:{
- handlers:CampaignHandlers;selected:string|null;onSelect:(id:string)=>void;paint:(scope?:HTMLElement)=>void;
+ handlers:CampaignHandlers;selected:string|null;onSelect:(id:string|null)=>void;paint:(scope?:HTMLElement)=>void;
  sections:Map<string,string>;kitSections:Map<string,string>;openRecord:(id:string)=>void;openLoadout:(id:string)=>void;
 }){
  const p=projectCareerTeam(c),root=node('section','campaign-section cxr-team');
@@ -25,7 +25,7 @@ export function createCareerTeam(c:CampaignState,a:{
  const manage=node('div','cec-deployment-actions');manage.hidden=true;
  let managing=false;
  const manageToggle=button('Manage deployment',()=>{managing=!managing;manage.hidden=!managing;manageToggle.textContent=managing?'Done':'Manage deployment';manageToggle.setAttribute('aria-expanded',String(managing));});manageToggle.disabled=p.locked;manageToggle.setAttribute('aria-expanded','false');
- const back=button('‹ Back to team',()=>{inspector.hidden=true;overview.hidden=false;root.dataset.inspecting='false';const origin=overview.querySelector<HTMLElement>('[data-operator-id="'+selected+'"] button,button[data-operator-id="'+selected+'"]');origin?.focus({preventScroll:true});},'cec-profile-back');
+ const back=button('‹ Back to team',()=>{inspector.hidden=true;overview.hidden=false;root.dataset.inspecting='false';a.onSelect(null);const origin=Array.from(overview.querySelectorAll<HTMLElement>('[data-operator-id]')).find(el=>el.dataset.operatorId===selected)?.querySelector<HTMLElement>('button')??Array.from(overview.querySelectorAll<HTMLButtonElement>('button[data-operator-id]')).find(el=>el.dataset.operatorId===selected);origin?.focus({preventScroll:true});},'cec-profile-back');
  function select(id:string){
   const o=p.active.find(o=>o.id===id);if(!o)return;
   selected=id;a.onSelect(id);
