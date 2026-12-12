@@ -1713,6 +1713,7 @@ export class CampaignScreen{
       'REPORTED / UNCONFIRMED · '+entry.reported));
      item.append(node('p','campaign-note',
       'RECORDED OUTCOME · '+entry.recorded));
+     for(const line of entry.story.slice(1))item.append(node('p','campaign-note',line));
      item.append(node('p','campaign-note',
       'FORCE EVIDENCE · '+entry.forceEvidence));
      item.append(node('p','campaign-note',
