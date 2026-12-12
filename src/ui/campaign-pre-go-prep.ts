@@ -78,7 +78,7 @@ export function mountCampaignPreGoPrep(briefingRoster:HTMLElement,
    id:o.id,name:o.callsign.toUpperCase(),detail:o.weapon.toUpperCase(),
    status:o.recoveryDays>0?'RECOVERING':'ASSIGNED'
   })),selected.id,id=>{selectedId=id;render();}));
-  readinessHost.replaceChildren(createEquipmentReadinessPanel(squad,hooks.getReadinessBrief?.(),campaign.supplies.flash));
+  readinessHost.replaceChildren(createEquipmentReadinessPanel(squad,hooks.getReadinessBrief?.(),campaign.supplies.flash,hooks.carryMode));
   // Keep one renderer/canvas alive throughout squad preparation. Operator
   // changes re-pose the existing rig rather than destroying WebGL context.
   if(!preview||!preview.isReady()){
