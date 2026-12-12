@@ -13,7 +13,7 @@ import {bindTransientReceiverLight,modernTransientShade} from './breach-transien
 import {roomAwareLighting} from '../equipment-room-daylight.ts';
 import {localIlluminationField,type LocalIlluminationField} from '../equipment-sight-lighting.ts';
 
-export const LOCAL_LIGHT_GRID=48;
+export const LOCAL_LIGHT_GRID=64;
 export const LOCAL_REGION_GRID=256;
 const clamp=(v:number)=>Math.max(0,Math.min(1,v));
 /** Sample the actual polygon footprint; 0 means exterior, 255 is reserved. */
@@ -48,11 +48,13 @@ const patched=new WeakSet<THREE.Material>();
  * existing grid. Previous coverage is included so removed lights clear. */
 class DynamicLightChannel{
  readonly samples=new Float64Array(LOCAL_LIGHT_GRID**2);
+ readonly warmth=new Float32Array(LOCAL_LIGHT_GRID**2);
+ private readonly tint={weighted:0,total:0};
  private readonly coverage=new Uint8Array(LOCAL_LIGHT_GRID**2);
  private readonly next=new Uint8Array(LOCAL_LIGHT_GRID**2);
  private key:string|null=null;
- reset(){this.key=null;this.coverage.fill(0);this.samples.fill(0);}
- update(key:string,sources:readonly IlluminationSource[],bounds:THREE.Vector4,points:readonly Pt[],sample:(p:Pt)=>number,force:boolean):number{
+ reset(){this.key=null;this.coverage.fill(0);this.samples.fill(0);this.warmth.fill(0);}
+ update(key:string,sources:readonly IlluminationSource[],bounds:THREE.Vector4,points:readonly Pt[],sample:(p:Pt,tint?:{weighted:number;total:number})=>number,force:boolean,colored=false):number{
   if(!force&&this.key===key)return 0;
   this.key=key;this.next.fill(0);
   const n=LOCAL_LIGHT_GRID,dx=bounds.z/n,dy=bounds.w/n;
@@ -67,8 +69,12 @@ class DynamicLightChannel{
   }
   let count=0;
   for(let i=0;i<points.length;i++){
-   if(this.next[i]){this.samples[i]=sample(points[i]);count++;}
-   else if(this.coverage[i])this.samples[i]=0;
+   if(this.next[i]){
+    this.tint.weighted=0;this.tint.total=0;
+    this.samples[i]=sample(points[i],colored?this.tint:undefined);
+    if(colored)this.warmth[i]=this.tint.total>0?this.tint.weighted/this.tint.total:0;
+    count++;
+   }else if(this.coverage[i]){this.samples[i]=0;this.warmth[i]=0;}
   }
   this.coverage.set(this.next);return count;
  }
@@ -80,6 +86,7 @@ export class LocalIlluminationReceiver{
  /** Counts actual sampler calls; diagnostics only, no timers or hot-path logs. */
  readonly work={staticSamples:0,visibleSamples:0,infraredSamples:0,uploads:0};
  private readonly staticSamples=new Float32Array(LOCAL_LIGHT_GRID*LOCAL_LIGHT_GRID);
+ private readonly staticWarmth=new Float32Array(LOCAL_LIGHT_GRID*LOCAL_LIGHT_GRID);
  private readonly regionBytes=new Uint8Array(LOCAL_REGION_GRID*LOCAL_REGION_GRID);
  private readonly fallbackBytes=new Uint8Array(256*4);
  readonly roomFallback=new THREE.DataTexture(this.fallbackBytes,256,1,THREE.RGBAFormat,THREE.UnsignedByteType);
@@ -166,7 +173,7 @@ export class LocalIlluminationReceiver{
    }
    this.roomFallback.needsUpdate=true;
   }
-  this.work.visibleSamples+=this.visibleChannel.update(field.visibleKey,field.portableSources,this.bounds.value,this.points,field.samplePortable,refreshStatic);
+  this.work.visibleSamples+=this.visibleChannel.update(field.visibleKey,field.portableSources,this.bounds.value,this.points,field.samplePortable,refreshStatic,true);
   this.work.infraredSamples+=this.infraredChannel.update(field.infraredKey,field.infraredSources,this.bounds.value,this.points,field.sampleInfrared,refreshStatic);
   let dirty=refreshStatic;
   for(let i=0;i<this.points.length;i++){
@@ -176,11 +183,16 @@ export class LocalIlluminationReceiver{
     const room=region?site.rooms[region-1]:undefined;
     const kelvin=room?field.roomTemperature.get(room.id):undefined;
     this.bytes[index+2]=region;
-    this.bytes[index+3]=Math.round(clamp(.5+(3500-(kelvin??3500))/4000)*255);
+    this.staticWarmth[i]=clamp(.5+(3500-(kelvin??3500))/4000)-.5;
    }
    const visible=Math.round(clamp(this.staticSamples[i]+this.visibleChannel.samples[i])*255);
    const infrared=Math.round(clamp(this.infraredChannel.samples[i])*255);
-   if(this.bytes[index]!==visible||this.bytes[index+1]!==infrared){dirty=true;this.bytes[index]=visible;this.bytes[index+1]=infrared;}
+   const staticLevel=this.staticSamples[i],dynamicLevel=this.visibleChannel.samples[i];
+   const warmth=(staticLevel*this.staticWarmth[i]+dynamicLevel*this.visibleChannel.warmth[i])/Math.max(.001,staticLevel+dynamicLevel);
+   const encodedWarmth=Math.round(clamp(.5+warmth)*255);
+   if(this.bytes[index]!==visible||this.bytes[index+1]!==infrared||this.bytes[index+3]!==encodedWarmth){
+    dirty=true;this.bytes[index]=visible;this.bytes[index+1]=infrared;this.bytes[index+3]=encodedWarmth;
+   }
   }
   if(dirty){this.texture.needsUpdate=true;this.work.uploads++;}
   return true;

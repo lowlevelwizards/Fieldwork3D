@@ -27,9 +27,9 @@ import {roomBoundary} from './worldgen/room-footprint.ts';
 import {fixtureLightingVisuals,fixtureVisualColor,LIGHT_VISUAL_CAP} from './equipment-lighting-visuals.ts';
 import {visibleElectricalDevices,electricalDeviceState} from './ui/electrical-presentation.ts';
 import {weaponClearance} from './breach-weapon-clearance.ts';
-import {lightBeamBlockers,lightBeamFootprint,operatorLightBeam} from './equipment-weapon-light-beam.ts';
+import {lightBeamBlockers,lightBeamFootprint,operatorLightBeam,OPERATOR_LIGHT_TINT} from './equipment-weapon-light-beam.ts';
 import {sameWeaponConfiguration} from './equipment-weapon-assemblies.ts';
-import {visibleLightEmitting,infraredLightEmitting} from './equipment-weapon-light-operations.ts';
+import {visibleLightEmitting,infraredLightEmitting,operatorLightKind} from './equipment-weapon-light-operations.ts';
 import {confinedGroundRadius} from './breach-ground-geometry.ts';
 import {bloodMarkRadius} from './breach-blood-evidence.ts';
 import {impactFinishScale} from './rendering/breach-impact-finish-scale.ts';
@@ -347,7 +347,7 @@ function architecture(){
  * Weak keys ensure that retired missions do not accumulate light history.
  */
 type Beam2DHistory={x:number;y:number;yaw:number;tick:number;shoulderOffset:number;
- config:TeamActor['weaponConfiguration'];footprint:Pt[];gradient:CanvasGradient};
+ config:TeamActor['weaponConfiguration'];kind:ReturnType<typeof operatorLightKind>;footprint:Pt[];gradient:CanvasGradient};
 type Beam2DSessionCache={
  tick:number;revision:number;doorSignature:string;blockers:Segment[];
  geometry:ReturnType<typeof resolvedLightingGeometry>;
@@ -519,9 +519,10 @@ function renderWeaponLights2D(){
       replaying&&replayKnowledge.omniscient,
       replaying?replayKnowledge.disclosure():null))continue;
   const previous=cached.history.get(actor.id);
-  const yaw=actor.weaponYaw;
+  const kind=operatorLightKind(actor);
+  const yaw=kind==='mounted'?actor.weaponYaw:actor.heading;
   if(!previous||previous.tick!==tick||
-   !sameWeaponConfiguration(previous.config,actor.weaponConfiguration)||
+   previous.kind!==kind||!sameWeaponConfiguration(previous.config,actor.weaponConfiguration)||
    Math.hypot(previous.x-actor.p.x,previous.y-actor.p.y)>.7||
    previous.shoulderOffset!==(actor.aimSideOffset??0)||
    Math.abs(Math.atan2(Math.sin(previous.yaw-yaw),
@@ -535,6 +536,7 @@ function renderWeaponLights2D(){
     state.doors,state.coverState,world.walls).muzzle;
    const beam=operatorLightBeam(actor,muzzle,roomAwareLighting(state));
    const from=beam.p;
+   const tint=OPERATOR_LIGHT_TINT[beam.kind],rgb=[tint>>16,(tint>>8)&255,tint&255].join(',');
    const footprint=lightBeamFootprint(from,beam.heading,cached.blockers,beam.range,beam.halfAngle);
    let radius=beam.range;
    if(!beam.profile){radius=1;for(let i=1;i<footprint.length;i++)radius=Math.max(radius,Math.hypot(footprint[i].x-from.x,footprint[i].y-from.y));}
@@ -542,23 +544,27 @@ function renderWeaponLights2D(){
    if(beam.profile){
     for(const fraction of [0,.25,.5,.75,1]){
      const alpha=beam.intensity*.45*lightRadialGain(fraction,beam.profile);
-     gradient.addColorStop(fraction,'rgba(216,232,220,'+alpha.toFixed(3)+')');
+     gradient.addColorStop(fraction,'rgba('+rgb+','+alpha.toFixed(3)+')');
     }
    }else{
-    gradient.addColorStop(0,'rgba(216,232,220,.18)');
-    gradient.addColorStop(.45,'rgba(216,232,220,.075)');
-    gradient.addColorStop(1,'rgba(216,232,220,0)');
+    gradient.addColorStop(0,'rgba('+rgb+',.18)');
+    gradient.addColorStop(.45,'rgba('+rgb+',.075)');
+    gradient.addColorStop(1,'rgba('+rgb+',0)');
    }
    cached.history.set(actor.id,{x:actor.p.x,y:actor.p.y,yaw,tick,
     shoulderOffset:actor.aimSideOffset??0,
-    config:actor.weaponConfiguration,
+    config:actor.weaponConfiguration,kind,
     footprint,gradient});
   }
   const {footprint:polygon,gradient}=cached.history.get(actor.id)!;
-  draw.beginPath();draw.moveTo(polygon[0].x,polygon[0].y);
-  for(let i=1;i<polygon.length;i++)draw.lineTo(polygon[i].x,polygon[i].y);
-  draw.closePath();
-  draw.fillStyle=gradient;draw.fill();
+  // Nested clipped fans approximate a soft angular edge without more rays.
+  draw.fillStyle=gradient;
+  for(const [inset,alpha] of [[0,.24],[2,.32],[4,.75]]){
+   draw.globalAlpha=alpha;draw.beginPath();draw.moveTo(polygon[0].x,polygon[0].y);
+   for(let i=1+inset;i<polygon.length-inset;i++)draw.lineTo(polygon[i].x,polygon[i].y);
+   draw.closePath();draw.fill();
+  }
+  draw.globalAlpha=1;
  }
  draw.restore();
 }

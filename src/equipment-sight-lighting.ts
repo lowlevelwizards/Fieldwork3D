@@ -8,6 +8,7 @@ import type {Session} from './breach-game.ts';
 import type {LightingMode} from './equipment-site-lighting.ts';
 import {resolvedStaticLighting} from './equipment-lighting-program-cache.ts';
 import {illuminationAt,FULL_LIGHT_LEVEL,NVG_SIGNAL_LEVEL,type IlluminationSource} from './equipment-light-field.ts';
+import {OPERATOR_LIGHT_WARMTH} from './equipment-weapon-light-beam.ts';
 import {activeWeaponLightSources,activeInfraredSources} from './equipment-portable-light-sources.ts';
 import {roomAmbientAt,enclosedAmbient} from './equipment-room-daylight.ts';
 
@@ -52,7 +53,7 @@ export function roomAwarePerception(illumination:number,optic:boolean|NightVisio
 
 export type LocalIlluminationField={key:string;staticKey:string;portableKey:string;
  sample:(p:Pt)=>number;sampleInfrared:(p:Pt)=>number;sampleStatic:(p:Pt)=>number;
- samplePortable:(p:Pt)=>number;
+ samplePortable:(p:Pt,tint?:{weighted:number;total:number})=>number;
  /** Immutable-by-convention source snapshots for bounded presentation work. */
  portableSources:readonly IlluminationSource[];infraredSources:readonly IlluminationSource[];
  visibleKey:string;infraredKey:string;ambient:number;roomTemperature:ReadonlyMap<string,number>;roomFill:ReadonlyMap<string,number>;enclosedFloor:number};
@@ -83,7 +84,13 @@ export function actorLightingLevels(session:Session):ReadonlyMap<string,number>{
    {cover:session.coverState,walls:site.walls},staticLighting.roomAware);
  const ambient=program.ambient,roomAware=staticLighting.roomAware;
  const sampleStatic=(p:Pt)=>illuminationAt(p,staticLighting.nearSources(p),blockers,roomAware?roomAmbientAt(site,p,ambient,roomFill):ambient);
- const samplePortable=(p:Pt)=>portable.length?illuminationAt(p,portable,blockers,0):0;
+ const samplePortable=(p:Pt,tint?:{weighted:number;total:number})=>{
+  if(tint){tint.weighted=0;tint.total=0;}
+  return portable.length?illuminationAt(p,portable,blockers,0,tint?(source,level)=>{
+   tint.weighted+=(source.kind?OPERATOR_LIGHT_WARMTH[source.kind]:0)*level;
+   tint.total+=level;
+  }:undefined):0;
+ };
  const sample=(p:Pt)=>Math.min(1,sampleStatic(p)+samplePortable(p));
  const levels=new Map<string,number>();
  const infrared=new Map<string,number>();

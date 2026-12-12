@@ -132,7 +132,7 @@ import {handlingIntentForMovement,teammateAheadProjectedOffset,sameStackDoor}
   from './breach-handling-context.ts';
 import {resolveWeaponAssembly} from './equipment-weapon-assemblies.ts';
 import {visibleLightEmitting,infraredLightEmitting} from './equipment-weapon-light-operations.ts';
-import {lightBeamBlockers,lightBeamFootprint,operatorLightBeam,LIGHT_BEAM_SAMPLES}
+import {lightBeamBlockers,lightBeamFootprint,operatorLightBeam,LIGHT_BEAM_SAMPLES,OPERATOR_LIGHT_TINT}
  from './equipment-weapon-light-beam.ts';
 import {type Site,type Room,type WideOpening} from './breach-site.ts';
 import {packPrimaryMagazineMass} from './operator-backpack-motion.ts';
@@ -872,7 +872,7 @@ export class TacticalScene3D{
   private smoothFog!:THREE.Mesh;
   private exteriorKnownFog!:THREE.Mesh;
   private actors=new Map<string,{side:TeamActor['side'];root:THREE.Group;flash:THREE.Mesh;
-    beam:THREE.Mesh;beamLast:{x:number;y:number;yaw:number;tick:number}|null;
+    beam:THREE.Mesh;beamLast:{x:number;y:number;yaw:number;tick:number;kind:string}|null;
     pack:THREE.Mesh;
     weapon:THREE.Group;status:THREE.Mesh;physical:OperatorRig;
     selectionRing:THREE.Mesh<THREE.RingGeometry,THREE.MeshBasicMaterial>|null;
@@ -3067,7 +3067,7 @@ export class TacticalScene3D{
        const emitter=beam.p;
        const bx=emitter.x,by=emitter.y;
        const prev=object.beamLast;
-       if(!prev||Math.hypot(prev.x-bx,prev.y-by)>.7||
+       if(!prev||prev.kind!==beam.kind||Math.hypot(prev.x-bx,prev.y-by)>.7||
           Math.abs(Math.atan2(Math.sin(prev.yaw-angle),Math.cos(prev.yaw-angle)))>.025||
           prev.tick!==tick){
         const polygon=lightBeamFootprint({x:bx,y:by},angle,this.beamBlockers,beam.range,beam.halfAngle);
@@ -3079,7 +3079,9 @@ export class TacticalScene3D{
          values[n+3]=p.x;values[n+4]=.38;values[n+5]=p.y;
          values[n+6]=q.x;values[n+7]=.38;values[n+8]=q.y;
         }
-        positions.needsUpdate=true;object.beamLast={x:bx,y:by,yaw:angle,tick};
+        positions.needsUpdate=true;
+        (object.beam.material as THREE.MeshBasicMaterial).color.setHex(OPERATOR_LIGHT_TINT[beam.kind]);
+        object.beamLast={x:bx,y:by,yaw:angle,tick,kind:beam.kind};
        }
       }
       // The quality tier is selected from screen pixels, not absolute world

@@ -48,7 +48,7 @@ if(process.argv[2]==='--compare'){
     if(i===48&&s.doors[0]){s.doors[0].open=false;s.doors[0].openFraction=0;s.objectRevision++;}
     const field=localIlluminationField(s),originals={sampleStatic:field.sampleStatic,samplePortable:field.samplePortable,sampleInfrared:field.sampleInfrared};
     field.sampleStatic=p=>{counts.static++;return originals.sampleStatic(p);};
-    field.samplePortable=p=>{counts.visible++;return originals.samplePortable(p);};
+    field.samplePortable=(p,tint)=>{counts.visible++;return originals.samplePortable(p,tint);};
     field.sampleInfrared=p=>{counts.infrared++;return originals.sampleInfrared(p);};
     const version=receiver.texture.version;
     try{receiver.update(s);}finally{Object.assign(field,originals);}
