@@ -33,7 +33,7 @@ export type OutfitterGalleryOptions={
  magazines:readonly MagazineItem[];
  payload?:CarriedPayload;
  locked:boolean;
- renderModel:(slot:LoadoutSlot,itemId:string)=>string|null|Promise<string|null>;
+ renderModel:(slot:LoadoutSlot,itemId:string,isCurrent?:()=>boolean)=>string|null|Promise<string|null>;
  onEquip:(slot:LoadoutSlot,itemId:string)=>void;
  onArsenal:()=>void;
  onAutoPack?:()=>void;
@@ -88,13 +88,14 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
   thumbnailBusy=true;
   const {tile,frame,choice,slot}=pending;
   const generation=thumbnailGeneration;
+  const current=()=>!disposed&&generation===thumbnailGeneration&&root.isConnected&&
+    tile.isConnected&&root.dataset.slot===slot;
   try{
-   if(!root.isConnected||!tile.isConnected||tile.dataset.thumbReady==='true')return;
+   if(!current()||tile.dataset.thumbReady==='true')return;
    // A single in-flight GPU readback per gallery. Promise output is supported
    // without forcing older synchronous thumbnail providers to change.
-   const url=await options.renderModel(slot,choice.id);
-   if(generation!==thumbnailGeneration||!root.isConnected||!tile.isConnected||
-      root.dataset.slot!==slot)return;
+   const url=await options.renderModel(slot,choice.id,current);
+   if(!current())return;
    tile.dataset.thumbReady='true';
    frame.dataset.thumbnail=url?'rendered':'unavailable';
    if(url){
@@ -104,7 +105,7 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
   }catch{
    // A failed WebGL context leaves kit selection usable. The tile simply
    // keeps its textual fallback instead of repeatedly enqueueing failure.
-   if(generation===thumbnailGeneration&&tile.isConnected){
+   if(current()){
     tile.dataset.thumbReady='true';frame.dataset.thumbnail='unavailable';if(studio)frame.textContent='No preview';
    }
   }finally{
@@ -117,7 +118,7 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
   if(disposed)return;
   if(tile.dataset.thumbReady||queued.some(job=>job.tile===tile))return;
   queued.push({tile,frame,choice,slot});
-  if(!thumbnailFrame)thumbnailFrame=requestAnimationFrame(paintNext);
+  if(!thumbnailBusy&&!thumbnailFrame)thumbnailFrame=requestAnimationFrame(paintNext);
  };
  const thumbTargets=new Map<HTMLElement,{frame:HTMLElement;choice:Choice;slot:LoadoutSlot}>();
  const observer:IntersectionObserver|null=typeof IntersectionObserver!=='undefined'?
@@ -126,7 +127,7 @@ export function createOutfitterGallery(options:OutfitterGalleryOptions){
     if(!entry.isIntersecting)continue;
     const tile=entry.target as HTMLElement;
     const data=thumbTargets.get(tile);
-    if(data){scheduleThumb(tile,data.frame,data.choice,data.slot);observer?.unobserve(tile);}
+    if(data){thumbTargets.delete(tile);observer?.unobserve(tile);scheduleThumb(tile,data.frame,data.choice,data.slot);}
    }
   },{root:viewport,rootMargin:'60px'}):null;
  const addImage=(tile:HTMLElement,choice:Choice,slot:LoadoutSlot)=>{
