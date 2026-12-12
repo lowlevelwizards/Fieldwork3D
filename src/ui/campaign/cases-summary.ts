@@ -22,7 +22,7 @@ export function summarizeCareerCase(c:CampaignState,k:Contract){
  const title=campaignIncidentView(c,k).title;
  return {id:k.id,title,location:k.region,lead:narrative?.report.lead??k.description,
   site:narrative?.place.label??k.dispatchCase?.archetype.replace(/-/g,' ')??'Site',scale:k.scale,
-  conditions:operationEnvironmentLabel(campaignEnvironment(k.seed,campaignEnemyContext('mission',c),k.dispatchCase?.careerBand)),
+  conditions:operationEnvironmentLabel(campaignEnvironment(k.seed,campaignEnemyContext('mission',c),k.dispatchCase?.careerBand,k.dispatchCase?.environmentPolicy)),
   risk:['','Low','Moderate','High'][k.risk]+' risk',status:caseStatus(c,k),
   timing:responseIsDeferred(k,c.day)?'Scheduled day '+k.deferredUntil:responseTiming(k)==='immediate'?'Emergency · today':responseTiming(k)==='urgent'?'Urgent':k.deadline===c.day?'Due today':'Planned',
   deadline:k.deadline,reward:k.reward,linked:!!k.followUpOf,
