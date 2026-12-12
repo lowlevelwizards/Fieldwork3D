@@ -50,3 +50,14 @@ test('OCI deliberate placement persists until explicit retrieval and has a bound
   assert.equal(deliberatePrimarySettlement(s,a,new Set()),null);
  }finally{activateSite(null);}
 });
+
+
+import {GROUNDED_PRIMARY_REACH} from '../src/breach-grounded-primary.ts';
+import {resolvePhysicalContactEpisode} from '../src/breach-physical-contact-episode.ts';
+test('WH2 own-primary contact uses the same reach as actual retrieval',()=>{
+ const facts={action:'secure-firearm',from:{x:0,y:0},target:{x:32,y:0},
+  authoredAt:{x:0,y:0},targetVisible:true,handLaneClear:true,canStand:()=>true};
+ assert.equal(resolvePhysicalContactEpisode(facts).kind,'ready');
+ assert.equal(resolvePhysicalContactEpisode({...facts,contactReach:GROUNDED_PRIMARY_REACH}).kind,'approach');
+ assert.equal(resolvePhysicalContactEpisode({...facts,from:{x:2,y:0},contactReach:GROUNDED_PRIMARY_REACH}).kind,'ready');
+});
