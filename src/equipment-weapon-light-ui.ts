@@ -17,7 +17,7 @@ export function lightControlState(actor:LightControlOperator|undefined,
   shortText:mounted?short+' '+status:'NO LIGHT',
   fitted:mounted,
   aria:label+' for '+name+': '+status+(blocked?' · '+blocked:''),
-  pressed:!!actor?.weaponLightOn&&actor.health>0&&(!actor.droppedFlashlight||on),
+  pressed:mounted&&!!actor?.weaponLightOn&&actor.health>0&&(!actor.droppedFlashlight||on),
   disabled:!weaponLightEditable(actor,phase,replaying)
  };
 }

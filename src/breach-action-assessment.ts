@@ -31,6 +31,7 @@ export const TACTICAL_ACTION_MODALITY:Readonly<Record<TacticalInteraction,Action
  'restrain-suspect':'person-contact',
  'search-suspect':'person-contact',
  'secure-firearm':'object-contact',
+ 'retrieve-flashlight':'object-contact',
  'shield-control':'object-contact',
  'escort-suspect':'voice','approach-suspect':'voice',
  'stop-escorting-suspect':'voice',
