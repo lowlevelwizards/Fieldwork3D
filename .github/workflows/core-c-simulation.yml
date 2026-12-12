@@ -236,7 +236,12 @@ jobs:
           trap 'git worktree remove --force "$base"; git worktree remove --force "$old"' EXIT
           cmp "$base/package-lock.json" package-lock.json
           ln -s "$candidate/node_modules" "$base/node_modules"
-          (cd "$old" && npm ci --no-audit --no-fund)
+          # The November native physical auditor was dependency-free and this
+          # historical checkout predates package-lock.json. Do not fabricate
+          # a dependency lock or silently install today's dependencies.
+          if [ -f "$old/package-lock.json" ]; then
+            (cd "$old" && npm ci --no-audit --no-fund)
+          fi
           out="$candidate/artifacts/core-c-world"
           mkdir -p "$out"
           for root in "$base" "$old"; do
