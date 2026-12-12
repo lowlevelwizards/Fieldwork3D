@@ -41,6 +41,7 @@ export function applyCampaignRosterToSession(session:Session,campaign:CampaignSt
    else applyDeploymentInventory(a,m);
    // Use the existing campaign serial, not a new tactical stock record.
    a.primaryFirearmId=hasIssuedPrimary(m.loadout)?m.weaponSerialId??null:null;
+   a.primaryFirearmOriginId=hasIssuedPrimary(m.loadout)?a.id:null;
    a.secondaryFirearmId=m.loadout.secondary?.weapon?'mission:'+a.id+':secondary':null;
    const protection=initialArmorIntegrity(m.loadout);
    a.armorIntegrity=Math.min(protection.torso,m.armorCondition.torso);
