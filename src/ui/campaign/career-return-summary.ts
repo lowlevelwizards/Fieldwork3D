@@ -1,7 +1,7 @@
 import {readinessLabel} from '../../campaign-personnel-readiness.ts';
 /** CE8: read-only career return summary; never settle or award a result. */
 import type {CampaignState,Contract} from '../../campaign-state.ts';
-import {recordedOperationTitle} from '../../briefing/dispatch-continuity.ts';
+import {recordedOperationTitle,dispatchOutcomeStory} from '../../briefing/dispatch-continuity.ts';
 import {campaignIncidentView} from '../../dispatch-incident-view.ts';
 import {dispatchCareerProgress,DISPATCH_CAREER_MILESTONES} from '../../dispatch-career-profile.ts';
 import {graphRecoveredLeads} from '../../dispatch-campaign-graph.ts';
@@ -23,7 +23,7 @@ export function projectCareerReturn(c:CampaignState){
  const caseTitle=(k:Contract)=>campaignIncidentView(c,k).title;
  const evidence=typeof report.intelRecovered==='number'&&Number.isFinite(report.intelRecovered)?
   Math.max(0,Math.floor(report.intelRecovered)):null;
- return {reportId:report.id,title,headline,day:report.day,
+ return {reportId:report.id,title,headline,day:report.day,story:dispatchOutcomeStory(c,report),
   objective:report.objective?'Objective recorded complete':'Objective recorded incomplete',
   newInvestigations:c.contracts.filter(k=>k.graph?.nodeId==='opening'&&
    k.id.startsWith('cg-root-'+(report.day+1)+'-')&&k.status==='available'&&k.deadline>=c.day)
