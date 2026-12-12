@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {partitionContextActions} from '../src/ui/context-action-presentation.ts';
+import {partitionContextActions,projectPersonActionSurface} from '../src/ui/context-action-presentation.ts';
 import {suspectHandoverCare,handoverCareWarning} from '../src/dispatch-handover-care.ts';
 import {sceneSecurityAssessment,requestIndividualExtraction,commitIndividualExtractions} from '../src/breach-operation-outcomes.ts';
 import {assessOperation} from '../src/breach-operations.ts';
@@ -57,4 +57,19 @@ test('OC repeated taps cycle only overlapping directly visible people',()=>{
  assert.equal(resolveTacticalPick([a,b,remote],'rook').personId,'a');
  assert.equal(resolveTacticalPick([a,b,remote],'rook','a').personId,'b');
  assert.equal(resolveTacticalPick([a,b,remote],'rook','b').personId,'a');
+});
+
+test('B2 person surface owns contextual commands only while expanded',()=>{
+ const actions=['ctxLook','ctxWatch','ctxWait','ctxTreat','ctxRestrainSuspect','ctxFlash','ctxSwitchWeapon','ctxReload'].map(id=>({id,label:id,group:'primary'}));
+ const closed=projectPersonActionSurface(actions,false,false);
+ assert.equal(closed.personExclusive,false);
+ assert.deepEqual(closed.personActions.map(a=>a.id),['ctxTreat','ctxRestrainSuspect']);
+ assert.deepEqual(closed.nonPersonActions.map(a=>a.id),['ctxLook','ctxWatch','ctxWait','ctxFlash','ctxSwitchWeapon','ctxReload']);
+ const open=projectPersonActionSurface(actions,true,false);
+ assert.equal(open.personExclusive,true);
+ assert.deepEqual(open.nonPersonActions,[]);
+ assert.deepEqual(projectPersonActionSurface(actions,false,false),closed);
+ for(const other of [true])assert.equal(projectPersonActionSurface(actions,true,other).personExclusive,false);
+ assert.equal(projectPersonActionSurface(actions.filter(a=>!open.personIds.has(a.id)),true,false).personExclusive,false);
+ assert.equal(actions.length,8,'projection must not mutate input');
 });
