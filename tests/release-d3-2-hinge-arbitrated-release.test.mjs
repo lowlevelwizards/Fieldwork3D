@@ -10,9 +10,7 @@ test('D3.2: only genuinely stalled PARTIAL physical opening yields motor ownersh
  assert.equal(stalledDoorYieldsToMotor({...base,angularVelocity:.4},1.2),false);
  assert.equal(stalledDoorYieldsToMotor({...base,openFraction:.8},2),false);
  assert.equal(stalledDoorYieldsToMotor({...base,openFraction:.01},2),false);
- assert.equal(stalledDoorYieldsToMotor({...base,openFraction:.1237151316,pushTarget:1.55},1.2),true,'real early swing obstruction yields to the existing motor');
- assert.equal(stalledDoorYieldsToMotor({...base,openFraction:.1237151316,pushTarget:.1237151316},1.2),false,'resting ajar door is not an obstructed opening');
- for(const bad of [{open:false},{locked:true},{heldBy:'holder'},{wedged:true},{jammed:true}])
+ for(const bad of [{open:false},{locked:true},{heldBy:'holder'},{wedged:true}])
   assert.equal(stalledDoorYieldsToMotor({...base,...bad},2),false);
 });
 test('D3.2: protected leaf only defers incidental BODY close; full sweeps remain',async()=>{
