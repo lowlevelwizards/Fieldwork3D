@@ -98,7 +98,7 @@ export function advanceGroundRecovery(s:Session,a:TeamActor,dt:number):boolean{
 export function deliberatePrimarySettlement(s:Pick<Session,'droppedFirearms'|'handoverCompleted'|'handoverUnresolvedThreats'>,
  a:Pick<TeamActor,'id'|'groundedPrimaryId'|'reserve'|'primaryFirearmId'>,recoveredIds:ReadonlySet<string>):{disposition:'returned'|'lost';rounds:number;carriedRounds?:number}|null{
  if(a.groundedPrimaryId==null)return null;
- const item=s.droppedFirearms.find(w=>w.id===a.groundedPrimaryId&&w.ownerId===a.id&&w.deliberatePlacement&&!w.secondaryWeapon&&w.status!=='retrieved');
+ const item=s.droppedFirearms.find(w=>w.id===a.groundedPrimaryId&&w.ownerId===a.id&&w.temporaryPlacement&&!w.secondaryWeapon&&w.status!=='retrieved');
  if(!item||item.physicalId&&a.primaryFirearmId&&item.physicalId!==a.primaryFirearmId)return null;
  const returned=s.handoverCompleted===true&&(s.handoverUnresolvedThreats??0)===0||
    item.status==='secured'&&!!item.securedById&&recoveredIds.has(item.securedById);
