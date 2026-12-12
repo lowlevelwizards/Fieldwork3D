@@ -117,7 +117,7 @@ test('D8.3–D8.5: source bridge honors case identity and preserves restart preb
  assert.match(text('breach-mission-controller.ts'),/strictIncident:!!request\.incidentId/);
  assert.match(text('breach-session-factory.ts'),/archetype:encounterContext\.archetype/);
  assert.match(text('breach-mission-controller.ts'),/prebuiltSite:siteForMissionRestart\(start\)/);
- assert.match(text('campaign-ui.ts'),/PROPERTY TYPE/);
+ assert.match(text('ui/campaign/cases-summary.ts'),/dispatchCase\?\.archetype/);
  const base=newDispatchPilotCampaign(818);
  const accepted=acceptContract(base,base.contracts[0].id);
  const job=base.contracts[0];
