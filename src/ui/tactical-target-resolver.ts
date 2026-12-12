@@ -14,6 +14,7 @@ export type TacticalPick={
   watchOrigin?:boolean;
   /** Compact tab selects an owner; it is never a drag handle. */
   watchTab?:boolean;
+  watchGroupKey?:string;
   routeIndex?:number;
   routePoint?:{x:number;y:number};
   doorId?:string;

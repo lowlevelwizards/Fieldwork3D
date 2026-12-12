@@ -107,11 +107,11 @@ export function pickTacticalTarget(input:TacticalPickInput):TacticalPick|null{
   for(const group of watchPresentation({state,selected,selectedNode,selectedActiveWatch:input.selectedActiveWatch??false,project:worldToScreen})){
     const push=(member:typeof group.next,p:Pt,tab:boolean)=>{
       const kind=member.nodeId===null?'activeWatch' as const:'watch' as const;
-      hits.push({kind,owner:member.owner,nodeId:member.nodeId??undefined,watchTab:tab,
+      hits.push({kind,owner:member.owner,nodeId:member.nodeId??undefined,watchTab:tab,watchGroupKey:group.key,
         distancePx:tab?Math.hypot(Math.max(0,Math.abs(screen.x-p.x)-group.tabHalfWidth),Math.max(0,Math.abs(screen.y-p.y)-9)):distance(p,screen),
         corePx:tab?(touch?6:3):(touch?15:11)});
     };
-    if(group.members.length>1)push(group.next,group.tab,true);
+    if(group.members.length>1&&!group.expanded)push(group.next,group.tab,true);
     for(const handle of group.handles)push(handle.member,handle.screen,false);
   }
   // Known doors only. The painted leaf and visible door selector own the

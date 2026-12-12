@@ -25,6 +25,7 @@ import {intelPassable,doorKnown} from './breach-intel.ts';
 import {SQUEEZE_RADIUS} from './breach-navigation.ts';
 import {routeWithSqueezeIntel} from './breach-squeeze-route.ts';
 import {simplifyStrokePoints,spaceStrokeWaypoints} from './ui/touch-hit-targets.ts';
+import {toggleWatchExpansion,collapseWatchExpansion} from './ui/watch-presentation.ts';
 import {doorReachable} from './breach-door.ts';
 export type PointerCommandPort={
  readonly state:Session;readonly replaying:boolean;
@@ -101,6 +102,10 @@ export function dispatchTacticalPointerRelease(port:PointerCommandPort,e:Pointer
     p.mode==='cameraPan';
   if(!cancelled&&!cameraRelease&&!(p.pick?.watchTab&&p.moved)&&port.state.phase==='planning'&&
      !port.replaying&&pointerCount===1){
+    if(p.pick?.watchTab&&p.pick.watchGroupKey&&!p.moved){
+      toggleWatchExpansion(port.state,p.pick.watchGroupKey);return;
+    }
+    if(!p.pick?.watchGroupKey&&!p.moved)collapseWatchExpansion(port.state);
     if((port.hudController.facing.looking||port.flashMode||port.pushMode||port.firePlacement||port.evacMode)&&
        (p.mode==='targetPreview'||p.mode==='undecided')){
       // A brief iPhone tap often travels a few pixels without entering

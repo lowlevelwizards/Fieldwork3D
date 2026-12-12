@@ -224,7 +224,7 @@ export function createTacticalPaletteController(config:{
     if(!partition.more.length)moreExpanded=false;
     context.dataset.scopeKey=identity;
     context.dataset.personFocused=personFocusId?'true':'false';
-    context.dataset.actionMode=personExclusive?'person':powerDevice?'electrical':door?'door':selectedWatch?'watch':'general';
+    context.dataset.actionMode=personExclusive?'person':objectTarget?'object':powerDevice?'electrical':door?'door':selectedWatch?'watch':'general';
     const changed=contextSignature!==identity;
     if(changed){
       actionSignature='';contextSignature=identity;
@@ -348,7 +348,7 @@ export function createTacticalPaletteController(config:{
       toggle.textContent=(moreExpanded?'LESS':'MORE')+' · '+partition.more.length;
       const personToggle=buckets.primary.querySelector<HTMLButtonElement>('.context-person-toggle')!;
       personToggle.hidden=!personFocusId&&!objectScoped&&!personActions.length;
-      personToggle.textContent=personFocusId||objectScoped?'CLOSE':personExpanded?'PERSON · CLOSE':'PERSON';
+      personToggle.textContent=personFocusId||objectScoped?'CLOSE':personExpanded?'MEDICAL · CLOSE':'MEDICAL';
       personToggle.setAttribute('aria-label',personFocusId||objectScoped?'Close interaction':personExpanded?'Close person actions':'Medical actions');
       personToggle.setAttribute('aria-expanded',String(personExpanded));
       buckets.person.hidden=!personExpanded||!personActions.length;
@@ -366,7 +366,7 @@ export function createTacticalPaletteController(config:{
       context.animate([{opacity:.78,scale:.96},{opacity:1,scale:1}],
         {duration:160,easing:'cubic-bezier(.2,.8,.2,1)'});
     context.dataset.door=door?.id??'';
-    context.setAttribute('aria-label',personExclusive?'Person actions':powerDevice?'Electrical actions':door?'Door actions':
+    context.setAttribute('aria-label',personExclusive?'Person actions':objectTarget?'Object actions':powerDevice?'Electrical actions':door?'Door actions':
       'Selected position actions and operator settings');
     if(placement==='dock'){
       motion.hide();tether.hidden=true;context.style.transform='';

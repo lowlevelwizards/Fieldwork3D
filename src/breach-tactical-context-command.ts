@@ -83,7 +83,7 @@ export function dispatchTacticalContextCommand(input:{
   const on=parts[1]==='on';
   const off=parts[1]==='off';
   const controlId=parts.slice(2).join(':');
-  return finish((on||off)&&
+  return finish((on||off)&&(!input.powerFocusId||visibleElectricalDevices(state).some(d=>d.id===input.powerFocusId&&d.controls.some(c=>c.id===controlId)))&&
     planSitePowerControl(state,selected,controlId,on,node?.id),
     'POWER CONTROL NOT REACHABLE OR ALREADY SET');
  }
@@ -252,18 +252,21 @@ export function dispatchTacticalContextCommand(input:{
      'CANNOT PLAN RELOAD');
   case 'ctxTreat':{
    const patient=input.medicalCandidate(node?.p??finalPoint(a));
-   return finish(!!patient&&
+   return finish(!!patient&&(!input.personFocusId||input.personFocusId===patient.id)&&
      planMedicalTreatment(state,selected,patient.id,node?.id),
      'NO REACHABLE PATIENT WITH SUITABLE SUPPLIES');
   }
+  case 'ctxPushSelected':
+   return finish(!!input.objectFocusId&&planNearbyInteraction(state,selected,'push',node?.id,undefined,input.objectFocusId),'OBJECT NOT IN REACH');
   case 'ctxBreakGlass':
-   return finish(planNearbyInteraction(state,selected,'break-window',node?.id),
+   return finish(planNearbyInteraction(state,selected,'break-window',node?.id,undefined,input.objectFocusId??undefined),
      'NO INTACT GLASS IN REACH');
   case 'ctxWindow':{
    const at=node?.p??finalPoint(a);
    let nearby:typeof state.windows[number]|undefined;
    let best=54*54;
    for(const w of state.windows){
+     if(input.objectFocusId&&input.objectFocusId!=='window:'+w.id)continue;
      if(!w.operable||w.shattered||hardCoveringBlocksPaneContact(w,at))continue;
      const dx=w.x-at.x,dy=w.y-at.y,dist=dx*dx+dy*dy;
      if(dist<best){best=dist;nearby=w;}

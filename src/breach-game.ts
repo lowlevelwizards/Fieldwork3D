@@ -704,7 +704,7 @@ export function planNearbyInteraction(s:Session,id:string,
    for(let index=0;index<s.coverState.length;index++){
      if(!s.intel.cover.has(index))continue;
      const o=s.coverState[index];
-     if(targetId!==undefined&&targetId!=='prop:'+coverTargetToken(o,index))continue;
+     if(targetId!==undefined&&(targetId!=='prop:'+coverTargetToken(o,index)||!liveVisibility(s,o)))continue;
      if(!canRelocateCover(o))continue;
      const dx=o.x-at.x,dy=o.y-at.y;
      const distanceSq=dx*dx+dy*dy;
