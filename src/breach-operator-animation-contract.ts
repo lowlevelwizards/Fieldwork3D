@@ -171,6 +171,7 @@ export type OperatorPose={
   reloadSelectedMagazineId?:string|null;
   weaponConfiguration?:WeaponConfiguration;
   weaponLightOn?:boolean;
+  npcHeadlamp?:boolean;
   nvgDeployed?:boolean;
   /** Presentation-only hand reach after real SECURE/FOLLOW GO contact. */
   civilianContactAge?:number;

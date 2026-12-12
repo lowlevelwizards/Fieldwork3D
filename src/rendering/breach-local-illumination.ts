@@ -8,12 +8,12 @@ import {W,H} from '../breach-core.ts';
 import {roomContainsPoint} from '../worldgen/room-footprint.ts';
 import type {Site} from '../breach-site.ts';
 import type {Pt,Segment} from '../breach-core.ts';
-import {FULL_LIGHT_LEVEL,NVG_SIGNAL_LEVEL,MATERIAL_FULL_LIGHT,MATERIAL_DARK_FLOOR,type IlluminationSource} from '../equipment-light-field.ts';
+import {FULL_LIGHT_LEVEL,NVG_SIGNAL_LEVEL,MATERIAL_FULL_LIGHT,MATERIAL_DARK_FLOOR,lightSourceBounds,type IlluminationSource} from '../equipment-light-field.ts';
 import {bindTransientReceiverLight,modernTransientShade} from './breach-transient-receiver-light.ts';
 import {roomAwareLighting} from '../equipment-room-daylight.ts';
 import {localIlluminationField,type LocalIlluminationField} from '../equipment-sight-lighting.ts';
 
-export const LOCAL_LIGHT_GRID=48;
+export const LOCAL_LIGHT_GRID=64;
 export const LOCAL_REGION_GRID=256;
 const clamp=(v:number)=>Math.max(0,Math.min(1,v));
 /** Sample the actual polygon footprint; 0 means exterior, 255 is reserved. */
@@ -48,27 +48,34 @@ const patched=new WeakSet<THREE.Material>();
  * existing grid. Previous coverage is included so removed lights clear. */
 class DynamicLightChannel{
  readonly samples=new Float64Array(LOCAL_LIGHT_GRID**2);
+ readonly warmth=new Float32Array(LOCAL_LIGHT_GRID**2);
+ private readonly tint={weighted:0,total:0};
  private readonly coverage=new Uint8Array(LOCAL_LIGHT_GRID**2);
  private readonly next=new Uint8Array(LOCAL_LIGHT_GRID**2);
  private key:string|null=null;
- reset(){this.key=null;this.coverage.fill(0);this.samples.fill(0);}
- update(key:string,sources:readonly IlluminationSource[],bounds:THREE.Vector4,points:readonly Pt[],sample:(p:Pt)=>number,force:boolean):number{
+ reset(){this.key=null;this.coverage.fill(0);this.samples.fill(0);this.warmth.fill(0);}
+ update(key:string,sources:readonly IlluminationSource[],bounds:THREE.Vector4,points:readonly Pt[],sample:(p:Pt,tint?:{weighted:number;total:number})=>number,force:boolean,colored=false):number{
   if(!force&&this.key===key)return 0;
   this.key=key;this.next.fill(0);
   const n=LOCAL_LIGHT_GRID,dx=bounds.z/n,dy=bounds.w/n;
   for(const source of sources){
    if(source.enabled===false||source.intensity<=0||source.range<=0)continue;
-   const x0=Math.max(0,Math.floor((source.p.x-source.range-bounds.x)/dx));
-   const x1=Math.min(n-1,Math.ceil((source.p.x+source.range-bounds.x)/dx));
-   const y0=Math.max(0,Math.floor((source.p.y-source.range-bounds.y)/dy));
-   const y1=Math.min(n-1,Math.ceil((source.p.y+source.range-bounds.y)/dy));
+   const area=lightSourceBounds(source);
+   const x0=Math.max(0,Math.floor((area.minX-bounds.x)/dx));
+   const x1=Math.min(n-1,Math.ceil((area.maxX-bounds.x)/dx));
+   const y0=Math.max(0,Math.floor((area.minY-bounds.y)/dy));
+   const y1=Math.min(n-1,Math.ceil((area.maxY-bounds.y)/dy));
    if(x0>x1||y0>y1)continue;
    for(let y=y0;y<=y1;y++)this.next.fill(1,y*n+x0,y*n+x1+1);
   }
   let count=0;
   for(let i=0;i<points.length;i++){
-   if(this.next[i]){this.samples[i]=sample(points[i]);count++;}
-   else if(this.coverage[i])this.samples[i]=0;
+   if(this.next[i]){
+    this.tint.weighted=0;this.tint.total=0;
+    this.samples[i]=sample(points[i],colored?this.tint:undefined);
+    if(colored)this.warmth[i]=this.tint.total>0?this.tint.weighted/this.tint.total:0;
+    count++;
+   }else if(this.coverage[i]){this.samples[i]=0;this.warmth[i]=0;}
   }
   this.coverage.set(this.next);return count;
  }
@@ -80,6 +87,7 @@ export class LocalIlluminationReceiver{
  /** Counts actual sampler calls; diagnostics only, no timers or hot-path logs. */
  readonly work={staticSamples:0,visibleSamples:0,infraredSamples:0,uploads:0};
  private readonly staticSamples=new Float32Array(LOCAL_LIGHT_GRID*LOCAL_LIGHT_GRID);
+ private readonly staticWarmth=new Float32Array(LOCAL_LIGHT_GRID*LOCAL_LIGHT_GRID);
  private readonly regionBytes=new Uint8Array(LOCAL_REGION_GRID*LOCAL_REGION_GRID);
  private readonly fallbackBytes=new Uint8Array(256*4);
  readonly roomFallback=new THREE.DataTexture(this.fallbackBytes,256,1,THREE.RGBAFormat,THREE.UnsignedByteType);
@@ -166,7 +174,7 @@ export class LocalIlluminationReceiver{
    }
    this.roomFallback.needsUpdate=true;
   }
-  this.work.visibleSamples+=this.visibleChannel.update(field.visibleKey,field.portableSources,this.bounds.value,this.points,field.samplePortable,refreshStatic);
+  this.work.visibleSamples+=this.visibleChannel.update(field.visibleKey,field.portableSources,this.bounds.value,this.points,field.samplePortable,refreshStatic,true);
   this.work.infraredSamples+=this.infraredChannel.update(field.infraredKey,field.infraredSources,this.bounds.value,this.points,field.sampleInfrared,refreshStatic);
   let dirty=refreshStatic;
   for(let i=0;i<this.points.length;i++){
@@ -176,11 +184,16 @@ export class LocalIlluminationReceiver{
     const room=region?site.rooms[region-1]:undefined;
     const kelvin=room?field.roomTemperature.get(room.id):undefined;
     this.bytes[index+2]=region;
-    this.bytes[index+3]=Math.round(clamp(.5+(3500-(kelvin??3500))/4000)*255);
+    this.staticWarmth[i]=clamp(.5+(3500-(kelvin??3500))/4000)-.5;
    }
    const visible=Math.round(clamp(this.staticSamples[i]+this.visibleChannel.samples[i])*255);
    const infrared=Math.round(clamp(this.infraredChannel.samples[i])*255);
-   if(this.bytes[index]!==visible||this.bytes[index+1]!==infrared){dirty=true;this.bytes[index]=visible;this.bytes[index+1]=infrared;}
+   const staticLevel=this.staticSamples[i],dynamicLevel=this.visibleChannel.samples[i];
+   const warmth=dynamicLevel<=0?this.staticWarmth[i]:(staticLevel*this.staticWarmth[i]+dynamicLevel*this.visibleChannel.warmth[i])/Math.max(.001,staticLevel+dynamicLevel);
+   const encodedWarmth=Math.round(clamp(.5+warmth)*255);
+   if(this.bytes[index]!==visible||this.bytes[index+1]!==infrared||this.bytes[index+3]!==encodedWarmth){
+    dirty=true;this.bytes[index]=visible;this.bytes[index+1]=infrared;this.bytes[index+3]=encodedWarmth;
+   }
   }
   if(dirty){this.texture.needsUpdate=true;this.work.uploads++;}
   return true;

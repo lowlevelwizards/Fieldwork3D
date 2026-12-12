@@ -1,3 +1,4 @@
+import {itemDefinition} from '../src/equipment-catalog.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -10,6 +11,12 @@ import {lightControlState} from '../src/equipment-weapon-light-ui.ts';
 import {activeWeaponLightSources} from '../src/equipment-portable-light-sources.ts';
 import {actorLightingLevels} from '../src/equipment-sight-lighting.ts';
 import {weaponClearance} from '../src/breach-weapon-clearance.ts';
+import {initialEquipmentLoadout} from '../src/equipment-loadouts.ts';
+import {initialWardrobe} from '../src/operator-wardrobe-data.ts';
+import {HELMET_FIELD_DEFAULTS} from '../src/operator-helmet-field-policy.ts';
+import {helmetLightFitted,operatorLightKind} from '../src/equipment-weapon-light-operations.ts';
+import {illuminationAt,lightSourceBounds} from '../src/equipment-light-field.ts';
+import {operatorLightBeam,lightBeamFootprint,LIGHT_BEAM_RANGE,LIGHT_BEAM_SAMPLES,OPERATOR_LIGHT_TINT,OPERATOR_LIGHT_WARMTH} from '../src/equipment-weapon-light-beam.ts';
 import {weaponLightEmitter} from '../src/equipment-weapon-light-beam.ts';
 import {l1BaselineSite} from '../scripts/audit-l1-lighting-baseline.mjs';
 import {issuePracticeFlashlightKit} from '../src/equipment-training-flashlight-kit.ts';
@@ -133,4 +140,64 @@ test('L1.4 both renderers honor fitted light and invalidation/physical blockers'
  assert.match(iso,/this\.beamBlockerSignature!==signature/);
  assert.match(iso,/for\(const visible of this\.actors\.values\(\)\)visible\.beamLast=null/);
  assert.match(code('equipment-sight-lighting.ts'),/cover:session\.coverState,walls:site\.walls/);
+});
+
+test('Release B: fitted helmet light is an issued lamp, not a cosmetic capability',()=>{
+ const a={name:'Rook',health:4,weaponLightOn:true,
+  equipment:initialEquipmentLoadout('carbine'),
+  wardrobe:{...initialWardrobe(),styles:{headwear:'ach'},helmetField:{...HELMET_FIELD_DEFAULTS,rails:true,light:true}}};
+ a.equipment.slots.head='head-helmet';a.equipment.slots.utility='utility-none';
+ assert.equal(helmetLightFitted(a),false);
+ assert.equal(operatorLightKind(a),null);
+ a.equipment.slots.utility='utility-light';
+ assert.equal(helmetLightFitted(a),true);
+ assert.equal(operatorLightKind(a),'helmet');
+ assert.equal(lightControlState(a,'planning').shortText,'HELMET ON');
+ assert.equal(operatorLightKind({...a,wardrobe:{...a.wardrobe,helmetField:{...a.wardrobe.helmetField,rails:false}}}),'portable');
+ assert.equal(operatorLightKind({...a,wardrobe:{...a.wardrobe,helmetField:{...a.wardrobe.helmetField,camera:true,cameraSide:'left'}}}),'portable');
+ assert.equal(operatorLightKind({...a,weaponConfiguration:mounted()}),'mounted');
+ a.equipment.slots.utility='utility-ir';
+ assert.equal(operatorLightKind({...a,weaponConfiguration:mounted()}),'infrared');
+});
+test('Release B: shared profiles preserve legacy reach, soften modern edges and distinguish source tint',()=>{
+ const base={health:4,weaponLightOn:true,p:{x:0,y:0},heading:0,weaponConfiguration:mounted()};
+ const muzzle={x:20,z:0,yaw:0};
+ const legacy=operatorLightBeam(base,muzzle),modern=operatorLightBeam(base,muzzle,true);
+ assert.equal(legacy.range,LIGHT_BEAM_RANGE);
+ assert.ok(modern.range>legacy.range&&modern.range<=legacy.range*1.15);
+ assert.equal(modern.kind,'mounted');
+ assert.equal(OPERATOR_LIGHT_TINT.portable,0xd8e8dc);
+ assert.notEqual(OPERATOR_LIGHT_TINT.mounted,OPERATOR_LIGHT_TINT.portable);
+ assert.ok(OPERATOR_LIGHT_WARMTH.mounted<OPERATOR_LIGHT_WARMTH.portable);
+ const origin=modern.p;
+ const point=(delta,r)=>({x:origin.x+Math.cos(delta)*r,y:origin.y+Math.sin(delta)*r});
+ const source={id:'test',...modern};
+ const center=illuminationAt(point(0,60),[source],[],0);
+ const edge=illuminationAt(point(modern.halfAngle*.9,60),[source],[],0);
+ assert.ok(center>edge&&edge>0);
+ assert.equal(illuminationAt(point(modern.halfAngle+.01,60),[source],[],0),0);
+ assert.equal(illuminationAt(point(0,60),[source],[{a:{x:origin.x+20,y:-100},b:{x:origin.x+20,y:100}}],0),0);
+ assert.equal(lightBeamFootprint(origin,modern.heading,[]).length,LIGHT_BEAM_SAMPLES+1);
+ assert.ok(LIGHT_BEAM_SAMPLES>11&&LIGHT_BEAM_SAMPLES<=25);
+});
+test('Release B: sector raster bounds include all lit points and reject distant empty cells',()=>{
+ const source={id:'test',p:{x:50,y:60},range:125,intensity:1,heading:.3,halfAngle:.46};
+ const b=lightSourceBounds(source);
+ assert.ok(b.minX>=source.p.x&&b.maxY<source.p.y+source.range);
+ for(let x=-80;x<200;x+=3)for(let y=-80;y<200;y+=3){
+  if(illuminationAt({x,y},[source],[],0)>0)assert.ok(x>=b.minX-1e-8&&x<=b.maxX+1e-8&&y>=b.minY-1e-8&&y<=b.maxY+1e-8);
+ }
+});
+
+test('Release B: suspect-only headlamp is not an operator equipment purchase',()=>{
+ const a={name:'Suspect',side:'red',npcHeadlamp:true,health:4,weaponLightOn:true,p:{x:0,y:0},heading:.5,equipment:initialEquipmentLoadout('carbine'),wardrobe:{...initialWardrobe(),styles:{headwear:'patrol-cap'}}};
+ a.equipment.slots.head='head-cap';a.equipment.slots.utility='utility-none';
+ assert.equal(operatorLightKind(a),'headlamp');
+ assert.equal(operatorLightKind({...a,side:'blue'}),null);
+ assert.equal(operatorLightKind({...a,npcHeadlamp:false}),null);
+ assert.equal(itemDefinition('utility-headlamp'),undefined);
+ const beam=operatorLightBeam(a,{x:99,z:99,yaw:0},true);
+ assert.equal(beam.heading,a.heading);assert.deepEqual(beam.p,a.p);assert.equal(beam.range,90);assert.ok(beam.halfAngle>.58);
+ a.equipment.slots.head='head-helmet';assert.equal(operatorLightKind(a),null);
+ a.equipment.slots.head='head-cap';a.wardrobe.styles.headwear='boonie';assert.equal(operatorLightKind(a),null);
 });

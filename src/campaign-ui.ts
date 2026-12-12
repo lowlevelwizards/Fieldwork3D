@@ -3597,7 +3597,7 @@ export class CampaignScreen{
   const nightConditions=conditions;
   if(nightConditions.mode!=='day'||nightConditions.power!=='supplied'){
    const ready=assigned.filter(a=>canDeployPersonnel(a,dispatch));
-   const lamps=ready.filter(a=>operatorLightFitted({health:1,weaponLightOn:false,weaponConfiguration:a.weaponConfiguration,equipment:a.loadout})).length;
+   const lamps=ready.filter(a=>operatorLightFitted({health:1,weaponLightOn:false,weaponConfiguration:a.weaponConfiguration,equipment:a.loadout,wardrobe:a.wardrobe})).length;
    const optics=ready.filter(a=>nvgMounted({equipment:a.loadout,wardrobe:a.wardrobe})).length;
    const summary=node('p','campaign-note','ILLUMINATION READY · '+lamps+'/'+ready.length+' lights · '+optics+'/'+ready.length+' mounted NVGs');
    roster.append(summary);
@@ -3642,7 +3642,7 @@ export class CampaignScreen{
     cautions.push(window.window+' · '+window.consequence+' '+window.preparation);
     if(window.days===0)cautions.push('Another completed operation or a duty-calendar advance closes this window.');
    }
-   if((nightConditions.mode!=='day'||nightConditions.power!=='supplied')&&assigned.length&&!assigned.some(a=>operatorLightFitted({health:1,weaponLightOn:false,weaponConfiguration:a.weaponConfiguration,equipment:a.loadout})||nvgMounted({equipment:a.loadout,wardrobe:a.wardrobe})))cautions.push('Low-light response · no assigned operator has a fitted light or mounted night vision. Review equipment before accepting.');
+   if((nightConditions.mode!=='day'||nightConditions.power!=='supplied')&&assigned.length&&!assigned.some(a=>operatorLightFitted({health:1,weaponLightOn:false,weaponConfiguration:a.weaponConfiguration,equipment:a.loadout,wardrobe:a.wardrobe})||nvgMounted({equipment:a.loadout,wardrobe:a.wardrobe})))cautions.push('Low-light response · no assigned operator has a fitted light or mounted night vision. Review equipment before accepting.');
    if(contract.rescheduled)cautions.push('Reopened follow-up · previously recovered evidence remains valid; no new field outcome is presumed.');
    const competing=calendarProjection(campaign).expiring.filter(k=>k.id!==contract.id);
    if(competing.length)cautions.push(career?'Completing this response closes today’s other windows: '+competing.map(k=>campaignIncidentView(campaign,k).title+(responseTiming(k)!=='planned'?' (standing may decrease)':'')).join('; ')+'.':'Completing this operation advances the day. '+competing.length+' other response window(s) will close'+(competing.some(k=>responseTiming(k)!=='planned')?' · department standing may decrease.':'.'));

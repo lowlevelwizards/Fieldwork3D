@@ -132,7 +132,7 @@ import {handlingIntentForMovement,teammateAheadProjectedOffset,sameStackDoor}
   from './breach-handling-context.ts';
 import {resolveWeaponAssembly} from './equipment-weapon-assemblies.ts';
 import {visibleLightEmitting,infraredLightEmitting} from './equipment-weapon-light-operations.ts';
-import {lightBeamBlockers,lightBeamFootprint,operatorLightBeam,LIGHT_BEAM_SAMPLES}
+import {lightBeamBlockers,lightBeamFootprint,operatorLightBeam,OPERATOR_LIGHT_TINT}
  from './equipment-weapon-light-beam.ts';
 import {type Site,type Room,type WideOpening} from './breach-site.ts';
 import {packPrimaryMagazineMass} from './operator-backpack-motion.ts';
@@ -872,7 +872,7 @@ export class TacticalScene3D{
   private smoothFog!:THREE.Mesh;
   private exteriorKnownFog!:THREE.Mesh;
   private actors=new Map<string,{side:TeamActor['side'];root:THREE.Group;flash:THREE.Mesh;
-    beam:THREE.Mesh;beamLast:{x:number;y:number;yaw:number;tick:number}|null;
+    beam:THREE.Mesh;beamLast:{x:number;y:number;yaw:number;tick:number;kind:string}|null;
     pack:THREE.Mesh;
     weapon:THREE.Group;status:THREE.Mesh;physical:OperatorRig;
     selectionRing:THREE.Mesh<THREE.RingGeometry,THREE.MeshBasicMaterial>|null;
@@ -2080,7 +2080,7 @@ export class TacticalScene3D{
     // Studio previews remain fully editable and animated bones unmerged.
     updateOperatorAppearance(physical,{
       appearanceSeed:a.appearanceSeed,equipment:a.equipment,
-      wardrobe:a.wardrobe,weaponConfiguration:a.weaponConfiguration,
+      wardrobe:a.wardrobe,weaponConfiguration:a.weaponConfiguration,npcHeadlamp:a.side==='red'&&a.npcHeadlamp,
       unifiedCarry:a.unifiedCarry,
       magazineCarryLocations:precomputed.locations,
       packPrimaryMagazineMass:packPrimaryMagazineMass(a.spareMagazines,precomputed.magazines),
@@ -2101,16 +2101,23 @@ export class TacticalScene3D{
     // Flash belongs to the firearm, not an independent actor-root guess.
     flash.position.set(19.5,0,0);flash.visible=false;weapon.add(flash);
     // One fixed-size buffer per soldier. Only filled when muzzle/door state moves.
-    const beamPositions=new Float32Array((LIGHT_BEAM_SAMPLES-1)*9);
+    const beamPositions=new Float32Array((11-1)*9);
     const beamGeometry=new THREE.BufferGeometry();
     beamGeometry.setAttribute('position',
       new THREE.BufferAttribute(beamPositions,3).setUsage(THREE.DynamicDrawUsage));
     const beamColors=new Float32Array(beamPositions.length);
-    for(let i=0;i<LIGHT_BEAM_SAMPLES-1;i++)beamColors.set([1,1,1,0,0,0,0,0,0],i*9);
+    for(let i=0;i<11-1;i++)beamColors.set([1,1,1,0,0,0,0,0,0],i*9);
     beamGeometry.setAttribute('color',new THREE.BufferAttribute(beamColors,3));
-    const beam=new THREE.Mesh(beamGeometry,new THREE.MeshBasicMaterial({
+    const beamMaterial=new THREE.MeshBasicMaterial({
       color:0xd8e8dc,vertexColors:true,transparent:true,opacity:.15,depthWrite:false,
-      side:THREE.DoubleSide,blending:THREE.AdditiveBlending}));
+      side:THREE.DoubleSide,blending:THREE.AdditiveBlending});
+    const beamSoft={origin:{value:new THREE.Vector2()},direction:{value:new THREE.Vector2(1,0)},edge:{value:new THREE.Vector2()}};
+    beamMaterial.onBeforeCompile=shader=>{
+      shader.uniforms.fwBeamOrigin=beamSoft.origin;shader.uniforms.fwBeamDirection=beamSoft.direction;shader.uniforms.fwBeamEdge=beamSoft.edge;
+      shader.vertexShader='varying vec2 fwBeamPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfwBeamPoint=position.xz;');
+      shader.fragmentShader='varying vec2 fwBeamPoint;uniform vec2 fwBeamOrigin;uniform vec2 fwBeamDirection;uniform vec2 fwBeamEdge;\n'+shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nvec2 fwBeamDelta=fwBeamPoint-fwBeamOrigin;float fwBeamFacing=dot(fwBeamDelta/max(.0001,length(fwBeamDelta)),fwBeamDirection);diffuseColor.a*=smoothstep(fwBeamEdge.x,fwBeamEdge.y,fwBeamFacing);');
+    };
+    const beam=new THREE.Mesh(beamGeometry,beamMaterial);beam.userData.softBeam=beamSoft;
     beam.userData.fieldworkRenderCategory='operator-effects';
     beam.frustumCulled=false;beam.visible=false;beam.renderOrder=4;
     this.scene.add(beam);
@@ -3067,19 +3074,24 @@ export class TacticalScene3D{
        const emitter=beam.p;
        const bx=emitter.x,by=emitter.y;
        const prev=object.beamLast;
-       if(!prev||Math.hypot(prev.x-bx,prev.y-by)>.7||
+       if(!prev||prev.kind!==beam.kind||Math.hypot(prev.x-bx,prev.y-by)>.7||
           Math.abs(Math.atan2(Math.sin(prev.yaw-angle),Math.cos(prev.yaw-angle)))>.025||
           prev.tick!==tick){
-        const polygon=lightBeamFootprint({x:bx,y:by},angle,this.beamBlockers,beam.range,beam.halfAngle);
+        const polygon=lightBeamFootprint({x:bx,y:by},angle,this.beamBlockers,beam.range,beam.halfAngle,11);
         const positions=object.beam.geometry.getAttribute('position') as THREE.BufferAttribute;
         const values=positions.array as Float32Array;
-        for(let i=0;i<LIGHT_BEAM_SAMPLES-1;i++){
+        for(let i=0;i<11-1;i++){
          const a=polygon[0],p=polygon[i+1],q=polygon[i+2],n=i*9;
          values[n]=a.x;values[n+1]=.38;values[n+2]=a.y;
          values[n+3]=p.x;values[n+4]=.38;values[n+5]=p.y;
          values[n+6]=q.x;values[n+7]=.38;values[n+8]=q.y;
         }
-        positions.needsUpdate=true;object.beamLast={x:bx,y:by,yaw:angle,tick};
+        positions.needsUpdate=true;
+        (object.beam.material as THREE.MeshBasicMaterial).color.setHex(OPERATOR_LIGHT_TINT[beam.kind]);
+        const soft=object.beam.userData.softBeam;
+        soft.origin.value.set(bx,by);soft.direction.value.set(Math.cos(angle),Math.sin(angle));
+        soft.edge.value.set(Math.cos(beam.halfAngle),Math.cos(beam.halfAngle*.64));
+        object.beamLast={x:bx,y:by,yaw:angle,tick,kind:beam.kind};
        }
       }
       // The quality tier is selected from screen pixels, not absolute world
@@ -3187,6 +3199,7 @@ export class TacticalScene3D{
         utilityCarryLocation:carried.utility,
          weaponConfiguration:actor.weaponConfiguration,
          weaponLightOn:actor.weaponLightOn,
+         npcHeadlamp:actor.side==='red'&&actor.npcHeadlamp,
          nvgDeployed:actor.nvgDeployed===true,
         transportContact:actor.transportContact,loadedTransport,transportPatient:transportPatientPose,
         treatmentActive:actor.treatmentActive,
