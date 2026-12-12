@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {dispatchCaseCloseout} from '../src/dispatch-case-closeout.ts';
 import {newDispatchPatrolCareer} from '../src/dispatch-campaign-starter.ts';
 import {acceptContract,resolveOperation,readCampaign,standDownCampaignDay} from '../src/campaign-state.ts';
 import {dispatchContinuity,recordedOperationTitle,dispatchOutcomeStory,dispatchInvestigationSubjects} from '../src/briefing/dispatch-continuity.ts';
@@ -99,4 +100,18 @@ test('F2: recurring record subjects remain scoped, named recovery remains exact,
  const withRecovery={...next,contracts:[...next.contracts,recovery,retry]};
  assert.equal(dispatchInvestigationSubjects(withRecovery,recovery).person.id,missing.id);
  assert.deepEqual(dispatchInvestigationSubjects(withRecovery,recovery).person,dispatchInvestigationSubjects(withRecovery,retry).person);
+});
+
+test('F0: original reported lead survives contract archival; V1 historical saves stay valid',()=>{
+ const c=newDispatchPatrolCareer(932),k=c.contracts[0];
+ const next=resolveOperation(acceptContract(c,k.id),{id:'f-archive',contractId:k.id,day:c.day,outcome:'success',grade:'B',elapsed:60,
+ participatingIds:c.squadIds,casualties:[],objective:true,events:[]});
+ const stored=next.history.at(-1);
+ assert.equal(stored.narrativeSnapshot.version,2);
+ assert.equal(dispatchCaseCloseout({...next,contracts:[]},stored).reported,k.narrative.lead);
+ const {reportedLead,...prior}=stored.narrativeSnapshot;
+ const legacy={...next,history:next.history.map(r=>r===stored?{...r,narrativeSnapshot:{...prior,version:1}}:r)};
+ assert.ok(readCampaign(JSON.stringify(legacy)));
+ const forged={...next,history:next.history.map(r=>r===stored?{...r,narrativeSnapshot:{...r.narrativeSnapshot,reportedLead:''}}:r)};
+ assert.equal(readCampaign(JSON.stringify(forged)),null);
 });
