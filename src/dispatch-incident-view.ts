@@ -35,7 +35,7 @@ export function campaignIncidentView(campaign:CampaignState,contract:Contract):
   title:narrative?.title??def?.name??label?.title??contract.title,
   description:narrative?.context??label?.context??contract.description,
   category:'DISPATCH / PILOT INCIDENT',
-  reference:contract.id,
+  reference:'DISPATCH · '+contract.id.toUpperCase(),
   originalTitle:contract.title
  });
 }
