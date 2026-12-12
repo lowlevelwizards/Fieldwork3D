@@ -3,7 +3,7 @@ import type {OperatorPose} from './breach-operator-animation-contract.ts';
 /** 109–113. Deliberately simple box anatomy and independently articulated limbs.
  * The battle motor remains authoritative. IK is presentation-only. */
 import * as THREE from 'three';
-import {isPaletteOwnedGearMaterial} from './operator-gear-pixel-art.ts';
+import {gearMaterialOwner} from './operator-gear-pixel-art.ts';
 import {resetOperatorPoseOutput} from './breach-operator-pose-output.ts';
 import {releaseOperatorAnimationFrame} from './breach-operator-animation-frame.ts';
 import {createSlingRibbonGeometry} from './operator-sling-ribbon.ts';
@@ -405,7 +405,7 @@ export function createOperatorRig(id:string,side:'blue'|'red',
       }});
       for(const geo of geometries)geo.dispose();
       // Every distinct material is retired once, including inactive footwear.
-      for(const material of materials)if(!isPaletteOwnedGearMaterial(material))material.dispose();}};
+      for(const material of new Set([...materials].map(gearMaterialOwner)))material.dispose();}};
   return rig;
 }
 
