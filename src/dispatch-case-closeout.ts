@@ -43,7 +43,7 @@ export function dispatchCaseCloseout(campaign:CampaignState,
    ' · shared suspects and site not established';
  return Object.freeze({
   title,day:stored.day,story:dispatchOutcomeStory(campaign,stored),
-  reported:dossier?.lead??'ORIGINAL REPORTED LEAD UNAVAILABLE',
+  reported:stored.narrativeSnapshot?.version===2?stored.narrativeSnapshot.reportedLead:dossier?.lead??'ORIGINAL REPORTED LEAD UNAVAILABLE',
   recorded:'MISSION '+stored.outcome.toUpperCase()+' · OBJECTIVE '+
    (stored.objective?'RECORDED COMPLETE':'RECORDED INCOMPLETE')+
    ' · GRADE '+stored.grade,
