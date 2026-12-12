@@ -1,3 +1,4 @@
+import {careerTrustLabel} from './dispatch-career-authorizations.ts';
 import {dispatchCareerProgress} from './dispatch-career-profile.ts';
 /** D13: read-only, save-compatible Dispatch organization presentation.
  * Reference snapshots represent an authored look, not verified issue dates.
@@ -45,7 +46,7 @@ export function dispatchDepartmentView(campaign:CampaignState):DispatchDepartmen
  return {
   preset:dispatchSetupDisplayLabel(setup),unit:career?'Verdigris Department · '+career.chapter.label:reference?.name??referenceId,
   organization:org,period:context?String(context.representativeYear):'REFERENCE',
-  standing:department.standing,standingTier:dispatchStandingTier(department.standing),
+  standing:department.standing,standingTier:campaign.dispatchAuthorizations?careerTrustLabel(campaign.dispatchAuthorizations,department.standing):dispatchStandingTier(department.standing),
   responses:department.responses,completed,
   scope:career?'DEPARTMENT CAREER CATALOG':setup.equipmentScope==='department'?'SELECTED REFERENCE':
    setup.equipmentScope==='dispatch'?'CURATED DISPATCH':'GLOBAL SUPPORTED CATALOG',

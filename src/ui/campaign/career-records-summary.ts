@@ -1,3 +1,4 @@
+import {careerTrustLabel} from '../../dispatch-career-authorizations.ts';
 import type {CampaignState,CampaignReport,CampaignOperator} from '../../campaign-state.ts';
 import {historicalDispatchIncident} from '../../dispatch-incident-context.ts';
 import {campaignIncidentView} from '../../dispatch-incident-view.ts';
@@ -32,7 +33,7 @@ export function projectOperationRecord(c:CampaignState,r:CampaignReport){
 }
 export function projectDepartmentRecord(c:CampaignState){
  const d=c.dispatchDepartment??initialDispatchDepartment();
- return {department:d,tier:dispatchStandingTier(d.standing),unreviewed:Math.max(0,d.responses-d.reviewed),
+ return {department:d,tier:c.dispatchAuthorizations?careerTrustLabel(c.dispatchAuthorizations,d.standing):dispatchStandingTier(d.standing),unreviewed:Math.max(0,d.responses-d.reviewed),
  latest:c.history.at(-1)?.dispatchCareer??null,retained:c.history.length,
  archive:c.operators.filter(o=>o.status==='retired'||o.status==='lost'),
  active:c.operators.filter(o=>o.status!=='retired'&&o.status!=='lost'),

@@ -1,3 +1,4 @@
+import {newDispatchPatrolCareer} from '../src/dispatch-campaign-starter.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {dispatchPresetDraft,createDispatchSetup} from '../src/dispatch-campaign-setup.ts';
@@ -23,7 +24,7 @@ test('CP7 creator review and persistence match the selected career, legacy modes
 });
 test('CP7 seeded full career settlement, receipts, recruitment and save continuity',()=>{
  for(const seed of [812,814,921]){
-  let c=createDispatchCareerFromDraft(seed,{...dispatchPresetDraft('career'),patrolCareer:true});
+  let c=newDispatchPatrolCareer(seed,true);
   for(let n=1;n<=25;n++){
    const job=c.contracts.find(k=>responseIsActionable(k,c.day));
    assert.ok(job,'seed '+seed+' day '+c.day+' has actionable work');

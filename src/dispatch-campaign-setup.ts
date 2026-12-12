@@ -37,7 +37,7 @@ export const DISPATCH_PRESET_LABELS:Readonly<Record<DispatchPreset,string>>={
  creative:'Creative Sandbox'
 };
 export const DISPATCH_PRESET_DESCRIPTIONS:Readonly<Record<DispatchPreset,string>>={
- career:'Start with two patrol officers. Earn recruitment, equipment and more demanding cases through successful responses.',
+ career:'Start with two patrol officers. Earn recruitment, equipment and more demanding cases through operational conduct and departmental trust.',
  historical:'Fixed historical look with period-appropriate equipment and a persistent career.',
  decades:'Advance across authored SWAT eras as your department completes operations.',
  open:'All Dispatch-category equipment offered; normal purchases and careers remain.',
