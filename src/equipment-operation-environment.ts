@@ -9,10 +9,10 @@ import {encounterRng} from './worldgen/encounter-rng.ts';
 
 export type OperationEnvironment={mode:LightingMode;power:'supplied'|'partial'|'outage'|'backup';blackoutIntent?:'defender';emergencyPattern?:'steady'|'intermittent'};
 export function campaignEnvironment(seed:number,
- context?:'military'|'survival'|'civilian',careerBand?:CareerCaseBand):OperationEnvironment{
+ context?:'military'|'survival'|'civilian',careerBand?:CareerCaseBand,policy?:2):OperationEnvironment{
  const time=encounterRng(seed,1051)(),supply=encounterRng(seed,1052)();
  const night=context==='survival'?.48:context==='military'?.43:.31;
- const mode:LightingMode=careerBand===0?(time<.15?'evening':'day'):time<night?'night':time<night+.21?'evening':'day';
+ const mode:LightingMode=careerBand===0?(policy===2?(time<.08?'night':time<.38?'evening':'day'):(time<.15?'evening':'day')):time<night?'night':time<night+.21?'evening':'day';
  if(careerBand===0)return {mode,power:'supplied'};
  const failure=context==='survival'?.32:context==='military'?.23:.17;
  const deliberate=encounterRng(seed,1055)()<(context==='military'?.18:context==='survival'?.08:.07);
