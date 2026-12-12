@@ -1,3 +1,4 @@
+import {captureIgnitionEvidence} from './breach-shot-evidence.ts';
 import {roomAwareLighting} from './equipment-room-daylight.ts';
 import {nightVisionLightingLevel,lowLightDispersion} from './equipment-sight-lighting.ts';
 import {nvgOperational} from './equipment-night-vision.ts';
@@ -220,6 +221,7 @@ export function createShotResolver(ports:ShotResolverPorts){
   if(d(a.p,muzzleReach.end)+.7<d(a.p,muzzlePoint)){
     a.aim=Math.min(a.aim,.82);return;
   }
+  const ignitionEvidence=captureIgnitionEvidence(a,range,moving,!!secondaryWeapon);
   a.weaponYaw=yaw; // renderer sees exactly the outgoing shot orientation
   a.fireCd=weapon.interval*(a.side==='red'?1.30:1);
   if(secondaryWeapon){
@@ -333,7 +335,7 @@ export function createShotResolver(ports:ShotResolverPorts){
     weapon:secondaryWeapon??a.weapon,secondaryWeapon,
     targetId:civilianHit?.actor.id??target.id,
     start:muzzlePoint,end,age:0,hit:hit||!!civilianHit,side:a.side,
-    shotYaw:yaw,mode,spread:cone,
+    shotYaw:yaw,mode,spread:cone,ignitionEvidence,
     muzzleHeight:muzzle.y,firedAt:s.seconds,impactHeight,
     hitRegion:civilianHit?'torso':hit&&!shield.stopped?region:undefined,
     // Evidence-only shadow observation of the ALREADY resolved hit.

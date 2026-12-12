@@ -177,6 +177,10 @@ const traversalCopy=(op:TraverseOpportunity|null):TraverseOpportunity|null=>
     landing:position(op.landing),destination:position(op.destination)}:null;
 const shotCopy=(shot:ShotEvent):ShotEvent=>({...shot,
   start:position(shot.start),end:position(shot.end),
+  // Current evidence is flat and frozen; legacy/imported mutable objects
+  // must be detached before they enter a historical frame or playback state.
+  ...(shot.ignitionEvidence?{ignitionEvidence:Object.isFrozen(shot.ignitionEvidence)?
+    shot.ignitionEvidence:Object.freeze({...shot.ignitionEvidence})}:{}),
   ...(shot.materialImpacts?{materialImpacts:shot.materialImpacts.map(c=>({...c,p:position(c.p)}))}:{})});
 /** Live event rings are capped; replay keeps every unique event. Their IDs
  * are monotonically appended, so jump directly to the unrecorded suffix

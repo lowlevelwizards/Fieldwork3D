@@ -19,7 +19,9 @@ export function tacticalActiveAmmo(a:TeamActor,
  projected?:WeaponHand):ActiveAmmoReadout{
  const selected=projected??((a.secondarySwitch?.fraction??0)>=.5?
    'secondary':hasIssuedPrimary(a.equipment)?'primary':'holstered');
- if(selected==='holstered')return {hand:'holstered',label:'HOLSTERED',loaded:0,capacity:0,reserve:0,spareMagazines:0,reloading:false,reloadProgress:0};
+ const unavailable=(label:string):ActiveAmmoReadout=>({hand:'holstered',label,
+  loaded:0,capacity:0,reserve:0,spareMagazines:0,reloading:false,reloadProgress:0});
+ if(selected==='holstered')return unavailable('HOLSTERED');
  const kit=selected==='secondary'&&a.equipment?.secondary?.weapon?
    a.equipment.secondary:null;
  if(kit){
@@ -31,6 +33,10 @@ export function tacticalActiveAmmo(a:TeamActor,
    spareMagazines:kit.spareMagazines.length,
    reloading:!!a.secondaryReload,reloadProgress:progress};
  }
+ // A grounded item is not in the current hand, even if its original
+ // assigned platform and spare inventory remain in the actor record.
+ if(a.groundedPrimaryId!=null)return unavailable('GROUNDED');
+ if(!hasIssuedPrimary(a.equipment))return unavailable('HOLSTERED');
  return {hand:'primary',label:WEAPONS[a.weapon].label,
   loaded:a.magazine,capacity:liveMagazineCapacity(a.weapon,a.weaponConfiguration),
   reserve:a.reserve,spareMagazines:a.spareMagazines.length,

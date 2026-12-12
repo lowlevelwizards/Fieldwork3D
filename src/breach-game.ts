@@ -400,6 +400,12 @@ export type ShotEvent={
   start:Pt;end:Pt;age:number;hit:boolean;side:Side;
   healthBefore:number;healthAfter:number;down:boolean;
   shotYaw?:number;mode?:FiringMode;spread?:number;
+  /** WH6: immutable evidence at the committed simulation tick. */
+  ignitionEvidence?:Readonly<{
+   primaryPlatform:WeaponId;physicalId:string;receiver?:string;family?:string;suppressed:boolean;
+   posture:'stand'|'crouch';moving:boolean;velocity:number;turning:number;stability:number;
+   suppression:number;injuryStage:number;recoil:number;range:number;loadedBefore:number;loadedAfter:number;
+  }>;
   muzzleHeight?:number;firedAt?:number;
   impactHeight?:number;
   /** Bounded committed intermediate contacts, not additional shots. */

@@ -59,7 +59,7 @@ import {team,isSeen,missionText,operationBriefing,
 import {injuryOf,WEAPONS} from '../breach-combat.ts';
 import {magazineAlert} from '../arsenal/live-magazine-capacity.ts';
 import {liveExecutionStatus,liveExecutionNotice} from './live-execution-presentation.ts';
-import {compactExecutionStatus} from './tactical-hud-density.ts';
+import {compactExecutionStatus,visibleCurrentGameStatus} from './tactical-hud-density.ts';
 import {tacticalUiActionAvailability,availableFlashOrders} from './tactical-command-affordances.ts';
 import {availableThrowableOrders} from '../breach-utility-budget.ts';
 import {ExecutionNoticeFeed,locateNoticeOrder} from './execution-feedback.ts';
@@ -511,10 +511,10 @@ export function createTacticalHudController(
       Math.round((ammunition?.reloadProgress??0)*100)+'%');
     const alert=a&&ammunition?.hand!=='holstered'?magazineAlert(shownLoaded,capacity):'normal';
     if(ammo.dataset.ammo!==alert)ammo.dataset.ammo=alert;
-    writeDomText(ammo,a?(ammunition?.hand==='holstered'?'HOLSTERED':(ammunition?.hand==='secondary'?'9MM ':'')+
+    writeDomText(ammo,a?(ammunition?.hand==='holstered'?ammunition.label:(ammunition?.hand==='secondary'?'9MM ':'')+
       String(shownLoaded).padStart(2,'0')+' / '+shownSpare+
       (reloading?' ↻':'')):'--');
-    writeDomTitle(ammo,ammunition?.hand==='holstered'?'Sidearm holstered · draw to use':ammunition?(ammunition.hand==='secondary'?
+    writeDomTitle(ammo,ammunition?.hand==='holstered'?(ammunition.label==='GROUNDED'?'Primary is on the ground':'Weapon holstered · draw to use'):ammunition?(ammunition.hand==='secondary'?
       'SECONDARY · ':'PRIMARY · ')+shownLoaded+' / '+capacity+
       ' loaded · '+shownSpare+' reserve rounds'+
       (ammunition.hand==='secondary'?' · '+ammunition.spareMagazines+
@@ -551,9 +551,10 @@ export function createTacticalHudController(
       down:!a||a.health<=0
     });
     const engagement=a?.engagementStatus;
-    const showEngagement=!replaying&&state.started&&id===selected&&!!a&&a.health>0&&
-      !!engagement&&state.seconds-engagement.at>=0&&state.seconds-engagement.at<=.25&&
-      (execution?.kind==='idle'||execution?.kind==='complete'||execution?.kind==='holding');
+    const showEngagement=!!engagement&&visibleCurrentGameStatus(engagement,{
+      selected:id===selected,started:state.started,replaying,phase:state.phase,
+      down:!a||a.health<=0,seconds:state.seconds,executionKind:execution?.kind
+    });
     writeDomHidden(stateLine,!status.visible&&!showEngagement&&medicalAlert==='none');
     writeDomText(stateLine,medicalAlert!=='none'?medicalAlert.toUpperCase():showEngagement?engagement.label:status.label);
     const executionKind=execution?.kind??'idle';
@@ -575,7 +576,7 @@ export function createTacticalHudController(
     }
     writeDomAttribute(button,'aria-label',a?
       a.name+', '+(medicalAlert==='none'?'':medicalAlert+', ')+condition+', '+
-      (ammunition?.hand==='holstered'?'Sidearm holstered':(ammunition?.hand==='secondary'?'Glock 9 millimeter':'primary')+
+      (ammunition?.hand==='holstered'?ammunition.label.toLowerCase():(ammunition?.hand==='secondary'?'Glock 9 millimeter':'primary')+
       ', '+shownLoaded+' of '+capacity+
       ' rounds loaded, '+shownSpare+' reserve'+(reloading?', reloading':''))+
       '. '+queued+' queued '+(queued===1?'order':'orders')+

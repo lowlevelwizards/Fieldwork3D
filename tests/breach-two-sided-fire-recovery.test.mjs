@@ -177,3 +177,36 @@ test('real enemy facing a shattered glass barrier seeks its own rearward muzzle 
   assert.ok(backedAway,'the red NPC must actually walk backward, not just select a destination');
  }finally{activateSite(null);}
 });
+
+import {ReplayBallisticsRecorder} from '../src/breach-replay-ballistics.ts';
+test('WH6: production fixed-clock event journal is repeatable and records committed state',()=>{
+ const run=()=>{
+  const {s,lead,guard}=prepared({...baseSite,seed:31058});
+  try{
+   const journal=new ReplayBallisticsRecorder();
+   const committed=new Set();
+   for(let tick=0;tick<180&&s.phase==='running';tick++){
+    stepSession(s,1/60);
+    journal.capture(s);
+    for(const shot of s.shots)committed.add(shot.id);
+   }
+   assert.ok(journal.shots.length>0,'fixture must exercise actual committed game events');
+   assert.equal(journal.shots.length,committed.size);
+   const ids=new Set();
+   for(const shot of journal.shots){
+    assert.ok(!ids.has(shot.id));ids.add(shot.id);
+    const e=shot.ignitionEvidence;
+    assert.ok(e,'committed event missing historical evidence: '+shot.id);
+    assert.ok(Object.isFrozen(e));
+    assert.ok(Number.isFinite(shot.recordedAt));
+    assert.equal(e.loadedBefore-e.loadedAfter,1);
+    assert.ok(e.loadedAfter>=0);
+    assert.equal(typeof e.physicalId,'string');
+    assert.equal(typeof e.moving,'boolean');
+    assert.ok(['stand','crouch'].includes(e.posture));
+   }
+   return {shots:journal.shots,seconds:s.seconds,counts:[lead.shots,guard.shots]};
+  }finally{activateSite(null);}
+ };
+ assert.deepEqual(run(),run());
+});

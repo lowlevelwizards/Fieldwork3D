@@ -106,3 +106,28 @@ export function deliberatePrimarySettlement(s:Pick<Session,'droppedFirearms'|'ha
  return {disposition:returned?'returned':'lost',rounds:returned?item.loadedRounds+item.reserveRounds:0,
   ...(carriedRounds?{carriedRounds}:{})};
 }
+
+/** Resolve the original issued serial, even if the original actor still has
+ * a stale ground reference after a teammate retrieved the item. The normal
+ * held/unchanged path retains legacy campaign settlement behavior. */
+export function issuedPrimarySettlement(
+ s:Pick<Session,'droppedFirearms'|'handoverCompleted'|'handoverUnresolvedThreats'>,
+ a:Pick<TeamActor,'id'|'groundedPrimaryId'|'reserve'|'primaryFirearmId'>,
+ members:readonly Pick<TeamActor,'id'|'groundedPrimaryId'|'primaryFirearmId'|'magazine'>[],
+ serialId:string,recoveredIds:ReadonlySet<string>
+):ReturnType<typeof deliberatePrimarySettlement>{
+ if(!a.primaryFirearmId)return deliberatePrimarySettlement(s,a,recoveredIds);
+ if(a.primaryFirearmId===serialId){
+  if(a.groundedPrimaryId==null)return null;
+  const direct=deliberatePrimarySettlement(s,a,recoveredIds);
+  if(direct)return direct;
+ }
+ const holder=members.find(other=>other.primaryFirearmId===serialId&&other.groundedPrimaryId==null);
+ const world=s.droppedFirearms.find(w=>w.physicalId===serialId&&!w.secondaryWeapon&&w.status!=='retrieved');
+ const returned=holder?recoveredIds.has(holder.id):!!world&&(
+  world.status==='secured'&&!!world.securedById&&recoveredIds.has(world.securedById)||
+  s.handoverCompleted===true&&(s.handoverUnresolvedThreats??0)===0);
+ return {disposition:returned?'returned':'lost',
+  rounds:returned?(holder?.magazine??world?.loadedRounds??0):0,
+  ...(recoveredIds.has(a.id)&&a.reserve>0?{carriedRounds:a.reserve}:{})};
+}

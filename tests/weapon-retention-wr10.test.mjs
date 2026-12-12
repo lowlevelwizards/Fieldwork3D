@@ -110,3 +110,20 @@ test('WH3 stable physical identity and loaded ammunition survive repeated placem
   assert.deepEqual(firearmCustodyIssues(s),[]);
  }finally{activateSite(null);}
 });
+
+import {issuedPrimarySettlement} from '../src/breach-grounded-primary.ts';
+test('WH E original serial follows actual recovered teammate rather than stale placement',()=>{
+ const original={id:'rook',primaryFirearmId:'issued:1',groundedPrimaryId:7,reserve:12,magazine:0};
+ const holder={id:'moss',primaryFirearmId:'issued:1',groundedPrimaryId:null,magazine:5};
+ const world={droppedFirearms:[{id:7,ownerId:'rook',physicalId:'issued:1',
+  temporaryPlacement:true,status:'retrieved',loadedRounds:8,reserveRounds:0}]};
+ assert.deepEqual(issuedPrimarySettlement(world,original,[original,holder],
+  'issued:1',new Set(['rook','moss'])),{disposition:'returned',rounds:5,carriedRounds:12});
+ assert.deepEqual(issuedPrimarySettlement(world,original,[original,holder],
+  'issued:1',new Set(['rook'])),{disposition:'lost',rounds:0,carriedRounds:12});
+ assert.equal(issuedPrimarySettlement(world,{...holder,id:'rook'},[holder],
+  'issued:1',new Set(['rook'])),null);
+ const replacement={...original,primaryFirearmId:'issued:2',groundedPrimaryId:null};
+ assert.deepEqual(issuedPrimarySettlement(world,replacement,[replacement,holder],
+  'issued:1',new Set(['moss'])),{disposition:'returned',rounds:5});
+});

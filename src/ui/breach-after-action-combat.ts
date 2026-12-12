@@ -52,6 +52,14 @@ function shotDetails(s:ReportShot,shooterName:string){
    s.precision==='proxy'?'COARSE REGION · APPROXIMATE RAY PROXY':
    'REGION ONLY · EXACT LOCATION NOT RECORDED'));
  if(s.caliber)part.append(el('small','','NOMINAL '+s.caliber));
+ if(s.ignitionEvidence){
+   const e=s.ignitionEvidence;
+   const details=el('details','fw-v3-shot-context');
+   details.append(el('summary','','RECORDED GAME STATE'),
+     el('p','',e.posture.toUpperCase()+' · '+(e.moving?'MOVING':'STATIONARY')),
+     el('p','','LOADED ROUNDS '+e.loadedBefore+' → '+e.loadedAfter));
+   part.append(details);
+ }
  if(s.damage!==null)part.append(el('span','fw-v3-shot-damage',
    String(s.damage)+' DAMAGE'));
  return part;

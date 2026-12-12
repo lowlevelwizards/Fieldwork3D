@@ -49,8 +49,8 @@ test('R6.0 inventories every authored kind and subtype exactly once',()=>{
  assert.equal(report.declared.kinds.length,15);
  assert.equal(report.declared.interactions.length,34);
  assert.equal(report.contextActions.length,47);
+ assert.ok(report.contextActions.includes('ctxEquipFirearm'),'explicit pickup command must be inventoried');
  assert.deepEqual(report.contextActions,[...R60_CONTEXT_COMMANDS].sort());
- assert.ok(report.contextActions.includes('ctxEquipFirearm'));
  assert.deepEqual(report.methods,R60_METHODS);
  assert.deepEqual(report.methods.door,['open','close','kick','hold']);
  assert.equal(report.methods.tool.length,10);
