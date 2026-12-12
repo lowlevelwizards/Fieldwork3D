@@ -944,6 +944,9 @@ export function planSearchSuspect(s:Session,id:string,targetId:string):boolean{
 export function planSecureDroppedFirearm(s:Session,id:string,weaponId:number):boolean{
  const a=party(s,id),item=s.droppedFirearms.find(w=>w.id===weaponId);
  if(!a||!item||!canEdit(s)||a.health<=0||item.status!=='loose')return false;
+ // One actor may have only one pending interaction with this exact firearm.
+ // Other actors can still contest it; GO remains the custody authority.
+ if(a.plan.some(n=>n.interaction==='secure-firearm'&&n.objectId==='weapon:'+item.id))return false;
  const from=finalPoint(a);
  const range=d(from,item.p);
  if(!assessTacticalAction({
