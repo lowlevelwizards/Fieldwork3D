@@ -341,9 +341,10 @@ export function createContracts(seed:number,day:number,existing:readonly Contrac
  const offers:Contract[]=[...active];
  const needsIndependent=dispatch&&existing.some(k=>k.graph);
  const needsRoutine=!!career?.dispatchCareerProfile;
+ const hasRoutine=()=>offers.some(k=>k.dispatchCase?.careerBand===0&&k.status==='available'&&k.deadline>day&&(k.responseTiming??'planned')==='planned');
  for(let i=0;i<20&&(offers.filter(c=>c.status==='available').length<3||
   (needsIndependent&&!offers.some(k=>!k.graph&&!k.followUpOf&&k.status==='available'&&k.deadline>=day))||
-   (needsRoutine&&!offers.some(k=>k.dispatchCase?.careerBand===0&&k.status==='available'&&k.deadline>=day)));i++){
+   (needsRoutine&&!hasRoutine()));i++){
   const s=hash(seed^Math.imul(day+i,0x9e3779b9))||1;
   const id='ct-'+day+'-'+i+'-'+s.toString(16);
   if(offers.some(c=>c.id===id))continue;
@@ -355,12 +356,12 @@ export function createContracts(seed:number,day:number,existing:readonly Contrac
    region,title:kind.title,
    description:kind.description,risk,intel:s%3===0?'unknown':'floor-plan',
    reward:240+risk*230,deadline:day+2+(s%3),status:'available'};
-  const band=needsRoutine&&!offers.some(k=>k.dispatchCase?.careerBand===0&&k.status==='available'&&k.deadline>=day)?0:careerOfferBand(career,s);
+  const band=needsRoutine&&!hasRoutine()?0:careerOfferBand(career,s);
   const authored=dispatch?assignDispatchCase(offer,[...archive,...offers].map(k=>k.dispatchCase?.incidentId).filter((id):id is string=>!!id)):offer;
   const shaped=shapeIndependentCareerOffer(authored,band);
   if(dispatch&&day>1&&shaped.dispatchCase)shaped.dispatchCase={...shaped.dispatchCase,environmentPolicy:2};
   if(dispatch&&day>1){
-   const timing=contextualResponseWindow(shaped,{protectedRoutine:needsRoutine&&band===0&&!offers.some(k=>k.dispatchCase?.careerBand===0&&k.status==='available'&&k.deadline>day&&k.responseTiming!=='immediate'),emergencyAlreadyOpen:offers.some(k=>k.status==='available'&&k.deadline>=day&&k.responseTiming==='immediate')});
+   const timing=contextualResponseWindow(shaped,{protectedRoutine:needsRoutine&&band===0&&!hasRoutine(),emergencyAlreadyOpen:offers.some(k=>k.status==='available'&&k.deadline>=day&&k.responseTiming==='immediate')});
    shaped.responseTiming=timing.responseTiming;shaped.offeredDay=day;shaped.deadline=day+timing.days;
   }
   offers.push(dispatch?retainDispatchNarrative(shaped,[...archive,...offers].slice(-12).map(k=>k.narrative?.title??k.title)):shaped);
