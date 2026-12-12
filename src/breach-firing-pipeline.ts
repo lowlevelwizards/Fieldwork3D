@@ -6,7 +6,7 @@ import {hasGroundedPrimary} from './breach-grounded-primary.ts';
 import {retentionBusy} from './breach-weapon-retention-live.ts';
 import {hardWindowCoveringsBlockRay} from './breach-window-covering-optics.ts';
 import {metalImpactNormal} from './breach-impact-surface.ts';
-import {safetyBodyFor} from './breach-friendly-safety-volume.ts';
+import {safetyBodyFor,collectFriendlySafetyBodies} from './breach-friendly-safety-volume.ts';
 import {advanceInterruptedSecondarySwitch,requestSecondarySwitch,advanceSecondarySwitch} from './secondary-switching.ts';
 import {GLOCK_9MM_WEAPON,GLOCK_9MM_BALLISTICS} from './secondary-ballistics.ts';
 import {beginTimedSecondaryReload,advanceTimedSecondaryReload} from './secondary-timed-reload.ts';
@@ -259,7 +259,7 @@ function fireAreaSuppression(s:Session,a:TeamActor,dt:number,point:Pt|null){
   const from={x:muzzle.x,y:muzzle.z};
   if(hardWindowCoveringsBlockRay(s,a.p,from,muzzle.y))return;
   const far=muzzleEndpoint(from,yaw,Math.max(40,d(from,point)));
-  const friends=(a.side==='blue'?team(s):enemies(s)).filter(o=>o!==a&&o.health>0).map(safetyBodyFor);
+  const friends=collectFriendlySafetyBodies(a.side==='blue'?team(s):enemies(s),a);
   if(observedCivilianFireLane(s,a,from,muzzle.y,far,14)){
     civilianShotWithheld(s,a);return;
   }
@@ -394,9 +394,7 @@ function updateContextualCrouch(s:Session,a:TeamActor):void{
      assessFriendlyLane(origin,clearance.muzzle.y,outgoing,farHeight,
        [crouchedBody]).blocker!=='clear')
     continue;
-  const remaining:ReturnType<typeof safetyBodyFor>[]=[];
-  for(const other of allies)if(other!==a&&other!==rear&&other.health>0)
-   remaining.push(safetyBodyFor(other));
+  const remaining=collectFriendlySafetyBodies(allies,a,rear);
   if(assessFriendlyLane(origin,clearance.muzzle.y,target.p,
       targetHeight,remaining).blocker==='friendly')continue;
   if(assessFriendlyLane(origin,clearance.muzzle.y,outgoing,farHeight,
@@ -438,9 +436,7 @@ function updatePassiveWatchMicroAim(s:Session,a:TeamActor):void{
  const yaw=watch.mode==='fixed'&&watch.angle!==undefined?
     watch.angle:watch.point?
     angle(a.p,watch.point):a.weaponYaw;
- const friends:ReturnType<typeof safetyBodyFor>[]=[];
- for(const other of team(s))if(other!==a&&other.health>0)
-  friends.push(safetyBodyFor(other));
+ const friends=collectFriendlySafetyBodies(team(s),a);
  if(!friends.length){a.aimSideTarget=0;return;}
  const world=sessionWorldGeometry(s);
  const clear=(offset:number)=>{
