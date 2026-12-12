@@ -57,6 +57,20 @@ export function illuminationAt(point:Pt,
  }
  return clamp(light);
 }
+/** Conservative sector AABB, for the presentation broadphase only.
+ * Include the emitter, cone edge endpoints and every contained cardinal. */
+export function lightSourceBounds(source:IlluminationSource){
+ const {p,range:r,heading,halfAngle}=source;
+ if(heading===undefined||halfAngle===undefined||halfAngle>=Math.PI)return {minX:p.x-r,minY:p.y-r,maxX:p.x+r,maxY:p.y+r};
+ let minX=p.x,maxX=p.x,minY=p.y,maxY=p.y;
+ const add=(angle:number)=>{
+  const x=p.x+Math.cos(angle)*r,y=p.y+Math.sin(angle)*r;
+  minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);
+ };
+ add(heading-halfAngle);add(heading+halfAngle);
+ for(const a of [0,Math.PI/2,Math.PI,-Math.PI/2])if(Math.abs(headingDifference(a,heading))<=halfAngle)add(a);
+ return {minX,minY,maxX,maxY};
+}
 /** Pre-build blockers when door/cover geometry changes, never per target. */
 export const buildIlluminationBlockers=(walls:readonly Segment[],
  doors:readonly Door[],cover:readonly Obstacle[],coveringSegments:readonly Segment[]=[])=>

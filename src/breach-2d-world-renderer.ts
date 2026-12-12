@@ -527,7 +527,7 @@ function renderWeaponLights2D(){
    previous.shoulderOffset!==(actor.aimSideOffset??0)||
    Math.abs(Math.atan2(Math.sin(previous.yaw-yaw),
      Math.cos(previous.yaw-yaw)))>.025){
-   const muzzle=weaponClearance({x:actor.p.x,z:actor.p.y,
+   const muzzle=kind!=='mounted'?{x:actor.p.x,z:actor.p.y,yaw:actor.heading}:weaponClearance({x:actor.p.x,z:actor.p.y,
     heading:actor.heading,weaponYaw:yaw,
     shoulderOffset:actor.aimSideOffset??0,weapon:actor.weapon,
     weaponConfiguration:actor.weaponConfiguration,

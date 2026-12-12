@@ -8,7 +8,7 @@ import {W,H} from '../breach-core.ts';
 import {roomContainsPoint} from '../worldgen/room-footprint.ts';
 import type {Site} from '../breach-site.ts';
 import type {Pt,Segment} from '../breach-core.ts';
-import {FULL_LIGHT_LEVEL,NVG_SIGNAL_LEVEL,MATERIAL_FULL_LIGHT,MATERIAL_DARK_FLOOR,type IlluminationSource} from '../equipment-light-field.ts';
+import {FULL_LIGHT_LEVEL,NVG_SIGNAL_LEVEL,MATERIAL_FULL_LIGHT,MATERIAL_DARK_FLOOR,lightSourceBounds,type IlluminationSource} from '../equipment-light-field.ts';
 import {bindTransientReceiverLight,modernTransientShade} from './breach-transient-receiver-light.ts';
 import {roomAwareLighting} from '../equipment-room-daylight.ts';
 import {localIlluminationField,type LocalIlluminationField} from '../equipment-sight-lighting.ts';
@@ -60,10 +60,11 @@ class DynamicLightChannel{
   const n=LOCAL_LIGHT_GRID,dx=bounds.z/n,dy=bounds.w/n;
   for(const source of sources){
    if(source.enabled===false||source.intensity<=0||source.range<=0)continue;
-   const x0=Math.max(0,Math.floor((source.p.x-source.range-bounds.x)/dx));
-   const x1=Math.min(n-1,Math.ceil((source.p.x+source.range-bounds.x)/dx));
-   const y0=Math.max(0,Math.floor((source.p.y-source.range-bounds.y)/dy));
-   const y1=Math.min(n-1,Math.ceil((source.p.y+source.range-bounds.y)/dy));
+   const area=lightSourceBounds(source);
+   const x0=Math.max(0,Math.floor((area.minX-bounds.x)/dx));
+   const x1=Math.min(n-1,Math.ceil((area.maxX-bounds.x)/dx));
+   const y0=Math.max(0,Math.floor((area.minY-bounds.y)/dy));
+   const y1=Math.min(n-1,Math.ceil((area.maxY-bounds.y)/dy));
    if(x0>x1||y0>y1)continue;
    for(let y=y0;y<=y1;y++)this.next.fill(1,y*n+x0,y*n+x1+1);
   }
@@ -188,7 +189,7 @@ export class LocalIlluminationReceiver{
    const visible=Math.round(clamp(this.staticSamples[i]+this.visibleChannel.samples[i])*255);
    const infrared=Math.round(clamp(this.infraredChannel.samples[i])*255);
    const staticLevel=this.staticSamples[i],dynamicLevel=this.visibleChannel.samples[i];
-   const warmth=(staticLevel*this.staticWarmth[i]+dynamicLevel*this.visibleChannel.warmth[i])/Math.max(.001,staticLevel+dynamicLevel);
+   const warmth=dynamicLevel<=0?this.staticWarmth[i]:(staticLevel*this.staticWarmth[i]+dynamicLevel*this.visibleChannel.warmth[i])/Math.max(.001,staticLevel+dynamicLevel);
    const encodedWarmth=Math.round(clamp(.5+warmth)*255);
    if(this.bytes[index]!==visible||this.bytes[index+1]!==infrared||this.bytes[index+3]!==encodedWarmth){
     dirty=true;this.bytes[index]=visible;this.bytes[index+1]=infrared;this.bytes[index+3]=encodedWarmth;

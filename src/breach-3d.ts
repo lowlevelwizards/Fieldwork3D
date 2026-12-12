@@ -2108,9 +2108,16 @@ export class TacticalScene3D{
     const beamColors=new Float32Array(beamPositions.length);
     for(let i=0;i<LIGHT_BEAM_SAMPLES-1;i++)beamColors.set([1,1,1,0,0,0,0,0,0],i*9);
     beamGeometry.setAttribute('color',new THREE.BufferAttribute(beamColors,3));
-    const beam=new THREE.Mesh(beamGeometry,new THREE.MeshBasicMaterial({
+    const beamMaterial=new THREE.MeshBasicMaterial({
       color:0xd8e8dc,vertexColors:true,transparent:true,opacity:.15,depthWrite:false,
-      side:THREE.DoubleSide,blending:THREE.AdditiveBlending}));
+      side:THREE.DoubleSide,blending:THREE.AdditiveBlending});
+    const beamSoft={origin:{value:new THREE.Vector2()},direction:{value:new THREE.Vector2(1,0)},edge:{value:new THREE.Vector2()}};
+    beamMaterial.onBeforeCompile=shader=>{
+      shader.uniforms.fwBeamOrigin=beamSoft.origin;shader.uniforms.fwBeamDirection=beamSoft.direction;shader.uniforms.fwBeamEdge=beamSoft.edge;
+      shader.vertexShader='varying vec2 fwBeamPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfwBeamPoint=position.xz;');
+      shader.fragmentShader='varying vec2 fwBeamPoint;uniform vec2 fwBeamOrigin;uniform vec2 fwBeamDirection;uniform vec2 fwBeamEdge;\n'+shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nvec2 fwBeamDelta=fwBeamPoint-fwBeamOrigin;float fwBeamFacing=dot(fwBeamDelta/max(.0001,length(fwBeamDelta)),fwBeamDirection);diffuseColor.a*=smoothstep(fwBeamEdge.x,fwBeamEdge.y,fwBeamFacing);');
+    };
+    const beam=new THREE.Mesh(beamGeometry,beamMaterial);beam.userData.softBeam=beamSoft;
     beam.userData.fieldworkRenderCategory='operator-effects';
     beam.frustumCulled=false;beam.visible=false;beam.renderOrder=4;
     this.scene.add(beam);
@@ -3081,6 +3088,9 @@ export class TacticalScene3D{
         }
         positions.needsUpdate=true;
         (object.beam.material as THREE.MeshBasicMaterial).color.setHex(OPERATOR_LIGHT_TINT[beam.kind]);
+        const soft=object.beam.userData.softBeam;
+        soft.origin.value.set(bx,by);soft.direction.value.set(Math.cos(angle),Math.sin(angle));
+        soft.edge.value.set(Math.cos(beam.halfAngle),Math.cos(beam.halfAngle*.64));
         object.beamLast={x:bx,y:by,yaw:angle,tick,kind:beam.kind};
        }
       }

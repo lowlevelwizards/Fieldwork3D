@@ -23,7 +23,7 @@ export function fittedWeaponLight(actor:Pick<WeaponLightOwner,'weaponConfigurati
   (!config.build||!!mountedAccessorySeat(config,'light'));
 }
 export function weaponLightEmitting(actor:WeaponLightOwner|undefined):boolean{
- return !!actor&&actor.health>0&&actor.weaponLightOn&&fittedWeaponLight(actor);
+ return !!actor&&actor.health>0&&actor.weaponLightOn&&operatorLightKind(actor)==='mounted';
 }
 /** One explicit active light per operator. IR utility takes priority;
  * otherwise mounted white light wins over portable white light. */
