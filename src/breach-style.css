@@ -3053,6 +3053,11 @@ body.replaying .replay-follow-status[data-grade]::after{
 .fw-v3-shot-details p{margin:0;color:#d1dbd0;
  font:600 11px/1.35 var(--ui-font);overflow-wrap:anywhere}
 .fw-v3-shot-damage{color:#dcb89e;font:800 12px var(--ui-display)}
+/* WH D: optional historical evidence shares the existing report hierarchy. */
+.fw-v3-shot-context{min-width:0;border-top:1px solid #ffffff20;padding-top:4px}
+.fw-v3-shot-context summary{color:#b8c8b9;cursor:pointer;font:700 10px/1.4 var(--ui-display);padding:7px 0;overflow-wrap:anywhere}
+.fw-v3-shot-context summary:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.fw-v3-shot-context[open] p{display:block!important;margin:2px 0;overflow-wrap:anywhere}
 .fw-debrief-v3 .fw-v3-play{display:block;width:100%;margin:0;
  min-height:43px;border-radius:5px;border:1px solid #ddc596;
  padding:7px;background:#cbb892;color:#21372c;font:800 13px var(--ui-display)}
