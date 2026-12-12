@@ -152,3 +152,19 @@ test('WH1: sidearm identity change does not interpolate the old weapon toward th
  assert.equal(next.secondaryEquipment.weapon,'glock-g19-gen3');
  assert.equal(next.secondarySwitch.fraction,1);
 });
+
+test('WH1 historical retention holstering cannot hide an earlier drawn pistol after seek',()=>{
+ const s=newSession(),a=team(s)[0];
+ a.equipment={...initialEquipmentLoadout(null),secondary:initialSecondaryEquipment(a.id,'glock-g19x')};
+ a.secondarySwitch={active:'secondary',desired:'secondary',fraction:1};
+ a.retentionHolstering=false;
+ const earlier=snapshot(s);
+ a.retentionHolstering=true;
+ s.seconds=.1;
+ const later=snapshot(s);
+ applyReplayFrame(s,later);
+ assert.equal(a.retentionHolstering,true);
+ applyReplayFrame(s,earlier);
+ assert.equal(a.retentionHolstering,false);
+ assert.equal(a.secondarySwitch.fraction,1);
+});
