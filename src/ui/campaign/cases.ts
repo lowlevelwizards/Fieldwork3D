@@ -25,7 +25,11 @@ export function createCareerCases(c:CampaignState,a:CareerCaseActions){
  const root=node('section','campaign-section cxr-cases');
  const head=node('div','cxr-cases-heading');
  const open=calendarProjection(c).open;
- head.append(node('h2','','Assignments'),node('small','',open.length+' open · '+campaignIntelBalance(c)+' evidence'));root.append(head);
+ head.append(node('h2','','Cases'),node('small','',open.length+' open · Day '+c.day));root.append(head);
+ const priorityCount=filterCareerCases(c,'urgent').length;
+ const overview=node('div','cxr-case-overview');
+ overview.append(node('span','',priorityCount+' priority'),node('span','',open.filter(k=>k.deadline===c.day).length+' due today'),node('span','',campaignIntelBalance(c)+' evidence'));
+ root.append(overview);
  const accepted=c.contracts.find(k=>k.id===c.activeContractId&&k.status==='accepted');
  if(accepted){
   const committed=node('section','cxr-case-committed');
@@ -43,16 +47,17 @@ export function createCareerCases(c:CampaignState,a:CareerCaseActions){
    for(const k of rows){
     const p=summarizeCareerCase(c,k);
     const card=button('',()=>a.review(k),'campaign-incident-card cxr-case-card');
-    card.dataset.caseId=k.id;card.dataset.urgent=String(p.urgent);card.dataset.selected=String(k.id===a.selected);
+    card.dataset.caseId=k.id;card.dataset.priority=p.window.priority;card.dataset.urgent=String(p.urgent);card.dataset.selected=String(k.id===a.selected);
     card.setAttribute('aria-label','Review assignment: '+p.title+' · '+p.location);
     const top=node('span','cxr-case-card-top');
-    top.append(node('span','cxr-case-timing',p.timing),node('span','cxr-case-risk',p.risk));top.lastElementChild?.setAttribute('data-level',String(k.risk));
+    top.append(node('span','cxr-case-timing',p.timing+' · '+p.window.due),node('span','cxr-case-risk',p.risk));top.lastElementChild?.setAttribute('data-level',String(k.risk));
     const title=node('strong','cxr-case-title',p.title);
     const place=node('span','cxr-case-meta');place.append(campaignNavIcon('site'),node('span','',p.location+' · '+p.site+' · '+p.scale));
     const environment=node('span','cxr-case-meta');environment.append(campaignNavIcon('environment'),node('span','',p.conditions));
     const bottom=node('span','cxr-case-card-bottom');
-    bottom.append(node('strong','',p.reward+' CR'),node('span','','Due day '+p.deadline+(p.linked?' · Linked case':'')),node('span','cxr-case-chevron','›'));
-    card.append(top,title,place,node('span','cxr-case-story',p.lead),environment,bottom);board.append(card);
+    bottom.append(node('strong','',p.objective),node('span','',(p.linked?'Linked · ':'')+p.reward+' CR'),node('span','cxr-case-chevron','›'));
+    card.append(top,title,node('span','cxr-case-story',p.lead),place,environment,bottom);
+    if(p.window.deferred)card.append(node('small','campaign-note',p.window.window));board.append(card);
    }
    if(!rows.length){
     const empty=node('div','cxr-case-empty');
