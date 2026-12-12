@@ -172,6 +172,8 @@ export type OperatorPose={
   weaponConfiguration?:WeaponConfiguration;
   weaponLightOn?:boolean;
   npcHeadlamp?:boolean;
+  /** Recorded source eligibility; only the simulation can assign this hand. */
+  handheldLightHeld?:boolean;flashlightDropped?:boolean;mountedLightEmitting?:boolean;
   nvgDeployed?:boolean;
   /** Presentation-only hand reach after real SECURE/FOLLOW GO contact. */
   civilianContactAge?:number;

@@ -21,7 +21,7 @@ export type WeaponLightOwner={
  carryingId?:string|null;carriedById?:string|null;transportContact?:unknown;
  traversal?:unknown;squeeze?:boolean;shieldState?:ShieldState;
  surrendered?:boolean;restrained?:boolean;physicalContact?:unknown;
- plan?:readonly {kind:string;interaction?:string}[];
+ plan?:readonly {kind:string}[];
  droppedFlashlight?:DroppedFlashlight|null;
 };
 /** A serialized stale or artificially assigned light must not bypass
@@ -77,7 +77,7 @@ export function portableLightBlocker(a:WeaponLightOwner):string|null{
  if(a.droppedFlashlight)return 'DROPPED';
  if(a.health<=0||a.surrendered||a.restrained)return 'UNAVAILABLE';
  if(primaryLightHeld(a))return 'LONG GUN';
- if(a.secondarySwitch&&!secondarySwitchSettled(a.secondarySwitch))return 'SWITCHING';
+ if(a.retentionHolstering||a.retentionTransition?.weight||a.secondarySwitch&&!secondarySwitchSettled(a.secondarySwitch))return 'SWITCHING';
  if(a.secondaryReload||a.reload||a.treatmentActive||a.carryingId||a.carriedById||
   a.transportContact||a.traversal||a.squeeze||a.physicalContact||shieldIsHeld(a.shieldState)||
   ['door','tool','treat','reload','flash','interact','evacuate'].includes(a.plan?.[0]?.kind??''))

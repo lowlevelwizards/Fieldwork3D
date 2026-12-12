@@ -354,6 +354,7 @@ export type TeamActor=Operator & {
   weaponLightOn:boolean;
   /** Encounter-owned suspect accessory; never an operator inventory item. */
   npcHeadlamp?:boolean;
+  droppedFlashlight?:import('./equipment-weapon-light-operations.ts').DroppedFlashlight|null;
   /** L1.5: powered/deployed helmet NVG, never derived from cosmetic goggles. */
   nvgDeployed?:boolean;
   loadMovementScale?:number;

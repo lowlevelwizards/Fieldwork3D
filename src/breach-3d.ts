@@ -131,7 +131,7 @@ import {weaponClearance} from './breach-weapon-clearance.ts';
 import {handlingIntentForMovement,teammateAheadProjectedOffset,sameStackDoor}
   from './breach-handling-context.ts';
 import {resolveWeaponAssembly} from './equipment-weapon-assemblies.ts';
-import {visibleLightEmitting,infraredLightEmitting} from './equipment-weapon-light-operations.ts';
+import {visibleLightEmitting,infraredLightEmitting,handheldLightHeld,weaponLightEmitting} from './equipment-weapon-light-operations.ts';
 import {lightBeamBlockers,lightBeamFootprint,operatorLightBeam,OPERATOR_LIGHT_TINT}
  from './equipment-weapon-light-beam.ts';
 import {type Site,type Room,type WideOpening} from './breach-site.ts';
@@ -2081,6 +2081,7 @@ export class TacticalScene3D{
     updateOperatorAppearance(physical,{
       appearanceSeed:a.appearanceSeed,equipment:a.equipment,
       wardrobe:a.wardrobe,weaponConfiguration:a.weaponConfiguration,npcHeadlamp:a.side==='red'&&a.npcHeadlamp,
+      handheldLightHeld:handheldLightHeld(a),flashlightDropped:!!a.droppedFlashlight,
       unifiedCarry:a.unifiedCarry,
       magazineCarryLocations:precomputed.locations,
       packPrimaryMagazineMass:packPrimaryMagazineMass(a.spareMagazines,precomputed.magazines),
@@ -3199,6 +3200,7 @@ export class TacticalScene3D{
         utilityCarryLocation:carried.utility,
          weaponConfiguration:actor.weaponConfiguration,
          weaponLightOn:actor.weaponLightOn,
+         handheldLightHeld:handheldLightHeld(actor),flashlightDropped:!!actor.droppedFlashlight,mountedLightEmitting:weaponLightEmitting(actor),
          npcHeadlamp:actor.side==='red'&&actor.npcHeadlamp,
          nvgDeployed:actor.nvgDeployed===true,
         transportContact:actor.transportContact,loadedTransport,transportPatient:transportPatientPose,
