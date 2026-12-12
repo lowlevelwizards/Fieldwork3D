@@ -7,6 +7,7 @@ import {eligibleIncidents} from './briefing/incident-catalog.ts';
 import {selectIncident} from './briefing/incident-director.ts';
 import {createOperationDossier,presentOperationDossier} from './briefing/briefing-composer.ts';
 import {validateOperationDossier} from './briefing/briefing-validation.ts';
+import {auditDispatchNarratives} from './briefing/dispatch-narrative-audit.ts';
 import {auditBriefingVariations} from './briefing/briefing-audit.ts';
 import type {LabGenerationRequest,LabGenerationResponse} from './briefing-lab-worker.ts';
 
@@ -127,12 +128,18 @@ ui.generate.addEventListener('click',generateSite);
 ui.audit.addEventListener('click',()=>{
   if(!truth)return;
   const results=auditBriefingVariations(truth,24);
+  const census=auditDispatchNarratives(1000);
   ui.auditOutput.textContent=[
     results.samples+' BRIEFINGS · '+results.uniqueFamilies+' INCIDENT FAMILIES',
     results.uniqueLeads+' DISTINCT OPENINGS · '+results.uniqueTitles+' OPERATION TITLES',
     'REPEATED LEADS: '+results.repeatedLeads+
       ' · VALIDATION ISSUES: '+results.validationErrors.length,
     ...results.validationErrors.slice(0,3),
+    '',
+    'DISPATCH OFFER POLICY CENSUS · '+census.samples+' synthetic cases',
+    census.uniqueTitles+' titles · '+census.uniqueIncidentBuildings+' incident/building pairs · '+census.repeatedAdjacent+' adjacent repeats',
+    ...census.bands.map(b=>'BAND '+b.band+' · '+JSON.stringify(b.timing)+' · '+JSON.stringify(b.environment)),
+    'Validation issues: '+census.issues.length+' · '+Math.round(census.elapsedMs)+' ms (no worlds generated)',
     '',
     ...results.previews.slice(0,12).map((p,i)=>
       String(i+1).padStart(2,'0')+'  '+p.incident.toUpperCase()+
