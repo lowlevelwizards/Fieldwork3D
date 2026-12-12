@@ -53,7 +53,7 @@ export function assessDispatchConduct(r:CampaignReport,k:Contract):ConductReceip
  add('force',(harm&&(harm.blueCivilianInjured||harm.blueCivilianDown||harm.blueCivilianNearMisses)||restrained)?100-(harm?.blueCivilianInjured??0)*24-(harm?.blueCivilianDown??0)*55-(harm?.blueCivilianNearMisses??0)*7-restrained*55:null,
   harm?'Squad-attributed civilian injuries '+harm.blueCivilianInjured+' · incapacitations '+harm.blueCivilianDown+' · near misses '+(harm.blueCivilianNearMisses??0)+' · restrained-subject impact events '+restrained+'; other suspect force context not established':restrained?restrained+' recorded restrained-subject impacts':'Force evidence unavailable');
  const custody=e.suspectsRestrained+e.suspectsExtracted+e.unsecuredSurrenders;
- add('custody-evidence',custody||e.discoveredEvidence?85-Math.min(55,e.unsecuredSurrenders*15+(e.untreatedHandoverDeaths??0)*18)+Math.min(15,(e.suspectsRestrained+e.recoveredEvidence+e.personsStabilized)*4):null,
+ add('custody-evidence',custody||e.discoveredEvidence||e.personsStabilized||(e.untreatedHandoverDeaths??0)?85-Math.min(55,e.unsecuredSurrenders*15+(e.untreatedHandoverDeaths??0)*18)+Math.min(15,(e.suspectsRestrained+e.recoveredEvidence+e.personsStabilized)*4):null,
   e.suspectsRestrained+' restrained · '+e.suspectsExtracted+' extracted · '+e.unsecuredSurrenders+' unsecured surrenders · '+e.recoveredEvidence+'/'+e.discoveredEvidence+' discovered optional evidence recovered · '+(e.untreatedHandoverDeaths??0)+' deaths before support care; optional omissions not penalized');
  const urgent=k.responseTiming==='urgent'||k.responseTiming==='immediate',accepted=k.acceptedDay;
  const timely=e.promptCareEpisodes??0,episodes=e.careEpisodes??0;

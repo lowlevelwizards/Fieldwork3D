@@ -31,6 +31,7 @@ export function createCareerCases(c:CampaignState,a:CareerCaseActions){
  const overview=node('div','cxr-case-overview');
  overview.append(node('span','',priorityCount+' priority'),node('span','',open.filter(k=>k.deadline===c.day).length+' due today'),node('span','',campaignIntelBalance(c)+' evidence'));
  root.append(overview);
+ if(c.dispatchCareerProfile&&open.length>1){const due=calendar.expiring.length;root.append(node('p','campaign-note',due?'Choose a response carefully: completing an assignment advances one day; '+due+' currently assigned window(s) close today.':'Choose between response urgency, linked evidence, risk and team readiness. Completing a response advances one duty day.'));}
  const accepted=c.contracts.find(k=>k.id===c.activeContractId&&k.status==='accepted');
  if(accepted){
   const committed=node('section','cxr-case-committed');

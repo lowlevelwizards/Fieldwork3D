@@ -71,7 +71,7 @@ export type ShotResolverPorts=ReturnType<typeof createShotEnvironmentCommitter> 
  liveVisibility:(s:Session,p:Pt)=>boolean;
  hear:(s:Session,p:Pt,radius:number,kind:string)=>void;
  notify:(s:Session,message:string)=>void;
- battleEvent:(s:Session,kind:BattleEvent['kind'],a:TeamActor|null,p:Pt,message:string)=>void;
+ battleEvent:(s:Session,kind:BattleEvent['kind'],a:TeamActor|null,p:Pt,message:string,meta?:BattleEvent['meta'])=>void;
  random:(s:Session)=>number;
  observedCivilianFireLane:(s:Session,a:TeamActor,from:Pt,
   muzzleHeight:number,to:Pt,targetHeight:number)=>CivilianActor|null;
