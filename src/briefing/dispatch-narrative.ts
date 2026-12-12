@@ -3,6 +3,7 @@
 import type {Contract} from '../campaign-state.ts';
 import {dispatchIncidentDefinition,validDispatchCase} from '../dispatch-case-contract.ts';
 import {selectAuthoredIncidentWording} from './incident-wording.ts';
+import {isIncidentEligible} from './incident-catalog.ts';
 import {operationBrief} from '../breach-operations.ts';
 import type {MissionTruth} from './briefing-types.ts';
 
@@ -71,6 +72,8 @@ export function narrativeTruthIssues(k:Contract,truth:MissionTruth):string[]{
  if(n.kind!==truth.missionKind||n.seed!==truth.seed)issues.push('mission-identity');
  if(n.building!==truth.building)issues.push('building');
  if(truth.encounterIncidentId!==n.incidentId)issues.push('incident-intent');
+ const def=dispatchIncidentDefinition(n.incidentId);
+ if(!def||!isIncidentEligible(truth,def))issues.push('incident-compatibility');
  if(n.kind==='rescue'&&!truth.rescueTargetPresent)issues.push('rescue-target');
  if(n.kind==='capture'&&!truth.captureTargetPresent)issues.push('capture-target');
  return issues;
@@ -79,4 +82,19 @@ export function dispatchNarrativeFacts(k:Contract){
  const n=dispatchNarrative(k);
  return n?{identity:n,assignment:operationBrief(k.kind),source:'dispatch' as const,
   confidence:'unverified' as const}:undefined;
+}
+
+/** Public facts are read only from contract authority. Live conditions and
+ * objective locations are intentionally absent, and schedules remain dynamic. */
+export function publicNarrativeFacts(k:Contract){
+ const n=dispatchNarrative(k);
+ if(!n)return undefined;
+ return {
+  identity:{title:n.title,incidentId:n.incidentId,family:n.family},
+  place:{region:n.region,building:n.building,source:'dispatch' as const,confidence:'confirmed' as const},
+  report:{origin:n.origin,lead:n.lead,context:n.context,source:'dispatch' as const,confidence:'unverified' as const},
+  assignment:{...operationBrief(k.kind),source:'dispatch' as const,confidence:'confirmed' as const},
+  schedule:{timing:k.responseTiming??'planned',deadline:k.deadline,offeredDay:k.offeredDay,deferredUntil:k.deferredUntil},
+  risk:k.risk
+ };
 }
