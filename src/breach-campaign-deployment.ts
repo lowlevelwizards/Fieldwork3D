@@ -39,6 +39,9 @@ export function applyCampaignRosterToSession(session:Session,campaign:CampaignSt
    if(snapshot)applyCapturedDeploymentInventory(a,snapshot,!hasIssuedPrimary(m.loadout)&&opening==='holstered');
    else if(!hasIssuedPrimary(m.loadout))applyPatrolDeploymentInventory(a,{...m,carryMode,startHolstered:opening==='holstered'});
    else applyDeploymentInventory(a,m);
+   // Use the existing campaign serial, not a new tactical stock record.
+   a.primaryFirearmId=hasIssuedPrimary(m.loadout)?m.weaponSerialId??null:null;
+   a.secondaryFirearmId=m.loadout.secondary?.weapon?'mission:'+a.id+':secondary':null;
    const protection=initialArmorIntegrity(m.loadout);
    a.armorIntegrity=Math.min(protection.torso,m.armorCondition.torso);
    a.helmetIntegrity=Math.min(protection.head,m.armorCondition.head);
