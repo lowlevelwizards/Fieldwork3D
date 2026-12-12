@@ -1556,3 +1556,6 @@
  .cxr-team-recruit-actions>button{margin:0;width:100%}
  .cxr-team-recruit-actions>button:only-child{grid-column:1/-1}
 }
+
+/* D: report hook is real case copy, with no clipped fixed-height card. */
+.cxr-case-story{font:400 13px/1.4 var(--cx-body);color:var(--cx-heading);overflow-wrap:anywhere;min-width:0;white-space:normal}
