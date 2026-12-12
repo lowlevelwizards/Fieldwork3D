@@ -1,6 +1,7 @@
 /** Campaign case continuity from REAL contract and operation history only. */
 import type {CampaignState} from '../campaign-state.ts';
 import {recoveredEvidenceSummary,validRecoveredIntelReceipt} from '../breach-optional-intel.ts';
+import {dispatchContinuity,recordedOperationTitle} from './dispatch-continuity.ts';
 import {campaignIncidentView} from '../dispatch-incident-view.ts';
 import type {OperationDossierV1} from './briefing-types.ts';
 
@@ -14,10 +15,12 @@ export function attachCampaignDossierContext(
   const report=previous?
     campaign.history.find(r=>r.contractId===previous.id):undefined;
   const evidence=report?.recoveredEvidence?.filter(validRecoveredIntelReceipt)??[];
-  const followUp=previous&&report?{
-    contractId:previous.id,title:campaignIncidentView(campaign,previous).title,
+  const link=dispatchContinuity(campaign,job).find(l=>l.contractId===job.followUpOf&&l.outcome!=='unrecorded');
+  const followUp=link&&link.outcome!=='unrecorded'?{contractId:link.contractId,title:link.title,outcome:link.outcome,
+    ...(link.evidenceSummary?{recoveredEvidenceSummary:link.evidenceSummary}:{})}:previous&&report?{
+    contractId:previous.id,title:recordedOperationTitle(campaign,report),
     outcome:report.outcome,
-    ...(evidence.length?{recoveredEvidenceSummary:recoveredEvidenceSummary(evidence)}:{})
+    ...(campaign.rules?.template!=='dispatch'&&evidence.length?{recoveredEvidenceSummary:recoveredEvidenceSummary(evidence)}:{})
   }:undefined;
   return {
     ...dossier,
