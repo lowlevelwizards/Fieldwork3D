@@ -84,3 +84,16 @@ test('B8 outline pass releases only its owned GPU resources, once',()=>{
  pass.clear();assert.deepEqual(counts,[0,0,0]);
  pass.dispose();pass.dispose();assert.deepEqual(counts,[1,1,1]);
 });
+
+
+test('B8 palette-derived gear variants share one release owner even when only the clone is attached',async()=>{
+ const {gearMarkedMaterial,gearMaterialOwner}=await import('../src/operator-gear-pixel-art.ts');
+ const source=new THREE.MeshStandardMaterial();
+ const a=gearMarkedMaterial(source,'webbing',12,6),b=gearMarkedMaterial(source,'flap',12,6);
+ assert.notEqual(a,b);assert.equal(gearMaterialOwner(a),source);assert.equal(gearMaterialOwner(b),source);
+ let sourceDisposed=0,variantDisposals=0;
+ source.addEventListener('dispose',()=>sourceDisposed++);
+ for(const variant of [a,b])variant.addEventListener('dispose',()=>variantDisposals++);
+ for(const owner of new Set([a,b,source].map(gearMaterialOwner)))owner.dispose();
+ assert.equal(sourceDisposed,1);assert.equal(variantDisposals,2);
+});
