@@ -11,7 +11,7 @@ import {buildWeaponAccessories} from '../breach-weapon-accessories.ts';
 import {weaponVisualLayout} from '../weapons/geometry/weapon-visual-layout.ts';
 import {partVisualBounds,workbenchVisualAnchors}
  from '../weapons/geometry/weapon-visual-anchors.ts';
-import type {WeaponConfiguration} from '../equipment-weapon-assemblies.ts';
+import {sameWeaponConfiguration,type WeaponConfiguration} from '../equipment-weapon-assemblies.ts';
 import {workbenchFitDistance} from '../weapons/geometry/weapon-workbench-camera-fit.ts';
 import {arsenalRecipeToLegacy,type ArsenalRecipeV2} from './recipes.ts';
 import {mountedAccessorySeat}
@@ -120,7 +120,7 @@ export class ArsenalViewport{
   // Compare the complete normalized recipe, including mount and stock state.
   // An identical configuration needs no new geometry or socket DOM. Still
   // perform the original fit/zoom update, including an explicit view reset.
-  const rebuild=!this.body||!this.attachments||JSON.stringify(config)!==JSON.stringify(this.config);
+  const rebuild=!this.body||!this.attachments||!sameWeaponConfiguration(config,this.config??undefined);
   if(rebuild){
    this.clearParts();this.config=config;
    this.body=buildWeaponSilhouette(config.weapon,this.steel,this.dark,config);
