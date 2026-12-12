@@ -6,7 +6,7 @@ import {refreshCarriedBurden} from './equipment-carried-burden.ts';
 import {resolveShieldGameImpact} from './breach-shield-impact.ts';
 import {hardWindowCoveringsBlockRay} from './breach-window-covering-optics.ts';
 import {metalImpactNormal} from './breach-impact-surface.ts';
-import {safetyBodyFor} from './breach-friendly-safety-volume.ts';
+import {collectFriendlySafetyBodies} from './breach-friendly-safety-volume.ts';
 import {sessionWorldGeometry} from './breach-world-context.ts';
 /** Roadmap 2 / Stage 10: authoritative confirmed-target shot resolution.
  * Called only after live acquisition and ready-mode eligibility. Retains the
@@ -101,8 +101,8 @@ export function createShotResolver(ports:ShotResolverPorts){
   // The eyes may have a contact even when the muzzle cannot safely fire.
   // Hold the shot rather than dumping ammunition into adjacent cover or
   // risking a friendly operator standing in the near firing corridor.
-  const friends=ctx.preflight?.friends??s.operators.filter(o=>o!==a&&o.health>0&&
-    o.side===a.side).map(safetyBodyFor);
+  const friends=ctx.preflight?.friends??collectFriendlySafetyBodies(
+    s.operators.filter(o=>o.side===a.side),a);
   const sightInput={x:a.p.x,z:a.p.y,heading:a.heading,
     weaponYaw:a.weaponYaw,shoulderOffset:a.aimSideOffset??0,
     weapon:a.weapon,secondaryWeapon,
