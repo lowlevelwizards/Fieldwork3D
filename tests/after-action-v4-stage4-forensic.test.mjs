@@ -272,3 +272,25 @@ test('V4-4 renderer, Combat scope and replay return share authoritative evidence
  assert.match(combat,/SHOT #/);
  assert.match(combat,/viewReplay\(active,selected\)/);
 });
+
+test('WH6 optional historical evidence survives archive roundtrip and legacy remains readable',()=>{
+ const state=newSession(0,418),rec=new MissionRecorder();
+ rec.capture(state,true);state.seconds=.05;rec.capture(state,true);
+ const ignitionEvidence={primaryPlatform:'carbine',physicalId:'mission:rook:primary',
+  suppressed:false,posture:'stand',moving:false,velocity:0,turning:0,stability:.8,
+  suppression:0,injuryStage:0,recoil:0,range:100,loadedBefore:8,loadedAfter:7};
+ rec.ballistics.shots.push({id:91,shooterId:'rook',targetId:null,
+  start:{x:0,y:0},end:{x:1,y:1},age:0,recordedAt:.03,hit:false,
+  side:'blue',healthBefore:4,healthAfter:4,down:false,ignitionEvidence});
+ const archive=captureReplayArchive(rec,'wh6-evidence',12345);
+ assert.equal(replayArchiveIsValid(archive),true);
+ const restored=restoreReplayArchive(JSON.parse(JSON.stringify(archive)));
+ assert.deepEqual(restored.ballistics.shots[0].ignitionEvidence,ignitionEvidence);
+ assert.ok(Object.isFrozen(restored.ballistics.shots[0].ignitionEvidence));
+ assert.deepEqual(buildReplayReport(restored).shots[0].ignitionEvidence,ignitionEvidence);
+ const invalid=structuredClone(archive);invalid.shots[0].ignitionEvidence.loadedAfter=8;
+ assert.equal(replayArchiveIsValid(invalid),false);
+ const legacy=structuredClone(archive);delete legacy.shots[0].ignitionEvidence;
+ assert.equal(replayArchiveIsValid(legacy),true);
+ assert.equal(buildReplayReport(restoreReplayArchive(legacy)).shots[0].ignitionEvidence,null);
+});
