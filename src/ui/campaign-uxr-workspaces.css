@@ -1546,3 +1546,13 @@
  }
  .campaign-release-c .cxr-case-card{box-sizing:border-box}
 }
+
+/* Feedback B: recruitment has one route; the picker links to it. */
+.campaign-slot-dialog .cxr-team-recruit-link{grid-column:1/-1;min-height:44px;justify-self:start;white-space:normal}
+.cxr-team-recruit-actions{display:grid;gap:4px;min-width:0;flex:none;max-width:58%}
+.cxr-team-recruit-actions>button{white-space:normal;min-height:44px;overflow-wrap:anywhere}
+@media(max-width:380px){
+ .cxr-team-recruit-actions{max-width:100%;width:100%;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .cxr-team-recruit-actions>button{margin:0;width:100%}
+ .cxr-team-recruit-actions>button:only-child{grid-column:1/-1}
+}
