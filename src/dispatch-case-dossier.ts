@@ -6,7 +6,7 @@ import type {CampaignState,Contract} from './campaign-state.ts';
 import {isDispatchPilot} from './dispatch-campaign-eligibility.ts';
 import {campaignIncidentView} from './dispatch-incident-view.ts';
 import {graphCaseCause,graphLocationLabel,graphSituation} from './dispatch-campaign-graph.ts';
-import {dispatchNarrative} from './briefing/dispatch-narrative.ts';
+import {publicNarrativeFacts} from './briefing/dispatch-narrative.ts';
 
 export type DispatchLinkedOperation=Readonly<{
  contractId:string;title:string;outcome:'success'|'failure'|'unrecorded'|'unknown';
@@ -53,7 +53,8 @@ export function dispatchCaseDossier(campaign:CampaignState,
  if(!isDispatchPilot(campaign))return null;
  const current=campaign.contracts.find(row=>row.id===contract.id);
  if(!current)return null;
- const wording=dispatchNarrative(current);
+ const facts=publicNarrativeFacts(current);
+ const wording=facts?.report;
  const related:DispatchLinkedOperation[]=[];
  const visited=new Set<string>([current.id]);
  let parentId=current.followUpOf;
@@ -84,7 +85,7 @@ export function dispatchCaseDossier(campaign:CampaignState,
   context:[wording?.context??'Only the existing contract objective is confirmed.',
    ...(graphSituation(campaign,current)?.notes??[])].join(' '),
   objective:OBJECTIVES[current.kind],
-  site:[graphLocationLabel(current),current.dispatchCase?.archetype?.replace(/-/g,' ').toUpperCase()??
+  site:[graphLocationLabel(current),facts?.place.building.replace(/-/g,' ').toUpperCase()??current.dispatchCase?.archetype?.replace(/-/g,' ').toUpperCase()??
    'SITE TYPE NOT RECORDED'].filter(Boolean).join(' · '),
   intelligence:INTELLIGENCE[current.intel],
   uncertainty:'Briefing details are provisional. Occupant numbers, intent and positions are not confirmed.',
