@@ -1,4 +1,4 @@
-name: Campaign progression release A
+name: Campaign progression integration
 on:
   push:
     branches:
@@ -16,8 +16,14 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-audit --no-fund
-      - run: npm run check
+      - run: npm run build
       - run: node --experimental-strip-types scripts/audit-campaign-progression-economy.mjs
       - run: node --experimental-strip-types scripts/audit-campaign-settlement-economy.mjs > /tmp/campaign-audit.json
       - run: node -e "const x=require('/tmp/campaign-audit.json'); console.log(JSON.stringify(x.scenarios,null,2));console.log(Object.fromEntries(Object.entries(x.catalog).map(([k,v])=>[k,Array.isArray(v)?v.length:Object.keys(v).length])))"
+      - run: node --experimental-strip-types scripts/audit-campaign-overhaul.mjs > /tmp/campaign-overhaul.json
+      - run: node -e "const x=require('/tmp/campaign-overhaul.json'); console.log(JSON.stringify(x.scenarios,null,2));console.log('Procurement profiles:',x.catalog.length)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: campaign-overhaul-audit
+          path: /tmp/campaign-overhaul.json
       - run: node --experimental-strip-types --test tests/campaign-equipment-release-d.test.mjs tests/od-night-operations.test.mjs tests/gameplay-step5-environment.test.mjs tests/campaign-economy-release-c.test.mjs tests/campaign-authorization-release-b.test.mjs tests/campaign-conduct-release-a.test.mjs tests/campaign-case-board-cap.test.mjs tests/dispatch-d10-force.test.mjs tests/dispatch-d11-career.test.mjs tests/cp-release-f-career-acceptance.test.mjs tests/od-e-response-calendar.test.mjs tests/dispatch-response-stakes.test.mjs tests/cp-release-d-mission-escalation.test.mjs
