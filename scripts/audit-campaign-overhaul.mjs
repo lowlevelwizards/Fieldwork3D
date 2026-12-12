@@ -49,6 +49,8 @@ for(const name of ['consistent','mixed','struggling']){
 }
 assert.ok(rows.consistent.allAt!==null&&rows.consistent.allAt<=75,'consistent progress stalls');
 assert.ok(rows.struggling.history.at(-1).earned<rows.consistent.history.at(-1).earned,'conduct has no pacing effect');
+assert.ok(rows.struggling.history.at(-1).standing<50,'persistent serious harm recovers too easily');
+assert.ok((rows.consistent.boardCounts[1]??0)+(rows.consistent.boardCounts[2]??0)>=20,'board too often fills to maximum');
 const ids=[...Object.keys(EQUIPMENT_CATALOG),...FAMILY_PRESETS.map(p=>'weapon:'+p.id),...Object.keys(WEAPON_ATTACHMENTS).map(id=>'attachment:'+id),...Object.keys(FIELD_ITEMS).map(id=>'field:'+id),'nvg:monocular','nvg:dual-tube','shield:compact','shield:heavy'];
 const catalog=ids.map(id=>{const p=equipmentProcurementProfile(id);assert.ok(p,id+' missing procurement profile');return {id,...p};});
 console.log(JSON.stringify({scenarios:rows,catalog},null,2));

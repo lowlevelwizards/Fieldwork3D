@@ -158,8 +158,12 @@ export function reconcileDispatchCaseBoard(c:CampaignState):CampaignState{
  const choose=(k:Contract|undefined)=>{if(k)selected.add(k.id);};
  choose(ordinary.filter(k=>!!k.recoveryOperatorId).sort(order)[0]);
  choose(ordinary.filter(k=>k.dispatchCase?.careerBand===0&&responseTiming(k)==='planned'&&due(k)>day&&!k.recoveryOperatorId).sort(order)[0]);
+ // Existing assigned windows are honored. New leads fill a variable daily capacity.
+ const carried=ordinary.filter(k=>!responseIsQueued(k)&&(k.offeredDay??0)<day).length;
+ const dayRoll=((Math.imul(c.seed^day,0x45d9f3b)>>>0)%10);
+ const capacity=c.dispatchAuthorizations&&day>1?Math.min(3,Math.max(carried,dayRoll<2?1:dayRoll<7?2:3)):3;
  const ranked=ordinary.slice().sort((a,b)=>Number(!!b.recoveryOperatorId)-Number(!!a.recoveryOperatorId)||Number(responseIsQueued(a))-Number(responseIsQueued(b))||Number(responseTiming(b)==='urgent')-Number(responseTiming(a)==='urgent')||order(a,b));
- for(const k of ranked)if(selected.size-Number(emergencies.length>0)<3)selected.add(k.id);
+ for(const k of ranked)if(selected.size-Number(emergencies.length>0)<capacity)selected.add(k.id);
  const overflow=c.dispatchAuthorizations?emergencies.slice(1):[];
  const transferred=new Set(overflow.map(k=>k.id));
  if(!overflow.length&&!candidates.some(k=>selected.has(k.id)===responseIsQueued(k)))return c;

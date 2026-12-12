@@ -1,5 +1,5 @@
 import {assessCareerFunding,validFundingReceipt,careerWeaponPrice,campaignShieldPrices,type FundingReceipt} from './dispatch-career-economy.ts';
-import {advanceAuthorizations,migrateAuthorizations,validAuthorizationState,validAuthorizationReceipt,authorizedChapter,type AuthorizationState,type AuthorizationReceipt} from './dispatch-career-authorizations.ts';
+import {careerStandingDelta,advanceAuthorizations,migrateAuthorizations,validAuthorizationState,validAuthorizationReceipt,authorizedChapter,type AuthorizationState,type AuthorizationReceipt} from './dispatch-career-authorizations.ts';
 import {assessDispatchConduct,validConductEvidence,validConductReceipt,type ConductEvidence,type ConductReceipt} from './dispatch-operational-assessment.ts';
 import {CAREER_CASE_BANDS,careerCaseBandForSuccess} from './dispatch-career-case-band.ts';
 import {careerOfferBand,shapeIndependentCareerOffer,withCareerCaseBand} from './dispatch-career-case-policy.ts';
@@ -656,7 +656,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
  const authorizationBase=c.dispatchCareerProfile?(c.dispatchAuthorizations??(conduct?migrateAuthorizations(c.dispatchDepartment?.successful??0,(kind,id)=>{const threshold=careerUnlockThreshold(kind,id);return threshold!==null&&threshold<=(c.dispatchDepartment?.successful??0);}):undefined)):undefined;
  const funding=c.dispatchAuthorizations?assessCareerFunding(c,contract,conduct):null;
  const departmentCycle=c.rules?.template==='dispatch'?
-  (funding?advanceDispatchDepartment(c.dispatchDepartment,r,conduct?.requestedDelta,funding.conductSupport):c.dispatchCareerProfile&&conduct?advanceDispatchDepartment(c.dispatchDepartment,r,conduct.requestedDelta):advanceDispatchDepartment(c.dispatchDepartment,r)):null;
+  (funding?advanceDispatchDepartment(c.dispatchDepartment,r,careerStandingDelta(conduct),funding.conductSupport):c.dispatchCareerProfile&&conduct?advanceDispatchDepartment(c.dispatchDepartment,r,conduct.requestedDelta):advanceDispatchDepartment(c.dispatchDepartment,r)):null;
 
  const progression=!authorizationBase&&departmentCycle&&dispatchCareerProgress(c)?dispatchProgressionReceipt(c.dispatchDepartment!.successful,departmentCycle.state.successful):undefined;
  const participants=new Set(r.participatingIds);

@@ -56,6 +56,14 @@ export function migrateAuthorizations(successes:number,allowed:(kind:Kind,id:str
 }
 export const capabilityFor=(kind:Kind,id:string)=>CAPABILITIES.find(c=>c.keys.includes(kind+':'+id));
 export function authorizedChapter(a:AuthorizationState){return Math.max(a.legacySuccessful>=20?4:a.legacySuccessful>=12?3:a.legacySuccessful>=7?2:a.legacySuccessful>=3?1:0,...CAPABILITIES.filter(c=>a.earned.includes(c.id)).map(c=>c.team));}
+/** Trust recovers slowly, while verified serious harm requires sustained improvement. Historical conduct receipts retain their original assessment values. */
+export function careerStandingDelta(conduct:ConductReceipt|null){
+ if(!conduct)return 0;
+ if(conduct.seriousHarm)return Math.min(-16,conduct.requestedDelta);
+ const resolution=conduct.factors.find(f=>f.id==='resolution')?.score;
+ if(resolution!=null&&resolution<=25)return Math.min(-5,conduct.requestedDelta);
+ return conduct.requestedDelta>0?Math.ceil(conduct.requestedDelta/2):conduct.requestedDelta;
+}
 export function advanceAuthorizations(a:AuthorizationState,conduct:ConductReceipt|null,department:{standing:number},calendarPenalty=0){
  const next=CAPABILITIES.find(c=>!a.earned.includes(c.id));
  const change=conduct?conduct.seriousHarm?-12:Math.round((conduct.score-55)/4)-Math.max(0,calendarPenalty):0;
