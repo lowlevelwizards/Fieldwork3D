@@ -2,7 +2,7 @@ import {applyCloseContact,closeContactAvailable,SUSPECT_PUSH_RANGE} from './brea
 import {refreshCarriedBurden} from './equipment-carried-burden.ts';
 import {prepareGroundedPrimary,usesUnslungPlacement,hasGroundedPrimary} from './breach-grounded-primary.ts';
 import {readShieldCommand,requestShieldState,advanceShieldState,cancelShieldTransition} from './breach-shield-state.ts';
-import {retrieveGroundedPrimary} from './breach-grounded-primary.ts';
+import {retrieveGroundedPrimary,GROUNDED_PRIMARY_REACH} from './breach-grounded-primary.ts';
 import {prepareHandsFree} from './breach-weapon-retention-live.ts';
 import {hardCoveringBlocksPaneContact} from './breach-window-covering-physical.ts';
 import {isCoveringAction,coveringActorAvailable,coveringContactClear,coveringHandContact,desiredCovering,sameCovering,coveringActionSeconds,coveringTransitionClear,COVERING_ACTION_LABELS} from './breach-window-covering-interaction.ts';
@@ -392,14 +392,16 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
       const distance=d(a.p,weapon.p);
       const clear=sweptBodyClear(a.p,weapon.p,s.doors,1.5,
         sessionWorldGeometry(s));
-      const contact=contactEpisode(s,a,n,weapon.p,'secure-firearm',clear);
+      const retrievingOwnPrimary=weapon.temporaryPlacement===true&&weapon.ownerId===a.id&&a.groundedPrimaryId===weapon.id;
+      const reach=retrievingOwnPrimary?GROUNDED_PRIMARY_REACH:undefined;
+      const contact=contactEpisode(s,a,n,weapon.p,'secure-firearm',clear,null,reach);
       if(contact.kind==='approach'){
         a.actionTimer=0;approach(a,contact.goal,dt,s,.65);return true;
       }
       if(contact.kind!=='ready'||!assessTacticalAction({
         action:'secure-firearm',phase:'go',
         actorAvailable:true,targetAvailable:true,domainEligible:true,
-        distance,maximumRange:34,unobstructed:clear
+        distance,maximumRange:reach??34,unobstructed:clear
       }).allowed){
         failCurrentOrder(s,a,n,'NO REACHABLE WEAPON CONTACT');return true;
       }
@@ -407,10 +409,10 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
       if(!rotate(a,Math.atan2(weapon.p.y-a.p.y,weapon.p.x-a.p.x),dt,s)){
         a.actionTimer=0;return true;
       }
-      if(weapon.temporaryPlacement&&weapon.ownerId===a.id&&a.groundedPrimaryId===weapon.id&&
+      if(retrievingOwnPrimary&&
          (a.secondarySwitch?.fraction??0)>0&&!prepareHandsFree(a,dt,s))return true;
       if(!continueContact(s,a,dt,.75))return true;
-      if(weapon.temporaryPlacement&&weapon.ownerId===a.id&&a.groundedPrimaryId===weapon.id){
+      if(retrievingOwnPrimary){
         if(!retrieveGroundedPrimary(s,a)){failCurrentOrder(s,a,n,'PRIMARY OUT OF REACH');return true;}
         notify(s,a.name+' RETRIEVED PRIMARY');clearCurrentOrderIssue(a);pop(a);return true;
       }
