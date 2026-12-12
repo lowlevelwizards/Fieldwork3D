@@ -41,7 +41,7 @@ export function construct(entry:Entry){
  const accessories=buildWeaponAccessories(config,steel,dark);
  const model=new THREE.Group();model.add(body,accessories);
  model.scale.x=weaponVisualLayout(config).longitudinalScale;
- return {model,accepted,cleanup:()=>{clearWeaponSilhouette(body);accessories.traverse(n=>{if(n instanceof THREE.InstancedMesh)n.dispose();if(n instanceof THREE.Mesh)n.geometry.dispose();});accessories.clear();}};
+ return {model,accepted,cleanup:()=>{clearWeaponSilhouette(body);clearWeaponSilhouette(accessories);}};
 }
 export function bounds(model:THREE.Group){
  model.updateMatrixWorld(true);const b=new THREE.Box3();
