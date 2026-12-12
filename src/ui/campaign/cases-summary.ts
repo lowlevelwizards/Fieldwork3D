@@ -1,4 +1,5 @@
 import type {CampaignState,Contract} from '../../campaign-state.ts';
+import {dispatchContinuity} from '../../briefing/dispatch-continuity.ts';
 import {publicNarrativeFacts} from '../../briefing/dispatch-narrative.ts';
 import {campaignIncidentView} from '../../dispatch-incident-view.ts';
 import {calendarProjection,responseIsDeferred,responseTiming,responseScheduleLabel,canReopenResponse,responseWindowView} from '../../dispatch-response-calendar.ts';
@@ -35,7 +36,6 @@ export function summarizeCareerCase(c:CampaignState,k:Contract){
  * ancestors are represented explicitly, not fabricated. */
 export function projectRevealedInvestigations(c:CampaignState){
  const byId=new Map(c.contracts.map(k=>[k.id,k]));
- const reportsById=new Map(c.history.map(r=>[r.contractId,r]));
  const groups=new Map<string,{id:string;label:string;cases:Contract[]}>();
  for(const k of c.contracts){
   const graph=k.graph&&validDispatchGraphCase(k.graph,k)?k.graph:null;
@@ -53,11 +53,13 @@ export function projectRevealedInvestigations(c:CampaignState){
   const nodes=[...new Map([...(root?[[root.id,root] as const]:[]),...g.cases.map(k=>[k.id,k] as const)]).values()];
   const edges=nodes.flatMap(k=>{
    const sources=k.graph&&validDispatchGraphCase(k.graph,k)?k.graph.sources:k.followUpOf?[{contractId:k.followUpOf}]:[];
+   const links=dispatchContinuity(c,k);
    return sources.map(s=>{
-    const report=reportsById.get(s.contractId);
-    return {from:s.contractId,to:k.id,source:byId.get(s.contractId)?campaignIncidentView(c,byId.get(s.contractId)!).title:'Earlier record unavailable',
-     narrative:'trigger' in s?graphSourceNarrative(k,s,report,false):'Recorded related response',
-     evidence:report?.recoveredEvidence?.find(r=>'receiptId' in s&&r.id===s.receiptId&&validRecoveredIntelReceipt(r))?.kind??null};
+    const link=links.find(l=>l.contractId===s.contractId);
+    const report=c.history.find(r=>r.contractId===s.contractId);
+    return {from:s.contractId,to:k.id,source:link?.title??'Earlier record unavailable',
+     narrative:link?.provenance==='verified'&&'trigger' in s?graphSourceNarrative(k,s,report,false):link?.provenance==='recorded'?'Recorded related response':'Supporting source unavailable; relationship retained.',
+     evidence:link?.provenance==='verified'?report?.recoveredEvidence?.find(r=>'receiptId' in s&&r.id===s.receiptId&&validRecoveredIntelReceipt(r))?.kind??null:null};
    });
   });
   return {id:g.id,label:g.label,nodes:nodes.map(k=>({contract:k,...summarizeCareerCase(c,k),reopen:canReopenResponse(c,k)})),edges};
