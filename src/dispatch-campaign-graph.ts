@@ -1,3 +1,4 @@
+import {retainDispatchNarrative} from './briefing/dispatch-narrative.ts';
 import {CAREER_CASE_BANDS,type CareerCaseBand} from './dispatch-career-case-band.ts';
 import {careerOfferBand,withCareerCaseBand} from './dispatch-career-case-policy.ts';
 import {canDeployPersonnel} from './campaign-personnel-readiness.ts';
@@ -107,9 +108,9 @@ function materialize(base:Contract,templateId:TemplateId,rootId:string,nodeId:No
  const dispatchCase={version:1 as const,incidentId:spec.incidentId,archetype:spec.archetype,
   ...(nodeId==='opening'&&base.dispatchCase?.hostileLimit===2?{hostileLimit:2 as const}:{})};
  if(!validDispatchCase(dispatchCase,spec.kind))throw Error('Incompatible authored investigation node');
- return withCareerCaseBand({...base,id:caseId(rootId,nodeId),kind:spec.kind,scale:spec.scale,risk:spec.risk,
+ return retainDispatchNarrative(withCareerCaseBand({...base,narrative:undefined,id:caseId(rootId,nodeId),kind:spec.kind,scale:spec.scale,risk:spec.risk,
   title:TEMPLATES[templateId].label,description:descriptions[spec.kind],dispatchCase,graph,
-  ...(sources.length?{followUpOf:sources[0].contractId}:{})},band);
+  ...(sources.length?{followUpOf:sources[0].contractId}:{})},band));
 }
 /** All day-one choices are compact. The player cannot bypass size by choosing another case. */
 export function graphOpeningOffers(c:CampaignState,legacy=false):CampaignState{
@@ -178,8 +179,22 @@ export function graphSourceNarrative(k:Contract,s:GraphSource,report?:CampaignRe
   'Following the completed objective, a related response has been authorized at';
  return record+': '+location+'. This is a reported lead, not confirmation of occupants or shared suspects.';
 }
-export function graphCaseCause(k:Contract):string|null{
- return k.graph?.sources.length?k.graph.sources.map(s=>graphSourceNarrative(k,s)).join(' '):null;
+export function graphCaseCause(k:Contract,campaign?:CampaignState|null):string|null{
+ if(!k.graph?.sources.length||!validDispatchGraphCase(k.graph,k))return null;
+ if(!campaign)return k.graph.sources.map(s=>graphSourceNarrative(k,s)).join(' ');
+ const byId=new Map(campaign.history.map(r=>[r.contractId,r]));
+ return k.graph.sources.map(s=>{
+  const report=byId.get(s.contractId);
+  if(!report)return 'A related response is recorded; its original supporting report is unavailable.';
+  if(s.trigger==='objective'){
+   return report.outcome==='success'&&report.objective?graphSourceNarrative(k,s,report):
+    'The supporting objective outcome is not verified.';
+  }
+  const receipt=report.recoveredEvidence?.find(r=>r.id===s.receiptId&&validRecoveredIntelReceipt(r)&&
+   (s.trigger==='records'?r.kind==='documents'||r.kind==='digital':r.kind==='communications'));
+  return receipt?graphSourceNarrative(k,s,report):
+   'A related lead is recorded; its supporting evidence receipt is unavailable.';
+ }).join(' ');
 }
 /** Only receipt IDs that actually unlocked a revealed edge are annotated.
  * Do not display uncollected or merely discovered items as story evidence. */

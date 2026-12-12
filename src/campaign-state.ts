@@ -125,6 +125,8 @@ export type CampaignOperator={
  /** Preferred future issue/placement, never actual stock. */
  fieldRestockLayout?:FieldInventory;
 };
+import {retainDispatchNarrative,validDispatchNarrative,snapshotDispatchNarrative,validDispatchNarrativeSnapshot,type DispatchNarrativeV1,type DispatchNarrativeSnapshot} from './briefing/dispatch-narrative.ts';
+
 export type Contract={
  id:string;seed:number;kind:OperationKind;scale:'standard'|'expanded'|'small';
  region:string;title:string;description:string;risk:1|2|3;
@@ -142,12 +144,15 @@ export type Contract={
  threatIntel?:ReportQuality;
  /** D8: optional authored incident; missing on all pre-D8 contracts. */
  dispatchCase?:DispatchCaseV1;
+ /** Versioned public narrative identity, independent of simulation state. */
+ narrative?:DispatchNarrativeV1;
  /** Case-local deployment preference, recorded on acceptance. */
  openingReadiness?:OpeningReadinessSelection;
  /** CG: revealed investigation node, absent on older and independent calls. */
  graph?:DispatchGraphCaseV1;
 };
 export type CampaignReport={
+ narrativeSnapshot?:DispatchNarrativeSnapshot;
  id:string;contractId:string;day:number;outcome:'success'|'failure';
  grade:string;elapsed:number;participatingIds:string[];casualties:string[];
  objective:boolean;events:CareerEvent[];
@@ -354,7 +359,7 @@ export function createContracts(seed:number,day:number,existing:readonly Contrac
   const authored=dispatch?assignDispatchCase(offer,[...archive,...offers].map(k=>k.dispatchCase?.incidentId).filter((id):id is string=>!!id)):offer;
   const shaped=shapeIndependentCareerOffer(authored,band);
   if(dispatch&&day>1){const timing=classifyIndependentResponse(shaped.kind,s);shaped.responseTiming=band!==undefined&&band<=1?'planned':timing.responseTiming;shaped.offeredDay=day;shaped.deadline=day+(band!==undefined&&band<=1?3:timing.days);}
-  offers.push(shaped);
+  offers.push(dispatch?retainDispatchNarrative(shaped):shaped);
  }
  return [...archive,...offers];
 }
@@ -499,6 +504,7 @@ export function readCampaign(raw:string|null):CampaignState|null{
        (parsedRules?.template!=='dispatch'||
         (!validDispatchCase(contract.dispatchCase,contract.kind)||
          ((contract.dispatchCase.hostileLimit!==undefined||contract.dispatchCase.careerBand!==undefined)&&!c.dispatchCareerProfile)))))return null;
+   if(contract.narrative!==undefined&&(parsedRules?.template!=='dispatch'||!validDispatchNarrative(contract.narrative,contract)))return null;
    const band=contract.dispatchCase?.careerBand;
    if(band!==undefined&&(band>careerCaseBandForSuccess(c.dispatchDepartment?.successful??0)||contract.scale!==CAREER_CASE_BANDS[band].scale||contract.risk!==CAREER_CASE_BANDS[band].risk))return null;
   }
@@ -579,7 +585,9 @@ export function readCampaign(raw:string|null):CampaignState|null{
   const smoke=validStock(rawStock.smoke),frag=validStock(rawStock.frag),chargeStock=validStock(rawStock['door-charge']),markerStock=validStock(rawStock['chem-light']);
   if(wedges===null||cuffs===null||smoke===null||frag===null||chargeStock===null||markerStock===null)return null;
   if(c.dispatchCareerProfile&&!validCareerEquipmentInventory({...c,operators}))return null;
-  return reconcileCampaignWeaponOwnership({...c,squadIds:chosen,operators,inventory:{
+  if(c.history.some(report=>report.narrativeSnapshot!==undefined&&(parsedRules?.template!=='dispatch'||!validDispatchNarrativeSnapshot(report.narrativeSnapshot,report.contractId))))return null;
+  const contracts=parsedRules?.template==='dispatch'?c.contracts.map(k=>k.status==='available'?retainDispatchNarrative(k):k):c.contracts;
+  return reconcileCampaignWeaponOwnership({...c,contracts,squadIds:chosen,operators,inventory:{
       serializedWeapons:(c.inventory as {serializedWeapons?:unknown})?.serializedWeapons as SerializedWeapon[]|undefined,
        ...(c.inventory?.catalogVersion===1?{catalogVersion:1 as const}:{}),
      ...(c.inventory?.shields!==undefined?{shields:readShieldStock(c.inventory.shields)}:{}),
@@ -606,7 +614,7 @@ export function acceptContract(c:CampaignState,id:string,openingReadiness?:Openi
  return {...c,activeContractId:id,contracts:c.contracts.map(k=>{
   if(k.id!==id)return k;
   const {deferredUntil:_,...rest}=k;
-  return {...rest,status:'accepted' as const,...(c.rules?.template==='dispatch'?{acceptedDay:c.day}:{}),
+  return {...(c.rules?.template==='dispatch'?retainDispatchNarrative(rest):rest),status:'accepted' as const,...(c.rules?.template==='dispatch'?{acceptedDay:c.day}:{}),
    ...(openingReadiness&&validOpeningReadinessSelection(openingReadiness)?{openingReadiness:structuredClone(openingReadiness)}:{})};
  })};
 }
@@ -893,7 +901,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   const missingOperator=c.operators.find(o=>o.id===contract.recoveryOperatorId&&
     o.status==='lost'&&!o.confirmedDeathOperationId&&!!o.missingSinceOperationId);
   if(missingOperator){
-   const retry:Contract={...contract,
+   const retry:Contract={...contract,narrative:undefined,
     id:contract.id+'-retry-'+day,followUpOf:contract.id,
     seed:hash(contract.seed^day^0x72a5)||1,
     title:'Recovery Follow-up: '+missingOperator.callsign,
@@ -912,7 +920,11 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   const actual=r.performance?.find(p=>p.id===owner.id)?.shots??0;
   return recordWeaponRounds(w,actual,c.day,r.id);
  });
- const persistedReport={...r};delete persistedReport.dispatchGrants;
+ const persistedReport={...r};delete persistedReport.dispatchGrants;delete persistedReport.narrativeSnapshot;
+ if(c.rules?.template==='dispatch'){
+  const narrativeSnapshot=snapshotDispatchNarrative(contract);
+  if(narrativeSnapshot)persistedReport.narrativeSnapshot=narrativeSnapshot;
+ }
  const settled:CampaignState={...calendar,day,
   // Primary mission rewards retain their established contract; additional
   // recovered evidence is awarded even after an organized withdrawal.
@@ -933,7 +945,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   journal:[...c.journal,...r.events,...careerEvents].slice(-1000),
   appliedResults:[...c.appliedResults,r.id].slice(-500),
   contracts:refreshDispatchInvestigations({...calendar,operators:settledOperators},createContracts(c.seed,day,contracts,pressure,
-    c.rules?.template==='dispatch',{...calendar,operators:settledOperators}),day)};
+    c.rules?.template==='dispatch',{...calendar,operators:settledOperators}),day).map(k=>c.rules?.template==='dispatch'&&k.status==='available'?retainDispatchNarrative(k):k)};
  return restoreDispatchReadiness(applyCareerMilestoneGrants(r.primaryReceipts?projectCatalogInventory(settled):settled,progression));
 }
 

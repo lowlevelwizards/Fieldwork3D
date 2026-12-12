@@ -1,4 +1,5 @@
 import type {CampaignState,Contract} from '../../campaign-state.ts';
+import {publicNarrativeFacts} from '../../briefing/dispatch-narrative.ts';
 import {campaignIncidentView} from '../../dispatch-incident-view.ts';
 import {calendarProjection,responseIsDeferred,responseTiming,responseScheduleLabel,canReopenResponse} from '../../dispatch-response-calendar.ts';
 import {graphCaseLabel,graphLocationLabel,graphSourceNarrative,validDispatchGraphCase} from '../../dispatch-campaign-graph.ts';
@@ -17,9 +18,10 @@ export function caseStatus(c:CampaignState,k:Contract){
  return k.status==='completed'?'Completed':k.status==='failed'?'Unresolved':k.status==='accepted'?'Committed':'Window closed';
 }
 export function summarizeCareerCase(c:CampaignState,k:Contract){
+ const narrative=publicNarrativeFacts(k);
  const title=campaignIncidentView(c,k).title;
  return {id:k.id,title,location:graphLocationLabel(k)?.split(' · ')[0]??k.region,
-  site:k.dispatchCase?.archetype.replace(/-/g,' ')??'Site',scale:k.scale,
+  site:(narrative?.place.building??k.dispatchCase?.archetype)?.replace(/-/g,' ')??'Site',scale:k.scale,
   conditions:operationEnvironmentLabel(campaignEnvironment(k.seed,campaignEnemyContext('mission',c),k.dispatchCase?.careerBand)),
   risk:['','Low','Moderate','High'][k.risk]+' risk',status:caseStatus(c,k),
   timing:responseIsDeferred(k,c.day)?'Scheduled day '+k.deferredUntil:responseTiming(k)==='immediate'?'Emergency · today':responseTiming(k)==='urgent'?'Urgent':k.deadline===c.day?'Due today':'Planned',
@@ -32,6 +34,7 @@ export function summarizeCareerCase(c:CampaignState,k:Contract){
  * ancestors are represented explicitly, not fabricated. */
 export function projectRevealedInvestigations(c:CampaignState){
  const byId=new Map(c.contracts.map(k=>[k.id,k]));
+ const reportsById=new Map(c.history.map(r=>[r.contractId,r]));
  const groups=new Map<string,{id:string;label:string;cases:Contract[]}>();
  for(const k of c.contracts){
   const graph=k.graph&&validDispatchGraphCase(k.graph,k)?k.graph:null;
@@ -50,7 +53,7 @@ export function projectRevealedInvestigations(c:CampaignState){
   const edges=nodes.flatMap(k=>{
    const sources=k.graph&&validDispatchGraphCase(k.graph,k)?k.graph.sources:k.followUpOf?[{contractId:k.followUpOf}]:[];
    return sources.map(s=>{
-    const report=c.history.find(r=>r.contractId===s.contractId);
+    const report=reportsById.get(s.contractId);
     return {from:s.contractId,to:k.id,source:byId.get(s.contractId)?campaignIncidentView(c,byId.get(s.contractId)!).title:'Earlier record unavailable',
      narrative:'trigger' in s?graphSourceNarrative(k,s,report):'Recorded related response',
      evidence:report?.recoveredEvidence?.find(r=>'receiptId' in s&&r.id===s.receiptId&&validRecoveredIntelReceipt(r))?.kind??null};

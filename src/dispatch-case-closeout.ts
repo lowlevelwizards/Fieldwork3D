@@ -21,8 +21,8 @@ export function dispatchCaseCloseout(campaign:CampaignState,
  if(!stored)return null;
  const contract=campaign.contracts.find(row=>row.id===stored.contractId);
  const dossier=contract?dispatchCaseDossier(campaign,contract):null;
- const title=contract?campaignIncidentView(campaign,contract).title:
-  'RETAINED OPERATION · ORIGINAL INCIDENT NOT AVAILABLE';
+ const title=stored.narrativeSnapshot?.title??(contract?campaignIncidentView(campaign,contract).title:
+  'RETAINED OPERATION · ORIGINAL INCIDENT NOT AVAILABLE');
  const evidence=stored.dispatchForce;
  const forceEvidence=!evidence?
   'NO RETAINED FORCE REVIEW · cannot assess civilian harm or suspect contact':

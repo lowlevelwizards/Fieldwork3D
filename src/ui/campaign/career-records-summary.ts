@@ -11,7 +11,7 @@ export type OperationFilter='all'|'success'|'unresolved'|'replay';
 export function operationTitle(c:CampaignState,r:CampaignReport){
  const incident=historicalDispatchIncident(c,r);
  const contract=c.contracts.find(k=>k.id===r.contractId);
- return incident?.title??(contract?campaignIncidentView(c,contract).title:'Retained operation · original incident unavailable');
+ return r.narrativeSnapshot?.title??incident?.title??(contract?campaignIncidentView(c,contract).title:'Retained operation · original incident unavailable');
 }
 export function operationOutcome(r:CampaignReport){
  return r.disposition==='withdrawn'?'Withdrawn':r.outcome==='success'?'Completed':'Unresolved';

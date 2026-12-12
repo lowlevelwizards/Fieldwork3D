@@ -2,6 +2,7 @@
  * UI ownership only: no tactical orders, campaign persistence or mission rules.
  */
 import type {CampaignMode} from '../breach-app-mode.ts';
+import {dispatchNarrative,narrativeTruthIssues} from '../briefing/dispatch-narrative.ts';
 import {compileMissionFacts} from '../briefing/mission-facts.ts';
 import {createOperationDossier} from '../briefing/briefing-composer.ts';
 import {attachCampaignDossierContext} from '../briefing/campaign-context.ts';
@@ -256,7 +257,7 @@ function syncBriefingCard():void{
  if(incident&&job){
   const location=graphLocationLabel(job);
   if(location)ui.briefingCampaignContext.textContent+='\n'+location;
-  const cause=graphCaseCause(job);
+  const cause=graphCaseCause(job,campaign);
   if(cause)ui.briefingCampaignContext.textContent+='\n'+cause;
   if(campaign)for(const note of graphSituation(campaign,job)?.notes??[])
    ui.briefingCampaignContext.textContent+='\n'+note;
@@ -649,8 +650,12 @@ export function buildBriefingDossier(session:Session,risk:1|2|3|undefined,
   if(!briefingPreviewEnabled||!session.site)return undefined;
   try{
     const job=mode==='mission'?campaign?.contracts.find(c=>c.id===campaign.activeContractId):undefined;
-    const dossier=createOperationDossier(compileMissionFacts(session,{contractRisk:risk}),
-      job?{quality:contractThreatIntel(job)}:{});
+    const truth=compileMissionFacts(session,{contractRisk:risk});
+    const narrative=job?dispatchNarrative(job):undefined;
+    const issues=job&&narrative?narrativeTruthIssues(job,truth):[];
+    if(issues.length)console.warn('[Briefing] Contract narrative reconciliation',job?.id,issues);
+    const dossier=createOperationDossier(truth,
+      job?{quality:contractThreatIntel(job),...(narrative&&!issues.length?{dispatchNarrative:narrative,forceIncidentId:narrative.incidentId}:{})}:{});
     return mode==='mission'?
       attachCampaignDossierContext(dossier,campaign):dossier;
   }
