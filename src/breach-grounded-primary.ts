@@ -35,7 +35,15 @@ export function retrieveGroundedPrimary(s:Session,a:TeamActor):boolean{
  return true;
 }
 export function prepareGroundedPrimary(s:Session,a:TeamActor,dt:number,deliberate=false):boolean{
- if(hasGroundedPrimary(a))return true; // Primary is already off-body, even if secured by someone else.
+ if(hasGroundedPrimary(a)){
+  // A deliberate request can promote an existing temporary placement, but
+  // cannot reclaim or re-place a firearm another actor already secured.
+  if(!deliberate)return true;
+  const item=ownGroundedPrimary(s,a);
+  if(!item)return false;
+  item.deliberatePlacement=true;
+  return true;
+ }
  if(deliberate){
   if(a.side!=='blue'||!hasIssuedPrimary(a.equipment)||!a.weaponConfiguration||a.health<=0||a.surrendered||a.carryingId||shieldIsHeld(a.shieldState))return false;
  }else if(!usesUnslungPlacement(s,a))return true;
