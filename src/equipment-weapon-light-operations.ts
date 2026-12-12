@@ -94,6 +94,11 @@ export function effectiveOperatorLightKind(a:WeaponLightOwner|undefined):Operato
 }
 export const handheldLightHeld=(a:WeaponLightOwner|undefined):boolean=>
  !!a&&a.weaponLightOn&&effectiveOperatorLightKind(a)==='portable';
+/** Fictional balance multipliers; the reload surcharge is captured once at
+ * the start of the existing magazine transaction, not every fixed step. */
+export const handheldSidearmReloadScale=(a:WeaponLightOwner):number=>
+ a.weaponLightOn&&portableLightFitted(a)&&!a.droppedFlashlight&&!helmetLightFitted(a)&&
+ a.secondarySwitch?.active==='secondary'&&secondarySwitchSettled(a.secondarySwitch)?1.25:1;
 export const operatorLightFitted=(a:WeaponLightOwner|undefined)=>operatorLightKind(a)!==null;
 export const operatorLightEmitting=(a:WeaponLightOwner|undefined)=>
  !!a&&a.health>0&&a.weaponLightOn&&effectiveOperatorLightKind(a)!==null;

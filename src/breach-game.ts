@@ -186,6 +186,7 @@ import {discoverObjective,holdObjectiveBounds,inHoldObjectiveBounds,type Objecti
 import {stageMagazines,chooseReloadMagazine,reloadMagazineDelay} from './equipment-magazine-placement.ts';
 import {magazineKit,reloadDuration as reloadTiming,type MagazineItem,type ReloadMode} from './breach-magazines.ts';
 import {liveMagazineCapacity,freshMagazineIssue} from './arsenal/live-magazine-capacity.ts';
+import {handheldSidearmReloadScale} from './equipment-weapon-light-operations.ts';
 import {beginTimedSecondaryReload} from './secondary-timed-reload.ts';
 
 
@@ -1937,7 +1938,7 @@ export function reloadNow(s:Session,id:string):boolean{
     if(a.secondaryReload||!a.equipment?.secondary||a.traversal||
        a.squeeze||a.carryingId||a.treatmentActive||a.pace==='run'||
        a.plan[0]?.kind==='door'||a.plan[0]?.kind==='treat')return false;
-    const started=beginTimedSecondaryReload(a.equipment.secondary,0,unifiedSecondaryAccess(a));
+    const started=beginTimedSecondaryReload(a.equipment.secondary,0,unifiedSecondaryAccess(a),handheldSidearmReloadScale(a));
     if(!started.ok||!started.state)return false;
     a.secondaryReload=started.state;
     notify(s,a.name+' PISTOL RELOADING');

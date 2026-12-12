@@ -19,6 +19,7 @@ import {throwableItem,throwableLabel} from './breach-utility-kind.ts';
 import {targetAngle} from './breach-plan.ts';
 import {initialSecondarySwitch,requestSecondarySwitch,advanceSecondarySwitch,secondarySwitchSettled}
  from './secondary-switching.ts';
+import {handheldSidearmReloadScale} from './equipment-weapon-light-operations.ts';
 import {beginTimedSecondaryReload,advanceTimedSecondaryReload}
  from './secondary-timed-reload.ts';
 import {commitSecondaryReloadStep} from './secondary-reload-commit.ts';
@@ -98,7 +99,7 @@ export function executeTacticalUtilityOrder(s:Session,a:TeamActor,n:PlanNode,
       const kit=a.equipment?.secondary;
       if(!kit){h.fail(s,a,n,'NO ISSUED SECONDARY');return true;}
       if(!a.secondaryReload||a.secondaryReload.orderId!==n.id){
-        const started=beginTimedSecondaryReload(kit,n.id,unifiedSecondaryAccess(a));
+        const started=beginTimedSecondaryReload(kit,n.id,unifiedSecondaryAccess(a),handheldSidearmReloadScale(a));
         if(!started.ok||!started.state){
           if(started.reason==='MAGAZINE FULL'){h.pop(a);return true;}
           h.fail(s,a,n,started.reason??'PISTOL RELOAD UNAVAILABLE');

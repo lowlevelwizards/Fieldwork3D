@@ -40,7 +40,7 @@ export function selectAccessibleSecondaryMagazine(equipment:SecondaryEquipment,a
  return choice;
 }
 export function beginTimedSecondaryReload(equipment:SecondaryEquipment|undefined,
- orderId:number,access?:(id:string)=>number):SecondaryReloadStart{
+ orderId:number,access?:(id:string)=>number,handlingScale=1):SecondaryReloadStart{
  if(!equipment?.weapon||!equipment.loadedMagazineId)
   return {ok:false,state:null,reason:'NO ISSUED SECONDARY'};
  if(!Number.isSafeInteger(orderId)||orderId<0)
@@ -53,7 +53,7 @@ export function beginTimedSecondaryReload(equipment:SecondaryEquipment|undefined
   return {ok:false,state:null,reason:'NO ACCESSIBLE LOADED MAGAZINE'};
  return {ok:true,state:{
   orderId,selectedId:spare.id,elapsed:0,
-  duration:1.20+(access?access(spare.id):accessCost[spare.location as keyof typeof accessCost]),
+  duration:(1.20+(access?access(spare.id):accessCost[spare.location as keyof typeof accessCost]))*Math.max(1,Math.min(1.5,Number.isFinite(handlingScale)?handlingScale:1)),
   retain:equipment.loadedRounds>0,inserted:false
  }};
 }
