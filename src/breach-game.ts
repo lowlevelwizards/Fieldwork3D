@@ -43,7 +43,7 @@ export {OBJECTIVE,EXTRACTION,SCENARIOS};
 import {createCombatFiringPipeline} from './breach-firing-pipeline.ts';
 import {advanceActorSightProgress,observeActorContactEvidence,unobstructed,
  geometricallyVisible,inSight,personDetected,isDetected,isSeen,
- observerPointVisible,observerBodyVisible,liveBodyVisible,liveVisibility} from './breach-visual-acquisition.ts';
+ observerPointVisible,liveVisibility} from './breach-visual-acquisition.ts';
 export {geometricallyVisible,inSight,personDetected,isDetected,isSeen,
  observerPointVisible,observerBodyVisible,liveBodyVisible,liveVisibility,
  CASUALTY_CLOSE_AWARENESS_RADIUS} from './breach-visual-acquisition.ts';
