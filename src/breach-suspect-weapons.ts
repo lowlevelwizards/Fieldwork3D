@@ -80,7 +80,7 @@ export function releaseSuspectHeldFirearm(s:Session,a:TeamActor):DroppedFirearm{
    (a.secondarySwitch.fraction??0)>=.5&&!!a.equipment?.secondary?.weapon;
  const secondary=a.equipment?.secondary;
  const item:DroppedFirearm={
-  id:s.nextEffectId++,ownerId:a.id,p:droppedWeaponPosition(s,a),heading:a.heading,at:s.seconds,
+  id:s.nextEffectId++,ownerId:a.id,physicalId:firearmIdentity(a,pistol?'secondary':'primary'),p:droppedWeaponPosition(s,a),heading:a.heading,at:s.seconds,
   weapon:a.weapon,weaponConfiguration:a.weaponConfiguration?
     structuredClone(a.weaponConfiguration):undefined,
   loadedRounds:pistol?(secondary?.loadedRounds??0):a.magazine,
