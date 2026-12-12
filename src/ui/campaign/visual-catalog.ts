@@ -1,3 +1,4 @@
+import type {ProcurementProfile} from '../../equipment-procurement-profile.ts';
 import {uiNode as node,uiButton as button} from '../dom-elements.ts';
 import {confirmFieldworkAction} from '../fieldwork-controls.ts';
 
@@ -5,7 +6,7 @@ export type CatalogFilter='available'|'upcoming'|'owned';
 export type CampaignCatalogItem={
  id:string;name:string;category:string;asset?:string;stock:number;issued:number;
  authorized:boolean;unlock:number|null;price:string;reason:string;enabled:boolean;
- purchase:()=>void;confirmInHandler?:boolean;condition?:number;
+ purchase:()=>void;confirmInHandler?:boolean;condition?:number;unlockLabel?:string;profile?:()=>ProcurementProfile|null;comparison?:()=>ProcurementProfile|null;comparisonName?:string;
 };
 export function filterCampaignCatalog(items:readonly CampaignCatalogItem[],filter:CatalogFilter,query='',category='all'){
  const term=query.trim().toLowerCase();
@@ -47,6 +48,11 @@ export function createCampaignVisualCatalog(items:readonly CampaignCatalogItem[]
   const ownership=node('div','cxr-catalog-ownership');
   for(const [label,count] of [['HQ stock',item.stock],['Issued',item.issued]] as const){const metric=node('div','');metric.append(node('strong','',String(count)),node('small','',label));ownership.append(metric);}
   detail.append(heading,ownership,node('p','campaign-note',item.reason));
+  const profile=item.profile?.();if(profile){
+   detail.append(node('small','campaign-note',profile.classification.toUpperCase()),node('p','',profile.purpose),node('p','campaign-note','Tradeoff · '+profile.tradeoff));
+   const prior=item.comparison?.();if(prior&&item.comparisonName)detail.append(node('small','campaign-note','Compared with '+item.comparisonName+'’s currently issued equipment'));
+   const table=node('dl','campaign-cp-unlocks');for(const m of profile.metrics){const row=node('div','campaign-cp-unlock'),old=prior?.metrics.find(v=>v.id===m.id);row.append(node('dt','',m.label),node('dd','',m.value));if(m.score!==undefined){const meter=node('progress','campaign-cp-meter');meter.max=100;meter.value=m.score;meter.setAttribute('aria-label',m.label);row.append(meter);}if(old&&old.value!==m.value)row.append(node('small','campaign-note','Currently '+old.value));table.append(row);}detail.append(table);
+  }
   if(item.condition!==undefined)detail.append(node('p','campaign-note','Best reserve condition · '+item.condition));
   if(item.authorized){const buy=button('Purchase · '+item.price,async()=>{
    if(!item.enabled)return;
@@ -70,7 +76,7 @@ export function createCampaignVisualCatalog(items:readonly CampaignCatalogItem[]
   const pageItems=visible.slice(state.page*pageSize,(state.page+1)*pageSize);
   if(!pageItems.some(item=>item.id===state.selected))state.selected=pageItems[0]?.id??'';
   for(const item of pageItems){
-   const {tile}=createCatalogCard({name:item.name,asset:item.asset,status:item.stock+item.issued>0?item.stock+' HQ · '+item.issued+' issued':item.authorized?'Not owned':item.unlock===null?'Outside department catalog':'Unlock at '+item.unlock+' successes'});
+   const {tile}=createCatalogCard({name:item.name,asset:item.asset,status:item.stock+item.issued>0?item.stock+' HQ · '+item.issued+' issued':item.authorized?'Not owned':item.unlock===null?'Outside department catalog':item.unlockLabel??'Unlock at '+item.unlock+' successes'});
    const choose=button('',()=>{
     if(state.selected===item.id)return;
     state.selected=item.id;

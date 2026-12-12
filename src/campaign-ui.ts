@@ -74,7 +74,7 @@ import {WEAPON_ATTACHMENT_SLOTS,WEAPON_ATTACHMENTS,resolveWeaponAssembly,initial
 import {FAMILY_PART_SLOTS,FAMILY_PARTS,
  compatibleFamilyPart,matchingFamilyPreset,proposeFamilyPartChange,type FamilyPartSlot}
  from './equipment-weapon-families.ts';
-import {attachmentPrice} from './equipment-weapon-inventory.ts';
+import {campaignAttachmentPrice} from './equipment-weapon-inventory.ts';
 import {stageMagazines,magazinePlacementSummary,magazineSpace,
  type MagazineLocation} from './equipment-magazine-placement.ts';
 import {kitMedicalSupplies,medicalSupplyCount} from './equipment-medical-supplies.ts';
@@ -3069,7 +3069,7 @@ export class CampaignScreen{
    for(const part of Object.values(WEAPON_ATTACHMENTS)){
     if(part.slot!==slot||!weaponAttachmentAllowed(person.weaponConfiguration,
       slot,part.id))continue;
-    const price=attachmentPrice(part.id),stock=c.inventory.attachments[part.id]??0;
+    const price=campaignAttachmentPrice(c,part.id),stock=c.inventory.attachments[part.id]??0;
     const suffix=price===0?' · INCLUDED':
      part.id===current?' · EQUIPPED':
      stock>0?' · STOCK '+stock:' · BUY '+price+' CR';
@@ -3082,7 +3082,7 @@ export class CampaignScreen{
     this.selectedWorkbenchSocket=slot;
     this.workbench?.showSocketChoices(slot,select);});
    select.addEventListener('change',async()=>{
-    const partId=select.value,price=attachmentPrice(partId);
+    const partId=select.value,price=campaignAttachmentPrice(c,partId);
     const stock=c.inventory.attachments[partId]??0;
     const acquire=price>0&&stock<1;
     if(acquire&&c.funds<price){

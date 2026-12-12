@@ -1,3 +1,4 @@
+import {equipmentPurposeHint} from '../../equipment-procurement-profile.ts';
 import {campaignShieldPrices} from '../../dispatch-career-economy.ts';
 import {createCampaignSectionSwitcher} from './section-switcher.ts';
 import {focusCampaignDetail} from './focused-detail.ts';
@@ -200,7 +201,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
     (slot==='armor'?profile.torso.label:profile.head.label)+' · '+Math.round(carriedEquipmentSummary(kit,p.weaponConfiguration,{magazine:p.magazine,reserve:p.reserve,insertedMagazineId:p.loadedMagazineId,spareMagazines:p.magazines,medicalSupplies:p.medicalSupplies}).mobility*100)+'% mobility · ':
     slot==='medical'?medicalSupplyCount(kitMedicalSupplies(kit))+' supply capacity · ':'';
    return {value:item.id,label:item.name,disabled,
-    hint:(item.id===current?'Equipped · ':gearChangeHint(c,candidate))+comparison+item.massKg.toFixed(1)+' kg · '+(slot==='medical'?'Select supplies below':item.description)};
+    hint:(item.id===current?'Equipped · ':gearChangeHint(c,candidate))+comparison+item.massKg.toFixed(1)+' kg · '+(slot==='medical'?'Select supplies below · '+equipmentPurposeHint(item.id):equipmentPurposeHint(item.id)||item.description)};
   }).sort((a,b)=>Number(a.disabled)-Number(b.disabled));
   field(label,visualChoice({label:'Change '+(slot==='utility'?'tool':label.toLowerCase())+' for '+p.callsign,
    value:current,choices:[currentChoice],controlledLabel:true,
@@ -257,7 +258,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
    choicesOnOpen:()=> (['none','monocular','dual-tube'] as const).map(model=>{
     const changed=equipCampaignNightVision(c,p.id,model==='none'?null:model,actions.carryMode);
     return {value:model,label:labels[model],disabled:model!==current&&changed===c,
-     hint:model===current&&mounted?'Equipped':model==='none'?'Remove device':changed===c?'Unavailable · compatible helmet or catalog required':gearChangeHint(c,changed)+'Fits compatible bracket automatically'};
+     hint:model===current&&mounted?'Equipped':model==='none'?'Remove device':changed===c?'Unavailable · compatible helmet or catalog required':gearChangeHint(c,changed)+equipmentPurposeHint('nvg:'+model)+' · Fits compatible bracket automatically'};
    }),
    onChange:value=>actions.equipNightVision?.(p.id,value==='none'?null:value as NightVisionModel)
   }));

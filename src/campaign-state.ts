@@ -85,7 +85,7 @@ import {readWeaponConfiguration,initialWeaponConfiguration,changeWeaponPlatform,
  from './equipment-weapon-assemblies.ts';
 import {defaultCatalogReference,familyPreset,matchingFamilyPreset,type FamilyPartSlot} from './equipment-weapon-families.ts';
 import {issueWeaponPreset,starterWeaponPreset,resolveCatalogConfiguration} from './breach-weapon-issue.ts';
-import {attachmentPrice,readAttachmentStock,returnAttachments}
+import {campaignAttachmentPrice,readAttachmentStock,returnAttachments}
  from './equipment-weapon-inventory.ts';
 import {resolveMountedAccessoryLayout}
  from './weapons/geometry/mounted-accessory-layout.ts';
@@ -1253,7 +1253,7 @@ export function buyCatalogWeapon(c:CampaignState,presetId:string):CampaignState{
 /** Buying an attachment adds one stock item without silently equipping it. */
 export function buyWeaponAttachment(c:CampaignState,partId:string):CampaignState{
  if(c.dispatchCareerProfile?!careerEquipmentAllowed(c,'attachment',partId):!dispatchPilotUnclassifiedEditingEnabled(c))return c;
- const price=attachmentPrice(partId);
+ const price=campaignAttachmentPrice(c,partId);
  if(c.activeContractId||price<=0||!canSpend(c,price)||
   (c.inventory.attachments[partId]??0)>=999)return c;
  return {...c,funds:charge(c,price),inventory:{...c.inventory,
@@ -1373,7 +1373,7 @@ export function purchaseAndEquipWeaponAttachment(c:CampaignState,id:string,
  if(next===o.weaponConfiguration||!hasValidPhysicalLayout(next))return c;
  const quote=quoteAttachmentTransfer(c.inventory.attachments,
   o.weaponConfiguration,next,
-  unlimitedDispatch(c)?Number.MAX_SAFE_INTEGER:c.funds,true);
+  unlimitedDispatch(c)?Number.MAX_SAFE_INTEGER:c.funds,true,id=>campaignAttachmentPrice(c,id));
  if(!quote.canCommit||!quote.stockAfter||!canSpend(c,quote.cost))return c;
  // Creative's unlimited spending never creates infinite physical stock.
  return {...c,funds:charge(c,quote.cost),

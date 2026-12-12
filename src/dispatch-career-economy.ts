@@ -12,6 +12,7 @@ export const CAREER_GEAR_PRICES:Readonly<Record<string,number>>={
 export const CAREER_WEAPON_PRICES={carbine:480,smg:350,rifle:520,shotgun:330} as const;
 export const CAREER_SUPPLY_PRICES:Readonly<Record<string,number>>={ammo:55,medical:70,flash:80,wedges:70,smoke:80,frag:95,'door-charge':100,'chem-light':35};
 export const CAREER_SHIELD_PRICES={compact:450,heavy:600} as const;
+export const CAREER_ATTACHMENT_PRICES:Readonly<Record<string,number>>={'light-compact':80,'optic-reflex':140,'optic-magnified':230};
 export const CAREER_RECRUIT_PRICE=500;
 export const campaignShieldPrices=(c:CampaignState)=>c.dispatchAuthorizations?CAREER_SHIELD_PRICES:undefined;
 export type FundingReceipt=Readonly<{version:1;allocation:number;conductSupport:number;overhead:number;net:number}>;

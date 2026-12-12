@@ -5,7 +5,7 @@ import {campaignCatalogDisposition} from '../../dispatch-campaign-selection.ts';
 import {futureAuthorizationList} from './catalog-future.ts';
 import {hasIssuedPrimary} from '../../equipment-loadouts.ts';
 import {WEAPON_ATTACHMENT_SLOTS,WEAPON_ATTACHMENTS,weaponAttachmentAllowed,setWeaponAttachment,type WeaponAttachmentSlot,type WeaponConfiguration} from '../../equipment-weapon-assemblies.ts';
-import {attachmentPrice} from '../../equipment-weapon-inventory.ts';
+import {campaignAttachmentPrice} from '../../equipment-weapon-inventory.ts';
 import {equipmentGameplaySummary} from '../../equipment-gameplay-role.ts';
 import {confirmFieldworkAction} from '../fieldwork-controls.ts';
 import {createAttachmentChoice} from './attachment-choice.ts';
@@ -16,7 +16,7 @@ export function projectAttachmentChoices(c:CampaignState,p:CampaignOperator,slot
  const original=p.weaponConfiguration;
  const before=equipmentGameplaySummary(p.weapon,p.loadout,original,p.skills.handling);
  return Object.values(WEAPON_ATTACHMENTS).filter(part=>part.slot===slot&&(part.id===original.slots[slot]||weaponAttachmentAllowed(original,slot,part.id)&&setWeaponAttachment(original,slot,part.id)!==original)).flatMap(part=>{
-  const id=part.id,equipped=id===original.slots[slot],stock=c.inventory.attachments[id]??0,price=attachmentPrice(id);
+  const id=part.id,equipped=id===original.slots[slot],stock=c.inventory.attachments[id]??0,price=campaignAttachmentPrice(c,id);
   const authorization=campaignCatalogDisposition(c,'attachment',id,undefined,equipped);
   const allowed=authorization.state==='available';
   if(authorization.state==='excluded')return [];
