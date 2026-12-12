@@ -64,6 +64,8 @@ export type ReplayActorFrame=ActorFrame & {
  /** S5.2: recorded explicit weapon hand, optional for all legacy films. */
  secondarySwitch?:SecondarySwitchState;
  retentionTransition?:TeamActor['retentionTransition'];
+ /** Presentation retention override must not leak from a later replay frame. */
+ retentionHolstering?:boolean;
  shieldState?:TeamActor['shieldState'];
  /** Exact committed mobility; old films omit it. */
  loadMovementScale?:number;
@@ -230,6 +232,7 @@ export function snapshot(s:Session,seenGround?:string[],
       groundedPrimaryId:a.groundedPrimaryId??null,
        primaryPlacement:a.primaryPlacement?{...a.primaryPlacement}:undefined,
        retentionTransition:a.retentionTransition?{...a.retentionTransition}:undefined,
+       retentionHolstering:a.retentionHolstering===true,
        ...(a.shieldState?{shieldState:reuseFrozenReplayValue(a.shieldState,prior?.shieldState,()=>structuredClone(a.shieldState!))}:{}),
        secondarySwitch:a.secondarySwitch?{...a.secondarySwitch}:initialSecondarySwitch(),
       secondaryEquipment:a.equipment?.secondary?
@@ -654,6 +657,7 @@ export function applyReplayFrame(s:Session,f:ReplayFrame):void{
       groundedPrimaryId:copy.groundedPrimaryId??null,
        primaryPlacement:copy.primaryPlacement?{...copy.primaryPlacement}:undefined,
        retentionTransition:copy.retentionTransition?{...copy.retentionTransition}:undefined,
+       retentionHolstering:copy.retentionHolstering===true,
        shieldState:readShieldState(copy.shieldState),
        ...(typeof copy.loadMovementScale==='number'&&Number.isFinite(copy.loadMovementScale)?{loadMovementScale:Math.max(.72,Math.min(1,copy.loadMovementScale))}:{}),
        secondarySwitch:copy.secondarySwitch?{...copy.secondarySwitch}:initialSecondarySwitch(),
