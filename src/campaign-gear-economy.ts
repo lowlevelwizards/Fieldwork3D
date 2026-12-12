@@ -65,9 +65,13 @@ export function gearOfferings(c:CampaignState){
  condition:c.equipmentEconomy?.protection[id]?.length?Math.max(...c.equipmentEconomy.protection[id]):undefined,
  eligible:gearEligible(c,id),authorization:gearCareerAuthorization(c,id)?.reason??null})).sort((a,b)=>Number(b.eligible)-Number(a.eligible)||a.name.localeCompare(b.name));
 }
-export function buyCampaignGearStock(c:CampaignState,id:string):CampaignState{
+export function quoteCampaignGearStock(c:CampaignState,id:string){
  const e=c.equipmentEconomy,price=unlimitedGear(c)?0:campaignGearPrice(c,id);
- if(!e||c.activeContractId||!gearEligible(c,id)||c.funds<price||(e.stock[id]??0)>=GEAR_STOCK_CAP)return c;
+ return {price,ok:!!e&&!c.activeContractId&&gearEligible(c,id)&&c.funds>=price&&(e.stock[id]??0)<GEAR_STOCK_CAP};
+}
+export function buyCampaignGearStock(c:CampaignState,id:string):CampaignState{
+ const e=c.equipmentEconomy,{price,ok}=quoteCampaignGearStock(c,id);
+ if(!e||!ok)return c;
  const max=protectionLimit(id);
  const protection=max?{...e.protection,[id]:[...(e.protection[id]??[]),max]}:e.protection;
  return {...c,funds:c.funds-price,equipmentEconomy:{...e,spent:e.spent+price,stock:{...e.stock,[id]:(e.stock[id]??0)+1},protection}};

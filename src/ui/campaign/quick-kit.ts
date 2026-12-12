@@ -1,3 +1,4 @@
+import {campaignShieldPrices} from '../../dispatch-career-economy.ts';
 import {createCampaignSectionSwitcher} from './section-switcher.ts';
 import {focusCampaignDetail} from './focused-detail.ts';
 import {quoteCampaignSecondaryRecipe} from '../../equipment-campaign-quick-prep.ts';
@@ -329,7 +330,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   protection.append(createShieldEquipmentChoices(p.loadout.shield,{
   locked,canChoose:model=>equipCampaignShield(c,p.id,model,actions.carryMode)!==c,
   choose:model=>actions.equipShield?.(p.id,model),
-  choiceDetail:model=>{if(!model)return 'Return to HQ';if(p.loadout.shield?.model===model)return 'Issued · '+p.loadout.shield.condition+' condition';const stock=shieldStockSummary(c.inventory.shields??[],model);const q=quoteShieldExchange(p.loadout.shield,model,c.inventory.shields??[]);return stock.ready?stock.ready+' in HQ · next condition '+stock.nextCondition:stock.disabled?stock.disabled+' disabled in HQ · service required':q?'Purchase · '+q.cost+' CR':'Stock unavailable';},
+  choiceDetail:model=>{if(!model)return 'Return to HQ';if(p.loadout.shield?.model===model)return 'Issued · '+p.loadout.shield.condition+' condition';const stock=shieldStockSummary(c.inventory.shields??[],model);const q=quoteShieldExchange(p.loadout.shield,model,c.inventory.shields??[],campaignShieldPrices(c));return stock.ready?stock.ready+' in HQ · next condition '+stock.nextCondition:stock.disabled?stock.disabled+' disabled in HQ · service required':q?'Purchase · '+q.cost+' CR':'Stock unavailable';},
   ...(actions.serviceShield&&shieldServiceCost(p.loadout.shield)>0?{service:{label:'Service shield · '+shieldServiceCost(p.loadout.shield)+' CR',enabled:canAffordCampaignPurchase(c,shieldServiceCost(p.loadout.shield))&&serviceCampaignShield(c,p.id)!==c,commit:()=>actions.serviceShield?.(p.id)}}:{})
  }));
   root.append(protection);

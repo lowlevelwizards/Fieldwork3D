@@ -23,7 +23,7 @@ export function campaignCatalogDisposition(c:CampaignState,kind:CampaignSelectio
  if(auth)result=auth.allowed?auth.required&&dispatchCareerProgress(c)?.successful===auth.required?{...available,reason:'Newly authorized'}:available:auth.required===null?excluded:{state:'future',reason:auth.reason,required:auth.required};
  else if(kind==='reference'&&c.dispatchCareerProfile){
   const progress=dispatchCareerProgress(c),tactical=DISPATCH_CAREER_CHAPTERS.find(x=>x.id==='tactical')!;
-  result=id===DISPATCH_PATROL_START.referenceId?available:id==='us-swat-2015'?(progress&&progress.successful>=tactical.successful?available:{state:'future',required:tactical.successful,reason:'Unlock at '+tactical.successful+' successful operations · '+tactical.label}):excluded;
+  result=id===DISPATCH_PATROL_START.referenceId?available:id==='us-swat-2015'?(progress&&progress.chapter.successful>=tactical.successful?available:{state:'future',required:tactical.successful,reason:c.dispatchAuthorizations?'Earn four-officer deployment authorization':'Unlock at '+tactical.successful+' successful operations · '+tactical.label}):excluded;
  }else if(kind==='attachment'||kind==='field'||kind==='shield'||kind==='night-vision'){
   // Existing legacy special-equipment and attachment guards are still decisive.
   result=kind==='attachment'&&!dispatchPilotUnclassifiedEditingEnabled(c)&&

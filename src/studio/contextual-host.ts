@@ -13,7 +13,7 @@ import {campaignCatalogDisposition,campaignSidearmDisposition} from '../dispatch
 import {studioCampaignGearCatalog,studioCampaignAppearance} from './campaign-eligibility.ts';
 import {catalogWeaponQuote} from '../campaign-weapon-procurement.ts';
 import {captureStudioSecondary} from './secondary-draft.ts';
-import {gearPrice} from '../campaign-gear-economy.ts';
+import {campaignGearPrice} from '../campaign-gear-economy.ts';
 import {studioDetailedSources,studioDetailedThumbnail,decodeStudioDetailedGear} from './detailed-gear.ts';
 import {studioAppearanceGroups} from './appearance-model.ts';
 import {mountStudioCarry} from './carry-panel.ts';
@@ -110,7 +110,7 @@ export function mountContextualStudio(host:HTMLElement,config:OperatorStudioBrid
     if(result?.mode==='campaign'&&result!==state)return {ok:true,cost:Math.max(0,state.campaign.funds-result.campaign.funds)};
     const physical=decodeStudioDetailedGear(slot,itemId)?.physicalId??itemId;
     const offer=slot==='primary'?catalogWeaponQuote(state.campaign,itemId):undefined;
-    const price=offer?.price??gearPrice(physical);
+    const price=offer?.price??campaignGearPrice(state.campaign,physical);
     return {ok:false,reason:offer?.authorization&&offer.status!=='ready'?offer.authorization:price>state.campaign.funds&&!(state.campaign.equipmentEconomy?.stock[physical]??0)?'Insufficient funds · '+price+' CR':'Stock or physical fit unavailable'};
    }:undefined,state.mode==='campaign'&&restricted()?(slot,itemId,current)=>{
     return studioCampaignGearCatalog(state.campaign,slot,itemId,current);

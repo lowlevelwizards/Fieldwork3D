@@ -136,14 +136,16 @@ export const loadoutItems=(loadout:EquipmentLoadout)=>
 
 /** Equipment 07: movement load is computed at deployment and when a kit
  * changes, never per simulation frame. No penalty to light configurations. */
+export function mobilityForBurden(kg:number,bulk:number):number{
+ return Math.max(.72,Math.min(1,1-Math.max(0,kg-10)*.012-Math.min(.05,Math.max(0,bulk-16)*.005)));
+}
 export function loadMovementScale(loadout:EquipmentLoadout,
  config?:WeaponConfiguration):number{
  const kg=totalEquipmentMass(loadout,config);
  // Only extra bulk beyond a standard kit contributes; keep the existing
  // mobility floor and avoid a separate sprint/stamina or collision rule.
  const bulk=loadoutItems(loadout).reduce((sum,item)=>sum+item.bulk,0)-(loadout.slots.tactical==='tactical-smoke'?1:0)+shieldBulk(loadout.shield)+(loadout.nightVision&&loadout.slots.utility!=='utility-nvg'?1:0);
- const extraBulk=Math.max(0,bulk-16);
- return Math.max(.72,Math.min(1,1-Math.max(0,kg-10)*.012-Math.min(.05,extraBulk*.005)));
+ return mobilityForBurden(kg,bulk);
 }
 export function loadMobilityDescription(loadout:EquipmentLoadout,
  config?:WeaponConfiguration):string{

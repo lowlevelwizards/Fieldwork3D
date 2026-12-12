@@ -1,9 +1,9 @@
-import {assessCareerFunding,validFundingReceipt,careerWeaponPrice,type FundingReceipt} from './dispatch-career-economy.ts';
-import {advanceAuthorizations,initialAuthorizations,validAuthorizationState,validAuthorizationReceipt,authorizedChapter,type AuthorizationState,type AuthorizationReceipt} from './dispatch-career-authorizations.ts';
+import {assessCareerFunding,validFundingReceipt,careerWeaponPrice,campaignShieldPrices,type FundingReceipt} from './dispatch-career-economy.ts';
+import {advanceAuthorizations,migrateAuthorizations,validAuthorizationState,validAuthorizationReceipt,authorizedChapter,type AuthorizationState,type AuthorizationReceipt} from './dispatch-career-authorizations.ts';
 import {assessDispatchConduct,validConductEvidence,validConductReceipt,type ConductEvidence,type ConductReceipt} from './dispatch-operational-assessment.ts';
 import {CAREER_CASE_BANDS,careerCaseBandForSuccess} from './dispatch-career-case-band.ts';
 import {careerOfferBand,shapeIndependentCareerOffer,withCareerCaseBand} from './dispatch-career-case-policy.ts';
-import {careerEquipmentAllowed,careerFieldAllowed,validCareerEquipmentInventory} from './dispatch-career-equipment.ts';
+import {careerEquipmentAllowed,careerFieldAllowed,careerUnlockThreshold,validCareerEquipmentInventory} from './dispatch-career-equipment.ts';
 import {applyCareerMilestoneGrants,validCareerGrantReceipt,type CareerGrant} from './dispatch-career-grants.ts';
 import {contextualResponseWindow,validResponseSchedule,validResponseCalendar,responseIsActionable,responseIsQueued,reconcileDispatchCaseBoard,expireDispatchResponses,type ResponseCalendarEvent} from './dispatch-response-calendar.ts';
 import {canDeployPersonnel,validPersonnelAftercare,updatedAftercare,advancePersonnelRecovery,dutyTransitionEvents,followUpAvailable,rosterCapacity,campaignDeploymentCapacity,progressionRecruitCost,type PersonnelAftercare} from './campaign-personnel-readiness.ts';
@@ -651,8 +651,8 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
  // Dispatch service settlement is pure and opt-in. Unreviewed historical
  // evidence never becomes a fictitious clean-force finding.
  const conduct=c.rules?.template==='dispatch'?assessDispatchConduct(r,contract):null;
- const authorizationBase=c.dispatchCareerProfile?(c.dispatchAuthorizations??(conduct?initialAuthorizations(c.dispatchDepartment?.successful??0):undefined)):undefined;
- const funding=authorizationBase?assessCareerFunding(c,contract,conduct):null;
+ const authorizationBase=c.dispatchCareerProfile?(c.dispatchAuthorizations??(conduct?migrateAuthorizations(c.dispatchDepartment?.successful??0,(kind,id)=>{const threshold=careerUnlockThreshold(kind,id);return threshold!==null&&threshold<=(c.dispatchDepartment?.successful??0);}):undefined)):undefined;
+ const funding=c.dispatchAuthorizations?assessCareerFunding(c,contract,conduct):null;
  const departmentCycle=c.rules?.template==='dispatch'?
   (funding?advanceDispatchDepartment(c.dispatchDepartment,r,conduct?.requestedDelta,funding.conductSupport):c.dispatchCareerProfile&&conduct?advanceDispatchDepartment(c.dispatchDepartment,r,conduct.requestedDelta):advanceDispatchDepartment(c.dispatchDepartment,r)):null;
 
@@ -1279,7 +1279,7 @@ export function equipCampaignShield(c:CampaignState,id:string,model:ShieldModel|
  if(c.activeContractId||model&&!careerEquipmentAllowed(c,'shield','shield'))return c;
  const o=c.operators.find(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired');
  if(!o||(o.loadout.shield?.model??null)===model)return c;
- const exchange=quoteShieldExchange(o.loadout.shield,model,c.inventory.shields??[]);
+ const exchange=quoteShieldExchange(o.loadout.shield,model,c.inventory.shields??[],campaignShieldPrices(c));
  if(!exchange||!canSpend(c,exchange.cost))return c;
  const kit={...o.loadout};if(exchange.issue)kit.shield=exchange.issue;else delete kit.shield;
  const q=carryMode==='unified'?quoteUnifiedPreparation({...o,loadout:kit},{kind:'refit'}):undefined;
@@ -1703,7 +1703,7 @@ export function canApplyCampaignKitRecipe(c:CampaignState,id:string,preset:Equip
   if(Object.entries(proposed.slots).some(([slot,item])=>!mayChooseCampaignContent(c,'equipment',item,slot as LoadoutSlot))||Object.values(preset.weaponConfiguration.slots).some(part=>!careerEquipmentAllowed(c,'attachment',part))||((preset.shieldIntent??proposed.shield?.model)&&!careerEquipmentAllowed(c,'shield','shield'))||(proposed.nightVision&&!careerEquipmentAllowed(c,'night-vision',proposed.nightVision)))return false;
  }
  if(preset.shieldIntent!==undefined||preset.kit.shield!==undefined){
-  const exchange=quoteShieldExchange(member.loadout.shield,preset.shieldIntent!==undefined?preset.shieldIntent:proposed.shield?.model??null,c.inventory.shields??[]);
+  const exchange=quoteShieldExchange(member.loadout.shield,preset.shieldIntent!==undefined?preset.shieldIntent:proposed.shield?.model??null,c.inventory.shields??[],campaignShieldPrices(c));
   if(!exchange||!canSpend(c,exchange.cost))return false;
  }
  const incoming=proposed.fieldInventory??initialFieldInventory(proposed);
@@ -1762,7 +1762,7 @@ export function applyCampaignKitRecipe(c:CampaignState,id:string,preset:Equipmen
  const swapped=matching?c:spare?equipCampaignCatalogWeapon(c,id,spare.id):c;
  if(swapped===c&&!matching)return c;
  const issueModel=preset.shieldIntent!==undefined?preset.shieldIntent:preset.kit.shield?.model??member.loadout.shield?.model??null;
- const exchange=quoteShieldExchange(member.loadout.shield,issueModel,swapped.inventory.shields??[]);
+ const exchange=quoteShieldExchange(member.loadout.shield,issueModel,swapped.inventory.shields??[],campaignShieldPrices(c));
  if(!exchange||!canSpend(swapped,exchange.cost))return c;
  let targetKit:EquipmentLoadout={...readEquipmentLoadout(preset.kit,preset.weapon,member.id,carryMode),secondary:member.loadout.secondary};
  if(exchange.issue)targetKit.shield=exchange.issue;else delete targetKit.shield;

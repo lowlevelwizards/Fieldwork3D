@@ -29,7 +29,7 @@ export function observerLightVisibilityGain(level:number,activeNvg:boolean|Night
  const model=activeNvg==='dual-tube'?'dual-tube':'monocular';
  // Pure game balance: stronger recognition in the dark, no extra
  // geometric sight or range. Bright scenes retain a mild optical cost.
- const darkGain=model==='dual-tube'?.78:.66;
+ const darkGain=model==='dual-tube'?.84:.64;
  const brightPenalty=model==='dual-tube'?.08:.14;
  const bright=Number.isFinite(level)?Math.max(0,Math.min(1,(level-FULL_LIGHT_LEVEL)/(1-FULL_LIGHT_LEVEL))):0;
  return Math.max(.3,Math.min(1,base+(1-base)*darkGain-bright*brightPenalty));
@@ -42,7 +42,7 @@ export function roomAwarePerception(illumination:number,optic:boolean|NightVisio
  const level=Number.isFinite(illumination)?Math.max(0,Math.min(1,illumination)):0;
  const low=Math.min(1,level/FULL_LIGHT_LEVEL);
  const available=Math.min(1,level/NVG_SIGNAL_LEVEL);
- const assisted=optic?(optic==='dual-tube'?.78:.64)*available:0;
+ const assisted=optic?(optic==='dual-tube'?.84:.62)*available:0;
  const quality=low+(1-low)*assisted;
  const gain=(.12+.88*quality)/(1+Math.max(0,distance)/340*(1-quality)*2.5);
  const recognition=.40+.60*quality;

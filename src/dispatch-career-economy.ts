@@ -5,14 +5,15 @@ import type {CampaignState,Contract} from './campaign-state.ts';
 import type {ConductReceipt} from './dispatch-operational-assessment.ts';
 export const CAREER_STARTING_FUNDS=150;
 export const CAREER_GEAR_PRICES:Readonly<Record<string,number>>={
- 'head-bump':50,'head-helmet':180,'armor-soft':125,'armor-carrier':420,'rig-light':75,'rig-full':140,'belt-light':20,'belt-standard':35,'belt-battle':85,'belt-padded':100,
+ 'head-bump':0,'head-helmet':180,'armor-soft':125,'armor-carrier':420,'rig-light':75,'rig-full':140,'belt-light':20,'belt-standard':35,'belt-battle':85,'belt-padded':100,
  'medical-basic':25,'medical-trauma':130,'utility-light':35,'utility-ir':180,'utility-camera':250,'utility-breach':160,'utility-pry':90,'utility-cutter':110,'utility-wedge':25,'utility-radio':0,
- 'nvg:monocular':625,'nvg:dual-tube':1250
+ 'backpack-hydration':0,'nvg:monocular':625,'nvg:dual-tube':1250
 };
 export const CAREER_WEAPON_PRICES={carbine:480,smg:350,rifle:520,shotgun:330} as const;
 export const CAREER_SUPPLY_PRICES:Readonly<Record<string,number>>={ammo:55,medical:70,flash:80,wedges:70,smoke:80,frag:95,'door-charge':100,'chem-light':35};
 export const CAREER_SHIELD_PRICES={compact:450,heavy:600} as const;
 export const CAREER_RECRUIT_PRICE=500;
+export const campaignShieldPrices=(c:CampaignState)=>c.dispatchAuthorizations?CAREER_SHIELD_PRICES:undefined;
 export type FundingReceipt=Readonly<{version:1;allocation:number;conductSupport:number;overhead:number;net:number}>;
 export function incidentAllocation(k:Contract){const band=k.dispatchCase?.careerBand??Math.max(0,k.risk-1);return [110,130,155,185,220][band]??110;}
 export function fundedCareer(c:Pick<CampaignState,'dispatchAuthorizations'>){return !!c.dispatchAuthorizations;}

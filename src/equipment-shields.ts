@@ -33,7 +33,7 @@ export function readShieldStock(raw:unknown):ShieldIssue[]{
   const issue=readShieldIssue(x);return issue?[issue]:[];
  }):[];
 }
-export function quoteShieldExchange(previous:ShieldIssue|undefined,requested:ShieldModel|null,stock:readonly ShieldIssue[]){
+export function quoteShieldExchange(previous:ShieldIssue|undefined,requested:ShieldModel|null,stock:readonly ShieldIssue[],prices:Readonly<Record<ShieldModel,number>>=SHIELD_GAME_PRICE){
  if(requested!==null&&!validShieldModel(requested))return null;
  if((previous?.model??null)===requested)return {issue:previous,stock:[...stock],cost:0};
  const available=readShieldStock(stock);
@@ -42,7 +42,7 @@ export function quoteShieldExchange(previous:ShieldIssue|undefined,requested:Shi
   const ready=available.findIndex(x=>x.model===requested&&x.condition>0);
   const index=ready>=0?ready:available.findIndex(x=>x.model===requested);
   if(index>=0)issue=available.splice(index,1)[0];
-  else {issue=newShieldIssue(requested);cost=SHIELD_GAME_PRICE[requested];}
+  else {issue=newShieldIssue(requested);cost=prices[requested];}
  }
  if(previous){
   if(available.length>=SHIELD_STOCK_LIMIT)return null;
