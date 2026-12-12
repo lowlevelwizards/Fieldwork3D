@@ -1,7 +1,8 @@
 import {issuedPrimarySettlement} from './breach-grounded-primary.ts';
 import {allowsCapturedPrimaryStock,captureRecoveredPrimaries} from './equipment-recovered-primary-stock.ts';
 import {calendarProjection,deferResponse,recallResponse,transferResponse,reopenResponse,responseTiming} from './dispatch-response-calendar.ts';
-import {enableCampaignGearEconomy,buyCampaignGearStock} from './campaign-gear-economy.ts';
+import {campaignActionFeedback} from './campaign-action-feedback.ts';
+import {enableCampaignGearEconomy,buyCampaignGearStock,gearName} from './campaign-gear-economy.ts';
 import {readinessFromDisclosedEnvironment} from './equipment-readiness.ts';
 /** Stage 10b: Campaign screen and transitions; authoritative state stays in host.
  * All Campaign actions continue using campaign-state and campaign-persistence.
@@ -307,7 +308,7 @@ async function applyPaidGearAction(change:(current:CampaignState)=>CampaignState
  const cost=Math.max(0,before.funds-next.funds);
  if(cost&&before.equipmentEconomy&&!await confirmFieldworkAction({title:stockPurchase?'Confirm stock purchase':'Confirm equipment acquisition',message:cost+(stockPurchase?' CR · Added to HQ inventory.':' CR · Owned equipment will be retained in HQ when returned.'),confirmLabel:stockPurchase?'PURCHASE':'BUY & EQUIP'}))return;
  if(model.campaign!==before)return;
- applyVisibleCampaignAction(()=>next,message+(cost?' · '+cost+' CR':''));
+ applyVisibleCampaignAction(()=>next,message);
 }
 function applyVisibleCampaignAction(change:(current:CampaignState)=>CampaignState,message:string){
  const before=model.campaign;
@@ -317,7 +318,7 @@ function applyVisibleCampaignAction(change:(current:CampaignState)=>CampaignStat
  model.campaign=after;
  const saved=config.saveCampaign();
  showCampaignHome();
- if(saved)showFieldworkActionFeedback(message);
+ if(saved)showFieldworkActionFeedback(campaignActionFeedback(before,after,message));
  else void showFieldworkNotice('Save unavailable',
   'The change is not yet saved. Export your campaign before leaving this session.');
 }
@@ -450,17 +451,17 @@ const campaignScreen=new CampaignScreen({
   'Mission reconnaissance upgraded'),
  researchThreat:id=>applyVisibleCampaignAction(c=>researchContractThreat(c,id),
   'Threat assessment upgraded'),
- buyAmmo:()=>applyVisibleCampaignAction(purchaseAmmo,'60 rounds added to supplies'),
- buyMedical:()=>applyVisibleCampaignAction(purchaseMedical,'Medical kit added to supplies'),
- buyFlash:()=>applyVisibleCampaignAction(purchaseFlash,'2 flashbangs added to supplies'),
+ buyAmmo:()=>applyVisibleCampaignAction(purchaseAmmo,'Ammunition replenished'),
+ buyMedical:()=>applyVisibleCampaignAction(purchaseMedical,'Medical reserves replenished'),
+ buyFlash:()=>applyVisibleCampaignAction(purchaseFlash,'Diversion supplies replenished'),
  buyWedges:()=>applyVisibleCampaignAction(c=>purchaseFieldStock(c,'wedges'),
-  '4 door wedges added to HQ supplies'),
+  'Door wedges acquired'),
  buySmoke:()=>applyVisibleCampaignAction(c=>purchaseUtilityStock(c,'smoke'),'Smoke utility stock added'),
  buyFrag:()=>applyVisibleCampaignAction(c=>purchaseUtilityStock(c,'frag'),'Frag utility stock added'),
  buyCharge:()=>applyVisibleCampaignAction(c=>purchaseUtilityStock(c,'door-charge'),'Door utility stock added'),
  buyMarker:()=>applyVisibleCampaignAction(c=>purchaseUtilityStock(c,'chem-light'),'Chemlight stock added'),
  buyCuffs:()=>applyVisibleCampaignAction(c=>purchaseFieldStock(c,'cuffs'),
-  '6 flex cuff pairs added to HQ supplies'),
+  'Restraint supplies acquired'),
  resupply:(id)=>applyVisibleCampaignAction(c=>resupplyOperator(c,id,config.carryMode),
   'Operator ammunition replenished'),
  resupplyMedical:(id)=>applyVisibleCampaignAction(c=>resupplyMedicalOperator(c,id),
@@ -504,10 +505,10 @@ const campaignScreen=new CampaignScreen({
  recruit:(choice=0)=>applyVisibleCampaignAction(c=>hireRecruit(c,choice),'New operator joined the roster'),
  recruitAndAssign:(choice=0)=>applyVisibleCampaignAction(c=>recruitAndAssignDeploymentMember(c,choice),'New operator recruited and assigned to deployment'),
  assignSlot:(slot,id)=>applyVisibleCampaignAction(
-  c=>assignOperatorToSlot(c,slot,id),'Deployment squad updated'),
+  c=>assignOperatorToSlot(c,slot,id),'Assigned to slot '+(slot+1)),
  removeDeploymentMember:id=>applyVisibleCampaignAction(c=>removeDeploymentMember(c,id),'Operator returned to reserve'),
  enableGearEconomy:()=>applyVisibleCampaignAction(enableCampaignGearEconomy,'Equipment ownership enabled · current issue retained'),
- buyGearStock:id=>applyPaidGearAction(c=>buyCampaignGearStock(c,id),'Equipment added to HQ stock',true),
+ buyGearStock:id=>applyPaidGearAction(c=>buyCampaignGearStock(c,id),gearName(id)+' added to HQ stock',true),
  buyCatalogWeapon:(presetId)=>applyVisibleCampaignAction(
   c=>buyCatalogWeapon(c,presetId),(familyPreset(presetId)?.name??'Weapon')+' added to armory'),
  purchaseEquipCatalogWeapon:(id,presetId)=>applyVisibleCampaignAction(c=>purchaseAndEquipCatalogWeapon(c,id,presetId),'Weapon purchased and issued · refill ammunition'),

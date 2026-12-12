@@ -5,7 +5,7 @@ import {careerEquipmentAllowed,careerEquipmentAuthorization} from './dispatch-ca
  * An absent ledger is a historical save; migration never charges for issued gear. */
 import type {CampaignState} from './campaign-state.ts';
 import {initialArmorIntegrity} from './equipment-armor.ts';
-import {EQUIPMENT_CATALOG} from './equipment-catalog.ts';
+import {EQUIPMENT_CATALOG,isAppearanceEquipment} from './equipment-catalog.ts';
 import {issuedNightVision,type EquipmentLoadout} from './equipment-loadouts.ts';
 import {isGlockAppearanceId,GLOCK_APPEARANCE_REFERENCES} from './weapons/geometry/glock-family-silhouettes.ts';
 import {effectiveDispatchSetup} from './dispatch-campaign-setup.ts';
@@ -105,10 +105,10 @@ export function settleGearExchange(before:CampaignState,after:CampaignState,oper
  if(after.funds<cost)return before;
  return {...after,funds:after.funds-cost,operators:after.operators.map(o=>o.id===operatorId?{...o,armorCondition:condition}:o),equipmentEconomy:{...ledger,stock,protection,spent:ledger.spent+cost}};
 }
-export function gearChangeHint(c:CampaignState,next:CampaignState):string{
+export function gearChangeHint(c:CampaignState,next:CampaignState,itemId?:string):string{
  if(!c.equipmentEconomy||c===next)return '';
  const price=Math.max(0,c.funds-next.funds);
- return price?'BUY & EQUIP · '+price+' CR · ':'HQ ISSUE · ';
+ return price?'Buy & equip · '+price+' CR · ':itemId?.endsWith('-none')?'Unequip · ':itemId&&isAppearanceEquipment(itemId)?'Apply · ':'Issue · ';
 }
 
 export function grantCampaignGearStock(c:CampaignState,id:string):CampaignState{

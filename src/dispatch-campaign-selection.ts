@@ -43,7 +43,7 @@ export function quoteCatalogDisposition(catalog:CatalogDisposition,current:boole
  if(current)return {state:'equipped',reason:catalog.state==='retained'?catalog.reason:'Equipped'};
  if(catalog.state!=='available')return catalog;
  const q=quote();
- return q.ok?q.cost?{state:'purchase',cost:q.cost,reason:'Buy & equip · '+q.cost+' CR'}:catalog:
+ return q.ok?q.cost?{state:'purchase',cost:q.cost,reason:'Buy & equip · '+q.cost+' CR'}:q.reason?{...catalog,reason:q.reason}:catalog:
   {state:/insufficient funds/i.test(q.reason??'')?'funds':'unavailable',reason:q.reason??'Stock or physical fit unavailable'};
 }
 export const catalogVisible=(d:CatalogDisposition)=>d.state!=='excluded';

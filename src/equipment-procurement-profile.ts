@@ -1,7 +1,7 @@
 /** D/E: game-facing procurement data derived from existing simulation owners.
  * Never adds a parallel stat table or claims real-world equipment performance.
  * Catalog profiles are immutable, lazy and memoized by item identity. */
-import {EQUIPMENT_CATALOG} from './equipment-catalog.ts';
+import {EQUIPMENT_CATALOG,isAppearanceEquipment} from './equipment-catalog.ts';
 import {initialEquipmentLoadout,setEquipmentChoice,issuedNightVision} from './equipment-loadouts.ts';
 import {armorGameplayProfile} from './equipment-armor.ts';
 import {kitMedicalSupplies,medicalSupplyCount} from './equipment-medical-supplies.ts';
@@ -26,7 +26,7 @@ export function weaponProcurementProfile(config:WeaponConfiguration):Procurement
  const role=GAMEPLAY_WEAPON_ROLES[config.weapon],assembly=resolveWeaponAssembly(config);
  return profile('Family variant',role.label+' · '+role.strength,role.tradeoff,[kg(assembly.massKg),...handlingStatsForConfiguration(config).map(s=>metric(s.id,s.label,s.detail,s.score))]);
 }
-export function isAppearanceEquipment(id:string){return EQUIPMENT_CATALOG[id]?.category==='clothing'||['head-bump','utility-radio','backpack-hydration'].includes(id);}
+export {isAppearanceEquipment} from './equipment-catalog.ts';
 function buildProfile(id:string):ProcurementProfile|null{
  if(id.startsWith('weapon:')){const preset=familyPreset(id.slice(7));return preset?weaponProcurementProfile(issueWeaponPreset(preset.id).weaponConfiguration):null;}
  if(id.startsWith('sidearm:')){const model=id.slice(8);return isGlockAppearanceId(model)?profile('Family variant','Personal service sidearm.','Compact load; no primary-weapon capability.',[kg(SECONDARY_MASS_KG[model]),metric('capacity','Magazine capacity',SECONDARY_CAPACITY[model]+' rounds')]):null;}

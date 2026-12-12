@@ -42,7 +42,7 @@ export function createCareerCases(c:CampaignState,a:CareerCaseActions){
    card.setAttribute('aria-label','Review assignment: '+p.title+' · '+p.location+' · '+p.deadlineLabel);
    const top=node('span','cxr-case-card-top');
    top.append(node('span','cxr-case-timing',p.deadlineLabel),node('span','cxr-case-risk',p.risk));top.lastElementChild?.setAttribute('data-level',String(k.risk));
-   const place=node('span','cxr-case-meta');place.append(campaignNavIcon('site'),node('span','',p.site+' · '+p.location+' · '+p.scale));
+   const place=node('span','cxr-case-meta');place.append(campaignNavIcon('site'),node('span','',p.site.charAt(0).toUpperCase()+p.site.slice(1)+' · '+p.location+' · '+p.scale));
    const bottom=node('span','cxr-case-card-bottom');
    bottom.append(node('strong','',p.objective),node('span','',(p.linked?'Linked · ':'')+p.reward+' CR'+(c.dispatchAuthorizations?' base':'')),node('span','cxr-case-chevron','›'));
    card.append(top,node('strong','cxr-case-title',p.title),place);
@@ -63,19 +63,18 @@ export function createCareerCases(c:CampaignState,a:CareerCaseActions){
   if(!groups.length){body.append(node('p','campaign-note','No revealed links yet. Related responses appear here when campaign evidence or completed objectives reveal them.'));return;}
   appendBatches(body,groups,g=>{
    const chain=node('section','cxr-investigation-chain');
-   chain.append(node('h3','',g.label),node('small','campaign-note',g.nodes.length+' revealed responses'));
+   const title=node('div','cec-investigation-heading');title.append(node('h3','',g.label),node('small','campaign-note',g.nodes.length+' revealed · '+g.nodes.filter(n=>calendar.queued.some(k=>k.id===n.id)).length+' pending'));chain.append(title);
    for(const n of g.nodes){
-    const entry=node('div','cxr-investigation-node');
+    const entry=node('div','cxr-investigation-node cec-graph-node');entry.dataset.caseId=n.id;
     entry.dataset.caseStatus=n.contract.status;entry.dataset.pending=String(calendar.queued.some(k=>k.id===n.id));entry.append(node('strong','',n.title),node('small','campaign-note',n.status+' · '+n.location));
     for(const e of g.edges.filter(e=>e.to===n.id)){
-     const link=node('div','cxr-investigation-edge');
-     link.append(node('strong','','From '+e.source),node('p','campaign-note',e.narrative));
-     if(e.evidence)link.append(node('small','campaign-note','Recovered evidence · '+e.evidence));
+     const link=node('details','cxr-investigation-edge');
+     link.append(node('summary','',(e.evidence?'Evidence · '+e.evidence:'Reported connection')+' · From '+e.source),node('p','campaign-note',e.narrative));
      entry.append(link);
     }
     if(!accepted&&open.some(k=>k.id===n.id))entry.append(button('Review assignment',()=>{route?.close();a.review(n.contract);}));
     const report=c.history.find(r=>r.contractId===n.id);
-    if(report)entry.append(button('View operation record',()=>{route?.close();a.record(report.id);}));
+    if(report)entry.append(button('Operation record ›',()=>{a.record(report.id);},'cec-inline-record'));
     if(n.reopen&&a.reopen)entry.append(button('Reopen planned follow-up',()=>{route?.close();a.reopen?.(n.id);}));
     chain.append(entry);
    }
@@ -85,7 +84,7 @@ export function createCareerCases(c:CampaignState,a:CareerCaseActions){
  root.append(investigations);
  const archive=node('details','cxr-case-archive');archive.dataset.campaignDetail='closed-responses';
  const recorded=new Set(c.history.map(r=>r.contractId));
- const closed=c.contracts.filter(k=>['completed','failed','expired'].includes(k.status)&&!recorded.has(k.id)).sort((a,b)=>b.deadline-a.deadline);
+ const closed=c.contracts.filter(k=>k.status==='expired'&&!recorded.has(k.id)).sort((a,b)=>b.deadline-a.deadline);
  archive.append(node('summary','','Non-field history · '+closed.length));
  const archiveRoute=focusCampaignDetail(archive,'Non-field response history','sheet',body=>{
   if(!closed.length)body.append(node('p','campaign-note','No closed responses.'));

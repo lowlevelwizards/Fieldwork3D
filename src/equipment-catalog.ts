@@ -6,6 +6,7 @@ import type {WeaponId} from './breach-combat.ts';
 
 export type EquipmentSlot='primary'|'secondary'|'head'|'armor'|'rig'|
  'belt'|'backpack'|'top'|'legs'|'hands'|'feet'|'medical'|'tactical'|'utility';
+export const isAppearanceEquipment=(id:string)=>EQUIPMENT_CATALOG[id]?.category==='clothing'||['head-bump','utility-radio','backpack-hydration'].includes(id);
 export type EquipmentCategory='weapon'|'protection'|'load-bearing'|
  'clothing'|'ammunition'|'medical'|'tactical'|'utility'|'accessory'|'personal';
 export type EquipmentDefinition={

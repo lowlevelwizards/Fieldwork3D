@@ -16,7 +16,7 @@ jobs:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
       - run: npm run build
-      - run: node --experimental-strip-types --test tests/assignment-briefing-ux.test.mjs tests/cxr-cases.test.mjs tests/cxr-headquarters.test.mjs tests/cxr-supply.test.mjs tests/cxr-team.test.mjs tests/cxr-career.test.mjs tests/campaign-case-board-cap.test.mjs tests/campaign-equipment-release-d.test.mjs tests/campaign-economy-release-c.test.mjs
+      - run: node --experimental-strip-types --test tests/campaign-experience-feedback.test.mjs tests/assignment-briefing-ux.test.mjs tests/cxr-cases.test.mjs tests/cxr-headquarters.test.mjs tests/cxr-supply.test.mjs tests/cxr-team.test.mjs tests/cxr-career.test.mjs tests/campaign-case-board-cap.test.mjs tests/campaign-equipment-release-d.test.mjs tests/campaign-economy-release-c.test.mjs
   browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
