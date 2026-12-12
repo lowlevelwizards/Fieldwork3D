@@ -6,6 +6,7 @@ import type {CampaignState,Contract} from './campaign-state.ts';
 import {isDispatchPilot} from './dispatch-campaign-eligibility.ts';
 import {campaignIncidentView} from './dispatch-incident-view.ts';
 import {graphCaseCause,graphSituation} from './dispatch-campaign-graph.ts';
+import {recordedOperationTitle} from './briefing/dispatch-continuity.ts';
 import {publicNarrativeFacts} from './briefing/dispatch-narrative.ts';
 
 export type DispatchLinkedOperation=Readonly<{
@@ -71,7 +72,7 @@ export function dispatchCaseDossier(campaign:CampaignState,
   const report=campaign.history.find(row=>row.contractId===parent.id);
   const outcome=report?.outcome??'unrecorded';
   related.push(Object.freeze({
-   contractId:parent.id,title:campaignIncidentView(campaign,parent).title,
+   contractId:parent.id,title:report?recordedOperationTitle(campaign,report):campaignIncidentView(campaign,parent).title,
    outcome,grade:report?.grade??null,day:report?.day??null
   }));
   parentId=parent.followUpOf;
