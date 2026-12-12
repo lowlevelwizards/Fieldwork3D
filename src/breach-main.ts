@@ -1395,7 +1395,7 @@ function reset(next=state.variant,siteSeed?:number,
     risk:encounterRisk,deferScene,restartStart,
     forceContext:campaignEnemyContext(appFlow.mode,campaign),
     campaignPressure:dispatchCase?graphEncounterPressure(appFlow.mode,campaign,siteSeed,!!prebuiltSite):undefined,
-    incidentId:dispatchCase?.incidentId,archetype:dispatchCase?.archetype,hostileLimit:dispatchCase?.hostileLimit,careerBand:dispatchCase?.careerBand,
+    incidentId:dispatchCase?.incidentId,archetype:dispatchCase?.archetype,hostileLimit:dispatchCase?.hostileLimit,careerBand:dispatchCase?.careerBand,environmentPolicy:dispatchCase?.environmentPolicy,
     trainingSquadSize:training?.squadSize,trainingLighting:training?.lighting,
     trainingLightKit:training?.lightKit
   },{

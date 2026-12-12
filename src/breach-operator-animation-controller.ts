@@ -1824,14 +1824,19 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       const normalProfile=handlingProfile(manualSource,p.weapon);
       const natural=elbowCorridor(manualSource,
         sign as -1|1,normalProfile);
-      const elbowGuide=P(natural.x,natural.y,natural.z).lerp(
-        authoredPoint(i===0?'supportElbow':'firingElbow'),manualPhase);
-      // This is the SAME simple 10+10 IK as the workbench. The author's
-      // elbow is a bend POLE, never an independently displaced joint.
-      // No armor re-ranking, no backward-elbow hemisphere guard, no
-      // legacy fallback or second IK pass can override the result.
-      const solved=solveTwoBone(shoulder,wrist,10,10,
-        elbowGuide.sub(shoulder),ARM_LIMITS);
+      const authoredGuide=authoredPoint(i===0?'supportElbow':'firingElbow');
+      const normalGuide=P(natural.x,natural.y,natural.z);
+      // The derived MP5 short-stock endpoint inherits rifle elbow guides.
+      // Keep its actual wrist/stock targets, but use the compact anatomical
+      // bend corridor and a continuous transition for the un-authored SMG.
+      // Explicit authored runtime poses remain owned by their original path.
+      const derivedCompact=manualShort&&p.weapon==='smg'&&
+        (!p.weaponConfiguration?.build||p.weaponConfiguration.build.family==='hk');
+      const pole=derivedCompact&&manualPhase>0&&manualPhase<1?
+        continuousElbowPole(shoulder,wrist,normalGuide,
+          authoredGuide,sign as -1|1,manualPhase):
+        normalGuide.lerp(authoredGuide,manualPhase).sub(shoulder);
+      const solved=solveTwoBone(shoulder,wrist,10,10,pole,ARM_LIMITS);
       r.elbowSpread[i]=Math.max(0,
         sign*(solved.joint.z-shoulder.z));
       arm.bend.copy(solved.bendPlane);

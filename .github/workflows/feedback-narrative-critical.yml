@@ -1,0 +1,32 @@
+name: Feedback narrative foundation critical
+on:
+  pull_request:
+    paths:
+      - 'src/briefing/**'
+      - 'src/dispatch-*'
+      - 'src/campaign-state.ts'
+      - 'src/ui/breach-mission-screens.ts'
+      - 'tests/dispatch-narrative-foundation.test.mjs'
+      - 'tests/dispatch-story-identity.test.mjs'
+      - 'tests/dispatch-response-stakes.test.mjs'
+      - 'tests/dispatch-continuity.test.mjs'
+      - 'src/equipment-operation-environment.ts'
+      - '.github/workflows/feedback-narrative-critical.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: feedback-narrative-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  critical:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: node --experimental-strip-types --test tests/dispatch-narrative-foundation.test.mjs tests/dispatch-d8-incidents.test.mjs tests/dispatch-d14c-briefing-wording-parity.test.mjs tests/briefing-composer.test.mjs tests/dispatch-story-identity.test.mjs tests/dispatch-response-stakes.test.mjs tests/od-e-response-calendar.test.mjs tests/cp-release-d-mission-escalation.test.mjs tests/cxr-cases.test.mjs tests/sight-cost-overlay-p10.test.mjs tests/dispatch-continuity.test.mjs tests/dispatch-d5-0-context.test.mjs tests/dispatch-d5-4-continuity.test.mjs tests/dispatch-d14d-closeout.test.mjs

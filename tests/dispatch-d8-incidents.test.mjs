@@ -31,7 +31,7 @@ test('D8.1: only versioned compatible Dispatch cases can load, old saves remain 
    k.id===job.id?{...k,dispatchCase:bad}:k)};
   assert.equal(readCampaign(JSON.stringify(forged)),null);
  }
- const old={...dispatch,contracts:dispatch.contracts.map(({dispatchCase,...contract})=>contract)};
+ const old={...dispatch,contracts:dispatch.contracts.map(({dispatchCase,narrative,...contract})=>contract)};
  assert.deepEqual(readCampaign(JSON.stringify(old)),old);
  const sandbox=newCampaign(821);
  assert.equal(sandbox.contracts.some(k=>k.dispatchCase),false);
@@ -51,7 +51,9 @@ test('D8.2: authored Dispatch cases are deterministic, compatible, and only assi
   assert.ok(definition.missions.includes(job.kind));
   assert.ok(definition.buildings.includes(job.dispatchCase.archetype));
   assert.equal(assignDispatchCase(job),job,'already authored contract is immutable');
-  assert.equal(campaignIncidentView(a,job).title,definition.name);
+  assert.equal(campaignIncidentView(a,job).title,job.narrative.title);
+  assert.equal(job.narrative.version,2);
+  assert.notEqual(job.narrative.title,definition.name);
   assert.equal(campaignIncidentView(a,job).originalTitle,job.title);
  }
  const legacy=newCampaign(813);
@@ -117,7 +119,7 @@ test('D8.3–D8.5: source bridge honors case identity and preserves restart preb
  assert.match(text('breach-mission-controller.ts'),/strictIncident:!!request\.incidentId/);
  assert.match(text('breach-session-factory.ts'),/archetype:encounterContext\.archetype/);
  assert.match(text('breach-mission-controller.ts'),/prebuiltSite:siteForMissionRestart\(start\)/);
- assert.match(text('campaign-ui.ts'),/PROPERTY TYPE/);
+ assert.match(text('ui/campaign/cases-summary.ts'),/dispatchCase\?\.archetype/);
  const base=newDispatchPilotCampaign(818);
  const accepted=acceptContract(base,base.contracts[0].id);
  const job=base.contracts[0];

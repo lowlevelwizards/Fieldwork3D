@@ -1345,7 +1345,13 @@
 .campaign-release-c .cxr-team-roster-member{display:flex;gap:8px;align-items:center;text-align:left;min-height:52px;width:100%;margin:0;padding:4px;border:0;border-bottom:1px solid var(--cx-line);background:transparent}
 .cxr-team-roster-member>.campaign-uxr-slot-avatar{width:48px;height:48px;flex:none}
 .cxr-team-candidate,.cxr-team-record-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--cx-line)}
-.cxr-team-recruitment{display:grid;gap:6px}
+.cxr-team-recruitment{display:grid;gap:6px;min-width:0;align-content:start}
+/* Assignment choices and recruitment are separate layout rows. */
+.campaign-slot-dialog>.campaign-uxr-picker-options{align-content:start;align-items:start;grid-auto-rows:max-content;min-width:0}
+.campaign-slot-dialog .campaign-uxr-picker-options>.cxr-team-recruitment,
+.campaign-slot-dialog .campaign-uxr-picker-options>.campaign-note{grid-column:1/-1;min-width:0}
+.campaign-slot-dialog .campaign-uxr-picker-choice{align-self:start;min-width:0}
+@media(max-width:380px){.cxr-team-candidate{flex-wrap:wrap}.cxr-team-candidate>.cxr-team-copy{flex-basis:100%}.cxr-team-candidate>button{margin-left:auto}}
 .cxr-team-candidate button,.cxr-team-record-row button{flex:none;width:auto;min-height:44px}
 .campaign-release-c .cxr-team-inspector{display:grid;gap:8px;min-width:0;padding:0;margin:0;border:0;background:transparent}
 .cxr-team-identity{display:grid;grid-template-columns:minmax(92px,.85fr) minmax(0,1.15fr);gap:12px;align-items:center;padding:8px;background:var(--fw-panel);border-radius:var(--fw-radius-sm)}
@@ -1510,3 +1516,57 @@
 .campaign-career-return-dialog>footer{background:var(--fw-bg);padding-top:4px}
 .campaign-career-return-dialog>footer>button{width:100%;min-height:44px;margin:0}
 .campaign-cp-unlock .campaign-cp-asset{position:relative;min-width:0;min-height:44px;aspect-ratio:2/1;height:auto;overflow:hidden}
+
+/* Feedback A3: Department Career uses one bounded scroll pane between
+ * the status header and the actual measured navigation row. Do not reserve
+ * a guessed footer height or let a fixed footer overlay the last case. */
+@media(max-width:640px){
+ .campaign-screen:has(>.campaign-release-c.campaign-cx-screen){
+  padding-bottom:env(safe-area-inset-bottom);
+ }
+ .campaign-release-c.campaign-cx-screen{
+  width:100%;min-width:0;min-height:0;
+  grid-template-rows:auto minmax(0,1fr) auto;
+  grid-template-columns:minmax(0,1fr);
+ }
+ .campaign-release-c.campaign-cx-screen>.campaign-cx-status{grid-row:1;min-width:0}
+ .campaign-release-c.campaign-cx-screen>.campaign-grid{
+  grid-row:2;min-width:0;min-height:0;overflow-x:hidden;
+  padding:4px 2px 12px;box-sizing:border-box;
+ }
+ .campaign-release-c.campaign-cx-screen>.campaign-tabs{
+  grid-row:3;position:static;inset:auto;min-width:0;
+  padding:6px 0;overflow:visible;touch-action:manipulation;
+ }
+ .campaign-release-c .cxr-cases>.campaign-catalog-filters{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+ }
+ .campaign-release-c .cxr-cases>.campaign-catalog-filters>button{
+  width:100%;min-height:44px;
+ }
+ .campaign-release-c .cxr-case-card{box-sizing:border-box}
+}
+
+/* Feedback B: recruitment has one route; the picker links to it. */
+.campaign-slot-dialog .cxr-team-recruit-link{grid-column:1/-1;min-height:44px;justify-self:start;white-space:normal}
+.cxr-team-recruit-actions{display:grid;gap:4px;min-width:0;flex:none;max-width:58%}
+.cxr-team-recruit-actions>button{white-space:normal;min-height:44px;overflow-wrap:anywhere}
+@media(max-width:380px){
+ .cxr-team-recruit-actions{max-width:100%;width:100%;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .cxr-team-recruit-actions>button{margin:0;width:100%}
+ .cxr-team-recruit-actions>button:only-child{grid-column:1/-1}
+}
+
+/* D: report hook is real case copy, with no clipped fixed-height card. */
+.cxr-case-story{font:400 13px/1.4 var(--cx-body);color:var(--cx-heading);overflow-wrap:anywhere;min-width:0;white-space:normal}
+
+/* E: urgency and risk remain distinct; full case hook wraps naturally. */
+.cxr-case-overview{display:flex;flex-wrap:wrap;gap:6px 12px;font:600 12px/1.3 var(--cx-label);color:var(--cx-muted);padding:2px 0 5px}
+.cxr-case-card[data-priority=emergency]{border-inline-start:4px solid #db8c7c!important}
+.cxr-case-card[data-priority=urgent]{border-inline-start:4px solid #ceb179!important}
+.cxr-case-card[data-priority=closing]{border-inline-start:4px solid var(--cx-muted)!important}
+.cxr-case-card[data-priority=emergency] .cxr-case-timing{color:#e4a294}
+.cxr-case-card[data-priority=urgent] .cxr-case-timing{color:#e0c38a}
+.cxr-case-card[data-priority=scheduled] .cxr-case-timing{color:var(--cx-muted)}
+.cxr-case-card .cxr-case-card-bottom>strong{color:var(--cx-heading);font-weight:650}
+.cxr-case-card .cxr-case-story{margin:1px 0 4px}

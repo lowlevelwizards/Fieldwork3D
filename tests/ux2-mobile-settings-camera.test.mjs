@@ -60,7 +60,7 @@ test('new Mission tabs explicitly separate future-site changes from camera setti
  assert.match(audit,/locator\('\[data-site-tab="preferences"\]'\)\.click\(\)/);
 });
 
-test('visible Handover is a large centered action above the tactical dock',()=>{
+test('visible scene handover keeps a centered reachable touch target above the tactical dock',()=>{
  const flow=readFileSync(new URL('../src/breach-campaign-flow.ts',import.meta.url),'utf8');
  assert.match(flow,/handover\.id='campaignHandoverButton'/);
  assert.match(flow,/config\.handoverAnchor\.before\(handover\)/);
@@ -69,6 +69,7 @@ test('visible Handover is a large centered action above the tactical dock',()=>{
  assert.match(rule,/order:-1/);
  assert.match(rule,/align-self:center/);
  assert.match(rule,/pointer-events:auto/);
- assert.match(rule,/min-height:52px/);
+ assert.match(rule,/min-height:46px/);
+ assert.match(rule,/width:min\(190px,100%\)/);
  assert.match(css,/#campaignHandoverButton\[hidden\]\{display:none!important\}/);
 });

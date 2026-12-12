@@ -4,7 +4,7 @@
 import {doorCenter,type Pt} from './breach-core.ts';
 
 import {type Session,type TeamActor,team,enemies,isSeen,lastKnown,
- plannedWindowRoute,flashTrajectory} from './breach-game.ts';
+ plannedWindowRoute,plannedFlashTrajectory} from './breach-game.ts';
 import {controlPosition,POWER_CONTROL_REACH} from './equipment-site-power-controls.ts';
 import {visibleElectricalDevices,electricalDeviceState} from './ui/electrical-presentation.ts';
 import {powerContactStandpoint} from './breach-environment-contact.ts';
@@ -207,7 +207,7 @@ export function createBreach2DProjectedOverlays(config:{
         draw.restore();
       }
       if(n.kind==='flash'&&n.aimPoint){
-        const path=flashTrajectory(state,a,n);
+        const path=plannedFlashTrajectory(state,a,n);
         const landing=selectedNow&&draggingNode?draggingNode:n.aimPoint;
         const points=path?.points??[n.p,landing];
         const utilityColor=n.utilityItem==='smoke'?'#a6bdc5':n.utilityItem==='frag'?'#d49b83':'#f0bd77';

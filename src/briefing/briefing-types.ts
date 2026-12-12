@@ -72,6 +72,8 @@ export type OperationDossierV1={
   campaign?:{
     contractId:string;title:string;reference?:string;
     region:string;risk:1|2|3;day:number;
+    /** Retained investigation records only, never live occupant claims. */
+    priorRecordNotes?:string[];
     followUp?:{contractId:string;title:string;outcome:'success'|'failure';recoveredEvidenceSummary?:string};
   };
   contract:{objective:string;condition:string;extraction:string};

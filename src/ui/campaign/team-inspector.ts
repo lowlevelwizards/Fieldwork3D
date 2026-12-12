@@ -11,7 +11,7 @@ import {createPersonnelRecord} from './personnel-record.ts';
 import {operatorPortrait} from './team-assignment.ts';
 
 export type TeamInspectorActions={
- handlers:CampaignHandlers;paint:(scope?:HTMLElement)=>void;openRecord:(id:string)=>void;openLoadout:(id:string)=>void;changeSlot:(slot:number)=>void;
+ handlers:CampaignHandlers;paint:(scope?:HTMLElement)=>void;openRecord:(id:string)=>void;openLoadout:(id:string)=>void;
  sections:Map<string,string>;kitSections:Map<string,string>;
 };
 export function createCareerOperatorInspector(c:CampaignState,p:CampaignOperator,a:TeamInspectorActions){
@@ -62,10 +62,7 @@ export function createCareerOperatorInspector(c:CampaignState,p:CampaignOperator
   const assignment=node('section','campaign-inspector-section');
   assignment.append(node('h3','','Deployment assignment'));
   if(slot>=0){
-   const change=button('Change slot '+(slot+1),()=>a.changeSlot(slot));change.disabled=team.locked;assignment.append(change);
-   if(h.removeDeploymentMember&&c.squadIds.length>1){
-    const remove=button('Remove from team',()=>h.removeDeploymentMember?.(p.id));remove.disabled=team.locked;assignment.append(remove,node('p','campaign-note','Returns to the roster; equipment and service record stay with the operator.'));
-   }
+   assignment.append(node('p','campaign-note','Assigned to field slot '+(slot+1)+'. Use Change on the field team to reassign or return to reserve.'));
   }else{
    const add=button('Add to team',()=>h.assignSlot(c.squadIds.length,p.id));add.disabled=team.locked||condition.duty==='unavailable'||c.squadIds.length>=team.capacity;assignment.append(add);
    if(c.operators.filter(o=>o.status==='available'||o.status==='reserve').length>1){

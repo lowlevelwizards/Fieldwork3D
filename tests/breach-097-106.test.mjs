@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {newSession,team,enemies,cycleWeapon,planFlash,moveFlashTarget,
-  flashTrajectory,undoPlan,toggling,stepSession} from '../src/breach-game.ts';
+  flashTrajectory,plannedFlashTrajectory,undoPlan,toggling,stepSession} from '../src/breach-game.ts';
 import {WEAPONS,injuryOf,injurySpeed,injuryReload,
   woundSeverity,exposure} from '../src/breach-combat.ts';
 import {validateThrow,sampleThrow} from '../src/breach-flash.ts';
@@ -31,6 +31,9 @@ test('097: move flash landing marker without moving launch position',()=>{
   assert.deepEqual(node.p,release);
   assert.notDeepEqual(node.aimPoint,before);
   assert.ok(flashTrajectory(s,a,node).valid);
+  const planned=plannedFlashTrajectory(s,a,node);
+  assert.ok(planned.valid,'accepted order and disclosed overlay must agree');
+  assert.deepEqual(planned.points.at(-1),node.aimPoint);
   assert.ok(undoPlan(s,'rook'));
   assert.deepEqual(a.plan[0].aimPoint,before);
   activateSite(null);

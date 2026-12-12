@@ -5,7 +5,7 @@ import {newDispatchPilotCampaign} from '../src/dispatch-campaign-starter.ts';
 import {DISPATCH_D8_INCIDENT_IDS,dispatchIncidentDefinition,validDispatchCase}
  from '../src/dispatch-case-contract.ts';
 import {dispatchCaseDossier} from '../src/dispatch-case-dossier.ts';
-import {selectAuthoredIncidentWording} from '../src/briefing/incident-wording.ts';
+import {retainDispatchNarrative,publicNarrativeFacts} from '../src/briefing/dispatch-narrative.ts';
 import {newCampaign,readCampaign,acceptContract,resolveOperation}
  from '../src/campaign-state.ts';
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
@@ -23,16 +23,16 @@ test('D14.1 all nineteen authored cases use only validated real mission and site
  for(const id of DISPATCH_D8_INCIDENT_IDS){
   const def=dispatchIncidentDefinition(id);
   assert.ok(def?.buildings?.length&&def.leads.length&&def.contexts.length,id);
-  const contract={...campaign.contracts[0],kind:def.missions[0],
-   dispatchCase:{version:1,incidentId:id,archetype:def.buildings[0]}};
+  const contract=retainDispatchNarrative({...campaign.contracts[0],narrative:undefined,kind:def.missions[0],
+   dispatchCase:{version:1,incidentId:id,archetype:def.buildings[0]}});
   assert.equal(validDispatchCase(contract.dispatchCase,contract.kind),true,id);
   const c={...campaign,contracts:[contract]};
   const dossier=dispatchCaseDossier(c,contract);
   assert.ok(dossier,id);
-  const reported=selectAuthoredIncidentWording(def,contract.seed);
+  const reported=contract.narrative;
   assert.equal(dossier.lead,reported.lead);
   assert.equal(dossier.context,reported.context);
-  assert.equal(dossier.site,def.buildings[0].toUpperCase().replace(/-/g,' '));
+  assert.equal(dossier.site,contract.region+' · '+publicNarrativeFacts(contract).place.label);
   assert.ok(dossier.objective.length>15);
   assert.equal(dossier.related.length,0);
   assert.equal(dossier.relatedLabel,'NEW INCIDENT RECORD');

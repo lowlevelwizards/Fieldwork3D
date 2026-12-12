@@ -42,7 +42,7 @@ export function renderStructuredMissionDetails(input:{
      'SQUAD WITHDRAWN':'MISSION FAILED')+
    ' · '+name.toUpperCase()));
  if(incident)root.append(section('DISPATCH INCIDENT',[
-  ['CALL REFERENCE',incident.reference],['ASSIGNMENT',incident.title],
+  ['ASSIGNMENT',incident.title],
   ['REGION',incident.region],['RISK',String(incident.risk)],
   ['CAMPAIGN DAY',String(incident.day)]
  ]));

@@ -13,6 +13,8 @@ export type DispatchCaseV1=Readonly<{
  hostileLimit?:2;
  /** CP4: saved capability envelope, never recalculated from deployed squad. */
  careerBand?:CareerCaseBand;
+ /** E: new offers opt into the versioned environment policy; older saves stay exact. */
+ environmentPolicy?:2;
 }>;
 
 /** D14.4: nineteen existing authored, building-compatible cases across
@@ -37,7 +39,8 @@ export function validDispatchCase(value:unknown,mission:OperationKind):
  value is DispatchCaseV1{
  if(!value||typeof value!=='object'||Array.isArray(value))return false;
  const c=value as Record<string,unknown>;
- if(Object.keys(c).length!==3+Number(c.hostileLimit!==undefined)+Number(c.careerBand!==undefined)||
+ if(Object.keys(c).length!==3+Number(c.hostileLimit!==undefined)+Number(c.careerBand!==undefined)+Number(c.environmentPolicy!==undefined)||
+    (c.environmentPolicy!==undefined&&c.environmentPolicy!==2)||
     (c.hostileLimit!==undefined&&c.hostileLimit!==2)||
     (c.careerBand!==undefined&&(!validCareerCaseBand(c.careerBand)||(c.careerBand===0?c.hostileLimit!==2:c.hostileLimit!==undefined)))||c.version!==1||
     typeof c.incidentId!=='string'||typeof c.archetype!=='string')return false;

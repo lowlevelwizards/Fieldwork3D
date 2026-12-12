@@ -1,7 +1,7 @@
 /** 2D authored-order route and marker presentation. No movement authority. */
 import {W,H,type Pt} from './breach-core.ts';
 
-import {type Session,type TeamActor,team,flashTrajectory} from './breach-game.ts';
+import {type Session,type TeamActor,team,plannedFlashTrajectory} from './breach-game.ts';
 import type {MissionRecorder} from './breach-replay.ts';
 import type {DisplayRouteCache} from './breach-route-cache.ts';
 import {plannedAimHandle} from './breach-plan.ts';
@@ -234,7 +234,7 @@ function paths(){
         draw.restore();
       }
       if(n.kind==='flash'&&n.aimPoint){
-        const path=flashTrajectory(state,a,n);
+        const path=plannedFlashTrajectory(state,a,n);
         const landing=selectedNow&&draggingNode?draggingNode:n.aimPoint;
         const points=path?.points??[n.p,landing];
         const utilityColor=n.utilityItem==='smoke'?'#a6bdc5':n.utilityItem==='frag'?'#d49b83':'#f3c67e';

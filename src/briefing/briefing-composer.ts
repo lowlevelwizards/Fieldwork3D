@@ -3,11 +3,14 @@ import type {MissionTruth,OperationDossierV1,ReportQuality,NarrativeStyle} from 
 import {selectAuthoredIncidentWording} from './incident-wording.ts';
 import {selectIncident,type IncidentSelection} from './incident-director.ts';
 import {intelligenceClaims} from './intelligence-director.ts';
+import type {DispatchNarrative} from './dispatch-narrative.ts';
 import {validateOperationDossier} from './briefing-validation.ts';
 
 export type DossierOptions=IncidentSelection & {
   quality?:ReportQuality;
   style?:NarrativeStyle;
+  /** Validated contract-stage report, never a private world snapshot. */
+  dispatchNarrative?:DispatchNarrative;
 };
 const adjectives=['GREY','COLD','QUIET','LATE','NARROW','HOLLOW','IRON','DUST','DARK','STILL'];
 const nouns=['WINDOW','SIGNAL','LEDGER','CROSSING','HARBOR','STREET','HORIZON','ECHO','BRIDGE','LINE'];
@@ -57,6 +60,8 @@ export function createOperationDossier(
   const style=opts.style??styles[Math.floor(rand()*styles.length)];
   const title='OPERATION '+adjectives[Math.floor(rand()*adjectives.length)]+' '+
     nouns[Math.floor(rand()*nouns.length)];
+  const identity=opts.dispatchNarrative;
+  const shared=identity&&identity.seed===truth.seed&&identity.kind===truth.missionKind&&identity.building===truth.building&&identity.incidentId===incident.id?identity:undefined;
   const claims=intelligenceClaims(truth,quality);
   const contract={
     objective:truth.objective.objective,
@@ -65,10 +70,10 @@ export function createOperationDossier(
   };
   const draft={
     identity:{seed:truth.seed,missionKind:truth.missionKind,
-      incidentId:incident.id,narrativeSeed,title,entryId:truth.entryId,version:1 as const},
+      incidentId:incident.id,narrativeSeed:shared?.narrativeSeed??narrativeSeed,title:shared?.title??title,entryId:truth.entryId,version:1 as const},
     classification:{building:truth.subtype??LABEL(truth.building),
       siteName:truth.siteName,intelMode:truth.intelMode,reportQuality:quality},
-    incident:{name:incident.name,lead,context,style},
+    incident:{name:incident.name,lead:shared?.lead??lead,context:shared?.context??context,style},
     claims,contract
   };
   const dossier:OperationDossierV1={
