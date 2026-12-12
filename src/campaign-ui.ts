@@ -3184,7 +3184,7 @@ export class CampaignScreen{
    const gallery=this.equipmentWorkspace.mountGallery(id,{
     host:galleryRoot,sources:gallerySources,kit:person.loadout,weaponConfiguration:person.weaponConfiguration,handling:person.skills.handling,
     magazines:person.magazines,payload:memberCarriedPayload(person),locked,
-    renderModel:(slot,itemId)=>this.preview?.renderModelThumbnailAsync(thumbnailTarget(slot,itemId))??null,
+    renderModel:(slot,itemId,valid)=>this.preview?.renderModelThumbnailAsync(thumbnailTarget(slot,itemId),valid)??null,
     onAutoPack:()=>{
      const button=[...physicalEditor.querySelectorAll<HTMLButtonElement>('button')]
       .find(button=>button.textContent?.trim()==='AUTO PACK');
