@@ -20,12 +20,11 @@ export function partitionContextActions(actions:readonly ContextAction[],maxSlot
 
 /** An open person surface owns the entire contextual menu. The fixed
  * operator controls are outside this projection; no command is executed. */
-export function projectPersonActionSurface(actions:readonly ContextAction[],expanded:boolean,otherScope:boolean){
+export function projectPersonActionSurface(actions:readonly ContextAction[],expanded:boolean,otherScope:boolean,focused=false){
  const personActions=otherScope?[]:actions.filter(choice=>!choice.id.startsWith('ctxRelease')&&
-  (/Civilian|Suspect|Capture/.test(choice.id)||choice.id==='ctxTreat'||
-   (choice.id==='ctxSecureFirearm'&&choice.label!=='RETRIEVE PRIMARY')));
+  (/Civilian|Suspect|Capture/.test(choice.id)||choice.id==='ctxTreat'||choice.id.startsWith('ctxTreat:')));
  const personIds=new Set(personActions.map(choice=>choice.id));
- const personExclusive=expanded&&personActions.length>0;
+ const personExclusive=focused||expanded&&personActions.length>0;
  return {personActions,personIds,personExclusive,
   nonPersonActions:personExclusive?[]:actions.filter(choice=>!personIds.has(choice.id))};
 }

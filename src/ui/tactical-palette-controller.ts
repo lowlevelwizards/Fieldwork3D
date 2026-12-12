@@ -86,6 +86,7 @@ export function createTacticalPaletteController(config:{
   iconFor:(id:string,label:string)=>string;
   makeIcon:(id:string)=>SVGSVGElement;
   installHelp:(button:HTMLButtonElement)=>void;
+  onDismissPerson?:()=>void;
   onLayoutChange?:()=>void;
 }){
   const {context}=config;
@@ -195,7 +196,7 @@ export function createTacticalPaletteController(config:{
     const identity=(powerDevice?'electrical:'+powerDevice.id:door?'door:'+door.id:node?'node:'+node.id:
       selectedWatch?'active-watch':'here')+'/'+selected+(personFocusId?'/person:'+personFocusId:'');
     if(treatmentScope!==identity){
-      treatmentScope=identity;treatmentExpanded=!!personFocusId;moreExpanded=false;personExpanded=!!personFocusId;
+      treatmentScope=identity;treatmentExpanded=false;moreExpanded=false;personExpanded=!!personFocusId;
     }
     const patientActions:ContextAction[]=treatmentExpanded&&personExpanded&&
       actions.some(choice=>choice.id==='ctxTreat')?
@@ -207,12 +208,12 @@ export function createTacticalPaletteController(config:{
         title:patient.note
       })):[];
     const {personActions,personIds,personExclusive,nonPersonActions}=
-      projectPersonActionSurface(actions,personExpanded,!!(door||powerDevice||selectedWatch));
-    if(!personActions.length){personExpanded=false;treatmentExpanded=false;}
+      projectPersonActionSurface(actions,personExpanded,!!(door||powerDevice||selectedWatch),!!personFocusId);
+    if(!personActions.length&&!personFocusId){personExpanded=false;treatmentExpanded=false;}
     if(personExclusive)moreExpanded=false;
     const routine:ContextAction[]=personExclusive||selectedWatch||powerDevice||door?[]:(['ctxLook','ctxWatch','ctxWait'] as const).filter(id=>!actions.some(a=>a.id===id)).map(id=>({id,label:id.slice(3).toUpperCase(),group:'primary',title:'Operator orientation or wait order'}));
     const partition=partitionContextActions(nonPersonActions,cssW<=360?4:cssW<700?(personActions.length?4:5):(personActions.length?5:6));
-    const paletteChoices=[...partition.primary,...partition.more,...(personExclusive?personActions:[]),...patientActions,...routine];
+    const paletteChoices=[...partition.primary,...partition.more,...(personExclusive?personActions:[]),...patientActions,...routine,...(personFocusId&&!personActions.length?[{id:'ctxPersonUnavailable',label:'NO ACTION IN REACH',group:'primary' as const,disabled:true,title:'Move closer or choose a different operator'}]:[])];
     const routineIds=new Set(routine.map(a=>a.id));
     const overflowIds=new Set(partition.more.map(choice=>choice.id));
     if(!partition.more.length)moreExpanded=false;
@@ -250,6 +251,7 @@ export function createTacticalPaletteController(config:{
       personGroup.setAttribute('role','group');personGroup.setAttribute('aria-label','Person interactions');
       personToggle.setAttribute('aria-controls',personGroup.id);
       personToggle.addEventListener('click',()=>{if(context.hidden||context.dataset.scopeKey!==identity)return;
+        if(personFocusId){config.onDismissPerson?.();return;}
         personExpanded=!personExpanded;moreExpanded=false;if(!personExpanded)treatmentExpanded=false;
         actionSignature='';paletteWidth=0;paletteHeight=0;lastPlacementKey='';config.onLayoutChange?.();});
       primary.append(personToggle,toggle);
@@ -276,7 +278,7 @@ export function createTacticalPaletteController(config:{
       const custody=visiblePerson&&person?[person.restrained?'RESTRAINED':'',person.orderedDown&&person.state==='compliant'?'COOPERATIVE':'',person.carriedById?'IN TRANSPORT':person.following?'FOLLOWING':person.directedMovement?(person.directedMovement.kind==='evacuate'?'EVACUATING':'APPROACHING'):person.orderedDown?'HOLDING':person.restrained?'':person.state==='compliant'?'COOPERATIVE':person.state.toUpperCase()].filter(Boolean).join(' · '):visibleSubject&&subject?[subject.restrained?'RESTRAINED':subject.surrendered?'SURRENDERED':'',subject.carriedById?'IN TRANSPORT':subject.escortLeaderId?'FOLLOWING':''].filter(Boolean).join(' · '):'';
       const medical=visiblePerson&&person?(person.deathAt!=null?'DECEASED':person.health<=0&&person.medical&&bleedingRate(person.medical)>0?'CRITICAL':person.medical&&bleedingRate(person.medical)>0?'BLEEDING':person.health<=0?'INCAPACITATED':person.injuryStage>0?'WOUNDED':''):
        visibleSubject&&subject?(clinical==='fit'?'':clinical?.toUpperCase()??''):'';
-      const label=visiblePerson||visibleSubject?[(visiblePerson?(person?.rescueTarget?'RESCUE PERSON':'CIVILIAN'):subject?.side==='blue'?subject.name:'SUSPECT'),custody,medical].filter(Boolean).join(' · '):a.name.toUpperCase()+' · '+title+suffix;
+      const label=personFocusId&&!visiblePerson&&!visibleSubject?'PERSON · NO LONGER VISIBLE':visiblePerson||visibleSubject?[(visiblePerson?(person?.rescueTarget?'RESCUE PERSON':'CIVILIAN'):subject?.side==='blue'?subject.name:'SUSPECT'),custody,medical,'VIA '+a.name.toUpperCase()].filter(Boolean).join(' · '):a.name.toUpperCase()+' · '+title+suffix;
       if(heading.textContent!==label)heading.textContent=label;
       heading.title=scope;
     }
@@ -326,7 +328,7 @@ export function createTacticalPaletteController(config:{
         if(choice.pressed===undefined)button.removeAttribute('aria-pressed');
         else button.setAttribute('aria-pressed',String(choice.pressed));
         button.classList.toggle('danger',choice.group==='destructive');
-        const destination=choice.id.startsWith('ctxTreat:')?buckets.medical:
+        const destination=choice.id.startsWith('ctxTreat:')&&!personFocusId?buckets.medical:
           personIds.has(choice.id)?buckets.person:routineIds.has(choice.id)?buckets.routine:overflowIds.has(choice.id)?buckets.more:buckets.primary;
         destination.append(button);
       }
@@ -340,8 +342,8 @@ export function createTacticalPaletteController(config:{
       toggle.setAttribute('aria-label',(moreExpanded?'Hide':'Show')+' '+partition.more.length+' additional actions');
       toggle.textContent=(moreExpanded?'LESS':'MORE')+' · '+partition.more.length;
       const personToggle=buckets.primary.querySelector<HTMLButtonElement>('.context-person-toggle')!;
-      personToggle.hidden=!personActions.length;
-      personToggle.textContent=personExpanded?'PERSON · CLOSE':'PERSON';
+      personToggle.hidden=!personFocusId&&!personActions.length;
+      personToggle.textContent=personFocusId?'CLOSE':personExpanded?'PERSON · CLOSE':'PERSON';
       personToggle.setAttribute('aria-label',personExpanded?'Close person actions':'Person actions');
       personToggle.setAttribute('aria-expanded',String(personExpanded));
       buckets.person.hidden=!personExpanded||!personActions.length;
@@ -365,8 +367,9 @@ export function createTacticalPaletteController(config:{
       motion.hide();tether.hidden=true;context.style.transform='';
       return;
     }
-    const target=powerDevice?.p??(door?doorCenter(door):node?.p??selectedWatch??a.p);
-    const anchor=config.worldToScreen(target,powerDevice?.height??(door?15:node?8:selectedWatch?12:24));
+    const personTarget=personFocusId?state.civilians.find(c=>c.id===personFocusId)??state.operators.find(o=>o.id===personFocusId):undefined;
+    const target=personTarget?.p??powerDevice?.p??(door?doorCenter(door):node?.p??selectedWatch??a.p);
+    const anchor=config.worldToScreen(target,personTarget?(personTarget.health>0?20:4):powerDevice?.height??(door?15:node?8:selectedWatch?12:24));
     const measure=changed||actionsChanged||paletteWidth<=0||paletteHeight<=0;
     if(measure){paletteWidth=context.offsetWidth;paletteHeight=context.offsetHeight;}
     const w=paletteWidth,h=paletteHeight;

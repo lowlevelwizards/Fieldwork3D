@@ -439,6 +439,7 @@ const paletteController=createTacticalPaletteController({
   routePoints:(from,to)=>displayRouteCache.get(from,to,state.intel,true).points,
   iconFor:tacticalIconForState,makeIcon:tacticalIcon,
   installHelp:button=>installTouchCommandHelp(button),
+  onDismissPerson:()=>{personFocusId=null;paletteController.invalidate();refreshTacticalUi();},
   onLayoutChange:()=>updateContext()
 });
 function hideContextPalette():void{paletteController.hide();}
@@ -1001,7 +1002,7 @@ function render(dt=0):void{
   world2D,fog2D,actor2D,route2D,replay2D,projected2D
  }));
  if(!replaying&&!photoMode?.active&&!photoMode?.replayClean){
-  if(personFocusId&&!visibleTacticalPerson(state,personFocusId))personFocusId=null;
+  if(personFocusId&&!visibleTacticalPerson(state,personFocusId)){personFocusId=null;paletteController.invalidate();}
   drawTacticalPersonStatus(draw,state,worldToScreen,viewMode==='plan2d',dpr,personFocusId,selected);
  }
  // A successful actual frame confirms more than the presence of the HUD.
