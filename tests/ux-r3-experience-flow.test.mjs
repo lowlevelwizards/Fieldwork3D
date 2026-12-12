@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {compactExecutionStatus} from '../src/ui/tactical-hud-density.ts';
+import {compactExecutionStatus,visibleCurrentGameStatus} from '../src/ui/tactical-hud-density.ts';
 import {QUICK_LOADOUT_GROUPS,loadoutGroupForSlot} from '../src/ui/quick-loadout-groups.ts';
 import {LOADOUT_SLOTS} from '../src/equipment-catalog.ts';
 
@@ -87,4 +87,17 @@ test('Campaign directly offers the canonical Studio and groups full kit',()=>{
  assert.match(css,/\.campaign-kit-editor \.fw-loadout-group/);
  for(const slot of LOADOUT_SLOTS)assert.ok(QUICK_LOADOUT_GROUPS.some(g=>
   g.id===loadoutGroupForSlot(slot)));
+});
+
+test('WH D current game status is selected, fresh, live and subordinate to active order status',()=>{
+ const value={at:5,label:'CURRENT STATUS'};
+ const base={selected:true,started:true,replaying:false,phase:'running',
+  down:false,seconds:5.1,executionKind:'idle'};
+ assert.equal(visibleCurrentGameStatus(value,base),true);
+ for(const changes of [{selected:false},{started:false},{replaying:true},{down:true},
+  {phase:'won'},{phase:'lost'},{seconds:4},{seconds:5.26},{executionKind:'blocked'},
+  {executionKind:'moving'}]){
+  assert.equal(visibleCurrentGameStatus(value,{...base,...changes}),false);
+ }
+ assert.equal(visibleCurrentGameStatus(undefined,base),false);
 });
