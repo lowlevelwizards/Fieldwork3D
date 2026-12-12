@@ -395,7 +395,12 @@ export class CampaignKitPreview{
   await previous;
   try{
    if(!this.renderer||requestedRevision!==this.thumbnailRevision||!isCurrent())return null;
-   return await this.captureModelThumbnail(target,true);
+   const result=await this.captureModelThumbnail(target,true);
+   // A category/roster consumer may retire while the GPU readback is in
+   // flight without retiring this shared preview. Do not deliver stale
+   // data to it. The reusable valid-key cache and queue still own their
+   // existing lifetimes; the next caller can consume the cached image.
+   return this.renderer&&requestedRevision===this.thumbnailRevision&&isCurrent()?result:null;
   }finally{release();}
  }
  private releaseThumbnailRig():void{
