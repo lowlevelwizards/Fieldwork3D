@@ -60,3 +60,19 @@ Provisional baseline: deployed Release A `d775d8ce84a8c75b9fa0d82596c82ce4130755
 - Reconciliation: old #1286 static-wall indexing is already represented by the current indexed near-wall glide and overlap-release paths; do not wholesale merge its stale implementation.
 
 Completion is gated on actual latest-head results, especially real retail/garage outcomes, lawful locked cancellations and unchanged strict physical gates. This checkpoint is not C0/C1 acceptance and is not deployed.
+
+
+## Rolling C2–C9 candidate / release policy checkpoint
+
+User-approved release criterion: no meaningful deterioration versus the actual current main. The absolute historical D3/A8 and E6 checks are still executed and reported; a historical failure is not automatically a new regression, and a matched comparator does not claim the original movement bug is fixed. No new cancellation, loss of arrival, invalid position, stall, loop, route-search growth or deterministic outcome drift is accepted. Earlier C1 hinge relief was reverted after 1,037 extra searches on fresh22 and no gains. The archived-layout diagnostic remains independent from live production-generated acceptance. B remains unmerged, so final C integration must be compared again after B integration.
+
+- C2: refresh mutable cover buckets and typed visitation storage inside the existing session geometry owner without rebuilding immutable walls. Nested same-domain predicates use isolated marks; active-query refresh falls back to a new index at the session boundary. Focused test compares exact ordered callbacks across revisions, negative cells and boundary points.
+- C3: hoist invariant A* edge costs, search envelope bounds and expanded-cell point creation. Keep source order, heap, route cache, clearance, edge sampling and recovery adoption unchanged. No speculative new route cache; search/expansion count is an independent gate.
+- C4: assemble the ordered live proposal list inside the draft pass rather than filter then copy; preserve stable ID sorting, last-ID draft behavior, first/last references and physical checks. No shared mutable points or revised collision geometry.
+- C5: reuse phase-local friendly/hostile rosters and per-observer ground sight clearance predicate. Keep every fine/micro/far candidate, smoke/door/window/cover check, personal observation and chronological evidence. No new sight throttle.
+- C6: remove intermediate party array and consolidate SYNC readiness counting/first-waiting selection into one ordered pass. Preserve exact actor ID/health rules and no change to NPC cadence, authored instructions or timers.
+- C7: centralize fresh allied safety body collection across suppression, passive watch, stance recovery and standalone shot resolution. Keep live posture and cover height, exact ordered exclusions, full final shot clearance, RNG and impact policy.
+- C8: move the existing exact geometry/personal/live-body/actor-contact sight functions to breach-visual-acquisition and re-export the same functions from breach-game. Outcomes import the direct authority instead of the game facade. This targets the sole remaining runtime SCC found in the actual A census (game, mission-reporting, operation-outcomes). Verify with new census; do not claim removal until measured.
+- C9: added focused route, index, proposal order, party, allied safety and public API identity contracts. New focused build step independent of the inherited strict test step; 17-workload exact hashes and search/expansion non-growth, three physical cohorts and host catalog run against exact current base. No native device claim.
+
+All C2–C8 changes are implementation candidates. Final performance/census/build/paired tests, C0 broader counters/browser CPU, and integration after Release B are still outstanding. Do not declare C fully accepted. The retail and garage movement failures remain tracked inherited defects; no forced arrivals or relaxed physical thresholds.
