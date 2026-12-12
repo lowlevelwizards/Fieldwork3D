@@ -58,6 +58,12 @@ test('S7: actually fired 9mm goes through shared combat resolver, never consumes
  assert.equal(a.magazine,rifle.mag);
  assert.equal(a.reserve,rifle.res);
  assert.equal(a.insertedMagazineId,rifle.serial);
+ const evidence=shots[0].ignitionEvidence;
+ assert.ok(evidence,'committed production shot has historical evidence');
+ assert.equal(evidence.loadedBefore,kit.loadedRounds);
+ assert.equal(evidence.loadedAfter,a.equipment.secondary.loadedRounds);
+ assert.equal(evidence.physicalId,'mission:'+a.id+':secondary');
+ assert.ok(Object.isFrozen(evidence));
  assert.ok(s.casings.some(c=>c.secondaryWeapon==='glock-g19x'));
 });
 test('S7: teammate occupying exact outgoing pistol corridor vetoes any shot and round loss',()=>{
@@ -107,4 +113,34 @@ test('ERR: defensive and hold policies do not draw on quiet contacts; surrendere
   assert.equal(x.a.secondarySwitch.active,'holstered',policy);
   assert.equal(x.s.shots.some(shot=>shot.shooterId===x.a.id),false,policy);
  }
+});
+
+import {ReplayBallisticsRecorder} from '../src/breach-replay-ballistics.ts';
+test('WH6 production firing fixture produces repeatable replay evidence',()=>{
+ const capture=()=>{
+  const x=fixture();
+  attempt(x);
+  const recorder=new ReplayBallisticsRecorder();recorder.capture(x.s);
+  assert.ok(recorder.shots.length>0);
+  const shot=recorder.shots[0],evidence=shot.ignitionEvidence;
+  assert.ok(evidence);
+  assert.equal(evidence.loadedBefore-evidence.loadedAfter,1);
+  assert.notEqual(evidence,x.s.shots[0].ignitionEvidence);
+  assert.ok(Object.isFrozen(evidence));
+  const prior=JSON.stringify(evidence);
+  x.a.magazine=0;x.a.posture='crouch';x.a.injuryStage=2;
+  recorder.capture(x.s);
+  assert.equal(JSON.stringify(recorder.shots[0].ignitionEvidence),prior);
+  return recorder.shots;
+ };
+ assert.deepEqual(capture(),capture());
+});
+test('WH6 unavailable grounded primary never creates committed shot evidence',()=>{
+ const x=fixture(),{s,a}=x;
+ a.secondarySwitch=initialSecondarySwitch();
+ a.groundedPrimaryId=101;
+ const loaded=a.magazine;
+ attempt(x,60);
+ assert.equal(s.shots.length,0);
+ assert.equal(a.magazine,loaded);
 });
