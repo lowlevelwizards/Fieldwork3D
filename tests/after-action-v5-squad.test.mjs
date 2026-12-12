@@ -71,3 +71,23 @@ test('WH E report index preserves shared attribution, chronology, and legacy abs
  const legacy={...rec,events:[{id:1,t:1,kind:'door',actor:'rook'}]};
  assert.equal(buildAfterActionReport(legacy).operators.find(a=>a.id==='rook').doorsOpened,null);
 });
+
+test('WH E extracted actor recovery uses last recorded state only with explicit extraction',()=>{
+ const actors=['rook','moss','ash','lark'].map(id=>({id,name:id.toUpperCase(),side:'blue'}));
+ const rec={duration:12,completeness:{complete:true},manifest:{actors},
+  frames:[{actors:[{id:'rook',health:4,injuryStage:0},{id:'moss',health:4,injuryStage:0},
+   {id:'ash',health:4,injuryStage:0},{id:'lark',health:4,injuryStage:0}]},
+   {actors:[{id:'rook',health:2,injuryStage:2},{id:'moss',health:3,injuryStage:1}]},
+   {actors:[{id:'moss',health:2,injuryStage:2}]},
+   {actors:[{id:'lark',health:4,injuryStage:0}]}],
+  ballistics:{shots:[]},events:[
+   {id:1,t:3,kind:'objective',actor:'rook',meta:{action:'individual-extraction'}},
+   {id:2,t:4,kind:'objective',actor:'rook',meta:{action:'individual-extraction'}},
+   {id:3,t:5,kind:'objective',meta:{action:'individual-extraction',contributorId:'moss'}}]};
+ const out=buildAfterActionReport(rec);
+ const byId=new Map(out.operators.map(a=>[a.id,a.status]));
+ assert.equal(byId.get('rook'),'heavy');
+ assert.equal(byId.get('moss'),'heavy');
+ assert.equal(byId.get('ash'),'unknown');
+ assert.equal(byId.get('lark'),'active');
+});
