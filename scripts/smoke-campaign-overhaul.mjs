@@ -66,7 +66,7 @@ try{
    await page.locator('#campaign-tab-chronicle').click();assert.equal(await page.locator('.cxr-career [role=tab]:visible').count(),2);
    await page.locator('#campaign-tab-logistics').click();
    await page.locator('details[data-campaign-detail="weapon-procurement"] > summary').click();
-   const armory=page.locator('details[data-campaign-detail="weapon-procurement"] dialog');await armory.waitFor();
+   const armory=page.locator('details[data-campaign-detail="weapon-procurement"] > dialog');await armory.waitFor();
    const catalog=armory.getByRole('region',{name:'Equipment catalog'});
    await catalog.getByRole('button',{name:'Upcoming',exact:true}).click();
    await catalog.getByRole('searchbox',{name:'Search armory'}).fill('Plate Carrier');

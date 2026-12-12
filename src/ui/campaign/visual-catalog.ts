@@ -50,7 +50,7 @@ export function createCampaignVisualCatalog(items:readonly CampaignCatalogItem[]
   detail.replaceChildren();detail.hidden=!item;if(!item)return;
   const heading=node('div','campaign-catalog-detail-heading');heading.append(node('h3','',item.name),node('strong','',item.price));
   const ownership=node('p','campaign-note',item.stock+' in reserve · '+item.issued+' issued');
-  detail.append(heading,ownership);if(!item.enabled)detail.append(node('p','campaign-note',item.reason));
+  detail.append(heading,ownership);if(item.asset){const preview=node('div','campaign-catalog-preview cec-detail-preview');preview.dataset.campaignAsset=item.asset;preview.setAttribute('aria-hidden','true');detail.append(preview);}if(!item.enabled)detail.append(node('p','campaign-note',item.reason));
   const profile=item.profile?.();if(profile){
    detail.append(node('small','campaign-note',profile.classification.toUpperCase()),node('p','',profile.purpose),node('p','campaign-note','Tradeoff · '+profile.tradeoff));
    let prior:ProcurementProfile|null=null;
@@ -84,7 +84,7 @@ export function createCampaignVisualCatalog(items:readonly CampaignCatalogItem[]
    const choose=button('',()=>{
     state.selected=item.id;
     for(const b of cards.querySelectorAll<HTMLButtonElement>('.campaign-catalog-select'))b.setAttribute('aria-pressed',String(b.dataset.catalogId===item.id));
-    selectDetail(item);if(!sheet.open)sheet.showModal();
+    selectDetail(item);if(!sheet.open)sheet.showModal();actions.paint();
    },'campaign-catalog-select');
    choose.dataset.catalogId=item.id;
    choose.append(...Array.from(tile.children),node('span','campaign-catalog-price',item.price));
