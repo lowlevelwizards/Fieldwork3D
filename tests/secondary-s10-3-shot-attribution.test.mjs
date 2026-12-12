@@ -34,3 +34,27 @@ test('S10.3: replay inspector, soundtrack and caliber derive weapon from the fir
  assert.equal(sounds.events[0].secondaryWeapon,'glock-g19x');
  assert.equal(sounds.events[0].suppressed,false);
 });
+
+
+test('WH6 recorded shot attribution does not follow a subsequent equipment change',()=>{
+ const s=newSession(),a=team(s)[0];
+ const evidence={primaryPlatform:'carbine',physicalId:'mission:test:primary',
+  receiver:'historical-receiver',family:'historical-family',suppressed:false,
+  posture:'stand',moving:false,velocity:0,turning:0,stability:.8,
+  suppression:0,injuryStage:0,recoil:0,range:100,loadedBefore:8,loadedAfter:7};
+ s.shots.push({id:1001,shooterId:a.id,targetId:null,weapon:'carbine',
+  start:{x:100,y:120},end:{x:180,y:120},age:0,firedAt:4.5,
+  hit:false,side:'blue',healthBefore:4,healthAfter:4,down:false,
+  ignitionEvidence:evidence});
+ a.weapon='shotgun';
+ a.primaryFirearmId='replacement';
+ const recorder=new ReplayBallisticsRecorder();recorder.capture(s);
+ const shot=recorder.shots[0];
+ assert.equal(shot.weaponAtFire,'carbine');
+ assert.equal(shot.receiverAtFire,'historical-receiver');
+ assert.equal(shot.familyAtFire,'historical-family');
+ assert.equal(shot.suppressedAtFire,false);
+ assert.equal(shot.ignitionEvidence.physicalId,'mission:test:primary');
+ assert.equal(shot.ignitionEvidence.loadedBefore-shot.ignitionEvidence.loadedAfter,1);
+ recorder.capture(s);assert.equal(recorder.shots.length,1);
+});
