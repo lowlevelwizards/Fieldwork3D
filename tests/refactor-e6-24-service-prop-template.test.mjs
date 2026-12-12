@@ -94,13 +94,13 @@ test('E6.24 new service models reuse geometry without sharing owner or finish',(
  for(const s of [a,b])for(const m of s.materials.values())m.dispose();
 });
 
-test('CORE B5 default fixture templates preserve exact E6.23 and E6.24 comparison modes',()=>{
+test('CORE B5 preserve deployed fixture path and exact E6.23 and E6.24 comparison modes',()=>{
  const policy=query=>fixtureTemplatePolicy(new URLSearchParams(query));
- assert.deepEqual(policy(''),{enabled:true,includeService:true});
+ assert.deepEqual(policy(''),{enabled:false,includeService:false});
  assert.deepEqual(policy('e623Fixture=0'),{enabled:false,includeService:false});
  assert.deepEqual(policy('e623Fixture=1'),{enabled:true,includeService:false});
  assert.deepEqual(policy('e623Fixture=1&e624Service=0'),{enabled:true,includeService:false});
  assert.deepEqual(policy('e623Fixture=1&e624Service=1'),{enabled:true,includeService:true});
  assert.deepEqual(policy('e623Fixture=0&e624Service=1'),{enabled:true,includeService:true});
- assert.deepEqual(policy('e624Service=0'),{enabled:true,includeService:false});
+ assert.deepEqual(policy('e624Service=0'),{enabled:false,includeService:false});
 });
