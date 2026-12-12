@@ -6,7 +6,7 @@ import type {CampaignState,Contract} from './campaign-state.ts';
 import {isDispatchPilot} from './dispatch-campaign-eligibility.ts';
 import {campaignIncidentView} from './dispatch-incident-view.ts';
 import {graphCaseCause,graphSituation} from './dispatch-campaign-graph.ts';
-import {recordedOperationTitle} from './briefing/dispatch-continuity.ts';
+import {recordedOperationTitle,dispatchInvestigationSubjects} from './briefing/dispatch-continuity.ts';
 import {publicNarrativeFacts} from './briefing/dispatch-narrative.ts';
 
 export type DispatchLinkedOperation=Readonly<{
@@ -57,6 +57,7 @@ export function dispatchCaseDossier(campaign:CampaignState,
  const facts=publicNarrativeFacts(current);
  const wording=facts?.report;
  const linkedCause=graphCaseCause(current,campaign);
+ const subjects=dispatchInvestigationSubjects(campaign,current);
  const related:DispatchLinkedOperation[]=[];
  const visited=new Set<string>([current.id]);
  let parentId=current.followUpOf;
@@ -86,7 +87,7 @@ export function dispatchCaseDossier(campaign:CampaignState,
   lead:wording?.lead??linkedCause??'No detailed reported lead retained for this assignment.',
   context:[wording?.context??'Only the existing contract objective is confirmed.',
    ...(wording&&linkedCause?[linkedCause]:[]),
-   ...(graphSituation(campaign,current)?.notes??[])].join(' '),
+   ...(graphSituation(campaign,current)?.notes??[]),...(subjects?.notes??[])].join(' '),
   objective:OBJECTIVES[current.kind],
   site:[current.region,facts?.place.label??current.dispatchCase?.archetype?.replace(/-/g,' ').toUpperCase()??
    'SITE TYPE NOT RECORDED'].filter(Boolean).join(' · '),
