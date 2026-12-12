@@ -34,6 +34,7 @@ export class ReplayBallisticsRecorder{
       const shooter=evidence?undefined:s.operators.find(a=>a.id===shot.shooterId);
       this.shots.push({
         ...shot,start:position(shot.start),end:position(shot.end),
+        ...(evidence?{ignitionEvidence:Object.freeze({...evidence})}:{}),
         weaponAtFire:evidence?.primaryPlatform??shooter?.weapon,
         secondaryWeaponAtFire:shot.secondaryWeapon,
         receiverAtFire:evidence?.receiver??shooter?.weaponConfiguration?.build?.parts.receiver,
