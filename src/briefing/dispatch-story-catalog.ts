@@ -42,7 +42,7 @@ const stories:Readonly<Record<string,Story>>={
  leads:['A welfare concern involving {contact} has been referred to dispatch at a {place} in {region}.','Repeated attempts to check on an individual have led to a welfare assignment at a {place} in {region}.'],
  contexts:['The report does not establish a medical emergency or the cause of the concern. Locate the person and escort them to safety.','The reason for the response is the person’s welfare; the circumstances at the property remain uncertain.']},
  'isolated-employee':{
- titles:['Still at Work','The Missing Colleague','No Contact from Work','The {short} Worker'],
+ titles:['No Word from Work','The Missing Colleague','No Contact from Work','The {short} Worker'],
  leads:['A workplace report concerns an employee associated with a {place} in {region} whose whereabouts are unclear.','A report from a workplace has prompted a search for an employee at a {place} in {region}.'],
  contexts:['The department has been assigned to recover the employee. No reliable account of their present condition is available.','The report concerns one designated person. Other employees are not known to be present.']},
  'witness-recovery':{
@@ -74,7 +74,7 @@ const stories:Readonly<Record<string,Story>>={
  leads:['Investigators suspect a {place} in {region} has been used as a temporary meeting or staging site.','A report of possible concealed activity points to a {place} in {region}.'],
  contexts:['The department has been asked to establish security at the location. Shared suspects and current activity are unverified.','The report is a lead, not confirmation of what the property is being used for today.']},
  'shipment-security':{
- titles:['The Disputed Shipment','Unaccounted Cargo','A Question of Custody','Security at the {short}'],
+ titles:['The Disputed Shipment','A Shipment in Question','A Question of Custody','Security at the {short}'],
  leads:['A disputed shipment inquiry has placed a {place} in {region} under scrutiny.','Investigators following a shipment report have requested site security at a {place} in {region}.'],
  contexts:['The department is tasked with establishing control of the premises; recovering a shipment is not a separate assignment.','The report explains why the site matters, not what inventory or people will be found inside.']},
  'facility-reclamation':{
@@ -98,7 +98,7 @@ const stories:Readonly<Record<string,Story>>={
  leads:['A {place} in {region} has been assigned as a temporary security position.','The department has selected a position at a {place} in {region} for a controlled hold.'],
  contexts:['Maintain the marked position until the assignment is satisfied. Current opposition is not established by the report.','This is a temporary control assignment; no subsequent event or relief arrival is promised.']}
 };
-const fill=(text:string,k:Contract,setting:Setting)=>text.replaceAll('a {place}',(/^[aeiou]/i.test(setting.place)?'an ':'a ')+setting.place).replaceAll('{place}',setting.place).replaceAll('{short}',setting.short).replaceAll('{contact}',setting.contact).replaceAll('{region}',k.region);
+const fill=(text:string,k:Contract,setting:Setting)=>text.replaceAll('a {place}',(/^[aeio]/i.test(setting.place)?'an ':'a ')+setting.place).replaceAll('{place}',setting.place).replaceAll('{short}',setting.short).replaceAll('{contact}',setting.contact).replaceAll('{region}',k.region);
 export function composeDispatchStory(k:Contract,recentTitles:readonly string[]=[]){
  const incident=k.dispatchCase?.incidentId,story=incident?stories[incident]:undefined;
  if(!story||!k.dispatchCase)return undefined;
