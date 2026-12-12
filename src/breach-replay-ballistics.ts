@@ -27,20 +27,36 @@ export class ReplayBallisticsRecorder{
   capture(s:Session):void{
     // Simulation IDs are monotonic. The transient live effects array can
     // expire a shot without removing the permanent history recorded here.
-    for(const shot of s.shots){
-      if(shot.id<=this.lastShotId)continue;
+    const live=s.shots;
+    if(!live.length||live[live.length-1].id<=this.lastShotId)return;
+    // The live buffer is appended in monotonically increasing ID order.
+    // Skip its already archived prefix without walking every old effect.
+    let lo=0,hi=live.length;
+    while(lo<hi){
+      const mid=(lo+hi)>>>1;
+      if(live[mid].id<=this.lastShotId)lo=mid+1;else hi=mid;
+    }
+    for(let i=lo;i<live.length;i++){
+      const shot=live[i];
       const recordedAt=shot.firedAt??s.seconds-shot.age;
-      const shooter=s.operators.find(a=>a.id===shot.shooterId);
+      const evidence=shot.ignitionEvidence;
+      const shooter=evidence?undefined:s.operators.find(a=>a.id===shot.shooterId);
+      // Old films can carry an explicit committed platform without a full
+      // snapshot. Prefer that field to a later actor equipment selection.
+      const recordedPlatform=shot.weapon==='carbine'||shot.weapon==='smg'||shot.weapon==='rifle'||shot.weapon==='shotgun'?shot.weapon:undefined;
+      const changedPlatform=!!recordedPlatform&&!!shooter&&recordedPlatform!==shooter.weapon;
+      const historicalConfig=changedPlatform?undefined:shooter?.weaponConfiguration;
       this.shots.push({
         ...shot,start:position(shot.start),end:position(shot.end),
-        weaponAtFire:shooter?.weapon,
+        ...(evidence?{ignitionEvidence:Object.freeze({...evidence})}:{}),
+        weaponAtFire:evidence?.primaryPlatform??recordedPlatform??shooter?.weapon,
         secondaryWeaponAtFire:shot.secondaryWeapon,
-        receiverAtFire:shooter?.weaponConfiguration?.build?.parts.receiver,
-        familyAtFire:shooter?.weaponConfiguration?.build?.family,
+        receiverAtFire:evidence?.receiver??historicalConfig?.build?.parts.receiver,
+        familyAtFire:evidence?.family??historicalConfig?.build?.family,
         nominalCaliberAtFire:shot.secondaryWeapon?'9×19 mm':nominalCaliber[
-          FAMILY_PARTS[shooter?.weaponConfiguration?.build?.parts.receiver??'']?.feed??''],
-        suppressedAtFire:!shot.secondaryWeapon&&
-          shooter?.weaponConfiguration?.slots.muzzle==='muzzle-suppressor',
+          FAMILY_PARTS[evidence?.receiver??historicalConfig?.build?.parts.receiver??'']?.feed??''],
+        suppressedAtFire:evidence?.suppressed??(!shot.secondaryWeapon&&
+          historicalConfig?.slots.muzzle==='muzzle-suppressor'),
         recordedAt:Number.isFinite(recordedAt)?recordedAt:s.seconds
       });
       this.lastShotId=shot.id;

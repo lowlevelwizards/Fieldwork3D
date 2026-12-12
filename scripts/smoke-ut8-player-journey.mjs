@@ -23,7 +23,11 @@ async function runView(browser,view){
  const {name,...options}=view,ctx=await browser.newContext({...options,deviceScaleFactor:1});
  const page=await ctx.newPage(),row={name,options,tasks:[],errors:[],consoleErrors:[]};
  report.viewports.push(row);
+ // CI uses software-rendered Chromium: allow the same bounded startup
+ // budget as the existing canvas readiness check. Interaction assertions
+ // retain their original 10-second deadline; no failed task is suppressed.
  page.setDefaultTimeout(10000);
+ page.setDefaultNavigationTimeout(60000);
  page.on('pageerror',e=>row.errors.push(e.message));
  page.on('console',m=>{if(m.type()==='error')row.consoleErrors.push(m.text().slice(0,300));});
  await page.addInitScript(()=>{

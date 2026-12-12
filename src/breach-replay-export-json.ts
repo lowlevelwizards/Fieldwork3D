@@ -57,6 +57,9 @@ export function buildReplayReport(recording:MissionRecorder){
       anatomy:anatomy?{...anatomy}:null,
       sideEvidence:anatomy?.side??'unknown',
       mode:s.mode??null,
+      ignitionEvidence:s.ignitionEvidence?{...s.ignitionEvidence}:null,
+      shotYaw:s.shotYaw??null,
+      spread:s.spread??null,
       weaponAtFire:s.secondaryWeaponAtFire??s.secondaryWeapon??
         s.weaponAtFire??null,
       secondaryWeaponAtFire:s.secondaryWeaponAtFire??s.secondaryWeapon??null,

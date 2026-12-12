@@ -50,3 +50,19 @@ test('S9.2: a missing secondary never fabricates capacity or reserve when projec
  const expected=tacticalActiveAmmo(a);
  assert.deepEqual(tacticalActiveAmmo(a,'secondary'),expected);
 });
+
+test('WH E grounded assignment is not shown as an available held item',()=>{
+ const s=newSession(),a=team(s)[0];
+ a.equipment={...initialEquipmentLoadout(),secondary:initialSecondaryEquipment(a.id,'glock-g26')};
+ const before={loaded:a.magazine,reserve:a.reserve};
+ a.groundedPrimaryId=101;
+ const ground=tacticalActiveAmmo(a,'primary');
+ assert.equal(ground.label,'GROUNDED');
+ assert.equal(ground.loaded,0);
+ assert.equal(ground.capacity,0);
+ assert.equal(ground.reloading,false);
+ assert.equal(tacticalActiveAmmo(a,'secondary').hand,'secondary');
+ assert.equal(a.magazine,before.loaded);assert.equal(a.reserve,before.reserve);
+ a.groundedPrimaryId=null;
+ assert.equal(tacticalActiveAmmo(a,'primary').loaded,before.loaded);
+});

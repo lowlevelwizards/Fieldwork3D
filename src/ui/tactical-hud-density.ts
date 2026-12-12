@@ -29,3 +29,17 @@ export function compactExecutionStatus(
   detail:status.detail,priority:kind==='waiting'||kind==='holding'?
    'attention':'active'};
 }
+
+/** Read-only selection/freshness policy for the existing game status label.
+ * Never show historical or stale live labels on a different phase or card.
+ */
+export function visibleCurrentGameStatus(
+ value:{at:number;label:string;detail?:string}|undefined,
+ options:{selected:boolean;started:boolean;replaying:boolean;phase:string;
+  down:boolean;seconds:number;executionKind?:string}
+):boolean{
+ return !!value&&options.selected&&options.started&&!options.replaying&&!options.down&&
+  (options.phase==='running'||options.phase==='planning')&&
+  Number.isFinite(value.at)&&options.seconds>=value.at&&options.seconds-value.at<=.25&&
+  (options.executionKind==='idle'||options.executionKind==='complete'||options.executionKind==='holding');
+}
