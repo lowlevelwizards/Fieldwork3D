@@ -1,3 +1,4 @@
+import {firearmIdentity} from './breach-firearm-identity.ts';
 import {hasIssuedPrimary} from './equipment-loadouts.ts';
 import {refreshCarriedBurden} from './equipment-carried-burden.ts';
 import {shieldIsHeld} from './breach-shield-state.ts';
@@ -29,7 +30,11 @@ export function retrieveGroundedPrimary(s:Session,a:TeamActor):boolean{
  const item=ownGroundedPrimary(s,a);
  if(!item||!canRetrieveGroundedPrimary(s,a))return false;
  // Weapon identity and stored ammunition stay exactly as placed.
- a.magazine=item.loadedRounds;a.reserve=item.reserveRounds;a.insertedMagazineId=item.magazineId;
+ a.primaryFirearmId=item.physicalId??firearmIdentity(a,'primary');
+ a.primaryFirearmOriginId=item.originOwnerId??item.ownerId;
+ a.magazine=item.loadedRounds;
+ if(!item.reserveWithCarrier)a.reserve=item.reserveRounds; // legacy world objects
+ a.insertedMagazineId=item.magazineId;
  item.status='retrieved';a.groundedPrimaryId=null;a.primaryPlacement=undefined;
  refreshCarriedBurden(a);
  return true;
@@ -55,12 +60,13 @@ export function prepareGroundedPrimary(s:Session,a:TeamActor,dt:number,deliberat
  const point=droppedWeaponPosition(s,a);
  if(!sessionWorldGeometry(s).passable(point,1.5)||
     !sweptBodyClear(a.p,point,s.doors,1.5,sessionWorldGeometry(s)))return false;
- const item:DroppedFirearm={id:s.nextEffectId++,ownerId:a.id,p:point,
+ const item:DroppedFirearm={id:s.nextEffectId++,ownerId:a.id,physicalId:firearmIdentity(a,'primary'),originOwnerId:a.primaryFirearmOriginId??a.id,p:point,
   heading:a.heading,at:s.seconds,weapon:a.weapon,
   weaponConfiguration:a.weaponConfiguration?structuredClone(a.weaponConfiguration):undefined,
-  loadedRounds:a.magazine,reserveRounds:a.reserve,magazineId:a.insertedMagazineId,
+  loadedRounds:a.magazine,reserveRounds:0,reserveWithCarrier:true,magazineId:a.insertedMagazineId,
   status:'loose',temporaryPlacement:true,deliberatePlacement:deliberate||undefined};
  s.droppedFirearms.push(item);a.groundedPrimaryId=item.id;
+ a.magazine=0;a.insertedMagazineId=''; // only the inserted ammunition follows the body
  refreshCarriedBurden(a);
  a.primaryPlacement={order,kind:'placed',elapsed:0};
  return true;
@@ -90,11 +96,13 @@ export function advanceGroundRecovery(s:Session,a:TeamActor,dt:number):boolean{
  * Securing by a recovered teammate or clean support handover returns it to HQ;
  * loose property outside a transferred scene does not teleport home. */
 export function deliberatePrimarySettlement(s:Pick<Session,'droppedFirearms'|'handoverCompleted'|'handoverUnresolvedThreats'>,
- a:Pick<TeamActor,'id'|'groundedPrimaryId'>,recoveredIds:ReadonlySet<string>):{disposition:'returned'|'lost';rounds:number}|null{
+ a:Pick<TeamActor,'id'|'groundedPrimaryId'|'reserve'|'primaryFirearmId'>,recoveredIds:ReadonlySet<string>):{disposition:'returned'|'lost';rounds:number;carriedRounds?:number}|null{
  if(a.groundedPrimaryId==null)return null;
- const item=s.droppedFirearms.find(w=>w.id===a.groundedPrimaryId&&w.ownerId===a.id&&w.deliberatePlacement&&!w.secondaryWeapon&&w.status!=='retrieved');
- if(!item)return null;
+ const item=s.droppedFirearms.find(w=>w.id===a.groundedPrimaryId&&w.ownerId===a.id&&w.temporaryPlacement&&!w.secondaryWeapon&&w.status!=='retrieved');
+ if(!item||item.physicalId&&a.primaryFirearmId&&item.physicalId!==a.primaryFirearmId)return null;
  const returned=s.handoverCompleted===true&&(s.handoverUnresolvedThreats??0)===0||
    item.status==='secured'&&!!item.securedById&&recoveredIds.has(item.securedById);
- return {disposition:returned?'returned':'lost',rounds:returned?item.loadedRounds+item.reserveRounds:0};
+ const carriedRounds=item.reserveWithCarrier&&recoveredIds.has(a.id)?Math.max(0,a.reserve):0;
+ return {disposition:returned?'returned':'lost',rounds:returned?item.loadedRounds+item.reserveRounds:0,
+  ...(carriedRounds?{carriedRounds}:{})};
 }

@@ -16,6 +16,8 @@ export type PlanNode={
   id:number;kind:PlanKind;p:Pt;facing?:number;doorId?:string;
   /** Optional discriminator on legacy FLASH-kind utility orders. */
   utilityItem?:import('./breach-utility-kind.ts').ThrowableItem;
+  /** Explicit intent for the existing firearm contact order. Legacy means secure. */
+  firearmIntent?:'secure'|'equip';
   objectId?:string;pushDirection?:Pt;interaction?:'push'|'open-window'|'close-window'|'break-window'|
     'secure-civilian'|'follow-civilian'|'stop-following-civilian'|'evacuate-civilian'|'approach-civilian'|'down-civilian'|'reassure-civilian'|'unrestrain-civilian'|'restrain-civilian'|'release-civilian'|'release-capture-target'|'challenge-suspect'|'push-suspect'|'restrain-suspect'|'search-suspect'|'secure-firearm'|'escort-suspect'|'approach-suspect'|'stop-escorting-suspect'|
     'place-primary'|'shield-control'|'power-on'|'power-off'|'open-covering'|'close-covering'|'half-covering'|'tilt-covering'|'untilt-covering'|'lock-covering'|'unlock-covering';

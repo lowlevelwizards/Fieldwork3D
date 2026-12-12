@@ -77,3 +77,36 @@ test('WH2 deliberate placement promotes existing loose temporary item without du
   assert.equal(prepareGroundedPrimary(s,a,1/60,true),false);
  }finally{activateSite(null);}
 });
+
+
+import {firearmIdentity,firearmCustodyIssues} from '../src/breach-firearm-identity.ts';
+import {snapshot,applyReplayFrame} from '../src/breach-replay.ts';
+test('WH3 stable physical identity and loaded ammunition survive repeated placement and replay',()=>{
+ const s=newSession(),a=team(s)[0];
+ try{
+  const issued=issueStarterWeapon(a.id);a.weapon=issued.weapon;a.weaponConfiguration=issued.weaponConfiguration;
+  a.primaryFirearmId='campaign:test:weapon:3';
+  const loaded=a.magazine,reserve=a.reserve,magazine=a.insertedMagazineId;
+  for(let i=0;i<60&&!hasGroundedPrimary(a);i++)prepareGroundedPrimary(s,a,1/60,true);
+  const first=ownGroundedPrimary(s,a);assert.ok(first);
+  assert.equal(first.physicalId,a.primaryFirearmId);
+  assert.equal(first.loadedRounds,loaded);assert.equal(first.reserveRounds,0);
+  assert.equal(a.magazine,0);assert.equal(a.reserve,reserve);assert.equal(a.insertedMagazineId,'');
+  assert.deepEqual(firearmCustodyIssues(s),[]);
+  const ground=snapshot(s);
+  assert.equal(retrieveGroundedPrimary(s,a),true);
+  assert.equal(a.magazine,loaded);assert.equal(a.reserve,reserve);assert.equal(a.insertedMagazineId,magazine);
+  const held=snapshot(s);
+  for(let i=0;i<60&&!hasGroundedPrimary(a);i++)prepareGroundedPrimary(s,a,1/60,true);
+  const second=ownGroundedPrimary(s,a);assert.ok(second);
+  assert.notEqual(second.id,first.id);assert.equal(second.physicalId,first.physicalId);
+  assert.deepEqual(firearmCustodyIssues(s),[]);
+  assert.deepEqual(deliberatePrimarySettlement(s,a,new Set([a.id])),
+   {disposition:'lost',rounds:0,...(reserve?{carriedRounds:reserve}:{})});
+  applyReplayFrame(s,ground);
+  assert.equal(a.primaryFirearmId,first.physicalId);assert.equal(a.magazine,0);
+  applyReplayFrame(s,held);
+  assert.equal(a.magazine,loaded);assert.equal(a.groundedPrimaryId,null);
+  assert.deepEqual(firearmCustodyIssues(s),[]);
+ }finally{activateSite(null);}
+});

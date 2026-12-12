@@ -88,6 +88,7 @@ import {resolveMountedAccessoryLayout}
  from './weapons/geometry/mounted-accessory-layout.ts';
 import {quoteAttachmentTransfer}
  from './equipment-weapon-transactions.ts';
+import {settleRecoveredPrimaryStock,type RecoveredPrimaryReceipt} from './equipment-recovered-primary-stock.ts';
 import {MAX_OWNED_WEAPONS,recordWeaponRounds,serviceSerializedWeapon,newSerializedWeapon,type SerializedWeapon} from './equipment-weapon-identity.ts';
 import {reconcileCampaignWeaponOwnership,synchronizeIssuedCatalogBodies,catalogOwnedStock,nextCatalogWeaponSerial,projectCatalogInventory} from './equipment-weapon-ownership.ts';
 import {readSecondaryEquipment,secondaryRoundTotal,type SecondaryEquipment} from './secondary-equipment.ts';
@@ -187,7 +188,9 @@ export type CampaignReport={
  secondaryRemaining?:Record<string,SecondaryEquipment>;
  shieldRemaining?:Record<string,ShieldIssue|null>;
  /** Exact deliberate ground-placement receipts; absent on older reports. */
- primaryReceipts?:Record<string,{serialId:string;disposition:'returned'|'lost';rounds:number}>;
+ primaryReceipts?:Record<string,{serialId:string;disposition:'returned'|'lost';rounds:number;carriedRounds?:number}>;
+ /** Supported recovered bodies, settled once under explicit mode rules. */
+ recoveredPrimaries?:RecoveredPrimaryReceipt[];
  /** F3: actual remaining physical non-HQ consumables, by career operator ID.
   * Absent on legacy reports; ignored on duplicate applied operation IDs. */
  fieldRemaining?:Record<string,FieldInventory>;
@@ -829,10 +832,13 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
      receipt.serialId!==before.weaponSerialId||!hasIssuedPrimary(before.loadout)||
      !c.inventory.serializedWeapons?.some(w=>w.id===receipt.serialId&&w.platform===before.weapon)||
      (receipt.disposition!=='lost'&&receipt.disposition!=='returned'))return o;
+  // Spare rounds recovered on the carrier remain recoverable even if the body was lost.
+  const recoveredSpares=Number.isFinite(receipt.carriedRounds)?Math.max(0,Math.min(before.reserve,Math.floor(receipt.carriedRounds!))):0;
+  returnedPrimaryAmmo+=recoveredSpares;
   if(receipt.disposition==='lost')lostSerials.add(receipt.serialId);
   else{
    returnedPrimaryAttachments=returnAttachments(returnedPrimaryAttachments,before.weaponConfiguration);
-   if(Number.isFinite(receipt.rounds))returnedPrimaryAmmo+=Math.max(0,Math.min(before.magazine+before.reserve,Math.floor(receipt.rounds)));
+   if(Number.isFinite(receipt.rounds))returnedPrimaryAmmo+=Math.max(0,Math.min(before.magazine+before.reserve-recoveredSpares,Math.floor(receipt.rounds)));
   }
   return {...o,loadout:setEquipmentChoice(o.loadout,'primary','primary-none'),
    weaponSerialId:null,weaponConfiguration:initialWeaponConfiguration(o.weapon),
@@ -925,7 +931,9 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   const actual=r.performance?.find(p=>p.id===owner.id)?.shots??0;
   return recordWeaponRounds(w,actual,c.day,r.id);
  });
+ const recoveredStock=settleRecoveredPrimaryStock(c,r,serials);
  const persistedReport={...r};delete persistedReport.dispatchGrants;delete persistedReport.narrativeSnapshot;
+ if(r.recoveredPrimaries)persistedReport.recoveredPrimaries=recoveredStock.accepted;
  if(c.rules?.template==='dispatch'){
   const narrativeSnapshot=snapshotDispatchNarrative(contract);
   if(narrativeSnapshot)persistedReport.narrativeSnapshot=narrativeSnapshot;
@@ -941,8 +949,8 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   funds:c.funds+gained+(departmentCycle?.receipt.operatingSupport??0),
   operators:settledOperators,regionalPressure:pressure,
    serviceLinks:advanceServiceLinks(campaignServiceLinks(c),r,c.operators.map(o=>o.id),rescuedId),
-  inventory:{...c.inventory,attachments:returnedPrimaryAttachments,serializedWeapons:serials,...(recoveredShields?{shields:recoveredShields}:{})},
-  supplies:{...c.supplies,ammo:c.supplies.ammo+returnedPrimaryAmmo,flash:Math.max(0,(c.supplies.flash??4)-clampFlashUse(r.flashUsed))},
+  inventory:{...c.inventory,attachments:returnedPrimaryAttachments,serializedWeapons:serials?[...serials,...recoveredStock.additions]:serials,...(recoveredShields?{shields:recoveredShields}:{})},
+  supplies:{...c.supplies,ammo:c.supplies.ammo+returnedPrimaryAmmo+recoveredStock.rounds,flash:Math.max(0,(c.supplies.flash??4)-clampFlashUse(r.flashUsed))},
   activeContractId:null,
   history:[...c.history,{...persistedReport,gains:gainedSkills,
    ...(departmentCycle?{dispatchCareer:departmentCycle.receipt}:{}),
@@ -951,7 +959,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   appliedResults:[...c.appliedResults,r.id].slice(-500),
   contracts:refreshDispatchInvestigations({...calendar,operators:settledOperators},createContracts(c.seed,day,contracts,pressure,
     c.rules?.template==='dispatch',{...calendar,operators:settledOperators}),day).map(k=>c.rules?.template==='dispatch'&&k.status==='available'?retainDispatchNarrative(k):k)};
- return restoreDispatchReadiness(applyCareerMilestoneGrants(r.primaryReceipts?projectCatalogInventory(settled):settled,progression));
+ return restoreDispatchReadiness(applyCareerMilestoneGrants(r.primaryReceipts||recoveredStock.additions.length?projectCatalogInventory(settled):settled,progression));
 }
 
 /** Department covers standard issue and workshop service; no changes to

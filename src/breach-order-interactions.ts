@@ -1,7 +1,9 @@
+import {canEquipDroppedPrimary,equipDroppedPrimary} from './breach-firearm-transfer.ts';
 import {applyCloseContact,closeContactAvailable,SUSPECT_PUSH_RANGE} from './breach-close-contact.ts';
 import {refreshCarriedBurden} from './equipment-carried-burden.ts';
 import {prepareGroundedPrimary,usesUnslungPlacement,hasGroundedPrimary} from './breach-grounded-primary.ts';
 import {readShieldCommand,requestShieldState,advanceShieldState,cancelShieldTransition} from './breach-shield-state.ts';
+import {firearmIdentity} from './breach-firearm-identity.ts';
 import {retrieveGroundedPrimary,GROUNDED_PRIMARY_REACH} from './breach-grounded-primary.ts';
 import {prepareHandsFree} from './breach-weapon-retention-live.ts';
 import {hardCoveringBlocksPaneContact} from './breach-window-covering-physical.ts';
@@ -369,10 +371,11 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
       if(pistol?.weapon){
         // Physically confiscate only an actually issued carried pistol.
         s.droppedFirearms.push({
-          id:s.nextEffectId++,ownerId:suspect.id,p:clone(suspect.p),
+          id:s.nextEffectId++,ownerId:suspect.id,physicalId:firearmIdentity(suspect,'secondary'),p:clone(suspect.p),
           heading:suspect.heading,at:s.seconds,weapon:suspect.weapon,
           loadedRounds:pistol.loadedRounds,reserveRounds:0,
-          magazineId:'secondary:'+suspect.id,
+          magazineId:pistol.loadedMagazineId??'secondary:'+suspect.id,
+          secondaryEquipment:structuredClone(pistol),
           secondaryWeapon:pistol.weapon,status:'secured',securedById:a.id
         });
         suspect.equipment={...suspect.equipment!,secondary:undefined};
@@ -390,6 +393,8 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
       if(!weapon||weapon.status!=='loose'||a.health<=0){
         failCurrentOrder(s,a,n,'DROPPED FIREARM UNAVAILABLE');return true;
       }
+      const equipping=n.firearmIntent==='equip';
+      if(equipping&&!canEquipDroppedPrimary(a,weapon)){failCurrentOrder(s,a,n,'WEAPON DOES NOT FIT AVAILABLE SLOT');return true;}
       const distance=d(a.p,weapon.p);
       const clear=sweptBodyClear(a.p,weapon.p,s.doors,1.5,
         sessionWorldGeometry(s));
@@ -410,9 +415,15 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
       if(!rotate(a,Math.atan2(weapon.p.y-a.p.y,weapon.p.x-a.p.x),dt,s)){
         a.actionTimer=0;return true;
       }
-      if(retrievingOwnPrimary&&
+      if((retrievingOwnPrimary||equipping)&&
          (a.secondarySwitch?.fraction??0)>0&&!prepareHandsFree(a,dt,s))return true;
       if(!continueContact(s,a,dt,.75))return true;
+      if(equipping){
+        if(!equipDroppedPrimary(s,a,weapon)){failCurrentOrder(s,a,n,'WEAPON PICKUP UNAVAILABLE');return true;}
+        const message=a.name+' PICKED UP WEAPON';
+        notify(s,message);battleEvent(s,'interaction',a,a.p,message);
+        clearCurrentOrderIssue(a);pop(a);return true;
+      }
       if(retrievingOwnPrimary){
         if(!retrieveGroundedPrimary(s,a)){failCurrentOrder(s,a,n,'PRIMARY OUT OF REACH');return true;}
         notify(s,a.name+' RETRIEVED PRIMARY');clearCurrentOrderIssue(a);pop(a);return true;

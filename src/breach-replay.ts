@@ -70,6 +70,9 @@ export type ReplayActorFrame=ActorFrame & {
  /** Exact committed mobility; old films omit it. */
  loadMovementScale?:number;
  transportContact?:TeamActor['transportContact'];
+ primaryFirearmId?:string|null;
+ primaryFirearmOriginId?:string|null;
+ secondaryFirearmId?:string|null;
  groundedPrimaryId?:number|null;
  primaryPlacement?:TeamActor['primaryPlacement'];
  /** S8.2: historical pistol magazine identity, rounds and handoff clock. */
@@ -229,6 +232,9 @@ export function snapshot(s:Session,seenGround?:string[],
       lastReportAt:a.side==='red'?a.lastReportAt:undefined,
       magazine:a.magazine,reserve:a.reserve,reload:a.reload,
       ...(a.side==='blue'&&a.equipment?{loadMovementScale:a.loadMovementScale}:{}),
+      primaryFirearmId:a.primaryFirearmId??null,
+      primaryFirearmOriginId:a.primaryFirearmOriginId??null,
+      secondaryFirearmId:a.secondaryFirearmId??null,
       groundedPrimaryId:a.groundedPrimaryId??null,
        primaryPlacement:a.primaryPlacement?{...a.primaryPlacement}:undefined,
        retentionTransition:a.retentionTransition?{...a.retentionTransition}:undefined,
@@ -654,6 +660,9 @@ export function applyReplayFrame(s:Session,f:ReplayFrame):void{
     Object.assign(a,copy,{p:position(copy.p),
       // Archived films have no sidearm channel; neutralize stale future
       // state rather than leaking a selected pistol across seek.
+      primaryFirearmId:copy.primaryFirearmId??null,
+      primaryFirearmOriginId:copy.primaryFirearmOriginId??null,
+      secondaryFirearmId:copy.secondaryFirearmId??null,
       groundedPrimaryId:copy.groundedPrimaryId??null,
        primaryPlacement:copy.primaryPlacement?{...copy.primaryPlacement}:undefined,
        retentionTransition:copy.retentionTransition?{...copy.retentionTransition}:undefined,

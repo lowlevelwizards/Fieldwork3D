@@ -66,3 +66,21 @@ test('abandoned primary receipt removes only the exact issued serial; returned r
   assert.strictEqual(resolveOperation(next,report),next);
  }
 });
+
+import {createCampaignRules} from '../src/campaign-rules.ts';
+test('WH5 recovered primary stock is mode gated and idempotent',()=>{
+ for(const mode of ['operations','wasteland','dispatch','custom']){
+  const base=newCampaign(81),c={...base,rules:createCampaignRules(mode)};
+  const o=c.operators[0],job=c.contracts.find(k=>k.status==='available');
+  const active=acceptContract(c,job.id);assert.ok(active.activeContractId);
+  const item={physicalId:'mission:red-test:primary',custodianId:o.id,platform:o.weapon,body:o.weaponConfiguration.build,loadedRounds:3};
+  const report={id:'wh5-'+mode,contractId:job.id,day:c.day,outcome:'failure',grade:'D',elapsed:30,objective:false,
+   participatingIds:[o.id],extractedIds:[o.id],casualties:[],events:[],recoveredPrimaries:[item,item,{...item,physicalId:'mission:unrecovered:primary',custodianId:'not-extracted'}]};
+  const next=resolveOperation(active,report),enabled=mode==='operations'||mode==='wasteland';
+  assert.equal(next.inventory.serializedWeapons.filter(w=>w.id.includes(':recovered:')).length,enabled?1:0);
+  assert.deepEqual(weaponOwnershipIssues(next),[]);
+  assert.strictEqual(resolveOperation(next,report),next);
+  const saved=readCampaign(JSON.stringify(next));assert.ok(saved);
+  assert.equal(saved.inventory.serializedWeapons.filter(w=>w.id.includes(':recovered:')).length,enabled?1:0);
+ }
+});
