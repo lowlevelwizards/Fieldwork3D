@@ -52,7 +52,7 @@ function auditCareer(seed,policy){
     livingNpc:true,enableCivilians:true,enableIncidentIntent:true,forceContext:'civilian',
     incidentId:k.dispatchCase?.incidentId,strictIncident:!!k.dispatchCase?.incidentId,
     archetype:k.dispatchCase?.archetype,careerBand:k.dispatchCase?.careerBand,pressure:k.dispatchCase?.pressure,
-    hostileLimit:k.dispatchCase?.hostileLimit});
+    hostileLimit:k.dispatchCase?.hostileLimit},{archetype:k.dispatchCase?.archetype});
    const plan=site.encounter;
    for(const g of plan?.groups??[])add(factions,g.behaviorProfile??'unknown');
    siteResults.push({operation:op,seed:k.seed,target:plan?.hostileBudget??null,
