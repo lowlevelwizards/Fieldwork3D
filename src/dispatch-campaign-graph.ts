@@ -1,6 +1,7 @@
+import {careerPressureFor,pressureCaseShape,type CareerPressure} from './dispatch-career-pressure.ts';
 import {contextualResponseWindow,responseIsQueued} from './dispatch-response-calendar.ts';
 import {retainDispatchNarrative} from './briefing/dispatch-narrative.ts';
-import {CAREER_CASE_BANDS,type CareerCaseBand} from './dispatch-career-case-band.ts';
+import {type CareerCaseBand} from './dispatch-career-case-band.ts';
 import {careerOfferBand,withCareerCaseBand} from './dispatch-career-case-policy.ts';
 import {canDeployPersonnel} from './campaign-personnel-readiness.ts';
 /** CG1/2: authored narrative topology, procedural contract seed, revealed-only metadata.
@@ -86,7 +87,7 @@ export function validDispatchGraphCase(value:unknown,contract:Contract):value is
   contract.id!==caseId(g.rootId,g.nodeId)||!Array.isArray(g.sources)||g.sources.length>2)return false;
  const spec=templateFor(g.templateId)[g.nodeId];
  const band=contract.dispatchCase?.careerBand;
- const shape=band===undefined?spec:CAREER_CASE_BANDS[band];
+ const shape=band===undefined?spec:pressureCaseShape(contract.seed,band,contract.dispatchCase?.pressure);
  if(!spec||!shape||contract.kind!==spec.kind||contract.scale!==shape.scale||contract.risk!==shape.risk||
   contract.dispatchCase?.incidentId!==spec.incidentId||contract.dispatchCase?.archetype!==spec.archetype)return false;
  if(g.nodeId==='opening')return g.sources.length===0&&!contract.followUpOf;
@@ -102,7 +103,7 @@ const descriptions:Record<Contract['kind'],string>={
  rescue:'Locate and escort the designated person to extraction.',capture:'Secure the designated target.',
  hold:'Secure and hold the designated location.'
 };
-function materialize(base:Contract,templateId:TemplateId,rootId:string,nodeId:NodeId,sources:Source[],band?:CareerCaseBand,recentTitles:readonly string[]=[]):Contract{
+function materialize(base:Contract,templateId:TemplateId,rootId:string,nodeId:NodeId,sources:Source[],band?:CareerCaseBand,recentTitles:readonly string[]=[],pressure?:CareerPressure):Contract{
  const spec=templateFor(templateId)[nodeId];
  if(!spec)throw Error('Missing investigation node');
  const graph:DispatchGraphCaseV1={version:1,templateId,rootId,nodeId,sources};
@@ -111,7 +112,7 @@ function materialize(base:Contract,templateId:TemplateId,rootId:string,nodeId:No
  if(!validDispatchCase(dispatchCase,spec.kind))throw Error('Incompatible authored investigation node');
  const shaped=withCareerCaseBand({...base,narrative:undefined,id:caseId(rootId,nodeId),kind:spec.kind,scale:spec.scale,risk:spec.risk,
   title:TEMPLATES[templateId].label,description:descriptions[spec.kind],dispatchCase,graph,
-  ...(sources.length?{followUpOf:sources[0].contractId}:{})},band);
+  ...(sources.length?{followUpOf:sources[0].contractId}:{})},band,pressure);
  if((base.offeredDay??1)>1&&shaped.dispatchCase)shaped.dispatchCase={...shaped.dispatchCase,environmentPolicy:2};
  return retainDispatchNarrative(shaped,recentTitles);
 }
@@ -328,7 +329,7 @@ export function refreshDispatchInvestigations(c:CampaignState,contracts:Contract
  const base:Contract={id:rootId,seed,kind:'clear',scale:'small',region:'Verdigris City',
   title:'New investigation',description:'',risk:1,intel:'scouted',objectiveIntel:'approximate',
   reward:470,deadline:day+timing.days,status:'available',responseTiming:timing.kind,offeredDay:day};
- return [...out,materialize(base,template,rootId,'opening',[],band,out.slice(-12).map(k=>k.narrative?.title??k.title))];
+ return [...out,materialize(base,template,rootId,'opening',[],band,out.slice(-12).map(k=>k.narrative?.title??k.title),careerPressureFor(c))];
 }
 
 
