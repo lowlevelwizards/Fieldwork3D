@@ -35,6 +35,7 @@ test('E6.4 appearance profiler measures the original exact serialization and imm
   const key=rig.root.userData.fieldworkLightingAppearanceKey;
   const exact=JSON.stringify([
    p.appearanceSeed??0,p.equipment??null,p.wardrobe??null,
+   p.npcHeadlamp===true,p.handheldLightHeld===true,p.flashlightDropped===true,
    p.magazineCarryLocations??null,p.medicalCarryLocation??null,
    p.utilityCarryLocation??null,p.faceStyle??null,
    p.flashCharges??null,p.wedgeRemaining??null,

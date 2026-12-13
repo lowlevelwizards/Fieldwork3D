@@ -14,7 +14,7 @@ export type PoseActionSource=Pick<OperatorPose,
  'seconds'|'lastThrowAt'|'lastDoorAt'|'doorPoint'|'doorMethod'|'doorGrip'|'physicalContact'|
  'reload'|'reloadDuration'|'reloadMode'|'weapon'|'treatmentActive'|
  'down'|'surrender'|'injury'|'hitRegion'|'aiming'|'firing'|'hitAge'|
- 'lockpickActive'|'equipmentInteraction'|'shieldState'|'secondarySwitch'>;
+ 'lockpickActive'|'equipmentInteraction'|'shieldState'|'secondarySwitch'|'handheldLightHeld'>;
 export function resolveOperatorActionState(
  p:PoseActionSource,downProgress:number,pushActive:boolean
 ){
@@ -62,7 +62,8 @@ export function resolveOperatorActionState(
    {...originalOwners,left:physicalContact.contact.intent==='brace'?
      'brace' as const:'teammate' as const}:originalOwners;
  const handOwners=shieldIsHeld(p.shieldState??undefined)&&!p.down&&!p.surrender?
-   {...contactOwners,left:'shield' as const,right:(p.secondarySwitch?.fraction??0)>.08?'weapon' as const:'free' as const}:contactOwners;
+   {...contactOwners,left:'shield' as const,right:(p.secondarySwitch?.fraction??0)>.08?'weapon' as const:'free' as const}:p.handheldLightHeld&&contactOwners.action==='hold'&&!physicalContact?
+   {...contactOwners,left:'flashlight' as const}:contactOwners;
  return {treatmentActive,reloadActive,reloadProgress,reloadMode,
    throwAge,throwActive,doorAge,doorActive,gripWeight,woundedGuard,
    equipmentActive,

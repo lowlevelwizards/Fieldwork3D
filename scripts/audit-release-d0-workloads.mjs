@@ -75,6 +75,8 @@ function run({label,seed,mission,scale='small',ticks=180,
   const p=coreCPorts,roster=team(s);
   for(const a of roster){
    a.equipment=p.setEquipmentChoice(a.equipment??p.initialEquipmentLoadout(a.weapon),'utility','utility-light');
+     // C0: benchmark an actually held portable light, not a free rifle lamp.
+     a.equipment.slots.primary='primary-none';a.secondarySwitch={active:'holstered',desired:'holstered',fraction:0};
    a.weaponLightOn=true;
    if(!p.operatorLightEmitting(a))throw Error('Unfitted CORE C portable light');
   }

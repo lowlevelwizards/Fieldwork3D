@@ -51,6 +51,10 @@ export function selectedActionTarget(s:Session,a:TeamActor,
   return prop&&s.intel.cover.has(index)?
     {p:{x:prop.x,y:prop.y},kind:'prop'}:null;
  }
+ if(id.startsWith('flashlight:')){
+  const item=s.operators.find(o=>o.id===id.slice(11))?.droppedFlashlight;
+  return item&&liveVisibility(s,item.p)?{p:item.p,kind:'prop'}:null;
+ }
  if(id.startsWith('weapon:')){
   const weapon=s.droppedFirearms.find(w=>String(w.id)===id.slice(7));
   return weapon?.status==='loose'&&liveVisibility(s,weapon.p)?

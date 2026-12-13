@@ -31,6 +31,8 @@ export function interactionTargets(s:Session,selected:string,peopleOnly=false):I
   const o=s.coverState[i];if(nearby(o)&&s.intel.cover.has(i)&&canRelocateCover(o)&&liveVisibility(s,o))
    add('object','prop:'+coverTargetToken(o,i),o,8,(o.fixture??'OBJECT').replaceAll('-',' ').toUpperCase());
  }
+ for(const owner of s.operators)if(owner.droppedFlashlight&&nearby(owner.droppedFlashlight.p)&&liveVisibility(s,owner.droppedFlashlight.p))
+  add('object','flashlight:'+owner.id,owner.droppedFlashlight.p,2,'DROPPED FLASHLIGHT');
  for(const w of s.droppedFirearms)if(w.status==='loose'&&nearby(w.p)&&liveVisibility(s,w.p))
   add('object','weapon:'+w.id,w.p,3,'DROPPED WEAPON');
  for(const d of visibleElectricalDevices(s))add('electrical',d.id,d.p,d.height,d.kind==='breaker'?'ELECTRICAL PANEL':'ROOM SWITCH');

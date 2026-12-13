@@ -11,7 +11,7 @@ import {captureVitalStatus} from './breach-capture-vitals.ts';
  */
 import {doorCenter,type Door,type Pt} from './breach-core.ts';
 import {type Session,type TeamActor,plannedControl,finalPoint,
- setFirePolicy,planCivilianInteraction,planCivilianRelease,planSuspectChallenge,planSuspectPush,planSuspectRestraint,planSearchSuspect,planSecureDroppedFirearm,planSuspectEscort,
+ setFirePolicy,planCivilianInteraction,planCivilianRelease,planSuspectChallenge,planSuspectPush,planSuspectRestraint,planSearchSuspect,planSecureDroppedFirearm,planRetrieveFlashlight,planSuspectEscort,
  inSight,team,enemies,
  planCasualtyPickup,planCaptureTransportRelease,planWaitAt,setWaitDuration,setNodeControl,
  posture,setStartPace,planReloadAt,planSwitchWeaponAt,planPlacePrimaryAt,planMedicalTreatment,
@@ -142,6 +142,8 @@ export function dispatchTacticalContextCommand(input:{
    return finish(!!target&&planSearchSuspect(state,selected,target.id),
      'RESTRAINED SUSPECT NOT REACHABLE');
   }
+  case 'ctxRetrieveFlashlight':
+   return finish(input.objectFocusId==='flashlight:'+a.id&&planRetrieveFlashlight(state,selected),'FLASHLIGHT NOT IN REACH');
   case 'ctxEquipFirearm':
   case 'ctxSecureFirearm':{
    const equipping=action==='ctxEquipFirearm';

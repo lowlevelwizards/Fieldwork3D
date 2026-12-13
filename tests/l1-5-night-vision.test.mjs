@@ -144,6 +144,7 @@ test('NO1 quick issue auto-fits bracket and respects phase, headgear and roster 
 test('NO2/6 portable light and explicit squad state reuse guarded simulation commands',()=>{
  const s=newSession(),a=s.operators.find(a=>a.id==='rook'),b=s.operators.find(a=>a.id==='moss');
  a.equipment=setEquipmentChoice(initialEquipmentLoadout(),'utility','utility-light');
+ a.equipment.slots.primary='primary-none';a.secondarySwitch={active:'holstered',desired:'holstered',fraction:0};
  a.weaponLightOn=false;b.health=0;
  assert.equal(operatorLightEmitting(a),false);
  assert.ok(setSquadIllumination(s,'light',true)>0);

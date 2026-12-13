@@ -260,3 +260,9 @@ export function auditLiveUnifiedClearance(r:OperatorRig){
   if(volumes[i].box.intersectsOBB(volumes[j].box))contacts.push(volumes[i].id+' / '+volumes[j].id);
  return contacts;
 }
+
+/** Keep the physical utility holder, but hide its contents when the lamp is in hand/on the ground. */
+export function setLiveUnifiedFlashlightAway(r:OperatorRig,away:boolean){
+ const l=cache.get(r)?.items.get('kit:utility');if(!l)return;
+ l.node.visible=!away&&l.visible&&!!l.id&&!l.id.startsWith('cosmetic:');
+}

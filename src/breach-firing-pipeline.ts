@@ -10,6 +10,7 @@ import {metalImpactNormal} from './breach-impact-surface.ts';
 import {safetyBodyFor,collectFriendlySafetyBodies} from './breach-friendly-safety-volume.ts';
 import {advanceInterruptedSecondarySwitch,requestSecondarySwitch,advanceSecondarySwitch} from './secondary-switching.ts';
 import {GLOCK_9MM_WEAPON,GLOCK_9MM_BALLISTICS} from './secondary-ballistics.ts';
+import {handheldLightHeld,handheldSidearmReloadScale} from './equipment-weapon-light-operations.ts';
 import {beginTimedSecondaryReload,advanceTimedSecondaryReload} from './secondary-timed-reload.ts';
 import {commitSecondaryReloadStep} from './secondary-reload-commit.ts';
 import {chooseMicroAimOffset,approachMicroAimOffset,allowMicroAim}
@@ -577,7 +578,7 @@ function fire(s:Session,a:TeamActor,dt:number){
       if(shieldAllowsTask(a.shieldState,'reload')&&a.plan[0]?.kind!=='reload'&&a.health>0&&!a.surrendered&&
          !a.traversal&&!a.squeeze&&!a.carryingId&&!a.treatmentActive&&
          a.pace!=='run'){
-        const started=beginTimedSecondaryReload(sidearmKit,0,unifiedSecondaryAccess(a));
+        const started=beginTimedSecondaryReload(sidearmKit,0,unifiedSecondaryAccess(a),handheldSidearmReloadScale(a));
         if(started.ok&&started.state){
           a.secondaryReload=started.state;
           notify(s,a.name+' EMERGENCY PISTOL RELOAD');
@@ -632,7 +633,8 @@ function fire(s:Session,a:TeamActor,dt:number){
     return;
   }
   const profile=sidearm?GLOCK_9MM_BALLISTICS:BALLISTICS[a.weapon];
-  const mods=weaponHandlingModifiers(sidearm?undefined:a.weaponConfiguration);
+  const baseMods=weaponHandlingModifiers(sidearm?undefined:a.weaponConfiguration);
+  const mods=sidearm&&handheldLightHeld(a,s.seconds)?{...baseMods,acquisition:baseMods.acquisition*1.15,recovery:baseMods.recovery*.82,recoilKick:baseMods.recoilKick*1.10,stable:baseMods.stable*1.12}:baseMods;
   const recovering=recoverWeapon(a.recoil,a.stability,dt*mods.recovery,
    profile,a.velocity>10);
   a.recoil=recovering.recoil;a.stability=recovering.stability;

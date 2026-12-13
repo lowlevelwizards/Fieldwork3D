@@ -49,6 +49,7 @@ import {activeCombatant} from './breach-suspect-operational-state.ts';
 import {recordActualDown} from './breach-capture-vitals.ts';
 import {chooseFall,hitRegion} from './breach-wounds.ts';
 import {shadowHitAnatomy} from './breach-hit-anatomy.ts';
+import {dropHandheldFlashlight} from './breach-handheld-flashlight.ts';
 import {registerWound} from './breach-medical-wounds.ts';
 
 export type ShotCommitContext={
@@ -401,6 +402,7 @@ export function createShotResolver(ports:ShotResolverPorts){
   if(hit){
     target.armorIntegrity=protection.torso;
     target.helmetIntegrity=protection.head;
+    if(healthAfter<=0||region==='arm'&&severity>0)dropHandheldFlashlight(s,target);
     target.health=healthAfter;
     target.injuryStage=s.site?nextStage:Math.min(3,target.injuryStage+1);
     if(severity>0)registerWound(target.medical,shotId,region,severity,s.seconds);

@@ -45,6 +45,7 @@ export function lightProbe(mode){
   const a=team(s)[0],other=team(s)[1];
   a.equipment=setEquipmentChoice(a.equipment,'utility',mode==='portable'?'utility-light':'utility-none');
   a.weaponConfiguration=mode==='mounted'?setWeaponAttachment(initialWeaponConfiguration('carbine'),'light','light-compact'):initialWeaponConfiguration('carbine');
+  if(mode==='portable'){a.equipment=setEquipmentChoice(a.equipment,'primary','primary-none');a.secondarySwitch={active:'holstered',desired:'holstered',fraction:0};}
   a.weaponLightOn=false;
   other.equipment=setEquipmentChoice(other.equipment,'utility','utility-none');
   other.weaponConfiguration=initialWeaponConfiguration('carbine');other.weaponLightOn=false;

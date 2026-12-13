@@ -81,7 +81,7 @@ export function actorLightingLevels(session:Session):ReadonlyMap<string,number>{
  const {roomFill}=staticLighting;
  const {blockers}=staticLighting.geometry;
  const portable=activeWeaponLightSources(session.operators,session.doors,
-   {cover:session.coverState,walls:site.walls},staticLighting.roomAware);
+   {cover:session.coverState,walls:site.walls},staticLighting.roomAware,session.seconds);
  const ambient=program.ambient,roomAware=staticLighting.roomAware;
  const sampleStatic=(p:Pt)=>illuminationAt(p,staticLighting.nearSources(p),blockers,roomAware?roomAmbientAt(site,p,ambient,roomFill):ambient);
  const samplePortable=(p:Pt,tint?:{weighted:number;total:number})=>{

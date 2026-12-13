@@ -186,6 +186,8 @@ import {discoverObjective,holdObjectiveBounds,inHoldObjectiveBounds,type Objecti
 import {stageMagazines,chooseReloadMagazine,reloadMagazineDelay} from './equipment-magazine-placement.ts';
 import {magazineKit,reloadDuration as reloadTiming,type MagazineItem,type ReloadMode} from './breach-magazines.ts';
 import {liveMagazineCapacity,freshMagazineIssue} from './arsenal/live-magazine-capacity.ts';
+import {canRetrieveHandheldFlashlight} from './breach-handheld-flashlight.ts';
+import {handheldSidearmReloadScale} from './equipment-weapon-light-operations.ts';
 import {beginTimedSecondaryReload} from './secondary-timed-reload.ts';
 
 
@@ -354,6 +356,7 @@ export type TeamActor=Operator & {
   weaponLightOn:boolean;
   /** Encounter-owned suspect accessory; never an operator inventory item. */
   npcHeadlamp?:boolean;
+  droppedFlashlight?:import('./equipment-weapon-light-operations.ts').DroppedFlashlight|null;
   /** L1.5: powered/deployed helmet NVG, never derived from cosmetic goggles. */
   nvgDeployed?:boolean;
   loadMovementScale?:number;
@@ -979,6 +982,13 @@ export function planSecureDroppedFirearm(s:Session,id:string,weaponId:number,int
  });
  if(queued)notify(s,intent==='equip'?'PICK UP WEAPON QUEUED — EXECUTES ON GO':item.temporaryPlacement&&item.ownerId===a.id?'RETRIEVE PRIMARY QUEUED — EXECUTES ON GO':'SECURE FIREARM QUEUED — EXECUTES ON GO');
  return queued;
+}
+/** Queue exact, visible owner-bound equipment recovery; no instant pickup. */
+export function planRetrieveFlashlight(s:Session,id:string):boolean{
+ const a=party(s,id);
+ if(!a||!canEdit(s)||!canRetrieveHandheldFlashlight(s,a,finalPoint(a),p=>liveVisibility(s,p))||
+    a.plan.some(n=>n.interaction==='retrieve-flashlight'))return false;
+ return addNode(s,id,'interact',finalPoint(a),{objectId:'flashlight:'+id,interaction:'retrieve-flashlight'});
 }
 export function planMove(s:Session,id:string,p:Pt,strafe=false){
   const a=party(s,id);
@@ -1936,7 +1946,7 @@ export function reloadNow(s:Session,id:string):boolean{
     if(a.secondaryReload||!a.equipment?.secondary||a.traversal||
        a.squeeze||a.carryingId||a.treatmentActive||a.pace==='run'||
        a.plan[0]?.kind==='door'||a.plan[0]?.kind==='treat')return false;
-    const started=beginTimedSecondaryReload(a.equipment.secondary,0,unifiedSecondaryAccess(a));
+    const started=beginTimedSecondaryReload(a.equipment.secondary,0,unifiedSecondaryAccess(a),handheldSidearmReloadScale(a));
     if(!started.ok||!started.state)return false;
     a.secondaryReload=started.state;
     notify(s,a.name+' PISTOL RELOADING');

@@ -1,7 +1,7 @@
 import {authoredCargoSocket} from './operator-backpack-sockets.ts';
 import {packCargoMass,packSuspensionScale} from './operator-backpack-motion.ts';
 import {beltStyleForEquipment,beltSolidChoices} from './operator-belt-profile.ts';
-import {syncLiveUnifiedCarry} from './operator-unified-carry-live.ts';
+import {syncLiveUnifiedCarry,setLiveUnifiedFlashlightAway} from './operator-unified-carry-live.ts';
 import {resolveFootwearHem} from './operator-footwear-catalog.ts';
 import {prepareBeltFlashPouches,restoreBeltFlashRest} from './operator-belt-flash-pouches.ts';
 import {canonicalBeltStyle} from './operator-belt-profile.ts';
@@ -99,7 +99,7 @@ export type OperatorAppearanceInputs=Pick<OperatorPose,
  'appearanceSeed'|'equipment'|'wardrobe'|'magazineCarryLocations'|'packPrimaryMagazineMass'|
  'medicalCarryLocation'|'utilityCarryLocation'|'faceStyle'|
  'flashCharges'|'wedgeRemaining'|'restraintRemaining'|'treatmentActive'|
- 'weaponConfiguration'|'nvgDeployed'|'npcHeadlamp'|'down'|'surrender'|'unifiedCarry'>;
+ 'weaponConfiguration'|'nvgDeployed'|'npcHeadlamp'|'handheldLightHeld'|'flashlightDropped'|'down'|'surrender'|'unifiedCarry'>;
 export function updateOperatorAppearance(r:OperatorRig,p:OperatorAppearanceInputs){
   // Profile serialization separately from the one-time kit rebuild. In-place
   // edits in Studio and replay must still invalidate on the very next pose.
@@ -109,7 +109,7 @@ export function updateOperatorAppearance(r:OperatorRig,p:OperatorAppearanceInput
   // are purposefully excluded. JSON captures in-place Studio edits and
   // magazine / medical inventory changes without depending on object identity.
   const appearanceKey=JSON.stringify([
-    p.appearanceSeed??0,p.equipment??null,p.wardrobe??null,p.npcHeadlamp===true,
+    p.appearanceSeed??0,p.equipment??null,p.wardrobe??null,p.npcHeadlamp===true,p.handheldLightHeld===true,p.flashlightDropped===true,
     p.magazineCarryLocations??null,p.medicalCarryLocation??null,
     p.utilityCarryLocation??null,p.faceStyle??null,
     p.flashCharges??null,p.wedgeRemaining??null,
@@ -213,7 +213,7 @@ export function updateOperatorAppearance(r:OperatorRig,p:OperatorAppearanceInput
   r.medicalPouch.rotation.z=medicalAnchor.angle;
   r.radioUnit.visible=gear?.utility==='utility-radio';
   r.utilityTool.visible=['utility-light','utility-breach','utility-pry',
-    'utility-cutter','utility-wedge'].includes(gear?.utility??'')&&!helmetLightFitted(lightKit);
+    'utility-cutter','utility-wedge'].includes(gear?.utility??'')&&!helmetLightFitted(lightKit)&&!(gear?.utility==='utility-light'&&(p.handheldLightHeld||p.flashlightDropped));
   const utilityAnchor=resolveWardrobeDisplayMount(
     'utility',p.utilityCarryLocation??'rig',p.wardrobe?.mounts?.utility,
     gear?.utility??'utility-none',packItem!=='backpack-none')??
@@ -720,7 +720,7 @@ export function updateOperatorAppearance(r:OperatorRig,p:OperatorAppearanceInput
   updateOperatorEquipmentDetails(r.equipmentDetails,gear,
     visibleFlashes.length>0,legacySmoke);
   if(gear?.utility==='utility-wedge')r.equipmentDetails.tools['utility-wedge'].visible=false;
-  if(helmetLightFitted(lightKit))r.equipmentDetails.tools['utility-light'].visible=false;
+  if(helmetLightFitted(lightKit)||p.handheldLightHeld||p.flashlightDropped)r.equipmentDetails.tools['utility-light'].visible=false;
   }
   // Dynamic magazine weight is intentionally outside the static appearance
   // fingerprint: firing or replaying a round must not rebuild costume meshes.
@@ -747,5 +747,6 @@ export function updateOperatorAppearance(r:OperatorRig,p:OperatorAppearanceInput
   }else appearanceState.set(r,{key:appearanceKey,downed,outfit:clothing,primaryMass:p.packPrimaryMagazineMass});
 
  syncLiveUnifiedCarry(r,p,clothing.rigStyle,appearanceChanged);
+ if(p.equipment?.slots.utility==='utility-light')setLiveUnifiedFlashlightAway(r,!!(p.handheldLightHeld||p.flashlightDropped||helmetLightFitted({equipment:p.equipment,wardrobe:p.wardrobe})));
  return clothing;
 }

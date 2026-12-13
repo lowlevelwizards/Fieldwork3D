@@ -54,6 +54,7 @@ export const R60_INTERACTIONS=Object.freeze({
  'restrain-suspect':{class:'person-contact',planner:'planSuspectRestraint'},
  'search-suspect':{class:'person-contact',planner:'planSearchSuspect'},
  'secure-firearm':{class:'object-contact',planner:'planSecureDroppedFirearm'},
+ 'retrieve-flashlight':{class:'object-contact',planner:'planRetrieveFlashlight'},
  'shield-control':{class:'object-contact',planner:'planShieldControl'},
  'escort-suspect':{class:'voice',planner:'planSuspectEscort'},'approach-suspect':{class:'voice',planner:'planSuspectEscort'},
  'stop-escorting-suspect':{class:'voice',planner:'planSuspectEscort'},
@@ -77,7 +78,7 @@ export const R60_CONTEXT_COMMANDS=Object.freeze([
  'ctxPace','ctxPlacePrimary','ctxPower','ctxPushSelected','ctxPushSuspect','ctxReleaseCapture','ctxReleaseCivilian',
  'ctxReload','ctxRestrainCivilian','ctxRestrainSuspect','ctxResumeEntry',
  'ctxResumeSquad','ctxSearchSuspect','ctxSecureCivilian',
- 'ctxSecureFirearm','ctxEquipFirearm','ctxShield','ctxSquadEntry','ctxStackTeam','ctxStance',
+ 'ctxSecureFirearm','ctxRetrieveFlashlight','ctxEquipFirearm','ctxShield','ctxSquadEntry','ctxStackTeam','ctxStance',
  'ctxStopEscortSuspect','ctxStopFollowingCivilian','ctxEvacuateCivilian','ctxApproachCivilian','ctxDownCivilian','ctxApproachSuspect','ctxReassureCivilian','ctxUnrestrainCivilian','ctxSwitchWeapon',
  'ctxTool','ctxTreat','ctxWait','ctxWindow'
 ]);

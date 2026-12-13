@@ -131,7 +131,8 @@ import {weaponClearance} from './breach-weapon-clearance.ts';
 import {handlingIntentForMovement,teammateAheadProjectedOffset,sameStackDoor}
   from './breach-handling-context.ts';
 import {resolveWeaponAssembly} from './equipment-weapon-assemblies.ts';
-import {visibleLightEmitting,infraredLightEmitting} from './equipment-weapon-light-operations.ts';
+import {DroppedFlashlightsPresenter} from './rendering/breach-dropped-flashlights-presenter.ts';
+import {visibleLightEmitting,infraredLightEmitting,handheldLightHeld,weaponLightEmitting} from './equipment-weapon-light-operations.ts';
 import {lightBeamBlockers,lightBeamFootprint,operatorLightBeam,OPERATOR_LIGHT_TINT}
  from './equipment-weapon-light-beam.ts';
 import {type Site,type Room,type WideOpening} from './breach-site.ts';
@@ -917,6 +918,7 @@ export class TacticalScene3D{
   private civilianRigs=new Map<string,CivilianRig>();
   /** World-owned dropped firearms survive the character pose; no per-frame model creation. */
   private surrenderedFirearms=new SurrenderedFirearmsPresenter(this.scene);
+  private droppedFlashlights=new DroppedFlashlightsPresenter(this.scene);
   private tracerAxis=new THREE.Vector3(0,1,0);
   /** Shot visuals copy these values into meshes immediately. Scratch vectors
    * avoid three new Vector3 allocations per visible shot per render frame. */
@@ -1254,7 +1256,7 @@ export class TacticalScene3D{
       this.localIllumination.dispose();this.transientLights?.dispose();
       this.transientLights=null;
       this.fixtureLights.dispose(this.scene);this.contactShadowBatch.dispose(this.scene);
-      this.combatEffects.dispose();this.surrenderedFirearms.dispose();
+      this.combatEffects.dispose();this.surrenderedFirearms.dispose();this.droppedFlashlights.dispose();
       this.stainPreview?.dispose();this.dropletPreview?.dispose();
       this.tracerBatch?.dispose();this.impactPulseBatch?.dispose();this.dustPuffs?.dispose();
       this.grassPreview?.dispose();this.bushPreview?.dispose();
@@ -1504,7 +1506,7 @@ export class TacticalScene3D{
     for(const rig of this.civilianRigs.values())
       if('character' in rig)rig.character.dispose();
     this.civilianRigs.clear();
-    this.surrenderedFirearms.clear();
+    this.surrenderedFirearms.clear();this.droppedFlashlights.clear();
     if(this.rescueFigure)this.rescueFigure.visible=false;
     // A new layout can reuse the same seed, object revision and light tick.
     // Drop old beam obstruction geometry and force surviving friendly beams
@@ -2081,6 +2083,7 @@ export class TacticalScene3D{
     updateOperatorAppearance(physical,{
       appearanceSeed:a.appearanceSeed,equipment:a.equipment,
       wardrobe:a.wardrobe,weaponConfiguration:a.weaponConfiguration,npcHeadlamp:a.side==='red'&&a.npcHeadlamp,
+      handheldLightHeld:handheldLightHeld(a),flashlightDropped:!!a.droppedFlashlight,
       unifiedCarry:a.unifiedCarry,
       magazineCarryLocations:precomputed.locations,
       packPrimaryMagazineMass:packPrimaryMagazineMass(a.spareMagazines,precomputed.magazines),
@@ -2746,6 +2749,7 @@ export class TacticalScene3D{
     this.surrenderedFirearms.update(s.droppedFirearms??[],item=>
       presentDroppedFirearm(s,item,omniscient,replayDisclosurePolicy,
         p=>this.presentationSight.query(s,'effect','firearm:'+item.id,p)));
+    this.droppedFlashlights.update(s,localLighting,owner=>!personalDisclosure&&(omniscient||this.presentationSight.query(s,'effect','flashlight:'+owner.id,owner.droppedFlashlight!.p)));
     this.markScenePhase('disclosure');
     // One history pass per drawn frame, rather than rewalking all retained
     // shots for every friendly, hostile and recently undisclosed rig.
@@ -3049,7 +3053,7 @@ export class TacticalScene3D{
         threatRange,friendlyNear:friendlyAhead,
         friendlyAhead:actuallyAhead,handlingIntent
       },s.doors,s.coverState,sessionWorldGeometry(s).walls,nearbyAllies);
-      const lightOn=(visibleLightEmitting(actor)||!replay&&!replayDisclosurePolicy&&nvgOperational(selectedActor)&&infraredLightEmitting(actor))&&object.root.visible;
+      const lightOn=(visibleLightEmitting(actor,s.seconds)||!replay&&!replayDisclosurePolicy&&nvgOperational(selectedActor)&&infraredLightEmitting(actor))&&object.root.visible;
       // The shared receiver already shades the floor, walls, props and actors.
       // Retain the polygon only for the legacy/personal replay fallback.
       object.beam.visible=lightOn&&!localLighting;
@@ -3199,6 +3203,7 @@ export class TacticalScene3D{
         utilityCarryLocation:carried.utility,
          weaponConfiguration:actor.weaponConfiguration,
          weaponLightOn:actor.weaponLightOn,
+         handheldLightHeld:handheldLightHeld(actor,s.seconds),flashlightDropped:!!actor.droppedFlashlight,mountedLightEmitting:weaponLightEmitting(actor),
          npcHeadlamp:actor.side==='red'&&actor.npcHeadlamp,
          nvgDeployed:actor.nvgDeployed===true,
         transportContact:actor.transportContact,loadedTransport,transportPatient:transportPatientPose,

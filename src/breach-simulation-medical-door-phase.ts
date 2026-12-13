@@ -4,6 +4,7 @@ import {advanceAutomaticDoors,automaticDoorPowered} from './breach-door-operatin
  * Includes real opening-yield movement; no presentation or replay ownership.
  */
 import {type Pt,OPERATOR_RADIUS} from './breach-core.ts';
+import {dropHandheldFlashlight} from './breach-handheld-flashlight.ts';
 import {advanceMedicalCondition} from './breach-medical-wounds.ts';
 import {sampleBleedingEvidence} from './breach-blood-evidence.ts';
 import {releaseDownedSuspectWeapons} from './breach-suspect-weapons.ts';
@@ -79,6 +80,7 @@ export function advanceMedicalDoorPhase(s:Session,h:number,
     }
     const loss=advanceMedicalCondition(casualty.medical,h);
     if(loss<=0)continue;
+    if(casualty.injuryStage+loss>=3)dropHandheldFlashlight(s,casualty);
     casualty.injuryStage=Math.min(3,casualty.injuryStage+loss);
     casualty.health=casualty.injuryStage>=3?0:Math.min(casualty.health,4-casualty.injuryStage);
     if(casualty.health<=0){

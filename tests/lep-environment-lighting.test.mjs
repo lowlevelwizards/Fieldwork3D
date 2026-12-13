@@ -147,6 +147,7 @@ test('LEP E dynamic coverage is byte-identical to the full scan, independent per
    a.weaponLightOn=true;a.health=4;
   };
   fit(white,'utility-light');fit(ir,'utility-ir');
+  white.equipment.slots.primary='primary-none';white.secondarySwitch={active:'holstered',desired:'holstered',fraction:0};
   white.p={x:110,y:120};white.heading=0;ir.p={x:320,y:150};ir.heading=0;
   const check=()=>{
    receiver.update(s);
