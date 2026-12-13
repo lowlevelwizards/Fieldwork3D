@@ -33,6 +33,8 @@ export const CAPABILITIES=[
  cap('ir','Infrared illumination','Compatible infrared illumination.',g('equipment','utility-ir'),60),
  cap('markers','Persistent light markers','Finite game annotation markers.',g('field','chem-light'),60),
  cap('team-8','Eight-officer deployment','Twelve roster positions and eight deployable officers.',[],65,4),
+ cap('visible-laser','Visible aiming devices','Optional red or green game aiming cue.',g('attachment','laser-red','laser-green'),60),
+ cap('ir-laser','Infrared aiming devices','Optional NVG-only game aiming cue.',g('attachment','laser-ir'),65),
  cap('dual-night','Advanced night observation','Dual-tube night vision.',g('night-vision','dual-tube'),65)
 ];
 export const BASELINE_EXTRA=new Set([...g('equipment','belt-light','legs-light','hands-gloves','feet-light','utility-radio','top-uniform','feet-boots','feet-hiking-boots','head-bump','backpack-hydration','feet-leather','belt-none'),...g('secondary-model','glock-g26','glock-g19x','glock-g19-gen5-mos')]);

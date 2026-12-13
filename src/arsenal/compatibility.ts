@@ -157,7 +157,7 @@ export function proposeArsenalPartChange(recipe:ArsenalRecipeV2,
  // New furniture accessories must have a real free rail and compatible
  // three-dimensional body/hand clearance, not merely a legacy role flag.
  if((slot==='foregrip'&&id!=='foregrip-none')||
-    (slot==='light'&&id!=='light-none')){
+    (slot==='light'&&id!=='light-none')||(slot==='laser'&&id!=='laser-none')){
   const s=mountedAccessorySeat(normalized,slot);
   if(!s||s.attachmentId!==id||
    resolveMountedAccessoryLayout(normalized).unresolved.some(x=>x.attachmentId===id))

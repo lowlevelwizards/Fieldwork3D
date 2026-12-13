@@ -36,11 +36,12 @@ const positive=(face:string)=>face==='right'?1:face==='left'?-1:0;
 export function mountedSeatFromPlacement(p:PhysicalAttachmentPlacement):MountedAccessorySeat{
  const id=p.attachmentId,s=positive(p.face);
  const bottom=id==='foregrip-vertical'||id==='foregrip-handstop';
- const light=id==='light-compact';
+ const laser=p.attachmentSlot==='laser';
+ const light=id==='light-compact'||laser;
  const x=p.x;
  const y=light?p.y:bottom?p.y-.5:p.y;
  const z=light?p.z+s*1.55:p.z;
- const volume:AccessoryVolume=light?{
+ const volume:AccessoryVolume=laser?{minX:x-1.4,maxX:x+1.4,minY:y-.8,maxY:y+.8,minZ:z-.8,maxZ:z+.8}:light?{
   minX:x-2.68,maxX:x+2.68,minY:y-.74,maxY:y+.74,
   minZ:z-.74,maxZ:z+.74
  }:id==='foregrip-vertical'?{
@@ -58,7 +59,7 @@ export function mountedSeatFromPlacement(p:PhysicalAttachmentPlacement):MountedA
   volume,
   ...(id==='foregrip-vertical'?{hand:{x,y:p.y-3.1,z:-2.05}}:
    id==='foregrip-handstop'?{hand:{x:x-.60,y:p.y-1.04,z:-2.65}}:{}),
-  ...(light?{lens:{x:x+2.68,y,z}}:{})
+  ...(light?{lens:{x:x+(laser?1.4:2.68),y,z}}:{})
  };
 }
 const overlaps=(a:AccessoryVolume,b:AccessoryVolume):boolean=>
@@ -75,7 +76,7 @@ export function accessorySeatsConflict(a:MountedAccessorySeat,
  if(overlaps(a.volume,b.volume))return true;
  const grip=a.hand?a:b.hand?b:null;
  const other=grip===a?b:grip===b?a:null;
- if(grip&&other?.slot==='light'&&grip.hand){
+ if(grip&&(other?.slot==='light'||other?.slot==='laser')&&grip.hand){
   const hand=grip.hand;
   return hand.x>=other.volume.minX-1&&hand.x<=other.volume.maxX+1&&
    hand.y>=other.volume.minY-1.1&&hand.y<=other.volume.maxY+1.1&&
@@ -84,10 +85,10 @@ export function accessorySeatsConflict(a:MountedAccessorySeat,
  return false;
 }
 const active=(c:WeaponConfiguration):readonly string[]=>[
- c.slots.opticMount,c.slots.optic,c.slots.foregrip,c.slots.light
-].filter(x=>![
+ c.slots.opticMount,c.slots.optic,c.slots.foregrip,c.slots.light,c.slots.laser
+].filter(x=>!!x&&![
  'optic-mount-none','optic-irons','optic-g36-integrated','optic-g36-single',
- 'foregrip-none','light-none'
+ 'foregrip-none','light-none','laser-none'
 ].includes(x));
 /** Bounded layout search (four slots, at most 6 options per slot). Existing
  * optic support is ordered first. No newly requested light can silently
@@ -116,11 +117,11 @@ export function resolveMountedAccessoryLayout(c:WeaponConfiguration):AccessoryLa
  // before grip, then light. When equally feasible, preserve preferred
  // candidate order rather than an arbitrary mesh build order.
  const weight=(slot:WeaponAttachmentSlot)=>slot==='opticMount'?10000:
-  slot==='optic'?1000:slot==='foregrip'?100:slot==='light'?10:0;
+  slot==='optic'?1000:slot==='foregrip'?100:slot==='light'?10:slot==='laser'?1:0;
  let best:MountedAccessorySeat[]=[];
  let bestScore=-1,visited=0;
  const search=(index:number,picked:MountedAccessorySeat[],score:number):void=>{
-  if(++visited>12000)return;
+  if(++visited>80000)return;
   if(index===choices.length){
    if(score>bestScore){best=[...picked];bestScore=score;}
    return;

@@ -27,9 +27,9 @@ import {FAMILY_PARTS,FAMILY_PART_SLOTS,familyPreset,initialWeaponFamilyBuild,
  from './equipment-weapon-families.ts';
 
 /** Mount is distinct from optic: a classic HK claw base can hold a sight. */
-export type WeaponAttachmentSlot='opticMount'|'optic'|'muzzle'|'foregrip'|'stock'|'light'|'sling';
+export type WeaponAttachmentSlot='opticMount'|'optic'|'muzzle'|'foregrip'|'stock'|'light'|'laser'|'sling';
 export const WEAPON_ATTACHMENT_SLOTS:readonly WeaponAttachmentSlot[]=
- ['opticMount','optic','muzzle','foregrip','stock','light','sling'];
+ ['opticMount','optic','muzzle','foregrip','stock','light','laser','sling'];
 export type WeaponConfiguration={
  version:1;weapon:WeaponId;slots:Record<WeaponAttachmentSlot,string>;
  /** Authored visual family. Missing builds resolve to a real current family. */
@@ -117,6 +117,10 @@ export const WEAPON_ATTACHMENTS:Readonly<Record<string,WeaponAttachment>>={
   massKg:0,massX:8,mountX:9,mountY:-.5,mountZ:2.4},
  'light-compact':{id:'light-compact',name:'Compact Weapon Light',slot:'light',compatible:RAIL,
   massKg:.14,massX:9,mountX:9,mountY:-.5,mountZ:2.4},
+ 'laser-none':{id:'laser-none',name:'No Laser',slot:'laser',compatible:ALL,massKg:0,massX:0,mountX:9,mountY:0,mountZ:0},
+ 'laser-red':{id:'laser-red',name:'Red Laser',slot:'laser',compatible:RAIL,massKg:.08,massX:9,mountX:9,mountY:0,mountZ:0},
+ 'laser-green':{id:'laser-green',name:'Green Laser',slot:'laser',compatible:RAIL,massKg:.10,massX:9,mountX:9,mountY:0,mountZ:0},
+ 'laser-ir':{id:'laser-ir',name:'IR Laser',slot:'laser',compatible:RAIL,massKg:.11,massX:9,mountX:9,mountY:0,mountZ:0},
  'sling-none':{id:'sling-none',name:'No Sling',slot:'sling',compatible:ALL,
   massKg:0,massX:0,mountX:-12,mountY:0,mountZ:0},
  'sling-two-point':{id:'sling-two-point',name:'Two-Point Sling',slot:'sling',compatible:ALL,
@@ -148,7 +152,7 @@ export const WEAPON_PLATFORMS:Readonly<Record<WeaponId,PlatformGeometry>>={
 };
 const DEFAULT_IDS:Readonly<Record<WeaponAttachmentSlot,string>>={
  opticMount:'optic-mount-none',optic:'optic-irons',muzzle:'muzzle-bare',foregrip:'foregrip-none',
- stock:'stock-standard',light:'light-none',sling:'sling-none'
+ stock:'stock-standard',light:'light-none',laser:'laser-none',sling:'sling-none'
 };
 export function initialWeaponConfiguration(weapon:WeaponId='carbine'):WeaponConfiguration{
  return {version:1,weapon,slots:{...DEFAULT_IDS}};
@@ -171,6 +175,7 @@ export function familyAccessoryAllowed(build:WeaponFamilyBuild,
   if(slot==='muzzle')return id==='muzzle-bare';
   if(slot==='foregrip')return id==='foregrip-none';
   if(slot==='light')return id==='light-none';
+  if(slot==='laser')return id==='laser-none';
  }
  if(build.family==='g36'){
   const receiver=build.parts.receiver;
@@ -186,6 +191,7 @@ export function familyAccessoryAllowed(build:WeaponFamilyBuild,
   }
   if(slot==='foregrip')return id==='foregrip-none'||guardRail;
   if(slot==='light')return id==='light-none'||guardRail;
+  if(slot==='laser')return id==='laser-none'||guardRail;
  }
  if(slot==='stock')return id==='stock-standard';
  // M1.1: physical mount eligibility belongs to the installed parts, not
@@ -224,7 +230,7 @@ export function familyAccessoryAllowed(build:WeaponFamilyBuild,
 /** Shared for Campaign and Quick Play; ownership is checked separately. */
 export function weaponAttachmentAllowed(config:WeaponConfiguration,
  slot:WeaponAttachmentSlot,id:string):boolean{
- return compatibleWeaponAttachment(config.weapon,slot,id)&&
+ return (slot!=='laser'||id==='laser-none'||!!config.build&&physicalWeaponMountSlots(config.build,config.slots.opticMount).some(s=>s.role==='light'&&s.standard==='picatinny'))&&compatibleWeaponAttachment(config.weapon,slot,id)&&
   (config.build?familyAccessoryAllowed(config.build,slot,id,
    config.slots.opticMount):
    (id!=='optic-g36-integrated'&&(slot!=='opticMount'||id==='optic-mount-none')));
@@ -285,7 +291,7 @@ export function setWeaponAttachment(config:WeaponConfiguration,slot:WeaponAttach
  // Removing a mount makes its optic invalid: reset just that dependency.
  // Keep this as one immutable transaction without introducing V2 saves.
  const mounts=copyMountSelections(config.mountSelections);
- if(mounts&&(slot==='optic'||slot==='foregrip'||slot==='light'))
+ if(mounts&&(slot==='optic'||slot==='foregrip'||slot==='light'||slot==='laser'))
   delete mounts[slot];
  return readWeaponConfiguration({...config,
   mountSelections:mounts,slots:{...config.slots,[slot]:id}},config.weapon);
@@ -316,7 +322,7 @@ export function sameWeaponConfiguration(a?:WeaponConfiguration,b?:WeaponConfigur
  if(a===b)return true;
  if(!a||!b||a.weapon!==b.weapon||a.version!==b.version)return false;
  for(const slot of WEAPON_ATTACHMENT_SLOTS)
-  if(a.slots[slot]!==b.slots[slot])return false;
+  if((a.slots[slot]??DEFAULT_IDS[slot])!==(b.slots[slot]??DEFAULT_IDS[slot]))return false;
  if(!sameMountSelections(a.mountSelections,b.mountSelections))return false;
  if((a.stockPosition??'deployed')!==(b.stockPosition??'deployed'))return false;
  if(a.build?.family!==b.build?.family)return false;

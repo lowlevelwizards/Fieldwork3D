@@ -3,7 +3,7 @@
  * Identity is the accessory plus its physically authored owner, surface and face.
  */
 import type {WeaponAttachmentSlot} from '../../equipment-weapon-assemblies.ts';
-export type MountableSlot='optic'|'foregrip'|'light';
+export type MountableSlot='optic'|'foregrip'|'light'|'laser';
 export type MountFace='top'|'bottom'|'left'|'right';
 export type MountStandard='picatinny'|'ak-side-dovetail'|'hk-claw';
 export type MountSelection=Readonly<{
@@ -11,7 +11,7 @@ export type MountSelection=Readonly<{
  face:MountFace;standard:MountStandard;position:number;
 }>;
 export type MountSelections=Partial<Record<MountableSlot,MountSelection>>;
-export const MOUNTABLE_SLOTS:readonly MountableSlot[]=['optic','foregrip','light'];
+export const MOUNTABLE_SLOTS:readonly MountableSlot[]=['optic','foregrip','light','laser'];
 const validId=(v:unknown):v is string=>
  typeof v==='string'&&v.length>0&&v.length<=110&&/^[a-z0-9][-a-z0-9:_]*$/.test(v);
 export function readMountSelection(raw:unknown):MountSelection|undefined{
