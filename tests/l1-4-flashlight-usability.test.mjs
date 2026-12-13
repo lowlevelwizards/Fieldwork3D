@@ -226,15 +226,17 @@ test('F2 local portable training kit does not carry over mounted lights or touch
  }
  assert.deepEqual(cfg,snapshot);
 });
-test('F0 portable campaign light is a primary kit control, with transaction authorization intact',()=>{
+test('F0 portable campaign light shares the utility slot and transaction authorization',()=>{
  const code=readFileSync(new URL('../src/ui/campaign/quick-kit.ts',import.meta.url),'utf8');
- const start=code.indexOf("field('PORTABLE LIGHT'");
- const end=code.indexOf('if(actions.equipNightVision)',start);
+ const start=code.indexOf("for(const [slot,label] of [['armor'");
+ const end=code.indexOf('if(primaryIssued&&actions.equipAttachment)',start);
  assert.ok(start>=0&&end>start);
  const block=code.slice(start,end);
+ assert.match(block,/\['utility','UTILITY'\]/);
  assert.match(block,/equipCampaignGear/);
  assert.match(block,/actions\.equipGear/);
- assert.doesNotMatch(block,/lightGrid/);
- assert.match(block,/Handheld/);
+ assert.match(block,/item\.id==='utility-light'\?'Handheld/);
+ assert.match(block,/item\.id!=='utility-nvg'/);
+ assert.doesNotMatch(code,/field\('PORTABLE LIGHT'/);
  assert.equal(itemDefinition('utility-headlamp'),undefined);
 });
