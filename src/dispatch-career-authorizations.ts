@@ -39,6 +39,23 @@ export const CAPABILITIES=[
 ];
 export const BASELINE_EXTRA=new Set([...g('equipment','belt-light','legs-light','hands-gloves','feet-light','utility-radio','top-uniform','feet-boots','feet-hiking-boots','head-bump','backpack-hydration','feet-leather','belt-none'),...g('secondary-model','glock-g26','glock-g19x','glock-g19-gen5-mos')]);
 export const AUTHORIZATION_COST=20;
+/** Pressure A0: scheduling order is separate from canonical storage order.
+ * Keep the registry order stable: existing version-one saves and receipts
+ * validate against it. Major capabilities move earlier; specialist tail
+ * remains long. All costs, conduct gates and one-per-settlement semantics stay.
+ */
+export const AUTHORIZATION_PRIORITY:readonly string[]=["trauma","shotgun","team-3","weapon-light","helmet","load-carriage","smg","door-control","team-4","plate","flash","carbine","reflex","handling","rifle","shield","night","team-6","camera","entry-tools","cutters","smoke","specialist-entry","charge","magnification","sound","ir","markers","team-8","dual-night","visible-laser","ir-laser"];
+const AUTHORIZATION_PREREQUISITES:Readonly<Record<string,readonly string[]>>={
+ 'team-4':['team-3'],'team-6':['team-4'],'team-8':['team-6'],
+ 'smg':['shotgun'],'carbine':['smg'],'rifle':['carbine'],
+ 'plate':['helmet'],'dual-night':['night'],'ir':['night'],'ir-laser':['night']
+};
+export const authorizationRoadmap=()=>AUTHORIZATION_PRIORITY.map(id=>CAPABILITIES.find(c=>c.id===id)!);
+function nextAuthorization(a:AuthorizationState){
+ return authorizationRoadmap().find(c=>!a.earned.includes(c.id)&&
+  (AUTHORIZATION_PREREQUISITES[c.id]??[]).every(id=>a.earned.includes(id)));
+}
+
 export type AuthorizationState=Readonly<{version:1;earned:readonly string[];credit:number;legacySuccessful:number}>;
 export type AuthorizationReceipt=Readonly<{version:1;earned:string|null;creditBefore:number;creditAfter:number;change:number}>;
 const whole=(n:unknown,max:number):n is number=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=0&&n<=max;
@@ -67,7 +84,7 @@ export function careerStandingDelta(conduct:ConductReceipt|null){
  return conduct.requestedDelta>0?Math.ceil(conduct.requestedDelta/2):conduct.requestedDelta;
 }
 export function advanceAuthorizations(a:AuthorizationState,conduct:ConductReceipt|null,department:{standing:number},calendarPenalty=0){
- const next=CAPABILITIES.find(c=>!a.earned.includes(c.id));
+ const next=nextAuthorization(a);
  const change=conduct?conduct.seriousHarm?-12:Math.round((conduct.score-55)/4)-Math.max(0,calendarPenalty):0;
  const boundedChange=Math.max(-12,Math.min(12,change));
  let credit=Math.min(40,Math.max(0,a.credit+boundedChange));
@@ -81,4 +98,4 @@ export function careerTrustLabel(a:AuthorizationState,standing:number){
  const tier=p>=28?'Distinguished':p>=22?'Highly regarded':p>=15?'Trusted':p>=9?'Established':p>=3?'Developing':'Provisional';
  return standing<50&&p>=3?'Developing':tier;
 }
-export function projectAuthorizations(a:AuthorizationState,standing:number){return {next:CAPABILITIES.find(c=>!a.earned.includes(c.id))??null,credit:a.credit,cost:20,tier:careerTrustLabel(a,standing),earned:CAPABILITIES.filter(c=>a.earned.includes(c.id))};}
+export function projectAuthorizations(a:AuthorizationState,standing:number){return {next:nextAuthorization(a)??null,credit:a.credit,cost:20,tier:careerTrustLabel(a,standing),earned:CAPABILITIES.filter(c=>a.earned.includes(c.id))};}
