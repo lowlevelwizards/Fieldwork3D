@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {dispatchCaseCloseout} from '../src/dispatch-case-closeout.ts';
 import {newDispatchPatrolCareer} from '../src/dispatch-campaign-starter.ts';
 import {acceptContract,resolveOperation,readCampaign,standDownCampaignDay} from '../src/campaign-state.ts';
+import {calendarProjection} from '../src/dispatch-response-calendar.ts';
 import {dispatchContinuity,recordedOperationTitle,dispatchOutcomeStory,dispatchInvestigationSubjects} from '../src/briefing/dispatch-continuity.ts';
 
 test('F1: prior operation identity and only the receipt authorizing a branch survive reload',()=>{
@@ -54,9 +55,9 @@ test('F4: long-run recorded identities and verified links remain consistent acro
  for(let seed=920;seed<926;seed++){
   let c=newDispatchPatrolCareer(seed);
   for(let day=0;day<20;day++){
-   const k=c.contracts.find(x=>x.status==='available'&&x.deadline>=c.day&&!x.deferredUntil);
+   const k=calendarProjection(c).actionable[0];
    if(!k){c=standDownCampaignDay(c);continue;}
-   const active=acceptContract(c,k.id);
+   const active=acceptContract(c,k.id);assert.equal(active.activeContractId,k.id);
    c=resolveOperation(active,{id:'f-long-'+seed+'-'+day,contractId:k.id,day:c.day,outcome:'success',grade:'B',
    elapsed:60,participatingIds:c.squadIds,casualties:[],objective:true,events:[],
    recoveredEvidence:[{id:'records-'+day,kind:'documents'},{id:'contact-'+day,kind:'communications'}]});
