@@ -43,7 +43,7 @@ function auditCareer(seed,policy){
   for(const k of board.actionable)add(offers,String(k.dispatchCase?.careerBand??'unbanded'));
   const k=policy==='related-first'?(board.actionable.find(k=>k.followUpOf)??board.actionable[0]):board.actionable[0];
   if(!k){stop='no actionable case at operation '+op;break;}
-  add(chosen,String(k.dispatchCase?.careerBand??'unbanded')+'|'+k.scale+'|risk'+k.risk+'|'+(k.dispatchCase?.pressure?.tier??'legacy'));
+  add(chosen,String(k.dispatchCase?.careerBand??'unbanded')+'|'+k.scale+'|risk'+k.risk+'|'+(k.dispatchCase?.pressure?.version===2?'investigation-'+k.dispatchCase.pressure.depth:k.dispatchCase?.pressure?.tier??'legacy'));
   if(recommendedDeploymentStrength(k)>board.assigned)understrength++;
   const env=campaignEnvironment(k.seed,'civilian',k.dispatchCase?.careerBand,k.dispatchCase?.environmentPolicy,k.dispatchCase?.pressure);
   add(lighting,env.mode);
