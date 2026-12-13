@@ -6,8 +6,6 @@ import type {Session} from './breach-game.ts';
 import {createCivilian} from './breach-civilian-types.ts';
 import {civilianRefugePoints} from './breach-civilian-refuge.ts';
 
-const near=(a:{x:number;y:number},b:{x:number;y:number},r:number)=>
- Math.hypot(a.x-b.x,a.y-b.y)<=r;
 export type MissingPersonRecovery={operatorId:string;carrierId:string};
 
 /** Install after scenario reset and before GO. A named campaign recovery
