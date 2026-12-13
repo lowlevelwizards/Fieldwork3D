@@ -19,7 +19,7 @@ export function pressureBandAllowed(p:CareerPressure,band:unknown):band is Caree
  return validCareerCaseBand(band)&&WEIGHTS[p.tier-1][band]>0;
 }
 export function samplePressureBand(seed:number,p:CareerPressure,standing:number,nonRoutine=false):CareerCaseBand{
- const weights=WEIGHTS[p.tier-1].map((w,i)=>i===0&&nonRoutine||standing<35&&i>1?0:w);
+ const weights:number[]=WEIGHTS[p.tier-1].map((w,i)=>i===0&&nonRoutine||standing<35&&i>1?0:w);
  let roll=encounterRng(seed,1151)()*weights.reduce((a,b)=>a+b,0);
  for(let i=0;i<weights.length;i++){roll-=weights[i];if(roll<0)return i as CareerCaseBand;}
  return 0;
