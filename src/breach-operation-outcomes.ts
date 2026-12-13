@@ -3,6 +3,7 @@ import {DEPLOYMENT_SLOTS} from './breach-deployment-slots.ts';
  * are separate authorities. The live squad remains the only AI/motor input.
  * A removed operator is archived for replay/debrief, never teleported.
  */
+import {EXTRACTION_HALF_EXTENT,pointInExtraction} from './breach-extraction-zone.ts';
 import {pairInExtraction} from './breach-transport-gameplay.ts';
 import {releaseTransport} from './breach-transport-custody.ts';
 import type {CivilianActor} from './breach-civilian-types.ts';
@@ -20,9 +21,10 @@ export type OperationOutcome={
  evacuatedCasualtyIds:string[];
  leftBehindOperatorIds:string[];
 };
-export const EXTRACTION_RADIUS=37;
+/** Historical export; now denotes the rectangular half extent. */
+export const EXTRACTION_RADIUS=EXTRACTION_HALF_EXTENT;
 const inExtraction=(s:Pick<Session,'scenario'>,p:{x:number;y:number})=>
- Math.hypot(p.x-s.scenario.extract.x,p.y-s.scenario.extract.y)<=EXTRACTION_RADIUS;
+ pointInExtraction(p,s.scenario.extract);
 
 /** Reporting only: retained physical extraction snapshots are not actors
  * in the live combat, fog, AI or collision loops. Preserve roster order. */
