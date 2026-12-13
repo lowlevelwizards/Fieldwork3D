@@ -1,4 +1,5 @@
 /** CT13: execution-side occupied hands and actual pair extraction rules. */
+import {pointInExtraction} from './breach-extraction-zone.ts';
 import type {PlanNode} from './breach-plan.ts';
 import type {Door} from './breach-core.ts';
 export function isTransportRelease(n:PlanNode|undefined,patientId:string|null){
@@ -18,5 +19,5 @@ export function transportOrderAllowed(n:PlanNode,patientId:string,doors:readonly
 }
 export function pairInExtraction(carrier:{x:number;y:number},patient:{x:number;y:number},
  extract:{x:number;y:number},radius:number){
- return [carrier,patient].every(p=>Math.hypot(p.x-extract.x,p.y-extract.y)<=radius);
+ return [carrier,patient].every(p=>pointInExtraction(p,extract,radius));
 }
