@@ -50,7 +50,7 @@ export function equipDroppedPrimary(s:Session,a:TeamActor,item:DroppedFirearm):b
  a.groundedPrimaryId=null;a.primaryPlacement=undefined;
  a.retentionTransition=undefined;a.retentionHolstering=false;
  a.secondarySwitch=initialSecondarySwitch();a.secondaryReload=null;
- a.weaponLightOn=false;a.aim=0;a.velocity=0;
+ a.weaponLightOn=false;a.laserOn=false;a.aim=0;a.velocity=0;
  item.physicalId=physicalId;item.status='retrieved';item.securedById=undefined;
  refreshCarriedBurden(a);
  return true;

@@ -33,7 +33,7 @@ export function quoteAttachmentTransfer(stock:Readonly<Record<string,number>>,
  // Return all detached paid parts first. Replacement may consume one of
  // those *same* items, but no item can ever be returned twice.
  for(const slot of WEAPON_ATTACHMENT_SLOTS){
-  const old=previous.slots[slot];
+  const old=previous.slots[slot]??defaults[slot];
   if(old===next.slots[slot]||old===defaults[slot])continue;
   const price=attachmentPrice(old);
   if(price<0)return denied('Unknown removed accessory '+old);
@@ -45,8 +45,8 @@ export function quoteAttachmentTransfer(stock:Readonly<Record<string,number>>,
  const purchases:AttachmentAcquisition[]=[];
  let cost=0;
  for(const slot of WEAPON_ATTACHMENT_SLOTS){
-  const id=next.slots[slot];
-  if(id===previous.slots[slot])continue;
+  const id=next.slots[slot]??defaults[slot];
+  if(id===(previous.slots[slot]??defaults[slot]))continue;
   const price=priceFor(id);
   if(price<0)return denied('Unknown inventory attachment '+id);
   if(price===0)continue;
