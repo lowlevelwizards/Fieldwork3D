@@ -98,9 +98,9 @@ test('Patrol B: defensive contact uses recent incident evidence, not just person
  assert.equal(defensiveContactEvidence(10,{...calm,lastHitAt:9},{lastShotAt:-100}),true);
  assert.equal(defensiveContactEvidence(10,{...calm,suppression:.2},{lastShotAt:-100}),true);
 });
-test('Patrol B: contextual labels expose Challenge and Defensive',()=>{
+test('Patrol B: contextual labels expose Surrender and Defensive',()=>{
  const actions=contextActionChoices({door:false,node:false,flashRemaining:0,posture:'stand',pace:'walk',firePolicy:'return',reserve:0,magazine:0,nearSuspect:true});
- assert.equal(actions.find(x=>x.id==='ctxChallengeSuspect')?.label,'CHALLENGE');
+ assert.equal(actions.find(x=>x.id==='ctxChallengeSuspect')?.label,'SURRENDER');
  assert.equal(actions.find(x=>x.id==='ctxFire')?.label,'DEFENSIVE');
 });
 
