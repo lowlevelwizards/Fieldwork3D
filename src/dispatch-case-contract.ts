@@ -16,7 +16,7 @@ export type DispatchCaseV1=Readonly<{
  careerBand?:CareerCaseBand;
  /** E: new offers opt into the versioned environment policy; older saves stay exact. */
  environmentPolicy?:2;
- /** New funded-career independent offer policy; absent retains legacy generation. */
+ /** Funded-career independent or investigation offer policy; absent retains legacy generation. */
  pressure?:CareerPressure;
 }>;
 
