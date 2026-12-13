@@ -1476,6 +1476,11 @@ const quickPlayController=createBreachQuickPlayController({
    if(updated===persistentRoster)return false;
    persistentRoster=updated;saveRoster();return true;
   },
+  equipLaser:(id,partId)=>{
+   const updated=configureRosterWeapon(persistentRoster,id,'laser',partId);
+   if(updated===persistentRoster)return false;
+   persistentRoster=updated;saveRoster();return true;
+  },
   equipWeaponPreset:(id,presetId)=>{
    const updated=equipRosterCatalogPreset(persistentRoster,id,presetId);
    if(updated===persistentRoster)return false;

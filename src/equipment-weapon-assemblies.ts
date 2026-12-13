@@ -18,6 +18,7 @@ import {r870Barrel,r870Tube} from './weapons/geometry/r870-front-p14.ts';
 import {r870RearPair,R870_REAR_PARTS} from './weapons/geometry/r870-rear-p12.ts';
 import {EQUIPMENT_CATALOG} from './equipment-catalog.ts';
 import {opticProfile} from './weapons/geometry/optic-profiles.ts';
+import {resolveMountedAccessoryLayout} from './weapons/geometry/mounted-accessory-layout.ts';
 import {physicalWeaponMountSlots} from './weapons/geometry/weapon-physical-mount-slots.ts';
 import {readMountSelections,copyMountSelections,sameMountSelections,
  type MountSelections} from './weapons/geometry/weapon-mount-selections.ts';
@@ -293,8 +294,13 @@ export function setWeaponAttachment(config:WeaponConfiguration,slot:WeaponAttach
  const mounts=copyMountSelections(config.mountSelections);
  if(mounts&&(slot==='optic'||slot==='foregrip'||slot==='light'||slot==='laser'))
   delete mounts[slot];
- return readWeaponConfiguration({...config,
+ const next=readWeaponConfiguration({...config,
   mountSelections:mounts,slots:{...config.slots,[slot]:id}},config.weapon);
+ if(next.slots.laser!=='laser-none'&&['laser','light','foregrip','optic','opticMount'].includes(slot)){
+  const layout=resolveMountedAccessoryLayout(next);
+  if(layout.unresolved.some(x=>x.attachmentId===next.slots.laser))return config;
+ }
+ return next;
 }
 /** Select an authored model using the currently owned gameplay class.
  * It never buys or converts a physical Campaign gun behind the player's back.

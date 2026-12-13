@@ -18,7 +18,7 @@ export function effectiveLaser(a:TeamActor|undefined):LaserMode|null{
  return fittedLaser(a);
 }
 export function laserEditable(a:TeamActor|undefined,phase:string,replay=false):boolean{
- return !!a&&a.health>0&&!replay&&(phase==='planning'||phase==='running')&&fittedLaser(a)!==null;
+ return !!a&&a.health>0&&!a.surrendered&&!a.restrained&&!replay&&(phase==='planning'||phase==='running')&&fittedLaser(a)!==null;
 }
 export const visibleLaserMode=(a:TeamActor|undefined,optic:boolean):LaserMode|null=>{
  const mode=effectiveLaser(a);return mode==='ir'&&!optic?null:mode;
@@ -33,5 +33,5 @@ export function laserControlState(a:TeamActor|undefined,phase:string,replay=fals
  const fitted=fittedLaser(a),active=effectiveLaser(a),requested=!!a?.laserOn;
  const name=fitted==='ir'?'IR LASER':'LASER';
  return {fitted:!!fitted,pressed:!!fitted&&requested,disabled:!laserEditable(a,phase,replay),
-  text:name+' '+(active?'ON':requested?'STOWED':'OFF')};
+  text:name+' '+(active?(active==='ir'&&!nvgOperational(a)?'ON · NVG UP':'ON'):requested?'STOWED':'OFF')};
 }

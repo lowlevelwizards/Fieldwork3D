@@ -44,7 +44,7 @@ export function arsenalRecipeVisualKey(recipe:ArsenalRecipeV2):string{
   })]);
 }
 export const copyArsenalRecipe=(recipe:ArsenalRecipeV2):ArsenalRecipeV2=>({
- ...recipe,parts:{...recipe.parts},accessories:{...recipe.accessories},
+ ...recipe,parts:{...recipe.parts},accessories:{...recipe.accessories,laser:recipe.accessories.laser??'laser-none'},
  ...(recipe.stockPosition?{stockPosition:recipe.stockPosition}:{}),
  ...(recipe.mountSelections?{mountSelections:copyMountSelections(recipe.mountSelections)}:{})
 });
@@ -154,6 +154,6 @@ export function sameArsenalRecipe(a:ArsenalRecipeV2,b:ArsenalRecipeV2):boolean{
   !sameMountSelections(a.mountSelections,b.mountSelections))return false;
  for(const slot of FAMILY_PART_SLOTS)if(a.parts[slot]!==b.parts[slot])return false;
  for(const slot of ARSENAL_ACCESSORY_SLOTS)
-  if(a.accessories[slot]!==b.accessories[slot])return false;
+  if((a.accessories[slot]??(slot==='laser'?'laser-none':undefined))!==(b.accessories[slot]??(slot==='laser'?'laser-none':undefined)))return false;
  return true;
 }

@@ -55,7 +55,7 @@ export function arsenalReferenceIdentity(recipe:ArsenalRecipeV2):{
  const factory=selectWeaponFamilyPreset(
   initialWeaponConfiguration(recipe.weapon),ref.legacy.id);
  const accessoriesChanged=ARSENAL_ACCESSORY_SLOTS.some(slot=>
-  recipe.accessories[slot]!==factory.slots[slot]);
+  (recipe.accessories[slot]??(slot==='laser'?'laser-none':undefined))!==factory.slots[slot]);
  const modified=bodyChanged||accessoriesChanged||!!recipe.stockPosition;
  return {name:ref.name+(modified?' · Modified':''),referenceId:ref.id,
   modified,ambiguous:false};

@@ -37,8 +37,9 @@ export function proposeArsenalRecipeLoad(current:ArsenalRecipeV2,
    changes.push({key,from:current.parts[key],to:next.parts[key]});
  }
  for(const key of ARSENAL_ACCESSORY_SLOTS){
-  if(current.accessories[key]!==next.accessories[key])
-   changes.push({key,from:current.accessories[key],to:next.accessories[key]});
+  const from=current.accessories[key]??(key==='laser'?'laser-none':undefined);
+  if(from!==next.accessories[key])
+   changes.push({key,from:from??'',to:next.accessories[key]});
  }
  return {valid:true,changes,nextRecipe:next};
 }

@@ -113,15 +113,16 @@ export function resolveMountedAccessoryLayout(c:WeaponConfiguration):AccessoryLa
   return {id,fit,locked:!!chosen,
    candidates:options.map(mountedSeatFromPlacement)};
  });
- // Bounded search, at most 4 slots x 8 candidates. Preserve prior optic
+ // Bounded search, at most 5 slots x 8 candidates. Preserve prior optic
  // before grip, then light. When equally feasible, preserve preferred
  // candidate order rather than an arbitrary mesh build order.
  const weight=(slot:WeaponAttachmentSlot)=>slot==='opticMount'?10000:
   slot==='optic'?1000:slot==='foregrip'?100:slot==='light'?10:slot==='laser'?1:0;
+ const visitLimit=ids.length>4?80000:12000;
  let best:MountedAccessorySeat[]=[];
  let bestScore=-1,visited=0;
  const search=(index:number,picked:MountedAccessorySeat[],score:number):void=>{
-  if(++visited>80000)return;
+  if(++visited>visitLimit)return;
   if(index===choices.length){
    if(score>bestScore){best=[...picked];bestScore=score;}
    return;
