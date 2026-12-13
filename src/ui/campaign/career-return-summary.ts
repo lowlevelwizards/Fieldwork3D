@@ -1,3 +1,4 @@
+import {projectOperationCloseout} from '../../campaign-operation-summary.ts';
 import {CAPABILITIES} from '../../dispatch-career-authorizations.ts';
 import {responseIsQueued} from '../../dispatch-response-calendar.ts';
 import {readinessLabel} from '../../campaign-personnel-readiness.ts';
@@ -23,10 +24,11 @@ export function projectCareerReturn(c:CampaignState){
   k.status==='available'&&!responseIsQueued(k)&&k.deadline>=c.day)
   .sort((a,b)=>a.deadline-b.deadline||a.id.localeCompare(b.id));
  const caseTitle=(k:Contract)=>campaignIncidentView(c,k).title;
+ const closeout=projectOperationCloseout(report);
  const evidence=typeof report.intelRecovered==='number'&&Number.isFinite(report.intelRecovered)?
   Math.max(0,Math.floor(report.intelRecovered)):null;
  return {reportId:report.id,title,headline,day:report.day,story:dispatchOutcomeStory(c,report),
-  objective:report.objective?'Objective recorded complete':'Objective recorded incomplete',
+  objective:closeout.objectiveLabel,closeout,
   newInvestigations:c.contracts.filter(k=>k.graph?.nodeId==='opening'&&
    k.id.startsWith('cg-root-'+(report.day+1)+'-')&&k.status==='available'&&!responseIsQueued(k)&&k.deadline>=c.day)
    .map(k=>({id:k.id,title:caseTitle(k)})),
