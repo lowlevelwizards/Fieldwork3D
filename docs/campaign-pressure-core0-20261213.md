@@ -116,8 +116,10 @@ historical; do not use its old gross rewards as current funded-career data.
 ## Implementation order and release gates
 A — authorization progression: explicit prerequisites and early major
 capabilities; existing receipt/validation/migration behavior retained.
-Initial targets for clean career: team 3 by operations 2–4, team 4 by 7–10,
-shotgun 2–4, SMG 5–8, improved protection 7–11. Keep specialist tail.
+Revised user-directed midpoint targets for a strong clean career: shotgun 4–5,
+team 3 at 5–6, SMG 12–14, team 4 at 15–17, plate 16–19, carbine 19–22,
+rifle 26–29, night 30–33. Keep specialist tail. Encounter diversity should
+increase after the first three operations independently of equipment access.
 No free recruits or automatic confiscation. Validate legacy grants and UI.
 B — extraction: one rectangular zone authority, contextual enter/decline
 interaction (no insertion prompt), existing queued fixed-tick exit,
@@ -154,3 +156,35 @@ CORE 0.6 harness includes save roundtrip and exact-once checks; targeted
 migration fixtures and source-run results still pending.
 Local checkout unavailable (DNS/network); no full Node/CI results claimed.
 No main merge or deployment in this checkpoint.
+
+## Release A interim implementation
+A0: separate authorization priority from canonical registry order; preserve v1
+state, earned IDs, receipt cost and one-per-settlement semantics. Explicit
+prerequisites for major families, personnel and night-related equipment.
+A1: HQ capability roadmap follows actual priority.
+A2: tests cover the moderated windows, UI projection consistency, registry
+completeness, inherited rights and unchanged evidence/standing gates.
+
+Arithmetic reproduction with sufficient standing (not actual CI results):
+| Capability | Old perfect | New perfect | New score 85 |
+|---|---:|---:|---:|
+| Shotgun | 6 | 4 | 5 |
+| Team 3 | 8 | 6 | 8 |
+| SMG | 19 | 13 | 18 |
+| Team 4 | 24 | 17 | 23 |
+| Plate | 26 | 19 | 25 |
+| Carbine | 31 | 22 | 30 |
+| Rifle | 42 | 28 | 38 |
+| Night | 48 | 31 | 43 |
+| Team 6 | 37 | 33 | 45 |
+| Team 8 | 53 | 53 | 73 |
+| Final | 59 | 59 | 80 |
+
+Existing careers retain earned equipment, funds and credit; future selections
+follow new priority. No retroactive award, no forced restart. Existing full
+campaign audit scripts/audit-campaign-overhaul.mjs already exercises spending
+and settlement; use it with the pressure harness for release acceptance.
+CORE 0 original PR head passed Ground Zero, operator/loadout, visual/world
+workflows; full diagnostic harness execution not established. Main comparison
+showed branch originally based on 0c3f2934, with no divergence at check time.
+Local git checkout still fails DNS. New A head needs its own verification.
