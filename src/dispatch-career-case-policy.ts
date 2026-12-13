@@ -32,7 +32,7 @@ const PATROL_CALLS=[
  ['rescue','welfare-response','house'],['rescue','missing-person','apartment'],
  ['capture','fugitive-lead','townhouse'],['intel','concealed-cache','house']
 ] as const;
-export function shapeIndependentCareerOffer(job:Contract,band:CareerCaseBand|undefined):Contract{
+export function shapeIndependentCareerOffer(job:Contract,band:CareerCaseBand|undefined,pressure?:CareerPressure):Contract{
  if(band===undefined)return job;
  if(!pressure&&band<=1&&!job.followUpOf&&!job.recoveryOperatorId){
   const [kind,incidentId,archetype]=PATROL_CALLS[(job.seed>>>0)%PATROL_CALLS.length];
