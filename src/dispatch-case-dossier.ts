@@ -100,7 +100,9 @@ export function dispatchCaseDossier(campaign:CampaignState,
    due:'REGION '+current.region+' · DEADLINE DAY '+current.deadline
   }),
   related:Object.freeze(related),
-  relatedLabel:current.followUpOf?
+  relatedLabel:current.dispatchCase?.pressure?.version===2?
+   'INVESTIGATION · RESPONSE '+current.dispatchCase.pressure.depth:
+   current.followUpOf?
    incomplete||related.some(row=>row.outcome==='unknown')?
     'RELATED OPERATION · PRIOR HISTORY INCOMPLETE':
     'RELATED OPERATION · '+related.length+' PRIOR RESPONSE'+
