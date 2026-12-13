@@ -131,6 +131,9 @@ import {weaponClearance} from './breach-weapon-clearance.ts';
 import {handlingIntentForMovement,teammateAheadProjectedOffset,sameStackDoor}
   from './breach-handling-context.ts';
 import {resolveWeaponAssembly} from './equipment-weapon-assemblies.ts';
+import {LaserCuePresenter} from './rendering/breach-laser-cue-presenter.ts';
+import {visibleLaserMode} from './equipment-laser-device.ts';
+import {laserGameTrace} from './rendering/breach-laser-game-trace.ts';
 import {DroppedFlashlightsPresenter} from './rendering/breach-dropped-flashlights-presenter.ts';
 import {visibleLightEmitting,infraredLightEmitting,handheldLightHeld,weaponLightEmitting} from './equipment-weapon-light-operations.ts';
 import {lightBeamBlockers,lightBeamFootprint,operatorLightBeam,OPERATOR_LIGHT_TINT}
@@ -919,6 +922,7 @@ export class TacticalScene3D{
   /** World-owned dropped firearms survive the character pose; no per-frame model creation. */
   private surrenderedFirearms=new SurrenderedFirearmsPresenter(this.scene);
   private droppedFlashlights=new DroppedFlashlightsPresenter(this.scene);
+  private laserCues=new LaserCuePresenter(this.scene);
   private tracerAxis=new THREE.Vector3(0,1,0);
   /** Shot visuals copy these values into meshes immediately. Scratch vectors
    * avoid three new Vector3 allocations per visible shot per render frame. */
@@ -1256,7 +1260,7 @@ export class TacticalScene3D{
       this.localIllumination.dispose();this.transientLights?.dispose();
       this.transientLights=null;
       this.fixtureLights.dispose(this.scene);this.contactShadowBatch.dispose(this.scene);
-      this.combatEffects.dispose();this.surrenderedFirearms.dispose();this.droppedFlashlights.dispose();
+      this.combatEffects.dispose();this.surrenderedFirearms.dispose();this.droppedFlashlights.dispose();this.laserCues.dispose();
       this.stainPreview?.dispose();this.dropletPreview?.dispose();
       this.tracerBatch?.dispose();this.impactPulseBatch?.dispose();this.dustPuffs?.dispose();
       this.grassPreview?.dispose();this.bushPreview?.dispose();
@@ -1506,7 +1510,7 @@ export class TacticalScene3D{
     for(const rig of this.civilianRigs.values())
       if('character' in rig)rig.character.dispose();
     this.civilianRigs.clear();
-    this.surrenderedFirearms.clear();this.droppedFlashlights.clear();
+    this.surrenderedFirearms.clear();this.droppedFlashlights.clear();this.laserCues.clear();
     if(this.rescueFigure)this.rescueFigure.visible=false;
     // A new layout can reuse the same seed, object revision and light tick.
     // Drop old beam obstruction geometry and force surviving friendly beams
@@ -2770,6 +2774,8 @@ export class TacticalScene3D{
     // A newly visible actor always bypasses this and poses immediately.
     const tacticalLighting=!this.photoClean&&!replay&&!replayDisclosurePolicy&&
       !bodycamAudition&&!physicalDirector?actorLightingLevels(s):null;
+    this.laserCues.begin();
+    let laserBlockers:ReturnType<typeof lightBeamBlockers>|undefined;
     let coldPrewarmBuilt=0;
     for(const actor of s.operators){
       const visible=presentActor(s,actor,omniscient,replayDisclosurePolicy);
@@ -3053,6 +3059,12 @@ export class TacticalScene3D{
         threatRange,friendlyNear:friendlyAhead,
         friendlyAhead:actuallyAhead,handlingIntent
       },s.doors,s.coverState,sessionWorldGeometry(s).walls,nearbyAllies);
+      const laserMode=(!replay&&!replayDisclosurePolicy||omniscient&&!personalDisclosure)&&object.root.visible?visibleLaserMode(actor,!replay&&!replayDisclosurePolicy&&nvgOperational(selectedActor)):null;
+      if(laserMode){
+       laserBlockers??=lightBeamBlockers(sessionWorldGeometry(s).walls,s.doors,s.coverState,windowCoveringSightSegments(s));
+       const cue=laserGameTrace(clearance.muzzle,laserMode,laserBlockers);
+       if(omniscient||this.presentationSight.query(s,'effect','laser:'+actor.id,cue.end))this.laserCues.show(actor.id,cue,laserMode);
+      }
       const lightOn=(visibleLightEmitting(actor,s.seconds)||!replay&&!replayDisclosurePolicy&&nvgOperational(selectedActor)&&infraredLightEmitting(actor))&&object.root.visible;
       // The shared receiver already shades the floor, walls, props and actors.
       // Retain the polygon only for the legacy/personal replay fallback.

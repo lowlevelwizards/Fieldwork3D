@@ -25,7 +25,8 @@ import type {ReplayActorIdentity} from '../breach-replay-manifest.ts';
 import type * as THREE from 'three';
 import type {MissionRecorder} from '../breach-replay.ts';
 import {activeRangeDiagnostic,rangeDiagnosticLabel,rangeTrialLabel,type RangeTrial} from '../equipment-training-diagnostics.ts';
-import {setSquadIllumination} from '../breach-tactical-control-commands.ts';
+import {laserControlState} from '../equipment-laser-device.ts';
+import {setSquadIllumination,toggleLaser} from '../breach-tactical-control-commands.ts';
 import {issuedNightVision} from '../equipment-loadouts.ts';
 import {lightControlState} from '../equipment-weapon-light-ui.ts';
 import {nvgControlState,nvgOperational,nvgDarkPresentation,nvgPresentationGain} from '../equipment-night-vision.ts';
@@ -654,6 +655,12 @@ export function createTacticalHudController(
    if(fieldLightButton.style.borderColor!==lightBorder)
      fieldLightButton.style.borderColor=lightBorder;
   }
+  const laserButton=ui.tacticalHud.querySelector<HTMLButtonElement>('.field-laser-control');
+  if(laserButton){
+   const laser=laserControlState(friendly.find(a=>a.id===selected),state.phase,replaying);
+   laserButton.hidden=!laser.fitted;laserButton.disabled=laser.disabled;writeDomText(laserButton,laser.text);
+   writeDomAttribute(laserButton,'aria-pressed',String(laser.pressed));writeDomAttribute(laserButton,'aria-label',laser.text);laserButton.title=laser.text;
+  }
   if(nvgButton){
    const selectedActor=friendly.find(a=>a.id===selected);
    const nvg=nvgControlState(selectedActor,state.phase,replaying);
@@ -1030,6 +1037,10 @@ for(const [order,label] of [['wait','WAIT 1s'],['reload','RELOAD'],['sync','SYNC
 if(actionCluster)actionCluster.before(groupPanel);else tacticalBar?.append(groupPanel);
 if(actionCluster)actionCluster.before(fieldLightButton);
 else tacticalBar?.append(fieldLightButton);
+const laserButton=document.createElement('button');laserButton.type='button';
+laserButton.className='field-laser-control field-light-control';laserButton.hidden=true;laserButton.textContent='LASER OFF';
+laserButton.addEventListener('click',()=>{if(port.replaying)return;if(toggleLaser(port.state,port.selected))port.audio.playOrderCue('equipment.flashlight_click');port.updateHud();});
+if(actionCluster)actionCluster.before(laserButton);else tacticalBar?.append(laserButton);
 nvgButton=document.createElement('button');
 nvgButton.type='button';nvgButton.className='field-nvg-control';
 nvgButton.hidden=true;nvgButton.textContent='NVG UP';
@@ -1349,7 +1360,7 @@ port.ui.contact.addEventListener('click',()=>{toggleContactRule(port.state,port.
      }
      if(e.code==='KeyF'&&!e.repeat&&!e.ctrlKey&&!e.metaKey){
        const light=config.ui.tacticalHud.querySelector<HTMLButtonElement>(
-         '.field-light-control');
+         '.field-light-control:not(.field-laser-control)');
        if(light&&!light.hidden&&!light.disabled){
          e.preventDefault();light.click();
        }
