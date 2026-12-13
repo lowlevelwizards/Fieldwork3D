@@ -8,9 +8,9 @@ import type {EncounterActorSpec,EncounterPremise} from './encounter-types.ts';
 import {encounterRng} from './encounter-rng.ts';
 const distance=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
 export function assignExteriorOccupants(site:Site,actors:EncounterActorSpec[],
- premise:EncounterPremise,seed:number):EncounterActorSpec[]{
+ premise:EncounterPremise,seed:number,pressure=false):EncounterActorSpec[]{
  const zones=site.exteriorZones??[];
- if(!zones.length||actors.length<3||premise==='vacant')return actors;
+ if(!zones.length||actors.length<(pressure?1:3)||premise==='vacant')return actors;
  const rng=encounterRng(seed,9);
  const industrial=['garage','warehouse','utility'].includes(site.archetype??'house');
  const chance=premise==='guarded'||premise==='defensive'? .66 :
