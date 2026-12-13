@@ -37,15 +37,19 @@ export function deployedTeam(s:Pick<Session,'operators'|'extractedOperators'>):T
 }
 
 export function canConcludeWithdrawal(s:Pick<Session,
- 'operators'|'scenario'|'withdrawalRequested'|'extractedOperators'>):boolean{
+ 'operators'|'scenario'|'withdrawalRequested'|'extractedOperators'>&Partial<Pick<Session,'civilians'>>):boolean{
  if(s.withdrawalRequested!==true)return false;
  const mobile=s.operators.filter(a=>a.side==='blue'&&a.health>0);
  if(!mobile.length)return s.extractedOperators?.some(a=>a.health>0)??false;
- return mobile.every(a=>inExtraction(s,a.p));
+ return mobile.every(a=>{
+  if(!inExtraction(s,a.p))return false;
+  const patient=a.carryingId?[...s.operators,...(s.civilians??[])].find(p=>p.id===a.carryingId&&p.carriedById===a.id&&p.deathAt==null):undefined;
+  return !patient||inExtraction(s,patient.p);
+ });
 }
 /** Dispatch never auto-finishes at the exit; an explicit withdrawal still works. */
 export function operationExitAuthorized(s:Pick<Session,
- 'manualCloseout'|'operators'|'scenario'|'withdrawalRequested'|'extractedOperators'|'missingRecoveryTargetId'>):boolean{
+ 'manualCloseout'|'operators'|'scenario'|'withdrawalRequested'|'extractedOperators'|'missingRecoveryTargetId'>&Partial<Pick<Session,'civilians'>>):boolean{
  return s.manualCloseout&&!s.missingRecoveryTargetId?canConcludeWithdrawal(s):
   (!s.withdrawalRequested||canConcludeWithdrawal(s));
 }
@@ -163,6 +167,31 @@ export function commitTransportExtractions(s:Session):{patient:TeamActor;carrier
    if(ids.has(s.operators[i].id))s.operators.splice(i,1);
  }
  return handedOff;
+}
+
+/** Non-objective living detainees transfer only with verified restraint,
+ * actual escort custody and both people physically in the zone. The primary
+ * capture target retains its existing objective/medical resolution. */
+export function commitEscortedSuspectExtractions(s:Session):{patient:TeamActor;carrier:TeamActor}[]{
+ if(s.phase!=='running'||s.site?.training)return [];
+ const departed:{patient:TeamActor;carrier:TeamActor}[]=[];
+ for(const patient of s.operators){
+  if(patient.side!=='red'||patient.health<=0||patient.deathAt!=null||!patient.surrendered||!patient.restrained||
+    !patient.escortLeaderId||patient.carriedById||s.missionType==='capture'&&patient.id===s.captureTarget||
+    !inExtraction(s,patient.p))continue;
+  const carrier=s.operators.find(a=>a.id===patient.escortLeaderId&&a.side==='blue'&&a.health>0&&a.deathAt==null&&!a.surrendered&&inExtraction(s,a.p));
+  if(!carrier)continue;
+  patient.escortLeaderId=null;patient.escortGoal=null;patient.escortApproachPoint=null;
+  patient.plan=[];patient.path=[];patient.nav=[];patient.velocity=0;
+  if(s.passageLeases)delete s.passageLeases[patient.id];
+  (s.extractedSuspects??(s.extractedSuspects=[])).push(patient);
+  departed.push({patient,carrier});
+ }
+ if(departed.length){
+  const ids=new Set(departed.map(d=>d.patient.id));
+  for(let i=s.operators.length-1;i>=0;i--)if(ids.has(s.operators[i].id))s.operators.splice(i,1);
+ }
+ return departed;
 }
 
 /** A player may commit a single person only after they physically reach the
