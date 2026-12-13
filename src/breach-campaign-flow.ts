@@ -17,8 +17,9 @@ import {undoCampaignCarryGear,copyCampaignCarryLayout} from './campaign-state.ts
 import type {CampaignMode} from './breach-app-mode.ts';
 import {CampaignScreen} from './campaign-ui.ts';
 import {debrief,completeSceneHandover} from './breach-game.ts';
+import {createExtractionArrivalTracker} from './breach-extraction-arrivals.ts';
 import {handoverCareWarning,civilianHandoverCare} from './dispatch-handover-care.ts';
-import {requestWithdrawal,deployedTeam,requestIndividualExtraction,requestSceneHandover,sceneHandoverBlocker,sceneSecurityAssessment} from './breach-operation-outcomes.ts';
+import {requestWithdrawal,deployedTeam,requestIndividualExtraction,canRequestIndividualExtraction,requestSceneHandover,sceneHandoverBlocker,sceneSecurityAssessment} from './breach-operation-outcomes.ts';
 import {presentActor,presentCivilian} from './rendering/breach-3d-disclosure-presenter.ts';
 import {installMissingPersonRecovery} from './breach-missing-recovery.ts';
 import type {OperationRecord} from './breach-operations.ts';
@@ -271,6 +272,47 @@ function recordCompletedOperation(){
   }else showFieldworkActionFeedback('INDIVIDUAL EXTRACTION QUEUED — PRESS GO');
   config.refreshHud();
  });
+ // Contextual arrival confirmation stays in measured tactical HUD flow.
+ const exitPrompt=document.createElement('section');
+ exitPrompt.id='campaignExtractionPrompt';exitPrompt.hidden=true;
+ exitPrompt.setAttribute('aria-label','Individual extraction confirmation');
+ const exitLabel=document.createElement('span');exitLabel.setAttribute('aria-live','polite');
+ const exitYes=document.createElement('button');exitYes.type='button';exitYes.textContent='EXTRACT';
+ const exitNo=document.createElement('button');exitNo.type='button';exitNo.textContent='REMAIN';
+ exitPrompt.append(exitLabel,exitNo,exitYes);
+ if(config.handoverAnchor)config.handoverAnchor.before(exitPrompt);
+ else config.siteSettings.append(exitPrompt);
+ let arrivalSession:Session|null=null,arrivalTracker=createExtractionArrivalTracker(),promptId:string|null=null;
+ function syncExtractionPrompt(){
+  const state=config.getSession();
+  const active=!config.isReplaying()&&['mission','quick'].includes(config.getMode())&&
+   !state.site?.training&&['planning','running'].includes(state.phase);
+  if(!active){arrivalSession=null;promptId=null;exitPrompt.hidden=true;return;}
+  if(arrivalSession!==state){arrivalSession=state;arrivalTracker=createExtractionArrivalTracker();promptId=null;}
+  const ids=arrivalTracker.observe(state).filter(id=>canRequestIndividualExtraction(state,id,true));
+  const next=promptId&&ids.includes(promptId)?promptId:ids[0]??null;
+  if(next!==promptId||exitPrompt.hidden===!!next){
+   promptId=next;exitPrompt.hidden=!next;
+   if(next){const actor=state.operators.find(a=>a.id===next);
+    exitLabel.textContent='Extract '+(actor?.name??next)+'?';
+    exitYes.setAttribute('aria-label','Extract '+(actor?.name??next));
+    exitNo.setAttribute('aria-label','Keep '+(actor?.name??next)+' deployed');
+   }
+  }
+ }
+ function decideExtraction(accept:boolean){
+  const state=config.getSession(),id=promptId;
+  if(!id||arrivalSession!==state)return;
+  arrivalTracker.dismiss(id);promptId=null;exitPrompt.hidden=true;
+  if(accept){
+   if(config.isReplaying()||!['mission','quick'].includes(config.getMode())||!requestIndividualExtraction(state,id,true))
+    showFieldworkActionFeedback('EXTRACTION UNAVAILABLE — OPERATOR STATE CHANGED');
+   else showFieldworkActionFeedback(state.phase==='planning'?'INDIVIDUAL EXTRACTION QUEUED — PRESS GO':'INDIVIDUAL EXTRACTION CONFIRMED');
+  }
+  syncExtractionPrompt();config.refreshHud();
+ }
+ exitYes.addEventListener('click',()=>decideExtraction(true));
+ exitNo.addEventListener('click',()=>decideExtraction(false));
  const backButton=document.createElement('button');
  backButton.type='button';backButton.id='campaignReturnButton';
  backButton.textContent='OPERATIONS ROOM';
@@ -649,7 +691,7 @@ backButton.addEventListener('click',()=>{
 });
 
  return {screen:campaignScreen,operationHistory,recordCompletedOperation,
-   getIncident:currentIncident,
+   getIncident:currentIncident,syncExtractionPrompt,
    resetOutcome:()=>{recordedOperation=null;},showHome:showCampaignHome,
    deployContract:deployCampaignContract,
    returnAfterMission:returnAfterCampaignMission};

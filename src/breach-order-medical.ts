@@ -1,3 +1,4 @@
+import {pointInExtraction} from './breach-extraction-zone.ts';
 import {refreshCarriedBurden} from './equipment-carried-burden.ts';
 import {makeTransportContact,transportContactDuration} from './breach-transport-contact.ts';
 import {prepareHandsFree} from './breach-weapon-retention-live.ts';
@@ -144,10 +145,10 @@ export function createMedicalOrderHandler(port:OrderExecutionPort){
       // Keep valid custody until the objective can acknowledge extraction.
       if((civil?.rescueTarget||
           friendly?.id===s.captureTarget&&s.missionType==='capture')&&
-         s.mission==='extract'&&near(a.p,s.scenario.extract,37)){
+         s.mission==='extract'&&pointInExtraction(a.p,s.scenario.extract)){
         // A drag no longer drifts while stopped. Continue inside the gate
         // until the actual patient also enters, rather than waiting forever.
-        if(!near(patient.p,s.scenario.extract,37)&&!near(a.p,s.scenario.extract,5))
+        if(!pointInExtraction(patient.p,s.scenario.extract)&&!near(a.p,s.scenario.extract,5))
           approach(a,s.scenario.extract,dt,s);
         else a.velocity=0;
         return true;

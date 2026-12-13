@@ -1,3 +1,4 @@
+import {projectOperationCloseout} from '../campaign-operation-summary.ts';
 /** One read-only continuity projection. A recorded prior relationship does
  * not establish current occupants, shared suspects, or a future encounter. */
 import {investigationScope,type CampaignState,type CampaignReport,type Contract} from '../campaign-state.ts';
@@ -46,7 +47,7 @@ export function dispatchOutcomeStory(c:CampaignState,r:CampaignReport):readonly 
  if(!stored)return [];
  const subject=recordedOperationTitle(c,stored);
  const lines=[subject+': '+(stored.disposition==='withdrawn'?'the team withdrew.':stored.outcome==='success'?'the response was recorded as successful.':'the response ended unresolved.')+
-  ' The assigned objective was '+(stored.objective?'recorded complete.':'not recorded complete.')];
+  ' '+projectOperationCloseout(stored).objectiveLabel+'.'];
  const participants=new Set(stored.participatingIds);
  const names=(ids:readonly string[]|undefined)=>[...new Set(ids??[])].filter(id=>participants.has(id)).map(id=>c.operators.find(o=>o.id===id)?.serviceName??c.operators.find(o=>o.id===id)?.callsign??'Recorded operator');
  const deceased=names(stored.deceasedIds),left=names(stored.leftBehindIds).filter(n=>!deceased.includes(n));

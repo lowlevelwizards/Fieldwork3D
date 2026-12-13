@@ -62,7 +62,12 @@ export function createOperationReturn(c:CampaignState,returned:NonNullable<Retur
      const cell=node('div','campaign-return-metric');
      cell.append(node('strong','',value),node('small','',label));metrics.append(cell);
     };
-    if(returned.evidence!==null)metric('VERIFIED INTEL',String(returned.evidence));
+    if(returned.closeout.partial)update.append(node('p','campaign-note','Partial progress retained — '+returned.objective));
+    if(returned.closeout.recovered!==null)metric('VERIFIED INTEL',String(returned.closeout.recovered));
+    if(returned.closeout.extracted!==null)metric('OPERATORS EXTRACTED',String(returned.closeout.extracted));
+    if(returned.closeout.evacuated!==null)metric('CASUALTIES EVACUATED',String(returned.closeout.evacuated));
+    if(returned.closeout.handedOver!==null&&returned.closeout.handedOver>0)metric('HANDED OVER',String(returned.closeout.handedOver));
+    if(returned.closeout.leftBehind!==null)metric('LEFT BEHIND',String(returned.closeout.leftBehind));
     if(returned.standingDelta!==null)metric('DEPARTMENT STANDING',(returned.standingDelta>0?'+':'')+returned.standingDelta);
     if(returned.financialReceipt){const f=returned.financialReceipt;metric('INCIDENT ALLOCATION','+'+f.allocation+' CR');metric('CONDUCT SUPPORT','+'+f.conductSupport+' CR');metric('OPERATING OVERHEAD','−'+f.overhead+' CR');metric('NET FUNDING','+'+f.net+' CR');}else if(returned.funding)metric('OPERATING SUPPORT','+'+returned.funding+' CR');
     if(metrics.childElementCount)update.append(metrics);

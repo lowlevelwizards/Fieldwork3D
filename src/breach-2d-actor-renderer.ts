@@ -1,3 +1,4 @@
+import {extractionBounds} from './breach-extraction-zone.ts';
 import {hasIssuedPrimary} from './equipment-loadouts.ts';
 import {shieldIsHeld} from './breach-shield-state.ts';
 import {informationVisible} from './breach-information.ts';
@@ -95,14 +96,15 @@ function missionMarkers(){
     draw.fillText(item.model?.replace('-',' ').toUpperCase()??'INTEL',at.x,at.y-12);
     draw.restore();
   }
-  if(!replaying&&state.withdrawalRequested){
+  if(!replaying&&!state.site?.training&&state.mission!=='done'&&state.phase!=='won'&&state.phase!=='lost'){
     const exit=state.scenario.extract;
+    const b=extractionBounds(exit);
     draw.save();draw.strokeStyle='#b9ddca';draw.lineWidth=2.5;
     draw.setLineDash([5,5]);draw.beginPath();
-    draw.arc(exit.x,exit.y,33,0,Math.PI*2);draw.stroke();
+    draw.rect(b.minX,b.minY,b.maxX-b.minX,b.maxY-b.minY);draw.stroke();
     draw.setLineDash([]);draw.fillStyle='#d8f2df';
     draw.font='700 12px "Work Sans",sans-serif';draw.textAlign='center';
-    draw.fillText('WITHDRAW',exit.x,exit.y-40);draw.restore();
+    draw.fillText(state.withdrawalRequested?'WITHDRAW':'EXTRACTION',exit.x,b.minY-7);draw.restore();
   }
   if(state.rescue&&!state.civilians.some(c=>c.rescueTarget)&&
      objectiveLocationKnown(state,replaying,replayKnowledge.omniscient)&&
@@ -131,7 +133,7 @@ function missionMarkers(){
     draw.restore();
   }
   const p=state.mission==='extract'?state.scenario.extract:state.scenario.objective;
-  if(state.mission==='clear'||state.mission==='done'||
+  if(state.mission==='clear'||state.mission==='done'||(!replaying&&!state.site?.training&&state.mission==='extract')||
     (state.mission==='secure'&&!objectiveLocationKnown(
       state,replaying,replayKnowledge.omniscient)))return;
   draw.strokeStyle='#d8cc98';draw.lineWidth=2;

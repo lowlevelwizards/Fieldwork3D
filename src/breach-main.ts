@@ -891,6 +891,7 @@ function updateHud(){
   missionScreens.syncBriefingCard();
   missionScreens.syncMissionPhase();
   missionScreens.syncNextSiteControls();
+  campaignFlow.syncExtractionPrompt();
   replayLibrary.syncSavedButtons();
   updateQuickStates();
   hudController.renderSession({

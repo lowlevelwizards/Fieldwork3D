@@ -3,6 +3,7 @@ import {DEPLOYMENT_SLOTS} from './breach-deployment-slots.ts';
  * are separate authorities. The live squad remains the only AI/motor input.
  * A removed operator is archived for replay/debrief, never teleported.
  */
+import {EXTRACTION_HALF_EXTENT,pointInExtraction} from './breach-extraction-zone.ts';
 import {pairInExtraction} from './breach-transport-gameplay.ts';
 import {releaseTransport} from './breach-transport-custody.ts';
 import type {CivilianActor} from './breach-civilian-types.ts';
@@ -20,9 +21,10 @@ export type OperationOutcome={
  evacuatedCasualtyIds:string[];
  leftBehindOperatorIds:string[];
 };
-export const EXTRACTION_RADIUS=37;
+/** Historical export; now denotes the rectangular half extent. */
+export const EXTRACTION_RADIUS=EXTRACTION_HALF_EXTENT;
 const inExtraction=(s:Pick<Session,'scenario'>,p:{x:number;y:number})=>
- Math.hypot(p.x-s.scenario.extract.x,p.y-s.scenario.extract.y)<=EXTRACTION_RADIUS;
+ pointInExtraction(p,s.scenario.extract);
 
 /** Reporting only: retained physical extraction snapshots are not actors
  * in the live combat, fog, AI or collision loops. Preserve roster order. */
@@ -35,15 +37,19 @@ export function deployedTeam(s:Pick<Session,'operators'|'extractedOperators'>):T
 }
 
 export function canConcludeWithdrawal(s:Pick<Session,
- 'operators'|'scenario'|'withdrawalRequested'|'extractedOperators'>):boolean{
+ 'operators'|'scenario'|'withdrawalRequested'|'extractedOperators'>&Partial<Pick<Session,'civilians'>>):boolean{
  if(s.withdrawalRequested!==true)return false;
  const mobile=s.operators.filter(a=>a.side==='blue'&&a.health>0);
  if(!mobile.length)return s.extractedOperators?.some(a=>a.health>0)??false;
- return mobile.every(a=>inExtraction(s,a.p));
+ return mobile.every(a=>{
+  if(!inExtraction(s,a.p))return false;
+  const patient=a.carryingId?[...s.operators,...(s.civilians??[])].find(p=>p.id===a.carryingId&&p.carriedById===a.id&&p.deathAt==null):undefined;
+  return !patient||inExtraction(s,patient.p);
+ });
 }
 /** Dispatch never auto-finishes at the exit; an explicit withdrawal still works. */
 export function operationExitAuthorized(s:Pick<Session,
- 'manualCloseout'|'operators'|'scenario'|'withdrawalRequested'|'extractedOperators'|'missingRecoveryTargetId'>):boolean{
+ 'manualCloseout'|'operators'|'scenario'|'withdrawalRequested'|'extractedOperators'|'missingRecoveryTargetId'>&Partial<Pick<Session,'civilians'>>):boolean{
  return s.manualCloseout&&!s.missingRecoveryTargetId?canConcludeWithdrawal(s):
   (!s.withdrawalRequested||canConcludeWithdrawal(s));
 }
@@ -163,18 +169,44 @@ export function commitTransportExtractions(s:Session):{patient:TeamActor;carrier
  return handedOff;
 }
 
+/** Non-objective living detainees transfer only with verified restraint,
+ * actual escort custody and both people physically in the zone. The primary
+ * capture target retains its existing objective/medical resolution. */
+export function commitEscortedSuspectExtractions(s:Session):{patient:TeamActor;carrier:TeamActor}[]{
+ if(s.phase!=='running'||s.site?.training)return [];
+ const departed:{patient:TeamActor;carrier:TeamActor}[]=[];
+ for(const patient of s.operators){
+  if(patient.side!=='red'||patient.health<=0||patient.deathAt!=null||!patient.surrendered||!patient.restrained||
+    !patient.escortLeaderId||patient.carriedById||s.missionType==='capture'&&patient.id===s.captureTarget||
+    !inExtraction(s,patient.p))continue;
+  const carrier=s.operators.find(a=>a.id===patient.escortLeaderId&&a.side==='blue'&&a.health>0&&a.deathAt==null&&!a.surrendered&&inExtraction(s,a.p));
+  if(!carrier)continue;
+  patient.escortLeaderId=null;patient.escortGoal=null;patient.escortApproachPoint=null;
+  patient.plan=[];patient.path=[];patient.nav=[];patient.velocity=0;
+  if(s.passageLeases)delete s.passageLeases[patient.id];
+  (s.extractedSuspects??(s.extractedSuspects=[])).push(patient);
+  departed.push({patient,carrier});
+ }
+ if(departed.length){
+  const ids=new Set(departed.map(d=>d.patient.id));
+  for(let i=s.operators.length-1;i>=0;i--)if(ids.has(s.operators[i].id))s.operators.splice(i,1);
+ }
+ return departed;
+}
+
 /** A player may commit a single person only after they physically reach the
  * live extraction zone. The click queues intent; the next fixed GO tick
  * verifies the position again before retiring the actor from combat. */
-export function requestIndividualExtraction(s:Pick<Session,
- 'phase'|'started'|'withdrawalRequested'|'operators'|
- 'scenario'|'pendingExtractionIds'>,actorId:string):boolean{
- if(!s.started||s.phase!=='planning')return false;
+type ExtractionRequestScene=Pick<Session,'phase'|'started'|'withdrawalRequested'|'operators'|'scenario'|'pendingExtractionIds'|'site'>;
+export function canRequestIndividualExtraction(s:ExtractionRequestScene,actorId:string,allowRunning=false):boolean{
+ if(!s.started||s.site?.training||(s.phase!=='planning'&&!(allowRunning&&s.phase==='running')))return false;
  const actor=s.operators.find(a=>a.id===actorId&&a.side==='blue'&&a.health>0);
- if(!actor||!inExtraction(s,actor.p)||actor.carryingId)return false;
- const pending=s.pendingExtractionIds??(s.pendingExtractionIds=[]);
- if(pending.includes(actor.id))return false;
- pending.push(actor.id);
+ return !!actor&&actor.deathAt==null&&!actor.surrendered&&!actor.carryingId&&!actor.carriedById&&
+  inExtraction(s,actor.p)&&!s.pendingExtractionIds?.includes(actorId);
+}
+export function requestIndividualExtraction(s:ExtractionRequestScene,actorId:string,allowRunning=false):boolean{
+ if(!canRequestIndividualExtraction(s,actorId,allowRunning))return false;
+ (s.pendingExtractionIds??(s.pendingExtractionIds=[])).push(actorId);
  return true;
 }
 
@@ -193,9 +225,9 @@ export function commitIndividualExtractions(s:Session):TeamActor[]{
   const idx=s.operators.findIndex(a=>a.id===id&&a.side==='blue');
   if(idx<0)continue;
   const actor=s.operators[idx];
-  if(actor.health<=0||!inExtraction(s,actor.p)||actor.carryingId)continue;
+  if(actor.health<=0||actor.deathAt!=null||actor.surrendered||actor.carriedById||!inExtraction(s,actor.p)||actor.carryingId)continue;
   s.operators.splice(idx,1);
-  actor.plan.length=0;actor.path.length=0;
+  actor.plan.length=0;actor.path.length=0;actor.nav=[];actor.velocity=0;
   if(s.passageLeases)delete s.passageLeases[actor.id];
   archive.push(actor);moved.push(actor);
  }

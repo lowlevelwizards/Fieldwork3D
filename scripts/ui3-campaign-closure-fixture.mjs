@@ -39,6 +39,7 @@ async function mount(){
     const site={seed:8101,name:'UI3 uncontested closure fixture',layout:'corridor',rooms:[{id:'r',x:80,y:100,w:460,h:250,kind:'room',purpose:'floor',tone:1}],roomCount:1,walls:[],cover:[],doors:[],windows:[],enemies:[],spawn:[pt(300,200),pt(300,235),pt(300,270),pt(300,305)],entrance:pt(290,200),objective:pt(410,200),extract:pt(530,200),bounds:{minX:0,minY:0,maxX:640,maxY:740}};
     let flow;
     const refresh=()=>{
+     if(state&&flow)flow.syncExtractionPrompt();
      const button=document.querySelector('#campaignHandoverButton');
      if(button)button.hidden=!(mode==='mission'&&state?.manualCloseout&&state.started&&state.mission==='extract'&&['planning','running'].includes(state.phase)&&!state.withdrawalRequested);
      if(state&&['won','lost'].includes(state.phase)){
@@ -85,6 +86,24 @@ async function mount(){
       for(let i=0;i<600&&state.phase==='running'&&state.mission!=='extract';i++){game.stepSession(state,1/60);recorder.capture(state);}
       if(state.phase==='running')game.toggling(state);
       refresh();return snapshot();
+     },
+     runExtractionArrival(atExit=true){
+      const a=game.team(state).find(x=>x.id==='rook');
+      if(!a||state.phase!=='planning')throw Error('Expected mobile rook in planning');
+      const destination=atExit?pt(520,200):pt(410,200);
+      if(!game.planMove(state,a.id,destination))throw Error('Fixture movement refused');
+      game.toggling(state);
+      for(let i=0;i<1200&&state.phase==='running';i++){
+       game.stepSession(state,1/60);recorder.capture(state);refresh();
+       if(Math.hypot(a.p.x-destination.x,a.p.y-destination.y)<9)break;
+      }
+      if(state.phase==='running')game.toggling(state);
+      refresh();return {position:a.p,phase:state.phase,pending:[...state.pendingExtractionIds??[]],active:game.team(state).map(a=>a.id)};
+     },
+     commitExtractionTick(){
+      game.toggling(state);game.stepSession(state,1/60);recorder.capture(state);
+      if(state.phase==='running')game.toggling(state);
+      refresh();return {active:game.team(state).map(a=>a.id),extracted:(state.extractedOperators??[]).map(a=>a.id),history:campaign.history.length,phase:state.phase};
      },
      async saveManualBeforeHandover(){
       await library.saveCurrentReplay();
