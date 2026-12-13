@@ -1,3 +1,4 @@
+import {pointInExtraction} from './breach-extraction-zone.ts';
 import {canEquipDroppedPrimary} from './breach-firearm-transfer.ts';
 import {hasIssuedPrimary} from './equipment-loadouts.ts';
 import {applyCloseContact,closeContactAvailable,SUSPECT_PUSH_RANGE} from './breach-close-contact.ts';
@@ -2228,7 +2229,7 @@ function mission(s:Session,dt:number){
         // Only proceed across physically clear, previously observed ground.
         const known=(p:Pt)=>s.seenGround.has(microKeyAt(Math.floor(p.x/10),Math.floor(p.y/10)))||
           s.seenGround.has('fine:'+Math.floor(p.x/20)+','+Math.floor(p.y/20))||
-          liveVisibility(s,p)||near(p,s.scenario.extract,37);
+          liveVisibility(s,p)||pointInExtraction(p,s.scenario.extract);
         let from=person.p;const valid=path.length>0&&near(path.at(-1)!,command.destination,20)&&path.every(to=>{
           const length=d(from,to),steps=Math.max(1,Math.ceil(length/8));
           const allowed=sweptBodyClear(from,to,s.doors,OPERATOR_RADIUS,sessionWorldGeometry(s))&&
@@ -2419,8 +2420,8 @@ function mission(s:Session,dt:number){
     (rescuePerson?
       (rescuePerson.deathAt==null&&((rescuePerson.following===a.id&&s.rescue.following===a.id)||
         (rescuePerson.carriedById===a.id&&a.carryingId===rescuePerson.id))&&
-        near(rescuePerson.p,s.scenario.extract,37)):
-      s.rescue.following===a.id&&near(s.rescue.p,s.scenario.extract,37));
+        pointInExtraction(rescuePerson.p,s.scenario.extract)):
+      s.rescue.following===a.id&&pointInExtraction(s.rescue.p,s.scenario.extract));
   // D15.5: a living captive must physically reach extraction, not remain
   // at the arrest point while an unrelated operator touches the exit.
   // Unconscious/legacy capture still requires a separate D15 transport gate;
@@ -2428,7 +2429,7 @@ function mission(s:Session,dt:number){
   const validLivingCaptureExtraction=(a:TeamActor)=>{
     if(s.missionType!=='capture')return true;
     const prisoner=enemies(s).find(e=>e.id===s.captureTarget);
-    if(!prisoner||!near(prisoner.p,s.scenario.extract,37))return false;
+    if(!prisoner||!pointInExtraction(prisoner.p,s.scenario.extract))return false;
     const atBody=near(a.p,prisoner.p,28)&&
       sweptBodyClear(a.p,prisoner.p,s.doors,5.5,sessionWorldGeometry(s));
     // Physically downed bodies follow the existing real carrier or must be
@@ -2472,7 +2473,7 @@ function mission(s:Session,dt:number){
   if(s.mission==='extract'&&
     operationExitAuthorized(s)&&
     team(s).some(a=>a.health>0&&
-    near(a.p,s.scenario.extract,37)&&
+    pointInExtraction(a.p,s.scenario.extract)&&
     !(a.carryingId&&
       s.operators.some(p=>p.id===a.carryingId&&p.id!==s.captureTarget))&&
     validLivingCaptureExtraction(a)&&
