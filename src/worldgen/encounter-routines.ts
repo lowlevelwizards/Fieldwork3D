@@ -18,7 +18,7 @@ const fixtureStops=(c:{x:number;y:number;w:number;h:number}):Pt[]=>[
  {x:c.x,y:c.y-c.h/2-19},{x:c.x,y:c.y+c.h/2+19}
 ];
 export function assignEncounterRoutines(site:Site,actors:EncounterActorSpec[],
- seed:number,options:{ambientVariety?:boolean}={}):EncounterActorSpec[]{
+ seed:number,options:{ambientVariety?:boolean;livingNpc?:boolean}={}):EncounterActorSpec[]{
  const rng=encounterRng(seed,7);
  return actors.map(a=>{
   const patrol=a.role==='patrol';
@@ -54,7 +54,7 @@ export function assignEncounterRoutines(site:Site,actors:EncounterActorSpec[],
     const t=(i+1)/count;
     return {x:from.x+(p.x-from.x)*t,
       y:from.y+(p.y-from.y)*t};
-   }).every(options.ambientVariety?traversable:valid);
+   }).every(options.livingNpc?traversable:valid);
   };
   const swept=(p:Pt)=>sweptFrom(a.position,p);
   // A patrol checks a real accessible interior doorway from a standoff
@@ -125,7 +125,7 @@ export function assignEncounterRoutines(site:Site,actors:EncounterActorSpec[],
     }
    }
   }
-  const attempts=options.ambientVariety?choices.length*2:choices.length;
+  const attempts=options.livingNpc?choices.length*2:choices.length;
   for(let i=0;i<attempts;i++){
    const c=choices[(i+offset)%choices.length];
    const scale=i<choices.length?1:.66;

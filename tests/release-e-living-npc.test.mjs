@@ -32,8 +32,8 @@ test('E1 motor backoff is bounded; real room permits short safe trips from a val
  assert.deepEqual([0,1,2,3,4,100].map(routineFailurePause),[4,4,8,12,16,16]);
  const site={rooms:[{id:'room',kind:'room',x:0,y:0,w:120,h:120}],walls:[],cover:[],doors:[]};
  const actors=Array.from({length:40},(_,i)=>({id:'o'+i,groupId:'g',role:'occupant',activity:'idle',readiness:'relaxed',heading:0,position:pt(16,60)}));
- const one=assignEncounterRoutines(site,actors,31,{ambientVariety:true});
- assert.deepEqual(one,assignEncounterRoutines(site,actors,31,{ambientVariety:true}));
+ const one=assignEncounterRoutines(site,actors,31,{ambientVariety:true,livingNpc:true});
+ assert.deepEqual(one,assignEncounterRoutines(site,actors,31,{ambientVariety:true,livingNpc:true}));
  assert.ok(one.some(a=>a.routine?.length>1));
  for(const a of one)for(const p of (a.routine??[]).slice(1))assert.ok(p.x>20&&p.x<100&&p.y>20&&p.y<100);
 });
@@ -46,7 +46,7 @@ test('E1 actual routine controller distinguishes a failed query from scheduler w
  const s=newSession(0,59130,'full-view','small','hold',scenario);
  try{
   const a=enemies(s)[0],goal=pt(360,225),next=pt(370,250),approaches=[];
-  a.encounterActivity='idle';a.encounterRole='occupant';a.encounterReadiness='relaxed';a.encounterGroupId='ambient';
+  a.npcRoutineV2=true;a.encounterActivity='idle';a.encounterRole='occupant';a.encounterReadiness='relaxed';a.encounterGroupId='ambient';
   a.encounterRoutine=[goal,next];a.routineIndex=0;a.routinePauseUntil=0;
   a.contacted=false;a.contact=null;a.alert='idle';a.nav=[];a.watch=pt(350,200);
   a.blockedTime=3;let calls=0;

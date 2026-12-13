@@ -105,7 +105,8 @@ export function assembleSession(index=0,siteSeed?:number,
       if(spec){a.encounterActivity=spec.activity;a.encounterReadiness=spec.readiness;
         a.encounterRole=spec.role;a.encounterGroupId=spec.groupId;
         a.encounterRoutine=spec.routine?.map(p=>({...p}));
-        a.routineIndex=a.encounterRoutine&&a.encounterRoutine.length>1&&d(a.p,a.encounterRoutine[0])<13?1:0;
+        if(site.encounter?.livingNpc===true)a.npcRoutineV2=true;
+        a.routineIndex=a.npcRoutineV2&&a.encounterRoutine&&a.encounterRoutine.length>1&&d(a.p,a.encounterRoutine[0])<13?1:0;
         const pauseRoll=enemyRng();
         a.routinePauseUntil=site.encounter?.careerBand!==undefined&&spec.role==='occupant'&&!!spec.routine?.length?
           .5+pauseRoll*1.5:1.5+pauseRoll*3;
@@ -132,7 +133,7 @@ export function assembleSession(index=0,siteSeed?:number,
       const doctrine=encounterDoctrine(group);
       a.npcIdentity=npcIdentity(site.seed,a.id,purpose,spec?.role,site.encounter?.premise,
         group?.behaviorProfile,group?.competenceOverride);
-      if(spec)issueNpcAmbientLight(a,site.seed);
+      if(spec&&a.npcRoutineV2)issueNpcAmbientLight(a,site.seed);
       a.routineExtensionAttempted=false;
       a.personality=spec?.role==='investigator'?'aggressor':
         spec?.role==='reserve'||spec?.role==='target'?'cautious':

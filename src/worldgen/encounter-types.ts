@@ -15,6 +15,8 @@ export type EncounterActivity =
   'idle'|'talking'|'seated'|'working'|'inspecting'|'watching'|'resting'|'patrolling';
 export type EncounterReadiness = 'unaware'|'relaxed'|'attentive'|'suspicious'|'alerted'|'prepared';
 export type EncounterContext = {
+  /** Explicit live scenario policy; absent on legacy generation and saved sites. */
+  livingNpc?:true;
   /** Independent from the architectural seed. Defaults to the site's own seed. */
   seed?:number;
   mission?:OperationKind;
@@ -78,6 +80,7 @@ export type EncounterPlan = {
   premise:EncounterPremise;profile?:EncounterProfile;
   mission:OperationKind;risk:1|2|3;
   careerBand?:CareerCaseBand;
+  livingNpc?:true;
   /** The selected intent may still be rejected by post-generation eligibility. */
   incidentIntentId?:string;
   expectedOccupancy:number;hostileBudget:number;

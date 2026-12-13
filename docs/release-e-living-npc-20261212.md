@@ -6,3 +6,5 @@ E3: deterministic encounter-owned headlamp/compatible light issue; no operator h
 E4: use shared light field and current lighting mode; no extra perception or navigation work.
 E5: ambient routines remain subordinate to evidence and existing reactions; reset routine failure state on interruption. Preserve physical motor and combat policy.
 E6: deterministic tests, scheduler parity and browser acceptance; compare runtime measurements before claiming improvement. No new seated/work/tool-hand animation or tactical escalation in this tranche.
+
+Compatibility: new live mission and Quick Play generation opt into the additive livingNpc policy; legacy saved sites and generic architectural comparison inputs retain their original routine policy and issue. No baseline hash re-recording.

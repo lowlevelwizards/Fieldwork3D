@@ -315,7 +315,7 @@ export type TeamActor=Operator & {
   autoCrouchOriginal?:Posture|null;lastAutoCrouchProbeAt?:number;
   encounterActivity?:EncounterActivity;encounterReadiness?:EncounterReadiness;
   encounterRole?:EncounterRole;encounterGroupId?:string;
-  encounterRoutine?:Pt[];routineIndex?:number;routinePauseUntil?:number;routineFailures?:number;routineTravelIndex?:number;routineTravelStartedAt?:number;
+  encounterRoutine?:Pt[];routineIndex?:number;routinePauseUntil?:number;npcRoutineV2?:true;routineFailures?:number;routineTravelIndex?:number;routineTravelStartedAt?:number;
   npcIdentity?:import('./breach-ai-identity.ts').NpcIdentity;
   routineExtensionAttempted?:boolean;
   encounterReactionUntil?:number;encounterReactionStartedAt?:number;
