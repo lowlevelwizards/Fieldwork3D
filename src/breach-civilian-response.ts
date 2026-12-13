@@ -23,6 +23,7 @@ export type CivilianSensoryWorld={
  canReach:(from:Pt,to:Pt)=>boolean;
  routeTo?:(from:Pt,to:Pt)=>Pt[];
  isCrowded?:(p:Pt)=>boolean;
+ individualRhythm?:boolean;
 };
 const dist=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
 const offAxis=(from:number,to:number)=>
@@ -34,6 +35,15 @@ export function civilianBehaviorProfile(persona:CivilianActor['persona']){
   persona==='steady'?
   {alert:.14,panic:.56,reaction:.80,recovery:8,decay:.027}:
   {alert:.12,panic:.49,reaction:.60,recovery:10,decay:.020};
+}
+/** Stable individual differences layered on the existing civilian persona. */
+export function individualCivilianBehaviorProfile(persona:CivilianActor['persona'],seed:number){
+ const base=civilianBehaviorProfile(persona);
+ let h=(seed^0x4adf3a51)>>>0;
+ h=Math.imul(h^(h>>>16),0x7feb352d);h=Math.imul(h^(h>>>15),0x846ca68b);h=(h^(h>>>16))>>>0;
+ const t=h/4294967296,pace=.82+t*.36;
+ return {...base,alert:base.alert*pace,panic:base.panic*pace,
+  reaction:base.reaction*pace,recovery:base.recovery*pace,decay:base.decay/pace};
 }
 /** Explicitly lowered/unpresented hands are required; legacy sensory fixtures
  * without a weapon-hand state do not acquire a new reassurance capability. */
@@ -90,7 +100,7 @@ export function stepCivilianResponse(c:CivilianActor,now:number,dt:number,
  if(!civilianSenseDue(c,now))return;
  const elapsed=Math.max(.12,dt,now-c.lastSenseAt);
  c.lastSenseAt=now;
- const profile=civilianBehaviorProfile(c.persona);
+ const profile=world.individualRhythm?individualCivilianBehaviorProfile(c.persona,c.appearanceSeed):civilianBehaviorProfile(c.persona);
  if(c.lastEvidenceAt>=0&&now-c.lastEvidenceAt>2)
   c.fear=Math.max(0,c.fear-elapsed*profile.decay);
  for(const noise of world.noise){
@@ -163,7 +173,7 @@ export function stepCivilianResponse(c:CivilianActor,now:number,dt:number,
  // Use the existing observer cadence and confirmed sight; recent danger wins.
  if(calmPresence&&sighted?.threat!=='alarm'&&now-(c.lastFlinchAt??-100)>3&&
     now-c.lastHitAt>3&&!c.carriedById){
-   c.fear=Math.max(0,c.fear-Math.min(elapsed,.25)*.18);
+   c.fear=Math.max(0,c.fear-Math.min(elapsed,.25)*.18*(world.individualRhythm?profile.decay/civilianBehaviorProfile(c.persona).decay:1));
    if(civilianCondition(c)==='healthy'&&c.fear<.2&&now-c.stateSince>=1.25&&
       ['attentive','frozen','hiding','startled'].includes(c.state)&&!c.restrained){
     const holding=c.orderedDown;
@@ -226,7 +236,7 @@ export function stepCivilianResponse(c:CivilianActor,now:number,dt:number,
     now-c.lastEvidenceAt>profile.recovery&&
     now-c.stateSince>=1.25&&
     ['attentive','frozen','hiding'].includes(c.state)){
-    c.goal=null;c.dwellUntil=now+1;
+    c.goal=null;c.dwellUntil=now+(world.individualRhythm?profile.recovery/civilianBehaviorProfile(c.persona).recovery:1);
     setState(c,'routine',now);
  }
 }

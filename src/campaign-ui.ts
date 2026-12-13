@@ -3648,7 +3648,7 @@ export class CampaignScreen{
    if(competing.length)cautions.push(career?'Completing this response closes today’s other windows: '+competing.map(k=>campaignIncidentView(campaign,k).title+(responseTiming(k)!=='planned'?' (standing may decrease)':'')).join('; ')+'.':'Completing this operation advances the day. '+competing.length+' other response window(s) will close'+(competing.some(k=>responseTiming(k)!=='planned')?' · department standing may decrease.':'.'));
    const recommended=recommendedDeploymentStrength(contract);
    if(!career)roster.insertBefore(node('p','campaign-note','RECOMMENDED · '+recommended+' OPERATORS · '+assigned.length+' ASSIGNED'),roster.children[1]??null);
-   if(assigned.length<recommended)cautions.push('Below recommended team strength ('+recommended+'). Deployment is your choice.');
+   if(assigned.length<recommended)cautions.push('Below recommended team strength ('+recommended+'). Deployment is your choice.'+(contract.dispatchCase?.pressure?.version===2?' Prepare, reschedule or transfer if needed; an incomplete response can still retain physically recovered evidence.':''));
    const flash=deploymentFlashReservation(campaign);
    if(flash.shortfall)cautions.push('Requested flashbangs exceed current HQ stock by '+flash.shortfall+'. Actual issue is capped by available stock at deployment.');
   }

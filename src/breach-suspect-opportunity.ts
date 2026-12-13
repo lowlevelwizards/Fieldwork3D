@@ -32,9 +32,14 @@ export type OpportunityPort={
  * corridor prevents quiet escape preparation. A hidden operator behind a
  * wall is NOT a magical supervisor; no contact guesses are used for travel.
  */
+export function availableCustodySupervisor(b:TeamActor):boolean{
+ return b.side==='blue'&&b.health>0&&!b.surrendered&&!b.carriedById&&!b.carryingId&&
+  !b.treatmentActive&&!b.traversal&&!b.traversalPending;
+}
 export function suspectIsSupervised(s:Session,a:TeamActor,clear:Probe):boolean{
  for(const b of s.operators){
   if(b.side!=='blue'||b.health<=0)continue;
+  if(s.site?.encounter?.pressure&&!availableCustodySupervisor(b))continue;
   const range=dist(a.p,b.p);
   if(range>145)continue;
   if(range>36&&Math.abs(delta(b.heading,angle(b.p,a.p)))>1.13)continue;

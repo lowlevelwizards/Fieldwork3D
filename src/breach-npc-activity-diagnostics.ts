@@ -2,7 +2,7 @@
  * Diagnostics never feed decisions or presentation disclosure. */
 import type {Session,TeamActor} from './breach-game.ts';
 export type NpcActivityReason='decision'|'unavailable'|'interrupted'|'dwell'|'retry-wait'|'scheduler-wait'|'arrived'|'motor-blocked'|'no-route'|'travel'|'stationary';
-type Row={reason:NpcActivityReason;since:number;changes:number;arrivals:number;routeFailures:number;motorBlocks:number;granted:number;deferred:number;};
+type Row={reason:NpcActivityReason;since:number;changes:number;arrivals:number;routeFailures:number;motorBlocks:number;granted:number;deferred:number;socialReactions:number;};
 const sessions=new WeakMap<Session,Map<string,Row>>();
 export function enableNpcActivityDiagnostics(s:Session,enabled=true){
  if(enabled)sessions.set(s,new Map());else sessions.delete(s);
@@ -10,7 +10,7 @@ export function enableNpcActivityDiagnostics(s:Session,enabled=true){
 function rowFor(s:Session,a:TeamActor):Row|undefined{
  const rows=sessions.get(s);if(!rows)return;
  let r=rows.get(a.id);
- if(!r){r={reason:'decision',since:s.seconds,changes:0,arrivals:0,routeFailures:0,motorBlocks:0,granted:0,deferred:0};rows.set(a.id,r);}
+ if(!r){r={reason:'decision',since:s.seconds,changes:0,arrivals:0,routeFailures:0,motorBlocks:0,granted:0,deferred:0,socialReactions:0};rows.set(a.id,r);}
  return r;
 }
 export function noteNpcActivity(s:Session,a:TeamActor,reason:NpcActivityReason){
@@ -28,3 +28,5 @@ export function noteNpcElectiveWork(s:Session,a:TeamActor,allowed:boolean){
 export function readNpcActivityDiagnostics(s:Session){
  return Array.from(sessions.get(s)??[],([id,row])=>({id,...row,duration:Math.max(0,s.seconds-row.since)}));
 }
+
+export function noteNpcSocialReaction(s:Session,a:TeamActor){const r=rowFor(s,a);if(r)r.socialReactions++;}

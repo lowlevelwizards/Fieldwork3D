@@ -4,7 +4,7 @@ import {fieldQuantity,initialFieldInventory} from './equipment-field-inventory.t
 /** Advisory only. Do not infer undiscovered enemy counts or lock a player
  * into the recommendation. Scale and the disclosed contract risk are inputs. */
 export function recommendedDeploymentStrength(contract:Pick<Contract,'scale'|'risk'|'kind'|'dispatchCase'>):number{
- if(contract.dispatchCase?.careerBand!==undefined&&!contract.dispatchCase.pressure)return CAREER_CASE_BANDS[contract.dispatchCase.careerBand].recommended;
+ if(contract.dispatchCase?.careerBand!==undefined&&(!contract.dispatchCase.pressure||contract.dispatchCase.pressure.version===2))return CAREER_CASE_BANDS[contract.dispatchCase.careerBand].recommended;
  const base=contract.scale==='small'?2:contract.scale==='expanded'?4:3;
  return Math.max(2,Math.min(8,base+contract.risk-1+(contract.kind==='rescue'?1:0)));
 }

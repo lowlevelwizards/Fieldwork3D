@@ -1,4 +1,4 @@
-import {careerPressureFor,pressureCaseShape,type CareerPressure} from './dispatch-career-pressure.ts';
+import {careerPressureFor,pressureCaseShape,investigationBand,type CareerPressure,type InvestigationPressure} from './dispatch-career-pressure.ts';
 import {contextualResponseWindow,responseIsQueued} from './dispatch-response-calendar.ts';
 import {retainDispatchNarrative} from './briefing/dispatch-narrative.ts';
 import {type CareerCaseBand} from './dispatch-career-case-band.ts';
@@ -213,6 +213,29 @@ export function graphRecoveredLeads(c:CampaignState,report:CampaignReport){
 }
 /** CG3: only validated physically recovered receipt kinds create evidence branches.
  * A completed branch can expose a shared conclusion; no duplicate node IDs. */
+/** Follow the immutable first revealing edge. Corroboration never changes depth. */
+export function investigationDepth(contracts:readonly Contract[],k:Contract):number{
+ let depth=1,cur=k;const seen=new Set([k.id]);
+ while(cur.graph?.sources[0]){
+  const source=contracts.find(row=>row.id===cur.graph!.sources[0].contractId&&row.graph?.rootId===k.graph?.rootId);
+  if(!source||seen.has(source.id))return 0;
+  seen.add(source.id);depth++;cur=source;
+ }
+ return cur.graph?.nodeId==='opening'&&depth<=4?depth:0;
+}
+export function investigationPressureFor(contracts:readonly Contract[],parent:Contract,unresolved:boolean):InvestigationPressure|undefined{
+ const depth=investigationDepth(contracts,parent)+1;
+ if(depth<2||depth>4)return undefined;
+ return {version:2,depth:depth as 2|3|4,parentBand:parent.dispatchCase?.careerBand??0,unresolved};
+}
+export function validInvestigationLineage(contracts:readonly Contract[],k:Contract):boolean{
+ const p=k.dispatchCase?.pressure;
+ if(p?.version!==2)return true;
+ const parent=contracts.find(row=>row.id===k.graph?.sources[0]?.contractId);
+ if(!parent||!k.graph||parent.graph?.rootId!==k.graph.rootId||!['completed','failed'].includes(parent.status))return false;
+ const expected=investigationPressureFor(contracts,parent,parent.status==='failed');
+ return !!expected&&p.depth===expected.depth&&p.parentBand===expected.parentBand&&p.unresolved===expected.unresolved;
+}
 export function advanceDispatchGraph(contracts:Contract[],parent:Contract,r:CampaignReport,day:number,career?:CampaignState):Contract[]{
  const g=parent.graph;
  if(!g||!validDispatchGraphCase(g,parent))return contracts;
@@ -253,7 +276,10 @@ export function advanceDispatchGraph(contracts:Contract[],parent:Contract,r:Camp
    reward:target.id==='conclusion'?930:700,
    deadline:day+(target.id==='conclusion'?GRAPH_PACING.conclusionWindow:
     r.outcome==='failure'?GRAPH_PACING.unresolvedWindow:GRAPH_PACING.branchWindow),status:'available',responseTiming:'planned',offeredDay:day};
-  out.push(materialize(base,g.templateId,g.rootId,target.id,[source],careerOfferBand(career,seed,true),out.slice(-12).map(k=>k.narrative?.title??k.title)));
+  const pressure=career?.dispatchAuthorizations&&career.dispatchCareerProfile?
+   investigationPressureFor(out,parent,r.outcome==='failure'):undefined;
+  const band=pressure?investigationBand(pressure):careerOfferBand(career,seed,true);
+  out.push(materialize(base,g.templateId,g.rootId,target.id,[source],band,out.slice(-12).map(k=>k.narrative?.title??k.title),pressure));
  }
  return out;
 }
@@ -345,8 +371,11 @@ export function graphSituation(c:CampaignState,k:Contract){
  const actionable=k.status==='available'||k.status==='accepted';
  const urgent=actionable&&daysLeft<=1;
  // Time pressure only changes a connected response, not an opening call.
- const heightened=actionable&&sources.length>0&&(unresolved||urgent)&&(k.dispatchCase?.careerBand===undefined||k.dispatchCase.careerBand>=2);
+ const snapshot=k.dispatchCase?.pressure;
+ const heightened=snapshot?.version===2?actionable&&snapshot.unresolved:
+  actionable&&sources.length>0&&(unresolved||urgent)&&(k.dispatchCase?.careerBand===undefined||k.dispatchCase.careerBand>=2);
  const notes:string[]=[];
+ if(snapshot?.version===2)notes.push('Investigation response '+snapshot.depth+' · escalated assignment. Staffing recommendations are advisory; conditions and occupants remain unverified.');
  if(unresolved)notes.push('A related response ended unresolved. Conditions at this property may have changed.');
  if(corroborated)notes.push('Two completed responses corroborate the location.'+
   (k.intel==='floor-plan'?' Department floor plan available.':' No additional live threat information confirmed.'));

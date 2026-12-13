@@ -125,6 +125,7 @@ export function advanceSimulationMotion(s:Session,h:number,
       !(escortSoftBlueTraffic&&(a.side==='blue'||a.side===undefined))&&
       withinSquared(a.p,p,400));
     const sensoryCommon={
+      individualRhythm:!!s.site?.encounter?.pressure,
       noise:s.noise,people:s.operators,doors:s.doors,walls:currentWorld.walls,
       windows:s.windows,
       canSee:(from:Pt,to:Pt)=>port.canSee(from,to,s,false),

@@ -1,3 +1,5 @@
+import {submittedPeersByGroup,witnessPeerSubmission} from './breach-npc-social-response.ts';
+import {noteNpcSocialReaction} from './breach-npc-activity-diagnostics.ts';
 import {refreshCarriedBurden} from './equipment-carried-burden.ts';
 import {releaseShield,shieldIsHeld} from './breach-shield-state.ts';
 /** Fixed-tick actor intent phase, between belief aging and shared motion.
@@ -47,6 +49,7 @@ export function advanceSimulationActors(s:Session,h:number,
  // A casualty not yet witnessed stays eligible on every later tick.
  const fallenEnemyAllies=fallenAlliesByGroup(s.operators);
  const noFallen:readonly TeamActor[]=[];
+ const submitted=s.site?.encounter?.pressure?submittedPeersByGroup(s.operators):undefined;
  let groupPeers:ReturnType<typeof enemyPeersByGroup<TeamActor>>|undefined;
  for(const a of s.operators){
     if(a.shieldState&&shieldIsHeld(a.shieldState)&&(a.health<=0||a.surrendered)){
@@ -72,6 +75,9 @@ export function advanceSimulationActors(s:Session,h:number,
           (a.witnessedCasualtyTimes??={})[fallen.id]=fallen.lastDownAt;
           a.lastMoraleEventAt=Math.max(a.lastMoraleEventAt,fallen.lastDownAt);
         }
+      }
+      if(submitted&&a.encounterGroupId)for(const peer of submitted.get(a.encounterGroupId)??noFallen){
+        if(witnessPeerSubmission(a,peer,s.seconds,()=>unobstructed(a.p,peer.p,s,false)))noteNpcSocialReaction(s,a);
       }
       // Nearby members of the same encounter group can steady resolve.
       // Dispatch contextual submission is opt-in through the existing mode

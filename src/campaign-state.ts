@@ -33,7 +33,7 @@ import type {ObjectiveIntelLevel} from './breach-objective-intel.ts';
 import {currentDispatchReference,effectiveDispatchSetup,validDispatchSetup,type DispatchCampaignSetupV1} from './dispatch-campaign-setup.ts';
 import {validDispatchCase,type DispatchCaseV1} from './dispatch-case-contract.ts';
 import {assignDispatchCase} from './dispatch-case-selection.ts';
-import {advanceDispatchGraph,validDispatchGraphCase,refreshDispatchInvestigations,MAX_GRAPH_ROOTS,MAX_GRAPH_NODES,type DispatchGraphCaseV1} from './dispatch-campaign-graph.ts';
+import {advanceDispatchGraph,validDispatchGraphCase,validInvestigationLineage,refreshDispatchInvestigations,MAX_GRAPH_ROOTS,MAX_GRAPH_NODES,type DispatchGraphCaseV1} from './dispatch-campaign-graph.ts';
 import {advanceDispatchDepartment,initialDispatchDepartment,
  validDispatchDepartment,validDispatchCareerReceipt,
  type DispatchDepartmentV1,type DispatchCareerReceiptV1}
@@ -536,7 +536,8 @@ export function readCampaign(raw:string|null):CampaignState|null{
    if(band!==undefined){
      const p=contract.dispatchCase?.pressure;
      const shape=pressureCaseShape(contract.seed,band,p);
-     if(p?(!careerPressureFor(c)||p.tier>careerPressureFor(c)!.tier||!!contract.followUpOf||!!contract.recoveryOperatorId):
+     if(p?(p.version===2?(!c.dispatchAuthorizations||!c.dispatchCareerProfile||!contract.graph||!contract.followUpOf||!!contract.recoveryOperatorId||!validInvestigationLineage(c.contracts,contract)):
+       (!careerPressureFor(c)||p.tier>careerPressureFor(c)!.tier||!!contract.followUpOf||!!contract.recoveryOperatorId)):
        band>(c.dispatchAuthorizations?authorizedChapter(c.dispatchAuthorizations):careerCaseBandForSuccess(c.dispatchDepartment?.successful??0)))return null;
      if(contract.scale!==shape.scale||contract.risk!==shape.risk)return null;
     }

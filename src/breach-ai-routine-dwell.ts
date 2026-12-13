@@ -26,3 +26,15 @@ export function contextualRoutineDwell(actorId:string,activity:string,stop:numbe
 
 /** Bounded backoff for consecutive failed ambient stops, not for intentional dwell. */
 export const routineFailurePause=(failures:number)=>Math.min(16,4*Math.max(1,Math.min(4,failures)));
+
+/** Pressure-case rhythm is seeded by the person and visit, not the simulation
+ * random stream. Quiet routines can pause longer without inventing tasks. */
+export function individualRoutineDwell(seed:number,actorId:string,activity:string,
+ stop:number,visit:number,patience=.5,contextual=true):number{
+ const baseline=(contextual?contextualRoutineDwell:routineDwellSeconds)(actorId,activity,stop,visit,patience);
+ let h=(2166136261^seed)>>>0;
+ for(const ch of actorId+'/'+activity+'/'+stop+'/'+visit)h=Math.imul(h^ch.charCodeAt(0),16777619)>>>0;
+ h^=h>>>16;h=Math.imul(h,0x7feb352d);h^=h>>>15;
+ const sample=(h>>>0)/4294967296;
+ return Math.round(Math.min(12,Math.max(.7,baseline*(.75+sample*.8)))*100)/100;
+}
