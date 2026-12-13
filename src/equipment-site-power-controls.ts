@@ -54,7 +54,7 @@ export function sitePowerControls(site:Site):readonly SitePowerControl[]{
  }
  // A real breaker panel is shared by multiple labeled circuits. The
  // click context chooses the specific circuit before authoring a command.
- const panels=site.electricalLayout?details.filter(d=>d.kind==='breaker-panel'):[details.find(d=>electrical(d.kind))];
+ const panels=site.electricalLayout?details.filter(d=>electrical(d.kind)&&!d.exterior):[details.find(d=>electrical(d.kind))];
  const room=site.rooms.find(r=>r.kind==='hall')??site.rooms[0];
  for(const panel of panels)if(panel||(!site.electricalLayout&&room)){
   const p=panel?{x:panel.x,y:panel.y}:center(room!);
