@@ -1,3 +1,4 @@
+import {extractionCorners} from './breach-extraction-zone.ts';
 /** Draws tactical geometry projected over the Three.js camera. Only
  * presentation; hit testing, order execution and depth belong elsewhere.
  */
@@ -407,14 +408,17 @@ export function createBreach2DProjectedOverlays(config:{
       draw.restore();
     }
   }
-  if(!replaying&&state.withdrawalRequested){
+  if(!replaying&&!state.site?.training&&state.mission!=='done'&&state.phase!=='won'&&state.phase!=='lost'){
     const exit=worldToScreen(state.scenario.extract,9);
+    const corners=extractionCorners(state.scenario.extract).map(p=>worldToScreen(p,1));
     draw.save();draw.strokeStyle='#b9ddca';draw.lineWidth=2;
     draw.setLineDash([6,5]);draw.beginPath();
-    draw.arc(exit.x,exit.y,20,0,Math.PI*2);draw.stroke();
+    draw.moveTo(corners[0].x,corners[0].y);
+    for(const p of corners.slice(1))draw.lineTo(p.x,p.y);
+    draw.closePath();draw.stroke();
     draw.setLineDash([]);draw.fillStyle='#d8f2df';
     draw.font='700 12px "Saira Condensed",sans-serif';draw.textAlign='center';
-    draw.fillText('WITHDRAW',exit.x,exit.y-27);draw.restore();
+    draw.fillText(state.withdrawalRequested?'WITHDRAW':'EXTRACTION',exit.x,Math.min(...corners.map(p=>p.y))-7);draw.restore();
   }
   if(!replaying&&state.mission==='secure'){
     const bounds=approximateObjectiveBounds(state);
@@ -438,6 +442,7 @@ export function createBreach2DProjectedOverlays(config:{
   }
   if((!replaying||replayObjectiveMarkers)&&
     state.mission!=='clear'&&state.mission!=='done'&&
+    (replaying||!!state.site?.training||state.mission!=='extract')&&
     (state.mission==='extract'||objectiveLocationKnown(state,replaying,replayObjectiveMarkers))){
     const target=worldToScreen(state.mission==='secure'?
       state.scenario.objective:state.scenario.extract,9);
