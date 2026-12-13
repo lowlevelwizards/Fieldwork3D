@@ -1,4 +1,4 @@
-import {CAPABILITIES,projectAuthorizations} from '../../dispatch-career-authorizations.ts';
+import {CAPABILITIES,authorizationRoadmap,projectAuthorizations} from '../../dispatch-career-authorizations.ts';
 /** Read-only campaign projection: no duplicate progression counter or inventory. */
 import type {CampaignState} from '../../campaign-state.ts';
 import {dispatchCareerProgress,DISPATCH_CAREER_MILESTONES,DISPATCH_CAREER_CHAPTERS} from '../../dispatch-career-profile.ts';
@@ -58,7 +58,7 @@ export function createCareerProgression(c:CampaignState,actions:{supply:()=>void
   const last=c.history.at(-1)?.dispatchAuthorization;if(last)root.append(node('p','campaign-note',last.earned?'Last response authorized '+(CAPABILITIES.find(x=>x.id===last.earned)?.label??last.earned):last.change>0?'Last response improved authorization progress':last.change<0?'Last response reduced authorization progress':'Last response did not change authorization progress'));
   if(a.next){const meter=node('progress','campaign-cp-meter');meter.max=a.cost;meter.value=Math.min(a.credit,a.cost);meter.setAttribute('aria-label','Progress toward '+a.next.label);root.append(node('h3','','Next authorization · '+a.next.label),meter,node('p','campaign-note',a.next.detail),node('small','campaign-note','Earn trust through responsible operations. Authorization does not deliver physical stock.'));}else root.append(node('p','campaign-note','All capabilities authorized.'));
   if(a.next)root.append(node('small','campaign-note',a.earned.length+' / '+CAPABILITIES.length+' capabilities authorized'));
-  const road=node('details','campaign-cp-roadmap');road.append(node('summary','','Capability roadmap'));for(const cap of CAPABILITIES){const row=node('div','campaign-cp-stage');row.append(node('strong','',(c.dispatchAuthorizations.earned.includes(cap.id)?'✓ ':'')+cap.label),node('small','campaign-note',cap.detail));road.append(row);}root.append(road);return root;
+  const road=node('details','campaign-cp-roadmap');road.append(node('summary','','Capability roadmap'));for(const cap of authorizationRoadmap()){const row=node('div','campaign-cp-stage');row.append(node('strong','',(c.dispatchAuthorizations.earned.includes(cap.id)?'✓ ':'')+cap.label),node('small','campaign-note',cap.detail));road.append(row);}root.append(road);return root;
  }
  const root=node('section','campaign-cp-progress');root.setAttribute('aria-label',presentation==='hq'?'Department career progression':'Career roadmap');
  const header=node('div','campaign-cp-header');header.append(node('small','','DEPARTMENT CAREER'),node('h2','',p.chapter.label),node('span','campaign-note',p.successful+' successful operations'));root.append(header);
