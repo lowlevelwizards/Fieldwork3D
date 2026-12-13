@@ -461,6 +461,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   const compare=node('details','campaign-kit-section');compare.dataset.campaignDetail='kit-performance:'+p.id;
   compare.append(node('summary','','HANDLING & PROTECTION'));
   const stats=node('div','campaign-kit-performance');
+   const pips=equipmentComparisonPips(game),meter=(n:number)=>'●'.repeat(n)+'○'.repeat(5-n);
   for(const [label,value] of [['HANDLING',game.readySeconds.toFixed(2)+'s ready · '+meter(pips.handling)],['MOBILITY',Math.round(game.mobility*100)+'% · '+meter(pips.mobility)],['PROTECTION',p.armorCondition.torso+'/'+game.armor.torso.integrity],['HELMET',p.armorCondition.head+'/'+game.armor.head.integrity]]){
    const entry=node('div','campaign-kit-performance-stat');entry.append(node('small','',label),node('strong','',value));stats.append(entry);
   }
