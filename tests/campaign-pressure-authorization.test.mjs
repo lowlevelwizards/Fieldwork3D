@@ -40,3 +40,12 @@ test('existing career rights remain intact and progress is not refunded or fabri
  assert.equal(advanceAuthorizations(old,{...good,seriousHarm:true},{standing:100}).receipt.earned,null);
  assert.equal(advanceAuthorizations(old,good,{standing:20}).receipt.earned,null);
 });
+
+test('legacy migrated team rights do not require a restart or grant stock',()=>{
+ const old={version:1,earned:CAPABILITIES.filter(c=>c.team===1||c.id==='shotgun').map(c=>c.id),credit:18,legacySuccessful:3};
+ const roundtrip=JSON.parse(JSON.stringify(old));assert.ok(validAuthorizationState(roundtrip));
+ const result=advanceAuthorizations(roundtrip,good,{standing:100});
+ assert.ok(result.state.earned.includes('team-3'));assert.ok(result.state.earned.includes('shotgun'));
+ assert.equal(result.state.legacySuccessful,3);assert.ok(validAuthorizationReceipt(result.receipt));
+ assert.equal(result.state.earned.length,roundtrip.earned.length+1);
+});
