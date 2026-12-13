@@ -53,3 +53,15 @@ export function aftercareDescription(a:AftercareAssessment):string{
  return headline[a.category]+
   (a.recoveryDays>0?' · estimated '+a.recoveryDays+' recovery days':'');
 }
+
+/** New pressure contracts use a longer, structured game recovery curve.
+ * Unverified legacy reports and missing custody keep the original estimate. */
+export function assessPressureAftercare(e:AftercareEvidence):AftercareAssessment{
+ const base=assessCampaignAftercare(e);
+ if(!e.structured||base.category==='missing')return base;
+ const days=base.category==='critical-evacuation'?(e.stabilized?8:11):
+  base.category==='stable-evacuation'?5:
+  base.category==='unverified-evacuation'?7:
+  base.category==='heavy-wound'&&e.injuryStage>=3?(e.stabilized?5:7):base.recoveryDays;
+ return {...base,recoveryDays:days};
+}
