@@ -41,13 +41,20 @@ export function assignEncounterRoutines(site:Site,actors:EncounterActorSpec[],
     Math.abs(p.y-c.y)<c.h/2+10)&&
    !site.doors.some(d=>near(p,{x:(d.a.x+d.b.x)/2,
     y:(d.a.y+d.b.y)/2})<35);
+  // Endpoints need comfortable standing space. A validated spawn may
+  // already be nearer a wall than a destination; requiring that larger
+  // endpoint margin at every intermediate sample strands it at spawn.
+  const traversable=(p:Pt)=>roomContainsPoint(room,p)&&(!edges||edges.every(edge=>pointToSegment(p,edge)>12))&&
+   p.x>room.x+12&&p.y>room.y+12&&p.x<room.x+room.w-12&&p.y<room.y+room.h-12&&
+   !site.walls.some(w=>pointToSegment(p,w)<12)&&
+   !site.cover.some(c=>Math.abs(p.x-c.x)<c.w/2+10&&Math.abs(p.y-c.y)<c.h/2+10);
   const sweptFrom=(from:Pt,p:Pt)=>{
    const count=Math.max(10,Math.ceil(near(from,p)/3));
    return Array.from({length:count},(_,i)=>{
     const t=(i+1)/count;
     return {x:from.x+(p.x-from.x)*t,
       y:from.y+(p.y-from.y)*t};
-   }).every(valid);
+   }).every(options.ambientVariety?traversable:valid);
   };
   const swept=(p:Pt)=>sweptFrom(a.position,p);
   // A patrol checks a real accessible interior doorway from a standoff

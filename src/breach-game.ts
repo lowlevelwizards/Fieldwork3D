@@ -315,7 +315,7 @@ export type TeamActor=Operator & {
   autoCrouchOriginal?:Posture|null;lastAutoCrouchProbeAt?:number;
   encounterActivity?:EncounterActivity;encounterReadiness?:EncounterReadiness;
   encounterRole?:EncounterRole;encounterGroupId?:string;
-  encounterRoutine?:Pt[];routineIndex?:number;routinePauseUntil?:number;routineFailures?:number;
+  encounterRoutine?:Pt[];routineIndex?:number;routinePauseUntil?:number;routineFailures?:number;routineTravelIndex?:number;routineTravelStartedAt?:number;
   npcIdentity?:import('./breach-ai-identity.ts').NpcIdentity;
   routineExtensionAttempted?:boolean;
   encounterReactionUntil?:number;encounterReactionStartedAt?:number;
@@ -357,6 +357,7 @@ export type TeamActor=Operator & {
   laserOn?:boolean;
   /** Encounter-owned suspect accessory; never an operator inventory item. */
   npcHeadlamp?:boolean;
+  npcAmbientLight?:boolean;
   droppedFlashlight?:import('./equipment-weapon-light-operations.ts').DroppedFlashlight|null;
   /** L1.5: powered/deployed helmet NVG, never derived from cosmetic goggles. */
   nvgDeployed?:boolean;
