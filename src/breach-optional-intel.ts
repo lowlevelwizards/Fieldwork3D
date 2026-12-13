@@ -1,3 +1,4 @@
+import {pointInExtraction} from './breach-extraction-zone.ts';
 /** OC3: Tiny, optional physical intelligence — not objective-location intel.
  * Deterministic initialization, actual observation, timed collection and
  * extraction accountability. No renderer, save or AI owns these records.
@@ -254,7 +255,7 @@ export function advanceOptionalIntel(s:IntelMission,dt:number,
 export function optionalIntelRecovered(s:IntelMission):OptionalIntelItem[]{
  const holders=new Set([
    ...s.operators.filter(a=>a.side==='blue'&&a.health>0&&
-     near(a.p,s.scenario.extract,37)),
+     pointInExtraction(a.p,s.scenario.extract)),
    ...(s.extractedOperators??[]).filter(a=>a.side==='blue'&&a.health>0)
   ].map(a=>a.id));
  // Dispatch support receives collected evidence, not merely observed objects.
