@@ -234,7 +234,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
  }
  {
   const current=p.loadout.slots.utility;
-  const options=[['utility-none','None'],['utility-light','Portable flashlight'],['utility-ir','IR illuminator']] as const;
+  const options=[['utility-none','No portable light'],['utility-light','Portable flashlight'],['utility-ir','IR illuminator']] as const;
   const selected=options.find(([id])=>id===current)??options[0];
   field('PORTABLE LIGHT',visualChoice({
    label:'Change portable flashlight for '+p.callsign,value:selected[0],
@@ -243,10 +243,10 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
     const equipped=current===id;
     const next=equipCampaignGear(c,p.id,'utility',id,actions.carryMode);
     const allowed=id==='utility-none'&&selected[0]==='utility-none'||equipped||next!==c;
-    return {value:id,label,disabled:!allowed,hint:equipped?'Equipped':!allowed?'Unavailable · catalog or carry limit':gearChangeHint(c,next,id)+(id==='utility-ir'?'NVG only · replaces utility tool':'Replaces utility tool')};
+    return {value:id,label,disabled:!allowed,hint:equipped?'Equipped':!allowed?'Unavailable · catalog or carry limit':gearChangeHint(c,next,id)+(id==='utility-ir'?'NVG only · replaces utility tool':id==='utility-light'?'Handheld · free hand or fitted helmet mount · replaces utility tool':'Return light to HQ')};
    }),
    onChange:value=>{if(value!==selected[0])actions.equipGear(p.id,'utility',value);}
-  }),lightGrid);
+  }));
  }
  if(actions.equipNightVision){
   const current=issuedNightVision(p.loadout)??'none';
