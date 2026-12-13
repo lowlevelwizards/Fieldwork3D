@@ -11,7 +11,7 @@ permissions:
 jobs:
   critical:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,6 +25,12 @@ jobs:
       - name: Pressure extraction acceptance
         if: github.ref_name == 'release/campaign-pressure-b-extraction-20261213'
         run: node --experimental-strip-types --test tests/campaign-pressure-extraction.test.mjs tests/oc-individual-extraction.test.mjs tests/oc-operations-consequences.test.mjs tests/oc-operational-control-refinement.test.mjs tests/oc-mia-recovery.test.mjs tests/casualty-transport-ct13.test.mjs tests/civilian-r2-rescue-transport.test.mjs tests/dispatch-d15-capture-transport-go.test.mjs tests/dispatch-d15-suspect-escort-go.test.mjs tests/campaign-experience-return.test.mjs
+      - name: Install Chromium for extraction fixture
+        if: github.ref_name == 'release/campaign-pressure-b-extraction-20261213'
+        run: npx playwright install --with-deps chromium
+      - name: Pressure extraction browser acceptance
+        if: github.ref_name == 'release/campaign-pressure-b-extraction-20261213'
+        run: node scripts/smoke-campaign-pressure-extraction.mjs
       - name: Pressure campaign diagnostic
         if: startsWith(github.ref_name, 'release/campaign-pressure-')
         run: node --experimental-strip-types scripts/audit-campaign-pressure.mjs > /tmp/campaign-pressure.json
