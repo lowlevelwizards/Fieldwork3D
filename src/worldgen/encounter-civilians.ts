@@ -1,3 +1,4 @@
+import type {CareerPressure} from '../dispatch-career-pressure.ts';
 import {roomContainsRectangle} from './room-footprint.ts';
 /** E5-B2: spatially credible civilian population, never an armed actor.
  * No fallbacks that force someone into an unsafe room or door opening.
@@ -47,17 +48,17 @@ const maxScale=(scale:Site['scale'])=>
   scale==='small'?2:scale==='expanded'||scale==='large'?6:4;
 export function civilianBudget(site:Site,seed:number,
   premise:EncounterPremise,mission:OperationKind,
-  policy:'scenario'|'on'|'off'='scenario',careerBand?:import('../dispatch-career-case-band.ts').CareerCaseBand):number{
+  policy:'scenario'|'on'|'off'='scenario',careerBand?:import('../dispatch-career-case-band.ts').CareerCaseBand,pressure?:CareerPressure):number{
   if(policy==='off')return 0;
   // Real rescue targets will be migrated from their legacy marker in B7.
   // Do not create a duplicate objective person in this early batch.
   if(site.training||mission==='rescue'||
     premise==='vacant'||premise==='defensive'||premise==='after-hours')
     return 0;
-  const rng=encounterRng(seed,34),cap=Math.min(maxScale(site.scale),careerBand===0?1:careerBand===1?2:6);
+  const rng=encounterRng(seed,34),cap=pressure?(site.scale==='small'?3:site.scale==='standard'?5:7):Math.min(maxScale(site.scale),careerBand===0?1:careerBand===1?2:6);
   const occupancy=site.identity?.activity==='busy'?3:
     site.identity?.activity==='quiet'?1:2;
-  const sampled=Math.floor(rng()*(occupancy+1))+
+  const sampled=Math.floor(rng()*(occupancy+1+(pressure&&site.identity?.activity==='busy'?2:pressure?1:0)))+
     (site.identity?.activity==='busy'&&rng()>.76?1:0);
   // A nominally occupied, active location should not repeatedly generate
   // empty rooms solely because of a zero population roll. Quiet, hideout and
@@ -93,8 +94,8 @@ export function planCivilians(site:Site,
   hostiles:readonly EncounterActorSpec[],seed:number,
   premise:EncounterPremise,mission:OperationKind,
   policy:'scenario'|'on'|'off'='scenario',
-  diagnostics?:CivilianPlacementDiagnostics,careerBand?:import('../dispatch-career-case-band.ts').CareerCaseBand):CivilianSpec[]{
-  const desired=civilianBudget(site,seed,premise,mission,policy,careerBand);
+  diagnostics?:CivilianPlacementDiagnostics,careerBand?:import('../dispatch-career-case-band.ts').CareerCaseBand,pressure?:CareerPressure):CivilianSpec[]{
+  const desired=civilianBudget(site,seed,premise,mission,policy,careerBand,pressure);
   const routeLimit=Math.max(16,desired*8);
   const metrics: CivilianPlacementDiagnostics=diagnostics??{
     desired:0,placed:0,roomsTried:0,capacityRejected:0,
