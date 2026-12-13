@@ -1,3 +1,4 @@
+import {pointInExtraction} from './breach-extraction-zone.ts';
 /** OC9: Persistent MIA recovery shares the real rescue casualty
  * transport system. No alternate movement, extraction or instant credit.
  */
@@ -53,9 +54,9 @@ export function verifiedMissingPersonRecovery(s:Pick<Session,
   return null;
  const patient=s.civilians.find(c=>c.rescueTarget);
  if(!patient||patient.health>0||!patient.carriedById||
-    !near(patient.p,s.scenario.extract,37))return null;
+    !pointInExtraction(patient.p,s.scenario.extract))return null;
  const courier=s.operators.find(a=>a.id===patient.carriedById&&
    a.side==='blue'&&a.health>0&&a.carryingId===patient.id&&
-   near(a.p,s.scenario.extract,37));
+   pointInExtraction(a.p,s.scenario.extract));
  return courier?{operatorId:id,carrierId:courier.id}:null;
 }
