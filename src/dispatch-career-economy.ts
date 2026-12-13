@@ -20,10 +20,14 @@ export function incidentAllocation(k:Contract){const band=k.dispatchCase?.career
 export function fundedCareer(c:Pick<CampaignState,'dispatchAuthorizations'>){return !!c.dispatchAuthorizations;}
 export function quoteIncidentFunding(c:CampaignState,k:Contract){return fundedCareer(c)?incidentAllocation(k):k.reward;}
 export function incidentFundingLabel(c:CampaignState,k:Contract){return quoteIncidentFunding(c,k)+' CR'+(fundedCareer(c)?' base allocation':'');}
-export function assessCareerFunding(c:CampaignState,k:Contract,conduct:ConductReceipt|null):FundingReceipt{
+export function projectedCareerFunding(c:CampaignState,k:Contract){
  const allocation=incidentAllocation(k);
  const active=c.operators.filter(o=>o.status!=='lost'&&o.status!=='retired').length;
  const overhead=Math.min(allocation-25,20+Math.max(0,active-2)*15);
+ return {allocation,overhead,minimum:allocation-overhead,maximum:allocation-overhead+90};
+}
+export function assessCareerFunding(c:CampaignState,k:Contract,conduct:ConductReceipt|null):FundingReceipt{
+ const {allocation,overhead}=projectedCareerFunding(c,k);
  const conductSupport=!conduct||conduct.seriousHarm?0:conduct.score>=95?90:conduct.score>=80?60:conduct.score>=65?30:0;
  return {version:1,allocation,conductSupport,overhead,net:allocation+conductSupport-overhead};
 }
