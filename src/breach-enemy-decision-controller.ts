@@ -39,6 +39,9 @@ import {routineDwellSeconds,contextualRoutineDwell,ambientStationary} from './br
 import {pressureAdvanceOpportunity} from './breach-ai-initiative.ts';
 import {captureTargetMayWithdraw,missionObjectiveResponse} from './breach-ai-mission-response.ts';
 import {retreatDoorClosureEligible,routineDoorClosureEligible,contestedDoorChoice} from './breach-ai-door-response.ts';
+import {noteNpcActivity,noteNpcElectiveWork} from './breach-npc-activity-diagnostics.ts';
+import {routineFailurePause} from './breach-ai-routine-dwell.ts';
+import {updateNpcAmbientLight} from './breach-npc-ambient-light.ts';
 import {AiWorkScheduler} from './breach-ai-work-scheduler.ts';
 import {localFixtureObservation} from './breach-ai-contextual-observation.ts';
 import {enemyPeersByGroup} from './breach-ai-morale.ts';
@@ -81,7 +84,9 @@ function electiveAiWork(s:Session,a:TeamActor,kind:string):boolean{
       s.operators.filter(actor=>actor.side==='red').map(actor=>actor.id));
     aiSchedulers.set(s,scheduler);
   }
-  return scheduler.allow(a.id,kind,Math.round(s.seconds*60));
+  const allowed=scheduler.allow(a.id,kind,Math.round(s.seconds*60));
+  noteNpcElectiveWork(s,a,allowed);
+  return allowed;
 }
 
 function defensivePosition(a:TeamActor,from:Pt,s:Session,purpose:'observe'|'shelter'='observe'):Pt|null{
@@ -118,7 +123,9 @@ function firingPosition(a:TeamActor,target:TeamActor,s:Session):Pt|null{
  }
 function enemyDecisions(s:Session,a:TeamActor,dt:number){
  const world=sessionWorldGeometry(s);
-  if(!activeCombatant(a))return;
+  updateNpcAmbientLight(s,a);
+  if(!activeCombatant(a)){noteNpcActivity(s,a,'unavailable');return;}
+  noteNpcActivity(s,a,'decision');
   if(a.coordinationRole&&s.seconds>=a.coordinationUntil)clearNpcCoordination(a,true);
   const priorRole=a.coordinationRole;
   // Sound events expire quickly. The optional muzzle-clearance early return
@@ -182,6 +189,10 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
     if(s.seconds>=a.alertUntil){a.alert='idle';a.heard=null;}
   }
   reconcileEnemyIntent(s,a,visible.length);
+  if(visible.length||freshAlarm||a.contacted||a.contact||a.alert!=='idle'){
+    a.routineFailures=0;
+    noteNpcActivity(s,a,'interrupted');
+  }
   if(visible.length){
     if(a.coordinationRole)clearNpcCoordination(a,true);
     pendingInvestigation.delete(a);
@@ -477,6 +488,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
   // Combat reports, seen contacts, or sounds immediately interrupt the routine.
   if(!a.contacted&&!a.contact&&a.alert==='idle'&&a.encounterRoutine?.length){
     if(s.seconds<(a.routinePauseUntil??0)){
+      noteNpcActivity(s,a,(a.routineFailures??0)>0?'retry-wait':'dwell');
       a.velocity=0;
       if(a.encounterActivity==='inspecting'&&a.watch)
         rotate(a,angle(a.p,a.watch),dt,s);
@@ -491,7 +503,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
       // Only a physical route permits adoption, and the normal motor owns travel.
       if(a.encounterRole==='patrol'&&!a.routineExtensionAttempted&&
          a.encounterRoutine.length<4&&a.npcIdentity?.competence!=='untrained'){
-        if(!electiveAiWork(s,a,'routine-extension')){a.velocity=0;return;}
+        if(!electiveAiWork(s,a,'routine-extension')){noteNpcActivity(s,a,'scheduler-wait');a.velocity=0;return;}
         a.routineExtensionAttempted=true;
         const candidates=connectedAreaCenters(aiSiteIndex(world,s.doors),a.p)
           .filter(p=>world.passable(p)&&a.encounterRoutine!.every(q=>d(p,q)>35));
@@ -526,6 +538,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
         // No stale observation point back at the original spawn.
         a.watch={x:a.p.x+Math.cos(a.heading)*30,y:a.p.y+Math.sin(a.heading)*30};
       }
+      a.routineFailures=0;noteNpcActivity(s,a,'arrived');
       a.routineIndex=visit+1;
       const dwell=a.encounterGroupId?contextualRoutineDwell:routineDwellSeconds;
       a.routinePauseUntil=s.seconds+dwell(a.id,
@@ -533,13 +546,15 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
       a.nav=[];a.velocity=0;
       return;
     }
-    if(a.blockedTime>=2.7){
-      a.nav=[];a.routineIndex=visit+1;a.routinePauseUntil=s.seconds+4;
+    if(a.nav.length&&a.blockedTime>=2.7){
+      noteNpcActivity(s,a,'motor-blocked');
+      a.routineFailures=(a.routineFailures??0)+1;
+      a.nav=[];a.routineIndex=visit+1;a.routinePauseUntil=s.seconds+routineFailurePause(a.routineFailures);
       a.velocity=0;return;
     }
     if(!a.nav.length||d(a.nav.at(-1)!,target)>13){
       if(!electiveAiWork(s,a,'routine-route')){
-        a.velocity=0;return;
+        noteNpcActivity(s,a,'scheduler-wait');a.velocity=0;return;
       }
       a.nav=cachedEnemyRoute(s,a.p,target);
     }
@@ -553,8 +568,8 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
   // Once evidence has faded they can settle without a gratuitous cover search.
   // Existing authored routines above still take priority.
   if(a.encounterGroupId&&!a.contacted&&!a.contact&&a.alert==='idle'&&
-     ambientStationary(a.encounterActivity,a.encounterRole)){
-    a.velocity=0;
+     (ambientStationary(a.encounterActivity,a.encounterRole)||a.encounterActivity==='watching'&&!a.encounterRoutine?.length)){
+    noteNpcActivity(s,a,'stationary');a.velocity=0;
     if(a.nav.length)a.nav=[];
     if(a.defense)a.defense=null;
     if(a.watch)rotate(a,angle(a.p,a.watch),dt,s);
@@ -564,7 +579,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
   // Any credible sound or visual contact above interrupts this inactivity.
   if(!a.contacted&&!a.contact&&a.alert==='idle'&&
     (a.encounterReadiness==='relaxed'||a.encounterReadiness==='unaware')){
-    a.velocity=0;return;
+    noteNpcActivity(s,a,'stationary');a.velocity=0;return;
   }
   if(!a.contacted&&!a.contact&&a.alert==='idle'&&a.watch){
     if(a.defense===null&&s.seconds>=a.defenseUntil&&

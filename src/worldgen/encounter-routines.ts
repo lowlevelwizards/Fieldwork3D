@@ -30,6 +30,8 @@ export function assignEncounterRoutines(site:Site,actors:EncounterActorSpec[],
   if(!room)return a;
   const choices=[{x:38,y:0},{x:-38,y:0},{x:0,y:38},{x:0,y:-38},
    {x:50,y:25},{x:-50,y:-25}];
+  // Career rooms often have little spare floor: attempt shorter local legs
+  // only after the existing full-size candidates, without extra RNG draws.
   const offset=Math.floor(rng()*choices.length);
   const edges=room.polygon?roomBoundarySegments(room):null;
   const valid=(p:Pt)=>roomContainsPoint(room,p)&&(!edges||edges.every(edge=>pointToSegment(p,edge)>20))&&p.x>room.x+20&&p.y>room.y+20&&
@@ -116,9 +118,11 @@ export function assignEncounterRoutines(site:Site,actors:EncounterActorSpec[],
     }
    }
   }
-  for(let i=0;i<choices.length;i++){
+  const attempts=options.ambientVariety?choices.length*2:choices.length;
+  for(let i=0;i<attempts;i++){
    const c=choices[(i+offset)%choices.length];
-   const p={x:a.position.x+c.x,y:a.position.y+c.y};
+   const scale=i<choices.length?1:.66;
+   const p={x:a.position.x+c.x*scale,y:a.position.y+c.y*scale};
    if(valid(p)&&swept(p)){
     const routine=[{...a.position},p];
     // Quiet ordinary occupants may have a third local stop, not a patrol

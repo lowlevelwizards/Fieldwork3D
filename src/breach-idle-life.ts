@@ -23,8 +23,8 @@ export function armedPrecontactStyle(input:{
  if(input.side!=='red'||input.alert!=='idle'||
     input.health<=0||input.surrendered||input.velocity>2||
     input.aim>.16||input.reloading||input.interacting)return undefined;
- if(input.activity==='watching')return 'watch';
- if(input.activity==='inspecting')return 'observe';
+ if(input.activity==='watching'||input.activity==='patrolling')return 'watch';
+ if(input.activity==='inspecting'||input.activity==='working')return 'observe';
  if(input.activity==='idle')return 'relaxed';
  return undefined;
 }
@@ -44,13 +44,13 @@ export function idleLifeAt(seconds:number,seed:number,state:IdleLifeState){
  // No hand work, weapon holster, sit-down or autonomous look orders.
  const mode=state.precontact;
  const glanceScale=mode==='watch'?.42:mode==='observe'?.65:
-   mode==='relaxed'?1.22:1;
- const swayScale=mode==='watch'?.48:mode==='relaxed'?1.15:1;
+   mode==='relaxed'?1.65:1;
+ const swayScale=mode==='watch'?.48:mode==='relaxed'?1.3:1;
  return {
   breathe:Math.sin(t*1.5+phase)*.092*quiet,
   glance:Math.sin(t*.21+phase*.73)*.026*quiet*glanceScale,
   sway:Math.sin(t*.47+phase*.43)*.008*quiet*swayScale,
   weight:quiet,
-  headDip:mode==='observe'?.048*quiet:0
+  headDip:mode==='observe'?(.055+.018*Math.sin(t*.38+phase))*quiet:0
  };
 }
