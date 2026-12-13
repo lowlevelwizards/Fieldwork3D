@@ -486,7 +486,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
   }
   // Quiet functional activities use bounded, collision-checked local journeys.
   // Combat reports, seen contacts, or sounds immediately interrupt the routine.
-  if(!a.contacted&&!a.contact&&a.alert==='idle'&&a.encounterRoutine?.length){
+  if(!freshAlarm&&!visible.length&&!a.contacted&&!a.contact&&a.alert==='idle'&&a.encounterRoutine?.length){
     if(s.seconds<(a.routinePauseUntil??0)){
       noteNpcActivity(s,a,(a.routineFailures??0)>0?'retry-wait':'dwell');
       a.velocity=0;
@@ -546,7 +546,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
       a.nav=[];a.velocity=0;
       return;
     }
-    if(a.nav.length&&a.blockedTime>=2.7){
+    if(a.nav.length&&d(a.nav.at(-1)!,target)<=13&&a.blockedTime>=2.7){
       noteNpcActivity(s,a,'motor-blocked');
       a.routineFailures=(a.routineFailures??0)+1;
       a.nav=[];a.routineIndex=visit+1;a.routinePauseUntil=s.seconds+routineFailurePause(a.routineFailures);
@@ -559,10 +559,11 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
       a.nav=cachedEnemyRoute(s,a.p,target);
     }
     if(!a.nav.length){
+      noteNpcActivity(s,a,'no-route');a.routineFailures=(a.routineFailures??0)+1;
       a.routineIndex=visit+1;
-      a.routinePauseUntil=s.seconds+4;a.velocity=0;return;
+      a.routinePauseUntil=s.seconds+routineFailurePause(a.routineFailures);a.velocity=0;return;
     }
-    approach(a,target,dt,s,.52);return;
+    noteNpcActivity(s,a,'travel');approach(a,target,dt,s,.52);return;
   }
   // Generated stationary people retain their assigned post or quiet activity.
   // Once evidence has faded they can settle without a gratuitous cover search.

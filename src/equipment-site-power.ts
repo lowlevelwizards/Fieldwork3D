@@ -4,6 +4,7 @@
  * snapshots never alias later circuit/switch changes.
  */
 import type {Site} from './breach-site.ts';
+import {updateNpcAmbientLight} from './breach-npc-ambient-light.ts';
 import type {Session} from './breach-game.ts';
 import {siteLightingTopology,type LightingMode}
  from './equipment-site-lighting.ts';
@@ -48,6 +49,7 @@ export function setSessionLightingMode(s:Session,mode:LightingMode):void{
  if(s.lightingMode===mode&&s.sitePower?.mode===mode)return;
  const roomAware=s.sitePower?.ambientModel==='room-aware';
  s.lightingMode=mode;
+ if(!s.started)for(const actor of s.operators)updateNpcAmbientLight(s,actor);
  s.sitePower=s.site?createSitePowerState(s.site,mode):undefined;
  if(roomAware&&s.sitePower){
   s.sitePower.ambientModel='room-aware';

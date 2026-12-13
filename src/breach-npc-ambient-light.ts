@@ -17,8 +17,10 @@ export function issueNpcAmbientLight(a:TeamActor,seed:number){
   if(!hasIssuedPrimary(a.equipment)){a.equipment=setEquipmentChoice(a.equipment,'utility','utility-light');return;}
   if(a.weaponConfiguration){
    const candidate=setWeaponAttachment(a.weaponConfiguration,'light','light-compact');
-   if(mountedAccessorySeat(candidate,'light'))a.weaponConfiguration=candidate;
+   if(mountedAccessorySeat(candidate,'light')){a.weaponConfiguration=candidate;return;}
   }
+  // Carried torch stays stowed while the primary occupies both hands.
+  a.equipment=setEquipmentChoice(a.equipment,'utility','utility-light');
  }
 }
 export function updateNpcAmbientLight(s:Session,a:TeamActor){
