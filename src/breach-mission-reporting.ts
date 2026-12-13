@@ -1,3 +1,4 @@
+import {pointInExtraction} from './breach-extraction-zone.ts';
 /** Pure mission briefing, status copy and After Action assessment.
  * Reads authoritative Session evidence; does not mutate the simulation or
  * replay. Isolated from frame/render state to keep reporting truthful.
@@ -10,7 +11,7 @@ import {casualtyCondition,stabilizationSummary} from './breach-casualty-status.t
 import {attributableCivilianHarm} from './breach-civilian-harm.ts';
 import {assessDispatchForce} from './dispatch-force-review.ts';
 import {captureVitalStatus} from './breach-capture-vitals.ts';
-import {deriveOperationOutcome,deployedTeam,EXTRACTION_RADIUS,sceneHandoverBlocker,sceneSecurityAssessment} from './breach-operation-outcomes.ts';
+import {deriveOperationOutcome,deployedTeam,sceneHandoverBlocker,sceneSecurityAssessment} from './breach-operation-outcomes.ts';
 import {verifiedMissingPersonRecovery} from './breach-missing-recovery.ts';
 import {optionalIntelRecovered} from './breach-optional-intel.ts';
 
@@ -28,7 +29,7 @@ export function operationBriefing(s:Session){
 // This is reporting, not an exit authorization. Only show moving-person
 // position when it is tied to a current friendly custody owner.
 function extractionProgress(s:Session):string|null{
- const atExit=(p:{x:number;y:number})=>Math.hypot(p.x-s.scenario.extract.x,p.y-s.scenario.extract.y)<=EXTRACTION_RADIUS;
+ const atExit=(p:{x:number;y:number})=>pointInExtraction(p,s.scenario.extract);
  const live=team(s).filter(a=>a.health>0);
  if(s.missionType==='intel'){
   const courier=live.find(a=>a.id===s.intelCarrierId);
@@ -71,7 +72,7 @@ export function missionText(s:Session){
   if(s.handoverRequested)return 'HANDOVER REQUESTED · AWAITING CONFIRMATION';
   if(s.withdrawalRequested){
     const mobile=s.operators.filter(a=>a.side==='blue'&&a.health>0);
-    const atExit=mobile.filter(a=>Math.hypot(a.p.x-s.scenario.extract.x,a.p.y-s.scenario.extract.y)<=EXTRACTION_RADIUS).length;
+    const atExit=mobile.filter(a=>pointInExtraction(a.p,s.scenario.extract)).length;
     const archived=s.extractedOperators??[];
     const exited=archived.filter(a=>a.health>0).length;
     const evacuated=archived.filter(a=>a.health<=0&&a.deathAt==null).length;
