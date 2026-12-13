@@ -192,7 +192,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
  for(const [slot,label] of [['armor','ARMOR'],['head','HEAD PROTECTION'],['utility','UTILITY'],['medical','MEDICAL KIT']] as const){
   const current=p.loadout.slots[slot];
   const currentChoice={value:current,label:itemDefinition(current)?.name??current,disabled:false,hint:'Equipped'};
-  const options=()=>itemsForSlot(slot).filter(item=>slot!=='utility'||item.id===current||!['utility-nvg','utility-light','utility-ir'].includes(item.id)).map(item=>{
+  const options=()=>itemsForSlot(slot).filter(item=>slot!=='utility'||item.id===current||item.id!=='utility-nvg').map(item=>{
    const candidate=item.id===current?c:equipCampaignGear(c,p.id,slot,item.id,actions.carryMode);
    const disabled=item.id!==current&&candidate===c;
    const kit=candidate.operators.find(o=>o.id===p.id)?.loadout??p.loadout;
@@ -201,7 +201,7 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
     (slot==='armor'?profile.torso.label:profile.head.label)+' · '+Math.round(carriedEquipmentSummary(kit,p.weaponConfiguration,{magazine:p.magazine,reserve:p.reserve,insertedMagazineId:p.loadedMagazineId,spareMagazines:p.magazines,medicalSupplies:p.medicalSupplies}).mobility*100)+'% mobility · ':
     slot==='medical'?medicalSupplyCount(kitMedicalSupplies(kit))+' supply capacity · ':'';
    return {value:item.id,label:item.name,disabled,
-    hint:(item.id===current?'Equipped · ':gearChangeHint(c,candidate,item.id))+comparison+item.massKg.toFixed(1)+' kg · '+(slot==='medical'?'Select supplies below · '+equipmentPurposeHint(item.id):equipmentPurposeHint(item.id)||item.description)};
+    hint:(item.id===current?'Equipped · ':gearChangeHint(c,candidate,item.id))+comparison+item.massKg.toFixed(1)+' kg · '+(slot==='medical'?'Select supplies below · '+equipmentPurposeHint(item.id):item.id==='utility-light'?'Handheld · free hand or fitted helmet mount':item.id==='utility-ir'?'NVG only · replaces utility tool':equipmentPurposeHint(item.id)||item.description)};
   }).sort((a,b)=>Number(a.disabled)-Number(b.disabled));
   field(label,visualChoice({label:'Change '+(slot==='utility'?'tool':label.toLowerCase())+' for '+p.callsign,
    value:current,choices:[currentChoice],controlledLabel:true,
@@ -230,22 +230,6 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
     if(buying&&!await confirmFieldworkAction({title:'Buy compact flashlight?',message:price+' CR · Fit to current weapon.',confirmLabel:'BUY & FIT'}))return;
     actions.equipAttachment?.(p.id,'light',value,buying);
    }
-  }));
- }
- {
-  const current=p.loadout.slots.utility;
-  const options=[['utility-none','No portable light'],['utility-light','Portable flashlight'],['utility-ir','IR illuminator']] as const;
-  const selected=options.find(([id])=>id===current)??options[0];
-  field('PORTABLE LIGHT',visualChoice({
-   label:'Change portable flashlight for '+p.callsign,value:selected[0],
-   choices:[{value:selected[0],label:selected[1]}],controlledLabel:true,
-   choicesOnOpen:()=>options.map(([id,label])=>{
-    const equipped=current===id;
-    const next=equipCampaignGear(c,p.id,'utility',id,actions.carryMode);
-    const allowed=id==='utility-none'&&selected[0]==='utility-none'||equipped||next!==c;
-    return {value:id,label,disabled:!allowed,hint:equipped?'Equipped':!allowed?'Unavailable · catalog or carry limit':gearChangeHint(c,next,id)+(id==='utility-ir'?'NVG only · replaces utility tool':id==='utility-light'?'Handheld · free hand or fitted helmet mount · replaces utility tool':'Return light to HQ')};
-   }),
-   onChange:value=>{if(value!==selected[0])actions.equipGear(p.id,'utility',value);}
   }));
  }
  if(actions.equipNightVision){
