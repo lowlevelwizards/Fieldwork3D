@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - campaign/progression-economy-core0
+      - release/campaign-pressure-core0-20261213
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,6 +18,17 @@ jobs:
           node-version: '22'
       - run: npm install --no-audit --no-fund
       - run: npm run build
+      - name: Pressure authorization acceptance
+        if: github.ref_name == 'release/campaign-pressure-core0-20261213'
+        run: node --experimental-strip-types --test tests/campaign-pressure-authorization.test.mjs
+      - name: Pressure campaign diagnostic
+        if: github.ref_name == 'release/campaign-pressure-core0-20261213'
+        run: node --experimental-strip-types scripts/audit-campaign-pressure.mjs > /tmp/campaign-pressure.json
+      - uses: actions/upload-artifact@v4
+        if: github.ref_name == 'release/campaign-pressure-core0-20261213'
+        with:
+          name: campaign-pressure-audit
+          path: /tmp/campaign-pressure.json
       - run: node --experimental-strip-types scripts/audit-campaign-progression-economy.mjs
       - run: node --experimental-strip-types scripts/audit-campaign-settlement-economy.mjs > /tmp/campaign-audit.json
       - run: node -e "const x=require('/tmp/campaign-audit.json'); console.log(JSON.stringify(x.scenarios,null,2));console.log(Object.fromEntries(Object.entries(x.catalog).map(([k,v])=>[k,Array.isArray(v)?v.length:Object.keys(v).length])))"

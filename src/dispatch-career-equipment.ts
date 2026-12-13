@@ -1,4 +1,4 @@
-import {BASELINE_EXTRA,capabilityFor,CAPABILITIES} from './dispatch-career-authorizations.ts';
+import {BASELINE_EXTRA,capabilityFor,AUTHORIZATION_PRIORITY} from './dispatch-career-authorizations.ts';
 import {matchingFamilyPreset} from './equipment-weapon-families.ts';
 import {hasIssuedPrimary,issuedNightVision} from './equipment-loadouts.ts';
 import {readSerializedWeapons} from './equipment-weapon-identity.ts';
@@ -49,7 +49,7 @@ export function careerEquipmentAuthorization(c:CampaignState,kind:CareerEquipmen
   const validSlot=kind!=='equipment'||!!EQUIPMENT_CATALOG[id]&&(!slot||EQUIPMENT_CATALOG[id].slot===slot);
   if(!validSlot||required===null&&!BASELINE_EXTRA.has(kind+':'+id)&&!cap)return {allowed:false,required:null,reason:'Not in Department Career catalog'};
   const allowed=required===0||required!==null&&required<=a.legacySuccessful||BASELINE_EXTRA.has(kind+':'+id)||!!cap&&a.earned.includes(cap.id);
-  return {allowed,required:allowed?0:cap?CAPABILITIES.indexOf(cap)+1:required,reason:allowed?'AUTHORIZED':cap?'Earn '+cap.label+' authorization through operational conduct':'Not yet authorized'};
+  return {allowed,required:allowed?0:cap?AUTHORIZATION_PRIORITY.indexOf(cap.id)+1:required,reason:allowed?'AUTHORIZED':cap?'Earn '+cap.label+' authorization through operational conduct':'Not yet authorized'};
  }
  const milestone=DISPATCH_CAREER_MILESTONES.find(m=>m.successful===required);
  const allowed=required!==null&&progress.successful>=required;
