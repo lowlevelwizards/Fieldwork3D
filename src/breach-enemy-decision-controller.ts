@@ -35,7 +35,7 @@ import {stableCoordination,renewCoordinationUntil} from './breach-ai-team-commit
 import {coverMoveDeadline,coverMoveCommitted,defensiveTravelState} from './breach-ai-position-commitment.ts';
 import {searchCandidates} from './breach-ai-search.ts';
 import {actionableSound,investigationTempo,stalledInvestigationAction} from './breach-ai-investigation.ts';
-import {routineDwellSeconds,contextualRoutineDwell,ambientStationary} from './breach-ai-routine-dwell.ts';
+import {routineDwellSeconds,contextualRoutineDwell,ambientStationary,individualRoutineDwell} from './breach-ai-routine-dwell.ts';
 import {pressureAdvanceOpportunity} from './breach-ai-initiative.ts';
 import {captureTargetMayWithdraw,missionObjectiveResponse} from './breach-ai-mission-response.ts';
 import {retreatDoorClosureEligible,routineDoorClosureEligible,contestedDoorChoice} from './breach-ai-door-response.ts';
@@ -545,8 +545,9 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
       noteNpcActivity(s,a,'arrived');
       a.routineIndex=visit+1;
       const dwell=a.encounterGroupId?contextualRoutineDwell:routineDwellSeconds;
-      a.routinePauseUntil=s.seconds+dwell(a.id,
-        a.encounterActivity??'idle',index,visit,a.npcIdentity?.patience);
+      a.routinePauseUntil=s.seconds+(s.site?.encounter?.pressure?
+        individualRoutineDwell(s.site.encounter.seed,a.id,a.encounterActivity??'idle',index,visit,a.npcIdentity?.patience,!!a.encounterGroupId):
+        dwell(a.id,a.encounterActivity??'idle',index,visit,a.npcIdentity?.patience));
       a.nav=[];a.velocity=0;
       return;
     }
