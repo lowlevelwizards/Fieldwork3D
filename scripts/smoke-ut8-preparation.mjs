@@ -131,7 +131,7 @@ try{
      check(await page.locator('#cancelTarget').isVisible(),'Existing target authoring did not arm');
      await tap(page.locator('#cancelTarget'));check(await smoke.isHidden(),'Disclosure did not reset after cancellation');
     });
-    for(const [id,selector] of [['light-toggle','.field-light-control'],['nvg-toggle','.field-nvg-control']]){
+    for(const [id,selector] of [['light-toggle','.field-light-control:not(.field-laser-control)'],['nvg-toggle','.field-nvg-control']]){
      await task(id,async()=>{
       const control=page.locator(selector);check(await control.isEnabled(),'Issued device disabled');
       const start=await control.getAttribute('aria-pressed');
