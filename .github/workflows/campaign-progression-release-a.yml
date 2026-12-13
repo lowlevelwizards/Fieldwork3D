@@ -6,6 +6,7 @@ on:
       - release/campaign-pressure-core0-20261213
       - release/campaign-pressure-b-extraction-20261213
       - release/campaign-pressure-c-encounters-20261213
+      - release/campaign-pressure-d-investigations-20261213
   workflow_dispatch:
 permissions:
   contents: read
@@ -35,8 +36,11 @@ jobs:
         if: github.ref_name == 'release/campaign-pressure-b-extraction-20261213'
         run: node scripts/smoke-campaign-pressure-extraction.mjs
       - name: Pressure encounter acceptance
-        if: github.ref_name == 'release/campaign-pressure-c-encounters-20261213'
+        if: github.ref_name == 'release/campaign-pressure-c-encounters-20261213' || github.ref_name == 'release/campaign-pressure-d-investigations-20261213'
         run: node --experimental-strip-types --test tests/campaign-pressure-encounters.test.mjs tests/worldgen-encounter-population-contract-e5a.test.mjs tests/cp-patrol-career-integration.test.mjs
+      - name: Pressure investigation acceptance
+        if: github.ref_name == 'release/campaign-pressure-d-investigations-20261213'
+        run: node --experimental-strip-types --test tests/campaign-pressure-investigations.test.mjs tests/dispatch-graph-situation.test.mjs tests/dispatch-continuity.test.mjs
       - name: Pressure campaign diagnostic
         if: startsWith(github.ref_name, 'release/campaign-pressure-')
         run: node --experimental-strip-types scripts/audit-campaign-pressure.mjs > /tmp/campaign-pressure.json
