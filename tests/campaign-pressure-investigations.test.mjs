@@ -31,9 +31,9 @@ function reveal(c,id){
  }
  throw Error('Assignment remains queued');
 }
-function settle(c,k,outcome='success',receipts=[]){
+function settle(c,k,outcome='success',receipts=[],review=true){
  c=reveal(c,k.id);const active=acceptContract(c,k.id);assert.equal(active.activeContractId,k.id);
- const r={id:'pressure-d-'+k.id,contractId:k.id,day:c.day,outcome,grade:outcome==='success'?'B':'D',elapsed:60,objective:outcome==='success',participatingIds:c.squadIds,casualties:[],events:[],recoveredEvidence:receipts,intelRecovered:receipts.length,dispatchConductEvidence:{...conduct,discoveredEvidence:receipts.length,recoveredEvidence:receipts.length}};
+ const r={id:'pressure-d-'+k.id,contractId:k.id,day:c.day,outcome,grade:outcome==='success'?'B':'D',elapsed:60,objective:outcome==='success',participatingIds:c.squadIds,casualties:[],events:[],recoveredEvidence:receipts,intelRecovered:receipts.length,...(review?{dispatchConductEvidence:{...conduct,discoveredEvidence:receipts.length,recoveredEvidence:receipts.length}}:{})};
  const next=resolveOperation(active,r);assert.equal(resolveOperation(next,r),next);
  assert.ok(readCampaign(JSON.stringify(next)),'roundtrip '+k.id);return next;
 }
@@ -86,8 +86,14 @@ test('tampered lineage and pressure fields fail closed; legacy branches remain u
   assert.equal(readCampaign(JSON.stringify(changed)),null);
  }
  assert.equal(validCareerPressure({version:2,depth:1,parentBand:0,unresolved:false}),false);
- const legacy=fixture(true),next=settle(legacy.c,legacy.root,'success',evidence);
+ const legacy=fixture(true);assert.equal(legacy.c.dispatchAuthorizations,undefined);
+ const next=settle(legacy.c,legacy.root,'success',evidence,false);
+ assert.equal(next.dispatchAuthorizations,undefined);
  assert.equal(node(next,legacy.root,'records').dispatchCase.pressure,undefined);
+ // Reviewed settlement intentionally migrates a legacy patrol career into funded authorization.
+ const migrated=settle(legacy.c,legacy.root,'success',evidence,true);
+ assert.ok(migrated.dispatchAuthorizations);
+ assert.equal(node(migrated,legacy.root,'records').dispatchCase.pressure.version,2);
 });
 test('actual generated investigation sites use the saved envelope and preserve mission semantics',()=>{
  const {records,verify,conclusion}=chain();
