@@ -1,3 +1,4 @@
+import type {CareerPressure} from '../dispatch-career-pressure.ts';
 import type {CareerCaseBand} from '../dispatch-career-case-band.ts';
 /** Authoritative seed-derived scenario metadata. Actors are instantiated by Breach,
  * not by the architectural compiler. Optional on Site during migration. */
@@ -29,6 +30,7 @@ export type EncounterContext = {
   /** Explicit generated-case constraint; absent preserves existing encounters. */
   hostileLimit?:number;
   careerBand?:CareerCaseBand;
+  pressure?:CareerPressure;
   /** Ambient bystanders are separate from mandatory rescue objectives. */
   civilianPolicy?:'scenario'|'on'|'off';
   /** Future inspector override; the default always derives from identity. */
@@ -80,6 +82,7 @@ export type EncounterPlan = {
   premise:EncounterPremise;profile?:EncounterProfile;
   mission:OperationKind;risk:1|2|3;
   careerBand?:CareerCaseBand;
+  pressure?:CareerPressure;
   livingNpc?:true;
   /** The selected intent may still be rejected by post-generation eligibility. */
   incidentIntentId?:string;
