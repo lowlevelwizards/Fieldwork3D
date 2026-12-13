@@ -25,7 +25,7 @@ scope.onmessage=({data:req})=>{
       enableIncidentIntent:true,mission:req.mission,livingNpc:true,
       presence:req.presence,civilianPolicy:req.civilians,
       incidentId:req.incidentId
-    },{archetype:req.archetype});
+    },{archetype:req.archetype,electricalInfrastructure:true});
     progress(70,'Finalizing site and encounter',
       site.rooms.length+' rooms · '+site.doors.length+
       ' doors · encounter ready');
