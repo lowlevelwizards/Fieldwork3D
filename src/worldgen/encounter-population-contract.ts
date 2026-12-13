@@ -1,3 +1,4 @@
+import {pressurePopulation,type CareerPressure} from '../dispatch-career-pressure.ts';
 import {CAREER_CASE_BANDS,validCareerCaseBand,type CareerCaseBand} from '../dispatch-career-case-band.ts';
 /** E5-A: explicit sparse-encounter eligibility before changing the live
  * population generator. A zero-threat site is NEVER a capture/clear mission,
@@ -9,10 +10,10 @@ import {CAREER_CASE_BANDS,validCareerCaseBand,type CareerCaseBand} from '../disp
 import type {OperationKind} from '../breach-operations.ts';
 import type {EncounterPremise} from './encounter-types.ts';
 export type PopulationContract={
- mission:OperationKind;premise:EncounterPremise;risk:1|2|3;careerBand?:CareerCaseBand;
+ mission:OperationKind;premise:EncounterPremise;risk:1|2|3;careerBand?:CareerCaseBand;pressure?:CareerPressure;
 };
 export function hostileMinimumForContract(c:PopulationContract):number{
- if(validCareerCaseBand(c.careerBand))return CAREER_CASE_BANDS[c.careerBand].min;
+ if(validCareerCaseBand(c.careerBand))return c.pressure?pressurePopulation(c.careerBand).min:CAREER_CASE_BANDS[c.careerBand].min;
  // Preserve legacy combat encounter floors while migrating noncombat
  // contract handling; neither CLEAR nor CAPTURE silently loses defenders.
  if(c.mission==='capture'||c.mission==='clear')return 2;
@@ -24,5 +25,5 @@ export function hostileMinimumForContract(c:PopulationContract):number{
 }
 export function admissibleHostileCount(
  c:PopulationContract,count:number):boolean{
- return Number.isInteger(count)&&count>=hostileMinimumForContract(c)&&(!validCareerCaseBand(c.careerBand)||count<=CAREER_CASE_BANDS[c.careerBand].max);
+ return Number.isInteger(count)&&count>=hostileMinimumForContract(c)&&(!validCareerCaseBand(c.careerBand)||count<=(c.pressure?pressurePopulation(c.careerBand).max:CAREER_CASE_BANDS[c.careerBand].max));
 }
