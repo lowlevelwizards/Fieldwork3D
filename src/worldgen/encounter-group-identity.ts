@@ -3,10 +3,10 @@
 import type {AiGroupKind} from '../breach-ai-group-profiles.ts';
 import type {EncounterActorSpec,EncounterContext,EncounterGroup,EncounterPremise} from './encounter-types.ts';
 import {encounterRng} from './encounter-rng.ts';
-export type GroupIdentityContext=Pick<EncounterContext,'risk'|'mission'|'archetype'|'groupProfile'|'forceContext'|'careerBand'>;
+export type GroupIdentityContext=Pick<EncounterContext,'risk'|'mission'|'archetype'|'groupProfile'|'forceContext'|'careerBand'|'pressure'>;
 export function selectEncounterGroupProfile(group:EncounterGroup,actors:readonly EncounterActorSpec[],
  premise:EncounterPremise,seed:number,context:GroupIdentityContext={},incidentId?:string|null):AiGroupKind{
- if(context.careerBand===0)return context.mission==='capture'?'fugitives':'opportunists';
+ if(context.careerBand===0&&!context.pressure)return context.mission==='capture'?'fugitives':'opportunists';
  if(group.behaviorProfile)return group.behaviorProfile;
  if(context.groupProfile)return context.groupProfile;
  const members=new Set(group.members);
