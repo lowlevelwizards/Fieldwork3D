@@ -9,6 +9,7 @@ on:
       - release/campaign-pressure-d-investigations-20261213
       - release/campaign-pressure-e-npc-20261213
       - release/campaign-pressure-f-economy-20261213
+      - release/campaign-pressure-g-integration-20261213
   workflow_dispatch:
 permissions:
   contents: read
@@ -27,28 +28,38 @@ jobs:
         if: startsWith(github.ref_name, 'release/campaign-pressure-')
         run: node --experimental-strip-types --test tests/campaign-pressure-authorization.test.mjs
       - name: Pressure extraction acceptance
-        if: github.ref_name == 'release/campaign-pressure-b-extraction-20261213'
+        if: github.ref_name == 'release/campaign-pressure-b-extraction-20261213' || github.ref_name == 'release/campaign-pressure-g-integration-20261213'
         run: node --experimental-strip-types --test tests/campaign-pressure-extraction.test.mjs tests/oc-individual-extraction.test.mjs tests/oc-operations-consequences.test.mjs tests/oc-operational-control-refinement.test.mjs tests/oc-mia-recovery.test.mjs tests/casualty-transport-ct13.test.mjs tests/civilian-r2-rescue-transport.test.mjs tests/dispatch-d15-capture-transport-go.test.mjs tests/dispatch-d15-suspect-escort-go.test.mjs tests/campaign-experience-return.test.mjs
       - name: Install Chromium for extraction fixture
-        if: github.ref_name == 'release/campaign-pressure-b-extraction-20261213'
+        if: github.ref_name == 'release/campaign-pressure-b-extraction-20261213' || github.ref_name == 'release/campaign-pressure-g-integration-20261213'
         run: |
           npm install --no-save --package-lock=false playwright
           npx playwright install --with-deps chromium
       - name: Pressure extraction browser acceptance
-        if: github.ref_name == 'release/campaign-pressure-b-extraction-20261213'
+        if: github.ref_name == 'release/campaign-pressure-b-extraction-20261213' || github.ref_name == 'release/campaign-pressure-g-integration-20261213'
         run: node scripts/smoke-campaign-pressure-extraction.mjs
       - name: Pressure encounter acceptance
-        if: github.ref_name == 'release/campaign-pressure-c-encounters-20261213' || github.ref_name == 'release/campaign-pressure-d-investigations-20261213' || github.ref_name == 'release/campaign-pressure-e-npc-20261213' || github.ref_name == 'release/campaign-pressure-f-economy-20261213'
+        if: github.ref_name == 'release/campaign-pressure-c-encounters-20261213' || github.ref_name == 'release/campaign-pressure-d-investigations-20261213' || github.ref_name == 'release/campaign-pressure-e-npc-20261213' || github.ref_name == 'release/campaign-pressure-f-economy-20261213' || github.ref_name == 'release/campaign-pressure-g-integration-20261213'
         run: node --experimental-strip-types --test tests/campaign-pressure-encounters.test.mjs tests/worldgen-encounter-population-contract-e5a.test.mjs tests/cp-patrol-career-integration.test.mjs
       - name: Pressure investigation acceptance
-        if: github.ref_name == 'release/campaign-pressure-d-investigations-20261213' || github.ref_name == 'release/campaign-pressure-e-npc-20261213' || github.ref_name == 'release/campaign-pressure-f-economy-20261213'
+        if: github.ref_name == 'release/campaign-pressure-d-investigations-20261213' || github.ref_name == 'release/campaign-pressure-e-npc-20261213' || github.ref_name == 'release/campaign-pressure-f-economy-20261213' || github.ref_name == 'release/campaign-pressure-g-integration-20261213'
         run: node --experimental-strip-types --test tests/campaign-pressure-investigations.test.mjs tests/dispatch-graph-situation.test.mjs tests/dispatch-continuity.test.mjs
       - name: Pressure NPC acceptance
-        if: github.ref_name == 'release/campaign-pressure-e-npc-20261213' || github.ref_name == 'release/campaign-pressure-f-economy-20261213'
+        if: github.ref_name == 'release/campaign-pressure-e-npc-20261213' || github.ref_name == 'release/campaign-pressure-f-economy-20261213' || github.ref_name == 'release/campaign-pressure-g-integration-20261213'
         run: node --experimental-strip-types --test tests/campaign-pressure-npc.test.mjs tests/release-e-living-npc.test.mjs tests/eb-foundation.test.mjs tests/dispatch-d15-opportunity-escape-rearm.test.mjs tests/civilian-r2-behavior.test.mjs tests/eqa3-12-civilian-firefight.test.mjs tests/performance-p2-11-civilian-cadence.test.mjs
       - name: Pressure equipment and economy acceptance
-        if: github.ref_name == 'release/campaign-pressure-f-economy-20261213'
+        if: github.ref_name == 'release/campaign-pressure-f-economy-20261213' || github.ref_name == 'release/campaign-pressure-g-integration-20261213'
         run: node --experimental-strip-types --test tests/campaign-pressure-economy.test.mjs tests/oc-casualty-aftercare.test.mjs tests/gameplay-step7-equipment.test.mjs tests/equipment-07-encumbrance.test.mjs tests/utility-d1-economy.test.mjs
+      - name: Integrated career matrix
+        if: github.ref_name == 'release/campaign-pressure-g-integration-20261213'
+        run: |
+          node --experimental-strip-types scripts/audit-campaign-pressure-integrated.mjs > /tmp/campaign-pressure-integrated.json
+          node -e "const a=require('/tmp/campaign-pressure-integrated.json');for(const c of a.careers)console.log(JSON.stringify(c));"
+      - uses: actions/upload-artifact@v4
+        if: github.ref_name == 'release/campaign-pressure-g-integration-20261213'
+        with:
+          name: campaign-pressure-integrated
+          path: /tmp/campaign-pressure-integrated.json
       - name: Pressure campaign diagnostic
         if: startsWith(github.ref_name, 'release/campaign-pressure-')
         run: node --experimental-strip-types scripts/audit-campaign-pressure.mjs > /tmp/campaign-pressure.json
