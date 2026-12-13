@@ -503,14 +503,15 @@ export function createTacticalPaletteController(config:{
     const power=state.sitePower;
     // Only physically nearby and currently seen hardware can enter the
     // palette. Do not offer hidden switches via the floor plan.
-    for(const control of (powerDevice?nearbyPower.filter(d=>d.id===powerDevice.id):nearbyPower).flatMap(d=>d.controls).slice(0,4)){
+    const availablePower=(powerDevice?nearbyPower.filter(d=>d.id===powerDevice.id):nearbyPower).flatMap(d=>d.controls);
+    for(const control of (powerDevice?availablePower:availablePower.slice(0,4))){
       const on=state.site.electricalLayout?plannedPowerControlState(state.site,power,control,a.plan,node?.id):currentControlState(control,power.circuits,power.switches);
       const name=powerControlLabel(state.site,control);
       powerActions.push({id:'ctxPower:'+(on?'off:':'on:')+control.id,
         label:(state.site.electricalLayout?(on?'OFF · ':'ON · '):(on?'CUT ':'RESTORE '))+name,group:'primary',
         title:'Queue a timed physical '+(on?'OFF':'ON')+
           ' action at this '+(control.kind==='switch'?'wall switch':'breaker panel')});
-      if(powerActions.length>=4)break; // bounded touch palette
+      // A focused panel can expose all its circuits through the existing More surface.
     }
   }
   const treatmentCandidates=medicalTreatmentChoices(state,a,at,input.personFocusId??undefined);

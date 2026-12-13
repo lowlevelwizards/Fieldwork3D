@@ -17,7 +17,7 @@ const scaleInput=el<HTMLSelectElement>('scale');
 const seedInput=el<HTMLInputElement>('seed');
 const conditionInput=el<HTMLInputElement>('condition');
 const conditionValue=el<HTMLOutputElement>('conditionValue');
-const electricalPreview=new URLSearchParams(location.search).get('electrical')==='1';
+const electricalPreview=new URLSearchParams(location.search).get('electrical')!=='0';
 const conditionParam=new URLSearchParams(location.search).get('condition');
 let selectedCondition=conditionParam!==null&&Number.isFinite(Number(conditionParam))?
   Math.max(0,Math.min(100,Number(conditionParam))):50;
@@ -462,7 +462,7 @@ function generate(advance=false){
    if(generationId===id)generationError('Generator stopped unexpectedly. Try again.');
   };
   const request:GeneratorRequest={id,seed,archetype,scale:choice};
-  if(electricalPreview)request.electricalInfrastructure=true;
+  request.electricalInfrastructure=electricalPreview;
   worker.postMessage(request);
  }catch(error){generationError(error instanceof Error?error.message:String(error));}
 }

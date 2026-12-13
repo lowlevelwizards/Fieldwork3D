@@ -8,6 +8,8 @@ export type WallDetail={
  id:string;roomId:string;kind:WallDetailKind;
  /** Exterior architectural equipment uses the same observed-detail pipeline. */
  exterior?:true;
+ /** Explicit circuit ownership for shared service panels. */
+ powerScopes?:string[];
  x:number;y:number;height:number;angle:number;width:number;depth:number;
 };
 const decor:Record<string,readonly WallDetailKind[]>={

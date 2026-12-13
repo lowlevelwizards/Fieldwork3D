@@ -29,7 +29,7 @@ for(const archetype of kinds)for(const scale of ['small','medium','large'])for(c
  const bindings=new Set(controls.map(c=>c.sourceDetailId));
  for(const detail of site.wallDetails.filter(d=>d.id.startsWith('eic:'))){
   assert.ok(site.walls.some(w=>pointToSegment(detail,w)<6),'unmounted '+detail.id);
-  if(detail.kind==='light-switch')assert.ok(bindings.has(detail.id),'unbound switch '+detail.id);
+  if(['light-switch','breaker-panel','electrical-box'].includes(detail.kind))assert.ok(bindings.has(detail.id),'unbound electrical device '+detail.id);
   if(!detail.exterior)assert.ok(roomContainsPoint(site.rooms.find(r=>r.id===detail.roomId),detail));
  }
  const power=createSitePowerState(site,'night');
@@ -43,6 +43,7 @@ for(const archetype of kinds)for(const scale of ['small','medium','large'])for(c
  rows.push({archetype,scale,seed,rooms:site.rooms.length,litRooms:lit.size,
   switchedRooms:switched.size,scopes:new Set(site.rooms.map(electricalScope)).size,
   panels:site.wallDetails.filter(d=>d.kind==='breaker-panel').length,
+  electricalBoxes:site.wallDetails.filter(d=>d.kind==='electrical-box').length,
   emergency:fixtures.filter(f=>f.emergencyOnly).length,
   sources:fixtures.length,exterior:site.wallDetails.filter(d=>d.exterior).length,
   generatedMs:Math.round(generatedMs),electricalMs:Math.round(electricalMs)});
