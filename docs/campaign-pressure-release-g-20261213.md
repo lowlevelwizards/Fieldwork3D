@@ -1,0 +1,9 @@
+# Release G — integrated campaign acceptance and calibration
+G0: reconcile F deployment; use exact merged production baseline. No competing release while Pages publication pending.
+G1: 3 seeds × 3 explicit synthetic playstyles × 100 settled operations, checkpoints 10/25/50/100. Use actual acceptance, assignment, procurement, stock issue, funding, withdrawal, injury/evacuation, evidence, graph progression and persistence APIs. Track funds, purchases, personnel, first unlocks, readiness, difficulty, scale, light, graph depth and outcome; assert no negative funds, duplicate settlement, ownership errors, unauthorized progress or invalid save.
+G2: sample actual generated sites at representative checkpoints, validate mission semantics and population contract, record generation timing, groups, civilians, placement and conditions. Not a combat simulation or player telemetry.
+G3: compare measured progress against A–F goals (intro pacing, clean unlock windows, routine protected lane, meaningful procurement, investigation escalation, injury and recovery). Fix verified defects rather than forcing every seed to match an arbitrary result. Preserve immutable offered envelopes and legacy receipts.
+G4: run consolidated A–F regression suites including extraction, evidence/medical, legacy Dispatch migration, non-Dispatch, quick and prebuilt modes.
+G5: controlled real browser desktop, mobile portrait and landscape extraction and campaign flow; existing NPC cadence and performance tests. No native-device or human combat playtest claim.
+G6: publish diagnostic JSON and concise checkpoint summaries; reconcile branch, build, merge only after critical acceptance and verified previous production. Verify exact public Pages build after merge.
+Limitations: reports are explicit synthetic fixtures; actual generated maps and UI tests are separate. No balance claims about live casualties, human difficulty or native iOS performance.
