@@ -1,3 +1,4 @@
+import {memberCarriedPayload} from '../../equipment-carried-burden.ts';
 /** CP6 shared equipment browser. Candidate state uses actual campaign
  * transactions; no preview grants ownership or commits a purchase. */
 import {equipCampaignWeaponAttachment,purchaseAndEquipWeaponAttachment,type CampaignState,type CampaignOperator} from '../../campaign-state.ts';
@@ -14,7 +15,8 @@ export const ATTACHMENT_GROUP_LABELS:Record<WeaponAttachmentSlot,string>={opticM
 export function projectAttachmentChoices(c:CampaignState,p:CampaignOperator,slot:WeaponAttachmentSlot){
  if(!hasIssuedPrimary(p.loadout))return [];
  const original=p.weaponConfiguration;
- const before=equipmentGameplaySummary(p.weapon,p.loadout,original,p.skills.handling);
+ const payload=memberCarriedPayload(p);
+ const before=equipmentGameplaySummary(p.weapon,p.loadout,original,p.skills.handling,payload);
  return Object.values(WEAPON_ATTACHMENTS).filter(part=>part.slot===slot&&(part.id===original.slots[slot]||weaponAttachmentAllowed(original,slot,part.id)&&setWeaponAttachment(original,slot,part.id)!==original)).flatMap(part=>{
   const id=part.id,equipped=id===original.slots[slot],stock=c.inventory.attachments[id]??0,price=campaignAttachmentPrice(c,id);
   const authorization=campaignCatalogDisposition(c,'attachment',id,undefined,equipped);
@@ -26,7 +28,7 @@ export function projectAttachmentChoices(c:CampaignState,p:CampaignOperator,slot
   const next=own!==c?own:purchase;
   const candidate=next.operators.find(o=>o.id===p.id);
   const changed=next!==c;
-  const after=equipmentGameplaySummary(p.weapon,p.loadout,config,p.skills.handling);
+  const after=equipmentGameplaySummary(p.weapon,p.loadout,config,p.skills.handling,payload);
   const status=equipped?'equipped':!allowed?'locked':own!==c?'fit':purchase!==c?'buy':c.activeContractId?'deployment':stock===0&&price>c.funds?'funds':'unavailable';
   const reason=equipped?'Equipped':!allowed?(authorization?.reason??'Outside current department catalog'):status==='fit'?(price===0?'Factory option':'Fit from HQ · '+stock+' spare'):status==='buy'?'Buy & fit · '+(c.funds-next.funds)+' CR':status==='deployment'?'Finish current deployment':status==='funds'?'Insufficient funds':'Physical fit or stock unavailable';
   return [{id,name:part.name,slot,availability:authorization.state,config:changed?candidate!.weaponConfiguration:config,status,reason,equipped,enabled:changed,acquire:status==='buy',cost:changed?c.funds-next.funds:price,

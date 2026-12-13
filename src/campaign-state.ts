@@ -68,7 +68,7 @@ import {nvgMounted} from './equipment-night-vision.ts';
 import {initialEquipmentLoadout,readEquipmentLoadout,hasIssuedPrimary,setEquipmentChoice,syncPrimaryWeapon,setNightVision,type NightVisionModel,
  type EquipmentLoadout,type LoadoutSlot} from './equipment-loadouts.ts';
 import {progressOperator,type OperatorPerformance,type SkillGains} from './campaign-progression.ts';
-import {assessCampaignAftercare,aftercareDescription} from './campaign-casualty-aftercare.ts';
+import {assessCampaignAftercare,assessPressureAftercare,aftercareDescription} from './campaign-casualty-aftercare.ts';
 import {readKitPresets,nextPresetId,MAX_KIT_PRESETS,type EquipmentPreset} from './equipment-presets.ts';
 import {initialArmorIntegrity,type ArmorIntegrity} from './equipment-armor.ts';
 import {clampFlashUse} from './equipment-supply.ts';
@@ -743,7 +743,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
     missions:o.missions+1,successful:o.successful+(r.outcome==='success'?1:0)};
   }
   const unrecoveredCasualty=missing.has(o.id)&&casualties.has(o.id);
-  const aftercare=assessCampaignAftercare({
+  const aftercare=(c.dispatchAuthorizations&&contract.dispatchCase?.pressure?assessPressureAftercare:assessCampaignAftercare)({
    downed:casualties.has(o.id),evacuated:evacuated.has(o.id),
    leftBehind:unrecoveredCasualty,stabilized:stabilized.has(o.id),
    critical:critical.has(o.id),

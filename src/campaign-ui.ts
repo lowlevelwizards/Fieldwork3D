@@ -1,4 +1,4 @@
-import {quoteIncidentFunding,incidentFundingLabel} from './dispatch-career-economy.ts';
+import {quoteIncidentFunding,incidentFundingLabel,projectedCareerFunding} from './dispatch-career-economy.ts';
 import type {CatalogViewState} from './ui/campaign/visual-catalog.ts';
 import {createCareerSupply} from './ui/campaign/supply.ts';
 import {createCampaignWorkspaceRegistry,recordCampaignMeasure,campaignPerfEnabled,type CampaignWorkspaceId} from './ui/campaign/workspace-lifecycle.ts';
@@ -3514,7 +3514,7 @@ export class CampaignScreen{
     const facts=node('div','cxr-briefing-facts');
     facts.append(node('p','campaign-briefing-site',contract.region+' · '+(contract.dispatchCase?.archetype.replace(/-/g,' ')??'Site')+' · '+({small:'Compact',standard:'Standard',expanded:'Large'} as const)[contract.scale]));
     const terms=node('div','cxr-briefing-terms');const timing=node('strong','',window.deferred?'Scheduled day '+contract.deferredUntil:window.priority==='emergency'?'Emergency · today':window.days===0?'Due today':window.days===1?'Due tomorrow':window.days+' days left');timing.dataset.urgent=String(window.days<=1||window.priority==='urgent'||window.priority==='emergency');
-    terms.append(timing,node('span','',(['','Low','Moderate','High'][contract.risk]+' risk · '+incidentFundingLabel(campaign,contract))));facts.append(terms);if(!campaign.dispatchAuthorizations)facts.append(node('small','campaign-note','Legacy funding applies until the next reviewed response.'));panel.append(facts,primaryInfo);
+    terms.append(timing,node('span','',(['','Low','Moderate','High'][contract.risk]+' risk · '+incidentFundingLabel(campaign,contract))));facts.append(terms);if(!campaign.dispatchAuthorizations)facts.append(node('small','campaign-note','Legacy funding applies until the next reviewed response.'));else {const f=projectedCareerFunding(campaign,contract);facts.append(node('small','campaign-note','Estimated net '+f.minimum+'–'+f.maximum+' CR · '+f.overhead+' CR roster overhead · conduct support varies.'));}panel.append(facts,primaryInfo);
    }else{
     if(contract.dispatchCase)panel.append(node('p','campaign-briefing-site',contract.dispatchCase.archetype.replace(/-/g,' ')+' · '+({small:'Compact site',standard:'Standard site',expanded:'Large site'} as const)[contract.scale]));
     panel.append(caseFacts,primaryInfo);
