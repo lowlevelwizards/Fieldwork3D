@@ -15,3 +15,6 @@ Portable light is promoted from the collapsed advanced lighting section into the
 
 ## Remaining work
 Run typecheck, focused flashlight/behavior/interaction CI, browser and device matrix, inspect campaign transactions and actual replay/restart, measure matched visual/runtime workload. Fix demonstrated failures before declaring F complete. Source access was via repository connector; local clone, executable build and physical device tests were unavailable during this checkpoint.
+
+## Release E reconciliation
+Pages run 49065474114 succeeded, publicly verified build `6667a37de1bc-mxlbzcvg`. E flashlight critical and paired behavior checks succeeded. E human behavior focused suite failed on a pre-existing label assertion: base fb555a0 already displays SURRENDER; F corrects the stale CHALLENGE assertion without changing the command. D3.30 exact-base diagnostic reproduced the same failed movement gate on both E and its immediate parent. C11 historical parity reported 15/15 changed snapshots but zero invalid/semantic-invalid samples; attribution to E is unproven until compared against its immediate parent. Do not waive that check or refresh historic hashes without investigating. F remains a draft and is not production accepted.
