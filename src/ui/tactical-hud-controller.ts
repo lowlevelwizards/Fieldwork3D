@@ -642,7 +642,7 @@ export function createTacticalHudController(
   }
   if(fieldLightButton){
    const selectedActor=friendly.find(a=>a.id===selected);
-   const light=lightControlState(selectedActor,state.phase,replaying);
+   const light=lightControlState(selectedActor,state.phase,replaying,state.seconds);
    fieldLightButton.hidden=!light.fitted;
    if(fieldLightButton.textContent!==light.shortText)
      fieldLightButton.textContent=light.shortText;
@@ -682,7 +682,7 @@ export function createTacticalHudController(
    const device=b.dataset.squadIllumination;
    const on=b.dataset.on==='true';
    b.disabled=replaying||!friendly.some(a=>{
-    const control=device==='light'?lightControlState(a,state.phase,replaying):nvgControlState(a,state.phase,replaying);
+    const control=device==='light'?lightControlState(a,state.phase,replaying,state.seconds):nvgControlState(a,state.phase,replaying);
     return !control.disabled&&control.pressed!==on;
    });
   }

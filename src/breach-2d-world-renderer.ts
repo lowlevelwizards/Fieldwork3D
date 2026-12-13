@@ -487,7 +487,7 @@ function renderFixtureLighting2D(){
 function renderWeaponLights2D(){
  const state=getState(),replaying=isReplaying();
  const opticView=!replaying&&nvgOperational(state.operators.find(a=>a.id===getSelected?.()&&a.side==='blue'));
- const active=state.operators.filter(a=>visibleLightEmitting(a)||opticView&&infraredLightEmitting(a));
+ const active=state.operators.filter(a=>visibleLightEmitting(a,state.seconds)||opticView&&infraredLightEmitting(a));
  const drops=state.operators.filter(a=>a.droppedFlashlight);
  if(!active.length&&!drops.length)return;
  const world=sessionWorldGeometry(state);

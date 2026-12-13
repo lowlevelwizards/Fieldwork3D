@@ -22,6 +22,7 @@ export type WeaponLightOwner={
  traversal?:unknown;squeeze?:boolean;shieldState?:ShieldState;
  surrendered?:boolean;restrained?:boolean;physicalContact?:unknown;
  plan?:readonly {kind:string}[];
+ lastThrowAt?:number;
  droppedFlashlight?:DroppedFlashlight|null;
 };
 /** A serialized stale or artificially assigned light must not bypass
@@ -73,38 +74,39 @@ export function primaryLightHeld(a:WeaponLightOwner):boolean{
   !(a.retentionTransition?.weight)&&(!a.secondarySwitch||
    secondarySwitchSettled(a.secondarySwitch)&&a.secondarySwitch.active==='primary');
 }
-export function portableLightBlocker(a:WeaponLightOwner):string|null{
+export function portableLightBlocker(a:WeaponLightOwner,seconds?:number):string|null{
  if(a.droppedFlashlight)return 'DROPPED';
  if(a.health<=0||a.surrendered||a.restrained)return 'UNAVAILABLE';
  if(primaryLightHeld(a))return 'LONG GUN';
  if(a.retentionHolstering||a.retentionTransition?.weight||a.secondarySwitch&&!secondarySwitchSettled(a.secondarySwitch))return 'SWITCHING';
+ if(seconds!==undefined&&a.lastThrowAt!==undefined&&seconds>=a.lastThrowAt&&seconds-a.lastThrowAt<.70)return 'HANDS BUSY';
  if(a.secondaryReload||a.reload||a.treatmentActive||a.carryingId||a.carriedById||
   a.transportContact||a.traversal||a.squeeze||a.physicalContact||shieldIsHeld(a.shieldState)||
   ['door','tool','treat','reload','flash','interact','evacuate'].includes(a.plan?.[0]?.kind??''))
   return 'HANDS BUSY';
  return null;
 }
-export function effectiveOperatorLightKind(a:WeaponLightOwner|undefined):OperatorLightKind|null{
+export function effectiveOperatorLightKind(a:WeaponLightOwner|undefined,seconds?:number):OperatorLightKind|null{
  if(!a||a.health<=0||a.surrendered||a.restrained)return null;
  if(infraredLightFitted(a))return 'infrared';
  if(fittedWeaponLight(a)&&primaryLightHeld(a))return 'mounted';
  if(!a.droppedFlashlight&&helmetLightFitted(a))return 'helmet';
  if(headlampFitted(a))return 'headlamp';
- return portableLightFitted(a)&&!portableLightBlocker(a)?'portable':null;
+ return portableLightFitted(a)&&!portableLightBlocker(a,seconds)?'portable':null;
 }
-export const handheldLightHeld=(a:WeaponLightOwner|undefined):boolean=>
- !!a&&a.weaponLightOn&&effectiveOperatorLightKind(a)==='portable';
+export const handheldLightHeld=(a:WeaponLightOwner|undefined,seconds?:number):boolean=>
+ !!a&&a.weaponLightOn&&effectiveOperatorLightKind(a,seconds)==='portable';
 /** Fictional balance multipliers; the reload surcharge is captured once at
  * the start of the existing magazine transaction, not every fixed step. */
 export const handheldSidearmReloadScale=(a:WeaponLightOwner):number=>
  a.weaponLightOn&&portableLightFitted(a)&&!a.droppedFlashlight&&!helmetLightFitted(a)&&
  a.secondarySwitch?.active==='secondary'&&secondarySwitchSettled(a.secondarySwitch)?1.25:1;
 export const operatorLightFitted=(a:WeaponLightOwner|undefined)=>operatorLightKind(a)!==null;
-export const operatorLightEmitting=(a:WeaponLightOwner|undefined)=>
- !!a&&a.health>0&&a.weaponLightOn&&effectiveOperatorLightKind(a)!==null;
+export const operatorLightEmitting=(a:WeaponLightOwner|undefined,seconds?:number)=>
+ !!a&&a.health>0&&a.weaponLightOn&&effectiveOperatorLightKind(a,seconds)!==null;
 /** Explicit IR utility takes precedence over a mounted white light. */
 export const infraredLightEmitting=(a:WeaponLightOwner|undefined)=>operatorLightEmitting(a)&&effectiveOperatorLightKind(a)==='infrared';
-export const visibleLightEmitting=(a:WeaponLightOwner|undefined)=>operatorLightEmitting(a)&&effectiveOperatorLightKind(a)!=='infrared';
+export const visibleLightEmitting=(a:WeaponLightOwner|undefined,seconds?:number)=>operatorLightEmitting(a,seconds)&&effectiveOperatorLightKind(a,seconds)!=='infrared';
 export function weaponLightEditable(actor:WeaponLightOwner|undefined,
  phase:string,replaying=false):boolean{
  return !!actor&&actor.health>0&&!replaying&&

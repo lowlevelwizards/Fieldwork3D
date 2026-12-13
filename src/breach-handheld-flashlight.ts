@@ -9,7 +9,7 @@ import {sessionWorldGeometry} from './breach-world-context.ts';
 import {shieldIsHeld} from './breach-shield-state.ts';
 export const FLASHLIGHT_RECOVERY_REACH=24;
 export function dropHandheldFlashlight(s:Session,a:TeamActor):boolean{
- if(a.droppedFlashlight||!handheldLightHeld(a))return false;
+ if(a.droppedFlashlight||!handheldLightHeld(a,s.seconds))return false;
  a.droppedFlashlight={p:{...a.p},heading:a.heading,on:true};
  a.weaponLightOn=false;
  s.illuminationRevision=(s.illuminationRevision??0)+1;

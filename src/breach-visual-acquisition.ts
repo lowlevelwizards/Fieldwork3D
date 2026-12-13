@@ -56,7 +56,7 @@ export function advanceActorSightProgress(s:Session,dt:number,geometricallyVisib
     angleDifference(observer.heading,angle(observer.p,subject.p)),
     subject.velocity>10,subject.posture==='crouch')*
     (perception?.gain??observerLightVisibilityGain(level,optic))*
-    (subject.weaponLightOn&&visibleLightEmitting(subject)?1.18:1)*
+    (subject.weaponLightOn&&visibleLightEmitting(subject,s.seconds)?1.18:1)*
     (observer.side==='red'?perceptualReadiness(
       observer.encounterReadiness??'attentive'):1):0;
    const old=observer.awareness.visualProgress[subject.id]??0;

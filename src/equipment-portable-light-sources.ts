@@ -12,15 +12,15 @@ import {operatorLightBeam,infraredLightBeam,droppedFlashlightBeam}
 /** Optional true world geometry keeps old callers compatible while the
  * Session acquisition path passes actual moved cover and site walls. */
 export function activeWeaponLightSources(actors:readonly TeamActor[],
- doors:readonly Door[],geometry?:{cover:readonly Obstacle[];walls:readonly Segment[]},modern=false):IlluminationSource[]{
+ doors:readonly Door[],geometry?:{cover:readonly Obstacle[];walls:readonly Segment[]},modern=false,seconds?:number):IlluminationSource[]{
  const result:IlluminationSource[]=[];
  for(const a of actors){
   if(a.droppedFlashlight?.on)result.push({id:'dropped-light:'+a.id,...droppedFlashlightBeam(a.droppedFlashlight,modern),enabled:true});
-  if(!visibleLightEmitting(a))
+  if(!visibleLightEmitting(a,seconds))
    continue;
   // A handheld body-relative lamp has no gun rail emitter. Its exact
   // descriptor ignores muzzle coordinates, so do not solve weapon IK.
-  if(effectiveOperatorLightKind(a)!=='mounted'){
+  if(effectiveOperatorLightKind(a,seconds)!=='mounted'){
    result.push({id:'weapon:'+a.id,...operatorLightBeam(a,{x:a.p.x,z:a.p.y,yaw:a.heading},modern),enabled:true});
    continue;
   }

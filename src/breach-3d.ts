@@ -3053,7 +3053,7 @@ export class TacticalScene3D{
         threatRange,friendlyNear:friendlyAhead,
         friendlyAhead:actuallyAhead,handlingIntent
       },s.doors,s.coverState,sessionWorldGeometry(s).walls,nearbyAllies);
-      const lightOn=(visibleLightEmitting(actor)||!replay&&!replayDisclosurePolicy&&nvgOperational(selectedActor)&&infraredLightEmitting(actor))&&object.root.visible;
+      const lightOn=(visibleLightEmitting(actor,s.seconds)||!replay&&!replayDisclosurePolicy&&nvgOperational(selectedActor)&&infraredLightEmitting(actor))&&object.root.visible;
       // The shared receiver already shades the floor, walls, props and actors.
       // Retain the polygon only for the legacy/personal replay fallback.
       object.beam.visible=lightOn&&!localLighting;
@@ -3203,7 +3203,7 @@ export class TacticalScene3D{
         utilityCarryLocation:carried.utility,
          weaponConfiguration:actor.weaponConfiguration,
          weaponLightOn:actor.weaponLightOn,
-         handheldLightHeld:handheldLightHeld(actor),flashlightDropped:!!actor.droppedFlashlight,mountedLightEmitting:weaponLightEmitting(actor),
+         handheldLightHeld:handheldLightHeld(actor,s.seconds),flashlightDropped:!!actor.droppedFlashlight,mountedLightEmitting:weaponLightEmitting(actor),
          npcHeadlamp:actor.side==='red'&&actor.npcHeadlamp,
          nvgDeployed:actor.nvgDeployed===true,
         transportContact:actor.transportContact,loadedTransport,transportPatient:transportPatientPose,

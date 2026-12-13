@@ -634,7 +634,7 @@ function fire(s:Session,a:TeamActor,dt:number){
   }
   const profile=sidearm?GLOCK_9MM_BALLISTICS:BALLISTICS[a.weapon];
   const baseMods=weaponHandlingModifiers(sidearm?undefined:a.weaponConfiguration);
-  const mods=sidearm&&handheldLightHeld(a)?{...baseMods,acquisition:baseMods.acquisition*1.15,recovery:baseMods.recovery*.82,recoilKick:baseMods.recoilKick*1.10,stable:baseMods.stable*1.12}:baseMods;
+  const mods=sidearm&&handheldLightHeld(a,s.seconds)?{...baseMods,acquisition:baseMods.acquisition*1.15,recovery:baseMods.recovery*.82,recoilKick:baseMods.recoilKick*1.10,stable:baseMods.stable*1.12}:baseMods;
   const recovering=recoverWeapon(a.recoil,a.stability,dt*mods.recovery,
    profile,a.velocity>10);
   a.recoil=recovering.recoil;a.stability=recovering.stability;

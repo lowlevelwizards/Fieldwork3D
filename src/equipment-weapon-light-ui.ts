@@ -3,14 +3,14 @@ import {operatorLightKind,effectiveOperatorLightKind,portableLightBlocker,weapon
  from './equipment-weapon-light-operations.ts';
 export type LightControlOperator=WeaponLightOwner&{name:string};
 export function lightControlState(actor:LightControlOperator|undefined,
- phase:string,replaying=false){
- const fitted=operatorLightKind(actor),kind=effectiveOperatorLightKind(actor)??fitted,mounted=fitted!==null;
+ phase:string,replaying=false,seconds?:number){
+ const fitted=operatorLightKind(actor),kind=effectiveOperatorLightKind(actor,seconds)??fitted,mounted=fitted!==null;
  const ir=kind==='infrared';
  const label=ir?'IR illuminator':kind==='helmet'?'Helmet light':kind==='headlamp'?'Headlamp':kind==='portable'?'Portable light':'Weapon light';
  const short=ir?'IR':kind==='helmet'?'HELMET':kind==='headlamp'?'HEADLAMP':kind==='portable'?'HAND LIGHT':'LIGHT';
- const on=operatorLightEmitting(actor);
+ const on=operatorLightEmitting(actor,seconds);
  const name=actor?.name.toUpperCase()??'NO OPERATOR';
- const blocked=actor&&kind==='portable'?portableLightBlocker(actor):null;
+ const blocked=actor&&kind==='portable'?portableLightBlocker(actor,seconds):null;
  const status=!mounted?'NOT FITTED':on?'ON':actor?.droppedFlashlight&&kind==='portable'?'DROPPED':actor?.weaponLightOn&&actor.health>0?'STOWED':'OFF';
  return {
   text:short+' · '+name+' · '+status,

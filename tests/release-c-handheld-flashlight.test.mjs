@@ -28,6 +28,7 @@ test('C0: one held lamp, temporarily stowed for incompatible actions',()=>{
  }
  assert.equal(handheldLightHeld({...a,secondarySwitch:{active:'primary',desired:'secondary',fraction:.4}}),false);
  assert.equal(handheldLightHeld(a),true);
+ a.lastThrowAt=10;assert.equal(handheldLightHeld(a,10.3),false);assert.equal(handheldLightHeld(a,10.71),true);
 });
 test('C5: drop is unique, remains in world through owner motion/down, and is replayed',()=>{
  const {s,a}=setup(),before=snapshot(s);

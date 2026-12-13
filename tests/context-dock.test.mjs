@@ -35,7 +35,7 @@ test('both layouts share the real contextual command dispatcher',()=>{
   assert.match(palette,/const partition=partitionContextActions\(nonPersonActions,/);
   assert.match(palette,/const paletteChoices=\[\.\.\.partition\.primary,\.\.\.partition\.more,\.\.\.\(personExclusive\?personActions:\[\]\),\.\.\.patientActions,\.\.\.routine\]/);
   assert.match(palette,/personIds\.has\(choice\.id\)\?buckets\.person/);
-  assert.match(palette,/const destination=choice\.id\.startsWith\('ctxTreat:'\)\?/);
+  assert.match(palette,/const destination=choice\.id\.startsWith\('ctxTreat:'\)&&!personFocusId\?/);
   assert.match(palette,/overflowIds\.has\(choice\.id\)\?buckets\.more:buckets\.primary/);
   assert.match(palette,/toggle\.setAttribute\('aria-expanded',String\(moreExpanded\)\)/);
   assert.match(main,/hudController\.bindContextActions\(/);
