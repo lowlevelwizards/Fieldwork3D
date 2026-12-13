@@ -184,3 +184,23 @@ test('OD3 room-aware recognition distinguishes dark range, passive optics and ze
  assert.deepEqual(roomAwarePerception(0,false,40),roomAwarePerception(0,'monocular',40));
  assert.deepEqual(roomAwarePerception(.85,false,240),{gain:1,recognition:1});
 });
+
+test('ELP: normal campaign and quick launch enable electrical layout without a preview flag',()=>{
+ const make=mode=>new BreachMissionController({
+  preferences:()=>({legacyStudy:false,civilianPreview:false,requestedCondition:null,selectedIntelMode:'floor-plan',
+    requestedSiteScale:'small',selectedLightingMode:'evening',mode}),
+  randomSeed:()=>21,refreshQuickRoster(){},applyRoster(){},applyCampaign(){},
+  buildDossier:s=>createOperationDossier(compileMissionFacts(s),{quality:'low'})
+ });
+ try{
+  for(const mode of ['mission','quick']){
+   const controller=make(mode);
+   const s=controller.create({variant:0,seed:42,archetype:'house',missionOverride:'hold',forceContext:'civilian'});
+   assert.equal(s.site.electricalLayout,1);
+   assert.ok(s.site.wallDetails.some(d=>d.kind==='breaker-panel'));
+   const restart=controller.create(controller.restartRequest(controller.start));
+   assert.deepEqual(restart.site.wallDetails,s.site.wallDetails);
+   assert.deepEqual(restart.sitePower,s.sitePower);
+  }
+ }finally{activateSite(null);}
+});
