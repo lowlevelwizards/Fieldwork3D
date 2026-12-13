@@ -43,16 +43,16 @@ function auditCareer(seed,policy){
   for(const k of board.actionable)add(offers,String(k.dispatchCase?.careerBand??'unbanded'));
   const k=policy==='related-first'?(board.actionable.find(k=>k.followUpOf)??board.actionable[0]):board.actionable[0];
   if(!k){stop='no actionable case at operation '+op;break;}
-  add(chosen,String(k.dispatchCase?.careerBand??'unbanded'));
+  add(chosen,String(k.dispatchCase?.careerBand??'unbanded')+'|'+k.scale+'|risk'+k.risk+'|'+(k.dispatchCase?.pressure?.tier??'legacy'));
   if(recommendedDeploymentStrength(k)>board.assigned)understrength++;
-  const env=campaignEnvironment(k.seed,'civilian',k.dispatchCase?.careerBand,k.dispatchCase?.environmentPolicy);
+  const env=campaignEnvironment(k.seed,'civilian',k.dispatchCase?.careerBand,k.dispatchCase?.environmentPolicy,k.dispatchCase?.pressure);
   add(lighting,env.mode);
   if(process.argv.includes('--sites')&&checkpoints.has(op)){
    const site=generateSite(k.seed,k.scale,undefined,{risk:k.risk,mission:k.kind,
     livingNpc:true,enableCivilians:true,enableIncidentIntent:true,forceContext:'civilian',
     incidentId:k.dispatchCase?.incidentId,strictIncident:!!k.dispatchCase?.incidentId,
-    archetype:k.dispatchCase?.archetype,careerBand:k.dispatchCase?.careerBand,
-    hostileLimit:k.dispatchCase?.hostileLimit});
+    archetype:k.dispatchCase?.archetype,careerBand:k.dispatchCase?.careerBand,pressure:k.dispatchCase?.pressure,
+    hostileLimit:k.dispatchCase?.hostileLimit},{archetype:k.dispatchCase?.archetype});
    const plan=site.encounter;
    for(const g of plan?.groups??[])add(factions,g.behaviorProfile??'unknown');
    siteResults.push({operation:op,seed:k.seed,target:plan?.hostileBudget??null,

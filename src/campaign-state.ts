@@ -1,7 +1,8 @@
+import {careerPressureFor,pressureCaseShape} from './dispatch-career-pressure.ts';
 import {assessCareerFunding,validFundingReceipt,careerWeaponPrice,campaignShieldPrices,type FundingReceipt} from './dispatch-career-economy.ts';
 import {careerStandingDelta,advanceAuthorizations,migrateAuthorizations,validAuthorizationState,validAuthorizationReceipt,authorizedChapter,type AuthorizationState,type AuthorizationReceipt} from './dispatch-career-authorizations.ts';
 import {assessDispatchConduct,validConductEvidence,validConductReceipt,type ConductEvidence,type ConductReceipt} from './dispatch-operational-assessment.ts';
-import {CAREER_CASE_BANDS,careerCaseBandForSuccess} from './dispatch-career-case-band.ts';
+import {careerCaseBandForSuccess} from './dispatch-career-case-band.ts';
 import {careerOfferBand,shapeIndependentCareerOffer,withCareerCaseBand} from './dispatch-career-case-policy.ts';
 import {careerEquipmentAllowed,careerFieldAllowed,careerUnlockThreshold,validCareerEquipmentInventory} from './dispatch-career-equipment.ts';
 import {applyCareerMilestoneGrants,validCareerGrantReceipt,type CareerGrant} from './dispatch-career-grants.ts';
@@ -357,7 +358,8 @@ export function createContracts(seed:number,day:number,existing:readonly Contrac
  const hasRoutine=()=>offers.some(k=>k.dispatchCase?.careerBand===0&&k.status==='available'&&(responseIsQueued(k)?k.dispatchQueueDays!>0:k.deadline>day)&&(k.responseTiming??'planned')==='planned');
  const countOpen=()=>offers.filter(k=>k.status==='available').length;
  // Quiet duty days need not refill the board immediately. Routine work remains available.
- const target=career?.dispatchAuthorizations&&hash(seed^Math.imul(day,0x45d9f3b))%4===0?1:2;
+ const encounterPressure=careerPressureFor(career);
+ const target=!encounterPressure&&career?.dispatchAuthorizations&&hash(seed^Math.imul(day,0x45d9f3b))%4===0?1:2;
  for(let i=0;i<20&&(needsRoutine?(countOpen()<target||!hasRoutine()):
   (countOpen()<3||(needsIndependent&&!offers.some(k=>!k.graph&&!k.followUpOf&&k.status==='available'&&k.deadline>=day))));i++){
   const s=hash(seed^Math.imul(day+i,0x9e3779b9))||1;
@@ -371,9 +373,9 @@ export function createContracts(seed:number,day:number,existing:readonly Contrac
    region,title:kind.title,
    description:kind.description,risk,intel:s%3===0?'unknown':'floor-plan',
    reward:240+risk*230,deadline:day+2+(s%3),status:'available'};
-  const band=needsRoutine&&!hasRoutine()?0:careerOfferBand(career,s);
+  const band=needsRoutine&&!hasRoutine()?0:careerOfferBand(career,s,false,!!encounterPressure&&!offers.some(k=>k.status==='available'&&(k.dispatchCase?.careerBand??0)>0));
   const authored=dispatch?assignDispatchCase(offer,[...archive,...offers].map(k=>k.dispatchCase?.incidentId).filter((id):id is string=>!!id)):offer;
-  const shaped=shapeIndependentCareerOffer(authored,band);
+  const shaped=shapeIndependentCareerOffer(authored,band,encounterPressure);
   if(dispatch&&day>1&&shaped.dispatchCase)shaped.dispatchCase={...shaped.dispatchCase,environmentPolicy:2};
   if(dispatch&&day>1){
    const timing=contextualResponseWindow(shaped,{protectedRoutine:needsRoutine&&band===0&&!hasRoutine(),emergencyAlreadyOpen:offers.some(k=>k.status==='available'&&k.deadline>=day&&k.responseTiming==='immediate')});
@@ -531,7 +533,13 @@ export function readCampaign(raw:string|null):CampaignState|null{
          ((contract.dispatchCase.hostileLimit!==undefined||contract.dispatchCase.careerBand!==undefined)&&!c.dispatchCareerProfile)))))return null;
    if(contract.narrative!==undefined&&(parsedRules?.template!=='dispatch'||!validDispatchNarrative(contract.narrative,contract)))return null;
    const band=contract.dispatchCase?.careerBand;
-   if(band!==undefined&&(band>(c.dispatchAuthorizations?authorizedChapter(c.dispatchAuthorizations):careerCaseBandForSuccess(c.dispatchDepartment?.successful??0))||contract.scale!==CAREER_CASE_BANDS[band].scale||contract.risk!==CAREER_CASE_BANDS[band].risk))return null;
+   if(band!==undefined){
+     const p=contract.dispatchCase?.pressure;
+     const shape=pressureCaseShape(contract.seed,band,p);
+     if(p?(!careerPressureFor(c)||p.tier>careerPressureFor(c)!.tier||!!contract.followUpOf||!!contract.recoveryOperatorId):
+       band>(c.dispatchAuthorizations?authorizedChapter(c.dispatchAuthorizations):careerCaseBandForSuccess(c.dispatchDepartment?.successful??0)))return null;
+     if(contract.scale!==shape.scale||contract.risk!==shape.risk)return null;
+    }
   }
   const graphRows=c.contracts.filter(k=>k.graph);
   if(graphRows.length>MAX_GRAPH_NODES||new Set(graphRows.map(k=>k.id)).size!==graphRows.length||

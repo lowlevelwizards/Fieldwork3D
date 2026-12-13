@@ -50,11 +50,11 @@ export function attachEncounterPlan(site:Site,context:EncounterContext={}):Site{
    seed,profile,mission);
  const spatial=stabilizeEncounterReachability(site,
    assignExteriorOccupants(site,assignEncounterRoles(site,
-     placement.actors,placement.groups,premise,mission,seed,false),premise,seed));
+     placement.actors,placement.groups,premise,mission,seed,false),premise,seed,!!context.pressure));
  // Unsafe spawn fallback is worse than rejecting a seed. The outer
  // architectural generator can retry a different layout if necessary.
  if(spatial.actors.length<hostileMinimumForContract({
-    mission,premise,risk:context.risk??1,careerBand:context.careerBand
+    mission,premise,risk:context.risk??1,careerBand:context.careerBand,pressure:context.pressure
    })||
    (mission==='capture'&&!spatial.actors.some(a=>a.role==='target')))
   throw new Error('no safe, mission-complete encounter population');
@@ -63,16 +63,16 @@ export function attachEncounterPlan(site:Site,context:EncounterContext={}):Site{
  const routineActors=assignEncounterRoutines(site,
    applyIncidentActorDoctrine(site,initialActivities,mission,incidentIntentId),seed,
    {ambientVariety:context.careerBand!==undefined||context.livingNpc===true,livingNpc:context.livingNpc===true});
- const actors=context.careerBand===0?routineActors.map(a=>({...a,weaponProfile:'ordinary' as const})):routineActors;
+ const actors=context.careerBand===0&&!context.pressure?routineActors.map(a=>({...a,weaponProfile:'ordinary' as const})):routineActors;
  // Neutral placement is separate from armed encounter groups and never
  // increases the hostileBudget or creates a red actor.
  const neutralBudget=civilianBudget(site,seed,premise,mission,
-   context.civilianPolicy,context.careerBand);
+   context.civilianPolicy,context.careerBand,context.pressure);
  const civilianPlacement: CivilianPlacementDiagnostics={
    desired:0,placed:0,roomsTried:0,capacityRejected:0,
    invalidCandidates:0,routeAttempts:0,routeRejected:0,routeLimit:0};
  const neutrals=planCivilians(site,actors,seed,premise,mission,
-   context.civilianPolicy??'scenario',civilianPlacement,context.careerBand);
+   context.civilianPolicy??'scenario',civilianPlacement,context.careerBand,context.pressure);
  const rooms=site.rooms.filter(r=>r.kind==='room');
  const occupiedZones=new Set(actors.map(a=>a.zoneId).filter(Boolean)).size;
  const zones=new Set(rooms.map(r=>r.zoneId??r.id));
@@ -83,6 +83,7 @@ export function attachEncounterPlan(site:Site,context:EncounterContext={}):Site{
   risk:context.risk??1,
   ...(context.livingNpc===true?{livingNpc:true as const}:{}),
   ...(context.careerBand!==undefined?{careerBand:context.careerBand}:{}),
+  ...(context.pressure?{pressure:context.pressure}:{}),
   expectedOccupancy:site.identity?.capacity??actors.length,hostileBudget:target,
   groups:attachGroupProfiles(placement.groups.map(g=>({...g,
     members:g.members.filter(id=>actors.some(a=>a.id===id))}))

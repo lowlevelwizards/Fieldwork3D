@@ -47,7 +47,7 @@ export function dispatchOutcomeStory(c:CampaignState,r:CampaignReport):readonly 
  if(!stored)return [];
  const subject=recordedOperationTitle(c,stored);
  const lines=[subject+': '+(stored.disposition==='withdrawn'?'the team withdrew.':stored.outcome==='success'?'the response was recorded as successful.':'the response ended unresolved.')+
-  ' '+projectOperationCloseout(stored).objectiveLabel+'.'];
+  ' '+(projectOperationCloseout(stored).secured?projectOperationCloseout(stored).objectiveLabel:'The assigned objective was not recorded complete')+'.'];
  const participants=new Set(stored.participatingIds);
  const names=(ids:readonly string[]|undefined)=>[...new Set(ids??[])].filter(id=>participants.has(id)).map(id=>c.operators.find(o=>o.id===id)?.serviceName??c.operators.find(o=>o.id===id)?.callsign??'Recorded operator');
  const deceased=names(stored.deceasedIds),left=names(stored.leftBehindIds).filter(n=>!deceased.includes(n));

@@ -47,6 +47,7 @@ export type MissionCreation={
   hostileLimit?:2;
   careerBand?:import('./dispatch-career-case-band.ts').CareerCaseBand;
   environmentPolicy?:2;
+  pressure?:import('./dispatch-career-pressure.ts').CareerPressure;
   /** Optional D8 Dispatch contract-owned generation inputs. */
   incidentId?:string;
   archetype?:import('./breach-site.ts').BuildingArchetype;
@@ -108,7 +109,7 @@ export class BreachMissionController{
       {risk:request.risk,enableCivilians:prefs.civilianPreview,livingNpc:true,
        enableIncidentIntent:true,incidentId:request.incidentId,
        archetype:request.archetype,electricalInfrastructure:prefs.mode==='quick'&&prefs.electricalPreview,forceContext:request.forceContext,strictIncident:!!request.incidentId,
-       campaignPressure:request.campaignPressure,hostileLimit:request.hostileLimit,careerBand:request.careerBand},request.restartStart?.squad.length??(prefs.mode==='mission'?prefs.deploymentSize:undefined));
+       campaignPressure:request.campaignPressure,hostileLimit:request.hostileLimit,careerBand:request.careerBand,pressure:request.pressure},request.restartStart?.squad.length??(prefs.mode==='mission'?prefs.deploymentSize:undefined));
     setSessionLightingMode(session,request.trainingLighting??
       request.restartStart?.lightingMode??prefs.selectedLightingMode);
     if(request.restartStart?.sitePower)
@@ -117,7 +118,7 @@ export class BreachMissionController{
     // Play preference. Historical restart, authored training and study stay exact.
     if(!request.restartStart&&!request.trainingLighting&&session.site&&!session.site.training){
       if(prefs.mode==='mission')prepareMissionEnvironment(session,campaignEnvironment(
-        session.site.seed,request.forceContext,request.careerBand,request.environmentPolicy));
+        request.pressure?(request.seed??session.site.seed):session.site.seed,request.forceContext,request.careerBand,request.environmentPolicy,request.pressure));
       else if(prefs.mode==='quick'&&!prefs.legacyStudy){
         session.sitePower=freshQuickPower(session.site,session.lightingMode);
         session.illuminationRevision=(session.illuminationRevision??0)+1;

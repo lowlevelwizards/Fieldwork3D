@@ -1,3 +1,4 @@
+import {validCareerPressure,pressureBandAllowed,type CareerPressure} from './dispatch-career-pressure.ts';
 import {validCareerCaseBand,type CareerCaseBand} from './dispatch-career-case-band.ts';
 /** D8.1: immutable, versioned contract-owned incident identity.
  * Authored IDs already exist in the Briefing/Encounter incident catalog.
@@ -15,6 +16,8 @@ export type DispatchCaseV1=Readonly<{
  careerBand?:CareerCaseBand;
  /** E: new offers opt into the versioned environment policy; older saves stay exact. */
  environmentPolicy?:2;
+ /** New funded-career independent offer policy; absent retains legacy generation. */
+ pressure?:CareerPressure;
 }>;
 
 /** D14.4: nineteen existing authored, building-compatible cases across
@@ -39,10 +42,11 @@ export function validDispatchCase(value:unknown,mission:OperationKind):
  value is DispatchCaseV1{
  if(!value||typeof value!=='object'||Array.isArray(value))return false;
  const c=value as Record<string,unknown>;
- if(Object.keys(c).length!==3+Number(c.hostileLimit!==undefined)+Number(c.careerBand!==undefined)+Number(c.environmentPolicy!==undefined)||
+ if(Object.keys(c).length!==3+Number(c.hostileLimit!==undefined)+Number(c.careerBand!==undefined)+Number(c.environmentPolicy!==undefined)+Number(c.pressure!==undefined)||
     (c.environmentPolicy!==undefined&&c.environmentPolicy!==2)||
+    (c.pressure!==undefined&&(!validCareerPressure(c.pressure)||!pressureBandAllowed(c.pressure,c.careerBand)||c.environmentPolicy!==2))||
     (c.hostileLimit!==undefined&&c.hostileLimit!==2)||
-    (c.careerBand!==undefined&&(!validCareerCaseBand(c.careerBand)||(c.careerBand===0?c.hostileLimit!==2:c.hostileLimit!==undefined)))||c.version!==1||
+    (c.careerBand!==undefined&&(!validCareerCaseBand(c.careerBand)||(c.pressure!==undefined?c.hostileLimit!==undefined:c.careerBand===0?c.hostileLimit!==2:c.hostileLimit!==undefined)))||c.version!==1||
     typeof c.incidentId!=='string'||typeof c.archetype!=='string')return false;
  const def=dispatchIncidentDefinition(c.incidentId);
  return !!def&&def.missions.includes(mission)&&

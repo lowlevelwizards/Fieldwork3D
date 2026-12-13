@@ -23,7 +23,7 @@ export function summarizeCareerCase(c:CampaignState,k:Contract){
  const narrative=publicNarrativeFacts(k);
  const title=campaignIncidentView(c,k).title;
  const window=responseWindowView(k,c.day);
- const environment=campaignEnvironment(k.seed,campaignEnemyContext('mission',c),k.dispatchCase?.careerBand,k.dispatchCase?.environmentPolicy);
+ const environment=campaignEnvironment(k.seed,campaignEnemyContext('mission',c),k.dispatchCase?.careerBand,k.dispatchCase?.environmentPolicy,k.dispatchCase?.pressure);
  return {id:k.id,title,location:k.region,lead:narrative?.report.lead??k.description,
   site:narrative?.place.label??k.dispatchCase?.archetype.replace(/-/g,' ')??'Site',scale:k.scale,
   conditions:operationEnvironmentLabel(environment),exceptionalConditions:environment.mode!=='day'||environment.power!=='supplied',
