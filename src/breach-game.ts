@@ -2160,6 +2160,11 @@ function mission(s:Session,dt:number){
       action:patient.side==='blue'?'individual-extraction':'suspect-extracted',
       targetId:patient.id,contributorId:carrier.id});
   }
+  for(const {patient,carrier} of commitEscortedSuspectExtractions(s)){
+    notify(s,patient.name+' EXTRACTED — SUPPORT RECEIVED');
+    battleEvent(s,'objective',carrier,patient.p,patient.name+' EXTRACTED',{
+      action:'suspect-extracted',targetId:patient.id,contributorId:carrier.id});
+  }
   for(const person of commitCivilianExtractions(s)){
     notify(s,'CIVILIAN EXTRACTED — SUPPORT RECEIVED');
     battleEvent(s,'objective',null,person.p,'CIVILIAN EXTRACTED',{targetId:person.id});
