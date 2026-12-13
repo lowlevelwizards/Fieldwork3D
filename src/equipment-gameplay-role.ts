@@ -50,3 +50,10 @@ export function equipmentKitHint(weapon:WeaponId,kit:EquipmentLoadout,config?:We
  const p=equipmentGameplaySummary(weapon,kit,config,handling);
  return p.label+' · '+Math.round(p.mobility*100)+'% mobility · '+p.armor.torso.label;
 }
+
+/** Display-only game ratings derived from the same equipped handling and
+ * mobility summary. Not a cumulative power rating. */
+export function equipmentComparisonPips(p:ReturnType<typeof equipmentGameplaySummary>){
+ const pip=(n:number)=>Math.max(1,Math.min(5,Math.round(n)));
+ return {handling:pip(5-(p.readySeconds-.20)*9),mobility:pip(1+(p.mobility-.72)*4/.28)};
+}
