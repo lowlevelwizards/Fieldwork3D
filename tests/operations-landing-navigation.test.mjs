@@ -253,10 +253,10 @@ test('Operations tabs show only real open-case and recorded-operation counters',
  const tabs=ui.slice(ui.indexOf("const nav=priorNav??node('nav','campaign-tabs')"),
   ui.indexOf('main.insertBefore(nav,grid)'));
  assert.match(tabs,/const openCaseCount=c\.contracts\.filter\(k=>/);
- assert.match(tabs,/k\.status==='available'&&k\.deadline>=c\.day\)\.length/);
+ assert.match(tabs,/k\.status==='available'&&!responseIsQueued\(k\)&&k\.deadline>=c\.day\)\.length/);
  assert.match(tabs,/const recordedOperationCount=c\.history\.length/);
  assert.match(tabs,/const count=tab==='contracts'\?openCaseCount:/);
- assert.match(tabs,/tab==='chronicle'\?recordedOperationCount:0/);
+ assert.match(tabs,/tab==='chronicle'&&!c\.dispatchCareerProfile\?recordedOperationCount:0/);
  assert.match(tabs,/if\(count\)\{/);
  assert.match(tabs,/node\('span','campaign-tab-count',String\(count\)\)/);
  assert.match(tabs,/counter\.setAttribute\('aria-hidden','true'\)/);
@@ -462,7 +462,7 @@ test('C10 predeployment modal traps keyboard across all visible controls',()=>{
  assert.match(preflight,/\.filter\(el=>el\.getClientRects\(\)\.length>0\)/);
  assert.match(preflight,/if\(e\.shiftKey&&\(active===first\|\|!panel\.contains\(active\)\)\)/);
  assert.match(preflight,/else if\(!e\.shiftKey&&\(active===last\|\|!panel\.contains\(active\)\)\)/);
- assert.match(preflight,/panel\.insertBefore\(warnings,roster\)/);
+ assert.match(preflight,/panel\.insertBefore\(warnings,career\?roster\.parentElement:roster\)/);
  assert.match(preflight,/const fix=\(tab:'personnel'\|'logistics'(?:,[^)]*)?\)=>/);
  assert.match(preflight,/this\.preparationContractId=contract\.id/);
  assert.match(preflight,/this\.handlers\.chooseContract\(contract\.id,opening\)/);
@@ -485,7 +485,7 @@ test('C11 campaign actions reuse save-aware feedback for squad, procurement and 
   flow.indexOf('const campaignScreen=new CampaignScreen('));
  assert.match(helper,/if\(after===before\)return/);
  assert.match(helper,/const saved=config\.saveCampaign\(\)/);
- assert.match(helper,/if\(saved\)showFieldworkActionFeedback\(message\)/);
+ assert.match(helper,/if\(saved\)showFieldworkActionFeedback\(campaignActionFeedback\(before,after,message\)\)/);
  assert.match(helper,/else void showFieldworkNotice\('Save unavailable'/);
  const actions=flow.slice(flow.indexOf('assignSlot:(slot,id)=>'),
   flow.indexOf('equipWeaponPreset:(id,presetId)=>'));

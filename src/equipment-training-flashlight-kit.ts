@@ -15,19 +15,21 @@ import {setWeaponAttachment,weaponAttachmentAllowed}
 import {fittedWeaponLight} from './equipment-weapon-light-operations.ts';
 import {physicalAttachmentFitOptions}
  from './weapons/geometry/weapon-physical-mount-fit.ts';
+/** Use identical fitting rules in unscored and authored practice. */
+function fitPracticeMountedLight(actor:Session['operators'][number]):boolean{
+ const config=actor.weaponConfiguration;
+ if(!config)return false;
+ if(fittedWeaponLight(actor))return true;
+ if(!weaponAttachmentAllowed(config,'light','light-compact')||
+  (config.build&&!physicalAttachmentFitOptions(config,'light-compact').feasible))return false;
+ actor.weaponConfiguration=setWeaponAttachment(config,'light','light-compact');
+ return fittedWeaponLight(actor);
+}
 export function issuePracticeFlashlightKit(session:Session):number{
  if(!session.site?.training||session.site.trainingTrial)return 0;
  let issued=0;
  for(const actor of session.operators){
-  if(actor.side!=='blue'||actor.health<=0||!actor.weaponConfiguration)continue;
-  const config=actor.weaponConfiguration;
-  if(!fittedWeaponLight(actor)&&
-    (!weaponAttachmentAllowed(config,'light','light-compact')||
-     (config.build&&
-      !physicalAttachmentFitOptions(config,'light-compact').feasible)))continue;
-  if(!fittedWeaponLight(actor))
-   actor.weaponConfiguration=setWeaponAttachment(config,'light','light-compact');
-  if(!fittedWeaponLight(actor))continue;
+  if(actor.side!=='blue'||actor.health<=0||!fitPracticeMountedLight(actor))continue;
   actor.weaponLightOn=false; // explicit light discipline on entering practice
   issued++;
  }
@@ -54,11 +56,7 @@ export function issuePracticeNightKit(session:Session,requested:TrainingConfig['
     helmetField:{...readHelmetField(wardrobe.helmetField),shroud:true}};
    a.nvgDeployed=false;
   }else {
-   if(kit==='flashlight'&&a.weaponConfiguration&&!fittedWeaponLight(a)){
-    const cfg=a.weaponConfiguration;
-    if(weaponAttachmentAllowed(cfg,'light','light-compact')&&(!cfg.build||physicalAttachmentFitOptions(cfg,'light-compact').feasible))
-     a.weaponConfiguration=setWeaponAttachment(cfg,'light','light-compact');
-   }
+   if(kit==='flashlight')fitPracticeMountedLight(a);
    if(kit==='portable'||!fittedWeaponLight(a)){
     if(kit==='portable'&&a.weaponConfiguration)
      a.weaponConfiguration=setWeaponAttachment(a.weaponConfiguration,'light','light-none');

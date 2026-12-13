@@ -59,7 +59,10 @@ export function createBreachTrainingScreen(hooks:Hooks){
  const lighting=select('LIGHTING',['day','evening','night','blackout','emergency']);
  const lightKit=select('ILLUMINATION KIT',['current','flashlight','portable','nvg','dual-nvg'],{
   current:'KEEP CURRENT KIT',flashlight:'WEAPON LIGHTS',portable:'PORTABLE LIGHTS',nvg:'MONOCULAR NVG', 'dual-nvg':'DUAL-TUBE NVG'});
- lightKit.wrapper.title='Practice equipment is issued locally; your saved roster is unchanged.';
+ lightKit.wrapper.title='Practice equipment is issued locally; your saved roster is unchanged. Portable lights need a free hand: holster the long gun or select a sidearm. Weapon lights need a compatible mount.';
+ const lightHelp=document.createElement('small');
+ lightHelp.textContent='Portable light needs a free hand; weapon light needs a compatible mount. Practice issue is local.';
+ lightKit.wrapper.append(lightHelp);
  for(const field of [activity,trials,layout,squad,density,doors,lighting,lightKit])
   options.append(field.wrapper);
  const actions=document.createElement('div');actions.className='breach-training-actions';

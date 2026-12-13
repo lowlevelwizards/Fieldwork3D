@@ -111,7 +111,7 @@ try{
      await page.locator('#briefingClose').waitFor({state:'visible',timeout:60000});
      await tap(page.locator('#briefingClose'));
      await tap(page.locator('#rook'));
-     await page.locator('.field-light-control').waitFor({state:'visible',timeout:30000});
+     await page.locator('.field-light-control:not(.field-laser-control)').waitFor({state:'visible',timeout:30000});
      await page.locator('.field-nvg-control').waitFor({state:'visible',timeout:30000});
      if(name==='portrait'){
       const bounds=await page.evaluate(()=>[...document.querySelectorAll('#tacticalHud .bar button:not([hidden])')].filter(e=>e.getClientRects().length).map(e=>{const r=e.getBoundingClientRect();const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {id:e.id||e.className,w:r.width,h:r.height,inside:r.left>=0&&r.right<=innerWidth+1&&r.top>=0&&r.bottom<=innerHeight+1,hit:e.disabled||e.contains(hit)};}));
@@ -131,7 +131,7 @@ try{
      check(await page.locator('#cancelTarget').isVisible(),'Existing target authoring did not arm');
      await tap(page.locator('#cancelTarget'));check(await smoke.isHidden(),'Disclosure did not reset after cancellation');
     });
-    for(const [id,selector] of [['light-toggle','.field-light-control'],['nvg-toggle','.field-nvg-control']]){
+    for(const [id,selector] of [['light-toggle','.field-light-control:not(.field-laser-control)'],['nvg-toggle','.field-nvg-control']]){
      await task(id,async()=>{
       const control=page.locator(selector);check(await control.isEnabled(),'Issued device disabled');
       const start=await control.getAttribute('aria-pressed');
