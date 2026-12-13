@@ -1,3 +1,4 @@
+import {pressurePopulation} from '../dispatch-career-pressure.ts';
 import {CAREER_CASE_BANDS,validCareerCaseBand} from '../dispatch-career-case-band.ts';
 /** Contextual armed population budgets independent of number of room cells.
  * Physical placement limits are handled separately by the spawn solver. */
@@ -25,8 +26,19 @@ export function chooseHostileBudget(site:Site,context:EncounterContext,
  // Broad overlapping bands and occasional credible upper-tail incidents.
  const variation=(rng()+rng()-1)*3.2+(rng()<.045?2:0);
  const minimum=hostileMinimumForContract({
-   mission:context.mission??'clear',premise,risk,careerBand:context.careerBand
+   mission:context.mission??'clear',premise,risk,careerBand:context.careerBand,pressure:context.pressure
  });
+ // New pressure cases sample broad overlapping population independently
+ // of property size and disclosed risk, with a small context-dependent bias.
+ if(context.pressure&&validCareerCaseBand(context.careerBand)){
+  const band=context.careerBand,{min,max}=pressurePopulation(band);
+  const sample=encounterRng(context.seed??site.seed,1154);
+  const roll=sample(),typical=[2,3,5,7,10][band];
+  const n=roll<.09?max:min+Math.floor(sample()*(typical-min+1));
+  const bias=sample()<.38?(['guarded','hideout','defensive'].includes(premise)?1:
+   ['after-hours','vacant'].includes(premise)?-1:0):0;
+  return Math.max(min,Math.min(max,n+bias));
+ }
  // The case constraint cannot override mandatory objective population.
  const limit=validCareerCaseBand(context.careerBand)?CAREER_CASE_BANDS[context.careerBand].max:Number.isInteger(context.hostileLimit)&&context.hostileLimit!>=0?
   Math.max(minimum,Math.min(12,context.hostileLimit!)):12;
