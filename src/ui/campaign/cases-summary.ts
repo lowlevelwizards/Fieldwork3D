@@ -1,5 +1,5 @@
 import {recommendedDeploymentStrength} from '../../campaign-deployment-readiness.ts';
-import {quoteIncidentFunding} from '../../dispatch-career-economy.ts';
+import {quoteIncidentFunding,projectedCareerFunding} from '../../dispatch-career-economy.ts';
 import type {CampaignState,Contract} from '../../campaign-state.ts';
 import {dispatchContinuity} from '../../briefing/dispatch-continuity.ts';
 import {publicNarrativeFacts} from '../../briefing/dispatch-narrative.ts';
@@ -32,6 +32,7 @@ export function summarizeCareerCase(c:CampaignState,k:Contract){
   risk:['','Low','Moderate','High'][k.risk]+' risk',status:caseStatus(c,k),
   timing:window.label,window,objective:({clear:'Secure site',rescue:'Recover person',capture:'Apprehend subject',intel:'Recover evidence',hold:'Hold position'} as const)[k.kind],
   deadline:k.deadline,reward:quoteIncidentFunding(c,k),linked:!!k.followUpOf,
+  funding:c.dispatchAuthorizations?projectedCareerFunding(c,k):null,
   investigationDepth:k.dispatchCase?.pressure?.version===2?k.dispatchCase.pressure.depth:null,
   recommended:recommendedDeploymentStrength(k),
   urgent:!responseIsDeferred(k,c.day)&&(responseTiming(k)!=='planned'||k.deadline<=c.day+1),
