@@ -17,6 +17,7 @@ import {attachIntelEvidence,generateOptionalIntel,generatePrimaryIntel} from './
 import {withActions} from './breach-actor-initial-state.ts';
 import {issueStarterWeapon} from './breach-weapon-issue.ts';
 import {freshMagazineIssue} from './arsenal/live-magazine-capacity.ts';
+import {issueNpcAmbientLight} from './breach-npc-ambient-light.ts';
 import {enemyKitForEncounter} from './breach-enemy-loadouts.ts';
 import {encounterDoctrine,doctrinePersonality,doctrineInitialMorale} from './breach-ai-doctrine.ts';
 import {npcIdentity} from './breach-ai-identity.ts';
@@ -104,7 +105,8 @@ export function assembleSession(index=0,siteSeed?:number,
       if(spec){a.encounterActivity=spec.activity;a.encounterReadiness=spec.readiness;
         a.encounterRole=spec.role;a.encounterGroupId=spec.groupId;
         a.encounterRoutine=spec.routine?.map(p=>({...p}));
-        a.routineIndex=0;
+        if(site.encounter?.livingNpc===true)a.npcRoutineV2=true;
+        a.routineIndex=a.npcRoutineV2&&a.encounterRoutine&&a.encounterRoutine.length>1&&d(a.p,a.encounterRoutine[0])<13?1:0;
         const pauseRoll=enemyRng();
         a.routinePauseUntil=site.encounter?.careerBand!==undefined&&spec.role==='occupant'&&!!spec.routine?.length?
           .5+pauseRoll*1.5:1.5+pauseRoll*3;
@@ -131,6 +133,7 @@ export function assembleSession(index=0,siteSeed?:number,
       const doctrine=encounterDoctrine(group);
       a.npcIdentity=npcIdentity(site.seed,a.id,purpose,spec?.role,site.encounter?.premise,
         group?.behaviorProfile,group?.competenceOverride);
+      if(spec&&a.npcRoutineV2)issueNpcAmbientLight(a,site.seed);
       a.routineExtensionAttempted=false;
       a.personality=spec?.role==='investigator'?'aggressor':
         spec?.role==='reserve'||spec?.role==='target'?'cautious':

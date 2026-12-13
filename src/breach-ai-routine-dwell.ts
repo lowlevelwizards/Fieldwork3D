@@ -23,3 +23,6 @@ export function contextualRoutineDwell(actorId:string,activity:string,stop:numbe
  return activity==='inspecting'||activity==='working'?dwell+1.5:
    activity==='patrolling'?dwell+.65:dwell+2;
 }
+
+/** Bounded backoff for consecutive failed ambient stops, not for intentional dwell. */
+export const routineFailurePause=(failures:number)=>Math.min(16,4*Math.max(1,Math.min(4,failures)));

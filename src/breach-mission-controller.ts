@@ -105,7 +105,7 @@ export class BreachMissionController{
       request.restartStart?.intelMode??prefs.selectedIntelMode,
       request.restartStart?.scale??prefs.requestedSiteScale,
       request.missionOverride,request.prebuiltSite,
-      {risk:request.risk,enableCivilians:prefs.civilianPreview,
+      {risk:request.risk,enableCivilians:prefs.civilianPreview,livingNpc:true,
        enableIncidentIntent:true,incidentId:request.incidentId,
        archetype:request.archetype,electricalInfrastructure:prefs.mode==='quick'&&prefs.electricalPreview,forceContext:request.forceContext,strictIncident:!!request.incidentId,
        campaignPressure:request.campaignPressure,hostileLimit:request.hostileLimit,careerBand:request.careerBand},request.restartStart?.squad.length??(prefs.mode==='mission'?prefs.deploymentSize:undefined));

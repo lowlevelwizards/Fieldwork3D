@@ -53,7 +53,7 @@ export type ActorFrame=Pick<TeamActor,
   'lastHitSeverity'|'downPose'|'downClearance'|'flashUntil'|'suppression'|
   'wedgeRemaining'|'carryingId'|'carriedById'|'transportMode'|'transportLatched'|'downWeaponsReleased'|
   'lastTreatmentAt'|'lastTreatmentTargetId'|'treatmentActive'|'treatmentProgress'|
-  'medical'|'medicalSupplies'|'weapon'|'weaponConfiguration'|'weaponLightOn'|'laserOn'|'droppedFlashlight'|'npcHeadlamp'|'nvgDeployed'|'injuryStage'|'armorIntegrity'|'helmetIntegrity'|'flashCharges'|'morale'|'surrendered'|'defense'|'watch'|'aimInstruction'|
+  'medical'|'medicalSupplies'|'weapon'|'weaponConfiguration'|'weaponLightOn'|'laserOn'|'droppedFlashlight'|'npcHeadlamp'|'npcAmbientLight'|'nvgDeployed'|'injuryStage'|'armorIntegrity'|'helmetIntegrity'|'flashCharges'|'morale'|'surrendered'|'defense'|'watch'|'aimInstruction'|
   'lastThrowAt'|'lastDoorAt'|'lastDoorId'|'lastDoorMethod'|'stride'|
   'weaponYaw'|'stability'|'recoil'|'lastShotAt'|'fireMode'|'burstCount'|'skills'|
   'squeeze'|'squeezeYaw'|'squeezeTime'|
@@ -293,6 +293,7 @@ export function snapshot(s:Session,seenGround?:string[],
        laserOn:a.laserOn===true,
        droppedFlashlight:a.droppedFlashlight?{...a.droppedFlashlight,p:position(a.droppedFlashlight.p)}:null,
        npcHeadlamp:a.npcHeadlamp===true,
+       ...(a.npcAmbientLight?{npcAmbientLight:true}:{}),
        nvgDeployed:a.nvgDeployed===true,
       armorIntegrity:a.armorIntegrity,helmetIntegrity:a.helmetIntegrity,
       flashCharges:a.flashCharges,
@@ -687,6 +688,7 @@ export function applyReplayFrame(s:Session,f:ReplayFrame):void{
       laserOn:copy.laserOn===true,
       droppedFlashlight:copy.droppedFlashlight?{...copy.droppedFlashlight,p:position(copy.droppedFlashlight.p)}:null,
       npcHeadlamp:copy.npcHeadlamp===true,
+      npcAmbientLight:copy.npcAmbientLight===true,
       lastCivilianContactAt:copy.lastCivilianContactAt??-100,
       // Historical frames without a mode cannot inherit the future one.
       transportMode:copy.transportMode??null,

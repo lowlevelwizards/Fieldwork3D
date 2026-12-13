@@ -62,7 +62,7 @@ export function attachEncounterPlan(site:Site,context:EncounterContext={}):Site{
    assignObjectiveSecurity(site,spatial.actors,mission),premise,seed);
  const routineActors=assignEncounterRoutines(site,
    applyIncidentActorDoctrine(site,initialActivities,mission,incidentIntentId),seed,
-   {ambientVariety:context.careerBand!==undefined});
+   {ambientVariety:context.careerBand!==undefined||context.livingNpc===true,livingNpc:context.livingNpc===true});
  const actors=context.careerBand===0?routineActors.map(a=>({...a,weaponProfile:'ordinary' as const})):routineActors;
  // Neutral placement is separate from armed encounter groups and never
  // increases the hostileBudget or creates a red actor.
@@ -81,6 +81,7 @@ export function attachEncounterPlan(site:Site,context:EncounterContext={}):Site{
   scale:site.scale??'standard',premise,profile,mission,
   incidentIntentId:incidentIntentId??undefined,
   risk:context.risk??1,
+  ...(context.livingNpc===true?{livingNpc:true as const}:{}),
   ...(context.careerBand!==undefined?{careerBand:context.careerBand}:{}),
   expectedOccupancy:site.identity?.capacity??actors.length,hostileBudget:target,
   groups:attachGroupProfiles(placement.groups.map(g=>({...g,
