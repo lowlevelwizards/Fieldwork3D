@@ -19,7 +19,8 @@ import {illuminationAt,lightSourceBounds} from '../src/equipment-light-field.ts'
 import {operatorLightBeam,lightBeamFootprint,LIGHT_BEAM_RANGE,LIGHT_BEAM_SAMPLES,OPERATOR_LIGHT_TINT,OPERATOR_LIGHT_WARMTH} from '../src/equipment-weapon-light-beam.ts';
 import {weaponLightEmitter} from '../src/equipment-weapon-light-beam.ts';
 import {l1BaselineSite} from '../scripts/audit-l1-lighting-baseline.mjs';
-import {issuePracticeFlashlightKit} from '../src/equipment-training-flashlight-kit.ts';
+import {issuePracticeFlashlightKit,issuePracticeNightKit} from '../src/equipment-training-flashlight-kit.ts';
+import {campaignEnemyContext,createCampaignRules} from '../src/campaign-rules.ts';
 import {DEFAULT_TRAINING_CONFIG,normalizeTrainingConfig}
  from '../src/training/training-courses.ts';
 import {buildTrainingSite} from '../src/training/training-site-builder.ts';
@@ -200,4 +201,40 @@ test('Release B: suspect-only headlamp is not an operator equipment purchase',()
  assert.equal(beam.heading,a.heading);assert.deepEqual(beam.p,a.p);assert.equal(beam.range,90);assert.ok(beam.halfAngle>.58);
  a.equipment.slots.head='head-helmet';assert.equal(operatorLightKind(a),null);
  a.equipment.slots.head='head-cap';a.wardrobe.styles.headwear='boonie';assert.equal(operatorLightKind(a),null);
+});
+
+test('F1 campaign context stays isolated from noncampaign modes',()=>{
+ for(const [template,context] of [['dispatch','civilian'],['operations','military'],['wasteland','survival']]){
+  const campaign={rules:createCampaignRules(template)};
+  assert.equal(campaignEnemyContext('mission',campaign),context);
+  for(const mode of ['quick','training','menu','home'])
+   assert.equal(campaignEnemyContext(mode,campaign),undefined);
+ }
+});
+test('F2 local portable training kit does not carry over mounted lights or touch the practice config',()=>{
+ const cfg=normalizeTrainingConfig({...DEFAULT_TRAINING_CONFIG,lighting:'blackout',lightKit:'portable'});
+ const s=newSession(0,undefined,'full-view','small','hold',buildTrainingSite(cfg));
+ const blue=s.operators.filter(a=>a.side==='blue'&&a.health>0);
+ const snapshot=structuredClone(cfg);
+ for(const a of blue){a.weaponConfiguration=mounted();a.weaponLightOn=true;}
+ assert.equal(issuePracticeNightKit(s,'portable'),blue.length);
+ for(const a of blue){
+  assert.equal(fittedWeaponLight(a),false);
+  assert.equal(a.equipment.slots.utility,'utility-light');
+  assert.equal(a.weaponLightOn,false);
+  assert.notEqual(a.npcHeadlamp,true);
+ }
+ assert.deepEqual(cfg,snapshot);
+});
+test('F0 portable campaign light is a primary kit control, with transaction authorization intact',()=>{
+ const code=readFileSync(new URL('../src/ui/campaign/quick-kit.ts',import.meta.url),'utf8');
+ const start=code.indexOf("field('PORTABLE LIGHT'");
+ const end=code.indexOf('if(actions.equipNightVision)',start);
+ assert.ok(start>=0&&end>start);
+ const block=code.slice(start,end);
+ assert.match(block,/equipCampaignGear/);
+ assert.match(block,/actions\.equipGear/);
+ assert.doesNotMatch(block,/lightGrid/);
+ assert.match(block,/Handheld/);
+ assert.equal(itemDefinition('utility-headlamp'),undefined);
 });
