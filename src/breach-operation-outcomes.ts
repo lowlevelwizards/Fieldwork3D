@@ -168,15 +168,16 @@ export function commitTransportExtractions(s:Session):{patient:TeamActor;carrier
 /** A player may commit a single person only after they physically reach the
  * live extraction zone. The click queues intent; the next fixed GO tick
  * verifies the position again before retiring the actor from combat. */
-export function requestIndividualExtraction(s:Pick<Session,
- 'phase'|'started'|'withdrawalRequested'|'operators'|
- 'scenario'|'pendingExtractionIds'>,actorId:string):boolean{
- if(!s.started||s.phase!=='planning')return false;
+type ExtractionRequestScene=Pick<Session,'phase'|'started'|'withdrawalRequested'|'operators'|'scenario'|'pendingExtractionIds'|'site'>;
+export function canRequestIndividualExtraction(s:ExtractionRequestScene,actorId:string,allowRunning=false):boolean{
+ if(!s.started||s.site?.training||(s.phase!=='planning'&&!(allowRunning&&s.phase==='running')))return false;
  const actor=s.operators.find(a=>a.id===actorId&&a.side==='blue'&&a.health>0);
- if(!actor||!inExtraction(s,actor.p)||actor.carryingId)return false;
- const pending=s.pendingExtractionIds??(s.pendingExtractionIds=[]);
- if(pending.includes(actor.id))return false;
- pending.push(actor.id);
+ return !!actor&&actor.deathAt==null&&!actor.surrendered&&!actor.carryingId&&!actor.carriedById&&
+  inExtraction(s,actor.p)&&!s.pendingExtractionIds?.includes(actorId);
+}
+export function requestIndividualExtraction(s:ExtractionRequestScene,actorId:string,allowRunning=false):boolean{
+ if(!canRequestIndividualExtraction(s,actorId,allowRunning))return false;
+ (s.pendingExtractionIds??(s.pendingExtractionIds=[])).push(actorId);
  return true;
 }
 
@@ -195,9 +196,9 @@ export function commitIndividualExtractions(s:Session):TeamActor[]{
   const idx=s.operators.findIndex(a=>a.id===id&&a.side==='blue');
   if(idx<0)continue;
   const actor=s.operators[idx];
-  if(actor.health<=0||!inExtraction(s,actor.p)||actor.carryingId)continue;
+  if(actor.health<=0||actor.deathAt!=null||actor.surrendered||actor.carriedById||!inExtraction(s,actor.p)||actor.carryingId)continue;
   s.operators.splice(idx,1);
-  actor.plan.length=0;actor.path.length=0;
+  actor.plan.length=0;actor.path.length=0;actor.nav=[];actor.velocity=0;
   if(s.passageLeases)delete s.passageLeases[actor.id];
   archive.push(actor);moved.push(actor);
  }
