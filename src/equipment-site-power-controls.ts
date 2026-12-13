@@ -7,7 +7,7 @@ import type {Site} from './breach-site.ts';
 import type {PlanNode} from './breach-plan.ts';
 import type {SitePowerState} from './equipment-site-power.ts';
 import type {Pt} from './breach-core.ts';
-import {electricalScope,scopedLightingCircuit,scopeDisplay} from './worldgen/electrical-scope.ts';
+import {electricalScope,scopeDisplay} from './worldgen/electrical-scope.ts';
 import {roomContainsPoint,roomFloorPoint} from './worldgen/room-footprint.ts';
 import {siteLightingTopology} from './equipment-site-lighting.ts';
 import {MAIN_LIGHT_CIRCUITS,BACKUP_LIGHT_CIRCUIT,
