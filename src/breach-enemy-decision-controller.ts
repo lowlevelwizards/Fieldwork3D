@@ -564,10 +564,10 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
       if(a.npcRoutineV2&&a.nav.length){a.routineTravelIndex=index;a.routineTravelStartedAt=s.seconds;}
     }
     if(!a.nav.length){
-      a.routineTravelIndex=undefined;a.routineTravelStartedAt=undefined;
-      noteNpcActivity(s,a,'no-route');a.routineFailures=(a.routineFailures??0)+1;
+      if(a.npcRoutineV2){a.routineTravelIndex=undefined;a.routineTravelStartedAt=undefined;a.routineFailures=(a.routineFailures??0)+1;}
+      noteNpcActivity(s,a,'no-route');
       a.routineIndex=visit+1;
-      a.routinePauseUntil=s.seconds+routineFailurePause(a.routineFailures);a.velocity=0;return;
+      a.routinePauseUntil=s.seconds+(a.npcRoutineV2?routineFailurePause(a.routineFailures??1):4);a.velocity=0;return;
     }
     noteNpcActivity(s,a,'travel');approach(a,target,dt,s,.52);return;
   }
