@@ -4,12 +4,12 @@ import {attachElectricalHardware} from '../src/worldgen/electrical-hardware.ts';
 import {compileArchitecturalSite} from '../src/worldgen/architectural-compiler.ts';
 import {generateSite} from '../src/breach-site.ts';
 import {siteLightingTopology,planSiteLighting} from '../src/equipment-site-lighting.ts';
-import {createSitePowerState,copySitePowerState} from '../src/equipment-site-power.ts';
+import {createSitePowerState,copySitePowerState,setSiteCircuitPower,setSiteFixtureSwitch} from '../src/equipment-site-power.ts';
 import {electricalDevices,electricalDeviceState} from '../src/ui/electrical-presentation.ts';
 import {automaticDoorPowered} from '../src/breach-door-operating-modes.ts';
 import {sitePowerControls,powerControlAt,plannedPowerControlState} from '../src/equipment-site-power-controls.ts';
 import {illuminationAt,indexIlluminationSources} from '../src/equipment-light-field.ts';
-import {pointToSegment} from '../src/breach-core.ts';
+import {pointToSegment,passable,route,withTemporarySiteGeometry} from '../src/breach-core.ts';
 import {roomContainsPoint} from '../src/worldgen/room-footprint.ts';
 const kinds=['house','townhouse','apartment','retail','office','garage','warehouse','restaurant','motel','utility','clinic'];
 test('EIC: all archetypes at three scales preserve geometry, stable hardware and bounded lighting',()=>{
@@ -108,4 +108,44 @@ test('EIC: planned states project shared fixture identities without touching liv
  assert.equal(plannedPowerControlState(site,power,control,orders,1),false);
  assert.equal(plannedPowerControlState(site,power,control,orders),true);
  assert.equal(power.switches[control.fixtureId],true);
+});
+
+test('ELP: generated devices have a physical approach and bind to real state',()=>{
+ for(const archetype of ['house','motel','apartment','warehouse']){
+  const site=generateSite(42,'small',undefined,{}, {archetype,vehiclePlacement:false,electricalInfrastructure:true});
+  const controls=sitePowerControls(site),power=createSitePowerState(site,'night');
+  const session={site,sitePower:power,lightingMode:'night'};
+  assert.ok(controls.length,archetype);
+  assert.equal(new Set(controls.map(c=>c.id)).size,controls.length);
+  for(const d of site.wallDetails.filter(d=>['light-switch','breaker-panel','electrical-box'].includes(d.kind))){
+   assert.ok(controls.some(c=>c.sourceDetailId===d.id),d.id);
+   assert.ok(site.walls.some(w=>pointToSegment(d,w)<6),d.id);
+   const stand={x:d.x+Math.sin(d.angle)*20,y:d.y+Math.cos(d.angle)*20};
+   assert.ok(withTemporarySiteGeometry(site,()=>passable(stand)&&(!site.spawn[0]||!!route(site.spawn[0],stand).length)),d.id);
+   if(d.kind==='light-switch'){
+    const room=site.rooms.find(r=>r.id===d.roomId);
+    const portals=[...site.doors,...(site.openings??[])].filter(p=>{
+     const x=(p.a.x+p.b.x)/2,y=(p.a.y+p.b.y)/2,dx=p.b.x-p.a.x,dy=p.b.y-p.a.y,l=Math.hypot(dx,dy)||1;
+     return roomContainsPoint(room,{x:x-dy/l*7,y:y+dx/l*7})!==roomContainsPoint(room,{x:x+dy/l*7,y:y-dx/l*7});
+    });
+    if(portals.length)assert.ok(portals.some(p=>Math.min(Math.hypot(d.x-p.a.x,d.y-p.a.y),Math.hypot(d.x-p.b.x,d.y-p.b.y))<=32.001),d.id);
+   }
+  }
+  for(const control of controls){
+   const key=control.kind==='breaker'?control.circuit:control.fixtureId;
+   const read=()=>control.kind==='breaker'?session.sitePower.circuits[key]:session.sitePower.switches[key];
+   const set=control.kind==='breaker'?setSiteCircuitPower:setSiteFixtureSwitch;
+   const prior=read();assert.equal(typeof prior,'boolean',control.id);
+   assert.equal(set(session,key,!prior),true,control.id);
+   assert.equal(read(),!prior);
+   assert.equal(set(session,key,prior),true);
+  }
+ }
+});
+test('ELP: an electrical box binds to its scoped circuit',()=>{
+ const base=compileArchitecturalSite('house',42,'small');
+ const room={...base.rooms[0],unitId:'test-unit'};
+ const box={id:'test-box',kind:'electrical-box',roomId:room.id,x:room.x+10,y:room.y+10,angle:0,height:21,width:16,depth:16};
+ const site={...base,electricalLayout:1,rooms:[room,...base.rooms.slice(1)],wallDetails:[box]};
+ assert.equal(sitePowerControls(site).find(c=>c.sourceDetailId==='test-box')?.circuit,'zone:unit:test-unit');
 });
