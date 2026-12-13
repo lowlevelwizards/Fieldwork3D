@@ -92,10 +92,21 @@ export function attachElectricalHardware(site:Site):Site{
   if(!portals.length){const m=reachable(mounts(site,room,details,5));if(m)details.push(detail(room,m,'light-switch','eic:switch:'+room.id+':0'));}
  }
  const placedScopes=new Set<string>();
+ const requiredScopes=new Set(rooms.filter(r=>r.w>=16&&r.h>=16).map(electricalScope));
  for(const room of panelRooms){
-  const scope=electricalScope(room);if(placedScopes.has(scope)||rank(room)===4)continue;
+  const scope=electricalScope(room);if(!requiredScopes.has(scope)||placedScopes.has(scope)||rank(room)===4)continue;
   const m=reachable(mounts(site,room,details,16));
   if(m){details.push(detail(room,m,scope==='main'?'breaker-panel':'electrical-box','eic:panel:'+room.id));placedScopes.add(scope);}
+ }
+ // Private-only units or rooms without a safe mount can share a common service panel.
+ const missing=[...requiredScopes].filter(scope=>!placedScopes.has(scope));
+ if(missing.length){
+  let shared=details.find(d=>d.kind==='breaker-panel'&&electricalScope(rooms.find(r=>r.id===d.roomId)!)==='main');
+  if(!shared)for(const room of panelRooms.filter(r=>rank(r)<4)){
+   const m=reachable(mounts(site,room,details,16));
+   if(m){shared=detail(room,m,'breaker-panel','eic:shared-panel:'+room.id);shared.powerScopes=[];details.push(shared);break;}
+  }
+  if(shared)shared.powerScopes=[...new Set([...(shared.powerScopes??['main']),...missing])];
  }
  // Backup modules are descriptive and distinct from the interactive breaker.
  const backupBuilding=site.archetype==='clinic'||site.archetype==='utility'||(['office','warehouse','retail','motel','restaurant'].includes(site.archetype)&&site.rooms.length>=8);
