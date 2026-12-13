@@ -44,7 +44,7 @@ export function createCareerCases(c:CampaignState,a:CareerCaseActions){
    top.append(node('span','cxr-case-timing',p.deadlineLabel),node('span','cxr-case-risk',p.risk));top.lastElementChild?.setAttribute('data-level',String(k.risk));
    const place=node('span','cxr-case-meta');place.append(campaignNavIcon('site'),node('span','',p.site.charAt(0).toUpperCase()+p.site.slice(1)+' · '+p.location+' · '+p.scale));
    const bottom=node('span','cxr-case-card-bottom');
-   bottom.append(node('strong','',p.objective),node('span','',(p.linked?'Linked · ':'')+p.reward+' CR'+(c.dispatchAuthorizations?' base':'')),node('span','cxr-case-chevron','›'));
+   bottom.append(node('strong','',p.objective),node('span','',(p.investigationDepth?'Response '+p.investigationDepth+' · ':p.linked?'Linked · ':'')+(p.funding?p.funding.minimum+'–'+p.funding.maximum+' CR net est.':p.reward+' CR')),node('span','cxr-case-chevron','›'));
    card.append(top,node('strong','cxr-case-title',p.title),place);
    if(p.exceptionalConditions){const environment=node('span','cxr-case-meta cxr-case-exception');environment.append(campaignNavIcon('environment'),node('span','',p.conditions));card.append(environment);}
    if(k.recoveryOperatorId)card.append(node('small','cxr-case-exception','Personnel recovery'));
