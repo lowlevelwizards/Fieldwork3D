@@ -27,7 +27,7 @@ import {itemsForSlot,itemDefinition} from '../../equipment-catalog.ts';
 import {operationalFieldItems,fieldItemEligible} from '../utility-preparation.ts';
 import {FIELD_ITEMS,initialFieldInventory,fieldQuantity,replaceFieldQuantity,type FieldInventory} from '../../equipment-field-inventory.ts';
 import {issuedNightVision,hasIssuedPrimary,type NightVisionModel,type LoadoutSlot} from '../../equipment-loadouts.ts';
-import {equipmentRoleHint,equipmentGameplaySummary} from '../../equipment-gameplay-role.ts';
+import {equipmentRoleHint,equipmentGameplaySummary,equipmentComparisonPips} from '../../equipment-gameplay-role.ts';
 import {quoteCampaignOperatorRefill} from '../../equipment-campaign-squad-refill.ts';
 import {GLOCK_APPEARANCE_REFERENCES,type GlockAppearanceId} from '../../weapons/geometry/glock-family-silhouettes.ts';
 import {SECONDARY_CAPACITY,secondaryRoundTotal,SECONDARY_MASS_KG} from '../../secondary-equipment.ts';
@@ -461,10 +461,10 @@ export function createCampaignQuickKit(c:CampaignState,p:CampaignOperator,action
   const compare=node('details','campaign-kit-section');compare.dataset.campaignDetail='kit-performance:'+p.id;
   compare.append(node('summary','','HANDLING & PROTECTION'));
   const stats=node('div','campaign-kit-performance');
-  for(const [label,value] of [['HANDLING',game.readySeconds.toFixed(2)+'s ready'],['MOBILITY',Math.round(game.mobility*100)+'%'],['PROTECTION',p.armorCondition.torso+'/'+game.armor.torso.integrity],['HELMET',p.armorCondition.head+'/'+game.armor.head.integrity]]){
+  for(const [label,value] of [['HANDLING',game.readySeconds.toFixed(2)+'s ready · '+meter(pips.handling)],['MOBILITY',Math.round(game.mobility*100)+'% · '+meter(pips.mobility)],['PROTECTION',p.armorCondition.torso+'/'+game.armor.torso.integrity],['HELMET',p.armorCondition.head+'/'+game.armor.head.integrity]]){
    const entry=node('div','campaign-kit-performance-stat');entry.append(node('small','',label),node('strong','',value));stats.append(entry);
   }
-  compare.append(stats,node('small','campaign-note',game.strength+' · '+game.tradeoff+' · '+game.armor.torso.coverage+' torso coverage'));root.append(compare);
+  compare.append(stats,node('small','campaign-note',game.strength+' · '+game.tradeoff+' · '+game.armor.torso.coverage+' torso coverage · condition is remaining integrity, not guaranteed protection'));root.append(compare);
  }
  if(c.dispatchCareerProfile){
   // Keep commonly used slots in place. Secondary settings share one route,
