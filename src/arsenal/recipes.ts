@@ -36,7 +36,7 @@ export interface ArsenalRecipeV2{
 export function arsenalRecipeVisualKey(recipe:ArsenalRecipeV2):string{
  return JSON.stringify([recipe.version,recipe.platformId,recipe.weapon,
   FAMILY_PART_SLOTS.map(slot=>recipe.parts[slot]),
-  ARSENAL_ACCESSORY_SLOTS.map(slot=>recipe.accessories[slot]),
+  ARSENAL_ACCESSORY_SLOTS.map(slot=>recipe.accessories[slot]??(slot==='laser'?'laser-none':undefined)),
   recipe.stockPosition??'deployed',
   MOUNTABLE_SLOTS.map(slot=>{
    const m=recipe.mountSelections?.[slot];
@@ -44,7 +44,7 @@ export function arsenalRecipeVisualKey(recipe:ArsenalRecipeV2):string{
   })]);
 }
 export const copyArsenalRecipe=(recipe:ArsenalRecipeV2):ArsenalRecipeV2=>({
- ...recipe,parts:{...recipe.parts},accessories:{...recipe.accessories},
+ ...recipe,parts:{...recipe.parts},accessories:{...recipe.accessories,laser:recipe.accessories.laser??'laser-none'},
  ...(recipe.stockPosition?{stockPosition:recipe.stockPosition}:{}),
  ...(recipe.mountSelections?{mountSelections:copyMountSelections(recipe.mountSelections)}:{})
 });
@@ -55,7 +55,7 @@ export function arsenalRecipeFromLegacy(config:WeaponConfiguration):ArsenalRecip
  const platformId=arsenalPlatformForReceiver(build.parts.receiver);
  if(!platformId)return undefined;
  const accessories={} as Record<ArsenalAccessorySlot,string>;
- for(const slot of ARSENAL_ACCESSORY_SLOTS)accessories[slot]=config.slots[slot];
+ for(const slot of ARSENAL_ACCESSORY_SLOTS)accessories[slot]=config.slots[slot]??initialWeaponConfiguration(config.weapon).slots[slot];
  const recipe:ArsenalRecipeV2={version:2,platformId,weapon:config.weapon,
   parts:{...build.parts},accessories,
   ...(config.mountSelections?{mountSelections:copyMountSelections(config.mountSelections)}:{}),
@@ -82,7 +82,7 @@ export function arsenalRecipeToLegacy(recipe:ArsenalRecipeV2):WeaponConfiguratio
  for(const slot of FAMILY_PART_SLOTS)
   if(normalized.build.parts[slot]!==recipe.parts[slot])return undefined;
  for(const slot of ARSENAL_ACCESSORY_SLOTS)
-  if(normalized.slots[slot]!==recipe.accessories[slot])return undefined;
+  if(normalized.slots[slot]!==(recipe.accessories[slot]??(slot==='laser'?'laser-none':undefined)))return undefined;
  // Existing normalized equipment must never silently discard an explicit
  // location during Apply, stock accounting or replay materialization.
  if((normalized.stockPosition??'deployed')!==(recipe.stockPosition??'deployed'))return undefined;
@@ -107,7 +107,7 @@ export function arsenalRecipeIssues(recipe:ArsenalRecipeV2):string[]{
   issues.push('Incompatible body components');
  const config=legacyCandidate(recipe);
  for(const slot of ARSENAL_ACCESSORY_SLOTS){
-  const id=recipe.accessories[slot];
+  const id=recipe.accessories[slot]??(slot==='laser'?'laser-none':undefined);
   if(typeof id!=='string'||WEAPON_ATTACHMENTS[id]?.slot!==slot||
    !weaponAttachmentAllowed(config,slot,id))
    issues.push('Invalid accessory '+slot);
@@ -129,7 +129,7 @@ export function readArsenalRecipe(raw:unknown):ArsenalRecipeV2|undefined{
   parts[slot]=part;
  }
  for(const slot of ARSENAL_ACCESSORY_SLOTS){
-  const part=obj.accessories[slot];
+  const part=obj.accessories[slot]??(slot==='laser'?'laser-none':undefined);
   if(typeof part!=='string')return undefined;
   accessories[slot]=part;
  }
@@ -154,6 +154,6 @@ export function sameArsenalRecipe(a:ArsenalRecipeV2,b:ArsenalRecipeV2):boolean{
   !sameMountSelections(a.mountSelections,b.mountSelections))return false;
  for(const slot of FAMILY_PART_SLOTS)if(a.parts[slot]!==b.parts[slot])return false;
  for(const slot of ARSENAL_ACCESSORY_SLOTS)
-  if(a.accessories[slot]!==b.accessories[slot])return false;
+  if((a.accessories[slot]??(slot==='laser'?'laser-none':undefined))!==(b.accessories[slot]??(slot==='laser'?'laser-none':undefined)))return false;
  return true;
 }

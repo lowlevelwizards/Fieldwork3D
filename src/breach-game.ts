@@ -38,7 +38,7 @@ export {planAim,updatePlanFacing,planLook,planWatch,retargetActiveWatch,removeAc
 export {operationBriefing,missionText,debrief} from './breach-mission-reporting.ts';
 import {team,enemies,actor,party,canEdit} from './breach-session-selectors.ts';
 export {team,enemies,actor,canEdit};
-export {setWaitDuration,setNodeControl,setStartPace,plannedControl,setMoveSprint,toggleWeaponLight,toggleNvg,toggleContactRule,posture} from './breach-tactical-control-commands.ts';
+export {setWaitDuration,setNodeControl,setStartPace,plannedControl,setMoveSprint,toggleWeaponLight,toggleLaser,toggleNvg,toggleContactRule,posture} from './breach-tactical-control-commands.ts';
 import {OBJECTIVE,EXTRACTION,SCENARIOS} from './breach-scenario-defaults.ts';
 export {OBJECTIVE,EXTRACTION,SCENARIOS};
 import {createCombatFiringPipeline} from './breach-firing-pipeline.ts';
@@ -354,6 +354,7 @@ export type TeamActor=Operator & {
   wardrobe?:WardrobeOptions;
   weaponConfiguration?:WeaponConfiguration;
   weaponLightOn:boolean;
+  laserOn?:boolean;
   /** Encounter-owned suspect accessory; never an operator inventory item. */
   npcHeadlamp?:boolean;
   droppedFlashlight?:import('./equipment-weapon-light-operations.ts').DroppedFlashlight|null;
@@ -1918,7 +1919,7 @@ export function equipWeaponChoice(s:Session,id:string,next:WeaponId):boolean{
   if(a.weapon===next)return true;
   // Unified deployments require a complete preflight refit, never a live reissue.
   if(a.unifiedCarry)return false;
-  a.weapon=next;
+  a.weapon=next;a.laserOn=false;
   if(a.weaponConfiguration)a.weaponConfiguration=changeWeaponPlatform(a.weaponConfiguration,next);
   const issue=freshMagazineIssue(a.id,next,a.weaponConfiguration);
    a.magazine=issue.magazine;a.reserve=issue.reserve;a.reload=0;a.aim=0;

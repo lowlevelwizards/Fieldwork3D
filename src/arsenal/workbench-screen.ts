@@ -422,7 +422,7 @@ export function openArsenalWorkbench(
  // M2.7A–C: mount selection is an ordinary preview edit, never a purchase.
  // Recompute candidates only on actual editor changes, not during render RAF.
  const mountable=(slot:ArsenalSlot):slot is MountableSlot=>
-  slot==='optic'||slot==='foregrip'||slot==='light';
+  slot==='optic'||slot==='foregrip'||slot==='light'||slot==='laser';
  let mountingChoices:ReturnType<typeof mountPickerState>|null=null;
  let mountingActiveRail:ReturnType<typeof mountPickerState>['rails'][number]|undefined;
  const mountUpdate=(slot:MountableSlot,

@@ -35,6 +35,7 @@ export type QuickPlayControllerHooks={
   equipGear?:(id:string,slot:LoadoutSlot,itemId:string)=>boolean;
   equipShield?:(id:string,model:import('./equipment-shields.ts').ShieldModel|null)=>boolean;
   equipNightVision?:(id:string,model:import('./equipment-loadouts.ts').NightVisionModel|null)=>boolean;
+  equipLaser?:(id:string,partId:string)=>boolean;
   equipLight?:(id:string,partId:string)=>boolean;
   equipWeaponPreset?:(id:string,presetId:string)=>boolean;
   copyCarryLayout?:(sourceId:string,targetId:string)=>boolean;
@@ -169,7 +170,7 @@ const configurator=createQuickPlayConfigurator({
   onMoveMagazine:config.moveMagazine,
   onEquipCarryGear:config.equipCarryGear,
   onEquipGear:config.equipGear,onEquipWeaponPreset:config.equipWeaponPreset,
-  onEquipShield:config.equipShield,onEquipNightVision:config.equipNightVision,onEquipLight:config.equipLight,
+  onEquipShield:config.equipShield,onEquipNightVision:config.equipNightVision,onEquipLight:config.equipLight,onEquipLaser:config.equipLaser,
   onCopyCarryLayout:config.copyCarryLayout,
   randomSeed:config.randomSeed,
   onGenerate:settings=>{void launchQuickPlay(settings);},

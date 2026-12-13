@@ -55,7 +55,7 @@ export function arsenalReferenceIdentity(recipe:ArsenalRecipeV2):{
  const factory=selectWeaponFamilyPreset(
   initialWeaponConfiguration(recipe.weapon),ref.legacy.id);
  const accessoriesChanged=ARSENAL_ACCESSORY_SLOTS.some(slot=>
-  recipe.accessories[slot]!==factory.slots[slot]);
+  (recipe.accessories[slot]??(slot==='laser'?'laser-none':undefined))!==factory.slots[slot]);
  const modified=bodyChanged||accessoriesChanged||!!recipe.stockPosition;
  return {name:ref.name+(modified?' · Modified':''),referenceId:ref.id,
   modified,ambiguous:false};
@@ -157,7 +157,7 @@ export function proposeArsenalPartChange(recipe:ArsenalRecipeV2,
  // New furniture accessories must have a real free rail and compatible
  // three-dimensional body/hand clearance, not merely a legacy role flag.
  if((slot==='foregrip'&&id!=='foregrip-none')||
-    (slot==='light'&&id!=='light-none')){
+    (slot==='light'&&id!=='light-none')||(slot==='laser'&&id!=='laser-none')){
   const s=mountedAccessorySeat(normalized,slot);
   if(!s||s.attachmentId!==id||
    resolveMountedAccessoryLayout(normalized).unresolved.some(x=>x.attachmentId===id))

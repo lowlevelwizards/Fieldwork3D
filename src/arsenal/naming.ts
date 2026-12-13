@@ -112,6 +112,7 @@ const PART_LABELS:Readonly<Record<string,string>>={
  'muzzle-suppressor':'Suppressor','foregrip-none':'None',
  'foregrip-handstop':'Handstop','foregrip-vertical':'Vertical Grip',
  'light-none':'None','light-compact':'Compact Light',
+ 'laser-none':'None','laser-red':'Red Laser','laser-green':'Green Laser','laser-ir':'IR Laser',
  'sling-none':'None','sling-two-point':'Two-Point Sling',
  'sling-single-point':'Single-Point Sling','sling-traditional':'Traditional Two-Point Sling'
 };

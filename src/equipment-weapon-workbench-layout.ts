@@ -28,6 +28,7 @@ export function workbenchMounts(config:WeaponConfiguration,
   foregrip:{slot:'foregrip',x:a.supportX,y:-7,z:1,name:'Support rail'},
   stock:{slot:'stock',x:a.stockX,y:5,z:1,name:'Buttstock'},
   light:{slot:'light',x:a.mounted.light.mountX,y:-1,z:7,name:'Accessory rail'},
+  laser:{slot:'laser',x:a.mounted.laser.mountX,y:2,z:8,name:'Laser accessory'},
   sling:{slot:'sling',x:-5,y:-5,z:8,name:'Sling anchors'}
  };
  return WEAPON_ATTACHMENT_SLOTS.filter(slot=>!config.build||slot!=='stock')

@@ -27,6 +27,8 @@ import {roomBoundary} from './worldgen/room-footprint.ts';
 import {fixtureLightingVisuals,fixtureVisualColor,LIGHT_VISUAL_CAP} from './equipment-lighting-visuals.ts';
 import {visibleElectricalDevices,electricalDeviceState} from './ui/electrical-presentation.ts';
 import {weaponClearance} from './breach-weapon-clearance.ts';
+import {visibleLaserMode} from './equipment-laser-device.ts';
+import {laserGameTrace,LASER_GAME_TINT} from './rendering/breach-laser-game-trace.ts';
 import {lightBeamBlockers,lightBeamFootprint,operatorLightBeam,droppedFlashlightBeam,OPERATOR_LIGHT_TINT} from './equipment-weapon-light-beam.ts';
 import {sameWeaponConfiguration} from './equipment-weapon-assemblies.ts';
 import {visibleLightEmitting,infraredLightEmitting,effectiveOperatorLightKind} from './equipment-weapon-light-operations.ts';
@@ -489,7 +491,8 @@ function renderWeaponLights2D(){
  const opticView=!replaying&&nvgOperational(state.operators.find(a=>a.id===getSelected?.()&&a.side==='blue'));
  const active=state.operators.filter(a=>visibleLightEmitting(a,state.seconds)||opticView&&infraredLightEmitting(a));
  const drops=state.operators.filter(a=>a.droppedFlashlight);
- if(!active.length&&!drops.length)return;
+ const lasers=state.operators.filter(a=>visibleLaserMode(a,opticView));
+ if(!active.length&&!drops.length&&!lasers.length)return;
  const world=sessionWorldGeometry(state);
  const tick=Math.floor(state.seconds*8),revision=world.revision;
  // A seek can rewind to the same tick and object revision but a different
@@ -513,6 +516,15 @@ function renderWeaponLights2D(){
   cached.history.clear();
  }
  draw.save();draw.fillStyle='rgba(183,240,205,.12)';
+ // D: cosmetic only; restricted films have no recorded endpoint evidence.
+ if(!replaying||replayKnowledge.omniscient)for(const a of lasers){
+  if(!presentActor(state,a,replaying&&replayKnowledge.omniscient,null))continue;
+  const mode=visibleLaserMode(a,opticView);if(!mode)continue;
+  const clearance=weaponClearance({x:a.p.x,z:a.p.y,heading:a.heading,weaponYaw:a.weaponYaw,weapon:a.weapon,weaponConfiguration:a.weaponConfiguration,equipment:a.equipment,aim:a.aim,velocity:a.velocity,recoil:a.recoil,posture:a.posture,shoulderOffset:a.aimSideOffset??0},state.doors,state.coverState,world.walls);
+  const trace=laserGameTrace(clearance.muzzle,mode,cached.blockers);
+  if(!replaying&&!liveVisibility(state,trace.end))continue;
+  const tint=LASER_GAME_TINT[mode];draw.save();draw.strokeStyle=tint;draw.fillStyle=tint;draw.globalAlpha=.24;draw.lineWidth=1.3;draw.beginPath();draw.moveTo(trace.start.x,trace.start.y);draw.lineTo(trace.end.x,trace.end.y);draw.stroke();draw.globalAlpha=.86;draw.beginPath();draw.arc(trace.end.x,trace.end.y,1.8,0,Math.PI*2);draw.fill();draw.restore();
+ }
  // Personal footage has no unrecorded world-item disclosure channel.
  if(!(replaying&&replayKnowledge.observerId))for(const a of drops){
   const item=a.droppedFlashlight!;

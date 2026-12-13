@@ -10,7 +10,7 @@ import {equipmentGameplaySummary} from '../../equipment-gameplay-role.ts';
 import {confirmFieldworkAction} from '../fieldwork-controls.ts';
 import {createAttachmentChoice} from './attachment-choice.ts';
 import {uiNode as node} from '../dom-elements.ts';
-export const ATTACHMENT_GROUP_LABELS:Record<WeaponAttachmentSlot,string>={opticMount:'Mount',optic:'Sight',muzzle:'Muzzle',foregrip:'Fore-end',stock:'Stock',light:'Light',sling:'Sling'};
+export const ATTACHMENT_GROUP_LABELS:Record<WeaponAttachmentSlot,string>={opticMount:'Mount',optic:'Sight',muzzle:'Muzzle',foregrip:'Fore-end',stock:'Stock',light:'Light',laser:'Laser',sling:'Sling'};
 export function projectAttachmentChoices(c:CampaignState,p:CampaignOperator,slot:WeaponAttachmentSlot){
  if(!hasIssuedPrimary(p.loadout))return [];
  const original=p.weaponConfiguration;

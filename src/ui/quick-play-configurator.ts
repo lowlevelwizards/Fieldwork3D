@@ -86,6 +86,7 @@ export function createQuickPlayConfigurator(options:{
  onEquipGear?:(id:string,slot:LoadoutSlot,itemId:string)=>boolean;
  onEquipShield?:(id:string,model:ShieldModel|null)=>boolean;
  onEquipNightVision?:(id:string,model:NightVisionModel|null)=>boolean;
+ onEquipLaser?:(id:string,partId:string)=>boolean;
  onEquipLight?:(id:string,partId:string)=>boolean;
  onEquipWeaponPreset?:(id:string,presetId:string)=>boolean;
  onCopyCarryLayout?:(sourceId:string,targetId:string)=>boolean;
@@ -260,6 +261,10 @@ export function createQuickPlayConfigurator(options:{
    [['light-none','None'],['light-compact','Compact flashlight']],
    value=>configureRosterWeapon(roster,selected.id,'light',value)!==roster,
    value=>options.onEquipLight?.(selected.id,value)??false);
+  if(options.onEquipLaser)choice('LASER DEVICE',selected.weaponConfiguration.slots.laser??'laser-none',
+   [['laser-none','None'],['laser-red','Red'],['laser-green','Green'],['laser-ir','Infrared (NVG only)']],
+   value=>configureRosterWeapon(roster,selected.id,'laser',value)!==roster,
+   value=>options.onEquipLaser?.(selected.id,value)??false);
   if(options.onEquipGear)choice('PORTABLE LIGHT',selected.loadout.slots.utility==='utility-ir'?'ir':selected.loadout.slots.utility==='utility-light'?'on':'off',
    [['off','None'],['on','Portable flashlight (utility)'],['ir','IR illuminator (NVG only)']],
    value=>equipRosterGear(roster,selected.id,'utility',value==='ir'?'utility-ir':value==='on'?'utility-light':'utility-none',options.carryMode)!==roster,

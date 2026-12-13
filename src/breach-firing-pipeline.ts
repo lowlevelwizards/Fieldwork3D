@@ -10,6 +10,7 @@ import {metalImpactNormal} from './breach-impact-surface.ts';
 import {safetyBodyFor,collectFriendlySafetyBodies} from './breach-friendly-safety-volume.ts';
 import {advanceInterruptedSecondarySwitch,requestSecondarySwitch,advanceSecondarySwitch} from './secondary-switching.ts';
 import {GLOCK_9MM_WEAPON,GLOCK_9MM_BALLISTICS} from './secondary-ballistics.ts';
+import {gameLaserAcquisitionScale} from './equipment-laser-device.ts';
 import {handheldLightHeld,handheldSidearmReloadScale} from './equipment-weapon-light-operations.ts';
 import {beginTimedSecondaryReload,advanceTimedSecondaryReload} from './secondary-timed-reload.ts';
 import {commitSecondaryReloadStep} from './secondary-reload-commit.ts';
@@ -909,7 +910,7 @@ function fire(s:Session,a:TeamActor,dt:number){
   const acquisition=acquisitionSeconds({
     base:weapon.acquisition,moving,
     skillFactor:acquisitionSkillFactor(a.skills.handling),
-    enemy:a.side==='red',range,attachmentFactor:sightAcquisitionScale(mods,range),
+    enemy:a.side==='red',range,attachmentFactor:sightAcquisitionScale(mods,range)*gameLaserAcquisitionScale(a,sidearm),
     cautious:a.personality==='cautious'
   });
   const urgency=fireUrgency({confirmed:true,suspicious:false});

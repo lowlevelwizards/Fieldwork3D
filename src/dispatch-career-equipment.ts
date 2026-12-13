@@ -23,8 +23,8 @@ export const CAREER_EQUIPMENT_LADDER:readonly UnlockRow[]=[
  {at:7,equipment:['primary-smg','tactical-flash','utility-wedge'],weapons:['hk-mp5a2','hk-mp5a3'],attachments:['optic-reflex','optic-hk-claw','sling-single-point'],field:['flashbang','wedge']},
  {at:9,weapons:['hk-mp5k','hk-mp5k-pdw','r870-police-extended','r870-tactical-magpul'],attachments:['foregrip-handstop','foregrip-vertical','stock-compact'],sidearms:['glock-g19-gen5-mos']},
  {at:12,equipment:['primary-carbine','armor-carrier','backpack-panel','backpack-assault','utility-breach','tactical-smoke'],weapons:['ar-m4a1','g36-c-classic'],attachments:['muzzle-hider','muzzle-brake'],field:['smoke','door-charge'],shield:true},
- {at:15,equipment:['primary-rifle','utility-camera'],weapons:['ar-m16a4','g36-k-dual','ar-mk18','hk-mp5sd3'],attachments:['optic-magnified','stock-extended','muzzle-suppressor']},
- {at:20,equipment:['utility-nvg','utility-ir'],nvg:['monocular','dual-tube'],field:['chem-light']},
+ {at:15,equipment:['primary-rifle','utility-camera'],weapons:['ar-m16a4','g36-k-dual','ar-mk18','hk-mp5sd3'],attachments:['optic-magnified','stock-extended','muzzle-suppressor','laser-red','laser-green']},
+ {at:20,equipment:['utility-nvg','utility-ir'],nvg:['monocular','dual-tube'],field:['chem-light'],attachments:['laser-ir']},
  {at:25,weapons:['g36-ka4','g36-service','hk-mp5sd2','r870-mcs-cqb']}
 ];
 export function careerUnlockThreshold(kind:CareerEquipmentKind,id:string,slot?:EquipmentSlot):number|null{

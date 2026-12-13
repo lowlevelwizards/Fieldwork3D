@@ -75,6 +75,7 @@ const FOOTPRINTS:Readonly<Record<string,Footprint>>={
  'light-compact':{slot:'light',role:'light',standard:'picatinny',
   faces:['left','right'],contactOffsets:[-1.40],clampHalfX:1.125,
   requireBaseWithinRail:false,baseHalfX:2.65,bodyHalfX:2.68},
+ ...Object.fromEntries(['laser-red','laser-green','laser-ir'].map(id=>[id,{slot:'laser',role:'light',standard:'picatinny',faces:['left','right'],contactOffsets:[0],clampHalfX:.5,requireBaseWithinRail:true,baseHalfX:1.4,bodyHalfX:1.4} as Footprint])),
  'optic-hk-claw':{slot:'opticMount',role:'opticMount',standard:'hk-claw',
   faces:['left','right'],contactOffsets:[],clampHalfX:0,
   requireBaseWithinRail:false,baseHalfX:0,bodyHalfX:0},
@@ -134,7 +135,7 @@ function option(profile:Footprint,id:string,
 
 const NONE=new Set([
  'optic-irons','optic-g36-integrated','optic-g36-single','optic-mount-none',
- 'foregrip-none','light-none'
+ 'foregrip-none','light-none','laser-none'
 ]);
 
 /** Return all supportable placements; never equip an attachment.
@@ -305,9 +306,9 @@ export function previewPhysicalMountBuild(config:WeaponConfiguration):
  PhysicalMountBuildPlan{
  const placements:PhysicalAttachmentPlacement[]=[];
  const unresolved:PhysicalAttachmentFit[]=[];
- for(const slot of ['opticMount','optic','foregrip','light'] as const){
+ for(const slot of ['opticMount','optic','foregrip','light','laser'] as const){
   const id=config.slots[slot];
-  if(NONE.has(id))continue;
+  if(!id||NONE.has(id))continue;
   const fit=physicalAttachmentFitOptions(config,id,placements);
   if(fit.feasible&&fit.options[0])placements.push(fit.options[0]);
   else unresolved.push(fit);

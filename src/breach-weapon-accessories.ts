@@ -156,6 +156,12 @@ export function buildWeaponAccessories(raw:WeaponConfiguration,
   }else accessoryBox(g,'weapon-accessory-light-rail-bracket',
    lx-1.40,ly+.96,lz,2.25,.80,2.05,metal);
  }
+ const laser=mountedAccessorySeat(raw,'laser');
+ if(laser){
+  accessoryBox(g,'weapon-accessory-laser-body',laser.x,laser.y,laser.z,2.8,1.6,1.6,polymer);
+  accessoryBox(g,'weapon-accessory-laser-cap',laser.x+1.36,laser.y,laser.z,.22,.8,.8,metal);
+  accessoryBox(g,'weapon-accessory-laser-mount',laser.x,laser.y,(laser.z+laser.placement.z)/2,1.2,.8,Math.abs(laser.z-laser.placement.z)+.4,metal);
+ }
  const slingKind=readSlingKind(parts.sling.id);
  if(slingKind!=='none'){
   const seats=retentionSocketsForConfiguration(raw,steel,dark);

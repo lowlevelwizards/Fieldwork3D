@@ -4,6 +4,7 @@ import type {Session,Posture} from './breach-game.ts';
 import {edit} from './breach-plan-authoring.ts';
 import {party,team,canEdit} from './breach-session-selectors.ts';
 import {weaponLightEditable} from './equipment-weapon-light-operations.ts';
+import {laserEditable} from './equipment-laser-device.ts';
 import {nvgEditable} from './equipment-night-vision.ts';
 
 const clamp=(x:number,a:number,b:number)=>Math.max(a,Math.min(b,x));
@@ -59,6 +60,12 @@ export function toggleNvg(s:Session,id:string):boolean{
  return true;
 }
 
+export function toggleLaser(s:Session,id:string):boolean{
+ const a=party(s,id);
+ if(!a||!laserEditable(a,s.phase))return false;
+ a.laserOn=!a.laserOn;
+ return true;
+}
 export function toggleWeaponLight(s:Session,id:string):boolean{
  const a=party(s,id);
  if(!a||!weaponLightEditable(a,s.phase))return false;
