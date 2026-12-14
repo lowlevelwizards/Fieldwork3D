@@ -18,7 +18,10 @@ test('CP1 tactical issue has only a pistol and cannot create a grounded long gun
  assert.equal(beginReload(s,a),false);assert.equal(planSwitchWeaponAt(s,a.id,'primary'),false);
  const count=s.droppedFirearms.length;
  assert.equal(prepareGroundedPrimary(s,a,1),true);assert.equal(s.droppedFirearms.length,count);
- assert.equal(prepareHandsFree(a,.1,s),true);assert.equal(a.retentionHolstering,true);
+ assert.equal(prepareHandsFree(a,.1,s),false);assert.equal(a.retentionHolstering,true);
+ for(let i=0;i<60&&a.secondarySwitch.fraction>0;i++)prepareHandsFree(a,1/60,s);
+ assert.equal(a.secondarySwitch.active,'holstered');
+ assert.equal(prepareHandsFree(a,.1,s),true);
  assert.equal(s.droppedFirearms.length,count);
  assert.equal(carriedEquipmentSummary(a.equipment,undefined,{magazine:12,reserve:36,spareMagazines:[]}).primaryRounds,0);
 });
