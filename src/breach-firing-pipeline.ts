@@ -523,7 +523,8 @@ function fire(s:Session,a:TeamActor,dt:number){
   }
   if(a.secondaryReload&&(a.plan[0]?.kind!=='reload'||
       a.plan[0].id!==a.secondaryReload.orderId))a.secondaryReload=null;
-  const armedTransport=!!a.carryingId&&a.transportArmed===true&&a.secondarySwitch?.active==='secondary'&&a.secondarySwitch.desired==='secondary'&&a.secondarySwitch.fraction>=1&&!!a.equipment?.secondary?.weapon;
+  if(!a.carryingId&&a.plan[0]?.kind==='evacuate'&&a.plan[0].transportArmed){a.aim=0;return;}
+  const armedTransport=!!a.carryingId&&[...s.operators,...s.civilians].some(p=>p.id===a.carryingId&&p.carriedById===a.id&&p.transportMode==='drag')&&a.transportArmed===true&&a.secondarySwitch?.active==='secondary'&&a.secondarySwitch.desired==='secondary'&&a.secondarySwitch.fraction>=1&&!!a.equipment?.secondary?.weapon;
   if(a.transportContact||a.carryingId&&!armedTransport){a.aim=0;a.aimSideTarget=0;return;}
   if(a.retentionHolstering){a.aim=0;return;}
   if(a.primaryPlacement&&(a.primaryPlacement.kind==='place'||a.primaryPlacement.kind==='retrieve'||((a.primaryPlacement.kind==='placed'||a.primaryPlacement.kind==='retrieved')&&a.primaryPlacement.point&&a.primaryPlacement.elapsed<.48))&&a.reload<=0){a.aim=0;return;}
