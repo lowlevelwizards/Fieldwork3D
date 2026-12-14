@@ -274,9 +274,17 @@ function contactOwnersForActor(s:Session,a:TeamActor):ContactOwners{
   throwActive,
   pushActive,woundedGuard:guardActive,doorActive});
 }
+/** Calm NPCs can use the same actual nearby support surface. No invented
+ * seating, relocation, weapon readiness, or combat contact claim. */
+export function hostileIdleSupportAllowed(a:TeamActor):boolean{
+ return a.side==='red'&&a.alert==='idle'&&!a.contacted&&!a.contact&&a.velocity<=2&&a.aim<=.16&&
+  (a.encounterReadiness==='relaxed'||a.encounterReadiness==='unaware')&&
+  (a.encounterActivity==='idle'||a.encounterActivity==='resting')&&
+  (a.appearanceSeed>>>0)%3===1;
+}
 export function contextualSupportAllowed(
  s:Session,a:TeamActor,owners:ContactOwners):boolean{
- if(a.side!=='blue'||a.health<=0||a.surrendered||
+ if((a.side!=='blue'&&!hostileIdleSupportAllowed(a))||a.health<=0||a.surrendered||
   a.traversal||a.traversalPending||a.squeeze||
   a.pace==='run'||a.reload>0||a.treatmentActive||
   a.targetId!==null||a.aim>.24||a.velocity>7||
@@ -380,7 +388,7 @@ export function advanceContextualSupportContacts(s:Session):void{
   // A genuine close aligned stack outranks decorative world bracing;
   // otherwise prefer retaining the current surface to prevent twitching.
   const currentWorld=geometry();
-  const team=chooseTeammateSupport(s,a,currentWorld,current);
+  const team=a.side==='blue'?chooseTeammateSupport(s,a,currentWorld,current):null;
   const surface=team?null:chooseEnvironmentSupport(s,a,currentWorld,current);
   const candidate=team??surface;
   const choice=candidate?selectSinglePhysicalContact(

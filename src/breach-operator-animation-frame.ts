@@ -69,7 +69,7 @@ export function sampleOperatorTurnAngles(r:OperatorRig,p:OperatorPose,
   turns.head=turn.headYaw;
  }else{
   turns.chest=approach(turns.chest,turn.chestYaw,
-    p.aiming?7.5:5.8,dt);
+    p.aiming?7.5:p.velocity>3?9:7.5,dt);
   turns.head=approach(turns.head,turn.headYaw,10.0,dt);
  }
  return turns;

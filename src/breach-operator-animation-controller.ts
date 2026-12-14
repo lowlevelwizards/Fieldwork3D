@@ -57,7 +57,7 @@ import {beginOperatorArmPose,setOperatorArmSegments,setOperatorHandPose,
  operatorHandTransform,operatorHandEuler,
  finishOperatorArmPose} from './breach-operator-upper-body-output.ts';
 import {idleLifeAt} from './breach-idle-life.ts';
-import {authoredIdleAt} from './breach-authored-idle.ts';
+import {authoredIdleAt,idleStanceShape} from './breach-authored-idle.ts';
 import {interactionExpression} from './breach-authored-interaction.ts';
 import {traumaExpression} from './breach-authored-trauma.ts';
 import {npcExpression} from './breach-authored-npc.ts';
@@ -195,7 +195,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const carrierAccent=p.authoredTransportPreview&&!p.down&&!p.surrender&&(p.loadedTransport||p.transportContact)?
     carrierExpression(p.loadedTransport,p.transportContact,physicalSpeed):undefined;
   const patientAccent=p.authoredTransportPreview&&p.down&&p.transportPatient?patientExpression(p.transportPatient):undefined;
-  const crouch=postureCrouch+(p.coverStanceDrop??0)+(transportContact?.bend??0)*7+(loaded?.crouch??0);
+  const crouch=postureCrouch+(p.coverStanceDrop??0)+(transportContact?.bend??0)*7+(loaded?.crouch??0)+groundWeight*2.6;
   frame.hip.position.y=LEG_HIP_HEIGHT-crouch;
   frame.chest.position.y=26-crouch;
   // Low traversal carries a rearward pelvis and counterbalanced thorax.
@@ -493,7 +493,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   // Fade the standing 3-unit leg-rest rise WITH the pelvis drop, rather
   // than keeping it elevated through the crouch and popping at the end.
   const mannequinLift=legRestRise(physicalSpeed,p.posture,
-    p.down,p.surrender)*(p.unarmedPreview?
+    p.down,p.surrender)*(p.unarmedPreview||groundWeight>0?
       1-clamp(p.interactionCrouch??0,0,1):1);
   const stanceHip=neutralHip+motion.pelvisY-bash.brace;
   frame.hip.position.y=Math.max(
@@ -565,6 +565,10 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     THREE.MathUtils.degToRad(clamp(aimReference.torso[2]-readyReference.torso[2],-18,0))*
     (p.handlingOverride==='ads'?1:p.handlingOverride==='point'?.5:aimLevel):0;
   frame.chest.rotation.z+=authoredAimLean-groundWeight*.72;
+  const idleShape=idleStanceShape(p.precontact,idleLife.weight,p.appearanceSeed??0);
+  frame.chest.rotation.z+=idleShape.lean;
+  frame.chest.rotation.x+=idleShape.roll;
+  frame.hip.position.y-=idleShape.compression;frame.chest.position.y-=idleShape.compression;
   if(authoredOwner&&runtimePose&&consolidated){
     const deg=THREE.MathUtils.degToRad;frame.chest.rotation.x+=deg(runtimePose.torso[0]);frame.chest.rotation.y+=deg(runtimePose.torso[1]);frame.chest.rotation.z+=deg(runtimePose.torso[2]);
   }
@@ -739,6 +743,10 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       // A bounded hinge rotation, never a chest translation off the pelvis.
       frame.chest.rotation.z-=clamp((forward-9)*.008,.035,.12)*physicalContact.weight;
     }
+    attachChestAtWaist(frame.hip,frame.chest);
+  }
+  if(p.precontact==='supported'&&physicalContact?.contact.intent==='brace'&&!p.aiming&&!p.firing&&!p.down&&!p.surrender){
+    frame.chest.rotation.z-=.13*physicalContact.weight;
     attachChestAtWaist(frame.hip,frame.chest);
   }
   const legPose=applyOperatorLegIK(workingRig,p,scratch,targets,kick,headingYaw,smooth,authoredLocomotion,traumaLegs,!!workbenchSample);
@@ -1627,6 +1635,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   // rigid weapon approaches the same floor point as the world-owned item.
   const groundPoint=p.primaryPlacement?.point;
   let groundGrips:[THREE.Vector3,THREE.Vector3]|null=null;
+  if(diagnosticsEnabled)r.root.userData.groundContactErrors=groundPoint&&groundWeight>0?[]:null;
   if(groundPoint&&groundWeight>0&&!shieldHeld&&!loaded&&!transportContact){
     const floor=frame.chest.worldToLocal(P(groundPoint.x,GROUND_PRIMARY_HEIGHT,groundPoint.y));
     const yaw=p.primaryPlacement?.heading??p.heading;
@@ -1761,6 +1770,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     if(groundGrips){
       const shoulder=shoulderFor(i);
       const solved=solveTwoBone(shoulder,groundGrips[i],10,10,P(5,-8,sign*6),ARM_LIMITS);
+      if(diagnosticsEnabled)r.root.userData.groundContactErrors?.push(solved.effector.distanceTo(groundGrips[i]));
       arm.bend.copy(solved.bendPlane);arm.outOfReach=!solved.reached;
       r.elbowSpread[i]=Math.max(0,sign*(solved.joint.z-shoulder.z));
       setOperatorArmSegments(scratch,i as 0|1,shoulder,solved.joint,solved.effector,scratch.sides[i]);

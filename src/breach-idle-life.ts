@@ -4,7 +4,7 @@
  */
 import type {EncounterActivity} from './worldgen/encounter-types.ts';
 /** Render-only nuance for armed actors; no new behavior or weapon state. */
-export type PrecontactStyle='watch'|'observe'|'relaxed'|'resting'|'uneasy';
+export type PrecontactStyle='watch'|'observe'|'relaxed'|'resting'|'uneasy'|'supported';
 export type IdleLifeState={
  speed:number;aiming?:boolean;firing?:boolean;reloading?:boolean;
  down?:boolean;surrender?:boolean;interacting?:boolean;
@@ -17,7 +17,7 @@ export type IdleLifeState={
  */
 export function armedPrecontactStyle(input:{
  side:'blue'|'red';activity?:EncounterActivity;
- alert:string;velocity:number;aim:number;health:number;appearanceSeed?:number;
+ alert:string;velocity:number;aim:number;health:number;appearanceSeed?:number;supported?:boolean;
  surrendered?:boolean;reloading?:boolean;interacting?:boolean;
 }):PrecontactStyle|undefined{
  if(input.side!=='red'||input.alert!=='idle'||
@@ -25,7 +25,8 @@ export function armedPrecontactStyle(input:{
     input.aim>.16||input.reloading||input.interacting)return undefined;
  if(input.activity==='watching'||input.activity==='patrolling')return 'watch';
  if(input.activity==='inspecting'||input.activity==='working')return 'observe';
- if(input.activity==='idle'){
+ if(input.activity==='idle'||input.activity==='resting'&&input.supported){
+  if(input.supported)return 'supported';
   if(input.appearanceSeed===undefined)return 'relaxed';
   const variant=(input.appearanceSeed>>>0)%3;
   return variant===0?'relaxed':variant===1?'resting':'uneasy';
@@ -48,7 +49,7 @@ export function idleLifeAt(seconds:number,seed:number,state:IdleLifeState){
  // No hand work, weapon holster, sit-down or autonomous look orders.
  const mode=state.precontact;
  const glanceScale=mode==='watch'?.42:mode==='observe'?.65:
-   mode==='uneasy'?1.85:mode==='resting'?.7:mode==='relaxed'?1.65:1;
+   mode==='uneasy'?1.85:mode==='resting'||mode==='supported'?.7:mode==='relaxed'?1.65:1;
  const swayScale=mode==='watch'?.48:mode==='resting'?1.6:mode==='uneasy'?.7:mode==='relaxed'?1.3:1;
  return {
   breathe:Math.sin(t*1.5+phase)*.092*quiet,

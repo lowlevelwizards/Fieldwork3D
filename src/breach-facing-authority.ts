@@ -37,7 +37,8 @@ export function facingOwner(a:TeamActor):FacingOwner|null{
 export function physicalFacingBusy(a:TeamActor):boolean{
  const n=a.plan?.[0];
  return !!(a.squeeze||a.traversal||a.traversalPending||a.transportContact||a.treatmentActive||
-  a.primaryPlacement||a.physicalContact?.releasedAt===null||a.carryingId&&!a.transportArmed||
+  a.primaryPlacement&&(a.primaryPlacement.kind==='place'||a.primaryPlacement.kind==='retrieve'||a.primaryPlacement.elapsed<.48)||
+   a.physicalContact?.releasedAt===null&&a.physicalContact.intent!=='brace'&&a.physicalContact.intent!=='teammate'||a.carryingId&&!a.transportArmed||
   n&&interruptsWatch(n,a.pace)&&a.pace!=='run'&&n.moveMode!=='sprint');
 }
 /** Only this function commits a simulated body turn; the caller owns goal selection. */

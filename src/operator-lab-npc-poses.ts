@@ -56,6 +56,7 @@ export const NPC_LAB_POSES:readonly NpcLabPose[]=[
  {id:'host-relaxed',label:'IDLE / RELAXED',group:'HOSTILE · ENCOUNTER',description:'Relaxed standing, loose shoulders'},
  {id:'host-resting',label:'IDLE / RESTING',group:'HOSTILE · ENCOUNTER',description:'Quiet standing rest, lowered head'},
  {id:'host-uneasy',label:'IDLE / UNEASY',group:'HOSTILE · ENCOUNTER',description:'Nervous standing glances and tighter posture'},
+ {id:'host-supported',label:'IDLE / SUPPORTED',group:'HOSTILE · ENCOUNTER',description:'Planted support hand at a calibrated nearby surface'},
  {id:'host-heard',label:'HEARD / INVESTIGATE',group:'HOSTILE · ENCOUNTER',description:'Acoustic head turn from personal evidence'},
  {id:'host-suspicious',label:'SUSPICIOUS / LOOK',group:'HOSTILE · ENCOUNTER',description:'Existing suspicion state and hearing'},
  {id:'host-aim',label:'FIRST CONTACT / AIM',group:'HOSTILE · ENCOUNTER',description:'Weapon handling owns the contact pose'},
@@ -198,8 +199,9 @@ export function sampleNpcHostile(id:string,clock:number):NpcHostileSample{
   down,surrender:surrendered,aiming:aim>.2,firing,
   turning:0,deterministic:true,aimBlend:aim,
   recoil:firing?.45:0,poseDiagnostics:false,
-  precontact:id==='host-relaxed'?'relaxed':id==='host-resting'?'resting':id==='host-uneasy'?'uneasy':id==='host-idle'?'watch':undefined,
-  authoredIdlePreview:id==='host-relaxed'||id==='host-resting'||id==='host-uneasy',
+  precontact:id==='host-relaxed'?'relaxed':id==='host-resting'?'resting':id==='host-uneasy'?'uneasy':id==='host-supported'?'supported':id==='host-idle'?'watch':undefined,
+  authoredIdlePreview:id==='host-relaxed'||id==='host-resting'||id==='host-uneasy'||id==='host-supported',
+  physicalContact:id==='host-supported'?{intent:'brace',limb:'support-hand',anchor:{target:'surface',id:'lab-support',point:{x:9,y:20,z:-12},normal:{x:0,y:0,z:1}},startedAt:0,releasedAt:null}:undefined,
   downProgress:down||surrendered?
    Math.min(1,Math.max(0,(now-.8)/.55)):0
  };

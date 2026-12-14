@@ -3130,6 +3130,7 @@ export class TacticalScene3D{
         side:actor.side,
         activity:actor.encounterActivity??encounterSpec?.activity,
         alert:actor.alert,velocity:actor.velocity,aim:presentationAim,appearanceSeed:actor.appearanceSeed,
+        supported:physicalContact?.intent==='brace'&&physicalContact.releasedAt===null,
         health:actor.health,surrendered:actor.surrendered,
         reloading:actor.reload>0,interacting:!!actor.treatmentActive||
           !!actor.traversal||!!actor.transportContact||!!actor.carryingId||

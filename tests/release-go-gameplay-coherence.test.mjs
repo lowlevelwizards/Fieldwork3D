@@ -79,3 +79,21 @@ test('temporary pistol holster restores only the prior drawn hand after the orde
  for(let i=0;i<60;i++){beginRetentionTick(a,1/60);restoreTemporarySidearm(a,1/60);}
  assert.equal(a.secondarySwitch.active,'secondary');
 });
+
+import {idleStanceShape} from '../src/breach-authored-idle.ts';
+import {hostileIdleSupportAllowed} from '../src/breach-contextual-support-contact.ts';
+import {physicalFacingBusy} from '../src/breach-facing-authority.ts';
+test('supported idle requires a real contact and is distinct from relaxed standing',()=>{
+ const a={side:'red',alert:'idle',health:4,velocity:0,aim:0,appearanceSeed:1,encounterReadiness:'relaxed',encounterActivity:'idle'};
+ assert.equal(hostileIdleSupportAllowed(a),true);assert.equal(hostileIdleSupportAllowed({...a,alert:'engaging'}),false);
+ assert.equal(armedPrecontactStyle({...a,activity:'idle',supported:true}),'supported');
+ assert.notDeepEqual(idleStanceShape('resting',1,1),idleStanceShape('uneasy',1,1));
+ assert.equal(idleStanceShape('resting',0,1).compression,0);
+ assert.equal(sampleNpcHostile('host-supported',2).pose.physicalContact.anchor.id,'lab-support');
+});
+test('completed floor poses and incidental bracing cannot retain facing ownership',()=>{
+ const a={plan:[],pace:'walk',primaryPlacement:{kind:'retrieved',elapsed:.5},physicalContact:{intent:'brace',releasedAt:null}};
+ assert.equal(physicalFacingBusy(a),false);
+ assert.equal(physicalFacingBusy({...a,primaryPlacement:{kind:'retrieve',elapsed:.4}}),true);
+ assert.equal(physicalFacingBusy({...a,physicalContact:{intent:'door',releasedAt:null}}),true);
+});
