@@ -14,8 +14,8 @@ const evidence={version:1,civilians:0,civilianInjured:0,civilianDown:0,civilianP
 test('F1 prospective prices keep entry equipment affordable and ownership atomic',()=>{
  let c=newDispatchPatrolCareer(812,false);assert.equal(c.funds,150);
  c={...c,funds:3000,dispatchAuthorizations:{...c.dispatchAuthorizations,earned:CAPABILITIES.map(x=>x.id)}};
- assert.deepEqual(['shotgun','smg','carbine','rifle'].map(w=>campaignWeaponPrice(c,w)),[300,390,520,650]);
- assert.equal(campaignRecruitCost(c),550);
+ assert.deepEqual(['shotgun','smg','carbine','rifle'].map(w=>campaignWeaponPrice(c,w)),[240,320,460,650]);
+ assert.equal(campaignRecruitCost(c),420);
  const g=gearOfferings(c).find(x=>x.id==='armor-soft');assert.equal(g.price,180);
  const b=buyCampaignGearStock(c,g.id);
  assert.equal(c.funds-b.funds,g.price);assert.equal(b.equipmentEconomy.stock[g.id],(c.equipmentEconomy.stock[g.id]??0)+1);

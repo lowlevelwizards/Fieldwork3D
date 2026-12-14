@@ -99,7 +99,7 @@ function audit(seed,style){
   const report=next.history.at(-1),money=report.dispatchFunding.net;
   assert.equal(next.funds-active.funds,money,label+' funding');
   assert.ok(money>=q.minimum&&money<=q.maximum,label+' funding quote');
-  assert.ok(next.dispatchAuthorizations.earned.length-c.dispatchAuthorizations.earned.length<=1,label+' authorization');
+  assert.ok(next.dispatchAuthorizations.earned.length-c.dispatchAuthorizations.earned.length<=2,label+' authorization');
   if(serious)assert.equal(report.dispatchFunding.conductSupport,0,label+' serious harm support');
   for(const old of c.contracts)if(old.dispatchCase){
    const retained=next.contracts.find(n=>n.id===old.id);

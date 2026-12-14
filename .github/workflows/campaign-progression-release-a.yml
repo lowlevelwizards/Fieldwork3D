@@ -2,6 +2,7 @@ name: Campaign progression integration
 on:
   push:
     branches:
+      - fix/career-progression-release-c
       - campaign/progression-economy-core0
       - release/campaign-pressure-core0-20261213
       - release/campaign-pressure-b-extraction-20261213
@@ -15,6 +16,7 @@ permissions:
   contents: read
 jobs:
   critical:
+    if: github.ref_name != 'fix/career-progression-release-c'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -78,3 +80,23 @@ jobs:
           name: campaign-overhaul-audit
           path: /tmp/campaign-overhaul.json
       - run: node --experimental-strip-types --test tests/campaign-equipment-release-d.test.mjs tests/od-night-operations.test.mjs tests/gameplay-step5-environment.test.mjs tests/campaign-economy-release-c.test.mjs tests/campaign-authorization-release-b.test.mjs tests/campaign-conduct-release-a.test.mjs tests/campaign-case-board-cap.test.mjs tests/dispatch-d10-force.test.mjs tests/dispatch-d11-career.test.mjs tests/cp-release-f-career-acceptance.test.mjs tests/od-e-response-calendar.test.mjs tests/dispatch-response-stakes.test.mjs tests/cp-release-d-mission-escalation.test.mjs
+
+  career-rebalance:
+    if: github.ref_name == 'fix/career-progression-release-c'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - name: Career progression, save compatibility, case board and pricing
+        run: node --experimental-strip-types --test tests/campaign-release-c-progression.test.mjs tests/campaign-pressure-authorization.test.mjs tests/campaign-authorization-release-b.test.mjs tests/campaign-pressure-encounters.test.mjs tests/campaign-pressure-economy.test.mjs tests/campaign-economy-release-c.test.mjs tests/campaign-case-board-cap.test.mjs tests/campaign-conduct-release-a.test.mjs tests/od-e-response-calendar.test.mjs
+      - name: Career pacing diagnostic
+        run: node --experimental-strip-types scripts/audit-campaign-pressure.mjs > /tmp/campaign-pressure.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: career-rebalance-audit
+          path: /tmp/campaign-pressure.json

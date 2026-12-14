@@ -38,13 +38,12 @@ export const CAPABILITIES=[
  cap('ir-laser','Infrared aiming devices','Optional NVG-only game aiming cue.',g('attachment','laser-ir'),65)
 ];
 export const BASELINE_EXTRA=new Set([...g('equipment','belt-light','legs-light','hands-gloves','feet-light','utility-radio','top-uniform','feet-boots','feet-hiking-boots','head-bump','backpack-hydration','feet-leather','belt-none'),...g('secondary-model','glock-g26','glock-g19x','glock-g19-gen5-mos')]);
-export const AUTHORIZATION_COST=20;
-/** Pressure A0: scheduling order is separate from canonical storage order.
- * Keep the registry order stable: existing version-one saves and receipts
- * validate against it. Major capabilities move earlier; specialist tail
- * remains long. All costs, conduct gates and one-per-settlement semantics stay.
- */
-export const AUTHORIZATION_PRIORITY:readonly string[]=["trauma","shotgun","team-3","weapon-light","helmet","load-carriage","smg","door-control","team-4","plate","flash","carbine","reflex","handling","rifle","shield","night","team-6","camera","entry-tools","cutters","smoke","specialist-entry","charge","magnification","sound","ir","markers","team-8","dual-night","visible-laser","ir-laser"];
+/** Stable cost groups: new receipts remain verifiable even if roadmap order changes. */
+export const AUTHORIZATION_COST=12;
+const EARLY_CAPABILITIES=new Set(['trauma','shotgun','team-3','weapon-light','helmet','smg','load-carriage','team-4','carbine']);
+const INTERMEDIATE_CAPABILITIES=new Set(['door-control','plate','flash','reflex','handling','rifle','shield','night','team-6','camera','entry-tools','cutters','smoke']);
+export function authorizationCost(id:string){return EARLY_CAPABILITIES.has(id)?12:INTERMEDIATE_CAPABILITIES.has(id)?16:20;}
+export const AUTHORIZATION_PRIORITY:readonly string[]=["trauma","shotgun","team-3","weapon-light","helmet","smg","load-carriage","team-4","carbine","door-control","plate","flash","reflex","handling","rifle","shield","night","team-6","camera","entry-tools","cutters","smoke","specialist-entry","charge","magnification","sound","ir","markers","team-8","dual-night","visible-laser","ir-laser"];
 const AUTHORIZATION_PREREQUISITES:Readonly<Record<string,readonly string[]>>={
  'team-4':['team-3'],'team-6':['team-4'],'team-8':['team-6'],
  'smg':['shotgun'],'carbine':['smg'],'rifle':['carbine'],
@@ -57,7 +56,11 @@ function nextAuthorization(a:AuthorizationState){
 }
 
 export type AuthorizationState=Readonly<{version:1;earned:readonly string[];credit:number;legacySuccessful:number}>;
-export type AuthorizationReceipt=Readonly<{version:1;earned:string|null;creditBefore:number;creditAfter:number;change:number}>;
+type AuthorizationReceiptFields=Readonly<{earned:string|null;creditBefore:number;creditAfter:number;change:number}>;
+export type AuthorizationReceipt=AuthorizationReceiptFields&({version:1}|{version:2;additionalEarned:string|null});
+export function authorizationReceiptIds(a:AuthorizationReceipt|undefined):string[]{
+ return a?.earned?[a.earned,...(a.version===2&&a.additionalEarned?[a.additionalEarned]:[])]:[];
+}
 const whole=(n:unknown,max:number):n is number=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=0&&n<=max;
 export function validAuthorizationState(v:unknown):v is AuthorizationState{
  if(!v||typeof v!=='object')return false;const a=v as AuthorizationState;
@@ -65,7 +68,14 @@ export function validAuthorizationState(v:unknown):v is AuthorizationState{
 }
 export function validAuthorizationReceipt(v:unknown):v is AuthorizationReceipt{
  if(!v||typeof v!=='object')return false;const a=v as AuthorizationReceipt;
- return Object.keys(a).length===5&&a.version===1&&(a.earned===null||CAPABILITIES.some(c=>c.id===a.earned))&&whole(a.creditBefore,40)&&whole(a.creditAfter,40)&&Number.isInteger(a.change)&&a.change>=-12&&a.change<=12&&a.creditAfter===Math.min(40,Math.max(0,a.creditBefore+a.change))-(a.earned?20:0);
+ if(!whole(a.creditBefore,40)||!whole(a.creditAfter,40)||!Number.isInteger(a.change)||a.change< -12||a.change>12)return false;
+ const known=(id:unknown)=>typeof id==='string'&&CAPABILITIES.some(c=>c.id===id);
+ if(a.earned!==null&&!known(a.earned))return false;
+ const credit=Math.min(40,Math.max(0,a.creditBefore+a.change));
+ if(a.version===1)return Object.keys(a).length===5&&a.creditAfter===credit-(a.earned?20:0);
+ if(a.version!==2||Object.keys(a).length!==6||a.additionalEarned!==null&&(!a.earned||!known(a.additionalEarned)||a.earned===a.additionalEarned))return false;
+ if((a.earned||a.additionalEarned)&&a.change<=0)return false;
+ return a.creditAfter===credit-authorizationReceiptIds(a).reduce((sum,id)=>sum+authorizationCost(id),0);
 }
 export const initialAuthorizations=(legacySuccessful=0):AuthorizationState=>({version:1,earned:[],credit:0,legacySuccessful});
 /** Preserve previously authorized complete capability families, not just individual IDs. */
@@ -84,13 +94,20 @@ export function careerStandingDelta(conduct:ConductReceipt|null){
  return conduct.requestedDelta>0?Math.ceil(conduct.requestedDelta/2):conduct.requestedDelta;
 }
 export function advanceAuthorizations(a:AuthorizationState,conduct:ConductReceipt|null,department:{standing:number},calendarPenalty=0){
- const next=nextAuthorization(a);
- const change=conduct?conduct.seriousHarm?-12:Math.round((conduct.score-55)/4)-Math.max(0,calendarPenalty):0;
+ const change=conduct?conduct.seriousHarm?-12:Math.round((conduct.score-55)/4)+(conduct.score>=85?2:conduct.score>=70?1:0)-Math.min(2,Math.max(0,Math.ceil(calendarPenalty/2))):0;
  const boundedChange=Math.max(-12,Math.min(12,change));
  let credit=Math.min(40,Math.max(0,a.credit+boundedChange));
- const earned=next&&conduct&&!conduct.seriousHarm&&boundedChange>0&&department.standing>=next.standing&&credit>=20?next.id:null;
- if(earned)credit-=20;
- return {state:{...a,earned:earned?CAPABILITIES.filter(c=>c.id===earned||a.earned.includes(c.id)).map(c=>c.id):a.earned,credit},receipt:{version:1 as const,earned,creditBefore:a.credit,creditAfter:credit,change:boundedChange}};
+ const newIds:string[]=[];
+ const resolution=conduct?.factors.find(f=>f.id==='resolution')?.score;
+ const eligible=!!conduct&&!conduct.seriousHarm&&boundedChange>0&&(resolution==null||resolution>25);
+ const limit=eligible&&conduct!.score>=90&&a.earned.length<12?2:1;
+ for(let i=0;eligible&&i<limit;i++){
+  const next=nextAuthorization({...a,earned:[...a.earned,...newIds]});
+  if(!next||department.standing<next.standing||credit<authorizationCost(next.id))break;
+  credit-=authorizationCost(next.id);newIds.push(next.id);
+ }
+ const receipt:AuthorizationReceipt={version:2,earned:newIds[0]??null,additionalEarned:newIds[1]??null,creditBefore:a.credit,creditAfter:credit,change:boundedChange};
+ return {state:{...a,earned:newIds.length?CAPABILITIES.filter(c=>a.earned.includes(c.id)||newIds.includes(c.id)).map(c=>c.id):a.earned,credit},receipt};
 }
 export function careerTrustLabel(a:AuthorizationState,standing:number){
  if(standing<35)return 'Under review';
@@ -98,4 +115,4 @@ export function careerTrustLabel(a:AuthorizationState,standing:number){
  const tier=p>=28?'Distinguished':p>=22?'Highly regarded':p>=15?'Trusted':p>=9?'Established':p>=3?'Developing':'Provisional';
  return standing<50&&p>=3?'Developing':tier;
 }
-export function projectAuthorizations(a:AuthorizationState,standing:number){return {next:nextAuthorization(a)??null,credit:a.credit,cost:20,tier:careerTrustLabel(a,standing),earned:CAPABILITIES.filter(c=>a.earned.includes(c.id))};}
+export function projectAuthorizations(a:AuthorizationState,standing:number){const next=nextAuthorization(a)??null;return {next,credit:a.credit,cost:next?authorizationCost(next.id):AUTHORIZATION_COST,tier:careerTrustLabel(a,standing),earned:CAPABILITIES.filter(c=>a.earned.includes(c.id))};}

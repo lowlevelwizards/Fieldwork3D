@@ -1,5 +1,5 @@
 import {projectOperationCloseout} from '../../campaign-operation-summary.ts';
-import {CAPABILITIES} from '../../dispatch-career-authorizations.ts';
+import {CAPABILITIES,authorizationReceiptIds} from '../../dispatch-career-authorizations.ts';
 import {responseIsQueued} from '../../dispatch-response-calendar.ts';
 import {readinessLabel} from '../../campaign-personnel-readiness.ts';
 /** CE8: read-only career return summary; never settle or award a result. */
@@ -42,5 +42,6 @@ export function projectCareerReturn(c:CampaignState){
   calendarEvents:(c.responseCalendar??[]).filter(e=>e.day===report.day+1&&e.kind==='missed'),
   funding:report.dispatchCareer?.operatingSupport??null,financialReceipt:report.dispatchFunding??null,
   newCapability:CAPABILITIES.find(x=>x.id===report.dispatchAuthorization?.earned)??null,
+  newCapabilities:authorizationReceiptIds(report.dispatchAuthorization).map(id=>CAPABILITIES.find(x=>x.id===id)!),
   ...(c.dispatchCareerProfile?{progression:dispatchCareerProgress(c),deliveredGrants:report.dispatchGrants??null,newMilestones:DISPATCH_CAREER_MILESTONES.filter(m=>report.dispatchProgression?.milestones.includes(m.id))}:{})};
 }

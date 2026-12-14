@@ -155,13 +155,22 @@ export function reconcileDispatchCaseBoard(c:CampaignState):CampaignState{
  const ordinary=candidates.filter(k=>responseTiming(k)!=='immediate');
  const selected=new Set<string>();
  if(emergencies.length)selected.add(emergencies[0].id);
- const choose=(k:Contract|undefined)=>{if(k)selected.add(k.id);};
+ // Previously assigned ordinary calls are retained before assigning new leads.
+ const carried=ordinary.filter(k=>!responseIsQueued(k)&&(k.offeredDay??0)<day).sort(order);
+ const dayRoll=((Math.imul(c.seed^day,0x45d9f3b)>>>0)%10);
+ const variedAvailable=ordinary.some(k=>(k.dispatchCase?.careerBand??0)>0&&!k.recoveryOperatorId);
+ const capacity=c.dispatchAuthorizations&&day>1?Math.min(3,Math.max(carried.length,variedAvailable&&c.dispatchDepartment!.standing>=35?2:1,dayRoll<2?1:dayRoll<7?2:3)):3;
+ const ordinaryCount=()=>selected.size-Number(emergencies.length>0);
+ const choose=(k:Contract|undefined)=>{if(k&&ordinaryCount()<capacity)selected.add(k.id);};
+ if(c.dispatchAuthorizations)for(const k of carried)choose(k);
  choose(ordinary.filter(k=>!!k.recoveryOperatorId).sort(order)[0]);
  choose(ordinary.filter(k=>k.dispatchCase?.careerBand===0&&responseTiming(k)==='planned'&&due(k)>day&&!k.recoveryOperatorId).sort(order)[0]);
- // Existing assigned windows are honored. New leads fill a variable daily capacity.
- const carried=ordinary.filter(k=>!responseIsQueued(k)&&(k.offeredDay??0)<day).length;
- const dayRoll=((Math.imul(c.seed^day,0x45d9f3b)>>>0)%10);
- const capacity=c.dispatchAuthorizations&&day>1?Math.min(3,Math.max(carried,dayRoll<2?1:dayRoll<7?2:3)):3;
+ // Protect routine availability without filling every free slot with routine work.
+ // Assign a different band whenever the board has capacity; never pause a carried window.
+ if(c.dispatchAuthorizations&&capacity>=2&&!ordinary.some(k=>selected.has(k.id)&&(k.dispatchCase?.careerBand??0)>0&&!k.recoveryOperatorId)){
+  const varied=ordinary.filter(k=>(k.dispatchCase?.careerBand??0)>0&&!k.recoveryOperatorId).sort(order);
+  choose(varied[0]);
+ }
  const ranked=ordinary.slice().sort((a,b)=>Number(!!b.recoveryOperatorId)-Number(!!a.recoveryOperatorId)||Number(responseIsQueued(a))-Number(responseIsQueued(b))||Number(responseTiming(b)==='urgent')-Number(responseTiming(a)==='urgent')||order(a,b));
  for(const k of ranked)if(selected.size-Number(emergencies.length>0)<capacity)selected.add(k.id);
  const overflow=c.dispatchAuthorizations?emergencies.slice(1):[];
