@@ -13,6 +13,8 @@ export type ContactLimb='support-hand'|'firing-hand'|'support-forearm'|'shoulder
 export type ContactAnchor={
  readonly target:ContactTarget;
  readonly id:string;
+ /** Distinguish two shoulder contacts without changing the teammate ID. */
+ readonly shoulderSide?:1|-1;
  /** World coordinates: x/z ground plane, y height. */
  readonly point:ContactPoint3;
  /** Unit normal directed toward the actor contacting the surface. */
@@ -66,7 +68,8 @@ export function validPhysicalContact(c:PhysicalContact,now:number):boolean{
 }
 export function sameContact(a:PhysicalContact,b:PhysicalContact):boolean{
  return a.intent===b.intent&&a.limb===b.limb&&
-   a.anchor.target===b.anchor.target&&a.anchor.id===b.anchor.id;
+   a.anchor.target===b.anchor.target&&a.anchor.id===b.anchor.id&&
+   (a.anchor.target!=='teammate'||(a.anchor.shoulderSide??1)===(b.anchor.shoulderSide??1));
 }
 /** Full XYZ reach with an explicit world-occlusion gate and hysteresis.
  * Null evidence/uncertain LOS can never acquire a physical attachment.

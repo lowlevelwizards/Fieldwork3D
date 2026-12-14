@@ -42,7 +42,7 @@ import {manipulateWindow} from './breach-windows.ts';
 import {windowCanBash,windowBashPoint,windowBashLaneClear,windowBashHeight,WINDOW_BASH_WINDUP} from './breach-window-bash.ts';
 import {powerControlAt,controlPosition,POWER_CONTROL_REACH,
  POWER_ACTION_SECONDS,powerControlLabel} from './equipment-site-power-controls.ts';
-import {setSiteCircuitPower,setSiteFixtureSwitch} from './equipment-site-power.ts';
+import {setSiteCircuitPower,setSiteFixtureSwitch,siteFixtureSwitchPowered} from './equipment-site-power.ts';
 import {environmentContact,powerContactReach,powerContactStandpoint,powerHandPoint,ENVIRONMENT_STEP_LIMIT} from './breach-environment-contact.ts';
 import {completeOrder,clearCurrentOrderIssue,rotate,
  failCurrentOrder as failOrder} from './breach-order-lifecycle.ts';
@@ -428,7 +428,9 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
       }
       if((retrievingOwnPrimary||equipping)&&
          (a.secondarySwitch?.fraction??0)>0&&!prepareHandsFree(a,dt,s))return true;
-      if(!continueContact(s,a,dt,.75))return true;
+      const contactComplete=continueContact(s,a,dt,retrievingOwnPrimary ? .85 : .75);
+      if(retrievingOwnPrimary)a.primaryPlacement={order:n.id,kind:'retrieve',elapsed:a.actionTimer,point:{...weapon.p},heading:weapon.heading};
+      if(!contactComplete)return true;
       if(equipping){
         if(!equipDroppedPrimary(s,a,weapon)){failCurrentOrder(s,a,n,'WEAPON PICKUP UNAVAILABLE');return true;}
         const message=a.name+' PICKED UP WEAPON';
@@ -644,6 +646,10 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
       if(a.surrendered||a.reload>0||a.treatmentActive||a.carryingId||a.traversal||a.flashUntil>s.seconds){
         failCurrentOrder(s,a,n,'OPERATOR BUSY');return true;
       }
+      if(control.kind==='switch'&&!siteFixtureSwitchPowered(s.site!,s.sitePower,control.fixtureId!)){
+        if(a.physicalContact?.intent==='environment')a.physicalContact=releasePhysicalContact(a.physicalContact,s.seconds);
+        failCurrentOrder(s,a,n,'ROOM SWITCH HAS NO POWER');return true;
+      }
       let goal=powerGoals.get(n);
       if(!goal&&a.actionTimer<=0&&!near(a.p,n.p,7)){
         approach(a,n.p,dt,s,.65);return true;
@@ -678,10 +684,11 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
       if(!changed&&prior!==desired){
         failCurrentOrder(s,a,n,'POWER CONTROL NO LONGER AVAILABLE');return true;
       }
-      notify(s,a.name+' '+(desired?'RESTORED':'CUT')+' '+
+      const verb=control.kind==='switch'?(desired?'TURNED ON':'TURNED OFF'):(desired?'RESTORED':'CUT');
+      notify(s,a.name+' '+verb+' '+
         (s.site?.electricalLayout?powerControlLabel(s.site,control):control.kind==='breaker'?control.circuit!:control.roomId+' LIGHT'));
       battleEvent(s,'interaction',a,a.p,
-        a.name+' '+(desired?'RESTORED':'CUT')+' POWER');
+        a.name+' '+verb+' '+(control.kind==='switch'?'ROOM LIGHT':'CIRCUIT POWER'));
       if(a.physicalContact?.intent==='environment')a.physicalContact=releasePhysicalContact(a.physicalContact,s.seconds);
       clearCurrentOrderIssue(a);pop(a);return true;
     }

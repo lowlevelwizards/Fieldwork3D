@@ -19,3 +19,11 @@ test('genuine progress resets recovery, but jitter does not',()=>{
  assert.equal(madeProgress({x:1,y:2},{x:1.005,y:2.005}),false);
  assert.equal(madeProgress({x:1,y:2},{x:1.3,y:2}),true);
 });
+
+ test('partial authoring chooses a reachable prefix when exact endpoint is blocked',async()=>{
+ const {projectPartialMoveGoal}=await import('../src/breach-nav-diagnostics.ts');
+ const result=projectPartialMoveGoal({x:0,y:0},{x:100,y:0},{
+  canStand:p=>p.x<=40,routeTo:(_,p)=>p.x<=40?[p]:[],canNudgeAcross:()=>false});
+ assert.ok(result?.adjusted);
+ assert.ok(result.point.x>39&&result.point.x<=40);
+});

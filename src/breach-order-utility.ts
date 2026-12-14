@@ -1,7 +1,7 @@
 import {hasIssuedPrimary} from './equipment-loadouts.ts';
 import {unifiedSecondaryAccess} from './equipment-unified-deployed.ts';
 import {retentionBusy} from './breach-weapon-retention-live.ts';
-import {usesUnslungPlacement,prepareGroundedPrimary,hasGroundedPrimary,canRetrieveGroundedPrimary,retrieveGroundedPrimary} from './breach-grounded-primary.ts';
+import {usesUnslungPlacement,prepareGroundedPrimary,hasGroundedPrimary,canRetrieveGroundedPrimary,advanceTimedGroundRetrieval} from './breach-grounded-primary.ts';
 /** Fixed-step SYNC, RELOAD and FLASH handlers, retaining authored timing.
  * Stable callbacks delegate game-owned events and order completion.
  */
@@ -52,8 +52,9 @@ export function executeTacticalUtilityOrder(s:Session,a:TeamActor,n:PlanNode,
     a.secondarySwitch=advanceSecondarySwitch(request.state,dt,
       a.equipment?.secondary,true,hasIssuedPrimary(a.equipment));
     if(secondarySwitchSettled(a.secondarySwitch)){
-      if(target==='primary'&&hasGroundedPrimary(a)&&!retrieveGroundedPrimary(s,a)){
-        h.fail(s,a,n,'PRIMARY ON GROUND — RETRIEVE WEAPON');return true;
+      if(target==='primary'&&hasGroundedPrimary(a)){
+        if(!advanceTimedGroundRetrieval(s,a,dt))h.fail(s,a,n,'PRIMARY ON GROUND — RETRIEVE WEAPON');
+        return true;
       }
       h.pop(a);
     }

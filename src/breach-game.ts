@@ -158,7 +158,7 @@ import {advanceContextualSupportContacts}
  from './breach-contextual-support-contact.ts';
 
 import {planDoorSchedule,type PassageSchedule} from './breach-passage-plan.ts';
-import {projectReachableGoal,type Blocker} from './breach-nav-diagnostics.ts';
+import {projectReachableGoal,projectPartialMoveGoal,type Blocker} from './breach-nav-diagnostics.ts';
 import {sweptBodyClear,SQUEEZE_RADIUS} from './breach-navigation.ts';
 import {routeWithSqueezeIntel,routeWithSqueezeWorld} from './breach-squeeze-route.ts';
 import {knownPortalStrokeRoute} from './breach-known-portal-stroke.ts';
@@ -216,7 +216,7 @@ export type TeamActor=Operator & {
   secondaryFirearmId?:string|null;
   groundedPrimaryId?:number|null;
   retentionHolstering?:boolean;
-  primaryPlacement?:{order:number;kind:'place'|'placed'|'retrieve';elapsed:number};
+  primaryPlacement?:import('./breach-ground-action-pose.ts').GroundPrimaryAction;
   medical:MedicalCondition;medicalSupplies:FieldMedicalSupplies;
   /** D15.7: real downing / irreversible fatality evidence. */
   downedAt?:number|null;deathAt?:number|null;
@@ -355,6 +355,7 @@ export type TeamActor=Operator & {
   wardrobe?:WardrobeOptions;
   weaponConfiguration?:WeaponConfiguration;
   weaponLightOn:boolean;
+  handheldLightTransition?:import('./breach-handheld-light-gesture.ts').HandheldLightTransition;
   laserOn?:boolean;
   /** Encounter-owned suspect accessory; never an operator inventory item. */
   npcHeadlamp?:boolean;
@@ -995,7 +996,8 @@ export function planRetrieveFlashlight(s:Session,id:string):boolean{
 }
 export function planMove(s:Session,id:string,p:Pt,strafe=false){
   const a=party(s,id);
-  if(!a)return false;
+  const bounds=sessionWorldGeometry(s).bounds;
+  if(!a||!Number.isFinite(p.x+p.y)||p.x<bounds.minX||p.x>bounds.maxX||p.y<bounds.minY||p.y>bounds.maxY)return false;
   const extra=strafe?{moveMode:'strafe' as const,
     facing:[...a.plan].reverse().find(n=>n.facing!==undefined)?.facing??a.heading}:{};
   // D3.22A: a narrow SQUEEZE corridor is a legal way THROUGH a passage,
@@ -1005,7 +1007,7 @@ export function planMove(s:Session,id:string,p:Pt,strafe=false){
   // Require only player-KNOWN full-body endpoint clearance. Keep the same
   // intel-only legal route, bounded 13-unit nudge, and hidden-cover privacy;
   // the physical motor still handles any legitimate intermediate squeeze.
-  const target=projectReachableGoal(finalPoint(a),p,{
+  const target=projectPartialMoveGoal(finalPoint(a),p,{
     canStand:at=>intelPassable(at,s.intel,OPERATOR_RADIUS),
     routeTo:(from,to)=>legalMoveRoute(s,from,to),
     canNudgeAcross:(from,to)=>intelNudgeSegmentClear(s.intel,from,to),
@@ -1144,7 +1146,7 @@ export function planMoveStroke(s:Session,id:string,points:Pt[],
       replaceExisting?a.p:finalPoint(a);
     const original={...landing.p},span=d(anchor,original);
     let corrected:Pt|null=null;
-    for(let back=.75;back<=Math.min(13,span)+.001;back+=.75){
+    for(let back=.75;back<=span+.001;back+=.75){
       const f=span>0?Math.min(1,back/span):1;
       const trial={x:original.x+(anchor.x-original.x)*f,
         y:original.y+(anchor.y-original.y)*f};
@@ -1154,10 +1156,12 @@ export function planMoveStroke(s:Session,id:string,points:Pt[],
       corrected=trial;break;
     }
     if(!corrected){
-      notify(s,'MOVE REJECTED · DRAG ENDPOINT TOO NARROW TO STAND');
-      return false;
-    }
-    landing.p=corrected;
+      // Keep the earlier reachable path instead of rolling back the
+      // whole gesture when only its last landing is too narrow.
+      while(proposed.length&&!knownFullBodyLanding(proposed[proposed.length-1].p))proposed.pop();
+      if(!proposed.length)return false;
+      clipped=true;
+    }else landing.p=corrected;
     clipped=true;
   }
   // Door actions inserted during one stroke remain one undoable edit.
@@ -1262,8 +1266,10 @@ export function movePlanNode(s:Session,id:string,nodeId:number,p:Pt){
   if(changed.kind==='pie')return false;
   let point=p;
   if(changed.kind==='move'){
+    const bounds=sessionWorldGeometry(s).bounds;
+    if(!Number.isFinite(p.x+p.y)||p.x<bounds.minX||p.x>bounds.maxX||p.y<bounds.minY||p.y>bounds.maxY)return false;
     const from=index>0?proposed[index-1].p:a.p;
-    const target=projectReachableGoal(from,p,{
+    const target=(index===proposed.length-1?projectPartialMoveGoal:projectReachableGoal)(from,p,{
       canStand:at=>intelPassable(at,s.intel,OPERATOR_RADIUS),
       routeTo:(origin,goal)=>routeWithSqueezeIntel(s.intel,origin,goal),
       canNudgeAcross:(from,to)=>intelNudgeSegmentClear(s.intel,from,to),

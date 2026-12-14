@@ -3182,6 +3182,7 @@ export class TacticalScene3D{
         retentionTransition:actor.retentionTransition,
         transportCarrier:carrierTransport,transportedMode:transport?.mode,
          primaryGrounded:actor.groundedPrimaryId!=null||!hasIssuedPrimary(actor.equipment),
+          primaryPlacement:actor.primaryPlacement,
          secondarySwitch:!hasIssuedPrimary(actor.equipment)&&(actor.retentionHolstering||actor.carryingId||actor.treatmentActive)?{active:'secondary',desired:'secondary',fraction:0}:actor.secondarySwitch,
         secondaryReload:actor.secondaryReload,
         // B30: live and replay use the new posing by default.
@@ -3215,7 +3216,7 @@ export class TacticalScene3D{
         utilityCarryLocation:carried.utility,
          weaponConfiguration:actor.weaponConfiguration,
          weaponLightOn:actor.weaponLightOn,
-         handheldLightHeld:handheldLightHeld(actor,s.seconds),flashlightDropped:!!actor.droppedFlashlight,mountedLightEmitting:weaponLightEmitting(actor),
+         handheldLightTransition:actor.handheldLightTransition,handheldLightHeld:handheldLightHeld(actor,s.seconds),flashlightDropped:!!actor.droppedFlashlight,mountedLightEmitting:weaponLightEmitting(actor),
          npcHeadlamp:actor.side==='red'&&actor.npcHeadlamp,
          nvgDeployed:actor.nvgDeployed===true,
         transportContact:actor.transportContact,loadedTransport,transportPatient:transportPatientPose,

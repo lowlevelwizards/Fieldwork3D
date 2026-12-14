@@ -14,7 +14,7 @@ export function presentHandheldFlashlight(r:OperatorRig,held:boolean):void{
   bezel.rotation.z=Math.PI/2;bezel.position.x=2.55;model.add(bezel);
   const lens=new THREE.Mesh(new THREE.CylinderGeometry(.77,.77,.18,8),r.weaponSteel);
   lens.rotation.z=Math.PI/2;lens.position.x=3.08;model.add(lens);
-  r.arms[0].hand.add(model);model.position.set(0,-1.65,0);
+  r.arms[0].hand.add(model);model.position.set(0,-1.65,0);model.scale.setScalar(2);
   models.set(r,model);
  }
  model.visible=held;

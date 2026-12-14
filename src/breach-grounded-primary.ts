@@ -1,3 +1,4 @@
+import {GROUND_CONTACT_SECONDS,GROUND_RISE_SECONDS} from './breach-ground-action-pose.ts';
 import {firearmIdentity} from './breach-firearm-identity.ts';
 import {hasIssuedPrimary} from './equipment-loadouts.ts';
 import {refreshCarriedBurden} from './equipment-carried-burden.ts';
@@ -35,7 +36,8 @@ export function retrieveGroundedPrimary(s:Session,a:TeamActor):boolean{
  a.magazine=item.loadedRounds;
  if(!item.reserveWithCarrier)a.reserve=item.reserveRounds; // legacy world objects
  a.insertedMagazineId=item.magazineId;
- item.status='retrieved';a.groundedPrimaryId=null;a.primaryPlacement=undefined;
+ item.status='retrieved';a.groundedPrimaryId=null;
+ a.primaryPlacement={order:a.plan[0]?.id??-1,kind:'retrieved',elapsed:0,point:{...item.p},heading:item.heading};
  refreshCarriedBurden(a);
  return true;
 }
@@ -55,9 +57,15 @@ export function prepareGroundedPrimary(s:Session,a:TeamActor,dt:number,deliberat
  const order=a.plan[0]?.id??-1;
  const prior=a.primaryPlacement;
  const elapsed=(prior?.order===order&&prior.kind==='place'?prior.elapsed:0)+dt;
- a.velocity=0;a.aim=0;a.primaryPlacement={order,kind:'place',elapsed};
- if(elapsed<.48)return false;
- const point=droppedWeaponPosition(s,a);
+ const world=sessionWorldGeometry(s);
+ const closePoint=[0,-Math.PI/4,Math.PI/4,-Math.PI/2,Math.PI/2].map(angle=>({
+  x:a.p.x+Math.cos(a.heading+angle)*13,y:a.p.y+Math.sin(a.heading+angle)*13
+ })).find(p=>world.passable(p,7)&&sweptBodyClear(a.p,p,s.doors,1.5,world)&&
+  !s.operators.some(o=>o!==a&&o.health>0&&Math.hypot(o.p.x-p.x,o.p.y-p.y)<17));
+ const point=prior?.order===order&&prior.kind==='place'&&prior.point?
+  prior.point:closePoint??droppedWeaponPosition(s,a);
+ a.velocity=0;a.aim=0;a.primaryPlacement={order,kind:'place',elapsed,point,heading:a.heading};
+ if(elapsed<GROUND_CONTACT_SECONDS)return false;
  if(!sessionWorldGeometry(s).passable(point,1.5)||
     !sweptBodyClear(a.p,point,s.doors,1.5,sessionWorldGeometry(s)))return false;
  const item:DroppedFirearm={id:s.nextEffectId++,ownerId:a.id,physicalId:firearmIdentity(a,'primary'),originOwnerId:a.primaryFirearmOriginId??a.id,p:point,
@@ -68,13 +76,21 @@ export function prepareGroundedPrimary(s:Session,a:TeamActor,dt:number,deliberat
  s.droppedFirearms.push(item);a.groundedPrimaryId=item.id;
  a.magazine=0;a.insertedMagazineId=''; // only the inserted ammunition follows the body
  refreshCarriedBurden(a);
- a.primaryPlacement={order,kind:'placed',elapsed:0};
+ a.primaryPlacement={order,kind:'placed',elapsed:0,point:{...point},heading:a.heading};
  return true;
 }
 /** Automatic pickup only if the exact world item remains within reach.
  * Moving away or another actor securing it never teleports it back. */
 export function advanceGroundRecovery(s:Session,a:TeamActor,dt:number):boolean{
  const order=a.plan[0];
+ if(a.primaryPlacement?.kind==='retrieve'&&(a.primaryPlacement.order!==(order?.id??-1)||!canRetrieveGroundedPrimary(s,a)))a.primaryPlacement=undefined;
+ const placement=a.primaryPlacement;
+ if(placement&&(placement.kind==='placed'||placement.kind==='retrieved')&&placement.point&&
+    placement.elapsed<GROUND_RISE_SECONDS&&a.health>0&&!a.surrendered){
+  a.primaryPlacement={...placement,elapsed:Math.min(GROUND_RISE_SECONDS,placement.elapsed+dt)};
+  a.velocity=0;a.aim=0;
+  if(a.primaryPlacement.elapsed<GROUND_RISE_SECONDS)return true;
+ }
  if(!hasGroundedPrimary(a)){
   if(a.primaryPlacement?.order!==order?.id)a.primaryPlacement=undefined;
   return false;
@@ -85,10 +101,16 @@ export function advanceGroundRecovery(s:Session,a:TeamActor,dt:number):boolean{
     (a.secondarySwitch?.fraction??0)>0)return false;
  if(order?.interaction==='secure-firearm'&&order.objectId==='weapon:'+a.groundedPrimaryId)return false;
  if(ownGroundedPrimary(s,a)?.deliberatePlacement||!canRetrieveGroundedPrimary(s,a))return false;
- const elapsed=(a.primaryPlacement?.kind==='retrieve'?a.primaryPlacement.elapsed:0)+dt;
- a.primaryPlacement={order:order?.id??-1,kind:'retrieve',elapsed};
+ return advanceTimedGroundRetrieval(s,a,dt);
+}
+export function advanceTimedGroundRetrieval(s:Session,a:TeamActor,dt:number):boolean{
+ const item=ownGroundedPrimary(s,a);
+ if(!item||!canRetrieveGroundedPrimary(s,a))return false;
+ const order=a.plan[0]?.id??-1;
+ const elapsed=(a.primaryPlacement?.kind==='retrieve'&&a.primaryPlacement.order===order?a.primaryPlacement.elapsed:0)+dt;
+ a.primaryPlacement={order,kind:'retrieve',elapsed,point:{...item.p},heading:item.heading};
  a.velocity=0;a.aim=0;
- if(elapsed>=.48)retrieveGroundedPrimary(s,a);
+ if(elapsed>=GROUND_CONTACT_SECONDS)retrieveGroundedPrimary(s,a);
  return true;
 }
 

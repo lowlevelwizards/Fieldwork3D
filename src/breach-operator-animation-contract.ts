@@ -45,6 +45,7 @@ export type OperatorPose={
   retentionTransition?:RetentionTransitionState;
   /** Session owns the actual world primary, even while this actor uses a sidearm. */
   primaryGrounded?:boolean;
+  primaryPlacement?:import('./breach-ground-action-pose.ts').GroundPrimaryAction;
   transportContact?:import('./breach-transport-contact.ts').TransportContact;
   transportPatient?:import('./breach-transport-patient-pose.ts').TransportPatientPose;
   loadedTransport?:import('./breach-loaded-carrier-pose.ts').LoadedTransportPose;
@@ -173,6 +174,7 @@ export type OperatorPose={
   weaponLightOn?:boolean;
   npcHeadlamp?:boolean;
   /** Recorded source eligibility; only the simulation can assign this hand. */
+  handheldLightTransition?:import('./breach-handheld-light-gesture.ts').HandheldLightTransition;
   handheldLightHeld?:boolean;flashlightDropped?:boolean;mountedLightEmitting?:boolean;
   nvgDeployed?:boolean;
   /** Presentation-only hand reach after real SECURE/FOLLOW GO contact. */

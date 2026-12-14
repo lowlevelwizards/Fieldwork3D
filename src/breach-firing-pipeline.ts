@@ -525,7 +525,7 @@ function fire(s:Session,a:TeamActor,dt:number){
       a.plan[0].id!==a.secondaryReload.orderId))a.secondaryReload=null;
   if(a.carryingId||a.transportContact){a.aim=0;a.aimSideTarget=0;return;}
   if(a.retentionHolstering){a.aim=0;return;}
-  if(a.primaryPlacement?.kind==='place'&&a.reload<=0){a.aim=0;return;}
+  if(a.primaryPlacement&&(a.primaryPlacement.kind==='place'||a.primaryPlacement.kind==='retrieve'||((a.primaryPlacement.kind==='placed'||a.primaryPlacement.kind==='retrieved')&&a.primaryPlacement.point&&a.primaryPlacement.elapsed<.48))&&a.reload<=0){a.aim=0;return;}
   if(retentionBusy(a)&&a.reload<=0){a.aim=0;a.aimSideTarget=0;return;}
   // An undone/canceled order does not leave the operator permanently
   // half-drawn or lock the primary once a pistol is unissued.

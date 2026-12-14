@@ -149,3 +149,20 @@ test('ELP: an electrical box binds to its scoped circuit',()=>{
  const site={...base,electricalLayout:1,rooms:[room,...base.rooms.slice(1)],wallDetails:[box]};
  assert.equal(sitePowerControls(site).find(c=>c.sourceDetailId==='test-box')?.circuit,'zone:unit:test-unit');
 });
+
+ test('EIC: an unpowered room switch cannot change state or revision',()=>{
+ const site=attachElectricalHardware({...compileArchitecturalSite('house',42,'small'),archetype:'house'});
+ const fixture=siteLightingTopology(site).find(f=>!f.emergencyOnly&&!f.switchId&&!f.propertyExterior&&f.kind!=='street');
+ assert.ok(fixture);
+ const session={site,sitePower:createSitePowerState(site,'night'),lightingMode:'night'};
+ const device=electricalDevices(site).find(d=>d.kind==='switch'&&d.controls[0].fixtureId===fixture.id);
+ assert.equal(setSiteFixtureSwitch(session,fixture.id,false),true);
+ assert.equal(setSiteCircuitPower(session,fixture.mainCircuit,false),true);
+ const revision=session.sitePower.revision;
+ assert.equal(setSiteFixtureSwitch(session,fixture.id,true),false);
+ assert.equal(session.sitePower.switches[fixture.id],false);
+ assert.equal(session.sitePower.revision,revision);
+ if(device)assert.equal(electricalDeviceState(device,session),'unpowered');
+ assert.equal(setSiteCircuitPower(session,fixture.mainCircuit,true),true);
+ assert.equal(setSiteFixtureSwitch(session,fixture.id,true),true);
+});
