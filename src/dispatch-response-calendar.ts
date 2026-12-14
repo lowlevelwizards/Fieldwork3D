@@ -161,7 +161,14 @@ export function reconcileDispatchCaseBoard(c:CampaignState):CampaignState{
  // Existing assigned windows are honored. New leads fill a variable daily capacity.
  const carried=ordinary.filter(k=>!responseIsQueued(k)&&(k.offeredDay??0)<day).length;
  const dayRoll=((Math.imul(c.seed^day,0x45d9f3b)>>>0)%10);
- const capacity=c.dispatchAuthorizations&&day>1?Math.min(3,Math.max(carried,dayRoll<2?1:dayRoll<7?2:3)):3;
+ const variedAvailable=ordinary.some(k=>(k.dispatchCase?.careerBand??0)>0&&!k.recoveryOperatorId);
+ const capacity=c.dispatchAuthorizations&&day>1?Math.min(3,Math.max(carried,variedAvailable&&c.dispatchDepartment!.standing>=35?2:1,dayRoll<2?1:dayRoll<7?2:3)):3;
+ // Keep the protected routine call, but reserve a second slot for a different
+ // pressure band when one is available. Already-assigned windows take priority.
+ if(c.dispatchAuthorizations&&capacity>=2&&selected.size-Number(emergencies.length>0)<capacity){
+  const varied=ordinary.filter(k=>(k.dispatchCase?.careerBand??0)>0&&!k.recoveryOperatorId).sort(order);
+  choose(varied.find(k=>!responseIsQueued(k))??varied[0]);
+ }
  const ranked=ordinary.slice().sort((a,b)=>Number(!!b.recoveryOperatorId)-Number(!!a.recoveryOperatorId)||Number(responseIsQueued(a))-Number(responseIsQueued(b))||Number(responseTiming(b)==='urgent')-Number(responseTiming(a)==='urgent')||order(a,b));
  for(const k of ranked)if(selected.size-Number(emergencies.length>0)<capacity)selected.add(k.id);
  const overflow=c.dispatchAuthorizations?emergencies.slice(1):[];
