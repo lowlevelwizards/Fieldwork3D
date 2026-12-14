@@ -78,10 +78,17 @@ test('L1.1 independent mains and backup control only their own fixtures',()=>{
  assert.ok(backup.fixtures.some(f=>f.power==='backup'&&mains0.includes(f.id)));
  const target=backup.fixtures.find(f=>f.power==='backup');
  assert.ok(target);
- assert.equal(setSiteFixtureSwitch(s,target.id,false),true);
- assert.ok(!planSiteLighting(site,s.lightingMode,s.sitePower)
-  .fixtures.some(f=>f.id===target.id));
+ // Emergency supply does not energize the ordinary room switch.
+ const circuit=topology.find(f=>f.id===target.id).mainCircuit;
+ assert.equal(s.sitePower.circuits[circuit],false);
+ const unpoweredRevision=s.sitePower.revision;
+ assert.equal(setSiteFixtureSwitch(s,target.id,false),false);
+ assert.equal(s.sitePower.revision,unpoweredRevision);
+ assert.ok(planSiteLighting(site,s.lightingMode,s.sitePower).fixtures.some(f=>f.id===target.id));
  assert.equal(setSiteFixtureSwitch(s,'unknown:light',false),false);
+ assert.equal(setSiteCircuitPower(s,circuit,true),true);
+ assert.equal(setSiteFixtureSwitch(s,target.id,false),true);
+ assert.ok(!planSiteLighting(site,s.lightingMode,s.sitePower).fixtures.some(f=>f.id===target.id));
  assert.equal(setSiteFixtureSwitch(s,target.id,false),false);
  assert.equal(setSiteFixtureSwitch(s,target.id,true),true);
 });
