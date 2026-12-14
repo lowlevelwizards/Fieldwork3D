@@ -1,3 +1,4 @@
+import {operationGrade} from './breach-operation-grade.ts';
 /** Build 155: compact operation contracts and after-action continuity.
  * Procedural geometry remains authoritative. A briefing contains mission
  * intent and building intelligence, never undiscovered enemy coordinates.
@@ -191,12 +192,12 @@ function assessOperationV2(d:OperationAssessment,explain:boolean){
  const exceptional=(d.recoveredIntel??0)>0||(d.surrenderedTotal??0)>=2&&unsecured===0||
   (d.evacuatedCasualties??0)>0||(d.promptCareEpisodes??0)>0&&d.promptCareEpisodes===d.careEpisodes;
  if(!exceptional)ceiling=Math.min(ceiling,96);
- if((d.civilianPlayerDown??0)>0||(d.restrainedSuspectImpacts??0)>0)ceiling=Math.min(ceiling,69);
+ if((d.civilianPlayerDown??0)>0||(d.restrainedSuspectImpacts??0)>0)ceiling=Math.min(ceiling,54);
  if(unresolved>0||clinical==='critical')ceiling=Math.min(ceiling,89);
  if(clinical==='deceased')ceiling=Math.min(ceiling,54);
  const score=Math.round(Math.max(0,Math.min(ceiling,raw)));
  if(Math.abs(score-raw)>.001)scoreComponents.push({label:raw>ceiling?'OUTCOME LIMIT':'ROUNDING',amount:score-raw});
- const grade=d.outcome==='failure'&&!withdrawn?'F':score>=97?'S':score>=90?'A':score>=80?'B':score>=70?'C':score>=55?'D':'F';
+ const grade=operationGrade(score);
  const summary={grade,score,accuracy:d.shots?Math.round(d.hits/d.shots*100):0,survived:Math.max(0,d.teamSize-d.casualties)};
  return explain?{...summary,scoreComponents}:summary;
 }

@@ -1,3 +1,4 @@
+import {GRADE_CONSEQUENCES,type GradedOperation} from './breach-operation-grade.ts';
 /** Permanent individual capabilities from verified conduct; legacy rights are grandfathered. */
 import type {ConductReceipt} from './dispatch-operational-assessment.ts';
 type Kind='equipment'|'weapon-preset'|'secondary-model'|'attachment'|'field'|'shield'|'night-vision';
@@ -98,18 +99,19 @@ export function migrateAuthorizations(successes:number,allowed:(kind:Kind,id:str
 export const capabilityFor=(kind:Kind,id:string)=>CAPABILITIES.find(c=>c.keys.includes(kind+':'+id));
 export function authorizedChapter(a:AuthorizationState){return Math.max(a.legacySuccessful>=20?4:a.legacySuccessful>=12?3:a.legacySuccessful>=7?2:a.legacySuccessful>=3?1:0,...CAPABILITIES.filter(c=>a.earned.includes(c.id)).map(c=>c.team));}
 /** Trust recovers slowly, while verified serious harm requires sustained improvement. Historical conduct receipts retain their original assessment values. */
-export function careerStandingDelta(conduct:ConductReceipt|null){
+export function careerStandingDelta(conduct:ConductReceipt|null,performance?:GradedOperation|null){
  if(!conduct)return 0;
  if(conduct.seriousHarm)return Math.min(-16,conduct.requestedDelta);
+ if(performance)return GRADE_CONSEQUENCES[performance.grade].standing;
  const resolution=conduct.factors.find(f=>f.id==='resolution')?.score;
  if(resolution!=null&&resolution<=25)return Math.min(-5,conduct.requestedDelta);
  return conduct.requestedDelta>0?Math.ceil(conduct.requestedDelta/2):conduct.requestedDelta;
 }
-export function advanceAuthorizations(a:AuthorizationState,conduct:ConductReceipt|null,department:{standing:number},calendarPenalty=0){
+export function advanceAuthorizations(a:AuthorizationState,conduct:ConductReceipt|null,department:{standing:number},calendarPenalty=0,performance?:GradedOperation|null){
  const resolutionScore=conduct?.factors.find(f=>f.id==='resolution')?.score;
  // Preserve clean early milestones, while making repeated incomplete or
  // weaker responses matter. Receipt arithmetic and old grants stay intact.
- const merit=conduct?conduct.score>=97?12:conduct.score>=55?Math.round((conduct.score-55)*.23):Math.round((conduct.score-55)/4):0;
+ const merit=conduct?performance?GRADE_CONSEQUENCES[performance.grade].merit:conduct.score>=97?12:conduct.score>=55?Math.round((conduct.score-55)*.23):Math.round((conduct.score-55)/4):0;
  const change=conduct?conduct.seriousHarm?-12:resolutionScore!=null&&resolutionScore<=25?Math.min(-2,merit):merit-Math.min(2,Math.max(0,Math.ceil(calendarPenalty/2))):0;
  const boundedChange=Math.max(-12,Math.min(12,change));
  let credit=Math.min(40,Math.max(0,a.credit+boundedChange));
@@ -117,7 +119,7 @@ export function advanceAuthorizations(a:AuthorizationState,conduct:ConductReceip
  const resolution=conduct?.factors.find(f=>f.id==='resolution')?.score;
  const eligible=!!conduct&&!conduct.seriousHarm&&boundedChange>0&&(resolution==null||resolution>25);
  a=normalizeAuthorizations(a);
- const limit=eligible&&conduct!.score>=85?2:1;
+ const limit=eligible&&(performance?.score??conduct!.score)>=85?2:1;
  for(let i=0;eligible&&i<limit;i++){
   const next=nextAuthorization({...a,earned:[...a.earned,...newIds]});
   if(!next||department.standing<next.standing||credit<authorizationCost(next.id))break;
