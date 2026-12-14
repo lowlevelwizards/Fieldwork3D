@@ -17,7 +17,7 @@ export function hasTransportLink(c:TransportCarrier,p:TransportPatient){
 }
 export function acquireTransport(c:TransportCarrier,p:TransportPatient,mode:TransportMode){
  if(!canAcquireTransport(c,p))return false;
- c.carryingId=p.id;p.carriedById=c.id;p.transportMode=mode;return true;
+ c.carryingId=p.id;c.transportArmed=false;p.carriedById=c.id;p.transportMode=mode;return true;
 }
 export function releaseTransport(c:TransportCarrier,p?:TransportPatient|null){
  if(!c.carryingId)return false;
