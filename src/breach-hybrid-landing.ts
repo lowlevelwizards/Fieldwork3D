@@ -1,5 +1,5 @@
 /** Forecast a landing relative to the pelvis at touchdown, not the
- * pelvis that existed when the shoe left the floor. Lab-only planner. */
+ * pelvis that existed when the shoe left the floor. Production planner. */
 import type {FootstepInput,FootstepState} from './breach-footsteps.ts';
 import {horizontalLegReach,fitLandingToHip,LEG_HIP_SIDE}
   from './breach-leg-geometry.ts';
@@ -95,11 +95,11 @@ export function hybridLanding(input:FootstepInput,index:number,
      {position:p,worldYaw:plannedBootYaw(
        stepFoot.worldYaw,input.rootYaw)},
      {position:other.plantedAt,worldYaw:other.worldYaw})>=BOOT_CLEARANCE;
- // If the only possible step rises over the supporting boot, preserve
- // grounded landing clearance and keep locomotion moving. The swing height
- // is accounted for by the later IK/visual collision metric.
- const found=candidates.find(p=>validLanding(p)&&clearSwing(p))??
-   candidates.find(validLanding);
+ // Prefer an entirely clear swing; a fallback may only pass above the
+ // supporting boot around mid-swing, never at either low-lift endpoint.
+ // Do not accept an unconditionally intersecting swing merely because
+ // its touchdown is clear.
+ const found=candidates.find(p=>validLanding(p)&&clearSwing(p));
  return {position:found??fitted,valid:!!found,
    futurePelvis:future,futureHip,reason:found?'clear':'blocked'};
 }
