@@ -75,7 +75,7 @@ export function captureDeploymentInventory(
    const take=Math.min(Math.max(0,cap-loaded),m.rounds);loaded+=take;
    return {...m,rounds:m.rounds-take};
   });
-  equipment={...equipment,secondary:{...side,loadedRounds:loaded,spareMagazines:spares.filter(m=>m.rounds>0)}};
+  equipment={...equipment,secondary:{...side,loadedRounds:loaded,spareMagazines:spares}};
  }
  let spareMagazines=source.weapon==='shotgun'?[]:
   stageMagazines(fitted.magazines,equipment);
