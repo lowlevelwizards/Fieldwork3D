@@ -61,6 +61,7 @@ export type ActorFrame=Pick<TeamActor,
   'traversalRetreating'>;
 export type ReplayActorFrame=ActorFrame & {
  unifiedCarry?:TeamActor['unifiedCarry'];
+ handheldLightTransition?:TeamActor['handheldLightTransition'];
  /** S5.2: recorded explicit weapon hand, optional for all legacy films. */
  secondarySwitch?:SecondarySwitchState;
  retentionTransition?:TeamActor['retentionTransition'];
@@ -290,6 +291,7 @@ export function snapshot(s:Session,seenGround?:string[],
              a.equipment!.fieldInventory!.stacks.map(row=>({...row}))})):
          undefined,
        weaponLightOn:a.weaponLightOn,
+       handheldLightTransition:a.handheldLightTransition?{...a.handheldLightTransition}:undefined,
        laserOn:a.laserOn===true,
        droppedFlashlight:a.droppedFlashlight?{...a.droppedFlashlight,p:position(a.droppedFlashlight.p)}:null,
        npcHeadlamp:a.npcHeadlamp===true,
@@ -685,6 +687,7 @@ export function applyReplayFrame(s:Session,f:ReplayFrame):void{
       equipment,
       // Absent in legacy L1.4 films; do not retain future device state on rewind.
       nvgDeployed:copy.nvgDeployed===true,
+      handheldLightTransition:copy.handheldLightTransition?{...copy.handheldLightTransition}:undefined,
       laserOn:copy.laserOn===true,
       droppedFlashlight:copy.droppedFlashlight?{...copy.droppedFlashlight,p:position(copy.droppedFlashlight.p)}:null,
       npcHeadlamp:copy.npcHeadlamp===true,
