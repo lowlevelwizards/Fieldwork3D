@@ -178,6 +178,8 @@ test('TREAT toolbar and context both open the same explicit patient chooser',()=
  assert.match(palette,/context-medical/);
  assert.match(palette,/medicalPatientStatus\(a\)/);
  assert.match(palette,/medicalChoices:treatmentCandidates/);
+  assert.match(palette,/medicalTreatmentChoices\(state,a,at,input\.personFocusId\?\?undefined\)\.filter\(patient=>patient\.canTreat\)/);
+  assert.match(hud,/writeDomHidden\(medicalButton,!patients\.length/);
  assert.match(main,/openTreatment:\(\)=>\{/);
  assert.match(main,/paletteController\.toggleTreatment\(\)/);
 });

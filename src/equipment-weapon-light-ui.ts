@@ -11,7 +11,7 @@ export function lightControlState(actor:LightControlOperator|undefined,
  const on=operatorLightEmitting(actor,seconds);
  const name=actor?.name.toUpperCase()??'NO OPERATOR';
  const blocked=actor&&kind==='portable'?portableLightBlocker(actor,seconds):null;
- const status=!mounted?'NOT FITTED':on?'ON':actor?.droppedFlashlight&&kind==='portable'?'DROPPED':actor?.weaponLightOn&&actor.health>0?'STOWED':'OFF';
+ const status=!mounted?'NOT FITTED':on?'ON':actor?.droppedFlashlight&&kind==='portable'?'DROPPED':actor?.weaponLightOn&&actor.health>0?kind==='portable'&&!blocked?(phase==='planning'?'READY ON GO':'DRAWING'):'STOWED':'OFF';
  return {
   text:short+' · '+name+' · '+status,
   shortText:mounted?short+' '+status:'NO LIGHT',

@@ -8,6 +8,7 @@ import {captureMotionFrameOrigins} from './breach-motion-frame-input.ts';
 import {executionStatus} from './breach-execution-state.ts';
 import {executionTransition} from './breach-execution-events.ts';
 import {ageImpactEvidence} from './breach-blood-evidence.ts';
+import {synchronizeHandheldLightGesture} from './equipment-weapon-light-operations.ts';
 import {retainAtmosphereTails} from './breach-atmosphere-evidence.ts';
 export function simulationPhaseMark(probe?:StepPhaseProbe):(phase:string)=>void{
   let perfStart=probe?performance.now():0;
@@ -93,6 +94,8 @@ export function advanceSimulationTick(s:Session,h:number,
  advanceTransientSimulationEffects(s,h);
  port.flashbangs(s,h);
  mark('aging-effects');
+ for(const a of s.operators)if(a.side==='blue'&&synchronizeHandheldLightGesture(a,s.seconds))
+  s.illuminationRevision=(s.illuminationRevision??0)+1;
  port.visualAwareness(s,h);
  mark('visual-awareness');
  port.beliefAging(s,h);
@@ -107,6 +110,8 @@ export function advanceSimulationTick(s:Session,h:number,
  port.motion(s,h,motionStart,probe);
  mark('civilian-motion');
  port.contacts(s);
+ for(const a of s.operators)if(a.side==='blue'&&synchronizeHandheldLightGesture(a,s.seconds))
+  s.illuminationRevision=(s.illuminationRevision??0)+1;
  mark('contacts');
  port.reports(s);
  mark('reports');

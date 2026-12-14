@@ -11,7 +11,8 @@ import type {WardrobeOptions} from './operator-wardrobe-data.ts';
 import type {WeaponId} from './breach-combat.ts';
 import type {TeamActor} from './breach-game.ts';
 import type {MagazineItem} from './breach-magazines.ts';
-import {fitMagazineInventory} from './arsenal/live-magazine-capacity.ts';
+import {SECONDARY_CAPACITY} from './secondary-equipment.ts';
+import {fitMagazineInventory,liveMagazineCapacity} from './arsenal/live-magazine-capacity.ts';
 import {readLoadedMagazineId} from './equipment-magazine-persistence.ts';
 import {stageMagazines,type LocatedMagazine} from './equipment-magazine-placement.ts';
 import {readEquipmentLoadout,equippedFlashCharges,equippedRestraintCharges,hasIssuedPrimary,
@@ -56,6 +57,26 @@ export function captureDeploymentInventory(
  const config=primary?structuredClone(resolveCatalogConfiguration(source.weaponConfiguration,source.weapon,starterWeaponPreset(source.id))):initialWeaponConfiguration(source.weapon);
  const fitted=primary?fitMagazineInventory(source.id,source.weapon,config,
   source.magazine,source.reserve,source.magazines):{magazine:0,reserve:0,magazines:[]};
+ // Deployment preparation moves existing rounds into the inserted magazine
+ // or tube, without adding ammunition or replacing issued serials.
+ const transfer=Math.min(fitted.reserve,Math.max(0,liveMagazineCapacity(source.weapon,config)-fitted.magazine));
+ fitted.magazine+=transfer;
+ fitted.reserve-=transfer;
+ let remaining=transfer;
+ fitted.magazines=fitted.magazines.flatMap(m=>{
+  const take=Math.min(remaining,m.rounds);remaining-=take;
+  return m.rounds>take?[{...m,rounds:m.rounds-take}]:[];
+ });
+ const side=equipment.secondary;
+ if(side?.weapon){
+  let loaded=side.loadedRounds;
+  const cap=SECONDARY_CAPACITY[side.weapon];
+  const spares=side.spareMagazines.map(m=>{
+   const take=Math.min(Math.max(0,cap-loaded),m.rounds);loaded+=take;
+   return {...m,rounds:m.rounds-take};
+  });
+  equipment={...equipment,secondary:{...side,loadedRounds:loaded,spareMagazines:spares}};
+ }
  let spareMagazines=source.weapon==='shotgun'?[]:
   stageMagazines(fitted.magazines,equipment);
  let unifiedCarry:UnifiedDeployedCarry|undefined;

@@ -223,6 +223,11 @@ export function createTacticalPaletteController(config:{
     const partition=partitionContextActions(nonPersonActions,cssW<=360?4:cssW<700?(personActions.length?4:5):(personActions.length?5:6));
     if(powerDevice)Object.assign(partition,{primary:nonPersonActions,more:[]});
     const paletteChoices=[...partition.primary,...partition.more,...(personExclusive?personActions:[]),...patientActions,...routine];
+    const waitIndex=paletteChoices.findIndex(choice=>choice.id==='ctxWait');
+    if(node?.kind==='wait'&&waitIndex>=0){
+      const wait=paletteChoices[waitIndex];
+      paletteChoices.splice(waitIndex,1,...[.5,1,2].map(seconds=>({...wait,id:'ctxWait:'+seconds,label:seconds+'s',pressed:node.duration===seconds,title:'Wait '+seconds+' seconds'})));
+    }
     if(personFocusId&&!personActions.length||objectScoped&&!actions.length)paletteChoices.push({id:'ctxPersonUnavailable',label:'NO ACTION IN REACH',group:'primary',disabled:true,title:'Move closer or choose a different operator'});
     const routineIds=new Set(routine.map(a=>a.id));
     const overflowIds=new Set(partition.more.map(choice=>choice.id));
@@ -530,7 +535,7 @@ export function createTacticalPaletteController(config:{
       // A focused panel can expose all its circuits through the existing More surface.
     }
   }
-  const treatmentCandidates=medicalTreatmentChoices(state,a,at,input.personFocusId??undefined);
+  const treatmentCandidates=medicalTreatmentChoices(state,a,at,input.personFocusId??undefined).filter(patient=>patient.canTreat);
   // WATCH remains active through later waypoints until LOOK or RELEASE.
   // Read the authored history, not merely this node's local modifier.
   let watchActive=a.aimInstruction?.mode==='track'&&a.pace!=='run';

@@ -61,6 +61,11 @@ export function dispatchTacticalContextCommand(input:{
  };
  if(projectedTransportPatient(a.carryingId,a.plan)&&!transportContextAllowed(action))
    return finish(false,'HANDS OCCUPIED · SET DOWN CASUALTY FIRST');
+ if(action.startsWith('ctxWait:')){
+  const seconds=Number(action.slice('ctxWait:'.length));
+  return finish(!!node&&node.kind==='wait'&&[.5,1,2].includes(seconds)&&
+   setWaitDuration(state,selected,node.id,seconds),'WAIT ORDER NOT AVAILABLE');
+ }
  if(action.startsWith('ctxShield:')){
   const command=readShieldCommand(action.slice('ctxShield:'.length));
   return finish(!!command&&planShieldControl(state,selected,command),'SHIELD COMMAND UNAVAILABLE · CHECK POSITION AND HANDS');
