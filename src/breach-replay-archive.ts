@@ -1,3 +1,4 @@
+import {validAcousticHistory} from './breach-acoustic-visual.ts';
 import {readShieldState} from './breach-shield-state.ts';
 import {COVERING_FAMILIES,COVERING_POSITIONS} from './breach-window-coverings.ts';
 /** Replay R3: a complete, versioned, locally restorable playback film.
@@ -168,7 +169,7 @@ export function replayArchiveIsValid(input:unknown):input is ReplayArchiveV1{
   let previous=-Infinity;
   for(const f of a.frames){
     if(!f||!Number.isFinite(f.t)||f.t<previous||!Array.isArray(f.actors)||
-      !Array.isArray(f.doors)||!validObserverEvidence(f)||f.actors.some(actor=>actor?.shieldState!==undefined&&!readShieldState(actor.shieldState)))return false;
+      !Array.isArray(f.doors)||!validAcousticHistory(f.acousticCues,f.t)||!validObserverEvidence(f)||f.actors.some(actor=>actor?.shieldState!==undefined&&!readShieldState(actor.shieldState)))return false;
     previous=f.t;
   }
   return replayArchiveAnatomyIsValid(a.shots)&&

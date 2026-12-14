@@ -27,6 +27,7 @@ import {createPresentationFrameScope} from './breach-presentation-frame-scope.ts
 import {createBreach2DVisibilityRenderer} from './breach-2d-visibility-renderer.ts';
 import {createBreach2DReplayOverlays} from './breach-2d-replay-overlays.ts';
 import {createBreach2DRouteOverlays} from './breach-2d-route-overlays.ts';
+import {bindVisualSoundSetting} from './breach-acoustic-feedback.ts';
 import {createBreach2DProjectedOverlays} from './breach-2d-projected-overlays.ts';
 import {executionStatus} from './breach-execution-state.ts';
 
@@ -1833,6 +1834,7 @@ window.addEventListener('resize',()=>{
   entryMapPicker?.reposition();
 });
 missionScreens.bindMenus();
+bindVisualSoundSetting(document.querySelector<HTMLButtonElement>('#visualSoundToggle'));
 audioController.bindSettings({
   liveMix:el<HTMLButtonElement>('liveMixToggle'),
   roomAudio:el<HTMLButtonElement>('roomAudioToggle'),

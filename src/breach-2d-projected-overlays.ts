@@ -1,3 +1,4 @@
+import {drawAcousticFeedback} from './breach-acoustic-feedback.ts';
 import {extractionCorners} from './breach-extraction-zone.ts';
 /** Draws tactical geometry projected over the Three.js camera. Only
  * presentation; hit testing, order execution and depth belong elsewhere.
@@ -66,6 +67,7 @@ export function createBreach2DProjectedOverlays(config:{
   projectedRouteCache.beginFrame(stage.camera,cssW,cssH);
   draw.setTransform(dpr,0,0,dpr,0,0);
   draw.clearRect(0,0,cssW,cssH);
+  if(!replaying||replayAnalysis)drawAcousticFeedback(draw,state,p=>worldToScreen(p,1),!!(replaying&&replayKnowledge.observerId));
   for(const a of team(state)){
     if(a.health<=0&&(!replaying||replayPlanVersion!=='original'))continue;
     if(replaying&&(replayPlanScope==='none'||

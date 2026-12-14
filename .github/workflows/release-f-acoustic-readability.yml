@@ -1,0 +1,31 @@
+name: Release F acoustic readability
+on:
+  push:
+    branches: [release/acoustic-readability-f]
+  pull_request:
+    paths:
+      - 'src/breach-acoustic-*.ts'
+      - 'src/breach-speech-visual.ts'
+      - 'src/breach-2d-*.ts'
+      - 'src/breach-replay*.ts'
+      - 'src/breach-game.ts'
+      - 'tests/release-f-acoustic-readability.test.mjs'
+      - '.github/workflows/release-f-acoustic-readability.yml'
+  workflow_dispatch:
+concurrency:
+  group: release-f-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  acoustic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - name: Acoustic evidence, rendering, replay and existing audio
+        run: node --experimental-strip-types --test tests/release-f-acoustic-readability.test.mjs tests/awareness-sound.test.mjs tests/breach-roadmap2-acoustic-perception.test.mjs tests/awareness-suspicion-runtime-e1b.test.mjs tests/breach-audio-controller-step6.test.mjs tests/breach-2d-renderer-extraction.test.mjs tests/package-c6-world-geometry-contract.test.mjs tests/replay-r2-recording.test.mjs tests/replay-r3-archive.test.mjs tests/replay-r3-portable.test.mjs tests/lw-window-acoustics.test.mjs

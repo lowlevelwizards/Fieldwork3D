@@ -1,3 +1,4 @@
+import {recordSpokenVisual} from './breach-speech-visual.ts';
 /** D9.1: one authoritative surrender transition for morale and spoken commands.
  * Only previously observed physical threats can receive a voiced challenge.
  * A refusal is not a reroll on each simulation tick.
@@ -127,6 +128,7 @@ export function commitSuspectSurrender(
  const message=target.name+' SURRENDERED'+
    (source==='challenge'?' AFTER CHALLENGE':'');
  notify(s,message);
+ recordSpokenVisual(s,target);
  battleEvent(s,'surrender',target,target.p,message,
   {action:source==='challenge'?'suspect-compliance':'suspect-surrender',
    targetId:target.id,...(challengerId?{contributorId:challengerId}:{})});
