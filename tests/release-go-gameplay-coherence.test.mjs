@@ -1,0 +1,81 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {assessOperation} from '../src/breach-operations.ts';
+import {moraleResponse} from '../src/breach-ai-morale.ts';
+import {safeCivilianRoutePrefix} from '../src/breach-civilian-directed-route.ts';
+import {groundActionWeight,groundWeaponWeight,GROUND_CONTACT_SECONDS} from '../src/breach-ground-action-pose.ts';
+import {prepareHandsFree,restoreTemporarySidearm,beginRetentionTick} from '../src/breach-weapon-retention-live.ts';
+import {armedPrecontactStyle} from '../src/breach-idle-life.ts';
+import {sampleNpcHostile} from '../src/operator-lab-npc-poses.ts';
+import {initialAuthorizations,normalizeAuthorizations,authorizationCost,validAuthorizationState,validAuthorizationReceipt,advanceAuthorizations} from '../src/dispatch-career-authorizations.ts';
+import {newDispatchPatrolCareer} from '../src/dispatch-campaign-starter.ts';
+import {careerEquipmentAllowed} from '../src/dispatch-career-equipment.ts';
+import {advanceOptionalIntel} from '../src/breach-optional-intel.ts';
+const p=(x,y=0)=>({x,y});
+const base={assessmentVersion:2,outcome:'success',kind:'clear',elapsed:120,casualties:0,teamSize:2,shots:0,hits:0,objective:true,extracted:2};
+test('G-O normalized live grades no longer saturate on bare success, and opportunity failures matter',()=>{
+ const clean=assessOperation(base,true),weak=assessOperation({...base,woundedOperators:1,surrenderedTotal:3,unsecuredSurrenders:2,evidenceAvailable:2,recoveredIntel:0},true);
+ assert.ok(clean.score>=90&&clean.score<100);assert.ok(weak.score<clean.score);
+ assert.equal(clean.scoreComponents.reduce((n,x)=>n+x.amount,0),clean.score);
+ assert.ok(assessOperation({...base,civilianTotal:2,civilianPlayerDown:1}).score<=69);
+ assert.ok(assessOperation({...base,handoverUnresolvedThreats:1}).score<=89);
+ assert.equal(assessOperation({...base,assessmentVersion:undefined}).score,100,'legacy API unchanged');
+});
+test('group confidence is bounded but meaningful across a larger fictional encounter',()=>{
+ const ctx={perceivedPressure:.8,commanded:true,directedCommand:true,surprised:true,recentlySeenThreats:1};
+ assert.equal(moraleResponse(.55,0,0,'guard',ctx),'surrender');
+ assert.notEqual(moraleResponse(.55,0,0,'guard',{...ctx,nearbyAllies:5}),'surrender');
+ assert.equal(moraleResponse(.55,0,0,'guard',{...ctx,nearbyAllies:5}),moraleResponse(.55,0,0,'guard',{...ctx,nearbyAllies:99}));
+});
+test('civilian route prefix retains safe travel without crossing unknown or blocked ground',()=>{
+ const path=[p(24),p(48),p(72)];
+ const known=q=>q.x<=40,clear=(a,b)=>b.x<=32;
+ const result=safeCivilianRoutePrefix(p(0),path,known,clear);
+ assert.ok(result.length);assert.ok(result.at(-1).x<=32);assert.ok(result.at(-1).x>=24);
+ assert.deepEqual(safeCivilianRoutePrefix(p(0),path,()=>false,()=>true),[]);
+});
+test('body descent leads the firearm; contact and retrieval retain the exact floor seat',()=>{
+ const action={order:1,kind:'place',elapsed:.18,point:p(10)};
+ assert.ok(groundActionWeight(action)>groundWeaponWeight(action));
+ assert.equal(groundWeaponWeight({...action,elapsed:GROUND_CONTACT_SECONDS}),1);
+ assert.equal(groundWeaponWeight({...action,kind:'retrieve',elapsed:0}),1);
+});
+test('the three new idle poses are deterministic live and lab variants',()=>{
+ const state={side:'red',activity:'idle',alert:'idle',velocity:0,aim:0,health:4};
+ assert.deepEqual([0,1,2].map(appearanceSeed=>armedPrecontactStyle({...state,appearanceSeed})),['relaxed','resting','uneasy']);
+ for(const pose of ['relaxed','resting','uneasy'])assert.equal(sampleNpcHostile('host-'+pose,2).pose.precontact,pose);
+});
+test('legacy capability families retain previously granted variants and historical costs',()=>{
+ const old={version:1,earned:['shotgun','load-carriage','smg'],credit:7,legacySuccessful:0};
+ const next=normalizeAuthorizations(old);
+ assert.equal(next.version,2);assert.equal(next.credit,7);
+ for(const id of ['shotgun-variants','advanced-carriage','compact-variants'])assert.ok(next.earned.includes(id));
+ assert.ok(validAuthorizationState(next));assert.equal(authorizationCost('shotgun'),12);assert.equal(authorizationCost('shotgun-variants'),6);
+ assert.ok(validAuthorizationReceipt({version:1,earned:'shotgun',creditBefore:14,creditAfter:6,change:12}));
+ const c=newDispatchPatrolCareer(812,false);
+ const first={...c,dispatchAuthorizations:{...initialAuthorizations(),earned:['shotgun']}};
+ assert.equal(careerEquipmentAllowed(first,'attachment','sling-traditional'),true);
+ assert.equal(careerEquipmentAllowed(first,'attachment','sling-two-point'),true);
+ assert.equal(careerEquipmentAllowed(first,'weapon-preset','r870-tactical-magpul'),false);
+ assert.equal(careerEquipmentAllowed({...first,dispatchAuthorizations:{...first.dispatchAuthorizations,version:1}},'weapon-preset','r870-tactical-magpul'),true);
+ const grant=advanceAuthorizations(initialAuthorizations(),{score:100,requestedDelta:9,seriousHarm:false,factors:[],version:1},{standing:100});
+ assert.ok(validAuthorizationReceipt(grant.receipt));
+});
+test('automatic evidence gather preserves item until contact and cancels when out of reach',()=>{
+ const item={id:'intel',p:p(0),discovered:true,collectedBy:null,collectedAt:null};
+ const a={id:'rook',side:'blue',health:4,p:p(0)};
+ const s={phase:'running',seconds:1,optionalIntel:[item],operators:[a],intelGather:{itemId:item.id,operatorId:a.id,elapsed:0,automatic:true}};
+ assert.equal(advanceOptionalIntel(s,.1,()=>true),null);assert.equal(item.collectedBy,null);
+ a.p=p(60);assert.equal(advanceOptionalIntel(s,.2,()=>true),null);assert.equal(s.intelGather,null);
+ a.p=p(0);s.intelGather={itemId:item.id,operatorId:a.id,elapsed:0,automatic:true};
+ assert.equal(advanceOptionalIntel(s,.25,()=>true).collectedBy,'rook');
+});
+test('temporary pistol holster restores only the prior drawn hand after the order',()=>{
+ const a={health:4,side:'blue',plan:[{id:10,kind:'interact'}],reload:0,aim:0,velocity:0,equipment:{slots:{primary:'primary-none'},secondary:{weapon:'glock-g19-gen3'}},secondarySwitch:{active:'secondary',desired:'secondary',fraction:1}};
+ for(let i=0;i<60;i++){beginRetentionTick(a,1/60);prepareHandsFree(a,1/60);}
+ assert.equal(a.secondarySwitch.active,'holstered');
+ assert.equal(restoreTemporarySidearm(a,1/60),false);
+ a.plan=[];
+ for(let i=0;i<60;i++){beginRetentionTick(a,1/60);restoreTemporarySidearm(a,1/60);}
+ assert.equal(a.secondarySwitch.active,'secondary');
+});

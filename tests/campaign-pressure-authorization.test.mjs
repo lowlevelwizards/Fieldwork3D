@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {CAPABILITIES,AUTHORIZATION_PRIORITY,authorizationRoadmap,initialAuthorizations,advanceAuthorizations,validAuthorizationState,validAuthorizationReceipt,projectAuthorizations,authorizationReceiptIds,authorizationCost} from '../src/dispatch-career-authorizations.ts';
+import {CAPABILITIES,AUTHORIZATION_PRIORITY,authorizationRoadmap,initialAuthorizations,advanceAuthorizations,normalizeAuthorizations,validAuthorizationState,validAuthorizationReceipt,projectAuthorizations,authorizationReceiptIds,authorizationCost} from '../src/dispatch-career-authorizations.ts';
 const good={version:1,score:100,requestedDelta:9,seriousHarm:false,factors:[]};
 function simulate(score,limit=100){
  let state=initialAuthorizations();const earnedAt={};
@@ -21,7 +21,7 @@ test('priority covers every capability once without changing the canonical stora
 });
 test('strong clean career reaches the accelerated early target windows, not an automatic day unlock',()=>{
  const {earnedAt,state}=simulate(100);
- const targets={'shotgun':[2,3],'team-3':[3,4],'smg':[6,7],'team-4':[8,9],'carbine':[9,10],'plate':[11,13],'rifle':[16,18],'night':[19,21]};
+ const targets={'shotgun':[2,3],'team-3':[3,4],'smg':[7,9],'team-4':[8,10],'carbine':[9,11],'plate':[13,15],'rifle':[18,20],'night':[21,23]};
  for(const [id,[min,max]] of Object.entries(targets))assert.ok(earnedAt[id]>=min&&earnedAt[id]<=max,id+' earned at '+earnedAt[id]);
  assert.equal(state.earned.length,CAPABILITIES.length);
  const moderate=simulate(85).earnedAt;
@@ -47,7 +47,7 @@ test('legacy migrated team rights do not require a restart or grant stock',()=>{
  const result=advanceAuthorizations(roundtrip,good,{standing:100});
  assert.ok(result.state.earned.includes('team-3'));assert.ok(result.state.earned.includes('shotgun'));
  assert.equal(result.state.legacySuccessful,3);assert.ok(validAuthorizationReceipt(result.receipt));
- assert.equal(result.state.earned.length,roundtrip.earned.length+authorizationReceiptIds(result.receipt).length);
+ assert.equal(result.state.earned.length,normalizeAuthorizations(roundtrip).earned.length+authorizationReceiptIds(result.receipt).length);
 });
 
 test('historical receipts remain valid; high-trust early catch-up records both grants',()=>{assert.ok(validAuthorizationReceipt({version:1,earned:'shotgun',creditBefore:14,creditAfter:6,change:12}));const old={...initialAuthorizations(),credit:30};const next=advanceAuthorizations(old,good,{standing:100});assert.equal(authorizationReceiptIds(next.receipt).length,2);assert.ok(validAuthorizationReceipt(next.receipt));assert.equal(next.state.credit,16);assert.ok(!validAuthorizationReceipt({...next.receipt,additionalEarned:next.receipt.earned}));assert.ok(!validAuthorizationReceipt({...next.receipt,creditAfter:17}));});

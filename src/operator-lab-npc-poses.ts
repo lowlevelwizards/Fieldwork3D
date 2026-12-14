@@ -53,6 +53,9 @@ export const NPC_LAB_POSES:readonly NpcLabPose[]=[
  {id:'civ-dragged',label:'DRAGGED',group:'CIVILIAN · INJURY',description:'Physical drag mode; transport-only silhouette'},
  {id:'civ-down',label:'INCAPACITATED / DOWN',group:'CIVILIAN · INJURY',description:'Actual incapacitation'},
  {id:'host-idle',label:'IDLE / WATCH',group:'HOSTILE · ENCOUNTER',description:'Existing armed idle body pose'},
+ {id:'host-relaxed',label:'IDLE / RELAXED',group:'HOSTILE · ENCOUNTER',description:'Relaxed standing, loose shoulders'},
+ {id:'host-resting',label:'IDLE / RESTING',group:'HOSTILE · ENCOUNTER',description:'Quiet standing rest, lowered head'},
+ {id:'host-uneasy',label:'IDLE / UNEASY',group:'HOSTILE · ENCOUNTER',description:'Nervous standing glances and tighter posture'},
  {id:'host-heard',label:'HEARD / INVESTIGATE',group:'HOSTILE · ENCOUNTER',description:'Acoustic head turn from personal evidence'},
  {id:'host-suspicious',label:'SUSPICIOUS / LOOK',group:'HOSTILE · ENCOUNTER',description:'Existing suspicion state and hearing'},
  {id:'host-aim',label:'FIRST CONTACT / AIM',group:'HOSTILE · ENCOUNTER',description:'Weapon handling owns the contact pose'},
@@ -195,6 +198,8 @@ export function sampleNpcHostile(id:string,clock:number):NpcHostileSample{
   down,surrender:surrendered,aiming:aim>.2,firing,
   turning:0,deterministic:true,aimBlend:aim,
   recoil:firing?.45:0,poseDiagnostics:false,
+  precontact:id==='host-relaxed'?'relaxed':id==='host-resting'?'resting':id==='host-uneasy'?'uneasy':id==='host-idle'?'watch':undefined,
+  authoredIdlePreview:id==='host-relaxed'||id==='host-resting'||id==='host-uneasy',
   downProgress:down||surrendered?
    Math.min(1,Math.max(0,(now-.8)/.55)):0
  };

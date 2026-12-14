@@ -1,0 +1,28 @@
+name: Releases G–O gameplay coherence
+on:
+  pull_request:
+    paths:
+      - 'src/breach-*.ts'
+      - 'src/dispatch-career-*.ts'
+      - 'src/ui/interaction-targets.ts'
+      - 'src/operator-lab-npc-poses.ts'
+      - 'tests/release-go-gameplay-coherence.test.mjs'
+      - '.github/workflows/release-go-gameplay-coherence.yml'
+  workflow_dispatch:
+concurrency:
+  group: release-go-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - name: Gameplay, legacy contracts and career migration
+        run: node --experimental-strip-types --test tests/release-go-gameplay-coherence.test.mjs tests/release-d-facing-authority.test.mjs tests/after-action-v5-score.test.mjs tests/animation-ha8-idle.test.mjs tests/weapon-retention-wr8.test.mjs tests/weapon-retention-wr10.test.mjs tests/weapon-retention-wr13.test.mjs tests/cc-civilian-resolution.test.mjs tests/oc-optional-intel.test.mjs tests/campaign-authorization-release-b.test.mjs tests/campaign-pressure-authorization.test.mjs tests/campaign-release-c-progression.test.mjs

@@ -41,7 +41,7 @@ export function rotate(a:TeamActor,goal:number,dt:number,s?:Session,owner:Facing
   a.pivotEpisode=selectPivotEpisode(a.heading,goal,
     clearance,a.pivotEpisode??null);
   const chosen=committedPivotDelta(a.heading,goal,a.pivotEpisode);
-  const speed=owner==='danger'?8:owner==='attention'?7.5:owner==='travel'?7:6.5;
+  const speed=owner==='danger'?7.5:owner==='attention'?7.5:owner==='travel'?7:6.5;
   commitFacingDelta(a,chosen,dt,speed);
   if(Math.abs(angleDifference(a.heading,goal))<.075)
     a.pivotEpisode=null;
