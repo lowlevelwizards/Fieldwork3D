@@ -128,6 +128,9 @@ export function createMedicalOrderHandler(port:OrderExecutionPort){
           }
         }
         if(friendly)releaseCasualtyPrimary(s,friendly);
+        // Transport deliberately leaves an unslung carrier weapon behind.
+        const placed=s.droppedFirearms.find(w=>w.id===a.groundedPrimaryId&&w.ownerId===a.id&&w.status==='loose');
+        if(placed)placed.deliberatePlacement=true;
         a.transportContact=undefined;
         a.actionTimer=0;clearCurrentOrderIssue(a);
         notify(s,a.name+' '+(mode==='drag'?'DRAGGING':'CARRYING')+' '+
