@@ -95,10 +95,12 @@ export function createOrderExecutor(port:OrderExecutionPort){
   // Still evaluate each living red's confirmed sight exactly once.
   let visibleThreat:TeamActor|undefined,nearestDistance=Infinity;
   let defensiveThreat:TeamActor|undefined,defensiveDistance=Infinity;
+  let retainedThreat:TeamActor|undefined;
   for(const e of s.operators){
     if(e.side!=='red'||e.health<=0||e.surrendered||
        !port.inSight(a,e,s))continue;
     const distance=d(a.p,e.p);
+    if(e.id===a.targetId)retainedThreat=e;
     if((a.firePolicy==='return'||s.manualCloseout&&a.firePolicy==='engage')&&distance<defensiveDistance&&defensiveContactEvidence(s.seconds,a,e)){
       defensiveThreat=e;defensiveDistance=distance;
     }
@@ -113,7 +115,7 @@ export function createOrderExecutor(port:OrderExecutionPort){
   if(defensiveThreat)visibleThreat=defensiveThreat;
   // Preserve a recognized contact across adjacent ticks instead of chasing
   // the closest silhouette when the firing system already owns a target.
-  else if(visibleThreat&&a.targetId){const retained=s.operators.find(e=>e.id===a.targetId&&e.side==='red'&&e.health>0&&!e.surrendered&&port.inSight(a,e,s));if(retained)visibleThreat=retained;}
+  else if(retainedThreat)visibleThreat=retainedThreat;
   if(authoredAttentionHeading(s,a,observedDanger)!==null)visibleThreat=undefined;
   if(profile)profile('threat-scan',performance.now()-threatStart);
   const orderStart=profile?performance.now():0;
@@ -141,12 +143,10 @@ export function createOrderExecutor(port:OrderExecutionPort){
       a.squeeze=false;a.squeezeTime=0;
     }
     a.velocity=Math.max(0,a.velocity-dt*160);
-    // One idle heading owner: confirmed visible contact > actual incoming
-    // hit > authored LOOK/WATCH. Do not turn once here and again in the
-    // actor phase; its later hit override is for *active* soft orders only.
+    // The same danger/attention precedence governs idle and active orders.
     const held=defensiveThreat?angle(a.p,defensiveThreat.p):
       recentHit??(visibleThreat?angle(a.p,visibleThreat.p):aimHeading(a));
-    if(a.health>0&&held!==null)rotate(a,held,dt,s,observedDanger||visibleThreat?'danger':'attention');
+    if(a.health>0&&held!==null&&!a.squeeze&&(!a.carryingId||a.transportArmed))rotate(a,held,dt,s,observedDanger||visibleThreat?'danger':'attention');
     return;
   }
   beginOrder(a,n,s.doors);
