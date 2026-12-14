@@ -22,3 +22,13 @@ test('flashlight draw and stow preserve the current pose on reversal',()=>{
  assert.equal(handheldLightPhase(stow,false,HANDHELD_LIGHT_SECONDS+1),0);
  assert.equal(handheldLightPhase(undefined,true,3),1);
 });
+
+import {operatorLightEmitting} from '../src/equipment-weapon-light-operations.ts';
+test('portable flashlight illuminates only after draw completes',()=>{
+ const actor={health:100,weaponLightOn:true,equipment:{slots:{primary:'primary-none',utility:'utility-light'}},handheldLightTransition:requestHandheldLightTransition(undefined,true,0)};
+ assert.equal(operatorLightEmitting(actor,0),false);
+ assert.equal(operatorLightEmitting(actor,HANDHELD_LIGHT_SECONDS/2),false);
+ assert.equal(operatorLightEmitting(actor,HANDHELD_LIGHT_SECONDS+.01),true);
+ actor.weaponLightOn=false;
+ assert.equal(operatorLightEmitting(actor,HANDHELD_LIGHT_SECONDS+.02),false);
+});
