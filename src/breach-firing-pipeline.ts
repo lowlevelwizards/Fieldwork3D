@@ -900,7 +900,7 @@ function fire(s:Session,a:TeamActor,dt:number){
   const hitAge=s.seconds-a.lastHitAt;
   const hitFacing=a.side==='blue'&&hitAge>=.16&&hitAge<=1.20?
     incomingHitFacing(a.heading,a.lastHitYaw,hitAge,
-      {busy:hitFacingInterrupted(a,s.seconds)}):null;
+      {busy:hitFacingInterrupted(a,s.seconds),retainAligned:true}):null;
   if(hitFacing!==null&&s.seconds-a.lastHitAt<.85&&
      Math.abs(angleDifference(hitFacing,angle(a.p,target.p)))>.75){
     a.weaponYaw=approachAngle(a.weaponYaw,hitFacing,dt*profile.turnSpeed*mods.turn);
