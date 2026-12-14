@@ -166,7 +166,9 @@ function assessOperationV2(d:OperationAssessment,explain:boolean){
  const add=(label:string,weight:number,value:number)=>factors.push({label,weight,value:unit(value)});
  const ratio=(n:number,total:number)=>unit(n/Math.max(1,total));
  const withdrawn=d.outcome==='failure'&&d.disposition==='withdrawn';
- add('MISSION RESOLUTION',30,d.outcome==='success'&&d.objective?1:d.objective?.65:withdrawn?.4:0);
+ const clinical=d.kind==='capture'?d.captureOutcome:undefined;
+ const resolution=d.outcome==='success'&&d.objective?1:d.objective?.65:withdrawn?.4:0;
+ add(clinical==='critical'?'MISSION RESOLUTION · CAPTIVE CRITICAL':clinical==='stabilized'?'MISSION RESOLUTION · CAPTIVE STABILIZED':clinical==='deceased'?'MISSION RESOLUTION · CAPTIVE DECEASED':'MISSION RESOLUTION',30,resolution*(clinical==='critical'?.70:clinical==='deceased'?.25:1));
  const harm=(d.civilianPlayerInjured??d.civilianInjured??0)*.22+(d.civilianPlayerDown??d.civilianDown??0)*.55+(d.civilianNearMisses??0)*.06;
  if((d.civilianTotal??0)>0||harm>0) add('CIVILIAN SAFETY & CONDUCT',25,.85+.15*ratio(d.civilianProtected??0,d.civilianTotal??0)-harm);
  const unresolved=d.handoverUnresolvedThreats??0,unsecured=d.unsecuredSurrenders??0;
@@ -183,7 +185,8 @@ function assessOperationV2(d:OperationAssessment,explain:boolean){
  const raw=scoreComponents.reduce((n,c)=>n+c.amount,0);
  let ceiling=d.outcome==='success'?100:withdrawn?69:54;
  if((d.civilianPlayerDown??0)>0)ceiling=Math.min(ceiling,69);
- if(unresolved>0||d.kind==='capture'&&d.captureOutcome==='critical')ceiling=Math.min(ceiling,89);
+ if(unresolved>0||clinical==='critical')ceiling=Math.min(ceiling,89);
+ if(clinical==='deceased')ceiling=Math.min(ceiling,54);
  const score=Math.round(Math.max(0,Math.min(ceiling,raw)));
  if(Math.abs(score-raw)>.001)scoreComponents.push({label:raw>ceiling?'OUTCOME LIMIT':'ROUNDING',amount:score-raw});
  const grade=d.outcome==='failure'&&!withdrawn?'F':score>=97?'S':score>=90?'A':score>=80?'B':score>=70?'C':score>=55?'D':'F';

@@ -44,7 +44,10 @@ export function moraleResponse(morale:number,suppression:number,
  if(pressure>0){
    const composure=context.identity?.composure??.5;
    const loyalty=context.identity?.loyalty??.5;
-   const social=support*(.7+loyalty);
+   // The largest groups get a modest additional cohesion term. High
+   // pressure can still overcome it; no absolute surrender immunity.
+   const cohesion=Math.min(.12,Math.max(0,(context.nearbyAllies??0)-2)*.04);
+   const social=support*(.7+loyalty)+cohesion;
    const readiness=context.surprised?.16*(1.25-composure*.5):0;
    // Directed commands are a stronger game compliance cue than a generic order.
    const command=context.commanded?(context.directedCommand?.40:.19)*Math.max(0,Math.min(1,context.commandClarity??1)):0;

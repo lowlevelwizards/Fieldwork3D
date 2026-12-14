@@ -70,7 +70,7 @@ export function environmentContact(a:TeamActor,id:string,p:Pt,height:number,now:
    prior.startedAt:now,releasedAt:releaseAt};
 }
 export function evidenceHandAvailable(a:TeamActor):boolean{
- return !(a.health<=0||a.surrendered||a.reload>0||a.treatmentActive||a.carryingId||a.traversal||a.targetId!==null||a.pace==='run'||a.doorHandContact||a.transportContact||a.secondaryReload||a.physicalContact?.releasedAt===null);
+ return !(a.health<=0||a.surrendered||a.reload>0||a.treatmentActive||a.carryingId||a.traversal||a.targetId!=null&&a.aim>.15||a.pace==='run'||a.doorHandContact||a.transportContact||a.secondaryReload||a.physicalContact?.releasedAt===null&&a.physicalContact.intent!=='brace'&&a.physicalContact.intent!=='teammate');
 }
 export function evidencePickupContact(s:Session,a:TeamActor,item:OptionalIntelItem):void{
  if(!evidenceHandAvailable(a))return;

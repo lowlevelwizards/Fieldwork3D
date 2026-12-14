@@ -22,7 +22,7 @@ test('G-O normalized live grades no longer saturate on bare success, and opportu
  assert.equal(assessOperation({...base,assessmentVersion:undefined}).score,100,'legacy API unchanged');
 });
 test('group confidence is bounded but meaningful across a larger fictional encounter',()=>{
- const ctx={perceivedPressure:.8,commanded:true,directedCommand:true,surprised:true,recentlySeenThreats:1};
+ const ctx={perceivedPressure:.55,commanded:true,directedCommand:true,surprised:true,recentlySeenThreats:1};
  assert.equal(moraleResponse(.55,0,0,'guard',ctx),'surrender');
  assert.notEqual(moraleResponse(.55,0,0,'guard',{...ctx,nearbyAllies:5}),'surrender');
  assert.equal(moraleResponse(.55,0,0,'guard',{...ctx,nearbyAllies:5}),moraleResponse(.55,0,0,'guard',{...ctx,nearbyAllies:99}));

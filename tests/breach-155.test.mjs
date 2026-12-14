@@ -22,12 +22,14 @@ test('155: five mission briefs specify distinct conditions without enemy leaks',
  assert.ok(brief.squad>=4);
  activateSite(null);
 });
-test('155: intelligence recovery is instant on physical contact and carried to extraction',()=>{
+test('155: intelligence recovery uses a short physical reach and is carried to extraction',()=>{
  const s=newSession(0,1),a=team(s)[0];
  enemies(s).forEach(e=>e.health=0);
  a.p={...s.scenario.objective};
  toggling(s);steps(s,1);
- assert.equal(s.mission,'extract','physically reached documents are acquired immediately');
+ assert.equal(s.mission,'secure','document remains until the short contact finishes');
+ steps(s,24);
+ assert.equal(s.mission,'extract','physically reached documents are acquired after contact');
  assert.equal(s.intelCarrierId,a.id,'only the actual collector carries them');
  assert.ok(s.battleEvents.some(e=>e.text==='DOCUMENTS RECOVERED'));
  a.p={...s.scenario.extract};steps(s,5);

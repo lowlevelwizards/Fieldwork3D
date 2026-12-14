@@ -2221,7 +2221,7 @@ function mission(s:Session,dt:number){
     if(!s.intelGather&&!timed){
       for(const finder of team(s)){
         if(!evidenceHandAvailable(finder))continue;
-        const item=s.optionalIntel.find(i=>i.discovered&&i.collectedBy===null&&evidenceReach(s,finder.p,i,31));
+        const item=s.optionalIntel.find(i=>i.discovered&&i.collectedBy===null&&evidenceReach(s,finder.p,i,31)&&i.id!==s.primaryIntelReach?.itemId);
         if(!item)continue;
         evidencePickupContact(s,finder,item);
         s.intelGather={itemId:item.id,operatorId:finder.id,elapsed:0,automatic:true};break;
