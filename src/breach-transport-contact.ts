@@ -19,8 +19,8 @@ export function sampleTransportContact(c:TransportContact){
  // Lower toward the recorded body, dwell briefly, then rise. Release uses
  // the same deterministic envelope, not a second character clock.
  return {progress:t,bend:ease(t/.28)*(1-ease((t-.72)/.28)),
-  reach:ease(t/.45)*(1-ease((t-.88)/.12)),
-  contact:t>=.45&&t<.88};
+  reach:c.kind==='pickup'?ease(t/.45):1-ease((t-.65)/.35),
+  contact:c.kind==='pickup'?t>=.45:t<.88};
 }
 
 /** Body-oriented visual contact candidates. The pair solver later replaces
