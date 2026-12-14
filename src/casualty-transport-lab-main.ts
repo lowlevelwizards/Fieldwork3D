@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {createOperatorRig,poseOperator} from './breach-operator-rig.ts';
 import type {OperatorPose} from './breach-operator-animation-contract.ts';
+import {initialSecondaryEquipment} from './secondary-equipment.ts';
 import {initialEquipmentLoadout} from './equipment-loadouts.ts';
 import {civilianSharedEquipment} from './breach-civilian-visuals.ts';
 import {initialWeaponConfiguration,setWeaponAttachment} from './equipment-weapon-assemblies.ts';
@@ -49,7 +50,8 @@ function rebuild(){
 }
 function draw(){
  const t=track[frame],m=mode(),sling=select('sling').value,neutral=select('subject').value==='civilian';
- const heading=t.pose?loadedCarrierHeading(m,t.carrier,t.patient,t.heading):t.heading;
+ const armed=select('handOccupancy').value==='one'&&t.stage!=='released';
+ const heading=t.pose&&!armed?loadedCarrierHeading(m,t.carrier,t.patient,t.heading):t.heading;
  const config=setWeaponAttachment(initialWeaponConfiguration('carbine'),'sling',sling);
  carrier.root.position.set(t.carrier.x,0,t.carrier.y);
  patient.root.position.set(t.patient.x,0,t.patient.y);
@@ -58,16 +60,17 @@ function draw(){
  const patientPose:OperatorPose={...base,authoredTransportPreview:transportPreview.value==='authored',x:t.patient.x,z:t.patient.y,heading:Math.PI,seconds:t.time,down:true,downProgress:1,injury:3,
   unarmedPreview:neutral,worldWeaponReleased:!neutral,equipment:neutral?civilianSharedEquipment():kit,transportPatient:t.pose};
  const carrierPose:OperatorPose={...base,authoredTransportPreview:transportPreview.value==='authored',x:t.carrier.x,z:t.carrier.y,heading,travelYaw:t.heading,seconds:t.time,
-  velocity:t.speed,stride:t.stride,equipment:kit,weaponConfiguration:config,gait:'walk',
+  velocity:t.speed,stride:t.stride,equipment:armed?{...kit,secondary:initialSecondaryEquipment('ct-lab-carrier','glock-g19-gen3')}:kit,weaponConfiguration:config,gait:'walk',
+  secondarySwitch:armed?{active:'secondary',desired:'secondary',fraction:1}:undefined,
   primaryGrounded:busy&&!supported,retentionTransition:busy&&supported?{mode:retentionMode,desired:retentionMode,weight:1}:undefined,
-  transportContact:t.contact,loadedTransport:t.pose?{mode:m,patientId:'patient',patient:t.patient,heading:t.heading,patientPose:t.pose}:undefined};
+  transportContact:t.contact?{...t.contact,armed}:undefined,loadedTransport:t.pose?{armed,mode:m,patientId:'patient',patient:t.patient,heading:t.heading,patientPose:t.pose}:undefined};
  poseOperator(patient,patientPose,0);poseOperator(carrier,carrierPose,0);
  const points=t.pose?patientTransportContacts(t.pose,heading):null;
  const show=!!points&&el<HTMLInputElement>('contacts').checked;
  const errors:number[]=[];
  for(let i=0;i<2;i++){
-  markers[i].visible=lines[i].visible=show;
-  if(points){const wrist=carrier.arms[i].hand.getWorldPosition(new THREE.Vector3());errors.push(wrist.distanceTo(points[i]));
+  markers[i].visible=lines[i].visible=show&&(!armed||i===0);
+  if(points&&(!armed||i===0)){const wrist=carrier.arms[i].hand.getWorldPosition(new THREE.Vector3());errors.push(wrist.distanceTo(points[i]));
    markers[i].position.copy(points[i]);const pos=lines[i].geometry.getAttribute('position');pos.setXYZ(0,wrist.x,wrist.y,wrist.z);pos.setXYZ(1,points[i].x,points[i].y,points[i].z);pos.needsUpdate=true;lines[i].geometry.computeBoundingSphere();}
  }
  const focus=new THREE.Vector3((t.carrier.x+t.patient.x)/2,t.pose?.mode==='carry'?21:12,(t.carrier.y+t.patient.y)/2);
@@ -92,7 +95,7 @@ function draw(){
  slider.value=String(frame);detail.textContent=t.stage.toUpperCase()+' · '+t.time.toFixed(2)+'s / FRAME '+frame+'\nSPEED '+t.speed.toFixed(1)+' · SEPARATION '+Math.hypot(t.carrier.x-t.patient.x,t.carrier.y-t.patient.y).toFixed(1)+' · BLOCKED '+t.blocked+'\nWRIST ERROR '+(errors.length?errors.map(e=>e.toFixed(2)).join(' / '):'—')+(compare.checked?'\nRIGHT: PROCEDURAL PAIR · WRIST ERROR '+(referenceErrors.map(e=>e.toFixed(2)).join(' / ')||'—')+' · shared track, reference shifted visually only':'');
 }
 for(const id of ['mode','scenario'])select(id).onchange=rebuild;
-for(const id of ['sling','view','ha12Preview'])select(id).onchange=()=>{dirty=true;};
+for(const id of ['sling','view','ha12Preview','handOccupancy'])select(id).onchange=()=>{dirty=true;};
 compare.onchange=()=>{dirty=true;};
 select('subject').onchange=()=>{clearReference();scene.remove(patient.root);patient.dispose();patient=createOperatorRig('ct-lab-patient',select('subject').value==='red'?'red':'blue',true);scene.add(patient.root);dirty=true;};
 el('play').onclick=()=>{playing=!playing;el('play').textContent=playing?'PAUSE':'PLAY';if(frame===track.length-1)frame=0;dirty=true;};
