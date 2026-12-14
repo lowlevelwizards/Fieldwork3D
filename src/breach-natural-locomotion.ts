@@ -37,7 +37,7 @@ export function samplePelvisCadence(feet:readonly [FootTarget,FootTarget]):Carry
  return sampleCarryCadence(feet,22,0);
 }
 export function naturalPelvisSide(c:CarryCadence,gait:'walk'|'run'|'pie'|'squeeze'|undefined,posture:'stand'|'crouch',injury:number):number{
- const amplitude=gait==='run'?.42:gait==='pie'||gait==='squeeze'?.16:.36;
+ const amplitude=gait==='run'?.30:gait==='pie'||gait==='squeeze'?.16:.29;
  return Math.max(-1,Math.min(1,c.transfer))*amplitude*(posture==='crouch'?.6:1)*(injury>=2?.65:1);
 }
 /** Exponential approach is applied only to the scalar hip request before
