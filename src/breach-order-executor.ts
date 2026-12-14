@@ -106,7 +106,10 @@ export function createOrderExecutor(port:OrderExecutionPort){
       visibleThreat=e;nearestDistance=distance;
     }
   }
-  const observedDanger=!!defensiveThreat;
+  const hitAge=s.seconds-a.lastHitAt;
+  const recentHit=hitAge>=.16&&hitAge<=1.2&&!defensiveThreat?
+    incomingHitFacing(a.heading,a.lastHitYaw,hitAge,{busy:hitFacingInterrupted(a,s.seconds),retainAligned:true}):null;
+  const observedDanger=!!defensiveThreat||recentHit!==null;
   if(defensiveThreat)visibleThreat=defensiveThreat;
   if(authoredAttentionHeading(s,a,observedDanger)!==null)visibleThreat=undefined;
   if(profile)profile('threat-scan',performance.now()-threatStart);
@@ -127,7 +130,7 @@ export function createOrderExecutor(port:OrderExecutionPort){
     const threat=visibleThreat;
     if(threat){
       a.motorPause='contact';
-      a.velocity=0;rotate(a,angle(a.p,threat.p),dt,s);return;
+      a.velocity=0;rotate(a,angle(a.p,threat.p),dt,s,'danger');return;
     }
   }
   if(!n||a.health<=0){
@@ -138,13 +141,9 @@ export function createOrderExecutor(port:OrderExecutionPort){
     // One idle heading owner: confirmed visible contact > actual incoming
     // hit > authored LOOK/WATCH. Do not turn once here and again in the
     // actor phase; its later hit override is for *active* soft orders only.
-    const hitAge=s.seconds-a.lastHitAt;
-    const recentHit=hitAge>=.16&&hitAge<=1.2&&!visibleThreat?
-      incomingHitFacing(a.heading,a.lastHitYaw,hitAge,
-        {busy:hitFacingInterrupted(a,s.seconds)}):null;
-    const held=visibleThreat?angle(a.p,visibleThreat.p):
-      recentHit??aimHeading(a);
-    if(a.health>0&&held!==null)rotate(a,held,dt,s);
+    const held=defensiveThreat?angle(a.p,defensiveThreat.p):
+      recentHit??(visibleThreat?angle(a.p,visibleThreat.p):aimHeading(a));
+    if(a.health>0&&held!==null)rotate(a,held,dt,s,observedDanger||visibleThreat?'danger':'attention');
     return;
   }
   beginOrder(a,n,s.doors);
@@ -164,7 +163,7 @@ export function createOrderExecutor(port:OrderExecutionPort){
    if(executeEntryOrder(s,a,n,dt))return;
    if(executeMedicalOrder(s,a,n,dt))return;
    if(executeInteractionOrder(s,a,n,dt))return;
-   if(executeMovementOrder(s,a,n,dt,visibleThreat,profile))return;
+   if(executeMovementOrder(s,a,n,dt,visibleThreat,profile,recentHit))return;
    if(n.kind==='holdClear'||n.kind==='wait'){
      advanceWaitOrder(s,a,n,dt,port.inSight,port.notify,completeOrder);return;
    }
