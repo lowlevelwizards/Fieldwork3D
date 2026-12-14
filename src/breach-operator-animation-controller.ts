@@ -1822,7 +1822,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     if((!transportStow||armedTransport&&i===1)&&secondaryTarget&&secondaryTarget.weight>0&&(!armedTransport||i===1)){
       let shoulder=shoulderFor(i);
       const actualSource=coupled?.arms??coordinatedDynamic?.arms;
-      const source=!hasIssuedPrimary(p.equipment)?neutralMannequinWrist(sign as -1|1):
+      const source=p.primaryGrounded||!hasIssuedPrimary(p.equipment)?neutralMannequinWrist(sign as -1|1):
         switchingSlung&&retention?(i===0?retention.left:retention.right):
         actualSource?actualSource[i].effector:i===0?fit.support:fit.primary;
       const target=i===0?secondaryTarget.support:secondaryTarget.firing;
