@@ -539,7 +539,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
         if(a.watch)rotate(a,angle(a.p,a.watch),dt,s);
       }else if(s.site?.encounter?.careerBand!==undefined&&a.encounterRole==='occupant'&&a.encounterActivity==='idle'){
         // No stale observation point back at the original spawn.
-        a.watch={x:a.p.x+Math.cos(a.heading)*30,y:a.p.y+Math.sin(a.heading)*30};
+        a.watch=localFixtureObservation(a.p,world.cover,s.site?.rooms??[])??watchPoint(a.p,s.doors,world);
       }
       if(a.npcRoutineV2){a.routineTravelIndex=undefined;a.routineTravelStartedAt=undefined;a.routineFailures=0;}
       noteNpcActivity(s,a,'arrived');

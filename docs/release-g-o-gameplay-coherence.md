@@ -9,3 +9,7 @@ L: unified person status and distinct nearby interaction glyphs, shared picking,
 M: persistent safe evacuation, arrival, retry feedback; automatic support-hand evidence collection.
 N: early sling access, incremental unlocks, legacy receipts and equipment ownership, economy and difficulty.
 O: focused automated tests, reconcile broad failures, mobile visual and campaign acceptance. Do not declare completion until verified.
+
+## Implementation and outstanding acceptance
+Committed: passive carry alignment and turn rate adjustments, v2 scoring with legacy API, stronger local group support, seeded standing idle variants and fixture-directed looks, ground-seat choreography and duplicate suppression, sidearm redraw, proximity glyphs, safe-prefix directed movement, short optional evidence gather, and v2 career capability migration with cheaper minor releases. Existing authored watch/strafe, historical replay frames, physical geometry, and original authorization receipt costs are preserved by design.
+Outstanding: deeper full-body pivot and arm-contact acceptance; substantial seated/leaning poses with physical support; exact weapon-to-hand continuity on mobile; primary objective pickup still needs synchronized contact; campaign economy distribution and all cross-release tests. Do not claim release acceptance until CI and manual validation complete.

@@ -22,7 +22,7 @@ export function retentionBusy(a:Pick<TeamActor,'retentionTransition'>){
 const redrawAfter=new WeakMap<TeamActor,number>();
 export function restoreTemporarySidearm(a:TeamActor,dt:number):boolean{
  const order=redrawAfter.get(a);if(order===undefined)return false;
- const n=a.plan[0];
+ const n=a.plan?.[0];
  if(a.health<=0||a.surrendered||!a.equipment?.secondary?.weapon||n?.kind==='switch-weapon'){redrawAfter.delete(a);return false;}
  if(n?.id===order||a.carryingId||a.transportContact||a.treatmentActive||a.traversal||a.reload>0||a.secondaryReload||a.primaryPlacement&&(a.primaryPlacement.kind==='place'||a.primaryPlacement.kind==='retrieve'||a.primaryPlacement.elapsed<.48)||retentionBusy(a)||shieldIsHeld(a.shieldState))return false;
  const primary=hasIssuedPrimary(a.equipment);
@@ -33,7 +33,7 @@ export function restoreTemporarySidearm(a:TeamActor,dt:number):boolean{
  return true;
 }
 export function prepareHandsFree(a:TeamActor,dt:number,s?:Session):boolean{
- const order=a.plan[0];
+ const order=a.plan?.[0];
  if(order&&a.secondarySwitch?.active==='secondary'&&a.secondarySwitch.fraction>=1)redrawAfter.set(a,order.id);
  // No primary switch or temporary firearm placement for a pistol-only actor.
  if(!hasIssuedPrimary(a.equipment)){

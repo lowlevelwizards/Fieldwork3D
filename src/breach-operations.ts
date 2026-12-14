@@ -179,13 +179,13 @@ function assessOperationV2(d:OperationAssessment,explain:boolean){
  if((d.weaponsAvailable??0)>0)extras.push(ratio(d.weaponsSecured??0,d.weaponsAvailable!));
  add('EVIDENCE & EFFICIENCY',10,extras.reduce((a,b)=>a+b,0)/extras.length);
  const total=factors.reduce((n,f)=>n+f.weight,0);
- const scoreComponents=factors.map(f=>({label:f.label,amount:Math.round(100*f.weight*f.value/total*10)/10}));
+ const scoreComponents=factors.map(f=>({label:f.label,amount:Math.round(100*f.weight*f.value/total)}));
  const raw=scoreComponents.reduce((n,c)=>n+c.amount,0);
  let ceiling=d.outcome==='success'?100:withdrawn?69:54;
  if((d.civilianPlayerDown??0)>0)ceiling=Math.min(ceiling,69);
  if(unresolved>0||d.kind==='capture'&&d.captureOutcome==='critical')ceiling=Math.min(ceiling,89);
  const score=Math.round(Math.max(0,Math.min(ceiling,raw)));
- if(Math.abs(score-raw)>.001)scoreComponents.push({label:raw>ceiling?'OUTCOME LIMIT':'ROUNDING',amount:Math.round((score-raw)*10)/10});
+ if(Math.abs(score-raw)>.001)scoreComponents.push({label:raw>ceiling?'OUTCOME LIMIT':'ROUNDING',amount:score-raw});
  const grade=d.outcome==='failure'&&!withdrawn?'F':score>=97?'S':score>=90?'A':score>=80?'B':score>=70?'C':score>=55?'D':'F';
  const summary={grade,score,accuracy:d.shots?Math.round(d.hits/d.shots*100):0,survived:Math.max(0,d.teamSize-d.casualties)};
  return explain?{...summary,scoreComponents}:summary;

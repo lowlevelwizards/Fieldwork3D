@@ -12,8 +12,8 @@ export function interactionTargets(s:Session,selected:string,peopleOnly=false):I
  const actor=s.operators.find(a=>a.id===selected&&a.side==='blue'&&a.health>0);
  if(!actor)return [];
  const result:InteractionTarget[]=[];
- const add=(kind:InteractionTarget['kind'],id:string,p:Pt,height:number,label:string,powerState?:InteractionTarget['powerState'],status?:InteractionTarget['status'],reach=Infinity)=>{
-  const distance=Math.hypot(p.x-actor.p.x,p.y-actor.p.y);
+ const add=(kind:InteractionTarget['kind'],id:string,p:Pt,height:number,label:string,powerState?:InteractionTarget['powerState'],status?:InteractionTarget['status'],reach=Infinity,edgeDistance?:number)=>{
+  const distance=edgeDistance??Math.hypot(p.x-actor.p.x,p.y-actor.p.y);
   // Distant objects remain physically visible but do not carpet the map with UI.
   const glyph=kind==='person'?'person':kind==='electrical'?'power':id.startsWith('prop:')?'furniture':id.startsWith('weapon:')?'weapon':id.startsWith('window:')?'window':'light';
   const limit=kind==='person'?Infinity:Math.min(reach,glyph==='furniture'?42:glyph==='weapon'?42:glyph==='window'?65:glyph==='power'?50:42);
@@ -30,8 +30,10 @@ export function interactionTargets(s:Session,selected:string,peopleOnly=false):I
   (w.operable&&!w.shattered||windowCanBash(w)||(normalizeWindowCovering(w)?.integrity??0)>0))
   add('object','window:'+w.id,w,Math.max(14,w.sillHeight??14)+5,'WINDOW');
  for(let i=0;i<s.coverState.length;i++){
-  const o=s.coverState[i];if(nearby(o)&&s.intel.cover.has(i)&&canRelocateCover(o)&&liveVisibility(s,o))
-   add('object','prop:'+coverTargetToken(o,i),o,8,(o.fixture??'OBJECT').replaceAll('-',' ').toUpperCase());
+  const o=s.coverState[i];
+   const edge=Math.hypot(Math.max(0,Math.abs(o.x-actor.p.x)-o.w/2),Math.max(0,Math.abs(o.y-actor.p.y)-o.h/2));
+   if(edge<=28&&s.intel.cover.has(i)&&canRelocateCover(o)&&liveVisibility(s,o))
+    add('object','prop:'+coverTargetToken(o,i),o,8,(o.fixture??'OBJECT').replaceAll('-',' ').toUpperCase(),undefined,undefined,28,edge);
  }
  for(const owner of s.operators)if(owner.droppedFlashlight&&nearby(owner.droppedFlashlight.p)&&liveVisibility(s,owner.droppedFlashlight.p))
   add('object','flashlight:'+owner.id,owner.droppedFlashlight.p,2,'DROPPED FLASHLIGHT');
@@ -56,6 +58,8 @@ export function paintInteractionTargets(ctx:CanvasRenderingContext2D,targets:rea
   const r=t.radius;
   ctx.beginPath();
   if(t.status==='active'){ctx.strokeStyle='#d7a97e';ctx.moveTo(p.x-r,p.y-r/2);ctx.lineTo(p.x-r,p.y-r);ctx.lineTo(p.x-r/2,p.y-r);ctx.moveTo(p.x+r,p.y+r/2);ctx.lineTo(p.x+r,p.y+r);ctx.lineTo(p.x+r/2,p.y+r);ctx.stroke();ctx.beginPath();ctx.arc(p.x,p.y,Math.max(1.4,r*.45),0,Math.PI*2);ctx.fill();}
+  else if(t.status==='surrendered'){ctx.strokeStyle='#e4d9bf';ctx.moveTo(p.x-r,p.y+r);ctx.lineTo(p.x-r,p.y-r);ctx.moveTo(p.x+r,p.y+r);ctx.lineTo(p.x+r,p.y-r);ctx.stroke();ctx.beginPath();ctx.arc(p.x,p.y,Math.max(1.4,r*.45),0,Math.PI*2);ctx.fill();}
+  else if(t.status==='down'){ctx.moveTo(p.x-r,p.y);ctx.lineTo(p.x+r,p.y);ctx.moveTo(p.x,p.y-r);ctx.lineTo(p.x,p.y+r);ctx.stroke();}
   else if(t.status==='restrained'){ctx.strokeStyle='#b2cabb';ctx.arc(p.x-r*.55,p.y,r*.55,0,Math.PI*2);ctx.moveTo(p.x+r*1.1,p.y);ctx.arc(p.x+r*.55,p.y,r*.55,0,Math.PI*2);ctx.stroke();}
   else if(t.glyph==='weapon'){ctx.rect(p.x-r,p.y-r*.32,r*2,r*.64);ctx.fill();ctx.stroke();}
   else if(t.glyph==='furniture'||t.glyph==='window'){ctx.rect(p.x-r,p.y-r,r*2,r*2);ctx.stroke();}

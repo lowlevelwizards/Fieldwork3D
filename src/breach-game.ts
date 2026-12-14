@@ -22,7 +22,8 @@ import {planWait,planSync} from './breach-plan-utility-commands.ts';
 import {assembleSession} from './breach-session-factory.ts';
 import {suspectHandoverCare,civilianHandoverCare} from './dispatch-handover-care.ts';
 import {canConcludeWithdrawal,operationExitAuthorized,canHandOverScene,commitIndividualExtractions,commitTransportExtractions,commitEscortedSuspectExtractions,commitCivilianExtractions,sceneHandoverBlocker,deployedTeam} from './breach-operation-outcomes.ts';
-import {observeOptionalIntel,beginOptionalIntelGather,collectProximityOptionalIntel,advanceOptionalIntel,updateEvidenceSupport,
+import {safeCivilianRoutePrefix} from './breach-civilian-directed-route.ts';
+import {observeOptionalIntel,beginOptionalIntelGather,advanceOptionalIntel,updateEvidenceSupport,
  type OptionalIntelItem,type OptionalIntelGather,eligibleOptionalIntel}
  from './breach-optional-intel.ts';
 import {evidenceReach,evidencePickupContact,powerContactStandpoint} from './breach-environment-contact.ts';
@@ -2208,6 +2209,10 @@ function mission(s:Session,dt:number){
   if(s.optionalIntel.length){
     // Legacy authored gathers remain timed; automatic gathers use a short
     // support-hand reach and the same physical custody authority.
+    if(s.intelGather?.automatic){
+      const finder=team(s).find(a=>a.id===s.intelGather?.operatorId);
+      if(!finder||finder.health<=0||finder.reload>0||finder.secondaryReload||finder.treatmentActive||finder.carryingId||finder.traversal||finder.targetId!==null||finder.pace==='run'||finder.doorHandContact||finder.transportContact)s.intelGather=null;
+    }
     const timed=advanceOptionalIntel(s,dt,(from,_to,item,reach)=>
       evidenceReach(s,from,item,reach));
     // Begin a brief automatic reach without requiring a manual pickup order.
@@ -2267,13 +2272,8 @@ function mission(s:Session,dt:number){
         const known=(p:Pt)=>s.seenGround.has(microKeyAt(Math.floor(p.x/10),Math.floor(p.y/10)))||
           s.seenGround.has('fine:'+Math.floor(p.x/20)+','+Math.floor(p.y/20))||
           liveVisibility(s,p)||pointInExtraction(p,s.scenario.extract);
-        let from=person.p;const valid=path.length>0&&near(path.at(-1)!,command.destination,20)&&path.every(to=>{
-          const length=d(from,to),steps=Math.max(1,Math.ceil(length/8));
-          const allowed=sweptBodyClear(from,to,s.doors,OPERATOR_RADIUS,sessionWorldGeometry(s))&&
-            Array.from({length:steps},(_,i)=>({x:from.x+(to.x-from.x)*(i+1)/steps,y:from.y+(to.y-from.y)*(i+1)/steps})).every(known);
-          from=to;return allowed;
-        });
-        if(!valid||(command.kind==='evacuate'&&person.fear>.85)){
+        const safe=safeCivilianRoutePrefix(person.p,path,known,(from,to)=>sweptBodyClear(from,to,s.doors,OPERATOR_RADIUS,sessionWorldGeometry(s)));
+        if(!safe.length||(command.kind==='evacuate'&&person.fear>.85)){
           person.nav=[];person.goal=null;person.velocity=0;
           // Keep an assigned command through temporary obstructions; retry boundedly.
           if(!command.waiting)notify(s,'PERSON WAITING — SAFE ROUTE UNAVAILABLE');
@@ -2281,8 +2281,8 @@ function mission(s:Session,dt:number){
         }else{
           if(command.waiting)notify(s,'PERSON RESUMING MOVEMENT');
           command.waiting=false;
-          person.nav=path.filter(point=>d(point,person.p)>5).map(clone);
-          person.goal=clone(command.destination);person.lastEscortRouteAt=s.seconds;
+          person.nav=safe.filter(point=>d(point,person.p)>5).map(clone);
+          person.goal=clone(safe.at(-1)!);person.lastEscortRouteAt=s.seconds;
         }
       }
       continue;

@@ -320,15 +320,18 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const pelvisCadence=samplePelvisCadence(p.replayFeet??targets);
   const pelvisSide=sampleOperatorPelvisSide(r,p,pelvisEligible?
     naturalPelvisSide(pelvisCadence,p.gait,p.posture,p.injury):undefined,dt,discontinuity);
+  // Passive locomotion consumes the resolved body heading. An old firing
+  // bearing must not rotate a walking chest or a carried sidearm.
+  const alignedCarryHeading=!p.aiming&&!p.firing&&aimLevel<.01&&physicalSpeed>3&&!p.handlingOverride?p.heading:p.shotHeading??p.heading;
   const turn=turnHierarchy({pelvisYaw:headingYaw,
-    bodyHeading:p.heading,targetHeading:p.shotHeading??p.heading,
+    bodyHeading:p.heading,targetHeading:alignedCarryHeading,
     speed:physicalSpeed,aiming:p.aiming});
   // Never smooth from frame.chest.rotation.y. Later body sway, stance and
   // coordinated IK add offsets to that Euler, which must not persist as
   // the next frame's starting point.
   if(natural){
     const bodyDelta=diff(headingYaw,-p.heading);
-    const targetDelta=diff(headingYaw,-(p.shotHeading??p.heading));
+    const targetDelta=diff(headingYaw,-alignedCarryHeading);
     turn.chestYaw=passiveChestTurn(bodyDelta)*.82+passiveChestTurn(targetDelta)*.18;
     turn.headYaw=passiveChestTurn(targetDelta-turn.chestYaw,.43);
   }
@@ -807,7 +810,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const data=weaponGrips(p.weapon,p.weaponConfiguration,
     handling,relaxedLowReady);
   const recoil=p.recoil??(p.firing?1.5:0);
-  const rawRelativeYaw=-(p.shotHeading??p.heading)-r.legacyYaw-
+  const rawRelativeYaw=-alignedCarryHeading-r.legacyYaw-
     frame.chest.rotation.y+(cohesiveGrip?torso.yaw:0);
   const relativeYaw=consolidated?0:natural||passiveFallback?passiveCarryTurn(rawRelativeYaw):rawRelativeYaw;
   const shoulderFor=(i:number)=>{
@@ -2273,7 +2276,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   // The fixed-step fraction also gives deterministic replay and reversal.
   presentSecondaryDraw(r.hip,r.arms[1].hand,p.equipment?.secondary,
     restraintActive?0:switchPose.pistol,!p.down&&!p.surrender,
-    p.shotHeading??p.heading,p.labPistolPitch??secondaryCarryPitch(livePistolStance),p.labPistolScale,
+    alignedCarryHeading,p.labPistolPitch??secondaryCarryPitch(livePistolStance),p.labPistolScale,
     p.labPistolContacts?.primaryFromPivot);
   presentSecondaryReload(r.hip,r.arms[0].hand,p.equipment?.secondary,
     !p.down&&!p.surrender?p.secondaryReload:null,
