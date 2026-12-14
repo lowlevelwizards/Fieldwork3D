@@ -150,7 +150,7 @@ export function createMovementOrderHandler(port:OrderExecutionPort){
  const {approach}=port;
  return function executeMovementOrder(s:Session,a:TeamActor,n:PlanNode,dt:number,
   visibleThreat:TeamActor|undefined,
-  profile?:((section:string,elapsedMs:number)=>void),recentHit:number|null=null):boolean{
+  profile?:((section:string,elapsedMs:number)=>void),recentHit:number|null=null,actionableDanger=false):boolean{
   // D3.34: an irrecoverable, genuinely FAILED generated STACK
   // member must not walk the same locked route forever OR falsely count
   // ready at an unreachable SYNC. Leave the order intact and expose the
@@ -372,7 +372,7 @@ export function createMovementOrderHandler(port:OrderExecutionPort){
     const tracking=!running&&!interruptsWatch(n,a.pace)&&(a.aimInstruction?.mode==='track'||
       n.aimMode==='track');
     const cautious=!running&&(n.moveMode==='strafe'||tracking);
-    // Running temporarily suspends tracking but never deletes WATCH.
+    // Physical actions suspend tracking; running clears it intentionally.
     // Q6: generated STACK positions are often far from the operator.
     // Use ordinary walk while traversing the clear long approach; resume
     // cautious tracking footwork inside the final 36 world-unit envelope.
@@ -481,10 +481,10 @@ export function createMovementOrderHandler(port:OrderExecutionPort){
     if(n.aimMode==='free'&&n.facing!==undefined){
       // LOOK deliberately orients at this node, then releases any tracking
       // or fixed strafe constraint. The next move faces the travel direction.
-      if(recentHit!==null||visibleThreat){rotate(a,recentHit??angle(a.p,visibleThreat!.p),dt,s,'danger');return true;}
+      if(recentHit!==null||actionableDanger&&visibleThreat){rotate(a,recentHit??angle(a.p,visibleThreat!.p),dt,s,'danger');return true;}
       if(!rotate(a,n.facing,dt,s,'attention'))return true;
       // Briefly settle the sightline, allowing normal time-based acquisition.
-      if(!visibleThreat&&a.waitRemaining<.22){
+      if(a.waitRemaining<.22){
         a.waitRemaining+=dt;return true;
       }
       if(s.manualCloseout&&n.aimLabel==='look'&&a.pace!=='run')
@@ -507,11 +507,13 @@ export function createMovementOrderHandler(port:OrderExecutionPort){
         executedSettle:{...a.p},source:'order-completed'});
     pop(a);return true;
   }
+  // WATCH/LOOK attached to a WAIT/SYNC node is applied on arrival as well.
+  if(at&&!interruptsWatch(n,a.pace)&&['wait','holdClear','sync'].includes(n.kind)&&n.aimMode)applyAimNode(a,n);
   // Physical tasks own orientation; wait/sync may continue attention.
   if(interruptsWatch(n,a.pace)){
     if(n.facing!==undefined&&!rotate(a,n.facing,dt,s,'physical'))return true;
   }else{
-    const held=a.carryingId&&!a.transportArmed?null:recentHit??(visibleThreat?angle(a.p,visibleThreat.p):n.facing??aimHeading(a));
+    const held=a.carryingId&&!a.transportArmed?null:recentHit??(visibleThreat?angle(a.p,visibleThreat.p):aimHeading(a)??n.facing??null);
     if(held!==null&&!rotate(a,held,dt,s,recentHit!==null||visibleThreat?'danger':'attention')&&n.facing!==undefined&&recentHit===null&&!visibleThreat)return true;
   }
 
