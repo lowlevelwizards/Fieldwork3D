@@ -13,6 +13,7 @@ import {beginOperatorAnimationFrame,sampleOperatorTurnAngles,sampleOperatorPelvi
 import {beginOperatorFramePose,workingOperatorRig,finishOperatorFramePose}
  from './breach-operator-frame-output.ts';
 import {updateOperatorAppearance} from './breach-operator-appearance.ts';
+import {handheldLightPhase} from './breach-handheld-light-gesture.ts';
 import {groundActionWeight} from './breach-ground-action-pose.ts';
 import {presentHandheldFlashlight} from './rendering/breach-handheld-flashlight-presenter.ts';
 import {presentSecondaryDraw,presentSecondaryReload} from './secondary-holster-visual.ts';
@@ -149,7 +150,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const attachments=equipment.attachments;
   dt=frameDt;
   const appearanceStart=profilePose?performance.now():0;
-  const clothing=updateOperatorAppearance(r,p);
+  const flashlightPhase=p.down||p.surrender||p.flashlightDropped||p.secondaryReload?0:handheldLightPhase(p.handheldLightTransition,!!p.handheldLightHeld,p.seconds);
+  const clothing=updateOperatorAppearance(r,flashlightPhase>=.45===!!p.handheldLightHeld?p:{...p,handheldLightHeld:flashlightPhase>=.45});
   // Appearance owns pack presence; the pose snapshot predates this update.
   attachments[EAI.pack].visible=r.pack.visible;
   if(profilePose)appearanceMs=performance.now()-appearanceStart;
@@ -1757,9 +1759,12 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     }
     // C1/C2: the same finished support wrist owns the lamp in both
     // empty-hand and sidearm presentation. Action owners always win.
-    if(i===0&&handOwners.left==='flashlight'&&!transportStow&&!loaded&&!p.down&&!p.surrender&&!p.secondaryReload){
+    if(i===0&&flashlightPhase>0&&(handOwners.left==='flashlight'||(!p.handheldLightHeld&&!physicalContact&&!doorActive&&!reloadActive&&!equipmentActive&&!treatmentActive&&!throwActive&&!shieldHeld))&&!transportStow&&!loaded&&!p.down&&!p.surrender&&!p.secondaryReload){
       const shoulder=shoulderFor(i),target=secondaryTarget?.firing;
-      const requested=target?P(target.x-2,target.y-3,target.z-3):P(9,-3,-6);
+      const ready=target?P(target.x-2,target.y-3,target.z-3):P(9,-3,-6);
+      const neutral=secondaryTarget?P(secondaryTarget.support.x,secondaryTarget.support.y,secondaryTarget.support.z):neutralMannequinWrist(-1);
+      const socket=P(3,-11,-8);
+      const requested=flashlightPhase<=.45?neutral.lerp(socket,smooth(flashlightPhase/.45)):socket.lerp(ready,smooth((flashlightPhase-.45)/.55));
       const solved=solveTwoBone(shoulder,requested,10,10,P(4,-8,-4),ARM_LIMITS);
       arm.bend.copy(solved.bendPlane);arm.outOfReach=!solved.reached;
       r.elbowSpread[i]=Math.max(0,shoulder.z-solved.joint.z);
@@ -2240,7 +2245,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     finalEquipment.attachmentOutputs);
   // Exactly one commit of the six validated, rig-local output stages.
   commitOperatorPoseOutput(r,p);
-  presentHandheldFlashlight(r,handOwners.left==='flashlight'&&!p.down&&!p.surrender&&!p.secondaryReload);
+  presentHandheldFlashlight(r,flashlightPhase>=.45&&(handOwners.left==='flashlight'||(!p.handheldLightHeld&&!physicalContact&&!doorActive&&!reloadActive&&!equipmentActive&&!treatmentActive&&!throwActive&&!shieldHeld))&&!transportStow&&!loaded&&!groundGrips&&!p.down&&!p.surrender&&!p.secondaryReload);
   // The historical gripError also includes authored-fit residuals. An
   // opt-in QA witness records the visible wrist relative to the resolved
   // contact only when that hand truly owns the primary weapon. Exclude
