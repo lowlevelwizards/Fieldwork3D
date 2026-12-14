@@ -1282,7 +1282,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const noHeldFirearm=(p.primaryGrounded||!hasIssuedPrimary(p.equipment))&&
     (!p.equipment?.secondary?.weapon||switchPose.pistol<=.08);
   // Retained primary remains visible while the sidearm is drawn.
-  heldWeapon.visible=hasIssuedPrimary(p.equipment)&&!p.primaryGrounded&&((!p.down&&!p.surrender)||downProgress<.30)&&
+  heldWeapon.visible=hasIssuedPrimary(p.equipment)&&!p.primaryGrounded&&!p.worldWeaponReleased&&((!p.down&&!p.surrender)||downProgress<.30)&&
     (switchingSlung||(p.secondarySwitch?.fraction??0)<.50);
   droppedWeapon.visible=hasIssuedPrimary(p.equipment)&&!p.primaryGrounded&&(p.down||p.surrender)&&downProgress>=.30&&
     !p.worldWeaponReleased;
@@ -1609,7 +1609,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
         turning:p.turning,massKg:retentionAssembly?.massKg??3,
         inertia:retentionAssembly?.rotationalInertia??100}},retentionWeight):null;
   if(retention){
-    if(transportStow||shieldStow)heldWeapon.visible=true;
+    if((transportStow||shieldStow)&&!p.worldWeaponReleased&&!p.primaryGrounded)heldWeapon.visible=true;
     heldWeapon.position.copy(retention.position);
     heldWeapon.quaternion.copy(retention.quaternion);
   }

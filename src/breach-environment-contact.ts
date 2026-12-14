@@ -71,7 +71,7 @@ export function environmentContact(a:TeamActor,id:string,p:Pt,height:number,now:
 }
 export function evidencePickupContact(s:Session,a:TeamActor,item:OptionalIntelItem):void{
  if(a.health<=0||a.surrendered||a.reload>0||a.treatmentActive||a.carryingId||
-    a.traversal||a.targetId!==null||a.velocity>12||a.doorHandContact)return;
+    a.traversal||a.targetId!==null||a.pace==='run'||a.doorHandContact||a.transportContact||a.secondaryReload||a.physicalContact?.releasedAt===null)return;
  const p=item.surface?.p??item.p;
- a.physicalContact=environmentContact(a,item.id,p,item.surface?.height??2,s.seconds,s.seconds+.32);
+ a.physicalContact=environmentContact(a,item.id,p,item.surface?.height??2,s.seconds,s.seconds+.42);
 }

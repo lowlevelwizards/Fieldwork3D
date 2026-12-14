@@ -6,7 +6,7 @@ const cap=(id:string,label:string,detail:string,keys:string[],standing=40,team=0
 export const CAPABILITIES=[
  cap('trauma','Expanded medical care','More treatment supplies for serious wounds.',g('equipment','medical-trauma')),
  cap('weapon-light','Weapon-mounted illumination','Hands-free illumination with compatible equipment.',g('attachment','light-compact')),
- cap('shotgun','Shotguns','New primary family.',[...g('equipment','primary-shotgun'),...g('weapon-preset','r870-police-wood','r870-police-synthetic','r870-police-extended','r870-tactical-magpul','r870-mcs-cqb')]),
+ cap('shotgun','Shotguns','New primary family.',[...g('equipment','primary-shotgun'),...g('weapon-preset','r870-police-wood','r870-police-synthetic','r870-police-extended','r870-tactical-magpul','r870-mcs-cqb'),...g('attachment','sling-traditional','sling-two-point')]),
  cap('team-3','Three-officer deployment','Four roster positions and three deployable officers.',[],45,1),
  cap('helmet','Ballistic helmets','Protective head equipment.',g('equipment','head-helmet')),
  cap('load-carriage','Expanded load carriage','More carrying capacity and burden.',g('equipment','rig-light','rig-full','belt-battle','belt-padded','backpack-day','backpack-panel','backpack-assault')),
@@ -43,7 +43,7 @@ export const AUTHORIZATION_COST=12;
 const EARLY_CAPABILITIES=new Set(['trauma','shotgun','team-3','weapon-light','helmet','smg','load-carriage','team-4','carbine']);
 const INTERMEDIATE_CAPABILITIES=new Set(['door-control','plate','flash','reflex','handling','rifle','shield','night','team-6','camera','entry-tools','cutters','smoke']);
 export function authorizationCost(id:string){return EARLY_CAPABILITIES.has(id)?12:INTERMEDIATE_CAPABILITIES.has(id)?16:20;}
-export const AUTHORIZATION_PRIORITY:readonly string[]=["trauma","shotgun","team-3","weapon-light","helmet","smg","load-carriage","team-4","carbine","door-control","plate","flash","reflex","handling","rifle","shield","night","team-6","camera","entry-tools","cutters","smoke","specialist-entry","charge","magnification","sound","ir","markers","team-8","dual-night","visible-laser","ir-laser"];
+export const AUTHORIZATION_PRIORITY:readonly string[]=["trauma","shotgun","load-carriage","helmet","team-3","weapon-light","smg","door-control","team-4","reflex","handling","carbine","plate","flash","rifle","shield","night","team-6","camera","entry-tools","cutters","smoke","specialist-entry","charge","magnification","sound","ir","markers","team-8","dual-night","visible-laser","ir-laser"];
 const AUTHORIZATION_PREREQUISITES:Readonly<Record<string,readonly string[]>>={
  'team-4':['team-3'],'team-6':['team-4'],'team-8':['team-6'],
  'smg':['shotgun'],'carbine':['smg'],'rifle':['carbine'],

@@ -41,8 +41,8 @@ export class SurrenderedFirearmsPresenter{
        this.metal,this.polymer));
   }
   model.rotation.x=Math.PI/2;
-  if(item.temporaryPlacement&&!item.secondaryWeapon)model.scale.set(weaponGrips(item.weapon,item.weaponConfiguration,'ready').lengthScale,1,1);
-  else model.scale.setScalar(item.secondaryWeapon?.65:.68);
+  if(!item.secondaryWeapon)model.scale.set(weaponGrips(item.weapon,item.weaponConfiguration,'ready').lengthScale,1,1);
+  else model.scale.setScalar(1);
   applyLocalIllumination(model);
   root.add(model);
   const evidence=new THREE.Group();

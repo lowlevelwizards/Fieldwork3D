@@ -7,23 +7,25 @@ import {coverTargetToken} from '../worldgen/site-object-identity.ts';
 import {windowCanBash} from '../breach-window-bash.ts';
 import {normalizeWindowCovering} from '../breach-window-coverings.ts';
 import {visibleElectricalDevices,electricalDeviceState} from './electrical-presentation.ts';
-export type InteractionTarget={kind:'person'|'object'|'electrical';id:string;p:Pt;height:number;label:string;radius:number;powerState?:ReturnType<typeof electricalDeviceState>;friendlyWeapon?:boolean};
+export type InteractionTarget={kind:'person'|'object'|'electrical';id:string;p:Pt;height:number;label:string;radius:number;powerState?:ReturnType<typeof electricalDeviceState>;friendlyWeapon?:boolean;status?:'active'|'surrendered'|'restrained'|'down';glyph?:'person'|'furniture'|'window'|'weapon'|'light'|'power'};
 export function interactionTargets(s:Session,selected:string,peopleOnly=false):InteractionTarget[]{
  const actor=s.operators.find(a=>a.id===selected&&a.side==='blue'&&a.health>0);
  if(!actor)return [];
  const result:InteractionTarget[]=[];
- const add=(kind:InteractionTarget['kind'],id:string,p:Pt,height:number,label:string,powerState?:InteractionTarget['powerState'])=>{
+ const add=(kind:InteractionTarget['kind'],id:string,p:Pt,height:number,label:string,powerState?:InteractionTarget['powerState'],status?:InteractionTarget['status'],reach=Infinity)=>{
   const distance=Math.hypot(p.x-actor.p.x,p.y-actor.p.y);
   // Distant objects remain physically visible but do not carpet the map with UI.
-  if(kind!=='person'&&distance>185)return;
-  result.push({kind,id,p:{x:p.x,y:p.y},height,label,powerState,radius:2+3*Math.max(0,Math.min(1,(120-distance)/95))});
+  const glyph=kind==='person'?'person':kind==='electrical'?'power':id.startsWith('prop:')?'furniture':id.startsWith('weapon:')?'weapon':id.startsWith('window:')?'window':'light';
+  const limit=kind==='person'?Infinity:Math.min(reach,glyph==='furniture'?42:glyph==='weapon'?42:glyph==='window'?65:glyph==='power'?50:42);
+  if(distance>limit)return;
+  result.push({kind,id,p:{x:p.x,y:p.y},height,label,powerState,status,glyph,radius:2+3*Math.max(0,Math.min(1,1-distance/(kind==='person'?120:limit)))});
  };
  for(const a of s.operators)if((a.side==='red'||a.health<=0)&&presentActor(s,a,false,null))
-  add('person',a.id,a.p,a.health>0?24:4,a.side==='red'?'SUSPECT':a.name);
+  add('person',a.id,a.p,a.health>0?24:4,a.side==='red'?'SUSPECT':a.name,undefined,a.health<=0?'down':a.restrained?'restrained':a.surrendered?'surrendered':'active');
  for(const c of s.civilians)if(presentCivilian(s,c,false,null))
-  add('person',c.id,c.p,c.health>0?18:4,'CIVILIAN');
+  add('person',c.id,c.p,c.health>0?18:4,'CIVILIAN',undefined,c.health<=0?'down':c.restrained?'restrained':undefined);
  if(peopleOnly)return result;
- const nearby=(p:Pt)=>Math.hypot(p.x-actor.p.x,p.y-actor.p.y)<=185;
+ const nearby=(p:Pt)=>Math.hypot(p.x-actor.p.x,p.y-actor.p.y)<=65;
  for(const w of s.windows)if(nearby(w)&&liveVisibility(s,w)&&
   (w.operable&&!w.shattered||windowCanBash(w)||(normalizeWindowCovering(w)?.integrity??0)>0))
   add('object','window:'+w.id,w,Math.max(14,w.sillHeight??14)+5,'WINDOW');
@@ -37,7 +39,7 @@ export function interactionTargets(s:Session,selected:string,peopleOnly=false):I
   add('object','weapon:'+w.id,w.p,3,w.temporaryPlacement?(w.ownerId===actor.id?'YOUR GROUNDED PRIMARY':'FRIENDLY GROUNDED PRIMARY'):'DROPPED WEAPON');
   if(w.temporaryPlacement&&result.at(-1)?.id==='weapon:'+w.id)result.at(-1)!.friendlyWeapon=true;
  }
- for(const d of visibleElectricalDevices(s))add('electrical',d.id,d.p,d.height,(d.kind==='breaker'?'ELECTRICAL PANEL':'ROOM SWITCH')+' · '+electricalDeviceState(d,s).toUpperCase(),electricalDeviceState(d,s));
+ for(const d of visibleElectricalDevices(s))add('electrical',d.id,d.p,d.height,(d.kind==='breaker'?'ELECTRICAL PANEL':'ROOM SWITCH')+' · '+electricalDeviceState(d,s).toUpperCase(),electricalDeviceState(d,s),undefined,d.kind==='breaker'?50:35);
  return result;
 }
 export function interactionMarkerPoint(t:InteractionTarget,project:(p:Pt,h:number)=>Pt,flat:boolean):Pt{
@@ -49,9 +51,16 @@ export function paintInteractionTargets(ctx:CanvasRenderingContext2D,targets:rea
  for(const t of targets){
   const p=interactionMarkerPoint(t,project,flat),selected=t.id===focus;
   if(!Number.isFinite(p.x)||!Number.isFinite(p.y))continue;
-  ctx.globalAlpha=selected?1:.48+.1*t.radius;
+  ctx.globalAlpha=selected?1:t.glyph==='furniture'?.20+.07*t.radius:.40+.10*t.radius;
   ctx.fillStyle=t.powerState==='on'?'#9be8b3':t.powerState==='off'?'#b5bbc2':t.powerState==='unpowered'||t.powerState==='failed'?'#e5ac73':t.powerState==='mixed'?'#e8df8f':t.friendlyWeapon?'#a9cfbd':'#f5f5ef';ctx.strokeStyle='#20322e';ctx.lineWidth=1.5;
-  ctx.beginPath();ctx.arc(p.x,p.y,t.radius,0,Math.PI*2);ctx.fill();ctx.stroke();
+  const r=t.radius;
+  ctx.beginPath();
+  if(t.status==='active'){ctx.strokeStyle='#d7a97e';ctx.moveTo(p.x-r,p.y-r/2);ctx.lineTo(p.x-r,p.y-r);ctx.lineTo(p.x-r/2,p.y-r);ctx.moveTo(p.x+r,p.y+r/2);ctx.lineTo(p.x+r,p.y+r);ctx.lineTo(p.x+r/2,p.y+r);ctx.stroke();ctx.beginPath();ctx.arc(p.x,p.y,Math.max(1.4,r*.45),0,Math.PI*2);ctx.fill();}
+  else if(t.status==='restrained'){ctx.strokeStyle='#b2cabb';ctx.arc(p.x-r*.55,p.y,r*.55,0,Math.PI*2);ctx.moveTo(p.x+r*1.1,p.y);ctx.arc(p.x+r*.55,p.y,r*.55,0,Math.PI*2);ctx.stroke();}
+  else if(t.glyph==='weapon'){ctx.rect(p.x-r,p.y-r*.32,r*2,r*.64);ctx.fill();ctx.stroke();}
+  else if(t.glyph==='furniture'||t.glyph==='window'){ctx.rect(p.x-r,p.y-r,r*2,r*2);ctx.stroke();}
+  else if(t.glyph==='power'){ctx.arc(p.x,p.y,r,.1,Math.PI*2-.1);ctx.stroke();}
+  else{ctx.arc(p.x,p.y,r,0,Math.PI*2);ctx.fill();ctx.stroke();}
   if(t.powerState&&t.powerState!=='on'){ctx.beginPath();ctx.moveTo(p.x-t.radius*.6,p.y);ctx.lineTo(p.x+t.radius*.6,p.y);ctx.stroke();}
   if(selected||t.radius>=4.7){ctx.strokeStyle='#e9eee5';ctx.lineWidth=1;ctx.beginPath();ctx.arc(p.x,p.y,t.radius+3,0,Math.PI*2);ctx.stroke();}
  }

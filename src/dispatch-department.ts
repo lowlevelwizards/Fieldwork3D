@@ -84,7 +84,7 @@ export function advanceDispatchDepartment(
  // casualties in the mission score. This separate standing is descriptive,
  // with no legal/disciplinary interpretation and NO monetary fine.
  const gradeBonus=success&&report.objective?
-  report.grade==='A'?2:report.grade==='B'?1:0:0;
+  (report.grade==='S'||report.grade==='A')?2:report.grade==='B'?1:0:0;
  const requestedDelta=(success?5:-4)+(report.objective?1:0)+gradeBonus-
   Math.min(3,new Set(report.casualties).size)*2-
   Math.min(22,documentedInjuries*7+documentedDown*15+nearMisses*2)+
@@ -93,7 +93,7 @@ export function advanceDispatchDepartment(
  // Existing contract reward remains unchanged; these are modest,
  // fully bounded post-operation *operating support* credits.
  const gradeSupport=success&&report.objective?
-  report.grade==='A'?100:report.grade==='B'?65:
+  (report.grade==='S'||report.grade==='A')?100:report.grade==='B'?65:
   report.grade==='C'?35:report.grade==='D'?15:0:0;
  const operatingSupport=typeof supportOverride==='number'?bounded(Math.round(supportOverride),0,200):gradeSupport===0?0:
   gradeSupport+(standing>=85?40:standing>=65?20:0);

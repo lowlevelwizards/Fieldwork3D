@@ -2250,7 +2250,7 @@ function mission(s:Session,dt:number){
   for(const person of s.civilians){
     if(person.directedMovement&&person.state==='escorted'&&person.health>0&&!person.carriedById){
       const command=person.directedMovement;
-      if(d(person.p,command.destination)<=12){
+      if(command.kind==='evacuate'?pointInExtraction(person.p,s.scenario.extract):d(person.p,command.destination)<=12){
         person.directedMovement=undefined;setCivilianState(person,'compliant',s.seconds);
         notify(s,command.kind==='approach'?'PERSON ARRIVED — HOLDING':'PERSON AT EXIT');
       }else if(s.seconds-person.lastEscortRouteAt>=.55){
@@ -2266,9 +2266,13 @@ function mission(s:Session,dt:number){
           from=to;return allowed;
         });
         if(!valid||(command.kind==='evacuate'&&person.fear>.85)){
-          person.directedMovement=undefined;setCivilianState(person,'compliant',s.seconds);
-          notify(s,'PERSON HOLDING — SAFE ROUTE UNAVAILABLE');
+          person.nav=[];person.goal=null;person.velocity=0;
+          // Keep an assigned command through temporary obstructions; retry boundedly.
+          if(!command.waiting)notify(s,'PERSON WAITING — SAFE ROUTE UNAVAILABLE');
+          command.waiting=true;person.lastEscortRouteAt=s.seconds+.65;
         }else{
+          if(command.waiting)notify(s,'PERSON RESUMING MOVEMENT');
+          command.waiting=false;
           person.nav=path.filter(point=>d(point,person.p)>5).map(clone);
           person.goal=clone(command.destination);person.lastEscortRouteAt=s.seconds;
         }
