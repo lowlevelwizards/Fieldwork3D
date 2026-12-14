@@ -28,6 +28,7 @@ import {createInteractionOrderHandler} from './breach-order-interactions.ts';
 import {createMovementOrderHandler} from './breach-order-movement.ts';
 import {createDoorOrderHandler} from './breach-order-door.ts';
 import {targetAngle} from './breach-plan.ts';
+import {physicalFacingBusy} from './breach-facing-authority.ts';
 import {incomingHitFacing,hitFacingInterrupted}
  from './breach-combat-reactions.ts';
 import type {OrderExecutionPort} from './breach-order-execution-port.ts';
@@ -131,7 +132,7 @@ export function createOrderExecutor(port:OrderExecutionPort){
     if(civil)dropCivilianCustody(civil,a);
     else releaseTransport(a,s.operators.find(o=>o.id===a.carryingId));
   }
-  if(a.haltOnContact&&!isTransportRelease(n,a.carryingId)){
+  if(a.haltOnContact&&!physicalFacingBusy(a)&&!isTransportRelease(n,a.carryingId)){
     const threat=visibleThreat;
     if(threat){
       a.motorPause='contact';
@@ -166,7 +167,7 @@ export function createOrderExecutor(port:OrderExecutionPort){
    if(executeEntryOrder(s,a,n,dt))return;
    if(executeMedicalOrder(s,a,n,dt))return;
    if(executeInteractionOrder(s,a,n,dt))return;
-   if(executeMovementOrder(s,a,n,dt,visibleThreat,profile,defensiveThreat?null:recentHit))return;
+   if(executeMovementOrder(s,a,n,dt,visibleThreat,profile,defensiveThreat?null:recentHit,!!defensiveThreat))return;
    if(n.kind==='holdClear'||n.kind==='wait'){
      advanceWaitOrder(s,a,n,dt,port.inSight,port.notify,completeOrder);return;
    }
