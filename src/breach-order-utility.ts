@@ -52,8 +52,9 @@ export function executeTacticalUtilityOrder(s:Session,a:TeamActor,n:PlanNode,
     a.secondarySwitch=advanceSecondarySwitch(request.state,dt,
       a.equipment?.secondary,true,hasIssuedPrimary(a.equipment));
     if(secondarySwitchSettled(a.secondarySwitch)){
-      if(target==='primary'&&hasGroundedPrimary(a)&&!retrieveGroundedPrimary(s,a)){
-        h.fail(s,a,n,'PRIMARY ON GROUND — RETRIEVE WEAPON');return true;
+      if(target==='primary'&&hasGroundedPrimary(a)){
+        if(!advanceTimedGroundRetrieval(s,a,dt))h.fail(s,a,n,'PRIMARY ON GROUND — RETRIEVE WEAPON');
+        return true;
       }
       h.pop(a);
     }
