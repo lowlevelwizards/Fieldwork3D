@@ -151,7 +151,12 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   dt=frameDt;
   const appearanceStart=profilePose?performance.now():0;
   const flashlightPhase=p.down||p.surrender||p.flashlightDropped||p.secondaryReload?0:handheldLightPhase(p.handheldLightTransition,!!p.handheldLightHeld,p.seconds);
-  const clothing=updateOperatorAppearance(r,(flashlightPhase>=.45)===!!p.handheldLightHeld?p:{...p,handheldLightHeld:flashlightPhase>=.45});
+  // Appearance uses the handoff midpoint, while action ownership below
+  // continues to read the real simulation evidence.
+  const actionPose=p;
+  if((flashlightPhase>=.45)!==!!p.handheldLightHeld)p={...p,handheldLightHeld:flashlightPhase>=.45};
+  const clothing=updateOperatorAppearance(r,p);
+  p=actionPose;
   // Appearance owns pack presence; the pose snapshot predates this update.
   attachments[EAI.pack].visible=r.pack.visible;
   if(profilePose)appearanceMs=performance.now()-appearanceStart;
