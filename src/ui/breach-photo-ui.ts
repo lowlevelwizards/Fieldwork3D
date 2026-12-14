@@ -8,7 +8,7 @@ const byId=<T extends HTMLElement>(id:string):T=>{
 export function mountBreachPhotoUi(){
  const live=document.createElement('button');
  live.type='button';live.id='photoToggleLive';live.className='photo-entry';
- live.title='Enter Photo Mode';live.setAttribute('aria-label','Enter Photo Mode');
+ live.title='Hide HUD and enter Photo Mode';live.setAttribute('aria-label','Hide HUD and enter Photo Mode');
  live.textContent='◉ PHOTO';
  document.querySelector('.top-controls')?.append(live);
  const replay=document.createElement('button');
@@ -34,7 +34,7 @@ export function mountBreachPhotoUi(){
  const hud=document.createElement('section');hud.id='photoHud';
  hud.className='photo-hud';hud.hidden=true;hud.setAttribute('aria-label','Photo Mode controls');
  hud.innerHTML=`<div class="photo-topbar"><strong>FIELDWORK <span>/ PHOTO</span></strong>
-   <button type="button" id="photoClose" aria-label="Exit Photo Mode">✕ CLOSE</button></div>
+   <div class="photo-top-actions"><button type="button" id="photoControls" aria-pressed="false">CAMERA</button><button type="button" id="photoClose" aria-label="Show HUD and exit Photo Mode">SHOW HUD</button></div></div>
  <div class="photo-bottom">
   <div class="photo-options">
    <label>LENS <select id="photoLens" aria-label="Photo camera lens">
@@ -86,7 +86,7 @@ export function mountBreachPhotoUi(){
  return {live,replay,access,clean,gesture,hud,gallery,
   frame:byId<HTMLElement>('photoFrameOverlay'),
   guide:byId<HTMLElement>('photoFramingGuide'),
-  close:byId<HTMLButtonElement>('photoClose'),
+  close:byId<HTMLButtonElement>('photoClose'),controls:byId<HTMLButtonElement>('photoControls'),
   reset:byId<HTMLButtonElement>('photoReset'),
   fit:byId<HTMLButtonElement>('photoFit'),
   focus:byId<HTMLButtonElement>('photoFocus'),
