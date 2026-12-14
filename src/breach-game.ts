@@ -2206,14 +2206,22 @@ function mission(s:Session,dt:number){
   if(s.primaryIntel&&s.mission==='secure'&&updateEvidenceSupport(s.primaryIntel,s.coverState))
     s.scenario.objective=clone(s.primaryIntel.p);
   if(s.optionalIntel.length){
-    // Legacy timed interactions still advance for replay/save compatibility.
-    // Ordinary scattered evidence is collected instantly as an operator
-    // passes, even if they never stop for a 1.2-second hidden progress bar.
+    // Legacy authored gathers remain timed; automatic gathers use a short
+    // support-hand reach and the same physical custody authority.
     const timed=advanceOptionalIntel(s,dt,(from,_to,item,reach)=>
       evidenceReach(s,from,item,reach));
-    const instant=collectProximityOptionalIntel(s,(from,_to,item,reach)=>
-      evidenceReach(s,from,item,reach));
-    for(const gathered of [timed,instant])if(gathered){
+    // Begin a brief automatic reach without requiring a manual pickup order.
+    // The item remains in the world until the reach clock completes.
+    if(!s.intelGather&&!timed){
+      for(const finder of team(s)){
+        if(finder.health<=0||finder.reload>0||finder.secondaryReload||finder.treatmentActive||finder.carryingId||finder.traversal||finder.targetId!==null||finder.pace==='run'||finder.doorHandContact||finder.transportContact||finder.physicalContact?.releasedAt===null)continue;
+        const item=s.optionalIntel.find(i=>i.discovered&&i.collectedBy===null&&evidenceReach(s,finder.p,i,31));
+        if(!item)continue;
+        evidencePickupContact(s,finder,item);
+        s.intelGather={itemId:item.id,operatorId:finder.id,elapsed:0,automatic:true};break;
+      }
+    }
+    for(const gathered of [timed])if(gathered){
       const finder=team(s).find(a=>a.id===gathered.collectedBy);
       if(finder){
         evidencePickupContact(s,finder,gathered);

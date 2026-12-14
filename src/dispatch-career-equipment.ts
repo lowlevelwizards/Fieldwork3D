@@ -1,4 +1,4 @@
-import {BASELINE_EXTRA,capabilityFor,AUTHORIZATION_PRIORITY} from './dispatch-career-authorizations.ts';
+import {BASELINE_EXTRA,capabilityFor,AUTHORIZATION_PRIORITY,normalizeAuthorizations} from './dispatch-career-authorizations.ts';
 import {matchingFamilyPreset} from './equipment-weapon-families.ts';
 import {hasIssuedPrimary,issuedNightVision} from './equipment-loadouts.ts';
 import {readSerializedWeapons} from './equipment-weapon-identity.ts';
@@ -16,8 +16,8 @@ export const CAREER_EQUIPMENT_LADDER:readonly UnlockRow[]=[
  {at:0,equipment:['primary-none','head-cap','head-none','armor-soft','armor-none','rig-none','belt-standard','backpack-none','top-light','legs-field','hands-none','feet-hiking-shoes','medical-basic','medical-none','tactical-none','utility-light','utility-none'],sidearms:['glock-g19-gen3'],field:['cuffs']},
  {at:1,equipment:['belt-light','legs-light','hands-gloves','feet-light','utility-radio'],sidearms:['glock-g26']},
  {at:2,equipment:['medical-trauma','backpack-day']},
- {at:3,equipment:['primary-shotgun','rig-light','top-uniform','feet-boots','feet-hiking-boots'],weapons:['r870-police-wood','r870-police-synthetic']},
- {at:4,equipment:['belt-battle','backpack-hydration'],attachments:['sling-two-point','sling-traditional','light-compact']},
+ {at:3,equipment:['primary-shotgun','rig-light','top-uniform','feet-boots','feet-hiking-boots'],weapons:['r870-police-wood','r870-police-synthetic'],attachments:['sling-traditional','sling-two-point']},
+ {at:4,equipment:['belt-battle','backpack-hydration'],attachments:['light-compact']},
  {at:5,equipment:['head-bump','head-helmet']},
  {at:6,equipment:['rig-full','belt-padded','utility-pry','utility-cutter'],sidearms:['glock-g19x']},
  {at:7,equipment:['primary-smg','tactical-flash','utility-wedge'],weapons:['hk-mp5a2','hk-mp5a3'],attachments:['optic-reflex','optic-hk-claw','sling-single-point'],field:['flashbang','wedge']},
@@ -45,10 +45,10 @@ export function careerEquipmentAuthorization(c:CampaignState,kind:CareerEquipmen
  const progress=dispatchCareerProgress(c);if(!progress)return null;
  const required=careerUnlockThreshold(kind,id,slot);
  if(c.dispatchAuthorizations){
-  const a=c.dispatchAuthorizations,cap=capabilityFor(kind,id);
+  const a=normalizeAuthorizations(c.dispatchAuthorizations),cap=capabilityFor(kind,id);
   const validSlot=kind!=='equipment'||!!EQUIPMENT_CATALOG[id]&&(!slot||EQUIPMENT_CATALOG[id].slot===slot);
   if(!validSlot||required===null&&!BASELINE_EXTRA.has(kind+':'+id)&&!cap)return {allowed:false,required:null,reason:'Not in Department Career catalog'};
-  const allowed=required===0||required!==null&&required<=a.legacySuccessful||BASELINE_EXTRA.has(kind+':'+id)||!!cap&&a.earned.includes(cap.id);
+  const allowed=required===0||required!==null&&required<=a.legacySuccessful||BASELINE_EXTRA.has(kind+':'+id)||!!cap&&a.earned.includes(cap.id)||kind==='attachment'&&(id==='sling-traditional'||id==='sling-two-point')&&a.earned.includes('handling');
   return {allowed,required:allowed?0:cap?AUTHORIZATION_PRIORITY.indexOf(cap.id)+1:required,reason:allowed?'AUTHORIZED':cap?'Earn '+cap.label+' authorization through operational conduct':'Not yet authorized'};
  }
  const milestone=DISPATCH_CAREER_MILESTONES.find(m=>m.successful===required);

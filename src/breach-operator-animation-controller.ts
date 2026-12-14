@@ -561,7 +561,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const authoredAimLean=authoredOwner&&aimReference&&readyReference?
     THREE.MathUtils.degToRad(clamp(aimReference.torso[2]-readyReference.torso[2],-18,0))*
     (p.handlingOverride==='ads'?1:p.handlingOverride==='point'?.5:aimLevel):0;
-  frame.chest.rotation.z+=authoredAimLean-groundWeight*.64;
+  frame.chest.rotation.z+=authoredAimLean-groundWeight*.72;
   if(authoredOwner&&runtimePose&&consolidated){
     const deg=THREE.MathUtils.degToRad;frame.chest.rotation.x+=deg(runtimePose.torso[0]);frame.chest.rotation.y+=deg(runtimePose.torso[1]);frame.chest.rotation.z+=deg(runtimePose.torso[2]);
   }

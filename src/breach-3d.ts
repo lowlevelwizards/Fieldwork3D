@@ -3129,7 +3129,7 @@ export class TacticalScene3D{
       const precontact=armedPrecontactStyle({
         side:actor.side,
         activity:actor.encounterActivity??encounterSpec?.activity,
-        alert:actor.alert,velocity:actor.velocity,aim:presentationAim,
+        alert:actor.alert,velocity:actor.velocity,aim:presentationAim,appearanceSeed:actor.appearanceSeed,
         health:actor.health,surrendered:actor.surrendered,
         reloading:actor.reload>0,interacting:!!actor.treatmentActive||
           !!actor.traversal||!!actor.transportContact||!!actor.carryingId||

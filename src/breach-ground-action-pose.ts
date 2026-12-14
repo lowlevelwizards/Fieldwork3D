@@ -14,5 +14,9 @@ export function groundActionWeight(a:GroundPrimaryAction|undefined):number{
 export const GROUND_PRIMARY_HEIGHT=2.4;
 export function groundWeaponWeight(a:GroundPrimaryAction|undefined):number{
  if(!a?.point)return 0;
- return a.kind==='retrieve'||a.kind==='placed'?1:groundActionWeight(a);
+ // Lower the body before extending the held firearm. Retrieval starts at
+ // the exact floor seat and follows the rising body rather than a free fall.
+ if(a.kind==='retrieve'||a.kind==='placed')return 1;
+ if(a.kind==='place')return ease((a.elapsed/GROUND_CONTACT_SECONDS-.18)/.82);
+ return 1-ease(a.elapsed/GROUND_RISE_SECONDS);
 }

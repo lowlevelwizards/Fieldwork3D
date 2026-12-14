@@ -1,3 +1,4 @@
+import {shieldIsHeld} from './breach-shield-state.ts';
 import {hasIssuedPrimary} from './equipment-loadouts.ts';
 /** WR8: fixed-step retention gate after physical contact validation. */
 import {prepareGroundedPrimary} from './breach-grounded-primary.ts';
@@ -23,7 +24,7 @@ export function restoreTemporarySidearm(a:TeamActor,dt:number):boolean{
  const order=redrawAfter.get(a);if(order===undefined)return false;
  const n=a.plan[0];
  if(a.health<=0||a.surrendered||!a.equipment?.secondary?.weapon||n?.kind==='switch-weapon'){redrawAfter.delete(a);return false;}
- if(n?.id===order||a.carryingId||a.transportContact||a.treatmentActive||a.traversal||a.reload>0||a.secondaryReload||a.primaryPlacement||a.shieldState?.mode==='held')return false;
+ if(n?.id===order||a.carryingId||a.transportContact||a.treatmentActive||a.traversal||a.reload>0||a.secondaryReload||a.primaryPlacement&&(a.primaryPlacement.kind==='place'||a.primaryPlacement.kind==='retrieve'||a.primaryPlacement.elapsed<.48)||retentionBusy(a)||shieldIsHeld(a.shieldState))return false;
  const primary=hasIssuedPrimary(a.equipment);
  const sw=a.secondarySwitch??initialSecondarySwitch(primary,true);
  a.secondarySwitch=advanceSecondarySwitch(requestSecondarySwitch(sw,'secondary',a.equipment.secondary,true,primary).state,dt,a.equipment.secondary,true,primary);

@@ -6,14 +6,14 @@ const cap=(id:string,label:string,detail:string,keys:string[],standing=40,team=0
 export const CAPABILITIES=[
  cap('trauma','Expanded medical care','More treatment supplies for serious wounds.',g('equipment','medical-trauma')),
  cap('weapon-light','Weapon-mounted illumination','Hands-free illumination with compatible equipment.',g('attachment','light-compact')),
- cap('shotgun','Shotguns','New primary family.',[...g('equipment','primary-shotgun'),...g('weapon-preset','r870-police-wood','r870-police-synthetic','r870-police-extended','r870-tactical-magpul','r870-mcs-cqb'),...g('attachment','sling-traditional','sling-two-point')]),
+ cap('shotgun','Shotguns','New primary family.',[...g('equipment','primary-shotgun'),...g('weapon-preset','r870-police-wood','r870-police-synthetic'),...g('attachment','sling-traditional','sling-two-point')]),
  cap('team-3','Three-officer deployment','Four roster positions and three deployable officers.',[],45,1),
  cap('helmet','Ballistic helmets','Protective head equipment.',g('equipment','head-helmet')),
- cap('load-carriage','Expanded load carriage','More carrying capacity and burden.',g('equipment','rig-light','rig-full','belt-battle','belt-padded','backpack-day','backpack-panel','backpack-assault')),
+ cap('load-carriage','Expanded load carriage','More carrying capacity and burden.',g('equipment','rig-light','belt-battle','backpack-day')),
  cap('door-control','Door control','Door wedges.',[...g('equipment','utility-wedge'),...g('field','wedge')]),
  cap('entry-tools','Pry tool','Additional manual entry interaction.',g('equipment','utility-pry')),
  cap('cutters','Cutting tool','Additional interaction with compatible mesh and gate objects.',g('equipment','utility-cutter')),
- cap('smg','Compact primary weapons','SMG family and variants.',[...g('equipment','primary-smg'),...g('weapon-preset','hk-mp5a2','hk-mp5a3','hk-mp5k','hk-mp5k-pdw','hk-mp5sd3','hk-mp5sd2')],50),
+ cap('smg','Compact primary weapons','SMG family and variants.',[...g('equipment','primary-smg'),...g('weapon-preset','hk-mp5a2','hk-mp5a3')],50),
  cap('flash','Diversion devices','Flashbang purchase and issue.',[...g('equipment','tactical-flash'),...g('field','flashbang')],50),
  cap('reflex','Reflex optics','Compatible reflex optics and mounts.',g('attachment','optic-reflex','optic-hk-claw'),50),
  cap('team-4','Four-officer deployment','Six roster positions and four deployable officers.',[],50,2),
@@ -21,7 +21,7 @@ export const CAPABILITIES=[
  cap('shield','Handheld protection','Ballistic shields.',g('shield','shield'),55),
  cap('camera','Remote observation','Inspection cameras.',g('equipment','utility-camera'),55),
  cap('carbine','Carbines','Compact carbine family.',[...g('equipment','primary-carbine'),...g('weapon-preset','ar-m4a1','g36-c-classic','ar-mk18')],55),
- cap('handling','Weapon handling accessories','Compatible stock, grip and sling choices.',g('attachment','sling-two-point','sling-traditional','sling-single-point','foregrip-handstop','foregrip-vertical','stock-compact','stock-extended','muzzle-hider','muzzle-brake'),55),
+ cap('handling','Weapon handling accessories','Compatible stock, grip and sling choices.',g('attachment','sling-single-point','foregrip-handstop','foregrip-vertical','stock-compact','stock-extended','muzzle-hider','muzzle-brake'),55),
  cap('smoke','Smoke devices','Smoke equipment.',[...g('equipment','tactical-smoke'),...g('field','smoke')],55),
  cap('team-6','Six-officer deployment','Nine roster positions and six deployable officers.',[],55,3),
  cap('specialist-entry','Mechanical ram','Heavy reusable entry tool.',g('equipment','utility-breach'),60),
@@ -35,18 +35,23 @@ export const CAPABILITIES=[
  cap('team-8','Eight-officer deployment','Twelve roster positions and eight deployable officers.',[],65,4),
  cap('dual-night','Advanced night observation','Dual-tube night vision.',g('night-vision','dual-tube'),65),
  cap('visible-laser','Visible aiming devices','Optional red or green game aiming cue.',g('attachment','laser-red','laser-green'),60),
- cap('ir-laser','Infrared aiming devices','Optional NVG-only game aiming cue.',g('attachment','laser-ir'),65)
+ cap('ir-laser','Infrared aiming devices','Optional NVG-only game aiming cue.',g('attachment','laser-ir'),65),
+ cap('shotgun-variants','Expanded shotgun catalog','Additional configurations of the issued family.',g('weapon-preset','r870-police-extended','r870-tactical-magpul','r870-mcs-cqb'),45),
+ cap('advanced-carriage','Expanded carrying choices','Additional rigs, belts and packs.',g('equipment','rig-full','belt-padded','backpack-panel','backpack-assault'),50),
+ cap('compact-variants','Additional compact models','Additional compact weapon catalog choices.',g('weapon-preset','hk-mp5k','hk-mp5k-pdw','hk-mp5sd3','hk-mp5sd2'),50)
 ];
 export const BASELINE_EXTRA=new Set([...g('equipment','belt-light','legs-light','hands-gloves','feet-light','utility-radio','top-uniform','feet-boots','feet-hiking-boots','head-bump','backpack-hydration','feet-leather','belt-none'),...g('secondary-model','glock-g26','glock-g19x','glock-g19-gen5-mos')]);
 /** Stable cost groups: new receipts remain verifiable even if roadmap order changes. */
 export const AUTHORIZATION_COST=12;
 const EARLY_CAPABILITIES=new Set(['trauma','shotgun','team-3','weapon-light','helmet','smg','load-carriage','team-4','carbine']);
 const INTERMEDIATE_CAPABILITIES=new Set(['door-control','plate','flash','reflex','handling','rifle','shield','night','team-6','camera','entry-tools','cutters','smoke']);
-export function authorizationCost(id:string){return EARLY_CAPABILITIES.has(id)?12:INTERMEDIATE_CAPABILITIES.has(id)?16:20;}
-export const AUTHORIZATION_PRIORITY:readonly string[]=["trauma","shotgun","load-carriage","helmet","team-3","weapon-light","smg","door-control","team-4","reflex","handling","carbine","plate","flash","rifle","shield","night","team-6","camera","entry-tools","cutters","smoke","specialist-entry","charge","magnification","sound","ir","markers","team-8","dual-night","visible-laser","ir-laser"];
+const MINOR_CAPABILITIES=new Set(['shotgun-variants','advanced-carriage','compact-variants']);
+export function authorizationCost(id:string){return MINOR_CAPABILITIES.has(id)?6:EARLY_CAPABILITIES.has(id)?12:INTERMEDIATE_CAPABILITIES.has(id)?16:20;}
+export const AUTHORIZATION_PRIORITY:readonly string[]=["trauma","shotgun","team-3","load-carriage","weapon-light","helmet","shotgun-variants","smg","team-4","carbine","advanced-carriage","compact-variants","door-control","plate","reflex","handling","flash","rifle","shield","night","team-6","camera","entry-tools","cutters","smoke","specialist-entry","charge","magnification","sound","ir","markers","team-8","dual-night","visible-laser","ir-laser"];
 const AUTHORIZATION_PREREQUISITES:Readonly<Record<string,readonly string[]>>={
  'team-4':['team-3'],'team-6':['team-4'],'team-8':['team-6'],
  'smg':['shotgun'],'carbine':['smg'],'rifle':['carbine'],
+ 'shotgun-variants':['shotgun'],'advanced-carriage':['load-carriage'],'compact-variants':['smg'],
  'plate':['helmet'],'dual-night':['night'],'ir':['night'],'ir-laser':['night']
 };
 export const authorizationRoadmap=()=>AUTHORIZATION_PRIORITY.map(id=>CAPABILITIES.find(c=>c.id===id)!);
@@ -55,7 +60,7 @@ function nextAuthorization(a:AuthorizationState){
   (AUTHORIZATION_PREREQUISITES[c.id]??[]).every(id=>a.earned.includes(id)));
 }
 
-export type AuthorizationState=Readonly<{version:1;earned:readonly string[];credit:number;legacySuccessful:number}>;
+export type AuthorizationState=Readonly<{version:1|2;earned:readonly string[];credit:number;legacySuccessful:number}>;
 type AuthorizationReceiptFields=Readonly<{earned:string|null;creditBefore:number;creditAfter:number;change:number}>;
 export type AuthorizationReceipt=AuthorizationReceiptFields&({version:1}|{version:2;additionalEarned:string|null});
 export function authorizationReceiptIds(a:AuthorizationReceipt|undefined):string[]{
@@ -64,7 +69,7 @@ export function authorizationReceiptIds(a:AuthorizationReceipt|undefined):string
 const whole=(n:unknown,max:number):n is number=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=0&&n<=max;
 export function validAuthorizationState(v:unknown):v is AuthorizationState{
  if(!v||typeof v!=='object')return false;const a=v as AuthorizationState;
- return Object.keys(a).length===4&&a.version===1&&whole(a.credit,40)&&whole(a.legacySuccessful,1000000)&&Array.isArray(a.earned)&&a.earned.length<=CAPABILITIES.length&&new Set(a.earned).size===a.earned.length&&a.earned.every((id,i)=>CAPABILITIES.some(c=>c.id===id)&&(i===0||CAPABILITIES.findIndex(c=>c.id===a.earned[i-1])<CAPABILITIES.findIndex(c=>c.id===id)));
+ return Object.keys(a).length===4&&(a.version===1||a.version===2)&&whole(a.credit,40)&&whole(a.legacySuccessful,1000000)&&Array.isArray(a.earned)&&a.earned.length<=CAPABILITIES.length&&new Set(a.earned).size===a.earned.length&&a.earned.every((id,i)=>CAPABILITIES.some(c=>c.id===id)&&(i===0||CAPABILITIES.findIndex(c=>c.id===a.earned[i-1])<CAPABILITIES.findIndex(c=>c.id===id)));
 }
 export function validAuthorizationReceipt(v:unknown):v is AuthorizationReceipt{
  if(!v||typeof v!=='object')return false;const a=v as AuthorizationReceipt;
@@ -77,7 +82,14 @@ export function validAuthorizationReceipt(v:unknown):v is AuthorizationReceipt{
  if((a.earned||a.additionalEarned)&&a.change<=0)return false;
  return a.creditAfter===credit-authorizationReceiptIds(a).reduce((sum,id)=>sum+authorizationCost(id),0);
 }
-export const initialAuthorizations=(legacySuccessful=0):AuthorizationState=>({version:1,earned:[],credit:0,legacySuccessful});
+export const initialAuthorizations=(legacySuccessful=0):AuthorizationState=>({version:2,earned:[],credit:0,legacySuccessful});
+/** Old families retain every formerly granted item and all original receipt costs. */
+export function normalizeAuthorizations(a:AuthorizationState):AuthorizationState{
+ if(a.version===2)return a;
+ const earned=new Set(a.earned);
+ for(const [old,extra] of [['shotgun','shotgun-variants'],['load-carriage','advanced-carriage'],['smg','compact-variants']] as const)if(earned.has(old))earned.add(extra);
+ return {...a,version:2,earned:CAPABILITIES.filter(c=>earned.has(c.id)).map(c=>c.id)};
+}
 /** Preserve previously authorized complete capability families, not just individual IDs. */
 export function migrateAuthorizations(successes:number,allowed:(kind:Kind,id:string)=>boolean):AuthorizationState{
  const state=initialAuthorizations(successes),chapter=authorizedChapter(state);
@@ -100,7 +112,8 @@ export function advanceAuthorizations(a:AuthorizationState,conduct:ConductReceip
  const newIds:string[]=[];
  const resolution=conduct?.factors.find(f=>f.id==='resolution')?.score;
  const eligible=!!conduct&&!conduct.seriousHarm&&boundedChange>0&&(resolution==null||resolution>25);
- const limit=eligible&&conduct!.score>=90&&a.earned.length<12?2:1;
+ a=normalizeAuthorizations(a);
+ const limit=eligible&&conduct!.score>=85?2:1;
  for(let i=0;eligible&&i<limit;i++){
   const next=nextAuthorization({...a,earned:[...a.earned,...newIds]});
   if(!next||department.standing<next.standing||credit<authorizationCost(next.id))break;
@@ -115,4 +128,4 @@ export function careerTrustLabel(a:AuthorizationState,standing:number){
  const tier=p>=28?'Distinguished':p>=22?'Highly regarded':p>=15?'Trusted':p>=9?'Established':p>=3?'Developing':'Provisional';
  return standing<50&&p>=3?'Developing':tier;
 }
-export function projectAuthorizations(a:AuthorizationState,standing:number){const next=nextAuthorization(a)??null;return {next,credit:a.credit,cost:next?authorizationCost(next.id):AUTHORIZATION_COST,tier:careerTrustLabel(a,standing),earned:CAPABILITIES.filter(c=>a.earned.includes(c.id))};}
+export function projectAuthorizations(a:AuthorizationState,standing:number){a=normalizeAuthorizations(a);const next=nextAuthorization(a)??null;return {next,credit:a.credit,cost:next?authorizationCost(next.id):AUTHORIZATION_COST,tier:careerTrustLabel(a,standing),earned:CAPABILITIES.filter(c=>a.earned.includes(c.id))};}
