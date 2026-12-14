@@ -623,7 +623,7 @@ export function createTacticalHudController(
   if(medicalButton){
    const medic=team(state).find(op=>op.id===selected&&op.health>0);
    const patients=medic?medicalTreatmentChoices(state,medic,medic.p).filter(patient=>patient.canTreat):[];
-   medicalButton.hidden=!patients.length||state.phase!=='planning'||replaying;
+   writeDomHidden(medicalButton,!patients.length||state.phase!=='planning'||replaying);
    const bleeding=patients.some(p=>p.status==='BLEEDING');
    medicalButton.disabled=!patients.length||state.phase!=='planning'||replaying;
    writeDomText(medicalButton,bleeding?'TREAT · BLEEDING':
