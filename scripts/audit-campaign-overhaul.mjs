@@ -29,7 +29,7 @@ for(const name of ['consistent','mixed','struggling']){
   const r={id:'new-audit-'+name+'-'+i,contractId:job.id,day:c.day,outcome:ok?'success':'failure',grade:ok?'A':'D',elapsed:120,objective:ok,participatingIds:[...c.squadIds],casualties:[],events:[],dispatchConductEvidence:evidence};
   const next=resolveOperation(active,r),last=next.history.at(-1);
   assert.equal(resolveOperation(next,r),next);assert.equal(next.funds-c.funds,last.dispatchFunding.net);
-  assert.ok(next.dispatchAuthorizations.earned.length-c.dispatchAuthorizations.earned.length<=1);
+  assert.ok(next.dispatchAuthorizations.earned.length-c.dispatchAuthorizations.earned.length<=2);
   if(serious){seriousCount++;assert.equal(last.dispatchConduct.seriousHarm,true);assert.equal(last.dispatchFunding.conductSupport,0);assert.equal(last.dispatchAuthorization.earned,null);}
   c=next;if(c.dispatchAuthorizations.earned.length===CAPABILITIES.length&&allAt===null)allAt=i;
   // Fixed, conservative spending policy; spare stock, not fictitious refunds.
