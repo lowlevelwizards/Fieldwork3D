@@ -9,5 +9,5 @@ export function projectedTransportPatient(current:string|null,plan:readonly Plan
  return patient;
 }
 export function transportContextAllowed(action:string){
- return ['ctxReleaseCivilian','ctxReleaseCapture','ctxWait','ctxLook','ctxWatch','ctxDelete','ctxDoor'].includes(action);
+ return /^ctxWait:(?:0\.5|1|2)$/.test(action)||['ctxReleaseCivilian','ctxReleaseCapture','ctxWait','ctxLook','ctxWatch','ctxDelete','ctxDoor'].includes(action);
 }
