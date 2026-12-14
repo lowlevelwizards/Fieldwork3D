@@ -167,16 +167,16 @@ export function chooseEnvironmentSupport(
 }
 export function teammateShoulderPoint(
  leader:Pick<TeamActor,'p'|'heading'|'posture'|'coverStanceDrop'>,
- lower=0
+ lower=0,side:1|-1=1
 ):ContactPoint3{
  const f=forward(leader.heading),l=left(leader.heading);
  // The previous 21-unit target was below the shoulder and visually drove
  // the support palm into the leader's ribs. Actual shoulder caps are at
  // chest + ~7 world units; move rearward and OUTBOARD onto the top edge.
- return {x:leader.p.x-f.x*5.5+l.x*6.1,
+ return {x:leader.p.x-f.x*5.5+l.x*6.1*side,
    y:(leader.posture==='crouch'?25.5:33.5)-
      (leader.coverStanceDrop??0)-lower,
-   z:leader.p.y-f.y*5.5+l.y*6.1};
+   z:leader.p.y-f.y*5.5+l.y*6.1*side};
 }
 /** A physical rear-shoulder attachment, never a permission to shoot through
  * either actor. The lead unit is NEVER modified by this claim.
@@ -206,13 +206,25 @@ export function chooseTeammateSupport(
   if(ahead<14||ahead>34||Math.abs(across)>11)continue;
   // Prefer shoulder TOP, then upper deltoid. Never fall back to the
   // old rear rib contact; these are stable alternatives at the same ID.
+  const sides: (1|-1)[]=[1,-1];
+  const shoulderDistance=(side:1|-1)=>{
+   const p=teammateShoulderPoint(lead,0,side);
+   return Math.hypot(p.x-from.x,p.z-from.z);
+  };
+  sides.sort((a,b)=>shoulderDistance(a)-shoulderDistance(b));
+  // Use the closest shoulder to the actual support-hand origin, retaining
+  // the current side if the distance difference is only incidental.
+  const oldSide=previous?.anchor.id===lead.id?previous.anchor.shoulderSide:undefined;
+  if(oldSide&&shoulderDistance(oldSide)<=shoulderDistance(sides[0])+1.5)
+   sides.sort((a,b)=>Number(b===oldSide)-Number(a===oldSide));
+  for(const side of sides){
   for(const drop of [0,2.25,4.5]){
-   const shoulder=teammateShoulderPoint(lead,drop);
+   const shoulder=teammateShoulderPoint(lead,drop,side);
    const target={x:shoulder.x,y:shoulder.z};
    const normal=unit({x:a.p.x-target.x,y:a.p.y-target.y});
    if(!normal.x&&!normal.y)continue;
    const contact:PhysicalContact={intent:'teammate',limb:'support-hand',
-    anchor:{target:'teammate',id:lead.id,point:shoulder,
+    anchor:{target:'teammate',id:lead.id,point:shoulder,shoulderSide:side,
      // Palm rests on a TOP-facing shoulder cap, not the back/rib face.
      normal:{x:normal.x*.25,y:Math.sqrt(1-.25*.25),
       z:normal.y*.25}},
@@ -234,6 +246,8 @@ export function chooseTeammateSupport(
       (!retained||nearerSupport(candidate,retained)<0))
       retained=candidate;
    break;
+  }
+  if(best?.claim.contact.anchor.id===lead.id||retained?.claim.contact.anchor.id===lead.id)break;
   }
  }
  return (retained??best)?.claim??null;
