@@ -42,7 +42,7 @@ export function createDutyCalendar(c:CampaignState,actions:HeadquartersDetailAct
 export function createOperationReturn(c:CampaignState,returned:NonNullable<ReturnType<typeof projectCareerReturn>>,availableContracts:Contract[],actions:HeadquartersDetailActions,compact=false){
  const detail=node('details','campaign-duty-return');
  detail.dataset.campaignDetail='latest-response-'+returned.reportId;
- const earned=returned.newCapability?.label??returned.newMilestones?.map(m=>m.label).join(' · ');
+ const earned=returned.newCapabilities.length?returned.newCapabilities.map(c=>c.label).join(' · '):returned.newMilestones?.map(m=>m.label).join(' · ');
  const summary=node('summary','',compact?'':returned.headline+' · '+returned.title+(returned.evidence?' · '+returned.evidence+' EVIDENCE':''));
  if(compact){
   const copy=node('span','cxr-hq-row-copy');
