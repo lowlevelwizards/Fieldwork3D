@@ -111,6 +111,9 @@ export function createOrderExecutor(port:OrderExecutionPort){
     incomingHitFacing(a.heading,a.lastHitYaw,hitAge,{busy:hitFacingInterrupted(a,s.seconds),retainAligned:true}):null;
   const observedDanger=!!defensiveThreat||recentHit!==null;
   if(defensiveThreat)visibleThreat=defensiveThreat;
+  // Preserve a recognized contact across adjacent ticks instead of chasing
+  // the closest silhouette when the firing system already owns a target.
+  else if(visibleThreat&&a.targetId){const retained=s.operators.find(e=>e.id===a.targetId&&e.side==='red'&&e.health>0&&!e.surrendered&&port.inSight(a,e,s));if(retained)visibleThreat=retained;}
   if(authoredAttentionHeading(s,a,observedDanger)!==null)visibleThreat=undefined;
   if(profile)profile('threat-scan',performance.now()-threatStart);
   const orderStart=profile?performance.now():0;
@@ -163,7 +166,7 @@ export function createOrderExecutor(port:OrderExecutionPort){
    if(executeEntryOrder(s,a,n,dt))return;
    if(executeMedicalOrder(s,a,n,dt))return;
    if(executeInteractionOrder(s,a,n,dt))return;
-   if(executeMovementOrder(s,a,n,dt,visibleThreat,profile,recentHit))return;
+   if(executeMovementOrder(s,a,n,dt,visibleThreat,profile,defensiveThreat?null:recentHit))return;
    if(n.kind==='holdClear'||n.kind==='wait'){
      advanceWaitOrder(s,a,n,dt,port.inSight,port.notify,completeOrder);return;
    }
