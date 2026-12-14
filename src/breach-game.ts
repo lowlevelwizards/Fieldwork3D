@@ -2220,7 +2220,7 @@ function mission(s:Session,dt:number){
     // The item remains in the world until the reach clock completes.
     if(!s.intelGather&&!timed){
       for(const finder of team(s)){
-        if(!evidenceHandAvailable(finder))continue;
+        if(!evidenceHandAvailable(finder)||s.primaryIntelReach?.actorId===finder.id)continue;
         const item=s.optionalIntel.find(i=>i.discovered&&i.collectedBy===null&&evidenceReach(s,finder.p,i,31)&&i.id!==s.primaryIntelReach?.itemId);
         if(!item)continue;
         evidencePickupContact(s,finder,item);
@@ -2397,6 +2397,7 @@ function mission(s:Session,dt:number){
       if(s.primaryIntel){
         const prior=s.primaryIntelReach;
         if(!prior||prior.actorId!==collector.id||prior.itemId!==s.primaryIntel.id){
+          if(s.intelGather?.automatic&&s.intelGather.operatorId===collector.id)s.intelGather=null;
           evidencePickupContact(s,collector,s.primaryIntel);
           s.primaryIntelReach={actorId:collector.id,itemId:s.primaryIntel.id,startedAt:s.seconds};return;
         }

@@ -97,3 +97,15 @@ test('completed floor poses and incidental bracing cannot retain facing ownershi
  assert.equal(physicalFacingBusy({...a,primaryPlacement:{kind:'retrieve',elapsed:.4}}),true);
  assert.equal(physicalFacingBusy({...a,physicalContact:{intent:'door',releasedAt:null}}),true);
 });
+
+import {recentEvidenceHandoff} from '../src/breach-evidence-handoff.ts';
+test('evidence handoff is one short live pose at the verified collector, never replay or a different item',()=>{
+ const item={id:'note',discovered:true,collectedBy:'rook',collectedAt:2};
+ const a={id:'rook',side:'blue',health:4,physicalContact:{intent:'environment',anchor:{id:'note'}}};
+ const s={phase:'running',seconds:2.1,operators:[a]};
+ assert.equal(recentEvidenceHandoff(s,item),'rook');assert.equal(recentEvidenceHandoff(s,item,true),null);
+ assert.equal(recentEvidenceHandoff({...s,seconds:2.4},item),null);
+ assert.equal(recentEvidenceHandoff({...s,phase:'won'},item),null);
+ assert.equal(recentEvidenceHandoff(s,{...item,id:'wrong'}),null);
+ assert.equal(recentEvidenceHandoff(s,{...item,collectedBy:null}),null);
+});
