@@ -355,6 +355,7 @@ export type TeamActor=Operator & {
   wardrobe?:WardrobeOptions;
   weaponConfiguration?:WeaponConfiguration;
   weaponLightOn:boolean;
+  handheldLightTransition?:import('./breach-handheld-light-gesture.ts').HandheldLightTransition;
   laserOn?:boolean;
   /** Encounter-owned suspect accessory; never an operator inventory item. */
   npcHeadlamp?:boolean;
