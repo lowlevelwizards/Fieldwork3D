@@ -134,7 +134,13 @@ export function createBreachPhotoModeController(ports:Ports){
   settings.lens=next;ui.lens.value=next;
   markDirty();frameGuides();
  }
- function enter():void{
+ function compactHud(compact:boolean):void{
+  ui.hud.classList.toggle('photo-compact',compact);
+  ui.gesture.classList.toggle('photo-compact',compact);
+  ui.controls.setAttribute('aria-pressed',String(!compact));
+  ui.controls.textContent=compact?'CAMERA':'HIDE CONTROLS';
+ }
+ function enter(compact=false):void{
   const state=ports.getState();
   if(!photographCanEnter({site:!!state.site,loading:ports.isLoading(),
    menu:ports.isMenu(),already:active,video:ports.videoActive()})){
@@ -165,8 +171,9 @@ export function createBreachPhotoModeController(ports:Ports){
   if(settings.lens==='cam'&&!stage?.isReplayBodycamActive())lens('cam');
   document.body.classList.add('photo-mode');
   ui.gesture.hidden=false;ui.hud.hidden=false;
+  compactHud(compact);
   ui.shutter.disabled=false;status('DRAG TO ORBIT · PINCH TO ZOOM');
-  frameGuides();ports.requestHud();
+  frameGuides();markDirty();ports.requestHud();
  }
  function exit():void{
   if(!active)return;
@@ -349,8 +356,10 @@ export function createBreachPhotoModeController(ports:Ports){
   ui.clean.setAttribute('aria-pressed',String(replayClean));
   markDirty();ports.requestHud();
  });
- ui.live.addEventListener('click',enter);
- ui.replay.addEventListener('click',enter);
+ for(const button of [ui.live,ui.replay,ui.controls,ui.close])button.addEventListener('pointerdown',event=>event.stopPropagation());
+ ui.live.addEventListener('click',event=>{event.stopPropagation();enter(true);});
+ ui.replay.addEventListener('click',()=>enter());
+ ui.controls.addEventListener('click',()=>{compactHud(!ui.hud.classList.contains('photo-compact'));markDirty();});
  ui.access.addEventListener('click',openGallery);
  ui.close.addEventListener('click',exit);
  ui.reset.addEventListener('click',resetCamera);
@@ -420,7 +429,7 @@ export function createBreachPhotoModeController(ports:Ports){
   if(!ui.gallery.hidden){if(e.code==='Escape'){
    e.preventDefault();e.stopImmediatePropagation();closeGallery();}return;}
   if(!active){
-   if(e.code==='KeyP'){e.preventDefault();enter();}
+   if(e.code==='KeyP'){e.preventDefault();enter(!ports.isReplaying());}
    return;
   }
   if(e.code==='Escape'||e.code==='KeyP'){
