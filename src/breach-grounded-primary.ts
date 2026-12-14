@@ -66,7 +66,7 @@ export function prepareGroundedPrimary(s:Session,a:TeamActor,dt:number,deliberat
   x:a.p.x+Math.cos(a.heading+angle)*radius,y:a.p.y+Math.sin(a.heading+angle)*radius
  }))).find(p=>world.passable(p,7)&&sweptBodyClear(a.p,p,s.doors,1.5,world)&&
   !s.operators.some(o=>o!==a&&o.health>0&&Math.hypot(o.p.x-p.x,o.p.y-p.y)<17));
- const point=prior?.order===order&&prior.kind==='place'&&prior.point?
+ const point=prior?.order===order&&prior.kind==='place'&&prior.point&&world.passable(prior.point,1.5)&&sweptBodyClear(a.p,prior.point,s.doors,1.5,world)?
   prior.point:closePoint;
  if(!point){a.velocity=0;a.aim=0;a.primaryPlacement={order,kind:'place',elapsed};return false;}
  a.velocity=0;a.aim=0;a.primaryPlacement={order,kind:'place',elapsed,point,heading:a.heading};
@@ -106,6 +106,8 @@ export function advanceGroundRecovery(s:Session,a:TeamActor,dt:number):boolean{
     (a.secondarySwitch?.fraction??0)>0)return false;
  if(order?.interaction==='secure-firearm'&&order.objectId==='weapon:'+a.groundedPrimaryId)return false;
  if(ownGroundedPrimary(s,a)?.deliberatePlacement||!canRetrieveGroundedPrimary(s,a))return false;
+ const item=ownGroundedPrimary(s,a);
+ if(!item||Math.hypot(a.p.x-item.p.x,a.p.y-item.p.y)>GROUNDED_CONTACT_REACH)return false;
  return advanceTimedGroundRetrieval(s,a,dt);
 }
 export function advanceTimedGroundRetrieval(s:Session,a:TeamActor,dt:number):boolean{
