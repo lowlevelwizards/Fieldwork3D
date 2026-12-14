@@ -1,6 +1,7 @@
 import {pointInExtraction} from './breach-extraction-zone.ts';
 import {refreshCarriedBurden} from './equipment-carried-burden.ts';
 import {makeTransportContact,transportContactDuration} from './breach-transport-contact.ts';
+import {releaseCasualtyPrimary} from './breach-grounded-primary.ts';
 import {prepareHandsFree} from './breach-weapon-retention-live.ts';
 import {sessionWorldGeometry} from './breach-world-context.ts';
 /** Stage 8: deterministic medical supply recovery, treatment and
@@ -126,6 +127,7 @@ export function createMedicalOrderHandler(port:OrderExecutionPort){
             failCurrentOrder(s,a,n,'CASUALTY TRANSPORT UNAVAILABLE');return true;
           }
         }
+        if(friendly)releaseCasualtyPrimary(s,friendly);
         a.transportContact=undefined;
         a.actionTimer=0;clearCurrentOrderIssue(a);
         notify(s,a.name+' '+(mode==='drag'?'DRAGGING':'CARRYING')+' '+
