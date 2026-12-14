@@ -21,7 +21,13 @@ export function prepareHandsFree(a:TeamActor,dt:number,s?:Session):boolean{
  // No primary switch or temporary firearm placement for a pistol-only actor.
  if(!hasIssuedPrimary(a.equipment)){
   if(a.secondaryReload)return false;
-  a.retentionHolstering=true;a.aim=0;a.velocity=0;return true;
+  a.retentionHolstering=true;a.aim=0;a.velocity=0;
+  const sw=a.secondarySwitch??initialSecondarySwitch(false,true);
+  if(sw.fraction>0||sw.desired==='secondary'){
+   a.secondarySwitch=advanceSecondarySwitch(requestSecondarySwitch(sw,'holstered',a.equipment?.secondary,true,false).state,dt,a.equipment?.secondary,true,false);
+   return a.secondarySwitch.fraction<=0;
+  }
+  return true;
  }
  const sling=readSlingKind(a.weaponConfiguration?.slots.sling);
  if(sling==='none'){
