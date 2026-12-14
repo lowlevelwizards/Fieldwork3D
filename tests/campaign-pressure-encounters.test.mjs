@@ -15,23 +15,23 @@ import {auditMissionScenario} from '../src/breach-mission-semantics.ts';
 import {recommendedDeploymentStrength} from '../src/campaign-deployment-readiness.ts';
 const advanced=(n)=>{const c=newDispatchPatrolCareer(812,false);return {...c,dispatchDepartment:{...c.dispatchDepartment,responses:n,successful:n,standing:100}}};
 test('pressure activates only after introductory operations in a funded career',()=>{
- assert.equal(careerPressureFor(advanced(2)),undefined);
+ assert.equal(careerPressureFor(advanced(1)),undefined);
  assert.equal(careerPressureFor(newDispatchPilotCampaign(812)),undefined);
- assert.deepEqual([3,7,12,25].map(n=>careerPressureFor(advanced(n)).tier),[1,2,3,4]);
+ assert.deepEqual([2,6,11,22].map(n=>careerPressureFor(advanced(n)).tier),[1,2,3,4]);
  assert.equal(validCareerPressure({version:1,tier:5}),false);
  assert.equal(validCareerPressure({version:1,tier:1,extra:1}),false);
  const a=advanced(10),depleted={...a,operators:a.operators.slice(0,1)};
  for(let seed=1;seed<=512;seed++)assert.equal(careerOfferBand(a,seed),careerOfferBand(depleted,seed));
 });
 test('overlapping independent distributions retain routine calls and credible upper tails',()=>{
- for(const [n,max] of [[3,2],[7,3],[12,4],[25,4]]){
+ for(const [n,max] of [[2,2],[6,3],[11,4],[22,4]]){
   const p=careerPressureFor(advanced(n)),counts=[0,0,0,0,0];
   for(let seed=1;seed<=2000;seed++){
    const band=samplePressureBand(seed,p,100);counts[band]++;
    assert.ok(samplePressureBand(seed,p,100,true)>0);
    assert.ok(samplePressureBand(seed,p,20)<=1);
   }
-  assert.ok(counts[0]>=480&&counts[0]<=800,JSON.stringify(counts));
+  assert.ok(counts[0]>=400&&counts[0]<=700,JSON.stringify(counts));
   assert.ok(counts[max]>30,JSON.stringify(counts));
   assert.equal(counts.slice(max+1).reduce((a,b)=>a+b,0),0);
  }
