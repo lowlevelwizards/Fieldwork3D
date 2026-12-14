@@ -174,6 +174,7 @@ export type OperatorPose={
   weaponLightOn?:boolean;
   npcHeadlamp?:boolean;
   /** Recorded source eligibility; only the simulation can assign this hand. */
+  handheldLightTransition?:import('./breach-handheld-light-gesture.ts').HandheldLightTransition;
   handheldLightHeld?:boolean;flashlightDropped?:boolean;mountedLightEmitting?:boolean;
   nvgDeployed?:boolean;
   /** Presentation-only hand reach after real SECURE/FOLLOW GO contact. */
