@@ -28,6 +28,7 @@ import {createInteractionOrderHandler} from './breach-order-interactions.ts';
 import {createMovementOrderHandler} from './breach-order-movement.ts';
 import {createDoorOrderHandler} from './breach-order-door.ts';
 import {targetAngle} from './breach-plan.ts';
+import {physicalFacingBusy} from './breach-facing-authority.ts';
 import {incomingHitFacing,hitFacingInterrupted}
  from './breach-combat-reactions.ts';
 import type {OrderExecutionPort} from './breach-order-execution-port.ts';
@@ -95,10 +96,12 @@ export function createOrderExecutor(port:OrderExecutionPort){
   // Still evaluate each living red's confirmed sight exactly once.
   let visibleThreat:TeamActor|undefined,nearestDistance=Infinity;
   let defensiveThreat:TeamActor|undefined,defensiveDistance=Infinity;
+  let retainedThreat:TeamActor|undefined;
   for(const e of s.operators){
     if(e.side!=='red'||e.health<=0||e.surrendered||
        !port.inSight(a,e,s))continue;
     const distance=d(a.p,e.p);
+    if(e.id===a.targetId)retainedThreat=e;
     if((a.firePolicy==='return'||s.manualCloseout&&a.firePolicy==='engage')&&distance<defensiveDistance&&defensiveContactEvidence(s.seconds,a,e)){
       defensiveThreat=e;defensiveDistance=distance;
     }
@@ -106,8 +109,14 @@ export function createOrderExecutor(port:OrderExecutionPort){
       visibleThreat=e;nearestDistance=distance;
     }
   }
-  const observedDanger=!!defensiveThreat;
+  const hitAge=s.seconds-a.lastHitAt;
+  const recentHit=hitAge>=.16&&hitAge<=1.2&&!defensiveThreat?
+    incomingHitFacing(a.heading,a.lastHitYaw,hitAge,{busy:hitFacingInterrupted(a,s.seconds),retainAligned:true}):null;
+  const observedDanger=!!defensiveThreat||recentHit!==null;
   if(defensiveThreat)visibleThreat=defensiveThreat;
+  // Preserve a recognized contact across adjacent ticks instead of chasing
+  // the closest silhouette when the firing system already owns a target.
+  else if(retainedThreat)visibleThreat=retainedThreat;
   if(authoredAttentionHeading(s,a,observedDanger)!==null)visibleThreat=undefined;
   if(profile)profile('threat-scan',performance.now()-threatStart);
   const orderStart=profile?performance.now():0;
@@ -123,11 +132,11 @@ export function createOrderExecutor(port:OrderExecutionPort){
     if(civil)dropCivilianCustody(civil,a);
     else releaseTransport(a,s.operators.find(o=>o.id===a.carryingId));
   }
-  if(a.haltOnContact&&!isTransportRelease(n,a.carryingId)){
+  if(a.haltOnContact&&!physicalFacingBusy(a)&&!isTransportRelease(n,a.carryingId)){
     const threat=visibleThreat;
     if(threat){
       a.motorPause='contact';
-      a.velocity=0;rotate(a,angle(a.p,threat.p),dt,s);return;
+      a.velocity=0;rotate(a,angle(a.p,threat.p),dt,s,'danger');return;
     }
   }
   if(!n||a.health<=0){
@@ -135,16 +144,10 @@ export function createOrderExecutor(port:OrderExecutionPort){
       a.squeeze=false;a.squeezeTime=0;
     }
     a.velocity=Math.max(0,a.velocity-dt*160);
-    // One idle heading owner: confirmed visible contact > actual incoming
-    // hit > authored LOOK/WATCH. Do not turn once here and again in the
-    // actor phase; its later hit override is for *active* soft orders only.
-    const hitAge=s.seconds-a.lastHitAt;
-    const recentHit=hitAge>=.16&&hitAge<=1.2&&!visibleThreat?
-      incomingHitFacing(a.heading,a.lastHitYaw,hitAge,
-        {busy:hitFacingInterrupted(a,s.seconds)}):null;
-    const held=visibleThreat?angle(a.p,visibleThreat.p):
-      recentHit??aimHeading(a);
-    if(a.health>0&&held!==null)rotate(a,held,dt,s);
+    // The same danger/attention precedence governs idle and active orders.
+    const held=defensiveThreat?angle(a.p,defensiveThreat.p):
+      recentHit??(visibleThreat?angle(a.p,visibleThreat.p):aimHeading(a));
+    if(a.health>0&&held!==null&&!a.squeeze&&(!a.carryingId||a.transportArmed))rotate(a,held,dt,s,observedDanger||visibleThreat?'danger':'attention');
     return;
   }
   beginOrder(a,n,s.doors);
@@ -164,7 +167,7 @@ export function createOrderExecutor(port:OrderExecutionPort){
    if(executeEntryOrder(s,a,n,dt))return;
    if(executeMedicalOrder(s,a,n,dt))return;
    if(executeInteractionOrder(s,a,n,dt))return;
-   if(executeMovementOrder(s,a,n,dt,visibleThreat,profile))return;
+   if(executeMovementOrder(s,a,n,dt,visibleThreat,profile,defensiveThreat?null:recentHit,!!defensiveThreat))return;
    if(n.kind==='holdClear'||n.kind==='wait'){
      advanceWaitOrder(s,a,n,dt,port.inSight,port.notify,completeOrder);return;
    }

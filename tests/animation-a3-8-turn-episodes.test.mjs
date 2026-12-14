@@ -22,6 +22,8 @@ test('A3.8-T near-180 tie selects physically clear arc and preserves episode',()
  assert.equal(episode.side,1);
  assert.ok(committedPivotDelta(0,-angle,episode)>Math.PI,
   'positive clearance path may be two degrees longer');
+ const tiny=selectPivotEpisode(.005,-angle,{left:0,right:6},episode);
+ assert.equal(tiny.side,1,'retain clearance direction before crossing wrap boundary');
  const progress=selectPivotEpisode(.1,-angle,{left:0,right:6},episode);
  assert.equal(progress.side,1,'do not reverse in the middle of a pivot');
  assert.ok(committedPivotDelta(.1,-angle,progress)>0);

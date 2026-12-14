@@ -1,3 +1,4 @@
+import {interruptsWatch} from './breach-plan.ts';
 import {extractionBounds} from './breach-extraction-zone.ts';
 import {hasIssuedPrimary} from './equipment-loadouts.ts';
 import {shieldIsHeld} from './breach-shield-state.ts';
@@ -351,7 +352,9 @@ function sprite(a:TeamActor){
     if(!replaying||replayNameTags)draw.fillText(a.name,a.p.x,a.p.y-21);
     if(a.aimInstruction?.mode==='track'&&a.pace!=='run'){
       draw.fillStyle='#f0cd96';draw.font='700 11px "Saira Condensed",sans-serif';
-      draw.fillText('PIE ACTIVE',a.p.x,a.p.y-33);
+      const task=a.plan[0];
+       const suspended=!!(a.squeeze||a.traversal||a.transportContact||a.carryingId&&!a.transportArmed||task&&interruptsWatch(task,a.pace));
+       draw.fillText(suspended?'WATCH PAUSED':a.aimInstruction.source==='stack'?'PIE ACTIVE':'WATCH',a.p.x,a.p.y-33);
     }
     if(a.suppression>.53){
       draw.fillStyle='#eac69d';draw.font='700 11px "Saira Condensed",sans-serif';

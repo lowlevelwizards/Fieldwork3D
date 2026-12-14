@@ -13,7 +13,7 @@ import {OPERATOR_RADIUS,pointToSegment,doorLeafSegment,doorCenter,
 import {doorReachable} from './breach-door.ts';
 import type {Session,TeamActor} from './breach-game.ts';
 import type {PlanNode} from './breach-plan.ts';
-import {targetAngle,interruptsWatch} from './breach-plan.ts';
+import {targetAngle,interruptsWatch,clearsWatch} from './breach-plan.ts';
 import {sweptBodyClear} from './breach-navigation.ts';
 import {friendlyArrivalSettleTarget,nearOccupiedFriendlyGoal}
  from './breach-friendly-traffic.ts';
@@ -40,7 +40,7 @@ const pop=completeOrder;
  * deliberately excluded from LOOK/WATCH, threats, strafe, RUN and entry. */
 export function holdHeadingForShortMove(
  initialDistance:number,traveled:number,headingDelta:number):boolean{
- return initialDistance<=22&&traveled<18&&Math.abs(headingDelta)>1.04;
+ return initialDistance<=12&&traveled<8&&Math.abs(headingDelta)>1.04;
 }
 const naturalTravel=new WeakMap<TeamActor,{
  orderId:number;point:Pt;distance:number;last:number;initialDistance:number
@@ -56,11 +56,11 @@ function rotateNaturalTravel(a:TeamActor,goal:number,dt:number,s:Session,orderId
  motion.point=clone(a.p);motion.last=s.seconds;
  const difference=Math.abs(((goal-a.heading+Math.PI)%
    (2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI);
- // ~18 world units of real steps before a large turn is allowed.
+ // Only a genuinely tiny reposition preserves the existing sightline.
  if(holdHeadingForShortMove(motion.initialDistance,motion.distance,difference)){
    a.turning=0;return;
  }
- rotate(a,goal,dt,s);
+ rotate(a,goal,dt,s,'travel');
 }
 /** D3.15A2: after a REAL, reachable hinge is already opening, let the
  * explicit OPEN order handler work at that physical leaf. Otherwise the
@@ -150,7 +150,7 @@ export function createMovementOrderHandler(port:OrderExecutionPort){
  const {approach}=port;
  return function executeMovementOrder(s:Session,a:TeamActor,n:PlanNode,dt:number,
   visibleThreat:TeamActor|undefined,
-  profile?:((section:string,elapsedMs:number)=>void)):boolean{
+  profile?:((section:string,elapsedMs:number)=>void),recentHit:number|null=null,actionableDanger=false):boolean{
   // D3.34: an irrecoverable, genuinely FAILED generated STACK
   // member must not walk the same locked route forever OR falsely count
   // ready at an unreachable SYNC. Leave the order intact and expose the
@@ -183,7 +183,7 @@ export function createMovementOrderHandler(port:OrderExecutionPort){
       a.aimInstruction=null;
       if(near(a.p,n.p,5)){pop(a);return true;}
       move(a,n.p,dt,s,1.40);
-      if(a.nav.length)rotate(a,angle(a.p,a.nav[0]),dt,s);
+      if(a.nav.length)rotate(a,angle(a.p,a.nav[0]),dt,s,'travel');
       return true;
     }
     const arc=n.arc??[];
@@ -197,7 +197,7 @@ export function createMovementOrderHandler(port:OrderExecutionPort){
       // toward the doorway pivot rather than tangential travel.
       move(a,point,dt,s,.44);
     }
-    if(n.pivot&&!a.squeeze)rotate(a,angle(a.p,n.pivot),dt,s);
+    if(!a.squeeze&&(recentHit!==null||visibleThreat||n.pivot))rotate(a,recentHit??(visibleThreat?angle(a.p,visibleThreat.p):angle(a.p,n.pivot!)),dt,s,recentHit!==null||visibleThreat?'danger':'attention');
     return true;
   }
   // Friendly settling is only consulted within 15.5 units of the
@@ -365,14 +365,14 @@ export function createMovementOrderHandler(port:OrderExecutionPort){
   if(!at&&(n.kind==='move'||n.kind==='door'||n.kind==='sync')&&
      !mayHandoffOpenedDoorOrder(n,a.p,s.doors)){
     // Running cancels WATCH rather than merely suspending it.
-    if(interruptsWatch(n,a.pace)||n.kind==='move'&&a.aimInstruction?.source==='look')a.aimInstruction=null;
+    if(clearsWatch(n,a.pace)||n.kind==='move'&&a.aimInstruction?.source==='look')a.aimInstruction=null;
     // A persistent tracking/PIE stance stays cautious on every segment,
     // not only on explicitly marked strafe nodes.
     const running=n.moveMode==='sprint'||a.pace==='run';
-    const tracking=!running&&(a.aimInstruction?.mode==='track'||
+    const tracking=!running&&!interruptsWatch(n,a.pace)&&(a.aimInstruction?.mode==='track'||
       n.aimMode==='track');
     const cautious=!running&&(n.moveMode==='strafe'||tracking);
-    // Running temporarily suspends tracking but never deletes WATCH.
+    // Physical actions suspend tracking; running clears it intentionally.
     // Q6: generated STACK positions are often far from the operator.
     // Use ordinary walk while traversing the clear long approach; resume
     // cautious tracking footwork inside the final 36 world-unit envelope.
@@ -413,7 +413,7 @@ export function createMovementOrderHandler(port:OrderExecutionPort){
     // or PIE/TRACK instruction persists until LOOK releases it.
     // While wedged sideways, the physical shoulder axis has priority
     // over target tracking. The authored look resumes on exit.
-    if(a.squeeze)return true;
+    if(a.squeeze||a.traversal||a.traversalPending)return true;
     const clearedEntryLook=!running&&n.kind==='move'&&
       !!n.entryDoorId&&n.aimMode==='fixed'&&n.facing!==undefined&&
       entryClearanceForLook(s.doors.find(door=>door.id===n.entryDoorId),
@@ -424,15 +424,17 @@ export function createMovementOrderHandler(port:OrderExecutionPort){
     // provenance and retains priority; visible threats still win.
     const handoff=clearedEntryLook&&
       (a.aimInstruction===null||a.aimInstruction?.source==='stack');
-    const held=!running&&visibleThreat?angle(a.p,visibleThreat.p):
+    const suspended=interruptsWatch(n,a.pace)||!!a.carryingId&&!a.transportArmed;
+    const held=!suspended&&recentHit!==null?recentHit:
+      !suspended&&visibleThreat?angle(a.p,visibleThreat.p):
       handoff?n.facing!:
-      running&&a.aimInstruction?.mode==='track'?null:aimHeading(a);
+      suspended?null:aimHeading(a);
     if(held!==null){
       a.autoSidestep=null;
-      rotate(a,held,dt,s);
+      rotate(a,held,dt,s,recentHit!==null||visibleThreat?'danger':'attention');
     }else if(n.kind==='move'&&n.moveMode==='strafe'){
       a.autoSidestep=null;
-      rotate(a,n.facing??a.heading,dt,s);
+      rotate(a,n.facing??a.heading,dt,s,'attention');
     }else if(a.nav.length){
       // Clearance glides may move laterally even while the original
       // nav point remains straight ahead. Test the actual resolved motor
@@ -454,7 +456,7 @@ export function createMovementOrderHandler(port:OrderExecutionPort){
          n.moveMode!=='strafe'&&n.facing===undefined&&
          n.aimMode!=='track'&&n.aimMode!=='fixed')
         rotateNaturalTravel(a,desired,dt,s,n.id,n.p);
-      else rotate(a,desired,dt,s);
+      else rotate(a,desired,dt,s,'travel');
     }
     return true;
   }
@@ -465,7 +467,7 @@ export function createMovementOrderHandler(port:OrderExecutionPort){
       a.autoCrouchOriginal=null;a.autoCrouchUntil=0;
     }
     if(n.paceState)a.pace=n.paceState;
-    if(interruptsWatch(n,a.pace))a.aimInstruction=null;
+    if(clearsWatch(n,a.pace))a.aimInstruction=null;
     if(n.firePolicyState){
       a.firePolicy=n.firePolicyState;
       a.suppressPoint=n.firePoint?clone(n.firePoint):null;
@@ -479,16 +481,17 @@ export function createMovementOrderHandler(port:OrderExecutionPort){
     if(n.aimMode==='free'&&n.facing!==undefined){
       // LOOK deliberately orients at this node, then releases any tracking
       // or fixed strafe constraint. The next move faces the travel direction.
-      if(!rotate(a,n.facing,dt,s))return true;
+      if(recentHit!==null||actionableDanger&&visibleThreat){rotate(a,recentHit??angle(a.p,visibleThreat!.p),dt,s,'danger');return true;}
+      if(!rotate(a,n.facing,dt,s,'attention'))return true;
       // Briefly settle the sightline, allowing normal time-based acquisition.
-      if(!visibleThreat&&a.waitRemaining<.22){
+      if(a.waitRemaining<.22){
         a.waitRemaining+=dt;return true;
       }
       if(s.manualCloseout&&n.aimLabel==='look'&&a.pace!=='run')
         a.aimInstruction={mode:'fixed',angle:n.facing,source:'look'};
     }else{
-      const held=visibleThreat?angle(a.p,visibleThreat.p):aimHeading(a);
-      if(held!==null)rotate(a,held,dt,s);
+      const held=recentHit??(visibleThreat?angle(a.p,visibleThreat.p):aimHeading(a));
+      if(held!==null)rotate(a,held,dt,s,recentHit!==null||visibleThreat?'danger':'attention');
     }
     // A completed generated ENTRY order may be treated as logically done
     // without reaching its original physical goal. Report the real body
@@ -504,10 +507,15 @@ export function createMovementOrderHandler(port:OrderExecutionPort){
         executedSettle:{...a.p},source:'order-completed'});
     pop(a);return true;
   }
-  if(n.facing!==undefined&&!rotate(a,n.facing,dt,s))return true;
-  // Door/wait/sync orders should not cancel a persistent look/track intent.
-  const held=aimHeading(a);
-  if(held!==null)rotate(a,held,dt,s);
+  // WATCH/LOOK attached to a WAIT/SYNC node is applied on arrival as well.
+  if(at&&!interruptsWatch(n,a.pace)&&['wait','holdClear','sync'].includes(n.kind)&&n.aimMode)applyAimNode(a,n);
+  // Physical tasks own orientation; wait/sync may continue attention.
+  if(interruptsWatch(n,a.pace)){
+    if(n.facing!==undefined&&!rotate(a,n.facing,dt,s,'physical'))return true;
+  }else{
+    const held=a.carryingId&&!a.transportArmed?null:recentHit??(visibleThreat?angle(a.p,visibleThreat.p):aimHeading(a)??n.facing??null);
+    if(held!==null&&!rotate(a,held,dt,s,recentHit!==null||visibleThreat?'danger':'attention')&&n.facing!==undefined&&recentHit===null&&!visibleThreat)return true;
+  }
 
  return false;
  };

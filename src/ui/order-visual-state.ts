@@ -1,4 +1,4 @@
-import {interruptsWatch,type PlanNode,type FirePolicy} from '../breach-plan.ts';
+import {clearsWatch,type PlanNode,type FirePolicy} from '../breach-plan.ts';
 /** Pure, ordered state transitions for route overlays and previews.
  * The segment LEADING TO a waypoint uses 'before'; the waypoint applies
  * its new state AFTER arrival, on subsequent segments. This mirrors the
@@ -20,7 +20,7 @@ export function orderVisualScopes(
   return plan.map(node=>{
     const before={...scope};
     if(node.paceState)scope.pace=node.paceState;
-    if(interruptsWatch(node,scope.pace))scope.watch=false;
+    if(clearsWatch(node,scope.pace))scope.watch=false;
     else if(node.aimMode==='track')scope.watch=true;
     else if(node.aimMode==='free'||node.aimMode==='fixed')scope.watch=false;
     if(node.postureState)scope.posture=node.postureState;

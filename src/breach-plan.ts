@@ -97,12 +97,15 @@ export const copyPoint=(p:Pt):Pt=>({...p});
 export const angleDifference=(a:number,b:number)=>
   Math.atan2(Math.sin(b-a),Math.cos(b-a));
 
-/** End sustained attention when movement becomes a run or the operator
- * performs a physical task. LOOK/WATCH themselves replace the prior aim. */
+/** Running intentionally clears WATCH. Physical actions temporarily own
+ * body orientation but leave the player's world-fixed target intact. */
+export function clearsWatch(node:Pick<PlanNode,'kind'|'paceState'|'moveMode'>,currentPace:'walk'|'run'):boolean{
+ return currentPace==='run'||node.paceState==='run'||node.moveMode==='sprint';
+}
+/** Whether a node suspends normal attention during physical execution. */
 export function interruptsWatch(node:Pick<PlanNode,'kind'|'paceState'|'moveMode'>,
  currentPace:'walk'|'run'):boolean{
- return currentPace==='run'||node.paceState==='run'||
-   node.moveMode==='sprint'||
+ return clearsWatch(node,currentPace)||
    ['door','tool','interact','flash','reload','treat','recover-medical',
     'evacuate','switch-weapon'].includes(node.kind);
 }

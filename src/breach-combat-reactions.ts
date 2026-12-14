@@ -25,10 +25,10 @@ export function hitFacingInterrupted(a:TeamActor,now:number):boolean{
  * A brief reaction can override gaze, not route ownership or fire policy.
  */
 export function incomingHitFacing(heading:number,hitYaw:number,
- age:number,{busy=false}:Readonly<{busy?:boolean}>={}):number|null{
+ age:number,{busy=false,retainAligned=false}:Readonly<{busy?:boolean;retainAligned?:boolean}>={}):number|null{
  if(busy||age<.16||age>1.20)return null;
  const toward=wrap(hitYaw+Math.PI);
- return Math.abs(wrap(toward-heading))>.20?toward:null;
+ return retainAligned||Math.abs(wrap(toward-heading))>.20?toward:null;
 }
 /** Pre-rehearsed motor micro-maneuvers. The only things this resolver
  * authors are candidate positions and a readable reason; live motor sweep

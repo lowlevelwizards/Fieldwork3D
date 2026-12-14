@@ -31,7 +31,7 @@ test('Dispatch explicit attention persists at rest, yields to actual danger and 
  assert.equal(authoredAttentionHeading(s,a),1);
  a.plan=[{kind:'move',p:{x:20,y:0}}];assert.equal(authoredAttentionHeading(s,a),null);
  a.plan=[{kind:'look',p:a.p,aimLabel:'look',facing:2}];assert.equal(authoredAttentionHeading(s,a),2);
- assert.equal(authoredAttentionHeading({...s,manualCloseout:false},a),null);
+ assert.equal(authoredAttentionHeading({...s,manualCloseout:false},a),2);
 });
 test('Ordinary directed command favors compliance; generic command does not guarantee it',()=>{
  assert.equal(challengeCompliance(1,0,0,undefined,undefined,{perceivedPressure:.43,directedCommand:true},'guard'),true);

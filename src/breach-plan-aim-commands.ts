@@ -76,7 +76,7 @@ export function retargetActiveWatch(s:Session,id:string,target:Pt):boolean{
   if(!a||!canEdit(s)||a.aimInstruction?.mode!=='track'||
      !Number.isFinite(target.x)||!Number.isFinite(target.y)||
      d(a.p,target)<2)return false;
-  return edit(s,a,()=>{a.aimInstruction={mode:'track',point:copyPoint(target)};});
+  return edit(s,a,()=>{a.aimInstruction={mode:'track',point:copyPoint(target)};a.pivotEpisode=null;});
 }
 /** DELETE on an active WATCH releases tracking; the path stays untouched. */
 export function removeActiveWatch(s:Session,id:string):boolean{

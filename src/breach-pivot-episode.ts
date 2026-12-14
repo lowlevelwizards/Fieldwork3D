@@ -26,7 +26,7 @@ export function selectPivotEpisode(
  if(error<.075)return null;
  if(previous&&Number.isFinite(previous.goal)&&
     Math.abs(angle(previous.goal,goal))<PIVOT_RETARGET_BAND&&
-    previous.side*angle(heading,goal)>-.08)
+    (previous.side*delta>=0||error>=Math.PI-PIVOT_TIE_BAND))
   return {...previous,goal};
  let side=sign(delta);
  // Only override the shortest route when competing paths differ by no
@@ -43,10 +43,10 @@ export function committedPivotDelta(
  heading:number,goal:number,episode:PivotEpisode|null
 ):number{
  const delta=angle(heading,goal);
- if(!episode||!Number.isFinite(delta))return delta;
+ if(!episode||!Number.isFinite(delta)||Math.abs(delta)<.075)return delta;
  // For non-ambiguous retargets the shortest direction wins; a re-directed
  // command may not continue winding around an entire circle.
- if(Math.abs(angle(goal,episode.goal))>=PIVOT_RETARGET_BAND)
+ if(Math.abs(angle(goal,episode.goal))>=PIVOT_RETARGET_BAND||magnitude(delta,episode.side)>Math.PI+PIVOT_TIE_BAND)
   return delta;
  return episode.side*magnitude(delta,episode.side);
 }

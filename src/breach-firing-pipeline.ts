@@ -246,7 +246,7 @@ function fireAreaSuppression(s:Session,a:TeamActor,dt:number,point:Pt|null){
   if(a.aim<.65||Math.abs(angleDifference(a.weaponYaw,
     angle(a.p,point)))>.18)return;
   if(Math.abs(angleDifference(a.heading,a.weaponYaw))>.87){
-    rotate(a,a.weaponYaw,dt,s);return;
+    rotate(a,a.weaponYaw,dt,s,'combat');return;
   }
   const spread=dispersion(a.weapon,'ads',a.stability,a.velocity>10,
     a.suppression,a.injuryStage,a.recoil)*.9*
@@ -900,7 +900,7 @@ function fire(s:Session,a:TeamActor,dt:number){
   const hitAge=s.seconds-a.lastHitAt;
   const hitFacing=a.side==='blue'&&hitAge>=.16&&hitAge<=1.20?
     incomingHitFacing(a.heading,a.lastHitYaw,hitAge,
-      {busy:hitFacingInterrupted(a,s.seconds)}):null;
+      {busy:hitFacingInterrupted(a,s.seconds),retainAligned:true}):null;
   if(hitFacing!==null&&s.seconds-a.lastHitAt<.85&&
      Math.abs(angleDifference(hitFacing,angle(a.p,target.p)))>.75){
     a.weaponYaw=approachAngle(a.weaponYaw,hitFacing,dt*profile.turnSpeed*mods.turn);
@@ -945,7 +945,7 @@ function fire(s:Session,a:TeamActor,dt:number){
     return;
   }
   if(Math.abs(angleDifference(a.heading,a.weaponYaw))>.87){
-    rotate(a,a.weaponYaw,dt,s);return;
+    rotate(a,a.weaponYaw,dt,s,'combat');return;
   }
   // Do not claim a sighted hit while the barrel is still turning past target.
   if(Math.abs(Math.atan2(Math.sin(desiredYaw-a.weaponYaw),

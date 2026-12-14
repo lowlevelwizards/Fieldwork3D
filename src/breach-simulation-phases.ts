@@ -9,6 +9,7 @@ import {executionStatus} from './breach-execution-state.ts';
 import {executionTransition} from './breach-execution-events.ts';
 import {ageImpactEvidence} from './breach-blood-evidence.ts';
 import {synchronizeHandheldLightGesture} from './equipment-weapon-light-operations.ts';
+import {beginFacingTick,endFacingTick} from './breach-facing-authority.ts';
 import {retainAtmosphereTails} from './breach-atmosphere-evidence.ts';
 export function simulationPhaseMark(probe?:StepPhaseProbe):(phase:string)=>void{
   let perfStart=probe?performance.now():0;
@@ -100,6 +101,7 @@ export function advanceSimulationTick(s:Session,h:number,
  mark('visual-awareness');
  port.beliefAging(s,h);
  mark('belief-aging');
+ for(const a of s.operators)beginFacingTick(a,h);
  const motionStart=captureMotionFrameOrigins(s.operators,s.civilians);
  port.actorActions(s,h,probe?(id,section,elapsedMs)=>{
   if(section!==undefined&&elapsedMs!==undefined)
@@ -118,6 +120,7 @@ export function advanceSimulationTick(s:Session,h:number,
  port.observe(s);
  mark('observe-intel');
  port.fire(s,h);
+ for(const a of s.operators)endFacingTick(a);
  mark('fire');
  port.mission(s,h);
  mark('mission');
