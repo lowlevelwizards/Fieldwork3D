@@ -131,7 +131,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const shield=p.shieldState===undefined?initialShieldState(p.equipment?.shield):p.shieldState??undefined;
   const shieldHeld=shieldIsHeld(shield)&&!p.down&&!p.surrender&&!p.loadedTransport;
   if(shield&&p.shieldState===undefined)p={...p,shieldState:shield};
-  if(p.loadedTransport&&!p.down&&!p.surrender){
+  const armedTransport=p.loadedTransport?.armed===true||p.transportContact?.armed===true;
+  if(p.loadedTransport&&!armedTransport&&!p.down&&!p.surrender){
     p={...p,aiming:false,aimBlend:0,firing:false,shotHeading:p.heading,
       handlingOverride:'ready',poseV3Preview:false};
   }
@@ -1734,7 +1735,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       setOperatorArmSegments(scratch,i as 0|1,shoulder,solved.joint,solved.effector,scratch.sides[i]);
       setOperatorHandPose(scratch,i as 0|1,solved.effector,0);continue;
     }
-    if(loaded&&(!transportContact||pairContacts)){
+    if(loaded&&(!transportContact||pairContacts)&&(!armedTransport||i===0)){
       const shoulder=shoulderFor(i),target=i===0?loaded.wristLeft:loaded.wristRight;
       // Convert the paired world anchor through the exact current chest
       // matrix (including loaded lean and pelvis yaw), not just yaw math.
@@ -1818,7 +1819,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
         clamp(fit.rotation.y,-1,1)*(1-release)+sign*.14*release);
       continue;
     }
-    if(!transportStow&&secondaryTarget&&secondaryTarget.weight>0){
+    if((!transportStow||armedTransport&&i===1)&&secondaryTarget&&secondaryTarget.weight>0&&(!armedTransport||i===1)){
       let shoulder=shoulderFor(i);
       const actualSource=coupled?.arms??coordinatedDynamic?.arms;
       const source=!hasIssuedPrimary(p.equipment)?neutralMannequinWrist(sign as -1|1):
@@ -1944,7 +1945,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     if(p.primaryGrounded&&!freeContactArm&&!p.down&&!p.surrender&&!treatmentActive&&!equipmentActive&&!doorActive&&!throwActive){
       desired=P(3,-8.6,sign*9);
     }
-    if(transportContact&&p.transportContact&&!p.down&&!p.surrender){
+    if(transportContact&&p.transportContact&&!p.down&&!p.surrender&&(!armedTransport||i===0)){
       const target=transportContactHands(p.transportContact,p.heading)[i as 0|1];
       const local=P(target.x-p.x,5-frame.chest.position.y,target.y-p.z);
       local.applyAxisAngle(P(0,1,0),-r.legacyYaw);
