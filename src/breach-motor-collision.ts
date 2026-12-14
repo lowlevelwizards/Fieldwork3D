@@ -38,7 +38,7 @@ import {discoverContactCover} from './breach-intel.ts';
 import {tryAutoClearClutter} from './breach-motor-clutter.ts';
 import {restoreAfterOpenLeafEscape} from './breach-motor-route.ts';
 import {sweptRejoinExistingRoute,noteRepeatedDoorLeafEscape} from './breach-door-escape-rejoin.ts';
-import {d,clone,angle,clamp,type ActorMotorHooks} from './breach-motor-contract.ts';
+import {d,clone,angle,type ActorMotorHooks} from './breach-motor-contract.ts';
 import {notePreciseLocalDetour} from './breach-motor-local-detour.ts';
 import {shouldProbeCircularFullBodyLane,alternateFullBodyLaneFromCycle,
  shouldProbeDoorlessStackLane,alternateStackWorldRoute,
