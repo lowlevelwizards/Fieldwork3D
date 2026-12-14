@@ -78,3 +78,17 @@ test('UI.7B contextual feedback reads the authoritative outcome, not event-log g
  assert.match(source,/case 'ctxDoorFlash':[\s\S]*?feedback\.emit\('armed',doorCenter\(door\)/);
  assert.match(source,/Unrecognized actions are not confirmation-worthy commands/);
 });
+
+test('A3 selected WAIT presets edit one order and reject other values',()=>{
+ const {s,a}=setup();
+ try{
+  assert.equal(dispatch(s,a,'ctxWait').outcome,'accepted');
+  const node=a.plan.find(n=>n.kind==='wait');assert.ok(node);
+  for(const duration of [.5,2,1]){
+   assert.equal(dispatch(s,a,'ctxWait:'+duration,{node}).outcome,'accepted');
+   assert.equal(a.plan.find(n=>n.id===node.id)?.duration,duration);
+   assert.equal(a.plan.filter(n=>n.kind==='wait').length,1);
+  }
+  assert.equal(dispatch(s,a,'ctxWait:3',{node}).outcome,'rejected');
+ }finally{activateSite(null);}
+});
