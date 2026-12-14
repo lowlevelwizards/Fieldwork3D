@@ -483,6 +483,8 @@ export type Session=Omit<TacticalState,'operators'> & {
   /** Mission-target knowledge is independent of map/fog settings. */
   objectiveIntel?:ObjectiveKnowledge;
   mission:MissionStage;nextId:number;noise:NoiseEvent[];nextNoiseId:number;
+  /** Presentation-only completed spoken commands/replies; never read by AI hearing. */
+  speechVisuals?:NoiseEvent[];
   reports:TacticalReport[];nextReportId:number;
   shots:ShotEvent[];casings:EjectedCasing[];nextShotId:number;
   known:Map<string,KnownContact>;

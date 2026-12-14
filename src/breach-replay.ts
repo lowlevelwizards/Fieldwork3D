@@ -1,4 +1,4 @@
-import {disclosedAcousticHistory} from './breach-acoustic-visual.ts';
+import {activeAcousticHistory,disclosedAcousticHistory} from './breach-acoustic-visual.ts';
 import {readShieldState} from './breach-shield-state.ts';
 import {normalizeWindowCovering} from './breach-window-coverings.ts';
 import {sessionWorldGeometry,invalidateSessionWorldGeometry,publishSessionCoverToActiveSite} from './breach-world-context.ts';
@@ -211,6 +211,7 @@ export function snapshot(s:Session,seenGround?:string[],
   // The immutable observer journal already computes exact current civilian
   // visibility. Reuse it for the 20 Hz frame instead of tracing LOS twice.
   const knowledge=captureReplayKnowledge(s,previouslyDiscovered,observerBodies);
+  const acoustic=activeAcousticHistory(s.speechVisuals?.length?[...s.noise,...s.speechVisuals]:s.noise,s.seconds);
   const effectEvidence=captureEffectEvidence(s,priorEffects?.knowledge?.effectEvidence);
   if(effectEvidence)knowledge.effectEvidence=effectEvidence;
   // A frame can contain many civilians. Index the captured *historical*
@@ -384,7 +385,8 @@ export function snapshot(s:Session,seenGround?:string[],
     // Avoid allocating copies just to throw them away in capture().
     windows:unchangedWorld?.windows??s.windows.map(w=>({...w})),
     coverState:unchangedWorld?.coverState??s.coverState.map(o=>({...o})),
-    acousticCues:disclosedAcousticHistory(s.noise,s.seconds),
+    ...(acoustic.length?{acousticCues:reuseFrozenReplayValue(acoustic,priorEffects?.acousticCues,
+      ()=>disclosedAcousticHistory(acoustic,s.seconds))}:{}),
     shots:reuseFrozenReplayValue(s.shots,priorEffects?.shots,
       ()=>s.shots.map(shotCopy)),
     casings:reuseFrozenReplayValue(s.casings,priorEffects?.casings,
@@ -802,7 +804,8 @@ export function applyReplayFrame(s:Session,f:ReplayFrame):void{
     invalidateSessionWorldGeometry(s);
     publishSessionCoverToActiveSite(s);
   }
-  s.noise=disclosedAcousticHistory(f.acousticCues??[],f.t);
+  // Restored film does not run acoustic AI. Clear transient live speech on seek.
+  s.noise=disclosedAcousticHistory(f.acousticCues??[],f.t);s.speechVisuals=[];
   s.shots=f.shots.map(shotCopy);
   // V20 flight records are immutable at emission and read-only during playback.
   s.casings=(f.casings??[]).map(x=>({...x}));

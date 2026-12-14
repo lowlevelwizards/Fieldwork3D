@@ -1,3 +1,4 @@
+import {recordSpokenVisual} from './breach-speech-visual.ts';
 import {canRetrieveHandheldFlashlight,retrieveHandheldFlashlight} from './breach-handheld-flashlight.ts';
 import {canEquipDroppedPrimary,equipDroppedPrimary} from './breach-firearm-transfer.ts';
 import {applyCloseContact,closeContactAvailable,SUSPECT_PUSH_RANGE} from './breach-close-contact.ts';
@@ -244,6 +245,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
         const text=suspect.name+(withdrawing?' WITHDREW AFTER CHALLENGE':
           decision==='hesitate'?' HESITATED AFTER CHALLENGE':' REFUSED CHALLENGE');
         notify(s,text);
+        if(text.endsWith(' REFUSED CHALLENGE'))recordSpokenVisual(s,suspect);
         battleEvent(s,'interaction',a,a.p,text,
           {action:'suspect-refusal',targetId:suspect.id,contributorId:a.id});
       }
@@ -574,6 +576,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
           }
         }
         notify(s,'CIVILIAN REASSURED');
+        recordSpokenVisual(s,a);
         battleEvent(s,'interaction',a,person.p,'CIVILIAN REASSURED',{targetId:person.id,contributorId:a.id});
       }else if(command==='evacuate'||command==='approach'||command==='down'){
         person.following=null;person.directedMovement=undefined;
@@ -589,6 +592,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
         }
         if(person.rescueTarget&&s.rescue)s.rescue.following=null;
         notify(s,command==='evacuate'?'PERSON DIRECTED TO EXIT':command==='approach'?'PERSON APPROACHING':'PERSON HOLDING POSITION');
+        recordSpokenVisual(s,a);
         battleEvent(s,'interaction',a,person.p,'CIVILIAN '+command.toUpperCase(),{targetId:person.id,contributorId:a.id});
       }else if(n.interaction==='stop-following-civilian'){
         if(!knownEscort&&!person.directedMovement){
@@ -604,6 +608,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
           person.lastContactAt=s.seconds;person.lastContactPoint=clone(a.p);
         }
         notify(s,'PERSON HOLDING POSITION — FOLLOW TO RESUME');
+        recordSpokenVisual(s,a);
         battleEvent(s,'interaction',a,person.p,'CIVILIAN HOLDING POSITION',{
           action:'civilian-escort-stop',targetId:person.id,contributorId:a.id});
       }else if(n.interaction==='follow-civilian'){
@@ -621,6 +626,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
         }
         const message=a.name+(previousLeader&&previousLeader!==a.id?' TOOK OVER ESCORT OF PERSON':' ESCORTING PERSON');
         notify(s,message);
+        recordSpokenVisual(s,a);
         battleEvent(s,'interaction',a,person.p,message,{
           action:'civilian-escort',targetId:person.id,contributorId:a.id});
       }else{

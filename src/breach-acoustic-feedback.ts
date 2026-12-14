@@ -36,8 +36,8 @@ export function acousticArc(c:AcousticCue,visible:(p:Pt)=>boolean,
 }
 export function drawAcousticFeedback(draw:CanvasRenderingContext2D,s:Session,
  project:(p:Pt)=>Pt,personal:boolean,width=1.3):void{
- if(!enabled||personal||!s.noise?.length||s.phase==='planning')return;
- const cues=acousticCues(s.noise,s.seconds);
+ if(!enabled||personal||s.phase==='planning'||(!s.noise?.length&&!s.speechVisuals?.length))return;
+ const cues=acousticCues(s.speechVisuals?.length?[...s.noise,...s.speechVisuals]:s.noise,s.seconds);
  if(!cues.length)return;
  const visible=(p:Pt)=>liveVisibility(s,p);
  const clear=(a:Pt,b:Pt)=>unobstructed(a,b,s,false);
