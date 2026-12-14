@@ -15,8 +15,10 @@ function setup(){
  for(const [slot,id] of [['rig','rig-none'],['armor','armor-none'],['belt','belt-padded'],['backpack','backpack-day'],['medical','medical-none'],['utility','utility-none']])kit=setEquipmentChoice(kit,slot,id);
  kit.fieldInventory={version:1,stacks:[]};
  const mags=op.magazines.slice(0,1).map(m=>({...m,rounds:Math.min(8,m.rounds)}));
- const src={...op,wardrobe:undefined,carryMode:'unified',loadout:kit,magazine:2,magazines:mags,reserve:mags.reduce((n,m)=>n+m.rounds,0)};
+ const src={...op,wardrobe:undefined,carryMode:'unified',loadout:kit,magazine:op.magazine,magazines:mags,reserve:mags.reduce((n,m)=>n+m.rounds,0)};
  applyDeploymentInventory(a,src);
+ // Model ammunition spent in the operation, not an unloaded deployment.
+ a.magazine=2;
  return {s,a,src,kit};
 }
 test('BT4 primary retention swaps exactly one occupied cell, even with no vacant holder',()=>{
@@ -40,8 +42,9 @@ test('BT4 interruption before insertion keeps logical stock and its fitted slot'
 });
 test('BT4 sidearm exchanges exact cell and historical frame restores it',()=>{
  const {s,a,src,kit}=setup();
- kit.secondary={...initialSecondaryEquipment(src.id,'glock-g19-gen3'),loadedRounds:2};
+ kit.secondary=initialSecondaryEquipment(src.id,'glock-g19-gen3');
  applyDeploymentInventory(a,{...src,loadout:kit});
+ a.equipment={...a.equipment,secondary:{...a.equipment.secondary,loadedRounds:2}};
  const before=snapshot(s),old=a.equipment.secondary.loadedMagazineId;
  const start=beginTimedSecondaryReload(a.equipment.secondary,0,unifiedSecondaryAccess(a));assert.ok(start.ok);
  const incoming=start.state.selectedId,q=deployedCarryLocation(a,incoming);assert.ok(q);
