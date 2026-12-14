@@ -4,7 +4,7 @@
 import type {TransportMode} from './breach-casualty-transport.ts';
 import type {RetentionTransitionState} from './breach-weapon-retention-transition.ts';
 export type TransportCarrier={id:string;health:number;carryingId:string|null;
- transportLatched?:boolean;carriedById?:string|null;transportContact?:unknown;dragTrail?:unknown;
+ transportLatched?:boolean;transportArmed?:boolean;carriedById?:string|null;transportContact?:unknown;dragTrail?:unknown;
  retentionTransition?:RetentionTransitionState};
 export type TransportPatient={id:string;health:number;carriedById:string|null;
  transportMode?:TransportMode|null;carryingId?:string|null};
@@ -23,7 +23,7 @@ export function releaseTransport(c:TransportCarrier,p?:TransportPatient|null){
  if(!c.carryingId)return false;
  if(p&&c.carryingId!==p.id)return false;
  if(p?.carriedById===c.id){p.carriedById=null;p.transportMode=null;}
- c.carryingId=null;c.transportLatched=false;c.transportContact=undefined;c.dragTrail=undefined;
+ c.carryingId=null;c.transportLatched=false;c.transportArmed=false;c.transportContact=undefined;c.dragTrail=undefined;
  // Custody release owns the end of transport's hands-free request. Preserve
  // the current weight for the existing fixed-step reverse transition, and
  // never invent or retrieve an unslung weapon that is physically elsewhere.
