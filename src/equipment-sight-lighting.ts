@@ -9,6 +9,7 @@ import type {LightingMode} from './equipment-site-lighting.ts';
 import {resolvedStaticLighting} from './equipment-lighting-program-cache.ts';
 import {illuminationAt,FULL_LIGHT_LEVEL,NVG_SIGNAL_LEVEL,type IlluminationSource} from './equipment-light-field.ts';
 import {OPERATOR_LIGHT_WARMTH} from './equipment-weapon-light-beam.ts';
+import {handheldLightPhase} from './breach-handheld-light-gesture.ts';
 import {activeWeaponLightSources,activeInfraredSources} from './equipment-portable-light-sources.ts';
 import {roomAmbientAt,enclosedAmbient} from './equipment-room-daylight.ts';
 
@@ -59,7 +60,7 @@ export type LocalIlluminationField={key:string;staticKey:string;portableKey:stri
  visibleKey:string;infraredKey:string;ambient:number;roomTemperature:ReadonlyMap<string,number>;roomFill:ReadonlyMap<string,number>;enclosedFloor:number};
 type Snapshot={field:LocalIlluminationField;bucket:number;revision:number;mode:LightingMode;
  site:NonNullable<Session['site']>;powerIdentity:Session['sitePower'];powerRevision:number;illuminationRevision:number;
- levels:ReadonlyMap<string,number>;infrared:ReadonlyMap<string,number>};
+ levels:ReadonlyMap<string,number>;infrared:ReadonlyMap<string,number>;readyLights:string};
 const snapshots=new WeakMap<Session,Snapshot>();
 const NO_LEVELS:ReadonlyMap<string,number>=new Map();
 /** Shares one eight-Hz field sample across every observer/subject pairing. */
@@ -71,11 +72,12 @@ export function actorLightingLevels(session:Session):ReadonlyMap<string,number>{
   session.sitePower:undefined;
  const powerRevision=power?.revision??-1;
  const illuminationRevision=session.illuminationRevision??0;
+ const readyLights=session.operators.filter(a=>a.weaponLightOn&&a.handheldLightTransition?.to===1&&handheldLightPhase(a.handheldLightTransition,true,session.seconds)>=1).map(a=>a.id).join('|');
  const cached=snapshots.get(session);
  if(cached&&cached.site===site&&cached.bucket===bucket&&
    cached.revision===session.objectRevision&&cached.mode===session.lightingMode&&
    cached.powerIdentity===power&&cached.powerRevision===powerRevision&&
-   cached.illuminationRevision===illuminationRevision)return cached.levels;
+   cached.illuminationRevision===illuminationRevision&&cached.readyLights===readyLights)return cached.levels;
  const staticLighting=resolvedStaticLighting(session)!;
  const {program,temperature:roomTemperature}=staticLighting.electrical;
  const {roomFill}=staticLighting;
