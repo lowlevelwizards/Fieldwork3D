@@ -459,7 +459,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
       // previous resolved physical tick left it. No off-screen relocation.
       a.velocity=0;a.actionTimer+=dt;
       const mode=target.transportMode??'drag';
-      a.transportContact=makeTransportContact(n.id,target,mode,'release',a.actionTimer);
+      a.transportContact=makeTransportContact(n.id,target,mode,'release',a.actionTimer,a.transportArmed===true);
       if(a.actionTimer<transportContactDuration(mode,'release'))return true;
       releaseTransport(a,target);
       const message=a.name+' RELEASED '+target.name;
@@ -475,7 +475,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
       }
       a.velocity=0;a.actionTimer+=dt;
       const mode=person.transportMode??'drag';
-      a.transportContact=makeTransportContact(n.id,person,mode,'release',a.actionTimer);
+      a.transportContact=makeTransportContact(n.id,person,mode,'release',a.actionTimer,a.transportArmed===true);
       if(a.actionTimer<transportContactDuration(mode,'release'))return true;
       dropCivilianCustody(person,a);
       if(person.rescueTarget&&s.rescue){
