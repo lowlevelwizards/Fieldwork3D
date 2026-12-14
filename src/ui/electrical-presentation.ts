@@ -1,4 +1,5 @@
 /** EIC6: physical device grouping and one visibility/readiness projection. */
+import {siteFixtureSwitchPowered} from '../equipment-site-power.ts';
 import {siteLightingTopology} from '../equipment-site-lighting.ts';
 import type {Site} from '../breach-site.ts';
 import {liveVisibility,type Session,type TeamActor} from '../breach-game.ts';
@@ -22,10 +23,10 @@ export function electricalDevices(site:Site):readonly ElectricalDevice[]{
 export function electricalDeviceState(device:ElectricalDevice,s:Session):'on'|'off'|'mixed'|'unpowered'|'failed'{
  const power=s.sitePower;if(!power)return 'off';
  let on=0;for(const c of device.controls)if(currentControlState(c,power.circuits,power.switches))on++;
- if(s.site?.electricalLayout&&device.kind==='switch'&&on){
+ if(s.site&&device.kind==='switch'){
+  if(!siteFixtureSwitchPowered(s.site,power,device.controls[0].fixtureId!))return 'unpowered';
   const fixtures=siteLightingTopology(s.site).filter(f=>f.id===device.controls[0].fixtureId||f.switchId===device.controls[0].fixtureId);
   if(fixtures.length&&fixtures.every(f=>f.failed))return 'failed';
-  if(fixtures.length&&fixtures.every(f=>!power.circuits[f.mainCircuit]))return 'unpowered';
  }
  return on===0?'off':on===device.controls.length?'on':'mixed';
 }
