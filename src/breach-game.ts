@@ -996,7 +996,8 @@ export function planRetrieveFlashlight(s:Session,id:string):boolean{
 }
 export function planMove(s:Session,id:string,p:Pt,strafe=false){
   const a=party(s,id);
-  if(!a)return false;
+  const bounds=sessionWorldGeometry(s).bounds;
+  if(!a||!Number.isFinite(p.x+p.y)||p.x<bounds.minX||p.x>bounds.maxX||p.y<bounds.minY||p.y>bounds.maxY)return false;
   const extra=strafe?{moveMode:'strafe' as const,
     facing:[...a.plan].reverse().find(n=>n.facing!==undefined)?.facing??a.heading}:{};
   // D3.22A: a narrow SQUEEZE corridor is a legal way THROUGH a passage,
@@ -1265,6 +1266,8 @@ export function movePlanNode(s:Session,id:string,nodeId:number,p:Pt){
   if(changed.kind==='pie')return false;
   let point=p;
   if(changed.kind==='move'){
+    const bounds=sessionWorldGeometry(s).bounds;
+    if(!Number.isFinite(p.x+p.y)||p.x<bounds.minX||p.x>bounds.maxX||p.y<bounds.minY||p.y>bounds.maxY)return false;
     const from=index>0?proposed[index-1].p:a.p;
     const target=(index===proposed.length-1?projectPartialMoveGoal:projectReachableGoal)(from,p,{
       canStand:at=>intelPassable(at,s.intel,OPERATOR_RADIUS),
