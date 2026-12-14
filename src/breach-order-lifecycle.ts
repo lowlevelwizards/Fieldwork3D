@@ -6,19 +6,23 @@ import type {Session,TeamActor} from './breach-game.ts';
 import {snapshotDoorInterruption,interruptedDoorApproachSide}
  from './breach-door-interruption.ts';
 import type {PlanNode} from './breach-plan.ts';
-import {copyPoint,angleDifference,targetAngle,interruptsWatch} from './breach-plan.ts';
+import {copyPoint,angleDifference,targetAngle,interruptsWatch,clearsWatch} from './breach-plan.ts';
 import {bodyClear} from './breach-navigation.ts';
 import {sessionWorldGeometry} from './breach-world-context.ts';
 import {pointToSegment,doorLeafSegment} from './breach-core.ts';
 import {assessPivotFootClearance,selectPivotEpisode,committedPivotDelta}
  from './breach-pivot-episode.ts';
 import {pathFor} from './breach-plan-authoring.ts';
+import {claimFacing,type FacingOwner} from './breach-facing-authority.ts';
 import type {Door,Pt} from './breach-core.ts';
 const d=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
 const angle=(a:Pt,b:Pt)=>targetAngle(a,b);
 const clamp=(x:number,a:number,b:number)=>Math.max(a,Math.min(b,x));
-export function rotate(a:TeamActor,goal:number,dt:number,s?:Session){
+export function rotate(a:TeamActor,goal:number,dt:number,s?:Session,owner:FacingOwner='physical'){
   const delta=angleDifference(a.heading,goal);
+  if(!Number.isFinite(delta))return false;
+  dt=claimFacing(a,owner,goal,dt);
+  if(dt<=0)return Math.abs(delta)<.075;
   // The near-180 decision is made once, on a REAL fixed simulation tick.
   // Every ordinary sub-180 turn still follows the shortest arc.
   let clearance={left:0,right:0};
@@ -38,11 +42,12 @@ export function rotate(a:TeamActor,goal:number,dt:number,s?:Session){
   a.pivotEpisode=selectPivotEpisode(a.heading,goal,
     clearance,a.pivotEpisode??null);
   const chosen=committedPivotDelta(a.heading,goal,a.pivotEpisode);
-  const turn=clamp(chosen,-dt*6,dt*6);
+  const speed=owner==='danger'?7.5:owner==='attention'?6:owner==='travel'?5.2:6;
+  const turn=clamp(chosen,-dt*speed,dt*speed);
   a.heading+=turn;a.turning=Math.abs(chosen);
   if(Math.abs(angleDifference(a.heading,goal))<.075)
     a.pivotEpisode=null;
-  return Math.abs(delta)<.075;
+  return Math.abs(angleDifference(a.heading,goal))<.075;
 }
 /** Aim targets are recomputed after EVERY movement tick, not on waypoint entry. */
 export function aimHeading(a:TeamActor):number|null{
@@ -129,7 +134,7 @@ export function beginOrder(a:TeamActor,n:PlanNode,doors:Door[]):void{
  a.activeNode=n.id;a.nav=[];a.autoSidestep=null;
  a.waitRemaining=0;a.actionTimer=0;
  a.orderIssue=null;
- if(interruptsWatch(n,a.pace))a.aimInstruction=null;
+ if(clearsWatch(n,a.pace))a.aimInstruction=null;
  if(bodyClear(a.p,doors)){
    a.squeeze=false;a.squeezeTime=0;
  }
