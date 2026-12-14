@@ -18,9 +18,9 @@ export function validCareerPressure(value:unknown):value is CareerPressure{
 export function careerPressureFor(c:CampaignState|undefined):IndependentPressure|undefined{
  if(!c?.dispatchAuthorizations||!c.dispatchCareerProfile||!c.dispatchDepartment)return undefined;
  const d=c.dispatchDepartment,n=d.successful+Math.floor((d.responses-d.successful)/3);
- return n<3?undefined:{version:1,tier:n>=25?4:n>=12?3:n>=7?2:1};
+ return n<2?undefined:{version:1,tier:n>=22?4:n>=11?3:n>=6?2:1};
 }
-const WEIGHTS=[[35,50,15,0,0],[30,25,40,5,0],[30,15,25,25,5],[30,10,20,25,15]] as const;
+const WEIGHTS=[[28,42,30,0,0],[25,20,40,15,0],[25,12,25,28,10],[25,10,20,25,20]] as const;
 export function pressureBandAllowed(p:CareerPressure,band:unknown):band is CareerCaseBand{
  return validCareerCaseBand(band)&&(p.version===2?band===investigationBand(p):WEIGHTS[p.tier-1][band]>0);
 }
