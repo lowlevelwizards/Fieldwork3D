@@ -153,6 +153,7 @@ test('pickup latch survives ordinary movement and explicit release for friendly 
  }
 });
 
+import {initialEquipmentLoadout} from '../src/equipment-loadouts.ts';
 import {initialSecondaryEquipment} from '../src/secondary-equipment.ts';
 import {snapshot,applyReplayFrame} from '../src/breach-replay.ts';
 import {issueStarterWeapon} from '../src/breach-weapon-issue.ts';
@@ -164,6 +165,7 @@ test('B: armed pickup records reciprocal drag custody and leaves both unslung gu
   target.p=p(480,400);target.priorP={...target.p};
   for(const actor of [carrier,patient]){
    const issued=issueStarterWeapon(actor.id);actor.weapon=issued.weapon;
+   actor.equipment=initialEquipmentLoadout(issued.weapon);
    actor.weaponConfiguration=setWeaponAttachment(issued.weaponConfiguration,'sling','sling-none');
   }
   carrier.equipment={...carrier.equipment,secondary:initialSecondaryEquipment(carrier.id,'glock-g19-gen3')};
