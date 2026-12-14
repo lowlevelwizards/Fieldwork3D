@@ -65,7 +65,7 @@ test('A3.8-T real fixed-step operator turn episode reaches opposite without zigz
   for(let i=0;i<90;i++){
     const old=a.heading;
     rotate(a,goal,1/60,s);
-    assert.ok(Math.abs(a.heading-old)<=.101);
+    assert.ok(Math.abs(a.heading-old)<=.126);
     assert.ok((a.heading-old)*sign>=-.00001,
       'fixed-turn direction must not reverse');
   }

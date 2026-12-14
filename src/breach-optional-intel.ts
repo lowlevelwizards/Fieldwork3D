@@ -20,7 +20,7 @@ export type OptionalIntelItem={
  evidence?:IntelEvidence;
  discovered:boolean;collectedBy:string|null;collectedAt:number|null;
 };
-export type OptionalIntelGather={itemId:string;operatorId:string;elapsed:number};
+export type OptionalIntelGather={itemId:string;operatorId:string;elapsed:number;automatic?:true};
 export type IntelCollector={id:string;side:string;health:number;p:Pt};
 type IntelMission={
  optionalIntel:OptionalIntelItem[];
@@ -241,11 +241,11 @@ export function advanceOptionalIntel(s:IntelMission,dt:number,
  const item=s.optionalIntel.find(i=>i.id===action.itemId);
  const actor=s.operators.find(a=>a.id===action.operatorId&&a.side==='blue');
  if(!item||!actor||actor.health<=0||item.collectedBy!==null||
-    !(near(actor.p,item.p,23)||near(actor.p,item.surface?.p??item.p,23))||!clear(actor.p,item.p,item,23)){
+    !(near(actor.p,item.p,action.automatic?31:23)||near(actor.p,item.surface?.p??item.p,action.automatic?31:23))||!clear(actor.p,item.p,item,action.automatic?31:23)){
   s.intelGather=null;return null;
  }
  action.elapsed+=Math.max(0,dt);
- if(action.elapsed<1.2)return null;
+ if(action.elapsed<(action.automatic?.24:1.2))return null;
  item.collectedBy=actor.id;
  item.collectedAt=s.seconds;
  s.intelGather=null;

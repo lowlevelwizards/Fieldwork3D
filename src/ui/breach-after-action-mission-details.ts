@@ -62,10 +62,15 @@ export function renderStructuredMissionDetails(input:{
  const settled=campaignMode==='mission'&&campaign&&!campaign.activeContractId?campaign.history.at(-1):undefined;
  if(settled?.dispatchConduct&&incident?.contractId===settled.contractId){
   const a=settled.dispatchConduct;
-  root.append(section('DEPARTMENT CONDUCT REVIEW',[
-   ['ASSESSMENT',String(a.score)+'/100 · '+(a.seriousHarm?'Serious documented harm':'Operational review')],
-   ['STANDING CHANGE',settled.dispatchCareer?String(settled.dispatchCareer.standingDelta):'Not recorded'],
-   ...a.factors.map(f=>[conductLabel(f.id), (f.score===null?'Not assessed':String(f.score)+'/100')+' · '+f.detail] as [string,string])
+  const graded=settled.operationScore!==undefined;
+  const signed=(n:number)=>(n>0?'+':'')+n;
+  const funding=settled.dispatchFunding;
+  root.append(section(graded?'GRADE CONSEQUENCES':'DEPARTMENT CONDUCT REVIEW',[
+   ['ASSESSMENT',graded?settled.grade+' · '+settled.operationScore+'/100'+(a.seriousHarm?' · Serious documented harm':''):String(a.score)+'/100 · '+(a.seriousHarm?'Serious documented harm':'Operational review')],
+   ['STANDING CHANGE',settled.dispatchCareer?signed(settled.dispatchCareer.standingDelta):'Not recorded'],
+   ...(funding?[['BASE ALLOCATION',funding.allocation+' CR'],[graded?'GRADE BONUS':'CONDUCT SUPPORT','+'+funding.conductSupport+' CR'],['OPERATING OVERHEAD','−'+funding.overhead+' CR'],['NET PAYOUT',signed(funding.net)+' CR']] as [string,string][]:[]),
+   ...(settled.dispatchAuthorization?[['AUTHORIZATION POINTS',signed(settled.dispatchAuthorization.change)] as [string,string]]:[]),
+   ...a.factors.map(f=>[conductLabel(f.id), graded?f.detail:(f.score===null?'Not assessed':String(f.score)+'/100')+' · '+f.detail] as [string,string])
   ]));
  }
  if(stats.interventionCounts){

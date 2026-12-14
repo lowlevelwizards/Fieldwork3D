@@ -69,9 +69,12 @@ export function environmentContact(a:TeamActor,id:string,p:Pt,height:number,now:
   startedAt:prior?.intent==='environment'&&prior.anchor.id===id&&prior.releasedAt===null?
    prior.startedAt:now,releasedAt:releaseAt};
 }
+export function evidenceHandAvailable(a:TeamActor):boolean{
+ return !(a.health<=0||a.surrendered||a.reload>0||a.treatmentActive||a.carryingId||a.traversal||a.targetId!=null&&a.aim>.15||a.pace==='run'||a.doorHandContact||a.transportContact||a.secondaryReload||a.physicalContact?.releasedAt===null&&a.physicalContact.intent!=='brace'&&a.physicalContact.intent!=='teammate');
+}
 export function evidencePickupContact(s:Session,a:TeamActor,item:OptionalIntelItem):void{
- if(a.health<=0||a.surrendered||a.reload>0||a.treatmentActive||a.carryingId||
-    a.traversal||a.targetId!==null||a.velocity>12||a.doorHandContact)return;
+ if(!evidenceHandAvailable(a))return;
  const p=item.surface?.p??item.p;
- a.physicalContact=environmentContact(a,item.id,p,item.surface?.height??2,s.seconds,s.seconds+.32);
+ if(a.physicalContact?.intent==='environment'&&a.physicalContact.anchor.id===item.id&&a.physicalContact.releasedAt!==null&&a.physicalContact.releasedAt>=s.seconds)return;
+  a.physicalContact=environmentContact(a,item.id,p,item.surface?.height??2,s.seconds,s.seconds+.42);
 }

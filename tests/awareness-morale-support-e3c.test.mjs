@@ -11,5 +11,5 @@ test('E3-C: local support is bounded and prior four-argument calls remain stable
  assert.equal(moraleResponse(.4,.5,1,'cautious'),'withdraw');
  assert.equal(moraleResponse(.4,.5,1,'cautious',{nearbyAllies:0}),'withdraw');
  assert.equal(moraleResponse(.4,.5,1,'cautious',{nearbyAllies:99}),
-  moraleResponse(.4,.5,1,'cautious',{nearbyAllies:3}));
+  moraleResponse(.4,.5,1,'cautious',{nearbyAllies:5}));
 });

@@ -14,7 +14,7 @@ test('a fixed tick accepts one actual rotation and later fire cannot add or canc
  const a={side:'blue',heading:0,turning:9,velocity:0,pivotEpisode:null};
  beginFacingTick(a,h);assert.equal(a.turning,0);
  rotate(a,Math.PI/2,h,undefined,'attention');const yaw=a.heading;
- assert.ok(yaw>0&&yaw<=.101);assert.equal(facingOwner(a),'attention');
+ assert.ok(yaw>0&&yaw<=.126);assert.equal(facingOwner(a),'attention');
  rotate(a,-Math.PI/2,h,undefined,'combat');assert.equal(a.heading,yaw);
  endFacingTick(a);beginFacingTick(a,h);
  rotate(a,Math.PI/2,h,undefined,'attention');assert.ok(a.heading>yaw);

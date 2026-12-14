@@ -53,6 +53,12 @@ export const NPC_LAB_POSES:readonly NpcLabPose[]=[
  {id:'civ-dragged',label:'DRAGGED',group:'CIVILIAN · INJURY',description:'Physical drag mode; transport-only silhouette'},
  {id:'civ-down',label:'INCAPACITATED / DOWN',group:'CIVILIAN · INJURY',description:'Actual incapacitation'},
  {id:'host-idle',label:'IDLE / WATCH',group:'HOSTILE · ENCOUNTER',description:'Existing armed idle body pose'},
+ {id:'host-relaxed',label:'IDLE / RELAXED',group:'HOSTILE · ENCOUNTER',description:'Relaxed standing, loose shoulders'},
+ {id:'host-resting',label:'IDLE / RESTING',group:'HOSTILE · ENCOUNTER',description:'Quiet standing rest, lowered head'},
+ {id:'host-uneasy',label:'IDLE / UNEASY',group:'HOSTILE · ENCOUNTER',description:'Nervous standing glances and tighter posture'},
+ {id:'host-supported',label:'IDLE / SUPPORTED',group:'HOSTILE · ENCOUNTER',description:'Planted support hand at a calibrated nearby surface'},
+ {id:'host-low-rest',label:'IDLE / LOW REST',group:'HOSTILE · ENCOUNTER',description:'Grounded low resting squat, no invented chair'},
+ {id:'host-seated',label:'IDLE / SEATED',group:'HOSTILE · ENCOUNTER',description:'Chair-supported seated pose and stand-up audition; Lab only'},
  {id:'host-heard',label:'HEARD / INVESTIGATE',group:'HOSTILE · ENCOUNTER',description:'Acoustic head turn from personal evidence'},
  {id:'host-suspicious',label:'SUSPICIOUS / LOOK',group:'HOSTILE · ENCOUNTER',description:'Existing suspicion state and hearing'},
  {id:'host-aim',label:'FIRST CONTACT / AIM',group:'HOSTILE · ENCOUNTER',description:'Weapon handling owns the contact pose'},
@@ -195,6 +201,10 @@ export function sampleNpcHostile(id:string,clock:number):NpcHostileSample{
   down,surrender:surrendered,aiming:aim>.2,firing,
   turning:0,deterministic:true,aimBlend:aim,
   recoil:firing?.45:0,poseDiagnostics:false,
+  precontact:id==='host-relaxed'?'relaxed':id==='host-resting'?'resting':id==='host-uneasy'?'uneasy':id==='host-supported'?'supported':id==='host-low-rest'?'low-rest':id==='host-idle'?'watch':undefined,
+  authoredIdlePreview:id==='host-relaxed'||id==='host-resting'||id==='host-uneasy'||id==='host-supported'||id==='host-low-rest'||id==='host-seated',
+  labSeat:id==='host-seated'?{height:12,backward:9,weight:Math.max(0,Math.min(1,(now-.25)/.55,(3.4-now)/.65))}:undefined,
+  physicalContact:id==='host-supported'?{intent:'brace',limb:'support-hand',anchor:{target:'surface',id:'lab-support',point:{x:9,y:20,z:-12},normal:{x:0,y:0,z:1}},startedAt:0,releasedAt:null}:undefined,
   downProgress:down||surrendered?
    Math.min(1,Math.max(0,(now-.8)/.55)):0
  };
@@ -252,6 +262,7 @@ export class NpcLabPreview{
  private hostile:OperatorRig|null=null;
  private civilianDisplay:THREE.Group|null=null;
  private hostileDisplay:THREE.Group|null=null;
+ private chair:THREE.Group|null=null;
  private film:NpcLabFootFilm|null=null;
  private readonly scene:THREE.Scene;
  private readonly authoredNpc:boolean;
@@ -281,6 +292,7 @@ export class NpcLabPreview{
    updateCivilianRig(this.civilian,c,bound(clock),feet,undefined,this.authoredNpc);
    this.civilian.root.visible=true;
    if(this.hostile)this.hostile.root.visible=false;
+   if(this.chair)this.chair.visible=false;
    const physical=civilianPhysicalityAt(c,bound(clock));
    const head='character' in this.civilian?
      this.civilian.character.head:null;
@@ -295,6 +307,15 @@ export class NpcLabPreview{
    this.scene.add(this.hostileDisplay);
   }
   const state=sampleNpcHostile(id,clock);
+  if(id==='host-seated'&&!this.chair){
+   const chair=new THREE.Group();chair.name='npc-lab-chair';
+   const material=new THREE.MeshStandardMaterial({color:0x666b58,roughness:.92});
+   const box=(x:number,y:number,z:number,w:number,h:number,d:number)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);chair.add(m);};
+   box(-9,10.5,0,15,3,16);box(-15,19,0,3,15,16);
+   for(const x of [-14,-4])for(const z of [-6,6])box(x,4.5,z,2.5,9,2.5);
+   this.scene.add(chair);this.chair=chair;
+  }
+  if(this.chair)this.chair.visible=id==='host-seated';
   // The hostile shares the SAME absolute foot-contact coordinates as
   // the motion sample. Keep its rig motor root at that position before
   // IK, then camera-lock only the outer preview parent.
@@ -338,6 +359,7 @@ export class NpcLabPreview{
    this.hostile.dispose();this.hostile=null;
    this.hostileDisplay=null;
   }
+  if(this.chair){this.scene.remove(this.chair);const materials=new Set<THREE.Material>();this.chair.traverse(node=>{if(node instanceof THREE.Mesh){node.geometry.dispose();for(const material of Array.isArray(node.material)?node.material:[node.material])materials.add(material);}});for(const material of materials)material.dispose();this.chair=null;}
   this.film=null;
  }
 }

@@ -69,7 +69,7 @@ export function createOperationReturn(c:CampaignState,returned:NonNullable<Retur
     if(returned.closeout.handedOver!==null&&returned.closeout.handedOver>0)metric('HANDED OVER',String(returned.closeout.handedOver));
     if(returned.closeout.leftBehind!==null)metric('LEFT BEHIND',String(returned.closeout.leftBehind));
     if(returned.standingDelta!==null)metric('DEPARTMENT STANDING',(returned.standingDelta>0?'+':'')+returned.standingDelta);
-    if(returned.financialReceipt){const f=returned.financialReceipt;metric('INCIDENT ALLOCATION','+'+f.allocation+' CR');metric('CONDUCT SUPPORT','+'+f.conductSupport+' CR');metric('OPERATING OVERHEAD','−'+f.overhead+' CR');metric('NET FUNDING','+'+f.net+' CR');}else if(returned.funding)metric('OPERATING SUPPORT','+'+returned.funding+' CR');
+    if(returned.financialReceipt){const f=returned.financialReceipt;metric('INCIDENT ALLOCATION','+'+f.allocation+' CR');metric(f.version===2?'GRADE BONUS':'CONDUCT SUPPORT','+'+f.conductSupport+' CR');metric('OPERATING OVERHEAD','−'+f.overhead+' CR');metric('NET FUNDING','+'+f.net+' CR');}else if(returned.funding)metric('OPERATING SUPPORT','+'+returned.funding+' CR');
     if(metrics.childElementCount)update.append(metrics);
     const reward=createCareerReward(c,()=>{closeReturn();actions.rewards();});if(reward)update.append(reward);
     for(const lead of returned.discoveredLeads)update.append(node('p','campaign-note',lead.description));

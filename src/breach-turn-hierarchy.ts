@@ -11,11 +11,11 @@ export function turnHierarchy(p:TurnRequest){
   // Three.js root Y is -world heading.
   const body=turnDelta(p.pelvisYaw,-p.bodyHeading);
   const target=turnDelta(p.pelvisYaw,-p.targetHeading);
-  const targetWeight=p.aiming?.42:.18;
+  const targetWeight=p.aiming?.42:p.speed>3?0:.12;
   const chest=clamp(body*(1-targetWeight)+target*targetWeight,
     -.70,.70);
   const head=clamp(target-chest,-.43,.43);
-  const remaining=turnDelta(chest,target);
+  const remaining=p.aiming?turnDelta(chest,target):clamp(turnDelta(chest,target),-.35,.35);
   return {chestYaw:chest,headYaw:head,
     needsFootTurn:Math.abs(body)>.52&&p.speed<12,
     extraWeaponYaw:remaining};

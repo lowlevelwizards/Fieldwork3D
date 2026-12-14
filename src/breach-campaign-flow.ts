@@ -130,7 +130,7 @@ function recordCompletedOperation(){
     ...(Object.keys(primaryReceipts).length?{primaryReceipts}:{}),
     id:'operation-'+currentCampaign.activeContractId,contractId:currentCampaign.activeContractId,
     day:currentCampaign.day,outcome:state.phase==='won'?'success':'failure',
-    grade:stats.grade,elapsed:stats.time,
+    grade:stats.grade,operationScore:stats.score,elapsed:stats.time,
     ...(config.archiveCampaignReplay?{replayId:'career-'+(currentCampaign.seed>>>0).toString(16)+'-'+currentCampaign.day}:{}),
     disposition:stats.operationOutcome.disposition,
     objectiveSecured:stats.operationOutcome.objectiveSecured,

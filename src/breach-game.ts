@@ -22,10 +22,11 @@ import {planWait,planSync} from './breach-plan-utility-commands.ts';
 import {assembleSession} from './breach-session-factory.ts';
 import {suspectHandoverCare,civilianHandoverCare} from './dispatch-handover-care.ts';
 import {canConcludeWithdrawal,operationExitAuthorized,canHandOverScene,commitIndividualExtractions,commitTransportExtractions,commitEscortedSuspectExtractions,commitCivilianExtractions,sceneHandoverBlocker,deployedTeam} from './breach-operation-outcomes.ts';
-import {observeOptionalIntel,beginOptionalIntelGather,collectProximityOptionalIntel,advanceOptionalIntel,updateEvidenceSupport,
+import {safeCivilianRoutePrefix} from './breach-civilian-directed-route.ts';
+import {observeOptionalIntel,beginOptionalIntelGather,advanceOptionalIntel,updateEvidenceSupport,
  type OptionalIntelItem,type OptionalIntelGather,eligibleOptionalIntel}
  from './breach-optional-intel.ts';
-import {evidenceReach,evidencePickupContact,powerContactStandpoint} from './breach-environment-contact.ts';
+import {evidenceReach,evidencePickupContact,evidenceHandAvailable,powerContactStandpoint} from './breach-environment-contact.ts';
 import {coverTargetToken} from './worldgen/site-object-identity.ts';
 export {setStrafe,planPieAt,planPie,editPie,insertPlanNode,planWaitAt,planWait,planSync,planHoldClear,planReload,planReloadAt,planSwitchWeaponAt,planPlacePrimaryAt} from './breach-plan-utility-commands.ts';
 import {legalMoveRoute,knownTraversal,knownShoveCrossing} from './breach-known-route-authoring.ts';
@@ -508,6 +509,7 @@ export type Session=Omit<TacticalState,'operators'> & {
   rescue:RescueEscort|null;
   captureTarget:string|null;captureSecured:boolean;
   intelCarrierId:string|null;
+  primaryIntelReach?:{actorId:string;itemId:string;startedAt:number};
   /** Dispatch permits an explicit on-site support handover after scene security. */
   manualCloseout?:boolean;
   handoverRequested?:boolean;
@@ -2206,14 +2208,26 @@ function mission(s:Session,dt:number){
   if(s.primaryIntel&&s.mission==='secure'&&updateEvidenceSupport(s.primaryIntel,s.coverState))
     s.scenario.objective=clone(s.primaryIntel.p);
   if(s.optionalIntel.length){
-    // Legacy timed interactions still advance for replay/save compatibility.
-    // Ordinary scattered evidence is collected instantly as an operator
-    // passes, even if they never stop for a 1.2-second hidden progress bar.
+    // Legacy authored gathers remain timed; automatic gathers use a short
+    // support-hand reach and the same physical custody authority.
+    if(s.intelGather?.automatic){
+      const finder=team(s).find(a=>a.id===s.intelGather?.operatorId);
+      if(!finder||!evidenceHandAvailable(finder))s.intelGather=null;
+    }
     const timed=advanceOptionalIntel(s,dt,(from,_to,item,reach)=>
       evidenceReach(s,from,item,reach));
-    const instant=collectProximityOptionalIntel(s,(from,_to,item,reach)=>
-      evidenceReach(s,from,item,reach));
-    for(const gathered of [timed,instant])if(gathered){
+    // Begin a brief automatic reach without requiring a manual pickup order.
+    // The item remains in the world until the reach clock completes.
+    if(!s.intelGather&&!timed){
+      for(const finder of team(s)){
+        if(!evidenceHandAvailable(finder)||s.primaryIntelReach?.actorId===finder.id)continue;
+        const item=s.optionalIntel.find(i=>i.discovered&&i.collectedBy===null&&evidenceReach(s,finder.p,i,31)&&i.id!==s.primaryIntelReach?.itemId);
+        if(!item)continue;
+        evidencePickupContact(s,finder,item);
+        s.intelGather={itemId:item.id,operatorId:finder.id,elapsed:0,automatic:true};break;
+      }
+    }
+    for(const gathered of [timed])if(gathered){
       const finder=team(s).find(a=>a.id===gathered.collectedBy);
       if(finder){
         evidencePickupContact(s,finder,gathered);
@@ -2250,7 +2264,7 @@ function mission(s:Session,dt:number){
   for(const person of s.civilians){
     if(person.directedMovement&&person.state==='escorted'&&person.health>0&&!person.carriedById){
       const command=person.directedMovement;
-      if(d(person.p,command.destination)<=12){
+      if(command.kind==='evacuate'?pointInExtraction(person.p,s.scenario.extract):d(person.p,command.destination)<=12){
         person.directedMovement=undefined;setCivilianState(person,'compliant',s.seconds);
         notify(s,command.kind==='approach'?'PERSON ARRIVED — HOLDING':'PERSON AT EXIT');
       }else if(s.seconds-person.lastEscortRouteAt>=.55){
@@ -2259,18 +2273,18 @@ function mission(s:Session,dt:number){
         const known=(p:Pt)=>s.seenGround.has(microKeyAt(Math.floor(p.x/10),Math.floor(p.y/10)))||
           s.seenGround.has('fine:'+Math.floor(p.x/20)+','+Math.floor(p.y/20))||
           liveVisibility(s,p)||pointInExtraction(p,s.scenario.extract);
-        let from=person.p;const valid=path.length>0&&near(path.at(-1)!,command.destination,20)&&path.every(to=>{
-          const length=d(from,to),steps=Math.max(1,Math.ceil(length/8));
-          const allowed=sweptBodyClear(from,to,s.doors,OPERATOR_RADIUS,sessionWorldGeometry(s))&&
-            Array.from({length:steps},(_,i)=>({x:from.x+(to.x-from.x)*(i+1)/steps,y:from.y+(to.y-from.y)*(i+1)/steps})).every(known);
-          from=to;return allowed;
-        });
-        if(!valid||(command.kind==='evacuate'&&person.fear>.85)){
-          person.directedMovement=undefined;setCivilianState(person,'compliant',s.seconds);
-          notify(s,'PERSON HOLDING — SAFE ROUTE UNAVAILABLE');
+        const safe=safeCivilianRoutePrefix(person.p,path,known,(from,to)=>sweptBodyClear(from,to,s.doors,OPERATOR_RADIUS,sessionWorldGeometry(s)));
+        const meaningful=safe.length>0&&d(person.p,safe.at(-1)!)>2;
+        if(!meaningful||(command.kind==='evacuate'&&person.fear>.85)){
+          person.nav=[];person.goal=null;person.velocity=0;
+          // Keep an assigned command through temporary obstructions; retry boundedly.
+          if(!command.waiting)notify(s,'PERSON WAITING — SAFE ROUTE UNAVAILABLE');
+          command.waiting=true;person.lastEscortRouteAt=s.seconds+.65;
         }else{
-          person.nav=path.filter(point=>d(point,person.p)>5).map(clone);
-          person.goal=clone(command.destination);person.lastEscortRouteAt=s.seconds;
+          if(command.waiting)notify(s,'PERSON RESUMING MOVEMENT');
+          command.waiting=false;
+          person.nav=safe.filter(point=>d(point,person.p)>.1).map(clone);
+          person.goal=clone(safe.at(-1)!);person.lastEscortRouteAt=s.seconds;
         }
       }
       continue;
@@ -2361,6 +2375,7 @@ function mission(s:Session,dt:number){
       near(a.p,objectivePoint,36)&&
       sweptBodyClear(a.p,objectivePoint,s.doors,4,sessionWorldGeometry(s))));
   const objectiveReached=atObjective.length>0;
+  if(!objectiveReached||s.mission!=='secure')s.primaryIntelReach=undefined;
   if(s.mission==='secure'&&objectiveReached&&
      (s.missionType!=='rescue'||!rescuePerson||
       (rescuePerson.state==='compliant'||rescuePerson.state==='escorted'||!!rescuePerson.carriedById))){
@@ -2377,15 +2392,21 @@ function mission(s:Session,dt:number){
       if(s.holdTime<7)return;
     }
     if(s.missionType==='intel'){
-      // A physically reached, unobstructed objective is collected
-      // immediately. Its courier still owns the actual extraction item.
-      const collector=atObjective[0];
-      if(!collector)return;
-      s.intelCarrierId=collector.id;
+      // The physical cache stays visible until the support-hand reach completes.
+      const collector=atObjective.find(a=>evidenceHandAvailable(a)&&a.id===s.primaryIntelReach?.actorId)??atObjective.find(evidenceHandAvailable);
+      if(!collector){s.primaryIntelReach=undefined;return;}
       if(s.primaryIntel){
-        evidencePickupContact(s,collector,s.primaryIntel);
+        const prior=s.primaryIntelReach;
+        if(!prior||prior.actorId!==collector.id||prior.itemId!==s.primaryIntel.id){
+          if(s.intelGather?.automatic&&s.intelGather.operatorId===collector.id)s.intelGather=null;
+          evidencePickupContact(s,collector,s.primaryIntel);
+          s.primaryIntelReach={actorId:collector.id,itemId:s.primaryIntel.id,startedAt:s.seconds};return;
+        }
+        if(s.seconds-prior.startedAt<.24)return;
         s.primaryIntel.collectedBy=collector.id;s.primaryIntel.collectedAt=s.seconds;
+        s.primaryIntelReach=undefined;
       }
+      s.intelCarrierId=collector.id;
     }
     if(s.missionType==='capture'){
       const target=capturePerson;

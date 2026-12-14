@@ -2,7 +2,7 @@ import {cancelShieldTransition,shieldAllowsTask} from './breach-shield-state.ts'
 import {isTransportRelease,transportOrderAllowed} from './breach-transport-gameplay.ts';
 import {advanceGroundRecovery} from './breach-grounded-primary.ts';
 import {defensiveContactEvidence} from './breach-fire-urgency.ts';
-import {beginRetentionTick} from './breach-weapon-retention-live.ts';
+import {beginRetentionTick,restoreTemporarySidearm} from './breach-weapon-retention-live.ts';
 import {sessionWorldGeometry} from './breach-world-context.ts';
 import {fireCorrectionStopReason,cancelFireCorrection}
  from './breach-fire-recovery-policy.ts';
@@ -60,6 +60,7 @@ export function createOrderExecutor(port:OrderExecutionPort){
     failCurrentOrder(s,a,n,'NO CLEAR FLOOR SPACE FOR PRIMARY',port.notify);return;
   }
   if(advanceGroundRecovery(s,a,dt))return;
+   if(restoreTemporarySidearm(a,dt))return;
   a.motorPause=null;
   // An airborne crossing must reach a verified landing before combat pause,
   // waypoint completion, or fresh orders can resume.

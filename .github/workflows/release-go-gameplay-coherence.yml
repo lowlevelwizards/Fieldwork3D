@@ -1,0 +1,78 @@
+name: Releases G–O gameplay coherence
+on:
+  pull_request:
+    paths:
+      - 'src/breach-*.ts'
+      - 'src/dispatch-career-*.ts'
+      - 'src/ui/interaction-targets.ts'
+      - 'src/operator-lab-npc-poses.ts'
+      - 'tests/release-go-gameplay-coherence.test.mjs'
+      - 'tests/campaign-grade-consequences.test.mjs'
+      - 'src/campaign-state.ts'
+      - 'src/dispatch-career-economy.ts'
+      - '.github/workflows/release-go-gameplay-coherence.yml'
+  workflow_dispatch:
+concurrency:
+  group: release-go-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - name: Gameplay, legacy contracts and career migration
+        run: node --experimental-strip-types --test tests/release-go-gameplay-coherence.test.mjs tests/release-go-campaign-distribution.test.mjs tests/campaign-grade-consequences.test.mjs tests/campaign-economy-release-c.test.mjs tests/campaign-pressure-economy.test.mjs tests/release-a-interaction-clarity.test.mjs tests/release-d-facing-authority.test.mjs tests/after-action-v5-score.test.mjs tests/animation-ha8-idle.test.mjs tests/weapon-retention-wr8.test.mjs tests/weapon-retention-wr10.test.mjs tests/weapon-retention-wr13.test.mjs tests/cc-civilian-resolution.test.mjs tests/oc-optional-intel.test.mjs tests/campaign-authorization-release-b.test.mjs tests/campaign-pressure-authorization.test.mjs tests/campaign-release-c-progression.test.mjs
+
+  exact-base-diagnostics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install --no-audit --no-fund
+      - name: Actual production-base and candidate workload deltas
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/go-base" "$BASE_SHA"
+          ln -s "$PWD/node_modules" "$RUNNER_TEMP/go-base/node_modules"
+          node --experimental-strip-types "$RUNNER_TEMP/go-base/scripts/audit-release-d0-workloads.mjs" go-before.json
+          node --experimental-strip-types scripts/audit-release-d0-workloads.mjs go-after.json
+          node scripts/verification/go-current-base-diagnostics.mjs go-before.json go-after.json go-delta.json
+          node --experimental-strip-types "$RUNNER_TEMP/go-base/scripts/audit-release-c11-missions.mjs" go-world-before.json
+          node --experimental-strip-types scripts/audit-release-c11-missions.mjs go-world-after.json
+          node scripts/compare-release-c11-missions.mjs go-world-before.json go-world-after.json go-world-delta.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: go-production-base-delta
+          path: go-*.json
+  integrated-career:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install --no-audit --no-fund
+      - name: Nine 100-operation synthetic careers with real settlement, ownership and saves
+        run: node --experimental-strip-types scripts/audit-campaign-pressure-integrated.mjs > go-career.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: go-integrated-career
+          path: go-career.json

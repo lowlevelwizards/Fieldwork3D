@@ -168,6 +168,16 @@ export function debrief(s:Session){
   }
   const conductTiming={restrainedSuspectImpacts:restrainedImpacts.size,careEpisodes:careEpisodes.size,promptCareEpisodes:[...careEpisodes.values()].filter(t=>t<=30).length};
   const assessment=assessOperation({
+    assessmentVersion:2,
+    restrainedSuspectImpacts:conductTiming.restrainedSuspectImpacts,
+    careEpisodes:conductTiming.careEpisodes,promptCareEpisodes:conductTiming.promptCareEpisodes,
+    woundedOperators:own.filter(a=>a.health>0&&a.injuryStage>0&&a.medical.wounds.length>0).length,
+    civilianTotal:allCivilians.length,
+    civilianProtected:allCivilians.filter(c=>c.health>0&&(c.state==='compliant'||c.state==='escorted'||c.restrained||s.extractedCivilians?.some(x=>x.id===c.id))).length,
+    surrenderedTotal:allSuspects.filter(e=>e.health>0&&e.surrendered).length,
+    unsecuredSurrenders:allSuspects.filter(e=>e.health>0&&e.surrendered&&!e.restrained&&!extractedSuspectIds.has(e.id)).length,
+    evidenceAvailable:s.optionalIntel?.filter(i=>i.discovered).length??0,
+    weaponsAvailable:(s.droppedFirearms??[]).filter(w=>!w.temporaryPlacement&&w.status!=='retrieved').length,
     outcome:s.phase==='won'?'success':'failure',
     disposition:operationOutcome.disposition,
     handover:s.handoverCompleted,dispatch:s.manualCloseout,

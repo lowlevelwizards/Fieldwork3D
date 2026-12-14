@@ -168,6 +168,7 @@ import {operatorAccent} from './breach-operator-accent.ts';
 import {actorLightingLevels} from './equipment-sight-lighting.ts';
 import {OperatorOutlinePass,outlineStrength,operatorObstructed,type OutlineActor} from './rendering/breach-operator-outline-pass.ts';
 import {tacticalFramebufferReadable} from './rendering/breach-frame-health.ts';
+import {recentEvidenceHandoff} from './breach-evidence-handoff.ts';
 import {armedPrecontactStyle} from './breach-idle-life.ts';
 import {hostilePhysicalityAt} from './breach-hostile-physicality.ts';
 import {WEAPONS} from './breach-combat.ts';
@@ -1337,7 +1338,8 @@ export class TacticalScene3D{
       const item=i<items.length?items[i]:s.primaryIntel!;
       let group=this.optionalEvidenceMeshes.get(item.id);
       const exposed=!replaying&&item.discovered&&item.collectedBy===null;
-      if(!group&&exposed){
+      const handoff=recentEvidenceHandoff(s,item,replaying);
+      if(!group&&(exposed||handoff)){
         group=new THREE.Group();
         group.name='optional-intel:'+item.id;
         const shell=this.solid(0x555b45,.88);
@@ -1394,6 +1396,24 @@ export class TacticalScene3D{
         group.position.set(at.x,item.surface?.height??0,at.y);
         group.rotation.y=item.surface?.yaw??0;
       }
+    }
+  }
+  /** A single existing evidence mesh follows the finished support wrist
+   * briefly after real collection. No extra prop, custody, or replay leak. */
+  private syncEvidenceHandoffs(s:Session,replaying:boolean):void{
+    if(replaying||s.phase!=='running')return;
+    const items=s.optionalIntel??[];
+    for(let i=0;i<items.length+(s.primaryIntel?1:0);i++){
+      const item=i<items.length?items[i]:s.primaryIntel!;
+      const handoff=recentEvidenceHandoff(s,item,replaying);
+      if(!handoff)continue;
+      const mesh=this.optionalEvidenceMeshes.get(item.id),carrier=this.actors.get(handoff);
+      if(!mesh||!carrier?.root.visible)continue;
+      const hand=carrier.physical.arms[0].hand;
+      hand.getWorldPosition(this.shoeWorldPoint);
+      mesh.position.copy(this.root.worldToLocal(this.shoeWorldPoint));
+      mesh.rotation.set(0,-(s.operators.find(a=>a.id===handoff)?.heading??0),0);
+      mesh.visible=true;
     }
   }
   private box(parent:THREE.Object3D,x:number,y:number,z:number,
@@ -3129,7 +3149,9 @@ export class TacticalScene3D{
       const precontact=armedPrecontactStyle({
         side:actor.side,
         activity:actor.encounterActivity??encounterSpec?.activity,
-        alert:actor.alert,velocity:actor.velocity,aim:presentationAim,
+        alert:actor.alert,velocity:actor.velocity,aim:presentationAim,appearanceSeed:actor.appearanceSeed,
+        supported:physicalContact?.intent==='brace'&&physicalContact.releasedAt===null,
+        restEligible:actor.encounterRole==='occupant'&&(actor.encounterReadiness==='relaxed'||actor.encounterReadiness==='unaware')&&!actor.contacted&&!actor.contact&&!actor.nav.length,
         health:actor.health,surrendered:actor.surrendered,
         reloading:actor.reload>0,interacting:!!actor.treatmentActive||
           !!actor.traversal||!!actor.transportContact||!!actor.carryingId||
@@ -3299,7 +3321,7 @@ export class TacticalScene3D{
         // Gameplay and replay use the same named NPC transition contract as
         // the Lab. In particular surrender -> cuffed must not snap wrists.
         npcTransitionKey:actor.side==='red'?
-          hostileNpcTransitionKey(actor):undefined,
+          hostileNpcTransitionKey(actor)+'/'+(precontact??'active'):undefined,
         npcTransitionDuration:actor.surrendered?.34:.24,
         custodyWalkBlend:actor.side==='red'?
           hostileCustodyWalkBlend(actor,poseSeconds):undefined,
@@ -3419,6 +3441,7 @@ export class TacticalScene3D{
     // Submit every independently revealed foot decal in one WebGL draw.
     // Hidden and removed operators never leak an undisclosed position.
     this.contactShadowBatch.sync();
+    this.syncEvidenceHandoffs(s,!!replay||!!replayDisclosurePolicy);
     this.markScenePhase('actors');
     if(this.transientLights&&!personalDisclosure)
       for(const burst of s.flashBursts){

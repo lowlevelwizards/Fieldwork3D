@@ -325,7 +325,7 @@ export function createBreach2DProjectedOverlays(config:{
     // Do not paint projected blood/bodies over the finished 3D scene:
     // Canvas2D cannot depth-test against walls, packs or door leaves.
     // The grounded miniature and actual world-space floor stain carry DOWN.
-    if(hostile.health>0&&(!replaying||replayContactMarkers)){
+    if(replaying&&hostile.health>0&&!hostile.surrendered&&replayContactMarkers){
       draw.strokeStyle='#e2a18b';draw.lineWidth=1.6;
       draw.beginPath();draw.arc(ground.x,ground.y,12,0,Math.PI*2);draw.stroke();
     }

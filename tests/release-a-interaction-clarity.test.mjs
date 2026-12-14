@@ -27,13 +27,14 @@ test('A2: disclosure, stable object IDs, proximity scale and projection are cons
  const s=newSession(),a=team(s)[0];
  s.intel.mode='full-view';
  const window=(id,dx)=>({id,x:a.p.x+dx,y:a.p.y,width:48,vertical:true,open:false,integrity:2,shattered:false,operable:true});
- s.windows=[window('near',15),window('far',110)];
+ s.windows=[window('near',15),window('mid',55),window('far',110)];
  s.coverState=[{id:'known',x:a.p.x+20,y:a.p.y,w:12,h:12,fixture:'chair'},{id:'unknown',x:a.p.x+30,y:a.p.y,w:12,h:12,fixture:'chair'},{id:'fixed',x:a.p.x+40,y:a.p.y,w:12,h:12,fixture:'wall'}];
  s.intel.cover.clear();s.intel.cover.add(0);s.intel.cover.add(2);
  const items=interactionTargets(s,a.id);
  const find=id=>items.find(t=>t.id===id);
- assert.ok(find('window:near').radius>find('window:far').radius);
- assert.ok(find('prop:known'));assert.equal(find('prop:unknown'),undefined);assert.equal(find('prop:fixed'),undefined);
+ assert.ok(find('window:near').radius>find('window:mid').radius);
+ assert.equal(find('window:far'),undefined,'distant window is not advertised as actionable');
+ assert.ok(find('prop:known'));assert.equal(find('prop:known').glyph,'furniture');assert.equal(find('prop:unknown'),undefined);assert.equal(find('prop:fixed'),undefined);
  assert.deepEqual(interactionMarkerPoint(find('window:near'),p=>({...p}),true),{x:a.p.x+15,y:a.p.y});
  assert.equal(interactionTargets(s,'missing').length,0);
 });

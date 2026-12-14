@@ -169,15 +169,16 @@ test('D15.7 final score and after-action distinguish critical, treated, deceased
   let report=debrief(s);
   assert.equal(report.captureVitals,'critical');
   assert.equal(report.captureOutcome,'critical');
-  assert.ok(report.scoreComponents.some(c=>
-    c.label==='CAPTIVE IN CRITICAL CONDITION'&&c.amount===-8));
+  assert.ok(report.scoreComponents.some(c=>c.label==='MISSION RESOLUTION · CAPTIVE CRITICAL'));
+  const criticalScore=report.score;
   target.medical.wounds[0].stabilized=true;
   report=debrief(s);
   assert.equal(report.captureOutcome,'stabilized');
-  assert.ok(report.scoreComponents.some(c=>
-    c.label==='CAPTIVE STABILIZED'&&c.amount===5));
+  assert.ok(report.scoreComponents.some(c=>c.label==='MISSION RESOLUTION · CAPTIVE STABILIZED'));
+  assert.ok(report.score>criticalScore);
   target.deathAt=14;report=debrief(s);
   assert.equal(report.captureOutcome,'deceased');
+  assert.ok(report.score<=54);
   const input={kind:'capture',outcome:'success',elapsed:100,
    casualties:0,teamSize:4,shots:3,hits:2,
    objective:true,extracted:4,captureOutcome:'stabilized'};

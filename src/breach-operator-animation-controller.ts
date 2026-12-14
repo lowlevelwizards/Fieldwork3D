@@ -9,12 +9,12 @@ import {flashCanisterSocket,wedgeSocket,flexCuffSocket}
  from './equipment-field-visuals.ts';
 import {presentFlashHandoff,presentWedgeHandoff,presentFlexCuffHandoff,presentChargeUtilityHandoff}
  from './breach-operator-field-handoff.ts';
-import {beginOperatorAnimationFrame,sampleOperatorTurnAngles,sampleOperatorPelvisSide} from './breach-operator-animation-frame.ts';
+import {beginOperatorAnimationFrame,sampleOperatorTurnAngles,sampleOperatorPelvisSide,sampleOperatorLowRest} from './breach-operator-animation-frame.ts';
 import {beginOperatorFramePose,workingOperatorRig,finishOperatorFramePose}
  from './breach-operator-frame-output.ts';
 import {updateOperatorAppearance} from './breach-operator-appearance.ts';
 import {handheldLightPhase} from './breach-handheld-light-gesture.ts';
-import {groundActionWeight,groundWeaponWeight,GROUND_PRIMARY_HEIGHT} from './breach-ground-action-pose.ts';
+import {groundActionWeight,groundWeaponWeight,groundGripWeight,GROUND_PRIMARY_HEIGHT} from './breach-ground-action-pose.ts';
 import {presentHandheldFlashlight} from './rendering/breach-handheld-flashlight-presenter.ts';
 import {presentSecondaryDraw,presentSecondaryReload} from './secondary-holster-visual.ts';
 import {secondaryUpperBodyTargets,secondaryCarryPitch,LAB_CLOSE_RETENTION}
@@ -57,7 +57,7 @@ import {beginOperatorArmPose,setOperatorArmSegments,setOperatorHandPose,
  operatorHandTransform,operatorHandEuler,
  finishOperatorArmPose} from './breach-operator-upper-body-output.ts';
 import {idleLifeAt} from './breach-idle-life.ts';
-import {authoredIdleAt} from './breach-authored-idle.ts';
+import {authoredIdleAt,idleStanceShape} from './breach-authored-idle.ts';
 import {interactionExpression} from './breach-authored-interaction.ts';
 import {traumaExpression} from './breach-authored-trauma.ts';
 import {npcExpression} from './breach-authored-npc.ts';
@@ -127,6 +127,11 @@ const P=(x:number,y:number,z:number)=>new THREE.Vector3(x,y,z);
 const EQUIPMENT_LOCAL_Z=new THREE.Vector3(0,0,1);
 export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const groundWeight=p.down||p.surrender?0:groundActionWeight(p.primaryPlacement);
+  // A low rest is a grounded squat, not fabricated chair contact. It is
+  // excluded immediately by active movement or an exclusive action.
+  const restTarget=p.precontact==='low-rest'&&!p.down&&!p.surrender&&!p.aiming&&!p.firing&&!p.reload&&!p.physicalContact&&!p.treatmentActive&&p.velocity<2?1:0;
+  const lowRest=sampleOperatorLowRest(r,p,restTarget,dt);
+  if(lowRest)p={...p,interactionCrouch:Math.max(p.interactionCrouch??0,lowRest)};
   if(groundWeight>0)p={...p,interactionCrouch:Math.max(p.interactionCrouch??0,groundWeight)};
   const shield=p.shieldState===undefined?initialShieldState(p.equipment?.shield):p.shieldState??undefined;
   const shieldHeld=shieldIsHeld(shield)&&!p.down&&!p.surrender&&!p.loadedTransport;
@@ -195,7 +200,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const carrierAccent=p.authoredTransportPreview&&!p.down&&!p.surrender&&(p.loadedTransport||p.transportContact)?
     carrierExpression(p.loadedTransport,p.transportContact,physicalSpeed):undefined;
   const patientAccent=p.authoredTransportPreview&&p.down&&p.transportPatient?patientExpression(p.transportPatient):undefined;
-  const crouch=postureCrouch+(p.coverStanceDrop??0)+(transportContact?.bend??0)*7+(loaded?.crouch??0);
+  const crouch=postureCrouch+(p.coverStanceDrop??0)+(transportContact?.bend??0)*7+(loaded?.crouch??0)+groundWeight*2.6+lowRest*1.4;
   frame.hip.position.y=LEG_HIP_HEIGHT-crouch;
   frame.chest.position.y=26-crouch;
   // Low traversal carries a rearward pelvis and counterbalanced thorax.
@@ -228,7 +233,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     throwAge,throwActive,doorAge,doorActive,gripWeight,handOwners,
     physicalContact,equipmentActive}=actionState;
   const anchoredAction=p.anchoredActionTorso!==false&&!p.down&&!p.surrender&&!p.firing&&!p.poseV3StrictContact&&!p.handlingOverride&&!p.transportPatient&&!loaded&&!transportContact&&
-    (reloadActive||doorActive&&!treatmentActive&&!throwActive&&!equipmentActive);
+    (groundWeight>0||reloadActive||doorActive&&!treatmentActive&&!throwActive&&!equipmentActive);
   const {manual:manualShort,rawProgress:manualRaw}=decision.shortStock;
   const {active:activeTransition,authoredLabSwitch}=decision.transition;
   const {profile,upperBody:upperBodyPlan,poseWeight}=decision;
@@ -320,15 +325,18 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const pelvisCadence=samplePelvisCadence(p.replayFeet??targets);
   const pelvisSide=sampleOperatorPelvisSide(r,p,pelvisEligible?
     naturalPelvisSide(pelvisCadence,p.gait,p.posture,p.injury):undefined,dt,discontinuity);
+  // Passive locomotion consumes the resolved body heading. An old firing
+  // bearing must not rotate a walking chest or a carried sidearm.
+  const alignedCarryHeading=!p.aiming&&!p.firing&&aimLevel<.01&&physicalSpeed>3&&!p.handlingOverride?p.heading:p.shotHeading??p.heading;
   const turn=turnHierarchy({pelvisYaw:headingYaw,
-    bodyHeading:p.heading,targetHeading:p.shotHeading??p.heading,
+    bodyHeading:p.heading,targetHeading:alignedCarryHeading,
     speed:physicalSpeed,aiming:p.aiming});
   // Never smooth from frame.chest.rotation.y. Later body sway, stance and
   // coordinated IK add offsets to that Euler, which must not persist as
   // the next frame's starting point.
   if(natural){
     const bodyDelta=diff(headingYaw,-p.heading);
-    const targetDelta=diff(headingYaw,-(p.shotHeading??p.heading));
+    const targetDelta=diff(headingYaw,-alignedCarryHeading);
     turn.chestYaw=passiveChestTurn(bodyDelta)*.82+passiveChestTurn(targetDelta)*.18;
     turn.headYaw=passiveChestTurn(targetDelta-turn.chestYaw,.43);
   }
@@ -490,7 +498,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   // Fade the standing 3-unit leg-rest rise WITH the pelvis drop, rather
   // than keeping it elevated through the crouch and popping at the end.
   const mannequinLift=legRestRise(physicalSpeed,p.posture,
-    p.down,p.surrender)*(p.unarmedPreview?
+    p.down,p.surrender)*(p.unarmedPreview||groundWeight>0||lowRest>0?
       1-clamp(p.interactionCrouch??0,0,1):1);
   const stanceHip=neutralHip+motion.pelvisY-bash.brace;
   frame.hip.position.y=Math.max(
@@ -561,7 +569,11 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const authoredAimLean=authoredOwner&&aimReference&&readyReference?
     THREE.MathUtils.degToRad(clamp(aimReference.torso[2]-readyReference.torso[2],-18,0))*
     (p.handlingOverride==='ads'?1:p.handlingOverride==='point'?.5:aimLevel):0;
-  frame.chest.rotation.z+=authoredAimLean-groundWeight*.64;
+  frame.chest.rotation.z+=authoredAimLean-groundWeight*.72;
+  const idleShape=idleStanceShape(p.precontact,idleLife.weight,p.appearanceSeed??0);
+  frame.chest.rotation.z+=idleShape.lean;
+  frame.chest.rotation.x+=idleShape.roll;
+  frame.hip.position.y-=idleShape.compression;frame.chest.position.y-=idleShape.compression;
   if(authoredOwner&&runtimePose&&consolidated){
     const deg=THREE.MathUtils.degToRad;frame.chest.rotation.x+=deg(runtimePose.torso[0]);frame.chest.rotation.y+=deg(runtimePose.torso[1]);frame.chest.rotation.z+=deg(runtimePose.torso[2]);
   }
@@ -738,7 +750,21 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     }
     attachChestAtWaist(frame.hip,frame.chest);
   }
-  const legPose=applyOperatorLegIK(workingRig,p,scratch,targets,kick,headingYaw,smooth,authoredLocomotion,traumaLegs,!!workbenchSample);
+  if(p.precontact==='supported'&&physicalContact?.contact.intent==='brace'&&!p.aiming&&!p.firing&&!p.down&&!p.surrender){
+    frame.chest.rotation.z-=.13*physicalContact.weight;
+    attachChestAtWaist(frame.hip,frame.chest);
+  }
+  const seat=p.labSeat&&!p.down&&!p.surrender&&!p.firing&&!p.aiming&&physicalSpeed<2?p.labSeat:undefined;
+  const seatWeight=seat?smooth(clamp(seat.weight,0,1)):0;
+  if(seat&&seatWeight>0){
+    // Actual seat surface at 12 units; hip joint 2.4 above the cushion.
+    // Both feet remain fixed while the same leg IK solves to the new hip.
+    frame.hip.position.x+=(-clamp(seat.backward,0,10)-frame.hip.position.x)*seatWeight;
+    frame.hip.position.y+=(clamp(seat.height+2.4,10,16)-frame.hip.position.y)*seatWeight;
+    frame.chest.rotation.z-=.10*seatWeight;
+    attachChestAtWaist(frame.hip,frame.chest);
+  }
+  const legPose=applyOperatorLegIK(workingRig,p,scratch,targets,kick,headingYaw,smooth,authoredLocomotion,traumaLegs,!!workbenchSample||seatWeight>0);
   // B3: all eight lower-body transforms are now computed off-scene.
   // Only the final B2 publication may write those visible leg nodes.
   stageDirectOperatorPoseOutput(r,p,'lower-body',legPose);
@@ -807,7 +833,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const data=weaponGrips(p.weapon,p.weaponConfiguration,
     handling,relaxedLowReady);
   const recoil=p.recoil??(p.firing?1.5:0);
-  const rawRelativeYaw=-(p.shotHeading??p.heading)-r.legacyYaw-
+  const rawRelativeYaw=-alignedCarryHeading-r.legacyYaw-
     frame.chest.rotation.y+(cohesiveGrip?torso.yaw:0);
   const relativeYaw=consolidated?0:natural||passiveFallback?passiveCarryTurn(rawRelativeYaw):rawRelativeYaw;
   const shoulderFor=(i:number)=>{
@@ -1282,7 +1308,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const noHeldFirearm=(p.primaryGrounded||!hasIssuedPrimary(p.equipment))&&
     (!p.equipment?.secondary?.weapon||switchPose.pistol<=.08);
   // Retained primary remains visible while the sidearm is drawn.
-  heldWeapon.visible=hasIssuedPrimary(p.equipment)&&!p.primaryGrounded&&((!p.down&&!p.surrender)||downProgress<.30)&&
+  heldWeapon.visible=hasIssuedPrimary(p.equipment)&&!p.primaryGrounded&&!p.worldWeaponReleased&&((!p.down&&!p.surrender)||downProgress<.30)&&
     (switchingSlung||(p.secondarySwitch?.fraction??0)<.50);
   droppedWeapon.visible=hasIssuedPrimary(p.equipment)&&!p.primaryGrounded&&(p.down||p.surrender)&&downProgress>=.30&&
     !p.worldWeaponReleased;
@@ -1609,7 +1635,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
         turning:p.turning,massKg:retentionAssembly?.massKg??3,
         inertia:retentionAssembly?.rotationalInertia??100}},retentionWeight):null;
   if(retention){
-    if(transportStow||shieldStow)heldWeapon.visible=true;
+    if((transportStow||shieldStow)&&!p.worldWeaponReleased&&!p.primaryGrounded)heldWeapon.visible=true;
     heldWeapon.position.copy(retention.position);
     heldWeapon.quaternion.copy(retention.quaternion);
   }
@@ -1624,6 +1650,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   // rigid weapon approaches the same floor point as the world-owned item.
   const groundPoint=p.primaryPlacement?.point;
   let groundGrips:[THREE.Vector3,THREE.Vector3]|null=null;
+  if(diagnosticsEnabled)r.root.userData.groundContactErrors=groundPoint&&groundWeight>0?[]:null;
   if(groundPoint&&groundWeight>0&&!shieldHeld&&!loaded&&!transportContact){
     const floor=frame.chest.worldToLocal(P(groundPoint.x,GROUND_PRIMARY_HEIGHT,groundPoint.y));
     const yaw=p.primaryPlacement?.heading??p.heading;
@@ -1636,7 +1663,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     const follow=(grip:THREE.Vector3)=>grip.clone().sub(origin).applyQuaternion(rotation.clone().invert()).applyQuaternion(endRotation).add(end);
     groundGrips=[follow(fit.support),follow(fit.primary)];
     if(!p.primaryGrounded){heldWeapon.position.copy(end);heldWeapon.quaternion.copy(endRotation);}
-    else groundGrips=groundGrips.map((grip,i)=>neutralMannequinWrist(i===0?-1:1).lerp(grip,groundWeight)) as [THREE.Vector3,THREE.Vector3];
+    else groundGrips=groundGrips.map((grip,i)=>neutralMannequinWrist(i===0?-1:1).lerp(grip,groundGripWeight(p.primaryPlacement))) as [THREE.Vector3,THREE.Vector3];
   }
   beginOperatorArmPose(r,scratch);
   // S6.2: single upper-body IK owner. Draw fraction, aim and reload clocks
@@ -1758,6 +1785,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     if(groundGrips){
       const shoulder=shoulderFor(i);
       const solved=solveTwoBone(shoulder,groundGrips[i],10,10,P(5,-8,sign*6),ARM_LIMITS);
+      if(diagnosticsEnabled)r.root.userData.groundContactErrors?.push(solved.effector.distanceTo(groundGrips[i]));
       arm.bend.copy(solved.bendPlane);arm.outOfReach=!solved.reached;
       r.elbowSpread[i]=Math.max(0,sign*(solved.joint.z-shoulder.z));
       setOperatorArmSegments(scratch,i as 0|1,shoulder,solved.joint,solved.effector,scratch.sides[i]);
@@ -2273,7 +2301,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   // The fixed-step fraction also gives deterministic replay and reversal.
   presentSecondaryDraw(r.hip,r.arms[1].hand,p.equipment?.secondary,
     restraintActive?0:switchPose.pistol,!p.down&&!p.surrender,
-    p.shotHeading??p.heading,p.labPistolPitch??secondaryCarryPitch(livePistolStance),p.labPistolScale,
+    alignedCarryHeading,p.labPistolPitch??secondaryCarryPitch(livePistolStance),p.labPistolScale,
     p.labPistolContacts?.primaryFromPivot);
   presentSecondaryReload(r.hip,r.arms[0].hand,p.equipment?.secondary,
     !p.down&&!p.surrender?p.secondaryReload:null,

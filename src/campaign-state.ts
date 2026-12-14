@@ -1,3 +1,4 @@
+import {gradedOperation,GRADE_CONSEQUENCES} from './breach-operation-grade.ts';
 import {careerPressureFor,pressureCaseShape} from './dispatch-career-pressure.ts';
 import {assessCareerFunding,validFundingReceipt,careerWeaponPrice,campaignShieldPrices,type FundingReceipt} from './dispatch-career-economy.ts';
 import {careerStandingDelta,advanceAuthorizations,authorizationReceiptIds,migrateAuthorizations,validAuthorizationState,validAuthorizationReceipt,authorizedChapter,type AuthorizationState,type AuthorizationReceipt} from './dispatch-career-authorizations.ts';
@@ -162,6 +163,8 @@ export type CampaignReport={
  narrativeSnapshot?:DispatchNarrativeSnapshot;
  id:string;contractId:string;day:number;outcome:'success'|'failure';
  grade:string;elapsed:number;participatingIds:string[];casualties:string[];
+ /** Authoritative v2 debrief score; absent on historical reports. */
+ operationScore?:number;
  objective:boolean;events:CareerEvent[];
  /** Optional OC outcome metadata. Legacy results remain unchanged. */
  disposition?:import('./breach-operation-outcomes.ts').OperationDisposition;
@@ -487,6 +490,9 @@ export function readCampaign(raw:string|null):CampaignState|null{
   for(const report of c.history){
    if(!report||typeof report!=='object')return null;
    const teamLimit=parsedRules?.template==='dispatch'?MAX_DEPLOYMENT_SIZE:4;
+   const performance=gradedOperation(report);
+   if(report.operationScore!==undefined&&!performance)return null;
+   if(report.dispatchFunding?.version===2&&(!performance||report.dispatchFunding.conductSupport!==(!report.dispatchConduct||report.dispatchConduct.seriousHarm?0:GRADE_CONSEQUENCES[performance.grade].bonus)))return null;
    if(report.dispatchFunding!==undefined&&(!c.dispatchAuthorizations||!validFundingReceipt(report.dispatchFunding)||report.dispatchCareer?.operatingSupport!==report.dispatchFunding.conductSupport))return null;
    if(report.dispatchAuthorization!==undefined&&(!c.dispatchAuthorizations||!validAuthorizationReceipt(report.dispatchAuthorization)||authorizationReceiptIds(report.dispatchAuthorization).some(id=>!c.dispatchAuthorizations!.earned.includes(id))))return null;
    if(report.dispatchGrants!==undefined&&(!c.dispatchCareerProfile||!validCareerGrantReceipt(report.dispatchGrants,report.dispatchProgression)))return null;
@@ -660,14 +666,16 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
  if(c.appliedResults.includes(r.id)||c.activeContractId!==r.contractId)return c;
  const contract=c.contracts.find(k=>k.id===r.contractId&&k.status==='accepted');
  if(!contract)return c;
+ const performance=gradedOperation(r);
+ if(r.operationScore!==undefined&&!performance)return c;
  const gained=r.outcome==='success'?contract.reward:0;
  // Dispatch service settlement is pure and opt-in. Unreviewed historical
  // evidence never becomes a fictitious clean-force finding.
  const conduct=c.rules?.template==='dispatch'?assessDispatchConduct(r,contract):null;
  const authorizationBase=c.dispatchCareerProfile?(c.dispatchAuthorizations??(conduct?migrateAuthorizations(c.dispatchDepartment?.successful??0,(kind,id)=>{const threshold=careerUnlockThreshold(kind,id);return threshold!==null&&threshold<=(c.dispatchDepartment?.successful??0);}):undefined)):undefined;
- const funding=c.dispatchAuthorizations?assessCareerFunding(c,contract,conduct):null;
+ const funding=c.dispatchAuthorizations?assessCareerFunding(c,contract,conduct,performance):null;
  const departmentCycle=c.rules?.template==='dispatch'?
-  (funding?advanceDispatchDepartment(c.dispatchDepartment,r,careerStandingDelta(conduct),funding.conductSupport):c.dispatchCareerProfile&&conduct?advanceDispatchDepartment(c.dispatchDepartment,r,conduct.requestedDelta):advanceDispatchDepartment(c.dispatchDepartment,r)):null;
+  (funding?advanceDispatchDepartment(c.dispatchDepartment,r,careerStandingDelta(conduct,performance),funding.conductSupport):c.dispatchCareerProfile&&conduct?advanceDispatchDepartment(c.dispatchDepartment,r,performance?careerStandingDelta(conduct,performance):conduct.requestedDelta):advanceDispatchDepartment(c.dispatchDepartment,r)):null;
 
  const progression=!authorizationBase&&departmentCycle&&dispatchCareerProgress(c)?dispatchProgressionReceipt(c.dispatchDepartment!.successful,departmentCycle.state.successful):undefined;
  const participants=new Set(r.participatingIds);
@@ -881,7 +889,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
  const day=c.day+1;
  careerEvents.push(...dutyTransitionEvents(c,settledOperators,day,r.id));
  const expiredCalendar=expireDispatchResponses({...c,...(departmentCycle?{dispatchDepartment:departmentCycle.state}:{})},day);
- const authorization=authorizationBase&&departmentCycle?advanceAuthorizations(authorizationBase,conduct,expiredCalendar.dispatchDepartment!,Math.max(0,departmentCycle.state.standing-expiredCalendar.dispatchDepartment!.standing)):null;
+ const authorization=authorizationBase&&departmentCycle?advanceAuthorizations(authorizationBase,conduct,expiredCalendar.dispatchDepartment!,Math.max(0,departmentCycle.state.standing-expiredCalendar.dispatchDepartment!.standing),performance):null;
  const calendar=authorization?{...expiredCalendar,dispatchAuthorizations:authorization.state}:expiredCalendar;
  let contracts:Contract[]=calendar.contracts.map(k=>k.id===r.contractId?
   {...k,status:r.outcome==='success'?'completed' as const:'failed' as const}:

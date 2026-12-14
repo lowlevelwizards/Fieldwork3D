@@ -32,7 +32,10 @@ const GOLDENS=Object.freeze({
  // change the doorway movement timeline. Production run 49328808233 passed
  // the repeated checkpoint, real opened door, WAIT and both physical crossing
  // assertions before failing only this old hash. Keep every invariant above.
- door:'cf42efdc37691e7e1ef727b662002e0eb3ef5b8538cf19e187b784a4cdab0f80',
+ // G–O: revised bounded body rotation changes the sampled crossing clock.
+ // Ground Zero run 49379923890 passed both real crossings, actual WAIT,
+ // repeatability and exact checkpoints before only this old digest failed.
+ door:'0e14dff49e7f0c8a6367ee8193820cac157da19ee396403ccd9e9a04842646a9',
  medical:'e8c442acf7b5869b4877d0670f9ae2a811c6c68907e4128e44d3a1788bc122d9',
  // D15.7 final release: real downing is incapacitation, not an automatic
  // fatality. This projected hash includes actor.kills as well as health,
@@ -51,7 +54,9 @@ const GOLDENS=Object.freeze({
  // Step 7 intentional handling-clock change: reproduced in Ground Zero
  // runs 47234372981 and 47254841668. All semantic checks above the
  // fingerprint assertion remain mandatory, including repeatability.
- combat:'2a91b044fc3bae64046326545be6ed559f3cd225e6ca66f95f2cba98d3abc3df',
+ // G–O: the same run passed the real projectile, actual downing, injury,
+ // evidence and deterministic repeated-contact gates; pin the new result.
+ combat:'d656a81f8067fa16a22bd64e38eb965607f881fe430e2809c3ee7cffe9a8dc55',
  // V18 intentionally changes generated physical exterior cover, which
  // is included in every snapshot. The old generated site's exact hash
  // is separately verified on the archived input by V18 replay acceptance.

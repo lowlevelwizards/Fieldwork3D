@@ -33,8 +33,8 @@ test('CP6 attachment quote reflects lock, actual owned fit and atomic purchase w
  const {state}=third(),id=state.operators[0].id,serial=state.inventory.serializedWeapons[0].id;
  const issued=equipCampaignCatalogWeapon(state,id,serial),op=issued.operators[0];
  assert.equal(op.weaponSerialId,serial);
- const locked=projectAttachmentChoices(issued,op,'sling').find(x=>x.id==='sling-traditional');
- assert.ok(locked);assert.equal(locked.status,'locked');
+ const firstSling=projectAttachmentChoices(issued,op,'sling').find(x=>x.id==='sling-traditional');
+ assert.ok(firstSling);assert.equal(firstSling.status,'buy','basic sling accompanies first long gun');
  const c={...issued,funds:1000,dispatchDepartment:{...issued.dispatchDepartment,successful:4,responses:4}};
  const original=JSON.stringify(c),row=projectAttachmentChoices(c,c.operators[0],'sling').find(x=>x.id==='sling-traditional');
  assert.equal(row.status,'buy');assert.equal(row.cost,35);assert.equal(JSON.stringify(c),original);

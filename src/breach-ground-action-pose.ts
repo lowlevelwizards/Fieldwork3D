@@ -14,5 +14,18 @@ export function groundActionWeight(a:GroundPrimaryAction|undefined):number{
 export const GROUND_PRIMARY_HEIGHT=2.4;
 export function groundWeaponWeight(a:GroundPrimaryAction|undefined):number{
  if(!a?.point)return 0;
- return a.kind==='retrieve'||a.kind==='placed'?1:groundActionWeight(a);
+ // Lower the body before extending the held firearm. Retrieval starts at
+ // the exact floor seat and follows the rising body rather than a free fall.
+ if(a.kind==='retrieve'||a.kind==='placed')return 1;
+ if(a.kind==='place')return ease((a.elapsed/GROUND_CONTACT_SECONDS-.18)/.82);
+ return 1-ease(a.elapsed/GROUND_RISE_SECONDS);
+}
+
+/** Pickup approaches the fixed floor grip progressively; a grounded gun
+ * does not drag either free hand to the floor on the first recovery frame. */
+export function groundGripWeight(a:GroundPrimaryAction|undefined):number{
+ if(!a?.point)return 0;
+ if(a.kind==='retrieve')return ease((a.elapsed/GROUND_CONTACT_SECONDS-.12)/.88);
+ if(a.kind==='placed')return 1-ease(a.elapsed/GROUND_RISE_SECONDS);
+ return 1;
 }

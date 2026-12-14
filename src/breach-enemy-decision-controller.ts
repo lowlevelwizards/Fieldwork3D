@@ -156,7 +156,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
       (a.encounterActivity==='idle'||a.encounterActivity==='inspecting');
     a.watch=(a.encounterActivity==='inspecting'?
       localFixtureObservation(a.p,world.cover,s.site?.rooms??[]):null)??
-      (quietOccupant?{x:a.p.x+Math.cos(a.heading)*30,y:a.p.y+Math.sin(a.heading)*30}:
+      (quietOccupant?localFixtureObservation(a.p,world.cover,s.site?.rooms??[])??watchPoint(a.p,s.doors,world):
         watchPoint(a.p,s.doors,world));
   }
   const visible=scanEnemyVisualEvidence(s,a,dt,inSight);
@@ -539,7 +539,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
         if(a.watch)rotate(a,angle(a.p,a.watch),dt,s);
       }else if(s.site?.encounter?.careerBand!==undefined&&a.encounterRole==='occupant'&&a.encounterActivity==='idle'){
         // No stale observation point back at the original spawn.
-        a.watch={x:a.p.x+Math.cos(a.heading)*30,y:a.p.y+Math.sin(a.heading)*30};
+        a.watch=localFixtureObservation(a.p,world.cover,s.site?.rooms??[])??watchPoint(a.p,s.doors,world);
       }
       if(a.npcRoutineV2){a.routineTravelIndex=undefined;a.routineTravelStartedAt=undefined;a.routineFailures=0;}
       noteNpcActivity(s,a,'arrived');
@@ -587,7 +587,8 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
   // Any credible sound or visual contact above interrupts this inactivity.
   if(!a.contacted&&!a.contact&&a.alert==='idle'&&
     (a.encounterReadiness==='relaxed'||a.encounterReadiness==='unaware')){
-    noteNpcActivity(s,a,'stationary');a.velocity=0;return;
+    noteNpcActivity(s,a,'stationary');a.velocity=0;
+    if(a.watch)rotate(a,angle(a.p,a.watch),dt,s);return;
   }
   if(!a.contacted&&!a.contact&&a.alert==='idle'&&a.watch){
     if(a.defense===null&&s.seconds>=a.defenseUntil&&
