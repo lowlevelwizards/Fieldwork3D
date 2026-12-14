@@ -66,7 +66,10 @@ export function hybridLanding(input:FootstepInput,index:number,
      x:stepFoot.plantedAt.x+(fitted.x-stepFoot.plantedAt.x)*t,
      y:stepFoot.plantedAt.y+(fitted.y-stepFoot.plantedAt.y)*t
    }))];
+ const initialClearance=bootOutlineClearance({position:stepFoot.plantedAt,worldYaw:stepFoot.worldYaw},
+   {position:other.plantedAt,worldYaw:other.worldYaw});
  const clearSwing=(p:Pt)=>{
+   let prior=initialClearance;
    for(const t of [.2,.4,.6,.8,1]){
      const k=t*t*(3-2*t);
      const pos={x:stepFoot.plantedAt.x+(p.x-stepFoot.plantedAt.x)*k,
@@ -80,8 +83,11 @@ export function hybridLanding(input:FootstepInput,index:number,
         {position:other.plantedAt,worldYaw:other.worldYaw}]:
        [{position:other.plantedAt,worldYaw:other.worldYaw},
         {position:pos,worldYaw:swingYaw}];
-     if(bootOutlineClearance(boots[0],boots[1])<BOOT_CLEARANCE)
-       return false;
+     const clearance=bootOutlineClearance(boots[0],boots[1]);
+     // A narrowed initial stance can begin in contact. The foot may leave
+     // that overlap only monotonically; a new overlap is never allowed.
+     if(clearance<BOOT_CLEARANCE&&!(prior<BOOT_CLEARANCE&&clearance>prior+.001))return false;
+     prior=clearance;
    }
    return true;
  };
@@ -95,10 +101,8 @@ export function hybridLanding(input:FootstepInput,index:number,
      {position:p,worldYaw:plannedBootYaw(
        stepFoot.worldYaw,input.rootYaw)},
      {position:other.plantedAt,worldYaw:other.worldYaw})>=BOOT_CLEARANCE;
- // Prefer an entirely clear swing; a fallback may only pass above the
- // supporting boot around mid-swing, never at either low-lift endpoint.
- // Do not accept an unconditionally intersecting swing merely because
- // its touchdown is clear.
+ // A clear landing is not enough: reject new boot intersections along
+ // the entire airborne path, even if the touchdown itself is safe.
  const found=candidates.find(p=>validLanding(p)&&clearSwing(p));
  return {position:found??fitted,valid:!!found,
    futurePelvis:future,futureHip,reason:found?'clear':'blocked'};
