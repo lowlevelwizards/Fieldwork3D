@@ -530,7 +530,7 @@ export function createTacticalPaletteController(config:{
       // A focused panel can expose all its circuits through the existing More surface.
     }
   }
-  const treatmentCandidates=medicalTreatmentChoices(state,a,at,input.personFocusId??undefined);
+  const treatmentCandidates=medicalTreatmentChoices(state,a,at,input.personFocusId??undefined).filter(patient=>patient.canTreat);
   // WATCH remains active through later waypoints until LOOK or RELEASE.
   // Read the authored history, not merely this node's local modifier.
   let watchActive=a.aimInstruction?.mode==='track'&&a.pace!=='run';
