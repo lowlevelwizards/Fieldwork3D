@@ -77,6 +77,7 @@ import {claimD328EntryLoopProbe,d328DistinctFullBodyAlternative,
 import {shouldProbeEarlyFollowOnOpenLeaf}
  from './breach-d331-follow-on-open-leaf.ts';
 
+const lastStaticSideProbe=new WeakMap<TeamActor,number>();
 export function resolveMotorCollision(
  a:TeamActor,p:Pt,next:Pt,move:Pt,dt:number,s:Session,
  canAutoSidestep:boolean,closed:boolean,hooks:ActorMotorHooks,
@@ -560,9 +561,14 @@ export function resolveMotorCollision(
     }
   }
   // Try nearby route repair for actor jams, furniture, and door leaves.
+  const staticSideProbe=!traversable&&!closed&&!blocking&&
+    (a.lastBlocker==='furniture'||a.lastBlocker==='wall'||a.lastBlocker==='bounds')&&
+    a.blockedTime>=.30&&a.recoveryAttempts<5&&
+    s.seconds-(lastStaticSideProbe.get(a)??-100)>.9;
   if((!traversable||blocking)&&!ownsDoorManeuverRoute(a)&&
-    recoveryAction(blocking?'actor':a.lastBlocker,a.blockedTime,
-      s.seconds-a.lastNavRepairAt,a.recoveryAttempts)==='detour'){
+    (staticSideProbe||recoveryAction(blocking?'actor':a.lastBlocker,a.blockedTime,
+      s.seconds-a.lastNavRepairAt,a.recoveryAttempts)==='detour')){
+    if(staticSideProbe)lastStaticSideProbe.set(a,s.seconds);
     const candidate=localDetour(a.p,next,s.doors,s.operators
       .filter(o=>o!==a&&o.health>0&&!o.surrendered&&!o.restrained).map(o=>o.p),8,world);
     // C1: only adopt a furniture detour with a valid next leg.
@@ -570,7 +576,7 @@ export function resolveMotorCollision(
     // these two microsteps made no goalward progress but reset blockedTime.
     // Reject the blind alley and let the existing bounded world-route
     // recovery handle it. No collision exception or extra motor authority.
-    const continues=a.lastBlocker!=='furniture'||
+    const continues=!staticSideProbe&&a.lastBlocker!=='furniture'||
       !candidate||sweptBodyClear(candidate,next,s.doors,OPERATOR_RADIUS,world);
     if(candidate&&continues&&d(candidate,p)<d(a.p,p)+12&&
       watchClearanceAllowed(a.p,candidate,p,
