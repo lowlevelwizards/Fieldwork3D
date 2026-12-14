@@ -7,11 +7,13 @@ import {hasIssuedPrimary,type EquipmentLoadout} from './equipment-loadouts.ts';
 import {secondarySwitchSettled,type SecondarySwitchState} from './secondary-switching.ts';
 import {shieldIsHeld,type ShieldState} from './breach-shield-state.ts';
 import type {Pt} from './breach-core.ts';
+import {handheldLightPhase,type HandheldLightTransition} from './breach-handheld-light-gesture.ts';
 import {weaponAttachmentAllowed,
  type WeaponConfiguration} from './equipment-weapon-assemblies.ts';
 import {mountedAccessorySeat} from './weapons/geometry/mounted-accessory-layout.ts';
 export type WeaponLightOwner={
  health:number;weaponLightOn:boolean;weaponConfiguration?:WeaponConfiguration;
+ handheldLightTransition?:HandheldLightTransition;
  equipment?:EquipmentLoadout;
  wardrobe?:WardrobeOptions;
  side?:'blue'|'red';npcHeadlamp?:boolean;
@@ -102,8 +104,14 @@ export const handheldSidearmReloadScale=(a:WeaponLightOwner):number=>
  a.weaponLightOn&&portableLightFitted(a)&&!a.droppedFlashlight&&!helmetLightFitted(a)&&
  a.secondarySwitch?.active==='secondary'&&secondarySwitchSettled(a.secondarySwitch)?1.25:1;
 export const operatorLightFitted=(a:WeaponLightOwner|undefined)=>operatorLightKind(a)!==null;
-export const operatorLightEmitting=(a:WeaponLightOwner|undefined,seconds?:number)=>
- !!a&&a.health>0&&a.weaponLightOn&&effectiveOperatorLightKind(a,seconds)!==null;
+export function operatorLightEmitting(a:WeaponLightOwner|undefined,seconds?:number):boolean{
+ if(!a||a.health<=0||!a.weaponLightOn)return false;
+ const kind=effectiveOperatorLightKind(a,seconds);
+ // One shared fixed-clock gate for rendering, illumination and perception.
+ // The beam clicks on only after the hand reaches its ready pose.
+ return kind!==null&&(kind!=='portable'||seconds===undefined||
+  handheldLightPhase(a.handheldLightTransition,true,seconds)>=1);
+}
 /** Explicit IR utility takes precedence over a mounted white light. */
 export const infraredLightEmitting=(a:WeaponLightOwner|undefined)=>operatorLightEmitting(a)&&effectiveOperatorLightKind(a)==='infrared';
 export const visibleLightEmitting=(a:WeaponLightOwner|undefined,seconds?:number)=>operatorLightEmitting(a,seconds)&&effectiveOperatorLightKind(a,seconds)!=='infrared';
