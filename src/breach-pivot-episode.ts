@@ -43,7 +43,7 @@ export function committedPivotDelta(
  heading:number,goal:number,episode:PivotEpisode|null
 ):number{
  const delta=angle(heading,goal);
- if(!episode||!Number.isFinite(delta))return delta;
+ if(!episode||!Number.isFinite(delta)||Math.abs(delta)<.075)return delta;
  // For non-ambiguous retargets the shortest direction wins; a re-directed
  // command may not continue winding around an entire circle.
  if(Math.abs(angle(goal,episode.goal))>=PIVOT_RETARGET_BAND)
