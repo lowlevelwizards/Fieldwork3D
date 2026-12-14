@@ -28,7 +28,11 @@ const GOLDENS=Object.freeze({
  // actual physical doorway handoff change the crossing timeline. The
  // independent repeated 60Hz replay hash, WAIT completion, genuine door
  // opening, both operator crossings and no-ping-pong tests remain required.
- door:'2a7842fd010610b57cd542c40069f420c78231d756280e3f90619c1123567236',
+ // Release D: one turn budget and bounded physical alignment intentionally
+ // change the doorway movement timeline. Production run 49328808233 passed
+ // the repeated checkpoint, real opened door, WAIT and both physical crossing
+ // assertions before failing only this old hash. Keep every invariant above.
+ door:'cf42efdc37691e7e1ef727b662002e0eb3ef5b8538cf19e187b784a4cdab0f80',
  medical:'e8c442acf7b5869b4877d0670f9ae2a811c6c68907e4128e44d3a1788bc122d9',
  // D15.7 final release: real downing is incapacitation, not an automatic
  // fatality. This projected hash includes actor.kills as well as health,
