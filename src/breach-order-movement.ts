@@ -413,7 +413,7 @@ export function createMovementOrderHandler(port:OrderExecutionPort){
     // or PIE/TRACK instruction persists until LOOK releases it.
     // While wedged sideways, the physical shoulder axis has priority
     // over target tracking. The authored look resumes on exit.
-    if(a.squeeze)return true;
+    if(a.squeeze||a.traversal||a.traversalPending)return true;
     const clearedEntryLook=!running&&n.kind==='move'&&
       !!n.entryDoorId&&n.aimMode==='fixed'&&n.facing!==undefined&&
       entryClearanceForLook(s.doors.find(door=>door.id===n.entryDoorId),
@@ -424,7 +424,7 @@ export function createMovementOrderHandler(port:OrderExecutionPort){
     // provenance and retains priority; visible threats still win.
     const handoff=clearedEntryLook&&
       (a.aimInstruction===null||a.aimInstruction?.source==='stack');
-    const suspended=interruptsWatch(n,a.pace);
+    const suspended=interruptsWatch(n,a.pace)||!!a.carryingId&&!a.transportArmed;
     const held=!suspended&&recentHit!==null?recentHit:
       !suspended&&visibleThreat?angle(a.p,visibleThreat.p):
       handoff?n.facing!:
@@ -481,7 +481,7 @@ export function createMovementOrderHandler(port:OrderExecutionPort){
     if(n.aimMode==='free'&&n.facing!==undefined){
       // LOOK deliberately orients at this node, then releases any tracking
       // or fixed strafe constraint. The next move faces the travel direction.
-      if(recentHit!==null){rotate(a,recentHit,dt,s,'danger');return true;}
+      if(recentHit!==null||visibleThreat){rotate(a,recentHit??angle(a.p,visibleThreat!.p),dt,s,'danger');return true;}
       if(!rotate(a,n.facing,dt,s,'attention'))return true;
       // Briefly settle the sightline, allowing normal time-based acquisition.
       if(!visibleThreat&&a.waitRemaining<.22){
@@ -511,7 +511,7 @@ export function createMovementOrderHandler(port:OrderExecutionPort){
   if(interruptsWatch(n,a.pace)){
     if(n.facing!==undefined&&!rotate(a,n.facing,dt,s,'physical'))return true;
   }else{
-    const held=recentHit??(visibleThreat?angle(a.p,visibleThreat.p):n.facing??aimHeading(a));
+    const held=a.carryingId&&!a.transportArmed?null:recentHit??(visibleThreat?angle(a.p,visibleThreat.p):n.facing??aimHeading(a));
     if(held!==null&&!rotate(a,held,dt,s,recentHit!==null||visibleThreat?'danger':'attention')&&n.facing!==undefined&&recentHit===null&&!visibleThreat)return true;
   }
 
