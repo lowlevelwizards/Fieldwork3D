@@ -83,6 +83,50 @@ export function projectReachableGoal(from:Pt,to:Pt,{
   }
   return null;
 }
+/** Player-facing fallback after the exact target and ordinary small nudge
+ * fail. Search back along the intended approach, refine the last reachable
+ * point, then compare a bounded set of closer lateral alternatives.
+ * This is a known-geometry caller only; no hidden-world information or
+ * automatic rewrite of an already executing move. */
+export function projectPartialMoveGoal(from:Pt,to:Pt,options:{
+ canStand:(p:Pt)=>boolean;routeTo:(a:Pt,b:Pt)=>Pt[];
+ canNudgeAcross:(a:Pt,b:Pt)=>boolean;
+}):{point:Pt;adjusted:boolean}|null{
+ if(!Number.isFinite(from.x+from.y+to.x+to.y))return null;
+ const local=projectReachableGoal(from,to,options);
+ if(local)return local;
+ const span=distance(from,to);
+ if(span<3)return null;
+ const at=(t:number)=>({x:from.x+(to.x-from.x)*t,y:from.y+(to.y-from.y)*t});
+ const reachable=(p:Pt)=>distance(from,p)>=3&&options.canStand(p)&&!!options.routeTo(from,p).length;
+ let best:Pt|null=null,lo=0,hi=1;
+ // Bounded coarse probes from the desired end, rather than accepting an
+ // arbitrary midpoint on the first failure.
+ for(let i=1;i<=16;i++){
+  const t=1-i/17,p=at(t);
+  if(reachable(p)){best=p;lo=t;hi=t+1/17;break;}
+ }
+ if(!best)hi=1/17;
+ for(let i=0;i<7;i++){
+  const t=(lo+hi)/2,p=at(t);
+  if(reachable(p)){best=p;lo=t;}else hi=t;
+ }
+ // Nearby lateral alternatives may reach closer than the straight-line
+ // prefix, especially next to an isolated piece of furniture.
+ const cap=Math.min(best?distance(best,to):span,64);
+ let probes=0;
+ for(const r of [16,24,32,48,64]){
+  if(r>=cap)break;
+  for(let i=0;i<12&&probes<16;i++){
+   const angle=i*Math.PI/6,p={x:to.x+Math.cos(angle)*r,y:to.y+Math.sin(angle)*r};
+   if(best&&distance(p,to)>=distance(best,to)||!options.canStand(p))continue;
+   probes++;
+   if(reachable(p)){best=p;break;}
+  }
+  if(best&&distance(best,to)<=r+.001)break;
+ }
+ return best?{point:best,adjusted:true}:null;
+}
 export function progressToward(from:Pt,to:Pt,goal:Pt){
   return distance(from,goal)-distance(to,goal);
 }
