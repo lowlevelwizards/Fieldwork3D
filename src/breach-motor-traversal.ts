@@ -1,3 +1,4 @@
+import {alignPhysicalFacing} from './breach-facing-authority.ts';
 import {sessionWorldGeometry} from './breach-world-context.ts';
 /** Stage 7: all attempted/active traversal follows the same fixed-tick
  * geometry and landing reservations. Never grants physical pass-through.
@@ -129,6 +130,8 @@ export function advanceMotorTraversal(a:TeamActor,s:Session,dt:number,hooks:Acto
  // half a second without forward progress, retrace the *same continuous
  // trajectory* instead of hanging in place or teleporting to the floor.
  if(a.blockedTime>.48)a.traversalRetreating=true;
+ // Maintain the verified crossing axis; never snap the body at takeoff.
+ if(!alignPhysicalFacing(a,angle(op.approach,op.landing),dt)){a.velocity=0;return true;}
  const nextElapsed=a.traversalRetreating?
    Math.max(0,a.traversalElapsed-dt*1.15):
    Math.min(op.duration,a.traversalElapsed+dt);
@@ -143,8 +146,6 @@ export function advanceMotorTraversal(a:TeamActor,s:Session,dt:number,hooks:Acto
  a.traversalElevation=frame.elevation;
  a.velocity=d(old,a.p)/Math.max(dt,.0001);
  a.blockedTime=0;a.lastBlocker='clear';a.squeeze=false;
- // The weapon follows the actor during a vault, not a separate aim order.
- a.heading=angle(op.approach,op.landing);
  return true;
 }
 
@@ -190,6 +191,7 @@ export function prepareMotorTraversal(
     const verified=d(planned.approach,a.p)<4&&landingClear&&
       traversalStepClear(a.p,planned.landing,planned,world);
     if(verified){
+      if(!alignPhysicalFacing(a,angle(a.p,planned.landing),dt)){a.velocity=0;return true;}
       a.traversal={...planned,approach:clone(a.p)};
       a.traversalElapsed=0;a.traversalElevation=0;
       a.traversalRetreating=false;
