@@ -3216,7 +3216,7 @@ export class TacticalScene3D{
         utilityCarryLocation:carried.utility,
          weaponConfiguration:actor.weaponConfiguration,
          weaponLightOn:actor.weaponLightOn,
-         handheldLightHeld:handheldLightHeld(actor,s.seconds),flashlightDropped:!!actor.droppedFlashlight,mountedLightEmitting:weaponLightEmitting(actor),
+         handheldLightTransition:actor.handheldLightTransition,handheldLightHeld:handheldLightHeld(actor,s.seconds),flashlightDropped:!!actor.droppedFlashlight,mountedLightEmitting:weaponLightEmitting(actor),
          npcHeadlamp:actor.side==='red'&&actor.npcHeadlamp,
          nvgDeployed:actor.nvgDeployed===true,
         transportContact:actor.transportContact,loadedTransport,transportPatient:transportPatientPose,
