@@ -428,7 +428,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
       }
       if((retrievingOwnPrimary||equipping)&&
          (a.secondarySwitch?.fraction??0)>0&&!prepareHandsFree(a,dt,s))return true;
-      const contactComplete=continueContact(s,a,dt,retrievingOwnPrimary?.85:.75);
+      const contactComplete=continueContact(s,a,dt,retrievingOwnPrimary ? .85 : .75);
       if(retrievingOwnPrimary)a.primaryPlacement={order:n.id,kind:'retrieve',elapsed:a.actionTimer,point:{...weapon.p},heading:weapon.heading};
       if(!contactComplete)return true;
       if(equipping){
