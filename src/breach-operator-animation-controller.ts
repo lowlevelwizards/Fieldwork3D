@@ -232,7 +232,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     throwAge,throwActive,doorAge,doorActive,gripWeight,handOwners,
     physicalContact,equipmentActive}=actionState;
   const anchoredAction=p.anchoredActionTorso!==false&&!p.down&&!p.surrender&&!p.firing&&!p.poseV3StrictContact&&!p.handlingOverride&&!p.transportPatient&&!loaded&&!transportContact&&
-    (reloadActive||doorActive&&!treatmentActive&&!throwActive&&!equipmentActive);
+    (groundWeight>0||reloadActive||doorActive&&!treatmentActive&&!throwActive&&!equipmentActive);
   const {manual:manualShort,rawProgress:manualRaw}=decision.shortStock;
   const {active:activeTransition,authoredLabSwitch}=decision.transition;
   const {profile,upperBody:upperBodyPlan,poseWeight}=decision;

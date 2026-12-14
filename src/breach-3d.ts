@@ -3151,6 +3151,7 @@ export class TacticalScene3D{
         activity:actor.encounterActivity??encounterSpec?.activity,
         alert:actor.alert,velocity:actor.velocity,aim:presentationAim,appearanceSeed:actor.appearanceSeed,
         supported:physicalContact?.intent==='brace'&&physicalContact.releasedAt===null,
+        restEligible:actor.encounterRole==='occupant'&&(actor.encounterReadiness==='relaxed'||actor.encounterReadiness==='unaware')&&!actor.contacted&&!actor.contact&&!actor.nav.length,
         health:actor.health,surrendered:actor.surrendered,
         reloading:actor.reload>0,interacting:!!actor.treatmentActive||
           !!actor.traversal||!!actor.transportContact||!!actor.carryingId||
@@ -3320,7 +3321,7 @@ export class TacticalScene3D{
         // Gameplay and replay use the same named NPC transition contract as
         // the Lab. In particular surrender -> cuffed must not snap wrists.
         npcTransitionKey:actor.side==='red'?
-          hostileNpcTransitionKey(actor):undefined,
+          hostileNpcTransitionKey(actor)+'/'+(precontact??'active'):undefined,
         npcTransitionDuration:actor.surrendered?.34:.24,
         custodyWalkBlend:actor.side==='red'?
           hostileCustodyWalkBlend(actor,poseSeconds):undefined,

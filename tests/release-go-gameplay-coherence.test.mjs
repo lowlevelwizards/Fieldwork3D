@@ -140,3 +140,21 @@ test('grounded low-rest is a distinct quiet pose, never a combat action',()=>{
  assert.equal(armedPrecontactStyle({...a,alert:'engaging'}),undefined);
  assert.equal(sampleNpcHostile('host-low-rest',2).pose.precontact,'low-rest');
 });
+
+import {createOperatorRig,poseOperator} from '../src/breach-operator-rig.ts';
+import {NpcLabFootFilm} from '../src/operator-lab-npc-poses.ts';
+import {captureAnimationQuality} from '../src/breach-animation-quality.ts';
+test('low rest is visibly lowered with finite real rig output and no invented chair',()=>{
+ const rig=createOperatorRig('go-rest','red',true);
+ try{
+  const standing=sampleNpcHostile('host-idle',2).pose;
+  poseOperator(rig,{...standing,replayFeet:new NpcLabFootFilm('host-idle').sample(2)},0);
+  const height=rig.hip.position.y;
+  const rest=sampleNpcHostile('host-low-rest',2).pose;
+  poseOperator(rig,{...rest,replayFeet:new NpcLabFootFilm('host-low-rest').sample(2)},0);
+  const quality=captureAnimationQuality(rig,2);
+  assert.ok(rig.hip.position.y<height-4);assert.equal(quality.invalidSlots,0);
+  assert.ok(Number.isFinite(quality.ankleGap));
+  assert.equal(armedPrecontactStyle({side:'red',activity:'idle',alert:'idle',velocity:0,aim:0,health:4,appearanceSeed:3,restEligible:true}),'low-rest');
+ }finally{rig.dispose();}
+});

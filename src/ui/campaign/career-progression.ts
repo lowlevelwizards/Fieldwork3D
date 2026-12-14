@@ -118,6 +118,16 @@ export function createCareerProgression(c:CampaignState,actions:{supply:()=>void
 }
 export function createCareerReward(c:CampaignState,openSupply:()=>void){
  const receipt=c.history.at(-1)?.dispatchAuthorization;if(receipt?.earned){const caps=authorizationReceiptIds(receipt).map(id=>CAPABILITIES.find(x=>x.id===id)!);if(caps.length){const root=node('section','campaign-cp-reward');root.append(node('h3','','NEW AUTHORIZATIONS'));for(const cap of caps)root.append(node('strong','',cap.label),node('p','campaign-note',cap.detail));root.append(node('p','campaign-note','Available for purchase or issue; no automatic stock delivery.'),action('OPEN SUPPLY',openSupply));return root;}}
+ if(receipt&&c.dispatchAuthorizations&&c.dispatchDepartment){
+  const projection=projectAuthorizations(c.dispatchAuthorizations,c.dispatchDepartment.standing);
+  if(projection.next){
+   const root=node('section','campaign-cp-reward');
+   root.append(node('h3','','AUTHORIZATION PROGRESS'),node('strong','',(receipt.change>0?'+':'')+receipt.change+' authorization points'),node('p','campaign-note',projection.next.label+' · '+Math.min(projection.credit,projection.cost)+' / '+projection.cost+' points'));
+   const meter=node('progress','campaign-cp-meter');meter.max=projection.cost;meter.value=Math.min(projection.credit,projection.cost);meter.setAttribute('aria-label','Next authorization progress');root.append(meter);
+   if(c.dispatchDepartment.standing<projection.next.standing)root.append(node('p','campaign-note','Standing '+c.dispatchDepartment.standing+' / '+projection.next.standing+' required'));
+   return root;
+  }
+ }
  const p=projectCareerProgression(c);if(!p?.latest.length)return null;
  const root=node('section','campaign-cp-reward');root.append(node('h3','','NEW AUTHORIZATIONS'),node('p','campaign-note','Unlocked for purchase or issue; delivered stock is listed separately.'));
  for(const m of p.latest)root.append(node('strong','',m.label),tiles(m.tiles,true));

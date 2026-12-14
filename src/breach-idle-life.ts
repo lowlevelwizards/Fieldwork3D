@@ -17,7 +17,7 @@ export type IdleLifeState={
  */
 export function armedPrecontactStyle(input:{
  side:'blue'|'red';activity?:EncounterActivity;
- alert:string;velocity:number;aim:number;health:number;appearanceSeed?:number;supported?:boolean;
+ alert:string;velocity:number;aim:number;health:number;appearanceSeed?:number;supported?:boolean;restEligible?:boolean;
  surrendered?:boolean;reloading?:boolean;interacting?:boolean;
 }):PrecontactStyle|undefined{
  if(input.side!=='red'||input.alert!=='idle'||
@@ -29,6 +29,7 @@ export function armedPrecontactStyle(input:{
  if(input.activity==='idle'||input.activity==='resting'&&input.supported){
   if(input.supported)return 'supported';
   if(input.appearanceSeed===undefined)return 'relaxed';
+  if(input.restEligible&&(input.appearanceSeed>>>0)%7===3)return 'low-rest';
   const variant=(input.appearanceSeed>>>0)%3;
   return variant===0?'relaxed':variant===1?'resting':'uneasy';
  }
