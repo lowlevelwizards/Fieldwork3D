@@ -51,7 +51,7 @@ export type ActorFrame=Pick<TeamActor,
   'reloadFromRounds'|'reloadTargetRounds'|'reloadSelectedMagazineId'|
   'lastHitAt'|'lastDownAt'|'lastHitRegion'|'lastHitYaw'|
   'lastHitSeverity'|'downPose'|'downClearance'|'flashUntil'|'suppression'|
-  'wedgeRemaining'|'carryingId'|'carriedById'|'transportMode'|'transportLatched'|'downWeaponsReleased'|
+  'wedgeRemaining'|'carryingId'|'carriedById'|'transportMode'|'transportLatched'|'transportArmed'|'downWeaponsReleased'|
   'lastTreatmentAt'|'lastTreatmentTargetId'|'treatmentActive'|'treatmentProgress'|
   'medical'|'medicalSupplies'|'weapon'|'weaponConfiguration'|'weaponLightOn'|'laserOn'|'droppedFlashlight'|'npcHeadlamp'|'npcAmbientLight'|'nvgDeployed'|'injuryStage'|'armorIntegrity'|'helmetIntegrity'|'flashCharges'|'morale'|'surrendered'|'defense'|'watch'|'aimInstruction'|
   'lastThrowAt'|'lastDoorAt'|'lastDoorId'|'lastDoorMethod'|'stride'|
@@ -280,6 +280,7 @@ export function snapshot(s:Session,seenGround?:string[],
        carryingId:a.carryingId,carriedById:a.carriedById,
        transportContact:a.transportContact?{...a.transportContact,point:position(a.transportContact.point)}:undefined,
        transportLatched:a.transportLatched??false,
+        transportArmed:a.transportArmed===true,
        downWeaponsReleased:a.downWeaponsReleased??false,
        transportMode:a.transportMode??null,
        wedgeRemaining:a.wedgeRemaining,
@@ -696,6 +697,7 @@ export function applyReplayFrame(s:Session,f:ReplayFrame):void{
       // Historical frames without a mode cannot inherit the future one.
       transportMode:copy.transportMode??null,
       transportLatched:copy.transportLatched??false,
+       transportArmed:copy.transportArmed===true,
       downWeaponsReleased:copy.downWeaponsReleased??false,
       downedAt:copy.downedAt??null,deathAt:copy.deathAt??null,
       lastDownById:copy.lastDownById??null,
