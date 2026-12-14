@@ -21,6 +21,7 @@ const tests=[
  'tests/r7-3-equipment-workspace.test.mjs',
  'tests/contact-medical-choice-20261122.test.mjs',
  'tests/physical-interaction-continuity.test.mjs',
+ 'tests/release-d-facing-authority.test.mjs',
  'tests/equipment-deployment-snapshot.test.mjs',
  'tests/weapon-catalog-migration.test.mjs',
  'tests/context-dock.test.mjs',
