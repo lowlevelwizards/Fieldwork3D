@@ -90,6 +90,7 @@ export function prepareGroundedPrimary(s:Session,a:TeamActor,dt:number,deliberat
 export function advanceGroundRecovery(s:Session,a:TeamActor,dt:number):boolean{
  const order=a.plan[0];
  if(a.primaryPlacement?.kind==='retrieve'&&(a.primaryPlacement.order!==(order?.id??-1)||!canRetrieveGroundedPrimary(s,a)))a.primaryPlacement=undefined;
+ if(a.primaryPlacement?.kind==='place'&&a.primaryPlacement.order!==(order?.id??-1))a.primaryPlacement=undefined;
  const placement=a.primaryPlacement;
  if(placement&&(placement.kind==='placed'||placement.kind==='retrieved')&&placement.point&&
     placement.elapsed<GROUND_RISE_SECONDS&&a.health>0&&!a.surrendered){
