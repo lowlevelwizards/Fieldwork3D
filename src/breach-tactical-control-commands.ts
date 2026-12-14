@@ -3,7 +3,8 @@
 import type {Session,Posture} from './breach-game.ts';
 import {edit} from './breach-plan-authoring.ts';
 import {party,team,canEdit} from './breach-session-selectors.ts';
-import {weaponLightEditable} from './equipment-weapon-light-operations.ts';
+import {requestHandheldLightTransition} from './breach-handheld-light-gesture.ts';
+import {weaponLightEditable,effectiveOperatorLightKind} from './equipment-weapon-light-operations.ts';
 import {laserEditable} from './equipment-laser-device.ts';
 import {nvgEditable} from './equipment-night-vision.ts';
 
@@ -69,7 +70,9 @@ export function toggleLaser(s:Session,id:string):boolean{
 export function toggleWeaponLight(s:Session,id:string):boolean{
  const a=party(s,id);
  if(!a||!weaponLightEditable(a,s.phase))return false;
+ const handheld=effectiveOperatorLightKind(a,s.seconds)==='portable';
  a.weaponLightOn=!a.weaponLightOn;
+ a.handheldLightTransition=handheld?requestHandheldLightTransition(a.handheldLightTransition,a.weaponLightOn,s.seconds):undefined;
  s.illuminationRevision=(s.illuminationRevision??0)+1;
  return true;
 }
