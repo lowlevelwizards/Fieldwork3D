@@ -24,7 +24,7 @@ import {visibleTacticalPerson} from './tactical-person-status.ts';
 import {interactionTargets,type InteractionTarget} from './interaction-targets.ts';
 import {coverTargetToken} from '../worldgen/site-object-identity.ts';
 import {nearbyElectricalDevices,visibleElectricalDevices,electricalDeviceState,type ElectricalDevice} from './electrical-presentation.ts';
-import {interruptsWatch} from '../breach-plan.ts';
+import {clearsWatch} from '../breach-plan.ts';
 import {equippedEntryMethods} from '../equipment-entry-tools.ts';
 import {entryToolVerdict} from '../breach-entry-tools.ts';
 import {team,enemies,isSeen,inSight,plannedControl,liveVisibility,liveBodyVisible,
@@ -542,7 +542,7 @@ export function createTacticalPaletteController(config:{
   let planPace=a.pace;
   if(node)for(const order of a.plan){
     if(order.paceState)planPace=order.paceState;
-    if(interruptsWatch(order,planPace))watchActive=false;
+    if(clearsWatch(order,planPace))watchActive=false;
     else if(order.aimMode==='track')watchActive=true;
     else if(order.aimMode==='free'||order.aimMode==='fixed')
       watchActive=false;
