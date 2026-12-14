@@ -108,7 +108,10 @@ export function selectGuidedOpeningStep(a:TeamActor,s:Session,
    // A useful clearing step should take distance off the current leaf
    // without oscillating between equally good forward/back alternatives.
    const near=Math.hypot(target.x-currentLeaf.a.x,target.y-currentLeaf.a.y);
-   const score=(after-before)*2+length*.06+Math.abs(angle)*2+near*.0001;
+   // When the opener is in the swing, retreat along the approach axis
+   // before considering a forward squeeze past the moving leaf.
+   const retreatPenalty=Math.cos(angle)>-.35?30:0;
+   const score=(after-before)*.5+length*.10+retreatPenalty+Math.abs(Math.PI-Math.abs(angle))*2+near*.0001;
    if(score<bestScore){best=target;bestScore=score;}
   }
  return best;
