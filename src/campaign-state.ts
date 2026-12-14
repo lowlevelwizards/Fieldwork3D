@@ -1,6 +1,6 @@
 import {careerPressureFor,pressureCaseShape} from './dispatch-career-pressure.ts';
 import {assessCareerFunding,validFundingReceipt,careerWeaponPrice,campaignShieldPrices,type FundingReceipt} from './dispatch-career-economy.ts';
-import {careerStandingDelta,advanceAuthorizations,migrateAuthorizations,validAuthorizationState,validAuthorizationReceipt,authorizedChapter,type AuthorizationState,type AuthorizationReceipt} from './dispatch-career-authorizations.ts';
+import {careerStandingDelta,advanceAuthorizations,authorizationReceiptIds,migrateAuthorizations,validAuthorizationState,validAuthorizationReceipt,authorizedChapter,type AuthorizationState,type AuthorizationReceipt} from './dispatch-career-authorizations.ts';
 import {assessDispatchConduct,validConductEvidence,validConductReceipt,type ConductEvidence,type ConductReceipt} from './dispatch-operational-assessment.ts';
 import {careerCaseBandForSuccess} from './dispatch-career-case-band.ts';
 import {careerOfferBand,shapeIndependentCareerOffer,withCareerCaseBand} from './dispatch-career-case-policy.ts';
@@ -359,8 +359,10 @@ export function createContracts(seed:number,day:number,existing:readonly Contrac
  const countOpen=()=>offers.filter(k=>k.status==='available').length;
  // Quiet duty days need not refill the board immediately. Routine work remains available.
  const encounterPressure=careerPressureFor(career);
- const target=!encounterPressure&&career?.dispatchAuthorizations&&hash(seed^Math.imul(day,0x45d9f3b))%4===0?1:2;
- for(let i=0;i<20&&(needsRoutine?(countOpen()<target||!hasRoutine()):
+ const target=2;
+ const hasVaried=()=>offers.some(k=>k.status==='available'&&!responseIsQueued(k)&&k.deadline>=day&&(k.dispatchCase?.careerBand??0)>0&&!k.recoveryOperatorId);
+ const needsVariety=!!encounterPressure&&!!career?.dispatchAuthorizations&&career.dispatchDepartment!.standing>=35;
+ for(let i=0;i<20&&(needsRoutine?(countOpen()<target||!hasRoutine()||needsVariety&&!hasVaried()&&!offers.some(k=>responseIsQueued(k)&&(k.dispatchCase?.careerBand??0)>0)):
   (countOpen()<3||(needsIndependent&&!offers.some(k=>!k.graph&&!k.followUpOf&&k.status==='available'&&k.deadline>=day))));i++){
   const s=hash(seed^Math.imul(day+i,0x9e3779b9))||1;
   const id='ct-'+day+'-'+i+'-'+s.toString(16);
@@ -373,7 +375,7 @@ export function createContracts(seed:number,day:number,existing:readonly Contrac
    region,title:kind.title,
    description:kind.description,risk,intel:s%3===0?'unknown':'floor-plan',
    reward:240+risk*230,deadline:day+2+(s%3),status:'available'};
-  const band=needsRoutine&&!hasRoutine()?0:careerOfferBand(career,s,false,!!encounterPressure&&!offers.some(k=>k.status==='available'&&(k.dispatchCase?.careerBand??0)>0));
+  const band=needsRoutine&&!hasRoutine()?0:careerOfferBand(career,s,false,needsVariety&&!hasVaried());
   const authored=dispatch?assignDispatchCase(offer,[...archive,...offers].map(k=>k.dispatchCase?.incidentId).filter((id):id is string=>!!id)):offer;
   const shaped=shapeIndependentCareerOffer(authored,band,encounterPressure);
   if(dispatch&&day>1&&shaped.dispatchCase)shaped.dispatchCase={...shaped.dispatchCase,environmentPolicy:2};
@@ -486,7 +488,7 @@ export function readCampaign(raw:string|null):CampaignState|null{
    if(!report||typeof report!=='object')return null;
    const teamLimit=parsedRules?.template==='dispatch'?MAX_DEPLOYMENT_SIZE:4;
    if(report.dispatchFunding!==undefined&&(!c.dispatchAuthorizations||!validFundingReceipt(report.dispatchFunding)||report.dispatchCareer?.operatingSupport!==report.dispatchFunding.conductSupport))return null;
-   if(report.dispatchAuthorization!==undefined&&(!c.dispatchAuthorizations||!validAuthorizationReceipt(report.dispatchAuthorization)||(report.dispatchAuthorization.earned!==null&&!c.dispatchAuthorizations.earned.includes(report.dispatchAuthorization.earned))))return null;
+   if(report.dispatchAuthorization!==undefined&&(!c.dispatchAuthorizations||!validAuthorizationReceipt(report.dispatchAuthorization)||authorizationReceiptIds(report.dispatchAuthorization).some(id=>!c.dispatchAuthorizations!.earned.includes(id))))return null;
    if(report.dispatchGrants!==undefined&&(!c.dispatchCareerProfile||!validCareerGrantReceipt(report.dispatchGrants,report.dispatchProgression)))return null;
    if(report.dispatchProgression!==undefined&&(!c.dispatchCareerProfile||!validDispatchProgressionReceipt(report.dispatchProgression)||report.dispatchProgression.successfulAfter>(c.dispatchDepartment?.successful??0)||(report.outcome!=='success'&&report.dispatchProgression.successfulAfter!==report.dispatchProgression.successfulBefore)))return null;
    if(report.recoveredEvidence!==undefined&&(!Array.isArray(report.recoveredEvidence)||
