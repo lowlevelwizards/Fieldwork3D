@@ -44,20 +44,18 @@ export function decideHybridStep(
    s.shuffleLead:1-s.shuffleLead):1-s.lastStepFoot) as 0|1;
  // At rest or during a pivot, correct the more misaligned shoe first.
  // Do not force a previously selected lead to repeat unnecessarily.
- if(!moving){
-  const errors=s.feet.map(f=>Math.abs(angleDifference(f.worldYaw,input.rootYaw)));
-  if(errors[1-next]>errors[next]+.24)next=(1-next) as 0|1;
- }
+ const yawErrors=s.feet.map(f=>Math.abs(angleDifference(f.worldYaw,input.rootYaw)));
+ const needsYaw=!moving&&Math.max(...yawErrors)>BOOT_REPLANT_ERROR;
+ if(needsYaw&&(yawErrors[next]<=BOOT_REPLANT_ERROR||yawErrors[1-next]>yawErrors[next]+.24))next=(1-next) as 0|1;
  if(s.feet[next].phase!=='planted'&&s.feet[next].phase!=='recovering'&&
     s.feet[next].phase!=='landing')return null;
  const reaches=s.feet.map(f=>dist(f.plantedAt,input.position));
  const urgent=Math.max(...reaches)>horizontalLegReach()-2.1;
  const offset=supportZone(s.feet,input.position).offset;
- if(!moving&&reaches[1-next]>reaches[next]+2.2&&Math.max(...reaches)>7.5)next=(1-next) as 0|1;
+ if(!moving&&!needsYaw&&reaches[1-next]>reaches[next]+2.2&&Math.max(...reaches)>7.5)next=(1-next) as 0|1;
  const needsSettle=!moving&&(reaches[next]>6.8||
    (offset>3.8&&input.time-s.lastStepAt>.55));
- const residualYaw=!moving&&Math.abs(angleDifference(
-   s.feet[next].worldYaw,input.rootYaw))>BOOT_REPLANT_ERROR;
+ const residualYaw=needsYaw;
  if(!moving&&!pivot&&!needsSettle&&!residualYaw)return null;
  // Only one step can launch per fixed tick. The accumulator retains a
  // bounded distance debt when a high-speed motor outruns the feet.
