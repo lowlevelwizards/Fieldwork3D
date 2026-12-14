@@ -2,7 +2,7 @@
  * clock and stable actor appearance seed. No autonomous gaze, movement,
  * stance command, hand ownership, or accumulating renderer state. */
 import type {IdleLifeState} from './breach-idle-life.ts';
-export type IdleStyle='neutral'|'relaxed'|'attentive'|'tense'|'recovering'|'injured'|'resting'|'uneasy'|'supported';
+export type IdleStyle='neutral'|'relaxed'|'attentive'|'tense'|'recovering'|'injured'|'resting'|'uneasy'|'supported'|'low-rest';
 export type AuthoredIdleState=IdleLifeState&Readonly<{
  tension?:number;injury?:number;recovery?:number;blocked?:boolean;
  turning?:number;grounded?:boolean;exclusiveAction?:boolean;
@@ -24,6 +24,7 @@ const styles={
  resting:{breath:.135,period:5.6,glance:.035,sway:.019,dip:.035,support:.22},
  uneasy:{breath:.10,period:3.7,glance:.071,sway:.012,dip:.006,support:.10},
  supported:{breath:.11,period:5.1,glance:.031,sway:.006,dip:.023,support:0},
+ 'low-rest':{breath:.11,period:5.4,glance:.032,sway:.006,dip:.05,support:0},
  attentive:{breath:.080,period:4.0,glance:.035,sway:.006,dip:0,support:.08},
  tense:{breath:.075,period:3.0,glance:.021,sway:.004,dip:0,support:.06},
  recovering:{breath:.155,period:3.5,glance:.025,sway:.009,dip:.025,support:.12},
@@ -34,7 +35,7 @@ export function idleStyle(p:AuthoredIdleState):IdleStyle{
  if((p.recovery??0)>.2)return 'recovering';
  if((p.tension??0)>.65||p.blocked)return 'tense';
  if(p.precontact==='watch'||p.precontact==='observe')return 'attentive';
- if(p.precontact==='resting'||p.precontact==='uneasy'||p.precontact==='supported')return p.precontact;
+ if(p.precontact==='resting'||p.precontact==='uneasy'||p.precontact==='supported'||p.precontact==='low-rest')return p.precontact;
  if(p.precontact==='relaxed')return 'relaxed';
  return 'neutral';
 }

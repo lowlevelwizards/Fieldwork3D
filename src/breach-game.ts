@@ -2274,7 +2274,8 @@ function mission(s:Session,dt:number){
           s.seenGround.has('fine:'+Math.floor(p.x/20)+','+Math.floor(p.y/20))||
           liveVisibility(s,p)||pointInExtraction(p,s.scenario.extract);
         const safe=safeCivilianRoutePrefix(person.p,path,known,(from,to)=>sweptBodyClear(from,to,s.doors,OPERATOR_RADIUS,sessionWorldGeometry(s)));
-        if(!safe.length||(command.kind==='evacuate'&&person.fear>.85)){
+        const meaningful=safe.length>0&&d(person.p,safe.at(-1)!)>2;
+        if(!meaningful||(command.kind==='evacuate'&&person.fear>.85)){
           person.nav=[];person.goal=null;person.velocity=0;
           // Keep an assigned command through temporary obstructions; retry boundedly.
           if(!command.waiting)notify(s,'PERSON WAITING — SAFE ROUTE UNAVAILABLE');
@@ -2282,7 +2283,7 @@ function mission(s:Session,dt:number){
         }else{
           if(command.waiting)notify(s,'PERSON RESUMING MOVEMENT');
           command.waiting=false;
-          person.nav=safe.filter(point=>d(point,person.p)>5).map(clone);
+          person.nav=safe.filter(point=>d(point,person.p)>.1).map(clone);
           person.goal=clone(safe.at(-1)!);person.lastEscortRouteAt=s.seconds;
         }
       }

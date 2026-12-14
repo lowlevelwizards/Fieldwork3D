@@ -20,3 +20,12 @@ export function groundWeaponWeight(a:GroundPrimaryAction|undefined):number{
  if(a.kind==='place')return ease((a.elapsed/GROUND_CONTACT_SECONDS-.18)/.82);
  return 1-ease(a.elapsed/GROUND_RISE_SECONDS);
 }
+
+/** Pickup approaches the fixed floor grip progressively; a grounded gun
+ * does not drag either free hand to the floor on the first recovery frame. */
+export function groundGripWeight(a:GroundPrimaryAction|undefined):number{
+ if(!a?.point)return 0;
+ if(a.kind==='retrieve')return ease((a.elapsed/GROUND_CONTACT_SECONDS-.12)/.88);
+ if(a.kind==='placed')return 1-ease(a.elapsed/GROUND_RISE_SECONDS);
+ return 1;
+}

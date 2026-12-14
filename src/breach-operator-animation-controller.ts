@@ -14,7 +14,7 @@ import {beginOperatorFramePose,workingOperatorRig,finishOperatorFramePose}
  from './breach-operator-frame-output.ts';
 import {updateOperatorAppearance} from './breach-operator-appearance.ts';
 import {handheldLightPhase} from './breach-handheld-light-gesture.ts';
-import {groundActionWeight,groundWeaponWeight,GROUND_PRIMARY_HEIGHT} from './breach-ground-action-pose.ts';
+import {groundActionWeight,groundWeaponWeight,groundGripWeight,GROUND_PRIMARY_HEIGHT} from './breach-ground-action-pose.ts';
 import {presentHandheldFlashlight} from './rendering/breach-handheld-flashlight-presenter.ts';
 import {presentSecondaryDraw,presentSecondaryReload} from './secondary-holster-visual.ts';
 import {secondaryUpperBodyTargets,secondaryCarryPitch,LAB_CLOSE_RETENTION}
@@ -127,6 +127,10 @@ const P=(x:number,y:number,z:number)=>new THREE.Vector3(x,y,z);
 const EQUIPMENT_LOCAL_Z=new THREE.Vector3(0,0,1);
 export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const groundWeight=p.down||p.surrender?0:groundActionWeight(p.primaryPlacement);
+  // A low rest is a grounded squat, not fabricated chair contact. It is
+  // excluded immediately by active movement or an exclusive action.
+  const lowRest=p.precontact==='low-rest'&&!p.down&&!p.surrender&&!p.aiming&&!p.firing&&!p.reload&&!p.physicalContact&&!p.treatmentActive&&p.velocity<2?1:0;
+  if(lowRest)p={...p,interactionCrouch:Math.max(p.interactionCrouch??0,lowRest)};
   if(groundWeight>0)p={...p,interactionCrouch:Math.max(p.interactionCrouch??0,groundWeight)};
   const shield=p.shieldState===undefined?initialShieldState(p.equipment?.shield):p.shieldState??undefined;
   const shieldHeld=shieldIsHeld(shield)&&!p.down&&!p.surrender&&!p.loadedTransport;
@@ -195,7 +199,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const carrierAccent=p.authoredTransportPreview&&!p.down&&!p.surrender&&(p.loadedTransport||p.transportContact)?
     carrierExpression(p.loadedTransport,p.transportContact,physicalSpeed):undefined;
   const patientAccent=p.authoredTransportPreview&&p.down&&p.transportPatient?patientExpression(p.transportPatient):undefined;
-  const crouch=postureCrouch+(p.coverStanceDrop??0)+(transportContact?.bend??0)*7+(loaded?.crouch??0)+groundWeight*2.6;
+  const crouch=postureCrouch+(p.coverStanceDrop??0)+(transportContact?.bend??0)*7+(loaded?.crouch??0)+groundWeight*2.6+lowRest*1.4;
   frame.hip.position.y=LEG_HIP_HEIGHT-crouch;
   frame.chest.position.y=26-crouch;
   // Low traversal carries a rearward pelvis and counterbalanced thorax.
@@ -493,7 +497,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   // Fade the standing 3-unit leg-rest rise WITH the pelvis drop, rather
   // than keeping it elevated through the crouch and popping at the end.
   const mannequinLift=legRestRise(physicalSpeed,p.posture,
-    p.down,p.surrender)*(p.unarmedPreview||groundWeight>0?
+    p.down,p.surrender)*(p.unarmedPreview||groundWeight>0||lowRest>0?
       1-clamp(p.interactionCrouch??0,0,1):1);
   const stanceHip=neutralHip+motion.pelvisY-bash.brace;
   frame.hip.position.y=Math.max(
@@ -1648,7 +1652,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     const follow=(grip:THREE.Vector3)=>grip.clone().sub(origin).applyQuaternion(rotation.clone().invert()).applyQuaternion(endRotation).add(end);
     groundGrips=[follow(fit.support),follow(fit.primary)];
     if(!p.primaryGrounded){heldWeapon.position.copy(end);heldWeapon.quaternion.copy(endRotation);}
-    else groundGrips=groundGrips.map((grip,i)=>neutralMannequinWrist(i===0?-1:1).lerp(grip,groundWeight)) as [THREE.Vector3,THREE.Vector3];
+    else groundGrips=groundGrips.map((grip,i)=>neutralMannequinWrist(i===0?-1:1).lerp(grip,groundGripWeight(p.primaryPlacement))) as [THREE.Vector3,THREE.Vector3];
   }
   beginOperatorArmPose(r,scratch);
   // S6.2: single upper-body IK owner. Draw fraction, aim and reload clocks

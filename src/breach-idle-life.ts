@@ -4,7 +4,7 @@
  */
 import type {EncounterActivity} from './worldgen/encounter-types.ts';
 /** Render-only nuance for armed actors; no new behavior or weapon state. */
-export type PrecontactStyle='watch'|'observe'|'relaxed'|'resting'|'uneasy'|'supported';
+export type PrecontactStyle='watch'|'observe'|'relaxed'|'resting'|'uneasy'|'supported'|'low-rest';
 export type IdleLifeState={
  speed:number;aiming?:boolean;firing?:boolean;reloading?:boolean;
  down?:boolean;surrender?:boolean;interacting?:boolean;
@@ -25,6 +25,7 @@ export function armedPrecontactStyle(input:{
     input.aim>.16||input.reloading||input.interacting)return undefined;
  if(input.activity==='watching'||input.activity==='patrolling')return 'watch';
  if(input.activity==='inspecting'||input.activity==='working')return 'observe';
+ if(input.activity==='resting'&&input.appearanceSeed!==undefined&&(input.appearanceSeed>>>0)%4===3&&!input.supported)return 'low-rest';
  if(input.activity==='idle'||input.activity==='resting'&&input.supported){
   if(input.supported)return 'supported';
   if(input.appearanceSeed===undefined)return 'relaxed';

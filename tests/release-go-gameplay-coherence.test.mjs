@@ -109,3 +109,34 @@ test('evidence handoff is one short live pose at the verified collector, never r
  assert.equal(recentEvidenceHandoff(s,{...item,id:'wrong'}),null);
  assert.equal(recentEvidenceHandoff(s,{...item,collectedBy:null}),null);
 });
+
+import {groundGripWeight} from '../src/breach-ground-action-pose.ts';
+import {stepCivilianMovement} from '../src/breach-civilian-movement.ts';
+test('routine success stays below S; verified contributions can earn S; misconduct limits grade',()=>{
+ const routine=assessOperation({...base,elapsed:30,surrenderedTotal:1,unsecuredSurrenders:0});
+ assert.ok(routine.score<=96);
+ const exceptional=assessOperation({...base,elapsed:30,surrenderedTotal:3,unsecuredSurrenders:0,evidenceAvailable:2,recoveredIntel:2,weaponsAvailable:2,weaponsSecured:2});
+ assert.ok(exceptional.score>=97);
+ assert.ok(assessOperation({...base,restrainedSuspectImpacts:1}).score<=69);
+});
+test('partial route retains last safe point and explicit directed motion supersedes ambient dwell',()=>{
+ const safe=safeCivilianRoutePrefix(p(0),[p(40)],q=>q.x<=24,()=>true);
+ assert.equal(safe.at(-1).x,24);
+ const c={id:'civil',p:p(0),health:4,injuryStage:0,state:'escorted',velocity:0,nav:[p(24)],goal:p(24),dwellUntil:100,retryAt:0,blockedTime:0,directedMovement:{kind:'evacuate',destination:p(24)}};
+ stepCivilianMovement(c,1,1/60,()=>true,()=>false);
+ assert.ok(c.p.x>0);
+ assert.equal(c.directedMovement.kind,'evacuate');
+});
+test('ground recovery hands reach gradually then leave the floor on release',()=>{
+ const action={order:1,kind:'retrieve',elapsed:0,point:p(10)};
+ assert.equal(groundGripWeight(action),0);
+ assert.equal(groundGripWeight({...action,elapsed:GROUND_CONTACT_SECONDS}),1);
+ assert.equal(groundGripWeight({...action,kind:'placed',elapsed:0}),1);
+ assert.equal(groundGripWeight({...action,kind:'placed',elapsed:1}),0);
+});
+test('grounded low-rest is a distinct quiet pose, never a combat action',()=>{
+ const a={side:'red',activity:'resting',alert:'idle',velocity:0,aim:0,health:4,appearanceSeed:3};
+ assert.equal(armedPrecontactStyle(a),'low-rest');
+ assert.equal(armedPrecontactStyle({...a,alert:'engaging'}),undefined);
+ assert.equal(sampleNpcHostile('host-low-rest',2).pose.precontact,'low-rest');
+});

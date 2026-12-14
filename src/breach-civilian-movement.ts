@@ -16,7 +16,9 @@ export function stepCivilianMovement(c:CivilianActor,now:number,dt:number,
     c.state==='startled'||(c.state==='hiding'&&!c.goal)){
    c.velocity=0;return;
  }
- if(now<c.dwellUntil||now<c.retryAt){c.velocity=0;return;}
+ // An explicit escort command supersedes idle routine dwell, but not a
+ // physical obstruction retry. Preserve the command while the route waits.
+ if((!c.directedMovement&&now<c.dwellUntil)||now<c.retryAt){c.velocity=0;return;}
  let goal:Pt|null=c.nav.length?c.nav[0]:c.goal;
  const routine=c.state==='routine';
  if(routine){
@@ -38,9 +40,11 @@ export function stepCivilianMovement(c:CivilianActor,now:number,dt:number,
  if(remaining<9&&remaining<=Math.max(0,dt)*speed){
   // A route node never teleports the actor across a last closed door.
   if(!clear(c.p,goal)||occupied(goal,c.id)){
-   c.velocity=0;c.blockedTime+=dt;return;
+   c.velocity=0;c.blockedTime+=dt;
+   if(c.state==='escorted'&&c.blockedTime>1.25){c.retryAt=now+1.2;c.blockedTime=0;c.nav=[];c.goal=null;}
+   return;
   }
-  c.p={...goal};c.velocity=0;
+  c.blockedTime=0;c.p={...goal};c.velocity=0;
   if(c.nav.length){
    c.nav.shift();
    if(c.nav.length)return;
