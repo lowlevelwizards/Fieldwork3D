@@ -1,3 +1,4 @@
+import {disclosedAcousticHistory} from './breach-acoustic-visual.ts';
 import {readShieldState} from './breach-shield-state.ts';
 import {normalizeWindowCovering} from './breach-window-coverings.ts';
 import {sessionWorldGeometry,invalidateSessionWorldGeometry,publishSessionCoverToActiveSite} from './breach-world-context.ts';
@@ -152,6 +153,8 @@ export type ReplayFrame={
   presentation?:ReplayPresentation;
   t:number;phase:Session['phase'];mission:Session['mission'];
   actors:ReplayActorFrame[];doors:Door[];shots:ShotEvent[];
+  /** F6: only already-disclosed physical cues, never raw hidden noise. */
+  acousticCues?:Session['noise'];
   /** Optional for compatibility with all pre-civilian recordings. */
   civilians?:CivilianFrame[];
   civilianHarmEvents?:CivilianHarmEvent[];
@@ -381,6 +384,7 @@ export function snapshot(s:Session,seenGround?:string[],
     // Avoid allocating copies just to throw them away in capture().
     windows:unchangedWorld?.windows??s.windows.map(w=>({...w})),
     coverState:unchangedWorld?.coverState??s.coverState.map(o=>({...o})),
+    acousticCues:disclosedAcousticHistory(s.noise,s.seconds),
     shots:reuseFrozenReplayValue(s.shots,priorEffects?.shots,
       ()=>s.shots.map(shotCopy)),
     casings:reuseFrozenReplayValue(s.casings,priorEffects?.casings,
@@ -798,6 +802,7 @@ export function applyReplayFrame(s:Session,f:ReplayFrame):void{
     invalidateSessionWorldGeometry(s);
     publishSessionCoverToActiveSite(s);
   }
+  s.noise=disclosedAcousticHistory(f.acousticCues??[],f.t);
   s.shots=f.shots.map(shotCopy);
   // V20 flight records are immutable at emission and read-only during playback.
   s.casings=(f.casings??[]).map(x=>({...x}));

@@ -1,3 +1,4 @@
+import {drawAcousticFeedback} from './breach-acoustic-feedback.ts';
 import {nvgOperational} from './equipment-night-vision.ts';
 import {windowCoveringSightSegments,windowCoveringOpticalStrips,sessionCoveringOptics} from './breach-window-covering-optics.ts';
 /** Owns floor, architecture, physical light and decal drawing.
@@ -663,7 +664,10 @@ function renderGroundMarks(){
    doorSignature:cache.doorSignature,lights:cache.history.size,
    blockers:cache.blockers.length}:null;
  }
- return {terrain,furniture,architecture,renderLightingMood2D,
+ function renderAcousticFeedback(width:number){
+  drawAcousticFeedback(draw,getState(),p=>p,!!(isReplaying()&&replayKnowledge.observerId),width);
+ }
+ return {terrain,furniture,architecture,renderAcousticFeedback,renderLightingMood2D,
    renderFixtureLighting2D,renderWeaponLights2D,renderGroundMarks,renderSurfaceMarks,inspectLightCache};
 }
 
@@ -708,6 +712,7 @@ export function renderBreachTacticalWorldFrame(p:BreachTacticalWorldFrame):void{
     bounds.maxX-bounds.minX+18,bounds.maxY-bounds.minY+18);
   world2D.terrain();world2D.furniture();world2D.renderGroundMarks();world2D.renderLightingMood2D();world2D.renderFixtureLighting2D();world2D.renderWeaponLights2D();
   world2D.architecture();world2D.renderSurfaceMarks();fog2D.renderFog();fog2D.renderPersonalGround();
+  if(!p.photoClean&&(!replaying||replayAnalysis))world2D.renderAcousticFeedback(1.3/Math.max(.1,viewScale));
   if(!p.photoClean)actor2D.missionMarkers();
   if(!p.photoClean){route2D.paths();replay2D.renderReplayMovementHistory(false);}
   for(const a of state.civilians)actor2D.civilianSprite(a);
