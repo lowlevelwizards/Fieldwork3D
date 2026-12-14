@@ -86,7 +86,9 @@ function audit(seed,style){
   const critical=!!casualty&&op%2===0,stabilized=!!casualty&&op%3!==0;
   const receipt=style!=='clean'&&k.graph&&op%2===0?[{id:'G-'+seed+'-'+style+'-'+op+'-doc',kind:'documents'},{id:'G-'+seed+'-'+style+'-'+op+'-comm',kind:'communications'}]:[];
   const serious=style==='strained'&&op%11===0;
-  const r={id:'G-'+seed+'-'+style+'-'+op,contractId:k.id,day:c.day,outcome:fail?'failure':'success',grade:fail?'D':'A',elapsed:90,objective:!fail,
+  const grade=serious?'F':fail?'D':casualty?'C':style==='clean'&&op%3===0?'S':'A';
+  const operationScore={S:98,A:94,C:75,D:62,F:42}[grade];
+  const r={id:'G-'+seed+'-'+style+'-'+op,contractId:k.id,day:c.day,outcome:fail?'failure':'success',grade,operationScore,elapsed:90,objective:!fail,
    participatingIds:participants,casualties:casualty?[casualty]:[],events:[],
    recoveredEvidence:receipt,intelRecovered:receipt.length,
    dispatchConductEvidence:{...conduct,personsStabilized:stabilized?1:0,discoveredEvidence:receipt.length,recoveredEvidence:receipt.length,...(serious?{restrainedSuspectImpacts:1}:{})},
@@ -98,6 +100,9 @@ function audit(seed,style){
   assert.equal(next.day,c.day+1,label+' clock');
   const report=next.history.at(-1),money=report.dispatchFunding.net;
   assert.equal(next.funds-active.funds,money,label+' funding');
+  assert.equal(report.dispatchFunding.version,2,label+' grade-linked receipt');
+  assert.equal(report.operationScore,operationScore,label+' grade score');
+  assert.equal(report.dispatchFunding.conductSupport,serious?0:({S:90,A:75,C:30,D:10,F:0}[grade]),label+' grade bonus');
   assert.ok(money>=q.minimum&&money<=q.maximum,label+' funding quote');
   assert.ok(next.dispatchAuthorizations.earned.length-c.dispatchAuthorizations.earned.length<=2,label+' authorization');
   if(serious)assert.equal(report.dispatchFunding.conductSupport,0,label+' serious harm support');
