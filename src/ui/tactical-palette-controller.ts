@@ -222,7 +222,8 @@ export function createTacticalPaletteController(config:{
     const routine:ContextAction[]=personExclusive||selectedWatch||objectScoped||door?[]:(['ctxLook','ctxWatch','ctxWait'] as const).filter(id=>!actions.some(a=>a.id===id)).map(id=>({id,label:id.slice(3).toUpperCase(),group:'primary',title:'Operator orientation or wait order'}));
     const partition=partitionContextActions(nonPersonActions,cssW<=360?4:cssW<700?(personActions.length?4:5):(personActions.length?5:6));
     if(powerDevice)Object.assign(partition,{primary:nonPersonActions,more:[]});
-    const paletteChoices=[...partition.primary,...partition.more,...(personExclusive?personActions:[]),...patientActions,...routine];
+    const paletteChoices:ContextAction[]=[...partition.primary,...partition.more,...(personExclusive?personActions:[]),...patientActions,...routine].flatMap(choice=>
+      node?.kind==='wait'&&choice.id==='ctxWait'?[.5,1,2].map(seconds=>({...choice,id:'ctxWait:'+seconds,label:seconds+'s',pressed:node.duration===seconds,title:'Wait '+seconds+' seconds'})):[choice]);
     if(personFocusId&&!personActions.length||objectScoped&&!actions.length)paletteChoices.push({id:'ctxPersonUnavailable',label:'NO ACTION IN REACH',group:'primary',disabled:true,title:'Move closer or choose a different operator'});
     const routineIds=new Set(routine.map(a=>a.id));
     const overflowIds=new Set(partition.more.map(choice=>choice.id));
