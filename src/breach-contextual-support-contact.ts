@@ -217,7 +217,7 @@ export function chooseTeammateSupport(
   const oldSide=previous?.anchor.id===lead.id?previous.anchor.shoulderSide:undefined;
   if(oldSide&&shoulderDistance(oldSide)<=shoulderDistance(sides[0])+1.5)
    sides.sort((a,b)=>Number(b===oldSide)-Number(a===oldSide));
-  for(const side of sides){
+  const side=sides[0];
   for(const drop of [0,2.25,4.5]){
    const shoulder=teammateShoulderPoint(lead,drop,side);
    const target={x:shoulder.x,y:shoulder.z};
@@ -246,8 +246,6 @@ export function chooseTeammateSupport(
       (!retained||nearerSupport(candidate,retained)<0))
       retained=candidate;
    break;
-  }
-  if(best?.claim.contact.anchor.id===lead.id||retained?.claim.contact.anchor.id===lead.id)break;
   }
  }
  return (retained??best)?.claim??null;
