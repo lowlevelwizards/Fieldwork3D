@@ -115,7 +115,7 @@ export function actorLightingLevels(session:Session):ReadonlyMap<string,number>{
   sampleInfrared:p=>irSources.length?illuminationAt(p,irSources,blockers,0):0
  };
  snapshots.set(session,{field,site,powerIdentity:power,bucket,revision:session.objectRevision,
-  mode:session.lightingMode,powerRevision,illuminationRevision,levels,infrared});
+  mode:session.lightingMode,powerRevision,illuminationRevision,levels,infrared,readyLights});
  return levels;
 }
 
