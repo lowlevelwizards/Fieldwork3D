@@ -307,7 +307,7 @@ function architecture(){
       const on=electricalDeviceState(control,state);
       const size=control.kind==='breaker'?6:3.6;
       rect(control.p.x-size/2,control.p.y-size/2,size,size,
-        on==='mixed'?'#bfa06a':on==='on'?'#aaad86':'#62584e');
+        on==='mixed'?'#bfa06a':on==='on'?'#e8c16a':on==='unpowered'?'#64717c':on==='failed'?'#a95d59':'#62584e');
       if(control.kind==='breaker')
         line({x:control.p.x-2,y:control.p.y},
           {x:control.p.x+2,y:control.p.y},
