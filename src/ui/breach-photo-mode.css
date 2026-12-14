@@ -78,3 +78,10 @@ body.photo-mode{overflow:hidden}
  .photo-shutter span{width:37px;height:37px}}
 @media(max-height:460px){.photo-options{max-width:75vw}.photo-bottom{gap:4px}
  .photo-shutter{width:48px;height:48px}.photo-shutter span{width:31px;height:31px}}
+
+/* Live photo opens directly to a clean view; full camera controls are optional. */
+.photo-top-actions{display:flex;align-items:center;gap:6px;pointer-events:auto}
+.photo-hud.photo-compact .photo-bottom,.photo-hud.photo-compact .photo-topbar strong,.photo-gesture-surface.photo-compact .photo-frame-overlay{display:none!important}
+.photo-hud.photo-compact .photo-topbar{justify-content:flex-end}
+.photo-hud.photo-compact .photo-top-actions button{min-height:36px;opacity:.8}
+#photoToggleLive{pointer-events:auto;touch-action:manipulation;position:relative;z-index:2}
