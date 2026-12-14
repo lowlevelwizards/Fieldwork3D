@@ -84,9 +84,20 @@ export function advanceDistanceGait(s:DistanceGaitState,input:FootstepInput):
   const request=decideHybridStep(s,input,travelled,turning);
   if(request){
     s.accumulated=Math.max(0,s.accumulated-request.threshold);
-    const index=request.index;
-    const foot=s.feet[index];
-    const landing=hybridLanding(input,index,s.feet[1-index],foot,s.mode);
+    let index=request.index;
+    let foot=s.feet[index];
+    const mode=request.reason==='turn'?'pivot':s.mode;
+    let landing=hybridLanding(input,index,s.feet[1-index],foot,mode);
+    // An obstructed corrective step must not starve the opposite boot.
+    // A committed airborne step is still never cancelled or rescheduled.
+    if(!landing.valid&&request.reason==='turn'){
+      const alternate=(1-index) as 0|1;
+      const other=hybridLanding(input,alternate,foot,s.feet[alternate],mode);
+      if(other.valid&&(distance(other.position,s.feet[alternate].plantedAt)>.5||
+        Math.abs(plannedBootYaw(s.feet[alternate].worldYaw,input.rootYaw)-s.feet[alternate].worldYaw)>.05)){
+        index=alternate;foot=s.feet[index];landing=other;
+      }
+    }
     if(!landing.valid){
       // Keep the supporting foot and retry on the next fixed tick.
       s.starvations++;s.accumulated=Math.min(interval,s.accumulated+request.threshold);
