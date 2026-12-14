@@ -14,7 +14,7 @@ import {beginOperatorFramePose,workingOperatorRig,finishOperatorFramePose}
  from './breach-operator-frame-output.ts';
 import {updateOperatorAppearance} from './breach-operator-appearance.ts';
 import {handheldLightPhase} from './breach-handheld-light-gesture.ts';
-import {groundActionWeight} from './breach-ground-action-pose.ts';
+import {groundActionWeight,groundWeaponWeight,GROUND_PRIMARY_HEIGHT} from './breach-ground-action-pose.ts';
 import {presentHandheldFlashlight} from './rendering/breach-handheld-flashlight-presenter.ts';
 import {presentSecondaryDraw,presentSecondaryReload} from './secondary-holster-visual.ts';
 import {secondaryUpperBodyTargets,secondaryCarryPitch,LAB_CLOSE_RETENTION}
@@ -1624,13 +1624,14 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const groundPoint=p.primaryPlacement?.point;
   let groundGrips:[THREE.Vector3,THREE.Vector3]|null=null;
   if(groundPoint&&groundWeight>0&&!shieldHeld&&!loaded&&!transportContact){
-    const floor=frame.chest.worldToLocal(P(groundPoint.x,2.4,groundPoint.y));
+    const floor=frame.chest.worldToLocal(P(groundPoint.x,GROUND_PRIMARY_HEIGHT,groundPoint.y));
     const yaw=p.primaryPlacement?.heading??p.heading;
     const worldRotation=new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI/2,-yaw,0,'YXZ'));
     const floorRotation=frame.chest.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(worldRotation);
     const origin=heldWeapon.position.clone(),rotation=heldWeapon.quaternion.clone();
-    const end=origin.clone().lerp(floor,groundWeight);
-    const endRotation=rotation.clone().slerp(floorRotation,groundWeight);
+    const weaponWeight=groundWeaponWeight(p.primaryPlacement);
+    const end=origin.clone().lerp(floor,weaponWeight);
+    const endRotation=rotation.clone().slerp(floorRotation,weaponWeight);
     const follow=(grip:THREE.Vector3)=>grip.clone().sub(origin).applyQuaternion(rotation.clone().invert()).applyQuaternion(endRotation).add(end);
     groundGrips=[follow(fit.support),follow(fit.primary)];
     if(!p.primaryGrounded){heldWeapon.position.copy(end);heldWeapon.quaternion.copy(endRotation);}
