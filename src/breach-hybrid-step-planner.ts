@@ -19,11 +19,12 @@ export function hybridStepThreshold(input:FootstepInput){
  const run=input.gait==='run',pie=input.gait==='pie',
    squeeze=input.gait==='squeeze',wound=input.injury>=2;
  const direction=Math.cos(input.travelYaw-(input.facingYaw??-input.rootYaw));
- const lateral=direction<.65;
+ const lateral=Math.abs(direction)<.65;
+ const reverse=direction<-.65;
  // A full stride is deliberate; minor correction steps use a separate
  // need based on support reach, not a constant 3-unit scurry.
  const base=run?13.2:pie?6:squeeze?4.6:
-   input.posture==='crouch'?7.7:wound?8.2:lateral?9.7:10.5;
+   input.posture==='crouch'?7.7:wound?8.2:lateral?9.2:reverse?9.0:11.2;
  return base;
 }
 export function decideHybridStep(
@@ -33,19 +34,26 @@ export function decideHybridStep(
  const busy=s.feet.some(f=>f.phase==='swinging'||f.phase==='unloading');
  if(busy)return null; // never cancel a foot midair
  const threshold=hybridStepThreshold(input);
- const moving=travelled>.001&&!input.blocked;
+ const moving=travelled>.015;
  const pivot=!moving&&turnDelta>.012;
  const ready=input.time-s.lastStepAt>=
-    (input.gait==='run'?.125:input.gait==='pie'?.22:.18);
+    (input.gait==='run'?.125:input.gait==='pie'?.22:input.gait==='squeeze'?.20:.18);
  if(!ready)return null;
  const side=s.mode==='strafe-left'||s.mode==='strafe-right';
- const next=(side?(s.shuffleNext==='lead'?
+ let next=(side?(s.shuffleNext==='lead'?
    s.shuffleLead:1-s.shuffleLead):1-s.lastStepFoot) as 0|1;
+ // At rest or during a pivot, correct the more misaligned shoe first.
+ // Do not force a previously selected lead to repeat unnecessarily.
+ if(!moving){
+  const errors=s.feet.map(f=>Math.abs(angleDifference(f.worldYaw,input.rootYaw)));
+  if(errors[1-next]>errors[next]+.24)next=(1-next) as 0|1;
+ }
  if(s.feet[next].phase!=='planted'&&s.feet[next].phase!=='recovering'&&
     s.feet[next].phase!=='landing')return null;
  const reaches=s.feet.map(f=>dist(f.plantedAt,input.position));
  const urgent=Math.max(...reaches)>horizontalLegReach()-2.1;
  const offset=supportZone(s.feet,input.position).offset;
+ if(!moving&&reaches[1-next]>reaches[next]+2.2&&Math.max(...reaches)>7.5)next=(1-next) as 0|1;
  const needsSettle=!moving&&(reaches[next]>6.8||
    (offset>3.8&&input.time-s.lastStepAt>.55));
  const residualYaw=!moving&&Math.abs(angleDifference(
