@@ -9,3 +9,10 @@ export function groundActionWeight(a:GroundPrimaryAction|undefined):number{
  return a.kind==='place'||a.kind==='retrieve'?
   ease(a.elapsed/GROUND_CONTACT_SECONDS):1-ease(a.elapsed/GROUND_RISE_SECONDS);
 }
+
+/** Shared floor seat for the primary model in actor and world presentation. */
+export const GROUND_PRIMARY_HEIGHT=2.4;
+export function groundWeaponWeight(a:GroundPrimaryAction|undefined):number{
+ if(!a?.point)return 0;
+ return a.kind==='retrieve'||a.kind==='placed'?1:groundActionWeight(a);
+}
