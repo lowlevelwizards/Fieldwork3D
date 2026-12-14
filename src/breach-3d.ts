@@ -2849,8 +2849,8 @@ export class TacticalScene3D{
       const pairPose=transportPatient?readTransportPatientPose(transportPatient,s.operators):undefined;
       const loadedTransport=transportPatient&&pairPose&&actor.health>0?{
         mode:pairPose.mode,patientId:transportPatient.id,
-        patient:transportPatient.p,heading:transportPatient.heading,patientPose:pairPose}:undefined;
-      const loadedHeading=loadedTransport?loadedCarrierHeading(loadedTransport.mode,
+        patient:transportPatient.p,heading:transportPatient.heading,patientPose:pairPose,armed:actor.transportArmed===true||actor.transportContact?.armed===true}:undefined;
+      const loadedHeading=loadedTransport&&!loadedTransport.armed?loadedCarrierHeading(loadedTransport.mode,
         {x:drawActor.x,y:drawActor.z},loadedTransport.patient,drawActor.heading):null;
       // Airborne body is a fixed-tick simulation outcome. Keep the 3D
       // miniature at its authored horizontal position, lifted only by the
@@ -3183,7 +3183,7 @@ export class TacticalScene3D{
         transportCarrier:carrierTransport,transportedMode:transport?.mode,
          primaryGrounded:actor.groundedPrimaryId!=null||!hasIssuedPrimary(actor.equipment),
           primaryPlacement:actor.primaryPlacement,
-         secondarySwitch:!hasIssuedPrimary(actor.equipment)&&(actor.retentionHolstering||actor.carryingId||actor.treatmentActive)?{active:'secondary',desired:'secondary',fraction:0}:actor.secondarySwitch,
+         secondarySwitch:actor.secondarySwitch,
         secondaryReload:actor.secondaryReload,
         // B30: live and replay use the new posing by default.
         // This changes rendered anatomy only, not fixed-step ammo/shot.

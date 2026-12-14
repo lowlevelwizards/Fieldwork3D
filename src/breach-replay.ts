@@ -51,7 +51,7 @@ export type ActorFrame=Pick<TeamActor,
   'reloadFromRounds'|'reloadTargetRounds'|'reloadSelectedMagazineId'|
   'lastHitAt'|'lastDownAt'|'lastHitRegion'|'lastHitYaw'|
   'lastHitSeverity'|'downPose'|'downClearance'|'flashUntil'|'suppression'|
-  'wedgeRemaining'|'carryingId'|'carriedById'|'transportMode'|'transportLatched'|'downWeaponsReleased'|
+  'wedgeRemaining'|'carryingId'|'carriedById'|'transportMode'|'transportLatched'|'transportArmed'|'downWeaponsReleased'|
   'lastTreatmentAt'|'lastTreatmentTargetId'|'treatmentActive'|'treatmentProgress'|
   'medical'|'medicalSupplies'|'weapon'|'weaponConfiguration'|'weaponLightOn'|'laserOn'|'droppedFlashlight'|'npcHeadlamp'|'npcAmbientLight'|'nvgDeployed'|'injuryStage'|'armorIntegrity'|'helmetIntegrity'|'flashCharges'|'morale'|'surrendered'|'defense'|'watch'|'aimInstruction'|
   'lastThrowAt'|'lastDoorAt'|'lastDoorId'|'lastDoorMethod'|'stride'|
@@ -241,7 +241,7 @@ export function snapshot(s:Session,seenGround?:string[],
       primaryFirearmOriginId:a.primaryFirearmOriginId??null,
       secondaryFirearmId:a.secondaryFirearmId??null,
       groundedPrimaryId:a.groundedPrimaryId??null,
-       primaryPlacement:a.primaryPlacement?{...a.primaryPlacement}:undefined,
+       primaryPlacement:a.primaryPlacement?{...a.primaryPlacement,point:a.primaryPlacement.point?position(a.primaryPlacement.point):undefined}:undefined,
        retentionTransition:a.retentionTransition?{...a.retentionTransition}:undefined,
        retentionHolstering:a.retentionHolstering===true,
        ...(a.shieldState?{shieldState:reuseFrozenReplayValue(a.shieldState,prior?.shieldState,()=>structuredClone(a.shieldState!))}:{}),
@@ -280,6 +280,7 @@ export function snapshot(s:Session,seenGround?:string[],
        carryingId:a.carryingId,carriedById:a.carriedById,
        transportContact:a.transportContact?{...a.transportContact,point:position(a.transportContact.point)}:undefined,
        transportLatched:a.transportLatched??false,
+        transportArmed:a.transportArmed===true,
        downWeaponsReleased:a.downWeaponsReleased??false,
        transportMode:a.transportMode??null,
        wedgeRemaining:a.wedgeRemaining,
@@ -674,7 +675,7 @@ export function applyReplayFrame(s:Session,f:ReplayFrame):void{
       primaryFirearmOriginId:copy.primaryFirearmOriginId??null,
       secondaryFirearmId:copy.secondaryFirearmId??null,
       groundedPrimaryId:copy.groundedPrimaryId??null,
-       primaryPlacement:copy.primaryPlacement?{...copy.primaryPlacement}:undefined,
+       primaryPlacement:copy.primaryPlacement?{...copy.primaryPlacement,point:copy.primaryPlacement.point?position(copy.primaryPlacement.point):undefined}:undefined,
        retentionTransition:copy.retentionTransition?{...copy.retentionTransition}:undefined,
        retentionHolstering:copy.retentionHolstering===true,
        shieldState:readShieldState(copy.shieldState),
@@ -696,6 +697,7 @@ export function applyReplayFrame(s:Session,f:ReplayFrame):void{
       // Historical frames without a mode cannot inherit the future one.
       transportMode:copy.transportMode??null,
       transportLatched:copy.transportLatched??false,
+       transportArmed:copy.transportArmed===true,
       downWeaponsReleased:copy.downWeaponsReleased??false,
       downedAt:copy.downedAt??null,deathAt:copy.deathAt??null,
       lastDownById:copy.lastDownById??null,

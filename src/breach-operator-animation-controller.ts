@@ -14,7 +14,7 @@ import {beginOperatorFramePose,workingOperatorRig,finishOperatorFramePose}
  from './breach-operator-frame-output.ts';
 import {updateOperatorAppearance} from './breach-operator-appearance.ts';
 import {handheldLightPhase} from './breach-handheld-light-gesture.ts';
-import {groundActionWeight} from './breach-ground-action-pose.ts';
+import {groundActionWeight,groundWeaponWeight,GROUND_PRIMARY_HEIGHT} from './breach-ground-action-pose.ts';
 import {presentHandheldFlashlight} from './rendering/breach-handheld-flashlight-presenter.ts';
 import {presentSecondaryDraw,presentSecondaryReload} from './secondary-holster-visual.ts';
 import {secondaryUpperBodyTargets,secondaryCarryPitch,LAB_CLOSE_RETENTION}
@@ -131,7 +131,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const shield=p.shieldState===undefined?initialShieldState(p.equipment?.shield):p.shieldState??undefined;
   const shieldHeld=shieldIsHeld(shield)&&!p.down&&!p.surrender&&!p.loadedTransport;
   if(shield&&p.shieldState===undefined)p={...p,shieldState:shield};
-  if(p.loadedTransport&&!p.down&&!p.surrender){
+  const armedTransport=p.loadedTransport?.armed===true||p.transportContact?.armed===true;
+  if(p.loadedTransport&&!armedTransport&&!p.down&&!p.surrender){
     p={...p,aiming:false,aimBlend:0,firing:false,shotHeading:p.heading,
       handlingOverride:'ready',poseV3Preview:false};
   }
@@ -1624,13 +1625,14 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const groundPoint=p.primaryPlacement?.point;
   let groundGrips:[THREE.Vector3,THREE.Vector3]|null=null;
   if(groundPoint&&groundWeight>0&&!shieldHeld&&!loaded&&!transportContact){
-    const floor=frame.chest.worldToLocal(P(groundPoint.x,2.4,groundPoint.y));
+    const floor=frame.chest.worldToLocal(P(groundPoint.x,GROUND_PRIMARY_HEIGHT,groundPoint.y));
     const yaw=p.primaryPlacement?.heading??p.heading;
     const worldRotation=new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI/2,-yaw,0,'YXZ'));
     const floorRotation=frame.chest.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(worldRotation);
     const origin=heldWeapon.position.clone(),rotation=heldWeapon.quaternion.clone();
-    const end=origin.clone().lerp(floor,groundWeight);
-    const endRotation=rotation.clone().slerp(floorRotation,groundWeight);
+    const weaponWeight=groundWeaponWeight(p.primaryPlacement);
+    const end=origin.clone().lerp(floor,weaponWeight);
+    const endRotation=rotation.clone().slerp(floorRotation,weaponWeight);
     const follow=(grip:THREE.Vector3)=>grip.clone().sub(origin).applyQuaternion(rotation.clone().invert()).applyQuaternion(endRotation).add(end);
     groundGrips=[follow(fit.support),follow(fit.primary)];
     if(!p.primaryGrounded){heldWeapon.position.copy(end);heldWeapon.quaternion.copy(endRotation);}
@@ -1733,7 +1735,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
       setOperatorArmSegments(scratch,i as 0|1,shoulder,solved.joint,solved.effector,scratch.sides[i]);
       setOperatorHandPose(scratch,i as 0|1,solved.effector,0);continue;
     }
-    if(loaded&&(!transportContact||pairContacts)){
+    if(loaded&&(!transportContact||pairContacts)&&(!armedTransport||i===0)){
       const shoulder=shoulderFor(i),target=i===0?loaded.wristLeft:loaded.wristRight;
       // Convert the paired world anchor through the exact current chest
       // matrix (including loaded lean and pelvis yaw), not just yaw math.
@@ -1817,10 +1819,10 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
         clamp(fit.rotation.y,-1,1)*(1-release)+sign*.14*release);
       continue;
     }
-    if(!transportStow&&secondaryTarget&&secondaryTarget.weight>0){
+    if((!transportStow||armedTransport&&i===1)&&secondaryTarget&&secondaryTarget.weight>0&&(!armedTransport||i===1)){
       let shoulder=shoulderFor(i);
       const actualSource=coupled?.arms??coordinatedDynamic?.arms;
-      const source=!hasIssuedPrimary(p.equipment)?neutralMannequinWrist(sign as -1|1):
+      const source=p.primaryGrounded||!hasIssuedPrimary(p.equipment)?neutralMannequinWrist(sign as -1|1):
         switchingSlung&&retention?(i===0?retention.left:retention.right):
         actualSource?actualSource[i].effector:i===0?fit.support:fit.primary;
       const target=i===0?secondaryTarget.support:secondaryTarget.firing;
@@ -1943,7 +1945,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     if(p.primaryGrounded&&!freeContactArm&&!p.down&&!p.surrender&&!treatmentActive&&!equipmentActive&&!doorActive&&!throwActive){
       desired=P(3,-8.6,sign*9);
     }
-    if(transportContact&&p.transportContact&&!p.down&&!p.surrender){
+    if(transportContact&&p.transportContact&&!p.down&&!p.surrender&&(!armedTransport||i===0)){
       const target=transportContactHands(p.transportContact,p.heading)[i as 0|1];
       const local=P(target.x-p.x,5-frame.chest.position.y,target.y-p.z);
       local.applyAxisAngle(P(0,1,0),-r.legacyYaw);

@@ -136,12 +136,14 @@ export function contextActionChoices(o:ContextOptions):ContextAction[]{
     ...(o.nearDownedCaptureTarget?[
       {id:'ctxDragCapture',label:'DRAG',group:'primary' as const,
        title:'Pick up and drag; use ordinary movement until SET DOWN'},
+      ...(o.secondaryIssued?[{id:'ctxDragCapture:armed',label:'ARMED DRAG',group:'primary' as const,title:'Slower one-handed transport with equipped sidearm'}]:[]),
       {id:'ctxCarryCapture',label:'CARRY',group:'primary' as const,
        title:'Pick up and carry; use ordinary movement until SET DOWN'}
     ]:[]),
     ...(o.nearCivilianCasualty?[
       {id:'ctxDragCivilian',label:'DRAG',group:'primary' as const,
        title:'Pick up and drag; use ordinary movement until SET DOWN'},
+      ...(o.secondaryIssued?[{id:'ctxDragCivilian:armed',label:'ARMED DRAG',group:'primary' as const,title:'Slower one-handed transport with equipped sidearm'}]:[]),
       {id:'ctxCarryCivilian',label:'CARRY',group:'primary' as const,
        title:'Pick up and carry; use ordinary movement until SET DOWN'}
     ]:[]),

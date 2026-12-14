@@ -47,7 +47,9 @@ export function dispatchTacticalContextCommand(input:{
  selectedActiveWatch:boolean;action:string;personFocusId?:string|null;objectFocusId?:string|null;powerFocusId?:string|null;
  medicalCandidate:(at:Pt)=>TeamActor|null
 }):ContextCommandResult{
- const {state,selected,actor:a,node,door,action}=input;
+ const {state,selected,actor:a,node,door}=input;
+ const armedDrag=input.action==='ctxDragCapture:armed'||input.action==='ctxDragCivilian:armed';
+ const action=armedDrag?input.action.slice(0,-6):input.action;
  const focusedEnemies=enemies(state).filter(e=>!input.personFocusId||e.id===input.personFocusId);
  const focusedCivilians=state.civilians.filter(c=>!input.personFocusId||c.id===input.personFocusId);
  const current=plannedControl(state,selected,node?.id);
@@ -213,7 +215,7 @@ export function dispatchTacticalContextCommand(input:{
       sweptBodyClear(at,e.p,state.doors,5.5,sessionWorldGeometry(state)))
       .sort((x,y)=>distance(at,x.p)-distance(at,y.p))[0];
    return finish(!!prisoner&&planCasualtyPickup(state,selected,prisoner.id,
-      action==='ctxCarryCapture'?'carry':'drag'),'CASUALTY NOT IN PHYSICAL REACH');
+      action==='ctxCarryCapture'?'carry':'drag',armedDrag),'CASUALTY NOT IN PHYSICAL REACH');
 
   }
   case 'ctxDragCivilian':
@@ -225,7 +227,7 @@ export function dispatchTacticalContextCommand(input:{
     .sort((x,y)=>distance(finalPoint(a),x.p)-
       distance(finalPoint(a),y.p))[0];
    return finish(!!civ&&planCasualtyPickup(state,selected,civ.id,
-     action==='ctxCarryCivilian'?'carry':'drag'),
+     action==='ctxCarryCivilian'?'carry':'drag',armedDrag),
      'CIVILIAN TRANSPORT ROUTE NOT AVAILABLE');
   }
   case 'ctxWait':

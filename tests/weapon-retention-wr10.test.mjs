@@ -127,3 +127,24 @@ test('WH E original serial follows actual recovered teammate rather than stale p
  assert.deepEqual(issuedPrimarySettlement(world,replacement,[replacement,holder],
   'issued:1',new Set(['moss'])),{disposition:'returned',rounds:5});
 });
+
+import {releaseCasualtyPrimary,orderKeepsPrimaryGrounded} from '../src/breach-grounded-primary.ts';
+test('B: casualty weapon ownership remains independent of the transported body',()=>{
+ const s=newSession(),a=team(s)[0];
+ try{
+  const issued=issueStarterWeapon(a.id);a.weapon=issued.weapon;
+  a.weaponConfiguration=setWeaponAttachment(issued.weaponConfiguration,'sling','sling-none');
+  a.health=0;const rounds=a.magazine,reserve=a.reserve;
+  assert.equal(releaseCasualtyPrimary(s,a),true);
+  const item=ownGroundedPrimary(s,a);assert.ok(item?.deliberatePlacement);
+  const point={...item.p};a.p={x:a.p.x+50,y:a.p.y};
+  assert.deepEqual(item.p,point);assert.equal(item.loadedRounds,rounds);assert.equal(a.reserve,reserve);
+  assert.equal(releaseCasualtyPrimary(s,a),false);assert.deepEqual(firearmCustodyIssues(s),[]);
+  assert.equal(deliberatePrimarySettlement(s,a,new Set([a.id])).disposition,'lost');
+ }finally{activateSite(null);}
+});
+test('B: adjacent two-handed actions retain placement but movement does not',()=>{
+ for(const kind of ['treat','recover-medical','evacuate','tool'])assert.ok(orderKeepsPrimaryGrounded({kind}));
+ assert.ok(orderKeepsPrimaryGrounded({kind:'interact',interaction:'restrain-civilian'}));
+ assert.equal(orderKeepsPrimaryGrounded({kind:'move'}),false);
+});

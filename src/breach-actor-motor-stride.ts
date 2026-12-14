@@ -42,7 +42,8 @@ export function sampleActorMotorStride(a:TeamActor,s:Session,
     const turn=Math.atan2(Math.sin(direction-previous),Math.cos(direction-previous));
     const unloaded=movingSpeed*(a.posture==='crouch'?.58:1)*suppression*
       injurySpeed(a.injuryStage)*(a.loadMovementScale??1);
-    a.velocity=loadedMotorSample(patient.transportMode??'drag',desired,unloaded,a.velocity,dt,turn).velocity;
+    const armedScale=a.transportArmed===true&&patient.transportMode==='drag'?.65:1;
+    a.velocity=loadedMotorSample(patient.transportMode??'drag',desired*armedScale,unloaded*armedScale,a.velocity,dt,turn).velocity;
   }else a.velocity+=(desired-a.velocity)*Math.min(1,dt*6);
   const advance=Math.min(gap,a.velocity*dt);
   const move={x:a.p.x+Math.cos(direction)*advance,

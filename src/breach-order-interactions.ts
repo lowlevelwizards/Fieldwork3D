@@ -5,7 +5,7 @@ import {refreshCarriedBurden} from './equipment-carried-burden.ts';
 import {prepareGroundedPrimary,usesUnslungPlacement,hasGroundedPrimary} from './breach-grounded-primary.ts';
 import {readShieldCommand,requestShieldState,advanceShieldState,cancelShieldTransition} from './breach-shield-state.ts';
 import {firearmIdentity} from './breach-firearm-identity.ts';
-import {retrieveGroundedPrimary,GROUNDED_PRIMARY_REACH} from './breach-grounded-primary.ts';
+import {retrieveGroundedPrimary,GROUNDED_CONTACT_REACH} from './breach-grounded-primary.ts';
 import {prepareHandsFree} from './breach-weapon-retention-live.ts';
 import {hardCoveringBlocksPaneContact} from './breach-window-covering-physical.ts';
 import {isCoveringAction,coveringActorAvailable,coveringContactClear,coveringHandContact,desiredCovering,sameCovering,coveringActionSeconds,coveringTransitionClear,COVERING_ACTION_LABELS} from './breach-window-covering-interaction.ts';
@@ -410,7 +410,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
       const clear=sweptBodyClear(a.p,weapon.p,s.doors,1.5,
         sessionWorldGeometry(s));
       const retrievingOwnPrimary=weapon.temporaryPlacement===true&&weapon.ownerId===a.id&&a.groundedPrimaryId===weapon.id;
-      const reach=retrievingOwnPrimary?GROUNDED_PRIMARY_REACH:undefined;
+      const reach=retrievingOwnPrimary?GROUNDED_CONTACT_REACH:undefined;
       const contact=contactEpisode(s,a,n,weapon.p,'secure-firearm',clear,null,reach);
       if(contact.kind==='approach'){
         a.actionTimer=0;approach(a,contact.goal,dt,s,.65);return true;
@@ -459,7 +459,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
       // previous resolved physical tick left it. No off-screen relocation.
       a.velocity=0;a.actionTimer+=dt;
       const mode=target.transportMode??'drag';
-      a.transportContact=makeTransportContact(n.id,target,mode,'release',a.actionTimer);
+      a.transportContact=makeTransportContact(n.id,target,mode,'release',a.actionTimer,a.transportArmed===true);
       if(a.actionTimer<transportContactDuration(mode,'release'))return true;
       releaseTransport(a,target);
       const message=a.name+' RELEASED '+target.name;
@@ -475,7 +475,7 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
       }
       a.velocity=0;a.actionTimer+=dt;
       const mode=person.transportMode??'drag';
-      a.transportContact=makeTransportContact(n.id,person,mode,'release',a.actionTimer);
+      a.transportContact=makeTransportContact(n.id,person,mode,'release',a.actionTimer,a.transportArmed===true);
       if(a.actionTimer<transportContactDuration(mode,'release'))return true;
       dropCivilianCustody(person,a);
       if(person.rescueTarget&&s.rescue){

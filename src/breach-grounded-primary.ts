@@ -11,6 +11,10 @@ import {droppedWeaponPosition,type DroppedFirearm} from './breach-suspect-weapon
 import {sessionWorldGeometry} from './breach-world-context.ts';
 import {sweptBodyClear} from './breach-navigation.ts';
 export const GROUNDED_PRIMARY_REACH=30;
+export const GROUNDED_CONTACT_REACH=15;
+export function orderKeepsPrimaryGrounded(order:TeamActor['plan'][number]|undefined):boolean{
+ return !!order&&(['treat','recover-medical','evacuate','tool'].includes(order.kind)||order.kind==='interact'&&['restrain-civilian','unrestrain-civilian','restrain-suspect','search-suspect','shield-control','place-primary'].includes(order.interaction??''));
+}
 export const hasGroundedPrimary=(a:Pick<TeamActor,'groundedPrimaryId'>)=>a.groundedPrimaryId!=null;
 export function usesUnslungPlacement(s:Session,a:TeamActor){
  return a.side==='blue'&&hasIssuedPrimary(a.equipment)&&!!a.weaponConfiguration&&
@@ -56,27 +60,29 @@ export function prepareGroundedPrimary(s:Session,a:TeamActor,dt:number,deliberat
  if(a.reload>0||a.secondaryReload)return false;
  const order=a.plan[0]?.id??-1;
  const prior=a.primaryPlacement;
- const elapsed=(prior?.order===order&&prior.kind==='place'?prior.elapsed:0)+dt;
+ let elapsed=(prior?.order===order&&prior.kind==='place'?prior.elapsed:0)+dt;
  const world=sessionWorldGeometry(s);
- const closePoint=[0,-Math.PI/4,Math.PI/4,-Math.PI/2,Math.PI/2].map(angle=>({
-  x:a.p.x+Math.cos(a.heading+angle)*13,y:a.p.y+Math.sin(a.heading+angle)*13
- })).find(p=>world.passable(p,7)&&sweptBodyClear(a.p,p,s.doors,1.5,world)&&
+ const closePoint=[13,10,7].flatMap(radius=>[0,-Math.PI/4,Math.PI/4,-Math.PI/2,Math.PI/2].map(angle=>({
+  x:a.p.x+Math.cos(a.heading+angle)*radius,y:a.p.y+Math.sin(a.heading+angle)*radius
+ }))).find(p=>world.passable(p,7)&&sweptBodyClear(a.p,p,s.doors,1.5,world)&&
   !s.operators.some(o=>o!==a&&o.health>0&&Math.hypot(o.p.x-p.x,o.p.y-p.y)<17));
- const point=prior?.order===order&&prior.kind==='place'&&prior.point?
-  prior.point:closePoint??droppedWeaponPosition(s,a);
- a.velocity=0;a.aim=0;a.primaryPlacement={order,kind:'place',elapsed,point,heading:a.heading};
+ const point=prior?.order===order&&prior.kind==='place'&&prior.point&&world.passable(prior.point,1.5)&&sweptBodyClear(a.p,prior.point,s.doors,1.5,world)?
+  prior.point:closePoint;
+ if(!point){a.velocity=0;a.aim=0;a.primaryPlacement={order,kind:'place',elapsed};return false;}
+ if(!prior?.point||prior.point.x!==point.x||prior.point.y!==point.y)elapsed=dt;
+ a.velocity=0;a.aim=0;a.primaryPlacement={order,kind:'place',elapsed,point,heading:prior?.point===point?prior.heading??a.heading:a.heading};
  if(elapsed<GROUND_CONTACT_SECONDS)return false;
  if(!sessionWorldGeometry(s).passable(point,1.5)||
     !sweptBodyClear(a.p,point,s.doors,1.5,sessionWorldGeometry(s)))return false;
  const item:DroppedFirearm={id:s.nextEffectId++,ownerId:a.id,physicalId:firearmIdentity(a,'primary'),originOwnerId:a.primaryFirearmOriginId??a.id,p:point,
-  heading:a.heading,at:s.seconds,weapon:a.weapon,
+  heading:a.primaryPlacement.heading??a.heading,at:s.seconds,weapon:a.weapon,
   weaponConfiguration:a.weaponConfiguration?structuredClone(a.weaponConfiguration):undefined,
   loadedRounds:a.magazine,reserveRounds:0,reserveWithCarrier:true,magazineId:a.insertedMagazineId,
   status:'loose',temporaryPlacement:true,deliberatePlacement:deliberate||undefined};
  s.droppedFirearms.push(item);a.groundedPrimaryId=item.id;
  a.magazine=0;a.insertedMagazineId=''; // only the inserted ammunition follows the body
  refreshCarriedBurden(a);
- a.primaryPlacement={order,kind:'placed',elapsed:0,point:{...point},heading:a.heading};
+ a.primaryPlacement={order,kind:'placed',elapsed:0,point:{...point},heading:item.heading};
  return true;
 }
 /** Automatic pickup only if the exact world item remains within reach.
@@ -84,6 +90,7 @@ export function prepareGroundedPrimary(s:Session,a:TeamActor,dt:number,deliberat
 export function advanceGroundRecovery(s:Session,a:TeamActor,dt:number):boolean{
  const order=a.plan[0];
  if(a.primaryPlacement?.kind==='retrieve'&&(a.primaryPlacement.order!==(order?.id??-1)||!canRetrieveGroundedPrimary(s,a)))a.primaryPlacement=undefined;
+ if(a.primaryPlacement?.kind==='place'&&a.primaryPlacement.order!==(order?.id??-1))a.primaryPlacement=undefined;
  const placement=a.primaryPlacement;
  if(placement&&(placement.kind==='placed'||placement.kind==='retrieved')&&placement.point&&
     placement.elapsed<GROUND_RISE_SECONDS&&a.health>0&&!a.surrendered){
@@ -96,22 +103,39 @@ export function advanceGroundRecovery(s:Session,a:TeamActor,dt:number):boolean{
   return false;
  }
  if(a.health<=0||a.surrendered||a.carryingId||shieldIsHeld(a.shieldState)||order?.interaction==='shield-control')return false;
- if(a.primaryPlacement?.kind==='placed'&&a.primaryPlacement.order===order?.id)return false;
+ if(a.primaryPlacement?.kind==='placed'&&a.primaryPlacement.order===order?.id||orderKeepsPrimaryGrounded(order))return false;
  if(order?.kind==='switch-weapon'&&(order.weaponHand??'secondary')==='secondary'||
     (a.secondarySwitch?.fraction??0)>0)return false;
  if(order?.interaction==='secure-firearm'&&order.objectId==='weapon:'+a.groundedPrimaryId)return false;
  if(ownGroundedPrimary(s,a)?.deliberatePlacement||!canRetrieveGroundedPrimary(s,a))return false;
+ const item=ownGroundedPrimary(s,a);
+ if(!item||Math.hypot(a.p.x-item.p.x,a.p.y-item.p.y)>GROUNDED_CONTACT_REACH)return false;
  return advanceTimedGroundRetrieval(s,a,dt);
 }
 export function advanceTimedGroundRetrieval(s:Session,a:TeamActor,dt:number):boolean{
  const item=ownGroundedPrimary(s,a);
- if(!item||!canRetrieveGroundedPrimary(s,a))return false;
+ if(!item||!canRetrieveGroundedPrimary(s,a)||Math.hypot(a.p.x-item.p.x,a.p.y-item.p.y)>GROUNDED_CONTACT_REACH)return false;
  const order=a.plan[0]?.id??-1;
  const elapsed=(a.primaryPlacement?.kind==='retrieve'&&a.primaryPlacement.order===order?a.primaryPlacement.elapsed:0)+dt;
  a.primaryPlacement={order,kind:'retrieve',elapsed,point:{...item.p},heading:item.heading};
  a.velocity=0;a.aim=0;
  if(elapsed>=GROUND_CONTACT_SECONDS)retrieveGroundedPrimary(s,a);
  return true;
+}
+
+/** A downed owner's unslung long gun remains at the pickup site.
+ * Existing loose/secured records are authoritative; never publish a duplicate. */
+export function releaseCasualtyPrimary(s:Session,a:TeamActor):boolean{
+ if(a.health>0||!hasIssuedPrimary(a.equipment)||readSlingKind(a.weaponConfiguration?.slots.sling)!=='none')return false;
+ if(hasGroundedPrimary(a)||s.droppedFirearms.some(w=>w.status!=='retrieved'&&!w.secondaryWeapon&&(w.physicalId===firearmIdentity(a,'primary')||w.ownerId===a.id&&!w.physicalId)))return false;
+ const item:DroppedFirearm={id:s.nextEffectId++,ownerId:a.id,physicalId:firearmIdentity(a,'primary'),originOwnerId:a.primaryFirearmOriginId??a.id,
+  p:droppedWeaponPosition(s,a),heading:a.heading,at:s.seconds,weapon:a.weapon,
+  weaponConfiguration:a.weaponConfiguration?structuredClone(a.weaponConfiguration):undefined,
+  loadedRounds:a.magazine,reserveRounds:0,reserveWithCarrier:true,magazineId:a.insertedMagazineId,
+  status:'loose',temporaryPlacement:true,deliberatePlacement:true};
+ s.droppedFirearms.push(item);a.groundedPrimaryId=item.id;
+ a.magazine=0;a.insertedMagazineId='';a.primaryPlacement=undefined;
+ refreshCarriedBurden(a);return true;
 }
 
 /** End-of-operation disposition of the exact deliberately placed body.

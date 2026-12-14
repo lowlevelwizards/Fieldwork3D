@@ -225,6 +225,7 @@ export type TeamActor=Operator & {
   treatmentActive:boolean;treatmentProgress:number;
   carryingId:string|null;carriedById:string|null;
   transportLatched?:boolean;
+  transportArmed?:boolean;
   transportContact?:import('./breach-transport-contact.ts').TransportContact;
   dragTrail?:import('./breach-drag-trail.ts').DragTrail;
   downWeaponsReleased?:boolean;
@@ -1603,7 +1604,7 @@ export function planCasualtyTransport(s:Session,id:string,patientId:string,
 }
 /** Queue a physical pickup, without a destination. GO owns actual custody. */
 export function planCasualtyPickup(s:Session,id:string,patientId:string,
- mode:TransportMode='drag'):boolean{
+ mode:TransportMode='drag',armed=false):boolean{
  const a=party(s,id),subject=s.operators.find(o=>o.id===patientId),
   civil=s.civilians.find(c=>c.id===patientId),patient=subject??civil;
  if(!a||!patient||patient===a||!canEdit(s)||a.health<=0||a.carryingId||
@@ -1611,9 +1612,10 @@ export function planCasualtyPickup(s:Session,id:string,patientId:string,
     subject&&captureVitalStatus(subject)==='deceased'||
     subject&&subject.side!==a.side&&!liveVisibility(s,subject.p)||
     civil&&!liveVisibility(s,civil.p))return false;
+ if(armed&&(mode!=='drag'||!a.equipment?.secondary?.weapon))return false;
  const at=finalPoint(a);
  if(d(at,patient.p)>=34||!sweptBodyClear(at,patient.p,s.doors,5.5,sessionWorldGeometry(s)))return false;
- return addNode(s,id,'evacuate',at,{patientId,transportMode:mode,transportPickup:true});
+ return addNode(s,id,'evacuate',at,{patientId,transportMode:mode,transportPickup:true,...(armed?{transportArmed:true}:{})});
 }
 /** Authored emergency release supersedes only this patient's transport.
  * Other subsequent planned orders remain intact and the edit is undoable. */

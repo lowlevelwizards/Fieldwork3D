@@ -152,3 +152,27 @@ test('pickup latch survives ordinary movement and explicit release for friendly 
   }finally{activateSite(null);}
  }
 });
+
+import {initialSecondaryEquipment} from '../src/secondary-equipment.ts';
+import {snapshot,applyReplayFrame} from '../src/breach-replay.ts';
+import {issueStarterWeapon} from '../src/breach-weapon-issue.ts';
+import {setWeaponAttachment} from '../src/equipment-weapon-assemblies.ts';
+test('B: armed pickup records reciprocal drag custody and leaves both unslung guns behind',()=>{
+ const {s,carrier,target}=make();const patient=team(s)[1];
+ try{
+  patient.p=p(155,200);patient.priorP={...patient.p};patient.health=0;patient.downedAt=0;patient.injuryStage=3;
+  target.p=p(480,400);target.priorP={...target.p};
+  for(const actor of [carrier,patient]){
+   const issued=issueStarterWeapon(actor.id);actor.weapon=issued.weapon;
+   actor.weaponConfiguration=setWeaponAttachment(issued.weaponConfiguration,'sling','sling-none');
+  }
+  carrier.equipment={...carrier.equipment,secondary:initialSecondaryEquipment(carrier.id,'glock-g19-gen3')};
+  assert.ok(planCasualtyPickup(s,carrier.id,patient.id,'drag',true));
+  assert.ok(planMove(s,carrier.id,p(220,200)));toggling(s);
+  for(let i=0;i<1100&&s.phase==='running'&&carrier.p.x<200;i++)stepSession(s,1/60);
+  assert.equal(carrier.carryingId,patient.id);assert.equal(patient.carriedById,carrier.id);assert.equal(carrier.transportArmed,true);
+  assert.equal(carrier.secondarySwitch.active,'secondary');assert.equal(carrier.secondarySwitch.fraction,1);
+  for(const actor of [carrier,patient])assert.ok(s.droppedFirearms.some(w=>w.ownerId===actor.id&&w.temporaryPlacement&&w.deliberatePlacement&&w.status==='loose'));
+  const frame=snapshot(s);carrier.transportArmed=false;applyReplayFrame(s,frame);assert.equal(carrier.transportArmed,true);
+ }finally{activateSite(null);}
+});

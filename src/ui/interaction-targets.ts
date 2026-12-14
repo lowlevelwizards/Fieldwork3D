@@ -7,7 +7,7 @@ import {coverTargetToken} from '../worldgen/site-object-identity.ts';
 import {windowCanBash} from '../breach-window-bash.ts';
 import {normalizeWindowCovering} from '../breach-window-coverings.ts';
 import {visibleElectricalDevices,electricalDeviceState} from './electrical-presentation.ts';
-export type InteractionTarget={kind:'person'|'object'|'electrical';id:string;p:Pt;height:number;label:string;radius:number;powerState?:ReturnType<typeof electricalDeviceState>};
+export type InteractionTarget={kind:'person'|'object'|'electrical';id:string;p:Pt;height:number;label:string;radius:number;powerState?:ReturnType<typeof electricalDeviceState>;friendlyWeapon?:boolean};
 export function interactionTargets(s:Session,selected:string,peopleOnly=false):InteractionTarget[]{
  const actor=s.operators.find(a=>a.id===selected&&a.side==='blue'&&a.health>0);
  if(!actor)return [];
@@ -33,8 +33,10 @@ export function interactionTargets(s:Session,selected:string,peopleOnly=false):I
  }
  for(const owner of s.operators)if(owner.droppedFlashlight&&nearby(owner.droppedFlashlight.p)&&liveVisibility(s,owner.droppedFlashlight.p))
   add('object','flashlight:'+owner.id,owner.droppedFlashlight.p,2,'DROPPED FLASHLIGHT');
- for(const w of s.droppedFirearms)if(w.status==='loose'&&nearby(w.p)&&liveVisibility(s,w.p))
-  add('object','weapon:'+w.id,w.p,3,'DROPPED WEAPON');
+ for(const w of s.droppedFirearms)if(w.status==='loose'&&nearby(w.p)&&liveVisibility(s,w.p)){
+  add('object','weapon:'+w.id,w.p,3,w.temporaryPlacement?(w.ownerId===actor.id?'YOUR GROUNDED PRIMARY':'FRIENDLY GROUNDED PRIMARY'):'DROPPED WEAPON');
+  if(w.temporaryPlacement&&result.at(-1)?.id==='weapon:'+w.id)result.at(-1)!.friendlyWeapon=true;
+ }
  for(const d of visibleElectricalDevices(s))add('electrical',d.id,d.p,d.height,(d.kind==='breaker'?'ELECTRICAL PANEL':'ROOM SWITCH')+' · '+electricalDeviceState(d,s).toUpperCase(),electricalDeviceState(d,s));
  return result;
 }
@@ -48,7 +50,7 @@ export function paintInteractionTargets(ctx:CanvasRenderingContext2D,targets:rea
   const p=interactionMarkerPoint(t,project,flat),selected=t.id===focus;
   if(!Number.isFinite(p.x)||!Number.isFinite(p.y))continue;
   ctx.globalAlpha=selected?1:.48+.1*t.radius;
-  ctx.fillStyle=t.powerState==='on'?'#9be8b3':t.powerState==='off'?'#b5bbc2':t.powerState==='unpowered'||t.powerState==='failed'?'#e5ac73':t.powerState==='mixed'?'#e8df8f':'#f5f5ef';ctx.strokeStyle='#20322e';ctx.lineWidth=1.5;
+  ctx.fillStyle=t.powerState==='on'?'#9be8b3':t.powerState==='off'?'#b5bbc2':t.powerState==='unpowered'||t.powerState==='failed'?'#e5ac73':t.powerState==='mixed'?'#e8df8f':t.friendlyWeapon?'#a9cfbd':'#f5f5ef';ctx.strokeStyle='#20322e';ctx.lineWidth=1.5;
   ctx.beginPath();ctx.arc(p.x,p.y,t.radius,0,Math.PI*2);ctx.fill();ctx.stroke();
   if(t.powerState&&t.powerState!=='on'){ctx.beginPath();ctx.moveTo(p.x-t.radius*.6,p.y);ctx.lineTo(p.x+t.radius*.6,p.y);ctx.stroke();}
   if(selected||t.radius>=4.7){ctx.strokeStyle='#e9eee5';ctx.lineWidth=1;ctx.beginPath();ctx.arc(p.x,p.y,t.radius+3,0,Math.PI*2);ctx.stroke();}

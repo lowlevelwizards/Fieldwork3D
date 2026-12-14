@@ -21,7 +21,13 @@ export function prepareHandsFree(a:TeamActor,dt:number,s?:Session):boolean{
  // No primary switch or temporary firearm placement for a pistol-only actor.
  if(!hasIssuedPrimary(a.equipment)){
   if(a.secondaryReload)return false;
-  a.retentionHolstering=true;a.aim=0;a.velocity=0;return true;
+  a.retentionHolstering=true;a.aim=0;a.velocity=0;
+  const sw=a.secondarySwitch??initialSecondarySwitch(false,true);
+  if(sw.fraction>0||sw.desired==='secondary'){
+   a.secondarySwitch=advanceSecondarySwitch(requestSecondarySwitch(sw,'holstered',a.equipment?.secondary,true,false).state,dt,a.equipment?.secondary,true,false);
+   return a.secondarySwitch.fraction<=0;
+  }
+  return true;
  }
  const sling=readSlingKind(a.weaponConfiguration?.slots.sling);
  if(sling==='none'){
@@ -48,4 +54,17 @@ export function prepareHandsFree(a:TeamActor,dt:number,s?:Session):boolean{
   return false;
  }
  return retentionTransitionSettled(a.retentionTransition);
+}
+
+/** Armed drag reserves one hand for the existing sidearm state machine. */
+export function prepareArmedTransport(a:TeamActor,dt:number,s:Session):boolean{
+ if(!a.equipment?.secondary?.weapon||a.secondaryReload||a.reload>0)return false;
+ const primary=hasIssuedPrimary(a.equipment);
+ if(primary&&readSlingKind(a.weaponConfiguration?.slots.sling)==='none'&&!prepareGroundedPrimary(s,a,dt))return false;
+ const sw=a.secondarySwitch??initialSecondarySwitch(primary,true);
+ const requested=requestSecondarySwitch(sw,'secondary',a.equipment.secondary,true,primary);
+ if(!requested.accepted)return false;
+ a.secondarySwitch=advanceSecondarySwitch(requested.state,dt,a.equipment.secondary,true,primary);
+ a.velocity=0;a.aim=0;
+ return a.secondarySwitch.active==='secondary'&&a.secondarySwitch.fraction>=1;
 }

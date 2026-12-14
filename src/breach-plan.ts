@@ -32,6 +32,7 @@ export type PlanNode={
   /** Authored patient-transport bends, consumed during actual GO traversal. */
   transportPath?:Pt[];
   transportPickup?:boolean;
+  transportArmed?:boolean;
   stackDoorId?:string;
   /** The physical threshold for a generated squad-entry clearing handoff.
    * Ordinary authored MOVE/LOOK orders intentionally omit this marker. */

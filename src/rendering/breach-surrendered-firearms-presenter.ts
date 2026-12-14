@@ -3,6 +3,8 @@
  * Disclosure is supplied by the caller, not by this presenter or hidden AI.
  */
 import * as THREE from 'three';
+import {weaponGrips} from '../breach-weapon-pose.ts';
+import {GROUND_PRIMARY_HEIGHT} from '../breach-ground-action-pose.ts';
 import {applyLocalIllumination} from './breach-local-illumination.ts';
 import type {DroppedFirearm} from '../breach-suspect-weapons.ts';
 import {buildWeaponSilhouette,clearWeaponSilhouette}
@@ -39,7 +41,8 @@ export class SurrenderedFirearmsPresenter{
        this.metal,this.polymer));
   }
   model.rotation.x=Math.PI/2;
-  model.scale.setScalar(item.secondaryWeapon?.65:.68);
+  if(item.temporaryPlacement&&!item.secondaryWeapon)model.scale.set(weaponGrips(item.weapon,item.weaponConfiguration,'ready').lengthScale,1,1);
+  else model.scale.setScalar(item.secondaryWeapon?.65:.68);
   applyLocalIllumination(model);
   root.add(model);
   const evidence=new THREE.Group();
@@ -54,7 +57,7 @@ export class SurrenderedFirearmsPresenter{
   long.position.set(2.4,.9,-1);long.rotation.y=.67;
   evidence.add(short,long);evidence.visible=false;
   root.add(evidence);
-  root.position.set(item.p.x,2.4,item.p.y);
+  root.position.set(item.p.x,GROUND_PRIMARY_HEIGHT,item.p.y);
   root.rotation.y=-item.heading;
   this.scene.add(root);
   this.objects.set(item.id,root);
@@ -67,7 +70,7 @@ export class SurrenderedFirearmsPresenter{
    if(item.status==='retrieved')continue;
    retained.add(item.id);
    const root=this.objects.get(item.id)??this.create(item);
-   root.position.set(item.p.x,2.4,item.p.y);
+   root.position.set(item.p.x,GROUND_PRIMARY_HEIGHT,item.p.y);
    root.rotation.y=-item.heading;
    // Only a loose firearm presents a pickup/rearm silhouette; a secured
    // item leaves a visible compact checked evidence marker instead.

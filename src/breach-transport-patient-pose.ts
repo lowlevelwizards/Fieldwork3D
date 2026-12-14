@@ -27,7 +27,8 @@ export function readTransportPatientPose(patient:Patient,carriers:readonly Carri
  const dx=carrier.p.x-patient.p.x,dz=carrier.p.y-patient.p.y;
  const toward=Math.hypot(dx,dz)>1?Math.atan2(dz,dx):carrier.heading+Math.PI;
  const contact=carrier.transportContact;
- const release=contact?.kind==='release'?clamp(contact.elapsed/Math.max(.01,contact.duration)):0;
+ const releaseProgress=contact?.kind==='release'?clamp(contact.elapsed/Math.max(.01,contact.duration)):0;
+ const release=releaseProgress*releaseProgress*(3-2*releaseProgress);
  const motion=Math.sin((carrier.stride??0)*.12)*clamp((carrier.velocity??0)/25);
  if(mode==='drag')return {mode,carrierId:carrier.id,heading:toward+Math.PI,
   roll:THREE.MathUtils.lerp(1.30,Math.PI/2,release),

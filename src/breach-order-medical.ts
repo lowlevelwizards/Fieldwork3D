@@ -1,7 +1,8 @@
 import {pointInExtraction} from './breach-extraction-zone.ts';
 import {refreshCarriedBurden} from './equipment-carried-burden.ts';
 import {makeTransportContact,transportContactDuration} from './breach-transport-contact.ts';
-import {prepareHandsFree} from './breach-weapon-retention-live.ts';
+import {releaseCasualtyPrimary} from './breach-grounded-primary.ts';
+import {prepareHandsFree,prepareArmedTransport} from './breach-weapon-retention-live.ts';
 import {sessionWorldGeometry} from './breach-world-context.ts';
 /** Stage 8: deterministic medical supply recovery, treatment and
  * physical casualty transport. Neutral bodies remain on shared frame arbiter.
@@ -90,6 +91,8 @@ export function createMedicalOrderHandler(port:OrderExecutionPort){
       failCurrentOrder(s,a,n,'CASUALTY ALREADY IN TRANSPORT');return true;
     }
     const mode=n.transportMode??'drag';
+    const armed=mode==='drag'&&n.transportArmed===true;
+    if(armed&&!a.equipment?.secondary?.weapon){failCurrentOrder(s,a,n,'SIDEARM UNAVAILABLE FOR ARMED DRAG');return true;}
     if(a.carryingId!==patient.id){
       if(!near(a.p,patient.p,24)){
         a.actionTimer=0;a.transportContact=undefined;
@@ -110,9 +113,9 @@ export function createMedicalOrderHandler(port:OrderExecutionPort){
       a.velocity=0;
       if(s.seconds-a.lastHitAt<.35){a.actionTimer=0;a.transportContact=undefined;return true;}
       if(!rotate(a,angle(a.p,patient.p),dt,s))return true;
-      if(!prepareHandsFree(a,dt,s))return true;
+      if(!(armed?prepareArmedTransport(a,dt,s):prepareHandsFree(a,dt,s)))return true;
       a.actionTimer+=dt;
-      a.transportContact=makeTransportContact(n.id,patient,mode,'pickup',a.actionTimer);
+      a.transportContact=makeTransportContact(n.id,patient,mode,'pickup',a.actionTimer,armed);
       if(a.actionTimer>=transportContactDuration(mode,'pickup')){
         if(civil){
           if(!takeCivilianCustody(civil,a,mode)){
@@ -126,6 +129,11 @@ export function createMedicalOrderHandler(port:OrderExecutionPort){
             failCurrentOrder(s,a,n,'CASUALTY TRANSPORT UNAVAILABLE');return true;
           }
         }
+        a.transportArmed=armed;
+        if(friendly)releaseCasualtyPrimary(s,friendly);
+        // Transport deliberately leaves an unslung carrier weapon behind.
+        const placed=s.droppedFirearms.find(w=>w.id===a.groundedPrimaryId&&w.ownerId===a.id&&w.status==='loose');
+        if(placed)placed.deliberatePlacement=true;
         a.transportContact=undefined;
         a.actionTimer=0;clearCurrentOrderIssue(a);
         notify(s,a.name+' '+(mode==='drag'?'DRAGGING':'CARRYING')+' '+
@@ -154,7 +162,7 @@ export function createMedicalOrderHandler(port:OrderExecutionPort){
         return true;
       }
       a.velocity=0;a.actionTimer+=dt;
-      a.transportContact=makeTransportContact(n.id,patient,mode,'release',a.actionTimer);
+      a.transportContact=makeTransportContact(n.id,patient,mode,'release',a.actionTimer,a.transportArmed===true);
       if(a.actionTimer<transportContactDuration(mode,'release'))return true;
       if(civil)dropCivilianCustody(civil,a);
       else releaseTransport(a,patient);
