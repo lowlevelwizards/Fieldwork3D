@@ -7,7 +7,7 @@ import {hasIssuedPrimary,type EquipmentLoadout} from './equipment-loadouts.ts';
 import {secondarySwitchSettled,type SecondarySwitchState} from './secondary-switching.ts';
 import {shieldIsHeld,type ShieldState} from './breach-shield-state.ts';
 import type {Pt} from './breach-core.ts';
-import {handheldLightPhase,type HandheldLightTransition} from './breach-handheld-light-gesture.ts';
+import {handheldLightPhase,requestHandheldLightTransition,type HandheldLightTransition} from './breach-handheld-light-gesture.ts';
 import {weaponAttachmentAllowed,
  type WeaponConfiguration} from './equipment-weapon-assemblies.ts';
 import {mountedAccessorySeat} from './weapons/geometry/mounted-accessory-layout.ts';
@@ -98,6 +98,17 @@ export function effectiveOperatorLightKind(a:WeaponLightOwner|undefined,seconds?
 }
 export const handheldLightHeld=(a:WeaponLightOwner|undefined,seconds?:number):boolean=>
  !!a&&a.weaponLightOn&&effectiveOperatorLightKind(a,seconds)==='portable';
+/** Fixed-tick hand eligibility, including automatic re-draw after a busy action.
+ * Presentation and beam use the same transition. Never mutate authored lamp intent. */
+export function synchronizeHandheldLightGesture(a:WeaponLightOwner,seconds:number):boolean{
+ if(!a.handheldLightTransition&&(!a.weaponLightOn||!portableLightFitted(a)))return false;
+ const desired=handheldLightHeld(a,seconds);
+ const previous=a.handheldLightTransition;
+ if(previous?.to===(desired?1:0))return false;
+ a.handheldLightTransition=previous?requestHandheldLightTransition(previous,desired,seconds):
+  desired?requestHandheldLightTransition(undefined,true,seconds):{from:0,to:0,at:seconds};
+ return true;
+}
 /** Fictional balance multipliers; the reload surcharge is captured once at
  * the start of the existing magazine transaction, not every fixed step. */
 export const handheldSidearmReloadScale=(a:WeaponLightOwner):number=>
