@@ -1,0 +1,30 @@
+name: Release E natural locomotion
+on:
+  push:
+    branches: [release/natural-locomotion-e]
+  pull_request:
+    paths:
+      - 'src/breach-distance-gait.ts'
+      - 'src/breach-hybrid-*.ts'
+      - 'src/breach-directional-gait.ts'
+      - 'src/breach-replay-motion.ts'
+      - 'src/breach-natural-locomotion.ts'
+      - 'tests/release-e-natural-locomotion.test.mjs'
+  workflow_dispatch:
+concurrency:
+  group: release-e-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  gait:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - name: Directional gait, contacts and replay
+        run: node --experimental-strip-types --test tests/release-e-natural-locomotion.test.mjs tests/breach-distance-gait.test.mjs tests/breach-distance-modes.test.mjs tests/breach-hybrid-*.test.mjs tests/breach-motion-*.test.mjs tests/replay-r3-movement-history.test.mjs tests/animation-ha17-continuity.test.mjs tests/animation-a3-8-turn-episodes.test.mjs tests/release-d-facing-authority.test.mjs
