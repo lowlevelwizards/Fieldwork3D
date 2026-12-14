@@ -19,8 +19,11 @@ test('186: replay travel yaw is historical, not latest/future direction',()=>{
 
 test('186: live motion presentation skips historical door seeks without changing actor poses',()=>{
   const rec=new ReplayMotionRecorder();
-  rec.record(0,[actor(170,170)],[{id:'D1',open:false,openFraction:0}]);
-  rec.record(1/60,[actor(171,170)],[{id:'D1',open:true,openFraction:.5}]);
+  // Real geometry is required by the shared physical foot-anchor gate.
+  // The previous incomplete mock was already broken on deployed main.
+  const door={id:'D1',a:{x:300,y:250},b:{x:340,y:250},hinge:'a',swing:-1,kind:'hinged',openedAt:-1};
+  rec.record(0,[actor(170,170)],[{...door,open:false,openFraction:0}]);
+  rec.record(1/60,[actor(171,170)],[{...door,open:true,openFraction:.5}]);
   const historical=rec.presentation(1/60,['a']);
   const live=rec.presentation(1/60,['a'],false);
   assert.equal(historical.doors.D1,.5);
