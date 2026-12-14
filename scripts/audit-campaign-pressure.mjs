@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import {newDispatchPatrolCareer} from '../src/dispatch-campaign-starter.ts';
 import {acceptContract,resolveOperation,readCampaign} from '../src/campaign-state.ts';
 import {calendarProjection} from '../src/dispatch-response-calendar.ts';
-import {initialAuthorizations,advanceAuthorizations,validAuthorizationState,validAuthorizationReceipt,CAPABILITIES} from '../src/dispatch-career-authorizations.ts';
+import {initialAuthorizations,advanceAuthorizations,validAuthorizationState,validAuthorizationReceipt,CAPABILITIES,authorizationReceiptIds} from '../src/dispatch-career-authorizations.ts';
 import {careerOfferBand} from '../src/dispatch-career-case-policy.ts';
 import {CAREER_CASE_BANDS} from '../src/dispatch-career-case-band.ts';
 import {campaignDeploymentCapacity,rosterCapacity} from '../src/campaign-personnel-readiness.ts';
@@ -29,7 +29,7 @@ function authorizationEnvelope(score){
  for(let op=1;op<=100;op++){
   const next=advanceAuthorizations(state,{version:1,score,requestedDelta:0,seriousHarm:false,factors:[]},{standing:100});
   assert.ok(validAuthorizationState(next.state));assert.ok(validAuthorizationReceipt(next.receipt));
-  if(next.receipt.earned)first[next.receipt.earned]=op;
+  for(const id of authorizationReceiptIds(next.receipt))first[id]=op;
   state=next.state;
  }
  return {score,first,remaining:CAPABILITIES.length-state.earned.length};
