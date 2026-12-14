@@ -52,7 +52,7 @@ export function rotate(a:TeamActor,goal:number,dt:number,s?:Session,owner:Facing
 /** Aim targets are recomputed after EVERY movement tick, not on waypoint entry. */
 export function aimHeading(a:TeamActor):number|null{
   const instruction=a.aimInstruction;
-  if(!instruction)return null;
+  if(!instruction||a.pace==='run')return null;
   if(instruction.mode==='free')return null;
   if(instruction.mode==='fixed')return instruction.angle??a.heading;
   if(!instruction.point||d(a.p,instruction.point)<2)return a.heading;
@@ -62,12 +62,12 @@ export function aimHeading(a:TeamActor):number|null{
  * is active. LOOK settles at HERE, then releases on subsequent travel.
  * No new reaction clock, target identity or independent aim state. */
 export function authoredAttentionHeading(s:Session,a:TeamActor,observedDanger=false):number|null{
- if(!s.manualCloseout||a.side!=='blue'||a.pace==='run'||a.haltOnContact||
+ if(a.side!=='blue'||a.pace==='run'||a.haltOnContact||
     observedDanger||a.suppression>=.10||s.seconds-a.lastHitAt<=3)return null;
  const n=a.plan[0];
- if(n?.kind==='look'&&n.aimLabel==='look'&&n.facing!==undefined&&d(a.p,n.p)<5)return n.facing;
+ if(s.manualCloseout&&n?.kind==='look'&&n.aimLabel==='look'&&n.facing!==undefined&&d(a.p,n.p)<5)return n.facing;
  if(n?.kind==='look'&&n.aimMode==='track'&&n.aimPoint&&d(a.p,n.p)<5)return angle(a.p,n.aimPoint);
- if(a.aimInstruction?.source==='stack'||!a.aimInstruction)return null;
+ if(a.aimInstruction?.source==='stack'||!a.aimInstruction||!s.manualCloseout&&a.aimInstruction.mode!=='track')return null;
  if(n&&interruptsWatch(n,a.pace))return null;
  if(a.aimInstruction.source==='look'&&n?.kind==='move')return null;
  return aimHeading(a);
