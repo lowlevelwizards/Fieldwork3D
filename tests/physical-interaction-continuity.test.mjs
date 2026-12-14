@@ -44,3 +44,23 @@ test('automatic flashlight return after occupied hands repeats the draw gate',()
  assert.equal(operatorLightEmitting(actor,2),false);
  assert.equal(operatorLightEmitting(actor,3),true);
 });
+
+import {groundWeaponWeight} from '../src/breach-ground-action-pose.ts';
+import {acquireTransport,releaseTransport} from '../src/breach-transport-custody.ts';
+import {contextActionChoices} from '../src/ui/context-actions.ts';
+test('B: retrieval keeps weapon at floor until contact, then raises it continuously',()=>{
+ const a={order:1,point:{x:1,y:2},kind:'retrieve',elapsed:0};
+ assert.equal(groundWeaponWeight(a),1);
+ assert.equal(groundWeaponWeight({...a,kind:'retrieved',elapsed:0}),1);
+ assert.equal(groundWeaponWeight({...a,kind:'retrieved',elapsed:GROUND_RISE_SECONDS}),0);
+});
+test('B: armed transport state cannot leak across custody releases',()=>{
+ const a={id:'a',health:4,carryingId:null,transportArmed:true},b={id:'b',health:0,carriedById:null};
+ assert.ok(acquireTransport(a,b,'drag'));assert.equal(a.transportArmed,false);
+ a.transportArmed=true;assert.ok(releaseTransport(a,b));assert.equal(a.transportArmed,false);
+});
+test('B: armed drag appears only for an issued secondary',()=>{
+ const opts={door:false,node:false,flashRemaining:0,posture:'stand',pace:'walk',firePolicy:'return',reserve:0,magazine:0,nearDownedCaptureTarget:true};
+ assert.ok(!contextActionChoices(opts).some(x=>x.id==='ctxDragCapture:armed'));
+ assert.ok(contextActionChoices({...opts,secondaryIssued:true}).some(x=>x.id==='ctxDragCapture:armed'));
+});
