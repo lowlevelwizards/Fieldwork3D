@@ -9,6 +9,8 @@ import {fieldQuantity,fieldCarryReport} from '../src/equipment-field-inventory.t
 import {stageMagazines} from '../src/equipment-magazine-placement.ts';
 import {initialEquipmentLoadout,setEquipmentChoice} from '../src/equipment-loadouts.ts';
 import {changeWeaponPlatform} from '../src/equipment-weapon-assemblies.ts';
+import {liveMagazineCapacity} from '../src/arsenal/live-magazine-capacity.ts';
+import {initialSecondaryEquipment,secondaryRoundTotal} from '../src/secondary-equipment.ts';
 
 test('F1 Quick Play snapshot carries exact magazine identities, rounds and fitted locations',()=>{
  const op=initialRoster().members[0];
@@ -101,8 +103,8 @@ test('F1 shotgun deployment remains shell-backed without invented magazines',()=
  const actor={};
  applyDeploymentInventory(actor,op);
  assert.deepEqual(actor.spareMagazines,[]);
- assert.equal(actor.reserve,op.reserve);
- assert.equal(actor.magazine,op.magazine);
+ assert.equal(actor.reserve+actor.magazine,op.reserve+op.magazine);
+ assert.equal(actor.magazine,Math.min(op.reserve+op.magazine,liveMagazineCapacity(op.weapon,actor.weaponConfiguration)));
 });
 
 test('F1 both deployment adapters use shared handoff, not saved kit references',()=>{
@@ -115,4 +117,23 @@ test('F1 both deployment adapters use shared handoff, not saved kit references',
  assert.match(campaign,/limitDeployedFlashIssue\(a,issued\[i\]\)/);
  assert.doesNotMatch(roster,/a\.equipment=member\.loadout/);
  assert.doesNotMatch(campaign,/a\.equipment=m\.loadout/);
+});
+
+test('A5 preflight tops up primary and pistol from owned rounds, retaining source and identities',()=>{
+ const op=initialRoster().members[0];
+ const side=initialSecondaryEquipment(op.id,'glock-g19-gen3');
+ const source={...op,magazine:1,loadout:{...op.loadout,secondary:{...side,loadedRounds:2}}};
+ const original=structuredClone(source);
+ const snapshot=captureDeploymentInventory(source);
+ assert.equal(snapshot.magazine,Math.min(source.magazine+source.reserve,liveMagazineCapacity(source.weapon,snapshot.weaponConfiguration)));
+ assert.equal(snapshot.magazine+snapshot.reserve,source.magazine+source.reserve);
+ assert.equal(snapshot.reserve,snapshot.spareMagazines.reduce((n,m)=>n+m.rounds,0));
+ assert.equal(snapshot.insertedMagazineId,source.loadedMagazineId);
+ assert.equal(snapshot.equipment.secondary.loadedRounds,15);
+ assert.equal(snapshot.equipment.secondary.loadedMagazineId,side.loadedMagazineId);
+ assert.equal(secondaryRoundTotal(snapshot.equipment.secondary),secondaryRoundTotal(source.loadout.secondary));
+ assert.deepEqual(snapshot.equipment.secondary.spareMagazines.map(m=>m.id),side.spareMagazines.map(m=>m.id));
+ assert.deepEqual(source,original);
+ const scarce=captureDeploymentInventory({...source,reserve:0,magazines:[],loadout:{...source.loadout,secondary:{...side,loadedRounds:2,spareMagazines:[]}}});
+ assert.equal(scarce.magazine,1);assert.equal(scarce.equipment.secondary.loadedRounds,2);
 });
