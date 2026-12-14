@@ -12,7 +12,7 @@ import {sessionWorldGeometry} from './breach-world-context.ts';
 import {OPERATOR_RADIUS,pointToSegment,doorLeafSegment,type Pt}
  from './breach-core.ts';
 import type {Session,TeamActor} from './breach-game.ts';
-import {angleDifference} from './breach-plan.ts';
+import {alignPhysicalFacing} from './breach-facing-authority.ts';
 import {entryClearanceForLook} from './breach-entry-coordination.ts';
 import {beginAutoSidestep,autoSidestepFacing,watchClearanceAllowed} from './breach-auto-sidestep.ts';
 import {friendlyPassingStep} from './breach-friendly-traffic.ts';
@@ -434,7 +434,7 @@ export function resolveMotorCollision(
       // Both TRACK and authored FIXED gaze take precedence over the
       // physical glide. Only feet move until the normal aim tick rotates.
       if(!a.aimInstruction&&!clearedEntryLook&&heldSide===null)
-        a.heading=angle(old,glide);
+        alignPhysicalFacing(a,angle(old,glide),dt);
       a.blockedTime=0;a.lastBlocker='clear';a.retryRouteAt=0;
       a.recoveryAttempts=0;
       if(a.squeeze&&bodyClear(a.p,s.doors,OPERATOR_RADIUS,world)){
@@ -485,10 +485,7 @@ export function resolveMotorCollision(
     }else{
       // The body visibly turns to the SAME angle used by oriented collision
       // before we permit movement. Otherwise traversal is visually false.
-      const remaining=angleDifference(a.heading,a.squeezeYaw);
-      a.heading+=clamp(remaining,-dt*5,dt*5);
-      a.turning=Math.abs(remaining);
-      if(Math.abs(remaining)>.12){a.velocity=0;return true;}
+      if(!alignPhysicalFacing(a,a.squeezeYaw,dt)){a.velocity=0;return true;}
       a.squeezeTime+=dt;
       if(a.squeezeTime<.18){a.velocity=0;return true;}
     }
