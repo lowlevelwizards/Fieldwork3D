@@ -413,6 +413,7 @@ function contacts(){
     }else{
       rect(x-8,y-2,16,4,'#343a35');
       rect(x+2,y,4,7,'#343a35');
+      if(item.temporaryPlacement){draw.save();draw.strokeStyle='#a9cfbd';draw.lineWidth=1.2;draw.beginPath();draw.arc(x,y,10,0,Math.PI*2);draw.stroke();draw.restore();}
     }
   }
   for(const g of state.grenades){
