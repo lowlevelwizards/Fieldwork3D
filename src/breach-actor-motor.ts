@@ -199,7 +199,7 @@ export function advanceActorMotor(
  }
  const direction=angle(a.p,next);
  const {canAutoSidestep,move:initialMove}=sampleActorMotorStride(
-   a,s,p,direction,dt,gap,speedScale);
+   a,s,p,direction,dt,gap,speedScale*(patient&&a.transportArmed===true?.65:1));
  if(profile)profile('motor-stride',finishMotorCpuMeasurement(strideStart));
 
  const passageStart=profile?beginMotorCpuMeasurement():0;
