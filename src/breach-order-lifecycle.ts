@@ -62,7 +62,7 @@ export function aimHeading(a:TeamActor):number|null{
  * is active. LOOK settles at HERE, then releases on subsequent travel.
  * No new reaction clock, target identity or independent aim state. */
 export function authoredAttentionHeading(s:Session,a:TeamActor,observedDanger=false):number|null{
- if(a.side!=='blue'||a.pace==='run'||a.haltOnContact||
+ if(a.side!=='blue'||a.pace==='run'||a.haltOnContact||a.squeeze||a.traversal||a.traversalPending||a.transportContact||a.carryingId&&!a.transportArmed||
     observedDanger||a.suppression>=.10||s.seconds-a.lastHitAt<=3)return null;
  const n=a.plan[0];
  if(s.manualCloseout&&n?.kind==='look'&&n.aimLabel==='look'&&n.facing!==undefined&&d(a.p,n.p)<5)return n.facing;
@@ -134,7 +134,7 @@ export function beginOrder(a:TeamActor,n:PlanNode,doors:Door[]):void{
  a.activeNode=n.id;a.nav=[];a.autoSidestep=null;
  a.waitRemaining=0;a.actionTimer=0;
  a.orderIssue=null;
- if(clearsWatch(n,a.pace))a.aimInstruction=null;
+ if(clearsWatch(n,a.pace)||a.aimInstruction?.source==='stack'&&interruptsWatch(n,a.pace))a.aimInstruction=null;
  if(bodyClear(a.p,doors)){
    a.squeeze=false;a.squeezeTime=0;
  }
