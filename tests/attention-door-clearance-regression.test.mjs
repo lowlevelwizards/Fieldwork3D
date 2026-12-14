@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {interruptsWatch} from '../src/breach-plan.ts';
+import {interruptsWatch,clearsWatch} from '../src/breach-plan.ts';
 import {orderVisualScopes} from '../src/ui/order-visual-state.ts';
 import {approachingDoorLeaf,initDoor,pushDoor,advanceDoor,PUSHED_OPEN_LIMIT}
   from '../src/breach-door.ts';
@@ -9,7 +9,7 @@ import {doorLeafSegment} from '../src/breach-core.ts';
 import {SQUEEZE_RADIUS,profileSamples,sweptProfileClear} from '../src/breach-navigation.ts';
 import {pointToSegment} from '../src/breach-core.ts';
 const main=readFileSync(new URL('../src/breach-main.ts',import.meta.url),'utf8');
-const game=readFileSync(new URL('../src/breach-game.ts',import.meta.url),'utf8');
+const lifecycle=readFileSync(new URL('../src/breach-order-lifecycle.ts',import.meta.url),'utf8');
 
 test('LOOK/WATCH remains simple to place or cancel after a tiny finger movement',()=>{
  assert.match(main,/p.mode==='targetPreview'\|\|p.mode==='undecided'/);
@@ -17,7 +17,7 @@ test('LOOK/WATCH remains simple to place or cancel after a tiny finger movement'
  assert.match(main,/AIM TOO CLOSE.*TAP FARTHER/);
  assert.doesNotMatch(main,/case 'ctxReleaseWatch'/);
 });
-test('WATCH is replaced by LOOK/WATCH, run and physical interactions',()=>{
+test('WATCH is replaced by LOOK/WATCH or running, but retained through physical interactions',()=>{
  const initial={watch:false,pace:'walk',posture:'stand',fire:'engage'};
  const steps=orderVisualScopes([
   {id:1,kind:'look',p:{x:0,y:0},aimMode:'track',aimPoint:{x:50,y:0}},
@@ -32,12 +32,14 @@ test('WATCH is replaced by LOOK/WATCH, run and physical interactions',()=>{
  assert.equal(steps[2].watchEnds,true);
  assert.equal(steps[3].before.watch,false);
  assert.equal(steps[4].watchBegins,true);
- assert.equal(steps[5].watchEnds,true);
+ assert.equal(steps[5].watchEnds,false);
+ assert.equal(steps[5].after.watch,true);
+ assert.equal(clearsWatch({kind:'door'},'walk'),false);
  for(const kind of ['door','tool','interact','flash','reload','treat','evacuate'])
   assert.equal(interruptsWatch({kind},'walk'),true);
  assert.equal(interruptsWatch({kind:'move'},'walk'),false);
  assert.equal(interruptsWatch({kind:'move',paceState:'run'},'walk'),true);
- assert.match(game,/if\(interruptsWatch\(n,a.pace\)\)a.aimInstruction=null/);
+ assert.match(lifecycle,/if\(clearsWatch\(n,a.pace\)/);
 });
 test('body contact pulls already-open door toward wall instead of nudging a tiny amount',()=>{
  const d=initDoor({id:'CONTACT',a:{x:300,y:230},b:{x:352,y:230},
