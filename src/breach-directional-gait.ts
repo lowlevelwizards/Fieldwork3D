@@ -43,8 +43,9 @@ export function supportedPivotYaw(current:number,requested:number,
  const supported=bearing+clamp(angleDifference(bearing,requested),-.48,.48);
  // Ease into the supported target rather than hitting the hard rate
  // limiter and abruptly stopping at every corrective touchdown.
- const rate=turning?.10:.18;
- return current+rate*Math.tanh(angleDifference(current,supported)*.42/rate);
+ const rate=turning?.085:.115;
+ const error=angleDifference(current,supported);
+ return current+rate*Math.tanh(error*.32/rate);
 }
 export function directionalBodyCue(speed:number,forward:number,
  side:number,crouch:number,tension:number,gait?:FootstepInput['gait']){

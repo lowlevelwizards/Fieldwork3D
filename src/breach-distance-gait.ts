@@ -1,8 +1,8 @@
-/** Distance-driven procedural gait experiment. LAB ONLY until visual and
- * reach benchmarks prove superior to the production event scheduler.
+/** Production distance-driven procedural gait. The same fixed-step contacts
+ * are used by live recording, replay and the gait lab.
  * This controller never moves the motor; unreachable paths produce a
  * diagnostic request instead of silently stalling a planted shoe. */
-import {createFootstepScheduler,type FootstepScheduler,
+import {createFootstepScheduler,safePlantPoint,type FootstepScheduler,
   type FootstepInput,type FootTarget} from './breach-footsteps.ts';
 import {horizontalLegReach,LEG_HIP_SIDE}
   from './breach-leg-geometry.ts';
@@ -51,7 +51,8 @@ export function advanceDistanceGait(s:DistanceGaitState,input:FootstepInput):
     s.lastStepAt=-100;s.lastStepFoot=1;s.resets++;
     s.lastStanceWidth=width;s.shuffleLead=1;s.shuffleNext='lead';
     s.feet.forEach((f,i)=>{
-      const p=lateral(input.position,facing,i===0?-1:1,width);
+      const preferred=lateral(input.position,facing,i===0?-1:1,width);
+      const p=input.footAllowed&&!input.footAllowed(preferred)?safePlantPoint(input,i):preferred;
       f.plantedAt=clone(p);f.swingFrom=clone(p);f.swingTo=clone(p);
       f.phase='planted';f.contact=true;f.phaseStart=input.time;
       f.phaseDuration=0;f.lastTouchdown=input.time;
@@ -60,20 +61,22 @@ export function advanceDistanceGait(s:DistanceGaitState,input:FootstepInput):
     });
   }
   const dt=clamp(input.time-s.lastTime,0,.08);
-  const travelled=input.blocked?0:distance(input.position,s.lastPosition);
+  const displacement=distance(input.position,s.lastPosition);
+  const travelled=dt>0&&displacement>.015?displacement:0;
   const turning=Math.abs(Math.atan2(
     Math.sin(facing-s.lastFacing),Math.cos(facing-s.lastFacing)));
   const interval=hybridStepThreshold(input);
   s.lastStanceWidth=width;
   const previousMode=s.mode;
   s.mode=classifyLocomotion(travelled/Math.max(dt,1/60),
-    facing,input.travelYaw,input.turning,s.mode);
+    facing,input.travelYaw,turning/Math.max(dt,1/60),s.mode);
   if(s.mode!==previousMode){
     s.shuffleLead=s.mode==='strafe-left'?0:1;
     s.shuffleNext='lead';
   }
   const distanceStep=travelled+(travelled<.04?turning*8.5:0);
   s.accumulated=Math.min(interval*1.35,s.accumulated+distanceStep);
+  if(travelled===0&&turning<.002)s.accumulated=Math.max(0,s.accumulated-dt*interval*2);
   // Advance each physical contact phase exactly once on the fixed timeline.
   for(const foot of s.feet)advanceHybridContact(foot,input.time);
   const centerHip=(footIndex:number,at:Pt)=>lateral(at,facing,
@@ -81,13 +84,23 @@ export function advanceDistanceGait(s:DistanceGaitState,input:FootstepInput):
   const request=decideHybridStep(s,input,travelled,turning);
   if(request){
     s.accumulated=Math.max(0,s.accumulated-request.threshold);
-    const index=request.index;
-    const foot=s.feet[index];
-    const landing=hybridLanding(input,index,s.feet[1-index],foot,s.mode);
+    let index=request.index;
+    let foot=s.feet[index];
+    const mode=request.reason==='turn'?'pivot':s.mode;
+    let landing=hybridLanding(input,index,s.feet[1-index],foot,mode);
+    // An obstructed corrective step must not starve the opposite boot.
+    // A committed airborne step is still never cancelled or rescheduled.
+    if(!landing.valid&&request.reason==='turn'){
+      const alternate=(1-index) as 0|1;
+      const other=hybridLanding(input,alternate,foot,s.feet[alternate],mode);
+      if(other.valid&&(distance(other.position,s.feet[alternate].plantedAt)>.5||
+        Math.abs(plannedBootYaw(s.feet[alternate].worldYaw,input.rootYaw)-s.feet[alternate].worldYaw)>.05)){
+        index=alternate;foot=s.feet[index];landing=other;
+      }
+    }
     if(!landing.valid){
-      // Keep the supporting foot; request motor slowdown on future
-      // integration instead of inventing a foothold through furniture.
-      s.starvations++;s.accumulated=Math.min(interval,s.accumulated+interval);
+      // Keep the supporting foot and retry on the next fixed tick.
+      s.starvations++;s.accumulated=Math.min(interval,s.accumulated+request.threshold);
     }else{
     const target=landing.position;
     foot.swingFrom=clone(foot.plantedAt);foot.swingTo=clone(target);
@@ -107,8 +120,7 @@ export function advanceDistanceGait(s:DistanceGaitState,input:FootstepInput):
       s.reachViolations++;
     return hybridFootTarget(f,input);
   }) as [FootTarget,FootTarget];
-  // The model can request a motor slowdown when it cannot plant, but this
-  // lab prototype deliberately does not alter the authoritative motor.
+  // Foot contact planning never alters the authoritative motor.
   s.lastPosition=clone(input.position);s.lastTime=input.time;
   s.lastFacing=facing;s.lastYaw=input.rootYaw;
   // A2.3: stationary turns cannot swivel the hips through two unmoving

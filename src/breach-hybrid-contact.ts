@@ -10,15 +10,22 @@ const ease=(x:number)=>{const t=clamp(x);return t*t*(3-2*t)};
 export function hybridPhaseDurations(input:FootstepInput){
  const run=input.gait==='run',pie=input.gait==='pie',
    squeeze=input.gait==='squeeze',crouch=input.posture==='crouch',
-   side=Math.abs(
-     Math.sin(input.travelYaw-(input.facingYaw??-input.rootYaw)))>.6;
+   offset=input.travelYaw-(input.facingYaw??-input.rootYaw),
+   side=Math.abs(Math.sin(offset))>.6,reverse=Math.cos(offset)<-.55;
+ const speed=Math.max(0,input.speed);
+ // Longer transfers at low speed; shorten only when actual displacement
+ // would otherwise pull the supporting leg out of reach.
+ const swing=run?.118:pie?.235:squeeze?.21:crouch?.215:side?.17:reverse?.185:.19;
+ const fast=run||pie||squeeze?0:Math.min(.035,Math.max(0,speed-34)*.001);
  return {unload:run?.028:pie?.07:.044,
-   swing:run?.118:pie?.235:squeeze?.21:crouch?.215:side?.17:.18,
-   landing:run?.04:pie?.07:.055,
-   recovery:run?.04:pie?.09:.07};
+   swing:swing-fast,
+   landing:run?.04:pie?.07:.060,
+   recovery:run?.04:pie?.09:.075};
 }
 export function hybridSwingLift(input:FootstepInput):number{
- return (input.gait==='run'?3.6:input.gait==='pie'||input.gait==='squeeze'?1.8:3)*(input.posture==='crouch'?.64:1);
+ const speed=Math.max(0,input.speed);
+ const ordinary=1.65+1.05*clamp(speed/53);
+ return (input.gait==='run'?3.25:input.gait==='pie'||input.gait==='squeeze'?1.65:ordinary)*(input.posture==='crouch'?.64:1)*(input.injury>=2?.80:1);
 }
 export function beginHybridContact(f:FootstepState,input:FootstepInput){
  const d=hybridPhaseDurations(input);

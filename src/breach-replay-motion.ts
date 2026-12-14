@@ -225,11 +225,9 @@ export class ReplayMotionRecorder{
       // Track the true motor direction, not the displacement between
       // unrelated rendered frames (often identical in the 20Hz film).
       const moving=actor.velocity/72;
-      const offset=track.travelYaw-actor.heading;
-      const side=Math.abs(Math.sin(offset))>.52;
-      const reverse=Math.cos(offset)<-.4;
-      const rootYaw=-(moving>.22&&!side&&!reverse?
-        track.travelYaw:actor.heading);
+      // Use the authoritative body heading for boot and pelvis targets;
+      // travel direction is already provided independently to the planner.
+      const rootYaw=-actor.heading;
       const actuallyMoving=track.last.t<time?
         distance/Math.max(1e-3,time-track.last.t):0;
       const input:FootstepInput={time,position,rootYaw,

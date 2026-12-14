@@ -37,13 +37,13 @@ export function samplePelvisCadence(feet:readonly [FootTarget,FootTarget]):Carry
  return sampleCarryCadence(feet,22,0);
 }
 export function naturalPelvisSide(c:CarryCadence,gait:'walk'|'run'|'pie'|'squeeze'|undefined,posture:'stand'|'crouch',injury:number):number{
- const amplitude=gait==='run'?.30:gait==='pie'||gait==='squeeze'?.14:.25;
+ const amplitude=gait==='run'?.30:gait==='pie'||gait==='squeeze'?.16:.29;
  return Math.max(-1,Math.min(1,c.transfer))*amplitude*(posture==='crouch'?.6:1)*(injury>=2?.65:1);
 }
 /** Exponential approach is applied only to the scalar hip request before
  * reach and leg IK. Deterministic replay samples the contact curve directly. */
 export function approachPelvisSide(previous:number,target:number,dt:number):number{
- return mix(previous,target,1-Math.exp(-Math.max(0,dt)/.075));
+ return mix(previous,target,1-Math.exp(-Math.max(0,dt)/.10));
 }
 export function naturalCarryTorso(m:BodyMotion,speed:number,direction:number,crouch:boolean,weight:number,c:CarryCadence,run:boolean){
  const t=unit(weight),s=unit(speed/72),scale=crouch?.55:1;
@@ -52,13 +52,13 @@ export function naturalCarryTorso(m:BodyMotion,speed:number,direction:number,cro
  // Restore visible counter-rotation and rise, but distribute them across
  // the whole step rather than independently peaking in each short phase.
  const amplitude=run?1.25:1;
- const roll=c.transfer*.060*scale*amplitude;
- const yaw=-c.transfer*.095*scale*amplitude;
+ const roll=c.transfer*.048*scale*amplitude;
+ const yaw=-c.transfer*.075*scale*amplitude;
  const forward=f-c.rise*.032*scale*amplitude;
  return {forward:mix(m.torsoForward,forward,t),
   side:mix(m.torsoSide,side+roll,t),
   yaw:mix(m.torsoYaw,yaw,t),
-  pelvisY:m.pelvisY*mix(.5,.28,t),
+  pelvisY:m.pelvisY*mix(.5,.40,t),
   pelvisSide:m.pelvisSide*mix(.75,.62,t),
   chestLift:mix(m.chestLift*1.4,c.rise*.85*amplitude*scale,t)};
 }
