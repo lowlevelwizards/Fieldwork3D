@@ -74,7 +74,7 @@ export function selectGuidedOpeningStep(a:TeamActor,s:Session,
  const futureLeaf=doorLeafSegment({...door,openFraction:fraction});
  const currentLeaf=doorLeafSegment(door);
  const dx=goal.x-a.p.x,dy=goal.y-a.p.y;
- const aim=Math.atan2(dy,dx);
+ const aim=Math.hypot(dx,dy)>1?Math.atan2(dy,dx):a.heading;
  const grip=a.doorHandContact;
  const holding=grip?.releasedAt===null&&grip.doorId===door.id;
  const reachPoint=holding?{
@@ -110,7 +110,7 @@ export function selectGuidedOpeningStep(a:TeamActor,s:Session,
    const near=Math.hypot(target.x-currentLeaf.a.x,target.y-currentLeaf.a.y);
    // When the opener is in the swing, retreat along the approach axis
    // before considering a forward squeeze past the moving leaf.
-   const retreatPenalty=Math.cos(angle)>-.35?30:0;
+   const retreatPenalty=Math.cos(angle)>-.35?1000:0;
    const score=(after-before)*.5+length*.10+retreatPenalty+Math.abs(Math.PI-Math.abs(angle))*2+near*.0001;
    if(score<bestScore){best=target;bestScore=score;}
   }
