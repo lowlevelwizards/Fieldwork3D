@@ -23,7 +23,7 @@ test('flashlight draw and stow preserve the current pose on reversal',()=>{
  assert.equal(handheldLightPhase(undefined,true,3),1);
 });
 
-import {operatorLightEmitting} from '../src/equipment-weapon-light-operations.ts';
+import {operatorLightEmitting,synchronizeHandheldLightGesture} from '../src/equipment-weapon-light-operations.ts';
 test('portable flashlight illuminates only after draw completes',()=>{
  const actor={health:100,weaponLightOn:true,equipment:{slots:{primary:'primary-none',utility:'utility-light'}},handheldLightTransition:requestHandheldLightTransition(undefined,true,0)};
  assert.equal(operatorLightEmitting(actor,0),false);
@@ -31,4 +31,16 @@ test('portable flashlight illuminates only after draw completes',()=>{
  assert.equal(operatorLightEmitting(actor,HANDHELD_LIGHT_SECONDS+.01),true);
  actor.weaponLightOn=false;
  assert.equal(operatorLightEmitting(actor,HANDHELD_LIGHT_SECONDS+.02),false);
+});
+
+test('automatic flashlight return after occupied hands repeats the draw gate',()=>{
+ const actor={health:100,weaponLightOn:true,equipment:{slots:{primary:'primary-none',utility:'utility-light'}},handheldLightTransition:requestHandheldLightTransition(undefined,true,0)};
+ assert.equal(operatorLightEmitting(actor,1),true);
+ actor.reload=1;
+ assert.equal(synchronizeHandheldLightGesture(actor,1),true);
+ assert.equal(operatorLightEmitting(actor,1),false);
+ actor.reload=0;
+ assert.equal(synchronizeHandheldLightGesture(actor,2),true);
+ assert.equal(operatorLightEmitting(actor,2),false);
+ assert.equal(operatorLightEmitting(actor,3),true);
 });
