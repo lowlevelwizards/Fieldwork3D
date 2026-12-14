@@ -216,7 +216,7 @@ export type TeamActor=Operator & {
   secondaryFirearmId?:string|null;
   groundedPrimaryId?:number|null;
   retentionHolstering?:boolean;
-  primaryPlacement?:{order:number;kind:'place'|'placed'|'retrieve';elapsed:number};
+  primaryPlacement?:import('./breach-ground-action-pose.ts').GroundPrimaryAction;
   medical:MedicalCondition;medicalSupplies:FieldMedicalSupplies;
   /** D15.7: real downing / irreversible fatality evidence. */
   downedAt?:number|null;deathAt?:number|null;
