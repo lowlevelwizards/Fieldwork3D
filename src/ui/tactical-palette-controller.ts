@@ -18,6 +18,7 @@ import {brokenDoorKnown,knownEntryDoor} from '../breach-intel.ts';
 const paletteDistance=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
 import {canRelocateCover} from '../breach-movable-cover.ts';
 import {nearestBashableWindow} from '../breach-window-bash.ts';
+import {siteFixtureSwitchPowered} from '../equipment-site-power.ts';
 import {currentControlState,plannedPowerControlState,powerControlLabel} from '../equipment-site-power-controls.ts';
 import {visibleTacticalPerson} from './tactical-person-status.ts';
 import {interactionTargets,type InteractionTarget} from './interaction-targets.ts';
@@ -219,7 +220,7 @@ export function createTacticalPaletteController(config:{
     if(!personActions.length&&!personFocusId){personExpanded=false;treatmentExpanded=false;}
     if(personExclusive)moreExpanded=false;
     const routine:ContextAction[]=personExclusive||selectedWatch||objectScoped||door?[]:(['ctxLook','ctxWatch','ctxWait'] as const).filter(id=>!actions.some(a=>a.id===id)).map(id=>({id,label:id.slice(3).toUpperCase(),group:'primary',title:'Operator orientation or wait order'}));
-    const partition=partitionContextActions(nonPersonActions,cssW<=360?4:cssW<700?(personActions.length?4:5):(personActions.length?5:6));
+    const partition=powerDevice?{primary:nonPersonActions,more:[]}:partitionContextActions(nonPersonActions,cssW<=360?4:cssW<700?(personActions.length?4:5):(personActions.length?5:6));
     const paletteChoices=[...partition.primary,...partition.more,...(personExclusive?personActions:[]),...patientActions,...routine];
     if(personFocusId&&!personActions.length||objectScoped&&!actions.length)paletteChoices.push({id:'ctxPersonUnavailable',label:'NO ACTION IN REACH',group:'primary',disabled:true,title:'Move closer or choose a different operator'});
     const routineIds=new Set(routine.map(a=>a.id));
@@ -337,6 +338,18 @@ export function createTacticalPaletteController(config:{
         if(choice.pressed===undefined)button.removeAttribute('aria-pressed');
         else button.setAttribute('aria-pressed',String(choice.pressed));
         button.classList.toggle('danger',choice.group==='destructive');
+        let powerToggle=button.querySelector<HTMLElement>('.electrical-toggle');
+        if(choice.id.startsWith('ctxPower:')){
+          if(!powerToggle){
+            powerToggle=document.createElement('span');
+            powerToggle.className='electrical-toggle';
+            powerToggle.setAttribute('aria-hidden','true');
+            Object.assign(powerToggle.style,{display:'inline-block',padding:'3px 6px',border:'1px solid currentColor',borderRadius:'4px',marginLeft:'6px',whiteSpace:'nowrap'});
+            button.append(powerToggle);
+          }
+          powerToggle.textContent=choice.pressed?'● ON':'○ OFF';
+          powerToggle.style.color=choice.pressed?'#b6d9a1':'#a3a8af';
+        }else powerToggle?.remove();
         const destination=choice.id.startsWith('ctxTreat:')&&!personFocusId?buckets.medical:
           personIds.has(choice.id)?buckets.person:routineIds.has(choice.id)?buckets.routine:overflowIds.has(choice.id)?buckets.more:buckets.primary;
         destination.append(button);
@@ -507,8 +520,10 @@ export function createTacticalPaletteController(config:{
     for(const control of (powerDevice?availablePower:availablePower.slice(0,4))){
       const on=state.site.electricalLayout?plannedPowerControlState(state.site,power,control,a.plan,node?.id):currentControlState(control,power.circuits,power.switches);
       const name=powerControlLabel(state.site,control);
+      const liveOn=currentControlState(control,power.circuits,power.switches);
+      const noPower=control.kind==='switch'&&!siteFixtureSwitchPowered(state.site,power,control.fixtureId!);
       powerActions.push({id:'ctxPower:'+(on?'off:':'on:')+control.id,
-        label:(state.site.electricalLayout?(on?'OFF · ':'ON · '):(on?'CUT ':'RESTORE '))+name,group:'primary',
+        label:name+' · '+(noPower?'NO POWER':on?'ON':'OFF')+(liveOn!==on?' (QUEUED)':''),group:'primary',pressed:on,
         title:'Queue a timed physical '+(on?'OFF':'ON')+
           ' action at this '+(control.kind==='switch'?'wall switch':'breaker panel')});
       // A focused panel can expose all its circuits through the existing More surface.
