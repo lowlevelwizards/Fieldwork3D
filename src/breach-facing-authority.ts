@@ -21,10 +21,10 @@ export function claimFacing(a:TeamActor,owner:FacingOwner,goal:number,dt:number)
  if(!f?.active)return dt;
  // A direct, oriented collision or traversal correction already owns this tick.
  if(f.spent||Math.abs(angleDifference(f.start,a.heading))>1e-6)return 0;
- if(owner==='combat'&&(a.squeeze||a.traversal||a.traversalPending||a.transportContact||a.treatmentActive))return 0;
+ if(owner==='combat'&&(a.squeeze||a.traversal||a.traversalPending||a.transportContact||a.treatmentActive||a.carryingId&&!a.transportArmed))return 0;
  // An already-aligned attention or travel request does not consume time,
  // but an aligned physical/danger commitment must not be redirected by fire.
- if(f.owner==='physical'||f.owner==='danger')return 0;
+ if(f.owner==='physical'||f.owner==='danger'||f.owner==='attention'&&owner==='travel')return 0;
  f.owner=owner;
  if(Math.abs(angleDifference(a.heading,goal))>1e-6)f.spent=true;
  return Math.min(dt,f.dt);
