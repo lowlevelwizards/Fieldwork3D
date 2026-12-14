@@ -400,7 +400,8 @@ export type TeamActor=Operator & {
   lastFireRepositionAt:number;lastMissionEvadeAt:number;
   lastEnemyDoorCloseAt:number;
 };
-export type NoiseEvent={id?:number;p:Pt;radius:number;time:number;kind:string};
+export type NoiseEvent={id?:number;p:Pt;radius:number;time:number;kind:string;
+  visual?:import('./breach-acoustic-visual.ts').AcousticVisualSource};
 export type MaterialImpactCue={id:number;p:Pt;height:number;surface:'wood'|'stone'|'metal'|'glass'|'dust';fixture?:string}&import('./breach-impact-surface.ts').ImpactNormal;
 export type ShotEvent={
   id:number;shooterId:string;targetId:string|null;
@@ -2010,7 +2011,20 @@ export function notify(s:Session,event:string){
   s.events.push(event);if(s.events.length>12)s.events.shift();
 }
 function hear(s:Session,p:Pt,radius:number,kind:string){
-  s.noise.push({id:s.nextNoiseId++,p:clone(p),radius,time:s.seconds,kind});
+  // The motor, firing and warning paths pass the actual actor position.
+  // Reference identity is intentional: a nearby unrelated actor cannot
+  // lend its disclosure to a noise originating from environmental geometry.
+  const source=s.operators.find(a=>a.p===p);
+  const actorNoise=kind==='footstep'||kind==='warning'||kind==='gunshot';
+  const disclosed=source?
+    source.side==='blue'||team(s).some(observer=>inSight(observer,source,s)):
+    !actorNoise&&team(s).some(observer=>observerPointVisible(s,observer,p));
+  const visual=disclosed?{
+    friendly:source?.side==='blue',
+    ...(source&&kind==='warning'?{heading:source.heading}:{}),
+    ...(source&&kind==='footstep'?{movement:source.posture==='crouch'?'crouch' as const:source.pace}:{}),
+  }:undefined;
+  s.noise.push({id:s.nextNoiseId++,p:clone(p),radius,time:s.seconds,kind,...(visual?{visual}:{})});
   if(s.noise.length>22)s.noise.shift();
 }
 /** Far-ground sight history remains observer-owned and session-bounded. */
