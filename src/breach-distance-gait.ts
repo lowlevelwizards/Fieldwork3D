@@ -62,7 +62,7 @@ export function advanceDistanceGait(s:DistanceGaitState,input:FootstepInput):
   }
   const dt=clamp(input.time-s.lastTime,0,.08);
   const displacement=distance(input.position,s.lastPosition);
-  const travelled=displacement>.015?displacement:0;
+  const travelled=dt>0&&displacement>.015?displacement:0;
   const turning=Math.abs(Math.atan2(
     Math.sin(facing-s.lastFacing),Math.cos(facing-s.lastFacing)));
   const interval=hybridStepThreshold(input);
