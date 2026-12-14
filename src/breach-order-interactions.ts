@@ -428,7 +428,9 @@ export function createInteractionOrderHandler(port:OrderExecutionPort){
       }
       if((retrievingOwnPrimary||equipping)&&
          (a.secondarySwitch?.fraction??0)>0&&!prepareHandsFree(a,dt,s))return true;
-      if(!continueContact(s,a,dt,.75))return true;
+      const contactComplete=continueContact(s,a,dt,retrievingOwnPrimary?.85:.75);
+      if(retrievingOwnPrimary)a.primaryPlacement={order:n.id,kind:'retrieve',elapsed:a.actionTimer,point:{...weapon.p},heading:weapon.heading};
+      if(!contactComplete)return true;
       if(equipping){
         if(!equipDroppedPrimary(s,a,weapon)){failCurrentOrder(s,a,n,'WEAPON PICKUP UNAVAILABLE');return true;}
         const message=a.name+' PICKED UP WEAPON';
