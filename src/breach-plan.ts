@@ -105,8 +105,7 @@ export function clearsWatch(node:Pick<PlanNode,'kind'|'paceState'|'moveMode'>,cu
 /** Whether a node suspends normal attention during physical execution. */
 export function interruptsWatch(node:Pick<PlanNode,'kind'|'paceState'|'moveMode'>,
  currentPace:'walk'|'run'):boolean{
- return currentPace==='run'||node.paceState==='run'||
-   node.moveMode==='sprint'||
+ return clearsWatch(node,currentPace)||
    ['door','tool','interact','flash','reload','treat','recover-medical',
     'evacuate','switch-weapon'].includes(node.kind);
 }
