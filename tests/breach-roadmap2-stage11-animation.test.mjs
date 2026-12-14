@@ -37,7 +37,7 @@ test('one public pose API; type contract and rig construction do not own solving
 test('frame stages execute once in canonical order, leg IK cannot schedule contacts',()=>{
  const controller=src('breach-operator-animation-controller.ts');
  const stages=['beginOperatorAnimationFrame(r,p,dt)',
-   'updateOperatorAppearance(r,',
+   'updateOperatorAppearance(r,p)',
    'sampleOperatorFootContacts(r,p,physicalSpeed,moving,travelYaw)',
    'applyOperatorLegIK(workingRig,p,scratch,targets,kick,headingYaw,smooth,',
    'finishOperatorPoseFrame(r,p,'];
