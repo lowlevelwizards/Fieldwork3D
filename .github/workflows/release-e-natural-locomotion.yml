@@ -27,4 +27,4 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npm run build
       - name: Directional gait, contacts and replay
-        run: node --experimental-strip-types --test tests/release-e-natural-locomotion.test.mjs tests/breach-distance-gait.test.mjs tests/breach-distance-modes.test.mjs tests/breach-hybrid-*.test.mjs tests/breach-motion-*.test.mjs tests/replay-r3-movement-history.test.mjs tests/animation-ha17-continuity.test.mjs tests/animation-a3-8-turn-episodes.test.mjs tests/release-d-facing-authority.test.mjs
+        run: node --experimental-strip-types --test tests/release-e-natural-locomotion.test.mjs tests/breach-distance-gait.test.mjs tests/breach-distance-modes.test.mjs tests/breach-hybrid-*.test.mjs tests/breach-motion-*.test.mjs tests/replay-r3-movement-history.test.mjs tests/animation-ha17-continuity.test.mjs tests/animation-ha21-pelvis.test.mjs tests/animation-a3-8-turn-episodes.test.mjs tests/release-d-facing-authority.test.mjs
