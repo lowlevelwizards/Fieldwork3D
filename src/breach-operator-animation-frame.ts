@@ -12,6 +12,7 @@ import {createOperatorPoseScratch,type OperatorPoseScratch}
 const scratchByRig=new WeakMap<OperatorRig,OperatorPoseScratch>();
 const turnByRig=new WeakMap<OperatorRig,{chest:number;head:number}>();
 const pelvisSideByRig=new WeakMap<OperatorRig,number>();
+const restByRig=new WeakMap<OperatorRig,number>();
 const clamp=(x:number,a:number,b:number)=>Math.max(a,Math.min(b,x));
 const diff=(a:number,b:number)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 const approach=(v:number,target:number,rate:number,dt:number)=>
@@ -39,6 +40,7 @@ export function releaseOperatorAnimationFrame(r:OperatorRig):void{
  scratchByRig.delete(r);
  turnByRig.delete(r);
  pelvisSideByRig.delete(r);
+ restByRig.delete(r);
 }
 /** Restores handoff visibility for replay seeks and gathers reusable scratch. */
 export function beginOperatorAnimationFrame(
@@ -82,4 +84,15 @@ export function sampleOperatorPelvisSide(r:OperatorRig,p:OperatorPose,target:num
  const previous=pelvisSideByRig.get(r);
  const result=previous===undefined||discontinuity||!r.lastPose?target:approachPelvisSide(previous,target,dt);
  pelvisSideByRig.set(r,result);return result;
+}
+
+/** Blend stance before solving the legs; do not interpolate finished limbs.
+ * Deterministic samples and seeks use the supplied pose exactly. */
+export function sampleOperatorLowRest(r:OperatorRig,p:OperatorPose,target:number,dt:number):number{
+ const previous=restByRig.get(r);
+ const reset=p.deterministic||!r.lastPose||dt<0||p.seconds<r.lastTime-.03||p.seconds-r.lastTime>1.2;
+ const immediate=p.down||p.surrender||p.aiming||p.firing||p.reload>0||p.velocity>6;
+ const weight=reset||immediate||previous===undefined?target:previous+clamp(target-previous,-Math.max(0,dt)*4,Math.max(0,dt)*3);
+ if(weight===0&&target===0)restByRig.delete(r);else restByRig.set(r,weight);
+ return weight;
 }

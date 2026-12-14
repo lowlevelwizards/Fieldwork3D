@@ -106,7 +106,11 @@ export function careerStandingDelta(conduct:ConductReceipt|null){
  return conduct.requestedDelta>0?Math.ceil(conduct.requestedDelta/2):conduct.requestedDelta;
 }
 export function advanceAuthorizations(a:AuthorizationState,conduct:ConductReceipt|null,department:{standing:number},calendarPenalty=0){
- const change=conduct?conduct.seriousHarm?-12:Math.round((conduct.score-55)/4)+(conduct.score>=85?2:conduct.score>=70?1:0)-Math.min(2,Math.max(0,Math.ceil(calendarPenalty/2))):0;
+ const resolutionScore=conduct?.factors.find(f=>f.id==='resolution')?.score;
+ // Preserve clean early milestones, while making repeated incomplete or
+ // weaker responses matter. Receipt arithmetic and old grants stay intact.
+ const merit=conduct?conduct.score>=97?12:conduct.score>=55?Math.round((conduct.score-55)*.23):Math.round((conduct.score-55)/4):0;
+ const change=conduct?conduct.seriousHarm?-12:resolutionScore!=null&&resolutionScore<=25?Math.min(-2,merit):merit-Math.min(2,Math.max(0,Math.ceil(calendarPenalty/2))):0;
  const boundedChange=Math.max(-12,Math.min(12,change));
  let credit=Math.min(40,Math.max(0,a.credit+boundedChange));
  const newIds:string[]=[];

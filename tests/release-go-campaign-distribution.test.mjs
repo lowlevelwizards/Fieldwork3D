@@ -38,7 +38,8 @@ test('60-response conduct profiles yield distinct advancement and real receipt i
  console.log('G-O campaign model '+JSON.stringify({clean,mixed,struggling}));
  assert.equal(clean.earned,35);assert.ok(clean.earnedAt.shotgun<=4);assert.ok(clean.longest<=2);
  assert.ok(mixed.earnedAt.shotgun>=clean.earnedAt.shotgun);
- assert.ok(mixed.earnedAt.night>=clean.earnedAt.night||mixed.earnedAt.night===undefined);
+ assert.ok(mixed.earnedAt.night>clean.earnedAt.night||mixed.earnedAt.night===undefined);
+ assert.ok((mixed.earnedAt['ir-laser']??61)>clean.earnedAt['ir-laser']);
  assert.ok(struggling.earned<mixed.earned);
  assert.ok(Object.keys(mixed.grades).length>=2);assert.ok(Object.keys(struggling.grades).length>=2);
 });

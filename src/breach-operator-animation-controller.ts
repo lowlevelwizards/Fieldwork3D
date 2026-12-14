@@ -9,7 +9,7 @@ import {flashCanisterSocket,wedgeSocket,flexCuffSocket}
  from './equipment-field-visuals.ts';
 import {presentFlashHandoff,presentWedgeHandoff,presentFlexCuffHandoff,presentChargeUtilityHandoff}
  from './breach-operator-field-handoff.ts';
-import {beginOperatorAnimationFrame,sampleOperatorTurnAngles,sampleOperatorPelvisSide} from './breach-operator-animation-frame.ts';
+import {beginOperatorAnimationFrame,sampleOperatorTurnAngles,sampleOperatorPelvisSide,sampleOperatorLowRest} from './breach-operator-animation-frame.ts';
 import {beginOperatorFramePose,workingOperatorRig,finishOperatorFramePose}
  from './breach-operator-frame-output.ts';
 import {updateOperatorAppearance} from './breach-operator-appearance.ts';
@@ -129,7 +129,8 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const groundWeight=p.down||p.surrender?0:groundActionWeight(p.primaryPlacement);
   // A low rest is a grounded squat, not fabricated chair contact. It is
   // excluded immediately by active movement or an exclusive action.
-  const lowRest=p.precontact==='low-rest'&&!p.down&&!p.surrender&&!p.aiming&&!p.firing&&!p.reload&&!p.physicalContact&&!p.treatmentActive&&p.velocity<2?1:0;
+  const restTarget=p.precontact==='low-rest'&&!p.down&&!p.surrender&&!p.aiming&&!p.firing&&!p.reload&&!p.physicalContact&&!p.treatmentActive&&p.velocity<2?1:0;
+  const lowRest=sampleOperatorLowRest(r,p,restTarget,dt);
   if(lowRest)p={...p,interactionCrouch:Math.max(p.interactionCrouch??0,lowRest)};
   if(groundWeight>0)p={...p,interactionCrouch:Math.max(p.interactionCrouch??0,groundWeight)};
   const shield=p.shieldState===undefined?initialShieldState(p.equipment?.shield):p.shieldState??undefined;
