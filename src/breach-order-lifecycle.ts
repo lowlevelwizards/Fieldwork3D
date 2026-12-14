@@ -13,11 +13,10 @@ import {pointToSegment,doorLeafSegment} from './breach-core.ts';
 import {assessPivotFootClearance,selectPivotEpisode,committedPivotDelta}
  from './breach-pivot-episode.ts';
 import {pathFor} from './breach-plan-authoring.ts';
-import {claimFacing,type FacingOwner} from './breach-facing-authority.ts';
+import {claimFacing,commitFacingDelta,type FacingOwner} from './breach-facing-authority.ts';
 import type {Door,Pt} from './breach-core.ts';
 const d=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
 const angle=(a:Pt,b:Pt)=>targetAngle(a,b);
-const clamp=(x:number,a:number,b:number)=>Math.max(a,Math.min(b,x));
 export function rotate(a:TeamActor,goal:number,dt:number,s?:Session,owner:FacingOwner='physical'){
   const delta=angleDifference(a.heading,goal);
   if(!Number.isFinite(delta))return false;
@@ -43,8 +42,7 @@ export function rotate(a:TeamActor,goal:number,dt:number,s?:Session,owner:Facing
     clearance,a.pivotEpisode??null);
   const chosen=committedPivotDelta(a.heading,goal,a.pivotEpisode);
   const speed=owner==='danger'?7.5:owner==='attention'?6:owner==='travel'?5.2:6;
-  const turn=clamp(chosen,-dt*speed,dt*speed);
-  a.heading+=turn;a.turning=Math.abs(chosen);
+  commitFacingDelta(a,chosen,dt,speed);
   if(Math.abs(angleDifference(a.heading,goal))<.075)
     a.pivotEpisode=null;
   return Math.abs(angleDifference(a.heading,goal))<.075;
@@ -65,7 +63,7 @@ export function authoredAttentionHeading(s:Session,a:TeamActor,observedDanger=fa
  if(a.side!=='blue'||a.pace==='run'||a.haltOnContact||a.squeeze||a.traversal||a.traversalPending||a.transportContact||a.carryingId&&!a.transportArmed||
     observedDanger||a.suppression>=.10||s.seconds-a.lastHitAt<=3)return null;
  const n=a.plan[0];
- if(s.manualCloseout&&n?.kind==='look'&&n.aimLabel==='look'&&n.facing!==undefined&&d(a.p,n.p)<5)return n.facing;
+ if(n?.kind==='look'&&n.aimLabel==='look'&&n.facing!==undefined&&d(a.p,n.p)<5)return n.facing;
  if(n?.kind==='look'&&n.aimMode==='track'&&n.aimPoint&&d(a.p,n.p)<5)return angle(a.p,n.aimPoint);
  if(a.aimInstruction?.source==='stack'||!a.aimInstruction||!s.manualCloseout&&a.aimInstruction.mode!=='track')return null;
  if(n&&interruptsWatch(n,a.pace))return null;
