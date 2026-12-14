@@ -55,3 +55,16 @@ export function prepareHandsFree(a:TeamActor,dt:number,s?:Session):boolean{
  }
  return retentionTransitionSettled(a.retentionTransition);
 }
+
+/** Armed drag reserves one hand for the existing sidearm state machine. */
+export function prepareArmedTransport(a:TeamActor,dt:number,s:Session):boolean{
+ if(!a.equipment?.secondary?.weapon||a.secondaryReload||a.reload>0)return false;
+ const primary=hasIssuedPrimary(a.equipment);
+ if(primary&&readSlingKind(a.weaponConfiguration?.slots.sling)==='none'&&!prepareGroundedPrimary(s,a,dt))return false;
+ const sw=a.secondarySwitch??initialSecondarySwitch(primary,true);
+ const requested=requestSecondarySwitch(sw,'secondary',a.equipment.secondary,true,primary);
+ if(!requested.accepted)return false;
+ a.secondarySwitch=advanceSecondarySwitch(requested.state,dt,a.equipment.secondary,true,primary);
+ a.velocity=0;a.aim=0;
+ return a.secondarySwitch.active==='secondary'&&a.secondarySwitch.fraction>=1;
+}
