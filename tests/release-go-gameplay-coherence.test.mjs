@@ -158,3 +158,15 @@ test('low rest is visibly lowered with finite real rig output and no invented ch
   assert.equal(armedPrecontactStyle({side:'red',activity:'idle',alert:'idle',velocity:0,aim:0,health:4,appearanceSeed:3,restEligible:true}),'low-rest');
  }finally{rig.dispose();}
 });
+
+test('seated Lab pose uses an explicit chair height and fixed feet, stands up before the track ends',()=>{
+ const rig=createOperatorRig('go-seat','red',true),film=new NpcLabFootFilm('host-seated');
+ try{
+  const sample=t=>{const pose=sampleNpcHostile('host-seated',t).pose;poseOperator(rig,{...pose,replayFeet:film.sample(t)},0);return {x:rig.hip.position.x,y:rig.hip.position.y,quality:captureAnimationQuality(rig,t)};};
+  const standing=sample(0),seated=sample(2),rising=sample(3.15),end=sample(4);
+  assert.ok(seated.y<standing.y-4);assert.ok(seated.x< -7);
+  assert.ok(rising.y>seated.y);assert.ok(end.y>seated.y+4);
+  assert.equal(seated.quality.invalidSlots,0);assert.ok(Number.isFinite(seated.quality.ankleGap));
+  for(const id of ['leg-0-shoe','leg-1-shoe'])assert.ok(standing.quality.slots[id].every((v,i)=>Math.abs(v-seated.quality.slots[id][i])<1e-5));
+ }finally{rig.dispose();}
+});

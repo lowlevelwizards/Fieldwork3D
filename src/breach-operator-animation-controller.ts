@@ -754,7 +754,17 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     frame.chest.rotation.z-=.13*physicalContact.weight;
     attachChestAtWaist(frame.hip,frame.chest);
   }
-  const legPose=applyOperatorLegIK(workingRig,p,scratch,targets,kick,headingYaw,smooth,authoredLocomotion,traumaLegs,!!workbenchSample);
+  const seat=p.labSeat&&!p.down&&!p.surrender&&!p.firing&&!p.aiming&&physicalSpeed<2?p.labSeat:undefined;
+  const seatWeight=seat?smooth(clamp(seat.weight,0,1)):0;
+  if(seat&&seatWeight>0){
+    // Actual seat surface at 12 units; hip joint 2.4 above the cushion.
+    // Both feet remain fixed while the same leg IK solves to the new hip.
+    frame.hip.position.x+=(-clamp(seat.backward,0,10)-frame.hip.position.x)*seatWeight;
+    frame.hip.position.y+=(clamp(seat.height+2.4,10,16)-frame.hip.position.y)*seatWeight;
+    frame.chest.rotation.z-=.10*seatWeight;
+    attachChestAtWaist(frame.hip,frame.chest);
+  }
+  const legPose=applyOperatorLegIK(workingRig,p,scratch,targets,kick,headingYaw,smooth,authoredLocomotion,traumaLegs,!!workbenchSample||seatWeight>0);
   // B3: all eight lower-body transforms are now computed off-scene.
   // Only the final B2 publication may write those visible leg nodes.
   stageDirectOperatorPoseOutput(r,p,'lower-body',legPose);

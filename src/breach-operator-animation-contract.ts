@@ -85,6 +85,8 @@ export type OperatorPose={
   idleLifeSeconds?:number;
   /** Render-only, static armed pre-contact nuance. Never changes handling. */
   precontact?:PrecontactStyle;
+  /** Lab only: measured physical seat, with a continuous pre-IK stand-up. */
+  labSeat?:{height:number;backward:number;weight:number};
   /** QA only: sample actual committed wrist-to-resolved socket gaps. */
   poseContactAudit?:boolean;
   /** Render-only reconstructed feet and pose: no accumulated render state. */
