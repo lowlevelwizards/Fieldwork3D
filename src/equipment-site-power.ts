@@ -82,9 +82,16 @@ export function setSiteCircuitPower(s:Session,
  s.illuminationRevision=(s.illuminationRevision??0)+1;
  return true;
 }
+/** A wall switch cannot operate a room circuit without incoming power.
+ * Grouped fixtures share the same wall-switch identity. Emergency-only
+ * and public lamps do not provide power to that switch. */
+export function siteFixtureSwitchPowered(site:Site,state:SitePowerState,id:string):boolean{
+ return siteLightingTopology(site).some(f=>!f.emergencyOnly&&f.kind!=='street'&&
+  (f.id===id||f.switchId===id)&&!!state.circuits[f.mainCircuit]);
+}
 export function setSiteFixtureSwitch(s:Session,id:string,on:boolean):boolean{
  if(!s.site||!s.sitePower||s.sitePower.mode!==s.lightingMode||
-  !Object.hasOwn(s.sitePower.switches,id)||typeof on!=='boolean'||
+  !Object.hasOwn(s.sitePower.switches,id)||!siteFixtureSwitchPowered(s.site,s.sitePower,id)||typeof on!=='boolean'||
   s.sitePower.switches[id]===on)return false;
  s.sitePower={...s.sitePower,revision:s.sitePower.revision+1,
   switches:{...s.sitePower.switches,[id]:on}};
