@@ -4,7 +4,7 @@
  */
 import type {EncounterActivity} from './worldgen/encounter-types.ts';
 /** Render-only nuance for armed actors; no new behavior or weapon state. */
-export type PrecontactStyle='watch'|'observe'|'relaxed';
+export type PrecontactStyle='watch'|'observe'|'relaxed'|'resting'|'uneasy';
 export type IdleLifeState={
  speed:number;aiming?:boolean;firing?:boolean;reloading?:boolean;
  down?:boolean;surrender?:boolean;interacting?:boolean;
@@ -25,7 +25,7 @@ export function armedPrecontactStyle(input:{
     input.aim>.16||input.reloading||input.interacting)return undefined;
  if(input.activity==='watching'||input.activity==='patrolling')return 'watch';
  if(input.activity==='inspecting'||input.activity==='working')return 'observe';
- if(input.activity==='idle')return 'relaxed';
+ if(input.activity==='idle')return input.aim>.08?'uneasy':'resting';
  return undefined;
 }
 const clamp01=(n:number)=>Math.max(0,Math.min(1,n));

@@ -31,7 +31,8 @@ export function idleStyle(p:AuthoredIdleState):IdleStyle{
  if((p.recovery??0)>.2)return 'recovering';
  if((p.tension??0)>.65||p.blocked)return 'tense';
  if(p.precontact==='watch'||p.precontact==='observe')return 'attentive';
- if(p.precontact==='relaxed')return 'relaxed';
+ if(p.precontact==='relaxed'||p.precontact==='resting')return 'relaxed';
+ if(p.precontact==='uneasy')return 'tense';
  return 'neutral';
 }
 /** Sparse seeded looks with a dwell, return, and long quiet interval.

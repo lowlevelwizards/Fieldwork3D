@@ -51,6 +51,8 @@ export const BRIEFS:Record<OperationKind,OperationBrief>={
 };
 export const operationBrief=(kind:OperationKind)=>BRIEFS[kind];
 export type OperationAssessment={
+  assessmentVersion?:2; woundedOperators?:number; civilianTotal?:number; civilianProtected?:number;
+  surrenderedTotal?:number; unsecuredSurrenders?:number; evidenceAvailable?:number; weaponsAvailable?:number;
   outcome:'success'|'failure';kind:OperationKind;elapsed:number;
   disposition?:import('./breach-operation-outcomes.ts').OperationDisposition;
   evacuatedCasualties?:number;
@@ -75,6 +77,7 @@ export function assessOperation(data:OperationAssessment):OperationScoreSummary;
 export function assessOperation(data:OperationAssessment,
  explain:true):OperationScoreSummary&{scoreComponents:readonly OperationScoreComponent[]};
 export function assessOperation(data:OperationAssessment,explain=false){
+ if(data.assessmentVersion===2)return assessOperationV2(data,explain);
  const accuracy=data.shots?
   Math.round(data.hits/data.shots*100):0;
  const survived=Math.max(0,data.teamSize-data.casualties);
@@ -154,4 +157,36 @@ export function parseOperationHistory(text:string|null):OperationRecord[]{
 export function addOperationRecord(history:readonly OperationRecord[],
  record:OperationRecord):OperationRecord[]{
   return [...history,record].slice(-HISTORY_LIMIT);
+}
+
+/** Live v2 grading: bounded categories; legacy reports retain their original grade. */
+function assessOperationV2(d:OperationAssessment,explain:boolean){
+ const unit=(n:number)=>Math.max(0,Math.min(1,n));
+ const factors:{label:string;weight:number;value:number}[]=[];
+ const add=(label:string,weight:number,value:number)=>factors.push({label,weight,value:unit(value)});
+ const ratio=(n:number,total:number)=>unit(n/Math.max(1,total));
+ const withdrawn=d.outcome==='failure'&&d.disposition==='withdrawn';
+ add('MISSION RESOLUTION',30,d.outcome==='success'&&d.objective?1:d.objective?.65:withdrawn?.4:0);
+ const harm=(d.civilianPlayerInjured??d.civilianInjured??0)*.22+(d.civilianPlayerDown??d.civilianDown??0)*.55+(d.civilianNearMisses??0)*.06;
+ if((d.civilianTotal??0)>0||harm>0) add('CIVILIAN SAFETY & CONDUCT',25,.85+.15*ratio(d.civilianProtected??0,d.civilianTotal??0)-harm);
+ const unresolved=d.handoverUnresolvedThreats??0,unsecured=d.unsecuredSurrenders??0;
+ const custody=(d.surrenderedTotal??0)>0?1-ratio(unsecured,d.surrenderedTotal!):.9;
+ add('SCENE SECURITY & CUSTODY',20,custody-Math.min(.8,unresolved*.22)-(d.untreatedHandoverDeaths??0)*.2);
+ const size=Math.max(1,d.teamSize);
+ add('OPERATOR SAFETY',15,1-(d.casualties*1.15+(d.woundedOperators??0)*.45-(d.evacuatedCasualties??0)*.2)/size);
+ const extras=[unit(.85-Math.max(0,d.elapsed-90)/900)];
+ if((d.evidenceAvailable??0)>0)extras.push(ratio(d.recoveredIntel??0,d.evidenceAvailable!));
+ if((d.weaponsAvailable??0)>0)extras.push(ratio(d.weaponsSecured??0,d.weaponsAvailable!));
+ add('EVIDENCE & EFFICIENCY',10,extras.reduce((a,b)=>a+b,0)/extras.length);
+ const total=factors.reduce((n,f)=>n+f.weight,0);
+ const scoreComponents=factors.map(f=>({label:f.label,amount:Math.round(100*f.weight*f.value/total*10)/10}));
+ const raw=scoreComponents.reduce((n,c)=>n+c.amount,0);
+ let ceiling=d.outcome==='success'?100:withdrawn?69:54;
+ if((d.civilianPlayerDown??0)>0)ceiling=Math.min(ceiling,69);
+ if(unresolved>0||d.kind==='capture'&&d.captureOutcome==='critical')ceiling=Math.min(ceiling,89);
+ const score=Math.round(Math.max(0,Math.min(ceiling,raw)));
+ if(Math.abs(score-raw)>.001)scoreComponents.push({label:raw>ceiling?'OUTCOME LIMIT':'ROUNDING',amount:Math.round((score-raw)*10)/10});
+ const grade=d.outcome==='failure'&&!withdrawn?'F':score>=97?'S':score>=90?'A':score>=80?'B':score>=70?'C':score>=55?'D':'F';
+ const summary={grade,score,accuracy:d.shots?Math.round(d.hits/d.shots*100):0,survived:Math.max(0,d.teamSize-d.casualties)};
+ return explain?{...summary,scoreComponents}:summary;
 }

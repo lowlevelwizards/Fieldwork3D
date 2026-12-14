@@ -467,7 +467,7 @@ function updatePassiveWatchMicroAim(s:Session,a:TeamActor):void{
  * Catch up slightly faster than the existing 6 rad/s body pivot so a
  * two-handed carry cannot remain twisted toward an abandoned bearing. */
 function settlePassiveBearing(a:TeamActor,dt:number):void{
- a.weaponYaw=approachAngle(a.weaponYaw,a.heading,dt*7.5);
+ a.weaponYaw=approachAngle(a.weaponYaw,a.heading,dt*(a.velocity>3?14:11));
 }
 /** Passive readiness remains useful under HOLD/RETURN orders; shot policy
  * stays authoritative and never grants a target or actual fire permission. */
@@ -632,7 +632,7 @@ function fire(s:Session,a:TeamActor,dt:number){
   // Sprinting is a traversal decision, not free accurate fire on the move.
   if(a.pace==='run'||a.plan[0]?.moveMode==='sprint'){
     a.aim=Math.max(0,a.aim-dt*2.2);
-    a.weaponYaw=approachAngle(a.weaponYaw,a.heading,dt*4);
+    settlePassiveBearing(a,dt);
     return;
   }
   const profile=sidearm?GLOCK_9MM_BALLISTICS:BALLISTICS[a.weapon];

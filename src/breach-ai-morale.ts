@@ -25,7 +25,7 @@ export function moraleResponse(morale:number,suppression:number,
  const {courage}=npcPressurePolicy(personality);
  // Only actual nearby friends supplied by the runtime provide reassurance.
  // This changes resolve, never who the opponent can see or shoot.
- const support=Math.min(.12,Math.max(0,context.nearbyAllies??0)*.04);
+ const support=Math.min(.30,Math.max(0,context.nearbyAllies??0)*.06);
  // Outnumbering is a conclusion from the defender's own recent *direct*
  // sightings, never from the actual hidden blue-team roster. Support counts
  // only nearby friendly bodies and preserves the prior four-arg behavior.
@@ -44,10 +44,10 @@ export function moraleResponse(morale:number,suppression:number,
  if(pressure>0){
    const composure=context.identity?.composure??.5;
    const loyalty=context.identity?.loyalty??.5;
-   const social=support*(.5+loyalty);
-   const readiness=context.surprised?.20*(1.25-composure*.5):0;
+   const social=support*(.7+loyalty);
+   const readiness=context.surprised?.16*(1.25-composure*.5):0;
    // Directed commands are a stronger game compliance cue than a generic order.
-   const command=context.commanded?(context.directedCommand?.52:.23)*Math.max(0,Math.min(1,context.commandClarity??1)):0;
+   const command=context.commanded?(context.directedCommand?.40:.19)*Math.max(0,Math.min(1,context.commandClarity??1)):0;
    const threshold=.62+effectiveMorale*.25+courage+social;
    // Additional distinct completed commands are an abstract game de-escalation cue.
    // Never contribute to visual awareness, targeting, or physical pressure.
