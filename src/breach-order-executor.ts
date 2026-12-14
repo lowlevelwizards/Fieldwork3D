@@ -54,6 +54,10 @@ export function createOrderExecutor(port:OrderExecutionPort){
     a.shieldState=cancelShieldTransition(a.shieldState);
   if(a.transportContact&&(a.transportContact.order!==n?.id||a.health<=0||a.surrendered))
     a.transportContact=undefined;
+  if(n&&a.primaryPlacement?.kind==='place'&&a.primaryPlacement.order===n.id&&a.primaryPlacement.elapsed>2.2){
+    a.primaryPlacement=undefined;
+    failCurrentOrder(s,a,n,'NO CLEAR FLOOR SPACE FOR PRIMARY',port.notify);return;
+  }
   if(advanceGroundRecovery(s,a,dt))return;
   a.motorPause=null;
   // An airborne crossing must reach a verified landing before combat pause,
