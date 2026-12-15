@@ -1,3 +1,4 @@
+import {operationsForce} from './operations-campaign-profile.ts';
 import {readGlockRecipe,type GlockRecipe} from './arsenal/glock-saved-builds.ts';
 import {normalizeGlockCustomization} from './weapons/geometry/glock-customization.ts';
 import {careerEquipmentAuthorization} from './dispatch-career-equipment.ts';
@@ -81,7 +82,7 @@ export function equipCampaignSecondary(c:CampaignState,id:string,model:GlockAppe
  const candidate=fit({...o,loadout:{...o.loadout,secondary}},mode);
  if(!candidate)return c;
  const exchanged=settleGearExchange(c,commit(c,candidate,{...c.supplies,ammo:stock-issued}),id);
- if(exchanged===c||!c.dispatchCareerProfile||!before.weapon)return exchanged;
+ if(exchanged===c||!c.dispatchCareerProfile&&!operationsForce(c)||!before.weapon)return exchanged;
  const attachments={...exchanged.inventory.attachments};
  for(const part of sidearmAccessoryKeys(before)){
   if((attachments[part]??0)>=999)return c;
@@ -182,7 +183,7 @@ export function quoteCampaignSecondaryRecipe(c:CampaignState,id:string,raw:Glock
  const old=normalizeGlockCustomization(recipe.model,before.customization);
  const proposed={...before,holster:recipe.holster,customization:recipe.customization};
  const from=sidearmAccessoryKeys(before),to=sidearmAccessoryKeys(proposed);
- if(!c.dispatchCareerProfile&&JSON.stringify(from)!==JSON.stringify(to))return fail('Paid pistol hardware is not enabled in this legacy campaign');
+ if(!c.dispatchCareerProfile&&!operationsForce(c)&&JSON.stringify(from)!==JSON.stringify(to))return fail('Paid pistol hardware is not enabled in this legacy campaign');
  const stock={...next.inventory.attachments};let cost=0;
  for(const part of from)if(!to.includes(part)){
   if((stock[part]??0)>=999)return fail('Attachment stock full');
