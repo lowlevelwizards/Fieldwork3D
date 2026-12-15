@@ -43,7 +43,7 @@ export function quoteRequisition(c:CampaignState,kind:Requisition['kind'],item:s
  const stock=kind==='weapon'?(c.inventory.serializedWeapons?.length??MAX_OWNED_WEAPONS):(c.equipmentEconomy?.stock[item]??0);
  const cap=kind==='weapon'?MAX_OWNED_WEAPONS:GEAR_STOCK_CAP;
  const cost=unitPrice*quantity;
- const reason=!operationsForce(c)||!c.logistics||kind==='gear'&&!c.equipmentEconomy?'Requisitions unavailable':c.activeContractId?'Deployment committed':!whole(quantity,p.quantityLimit)||quantity<1?'Invalid quantity':!eligible||!tier||unitPrice<=0?'Not authorized':!days?'Standard stock · immediate purchase':l.pending.length>=p.queueLimit||l.nextId>=1000000?'Request capacity reached':stock+reserved+quantity>cap?'Stock capacity reserved':c.funds<cost?'Insufficient funds':null;
+ const reason=!itemKnown(kind,item)?'Unknown equipment':!operationsForce(c)||!c.logistics||kind==='gear'&&!c.equipmentEconomy?'Requisitions unavailable':c.activeContractId?'Deployment committed':!whole(quantity,p.quantityLimit)||quantity<1?'Invalid quantity':!eligible||!tier||unitPrice<=0?'Not authorized':!days?'Standard stock · immediate purchase':c.day+days>1000000?'Campaign calendar capacity reached':l.pending.length>=p.queueLimit||l.nextId>=1000000?'Request capacity reached':stock+reserved+quantity>cap?'Stock capacity reserved':c.funds<cost?'Insufficient funds':null;
  return {ok:!reason,reason,cost,unitPrice,days,due:c.day+days,quantity};
 }
 export function requestCampaignRequisition(c:CampaignState,kind:Requisition['kind'],item:string,quantity=1):CampaignState{
