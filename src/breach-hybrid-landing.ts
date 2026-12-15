@@ -91,19 +91,24 @@ export function hybridLanding(input:FootstepInput,index:number,
    }
    return true;
  };
- const validLanding=(p:Pt)=>
-   (!input.footAllowed||input.footAllowed(p))&&
-   Math.hypot(p.x-futureHip.x,p.y-futureHip.y)<
-     horizontalLegReach()-.25&&
-   (sign<0?dotSide(future,p,facing)<=otherSide-separation+.25:
-     dotSide(future,p,facing)>=otherSide+separation-.25)&&
-   bootOutlineClearance(
-     {position:p,worldYaw:plannedBootYaw(
+ // First-veto evidence preserves the original short-circuit order and
+ // never calls clearance or swing checks twice.
+ const candidateVeto=(p:Pt)=>{
+   if(input.footAllowed&&!input.footAllowed(p))return 'geometry';
+   if(!(Math.hypot(p.x-futureHip.x,p.y-futureHip.y)<horizontalLegReach()-.25))return 'reach';
+   if(!(sign<0?dotSide(future,p,facing)<=otherSide-separation+.25:
+       dotSide(future,p,facing)>=otherSide+separation-.25))return 'side';
+   if(!(bootOutlineClearance({position:p,worldYaw:plannedBootYaw(
        stepFoot.worldYaw,input.rootYaw)},
-     {position:other.plantedAt,worldYaw:other.worldYaw})>=BOOT_CLEARANCE;
- // A clear landing is not enough: reject new boot intersections along
- // the entire airborne path, even if the touchdown itself is safe.
- const found=candidates.find(p=>validLanding(p)&&clearSwing(p));
+       {position:other.plantedAt,worldYaw:other.worldYaw})>=BOOT_CLEARANCE))return 'outline';
+   if(!clearSwing(p))return 'swing';
+   return 'accepted';
+ };
+ const found=candidates.find(p=>{
+   const veto=candidateVeto(p);
+   input.diagnostic?.({kind:'candidate',time:input.time,index,mode,position:{...p},veto});
+   return veto==='accepted';
+ });
  return {position:found??fitted,valid:!!found,
    futurePelvis:future,futureHip,reason:found?'clear':'blocked'};
 }
