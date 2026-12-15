@@ -1,3 +1,4 @@
+import {operationalLinkReason} from '../operations-continuity.ts';
 /** Campaign case continuity from REAL contract and operation history only. */
 import type {CampaignState} from '../campaign-state.ts';
 import {recoveredEvidenceSummary,validRecoveredIntelReceipt} from '../breach-optional-intel.ts';
@@ -16,7 +17,7 @@ export function attachCampaignDossierContext(
     campaign.history.find(r=>r.contractId===previous.id):undefined;
   const evidence=report?.recoveredEvidence?.filter(validRecoveredIntelReceipt)??[];
   const link=dispatchContinuity(campaign,job).find(l=>l.contractId===job.followUpOf&&l.outcome!=='unrecorded');
-  const followUp=link&&link.outcome!=='unrecorded'?{contractId:link.contractId,title:link.title,outcome:link.outcome,
+  const followUp=job.continuity?{contractId:job.continuity.sourceId,title:job.continuity.sourceTitle,outcome:job.continuity.sourceOutcome,...(job.continuity.receiptKind?{recoveredEvidenceSummary:'Recovered '+job.continuity.receiptKind}: {})}:link&&link.outcome!=='unrecorded'?{contractId:link.contractId,title:link.title,outcome:link.outcome,
     ...(link.evidenceSummary?{recoveredEvidenceSummary:link.evidenceSummary}:{})}:previous&&report?{
     contractId:previous.id,title:recordedOperationTitle(campaign,report),
     outcome:report.outcome,
@@ -29,7 +30,7 @@ export function attachCampaignDossierContext(
       contractId:job.id,title:campaignIncidentView(campaign,job).title,
       reference:campaignIncidentView(campaign,job).reference,region:job.region,
       risk:job.risk,day:campaign.day,followUp,
-      ...(subjects?.notes.length?{priorRecordNotes:subjects.notes}:{})
+      ...(job.continuity?{priorRecordNotes:[operationalLinkReason(job.continuity)]}:subjects?.notes.length?{priorRecordNotes:subjects.notes}:{})
     }
   };
 }
