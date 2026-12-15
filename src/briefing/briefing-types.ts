@@ -56,6 +56,8 @@ export type IncidentDefinition={
   premises?:readonly EncounterPremise[];
   needs?:'capture-target'|'rescue-target';
   weight:number;
+  /** Explicit contract identity only; exclude from unrequested fallback sampling. */
+  explicitOnly?:boolean;
   /** Fictional case history only; never asserts an unimplemented game event. */
   leads:readonly string[];
   contexts:readonly string[];
