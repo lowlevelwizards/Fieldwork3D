@@ -29,8 +29,10 @@ jobs:
       - name: Existing facing, replay and locomotion contracts
         run: node --experimental-strip-types --test tests/release-d-facing-authority.test.mjs tests/breach-176.test.mjs tests/breach-185.test.mjs tests/breach-186.test.mjs tests/breach-157.test.mjs
       - name: Existing multi-rig CPU probe
+        if: success() || failure()
         run: node --experimental-strip-types scripts/bench-operator-pose-pipeline.mjs --quick --out artifacts/release-c0/pose-cpu.json
       - run: npm run check
+        if: success() || failure()
       - if: always()
         uses: actions/upload-artifact@v4
         with:
