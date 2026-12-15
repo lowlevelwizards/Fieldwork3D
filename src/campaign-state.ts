@@ -782,19 +782,19 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   }
   const unrecoveredCasualty=missing.has(o.id)&&casualties.has(o.id);
   const aftercare=(c.dispatchAuthorizations&&contract.dispatchCase?.pressure?assessPressureAftercare:assessCampaignAftercare)({
-   downed:casualties.has(o.id),evacuated:evacuated.has(o.id),
+   downed:casualties.has(o.id),evacuated:recovered.has(o.id),
    leftBehind:unrecoveredCasualty,stabilized:stabilized.has(o.id),
    critical:critical.has(o.id),
    structured:r.stabilizedIds!==undefined||r.criticalIds!==undefined,
    injuryStage:newInjury
   });
-  if(casualties.has(o.id)&&evacuated.has(o.id))careerEvents.push({
+  if(casualties.has(o.id)&&recovered.has(o.id))careerEvents.push({
     id:r.id+'-'+o.id+'-aftercare',day:c.day,operatorId:o.id,
     operationId:r.id,kind:'casualty-aftercare',
     detail:r.handedOverIds?.includes(o.id)?'Transferred to medical support on scene · '+aftercareDescription(aftercare).replace('physically evacuated','received into medical care'):aftercareDescription(aftercare)});
   const aftercareRecord=c.rules?.template==='dispatch'?
    (aftercare.recoveryDays<Math.max(0,o.recoveryDays-1)?o.aftercare:updatedAftercare(o.aftercare,aftercare,r.id,
-   (newInjury>=3||critical.has(o.id))&&evacuated.has(o.id)&&!unrecoveredCasualty&&r.criticalIds!==undefined)):undefined;
+   (newInjury>=3||critical.has(o.id))&&recovered.has(o.id)&&!unrecoveredCasualty&&r.criticalIds!==undefined)):undefined;
   const base={...o,
    ...(aftercareRecord?{aftercare:aftercareRecord}:{}),
    medicalService:medicalServiceCredit(o,r),
@@ -1004,7 +1004,9 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   return recordWeaponRounds(w,actual,c.day,r.id);
  });
  const recoveredStock=settleRecoveredPrimaryStock(c,r,serials);
- const persistedReport={...r};delete persistedReport.dispatchGrants;delete persistedReport.narrativeSnapshot;delete persistedReport.dispatchConduct;delete persistedReport.dispatchAuthorization;delete persistedReport.dispatchFunding;delete persistedReport.dispatchProgression;
+ const persistedReport={...r};
+ if(r.leftBehindIds)persistedReport.leftBehindIds=[...missing];
+ delete persistedReport.dispatchGrants;delete persistedReport.narrativeSnapshot;delete persistedReport.dispatchConduct;delete persistedReport.dispatchAuthorization;delete persistedReport.dispatchFunding;delete persistedReport.dispatchProgression;
  if(!conduct)delete persistedReport.dispatchConductEvidence;
  if(r.recoveredPrimaries)persistedReport.recoveredPrimaries=recoveredStock.accepted;
  if(c.rules?.template==='dispatch'){
