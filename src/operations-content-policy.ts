@@ -1,5 +1,5 @@
 import {commandProgress,COMMAND_PROFILES,commandConfidenceLabel} from './career-command-policy.ts';
-/** Provisional progression; release F replaces the milestone source, not the equipment matrix. */
+/** Shared command entitlements; count-only thresholds retained for legacy migration. */
 import type {CampaignState} from './campaign-state.ts';
 import {operationsForce} from './operations-campaign-profile.ts';
 import {operationsContentTier,type OperationsTier} from './operations-content-foundation.ts';
