@@ -436,22 +436,25 @@ function issueOperationsOperator(person:CampaignOperator,force?:OperationsForce)
  const issued=issueDispatchPilotOperator(person,profile.reference);
  const {weapon,weaponConfiguration:baseConfiguration}=issueWeaponPreset(profile.weapon);
  const weaponConfiguration=setWeaponAttachment(baseConfiguration,'sling','sling-traditional');
- const medic=person.background==='Field Medical Support';
+ const medic=person.background==='Field Medical Support',leader=person.background==='Infantry Team Leader';
  const loadout=readEquipmentLoadout({version:1,slots:{...issued.loadout.slots,primary:'primary-'+weapon,
-  head:'head-helmet',armor:'armor-soft',rig:'rig-full',belt:'belt-standard',backpack:'backpack-field',
-  medical:'medical-basic',tactical:'tactical-none',utility:'utility-light'}},weapon,person.id);
+  head:'head-helmet',armor:'armor-soft',rig:'rig-full',belt:'belt-standard',backpack:medic?'backpack-medical':'backpack-field',
+  medical:medic?'medical-trauma':'medical-basic',tactical:'tactical-none',utility:leader?'utility-radio':'utility-light'}},weapon,person.id);
  const wardrobe=readWardrobe({...issued.wardrobe,helmetSetup:undefined,helmetField:undefined,
   ...(force==='eastern'?{headwearCamo:undefined,headwearColor:'postwar-green'}:{}),
   styles:{...issued.wardrobe?.styles,headwear:force==='western'?'pasgt':'soviet-steel',armorStyle:'soft-flak',
    rigStyle:force==='western'?'alice-lc2':'field-webbing',beltStyle:'duty-belt',packStyle:medic?'medic-pack':'field-pack'}});
- return {...issued,weapon,weaponConfiguration,wardrobe,loadout,weaponSerialId:null,
+ const candidate={...issued,weapon,weaponConfiguration,wardrobe,loadout,weaponSerialId:null,
   ...freshMagazineIssue(person.id,weapon,weaponConfiguration),armorCondition:initialArmorIntegrity(loadout),medicalSupplies:kitMedicalSupplies(loadout)};
+ const fit=quoteUnifiedPreparation(candidate,{kind:'refit'});
+ if(!fit.ok)throw Error('Operations starting carry fit: '+fit.reason);
+ return {...candidate,loadout:fit.kit,magazines:fit.magazines};
 }
 export function newOperationsCampaign(seed:number,force?:OperationsForce,name?:string):CampaignState{
  if(force!==undefined&&force!=='western'&&force!=='eastern')throw Error('Unknown conventional force');
  const base=newCampaign(seed,createCampaignRules('operations'),name??(force?OPERATIONS_FORCES[force].name:OPERATIONS_START.name));
  const operators=base.operators.map((o,i)=>{
-  const background=i===3?'Field Medical Support':'Infantry';
+  const background=i===3?'Field Medical Support':i===0&&force?'Infantry Team Leader':'Infantry';
   return issueOperationsOperator({...o,background,skills:personnelBackgroundSkills(o,background)},force);
  });
  const career:CampaignState={...base,operationsProfile:force?newOperationsProfile(force):OPERATIONS_PROFILE,
