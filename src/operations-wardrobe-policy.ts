@@ -3,13 +3,10 @@ import {operationsAuthorization} from './operations-content-policy.ts';
 import {resolvedWardrobe,type WardrobeOptions} from './operator-wardrobe-data.ts';
 import type {EquipmentLoadout} from './equipment-loadouts.ts';
 import {equipmentSlotForAppearance} from './operator-wardrobe-unified.ts';
-import {operationsForce} from './operations-campaign-profile.ts';
-const east=new Set(['russian-flora','russian-emr','east-german-strichtarn','ukrainian-mm14','pla-xingkong','polish-pantera','ss-leto','russian-ss-leto']);
-const west=new Set(['m81-woodland','three-color-desert','six-color-desert','erdl-lowland','woodland-dpm','flecktarn','desert-tropentarn','woodland-marpat','desert-marpat','ucp','scorpion-w2','british-mtp','swedish-m90','belgian-jigsaw','french-cce','cadpat-tw','australian-dpcu','italian-vegetato','finnish-m05','norwegian-m98','greek-lizard']);
 /** Loose, inspired pools: common prints and unclassified cosmetic materials remain shared.
  * Normal wardrobe normalization still owns fabric compatibility. */
 export function operationsCamoAllowed(c:CampaignState,id:string):boolean{
- const force=operationsForce(c);return !force||!(force==='eastern'?west:east).has(id);
+ return operationsAuthorization(c,'camouflage',id)?.allowed??true;
 }
 export function operationsWardrobeAllowed(c:CampaignState,before:WardrobeOptions,after:WardrobeOptions,kit:EquipmentLoadout):boolean{
  const resolved=resolvedWardrobe(after,kit);
