@@ -26,6 +26,8 @@ export type FootstepScheduler={
   pivotAt:number;pivotDuration:number;lastBlocked:boolean;
 };
 export type FootstepInput={
+  /** Existing motor pivot commitment, converted to rig-yaw sign; only for ambiguous half-turns. */
+  turnSide?:-1|1;
   /** Explicit QA-only observation; never participates in decisions. */
   diagnostic?:import('./breach-gait-diagnostics.ts').GaitDiagnosticSink;
   time:number;position:GroundPoint;rootYaw:number;
