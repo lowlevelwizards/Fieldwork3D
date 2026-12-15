@@ -1,3 +1,4 @@
+import {validRecoveredIntelReceipt} from './breach-optional-intel.ts';
 /** Profile-driven command progression. No world, inventory, DOM or settlement
  * side effects. The existing campaign result transaction is the sole caller. */
 import {GRADE_CONSEQUENCES,gradedOperation,type OperationGrade} from './breach-operation-grade.ts';
@@ -26,7 +27,7 @@ export function commandProgress(s:CommandState,successful:number){
  return {current,next,successful,confidence:s.confidence,merit:s.merit,underReview:s.confidence<profile.reviewFloor};
 }
 export function commandFundingRange(base:number){return {minimum:Math.round(base*.25),maximum:Math.round(base*1.25)};}
-type ReportFacts=Pick<CampaignReport,'grade'|'operationScore'|'outcome'|'objective'|'disposition'|'evacuatedIds'|'extractedIds'|'participatingIds'|'recoveredEvidence'|'commandEvidence'>;
+type ReportFacts=Pick<CampaignReport,'grade'|'operationScore'|'outcome'|'objective'|'disposition'|'evacuatedIds'|'casualties'|'extractedIds'|'participatingIds'|'recoveredEvidence'|'commandEvidence'>;
 export function settleCommand(before:CommandState,successfulBefore:number,k:Pick<Contract,'reward'>,r:ReportFacts):{state:CommandState;receipt:CommandReceipt}{
  const performance=gradedOperation(r),verified=!!performance;
  const success=r.outcome==='success'&&r.objective;
@@ -44,9 +45,10 @@ export function settleCommand(before:CommandState,successfulBefore:number,k:Pick
  // positive standing or merit. Serious harm removes any performance bonus.
  const payoutPercent=success?Math.min(seriousHarm?100:125,performance?profile.payout[performance.grade]:100):0;
  const completion=Math.round(allocation*payoutPercent/100);
- const evacuated=(r.evacuatedIds??[]).some(id=>r.participatingIds.includes(id)&&(r.extractedIds??[]).includes(id));
+ const evacuated=(r.evacuatedIds??[]).some(id=>r.participatingIds.includes(id)&&r.casualties.includes(id));
+ const recovered=(r.recoveredEvidence??[]).some(validRecoveredIntelReceipt)&&!!r.extractedIds?.some(id=>r.participatingIds.includes(id));
  // Evidence receipts are validated by the existing result owner; no count-only support.
- const recoverySupport=!success&&verified&&!seriousHarm&&r.disposition==='withdrawn'&&evacuated?Math.round(allocation*profile.withdrawalPercent/100):0;
+ const recoverySupport=!success&&verified&&!seriousHarm&&r.disposition==='withdrawn'&&(evacuated||recovered)?Math.round(allocation*(evacuated?profile.withdrawalPercent:profile.withdrawalPercent/2)/100):0;
  const net=careerNetFunding(completion,recoverySupport,0);
  return {state,receipt:{version:1,before,after:state,successfulBefore,successfulAfter,verified,seriousHarm,confidenceDelta,meritDelta,allocation,payoutPercent,completion,recoverySupport,net}};
 }
