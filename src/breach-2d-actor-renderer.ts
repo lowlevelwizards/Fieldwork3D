@@ -15,6 +15,7 @@ import {civilianPhysicalityAt} from './breach-encounter-physicality.ts';
 import {downedTransportPresentation} from './breach-capture-transport-presentation.ts';
 import {presentActor,presentCivilian,presentUnrecordedRescueMarker,presentTransientEvidence,presentDroppedFirearm}
  from './rendering/breach-3d-disclosure-presenter.ts';
+import {projectLiveFirearms} from './breach-firearm-observation-memory.ts';
 import {contactFade} from './breach-presentation.ts';
 import {presentShotEvidence} from './rendering/breach-shot-disclosure.ts';
 import {recordedEffectAllows,shotEffectRow,smokeEffectRow} from './breach-replay-effect-evidence.ts';
@@ -404,8 +405,10 @@ function contacts(){
   }
   // Physical firearm identity comes from the same replayed Session data as
   // the 3D evidence marker. Never expose an unseen hostile's former location.
-  for(const item of state.droppedFirearms??[]){
-    if(item.status==='retrieved'||!presentDroppedFirearm(state,item,omni,
+  const firearmItems=replaying||omni?(state.droppedFirearms??[]):
+    projectLiveFirearms(state.droppedFirearms??[],state.firearmMemory,item=>liveVisibility(state,item.p));
+  for(const item of firearmItems){
+    if(item.status==='retrieved'||(replaying||omni)&&!presentDroppedFirearm(state,item,omni,
       replaying?replayKnowledge.disclosure():null,p=>liveVisibility(state,p)))continue;
     const x=item.p.x,y=item.p.y;
     if(item.status==='secured'){
