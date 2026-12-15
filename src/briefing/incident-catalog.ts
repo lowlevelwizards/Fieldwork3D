@@ -348,6 +348,6 @@ export function isIncidentEligible(truth:MissionTruth,def:IncidentDefinition):bo
   if(def.needs==='rescue-target'&&!truth.rescueTargetPresent)return false;
   return true;
 }
-export function eligibleIncidents(truth:MissionTruth):IncidentDefinition[]{
-  return INCIDENTS.filter(def=>isIncidentEligible(truth,def));
+export function eligibleIncidents(truth:MissionTruth,requestedId?:string):IncidentDefinition[]{
+  return INCIDENTS.filter(def=>(!def.explicitOnly||def.id===requestedId)&&isIncidentEligible(truth,def));
 }
