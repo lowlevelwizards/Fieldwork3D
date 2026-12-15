@@ -1361,7 +1361,7 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     reaching=true;
     const target=p.treatmentPoint??{x:p.x+Math.cos(p.heading)*12,
       y:p.z+Math.sin(p.heading)*12};
-    const local=P(target.x-p.x,('height' in target?target.height??12:12)-frame.chest.position.y,target.y-p.z);
+    const local=P(target.x-p.x,(p.treatmentPoint?.height??12)-frame.chest.position.y,target.y-p.z);
     local.applyAxisAngle(P(0,1,0),-r.legacyYaw);
     local.applyAxisAngle(P(0,1,0),-frame.chest.rotation.y);
     const reach=smooth((p.treatmentProgress??0)/.26);
