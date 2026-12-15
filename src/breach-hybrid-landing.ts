@@ -68,13 +68,13 @@ export function hybridLanding(input:FootstepInput,index:number,
    }))];
  const initialClearance=bootOutlineClearance({position:stepFoot.plantedAt,worldYaw:stepFoot.worldYaw},
    {position:other.plantedAt,worldYaw:other.worldYaw});
+ const targetYaw=plannedBootYaw(stepFoot.worldYaw,input.rootYaw,undefined,input.turnSide);
  const clearSwing=(p:Pt)=>{
    let prior=initialClearance;
    for(const t of [.2,.4,.6,.8,1]){
      const k=t*t*(3-2*t);
      const pos={x:stepFoot.plantedAt.x+(p.x-stepFoot.plantedAt.x)*k,
        y:stepFoot.plantedAt.y+(p.y-stepFoot.plantedAt.y)*k};
-     const targetYaw=plannedBootYaw(stepFoot.worldYaw,input.rootYaw);
      const swingYaw=stepFoot.worldYaw+Math.atan2(
        Math.sin(targetYaw-stepFoot.worldYaw),
        Math.cos(targetYaw-stepFoot.worldYaw))*k;
@@ -98,8 +98,7 @@ export function hybridLanding(input:FootstepInput,index:number,
    if(!(Math.hypot(p.x-futureHip.x,p.y-futureHip.y)<horizontalLegReach()-.25))return 'reach';
    if(!(sign<0?dotSide(future,p,facing)<=otherSide-separation+.25:
        dotSide(future,p,facing)>=otherSide+separation-.25))return 'side';
-   if(!(bootOutlineClearance({position:p,worldYaw:plannedBootYaw(
-       stepFoot.worldYaw,input.rootYaw)},
+   if(!(bootOutlineClearance({position:p,worldYaw:targetYaw},
        {position:other.plantedAt,worldYaw:other.worldYaw})>=BOOT_CLEARANCE))return 'outline';
    if(!clearSwing(p))return 'swing';
    return 'accepted';
