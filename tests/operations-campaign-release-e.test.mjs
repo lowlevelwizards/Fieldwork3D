@@ -1,3 +1,5 @@
+import {quoteCampaignSquadRefill,refillCampaignSquad} from '../src/equipment-campaign-squad-refill.ts';
+import {compactPersonnelForRecruit,nextRecruitIndex} from '../src/campaign-personnel-archive.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newOperationsCampaign,readCampaign,acceptContract,resolveOperation,standDownCampaignDay,campaignRecruitCandidates,hireRecruit,purchaseAmmo,purchaseMedical} from '../src/campaign-state.ts';
@@ -69,4 +71,27 @@ test('E7: 80 simulated settlements per conventional force, finite consumption an
    assert.deepEqual(weaponOwnershipIssues(c),[]);
   }
  }
+});
+
+test('E4: scarce primary rounds are distributed before reserve top-up, quote equals actual deduction',()=>{
+ const original=newOperationsCampaign(710,'western');
+ const c={...original,supplies:{...original.supplies,ammo:12},operators:original.operators.map(o=>({...o,magazine:0,reserve:0,magazines:[]}))};
+ const q=quoteCampaignSquadRefill(c),next=refillCampaignSquad(c);
+ assert.equal(q.cost.ammo,12);assert.equal(next.supplies.ammo,0);
+ assert.ok(q.lines.every(l=>l.roundsIssued===3));
+ assert.ok(next.operators.every(o=>o.magazine===3&&o.reserve===0));
+});
+test('E5: resolved archive compacts without reusing personnel IDs; referenced or missing records are not removed',()=>{
+ const base=newOperationsCampaign(711,'eastern');
+ const retired=Array.from({length:28},(_,i)=>({...base.operators[0],id:'recruit-'+(i+4),callsign:'ARCHIVE '+i,status:'retired',weaponSerialId:null}));
+ const c={...base,operators:[...base.operators,...retired]};
+ const compacted=compactPersonnelForRecruit(c);
+ assert.equal(compacted.operators.length,31);assert.equal(compacted.personnelArchive[0].id,'recruit-4');
+ assert.equal(nextRecruitIndex(compacted),32);
+ const recruited=hireRecruit(c,0);assert.equal(recruited.operators.length,32);
+ assert.equal(recruited.operators.at(-1).id,'recruit-32');
+ assert.equal(recruited.personnelArchive[0].id,'recruit-4');
+ assert.ok(readCampaign(JSON.stringify(recruited)));
+ const blocked={...c,journal:retired.map(o=>({id:'record-'+o.id,day:1,operatorId:o.id,kind:'retirement',detail:'Retired'}))};
+ assert.equal(compactPersonnelForRecruit(blocked),blocked);
 });
