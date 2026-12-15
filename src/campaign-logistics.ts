@@ -1,4 +1,4 @@
-import {secondaryRoundTotal} from './equipment-secondary.ts';
+import {secondaryRoundTotal} from './secondary-equipment.ts';
 /** Shared requisition commitments. Existing stock and funds remain authoritative.
  * Optional requests are distinct from immediate purchases; no implicit delay. */
 import type {CampaignState,CampaignReport} from './campaign-state.ts';
