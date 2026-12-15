@@ -31,7 +31,7 @@ export function attachEncounterPlan(site:Site,context:EncounterContext={}):Site{
    resolveGenerationIncidentIntent(seed,site.archetype??'house',mission,
      premise,context.incidentId):null;
  if(context.strictIncident&&incidentIntentId!==context.incidentId)
-  throw new Error('Authored incident incompatible with resolved encounter');
+  throw new Error('Dispatch incident incompatible with resolved encounter');
  const profile=chooseEncounterProfile(premise,seed,mission,
    incidentIntentId??undefined,resolved.pressure?.version===2?(resolved.pressure.unresolved?'heightened':undefined):resolved.campaignPressure);
  const target=chooseHostileBudget(site,resolved,premise);
