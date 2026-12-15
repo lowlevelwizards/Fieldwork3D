@@ -91,6 +91,8 @@ export type OperatorPose={
   poseContactAudit?:boolean;
   /** Render-only reconstructed feet and pose: no accumulated render state. */
   replayFeet?:ReplayFeet;deterministic?:boolean;pelvisYaw?:number;
+  /** QA only: expose temporary display substitution, not a recorded contact. */
+  observeContactRecovery?:(w:import('./breach-footsteps.ts').ContactRecoveryWitness)=>void;
   /** NPC-only visual state key. On an ordinary advancing render clock the
    * atomic pose publisher blends the last fully DISPLAYED anatomy into the
    * new state, including during interruptions. Explicit seeking remains
