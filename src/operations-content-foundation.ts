@@ -5,6 +5,7 @@ import {FAMILY_PRESETS} from './equipment-weapon-families.ts';
 import {EQUIPMENT_CATALOG} from './equipment-catalog.ts';
 import {WEAPON_ATTACHMENTS} from './equipment-weapon-assemblies.ts';
 import {WARDROBE_ITEMS} from './operator-wardrobe-data.ts';
+import {HEADWEAR_CAMO_IDS} from './operator-headwear-camo.ts';
 import {FACTION_REFERENCES} from './faction-reference-catalog.ts';
 export type OperationsForce='western'|'eastern';
 export type OperationsAffiliation=OperationsForce|'shared';
@@ -61,6 +62,9 @@ add('reference','eastern',1,['nva-strichtarn-1980','russian-flora-2000','russian
 add('reference','western',3,['us-army-ocp-2019','us-army-ucp-2010','us-army-dcu-2003','usmc-woodland-2005','usmc-desert-2010','british-mtp-2015','bundeswehr-tropentarn-2010','canada-cadpat-tw-2012','finnish-m05-2015','italian-vegetato-2015']);
 add('reference','eastern',3,['russian-emr-2015','ukraine-mm14-2022','pla-xingkong-2021']);
 add('reference','western',5,['us-navy-aor1-2014']);
+add('camouflage','eastern',1,['russian-flora','russian-emr','east-german-strichtarn','ukrainian-mm14','pla-xingkong','polish-pantera','ss-leto','russian-ss-leto']);
+add('camouflage','western',1,['m81-woodland','three-color-desert','six-color-desert','erdl-lowland','woodland-dpm','flecktarn','desert-tropentarn','woodland-marpat','desert-marpat','ucp','scorpion-w2','british-mtp','swedish-m90','belgian-jigsaw','french-cce','cadpat-tw','australian-dpcu','italian-vegetato','finnish-m05','norwegian-m98','greek-lizard']);
+for(const id of HEADWEAR_CAMO_IDS)if(!rows.some(r=>r.kind==='camouflage'&&r.id===id))add('camouflage','shared',1,[id],'Unrestricted cosmetic print');
 export const OPERATIONS_CONTENT:readonly OperationsContentRow[]=Object.freeze(rows);
 export function operationsContentTier(force:OperationsForce,kind:string,id:string):OperationsTier|undefined{
  const choices=rows.filter(r=>r.kind===kind&&r.id===id&&(r.affiliation===force||r.affiliation==='shared'));
@@ -68,6 +72,6 @@ export function operationsContentTier(force:OperationsForce,kind:string,id:strin
 }
 /** Classify the entire actual catalog, including unassessed rows; never silently authorize unknown assets. */
 export function operationsContentAudit(){
- const groups=[['weapon-preset',FAMILY_PRESETS.map(x=>x.id)],['equipment',Object.keys(EQUIPMENT_CATALOG)],['attachment',Object.keys(WEAPON_ATTACHMENTS)],['wardrobe-style',WARDROBE_ITEMS.map(x=>x.id)],['reference',FACTION_REFERENCES.map(x=>x.id)]] as const;
+ const groups=[['weapon-preset',FAMILY_PRESETS.map(x=>x.id)],['equipment',Object.keys(EQUIPMENT_CATALOG)],['attachment',Object.keys(WEAPON_ATTACHMENTS)],['wardrobe-style',WARDROBE_ITEMS.map(x=>x.id)],['reference',FACTION_REFERENCES.map(x=>x.id)],['camouflage',HEADWEAR_CAMO_IDS]] as const;
  return groups.flatMap(([kind,ids])=>ids.map(id=>({kind,id,western:operationsContentTier('western',kind,id)??null,eastern:operationsContentTier('eastern',kind,id)??null})));
 }
