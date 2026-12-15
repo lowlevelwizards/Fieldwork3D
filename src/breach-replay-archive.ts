@@ -86,6 +86,19 @@ function validSquadObservationMemory(frame:ReplayFrame):boolean{
    ids.add(row[0]);
   }
  }
+ const blood=frame.observedBlood;
+ if(blood!==undefined){
+  if(!Array.isArray(blood)||blood.length>32)return false;
+  const ids=new Set<number>();
+  for(const mark of blood){
+   if(!mark||!Number.isSafeInteger(mark.id)||ids.has(mark.id)||
+     !point(mark.p)||mark.surface!=='blood'||mark.actorMarkId||
+     !Number.isFinite(mark.age)||mark.age<0||
+     mark.bloodAmount!==undefined&&(!Number.isFinite(mark.bloodAmount)||mark.bloodAmount<0)||
+     mark.bloodKind!==undefined&&!['drop','splat','pool'].includes(mark.bloodKind))return false;
+   ids.add(mark.id);
+  }
+ }
  const firearms=frame.observedFirearms;
  if(firearms!==undefined){
   if(!Array.isArray(firearms)||firearms.length>1024)return false;
