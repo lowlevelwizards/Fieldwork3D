@@ -1,6 +1,6 @@
 /** Read-only audit of actual catalog IDs and standard issue. Run with Node 22+. */
 import {operationsContentAudit,operationsUnknownPolicyIds} from '../src/operations-content-foundation.ts';
-import {newOperationsCampaign,WEAPON_PRICES} from '../src/campaign-state.ts';
+import {newOperationsCampaign,campaignCatalogWeaponPrice} from '../src/campaign-state.ts';
 import {FAMILY_PRESETS} from '../src/equipment-weapon-families.ts';
 import {EQUIPMENT_CATALOG} from '../src/equipment-catalog.ts';
 import {WEAPON_ATTACHMENTS} from '../src/equipment-weapon-assemblies.ts';
@@ -21,13 +21,14 @@ const entries={
  field:Object.values(FIELD_ITEMS),'identity-marking':IDENTITY_MARKINGS,
  'solid-color':Object.entries(GARMENT_SOLID_COLORS).map(([id,x])=>({id,name:x.label}))
 };
+const campaigns=Object.fromEntries(['western','eastern'].map(force=>[force,newOperationsCampaign(12345,force)]));
 const starters=Object.fromEntries(['western','eastern'].map(force=>{
- const c=newOperationsCampaign(12345,force);
+ const c=campaigns[force];
  return [force,c.operators.map(o=>({id:o.id,role:o.background,preset:matchingFamilyPreset(o.weaponConfiguration.build)?.id,slots:o.loadout.slots,wardrobe:o.wardrobe.styles,carryFit:quoteUnifiedPreparation(o,{kind:'refit'}).ok}))];
 }));
 const rows=operationsContentAudit().map(row=>{
  const {kind,id}=row,record=entries[kind]?.find(x=>x.id===id);
- const price=kind==='weapon-preset'&&record?WEAPON_PRICES[record.weapon]:
+ const price=kind==='weapon-preset'&&record?Object.fromEntries(['western','eastern'].map(force=>[force,row[force]===null?null:campaignCatalogWeaponPrice(campaigns[force],id)])):
   kind==='equipment'?gearPrice(id):kind==='attachment'?attachmentPrice(id):
   kind==='secondary-model'?gearPrice('sidearm:'+id):kind==='night-vision'?gearPrice('nvg:'+id):null;
  const startingIssue=Object.keys(starters).filter(force=>starters[force].some(o=>kind==='weapon-preset'?o.preset===id:kind==='equipment'?Object.values(o.slots).includes(id):kind==='wardrobe-style'?Object.values(o.wardrobe).includes(id):false));
