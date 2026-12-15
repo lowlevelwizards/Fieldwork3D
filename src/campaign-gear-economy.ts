@@ -68,7 +68,7 @@ export function gearOfferings(c:CampaignState){
 }
 export function quoteCampaignGearStock(c:CampaignState,id:string){
  const e=c.equipmentEconomy,price=unlimitedGear(c)?0:campaignGearPrice(c,id);
- return {price,ok:!!e&&!c.activeContractId&&gearEligible(c,id)&&c.funds>=price&&(e.stock[id]??0)<GEAR_STOCK_CAP};
+ return {price,ok:!!e&&!c.activeContractId&&gearEligible(c,id)&&c.funds>=price&&(e.stock[id]??0)+(c.logistics?.pending.filter(o=>o.kind==='gear'&&o.item===id).reduce((n,o)=>n+o.quantity,0)??0)<GEAR_STOCK_CAP};
 }
 export function buyCampaignGearStock(c:CampaignState,id:string):CampaignState{
  const e=c.equipmentEconomy,{price,ok}=quoteCampaignGearStock(c,id);
