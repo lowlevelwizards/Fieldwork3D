@@ -26,5 +26,5 @@ export function operationsAuthorization(c:CampaignState,kind:string,id:string,sl
 }
 export function operationsProgressLabel(c:CampaignState):string{
  const tier=operationsTier(c);
- return 'TIER '+tier+' · '+OPERATIONS_TIER_LABELS[tier-1]+' · '+operationsSuccessful(c)+(tier<6?' / '+OPERATIONS_TIER_THRESHOLDS[tier]:'')+' SUCCESSFUL OPERATIONS';
+ return 'TIER '+tier+' · '+OPERATIONS_TIER_LABELS[tier-1]+' · '+operationsSuccessful(c)+(tier<6?' / '+(OPERATIONS_TIER_THRESHOLDS as readonly number[])[tier]:'')+' SUCCESSFUL OPERATIONS';
 }
