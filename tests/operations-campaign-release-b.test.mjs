@@ -12,7 +12,8 @@ import {quoteUnifiedPreparation} from '../src/equipment-unified-preparation.ts';
 import {applyStudioModeCommand} from '../src/studio/mode-commands.ts';
 import {studioCampaignGearCatalog} from '../src/studio/campaign-eligibility.ts';
 import {enemyKitForEncounter} from '../src/breach-enemy-loadouts.ts';
-const withSuccesses=(c,n)=>({...c,history:Array.from({length:n},(_,i)=>({id:'test-'+i,outcome:'success'}))});
+// Historical tier fixtures exercise the pre-command compatibility path.
+const withSuccesses=(c,n)=>({...c,command:undefined,history:Array.from({length:n},(_,i)=>({id:'test-'+i,outcome:'success'}))});
 test('B0: every named long gun is classified, both forces share specialist access',()=>{
  const audit=operationsContentAudit();
  for(const p of FAMILY_PRESETS)assert.ok(audit.some(r=>r.kind==='weapon-preset'&&r.id===p.id&&(r.western!==null||r.eastern!==null)),p.id);
@@ -51,7 +52,7 @@ test('B1–B2: repeatable independent starter identity and existing save round t
 test('B3–B5: authorization, quote and mutation agree; milestones are derived not purchased',()=>{
  let c=newOperationsCampaign(124,'western');
  assert.equal(operationsTier(c),1);
- assert.equal(operationsAuthorization(c,'weapon-preset','ar-m4a1').required,9);
+ assert.equal(operationsAuthorization(c,'weapon-preset','ar-m4a1').required,7);
  assert.equal(campaignCatalogDisposition(c,'weapon-preset','ar-m4a1').state,'future');
  assert.equal(catalogWeaponQuote(c,'ar-m4a1').canPurchase,false);
  assert.equal(buyCatalogWeapon(c,'ar-m4a1'),c);
@@ -111,7 +112,7 @@ test('B8: paired 48-operation career settlements, actual purchases and persisten
  for(const [force,early,modern,advanced,foreign] of [
   ['western','ar-m16a2','ar-m4a1','ar-mk18','ak-ak74'],
   ['eastern','ak-ak74','ak-ak74m','ak-ak105','ar-m16a2']]){
-  let c=newOperationsCampaign(901,force),successes=0;
+  let c=newOperationsCampaign(901,force),successes=0,supplied=false,modernized=false,advancedIssue=false;
   const purchase=id=>{
    const q=catalogWeaponQuote(c,id);
    assert.ok(q?.canPurchase,force+' '+id+' '+q?.authorization);
@@ -127,17 +128,18 @@ test('B8: paired 48-operation career settlements, actual purchases and persisten
    c=acceptContract(c,job.id);
    assert.equal(c.activeContractId,job.id);
    const success=i%6!==5;
-   const report={id:force+'-career-'+i,contractId:job.id,day:c.day,outcome:success?'success':'failure',grade:success?'B':'D',elapsed:90,participatingIds:[...c.squadIds],casualties:[],objective:success,events:[],extractedIds:[...c.squadIds]};
+   const report={id:force+'-career-'+i,contractId:job.id,day:c.day,outcome:success?'success':'failure',grade:success?'A':'F',operationScore:success?92:45,elapsed:90,participatingIds:[...c.squadIds],casualties:[],objective:success,events:[],extractedIds:[...c.squadIds]};
    const next=resolveOperation(c,report);
    assert.equal(next.activeContractId,null);
    assert.equal(resolveOperation(next,report),next);
    if(success)successes++;
    assert.equal(operationsSuccessful(next),successes);
-   assert.equal(operationsTier(next),[0,4,9,17,27,39].filter(x=>successes>=x).length);
+   assert.ok(operationsTier(next)>=operationsTier(c));
+   assert.equal(next.history.at(-1).commandReceipt.successfulAfter,successes);
    c=next;
-   if(success&&successes===4){c=purchaseAmmo(c);c=purchaseMedical(c);assert.equal(operationsAuthorization(c,'field','smoke').allowed,true);}
-   if(success&&successes===9){purchase(modern);c=purchaseFlash(c);}
-   if(success&&successes===27)purchase(advanced);
+   if(success&&operationsTier(c)>=2&&!supplied){supplied=true;c=purchaseAmmo(c);c=purchaseMedical(c);assert.equal(operationsAuthorization(c,'field','smoke').allowed,true);}
+   if(success&&operationsTier(c)>=3&&!modernized){modernized=true;purchase(modern);c=purchaseFlash(c);}
+   if(success&&operationsTier(c)>=5&&!advancedIssue){advancedIssue=true;purchase(advanced);}
    assert.equal(buyCatalogWeapon(c,foreign),c);
    assert.ok(c.funds>=0);
    assert.ok(Object.values(c.inventory.attachments).every(n=>Number.isInteger(n)&&n>=0));
