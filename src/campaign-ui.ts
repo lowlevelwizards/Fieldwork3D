@@ -30,7 +30,8 @@ import {uiNode as node,uiButton as button} from './ui/dom-elements.ts';
 /** Campaign screens. Render only on navigation and state changes, never per frame. */
 import {SQUAD_IDENTIFICATION_COLORS,type CampaignState,type CampaignOperator,type Contract}
  from './campaign-state.ts';
-import {isOperationsCareer} from './operations-campaign-profile.ts';
+import {isOperationsCareer,operationsForce,OPERATIONS_FORCES} from './operations-campaign-profile.ts';
+import {operationsProgressLabel} from './operations-content-policy.ts';
 import type {CampaignSlot} from './campaign-save-slots.ts';
 import type {CampaignCreationDraft} from './campaign-creation.ts';
 import {effectiveCampaignRules} from './campaign-rules.ts';
@@ -1892,6 +1893,8 @@ export class CampaignScreen{
   const {footer,utilities}=buildFooter();
   const overview=node('section','campaign-section campaign-overview');
   if(!dispatchHQ)overview.append(node('h2','','OPERATIONS DASHBOARD'));
+  const conventional=operationsForce(c);
+  if(conventional)overview.append(node('p','campaign-note',OPERATIONS_FORCES[conventional].label.toUpperCase()+' · '+operationsProgressLabel(c)));
   // The first viewport describes a decision instead of showing a lone button.
   const operations=projectOperationsSummary(c);
   const availableContracts=operations.cases;
@@ -1929,7 +1932,7 @@ export class CampaignScreen{
    dispatchHQ&&leadCase?
     button('REVIEW ASSIGNMENT',()=>this.reviewContract(leadCase,c,'RETURN TO HQ'),'campaign-primary'):
    availableContracts.length?
-    button((isOperationsCareer(c)?'BROWSE ORDERS · ':'BROWSE CONTRACTS · ')+availableContracts.length+' AVAILABLE',
+    button('BROWSE CONTRACTS · '+availableContracts.length+' AVAILABLE',
      ()=>activateTab('contracts'),'campaign-primary'):
     button('REVIEW SQUAD & READINESS',
      ()=>activateTab('personnel'),'campaign-primary');
