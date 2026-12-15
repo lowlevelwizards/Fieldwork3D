@@ -2772,7 +2772,9 @@ export class TacticalScene3D{
       this.rescueFigure.position.set(s.rescue.p.x,0,s.rescue.p.y);
     }else if(this.rescueFigure)this.rescueFigure.visible=false;
     const disclosedFirearms=(s.droppedFirearms??[]);
-    if(replayDisclosurePolicy||omniscient){
+    if(replayDisclosurePolicy?.mode==='squad'&&s.firearmMemory){
+      this.surrenderedFirearms.update([...s.firearmMemory.values()],()=>true);
+    }else if(replay||replayDisclosurePolicy||omniscient){
       this.surrenderedFirearms.update(disclosedFirearms,item=>
         presentDroppedFirearm(s,item,omniscient,replayDisclosurePolicy,
           p=>this.presentationSight.query(s,'effect','firearm:'+item.id,p)));
