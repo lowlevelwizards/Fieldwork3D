@@ -1,0 +1,39 @@
+name: Release C0 locomotion baseline
+on:
+  pull_request:
+    paths:
+      - 'scripts/verification/c0-locomotion-baseline.mjs'
+      - '.github/workflows/release-c0-locomotion-baseline.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-audit --no-fund
+      - name: Record exact source identity
+        run: git rev-parse HEAD
+      - name: Real simulation and world-space pose trace
+        run: node --experimental-strip-types scripts/verification/c0-locomotion-baseline.mjs --out artifacts/release-c0/locomotion.json
+      - name: Existing facing, replay and locomotion contracts
+        run: node --experimental-strip-types --test tests/release-d-facing-authority.test.mjs tests/breach-176.test.mjs tests/breach-185.test.mjs tests/breach-186.test.mjs tests/breach-157.test.mjs
+      - name: Existing multi-rig CPU probe
+        run: node --experimental-strip-types scripts/bench-operator-pose-pipeline.mjs --quick --out artifacts/release-c0/pose-cpu.json
+      - run: npm run check
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-c0-evidence
+          path: artifacts/release-c0/
+          if-no-files-found: ignore
