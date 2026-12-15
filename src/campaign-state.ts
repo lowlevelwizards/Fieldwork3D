@@ -1,3 +1,4 @@
+import {compactPersonnelForRecruit,nextRecruitIndex,validPersonnelArchive,type ArchivedPersonnel} from './campaign-personnel-archive.ts';
 import {initialLogistics,validLogistics,validRoutineAllocation,advanceCampaignDeliveries,settleCampaignLogistics,type LogisticsState,type RoutineAllocation} from './campaign-logistics.ts';
 import {initialCommandState,settleCommand,validCommandState,validCommandReceipt,validCommandEvidence,commandCapacity,type CommandState,type CommandReceipt,type CommandEvidence} from './career-command-policy.ts';
 import {assignAuthoredCampaignContract,assignmentBand,validCampaignAssignment,type CampaignAssignmentV1} from './campaign-assignment-policy.ts';
@@ -255,6 +256,8 @@ export type CampaignState={
  /** Shared command profile, absent on legacy conventional saves. */
  command?:CommandState;
  logistics?:LogisticsState;
+ personnelArchive?:ArchivedPersonnel[];
+ nextRecruitIndex?:number;
 };
 /** Site/architectural intel is distinct from actionable objective location intel.
  * Previous successful cases contribute leads, not a guaranteed room. */
@@ -533,8 +536,9 @@ export function readCampaign(raw:string|null):CampaignState|null{
     (o.confirmedDeathOperationId!==undefined&&(typeof o.confirmedDeathOperationId!=='string'||o.status!=='lost'||!!o.missingSinceOperationId||!Number.isInteger(o.confirmedDeathDay)))||
      !SKILL_NAMES.every(k=>Number.isFinite(o.skills?.[k])&&Number.isFinite(o.experience?.[k])&&Number.isFinite(o.aptitudes?.[k])))return null;
   }
+  if((c.personnelArchive!==undefined||c.nextRecruitIndex!==undefined)&&(!operationsForce(c)||!validPersonnelArchive(c)))return null;
   if(new Set(c.operators.map(o=>o.id)).size!==c.operators.length||
-    (c.serviceLinks!==undefined&&!validServiceLinks(c.serviceLinks,c.operators.map(o=>o.id))))return null;
+    (c.serviceLinks!==undefined&&!validServiceLinks(c.serviceLinks,[...c.operators,...(c.personnelArchive??[])].map(o=>o.id))))return null;
    if(c.dispatchSetup!==undefined&&
     (parsedRules?.template!=='dispatch'||!validDispatchSetup(c.dispatchSetup)))return null;
   if(c.dispatchDepartment!==undefined&&
@@ -1304,7 +1308,7 @@ export function campaignRecruitCost(c:CampaignState):number{
 /** One candidate and one authorization path; previews do not issue equipment. */
 export function campaignRecruitBlock(c:CampaignState):string|null{
  if(c.activeContractId)return 'Deployment committed';
- if(c.operators.length>=32)return 'Career archive capacity reached · existing records retained';
+ if(compactPersonnelForRecruit(c).operators.length>=32)return 'Career archive capacity reached · retained records still referenced';
  if(c.operators.filter(o=>o.status!=='lost'&&o.status!=='retired').length>=rosterCapacity(c)){
   const next=dispatchCareerProgress(c)?.next;
   return c.command||c.dispatchAuthorizations?'Roster full · earn the next personnel authorization':next?'Roster full · '+next.label+' at '+next.successful+' successful operations':'Active roster full';
@@ -1314,7 +1318,7 @@ export function campaignRecruitBlock(c:CampaignState):string|null{
  return null;
 }
 function buildRecruitCandidate(c:CampaignState,choice:number,used:readonly string[]):CampaignOperator{
- const i=c.operators.length;
+ const i=c.logistics?nextRecruitIndex(c):c.operators.length;
  const progressive=!!dispatchCareerProgress(c)||!!c.logistics;
  const identityIndex=progressive?i*3+choice:i;
  const id='recruit-'+i;
@@ -1330,7 +1334,7 @@ function buildRecruitCandidate(c:CampaignState,choice:number,used:readonly strin
 }
 /** Stable shortlist: no day-based reroll, no stock creation on preview. */
 export function campaignRecruitCandidates(c:CampaignState):CampaignOperator[]{
- const used=c.operators.map(o=>o.callsign),pool:CampaignOperator[]=[];
+ const used=[...c.operators,...(c.personnelArchive??[])].map(o=>o.callsign),pool:CampaignOperator[]=[];
  for(let i=0;i<(dispatchCareerProgress(c)||c.logistics?3:1);i++){
   const candidate=buildRecruitCandidate(c,i,used);
   pool.push(candidate);used.push(candidate.callsign);
@@ -1345,6 +1349,8 @@ export function hireRecruit(c:CampaignState,choice=0):CampaignState{
  const member=campaignRecruitCandidates(c)[choice];
  if(!member)return c;
  const cost=campaignRecruitCost(c),id=member.id;
+ c=compactPersonnelForRecruit(c);
+ if(c.logistics)c={...c,nextRecruitIndex:nextRecruitIndex(c)+1};
  const event:CareerEvent={id:'join-'+id+'-'+c.day,day:c.day,operatorId:id,
   kind:'joined',detail:'Joined the unit'};
  if(!hasIssuedPrimary(member.loadout))return projectCatalogInventory({...c,funds:charge(c,cost),operators:[...c.operators,member],journal:[...c.journal,event].slice(-1000)});
