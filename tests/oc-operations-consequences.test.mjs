@@ -356,3 +356,42 @@ test('UI3 distinguishes courier at exit from physically archived intel courier',
  assert.equal(missionText(s),'INTEL EXTRACTED · ACCOUNT FOR REMAINING SQUAD');
  assert.equal(s.phase,'running');
 });
+
+test('Verified Dispatch custody overrides contradictory abandoned casualty IDs',()=>{
+ const base=newCampaign(88119,createCampaignRules('dispatch'));
+ const job=base.contracts[0],active=acceptContract(base,job.id);
+ const report={id:'custody-'+job.id,contractId:job.id,day:active.day,outcome:'success',grade:'B',elapsed:90,
+  participatingIds:['rook','moss','ash','vale'],casualties:['rook','moss','ash'],
+  deceasedIds:['ash'],leftBehindIds:['rook','moss','ash'],handedOverIds:['rook','ash'],
+  evacuatedIds:['moss'],stabilizedIds:['rook','moss'],criticalIds:[],objective:true,events:[]};
+ const settled=resolveOperation(active,report);
+ for(const id of ['rook','moss']){
+  const o=settled.operators.find(o=>o.id===id);
+  assert.notEqual(o.status,'lost');assert.ok(o.recoveryDays>0);
+  assert.ok(!settled.contracts.some(k=>k.recoveryOperatorId===id));
+ }
+ const dead=settled.operators.find(o=>o.id==='ash');
+ assert.equal(dead.confirmedDeathOperationId,report.id);
+ assert.ok(!settled.squadIds.includes('ash'));
+ const old={...settled,operators:settled.operators.map(o=>o.id==='rook'?{...o,status:'lost',missingSinceOperationId:report.id,recoveryDays:7}:o)};
+ const repaired=readCampaign(JSON.stringify(old));assert.ok(repaired);
+ assert.equal(repaired.operators.find(o=>o.id==='rook').status,'reserve');
+ assert.equal(repaired.operators.find(o=>o.id==='rook').missingSinceOperationId,undefined);
+ assert.equal(repaired.operators.find(o=>o.id==='ash').status,'lost');
+ assert.equal(repaired.funds,old.funds);
+ assert.deepEqual(repaired.appliedResults,old.appliedResults);
+ const again=readCampaign(JSON.stringify(repaired));assert.ok(again);
+ assert.deepEqual(again.journal,repaired.journal);
+});
+
+test('Dispatch may persist an empty team after every member is genuinely missing',()=>{
+ const base=newCampaign(88120,createCampaignRules('dispatch'));
+ const job=base.contracts[0],active=acceptContract(base,job.id);
+ const report={id:'all-missing-'+job.id,contractId:job.id,day:active.day,outcome:'failure',grade:'F',elapsed:90,
+  participatingIds:[...active.squadIds],casualties:[...active.squadIds],leftBehindIds:[...active.squadIds],
+  stabilizedIds:[],criticalIds:[],evacuatedIds:[],objective:false,events:[]};
+ const settled=resolveOperation(active,report);assert.deepEqual(settled.squadIds,[]);
+ assert.ok(settled.operators.every(o=>o.status==='lost'));
+ const saved=readCampaign(JSON.stringify(settled));assert.ok(saved);assert.deepEqual(saved.squadIds,[]);
+ assert.equal(campaignSquadPresent(saved),false);
+});
