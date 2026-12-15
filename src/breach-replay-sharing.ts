@@ -51,7 +51,7 @@ export function reuseFrozenReplayValue<T>(
 
 const shareableFields=[
   'doors','shots','casings','dropped','impactMarks','grenades',
-  'flashBursts','atmosphere','smokeRegions','intel','known','rescue','objective','knowledge',
+  'flashBursts','atmosphere','smokeRegions','intel','known','observedContacts','observedFirearms','rescue','objective','knowledge',
   'civilians','civilianHarmEvents'
 ] as const satisfies readonly (keyof ReplayFrame)[];
 
