@@ -10,12 +10,13 @@ const frames=new WeakMap<TeamActor,TurnFrame>();
 export type FacingClaimStatus='accepted'|'aligned'|'invalid'|'spent'|'direct-correction'|'physical-busy'|'reserved'|'standalone';
 export type FacingClaimEvidence={owner:FacingOwner;goal:number;heading:number;requestedDelta:number;status:FacingClaimStatus;budget:number};
 export type FacingTickEvidence={start:number;end:number;actualDelta:number;angularRate:number;dt:number;
- owner:FacingOwner|null;legacyTurning:number;claims:FacingClaimEvidence[];commits:number;order:string|null};
-type FacingObserver={sink:(frame:FacingTickEvidence)=>void;claims:FacingClaimEvidence[];commits:number;start:number;dt:number};
+ owner:FacingOwner|null;legacyTurning:number;claims:FacingClaimEvidence[];commits:number;order:string|null;
+ goal:number|null;residual:number|null;committedDelta:number;directDelta:number;pivotSide:-1|1|null};
+type FacingObserver={sink:(frame:FacingTickEvidence)=>void;claims:FacingClaimEvidence[];commits:number;start:number;dt:number;committedDelta:number};
 const observers=new WeakMap<TeamActor,FacingObserver>();
 /** Actor-scoped QA only. Never saved or read by arbitration. */
 export function observeFacingTicks(a:TeamActor,sink?:FacingObserver['sink']):void{
- if(sink)observers.set(a,{sink,claims:[],commits:0,start:a.heading,dt:0});
+ if(sink)observers.set(a,{sink,claims:[],commits:0,start:a.heading,dt:0,committedDelta:0});
  else observers.delete(a);
 }
 function reportClaim(a:TeamActor,owner:FacingOwner,goal:number,status:FacingClaimStatus,budget:number):number{
@@ -25,7 +26,7 @@ function reportClaim(a:TeamActor,owner:FacingOwner,goal:number,status:FacingClai
 }
 export function beginFacingTick(a:TeamActor,dt:number):void{
  const observer=observers.get(a);
- if(observer){observer.start=a.heading;observer.dt=dt;observer.claims=[];observer.commits=0;}
+ if(observer){observer.start=a.heading;observer.dt=dt;observer.claims=[];observer.commits=0;observer.committedDelta=0;}
  if(a.side!=='blue')return;
  let f=frames.get(a);
  if(!f){f={active:true,start:a.heading,owner:null,spent:false,dt};frames.set(a,f);}
@@ -37,8 +38,15 @@ export function endFacingTick(a:TeamActor):void{
  const observer=observers.get(a);
  if(observer){
   const actualDelta=angleDifference(observer.start,a.heading);
+  let accepted:FacingClaimEvidence|undefined;
+  for(let i=observer.claims.length-1;i>=0;i--)if(observer.claims[i].budget>0){accepted=observer.claims[i];break;}
+  const goal=accepted?.goal??null;
   observer.sink({start:observer.start,end:a.heading,actualDelta,angularRate:observer.dt>0?actualDelta/observer.dt:0,
-   dt:observer.dt,owner:f?.active?f.owner:null,legacyTurning:a.turning,claims:observer.claims,commits:observer.commits,order:a.plan?.[0]?.kind??null});
+   dt:observer.dt,owner:f?.active?f.owner:accepted?.owner??null,legacyTurning:a.turning,
+   claims:observer.claims,commits:observer.commits,order:a.plan?.[0]?.kind??null,
+   goal,residual:goal===null?null:angleDifference(a.heading,goal),
+   committedDelta:observer.committedDelta,directDelta:angleDifference(observer.start+observer.committedDelta,a.heading),
+   pivotSide:a.pivotEpisode?.side??null});
  }
  if(f)f.active=false;
 }
@@ -75,7 +83,7 @@ export function commitFacingDelta(a:TeamActor,delta:number,dt:number,rate:number
  const step=Math.max(-dt*rate,Math.min(dt*rate,delta));
  a.heading+=step;
  a.turning=Math.abs(delta);
- const observer=observers.get(a);if(observer&&Math.abs(step)>1e-6)observer.commits++;
+ const observer=observers.get(a);if(observer){observer.committedDelta+=step;if(Math.abs(step)>1e-6)observer.commits++;}
 }
 /** Collision/traversal needs shortest-arc alignment, not a speculative alternate pivot. */
 export function alignPhysicalFacing(a:TeamActor,goal:number,dt:number,tolerance=.12):boolean{
