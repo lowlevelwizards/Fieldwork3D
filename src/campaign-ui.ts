@@ -1,3 +1,5 @@
+import {commandReceiptLabel,commandFundingRange,commandProgress,commandConfidenceLabel} from './career-command-policy.ts';
+import {operationsSuccessful} from './operations-content-policy.ts';
 import {quoteIncidentFunding,incidentFundingLabel,projectedCareerFunding} from './dispatch-career-economy.ts';
 import type {CatalogViewState} from './ui/campaign/visual-catalog.ts';
 import {createCareerSupply} from './ui/campaign/supply.ts';
@@ -1568,6 +1570,7 @@ export class CampaignScreen{
    facts.append(node('span','','GRADE '+report.grade),
     node('span','',report.participatingIds.length+' OPERATORS'));
    article.append(facts);
+   if(report.commandReceipt)article.append(node('p','campaign-note',commandReceiptLabel(report.commandReceipt)));
    if(report.replayId&&this.handlers.openCampaignReplay)article.append(button('WATCH REPLAY',
     ()=>this.handlers.openCampaignReplay?.(report.replayId!),'campaign-landing-link'));
    if(report.recoveredEvidence?.length)article.append(node('p','campaign-note',
@@ -1895,7 +1898,21 @@ export class CampaignScreen{
   const overview=node('section','campaign-section campaign-overview');
   if(!dispatchHQ)overview.append(node('h2','','OPERATIONS DASHBOARD'));
   const conventional=operationsForce(c);
-  if(conventional)overview.append(node('p','campaign-note',OPERATIONS_FORCES[conventional].label.toUpperCase()+' · '+operationsProgressLabel(c)));
+  if(conventional){
+   overview.append(node('p','campaign-note',OPERATIONS_FORCES[conventional].label.toUpperCase()+' · '+operationsProgressLabel(c)));
+   if(c.command){
+    const p=commandProgress(c.command,operationsSuccessful(c)),progress=node('details','campaign-command-progress');
+    progress.append(node('summary','','COMMAND · '+commandConfidenceLabel(p.confidence).toUpperCase()+' · '+p.confidence+'/100'));
+    if(p.next)progress.append(node('p','campaign-note','NEXT AUTHORIZATION · '+p.next.label),
+     node('p','campaign-note','MERIT '+p.merit+'/'+p.next.merit+' · SERVICE '+p.successful+'/'+p.next.successful+' · CONFIDENCE '+p.confidence+'/'+p.next.standing),
+     node('p','campaign-note',p.next.deployment+' FIELD / '+p.next.roster+' ROSTER CAPACITY'));
+    else progress.append(node('p','campaign-note','All equipment tiers authorized.'));
+    if(p.underReview)progress.append(node('p','campaign-note','New authorizations paused. Earn confidence through successful operations; existing capabilities retained.'));
+    const latest=c.history.at(-1)?.commandReceipt;
+    if(latest)progress.append(node('p','campaign-note',commandReceiptLabel(latest)));
+    overview.append(progress);
+   }
+  }
   // The first viewport describes a decision instead of showing a lone button.
   const operations=projectOperationsSummary(c);
   const availableContracts=operations.cases;
@@ -3537,6 +3554,7 @@ export class CampaignScreen{
     terms.append(timing,node('span','',(['','Low','Moderate','High'][contract.risk]+' risk · '+incidentFundingLabel(campaign,contract))));facts.append(terms);if(!campaign.dispatchAuthorizations)facts.append(node('small','campaign-note','Legacy funding applies until the next reviewed response.'));else {const f=projectedCareerFunding(campaign,contract);facts.append(node('small','campaign-note','Estimated net '+f.minimum+'–'+f.maximum+' CR · '+f.overhead+' CR roster overhead · conduct support varies.'));}panel.append(facts,primaryInfo);
    }else{
     if(contract.dispatchCase)panel.append(node('p','campaign-briefing-site',contract.dispatchCase.archetype.replace(/-/g,' ')+' · '+({small:'Compact site',standard:'Standard site',expanded:'Large site'} as const)[contract.scale]));
+    if(campaign.command){const range=commandFundingRange(contract.reward);caseFacts.append(node('p','campaign-note','Successful operation: '+range.minimum+'–'+range.maximum+' CR based on grade. Failure earns no completion allocation.'))}
     panel.append(caseFacts,primaryInfo);
    }
   }else panel.append(primaryInfo,caseFacts);
