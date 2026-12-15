@@ -1,3 +1,4 @@
+import {advanceOperationalContinuity,actualContinuationReceipt,operationalArchive,validOperationalBoard,validContinuationReceipt,type OperationLink,type ContinuationReceipt} from './operations-continuity.ts';
 import {compactPersonnelForRecruit,nextRecruitIndex,validPersonnelArchive,type ArchivedPersonnel} from './campaign-personnel-archive.ts';
 import {initialLogistics,validLogistics,validRoutineAllocation,advanceCampaignDeliveries,settleCampaignLogistics,type LogisticsState,type RoutineAllocation} from './campaign-logistics.ts';
 import {initialCommandState,settleCommand,validCommandState,validCommandReceipt,validCommandEvidence,commandCapacity,type CommandState,type CommandReceipt,type CommandEvidence} from './career-command-policy.ts';
@@ -165,6 +166,8 @@ export type Contract={
  dispatchCase?:DispatchCaseV1;
  /** Immutable authored assignment; old contracts keep their legacy generator. */
  assignment?:CampaignAssignmentV1;
+ /** Causal, bounded authored continuation, absent on independent orders. */
+ continuity?:OperationLink;
  /** Versioned public narrative identity, independent of simulation state. */
  narrative?:DispatchNarrative;
  /** Case-local deployment preference, recorded on acceptance. */
@@ -181,6 +184,8 @@ export type CampaignReport={
  commandEvidence?:CommandEvidence;
  commandReceipt?:CommandReceipt;
  routineAllocation?:RoutineAllocation;
+ /** Actual order created by this settlement; immutable historical receipt. */
+ continuationOrder?:ContinuationReceipt;
  objective:boolean;events:CareerEvent[];
  /** Optional OC outcome metadata. Legacy results remain unchanged. */
  disposition?:import('./breach-operation-outcomes.ts').OperationDisposition;
@@ -377,11 +382,12 @@ export function startingOperator(id:string,i:number,seed:number):CampaignOperato
 export function createContracts(seed:number,day:number,existing:readonly Contract[]=[],pressure:Record<string,number>={},dispatch=false,career?:CampaignState):Contract[]{
  const settled=existing.filter(c=>c.status!=='available'&&c.status!=='accepted');
  // Keep the bounded revealed graph records even after ordinary history rotates.
- const archive=[...settled.filter(c=>c.graph),...settled.filter(c=>!c.graph).slice(-80)];
+ const operational=career&&operationsForce(career)?operationalArchive(existing,day):null;
+ const archive=[...settled.filter(c=>c.graph||operational?.retain.has(c.id)),...settled.filter(c=>!c.graph&&!operational?.members.has(c.id)).slice(-80)];
  const active=existing.filter(c=>c.status==='available'||c.status==='accepted');
  const offers:Contract[]=[...active];
  const conventional=!!career&&!!operationsForce(career);
- const hasAccessible=()=>offers.some(k=>k.status==='available'&&k.deadline>=day&&k.risk===1&&k.scale!=='expanded'&&!!k.assignment&&k.assignment.environment.power==='supplied'&&(k.assignment.environment.mode==='day'||k.assignment.environment.mode==='evening'));
+ const hasAccessible=()=>offers.some(k=>k.status==='available'&&k.deadline>=day&&!k.followUpOf&&k.risk===1&&k.scale!=='expanded'&&!!k.assignment&&k.assignment.environment.power==='supplied'&&(k.assignment.environment.mode==='day'||k.assignment.environment.mode==='evening'));
  const needsIndependent=dispatch&&existing.some(k=>k.graph);
  const needsRoutine=!!career?.dispatchCareerProfile;
  const hasRoutine=()=>offers.some(k=>k.dispatchCase?.careerBand===0&&k.status==='available'&&(responseIsQueued(k)?k.dispatchQueueDays!>0:k.deadline>day)&&(k.responseTiming??'planned')==='planned');
@@ -561,6 +567,7 @@ export function readCampaign(raw:string|null):CampaignState|null{
    const teamLimit=parsedRules?.template==='dispatch'||c.command?MAX_DEPLOYMENT_SIZE:4;
    const performance=gradedOperation(report);
    if(report.operationScore!==undefined&&!performance)return null;
+   if(report.continuationOrder!==undefined&&(!operationsForce(c)||!validContinuationReceipt(report.continuationOrder,report)))return null;
    if(report.routineAllocation!==undefined&&(!operationsForce(c)||!validRoutineAllocation(report.routineAllocation)))return null;
    if(report.commandEvidence!==undefined&&(!operationsForce(c)||!validCommandEvidence(report.commandEvidence)))return null;
    if(report.commandReceipt!==undefined&&(!c.command||!validCommandReceipt(report.commandReceipt,report)||report.commandReceipt.after.tier>c.command.tier||report.commandReceipt.successfulAfter>operationsSuccessful(c)))return null;
@@ -624,6 +631,7 @@ export function readCampaign(raw:string|null):CampaignState|null{
      if(contract.scale!==shape.scale||contract.risk!==shape.risk)return null;
     }
   }
+  if(!validOperationalBoard(c))return null;
   const graphRows=c.contracts.filter(k=>k.graph);
   if(graphRows.length>MAX_GRAPH_NODES||new Set(graphRows.map(k=>k.id)).size!==graphRows.length||
     new Set(graphRows.map(k=>k.graph!.rootId)).size>MAX_GRAPH_ROOTS||graphRows.some(k=>{
@@ -1026,6 +1034,8 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
    leadRecovered?(contract.kind==='intel'?'capture':'intel'):undefined;
  if(contract.graph){
   contracts=advanceDispatchGraph(contracts,contract,r,day,{...calendar,operators:settledOperators});
+ }else if(operationsForce(c)){
+  contracts=advanceOperationalContinuity(contracts,contract,r,day,{...calendar,operators:settledOperators,...(commandCycle?{command:commandCycle.state,operationsSuccessfulCount:commandCycle.receipt.successfulAfter}:{})});
  }else if(nextKind){
   const template=CONTRACTS.find(k=>k.kind===nextKind)!;
   const followup:Contract={id:contract.id+'-followup-'+nextKind,
@@ -1095,6 +1105,8 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
  });
  const recoveredStock=settleRecoveredPrimaryStock(c,r,serials);
  const persistedReport={...r};
+ delete persistedReport.continuationOrder;
+ const continuationOrder=operationsForce(c)?actualContinuationReceipt(contracts,contract):undefined;
  if(r.leftBehindIds)persistedReport.leftBehindIds=[...missing];
  delete persistedReport.routineAllocation;delete persistedReport.commandReceipt;delete persistedReport.dispatchGrants;delete persistedReport.narrativeSnapshot;delete persistedReport.dispatchConduct;delete persistedReport.dispatchAuthorization;delete persistedReport.dispatchFunding;delete persistedReport.dispatchProgression;
  if(!conduct)delete persistedReport.dispatchConductEvidence;
@@ -1120,6 +1132,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   supplies:{...c.supplies,ammo:c.supplies.ammo+returnedPrimaryAmmo+recoveredStock.rounds,flash:Math.max(0,(c.supplies.flash??4)-clampFlashUse(r.flashUsed))},
   activeContractId:null,
   history:[...c.history,{...persistedReport,gains:gainedSkills,
+   ...(continuationOrder?{continuationOrder}:{}),
    ...(commandCycle?{commandReceipt:commandCycle.receipt}:{}),
    ...(departmentCycle?{dispatchCareer:departmentCycle.receipt}:{}),
    ...(conduct?{dispatchConduct:conduct}:{}),
