@@ -2049,6 +2049,7 @@ export class CampaignScreen{
    const panel=registry.panels.get(tab);
    const entry=Array.from(panel?.querySelectorAll<HTMLDetailsElement>('details[data-campaign-detail]')??[]).find(el=>el.dataset.campaignDetail===route);
    if(entry&&!entry.open)entry.querySelector<HTMLElement>('summary')?.click();
+   if(entry&&route==='recruitment'&&entry.classList.contains('cxr-touch-recruit'))entry.scrollIntoView({block:'start'});
   }
   this.homeNavigate=activateTab;
   if(!priorNav)nav.addEventListener('keydown',event=>{
