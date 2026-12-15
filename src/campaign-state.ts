@@ -1,4 +1,4 @@
-import {initialCommandState,settleCommand,validCommandState,validCommandReceipt,validCommandEvidence,type CommandState,type CommandReceipt,type CommandEvidence} from './career-command-policy.ts';
+import {initialCommandState,settleCommand,validCommandState,validCommandReceipt,validCommandEvidence,commandCapacity,type CommandState,type CommandReceipt,type CommandEvidence} from './career-command-policy.ts';
 import {assignAuthoredCampaignContract,assignmentBand,validCampaignAssignment,type CampaignAssignmentV1} from './campaign-assignment-policy.ts';
 import {operationsTier,operationsSuccessful} from './operations-content-policy.ts';
 import {operationsContentTier} from './operations-content-foundation.ts';
@@ -300,7 +300,7 @@ function retainInvestigationEvidence(c:CampaignState,job:Contract,r:CampaignRepo
  return retained;
 }
 /** MIA personnel are not secretly deployable after medical recovery time passes. */
-export function campaignSquadPresent(c:Pick<CampaignState,'operators'|'squadIds'>&Partial<Pick<CampaignState,'rules'|'dispatchCareerProfile'|'dispatchDepartment'|'dispatchAuthorizations'|'operationsProfile'>>):boolean{
+export function campaignSquadPresent(c:Pick<CampaignState,'operators'|'squadIds'>&Partial<Pick<CampaignState,'rules'|'dispatchCareerProfile'|'dispatchDepartment'|'dispatchAuthorizations'|'operationsProfile'|'command'>>):boolean{
  const size=c.squadIds.length;
  return ((c.rules?.template==='dispatch'||isOperationsCareer(c))?size>=1&&size<=campaignDeploymentCapacity(c):size===4)&&new Set(c.squadIds).size===size&&
   c.squadIds.every(id=>{
@@ -547,6 +547,7 @@ export function readCampaign(raw:string|null):CampaignState|null{
   if(c.command!==undefined&&(!operationsForce(c)||!validCommandState(c.command)))return null;
   const commandReports=c.history.filter(r=>r?.commandReceipt!==undefined);
   if(commandReports.length&&!c.command)return null;
+  if(c.command&&(operationsSuccessful(c)<commandCapacity(c.command).successful||c.operators.filter(o=>o.status!=='lost'&&o.status!=='retired').length>commandCapacity(c.command).roster))return null;
   for(const report of c.history){
    if(!report||typeof report!=='object')return null;
    const teamLimit=parsedRules?.template==='dispatch'||c.command?MAX_DEPLOYMENT_SIZE:4;
@@ -773,6 +774,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
  const performance=gradedOperation(r);
  if(r.operationScore!==undefined&&!performance)return c;
  if(r.commandEvidence!==undefined&&(!operationsForce(c)||!validCommandEvidence(r.commandEvidence)))return c;
+ if(operationsForce(c)&&r.recoveredEvidence!==undefined&&(!Array.isArray(r.recoveredEvidence)||r.recoveredEvidence.length>7||!r.recoveredEvidence.every(validRecoveredIntelReceipt)||new Set(r.recoveredEvidence.map(e=>e.id)).size!==r.recoveredEvidence.length))return c;
  const commandCycle=operationsForce(c)?settleCommand(c.command??initialCommandState(operationsTier(c)),operationsSuccessful(c),contract,r):null;
  const gained=commandCycle?commandCycle.receipt.net:r.outcome==='success'?contract.reward:0;
  // Dispatch service settlement is pure and opt-in. Unreviewed historical
