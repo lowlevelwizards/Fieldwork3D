@@ -17,7 +17,7 @@ export function operationsTier(c:Pick<CampaignState,'history'>):OperationsTier{
 }
 export function operationsAuthorization(c:CampaignState,kind:string,id:string,slot?:EquipmentSlot){
  const force=operationsForce(c);if(!force)return null;
- const cosmetic=kind==='solid-color'&&isGarmentSolidId(id)||kind==='identity-marking'&&!!identityMarking(id)||kind==='wardrobe-style'&&WARDROBE_ITEMS.some(x=>x.slot==='footwear'&&x.id===id);
+ const cosmetic=kind==='solid-color'&&isGarmentSolidId(id)||kind==='identity-marking'&&identityMarking(id)?.kind==='field-band'||kind==='wardrobe-style'&&WARDROBE_ITEMS.some(x=>x.slot==='footwear'&&x.id===id);
  const tier=cosmetic?1:kind==='equipment'&&(!EQUIPMENT_CATALOG[id]||slot&&EQUIPMENT_CATALOG[id].slot!==slot)?undefined:operationsContentTier(force,kind,id);
  if(tier===undefined)return {allowed:false,required:null,reason:'Outside '+force+' conventional equipment pool'};
  const required=OPERATIONS_TIER_THRESHOLDS[tier-1];
