@@ -3,7 +3,7 @@
  */
 import type {FootstepInput} from './breach-footsteps.ts';
 import type {LocomotionMode} from './breach-locomotion.ts';
-import {angleDifference} from './breach-foot-yaw.ts';
+import {angleDifference,plannedBootYaw,rigYawToHeading} from './breach-foot-yaw.ts';
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
 export type DirectionalFootPlan={
  travelProjection:number;travelLead:number;sideBias:number;
@@ -24,12 +24,11 @@ export function directionalFootPlan(input:FootstepInput,
  // same turn and clearance rules, and neither teleports a planted anchor.
  const sideBias=lateral?(mode==='strafe-right'?1:-1)*
    (lead?.75:.38):0;
- const facing=input.facingYaw??-input.rootYaw;
+ const facing=input.facingYaw??rigYawToHeading(input.rootYaw);
  // An in-place corrective boot faces toward the requested orientation
  // in bounded increments; a planted boot keeps its prior world yaw.
- const delta=angleDifference(currentBootYaw,input.rootYaw);
  const landingFacing=mode==='pivot'?
-   -(currentBootYaw+clamp(delta,-.52,.52)):facing;
+   rigYawToHeading(plannedBootYaw(currentBootYaw,input.rootYaw,undefined,input.turnSide)):facing;
  return {travelProjection:projection,travelLead,sideBias,
    landingFacing,lead,reverse,lateral};
 }
