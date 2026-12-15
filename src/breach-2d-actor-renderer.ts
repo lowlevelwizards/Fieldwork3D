@@ -217,8 +217,9 @@ function sprite(a:TeamActor){
     const visible=presentActor(state,a,replaying&&replayKnowledge.omniscient,
       replaying?replayKnowledge.disclosure():null);
     if(!visible){
-      const memory=replaying?lastKnown(state,a.id):liveContactPresentation(state,a.id);
-      if(!replayKnowledge.observerId&&memory&&(!replaying||a.health>0&&state.seconds-memory.at<25)){
+      const recordedMemory=replaying&&!replayKnowledge.observerId&&state.contactMemory!==undefined;
+      const memory=replaying&&!recordedMemory?lastKnown(state,a.id):liveContactPresentation(state,a.id);
+      if(!replayKnowledge.observerId&&memory&&(!replaying||recordedMemory||a.health>0&&state.seconds-memory.at<25)){
         draw.fillStyle=memory.status==='heard'?'#e6bb828e':'#d19d837e';
         draw.font='700 16px "Saira Condensed",sans-serif';draw.textAlign='center';
         draw.fillText(memory.status==='heard'?'~':'?',memory.p.x,memory.p.y);
@@ -406,10 +407,12 @@ function contacts(){
   }
   // Physical firearm identity comes from the same replayed Session data as
   // the 3D evidence marker. Never expose an unseen hostile's former location.
-  const firearmItems=replaying||omni?(state.droppedFirearms??[]):
+  const recordedFirearmMemory=replaying&&replayKnowledge.disclosure()?.mode==='squad'&&state.firearmMemory;
+  const firearmItems=recordedFirearmMemory?[...recordedFirearmMemory.values()]:
+    replaying||omni?(state.droppedFirearms??[]):
     projectLiveFirearms(state.droppedFirearms??[],state.firearmMemory,item=>liveVisibility(state,item.p));
   for(const item of firearmItems){
-    if(item.status==='retrieved'||(replaying||omni)&&!presentDroppedFirearm(state,item,omni,
+    if(item.status==='retrieved'||!recordedFirearmMemory&&(replaying||omni)&&!presentDroppedFirearm(state,item,omni,
       replaying?replayKnowledge.disclosure():null,p=>liveVisibility(state,p)))continue;
     const x=item.p.x,y=item.p.y;
     if(item.status==='secured'){
