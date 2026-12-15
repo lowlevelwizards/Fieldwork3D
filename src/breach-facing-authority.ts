@@ -7,27 +7,55 @@ import {angleDifference,interruptsWatch} from './breach-plan.ts';
 export type FacingOwner='physical'|'danger'|'attention'|'travel'|'combat';
 type TurnFrame={active:boolean;start:number;owner:FacingOwner|null;spent:boolean;dt:number};
 const frames=new WeakMap<TeamActor,TurnFrame>();
+export type FacingClaimStatus='accepted'|'aligned'|'invalid'|'spent'|'direct-correction'|'physical-busy'|'reserved'|'standalone';
+export type FacingClaimEvidence={owner:FacingOwner;goal:number;heading:number;requestedDelta:number;status:FacingClaimStatus;budget:number};
+export type FacingTickEvidence={start:number;end:number;actualDelta:number;angularRate:number;dt:number;
+ owner:FacingOwner|null;legacyTurning:number;claims:FacingClaimEvidence[];commits:number;order:string|null};
+type FacingObserver={sink:(frame:FacingTickEvidence)=>void;claims:FacingClaimEvidence[];commits:number;start:number;dt:number};
+const observers=new WeakMap<TeamActor,FacingObserver>();
+/** Actor-scoped QA only. Never saved or read by arbitration. */
+export function observeFacingTicks(a:TeamActor,sink?:FacingObserver['sink']):void{
+ if(sink)observers.set(a,{sink,claims:[],commits:0,start:a.heading,dt:0});
+ else observers.delete(a);
+}
+function reportClaim(a:TeamActor,owner:FacingOwner,goal:number,status:FacingClaimStatus,budget:number):number{
+ const observer=observers.get(a);
+ if(observer)observer.claims.push({owner,goal,heading:a.heading,requestedDelta:angleDifference(a.heading,goal),status,budget});
+ return budget;
+}
 export function beginFacingTick(a:TeamActor,dt:number):void{
+ const observer=observers.get(a);
+ if(observer){observer.start=a.heading;observer.dt=dt;observer.claims=[];observer.commits=0;}
  if(a.side!=='blue')return;
  let f=frames.get(a);
  if(!f){f={active:true,start:a.heading,owner:null,spent:false,dt};frames.set(a,f);}
  else{f.active=true;f.start=a.heading;f.owner=null;f.spent=false;f.dt=dt;}
  a.turning=0;
 }
-export function endFacingTick(a:TeamActor):void{const f=frames.get(a);if(f)f.active=false;}
-export function claimFacing(a:TeamActor,owner:FacingOwner,goal:number,dt:number):number{
- if(!Number.isFinite(goal)||!Number.isFinite(dt)||dt<=0)return 0;
+export function endFacingTick(a:TeamActor):void{
  const f=frames.get(a);
- if(!f?.active)return dt;
+ const observer=observers.get(a);
+ if(observer){
+  const actualDelta=angleDifference(observer.start,a.heading);
+  observer.sink({start:observer.start,end:a.heading,actualDelta,angularRate:observer.dt>0?actualDelta/observer.dt:0,
+   dt:observer.dt,owner:f?.active?f.owner:null,legacyTurning:a.turning,claims:observer.claims,commits:observer.commits,order:a.plan?.[0]?.kind??null});
+ }
+ if(f)f.active=false;
+}
+export function claimFacing(a:TeamActor,owner:FacingOwner,goal:number,dt:number):number{
+ if(!Number.isFinite(goal)||!Number.isFinite(dt)||dt<=0)return reportClaim(a,owner,goal,'invalid',0);
+ const f=frames.get(a);
+ if(!f?.active)return reportClaim(a,owner,goal,'standalone',dt);
  // A direct, oriented collision or traversal correction already owns this tick.
- if(f.spent||Math.abs(angleDifference(f.start,a.heading))>1e-6)return 0;
- if(owner==='combat'&&physicalFacingBusy(a))return 0;
+ if(f.spent)return reportClaim(a,owner,goal,'spent',0);
+ if(Math.abs(angleDifference(f.start,a.heading))>1e-6)return reportClaim(a,owner,goal,'direct-correction',0);
+ if(owner==='combat'&&physicalFacingBusy(a))return reportClaim(a,owner,goal,'physical-busy',0);
  // An already-aligned attention or travel request does not consume time,
  // but an aligned physical/danger commitment must not be redirected by fire.
- if(f.owner==='physical'||f.owner==='danger'||f.owner==='attention'&&(owner==='travel'||owner==='combat'))return 0;
+ if(f.owner==='physical'||f.owner==='danger'||f.owner==='attention'&&(owner==='travel'||owner==='combat'))return reportClaim(a,owner,goal,'reserved',0);
  f.owner=owner;
  if(Math.abs(angleDifference(a.heading,goal))>1e-6)f.spent=true;
- return Math.min(dt,f.dt);
+ return reportClaim(a,owner,goal,f.spent?'accepted':'aligned',Math.min(dt,f.dt));
 }
 export function facingOwner(a:TeamActor):FacingOwner|null{
  const f=frames.get(a);return f?.active?f.owner:null;
@@ -47,6 +75,7 @@ export function commitFacingDelta(a:TeamActor,delta:number,dt:number,rate:number
  const step=Math.max(-dt*rate,Math.min(dt*rate,delta));
  a.heading+=step;
  a.turning=Math.abs(delta);
+ const observer=observers.get(a);if(observer&&Math.abs(step)>1e-6)observer.commits++;
 }
 /** Collision/traversal needs shortest-arc alignment, not a speculative alternate pivot. */
 export function alignPhysicalFacing(a:TeamActor,goal:number,dt:number,tolerance=.12):boolean{
