@@ -3,7 +3,7 @@
  */
 import {classifyLocomotion,lateralAxis,sideOffset,uncrossed,
   type LocomotionMode} from './breach-locomotion.ts';
-import {footArticulation} from './breach-foot-articulation.ts';
+import {advanceHybridContact,sampleContactPhase} from './breach-hybrid-contact.ts';
 import {horizontalLegReach,fitLandingToHip,LEG_HIP_SIDE} from './breach-leg-geometry.ts';
 export type GroundPoint={x:number;y:number};
 export type FootPhase='planted'|'unloading'|'swinging'|'landing'|'recovering';
@@ -46,8 +46,6 @@ export type FootTarget={position:GroundPoint;height:number;
   reason?:StepReason;progress?:number;pitch?:number;}
 const clamp=(x:number,min:number,max:number)=>Math.max(min,Math.min(max,x));
 const deltaAngle=(a:number,b:number)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
-const mix=(a:number,b:number,t:number)=>a+(b-a)*t;
-const ease=(t:number)=>t*t*(3-2*t);
 const distance=(a:GroundPoint,b:GroundPoint)=>Math.hypot(a.x-b.x,a.y-b.y);
 const copy=(p:GroundPoint):GroundPoint=>({x:p.x,y:p.y});
 const lateral=(position:GroundPoint,yaw:number,side:number,
@@ -284,43 +282,17 @@ function startStep(s:FootstepScheduler,index:number,input:FootstepInput){
   if(strafe)s.shuffleNext=s.shuffleNext==='lead'?'follow':'lead';
 }
 function progress(foot:FootstepState,input:FootstepInput){
-  // Advance by timestamps, never by render dt. Avoid stale anchors on a
-  // skipped frame and preserve the touchdown world position exactly.
-  for(let count=0;count<5;count++){
-    const end=foot.phaseStart+foot.phaseDuration;
-    if(foot.phase==='planted'||input.time<end-1e-8)break;
-    foot.phaseStart=end;
-    if(foot.phase==='unloading'){
-      foot.phase='swinging';foot.phaseDuration=foot.swingDuration;
-      foot.contact=false;
-    }else if(foot.phase==='swinging'){
-      foot.phase='landing';foot.phaseDuration=foot.landingDuration;
-      foot.plantedAt=copy(foot.swingTo);foot.worldYaw=foot.targetYaw;
-      foot.lastTouchdown=end;foot.contact=true;
-    }else if(foot.phase==='landing'){
-      foot.phase='recovering';foot.phaseDuration=foot.recoveryDuration;
-    }else if(foot.phase==='recovering'){
-      foot.phase='planted';foot.phaseDuration=0;
-    }
-  }
+  advanceHybridContact(foot,input.time);
 }
 function target(foot:FootstepState,input:FootstepInput):FootTarget{
-  if(foot.phase!=='swinging'){
-    const progress=foot.phaseDuration>0?
-      clamp((input.time-foot.phaseStart)/foot.phaseDuration,0,1):0;
-    const movement=footArticulation(foot.phase,progress);
-    return {position:copy(foot.plantedAt),height:0,
-      worldYaw:foot.worldYaw,phase:foot.phase,contact:foot.contact,
-      reason:foot.reason,progress,pitch:movement.pitch};
-  }
-  const t=clamp((input.time-foot.phaseStart)/foot.phaseDuration,0,1);
-  const e=ease(t),movement=footArticulation('swinging',t);
-  return {position:{x:mix(foot.swingFrom.x,foot.swingTo.x,e),
-    y:mix(foot.swingFrom.y,foot.swingTo.y,e)},
-    height:movement.rise*(foot.swingLift??(input.cautious?2.1:3.4)),
-    worldYaw:foot.fromYaw+deltaAngle(foot.fromYaw,foot.targetYaw)*e,
-    phase:foot.phase,contact:false,reason:foot.reason,progress:t,
-    pitch:movement.pitch};
+  // Preserve the legacy planted progress convention, but share the actual
+  // geometry and phase transitions with the production fixed-step gait.
+  const t=foot.phaseDuration>0?clamp((input.time-foot.phaseStart)/foot.phaseDuration,0,1):0;
+  const swing=foot.phase==='swinging';
+  return sampleContactPhase(foot.phase,t,
+    swing?foot.swingFrom:foot.plantedAt,swing?foot.swingTo:foot.plantedAt,
+    swing?foot.fromYaw:foot.worldYaw,swing?foot.targetYaw:foot.worldYaw,
+    foot.swingLift??(input.cautious?2.1:3.4),foot.reason);
 }
 export function advanceFootsteps(s:FootstepScheduler,source:FootstepInput):
   [FootTarget,FootTarget]{
