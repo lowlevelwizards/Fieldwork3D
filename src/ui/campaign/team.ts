@@ -157,7 +157,7 @@ export function createCareerTeam(c:CampaignState,a:{
     a.handlers.removeDeploymentMember?.(id);
    },'cxr-touch-remove');
    remove.setAttribute('aria-label','Remove '+(o?.callsign??'operator')+' from team');
-   remove.title='Return to roster';remove.disabled=p.locked||c.squadIds.length<=1;
+   remove.title='Return to roster';remove.disabled=p.locked||(c.squadIds.length<=1&&active);
    tile.append(remove);
   }
   register(tile,target,active?o!.id:undefined);return tile;
@@ -176,6 +176,7 @@ export function createCareerTeam(c:CampaignState,a:{
  // Keep recruitment discoverable to existing HQ deep links, without a modal.
  const recruitment=node('details','cxr-team-roster-route cxr-touch-recruit');
  recruitment.dataset.campaignDetail='recruitment';recruitment.open=true;
+ recruitment.addEventListener('toggle',()=>{if(recruitment.open)a.paint(recruitment);});
  recruitment.append(node('summary','','Recruitment · '+p.active.length+'/'+p.rosterCapacity));
  if(p.recruitBlock)recruitment.append(node('p','campaign-note',p.recruitBlock));
  else {
