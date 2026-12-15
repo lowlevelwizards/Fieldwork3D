@@ -1,5 +1,5 @@
 import type {CampaignState} from './campaign-state.ts';
-import {operationsAuthorization} from './operations-content-policy.ts';
+import {operationsAuthorization,operationsTier} from './operations-content-policy.ts';
 import {resolvedWardrobe,type WardrobeOptions} from './operator-wardrobe-data.ts';
 import type {EquipmentLoadout} from './equipment-loadouts.ts';
 import {equipmentSlotForAppearance} from './operator-wardrobe-unified.ts';
@@ -19,5 +19,14 @@ export function operationsWardrobeAllowed(c:CampaignState,before:WardrobeOptions
  }
  for(const [key,id] of Object.entries(after.fabricCamo??{}))if(id&&id!==before.fabricCamo?.[key as keyof NonNullable<WardrobeOptions['fabricCamo']>]&&!operationsCamoAllowed(c,id))return false;
  if(after.headwearCamo&&after.headwearCamo!==before.headwearCamo&&!operationsCamoAllowed(c,after.headwearCamo))return false;
+ // Conventional campaigns have no national or police identity; existing
+ // saved appearance can be retained or removed without fabricating affiliation.
+ for(const [key,id] of Object.entries(after.markings??{}))if(id&&id!==before.markings?.[key as keyof NonNullable<WardrobeOptions['markings']>]&&!operationsAuthorization(c,'identity-marking',id)?.allowed)return false;
+ // Helmet field details are cosmetic; do not sell operators a nonfunctional
+ // helmet lamp. Preserve old visual selections without granting capabilities.
+ const tier=operationsTier(c);
+ if(after.helmetField?.light&&!before.helmetField?.light)return false;
+ for(const key of ['rails','shroud','bungees','velcro','camera'] as const)if(after.helmetField?.[key]&&!before.helmetField?.[key]&&tier<4)return false;
+ for(const key of ['strobe','counterweight','battery','chemlight'] as const)if(after.helmetField?.[key]&&!before.helmetField?.[key]&&tier<5)return false;
  return true;
 }
