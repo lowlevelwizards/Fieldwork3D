@@ -56,13 +56,27 @@ try{
    assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('fieldwork3d.dispatch-campaign.v1'))),saved,'briefing browsing mutated campaign');
    await page.locator('#campaign-tab-personnel').click();
    const team=page.locator('.cxr-team');await team.waitFor();
-   const overview=team.locator('.cec-team-overview');if(await overview.isHidden())await team.getByRole('button',{name:/Back to team/}).click();
-   assert.equal(await overview.locator('.campaign-uxr-slot-main').count(),2);
-   await overview.getByRole('button',{name:'Manage deployment',exact:true}).click();assert.ok(await overview.getByRole('button',{name:'Change squad slot 1'}).isVisible());
-   await overview.getByRole('button',{name:'Done',exact:true}).click();
-   await overview.locator('.campaign-uxr-slot-main').first().click();
-   assert.ok(await overview.isHidden());assert.equal(await team.locator('[role=tab]:visible').count(),2);
-   await team.getByRole('button',{name:/Back to team/}).click();assert.ok(await overview.isVisible());
+   const overview=team.locator('.cec-team-overview');assert.ok(await overview.isVisible());
+   const slots=overview.locator('.cxr-team-deployment .campaign-uxr-slot-main');
+   assert.ok(await slots.count()>=2);
+   assert.equal(await overview.locator('.cxr-touch-remove').count(),2);
+   assert.ok(await overview.locator('.cxr-touch-recruit').isVisible());
+   await slots.first().click();
+   assert.equal(await slots.first().getAttribute('aria-pressed'),'true');
+   assert.ok(await overview.getByRole('button',{name:'Loadout',exact:true}).isVisible());
+   await overview.getByRole('button',{name:'Profile',exact:true}).click();
+   assert.ok(await overview.isVisible());assert.equal(await team.locator('[role=tab]:visible').count(),2);
+   await team.getByRole('button',{name:'Close profile',exact:true}).click();
+   assert.ok(await overview.isVisible());
+   await overview.getByRole('button',{name:'Clear',exact:true}).click();
+   // Tap-to-swap round trip: verify slot ordering, not just visual selection.
+   const readTeam=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('fieldwork3d.dispatch-campaign.v1')).squadIds);
+   const originalTeam=await readTeam();
+   await slots.first().click();await slots.nth(1).click();
+   await page.waitForFunction(ids=>JSON.stringify(JSON.parse(localStorage.getItem('fieldwork3d.dispatch-campaign.v1')).squadIds)===JSON.stringify(ids),[originalTeam[1],originalTeam[0]]);
+   await slots.first().click();await slots.nth(1).click();
+   await page.waitForFunction(ids=>JSON.stringify(JSON.parse(localStorage.getItem('fieldwork3d.dispatch-campaign.v1')).squadIds)===JSON.stringify(ids),originalTeam);
+
    await page.locator('#campaign-tab-chronicle').click();assert.equal(await page.locator('.cxr-career [role=tab]:visible').count(),2);
    await page.locator('#campaign-tab-logistics').click();
    await page.locator('details[data-campaign-detail="weapon-procurement"] > summary').click();
