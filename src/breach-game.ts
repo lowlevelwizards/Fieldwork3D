@@ -44,9 +44,10 @@ export {setWaitDuration,setNodeControl,setStartPace,plannedControl,setMoveSprint
 import {OBJECTIVE,EXTRACTION,SCENARIOS} from './breach-scenario-defaults.ts';
 export {OBJECTIVE,EXTRACTION,SCENARIOS};
 import {createCombatFiringPipeline} from './breach-firing-pipeline.ts';
+import {observeFirearmMemory,type FirearmMemory} from './breach-firearm-observation-memory.ts';
 import {advanceActorSightProgress,observeActorContactEvidence,unobstructed,
  geometricallyVisible,inSight,personDetected,isDetected,isSeen,
- observerPointVisible,liveVisibility} from './breach-visual-acquisition.ts';
+ observerPointVisible,observerBodyVisible,liveVisibility} from './breach-visual-acquisition.ts';
 export {geometricallyVisible,inSight,personDetected,isDetected,isSeen,
  observerPointVisible,observerBodyVisible,liveBodyVisible,liveVisibility,
  CASUALTY_CLOSE_AWARENESS_RADIUS} from './breach-visual-acquisition.ts';
@@ -496,6 +497,8 @@ export type Session=Omit<TacticalState,'operators'> & {
   movementNoiseAt:number;site?:Site;lightingMode:LightingMode;dropped:DroppedMagazine[];
   /** Authoritative surrendered firearms, distinct from transient presentation. */
   droppedFirearms:import('./breach-suspect-weapons.ts').DroppedFirearm[];
+  /** Live-only observed snapshots; not a source of action or combat eligibility. */
+  firearmMemory?:FirearmMemory;
   grenades:FlashGrenade[];flashBursts:FlashBurst[];flashRemaining:number;
   atmosphere?:import('./breach-atmosphere-evidence.ts').AtmosphereCue[];
   smokeRegions?:SmokeRegion[];
@@ -668,7 +671,7 @@ export function selectDeployment(s:Session,id:string,placements?:readonly Deploy
  });
  s.intel=initialIntel(s.intel.mode,s.site,s.doors,sessionWorldGeometry(s));
  bindIntelWorld(s.intel,sessionWorldGeometry(s));
- s.seenGround.clear();s.seenGroundRevision++;s.known.clear();s.intelObservedAt=-100;
+ s.seenGround.clear();s.seenGroundRevision++;s.known.clear();s.firearmMemory?.clear();s.intelObservedAt=-100;
  s.squadEntryUndo=null;s.squadEntryRedo=null;
  observe(s);
  notify(s,'DEPLOYMENT SET — '+(choice?.id??'FRONT'));
@@ -2048,6 +2051,10 @@ function observe(s:Session){
     observeIntel(s.intel,s.site,s.doors,p=>liveVisibility(s,p),
       sessionWorldGeometry(s),s.seconds);
     s.intelObservedAt=s.seconds;
+    if(s.droppedFirearms.length||s.firearmMemory?.size){
+      observeFirearmMemory(s.firearmMemory??=new Map(),s.droppedFirearms,
+        p=>friendlies.some(a=>observerBodyVisible(s,a,p)));
+    }
     // For an actual rescue person, distinguish the ORIGINAL briefing spot
     // from their last genuinely observed location. A fleeing subject can
     // leave the known room; never discover them by staring at the empty
