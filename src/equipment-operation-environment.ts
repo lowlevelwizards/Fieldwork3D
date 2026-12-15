@@ -9,15 +9,16 @@ import {createSitePowerState,type SitePowerState} from './equipment-site-power.t
 import {encounterRng} from './worldgen/encounter-rng.ts';
 
 export type OperationEnvironment={mode:LightingMode;power:'supplied'|'partial'|'outage'|'backup';blackoutIntent?:'defender';emergencyPattern?:'steady'|'intermittent'};
+export type EnvironmentWeights=Readonly<{night:number;evening:number;failure:number;deliberate:number}>;
 export function campaignEnvironment(seed:number,
- context?:'military'|'survival'|'civilian',careerBand?:CareerCaseBand,policy?:2,pressure?:CareerPressure):OperationEnvironment{
+ context?:'military'|'survival'|'civilian',careerBand?:CareerCaseBand,policy?:2,pressure?:CareerPressure,settings?:EnvironmentWeights):OperationEnvironment{
  const time=encounterRng(seed,1051)(),supply=encounterRng(seed,1052)();
- const night=context==='survival'?.48:context==='military'?.43:.31;
+ const night=settings?.night??(context==='survival'?.48:context==='military'?.43:.31);
  const weights=pressure?pressureLightWeights(pressure):undefined;
- const mode:LightingMode=weights?(time<weights[0]?'night':time<weights[0]+weights[1]?'evening':'day'):careerBand===0?(policy===2?(time<.08?'night':time<.38?'evening':'day'):(time<.15?'evening':'day')):time<night?'night':time<night+.21?'evening':'day';
+ const mode:LightingMode=weights?(time<weights[0]?'night':time<weights[0]+weights[1]?'evening':'day'):careerBand===0?(policy===2?(time<.08?'night':time<.38?'evening':'day'):(time<.15?'evening':'day')):time<night?'night':time<night+(settings?.evening??.21)?'evening':'day';
  if(careerBand===0&&!pressure)return {mode,power:'supplied'};
- const failure=pressure&&careerBand===0?.06:context==='survival'?.32:context==='military'?.23:.17;
- const deliberate=encounterRng(seed,1055)()<(context==='military'?.18:context==='survival'?.08:.07);
+ const failure=settings?.failure??(pressure&&careerBand===0?.06:context==='survival'?.32:context==='military'?.23:.17);
+ const deliberate=encounterRng(seed,1055)()<(settings?.deliberate??(context==='military'?.18:context==='survival'?.08:.07));
  if(supply>=failure)return {mode,power:'supplied',...(deliberate?{blackoutIntent:'defender' as const}:{})};
  if(supply>=failure*.55)return {mode,power:'partial'};
  const backup=supply>=failure*.24;
