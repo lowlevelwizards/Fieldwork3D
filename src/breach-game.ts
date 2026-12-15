@@ -48,7 +48,7 @@ import {recordContactPosition,reconcileContactPositions,type ContactMemory} from
 import {observeFirearmMemory,type FirearmMemory} from './breach-firearm-observation-memory.ts';
 import {advanceActorSightProgress,observeActorContactEvidence,unobstructed,
  geometricallyVisible,inSight,personDetected,isDetected,isSeen,
- observerPointVisible,observerBodyVisible,liveVisibility} from './breach-visual-acquisition.ts';
+ observerPointVisible,observerBodyVisible,observerPeripheralContactVisible,liveVisibility} from './breach-visual-acquisition.ts';
 export {geometricallyVisible,inSight,personDetected,isDetected,isSeen,
  observerPointVisible,observerBodyVisible,liveBodyVisible,liveVisibility,
  CASUALTY_CLOSE_AWARENESS_RADIUS} from './breach-visual-acquisition.ts';
@@ -2154,8 +2154,16 @@ function observe(s:Session){
       }
     }
   }
-  if(updateGround&&s.contactMemory?.size)
+  if(updateGround&&s.contactMemory?.size){
+    // Only an already observed contact can be tracked by peripheral cues.
+    // This updates the board marker, never the confirmed acquisition or AI.
+    for(const e of hostiles){
+      const memory=s.contactMemory.get(e.id);
+      if(memory&&memory.at!==s.seconds&&friendlies.some(a=>observerPeripheralContactVisible(s,a,e)))
+        recordContactPosition(s.contactMemory,e.id,e.p,s.seconds);
+    }
     reconcileContactPositions(s.contactMemory,hostiles,p=>friendlies.some(a=>observerPointVisible(s,a,p)),s.seconds);
+  }
 }
 /** All physical locomotion now shares one fixed-tick motor coordinator.
  * This is deliberately the sole simulation-side port for noises, events,
