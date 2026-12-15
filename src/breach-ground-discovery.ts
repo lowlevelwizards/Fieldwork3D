@@ -10,7 +10,7 @@ export type GroundSamplingBounds={minX:number;minY:number;maxX:number;maxY:numbe
 export type GroundSample=(col:number,row:number,p:Pt)=>void;
 export function forEachGroundSightCandidate(view:GroundView,
  bounds:GroundSamplingBounds,step:10|20,visit:GroundSample,
- farBucket?:number):void{
+ farBucket?:number,closeRadius=0):void{
  const minX=Math.max(Math.floor(bounds.minX/step),
    Math.floor((view.x-view.radius)/step));
  const maxX=Math.min(Math.ceil(bounds.maxX/step)-1,
@@ -26,6 +26,9 @@ export function forEachGroundSightCandidate(view:GroundView,
    // receives exactly the original ordered candidate subset.
    if(farBucket!==undefined&&((col+row*3)&15)!==farBucket)continue;
    const x=col*step+step/2,y=row*step+step/2;
-   if(groundViewCandidate(view,x,y))visit(col,row,{x,y});
+   // Only the live ground-journal caller opts into close awareness. All
+   // samples still pass the authoritative occlusion check in that caller.
+   const close=closeRadius>0&&(x-view.x)**2+(y-view.y)**2<=closeRadius**2;
+   if(close||groundViewCandidate(view,x,y))visit(col,row,{x,y});
  }
 }
