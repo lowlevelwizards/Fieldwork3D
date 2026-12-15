@@ -8,6 +8,9 @@ import {campaignCatalogDisposition} from '../src/dispatch-campaign-selection.ts'
 import {catalogWeaponQuote} from '../src/campaign-weapon-procurement.ts';
 import {matchingFamilyPreset,FAMILY_PRESETS} from '../src/equipment-weapon-families.ts';
 import {weaponOwnershipIssues} from '../src/equipment-weapon-ownership.ts';
+import {quoteUnifiedPreparation} from '../src/equipment-unified-preparation.ts';
+import {applyStudioModeCommand} from '../src/studio/mode-commands.ts';
+import {studioCampaignGearCatalog} from '../src/studio/campaign-eligibility.ts';
 import {enemyKitForEncounter} from '../src/breach-enemy-loadouts.ts';
 const withSuccesses=(c,n)=>({...c,history:Array.from({length:n},(_,i)=>({id:'test-'+i,outcome:'success'}))});
 test('B0: every named long gun is classified, both forces share specialist access',()=>{
@@ -30,8 +33,12 @@ test('B1–B2: repeatable independent starter identity and existing save round t
    assert.equal(matchingFamilyPreset(o.weaponConfiguration.build)?.id,preset);
    assert.equal(o.wardrobe.styles.headwear,head);
    assert.equal(o.loadout.slots.tactical,'tactical-none');
-   assert.equal(o.loadout.slots.utility,'utility-light');
+   assert.equal(o.loadout.slots.utility,o.background==='Infantry Team Leader'?'utility-radio':'utility-light');
+   assert.equal(quoteUnifiedPreparation(o,{kind:'refit'}).ok,true,o.callsign);
+   assert.equal(o.loadout.slots.medical,o.background==='Field Medical Support'?'medical-trauma':'medical-basic');
   }
+  assert.equal(c.operators.filter(o=>o.background==='Infantry Team Leader').length,1);
+  assert.equal(c.operators.filter(o=>o.background==='Field Medical Support').length,1);
   assert.equal(c.supplies.flash,0);assert.ok(c.equipmentEconomy);
   assert.equal(operationsForce(readCampaign(JSON.stringify(c))),force);
   const hired=hireRecruit(c);assert.equal(hired.operators.length,5);
@@ -82,5 +89,20 @@ test('B8: first operation uses existing exactly-once settlement',()=>{
   const next=resolveOperation(c,report);
   assert.equal(next.history.length,1);assert.equal(next.activeContractId,null);
   assert.equal(resolveOperation(next,report),next);assert.ok(readCampaign(JSON.stringify(next)));
+ }
+});
+
+test('B5: Studio can buy authorized bodies but not advance command access or rebody owned weapons',()=>{
+ for(const [force,unlocked,blocked] of [['western','ar-m16a1','ar-m4a1'],['eastern','ak-akm','ak-ak74m']]){
+  const c=newOperationsCampaign(444,force);const id=c.operators[1].id;
+  const state={mode:'campaign',campaign:c};
+  assert.equal(studioCampaignGearCatalog(c,'primary',blocked).state,'future');
+  assert.equal(studioCampaignGearCatalog(c,'head','look:'+(force==='western'?'pasgt':'soviet-steel')).state,'available');
+  assert.equal(applyStudioModeCommand(state,id,{kind:'equip',slot:'primary',itemId:blocked}),null);
+  const next=applyStudioModeCommand(state,id,{kind:'equip',slot:'primary',itemId:unlocked});
+  assert.ok(next&&next.mode==='campaign');
+  assert.ok(next.campaign.funds<c.funds);
+  assert.equal(next.campaign.inventory.serializedWeapons.length,c.inventory.serializedWeapons.length+1);
+  assert.deepEqual(weaponOwnershipIssues(next.campaign),[]);
  }
 });
