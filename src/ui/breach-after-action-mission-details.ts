@@ -61,6 +61,7 @@ export function renderStructuredMissionDetails(input:{
    ['LEFT BEHIND',String(stats.operationOutcome.leftBehindOperatorIds.length)]
  ]));
  const settled=campaignMode==='mission'&&campaign&&!campaign.activeContractId?campaign.history.at(-1):undefined;
+ if(settled?.continuationOrder)root.append(section('OPERATION CONTINUITY',[['NEW ORDER',settled.continuationOrder.title],['SOURCE',settled.continuationOrder.link.relation==='evidence'?'Recovered '+settled.continuationOrder.link.receiptKind:'Completed objective']]));
  if(settled?.commandReceipt&&campaign?.command){
   const r=settled.commandReceipt,signed=(n:number)=>(n>0?'+':'')+n;
   root.append(section('COMMAND CONSEQUENCES',[
