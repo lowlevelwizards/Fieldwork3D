@@ -103,7 +103,7 @@ function plan(c:CampaignState,ids:readonly string[],carryMode?:'unified'):Refill
    cuffsWanted:field?.cuffsWanted??0,cuffsIssued:field?.cuffsIssued??0,
    cuffsShort:field?.cuffsShort??0,
    ...(field?.utilities?{utilities:field.utilities}:{}),
-   blockedByCarry:(field?.blockedByCarry??false)||(!locked&&roundsIssued<Math.min(beforeAmmo,roundsWanted))});
+   blockedByCarry:(field?.blockedByCarry??false)||(!locked&&roundsIssued<Math.min(beforeAmmo+(initialIssued.get(id)??0),roundsWanted))});
  }
  const roundsWanted=lines.reduce((n,l)=>n+l.roundsWanted,0);
  const roundsIssued=lines.reduce((n,l)=>n+l.roundsIssued,0);
