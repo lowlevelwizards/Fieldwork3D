@@ -10,7 +10,7 @@ import {classifyLocomotion} from './breach-locomotion.ts';
 import {decideHybridStep,hybridStepThreshold} from './breach-hybrid-step-planner.ts';
 import {advanceHybridContact,beginHybridContact,hybridFootTarget} from './breach-hybrid-contact.ts';
 import {hybridLanding} from './breach-hybrid-landing.ts';
-import {plannedBootYaw} from './breach-foot-yaw.ts';
+import {plannedBootYaw,rigYawToHeading} from './breach-foot-yaw.ts';
 import {supportedPivotYaw} from './breach-directional-gait.ts';
 
 type Pt={x:number;y:number};
@@ -40,7 +40,7 @@ export function cloneDistanceGait(s:DistanceGaitState):DistanceGaitState{
 }
 export function advanceDistanceGait(s:DistanceGaitState,input:FootstepInput):
   [FootTarget,FootTarget]{
-  const facing=input.facingYaw??-input.rootYaw;
+  const facing=input.facingYaw??rigYawToHeading(input.rootYaw);
   const width=input.gait==='squeeze'?2.6:
     input.posture==='crouch'?6.2:5.6;
   if(!s.initialized||input.time<s.lastTime-1e-4||
@@ -96,7 +96,7 @@ export function advanceDistanceGait(s:DistanceGaitState,input:FootstepInput):
       const alternate=(1-index) as 0|1;
       const other=hybridLanding(input,alternate,foot,s.feet[alternate],mode);
       if(other.valid&&(distance(other.position,s.feet[alternate].plantedAt)>.5||
-        Math.abs(plannedBootYaw(s.feet[alternate].worldYaw,input.rootYaw)-s.feet[alternate].worldYaw)>.05)){
+        Math.abs(plannedBootYaw(s.feet[alternate].worldYaw,input.rootYaw,undefined,input.turnSide)-s.feet[alternate].worldYaw)>.05)){
         index=alternate;foot=s.feet[index];landing=other;
       }
     }
@@ -107,7 +107,7 @@ export function advanceDistanceGait(s:DistanceGaitState,input:FootstepInput):
     const target=landing.position;
     foot.swingFrom=clone(foot.plantedAt);foot.swingTo=clone(target);
     foot.fromYaw=foot.worldYaw;
-    foot.targetYaw=plannedBootYaw(foot.worldYaw,input.rootYaw);
+    foot.targetYaw=plannedBootYaw(foot.worldYaw,input.rootYaw,undefined,input.turnSide);
     beginHybridContact(foot,input);
     foot.lastTouchdown=-100;
     foot.reason=request.reason;
