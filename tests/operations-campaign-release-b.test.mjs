@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newOperationsCampaign,readCampaign,hireRecruit,buyCatalogWeapon,buyWeaponAttachment,purchaseFlash,purchaseUtilityStock,acceptContract,resolveOperation} from '../src/campaign-state.ts';
+import {newOperationsCampaign,readCampaign,hireRecruit,buyCatalogWeapon,buyWeaponAttachment,purchaseFlash,purchaseUtilityStock,purchaseAmmo,purchaseMedical,acceptContract,resolveOperation,standDownCampaignDay,campaignCatalogWeaponPrice} from '../src/campaign-state.ts';
 import {operationsForce,validOperationsProfile} from '../src/operations-campaign-profile.ts';
 import {operationsContentAudit,operationsContentTier} from '../src/operations-content-foundation.ts';
-import {operationsAuthorization,operationsTier} from '../src/operations-content-policy.ts';
+import {operationsAuthorization,operationsTier,operationsSuccessful} from '../src/operations-content-policy.ts';
 import {campaignCatalogDisposition} from '../src/dispatch-campaign-selection.ts';
 import {catalogWeaponQuote} from '../src/campaign-weapon-procurement.ts';
 import {matchingFamilyPreset,FAMILY_PRESETS} from '../src/equipment-weapon-families.ts';
@@ -105,4 +105,72 @@ test('B5: Studio can buy authorized bodies but not advance command access or reb
   assert.equal(next.campaign.inventory.serializedWeapons.length,c.inventory.serializedWeapons.length+1);
   assert.deepEqual(weaponOwnershipIssues(next.campaign),[]);
  }
+});
+
+test('B8: paired 48-operation career settlements, actual purchases and persistent advancement',()=>{
+ for(const [force,early,modern,advanced,foreign] of [
+  ['western','ar-m16a2','ar-m4a1','ar-mk18','ak-ak74'],
+  ['eastern','ak-ak74','ak-ak74m','ak-ak105','ar-m16a2']]){
+  let c=newOperationsCampaign(901,force),successes=0;
+  const purchase=id=>{
+   const q=catalogWeaponQuote(c,id);
+   assert.ok(q?.canPurchase,force+' '+id+' '+q?.authorization);
+   const next=buyCatalogWeapon(c,id);
+   assert.equal(c.funds-next.funds,q.price);
+   assert.equal(next.inventory.serializedWeapons.length,c.inventory.serializedWeapons.length+1);
+   c=next;
+  };
+  purchase(early);
+  for(let i=0;i<48;i++){
+   const job=c.contracts.find(k=>k.status==='available'&&k.deadline>=c.day);
+   assert.ok(job,force+' day '+c.day);
+   c=acceptContract(c,job.id);
+   assert.equal(c.activeContractId,job.id);
+   const success=i%6!==5;
+   const report={id:force+'-career-'+i,contractId:job.id,day:c.day,outcome:success?'success':'failure',grade:success?'B':'D',elapsed:90,participatingIds:[...c.squadIds],casualties:[],objective:success,events:[],extractedIds:[...c.squadIds]};
+   const next=resolveOperation(c,report);
+   assert.equal(next.activeContractId,null);
+   assert.equal(resolveOperation(next,report),next);
+   if(success)successes++;
+   assert.equal(operationsSuccessful(next),successes);
+   assert.equal(operationsTier(next),[0,4,9,17,27,39].filter(x=>successes>=x).length);
+   c=next;
+   if(success&&successes===4){c=purchaseAmmo(c);c=purchaseMedical(c);assert.equal(operationsAuthorization(c,'field','smoke').allowed,true);}
+   if(success&&successes===9){purchase(modern);c=purchaseFlash(c);}
+   if(success&&successes===27)purchase(advanced);
+   assert.equal(buyCatalogWeapon(c,foreign),c);
+   assert.ok(c.funds>=0);
+   assert.ok(Object.values(c.inventory.attachments).every(n=>Number.isInteger(n)&&n>=0));
+   assert.ok(Object.values(c.equipmentEconomy.stock).every(n=>Number.isInteger(n)&&n>=0));
+   assert.deepEqual(weaponOwnershipIssues(c),[]);
+   if(i%8===0){
+    const saved=readCampaign(JSON.stringify(c));assert.ok(saved,force+' save '+i);
+    assert.equal(operationsSuccessful(saved),successes);c=saved;
+   }
+  }
+  assert.equal(successes,40);
+  assert.equal(operationsTier(c),6);
+  // Retained report history is a bounded UI archive; no capability is lost
+  // when earlier successes are no longer visible in the archive.
+  const rotated={...c,history:[]};
+  assert.equal(operationsTier(rotated),6);
+  assert.equal(operationsTier(readCampaign(JSON.stringify(rotated))),6);
+  const old={...c};delete old.operationsSuccessfulCount;
+  assert.equal(operationsSuccessful(readCampaign(JSON.stringify(old))),40);
+  assert.equal(readCampaign(JSON.stringify({...c,operationsSuccessfulCount:-1})),null);
+  assert.equal(readCampaign(JSON.stringify({...c,operationsSuccessfulCount:c.day+1})),null);
+  const rest=standDownCampaignDay(c);assert.equal(operationsSuccessful(rest),40);
+ }
+});
+test('B4: actual named quote prices control funds-locked purchases',()=>{
+ const c=withSuccesses(newOperationsCampaign(991,'western'),39);
+ const legacy=catalogWeaponQuote(c,'ar-m16a2'),modern=catalogWeaponQuote(c,'ar-m4a1');
+ assert.equal(legacy.price,campaignCatalogWeaponPrice(c,legacy.presetId));
+ assert.equal(modern.price,campaignCatalogWeaponPrice(c,modern.presetId));
+ const limited={...c,funds:modern.price-1};
+ assert.equal(catalogWeaponQuote(limited,modern.presetId).status,'funds-locked');
+ assert.equal(buyCatalogWeapon(limited,modern.presetId),limited);
+ const exact={...c,funds:modern.price};
+ assert.equal(catalogWeaponQuote(exact,modern.presetId).canPurchase,true);
+ assert.equal(buyCatalogWeapon(exact,modern.presetId).funds,0);
 });
