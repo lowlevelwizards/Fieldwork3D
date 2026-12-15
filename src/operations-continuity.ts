@@ -7,7 +7,7 @@ import {operationsTier} from './operations-content-policy.ts';
 import {operationsForce} from './operations-campaign-profile.ts';
 import {OPERATIONS_ASSIGNMENTS} from './briefing/operations-assignment-catalog.ts';
 import {completedContinuityObjective,verifiedContinuityReceipts,selectContinuityReceipt,firstSourceDepth} from './campaign-continuity-core.ts';
-import {validRecoveredIntelReceipt,type RecoveredIntelReceipt} from './breach-optional-intel.ts';
+import {type RecoveredIntelReceipt} from './breach-optional-intel.ts';
 export const CONTINUITY_PROFILES={operations:{maxDepth:2,maxActive:2,maxRoots:12,objectiveChance:.45}} as const;
 const p=CONTINUITY_PROFILES.operations;
 type ReceiptKind=RecoveredIntelReceipt['kind'];
