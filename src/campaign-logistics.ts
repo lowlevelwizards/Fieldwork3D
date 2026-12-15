@@ -1,3 +1,4 @@
+import {secondaryRoundTotal} from './equipment-secondary.ts';
 /** Shared requisition commitments. Existing stock and funds remain authoritative.
  * Optional requests are distinct from immediate purchases; no implicit delay. */
 import type {CampaignState,CampaignReport} from './campaign-state.ts';
@@ -80,10 +81,16 @@ export function routineAllocation(before:CampaignState,after:CampaignState,r:Cam
   if(!r.participatingIds.includes(o.id)||!returned.has(o.id)||o.status==='lost'||o.status==='retired')continue;
   const n=after.operators.find(x=>x.id===o.id);if(!n||n.status==='lost'||n.status==='retired')continue;
   const perf=r.performance?.find(x=>x.id===o.id);
+  let primary=0;
   if(perf&&o.weaponSerialId&&n.weaponSerialId===o.weaponSerialId&&!r.primaryReceipts?.[o.id]&&whole(perf.shots)&&whole(perf.magazine)&&whole(perf.reserve)){
    const depletion=Math.max(0,Math.min(o.magazine+o.reserve-perf.magazine-perf.reserve,o.magazine+o.reserve-n.magazine-n.reserve));
-   ammo+=Math.min(p.roundsPerReturned,depletion,perf.shots);
+   primary=Math.min(depletion,perf.shots);
   }
+  const oldSide=o.loadout.secondary,newSide=n.loadout.secondary;
+  const secondary=r.secondaryRemaining?.[o.id]&&oldSide?.weapon&&newSide?.weapon===oldSide.weapon?Math.max(0,secondaryRoundTotal(oldSide)-secondaryRoundTotal(newSide)):0;
+  // The settled secondary receipt has already passed identity and round checks.
+  // A shot can only reimburse once across the two pools.
+  ammo+=Math.min(p.roundsPerReturned,primary+secondary,whole(perf?.shots)?perf.shots:0);
   if(r.medicalRemaining?.[o.id]&&medicalSupplyCount(n.medicalSupplies)<medicalSupplyCount(o.medicalSupplies))medicalUsers++;
  }
  return {version:1,ammo:Math.min(480,ammo),medical:Math.min(4,Math.ceil(medicalUsers/p.medicalPerReturned))};
