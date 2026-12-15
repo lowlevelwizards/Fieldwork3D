@@ -42,7 +42,7 @@ export function quoteRequisition(c:CampaignState,kind:Requisition['kind'],item:s
  const stock=kind==='weapon'?(c.inventory.serializedWeapons?.length??MAX_OWNED_WEAPONS):(c.equipmentEconomy?.stock[item]??0);
  const cap=kind==='weapon'?MAX_OWNED_WEAPONS:GEAR_STOCK_CAP;
  const cost=unitPrice*quantity;
- const reason=!operationsForce(c)||!c.logistics?'Requisitions unavailable':c.activeContractId?'Deployment committed':!whole(quantity,p.quantityLimit)||quantity<1?'Invalid quantity':!eligible||!tier||unitPrice<=0?'Not authorized':!days?'Standard stock · immediate purchase':l.pending.length>=p.queueLimit||l.nextId>=1000000?'Request capacity reached':stock+reserved+quantity>cap?'Stock capacity reserved':c.funds<cost?'Insufficient funds':null;
+ const reason=!operationsForce(c)||!c.logistics||kind==='gear'&&!c.equipmentEconomy?'Requisitions unavailable':c.activeContractId?'Deployment committed':!whole(quantity,p.quantityLimit)||quantity<1?'Invalid quantity':!eligible||!tier||unitPrice<=0?'Not authorized':!days?'Standard stock · immediate purchase':l.pending.length>=p.queueLimit||l.nextId>=1000000?'Request capacity reached':stock+reserved+quantity>cap?'Stock capacity reserved':c.funds<cost?'Insufficient funds':null;
  return {ok:!reason,reason,cost,unitPrice,days,due:c.day+days,quantity};
 }
 export function requestCampaignRequisition(c:CampaignState,kind:Requisition['kind'],item:string,quantity=1):CampaignState{
@@ -81,7 +81,7 @@ export function routineAllocation(before:CampaignState,after:CampaignState,r:Cam
   const n=after.operators.find(x=>x.id===o.id);if(!n||n.status==='lost'||n.status==='retired')continue;
   const perf=r.performance?.find(x=>x.id===o.id);
   if(perf&&o.weaponSerialId&&n.weaponSerialId===o.weaponSerialId&&!r.primaryReceipts?.[o.id]&&whole(perf.shots)&&whole(perf.magazine)&&whole(perf.reserve)){
-   const depletion=Math.max(0,o.magazine+o.reserve-perf.magazine-perf.reserve);
+   const depletion=Math.max(0,Math.min(o.magazine+o.reserve-perf.magazine-perf.reserve,o.magazine+o.reserve-n.magazine-n.reserve));
    ammo+=Math.min(p.roundsPerReturned,depletion,perf.shots);
   }
   if(r.medicalRemaining?.[o.id]&&medicalSupplyCount(n.medicalSupplies)<medicalSupplyCount(o.medicalSupplies))medicalUsers++;
