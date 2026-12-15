@@ -4,16 +4,16 @@ import type {CampaignState,CampaignReport} from './campaign-state.ts';
 import {campaignCatalogWeaponPrice} from './campaign-state.ts';
 import {operationsForce} from './operations-campaign-profile.ts';
 import {operationsContentTier} from './operations-content-foundation.ts';
-import {familyPreset,matchingFamilyPreset} from './equipment-weapon-families.ts';
-import {gearEligible,gearPrice,campaignGearPrice,GEAR_STOCK_CAP,gearOfferings} from './campaign-gear-economy.ts';
+import {familyPreset} from './equipment-weapon-families.ts';
+import {gearEligible,gearPrice,campaignGearPrice,GEAR_STOCK_CAP,issuedGearKeys} from './campaign-gear-economy.ts';
 import {MAX_OWNED_WEAPONS} from './equipment-weapon-identity.ts';
 import {mayChooseCampaignContent} from './dispatch-campaign-eligibility.ts';
-import {deliverCampaignGrant,type LogisticsGrant} from './campaign-logistics-core.ts';
+import {deliverCampaignGrant} from './campaign-logistics-core.ts';
 import {medicalSupplyCount} from './equipment-medical-supplies.ts';
 export type Requisition={id:number;kind:'weapon'|'gear';item:string;quantity:number;unitPrice:number;ordered:number;due:number};
 export type LogisticsReceipt={version:1;day:number;id:number;kind:'weapon'|'gear';item:string;quantity:number;event:'delivered'|'cancelled';credits:number};
 export type LogisticsState={version:1;nextId:number;pending:Requisition[];receipts:LogisticsReceipt[]};
-export type RoutineAllocation={version:1;ammo:number;medical:number};
+export type RoutineAllocation={version:1;ammo:number;medical:number;sample?:string};
 export const LOGISTICS_PROFILES={operations:{queueLimit:6,quantityLimit:4,receiptLimit:64,leadDays:[0,0,1,1,2,2],roundsPerReturned:60,medicalPerReturned:2}} as const;
 const p=LOGISTICS_PROFILES.operations;
 export const initialLogistics=():LogisticsState=>({version:1,nextId:1,pending:[],receipts:[]});
@@ -94,10 +94,19 @@ export function settleCampaignLogistics(before:CampaignState,after:CampaignState
  let next=after;
  for(const [id,quantity] of [['ammo',a.ammo],['medical',a.medical]] as const)if(quantity)next=deliverCampaignGrant(next,{kind:'supply',id,quantity}).state;
  const latest=next.history.at(-1);
- if(latest?.id===r.id)next={...next,history:[...next.history.slice(0,-1),{...latest,routineAllocation:{version:1,ammo:next.supplies.ammo-after.supplies.ammo,medical:next.supplies.medical-after.supplies.medical}}]};
+ // Newly earned authorization can provide one useful authorized sample, not
+ // a new full kit. No retrospective grant on migration or repeated settlement.
+ const tier=latest?.commandReceipt?.after.tier??1,prior=latest?.commandReceipt?.before.tier??tier;
+ const sample=({2:'utility-radio',3:'head-helmet',4:'armor-carrier',5:'nvg:monocular',6:'nvg:dual-tube'} as Record<number,string>)[tier];
+  let deliveredSample:string|undefined;
+ if(tier>prior&&sample&&!(next.equipmentEconomy?.stock[sample]??0)&&!next.operators.some(o=>o.status!=='lost'&&o.status!=='retired'&&issuedGearKeys(o.loadout).includes(sample))){
+  const grant=deliverCampaignGrant(next,{kind:'gear',id:sample,quantity:1});next=grant.state;if(grant.delivered)deliveredSample=sample;
+ }
+
+ if(latest?.id===r.id)next={...next,history:[...next.history.slice(0,-1),{...latest,routineAllocation:{version:1,ammo:next.supplies.ammo-after.supplies.ammo,medical:next.supplies.medical-after.supplies.medical,...(deliveredSample?{sample:deliveredSample}:{})}}]};
  return advanceCampaignDeliveries(next);
 }
 export function validRoutineAllocation(a:unknown):a is RoutineAllocation{
  if(!a||typeof a!=='object')return false;const r=a as RoutineAllocation;
- return Object.keys(r).length===3&&r.version===1&&whole(r.ammo,480)&&whole(r.medical,4);
+ return Object.keys(r).every(k=>['version','ammo','medical','sample'].includes(k))&&(r.sample===undefined||['utility-radio','head-helmet','armor-carrier','nvg:monocular','nvg:dual-tube'].includes(r.sample))&&r.version===1&&whole(r.ammo,480)&&whole(r.medical,4);
 }
