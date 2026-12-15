@@ -21,12 +21,12 @@ export function validCommandEvidence(v:unknown):v is CommandEvidence{
 export function initialCommandState(legacyTier:CommandState['tier']=1):CommandState{
  return {version:1,profile:'operations',confidence:profile.initialStanding,merit:profile.gates[legacyTier-1].merit,tier:legacyTier};
 }
-export function commandCapacity(s:CommandState){return profile.gates[s.tier-1];}
+export function commandCapacity(s:CommandState){return COMMAND_PROFILES[s.profile].gates[s.tier-1];}
 export function commandProgress(s:CommandState,successful:number){
  const current=commandCapacity(s),next=profile.gates[s.tier]??null;
  return {current,next,successful,confidence:s.confidence,merit:s.merit,underReview:s.confidence<profile.reviewFloor};
 }
-export function commandFundingRange(base:number){return {minimum:Math.round(base*.25),maximum:Math.round(base*1.25)};}
+export function commandFundingRange(base:number){return {minimum:Math.round(base*profile.payout.F/100),maximum:Math.round(base*profile.payout.S/100)};}
 type ReportFacts=Pick<CampaignReport,'grade'|'operationScore'|'outcome'|'objective'|'disposition'|'evacuatedIds'|'casualties'|'extractedIds'|'participatingIds'|'recoveredEvidence'|'commandEvidence'>;
 export function settleCommand(before:CommandState,successfulBefore:number,k:Pick<Contract,'reward'>,r:ReportFacts):{state:CommandState;receipt:CommandReceipt}{
  const performance=gradedOperation(r),verified=!!performance;
