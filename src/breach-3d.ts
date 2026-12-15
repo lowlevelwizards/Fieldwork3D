@@ -2773,7 +2773,7 @@ export class TacticalScene3D{
       this.rescueFigure.position.set(s.rescue.p.x,0,s.rescue.p.y);
     }else if(this.rescueFigure)this.rescueFigure.visible=false;
     const disclosedFirearms=(s.droppedFirearms??[]);
-    if(replayDisclosurePolicy?.mode==='squad'&&s.firearmMemory){
+    if(!omniscient&&replayDisclosurePolicy?.mode==='squad'&&s.firearmMemory){
       this.surrenderedFirearms.update([...s.firearmMemory.values()],()=>true);
     }else if(replay||replayDisclosurePolicy||omniscient){
       this.surrenderedFirearms.update(disclosedFirearms,item=>
@@ -3747,9 +3747,10 @@ export class TacticalScene3D{
     // Opaque bodies already write depth. Do not hide an entire blood
     // footprint just because its owner stands or lies over its center.
     let markCount=0,markDirty=0;
-    const useBloodMemory=!personalDisclosure&&!omniscient&&(!replay||replayDisclosurePolicy?.mode==='squad'&&s.bloodMemory!==undefined);
+    const historicalBlood=!!replay||!!replayDisclosurePolicy;
+    const useBloodMemory=!personalDisclosure&&!omniscient&&(!historicalBlood||replayDisclosurePolicy?.mode==='squad'&&s.bloodMemory!==undefined);
     const impactMarks=useBloodMemory?projectGroundBlood(s.impactMarks,s.bloodMemory,
-      replay?undefined:mark=>this.presentationSight.query(s,'impact',mark.id,mark.p)):s.impactMarks;
+      historicalBlood?undefined:mark=>this.presentationSight.query(s,'impact',mark.id,mark.p)):s.impactMarks;
     for(let markIndex=0;markIndex<impactMarks.length;markIndex++){
       const mark=impactMarks[markIndex];
       if(replayDisclosurePolicy?.mode==='operator'&&(!isGroundImpactMark(mark)||
