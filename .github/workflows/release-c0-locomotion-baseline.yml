@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'scripts/verification/c0-locomotion-baseline.mjs'
+      - 'scripts/verification/c1-workload-contact-delta.mjs'
       - 'src/breach-facing-authority.ts'
       - 'src/breach-order-lifecycle.ts'
       - 'src/breach-enemy-decision-controller.ts'
@@ -92,4 +93,37 @@ jobs:
         with:
           name: release-c1-tactical-evidence
           path: artifacts/release-c0/tactical-orientation.json
+          if-no-files-found: ignore
+
+  exact-workload-attribution:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-audit --no-fund
+      - name: Exact deployed base, C1.1 geometry checkpoint and head
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || '1b531e5b87e1cebc4d4f4a48aed322f0b365c9ed' }}
+        run: |
+          test "$BASE_SHA" = 1b531e5b87e1cebc4d4f4a48aed322f0b365c9ed
+          mkdir -p artifacts/c1-workloads
+          git worktree add --detach "$RUNNER_TEMP/c1-base" "$BASE_SHA"
+          git worktree add --detach "$RUNNER_TEMP/c1-geometry" 56b50f36bb88a972992c622ed39d3f31f1e3f60a
+          ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/c1-base/node_modules"
+          ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/c1-geometry/node_modules"
+          node --experimental-strip-types "$RUNNER_TEMP/c1-base/scripts/audit-release-d0-workloads.mjs" "$GITHUB_WORKSPACE/artifacts/c1-workloads/base.json"
+          node --experimental-strip-types "$RUNNER_TEMP/c1-geometry/scripts/audit-release-d0-workloads.mjs" "$GITHUB_WORKSPACE/artifacts/c1-workloads/geometry.json"
+          node --experimental-strip-types scripts/audit-release-d0-workloads.mjs artifacts/c1-workloads/head.json
+          node scripts/verification/c1-workload-contact-delta.mjs artifacts/c1-workloads/base.json artifacts/c1-workloads/geometry.json artifacts/c1-workloads/head.json
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: c1-workload-attribution
+          path: artifacts/c1-workloads
           if-no-files-found: ignore
