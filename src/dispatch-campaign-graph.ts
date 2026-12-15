@@ -1,3 +1,4 @@
+import {verifiedContinuityReceipts,selectContinuityReceipt,completedContinuityObjective,firstSourceDepth} from './campaign-continuity-core.ts';
 import {careerPressureFor,pressureCaseShape,investigationBand,type CareerPressure,type InvestigationPressure} from './dispatch-career-pressure.ts';
 import {contextualResponseWindow,responseIsQueued} from './dispatch-response-calendar.ts';
 import {retainDispatchNarrative} from './briefing/dispatch-narrative.ts';
@@ -215,13 +216,8 @@ export function graphRecoveredLeads(c:CampaignState,report:CampaignReport){
  * A completed branch can expose a shared conclusion; no duplicate node IDs. */
 /** Follow the immutable first revealing edge. Corroboration never changes depth. */
 export function investigationDepth(contracts:readonly Contract[],k:Contract):number{
- let depth=1,cur=k;const seen=new Set([k.id]);
- while(cur.graph?.sources[0]){
-  const source=contracts.find(row=>row.id===cur.graph!.sources[0].contractId&&row.graph?.rootId===k.graph?.rootId);
-  if(!source||seen.has(source.id))return 0;
-  seen.add(source.id);depth++;cur=source;
- }
- return cur.graph?.nodeId==='opening'&&depth<=4?depth:0;
+ return firstSourceDepth(k,cur=>cur.graph?.sources[0]?contracts.find(row=>row.id===cur.graph!.sources[0].contractId&&row.graph?.rootId===k.graph?.rootId):undefined,
+  cur=>cur.graph?.nodeId==='opening'&&!cur.graph.sources[0],4);
 }
 export function investigationPressureFor(contracts:readonly Contract[],parent:Contract,unresolved:boolean):InvestigationPressure|undefined{
  const depth=investigationDepth(contracts,parent)+1;
@@ -239,11 +235,11 @@ export function validInvestigationLineage(contracts:readonly Contract[],k:Contra
 export function advanceDispatchGraph(contracts:Contract[],parent:Contract,r:CampaignReport,day:number,career?:CampaignState):Contract[]{
  const g=parent.graph;
  if(!g||!validDispatchGraphCase(g,parent))return contracts;
- const receipts=Array.isArray(r.recoveredEvidence)?r.recoveredEvidence.filter(validRecoveredIntelReceipt):[];
+ const receipts=verifiedContinuityReceipts(r);
  const targets=edgesFor(g.templateId).filter(e=>e.from===g.nodeId).flatMap(e=>{
-  const receipt=receipts.filter(x=>e.trigger==='records'?(x.kind==='documents'||x.kind==='digital'):
-   e.trigger==='communications'&&x.kind==='communications').sort((a,b)=>a.id.localeCompare(b.id))[0];
-  if(e.trigger==='objective'?r.outcome!=='success'||!r.objective:!receipt)return [];
+  const receipt=selectContinuityReceipt(receipts,x=>e.trigger==='records'?(x.kind==='documents'||x.kind==='digital'):
+   e.trigger==='communications'&&x.kind==='communications');
+  if(e.trigger==='objective'?!completedContinuityObjective(r):!receipt)return [];
   return [{id:e.to,trigger:e.trigger,receiptId:receipt?.id}];
  });
  let out=[...contracts];
