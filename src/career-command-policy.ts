@@ -53,7 +53,8 @@ export function settleCommand(before:CommandState,successfulBefore:number,k:Pick
 export function validCommandReceipt(v:unknown,r:ReportFacts):v is CommandReceipt{
  if(!exact(v,['version','before','after','successfulBefore','successfulAfter','verified','seriousHarm','confidenceDelta','meritDelta','allocation','payoutPercent','completion','recoverySupport','net'])||v.version!==1||!validCommandState(v.before)||!validCommandState(v.after)||!careerWhole(v.successfulBefore,1000000)||!careerWhole(v.allocation,1000000000))return false;
  const expected=settleCommand(v.before,v.successfulBefore,{reward:v.allocation},r).receipt;
- return Object.keys(expected).every(key=>{const k=key as keyof CommandReceipt;return k==='before'||k==='after'?validCommandState(v[k])&&Object.keys(expected[k]).every(p=>expected[k][p as keyof CommandState]===v[k][p as keyof CommandState]):expected[k]===v[k];});
+ const same=(a:CommandState,b:CommandState)=>a.version===b.version&&a.profile===b.profile&&a.confidence===b.confidence&&a.merit===b.merit&&a.tier===b.tier;
+ return same(expected.before,v.before)&&same(expected.after,v.after)&&Object.keys(expected).filter(k=>k!=='before'&&k!=='after').every(k=>expected[k as keyof CommandReceipt]===v[k]);
 }
 export const commandConfidenceLabel=(n:number)=>n<35?'Under review':n<50?'Developing':n<65?'Established':n<85?'Trusted':'Distinguished';
 export function commandReceiptLabel(r:CommandReceipt){
