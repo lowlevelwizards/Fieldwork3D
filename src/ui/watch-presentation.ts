@@ -9,7 +9,7 @@ type Group={key:string;members:Member[];anchor:Pt;tab:Pt;tabHalfWidth:number;own
 export type WatchPresentationInput={state:Session;selected:string;selectedNode:number|null;selectedActiveWatch:boolean;
  project:(p:Pt,height:number)=>Pt;draggingNode?:Pt|null;draggingWatchTarget?:boolean};
 const distance=(a:Pt,b:Pt)=>Math.hypot(a.x-b.x,a.y-b.y);
-const candidates=[[0,-36],[0,36],[32,-28],[-32,-28],[32,28],[-32,28],[0,-56],[0,56],[56,0],[-56,0]];
+const candidates=[[0,-36],[0,36],[32,-28],[-32,-28],[32,28],[-32,28],[0,-56],[0,56],[56,0],[-56,0],[64,-40],[-64,-40],[64,40],[-64,40],[0,-76],[0,76]];
 const expandedGroup=new WeakMap<Session,string>();
 export function toggleWatchExpansion(s:Session,key:string){if(expandedGroup.get(s)===key)expandedGroup.delete(s);else expandedGroup.set(s,key);}
 export function collapseWatchExpansion(s:Session){expandedGroup.delete(s);}
@@ -60,7 +60,9 @@ export function watchPresentation(input:WatchPresentationInput):Group[]{
  const clear=(p:Pt,r:number)=>doors.every(d=>distance(p,d.screen)>r+15&&screenSegmentDistance(p,d.a,d.b)>r+15)&&occupied.every(o=>distance(p,o)>r+16)&&placed.every(o=>distance(p,o.p)>r+o.r+3);
  const choose=(anchor:Pt,r:number,offsets:number[][])=>{
   const options=offsets;
-  return options.map(([x,y])=>({x:anchor.x+x,y:anchor.y+y})).find(p=>clear(p,r))??{x:anchor.x,y:anchor.y-36};
+  const points=options.map(([x,y])=>({x:anchor.x+x,y:anchor.y+y}));
+  const clearance=(p:Pt)=>Math.min(Infinity,...doors.map(d=>Math.min(distance(p,d.screen),screenSegmentDistance(p,d.a,d.b))-r-15),...occupied.map(o=>distance(p,o)-r-16),...placed.map(o=>distance(p,o.p)-r-o.r-3));
+  return points.find(p=>clear(p,r))??points.reduce((best,p)=>clearance(p)>clearance(best)?p:best,points[0]??anchor);
  };
  // Reserve direct individual handles first; a shared tab must yield to them.
  return [...buckets].sort((a,b)=>Number(a.length>1)-Number(b.length>1)).map(group=>{

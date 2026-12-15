@@ -1361,12 +1361,13 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     reaching=true;
     const target=p.treatmentPoint??{x:p.x+Math.cos(p.heading)*12,
       y:p.z+Math.sin(p.heading)*12};
-    const local=P(target.x-p.x,12-frame.chest.position.y,target.y-p.z);
+    const local=P(target.x-p.x,(p.treatmentPoint?.height??12)-frame.chest.position.y,target.y-p.z);
     local.applyAxisAngle(P(0,1,0),-r.legacyYaw);
     local.applyAxisAngle(P(0,1,0),-frame.chest.rotation.y);
     const reach=smooth((p.treatmentProgress??0)/.26);
-    const left=fit.support.clone().lerp(local.clone().add(P(-1,3,-2)),reach);
-    const right=fit.primary.clone().lerp(local.clone().add(P(1,3,2)),reach);
+    const pulse=.7*Math.sin((p.treatmentProgress??0)*Math.PI*6)*reach;
+    const left=fit.support.clone().lerp(local.clone().add(P(-1,1.8,-2.6)),reach);
+    const right=fit.primary.clone().lerp(local.clone().add(P(1,2.3+pulse,2.6)),reach);
     leftGrip.copy(left);rightGrip.copy(right);
     attachments[EAI.medical].position.copy(left);
   }else if(reloadActive){

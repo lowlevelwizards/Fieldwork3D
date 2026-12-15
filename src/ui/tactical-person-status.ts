@@ -49,7 +49,10 @@ export function drawTacticalPersonStatus(ctx:CanvasRenderingContext2D,s:Session,
  }
  function badge(p:Pt,height:number,m:{label:string;color:string;remaining?:number},opacity:number,chosen:boolean,friendly=false){
   ctx.save();ctx.globalAlpha*=chosen||friendly?1:.36+opacity*.42;
-  const v=project(p,height),x=v.x+17,y=v.y-23;
+  const v=project(p,height);
+  // Keep the clinical badge away from the person selection ring and the
+  // medic's separate progress ring. Presentation only; no hit-test changes.
+  const x=v.x+(chosen||friendly?27:17),y=v.y-(chosen||friendly?34:23);
   if(!chosen&&!friendly){ctx.beginPath();ctx.arc(x,y,2.5+opacity*1.8,0,Math.PI*2);ctx.fillStyle=m.color;ctx.fill();ctx.restore();return;}
   ctx.beginPath();ctx.arc(x,y,11,0,Math.PI*2);ctx.fillStyle='#202627';ctx.fill();
   ctx.lineWidth=2.5;ctx.strokeStyle='#606367';ctx.stroke();
@@ -58,7 +61,7 @@ export function drawTacticalPersonStatus(ctx:CanvasRenderingContext2D,s:Session,
   if(friendly&&m.label==='BLEEDING'){
    ctx.beginPath();ctx.moveTo(x,y-7);ctx.bezierCurveTo(x-2,y-2,x-6,y+1,x-6,y+4);ctx.bezierCurveTo(x-6,y+11,x+6,y+11,x+6,y+4);ctx.bezierCurveTo(x+6,y+1,x+2,y-2,x,y-7);ctx.closePath();ctx.fill();
   }else{ctx.fillRect(x-5,y-1.5,10,3);ctx.fillRect(x-1.5,y-5,3,10);}
-  ctx.font='bold 9px sans-serif';ctx.textAlign='center';ctx.textBaseline='bottom';
+  ctx.font='bold 10px sans-serif';ctx.textAlign='center';ctx.textBaseline='bottom';
   ctx.lineWidth=3;ctx.strokeStyle='#202627';ctx.strokeText(m.label,x,y-14);
   ctx.fillText(m.label,x,y-14);
   ctx.restore();

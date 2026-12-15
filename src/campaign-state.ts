@@ -570,7 +570,7 @@ export function readCampaign(raw:string|null):CampaignState|null{
   const deploymentLimit=campaignDeploymentCapacity({...c,rules:parsedRules??undefined});
   if(c.dispatchCareerProfile&&(!Array.isArray(c.squadIds)||c.squadIds.length>deploymentLimit))return null;
   const fallback=c.operators.slice(0,Math.min(4,deploymentLimit)).map(o=>o.id);
-  const chosen=Array.isArray(c.squadIds)&&(parsedRules?.template==='dispatch'?c.squadIds.length>=1&&c.squadIds.length<=deploymentLimit:c.squadIds.length===4)&&
+  const chosen=Array.isArray(c.squadIds)&&(parsedRules?.template==='dispatch'?c.squadIds.length<=deploymentLimit:c.squadIds.length===4)&&
    new Set(c.squadIds).size===c.squadIds.length&&
    c.squadIds.every(id=>c.operators.some(o=>o.id===id))?
    [...c.squadIds]:fallback;
@@ -617,6 +617,32 @@ export function readCampaign(raw:string|null):CampaignState|null{
    distinctions:Array.isArray(o.distinctions)?
     o.distinctions.filter((x):x is string=>typeof x==='string').slice(0,32):[]
   };});
+  // Repair only a verified historical contradiction. Never infer survival
+  // from a grade, victory, name, or absence of a death record.
+  const repairedCustody=new Set<string>();
+  if(parsedRules?.template==='dispatch'&&!c.activeContractId)for(let i=0;i<operators.length;i++){
+   const o=operators[i]!;
+   if(o.status!=='lost'||o.confirmedDeathOperationId||!o.missingSinceOperationId)continue;
+   const report=c.history.find(h=>h.id===o.missingSinceOperationId);
+   if(!report||!report.participatingIds.includes(o.id)||report.deceasedIds?.includes(o.id))continue;
+   const custody=report.evacuatedIds?.includes(o.id)||report.extractedIds?.includes(o.id)||
+    (report.outcome==='success'&&report.handedOverIds?.includes(o.id));
+   if(!custody)continue;
+   const performance=report.performance?.find(p=>p.id===o.id);
+   const evidence={downed:report.casualties.includes(o.id),evacuated:true,leftBehind:false,
+    stabilized:!!report.stabilizedIds?.includes(o.id),critical:!!report.criticalIds?.includes(o.id),
+    structured:report.stabilizedIds!==undefined||report.criticalIds!==undefined,
+    injuryStage:performance?.newInjuryStage??performance?.injuryStage??0};
+   const pressure=!!c.dispatchAuthorizations&&!!c.contracts.find(k=>k.id===report.contractId)?.dispatchCase?.pressure;
+   const assessment=(pressure?assessPressureAftercare:assessCampaignAftercare)(evidence);
+   const recoveryDays=Math.max(0,assessment.recoveryDays-Math.max(0,c.day-report.day-1));
+   // Keep accrued experience and all recorded inventory. No new grants or
+   // refund, and no retrospective payout or operation-score rewrite.
+   const aftercare=updatedAftercare(o.aftercare,assessment,report.id,false);
+   operators[i]={...o,status:'reserve',missingSinceOperationId:undefined,recoveryDays,
+    injuries:recoveryDays?o.injuries:0,aftercare};
+   repairedCustody.add(o.id);
+  }
   // Legacy saves have no separate HQ field stock; don't invent reserves.
   const rawStock=c.supplies as CampaignState['supplies']&
    {wedges?:unknown;cuffs?:unknown;smoke?:unknown;frag?:unknown;'door-charge'?:unknown;'chem-light'?:unknown};
@@ -630,8 +656,9 @@ export function readCampaign(raw:string|null):CampaignState|null{
   if(c.history.some(report=>report.narrativeSnapshot!==undefined&&(parsedRules?.template!=='dispatch'||!validDispatchNarrativeSnapshot(report.narrativeSnapshot,report.contractId))))return null;
   if(c.contracts.some(k=>responseIsQueued(k))&&!c.dispatchCareerProfile)return null;
    const normalizedBoard=reconcileDispatchCaseBoard({...c,rules:parsedRules??undefined});
-   const contracts=parsedRules?.template==='dispatch'?normalizedBoard.contracts.map(k=>k.status==='available'?retainDispatchNarrative(k):k):c.contracts;
-  return reconcileCampaignWeaponOwnership({...c,contracts,squadIds:chosen,operators,inventory:{
+   const contracts=parsedRules?.template==='dispatch'?normalizedBoard.contracts.map(k=>k.status==='available'&&k.recoveryOperatorId&&repairedCustody.has(k.recoveryOperatorId)?{...k,status:'expired' as const}:k.status==='available'?retainDispatchNarrative(k):k):c.contracts;
+  return reconcileCampaignWeaponOwnership({...c,contracts,squadIds:parsedRules?.template==='dispatch'&&!c.activeContractId?chosen.filter(id=>!repairedCustody.has(id)&&operators.some(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired')):chosen,operators,
+    journal:[...c.journal,...[...repairedCustody].map(id=>({id:'custody-repair-'+id+'-'+c.day,day:c.day,operatorId:id,kind:'casualty-aftercare',detail:'Verified recovery receipt reconciled; restored to reserve without reissuing equipment'}))].slice(-1000),inventory:{
       serializedWeapons:(c.inventory as {serializedWeapons?:unknown})?.serializedWeapons as SerializedWeapon[]|undefined,
        ...(c.inventory?.catalogVersion===1?{catalogVersion:1 as const}:{}),
      ...(c.inventory?.shields!==undefined?{shields:readShieldStock(c.inventory.shields)}:{}),
@@ -684,7 +711,8 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
  const stabilized=new Set(r.stabilizedIds??[]);
  const critical=new Set(r.criticalIds??[]);
  const evacuated=new Set([...(r.evacuatedIds??[]),...(c.rules?.template==='dispatch'&&r.outcome==='success'?r.handedOverIds??[]:[])]);
- const missing=new Set((r.leftBehindIds??[]).filter(id=>!deceased.has(id)));
+ const recovered=new Set([...evacuated,...(r.extractedIds??[])]);
+ const missing=new Set((r.leftBehindIds??[]).filter(id=>participants.has(id)&&!deceased.has(id)&&!recovered.has(id)));
  const gainedSkills:SkillGains[]=[];
  const careerEvents:CareerEvent[]=[];
  // Withdrawal is not an automatic fatality. Record custody and recovery
@@ -754,19 +782,19 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   }
   const unrecoveredCasualty=missing.has(o.id)&&casualties.has(o.id);
   const aftercare=(c.dispatchAuthorizations&&contract.dispatchCase?.pressure?assessPressureAftercare:assessCampaignAftercare)({
-   downed:casualties.has(o.id),evacuated:evacuated.has(o.id),
+   downed:casualties.has(o.id),evacuated:recovered.has(o.id),
    leftBehind:unrecoveredCasualty,stabilized:stabilized.has(o.id),
    critical:critical.has(o.id),
    structured:r.stabilizedIds!==undefined||r.criticalIds!==undefined,
    injuryStage:newInjury
   });
-  if(casualties.has(o.id)&&evacuated.has(o.id))careerEvents.push({
+  if(casualties.has(o.id)&&recovered.has(o.id))careerEvents.push({
     id:r.id+'-'+o.id+'-aftercare',day:c.day,operatorId:o.id,
     operationId:r.id,kind:'casualty-aftercare',
     detail:r.handedOverIds?.includes(o.id)?'Transferred to medical support on scene · '+aftercareDescription(aftercare).replace('physically evacuated','received into medical care'):aftercareDescription(aftercare)});
   const aftercareRecord=c.rules?.template==='dispatch'?
    (aftercare.recoveryDays<Math.max(0,o.recoveryDays-1)?o.aftercare:updatedAftercare(o.aftercare,aftercare,r.id,
-   (newInjury>=3||critical.has(o.id))&&evacuated.has(o.id)&&!unrecoveredCasualty&&r.criticalIds!==undefined)):undefined;
+   (newInjury>=3||critical.has(o.id))&&recovered.has(o.id)&&!unrecoveredCasualty&&r.criticalIds!==undefined)):undefined;
   const base={...o,
    ...(aftercareRecord?{aftercare:aftercareRecord}:{}),
    medicalService:medicalServiceCredit(o,r),
@@ -976,7 +1004,9 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   return recordWeaponRounds(w,actual,c.day,r.id);
  });
  const recoveredStock=settleRecoveredPrimaryStock(c,r,serials);
- const persistedReport={...r};delete persistedReport.dispatchGrants;delete persistedReport.narrativeSnapshot;delete persistedReport.dispatchConduct;delete persistedReport.dispatchAuthorization;delete persistedReport.dispatchFunding;delete persistedReport.dispatchProgression;
+ const persistedReport={...r};
+ if(r.leftBehindIds)persistedReport.leftBehindIds=[...missing];
+ delete persistedReport.dispatchGrants;delete persistedReport.narrativeSnapshot;delete persistedReport.dispatchConduct;delete persistedReport.dispatchAuthorization;delete persistedReport.dispatchFunding;delete persistedReport.dispatchProgression;
  if(!conduct)delete persistedReport.dispatchConductEvidence;
  if(r.recoveredPrimaries)persistedReport.recoveredPrimaries=recoveredStock.accepted;
  if(c.rules?.template==='dispatch'){
@@ -993,6 +1023,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
      Math.floor(r.intelRecovered??0))):0))}),
   funds:c.funds+(funding?funding.net:gained+(departmentCycle?.receipt.operatingSupport??0)),
   operators:settledOperators,regionalPressure:pressure,
+  ...(c.rules?.template==='dispatch'?{squadIds:c.squadIds.filter(id=>settledOperators.some(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired'))}:{}),
    serviceLinks:advanceServiceLinks(campaignServiceLinks(c),r,c.operators.map(o=>o.id),rescuedId),
   inventory:{...c.inventory,attachments:returnedPrimaryAttachments,serializedWeapons:serials?[...serials,...recoveredStock.additions]:serials,...(recoveredShields?{shields:recoveredShields}:{})},
   supplies:{...c.supplies,ammo:c.supplies.ammo+returnedPrimaryAmmo+recoveredStock.rounds,flash:Math.max(0,(c.supplies.flash??4)-clampFlashUse(r.flashUsed))},
@@ -1157,7 +1188,8 @@ export function assignOperatorToSlot(c:CampaignState,slot:number,id:string):Camp
 }
 /** A smaller deployment leaves the operator and all issued equipment in HQ. */
 export function removeDeploymentMember(c:CampaignState,id:string):CampaignState{
- if(c.rules?.template!=='dispatch'||c.activeContractId||c.squadIds.length<=1||!c.squadIds.includes(id))return c;
+ if(c.rules?.template!=='dispatch'||c.activeContractId||!c.squadIds.includes(id))return c;
+ if(c.squadIds.length<=1&&c.operators.some(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired'))return c;
  return {...c,squadIds:c.squadIds.filter(member=>member!==id)};
 }
 const RECRUIT_NAMES=['KITE','PIPER','JUNO','EMBER','DOVE','LIN','BRAM','SABLE'];

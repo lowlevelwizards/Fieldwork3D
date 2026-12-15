@@ -282,7 +282,7 @@ export function createTacticalHudController(
     // The WATCH marker selects a target to move/delete, but the state buttons
     // still act on the operator HERE; they must not pretend to edit the marker.
     const scope=validWaypoint?'WAYPOINT '+String(index).padStart(2,'0'):
-      watchSelected?'HERE · WATCH SELECTED':'HERE';
+      watchSelected?'WATCH':'HERE';
     const scopeTarget=validWaypoint?
       actor.name+' at waypoint '+index:
       actor.name+' at current position';
@@ -290,9 +290,8 @@ export function createTacticalHudController(
     const quickScope=input.scopeElement;
     const queue=actor.plan.length;
     const scopeText=actor.name.toUpperCase()+' · '+scope+
-      (queue?' · '+queue+' QUEUED':' · NO ORDERS')+
-      (actor.aimInstruction?.mode==='track'&&actor.pace!=='run'?
-        ' · WATCH ACTIVE':'');
+      (queue?' · '+queue+' QUEUED':'')+
+      (!watchSelected&&actor.aimInstruction?.mode==='track'&&actor.pace!=='run'?' · WATCH ACTIVE':'');
     const scopeTitle='These settings apply to '+scopeTarget+
       (watchSelected?'; the selected WATCH marker is edited on the map':'');
     const scopeAria='Commands for '+scopeTarget+

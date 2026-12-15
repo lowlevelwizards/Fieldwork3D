@@ -186,7 +186,7 @@ export type OperatorPose={
   treatmentActive?:boolean;treatmentProgress?:number;
   lockpickActive?:boolean;lockpickProgress?:number;
   interactionCrouch?:number;
-  treatmentPoint?:{x:number;y:number};
+  treatmentPoint?:{x:number;y:number;height?:number};
   /** HA2 contact-driven authored locomotion; production adapters default on. */
   authoredLocomotionPreview?:boolean;
   /** Explicit isolated Workbench audition. Never supplied by tactical or replay adapters. */

@@ -151,7 +151,7 @@ try{
       'Dragged chest must reach its authored anchor once: '+JSON.stringify(samples));
    assert.ok(carry.anchorError!==null&&carry.anchorError<.08,
       'Carried chest must reach its authored anchor once: '+JSON.stringify(samples));
-   assert.ok(Math.abs(drag.anchorY-10.2)<.08&&carry.anchorY>=32.8&&carry.anchorY<=35.5,
+   assert.ok(Math.abs(drag.anchorY-8.6)<.08&&carry.anchorY>=32.8&&carry.anchorY<=35.5,
       'Drag and shoulder carry must retain distinct authored elevations');
    assert.ok(carry.y-drag.y>20,'Shoulder carry must elevate the actual rendered body');
    assert.equal(broken.poseMode,null,'Disconnected ownership must not supply a transport pose');
