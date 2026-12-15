@@ -1,3 +1,7 @@
+import {FAMILY_PRESETS} from './equipment-weapon-families.ts';
+import {operationsAuthorization} from './operations-content-policy.ts';
+import {enableCampaignGearEconomy} from './campaign-gear-economy.ts';
+import type {OperationsForce} from './operations-content-foundation.ts';
 import {gradedOperation,GRADE_CONSEQUENCES} from './breach-operation-grade.ts';
 import {careerPressureFor,pressureCaseShape} from './dispatch-career-pressure.ts';
 import {assessCareerFunding,validFundingReceipt,careerWeaponPrice,campaignShieldPrices,type FundingReceipt} from './dispatch-career-economy.ts';
@@ -41,7 +45,7 @@ import {advanceDispatchDepartment,initialDispatchDepartment,
  from './dispatch-department.ts';
 import {validDispatchForceHistory,type DispatchForceHistoryV1}
  from './dispatch-force-review.ts';
-import {isOperationsCareer,validOperationsProfile,OPERATIONS_PROFILE,OPERATIONS_START,type OperationsCampaignProfile} from './operations-campaign-profile.ts';
+import {isOperationsCareer,validOperationsProfile,OPERATIONS_PROFILE,OPERATIONS_START,OPERATIONS_FORCES,newOperationsProfile,operationsForce,type OperationsCampaignProfile} from './operations-campaign-profile.ts';
 import {createCampaignRules,readCampaignRules,type CampaignRules} from './campaign-rules.ts';
 import {mayChooseCampaignContent,dispatchPilotUnclassifiedEditingEnabled}
  from './dispatch-campaign-eligibility.ts';
@@ -426,14 +430,34 @@ export function newCampaign(seed:number,rules?:CampaignRules,name?:string,profil
    dispatchDepartment:initialDispatchDepartment()}: {})});
 }
 /** Coherent service issue using the existing validated appearance/weapon issue path. */
-function issueOperationsOperator(person:CampaignOperator):CampaignOperator{
- return issueDispatchPilotOperator(person,OPERATIONS_START.reference);
+function issueOperationsOperator(person:CampaignOperator,force?:OperationsForce):CampaignOperator{
+ if(!force)return issueDispatchPilotOperator(person,OPERATIONS_START.reference);
+ const profile=OPERATIONS_FORCES[force];
+ const issued=issueDispatchPilotOperator(person,profile.reference);
+ const {weapon,weaponConfiguration}=issueWeaponPreset(profile.weapon);
+ const medic=person.background==='Field Medical Support';
+ const loadout=readEquipmentLoadout({version:1,slots:{...issued.loadout.slots,primary:'primary-'+weapon,
+  head:'head-helmet',armor:'armor-soft',rig:'rig-full',belt:'belt-standard',backpack:'backpack-field',
+  medical:'medical-basic',tactical:'tactical-none',utility:'utility-light'}},weapon,person.id);
+ const wardrobe=readWardrobe({...issued.wardrobe,helmetSetup:undefined,helmetField:undefined,
+  ...(force==='eastern'?{headwearCamo:undefined,headwearColor:'postwar-green'}:{}),
+  styles:{...issued.wardrobe?.styles,headwear:force==='western'?'pasgt':'soviet-steel',armorStyle:'soft-flak',
+   rigStyle:force==='western'?'alice-lc2':'field-webbing',beltStyle:'duty-belt',packStyle:medic?'medic-pack':'field-pack'}});
+ return {...issued,weapon,weaponConfiguration,wardrobe,loadout,weaponSerialId:null,
+  ...freshMagazineIssue(person.id,weapon,weaponConfiguration),armorCondition:initialArmorIntegrity(loadout),medicalSupplies:kitMedicalSupplies(loadout)};
 }
-export function newOperationsCampaign(seed:number):CampaignState{
- const base=newCampaign(seed,createCampaignRules('operations'),OPERATIONS_START.name);
- const operators=base.operators.map((o,i)=>issueOperationsOperator({...o,background:i===3?'Field Medical Support':'Infantry'}));
- const career:CampaignState={...base,operationsProfile:OPERATIONS_PROFILE,funds:OPERATIONS_START.funds,operators,inventory:{attachments:readAttachmentStock(null)},contracts:[]};
- return reconcileCampaignWeaponOwnership({...career,contracts:createContracts(career.seed,1,[],career.regionalPressure,false,career)});
+export function newOperationsCampaign(seed:number,force?:OperationsForce,name?:string):CampaignState{
+ if(force!==undefined&&force!=='western'&&force!=='eastern')throw Error('Unknown conventional force');
+ const base=newCampaign(seed,createCampaignRules('operations'),name??(force?OPERATIONS_FORCES[force].name:OPERATIONS_START.name));
+ const operators=base.operators.map((o,i)=>{
+  const background=i===3?'Field Medical Support':'Infantry';
+  return issueOperationsOperator({...o,background,skills:personnelBackgroundSkills(o,background)},force);
+ });
+ const career:CampaignState={...base,operationsProfile:force?newOperationsProfile(force):OPERATIONS_PROFILE,
+  funds:OPERATIONS_START.funds,operators,inventory:{attachments:readAttachmentStock(null)},contracts:[],
+  ...(force?{supplies:{...base.supplies,flash:0,wedges:0}}:{})};
+ const next=reconcileCampaignWeaponOwnership({...career,contracts:createContracts(career.seed,1,[],career.regionalPressure,false,career)});
+ return force?enableCampaignGearEconomy(next):next;
 }
 export function migrateLegacyRoster(campaign:CampaignState,legacy:RosterState):CampaignState{
  if(!legacy||legacy.version!==1||!Array.isArray(legacy.members))return campaign;
@@ -691,7 +715,7 @@ export function readCampaign(raw:string|null):CampaignState|null{
  }catch{return null;}
 }
 export function acceptContract(c:CampaignState,id:string,openingReadiness?:OpeningReadinessSelection):CampaignState{
- if(c.activeContractId)return c;
+ if(c.activeContractId||operationsForce(c)&&!campaignSquadPresent(c))return c;
  const found=c.contracts.find(k=>k.id===id&&responseIsActionable(k,c.day));
  if(!found)return c;
  if(found.recoveryOperatorId&&!c.operators.some(o=>
@@ -1098,7 +1122,8 @@ export function quoteCampaignSupplyPurchase(c:CampaignState,key:SupplyOfferKey){
 }
 function purchaseSupply(c:CampaignState,key:SupplyOfferKey):CampaignState{
  const q=quoteCampaignSupplyPurchase(c,key);
- if(!q.ok)return c;
+ const field=key==='flash'?'flashbang':key==='wedges'?'wedge':key==='cuffs'?'zip-tie':key;
+ if(!q.ok||operationsAuthorization(c,'field',field)?.allowed===false&&key!=='ammo'&&key!=='medical')return c;
  return {...c,funds:c.funds-q.cost,supplies:{...c.supplies,[key]:q.current+q.quantity}};
 }
 export function purchaseAmmo(c:CampaignState):CampaignState{return purchaseSupply(c,'ammo');}
@@ -1254,7 +1279,7 @@ function buildRecruitCandidate(c:CampaignState,choice:number,used:readonly strin
  const fresh={...base,...identity,
   ...(c.rules?{background,skills:personnelBackgroundSkills(base,background),wardrobe:persistentIdentityLook(base.appearanceSeed,base.wardrobe??initialWardrobe())}:{}),
   joinedDay:c.day,status:'reserve' as const};
- return isOperationsCareer(c)?issueOperationsOperator(fresh):dispatchCareerProgress(c)?issueDispatchPatrolOperator(fresh):isDispatchPilotCampaign(c)?issueDispatchPilotOperator(fresh,currentDispatchReference(c)):fresh;
+ return isOperationsCareer(c)?issueOperationsOperator(fresh,operationsForce(c)):dispatchCareerProgress(c)?issueDispatchPatrolOperator(fresh):isDispatchPilotCampaign(c)?issueDispatchPilotOperator(fresh,currentDispatchReference(c)):fresh;
 }
 /** Stable shortlist: no day-based reroll, no stock creation on preview. */
 export function campaignRecruitCandidates(c:CampaignState):CampaignOperator[]{
@@ -1303,8 +1328,8 @@ export function buyWeapon(c:CampaignState,weapon:CampaignOperator['weapon']):Cam
  const price=campaignWeaponPrice(c,weapon);
  if(!price||c.activeContractId||!canSpend(c,price)||
   campaignWeaponStockAtCapacity(c))return c;
- const preset=defaultCatalogReference(weapon);
- if(c.dispatchCareerProfile&&!mayChooseCampaignContent(c,'weapon-preset',preset.id))return c;
+ const preset=operationsForce(c)?FAMILY_PRESETS.find(p=>p.weapon===weapon&&mayChooseCampaignContent(c,'weapon-preset',p.id)):defaultCatalogReference(weapon);
+ if(!preset||c.dispatchCareerProfile&&!mayChooseCampaignContent(c,'weapon-preset',preset.id))return c;
  const body=issueWeaponPreset(preset.id).weaponConfiguration.build;
  if(!body||campaignCatalogStockAtCapacity(c))return c;
  const acquired=newSerializedWeapon(nextCatalogWeaponSerial(c),weapon,c.day,body);
@@ -1328,7 +1353,7 @@ export function buyCatalogWeapon(c:CampaignState,presetId:string):CampaignState{
 }
 /** Buying an attachment adds one stock item without silently equipping it. */
 export function buyWeaponAttachment(c:CampaignState,partId:string):CampaignState{
- if(c.dispatchCareerProfile?!careerEquipmentAllowed(c,'attachment',partId):!dispatchPilotUnclassifiedEditingEnabled(c))return c;
+ if(c.dispatchCareerProfile||operationsForce(c)?!careerEquipmentAllowed(c,'attachment',partId):!dispatchPilotUnclassifiedEditingEnabled(c))return c;
  const price=campaignAttachmentPrice(c,partId);
  if(c.activeContractId||price<=0||!canSpend(c,price)||
   (c.inventory.attachments[partId]??0)>=999)return c;
@@ -1344,7 +1369,7 @@ const hasValidPhysicalLayout=(c:WeaponConfiguration):boolean=>
 /** Only the explicitly authorized illumination category bypasses the general
  * restricted-catalog attachment editing lock. Physical fit and stock still apply. */
 function campaignAttachmentAllowed(c:CampaignState,slot:WeaponAttachmentSlot,partId:string){
- if(c.dispatchCareerProfile)return careerEquipmentAllowed(c,'attachment',partId);
+ if(c.dispatchCareerProfile||operationsForce(c))return careerEquipmentAllowed(c,'attachment',partId);
  return dispatchPilotUnclassifiedEditingEnabled(c)||(slot==='light'&&
   (partId==='light-none'||partId==='light-compact'&&mayChooseCampaignContent(c,'equipment','utility-light','utility')));
 }
@@ -1378,7 +1403,7 @@ export function equipCampaignNightVision(c:CampaignState,id:string,model:NightVi
  const o=c.operators.find(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired');
  if(!o||model!==null&&model!=='monocular'&&model!=='dual-tube')return c;
  if(model&&!mayChooseCampaignContent(c,'equipment','utility-nvg','utility'))return c;
- if(model&&(c.dispatchCareerProfile?!careerEquipmentAllowed(c,'night-vision',model):model==='dual-tube'&&!dispatchPilotUnclassifiedEditingEnabled(c)))return c;
+ if(model&&(c.dispatchCareerProfile||operationsForce(c)?!careerEquipmentAllowed(c,'night-vision',model):model==='dual-tube'&&!dispatchPilotUnclassifiedEditingEnabled(c)))return c;
  let wardrobe=o.wardrobe??initialWardrobe();
  if(model){
   if(o.loadout.slots.head!=='head-helmet'||!isFieldHelmet(wardrobe.styles.headwear??'ach'))return c;
@@ -1478,14 +1503,14 @@ function preflightCatalogIssue(c:CampaignState,id:string,serialId:string,legacyC
  const weapon=incoming.platform;
  if(!mayChooseCampaignContent(c,'equipment','primary-'+weapon,'primary'))return undefined;
  const preset=matchingFamilyPreset(incoming.catalogBody);
- if((!legacyClassPolicy||c.dispatchCareerProfile)&&(preset?!mayChooseCampaignContent(c,'weapon-preset',preset.id):
+ if((!legacyClassPolicy||c.dispatchCareerProfile||operationsForce(c))&&(preset?!mayChooseCampaignContent(c,'weapon-preset',preset.id):
   !dispatchPilotUnclassifiedEditingEnabled(c)))return undefined;
  const base=!hasIssuedPrimary(m.loadout)&&preset?issueWeaponPreset(preset.id).weaponConfiguration:changeWeaponPlatform(m.weaponConfiguration,weapon);
  const target=readWeaponConfiguration({...base,build:incoming.catalogBody,
   mountSelections:undefined,stockPosition:undefined},weapon);
  if(!target.build||JSON.stringify(target.build)!==JSON.stringify(incoming.catalogBody)||
   !hasValidPhysicalLayout(target))return undefined;
- if(c.dispatchCareerProfile&&Object.values(target.slots).some(part=>!careerEquipmentAllowed(c,'attachment',part)))return undefined;
+ if((c.dispatchCareerProfile||operationsForce(c))&&Object.values(target.slots).some(part=>!careerEquipmentAllowed(c,'attachment',part)))return undefined;
  if(!hasIssuedPrimary(m.loadout))return {m,weapon,target,stockAfter:c.inventory.attachments};
  const transfer=quoteAttachmentTransfer(c.inventory.attachments,m.weaponConfiguration,target,
   Math.max(0,c.funds),false);
@@ -1774,7 +1799,7 @@ export function canApplyCampaignKitRecipe(c:CampaignState,id:string,preset:Equip
  }
  if(!(sameKitBody(member.weaponConfiguration,preset.weaponConfiguration)||matchingKitSpare(c,id,preset.weaponConfiguration)))return false;
  const proposed=readEquipmentLoadout(preset.kit,preset.weapon,member.id,carryMode);
- if(c.dispatchCareerProfile){
+ if(c.dispatchCareerProfile||operationsForce(c)){
   if(!hasIssuedPrimary(member.loadout)||!hasIssuedPrimary(preset.kit))return false;
   if(Object.entries(proposed.slots).some(([slot,item])=>!mayChooseCampaignContent(c,'equipment',item,slot as LoadoutSlot))||Object.values(preset.weaponConfiguration.slots).some(part=>!careerEquipmentAllowed(c,'attachment',part))||((preset.shieldIntent??proposed.shield?.model)&&!careerEquipmentAllowed(c,'shield','shield'))||(proposed.nightVision&&!careerEquipmentAllowed(c,'night-vision',proposed.nightVision)))return false;
  }
@@ -1783,6 +1808,7 @@ export function canApplyCampaignKitRecipe(c:CampaignState,id:string,preset:Equip
   if(!exchange||!canSpend(c,exchange.cost))return false;
  }
  const incoming=proposed.fieldInventory??initialFieldInventory(proposed);
+ if(operationsForce(c)&&incoming.stacks.some(row=>row.quantity>0&&!careerFieldAllowed(c,row.itemId)))return false;
  // Unified fit is evaluated after the candidate weapon transfer below.
  if(carryMode!=='unified'&&!fieldCarryReport(proposed,member.magazines,incoming).valid)return false;
  if(!quoteCampaignFieldStockChange(c,member.loadout,proposed).ok)return false;
@@ -1792,7 +1818,7 @@ export function canApplyCampaignKitRecipe(c:CampaignState,id:string,preset:Equip
     initialFieldInventory(o.loadout),'flashbang'),0);
   if(reserved+fieldQuantity(incoming,'flashbang')>c.supplies.flash)return false;
  }
- if(c.dispatchCareerProfile){
+ if(c.dispatchCareerProfile||operationsForce(c)){
   const model=preset.weaponConfiguration.build?matchingFamilyPreset(preset.weaponConfiguration.build):undefined;
   return !!model&&mayChooseCampaignContent(c,'weapon-preset',model.id);
  }
