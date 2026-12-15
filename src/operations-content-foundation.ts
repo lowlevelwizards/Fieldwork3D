@@ -1,0 +1,73 @@
+/** Broad fictional conventional force equipment, not national issue or historical claims.
+ * IDs resolve through the existing catalogs. Tier 0 means excluded/unclassified.
+ * Keep this independent of campaign-state and Dispatch progression. */
+import {FAMILY_PRESETS} from './equipment-weapon-families.ts';
+import {EQUIPMENT_CATALOG} from './equipment-catalog.ts';
+import {WEAPON_ATTACHMENTS} from './equipment-weapon-assemblies.ts';
+import {WARDROBE_ITEMS} from './operator-wardrobe-data.ts';
+import {FACTION_REFERENCES} from './faction-reference-catalog.ts';
+export type OperationsForce='western'|'eastern';
+export type OperationsAffiliation=OperationsForce|'shared';
+export type OperationsTier=1|2|3|4|5|6;
+export type OperationsContentRow={kind:string;id:string;affiliation:OperationsAffiliation;tier:OperationsTier;note?:string};
+const rows:OperationsContentRow[]=[];
+function add(kind:string,affiliation:OperationsAffiliation,tier:OperationsTier,ids:readonly string[],note?:string){
+ for(const id of ids)rows.push({kind,id,affiliation,tier,...(note?{note}:{})});
+}
+add('weapon-preset','western',1,['ar-m16a1','ar-m16a2','fal-5000-classic']);
+add('weapon-preset','western',2,['fnc-service','hk-g3','hk-g3a3','hk-g3a4','ar-car15','fal-5000','hk-hk33a2','hk-hk33a3']);
+add('weapon-preset','western',3,['ar-m4a1','ar-m16a4','ar-c7a2-proxy','g36-service','fal-5061','fal-5063'],'C7A2 is a catalog core approximation');
+add('weapon-preset','western',4,['g36-k-dual','g36-c-classic','hk-mp5a2','hk-mp5a3','hk-hk53a3','ar-colt733']);
+add('weapon-preset','western',5,['ar-mk18','ar-mk12mod0','g36-ka4','hk-mp5sd2','hk-mp5sd3','hk-mp5k','hk-mp5k-pdw']);
+add('weapon-preset','eastern',1,['ak-ak74','ak-akm','ak-akms']);
+add('weapon-preset','eastern',2,['ak-aks74','ak-aks74u','ak-rpk74'],'RPK is an existing rifle configuration, not a new support mechanic');
+add('weapon-preset','eastern',3,['ak-ak74m','ak-ak103']);
+add('weapon-preset','eastern',4,['ak-ak105']);
+add('weapon-preset','shared',4,['r870-police-wood','r870-police-synthetic','r870-police-extended'],'Shared imported specialist shotgun');
+add('weapon-preset','shared',5,['r870-tactical-magpul','r870-mcs-cqb','r870-mcs-breacher','r870-tac14','hk-mp5a2','hk-mp5a3'],'Shared imported specialist options; actual model names retained');
+add('equipment','shared',1,['primary-none','primary-rifle','head-none','head-cap','head-helmet','armor-none','armor-soft','rig-none','rig-light','rig-full','belt-none','belt-light','belt-standard','backpack-none','backpack-field','top-uniform','top-light','legs-field','hands-none','hands-gloves','feet-boots','feet-leather','feet-hiking-boots','medical-none','medical-basic','tactical-none','utility-none','utility-light']);
+add('equipment','shared',2,['primary-carbine','belt-battle','belt-padded','backpack-day','backpack-expedition','backpack-medical','backpack-comms','medical-trauma','tactical-smoke','utility-radio']);
+add('equipment','shared',3,['armor-carrier','backpack-assault','backpack-hydration','tactical-flash','utility-wedge']);
+add('equipment','shared',4,['primary-smg','primary-shotgun','backpack-panel','utility-breach','utility-pry','utility-cutter','utility-camera']);
+add('equipment','shared',5,['utility-nvg','utility-ir']);
+add('secondary-model','shared',2,['glock-g19-gen3','glock-g26'],'Imported shared sidearm; no PM model in live secondary catalog');
+add('secondary-model','shared',4,['glock-g19x']);
+add('secondary-model','shared',5,['glock-g19-gen5-mos']);
+add('attachment','shared',1,['optic-irons','optic-mount-none','muzzle-bare','foregrip-none','stock-standard','light-none','laser-none','sling-none','sling-traditional','muzzle-hider']);
+add('attachment','shared',3,['optic-reflex','light-compact','sling-two-point','sling-single-point','foregrip-handstop','foregrip-vertical','stock-compact','muzzle-brake']);
+add('attachment','western',3,['optic-g36-integrated','optic-g36-single','optic-hk-claw']);
+add('attachment','eastern',3,['optic-kashtan-ak','optic-ak-side-picatinny']);
+add('attachment','eastern',4,['optic-kashtan-p']);
+add('attachment','shared',4,['optic-magnified','stock-extended','laser-red','laser-green']);
+add('attachment','shared',5,['muzzle-suppressor']);
+add('attachment','shared',6,['laser-ir']);
+add('field','shared',1,['zip-tie','cuffs']);
+add('field','shared',2,['smoke']);
+add('field','shared',3,['flashbang','wedge','frag']);
+add('field','shared',4,['door-charge']);
+add('field','shared',5,['chem-light']);
+add('night-vision','shared',5,['monocular']);
+add('night-vision','shared',6,['dual-tube']);
+add('shield','shared',5,['shield']);
+add('wardrobe-style','shared',1,['bare','patrol-cap','beanie','boonie','beret','face-none','balaclava-one','balaclava-three','balaclava-open','gaiter','shemagh','bandana','eyes-none','glasses-standard','glasses-aviator','goggles-field','goggles-retro','comms-none','bdu-shirt','bdu-trousers','armor-bare','soft-flak','no-rig','field-webbing','no-belt','plain-belt','duty-belt','no-pack','field-pack','gloves-none','gloves-field','knee-none','wrist-none','watch']);
+add('wardrobe-style','western',1,['pasgt','m1-steel','alice-lc2','m1956-lce','smock-jacket']);
+add('wardrobe-style','eastern',1,['soviet-steel','ddr-m56','chicom-rig','gorka-jacket','gorka-trousers','pasgt']);
+add('wardrobe-style','shared',2,['soft-slick','soft-vest','light-rig','lbv','day-pack','rucksack','medic-pack','comms-pack','battle-belt','padded-belt','earpiece','glasses-wrap','glasses-shield','half-mask']);
+add('wardrobe-style','shared',3,['ach','acu-shirt','acu-trousers','plate-legacy','plate-standard','full-chest','split-front','chest-placard','assault-pack','hydration','over-ear','knee-hard']);
+add('wardrobe-style','shared',4,['mich-2002','plate-heavy','plate-slick','combat-shirt','goggles-low','boom-headset','respirator-half','gas-gp5','gas-m17','gas-m40','admin-pack']);
+add('wardrobe-style','shared',5,['mich-2001','plate-jpc','micro-rig','helmet-ears','gas-m50','wrist-nav']);
+add('reference','western',1,['us-army-m81-1990','us-desert-1991','british-dpm-1995','bundeswehr-flecktarn-2000','belgian-jigsaw-1995','greek-lizard-1990','norwegian-m98-2005','swedish-m90-2000','french-cce-2005','us-army-erdl-1970']);
+add('reference','eastern',1,['nva-strichtarn-1980','russian-flora-2000','russian-gorka-leto-2010','polish-pantera-2010']);
+add('reference','western',3,['us-army-ocp-2019','us-army-ucp-2010','us-army-dcu-2003','usmc-woodland-2005','usmc-desert-2010','british-mtp-2015','bundeswehr-tropentarn-2010','canada-cadpat-tw-2012','finnish-m05-2015','italian-vegetato-2015']);
+add('reference','eastern',3,['russian-emr-2015','ukraine-mm14-2022','pla-xingkong-2021']);
+add('reference','western',5,['us-navy-aor1-2014']);
+export const OPERATIONS_CONTENT:readonly OperationsContentRow[]=Object.freeze(rows);
+export function operationsContentTier(force:OperationsForce,kind:string,id:string):OperationsTier|undefined{
+ const choices=rows.filter(r=>r.kind===kind&&r.id===id&&(r.affiliation===force||r.affiliation==='shared'));
+ return choices.length?Math.min(...choices.map(r=>r.tier)) as OperationsTier:undefined;
+}
+/** Classify the entire actual catalog, including unassessed rows; never silently authorize unknown assets. */
+export function operationsContentAudit(){
+ const groups=[['weapon-preset',FAMILY_PRESETS.map(x=>x.id)],['equipment',Object.keys(EQUIPMENT_CATALOG)],['attachment',Object.keys(WEAPON_ATTACHMENTS)],['wardrobe-style',WARDROBE_ITEMS.map(x=>x.id)],['reference',FACTION_REFERENCES.map(x=>x.id)]] as const;
+ return groups.flatMap(([kind,ids])=>ids.map(id=>({kind,id,western:operationsContentTier('western',kind,id)??null,eastern:operationsContentTier('eastern',kind,id)??null})));
+}
