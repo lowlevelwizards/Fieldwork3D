@@ -31,8 +31,8 @@ export function readTransportPatientPose(patient:Patient,carriers:readonly Carri
  const release=releaseProgress*releaseProgress*(3-2*releaseProgress);
  const motion=Math.sin((carrier.stride??0)*.12)*clamp((carrier.velocity??0)/25);
  if(mode==='drag')return {mode,carrierId:carrier.id,heading:toward+Math.PI,
-  roll:THREE.MathUtils.lerp(1.30,Math.PI/2,release),
-  chest:{x:patient.p.x+Math.cos(toward)*7.8,y:THREE.MathUtils.lerp(10.2,5.8,release),
+  roll:THREE.MathUtils.lerp(1.42,Math.PI/2,release),
+  chest:{x:patient.p.x+Math.cos(toward)*7.8,y:THREE.MathUtils.lerp(8.6,5.8,release),
     z:patient.p.y+Math.sin(toward)*7.8},release,motion};
  // The carrying silhouette is an authored supported load, not a horizontal
  // ragdoll chasing a ground-space point. Seat the torso across the UPPER
@@ -68,8 +68,8 @@ export function patientChestTilt(p:TransportPatientPose){return -.82*patientDrap
 export function patientHipOffset(p:TransportPatientPose){return -3.4*patientDrape(p);}
 export function patientAnkleOffset(p:TransportPatientPose,side:number){
  const w=patientDrape(p);
- return {x:THREE.MathUtils.lerp(-2.0+Math.abs(p.motion)*.45,17.5,w),
-  y:THREE.MathUtils.lerp(-20,-7.5,w),z:side*THREE.MathUtils.lerp(.45,1.1,w)};
+ return {x:THREE.MathUtils.lerp(-2.0+Math.abs(p.motion)*.75,17.5,w),
+  y:THREE.MathUtils.lerp(-20+side*p.motion*.8,-7.5,w),z:side*THREE.MathUtils.lerp(.45+Math.abs(p.motion)*.35,1.1,w)};
 }
 export function patientWrist(p:TransportPatientPose,side:number){
  const w=patientDrape(p);
