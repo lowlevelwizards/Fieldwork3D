@@ -103,7 +103,8 @@ import {recoveredEvidenceSummary} from './breach-optional-intel.ts';
 import {campaignIntelBalance,contractObjectiveIntel,contractThreatIntel,campaignSquadPresent} from './campaign-state.ts';
 import {operatorLightFitted} from './equipment-weapon-light-operations.ts';
 import {nvgMounted} from './equipment-night-vision.ts';
-import {campaignEnvironment,operationEnvironmentLabel} from './equipment-operation-environment.ts';
+import {operationEnvironmentLabel} from './equipment-operation-environment.ts';
+import {contractEnvironment} from './campaign-assignment-policy.ts';
 import {campaignEnemyContext} from './campaign-rules.ts';
 import {projectOperationsSummary} from './ui/campaign/operations-summary.ts';
 import {projectDispatchDuty} from './ui/campaign/dispatch-duty.ts';
@@ -3345,12 +3346,13 @@ export class CampaignScreen{
   head.append(identity,risk);card.append(head);
   // One grid item owns both metadata lines so explicit card rows cannot overlap.
   const location=node('div','campaign-contract-location');
-  location.append(node('div','campaign-contract-address',c.region+(c.dispatchCase?' · '+c.dispatchCase.archetype.replace(/-/g,' '):'')));
-  const conditions=campaignEnvironment(c.seed,campaignEnemyContext('mission',campaign),c.dispatchCase?.careerBand,c.dispatchCase?.environmentPolicy,c.dispatchCase?.pressure);
+  location.append(node('div','campaign-contract-address',c.region+((c.assignment??c.dispatchCase)?' · '+(c.assignment??c.dispatchCase)!.archetype.replace(/-/g,' '):'')));
+  const conditions=contractEnvironment(c,campaignEnemyContext('mission',campaign));
   const environment=node('div','campaign-contract-environment',operationEnvironmentLabel(conditions));
   if(campaign.dispatchCareerProfile){environment.prepend(campaignNavIcon('environment'));location.querySelector('.campaign-contract-address')?.prepend(campaignNavIcon('site'));}
   location.append(environment);
   if(c.dispatchCase?.careerBand!==undefined)location.append(node('small','campaign-note',CAREER_CASE_BANDS[c.dispatchCase.careerBand].label+' · '+c.scale+' site'));
+  if(c.assignment)location.append(node('small','campaign-note',c.scale+' site · '+c.assignment.band+' assignment'));
   card.append(location);
   // Keep contract choice concise. The actionable comparison facts remain
   // visible; technical reference, incident text and prior-response specifics
@@ -3474,7 +3476,7 @@ export class CampaignScreen{
    // Context is distinct from the reported lead; repeated objective/scale prose is not.
    if(dossier.context&&dossier.context!==dossier.lead)add('CONTEXT',dossier.context);
   }else add('OBJECTIVE',view.description,true);
-  const conditions=campaignEnvironment(contract.seed,campaignEnemyContext('mission',campaign),contract.dispatchCase?.careerBand,contract.dispatchCase?.environmentPolicy,contract.dispatchCase?.pressure);
+  const conditions=contractEnvironment(contract,campaignEnemyContext('mission',campaign));
   add('CONDITIONS',operationEnvironmentLabel(conditions)+(career?'':'. Interior lighting may vary.'),true);
   const graphLocation=graphLocationLabel(contract);
   if(!dispatch){
