@@ -1899,7 +1899,7 @@ export class CampaignScreen{
   if(!dispatchHQ)overview.append(node('h2','','OPERATIONS DASHBOARD'));
   const conventional=operationsForce(c);
   if(conventional){
-   overview.append(node('p','campaign-note',OPERATIONS_FORCES[conventional].label.toUpperCase()+' · '+operationsProgressLabel(c)));
+   overview.append(node('p','campaign-note',OPERATIONS_FORCES[conventional].label.toUpperCase()+' · '+(c.command?'TIER '+c.command.tier+' · '+commandProgress(c.command,operationsSuccessful(c)).current.label:operationsProgressLabel(c))));
    if(c.command){
     const p=commandProgress(c.command,operationsSuccessful(c)),progress=node('details','campaign-command-progress');
     progress.append(node('summary','','COMMAND · '+commandConfidenceLabel(p.confidence).toUpperCase()+' · '+p.confidence+'/100'));
