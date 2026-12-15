@@ -115,8 +115,9 @@ function soleWitness(shoe){
  });
  return count?{minY:r(min),lowestCentroid:xyz(low.multiplyScalar(1/count)),vertices}:null;
 }
-function capture(s,a,m,rig,previous){
- const pose=makePose(s,a,m);
+function capture(s,a,m,rig,previous,evidence){
+ const pose=makePose(s,a,m),substitutions=[];
+ pose.observeContactRecovery=w=>substitutions.push(w);
  assert.ok(pose.replayFeet,'missing production foot evidence');
  rig.root.position.set(a.p.x,0,a.p.y);
  const start=performance.now();poseOperator(rig,pose,h);
@@ -130,6 +131,8 @@ function capture(s,a,m,rig,previous){
  const hips=rig.feet.map(f=>xyz(f.upper.localToWorld(new Vector3(0,-.5,0))));
  const feet=expected.map((f,i)=>({
   phase:f.phase,contact:f.contact,reason:f.reason??null,progress:r(f.progress??0),
+  eventIndex:evidence[i].eventIndex,supportIndex:evidence[i].supportIndex,
+  validity:evidence[i].validity,displaySubstitution:substitutions.find(w=>w.index===i)?.reason??null,
   anchor:[r(f.position.x),r(LEG_ANKLE_HEIGHT+f.height),r(f.position.y)],
   yaw:r(f.worldYaw),pitch:r(f.pitch??0),actual:actual[i],
   solverAnchor:xyz(rig.feet[i].anchor),
@@ -192,6 +195,9 @@ function summarize(rows,diagnostics){
   displayedAnkleCrossFrames:rows.filter(row=>row.displayedAnkleLateralGap<0).length,
   displayedKneeCrossFrames:rows.filter(row=>row.displayedKneeLateralGap<0).length,
   anchorMismatchFrames:rows.filter(row=>row.feet.some(f=>f.anchorMismatch>.01)).length,
+  sourceInvalidFrames:rows.filter(row=>row.feet.some(f=>f.validity!=='valid')).length,
+  displaySubstitutionFrames:rows.filter(row=>row.feet.some(f=>f.displaySubstitution!==null)).length,
+  supportIdentityDriftFrames:rows.slice(1).filter((row,j)=>row.feet.some((f,i)=>f.supportIndex!==null&&f.supportIndex===rows[j].feet[i].supportIndex&&f.scheduledDrift>.00001)).length,
   finalHeadingLagRad:rows.at(-1).headingLag,
   headingLagOver90Frames:rows.filter(row=>row.headingLag>Math.PI/2).length,
   scheduledBootOverlapFrames:rows.filter(row=>row.bootClearance<0).length,
@@ -236,7 +242,10 @@ for(const scenario of cases){
    recorder.capture(s,true);
    const sample=()=>{
     const m=recorder.motion.presentation(s.seconds,[a.id],false,true,true);
-    frames.push(capture(s,a,m,rig,frames.at(-1)));
+    const evidence=recorder.motion.contactEvidence(a.id,s.seconds,a.p);
+    assert.ok(evidence,'missing C2 support identity');
+    assert.deepEqual(evidence.map(f=>f.target),m.feet[a.id]);
+    frames.push(capture(s,a,m,rig,frames.at(-1),evidence));
     outcomes.push(stage1Snapshot(s));
    };
    sample();toggling(s);
