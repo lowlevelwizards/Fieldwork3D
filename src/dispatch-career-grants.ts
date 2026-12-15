@@ -1,13 +1,8 @@
+import {deliverCampaignGrant,type LogisticsGrant} from './campaign-logistics-core.ts';
 /** CP3: only invoked inside the existing idempotent settlement. */
 import type {CampaignState} from './campaign-state.ts';
 import type {DispatchProgressionReceipt,DispatchCareerMilestoneId} from './dispatch-career-profile.ts';
-import {careerEquipmentAllowed} from './dispatch-career-equipment.ts';
-import {grantCampaignGearStock} from './campaign-gear-economy.ts';
-import {familyPreset,initialWeaponFamilyBuild} from './equipment-weapon-families.ts';
-import {nextCatalogWeaponSerial,projectCatalogInventory} from './equipment-weapon-ownership.ts';
-import {MAX_OWNED_WEAPONS,newSerializedWeapon} from './equipment-weapon-identity.ts';
-import {FIELD_STOCK_LIMIT} from './equipment-campaign-field-stock.ts';
-export type CareerGrant={kind:'weapon'|'gear'|'supply';id:string;quantity:number};
+export type CareerGrant=LogisticsGrant;
 const GRANTS:Partial<Record<DispatchCareerMilestoneId,readonly CareerGrant[]>>={
  enhanced:[{kind:'weapon',id:'r870-police-synthetic',quantity:1}],
  'enhanced-protection':[{kind:'gear',id:'head-helmet',quantity:1}],
@@ -30,18 +25,8 @@ export function applyCareerMilestoneGrants(c:CampaignState,receipt?:DispatchProg
  if(!c.dispatchCareerProfile||!receipt||!receipt.milestones.length)return c;
  let next=c;const granted:CareerGrant[]=[];
  for(const milestone of receipt.milestones)for(const grant of careerMilestoneGrants(milestone)){
-  if(grant.kind==='weapon'){
-   const id=grant.id,preset=familyPreset(id),body=initialWeaponFamilyBuild(id),stock=next.inventory.serializedWeapons??[];
-   if(!preset||!body||!careerEquipmentAllowed(next,'weapon-preset',id)||stock.length>=MAX_OWNED_WEAPONS)continue;
-   const serial=newSerializedWeapon(nextCatalogWeaponSerial(next),preset.weapon,next.day,body);
-   next=projectCatalogInventory({...next,inventory:{...next.inventory,serializedWeapons:[...stock,serial]}});
-   granted.push(grant);
-  }else if(grant.kind==='gear'){
-   const changed=grantCampaignGearStock(next,grant.id);if(changed!==next)granted.push(grant);next=changed;
-  }else if(grant.id==='flash'||grant.id==='wedges'){
-   const key=grant.id,quantity=Math.min(grant.quantity,Math.max(0,FIELD_STOCK_LIMIT-next.supplies[key]));
-   if(quantity){next={...next,supplies:{...next.supplies,[key]:next.supplies[key]+quantity}};granted.push({...grant,quantity});}
-  }
+  const delivered=deliverCampaignGrant(next,grant);next=delivered.state;
+  if(delivered.delivered)granted.push({...grant,quantity:delivered.delivered});
  }
  // Actual delivered quantities only, not promised rewards or inferred from current stock.
  const latest=next.history.at(-1);
