@@ -187,7 +187,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
     // actually heard NEW event interrupts this head-turn, not distant
     // hidden gunfire or a globally visible noise event.
     if(s.seconds<a.alertUntil&&!strongest){
-      a.velocity=0;rotate(a,angle(a.p,a.heard),dt,s);return;
+      a.velocity=0;rotate(a,angle(a.p,a.heard),dt,s,'attention','npc');return;
     }
     if(s.seconds>=a.alertUntil){a.alert='idle';a.heard=null;}
   }
@@ -217,7 +217,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
         a.encounterReactionUntil)==='orient'){
       a.contact=clone(b.p);a.watch=clone(b.p);
       a.contacted=true;a.alert='suspicious';a.velocity=0;
-      rotate(a,angle(a.p,b.p),dt,s);return;
+      rotate(a,angle(a.p,b.p),dt,s,'attention','npc');return;
     }
     a.contact=clone(b.p);a.alertUntil=s.seconds+3;a.contacted=true;
     if(s.seconds-a.lastReportAt>5){
@@ -313,7 +313,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
      !a.contacted&&a.alert!=='retreat'){
     a.heard=clone(strongest.estimate);a.alert='suspicious';
     a.alertUntil=s.seconds+1.15;a.velocity=0;
-    rotate(a,angle(a.p,a.heard),dt,s);
+    rotate(a,angle(a.p,a.heard),dt,s,'attention','npc');
     return;
   }
   if(strongest&&freshAlarm&&(!a.encounterGroupId||noiseDisposition==='alarm')&&
@@ -375,7 +375,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
       if(safe)commitNpcWithdrawal(a,safe,s.seconds);
       else{a.alert='cover';a.nav=[];}
     }else a.alert='investigating';
-    rotate(a,angle(a.p,heard),dt,s);
+    rotate(a,angle(a.p,heard),dt,s,'attention','npc');
   }
   // The designated capture target has a different *purpose*, not secret
   // knowledge. Only real direct sight or its own recent audible warning
@@ -416,7 +416,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
       if(door?.heldBy===a.id)door.heldBy=null;
       a.enemyDoorReaction=undefined;
     }else{
-      a.velocity=0;rotate(a,angle(a.p,reaction.point),dt,s);
+      a.velocity=0;rotate(a,angle(a.p,reaction.point),dt,s,'physical','npc');
       if(reaction.kind==='brace')a.aim=0;
       return;
     }
@@ -445,7 +445,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
       if(choice==='area'&&a.reload<=0&&a.pace!=='run'){
         clearNpcSearch(a);clearNpcCoordination(a,true);a.nav=[];a.velocity=0;
         a.enemyDoorReaction={doorId:door.id,kind:'area',until:s.seconds+profile.doorAreaDuration,point};
-        rotate(a,angle(a.p,point),dt,s);return;
+        rotate(a,angle(a.p,point),dt,s,'attention','npc');return;
       }
       if(electiveAiWork(s,a,'contested-door-withdrawal')){
         const safe=defensivePosition(a,strongest.estimate,s,'shelter');
@@ -474,7 +474,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
       exhaustedAt:a.suspicion.searchExhaustedAt,personality:a.personality,
       identity:a.npcIdentity,morale:a.morale,suppression:a.suppression,
       activeRole:a.coordinationRole,ammunition:a.magazine,visible:false});
-    if(estimate){a.velocity=0;rotate(a,angle(a.p,estimate),dt,s);return;}
+    if(estimate){a.velocity=0;rotate(a,angle(a.p,estimate),dt,s,'attention','npc');return;}
   }
   // An anonymous sound or secondhand report isn't an instantaneous
   // navigation command. First orient toward the uncertain estimate; direct
@@ -484,7 +484,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
     const tempo=investigationTempo(a.personality,
       bestBelief(a.awareness)?.uncertainty??65,a.npcIdentity);
     if(s.seconds-a.lastNoiseAt<tempo.orientSeconds){
-      a.velocity=0;rotate(a,angle(a.p,a.contact),dt,s);return;
+      a.velocity=0;rotate(a,angle(a.p,a.contact),dt,s,'attention','npc');return;
     }
   }
   // Quiet functional activities use bounded, collision-checked local journeys.
@@ -494,7 +494,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
       noteNpcActivity(s,a,(a.routineFailures??0)>0?'retry-wait':'dwell');
       a.velocity=0;
       if(a.encounterActivity==='inspecting'&&a.watch)
-        rotate(a,angle(a.p,a.watch),dt,s);
+        rotate(a,angle(a.p,a.watch),dt,s,'attention','npc');
       return;
     }
     const visit=a.routineIndex??0;
@@ -536,7 +536,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
         const fixture=localFixtureObservation(a.p,world.cover,s.site?.rooms??[]);
         if(fixture)a.watch=fixture;
         else if(s.site?.encounter?.careerBand!==undefined&&a.encounterRole==='occupant')a.watch=null;
-        if(a.watch)rotate(a,angle(a.p,a.watch),dt,s);
+        if(a.watch)rotate(a,angle(a.p,a.watch),dt,s,'attention','npc');
       }else if(s.site?.encounter?.careerBand!==undefined&&a.encounterRole==='occupant'&&a.encounterActivity==='idle'){
         // No stale observation point back at the original spawn.
         a.watch=localFixtureObservation(a.p,world.cover,s.site?.rooms??[])??watchPoint(a.p,s.doors,world);
@@ -580,7 +580,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
     noteNpcActivity(s,a,'stationary');a.velocity=0;
     if(a.nav.length)a.nav=[];
     if(a.defense)a.defense=null;
-    if(a.watch)rotate(a,angle(a.p,a.watch),dt,s);
+    if(a.watch)rotate(a,angle(a.p,a.watch),dt,s,'attention','npc');
     return;
   }
   // Unprepared occupants do not automatically run to combat positions.
@@ -588,7 +588,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
   if(!a.contacted&&!a.contact&&a.alert==='idle'&&
     (a.encounterReadiness==='relaxed'||a.encounterReadiness==='unaware')){
     noteNpcActivity(s,a,'stationary');a.velocity=0;
-    if(a.watch)rotate(a,angle(a.p,a.watch),dt,s);return;
+    if(a.watch)rotate(a,angle(a.p,a.watch),dt,s,'attention','npc');return;
   }
   if(!a.contacted&&!a.contact&&a.alert==='idle'&&a.watch){
     if(a.defense===null&&s.seconds>=a.defenseUntil&&
@@ -599,7 +599,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
     if(a.defense&&d(a.p,a.defense)>11){
       if(!a.nav.length){
         if(!electiveAiWork(s,a,'idle-route')){
-          a.velocity=0;rotate(a,angle(a.p,a.watch),dt,s);return;
+          a.velocity=0;rotate(a,angle(a.p,a.watch),dt,s,'attention','npc');return;
         }
         a.nav=cachedEnemyRoute(s,a.p,a.defense);
       }
@@ -607,11 +607,11 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
         a.defense=null;a.defenseUntil=s.seconds+.7;
       }else{
         approach(a,a.defense,dt,s,.62);
-        if(a.nav.length&&!a.squeeze)rotate(a,angle(a.p,a.nav[0]),dt,s);
+        if(a.nav.length&&!a.squeeze)rotate(a,angle(a.p,a.nav[0]),dt,s,'travel','npc');
         return;
       }
     }
-    rotate(a,angle(a.p,a.watch),dt,s);
+    rotate(a,angle(a.p,a.watch),dt,s,'attention','npc');
   }
   if(a.alert==='retreat'&&a.retreatPoint){
     if(d(a.p,a.retreatPoint)>9&&(a.blockedTime>=3||s.seconds>=a.defenseUntil)){
@@ -620,7 +620,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
     }
     if(d(a.p,a.retreatPoint)>9){
       approach(a,a.retreatPoint,dt,s);
-      if(a.nav.length&&!a.squeeze)rotate(a,angle(a.p,a.nav[0]),dt,s);
+      if(a.nav.length&&!a.squeeze)rotate(a,angle(a.p,a.nav[0]),dt,s,'travel','npc');
     }else{
       a.alert='cover';a.retreatPoint=null;a.nav=[];
       a.defense=clone(a.p);a.withdrawRetryAt=s.seconds+1.5;
@@ -681,7 +681,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
       approach(a,a.defense,dt,s,a.coordinationRole==='support'?.82:.65);
     }else{
       a.velocity=0;
-      if(a.watch)rotate(a,angle(a.p,a.watch),dt,s);
+      if(a.watch)rotate(a,angle(a.p,a.watch),dt,s,'attention','npc');
     }
     return;
   }
@@ -707,7 +707,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
     }
   }
   if(a.contact){
-    rotate(a,angle(a.p,a.contact),dt,s);
+    rotate(a,angle(a.p,a.contact),dt,s,'attention','npc');
     if(a.alert==='investigating'&&d(a.p,a.contact)>=35){
       // Noise gives a region to investigate, never a magic target.
       if(!a.nav.length){
@@ -749,7 +749,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
       // Examine this location before selecting another. Strictly bound
       // reachability checks to avoid a pathfinding spike on contact.
       if(s.seconds<a.searchPauseUntil){
-        a.velocity=0;rotate(a,angle(a.p,a.contact),dt,s);return;
+        a.velocity=0;rotate(a,angle(a.p,a.contact),dt,s,'attention','npc');return;
       }
       const checked=a.checkedSearchAreas??(a.checkedSearchAreas=[]);
       if(canRecordInspection(recoveringSearch,d(a.p,a.contact),s.seconds,a.searchPauseUntil)&&
@@ -810,7 +810,7 @@ function enemyDecisions(s:Session,a:TeamActor,dt:number){
       else{a.defense=null;a.defenseUntil=s.seconds+.8;}
     }
   }
-  if(!a.contact&&a.watch)rotate(a,angle(a.p,a.watch),dt,s);
+  if(!a.contact&&a.watch)rotate(a,angle(a.p,a.watch),dt,s,'attention','npc');
 }
 /** A verbal warning only reaches physically audible allies; no team hive mind. */
 function distributeReports(s:Session){
