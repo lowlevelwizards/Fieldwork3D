@@ -6,7 +6,7 @@ import type {TeamActor} from './breach-game.ts';
 import type {Door} from './breach-core.ts';
 import type {SessionWorldGeometry} from './breach-world-context.ts';
 import {footAnchorReachable} from './breach-navigation.ts';
-import {footArticulation} from './breach-foot-articulation.ts';
+import {sampleContactPhase} from './breach-hybrid-contact.ts';
 import {headingToRigYaw} from './breach-foot-yaw.ts';
 import type {FootTarget,FootstepInput,StepReason} from './breach-footsteps.ts';
 import {indexMovementImpulses,sampleMovementImpulses,sampleMomentumChoreography,
@@ -58,7 +58,6 @@ export type ReplayPresentation={
 };
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
 const angular=(a:number,b:number)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
-const smooth=(x:number)=>x*x*(3-2*x);
 const footMark=(t:number,point:{x:number;y:number},yaw:number):FootEvent=>({
   at:t,from:{...point},to:{...point},fromYaw:yaw,toYaw:yaw,
   unload:0,swing:0,lift:0,landing:0,recovery:0
@@ -107,32 +106,17 @@ export function sampleFootEvents(events:readonly FootEvent[],time:number,
   if(e.swing===0)return {position:{...e.to},height:0,
     worldYaw:e.toYaw,phase:'planted',contact:true,progress:0,pitch:0};
   const elapsed=Math.max(0,time-e.at);
-  if(elapsed<e.unload){
-    const p=e.unload>0?elapsed/e.unload:1;
-    const motion=footArticulation('unloading',p);
-    return {position:{...e.from},height:0,
-      worldYaw:e.fromYaw,phase:'unloading',contact:true,
-      progress:p,pitch:motion.pitch,...(e.reason?{reason:e.reason}:{})};
-  }
+  if(elapsed<e.unload)return sampleContactPhase('unloading',
+    e.unload>0?elapsed/e.unload:1,e.from,e.to,e.fromYaw,e.toYaw,e.lift,e.reason);
   const progress=(elapsed-e.unload)/e.swing;
-  if(progress<1){
-    const t=clamp(progress,0,1),k=smooth(t);
-    const motion=footArticulation('swinging',t);
-    return {position:{x:e.from.x+(e.to.x-e.from.x)*k,
-      y:e.from.y+(e.to.y-e.from.y)*k},
-      height:motion.rise*e.lift,
-      worldYaw:e.fromYaw+angular(e.fromYaw,e.toYaw)*k,
-      phase:'swinging',contact:false,progress:t,pitch:motion.pitch,...(e.reason?{reason:e.reason}:{})};
-  }
+  if(progress<1)return sampleContactPhase('swinging',progress,
+    e.from,e.to,e.fromYaw,e.toYaw,e.lift,e.reason);
   const after=elapsed-e.unload-e.swing;
   const phase=after<e.landing?'landing':
     after<e.landing+e.recovery?'recovering':'planted';
   const p=phase==='landing'?clamp(after/e.landing,0,1):
     phase==='recovering'?clamp((after-e.landing)/e.recovery,0,1):1;
-  const motion=footArticulation(phase,p);
-  return {position:{...e.to},height:motion.rise,
-    worldYaw:e.toYaw,phase,contact:true,
-    progress:p,pitch:motion.pitch,...(e.reason?{reason:e.reason}:{})};
+  return sampleContactPhase(phase,p,e.from,e.to,e.fromYaw,e.toYaw,e.lift,e.reason);
 }
 /** Sparse facts are sample-and-hold until the final fixed tick before
  * the next recorded change. Avoid smearing isolated changes over seconds.
