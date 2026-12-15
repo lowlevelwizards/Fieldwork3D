@@ -1780,7 +1780,7 @@ export class CampaignScreen{
   }
   const retirees=c.operators.filter(o=>
    o.status==='retired'||o.status==='lost');
-  if(retirees.length){
+  if(retirees.length||c.personnelArchive?.length){
    const archive=node('section','campaign-career-archive');
    archive.append(node('h3','','SERVICE ARCHIVE'));
    for(const operator of retirees){
@@ -1804,6 +1804,7 @@ export class CampaignScreen{
     for(const event of c.journal.filter(e=>e.operatorId===operator.id).slice(-12).reverse())history.append(node('p','campaign-note','DAY '+event.day+' · '+event.detail));
     record.append(history);archive.append(record);
    }
+   for(const o of c.personnelArchive??[]){const record=node('article','campaign-archive-record');record.append(node('strong','',o.serviceName??o.callsign),node('p','campaign-note',o.status.toUpperCase()+' · '+o.background+' · '+o.missions+' DEPLOYMENTS · '+o.successful+' SUCCESSES'));archive.append(record);}
    chronicle.append(archive);
   }
   if(serviceRecord)chronicle.append(serviceRecord);
