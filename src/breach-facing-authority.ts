@@ -5,7 +5,7 @@
 import type {TeamActor} from './breach-game.ts';
 import {angleDifference,interruptsWatch} from './breach-plan.ts';
 export type FacingOwner='physical'|'danger'|'attention'|'travel'|'combat';
-type TurnFrame={active:boolean;start:number;owner:FacingOwner|null;spent:boolean;dt:number};
+type TurnFrame={active:boolean;start:number;owner:FacingOwner|null;spent:boolean;committed:boolean;dt:number;goal:number|null;delta:number};
 const frames=new WeakMap<TeamActor,TurnFrame>();
 export type FacingClaimStatus='accepted'|'aligned'|'invalid'|'spent'|'direct-correction'|'physical-busy'|'reserved'|'standalone';
 export type FacingClaimEvidence={owner:FacingOwner;goal:number;heading:number;requestedDelta:number;status:FacingClaimStatus;budget:number};
@@ -29,8 +29,8 @@ export function beginFacingTick(a:TeamActor,dt:number):void{
  if(observer){observer.start=a.heading;observer.dt=dt;observer.claims=[];observer.commits=0;observer.committedDelta=0;}
  if(a.side!=='blue')return;
  let f=frames.get(a);
- if(!f){f={active:true,start:a.heading,owner:null,spent:false,dt};frames.set(a,f);}
- else{f.active=true;f.start=a.heading;f.owner=null;f.spent=false;f.dt=dt;}
+ if(!f){f={active:true,start:a.heading,owner:null,spent:false,committed:false,dt,goal:null,delta:0};frames.set(a,f);}
+ else{f.active=true;f.start=a.heading;f.owner=null;f.spent=false;f.committed=false;f.dt=dt;f.goal=null;f.delta=0;}
  a.turning=0;
 }
 export function endFacingTick(a:TeamActor):void{
@@ -61,9 +61,17 @@ export function claimFacing(a:TeamActor,owner:FacingOwner,goal:number,dt:number)
  // An already-aligned attention or travel request does not consume time,
  // but an aligned physical/danger commitment must not be redirected by fire.
  if(f.owner==='physical'||f.owner==='danger'||f.owner==='attention'&&(owner==='travel'||owner==='combat'))return reportClaim(a,owner,goal,'reserved',0);
- f.owner=owner;
+ f.owner=owner;f.goal=goal;
  if(Math.abs(angleDifference(a.heading,goal))>1e-6)f.spent=true;
  return reportClaim(a,owner,goal,f.spent?'accepted':'aligned',Math.min(dt,f.dt));
+}
+/** Read the same fixed-tick decision after simulation, without a new history.
+ * No result for standalone actors that did not participate in this frame. */
+export function readFacingTurn(a:TeamActor){
+ const f=frames.get(a);
+ return f?{owner:f.owner,goal:f.goal,actualDelta:angleDifference(f.start,a.heading),
+  committedDelta:f.delta,residual:f.goal===null?null:angleDifference(a.heading,f.goal),
+  angularRate:f.dt>0?angleDifference(f.start,a.heading)/f.dt:0,pivotSide:a.pivotEpisode?.side??null}:undefined;
 }
 export function facingOwner(a:TeamActor):FacingOwner|null{
  const f=frames.get(a);return f?.active?f.owner:null;
@@ -79,8 +87,14 @@ export function physicalFacingBusy(a:TeamActor):boolean{
 }
 /** Only this function commits a simulated body turn; the caller owns goal selection. */
 export function commitFacingDelta(a:TeamActor,delta:number,dt:number,rate:number):void{
- if(!Number.isFinite(delta)||dt<=0)return;
- const step=Math.max(-dt*rate,Math.min(dt*rate,delta));
+ if(!Number.isFinite(delta)||!Number.isFinite(dt)||!Number.isFinite(rate)||dt<=0||rate<0)return;
+ const f=frames.get(a);
+ // The existing tick owns the budget. Even an accidental duplicate direct
+ // commit cannot add a second nonzero rotation after an accepted turn.
+ if(f?.active&&(f.committed||Math.abs(angleDifference(f.start,a.heading))>1e-6))return;
+ const budget=f?.active?Math.min(dt,f.dt):dt;
+ const step=Math.max(-budget*rate,Math.min(budget*rate,delta));
+ if(f?.active&&Math.abs(step)>1e-6){f.committed=true;f.spent=true;f.delta=step;}
  a.heading+=step;
  a.turning=Math.abs(delta);
  const observer=observers.get(a);if(observer){observer.committedDelta+=step;if(Math.abs(step)>1e-6)observer.commits++;}
