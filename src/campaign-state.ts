@@ -440,7 +440,7 @@ function issueOperationsOperator(person:CampaignOperator,force?:OperationsForce)
  const loadout=readEquipmentLoadout({version:1,slots:{...issued.loadout.slots,primary:'primary-'+weapon,
   head:'head-helmet',armor:'armor-soft',rig:'rig-full',belt:'belt-standard',backpack:medic?'backpack-medical':'backpack-field',
   medical:medic?'medical-trauma':'medical-basic',tactical:'tactical-none',utility:leader?'utility-radio':'utility-light'}},weapon,person.id);
- const wardrobe=readWardrobe({...issued.wardrobe,helmetSetup:undefined,helmetField:undefined,
+ const wardrobe=readWardrobe({...issued.wardrobe,markings:undefined,helmetSetup:undefined,helmetField:undefined,
   ...(force==='eastern'?{headwearCamo:undefined,headwearColor:'postwar-green'}:{}),
   styles:{...issued.wardrobe?.styles,headwear:force==='western'?'pasgt':'soviet-steel',armorStyle:'soft-flak',
    rigStyle:force==='western'?'alice-lc2':'field-webbing',beltStyle:'duty-belt',packStyle:medic?'medic-pack':'field-pack'}});
