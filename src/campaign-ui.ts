@@ -1,3 +1,4 @@
+import {operationalLinkReason,operationalLinkLabel,continuationReceiptLabel} from './operations-continuity.ts';
 import {careerPersonnelName} from './campaign-personnel-archive.ts';
 import {commandReceiptLabel,commandFundingRange,commandProgress,commandConfidenceLabel} from './career-command-policy.ts';
 import {operationsSuccessful} from './operations-content-policy.ts';
@@ -1575,6 +1576,7 @@ export class CampaignScreen{
     node('span','',report.participatingIds.length+' OPERATORS'));
    article.append(facts);
    if(report.commandReceipt)article.append(node('p','campaign-note',commandReceiptLabel(report.commandReceipt)));
+   if(report.continuationOrder)article.append(node('p','campaign-note',continuationReceiptLabel(report.continuationOrder)));
    if(report.routineAllocation&&(report.routineAllocation.ammo||report.routineAllocation.medical||report.routineAllocation.sample))article.append(node('p','campaign-note','STANDARD REPLENISHMENT · '+report.routineAllocation.ammo+' rounds · '+report.routineAllocation.medical+' medical packs'+(report.routineAllocation.sample?' · '+report.routineAllocation.sample:'')));
    if(report.replayId&&this.handlers.openCampaignReplay)article.append(button('WATCH REPLAY',
     ()=>this.handlers.openCampaignReplay?.(report.replayId!),'campaign-landing-link'));
@@ -1712,6 +1714,7 @@ export class CampaignScreen{
      const dossier=dispatchCaseDossier(c,operation);
      const report=c.history.find(row=>row.contractId===operation.id);
      const prior=dossier?.related.at(-1);
+     if(operation.continuity){trail.append(node('p','campaign-note','DAY '+(report?.day??'?')+' · '+campaignIncidentView(c,operation).title+' · '+operationalLinkLabel(operation.continuity)+' · '+operationalLinkReason(operation.continuity)));continue;}
      trail.append(node('p','campaign-note',
       'DAY '+(report?.day??'?')+' · '+campaignIncidentView(c,operation).title+
       ' · '+(report?.outcome.toUpperCase()??'OUTCOME UNRECORDED')+
@@ -1948,6 +1951,7 @@ export class CampaignScreen{
     if(prior)nextCard.append(node('p','campaign-note','RELATED RESPONSE · '+prior.title));
    }
   }
+  if(leadCase?.continuity&&!accepted)nextCard.append(node('p','campaign-note',operationalLinkLabel(leadCase.continuity)),node('p','campaign-note',operationalLinkReason(leadCase.continuity)));
   const nextAction=accepted?
    button('CONTINUE DEPLOYMENT · '+campaignIncidentView(c,accepted).title.toUpperCase(),
     this.handlers.resumeContract,'campaign-primary'):
@@ -3381,7 +3385,7 @@ export class CampaignScreen{
   // visible; technical reference, incident text and prior-response specifics
   // are available without committing to a briefing.
   if(c.followUpOf)card.append(node('div','campaign-contract-related',
-   dossier?.relatedLabel??'FOLLOW-UP OPERATION'));
+   c.continuity?operationalLinkLabel(c.continuity):dossier?.relatedLabel??'FOLLOW-UP OPERATION'));
   const intelligence=node('details','campaign-contract-intelligence');
   intelligence.dataset.campaignDetail='case:'+c.id;
   const caseSummary=node('summary','',isDispatchPilot(campaign)?'INTELLIGENCE & DETAILS':'CASE INFORMATION');
@@ -3395,6 +3399,7 @@ export class CampaignScreen{
     intelligence.append(objective);
     intelligence.append(node('p','campaign-note',dossier.intelligence));
    }else intelligence.append(node('p','campaign-contract-description',view.description));
+  if(c.continuity)intelligence.append(node('p','campaign-note',operationalLinkLabel(c.continuity)));
   }else intelligence.append(node('p','campaign-contract-description',view.description));
   if(c.followUpOf){
    const last=dossier?.related.at(-1);
@@ -3539,6 +3544,7 @@ export class CampaignScreen{
   }
   const window=responseWindowView(contract,campaign.day);
   const caseFacts=node('div','campaign-preflight-keyfacts');
+   if(contract.continuity)caseFacts.append(node('p','campaign-note',operationalLinkLabel(contract.continuity)),node('p','campaign-note',operationalLinkReason(contract.continuity)));
   for(const [label,value] of [
    ['AREA',contract.region],
    ['RISK',['','LOW','MODERATE','HIGH'][contract.risk]],
