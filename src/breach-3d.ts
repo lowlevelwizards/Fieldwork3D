@@ -612,7 +612,7 @@ export class TacticalScene3D{
       }
       // Known-last-position evidence only: never sample the real invisible
       // hostile location after contact is lost.
-      for(const memory of s.known.values()){
+      for(const memory of s.contactMemory?.values()??[]){
         if(memory.status!=='seen')continue;
         const age=s.seconds-memory.at;
         const strength=recentRevealWeight(age);
