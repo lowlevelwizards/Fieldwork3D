@@ -3285,7 +3285,7 @@ export class TacticalScene3D{
         // Moving teammates are not static terrain. They may influence
         // future foot placement but must not invalidate a planted boot
         // every frame while the two operators pass each other.
-        footAllowed:pt=>footAnchorReachable(actor.p,pt,s.doors),
+        footAllowed:pt=>footAnchorReachable({x:drawActor.x,y:drawActor.z},pt,s.doors,sessionWorldGeometry(s)),
         // Build 181: both live and replay sample fixed-step recorded contacts;
         // rendering cannot advance a second independent live gait.
         deterministic:!!replay,
