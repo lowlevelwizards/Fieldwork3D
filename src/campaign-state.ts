@@ -546,7 +546,7 @@ export function readCampaign(raw:string|null):CampaignState|null{
     new Set(c.investigationEvidence.map(e=>e.sourceCaseId+'|'+e.receipt.id)).size!==c.investigationEvidence.length))return null;
   if(c.command!==undefined&&(!operationsForce(c)||!validCommandState(c.command)))return null;
   const commandReports=c.history.filter(r=>r?.commandReceipt!==undefined);
-  if(commandReports.length&&(!c.command||!c.operationsSuccessfulCount&&commandReports.some(r=>r.commandReceipt!.successfulAfter>0)))return null;
+  if(commandReports.length&&!c.command)return null;
   for(const report of c.history){
    if(!report||typeof report!=='object')return null;
    const teamLimit=parsedRules?.template==='dispatch'||c.command?MAX_DEPLOYMENT_SIZE:4;
@@ -554,7 +554,7 @@ export function readCampaign(raw:string|null):CampaignState|null{
    if(report.operationScore!==undefined&&!performance)return null;
    if(report.commandEvidence!==undefined&&(!operationsForce(c)||!validCommandEvidence(report.commandEvidence)))return null;
    if(report.commandReceipt!==undefined&&(!c.command||!validCommandReceipt(report.commandReceipt,report)||report.commandReceipt.after.tier>c.command.tier||report.commandReceipt.successfulAfter>operationsSuccessful(c)))return null;
-   if(c.command&&report.participatingIds.length>MAX_DEPLOYMENT_SIZE)return null;
+   if(c.command&&(!Array.isArray(report.participatingIds)||report.participatingIds.length>MAX_DEPLOYMENT_SIZE))return null;
    if(report.dispatchFunding?.version===2&&(!performance||report.dispatchFunding.conductSupport!==(!report.dispatchConduct||report.dispatchConduct.seriousHarm?0:GRADE_CONSEQUENCES[performance.grade].bonus)))return null;
    if(report.dispatchFunding!==undefined&&(!c.dispatchAuthorizations||!validFundingReceipt(report.dispatchFunding)||report.dispatchCareer?.operatingSupport!==report.dispatchFunding.conductSupport))return null;
    if(report.dispatchAuthorization!==undefined&&(!c.dispatchAuthorizations||!validAuthorizationReceipt(report.dispatchAuthorization)||authorizationReceiptIds(report.dispatchAuthorization).some(id=>!c.dispatchAuthorizations!.earned.includes(id))))return null;
@@ -719,7 +719,17 @@ export function readCampaign(raw:string|null):CampaignState|null{
   if(wedges===null||cuffs===null||smoke===null||frag===null||chargeStock===null||markerStock===null)return null;
   if(c.dispatchCareerProfile&&!validCareerEquipmentInventory({...c,operators}))return null;
   if(c.operationsSuccessfulCount!==undefined&&(!operationsForce(c)||!Number.isSafeInteger(c.operationsSuccessfulCount)||c.operationsSuccessfulCount<0||c.operationsSuccessfulCount>=c.day||c.operationsSuccessfulCount<new Set(c.history.filter(r=>r.outcome==='success').map(r=>r.id)).size))return null;
-  if(commandReports.length){const last=commandReports.at(-1)!.commandReceipt!;if(!c.command||last.after.confidence!==c.command.confidence||last.after.merit!==c.command.merit||last.after.tier!==c.command.tier||last.successfulAfter!==operationsSuccessful(c))return null;}
+  if(commandReports.length){
+   const same=(a:CommandState,b:CommandState)=>a.confidence===b.confidence&&a.merit===b.merit&&a.tier===b.tier;
+   const contractIndex=new Map(c.contracts.map(k=>[k.id,k]));
+   for(let i=0;i<commandReports.length;i++){
+    const report=commandReports[i],receipt=report.commandReceipt!,prior=commandReports[i-1]?.commandReceipt;
+    const retained=contractIndex.get(report.contractId);
+    if(retained&&retained.reward!==receipt.allocation||prior&&(!same(prior.after,receipt.before)||prior.successfulAfter!==receipt.successfulBefore))return null;
+   }
+   const last=commandReports.at(-1)!.commandReceipt!;
+   if(!c.command||!same(last.after,c.command)||last.successfulAfter!==operationsSuccessful(c))return null;
+  }
   if(c.history.some(report=>report.narrativeSnapshot!==undefined&&(parsedRules?.template!=='dispatch'||!validDispatchNarrativeSnapshot(report.narrativeSnapshot,report.contractId))))return null;
   if(c.contracts.some(k=>responseIsQueued(k))&&!c.dispatchCareerProfile)return null;
    const normalizedBoard=reconcileDispatchCaseBoard({...c,rules:parsedRules??undefined});
@@ -1290,7 +1300,7 @@ export function campaignRecruitBlock(c:CampaignState):string|null{
  if(c.operators.length>=32)return 'Career archive capacity reached';
  if(c.operators.filter(o=>o.status!=='lost'&&o.status!=='retired').length>=rosterCapacity(c)){
   const next=dispatchCareerProgress(c)?.next;
-  return c.dispatchAuthorizations?'Roster full · earn the next personnel authorization':next?'Roster full · '+next.label+' at '+next.successful+' successful operations':'Active roster full';
+  return c.command||c.dispatchAuthorizations?'Roster full · earn the next personnel authorization':next?'Roster full · '+next.label+' at '+next.successful+' successful operations':'Active roster full';
  }
  if(!dispatchCareerProgress(c)&&campaignCatalogStockAtCapacity(c))return 'Weapon inventory at capacity';
  if(!canSpend(c,campaignRecruitCost(c)))return 'Insufficient funds';
