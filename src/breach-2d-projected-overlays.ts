@@ -380,9 +380,11 @@ export function createBreach2DProjectedOverlays(config:{
   // Unknown enemies stay unrendered; only grounded last-known reports show.
   for(const hostile of enemies(state)){
     if(replaying&&(!replayContactMarkers||replayKnowledge.observerId))continue;
-    if(replaying?isSeen(state,hostile)||hostile.health<=0:presentActor(state,hostile,false,null))continue;
-    const memory=replaying?lastKnown(state,hostile.id):liveContactPresentation(state,hostile.id);
-    if(!memory||replaying&&state.seconds-memory.at>25)continue;
+    const recordedMemory=replaying&&state.contactMemory!==undefined;
+    if(replaying&&!recordedMemory?isSeen(state,hostile)||hostile.health<=0:
+      presentActor(state,hostile,false,replaying?replayKnowledge.disclosure():null))continue;
+    const memory=replaying&&!recordedMemory?lastKnown(state,hostile.id):liveContactPresentation(state,hostile.id);
+    if(!memory||replaying&&!recordedMemory&&state.seconds-memory.at>25)continue;
     const where=worldToScreen(memory.p,12);
     draw.font='700 17px "Saira Condensed",sans-serif';draw.textAlign='center';
     draw.fillStyle='#e6bb9d';
