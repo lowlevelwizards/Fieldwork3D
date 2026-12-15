@@ -302,7 +302,7 @@ export class ReplayMotionRecorder{
   }
   /** Read-only QA/provenance query. IDs are derived from existing event
    * ordinals, so seeking never allocates persistent identity or changes V1.
-   * A swing retains its previous support identity until actual touchdown.
+   * Unloading retains the old support identity; airborne swing has none.
    * Coarse reach is evaluated against caller's same-time motor sample. */
   contactEvidence(id:string,time:number,position:{x:number;y:number}):
    {foot:0|1;eventIndex:number;supportIndex:number|null;eventAt:number;target:FootTarget;validity:ContactValidity}[]|undefined{
