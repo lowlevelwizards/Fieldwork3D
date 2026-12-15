@@ -46,6 +46,7 @@ export {OBJECTIVE,EXTRACTION,SCENARIOS};
 import {createCombatFiringPipeline} from './breach-firing-pipeline.ts';
 import {recordContactPosition,reconcileContactPositions,type ContactMemory} from './breach-contact-presentation-memory.ts';
 import {observeFirearmMemory,type FirearmMemory} from './breach-firearm-observation-memory.ts';
+import {observeBloodMemory,type BloodObservationMemory} from './breach-blood-observation-memory.ts';
 import {advanceActorSightProgress,observeActorContactEvidence,unobstructed,
  geometricallyVisible,inSight,personDetected,isDetected,isSeen,
  observerPointVisible,observerBodyVisible,observerPeripheralContactVisible,liveVisibility} from './breach-visual-acquisition.ts';
@@ -502,6 +503,7 @@ export type Session=Omit<TacticalState,'operators'> & {
   droppedFirearms:import('./breach-suspect-weapons.ts').DroppedFirearm[];
   /** Live-only observed snapshots; not a source of action or combat eligibility. */
   firearmMemory?:FirearmMemory;
+  bloodMemory?:BloodObservationMemory;
   grenades:FlashGrenade[];flashBursts:FlashBurst[];flashRemaining:number;
   atmosphere?:import('./breach-atmosphere-evidence.ts').AtmosphereCue[];
   smokeRegions?:SmokeRegion[];
@@ -674,7 +676,7 @@ export function selectDeployment(s:Session,id:string,placements?:readonly Deploy
  });
  s.intel=initialIntel(s.intel.mode,s.site,s.doors,sessionWorldGeometry(s));
  bindIntelWorld(s.intel,sessionWorldGeometry(s));
- s.seenGround.clear();s.seenGroundRevision++;s.known.clear();s.contactMemory?.clear();s.firearmMemory?.clear();s.intelObservedAt=-100;
+ s.seenGround.clear();s.seenGroundRevision++;s.known.clear();s.contactMemory?.clear();s.firearmMemory?.clear();s.bloodMemory?.clear();s.intelObservedAt=-100;
  s.squadEntryUndo=null;s.squadEntryRedo=null;
  observe(s);
  notify(s,'DEPLOYMENT SET — '+(choice?.id??'FRONT'));
@@ -2056,6 +2058,10 @@ function observe(s:Session){
     s.intelObservedAt=s.seconds;
     if(s.droppedFirearms.length||s.firearmMemory?.size){
       observeFirearmMemory(s.firearmMemory??=new Map(),s.droppedFirearms,
+        p=>friendlies.some(a=>observerBodyVisible(s,a,p)));
+    }
+    if(s.impactMarks.length||s.bloodMemory?.size){
+      observeBloodMemory(s.bloodMemory??=new Map(),s.impactMarks,
         p=>friendlies.some(a=>observerBodyVisible(s,a,p)));
     }
     // For an actual rescue person, distinguish the ORIGINAL briefing spot
