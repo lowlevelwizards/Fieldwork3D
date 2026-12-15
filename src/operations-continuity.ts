@@ -134,7 +134,7 @@ export function validOperationalBoard(c:CampaignState){
  for(const r of c.history){const x=r.continuationOrder;if(!x)continue;const child=index.get(x.orderId);if(child&&!child.continuity)return false;}
  for(const k of rows){
   const a=k.continuity!;
-  if(!validOperationLink(a)||!k.assignment||k.recoveryOperatorId||k.graph||k.followUpOf!==a.sourceId||k.id!==childId(a.sourceId)||children.has(a.sourceId)||a.sourceDay>=c.day)return false;
+  if(!validOperationLink(a)||k.continuityDeclined!==undefined&&(k.continuityDeclined!==true||k.status!=='expired')||!k.assignment||k.recoveryOperatorId||k.graph||k.followUpOf!==a.sourceId||k.id!==childId(a.sourceId)||children.has(a.sourceId)||a.sourceDay>=c.day)return false;
   children.add(a.sourceId);
   const source=index.get(a.sourceId),root=index.get(a.rootId);
   if(!source||!root||root.continuity||root.recoveryOperatorId||!settled(source)||!source.assignment||
