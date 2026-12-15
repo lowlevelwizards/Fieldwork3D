@@ -389,6 +389,18 @@ export function createContracts(seed:number,day:number,existing:readonly Contrac
  const active=existing.filter(c=>c.status==='available'||c.status==='accepted');
  const offers:Contract[]=[...active];
  const conventional=!!career&&!!operationsForce(career);
+ // A missed recovery window must not erase the unresolved veteran. Re-offer
+ // the recorded physical recovery objective, never fabricate a new person.
+ if(conventional&&career)for(const person of career.operators){
+  if(person.status!=='lost'||person.confirmedDeathOperationId||!person.missingSinceOperationId||offers.some(k=>k.recoveryOperatorId===person.id&&(k.status==='accepted'||k.deadline>=day)))continue;
+  const prior=existing.filter(k=>k.recoveryOperatorId===person.id&&k.status==='expired').at(-1);
+  if(!prior)continue;
+  const id='mia-'+person.id+'-'+day+'-'+hash(prior.seed^day).toString(16);
+  if(existing.some(k=>k.id===id))continue;
+  offers.push({...prior,id,seed:hash(prior.seed^day^0x72a5)||1,status:'available',deadline:day+6,followUpOf:prior.id,
+   title:'Recovery follow-up: '+person.callsign,description:'The previous recovery window closed. The operator remains missing; verify physical evacuation.',
+   openingReadiness:undefined});
+ }
  const hasAccessible=()=>offers.some(k=>k.status==='available'&&k.deadline>=day&&!k.followUpOf&&k.risk===1&&k.scale!=='expanded'&&!!k.assignment&&k.assignment.environment.power==='supplied'&&(k.assignment.environment.mode==='day'||k.assignment.environment.mode==='evening'));
  const needsIndependent=dispatch&&existing.some(k=>k.graph);
  const needsRoutine=!!career?.dispatchCareerProfile;
