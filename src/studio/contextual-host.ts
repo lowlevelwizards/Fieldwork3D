@@ -63,6 +63,7 @@ export function mountContextualStudio(host:HTMLElement,config:OperatorStudioBrid
  const locked=()=>disposed||!!tx.blocked;
  let appearanceRevision=-1;const appearanceCache=new Map<string,ReturnType<typeof studioAppearanceGroups>>();
  const restricted=()=>{const s=tx.read();return s.mode==='campaign'&&!dispatchPilotUnclassifiedEditingEnabled(s.campaign);};
+ const conventional=()=>{const s=tx.read();return s.mode==='campaign'&&!!operationsForce(s.campaign);};
  const label=(message='')=>{
   const s=tx.read(),cost=initial.mode==='campaign'&&s.mode==='campaign'?Math.max(0,initial.campaign.funds-s.campaign.funds):0;
   status.textContent=message||tx.blocked||(tx.dirty?(cost?cost+' CR':'Unsaved'):'');
@@ -150,9 +151,9 @@ export function mountContextualStudio(host:HTMLElement,config:OperatorStudioBrid
    reset:()=>{const ok=tx.reload();label();return ok;}}
  });
  const arsenal=createStudioArsenal({
-  equipped:route=>route.operatorId&&(!restricted()||(tx.read().mode==='campaign'&&!!operationsForce((tx.read() as Extract<StudioModeState,{mode:'campaign'}>).campaign)))&&!locked()?equippedStudioBuild(member(route.operatorId),route.slot):null,
+  equipped:route=>route.operatorId&&(!restricted()||conventional())&&!locked()?equippedStudioBuild(member(route.operatorId),route.slot):null,
   primaryContext:route=>{
-   const id=route.operatorId;if(!id||restricted()&&!(tx.read().mode==='campaign'&&operationsForce((tx.read() as Extract<StudioModeState,{mode:'campaign'}>).campaign))||locked())return undefined;
+   const id=route.operatorId;if(!id||restricted()&&!conventional()||locked())return undefined;
    const revision=tx.revision,stale=()=>locked()||tx.revision!==revision;
    return {mode,applyLabel:'STAGE WEAPON',
     quote:recipe=>stale()?{valid:false,canCommit:false,reason:'Operator draft changed. Reopen workbench.'}:quoteStudioModePrimary(tx.read(),id,recipe),
