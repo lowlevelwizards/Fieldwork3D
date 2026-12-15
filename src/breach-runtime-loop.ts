@@ -464,14 +464,14 @@ function tick(now:number){
   if(updated3d&&stage){
     try{
     stage.setMiniatureFocusContext(replaying,sceneDt);
-    const renderAlpha=frameMode==='live'&&previousRenderActors?Math.min(1,accum*60):undefined;
+    const renderAlpha=frameMode==='live'&&state.phase==='running'&&previousRenderActors?Math.min(1,accum*60):undefined;
     stage.update(state,selected,sceneDt,doorFocusId,
       replaying&&replayKnowledge.omniscient&&
         !replayCamera.directorCamDisclosure(),
       replaying?config.getReplayPresentation():null,
-      frameMode==='live'&&previousRenderActors?
+      renderAlpha!==undefined&&previousRenderActors?
         {previous:previousRenderActors,previousDoors:previousRenderDoors??undefined,
-          alpha:renderAlpha??1}:null,
+          alpha:renderAlpha}:null,
       // Pausing the encounter must NOT switch to render-local footsteps.
       !replaying?recorder.presentation(interpolatedPoseTime(state.seconds,renderAlpha),state.operators.map(a=>a.id),false,
           config.boot.authoredTransitions,config.boot.authoredPosture):null,
