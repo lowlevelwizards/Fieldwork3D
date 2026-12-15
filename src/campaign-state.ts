@@ -1,3 +1,5 @@
+import {assignCampaignOperation,assignmentBand,validCampaignAssignment,type CampaignAssignmentV1} from './campaign-assignment-policy.ts';
+import {operationsTier} from './operations-content-policy.ts';
 import {operationsSuccessful} from './operations-content-policy.ts';
 import {operationsContentTier} from './operations-content-foundation.ts';
 import {operationsWardrobeAllowed} from './operations-wardrobe-policy.ts';
@@ -159,6 +161,8 @@ export type Contract={
  threatIntel?:ReportQuality;
  /** D8: optional authored incident; missing on all pre-D8 contracts. */
  dispatchCase?:DispatchCaseV1;
+ /** Immutable authored assignment; old contracts keep their legacy generator. */
+ assignment?:CampaignAssignmentV1;
  /** Versioned public narrative identity, independent of simulation state. */
  narrative?:DispatchNarrative;
  /** Case-local deployment preference, recorded on acceptance. */
@@ -366,6 +370,8 @@ export function createContracts(seed:number,day:number,existing:readonly Contrac
  const archive=[...settled.filter(c=>c.graph),...settled.filter(c=>!c.graph).slice(-80)];
  const active=existing.filter(c=>c.status==='available'||c.status==='accepted');
  const offers:Contract[]=[...active];
+ const conventional=!!career&&!!operationsForce(career);
+ const hasAccessible=()=>offers.some(k=>k.status==='available'&&k.deadline>=day&&k.risk===1&&k.scale!=='expanded'&&(!k.assignment||k.assignment.environment.mode==='day'||k.assignment.environment.mode==='evening'));
  const needsIndependent=dispatch&&existing.some(k=>k.graph);
  const needsRoutine=!!career?.dispatchCareerProfile;
  const hasRoutine=()=>offers.some(k=>k.dispatchCase?.careerBand===0&&k.status==='available'&&(responseIsQueued(k)?k.dispatchQueueDays!>0:k.deadline>day)&&(k.responseTiming??'planned')==='planned');
@@ -376,7 +382,7 @@ export function createContracts(seed:number,day:number,existing:readonly Contrac
  const hasVaried=()=>offers.some(k=>k.status==='available'&&!responseIsQueued(k)&&k.deadline>=day&&(k.dispatchCase?.careerBand??0)>0&&!k.recoveryOperatorId);
  const needsVariety=!!encounterPressure&&!!career?.dispatchAuthorizations&&career.dispatchDepartment!.standing>=35;
  for(let i=0;i<20&&(needsRoutine?(countOpen()<target||!hasRoutine()||needsVariety&&!hasVaried()&&!offers.some(k=>responseIsQueued(k)&&(k.dispatchCase?.careerBand??0)>0)):
-  (countOpen()<3||(needsIndependent&&!offers.some(k=>!k.graph&&!k.followUpOf&&k.status==='available'&&k.deadline>=day))));i++){
+  (countOpen()<3||conventional&&!hasAccessible()||(needsIndependent&&!offers.some(k=>!k.graph&&!k.followUpOf&&k.status==='available'&&k.deadline>=day))));i++){
   const s=hash(seed^Math.imul(day+i,0x9e3779b9))||1;
   const id='ct-'+day+'-'+i+'-'+s.toString(16);
   if(offers.some(c=>c.id===id))continue;
@@ -391,7 +397,7 @@ export function createContracts(seed:number,day:number,existing:readonly Contrac
    description:kind.description,risk,intel:s%3===0?'unknown':'floor-plan',
    reward:240+risk*230,deadline:day+2+(s%3),status:'available'};
   const band=needsRoutine&&!hasRoutine()?0:careerOfferBand(career,s,false,needsVariety&&!hasVaried());
-  const authored=dispatch?assignDispatchCase(offer,[...archive,...offers].map(k=>k.dispatchCase?.incidentId).filter((id):id is string=>!!id)):offer;
+  const authored=dispatch?assignDispatchCase(offer,[...archive,...offers].map(k=>k.dispatchCase?.incidentId).filter((id):id is string=>!!id)):conventional&&career?assignCampaignOperation(offer,assignmentBand(operationsTier(career)),[...archive,...offers],day,!hasAccessible()):offer;
   const shaped=shapeIndependentCareerOffer(authored,band,encounterPressure);
   if(dispatch&&day>1&&shaped.dispatchCase)shaped.dispatchCase={...shaped.dispatchCase,environmentPolicy:2};
   if(dispatch&&day>1){
@@ -586,6 +592,7 @@ export function readCampaign(raw:string|null):CampaignState|null{
        (parsedRules?.template!=='dispatch'||
         (!validDispatchCase(contract.dispatchCase,contract.kind)||
          ((contract.dispatchCase.hostileLimit!==undefined||contract.dispatchCase.careerBand!==undefined)&&!c.dispatchCareerProfile)))))return null;
+   if(contract.assignment!==undefined&&(!operationsForce(c)||!validCampaignAssignment(contract.assignment,contract.kind)))return null;
    if(contract.narrative!==undefined&&(parsedRules?.template!=='dispatch'||!validDispatchNarrative(contract.narrative,contract)))return null;
    const band=contract.dispatchCase?.careerBand;
    if(band!==undefined){
@@ -1002,7 +1009,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
    reward:contract.reward+180,deadline:day+3,status:'available',
    ...(c.rules?.template==='dispatch'?{responseTiming:'planned' as const,offeredDay:day}:{})};
   contracts.push(c.rules?.template==='dispatch'?withCareerCaseBand(assignDispatchCase(followup,
-   contracts.map(k=>k.dispatchCase?.incidentId).filter((id):id is string=>!!id)),careerOfferBand({...calendar,operators:settledOperators},followup.seed,true)):followup);
+   contracts.map(k=>k.dispatchCase?.incidentId).filter((id):id is string=>!!id)),careerOfferBand({...calendar,operators:settledOperators},followup.seed,true)):operationsForce(c)?assignCampaignOperation(followup,assignmentBand(operationsTier(c)),contracts,day):followup);
  }
  // Every downed operator left behind creates a dedicated casualty-recovery
  // operation. This is NOT a scripted victory: the player must transport the
