@@ -15,6 +15,7 @@ import {civilianPhysicalityAt} from './breach-encounter-physicality.ts';
 import {downedTransportPresentation} from './breach-capture-transport-presentation.ts';
 import {presentActor,presentCivilian,presentUnrecordedRescueMarker,presentTransientEvidence,presentDroppedFirearm}
  from './rendering/breach-3d-disclosure-presenter.ts';
+import {liveContactPresentation} from './breach-contact-presentation-memory.ts';
 import {projectLiveFirearms} from './breach-firearm-observation-memory.ts';
 import {contactFade} from './breach-presentation.ts';
 import {presentShotEvidence} from './rendering/breach-shot-disclosure.ts';
@@ -216,8 +217,8 @@ function sprite(a:TeamActor){
     const visible=presentActor(state,a,replaying&&replayKnowledge.omniscient,
       replaying?replayKnowledge.disclosure():null);
     if(!visible){
-      const memory=lastKnown(state,a.id);
-      if(!replayKnowledge.observerId&&memory&&a.health>0&&state.seconds-memory.at<25){
+      const memory=replaying?lastKnown(state,a.id):liveContactPresentation(state,a.id);
+      if(!replayKnowledge.observerId&&memory&&(!replaying||a.health>0&&state.seconds-memory.at<25)){
         draw.fillStyle=memory.status==='heard'?'#e6bb828e':'#d19d837e';
         draw.font='700 16px "Saira Condensed",sans-serif';draw.textAlign='center';
         draw.fillText(memory.status==='heard'?'~':'?',memory.p.x,memory.p.y);
