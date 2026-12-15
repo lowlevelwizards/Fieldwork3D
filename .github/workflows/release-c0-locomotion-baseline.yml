@@ -3,6 +3,10 @@ on:
   pull_request:
     paths:
       - 'scripts/verification/c0-locomotion-baseline.mjs'
+      - 'src/breach-hybrid-contact.ts'
+      - 'src/breach-operator-lower-body.ts'
+      - 'src/breach-operator-animation-contract.ts'
+      - 'tests/release-c2-contact-timeline.test.mjs'
       - 'scripts/verification/c1-workload-contact-delta.mjs'
       - 'src/breach-facing-authority.ts'
       - 'src/breach-order-lifecycle.ts'
@@ -53,6 +57,9 @@ jobs:
       - name: C1 geometry and facing isolation contracts
         if: success() || failure()
         run: node --experimental-strip-types --test tests/release-c1-world-orientation.test.mjs tests/breach-roadmap2-stage12-world-context.test.mjs tests/refactor-e4b-motion-allocation-parity.test.mjs tests/breach-roadmap2-stage1-contracts.test.mjs tests/breach-closeout-stage2-simulation-phases.test.mjs tests/breach-closeout-stage6-integration.test.mjs
+      - name: C2 contact ownership, archive and phase boundaries
+        if: success() || failure()
+        run: node --experimental-strip-types --test tests/release-c2-contact-timeline.test.mjs tests/breach-roadmap2-stage11-animation.test.mjs tests/package-b3-lower-body-output.test.mjs tests/refactor-e4c-touchdown-interval.test.mjs tests/refactor-e4d-motion-sampling-cursors.test.mjs tests/replay-r3-archive.test.mjs tests/breach-motion-21.test.mjs tests/breach-119.test.mjs tests/breach-127.test.mjs tests/breach-145.test.mjs
       - name: Existing facing, replay and locomotion contracts
         if: success() || failure()
         run: node --experimental-strip-types --test tests/release-d-facing-authority.test.mjs tests/breach-176.test.mjs tests/breach-185.test.mjs tests/breach-186.test.mjs tests/breach-157.test.mjs
@@ -74,7 +81,7 @@ jobs:
           if-no-files-found: ignore
 
   browser-evidence:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -96,6 +103,7 @@ jobs:
           if-no-files-found: ignore
 
   exact-workload-attribution:
+    if: github.event.pull_request.base.ref == 'main' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
