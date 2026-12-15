@@ -25,8 +25,9 @@ export function validLogistics(raw:unknown,day:number):raw is LogisticsState{
  const l=raw as LogisticsState;
  if(l.version!==1||!whole(l.nextId)||l.nextId<1||!Array.isArray(l.pending)||l.pending.length>p.queueLimit||!Array.isArray(l.receipts)||l.receipts.length>p.receiptLimit)return false;
  const seen=new Set<number>();
+ const cancelled=new Set(l.receipts.filter(r=>r?.event==='cancelled').map(r=>r.id));
  return l.pending.every(o=>{
-  if(!o||!whole(o.id)||o.id<1||o.id>=l.nextId||seen.has(o.id)||!itemKnown(o.kind,o.item)||!whole(o.quantity,p.quantityLimit)||o.quantity<1||!whole(o.unitPrice,1000000)||o.unitPrice<1||!whole(o.ordered,day)||o.ordered<1||!whole(o.due)||o.due<o.ordered+1||o.due>o.ordered+2)return false;
+  if(!o||!whole(o.id)||o.id<1||o.id>=l.nextId||seen.has(o.id)||cancelled.has(o.id)||!itemKnown(o.kind,o.item)||!whole(o.quantity,p.quantityLimit)||o.quantity<1||!whole(o.unitPrice,1000000)||o.unitPrice<1||!whole(o.ordered,day)||o.ordered<1||!whole(o.due)||o.due<o.ordered+1||o.due>o.ordered+2)return false;
   seen.add(o.id);return true;
  })&&l.receipts.every(r=>!!r&&r.version===1&&whole(r.id)&&r.id>0&&r.id<l.nextId&&whole(r.day,day)&&itemKnown(r.kind,r.item)&&whole(r.quantity,p.quantityLimit)&&r.quantity>0&&whole(r.credits,4000000)&&(r.event==='delivered'&&r.credits===0||r.event==='cancelled'));
 }
@@ -90,7 +91,7 @@ export function routineAllocation(before:CampaignState,after:CampaignState,r:Cam
   const secondary=r.secondaryRemaining?.[o.id]&&oldSide?.weapon&&newSide?.weapon===oldSide.weapon?Math.max(0,secondaryRoundTotal(oldSide)-secondaryRoundTotal(newSide)):0;
   // The settled secondary receipt has already passed identity and round checks.
   // A shot can only reimburse once across the two pools.
-  ammo+=Math.min(p.roundsPerReturned,primary+secondary,whole(perf?.shots)?perf.shots:0);
+  ammo+=Math.min(p.roundsPerReturned,primary+secondary,perf&&whole(perf.shots)?perf.shots:0);
   if(r.medicalRemaining?.[o.id]&&medicalSupplyCount(n.medicalSupplies)<medicalSupplyCount(o.medicalSupplies))medicalUsers++;
  }
  return {version:1,ammo:Math.min(480,ammo),medical:Math.min(4,Math.ceil(medicalUsers/p.medicalPerReturned))};
