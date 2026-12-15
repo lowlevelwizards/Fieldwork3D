@@ -4,6 +4,7 @@
 import type {CampaignMode} from '../breach-app-mode.ts';
 import {dispatchNarrative,narrativeTruthIssues} from '../briefing/dispatch-narrative.ts';
 import {compileMissionFacts} from '../briefing/mission-facts.ts';
+import {isOperationsCareer} from '../operations-campaign-profile.ts';
 import {createOperationDossier} from '../briefing/briefing-composer.ts';
 import {attachCampaignDossierContext} from '../briefing/campaign-context.ts';
 import type {createBreachAudioController} from '../breach-audio-controller.ts';
@@ -652,7 +653,7 @@ export function buildBriefingDossier(session:Session,risk:1|2|3|undefined,
     const issues=job&&narrative?narrativeTruthIssues(job,truth):[];
     if(issues.length)console.warn('[Briefing] Contract narrative reconciliation',job?.id,issues);
     const dossier=createOperationDossier(truth,
-      job?{quality:contractThreatIntel(job),...(narrative&&!issues.length?{dispatchNarrative:narrative,forceIncidentId:narrative.incidentId}:{})}:{});
+      job?{quality:contractThreatIntel(job),...(isOperationsCareer(campaign)?{style:'operations' as const}:{}),...(narrative&&!issues.length?{dispatchNarrative:narrative,forceIncidentId:narrative.incidentId}:{})}:{});
     return mode==='mission'?
       attachCampaignDossierContext(dossier,campaign):dossier;
   }
