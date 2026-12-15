@@ -69,6 +69,14 @@ try{
    await team.getByRole('button',{name:'Close profile',exact:true}).click();
    assert.ok(await overview.isVisible());
    await overview.getByRole('button',{name:'Clear',exact:true}).click();
+   // Tap-to-swap round trip: verify slot ordering, not just visual selection.
+   const readTeam=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('fieldwork3d.dispatch-campaign.v1')).squadIds);
+   const originalTeam=await readTeam();
+   await slots.first().click();await slots.nth(1).click();
+   await page.waitForFunction(ids=>JSON.stringify(JSON.parse(localStorage.getItem('fieldwork3d.dispatch-campaign.v1')).squadIds)===JSON.stringify(ids),[originalTeam[1],originalTeam[0]]);
+   await slots.first().click();await slots.nth(1).click();
+   await page.waitForFunction(ids=>JSON.stringify(JSON.parse(localStorage.getItem('fieldwork3d.dispatch-campaign.v1')).squadIds)===JSON.stringify(ids),originalTeam);
+
    await page.locator('#campaign-tab-chronicle').click();assert.equal(await page.locator('.cxr-career [role=tab]:visible').count(),2);
    await page.locator('#campaign-tab-logistics').click();
    await page.locator('details[data-campaign-detail="weapon-procurement"] > summary').click();
