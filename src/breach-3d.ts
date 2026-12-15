@@ -3,6 +3,7 @@ import {hasIssuedPrimary,issuedNightVision} from './equipment-loadouts.ts';
 import {nvgOperational} from './equipment-night-vision.ts';
 import {personnelPassPose} from './breach-personnel-yield.ts';
 import {presentCivilian} from './rendering/breach-3d-disclosure-presenter.ts';
+import {projectLiveFirearms} from './breach-firearm-observation-memory.ts';
 import {syncWindowCoveringVisual,windowCoveringVisualForParent} from './rendering/window-covering-visual.ts';
 import {coveringMotion,isCoveringAction} from './breach-window-covering-interaction.ts';
 import {normalizeWindowCovering} from './breach-window-coverings.ts';
@@ -2770,9 +2771,15 @@ export class TacticalScene3D{
         replayDisclosurePolicy);
       this.rescueFigure.position.set(s.rescue.p.x,0,s.rescue.p.y);
     }else if(this.rescueFigure)this.rescueFigure.visible=false;
-    this.surrenderedFirearms.update(s.droppedFirearms??[],item=>
-      presentDroppedFirearm(s,item,omniscient,replayDisclosurePolicy,
-        p=>this.presentationSight.query(s,'effect','firearm:'+item.id,p)));
+    const disclosedFirearms=(s.droppedFirearms??[]);
+    if(replayDisclosurePolicy||omniscient){
+      this.surrenderedFirearms.update(disclosedFirearms,item=>
+        presentDroppedFirearm(s,item,omniscient,replayDisclosurePolicy,
+          p=>this.presentationSight.query(s,'effect','firearm:'+item.id,p)));
+    }else{
+      this.surrenderedFirearms.update(projectLiveFirearms(disclosedFirearms,s.firearmMemory,item=>
+        this.presentationSight.query(s,'effect','firearm:'+item.id,item.p)),()=>true);
+    }
     this.droppedFlashlights.update(s,localLighting,owner=>!personalDisclosure&&(omniscient||this.presentationSight.query(s,'effect','flashlight:'+owner.id,owner.droppedFlashlight!.p)));
     this.markScenePhase('disclosure');
     // One history pass per drawn frame, rather than rewalking all retained
