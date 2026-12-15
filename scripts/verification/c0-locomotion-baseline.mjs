@@ -1,0 +1,171 @@
+/** C0 observation only: actual authored commands, 60 Hz game motor,
+ * production MissionRecorder and real rig. No renderer/GPU FPS claim.
+ * Keep full traces so a failure can be traced to the motor, contact
+ * timeline or final rig, instead of tuning from an aggregate alone.
+ */
+import assert from 'node:assert/strict';
+import {mkdirSync,writeFileSync} from 'node:fs';
+import {dirname} from 'node:path';
+import {performance} from 'node:perf_hooks';
+import {createHash} from 'node:crypto';
+import {Vector3} from 'three';
+import {withTemporarySiteGeometry} from '../../src/breach-core.ts';
+import {newSession,team,planMove,planWatch,planWait,stepSession,toggling} from '../../src/breach-game.ts';
+import {MissionRecorder} from '../../src/breach-replay.ts';
+import {createOperatorRig,poseOperator} from '../../src/breach-operator-rig.ts';
+import {captureAnimationQuality} from '../../src/breach-animation-quality.ts';
+import {gaitFootDiagnostic} from '../../src/breach-gait-geometry.ts';
+import {LEG_ANKLE_HEIGHT} from '../../src/breach-leg-geometry.ts';
+import {stage1Snapshot} from '../../tests/fixtures/breach-stage1-contract-runner.mjs';
+
+const h=1/60,pt=(x,y)=>({x,y});
+const delta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
+const r=x=>Number(x.toFixed(6));
+const xyz=v=>[r(v.x),r(v.y),r(v.z)];
+const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+const hash=o=>createHash('sha256').update(JSON.stringify(o)).digest('hex');
+const site={
+ seed:1807,name:'C0 OPEN MOVEMENT',layout:'corridor',training:true,
+ rooms:[],roomCount:0,doors:[],cover:[],walls:[],
+ entrance:pt(120,120),spawn:[pt(120,120),pt(115,220),pt(135,240),pt(145,260)],
+ enemies:[],windows:[],objective:pt(330,120),extract:pt(330,120),
+ bounds:{minX:0,minY:0,maxX:400,maxY:320}
+};
+const cases=[
+ {name:'forward-stop',setup:(s,a)=>{assert.ok(planMove(s,a.id,pt(205,120)));}},
+ {name:'corner-reversal',setup:(s,a)=>{
+  for(const p of [pt(185,120),pt(185,175),pt(120,175)])
+   assert.ok(planMove(s,a.id,p));
+ }},
+ {name:'watch-moving-lateral',setup:(s,a)=>{
+  assert.ok(planWatch(s,a.id,pt(120,35),undefined,'here'));
+  assert.ok(planMove(s,a.id,pt(205,120)));
+ }},
+ {name:'watch-pivot-180',setup:(s,a)=>{
+  assert.ok(planWatch(s,a.id,pt(40,120),undefined,'here'));
+ }},
+ {name:'watch-moving-reverse',setup:(s,a)=>{
+  assert.ok(planWatch(s,a.id,pt(300,120),undefined,'here'));
+  assert.ok(planMove(s,a.id,pt(55,120)));
+ }}
+];
+const makePose=(s,a,m)=>({
+ x:a.p.x,z:a.p.y,heading:a.heading,velocity:a.velocity,seconds:s.seconds,
+ stride:a.stride??0,posture:a.posture,injury:a.injuryStage,weapon:a.weapon,
+ weaponConfiguration:a.weaponConfiguration,equipment:a.equipment,wardrobe:a.wardrobe,
+ reload:a.reload,reloadDuration:1.8,lastDoorAt:a.lastDoorAt??-100,lastThrowAt:a.lastThrowAt??-100,
+ down:a.health<=0,surrender:!!a.surrendered,aiming:a.aim>.2,aimBlend:a.aim,
+ firing:false,turning:a.turning,shotHeading:a.weaponYaw,
+ gait:a.squeeze?'squeeze':a.pace==='run'?'run':'walk',
+ blocked:a.blockedTime>.14&&a.nav.length>0,
+ replayFeet:m.feet[a.id],travelYaw:m.travelYaw[a.id],pelvisYaw:m.pelvisYaw[a.id],
+ acceleration:m.acceleration[a.id],motionImpulse:m.momentum[a.id],
+ hybridSupport:true,poseV3Preview:true,poseV4ReloadPreview:true,
+ poseDiagnostics:false,poseContactAudit:true,deterministic:true
+});
+function capture(s,a,m,rig,previous){
+ const pose=makePose(s,a,m);
+ assert.ok(pose.replayFeet,'missing production foot evidence');
+ rig.root.position.set(a.p.x,0,a.p.y);
+ const start=performance.now();poseOperator(rig,pose,h);
+ const cpuMs=performance.now()-start;
+ rig.root.updateMatrixWorld(true);
+ const quality=captureAnimationQuality(rig,s.seconds);
+ const expected=pose.replayFeet;
+ const actual=rig.feet.map(f=>xyz(f.shoe.getWorldPosition(new Vector3())));
+ const knees=rig.feet.map(f=>xyz(f.upper.localToWorld(new Vector3(0,.5,0))));
+ const hips=rig.feet.map(f=>xyz(f.upper.localToWorld(new Vector3(0,-.5,0))));
+ const feet=expected.map((f,i)=>({
+  phase:f.phase,contact:f.contact,reason:f.reason??null,progress:r(f.progress??0),
+  anchor:[r(f.position.x),r(LEG_ANKLE_HEIGHT+f.height),r(f.position.y)],
+  yaw:r(f.worldYaw),pitch:r(f.pitch??0),actual:actual[i],
+  solverAnchor:xyz(rig.feet[i].anchor),
+  knee:knees[i],hip:hips[i],ankleGap:r(rig.legGap[i]),
+  bridge:rig.feet[i].ankleLink.visible,
+  anchorMismatch:r(dist(actual[i],[f.position.x,LEG_ANKLE_HEIGHT+f.height,f.position.y])),
+  plantedDrift:previous&&f.contact&&previous.feet[i].contact?
+    r(dist(actual[i],previous.feet[i].actual)):null,
+  scheduledDrift:previous&&f.contact&&previous.feet[i].contact?
+    r(dist([f.position.x,0,f.position.y],[previous.feet[i].anchor[0],0,previous.feet[i].anchor[2]])):null
+ }));
+ const gait=gaitFootDiagnostic(expected,-pose.pelvisYaw);
+ const row={t:r(s.seconds),root:[r(a.p.x),r(a.p.y)],velocity:r(a.velocity),
+  motorHeading:r(a.heading),weaponYaw:r(a.weaponYaw),travelYaw:r(pose.travelYaw),
+  pelvisYaw:r(pose.pelvisYaw),actualPelvisYaw:r(rig.legacyYaw),
+  headingLag:r(Math.abs(delta(a.heading,-pose.pelvisYaw))),
+  motorDelta:previous?r(delta(previous.motorHeading,a.heading)):0,
+  turningError:r(a.turning),order:a.plan[0]?.kind??null,blocked:r(a.blockedTime),
+  lateralGap:r(gait.lateralGap),bootClearance:r(gait.outlineClearance),
+  feet,gripError:r(quality.gripError),invalidSlots:quality.invalidSlots,
+  unreachableLegs:quality.unreachableLegs,cpuMs:r(cpuMs)};
+ assert.equal(row.invalidSlots,0,'nonfinite pose output '+s.seconds);
+ return row;
+}
+function summarize(rows){
+ const max=f=>Math.max(0,...rows.map(f));
+ const flat=rows.flatMap(row=>row.feet);
+ const times=rows.map(row=>row.cpuMs).sort((a,b)=>a-b);
+ return {frames:rows.length,duration:rows.at(-1).t,
+  distance:r(rows.slice(1).reduce((sum,row,i)=>sum+Math.hypot(row.root[0]-rows[i].root[0],row.root[1]-rows[i].root[1]),0)),
+  maxHeadingLagRad:max(row=>row.headingLag),
+  crossedFrames:rows.filter(row=>row.lateralGap<0).length,
+  scheduledBootOverlapFrames:rows.filter(row=>row.bootClearance<0).length,
+  ankleBridgeFrames:rows.filter(row=>row.feet.some(f=>f.bridge)).length,
+  unreachableLegFrames:rows.filter(row=>row.unreachableLegs>0).length,
+  maxAnkleGap:Math.max(...flat.map(f=>f.ankleGap)),
+  maxAnchorMismatch:Math.max(...flat.map(f=>f.anchorMismatch)),
+  maxConsecutiveContactDrift:Math.max(0,...flat.map(f=>f.plantedDrift??0)),
+  maxConsecutiveScheduledDrift:Math.max(0,...flat.map(f=>f.scheduledDrift??0)),
+  p50PoseCpuMs:times[Math.floor((times.length-1)*.5)],
+  p95PoseCpuMs:times[Math.floor((times.length-1)*.95)]
+ };
+}
+const reports=[];
+for(const scenario of cases){
+ const result=withTemporarySiteGeometry(null,()=>{
+  const s=newSession(0,undefined,'full-view','standard','hold',structuredClone(site));
+  const a=team(s)[0];a.heading=0;a.weaponYaw=0;
+  scenario.setup(s,a);assert.ok(planWait(s,a.id,2));
+  const recorder=new MissionRecorder(),rig=createOperatorRig(a.id,'blue',true);
+  const frames=[],outcomes=[];
+  try{
+   recorder.capture(s,true);
+   const sample=()=>{
+    const m=recorder.motion.presentation(s.seconds,[a.id],false,true,true);
+    frames.push(capture(s,a,m,rig,frames.at(-1)));
+    outcomes.push(stage1Snapshot(s));
+   };
+   sample();toggling(s);
+   for(let tick=0;tick<420&&s.phase==='running';tick++){
+    const before=s.seconds;stepSession(s,h);
+    if(s.seconds===before)break;
+    recorder.capture(s);sample();
+    if(a.plan.length===0)break;
+   }
+   assert.ok(frames.length>10,'scenario did not execute: '+scenario.name);
+   // A repeat/backward lookup must not alter recorded contact evidence.
+   const end=frames.at(-1).t;
+   const t=end*.5;
+   const first=recorder.motion.presentation(t,[a.id],false);
+   recorder.motion.presentation(end,[a.id],false);
+   recorder.motion.presentation(0,[a.id],false);
+   assert.deepEqual(recorder.motion.presentation(t,[a.id],false),first);
+   const archive=recorder.motion.toArchive();
+   const track=archive.actors.find(track=>track.id===a.id);
+   return {name:scenario.name,summary:summarize(frames),
+    outcomeHash:hash(outcomes),contactHash:hash(track),frames};
+  }finally{rig.dispose();}
+ });
+ reports.push(result);
+}
+const report={schema:1,stage:'C0',baseline:'1b531e5b87e1cebc4d4f4a48aed322f0b365c9ed',
+ clock:'simulation 60Hz; deterministic rig at exact tick; no interpolated scene',
+ environment:{node:process.version,platform:process.platform,arch:process.arch},
+ limitations:['Real motor and recorder, minimal rig adapter; not full tactical renderer or mobile GPU.',
+ 'Ankle anchor drift is not sole contact drift: footwear shell witnesses are a subsequent C0 task.',
+ 'Consecutive contact can include a full phase transition; investigate trace before classifying drift.',
+ 'CPU timings are observational. Existing defects are reported, not hidden by new thresholds.'],
+ cases:reports};
+const outArg=process.argv.indexOf('--out');
+if(outArg>=0){const file=process.argv[outArg+1];assert.ok(file);mkdirSync(dirname(file),{recursive:true});writeFileSync(file,JSON.stringify(report,null,2)+'\n');}
+console.log(JSON.stringify(reports.map(({name,summary,outcomeHash,contactHash})=>({name,summary,outcomeHash,contactHash})),null,2));
