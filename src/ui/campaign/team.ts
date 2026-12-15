@@ -50,7 +50,7 @@ export function createCareerTeam(c:CampaignState,a:{
   }
   for(const [el,target] of targets)el.dataset.dropReady=String(!!armed&&valid(armed,target));
   hint.textContent=p.locked?'Assignments locked during deployment.':
-   armed?'Tap a highlighted slot or reserve to move or swap. Tap the selected portrait again to cancel.':
+   armed?'Tap a highlighted position to move or swap. Tap again to clear.':
    'Tap or drag a portrait to manage team.';
  }
  function select(id:string|null){
@@ -185,7 +185,7 @@ export function createCareerTeam(c:CampaignState,a:{
    tile.dataset.choice=String(i);tile.setAttribute('aria-pressed','false');
    tile.setAttribute('aria-label','Select recruit '+(candidate.serviceName??candidate.callsign));
    const avatar=node('div','campaign-uxr-slot-avatar cxr-touch-recruit-avatar',candidate.callsign.slice(0,2));
-   avatar.setAttribute('aria-hidden','true');
+   avatar.setAttribute('aria-hidden','true');avatar.dataset.campaignRecruitChoice=String(i);
    tile.append(avatar,node('strong','',candidate.serviceName??candidate.callsign),node('small','',candidate.background+' · '+personnelProfile(candidate).disposition));candidateTiles.append(tile);
   }
   recruitControls.append(button('Recruit · '+price,()=>{if(recruitChoice!==null)a.handlers.recruit(recruitChoice);}));
