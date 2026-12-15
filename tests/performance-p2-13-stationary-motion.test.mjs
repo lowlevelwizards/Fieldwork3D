@@ -49,5 +49,5 @@ test('civilian occupancy preserves live positions without two filtered/spread ar
  assert.match(phase,/isCrowded:p=>s\.operators\.some\(o=>o\.health>0&&/);
  assert.match(phase,/s\.civilians\.some\(c=>c\.id!==civil\.id&&/);
  assert.match(phase,/const occupied=\(p:Pt,id:string\)=>nearby\.some/);
- assert.match(phase,/stepCivilianMovement\(civil,s\.seconds,h,clear,occupied,routeTo\)/);
+ assert.match(phase,/movementHeading=stepCivilianMovement\(civil,s\.seconds,h,clear,occupied,routeTo,true\)/);
 });
