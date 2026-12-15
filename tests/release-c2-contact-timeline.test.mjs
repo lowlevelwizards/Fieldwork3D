@@ -86,3 +86,23 @@ test('C2 visible recovery is classified without inventing a recorded touchdown',
  assert.strictEqual(displayed[1],valid);assert.deepEqual(original,before);
  assert.notDeepEqual(displayed[0].position,stale.position);
 });
+
+import {createOperatorRig} from '../src/breach-operator-rig.ts';
+import {sampleOperatorFootContacts} from '../src/breach-operator-lower-body.ts';
+test('C2 missing live film does not launch a private render gait; historical fallback remains explicit',()=>{
+ const rig=createOperatorRig('c2-live','blue',true);
+ const origins=[];
+ try{
+  const pose={x:100,z:100,heading:0,seconds:1,turning:0,posture:'stand',injury:0,down:false,aiming:false,
+   contactTimeline:'live',observeContactSource:source=>origins.push(source)};
+  for(let i=0;i<20;i++)sampleOperatorFootContacts(rig,{...pose,x:100+i,seconds:1+i/60},60,1,0);
+  assert.equal(rig.footsteps.initialized,false,'live missing film may not start a private scheduler');
+  assert.ok(origins.every(s=>s==='missing-timeline'));
+  const recorded=[{position:pt(100,94),height:0,worldYaw:0,phase:'planted',contact:true},
+    {position:pt(100,106),height:0,worldYaw:0,phase:'planted',contact:true}];
+  assert.deepEqual(sampleOperatorFootContacts(rig,{...pose,replayFeet:recorded},0,0,0),recorded);
+  assert.equal(origins.at(-1),'timeline');assert.equal(rig.footsteps.initialized,false);
+  sampleOperatorFootContacts(rig,{...pose,contactTimeline:'historical'},0,0,0);
+  assert.equal(origins.at(-1),'missing-timeline');assert.equal(rig.footsteps.initialized,true);
+ }finally{rig.dispose();}
+});
