@@ -1,6 +1,5 @@
 import {operationsWardrobeAllowed} from './operations-wardrobe-policy.ts';
 import {FAMILY_PRESETS} from './equipment-weapon-families.ts';
-import {operationsAuthorization} from './operations-content-policy.ts';
 import {enableCampaignGearEconomy} from './campaign-gear-economy.ts';
 import type {OperationsForce} from './operations-content-foundation.ts';
 import {gradedOperation,GRADE_CONSEQUENCES} from './breach-operation-grade.ts';
@@ -435,7 +434,8 @@ function issueOperationsOperator(person:CampaignOperator,force?:OperationsForce)
  if(!force)return issueDispatchPilotOperator(person,OPERATIONS_START.reference);
  const profile=OPERATIONS_FORCES[force];
  const issued=issueDispatchPilotOperator(person,profile.reference);
- const {weapon,weaponConfiguration}=issueWeaponPreset(profile.weapon);
+ const {weapon,weaponConfiguration:baseConfiguration}=issueWeaponPreset(profile.weapon);
+ const weaponConfiguration=setWeaponAttachment(baseConfiguration,'sling','sling-traditional');
  const medic=person.background==='Field Medical Support';
  const loadout=readEquipmentLoadout({version:1,slots:{...issued.loadout.slots,primary:'primary-'+weapon,
   head:'head-helmet',armor:'armor-soft',rig:'rig-full',belt:'belt-standard',backpack:'backpack-field',
@@ -1119,15 +1119,11 @@ export function restoreDispatchReadiness(c:CampaignState):CampaignState{
 
 /** Supplies are counted in actual rounds; no infinite free resupply. */
 export function quoteCampaignSupplyPurchase(c:CampaignState,key:SupplyOfferKey){
- const quote=supplyOfferQuote(c,key,unlimitedDispatch(c));
- const field=key==='flash'?'flashbang':key==='wedges'?'wedge':key==='cuffs'?'zip-tie':key;
- const auth=key==='ammo'||key==='medical'?null:operationsAuthorization(c,'field',field);
- return auth&&!auth.allowed?{...quote,ok:false as const,reason:auth.reason}:quote;
+ return supplyOfferQuote(c,key,unlimitedDispatch(c));
 }
 function purchaseSupply(c:CampaignState,key:SupplyOfferKey):CampaignState{
  const q=quoteCampaignSupplyPurchase(c,key);
- const field=key==='flash'?'flashbang':key==='wedges'?'wedge':key==='cuffs'?'zip-tie':key;
- if(!q.ok||operationsAuthorization(c,'field',field)?.allowed===false&&key!=='ammo'&&key!=='medical')return c;
+ if(!q.ok)return c;
  return {...c,funds:c.funds-q.cost,supplies:{...c.supplies,[key]:q.current+q.quantity}};
 }
 export function purchaseAmmo(c:CampaignState):CampaignState{return purchaseSupply(c,'ammo');}
@@ -1507,14 +1503,17 @@ function preflightCatalogIssue(c:CampaignState,id:string,serialId:string,legacyC
  const weapon=incoming.platform;
  if(!mayChooseCampaignContent(c,'equipment','primary-'+weapon,'primary'))return undefined;
  const preset=matchingFamilyPreset(incoming.catalogBody);
- if((!legacyClassPolicy||c.dispatchCareerProfile||operationsForce(c))&&(preset?!mayChooseCampaignContent(c,'weapon-preset',preset.id):
+ // The existing settlement owner generates this reserved serial namespace only
+ // for extracted hostile primary receipts. It never grants procurement access.
+ const recovered=!!operationsForce(c)&&incoming.id.startsWith(c.id.slice(0,42)+':recovered:');
+ if(!recovered&&(!legacyClassPolicy||c.dispatchCareerProfile||operationsForce(c))&&(preset?!mayChooseCampaignContent(c,'weapon-preset',preset.id):
   !dispatchPilotUnclassifiedEditingEnabled(c)))return undefined;
- const base=!hasIssuedPrimary(m.loadout)&&preset?issueWeaponPreset(preset.id).weaponConfiguration:changeWeaponPlatform(m.weaponConfiguration,weapon);
+ const base=preset&&(!hasIssuedPrimary(m.loadout)||operationsForce(c))?issueWeaponPreset(preset.id).weaponConfiguration:changeWeaponPlatform(m.weaponConfiguration,weapon);
  const target=readWeaponConfiguration({...base,build:incoming.catalogBody,
   mountSelections:undefined,stockPosition:undefined},weapon);
  if(!target.build||JSON.stringify(target.build)!==JSON.stringify(incoming.catalogBody)||
   !hasValidPhysicalLayout(target))return undefined;
- if((c.dispatchCareerProfile||operationsForce(c))&&Object.values(target.slots).some(part=>!careerEquipmentAllowed(c,'attachment',part)))return undefined;
+ if((c.dispatchCareerProfile||operationsForce(c))&&Object.values(target.slots).some(part=>!careerEquipmentAllowed(c,'attachment',part))&&!recovered)return undefined;
  if(!hasIssuedPrimary(m.loadout))return {m,weapon,target,stockAfter:c.inventory.attachments};
  const transfer=quoteAttachmentTransfer(c.inventory.attachments,m.weaponConfiguration,target,
   Math.max(0,c.funds),false);
