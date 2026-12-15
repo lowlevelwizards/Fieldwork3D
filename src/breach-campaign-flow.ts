@@ -53,6 +53,7 @@ import {validateCampaignDraft,type CampaignCreationDraft} from './campaign-creat
 import {campaignMatchesSlot,type CampaignSlot} from './campaign-save-slots.ts';
 import {newOperationsCampaign} from './campaign-state.ts';
 import {isOperationsCareer} from './operations-campaign-profile.ts';
+import {chooseOperationsForce} from './ui/campaign/operations-creator.ts';
 import {confirmFieldworkAction,showFieldworkNotice} from './ui/fieldwork-controls.ts';
 import {showFieldworkActionFeedback} from './ui/fieldwork-action-toast.ts';
 import {mountCampaignPreGoPrep} from './ui/campaign-pre-go-prep.ts';
@@ -426,9 +427,11 @@ const campaignScreen=new CampaignScreen({
  newSandbox:()=>campaignScreen.creator(),
  continueSandbox:()=>resumeSlot('sandbox'),
  newOperations:async()=>{
-  if(!await confirmFieldworkAction({title:'Start Operations?',message:'Lead Atlas Detachment: four service-equipped operators, limited reserves and military assignments. '+(config.getCampaignInSlot('operations')?'This replaces only your existing Operations save. Export it first if you want to keep it.':'Other campaign saves will not change.'),confirmLabel:'START OPERATIONS',danger:!!config.getCampaignInSlot('operations')}))return;
+  const before=config.getCampaignInSlot('operations');
+  const draft=await chooseOperationsForce(config.randomSeed(),!!before);
+  if(!draft)return;
   let next:CampaignState;
-  try{next=newOperationsCampaign(config.randomSeed());}catch(error){console.error('[Operations] Starter issue failed',error);void showFieldworkNotice('Operations unavailable','The starting equipment could not be issued. Existing saves were preserved.');return;}
+  try{next=newOperationsCampaign(draft.seed,draft.force,draft.name);}catch(error){console.error('[Operations] Starter issue failed',error);void showFieldworkNotice('Operations unavailable','The starting equipment could not be issued. Existing saves were preserved.');return;}
   if(!config.replaceCampaignSlot(next,'operations')){void showFieldworkNotice('Save unavailable','Operations could not be saved. Existing saves were preserved.');return;}
   showCampaignHome();
  },
