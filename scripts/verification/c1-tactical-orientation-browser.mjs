@@ -50,7 +50,7 @@ try{
    const pose=rig.lastPose,recorded=motion.feet[actor.id];
    if(!recorded||!pose.replayFeet)throw Error('recorded contacts not forwarded');
    if(rig.footsteps.initialized)throw Error('integrated rig advanced standalone gait');
-   if(!pose.expectsContactTimeline)throw Error('tactical contact ownership not labelled');
+   if(pose.contactTimeline!=='live')throw Error('tactical contact ownership not labelled');
    const evidence=recorder.motion.contactEvidence(actor.id,time,{x:expected.x,y:expected.z});
    if(!evidence||JSON.stringify(evidence.map(f=>f.target))!==JSON.stringify(recorded))throw Error('support witness differs from recorded timeline');
    if(Math.abs(pose.seconds-time)>1e-7)throw Error('pose clock differs from recorder clock');
