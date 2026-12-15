@@ -149,7 +149,7 @@ export function advanceSimulationActors(s:Session,h:number,
           // The target faces the person they're following, including when
           // waiting close behind. This is actual fixed-step heading, so
           // the 2D/3D silhouettes and replay remain in agreement.
-          rotate(a,angle(a.p,leader.p),h,s);
+          rotate(a,angle(a.p,leader.p),h,s,'attention','npc');
         }
       }else if(a.restrained===true)a.velocity=0;
       else advanceSurrenderOpportunity(s,a,h,{
