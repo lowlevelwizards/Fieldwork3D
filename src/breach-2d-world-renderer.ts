@@ -35,6 +35,7 @@ import {sameWeaponConfiguration} from './equipment-weapon-assemblies.ts';
 import {visibleLightEmitting,infraredLightEmitting,effectiveOperatorLightKind} from './equipment-weapon-light-operations.ts';
 import {confinedGroundRadius} from './breach-ground-geometry.ts';
 import {bloodMarkRadius} from './breach-blood-evidence.ts';
+import {isGroundBlood,projectGroundBlood} from './breach-blood-observation-memory.ts';
 import {impactFinishScale} from './rendering/breach-impact-finish-scale.ts';
 import {impactMaterialScale} from './rendering/breach-stain-atlas.ts';
 import {wallMarkPose,doorMarkLocalPose,coverMarkLocalPose,windowMarkPose,isGroundImpactMark} from './breach-impact-surface.ts';
@@ -602,11 +603,14 @@ function renderGroundMarks(){
   const state=getState();
   const replaying=isReplaying();
   const observer=replaying?replayKnowledge.observerId:null;
-  for(const mark of state.impactMarks){
+  const useBloodMemory=!observer&&!(replaying&&replayKnowledge.omniscient)&&(!replaying||state.bloodMemory!==undefined);
+  const marks=useBloodMemory?projectGroundBlood(state.impactMarks,state.bloodMemory,
+    replaying?undefined:mark=>liveVisibility(state,mark.p)):state.impactMarks;
+  for(const mark of marks){
     // Surface-attached marks cannot be represented as unrelated floor circles.
     if(!isGroundImpactMark(mark))continue;
     if(observer?!recordedEffectAllows(state,observer,groundEffectRow(mark)):
-      !(replaying&&replayKnowledge.omniscient)&&!liveVisibility(state,mark.p))continue;
+      !(replaying&&replayKnowledge.omniscient)&&!(useBloodMemory&&isGroundBlood(mark))&&!liveVisibility(state,mark.p))continue;
     const radius=mark.surface==='blood'?
       confinedGroundRadius(mark.p,bloodMarkRadius(mark),sessionWorldGeometry(state).walls):2.5;
     if(radius<.5)continue;
