@@ -159,7 +159,7 @@ export function createCareerTeam(c:CampaignState,a:{
  }
  for(const [i,o] of p.assigned.entries())tiles.append(portraitTile(o,{slot:i},i));
  if(canAdd)tiles.append(portraitTile(null,{slot:c.squadIds.length},c.squadIds.length));
- deployment.append(head,tiles,hint,controls);
+ deployment.append(head,tiles,hint);
  const management=node('section','cxr-team-management');
  const reserves=node('section','cec-reserves');
  reserves.append(node('h3','','Roster · '+p.active.length+'/'+p.rosterCapacity+' · '+p.reserves.length+' reserve'));
@@ -184,7 +184,7 @@ export function createCareerTeam(c:CampaignState,a:{
  }
  management.append(reserves,recruitment);
  if(!p.locked&&!p.ready&&!p.readyReserves&&a.handlers.recoveryBreak)management.append(button('Review recovery break',a.handlers.recoveryBreak,'cxr-team-text-action'));
- overview.append(deployment,management);root.append(overview,inspector);
+ overview.append(deployment,management,controls);root.append(overview,inspector);
  refresh();
  return {root,select:(id:string)=>openProfile(id)};
 }
