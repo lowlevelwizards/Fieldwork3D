@@ -9,6 +9,14 @@ on:
       - 'src/breach-3d.ts'
       - 'src/breach-operator-animation-controller.ts'
       - 'tests/release-c1-world-orientation.test.mjs'
+      - 'tests/breach-185.test.mjs'
+      - 'tests/refactor-e4b-motion-allocation-parity.test.mjs'
+      - 'src/breach-foot-yaw.ts'
+      - 'src/breach-footsteps.ts'
+      - 'src/breach-directional-gait.ts'
+      - 'src/breach-distance-gait.ts'
+      - 'src/breach-hybrid-landing.ts'
+      - 'src/breach-turn-hierarchy.ts'
       - '.github/workflows/release-c0-locomotion-baseline.yml'
   workflow_dispatch:
 permissions:
@@ -38,10 +46,15 @@ jobs:
       - name: Existing facing, replay and locomotion contracts
         if: success() || failure()
         run: node --experimental-strip-types --test tests/release-d-facing-authority.test.mjs tests/breach-176.test.mjs tests/breach-185.test.mjs tests/breach-186.test.mjs tests/breach-157.test.mjs
+      - name: Transport and presentation contracts
+        if: success() || failure()
+        run: node --experimental-strip-types --test tests/casualty-transport-ct9.test.mjs tests/casualty-transport-ct10.test.mjs tests/casualty-transport-release-limbs.test.mjs tests/animation-ha12-transport.test.mjs tests/animation-ha17-continuity.test.mjs tests/breach-181.test.mjs
       - name: Existing multi-rig CPU probe
         if: success() || failure()
         run: node --experimental-strip-types scripts/bench-operator-pose-pipeline.mjs --quick --out artifacts/release-c0/pose-cpu.json
       - run: npm run check
+        if: success() || failure()
+      - run: npm run build
         if: success() || failure()
       - if: always()
         uses: actions/upload-artifact@v4
