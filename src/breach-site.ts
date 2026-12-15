@@ -170,7 +170,7 @@ export function generateSite(seed:number,scale:SiteScale='standard',
    {...encounterContext,incidentId:undefined};
  if(encounterContext.strictIncident&&
     contextWithIntent.incidentId!==encounterContext.incidentId)
-  throw new Error('Authored incident incompatible with selected building');
+  throw new Error('Dispatch incident incompatible with selected building');
  let failures:string[]=[];
  let best:Site|undefined;
  let bestGrade:ReturnType<typeof measureSiteCompleteness>|undefined;
