@@ -23,10 +23,10 @@ export const ASSIGNMENT_PROFILES=Object.freeze({operations:{definitions:OPERATIO
 export type AssignmentProfileId=keyof typeof ASSIGNMENT_PROFILES;
 export const assignmentBand=(tier:number):AssignmentBand=>tier<3?'opening':tier<5?'established':'veteran';
 const sample=(seed:number,salt:number)=>assignmentHash(seed^salt)/0x100000000;
-export function assignAuthoredCampaignContract(contract:Contract,profileId:AssignmentProfileId,band:AssignmentBand,recent:readonly Contract[],day:number,routine=false):Contract{
+export function assignAuthoredCampaignContract(contract:Contract,profileId:AssignmentProfileId,band:AssignmentBand,recent:readonly Contract[],day:number,routine=false,preferredIncidentId?:string):Contract{
  if(contract.assignment||contract.recoveryOperatorId)return contract;
  const profile:AssignmentProfile=ASSIGNMENT_PROFILES[profileId];
- const selected=selectCampaignAssignment(contract,profile.definitions,recent.flatMap(k=>k.assignment?.profile===profileId?[k.assignment.incidentId]:[]));
+ const selected=selectCampaignAssignment(contract,preferredIncidentId?profile.definitions.filter(d=>d.id===preferredIncidentId):profile.definitions,recent.flatMap(k=>k.assignment?.profile===profileId?[k.assignment.incidentId]:[]));
  const settings=profile.settings[routine?'opening':band];
  const actualBand=routine?'opening':band;
  const risk=Math.min(settings.maxRisk,routine?1:contract.risk) as 1|2|3;
