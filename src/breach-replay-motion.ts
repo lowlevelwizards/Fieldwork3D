@@ -194,6 +194,14 @@ export class ReplayMotionRecorder{
       // anchors. They do not mutate the source actor's authoritative pose.
       const position=actor.p;
       let track=this.actors.get(actor.id);
+      // A production mission may capture its current snapshot repeatedly
+      // (pause, forced final sample, UI). That is not another physics tick.
+      // Initial GO may replace the planning insertion at t=0; rebuild only
+      // this pre-execution track, before any elapsed motion exists.
+      if(world&&track?.gait.initialized&&time===track.last.t){
+        if(time!==0)continue;
+        track=undefined;
+      }
       if(!track){
         track={gait:createLiveGait(),events:[[],[]],
           orderedTouchdowns:[true,true],
