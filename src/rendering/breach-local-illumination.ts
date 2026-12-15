@@ -258,7 +258,7 @@ const receiverShade=(world:string,lit:boolean)=>`
    float fwLocalGain=mix(${MATERIAL_DARK_FLOOR},1.0,.38*fwLevelT+.62*smoothstep(0.0,1.0,fwLevelT));
    float fwWarm=(fwLocalSample.a-.5)*fwLocalLevel;
    vec3 fwTint=vec3(1.0+fwWarm*.20,1.0+fwWarm*.035,1.0-fwWarm*.27);
-   outgoingLight=(outgoingLight*fwLocalGain${lit?'+diffuseColor.rgb*fwLocalLevel*.24':''})*fwTint;
+   outgoingLight=(outgoingLight*fwLocalGain${lit?'+diffuseColor.rgb*fwLocalLevel*(.24+.20*(1.0-smoothstep(0.0,.62,fwLocalLevel)))':''})*fwTint;
   }
  }
 `;
