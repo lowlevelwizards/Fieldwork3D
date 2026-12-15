@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {withTemporarySiteGeometry,activeSite} from '../src/breach-core.ts';
 import {newSession,team} from '../src/breach-game.ts';
-import {MissionRecorder,} from '../src/breach-replay.ts';
+import {MissionRecorder} from '../src/breach-replay.ts';
 import {footAnchorReachable} from '../src/breach-navigation.ts';
 import {sessionWorldGeometry} from '../src/breach-world-context.ts';
-import {beginFacingTick,endFacingTick,claimFacing,commitFacingDelta,observeFacingTicks} from '../src/breach-facing-authority.ts';
+import {beginFacingTick,endFacingTick,claimFacing,commitFacingDelta,observeFacingTicks,readFacingTurn} from '../src/breach-facing-authority.ts';
 
 const pt=(x,y)=>({x,y});
 const site=(blocked=false)=>({
@@ -79,4 +79,49 @@ test('C1: aligned physical reservation remains observable and blocks later turn'
  assert.deepEqual(evidence[0].claims.map(c=>c.status),['aligned','reserved']);
  assert.equal(evidence[0].actualDelta,0);
  observeFacingTicks(a);
+});
+
+import {plannedBootYaw,headingToRigYaw,rigYawToHeading,BOOT_MAX_STEP_YAW} from '../src/breach-foot-yaw.ts';
+import {directionalFootPlan} from '../src/breach-directional-gait.ts';
+import {renderSnapshot,interpolatedActor,interpolatedPoseScalar} from '../src/breach-frame-interpolation.ts';
+test('C1: duplicate direct commit is rejected by the owning tick without changing the requested-error scalar',()=>{
+ const a={side:'blue',heading:0,turning:0,velocity:0,plan:[]};
+ beginFacingTick(a,1/60);
+ const dt=claimFacing(a,'travel',Math.PI/2,1/60);
+ commitFacingDelta(a,Math.PI/2,dt,7);
+ const first=a.heading;
+ commitFacingDelta(a,-Math.PI/2,dt,7);
+ assert.equal(a.heading,first);
+ assert.equal(a.turning,Math.PI/2);
+ endFacingTick(a);
+ const f=readFacingTurn(a);
+ assert.equal(f.goal,Math.PI/2);assert.equal(f.owner,'travel');
+ assert.ok(Math.abs(f.actualDelta-first)<1e-9);
+ assert.ok(Math.abs(f.residual-(Math.PI/2-first))<1e-9);
+});
+test('C1: one boot yaw cap and explicit half-turn commitment for landing and touchdown',()=>{
+ for(const side of [-1,1]){
+  const worldHeading=side*Math.PI,rigYaw=headingToRigYaw(worldHeading);
+  assert.equal(rigYawToHeading(rigYaw),worldHeading);
+  const input={rootYaw:rigYaw,facingYaw:worldHeading,turnSide:-side,gait:'walk'};
+  const planned=plannedBootYaw(0,rigYaw,undefined,input.turnSide);
+  assert.equal(planned,-side*BOOT_MAX_STEP_YAW);
+  assert.equal(directionalFootPlan(input,'pivot',0,0).landingFacing,rigYawToHeading(planned));
+  // Explicit opposite preference cannot turn a short correction into a long arc.
+  assert.equal(plannedBootYaw(0,.25,undefined,-1),.25);
+ }
+});
+test('C1: render interpolation preserves one root and scalar clock across wrap',()=>{
+ const a={id:'a',p:pt(20,30),heading:Math.PI-.1,weaponYaw:.2,velocity:12,turning:.3,stride:2,aim:.4};
+ const previous=renderSnapshot([a]);
+ const b={...a,p:pt(24,34),heading:-Math.PI+.1,weaponYaw:.4,velocity:24,turning:.7,stride:4,aim:.6};
+ for(const alpha of [0,.25,.5,.75,1]){
+   const frame={previous,alpha};
+   const at=interpolatedActor(b,frame);
+   assert.ok(Math.abs(at.x-(20+4*alpha))<1e-9);
+   assert.ok(Math.abs(at.heading-(Math.PI-.1+.2*alpha))<1e-9);
+   assert.ok(Math.abs(interpolatedPoseScalar(b,frame,'turning')-(.3+.4*alpha))<1e-9);
+   assert.ok(Math.abs(interpolatedPoseScalar(b,frame,'velocity')-(12+12*alpha))<1e-9);
+ }
+ assert.deepEqual(previous,renderSnapshot([a]),'render never mutates history');
 });
