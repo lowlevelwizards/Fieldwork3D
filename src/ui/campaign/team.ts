@@ -29,6 +29,9 @@ export function createCareerTeam(c:CampaignState,a:{
  let selected=p.active.find(o=>o.id===a.selected)?.id??null;
  // Restored selection is for inspection only; a fresh gesture arms a swap.
  let armed:string|null=null;
+ let recruitChoice:number|null=null;
+ const recruitControls=node('div','cxr-touch-recruit-controls');recruitControls.hidden=true;
+ const candidateTiles=node('div','cxr-touch-candidate-grid');
  const targets=new Map<HTMLElement,Target>();
  const sources=new Map<HTMLElement,string>();
  const loadout=button('Loadout',()=>{if(selected)a.openLoadout(selected);});
@@ -39,6 +42,8 @@ export function createCareerTeam(c:CampaignState,a:{
  function refresh(){
   const operator=p.active.find(o=>o.id===selected);
   controls.hidden=!operator;identity.textContent=operator?.callsign??'';
+  recruitControls.hidden=recruitChoice===null;
+  for(const b of candidateTiles.querySelectorAll<HTMLButtonElement>('button'))b.setAttribute('aria-pressed',String(Number(b.dataset.choice)===recruitChoice));
   for(const [el,id] of sources){
    el.dataset.selected=String(id===selected);
    el.querySelector('button')?.setAttribute('aria-pressed',String(id===selected));
@@ -46,11 +51,11 @@ export function createCareerTeam(c:CampaignState,a:{
   for(const [el,target] of targets)el.dataset.dropReady=String(!!armed&&valid(armed,target));
   hint.textContent=p.locked?'Assignments locked during deployment.':
    armed?'Tap a highlighted slot or reserve to move or swap. Tap the selected portrait again to cancel.':
-   'Tap a portrait to select. Tap another position or drag the portrait to move or swap.';
+   'Tap or drag a portrait to manage team.';
  }
  function select(id:string|null){
   if(id&&!p.active.some(o=>o.id===id))return;
-  selected=id;armed=p.locked?null:id;a.onSelect(id);
+  selected=id;armed=p.locked?null:id;recruitChoice=null;a.onSelect(id);
   inspector.hidden=true;inspector.replaceChildren();refresh();
  }
  function openProfile(id:string){
@@ -141,7 +146,7 @@ export function createCareerTeam(c:CampaignState,a:{
   inspect.setAttribute('aria-label',active?'Select '+o!.callsign+(index===undefined?' · reserve':' · squad slot '+(index+1)):index===c.squadIds.length?'Add operator':'Replace unavailable operator in squad slot '+((index??0)+1));
   inspect.setAttribute('aria-pressed','false');
   inspect.disabled=!active&&p.locked;
-  inspect.dataset.readiness=condition?.duty==='fit'?'ready':condition?.duty==='restricted'?'restricted':active?'recovering':'unavailable';
+  inspect.dataset.readiness=!o?'empty':condition?.duty==='fit'?'ready':condition?.duty==='restricted'?'restricted':active?'recovering':'unavailable';
   const top=node('span','campaign-uxr-slot-top');
   top.append(node('span','',index===undefined?'Reserve':String(index+1).padStart(2,'0')),node('span','',condition?.label??'Empty'));
   inspect.append(active?operatorPortrait(c,o!):node('div','campaign-uxr-slot-avatar',o?'—':'+'),node('strong','',o?.callsign??'Add operator'),top);
@@ -173,18 +178,29 @@ export function createCareerTeam(c:CampaignState,a:{
  recruitment.dataset.campaignDetail='recruitment';recruitment.open=true;
  recruitment.append(node('summary','','Recruitment · '+p.active.length+'/'+p.rosterCapacity));
  if(p.recruitBlock)recruitment.append(node('p','campaign-note',p.recruitBlock));
- else for(const [i,candidate] of campaignRecruitCandidates(c).entries()){
-  const row=node('div','cxr-team-candidate');
-  const copy=node('div','cxr-team-copy');
-  copy.append(node('strong','',candidate.serviceName??candidate.callsign),node('small','',candidate.background+' · '+personnelProfile(candidate).disposition));
-  const actions=node('div','cxr-team-recruit-actions'),price=p.recruitCost?p.recruitCost+' CR':'No charge';
-  actions.append(button('Recruit · '+price,()=>a.handlers.recruit(i)));
-  if(canAdd&&a.handlers.recruitAndAssign)actions.append(button('Recruit & assign · '+price,()=>a.handlers.recruitAndAssign?.(i)));
-  row.append(copy,actions);recruitment.append(row);
+ else {
+  const price=p.recruitCost?p.recruitCost+' CR':'No charge';
+  for(const [i,candidate] of campaignRecruitCandidates(c).entries()){
+   const tile=button('',()=>{select(null);recruitChoice=i;refresh();},'cxr-touch-candidate');
+   tile.dataset.choice=String(i);tile.setAttribute('aria-pressed','false');
+   tile.setAttribute('aria-label','Select recruit '+(candidate.serviceName??candidate.callsign));
+   const avatar=node('div','campaign-uxr-slot-avatar cxr-touch-recruit-avatar',candidate.callsign.slice(0,2));
+   avatar.setAttribute('aria-hidden','true');
+   tile.append(avatar,node('strong','',candidate.serviceName??candidate.callsign),node('small','',candidate.background+' · '+personnelProfile(candidate).disposition));candidateTiles.append(tile);
+  }
+  recruitControls.append(button('Recruit · '+price,()=>{if(recruitChoice!==null)a.handlers.recruit(recruitChoice);}));
+  if(canAdd&&a.handlers.recruitAndAssign)recruitControls.append(button('Recruit & assign · '+price,()=>{if(recruitChoice!==null)a.handlers.recruitAndAssign?.(recruitChoice);}));
+  recruitment.append(candidateTiles,recruitControls);
+ }
+ const archived=c.operators.filter(o=>o.status==='lost'||o.status==='retired');
+ if(archived.length){
+  const archive=node('details','cxr-touch-archive');archive.append(node('summary','','Personnel archive · '+archived.length));
+  for(const o of archived)archive.append(node('p','campaign-note',o.callsign+' · '+projectOperatorCondition(o).label));
+  management.append(archive);
  }
  management.append(reserves,recruitment);
  if(!p.locked&&!p.ready&&!p.readyReserves&&a.handlers.recoveryBreak)management.append(button('Review recovery break',a.handlers.recoveryBreak,'cxr-team-text-action'));
- overview.append(deployment,management,controls);root.append(overview,inspector);
+ overview.append(deployment,controls,management);root.append(overview,inspector);
  refresh();
  return {root,select:(id:string)=>openProfile(id)};
 }
