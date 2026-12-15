@@ -65,6 +65,44 @@ function validObserverEvidence(frame:ReplayFrame):boolean{
   return true;
 }
 
+/** Squad observation snapshots are optional on legacy films, but when
+ * present they must be bounded and safe to restore as a Map. */
+function validSquadObservationMemory(frame:ReplayFrame):boolean{
+ const point=(p:unknown):boolean=>{
+  if(!p||typeof p!=='object')return false;
+  const at=p as {x?:number;y?:number};
+  return Number.isFinite(at.x)&&Number.isFinite(at.y);
+ };
+ const contacts=frame.observedContacts;
+ if(contacts!==undefined){
+  if(!Array.isArray(contacts)||contacts.length>256)return false;
+  const ids=new Set<string>();
+  for(const row of contacts){
+   if(!Array.isArray(row)||row.length!==2||typeof row[0]!=='string'||
+     !allowed(row[0])||ids.has(row[0]))return false;
+   const m=row[1];
+   if(!m||!point(m.p)||!Number.isFinite(m.at)||m.at<0||m.at>frame.t+.15||
+     m.status!=='seen')return false;
+   ids.add(row[0]);
+  }
+ }
+ const firearms=frame.observedFirearms;
+ if(firearms!==undefined){
+  if(!Array.isArray(firearms)||firearms.length>1024)return false;
+  const ids=new Set<number>();
+  for(const item of firearms){
+   if(!item||!Number.isSafeInteger(item.id)||item.id<0||ids.has(item.id)||
+      typeof item.ownerId!=='string'||!allowed(item.ownerId)||
+      !point(item.p)||!Number.isFinite(item.heading)||!Number.isFinite(item.at)||
+      item.at<0||item.at>frame.t+.15||
+      (item.status!=='loose'&&item.status!=='secured')||
+      !['carbine','smg','rifle','shotgun'].includes(item.weapon))return false;
+   ids.add(item.id);
+  }
+ }
+ return true;
+}
+
 /** Strict caps prevent oversized/malformed optional ground journals. */
 function validPersonalGround(batches:unknown,maxTime:number):boolean{
   if(batches===undefined)return true;
@@ -169,7 +207,7 @@ export function replayArchiveIsValid(input:unknown):input is ReplayArchiveV1{
   let previous=-Infinity;
   for(const f of a.frames){
     if(!f||!Number.isFinite(f.t)||f.t<previous||!Array.isArray(f.actors)||
-      !Array.isArray(f.doors)||!validAcousticHistory(f.acousticCues,f.t)||!validObserverEvidence(f)||f.actors.some(actor=>actor?.shieldState!==undefined&&!readShieldState(actor.shieldState)))return false;
+      !Array.isArray(f.doors)||!validAcousticHistory(f.acousticCues,f.t)||!validObserverEvidence(f)||!validSquadObservationMemory(f)||f.actors.some(actor=>actor?.shieldState!==undefined&&!readShieldState(actor.shieldState)))return false;
     previous=f.t;
   }
   return replayArchiveAnatomyIsValid(a.shots)&&
