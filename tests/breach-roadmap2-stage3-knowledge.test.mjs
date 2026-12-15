@@ -64,3 +64,16 @@ test('authoritative directional enumeration retains exact legacy cell order',()=
    assert.deepEqual(fresh,old,'same ordered cells and strict cone boundary');
  }
 });
+
+test('optional close ground awareness includes rear cells without widening the legacy cone',()=>{
+ const sight=groundView(105,105,0);
+ const bounds={minX:0,minY:0,maxX:300,maxY:300};
+ const legacy=[],close=[];
+ forEachGroundSightCandidate(sight,bounds,10,(_col,_row,point)=>legacy.push(point));
+ forEachGroundSightCandidate(sight,bounds,10,(_col,_row,point)=>close.push(point),undefined,24);
+ assert.ok(!legacy.some(point=>point.x===85&&point.y===105));
+ assert.ok(close.some(point=>point.x===85&&point.y===105));
+ assert.ok(close.some(point=>point.x===105&&point.y===125));
+ assert.ok(!close.some(point=>point.x===75&&point.y===105));
+ assert.ok(legacy.every(point=>close.some(other=>other.x===point.x&&other.y===point.y)));
+});
