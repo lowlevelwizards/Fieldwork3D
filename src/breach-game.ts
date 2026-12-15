@@ -44,6 +44,7 @@ export {setWaitDuration,setNodeControl,setStartPace,plannedControl,setMoveSprint
 import {OBJECTIVE,EXTRACTION,SCENARIOS} from './breach-scenario-defaults.ts';
 export {OBJECTIVE,EXTRACTION,SCENARIOS};
 import {createCombatFiringPipeline} from './breach-firing-pipeline.ts';
+import {recordContactPosition,reconcileContactPositions,type ContactMemory} from './breach-contact-presentation-memory.ts';
 import {observeFirearmMemory,type FirearmMemory} from './breach-firearm-observation-memory.ts';
 import {advanceActorSightProgress,observeActorContactEvidence,unobstructed,
  geometricallyVisible,inSight,personDetected,isDetected,isSeen,
@@ -490,6 +491,8 @@ export type Session=Omit<TacticalState,'operators'> & {
   reports:TacticalReport[];nextReportId:number;
   shots:ShotEvent[];casings:EjectedCasing[];nextShotId:number;
   known:Map<string,KnownContact>;
+  /** Display-only visual memory; historical intelligence stays in known. */
+  contactMemory?:ContactMemory;
   seenGround:Set<string>;seenGroundRevision:number;
   intel:IntelState;intelObservedAt:number;
   timesPaused:number;deaths:number;
@@ -671,7 +674,7 @@ export function selectDeployment(s:Session,id:string,placements?:readonly Deploy
  });
  s.intel=initialIntel(s.intel.mode,s.site,s.doors,sessionWorldGeometry(s));
  bindIntelWorld(s.intel,sessionWorldGeometry(s));
- s.seenGround.clear();s.seenGroundRevision++;s.known.clear();s.firearmMemory?.clear();s.intelObservedAt=-100;
+ s.seenGround.clear();s.seenGroundRevision++;s.known.clear();s.contactMemory?.clear();s.firearmMemory?.clear();s.intelObservedAt=-100;
  s.squadEntryUndo=null;s.squadEntryRedo=null;
  observe(s);
  notify(s,'DEPLOYMENT SET — '+(choice?.id??'FRONT'));
@@ -2146,10 +2149,13 @@ function observe(s:Session){
             {action:'spot',targetId:e.id});
         }
         s.known.set(e.id,{p:clone(e.p),at:s.seconds,status:'seen'});
+        recordContactPosition(s.contactMemory??=new Map(),e.id,e.p,s.seconds);
         s.spotted.add(e.id);e.lastSpotted=clone(e.p);
       }
     }
   }
+  if(updateGround&&s.contactMemory?.size)
+    reconcileContactPositions(s.contactMemory,hostiles,p=>friendlies.some(a=>observerPointVisible(s,a,p)),s.seconds);
 }
 /** All physical locomotion now shares one fixed-tick motor coordinator.
  * This is deliberately the sole simulation-side port for noises, events,
