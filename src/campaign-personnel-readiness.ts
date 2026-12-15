@@ -1,3 +1,4 @@
+import {isOperationsCareer,OPERATIONS_START} from './operations-campaign-profile.ts';
 import {CAREER_RECRUIT_PRICE} from './dispatch-career-economy.ts';
 /** Persistent career aftercare; readiness is derived, never a second editable status.
  * Rules are intentionally game abstractions, not clinical predictions. */
@@ -61,11 +62,13 @@ export function dutyTransitionEvents(before:CampaignState,after:readonly Campaig
 export function followUpAvailable(o:CampaignOperator):boolean{
  return o.status!=='lost'&&o.status!=='retired'&&o.recoveryDays>=2&&!!o.aftercare&&!o.aftercare.followUpUsed&&o.aftercare.category!=='missing';
 }
-export function campaignDeploymentCapacity(c:Partial<Pick<CampaignState,'rules'|'dispatchCareerProfile'|'dispatchDepartment'|'dispatchAuthorizations'>>):number{
+export function campaignDeploymentCapacity(c:Partial<Pick<CampaignState,'rules'|'dispatchCareerProfile'|'dispatchDepartment'|'dispatchAuthorizations'|'operationsProfile'>>):number{
+ if(isOperationsCareer(c))return OPERATIONS_START.deployment;
  if(c.rules?.template!=='dispatch')return 4;
  return dispatchCareerProgress(c)?.chapter.deployment??MAX_DEPLOYMENT_SIZE;
 }
 export function rosterCapacity(c:CampaignState):number{
+ if(isOperationsCareer(c))return OPERATIONS_START.roster;
  if(c.rules?.template!=='dispatch')return 8;
  const unavailable=c.operators.filter(o=>o.status!=='lost'&&o.status!=='retired'&&personnelReadiness(o)==='unavailable').length;
  return Math.min(12,(dispatchCareerProgress(c)?.chapter.roster??8)+unavailable);
