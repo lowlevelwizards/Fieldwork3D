@@ -3254,9 +3254,12 @@ export class TacticalScene3D{
           actor.plan[0]?.kind==='tool'&&actor.plan[0]?.toolMethod==='pick'&&
           actor.actionTimer>0?
           Math.min(1,Math.max(0,(s.seconds-actor.lastDoorAt)/.38)):0,
-        treatmentPoint:actor.treatmentActive&&
-         actor.lastTreatmentTargetId!==null?
-         this.frameActorsById.get(actor.lastTreatmentTargetId)?.p:undefined,
+        treatmentPoint:(()=>{
+         if(!actor.treatmentActive||actor.lastTreatmentTargetId===null)return undefined;
+         const patient=this.frameActorsById.get(actor.lastTreatmentTargetId)??this.frameCiviliansById.get(actor.lastTreatmentTargetId);
+         if(!patient)return undefined;
+         return {...patient.p,height:patient.id===actor.id?22:patient.health<=0?7:17};
+        })(),
         flashCharges:actor.flashCharges,
         wedgeRemaining:actor.wedgeRemaining,
         restraintRemaining:actor.restraintRemaining,
