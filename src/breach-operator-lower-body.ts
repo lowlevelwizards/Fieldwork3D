@@ -30,6 +30,7 @@ export function sampleOperatorFootContacts(
   // Recorded targets never advance the rig-local historical/Lab scheduler.
   // The temporary visual safety adapter is explicitly observable and never
   // modifies the source film. C3 will replace the invalid-contact cause.
+  p.observeContactSource?.(p.replayFeet?'timeline':p.expectsContactTimeline?'missing-timeline':'standalone');
   if(p.replayFeet)return p.observeContactRecovery?
     validatedReplayFeet(gaitInput,p.replayFeet,p.observeContactRecovery):
     validatedReplayFeet(gaitInput,p.replayFeet);
