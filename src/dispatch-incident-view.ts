@@ -1,4 +1,3 @@
-import {assignmentSummary} from './campaign-assignment-policy.ts';
 /** D4.2 Dispatch-only incident presentation over EXISTING contracts.
  * Absolutely no mission kind, objective, map, reward, risk, save, intel
  * or simulation mutation. Names are callout framing, not new police systems.
@@ -25,7 +24,7 @@ export type DispatchIncidentView=Readonly<{
 
 export function campaignIncidentView(campaign:CampaignState,contract:Contract):
  DispatchIncidentView{
- if(contract.assignment)return {title:contract.title,description:contract.description+' · '+assignmentSummary(contract.assignment),category:'OPERATIONS / ASSIGNMENT',reference:'OPERATIONS · '+contract.id.toUpperCase(),originalTitle:contract.title};
+ if(contract.assignment)return {title:contract.title,description:contract.description,category:'OPERATIONS / ASSIGNMENT',reference:'OPERATIONS · '+contract.id.toUpperCase(),originalTitle:contract.title};
  if(!isDispatchPilot(campaign))
   return {title:contract.title,description:contract.description,
    category:'CONTRACT',reference:contract.id,originalTitle:contract.title};
