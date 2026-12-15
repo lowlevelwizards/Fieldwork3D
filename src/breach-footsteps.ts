@@ -82,18 +82,30 @@ export function safePlantPoint(input:FootstepInput,index:number):GroundPoint{
  * This is a deterministic seek reset, not a live renderer correction.
  * Normal recorded contacts remain untouched; only impossible samples reset.
  */
+export type ContactValidity='valid'|'nonfinite-anchor'|'outside-center-reach';
+/** A single coarse boundary check. This is NOT the final anatomical IK
+ * reach constraint, nor an environmental clearance test. */
+export function classifyContactAnchor(position:GroundPoint,foot:FootTarget):ContactValidity{
+ const gap=distance(position,foot.position);
+ return !Number.isFinite(gap)?'nonfinite-anchor':
+   gap>=horizontalLegReach()+LEG_HIP_SIDE+1.5?'outside-center-reach':'valid';
+}
+export type ContactRecoveryWitness={index:number;reason:Exclude<ContactValidity,'valid'>;
+ source:FootTarget;display:FootTarget;time:number};
+/** Historical/presentation safety adapter. A substituted target is not
+ * evidence of an actual touchdown; never feed it back into recorded gait.
+ * Preserve the existing visual safety behavior until C3 proves a viable
+ * physical recovery. Opt-in witnesses expose every substitution. */
 export function validatedReplayFeet(input:FootstepInput,
-  feet:[FootTarget,FootTarget]):[FootTarget,FootTarget]{
+  feet:[FootTarget,FootTarget],observe?:(w:ContactRecoveryWitness)=>void):[FootTarget,FootTarget]{
   return feet.map((foot,i):FootTarget=>{
-    const gap=distance(input.position,foot.position);
-    // Validate against the longest center-to-ankle reach, including hip
-    // lateral offset; a stale 22-unit contact is not physically plausible.
-    if(Number.isFinite(gap)&&gap<horizontalLegReach()+LEG_HIP_SIDE+1.5)
-      return foot;
+    const reason=classifyContactAnchor(input.position,foot);
+    if(reason==='valid')return foot;
     const safe=safePlantPoint(input,i);
-    return {position:safe,height:0,worldYaw:input.rootYaw,
-      phase:'recovering',contact:true,reason:'settle',
-      progress:1,pitch:0};
+    const display:FootTarget={position:safe,height:0,worldYaw:input.rootYaw,
+      phase:'recovering',contact:true,reason:'settle',progress:1,pitch:0};
+    observe?.({index:i,reason,source:foot,display,time:input.time});
+    return display;
   }) as [FootTarget,FootTarget];
 }
 function createFoot():FootstepState{
