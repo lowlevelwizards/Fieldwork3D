@@ -1,3 +1,4 @@
+import {careerPersonnelName} from './campaign-personnel-archive.ts';
 import {commandReceiptLabel,commandFundingRange,commandProgress,commandConfidenceLabel} from './career-command-policy.ts';
 import {operationsSuccessful} from './operations-content-policy.ts';
 import {quoteIncidentFunding,incidentFundingLabel,projectedCareerFunding} from './dispatch-career-economy.ts';
@@ -1574,7 +1575,7 @@ export class CampaignScreen{
     node('span','',report.participatingIds.length+' OPERATORS'));
    article.append(facts);
    if(report.commandReceipt)article.append(node('p','campaign-note',commandReceiptLabel(report.commandReceipt)));
-   if(report.routineAllocation&&(report.routineAllocation.ammo||report.routineAllocation.medical))article.append(node('p','campaign-note','STANDARD REPLENISHMENT · '+report.routineAllocation.ammo+' rounds · '+report.routineAllocation.medical+' medical packs'));
+   if(report.routineAllocation&&(report.routineAllocation.ammo||report.routineAllocation.medical||report.routineAllocation.sample))article.append(node('p','campaign-note','STANDARD REPLENISHMENT · '+report.routineAllocation.ammo+' rounds · '+report.routineAllocation.medical+' medical packs'+(report.routineAllocation.sample?' · '+report.routineAllocation.sample:'')));
    if(report.replayId&&this.handlers.openCampaignReplay)article.append(button('WATCH REPLAY',
     ()=>this.handlers.openCampaignReplay?.(report.replayId!),'campaign-landing-link'));
    if(report.recoveredEvidence?.length)article.append(node('p','campaign-note',
@@ -1589,7 +1590,7 @@ export class CampaignScreen{
      campaignIncidentView(c,contract).title:fallback))+' · DAY '+report.day);
    recordDetail.append(recordSummary);
    const involved=report.participatingIds.map(id=>
-    c.operators.find(o=>o.id===id)?.callsign??id);
+    careerPersonnelName(c,id));
    recordDetail.append(node('p','campaign-operation-participants',
     'PARTICIPATING · '+(involved.join(' · ')||'NONE RECORDED')));
    // Internal contract ID remains available to developer diagnostics.
