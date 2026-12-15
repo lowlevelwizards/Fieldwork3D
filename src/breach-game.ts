@@ -2085,8 +2085,8 @@ function observe(s:Session){
       const groundClear=(p:Pt)=>!smokeObscures(s.smokeRegions,blue.p,p)&&
         unobstructed(blue.p,p,s,lowBlocks);
       const bounds=s.site?.bounds??{minX:0,minY:0,maxX:W,maxY:H};
-      // Preserve the exact historical ordering of fine and micro samples,
-      // and keep occlusion / memory mutation in authoritative simulation.
+      // Close awareness supplements ground discovery only. The same LOS
+      // check and personal journal apply to points beside or behind us.
       forEachGroundSightCandidate(sight,bounds,20,(col,row,p)=>{
         if(!groundClear(p))return;
         const fine='fine:'+col+','+row;
@@ -2095,13 +2095,13 @@ function observe(s:Session){
         const coarse=Math.floor(p.x/40)+','+Math.floor(p.y/40);
         s.seenGround.add(coarse);
         notePersonalGround(s,blue.id,s.seconds,coarse);
-      });
+      },undefined,24);
       forEachGroundSightCandidate(sight,bounds,10,(col,row,p)=>{
         if(!groundClear(p))return;
         const micro=microKeyAt(col,row);
         s.seenGround.add(micro);
         notePersonalGround(s,blue.id,s.seconds,micro);
-      });
+      },undefined,24);
       // Distant terrain is observed at the same 20-unit spatial accuracy,
       // but only 1/16 of far cells receive a physical LOS query per
       // simulation observation. The buckets rotate deterministically;
