@@ -482,7 +482,7 @@ export class MissionRecorder{
     this.personalGround.push(...drainPersonalGround(s));
     // This runs at 60Hz even though the outcome film is only 20Hz.
     // Recording step starts here avoids tying animation to render FPS.
-    this.motion.record(s.seconds,s.operators,s.doors);
+    this.motion.record(s.seconds,s.operators,s.doors,sessionWorldGeometry(s));
     const battle=s.battleEvents;
     if(battle.length&&battle[battle.length-1].id>this.lastEventId)
       for(let i=firstUnrecorded(battle,this.lastEventId);i<battle.length;i++){
