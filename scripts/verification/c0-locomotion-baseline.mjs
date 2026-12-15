@@ -16,7 +16,7 @@ import {createOperatorRig,poseOperator} from '../../src/breach-operator-rig.ts';
 import {captureAnimationQuality} from '../../src/breach-animation-quality.ts';
 import {gaitFootDiagnostic} from '../../src/breach-gait-geometry.ts';
 import {LEG_ANKLE_HEIGHT} from '../../src/breach-leg-geometry.ts';
-import {stage1Snapshot} from '../../tests/fixtures/breach-stage1-contract-runner.mjs';
+import {stage1Snapshot,stage1DoorSite} from '../../tests/fixtures/breach-stage1-contract-runner.mjs';
 
 const h=1/60,pt=(x,y)=>({x,y});
 const delta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
@@ -47,6 +47,24 @@ const cases=[
  {name:'watch-moving-reverse',setup:(s,a)=>{
   assert.ok(planWatch(s,a.id,pt(300,120),undefined,'here'));
   assert.ok(planMove(s,a.id,pt(55,120)));
+ }},
+ {name:'corner-reversal-extended',settle:6,ticks:720,setup:(s,a)=>{
+  for(const p of [pt(185,120),pt(185,175),pt(120,175)])
+   assert.ok(planMove(s,a.id,p));
+ }},
+ {name:'corner-reversal-mirrored',settle:6,ticks:720,setup:(s,a)=>{
+  for(const p of [pt(185,120),pt(185,65),pt(120,65)])
+   assert.ok(planMove(s,a.id,p));
+ }},
+ {name:'watch-pivot-180-extended',settle:6,ticks:540,setup:(s,a)=>{
+  assert.ok(planWatch(s,a.id,pt(40,120),undefined,'here'));
+ }},
+ {name:'watch-pivot-opposite',settle:6,ticks:540,setup:(s,a)=>{
+  a.heading=Math.PI;a.weaponYaw=Math.PI;
+  assert.ok(planWatch(s,a.id,pt(300,120),undefined,'here'));
+ }},
+ {name:'hinged-threshold',site:stage1DoorSite(),settle:3,ticks:900,setup:(s,a)=>{
+  assert.ok(planMove(s,a.id,pt(310,350)));
  }}
 ];
 const makePose=(s,a,m)=>({
@@ -63,6 +81,26 @@ const makePose=(s,a,m)=>({
  hybridSupport:true,poseV3Preview:true,poseV4ReloadPreview:true,
  poseDiagnostics:false,poseContactAudit:true,deterministic:true
 });
+/** Actual visible shell vertices, not an assumed box at the ankle.
+ * Lowest world-space vertices provide a floor-height witness; their centroid
+ * is not a persistent sole contact ID during roll, so report flat phases
+ * separately and do not interpret a changed rolling centroid as sliding. */
+function soleWitness(shoe){
+ let min=Infinity,vertices=0;
+ const low=new Vector3(),v=new Vector3();
+ let count=0;
+ shoe.traverseVisible(node=>{
+  const position=node.geometry?.getAttribute('position');
+  if(!position)return;
+  for(let j=0;j<position.count;j++){
+   v.fromBufferAttribute(position,j).applyMatrix4(node.matrixWorld);
+   vertices++;
+   if(v.y<min-1e-5){min=v.y;low.copy(v);count=1;}
+   else if(Math.abs(v.y-min)<=1e-5){low.add(v);count++;}
+  }
+ });
+ return count?{minY:r(min),lowestCentroid:xyz(low.multiplyScalar(1/count)),vertices}:null;
+}
 function capture(s,a,m,rig,previous){
  const pose=makePose(s,a,m);
  assert.ok(pose.replayFeet,'missing production foot evidence');
@@ -73,6 +111,7 @@ function capture(s,a,m,rig,previous){
  const quality=captureAnimationQuality(rig,s.seconds);
  const expected=pose.replayFeet;
  const actual=rig.feet.map(f=>xyz(f.shoe.getWorldPosition(new Vector3())));
+ const soles=rig.feet.map(f=>soleWitness(f.shoe));
  const knees=rig.feet.map(f=>xyz(f.upper.localToWorld(new Vector3(0,.5,0))));
  const hips=rig.feet.map(f=>xyz(f.upper.localToWorld(new Vector3(0,-.5,0))));
  const feet=expected.map((f,i)=>({
@@ -80,7 +119,9 @@ function capture(s,a,m,rig,previous){
   anchor:[r(f.position.x),r(LEG_ANKLE_HEIGHT+f.height),r(f.position.y)],
   yaw:r(f.worldYaw),pitch:r(f.pitch??0),actual:actual[i],
   solverAnchor:xyz(rig.feet[i].anchor),
-  knee:knees[i],hip:hips[i],ankleGap:r(rig.legGap[i]),
+  knee:knees[i],hip:hips[i],ankleGap:r(rig.legGap[i]),sole:soles[i],
+  flatSoleDrift:previous&&f.phase==='planted'&&previous.feet[i].phase==='planted'&&
+    soles[i]&&previous.feet[i].sole?r(dist(soles[i].lowestCentroid,previous.feet[i].sole.lowestCentroid)):null,
   bridge:rig.feet[i].ankleLink.visible,
   anchorMismatch:r(dist(actual[i],[f.position.x,LEG_ANKLE_HEIGHT+f.height,f.position.y])),
   plantedDrift:previous&&f.contact&&previous.feet[i].contact?
@@ -110,13 +151,29 @@ function capture(s,a,m,rig,previous){
  assert.equal(row.invalidSlots,0,'nonfinite pose output '+s.seconds);
  return row;
 }
-function summarize(rows){
+function summarize(rows,diagnostics){
  const max=f=>Math.max(0,...rows.map(f));
  const flat=rows.flatMap(row=>row.feet);
  const times=rows.map(row=>row.cpuMs).sort((a,b)=>a-b);
+ const counts=(events,key)=>Object.fromEntries([...new Set(events.map(e=>e[key]))].map(k=>[k,events.filter(e=>e[key]===k).length]));
+ const results=diagnostics.filter(e=>e.kind==='result');
+ const candidates=diagnostics.filter(e=>e.kind==='candidate');
+ let longestRejected=0,run=0;
+ for(const e of results){run=e.valid?0:run+1;longestRejected=Math.max(longestRejected,run);}
+ const settled=rows.findLastIndex(row=>row.velocity>.05||row.headingLag>.12||row.feet.some(f=>f.phase!=='planted'||f.anchorMismatch>.01));
+ const settleAt=settled+1<rows.length?rows[settled+1].t:null;
+ const soleSamples=flat.filter(f=>f.sole);
  return {frames:rows.length,duration:rows.at(-1).t,
   distance:r(rows.slice(1).reduce((sum,row,i)=>sum+Math.hypot(row.root[0]-rows[i].root[0],row.root[1]-rows[i].root[1]),0)),
   maxHeadingLagRad:max(row=>row.headingLag),
+  terminalCoherentStanceAt:settleAt,
+  stepRequests:results.length,acceptedSteps:results.filter(e=>e.valid).length,
+  rejectedSteps:results.filter(e=>!e.valid).length,longestRejectedRequestRun:longestRejected,
+  candidateVetoes:counts(candidates,'veto'),
+  noRequestReasons:counts(diagnostics.filter(e=>e.kind==='decision'),'status'),
+  soleSamples:soleSamples.length,
+  minVisibleFootwearY:soleSamples.length?Math.min(...soleSamples.map(f=>f.sole.minY)):null,
+  maxFlatSoleDrift:Math.max(0,...flat.map(f=>f.flatSoleDrift??0)),
   crossedFrames:rows.filter(row=>row.lateralGap<0).length,
   displayedAnkleCrossFrames:rows.filter(row=>row.displayedAnkleLateralGap<0).length,
   displayedKneeCrossFrames:rows.filter(row=>row.displayedKneeLateralGap<0).length,
@@ -137,11 +194,12 @@ function summarize(rows){
 const reports=[];
 for(const scenario of cases){
  const result=withTemporarySiteGeometry(null,()=>{
-  const s=newSession(0,undefined,'full-view','standard','hold',structuredClone(site));
+  const s=newSession(0,undefined,'full-view','standard','hold',structuredClone(scenario.site??site));
   const a=team(s)[0];a.heading=0;a.weaponYaw=0;
-  scenario.setup(s,a);assert.ok(planWait(s,a.id,2));
+  scenario.setup(s,a);assert.ok(planWait(s,a.id,scenario.settle??2));
   const recorder=new MissionRecorder(),rig=createOperatorRig(a.id,'blue',true);
-  const frames=[],outcomes=[];
+  const frames=[],outcomes=[],diagnostics=[];
+  recorder.motion.setGaitDiagnosticObserver(a.id,event=>diagnostics.push(event));
   try{
    recorder.capture(s,true);
    const sample=()=>{
@@ -150,7 +208,7 @@ for(const scenario of cases){
     outcomes.push(stage1Snapshot(s));
    };
    sample();toggling(s);
-   for(let tick=0;tick<420&&s.phase==='running';tick++){
+   for(let tick=0;tick<(scenario.ticks??420)&&s.phase==='running';tick++){
     const before=s.seconds;stepSession(s,h);
     if(s.seconds===before)break;
     recorder.capture(s);sample();
@@ -166,20 +224,35 @@ for(const scenario of cases){
    assert.deepEqual(recorder.motion.presentation(t,[a.id],false),first);
    const archive=recorder.motion.toArchive();
    const track=archive.actors.find(track=>track.id===a.id);
-   return {name:scenario.name,summary:summarize(frames),
-    outcomeHash:hash(outcomes),contactHash:hash(track),frames};
+   return {name:scenario.name,summary:summarize(frames,diagnostics),
+    outcomeHash:hash(outcomes),contactHash:hash(track),frames,diagnostics};
   }finally{rig.dispose();}
  });
  reports.push(result);
 }
+// Frozen hashes from the first C0 trace, before any instrumentation.
+const frozen=[
+ ['forward-stop','79e40f9a340d309fd310d4127e1e693361435bbceecfc159552283cb878da62a','b29485e8883b016d2b475c931740835a76b8d99b940fbb7f5f36399932fa3411'],
+ ['corner-reversal','3a5e4d3486e158b0b59c5cc8ac57c93b237a36cf5742be20f6c6812373926316','a4491a11c4ace0eb72ef98cfd30fbe6fa9244bdaec42c8588e8ecb7cea003f09'],
+ ['watch-moving-lateral','a1f5559165f7ba37cf53599ba06214d4972ed67a1ca4e4c661a90b064b0a2c14','7e65023d76c9f38d198db048735220ae8604a2d57e92a42cde82fa56600c36c1'],
+ ['watch-pivot-180','bfa9f333005288cafc56c5ce227a22ed6f9181d16957120ef26817e8e4899323','5016566a073ed3255fa71a608faabfdd4bace347eeca365bc5b609c052852b7d'],
+ ['watch-moving-reverse','fdf2ee7d83270b7054d4e59a86dcdc7784ba2978d84ae02fdd6747f728327194','226bf93b9d61be3a43a3c984f3c3af57ce41475e862cccfd0b360ab8051295f3']
+];
+const parity=frozen.map(([name,outcomeHash,contactHash])=>{
+ const actual=reports.find(r=>r.name===name);
+ return {name,outcomes:actual?.outcomeHash===outcomeHash,contacts:actual?.contactHash===contactHash};
+});
 const report={schema:1,stage:'C0',baseline:'1b531e5b87e1cebc4d4f4a48aed322f0b365c9ed',
  clock:'simulation 60Hz; deterministic rig at exact tick; no interpolated scene',
  environment:{node:process.version,platform:process.platform,arch:process.arch},
  limitations:['Real motor and recorder, minimal rig adapter; not full tactical renderer or mobile GPU.',
- 'Ankle anchor drift is not sole contact drift: footwear shell witnesses are a subsequent C0 task.',
+ 'Visible lowest shell vertices measure footwear floor height; flat phase centroid drift is not a rolling sole contact ID.',
  'Consecutive contact can include a full phase transition; investigate trace before classifying drift.',
  'CPU timings are observational. Existing defects are reported, not hidden by new thresholds.'],
- cases:reports};
+ cases:reports,parity};
 const outArg=process.argv.indexOf('--out');
 if(outArg>=0){const file=process.argv[outArg+1];assert.ok(file);mkdirSync(dirname(file),{recursive:true});writeFileSync(file,JSON.stringify(report,null,2)+'\n');}
 console.log(JSON.stringify(reports.map(({name,summary,outcomeHash,contactHash})=>({name,summary,outcomeHash,contactHash})),null,2));
+
+console.log('Frozen baseline parity',JSON.stringify(parity));
+if(parity.some(p=>!p.outcomes||!p.contacts))process.exitCode=1;
