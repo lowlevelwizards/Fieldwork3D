@@ -146,6 +146,7 @@ export type CampaignHandlers={
  buyCatalogWeapon:(presetId:string)=>void;
  requestRequisition?:(kind:'weapon'|'gear',id:string)=>void;
  cancelRequisition?:(id:number)=>void;
+ declineContinuation?:(id:string)=>void;
  serviceSquad?:()=>void;
  equipCatalogWeapon:(id:string,serialId:string)=>void;
  purchaseEquipCatalogWeapon?:(id:string,presetId:string)=>void;
@@ -3399,8 +3400,12 @@ export class CampaignScreen{
     intelligence.append(objective);
     intelligence.append(node('p','campaign-note',dossier.intelligence));
    }else intelligence.append(node('p','campaign-contract-description',view.description));
-  if(c.continuity)intelligence.append(node('p','campaign-note',operationalLinkLabel(c.continuity)));
   }else intelligence.append(node('p','campaign-contract-description',view.description));
+  if(c.continuity&&c.status==='available'&&!campaign.activeContractId&&this.handlers.declineContinuation){
+   const decline=button('Decline optional follow-up',async()=>{
+    if(await confirmFieldworkAction({title:'Decline follow-up?',message:'Close this optional order. Your other assignments and command confidence are unchanged.',confirmLabel:'DECLINE'}))this.handlers.declineContinuation?.(c.id);
+   });intelligence.append(decline);
+  }
   if(c.followUpOf){
    const last=dossier?.related.at(-1);
    if(last&&last.outcome!=='unknown')
