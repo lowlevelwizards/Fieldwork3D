@@ -570,7 +570,7 @@ export function readCampaign(raw:string|null):CampaignState|null{
   const deploymentLimit=campaignDeploymentCapacity({...c,rules:parsedRules??undefined});
   if(c.dispatchCareerProfile&&(!Array.isArray(c.squadIds)||c.squadIds.length>deploymentLimit))return null;
   const fallback=c.operators.slice(0,Math.min(4,deploymentLimit)).map(o=>o.id);
-  const chosen=Array.isArray(c.squadIds)&&(parsedRules?.template==='dispatch'?c.squadIds.length>=1&&c.squadIds.length<=deploymentLimit:c.squadIds.length===4)&&
+  const chosen=Array.isArray(c.squadIds)&&(parsedRules?.template==='dispatch'?c.squadIds.length<=deploymentLimit:c.squadIds.length===4)&&
    new Set(c.squadIds).size===c.squadIds.length&&
    c.squadIds.every(id=>c.operators.some(o=>o.id===id))?
    [...c.squadIds]:fallback;
@@ -631,7 +631,7 @@ export function readCampaign(raw:string|null):CampaignState|null{
   if(c.contracts.some(k=>responseIsQueued(k))&&!c.dispatchCareerProfile)return null;
    const normalizedBoard=reconcileDispatchCaseBoard({...c,rules:parsedRules??undefined});
    const contracts=parsedRules?.template==='dispatch'?normalizedBoard.contracts.map(k=>k.status==='available'?retainDispatchNarrative(k):k):c.contracts;
-  return reconcileCampaignWeaponOwnership({...c,contracts,squadIds:chosen,operators,inventory:{
+  return reconcileCampaignWeaponOwnership({...c,contracts,squadIds:parsedRules?.template==='dispatch'&&!c.activeContractId?chosen.filter(id=>operators.some(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired')):chosen,operators,inventory:{
       serializedWeapons:(c.inventory as {serializedWeapons?:unknown})?.serializedWeapons as SerializedWeapon[]|undefined,
        ...(c.inventory?.catalogVersion===1?{catalogVersion:1 as const}:{}),
      ...(c.inventory?.shields!==undefined?{shields:readShieldStock(c.inventory.shields)}:{}),
@@ -684,7 +684,8 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
  const stabilized=new Set(r.stabilizedIds??[]);
  const critical=new Set(r.criticalIds??[]);
  const evacuated=new Set([...(r.evacuatedIds??[]),...(c.rules?.template==='dispatch'&&r.outcome==='success'?r.handedOverIds??[]:[])]);
- const missing=new Set((r.leftBehindIds??[]).filter(id=>!deceased.has(id)));
+ const recovered=new Set([...evacuated,...(r.extractedIds??[])]);
+ const missing=new Set((r.leftBehindIds??[]).filter(id=>participants.has(id)&&!deceased.has(id)&&!recovered.has(id)));
  const gainedSkills:SkillGains[]=[];
  const careerEvents:CareerEvent[]=[];
  // Withdrawal is not an automatic fatality. Record custody and recovery
@@ -993,6 +994,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
      Math.floor(r.intelRecovered??0))):0))}),
   funds:c.funds+(funding?funding.net:gained+(departmentCycle?.receipt.operatingSupport??0)),
   operators:settledOperators,regionalPressure:pressure,
+  ...(c.rules?.template==='dispatch'?{squadIds:c.squadIds.filter(id=>settledOperators.some(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired'))}:{}),
    serviceLinks:advanceServiceLinks(campaignServiceLinks(c),r,c.operators.map(o=>o.id),rescuedId),
   inventory:{...c.inventory,attachments:returnedPrimaryAttachments,serializedWeapons:serials?[...serials,...recoveredStock.additions]:serials,...(recoveredShields?{shields:recoveredShields}:{})},
   supplies:{...c.supplies,ammo:c.supplies.ammo+returnedPrimaryAmmo+recoveredStock.rounds,flash:Math.max(0,(c.supplies.flash??4)-clampFlashUse(r.flashUsed))},
@@ -1157,7 +1159,8 @@ export function assignOperatorToSlot(c:CampaignState,slot:number,id:string):Camp
 }
 /** A smaller deployment leaves the operator and all issued equipment in HQ. */
 export function removeDeploymentMember(c:CampaignState,id:string):CampaignState{
- if(c.rules?.template!=='dispatch'||c.activeContractId||c.squadIds.length<=1||!c.squadIds.includes(id))return c;
+ if(c.rules?.template!=='dispatch'||c.activeContractId||!c.squadIds.includes(id))return c;
+ if(c.squadIds.length<=1&&c.operators.some(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired'))return c;
  return {...c,squadIds:c.squadIds.filter(member=>member!==id)};
 }
 const RECRUIT_NAMES=['KITE','PIPER','JUNO','EMBER','DOVE','LIN','BRAM','SABLE'];
