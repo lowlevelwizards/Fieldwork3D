@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {withTemporarySiteGeometry,activeSite} from '../src/breach-core.ts';
-import {newSession,team} from '../src/breach-game.ts';
+import {newSession,team,planMove,planWait,stepSession,toggling} from '../src/breach-game.ts';
 import {MissionRecorder} from '../src/breach-replay.ts';
 import {footAnchorReachable} from '../src/breach-navigation.ts';
 import {sessionWorldGeometry} from '../src/breach-world-context.ts';
@@ -83,7 +83,7 @@ test('C1: aligned physical reservation remains observable and blocks later turn'
 
 import {plannedBootYaw,headingToRigYaw,rigYawToHeading,BOOT_MAX_STEP_YAW} from '../src/breach-foot-yaw.ts';
 import {directionalFootPlan} from '../src/breach-directional-gait.ts';
-import {renderSnapshot,interpolatedActor,interpolatedPoseScalar} from '../src/breach-frame-interpolation.ts';
+import {renderSnapshot,interpolatedActor,interpolatedPoseScalar,interpolatedPoseTime} from '../src/breach-frame-interpolation.ts';
 test('C1: duplicate direct commit is rejected by the owning tick without changing the requested-error scalar',()=>{
  const a={side:'blue',heading:0,turning:0,velocity:0,plan:[]};
  beginFacingTick(a,1/60);
@@ -124,4 +124,85 @@ test('C1: render interpolation preserves one root and scalar clock across wrap',
    assert.ok(Math.abs(interpolatedPoseScalar(b,frame,'velocity')-(12+12*alpha))<1e-9);
  }
  assert.deepEqual(previous,renderSnapshot([a]),'render never mutates history');
+});
+
+import {fixedStepBudget,FIXED_DT} from '../src/breach-fixed-clock.ts';
+import {stage1ContactSite,stage1Snapshot} from './fixtures/breach-stage1-contract-runner.mjs';
+import {createCivilian} from '../src/breach-civilian-types.ts';
+import {stepCivilianMovement} from '../src/breach-civilian-movement.ts';
+test('C1: fixed clock, recorded contacts and render sample time agree at 30, 60 and 120Hz',()=>{
+ const run=hz=>withTemporarySiteGeometry(null,()=>{
+  const s=create(false),a=team(s)[0];
+  a.heading=0;a.weaponYaw=0;
+  assert.ok(planMove(s,a.id,pt(205,120)));assert.ok(planWait(s,a.id,6));
+  const rec=new MissionRecorder(),ids=s.operators.map(a=>a.id);
+  rec.capture(s,true);toggling(s);
+  let accum=0,previous,ticks=0;
+  for(let i=0;i<hz*3;i++){
+   const budget=fixedStepBudget(accum,1/hz);
+   accum=budget.remaining;
+   for(let k=0;k<budget.steps;k++){
+    previous=renderSnapshot(s.operators);
+    stepSession(s,FIXED_DT);rec.capture(s);ticks++;
+   }
+   const alpha=previous?Math.min(1,accum/FIXED_DT):undefined;
+   const at=interpolatedPoseTime(s.seconds,alpha);
+   const sampled=rec.presentation(at,ids,false,true,true);
+   assert.ok(sampled.feet[a.id]);
+   assert.equal(interpolatedPoseTime(s.seconds),s.seconds);
+   if(previous){
+    const root=interpolatedActor(a,{previous,alpha});
+    assert.ok(Number.isFinite(root.heading)&&Number.isFinite(root.x));
+    assert.ok(at<=s.seconds+1e-9&&at>=s.seconds-FIXED_DT-1e-9);
+   }
+  }
+  assert.equal(ticks,180);
+  const before=rec.motion.toArchive();
+  for(const time of [s.seconds,0,1.2,s.seconds,1.2]){
+   const first=rec.presentation(time,ids);
+   assert.deepEqual(rec.presentation(time,ids),first);
+  }
+  assert.deepEqual(rec.motion.toArchive(),before);
+  return {outcome:stage1Snapshot(s),archive:before};
+ });
+ const reference=run(60);
+ assert.deepEqual(run(30),reference);assert.deepEqual(run(120),reference);
+ assert.equal(interpolatedPoseTime(0,.5),0);
+ assert.equal(interpolatedPoseTime(2,undefined),2);
+});
+test('C1: civilian movement can supply a bearing without writing over escort attention',()=>{
+ const spec={id:'c1-civil',role:'resident',persona:'steady',activity:'idle',position:pt(120,120),heading:1.2,roomId:'open',routine:[],appearanceSeed:12};
+ const normal=createCivilian(spec),deferred=createCivilian(spec);
+ for(const c of [normal,deferred]){c.state='escorted';c.goal=pt(150,120);}
+ const clear=()=>true,occupied=()=>false;
+ const direction=stepCivilianMovement(deferred,1,1/60,clear,occupied,undefined,true);
+ stepCivilianMovement(normal,1,1/60,clear,occupied);
+ assert.equal(deferred.heading,1.2);
+ assert.equal(direction,normal.heading);
+ deferred.heading=direction;
+ assert.deepEqual(deferred,normal);
+});
+test('C1: real hostile and friendly facing observations are observational',()=>{
+ const run=observe=>withTemporarySiteGeometry(null,()=>{
+  const s=newSession(0,undefined,'full-view','small','hold',stage1ContactSite());
+  const frames=[];
+  if(observe)for(const a of s.operators)observeFacingTicks(a,frame=>frames.push({id:a.id,side:a.side,t:s.seconds,...frame}));
+  try{
+   toggling(s);
+   const snapshots=[];
+   for(let i=0;i<300&&s.phase==='running';i++){
+    stepSession(s,FIXED_DT);
+    if(i%30===0)snapshots.push(stage1Snapshot(s));
+   }
+   return {snapshots,frames};
+  }finally{for(const a of s.operators)observeFacingTicks(a);}
+ });
+ const plain=run(false),observed=run(true);
+ assert.deepEqual(observed.snapshots,plain.snapshots);
+ assert.ok(observed.frames.some(f=>f.side==='red'&&f.claims.length),'fixture must exercise NPC facing');
+ assert.ok(observed.frames.every(f=>Number.isFinite(f.actualDelta)&&Number.isFinite(f.angularRate)));
+ assert.ok(observed.frames.filter(f=>f.side==='blue').every(f=>f.commits<=1));
+ console.log('C1 hostile facing audit',JSON.stringify({samples:observed.frames.filter(f=>f.side==='red').length,
+  multipleCommits:observed.frames.filter(f=>f.side==='red'&&f.commits>1).length,
+  directCorrections:observed.frames.filter(f=>f.side==='red'&&Math.abs(f.directDelta)>1e-6).length}));
 });
