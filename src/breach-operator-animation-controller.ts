@@ -260,7 +260,9 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const motorYaw=-hipTarget;
   const scheduledYaw=p.pelvisYaw??(r.footsteps.mode==='pivot'?
     r.footsteps.pelvisYaw:undefined);
-  r.legacyYaw=p.loadedTransport?.mode==='drag'?-p.heading:scheduledYaw??(p.deterministic||discontinuity||!r.lastPose?
+  const patientFrame=p.down?p.transportPatient:undefined;
+  // Resolve the explicit physical frame before any dependent body or limb yaw.
+  r.legacyYaw=patientFrame?-patientFrame.heading:p.loadedTransport?.mode==='drag'?-p.heading:scheduledYaw??(p.deterministic||discontinuity||!r.lastPose?
     motorYaw:approach(r.legacyYaw,motorYaw,3.8,dt));
   const headingYaw=r.legacyYaw;
   const aimLevel=clamp(p.aimBlend??(p.aiming?1:0),0,1);
@@ -619,10 +621,10 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
   const vaultPhase=Math.max(0,Math.min(1,p.traversalProgress??0));
   const vaultTuck=vaultPhase>0&&vaultPhase<1?
     Math.sin(Math.PI*vaultPhase):0;
-  r.legacyPitch=p.surrender?-.22:
+  r.legacyPitch=patientFrame?0:p.surrender?-.22:
     p.down?collapse.x+reaction.forward*.12*impactPulse:
       -(injuryTilt+reaction.forward)-vaultTuck*.26;
-  r.legacyRoll=p.surrender?.09:
+  r.legacyRoll=patientFrame?patientFrame.roll:p.surrender?.09:
     p.down?collapse.z+reaction.side*.10*impactPulse:
       clamp(p.injury===2?.065:p.injury===1?.018:0,0,.08)+
       reaction.side;
@@ -637,13 +639,12 @@ export function poseOperator(r:OperatorRig,p:OperatorPose,dt:number){
     -vaultTuck*2.8;
   // World-space anatomy is IDENTICAL to the old model:
   // canonicalRoot * legacyFrame(+90 Y) = original Euler(pitch,yaw,roll).
-  frame.root.quaternion.copy(
+  const patientRoot=patientFrame?patientRootTransform(patientFrame,frame.root.scale.x):undefined;
+  frame.root.quaternion.copy(patientRoot?.quaternion??
     canonicalRootOrientation(r.legacyPitch,r.legacyYaw,r.legacyRoll));
-  if(p.transportPatient&&p.down){
-    const patient=p.transportPatient;
-    const root=patientRootTransform(patient,frame.root.scale.x);
-    frame.root.position.copy(root.position);frame.root.quaternion.copy(root.quaternion);
-    r.legacyYaw=-patient.heading;r.legacyPitch=0;r.legacyRoll=patient.roll;
+  if(patientFrame&&patientRoot){
+    const patient=patientFrame;
+    frame.root.position.copy(patientRoot.position);
     frame.hip.position.set(patientHipOffset(patient),TRANSPORT_PATIENT_HIP_Y,0);
     frame.hip.rotation.set(0,0,-.18*patientDrape(patient));
     frame.chest.position.set(0,TRANSPORT_PATIENT_CHEST_Y,0);frame.chest.rotation.set(0,0,patientChestTilt(patient));
