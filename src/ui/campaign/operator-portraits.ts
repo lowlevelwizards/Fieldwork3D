@@ -1,7 +1,7 @@
 import {factoryGlockRecipe,readGlockRecipe} from '../../arsenal/glock-saved-builds.ts';
 import {isGlockAppearanceId} from '../../weapons/geometry/glock-family-silhouettes.ts';
 import {hasIssuedPrimary,setEquipmentChoice} from '../../equipment-loadouts.ts';
-import type {CampaignState,CampaignOperator} from '../../campaign-state.ts';
+import {campaignRecruitCandidates,type CampaignState,type CampaignOperator} from '../../campaign-state.ts';
 import {CampaignKitPreview,type OperatorThumbnailTarget,type EquipmentThumbnailTarget} from '../../equipment-preview.ts';
 import {FIELD_ITEMS,type FieldItemId} from '../../equipment-field-inventory.ts';
 import {itemDefinition} from '../../equipment-catalog.ts';
@@ -46,11 +46,13 @@ export function createCampaignPortraits(){
   const current=()=>token===revision&&root.isConnected&&!root.hidden;
   const groups=new Map<string,{person:CampaignOperator;target:EquipmentThumbnailTarget;hosts:HTMLElement[]}>();
   const people=new Map(c.operators.map(p=>[p.id,p]));
+  const recruitHosts=root.querySelector('[data-campaign-recruit-choice]');
+  const recruits=recruitHosts?campaignRecruitCandidates(c):[];
   const base=c.operators.find(p=>c.squadIds.includes(p.id))??c.operators[0];
-  for(const host of root.querySelectorAll<HTMLElement>('[data-campaign-portrait],[data-campaign-asset]')){
+  for(const host of root.querySelectorAll<HTMLElement>('[data-campaign-portrait],[data-campaign-asset],[data-campaign-recruit-choice]')){
    if(host.closest('[hidden]')||!host.getClientRects().length)continue;
    const asset=host.dataset.campaignAsset;
-   const person=people.get(host.dataset.campaignPortrait??'')??(asset?base:undefined);
+   const person=host.dataset.campaignRecruitChoice!==undefined?recruits[Number(host.dataset.campaignRecruitChoice)]:people.get(host.dataset.campaignPortrait??'')??(asset?base:undefined);
    const unavailable=()=>{if(mountedKeys.has(host)){host.querySelector('img')?.remove();mountedKeys.delete(host);}host.dataset.portraitState='unavailable';};
    if(!person){unavailable();continue;}
    let target:EquipmentThumbnailTarget;
