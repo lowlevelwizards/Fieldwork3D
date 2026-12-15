@@ -407,7 +407,7 @@ function contacts(){
   }
   // Physical firearm identity comes from the same replayed Session data as
   // the 3D evidence marker. Never expose an unseen hostile's former location.
-  const recordedFirearmMemory=replaying&&replayKnowledge.disclosure()?.mode==='squad'&&state.firearmMemory;
+  const recordedFirearmMemory=replaying&&!omni&&state.firearmMemory&&replayKnowledge.disclosure()?.mode==='squad'&&state.firearmMemory;
   const firearmItems=recordedFirearmMemory?[...recordedFirearmMemory.values()]:
     replaying||omni?(state.droppedFirearms??[]):
     projectLiveFirearms(state.droppedFirearms??[],state.firearmMemory,item=>liveVisibility(state,item.p));
@@ -416,10 +416,12 @@ function contacts(){
       replaying?replayKnowledge.disclosure():null,p=>liveVisibility(state,p)))continue;
     const x=item.p.x,y=item.p.y;
     if(item.status==='secured'){
-      rect(x-8,y-5,16,10,'#bca97b');
-      draw.strokeStyle='#26372f';draw.lineWidth=2.3;
-      draw.beginPath();draw.moveTo(x-5,y);
-      draw.lineTo(x-1,y+3);draw.lineTo(x+6,y-3);draw.stroke();
+      // Same low sealed-pouch language as the 3D world evidence package.
+      draw.save();draw.translate(x,y);draw.rotate(item.heading);
+      const w=item.secondaryWeapon?15:28,h=item.secondaryWeapon?10:9;
+      rect(-w/2,-h/2,w,h,'#bca97b');
+      rect(-w/2+1,h/2-2,w-2,1.5,'#695f45');
+      rect(-3,-2,6,3.5,'#26372f');draw.restore();
     }else{
       rect(x-8,y-2,16,4,'#343a35');
       rect(x+2,y,4,7,'#343a35');
