@@ -2,6 +2,9 @@
 import type {CampaignState} from './campaign-state.ts';
 import {operationsForce} from './operations-campaign-profile.ts';
 import {operationsContentTier,type OperationsTier} from './operations-content-foundation.ts';
+import {isGarmentSolidId} from './operator-garment-color-policy.ts';
+import {identityMarking} from './operator-identity-markings.ts';
+import {WARDROBE_ITEMS} from './operator-wardrobe-data.ts';
 import {EQUIPMENT_CATALOG,type EquipmentSlot} from './equipment-catalog.ts';
 export const OPERATIONS_TIER_THRESHOLDS=[0,4,9,17,27,39] as const;
 export const OPERATIONS_TIER_LABELS=['Standard issue','Expanded service','Modernized infantry','Specialized equipment','Advanced equipment','Veteran detachment'] as const;
@@ -14,7 +17,8 @@ export function operationsTier(c:Pick<CampaignState,'history'>):OperationsTier{
 }
 export function operationsAuthorization(c:CampaignState,kind:string,id:string,slot?:EquipmentSlot){
  const force=operationsForce(c);if(!force)return null;
- const tier=kind==='equipment'&&(!EQUIPMENT_CATALOG[id]||slot&&EQUIPMENT_CATALOG[id].slot!==slot)?undefined:operationsContentTier(force,kind,id);
+ const cosmetic=kind==='solid-color'&&isGarmentSolidId(id)||kind==='identity-marking'&&!!identityMarking(id)||kind==='wardrobe-style'&&WARDROBE_ITEMS.some(x=>x.slot==='footwear'&&x.id===id);
+ const tier=cosmetic?1:kind==='equipment'&&(!EQUIPMENT_CATALOG[id]||slot&&EQUIPMENT_CATALOG[id].slot!==slot)?undefined:operationsContentTier(force,kind,id);
  if(tier===undefined)return {allowed:false,required:null,reason:'Outside '+force+' conventional equipment pool'};
  const required=OPERATIONS_TIER_THRESHOLDS[tier-1];
  const allowed=operationsTier(c)>=tier;
