@@ -1410,14 +1410,15 @@ function reset(next=state.variant,siteSeed?:number,
   restartStart?:MissionStartSnapshot,
   training?:{squadSize:1|2|3|4;lighting:TrainingConfig['lighting'];
    lightKit?:TrainingConfig['lightKit']},
-  dispatchCase?:import('./dispatch-case-contract.ts').DispatchCaseV1):void{
+  dispatchCase?:import('./dispatch-case-contract.ts').DispatchCaseV1,
+  assignment?:import('./campaign-assignment-policy.ts').CampaignAssignmentV1):void{
   missionController.transition(state,{
     variant:next,seed:siteSeed,missionOverride,prebuiltSite,
     risk:encounterRisk,deferScene,restartStart,
     forceContext:campaignEnemyContext(appFlow.mode,campaign),
     operationsOpposition:appFlow.mode==='mission'&&operationsForce(campaign)?(operationsForce(campaign)==='western'?'eastern':'western'):undefined,
     campaignPressure:dispatchCase?graphEncounterPressure(appFlow.mode,campaign,siteSeed,!!prebuiltSite):undefined,
-    incidentId:dispatchCase?.incidentId,archetype:dispatchCase?.archetype,hostileLimit:dispatchCase?.hostileLimit,careerBand:dispatchCase?.careerBand,environmentPolicy:dispatchCase?.environmentPolicy,pressure:dispatchCase?.pressure,
+    incidentId:assignment?.incidentId??dispatchCase?.incidentId,archetype:assignment?.archetype??dispatchCase?.archetype,hostileLimit:assignment?.hostileLimit??dispatchCase?.hostileLimit,assignmentEnvironment:assignment?.environment,careerBand:dispatchCase?.careerBand,environmentPolicy:dispatchCase?.environmentPolicy,pressure:dispatchCase?.pressure,
     trainingSquadSize:training?.squadSize,trainingLighting:training?.lighting,
     trainingLightKit:training?.lightKit
   },{
@@ -1592,7 +1593,7 @@ const campaignFlow=createBreachCampaignFlow({
   captureTerminalHandover:session=>{recorder.capture(session,true);},
   randomSeed:randomSiteSeed,
   resetContract:job=>reset(0,job.seed,job.kind,undefined,job.risk,
-    false,undefined,undefined,job.dispatchCase),
+    false,undefined,undefined,job.dispatchCase,job.assignment),
   launchQuickPlay,
   launchTraining:()=>trainingScreen.show(),
   openReplayLibrary:()=>replayLibrary.openFromMenu(),
