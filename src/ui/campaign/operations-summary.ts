@@ -1,3 +1,5 @@
+import {isOperationsCareer} from '../../operations-campaign-profile.ts';
+import {campaignSquadPresent} from '../../campaign-state.ts';
 import {responseIsDeferred,responsePriority,responseIsQueued} from '../../dispatch-response-calendar.ts';
 import {canDeployPersonnel,personnelReadiness,advancePersonnelRecovery,rosterCapacity} from '../../campaign-personnel-readiness.ts';
 /** UXR-02: presentation-only Operations Room projection.
@@ -29,7 +31,8 @@ export function projectOperationsSummary(c:CampaignState):OperationsSummary {
  const recovering=roster.filter(p=>personnelReadiness(p,dispatch)!=='fit'&&p.status!=='lost'&&p.status!=='retired').length;
  const freeReady=c.operators.filter(p=>canDeployPersonnel(p,dispatch)).length;
  const attention:OperationsAttention[]=[];
- if(roster.length<(c.rules?.template==='dispatch'?c.squadIds.length:4))attention.push({
+ if(isOperationsCareer(c)&&!campaignSquadPresent(c))attention.push({id:'squad',label:'ASSIGN READY PERSONNEL · '+ready+' READY',destination:'personnel'});
+ else if(!isOperationsCareer(c)&&roster.length<(c.rules?.template==='dispatch'?c.squadIds.length:4))attention.push({
   id:'squad',label:'SQUAD INCOMPLETE · '+roster.length+'/'+(c.rules?.template==='dispatch'?c.squadIds.length:4),destination:'personnel'});
  if(recovering)attention.push({
   id:'recovery',label:recovering+' DEPLOYING OPERATOR'+
