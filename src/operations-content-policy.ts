@@ -1,0 +1,26 @@
+/** Provisional progression; release F replaces the milestone source, not the equipment matrix. */
+import type {CampaignState} from './campaign-state.ts';
+import {operationsForce} from './operations-campaign-profile.ts';
+import {operationsContentTier,type OperationsTier} from './operations-content-foundation.ts';
+import {EQUIPMENT_CATALOG,type EquipmentSlot} from './equipment-catalog.ts';
+export const OPERATIONS_TIER_THRESHOLDS=[0,4,9,17,27,39] as const;
+export const OPERATIONS_TIER_LABELS=['Standard issue','Expanded service','Modernized infantry','Specialized equipment','Advanced equipment','Veteran detachment'] as const;
+export function operationsSuccessful(c:Pick<CampaignState,'history'>):number{
+ return new Set(c.history.filter(r=>r.outcome==='success').map(r=>r.id)).size;
+}
+export function operationsTier(c:Pick<CampaignState,'history'>):OperationsTier{
+ const n=operationsSuccessful(c);
+ return OPERATIONS_TIER_THRESHOLDS.filter(t=>n>=t).length as OperationsTier;
+}
+export function operationsAuthorization(c:CampaignState,kind:string,id:string,slot?:EquipmentSlot){
+ const force=operationsForce(c);if(!force)return null;
+ const tier=kind==='equipment'&&(!EQUIPMENT_CATALOG[id]||slot&&EQUIPMENT_CATALOG[id].slot!==slot)?undefined:operationsContentTier(force,kind,id);
+ if(tier===undefined)return {allowed:false,required:null,reason:'Outside '+force+' conventional equipment pool'};
+ const required=OPERATIONS_TIER_THRESHOLDS[tier-1];
+ const allowed=operationsTier(c)>=tier;
+ return {allowed,required,reason:allowed?'AUTHORIZED · '+OPERATIONS_TIER_LABELS[tier-1]:'Unlock '+OPERATIONS_TIER_LABELS[tier-1]+' · '+required+' successful operations'};
+}
+export function operationsProgressLabel(c:CampaignState):string{
+ const tier=operationsTier(c);
+ return 'TIER '+tier+' · '+OPERATIONS_TIER_LABELS[tier-1]+' · '+operationsSuccessful(c)+(tier<6?' / '+OPERATIONS_TIER_THRESHOLDS[tier]:'')+' SUCCESSFUL OPERATIONS';
+}
