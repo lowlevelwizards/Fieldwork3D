@@ -12,8 +12,10 @@ const footMark=(t,point,yaw)=>({
  unload:0,swing:0,lift:0,landing:0,recovery:0
 });
 
-/** Frozen pre-E4.B recording loop: independent allocation/reference oracle.
- * Only used by this test, never by the runtime or production replay code.
+/** Independent pre-allocation recording loop, maintained for intentional
+ * gait contract changes: authoritative body heading (Release E) and authored
+ * swing lift/reason (hybrid contact events). Still independent of optimized
+ * storage, closure reuse and append logic; historical archives stay unchanged.
  */
 class BaselineMotionRecorder{
  actors=new Map();
@@ -39,11 +41,7 @@ class BaselineMotionRecorder{
    if(!lastTravel||Math.abs(angular(lastTravel.yaw,track.travelYaw))>.002)
     travelEvents.push({at:time,yaw:track.travelYaw});
    const moving=actor.velocity/72;
-   const offset=track.travelYaw-actor.heading;
-   const side=Math.abs(Math.sin(offset))>.52;
-   const reverse=Math.cos(offset)<-.4;
-   const rootYaw=-(moving>.22&&!side&&!reverse?
-    track.travelYaw:actor.heading);
+   const rootYaw=-actor.heading;
    const actuallyMoving=track.last.t<time?
     distance/Math.max(1e-3,time-track.last.t):0;
    const input={time,position,rootYaw,facingYaw:actor.heading,
@@ -92,7 +90,7 @@ class BaselineMotionRecorder{
      to:{...foot.swingTo},fromYaw:foot.fromYaw,
      toYaw:foot.targetYaw,unload:foot.phaseDuration,
      swing:foot.swingDuration,landing:foot.landingDuration,
-     recovery:foot.recoveryDuration,lift:input.cautious?2.1:3.4});
+     recovery:foot.recoveryDuration,lift:foot.swingLift??(input.cautious?2.1:3.4),reason:foot.reason});
    }
    track.last={...position,t:time};
   }
