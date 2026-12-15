@@ -4,6 +4,15 @@ on:
     paths:
       - 'scripts/verification/c0-locomotion-baseline.mjs'
       - 'src/breach-facing-authority.ts'
+      - 'src/breach-order-lifecycle.ts'
+      - 'src/breach-enemy-decision-controller.ts'
+      - 'src/breach-simulation-actor-phase.ts'
+      - 'src/breach-simulation-motion-phase.ts'
+      - 'src/breach-civilian-movement.ts'
+      - 'src/breach-frame-interpolation.ts'
+      - 'src/breach-runtime-loop.ts'
+      - 'tests/breach-181.test.mjs'
+      - 'scripts/verification/c1-tactical-orientation-browser.mjs'
       - 'src/breach-replay-motion.ts'
       - 'src/breach-replay.ts'
       - 'src/breach-3d.ts'
@@ -42,13 +51,13 @@ jobs:
         run: node --experimental-strip-types scripts/verification/c0-locomotion-baseline.mjs --out artifacts/release-c0/locomotion.json
       - name: C1 geometry and facing isolation contracts
         if: success() || failure()
-        run: node --experimental-strip-types --test tests/release-c1-world-orientation.test.mjs tests/breach-roadmap2-stage12-world-context.test.mjs tests/refactor-e4b-motion-allocation-parity.test.mjs
+        run: node --experimental-strip-types --test tests/release-c1-world-orientation.test.mjs tests/breach-roadmap2-stage12-world-context.test.mjs tests/refactor-e4b-motion-allocation-parity.test.mjs tests/breach-roadmap2-stage1-contracts.test.mjs tests/breach-closeout-stage2-simulation-phases.test.mjs tests/breach-closeout-stage6-integration.test.mjs
       - name: Existing facing, replay and locomotion contracts
         if: success() || failure()
         run: node --experimental-strip-types --test tests/release-d-facing-authority.test.mjs tests/breach-176.test.mjs tests/breach-185.test.mjs tests/breach-186.test.mjs tests/breach-157.test.mjs
       - name: Transport and presentation contracts
         if: success() || failure()
-        run: node --experimental-strip-types --test tests/casualty-transport-ct9.test.mjs tests/casualty-transport-ct10.test.mjs tests/casualty-transport-release-limbs.test.mjs tests/animation-ha12-transport.test.mjs tests/animation-ha17-continuity.test.mjs tests/breach-181.test.mjs
+        run: node --experimental-strip-types --test tests/casualty-transport-ct9.test.mjs tests/casualty-transport-ct10.test.mjs tests/casualty-transport-release-limbs.test.mjs tests/animation-ha12-transport.test.mjs tests/animation-ha17-continuity.test.mjs tests/breach-181.test.mjs tests/breach-173.test.mjs tests/breach-pause-motion.test.mjs
       - name: Existing multi-rig CPU probe
         if: success() || failure()
         run: node --experimental-strip-types scripts/bench-operator-pose-pipeline.mjs --quick --out artifacts/release-c0/pose-cpu.json
@@ -61,4 +70,25 @@ jobs:
         with:
           name: release-c0-evidence
           path: artifacts/release-c0/
+          if-no-files-found: ignore
+
+  browser-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Actual tactical scene orientation and contact clock
+        run: node scripts/verification/c1-tactical-orientation-browser.mjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-c1-tactical-evidence
+          path: artifacts/release-c0/tactical-orientation.json
           if-no-files-found: ignore
