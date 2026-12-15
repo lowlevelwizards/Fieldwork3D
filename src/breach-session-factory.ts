@@ -115,7 +115,7 @@ export function assembleSession(index=0,siteSeed?:number,
       const group=site.encounter?.groups.find(g=>g.id===spec?.groupId);
       const issued=enemyKitForEncounter(spec,site.seed,i,group?.behaviorProfile?
         {kind:group.behaviorProfile,id:group.id}:undefined,
-        {careerAppearance:site.encounter?.careerBand!==undefined});
+        {careerAppearance:site.encounter?.careerBand!==undefined,operationsOpposition:site.encounter?.operationsOpposition});
       a.weapon=issued.weapon;
       a.weaponConfiguration=issued.weaponConfiguration;
       a.equipment=issued.equipment;a.wardrobe=issued.wardrobe;
