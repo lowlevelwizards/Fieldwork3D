@@ -83,6 +83,8 @@ export function advanceDistanceGait(s:DistanceGaitState,input:FootstepInput):
     footIndex===0?-1:1,LEG_HIP_SIDE);
   const request=decideHybridStep(s,input,travelled,turning);
   if(request){
+    input.diagnostic?.({kind:'request',time:input.time,mode:s.mode,index:request.index,
+      reason:request.reason,accumulated:s.accumulated,threshold:request.threshold});
     s.accumulated=Math.max(0,s.accumulated-request.threshold);
     let index=request.index;
     let foot=s.feet[index];
@@ -113,6 +115,9 @@ export function advanceDistanceGait(s:DistanceGaitState,input:FootstepInput):
     if(s.mode==='strafe-left'||s.mode==='strafe-right')
       s.shuffleNext=s.shuffleNext==='lead'?'follow':'lead';
     }
+    input.diagnostic?.({kind:'result',time:input.time,mode,index,reason:request.reason,
+      valid:landing.valid,starvations:s.starvations,steps:s.stepsTaken,
+      phases:s.feet.map(f=>f.phase),pelvisYaw:s.pelvisYaw,motorYaw:input.rootYaw});
   }
   const result=s.feet.map((f,i)=>{
     const hip=centerHip(i,input.position);
