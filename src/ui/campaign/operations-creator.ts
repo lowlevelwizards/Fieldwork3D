@@ -44,11 +44,11 @@ export function chooseOperationsForce(seed:number,replacing:boolean):Promise<Ope
   function finish(value:OperationsDraft|null){portraits.cancel();backdrop.remove();prior?.focus({preventScroll:true});resolve(value);}
   cancel.addEventListener('click',()=>finish(null));start.addEventListener('click',()=>{
    const trimmed=name.value.trim(),n=Number(seedInput.value);
-   if(!trimmed||trimmed.length>40||!Number.isInteger(n)||n<1||n>0xffffffff){error.textContent='Enter a detachment name and seed between 1 and 4294967295.';return;}
+   if(!trimmed||trimmed.length>40||/[\x00-\x1f\x7f]/.test(trimmed)||!Number.isInteger(n)||n<1||n>0xffffffff){error.textContent='Enter a detachment name and seed between 1 and 4294967295.';return;}
    finish({force,name:trimmed,seed:n});
   });
   backdrop.addEventListener('click',e=>{if(e.target===backdrop)finish(null);});
-  backdrop.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();finish(null);}if(e.key==='Tab'){const focus=[...selectButtons,name,seedInput,cancel,start];const i=focus.indexOf(document.activeElement as HTMLButtonElement);e.preventDefault();focus[(i+(e.shiftKey?focus.length-1:1))%focus.length].focus();}});
+  backdrop.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();finish(null);}if(e.key==='Tab'){const focus=[...selectButtons,name,seedInput,cancel,start];const i=focus.indexOf(document.activeElement as HTMLButtonElement);e.preventDefault();focus[i<0?(e.shiftKey?focus.length-1:0):(i+(e.shiftKey?focus.length-1:1))%focus.length].focus();}});
   const label=(title:string,input:HTMLInputElement)=>{const el=document.createElement('label');el.className='fw-text-prompt-label';el.textContent=title;el.append(input);return el;};
   seedInput.addEventListener('change',update);
   actions.append(cancel,start);dialog.append(heading,description,choices,preview,roster,label('DETACHMENT NAME',name),label('SEED',seedInput),message,error,actions);backdrop.append(dialog);
