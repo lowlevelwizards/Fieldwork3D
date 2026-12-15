@@ -4,6 +4,7 @@ import {nvgOperational} from './equipment-night-vision.ts';
 import {personnelPassPose} from './breach-personnel-yield.ts';
 import {presentCivilian} from './rendering/breach-3d-disclosure-presenter.ts';
 import {projectLiveFirearms} from './breach-firearm-observation-memory.ts';
+import {isGroundBlood,projectGroundBlood} from './breach-blood-observation-memory.ts';
 import {syncWindowCoveringVisual,windowCoveringVisualForParent} from './rendering/window-covering-visual.ts';
 import {coveringMotion,isCoveringAction} from './breach-window-covering-interaction.ts';
 import {normalizeWindowCovering} from './breach-window-coverings.ts';
@@ -3746,8 +3747,11 @@ export class TacticalScene3D{
     // Opaque bodies already write depth. Do not hide an entire blood
     // footprint just because its owner stands or lies over its center.
     let markCount=0,markDirty=0;
-    for(let markIndex=0;markIndex<s.impactMarks.length;markIndex++){
-      const mark=s.impactMarks[markIndex];
+    const useBloodMemory=!personalDisclosure&&!omniscient&&(!replay||replayDisclosurePolicy?.mode==='squad'&&s.bloodMemory!==undefined);
+    const impactMarks=useBloodMemory?projectGroundBlood(s.impactMarks,s.bloodMemory,
+      replay?undefined:mark=>this.presentationSight.query(s,'impact',mark.id,mark.p)):s.impactMarks;
+    for(let markIndex=0;markIndex<impactMarks.length;markIndex++){
+      const mark=impactMarks[markIndex];
       if(replayDisclosurePolicy?.mode==='operator'&&(!isGroundImpactMark(mark)||
         !recordedEffectAllows(s,replayDisclosurePolicy.observerId,groundEffectRow(mark))))continue;
       let attached:SurfaceMarkPose|null=null;
@@ -3803,7 +3807,7 @@ export class TacticalScene3D{
         if(!attached)continue;
       }else if(!isGroundImpactMark(mark))continue;
       const markPoint=attached?{x:attached.x,y:attached.z}:mark.p;
-      if(!personalDisclosure&&!omniscient&&!this.presentationSight.query(
+      if(!personalDisclosure&&!omniscient&&!(useBloodMemory&&isGroundBlood(mark))&&!this.presentationSight.query(
         s,'impact',mark.id,markPoint))continue;
       // Blood remains floor-aligned; environmental marks follow their surface.
       // Transparent architecture may not write depth, so a blood stain
