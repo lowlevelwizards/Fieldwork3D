@@ -5,6 +5,8 @@ import {extractionCorners} from './breach-extraction-zone.ts';
  */
 import {doorCenter,type Pt} from './breach-core.ts';
 
+import {liveContactPresentation} from './breach-contact-presentation-memory.ts';
+import {presentActor} from './rendering/breach-3d-disclosure-presenter.ts';
 import {type Session,type TeamActor,team,enemies,isSeen,lastKnown,
  plannedWindowRoute,plannedFlashTrajectory} from './breach-game.ts';
 import type {TacticalScene3D} from './breach-3d.ts';
@@ -378,9 +380,9 @@ export function createBreach2DProjectedOverlays(config:{
   // Unknown enemies stay unrendered; only grounded last-known reports show.
   for(const hostile of enemies(state)){
     if(replaying&&(!replayContactMarkers||replayKnowledge.observerId))continue;
-    if(isSeen(state,hostile)||hostile.health<=0)continue;
-    const memory=lastKnown(state,hostile.id);
-    if(!memory||state.seconds-memory.at>25)continue;
+    if(replaying?isSeen(state,hostile)||hostile.health<=0:presentActor(state,hostile,false,null))continue;
+    const memory=replaying?lastKnown(state,hostile.id):liveContactPresentation(state,hostile.id);
+    if(!memory||replaying&&state.seconds-memory.at>25)continue;
     const where=worldToScreen(memory.p,12);
     draw.font='700 17px "Saira Condensed",sans-serif';draw.textAlign='center';
     draw.fillStyle='#e6bb9d';
