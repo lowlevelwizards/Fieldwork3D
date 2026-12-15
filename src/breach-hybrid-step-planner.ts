@@ -30,15 +30,15 @@ export function hybridStepThreshold(input:FootstepInput){
 export function decideHybridStep(
  s:HybridPlanningState,input:FootstepInput,travelled:number,
  turnDelta:number):HybridStepRequest|null{
- if(input.down)return null;
+ if(input.down){input.diagnostic?.({kind:'decision',time:input.time,mode:s.mode,status:'down'});return null;}
  const busy=s.feet.some(f=>f.phase==='swinging'||f.phase==='unloading');
- if(busy)return null; // never cancel a foot midair
+ if(busy){input.diagnostic?.({kind:'decision',time:input.time,mode:s.mode,status:'busy'});return null;} // never cancel a foot midair
  const threshold=hybridStepThreshold(input);
  const moving=travelled>.015;
  const pivot=!moving&&turnDelta>.012;
  const ready=input.time-s.lastStepAt>=
     (input.gait==='run'?.125:input.gait==='pie'?.22:input.gait==='squeeze'?.20:.18);
- if(!ready)return null;
+ if(!ready){input.diagnostic?.({kind:'decision',time:input.time,mode:s.mode,status:'cadence'});return null;}
  const side=s.mode==='strafe-left'||s.mode==='strafe-right';
  let next=(side?(s.shuffleNext==='lead'?
    s.shuffleLead:1-s.shuffleLead):1-s.lastStepFoot) as 0|1;
@@ -48,7 +48,7 @@ export function decideHybridStep(
  const needsYaw=!moving&&Math.max(...yawErrors)>BOOT_REPLANT_ERROR;
  if(needsYaw&&(yawErrors[next]<=BOOT_REPLANT_ERROR||yawErrors[1-next]>yawErrors[next]+.24))next=(1-next) as 0|1;
  if(s.feet[next].phase!=='planted'&&s.feet[next].phase!=='recovering'&&
-    s.feet[next].phase!=='landing')return null;
+    s.feet[next].phase!=='landing'){input.diagnostic?.({kind:'decision',time:input.time,mode:s.mode,status:'phase'});return null;}
  const reaches=s.feet.map(f=>dist(f.plantedAt,input.position));
  const urgent=Math.max(...reaches)>horizontalLegReach()-2.1;
  const offset=supportZone(s.feet,input.position).offset;
@@ -56,7 +56,7 @@ export function decideHybridStep(
  const needsSettle=!moving&&(reaches[next]>6.8||
    (offset>3.8&&input.time-s.lastStepAt>.55));
  const residualYaw=needsYaw;
- if(!moving&&!pivot&&!needsSettle&&!residualYaw)return null;
+ if(!moving&&!pivot&&!needsSettle&&!residualYaw){input.diagnostic?.({kind:'decision',time:input.time,mode:s.mode,status:'rest'});return null;}
  // Only one step can launch per fixed tick. The accumulator retains a
  // bounded distance debt when a high-speed motor outruns the feet.
  // From a fresh running stance, the trailing boot must begin its first
@@ -73,6 +73,7 @@ export function decideHybridStep(
     s.accumulated>threshold))
    return {index:next,reason:'turn',threshold};
  if(needsSettle)return {index:next,reason:'settle',threshold};
+ input.diagnostic?.({kind:'decision',time:input.time,mode:s.mode,status:'threshold'});
  return null;
 }
 export function balancedLanding(
