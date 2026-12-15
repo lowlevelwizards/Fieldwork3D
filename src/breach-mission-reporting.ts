@@ -169,6 +169,7 @@ export function debrief(s:Session){
   const conductTiming={restrainedSuspectImpacts:restrainedImpacts.size,careEpisodes:careEpisodes.size,promptCareEpisodes:[...careEpisodes.values()].filter(t=>t<=30).length};
   const assessment=assessOperation({
     assessmentVersion:2,
+    ...(s.site?.encounter?.operationsOpposition?{performanceProfile:'detachment' as const}:{}),
     restrainedSuspectImpacts:conductTiming.restrainedSuspectImpacts,
     careEpisodes:conductTiming.careEpisodes,promptCareEpisodes:conductTiming.promptCareEpisodes,
     woundedOperators:own.filter(a=>a.health>0&&a.injuryStage>0&&a.medical.wounds.length>0).length,
