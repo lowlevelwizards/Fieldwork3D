@@ -167,6 +167,7 @@ export type ReplayFrame={
   droppedFirearms?:DroppedFirearm[];
   /** Recorded squad observations; absence means legacy, not live truth. */
   observedFirearms?:DroppedFirearm[];
+  observedBlood?:ImpactMark[];
   observedContacts?:ReplayFrame['known'];
   flashBursts:FlashBurst[];flashRemaining:number;
   atmosphere?:Session['atmosphere'];
@@ -405,6 +406,8 @@ export function snapshot(s:Session,seenGround?:string[],
           structuredClone(w.secondaryEquipment):undefined}))),
     ...(s.firearmMemory?{observedFirearms:reuseFrozenReplayValue([...s.firearmMemory.values()],priorEffects?.observedFirearms,
       ()=>[...s.firearmMemory!.values()].map(item=>structuredClone(item)))}:{}),
+    ...(s.bloodMemory?{observedBlood:reuseFrozenReplayValue([...s.bloodMemory.values()],priorEffects?.observedBlood,
+      ()=>[...s.bloodMemory!.values()].map(mark=>structuredClone(mark)))}:{}),
     ...(s.contactMemory?{observedContacts:reuseFrozenReplayValue([...s.contactMemory],priorEffects?.observedContacts,
       ()=>[...s.contactMemory!].map(([id,m])=>[id,{...m,p:position(m.p)}]))}:{}),
     impactMarks:reuseFrozenReplayValue(s.impactMarks,priorEffects?.impactMarks,
@@ -798,6 +801,7 @@ export function applyReplayFrame(s:Session,f:ReplayFrame):void{
     secondaryEquipment:w.secondaryEquipment?
       structuredClone(w.secondaryEquipment):undefined}));
   s.firearmMemory=f.observedFirearms?new Map(f.observedFirearms.map(item=>[item.id,structuredClone(item)])):undefined;
+  s.bloodMemory=f.observedBlood?new Map(f.observedBlood.map(mark=>[mark.id,structuredClone(mark)])):undefined;
   s.contactMemory=f.observedContacts?new Map(f.observedContacts.map(([id,m])=>[id,{...m,p:position(m.p)}])):undefined;
   s.doors=f.doors.map(d=>({...d,a:position(d.a),b:position(d.b)}));
   s.objectRevision=f.objectRevision??0;
