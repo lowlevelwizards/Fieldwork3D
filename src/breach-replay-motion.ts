@@ -8,7 +8,7 @@ import type {SessionWorldGeometry} from './breach-world-context.ts';
 import {footAnchorReachable} from './breach-navigation.ts';
 import {sampleContactPhase} from './breach-hybrid-contact.ts';
 import {headingToRigYaw} from './breach-foot-yaw.ts';
-import type {FootTarget,FootstepInput,StepReason} from './breach-footsteps.ts';
+import {classifyContactAnchor,type FootTarget,type FootstepInput,type StepReason,type ContactValidity} from './breach-footsteps.ts';
 import {indexMovementImpulses,sampleMovementImpulses,sampleMomentumChoreography,
  type MotionEvent,type MomentumEnvelope,type MomentumChoreography} from './breach-motion-transitions.ts';
 import {createLiveGait,advanceLiveGait,type LiveGaitState}
@@ -291,6 +291,22 @@ export class ReplayMotionRecorder{
       if(!events.length||Math.abs(events[events.length-1].fraction-fraction)>1e-5)
         events.push({at:time,fraction});
     }
+  }
+  /** Read-only QA/provenance query. IDs are derived from existing event
+   * ordinals, so seeking never allocates persistent identity or changes V1.
+   * A swing retains its previous support identity until actual touchdown.
+   * Coarse reach is evaluated against caller's same-time motor sample. */
+  contactEvidence(id:string,time:number,position:{x:number;y:number}):
+   {foot:0|1;eventIndex:number;supportIndex:number|null;eventAt:number;target:FootTarget;validity:ContactValidity}[]|undefined{
+   const track=this.actors.get(id);
+   if(!track||!track.events[0].length||!track.events[1].length)return undefined;
+   return ([0,1] as const).map(foot=>{
+    const events=track.events[foot],eventIndex=this.seekIndex(events,time),event=events[eventIndex];
+    const target=sampleFootEvents(events,time,eventIndex);
+    return {foot,eventIndex,eventAt:event.at,
+      supportIndex:target.contact?(target.phase==='unloading'?Math.max(0,eventIndex-1):eventIndex):null,
+      target,validity:classifyContactAnchor(position,target)};
+   });
   }
   /** Contact events are authored once by the fixed-step foot planner.
    * Pure interval query: paused frames and replay seeks cannot emit duplicates.
