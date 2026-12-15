@@ -78,7 +78,7 @@ test('D4: prior conventional saves grandfather earned access without historical 
  const migrated=readCampaign(JSON.stringify(old));assert.ok(migrated);
  assert.equal(migrated.command.tier,4);assert.equal(migrated.command.confidence,50);assert.equal(migrated.funds,old.funds);
  assert.equal(migrated.command.merit,119);assert.deepEqual(migrated.history,old.history);
- let c=resolve(migrated,93);
+ let c=resolve(standDownCampaignDay(migrated),93);
  assert.ok(readCampaign(JSON.stringify(c)));
  const corrupted=structuredClone(c);corrupted.history.at(-1).commandReceipt.net+=1;
  assert.equal(readCampaign(JSON.stringify(corrupted)),null);
