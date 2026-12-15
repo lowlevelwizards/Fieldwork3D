@@ -7,6 +7,7 @@ import type {Door} from './breach-core.ts';
 import type {SessionWorldGeometry} from './breach-world-context.ts';
 import {footAnchorReachable} from './breach-navigation.ts';
 import {footArticulation} from './breach-foot-articulation.ts';
+import {headingToRigYaw} from './breach-foot-yaw.ts';
 import type {FootTarget,FootstepInput,StepReason} from './breach-footsteps.ts';
 import {indexMovementImpulses,sampleMovementImpulses,sampleMomentumChoreography,
  type MotionEvent,type MomentumEnvelope,type MomentumChoreography} from './breach-motion-transitions.ts';
@@ -234,11 +235,12 @@ export class ReplayMotionRecorder{
       const moving=actor.velocity/72;
       // Use the authoritative body heading for boot and pelvis targets;
       // travel direction is already provided independently to the planner.
-      const rootYaw=-actor.heading;
+      const rootYaw=headingToRigYaw(actor.heading);
       const actuallyMoving=track.last.t<time?
         distance/Math.max(1e-3,time-track.last.t):0;
       const input:FootstepInput={time,position,rootYaw,
         facingYaw:actor.heading,
+        turnSide:actor.pivotEpisode?.side===1?-1:actor.pivotEpisode?.side===-1?1:undefined,
         travelYaw:track.travelYaw,speed:Math.min(actor.velocity,actuallyMoving),
         turning:actor.turning,posture:actor.posture,
         injury:actor.injuryStage,down:actor.health<=0,
