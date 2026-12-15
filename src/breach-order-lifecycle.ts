@@ -6,7 +6,7 @@ import type {Session,TeamActor} from './breach-game.ts';
 import {snapshotDoorInterruption,interruptedDoorApproachSide}
  from './breach-door-interruption.ts';
 import type {PlanNode} from './breach-plan.ts';
-import {copyPoint,angleDifference,targetAngle,interruptsWatch,clearsWatch} from './breach-plan.ts';
+import {copyPoint,targetAngle,interruptsWatch,clearsWatch} from './breach-plan.ts';
 import {bodyClear} from './breach-navigation.ts';
 import {pathFor} from './breach-plan-authoring.ts';
 import type {Door,Pt} from './breach-core.ts';
