@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newOperationsCampaign,readCampaign,acceptContract,resolveOperation,standDownCampaignDay} from '../src/campaign-state.ts';
+import {newOperationsCampaign,readCampaign,acceptContract,resolveOperation,standDownCampaignDay,declineOperationalContinuation} from '../src/campaign-state.ts';
 import {assignmentBand,assignAuthoredCampaignContract,assignmentGeneration,validCampaignAssignment} from '../src/campaign-assignment-policy.ts';
 import {assignmentHash} from '../src/campaign-assignment-selection.ts';
 import {operationsTier} from '../src/operations-content-policy.ts';
@@ -107,4 +107,15 @@ test('F6: 96 mixed settlements per force retain whole bounded chains, optional c
   assert.ok(chains>5&&independent>5);
   assert.ok(readCampaign(JSON.stringify(c)));
  }
+});
+
+test('F4: explicit decline is optional and cannot change command, funds, stock or calendar',()=>{
+ const c=fixture(),{next,child}=settle(c,c.contracts[0],true,{recoveredEvidence:[evidence]});
+ const declined=declineOperationalContinuation(next,child.id);
+ assert.equal(declined.day,next.day);assert.equal(declined.funds,next.funds);
+ assert.deepEqual(declined.command,next.command);assert.deepEqual(declined.supplies,next.supplies);
+ assert.deepEqual(declined.regionalPressure,next.regionalPressure);
+ assert.equal(declined.contracts.find(k=>k.id===child.id).continuityDeclined,true);
+ assert.equal(declineOperationalContinuation(declined,child.id),declined);
+ assert.ok(safe(declined));assert.ok(readCampaign(JSON.stringify(declined)));
 });
