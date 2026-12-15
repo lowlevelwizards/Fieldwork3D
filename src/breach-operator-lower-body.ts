@@ -9,7 +9,7 @@ import type {BodyPose} from './breach-body-choreography.ts';
 import type {OperatorRig} from './breach-operator-rig.ts';
 import type {OperatorPose} from './breach-operator-animation-contract.ts';
 import type {OperatorPoseScratch} from './breach-operator-pose-scratch.ts';
-import {advanceFootsteps,validatedReplayFeet,type FootstepInput,type FootTarget}
+import {advanceFootsteps,validatedReplayFeet,safePlantPoint,type FootstepInput,type FootTarget}
  from './breach-footsteps.ts';
 import {kickMotion} from './breach-door-actions.ts';
 import {solveTwoBone,LEG_LIMITS,alignSegmentComponents} from './breach-ik.ts';
@@ -30,11 +30,18 @@ export function sampleOperatorFootContacts(
   // Recorded targets never advance the rig-local historical/Lab scheduler.
   // The temporary visual safety adapter is explicitly observable and never
   // modifies the source film. C3 will replace the invalid-contact cause.
-  p.observeContactSource?.(p.replayFeet?'timeline':p.expectsContactTimeline?'missing-timeline':'standalone');
+  p.observeContactSource?.(p.replayFeet?'timeline':p.contactTimeline?'missing-timeline':'standalone');
   if(p.replayFeet)return p.observeContactRecovery?
     validatedReplayFeet(gaitInput,p.replayFeet,p.observeContactRecovery):
     validatedReplayFeet(gaitInput,p.replayFeet);
-  // No recorded film: retain standalone/legacy pose compatibility.
+  // A missing live film is an explicit display-only initialization. It
+  // cannot launch a step or emit a touchdown. No additional state/clock is
+  // introduced; the next recorded sample supersedes this static stance.
+  if(p.contactTimeline==='live')return [0,1].map(i=>({
+    position:safePlantPoint(gaitInput,i),height:0,worldYaw:gaitInput.rootYaw,
+    phase:'planted',contact:true,progress:0,pitch:0
+  })) as [FootTarget,FootTarget];
+  // Historical films without contacts and standalone/Lab pose compatibility.
   return advanceFootsteps(r.footsteps,gaitInput);
 }
 
