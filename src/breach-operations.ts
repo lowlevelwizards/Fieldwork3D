@@ -52,7 +52,7 @@ export const BRIEFS:Record<OperationKind,OperationBrief>={
 };
 export const operationBrief=(kind:OperationKind)=>BRIEFS[kind];
 export type OperationAssessment={
-  assessmentVersion?:2; woundedOperators?:number; civilianTotal?:number; civilianProtected?:number;
+  assessmentVersion?:2; performanceProfile?:'detachment'; woundedOperators?:number; civilianTotal?:number; civilianProtected?:number;
   surrenderedTotal?:number; unsecuredSurrenders?:number; evidenceAvailable?:number; weaponsAvailable?:number;
   restrainedSuspectImpacts?:number; careEpisodes?:number; promptCareEpisodes?:number;
   outcome:'success'|'failure';kind:OperationKind;elapsed:number;
@@ -192,6 +192,18 @@ function assessOperationV2(d:OperationAssessment,explain:boolean){
  const exceptional=(d.recoveredIntel??0)>0||(d.surrenderedTotal??0)>=2&&unsecured===0||
   (d.evacuatedCasualties??0)>0||(d.promptCareEpisodes??0)>0&&d.promptCareEpisodes===d.careEpisodes;
  if(!exceptional)ceiling=Math.min(ceiling,96);
+ // Detachment policy uses the same assessment/grade engine. Routine clean
+ // operations may earn A without optional opportunities; S requires distinct
+ // verified accomplishments and a safe return, never manufactured injuries.
+ if(d.performanceProfile==='detachment'&&d.outcome==='success'){
+  const evidence=(d.recoveredIntel??0)>0;
+  const custody=(d.surrenderedTotal??0)>=2&&unsecured===0||d.kind==='capture'&&d.targetSurrendered===true&&clinical!=='critical'&&clinical!=='deceased';
+  const civilianRecovery=(d.civilianTotal??0)>0&&(d.civilianProtected??0)===(d.civilianTotal??0)&&harm===0;
+  const achievements=Number(evidence)+Number(custody)+Number(civilianRecovery);
+  const exceptionalSafety=d.casualties===0&&(d.woundedOperators??0)===0&&harm===0&&unsecured===0&&unresolved===0;
+  ceiling=Math.min(ceiling,achievements>=2&&exceptionalSafety?100:achievements>=1?96:93);
+  if(d.casualties>0)ceiling=Math.min(ceiling,d.casualties>=size/2?79:89);
+ }
  if((d.civilianPlayerDown??0)>0||(d.restrainedSuspectImpacts??0)>0)ceiling=Math.min(ceiling,54);
  if(unresolved>0||clinical==='critical')ceiling=Math.min(ceiling,89);
  if(clinical==='deceased')ceiling=Math.min(ceiling,54);
