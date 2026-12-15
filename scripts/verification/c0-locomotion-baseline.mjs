@@ -14,6 +14,7 @@ import {sessionWorldGeometry} from '../../src/breach-world-context.ts';
 import {footAnchorReachable} from '../../src/breach-navigation.ts';
 import {newSession,team,planMove,planWatch,planWait,stepSession,toggling} from '../../src/breach-game.ts';
 import {MissionRecorder} from '../../src/breach-replay.ts';
+import {observeFacingTicks} from '../../src/breach-facing-authority.ts';
 import {createOperatorRig,poseOperator} from '../../src/breach-operator-rig.ts';
 import {captureAnimationQuality} from '../../src/breach-animation-quality.ts';
 import {gaitFootDiagnostic} from '../../src/breach-gait-geometry.ts';
@@ -211,7 +212,8 @@ for(const scenario of cases){
   const a=team(s)[0];a.heading=0;a.weaponYaw=0;
   scenario.setup(s,a);assert.ok(planWait(s,a.id,scenario.settle??2));
   const recorder=new MissionRecorder(),rig=createOperatorRig(a.id,'blue',true);
-  const frames=[],outcomes=[],diagnostics=[];
+  const frames=[],outcomes=[],diagnostics=[],facing=[];
+  observeFacingTicks(a,frame=>facing.push({t:s.seconds,...frame}));
   // Read-only control: compare the existing global clearance decision with
   // the authoritative session geometry for the same candidate. Does not
   // change the existing planner result or rerun any gait step.
@@ -222,8 +224,9 @@ for(const scenario of cases){
   let globalRejectSessionAccept=0,globalAcceptSessionReject=0;
   recorder.motion.setGaitDiagnosticObserver(a.id,event=>{
    if(event.kind==='candidate'){
-    const globalAllowed=event.veto!=='geometry';
+    const globalAllowed=footAnchorReachable(a.p,event.position,s.doors);
     const sessionAllowed=footAnchorReachable(a.p,event.position,s.doors,world);
+    assert.equal(event.veto!=='geometry',sessionAllowed,'recorder uses session clearance');
     if(!globalAllowed&&sessionAllowed)globalRejectSessionAccept++;
     if(globalAllowed&&!sessionAllowed)globalAcceptSessionReject++;
     diagnostics.push({...event,sessionAllowed});
@@ -254,8 +257,8 @@ for(const scenario of cases){
    const archive=recorder.motion.toArchive();
    const track=archive.actors.find(track=>track.id===a.id);
    return {name:scenario.name,summary:{...summarize(frames,diagnostics),globalRejectSessionAccept,globalAcceptSessionReject,geometryContext},
-    outcomeHash:hash(outcomes),contactHash:hash(track),frames,diagnostics};
-  }finally{rig.dispose();}
+    outcomeHash:hash(outcomes),contactHash:hash(track),frames,diagnostics,facing};
+  }finally{observeFacingTicks(a);rig.dispose();}
  });
  reports.push(result);
 }
@@ -294,6 +297,14 @@ if(outArg>=0){const file=process.argv[outArg+1];assert.ok(file);mkdirSync(dirnam
 console.log(JSON.stringify(reports.map(({name,summary,outcomeHash,contactHash})=>({name,summary,outcomeHash,contactHash})),null,2));
 
 console.log('Frozen baseline parity',JSON.stringify(parity));
-if(parity.some(p=>!p.outcomes||!p.contacts))process.exitCode=1;
+// C1 deliberately corrects wrong-world contact hashes; never rebaseline outcomes.
+if(parity.some(p=>!p.outcomes))process.exitCode=1;
 
 console.log('World-context controls',JSON.stringify(worldControls));
+if(worldControls.some(p=>!p.sameOutcomes||!p.sameContacts))process.exitCode=1;
+const alignedBaseline=[['corner-reversal-aligned-world','286b9cf20a38e69387963c4cf166b41241bf9ea57d3e18b5495c9d624171af36'],['corner-mirrored-aligned-world','14a9af008386dcecddea570e288452c294d0db6cdc378770dcf2a56082f06d1f'],['hinged-threshold-aligned-world','ef62bf61631039ad6a9c3bd0ebe0278e0d2163b2c72f06ac470b9a0d082c6bc7']];
+const alignedParity=alignedBaseline.map(([name,hash])=>({name,contacts:reports.find(r=>r.name===name)?.contactHash===hash}));
+console.log('C0 aligned contact parity',JSON.stringify(alignedParity));
+if(alignedParity.some(p=>!p.contacts))process.exitCode=1;
+console.log('Facing evidence',JSON.stringify(reports.map(({name,facing})=>({name,ticks:facing.length,commits:facing.reduce((s,f)=>s+f.commits,0),multipleCommits:facing.filter(f=>f.commits>1).length,maxActualRate:Math.max(0,...facing.map(f=>Math.abs(f.angularRate)))}))));
+if(reports.some(r=>r.facing.some(f=>f.commits>1)))process.exitCode=1;
