@@ -217,8 +217,10 @@ export function createMedicalOrderHandler(port:OrderExecutionPort){
       if(stabilizeWound(patient.medical,wound.id)){
         spendMedicalSupply(a.medicalSupplies,supply);refreshCarriedBurden(a);
         const name=armed?.name??(civil?.rescueTarget?'RESCUE PERSON':'CIVILIAN');
+        const next=mostUrgentWound(patient.medical);
         const message=bleedingRate(patient.medical)>0?
-          name+' — WOUND TREATED · STILL BLEEDING':name+' — BLEEDING CONTROLLED';
+          name+(next&&treatmentSupplyForWound(next,a.medicalSupplies)?' — BLEEDING REDUCED · CONTINUING CARE':' — BLEEDING REMAINS · SUPPLY NEEDED'):
+          name+' — BLEEDING CONTROLLED'+(patient.health<=0?' · EVACUATION NEEDED':'');
         battleEvent(s,'interaction',a,patient.p,a.name+' TREATED '+message,{action:'medical-treatment',targetId:patient.id,contributorId:a.id,careTiming:{woundId:wound.id,elapsed:Math.max(0,s.seconds-wound.createdAt)},equipmentReceipt:{id:supply,kind:'spent'}});
         notify(s,message);
       }
