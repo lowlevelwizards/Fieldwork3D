@@ -50,7 +50,9 @@ import {dispatchForceHistory} from './dispatch-force-review.ts';
 import {deployedDispatchIncident,validatedDispatchIncident,
  type DispatchIncidentContext} from './dispatch-incident-context.ts';
 import {validateCampaignDraft,type CampaignCreationDraft} from './campaign-creation.ts';
-import type {CampaignSlot} from './campaign-save-slots.ts';
+import {campaignMatchesSlot,type CampaignSlot} from './campaign-save-slots.ts';
+import {newOperationsCampaign} from './campaign-state.ts';
+import {isOperationsCareer} from './operations-campaign-profile.ts';
 import {confirmFieldworkAction,showFieldworkNotice} from './ui/fieldwork-controls.ts';
 import {showFieldworkActionFeedback} from './ui/fieldwork-action-toast.ts';
 import {mountCampaignPreGoPrep} from './ui/campaign-pre-go-prep.ts';
@@ -334,7 +336,8 @@ function campaignMenu(){
   !!config.getCampaignInSlot('dispatch'),'main',{
    legacy:config.getCampaignInSlot('legacy'),
    sandbox:config.getCampaignInSlot('sandbox'),
-   dispatch:config.getCampaignInSlot('dispatch')
+   dispatch:config.getCampaignInSlot('dispatch'),
+   operations:config.getCampaignInSlot('operations')
   });
 }
 function resumeSlot(slot:CampaignSlot){
@@ -422,6 +425,15 @@ const campaignScreen=new CampaignScreen({
  continueCampaign:()=>resumeSlot('legacy'),
  newSandbox:()=>campaignScreen.creator(),
  continueSandbox:()=>resumeSlot('sandbox'),
+ newOperations:async()=>{
+  if(!await confirmFieldworkAction({title:'Start Operations?',message:'Lead Atlas Detachment: four service-equipped operators, limited reserves and military assignments. '+(config.getCampaignInSlot('operations')?'This replaces only your existing Operations save. Export it first if you want to keep it.':'Other campaign saves will not change.'),confirmLabel:'START OPERATIONS',danger:!!config.getCampaignInSlot('operations')}))return;
+  let next:CampaignState;
+  try{next=newOperationsCampaign(config.randomSeed());}catch(error){console.error('[Operations] Starter issue failed',error);void showFieldworkNotice('Operations unavailable','The starting equipment could not be issued. Existing saves were preserved.');return;}
+  if(!config.replaceCampaignSlot(next,'operations')){void showFieldworkNotice('Save unavailable','Operations could not be saved. Existing saves were preserved.');return;}
+  showCampaignHome();
+ },
+ continueOperations:()=>resumeSlot('operations'),
+ exportOperations:()=>{const c=config.getCampaignInSlot('operations');if(c)saveFile(c);},
  newDispatch:()=>campaignScreen.dispatchCreator(),
  createDispatch:async(draft:DispatchCampaignDraft)=>{
   try{createDispatchSetup(draft);}catch{
@@ -515,6 +527,10 @@ const campaignScreen=new CampaignScreen({
   'Carried field equipment replenished from HQ'),
  standDown:async()=>{
   const campaign=model.campaign;if(!campaign||campaign.activeContractId)return;
+  if(isOperationsCareer(campaign)){
+   if(await confirmFieldworkAction({title:'Advance one campaign day?',message:'Personnel recover, expiring assignments are lost and the assignment board is refreshed. No operation is completed or rewarded.',confirmLabel:'ADVANCE ONE DAY'})&&model.campaign===campaign)applyVisibleCampaignAction(standDownCampaignDay,'One day elapsed · recovery and assignments updated');
+   return;
+  }
   const calendar=calendarProjection(campaign);
   const penalty=calendar.expiring.reduce((n,k)=>n+(responseTiming(k)==='immediate'?4:responseTiming(k)==='urgent'?2:0),0);
   if(!await confirmFieldworkAction({title:'Advance one duty day?',message:'Recovery advances and scheduled responses become available. '+(calendar.expiring.length?calendar.expiring.length+' assignment(s) will expire. ':'')+(penalty?'Up to '+penalty+' department standing lost. ':'')+'No operation is completed or rewarded.',confirmLabel:'ADVANCE ONE DAY'}))return;
@@ -617,10 +633,9 @@ const campaignScreen=new CampaignScreen({
   if(config.getMode()!=='menu'&&config.getMode()!=='home')return;
   const next=importCampaign(raw);
   if(!next){void showFieldworkNotice('Invalid import','This is not a valid Fieldwork campaign save.');return;}
-  if(slot==='dispatch'&&next.rules?.template!=='dispatch'||
-    slot!=='dispatch'&&next.rules?.template==='dispatch'){
+  if(!campaignMatchesSlot(next,slot)){
    void showFieldworkNotice('Save belongs to another mode',
-    'Import this save into the matching Dispatch or original campaign slot.');return;
+    'Import this save into its matching campaign slot.');return;
   }
   if(config.getCampaignInSlot(slot)&&!window.confirm(
    'Replace the '+slot+' campaign save with this import? Export the current save first if needed.'))return;
