@@ -189,6 +189,11 @@ export class ReplayMotionRecorder{
     cursor.index=lo;
     return lo;
   }
+  /** Attach a single actor-scoped QA sink. No archive or playback state. */
+  private gaitDiagnostic?:{actorId:string;sink:import('./breach-gait-diagnostics.ts').GaitDiagnosticSink};
+  setGaitDiagnosticObserver(actorId:string,sink?:import('./breach-gait-diagnostics.ts').GaitDiagnosticSink):void{
+    this.gaitDiagnostic=sink?{actorId,sink}:undefined;
+  }
   record(time:number,actors:readonly TeamActor[],doors:readonly Door[]):void{
     // The foot planner invokes clearance synchronously. Bind its current
     // actor before every advance, instead of allocating one callback per
@@ -246,6 +251,7 @@ export class ReplayMotionRecorder{
         // Teammates are transient traffic, not static blocked ground.
         // One source of foothold validity serves live and replay.
         footAllowed};
+      if(this.gaitDiagnostic?.actorId===actor.id)input.diagnostic=this.gaitDiagnostic.sink;
       const velocityDt=time-track.last.t;
       const acceleration=velocityDt>1e-5?clamp(
         (actor.velocity-track.lastVelocity)/velocityDt,-230,230):0;
