@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {spaceStrokeWaypoints} from '../src/ui/touch-hit-targets.ts';
+import {simplifyStrokePoints,spaceStrokeWaypoints} from '../src/ui/touch-hit-targets.ts';
 const p=(x,y)=>({x,y});
 test('R4.5 removes duplicate near-straight touch nodes with stable endpoint',()=>{
  const points=[p(0,0),p(10,0),p(19,0.3),p(48,1),p(90,2)];
@@ -20,5 +20,11 @@ test('R4.5 preserves meaningful corners and known-geometry veto',()=>{
 test('R4.5 finger cleanup is a single undoable authoring edit',()=>{
  const source=readFileSync(new URL('../src/breach-pointer-command-controller.ts',import.meta.url),'utf8');
  assert.match(source,/spaceStrokeWaypoints\(points,projectStroke,18,/);
- assert.match(source,/planMoveStroke\(port\.state,port\.selected,spaced\.slice\(1\),false,true,strokeOutcome\)/);
+ assert.match(source,/planMoveStroke\(port\.state,port\.selected,spaced\.slice\(1\),false,true,strokeOutcome,true\)/);
+});
+
+test('ordinary touch cleanup removes small oscillations but retains large bends',()=>{
+ const noisy=[p(0,0),p(8,2),p(16,-2),p(24,3),p(32,0),p(42,0),p(42,30),p(42,60)];
+ const simplified=spaceStrokeWaypoints(simplifyStrokePoints(noisy,x=>x,8,()=>true),x=>x,18,()=>true);
+ assert.deepEqual(simplified,[p(0,0),p(42,0),p(42,60)]);
 });
