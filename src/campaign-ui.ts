@@ -604,7 +604,8 @@ export class CampaignScreen{
   const title=node('div','campaign-heading');
   title.append(node('div','campaign-eyebrow','FIELDWORK / VERDIGRIS'));
   const dispatchTitles={overview:'HEADQUARTERS',personnel:'TEAM',contracts:'CASES',logistics:'SUPPLY',chronicle:'CAREER'} as const;
-  const screenTitle=node('h1','',isDispatchPilot(c)?dispatchTitles[this.homeTab]:'OPERATIONS ROOM');
+  const operationsTitles={overview:'HEADQUARTERS',personnel:'TEAM',contracts:'ORDERS',logistics:'SUPPLY',chronicle:'RECORDS'} as const;
+   const screenTitle=node('h1','',isOperationsCareer(c)?operationsTitles[this.homeTab]:isDispatchPilot(c)?dispatchTitles[this.homeTab]:'OPERATIONS ROOM');
   title.append(screenTitle);
   const rules=effectiveCampaignRules(c).mission;
   // Keep persistent setting and department metadata available without making
@@ -1093,6 +1094,7 @@ export class CampaignScreen{
   const recruitBlock=campaignRecruitBlock(c);
   recruit.disabled=!!recruitBlock;
   const recruitment=node('div','campaign-recruitment-candidate');
+  if(isOperationsCareer(c))recruitment.append(node('p','campaign-note',activeOperators.length+' / '+rosterCapacity(c)+' ACTIVE PERSONNEL · '+campaignDeploymentCapacity(c)+' MAX FIELD TEAM'));
   if(isDispatchPilot(c))recruitment.append(node('p','campaign-note',activeOperators.length+' / '+rosterCapacity(c)+' CURRENT ROSTER · '+campaignDeploymentCapacity(c)+' MAX FIELD TEAM · temporary medical cover slots available up to 12 personnel'));
   if(recruitBlock)recruitment.append(node('p','campaign-note',recruitBlock));
   else{
@@ -1370,7 +1372,7 @@ export class CampaignScreen{
    selected:this.selectedCaseId
   });
   const jobs=node('section','campaign-section');
-  jobs.append(node('h2','',isDispatchPilot(c)?'OPEN ASSIGNMENTS':'AVAILABLE CONTRACTS'));
+  jobs.append(node('h2','',isOperationsCareer(c)?'AVAILABLE ORDERS':isDispatchPilot(c)?'OPEN ASSIGNMENTS':'AVAILABLE CONTRACTS'));
   const pressure=Object.entries(c.regionalPressure).filter(([,value])=>value!==0);
   if(pressure.length)jobs.append(node('p','campaign-note',
    'REGIONAL PRESSURE: '+pressure.map(([region,n])=>
@@ -1927,7 +1929,7 @@ export class CampaignScreen{
    dispatchHQ&&leadCase?
     button('REVIEW ASSIGNMENT',()=>this.reviewContract(leadCase,c,'RETURN TO HQ'),'campaign-primary'):
    availableContracts.length?
-    button('BROWSE CONTRACTS · '+availableContracts.length+' AVAILABLE',
+    button((isOperationsCareer(c)?'BROWSE ORDERS · ':'BROWSE CONTRACTS · ')+availableContracts.length+' AVAILABLE',
      ()=>activateTab('contracts'),'campaign-primary'):
     button('REVIEW SQUAD & READINESS',
      ()=>activateTab('personnel'),'campaign-primary');
@@ -1942,7 +1944,7 @@ export class CampaignScreen{
   const statusStrip=node('div','campaign-uxr-status-strip');
   for(const [value,label] of [
    [operations.ready+'/'+c.squadIds.length,'READY'],
-   [String(availableContracts.length),'OPEN CASES'],
+   [String(availableContracts.length),isOperationsCareer(c)?'OPEN ORDERS':'OPEN CASES'],
    [String(c.supplies.ammo),'HQ ROUNDS'],
    [String(c.supplies.medical),'MEDICAL']
   ] as const){
@@ -2042,7 +2044,8 @@ export class CampaignScreen{
    if(this.homeTab===tab)return;
    this.workspaceScroll.set(this.homeTab,{root:this.root.scrollTop,grid:grid.scrollTop});
    this.homeTab=tab;main.dataset.campaignWorkspace=tab;
-   if(dispatchHQ)screenTitle.textContent=dispatchTitles[tab];
+   if(isOperationsCareer(c))screenTitle.textContent=operationsTitles[tab];
+   else if(dispatchHQ)screenTitle.textContent=dispatchTitles[tab];
    registry.activate(tab);
    for(const trigger of nav.querySelectorAll<HTMLButtonElement>('.campaign-tab')){
     const selected=trigger.id==='campaign-tab-'+tab;
@@ -2080,8 +2083,8 @@ export class CampaignScreen{
    k.status==='available'&&!responseIsQueued(k)&&k.deadline>=c.day).length;
   const recordedOperationCount=c.history.length;
   for(const [tab,label,accessible] of [
-   ['overview',dispatchHQ?'HQ':'Ops','Overview'],['personnel',dispatchHQ?'Team':'Squad','Personnel'],
-   ['contracts','Cases','Contracts'],['logistics','Supply','Logistics'],
+   ['overview',dispatchHQ||isOperationsCareer(c)?'HQ':'Ops','Overview'],['personnel',dispatchHQ||isOperationsCareer(c)?'Team':'Squad','Personnel'],
+   ['contracts',isOperationsCareer(c)?'Orders':'Cases',isOperationsCareer(c)?'Orders':'Contracts'],['logistics','Supply','Logistics'],
    ['chronicle',dispatchHQ?'Career':'Records','Chronicle']
   ] as const){
    const existing=nav.querySelector<HTMLButtonElement>('#campaign-tab-'+tab);
@@ -3619,7 +3622,7 @@ export class CampaignScreen{
    head.append(node('h3','','Response team'),node('span','',ready+'/'+assigned.length+' ready · '+recommendedDeploymentStrength(contract)+' recommended'),button('Edit team',()=>fix('personnel')));
    roster.style.setProperty('--ab-team-columns',String(Math.max(1,Math.min(4,assigned.length))));team.append(head,roster);panel.append(team);
   }else panel.append(roster);
-  if(dispatch&&!campaign.activeContractId&&!career)panel.append(button('ADJUST TEAM · '+campaign.squadIds.length+'/'+campaignDeploymentCapacity(campaign),()=>fix('personnel'),'campaign-preflight-adjust-team'));
+  if((dispatch||isOperationsCareer(campaign))&&!campaign.activeContractId&&!career)panel.append(button('ADJUST TEAM · '+campaign.squadIds.length+'/'+campaignDeploymentCapacity(campaign),()=>fix('personnel'),'campaign-preflight-adjust-team'));
   if(dispatch&&!career)panel.append(node('p','campaign-note campaign-preflight-commit-note',
    'Accept to open on-site planning. Execution starts only when you press GO.'));
   const rememberDraft=()=>{if(career)this.briefingDraft={campaignId:campaign.id,contractId:contract.id,opening:{team:opening.team,operators:{...opening.operators}},scroll:panel.querySelector<HTMLElement>('.campaign-preflight-body')?.scrollTop??0,postureOpen:starting.open,intelOpen:extra.open};};
@@ -3664,12 +3667,12 @@ export class CampaignScreen{
    const flash=deploymentFlashReservation(campaign);
    if(flash.shortfall)cautions.push('Requested flashbangs exceed current HQ stock by '+flash.shortfall+'. Actual issue is capped by available stock at deployment.');
   }
-  if(!dispatch&&assigned.length<4)cautions.push('Only '+assigned.length+' of 4 squad slots filled');
+  if(!dispatch&&!isOperationsCareer(campaign)&&assigned.length<4)cautions.push('Only '+assigned.length+' of 4 squad slots filled');
   const restricted=assigned.filter(p=>personnelReadiness(p,dispatch)==='restricted');
   if(restricted.length)cautions.push(restricted.map(p=>p.callsign).join(', ')+' · restricted duty. Temporary limitations reduce field capability; lasting limitations affect handling.');
   if(assigned.some(p=>!canDeployPersonnel(p,dispatch)))cautions.push('Assigned operator unavailable for field duty');
   if(!campaignSquadPresent(campaign))cautions.push(
-   dispatch?'Assigned operators must be fit or cleared for restricted duty. Replace or remove unavailable personnel.':'Four ready operators required. Replace missing, retired or recovering personnel.');
+   isOperationsCareer(campaign)?'Assign one to four ready operators; replace or remove unavailable personnel.':dispatch?'Assigned operators must be fit or cleared for restricted duty. Replace or remove unavailable personnel.':'Four ready operators required. Replace missing, retired or recovering personnel.');
   if(career&&equipmentSummary.medical<assigned.length)cautions.push('Some assigned officers have no issued medical supplies.');
   if(campaign.supplies.ammo<60)cautions.push('Low ammunition stock for future resupply');
   if(campaign.supplies.medical===0)cautions.push('No spare medical kits in stock');
@@ -3698,7 +3701,7 @@ export class CampaignScreen{
    this.handlers.chooseContract(contract.id,opening);
   },'campaign-primary');
   deploy.disabled=!!campaign.activeContractId||!campaignSquadPresent(campaign)||!responseIsActionable(contract,campaign.day);
-  if(deploy.disabled)deploy.title=responseIsDeferred(contract,campaign.day)?'Recall this scheduled response before deploying today':dispatch?'Assign deployable operators; remove or replace unavailable members':'Assign four ready operators; missing, retired, and recovering personnel cannot deploy';
+  if(deploy.disabled)deploy.title=responseIsDeferred(contract,campaign.day)?'Recall this scheduled response before deploying today':isOperationsCareer(campaign)?'Assign one to four ready operators':dispatch?'Assign deployable operators; remove or replace unavailable members':'Assign four ready operators; missing, retired, and recovering personnel cannot deploy';
   const dismiss=()=>{
    overlay.remove();
    if(career){this.closeCareerBriefing=null;this.root.inert=false;}
