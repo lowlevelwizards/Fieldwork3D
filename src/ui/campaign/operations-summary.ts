@@ -1,4 +1,4 @@
-import {isOperationsCareer} from '../../operations-campaign-profile.ts';
+import {isOperationsCareer,operationsForce} from '../../operations-campaign-profile.ts';
 import {campaignSquadPresent} from '../../campaign-state.ts';
 import {responseIsDeferred,responsePriority,responseIsQueued} from '../../dispatch-response-calendar.ts';
 import {canDeployPersonnel,personnelReadiness,advancePersonnelRecovery,rosterCapacity} from '../../campaign-personnel-readiness.ts';
@@ -23,7 +23,7 @@ export interface OperationsSummary {
 }
 export function projectOperationsSummary(c:CampaignState):OperationsSummary {
  const cases=c.contracts.filter(k=>k.status==='available'&&!responseIsQueued(k)&&k.deadline>=c.day)
-  .sort((a,b)=>c.rules?.template==='dispatch'?responsePriority(a,b,c.day):a.deadline-b.deadline||a.id.localeCompare(b.id));
+  .sort((a,b)=>c.rules?.template==='dispatch'?responsePriority(a,b,c.day):(operationsForce(c)?Number(!!b.recoveryOperatorId)-Number(!!a.recoveryOperatorId):0)||a.deadline-b.deadline||a.id.localeCompare(b.id));
  const roster=c.squadIds.map(id=>c.operators.find(p=>p.id===id))
   .filter((p):p is CampaignState['operators'][number]=>!!p);
  const dispatch=c.rules?.template==='dispatch';
