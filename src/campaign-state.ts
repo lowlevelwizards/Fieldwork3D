@@ -168,6 +168,8 @@ export type Contract={
  assignment?:CampaignAssignmentV1;
  /** Causal, bounded authored continuation, absent on independent orders. */
  continuity?:OperationLink;
+ /** Optional continuation declined without advancing time or penalties. */
+ continuityDeclined?:true;
  /** Versioned public narrative identity, independent of simulation state. */
  narrative?:DispatchNarrative;
  /** Case-local deployment preference, recorded on acceptance. */
@@ -619,6 +621,7 @@ export function readCampaign(raw:string|null):CampaignState|null{
        (parsedRules?.template!=='dispatch'||
         (!validDispatchCase(contract.dispatchCase,contract.kind)||
          ((contract.dispatchCase.hostileLimit!==undefined||contract.dispatchCase.careerBand!==undefined)&&!c.dispatchCareerProfile)))))return null;
+   if(contract.continuityDeclined!==undefined&&(contract.continuityDeclined!==true||!contract.continuity||contract.status!=='expired'))return null;
    if(contract.assignment!==undefined&&(!operationsForce(c)||!validCampaignAssignment(contract.assignment,contract.kind)))return null;
    if(contract.narrative!==undefined&&(parsedRules?.template!=='dispatch'||!validDispatchNarrative(contract.narrative,contract)))return null;
    const band=contract.dispatchCase?.careerBand;
@@ -768,6 +771,15 @@ export function readCampaign(raw:string|null):CampaignState|null{
    [region,Math.max(-3,Math.min(3,Number.isFinite(c.regionalPressure?.[region])?
     c.regionalPressure[region]:0))]))},legacyStock);
  }catch{return null;}
+}
+/** Declining optional military work closes that offer only. No calendar,
+ * progression, pressure, funding, or resource mutation. */
+export function declineOperationalContinuation(c:CampaignState,id:string):CampaignState{
+ if(c.activeContractId||!operationsForce(c))return c;
+ const k=c.contracts.find(x=>x.id===id&&x.continuity&&x.status==='available'&&x.deadline>=c.day);
+ if(!k)return c;
+ const contracts=c.contracts.map(x=>x.id===id?{...x,status:'expired' as const,continuityDeclined:true as const}:x);
+ return {...c,contracts:createContracts(c.seed,c.day,contracts,c.regionalPressure,false,c)};
 }
 export function acceptContract(c:CampaignState,id:string,openingReadiness?:OpeningReadinessSelection):CampaignState{
  if(c.activeContractId||operationsForce(c)&&!campaignSquadPresent(c))return c;
