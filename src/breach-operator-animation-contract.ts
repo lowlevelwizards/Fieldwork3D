@@ -91,6 +91,11 @@ export type OperatorPose={
   poseContactAudit?:boolean;
   /** Render-only reconstructed feet and pose: no accumulated render state. */
   replayFeet?:ReplayFeet;deterministic?:boolean;pelvisYaw?:number;
+  /** Integrated scene expects recorded contacts. If an old/incomplete film
+   * lacks them, expose the explicit historical compatibility fallback. */
+  expectsContactTimeline?:boolean;
+  /** QA only: report contact ownership selection; no render decision changes. */
+  observeContactSource?:(source:'timeline'|'missing-timeline'|'standalone')=>void;
   /** QA only: expose temporary display substitution, not a recorded contact. */
   observeContactRecovery?:(w:import('./breach-footsteps.ts').ContactRecoveryWitness)=>void;
   /** NPC-only visual state key. On an ordinary advancing render clock the
