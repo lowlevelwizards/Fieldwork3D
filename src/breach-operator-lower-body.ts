@@ -27,14 +27,14 @@ export function sampleOperatorFootContacts(
     gait:p.gait,
     footAllowed:p.footAllowed,
   };
-  // The step scheduler is the SOLE writer of foot contacts, including
-  // clearance recovery. IK below solves toward these positions; it does
-  // not silently substitute its own position or restart a step.
-  const targets:[FootTarget,FootTarget]=p.replayFeet?
-    validatedReplayFeet(gaitInput,p.replayFeet):
-    advanceFootsteps(r.footsteps,gaitInput);
-
- return targets;
+  // Recorded targets never advance the rig-local historical/Lab scheduler.
+  // The temporary visual safety adapter is explicitly observable and never
+  // modifies the source film. C3 will replace the invalid-contact cause.
+  if(p.replayFeet)return p.observeContactRecovery?
+    validatedReplayFeet(gaitInput,p.replayFeet,p.observeContactRecovery):
+    validatedReplayFeet(gaitInput,p.replayFeet);
+  // No recorded film: retain standalone/legacy pose compatibility.
+  return advanceFootsteps(r.footsteps,gaitInput);
 }
 
 /** B3: sole lower-body pose solver and contact consumer.
