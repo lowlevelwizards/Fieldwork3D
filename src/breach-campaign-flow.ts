@@ -53,7 +53,7 @@ import {deployedDispatchIncident,validatedDispatchIncident,
  type DispatchIncidentContext} from './dispatch-incident-context.ts';
 import {validateCampaignDraft,type CampaignCreationDraft} from './campaign-creation.ts';
 import {campaignMatchesSlot,type CampaignSlot} from './campaign-save-slots.ts';
-import {newOperationsCampaign} from './campaign-state.ts';
+import {newOperationsCampaign,declineOperationalContinuation} from './campaign-state.ts';
 import {isOperationsCareer} from './operations-campaign-profile.ts';
 import {chooseOperationsForce} from './ui/campaign/operations-creator.ts';
 import {confirmFieldworkAction,showFieldworkNotice} from './ui/fieldwork-controls.ts';
@@ -573,6 +573,7 @@ const campaignScreen=new CampaignScreen({
  removeDeploymentMember:id=>applyVisibleCampaignAction(c=>removeDeploymentMember(c,id),'Operator returned to reserve'),
  enableGearEconomy:()=>applyVisibleCampaignAction(enableCampaignGearEconomy,'Equipment ownership enabled · current issue retained'),
  requestRequisition:(kind,id)=>applyVisibleCampaignAction(c=>requestCampaignRequisition(c,kind,id),'Request placed · paid once'),
+ declineContinuation:id=>applyVisibleCampaignAction(c=>declineOperationalContinuation(c,id),'Optional continuation declined'),
  cancelRequisition:id=>applyVisibleCampaignAction(c=>cancelCampaignRequisition(c,id),'Pending request cancelled · refund returned'),
  serviceSquad:()=>applyVisibleCampaignAction(serviceCampaignSquad,'Available squad maintenance completed'),
  buyGearStock:id=>applyPaidGearAction(c=>buyCampaignGearStock(c,id),gearName(id)+' added to HQ stock',true),
