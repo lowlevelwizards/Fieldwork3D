@@ -1,3 +1,4 @@
+import {operationsForce} from './operations-campaign-profile.ts';
 import {operatorAccent as colorFor} from './breach-operator-accent.ts';
 import {deploymentPlacements,validDeploymentPlacements} from './breach-game.ts';
 import {campaignEnemyContext} from './campaign-rules.ts';
@@ -1414,6 +1415,7 @@ function reset(next=state.variant,siteSeed?:number,
     variant:next,seed:siteSeed,missionOverride,prebuiltSite,
     risk:encounterRisk,deferScene,restartStart,
     forceContext:campaignEnemyContext(appFlow.mode,campaign),
+    operationsOpposition:appFlow.mode==='mission'&&operationsForce(campaign)?(operationsForce(campaign)==='western'?'eastern':'western'):undefined,
     campaignPressure:dispatchCase?graphEncounterPressure(appFlow.mode,campaign,siteSeed,!!prebuiltSite):undefined,
     incidentId:dispatchCase?.incidentId,archetype:dispatchCase?.archetype,hostileLimit:dispatchCase?.hostileLimit,careerBand:dispatchCase?.careerBand,environmentPolicy:dispatchCase?.environmentPolicy,pressure:dispatchCase?.pressure,
     trainingSquadSize:training?.squadSize,trainingLighting:training?.lighting,
