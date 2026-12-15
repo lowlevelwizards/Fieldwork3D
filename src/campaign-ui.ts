@@ -142,6 +142,9 @@ export type CampaignHandlers={
  recruit:(choice?:number)=>void;recruitAndAssign?:(choice?:number)=>void;assignSlot:(slot:number,id:string)=>void;removeDeploymentMember?:(id:string)=>void;
  enableGearEconomy?:()=>void;buyGearStock?:(id:string)=>void;
  buyCatalogWeapon:(presetId:string)=>void;
+ requestRequisition?:(kind:'weapon'|'gear',id:string)=>void;
+ cancelRequisition?:(id:number)=>void;
+ serviceSquad?:()=>void;
  equipCatalogWeapon:(id:string,serialId:string)=>void;
  purchaseEquipCatalogWeapon?:(id:string,presetId:string)=>void;
  serviceShield?:(id:string)=>void;
@@ -1571,6 +1574,7 @@ export class CampaignScreen{
     node('span','',report.participatingIds.length+' OPERATORS'));
    article.append(facts);
    if(report.commandReceipt)article.append(node('p','campaign-note',commandReceiptLabel(report.commandReceipt)));
+   if(report.routineAllocation&&(report.routineAllocation.ammo||report.routineAllocation.medical))article.append(node('p','campaign-note','STANDARD REPLENISHMENT · '+report.routineAllocation.ammo+' rounds · '+report.routineAllocation.medical+' medical packs'));
    if(report.replayId&&this.handlers.openCampaignReplay)article.append(button('WATCH REPLAY',
     ()=>this.handlers.openCampaignReplay?.(report.replayId!),'campaign-landing-link'));
    if(report.recoveredEvidence?.length)article.append(node('p','campaign-note',
