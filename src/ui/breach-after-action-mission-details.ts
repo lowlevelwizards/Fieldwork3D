@@ -1,3 +1,4 @@
+import {commandCapacity} from '../career-command-policy.ts';
 /** After Action V4-5 — structured, authoritative mission summary.
  * Scores and mission outcomes come from debrief(Session), never inferred from
  * partial replay film or prose. Recorded pacing is clearly observational.
@@ -60,6 +61,20 @@ export function renderStructuredMissionDetails(input:{
    ['LEFT BEHIND',String(stats.operationOutcome.leftBehindOperatorIds.length)]
  ]));
  const settled=campaignMode==='mission'&&campaign&&!campaign.activeContractId?campaign.history.at(-1):undefined;
+ if(settled?.commandReceipt&&campaign?.command){
+  const r=settled.commandReceipt,signed=(n:number)=>(n>0?'+':'')+n;
+  root.append(section('COMMAND CONSEQUENCES',[
+   ['ASSESSMENT',r.verified?settled.grade+' · '+settled.operationScore+'/100':'Unscored legacy result'],
+   ['CONFIDENCE',r.before.confidence+' → '+r.after.confidence+' ('+signed(r.after.confidence-r.before.confidence)+')'],
+   ['MERIT',signed(r.after.merit-r.before.merit)+' · '+r.after.merit+' total'],
+   ['BASE ALLOCATION',r.allocation+' CR'],
+   ['COMPLETION PAYOUT',r.completion+' CR · '+r.payoutPercent+'%'],
+   ['RECOVERY SUPPORT',r.recoverySupport+' CR'],
+   ['NET PAYOUT',r.net+' CR'],
+   ...(r.seriousHarm?[['CONDUCT','Serious documented harm · advancement suspended'] as [string,string]]:[]),
+   ...(r.after.tier>r.before.tier?[['AUTHORIZED',commandCapacity(r.after).label+' · '+commandCapacity(r.after).deployment+' field / '+commandCapacity(r.after).roster+' roster'] as [string,string]]:[])
+  ]));
+ }
  if(settled?.dispatchConduct&&incident?.contractId===settled.contractId){
   const a=settled.dispatchConduct;
   const graded=settled.operationScore!==undefined;
