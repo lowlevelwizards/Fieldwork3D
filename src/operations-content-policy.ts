@@ -8,10 +8,14 @@ import {WARDROBE_ITEMS} from './operator-wardrobe-data.ts';
 import {EQUIPMENT_CATALOG,type EquipmentSlot} from './equipment-catalog.ts';
 export const OPERATIONS_TIER_THRESHOLDS=[0,4,9,17,27,39] as const;
 export const OPERATIONS_TIER_LABELS=['Standard issue','Expanded service','Modernized infantry','Specialized equipment','Advanced equipment','Veteran detachment'] as const;
-export function operationsSuccessful(c:Pick<CampaignState,'history'>):number{
- return new Set(c.history.filter(r=>r.outcome==='success').map(r=>r.id)).size;
+type ProgressSource=Pick<CampaignState,'history'|'operationsSuccessfulCount'>;
+export function operationsSuccessful(c:ProgressSource):number{
+ const retained=new Set(c.history.filter(r=>r.outcome==='success').map(r=>r.id)).size;
+ // Older version-2 saves derive a minimum from retained receipts. New saves
+ // retain lifetime advancement even when the bounded history rotates.
+ return Math.max(retained,c.operationsSuccessfulCount??0);
 }
-export function operationsTier(c:Pick<CampaignState,'history'>):OperationsTier{
+export function operationsTier(c:ProgressSource):OperationsTier{
  const n=operationsSuccessful(c);
  return OPERATIONS_TIER_THRESHOLDS.filter(t=>n>=t).length as OperationsTier;
 }
