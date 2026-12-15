@@ -1,0 +1,5 @@
+# Operations Release B — conventional forces
+Stacked on Release A (#2305); do not merge until A reconciles and this branch passes CI.
+B0–B2: curated Western and Eastern equipment, versioned setup, starting issue; B3–B5: six-tier provisional authorizations, purchases/issue and shared UI policy; B6 creation; B7 opposing identities; B8 verification.
+No national faction, historical simulation or new asset claims. Proxies use actual catalog names and stats. Unclassified rows are not silently authorized. Sidearms currently use existing Glock models; Eastern uses imported/shared models rather than a fake PM. Eastern steel and canvas visuals already exist. Cosmetic variants do not invent gameplay benefits. Legacy A saves retain their profile and equipment; new versioned forces use the curated policy.
+Pacing provisional: 0/4/9/17/27/39 completed successful operations. Release F will replace count-based advancement with command capability authorizations. Existing price and ownership authority retained. Both forces share gameplay capabilities, with Western more named weapons due to content coverage.
