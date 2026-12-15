@@ -617,6 +617,32 @@ export function readCampaign(raw:string|null):CampaignState|null{
    distinctions:Array.isArray(o.distinctions)?
     o.distinctions.filter((x):x is string=>typeof x==='string').slice(0,32):[]
   };});
+  // Repair only a verified historical contradiction. Never infer survival
+  // from a grade, victory, name, or absence of a death record.
+  const repairedCustody=new Set<string>();
+  if(parsedRules?.template==='dispatch'&&!c.activeContractId)for(let i=0;i<operators.length;i++){
+   const o=operators[i]!;
+   if(o.status!=='lost'||o.confirmedDeathOperationId||!o.missingSinceOperationId)continue;
+   const report=c.history.find(h=>h.id===o.missingSinceOperationId);
+   if(!report||!report.participatingIds.includes(o.id)||report.deceasedIds?.includes(o.id))continue;
+   const custody=report.evacuatedIds?.includes(o.id)||report.extractedIds?.includes(o.id)||
+    (report.outcome==='success'&&report.handedOverIds?.includes(o.id));
+   if(!custody)continue;
+   const performance=report.performance?.find(p=>p.id===o.id);
+   const evidence={downed:report.casualties.includes(o.id),evacuated:true,leftBehind:false,
+    stabilized:!!report.stabilizedIds?.includes(o.id),critical:!!report.criticalIds?.includes(o.id),
+    structured:report.stabilizedIds!==undefined||report.criticalIds!==undefined,
+    injuryStage:performance?.newInjuryStage??performance?.injuryStage??0};
+   const pressure=!!c.dispatchAuthorizations&&!!c.contracts.find(k=>k.id===report.contractId)?.dispatchCase?.pressure;
+   const assessment=(pressure?assessPressureAftercare:assessCampaignAftercare)(evidence);
+   const recoveryDays=Math.max(0,assessment.recoveryDays-Math.max(0,c.day-report.day-1));
+   // Keep accrued experience and all recorded inventory. No new grants or
+   // refund, and no retrospective payout or operation-score rewrite.
+   const aftercare=updatedAftercare(o.aftercare,assessment,report.id,false);
+   operators[i]={...o,status:'reserve',missingSinceOperationId:undefined,recoveryDays,
+    injuries:recoveryDays?o.injuries:0,aftercare};
+   repairedCustody.add(o.id);
+  }
   // Legacy saves have no separate HQ field stock; don't invent reserves.
   const rawStock=c.supplies as CampaignState['supplies']&
    {wedges?:unknown;cuffs?:unknown;smoke?:unknown;frag?:unknown;'door-charge'?:unknown;'chem-light'?:unknown};
@@ -630,8 +656,9 @@ export function readCampaign(raw:string|null):CampaignState|null{
   if(c.history.some(report=>report.narrativeSnapshot!==undefined&&(parsedRules?.template!=='dispatch'||!validDispatchNarrativeSnapshot(report.narrativeSnapshot,report.contractId))))return null;
   if(c.contracts.some(k=>responseIsQueued(k))&&!c.dispatchCareerProfile)return null;
    const normalizedBoard=reconcileDispatchCaseBoard({...c,rules:parsedRules??undefined});
-   const contracts=parsedRules?.template==='dispatch'?normalizedBoard.contracts.map(k=>k.status==='available'?retainDispatchNarrative(k):k):c.contracts;
-  return reconcileCampaignWeaponOwnership({...c,contracts,squadIds:parsedRules?.template==='dispatch'&&!c.activeContractId?chosen.filter(id=>operators.some(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired')):chosen,operators,inventory:{
+   const contracts=parsedRules?.template==='dispatch'?normalizedBoard.contracts.map(k=>k.status==='available'&&k.recoveryOperatorId&&repairedCustody.has(k.recoveryOperatorId)?{...k,status:'expired' as const}:k.status==='available'?retainDispatchNarrative(k):k):c.contracts;
+  return reconcileCampaignWeaponOwnership({...c,contracts,squadIds:parsedRules?.template==='dispatch'&&!c.activeContractId?chosen.filter(id=>!repairedCustody.has(id)&&operators.some(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired')):chosen,operators,
+    journal:[...c.journal,...[...repairedCustody].map(id=>({id:'custody-repair-'+id+'-'+c.day,day:c.day,operatorId:id,kind:'casualty-aftercare',detail:'Verified recovery receipt reconciled; restored to reserve without reissuing equipment'}))].slice(-1000),inventory:{
       serializedWeapons:(c.inventory as {serializedWeapons?:unknown})?.serializedWeapons as SerializedWeapon[]|undefined,
        ...(c.inventory?.catalogVersion===1?{catalogVersion:1 as const}:{}),
      ...(c.inventory?.shields!==undefined?{shields:readShieldStock(c.inventory.shields)}:{}),
