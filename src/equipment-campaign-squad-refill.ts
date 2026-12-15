@@ -58,6 +58,23 @@ function plan(c:CampaignState,ids:readonly string[],carryMode?:'unified'):Refill
  // squad assignment or an unexpected duplicate requested ID.
  const unique=[...new Set(ids)].slice(0,campaignDeploymentCapacity(c));
  let next=c;
+ // First pass: share scarce primary ammunition to restore loaded magazines
+ // before topping reserves. Use the existing carry-aware issue mutation.
+ const initialIssued=new Map<string,number>();
+ if(c.logistics&&!locked&&unique.length>1){
+  const needs=unique.flatMap(id=>{const o=c.operators.find(x=>x.id===id&&eligible(x)&&hasIssuedPrimary(x.loadout));return o?[{id,need:Math.max(0,liveMagazineCapacity(o.weapon,o.weaponConfiguration)-o.magazine)}]:[];});
+  const shares=new Map(needs.map(x=>[x.id,0]));
+  let left=Math.min(c.supplies.ammo,needs.reduce((n,x)=>n+x.need,0));
+  while(left>0){for(const x of needs){if(left<=0)break;const n=shares.get(x.id)!;if(n<x.need){shares.set(x.id,n+1);left--;}}}
+  for(const x of needs){
+   const cap=shares.get(x.id)!;if(!cap)continue;
+   const available=next.supplies.ammo;
+   const limited={...next,supplies:{...next.supplies,ammo:cap}};
+   const result=resupplyOperator(limited,x.id,carryMode);
+   const issued=cap-result.supplies.ammo;
+   if(issued>0){next={...result,supplies:{...result.supplies,ammo:available-issued}};initialIssued.set(x.id,issued);}
+  }
+ }
  const lines:CampaignRefillLine[]=[];
  for(const id of unique){
   const op=c.operators.find(o=>o.id===id&&eligible(o));
@@ -75,7 +92,7 @@ function plan(c:CampaignState,ids:readonly string[],carryMode?:'unified'):Refill
   const secondaryIssued=afterPrimary-next.supplies.ammo;
   const field=locked?null:replenishCampaignFieldPieces(next,id,carryMode);
   if(field)next=field.result;
-  const roundsIssued=beforeAmmo-afterPrimary;
+  const roundsIssued=beforeAmmo-afterPrimary+(initialIssued.get(id)??0);
   const medicalIssued=beforeMedical-next.supplies.medical;
   lines.push({id,name:op.callsign,roundsWanted,roundsIssued,
    roundsShort:roundsWanted-roundsIssued,
