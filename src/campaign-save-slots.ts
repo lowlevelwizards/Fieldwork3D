@@ -1,26 +1,28 @@
-/** D3.0: three isolated persistent campaign slots, no automatic migrations.
+/** D3.0: four isolated persistent campaign slots, no automatic migrations.
  * The legacy key never changes. The active pointer is committed LAST.
  * No browser globals at import, no UI logic and no tactical-loop effects.
  */
+import {isOperationsCareer} from './operations-campaign-profile.ts';
 import {readCampaign,type CampaignState} from './campaign-state.ts';
 import {BREACH_STORAGE_KEYS} from './breach-storage-keys.ts';
 import {readStoredText,writeStoredText,removeStoredText,browserBreachStorage,
  type BreachStorage} from './breach-persistence.ts';
 
-export type CampaignSlot='legacy'|'sandbox'|'dispatch';
+export type CampaignSlot='legacy'|'sandbox'|'dispatch'|'operations';
 /** Dispatch is playable only from its isolated slot, not by importing a
  * Dispatch-themed save over legacy or Sandbox ownership. */
 export function campaignMatchesSlot(campaign:CampaignState,slot:CampaignSlot):boolean{
  const template=campaign.rules?.template;
- return slot==='dispatch'?template==='dispatch':template!=='dispatch';
+ return slot==='operations'?isOperationsCareer(campaign):slot==='dispatch'?template==='dispatch':template!=='dispatch'&&!isOperationsCareer(campaign);
 }
 export function campaignSlotKey(slot:CampaignSlot):string{
  return slot==='sandbox'?BREACH_STORAGE_KEYS.sandboxCampaign:
-  slot==='dispatch'?BREACH_STORAGE_KEYS.dispatchCampaign:BREACH_STORAGE_KEYS.campaign;
+  slot==='dispatch'?BREACH_STORAGE_KEYS.dispatchCampaign:
+   slot==='operations'?BREACH_STORAGE_KEYS.operationsCampaign:BREACH_STORAGE_KEYS.campaign;
 }
 export function activeCampaignSlot(storage:BreachStorage|null=browserBreachStorage()):CampaignSlot{
  const stored=readStoredText(BREACH_STORAGE_KEYS.activeCampaignSlot,storage);
- return stored==='sandbox'||stored==='dispatch'?stored:'legacy';
+ return stored==='sandbox'||stored==='dispatch'||stored==='operations'?stored:'legacy';
 }
 export function loadCampaignSlot(slot:CampaignSlot,
  storage:BreachStorage|null=browserBreachStorage()):CampaignState|null{
