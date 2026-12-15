@@ -1,3 +1,4 @@
+import {operationsWardrobeAllowed} from './operations-wardrobe-policy.ts';
 import {FAMILY_PRESETS} from './equipment-weapon-families.ts';
 import {operationsAuthorization} from './operations-content-policy.ts';
 import {enableCampaignGearEconomy} from './campaign-gear-economy.ts';
@@ -1118,7 +1119,10 @@ export function restoreDispatchReadiness(c:CampaignState):CampaignState{
 
 /** Supplies are counted in actual rounds; no infinite free resupply. */
 export function quoteCampaignSupplyPurchase(c:CampaignState,key:SupplyOfferKey){
- return supplyOfferQuote(c,key,unlimitedDispatch(c));
+ const quote=supplyOfferQuote(c,key,unlimitedDispatch(c));
+ const field=key==='flash'?'flashbang':key==='wedges'?'wedge':key==='cuffs'?'zip-tie':key;
+ const auth=key==='ammo'||key==='medical'?null:operationsAuthorization(c,'field',field);
+ return auth&&!auth.allowed?{...quote,ok:false as const,reason:auth.reason}:quote;
 }
 function purchaseSupply(c:CampaignState,key:SupplyOfferKey):CampaignState{
  const q=quoteCampaignSupplyPurchase(c,key);
@@ -1438,7 +1442,7 @@ export function equipCampaignWeaponAttachment(c:CampaignState,id:string,
 export function equipCampaignWeaponPreset(c:CampaignState,id:string,presetId:string):CampaignState{
  if(c.activeContractId||!mayChooseCampaignContent(c,'weapon-preset',presetId))return c;
  const o=c.operators.find(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired');
- if(!o||!hasIssuedPrimary(o.loadout)||c.dispatchCareerProfile)return c;
+ if(!o||!hasIssuedPrimary(o.loadout)||c.dispatchCareerProfile||operationsForce(c))return c;
  const next=selectWeaponFamilyPreset(o.weaponConfiguration,presetId);
  if(sameWeaponConfiguration(next,o.weaponConfiguration)||
   !hasValidPhysicalLayout(next))return c;
@@ -1588,7 +1592,7 @@ export function equipCampaignOwnedPreset(c:CampaignState,id:string,presetId:stri
 export function retireOperator(c:CampaignState,id:string):CampaignState{
  if(c.activeContractId||c.squadIds.includes(id))return c;
  const available=c.operators.filter(o=>o.status==='available'||o.status==='reserve');
- if(available.length<=(c.rules?.template==='dispatch'?1:4))return c;
+ if(available.length<=(c.rules?.template==='dispatch'||isOperationsCareer(c)?1:4))return c;
  const o=available.find(m=>m.id===id);
  if(!o)return c;
  const normalized=synchronizeIssuedCatalogBodies(c);
@@ -2044,6 +2048,7 @@ export function setCampaignWardrobe(c:CampaignState,id:string,
   x.status!=='retired'&&x.status!=='lost');
  if(!member)return c;
  const wardrobe=readWardrobe(raw);
+ if(operationsForce(c)&&!operationsWardrobeAllowed(c,member.wardrobe??initialWardrobe(),wardrobe,member.loadout))return c;
  if(member.loadout.slots.backpack==='backpack-panel'&&!rearCarrierMount(resolvedWardrobe(wardrobe,member.loadout).armorStyle))return c;
  if(isDispatchPilotCampaign(c)&&
   effectiveDispatchSetup(c).equipmentScope!=='global'&&
