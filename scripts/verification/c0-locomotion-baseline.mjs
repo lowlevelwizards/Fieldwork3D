@@ -89,6 +89,13 @@ function capture(s,a,m,rig,previous){
     r(dist([f.position.x,0,f.position.y],[previous.feet[i].anchor[0],0,previous.feet[i].anchor[2]])):null
  }));
  const gait=gaitFootDiagnostic(expected,-pose.pelvisYaw);
+ // Measure the displayed chains as well as recorded contacts. A substituted
+ // anchor may look anatomically crossed even if the recorded feet pass SAT.
+ const lateralGapFor=points=>{
+  const heading=-rig.legacyYaw;
+  return (points[1][0]-points[0][0])*-Math.sin(heading)+
+    (points[1][2]-points[0][2])*Math.cos(heading);
+ };
  const row={t:r(s.seconds),root:[r(a.p.x),r(a.p.y)],velocity:r(a.velocity),
   motorHeading:r(a.heading),weaponYaw:r(a.weaponYaw),travelYaw:r(pose.travelYaw),
   pelvisYaw:r(pose.pelvisYaw),actualPelvisYaw:r(rig.legacyYaw),
@@ -96,6 +103,8 @@ function capture(s,a,m,rig,previous){
   motorDelta:previous?r(delta(previous.motorHeading,a.heading)):0,
   turningError:r(a.turning),order:a.plan[0]?.kind??null,blocked:r(a.blockedTime),
   lateralGap:r(gait.lateralGap),bootClearance:r(gait.outlineClearance),
+  displayedAnkleLateralGap:r(lateralGapFor(actual)),
+  displayedKneeLateralGap:r(lateralGapFor(knees)),
   feet,gripError:r(quality.gripError),invalidSlots:quality.invalidSlots,
   unreachableLegs:quality.unreachableLegs,cpuMs:r(cpuMs)};
  assert.equal(row.invalidSlots,0,'nonfinite pose output '+s.seconds);
@@ -109,6 +118,11 @@ function summarize(rows){
   distance:r(rows.slice(1).reduce((sum,row,i)=>sum+Math.hypot(row.root[0]-rows[i].root[0],row.root[1]-rows[i].root[1]),0)),
   maxHeadingLagRad:max(row=>row.headingLag),
   crossedFrames:rows.filter(row=>row.lateralGap<0).length,
+  displayedAnkleCrossFrames:rows.filter(row=>row.displayedAnkleLateralGap<0).length,
+  displayedKneeCrossFrames:rows.filter(row=>row.displayedKneeLateralGap<0).length,
+  anchorMismatchFrames:rows.filter(row=>row.feet.some(f=>f.anchorMismatch>.01)).length,
+  finalHeadingLagRad:rows.at(-1).headingLag,
+  headingLagOver90Frames:rows.filter(row=>row.headingLag>Math.PI/2).length,
   scheduledBootOverlapFrames:rows.filter(row=>row.bootClearance<0).length,
   ankleBridgeFrames:rows.filter(row=>row.feet.some(f=>f.bridge)).length,
   unreachableLegFrames:rows.filter(row=>row.unreachableLegs>0).length,
