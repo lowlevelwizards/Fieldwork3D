@@ -2,7 +2,10 @@
  * Each friendly may spend at most one body-turn budget per simulation tick.
  * Later phases may claim an unused budget, never add a second turn or reverse
  * an already committed body orientation. Standalone lab calls remain valid. */
-import type {TeamActor} from './breach-game.ts';
+import type {Session,TeamActor} from './breach-game.ts';
+import {sessionWorldGeometry} from './breach-world-context.ts';
+import {pointToSegment,doorLeafSegment} from './breach-core.ts';
+import {assessPivotFootClearance,selectPivotEpisode,committedPivotDelta} from './breach-pivot-episode.ts';
 import {angleDifference,interruptsWatch} from './breach-plan.ts';
 export type FacingOwner='physical'|'danger'|'attention'|'travel'|'combat';
 type TurnFrame={active:boolean;start:number;owner:FacingOwner|null;spent:boolean;committed:boolean;dt:number;goal:number|null;delta:number};
@@ -105,4 +108,36 @@ export function alignPhysicalFacing(a:TeamActor,goal:number,dt:number,tolerance=
  a.pivotEpisode=null;
  if(budget>0)commitFacingDelta(a,angleDifference(a.heading,goal),budget,5);
  return Math.abs(angleDifference(a.heading,goal))<=tolerance;
+}
+
+/** Fixed-tick facing request and committed pivot policy, shared by order, motor and AI callers. */
+export function rotate(a:TeamActor,goal:number,dt:number,s?:Session,owner:FacingOwner='physical'){
+  const delta=angleDifference(a.heading,goal);
+  if(!Number.isFinite(delta))return false;
+  dt=claimFacing(a,owner,goal,dt);
+  if(dt<=0)return Math.abs(delta)<.075;
+  // The near-180 decision is made once, on a REAL fixed simulation tick.
+  // Every ordinary sub-180 turn still follows the shortest arc.
+  let clearance={left:0,right:0};
+  if(s&&a.velocity<8&&Math.abs(delta)>Math.PI-.22&&
+     !a.pivotEpisode){
+    const world=sessionWorldGeometry(s);
+    clearance=assessPivotFootClearance(a.p,a.heading,p=>{
+      if(!world.passable(p,2.4))return false;
+      if(s.doors.some(d=>pointToSegment(p,doorLeafSegment(d))<2.7))
+       return false;
+      return !s.operators.some(other=>other!==a&&other.health>0&&
+        Math.hypot(p.x-other.p.x,p.y-other.p.y)<7) &&
+        !s.civilians.some(other=>other.health>0&&
+        Math.hypot(p.x-other.p.x,p.y-other.p.y)<7);
+    });
+  }
+  a.pivotEpisode=selectPivotEpisode(a.heading,goal,
+    clearance,a.pivotEpisode??null);
+  const chosen=committedPivotDelta(a.heading,goal,a.pivotEpisode);
+  const speed=owner==='danger'?7.5:owner==='attention'?7.5:owner==='travel'?7:6.5;
+  commitFacingDelta(a,chosen,dt,speed);
+  if(Math.abs(angleDifference(a.heading,goal))<.075)
+    a.pivotEpisode=null;
+  return Math.abs(angleDifference(a.heading,goal))<.075;
 }
