@@ -30,6 +30,7 @@ import {uiNode as node,uiButton as button} from './ui/dom-elements.ts';
 /** Campaign screens. Render only on navigation and state changes, never per frame. */
 import {SQUAD_IDENTIFICATION_COLORS,type CampaignState,type CampaignOperator,type Contract}
  from './campaign-state.ts';
+import {isOperationsCareer} from './operations-campaign-profile.ts';
 import type {CampaignSlot} from './campaign-save-slots.ts';
 import type {CampaignCreationDraft} from './campaign-creation.ts';
 import {effectiveCampaignRules} from './campaign-rules.ts';
@@ -118,6 +119,7 @@ export type CampaignHandlers={
  newCampaign:()=>void;continueCampaign:()=>void;quickPlay:()=>void;training:()=>void;
  newSandbox:()=>void;continueSandbox:()=>void;
  newDispatch:()=>void;continueDispatch:()=>void;
+ newOperations?:()=>void;continueOperations?:()=>void;exportOperations?:()=>void;
  createSandbox:(draft:CampaignCreationDraft)=>Promise<boolean|null>;
  createDispatch:(draft:DispatchCampaignDraft)=>Promise<boolean|null>;
  exportDispatch:()=>void;
@@ -176,7 +178,7 @@ export class CampaignScreen{
  private currentSlot:CampaignSlot='legacy';
  /** One-shot presentation intent, never persisted and never used on resume/import. */
  private introduceNewDispatch=false;
- private lastEntry={legacy:false,sandbox:false,dispatch:false,active:'legacy' as CampaignSlot};
+ private lastEntry={legacy:false,sandbox:false,dispatch:false,active:'legacy' as CampaignSlot,saves:{} as Partial<Record<CampaignSlot,CampaignState|null>>};
  private armoryOperatorId:string|null=null;
  private homeTab:CampaignWorkspaceId='overview';
  private homeNavigate:((tab:CampaignWorkspaceId)=>void)|null=null;
@@ -263,7 +265,7 @@ export class CampaignScreen{
  entry(hasSave:boolean,sandboxHasSave=false,active:CampaignSlot='legacy',dispatchHasSave=false,
   initialPane:'main'|'new'='main',
   savedCampaigns:Partial<Record<CampaignSlot,CampaignState|null>>={}){
-  this.lastEntry={legacy:hasSave,sandbox:sandboxHasSave,dispatch:dispatchHasSave,active};
+  this.lastEntry={legacy:hasSave,sandbox:sandboxHasSave,dispatch:dispatchHasSave,active,saves:savedCampaigns};
   this.armoryOperatorId=null;this.homeNavigate=null;this.disposeGallery();this.disposePreview();
   this.root.hidden=false;this.root.replaceChildren();
   const slots:[
@@ -271,7 +273,8 @@ export class CampaignScreen{
   ][]=[
    ['legacy','CLASSIC CAMPAIGN',hasSave,this.handlers.continueCampaign],
    ['sandbox','CLASSIC SANDBOX',sandboxHasSave,this.handlers.continueSandbox],
-   ['dispatch','DISPATCH CAMPAIGN',dispatchHasSave,this.handlers.continueDispatch]
+   ['dispatch','DISPATCH CAMPAIGN',dispatchHasSave,this.handlers.continueDispatch],
+   ['operations','OPERATIONS CAMPAIGN',!!savedCampaigns.operations,()=>this.handlers.continueOperations?.()]
   ];
   const available=slots.filter(([, ,saved])=>saved);
   // Favor the actual active slot, not the historically first (legacy) handler.
@@ -312,6 +315,7 @@ export class CampaignScreen{
     target.append(
      option('DISPATCH','Lead a tactical response unit and build its service history',
       this.handlers.newDispatch),
+     ...(this.handlers.newOperations?[option('OPERATIONS','Lead a persistent military detachment through connected assignments',()=>this.handlers.newOperations?.())]:[]),
      option('CLASSIC CAMPAIGN','Original persistent Field Operations',
       this.handlers.newCampaign),
      option('CLASSIC SANDBOX','Original campaign with configurable mission rules',
@@ -333,10 +337,11 @@ export class CampaignScreen{
      'Import to a specific campaign slot. Existing saves are protected by confirmation.'));
     for(const [slot,label] of [
      ['legacy','CLASSIC CAMPAIGN'],['sandbox','CLASSIC SANDBOX'],
-     ['dispatch','DISPATCH CAMPAIGN']
+     ['dispatch','DISPATCH CAMPAIGN'],['operations','OPERATIONS CAMPAIGN']
     ] as const){
      saves.append(node('p','campaign-note','IMPORT TO '+label));
      saves.append(this.importPicker(slot));
+     if(slot==='operations'&&savedCampaigns.operations&&this.handlers.exportOperations)saves.append(button('EXPORT OPERATIONS',this.handlers.exportOperations));
     }
     const labs=node('details','campaign-landing-labs');
     labs.append(node('summary','','DEVELOPER LABS'));
@@ -445,7 +450,7 @@ export class CampaignScreen{
   renderDispatchCampaignCreator(this.root,{
    hasDispatch:this.lastEntry.dispatch,
    onCancel:()=>this.entry(this.lastEntry.legacy,this.lastEntry.sandbox,
-    this.lastEntry.active,this.lastEntry.dispatch,'new'),
+    this.lastEntry.active,this.lastEntry.dispatch,'new',this.lastEntry.saves),
    onExport:this.handlers.exportDispatch,
    onCreate:async draft=>{
     this.introduceNewDispatch=true;
@@ -459,7 +464,7 @@ export class CampaignScreen{
   this.root.hidden=false;
   renderCampaignCreator(this.root,{
    hasSandbox:this.lastEntry.sandbox,
-   onCancel:()=>this.entry(this.lastEntry.legacy,this.lastEntry.sandbox,this.lastEntry.active,this.lastEntry.dispatch,'new'),
+   onCancel:()=>this.entry(this.lastEntry.legacy,this.lastEntry.sandbox,this.lastEntry.active,this.lastEntry.dispatch,'new',this.lastEntry.saves),
    onExportSandbox:this.handlers.exportSandbox,
    onCreate:this.handlers.createSandbox
   });
@@ -608,12 +613,12 @@ export class CampaignScreen{
   campaignContext.dataset.campaignDetail='campaign-context';
   campaignContext.append(node('summary','',
    (this.currentSlot==='dispatch'?'DISPATCH':
-    this.currentSlot==='sandbox'?'SANDBOX':'FIELD OPERATIONS')+
+    this.currentSlot==='operations'?'OPERATIONS':this.currentSlot==='sandbox'?'SANDBOX':'FIELD OPERATIONS')+
    ' · '+(isDispatchPilot(c)?dispatchDepartmentView(c).preset.replace(/^Dispatch /i,''):c.name??'Original Campaign')));
   campaignContext.append(node('p','campaign-home-identity',
    (this.currentSlot==='dispatch'?
     factionReference(currentDispatchReference(c))?.name??'Dispatch':
-    this.currentSlot==='sandbox'?'Sandbox Campaign':'Field Operations')));
+    this.currentSlot==='operations'?'Light Infantry Detachment':this.currentSlot==='sandbox'?'Sandbox Campaign':'Field Operations')));
   if(isDispatchPilot(c)){
    const identity=dispatchDepartmentView(c);
    campaignContext.append(node('p','campaign-home-identity',
@@ -664,7 +669,7 @@ export class CampaignScreen{
   const deploymentHeading=node('div','campaign-assignment-heading');
   const headingCopy=node('div');
   headingCopy.append(node('h2','','DEPLOYMENT TEAM'),
-   node('p','',isDispatchPilot(c)?c.squadIds.length+' / '+campaignDeploymentCapacity(c)+' assigned · adjust before deployment':'Select personnel for your next mission.'));
+   node('p','',(isDispatchPilot(c)||isOperationsCareer(c))?c.squadIds.length+' / '+campaignDeploymentCapacity(c)+' assigned · adjust before deployment':'Select personnel for your next mission.'));
   const readyAssigned=c.squadIds.filter(id=>{
    const o=c.operators.find(p=>p.id===id);
    return o&&canDeployPersonnel(o,c.rules?.template==='dispatch');
@@ -740,11 +745,11 @@ export class CampaignScreen{
      if(block){options.append(node('p','campaign-note',block),recruit);}
      else{options.append(node('p','campaign-note',campaignRecruitCandidate(c).callsign+' · joins your deployment team'),recruit);}
     }
-   }else if(isDispatchPilot(c)&&this.handlers.removeDeploymentMember&&c.squadIds.length>1){
+   }else if((isDispatchPilot(c)||isOperationsCareer(c))&&this.handlers.removeDeploymentMember&&c.squadIds.length>1){
     options.append(button('REMOVE FROM TEAM',()=>{closeSlotPicker();this.handlers.removeDeploymentMember?.(c.squadIds[slot]);}));
    }
    assignmentPicker.append(options);
-   if(isDispatchPilot(c)&&!slotDialog.open)slotDialog.showModal();
+   if((isDispatchPilot(c)||isOperationsCareer(c))&&!slotDialog.open)slotDialog.showModal();
   };
   for(let slot=0;slot<c.squadIds.length;slot++){
    const operator=validOperators.find(p=>p.id===c.squadIds[slot]);
@@ -785,7 +790,7 @@ export class CampaignScreen{
    change.setAttribute('aria-label','Change squad slot '+(slot+1));
    tile.append(inspect,change);slotList.append(tile);
   }
-  if(isDispatchPilot(c)){
+  if(isDispatchPilot(c)||isOperationsCareer(c)){
    const add=button('+ ADD OPERATOR · '+c.squadIds.length+'/'+campaignDeploymentCapacity(c),()=>showSlotPicker(c.squadIds.length),'campaign-uxr-add-operator');
    add.disabled=!!c.activeContractId||c.squadIds.length>=campaignDeploymentCapacity(c);
    if(c.squadIds.length>=campaignDeploymentCapacity(c))add.textContent='TEAM FULL · '+campaignDeploymentCapacity(c)+'/'+campaignDeploymentCapacity(c);
@@ -1108,7 +1113,13 @@ export class CampaignScreen{
     recover.disabled=!!c.activeContractId;
     personnel.append(recover);
    }
-  }else personnel.append(recruitment);
+  }else{
+   personnel.append(recruitment);
+   if(isOperationsCareer(c)&&this.handlers.standDown){
+    const recover=button('STAND DOWN · ADVANCE ONE DAY',this.handlers.standDown,'campaign-primary');
+    recover.disabled=!!c.activeContractId;personnel.append(recover);
+   }
+  }
   const notice=node('p','campaign-note',c.history.length?
    'LAST OPERATION: '+c.history[c.history.length-1].grade+' · '+c.history[c.history.length-1].outcome.toUpperCase():
    'No operations completed. Select your first contract.');
