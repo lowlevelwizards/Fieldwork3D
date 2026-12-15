@@ -4,6 +4,7 @@
  */
 import type {TeamActor} from './breach-game.ts';
 import type {Door} from './breach-core.ts';
+import type {SessionWorldGeometry} from './breach-world-context.ts';
 import {footAnchorReachable} from './breach-navigation.ts';
 import {footArticulation} from './breach-foot-articulation.ts';
 import type {FootTarget,FootstepInput,StepReason} from './breach-footsteps.ts';
@@ -194,14 +195,15 @@ export class ReplayMotionRecorder{
   setGaitDiagnosticObserver(actorId:string,sink?:import('./breach-gait-diagnostics.ts').GaitDiagnosticSink):void{
     this.gaitDiagnostic=sink?{actorId,sink}:undefined;
   }
-  record(time:number,actors:readonly TeamActor[],doors:readonly Door[]):void{
+  /** Production callers supply session geometry; omitted only by historical standalone tools. */
+  record(time:number,actors:readonly TeamActor[],doors:readonly Door[],world?:SessionWorldGeometry):void{
     // The foot planner invokes clearance synchronously. Bind its current
     // actor before every advance, instead of allocating one callback per
     // actor/tick. Doors remain the live argument to this record() call:
     // never cache a hinge position or a previous replay seek.
     let clearanceActor:TeamActor;
     const footAllowed=(point:{x:number;y:number})=>
-      footAnchorReachable(clearanceActor.p,point,doors);
+      footAnchorReachable(clearanceActor.p,point,doors,world);
     for(const actor of actors){
       // Footstep schedulers read the current point and copy any retained
       // anchors. They do not mutate the source actor's authoritative pose.
