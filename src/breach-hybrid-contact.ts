@@ -2,7 +2,7 @@
  * Uses the shared boot articulation rather than another bob oscillator.
  */
 import {footArticulation} from './breach-foot-articulation.ts';
-import type {FootstepInput,FootstepState,FootTarget}
+import type {FootstepInput,FootstepState,FootTarget,FootPhase,GroundPoint,StepReason}
   from './breach-footsteps.ts';
 const clamp=(n:number)=>Math.max(0,Math.min(1,n));
 const lerp=(a:number,b:number,t:number)=>a+(b-a)*t;
@@ -54,23 +54,30 @@ export function advanceHybridContact(f:FootstepState,time:number){
    }
  }
 }
-export function hybridFootTarget(f:FootstepState,input:FootstepInput):FootTarget{
- const t=f.phaseDuration>0?clamp((input.time-f.phaseStart)/
-   f.phaseDuration):1;
- const shape=footArticulation(f.phase,t);
- if(f.phase==='swinging'){
+/** Shared target geometry for fixed-step contacts and archived events.
+ * The caller owns phase timing; historical initial marks retain their own
+ * progress convention. No renderer state or collision query enters here. */
+export function sampleContactPhase(phase:FootPhase,progress:number,
+ from:GroundPoint,to:GroundPoint,fromYaw:number,toYaw:number,lift:number,
+ reason?:StepReason):FootTarget{
+ const t=clamp(progress),shape=footArticulation(phase,t);
+ if(phase==='swinging'){
   const x=ease(t);
-  return {position:{
-   x:lerp(f.swingFrom.x,f.swingTo.x,x),
-   y:lerp(f.swingFrom.y,f.swingTo.y,x)},
-   height:shape.rise*(f.swingLift??hybridSwingLift(input)),
-   worldYaw:f.fromYaw+Math.atan2(
-     Math.sin(f.targetYaw-f.fromYaw),
-     Math.cos(f.targetYaw-f.fromYaw))*x,
-   phase:f.phase,contact:false,progress:t,pitch:shape.pitch,
-   reason:f.reason};
+  return {position:{x:lerp(from.x,to.x,x),y:lerp(from.y,to.y,x)},
+   height:shape.rise*lift,
+   worldYaw:fromYaw+Math.atan2(Math.sin(toYaw-fromYaw),Math.cos(toYaw-fromYaw))*x,
+   phase,contact:false,progress:t,pitch:shape.pitch,...(reason?{reason}:{})};
  }
- return {position:{...f.plantedAt},height:0,worldYaw:f.worldYaw,
-   phase:f.phase,contact:f.contact,progress:t,pitch:shape.pitch,
-   reason:f.reason};
+ const before=phase==='unloading';
+ return {position:{...(before?from:to)},height:0,worldYaw:before?fromYaw:toYaw,
+  phase,contact:true,progress:t,pitch:shape.pitch,...(reason?{reason}:{})};
+}
+export function hybridFootTarget(f:FootstepState,input:FootstepInput):FootTarget{
+ const t=f.phaseDuration>0?clamp((input.time-f.phaseStart)/f.phaseDuration):1;
+ return sampleContactPhase(f.phase,t,
+  f.phase==='swinging'?f.swingFrom:f.plantedAt,
+  f.phase==='swinging'?f.swingTo:f.plantedAt,
+  f.phase==='swinging'?f.fromYaw:f.worldYaw,
+  f.phase==='swinging'?f.targetYaw:f.worldYaw,
+  f.swingLift??(f.phase==='swinging'?hybridSwingLift(input):0),f.reason);
 }
