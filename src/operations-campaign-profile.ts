@@ -18,6 +18,6 @@ export function isOperationsCareer(c:{rules?:{template:string};operationsProfile
  return c?.rules?.template==='operations'&&validOperationsProfile(c.operationsProfile);
 }
 export function operationsForce(c:{rules?:{template:string};operationsProfile?:unknown}|null|undefined):OperationsForce|undefined{
- if(!isOperationsCareer(c)||!validOperationsProfile(c?.operationsProfile))return undefined;
+ if(!c||!isOperationsCareer(c)||!validOperationsProfile(c.operationsProfile))return undefined;
  return c.operationsProfile.version===2?c.operationsProfile.force:undefined;
 }
