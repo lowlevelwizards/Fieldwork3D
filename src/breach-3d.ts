@@ -3289,7 +3289,7 @@ export class TacticalScene3D{
         // Build 181: both live and replay sample fixed-step recorded contacts;
         // rendering cannot advance a second independent live gait.
         deterministic:!!replay,
-        expectsContactTimeline:!!(replay||liveMotion),
+        contactTimeline:replay?'historical':liveMotion?'live':undefined,
         replayFeet:replay?.feet[actor.id]??liveMotion?.feet[actor.id],
         hybridSupport:true,
         acceleration:replay?.visualAcceleration?.[actor.id]??liveMotion?.visualAcceleration?.[actor.id]??
