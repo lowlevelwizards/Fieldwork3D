@@ -15,6 +15,9 @@ export const ASSIGNMENT_SETTINGS:Readonly<Record<AssignmentBand,AssignmentSettin
  established:{maxRisk:3,expandedChance:.20,hostileLimit:7,environment:{night:.20,evening:.25,failure:.14,deliberate:.08},window:3},
  veteran:{maxRisk:3,expandedChance:.35,hostileLimit:10,environment:{night:.35,evening:.22,failure:.23,deliberate:.18},window:3}
 };
+/** Settings are data; the same authoring/selection service can consume another
+ * profile when a playable Wasteland or sandbox assignment pool is authored. */
+export const ASSIGNMENT_PROFILES=Object.freeze({operations:{definitions:OPERATIONS_ASSIGNMENTS,settings:ASSIGNMENT_SETTINGS,forceContext:'military' as const}});
 export const assignmentBand=(tier:number):AssignmentBand=>tier<3?'opening':tier<5?'established':'veteran';
 const sample=(seed:number,salt:number)=>assignmentHash(seed^salt)/0x100000000;
 export function assignCampaignOperation(contract:Contract,band:AssignmentBand,recent:readonly Contract[],day:number,routine=false):Contract{
@@ -24,7 +27,7 @@ export function assignCampaignOperation(contract:Contract,band:AssignmentBand,re
  const actualBand=routine?'opening':band;
  const risk=Math.min(settings.maxRisk,routine?1:contract.risk) as 1|2|3;
  const scale=sample(contract.seed,0x11734)<settings.expandedChance?'expanded':'standard';
- const environment=campaignEnvironment(contract.seed,'military',undefined,undefined,undefined,settings.environment);
+ const environment=campaignEnvironment(contract.seed,ASSIGNMENT_PROFILES.operations.forceContext,undefined,undefined,undefined,routine?{night:0,evening:.22,failure:0,deliberate:0}:settings.environment);
  const assignment:CampaignAssignmentV1={version:1,profile:'operations',incidentId:selected.definition.id,archetype:selected.archetype,band:actualBand,environment,hostileLimit:settings.hostileLimit};
  return {...contract,assignment,risk,scale,title:selected.definition.name,
   description:selected.definition.leads[0]+' '+selected.definition.contexts[0]+(contract.followUpOf?' This order follows a previous assignment.':''),
@@ -45,4 +48,14 @@ export function validCampaignAssignment(value:unknown,kind:OperationKind):value 
 }
 export function assignmentSummary(a:CampaignAssignmentV1):string{
  return a.archetype.toUpperCase()+' · '+operationEnvironmentLabel(a.environment);
+}
+
+/** Single contract-to-runtime projection. Legacy Dispatch saves keep their
+ * persisted case envelope, not a duplicated or silently migrated record. */
+export function assignmentGeneration(contract:Pick<Contract,'assignment'|'dispatchCase'>){
+ const a=contract.assignment,d=contract.dispatchCase;
+ return {incidentId:a?.incidentId??d?.incidentId,archetype:a?.archetype??d?.archetype,hostileLimit:a?.hostileLimit??d?.hostileLimit,assignmentEnvironment:a?.environment,careerBand:d?.careerBand,environmentPolicy:d?.environmentPolicy,pressure:d?.pressure};
+}
+export function contractEnvironment(contract:Pick<Contract,'seed'|'assignment'|'dispatchCase'>,context?:'military'|'civilian'|'survival'){
+ return contract.assignment?.environment??campaignEnvironment(contract.seed,context,contract.dispatchCase?.careerBand,contract.dispatchCase?.environmentPolicy,contract.dispatchCase?.pressure);
 }
