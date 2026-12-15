@@ -165,6 +165,9 @@ export type ReplayFrame={
   dropped:DroppedMagazine[];impactMarks:ImpactMark[];grenades:FlashGrenade[];
   /** D15 optional world-firearm history; absent in old films. */
   droppedFirearms?:DroppedFirearm[];
+  /** Recorded squad observations; absence means legacy, not live truth. */
+  observedFirearms?:DroppedFirearm[];
+  observedContacts?:ReplayFrame['known'];
   flashBursts:FlashBurst[];flashRemaining:number;
   atmosphere?:Session['atmosphere'];
   smokeRegions?:Session['smokeRegions'];
@@ -400,6 +403,10 @@ export function snapshot(s:Session,seenGround?:string[],
           structuredClone(w.weaponConfiguration):undefined,
         secondaryEquipment:w.secondaryEquipment?
           structuredClone(w.secondaryEquipment):undefined}))),
+    ...(s.firearmMemory?{observedFirearms:reuseFrozenReplayValue([...s.firearmMemory.values()],priorEffects?.observedFirearms,
+      ()=>[...s.firearmMemory!.values()].map(item=>structuredClone(item)))}:{}),
+    ...(s.contactMemory?{observedContacts:reuseFrozenReplayValue([...s.contactMemory],priorEffects?.observedContacts,
+      ()=>[...s.contactMemory!].map(([id,m])=>[id,{...m,p:position(m.p)}]))}:{}),
     impactMarks:reuseFrozenReplayValue(s.impactMarks,priorEffects?.impactMarks,
       ()=>s.impactMarks.map(m=>({...m,p:position(m.p),...(m.surfaceRef?{surfaceRef:{...m.surfaceRef}}:{})}))),
     grenades:reuseFrozenReplayValue(s.grenades,priorEffects?.grenades,
@@ -790,6 +797,8 @@ export function applyReplayFrame(s:Session,f:ReplayFrame):void{
       structuredClone(w.weaponConfiguration):undefined,
     secondaryEquipment:w.secondaryEquipment?
       structuredClone(w.secondaryEquipment):undefined}));
+  s.firearmMemory=f.observedFirearms?new Map(f.observedFirearms.map(item=>[item.id,structuredClone(item)])):undefined;
+  s.contactMemory=f.observedContacts?new Map(f.observedContacts.map(([id,m])=>[id,{...m,p:position(m.p)}])):undefined;
   s.doors=f.doors.map(d=>({...d,a:position(d.a),b:position(d.b)}));
   s.objectRevision=f.objectRevision??0;
   // Seek/rewind restores the actual circuit state from this exact film frame.
