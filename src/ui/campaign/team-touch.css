@@ -40,3 +40,20 @@
 }
 
 .cxr-touch-team .cxr-touch-controls{position:sticky;bottom:0;z-index:4;align-self:end}
+
+/* Consistent four-column portrait footprint: do not grow two-person teams. */
+.campaign-release-c .cxr-touch-team .cxr-team-tiles,.cxr-touch-candidate-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.campaign-release-c .cxr-touch-team .campaign-uxr-slot-main{min-height:108px}
+.cxr-touch-team .campaign-uxr-slot-avatar{width:100%;max-width:100%;height:clamp(50px,8dvh,80px)}
+.cxr-touch-team .campaign-uxr-slot-main[data-readiness=empty]{color:var(--cx-muted);border-color:var(--cx-line)}
+.cxr-touch-team .campaign-uxr-slot-main[data-readiness=empty] .campaign-uxr-slot-top{color:var(--cx-muted)}
+.cxr-touch-team .cxr-touch-controls{position:static;grid-row:auto;align-self:auto}
+.cxr-touch-team .cxr-touch-hint{min-height:0;font-size:12px}
+.cxr-touch-team .cxr-touch-candidate{display:grid;justify-items:center;gap:4px;padding:6px 4px;min-width:0;min-height:100px;white-space:normal;text-align:center;overflow-wrap:anywhere}
+.cxr-touch-candidate[aria-pressed=true]{border-color:var(--cx-action);outline:1px solid var(--cx-action)}
+.cxr-touch-candidate small{font-size:10px;color:var(--cx-muted)}
+.cxr-touch-recruit-controls{display:flex;gap:6px;flex-wrap:wrap;padding:6px 0}
+.cxr-touch-recruit-controls[hidden]{display:none!important}
+.cxr-touch-recruit-controls button{min-height:44px;flex:1 1 auto}
+.cxr-touch-archive summary{min-height:44px;cursor:pointer}
+@media(max-width:340px){.campaign-release-c .cxr-touch-team .cxr-team-tiles,.cxr-touch-candidate-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
