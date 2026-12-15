@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newOperationsCampaign,readCampaign,createContracts,acceptContract,resolveOperation,standDownCampaignDay} from '../src/campaign-state.ts';
-import {ASSIGNMENT_SETTINGS,assignCampaignOperation,assignmentGeneration,contractEnvironment,validCampaignAssignment} from '../src/campaign-assignment-policy.ts';
+import {ASSIGNMENT_SETTINGS,assignAuthoredCampaignContract,assignmentGeneration,contractEnvironment,validCampaignAssignment} from '../src/campaign-assignment-policy.ts';
 import {selectCampaignAssignment} from '../src/campaign-assignment-selection.ts';
 import {OPERATIONS_ASSIGNMENTS} from '../src/briefing/operations-assignment-catalog.ts';
 import {DISPATCH_D8_INCIDENT_IDS,dispatchIncidentDefinition} from '../src/dispatch-case-contract.ts';
@@ -29,7 +29,15 @@ test('C2: shared selector preserves Dispatch selection and immutable existing co
  const defs=DISPATCH_D8_INCIDENT_IDS.map(dispatchIncidentDefinition);
  for(const kind of OPERATION_KINDS)for(let seed=1;seed<100;seed++){
   const offer=base(kind,seed),recent=['warrant-service','missing-person'];
+  // Frozen pre-refactor algorithm, independent of the shared implementation.
+  const hash=value=>{let x=value>>>0;x=Math.imul(x^(x>>>16),0x7feb352d)>>>0;x=Math.imul(x^(x>>>15),0x846ca68b)>>>0;return (x^(x>>>16))>>>0;};
+  const sh=s=>[...s].reduce((n,c)=>(Math.imul(n,31)+c.charCodeAt(0))>>>0,2166136261);
+  const scored=defs.filter(d=>d.missions.includes(kind)&&d.buildings?.length).map(def=>({def,weight:Math.max(1,Math.round(def.weight*100/(1+recent.slice(-7).filter(id=>id===def.id).length*3)))}));
+  let roll=hash(seed^sh(offer.id)^0x8d219e61)%scored.reduce((n,x)=>n+x.weight,0);
+  const definition=scored.find(x=>(roll-=x.weight)<0).def;
+  const archetype=definition.buildings[hash(seed^sh(definition.id)^0x61a3cc91)%definition.buildings.length];
   const selected=selectCampaignAssignment(offer,defs,recent);
+  assert.deepEqual(selected,{definition,archetype});
   const actual=assignDispatchCase(offer,recent);
   assert.equal(actual.dispatchCase.incidentId,selected.definition.id);
   assert.equal(actual.dispatchCase.archetype,selected.archetype);
@@ -43,8 +51,8 @@ test('C3: shared environment and assignment profiles keep a safe routine option,
   assert.ok(c.contracts.some(k=>k.risk===1&&k.assignment.environment.mode!=='night'&&k.assignment.environment.power==='supplied'));
   for(const band of Object.keys(ASSIGNMENT_SETTINGS)){
    for(let seed=1;seed<50;seed++){
-    const offer=assignCampaignOperation(base('clear',seed),band,[],1);
-    assert.equal(assignCampaignOperation(offer,'veteran',[],2),offer);
+    const offer=assignAuthoredCampaignContract(base('clear',seed),'operations',band,[],1);
+    assert.equal(assignAuthoredCampaignContract(offer,'operations','veteran',[],2),offer);
     assert.equal(offer.assignment.hostileLimit,ASSIGNMENT_SETTINGS[band].hostileLimit);
     assert.ok(offer.risk<=ASSIGNMENT_SETTINGS[band].maxRisk);
     assert.equal(contractEnvironment(offer,'military'),offer.assignment.environment);
