@@ -1313,9 +1313,15 @@ export function campaignRecruitBlock(c:CampaignState):string|null{
   const next=dispatchCareerProgress(c)?.next;
   return c.command||c.dispatchAuthorizations?'Roster full · earn the next personnel authorization':next?'Roster full · '+next.label+' at '+next.successful+' successful operations':'Active roster full';
  }
- if(!dispatchCareerProgress(c)&&campaignCatalogStockAtCapacity(c))return 'Weapon inventory at capacity';
+ if(!dispatchCareerProgress(c)&&campaignCatalogStockAtCapacity(c)&&!recruitStandardSpare(c))return 'Weapon inventory at capacity · issue or cancel pending requisition first';
  if(!canSpend(c,campaignRecruitCost(c)))return 'Insufficient funds';
  return null;
+}
+/** Reserve issue first when a matching standard service body already exists.
+ * Its serial and condition survive recruitment; no new duplicate body. */
+function recruitStandardSpare(c:CampaignState){
+ const force=operationsForce(c);if(!c.logistics||!force)return undefined;
+ return catalogOwnedStock(c).find(w=>w.condition>0&&matchingFamilyPreset(w.catalogBody)?.id===OPERATIONS_FORCES[force].weapon);
 }
 function buildRecruitCandidate(c:CampaignState,choice:number,used:readonly string[]):CampaignOperator{
  const i=c.logistics?nextRecruitIndex(c):c.operators.length;
@@ -1354,9 +1360,10 @@ export function hireRecruit(c:CampaignState,choice=0):CampaignState{
  const event:CareerEvent={id:'join-'+id+'-'+c.day,day:c.day,operatorId:id,
   kind:'joined',detail:'Joined the unit'};
  if(!hasIssuedPrimary(member.loadout))return projectCatalogInventory({...c,funds:charge(c,cost),operators:[...c.operators,member],journal:[...c.journal,event].slice(-1000)});
- const serial=newSerializedWeapon(nextCatalogWeaponSerial(c),member.weapon,c.day,member.weaponConfiguration.build);
+ const spare=recruitStandardSpare(c);
+ const serial=spare??newSerializedWeapon(nextCatalogWeaponSerial(c),member.weapon,c.day,member.weaponConfiguration.build);
  return projectCatalogInventory({...c,funds:charge(c,cost),operators:[...c.operators,{...member,weaponSerialId:serial.id}],
-  inventory:{...c.inventory,serializedWeapons:[...(c.inventory.serializedWeapons??[]),serial]},
+  inventory:{...c.inventory,serializedWeapons:spare?c.inventory.serializedWeapons:[...(c.inventory.serializedWeapons??[]),serial]},
   journal:[...c.journal,event].slice(-1000)});
 }
 
@@ -1368,7 +1375,7 @@ export const canAffordCampaignPurchase=(c:CampaignState,cost:number)=>
 const canSpend=canAffordCampaignPurchase;
 /** Prevent deductions when reconciliation would discard a newly purchased gun. */
 export const campaignCatalogStockAtCapacity=(c:CampaignState):boolean=>
- !c.inventory.serializedWeapons||c.inventory.serializedWeapons.length>=MAX_OWNED_WEAPONS;
+ !c.inventory.serializedWeapons||c.inventory.serializedWeapons.length+(c.logistics?.pending.filter(o=>o.kind==='weapon').reduce((n,o)=>n+o.quantity,0)??0)>=MAX_OWNED_WEAPONS;
 /** Historical API alias; no separate class-capacity ledger. */
 export const campaignWeaponStockAtCapacity=campaignCatalogStockAtCapacity;
 const charge=(c:CampaignState,cost:number)=>unlimitedDispatch(c)?c.funds:c.funds-cost;
