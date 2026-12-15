@@ -119,3 +119,18 @@ test('F4: explicit decline is optional and cannot change command, funds, stock o
  assert.equal(declineOperationalContinuation(declined,child.id),declined);
  assert.ok(safe(declined));assert.ok(readCampaign(JSON.stringify(declined)));
 });
+
+test('F3–F4: missing-person recovery remains a separate physical obligation and an expired window is reoffered',()=>{
+ const c=fixture(),root=c.contracts[0],missing=c.squadIds[1],returned=c.squadIds.filter(id=>id!==missing);
+ const first=settle(c,root,false,{casualties:[missing],leftBehindIds:[missing],extractedIds:returned,disposition:'withdrawn',recoveredEvidence:[evidence]});
+ const recovery=first.next.contracts.find(k=>k.recoveryOperatorId===missing&&k.status==='available');
+ assert.ok(recovery);assert.equal(recovery.kind,'rescue');assert.equal(recovery.continuity,undefined);
+ let next=first.next;
+ while(next.day<=recovery.deadline)next=standDownCampaignDay(next);
+ const retry=next.contracts.find(k=>k.recoveryOperatorId===missing&&k.status==='available');
+ assert.ok(retry);assert.notEqual(retry.id,recovery.id);
+ assert.equal(retry.continuity,undefined);assert.equal(retry.kind,'rescue');
+ assert.equal(next.operators.find(o=>o.id===missing).status,'lost');
+ assert.equal(next.contracts.filter(k=>k.recoveryOperatorId===missing&&k.status==='available').length,1);
+ assert.ok(readCampaign(JSON.stringify(next)));
+});
