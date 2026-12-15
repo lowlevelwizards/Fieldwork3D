@@ -9,7 +9,9 @@ import {dirname} from 'node:path';
 import {performance} from 'node:perf_hooks';
 import {createHash} from 'node:crypto';
 import {Vector3} from 'three';
-import {withTemporarySiteGeometry} from '../../src/breach-core.ts';
+import {withTemporarySiteGeometry,activeSite,WALLS,COVER} from '../../src/breach-core.ts';
+import {sessionWorldGeometry} from '../../src/breach-world-context.ts';
+import {footAnchorReachable} from '../../src/breach-navigation.ts';
 import {newSession,team,planMove,planWatch,planWait,stepSession,toggling} from '../../src/breach-game.ts';
 import {MissionRecorder} from '../../src/breach-replay.ts';
 import {createOperatorRig,poseOperator} from '../../src/breach-operator-rig.ts';
@@ -64,6 +66,17 @@ const cases=[
   assert.ok(planWatch(s,a.id,pt(300,120),undefined,'here'));
  }},
  {name:'hinged-threshold',site:stage1DoorSite(),settle:3,ticks:900,setup:(s,a)=>{
+  assert.ok(planMove(s,a.id,pt(310,350)));
+ }},
+ {name:'corner-reversal-aligned-world',alignWorld:true,settle:6,ticks:720,setup:(s,a)=>{
+  for(const p of [pt(185,120),pt(185,175),pt(120,175)])
+   assert.ok(planMove(s,a.id,p));
+ }},
+ {name:'corner-mirrored-aligned-world',alignWorld:true,settle:6,ticks:720,setup:(s,a)=>{
+  for(const p of [pt(185,120),pt(185,65),pt(120,65)])
+   assert.ok(planMove(s,a.id,p));
+ }},
+ {name:'hinged-threshold-aligned-world',alignWorld:true,site:stage1DoorSite(),settle:3,ticks:900,setup:(s,a)=>{
   assert.ok(planMove(s,a.id,pt(310,350)));
  }}
 ];
@@ -193,13 +206,29 @@ function summarize(rows,diagnostics){
 }
 const reports=[];
 for(const scenario of cases){
- const result=withTemporarySiteGeometry(null,()=>{
+ const result=withTemporarySiteGeometry(scenario.alignWorld?structuredClone(scenario.site??site):null,()=>{
   const s=newSession(0,undefined,'full-view','standard','hold',structuredClone(scenario.site??site));
   const a=team(s)[0];a.heading=0;a.weaponYaw=0;
   scenario.setup(s,a);assert.ok(planWait(s,a.id,scenario.settle??2));
   const recorder=new MissionRecorder(),rig=createOperatorRig(a.id,'blue',true);
   const frames=[],outcomes=[],diagnostics=[];
-  recorder.motion.setGaitDiagnosticObserver(a.id,event=>diagnostics.push(event));
+  // Read-only control: compare the existing global clearance decision with
+  // the authoritative session geometry for the same candidate. Does not
+  // change the existing planner result or rerun any gait step.
+  const world=sessionWorldGeometry(s);
+  const geometryContext={globalSite:activeSite()?.name??null,sessionSite:s.site?.name??null,
+    globalWalls:WALLS.length,sessionWalls:world.walls.length,
+    globalCover:COVER.length,sessionCover:world.cover.length};
+  let globalRejectSessionAccept=0,globalAcceptSessionReject=0;
+  recorder.motion.setGaitDiagnosticObserver(a.id,event=>{
+   if(event.kind==='candidate'){
+    const globalAllowed=event.veto!=='geometry';
+    const sessionAllowed=footAnchorReachable(a.p,event.position,s.doors,world);
+    if(!globalAllowed&&sessionAllowed)globalRejectSessionAccept++;
+    if(globalAllowed&&!sessionAllowed)globalAcceptSessionReject++;
+    diagnostics.push({...event,sessionAllowed});
+   }else diagnostics.push(event);
+  });
   try{
    recorder.capture(s,true);
    const sample=()=>{
@@ -224,7 +253,7 @@ for(const scenario of cases){
    assert.deepEqual(recorder.motion.presentation(t,[a.id],false),first);
    const archive=recorder.motion.toArchive();
    const track=archive.actors.find(track=>track.id===a.id);
-   return {name:scenario.name,summary:summarize(frames,diagnostics),
+   return {name:scenario.name,summary:{...summarize(frames,diagnostics),globalRejectSessionAccept,globalAcceptSessionReject,geometryContext},
     outcomeHash:hash(outcomes),contactHash:hash(track),frames,diagnostics};
   }finally{rig.dispose();}
  });
@@ -242,17 +271,29 @@ const parity=frozen.map(([name,outcomeHash,contactHash])=>{
  const actual=reports.find(r=>r.name===name);
  return {name,outcomes:actual?.outcomeHash===outcomeHash,contacts:actual?.contactHash===contactHash};
 });
+const worldControls=[
+ ['corner-reversal-extended','corner-reversal-aligned-world'],
+ ['corner-reversal-mirrored','corner-mirrored-aligned-world'],
+ ['hinged-threshold','hinged-threshold-aligned-world']
+].map(([reference,control])=>{
+ const a=reports.find(r=>r.name===reference),b=reports.find(r=>r.name===control);
+ return {reference,control,sameOutcomes:a.outcomeHash===b.outcomeHash,
+   sameContacts:a.contactHash===b.contactHash};
+});
 const report={schema:1,stage:'C0',baseline:'1b531e5b87e1cebc4d4f4a48aed322f0b365c9ed',
  clock:'simulation 60Hz; deterministic rig at exact tick; no interpolated scene',
  environment:{node:process.version,platform:process.platform,arch:process.arch},
  limitations:['Real motor and recorder, minimal rig adapter; not full tactical renderer or mobile GPU.',
  'Visible lowest shell vertices measure footwear floor height; flat phase centroid drift is not a rolling sole contact ID.',
  'Consecutive contact can include a full phase transition; investigate trace before classifying drift.',
- 'CPU timings are observational. Existing defects are reported, not hidden by new thresholds.'],
- cases:reports,parity};
+ 'CPU timings are observational. Existing defects are reported, not hidden by new thresholds.',
+ 'Aligned-world controls intentionally activate matching legacy geometry; reference cases retain prior setup. Extra session clearance probes are diagnostic only.'],
+ cases:reports,parity,worldControls};
 const outArg=process.argv.indexOf('--out');
 if(outArg>=0){const file=process.argv[outArg+1];assert.ok(file);mkdirSync(dirname(file),{recursive:true});writeFileSync(file,JSON.stringify(report,null,2)+'\n');}
 console.log(JSON.stringify(reports.map(({name,summary,outcomeHash,contactHash})=>({name,summary,outcomeHash,contactHash})),null,2));
 
 console.log('Frozen baseline parity',JSON.stringify(parity));
 if(parity.some(p=>!p.outcomes||!p.contacts))process.exitCode=1;
+
+console.log('World-context controls',JSON.stringify(worldControls));
