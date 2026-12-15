@@ -49,13 +49,17 @@ try{
    const actual=rig.feet.map(f=>f.shoe.getWorldPosition(v.clone()).toArray());
    const pose=rig.lastPose,recorded=motion.feet[actor.id];
    if(!recorded||!pose.replayFeet)throw Error('recorded contacts not forwarded');
+   if(rig.footsteps.initialized)throw Error('integrated rig advanced standalone gait');
+   if(!pose.expectsContactTimeline)throw Error('tactical contact ownership not labelled');
+   const evidence=recorder.motion.contactEvidence(actor.id,time,{x:expected.x,y:expected.z});
+   if(!evidence||JSON.stringify(evidence.map(f=>f.target))!==JSON.stringify(recorded))throw Error('support witness differs from recorded timeline');
    if(Math.abs(pose.seconds-time)>1e-7)throw Error('pose clock differs from recorder clock');
    if(Math.hypot(root[0]-expected.x,root[2]-expected.z)>1e-3)throw Error('scene root differs from interpolated motor');
    if(JSON.stringify(pose.replayFeet)!==JSON.stringify(recorded))throw Error('scene uses different contact facts');
    if(recorder.motion.stepEventCount!==before)throw Error('render advanced recorded gait');
    samples.push({label,tick:s.seconds,alpha,time,root,expected,heading:pose.heading,
     pelvisYaw:rig.legacyYaw,rootAxis:axis(rig.root,0,0,-1),chestAxis:axis(rig.chest,1,0,0),
-    weaponAxis:axis(rig.weapon,1,0,0),recorded,actual,gaps:[...rig.legGap]});
+    weaponAxis:axis(rig.weapon,1,0,0),recorded,actual,contactEvidence:evidence,gaps:[...rig.legGap]});
   };
   try{
    recorder.capture(s,true);sample(undefined,null,'planning');
