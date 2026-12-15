@@ -1,3 +1,5 @@
+import {requestCampaignRequisition,cancelCampaignRequisition} from './campaign-logistics.ts';
+import {serviceCampaignSquad} from './campaign-workshop.ts';
 import {issuedPrimarySettlement} from './breach-grounded-primary.ts';
 import {allowsCapturedPrimaryStock,captureRecoveredPrimaries} from './equipment-recovered-primary-stock.ts';
 import {calendarProjection,deferResponse,recallResponse,transferResponse,reopenResponse,responseTiming} from './dispatch-response-calendar.ts';
@@ -570,6 +572,9 @@ const campaignScreen=new CampaignScreen({
   c=>assignOperatorToSlot(c,slot,id),'Assigned to slot '+(slot+1)),
  removeDeploymentMember:id=>applyVisibleCampaignAction(c=>removeDeploymentMember(c,id),'Operator returned to reserve'),
  enableGearEconomy:()=>applyVisibleCampaignAction(enableCampaignGearEconomy,'Equipment ownership enabled · current issue retained'),
+ requestRequisition:(kind,id)=>applyVisibleCampaignAction(c=>requestCampaignRequisition(c,kind,id),'Request placed · paid once'),
+ cancelRequisition:id=>applyVisibleCampaignAction(c=>cancelCampaignRequisition(c,id),'Pending request cancelled · refund returned'),
+ serviceSquad:()=>applyVisibleCampaignAction(serviceCampaignSquad,'Available squad maintenance completed'),
  buyGearStock:id=>applyPaidGearAction(c=>buyCampaignGearStock(c,id),gearName(id)+' added to HQ stock',true),
  buyCatalogWeapon:(presetId)=>applyVisibleCampaignAction(
   c=>buyCatalogWeapon(c,presetId),(familyPreset(presetId)?.name??'Weapon')+' added to armory'),
