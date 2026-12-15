@@ -1,3 +1,5 @@
+import {operationsSuccessful} from './operations-content-policy.ts';
+import {operationsContentTier} from './operations-content-foundation.ts';
 import {operationsWardrobeAllowed} from './operations-wardrobe-policy.ts';
 import {FAMILY_PRESETS} from './equipment-weapon-families.ts';
 import {enableCampaignGearEconomy} from './campaign-gear-economy.ts';
@@ -240,6 +242,8 @@ export type CampaignState={
  dispatchCareerProfile?:DispatchPatrolProfile;
  dispatchAuthorizations?:AuthorizationState;
  operationsProfile?:OperationsCampaignProfile;
+ /** Lifetime successful operations, independent of the bounded report archive. */
+ operationsSuccessfulCount?:number;
 };
 /** Site/architectural intel is distinct from actionable objective location intel.
  * Previous successful cases contribute leads, not a guaranteed room. */
@@ -459,7 +463,7 @@ export function newOperationsCampaign(seed:number,force?:OperationsForce,name?:s
  });
  const career:CampaignState={...base,operationsProfile:force?newOperationsProfile(force):OPERATIONS_PROFILE,
   funds:OPERATIONS_START.funds,operators,inventory:{attachments:readAttachmentStock(null)},contracts:[],
-  ...(force?{supplies:{...base.supplies,flash:0,wedges:0}}:{})};
+  ...(force?{operationsSuccessfulCount:0,supplies:{...base.supplies,flash:0,wedges:0}}:{})};
  const next=reconcileCampaignWeaponOwnership({...career,contracts:createContracts(career.seed,1,[],career.regionalPressure,false,career)});
  return force?enableCampaignGearEconomy(next):next;
 }
@@ -697,11 +701,12 @@ export function readCampaign(raw:string|null):CampaignState|null{
   const smoke=validStock(rawStock.smoke),frag=validStock(rawStock.frag),chargeStock=validStock(rawStock['door-charge']),markerStock=validStock(rawStock['chem-light']);
   if(wedges===null||cuffs===null||smoke===null||frag===null||chargeStock===null||markerStock===null)return null;
   if(c.dispatchCareerProfile&&!validCareerEquipmentInventory({...c,operators}))return null;
+  if(c.operationsSuccessfulCount!==undefined&&(!operationsForce(c)||!Number.isSafeInteger(c.operationsSuccessfulCount)||c.operationsSuccessfulCount<0||c.operationsSuccessfulCount>=c.day||c.operationsSuccessfulCount<new Set(c.history.filter(r=>r.outcome==='success').map(r=>r.id)).size))return null;
   if(c.history.some(report=>report.narrativeSnapshot!==undefined&&(parsedRules?.template!=='dispatch'||!validDispatchNarrativeSnapshot(report.narrativeSnapshot,report.contractId))))return null;
   if(c.contracts.some(k=>responseIsQueued(k))&&!c.dispatchCareerProfile)return null;
    const normalizedBoard=reconcileDispatchCaseBoard({...c,rules:parsedRules??undefined});
    const contracts=parsedRules?.template==='dispatch'?normalizedBoard.contracts.map(k=>k.status==='available'&&k.recoveryOperatorId&&repairedCustody.has(k.recoveryOperatorId)?{...k,status:'expired' as const}:k.status==='available'?retainDispatchNarrative(k):k):c.contracts;
-  return reconcileCampaignWeaponOwnership({...c,contracts,squadIds:(parsedRules?.template==='dispatch'||isOperationsCareer(c))&&!c.activeContractId?chosen.filter(id=>!repairedCustody.has(id)&&operators.some(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired')):chosen,operators,
+  return reconcileCampaignWeaponOwnership({...c,...(operationsForce(c)?{operationsSuccessfulCount:operationsSuccessful(c)}:{}),contracts,squadIds:(parsedRules?.template==='dispatch'||isOperationsCareer(c))&&!c.activeContractId?chosen.filter(id=>!repairedCustody.has(id)&&operators.some(o=>o.id===id&&o.status!=='lost'&&o.status!=='retired')):chosen,operators,
     journal:[...c.journal,...[...repairedCustody].map(id=>({id:'custody-repair-'+id+'-'+c.day,day:c.day,operatorId:id,kind:'casualty-aftercare',detail:'Verified recovery receipt reconciled; restored to reserve without reissuing equipment'}))].slice(-1000),inventory:{
       serializedWeapons:(c.inventory as {serializedWeapons?:unknown})?.serializedWeapons as SerializedWeapon[]|undefined,
        ...(c.inventory?.catalogVersion===1?{catalogVersion:1 as const}:{}),
@@ -1058,6 +1063,7 @@ export function resolveOperation(c:CampaignState,r:CampaignReport):CampaignState
   if(narrativeSnapshot)persistedReport.narrativeSnapshot=narrativeSnapshot;
  }
  const settled:CampaignState={...calendar,day,
+  ...(operationsForce(c)?{operationsSuccessfulCount:operationsSuccessful(c)+(r.outcome==='success'?1:0)}:{}),
   // Primary mission rewards retain their established contract; additional
   // recovered evidence is awarded even after an organized withdrawal.
   // This settlement is protected by the existing appliedResults ID gate.
@@ -1326,12 +1332,26 @@ export const WEAPON_PRICES:Record<CampaignOperator['weapon'],number>={
  carbine:300,smg:260,rifle:420,shotgun:330
 };
 export const campaignWeaponPrice=(c:CampaignState,weapon:CampaignOperator['weapon'])=>careerWeaponPrice(c,weapon,WEAPON_PRICES[weapon]);
+/** Named conventional issue prices preserve existing class costs as a base.
+ * Provisional credit premiums reflect access/logistics, not new ballistic stats.
+ * Other modes retain their existing pricing. */
+export function campaignCatalogWeaponPrice(c:CampaignState,presetId:string):number{
+ const preset=familyPreset(presetId);if(!preset)return 0;
+ const base=campaignWeaponPrice(c,preset.weapon),force=operationsForce(c);
+ if(!force)return base;
+ const tier=operationsContentTier(force,'weapon-preset',presetId);
+ return tier===undefined?base:Math.round(base*([.85,1,1.15,1.3,1.5,1.65][tier-1]??1)/5)*5;
+}
 export function buyWeapon(c:CampaignState,weapon:CampaignOperator['weapon']):CampaignState{
+ if(operationsForce(c)){
+  const preset=FAMILY_PRESETS.find(p=>p.weapon===weapon&&mayChooseCampaignContent(c,'weapon-preset',p.id));
+  return preset?buyCatalogWeapon(c,preset.id):c;
+ }
  if(!mayChooseCampaignContent(c,'equipment','primary-'+weapon,'primary'))return c;
  const price=campaignWeaponPrice(c,weapon);
  if(!price||c.activeContractId||!canSpend(c,price)||
   campaignWeaponStockAtCapacity(c))return c;
- const preset=operationsForce(c)?FAMILY_PRESETS.find(p=>p.weapon===weapon&&mayChooseCampaignContent(c,'weapon-preset',p.id)):defaultCatalogReference(weapon);
+ const preset=defaultCatalogReference(weapon);
  if(!preset||c.dispatchCareerProfile&&!mayChooseCampaignContent(c,'weapon-preset',preset.id))return c;
  const body=issueWeaponPreset(preset.id).weaponConfiguration.build;
  if(!body||campaignCatalogStockAtCapacity(c))return c;
@@ -1345,7 +1365,7 @@ export function buyCatalogWeapon(c:CampaignState,presetId:string):CampaignState{
  const preset=familyPreset(presetId);
  if(!preset||!mayChooseCampaignContent(c,'weapon-preset',presetId)||
   !mayChooseCampaignContent(c,'equipment','primary-'+preset.weapon,'primary'))return c;
- const price=campaignWeaponPrice(c,preset.weapon);
+ const price=campaignCatalogWeaponPrice(c,presetId);
  if(!price||c.activeContractId||!canSpend(c,price)||campaignCatalogStockAtCapacity(c)||
   !c.inventory.serializedWeapons)return c;
  const body=issueWeaponPreset(presetId).weaponConfiguration.build;
