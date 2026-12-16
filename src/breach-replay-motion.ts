@@ -190,8 +190,8 @@ export class ReplayMotionRecorder{
     const footAllowed=(point:{x:number;y:number})=>
       footAnchorReachable(clearanceActor.p,point,doors,world);
     const clearanceRevision=world?.revision;
-    const footSwingAllowed=(from:{x:number;y:number},to:{x:number;y:number})=>
-      footSwingClear(from,to,doors,world);
+    const footSwingAllowed=(from:{x:number;y:number},to:{x:number;y:number},fromYaw:number,toYaw:number)=>
+      footSwingClear(from,to,doors,world,fromYaw,toYaw);
     for(const actor of actors){
       // Footstep schedulers read the current point and copy any retained
       // anchors. They do not mutate the source actor's authoritative pose.
