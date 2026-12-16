@@ -2,12 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newOperationsCampaign,acceptContract,resolveOperation,readCampaign,campaignIntelBalance} from '../src/campaign-state.ts';
 import {assignAuthoredCampaignContract} from '../src/campaign-assignment-policy.ts';
-import {investigationScope,retainInvestigationEvidence,scopedHistoricalIntel,historicalIntelNotes,validEvidenceDate} from '../src/campaign-intelligence.ts';
+import {investigationScope,retainInvestigationEvidence,scopedHistoricalIntel,historicalIntelNotes,validEvidenceDate,validOperationsIntelArchive,restoreOperationsIntel,compactOperationsIntel,OPERATIONS_INTEL_ARCHIVE_LIMIT,historicalIntelReports} from '../src/campaign-intelligence.ts';
 import {newSession} from '../src/breach-game.ts';
 import {assignmentGeneration} from '../src/campaign-assignment-policy.ts';
 import {compileMissionFacts} from '../src/briefing/mission-facts.ts';
 import {createOperationDossier} from '../src/briefing/briefing-composer.ts';
 import {attachCampaignDossierContext} from '../src/briefing/campaign-context.ts';
+import {createBriefingCardModel} from '../src/briefing/briefing-view-model.ts';
 
 const record={id:'h-document',kind:'communications',model:'phone',evidence:{group:'regular-force',topic:'equipment',equipment:['Recorded issue']}};
 function fixture(force='western'){
@@ -87,4 +88,52 @@ test('H3: same linked historical note appears in tactical dossier without alteri
  assert.deepEqual(contextual.campaign.priorRecordNotes.slice(1),notes);
  assert.deepEqual(contextual.claims,dossier.claims);
  assert.deepEqual(contextual.rendered,dossier.rendered);
+});
+
+test('H2: legacy save backfills only retained accountable reports; archive tampering fails import',()=>{
+ const c=fixture(),root=c.contracts[0];
+ const next=resolveOperation(acceptContract(c,root.id),report(c,root,{recoveredEvidence:[record],intelRecovered:1}));
+ const legacy=structuredClone(next);delete legacy.investigationEvidence;
+ const restored=readCampaign(JSON.stringify(legacy));assert.ok(restored);
+ assert.deepEqual(restored.investigationEvidence,next.investigationEvidence);
+ assert.equal(restored.intelligence,legacy.intelligence);
+ assert.equal(restored.funds,legacy.funds);
+ assert.deepEqual(restored.command,legacy.command);
+ assert.ok(validOperationsIntelArchive(restored));
+ const forged=structuredClone(restored);forged.investigationEvidence[0].receipt.evidence.equipment=['Unrecorded issue'];
+ assert.equal(readCampaign(JSON.stringify(forged)),null);
+ const wrongScope=structuredClone(restored);wrongScope.investigationEvidence[0].scopeId='wrong-root';
+ assert.equal(readCampaign(JSON.stringify(wrongScope)),null);
+ const badHistory={...legacy,history:legacy.history.map(r=>({...r,extractedIds:[],evacuatedIds:[]}))};
+ assert.equal(restoreOperationsIntel(badHistory),undefined);
+ const countOnly={...legacy,history:legacy.history.map(r=>({...r,recoveredEvidence:undefined}))};
+ assert.equal(restoreOperationsIntel(countOnly),undefined);
+});
+test('H2: bounded archive preserves active lineage before recent closed scopes',()=>{
+ const active={id:'active',status:'available'};
+ const old={sourceCaseId:'old',scopeId:'active',receipt:{id:'important',kind:'documents'},recordedDay:1};
+ const recent=Array.from({length:OPERATIONS_INTEL_ARCHIVE_LIMIT},(_,i)=>({sourceCaseId:'closed-'+i,scopeId:'closed-'+i,receipt:{id:'receipt',kind:'documents'},recordedDay:2}));
+ const compact=compactOperationsIntel({contracts:[active]},[old,...recent]);
+ assert.equal(compact.length,OPERATIONS_INTEL_ARCHIVE_LIMIT);
+ assert.equal(compact[0],old);
+ assert.ok(!compact.includes(recent[0]));
+ assert.equal(compact.at(-1),recent.at(-1));
+ assert.deepEqual(compactOperationsIntel({contracts:[active]},compact),compact);
+});
+test('H3: typed historical report remains historical, credible and independently dated',()=>{
+ const c=fixture(),root=c.contracts[0];
+ const next=resolveOperation(acceptContract(c,root.id),report(c,root,{recoveredEvidence:[record]}));
+ const child=next.contracts.find(k=>k.continuity?.sourceId===root.id);assert.ok(child);
+ const facts=scopedHistoricalIntel(next,child),reports=historicalIntelReports(facts);
+ assert.equal(reports[0].category,'equipment');
+ assert.equal(reports[0].recordedDay,c.day);
+ const brief={code:'TEST',name:'Test',building:'Site',layout:'Unknown',squad:4,notes:'No report',objective:'Objective',condition:'Condition',extraction:'Extraction'};
+ const dossier={identity:{title:'Test'},claims:[],classification:{intelMode:'true-blind'},incident:{lead:'Lead',context:'Context'},campaign:{region:'Area',risk:1,title:'Order',priorRecordNotes:reports.map(r=>r.text),priorRecordReports:reports}};
+ const model=createBriefingCardModel('intel',brief,dossier);
+ assert.equal(model.reports.case.length,1);
+ assert.equal(model.reports.case[0].confidence,'credible');
+ assert.equal(model.reports.case[0].freshness,'historical');
+ assert.equal(model.reports.case[0].recordedDay,c.day);
+ assert.equal(model.threat.confidence,'unknown');
+ assert.equal(historicalIntelReports(facts,0).length,0);
 });
