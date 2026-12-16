@@ -2,7 +2,8 @@
  * No live mission truth, coordinates, NPC IDs or second persistent fact ledger.
  * Scope is a case/operation lineage, NOT a persistent organization identity. */
 import type {CampaignState,CampaignReport,Contract,InvestigationEvidence} from './campaign-state.ts';
-import type {OppositionOrganizationId} from './opposition-organizations.ts';
+import {oppositionOrganization,type OppositionOrganizationId} from './opposition-organizations.ts';
+import {operationsForce} from './operations-campaign-profile.ts';
 import type {ClaimConfidence} from './briefing/briefing-types.ts';
 import {validRecoveredIntelReceipt,evidenceDescription,type IntelEvidence,type RecoveredIntelReceipt} from './breach-optional-intel.ts';
 
@@ -107,16 +108,22 @@ export type HistoricalIntelFact=Readonly<{
 }>;
 /** The fact is a dated reference, not proof the referenced group occupies
  * the new site. Unrelated roots never share knowledge simply by region. */
-export function scopedHistoricalIntel(c:Pick<CampaignState,'contracts'|'history'|'investigationEvidence'|'day'>,job:Contract):HistoricalIntelFact[]{
+type HistoricalIntelState=Pick<CampaignState,'contracts'|'history'|'investigationEvidence'|'day'>;
+export function scopedHistoricalIntel(c:HistoricalIntelState,job:Contract):HistoricalIntelFact[]{
  const current=c.contracts.find(k=>k.id===job.id);
- if(!current)return [];
- const scope=investigationScope(c,current);
+ return current?projectHistoricalIntel(c,investigationScope(c,current)):[];
+}
+/** A missing scope is used only by the explicitly dated Operations archive
+ * projection. Retain the exact legacy scoped path for accepted snapshots. */
+function projectHistoricalIntel(c:HistoricalIntelState,scope?:string):HistoricalIntelFact[]{
  const cases=new Map(c.contracts.map(k=>[k.id,k])),reports=new Map(c.history.map(r=>[r.contractId,r]));
  const seen=new Set<string>(),facts:HistoricalIntelFact[]=[];
  for(const item of c.investigationEvidence??[]){
-  if(item.scopeId!==scope||!validRecoveredIntelReceipt(item.receipt)||!item.receipt.evidence||!validEvidenceDate(item,c.day))continue;
+  if(scope!==undefined&&item.scopeId!==scope||!validRecoveredIntelReceipt(item.receipt)||!item.receipt.evidence||!validEvidenceDate(item,c.day))continue;
+  if(scope===undefined&&(!validDay(item.recordedDay)||item.recordedDay>=c.day||!item.scopeId||!item.sourceCaseId))continue;
   const source=cases.get(item.sourceCaseId),report=reports.get(item.sourceCaseId);
-  if(source&&(investigationScope(c,source)!==scope||!['completed','failed'].includes(source.status)))continue;
+  if(source&&(investigationScope(c,source)!==item.scopeId||!['completed','failed'].includes(source.status)))continue;
+  if(scope===undefined&&report&&!hasReturnedParticipant(report))continue;
   if(report&&(!report.recoveredEvidence?.some(r=>validRecoveredIntelReceipt(r)&&exactPayload(r)===exactPayload(item.receipt))||
     item.recordedDay!==undefined&&item.recordedDay!==report.day))continue;
   // No invented historic source: a retained record outlives bounded archives
@@ -126,7 +133,7 @@ export function scopedHistoricalIntel(c:Pick<CampaignState,'contracts'|'history'
   if(seen.has(id))continue;
   seen.add(id);
   const e=item.receipt.evidence;
-  facts.push({sourceCaseId:item.sourceCaseId,receiptId:item.receipt.id,scopeId:scope,subject:e.group,...(e.organizationId?{organizationId:e.organizationId}:{}),category:e.topic,
+  facts.push({sourceCaseId:item.sourceCaseId,receiptId:item.receipt.id,scopeId:item.scopeId,subject:e.group,...(e.organizationId?{organizationId:e.organizationId}:{}),category:e.topic,
     source:'recovered-record',confidence:'credible',freshness:'historical',
     ...(item.recordedDay!==undefined?{recordedDay:item.recordedDay}:report&&validDay(report.day)?{recordedDay:report.day}:{}),
     text:evidenceDescription(e)});
@@ -163,6 +170,28 @@ export function historicalIntelReports(facts:readonly HistoricalIntelFact[],limi
   if(out.length>=limit)break;
  }
  return out;
+}
+/** Organization history is an index of explicitly identified recovered
+ * records, not a relationship between assignments. It is never fed into
+ * site generation, live claims, or the accepted briefing snapshot. */
+export type OrganizationHistory=Readonly<{
+ id:OppositionOrganizationId;label:string;latestDay:number;records:number;
+ sourceOperations:number;lineages:number;reports:HistoricalIntelReport[];
+}>;
+export function organizationHistoricalIntel(c:CampaignState):OrganizationHistory[]{
+ if(!operationsForce(c))return [];
+ const byOrganization=new Map<OppositionOrganizationId,HistoricalIntelFact[]>();
+ for(const fact of projectHistoricalIntel(c)){
+  const id=fact.organizationId;
+  if(!id||oppositionOrganization(id)?.context!=='military')continue;
+  const rows=byOrganization.get(id)??[];
+  rows.push(fact);byOrganization.set(id,rows);
+ }
+ return [...byOrganization].map(([id,facts])=>({
+  id,label:oppositionOrganization(id)!.label,latestDay:facts[0]!.recordedDay!,
+  records:facts.length,sourceOperations:new Set(facts.map(f=>f.sourceCaseId)).size,
+  lineages:new Set(facts.map(f=>f.scopeId)).size,reports:historicalIntelReports(facts)
+ })).sort((a,b)=>b.latestDay-a.latestDay||a.label.localeCompare(b.label));
 }
 export function historicalIntelNotes(facts:readonly HistoricalIntelFact[],limit=4):string[]{
  return historicalIntelReports(facts,limit).map(r=>r.text);
