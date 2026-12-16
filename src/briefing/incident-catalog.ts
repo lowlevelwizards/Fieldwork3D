@@ -1,7 +1,9 @@
+import {OPERATIONS_ASSIGNMENTS} from './operations-assignment-catalog.ts';
 /** Authored incident motives. Restrictive gates take precedence over weights. */
 import type {IncidentDefinition,MissionTruth} from './briefing-types.ts';
 
 export const INCIDENTS:readonly IncidentDefinition[]=[
+ ...OPERATIONS_ASSIGNMENTS,
   {
     id:'warrant-service',name:'High-Risk Warrant',missions:['capture'],
     buildings:['house','townhouse','apartment','motel','office','retail','garage'],
@@ -346,6 +348,6 @@ export function isIncidentEligible(truth:MissionTruth,def:IncidentDefinition):bo
   if(def.needs==='rescue-target'&&!truth.rescueTargetPresent)return false;
   return true;
 }
-export function eligibleIncidents(truth:MissionTruth):IncidentDefinition[]{
-  return INCIDENTS.filter(def=>isIncidentEligible(truth,def));
+export function eligibleIncidents(truth:MissionTruth,requestedId?:string):IncidentDefinition[]{
+  return INCIDENTS.filter(def=>(!def.explicitOnly||def.id===requestedId)&&isIncidentEligible(truth,def));
 }

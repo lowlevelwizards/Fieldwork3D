@@ -1,10 +1,10 @@
 /** C0.2: pure user-authored campaign draft. This never touches saved state. */
 import {createCampaignRules,readCampaignRules,
- type CampaignIntelRule,type CampaignScaleRule,type CampaignRules}
+ type CampaignIntelRule,type CampaignScaleRule,type CampaignAmbientRule,type CampaignRules}
  from './campaign-rules.ts';
 
 export type CampaignCreationDraft={
- name:string;seed:string;intel:CampaignIntelRule;scale:CampaignScaleRule;
+ name:string;seed:string;intel:CampaignIntelRule;scale:CampaignScaleRule;ambient?:CampaignAmbientRule;
 };
 export type ValidCampaignCreation={
  ok:true;name:string;seed:number|null;rules:CampaignRules;
@@ -29,8 +29,9 @@ export function validateCampaignDraft(value:unknown):CampaignCreationResult{
  const seed=seedText?Number(seedText):null;
  if(seed!==null&&(!Number.isSafeInteger(seed)||seed<1||seed>0xffffffff))
   return {ok:false,error:'Seed must be a whole number from 1 to 4294967295.'};
- const rules=readCampaignRules({version:1,template:'custom',
-  mission:{intel:draft.intel,scale:draft.scale}});
+ const rules=readCampaignRules({version:draft.ambient===undefined||draft.ambient==='standard'?1:2,template:'custom',
+  mission:{intel:draft.intel,scale:draft.scale},
+  ...(draft.ambient===undefined||draft.ambient==='standard'?{}:{encounter:{ambient:draft.ambient}})});
  if(!rules)return {ok:false,error:'Unsupported campaign rule selection.'};
- return {ok:true,name,seed,rules:createCampaignRules('custom',rules.mission)};
+ return {ok:true,name,seed,rules:createCampaignRules('custom',rules.mission,rules.version===2?rules.encounter.ambient:undefined)};
 }

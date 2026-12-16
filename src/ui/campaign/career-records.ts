@@ -1,7 +1,11 @@
 import {CAPABILITIES,authorizationReceiptIds} from '../../dispatch-career-authorizations.ts';
 import {conductLabel} from '../../dispatch-operational-assessment.ts';
 import type {CampaignState,CampaignReport} from '../../campaign-state.ts';
-import {recoveredEvidenceSummary} from '../../breach-optional-intel.ts';
+import {organizationHistoricalIntel} from '../../campaign-intelligence.ts';
+import {recoveredEvidenceSummary,validRecoveredIntelReceipt} from '../../breach-optional-intel.ts';
+import {operationsForce} from '../../operations-campaign-profile.ts';
+import {commandReceiptLabel} from '../../career-command-policy.ts';
+import {continuationReceiptLabel} from '../../operations-continuity.ts';
 import {uiNode as node,uiButton as button} from '../dom-elements.ts';
 import {focusCampaignDetail} from './focused-detail.ts';
 import {operationTitle,operationOutcome,filterOperationRecords,projectOperationRecord,type OperationFilter} from './career-records-summary.ts';
@@ -10,12 +14,12 @@ export type OperationRecordState={selected:string|null;filter:OperationFilter;qu
 export function createOperationRecord(c:CampaignState,r:CampaignReport,a:{replay?:(id:string)=>void;personnel?:(id:string)=>void}){
  const p=projectOperationRecord(c,r),root=node('article','campaign-operation-record cxr-operation-report');
  if(!p)return root;
- const report=p.report;root.dataset.reportId=report.id;
- root.append(node('small','campaign-note','Day '+report.day+' · Grade '+report.grade),node('h2','',p.title));
+ const report=p.report,conventional=!!operationsForce(c);root.dataset.reportId=report.id;
+ root.append(node('small','campaign-note','Day '+report.day+' · Grade '+report.grade+(conventional&&report.operationScore!==undefined?' · '+report.operationScore+'/100':'')),node('h2','',p.title));
  const outcome=node('strong','cxr-operation-outcome',p.outcome);outcome.dataset.outcome=report.outcome;
  root.append(outcome,node('p','campaign-note',report.objective?'Objective recorded complete':'Objective recorded incomplete'));
  const metrics=node('div','cxr-career-metrics');
- for(const [label,value] of [['Duration',Math.floor(report.elapsed/60)+'m '+Math.floor(report.elapsed%60)+'s'],['Participants',String(report.participatingIds.length)],['Verified evidence',p.evidence===null?'Not recorded':String(p.evidence)],['Casualties',String(new Set(report.casualties).size)]]){
+ for(const [label,value] of [['Duration',Math.floor(report.elapsed/60)+'m '+Math.floor(report.elapsed%60)+'s'],['Participants',String(report.participatingIds.length)],conventional?['Recovered records',report.recoveredEvidence===undefined?'Not recorded':String(report.recoveredEvidence.filter(validRecoveredIntelReceipt).length)]:['Verified evidence',p.evidence===null?'Not recorded':String(p.evidence)],['Casualties',String(new Set(report.casualties).size)]]){
   const cell=node('div');cell.append(node('strong','',value),node('small','',label));metrics.append(cell);
  }
  root.append(metrics);
@@ -30,6 +34,14 @@ export function createOperationRecord(c:CampaignState,r:CampaignReport,a:{replay
   participants.append(row);
  }
  root.append(participants);
+ if(conventional&&(report.commandReceipt||report.continuationOrder||report.routineAllocation)){
+  const consequences=node('section','cxr-record-section');consequences.append(node('h3','','Command & replenishment'));
+  if(report.commandReceipt)consequences.append(node('p','campaign-note',commandReceiptLabel(report.commandReceipt)));
+  if(report.continuationOrder)consequences.append(node('p','campaign-note',continuationReceiptLabel(report.continuationOrder)));
+  const allocation=report.routineAllocation;
+  if(allocation&&(allocation.ammo||allocation.medical||allocation.sample))consequences.append(node('p','campaign-note','Standard replenishment · '+allocation.ammo+' rounds · '+allocation.medical+' medical packs'+(allocation.sample?' · '+allocation.sample:'')));
+  root.append(consequences);
+ }
  if(p.standing||p.milestones.length||p.delivered!==null){
   const consequences=node('section','cxr-record-section');consequences.append(node('h3','','Department developments'));
   if(p.standing){const s=p.standing;consequences.append(node('p','',s.standingBefore+' → '+s.standingAfter+' standing ('+(s.standingDelta>0?'+':'')+s.standingDelta+')'),node('p','campaign-note',s.operatingSupport+' CR operating support'));for(const award of s.recognitions)consequences.append(node('p','campaign-distinction',award));}
@@ -49,6 +61,27 @@ export function createOperationRecord(c:CampaignState,r:CampaignReport,a:{replay
   detail.addEventListener('toggle',()=>{if(!detail.open||detail.childElementCount>1)return;for(const [label,value] of [['Reported / unconfirmed',closeout.reported],['Recorded outcome',closeout.recorded],['Force review',closeout.forceEvidence],['Case relationship',closeout.relationship]])detail.append(node('h4','',label),node('p','campaign-note',value));});
   root.append(detail);
  }
+ return root;
+}
+/** Read-only organization history belongs with operation records, never
+ * live threat disclosure or an extra campaign navigation destination. */
+export function createOrganizationRecords(c:CampaignState):HTMLElement|null{
+ const organizations=organizationHistoricalIntel(c);
+ if(!organizations.length)return null;
+ const root=node('details','campaign-case-history');
+ root.dataset.campaignDetail='opposition-records';
+ root.append(node('summary','','Opposition records · '+organizations.length+' '+(organizations.length===1?'organization':'organizations')));
+ root.addEventListener('toggle',()=>{
+  if(!root.open||root.childElementCount>1)return;
+  root.append(node('p','campaign-note','Recovered historical references only. Current affiliation and presence are unconfirmed.'));
+  for(const org of organizations){
+   const group=node('details','campaign-investigation-group');
+   group.append(node('summary','',org.label+' · '+org.records+' '+(org.records===1?'record':'records')));
+   group.append(node('p','campaign-note',org.sourceOperations+' '+(org.sourceOperations===1?'operation':'operations')+' · latest Day '+org.latestDay));
+   for(const report of org.reports)group.append(node('p','campaign-note',report.text));
+   root.append(group);
+  }
+ });
  return root;
 }
 export function createOperationHistory(c:CampaignState,a:{state:OperationRecordState;replay?:(id:string)=>void;personnel?:(id:string)=>void}){

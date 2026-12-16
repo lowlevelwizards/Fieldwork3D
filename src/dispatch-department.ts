@@ -1,3 +1,4 @@
+import {clampCareer,advanceCareerStanding} from './career-progression-core.ts';
 /** D11: bounded, evidence-aware departmental progression.
  * Pure post-operation settlement. This has no combat/fog/ROE authority.
  * Dispatch standing records operational outcomes, never legal culpability.
@@ -21,7 +22,7 @@ export type DispatchCareerReceiptV1=Readonly<{
 export const STARTING_DISPATCH_STANDING=50;
 const MAX_RECORDS=1000000;
 const LIMIT_SUPPORT=1000000000;
-const bounded=(n:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,n));
+const bounded=clampCareer;
 const whole=(n:unknown,max:number):n is number=>
  typeof n==='number'&&Number.isSafeInteger(n)&&n>=0&&n<=max;
 const object=(v:unknown):v is Record<string,unknown>=>
@@ -66,7 +67,7 @@ export function dispatchStandingTier(standing:number):string{
  return standing>=85?'EXPERIENCED':standing>=65?'ESTABLISHED':
   standing>=40?'DEVELOPING':'RECOVERING';
 }
-export const applyDispatchStandingDelta=(standing:number,delta:number)=>bounded(standing+delta,0,100);
+export const applyDispatchStandingDelta=advanceCareerStanding;
 export function advanceDispatchDepartment(
  previous:DispatchDepartmentV1|undefined,
  report:Pick<CampaignReport,'outcome'|'grade'|'objective'|'casualties'|'dispatchForce'>,

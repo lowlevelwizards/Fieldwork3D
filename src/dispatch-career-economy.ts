@@ -1,3 +1,4 @@
+import {careerNetFunding} from './career-progression-core.ts';
 import {GRADE_CONSEQUENCES,type GradedOperation} from './breach-operation-grade.ts';
 /** Release C: Department Career discretionary funding, price policy and receipts.
  * Routine support is distinct from paid HQ reserves and condition-based servicing.
@@ -20,7 +21,7 @@ export type FundingReceipt=Readonly<{version:1|2;allocation:number;conductSuppor
 export function incidentAllocation(k:Contract){const band=k.dispatchCase?.careerBand??Math.max(0,k.risk-1);const base=[110,130,155,185,220][band]??110;return base+(k.dispatchCase?.pressure?([0,0,15,25,35][band]??0):0);}
 export function fundedCareer(c:Pick<CampaignState,'dispatchAuthorizations'>){return !!c.dispatchAuthorizations;}
 export function quoteIncidentFunding(c:CampaignState,k:Contract){return fundedCareer(c)?incidentAllocation(k):k.reward;}
-export function incidentFundingLabel(c:CampaignState,k:Contract){return quoteIncidentFunding(c,k)+' CR'+(fundedCareer(c)?' base allocation':'');}
+export function incidentFundingLabel(c:CampaignState,k:Contract){return quoteIncidentFunding(c,k)+' CR'+(fundedCareer(c)||c.command?' base allocation':'');}
 export function projectedCareerFunding(c:CampaignState,k:Contract){
  const allocation=incidentAllocation(k);
  const active=c.operators.filter(o=>o.status!=='lost'&&o.status!=='retired').length;
@@ -30,7 +31,7 @@ export function projectedCareerFunding(c:CampaignState,k:Contract){
 export function assessCareerFunding(c:CampaignState,k:Contract,conduct:ConductReceipt|null,performance?:GradedOperation|null):FundingReceipt{
  const {allocation,overhead}=projectedCareerFunding(c,k);
  const conductSupport=!conduct||conduct.seriousHarm?0:performance?GRADE_CONSEQUENCES[performance.grade].bonus:conduct.score>=95?90:conduct.score>=80?60:conduct.score>=65?30:0;
- return {version:performance?2:1,allocation,conductSupport,overhead,net:allocation+conductSupport-overhead};
+ return {version:performance?2:1,allocation,conductSupport,overhead,net:careerNetFunding(allocation,conductSupport,overhead)};
 }
 export function validFundingReceipt(v:unknown):v is FundingReceipt{
  if(!v||typeof v!=='object')return false;const a=v as FundingReceipt;

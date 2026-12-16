@@ -23,6 +23,8 @@ export function reconcileIntelligence(
       (input.heardOnly?' · '+input.heardOnly+' additional audio-only contact'+
         (input.heardOnly===1?'':'s'):'')+'.'
   ];
+  const historical=dossier.campaign?.priorRecordReports??[];
+  if(historical.length)lines.push('PRIOR RECORDS (NOT CURRENT CONTACTS)',...historical.map(r=>r.text));
   if(input.outcome==='success'){
     lines.push('POST-OPERATION REVIEW',
       'Encounter record: '+input.totalHostiles+' armed occupant'+

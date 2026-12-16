@@ -20,7 +20,7 @@ export function renderCampaignCreator(root:HTMLElement,options:{
  const header=element('header');
  header.append(element('small','FIELDWORK / CLASSIC SANDBOX'),
   element('h1','CREATE SANDBOX CAMPAIGN'));
- const intro=element('p','Keep a persistent squad and campaign career. Choose your mission intelligence and map scale; other existing game rules remain in effect.');
+ const intro=element('p','Keep a persistent squad and campaign career. Choose mission intelligence, map scale and quiet NPC variety.');
  const form=element('form');
  form.noValidate=true;
  let draft=defaultCampaignDraft();
@@ -51,6 +51,9 @@ export function renderCampaignCreator(root:HTMLElement,options:{
   ['contract','Follow contract'],['standard','Standard'],
   ['expanded','Expanded']
  ],draft.scale);
+ const ambient=makeChoice('QUIET NPC VARIETY',[
+  ['standard','Standard'],['refined','Varied quiet routines and idle poses']
+ ],draft.ambient??'standard');
  const fixed=element('details');fixed.className='campaign-creator-future';
  fixed.append(element('summary','WHAT PERSISTS?'),
   element('p','Operator careers, injuries, owned equipment, ammunition, weapon servicing and contracts persist. These systems are not customizable in Classic Sandbox.'));
@@ -77,17 +80,19 @@ export function renderCampaignCreator(root:HTMLElement,options:{
  const read=()=>({
   name:name.value,seed:seed.value,
   intel:intel.value as CampaignCreationDraft['intel'],
-  scale:scale.value as CampaignCreationDraft['scale']
+  scale:scale.value as CampaignCreationDraft['scale'],
+  ambient:ambient.value as CampaignCreationDraft['ambient']
  });
  const refresh=()=>{
   draft=read();const validation=validateCampaignDraft(draft);
   create.disabled=!validation.ok||submitting;
   summary.textContent='INTELLIGENCE · '+(intel.selectedOptions[0]?.textContent??'')+
    ' · MAP · '+(scale.selectedOptions[0]?.textContent??'')+
+   ' · NPCs · '+(ambient.selectedOptions[0]?.textContent??'')+
    ' · '+(seed.value.trim()?'Fixed seed '+seed.value.trim():'Random seed');
   error.textContent=validation.ok?'':validation.error;
  };
- for(const input of [name,seed,intel,scale])input.addEventListener('input',refresh);
+ for(const input of [name,seed,intel,scale,ambient])input.addEventListener('input',refresh);
  let submitting=false;
  form.addEventListener('submit',event=>{
   event.preventDefault();if(submitting)return;

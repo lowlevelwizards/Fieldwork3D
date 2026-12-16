@@ -4,6 +4,7 @@ import {pointInExtraction} from './breach-extraction-zone.ts';
  * extraction accountability. No renderer, save or AI owns these records.
  */
 import {AI_GROUP_PROFILES,AI_GROUP_KINDS,AI_COMPETENCE,type AiGroupKind,type AiCompetence} from './breach-ai-group-profiles.ts';
+import {oppositionOrganization,validOrganizationMembership,type OppositionOrganizationId} from './opposition-organizations.ts';
 import type {ThreatGroupFacts} from './briefing/threat-dossier.ts';
 import type {Site} from './breach-site.ts';
 import {pointToSegment,withTemporarySiteGeometry,passable,route,type Pt,type Obstacle} from './breach-core.ts';
@@ -267,6 +268,7 @@ export function optionalIntelRecovered(s:IntelMission):OptionalIntelItem[]{
  * A receipt is evidence type, not an omniscient identity or location dump. */
 export type IntelEvidence={
  topic:'affiliation'|'personnel'|'equipment'|'associates';group:AiGroupKind;
+ organizationId?:OppositionOrganizationId;
  tiers?:AiCompetence[];equipment?:string[];
 };
 export type RecoveredIntelReceipt={id:string;kind:OptionalIntelKind;model?:OptionalIntelModel;evidence?:IntelEvidence};
@@ -281,6 +283,7 @@ export function attachIntelEvidence(items:readonly OptionalIntelItem[],groups:re
   const topic:IntelEvidence['topic']=item.model==='papers'||item.model==='notebook'?'personnel':
    item.kind==='digital'?'equipment':item.kind==='communications'?'associates':'affiliation';
   item.evidence={topic,group:g.kind,
+   ...(validOrganizationMembership(g.organizationId,g.kind)?{organizationId:g.organizationId}:{}),
    ...(topic==='personnel'?{tiers:[...g.tiers]}:{}),
    ...(topic==='equipment'?{equipment:[...g.weapons,...g.armor].slice(0,12)}:{})};
  }
@@ -289,11 +292,13 @@ function validIntelEvidence(raw:unknown):raw is IntelEvidence{
  if(!raw||typeof raw!=='object')return false;
  const e=raw as IntelEvidence;
  return ['affiliation','personnel','equipment','associates'].includes(e.topic)&&AI_GROUP_KINDS.includes(e.group)&&
+  (e.organizationId===undefined||validOrganizationMembership(e.organizationId,e.group))&&
   (e.tiers===undefined||Array.isArray(e.tiers)&&e.tiers.length<=4&&e.tiers.every(t=>AI_COMPETENCE.includes(t)))&&
   (e.equipment===undefined||Array.isArray(e.equipment)&&e.equipment.length<=12&&e.equipment.every(x=>typeof x==='string'&&x.length<=120));
 }
 export function evidenceDescription(e:IntelEvidence):string{
- const group=AI_GROUP_PROFILES[e.group].label;
+ const organization=validOrganizationMembership(e.organizationId,e.group)?oppositionOrganization(e.organizationId):undefined;
+ const group=organization?organization.label+' ('+AI_GROUP_PROFILES[e.group].label+')':AI_GROUP_PROFILES[e.group].label;
  return group+' — '+(e.topic==='personnel'?'personnel records'+(e.tiers?.length?': '+e.tiers.join(', '):''):
   e.topic==='equipment'?'equipment records'+(e.equipment?.length?': '+e.equipment.join(', '):''):
   e.topic==='associates'?'communications / associated contacts':'affiliation record');

@@ -1,3 +1,4 @@
+import {operationsForce} from '../operations-campaign-profile.ts';
 import {quoteCampaignSecondaryRecipe} from '../equipment-campaign-quick-prep.ts';
 import {equipCampaignWeaponAttachment,purchaseAndEquipWeaponAttachment} from '../campaign-state.ts';
 import type {StudioEntry} from './navigation.ts';
@@ -62,6 +63,7 @@ export function mountContextualStudio(host:HTMLElement,config:OperatorStudioBrid
  const locked=()=>disposed||!!tx.blocked;
  let appearanceRevision=-1;const appearanceCache=new Map<string,ReturnType<typeof studioAppearanceGroups>>();
  const restricted=()=>{const s=tx.read();return s.mode==='campaign'&&!dispatchPilotUnclassifiedEditingEnabled(s.campaign);};
+ const conventional=()=>{const s=tx.read();return s.mode==='campaign'&&!!operationsForce(s.campaign);};
  const label=(message='')=>{
   const s=tx.read(),cost=initial.mode==='campaign'&&s.mode==='campaign'?Math.max(0,initial.campaign.funds-s.campaign.funds):0;
   status.textContent=message||tx.blocked||(tx.dirty?(cost?cost+' CR':'Unsaved'):'');
@@ -115,7 +117,7 @@ export function mountContextualStudio(host:HTMLElement,config:OperatorStudioBrid
    }:undefined,state.mode==='campaign'&&restricted()?(slot,itemId,current)=>{
     return studioCampaignGearCatalog(state.campaign,slot,itemId,current);
    }:undefined);
-   return {member:m,sources,locked:readOnly,arsenalDisabled:restricted(),thumbnailTarget:(slot,itemId)=>studioDetailedThumbnail(m,slot,itemId)};
+   return {member:m,sources,locked:readOnly,arsenalDisabled:restricted()&&!(state.mode==='campaign'&&operationsForce(state.campaign)),thumbnailTarget:(slot,itemId)=>studioDetailedThumbnail(m,slot,itemId)};
   },
   equip:(id,slot,itemId)=>stage(id,{kind:'equip',slot,itemId}),
   shield:{catalog:()=>{const s=tx.read();return s.mode==='campaign'?campaignCatalogDisposition(s.campaign,'shield','shield'):{state:'available',reason:'Available'};},quote:(id,model)=>{const state=tx.read();const next=applyStudioModeCommand(state,id,{kind:'shield',model});return !!next&&next!==state;},choose:(id,model)=>stage(id,{kind:'shield',model})},
@@ -149,9 +151,9 @@ export function mountContextualStudio(host:HTMLElement,config:OperatorStudioBrid
    reset:()=>{const ok=tx.reload();label();return ok;}}
  });
  const arsenal=createStudioArsenal({
-  equipped:route=>route.operatorId&&!restricted()&&!locked()?equippedStudioBuild(member(route.operatorId),route.slot):null,
+  equipped:route=>route.operatorId&&(!restricted()||conventional())&&!locked()?equippedStudioBuild(member(route.operatorId),route.slot):null,
   primaryContext:route=>{
-   const id=route.operatorId;if(!id||restricted()||locked())return undefined;
+   const id=route.operatorId;if(!id||restricted()&&!conventional()||locked())return undefined;
    const revision=tx.revision,stale=()=>locked()||tx.revision!==revision;
    return {mode,applyLabel:'STAGE WEAPON',
     quote:recipe=>stale()?{valid:false,canCommit:false,reason:'Operator draft changed. Reopen workbench.'}:quoteStudioModePrimary(tx.read(),id,recipe),

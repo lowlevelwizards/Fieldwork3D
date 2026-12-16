@@ -1,3 +1,4 @@
+import {operationsForce} from '../operations-campaign-profile.ts';
 import {hasIssuedPrimary} from '../equipment-loadouts.ts';
 import {applyCampaignSecondaryRecipe} from '../equipment-campaign-quick-prep.ts';
 /** SU18/19: authorized command projection for actual mode states.
@@ -69,7 +70,7 @@ function campaignEquip(c:CampaignState,id:string,slot:LoadoutSlot,itemId:string)
   if(itemId==='catalog-current'||hasIssuedPrimary(m.loadout)&&m.weaponConfiguration.build&&matchingFamilyPreset(m.weaponConfiguration.build)?.id===itemId)return c;
   const issued=equipCampaignOwnedPreset(c,id,itemId);
   if(issued!==c)return issued;
-  const offer=c.dispatchCareerProfile?catalogWeaponQuote(c,itemId):undefined;
+  const offer=c.dispatchCareerProfile||operationsForce(c)?catalogWeaponQuote(c,itemId):undefined;
   if(offer?.canPurchase&&offer.stock===0){const purchased=purchaseAndEquipCatalogWeapon(c,id,itemId);if(purchased!==c)return purchased;}
   return null;
  }

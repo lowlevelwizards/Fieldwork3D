@@ -12,7 +12,7 @@ import {hostileMinimumForContract} from './encounter-population-contract.ts';
 import {attachGroupProfiles} from './encounter-group-identity.ts';
 import {composeEncounterGroups} from './encounter-groups.ts';
 import {placeEncounterActors} from './encounter-placement.ts';
-import {assignEncounterActivities} from './encounter-activities.ts';
+import {assignEncounterActivities,varyQuietActivities} from './encounter-activities.ts';
 import {assignEncounterRoutines} from './encounter-routines.ts';
 import {applyIncidentActorDoctrine} from './encounter-incident-doctrine.ts';
 import {assignEncounterRoles,assignObjectiveSecurity}
@@ -58,12 +58,14 @@ export function attachEncounterPlan(site:Site,context:EncounterContext={}):Site{
    })||
    (mission==='capture'&&!spatial.actors.some(a=>a.role==='target')))
   throw new Error('no safe, mission-complete encounter population');
+ const ambientPersonality=context.livingNpc===true&&(context.ambientPersonality===1||!!context.oppositionScope&&context.forceContext==='military'&&!!context.operationsOpposition);
  const initialActivities=assignEncounterActivities(site,
    assignObjectiveSecurity(site,spatial.actors,mission),premise,seed);
  const routineActors=assignEncounterRoutines(site,
    applyIncidentActorDoctrine(site,initialActivities,mission,incidentIntentId),seed,
    {ambientVariety:context.careerBand!==undefined||context.livingNpc===true,livingNpc:context.livingNpc===true});
- const actors=context.careerBand===0&&!context.pressure?routineActors.map(a=>({...a,weaponProfile:'ordinary' as const})):routineActors;
+ const ambientActors=ambientPersonality?varyQuietActivities(routineActors,seed):routineActors;
+ const actors=context.careerBand===0&&!context.pressure?ambientActors.map(a=>({...a,weaponProfile:'ordinary' as const})):ambientActors;
  // Neutral placement is separate from armed encounter groups and never
  // increases the hostileBudget or creates a red actor.
  const neutralBudget=civilianBudget(site,seed,premise,mission,
@@ -82,6 +84,8 @@ export function attachEncounterPlan(site:Site,context:EncounterContext={}):Site{
   incidentIntentId:incidentIntentId??undefined,
   risk:context.risk??1,
   ...(context.livingNpc===true?{livingNpc:true as const}:{}),
+  ...(ambientPersonality?{ambientPersonality:1 as const}:{}),
+  ...(context.forceContext==='military'&&(context.operationsOpposition==='western'||context.operationsOpposition==='eastern')?{operationsOpposition:context.operationsOpposition}:{}),
   ...(context.careerBand!==undefined?{careerBand:context.careerBand}:{}),
   ...(context.pressure?{pressure:context.pressure}:{}),
   expectedOccupancy:site.identity?.capacity??actors.length,hostileBudget:target,

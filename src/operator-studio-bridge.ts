@@ -1,3 +1,4 @@
+import {operationsForce} from './operations-campaign-profile.ts';
 import type {StudioEntry} from './studio/navigation.ts';
 /** Stage 10c: same-origin embedded Operator Studio bridge.
  * Campaign and Quick Play saves remain in the tactical application.
@@ -73,7 +74,7 @@ function sendStudioInit(force=false){
   readonly:studioMode==='campaign'?!!config.getCampaign()?.activeContractId:
    !canEditQuickAppearance(),
   gearEditable:studioMode==='campaign'?!!config.getCampaign()&&
-    (config.getCampaign()?.rules?.template!=='dispatch'||
+    !operationsForce(config.getCampaign())&&(config.getCampaign()?.rules?.template!=='dispatch'||
     effectiveDispatchSetup(config.getCampaign()!).equipmentScope==='global')&&
    !config.getCampaign()?.activeContractId:
    config.getMode()==='menu'&&!config.isReplaying()

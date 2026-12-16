@@ -52,6 +52,8 @@
 .campaign-overview .campaign-overview-support{
   min-width:0;display:grid;gap:12px;
 }
+.campaign-overview-command{min-width:0;display:grid;gap:8px;align-content:start}
+.campaign-overview-command>p{margin:0;overflow-wrap:anywhere}
 .campaign-overview .campaign-next-action{
   margin:0;padding:14px;min-width:0;
 }

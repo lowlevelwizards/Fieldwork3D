@@ -9,6 +9,23 @@ on:
       - 'src/campaign-state.ts'
       - 'src/worldgen/objective-entry-topology.ts'
       - 'src/worldgen/architectural-compiler.ts'
+      - 'src/campaign-intelligence.ts'
+      - 'src/campaign-rules.ts'
+      - 'src/campaign-creation.ts'
+      - 'src/campaign-assignment-policy.ts'
+      - 'src/campaign-ui.ts'
+      - 'src/ui/campaign-creator.ts'
+      - 'src/ui/campaign/career-records.ts'
+      - 'src/breach-ai-routine-dwell.ts'
+      - 'src/breach-idle-life.ts'
+      - 'src/breach-mission-controller.ts'
+      - 'src/breach-main.ts'
+      - 'src/ui/campaign-uxr-workspaces.css'
+      - 'src/worldgen/encounter-activities.ts'
+      - 'src/worldgen/encounter-director.ts'
+      - 'src/briefing/**'
+      - 'tests/operations-campaign-release-h.test.mjs'
+      - 'tests/operations-campaign-release-f.test.mjs'
       - 'tests/objective-intel-campaign.test.mjs'
       - '.github/workflows/objective-intel-critical.yml'
   workflow_dispatch:
@@ -33,6 +50,11 @@ jobs:
             tests/quick-play-scenario-generator.test.mjs \
             tests/release-b-quickplay-incident-selection.test.mjs \
             tests/tactical-mission-quality-operations.test.mjs \
-            tests/campaign-12.test.mjs
+            tests/campaign-12.test.mjs \
+            tests/campaign-foundation-v01.test.mjs \
+            tests/campaign-foundation-v02.test.mjs \
+            tests/eb-intelligence.test.mjs \
+            tests/operations-campaign-release-f.test.mjs \
+            tests/operations-campaign-release-h.test.mjs
       - name: Production typecheck and bundle
         run: npm run build

@@ -24,6 +24,7 @@ export type DispatchIncidentView=Readonly<{
 
 export function campaignIncidentView(campaign:CampaignState,contract:Contract):
  DispatchIncidentView{
+ if(contract.assignment)return {title:contract.title,description:contract.description,category:contract.continuity?'OPERATIONS / CONTINUATION':'OPERATIONS / ASSIGNMENT',reference:'OPERATIONS · '+contract.id.toUpperCase(),originalTitle:contract.title};
  if(!isDispatchPilot(campaign))
   return {title:contract.title,description:contract.description,
    category:'CONTRACT',reference:contract.id,originalTitle:contract.title};

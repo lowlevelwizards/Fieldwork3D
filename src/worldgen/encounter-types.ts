@@ -18,6 +18,8 @@ export type EncounterReadiness = 'unaware'|'relaxed'|'attentive'|'suspicious'|'a
 export type EncounterContext = {
   /** Explicit live scenario policy; absent on legacy generation and saved sites. */
   livingNpc?:true;
+  /** Explicit reusable quiet-life refinement, independent of affiliation. */
+  ambientPersonality?:1;
   /** Independent from the architectural seed. Defaults to the site's own seed. */
   seed?:number;
   mission?:OperationKind;
@@ -39,6 +41,10 @@ export type EncounterContext = {
   groupProfile?:import('../breach-ai-group-profiles.ts').AiGroupKind;
   /** Military profiles are only sampled in a military context; explicit scenario overrides remain available. */
   forceContext?:'civilian'|'military'|'survival';
+  /** Fictional conventional equipment identity, never a real nationality. */
+  operationsOpposition?:'western'|'eastern';
+  /** Explicit campaign lineage seed for organization identity only. */
+  oppositionScope?:string;
   /** Developer opt-in until B5–B8 are physically and visually integrated. */
   enableCivilians?:boolean;
   /** Experimental B5: only set by the Briefing Lab. */
@@ -71,6 +77,7 @@ export type EncounterGroup = {
   /** Resolved group identity; absent on legacy saved plans. */
   behaviorProfile?:import('../breach-ai-identity.ts').AiGroupKind;
   competenceOverride?:import('../breach-ai-identity.ts').AiCompetence;
+  organizationId?:import('../opposition-organizations.ts').OppositionOrganizationId;
 };
 export type EncounterDiagnostics = {
   targetHostiles:number;placedHostiles:number;rejected:number;
@@ -84,6 +91,9 @@ export type EncounterPlan = {
   careerBand?:CareerCaseBand;
   pressure?:CareerPressure;
   livingNpc?:true;
+  operationsOpposition?:'western'|'eastern';
+  /** Versioned ambient presentation/routine refinement; absent preserves legacy sites. */
+  ambientPersonality?:1;
   /** The selected intent may still be rejected by post-generation eligibility. */
   incidentIntentId?:string;
   expectedOccupancy:number;hostileBudget:number;

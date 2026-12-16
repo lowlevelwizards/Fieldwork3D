@@ -1,3 +1,5 @@
+import {isOperationsCareer,operationsForce} from '../../operations-campaign-profile.ts';
+import {campaignSquadPresent} from '../../campaign-state.ts';
 import {responseIsDeferred,responsePriority,responseIsQueued} from '../../dispatch-response-calendar.ts';
 import {canDeployPersonnel,personnelReadiness,advancePersonnelRecovery,rosterCapacity} from '../../campaign-personnel-readiness.ts';
 /** UXR-02: presentation-only Operations Room projection.
@@ -21,7 +23,7 @@ export interface OperationsSummary {
 }
 export function projectOperationsSummary(c:CampaignState):OperationsSummary {
  const cases=c.contracts.filter(k=>k.status==='available'&&!responseIsQueued(k)&&k.deadline>=c.day)
-  .sort((a,b)=>c.rules?.template==='dispatch'?responsePriority(a,b,c.day):a.deadline-b.deadline||a.id.localeCompare(b.id));
+  .sort((a,b)=>c.rules?.template==='dispatch'?responsePriority(a,b,c.day):(operationsForce(c)?Number(!!b.recoveryOperatorId)-Number(!!a.recoveryOperatorId):0)||a.deadline-b.deadline||a.id.localeCompare(b.id));
  const roster=c.squadIds.map(id=>c.operators.find(p=>p.id===id))
   .filter((p):p is CampaignState['operators'][number]=>!!p);
  const dispatch=c.rules?.template==='dispatch';
@@ -29,7 +31,8 @@ export function projectOperationsSummary(c:CampaignState):OperationsSummary {
  const recovering=roster.filter(p=>personnelReadiness(p,dispatch)!=='fit'&&p.status!=='lost'&&p.status!=='retired').length;
  const freeReady=c.operators.filter(p=>canDeployPersonnel(p,dispatch)).length;
  const attention:OperationsAttention[]=[];
- if(roster.length<(c.rules?.template==='dispatch'?c.squadIds.length:4))attention.push({
+ if(isOperationsCareer(c)&&!campaignSquadPresent(c))attention.push({id:'squad',label:'ASSIGN READY PERSONNEL · '+ready+' READY',destination:'personnel'});
+ else if(!isOperationsCareer(c)&&roster.length<(c.rules?.template==='dispatch'?c.squadIds.length:4))attention.push({
   id:'squad',label:'SQUAD INCOMPLETE · '+roster.length+'/'+(c.rules?.template==='dispatch'?c.squadIds.length:4),destination:'personnel'});
  if(recovering)attention.push({
   id:'recovery',label:recovering+' DEPLOYING OPERATOR'+

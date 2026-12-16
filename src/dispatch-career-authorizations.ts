@@ -1,3 +1,4 @@
+import {clampCareer,advanceCareerMerit,eligibleCareerGate} from './career-progression-core.ts';
 import {GRADE_CONSEQUENCES,type GradedOperation} from './breach-operation-grade.ts';
 /** Permanent individual capabilities from verified conduct; legacy rights are grandfathered. */
 import type {ConductReceipt} from './dispatch-operational-assessment.ts';
@@ -113,8 +114,8 @@ export function advanceAuthorizations(a:AuthorizationState,conduct:ConductReceip
  // weaker responses matter. Receipt arithmetic and old grants stay intact.
  const merit=conduct?performance?GRADE_CONSEQUENCES[performance.grade].merit:conduct.score>=97?12:conduct.score>=55?Math.round((conduct.score-55)*.23):Math.round((conduct.score-55)/4):0;
  const change=conduct?conduct.seriousHarm?-12:resolutionScore!=null&&resolutionScore<=25?Math.min(-2,merit):merit-Math.min(2,Math.max(0,Math.ceil(calendarPenalty/2))):0;
- const boundedChange=Math.max(-12,Math.min(12,change));
- let credit=Math.min(40,Math.max(0,a.credit+boundedChange));
+ const boundedChange=clampCareer(change,-12,12);
+ let credit=advanceCareerMerit(a.credit,boundedChange,40);
  const newIds:string[]=[];
  const resolution=conduct?.factors.find(f=>f.id==='resolution')?.score;
  const eligible=!!conduct&&!conduct.seriousHarm&&boundedChange>0&&(resolution==null||resolution>25);
@@ -122,7 +123,7 @@ export function advanceAuthorizations(a:AuthorizationState,conduct:ConductReceip
  const limit=eligible&&(performance?.score??conduct!.score)>=85?2:1;
  for(let i=0;eligible&&i<limit;i++){
   const next=nextAuthorization({...a,earned:[...a.earned,...newIds]});
-  if(!next||department.standing<next.standing||credit<authorizationCost(next.id))break;
+  if(!next||!eligibleCareerGate({id:next.id,standing:next.standing,merit:authorizationCost(next.id),successful:0,requires:AUTHORIZATION_PREREQUISITES[next.id]??[]},[...a.earned,...newIds],department.standing,credit,0))break;
   credit-=authorizationCost(next.id);newIds.push(next.id);
  }
  const receipt:AuthorizationReceipt={version:2,earned:newIds[0]??null,additionalEarned:newIds[1]??null,creditBefore:a.credit,creditAfter:credit,change:boundedChange};

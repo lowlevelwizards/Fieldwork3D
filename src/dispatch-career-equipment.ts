@@ -1,3 +1,4 @@
+import {operationsAuthorization} from './operations-content-policy.ts';
 import {BASELINE_EXTRA,capabilityFor,AUTHORIZATION_PRIORITY,normalizeAuthorizations} from './dispatch-career-authorizations.ts';
 import {matchingFamilyPreset} from './equipment-weapon-families.ts';
 import {hasIssuedPrimary,issuedNightVision} from './equipment-loadouts.ts';
@@ -42,6 +43,7 @@ export function careerUnlockThreshold(kind:CareerEquipmentKind,id:string,slot?:E
  return row?.at??null;
 }
 export function careerEquipmentAuthorization(c:CampaignState,kind:CareerEquipmentKind,id:string,slot?:EquipmentSlot){
+ const operations=operationsAuthorization(c,kind,id,slot);if(operations)return operations;
  const progress=dispatchCareerProgress(c);if(!progress)return null;
  const required=careerUnlockThreshold(kind,id,slot);
  if(c.dispatchAuthorizations){
