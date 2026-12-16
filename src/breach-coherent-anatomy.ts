@@ -24,8 +24,8 @@ export function transportKneePole(pole:Point,hip:Point,ankle:Point):boolean{
  * the requested ankle untouched so the existing reach diagnostics remain honest.
  */
 export function rollContactAnkle(ankle:Point,hip:Point,pitch:number,yaw:number,
- minReach:number,maxReach:number,footwear='combat-boots'):boolean{
- if(!Number.isFinite(pitch)||!Number.isFinite(yaw)||Math.abs(pitch)<1e-8)return false;
+ minReach:number,maxReach:number,footwear='combat-boots'):number{
+ if(!Number.isFinite(pitch)||!Number.isFinite(yaw)||Math.abs(pitch)<1e-8)return 0;
  // Select the lowest rotated sole vertex. Leather and bare feet have
  // a raised toe, so their contact edge can change during the roll.
  const bottom=-LEG_ANKLE_HEIGHT;
@@ -38,10 +38,21 @@ export function rollContactAnkle(ankle:Point,hip:Point,pitch:number,yaw:number,
  const tipY=footwear==='leather-boots'?-1.15:footwear==='bare-feet'?-.65:bottom;
  if(s*tipX+c*tipY<s*px+c*py){px=tipX;py=tipY;}
  const forward=px-(c*px-s*py),vertical=py-(s*px+c*py);
- const x=ankle.x+Math.cos(yaw)*forward,y=ankle.y+vertical,z=ankle.z-Math.sin(yaw)*forward;
- const reach=Math.hypot(x-hip.x,y-hip.y,z-hip.z);
- if(!Number.isFinite(reach)||reach<minReach||reach>maxReach)return false;
- ankle.x=x;ankle.y=y;ankle.z=z;return true;
+ const dx=Math.cos(yaw)*forward,dy=vertical,dz=-Math.sin(yaw)*forward;
+ const x=ankle.x-hip.x,y=ankle.y-hip.y,z=ankle.z-hip.z;
+ const initial=Math.hypot(x,y,z),full=Math.hypot(x+dx,y+dy,z+dz);
+ if(!Number.isFinite(initial)||!Number.isFinite(full)||initial<minReach||initial>maxReach)return 0;
+ let fraction=1;
+ if(full<minReach||full>maxReach){
+  let lo=0,hi=1;
+  for(let i=0;i<32;i++){
+   const mid=(lo+hi)/2,reach=Math.hypot(x+dx*mid,y+dy*mid,z+dz*mid);
+   if(reach>=minReach&&reach<=maxReach)lo=mid;else hi=mid;
+  }
+  fraction=lo;
+ }
+ ankle.x+=dx*fraction;ankle.y+=dy*fraction;ankle.z+=dz*fraction;
+ return fraction;
 }
 /** Passive chest requests share the existing turn hierarchy's yaw budget,
  * with a small allowance for stance expression. Action owners bypass this.
