@@ -82,6 +82,7 @@ export function attachEncounterPlan(site:Site,context:EncounterContext={}):Site{
   incidentIntentId:incidentIntentId??undefined,
   risk:context.risk??1,
   ...(context.livingNpc===true?{livingNpc:true as const}:{}),
+  ...(context.livingNpc===true&&context.oppositionScope&&context.forceContext==='military'&&context.operationsOpposition?{ambientPersonality:1 as const}:{}),
   ...(context.forceContext==='military'&&(context.operationsOpposition==='western'||context.operationsOpposition==='eastern')?{operationsOpposition:context.operationsOpposition}:{}),
   ...(context.careerBand!==undefined?{careerBand:context.careerBand}:{}),
   ...(context.pressure?{pressure:context.pressure}:{}),
