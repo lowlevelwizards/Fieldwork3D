@@ -18,6 +18,8 @@ export type EncounterReadiness = 'unaware'|'relaxed'|'attentive'|'suspicious'|'a
 export type EncounterContext = {
   /** Explicit live scenario policy; absent on legacy generation and saved sites. */
   livingNpc?:true;
+  /** Explicit reusable quiet-life refinement, independent of affiliation. */
+  ambientPersonality?:1;
   /** Independent from the architectural seed. Defaults to the site's own seed. */
   seed?:number;
   mission?:OperationKind;
