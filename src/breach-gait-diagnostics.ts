@@ -6,7 +6,7 @@ export type GaitDiagnosticEvent=
  | {kind:'support';time:number;mode:string;pelvisYaw:number;motorYaw:number;reach:{index:0|1;current:number;projected:number;margin:number}[];phases:FootPhase[]}
  | {kind:'request';time:number;mode:string;index:0|1;reason:StepReason;accumulated:number;threshold:number}
  | {kind:'candidate';time:number;index:number;mode:string;position:{x:number;y:number};
-    veto:'geometry'|'reach'|'side'|'outline'|'swing'|'accepted'}
+    veto:'geometry'|'reach'|'side'|'outline'|'swing'|'environment-sweep'|'accepted'}
  | {kind:'result';time:number;mode:string;index:number;reason:StepReason;valid:boolean;
     starvations:number;steps:number;phases:FootPhase[];pelvisYaw:number;motorYaw:number};
 export type GaitDiagnosticSink=(event:GaitDiagnosticEvent)=>void;
